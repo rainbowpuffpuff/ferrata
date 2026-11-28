@@ -13,9 +13,9 @@ The exit status is 0 only when every gate passes; the network must not be moved 
   guest-records    the 15 LEZ program records (lez/results/v0.4.0/ids-v0.4.0.tsv), the v0.4.0 checkpoint guests'
                    (checkpoint/results/lez-0-4-0/box1/r0bf-ids.jsonl: checkpoint_b_lez040, checkpoint_lez040,
                    segment_lez040) and release_31's id in docs/image-ids.md
-  programs         --programs DIR (the site's programs, V040-REDEPLOY §2.1): SHA256SUMS holds, and every program the
-                   record names (ferrata_lez, ferrata_bridge, ferrata_holdings, ferrata_consumer at least) is there with
-                   the recorded sha256 (so its image id is the recorded one)
+  programs         --programs DIR (the site's programs, V040-REDEPLOY §2.1): SHA256SUMS holds, and the seven programs the
+                   redeploy installs (deploy.sh bundle's four and §3.6's ferrata_names, ferrata_msg, ferrata_msg_v2) and
+                   any other recorded one listed are there with the recorded sha256 (so each image id is the recorded one)
   publisher-pins   deploy.sh bundle, deploy-programs.sh (its programs_dir and its publish(), run on stand-in accounts) and
                    lez/testnet04/day1.sh pin v0.4.0's programs on v0.4.0 (rc3's B1 bridge and its ids are not used)
   host-binaries    --art DIR: ferrata-day1, ferrata-updater, attest-monitor, ferrata, ferrata-relayer, ferrata-gasdrop and
@@ -31,7 +31,9 @@ The exit status is 0 only when every gate passes; the network must not be moved 
                    attestation applied on v0.4.0)
   gas-drop         ferrata-gasdrop-setup's functions, each defined once and run on stand-in `ferrata keys` output, read
                    and check the relayer's typed initial key on v0.4.0 (§3.8)
-  web              --web TGZ: the v0.4.0 site archive reads
+  web              --web TGZ: the site archive's shape (its five pages and configs regular, non-empty, the configs JSON
+                   objects); it does not tell a v0.4.0 site from an rc3 one: no v0.4.0 site build is recorded to pin
+                   (V040-REDEPLOY §6)
 """
 import argparse
 import hashlib
@@ -47,7 +49,10 @@ import tarfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 V040_COMMIT = "a255b42c0fc80d1cb219454a3a1f5ec3b5d92115"
 RELEASE_31 = "0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd"
-SITE_PROGRAMS = ("ferrata_lez", "ferrata_bridge", "ferrata_holdings", "ferrata_consumer")
+# The programs the redeploy installs: deploy.sh bundle's four (§3.4, deploy-programs.sh) and §3.6's other three
+# (deploy-extra-programs.sh); the record's other eight are test and variant builds the site does not deploy.
+SITE_PROGRAMS = ("ferrata_lez", "ferrata_bridge", "ferrata_holdings", "ferrata_consumer", "ferrata_names", "ferrata_msg",
+                 "ferrata_msg_v2")
 CHECKPOINT_PROGRAMS = ("checkpoint_b_lez040", "checkpoint_lez040", "segment_lez040")
 # install-bridge.sh's five binaries (it pins and installs exactly these)
 BRIDGE_BINARIES = ("ferrata-relayer", "monitor", "crown-driver", "realblocks-crown", "ferrata_attestor")
@@ -183,7 +188,7 @@ def gate_publisher_pins(root, a):
     want = {f"{n}.bin": lez[n][1] for n in SITE_PROGRAMS if n in lez}
     got = bundle_selection(root, "v0.4.0")
     if got != want:
-        problems.append(f"deploy.sh bundle packs {sorted(got or {})} on v0.4.0, not v0.4.0's four with their recorded sha256")
+        problems.append(f"deploy.sh bundle packs {sorted(got or {})} on v0.4.0, not v0.4.0's seven with their recorded sha256")
     for tag, source in (("v0.4.0", "/opt/ferrata/programs/ferrata_bridge.bin"),
                         ("v0.4.0-rc3", "/opt/ferrata/programs/ferrata_bridge_b1.bin")):
         got = programs_dir_bridge(root, a, tag)
@@ -208,7 +213,8 @@ def bundle_selection(root, tag):
     if not m:
         return None
     p = subprocess.run(["bash", "-c", m.group(0) + 'for i in "${!progs[@]}"; do echo "${progs[$i]} ${sums[$i]}"; done'],
-                       env={"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "LEZ_TAG": tag}, capture_output=True,
+                       env={"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "LEZ_TAG": tag, "ART_DIR": "unused"},
+                       capture_output=True,
                        text=True, timeout=30)
     if p.returncode != 0:
         return None
@@ -366,11 +372,10 @@ def gate_bridge_binaries(root, a):
         if code != 0 or out != "v0.4.0":
             problems.append(f"{b} reads LEZ layout '{out if code == 0 else 'none'}', not v0.4.0 (checkpoint/'s feature lez-0-4-0)")
     crown = os.path.join(a.bridge_bin, "realblocks-crown")   # ferrata-bridge-checkpoint chains checkpoints with it
-    if os.path.isfile(crown):
-        with open(crown, "rb") as f:
-            if b"--parent-state" not in f.read():
-                problems.append("realblocks-crown is not the chain build ferrata-bridge-checkpoint needs (no --parent-state: "
-                                "FERRATA_LEZ_TAG=v0.4.0 deploy/testnet/checkpoint-chain/build.sh)")
+    if os.path.isfile(crown) and os.access(crown, os.X_OK):
+        why = chain_build_problem(root, a, crown)
+        if why:
+            problems.append(why)
     ck = checkpoint_records(root)
     for name, (image, sha) in (("checkpoint_b_lez040", ck.get("checkpoint_b_lez040", (None, None))),
                                ("checkpoint_lez040", ck.get("checkpoint_lez040", (None, None))),
@@ -383,8 +388,55 @@ def gate_bridge_binaries(root, a):
     return ("FAIL", "; ".join(problems)) if problems else ("PASS", "the attestor and realblocks-crown (the chain build) read v0.4.0; rule (A)/(B) and release are the recorded builds")
 
 
+RUN_B = "e2e/runs/zone-bridge-v040"   # the round trip on a v0.4.0 zone of four (rule-b-accepted, the chain build)
+
+
+def chain_build_problem(root, a, crown):
+    """'' if `crown` behaves as checkpoint-chain/build.sh's v0.4.0 realblocks-crown on the round trip's record
+    (e2e/runs/zone-bridge-v040, zone-bridge.sh's arguments): without --parent-state it re-derives the input
+    checkpoint_b_lez040 proved, byte for byte, and it refuses a malformed --parent-state file; else why not."""
+    run_dir = os.path.join(root, RUN_B)
+    answers = os.path.join(run_dir, "zone/node-answers.tar.zst")
+    if not os.path.isfile(answers):
+        return f"no {RUN_B}/zone/node-answers.tar.zst to check realblocks-crown against"
+    d = os.path.join(a.scratch, "v040-gates-chain")
+    shutil.rmtree(d, ignore_errors=True)
+    try:
+        os.makedirs(d)
+        code, out = run(["sh", "-c", 'zstd -q -d -c "$1" | tar -C "$2" -xf -', "sh", answers, d], timeout=120, both=True)
+        if code != 0:
+            return f"the record's node answers did not unpack (zstd, tar): {out[-200:]}"
+        with open(os.path.join(run_dir, "identity.json")) as f:
+            identity = json.load(f)
+        with open(os.path.join(run_dir, "zone/attestor-0/final.json")) as f:
+            tip = str(json.load(f)["tip_id"])
+        att = ",".join(os.path.join(run_dir, f"zone/attestor-{i}/final.json") for i in range(3))
+        args = [crown, "--node", os.path.join(d, "node"), "--genesis",
+                os.path.join(run_dir, "lez/session-a/deployment-settings.yaml"), "--session-a",
+                os.path.join(run_dir, "lez/session-a/session-a.json"), "--vault", identity["vault"], "--config-id",
+                identity["configId"], "--genesis-state", identity["genesisState"], "--tip", tip, "--n-min", "4",
+                "--t-min", "3", "--att", att, "--name", "zone-25-114"]
+        code, out = run(args + ["--out", os.path.join(d, "out")], timeout=300, both=True)
+        got = os.path.join(d, "out", "zone-25-114.input")
+        if code != 0 or not os.path.isfile(got) or sha256(got) != sha256(os.path.join(run_dir, "checkpoint/zone-25-114.input")):
+            return ("realblocks-crown does not re-derive the round trip's proven input (zone-bridge-v040, byte for byte): "
+                    "not a v0.4.0 build of checkpoint/realblocks")
+        bad = os.path.join(d, "bad-state.json")
+        with open(bad, "w") as f:
+            f.write('{"tip_id": "not a state"}\n')
+        code, out = run(args + ["--out", os.path.join(d, "out-bad"), "--parent-state", bad], timeout=300, both=True)
+        if code == 0 or "--parent-state" not in out:
+            return ("realblocks-crown is not the chain build ferrata-bridge-checkpoint needs: it did not refuse a malformed "
+                    "--parent-state file (FERRATA_LEZ_TAG=v0.4.0 deploy/testnet/checkpoint-chain/build.sh)")
+        return ""
+    except (OSError, ValueError, KeyError) as e:
+        return f"realblocks-crown could not be checked against the record: {type(e).__name__}: {e}"
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
 def gate_rule_b(root, a):
-    run = "e2e/runs/zone-bridge-v040"
+    run = RUN_B
     load = lambda rel: json.loads(read(root, f"{run}/{rel}"))
     try:
         manifest, params, identity = load("manifest.json"), load("params.json"), load("identity.json")
@@ -560,11 +612,15 @@ def main():
     ap.add_argument("--programs31")
     ap.add_argument("--web")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--only", action="append", choices=[name for name, _ in GATES],
+                    help="check only this gate (repeatable): deploy.sh bundle runs --only host-binaries")
     a = ap.parse_args()
     a.scratch = os.path.join(a.root, ".scratch")   # the throwaway seed file only; never /tmp
     os.makedirs(a.scratch, exist_ok=True)
     results = []
     for name, gate in GATES:
+        if a.only and name not in a.only:
+            continue
         try:
             status, detail = gate(a.root, a)
         except Exception as e:   # one gate's crash is that gate's FAIL; the others still report
