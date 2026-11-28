@@ -238,8 +238,12 @@ jobs:
           export RUSTC="$R0_RUST/bin/rustc" RUSTDOC="$R0_RUST/bin/rustdoc_tool_binary"
           cargo test --locked -p checkpoint-core -p attestor-core -p ferrata-attestor
           # checkpoint-core's third build, LEZ v0.4.0's block layout (feature lez-0-4-0; the port, docs/port-v0.4.0.md
-          # C19): its tests on the four-key v0.4.0 run's 107 inscribed blocks among them.
+          # C19): its tests on the four-key v0.4.0 run's 107 inscribed blocks among them; the attestor built on it, its
+          # tests over that run's node answers; the crown run's block tool on it; and the Logos Blockchain 0.3.5-rc.1 build.
           cargo test --locked -p checkpoint-core --features lez-0-4-0
+          cargo test --locked -p ferrata-attestor --features lez-0-4-0
+          cargo build --locked -p realblocks --bin realblocks-crown --features lez-0-4-0
+          cargo test --locked -p checkpoint-core --features bedrock-0-3-5
 
   # The LEZ suites (scripts/ci/lez-harness.sh): the attestation and bridge programs through LEZ v0.4.0-rc1's state
   # machine and fee settlement in the harness, every non-feature-gated target of lez/harness and lez/updater (lib unit
