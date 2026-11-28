@@ -840,13 +840,18 @@ class Lez040CiGatesTamperTests(unittest.TestCase):
             (rec / "harness-3.log").write_text("test result: FAILED. 2 passed; 1 failed\n[9 s] passed shard harness-3\n")
             self.assertFalse(R._box_job_ok(rec, "lez-040 (harness-3)"))
 
-    def test_scripts_count_whole_for_every_job(self):
-        """Review round 5: scripts load one another by name (scripts/fetch-sepolia-checkpoint.py loads
-        fetch-sepolia-gloas.py by its directory), so all of scripts/ counts for every v0.4.0 job, as do Python files
-        inside the trees; a shell script inside them counts once something the job runs names it."""
+    def test_scripts_count_whole_for_the_sequencer_jobs(self):
+        """Review round 5: scripts/fetch-sepolia-checkpoint.py, which the attestation job runs, loads
+        fetch-sepolia-gloas.py by its directory, so all of scripts/ counts for the sequencer jobs. ci.yml's jobs run no
+        loader of that kind: for them scripts/ci/, scripts/privacy/ and guest-rustc count whole, and another scripts/
+        file only when their code names it (scrub_records.py: no)."""
         from verifylib import checks_lez040_runs as R
         for f in ("scripts/scrub_records.py", "scripts/fetch-sepolia-gloas.py", "scripts/guest-rustc.py"):
-            self.assertTrue(f.startswith(R.CI_YML_TREES) and f.startswith(R.SEQ_TREES), f)
+            self.assertTrue(f.startswith(R.SEQ_TREES), f)
+        self.assertTrue("scripts/guest-rustc.py".startswith(R.CI_YML_TREES))
+        self.assertFalse("scripts/scrub_records.py".startswith(R.CI_YML_TREES))
+        wf = (ROOT / ".github/workflows/ci.yml").read_text()
+        self.assertEqual(R._named_by_code(ROOT, wf, ("lez-040",), ["scripts/scrub_records.py"], R.CI_YML_TREES), [])
         self.assertEqual(R.SCRIPT_KINDS, (".sh",))
 
     def test_the_sequencer_jobs_read_what_their_code_names(self):

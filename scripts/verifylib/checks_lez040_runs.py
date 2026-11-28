@@ -1416,8 +1416,12 @@ SEQ_JOBS = ("sequencer-zone-v040", "sequencer-attest-v040", "sequencer-roundtrip
 # level holding it (a file a job's code never names, e.g. a script only the sequencer jobs run, cannot change what
 # these jobs do). The sequencer jobs keep the whole-tree rule: their scripts call into far more of the tree.
 CI_YML_TREES = ("lez/", "crates/", "bridge/", "checkpoint/crates/", "checkpoint/fidelity-lez-0-4-0/", "vault/",
-                "scripts/", "bench/", ".cargo/", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml",
-                "rust-toolchain", "docs/privacy/generated")  # scripts/ whole: its scripts load one another by name
+                "scripts/ci/", "scripts/privacy/", "scripts/guest-rustc", "bench/", ".cargo/", "Cargo.toml",
+                "Cargo.lock", "rust-toolchain.toml", "rust-toolchain", "docs/privacy/generated")
+# (Not scripts/ whole, as for the sequencer jobs: nothing ci.yml's v0.4.0 jobs run loads a scripts/ file by a computed
+# path; the loaders there, lez/scripts/fetch-*.py and bench/perf's tools, fetch fixtures or summarize and are run by no
+# job. scripts/guest-rustc runs guest-rustc.py by its own directory, so both are in. Other scripts/ files count when
+# the jobs' code or steps name them, e.g. scripts/fetch-upstream.sh and scripts/vault_libs.py.)
 _CODE_SKIP = (".md", ".json", ".txt", ".log", ".tsv", ".jsonl", ".ssz", ".bin", ".gz", ".zst", ".tar")
 # Scripts run only when something names them (a step, a built source, or a script already counted): a Python test or a
 # shell script in the same trees that the job never runs cannot change what it does.
