@@ -79,6 +79,13 @@ contract PrivacySuiteTest is VaultTestBase {
         dir = vm.envOr("FERRATA_PRIVACY_DIR", string("../target/privacy"));
         string memory path = string.concat(dir, "/scenario.json");
         if (!_scenarioExists(path)) {
+            // A run that names its data directory (scripts/privacy/run.sh, real.sh, vault/script/privacy-half.sh)
+            // expects the LEZ half's scenario there: without it the suite fails, so a LEZ half that wrote nothing
+            // cannot pass as a skipped Ethereum half.
+            require(
+                bytes(vm.envOr("FERRATA_PRIVACY_DIR", string(""))).length == 0,
+                "FERRATA_PRIVACY_DIR has no scenario.json"
+            );
             vm.skip(true);
             return;
         }

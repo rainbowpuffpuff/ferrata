@@ -1,0 +1,6 @@
+  ok: ok    Groth16 verifier 0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512: RISC Zero 3.1.0 (selector 0xe71e6620, code as pinned), behind RISC Zero's emergency stop 0x9fE46736679d2D9a65F0992F2272dE9f3c7fa6e0 (owner renounced, not tripped)
+  fake-verifier: FAIL  Groth16 verifier 0x5FC8d32690cc91D4c39d9d3abcBD16989F875707: selector 0xe71e6620 but not RISC Zero 3.1.0's code
+  fake-stop: FAIL  emergency stop 0x8A791620dd6260079BF849Dc5567aDC3F2FdC318: not RISC Zero's emergency stop code
+  owned-stop: FAIL  emergency stop 0xB7f8BC63BbcaD18155201308C8f3540b07f84F5e: it has an owner, who can trip it and end releases and refunds for good
+  tripped-stop: FAIL  emergency stop 0x0DCd1Bf9A1b36cE34237eEaFef220932846BCD82: tripped
+TEST CHECK-VERIFIER LOCAL OK: the honest wiring passes; a fake verifier, a fake stop, an owned stop and a tripped stop fail

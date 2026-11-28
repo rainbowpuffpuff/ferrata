@@ -1,0 +1,250 @@
+== 1. the scripts parse (bash -n)
+ok    bash -n vault/script/admin.sh
+ok    bash -n admin/tools/anvil-scenario.sh
+== 2. admin.sh --help lists every action with its role
+ok    --help lists status (read-only)
+ok    --help lists set-token-cap (admin)
+ok    --help lists set-global-cap (admin)
+ok    --help lists set-release-delay (admin)
+ok    --help lists raise-delta (admin)
+ok    --help lists set-deposits-enabled (admin)
+ok    --help lists announce-fees (admin)
+ok    --help lists apply-fees (anyone)
+ok    --help lists propose-roles (admin)
+ok    --help lists apply-roles (anyone)
+ok    --help lists transfer-admin (admin)
+ok    --help lists accept-admin (the pending admin)
+ok    --help lists set-deposits-frozen (freeze authority)
+ok    --help lists set-releases-frozen (freeze authority)
+ok    --help lists set-checkpoints-frozen (freeze authority)
+ok    --help lists set-token-deposits-frozen (freeze authority)
+ok    --help lists set-token-releases-frozen (freeze authority)
+ok    --help lists revoke-from (freeze authority)
+ok    --help lists retire (freeze authority)
+ok    --help lists cancel-candidate (a watcher or the freeze authority)
+ok    --help lists pause-checkpoints (a watcher)
+== 3. a malformed argument is refused with exit 2, before any network call
+ok    status with a bad token address (exit 2, no network: not an address: '0x123' (ETH is 'eth'))
+ok    set-token-cap with a bad direction (exit 2, no network: not a direction: 'sideways' (deposit or release))
+ok    set-token-cap with a malformed amount (exit 2, no network: malformed amount '1.x5' (wei, a decimal, or a decimal with ether/gwei))
+ok    set-token-cap with a malformed non-ETH capacity before decimals() (exit 2, no network: malformed amount '1.x5' (wei, a decimal, or a decimal with ether/gwei))
+ok    set-token-cap with a malformed non-ETH refill before decimals() (exit 2, no network: malformed amount '2.x5' (wei, a decimal, or a decimal with ether/gwei))
+ok    set-token-cap with too many decimals for the unit (exit 2, no network: malformed amount '0.1234567890123456789': more than 18 decimals)
+ok    set-global-cap with a malformed amount (exit 2, no network: malformed amount '1etherx' (wei, a decimal, or a decimal with ether/gwei))
+ok    set-release-delay with a non-number (exit 2, no network: the delay is a number of seconds: 'soon')
+ok    raise-delta with a non-number (exit 2, no network: the delta is a number of seconds: '12x')
+ok    set-deposits-enabled with a bad boolean (exit 2, no network: not a boolean: 'maybe' (true or false))
+ok    announce-fees with an empty list entry (exit 2, no network: malformed amount '' (wei, a decimal, or a decimal with ether/gwei))
+ok    announce-fees with a malformed amount in a list (exit 2, no network: malformed amount '2.5.5' (wei, a decimal, or a decimal with ether/gwei))
+ok    announce-fees with an empty non-ETH list entry before decimals() (exit 2, no network: malformed amount '' (wei, a decimal, or a decimal with ether/gwei))
+ok    announce-fees with a leading empty non-ETH list entry before decimals() (exit 2, no network: malformed amount '' (wei, a decimal, or a decimal with ether/gwei))
+ok    announce-fees with a trailing empty non-ETH list entry before decimals() (exit 2, no network: malformed amount '' (wei, a decimal, or a decimal with ether/gwei))
+ok    announce-fees with a malformed non-ETH burn list before decimals() (exit 2, no network: malformed amount '2.x' (wei, a decimal, or a decimal with ether/gwei))
+ok    apply-fees with a bad token address (exit 2, no network: not an address: '0xzz' (ETH is 'eth'))
+ok    propose-roles with a bad watcher address (exit 2, no network: not an address: '0x1' (ETH is 'eth'))
+ok    apply-roles with an extra argument (exit 2, no network: apply-roles takes no arguments)
+ok    transfer-admin with a bad address (exit 2, no network: not an address: 'nope' (ETH is 'eth'))
+ok    accept-admin with an extra argument (exit 2, no network: accept-admin takes no arguments)
+ok    set-deposits-frozen with a bad boolean (exit 2, no network: not a boolean: 'perhaps' (true or false))
+ok    set-releases-frozen with a bad boolean (exit 2, no network: not a boolean: 'perhaps' (true or false))
+ok    set-checkpoints-frozen with a bad boolean (exit 2, no network: not a boolean: 'perhaps' (true or false))
+ok    set-token-deposits-frozen with a bad token (exit 2, no network: not an address: '0x123' (ETH is 'eth'))
+ok    set-token-releases-frozen with a bad boolean (exit 2, no network: not a boolean: 'perhaps' (true or false))
+ok    revoke-from with a non-number (exit 2, no network: the checkpoint index is a number: 'first')
+ok    retire with an extra argument (exit 2, no network: retire takes no arguments)
+ok    cancel-candidate with a bad hash (exit 2, no network: not a 32-byte hash: '0x123')
+ok    pause-checkpoints with an extra argument (exit 2, no network: pause-checkpoints takes no arguments)
+ok    an unknown action (exit 2, no network: unknown action 'self-destruct')
+ok    no --rpc-url (there is no default network) (exit 2, no network: --rpc-url is required (there is no default network))
+ok    no --vault (exit 2, no network: --vault is required (the deployed FerrataVault's address))
+ok    no sender for the dry run (exit 2, no network: no sender for the dry run: pass --from ADDRESS, or --keystore/--account/--ledger)
+ok    a raw private key on the command line (exit 2, no network: a raw private key on the command line is not accepted; use --keystore, --account, --ledger or --unlocked)
+ok    --unlocked without --from (exit 2, no network: no sender for the dry run: pass --from ADDRESS, or --keystore/--account/--ledger)
+ok    ETH alias Eth is accepted (only the dead endpoint fails)
+ok    ETH alias eTH is accepted (only the dead endpoint fails)
+== 4. a signing wallet must be the displayed --from sender
+ok    test keystore created below .scratch/ferrata-admin-test.lwMWiV
+ok    the keystore's independently derived signer is the freeze authority
+ok    a mismatched --from and keystore are refused before the dry run (exit 2)
+ok    the mismatch names both addresses and makes no network request
+== 5. admin.sh's error table matches cast sig
+ok    92 error names in the table
+      ... 92 selectors checked against cast sig
+ok    NotAdmin is in the table
+ok    NotFreezeAuthority is in the table
+ok    NotWatcher is in the table
+== 6. node 22 (admin/dump.mjs needs it)
+ok    node v22.23.1
+== 7. the anvil scenario and the admin actions against it
+      output: .scratch/ferrata-admin-test.lwMWiV
+      anvil-scenario.sh: anvil on http://127.0.0.1:23792 (its output: .scratch/ferrata-admin-test.lwMWiV/anvil.log)
+      anvil-scenario.sh: forge script script/AdminScenario.s.sol --broadcast
+      anvil-scenario.sh: vault deployed at 0xcf7ed3acca5a467e9e704c703e8d87f634fb0fc9
+      anvil-scenario.sh: node admin/dump.mjs http://127.0.0.1:23792 <vault> 0
+      anvil-scenario.sh: dump exit code 0 (0 complete, 3 with the two optional reads the mock lacks)
+      anvil-scenario.sh: comparing the dump with admin/results/local-anvil-scenario.txt (field-specific masks)
+      anvil-scenario.sh: the dump matches the committed record
+      PASS  an altered deposit root fails the report comparison
+      PASS  an altered admin role fails the report comparison
+      PASS  a relative time label alone does not fail the report comparison
+      anvil-scenario.sh: the admin actions (vault/script/admin.sh), each checked on the chain
+      PASS  admin.sh status reads the vault's roles, caps, freezes and fee state
+              ok: status reports the block number it selected
+              ok: every status vault eth_call carries its reported --block
+              ok: status reads the timestamp of that same block
+              ok: status describes a pinned non-state-changing snapshot
+              ok: status names the freeze authority
+              ok: status shows the releases freeze in force
+      PASS  a global cap change by the freeze authority is refused (NotAdmin)
+              ok: the vault's error name is decoded
+      PASS  a deposit freeze by the admin is refused (NotFreezeAuthority)
+              ok: the vault's error name is decoded
+      PASS  pause-checkpoints by the admin is refused (NotWatcher)
+              ok: the vault's error name is decoded
+      PASS  an action at an address with no code is refused before its dry run (internal review C-6)
+              ok: it names the missing contract
+      PASS  the same refusal with a cast that writes a warning to standard error
+      PASS  a global cap change as a dry run only (no --send)
+              ok: the admin's nonce is unchanged (14)
+              ok: the global deposit cap is unchanged (100 ETH)
+              ok: the dry run says it did not send
+      PASS  the admin sets ETH's deposit token cap (set-token-cap, --send)
+              ok: tokenCap(ETH, deposit) capacity is 500 ETH
+      PASS  the admin sets the global deposit cap (set-global-cap, --send)
+              ok: globalCap(deposit) capacity is 2000 ETH
+      PASS  the freeze authority freezes all deposits (set-deposits-frozen true, --send)
+              ok: depositsFrozenUntil is in the future
+      PASS  the freeze authority lifts the deposit freeze (set-deposits-frozen false, --send)
+              ok: depositsFrozenUntil is 0 again
+      PASS  the freeze authority freezes all releases (set-releases-frozen true, --send)
+              ok: releasesFrozenUntil is in the future
+      PASS  the freeze authority lifts all releases (set-releases-frozen false, --send)
+              ok: releasesFrozenUntil is 0
+      PASS  the admin announces fee schedule 1 (announce-fees, --send)
+              ok: a fee schedule is announced (pendingAt is set)
+              ok: announce-fees prints independently encoded calldata
+              ok: announced fees(ETH, 1, 0) word 0 is 100000000000000
+              ok: announced fees(ETH, 1, 0) word 1 is 100000000000000
+              ok: announced fees(ETH, 1, 0) word 2 is 200000000000000
+              ok: announced fees(ETH, 1, 0) word 3 is 300000000000000
+              ok: announced fees(ETH, 1, 1) word 0 is 1000000000000000
+              ok: announced fees(ETH, 1, 1) word 1 is 1000000000000000
+              ok: announced fees(ETH, 1, 1) word 2 is 2000000000000000
+              ok: announced fees(ETH, 1, 1) word 3 is 3000000000000000
+              ok: announced fees(ETH, 1, 2) word 0 is 10000000000000000
+              ok: announced fees(ETH, 1, 2) word 1 is 10000000000000000
+              ok: announced fees(ETH, 1, 2) word 2 is 20000000000000000
+              ok: announced fees(ETH, 1, 2) word 3 is 30000000000000000
+      PASS  anyone applies the announced fees after the notice (apply-fees, --send)
+              ok: fee schedule 1 is in force
+              ok: no fee schedule is pending
+              ok: applied fees(ETH, 1, 0) word 0 is 100000000000000
+              ok: applied fees(ETH, 1, 0) word 1 is 100000000000000
+              ok: applied fees(ETH, 1, 0) word 2 is 200000000000000
+              ok: applied fees(ETH, 1, 0) word 3 is 300000000000000
+              ok: applied fees(ETH, 1, 1) word 0 is 1000000000000000
+              ok: applied fees(ETH, 1, 1) word 1 is 1000000000000000
+              ok: applied fees(ETH, 1, 1) word 2 is 2000000000000000
+              ok: applied fees(ETH, 1, 1) word 3 is 3000000000000000
+              ok: applied fees(ETH, 1, 2) word 0 is 10000000000000000
+              ok: applied fees(ETH, 1, 2) word 1 is 10000000000000000
+              ok: applied fees(ETH, 1, 2) word 2 is 20000000000000000
+              ok: applied fees(ETH, 1, 2) word 3 is 30000000000000000
+      true
+              ok: record-beacon was mined successfully
+      true
+              ok: accept-echo was mined successfully
+      true
+              ok: finalize-checkpoint was mined successfully
+              ok: one checkpoint is finalised
+              ok: finalisation moves finalState to the candidate
+              ok: checkpoint 0 starts unrevoked
+      PASS  the freeze authority revokes finalised checkpoint 0 (revoke-from, --send)
+              ok: revocation restores the parent finalState
+              ok: revocation restores the parent imported-leaf count
+              ok: checkpoint 0 is marked revoked
+              ok: revocationEpoch rises by one
+              ok: the candidate is resubmitted after revocation
+      PASS  the admin proposes new watchers and a new freeze authority (propose-roles, --send)
+              ok: the proposal names the new freeze authority
+              ok: the proposal has a time it takes effect
+      PASS  the admin delists ETH (set-deposits-enabled false, --send)
+              ok: ETH's deposits are disabled
+      PASS  the admin sets ETH's release delay (set-release-delay, --send)
+              ok: the release delay for roots finalised now is 900 s
+      PASS  the admin raises delta (raise-delta, --send)
+              ok: delta is 1200 s
+      PASS  the freeze authority freezes ETH releases (set-token-releases-frozen true, --send)
+              ok: ETH's releases are frozen
+      PASS  the freeze authority lifts ETH's release freeze (set-token-releases-frozen false, --send)
+              ok: ETH's releases are not frozen
+      PASS  the freeze authority lifts the scenario's ETH deposit freeze (set-token-deposits-frozen false, --send)
+              ok: ETH's deposits are not frozen
+      PASS  the freeze authority freezes checkpoints (set-checkpoints-frozen true, --send)
+              ok: checkpointsFrozenUntil is in the future
+      PASS  the freeze authority lifts the checkpoint freeze (set-checkpoints-frozen false, --send)
+              ok: checkpointsFrozenUntil is not in the future
+      PASS  anyone applies the proposed roles after the timelock (apply-roles, --send)
+              ok: the watchers are the proposed ones
+              ok: the freeze authority is the proposed one
+      PASS  the admin proposes roles again for the receipt-race test (propose-roles, --send)
+      PASS  a mined apply-roles revert after a successful dry run fails (apply-roles, --send)
+      true
+              ok: the competing account's apply-roles receipt succeeded
+              ok: the raced transaction was mined with receipt status 0
+              ok: the mined revert is reported as a command failure
+      PASS  a watcher pauses checkpoints (pause-checkpoints, --send)
+              ok: checkpointsFrozenUntil is in the future (a 12-hour pause)
+      PASS  a watcher cancels the pending candidate (cancel-candidate, --send)
+              ok: the candidate is gone (submittedAt 0)
+      PASS  revoke-from by the freeze authority with no checkpoint 1 finalised is refused (UnknownCheckpoint)
+              ok: the vault's error name is decoded
+      PASS  the admin starts the handover (transfer-admin, --send)
+              ok: the new admin is pending
+      PASS  the new admin accepts (accept-admin, --send)
+              ok: the admin is the new one
+      PASS  the freeze authority retires the vault (retire, --send)
+              ok: the vault is retired
+      PASS  admin.sh status reflects the new state
+              ok: status shows ETH delisted
+              ok: status shows no deposit freeze
+              ok: status shows fee schedule 1 in force
+              ok: status shows the retired vault
+              ok: status names the new admin
+              ok: status names the new freeze authority
+      anvil-scenario.sh: the admin actions: 35 passed, 0 failed (the log: .scratch/ferrata-admin-test.lwMWiV/admin-actions.log)
+      anvil-scenario.sh: the scenario, the comparison and the admin actions all passed
+ok    the scenario script passed
+ok    an altered deposit root fails the report comparison
+ok    an altered admin role fails the report comparison
+ok    a relative time label alone does not fail the report comparison
+ok    the scenario ran: refused (NotAdmin)
+ok    the scenario ran: refused (NotFreezeAuthority)
+ok    the scenario ran: refused (NotWatcher)
+ok    the scenario ran: dry run only (no --send)
+ok    the scenario ran: set-token-cap, --send
+ok    the scenario ran: set-global-cap, --send
+ok    the scenario ran: set-deposits-frozen true, --send
+ok    the scenario ran: set-deposits-frozen false, --send
+ok    the scenario ran: set-releases-frozen true, --send
+ok    the scenario ran: set-releases-frozen false, --send
+ok    the scenario ran: announce-fees, --send
+ok    the scenario ran: apply-fees, --send
+ok    the scenario ran: revoke-from, --send
+ok    the scenario ran: propose-roles, --send
+ok    the scenario ran: set-deposits-enabled false, --send
+ok    the scenario ran: set-release-delay, --send
+ok    the scenario ran: raise-delta, --send
+ok    the scenario ran: set-token-releases-frozen true, --send
+ok    the scenario ran: set-checkpoints-frozen true, --send
+ok    the scenario ran: apply-roles, --send
+ok    the scenario ran: mined apply-roles revert
+ok    the scenario ran: pause-checkpoints, --send
+ok    the scenario ran: cancel-candidate, --send
+ok    the scenario ran: is refused (UnknownCheckpoint)
+ok    the scenario ran: transfer-admin, --send
+ok    the scenario ran: accept-admin, --send
+ok    the scenario ran: retire, --send
+
+test-admin.sh: 193 checks passed, 0 failed
+test-admin.sh: all checks passed

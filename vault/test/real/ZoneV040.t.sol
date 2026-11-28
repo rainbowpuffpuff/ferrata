@@ -26,7 +26,13 @@ abstract contract ZoneV040Fixture is RuleBMultiFixture {
     ///      v0.4.0-rc3) and the d480efc6 one (LEZ v0.4.0-rc1).
     bytes32 internal constant CHECKPOINT_B_0_3_5_IMAGE_ID =
         0x8917f58e76aa805dedc04fc5e2b70404f5078b66b271ec44aaa0c78d9f5eaf04;
-    bytes32 internal constant CHECKPOINT_B_IMAGE_ID = 0xdafa6ab9a26841681fd071b8e4cdfae514371f82902426dc9fb1e2c80d29cda0;
+    bytes32 internal constant CHECKPOINT_B_IMAGE_ID =
+        0xdafa6ab9a26841681fd071b8e4cdfae514371f82902426dc9fb1e2c80d29cda0;
+    /// @dev checkpoint/results/lez-0-4-0/README.md: rule (A) for LEZ v0.4.0 zones, built with checkpoint_b_lez040.
+    bytes32 internal constant CHECKPOINT_LEZ040_IMAGE_ID =
+        0xfb78cb9317aa041ca732dc5c5c56073d80539bcac1f193cd0bfe05cfd3bc8b53;
+    /// @dev docs/image-ids.md `release_31`: the release program, the same for every LEZ layout (zone-bridge-rc3.json's).
+    bytes32 internal constant RELEASE_31_IMAGE_ID = 0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd;
 
     function _path() internal pure virtual override returns (string memory) {
         return "test/real/fixtures/zone-v040-four-keys.json";
@@ -42,6 +48,22 @@ contract ZoneV040Test is ZoneV040Fixture {
     function setUp() public {
         _loadV040();
         _deploy(FerrataVault.Mode.B, imageId, _state(keys), 3, 2);
+    }
+
+    /// The deployment parameters a v0.4.0 zone's vault is created with (script/params/sepolia-v040.template.json, read by
+    /// script/deploy_core.py and script/DeployVault.s.sol) pin the program this real seal verifies under, beside the
+    /// rule (A) program built with it and the release program the release candidates' real releases verify under.
+    function test_v040_theDeployParametersPinTheProvenProgram() public view {
+        string memory params = vm.readFile("script/params/sepolia-v040.template.json");
+        assertEq(vm.parseJsonBytes32(params, ".checkpointImageIdB"), imageId, "rule (B): the proven program");
+        assertEq(vm.parseJsonBytes32(params, ".checkpointImageIdB"), CHECKPOINT_B_LEZ040_IMAGE_ID);
+        assertEq(vm.parseJsonBytes32(params, ".checkpointImageIdA"), CHECKPOINT_LEZ040_IMAGE_ID, "rule (A): its pair");
+        assertEq(vm.parseJsonBytes32(params, ".releaseImageId"), RELEASE_31_IMAGE_ID, "the release program, unchanged");
+        string memory rc3 = vm.readFile("script/params/sepolia-31.template.json");
+        assertEq(
+            vm.parseJsonBytes32(rc3, ".checkpointImageIdB"), CHECKPOINT_B_0_3_5_IMAGE_ID, "rc3's template unchanged"
+        );
+        assertEq(vm.parseJsonBytes32(rc3, ".releaseImageId"), RELEASE_31_IMAGE_ID);
     }
 
     function test_v040_theJournalIsThreeOfFourOverTheZone() public view {
@@ -210,6 +232,27 @@ contract ZoneV040WrongProgramTest is ZoneV040Fixture {
     }
 }
 
+/// @notice The same vault, the same programs and genesis, at another address than the journal names: the real v0.4.0
+///         seal is refused (the vault's own address is part of the statement it verifies).
+contract ZoneV040AnotherVaultTest is ZoneV040Fixture {
+    function _vaultAddress(address) internal pure override returns (address) {
+        return address(uint160(uint256(keccak256("another vault, not the journal's"))));
+    }
+
+    function setUp() public {
+        _loadV040();
+        _deploy(FerrataVault.Mode.B, imageId, _state(keys), 3, 2);
+    }
+
+    function test_v040_aVaultAtAnotherAddressRefusesIt() public {
+        (,, address named,,) = abi.decode(journal, (bytes32, uint256, address, bytes32, FerrataVault.Checkpoint));
+        assertTrue(address(vault) != named, "the vault is not where the journal says");
+        assertEq(vault.genesisState(), _checkpoint().parentState, "otherwise the same vault");
+        vm.expectRevert(VerificationFailed.selector);
+        vault.submitCandidate{gas: TAMPERED_CALL_GAS}(_checkpoint(), seal);
+    }
+}
+
 /// @notice The rc3 zone's real checkpoint (checkpoint_b_0_3_5) on a vault that pins v0.4.0's program: refused.
 contract ZoneV040RefusesRc3Test is ZoneV040Fixture {
     function _path() internal pure override returns (string memory) {
@@ -237,7 +280,9 @@ contract ZoneV040Gas is ZoneV040Fixture {
     function test_gas_v040() public {
         FerrataVault.Checkpoint memory c = _checkpoint();
         vault.submitCandidate(c, seal);
-        console2.log("LEZ v0.4.0 rule (B) n=4 t=3: submitCandidate, real checkpoint_b_lez040 seal", vm.lastCallGas().gasTotalUsed);
+        console2.log(
+            "LEZ v0.4.0 rule (B) n=4 t=3: submitCandidate, real checkpoint_b_lez040 seal", vm.lastCallGas().gasTotalUsed
+        );
         vm.warp(block.timestamp + WAIT);
         vault.finalizeAttested(c);
         console2.log("LEZ v0.4.0 rule (B) n=4 t=3: finalizeAttested after the wait", vm.lastCallGas().gasTotalUsed);

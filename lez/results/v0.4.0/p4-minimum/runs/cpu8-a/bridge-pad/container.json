@@ -1,0 +1,113 @@
+{
+ "declared": {
+  "modal_cpu_request_and_limit": 8.0,
+  "modal_memory_mib_request_and_limit": 16384
+ },
+ "nproc": "8",
+ "nproc_all": "8",
+ "os_cpu_count": 8,
+ "sched_getaffinity": 8,
+ "cpuinfo_processors": 8,
+ "cpuinfo_model_names": [
+  "unknown"
+ ],
+ "cpuinfo_ids": [
+  [
+   "bogomips",
+   "2882.13"
+  ],
+  [
+   "cache size",
+   "8192 KB"
+  ],
+  [
+   "cpu family",
+   "25"
+  ],
+  [
+   "model",
+   "1"
+  ],
+  [
+   "stepping",
+   "unknown"
+  ],
+  [
+   "vendor_id",
+   "AuthenticAMD"
+  ]
+ ],
+ "cpuinfo_siblings": [
+  "8"
+ ],
+ "cpuinfo_cpu_cores": [
+  "8"
+ ],
+ "cpu_flags": [
+  "adx",
+  "avx2",
+  "bmi2",
+  "ht",
+  "sha_ni"
+ ],
+ "cgroup": {
+  "cgroup.controllers": null,
+  "cpu.max": null,
+  "cpu.weight": null,
+  "cpuset.cpus.effective": null,
+  "memory.max": null,
+  "memory.high": null,
+  "memory.current": null,
+  "memory.peak": null,
+  "memory.swap.max": null,
+  "memory.events": null,
+  "memory/memory.limit_in_bytes": "17179869184",
+  "memory/memory.max_usage_in_bytes": null,
+  "memory/memory.usage_in_bytes": "70148096",
+  "cpu/cpu.cfs_quota_us": "800000",
+  "cpu/cpu.cfs_period_us": "100000",
+  "cpuset/cpuset.cpus": "0-7"
+ },
+ "proc_self_cgroup": "7:pids:/ta-01M8GZ4VNC967VESB9R982T1HR\n6:memory:/ta-01M8GZ4VNC967VESB9R982T1HR\n5:job:/ta-01M8GZ4VNC967VESB9R982T1HR\n4:devices:/ta-01M8GZ4VNC967VESB9R982T1HR\n3:cpuset:/ta-01M8GZ4VNC967VESB9R982T1HR\n2:cpuacct:/ta-01M8GZ4VNC967VESB9R982T1HR\n1:cpu:/ta-01M8GZ4VNC967VESB9R982T1HR",
+ "meminfo_kib": {
+  "MemTotal": 16777216,
+  "MemFree": 16708628,
+  "MemAvailable": 16708628,
+  "Cached": 31100,
+  "SwapTotal": 0,
+  "SwapFree": 0,
+  "Shmem": 0
+ },
+ "kernel": "Linux version 4.19.0-gvisor #1 SMP Sun Jan 10 15:06:54 PST 2016",
+ "os": "Ubuntu 24.04.5 LTS",
+ "glibc": "ldd (Ubuntu GLIBC 2.39-0ubuntu8.9) 2.39",
+ "env": {
+  "MODAL_REGION": "us-east",
+  "MODAL_CLOUD_PROVIDER": "CLOUD_PROVIDER_AZURE"
+ },
+ "job": "bridge-pad",
+ "tag": "v040-cpu8-mem16g",
+ "affinity": 0,
+ "manifest": {
+  "binary_from": "lez/target/debug/prove_bridge",
+  "ferrata_commit": "aa099d8a8debf3726770cd2836ff6729547f3277",
+  "ferrata_uncommitted_changes": 3,
+  "expected_bridge_image_id": "7e39359d8d447d6e98696a4a64266c0d12aaa2a2bdcfd0a3704545fbbfbc26e0",
+  "prove_command": "FERRATA_EXPECT_BRIDGE_IMAGE_ID=<expected_bridge_image_id> RISC0_DEV_MODE=0 RISC0_SERVER_PATH=<r0vm 3.0.5 built with CUDA> /usr/bin/time -v ./prove_bridge --claim-out bridge-private-claim-tx.borsh --burn-out bridge-private-burn-tx.borsh > prove-bridge.log 2>&1",
+  "files": {
+   "prove_bridge": {
+    "bytes": 15001096,
+    "sha256": "a23add8b9b20949aebe9c7d931acf54f90545294450dd25a82e5738ac78cfbb4"
+   }
+  }
+ },
+ "input_hashes_equal_manifest": true,
+ "r0vm_version": "risc0-r0vm 3.1.0",
+ "r0vm_sha256": "990c7e55c5627c6d78968c5fa6c6c98119a6282b5298831ccb52178f0dff9310",
+ "image_ids": "bridge image 7e39359d8d447d6e98696a4a64266c0d12aaa2a2bdcfd0a3704545fbbfbc26e0 (646252 ELF bytes); RISC0_DEV_MODE off; shape wallet",
+ "env_set": {
+  "RISC0_DEV_MODE": "0",
+  "RISC0_INFO": "1",
+  "RUST_LOG": "info"
+ }
+}

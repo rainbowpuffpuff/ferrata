@@ -1,0 +1,82 @@
+{
+ "run": 1,
+ "exit_code": 0,
+ "wall_s": 669.74,
+ "gnu_time": {
+  "user_s": "9703.45",
+  "sys_s": "53.99",
+  "cpu_percent": "1456%",
+  "wall": "11:09.72",
+  "max_rss_kib": "9653120",
+  "exit_status": "0"
+ },
+ "proof_lines": [
+  "private claim: REAL PROOF: execute_and_prove 365.6 s (prove + settle 366.1 s); receipt (succinct InnerReceipt, borsh) 223047 bytes; transaction 238448 bytes",
+  "private burn: REAL PROOF: execute_and_prove 295.0 s (prove + settle 295.4 s); receipt (succinct InnerReceipt, borsh) 223047 bytes; transaction 237889 bytes"
+ ],
+ "sampled": {
+  "max": {
+   "cgroup_current_bytes": 9925476352,
+   "meminfo_used_kib": 9693008,
+   "rss_sum_kib": 9748380,
+   "r0vm_rss_kib": 9648216
+  },
+  "samples": 1336,
+  "period_s": 0.5,
+  "cpu_s_by_process_name": {
+   "prove_bridge": 1.1,
+   "r0vm": 9737.9
+  }
+ },
+ "cgroup_after": {
+  "cgroup.controllers": null,
+  "cpu.max": null,
+  "cpu.weight": null,
+  "cpuset.cpus.effective": null,
+  "memory.max": null,
+  "memory.high": null,
+  "memory.current": null,
+  "memory.peak": null,
+  "memory.swap.max": null,
+  "memory.events": null,
+  "memory/memory.limit_in_bytes": "17179869184",
+  "memory/memory.max_usage_in_bytes": null,
+  "memory/memory.usage_in_bytes": "70307840",
+  "cpu/cpu.cfs_quota_us": "1600000",
+  "cpu/cpu.cfs_period_us": "100000",
+  "cpuset/cpuset.cpus": "0-15"
+ },
+ "txs": {
+  "tx-claim.borsh": {
+   "bytes": 238448,
+   "sha256": "3bb8e614c2c02f16638c9c6413f80d4b68b733d1a8d8860c0f396512981cb019"
+  },
+  "tx-burn.borsh": {
+   "bytes": 237889,
+   "sha256": "a07cbacca7673d2eb31faa45d3f9b3a9808ca173a782d28cbc436a852f282e53"
+  }
+ },
+ "settle_exit": 0,
+ "settle_wall_s": 9.03,
+ "settle_lines": [
+  "private claim: SETTLED FROM tx-claim.borsh (receipt verified): receipt 223047 bytes, transaction 238448 bytes, settled in 0.5 s",
+  "private claim: settled: execution gas 561,197 (PRIVATE_VERIFY_GAS 409,764 + public part 151,433 cycles), storage gas 238,448, base fee 6,397,160; receipt at bytes 15,401..238,448 of 238,448",
+  "private burn: SETTLED FROM tx-burn.borsh (receipt verified): receipt 223047 bytes, transaction 237889 bytes, settled in 0.3 s",
+  "private burn: settled: execution gas 518,778 (PRIVATE_VERIFY_GAS 409,764 + public part 109,014 cycles), storage gas 237,889, base fee 6,053,336; receipt at bytes 14,842..237,889 of 237,889"
+ ],
+ "tamper": [
+  {
+   "tx": "tx-claim.borsh",
+   "flipped_bit0_of_byte": 119224,
+   "settle_exit": 101,
+   "log_tail": "er root n = 8, configuration 58c6c27cdab6; N = 1dbba1cacb2c3b88480a9f252a16cac0d96c2685524509f4b2165d1a6df068c2\n\nthread 'main' (1078) panicked at harness/src/bin/prove_bridge.rs:366:33:\nprivate claim: settlement refuses /root/p4/bridge-pad/run-1/tampered-tx-claim.borsh: Invalid privacy preserving execution circuit proof\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n"
+  },
+  {
+   "tx": "tx-burn.borsh",
+   "flipped_bit0_of_byte": 118944,
+   "settle_exit": 101,
+   "log_tail": "public part 151,433 cycles), storage gas 238,448, base fee 6,397,160; receipt at bytes 15,401..238,448 of 238,448\n\nthread 'main' (1459) panicked at harness/src/bin/prove_bridge.rs:366:33:\nprivate burn: settlement refuses /root/p4/bridge-pad/run-1/tampered-tx-burn.borsh: Invalid privacy preserving execution circuit proof\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n"
+  }
+ ],
+ "finished_at_utc": "2026-11-28T13:26:33Z"
+}

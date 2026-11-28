@@ -1,0 +1,23 @@
+consumer image 41a36bde4976fb08fafc8df730d0be5dac5520f8eb9081aa42a25c97f01029c2 (485892 ELF bytes); program image 95a93abfe4073a7eaad8f86be311af45e7729f1c3dba7f1b0ce016b7b1b8e2f1 (641184 ELF bytes); RISC0_DEV_MODE off; shape wallet
+record: header(id, 15624480) of instance 599a0de5f1dc, mainnet block 26384851; fact: Transfer of token a0b86991c6218b36c1d19d4a2e9eb0ce3606eb48 in transaction 0, log 0
+SETTLED FROM tx-attest.borsh (receipt verified): receipt 223047 bytes, transaction 238086 bytes, settled in 0.2 s
+public_context.actors (2): native@5eMLvcGKqkd2jjPs37Ftzz6LsCq7ZL3EDE8XiNYa6sYt, ferrata@G5JyYwZxxgejuedmBNprXoQT9LH1Wei7r2bFY5WanSg6
+public_context.authorized_accounts: {}
+execution.public_root: None
+execution.boundary (6 steps):
+  - PrivateToPublic from consumer@A1nvfqynRFZ2AUDBmMsEqp3J9TnFJGLff3p54jMKwRWg to ferrata@G5JyYwZxxgejuedmBNprXoQT9LH1Wei7r2bFY5WanSg6: Read (1 bytes)
+  - PublicToPrivate from ferrata@G5JyYwZxxgejuedmBNprXoQT9LH1Wei7r2bFY5WanSg6 to consumer@A1nvfqynRFZ2AUDBmMsEqp3J9TnFJGLff3p54jMKwRWg: StateReply { state: 365 bytes } (369 bytes)
+  - EndPrivateSubtree
+  - EndPublicSubtree
+  - PrivateToPublic from native@6ehfK7Ryqg5RFCJUhsKAGkSAPPrFBRcXaGv5hCrZvWaS to native@5eMLvcGKqkd2jjPs37Ftzz6LsCq7ZL3EDE8XiNYa6sYt: Some(Credit(100000000)) (17 bytes)
+  - EndPublicSubtree
+execution.program_image_claims (1):
+  - Disclosed { program: consumer, image_id: 41a36bde4976fb08fafc8df730d0be5dac5520f8eb9081aa42a25c97f01029c2 }
+execution.private_actions (7): each a nullifier, a commitment-tree root, a new commitment and an encrypted note (11256 bytes)
+execution.async_messages: 0
+execution.recovery_bindings: 1
+execution.validity: ValidityWindows { blocks: ValidityWindow { from: None, to: None }, timestamps: ValidityWindow { from: None, to: None } }
+execution.fee: Some("refund_to None, fallback true")
+nonces: 0, admission evidence: 0
+
+settled: execution gas 421,737 (PRIVATE_VERIFY_GAS 409,764 + public part 11,973 cycles), storage gas 238,086, base fee 5,278,584

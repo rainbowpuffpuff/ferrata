@@ -629,6 +629,16 @@ jobs:
       # e2e/seqnet deploys the vault through these functions in every mode; DeployVault once refused them unnoticed.
       - name: e2e/seqnet's vault deployment (e2e/seqnet/vault.sh, on anvil)
         run: bash e2e/seqnet/test-vault-deploy.sh
+      # The privacy suite's Ethereum half as its driver runs it (vault/script/privacy-half.sh) refuses to
+      # pass without the LEZ half's data: no directory, one outside target/privacy, no scenario, an unreadable one, a
+      # forge writing nothing over stale output; PrivacySuite skips only when no directory is named.
+      - name: The privacy suite's vault half refuses missing data (vault/script/test-privacy-half.sh)
+        run: bash vault/script/test-privacy-half.sh
+      # The Sepolia deploy tool's checks (vault/script/deploy_core.py, run by deploy_sepolia.py) end to end on a local
+      # anvil with Sepolia's chain id: every refusal (the programs of two LEZ layouts or versions mixed among them), the
+      # --dry path with LEZ v0.4.0's programs and zone, the signed path, a resume, nothing ever sent elsewhere.
+      - name: The Sepolia deploy tool's checks on a local anvil (scripts/test_deploy_sepolia.py)
+        run: TMPDIR="$RUNNER_TEMP" python3 -I scripts/test_deploy_sepolia.py
 
   # The dependency policy (deny.toml) over every Rust workspace (scripts/deny_all.py): licences, bans and sources block,
   # and the workspaces that need the upstream sources (the root, cli, lez) must have passed, not been skipped (the trees
@@ -937,7 +947,7 @@ jobs:
       - name: Every offline check of the quick tier
         run: python3 -I scripts/verify.py --all --offline --strict
       - name: The tamper tests of every check family
-        run: python3 -I scripts/test_verify.py && python3 -I scripts/test_verify_lc.py && python3 -I scripts/test_verify_zone.py && python3 -I scripts/test_verify_zone_v040.py && python3 -I scripts/test_verify_lez040.py && python3 -I scripts/test_verify_lez040_ids.py && python3 -I scripts/test_verify_lez040_runs.py && python3 -I scripts/test_verify_f13.py && python3 -I scripts/test_verify_f13_lez.py && python3 -I scripts/test_verify_f7.py && python3 -I scripts/test_verify_bridge.py && python3 -I scripts/test_verify_bridge_rows.py && python3 -I scripts/test_verify_sec.py
+        run: python3 -I scripts/test_verify.py && python3 -I scripts/test_verify_lc.py && python3 -I scripts/test_verify_zone.py && python3 -I scripts/test_verify_zone_v040.py && python3 -I scripts/test_verify_lez040.py && python3 -I scripts/test_verify_lez040_ids.py && python3 -I scripts/test_verify_lez040_runs.py && python3 -I scripts/test_verify_lez040_device.py && python3 -I scripts/test_verify_f13.py && python3 -I scripts/test_verify_f13_lez.py && python3 -I scripts/test_verify_f7.py && python3 -I scripts/test_verify_bridge.py && python3 -I scripts/test_verify_bridge_rows.py && python3 -I scripts/test_verify_sec.py
       - name: The checks and their tests left the tree as they found it
         if: always()
         run: |

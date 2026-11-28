@@ -1,0 +1,400 @@
+  admin                  0x45b79e1084B819ae1e0ec6A86e8081Abd30bbBDa
+  freezeAuthority        0xC73f7b7F752283f07055DC2DD94E67794eCC1422
+  watchers               ['0x41A110c2D4773B12fD263a4f0c13529ebbF893f1', '0x84E738646E506dD50CDa9d8B23058518989281b2', '0x0000000000000000000000000000000000000000']
+  nMin, tMin             (1, 1)
+  delta, deltaFloor      (3600, 3600)
+  revokeWindow           86400
+  maxFreeze              2592000
+  minReleaseDelay        0
+  releaseCapFloor        10025000000
+  feeRecipient           0x45b79e1084B819ae1e0ec6A86e8081Abd30bbBDa
+  globalCap deposit      [1030000000000, 11921297, 1030000000000]
+  globalCap release      [1030000000000, 11921297, 1030000000000]
+  ETH cap deposit        [10000000000000000000, 115740740740741, 10000000000000000000]
+  ETH cap release        [10000000000000000000, 115740740740741, 10000000000000000000]
+deployment: 9 of 9 checks hold
+addresses:
+  groth16Verifier  0x82AA2B615E72F03Ecc11d2A606bdB4392c6AD09d
+  emergencyStop    0xBdFD007E00CA057d9173b67eCf71c91226E86a77
+  registry         0xfa4621681EdA3ABd22C27B3c6FEAd51347b38196
+  vault            0xa073d95b37439Ad8BafCcd491C6f54b73a8D0DAB
+  token            0x0F042C290ec5419d5C7a8fD8cf7851b2969282c5
+no RISC Zero router: the vault calls the stop, the stop calls the verifier (decision D1 (a))
+to verify (from a checkout of this tree, vault/):
+  the record:  modal volume get ferrata-deploy fork-test-main.json deployments/fork-test-main.json
+  Sourcify:    FERRATA_FIXTURE=deployments/fork-test-main.json script/sourcify.sh risc0   (RISC Zero's sources)
+               FERRATA_FIXTURE=deployments/fork-test-main.json FERRATA_PUBLISH_SOURCES=yes script/sourcify.sh vault   (publishes this repository's vault sources)
+               FERRATA_FIXTURE=deployments/fork-test-main.json script/sourcify.sh status
+  Etherscan (https://sepolia.etherscan.io): each address above; once Sourcify holds the sources, Read Contract shows the values read back above
+chain 11155111; deployer 0x45b79e1084B819ae1e0ec6A86e8081Abd30bbBDa; balance 99.999984816551646335 ETH
+programs (RISC Zero 3.1): checkpoint_b 0x8917f58e76aa805dedc04fc5e2b70404f5078b66b271ec44aaa0c78d9f5eaf04 (Logos Blockchain 0.3.5-rc.1 (LEZ v0.4.0-rc3)), release 0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd; lezConfigId 0x705db11e47375f463538eb896c792de1a3e352152de4f43b7196de9b467968bd (= lezConfig's hash; it names chain 11155111 and the vault 0xa073d95b37439Ad8BafCcd491C6f54b73a8D0DAB), genesisState 0x8805ccd3d2fb02517ff18e1bca60db4bc60b679fd2dab32d7acf8b9607c6194f, nMin 1, tMin 1
+D1 (a): freeze authority 0xc73f7b7f752283f07055dc2dd94e67794ecc1422, watchers 0x41a110c2d4773b12fd263a4f0c13529ebbf893f1, 0x84e738646e506dd50cda9d8b23058518989281b2; Δ 3600 s; the stop's owner renounced before the token registrations
+resuming the record fork-test-main: last step done, complete True
+preflight: an anvil fork of the endpoint at block 67, the deployer impersonated with its real balance; nothing is sent to the endpoint
+preflight: complete in 1 s, 0 transaction(s) by this start
+preflight: read back from the chain:
+  verifier VERSION       3.1.0
+  verifier SELECTOR      0xe71e6620
+  stop owner             0x0000000000000000000000000000000000000000
+  stop paused            false
+  stop verifier          0x82AA2B615E72F03Ecc11d2A606bdB4392c6AD09d
+  vault verifier         0xBdFD007E00CA057d9173b67eCf71c91226E86a77
+  checkpointImageId      0x8917f58e76aa805dedc04fc5e2b70404f5078b66b271ec44aaa0c78d9f5eaf04
+  releaseImageId         0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd
+  lezConfigId            0x705db11e47375f463538eb896c792de1a3e352152de4f43b7196de9b467968bd
+  genesisState           0x8805ccd3d2fb02517ff18e1bca60db4bc60b679fd2dab32d7acf8b9607c6194f
+  mode                   1
+  admin                  0x45b79e1084B819ae1e0ec6A86e8081Abd30bbBDa
+  freezeAuthority        0xC73f7b7F752283f07055DC2DD94E67794eCC1422
+  watchers               ['0x41A110c2D4773B12fD263a4f0c13529ebbF893f1', '0x84E738646E506dD50CDa9d8B23058518989281b2', '0x0000000000000000000000000000000000000000']
+  nMin, tMin             (1, 1)
+  delta, deltaFloor      (3600, 3600)
+  revokeWindow           86400
+  maxFreeze              2592000
+  minReleaseDelay        0
+  releaseCapFloor        10025000000
+  feeRecipient           0x45b79e1084B819ae1e0ec6A86e8081Abd30bbBDa
+  globalCap deposit      [1030000000000, 11921297, 1030000000000]
+  globalCap release      [1030000000000, 11921297, 1030000000000]
+  ETH cap deposit        [10000000000000000000, 115740740740741, 10000000000000000000]
+  ETH cap release        [10000000000000000000, 115740740740741, 10000000000000000000]
+preflight: 9 of 9 checks hold
+deployment: signing with the deployer key; every transaction journaled before it leaves
+deployment: complete in 1 s, 0 transaction(s) by this start
+deployment: read back from the chain:
+  verifier VERSION       3.1.0
+  verifier SELECTOR      0xe71e6620
+  stop owner             0x0000000000000000000000000000000000000000
+  stop paused            false
+  stop verifier          0x82AA2B615E72F03Ecc11d2A606bdB4392c6AD09d
+  vault verifier         0xBdFD007E00CA057d9173b67eCf71c91226E86a77
+  checkpointImageId      0x8917f58e76aa805dedc04fc5e2b70404f5078b66b271ec44aaa0c78d9f5eaf04
+  releaseImageId         0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd
+  lezConfigId            0x705db11e47375f463538eb896c792de1a3e352152de4f43b7196de9b467968bd
+  genesisState           0x8805ccd3d2fb02517ff18e1bca60db4bc60b679fd2dab32d7acf8b9607c6194f
+  mode                   1
+  admin                  0x45b79e1084B819ae1e0ec6A86e8081Abd30bbBDa
+  freezeAuthority        0xC73f7b7F752283f07055DC2DD94E67794eCC1422
+  watchers               ['0x41A110c2D4773B12fD263a4f0c13529ebbF893f1', '0x84E738646E506dD50CDa9d8B23058518989281b2', '0x0000000000000000000000000000000000000000']
+  nMin, tMin             (1, 1)
+  delta, deltaFloor      (3600, 3600)
+  revokeWindow           86400
+  maxFreeze              2592000
+  minReleaseDelay        0
+  releaseCapFloor        10025000000
+  feeRecipient           0x45b79e1084B819ae1e0ec6A86e8081Abd30bbBDa
+  globalCap deposit      [1030000000000, 11921297, 1030000000000]
+  globalCap release      [1030000000000, 11921297, 1030000000000]
+  ETH cap deposit        [10000000000000000000, 115740740740741, 10000000000000000000]
+  ETH cap release        [10000000000000000000, 115740740740741, 10000000000000000000]
+deployment: 9 of 9 checks hold
+addresses:
+  groth16Verifier  0x82AA2B615E72F03Ecc11d2A606bdB4392c6AD09d
+  emergencyStop    0xBdFD007E00CA057d9173b67eCf71c91226E86a77
+  registry         0xfa4621681EdA3ABd22C27B3c6FEAd51347b38196
+  vault            0xa073d95b37439Ad8BafCcd491C6f54b73a8D0DAB
+  token            0x0F042C290ec5419d5C7a8fD8cf7851b2969282c5
+no RISC Zero router: the vault calls the stop, the stop calls the verifier (decision D1 (a))
+to verify (from a checkout of this tree, vault/):
+  the record:  modal volume get ferrata-deploy fork-test-main.json deployments/fork-test-main.json
+  Sourcify:    FERRATA_FIXTURE=deployments/fork-test-main.json script/sourcify.sh risc0   (RISC Zero's sources)
+               FERRATA_FIXTURE=deployments/fork-test-main.json FERRATA_PUBLISH_SOURCES=yes script/sourcify.sh vault   (publishes this repository's vault sources)
+               FERRATA_FIXTURE=deployments/fork-test-main.json script/sourcify.sh status
+  Etherscan (https://sepolia.etherscan.io): each address above; once Sourcify holds the sources, Read Contract shows the values read back above
+chain 11155111; deployer 0x45b79e1084B819ae1e0ec6A86e8081Abd30bbBDa; balance 99.999984816551646335 ETH
+programs (RISC Zero 3.1): checkpoint_b 0x8917f58e76aa805dedc04fc5e2b70404f5078b66b271ec44aaa0c78d9f5eaf04 (Logos Blockchain 0.3.5-rc.1 (LEZ v0.4.0-rc3)), release 0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd; lezConfigId 0x705db11e47375f463538eb896c792de1a3e352152de4f43b7196de9b467968bd (= lezConfig's hash; it names chain 11155111 and the vault 0xa073d95b37439Ad8BafCcd491C6f54b73a8D0DAB), genesisState 0x8805ccd3d2fb02517ff18e1bca60db4bc60b679fd2dab32d7acf8b9607c6194f, nMin 1, tMin 1
+D1 (a): freeze authority 0xc73f7b7f752283f07055dc2dd94e67794ecc1422, watchers 0x41a110c2d4773b12fd263a4f0c13529ebbf893f1, 0x84e738646e506dd50cda9d8b23058518989281b2; Δ 3600 s; the stop's owner renounced before the token registrations
+resuming the record fork-test-main: last step done, complete True
+preflight: an anvil fork of the endpoint at block 83, the deployer impersonated with its real balance; nothing is sent to the endpoint
+preflight: complete in 1 s, 0 transaction(s) by this start
+preflight: read back from the chain:
+  verifier VERSION       3.1.0
+  verifier SELECTOR      0xe71e6620
+  stop owner             0x0000000000000000000000000000000000000000
+  stop paused            false
+  stop verifier          0x82AA2B615E72F03Ecc11d2A606bdB4392c6AD09d
+  vault verifier         0xBdFD007E00CA057d9173b67eCf71c91226E86a77
+  checkpointImageId      0x8917f58e76aa805dedc04fc5e2b70404f5078b66b271ec44aaa0c78d9f5eaf04
+  releaseImageId         0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd
+  lezConfigId            0x705db11e47375f463538eb896c792de1a3e352152de4f43b7196de9b467968bd
+  genesisState           0x8805ccd3d2fb02517ff18e1bca60db4bc60b679fd2dab32d7acf8b9607c6194f
+  mode                   1
+  admin                  0x45b79e1084B819ae1e0ec6A86e8081Abd30bbBDa
+  freezeAuthority        0xC73f7b7F752283f07055DC2DD94E67794eCC1422
+  watchers               ['0x41A110c2D4773B12fD263a4f0c13529ebbF893f1', '0x84E738646E506dD50CDa9d8B23058518989281b2', '0x0000000000000000000000000000000000000000']
+  nMin, tMin             (1, 1)
+  delta, deltaFloor      (3600, 3600)
+  revokeWindow           86400
+  maxFreeze              2592000
+  minReleaseDelay        0
+  releaseCapFloor        10025000000
+  feeRecipient           0x45b79e1084B819ae1e0ec6A86e8081Abd30bbBDa
+  globalCap deposit      [1030000000000, 11921297, 1030000000000]
+  globalCap release      [1030000000000, 11921297, 1030000000000]
+  ETH cap deposit        [10000000000000000000, 115740740740741, 10000000000000000000]
+  ETH cap release        [10000000000000000000, 115740740740741, 10000000000000000000]
+preflight: 9 of 9 checks hold
+deployment: signing with the deployer key; every transaction journaled before it leaves
+deployment: complete in 1 s, 0 transaction(s) by this start
+deployment: read back from the chain:
+  verifier VERSION       3.1.0
+  verifier SELECTOR      0xe71e6620
+  stop owner             0x0000000000000000000000000000000000000000
+  stop paused            false
+  stop verifier          0x82AA2B615E72F03Ecc11d2A606bdB4392c6AD09d
+  vault verifier         0xBdFD007E00CA057d9173b67eCf71c91226E86a77
+  checkpointImageId      0x8917f58e76aa805dedc04fc5e2b70404f5078b66b271ec44aaa0c78d9f5eaf04
+  releaseImageId         0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd
+  lezConfigId            0x705db11e47375f463538eb896c792de1a3e352152de4f43b7196de9b467968bd
+  genesisState           0x8805ccd3d2fb02517ff18e1bca60db4bc60b679fd2dab32d7acf8b9607c6194f
+  mode                   1
+  admin                  0x45b79e1084B819ae1e0ec6A86e8081Abd30bbBDa
+  freezeAuthority        0xC73f7b7F752283f07055DC2DD94E67794eCC1422
+  watchers               ['0x41A110c2D4773B12fD263a4f0c13529ebbF893f1', '0x84E738646E506dD50CDa9d8B23058518989281b2', '0x0000000000000000000000000000000000000000']
+  nMin, tMin             (1, 1)
+  delta, deltaFloor      (3600, 3600)
+  revokeWindow           86400
+  maxFreeze              2592000
+  minReleaseDelay        0
+  releaseCapFloor        10025000000
+  feeRecipient           0x45b79e1084B819ae1e0ec6A86e8081Abd30bbBDa
+  globalCap deposit      [1030000000000, 11921297, 1030000000000]
+  globalCap release      [1030000000000, 11921297, 1030000000000]
+  ETH cap deposit        [10000000000000000000, 115740740740741, 10000000000000000000]
+  ETH cap release        [10000000000000000000, 115740740740741, 10000000000000000000]
+deployment: 9 of 9 checks hold
+addresses:
+  groth16Verifier  0x82AA2B615E72F03Ecc11d2A606bdB4392c6AD09d
+  emergencyStop    0xBdFD007E00CA057d9173b67eCf71c91226E86a77
+  registry         0xfa4621681EdA3ABd22C27B3c6FEAd51347b38196
+  vault            0xa073d95b37439Ad8BafCcd491C6f54b73a8D0DAB
+  token            0x0F042C290ec5419d5C7a8fD8cf7851b2969282c5
+no RISC Zero router: the vault calls the stop, the stop calls the verifier (decision D1 (a))
+to verify (from a checkout of this tree, vault/):
+  the record:  modal volume get ferrata-deploy fork-test-main.json deployments/fork-test-main.json
+  Sourcify:    FERRATA_FIXTURE=deployments/fork-test-main.json script/sourcify.sh risc0   (RISC Zero's sources)
+               FERRATA_FIXTURE=deployments/fork-test-main.json FERRATA_PUBLISH_SOURCES=yes script/sourcify.sh vault   (publishes this repository's vault sources)
+               FERRATA_FIXTURE=deployments/fork-test-main.json script/sourcify.sh status
+  Etherscan (https://sepolia.etherscan.io): each address above; once Sourcify holds the sources, Read Contract shows the values read back above
+chain 11155111; deployer 0x45b79e1084B819ae1e0ec6A86e8081Abd30bbBDa; balance 99.999984816551646335 ETH
+programs (RISC Zero 3.1): checkpoint_b 0x8917f58e76aa805dedc04fc5e2b70404f5078b66b271ec44aaa0c78d9f5eaf04 (Logos Blockchain 0.3.5-rc.1 (LEZ v0.4.0-rc3)), release 0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd; lezConfigId 0x705db11e47375f463538eb896c792de1a3e352152de4f43b7196de9b467968bd (= lezConfig's hash; it names chain 11155111 and the vault 0xa073d95b37439Ad8BafCcd491C6f54b73a8D0DAB), genesisState 0x8805ccd3d2fb02517ff18e1bca60db4bc60b679fd2dab32d7acf8b9607c6194f, nMin 1, tMin 1
+D1 (a): freeze authority 0xc73f7b7f752283f07055dc2dd94e67794ecc1422, watchers 0x41a110c2d4773b12fd263a4f0c13529ebbf893f1; Δ 3600 s; the stop's owner renounced before the token registrations
+ok
+test_05_resume_after_a_stop (__main__.DeployToolTest.test_05_resume_after_a_stop) ... chain 11155111; deployer 0xc16F25Ab29864f03156ed4964c13B7fE950C0063; balance 99.999999985965951400 ETH
+programs (RISC Zero 3.1): checkpoint_b 0x8917f58e76aa805dedc04fc5e2b70404f5078b66b271ec44aaa0c78d9f5eaf04 (Logos Blockchain 0.3.5-rc.1 (LEZ v0.4.0-rc3)), release 0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd; lezConfigId 0x287b23cba6fc1975cc011e537dd0ba76a6a214da13f37152e03474aefefbc133 (= lezConfig's hash; it names chain 11155111 and the vault 0x2658F64b511e710e72D667443c857f964C46BC29), genesisState 0x8805ccd3d2fb02517ff18e1bca60db4bc60b679fd2dab32d7acf8b9607c6194f, nMin 1, tMin 1
+D1 (a): freeze authority 0xc73f7b7f752283f07055dc2dd94e67794ecc1422, watchers 0x41a110c2d4773b12fd263a4f0c13529ebbf893f1; Δ 3600 s; the stop's owner renounced before the token registrations
+resuming the record fork-test-resume: last step emergencyStop, complete False
+preflight: an anvil fork of the endpoint at block 101, the deployer impersonated with its real balance; nothing is sent to the endpoint
+  FERRATA_SENT registry 0x615b1594a3ac202038b7a5ff0b3be067f3604ce4b893b9fcb8e58136f5b8f3ae gas limit 4031108, used 3224887
+  FERRATA_SENT vault 0xd72b0a45c23a727ab368bfb9294be1e6bf9d17d21097fc42749f93d99b42f6c8 gas limit 7268396, used 5814717
+  FERRATA_SENT token 0x4ac061ebc450f375e2be27208aa343c3a8773e3c761e9ef16af5e8d19413079c gas limit 635045, used 508036
+  FERRATA_SENT renounceStopOwner 0xdcb155900465ba19124f3aa660cf347fa99d8663a8e0a79a752483b41e5c784b gas limit 37905, used 25524
+  FERRATA_SENT registerETH 0xda6c845159fe15566872c76e17fc662cfd455163c13894e694e425f1929980d0 gas limit 950612, used 749163
+  FERRATA_SENT registerToken 0x5d7359120ea694b33642f03a6fdaaeee35c51f0fd760263b95668486a5f4a6d7 gas limit 951451, used 749821
+  warning: a zero LEZ definition (registration is write-once; set it in FERRATA_PARAMS)
+preflight: complete in 6 s, 6 transaction(s) by this start
+preflight: read back from the chain:
+  verifier VERSION       3.1.0
+  verifier SELECTOR      0xe71e6620
+  stop owner             0x0000000000000000000000000000000000000000
+  stop paused            false
+  stop verifier          0x625AE71af444f2c66236c17f261893BB05Ec0eD6
+  vault verifier         0x48a5a5549a9758873a4641173F2A62BD964F093D
+  checkpointImageId      0x8917f58e76aa805dedc04fc5e2b70404f5078b66b271ec44aaa0c78d9f5eaf04
+  releaseImageId         0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd
+  lezConfigId            0x287b23cba6fc1975cc011e537dd0ba76a6a214da13f37152e03474aefefbc133
+  genesisState           0x8805ccd3d2fb02517ff18e1bca60db4bc60b679fd2dab32d7acf8b9607c6194f
+  mode                   1
+  admin                  0xc16F25Ab29864f03156ed4964c13B7fE950C0063
+  freezeAuthority        0xC73f7b7F752283f07055DC2DD94E67794eCC1422
+  watchers               ['0x41A110c2D4773B12fD263a4f0c13529ebbF893f1', '0x0000000000000000000000000000000000000000', '0x0000000000000000000000000000000000000000']
+  nMin, tMin             (1, 1)
+  delta, deltaFloor      (3600, 3600)
+  revokeWindow           86400
+  maxFreeze              2592000
+  minReleaseDelay        0
+  releaseCapFloor        10025000000
+  feeRecipient           0xc16F25Ab29864f03156ed4964c13B7fE950C0063
+  globalCap deposit      [1030000000000, 11921297, 1030000000000]
+  globalCap release      [1030000000000, 11921297, 1030000000000]
+  ETH cap deposit        [10000000000000000000, 115740740740741, 10000000000000000000]
+  ETH cap release        [10000000000000000000, 115740740740741, 10000000000000000000]
+preflight: 9 of 9 checks hold
+deployment: signing with the deployer key; every transaction journaled before it leaves
+  FERRATA_SENT registry 0x2c77e2aa9c1c3e94e01b272d9a90ad8765c82f94cf9b8f36b6f113708e4e0d8c gas limit 4031108, used 3224887
+  FERRATA_SENT vault 0x4ce6d4337bc40e03080f02b087c1aaca2f355662cebd6e3d41f8a5977d041c76 gas limit 7268396, used 5814717
+  FERRATA_SENT token 0x9b3941188698f6bc12c295e167b4106dbf89479b556e2cda367cd7ad0f81e8d9 gas limit 635045, used 508036
+  FERRATA_SENT renounceStopOwner 0xedd8bd9cad65cd96f35a820434a706cb47957ecca496dc1313f7e3d1e0f11e7c gas limit 37905, used 25524
+  FERRATA_SENT registerETH 0x55a6de53cebbf84a5b4d01f804152d487e2d3d3dc5caa8432eb8e9c666b42db1 gas limit 950612, used 749163
+  FERRATA_SENT registerToken 0xba0a58ad9762a1406938657f679e21804674c5ff26e6bc44bd5466b5b60b2699 gas limit 951451, used 749821
+  warning: a zero LEZ definition (registration is write-once; set it in FERRATA_PARAMS)
+deployment: complete in 7 s, 6 transaction(s) by this start
+deployment: read back from the chain:
+  verifier VERSION       3.1.0
+  verifier SELECTOR      0xe71e6620
+  stop owner             0x0000000000000000000000000000000000000000
+  stop paused            false
+  stop verifier          0x625AE71af444f2c66236c17f261893BB05Ec0eD6
+  vault verifier         0x48a5a5549a9758873a4641173F2A62BD964F093D
+  checkpointImageId      0x8917f58e76aa805dedc04fc5e2b70404f5078b66b271ec44aaa0c78d9f5eaf04
+  releaseImageId         0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd
+  lezConfigId            0x287b23cba6fc1975cc011e537dd0ba76a6a214da13f37152e03474aefefbc133
+  genesisState           0x8805ccd3d2fb02517ff18e1bca60db4bc60b679fd2dab32d7acf8b9607c6194f
+  mode                   1
+  admin                  0xc16F25Ab29864f03156ed4964c13B7fE950C0063
+  freezeAuthority        0xC73f7b7F752283f07055DC2DD94E67794eCC1422
+  watchers               ['0x41A110c2D4773B12fD263a4f0c13529ebbF893f1', '0x0000000000000000000000000000000000000000', '0x0000000000000000000000000000000000000000']
+  nMin, tMin             (1, 1)
+  delta, deltaFloor      (3600, 3600)
+  revokeWindow           86400
+  maxFreeze              2592000
+  minReleaseDelay        0
+  releaseCapFloor        10025000000
+  feeRecipient           0xc16F25Ab29864f03156ed4964c13B7fE950C0063
+  globalCap deposit      [1030000000000, 11921297, 1030000000000]
+  globalCap release      [1030000000000, 11921297, 1030000000000]
+  ETH cap deposit        [10000000000000000000, 115740740740741, 10000000000000000000]
+  ETH cap release        [10000000000000000000, 115740740740741, 10000000000000000000]
+deployment: 9 of 9 checks hold
+addresses:
+  groth16Verifier  0x625AE71af444f2c66236c17f261893BB05Ec0eD6
+  emergencyStop    0x48a5a5549a9758873a4641173F2A62BD964F093D
+  registry         0x55D5067939848BDA8D94E2442d2B8d6E3eee4BE3
+  vault            0x2658F64b511e710e72D667443c857f964C46BC29
+  token            0x314d920b834e584Fe548FA05854Ca1D27FCA2403
+no RISC Zero router: the vault calls the stop, the stop calls the verifier (decision D1 (a))
+to verify (from a checkout of this tree, vault/):
+  the record:  modal volume get ferrata-deploy fork-test-resume.json deployments/fork-test-resume.json
+  Sourcify:    FERRATA_FIXTURE=deployments/fork-test-resume.json script/sourcify.sh risc0   (RISC Zero's sources)
+               FERRATA_FIXTURE=deployments/fork-test-resume.json FERRATA_PUBLISH_SOURCES=yes script/sourcify.sh vault   (publishes this repository's vault sources)
+               FERRATA_FIXTURE=deployments/fork-test-resume.json script/sourcify.sh status
+  Etherscan (https://sepolia.etherscan.io): each address above; once Sourcify holds the sources, Read Contract shows the values read back above
+ok
+test_06_inherited_environment_is_ignored (__main__.DeployToolTest.test_06_inherited_environment_is_ignored) ... chain 11155111; deployer 0xf2934B0cfdA4b73baEf7857904aC51AED165bAD8; balance 100.000000000000000000 ETH
+programs (RISC Zero 3.1): checkpoint_b 0x8917f58e76aa805dedc04fc5e2b70404f5078b66b271ec44aaa0c78d9f5eaf04 (Logos Blockchain 0.3.5-rc.1 (LEZ v0.4.0-rc3)), release 0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd; lezConfigId 0x01342d5f0d5d1b22470226385a6637b8b86b1c3029a850a04cc2e4ff49757ad2 (= lezConfig's hash; it names chain 11155111 and the vault 0x491a14f260F6e11a1fC8f982F671b2A0d655d675), genesisState 0x8805ccd3d2fb02517ff18e1bca60db4bc60b679fd2dab32d7acf8b9607c6194f, nMin 1, tMin 1
+D1 (a): freeze authority 0xc73f7b7f752283f07055dc2dd94e67794ecc1422, watchers 0x41a110c2d4773b12fd263a4f0c13529ebbf893f1; Δ 3600 s; the stop's owner renounced before the token registrations
+  nonce 0: Groth16 verifier 3.1.0 at 0x0e7681e4E72f6ff763FE5f1c625E2a4a72C35c3a
+  nonce 1: emergency stop at 0x2a13e444815BFe54D89dF9D98b7cBd82aA7f5516
+  nonce 2: library FerrataRegistry at 0x552f5865993CF7cC1675eFd96958A145fF9F0E63
+  nonce 3: vault at 0x491a14f260F6e11a1fC8f982F671b2A0d655d675
+  nonce 4: test token at 0x2d7dA6818E99f0DF887d860a29B4B31B1A5Ff965
+--dry: an anvil fork of the endpoint at block 107, the deployer impersonated with its real balance; nothing is sent to the endpoint
+  FERRATA_SENT groth16Verifier 0x30ca6dc0394a5b135129cb35583e12b58ba9279fee906687f00a137bd94efcb4 gas limit 1474967, used 1179974
+  FERRATA_SENT emergencyStop 0x87c86c1d3df573ca4552cb67a03903c898a11f128c127e2ab8d4408ea03615a4 gas limit 564695, used 451756
+  FERRATA_SENT registry 0x39f751d6c2f4fedd69845cee879cbd72e613e53d48c83bd0640a13d4120070e7 gas limit 4031108, used 3224887
+  FERRATA_SENT vault 0x67fe7033655e900abf4e412313a372246b18febc23ec83189554cb808d2d4300 gas limit 7268426, used 5814741
+  FERRATA_SENT token 0x8673443e9ad0187ae13fe9bb7ad499fd0ee564e005e696723ddee528f0796fe3 gas limit 635045, used 508036
+  FERRATA_SENT renounceStopOwner 0xa287756a9950027cbfae4e0b4eff542f1d6bb6ecef2e947a2747728ac004e523 gas limit 37905, used 25524
+  FERRATA_SENT registerETH 0x54522cf8ec3baf24878e3dceda9ea2497ef98b1d54e1a96f39d42298df7040ff gas limit 950612, used 749163
+  FERRATA_SENT registerToken 0x0b644bce49366beec6bd22d0bb154f83970bfef01706782440536c0bec7fcd28 gas limit 951451, used 749821
+  warning: a zero LEZ definition (registration is write-once; set it in FERRATA_PARAMS)
+--dry: complete in 8 s, 8 transaction(s) by this start
+--dry: read back from the chain:
+  verifier VERSION       3.1.0
+  verifier SELECTOR      0xe71e6620
+  stop owner             0x0000000000000000000000000000000000000000
+  stop paused            false
+  stop verifier          0x0e7681e4E72f6ff763FE5f1c625E2a4a72C35c3a
+  vault verifier         0x2a13e444815BFe54D89dF9D98b7cBd82aA7f5516
+  checkpointImageId      0x8917f58e76aa805dedc04fc5e2b70404f5078b66b271ec44aaa0c78d9f5eaf04
+  releaseImageId         0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd
+  lezConfigId            0x01342d5f0d5d1b22470226385a6637b8b86b1c3029a850a04cc2e4ff49757ad2
+  genesisState           0x8805ccd3d2fb02517ff18e1bca60db4bc60b679fd2dab32d7acf8b9607c6194f
+  mode                   1
+  admin                  0xf2934B0cfdA4b73baEf7857904aC51AED165bAD8
+  freezeAuthority        0xC73f7b7F752283f07055DC2DD94E67794eCC1422
+  watchers               ['0x41A110c2D4773B12fD263a4f0c13529ebbF893f1', '0x0000000000000000000000000000000000000000', '0x0000000000000000000000000000000000000000']
+  nMin, tMin             (1, 1)
+  delta, deltaFloor      (3600, 3600)
+  revokeWindow           86400
+  maxFreeze              2592000
+  minReleaseDelay        0
+  releaseCapFloor        10025000000
+  feeRecipient           0xf2934B0cfdA4b73baEf7857904aC51AED165bAD8
+  globalCap deposit      [1030000000000, 11921297, 1030000000000]
+  globalCap release      [1030000000000, 11921297, 1030000000000]
+  ETH cap deposit        [10000000000000000000, 115740740740741, 10000000000000000000]
+  ETH cap release        [10000000000000000000, 115740740740741, 10000000000000000000]
+--dry: 9 of 9 checks hold
+addresses:
+  groth16Verifier  0x0e7681e4E72f6ff763FE5f1c625E2a4a72C35c3a
+  emergencyStop    0x2a13e444815BFe54D89dF9D98b7cBd82aA7f5516
+  registry         0x552f5865993CF7cC1675eFd96958A145fF9F0E63
+  vault            0x491a14f260F6e11a1fC8f982F671b2A0d655d675
+  token            0x2d7dA6818E99f0DF887d860a29B4B31B1A5Ff965
+no RISC Zero router: the vault calls the stop, the stop calls the verifier (decision D1 (a))
+to verify (from a checkout of this tree, vault/):
+  the record:  modal volume get ferrata-deploy fork-test-env.json deployments/fork-test-env.json
+  Sourcify:    FERRATA_FIXTURE=deployments/fork-test-env.json script/sourcify.sh risc0   (RISC Zero's sources)
+               FERRATA_FIXTURE=deployments/fork-test-env.json FERRATA_PUBLISH_SOURCES=yes script/sourcify.sh vault   (publishes this repository's vault sources)
+               FERRATA_FIXTURE=deployments/fork-test-env.json script/sourcify.sh status
+  Etherscan (https://sepolia.etherscan.io): each address above; once Sourcify holds the sources, Read Contract shows the values read back above
+ok
+test_07_lez040_programs (__main__.DeployToolTest.test_07_lez040_programs) ... chain 11155111; deployer 0x45b79e1084B819ae1e0ec6A86e8081Abd30bbBDa; balance 99.999984816551646335 ETH
+programs (RISC Zero 3.1): checkpoint_b 0x04a6ba29daefeb1472969677699cbfa6fb8cf937ea34e4632bdd293e75b36e7f (LEZ v0.4.0 (Logos Blockchain 0.4.0-rc.2)), release 0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd; lezConfigId 0x9022b4358dc8896dcdb4c92b67b4ba4a35f82a783d2bce91d26cb994ea8f6e0a (= lezConfig's hash; it names chain 11155111 and the vault 0x03D0245Ac501b7c20D346958A357782A0f68dca7), genesisState 0x8805ccd3d2fb02517ff18e1bca60db4bc60b679fd2dab32d7acf8b9607c6194f, nMin 1, tMin 1
+D1 (a): freeze authority 0xc73f7b7f752283f07055dc2dd94e67794ecc1422, watchers 0x41a110c2d4773b12fd263a4f0c13529ebbf893f1; Δ 3600 s; the stop's owner renounced before the token registrations
+  nonce 8: Groth16 verifier 3.1.0 at 0x327aA221084e5B00d40A473f0502994dABAC3987
+  nonce 9: emergency stop at 0x870F2ed2c2F188B60B1B7803d78B1E5A53350b24
+  nonce 10: library FerrataRegistry at 0x541f93963BD76275aC7B034AB1e8B79E0A7ca6F2
+  nonce 11: vault at 0x03D0245Ac501b7c20D346958A357782A0f68dca7
+  nonce 12: test token at 0x815F34BB0f89D816cbD4432dF12ACffCE5091366
+--dry: an anvil fork of the endpoint at block 107, the deployer impersonated with its real balance; nothing is sent to the endpoint
+  FERRATA_SENT groth16Verifier 0x7607b2b5ab69e48505ca1f02608e4a941febf105f2202b6519c9cb683d8ccd70 gas limit 1474967, used 1179974
+  FERRATA_SENT emergencyStop 0x5284f0f50a853801eeeea65f27fb1f8e9b3a9b623890f4628e56db3c811827b2 gas limit 564680, used 451744
+  FERRATA_SENT registry 0x2e02e020d12034ef669868aebc62656e3e4761c8a4532d32c7667b0d928ccfb7 gas limit 4031108, used 3224887
+  FERRATA_SENT vault 0xca3a63ca75fbc9df69846d05fd1fcea5ad18daedf634158f804d007e883f509c gas limit 7268426, used 5814741
+  FERRATA_SENT token 0xf857b77e084ea0210147fbb33f81ae8a566e0c1b1abbbe3f4f2843f9a43a03f1 gas limit 635045, used 508036
+  FERRATA_SENT renounceStopOwner 0xd19d44da63731451547c8271e2b5d29555df1574e7306e1db614a9c9b3ae546a gas limit 37905, used 25524
+  FERRATA_SENT registerETH 0x54da8a629ea733f09a6274787a38cbe9ecdeb67cba4d81f9e5cdd0f90b73bdde gas limit 950612, used 749163
+  FERRATA_SENT registerToken 0x301336aced23acf835f89bf4d8bcc54b780a86eac83576c79dcb8a4dcf50e097 gas limit 951451, used 749821
+  warning: a zero LEZ definition (registration is write-once; set it in FERRATA_PARAMS)
+--dry: complete in 8 s, 8 transaction(s) by this start
+--dry: read back from the chain:
+  verifier VERSION       3.1.0
+  verifier SELECTOR      0xe71e6620
+  stop owner             0x0000000000000000000000000000000000000000
+  stop paused            false
+  stop verifier          0x327aA221084e5B00d40A473f0502994dABAC3987
+  vault verifier         0x870F2ed2c2F188B60B1B7803d78B1E5A53350b24
+  checkpointImageId      0x04a6ba29daefeb1472969677699cbfa6fb8cf937ea34e4632bdd293e75b36e7f
+  releaseImageId         0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd
+  lezConfigId            0x9022b4358dc8896dcdb4c92b67b4ba4a35f82a783d2bce91d26cb994ea8f6e0a
+  genesisState           0x8805ccd3d2fb02517ff18e1bca60db4bc60b679fd2dab32d7acf8b9607c6194f
+  mode                   1
+  admin                  0x45b79e1084B819ae1e0ec6A86e8081Abd30bbBDa
+  freezeAuthority        0xC73f7b7F752283f07055DC2DD94E67794eCC1422
+  watchers               ['0x41A110c2D4773B12fD263a4f0c13529ebbF893f1', '0x0000000000000000000000000000000000000000', '0x0000000000000000000000000000000000000000']
+  nMin, tMin             (1, 1)
+  delta, deltaFloor      (3600, 3600)
+  revokeWindow           86400
+  maxFreeze              2592000
+  minReleaseDelay        0
+  releaseCapFloor        10025000000
+  feeRecipient           0x45b79e1084B819ae1e0ec6A86e8081Abd30bbBDa
+  globalCap deposit      [1030000000000, 11921297, 1030000000000]
+  globalCap release      [1030000000000, 11921297, 1030000000000]
+  ETH cap deposit        [10000000000000000000, 115740740740741, 10000000000000000000]
+  ETH cap release        [10000000000000000000, 115740740740741, 10000000000000000000]
+--dry: 9 of 9 checks hold
+addresses:
+  groth16Verifier  0x327aA221084e5B00d40A473f0502994dABAC3987
+  emergencyStop    0x870F2ed2c2F188B60B1B7803d78B1E5A53350b24
+  registry         0x541f93963BD76275aC7B034AB1e8B79E0A7ca6F2
+  vault            0x03D0245Ac501b7c20D346958A357782A0f68dca7
+  token            0x815F34BB0f89D816cbD4432dF12ACffCE5091366
+no RISC Zero router: the vault calls the stop, the stop calls the verifier (decision D1 (a))
+to verify (from a checkout of this tree, vault/):
+  the record:  modal volume get ferrata-deploy fork-test-v040.json deployments/fork-test-v040.json
+  Sourcify:    FERRATA_FIXTURE=deployments/fork-test-v040.json script/sourcify.sh risc0   (RISC Zero's sources)
+               FERRATA_FIXTURE=deployments/fork-test-v040.json FERRATA_PUBLISH_SOURCES=yes script/sourcify.sh vault   (publishes this repository's vault sources)
+               FERRATA_FIXTURE=deployments/fork-test-v040.json script/sourcify.sh status
+  Etherscan (https://sepolia.etherscan.io): each address above; once Sourcify holds the sources, Read Contract shows the values read back above
+ok
+test_the_v040_bridge_is_the_records (__main__.Lez040BridgesTest.test_the_v040_bridge_is_the_records) ... ok
+test_each_rule_b_program_takes_only_its_own_rule_a_program (__main__.ProgramPairsTest.test_each_rule_b_program_takes_only_its_own_rule_a_program) ... ok
+test_unknown_programs_and_release_stop (__main__.ProgramPairsTest.test_unknown_programs_and_release_stop) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 99.108s
+
+OK
