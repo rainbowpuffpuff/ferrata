@@ -1,6 +1,6 @@
 # Ferrata vs unmodified helios-consensus-core 0.12.0 — full step-path oracle run
-date_utc:      2026-11-28T10:17:17Z
-git_rev:       9bb1598e (lez-040r-verify)
+date_utc:      2026-11-28T11:43:13Z
+git_rev:       bed872e0 (lez-040r-verify)
 rustc:         rustc 1.93.0 (254b59607 2026-01-19)
 cargo:         cargo 1.93.0 (083ac5135 2025-12-15)
 host:          Linux 7.3.4-300.fc45.x86_64 x86_64
@@ -11,7 +11,7 @@ helios_pin:    helios-consensus-core 0.12.0 rev 2af9b41887e069144ee56cd710f3ddca
 helios_src_sha:17be8945b6af08d5b07da5f84d734c09c9375d86f982713beaf1a9cdfa410a20
 
 === [1/3] helios_step_oracle (default CI subset: pin, all 324 real updates, 33 spec vectors [96+15], 467 update + 17 boot/store + 18 step-only + 8 adopt-root, 45 re-signed, 400 random) ===
-    Finished `test` profile [optimized + debuginfo] target(s) in 0.14s
+    Finished `test` profile [optimized + debuginfo] target(s) in 0.15s
      Running tests/helios_step_oracle.rs (target/debug/deps/helios_step_oracle-4fef1c824b4cf541)
 
 running 8 tests
@@ -36,11 +36,11 @@ test every_field_mutation_agrees_with_helios_on_step_path ... ok
 real-update step-path oracle: 14 bootstraps, 324 updates (123 mainnet, 201 Sepolia; 105 period, 219 finality; 274 unique update payloads by sha256; 323 applied by step path, 1 valid optimistic-only NotNewer; mainnet periods {1899, 1900, 1901, 1902, 1903, 1906, 1907, 1908, 1909, 1910, 1911, 1912, 1913, 1914}, Sepolia periods {1378, 1379, 1380, 1381, 1382, 1383, 1384, 1385, 1386, 1387, 1388, 1389, 1390, 1391, 1392, 1393, 1394, 1395, 1396, 1397, 1398, 1399, 1400, 1401, 1402, 1403, 1404, 1405, 1406, 1407, 1408, 1409, 1410, 1411, 1412, 1413, 1414, 1415, 1416, 1417, 1422, 1425}; 336/336 repo .ssz files covered); 0 disagreements
 test every_recorded_real_update_in_repo_agrees_with_helios_on_step_path ... ok
 
-test result: ok. 7 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 13.85s
+test result: ok. 7 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 18.98s
 
 
 === [2/3] helios_step_oracle (full --ignored sweep: 10000 seeded random mutations across all 4 layouts/kinds on program step path) ===
-    Finished `test` profile [optimized + debuginfo] target(s) in 0.13s
+    Finished `test` profile [optimized + debuginfo] target(s) in 0.15s
      Running tests/helios_step_oracle.rs (target/debug/deps/helios_step_oracle-4fef1c824b4cf541)
 
 running 1 test
@@ -53,11 +53,11 @@ gloas-finality | 2500 | 2492 | 1 | 7
 gloas-period-fork | 2500 | 2492 | 0 | 8
 test full_random_mutations_across_all_layouts_agree_with_helios_on_step_path ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 7 filtered out; finished in 83.86s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 7 filtered out; finished in 105.73s
 
 
 === [3/3] helios_lab_record + helios_oracle (lab record replay, spec vectors, 2,000 mainnet random mutations, #871/#872 pins) ===
-    Finished `test` profile [optimized + debuginfo] target(s) in 0.12s
+    Finished `test` profile [optimized + debuginfo] target(s) in 0.22s
      Running tests/helios_lab_record.rs (target/debug/deps/helios_lab_record-1e3b807d5bf1b697)
 
 running 4 tests
@@ -71,7 +71,7 @@ test every_recorded_mainnet_update_agrees_with_helios ... ok
 sepolia: 138 updates (40 period, 98 finality), 1 layout upgrades, 39 rotations, 138 advances, 40 adoptions; finalized periods 1378..=1417; end: slot 11608192, period 1417, root 0x23362d573adb466832ebf105626d2e80dabf563ea9dab4fb10f61ac366925466, block None 0xd4a42182b06b311f6da56138c6c23c0c9d7a6a9fdda119e762cd4e0ebfe19384
 test every_recorded_sepolia_update_agrees_with_helios ... ok
 
-test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.86s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.89s
 
      Running tests/helios_oracle.rs (target/debug/deps/helios_oracle-daec2bd694324df0)
 
@@ -122,7 +122,7 @@ disagreements: 0
 
 test random_mutations_of_real_updates_agree_with_helios ... ok
 
-test result: ok. 10 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 10.54s
+test result: ok. 10 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 13.21s
 
 
-=== DONE: all Helios differential suites passed with 0 unexpected disagreements in 114 s ===
+=== DONE: all Helios differential suites passed with 0 unexpected disagreements in 145 s ===

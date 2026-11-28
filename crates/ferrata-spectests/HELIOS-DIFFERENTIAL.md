@@ -232,11 +232,12 @@ scripts/fetch-vectors.sh
 cargo test --locked -p ferrata-spectests --test helios_step_oracle -- --nocapture
 ```
 
-Full step-path + legacy Helios differential run (recorded 28 November 2026 on `x86_64` Linux, rustc 1.93.0, 114 s on a
+Full step-path + legacy Helios differential run (recorded 28 November 2026 on `x86_64` Linux, rustc 1.93.0, 145 s on a
 laptop, 11,404 step-path cases + 246 lab-record updates + 2,000 mainnet mutations, 0 unexpected disagreements,
 [`results/helios-step-oracle-2026-11-28.txt`](results/helios-step-oracle-2026-11-28.txt), path-redacted; with the 8
-adoption key-root binding cases and the Sepolia data of the LEZ v0.4.0 port's sequencer-attest rehearsal of 28 November
-2026, a bootstrap and three updates in `e2e/runs/ci-sequencer-attest-v040/fresh/`. The run before it, of 24 November 2026
+adoption key-root binding cases and the Sepolia data of the LEZ v0.4.0 port's sequencer-attest run of 28 November
+2026, a bootstrap and three updates in `e2e/runs/ci-sequencer-attest-v040/fresh/` (the run the zone piece recorded
+there at 10:51Z; an earlier recording of this run, with the rehearsal's two older finality updates, gave the same counts). The run before it, of 24 November 2026
 ([`results/helios-step-oracle-2026-11-24.txt`](results/helios-step-oracle-2026-11-24.txt), 223 s on a laptop / 168 s
 reproduced on the build box), ran 11,392 step-path cases, before both):
 

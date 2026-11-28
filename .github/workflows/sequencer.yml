@@ -13,10 +13,12 @@ name: sequencer
 #                        its standalone build, the wallet, the Logos Blockchain node 0.4.0-rc.2 by LEZ's resolver, r0vm
 #                        3.1.0), then the standalone sequencer with LEZ's sealed wallet (a transfer and its receipt) and
 #                        a node with four sequencers and their committee's parameter vote (checkpoint/attestor/zone-v040.sh).
-# The two v0.4.0 jobs run beside rc3's. sequencer-zone-v040 gates since its commands, run on a build box as this job
-# runs them, passed every step (e2e/runs/ci-zone-v040/, held by `verify.py lez040-run-ci-zone`); sequencer-attest-v040
-# stays `continue-on-error` (its result shown, a failure not failing the workflow; rc3 is what the test network runs)
-# until a run of it passes; remove it then.
+# The two v0.4.0 jobs run beside rc3's and gate like them: their commands, run on a build box as these jobs run them,
+# passed (e2e/runs/ci-zone-v040/, `verify.py lez040-run-ci-zone`; e2e/runs/ci-sequencer-attest-v040/, whose own check
+# step stopped on fresh-private's count, two transactions on v0.4.0, corrected in scripts/ci/sequencer-attest.sh since and
+# passing on that record, `verify.py lez040-run-sequencer-attest`). Not yet run on GitHub: on its 4-core runner one real
+# LEZ proof took 2,927 s (run 45333224944) and sequencer-attest-v040's fresh-private proves twice, an estimate within the
+# run step's 150 minutes, not a measurement.
 # Each job's data is fetched when it runs, so a run is never a replay that ages out of the attestation program's
 # weak-subjectivity window (the manual job's run of 21 November 2026 stopped on recorded data of 31 October,
 # e2e/runs/ci-sequencer-attest-2026-11-21/), and data older than a bound fails the run (the scripts' freshness checks).
@@ -148,8 +150,7 @@ jobs:
   # v0.4.0 for the sequencer, the live driver, the updater's backend and ferrata-day1; the guests from the committed tree).
   sequencer-attest-v040:
     runs-on: ubuntu-latest
-    # Shown, not gating, until a run passes (the header).
-    continue-on-error: true
+    # Gating: its commands passed on a build box as this job runs them (the header; e2e/runs/ci-sequencer-attest-v040/).
     env:
       FERRATA_CI_LEZ_TAG: v0.4.0
     timeout-minutes: 340

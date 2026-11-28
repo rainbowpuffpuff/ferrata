@@ -808,8 +808,8 @@ def lc_helios(ctx):
     recorded_cases = ci_cases + full[0]
     _expect(problems, ci_cases == 1404 and recorded_cases == 11404,
             f"R.6: suite totals CI={ci_cases}, recorded={recorded_cases}")
-    _expect(problems, "finished in 13.85s" in output, "R.6: recorded CI duration changed")
-    _expect(problems, "=== DONE: all Helios differential suites passed with 0 unexpected disagreements in 114 s ===" in output,
+    _expect(problems, "finished in 18.98s" in output, "R.6: recorded CI duration changed")
+    _expect(problems, "=== DONE: all Helios differential suites passed with 0 unexpected disagreements in 145 s ===" in output,
             "R.6: final zero-disagreement run summary absent")
     pin_rev = re.search(r"^helios_pin:.*rev ([0-9a-f]{40})$", output, re.M)
     pin_sha = re.search(r"^helios_src_sha:([0-9a-f]{64})$", output, re.M)

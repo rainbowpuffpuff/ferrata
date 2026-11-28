@@ -700,5 +700,53 @@ class Lez040CiZoneTamperTests(unittest.TestCase):
         self._fails(edit, "check_zone_v040.py says")
 
 
+class Lez040SeqAttestTamperTests(unittest.TestCase):
+    """lez040-run-sequencer-attest: CI's check stage on the box record of sequencer-attest-v040. A copy of its inputs
+    passes; a failed step before the check, the private attestation's row gone, or a guest id that is not the
+    documented one must FAIL."""
+    CID = "lez040-run-sequencer-attest"
+    REC = "e2e/runs/ci-sequencer-attest-v040"
+
+    @classmethod
+    def setUpClass(cls):
+        SCRATCH.mkdir(parents=True, exist_ok=True)
+
+    def _result(self, edit=None):
+        with tempfile.TemporaryDirectory(prefix="seq-attest-", dir=SCRATCH) as temporary:
+            root = Path(temporary)
+            for rel in sorted(set(REGISTRY[self.CID].inputs)):
+                source, target = ROOT / rel, root / rel
+                target.parent.mkdir(parents=True, exist_ok=True)
+                (shutil.copytree if source.is_dir() else shutil.copy2)(source, target)
+            if edit:
+                edit(root)
+            return run_check(REGISTRY[self.CID], Ctx(root=root, git_dir=ROOT))
+
+    def _fails(self, edit, contains):
+        r = self._result(edit)
+        self.assertEqual(r.status, "FAIL", r.lines)
+        self.assertTrue(any(contains.casefold() in ln.casefold() for ln in r.lines), r.lines)
+
+    def test_01_passes(self):
+        self.assertEqual(run_check(REGISTRY[self.CID], Ctx(root=ROOT, git_dir=ROOT)).status, "PASS")
+        r = self._result()
+        self.assertEqual(r.status, "PASS", r.lines)
+
+    def test_a_step_before_the_check_failed(self):
+        self._fails(lambda root: _replace(root / self.REC / "ci/steps.txt", " build exit 0 ", " build exit 2 "),
+                    "step build exit 2")
+
+    def test_the_private_attestation_row_gone(self):
+        def edit(root):
+            path = root / self.REC / "records/run.tsv"
+            path.write_text("".join(ln + "\n" for ln in path.read_text().splitlines()
+                                    if "AttestPrivately" not in ln))
+        self._fails(edit, "private attestation")
+
+    def test_a_guest_id_not_the_documented_one(self):
+        self._fails(lambda root: _replace(root / self.REC / "guest-ids.tsv", "ferrata_consumer\t41a36bde",
+                                          "ferrata_consumer\t41a36bdf"), "is not docs/image-ids.md's v0.4.0 id")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
