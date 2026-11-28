@@ -1,0 +1,209 @@
+[0 s] LEZ v0.4.0 (lez/scripts/lez-select.sh)
+lez-select: already v0.4.0
+[1 s] guard: check scripts/ci/lez-harness-shards.json against lez/harness and lez/updater
+check-lez-shards.py: ok — 6 shards cover lez/harness (lib, 12 bins, doc, 48 active + 10 feature-gated tests) and lez/updater (lib, 1 bin, doc, 16 tests)
+[10 s] shard harness-2: cargo test -p harness --locked --test attest_cli --test attest_public --test bridge_f13 --test bridge_inbound --test bridge_private --test captured_committee_exposure --test device_workload --test holdings --test immutable_program --test stall --test vault -- --test-threads 4
+warning: lee@0.1.0: Generated module at lez/target/debug/build/lee-1509cacb0251793f/out/lee/privacy_preserving_circuit/mod.rs
+warning: programs@0.1.0: Generated module at lez/target/debug/build/programs-ae3f5ff46ff61314/out/lez/programs/mod.rs
+   Compiling methods v0.1.0 (lez/methods)
+   Compiling harness v0.1.0 (lez/harness)
+warning: use of deprecated function `risc0_zkvm::is_dev_mode`: dev-mode can be enabled programatically, so this function is no longer authoritative. Use `ProverOpts::is_dev_mode` or `VerifierContext::is_dev_mode`
+  --> harness/src/bin/prove_vault_claim.rs:86:27
+   |
+86 |     let dev = risc0_zkvm::is_dev_mode();
+   |                           ^^^^^^^^^^^
+   |
+   = note: `#[warn(deprecated)]` on by default
+
+warning: use of deprecated function `risc0_zkvm::is_dev_mode`: dev-mode can be enabled programatically, so this function is no longer authoritative. Use `ProverOpts::is_dev_mode` or `VerifierContext::is_dev_mode`
+   --> harness/src/bin/prove_vault_claim.rs:244:24
+    |
+244 |         if risc0_zkvm::is_dev_mode() { "RISC0_DEV_MODE on: a fake receipt passes too" } else { "receipt verified" };
+    |                        ^^^^^^^^^^^
+
+warning: `harness` (bin "prove_vault_claim") generated 2 warnings
+    Finished `test` profile [optimized] target(s) in 9.36s
+     Running tests/attest_cli.rs (target/debug/deps/attest_cli-407663413559691f)
+
+running 3 tests
+test the_configuration_cannot_be_sent ... ok
+test an_update_is_advanced_and_the_same_one_again_is_refused has been running for over 60 seconds
+test attesting_a_slot_an_account_and_a_log_and_refusing_a_false_predicate has been running for over 60 seconds
+test attesting_a_slot_an_account_and_a_log_and_refusing_a_false_predicate ... ok
+test an_update_is_advanced_and_the_same_one_again_is_refused ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 102.18s
+
+     Running tests/attest_public.rs (target/debug/deps/attest_public-3de322395a805a50)
+
+running 4 tests
+test the_reference_consumer_credits_a_transfer_once ... ok
+test every_kind_of_fact_is_attested_under_the_real_record ... ok
+test the_same_attestations_with_software_keccak_in_the_program ... ok
+test refusals_exit_with_their_codes_and_change_nothing ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 17.24s
+
+     Running tests/bridge_f13.rs (target/debug/deps/bridge_f13-86ce82ad04534bb4)
+
+running 15 tests
+test a_collection_still_mints_after_sunset ... ok
+test a_collection_waits_for_the_admins_inbound_depth ... ok
+test a_collection_stays_within_its_configuration ... ok
+test a_collection_mints_the_attested_total_once ... ok
+test a_token_not_registered_under_the_configuration_refuses ... ok
+test a_limit_splits_a_collection ... ok
+test a_token_bucket_below_what_is_due_refuses_and_a_limit_within_it_succeeds ... ok
+test a_mint_freeze_stops_a_collection_until_it_ends ... ok
+test a_total_that_is_not_whole_lez_units_refuses_and_undoes_the_transaction ... ok
+test nobody_but_the_program_can_accrue_or_mint_fees ... ok
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+test claims_stay_uniform_and_one_collection_names_no_user ... ok
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+test old_and_new_schedule_private_claims_mint_the_same ... ok
+test old_and_new_schedule_public_claims_mint_the_same_and_an_unregistered_amount_is_refused ... ok
+test without_a_relayer_the_fixed_relay_fee_goes_to_the_fee_recipient ... ok
+test the_configurations_mint_freeze_stops_a_collection ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 49.60s
+
+     Running tests/bridge_inbound.rs (target/debug/deps/bridge_inbound-33b6a23e14dbcd9c)
+
+running 3 tests
+test the_bridge_codes_are_its_own_block ... ok
+test inbound_under_a_gloas_record ... ok
+test inbound_configuration_import_and_plaintext_claim ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 19.11s
+
+     Running tests/bridge_private.rs (target/debug/deps/bridge_private-8ba82a52b5373dfa)
+
+running 2 tests
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+test a_private_claim_publishes_only_the_nullifier_the_denomination_and_the_root_read ... ok
+test a_private_claim_to_a_public_destination_and_the_refusals ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 11.81s
+
+     Running tests/captured_committee_exposure.rs (target/debug/deps/captured_committee_exposure-8aa5c0fbb00e0833)
+
+running 1 test
+test a_captured_committee_mints_only_what_the_caps_let_through ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 34.48s
+
+     Running tests/device_workload.rs (target/debug/deps/device_workload-105be015b4419d30)
+
+running 3 tests
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+test the_private_attestation_proves_the_work_the_record_measured ... ok
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+test the_private_claim_proves_the_work_the_record_measured ... ok
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+test the_private_burn_proves_the_work_the_record_measured ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 23.10s
+
+     Running tests/holdings.rs (target/debug/deps/holdings-75f68b3df340dc00)
+
+running 1 test
+test holdings_consumer ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.63s
+
+     Running tests/immutable_program.rs (target/debug/deps/immutable_program-dab8e6096af49552)
+
+running 2 tests
+
+thread 'main' (1) panicked at /upstream/lez-v0.4.0/lee/state_machine/core/src/program/mod.rs:772:57:
+message must decode from borsh: Custom { kind: InvalidData, error: "Invalid Option representation: 5. The first byte must be 0 or 1" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread 'main' (1) panicked at /upstream/lez-v0.4.0/lee/state_machine/core/src/program/mod.rs:772:57:
+message must decode from borsh: Custom { kind: InvalidData, error: "Invalid Option representation: 5. The first byte must be 0 or 1" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test the_control_a_mutable_deployment_of_the_same_code_can_be_swapped ... ok
+test the_verification_logic_of_the_deployment_cannot_be_replaced ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.58s
+
+     Running tests/stall.rs (target/debug/deps/stall-a07c21a8dceb68ce)
+
+running 1 test
+test a_stalled_instance_keeps_attesting_and_resumes_without_repair has been running for over 60 seconds
+test a_stalled_instance_keeps_attesting_and_resumes_without_repair ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 310.75s
+
+     Running tests/vault.rs (target/debug/deps/vault-4caf0778e82f5f59)
+
+running 2 tests
+test accumulator_leaves_through_the_program_on_a_synthetic_vault ... ok
+test the_vault_on_sepolia has been running for over 60 seconds
+test the_vault_on_sepolia ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 99.41s
+
+[701 s] passed shard harness-2

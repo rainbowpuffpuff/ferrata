@@ -1,0 +1,67 @@
+   Compiling logos-blockchain-circuits-pol-sys v0.5.7 (https://github.com/logos-blockchain/logos-blockchain-circuits.git?tag=v0.5.7#ebf7ddf5)
+   Compiling logos-blockchain-circuits-poq-sys v0.5.7 (https://github.com/logos-blockchain/logos-blockchain-circuits.git?tag=v0.5.7#ebf7ddf5)
+   Compiling logos-blockchain-circuits-signature-sys v0.5.7 (https://github.com/logos-blockchain/logos-blockchain-circuits.git?tag=v0.5.7#ebf7ddf5)
+   Compiling logos-blockchain-circuits-poc-sys v0.5.7 (https://github.com/logos-blockchain/logos-blockchain-circuits.git?tag=v0.5.7#ebf7ddf5)
+   Compiling lee_core v0.1.0 (../upstream/lez-v0.4.0/lee/state_machine/core)
+   Compiling build_utils v0.1.0 (../upstream/lez-v0.4.0/build_utils)
+   Compiling logos-blockchain-pol v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
+   Compiling logos-blockchain-zksign v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
+   Compiling logos-blockchain-poc v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
+   Compiling logging v0.1.0 (../upstream/lez-v0.4.0/lez/logging)
+   Compiling lee v0.1.0 (../upstream/lez-v0.4.0/lee/state_machine)
+   Compiling programs v0.1.0 (../upstream/lez-v0.4.0/lez/programs)
+   Compiling logos-blockchain-poq v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
+   Compiling logos-blockchain-cryptarchia-engine v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
+   Compiling logos-blockchain-key-management-system-keys v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
+   Compiling logos-blockchain-blend-crypto v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
+   Compiling logos-blockchain-blend-proofs v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
+warning: lee@0.1.0: Generated module at lez/updater/sequencer/target/debug/build/lee-93272691e8d167cf/out/lee/privacy_preserving_circuit/mod.rs
+   Compiling program_loader_core v0.1.0 (../upstream/lez-v0.4.0/lee/program_loader)
+   Compiling sequencer_stake_core v0.1.0 (../upstream/lez-v0.4.0/lez/programs/sequencer_stake/core)
+   Compiling clock_core v0.1.0 (../upstream/lez-v0.4.0/lez/programs/clock/core)
+   Compiling fee_core v0.1.0 (../upstream/lez-v0.4.0/lez/programs/fee/core)
+   Compiling bridge_core v0.1.0 (../upstream/lez-v0.4.0/lez/programs/bridge/core)
+   Compiling ferrata-lez-wire v0.1.0 (lez/wire)
+   Compiling system_upgrader_core v0.1.0 (../upstream/lez-v0.4.0/lez/programs/system_upgrader/core)
+   Compiling ferrata-advance v0.1.0 (lez/advance)
+   Compiling ferrata-lez-bridge-wire v0.1.0 (lez/bridge-wire)
+warning: programs@0.1.0: Generated module at lez/updater/sequencer/target/debug/build/programs-2f4b4016da297dc9/out/lez/programs/mod.rs
+   Compiling logos-blockchain-core v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
+   Compiling ferrata-updater v0.1.0 (lez/updater)
+   Compiling system_accounts v0.1.0 (../upstream/lez-v0.4.0/lez/system_accounts)
+   Compiling logos-blockchain-cryptarchia-sync v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
+   Compiling logos-blockchain-blend-message v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
+   Compiling logos-blockchain-chain-broadcast-service v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
+   Compiling logos-blockchain-storage-service v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
+   Compiling logos-blockchain-key-management-system-operators v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
+   Compiling logos-blockchain-http-api-common v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
+   Compiling logos-blockchain-libp2p v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
+   Compiling logos-blockchain-key-management-system-service v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
+   Compiling logos-blockchain-ledger v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
+   Compiling logos-blockchain-network-service v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
+   Compiling logos-blockchain-chain-service v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
+   Compiling logos-blockchain-sdp-service v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
+   Compiling logos-blockchain-common-http-client v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
+   Compiling logos-blockchain-zone-sdk v0.2.0 (https://github.com/logos-blockchain/logos-zone-sdk.git?tag=v0.2.0#95ee0e7d)
+   Compiling common v0.1.0 (../upstream/lez-v0.4.0/lez/common)
+   Compiling key_protocol v0.1.0 (../upstream/lez-v0.4.0/lee/key_protocol)
+   Compiling sequencer_service_protocol v0.1.0 (../upstream/lez-v0.4.0/lez/sequencer/service/protocol)
+   Compiling chain_state v0.1.0 (../upstream/lez-v0.4.0/lez/chain_state)
+   Compiling sequencer_service_rpc v0.1.0 (../upstream/lez-v0.4.0/lez/sequencer/service/rpc)
+   Compiling testnet_initial_state v0.1.0 (../upstream/lez-v0.4.0/lez/testnet_initial_state)
+   Compiling wallet v0.1.0 (../upstream/lez-v0.4.0/lez/wallet)
+   Compiling ferrata-updater-sequencer v0.1.0 (lez/updater/sequencer)
+    Finished `test` profile [unoptimized] target(s) in 42.40s
+warning: the following packages contain code that will be rejected by a future version of Rust: proc-macro-error2 v2.0.1
+note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`
+     Running unittests src/lib.rs (target/debug/deps/ferrata_updater_sequencer-b2a079d76c49db09)
+
+running 5 tests
+test live::rpcurl::tests::hosts_read ... ok
+test live::rpcurl::tests::loopback_hosts ... ok
+test live::rpcurl::tests::not_loopback ... ok
+test day1::tests::a_program_known_by_its_account_has_no_keys_to_sign_with ... ok
+test day1::tests::a_deployment_writes_the_chain_lez_v040s_loader_reads_back ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+

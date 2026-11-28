@@ -1,0 +1,12 @@
+commit 992bdab0e706a39d3b36278d58e6cb55aedd0161, box 5: jobs harness-3 harness-4
+per job, ci.yml's steps at that commit (env CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0):
+  once per box: python3 -I scripts/ci/check-lez-shards.py; scripts/ci/install-risc0.sh; scripts/fetch-upstream.sh;
+    (vault) forge install --no-git forge-std@v1.10.0 openzeppelin-contracts@v5.4.0 risc0-ethereum@v3.1.0 if absent
+  lez-040 (S): FERRATA_LEZ_TAG=v0.4.0 scripts/ci/lez-harness.sh --shard S build (45 min), then without build (60 min);
+    updater-gate also: cargo test --locked --lib in lez/updater/sequencer (45 min, continue-on-error)
+  lez-040 (updater-privacy): the same two, then FERRATA_PRIVACY_DIR=target/privacy python3 -I scripts/privacy/test_lez040_layout.py
+  lez-040-guests: the committed manifests (lez-select.sh v0.4.0-rc1), lez/scripts/guest-ids.sh --tag v0.4.0 --out DIR (70 min),
+    diff lez/results/v0.4.0/ids-v0.4.0.tsv DIR/ids.tsv; cargo test --release --locked in checkpoint/fidelity-lez-0-4-0
+    (45 min, continue-on-error)
+  a job's line in jobs-<part>.txt is its result as GitHub computes it (a failing continue-on-error step does not fail it)
+  (GitHub's 'Free disk space', the caches and 'rustup toolchain install 1.98.1' are runner set-up the box has done)

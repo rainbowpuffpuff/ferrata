@@ -1,0 +1,81 @@
+[0 s] LEZ v0.4.0 (lez/scripts/lez-select.sh)
+lez-select: v0.4.0-rc1 -> v0.4.0 (a255b42c0fc80d1cb219454a3a1f5ec3b5d92115)
+[1 s] guard: check scripts/ci/lez-harness-shards.json against lez/harness and lez/updater
+check-lez-shards.py: ok — 6 shards cover lez/harness (lib, 12 bins, doc, 48 active + 10 feature-gated tests) and lez/updater (lib, 1 bin, doc, 16 tests)
+[8 s] shard updater-privacy: cargo test -p harness --locked --no-run --test privacy_suite
+   Compiling build_utils v0.1.0 (../upstream/lez-v0.4.0/build_utils)
+   Compiling methods v0.1.0 (lez/methods)
+   Compiling lee_core v0.1.0 (../upstream/lez-v0.4.0/lee/state_machine/core)
+   Compiling lee v0.1.0 (../upstream/lez-v0.4.0/lee/state_machine)
+   Compiling programs v0.1.0 (../upstream/lez-v0.4.0/lez/programs)
+warning: lee@0.1.0: Generated module at lez/target/debug/build/lee-1509cacb0251793f/out/lee/privacy_preserving_circuit/mod.rs
+warning: programs@0.1.0: Generated module at lez/target/debug/build/programs-ae3f5ff46ff61314/out/lez/programs/mod.rs
+   Compiling ferrata-lez-wire v0.1.0 (lez/wire)
+   Compiling sequencer_stake_core v0.1.0 (../upstream/lez-v0.4.0/lez/programs/sequencer_stake/core)
+   Compiling program_loader_core v0.1.0 (../upstream/lez-v0.4.0/lee/program_loader)
+   Compiling clock_core v0.1.0 (../upstream/lez-v0.4.0/lez/programs/clock/core)
+   Compiling fee_core v0.1.0 (../upstream/lez-v0.4.0/lez/programs/fee/core)
+   Compiling bridge_core v0.1.0 (../upstream/lez-v0.4.0/lez/programs/bridge/core)
+   Compiling test_guest_core v0.1.0 (../upstream/lez-v0.4.0/test_guest_core)
+   Compiling system_upgrader_core v0.1.0 (../upstream/lez-v0.4.0/lez/programs/system_upgrader/core)
+   Compiling ferrata-lez-statements-wire v0.1.0 (lez/statements-wire)
+   Compiling ferrata-lez-bridge-wire v0.1.0 (lez/bridge-wire)
+   Compiling ferrata-lez-holdings-wire v0.1.0 (lez/holdings-wire)
+   Compiling ferrata-lez-rebate-wire v0.1.0 (lez/rebate-wire)
+   Compiling system_accounts v0.1.0 (../upstream/lez-v0.4.0/lez/system_accounts)
+   Compiling harness v0.1.0 (lez/harness)
+warning: use of deprecated function `risc0_zkvm::is_dev_mode`: dev-mode can be enabled programatically, so this function is no longer authoritative. Use `ProverOpts::is_dev_mode` or `VerifierContext::is_dev_mode`
+  --> harness/src/bin/prove_vault_claim.rs:86:27
+   |
+86 |     let dev = risc0_zkvm::is_dev_mode();
+   |                           ^^^^^^^^^^^
+   |
+   = note: `#[warn(deprecated)]` on by default
+
+warning: use of deprecated function `risc0_zkvm::is_dev_mode`: dev-mode can be enabled programatically, so this function is no longer authoritative. Use `ProverOpts::is_dev_mode` or `VerifierContext::is_dev_mode`
+   --> harness/src/bin/prove_vault_claim.rs:244:24
+    |
+244 |         if risc0_zkvm::is_dev_mode() { "RISC0_DEV_MODE on: a fake receipt passes too" } else { "receipt verified" };
+    |                        ^^^^^^^^^^^
+
+warning: `harness` (bin "prove_vault_claim") generated 2 warnings
+    Finished `test` profile [optimized] target(s) in 2m 00s
+  Executable tests/privacy_suite.rs (target/debug/deps/privacy_suite-75930107eceef32b)
+[130 s] shard updater-privacy: cargo test -p ferrata-updater --features harness --locked --no-run --lib --bins --test bounds --test config --test copies --test daemon_clock --test diversity_limits --test every_party --test execution --test health --test jobs --test join_wait --test recorded --test redating --test refusals --test replacement --test serve --test turns
+warning: lee@0.1.0: Generated module at lez/target/debug/build/lee-1509cacb0251793f/out/lee/privacy_preserving_circuit/mod.rs
+warning: programs@0.1.0: Generated module at lez/target/debug/build/programs-ae3f5ff46ff61314/out/lez/programs/mod.rs
+   Compiling methods v0.1.0 (lez/methods)
+   Compiling ferrata-advance v0.1.0 (lez/advance)
+   Compiling harness v0.1.0 (lez/harness)
+   Compiling ferrata-updater v0.1.0 (lez/updater)
+warning: field `rounds` is never read
+   --> updater/tests/recorded.rs:416:5
+    |
+415 | struct GateRun {
+    |        ------- field in this struct
+416 |     rounds: usize,
+    |     ^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `ferrata-updater` (test "recorded") generated 1 warning
+    Finished `test` profile [optimized] target(s) in 12.75s
+  Executable unittests src/lib.rs (target/debug/deps/ferrata_updater-117d390c40ad9781)
+  Executable unittests src/main.rs (target/debug/deps/ferrata_updater-115643fa6e68cee3)
+  Executable tests/bounds.rs (target/debug/deps/bounds-6f593283775a622b)
+  Executable tests/config.rs (target/debug/deps/config-f8334eab436ce7a3)
+  Executable tests/copies.rs (target/debug/deps/copies-3410596a04af5622)
+  Executable tests/daemon_clock.rs (target/debug/deps/daemon_clock-6ed715072a6e82f3)
+  Executable tests/diversity_limits.rs (target/debug/deps/diversity_limits-a0688c332ca28823)
+  Executable tests/every_party.rs (target/debug/deps/every_party-27a9d04543818807)
+  Executable tests/execution.rs (target/debug/deps/execution-f4bdcfebaefdabbf)
+  Executable tests/health.rs (target/debug/deps/health-b12e19f28a912743)
+  Executable tests/jobs.rs (target/debug/deps/jobs-fa4ffe9676b9af0e)
+  Executable tests/join_wait.rs (target/debug/deps/join_wait-d5356af077b61d9b)
+  Executable tests/recorded.rs (target/debug/deps/recorded-4273d69ccf24ebc1)
+  Executable tests/redating.rs (target/debug/deps/redating-c397cddcc51af0d8)
+  Executable tests/refusals.rs (target/debug/deps/refusals-5d0f4e963d1a044e)
+  Executable tests/replacement.rs (target/debug/deps/replacement-3904ba3ba00d2ddb)
+  Executable tests/serve.rs (target/debug/deps/serve-d8ef04b4cbbbe680)
+  Executable tests/turns.rs (target/debug/deps/turns-896facda1121a86c)
+[142 s] built shard updater-privacy

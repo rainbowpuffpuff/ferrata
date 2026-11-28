@@ -1,0 +1,165 @@
+lez-select: v0.4.0-rc1 -> v0.4.0 (a255b42c0fc80d1cb219454a3a1f5ec3b5d92115)
+guest-ids: LEZ v0.4.0, cargo 1.93.0 (083ac5135 2025-12-15), RISC0_HOME ../risc0-home-lez (v1.91.1-rust-x86_64-unknown-linux-gnu v2024.1.5-cpp-x86_64-unknown-linux-gnu )
+   Compiling proc-macro2 v1.0.106
+   Compiling quote v1.0.45
+   Compiling unicode-ident v1.0.24
+   Compiling serde_core v1.0.228
+   Compiling cfg-if v1.0.4
+   Compiling libc v0.2.186
+   Compiling version_check v0.9.5
+   Compiling serde v1.0.228
+   Compiling strsim v0.11.1
+   Compiling const-oid v0.9.6
+   Compiling ident_case v1.0.1
+   Compiling equivalent v1.0.2
+   Compiling typenum v1.20.1
+   Compiling hashbrown v0.17.1
+   Compiling once_cell v1.21.4
+   Compiling winnow v1.0.3
+   Compiling libm v0.2.16
+   Compiling zerocopy v0.8.50
+   Compiling subtle v2.6.1
+   Compiling autocfg v1.5.1
+   Compiling base64ct v1.8.3
+   Compiling rustversion v1.0.22
+   Compiling zeroize v1.8.2
+   Compiling toml_datetime v1.1.1+spec-1.1.0
+   Compiling thiserror v2.0.18
+   Compiling fnv v1.0.7
+   Compiling paste v1.0.15
+   Compiling cfg_aliases v0.2.1
+   Compiling spin v0.9.9
+   Compiling num-bigint-dig v0.8.6
+   Compiling rustix v1.1.4
+   Compiling cpufeatures v0.2.17
+   Compiling foldhash v0.1.5
+   Compiling anyhow v1.0.103
+   Compiling zmij v1.0.21
+   Compiling getrandom v0.4.2
+   Compiling tracing-core v0.1.36
+   Compiling risc0-zkp v3.0.6
+   Compiling pem-rfc7468 v0.7.0
+   Compiling borsh v1.6.1
+   Compiling lazy_static v1.5.0
+   Compiling heck v0.5.0
+   Compiling log v0.4.31
+   Compiling hashbrown v0.15.5
+   Compiling serde_json v1.0.150
+   Compiling pin-project-lite v0.2.17
+   Compiling der v0.7.10
+   Compiling indexmap v2.14.0
+   Compiling bitflags v2.12.1
+   Compiling linux-raw-sys v0.12.1
+   Compiling toml_write v0.1.2
+   Compiling rand_core v0.9.5
+   Compiling unicode-xid v0.2.6
+   Compiling generic-array v0.14.7
+   Compiling smallvec v1.15.1
+   Compiling camino v1.2.2
+   Compiling hex v0.4.3
+   Compiling winnow v0.7.15
+   Compiling encoding_rs v0.8.35
+   Compiling num-traits v0.2.19
+   Compiling toml_parser v1.1.2+spec-1.1.0
+   Compiling hashlink v0.10.0
+   Compiling fastrand v2.4.1
+   Compiling ruint-macro v1.2.1
+   Compiling option-ext v0.2.0
+   Compiling hex-literal v0.4.1
+   Compiling arraydeque v0.5.1
+   Compiling memchr v2.8.1
+   Compiling itoa v1.0.18
+   Compiling no_std_strings v0.1.3
+   Compiling elf v0.7.4
+   Compiling include_bytes_aligned v0.1.4
+   Compiling docker-generate v0.1.3
+   Compiling spki v0.7.3
+   Compiling toml_edit v0.25.12+spec-1.1.0
+   Compiling pkcs8 v0.10.2
+   Compiling syn v2.0.117
+   Compiling getrandom v0.2.17
+   Compiling dirs-sys v0.5.0
+   Compiling pkcs1 v0.7.5
+   Compiling crypto-common v0.1.7
+   Compiling block-buffer v0.10.4
+   Compiling rand_core v0.6.4
+   Compiling dirs v6.0.0
+   Compiling yaml-rust2 v0.10.4
+   Compiling digest v0.10.7
+   Compiling proc-macro-crate v3.5.0
+   Compiling sha2 v0.10.9
+   Compiling signature v2.2.0
+   Compiling blake2 v0.10.6
+   Compiling num-integer v0.1.46
+   Compiling num-iter v0.1.45
+   Compiling semver v1.0.28
+   Compiling tempfile v3.27.0
+   Compiling ppv-lite86 v0.2.21
+   Compiling rand_chacha v0.3.1
+   Compiling rand v0.8.6
+   Compiling darling_core v0.20.11
+   Compiling darling_core v0.23.0
+   Compiling rsa v0.9.10
+   Compiling serde_derive v1.0.228
+   Compiling thiserror-impl v2.0.18
+   Compiling num_enum_derive v0.7.6
+   Compiling bytemuck_derive v1.10.2
+   Compiling stability v0.2.1
+   Compiling borsh-derive v1.6.1
+   Compiling tracing-attributes v0.1.31
+   Compiling derive_more-impl v2.1.1
+   Compiling strum_macros v0.27.2
+   Compiling darling_macro v0.20.11
+   Compiling darling_macro v0.23.0
+   Compiling darling v0.20.11
+   Compiling derive_builder_core v0.20.2
+   Compiling darling v0.23.0
+   Compiling num_enum v0.7.6
+   Compiling risc0-zkvm-platform v2.2.3
+   Compiling serde_with_macros v3.20.0
+   Compiling risc0-zkos-v1compat v2.2.3
+   Compiling ruint v1.20.0
+   Compiling bytemuck v1.25.0
+   Compiling cobs v0.3.0
+   Compiling risc0-core v3.0.2
+   Compiling strum v0.27.2
+   Compiling tracing v0.1.44
+   Compiling derive_more v2.1.1
+   Compiling serde_spanned v0.6.9
+   Compiling toml_datetime v0.6.11
+   Compiling postcard v1.1.3
+   Compiling cargo-platform v0.1.9
+   Compiling toml_edit v0.22.27
+   Compiling cargo_metadata v0.19.2
+   Compiling derive_builder_macro v0.20.2
+   Compiling serde_with v3.20.0
+   Compiling risc0-binfmt v3.0.6
+   Compiling derive_builder v0.20.2
+   Compiling toml v0.8.23
+   Compiling rzup v0.5.2
+   Compiling risc0-build v3.0.7
+   Compiling methods v0.1.0 (lez/methods)
+   Compiling methods-rebate v0.1.0 (lez/methods-rebate)
+   Compiling methods-msg v0.1.0 (lez/methods-msg)
+   Compiling methods-names v0.1.0 (lez/methods-names)
+   Compiling methods-statements v0.1.0 (lez/methods-statements)
+   Compiling methods-program-class v0.1.0 (lez/methods-program-class)
+   Compiling methods-residue-experimental v0.1.0 (lez/methods-residue-experimental)
+    Finished `dev` profile [unoptimized] target(s) in 7m 46s
+guest-ids: 15 guests -> <scratch>
+guest	image_id	binary_sha256	binary_bytes	elf_sha256
+ferrata_bridge	0x7e39359d8d447d6e98696a4a64266c0d12aaa2a2bdcfd0a3704545fbbfbc26e0	6c943d7f71392b93bf85073a11341f4e8cfe1287af5b04b54ad6d99cdf7328c9	646252	be23fef8a5aa5f5545a67dabad0a262f331b0ce992a3a7a6f5f666d0a72a5906
+ferrata_consumer	0x41a36bde4976fb08fafc8df730d0be5dac5520f8eb9081aa42a25c97f01029c2	6fc67c84d1d9fa8441addc2f919d370bb4f45c3eea96137643bc5f3205e04388	485892	b3f869ba4b9a191fd8e0299c83e710fd8e56582a3e313078a4cd29091737c5c8
+ferrata_consumer_keccak_accel	0x52ff31ab56eeade382cc71593d43e11ceb2d9b2bef7b938901945c36c885faa5	6fdfe82b15e9b266cb47c83af35d5785ccffdd6763a9b6a2d2dc422217664314	482888	b06f0cf7df78ac2c6d3e9386f943dddef4235a28191da2f48db4a6b1d0800185
+ferrata_holdings	0x79a7bab4b979842ed2032f8813fcf60208dea4a7a920c642c1b94be74b64f9fb	eacdb5db3149860457f5592c4200dc115345df408bdeec3da06f10cd53bf9298	322220	dfd75547fb8c82c9ae6939a74644e14421b0d54e68d90f2aca494d49040db184
+ferrata_lez	0x95a93abfe4073a7eaad8f86be311af45e7729f1c3dba7f1b0ce016b7b1b8e2f1	66466e83abdfecfca097690b05c5e45eb8ed50bb4f9f5536ca8a02bd9550e761	641184	4e6de4d8c45cf8a4c87a7544ca4b36ae3d9f01c4f76fcaadff988c6fcbc45c85
+ferrata_lez_class	0xa971293b2d597dad6cd7fd7d8aac78c74478e20bed28f00014449effed4836ea	855e328a6fdbe25a8e56b2b51dfa122e01cbba381cb74150ca21dcabeb143cd6	642348	d8a683b2276697b12d4a9c1b299029bd814d843b52f92d59efc3c174f962f92c
+ferrata_lez_keccak_soft	0x8acaa28d8d9bc6fbeb203b0883dcc2e1e2e086e017fdf9b163b264008239afcf	09bc46b2c6dc48fef5e471783015fcd4579fee9c845df38aba815c7db169ffc4	644412	49085a6bca7362f0d468ff1fe35cfd6a2bb5ddb462ca421a1011de94c0cb6559
+ferrata_lez_residue_experimental	0xc4db35ad583b10ffdc66e0429db14d4512ae7dbdf8a0d3906d5795f09b0e939f	79661455036bef803245cb54d501f86926c0b52c0f344bf072eebcf23c6ef245	661620	63644f7080a37f1b40e1b398bd60fce0f5ba7e54a8832b7f8c146d96fad79c23
+ferrata_msg	0xcefe356029b86d4efd67cd57738cc7010afa8842fd0c35ec12caf7f7eacbe553	0bb512045eb65a8c0bb90f7a9a1329b11584f78a3827d48b470f6497dbe268b8	290008	c6b6e94e67bc7c9db538679a3da3c47248d01522cdb1c87fc9da7518c74447be
+ferrata_msg_v2	0xe3c2b44875ad8c5d9bdc93629e991ec40b3960e2f0403ea625b3a65e9bbc7313	df1f18aa682427baeb1e516a1c173c7a5f22fbaa33de8c6ed1aacdbdcaade3c4	315224	71cb9379cd66fe0ca27c9c0fc78d516dd5d697dcef8778a0a602c4d91461800d
+ferrata_names	0x9339342a2c1251e00321740f8f4cea330a2f3632f99e5c58a555f17d031937a4	9f7645c4ac2ba0236c7a71b2dab11052748c0f582f1da68c3c0d1c0d310d39c8	321920	70e75c57e21a6313d53fe5615de2dacb42250b4ea624085842cf3e6818f249dd
+ferrata_rebate	0xeddda0baf6daac70d4baf3aa2446b8907578f9f863817ff1353d05511eb18712	d20c19ee4210cb87dd5aceb0a9a901669866d91970bd18fa412ad32e9da287a4	305052	2d7008c0fcdc6e892180a8967f8e6036308716c916407aea57ba1e0d4a26ef12
+ferrata_statements	0x513ee15e7bfacc75b44a75a9b096a3adc779683debcfb79701e0b457f89f4b89	c1b2ff5bb1539dc353c47b75605ff635870fff15b7dcdfaf5ab5f035cc73a8b1	333132	c2ce8411b0d6f33ce5ca98b7515061b3ace2d2587f8444bb9c6e80163afb417e
+ferrata_statements_reader	0x5086019aba6ce2849ad50d53e47445a934b61fbbff4b8f2dcfc914587a552be2	d90084a6400765e2bd3fb0fa3afd5456356aea732ee42691c88d4e8d8671b780	330900	3c83f41a9d03aeb1b0a88cf666d8a34db54d02cc8d43e88f725291fd15ab23c2
+scripted	0x0a37d9ba1f59c9abb457f3fd62d6b7bd7e15ccb327d24f847d8cd61f51ce329c	acf5aad4ea41d112a8025dcdbe4ddfd5aabc00e3b98141c2e843e5de935c35e1	284236	9c986e6e5fd62bc8957d9a309437a41a86136447b2dc2537c0b8420c9f6c0451
