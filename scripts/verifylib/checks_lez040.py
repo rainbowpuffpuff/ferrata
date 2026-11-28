@@ -22,6 +22,7 @@ SELECTOR = "lez/scripts/lez-select.sh"
 TAG_RECORD = "docs/port-v0.4.0/lez-tags.json"
 PORT_DOC = "docs/port-v0.4.0.md"
 PORT_DIR = "docs/port-v0.4.0"
+RC5_RECORD = "docs/port-v0.4.0/lez-rc5.json"
 LEZ_REMOTE = "https://github.com/logos-blockchain/logos-execution-zone"
 RAW_LEZ = "https://raw.githubusercontent.com/logos-blockchain/logos-execution-zone"
 RISC0_NAMES = ("risc0-zkvm", "risc0-build", "risc0-zkos-v1compat")
@@ -399,6 +400,138 @@ def _read_by(path: str, inputs: set) -> bool:
     return any(p == i.rstrip("/") or p.startswith(i.rstrip("/") + "/") or i.startswith(p + "/") for i in inputs)
 
 
+RC5_V040 = "a255b42c0fc80d1cb219454a3a1f5ec3b5d92115"
+RC5_HEAD = "cee9f7a7db7d5abb742e3cf1c2efb806b3690407"
+RC5_CLASSES = (("integration_tests/", True), ("flake.nix", False), ("lez/core_ffi/", True),
+               ("lez/sequencer/service/", True), ("lez/sequencer/core/src/config.rs", False),
+               ("Cargo.toml", False), ("Cargo.lock", False))
+
+
+def _expect(problems: list, what: str, got, wanted) -> None:
+    if got != wanted:
+        problems.append(f"{what}: {got!r}, expected {wanted!r}")
+
+
+def _rc5_tree_files(root: Path):
+    """Ferrata's checked files, from git at a checkout top level, otherwise from the minimal copy's tree walk."""
+    if (root / ".git").exists():
+        out = subprocess.run(["git", "ls-files", "-z"], cwd=root, capture_output=True, check=True).stdout
+        names = out.decode("utf-8").split("\0")
+    else:
+        names = [str(p.relative_to(root)) for p in root.rglob("*") if p.is_file()]
+    for rel in names:
+        path = Path(rel)
+        if rel and not (rel.startswith(("docs/", "site/", "deploy/testnet/web/build/")) or rel == RC5_RECORD
+                        or path.suffix == ".md" or {"results", "runs"}.intersection(path.parts)):
+            yield rel, root / path
+
+
+def _rc5_record(record: dict, tags: dict, problems: list) -> None:
+    releases, branches, compare = record["releases"], record["branches"], record["compare"]
+    commits = compare["commits"]
+    _expect(problems, "GitHub's latest release of LEZ", record.get("latest_release"), "v0.4.0")
+    for tag, wanted in (("v0.4.0", RC5_V040), ("v0.4.0-rc5", RC5_HEAD)):
+        _expect(problems, f"{tag} tag commit", record["tags"].get(tag), wanted)
+    _expect(problems, "v0.4.0 lez-tags commit", tags["v0.4.0"]["commit"], RC5_V040)
+    for tag, wanted in (("v0.4.0", False), ("v0.4.0-rc5", True)):
+        _expect(problems, f"{tag} isPrerelease", releases[tag]["isPrerelease"], wanted)
+    if releases["v0.4.0-rc5"]["publishedAt"] <= releases["v0.4.0"]["publishedAt"]:
+        problems.append("v0.4.0-rc5 was not published after v0.4.0")
+    for branch, tag in (("main", "v0.4.0"), ("dev", "v0.4.0-rc5")):
+        _expect(problems, f"{branch} branch head", branches.get(branch), record["tags"][tag])
+    for key, wanted in (("base", "v0.4.0"), ("head", "v0.4.0-rc5"), ("ahead_by", len(commits))):
+        _expect(problems, f"compare {key}", compare.get(key), wanted)
+    _expect(problems, "last compare commit", commits[-1]["sha"] if commits else None, RC5_HEAD)
+    shas, numbers = {c["sha"] for c in commits}, [p["number"] for p in record["pulls"]]
+    for pull in record["pulls"]:
+        if pull["merge_commit"] not in shas:
+            problems.append(f"#{pull['number']} merge_commit {pull['merge_commit']} is outside the compare commits")
+        _expect(problems, f"#{pull['number']} base", pull["base"], "dev")
+    notes = releases["v0.4.0-rc5"]["notes"]
+    found = re.findall(r"https://github\.com/logos-blockchain/logos-execution-zone/pull/(\d+)", notes)
+    _expect(problems, "rc5 notes pull links", sorted(map(int, found)), sorted(numbers))
+
+
+@check(id="lez040-rc5", family="docs", mode="offline", rows=(), evidence=(),
+       title="LEZ rc5's record and why Ferrata's C20 leaves that pre-release unported",
+       what="the tag, release, branch, compare and pull records; C20's links and quotations; every changed file's class; "
+            "Ferrata's sequencer calls and fee reserve",
+       against="docs/port-v0.4.0/lez-rc5.json, C20, the tag record and the checked Ferrata tree",
+       inputs=(RC5_RECORD, PORT_DOC, TAG_RECORD, "checkpoint/attestor/zone-lib.sh",
+               "checkpoint/attestor/zone-v040.sh", "deploy/testnet/install.sh"))
+def lez040_rc5(ctx):
+    record = json.loads((ctx.root / RC5_RECORD).read_text(encoding="utf-8"))
+    tags = json.loads((ctx.root / TAG_RECORD).read_text(encoding="utf-8"))["tags"]
+    releases, branches, compare = record["releases"], record["branches"], record["compare"]
+    commits, files, pulls = compare["commits"], compare["files"], record["pulls"]
+    row = next((ln for ln in (ctx.root / PORT_DOC).read_text(encoding="utf-8").splitlines()
+                if ln.startswith("| C20 |")), "")
+    cells, problems = _cells(row) + [""] * 7, []
+    _rc5_record(record, tags, problems)
+    notes = releases["v0.4.0-rc5"]["notes"]
+    _expect(problems, "C20 status", cells[5], "not ported")
+    link_re = r"\(https://github\.com/logos-blockchain/logos-execution-zone/pull/(\d+)\)"
+    found = sorted(map(int, re.findall(link_re, row)))
+    _expect(problems, "C20 pull links", found, sorted(p["number"] for p in pulls))
+    quotations = re.findall(r'"([^"\n]{20,})"', row)
+    bodies = [p["body"] for p in pulls] + [notes]
+    for quotation in quotations:
+        if not any(quotation in body for body in bodies):
+            problems.append(f"C20 quotation absent from the pull bodies and rc5 notes: {quotation}")
+    for citation in (RC5_RECORD, "python3 -I scripts/verify.py lez040-rc5"):
+        if citation not in cells[6]:
+            problems.append(f"C20 Evidence does not cite {citation}")
+    if RC5_HEAD[:8] not in row:
+        problems.append(f"C20 does not name {RC5_HEAD[:8]}")
+    class_counts = dict.fromkeys((name for name, _ in RC5_CLASSES), 0)
+    for entry in files:
+        name = entry["filename"]
+        kind = next((key for key, prefix in RC5_CLASSES if name.startswith(key) if prefix), None)
+        kind = kind or next((key for key, prefix in RC5_CLASSES if name == key if not prefix), None)
+        if kind is None:
+            problems.append(f"rc5 changes {name}, which no class of C20 decides")
+        else:
+            class_counts[kind] += 1
+    scanned = 0
+    ffi_names = tuple("sequencer_ffi_" + name for name in ("start_sequencer", "setup", "is_healthy"))
+    for rel, path in _rc5_tree_files(ctx.root):
+        scanned += 1
+        data = path.read_bytes()
+        for name in ffi_names:
+            if name.encode() in data:
+                problems.append(f"{rel}: contains forbidden core FFI call {name}")
+    service = "sequencer_" + "service"
+    scripts = [ctx.root / f"checkpoint/attestor/{name}" for name in ("zone-lib.sh", "zone-v040.sh")]
+    running = any(re.search(rf"(?<![\w]){service}(?![\w])", line) for path in scripts
+                  for line in path.read_text(encoding="utf-8").splitlines() if not line.lstrip().startswith("#"))
+    if not running:
+        problems.append("zone-lib.sh and zone-v040.sh: no non-comment line runs sequencer_service")
+    # The reserve the local zones run with: LEZ v0.4.0's devnet configuration, which zone-v040.sh starts from, as
+    # recorded (#1157's stall needs a 12% reserve and no re-funding; v0.4.0's devnet re-funds after 300 slots).
+    devnet = record.get("v040_devnet_sequencer_config", {})
+    _expect(problems, "devnet configuration's commit", devnet.get("commit"), RC5_V040)
+    reserve = (devnet.get("bedrock_config") or {})
+    zone_v040 = (ctx.root / "checkpoint/attestor/zone-v040.sh").read_text(encoding="utf-8")
+    if devnet.get("path", "").rsplit("/", 1)[0] not in zone_v040:
+        problems.append(f"zone-v040.sh does not start from {devnet.get('path')!r}'s directory")
+    stated = f"(12%, with `stale_refund_slots` 300,"
+    wanted = f"({reserve.get('priority_fee_percent')}%, with `stale_refund_slots` {reserve.get('stale_refund_slots')},"
+    if wanted not in row:
+        problems.append(f"C20 does not state the devnet reserve as recorded: {wanted!r} (the row's form: {stated!r})")
+    install = (ctx.root / "deploy/testnet/install.sh").read_text(encoding="utf-8")
+    fee = re.search(r'\["priority_fee_percent"\]\s*=\s*(\d+)', install)
+    value = int(fee.group(1)) if fee else None
+    if value is None or value < 150:
+        problems.append(f"deploy/testnet/install.sh priority_fee_percent is {value}, expected at least 150")
+    if value is None or f"`priority_fee_percent` {value}" not in row:
+        problems.append(f"C20 does not state `priority_fee_percent` {value} as install.sh sets it")
+    fail_if(problems, "LEZ v0.4.0-rc5 and C20")
+    return [f"{len(commits)} compare commits; main=v0.4.0, dev=rc5 {RC5_HEAD[:8]}, published after v0.4.0",
+            f"{len(files)} changed files by C20 class: " + ", ".join(f"{k}={v}" for k, v in class_counts.items()),
+            f"{len(pulls)} pulls and {len(quotations)} quotations checked against the record",
+            f"{scanned} Ferrata files scanned; zone scripts run {service}; priority_fee_percent={value} in install and C20"]
+
+
 # The rows the catalogue must hold (more may follow), so that a renamed header cannot leave nothing to check.
 EXPECTED_ROWS = tuple(f"C{i}" for i in range(1, 21)) + ("S1", "S2", "S3")
 # Where a run's record lives: a "recorded run" path must be one, not any file a check happens to read.
@@ -467,7 +600,7 @@ def _commit_exists(git_dir: Path, commit: str) -> bool:
             "actually reads, and the page's status line",
        against="docs/port-v0.4.0.md, this clone's git objects, the cited files and the lez040 checks' declared inputs",
        needs=("python3", "git"),
-       inputs=(PORT_DOC,) + tuple(_spel_paths(tree)[0] for _, tree in SPEL_RUNS) + CI_FILES)
+       inputs=(PORT_DOC, RC5_RECORD) + tuple(_spel_paths(tree)[0] for _, tree in SPEL_RUNS) + CI_FILES)
 def lez040_catalogue(ctx):
     text = (ctx.root / PORT_DOC).read_text(encoding="utf-8")
     problems = []

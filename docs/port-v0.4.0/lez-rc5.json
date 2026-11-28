@@ -1,6 +1,7 @@
 {
- "fetched": "2026-11-28T10:07Z to 10:10Z",
- "source": "GitHub's API for logos-blockchain/logos-execution-zone, unauthenticated reads of public data: compare/v0.4.0...v0.4.0-rc5, releases v0.4.0 and v0.4.0-rc5, pulls 1157, 1159, 1160 and 1161, branches main and dev",
+ "fetched": "2026-11-28T10:07Z to 10:33Z",
+ "source": "GitHub's API for logos-blockchain/logos-execution-zone, unauthenticated reads of public data: compare/v0.4.0...v0.4.0-rc5, releases v0.4.0 and v0.4.0-rc5, pulls 1157, 1159, 1160 and 1161, branches main and dev; releases/latest; at 10:33Z the raw file lez/configs/docker-all-in-one/devnet/sequencer_config.json at a255b42c",
+ "latest_release": "v0.4.0",
  "releases": {
   "v0.4.0": {
    "isPrerelease": false,
@@ -25,6 +26,15 @@
  "branches": {
   "main": "a255b42c0fc80d1cb219454a3a1f5ec3b5d92115",
   "dev": "cee9f7a7db7d5abb742e3cf1c2efb806b3690407"
+ },
+ "v040_devnet_sequencer_config": {
+  "path": "lez/configs/docker-all-in-one/devnet/sequencer_config.json",
+  "commit": "a255b42c0fc80d1cb219454a3a1f5ec3b5d92115",
+  "sha256": "26730f3589a25c3a7a882be82d08f69a7fdd3d9c10a13410c1d65229a7bfc730",
+  "bedrock_config": {
+   "priority_fee_percent": 12,
+   "stale_refund_slots": 300
+  }
  },
  "compare": {
   "base": "v0.4.0",

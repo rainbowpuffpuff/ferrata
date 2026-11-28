@@ -24,6 +24,7 @@ python3 -I scripts/test_verify.py              # the tamper tests: a few minutes
 python3 -I scripts/test_verify_lc.py           # the light-client records' tamper tests: seconds
 python3 -I scripts/test_verify_zone.py         # the four-key rc3 run's tamper tests: seconds
 python3 -I scripts/test_verify_lez040.py       # the LEZ v0.4.0 port's checks' tamper tests: seconds
+python3 -I scripts/test_verify_lez040_rc5.py   # the rc5 record and C20 decision's tamper tests: seconds
 python3 -I scripts/test_verify_lez040_ids.py   # the v0.4.0 image-id records' tamper tests: seconds
 python3 -I scripts/test_verify_lez040_runs.py  # the v0.4.0 zone runs' tamper tests: seconds
 python3 -I scripts/test_verify_f13.py          # the F.13 fee records' tamper tests (ADR 0046's and ADR 0048's): seconds
