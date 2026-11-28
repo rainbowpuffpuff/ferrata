@@ -520,9 +520,9 @@ def collector_candidates(name: str, private: bool = True) -> tuple[str, ...]:
     elif name.startswith("fee.fallback.action."):
         suffix = name[len("fee.fallback.action."):]
         if suffix == "note.epk":
-            # v0.4.0 FeeFallback has no epk: the collector reconstructs the
-            # action using the payer action's ephemeral key.
-            return ("message.execution.private_actions[0].encrypted_post_state.epk",)
+            # v0.4.0 FeeFallback has no epk: the collector takes the payer action's, the private action whose nullifier
+            # the fallback spends, wherever it sits (field_ranges finds it per record).
+            return ()
         if suffix == "note.ciphertext":
             return ("message.execution.proven_fee.value.fallback.value.ciphertext",)
         if suffix == "commitment_root":
@@ -568,6 +568,17 @@ def selected_ranges(ranges: Sequence[Range], candidates: Iterable[str]) -> list[
 
 
 def field_ranges(record: dict, ranges: Sequence[Range], name: str) -> list[Range]:
+    if name == "fee.fallback.action.note.epk":
+        # The payer action: the private action whose nullifier the fee fallback spends (the first one in the bare
+        # shape; anywhere among the dummies in LEZ's wallet shape).
+        tx = bytes.fromhex(record["tx"])
+        at = {path: tx[o:o + n] for o, n, path in ranges}
+        spent = at.get("message.execution.proven_fee.value.fallback.value.nullifier")
+        for path, value in at.items():
+            m = re.fullmatch(r"message\.execution\.private_actions\[(\d+)\]\.nullifier", path)
+            if m and spent is not None and value == spent:
+                return selected_ranges(ranges, (f"message.execution.private_actions[{m.group(1)}].encrypted_post_state.epk",))
+        return []
     return selected_ranges(ranges, collector_candidates(name, record.get("variant") != "plaintext"))
 
 
