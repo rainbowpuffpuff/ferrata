@@ -27,6 +27,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import runpy
 import subprocess
 from pathlib import Path
 
@@ -354,7 +355,8 @@ PINS = dict(id="lez040-checkpoint-pins", family="hash", mode="offline", needs=("
        title="The v0.4.0 checkpoint programs' ids where the vault and its tools pin them; the real-proof fixture held "
              "to its input",
        what=f"{CP_SUITE}'s CHECKPOINT_B_LEZ040_IMAGE_ID, the fixture {CP_FIXTURE} (its imageId, journal and fields), "
-            f"{CP_DEPLOY_CORE}'s v0.4.0 pair, {CP_TEMPLATE}; the proof's records in {CP_PROOF}/",
+            f"{CP_DEPLOY_CORE}'s v0.4.0 pair (its IDS_31 as Python evaluates the module), {CP_TEMPLATE}; the proof's "
+            f"records in {CP_PROOF}/",
        against=f"the checkpoint records' ids.tsv ({RECORDS}/, held to the source by lez040-image-ids) and the build box's "
                f"{OTHER_BUILD_CHECKPOINT}; the fixture input's meta ({CP_FIXTURE_INPUT}/cp-lez040-b.json, held to "
                "checkpoint-core by its test) and the input's sha256",
@@ -384,11 +386,18 @@ def lez040_checkpoint_pins(ctx):
     m = re.search(r"CHECKPOINT_B_LEZ040_IMAGE_ID\s*=\s*(0x[0-9a-fA-F]{64})", suite)
     if not m or m.group(1).lower() != b:
         problems.append(f"{CP_SUITE}: CHECKPOINT_B_LEZ040_IMAGE_ID is {m.group(1) if m else 'absent'}, not {b}")
-    dc = (root / CP_DEPLOY_CORE).read_text()
+    # The deploy tool's pair as Python evaluates the module, not its first literal (a second reviewer: an assignment to
+    # IDS_31 after it changed what the tool uses while the literal, and a textual check, stayed). deploy_core.py uses
+    # the standard library only and does nothing when loaded but define its constants and functions.
+    try:
+        effective = runpy.run_path(str(root / CP_DEPLOY_CORE), run_name="ferrata_deploy_core_pins").get("IDS_31")
+    except (Exception, SystemExit) as e:  # noqa: BLE001 - a module that does not load pins nothing
+        effective = None
+        problems.append(f"{CP_DEPLOY_CORE}: does not load ({type(e).__name__}: {e})")
     for name, want in (("checkpoint_b_lez040", b), ("checkpoint_lez040", a)):
-        m = re.search(rf'"{name}":\s*"(0x[0-9a-fA-F]{{64}})"', dc)
-        if not m or m.group(1).lower() != want:
-            problems.append(f"{CP_DEPLOY_CORE}: {name} is {m.group(1) if m else 'absent'}, not {want}")
+        got = str(effective.get(name, "absent")).lower() if isinstance(effective, dict) else "absent"
+        if got != want:
+            problems.append(f"{CP_DEPLOY_CORE}: IDS_31[{name!r}] is {got}, not {want}")
     t = json.loads((root / CP_TEMPLATE).read_text())
     for key, want in (("checkpointImageIdB", b), ("checkpointImageIdA", a)):
         if str(t.get(key, "")).lower() != want:

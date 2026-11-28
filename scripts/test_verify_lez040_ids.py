@@ -362,7 +362,22 @@ class CheckpointPins(unittest.TestCase):
         self.alter("vault/test/real/ZoneV040.t.sol", self.B, self.OTHER, "CHECKPOINT_B_LEZ040_IMAGE_ID")
 
     def test_the_deploy_tools_pair_moved(self):
-        self.alter("vault/script/deploy_core.py", self.A, self.OTHER, "deploy_core.py: checkpoint_lez040")
+        self.alter("vault/script/deploy_core.py", self.A, self.OTHER, "IDS_31['checkpoint_lez040'] is")
+
+    def test_a_later_assignment_moves_the_deploy_tools_pair(self):
+        # The literal stays; Python's value of IDS_31 is another (a second reviewer's surviving mutation).
+        p = self.copy / "vault/script/deploy_core.py"
+        p.write_text(p.read_text() + f'\nIDS_31["checkpoint_b_lez040"] = "{self.OTHER}"\n')
+        r = self.status()
+        self.assertEqual(r.status, "FAIL", "\n".join(r.lines))
+        self.assertTrue(any(f"IDS_31['checkpoint_b_lez040'] is {self.OTHER}" in ln for ln in r.lines), r.lines)
+
+    def test_a_deploy_tool_that_does_not_load(self):
+        p = self.copy / "vault/script/deploy_core.py"
+        p.write_text(p.read_text() + "\nraise SystemExit('no')\n")
+        r = self.status()
+        self.assertEqual(r.status, "FAIL", "\n".join(r.lines))
+        self.assertTrue(any("deploy_core.py: does not load" in ln for ln in r.lines), r.lines)
 
     def test_the_template_moved(self):
         self.alter("vault/script/params/sepolia-v040.template.json", self.B, self.OTHER, "checkpointImageIdB")
