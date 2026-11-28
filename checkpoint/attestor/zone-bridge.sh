@@ -77,8 +77,11 @@
 # (e2e/realcl/capture.py: the finality update the capture carries is the beacon node's), and the vault's wait W and
 # release delay pass in real time (ZB_DELTA, default 120 s; anvil's 3600 s are warped). The deployer is the address of
 # a key derived from a public label (ZB_DEPLOYER_KEY_LABEL), funded at the devnet's genesis; forge signs with a keystore
-# of it in the work directory. The devnet stops with the zone stage and starts again from its directories for stage
-# vault; its configuration, genesis, light-client starting point and logs are kept in the run's eth/.
+# of it in the work directory, and sepolia.sh's proxy is given the devnet's endpoint as its only one. The devnet keeps
+# running after a zone stage that succeeds (it stops when that stage fails, or at the end of stage vault): stage vault
+# on the devnet must run in the same box command as stage zone, because a lone Lodestar restarted under Gloas does not
+# resume block production from its anchor (PORT-NOTES). Its configuration, genesis, light-client starting point and
+# logs are kept in the run's eth/.
 # Every attestor round is timed (GNU time: wall, user and system CPU, peak RSS) and the bytes of the node's and the LEZ
 # node's answers it read are counted (zone/attestor-<i>/resources.tsv: RFP-022 P.6's ferrata_attestor), and each
 # attestor's earliest signed round is kept (zone/attestor-<i>/first-round.json: the stale tip of stage input's refusals).
@@ -124,6 +127,7 @@ CHAIN_ID=11155111                                                       # crown-
 ETH_KIND="${ZB_ETH:-anvil}"
 case "$ETH_KIND" in anvil|devnet) ;; *) echo "ZB_ETH must be anvil or devnet"; exit 2 ;; esac
 REALCL="$REPO/e2e/realcl"; CLR="http://127.0.0.1:${REALCL_CL_REST:-9596}"
+if [ "$ETH_KIND" = devnet ]; then R="http://127.0.0.1:${REALCL_EL_RPC:-8545}"; fi
 SELECTED_TOKEN="${ZB_TOKEN:-eth}"
 case "$SELECTED_TOKEN" in eth|test-token) ;; *) echo "ZB_TOKEN must be eth or test-token"; exit 2 ;; esac
 # The default ETH fixture name is historical; ERC-20's default is the suite written with this change.
@@ -156,18 +160,21 @@ stop_pid() { # pid name [seconds]: SIGTERM, then SIGKILL
 # ---- the devnet (ZB_ETH=devnet) ----------------------------------------------------------------------------------
 deployer_key() { cast keccak "${ZB_DEPLOYER_KEY_LABEL:-ferrata/zone-bridge-realcl/deployer (a public test key)}"; }
 devnet() { REALCL_BIN="$T/realcl-bin" REALCL_DEPLOYER="$(cast wallet address --private-key "$(deployer_key)")" bash "$REALCL/devnet.sh" "$@"; }
-devnet_keystore() { # forge's and cast's signer on the devnet: a keystore of the public test key (e2e/crown/sepolia.sh)
+devnet_keystore() { # forge's and cast's signer on the devnet: a keystore of the public test key (e2e/crown/sepolia.sh);
+  # sepolia.sh's proxy (scripts/pubnet.py) gets the devnet's endpoint as its whole list: no inherited endpoint list,
+  # proxy or first endpoint can add a public one
+  export PUBNET_SEPOLIA_RPC="$R"; unset PUBNET_FIRST PUBNET_URL PUBNET_DIR PUBNET_SENDER
   mkdir -p "$W/keystore"; printf devnet > "$W/keystore/password"
   [ -s "$W/keystore/deployer" ] || cast wallet import deployer --keystore-dir "$W/keystore" --private-key "$(deployer_key)" \
     --unsafe-password devnet > /dev/null
   export ETH_KEYSTORE="$W/keystore/deployer" ETH_PASSWORD="$W/keystore/password"
 }
 wait_chain_time() { # until the devnet's latest block is at or past unix second $1 (W and the release delay in real time)
-  local i ts
-  for i in $(seq 1 600); do
+  local ts deadline=$(( $1 + 300 ))
+  while [ "$(date +%s)" -le "$deadline" ]; do
     ts="$(cast block latest --field timestamp --rpc-url "$R" 2>/dev/null || echo 0)"; [ "$ts" -ge "$1" ] 2>/dev/null && return 0; sleep 3
   done
-  die "the devnet's blocks did not reach unix second $1"
+  die "the devnet's blocks did not reach unix second $1 (five minutes past it)"
 }
 devnet_records() { # the devnet's own records in the run: configuration, genesis, the light client's starting point, logs
   local E="$RUN/eth" f; mkdir -p "$E/lc" "$E/logs"
@@ -202,6 +209,7 @@ check_layouts() { # the checkpoint crates' binaries read this zone's LEZ blocks 
 # ---- zone: the live part ----------------------------------------------------------------------------------------
 SEQ_PID=(); NODE_PID=""; ANVIL_PID=""; LOOP_PID=()
 zone_cleanup() {
+  local rc=$?
   for p in "${LOOP_PID[@]:-}"; do [ -n "$p" ] && kill "$p" 2>/dev/null || true; done
   for p in "${SEQ_PID[@]:-}"; do [ -n "$p" ] && kill -TERM "$p" 2>/dev/null || true; done
   [ -n "$ANVIL_PID" ] && kill -INT "$ANVIL_PID" 2>/dev/null || true
@@ -210,7 +218,8 @@ zone_cleanup() {
   [ -n "$NODE_PID" ] && kill -TERM "$NODE_PID" 2>/dev/null || true
   sleep 3; [ -n "$NODE_PID" ] && kill -KILL "$NODE_PID" 2>/dev/null || true
   [ -n "$ANVIL_PID" ] && kill -KILL "$ANVIL_PID" 2>/dev/null || true
-  if [ "$ETH_KIND" = devnet ] && [ -d "$W/devnet" ]; then devnet stop "$W/devnet" > /dev/null 2>&1 || true; fi
+  # the devnet outlives a zone stage that succeeded (stage vault uses it, in the same box command)
+  if [ "$ETH_KIND" = devnet ] && [ -d "$W/devnet" ] && [ "$rc" != 0 ]; then devnet stop "$W/devnet" > /dev/null 2>&1 || true; fi
   mkdir -p "$RUN/zone/logs"
   for f in "$W"/logs/*.log; do
     [ -f "$f" ] || continue
@@ -671,7 +680,7 @@ stage_zone() {
   cp "$W/phases.txt" "$RUN/zone/phases.txt"
   cp "$W/driver/manifest.tsv" "$RUN/lez/manifest.tsv" 2>/dev/null || true
   rm -f "$REPO/vault/deployments/crown-$NAME.json"   # DeployVault's record, kept as $RUN/deploy.json
-  if [ "$ETH_KIND" = devnet ]; then devnet stop "$W/devnet" | tee -a "$RUN/logs/zone-bridge.log"; devnet_records; fi
+  if [ "$ETH_KIND" = devnet ]; then devnet_records; log "the devnet keeps running for stage vault (block $(cast block-number --rpc-url "$R"))"; fi
   log "zone stage done"
 }
 
@@ -806,6 +815,23 @@ stage_groth16() {
   "$E" verify --receipt "$d/receipt-groth16.bin" --image-id "$img" --meta "$meta"
 }
 
+# ---- wraps: stage groth16 for every proof whose Groth16 step (work/<proof>/proof.json) arrives ---------------------
+# The Groth16 step runs off the box (e2e/crown/wrap.py, RISC Zero's prover image) on each work/<proof>/input.json that
+# stages prove and releases wrote; this stage waits (ZB_WRAPS_WAIT_S, 3600) for each proof.json put back beside it.
+stage_wraps() {
+  local d p t0 n=0; t0=$(date +%s)
+  for d in "$RUN"/work/*/; do
+    p="$(basename "$d")"; [ -s "$d/input.json" ] || continue
+    until [ -s "$d/proof.json" ]; do
+      [ $(( $(date +%s) - t0 )) -lt "${ZB_WRAPS_WAIT_S:-3600}" ] || die "no work/$p/proof.json after ${ZB_WRAPS_WAIT_S:-3600} s"
+      sleep 10
+    done
+    log "wraps: work/$p/proof.json arrived"
+    stage_groth16 groth16 "$RUN_ARG" "$p"; n=$((n + 1))
+  done
+  [ "$n" -ge 2 ] || die "wraps: $n proofs (the checkpoint's and one per release expected)"
+}
+
 # ---- gpu-jobs, gpu-seals: the proofs on a GPU through the bridge's prover client ----------------------------------
 # gpu-jobs writes one prover request per proof (the checkpoint, then each release statement of stage releases) into
 # $T/gpu-<run>/; deploy/testnet/tests/prover-kill-resume-modal.sh $RUN/prover <those requests> proves them on Modal's GPU
@@ -893,13 +919,13 @@ stage_vault() {
     '.candidate = {journal: $j, seal: $s} | .releases = $r' "$RUN/crown.json" > "$RUN/crown.json.tmp" && mv "$RUN/crown.json.tmp" "$RUN/crown.json"
   local i
   if [ "$ETH_KIND" = devnet ]; then
-    # the devnet again from its directories: its validators resume at the wall clock's slot
-    devnet start "$W/devnet" | scrub | tee -a "$RUN/logs/zone-bridge.log"
-    trap 'devnet stop "$W/devnet" > /dev/null 2>&1 || true' EXIT
-    local h0; h0="$(cast block-number --rpc-url "$R")"
-    for i in $(seq 1 200); do [ "$(cast block-number --rpc-url "$R")" -gt "$h0" ] && break; sleep 3; done
-    [ "$(cast block-number --rpc-url "$R")" -gt "$h0" ] || die "the restarted devnet makes no block"
-    log "devnet restarted: block $(cast block-number --rpc-url "$R") after $h0"
+    # the devnet the zone stage left running (in this box command): it must still make blocks
+    [ -s "$W/devnet/pids" ] || die "the devnet is not running: stage vault on the devnet runs in the box command of stage zone"
+    trap 'REALCL_FORCE_STOP=1 devnet stop "$W/devnet" > /dev/null 2>&1 || true' EXIT
+    local h0; h0="$(cast block-number --rpc-url "$R")" || die "the devnet's execution client does not answer"
+    for i in $(seq 1 20); do [ "$(cast block-number --rpc-url "$R")" -gt "$h0" ] && break; sleep 3; done
+    [ "$(cast block-number --rpc-url "$R")" -gt "$h0" ] || die "the devnet makes no block"
+    log "devnet still running since stage zone: block $(cast block-number --rpc-url "$R"), finalized epoch $(curl -fsS "$CLR/eth/v1/beacon/states/head/finality_checkpoints" | jq -r .data.finalized.epoch)"
     devnet_keystore
     export SEPOLIA_RPC_URL="$R" ETH_FROM="$(jq -r .deployer "$RUN/identity.json")" FERRATA_NONCE_GAP=0
   else
@@ -918,8 +944,8 @@ stage_vault() {
     wait_chain_time $(( sub_ts + $(jq -r .delta "$RUN/identity.json") + 1 ))
     log "W passed in real time: $(jq -r .delta "$RUN/identity.json") s after the candidate's block (time $sub_ts)"
   else
-  cast rpc evm_increaseTime 3601 --rpc-url "$R" > /dev/null; cast rpc evm_mine --rpc-url "$R" > /dev/null
-  log "W warped: 3601 s (anvil evm_increaseTime)"
+  cast rpc evm_increaseTime $(( $(jq -r .delta "$RUN/identity.json") + 1 )) --rpc-url "$R" > /dev/null; cast rpc evm_mine --rpc-url "$R" > /dev/null
+  log "W warped: $(( $(jq -r .delta "$RUN/identity.json") + 1 )) s (anvil evm_increaseTime)"
   fi
   "$S" "$RUN" finalize
   local final; final="$(cast call "$VAULT" 'finalState()(bytes32)' --rpc-url "$R")"
@@ -1001,7 +1027,7 @@ stage_vault() {
       token: $t, vaultTokenBalanceAfter: $bal}' > "$RUN/vault-checks.json"
   fi
   "$S" "$RUN" status | tee -a "$RUN/logs/zone-bridge.log"
-  if [ "$ETH_KIND" = devnet ]; then devnet stop "$W/devnet" | tee -a "$RUN/logs/zone-bridge.log"; devnet_records; fi
+  if [ "$ETH_KIND" = devnet ]; then REALCL_FORCE_STOP=1 devnet stop "$W/devnet" | tee -a "$RUN/logs/zone-bridge.log"; devnet_records; fi
 }
 
 # ---- fixture: what vault/test/real/ZoneBridge.t.sol reads ---------------------------------------------------------
@@ -1077,6 +1103,7 @@ set +e
     gpu-jobs) stage_gpu_jobs ;;
     gpu-seals) stage_gpu_seals ;;
     groth16) stage_groth16 "$@" ;;
+    wraps) stage_wraps ;;
     vault) stage_vault ;;
     fixture) stage_fixture ;;
     verify) stage_verify ;;
@@ -1086,7 +1113,16 @@ set +e
 rc=$?
 set -e
 case "$STAGE" in
-  zone|answers|input|prove|releases|gpu-seals|groth16|vault|fixture|records)
+  zone|answers|input|prove|releases|gpu-seals|groth16|wraps|vault|fixture|records)
     records_final || { log "STOP: the records name this machine or an agent's folder (listed above)"; [ "$rc" -ne 0 ] || rc=1; } ;;
 esac
+# More stages in this process, after this one succeeded: $T/after-<stage>-<run name> lists them (one line). A devnet
+# lives only as long as the box command that started it (ZB_ETH=devnet), so its stage vault must follow its zone
+# stage within that command; a command started with fewer stages is extended this way.
+if [ "$rc" = 0 ] && [ -s "$T/after-$STAGE-$NAME" ]; then
+  for next in $(cat "$T/after-$STAGE-$NAME"); do
+    log "then stage $next ($T/after-$STAGE-$NAME)"
+    bash "${BASH_SOURCE[0]}" "$next" "$RUN_ARG" || exit $?
+  done
+fi
 exit "$rc"

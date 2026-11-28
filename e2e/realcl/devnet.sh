@@ -15,9 +15,14 @@
 #   e2e/realcl/devnet.sh base DIR OUT        the light client's starting point (OUT, new), from the beacon node's API:
 #                                            chain.json (the instance's configuration), the finalized checkpoint's
 #                                            bootstrap.ssz and beacon_header_<slot>.json, update_<p>.ssz of its period
-#   e2e/realcl/devnet.sh stop DIR            stops what start started (also a restart's)
+#   e2e/realcl/devnet.sh stop DIR            stops what start started; skipped while DIR/keep exists, unless
+#                                            REALCL_FORCE_STOP=1
 #
-# A stopped devnet starts again from its directories (start DIR): the validators resume at the wall clock's slot.
+# A lone beacon node counts itself synced only within --sync.slotImportTolerance slots of the clock (one epoch by
+# default) and refuses its validators' duties otherwise; with no peer to sync from, the devnet's node takes any
+# distance. Even so, a devnet stopped under Gloas does not resume: the restarted Lodestar v1.51.0 cannot build on its
+# anchor (PROTO_ARRAY_ERROR_UNKNOWN_PARENT_BLOCK, the anchor's payload not revalidated; tried on the probe, 28 Nov),
+# so a run keeps its devnet up from start to stop.
 # Environment: REALCL_BIN (the binaries, default DIR/../bin), REALCL_DEPLOYER (genesis), REALCL_GENESIS_DELAY (s, 45),
 # REALCL_EL_RPC (8545), REALCL_CL_REST (9596). Ports for the clients' own peer-to-peer listeners are fixed and local.
 set -euo pipefail
@@ -79,6 +84,7 @@ start)
   "$B/lodestar" beacon --dataDir "$D/cl" --paramsFile "$D/config.yaml" --genesisStateFile "$D/genesis.ssz" \
     --execution.urls http://127.0.0.1:8551 --jwtSecret "$D/jwt.hex" --rest --rest.address 127.0.0.1 --rest.port "$CL_REST_PORT" \
     --rest.namespace all --port 19900 --listenAddress 127.0.0.1 --discv5 false --mdns false --sync.isSingleNode \
+    --sync.slotImportTolerance 1000000 \
     --network.allowPublishToZeroPeers --suggestedFeeRecipient "${REALCL_DEPLOYER:-0x0000000000000000000000000000000000000000}" \
     --logFile "$D/logs/beacon.file.log" >> "$D/logs/beacon.log" 2>&1 &
   echo "$!" >> "$D/pids"
@@ -87,7 +93,7 @@ start)
     --suggestedFeeRecipient "${REALCL_DEPLOYER:-0x0000000000000000000000000000000000000000}" >> "$D/logs/validator.log" 2>&1 &
   echo "$!" >> "$D/pids"
   sleep 5
-  while read -r p; do kill -0 "$p" 2>/dev/null || { tail -n 20 "$D"/logs/*.log; die "a client exited at start"; }; done < "$D/pids"
+  while read -r p; do kill -0 "$p" 2>/dev/null || { tail -n 20 "$D"/logs/*.log; bash "$0" stop "$D"; die "a client exited at start"; }; done < "$D/pids"
   say "started: reth $EL, Lodestar beacon $CL, validator (interop 0..63); $(curl -fsS "$CL/eth/v1/node/version" | jq -r .data.version)"
   ;;
 
@@ -109,6 +115,8 @@ base)
 
 stop)
   D="$(cd "$DIR_ARG" && pwd)"
+  # DIR/keep: a caller keeps the devnet past a step that stops it (REALCL_FORCE_STOP=1 stops it all the same)
+  if [ -e "$D/keep" ] && [ "${REALCL_FORCE_STOP:-0}" != 1 ]; then say "kept running ($D/keep)"; exit 0; fi
   if [ -s "$D/pids" ]; then
     tac "$D/pids" | while read -r p; do kill "$p" 2>/dev/null || true; done
     for _ in $(seq 1 30); do alive=0; while read -r p; do kill -0 "$p" 2>/dev/null && alive=1; done < "$D/pids"; [ "$alive" = 0 ] && break; sleep 1; done
