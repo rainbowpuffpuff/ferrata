@@ -4,6 +4,7 @@
 # Reference files are found relative to this test, never downloaded: LEZ's trees beside the repository
 # (upstream/lez-<tag>, scripts/fetch-upstream.sh) or copies in .scratch/upstream-lez-<tag>. Tests that need one skip when
 # it is absent. Temporary files stay in this repository's ignored .scratch/ directory.
+import atexit
 import json
 import os
 import pathlib
@@ -71,6 +72,7 @@ def host_record(record, kind="file"):
             path.write_text(record + "\n")
     elif kind == "symlink":
         target = SCRATCH / ("test-lez-tag-record-target-" + str(os.getpid()))
+        atexit.register(lambda: target.unlink(missing_ok=True))   # no file left in .scratch after the run
         target.write_text(record + "\n")
         path.symlink_to(target)
     elif kind == "dangling":
@@ -267,8 +269,8 @@ class GasdropRelayerKey(TemporaryTest):
     def functions(self):
         text = self.TOOL.read_text()
         out = []
-        for name in ("relayer_line", "relayer_public", "relayer_initial_key"):
-            m = re.search(r"^" + name + r"\(\) \{.*?\}\n", text, re.MULTILINE)
+        for name in ("relayer_line", "relayer_public", "relayer_initial_key", "relayer_v040_key"):
+            m = re.search(r"^" + name + r"\(\) \{(?:[^\n]*\}\n|.*?^\}\n)", text, re.MULTILINE | re.DOTALL)
             self.assertIsNotNone(m, name)
             out.append(m.group(0))
         return "".join(out)
@@ -280,25 +282,28 @@ class GasdropRelayerKey(TemporaryTest):
                         + "' 'LEZ private accounts (wallet key tree, /a):' '  /0  0x" + "ef" * 32 + "'\n")
         fake.chmod(0o755)
         script = ('as_gasdrop() { "$@"; }; BIN="$1"; B="$1"; ' + self.functions()
-                  + 'echo "id=$(relayer_public)"; echo "key=$(relayer_initial_key)"')
+                  + 'echo "id=$(relayer_public)"; echo "key=$(relayer_initial_key)"; '
+                  + 'if v="$(relayer_v040_key 2>/dev/null)"; then echo "v040=$v"; else echo "v040=refused"; fi')
         r = subprocess.run(["bash", "-c", "set -euo pipefail; " + script, "t", str(self.directory)], capture_output=True,
                            text=True, timeout=20)
         self.assertEqual(r.returncode, 0, r.stderr)
         return dict(l.split("=", 1) for l in r.stdout.splitlines())
 
     def test_v040_line_gives_id_and_initial_key(self):
-        self.assertEqual(self.keys_output(f"  /0  {self.ID}  initial key {self.KEY}"), {"id": self.ID, "key": self.KEY})
+        self.assertEqual(self.keys_output(f"  /0  {self.ID}  initial key {self.KEY}"),
+                         {"id": self.ID, "key": self.KEY, "v040": self.KEY})
 
-    def test_rc3_line_gives_the_id_alone(self):
-        self.assertEqual(self.keys_output(f"  /0  {self.ID}"), {"id": self.ID, "key": ""})
+    def test_rc3_line_gives_the_id_alone_and_v040_refuses_it(self):
+        self.assertEqual(self.keys_output(f"  /0  {self.ID}"), {"id": self.ID, "key": "", "v040": "refused"})
+
+    def test_a_malformed_key_is_refused(self):
+        for bad in ("01" + "cd" * 32, "00" + "cd" * 31, "00" + "CD" * 32):
+            with self.subTest(key=bad):
+                self.assertEqual(self.keys_output(f"  /0  {self.ID}  initial key {bad}")["v040"], "refused")
 
     def test_init_records_the_key_on_v040_only_and_refuses_a_malformed_one(self):
         text = self.TOOL.read_text()
-        m = re.search(r'  if \[ "\$LEZ_TAG" = v0\.4\.0 \]; then\n    RLK="\$\(relayer_initial_key\)"\n(.*?)\n  fi\n', text,
-                      re.DOTALL)
-        self.assertIsNotNone(m, "init reads the initial key on v0.4.0")
-        self.assertIn('[[ "$RLK" =~ ^00[0-9a-f]{64}$ ]]', m.group(1))
-        self.assertIn("exit 1", m.group(1))
+        self.assertIn('  if [ "$LEZ_TAG" = v0.4.0 ]; then RLK="$(relayer_v040_key)" || exit 1; fi', text)
         self.assertIn("printf 'FERRATA_RELAYER_LEZ_INITIAL_KEY=%s\\n' \"$RLK\" >> \"$ENVF\"", text)
         self.assertIn('LEZ_TAG="$(lez_host_tag)" || exit 2', text)
 

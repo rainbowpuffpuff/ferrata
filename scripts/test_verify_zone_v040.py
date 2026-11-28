@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Offline tests of verifylib.checks_zone_v040.roundtrip on the rc3 stand-in.
+"""Offline tests of verifylib.checks_zone_v040.roundtrip: on the v0.4.0 record (e2e/runs/zone-bridge-v040), which the
+registered check lez040-run-zone-bridge reads, and on the rc3 record of the same layout (zone-bridge-rc3).
 
-Every mutation is made in a fresh copy below .scratch/.  The registered v0.4.0 check itself is not
-executed because its record is intentionally not present yet.
+Every mutation is made in a fresh copy below .scratch/.
 """
 from __future__ import annotations
 
@@ -36,6 +36,47 @@ def _flip_hex(value: str) -> str:
     raw = value.removeprefix("0x")
     replacement = "0" if raw[-1] != "0" else "1"
     return prefix + raw[:-1] + replacement
+
+
+RUN40 = "e2e/runs/zone-bridge-v040"
+
+
+class V040RecordTests(unittest.TestCase):
+    """The registered check on the v0.4.0 record, and coherent edits of it that only the proven journal's words catch
+    (review round 2: a record whose files agree with each other but not with the proof)."""
+
+    def roundtrip(self, root: Path):
+        return checks_zone_v040.roundtrip(Ctx(root=root), RUN40, checks_zone_v040.IMAGE_B, checks_zone_v040.RELEASE_ID,
+                                          require_release="3.1.0")
+
+    def test_the_v040_record_passes(self):
+        lines = self.roundtrip(ROOT)
+        self.assertTrue(any(line.startswith("attestations: 4/4 ") for line in lines), lines)
+        self.assertTrue(any(line.startswith("journal: ") for line in lines), lines)
+
+    def test_coherent_edits_fail_on_the_journal(self):
+        SCRATCH.mkdir(parents=True, exist_ok=True)
+        meta = f"{RUN40}/checkpoint/zone-25-114.json"
+
+        def new_state(root):   # the checkpoint record and the vault's checks moved together
+            other = "0x" + "11" * 32
+            m = _load(root / meta); m["new_state"] = other; _save(root / meta, m)
+            v = _load(root / RUN40 / "vault-checks.json"); v["finalState"] = other; _save(root / RUN40 / "vault-checks.json", v)
+
+        def tip_hash(root):
+            m = _load(root / meta); m["tip_hash"] = "0x" + "22" * 32; _save(root / meta, m)
+            a = _load(root / RUN40 / "checkpoint/attestor.json"); a["tip_hash"] = "22" * 32
+            _save(root / RUN40 / "checkpoint/attestor.json", a)
+
+        for label, edit, said in (("new-state", new_state, "word 7, the new state"),
+                                  ("tip-hash", tip_hash, "words 13-14, the tip")):
+            with self.subTest(case=label), tempfile.TemporaryDirectory(prefix=label + "-", dir=SCRATCH) as tmp:
+                root = Path(tmp)
+                shutil.copytree(ROOT / RUN40, root / RUN40, ignore=shutil.ignore_patterns("work"))
+                edit(root)
+                with self.assertRaises(CheckFailed) as caught:
+                    self.roundtrip(root)
+                self.assertIn(said, str(caught.exception), label)
 
 
 class ZoneV040RoundtripTests(unittest.TestCase):

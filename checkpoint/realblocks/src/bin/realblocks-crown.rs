@@ -472,7 +472,8 @@ fn main() -> Result<()> {
                 hx(&d)
             );
             println!(
-                "Logos Blockchain 0.3.5-rc.1 layout: every transaction carries fork digest {} (= bedrockGenesisId)",
+                "Logos Blockchain {} layout: every transaction carries fork digest {} (= bedrockGenesisId)",
+                if cfg!(feature = "lez-0-4-0") { "0.4.0-rc.2 (0.3.5-rc.1's framing)" } else { "0.3.5-rc.1" },
                 hx(&d)
             );
             d

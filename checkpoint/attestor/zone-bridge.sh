@@ -358,7 +358,7 @@ stage_zone() {
   chmod +x "$BIN"/* "$NODE"
   export PATH="$BIN:$PATH" RISC0_SERVER_PATH="$BIN/r0vm" XDG_CACHE_HOME="$B/xdg-cache"
   for p in ferrata_lez ferrata_bridge; do log "LEZ program $p.bin sha256 $(sha256sum "$B/program/$p.bin" | cut -c1-64)"; done
-  log "crown-driver (this tree) sha256 $(sha256sum "$DRV" | cut -c1-64)"
+  log "crown-driver ($(if [ -n "${ZB_DRIVER:-}" ]; then echo ZB_DRIVER; else echo this tree; fi)) sha256 $(sha256sum "$DRV" | cut -c1-64)"
 
   # -- the node: upstream's Bedrock configuration, as attestor/zone.sh (its deployment settings = the bundle's lez-config)
   cp "$LEZ/bedrock/node-config.yaml" "$LEZ/bedrock/deployment-settings.yaml" "$W/bedrock/"

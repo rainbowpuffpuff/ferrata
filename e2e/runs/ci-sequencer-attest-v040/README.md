@@ -30,7 +30,7 @@ there, so before `AttestPrivately` the driver receives it into the account's not
 for real (block 314, 668.5 s). The check still counted rc3's one (`MISSING: phase fresh-private, applied: 1 designed,
 got 2`, [`ci/check.out`](ci/check.out)). `scripts/ci/sequencer-attest.sh` now counts two on v0.4.0, and requires the
 credit's row by name. The fixed check, run on this record with the clock at the run's end (`FERRATA_CI_NOW` =
-2026-11-28T11:26:03Z, `FERRATA_CI_LEZ_TAG=v0.4.0`), passes: `check: every phase as designed`, 68 applied, 21 refused with
+2026-11-28T11:26:03Z, the time [`ci/steps.txt`](ci/steps.txt) gives the run step's end; `FERRATA_CI_LEZ_TAG=v0.4.0`), passes: `check: every phase as designed`, 68 applied, 21 refused with
 the program's exit codes, 2 reverted, 0 dropped. `scripts/ci/test-sequencer-records.sh` runs it on this record and on
 copies without the credit's row or with `AttestPrivately` refused (both fail). The summary below was written again
 after that check.

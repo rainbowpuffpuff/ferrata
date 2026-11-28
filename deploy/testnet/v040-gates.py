@@ -103,9 +103,17 @@ def gate_selector(root, a):
     problems = []
     if V040_COMMIT not in sel:
         problems.append(f"lez-select.sh does not name v0.4.0's commit {V040_COMMIT[:8]}")
-    if not os.path.isfile(os.path.join(root, "lez/lockfiles/v0.4.0.patch")):
+    patch = os.path.join(root, "lez/lockfiles/v0.4.0.patch")
+    if not os.path.isfile(patch):
         problems.append("no lez/lockfiles/v0.4.0.patch")
-    return ("FAIL", "; ".join(problems)) if problems else ("PASS", "v0.4.0 is a selector tag with its lockfile patch")
+    elif not read(root, "lez/lockfiles/v0.4.0.patch").lstrip().startswith(("diff ", "--- ")):
+        problems.append("lez/lockfiles/v0.4.0.patch is not a patch")
+    if not problems:   # the selector's own tests (stand-in trees, its tag table, v0.4.0 among them), run
+        test = os.path.join(root, "lez/scripts/test_lez_select.py")
+        code, out = run([sys.executable, "-I", test], timeout=300) if os.path.isfile(test) else (None, "absent")
+        if code != 0:
+            problems.append(f"lez/scripts/test_lez_select.py does not pass ({(out or '').splitlines()[-1:] or 'no output'})")
+    return ("FAIL", "; ".join(problems)) if problems else ("PASS", "v0.4.0 is a selector tag with its lockfile patch; the selector's tests pass")
 
 
 def gate_guest_records(root, a):
@@ -174,6 +182,10 @@ def gate_publisher_pins(root, a):
         got = programs_dir_bridge(root, a, tag)
         if got != source:
             problems.append(f"deploy-programs.sh programs_dir gives the kit {got or 'no bridge'} on {tag}, not {source}")
+    published = publish_selection(root, a, "v0.4.0")
+    want_pub = {"ferrata_attestation": lez.get("ferrata_lez"), "ferrata_bridge": lez.get("ferrata_bridge")}
+    if published != want_pub:
+        problems.append(f"deploy-programs.sh publish writes {published} on v0.4.0, not the v0.4.0 programs (ferrata_bridge)")
     day1 = day1_selection(root, "v0.4.0")
     for n, key in (("ferrata_lez", "PROGRAM"), ("ferrata_bridge", "BRIDGE")):
         if n in lez and (day1.get(f"{key}_SHA256"), day1.get(f"{key}_IMAGE")) != (lez[n][1], lez[n][0].removeprefix("0x")):
@@ -194,6 +206,29 @@ def bundle_selection(root, tag):
     if p.returncode != 0:
         return None
     return dict(l.split() for l in p.stdout.splitlines() if len(l.split()) == 2)
+
+
+def publish_selection(root, a, tag):
+    """deploy-programs.sh publish's programs.json for `tag` (its Python run on stand-in accounts): {name: (image id,
+    sha256)}, or None if it does not run."""
+    text = read(root, "deploy/testnet/deploy-programs.sh")
+    m = re.search(r"<<'EOF'\n(import json, os, sys\nkeys, state, out, tag = .*?)\nEOF\n", text, re.DOTALL)
+    if not m:
+        return None
+    d = os.path.join(a.scratch, "v040-gates-publish")
+    shutil.rmtree(d, ignore_errors=True)
+    for sub in ("keys", "state", "status"):
+        os.makedirs(os.path.join(d, sub))
+    with open(os.path.join(d, "keys", "accounts.json"), "w") as f:
+        json.dump({"program": {"header": "P" * 44}, "bridge": {"header": "B" * 44}}, f)
+    out = os.path.join(d, "status", "programs.json")
+    code, _ = run([sys.executable, "-I", "-c", m.group(1), os.path.join(d, "keys"), os.path.join(d, "state"), out, tag])
+    try:
+        progs = json.load(open(out))["programs"] if code == 0 else None
+    except (OSError, ValueError, KeyError):
+        progs = None
+    shutil.rmtree(d, ignore_errors=True)
+    return None if progs is None else {k: (v.get("image_id"), v.get("binary_sha256")) for k, v in progs.items()}
 
 
 def day1_selection(root, tag):
@@ -297,6 +332,12 @@ def gate_bridge_binaries(root, a):
         return "NOT CHECKED", "give --bridge-bin DIR and --programs31 DIR (the bridge's v0.4.0 binaries and programs)"
     problems = [f"no executable {b} in {a.bridge_bin}" for b in BRIDGE_BINARIES
                 if not os.access(os.path.join(a.bridge_bin, b), os.X_OK)]
+    for b in BRIDGE_BINARIES:   # builds, not stand-ins (their sha256s are the operator's pins, install-bridge.sh)
+        path = os.path.join(a.bridge_bin, b)
+        if os.path.isfile(path):
+            with open(path, "rb") as f:
+                if f.read(4) != b"\x7fELF":
+                    problems.append(f"{b} is not an ELF executable")
     for b, flag in (("ferrata_attestor", "layout"), ("realblocks-crown", "--layout")):
         path = os.path.join(a.bridge_bin, b)
         code, out = run([path, flag]) if os.access(path, os.X_OK) else (None, "absent")
@@ -344,10 +385,25 @@ def gate_rule_b(root, a):
     releases = vault.get("releases") or []
     if len(releases) != len(burns.get("burns", [])) or len(releases) != 2 or not all(int(r.get("paidWei", 0)) > 0 for r in releases):
         problems.append("vault-checks.json: not two paid releases, one per burn")
+    if not problems:   # and the record re-checked as verify.py lez040-run-zone-bridge does it: signatures, burns, seals
+        why = roundtrip_problems(root, run, ck["checkpoint_b_lez040"][0])
+        if why:
+            problems.append("verify.py lez040-run-zone-bridge refuses the record: " + why)
     if problems:
         return "FAIL", "the v0.4.0 bridge run: " + "; ".join(problems)
     return "PASS", (f"checkpoint_b_lez040's checkpoint of blocks {meta['first_block']}..={meta['tip']} accepted by the vault; "
-                    "both burns released (submit, finalizeAttested, two releases mined)")
+                    "both burns released (submit, finalizeAttested, two releases mined); the attestations, burns and "
+                    "three Groth16 seals (RISC Zero 3.1.0) re-checked (scripts/verifylib/checks_zone_v040.py)")
+
+
+def roundtrip_problems(root, record, image_b):
+    """scripts/verifylib/checks_zone_v040.py's roundtrip() on the record (RISC Zero 3.1.0's seals): '' or why not."""
+    code = ("import sys; sys.path.insert(0, sys.argv[1] + '/scripts')\n"
+            "from verifylib import checks_zone_v040 as m\nfrom verifylib.core import Ctx, CheckFailed\nfrom pathlib import Path\n"
+            "try:\n    m.roundtrip(Ctx(root=Path(sys.argv[1])), sys.argv[2], sys.argv[3], sys.argv[4], require_release='3.1.0')\n"
+            "except CheckFailed as e:\n    print(str(e).splitlines()[0][:300]); sys.exit(1)\n")
+    rc, out = run([sys.executable, "-I", "-c", code, root, record, image_b, RELEASE_31], timeout=300)
+    return "" if rc == 0 else (out or "it did not run")
 
 
 ATTEST_RUN = "e2e/runs/ci-sequencer-attest-v040"
@@ -388,29 +444,34 @@ def gate_private_attest(root, a):
 def gate_gas_drop(root, a):
     setup = read(root, "deploy/testnet/host/bin/ferrata-gasdrop-setup")
     fns = []
-    for name in ("relayer_line", "relayer_public", "relayer_initial_key"):
-        m = re.search(r"^" + name + r"\(\) \{.*?\}\n", setup, re.MULTILINE)
+    for name in ("relayer_line", "relayer_public", "relayer_initial_key", "relayer_v040_key"):
+        m = re.search(r"^" + name + r"\(\) \{(?:[^\n]*\}\n|.*?^\}\n)", setup, re.MULTILINE | re.DOTALL)
         if not m:
             return "FAIL", f"ferrata-gasdrop-setup has no {name}"
         fns.append(m.group(0))
     rid, key = "0x" + "ab" * 32, "00" + "cd" * 32
     problems = []
-    for line, want in ((f"  /0  {rid}  initial key {key}", (rid, key)), (f"  /0  {rid}", (rid, ""))):
+    # (the line, what init reads from it: the id, the key, and on v0.4.0 the key or a refusal)
+    for line, want in ((f"  /0  {rid}  initial key {key}", (rid, key, key)), (f"  /0  {rid}", (rid, "", "refused")),
+                       (f"  /0  {rid}  initial key 01{key[2:]}", (rid, "01" + key[2:], "refused"))):
         fake = os.path.join(a.scratch, "v040-gates-ferrata")
         with open(fake, "w") as f:   # `ferrata keys` as cli/src/main.rs prints it
             f.write("#!/bin/sh\nprintf '%s\\n' 'LEZ public accounts (wallet key tree, /a):' '" + line + "'"
                     " 'LEZ private accounts (wallet key tree, /a):' '  /0  0x" + "ef" * 32 + "'\n")
         os.chmod(fake, 0o755)
         script = ('as_gasdrop() { "$@"; }; BIN="$1"; B="$1"; ' + "".join(fns)
-                  + 'mv "$BIN/v040-gates-ferrata" "$BIN/ferrata"; echo "$(relayer_public) $(relayer_initial_key)"; rm -f "$BIN/ferrata"')
+                  + 'mv "$BIN/v040-gates-ferrata" "$BIN/ferrata"; '
+                  + 'v="$(relayer_v040_key 2>/dev/null)" || v=refused; '
+                  + 'echo "$(relayer_public) $(relayer_initial_key) $v"; rm -f "$BIN/ferrata"')
         p = subprocess.run(["bash", "-c", "set -euo pipefail; " + script, "g", a.scratch], capture_output=True, text=True,
                            timeout=30)
-        got = tuple((p.stdout.split() + ["", ""])[:2]) if p.returncode == 0 else None
+        words = p.stdout.split()
+        got = (tuple(words) if len(words) == 3 else (words[0], "", words[1]) if len(words) == 2 else None) \
+            if p.returncode == 0 else None
         if got != want:
             problems.append(f"from {line.strip()!r} the setup reads {got}, not {want}")
-    guard = re.search(r'if \[ "\$LEZ_TAG" = v0\.4\.0 \]; then\n\s+RLK="\$\(relayer_initial_key\)"\n(.*?)\n\s+fi\n', setup, re.DOTALL)
-    if not guard or '^00[0-9a-f]{64}$' not in guard.group(1) or "exit 1" not in guard.group(1):
-        problems.append("init does not read and check the initial key on v0.4.0")
+    if '  if [ "$LEZ_TAG" = v0.4.0 ]; then RLK="$(relayer_v040_key)" || exit 1; fi' not in setup:
+        problems.append("init does not read the initial key on v0.4.0 with relayer_v040_key, stopping when it fails")
     if "printf 'FERRATA_RELAYER_LEZ_INITIAL_KEY=%s\\n' \"$RLK\" >> \"$ENVF\"" not in setup:
         problems.append("init does not record FERRATA_RELAYER_LEZ_INITIAL_KEY")
     if problems:
@@ -431,10 +492,18 @@ def gate_web(root, a):
             problems = [f"{m.name}: not a plain relative path" for m in members
                         if m.name.startswith("/") or ".." in pathlib.PurePosixPath(m.name).parts or m.issym() or m.islnk()]
             problems += [f"no {n} (a regular file)" for n in WEB_REQUIRED if n not in names]
-            if "wallet/config.json" in names:
-                cfg = json.load(t.extractfile(t.getmember(next(m.name for m in members if m.name.removeprefix("./") == "wallet/config.json"))))
-                if not isinstance(cfg, dict):
-                    problems.append("wallet/config.json is not an object")
+            by_name = {m.name.removeprefix("./"): m for m in members if m.isfile()}
+            for n in WEB_REQUIRED:
+                if n in by_name and by_name[n].size == 0:
+                    problems.append(f"{n} is empty")
+            for n in ("wallet/config.json", "explorer/config.json"):
+                if n in by_name and by_name[n].size:
+                    try:
+                        cfg = json.load(t.extractfile(by_name[n]))
+                    except ValueError:
+                        cfg = None
+                    if not isinstance(cfg, dict):
+                        problems.append(f"{n} is not a JSON object")
     except (OSError, tarfile.TarError, ValueError) as e:
         return "FAIL", f"{a.web}: {e}"
     return ("FAIL", "; ".join(problems)) if problems else ("PASS", f"{len(names)} entries: the build page, explorer and wallet")
