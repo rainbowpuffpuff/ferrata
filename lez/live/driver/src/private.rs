@@ -460,6 +460,10 @@ pub(crate) fn private_wallet(home: &Path, rpc: &str, client: TapClient) -> Resul
     private_wallet_at(home, rpc, client, 0)
 }
 
+#[cfg(feature = "lez-040")]
+/// What LEZ v0.4.0's sequencer answers, at its RPC, to a privacy-preserving transaction whose receipt does not verify.
+const REFUSED_RECEIPT: &str = "Invalid privacy preserving execution circuit proof";
+
 /// LEZ v0.4.0: genesis credits LEZ's private test accounts by publications (`supply_private_account`), not in their
 /// notes, and LEZ's wallet pays a private transaction whose public part can fail from the note alone (that keeps its
 /// fee fallback payable): a private session's first transaction refuses to build ("Fee payer ... holds 0"). So the
@@ -468,10 +472,12 @@ pub(crate) fn private_wallet(home: &Path, rpc: &str, client: TapClient) -> Resul
 ///
 /// With a fake receipt (`RISC0_DEV_MODE=1` here: phase private-fake, inbound `--private fake`) the session is what it
 /// is on the release candidates, a check that the sequencer verifies receipts, and on v0.4.0 the credit is the first
-/// fake receipt it sends: the credit must be dropped, and then the note stays unfunded, the session's own fake
-/// transaction cannot be built, and the session ends there (`Ok(false)`). A fake credit that applies (a sequencer in
-/// LEZ's development mode, which takes fake receipts) fails the check. `Ok(true)`: the note holds the credits (or none
-/// was pending), the session goes on. `stage` prefixes the printed lines. (The crown driver keeps its own copy.)
+/// fake receipt it sends: the credit must be refused (at the RPC, `REFUSED_RECEIPT`, or dropped after it was taken),
+/// and then the note stays unfunded, the session's own fake transaction cannot be built, and the session ends there
+/// (`Ok(false)`). A fake credit that applies (a sequencer in LEZ's development mode, which takes fake receipts) fails
+/// the check, unless `sequencer_takes_fakes` (the private update's session with FERRATA_LIVE_SEQUENCER_DEV_MODE=1):
+/// then each fake credit must apply and the session goes on. `Ok(true)`: the note holds the credits (or none was
+/// pending), the session goes on. `stage` prefixes the printed lines. (The crown driver keeps its own copy.)
 #[cfg(feature = "lez-040")]
 #[allow(dead_code)]
 pub(crate) async fn receive_native_credits(
@@ -491,10 +497,33 @@ pub(crate) async fn receive_native_credits(
         let amount = credit.native_credit().unwrap_or(0);
         let step = format!("receive a pending credit of {amount} into the private account {me} (#{round})");
         let started = Instant::now();
-        let (hash, _) = wallet
-            .receive_pending_message(credit)
-            .await
-            .map_err(|e| anyhow!("{step}: not sent: {e:?}"))?;
+        let (hash, _) = match wallet.receive_pending_message(credit).await {
+            Ok(sent) => sent,
+            // LEZ v0.4.0's sequencer checks a privacy-preserving transaction's receipt when it is submitted: a verifying
+            // one refuses a fake receipt at its RPC (not only by dropping it after it was taken).
+            Err(e) if fake && !sequencer_takes_fakes => {
+                let error = format!("{e:?}");
+                ensure!(
+                    error.contains(REFUSED_RECEIPT),
+                    "{step}: not sent, and not for its fake receipt (a sequencer that verifies receipts refuses one with \
+                     \"{REFUSED_RECEIPT}\"): {error}"
+                );
+                live.rows.push(Row {
+                    phase: live.phase.clone(),
+                    step: step.clone(),
+                    status: "rejected".into(),
+                    note: format!("refused at the sequencer's RPC, as a sequencer that verifies receipts must: {error}"),
+                    ..Row::default()
+                });
+                println!(
+                    "{stage} {step}: refused at the sequencer's RPC ({REFUSED_RECEIPT}), as a sequencer that verifies \
+                     receipts must; the note stays unfunded, so on v0.4.0 the session's fake private transaction cannot \
+                     be built: the fake session ends here"
+                );
+                return Ok(false);
+            }
+            Err(e) => bail!("{step}: not sent: {e:?}"),
+        };
         // A real proof takes minutes of blocks: the wait for inclusion counts from the submission.
         let since_head = live.head().await?;
         println!("{stage} {step}: executed, proven and sent in {:.1} s", started.elapsed().as_secs_f64());

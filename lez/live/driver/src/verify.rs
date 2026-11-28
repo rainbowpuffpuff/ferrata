@@ -17,7 +17,7 @@ use std::{
 
 use anyhow::{anyhow, bail, ensure, Result};
 use common::{block::Block, transaction::LeeTransaction};
-use ferrata_core::witness::CompactStore;
+use ferrata_core::{witness::CompactStore, Root};
 use ferrata_lez_wire::InstanceState;
 use lee::{AccountId, GENESIS_BLOCK_ID};
 use lee_core::program::PROGRAM_LOADER_ACCOUNT_ID;
@@ -167,7 +167,17 @@ pub fn chunk_map(binaries: &[GuestBinary]) -> HashMap<String, Vec<u8>> {
 }
 
 /// With the guest binaries: restore, replay through LEZ's state machine, compare every row.
-pub fn check_full(recorded: &Recorded, binaries: &[GuestBinary]) -> Result<(Follower, String)> {
+/// The trusted block root and the finalized (slot, block root) after each update of a run's fixture set.
+pub type FixtureRoots = (Root, Vec<(u64, Root)>);
+
+/// `fixtures`: those of the run's own fixture set (live-driver's `verify --fixtures DIR`, the set the run was given),
+/// for instance A's address and its final check; `None`: the compiled-in set's (`TRUSTED_BLOCK_ROOT`,
+/// `EXPECTED_FINALIZED`).
+pub fn check_full(
+    recorded: &Recorded,
+    binaries: &[GuestBinary],
+    fixtures: Option<FixtureRoots>,
+) -> Result<(Follower, String)> {
     let mut blocks = recorded.blocks.clone();
     blocklog::restore(&mut blocks, &recorded.elided, &chunk_map(binaries))?;
     let mut follower = Follower::new();
@@ -211,19 +221,29 @@ pub fn check_full(recorded: &Recorded, binaries: &[GuestBinary]) -> Result<(Foll
         ensure!(header.immutable, "{}: not immutable", program.name);
     }
     // Instance A of the main deployment ends at the last update's finalized header.
+    let (trusted_root, expected) = fixtures.unwrap_or_else(|| {
+        (root(TRUSTED_BLOCK_ROOT), EXPECTED_FINALIZED.iter().map(|(slot, r)| (*slot, root(r))).collect())
+    });
     let mut finalized = String::new();
     if let Some(main) = recorded.programs.iter().find(|p| p.name == "main") {
         let account: AccountId = main.account.parse().map_err(|e| anyhow!("programs.tsv: {e:?}"))?;
-        let inst = Instance::new("A", account, mainnet_config(2), root(TRUSTED_BLOCK_ROOT));
+        let inst = Instance::new("A", account, mainnet_config(2), trusted_root);
         let actor = inst.pda().actor();
         let state = follower.state.get_account_by_id(actor.account_id).data.actor_state(actor.program_account_id).to_vec();
+        // The replay's transactions are instance A's: if any applied, instance A exists where these fixtures put it.
+        let replayed = recorded.rows.iter().filter(|r| r.phase == "replay" && r.status == "applied").count();
+        ensure!(
+            !state.is_empty() || replayed == 0,
+            "instance A does not exist at the address these fixtures give, yet the replay applied {replayed} \
+             transaction(s): the run was given other fixtures (verify --fixtures DIR, as the run had them)"
+        );
         if !state.is_empty() {
             let state: InstanceState = borsh::from_slice(&state)?;
             let store = CompactStore::decode(&state.store).map_err(|e| anyhow!("instance A: {e:?}"))?;
-            let (slot, block_root) = EXPECTED_FINALIZED[EXPECTED_FINALIZED.len() - 1];
-            if state.applied as usize == EXPECTED_FINALIZED.len() + 1 {
+            let (slot, block_root) = *expected.last().ok_or_else(|| anyhow!("fixtures without an expected finalized header"))?;
+            if state.applied as usize == expected.len() + 1 {
                 ensure!(store.finalized.slot == slot, "instance A: finalized slot {}", store.finalized.slot);
-                ensure!(store.finalized.hash_tree_root() == root(block_root), "instance A: finalized root");
+                ensure!(store.finalized.hash_tree_root() == block_root, "instance A: finalized root");
             }
             finalized = format!(
                 "; instance A applied {} jobs and holds finalized slot {} with root {}",
@@ -244,7 +264,7 @@ pub fn check_full(recorded: &Recorded, binaries: &[GuestBinary]) -> Result<(Foll
     Ok((follower, summary))
 }
 
-pub fn verify(dir: &Path, binary_paths: &[PathBuf]) -> Result<()> {
+pub fn verify(dir: &Path, binary_paths: &[PathBuf], fixtures: Option<FixtureRoots>) -> Result<()> {
     let recorded = load(dir)?;
     println!("static: {}", check_static(&recorded)?);
     if binary_paths.is_empty() {
@@ -258,7 +278,7 @@ pub fn verify(dir: &Path, binary_paths: &[PathBuf]) -> Result<()> {
     for binary in &binaries {
         println!("binary {}: image {}, sha256 {}", binary.name, binary.image_hex(), binary.sha256());
     }
-    let (_, summary) = check_full(&recorded, &binaries)?;
+    let (_, summary) = check_full(&recorded, &binaries, fixtures)?;
     println!("full replay: {summary}");
     Ok(())
 }

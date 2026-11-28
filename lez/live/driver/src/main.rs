@@ -440,7 +440,12 @@ async fn export(run: &mut Run) -> Result<()> {
 
 async fn run(args: Args) -> Result<()> {
     match args.command.as_str() {
-        "verify" => return verify::verify(&args.path("dir")?, &args.all("binary")),
+        "verify" => {
+            // --fixtures DIR: the run's own fixture set (as the run was given it), for instance A's check.
+            let roots = args.get("fixtures").map(|d| load_fixtures(Path::new(d), false)).transpose()?;
+            let roots = roots.map(|f| (f.trusted_root, f.expected_finalized));
+            return verify::verify(&args.path("dir")?, &args.all("binary"), roots);
+        }
         "inbound-check" => {
             let program = GuestBinary::load("program", &args.path("program-bin")?)?;
             let bridge = GuestBinary::load("bridge", &args.path("bridge-bin")?)?;
