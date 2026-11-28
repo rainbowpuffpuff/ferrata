@@ -17,9 +17,11 @@
 #     (lez/scripts/guest-ids.sh --tag v0.4.0: ferrata_lez_040, ferrata_bridge_040, scripted_040, each held to its
 #     docs/image-ids.md row by the hook), crown-driver (lez/crown/driver), and the v0.4.0 `ferrata`, `ferrata-relayer`,
 #     `seqnet-fund` and `seqnet-txs` (cli/v040/build.sh SRC build).
-# CI_ZONE_SRC and CHECKPOINT_B_BIN (optional) replace ci_zone and the rule (B) guest with v0.4.0's (a ci_zone that writes
-# v0.4.0 blocks, and checkpoint_b_lez040 with FERRATA_CI_CHECKPOINT_ROW=checkpoint_b_lez040 at the run): until then the
-# round trip stops at its checkpoint journal, as e2e/runs/v040-roundtrip-1 did.
+#   - when the tree has the core piece's v0.4.0 checkpoint (checkpoint/fidelity-lez-0-4-0, checkpoint/methods-lez-0-4-0):
+#     ci_zone_040 and the rule (B) guest checkpoint_b_lez040 (the binary whose image id is its docs/image-ids.md row);
+#     cli/v040/roundtrip.sh then runs ci_zone_040 through cli/v040/ci-zone-040.sh and the round trip goes on to the
+#     release (e2e/runs/v040-roundtrip-2). Without them it stops at the checkpoint journal (e2e/runs/v040-roundtrip-1).
+# CI_ZONE_SRC and CHECKPOINT_B_BIN (optional) take a prebuilt ci_zone_040 and checkpoint_b_lez040 instead.
 #
 # Needs what sequencer.yml's sequencer-roundtrip job installs (Rust 1.93.0 and 1.98.1, Foundry 1.3.6, RISC Zero's homes
 # from scripts/ci/install-risc0.sh, scripts/fetch-upstream.sh's sources beside the repository, libpcsclite, protoc,
@@ -53,15 +55,28 @@ case "$stage" in
     vars="$(python3 -I "$REPO/scripts/fetch_native.py" env)"; eval "$vars"
     ( cd "$REPO/checkpoint/fidelity" && cargo +1.98.1 build --release --locked --bin ci_zone )
     find_one() { find "$1" -path '*riscv32im-risc0-zkvm-elf/release/*' -name "$2" -print -quit 2>/dev/null; }
-    cp "$REPO/bridge/target/release/ferrata-e2e" "$TOOLS/"
-    if [ -n "${CI_ZONE_SRC:-}" ]; then install -m 755 "$CI_ZONE_SRC" "$TOOLS/ci_zone"; else cp "$REPO/checkpoint/target/release/ci_zone" "$TOOLS/"; fi
+    cp "$REPO/bridge/target/release/ferrata-e2e" "$REPO/checkpoint/target/release/ci_zone" "$TOOLS/"
     rel="$(find_one "$REPO/bridge/target/riscv-guest" release.bin)"; [ -n "$rel" ] || die "release.bin was not built"
     cp "$rel" "$TOOLS/release.bin"
-    if [ -n "${CHECKPOINT_B_BIN:-}" ]; then
-      install -m 644 "$CHECKPOINT_B_BIN" "$TOOLS/checkpoint_b.bin"
-    else
-      cpb="$(find_one "$REPO/checkpoint/target/riscv-guest" checkpoint_b.bin)"; [ -n "$cpb" ] || die "checkpoint_b.bin was not built"
-      cp "$cpb" "$TOOLS/checkpoint_b.bin"
+    cpb="$(find_one "$REPO/checkpoint/target/riscv-guest" checkpoint_b.bin)"; [ -n "$cpb" ] || die "checkpoint_b.bin was not built"
+    cp "$cpb" "$TOOLS/checkpoint_b.bin"
+    rm -f "$TOOLS/ci_zone_040"
+    if [ -n "${CI_ZONE_SRC:-}" ] && [ -n "${CHECKPOINT_B_BIN:-}" ]; then
+      install -m 755 "$CI_ZONE_SRC" "$TOOLS/ci_zone_040"; install -m 644 "$CHECKPOINT_B_BIN" "$TOOLS/checkpoint_b.bin"
+    elif [ -d "$REPO/checkpoint/fidelity-lez-0-4-0" ] && [ -d "$REPO/checkpoint/methods-lez-0-4-0" ]; then
+      say "the core piece's v0.4.0 checkpoint: the rule (B) guest checkpoint_b_lez040 and ci_zone_040"
+      ( cd "$REPO/checkpoint" && env -u RISC0_HOME cargo build --release --locked -p methods-lez-0-4-0 )
+      want="$(python3 -I -c 'import re, sys; m = re.search(r"`checkpoint_b_lez040` \| `(0x[0-9a-f]{64})`", open(sys.argv[1]).read()); print(m.group(1) if m else "")' "$REPO/docs/image-ids.md")"
+      [ -n "$want" ] || die "docs/image-ids.md has no checkpoint_b_lez040 row"
+      got=""
+      while IFS= read -r cand; do
+        id="$("$TOOLS/ferrata-e2e" image-id "$cand" 2>/dev/null | grep -o -E '0x[0-9a-f]{64}' | head -n 1)"
+        if [ "$id" = "$want" ]; then got="$cand"; break; fi
+      done < <(find "$REPO/checkpoint/target/riscv-guest" -path '*riscv32im-risc0-zkvm-elf/release/*' -name '*.bin')
+      [ -n "$got" ] || die "no built guest has checkpoint_b_lez040's image id $want"
+      cp "$got" "$TOOLS/checkpoint_b.bin"
+      ( cd "$REPO/checkpoint/fidelity-lez-0-4-0" && cargo build --release --locked --bin ci_zone_040 )
+      cp "$REPO/checkpoint/fidelity-lez-0-4-0/target/release/ci_zone_040" "$TOOLS/"
     fi
 
     say "a copy of the tree with LEZ v0.4.0 selected: the LEZ programs, crown-driver, the v0.4.0 CLI"

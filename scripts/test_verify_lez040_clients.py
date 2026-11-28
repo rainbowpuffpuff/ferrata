@@ -27,10 +27,12 @@ from verifylib.core import Ctx, REGISTRY, run_check  # noqa: E402
 
 SCRATCH = ROOT / ".scratch" / "verify-lez040-clients-tests"
 WEB, ROUNDTRIP, MATRIX = "lez040-run-web", "lez040-run-roundtrip", "lez040-run-matrix"
-CHECK_IDS = (WEB, ROUNDTRIP, MATRIX)
+RELEASE = "lez040-run-roundtrip-release"
+CHECK_IDS = (WEB, ROUNDTRIP, MATRIX, RELEASE)
 WEB_RUN = "deploy/testnet/web/results/v040-live-1"
 WEB_RUN_2 = "deploy/testnet/web/results/v040-live-2"
 RT_RUN = "e2e/runs/v040-roundtrip-1"
+RT2 = "e2e/runs/v040-roundtrip-2"
 M1, M2 = "cli/results/v040-version-matrix-1", "cli/results/v040-version-matrix-2"
 
 
@@ -348,6 +350,42 @@ class Lez040ClientsVerifyTamperTests(unittest.TestCase):
         secret = "ef" * 32
         data = ('{"bridge\\u005fseed":"0x' + secret + '"}\n{"x":1}\n').encode()
         self.assertIsNone(self._scrub(data, f'PATH="{stub}:$PATH"\n'), "the log is still there")
+
+    # --- the full round trip (deposit through release) ---
+    def test_70_the_release_not_paid(self):
+        self._altered(RELEASE, lambda root: _replace(root / RT2 / "run/steps.tsv", "release paid\tok", "release paid\tFAILED"),
+                      "14 steps")
+
+    def test_71_the_recipients_balance(self):
+        self._altered(RELEASE, lambda root: _edit_json(root / RT2 / "run/facts.json",
+                                                        lambda d: d["release"].update(recipientBalanceWei="998000000000000")),
+                      "fresh address")
+
+    def test_72_another_rule_b_guest_ran(self):
+        self._altered(RELEASE, lambda root: _replace(root / RT2 / "run/checkpoint/exec.txt", "0x04a6ba29", "0x04a6ba28"),
+                      "checkpoint_b_lez040")
+
+    def test_73_the_rule_b_guests_binary(self):
+        self._altered(RELEASE, lambda root: _replace(root / RT2 / "tools.sha256", "c6ce9c21", "c6ce9c22"), "checkpoint_b_lez040")
+
+    def test_74_another_ci_zone_adapter(self):
+        self._altered(RELEASE, lambda root: _replace(root / "cli/v040/ci-zone-040.sh", "--relink yes", "--relink no"),
+                      "ci_zone")
+
+    def test_75_the_replay_not_refused(self):
+        def edit(root):
+            path = root / RT2 / "run/eth/replay.txt"
+            path.write_text(path.read_text().replace("0xcad2ae02", "0x00000000"))
+        self._altered(RELEASE, edit, "NullifierAlreadyUsed")
+
+    def test_76_a_bridge_seed_in_the_full_run(self):
+        self._altered_secret(RELEASE, lambda root: _replace(root / RT2 / "run/clients/chain-calls.jsonl",
+                                                            '"bridge_seed":"(not recorded)"', '"bridge_seed":"' + "cd" * 32 + '"'),
+                             "bridge seed", "cd" * 32)
+
+    def test_77_the_v040_notes(self):
+        self._altered(RELEASE, lambda root: _replace(root / RT2 / "V040.md", "| release paid | the vault |", "| release paid | ? |"),
+                      "release paid")
 
     def _cell(self, run, match, edit):
         def change(data):

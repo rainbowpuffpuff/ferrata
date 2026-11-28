@@ -291,10 +291,12 @@ jobs:
   # FERRATA_CI_LEZ_TAG=v0.4.0) against LEZ v0.4.0's own standalone sequencer, built as sequencer-zone-v040 builds it (its
   # Rust build restored from that job's cache, not saved here), with this tree's v0.4.0 builds of the tool, crown-driver
   # and the LEZ programs (a copy of the tree with lez-select.sh v0.4.0) and the tag-independent pieces as
-  # sequencer-roundtrip builds them. Shown, not gating: until a ci_zone for v0.4.0 exists the run stops at the
-  # checkpoint journal (e2e/runs/v040-roundtrip-1/V040.md, the same steps run on a laptop); remove continue-on-error
-  # once a run passes. Sizes: the bundle's build as sequencer-zone-v040's, the tools about 2 h uncached on this runner
-  # class (estimated, not yet run here), the round trip itself 3 min on a laptop.
+  # sequencer-roundtrip builds them, and, where the tree has them, the core piece's v0.4.0 checkpoint (ci_zone_040 and
+  # the rule (B) guest checkpoint_b_lez040): with them the round trip goes on to the `ferrata` tool's release, as
+  # e2e/runs/v040-roundtrip-2 ran on a laptop (without them it stops at the checkpoint journal, e2e/runs/v040-roundtrip-1).
+  # Shown, not gating: remove continue-on-error once a run passes here. Sizes: the bundle's build as
+  # sequencer-zone-v040's, the tools about 2 h uncached on this runner class (estimated, not yet run here), the round trip
+  # itself 3 min on a laptop.
   sequencer-roundtrip-v040:
     runs-on: ubuntu-latest
     continue-on-error: true

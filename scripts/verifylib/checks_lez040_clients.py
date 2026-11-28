@@ -18,6 +18,8 @@ from .core import check, fail_if
 WEB = "deploy/testnet/web/results/v040-live-1"
 WEB_2 = "deploy/testnet/web/results/v040-live-2"
 ROUNDTRIP = "e2e/runs/v040-roundtrip-1"
+ROUNDTRIP_2 = "e2e/runs/v040-roundtrip-2"
+ZONE_ADAPTER = "cli/v040/ci-zone-040.sh"
 MATRIX_1 = "cli/results/v040-version-matrix-1"
 MATRIX_2 = "cli/results/v040-version-matrix-2"
 IMAGE_IDS = "docs/image-ids.md"
@@ -348,6 +350,114 @@ def _rust_verdict(c: dict) -> str | None:
     else:
         return None
     return None if ok else f"{c.get('client')} {c.get('network')}: {expected} not shown (exit {code}, observed {seen})"
+
+
+FULL_STEPS = ROUNDTRIP_STEPS + ("checkpoint journal", "checkpoint accepted", "release journal", "release paid",
+                               "release again refused")
+
+
+@check(id="lez040-run-roundtrip-release", family="record", mode="offline", rows=(), evidence=(),
+       title="The ferrata tool's whole bridge path on LEZ v0.4.0's own sequencer, deposit through release",
+       what=f"{ROUNDTRIP_2}: CI's round trip on v0.4.0, its 14 steps from the fork to the release replay ok in order; the "
+            "holding 0.001 ETH after the claim and 0 after the burn; a rule (B) checkpoint over the sequencer's own "
+            "blocks with one burn, by the guest checkpoint_b_lez040 (its journal equal to the native one), accepted by "
+            "the vault (its final state the checkpoint's new state, the burn root accepted); the ferrata tool's release "
+            "paying out the burnt amount less the relay fee and credited fees, and the same release refused "
+            "(NullifierAlreadyUsed); the programs and guests those of docs/image-ids.md's v0.4.0 rows; ci_zone the "
+            "committed adapter around ci_zone_040; the other clients exiting 0 and no bridge seed recorded",
+       against="steps.tsv, facts.json, checkpoint/ (cp-ci-b.json, exec.txt), eth/replay.txt, the user's outputs "
+               "(run/user/), the clients' outputs (run/clients/), tools.sha256 against docs/image-ids.md and the "
+               "adapter's own bytes, and V040.md's statements",
+       inputs=(ROUNDTRIP_2, IMAGE_IDS, ZONE_ADAPTER))
+def run_roundtrip_release(ctx):
+    import hashlib
+    problems = []
+    R = f"{ROUNDTRIP_2}/run"
+    rows = list(csv.reader(io.StringIO(_text(ctx, f"{R}/steps.tsv")), delimiter="\t"))
+    if tuple(r[0] for r in rows) != FULL_STEPS or any(len(r) < 2 or r[1] != "ok" for r in rows):
+        problems.append(f"{R}/steps.tsv: not the 14 steps fork … release again refused, each once, in order, all ok: "
+                        f"{[(r[0], r[1] if len(r) > 1 else '') for r in rows]}")
+    f = _json(ctx, f"{R}/facts.json")
+    d, c, r, rp = f.get("deposit", {}), f.get("checkpoint", {}), f.get("release", {}), f.get("release", {}).get("replay", {})
+    denomination = "1000000000000000"
+    replay = _text(ctx, f"{R}/eth/replay.txt").lower()
+    need = {
+        "the denomination is 0.001 ETH": d.get("denominationWei") == denomination,
+        "the holder was minted the denomination, then debited all of it":
+            f.get("claim", {}).get("holdingAfterClaim") == denomination and f.get("burn", {}).get("holdingAfterBurn") == "0",
+        "the checkpoint counted the one burn": str(c.get("burnCount")) == "1",
+        "the vault's final state is the checkpoint's new state":
+            str(c.get("vaultFinalState", "")).lower() == str(c.get("newState", "-")).lower(),
+        "the vault accepted the checkpoint's burn root": c.get("burnRootAccepted") is True,
+        "the Release event pays out the denomination burnt": r.get("amountWei") == denomination,
+        "the fresh address holds that amount less the relay fee and the credited fees":
+            int(r.get("recipientBalanceWei", 0)) == int(r.get("amountWei", 0)) - int(r.get("relayFeeWei", 0))
+            - int(r.get("creditedFeesWei", 0)) and int(r.get("recipientBalanceWei", 0)) > 0,
+        "the same release refused with NullifierAlreadyUsed (eth/replay.txt), the nullifier marked used":
+            rp.get("callExit", 0) != 0 and rp.get("revertSelector") == "0xcad2ae02" and "0xcad2ae02" in replay
+            and rp.get("nullifierUsed") is True and r.get("replayRefused") is True,
+    }
+    problems += [f"{R}/facts.json: {k}" for k, v in need.items() if not v]
+    cp = _json(ctx, f"{R}/checkpoint/cp-ci-b.json")
+    if str(cp.get("burnCount")) != "1" or str(cp.get("burnRoot", "")).lower() != str(c.get("burnRoot", "-")).lower():
+        problems.append(f"{R}/checkpoint/cp-ci-b.json: not one burn under facts.json's burn root")
+    exec_line = [l for l in _text(ctx, f"{R}/checkpoint/exec.txt").splitlines() if l.startswith("{")]
+    image_ids = _text(ctx, IMAGE_IDS)
+    lez040_id = re.search(r"`checkpoint_b_lez040` \| `(0x[0-9a-f]{64})`", image_ids)
+    try:
+        ex = json.loads(exec_line[-1])
+    except (IndexError, ValueError):
+        ex = {}
+    if not lez040_id or ex.get("image_id") != lez040_id.group(1) or ex.get("journal_equals_native") is not True:
+        problems.append(f"{R}/checkpoint/exec.txt: the rule (B) guest that ran is not docs/image-ids.md's checkpoint_b_lez040, "
+                        "or its journal is not the native one")
+    user = lambda name: _text(ctx, f"{R}/user/{name}")  # noqa: E731
+    if "--sequencer http://127.0.0.1:" not in user("04-deposit.txt").splitlines()[0]:
+        problems.append(f"{R}/user/04-deposit.txt: the deposit did not name the sequencer")
+    if "ALREADY_CLAIMED" not in user("10-claim-again.txt"):
+        problems.append(f"{R}/user/10-claim-again.txt: the second claim was not refused as claimed")
+    if "journal equal to the native one" not in user("16-release.txt") or " release " not in user("16-release.txt").splitlines()[0] + " ":
+        problems.append(f"{R}/user/16-release.txt: not the ferrata tool's release with its journal equal to the native one")
+    tools = {}
+    for line in _text(ctx, f"{ROUNDTRIP_2}/tools.sha256").splitlines():
+        parts = line.split()
+        if len(parts) == 2:
+            tools[parts[1].removeprefix("./")] = parts[0]
+    for binary, row in (("ferrata_lez.bin", "ferrata_lez_040"), ("ferrata_bridge.bin", "ferrata_bridge_040"),
+                        ("scripted.bin", "scripted_040"), ("checkpoint_b.bin", "checkpoint_b_lez040"),
+                        ("release.bin", "release_31")):
+        if tools.get(binary) is None or tools.get(binary) != _docs_row(image_ids, row):
+            problems.append(f"{ROUNDTRIP_2}/tools.sha256: {binary} is not docs/image-ids.md's {row}")
+    adapter = hashlib.sha256(ctx.path(ZONE_ADAPTER).read_bytes()).hexdigest()
+    if tools.get("ci_zone") != adapter or not tools.get("ci_zone_040"):
+        problems.append(f"{ROUNDTRIP_2}/tools.sha256: ci_zone is not {ZONE_ADAPTER} ({adapter[:12]}…) beside a ci_zone_040")
+    clients = {row[0]: row for row in csv.reader(io.StringIO(_text(ctx, f"{R}/clients/summary.tsv")), delimiter="\t")}
+    for name in ("ferrata lez-version", "attest-monitor state", "ferrata-relayer --sequencer", "seqnet-chain",
+                 "bridge module (calls through seqnet-chain)"):
+        if name not in clients or clients[name][1] != "0":
+            problems.append(f"{R}/clients/summary.tsv: {name} did not exit 0")
+    calls = [json.loads(l) for l in _text(ctx, f"{R}/clients/chain-calls.jsonl").splitlines() if l.strip()]
+    found = []
+    stack = list(calls)
+    while stack:
+        v = stack.pop()
+        if isinstance(v, dict):
+            found += [x for k, x in v.items() if k == "bridge_seed"]
+            stack += list(v.values())
+        elif isinstance(v, list):
+            stack += v
+    if not found or any(x != "(not recorded)" for x in found):
+        problems.append(f"{R}/clients/chain-calls.jsonl: a bridge seed is recorded ({sum(x != '(not recorded)' for x in found)} "
+                        f"of {len(found)} bridge_seed fields), or there is none")
+    readme = _flat(_text(ctx, f"{ROUNDTRIP_2}/V040.md"))
+    for fragment in ("| release paid | the vault |", "| release again refused | eth_call |", "4 of 4",
+                     f"checkpoint_b_lez040` `{(lez040_id.group(1) if lez040_id else '-')[:10]}…`"):
+        if fragment not in readme:
+            problems.append(f"{ROUNDTRIP_2}/V040.md: does not state {fragment!r}")
+    fail_if(problems, "the full v0.4.0 round trip's record differs")
+    return [f"14 steps ok, fork … release again refused; checkpoint by checkpoint_b_lez040 over the sequencer's own "
+            f"blocks, 1 burn, accepted; the ferrata tool's release paid {int(r.get('recipientBalanceWei', 0)):,} wei and "
+            "refused again; programs = the *_040 rows; clients exit 0; no bridge seed"]
 
 
 def _matrix(ctx, run: str, problems: list, want: dict) -> dict:
