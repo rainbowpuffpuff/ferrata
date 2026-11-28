@@ -136,6 +136,39 @@ class Scripts(unittest.TestCase):
         finally:
             shutil.rmtree(os.path.join(REPO, run), ignore_errors=True)
 
+    def test_zone_bridge_checks_the_checkpoint_builds_layout(self):
+        # an attestor, realblocks-crown or attestor-refusals of the other LEZ layout signs or builds nothing on this
+        # zone's blocks: every stage that runs one stops first (round 1's v0.4.0 run stopped at the final rounds instead)
+        import re
+        text = open(os.path.join(HERE, "zone-bridge.sh")).read()
+        m = re.search(r"^check_layouts\(\) \{.*?^\}\n", text, re.MULTILINE | re.DOTALL)
+        self.assertIsNotNone(m)
+        self.assertIn('CK_TARGET="$REPO/checkpoint/target/lez040"; CK_FEATURES=(--features lez-0-4-0)', text)
+        for stage in ("stage_build", "stage_zone", "stage_input", "stage_verify"):
+            body = re.search(r"^" + stage + r"\(\) \{.*?^\}\n", text, re.MULTILINE | re.DOTALL).group(0)
+            self.assertIn("check_layouts", body, stage)
+
+        def fake(name, out, rc=0):
+            path = os.path.join(self.d, name)
+            with open(path, "w") as f:
+                f.write(f"#!/bin/sh\necho {out}\nexit {rc}\n")
+            os.chmod(path, 0o755)
+            return path
+
+        def run(att, rc_, ref, layout):
+            env = dict(os.environ, ATT=att, RC=rc_, REF=ref, LAYOUT=layout, TAG="v0.4.0")
+            return subprocess.run(["bash", "-c", m.group(0) + "check_layouts"], env=env, capture_output=True, text=True,
+                                  timeout=20)
+
+        v040, rc1, old = fake("v040", "v0.4.0"), fake("rc1", "v0.4.0-rc1"), fake("old", "unknown command layout", 1)
+        self.assertEqual(run(v040, v040, v040, "v0.4.0").returncode, 0)
+        self.assertEqual(run(rc1, rc1, rc1, "v0.4.0-rc1").returncode, 0)
+        for att, rc_, ref, said in ((rc1, v040, v040, "'v0.4.0-rc1', not v0.4.0"), (v040, rc1, v040, "'v0.4.0-rc1'"),
+                                    (v040, v040, rc1, "'v0.4.0-rc1'"), (old, v040, v040, "'none', not v0.4.0")):
+            p = run(att, rc_, ref, "v0.4.0")
+            self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+            self.assertIn(said, p.stdout)
+
     # ---- zone-bundle.sh add-programs ---------------------------------------------------------------------------------
     def programs(self, good=True, drop=None, prefix="", extra=()):
         d = os.path.join(self.d, "programs")

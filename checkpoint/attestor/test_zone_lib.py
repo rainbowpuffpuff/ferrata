@@ -89,6 +89,18 @@ class Tags(unittest.TestCase):
         for t in ("v0.4.0-rc3", "v0.4.0-rc1", "v0.4.0-rc4", ""):
             self.assertNotEqual(zl('zl_is_v040 "$1"', t, check=False)[0], 0, t)
 
+    def test_lez_layout(self):
+        # the checkpoint crates' two builds: `ferrata_attestor layout` and `realblocks-crown --layout` print these
+        self.assertEqual(zl("zl_lez_layout v0.4.0")[1].strip(), "v0.4.0")
+        for t in ("v0.4.0-rc1", "v0.4.0-rc2", "v0.4.0-rc3"):
+            self.assertEqual(zl('zl_lez_layout "$1"', t)[1].strip(), "v0.4.0-rc1", t)
+        for t in ("v0.4.0-rc4", "v0.4.1", ""):
+            self.assertNotEqual(zl('zl_lez_layout "$1"', t, check=False)[0], 0, t)
+        with open(os.path.join(HERE, "src", "lib.rs")) as f:
+            lib = f.read()
+        self.assertIn('pub const LEZ_LAYOUT: &str = "v0.4.0-rc1";', lib)
+        self.assertIn('pub const LEZ_LAYOUT: &str = "v0.4.0";', lib)
+
     def test_r0vm_and_bedrock(self):
         self.assertEqual(zl("zl_r0vm_version v0.4.0")[1].strip(), "3.1.0")
         self.assertEqual(zl("zl_r0vm_version v0.4.0-rc3")[1].strip(), "3.0.5")
