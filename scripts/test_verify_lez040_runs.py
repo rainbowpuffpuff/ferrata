@@ -811,6 +811,27 @@ class Lez040CiGatesTamperTests(unittest.TestCase):
         self.assertEqual(r.status, "FAIL", r.lines)
         self.assertTrue(any("no recorded run of 'lez-040-guests'" in ln for ln in r.lines), r.lines)
 
+    def test_files_a_job_reads_changed_since_the_run(self):
+        import subprocess
+        from verifylib import checks_lez040_runs as R
+        last = subprocess.run(["git", "log", "-1", "--format=%H", "--", "lez/"], cwd=ROOT, capture_output=True,
+                              text=True, check=True).stdout.strip()
+        parent = subprocess.run(["git", "rev-parse", f"{last}^1"], cwd=ROOT, capture_output=True, text=True,
+                                check=True).stdout.strip()
+        then = subprocess.run(["git", "show", f"{parent}:.github/workflows/ci.yml"], cwd=ROOT, capture_output=True,
+                              text=True).stdout
+        if R._job_spec_steps(then, "lez-040-guests") != R._job_spec_steps(
+                (ROOT / ".github/workflows/ci.yml").read_text(), "lez-040-guests"):
+            self.skipTest("the guests job's steps differ at that commit too")
+
+        def edit(root):
+            self._box(root, "lez-040-guests exit 0")
+            readme = root / "docs/port-v0.4.0/ci-box-test/README.md"
+            readme.write_text(readme.read_text().replace(self.HEAD, parent))
+        r = self._result(edit)
+        self.assertEqual(r.status, "FAIL", r.lines)
+        self.assertTrue(any(f"a job may read changed since {parent[:8]}" in ln for ln in r.lines), r.lines)
+
     def test_a_step_changed_since_the_run(self):
         r = self._result(lambda root: self._box(root, "lez-040-guests exit 0", step_edit=(
             "  lez-040-guests:\n    runs-on: ubuntu-latest\n    timeout-minutes: 90\n",

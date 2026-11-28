@@ -771,7 +771,9 @@ def _commit_exists(git_dir: Path, commit: str) -> bool:
 # The records the catalogue's recorded-run rows cite beyond SPEL's (each read by another lez040 check), so that a
 # copy of this check's inputs holds them.
 CITED_RECORDS = ("e2e/runs/zone-v040-vote-1", "e2e/runs/zone-v040-vote-2", "e2e/runs/ci-sequencer-attest-v040",
-                 "cli/results/v040-e2e-1", "e2e/runs/ci-zone-v040", "docs/port-v0.4.0/ci-6a539b7f")
+                 "cli/results/v040-e2e-1", "e2e/runs/ci-zone-v040", "docs/port-v0.4.0/ci-6a539b7f",
+                 "docs/port-v0.4.0/harness-a7a45cb6", "docs/port-v0.4.0/image-ids", "e2e/runs/zone-bridge-v040",
+                 "e2e/runs/zone-v040-standalone-1", "lez/results/v0.4.0/costs", "lez/results/v0.4.0/p4-minimum")
 
 # The port's unpublished development history: ids the catalogue and records name, published as one commit.
 UNPUBLISHED = "docs/port-v0.4.0/unpublished-commits.txt"

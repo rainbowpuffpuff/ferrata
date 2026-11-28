@@ -420,6 +420,10 @@ class Lez040VerifyTamperTests(unittest.TestCase):
     def test_55_catalogue_gating_shard_with_leading_env_passes(self):
         with tempfile.TemporaryDirectory(prefix="catalogue-harness3-", dir=SCRATCH) as temporary:
             root = self._copy("lez040-catalogue", Path(temporary))
+            # The job gating, as at the integration (it keeps continue-on-error until a run of it qualifies).
+            _replace(root / ".github/workflows/ci.yml", "    timeout-minutes: 120\n    continue-on-error: true\n    strategy:\n"
+                     "      fail-fast: false\n      matrix:\n        shard: [harness-1,",
+                     "    timeout-minutes: 120\n    strategy:\n      fail-fast: false\n      matrix:\n        shard: [harness-1,")
             self._c1_command(root, "FERRATA_LEZ_TAG=v0.4.0 bash scripts/ci/lez-harness.sh --shard harness-3")
             result = self._run("lez040-catalogue", root)
         self.assertEqual(result.status, "PASS", result.lines)

@@ -1155,23 +1155,14 @@ def seq_attest_run(ctx):
 
 
 # Rule (4) of the port: a v0.4.0 CI job runs without continue-on-error only when a run of it passed exactly as the
-# workflow runs it, on a tree whose inputs of that job equal this tree's. GATE_JOBS: each job, the display names its runs
-# have, and its inputs (paths and the job's own steps); GATE_RECORDS: the runs that may qualify a job.
-_HARNESS_INPUTS = ("lez", "crates", "bridge", "checkpoint/crates", "scripts/ci/lez-harness.sh",
-                   "scripts/ci/lez-harness-shards.json", "scripts/ci/check-lez-shards.py", "scripts/ci/install-risc0.sh",
-                   "scripts/fetch-upstream.sh", "scripts/privacy", "vault/src", "vault/test", "vault/script",
-                   "vault/foundry.toml", "docs/privacy/generated-v0.4.0", "docs/privacy/generated")
+# workflow runs it, on a tree whose files the job may read equal this tree's. GATE_JOBS: each job's workflow and the
+# display name its runs have (with the matrix shard).
 GATE_JOBS = {
-    "lez-040": (".github/workflows/ci.yml", "lez-040 ({shard})", _HARNESS_INPUTS),
-    "lez-040-privacy": (".github/workflows/ci.yml", "lez-040 ({shard})", _HARNESS_INPUTS),
-    "lez-040-guests": (".github/workflows/ci.yml", "lez-040-guests",
-                       ("lez", "crates", "bridge/crates", "scripts/guest-rustc", "scripts/guest-rustc.py", ".cargo",
-                        "scripts/ci/install-risc0.sh", "scripts/fetch-upstream.sh")),
-    "sequencer-zone-v040": (".github/workflows/sequencer.yml", "sequencer-zone-v040", CI_ZONE_JOB_INPUTS),
-    "sequencer-attest-v040": (".github/workflows/sequencer.yml", "sequencer-attest-v040",
-                              ("scripts/ci/sequencer-attest.sh", "scripts/ci/sequencer-records.sh", "lez", "crates",
-                               "scripts/fetch-sepolia-checkpoint.py", "scripts/ci/install-risc0.sh",
-                               "scripts/fetch-upstream.sh", "scripts/native-deps.json", "scripts/fetch_native.py")),
+    "lez-040": (".github/workflows/ci.yml", "lez-040 ({shard})"),
+    "lez-040-privacy": (".github/workflows/ci.yml", "lez-040 ({shard})"),
+    "lez-040-guests": (".github/workflows/ci.yml", "lez-040-guests"),
+    "sequencer-zone-v040": (".github/workflows/sequencer.yml", "sequencer-zone-v040"),
+    "sequencer-attest-v040": (".github/workflows/sequencer.yml", "sequencer-attest-v040"),
 }
 
 
@@ -1217,33 +1208,59 @@ def _gate_runs(ctx) -> list:
     return runs
 
 
-def _same_inputs(git_dir, commit: str, inputs) -> bool:
-    """The job's input paths equal at the run's commit and at this tree (HEAD, with nothing uncommitted in them)."""
+# What a v0.4.0 job cannot read, so may change after the run that qualifies it: the docs (not docs/privacy/, which the
+# privacy suite's gate compares), verify.py's checks and their tests, the run records, the workflows (each job's own
+# steps are compared separately), the justfile and Markdown outside the trees the jobs build. Anything else changed since
+# the run's commit means the run no longer stands for this tree.
+NOT_READ_BY_JOBS = ("docs/", "site/", "scripts/verifylib/", ".github/workflows/", "lez/results/v0.4.0/ci-",
+                    "e2e/runs/ci-zone-v040", "e2e/runs/ci-sequencer-attest-v040")
+NOT_READ_FILES = ("README.md", "justfile", "scripts/ci/ci_model.py", "scripts/ci/test_ci_model.py",
+                  "scripts/ci/row-tests.toml", "scripts/ci/check-row-tests.py")
+BUILT_TREES = ("lez/", "crates/", "bridge/", "checkpoint/", "vault/", "scripts/privacy/", "docs/privacy/")
+
+
+def _read_by_jobs(path: str) -> bool:
+    if path.startswith("docs/privacy/"):
+        return True
+    if path.startswith(NOT_READ_BY_JOBS) or path in NOT_READ_FILES:
+        return False
+    if re.fullmatch(r"scripts/test_verify[^/]*\.py", path):
+        return False
+    return not (path.endswith(".md") and not path.startswith(BUILT_TREES))
+
+
+def _changed_since(git_dir, commit: str) -> list | None:
+    """Paths a v0.4.0 job may read that differ between the run's commit and this tree (HEAD and what is uncommitted);
+    None: the commit is not in this clone."""
     import subprocess
-    paths = list(inputs)
-    committed = subprocess.run(["git", "diff", "--quiet", commit, "HEAD", "--"] + paths, cwd=git_dir,
-                               capture_output=True)
-    pending = subprocess.run(["git", "status", "--porcelain", "--"] + paths, cwd=git_dir, capture_output=True,
-                             text=True)
-    return committed.returncode == 0 and pending.returncode == 0 and not pending.stdout.strip()
+    if subprocess.run(["git", "cat-file", "-e", f"{commit}^{{commit}}"], cwd=git_dir, capture_output=True).returncode:
+        return None
+    committed = subprocess.run(["git", "diff", "--name-only", "--no-renames", commit, "HEAD"], cwd=git_dir,
+                               capture_output=True, text=True).stdout.split()
+    pending = [ln[3:] for ln in subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=git_dir,
+                                               capture_output=True, text=True).stdout.splitlines() if len(ln) > 3]
+    return sorted(f for f in set(committed) | set(pending) if _read_by_jobs(f))
 
 
 @check(id="lez040-ci-gates", family="docs", mode="offline", rows=(), evidence=(), needs=("python3", "git"),
        title="The v0.4.0 CI jobs gate only on a run that passed as written, on a tree with this tree's inputs",
        what="each v0.4.0 job of ci.yml and sequencer.yml (lez-040, lez-040-privacy, lez-040-guests, sequencer-zone-v040, "
             "sequencer-attest-v040): without continue-on-error only if a recorded run of it (every matrix shard) passed "
-            "and that run's commit has this tree's inputs of the job: the paths it builds and tests from and its own "
-            "steps in the workflow",
+            "at a commit whose job steps in the workflow equal this tree's and where no file a job may read differs from "
+            "this tree (only docs outside docs/privacy/, verify.py's checks and tests, run records, the workflows and "
+            "Markdown outside the built trees may)",
        against="the workflows; GitHub's run records (docs/port-v0.4.0/ci-*/run.json) and the box runs' records "
                "(e2e/runs/ci-zone-v040*/, e2e/runs/ci-sequencer-attest-v040*/); git's trees at the runs' commits",
-       inputs=(".github/workflows/ci.yml", ".github/workflows/sequencer.yml", "docs/port-v0.4.0", CI_ZONE, SEQ_ATTEST,
-               CI_ZONE + "-gate", SEQ_ATTEST + "-gate"))
+       # The run records it reads, by name (not docs/port-v0.4.0/ whole: lez040-catalogue counts a record as re-checked
+       # when another lez040 check has it among its inputs).
+       inputs=(".github/workflows/ci.yml", ".github/workflows/sequencer.yml", "docs/port-v0.4.0/ci-6a539b7f", CI_ZONE,
+               SEQ_ATTEST, CI_ZONE + "-gate", SEQ_ATTEST + "-gate"))
 def ci_gates(ctx):
     import subprocess
     git_dir = getattr(ctx, "git_dir", None) or ctx.root
     problems, lines = [], []
     runs = _gate_runs(ctx)
-    for job, (wf, display, inputs) in GATE_JOBS.items():
+    for job, (wf, display) in GATE_JOBS.items():
         text = (ctx.root / wf).read_text(encoding="utf-8")
         steps_now = _job_spec_steps(text, job)
         if not steps_now:
@@ -1259,18 +1276,27 @@ def ci_gates(ctx):
             continue
         qualified = []
         for name in names:
-            ok = None
+            ok, why = None, []
             for rel, commit, outcomes in runs:
                 if not outcomes.get(name):
                     continue
                 then = subprocess.run(["git", "show", f"{commit}:{wf}"], cwd=git_dir, capture_output=True, text=True)
-                same_steps = then.returncode == 0 and _job_spec_steps(then.stdout, job) == steps_now
-                if same_steps and _same_inputs(git_dir, commit, inputs):
-                    ok = f"{rel} at {commit[:8]}"
-                    break
+                if then.returncode != 0:
+                    why.append(f"{rel}: commit {commit[:8]} not in this clone")
+                    continue
+                if _job_spec_steps(then.stdout, job) != steps_now:
+                    why.append(f"{rel}: the job's steps changed since {commit[:8]}")
+                    continue
+                changed = _changed_since(git_dir, commit)
+                if changed:
+                    why.append(f"{rel}: {len(changed)} file(s) a job may read changed since {commit[:8]} "
+                               f"({', '.join(changed[:3])}{', ...' if len(changed) > 3 else ''})")
+                    continue
+                ok = f"{rel} at {commit[:8]}"
+                break
             if ok is None:
                 problems.append(f"{wf}: {job} gates, but no recorded run of '{name}' passed on a tree with this tree's "
-                                f"inputs of the job (its paths and steps)")
+                                f"files and the job's steps" + (": " + "; ".join(why) if why else ""))
             else:
                 qualified.append(f"{name}: {ok}")
         if qualified:
