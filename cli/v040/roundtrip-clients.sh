@@ -23,13 +23,26 @@ CHAIN_PID=""; MODULE_PID=""
 # seqnet-chain logs every reply, module.session's bridge seed among them: kept out of the record, whatever its form.
 # Fail closed: each line is read as JSON (any spelling of the key, escaped or not, is decoded) and every bridge_seed value
 # at any depth becomes the placeholder (an iterative walk: no depth makes it fail); a line that cannot be read, scrubbed
-# and written as JSON is replaced whole, whatever it holds; if Python fails, the log is removed.
+# and written as JSON is replaced whole, whatever it holds, and so is one that still names a bridge seed anywhere once its
+# bridge_seed fields are redacted (a string holding a serialized reply, at any level of escaping, in any letter case);
+# if Python fails, the log is removed.
 # scripts/test_verify_lez040_clients.py runs this function on every form (reviews rounds 2 to 5).
-SEED_LINE='{"note":"a line the seed scrub could not read as JSON, not recorded"}'
+SEED_LINE='{"note":"a line the seed scrub did not keep, not recorded"}'
 scrub_bridge_seeds() {
   python3 -I -c '
-import json, os, sys
+import json, os, re, sys
 path, placeholder = sys.argv[1], sys.argv[2]
+REDACTED = "\"bridge_seed\":\"(not recorded)\""
+def names_a_seed(text):
+    # What is left once the redacted fields are taken out, with every \uXXXX escape (at any depth) decoded and the
+    # backslashes dropped: any "bridge" then "seed" is a seed this walk did not reach.
+    t = text.replace(REDACTED, "")
+    for _ in range(8):
+        u = re.sub(r"\\+u([0-9a-fA-F]{4})", lambda m: chr(int(m.group(1), 16)), t)
+        if u == t:
+            break
+        t = u
+    return re.search(r"bridge[\W_]*seed", t.replace("\\", ""), re.I) is not None
 def scrub(root):
     stack = [root]
     while stack:
@@ -46,7 +59,8 @@ def scrub(root):
 out = []
 for line in open(path, encoding="utf-8", errors="surrogateescape").read().splitlines():
     try:
-        out.append(json.dumps(scrub(json.loads(line)), separators=(",", ":"), ensure_ascii=False))
+        text = json.dumps(scrub(json.loads(line)), separators=(",", ":"), ensure_ascii=False)
+        out.append(placeholder if names_a_seed(text) else text)
     except Exception:  # not JSON, or too deep to read or write as JSON: not kept
         out.append(placeholder if line.strip() else line)
 tmp = path + ".scrub"

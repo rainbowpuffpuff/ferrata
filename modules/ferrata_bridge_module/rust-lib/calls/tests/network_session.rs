@@ -423,6 +423,9 @@ fn declared040(wire: &str) -> (Vec<([u8; 32], [u8; 32], u8)>, Vec<[u8; 32]>, Vec
     let nonces: Vec<([u8; 32], u128)> = nonces;
     assert!(nonces.windows(2).all(|w| w[0].0 < w[1].0), "nonces repeated or out of order");
     assert_eq!(authorized, nonces.iter().map(|n| n.0).collect::<Vec<_>>(), "authorized accounts = the nonce map's keys");
+    // A Signer actor's account and the fee's payer are in the nonce map (UnsignedAuthority; is_fee_authorized).
+    assert!(actors.iter().all(|a| a.2 == 0 || authorized.contains(&a.0)), "a Signer actor that does not sign");
+    assert!(authorized.contains(&payer), "a fee payer that does not sign");
     (actors, authorized, nonces, payer)
 }
 
