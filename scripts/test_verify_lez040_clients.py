@@ -360,6 +360,19 @@ class Lez040ClientsVerifyTamperTests(unittest.TestCase):
         self.assertIn('{"kept":"ordinary","x":"01234567","y":"89abcdef"}', out)
         self.assertIn('{"tx":"' + "ff" * 32 + '","list":[1,2,3]}', out)
 
+    def test_57_the_recorders_scrub_drops_a_short_seed_written_out_as_a_byte_list(self):
+        # Review round 9: a short seed copied as a byte list written out in a string, as a whole value or as an object
+        # key (flat or nested), passed: as_bytes read only real lists. Other written-out lists are kept.
+        lines = [{"bridge_seed": "0x01020304"}, {"[1, 2, 3, 4]": "copied short seed as a byte-list object key"},
+                 {"copy": "[1, 2, 3, 4]"}, {"copy": " [[1, 2], [3, 4]] "}, {"copy": "[1,2,3,4]"},
+                 {"kept": "[1, 2, 3]"}, {"kept": "[1, 2, 3, 4, 5]"}, {"kept": "[4, 3, 2, 1]"}, {"kept": "[]"},
+                 {"kept": "[1, 2, 300, 4]"}]
+        out = self._scrub("".join(json.dumps(x) + "\n" for x in lines).encode()).decode().splitlines()
+        self.assertEqual(out[0], '{"bridge_seed":"(not recorded)"}')
+        self.assertEqual(out[1:5], ['{"note":"' + self.PLACEHOLDER + '"}'] * 4, out)
+        self.assertEqual(out[5:], ['{"kept":"[1, 2, 3]"}', '{"kept":"[1, 2, 3, 4, 5]"}', '{"kept":"[4, 3, 2, 1]"}',
+                                   '{"kept":"[]"}', '{"kept":"[1, 2, 300, 4]"}'], out)
+
     def test_54_the_recorders_scrub_removes_the_log_when_python_fails(self):
         # Without a working python3 nothing can say which lines are safe: the log is removed.
         stub = SCRATCH / "no-python"
@@ -409,6 +422,70 @@ class Lez040ClientsVerifyTamperTests(unittest.TestCase):
     def test_77_the_v040_notes(self):
         self._altered(RELEASE, lambda root: _replace(root / RT2 / "V040.md", "| release paid | the vault |", "| release paid | ? |"),
                       "release paid")
+
+    # Review round 9 (M1): every statement of the checkpoint is held to the journal's words; one summary edited alone,
+    # or all of them edited together, no longer passes.
+    def test_79_the_checkpoints_new_state_alone(self):
+        self._altered(RELEASE, lambda root: _edit_json(root / RT2 / "run/checkpoint/cp-ci-b.json",
+                                                        lambda d: d.update(newState="0x" + "00" * 32)), "word 7")
+
+    def test_80_the_facts_new_state_and_the_vaults(self):
+        self._altered(RELEASE, lambda root: _edit_json(root / RT2 / "run/facts.json", lambda d: d["checkpoint"].update(
+            newState="0x" + "11" * 32, vaultFinalState="0x" + "11" * 32)), "word 7")
+
+    def test_81_a_journal_rewritten_with_its_summaries(self):
+        def edit(root):
+            forged = "11" * 32
+            def cp(d):
+                d.update(journal=d["journal"].replace(d["newState"].removeprefix("0x"), forged), newState="0x" + forged)
+            _edit_json(root / RT2 / "run/checkpoint/cp-ci-b.json", cp)
+            _edit_json(root / RT2 / "run/facts.json", lambda d: d["checkpoint"].update(newState="0x" + forged,
+                                                                                         vaultFinalState="0x" + forged))
+        self._altered(RELEASE, edit, "word 7")
+
+    def test_82_another_tip_hash_in_the_chain(self):
+        self._altered(RELEASE, lambda root: _replace(root / RT2 / "run/lez/export/chain.tsv", "bdd5c4c2fc65", "bdd5c4c2fc66"),
+                      "word 14")
+
+    def test_83_another_genesis_state(self):
+        self._altered(RELEASE, lambda root: _edit_json(root / RT2 / "run/params.json",
+                                                        lambda d: d.update(genesisState="0x" + "22" * 32)), "word 6")
+
+    def test_84_another_vault(self):
+        self._altered(RELEASE, lambda root: _edit_json(root / RT2 / "run/identity.json",
+                                                        lambda d: d.update(vault="0x" + "33" * 20)), "word 2")
+
+    def test_85_not_a_17_word_journal(self):
+        self._altered(RELEASE, lambda root: _edit_json(root / RT2 / "run/checkpoint/cp-ci-b.json",
+                                                        lambda d: d.update(journal=d["journal"][:-64])), "17-word")
+
+    # Review round 9 (M2): the clients' own outputs, not only their exit statuses.
+    def test_86_the_monitor_inactive(self):
+        self._altered(RELEASE, lambda root: _edit_json(root / RT2 / "run/clients/monitor-state.json",
+                                                        lambda d: d.update(active=False, applied=0)), "monitor-state.json")
+
+    def test_87_the_monitor_one_update(self):
+        self._altered(RELEASE, lambda root: _edit_json(root / RT2 / "run/clients/monitor-state.json",
+                                                        lambda d: d.update(applied=1)), "2 updates")
+
+    def test_88_a_module_reply_not_ok(self):
+        def edit(root):
+            path = root / RT2 / "run/clients/module-replies.jsonl"
+            lines = path.read_text().splitlines()
+            first = json.loads(lines[0])
+            first["ok"] = False
+            path.write_text("\n".join([json.dumps(first)] + lines[1:]) + "\n")
+        self._altered(RELEASE, edit, "4 replies")
+
+    def test_89_no_version_match(self):
+        self._altered(RELEASE, lambda root: _replace(root / RT2 / "run/clients/lez-version.txt", "match: this ferrata",
+                                                      "mismatch: this ferrata"), "no match")
+
+    def test_90_the_relayer_finds_a_checkpoint_needed(self):
+        def edit(root):
+            path = root / RT2 / "run/clients/relayer-lez.jsonl"
+            path.write_text(path.read_text() + json.dumps({"accepted": 0, "burns": 1, "event": "checkpoint-needed"}) + "\n")
+        self._altered(RELEASE, edit, "nothing left to checkpoint")
 
     def _cell(self, run, match, edit):
         def change(data):

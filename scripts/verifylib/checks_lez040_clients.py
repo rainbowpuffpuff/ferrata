@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import base64
 import csv
+import hashlib
 import io
 import json
 import re
@@ -209,6 +210,64 @@ def _docs_row(image_ids: str, row: str) -> str | None:
     return m.group(1) if m else None
 
 
+def _client_outputs(ctx, run: str, problems: list, denomination: str):
+    """What the clients after the round trip printed (cli/v040/roundtrip-clients.sh), beyond their exit statuses: the
+    version check's match, the monitor's instance, the bridge module's four replies (its scan showing the burn); the
+    relayer's events for the caller to read."""
+    clients = {r[0]: r for r in csv.reader(io.StringIO(_text(ctx, f"{run}/clients/summary.tsv")), delimiter="\t")}
+    for name in ("ferrata lez-version", "attest-monitor state", "ferrata-relayer --sequencer", "seqnet-chain",
+                 "bridge module (calls through seqnet-chain)"):
+        if name not in clients or clients[name][1] != "0":
+            problems.append(f"{run}/clients/summary.tsv: {name} did not exit 0")
+    # `ferrata lez-version`'s own lines (cli/src/main.rs): both sides LEZ v0.4.0, then the match line as a line of its own
+    # (review round 9: a "mismatch: …" line held the words).
+    version = _text(ctx, f"{run}/clients/lez-version.txt").splitlines()
+    if (len(version) != 3 or version[0] != "this ferrata: LEZ v0.4.0"
+            or not re.fullmatch(r"the sequencer at http://127\.0\.0\.1:\d+: LEZ v0\.4\.0", version[1])
+            or version[2] != "match: this ferrata may sign and send there"):
+        problems.append(f"{run}/clients/lez-version.txt: no match (both sides LEZ v0.4.0)")
+    monitor = _json(ctx, f"{run}/clients/monitor-state.json")
+    if monitor.get("active") is not True or not isinstance(monitor.get("applied"), int) or monitor["applied"] < 1:
+        problems.append(f"{run}/clients/monitor-state.json: not an active instance with an update applied")
+    replies = [json.loads(l) for l in _text(ctx, f"{run}/clients/module-replies.jsonl").splitlines() if l.strip()]
+    burns = replies[2].get("result", {}).get("burns", []) if len(replies) > 2 else []
+    if len(replies) != 4 or not all(r.get("ok") for r in replies) or [b.get("amount") for b in burns] != [denomination]:
+        problems.append(f"{run}/clients/module-replies.jsonl: not 4 replies ok with the scan showing the burn")
+    events = [json.loads(l) for l in _text(ctx, f"{run}/clients/relayer-lez.jsonl").splitlines() if l.strip()]
+    return monitor, events
+
+
+CHECKPOINT_DOMAIN = hashlib.sha256(b"ferrata/vault/checkpoint/v3").hexdigest()  # checkpoint-core's journal, word 0
+
+
+def _journal_words(value) -> list:
+    """checkpoint-core's checkpoint journal (journal.rs: seventeen 32-byte words), or [] if the value is not one."""
+    try:
+        raw = bytes.fromhex(str(value).removeprefix("0x"))
+    except ValueError:
+        return []
+    return [raw[i:i + 32] for i in range(0, len(raw), 32)] if len(raw) == 17 * 32 else []
+
+
+def _h32(value) -> str | None:
+    """A hash or an address as one journal word's hex (an address left-padded), or None."""
+    t = str(value).lower().removeprefix("0x")
+    return t.rjust(64, "0") if re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", t) else None
+
+
+def _int(value) -> int | None:
+    """A count as a record writes it (a number, a decimal string, or a 0x word), or None."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    t = str(value)
+    try:
+        return int(t, 16) if t.startswith("0x") else int(t)
+    except ValueError:
+        return None
+
+
 @check(id="lez040-run-roundtrip", family="record", mode="offline", rows=(), evidence=(),
        title="The ferrata tool's bridge path on LEZ v0.4.0's own sequencer, deposit through burn, and the other clients",
        what=f"{ROUNDTRIP}: CI's round trip on v0.4.0: its nine steps from the fork to the burn ok in order and the "
@@ -280,23 +339,9 @@ def run_roundtrip(ctx):
         if tools.get(binary) is None or tools.get(binary) != _docs_row(image_ids, row):
             problems.append(f"{ROUNDTRIP}/tools.sha256: {binary} is not docs/image-ids.md's {row}")
 
-    clients = {r[0]: r for r in csv.reader(io.StringIO(_text(ctx, f"{ROUNDTRIP}/run/clients/summary.tsv")), delimiter="\t")}
-    for name in ("ferrata lez-version", "attest-monitor state", "ferrata-relayer --sequencer", "seqnet-chain",
-                 "bridge module (calls through seqnet-chain)"):
-        if name not in clients or clients[name][1] != "0":
-            problems.append(f"{ROUNDTRIP}/run/clients/summary.tsv: {name} did not exit 0")
-    if "match: this ferrata may sign and send there" not in _text(ctx, f"{ROUNDTRIP}/run/clients/lez-version.txt"):
-        problems.append(f"{ROUNDTRIP}/run/clients/lez-version.txt: no match")
-    monitor = _json(ctx, f"{ROUNDTRIP}/run/clients/monitor-state.json")
-    if monitor.get("active") is not True or not isinstance(monitor.get("applied"), int) or monitor["applied"] < 1:
-        problems.append(f"{ROUNDTRIP}/run/clients/monitor-state.json: not an active instance with an update applied")
-    events = [json.loads(l) for l in _text(ctx, f"{ROUNDTRIP}/run/clients/relayer-lez.jsonl").splitlines() if l.strip()]
+    monitor, events = _client_outputs(ctx, f"{ROUNDTRIP}/run", problems, denomination)
     if not any(e.get("event") == "checkpoint-needed" and e.get("burns") == 1 for e in events):
         problems.append(f"{ROUNDTRIP}/run/clients/relayer-lez.jsonl: the relayer's burn watch did not find the burn")
-    replies = [json.loads(l) for l in _text(ctx, f"{ROUNDTRIP}/run/clients/module-replies.jsonl").splitlines() if l.strip()]
-    burns = replies[2].get("result", {}).get("burns", []) if len(replies) > 2 else []
-    if len(replies) != 4 or not all(r.get("ok") for r in replies) or [b.get("amount") for b in burns] != [denomination]:
-        problems.append(f"{ROUNDTRIP}/run/clients/module-replies.jsonl: not 4 replies ok with the scan showing the burn")
     # Every bridge_seed field the chain service answered is the recorder's placeholder, whatever its form or depth.
     def seeds(value):
         if isinstance(value, dict):
@@ -365,10 +410,14 @@ FULL_STEPS = ROUNDTRIP_STEPS + ("checkpoint journal", "checkpoint accepted", "re
             "the vault (its final state the checkpoint's new state, the burn root accepted); the ferrata tool's release "
             "paying out the burnt amount less the relay fee and credited fees, and the same release refused "
             "(NullifierAlreadyUsed); the programs and guests those of docs/image-ids.md's v0.4.0 rows; ci_zone the "
-            "committed adapter around ci_zone_040; the other clients exiting 0 and no bridge seed recorded",
-       against="steps.tsv, facts.json, checkpoint/ (cp-ci-b.json, exec.txt), eth/replay.txt, the user's outputs "
-               "(run/user/), the clients' outputs (run/clients/), tools.sha256 against docs/image-ids.md and the "
-               "adapter's own bytes, and V040.md's statements",
+            "committed adapter around ci_zone_040; every statement of the checkpoint (its record, the facts, the vault's "
+            "parameters, the relayer's events, the exported chain's tip hash) the words of the journal the guest "
+            "computed; the other clients' own outputs (the version match, the monitor's instance with its 2 updates, "
+            "the bridge module's 4 replies, the relayer finding nothing left to checkpoint) and no bridge seed recorded",
+       against="steps.tsv, facts.json, params.json, identity.json, checkpoint/ (cp-ci-b.json and its journal, exec.txt), "
+               "eth/ (replay.txt, relayer.jsonl), lez/export/chain.tsv, the user's outputs (run/user/), the clients' "
+               "outputs (run/clients/), tools.sha256 against docs/image-ids.md and the adapter's own bytes, and "
+               "V040.md's statements",
        inputs=(ROUNDTRIP_2, IMAGE_IDS, ZONE_ADAPTER))
 def run_roundtrip_release(ctx):
     import hashlib
@@ -402,6 +451,54 @@ def run_roundtrip_release(ctx):
     cp = _json(ctx, f"{R}/checkpoint/cp-ci-b.json")
     if str(cp.get("burnCount")) != "1" or str(cp.get("burnRoot", "")).lower() != str(c.get("burnRoot", "-")).lower():
         problems.append(f"{R}/checkpoint/cp-ci-b.json: not one burn under facts.json's burn root")
+    # The journal the guest computed (cp-ci-b.json's, equal to the native one per exec.txt) is what the vault reads:
+    # every other statement of the checkpoint (cp-ci-b.json's fields, facts.json, the vault's parameters, the relayer's
+    # events, the sequencer's chain as exported) is held to its words (review round 9: a summary edited alone passed).
+    params, identity = _json(ctx, f"{R}/params.json"), _json(ctx, f"{R}/identity.json")
+    events = [json.loads(l) for l in _text(ctx, f"{R}/eth/relayer.jsonl").splitlines() if l.strip()]
+    starts = [e for e in events if e.get("event") == "start"]
+    finalized = [e for e in events if e.get("event") == "finalized"]
+    chain = {row.get("block"): row.get("hash") for row in
+             csv.DictReader(io.StringIO(_text(ctx, f"{R}/lez/export/chain.tsv")), delimiter="\t")}
+    w = _journal_words(cp.get("journal"))
+    if not w or len(starts) < 2 or len(finalized) != 1:
+        problems.append(f"{R}/checkpoint/cp-ci-b.json, eth/relayer.jsonl: no 17-word journal, or not the relayer's rounds "
+                        "before and after one finalized checkpoint")
+    else:
+        u = lambda i: int.from_bytes(w[i], "big")  # noqa: E731
+        x = lambda i: w[i].hex()  # noqa: E731
+        fin, first, last = finalized[0], starts[0], starts[-1]
+        for name, got, wants in (
+                ("word 0, the checkpoint domain", x(0), [CHECKPOINT_DOMAIN]),
+                ("word 1, Sepolia's chain id", u(1), [11155111, identity.get("chainId"), _int(cp.get("evmChainId"))]),
+                ("word 2, the vault", x(2), [_h32(identity.get("vault")), _h32(f.get("vault")), _h32(cp.get("vault")),
+                                             _h32(first.get("vault"))]),
+                ("word 3, the configuration", x(3), [_h32(params.get("lezConfigId")), _h32(identity.get("configId")),
+                                                     _h32(f.get("configId")), _h32(cp.get("lezConfigId")),
+                                                     _h32(first.get("configId"))]),
+                ("words 4-5, the floors", (u(4), u(5)), [(params.get("nMin"), params.get("tMin")),
+                                                         (cp.get("nMin"), cp.get("tMin"))]),
+                ("word 6, the parent state (the vault's genesis, its state before)", x(6),
+                 [_h32(params.get("genesisState")), _h32(identity.get("genesisState")), _h32(cp.get("parentState")),
+                  _h32(first.get("finalState"))]),
+                ("word 7, the new state (the vault's state after)", x(7),
+                 [_h32(cp.get("newState")), _h32(c.get("newState")), _h32(c.get("vaultFinalState")),
+                  _h32(fin.get("newState")), _h32(last.get("finalState"))]),
+                ("word 8, the burn root", x(8), [_h32(cp.get("burnRoot")), _h32(cp.get("burnRootCheck")),
+                                                 _h32(c.get("burnRoot")), _h32(fin.get("burnRoot"))]),
+                ("word 9, one burn", u(9), [1, _int(cp.get("burnCount")), _int(c.get("burnCount")),
+                                            _int(fin.get("burnCount"))]),
+                ("word 10, the imported leaves", u(10), [1, _int(cp.get("importedLeafCount"))]),
+                ("word 11, not a sunset", u(11), [0, int(cp.get("sunset") is not False)]),
+                ("word 12, the echo nonce (zero under rule (B))", u(12), [0, _int(cp.get("echoNonce"))]),
+                ("word 13, the tip (the chain's whole length)", u(13), [_int(cp.get("tipId")), _int(cp.get("blocks")),
+                                                                         _int(c.get("tipId"))]),
+                ("word 14, the tip's hash (the exported chain's)", x(14),
+                 [_h32(cp.get("tipHash")), _h32(chain.get(str(u(13)), ""))]),
+                ("words 15-16, the key set", (u(15), u(16)), [(cp.get("n"), cp.get("t"))])):
+            if any(got != want for want in wants):
+                problems.append(f"{R}: the checkpoint journal's {name} is not what the records say "
+                                f"({got} against {wants})")
     # The sequencer's own chain: every block with its own hash, none relinked (a relinked chain is a rewritten one).
     if cp.get("staleHashes", 0) != 0 or cp.get("relinkedBlocks", 0) != 0:
         problems.append(f"{R}/checkpoint/cp-ci-b.json: the checkpoint's chain was relinked ({cp.get('staleHashes')} stale "
@@ -436,11 +533,15 @@ def run_roundtrip_release(ctx):
     adapter = hashlib.sha256(ctx.path(ZONE_ADAPTER).read_bytes()).hexdigest()
     if tools.get("ci_zone") != adapter or not tools.get("ci_zone_040"):
         problems.append(f"{ROUNDTRIP_2}/tools.sha256: ci_zone is not {ZONE_ADAPTER} ({adapter[:12]}…) beside a ci_zone_040")
-    clients = {row[0]: row for row in csv.reader(io.StringIO(_text(ctx, f"{R}/clients/summary.tsv")), delimiter="\t")}
-    for name in ("ferrata lez-version", "attest-monitor state", "ferrata-relayer --sequencer", "seqnet-chain",
-                 "bridge module (calls through seqnet-chain)"):
-        if name not in clients or clients[name][1] != "0":
-            problems.append(f"{R}/clients/summary.tsv: {name} did not exit 0")
+    monitor, relayer = _client_outputs(ctx, R, problems, denomination)
+    if monitor.get("applied") != 2:
+        problems.append(f"{R}/clients/monitor-state.json: not the 2 updates V040.md states")
+    # The relayer after the round trip finds the vault at the checkpoint's new state and nothing left to checkpoint.
+    rstarts = [e for e in relayer if e.get("event") == "start"]
+    if (not rstarts or _h32(rstarts[0].get("finalState")) != _h32(c.get("newState"))
+            or any(e.get("event") == "checkpoint-needed" for e in relayer)):
+        problems.append(f"{R}/clients/relayer-lez.jsonl: the relayer did not find the vault at the checkpoint's new "
+                        "state with nothing left to checkpoint")
     calls = [json.loads(l) for l in _text(ctx, f"{R}/clients/chain-calls.jsonl").splitlines() if l.strip()]
     found = []
     stack = list(calls)
@@ -456,6 +557,7 @@ def run_roundtrip_release(ctx):
                         f"of {len(found)} bridge_seed fields), or there is none")
     readme = _flat(_text(ctx, f"{ROUNDTRIP_2}/V040.md"))
     for fragment in ("| release paid | the vault |", "| release again refused | eth_call |", "4 of 4",
+                     "the instance active, 2 updates applied", "the sequencer's 40 blocks from genesis",
                      f"checkpoint_b_lez040` `{(lez040_id.group(1) if lez040_id else '-')[:10]}…`"):
         if fragment not in readme:
             problems.append(f"{ROUNDTRIP_2}/V040.md: does not state {fragment!r}")

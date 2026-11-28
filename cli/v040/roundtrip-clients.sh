@@ -47,8 +47,8 @@ def names_a_seed(text):
     return re.search(r"bridge[\W_]*seed", t.replace("\\", ""), re.I) is not None
 seeds, short, raw = set(), set(), set()
 def as_bytes(value):
-    # The bytes a value spells, if any: a list of byte values (nested lists flattened), a hex string (0x or not), or a
-    # base64 or base64url string.
+    # The bytes a value spells, if any: a list of byte values (nested lists flattened), such a list written out as a
+    # string, a hex string (0x or not), or a base64 or base64url string.
     if isinstance(value, list):
         flat, stack = [], [value]
         while stack:
@@ -63,6 +63,10 @@ def as_bytes(value):
     if not isinstance(value, str):
         return []
     out, t = [], value.strip()
+    if re.fullmatch(r"\[[\[\]\d,\s]*\]", t):
+        values = [int(x) for x in re.findall(r"\d+", t)]
+        if values and all(v < 256 for v in values):
+            out.append(bytes(values))
     h = t.lower().removeprefix("0x")
     if h and len(h) % 2 == 0 and re.fullmatch(r"[0-9a-f]+", h):
         out.append(bytes.fromhex(h))
