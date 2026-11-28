@@ -252,6 +252,26 @@ class RunbookCommand(InstallerHarness):
                                     image_a=test_values["FERRATA_CHECKPOINT_IMAGE_A"] if "FERRATA_CHECKPOINT_IMAGE_A" in given else None)
         self.assertEqual(result.returncode, 93, result.stdout + result.stderr)   # as test_good_v040_pins_are_checked_before_install
 
+    def test_runbook_ids_are_the_recorded_v040_builds(self):
+        # §3.7's commands name the v0.4.0 checkpoint guests of checkpoint/results/lez-0-4-0 and release_31, nothing else
+        records = {}
+        for line in (ROOT / "checkpoint/results/lez-0-4-0/box1/r0bf-ids.jsonl").read_text().splitlines():
+            e = json.loads(line)
+            records[e["program"]] = e["image_id"]
+        want = {"FERRATA_BRIDGE_CHECKPOINT_B": "checkpoint_b_lez040.bin",
+                "FERRATA_CHECKPOINT_IMAGE_B": records["checkpoint_b_lez040.bin"],
+                "FERRATA_CHECKPOINT_IMAGE_A": records["checkpoint_lez040.bin"],
+                "FERRATA_RELEASE_IMAGE_ID": records["release.bin"]}
+        text = (TESTNET / "V040-REDEPLOY.md").read_text()
+        for command in ("/install-bridge.sh /opt/ferrata/bridge-v040-bin", "/ferrata-bridge-configure --vault"):
+            lines = [l for l in text.splitlines() if command in l]
+            self.assertEqual(len(lines), 1, (command, lines))
+            given = dict(re.findall(r"(FERRATA_[A-Z0-9_]+)=(\S+)", lines[0]))
+            for k, v in want.items():
+                if k in given:
+                    self.assertEqual(given[k], v, (command, k))
+            self.assertIn("FERRATA_CHECKPOINT_IMAGE_B", given, command)
+
 
 class GeneratedLabels(BridgeTemporaryTest):
     def configure_source(self, tag=None):
