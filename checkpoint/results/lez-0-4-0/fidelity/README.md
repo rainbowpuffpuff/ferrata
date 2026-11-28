@@ -15,11 +15,11 @@ fallback deliveries).
 [`test.log`](test.log), `cargo test --release --locked` (4 of 4; [`steps.txt`](steps.txt), the last run):
 
 - the 276 real v0.4.0 blocks (the four-key zone's 107, checkpoint-core's `tests/data/zone-v040-four-keys-1/`, and the
-  169 the sequencer served in the v0.4.0 sequencer-attest run, `e2e/runs/ci-sequencer-attest-v040/records/
-  blocks.borsh`, which re-encode to that file byte for byte) read the same by both. One privacy-preserving
-  transaction among them: the run's private attestation as it was sent (`records/private/attest/transaction.borsh`),
-  whose in-proof fee carries no fallback (its public part is its fee's delivery alone: 2 boundary steps, no public
-  root);
+  169 a v0.4.0 sequencer served in a sequencer-attest run, kept in the crate's `tests/data/sequencer-attest-v040-1/`:
+  `e2e/runs/ci-sequencer-attest-v040/records/blocks.borsh` of 6a539b7f, since replaced there by a later run; they
+  re-encode to that file byte for byte) read the same by both. One privacy-preserving transaction among them: the
+  run's private attestation as it was sent (`attest-transaction.borsh` beside it), whose in-proof fee carries no
+  fallback (its public part is its fee's delivery alone: 2 boundary steps, no public root);
 - 2,392,401 changed inputs of those blocks (every byte of each block up to 16 KiB xored with 0x01 and with 0xff,
   every truncation and a byte appended; in the larger block, every byte of its first and last 8 KiB and 2,000
   between, and as many truncations): 1,540,887 read the same by both, 851,514 refused by both, none read differently
