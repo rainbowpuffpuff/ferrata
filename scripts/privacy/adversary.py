@@ -445,10 +445,11 @@ def classify(name):
 
 
 def fee_follows_gas(groups):
-    """True if, in every LEZ group that names a base fee, one pair of base fees prices every record's gas:
-    fee_base = p_exec * gas_exec + p_stor * gas_stor for all of them (LEZ charges the gas at the block's opening base
-    fees, which the suite's chain holds constant). The base fee is then a function of the gas, whose own variation main
-    checks to follow the position, not of the user; a base fee off that line, or two for one gas, fails this."""
+    """True if, in every LEZ group that names a base fee, one pair of base fees, whole numbers as LEZ's are, prices
+    every record's gas: fee_base = p_exec * gas_exec + p_stor * gas_stor for all of them (LEZ charges the gas at the
+    block's opening base fees, which the suite's chain holds constant). The base fee is then a function of the gas,
+    whose own variation main checks to follow the position, not of the user; a base fee off that line, two for one
+    gas, or a line only fractional prices draw fails this."""
     from fractions import Fraction
     for recs in groups:
         if not recs or recs[0].chain != "lez":
@@ -461,14 +462,16 @@ def fee_follows_gas(groups):
                               for n in ("receipt.gas_exec", "receipt.gas_stor", "receipt.fee_base")))
         pts = sorted(pts)
         basis = next(((p, q) for i, p in enumerate(pts) for q in pts[i + 1:] if p[0] * q[1] != p[1] * q[0]), None)
-        if basis is None:  # one gas, or gases that are multiples of one another: one base fee per unit of gas
-            if any((a + b) * pts[0][2] != (pts[0][0] + pts[0][1]) * fee for a, b, fee in pts):
+        if basis is None:  # one gas, or gases that are multiples of one another: one whole base fee per unit of gas
+            unit = Fraction(pts[0][2], max(pts[0][0] + pts[0][1], 1))
+            if unit.denominator != 1 or any((a + b) * unit != fee for a, b, fee in pts):
                 return False
             continue
         (a1, b1, f1), (a2, b2, f2) = basis
         det = a1 * b2 - a2 * b1
         p_exec, p_stor = Fraction(f1 * b2 - f2 * b1, det), Fraction(a1 * f2 - a2 * f1, det)
-        if p_exec < 0 or p_stor < 0 or any(p_exec * a + p_stor * b != fee for a, b, fee in pts):
+        if (p_exec < 0 or p_stor < 0 or p_exec.denominator != 1 or p_stor.denominator != 1
+                or any(p_exec * a + p_stor * b != fee for a, b, fee in pts)):
             return False
     return True
 
