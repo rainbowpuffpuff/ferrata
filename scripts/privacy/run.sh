@@ -13,6 +13,11 @@
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 export FERRATA_PRIVACY_DIR="${FERRATA_PRIVACY_DIR:-$root/target/privacy}"
+if [ -n "${FERRATA_PRIVACY_SHAPE:-}" ] && [ "$FERRATA_PRIVACY_SHAPE" != bare ] && [ -z "${1:-}" ]; then
+  # A run in LEZ's wallet shape does not repeat byte for byte: it must not land on a published copy.
+  echo "run.sh: FERRATA_PRIVACY_SHAPE=$FERRATA_PRIVACY_SHAPE needs an OUT_DIR (the published tables are the bare shape's)" >&2
+  exit 2
+fi
 tables="$root/docs/privacy/generated"
 if [ "$("$root/lez/scripts/lez-select.sh" --show)" = v0.4.0 ]; then tables="$root/docs/privacy/generated-v0.4.0"; fi
 out="${1:-$tables}"
