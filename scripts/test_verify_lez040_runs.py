@@ -748,5 +748,73 @@ class Lez040SeqAttestTamperTests(unittest.TestCase):
                                           "ferrata_consumer\t41a36bdf"), "is not docs/image-ids.md's v0.4.0 id")
 
 
+class Lez040CiGatesTamperTests(unittest.TestCase):
+    """lez040-ci-gates: a v0.4.0 job runs without continue-on-error only on a recorded passing run of it whose tree has
+    this tree's inputs of the job. With every job shown (continue-on-error) it passes; a job that gates on GitHub's run
+    at another tree, on a failed box run, or on a run before its steps changed must FAIL; a passing box run at this
+    tree (HEAD) qualifies it."""
+    CID = "lez040-ci-gates"
+    GUESTS = "  lez-040-guests:\n    runs-on: ubuntu-latest\n    timeout-minutes: 90\n    continue-on-error: true\n"
+
+    @classmethod
+    def setUpClass(cls):
+        SCRATCH.mkdir(parents=True, exist_ok=True)
+        import subprocess
+        cls.HEAD = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True,
+                                  check=True).stdout.strip()
+
+    def _result(self, edit=None):
+        with tempfile.TemporaryDirectory(prefix="ci-gates-", dir=SCRATCH) as temporary:
+            root = Path(temporary)
+            for rel in sorted(set(REGISTRY[self.CID].inputs)):
+                source, target = ROOT / rel, root / rel
+                target.parent.mkdir(parents=True, exist_ok=True)
+                (shutil.copytree if source.is_dir() else shutil.copy2)(source, target)
+            if edit:
+                edit(root)
+            return run_check(REGISTRY[self.CID], Ctx(root=root, git_dir=ROOT))
+
+    def _box(self, root, line, gate_guests=True, step_edit=None):
+        if gate_guests:
+            _replace(root / ".github/workflows/ci.yml", self.GUESTS, self.GUESTS.replace("    continue-on-error: true\n", ""))
+        if step_edit:
+            _replace(root / ".github/workflows/ci.yml", *step_edit)
+        box = root / "docs/port-v0.4.0/ci-box-test"
+        box.mkdir(parents=True)
+        (box / "README.md").write_text(f"The tree was `lez-040-pub` at `{self.HEAD}`.\n")
+        (box / "jobs.txt").write_text(line + "\n")
+
+    def test_01_passes(self):
+        self.assertEqual(run_check(REGISTRY[self.CID], Ctx(root=ROOT, git_dir=ROOT)).status, "PASS")
+        self.assertEqual(self._result().status, "PASS")
+
+    def test_a_gate_on_githubs_run_at_another_tree(self):
+        def edit(root):
+            path = root / ".github/workflows/ci.yml"
+            text = path.read_text()
+            head = "  lez-040:\n    name: lez-040 (${{ matrix.shard }})\n    runs-on: ubuntu-latest\n    timeout-minutes: 120\n"
+            path.write_text(text.replace(head + "    continue-on-error: true\n", head, 1))
+        r = self._result(edit)
+        self.assertEqual(r.status, "FAIL", r.lines)
+        self.assertTrue(any("no recorded run of 'lez-040 (harness-1)'" in ln for ln in r.lines), r.lines)
+
+    def test_a_passing_box_run_at_this_tree_qualifies(self):
+        r = self._result(lambda root: self._box(root, "lez-040-guests exit 0"))
+        self.assertEqual(r.status, "PASS", r.lines)
+        self.assertTrue(any(ln.startswith("lez-040-guests: gates; lez-040-guests: docs/port-v0.4.0/ci-box-test")
+                            for ln in r.lines), r.lines)
+
+    def test_a_failed_box_run(self):
+        r = self._result(lambda root: self._box(root, "lez-040-guests exit 1"))
+        self.assertEqual(r.status, "FAIL", r.lines)
+        self.assertTrue(any("no recorded run of 'lez-040-guests'" in ln for ln in r.lines), r.lines)
+
+    def test_a_step_changed_since_the_run(self):
+        r = self._result(lambda root: self._box(root, "lez-040-guests exit 0", step_edit=(
+            "  lez-040-guests:\n    runs-on: ubuntu-latest\n    timeout-minutes: 90\n",
+            "  lez-040-guests:\n    runs-on: ubuntu-latest\n    timeout-minutes: 91\n")))
+        self.assertEqual(r.status, "FAIL", r.lines)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
