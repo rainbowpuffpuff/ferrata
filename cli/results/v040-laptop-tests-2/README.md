@@ -28,3 +28,8 @@ What the v0.4.0 tests check that the rc ones did not:
 Not covered: no LEZ v0.4.0 test network is deployed, so `KNOWN` (the deployments the module accepts) still names only
 the rc3 test network, which a v0.4.0 build refuses at the version check. A v0.4.0 entry (bridge program, configuration,
 vault, chain) is added at the test network's redeploy, and the session is then run against it.
+
+Correction (review round 3): the second item above says the stand-in decodes "actors with their authority byte"; it
+stepped over those bytes and did not hold them (a module that gave every actor the same authority passed). Since
+cli/results/v040-laptop-tests-3 the tests hold the authorities, the signers, the nonce, the fee payer and the fee
+ceiling, at nonce 0 and at a later nonce.
