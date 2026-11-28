@@ -893,6 +893,25 @@ class Lez040CiGatesTamperTests(unittest.TestCase):
         self.assertEqual(R._job_spec_steps(wf, "a"), R._job_spec_steps(wf.replace("  b:\n", "  # note\n  b:\n"), "a"))
         self.assertTrue(R._read_by_jobs("scripts/ci/ci_model.py"))
 
+    def test_a_new_record_directory_under_e2e_runs_is_not_read_but_an_existing_one_is(self):
+        import subprocess
+        from verifylib import checks_lez040_runs as R
+        first = subprocess.run(["git", "log", "--diff-filter=A", "--format=%H", "--",
+                                "e2e/runs/zone-bridge-v040/README.md"], cwd=ROOT, capture_output=True,
+                               text=True).stdout.split()
+        if not first:
+            self.skipTest("no commit adding e2e/runs/zone-bridge-v040/")
+        before = subprocess.run(["git", "rev-parse", first[-1] + "^1"], cwd=ROOT, capture_output=True,
+                                text=True).stdout.strip()
+        self.assertFalse([f for f in R._changed_since(ROOT, before) if f.startswith("e2e/runs/zone-bridge-v040/")])
+        # once it existed at the run's commit, a later change to it counts
+        changes = subprocess.run(["git", "log", "--format=%H", "--", "e2e/runs/zone-bridge-v040/", ":!*.md"],
+                                 cwd=ROOT, capture_output=True, text=True).stdout.split()  # Markdown there may differ
+        if len(changes) > 1:
+            older = subprocess.run(["git", "rev-parse", changes[0] + "^1"], cwd=ROOT, capture_output=True,
+                                   text=True).stdout.strip()
+            self.assertTrue([f for f in R._changed_since(ROOT, older) if f.startswith("e2e/runs/zone-bridge-v040/")])
+
     def test_a_step_changed_since_the_run(self):
         r = self._result(lambda root: self._box(root, "lez-040-guests exit 0", step_edit=(
             "  lez-040-guests:\n    runs-on: ubuntu-latest\n    timeout-minutes: 90\n",

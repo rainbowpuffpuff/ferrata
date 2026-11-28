@@ -1317,7 +1317,15 @@ def _changed_since(git_dir, commit: str) -> list | None:
                 pending.append(fields[i] if i < len(fields) else "")
         i += 1
     docs_read = _docs_named_by_code(git_dir)
-    return sorted(f for f in set(committed) | set(pending) if f and _read_by_jobs(f, docs_read))
+    changed = {f for f in set(committed) | set(pending) if f and _read_by_jobs(f, docs_read)}
+    # A run record added since in a directory of its own under e2e/runs/ (no job's code lists e2e/runs/, it only
+    # checks that a run directory it is given lies there): a directory the run's commit did not have.
+    new_dirs = {f.split("/")[2] for f in changed if f.startswith("e2e/runs/") and f.count("/") >= 3}
+    existed = set(subprocess.run(["git", "ls-tree", "--name-only", f"{commit}:e2e/runs"], cwd=git_dir,
+                                 capture_output=True, text=True).stdout.split())
+    fresh = {d for d in new_dirs if d not in existed}
+    return sorted(f for f in changed if not (f.startswith("e2e/runs/") and f.count("/") >= 3
+                                             and f.split("/")[2] in fresh))
 
 
 @check(id="lez040-ci-gates", family="docs", mode="offline", rows=(), evidence=(), needs=("python3", "git"),
