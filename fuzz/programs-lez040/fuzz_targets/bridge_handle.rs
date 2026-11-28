@@ -11,9 +11,11 @@
 //! Properties, every delivery: as fuzz/programs' target (no panic, overflow checks on; a refusal is a code of the
 //! program's block, 240..=255, never 0; a written state decodes as a `BridgeState` and re-encodes to the same bytes; a
 //! sync message to the program's own actors decodes canonically as a `BridgeMessage`, a `StateReply` or the
-//! attestation program's `Message`); and LEZ v0.4.0's: every grant a sync message attaches is one the delivery holds
-//! (LEZ refuses the transaction otherwise: `lee/state_machine/core/src/execution_state.rs`, "A sync message attaches a
-//! grant over .. that its sender does not hold"), so no input makes the program build a call LEZ must refuse.
+//! attestation program's `Message`); and LEZ v0.4.0's, for a public sender: every grant a sync message attaches is one
+//! the delivery holds (LEZ refuses the transaction otherwise: `lee/state_machine/core/src/execution_state.rs`, "A sync
+//! message attaches a grant over .. that its sender does not hold"; a private sender may also attach a grant under
+//! another address of a held actor's account, which this host-side target does not model, so it asserts the stricter
+//! public rule).
 #![no_main]
 
 use std::collections::BTreeSet;
