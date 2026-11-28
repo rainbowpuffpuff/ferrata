@@ -1,9 +1,10 @@
   no directory named: exit 2, 'FERRATA_PRIVACY_DIR is not set'
   a directory that does not exist: exit 2, 'is not a directory'
   a directory outside target/privacy: exit 2, 'outside target/privacy'
-  a directory without scenario.json: exit 2, 'no target/privacy/selftest.XI1taC/scenario.json'
+  target/privacy a link elsewhere: exit 2, 'is outside'
+  a directory without scenario.json: exit 2, 'no target/privacy/selftest.Rbq2ne/scenario.json'
   the suite with no directory named: skipped: exit 0, '1 skipped'
   the suite with a named directory without its scenario: fails: exit 1, 'FERRATA_PRIVACY_DIR has no scenario.json'
   a scenario forge cannot read: fails after the libraries' check: exit 1, 'PrivacySuiteTest failed'
   a forge that writes nothing, over a stale eth.jsonl: exit 1, 'the suite wrote no'
-TEST PRIVACY-HALF OK: no directory, a missing one, one outside target/privacy, no scenario, an unreadable scenario and a forge writing nothing over stale output each refused; the suite skips only when no directory is named
+TEST PRIVACY-HALF OK: no directory, a missing one, one outside target/privacy, a linked target/privacy, no scenario, an unreadable scenario and a forge writing nothing over stale output each refused; the suite skips only when no directory is named
