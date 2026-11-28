@@ -63,7 +63,7 @@ ok    --unlocked without --from (exit 2, no network: no sender for the dry run: 
 ok    ETH alias Eth is accepted (only the dead endpoint fails)
 ok    ETH alias eTH is accepted (only the dead endpoint fails)
 == 4. a signing wallet must be the displayed --from sender
-ok    test keystore created below .scratch/ferrata-admin-test.zGa6BO
+ok    test keystore created below .scratch/ferrata-admin-test.lwMWiV
 ok    the keystore's independently derived signer is the freeze authority
 ok    a mismatched --from and keystore are refused before the dry run (exit 2)
 ok    the mismatch names both addresses and makes no network request
@@ -76,11 +76,11 @@ ok    NotWatcher is in the table
 == 6. node 22 (admin/dump.mjs needs it)
 ok    node v22.23.1
 == 7. the anvil scenario and the admin actions against it
-      output: .scratch/ferrata-admin-test.zGa6BO
-      anvil-scenario.sh: anvil on http://127.0.0.1:24741 (its output: .scratch/ferrata-admin-test.zGa6BO/anvil.log)
+      output: .scratch/ferrata-admin-test.lwMWiV
+      anvil-scenario.sh: anvil on http://127.0.0.1:23792 (its output: .scratch/ferrata-admin-test.lwMWiV/anvil.log)
       anvil-scenario.sh: forge script script/AdminScenario.s.sol --broadcast
       anvil-scenario.sh: vault deployed at 0xcf7ed3acca5a467e9e704c703e8d87f634fb0fc9
-      anvil-scenario.sh: node admin/dump.mjs http://127.0.0.1:24741 <vault> 0
+      anvil-scenario.sh: node admin/dump.mjs http://127.0.0.1:23792 <vault> 0
       anvil-scenario.sh: dump exit code 0 (0 complete, 3 with the two optional reads the mock lacks)
       anvil-scenario.sh: comparing the dump with admin/results/local-anvil-scenario.txt (field-specific masks)
       anvil-scenario.sh: the dump matches the committed record
@@ -212,7 +212,7 @@ ok    node v22.23.1
               ok: status shows the retired vault
               ok: status names the new admin
               ok: status names the new freeze authority
-      anvil-scenario.sh: the admin actions: 35 passed, 0 failed (the log: .scratch/ferrata-admin-test.zGa6BO/admin-actions.log)
+      anvil-scenario.sh: the admin actions: 35 passed, 0 failed (the log: .scratch/ferrata-admin-test.lwMWiV/admin-actions.log)
       anvil-scenario.sh: the scenario, the comparison and the admin actions all passed
 ok    the scenario script passed
 ok    an altered deposit root fails the report comparison

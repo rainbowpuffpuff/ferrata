@@ -3,19 +3,7 @@ No files changed, compilation skipped
 Ran 2 tests for test/v2/JournalEquality.t.sol:JournalEqualityV2Test
 [PASS] test_checkpointJournal_rustEqualsAbiEncode() (gas: 151437)
 [PASS] test_releaseJournal_rustEqualsAbiEncode() (gas: 261376)
-Suite result: ok. 2 passed; 0 failed; 0 skipped; finished in 8.42ms (13.00ms CPU time)
-
-Ran 9 tests for test/v2/VaultV2.t.sol:VaultV2Test
-[PASS] test_checkpoint_finalizeBeforeDelta_isRefused() (gas: 220836)
-[PASS] test_emergencyStop_blocksRelease() (gas: 170346)
-[PASS] test_reject_rightSeal_oneJournalFieldChanged() (gas: 3398724)
-[PASS] test_reject_sealForADifferentJournal() (gas: 751650)
-[PASS] test_reject_tamperedSeal() (gas: 992431436)
-[PASS] test_reject_unacceptedBurnRoot() (gas: 111039)
-[PASS] test_release_erc20_withRealProof() (gas: 750317)
-[PASS] test_release_eth_withRealProof() (gas: 716985)
-[PASS] test_release_ethpull_fallsBackToPullPayment() (gas: 786197)
-Suite result: ok. 9 passed; 0 failed; 0 skipped; finished in 47.05ms (64.17ms CPU time)
+Suite result: ok. 2 passed; 0 failed; 0 skipped; finished in 5.08ms (8.02ms CPU time)
 
 Ran 10 tests for test/v2/Groth16Verify.t.sol:Groth16VerifyV2Test
 [PASS] test_gas_verifyAlone() (gas: 1240847)
@@ -28,6 +16,18 @@ Ran 10 tests for test/v2/Groth16Verify.t.sol:Groth16VerifyV2Test
 [PASS] test_selector_isDerivedFromControlId_andMatchesEverySeal() (gas: 22002)
 [PASS] test_stop_byGuardian_blocksEveryProof_forever() (gas: 328403)
 [PASS] test_stop_onlyGuardian_orAProofOfExploit() (gas: 271273)
-Suite result: ok. 10 passed; 0 failed; 0 skipped; finished in 52.83ms (85.35ms CPU time)
+Suite result: ok. 10 passed; 0 failed; 0 skipped; finished in 42.90ms (77.23ms CPU time)
 
-Ran 3 test suites in 58.13ms (108.31ms CPU time): 21 tests passed, 0 failed, 0 skipped (21 total tests)
+Ran 9 tests for test/v2/VaultV2.t.sol:VaultV2Test
+[PASS] test_checkpoint_finalizeBeforeDelta_isRefused() (gas: 220836)
+[PASS] test_emergencyStop_blocksRelease() (gas: 170346)
+[PASS] test_reject_rightSeal_oneJournalFieldChanged() (gas: 3398724)
+[PASS] test_reject_sealForADifferentJournal() (gas: 751650)
+[PASS] test_reject_tamperedSeal() (gas: 992431436)
+[PASS] test_reject_unacceptedBurnRoot() (gas: 111039)
+[PASS] test_release_erc20_withRealProof() (gas: 750317)
+[PASS] test_release_eth_withRealProof() (gas: 716985)
+[PASS] test_release_ethpull_fallsBackToPullPayment() (gas: 786197)
+Suite result: ok. 9 passed; 0 failed; 0 skipped; finished in 43.37ms (59.59ms CPU time)
+
+Ran 3 test suites in 47.41ms (91.35ms CPU time): 21 tests passed, 0 failed, 0 skipped (21 total tests)
