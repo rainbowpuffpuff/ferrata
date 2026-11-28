@@ -329,6 +329,16 @@ class CheckpointRecord(unittest.TestCase):
         p.write_bytes(p.read_bytes() + b"\n")
         self.assertStatus("FAIL", "checkpoint/guests-lez-0-4-0/checkpoint-b/src/main.rs differs")
 
+    def test_a_cargo_config_added_above_a_build_fails(self):
+        # Absent at the record's commit, present now: cargo would read it (a second reviewer's finding).
+        for rel in ("checkpoint/.cargo/config.toml", "checkpoint/guests-lez-0-4-0/rust-toolchain.toml"):
+            with self.subTest(rel=rel):
+                p = self.copy / rel
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_text("# added after the record's build\n")
+                self.assertStatus("FAIL", f"{rel} is in this tree and was not in the build's source")
+                p.unlink()
+
     def test_the_box_build_differs(self):
         p = self.copy / M.OTHER_BUILD_CHECKPOINT
         lines = p.read_text().splitlines()

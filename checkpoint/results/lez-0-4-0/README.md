@@ -8,8 +8,8 @@ guests verify segment receipts under `segment_lez040`'s id (compiled in by `meth
 default segment guest's: a segment parses LEZ blocks. **Not deployed: no vault pins them.** A vault for a v0.4.0 zone
 pins `checkpoint_b_lez040` (rule (B)) and the unchanged `release_31`.
 
-Built on 28 November 2026 on the build box from commit `d0b7b97c` (the guest crates; the tree also had the fixture test
-of the next commit) with RISC Zero 3.1.0 (risc0-zkvm 3.1.0, risc0-build 3.0.7), guest Rust 1.88.0, through
+Built on 28 November 2026 on the build box from commit `d0b7b97c` (the guest crates; its checkpoint-core tests ran 12
+tests in `lez_0_4_0`, that commit's file) with RISC Zero 3.1.0 (risc0-zkvm 3.1.0, risc0-build 3.0.7), guest Rust 1.88.0, through
 `scripts/guest-rustc`, `RISC0_BUILD_LOCKED=1`, in a target directory that did not exist before:
 
     cd checkpoint && cargo build --release -p methods-lez-0-4-0 -p methods -p methods-0-3-5 --locked

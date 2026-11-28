@@ -19,5 +19,5 @@ program. Proven on 28 November 2026 on the build box (32 threads), RISC Zero 3.1
 | The Groth16 receipt under `checkpoint_b_0_3_5`'s id | does not verify ([`steps.txt`](steps.txt)) |
 
 The vault fixture made from it: `vault/test/real/fixtures/zone-v040-four-keys.json`; the suite: `cd vault && forge test
---match-path test/real/ZoneV040.t.sol` (10 of 10 on the build box, RISC Zero's real Groth16 verifier 3.1.0 and its
+--match-path test/real/ZoneV040.t.sol` (13 of 13 on the build box, RISC Zero's real Groth16 verifier 3.1.0 and its
 emergency stop: `vault/results/lez-0-4-0/zone040.log`).

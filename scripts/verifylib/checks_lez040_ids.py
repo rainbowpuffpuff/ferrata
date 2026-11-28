@@ -130,6 +130,16 @@ def _inputs(root: Path, crates: list, ws: str = "lez") -> list:
                     todo.append(c)
     rels = sorted(str(d.relative_to(root)) for d in seen)
     fixed = FIXED_INPUTS if ws == "lez" else FIXED_INPUTS_CHECKPOINT
+    if ws == "checkpoint":
+        # Cargo reads configuration and toolchain files from every directory above where it builds (the methods crates,
+        # risc0-build's inner build in each guest workspace): each such path is an input, present or not, so that a file
+        # added after the record's build fails the comparison too (a second reviewer's finding).
+        for d in sorted(seen | {_workspace_root(root, d, ws) or d for d in seen}):
+            for a in [d] + list(d.parents):
+                if a == root.parent or root not in [a] + list(a.parents):
+                    break
+                for name in (".cargo/config", ".cargo/config.toml", "rust-toolchain", "rust-toolchain.toml"):
+                    files.add(str((a / name).relative_to(root)))
     return rels + sorted(files - set(rels)) + [f for f in fixed]
 
 
