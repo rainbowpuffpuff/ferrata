@@ -5,27 +5,32 @@
                                             [--web TGZ] [--root TREE] [--json]
 
 It reads this tree (or --root) and the staged artifacts named by the options; it never runs `aws`, never contacts a
-network and never changes a file. A gate is PASS, FAIL (with why), or NOT CHECKED (the option it needs was not given).
+network and changes no file of the tree (its throwaway files go under .scratch/ and are removed; no bytecode is written). A gate is PASS, FAIL (with why), or NOT CHECKED (the option it needs was not given).
 The exit status is 0 only when every gate passes; the network must not be moved otherwise (V040-REDEPLOY.md §2).
 
-  selector         lez/scripts/lez-select.sh knows v0.4.0 (its commit) and lez/lockfiles/v0.4.0.patch exists
+  selector         lez/scripts/lez-select.sh knows v0.4.0 (its commit), lez/lockfiles/v0.4.0.patch is a patch, and the
+                   selector's own tests pass (lez/scripts/test_lez_select.py, run)
   guest-records    the 15 LEZ program records (lez/results/v0.4.0/ids-v0.4.0.tsv), the v0.4.0 checkpoint guests'
                    (checkpoint/results/lez-0-4-0/box1/r0bf-ids.jsonl: checkpoint_b_lez040, checkpoint_lez040,
                    segment_lez040) and release_31's id in docs/image-ids.md
   programs         --programs DIR (the site's programs, V040-REDEPLOY §2.1): SHA256SUMS holds, and every program the
                    record names (ferrata_lez, ferrata_bridge, ferrata_holdings, ferrata_consumer at least) is there with
                    the recorded sha256 (so its image id is the recorded one)
-  publisher-pins   deploy.sh bundle, deploy-programs.sh and lez/testnet04/day1.sh pin v0.4.0's programs on v0.4.0
-                   (rc3's B1 bridge and its ids are not used)
+  publisher-pins   deploy.sh bundle, deploy-programs.sh (its programs_dir and its publish(), run on stand-in accounts) and
+                   lez/testnet04/day1.sh pin v0.4.0's programs on v0.4.0 (rc3's B1 bridge and its ids are not used)
   host-binaries    --art DIR: ferrata-day1, ferrata-updater, attest-monitor, ferrata, ferrata-relayer, ferrata-gasdrop and
-                   seqnet-fund are there and executable, and `ferrata keys` prints v0.4.0's typed initial key (a build
-                   for v0.4.0, which the gas drop's funding needs: §3.8)
-  bridge-binaries  --bridge-bin DIR and --programs31 DIR: ferrata_attestor and realblocks-crown read v0.4.0's blocks
-                   (`layout`), and checkpoint_b_lez040.bin, checkpoint_lez040.bin and release.bin are the recorded builds
+                   seqnet-fund are regular ELF files whose sha256 a committed build record names, gasdrop.bin is
+                   gasdrop_31, and `ferrata keys` prints v0.4.0's typed initial key (the gas drop's funding needs it: §3.8)
+  bridge-binaries  --bridge-bin DIR and --programs31 DIR: install-bridge.sh's five binaries are regular ELF files,
+                   ferrata_attestor and realblocks-crown read v0.4.0's blocks (`layout`), realblocks-crown is the chain
+                   build (--parent-state), and checkpoint_b_lez040.bin, checkpoint_lez040.bin and release.bin are the
+                   recorded builds
   rule-b-accepted  e2e/runs/zone-bridge-v040/: the round trip on a v0.4.0 zone reached the releases (finalizeAttested and
-                   both releases mined with status 1, the vault's checks recorded)
-  private-attest   e2e/runs/ci-sequencer-attest-v040/: the live driver's private attestation applied on v0.4.0
-  gas-drop         ferrata-gasdrop-setup records the relayer's typed initial key on v0.4.0 (§3.8)
+                   both releases mined with status 1), and verify.py lez040-run-zone-bridge's re-check of the record passes
+  private-attest   e2e/runs/ci-sequencer-attest-v040/: CI's own check stage passes the record (the live driver's private
+                   attestation applied on v0.4.0)
+  gas-drop         ferrata-gasdrop-setup's functions, each defined once and run on stand-in `ferrata keys` output, read
+                   and check the relayer's typed initial key on v0.4.0 (§3.8)
   web              --web TGZ: the v0.4.0 site archive reads
 """
 import argparse
@@ -88,10 +93,11 @@ def checkpoint_records(root):
     return out
 
 
-def run(cmd, timeout=60):
+def run(cmd, timeout=60, env=None, both=False):
+    """(exit status or None, stdout; with both=True stdout and stderr), never raising."""
     try:
-        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
-        return p.returncode, p.stdout.strip()
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=env)
+        return p.returncode, ((p.stdout + "\n" + p.stderr) if both else p.stdout).strip()
     except (OSError, subprocess.TimeoutExpired) as e:
         return None, str(e)
 
@@ -110,9 +116,10 @@ def gate_selector(root, a):
         problems.append("lez/lockfiles/v0.4.0.patch is not a patch")
     if not problems:   # the selector's own tests (stand-in trees, its tag table, v0.4.0 among them), run
         test = os.path.join(root, "lez/scripts/test_lez_select.py")
-        code, out = run([sys.executable, "-I", test], timeout=300) if os.path.isfile(test) else (None, "absent")
+        code, out = run([sys.executable, "-I", "-B", test], timeout=300, both=True) if os.path.isfile(test) else (None, "absent")
         if code != 0:
-            problems.append(f"lez/scripts/test_lez_select.py does not pass ({(out or '').splitlines()[-1:] or 'no output'})")
+            tail = [ln for ln in (out or "").splitlines() if ln.strip()][-3:]
+            problems.append(f"lez/scripts/test_lez_select.py does not pass ({' / '.join(tail) or 'no output'})")
     return ("FAIL", "; ".join(problems)) if problems else ("PASS", "v0.4.0 is a selector tag with its lockfile patch; the selector's tests pass")
 
 
@@ -209,26 +216,37 @@ def bundle_selection(root, tag):
 
 
 def publish_selection(root, a, tag):
-    """deploy-programs.sh publish's programs.json for `tag` (its Python run on stand-in accounts): {name: (image id,
-    sha256)}, or None if it does not run."""
+    """deploy-programs.sh's publish() for `tag`, run as the script runs it (its single definition, with stand-ins for
+    as_ferrata, chown and install, on stand-in accounts): the programs.json it writes as {name: (image id, sha256)},
+    or None if it does not run or writes something else."""
     text = read(root, "deploy/testnet/deploy-programs.sh")
-    m = re.search(r"<<'EOF'\n(import json, os, sys\nkeys, state, out, tag = .*?)\nEOF\n", text, re.DOTALL)
-    if not m:
+    defs = re.findall(r"^publish\(\) \{\n.*?^\}\n", text, re.MULTILINE | re.DOTALL)
+    if len(defs) != 1:   # bash runs the last of several definitions: exactly one is read and run
         return None
     d = os.path.join(a.scratch, "v040-gates-publish")
     shutil.rmtree(d, ignore_errors=True)
-    for sub in ("keys", "state", "status"):
-        os.makedirs(os.path.join(d, sub))
-    with open(os.path.join(d, "keys", "accounts.json"), "w") as f:
-        json.dump({"program": {"header": "P" * 44}, "bridge": {"header": "B" * 44}}, f)
-    out = os.path.join(d, "status", "programs.json")
-    code, _ = run([sys.executable, "-I", "-c", m.group(1), os.path.join(d, "keys"), os.path.join(d, "state"), out, tag])
     try:
-        progs = json.load(open(out))["programs"] if code == 0 else None
-    except (OSError, ValueError, KeyError):
-        progs = None
-    shutil.rmtree(d, ignore_errors=True)
-    return None if progs is None else {k: (v.get("image_id"), v.get("binary_sha256")) for k, v in progs.items()}
+        for sub in ("keys", "state", "status", "programs"):
+            os.makedirs(os.path.join(d, sub))
+        with open(os.path.join(d, "keys", "accounts.json"), "w") as f:
+            json.dump({"program": {"header": "P" * 44}, "bridge": {"header": "B" * 44}}, f)
+        script = "set -euo pipefail\nas_ferrata() { :; }\nchown() { :; }\ninstall() { :; }\n" + defs[0] + "publish > /dev/null\n"
+        env = {"PATH": "/usr/bin:/bin", "LEZ_TAG": tag, "URL": "http://127.0.0.1:9", "LOG": os.path.join(d, "log"),
+               "DATA": d, "FERRATA_DAY1_KEYS": os.path.join(d, "keys"), "FERRATA_DAY1_STATE": os.path.join(d, "state"),
+               "FERRATA_DAY1_PROGRAMS": os.path.join(d, "programs")}
+        code, _ = run(["bash", "-c", script], env=env)
+        if code != 0:
+            return None
+        with open(os.path.join(d, "status", "programs.json")) as f:
+            doc = json.load(f)
+        progs = doc.get("programs") if isinstance(doc, dict) else None
+        if not isinstance(progs, dict) or not all(isinstance(v, dict) for v in progs.values()):
+            return None
+        return {k: (v.get("image_id"), v.get("binary_sha256")) for k, v in progs.items()}
+    except (OSError, ValueError):
+        return None
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
 
 
 def day1_selection(root, tag):
@@ -297,6 +315,8 @@ def gate_host_binaries(root, a):
     for b in HOST_BINARIES:
         path = os.path.join(a.art, b)
         if not os.path.isfile(path):
+            if os.path.exists(path):
+                problems.append(f"{b} is not a regular file")
             continue
         with open(path, "rb") as f:
             if f.read(4) != b"\x7fELF":
@@ -334,7 +354,9 @@ def gate_bridge_binaries(root, a):
                 if not os.access(os.path.join(a.bridge_bin, b), os.X_OK)]
     for b in BRIDGE_BINARIES:   # builds, not stand-ins (their sha256s are the operator's pins, install-bridge.sh)
         path = os.path.join(a.bridge_bin, b)
-        if os.path.isfile(path):
+        if os.path.exists(path) and not os.path.isfile(path):
+            problems.append(f"{b} is not a regular file")
+        elif os.path.isfile(path):
             with open(path, "rb") as f:
                 if f.read(4) != b"\x7fELF":
                     problems.append(f"{b} is not an ELF executable")
@@ -405,10 +427,15 @@ def gate_rule_b(root, a):
 def roundtrip_problems(root, record, image_b):
     """scripts/verifylib/checks_zone_v040.py's roundtrip() on the record (RISC Zero 3.1.0's seals): '' or why not."""
     code = ("import sys; sys.path.insert(0, sys.argv[1] + '/scripts')\n"
-            "from verifylib import checks_zone_v040 as m\nfrom verifylib.core import Ctx, CheckFailed\nfrom pathlib import Path\n"
-            "try:\n    m.roundtrip(Ctx(root=Path(sys.argv[1])), sys.argv[2], sys.argv[3], sys.argv[4], require_release='3.1.0')\n"
-            "except CheckFailed as e:\n    print(str(e).splitlines()[0][:300]); sys.exit(1)\n")
-    rc, out = run([sys.executable, "-I", "-c", code, root, record, image_b, RELEASE_31], timeout=300)
+            "from pathlib import Path\n"
+            "try:\n"
+            "    from verifylib import checks_zone_v040 as m\n    from verifylib.core import Ctx, CheckFailed\n"
+            "    m.roundtrip(Ctx(root=Path(sys.argv[1])), sys.argv[2], sys.argv[3], sys.argv[4], require_release='3.1.0')\n"
+            "except Exception as e:\n"
+            "    lines = [ln.strip() for ln in str(e).splitlines() if ln.strip()]\n"
+            "    print((type(e).__name__ + ': ' if type(e).__name__ != 'CheckFailed' else '')"
+            " + '; '.join(lines[:2])[:400]); sys.exit(1)\n")
+    rc, out = run([sys.executable, "-I", "-B", "-c", code, root, record, image_b, RELEASE_31], timeout=300)
     return "" if rc == 0 else (out or "it did not run")
 
 
@@ -451,6 +478,9 @@ def gate_gas_drop(root, a):
     setup = read(root, "deploy/testnet/host/bin/ferrata-gasdrop-setup")
     fns = []
     for name in ("relayer_line", "relayer_public", "relayer_initial_key", "relayer_v040_key"):
+        count = len(re.findall(r"^" + name + r"\(\) \{", setup, re.MULTILINE))
+        if count != 1:   # bash runs the last definition; the one read here must be the only one
+            return "FAIL", f"ferrata-gasdrop-setup defines {name} {count} times, not once"
         m = re.search(r"^" + name + r"\(\) \{(?:[^\n]*\}\n|.*?^\}\n)", setup, re.MULTILINE | re.DOTALL)
         if not m:
             return "FAIL", f"ferrata-gasdrop-setup has no {name}"
@@ -537,8 +567,8 @@ def main():
     for name, gate in GATES:
         try:
             status, detail = gate(a.root, a)
-        except (OSError, ValueError, KeyError) as e:
-            status, detail = "FAIL", f"{type(e).__name__}: {e}"
+        except Exception as e:   # one gate's crash is that gate's FAIL; the others still report
+            status, detail = "FAIL", f"the gate did not finish: {type(e).__name__}: {e}"
         results.append({"gate": name, "status": status, "detail": detail})
     if a.json:
         print(json.dumps(results, indent=1))

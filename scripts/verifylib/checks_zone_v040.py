@@ -332,26 +332,39 @@ def _journal_words(ctx, run: str, meta: dict, burns: dict, problems: list) -> No
         return
     identity, params = _json(ctx, f"{run}/identity.json"), _json(ctx, f"{run}/params.json")
     collector = _json(ctx, f"{run}/checkpoint/attestor.json")
+    imports = sorted(burns.get("imports", []), key=lambda row: row["block"])
+    imported = imports[-1]["leaf_count"] if imports else 0
+    tip_rows = [ln.split("\t") for ln in (ctx.root / run / "checkpoint/blocks.tsv").read_text(encoding="utf-8").splitlines()]
+    tip_row = next((r for r in tip_rows[1:] if r and r[0] == str(meta["tip"])), [])
     for name, got, want in (
             ("word 0, the checkpoint domain", words[0].hex(), CHECKPOINT_DOMAIN.hex()),
             ("words 1-3, chain, vault, configuration (the run's)", (_uint(words[1]), _address(words[2]), words[3].hex()),
              (int(identity["chainId"]), _hex32(identity["vault"]), _hex32(params["lezConfigId"]))),
             ("words 1-3 (the checkpoint record's)", (_uint(words[1]), _address(words[2]), words[3].hex()),
              (int(meta["evm_chain_id"]), _hex32(meta["vault"]), _hex32(meta["lez_config_id"]))),
-            ("words 4-5, the floors", (_uint(words[4]), _uint(words[5])), (int(params["nMin"]), int(params["tMin"]))),
+            ("words 4-5, the floors (the run's)", (_uint(words[4]), _uint(words[5])),
+             (int(params["nMin"]), int(params["tMin"]))),
+            ("words 4-5, the floors (the checkpoint record's)", (_uint(words[4]), _uint(words[5])),
+             (int(meta["n_min"]), int(meta["t_min"]))),
             ("word 6, the parent state (the vault's genesis)", words[6].hex(), _hex32(params["genesisState"])),
             ("word 6, the parent state (the record's)", words[6].hex(), _hex32(meta["parent_state"])),
             ("word 7, the new state", words[7].hex(), _hex32(meta["new_state"])),
             ("word 8, the burn root", words[8].hex(), _hex32(burns["burn_root"])),
             ("words 9-10, burns and imported leaves", (_uint(words[9]), _uint(words[10])),
              (len(burns["burns"]), int(meta["imported_leaf_count"]))),
+            ("word 10, imported leaves (burns.json's last import)", _uint(words[10]), int(imported)),
             ("word 11, sunset", _uint(words[11]), int(bool(meta["sunset"]))),
             ("word 12, the echo nonce (zero under rule (B))", _uint(words[12]), 0),
             ("words 13-14, the tip (the collector's)", (_uint(words[13]), words[14].hex()),
              (int(collector["tip_id"]), _hex32(collector["tip_hash"]))),
             ("words 13-14, the tip (the checkpoint record's)", (_uint(words[13]), words[14].hex()),
              (int(meta["tip"]), _hex32(meta["tip_hash"]))),
-            ("words 15-16, n and t", (_uint(words[15]), _uint(words[16])), (int(collector["n"]), int(collector["t"])))):
+            ("word 14, the tip's hash (blocks.tsv's row of the tip)", words[14].hex(),
+             _hex32(tip_row[1]) if len(tip_row) > 1 else "no row"),
+            ("words 15-16, n and t (the collector's)", (_uint(words[15]), _uint(words[16])),
+             (int(collector["n"]), int(collector["t"]))),
+            ("words 15-16, n and t (the checkpoint record's)", (_uint(words[15]), _uint(words[16])),
+             (int(meta["n"]), int(meta["t"])))):
         _same(problems, rel, f"the proven journal's {name}", got, want)
 
 
@@ -388,8 +401,8 @@ def roundtrip(ctx, run, image_b, release_id, require_release=None):
         "state equals new_state, and exactly one paid vault row per burn's release nullifier, paying the release's amount "
         "less its relay fee and the deploy's 0.1% checkpoint fee",
         "journal: the proven journal's 17 words hold the run's chain, vault, configuration, floors, parent and new state, "
-        "burn root and counts, sunset, tip and n/t against identity.json, params.json, attestor.json, burns.json and the "
-        "checkpoint record",
+        "burn root and counts, sunset, tip and n/t against identity.json, params.json, attestor.json, burns.json (its "
+        "burns and last import), blocks.tsv (the tip's row) and the checkpoint record (as checks_zone.py holds rc3's)",
         "LIMIT: manifest/vault records are reconciled offline; their EVM calls and balance changes are not replayed",
         "LIMIT: signed tip identity and T1 height are checked, but LEZ ancestry/descendance is not independently rebuilt "
         "from zone blocks; native checkpoint/release execution and receipt-succinct.bin are not rerun/reparsed",

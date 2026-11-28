@@ -270,6 +270,8 @@ class GasdropRelayerKey(TemporaryTest):
         text = self.TOOL.read_text()
         out = []
         for name in ("relayer_line", "relayer_public", "relayer_initial_key", "relayer_v040_key"):
+            # bash runs the last of several definitions: the one tested here must be the only one (review round 3)
+            self.assertEqual(len(re.findall(r"^" + name + r"\(\) \{", text, re.MULTILINE)), 1, name)
             m = re.search(r"^" + name + r"\(\) \{(?:[^\n]*\}\n|.*?^\}\n)", text, re.MULTILINE | re.DOTALL)
             self.assertIsNotNone(m, name)
             out.append(m.group(0))
@@ -300,6 +302,30 @@ class GasdropRelayerKey(TemporaryTest):
         for bad in ("01" + "cd" * 32, "00" + "cd" * 31, "00" + "CD" * 32):
             with self.subTest(key=bad):
                 self.assertEqual(self.keys_output(f"  /0  {self.ID}  initial key {bad}")["v040"], "refused")
+
+    def test_init_refuses_a_relayer_id_it_cannot_read(self):
+        """init's read of the relayer's account, run with the real functions (review round 3: on rc3 a header-only
+        output recorded the account 'public' and exited 0; a failing `ferrata keys` exited without a word)."""
+        text = self.TOOL.read_text()
+        start = text.index('  RL="$(relayer_public)"')
+        read = text[start:text.index("\n  RLK=", start) + 1]
+        self.assertIn("^0x[0-9a-f]{64}$", read)
+        for name, body, rc, said in (
+                ("good", f"printf '%s\\n' 'LEZ public accounts (wallet key tree, /a):' '  /0  {self.ID}'", 0, self.ID),
+                ("header only", "printf '%s\\n' 'LEZ public accounts (wallet key tree, /a):'", 1, "gave 'public'"),
+                ("no public line", "printf '%s\\n' 'LEZ public accounts (wallet key tree, /a):' "
+                                   "'LEZ private accounts (wallet key tree, /a):'", 1, "gave 'private'"),
+                ("keys fails", f"printf '%s\\n' 'LEZ public accounts (wallet key tree, /a):' '  /0  {self.ID}'; exit 1",
+                 1, "ferrata keys failed")):
+            with self.subTest(case=name):
+                fake = self.directory / "ferrata"
+                fake.write_text("#!/bin/sh\n" + body + "\n")
+                fake.chmod(0o755)
+                script = ('as_gasdrop() { "$@"; }; BIN="$1"; B="$1"; ' + self.functions() + read + 'echo "RL=$RL"')
+                r = subprocess.run(["bash", "-c", "set -euo pipefail; " + script, "t", str(self.directory)],
+                                   capture_output=True, text=True, timeout=20)
+                self.assertEqual(r.returncode, rc, r.stdout + r.stderr)
+                self.assertIn(said, r.stdout if rc == 0 else r.stderr)
 
     def test_init_records_the_key_on_v040_only_and_refuses_a_malformed_one(self):
         text = self.TOOL.read_text()

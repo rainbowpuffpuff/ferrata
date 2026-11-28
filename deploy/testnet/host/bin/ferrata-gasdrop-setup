@@ -98,8 +98,9 @@ init)
   ID="$("$BIN/r0vm" --id --elf "$SRC" | tail -n 1)"
   case "$ID" in 0x*) ;; *) ID="0x$ID" ;; esac
   install -D -m 644 "$SRC" "$GUEST"
-  RL="$(relayer_public)"
-  [ -n "$RL" ] || { echo "the relayer's public account could not be read (ferrata keys)" >&2; exit 1; }
+  RL="$(relayer_public)" || { echo "ferrata keys failed: the relayer's public account could not be read" >&2; exit 1; }
+  [[ "$RL" =~ ^0x[0-9a-f]{64}$ ]] \
+    || { echo "the relayer's public account could not be read (ferrata keys gave '${RL:-nothing}', not an account id)" >&2; exit 1; }
   RLK=""
   if [ "$LEZ_TAG" = v0.4.0 ]; then RLK="$(relayer_v040_key)" || exit 1; fi
   umask 022

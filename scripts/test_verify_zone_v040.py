@@ -42,8 +42,9 @@ RUN40 = "e2e/runs/zone-bridge-v040"
 
 
 class V040RecordTests(unittest.TestCase):
-    """The registered check on the v0.4.0 record, and coherent edits of it that only the proven journal's words catch
-    (review round 2: a record whose files agree with each other but not with the proof)."""
+    """The registered check on the v0.4.0 record, and edits of it that only the proven journal's words catch (review
+    rounds 2 and 3: a record whose files agree with each other but not with the proof; each field the journal holds
+    against the checkpoint record, params.json, burns.json and blocks.tsv), and the vault's paid amounts."""
 
     def roundtrip(self, root: Path):
         return checks_zone_v040.roundtrip(Ctx(root=root), RUN40, checks_zone_v040.IMAGE_B, checks_zone_v040.RELEASE_ID,
@@ -63,10 +64,22 @@ class V040RecordTests(unittest.TestCase):
             m = _load(root / meta); m["new_state"] = other; _save(root / meta, m)
             v = _load(root / RUN40 / "vault-checks.json"); v["finalState"] = other; _save(root / RUN40 / "vault-checks.json", v)
 
-        def tip_hash(root):
-            m = _load(root / meta); m["tip_hash"] = "0x" + "22" * 32; _save(root / meta, m)
-            a = _load(root / RUN40 / "checkpoint/attestor.json"); a["tip_hash"] = "22" * 32
-            _save(root / RUN40 / "checkpoint/attestor.json", a)
+        def field(rel, key, value):   # one field of one record (each caught only by the journal's words)
+            def edit(root):
+                d = _load(root / rel); d[key] = value; _save(root / rel, d)
+            return edit
+
+        def last_import(root):
+            b = _load(root / RUN40 / "checkpoint/burns.json"); b["imports"][-1]["leaf_count"] += 1
+            _save(root / RUN40 / "checkpoint/burns.json", b)
+
+        def tip_row_hash(root):
+            f = root / RUN40 / "checkpoint/blocks.tsv"
+            rows = [r.split("\t") for r in f.read_text().splitlines()]
+            for r in rows[1:]:
+                if r[0] == "114":
+                    r[1] = "22" * 32
+            f.write_text("\n".join("\t".join(r) for r in rows) + "\n")
 
         def paid(wei):   # the vault's paid row for release 0 (review round 3: any positive value passed)
             def edit(root):
@@ -75,7 +88,14 @@ class V040RecordTests(unittest.TestCase):
             return edit
 
         for label, edit, said in (("new-state", new_state, "word 7, the new state"),
-                                  ("tip-hash", tip_hash, "words 13-14, the tip"),
+                                  ("params-tMin", field(f"{RUN40}/params.json", "tMin", 2), "words 4-5, the floors (the run's)"),
+                                  ("record-n-min", field(meta, "n_min", 5), "words 4-5, the floors (the checkpoint record's)"),
+                                  ("record-t", field(meta, "t", 2), "words 15-16, n and t (the checkpoint record's)"),
+                                  ("record-n", field(meta, "n", 5), "words 15-16, n and t (the checkpoint record's)"),
+                                  ("record-imported", field(meta, "imported_leaf_count", 3), "words 9-10, burns and imported leaves"),
+                                  ("record-sunset", field(meta, "sunset", True), "word 11, sunset"),
+                                  ("burns-last-import", last_import, "word 10, imported leaves (burns.json's last import)"),
+                                  ("blocks-tip-row", tip_row_hash, "word 14, the tip's hash (blocks.tsv's row of the tip)"),
                                   ("paid-one-wei", paid("1"), "paid wei (its amount less the relay fee"),
                                   ("paid-without-fee", paid("1000000000000000"), "paid wei (its amount less the relay fee")):
             with self.subTest(case=label), tempfile.TemporaryDirectory(prefix=label + "-", dir=SCRATCH) as tmp:

@@ -209,6 +209,44 @@ class Gates(Temporary):
         _, g = self.gates(t)
         self.assertEqual(g["gas-drop"], ("FAIL", "init does not record FERRATA_RELAYER_LEZ_INITIAL_KEY"))
 
+    def test_review_round_3_refusals(self):
+        """Review round 3: publish() as the script runs it, a crash-safe programs.json read, one definition per
+        function, a directory is not a build, and a failing selector test says why."""
+        t = self.tree()
+        programs = t / "deploy/testnet/deploy-programs.sh"
+        text = programs.read_text()
+        call = 'python3 -I - "$FERRATA_DAY1_KEYS" "$FERRATA_DAY1_STATE" "$DATA/status/programs.json" "$LEZ_TAG" <<\'EOF\''
+        self.assertEqual(text.count(call), 1)
+        programs.write_text(text.replace(call, call.replace('"$LEZ_TAG"', "v0.4.0-rc3")))   # the call ignores the tag
+        _, g = self.gates(t)
+        self.assertIn("deploy-programs.sh publish writes", g["publisher-pins"][1])
+        programs.write_text(text.replace("json.dump(d, open(out, \"w\"), indent=1)", "json.dump([d], open(out, \"w\"), indent=1)"))
+        rc, g = self.gates(t)   # programs.json not an object: that gate FAILs, every gate still reports
+        self.assertEqual(len(g), 10)
+        self.assertIn("deploy-programs.sh publish writes None", g["publisher-pins"][1])
+        self.assertFalse((t / ".scratch/v040-gates-publish").exists())
+        programs.write_text(text)
+        setup = t / "deploy/testnet/host/bin/ferrata-gasdrop-setup"
+        setup.write_text(setup.read_text().replace("terms_set() {", "relayer_v040_key() { relayer_initial_key; }\nterms_set() {", 1))
+        _, g = self.gates(t)
+        self.assertEqual(g["gas-drop"], ("FAIL", "ferrata-gasdrop-setup defines relayer_v040_key 2 times, not once"))
+        failing = t / "lez/scripts/test_lez_select.py"
+        failing.unlink()
+        failing.write_text("import sys\nprint('FAIL: test_v040_manifest (a stand-in)', file=sys.stderr)\nsys.exit(1)\n")
+        _, g = self.gates(t)
+        self.assertIn("test_lez_select.py does not pass (FAIL: test_v040_manifest (a stand-in))", g["selector"][1])
+        bridge, art, p31 = self.d / "bridge-dirs", self.d / "art-dirs", self.d / "p31-empty"
+        for name in ("ferrata-relayer", "monitor", "crown-driver"):
+            (bridge / name).mkdir(parents=True)
+        for name in ("ferrata-day1", "ferrata-updater"):
+            (art / name).mkdir(parents=True)
+        p31.mkdir()
+        _, g = self.gates(t, "--bridge-bin", str(bridge), "--programs31", str(p31), "--art", str(art))
+        for name in ("ferrata-relayer", "monitor", "crown-driver"):
+            self.assertIn(f"{name} is not a regular file", g["bridge-binaries"][1])
+        for name in ("ferrata-day1", "ferrata-updater"):
+            self.assertIn(f"{name} is not a regular file", g["host-binaries"][1])
+
     def run_record(self, t):
         """The real v0.4.0 bridge record, copied into the tree (each case then breaks one of its files)."""
         run = t / "e2e/runs/zone-bridge-v040"
