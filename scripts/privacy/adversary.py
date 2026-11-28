@@ -209,10 +209,24 @@ def seal_claim_digest(part):
     return None if any(h >= 1 << 16 for h in hs) else b"".join(bytes([h & 0xFF, h >> 8]) for h in hs)
 
 
+def framed_message_prefix(tx, digest, circuit_id, limit):
+    """The journal a pruned claim's digest commits to, found from the transaction's bytes alone: the frame (a u32
+    length, then the bytes) of the message's first `n` bytes (`tx[1:1 + n]`, after the transaction's variant byte)
+    for the `n <= limit` whose ReceiptClaim::ok(circuit id, frame) has that digest; None if no prefix does. LEZ
+    v0.4.0 verifies a receipt against `to_borsh_frame(&(public_context, execution))`, the message's first two
+    fields (upstream `Proof::is_valid_for`), and accepts only claims pruned to their digest."""
+    for n in range(1, min(limit, len(tx) - 1) + 1):
+        journal = n.to_bytes(4, "little") + tx[1:1 + n]
+        if claim_ok_digest(circuit_id, journal) == digest:
+            return journal
+    return None
+
+
 def receipt_checks(x, circuit_id):
     """From a private LEZ record's public bytes: is the receipt's claim ReceiptClaim::ok(circuit id, journal), with
     the journal the frame LEZ builds from the transaction's message (a prefix of the message's bytes); does the
-    seal's output carry that claim's digest."""
+    seal's output carry that claim's digest. A claim pruned to its digest (LEZ v0.4.0's one encoding) carries no
+    journal: the prefix of the message whose framed ok-claim has that digest is found (framed_message_prefix)."""
     f = dict(x.fields)
     if "proof.claim" not in f:
         return {}
@@ -223,6 +237,12 @@ def receipt_checks(x, circuit_id):
         return {"claim_parsed": False, "error": str(e)}
     tx = dict(x.blobs)["tx"]
     out["claim_parsed"] = True
+    if journal is None:
+        out["claim_pruned"] = True
+        # The proof is the transaction's last bytes (its witness set: no signatures, then the proof's u32 length and
+        # the receipt), so the message, and the journal within it, ends before them.
+        proof_len = int.from_bytes(f["proof.length"], "little") if "proof.length" in f else 0
+        journal = framed_message_prefix(tx, digest, circuit_id, len(tx) - 1 - 8 - proof_len)
     out["journal_is_message_prefix"] = (journal is not None and int.from_bytes(journal[:4], "little") == len(journal) - 4
                                         and tx[1:len(journal) - 3] == journal[4:])
     out["claim_is_ok_of_journal"] = journal is not None and digest == claim_ok_digest(circuit_id, journal)
@@ -463,6 +483,12 @@ def gate(recs, ctx):
                 else:
                     entries.append(cut(acc, allowed) + b"|" + cut(before, allowed) + b"|" + cut(after, allowed))
             parts.append(("diff", b"\n".join(sorted(entries))))
+            # LEZ v0.4.0 declares each actor with its authority (`BTreeMap<Actor, Authority>`: the entry's last byte),
+            # which the cut takes with a varying actor's entry; compared here as a multiset (the entries sort by actor,
+            # so where a fresh actor's entry sits is a function of its own id), so the cut hides no authority that
+            # differs between records. The release candidates declare actors without one: empty in every record.
+            parts.append(("public_context.actors[].authority", b"".join(sorted(
+                v for n, v in x.fields if norm(n) == "public_context.actors[].authority"))))
         else:
             for n, v in x.fields:
                 if classify(n)[0] is None:
@@ -672,6 +698,8 @@ def b6_item(kind, name, varies=True):
 
 
 DESCRIBE = [  # what a field is, for the rows the classes do not describe
+    (r"^public_context\.actors\[\]\.authority", "each declared actor's authority, the last byte of its entry (LEZ v0.4.0: "
+     "0 none, 1 signer)"),
     (r"^public_context\.actors\[\] \(members", "the declared public accounts every record shares (root, token, configuration, fee recipient, relayer, fee inbox; per step)"),
     (r"^public_context\.actors\[\] \(other", "the per-record declared account"),
     (r"\.(out|in)\.(from|to)( \(members in every record\))?$", "a public end of a boundary message (where constant: the root, the token's account, the fee inbox)"),
@@ -1051,8 +1079,13 @@ def main():
     if private_txs and all(c.get("journal_is_message_prefix") and c.get("claim_is_ok_of_journal") and
                            x.meta.get("claim_is_ok_of_journal") is not False
                            for x, c in ((x, public_checks[x.id]) for x in private_txs)):
-        EXPLAINED["proof.claim"] = (DERIVED, "the receipt's claim: ReceiptClaim::ok(circuit id, journal), the journal "
-                                             "the frame of the transaction's message (checked from the public bytes)")
+        if any(public_checks[x.id].get("claim_pruned") for x in private_txs):
+            EXPLAINED["proof.claim"] = (DERIVED, "the receipt's claim pruned to its digest (LEZ v0.4.0's one encoding): "
+                                                 "that of ReceiptClaim::ok(circuit id, journal), the journal the frame of "
+                                                 "the transaction's message's first fields (found from the public bytes)")
+        else:
+            EXPLAINED["proof.claim"] = (DERIVED, "the receipt's claim: ReceiptClaim::ok(circuit id, journal), the journal "
+                                                 "the frame of the transaction's message (checked from the public bytes)")
     succinct = [x for x in private_txs if "proof.seal.claim_digest" in dict(x.fields)]
     if succinct and all(public_checks[x.id].get("seal_outputs_carry_claim_digest") for x in succinct):
         EXPLAINED["proof.seal.claim_digest"] = (DERIVED, "seal outputs: the claim's digest in 16-bit halves (Montgomery "
@@ -1167,6 +1200,16 @@ def main():
             EXPLAINED[n] = (TIME, "LEZ execution gas: follows the position (the shared state the public part updates)")
     if list(checks.values())[2]:
         EXPLAINED["receipt.gasUsed"] = (TIME, "gas used: the first release's relay fee creates the relayer's account")
+    # LEZ v0.4.0's block publishes each transaction's whole receipt (LEZ #1107), the refund of the fee reserve
+    # included. If refund + fee_base + tip is one value across every record of each LEZ group (the fixed reserve, or the
+    # payer's declared maximum), the refund is the reserve less the fee charged: it moves with the base fee (time).
+    refund_groups = [k for k, recs in G.items() if recs[0].chain == "lez"
+                     and all(any(n == "receipt.refund" for n, _ in x.fields) for x in recs)]
+    if refund_groups and all(len({sum(int.from_bytes(v, "little") for n, v in x.fields
+                                      if n in ("receipt.refund", "receipt.fee_base", "receipt.tip"))
+                                  for x in G[k]}) == 1 for k in refund_groups):
+        EXPLAINED["receipt.refund"] = (TIME, "LEZ v0.4.0: the reserve refunded, the reserve less the base fee and tip "
+                                             "charged (their sum one value in every record of the step): moves with the base fee")
     for k, recs in G.items():
         sz = [len(dict(x.blobs)["tx"]) if x.chain == "lez" else len(dict(x.blobs)["calldata"]) for x in recs]
         results["sizes"][k] = [min(sz), max(sz)]

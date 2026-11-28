@@ -444,18 +444,57 @@ fn boundary_fields(prefix: &str, steps: &[BoundaryStep], program: AccountId, f: 
     }
 }
 
+/// The declared actors, the message's first field: on the release candidates `BTreeSet<Actor>`, on v0.4.0
+/// `BTreeMap<Actor, Authority>` (the authority one byte: 0 none, 1 signer).
+#[cfg(not(feature = "lez-040"))]
+type DeclaredActors = BTreeSet<Actor>;
+#[cfg(feature = "lez-040")]
+type DeclaredActors = std::collections::BTreeMap<Actor, lee_core::execution_state::Authority>;
+
+/// Each declared actor as the transaction's bytes carry it, so that the gate cuts a varying one whole: `account ‖
+/// program` on the release candidates, `account ‖ program ‖ authority` on v0.4.0. Both sort by actor, so a fresh actor
+/// (the claim's nullifier account, the burn's record account) sits at a position its own id gives; cut without its
+/// authority, that byte would stay behind at that position.
+#[cfg(not(feature = "lez-040"))]
+fn actor_entries(actors: &DeclaredActors) -> Vec<Vec<u8>> {
+    actors.iter().map(|a| [&a.account_id.value()[..], &a.program_account_id.value()[..]].concat()).collect()
+}
+
+#[cfg(feature = "lez-040")]
+fn actor_entries(actors: &DeclaredActors) -> Vec<Vec<u8>> {
+    actors
+        .iter()
+        .map(|(a, authority)| {
+            [&a.account_id.value()[..], &a.program_account_id.value()[..], &borsh::to_vec(authority).unwrap()[..]].concat()
+        })
+        .collect()
+}
+
+/// `public_context.actors[i]`: each entry of the transaction's declared actors (`tx`: the whole borsh `LeeTransaction`,
+/// a variant byte, then the message, whose first field the actors are: a u32 count, then the entries).
+fn actor_fields(actors: &DeclaredActors, tx: &[u8], f: &mut Vec<(String, Vec<u8>)>) {
+    let entries = actor_entries(actors);
+    let bytes = entries.concat();
+    assert_eq!(&tx[1..5], &(entries.len() as u32).to_le_bytes()[..], "the actors' count opens the message");
+    assert_eq!(&tx[5..5 + bytes.len()], &bytes[..], "the actor entries are the transaction's bytes");
+    for (i, e) in entries.into_iter().enumerate() {
+        // On v0.4.0 the authority alone too (the entry's last byte): the field table shows it, the gate compares it.
+        #[cfg(feature = "lez-040")]
+        let authority = e[64..].to_vec();
+        f.push((format!("public_context.actors[{i}]"), e));
+        #[cfg(feature = "lez-040")]
+        f.push((format!("public_context.actors[{i}].authority"), authority));
+    }
+}
+
 /// Every field a privacy-preserving transaction publishes that this test can name, and what was checked
 /// about its proof.
 fn private_fields(tx: &PrivacyPreservingTransaction, program: AccountId) -> (Vec<(String, Vec<u8>)>, Value) {
     let m = &tx.message;
     let e = &m.execution;
+    let whole = borsh::to_vec(&LeeTransaction::PrivacyPreserving(tx.clone())).unwrap();
     let mut f = Vec::new();
-    for (i, a) in compat::declared_actors(&m.public_context.actors).iter().enumerate() {
-        f.push((
-            format!("public_context.actors[{i}]"),
-            [&a.account_id.value()[..], &a.program_account_id.value()[..]].concat(),
-        ));
-    }
+    actor_fields(&m.public_context.actors, &whole, &mut f);
     boundary_fields("boundary", &e.boundary, program, &mut f);
     for (j, a) in e.private_actions.iter().enumerate() {
         action_fields(&format!("private_actions[{j}]"), a, &mut f);
@@ -470,7 +509,6 @@ fn private_fields(tx: &PrivacyPreservingTransaction, program: AccountId) -> (Vec
         }
     }
     f.push(("validity".into(), borsh::to_vec(&e.validity).unwrap()));
-    let whole = borsh::to_vec(&LeeTransaction::PrivacyPreserving(tx.clone())).unwrap();
     let message_len = borsh::to_vec(m).unwrap().len();
     // The journal LEZ verifies the receipt against: rebuilt from the message (upstream `Proof::is_valid_for`).
     let journal = lee_core::to_borsh_frame(&(&m.public_context, &m.execution));
@@ -555,12 +593,7 @@ fn public_fields(tx_bytes: &[u8], program: AccountId) -> Vec<(String, Vec<u8>)> 
     };
     let m = &tx.message;
     let mut f = Vec::new();
-    for (i, a) in compat::declared_actors(&m.public_context.actors).iter().enumerate() {
-        f.push((
-            format!("public_context.actors[{i}]"),
-            [&a.account_id.value()[..], &a.program_account_id.value()[..]].concat(),
-        ));
-    }
+    actor_fields(&m.public_context.actors, tx_bytes, &mut f);
     f.push(("root.to".into(), m.execution.root.to.account_id.value().to_vec()));
     delivery_fields("root.message", &m.execution.root.to, &m.execution.root.message, program, &mut f);
     f.push(("fee".into(), borsh::to_vec(&compat::public_fee(m)).unwrap()));
@@ -681,12 +714,22 @@ fn collect_private(
 
 /// What settlement charged: public in LEZ's fee accounting (the receipt of the transaction).
 fn receipt_fields(c: &harness::settle::Charge) -> Vec<(String, Vec<u8>)> {
-    vec![
+    #[allow(unused_mut)]
+    let mut f: Vec<(String, Vec<u8>)> = vec![
         ("receipt.gas_exec".into(), c.gas_exec.to_le_bytes().to_vec()),
         ("receipt.cycles".into(), c.cycles.to_le_bytes().to_vec()),
         ("receipt.gas_stor".into(), c.gas_stor.to_le_bytes().to_vec()),
         ("receipt.fee_base".into(), c.fee_base.to_le_bytes().to_vec()),
-    ]
+    ];
+    // On v0.4.0 the block publishes the whole receipt (LEZ #1107, `TransactionReceipt`): also whether the action
+    // applied, the tip kept and the reserve refunded.
+    #[cfg(feature = "lez-040")]
+    f.extend([
+        ("receipt.success".into(), vec![u8::from(c.receipt.success)]),
+        ("receipt.tip".into(), c.receipt.tip.to_le_bytes().to_vec()),
+        ("receipt.refund".into(), c.receipt.refund.to_le_bytes().to_vec()),
+    ]);
+    f
 }
 
 fn field<'a>(r: &'a Record, suffix: &str) -> &'a [u8] {
