@@ -53,11 +53,26 @@ def names_a_seed(text):
     return re.search(r"bridge[\W_]*seed", t.replace("\\", ""), re.I) is not None
 seeds, short, raw = set(), set(), set()
 phrase = ""
+def words(text):
+    return " ".join(re.findall(r"[a-z]+", text.lower()))
+def strings(value):
+    # Every string and key of a parsed line, decoded (JSON escapes such as \n are separators then).
+    found, stack = [], [value]
+    while stack:
+        v = stack.pop()
+        if isinstance(v, str):
+            found.append(v)
+        elif isinstance(v, dict):
+            stack.extend(v.keys())
+            stack.extend(v.values())
+        elif isinstance(v, list):
+            stack.extend(v)
+    return " ".join(reversed(found))
 if seed_file:
     # What seqnet-chain derives from the seed file it is given, known before the log is read, whatever the log calls
     # it: the BIP-39 seed, the bridge seed (cli/src/seed.rs) and kAuth and kView (ferrata-bridge-core derive_keys); and
     # the words themselves (review round 10). A seed file that cannot be read fails the scrub: the log is removed.
-    phrase = " ".join(open(seed_file, encoding="utf-8").read().split())
+    phrase = words(open(seed_file, encoding="utf-8").read())
     seed64 = hashlib.pbkdf2_hmac("sha512", unicodedata.normalize("NFKD", phrase).encode(), b"mnemonic", 2048, 64)
     bridge = hmac.new(seed64, b"ferrata/bridge-seed/v1", hashlib.sha256).digest()
     seeds.update([seed64, bridge] + [hmac.new(bridge, t, hashlib.sha256).digest() for t in (b"ferrata/auth/v1", b"ferrata/view/v1")])
@@ -79,9 +94,9 @@ def as_bytes(value):
         return []
     out, t = [], value.strip()
     if re.fullmatch(r"\[[\[\]\d,\s]*\]", t):
-        values = [int(x) for x in re.findall(r"\d+", t)]
-        if values and all(v < 256 for v in values):
-            out.append(bytes(values))
+        digits = re.findall(r"\d+", t)
+        if digits and all(len(x) <= 3 and int(x) < 256 for x in digits):
+            out.append(bytes(int(x) for x in digits))
     h = t.lower().removeprefix("0x")
     if h and len(h) % 2 == 0 and re.fullmatch(r"[0-9a-f]+", h):
         out.append(bytes.fromhex(h))
@@ -117,14 +132,18 @@ def inside_text(text):
         if seed.hex() in low or b64.rstrip("=") in text or base64.urlsafe_b64encode(seed).decode().rstrip("=") in text:
             return True
     for m in re.finditer(r"\[[\[\]\d,\s]*\]", text):
-        values = [int(x) for x in re.findall(r"\d+", m.group(0))]
-        if values and all(v < 256 for v in values) and any(seed in bytes(values) for seed in seeds):
+        digits = re.findall(r"\d+", m.group(0))
+        if digits and all(len(x) <= 3 and int(x) < 256 for x in digits) and any(
+                seed in bytes(int(x) for x in digits) for seed in seeds):
             return True
     longer = [seed for seed in seeds if len(seed) >= 16]
     if not longer:
         return False
     bare = re.sub(r"[^0-9a-f]", "", low.replace("0x", ""))
-    nums = [int(x) for x in re.findall(r"\d+", text)]
+    # Python reads no more than 4300 digits as a number (round 11: a long run failed the scrub); none is a byte or word.
+    nums = [int(x) if len(x) <= 10 else -1 for x in re.findall(r"\d+", text)]
+    # hex bytes of one or two digits between separators, as Rust prints them ({:x?}: [43, bf, a, 9])
+    toks = bytes(int(t, 16) for t in re.findall(r"(?<![0-9a-z])(?:0x)?([0-9a-f]{1,2})(?![0-9a-z])", low))
     runs = []
     for m in re.finditer(r"[A-Za-z0-9+/_-]{16,}", text):
         for cut in range(4):
@@ -138,7 +157,7 @@ def inside_text(text):
     def in_a_row(want):
         return any(nums[i:i + len(want)] == want for i in range(len(nums) - len(want) + 1))
     for seed in longer:
-        if seed.hex() in bare or any(seed in r for r in runs):
+        if seed.hex() in bare or seed in toks or any(seed in r for r in runs):
             return True
         if base64.b32encode(seed).decode().rstrip("=") in text.upper():
             return True
@@ -214,7 +233,7 @@ def kept(text, value):
     if text is None:
         return placeholder
     if text and (names_a_seed(text) or (value is not None and repeats_a_seed(value)) or inside_text(text)
-                 or (phrase and phrase in " ".join(text.split()))):
+                 or (phrase and (phrase in words(text) or (value is not None and phrase in words(strings(value)))))):
         return placeholder
     return text
 out = [kept(t, v) for t, v in out]

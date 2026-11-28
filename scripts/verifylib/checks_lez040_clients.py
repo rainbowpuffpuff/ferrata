@@ -240,32 +240,69 @@ def _run_secrets(ctx) -> list:
             ("kView", hmac.new(bridge, b"ferrata/view/v1", hashlib.sha256).digest()), ("the seed words", phrase)]
 
 
+def _secret_forms(data: bytes, secrets: list) -> list:
+    """Which secrets `data` holds, and how: the raw bytes; hex (any case, separators or 0x per byte, or one-digit bytes as
+    Rust prints them); base64 or base64url (at any offset of a run); base32; decimal bytes or 32-bit words in a row; one
+    number; or the words, in any case and between any separators (review round 11: these passed)."""
+    text = data.decode("utf-8", "replace")
+    low = text.lower()
+    bare = re.sub(r"[^0-9a-f]", "", low.replace("0x", ""))
+    toks = bytes(int(t, 16) for t in re.findall(r"(?<![0-9a-z])(?:0x)?([0-9a-f]{1,2})(?![0-9a-z])", low))
+    nums = [int(x) if len(x) <= 10 else -1 for x in re.findall(r"\d+", text)]
+    runs = []
+    for m in re.finditer(r"[A-Za-z0-9+/_-]{16,}", text):
+        for cut in range(4):
+            u = m.group(0)[cut:]
+            u = u[:-1] if len(u) % 4 == 1 else u
+            for alt in (None, b"-_"):
+                try:
+                    runs.append(base64.b64decode(u + "=" * (-len(u) % 4), altchars=alt, validate=True))
+                except ValueError:
+                    pass
+    letters = " ".join(re.findall(r"[a-z]+", re.sub(r"\\[nrtbf]", " ", low)))
+
+    def in_a_row(want):
+        return any(nums[i:i + len(want)] == want for i in range(len(nums) - len(want) + 1))
+
+    found = []
+    for name, value in secrets:
+        if isinstance(value, str):
+            if " ".join(re.findall(r"[a-z]+", value.lower())) in letters:
+                found.append((name, "its words"))
+            continue
+        words = [[int.from_bytes(value[i:i + 4], o) for i in range(0, len(value), 4)] for o in ("little", "big")]
+        for form, hit in (("raw bytes", value in data), ("hex", value.hex() in bare or value in toks),
+                          ("base64", any(value in r for r in runs)),
+                          ("base32", base64.b32encode(value).decode().rstrip("=") in text.upper()),
+                          ("decimal bytes", in_a_row(list(value))), ("32-bit words", any(in_a_row(w) for w in words)),
+                          ("one number", str(int.from_bytes(value, "big")) in text
+                           or str(int.from_bytes(value, "little")) in text)):
+            if hit:
+                found.append((name, form))
+    return found
+
+
 def _secret_hits(ctx, record: str, secrets: list) -> list:
-    """Every file of the record holding one of the secrets: as hex (any case, with or without separators or 0x before
-    each byte), base64 or base64url (padded or not), its decimal bytes in a row (any separators), or the words. The
-    diagnostics name the file, the secret and the form, never the value (review round 3)."""
+    """Every file of the record holding one of the secrets in any form _secret_forms knows, a gzip file's content too.
+    The diagnostics name the file, the secret and the form, never the value (review round 3)."""
+    import gzip
     hits = []
     root = ctx.path(record)
     for path in sorted(p for p in root.rglob("*") if p.is_file()):
         data = path.read_bytes()
+        rel = f"{record}/{path.relative_to(root)}"
         if len(data) > 64 << 20:
-            hits.append(f"{record}/{path.relative_to(root)}: too large to search for the run's secrets")
+            hits.append(f"{rel}: too large to search for the run's secrets")
             continue
-        text = data.decode("utf-8", "replace")
-        low = text.lower()
-        bare = re.sub(r"[^0-9a-f]", "", low.replace("0x", ""))
-        nums = [int(x) for x in re.findall(r"\d+", text)]
-        for name, value in secrets:
-            if isinstance(value, str):
-                forms = [("its words", " ".join(value.split()) in " ".join(text.split()))]
-            else:
-                want = list(value)
-                forms = [("hex", value.hex() in bare),
-                         ("base64", base64.b64encode(value).decode().rstrip("=") in text
-                          or base64.urlsafe_b64encode(value).decode().rstrip("=") in text),
-                         ("decimal bytes", any(nums[i:i + len(want)] == want for i in range(len(nums) - len(want) + 1)))]
-            hits += [f"{record}/{path.relative_to(root)}: holds {name} of the round trip's test seed as {form}"
-                     for form, found in forms if found]
+        views = [("", data)]
+        if data[:2] == b"\x1f\x8b":
+            try:
+                views.append((" (its gzip content)", gzip.decompress(data)))
+            except (OSError, EOFError):
+                hits.append(f"{rel}: a gzip file that cannot be read")
+        for where, view in views:
+            hits += [f"{rel}{where}: holds {name} of the round trip's test seed as {form}"
+                     for name, form in _secret_forms(view, secrets)]
     return hits
 
 
