@@ -390,8 +390,11 @@ jobs:
         env:
           SHARD: ${{ matrix.shard }}
         run: scripts/ci/lez-harness.sh --shard "$SHARD"
+      # Shown, not gating, until a GitHub run of it passes: it builds LEZ v0.4.0's common/chain_state (zone-sdk, the
+      # Bedrock node with RocksDB), run so far on the build box.
       - name: The updater's sequencer backend on LEZ v0.4.0 (day1.rs's loader path, catalogue C2)
         if: matrix.shard == 'updater-gate'
+        continue-on-error: true
         timeout-minutes: 45
         working-directory: lez/updater/sequencer
         run: cargo test --locked --lib
@@ -505,6 +508,14 @@ jobs:
         run: lez/scripts/guest-ids.sh --tag v0.4.0 --out "$RUNNER_TEMP/lez-040-ids" && cat "$RUNNER_TEMP/lez-040-ids/ids.tsv"
       - name: The image ids as recorded (lez/results/v0.4.0/ids-v0.4.0.tsv)
         run: diff lez/results/v0.4.0/ids-v0.4.0.tsv "$RUNNER_TEMP/lez-040-ids/ids.tsv"
+      # checkpoint-core's v0.4.0 parser and the calls it gives the rules, against LEZ v0.4.0's own decoder and encoder
+      # (its own workspace: LEZ's pruned lockfile, Rust 1.98.1; catalogue C6, C10, C17). Shown, not gating, until a
+      # GitHub run of it passes: it builds LEZ v0.4.0's common (zone-sdk, the Bedrock node), run so far on the build box.
+      - name: checkpoint-core's v0.4.0 parser against LEZ v0.4.0's decoder (checkpoint/fidelity-lez-0-4-0)
+        continue-on-error: true
+        timeout-minutes: 45
+        working-directory: checkpoint/fidelity-lez-0-4-0
+        run: cargo test --release --locked
 
   # The names program of the test network (names/README.md; scripts/ci/names.sh): its wire crate's tests, the harness
   # suites tests/names.rs and tests/names_review.rs (feature `names`, listed as feature-gated in the shard map, so run
