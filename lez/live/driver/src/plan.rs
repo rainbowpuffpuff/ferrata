@@ -132,12 +132,16 @@ const FIXTURE_SUMS: &str = include_str!("../../../../crates/ferrata-spectests/fi
 pub struct Fixtures {
     pub bootstrap: LightClientBootstrap,
     pub updates: Vec<LightClientUpdate>,
+    /// The trusted block root the instances start from (the bootstrap's).
+    pub trusted_root: Root,
+    /// Finalized (slot, block root) after each update, as a second provider reports them.
+    pub expected_finalized: Vec<(u64, Root)>,
 }
 
-fn fixture(dir: &Path, name: &str) -> Result<Vec<u8>> {
+fn fixture(dir: &Path, sums: &str, name: &str) -> Result<Vec<u8>> {
     let path = dir.join(name);
     let bytes = fs::read(&path).with_context(|| format!("reading {}", path.display()))?;
-    let want = FIXTURE_SUMS
+    let want = sums
         .lines()
         .find(|l| l.ends_with(name))
         .and_then(|l| l.split_whitespace().next())
@@ -146,20 +150,46 @@ fn fixture(dir: &Path, name: &str) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
-/// The period-1899 bootstrap and the best updates of periods 1899-1903 (Fulu, 512-member
-/// committees), each checked against the pinned sums.
-pub fn load_fixtures(dir: &Path) -> Result<Fixtures> {
-    let bootstrap = LightClientBootstrap::decode(&fixture(dir, "bootstrap.ssz")?, LcFork::Electra, 512)
+/// A bootstrap and the best updates of five consecutive periods (Fulu, 512-member committees). `pinned`: the
+/// period-1899 set, checked against the sums, trusted root and finalized roots compiled in. Otherwise (`--fixtures
+/// DIR`, for example a set inside today's weak-subjectivity period) the folder's own `SHA256SUMS` and `expected.json`
+/// (`{"trusted_block_root": "0x…", "finalized": [[slot, "0x…"], …]}`, one per update, the canonical roots a second
+/// provider reports); the program checks the updates themselves when they are applied.
+pub fn load_fixtures(dir: &Path, pinned: bool) -> Result<Fixtures> {
+    let sums = if pinned {
+        FIXTURE_SUMS.to_string()
+    } else {
+        fs::read_to_string(dir.join("SHA256SUMS")).with_context(|| format!("{}: SHA256SUMS", dir.display()))?
+    };
+    let bootstrap = LightClientBootstrap::decode(&fixture(dir, &sums, "bootstrap.ssz")?, LcFork::Electra, 512)
         .map_err(|e| anyhow!("bootstrap.ssz: {e:?}"))?;
     let mut updates = Vec::new();
     for i in 0..5 {
         let name = format!("update_{i}.ssz");
         updates.push(
-            LightClientUpdate::decode(&fixture(dir, &name)?, LcFork::Electra, 512)
+            LightClientUpdate::decode(&fixture(dir, &sums, &name)?, LcFork::Electra, 512)
                 .map_err(|e| anyhow!("{name}: {e:?}"))?,
         );
     }
-    Ok(Fixtures { bootstrap, updates })
+    let (trusted_root, expected_finalized) = if pinned {
+        (root(TRUSTED_BLOCK_ROOT), EXPECTED_FINALIZED.iter().map(|(slot, r)| (*slot, root(r))).collect())
+    } else {
+        let path = dir.join("expected.json");
+        let v: serde_json::Value = serde_json::from_slice(&fs::read(&path).with_context(|| format!("reading {}", path.display()))?)?;
+        let hex32 = |v: &serde_json::Value| -> Result<Root> {
+            let s = v.as_str().ok_or_else(|| anyhow!("expected.json: a root is not a string"))?;
+            Ok(hex::decode(s.trim_start_matches("0x"))?.try_into().map_err(|_| anyhow!("expected.json: not 32 bytes"))?)
+        };
+        let finalized = v["finalized"]
+            .as_array()
+            .ok_or_else(|| anyhow!("expected.json: finalized"))?
+            .iter()
+            .map(|p| Ok((p[0].as_u64().ok_or_else(|| anyhow!("expected.json: a slot"))?, hex32(&p[1])?)))
+            .collect::<Result<Vec<_>>>()?;
+        (hex32(&v["trusted_block_root"])?, finalized)
+    };
+    ensure!(expected_finalized.len() == updates.len(), "{} finalized roots for {} updates", expected_finalized.len(), updates.len());
+    Ok(Fixtures { bootstrap, updates, trusted_root, expected_finalized })
 }
 
 /// `update` without its next committee: a finality update with the same signature.

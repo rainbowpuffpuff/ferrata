@@ -185,6 +185,29 @@ class Run:
         return _sh(["cast", *x, *(["--rpc-url", rpc] if rpc else [])], hide=self.rpc)
 
     # ---- checks ---------------------------------------------------------------------------------------------------
+    PROGRAM_KEYS = ("checkpointImageIdB", "checkpointImageIdA", "releaseImageId")
+
+    def validate_programs(self, p: dict) -> tuple[str, str, str]:
+        """`programs` on the parameters' triple (lower-cased), which then becomes authoritative: kept as `self.programs`
+        (immutable) and written back into `p`, and what Forge is given comes from it (`forge_params`)."""
+        b, ca, r = (str(p.get(k, "")).lower() for k in self.PROGRAM_KEYS)
+        self.layout = programs(b, ca, r)
+        self.programs = (b, ca, r)
+        for k, v in zip(self.PROGRAM_KEYS, self.programs):
+            p[k] = v
+        return self.programs
+
+    def forge_params(self) -> dict:
+        """The parameters handed to Forge: `self.params` with the validated program triple, refused if anything changed
+        those three after `validate_programs` (an independent review: a later assignment would otherwise be deployed
+        unchecked, while every check and the pin check held)."""
+        p = dict(self.params)
+        for k, want in zip(self.PROGRAM_KEYS, self.programs):
+            if str(p.get(k, "")).lower() != want:
+                raise Stop(f"params: {k} is {p.get(k)}, not the {want} that was validated: nothing is sent")
+            p[k] = want
+        return p
+
     def check(self) -> None:
         a, frm, rpc = self.a, self.frm, self.rpc
         if frm.lower() != self.deployer.lower():
@@ -193,8 +216,7 @@ class Run:
         if chain != CHAIN:
             raise Stop(f"the endpoint is chain {chain}, not Sepolia ({CHAIN})")
         p = self.params = dict(a["params"])
-        b, r, ca = (str(p.get(k, "")).lower() for k in ("checkpointImageIdB", "releaseImageId", "checkpointImageIdA"))
-        self.layout = programs(b, ca, r)
+        b, ca, r = self.validate_programs(p)
         for k in ("lezConfigId", "genesisState"):
             if not re.fullmatch(r"0x[0-9a-fA-F]{64}", str(p.get(k, ""))) or int(p[k], 16) == 0:
                 raise Stop(f"params: {k} must be the LEZ side's (32 bytes, not zero)")
@@ -282,7 +304,7 @@ class Run:
                 shutil.copy(self.record, rec_path)
         logs = pathlib.Path(self.logs_root, rec_name, time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()))
         logs.mkdir(parents=True, exist_ok=True)
-        (deps / f"{rec_name}.params.json").write_text(json.dumps(self.params))  # forge may read ./deployments
+        (deps / f"{rec_name}.params.json").write_text(json.dumps(self.forge_params()))  # forge may read ./deployments
         env = base_env()
         env.update(FERRATA_MODE="B", FERRATA_GAS_RULE="eip8037", FERRATA_PARAMS=f"deployments/{rec_name}.params.json",
                    ETH_FROM=self.frm, FERRATA_FREEZE_AUTHORITY=self.freeze, FERRATA_WATCHERS=",".join(self.watchers),
@@ -415,7 +437,7 @@ class Run:
             ("stop: owner renounced, not paused, wraps the verifier",
              got["stop owner"] == ZERO and got["stop paused"] == "false" and low(got["stop verifier"]) == low(g)),
             ("vault -> stop", low(got["vault verifier"]) == low(s)),
-            ("programs", low(got["checkpointImageId"]) == low(p["checkpointImageIdB"]) and low(got["releaseImageId"]) == low(p["releaseImageId"])),
+            ("programs", low(got["checkpointImageId"]) == self.programs[0] and low(got["releaseImageId"]) == self.programs[2]),
             ("configuration and genesis", low(got["lezConfigId"]) == low(p["lezConfigId"]) and low(got["genesisState"]) == low(p["genesisState"])),
             ("rule (B), nMin/tMin", got["mode"] == "1" and got["nMin, tMin"] == (p["nMin"], p["tMin"])),
             ("admin = deployer, freeze authority, watchers",

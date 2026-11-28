@@ -777,7 +777,7 @@ async fn private_claim(
     ensure!(*me.value() == w.dest, "the wallet's private account is not the deposit's destination");
     let tip = wallet.start_at_chain_tip().await?;
     #[cfg(feature = "lez-040")]
-    if !crate::private::receive_native_credits("[inbound]", live, &mut wallet, me).await? {
+    if !crate::private::receive_native_credits("[inbound]", live, &mut wallet, me, false).await? {
         return live.save();
     }
     let catalog = ProgramCatalog::from([(bridge, Program::new(Cow::Owned(bridge_bin.bytes.clone()))?)]);

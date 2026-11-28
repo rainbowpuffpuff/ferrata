@@ -5,8 +5,9 @@
 //! and `t` test attestation keys, each certified by a test sequencer key, attesting `T`.
 //!
 //! STAND-IN: no Bedrock node inscribed the blocks, and the keys are test keys (`sequencer_key`, `attestation_key`).
-//! Real: the blocks (the transactions the sequencer applied, its receipts and its hashes), the inscription's layout and
-//! signature, the attestations' format, and the checkpoint rule.
+//! Real: the blocks, byte for byte as the sequencer made them (the transactions it applied, its receipts, its hashes;
+//! a chain that does not carry its own hashes is refused: `stale_blocks`), the inscription's layout and signature, the
+//! attestations' format, and the checkpoint rule.
 
 use anyhow::{anyhow, ensure, Context as _, Result};
 use attestor_core::{sign_certificate, Deployment, FinalTip, SignedAttestation};
@@ -109,37 +110,19 @@ impl Inscription {
     }
 }
 
-/// What [`relink`] changed.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Relinked {
-    /// Blocks whose stored hash was not the hash of their own content (before any parent hash was rewritten).
-    pub stale_hashes: usize,
-    /// Blocks whose parent hash or hash were rewritten.
-    pub rewritten: usize,
-}
-
-/// Links `blocks` (from `parent_hash`'s block on) by the hashes of their contents: each block's parent hash becomes the
-/// previous block's recomputed hash (`parent_hash` for the first), and its hash the hash of its content
-/// (`hash_parsed_block`, LEZ's `HashableBlockData::compute_hash`). For blocks whose bytes are the ones the sequencer
-/// hashed this changes nothing; LEZ v0.4.0's RPC (`getBlock`, JSON) does not give every transaction back byte for byte,
-/// so a chain re-encoded from it carries hashes of other bytes than its own: those blocks, and every later one, get new
-/// hashes (a stand-in chain with the sequencer's transactions and receipts as served).
-pub fn relink(blocks: &mut [Vec<u8>], parent_hash: Hash) -> Result<Relinked> {
-    let mut out = Relinked::default();
-    let mut prev = parent_hash;
-    for (i, block) in blocks.iter_mut().enumerate() {
-        ensure!(block.len() > 81, "block at index {i}: {} bytes", block.len());
-        if hash_parsed_block(block).map_err(|e| anyhow!("block at index {i}: {e:?}"))? != block[40..72] {
-            out.stale_hashes += 1;
+/// The ids of the blocks whose stored hash is not the hash of their content (`hash_parsed_block`, LEZ's
+/// `HashableBlockData::compute_hash`). Such a chain is not the sequencer's as it hashed it: for example the published
+/// form of a driver's block log (`crown-driver export`'s `blocks.borsh`), which has every program-loader
+/// `WriteSegment`'s bytecode removed (`lez/live/driver/src/blocklog.rs`, `segments.tsv` lists them) and keeps the
+/// original hashes; the unabridged log is the one in the driver's run directory (`<--run-dir>/blocks.borsh`). LEZ's RPC
+/// itself serves each block byte for byte (`getBlock`: base64 of its borsh encoding).
+pub fn stale_blocks(blocks: &[Vec<u8>]) -> Result<Vec<u64>> {
+    let mut out = Vec::new();
+    for (i, block) in blocks.iter().enumerate() {
+        let header = parse_block(block, &mut NoVisitor).map_err(|e| anyhow!("block at index {i}: {e:?}"))?.header;
+        if hash_parsed_block(block).map_err(|e| anyhow!("block at index {i}: {e:?}"))? != header.hash {
+            out.push(header.block_id);
         }
-        let before = block[8..72].to_vec();
-        block[8..40].copy_from_slice(&prev);
-        let hash = hash_parsed_block(block).map_err(|e| anyhow!("block at index {i}: {e:?}"))?;
-        block[40..72].copy_from_slice(&hash);
-        if block[8..72] != before[..] {
-            out.rewritten += 1;
-        }
-        prev = hash;
     }
     Ok(out)
 }
