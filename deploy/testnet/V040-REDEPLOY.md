@@ -37,7 +37,7 @@ The bridge's v0.4.0 programs and tools (all built from this tree; ids as RISC Ze
 | rule (A) checkpoint (recorded, unused under rule (B)) | `checkpoint_lez040.bin` | `0xfb78cb9317aa041ca732dc5c5c56073d80539bcac1f193cd0bfe05cfd3bc8b53` | same |
 | segment (verified inside both) | `segment_lez040.bin` | `0xaced869adae255d5595f0f6c4ae20fdb30d2aa9a69a9ca3250bba0df3aa9557d` | same |
 | release (unchanged: it reads the burn tree, not LEZ blocks) | `release.bin` (`release_31`) | `0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd` | `docs/image-ids.md` |
-| attestor, input builder | `ferrata_attestor`, `realblocks-crown`: in `checkpoint/`, `cargo build --release --locked --features lez-0-4-0 -p ferrata-attestor` and `... -p realblocks --bin realblocks-crown` (`ferrata_attestor layout` and `realblocks-crown --layout` print `v0.4.0`) | - | `checkpoint/attestor/tests/lez_0_4_0*.rs`, `checkpoint/realblocks/tests/zone_bridge_v040.rs` |
+| attestor, input builder | `ferrata_attestor`: in `checkpoint/`, `cargo build --release --locked --features lez-0-4-0 -p ferrata-attestor`; `realblocks-crown`: the chain build `ferrata-bridge-checkpoint` needs (`--parent-state`), `FERRATA_LEZ_TAG=v0.4.0 deploy/testnet/checkpoint-chain/build.sh SRC` (the patch applies to this tree; the build with `lez-0-4-0` and its `tests/chained.rs` pass on the build box) (`ferrata_attestor layout` and `realblocks-crown --layout` print `v0.4.0`) | - | `checkpoint/attestor/tests/lez_0_4_0*.rs`, `checkpoint/realblocks/tests/zone_bridge_v040.rs` |
 | vault parameters | `vault/script/params/sepolia-v040.template.json` (rule (B) `checkpoint_b_lez040`, `release_31`; `deploy_core.py` refuses a v0.4.0 id beside an rc id) | - | `scripts/test_deploy_sepolia.py` |
 
 An attestor of the release candidates' layout parses no v0.4.0 block (`NotStrictlyOrdered { what: "actors" }`, LEZ PR 1144) and signs nothing: that is how the first v0.4.0 bridge run stopped. `install-bridge.sh` and `zone-bridge.sh` refuse such a build before they start.
@@ -218,7 +218,8 @@ MODAL_PROFILE=OWNER_PROFILE modal run vault/script/deploy_sepolia.py --params P.
 ```
 
 `/opt/ferrata/bridge-v040-pins.sha256` holds the sha256 each file must have, written on the build workstation from the builds you reviewed (not computed on the host from the staged copies, which would make the installer's check vacuous): `ferrata-relayer`, `monitor`,
-`crown-driver`, `realblocks-crown`, `ferrata_attestor` (the last two built with `lez-0-4-0`), `release.bin` (sha256
+`crown-driver`, `realblocks-crown`, `ferrata_attestor` (the last two built with `lez-0-4-0`, `realblocks-crown` by
+`checkpoint-chain/build.sh` as §1 says), `release.bin` (sha256
 `d0fdcac9…`) and `checkpoint_b_lez040.bin` (sha256 `c6ce9c21ff3175dc5a90e17c207c58fa1de5599c6d65eee10b80da386e8dea9c`).
 The vault's parameters file follows `vault/script/params/sepolia-v040.template.json` (its rule (B) and release ids are
 the ones above); `deploy_core.py` refuses a v0.4.0 id beside a release candidate's. The vault step with these programs

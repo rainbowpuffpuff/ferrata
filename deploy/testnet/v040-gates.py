@@ -343,6 +343,12 @@ def gate_bridge_binaries(root, a):
         code, out = run([path, flag]) if os.access(path, os.X_OK) else (None, "absent")
         if code != 0 or out != "v0.4.0":
             problems.append(f"{b} reads LEZ layout '{out if code == 0 else 'none'}', not v0.4.0 (checkpoint/'s feature lez-0-4-0)")
+    crown = os.path.join(a.bridge_bin, "realblocks-crown")   # ferrata-bridge-checkpoint chains checkpoints with it
+    if os.path.isfile(crown):
+        with open(crown, "rb") as f:
+            if b"--parent-state" not in f.read():
+                problems.append("realblocks-crown is not the chain build ferrata-bridge-checkpoint needs (no --parent-state: "
+                                "FERRATA_LEZ_TAG=v0.4.0 deploy/testnet/checkpoint-chain/build.sh)")
     ck = checkpoint_records(root)
     for name, (image, sha) in (("checkpoint_b_lez040", ck.get("checkpoint_b_lez040", (None, None))),
                                ("checkpoint_lez040", ck.get("checkpoint_lez040", (None, None))),
@@ -352,7 +358,7 @@ def gate_bridge_binaries(root, a):
             problems.append(f"no {name}.bin in {a.programs31}")
         elif sha is None or sha256(f) != sha:
             problems.append(f"{name}.bin is not the recorded build (image {str(image)[:10]}…)")
-    return ("FAIL", "; ".join(problems)) if problems else ("PASS", "the attestor and realblocks-crown read v0.4.0; rule (A)/(B) and release are the recorded builds")
+    return ("FAIL", "; ".join(problems)) if problems else ("PASS", "the attestor and realblocks-crown (the chain build) read v0.4.0; rule (A)/(B) and release are the recorded builds")
 
 
 def gate_rule_b(root, a):
