@@ -137,6 +137,52 @@ class ProgramPairsTest(unittest.TestCase):
             core.programs(ids["checkpoint_b_lez040"].upper(), ids["checkpoint_lez040"], release)
 
 
+class ValidatedProgramsTest(unittest.TestCase):
+    """The program triple the tool validates is what Forge is given (no anvil): `validate_programs` keeps it and writes it
+    back; `forge_params` hands it over and refuses parameters changed after it (an independent review's Medium: a later
+    assignment to `self.params` was deployed unchecked while every check held)."""
+
+    def run_for(self, b: str, a: str) -> "core.Run":
+        run = core.Run({"params": {}}, "http://127.0.0.1:0", "0x" + "00" * 20, None, vault_dir=".", logs_root=".",
+                       deployer="0x" + "00" * 20)
+        ids = core.IDS_31
+        run.params = {"checkpointImageIdB": ids[b].upper().replace("0X", "0x"), "checkpointImageIdA": ids[a],
+                      "releaseImageId": ids["release"], "lezConfigId": "0x" + "ab" * 32}
+        return run
+
+    def test_the_validated_triple_is_what_forge_is_given(self):
+        ids = core.IDS_31
+        run = self.run_for("checkpoint_b_lez040", "checkpoint_lez040")
+        triple = run.validate_programs(run.params)
+        self.assertEqual(triple, (ids["checkpoint_b_lez040"], ids["checkpoint_lez040"], ids["release"]))
+        self.assertIn("LEZ v0.4.0", run.layout)
+        forge = run.forge_params()
+        self.assertEqual(tuple(forge[k] for k in run.PROGRAM_KEYS), triple)
+        self.assertEqual(forge["lezConfigId"], "0x" + "ab" * 32, "the other parameters as given")
+
+    def test_a_triple_changed_after_validation_is_refused(self):
+        for key, other in (("checkpointImageIdB", "0x" + "11" * 32), ("checkpointImageIdA", core.IDS_31["checkpoint"]),
+                           ("releaseImageId", "0x" + "22" * 32)):
+            with self.subTest(key=key):
+                run = self.run_for("checkpoint_b_lez040", "checkpoint_lez040")
+                run.validate_programs(run.params)
+                run.params[key] = other  # the review's reproduction: an assignment after the validation
+                with self.assertRaises(core.Stop) as ctx:
+                    run.forge_params()
+                self.assertIn("not the", str(ctx.exception))
+                self.assertIn("nothing is sent", str(ctx.exception))
+
+    def test_the_parameters_file_forge_reads_is_written_from_forge_params(self):
+        source = (VAULT / "script" / "deploy_core.py").read_text()
+        self.assertIn(".params.json\").write_text(json.dumps(self.forge_params()))", source)
+        self.assertNotIn("json.dumps(self.params)", source)
+
+    def test_a_crossed_pair_stops_at_validation(self):
+        run = self.run_for("checkpoint_b_lez040", "checkpoint_0_3_5")
+        with self.assertRaises(core.Stop):
+            run.validate_programs(run.params)
+
+
 class DeployToolTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
