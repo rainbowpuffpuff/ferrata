@@ -12,7 +12,9 @@ endpoints, with the generic User-Agent `curl/8`.
 
 anvil 1.5.1 forked from `https://ethereum-sepolia-rpc.publicnode.com` five blocks behind its head, at block 12,231,782
 (18:43:00Z); the vault's libraries as `vault/lib.lock` pins them (`scripts/vault_libs.py check`). Result: **FORK
-REHEARSAL 31 OK** ([`transcript.txt`](transcript.txt): every step with its gas). The vault deployed by
+REHEARSAL 31 OK** ([`transcript.txt`](transcript.txt): every step with its gas). anvil 1.5.1 executes rules earlier
+than Amsterdam's, which Sepolia runs now (the captured block below has Amsterdam's header fields), so its gas is lower
+than Sepolia's: the runbook budgets with the gas the devnet's reth used under Amsterdam's rules. The vault deployed by
 `script/deploy.sh` as the owner runs it, eight transactions ([`deploy.txt`](deploy.txt),
 [`deployment.json`](deployment.json), [`params.json`](params.json)); the v0.4.0 zone run's two deposits (229,766 and
 175,576 gas); its rule (B) checkpoint submitted with its real `checkpoint_b_lez040` seal (375,245) and final after
@@ -32,11 +34,19 @@ state five hours later.
 file): Sepolia's newest finality update (Gloas layout, attested at slot 11,679,808, signed at 11,679,809 by 474 of 512),
 which finalizes slot 11,679,744 and execution block 12,231,715; that block's header; `eth_getProof` there of an existing
 Sepolia vault's slots 0 and 1 (Ferrata's vault v5 of `e2e/runs/crown-live-1`, whose `depositRoot()` and
-`nextLeafIndex()` the proofs are cross-checked against) and its deposits; and period 1424's update, which carries period
-1425's committee. [`check-capture.txt`](check-capture.txt): the committee's branch under its attested state root, the
-finality branch, the block bound by keccak and its branch, and the aggregate signature of Sepolia's sync committee
-verified by FastAggregateVerify in the standard library (`scripts/verifylib/bls12381.py`: **CAPTURE OK**). Packed in one
-tar so that the `.ssz` files stay out of the light-client corpora this tree's tests walk.
+`nextLeafIndex()` the proofs' values were checked against with `eth_call` when fetched) and its deposits; and period
+1424's update, which names period 1425's committee. [`check-capture.txt`](check-capture.txt) shows these checks:
+- the committee's branch and the period update's finality branch under its attested state root;
+- the finality update's finality branch, the block bound by keccak and its branch;
+- the finalized root and the block hash as a second provider serves them;
+- at least two thirds of the committee signing, and its aggregate signature verified by FastAggregateVerify in the
+  standard library (`scripts/verifylib/bls12381.py`).
+
+Result: **CAPTURE OK**. Not shown: that this committee is Sepolia's from a trusted checkpoint on. The period update's
+own signature is not checked here; the instance on LEZ chains it from its Init. Nor are the vault's proofs and
+deposits re-verified here.
+
+The capture is packed in one tar so that the `.ssz` files stay out of the light-client corpora this tree's tests walk.
 
 ## 3. Prices
 

@@ -426,8 +426,8 @@ def lez_applied(ctx, run: str, exp, config: bytes, cp: bytes, boot_raw: bytes, u
         if n <= tip:
             exp(blocks[n - 1]["header"]["hash"].hex() == h, f"LEZ: block {n}'s hash is not checkpoint/blocks.tsv's")
     tip_a = int(a["tip"]["id"])
-    exp(0 < tip_a <= len(blocks) and "0x" + blocks[tip_a - 1]["header"]["hash"].hex() == a["tip"]["hash"],
-        f"LEZ: session A's tip {tip_a} is not the export's block")
+    exp(first <= tip_a <= tip and "0x" + blocks[tip_a - 1]["header"]["hash"].hex() == a["tip"]["hash"],
+        f"LEZ: session A's tip {tip_a} is not the export's block between the Init's {first} and the proven tip {tip}")
     # the instructions in order: the Init and its adoption; per update its Open, Miller, the next committee's adoption
     # (a period update), its Finish
     want = [0] + [3] * parts

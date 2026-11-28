@@ -177,6 +177,49 @@ class Record(unittest.TestCase):
     def test_record_passes(self):
         lines = m.zone_v040_realcl(self.ctx)
         self.assertTrue(any("slots verify under that header's state root" in x for x in lines))
+        # roundtrip's ancestry limit is reworded for this record (lez_applied rebuilds the chain): no line says otherwise
+        self.assertFalse(any("not independently rebuilt" in x for x in lines))
+
+    def with_blocks(self, edit):
+        """the check over the export's decoded blocks as `edit` changes them (after decoding: their hash_ok stays)."""
+        real = m.export_blocks
+
+        def edited(ctx, run):
+            blocks = real(ctx, run)
+            edit(blocks)
+            return blocks
+        m.export_blocks = edited
+        self.addCleanup(setattr, m, "export_blocks", real)
+
+    def test_an_export_chained_to_another_tip_is_refused(self):
+        # the second reviewer's scenario D: the export's block 214 names another hash than the journal's tip
+        def edit(blocks):
+            blocks[213]["header"]["hash"] = bytes(32)
+        self.with_blocks(edit)
+        self.fails("LEZ: the export's block 214 is not the proven tip (journal word 14)")
+
+    def test_adoption_parts_out_of_order_are_refused(self):
+        # the Init's two adoption parts swapped (blocks 62 and 64): each must name its index in order
+        def edit(blocks):
+            a, b = blocks[61]["transactions"][0]["root"], blocks[63]["transactions"][0]["root"]
+            a["message"], b["message"] = b["message"], a["message"]
+        self.with_blocks(edit)
+        self.fails("LEZ: the adoption part at block 62 is not part 0")
+
+    def test_a_period_update_signed_at_its_attested_slot_is_refused(self):
+        # update_0 signed at slot 128, its attested slot (the same fork, so the same signing root: BLS still holds)
+        import hashlib
+        p = self.tmp / m.RUN / "eth/lc/update_0.ssz"
+        b = bytearray(p.read_bytes())
+        b[m.ELECTRA_UPDATE_FIXED - 8:m.ELECTRA_UPDATE_FIXED] = (128).to_bytes(8, "little")
+        p.write_bytes(bytes(b))
+
+        def rehash(rows):
+            for r in rows:
+                if r.get("file") == "update_0.ssz":
+                    r["split"]["sha256"] = hashlib.sha256(bytes(b)).hexdigest()
+        self.edit_json("eth/lc/SOURCE.json", rehash)
+        self.fails("update_0: signed at or before its attested slot")
 
     def test_deeper_account_proof_node(self):
         rel = "lez/inputs/capture-1"
