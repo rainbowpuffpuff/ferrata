@@ -82,6 +82,43 @@ class Anvil:
         self.p.wait()
 
 
+class ProgramPairsTest(unittest.TestCase):
+    """deploy_core.programs alone (no anvil): of the nine rule (B) x rule (A) combinations of RISC Zero 3.1's checkpoint
+    programs, the three of one block layout pass, naming it; the six crossed ones stop before anything is sent."""
+
+    B = ("checkpoint_b", "checkpoint_b_0_3_5", "checkpoint_b_lez040")
+    A = ("checkpoint", "checkpoint_0_3_5", "checkpoint_lez040")
+    LAYOUTS = ("LEZ v0.4.0-rc1", "LEZ v0.4.0-rc3", "LEZ v0.4.0 (")
+
+    def test_each_rule_b_program_takes_only_its_own_rule_a_program(self):
+        ids, release = core.IDS_31, core.IDS_31["release"]
+        for i, b in enumerate(self.B):
+            for j, a in enumerate(self.A):
+                with self.subTest(b=b, a=a):
+                    if i == j:
+                        self.assertIn(self.LAYOUTS[i], core.programs(ids[b], ids[a], release))
+                    else:
+                        with self.assertRaises(core.Stop) as ctx:
+                            core.programs(ids[b], ids[a], release)
+                        self.assertIn("are two block layouts' programs", str(ctx.exception))
+                        self.assertIn(ids[self.A[i]], str(ctx.exception), "the message names the right rule (A) program")
+
+    def test_unknown_programs_and_release_stop(self):
+        ids, release = core.IDS_31, core.IDS_31["release"]
+        with self.assertRaises(core.Stop) as ctx:
+            core.programs(OLD_CHECKPOINT_B_0_3_5, ids["checkpoint_0_3_5"], release)
+        self.assertIn("is not a RISC Zero 3.1 checkpoint_b", str(ctx.exception))
+        with self.assertRaises(core.Stop) as ctx:
+            core.programs(ids["checkpoint_b_lez040"], "0x" + "11" * 32, release)
+        self.assertIn("is not a RISC Zero 3.1 checkpoint program", str(ctx.exception))
+        with self.assertRaises(core.Stop) as ctx:
+            core.programs(ids["checkpoint_b_lez040"], ids["checkpoint_lez040"], OLD_RELEASE)
+        self.assertIn("is not the RISC Zero 3.1 release program", str(ctx.exception))
+        # Upper-case hex is the caller's to lower (Run.check does); programs() compares exactly.
+        with self.assertRaises(core.Stop):
+            core.programs(ids["checkpoint_b_lez040"].upper(), ids["checkpoint_lez040"], release)
+
+
 class DeployToolTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -170,6 +207,13 @@ class DeployToolTest(unittest.TestCase):
             ({"delta": 3599}, "below rule (B)'s design wait"),
             ({"params": p(checkpointImageIdB=OLD_CHECKPOINT_B_0_3_5)}, "is not a RISC Zero 3.1 checkpoint_b"),
             ({"params": p(releaseImageId=OLD_RELEASE)}, "is not the RISC Zero 3.1 release program"),
+            # LEZ v0.4.0's pair (checkpoint/results/lez-0-4-0/) only together: its rule (B) program beside rc3's rule (A)
+            # one, and the reverse.
+            ({"params": p(checkpointImageIdB=core.IDS_31["checkpoint_b_lez040"])}, "LEZ v0.4.0's programs go together"),
+            ({"params": p(checkpointImageIdA=core.IDS_31["checkpoint_lez040"])}, "LEZ v0.4.0's programs go together"),
+            # The release candidates' pairs crossed: rc1's rule (B) program beside rc3's rule (A) one, and the reverse.
+            ({"params": p(checkpointImageIdB=core.IDS_31["checkpoint_b"])}, "are two block layouts' programs"),
+            ({"params": p(checkpointImageIdA=core.IDS_31["checkpoint"])}, "are two block layouts' programs"),
             ({"params": p(lezConfigId="0x" + "00" * 32)}, "lezConfigId must be the LEZ side's"),
             ({"params": p(nMin=0, tMin=0)}, "need 1 <= tMin <= nMin"),
             ({"params": p(nMin=1, tMin=2)}, "need 1 <= tMin <= nMin"),
@@ -302,6 +346,22 @@ class DeployToolTest(unittest.TestCase):
         self.assertIn("--dry: 9 of 9 checks hold", text)  # capped, our own verifier 3.1.0
         self.assertIn(f"groth16Verifier  {sh('cast', 'compute-address', frm, '--nonce', str(self.nonce(frm))).split()[-1]}",
                       text)
+
+    # ---- LEZ v0.4.0's programs: vault/script/params/sepolia-v040.template.json's ids deploy (--dry) and read back -----
+    def test_07_lez040_programs(self):
+        frm = self.keys["main"][0]
+        n0, vault = self.nonce(frm), self.predicted(frm)
+        t = json.loads((VAULT / "script" / "params" / "sepolia-v040.template.json").read_text())
+        self.assertEqual((t["checkpointImageIdB"], t["checkpointImageIdA"], t["releaseImageId"]),
+                         (core.IDS_31["checkpoint_b_lez040"], core.IDS_31["checkpoint_lez040"], core.IDS_31["release"]))
+        rc3 = json.loads((VAULT / "script" / "params" / "sepolia-31.template.json").read_text())
+        self.assertEqual(rc3["checkpointImageIdB"], core.IDS_31["checkpoint_b_0_3_5"], "rc3's template unchanged")
+        ids = {k: t[k] for k in ("checkpointImageIdA", "checkpointImageIdB", "releaseImageId")}
+        out = self.run_tool("main", True, "fork-test-v040", params={**params_for(vault), **ids})
+        text = "\n".join(out)
+        self.assertIn(f"checkpoint_b {ids['checkpointImageIdB']} (LEZ v0.4.0 (Logos Blockchain 0.4.0-rc.2))", text)
+        self.assertIn("--dry: 9 of 9 checks hold", text)  # among them: the vault's checkpointImageId is v0.4.0's
+        self.assertEqual(self.nonce(frm), n0)
 
 
 if __name__ == "__main__":

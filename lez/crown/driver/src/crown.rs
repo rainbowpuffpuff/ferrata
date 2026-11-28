@@ -1646,7 +1646,8 @@ fn note_json(i: u64, kind: &str, cid: &Root, vault: &[u8; 20], note: &Note, s_ou
 /// notes, and LEZ's wallet pays a private transaction whose public part can fail from the note alone (that keeps its
 /// fee fallback payable): the bridge's private claim refuses to build ("Fee payer ... holds 0"). So the session first
 /// receives the account's pending native credits into its note, one transaction each (a receipt pays its fee out of
-/// what it credits), each settled before the next. With fake receipts the sequencer drops them, and nothing changes.
+/// what it credits), each settled before the next. A fake receipt (`--private fake`) is applied only by a sequencer in
+/// LEZ's development mode (`RISC0_DEV_MODE=1` in the sequencer); any other refuses it, and the session stops here.
 #[cfg(feature = "lez-040")]
 async fn receive_native_credits(
     live: &mut Live,
@@ -1682,14 +1683,20 @@ async fn receive_native_credits(
                 note: "LEZ v0.4.0: a genesis credit received into the note before the session's transactions".into(),
             })
             .await?;
-        if fake {
-            println!(
-                "[crown-b] {step}: dev mode: the sequencer drops a fake receipt, so the note stays unfunded and the session's \
-                 private transactions on v0.4.0 cannot pay their fee from it"
-            );
-            return Ok(());
-        }
-        ensure!(outcome.applied(), "{step}: {} {} {}", outcome.row.status, outcome.row.exit, outcome.row.note);
+        ensure!(
+            outcome.applied(),
+            "{step}: {} {} {}{}",
+            outcome.row.status,
+            outcome.row.exit,
+            outcome.row.note,
+            if fake {
+                "; a fake receipt (--private fake) is taken only by a sequencer in LEZ's development mode (RISC0_DEV_MODE=1 \
+                 in the sequencer), and without the credit in its note the session's private transactions on v0.4.0 cannot \
+                 pay their fee"
+            } else {
+                ""
+            }
+        );
         live.sync().await?;
         let height = live.follower.height();
         wallet.sync_to_block(height).await?;

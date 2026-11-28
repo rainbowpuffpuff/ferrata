@@ -1,0 +1,16 @@
+r0vm: risc0-r0vm 3.1.0
+image-ids exit 0 0 s 10:24:35
+exec exit 0 1 s 10:24:36
+exec-checkpoint_b_0_3_5 exit 1 0 s 10:24:36
+checkpoint_b_0_3_5 refused the v0.4.0 input, as expected: checkpoint refused: Core(BadLength { what: 
+exec-checkpoint_b exit 1 0 s 10:24:36
+checkpoint_b refused the v0.4.0 input, as expected: checkpoint refused: BadLength { what: 
+prove exit 0 596 s (prove.json: wall_s 596.0, 7 segments, 6,298,420 user cycles, succinct receipt 224,314 B, verifies, journal = native)
+verify exit 0 (verify.log)
+p254 exit 0 29 s (p254.json)
+STAGE prove DONE (these three lines rebuilt from the logs beside them: the job's own lines were lost when a second build-box call synced this directory while the proof ran)
+(Groth16 step on Modal between the stages: e2e/crown/wrap.py, RISC Zero's prover image v2026-10-20.1, exit 0, 16 s)
+groth16 exit 0 0 s 10:36:03
+verify-groth16 exit 0 0 s 10:36:03
+the Groth16 receipt does not verify under checkpoint_b_0_3_5's id, as expected
+STAGE groth16 DONE 10:36:03

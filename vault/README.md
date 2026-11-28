@@ -40,16 +40,31 @@ Status: prototype evidence for a grant proposal. **Not audited.** This v5 vault 
 run, which made the whole round trip through it on 12 November 2026 ([`../e2e/runs/crown-live-3/`](../e2e/runs/crown-live-3/README.md)),
 and at `0xfE3199fa2634413CbAC317371076Cae3EB2d9E54` (the first run's programs), through which it made the round trip on
 11 November 2026 ([`../e2e/runs/crown-live-1/`](../e2e/runs/crown-live-1/README.md)); the v3 vault of the end-to-end
-fixture is on Sepolia with one deposit (`../lez/live/inbound/README.md`, "On Sepolia"). In the vault's own tests outside `test/real/` proofs are mocked: the base verifier accepts exactly the (image id, journal digest) pairs a test registers (the 98 cases of `test/real/` use real proofs; 47 of them are skipped, below).
+fixture is on Sepolia with one deposit (`../lez/live/inbound/README.md`, "On Sepolia"). In the vault's own tests outside `test/real/` proofs are mocked: the base verifier accepts exactly the (image id, journal digest) pairs a test registers (the 138 cases of `test/real/` use real proofs; 47 of them are skipped, below).
 It sits behind RISC Zero's unmodified `RiscZeroVerifierEmergencyStop`, as a deployment's would. `test/real/` runs
 with no mock on the Ethereum side: RISC Zero's real Groth16 verifier **3.1.0** behind the same stop and real proofs
 made under RISC Zero 3.1 (since the move to 3.1, [`test/real/README.md`](test/real/README.md)): rule (B) checkpoints of
-real LEZ zones and the releases of their burns, end to end. **47 of its 98 cases are skipped** (11 suites, each skipped
+real LEZ zones and the releases of their burns, end to end. **47 of its 138 cases are skipped** (11 suites, each skipped
 in `setUp` with its reason): their fixtures are records of earlier programs proven under RISC Zero 3.0.5, which this
 tree's guests cannot prove again (an input not recorded, or recorded for an earlier program); among them **every rule
 (A) case** (the return leg, `ReturnLeg.t.sol`) and `RuleBReal.t.sol`. Rule (A) has no real-proof test under 3.1; its
 vault logic is covered with the mock verifier. The commitment and nullifier derivations, the LEZ programs and the zkVM
 guests are out of this directory's scope.
+
+**On LEZ v0.4.0** (LEZ's release of 27 November 2026; the deployed test network and the repository's default selection
+stay on its release candidates): a vault for a v0.4.0 zone is this contract, unchanged, deployed with the checkpoint
+programs for v0.4.0's block layout ([`../checkpoint/results/lez-0-4-0/README.md`](../checkpoint/results/lez-0-4-0/README.md):
+`checkpoint_b_lez040` under rule (B), `checkpoint_lez040` recorded beside it) and the unchanged release program
+(`release_31`). Its parameters are [`script/params/sepolia-v040.template.json`](script/params/sepolia-v040.template.json),
+filled as the release candidates' template says; `script/deploy_core.py` takes both v0.4.0 programs or neither
+(`python3 -I ../scripts/test_deploy_sepolia.py`). No such vault is deployed anywhere. `test/real/ZoneV040.t.sol` (14
+cases) holds a real `checkpoint_b_lez040` Groth16 seal over the real blocks of a four-key v0.4.0 zone (three stand-in
+attestors certified by stand-in channel keys) against RISC Zero's verifier 3.1.0: accepted, final after the wait, every
+journal word bound, the deploy template's ids its own, refused by vaults that pin a release candidate's program, other floors or three keys, and a vault
+pinning v0.4.0's program refuses the rc3 zone's real proof ([`results/lez-0-4-0/`](results/lez-0-4-0/README.md)). Its
+gas is the release candidates': 372,457 for `submitCandidate` (rc3's zone: 372,505) and 198,449 for
+`finalizeAttested` with no burn (`forge test --isolate --match-contract ZoneV040Gas -vv`). Not yet shown on v0.4.0
+with a real seal: a release (it needs a v0.4.0 zone's burns under a checkpoint, the round trip's fixture).
 
 ## Running it
 
@@ -68,6 +83,9 @@ forge test --isolate --match-contract GasScenarios -vv   # the numbers in GAS.md
 forge test --match-path 'test/real/*' -vv                # RISC Zero's real verifier 3.1.0 and real RISC Zero 3.1 proofs
 forge test --isolate --match-contract ZoneBridgeRc3Test --match-test test_gas -vv   # rule (B) gas with them
                                                          # (ReturnLegGas, GAS.md's "With the real verifier", is a 3.0.5 record)
+forge test --match-path test/real/ZoneV040.t.sol -vv     # LEZ v0.4.0: a real checkpoint_b_lez040 seal
+bash script/test-privacy-half.sh                         # the privacy suite's Ethereum half refuses to pass without its data
+FERRATA_PRIVACY_DIR=../target/privacy script/privacy-half.sh   # that half as CI runs it (../scripts/privacy/run.sh)
 forge test --gas-report --no-match-path 'test/invariant/*' > gas-report.txt
 forge coverage --report summary
 forge fmt --check
@@ -93,7 +111,7 @@ runtime is 24,567 bytes, 9 below the EIP-170 limit (`forge build --sizes`, solc 
 the tree before ADR 0048's accrual, 24,554 with it, and 24,617 with the internal review's S-1 re-check before that check
 and the one before a deposit became one function), with the library (14,666 bytes) holding the cold admin code; further features need more of it moved to the library. `forge build
 --sizes` prints these and exits 1 with "some contracts exceed the runtime size limit": the one over it is
-`VaultHandler` (38,215 bytes), the invariant campaign's test-only handler, which is never deployed (forge does not
+`VaultHandler` (39,720 bytes), the invariant campaign's test-only handler, which is never deployed (forge does not
 apply EIP-170 to tests).
 
 ## How it works
@@ -590,7 +608,10 @@ New in v4:
 - **A payee that can never receive** (a contract without `receive`, a permanently blacklisted address) keeps an
   `owed` balance it cannot collect.
 - **Retired keys stay counted** until a finalised checkpoint carries the rotation; LEZ's `exit_delay` (about 40 min
-  on testnet values) is shorter than `W`.
+  on testnet values) is shorter than `W`. LEZ v0.4.0 has no `exit_delay` (LEZ #1026): a key's full stake leaves once
+  the key's removal is final on Logos Blockchain, `2 × finality_depth − 1` node blocks after it (69 with the local
+  `finality_depth` of 35, `../e2e/runs/zone-v040-vote-2/`; LEZ's testnet and devnet settings use 180), so how it
+  compares with `W` depends on the node's block rate.
 - **Escrow backing tokens that are never burned before the checkpoint program can no longer follow LEZ stays in the
   vault.** No party can move it.
 - **Issuer risk is inherited.** A token can blacklist the vault or switch on transfer fees (USDT has such a switch).
