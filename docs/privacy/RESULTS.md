@@ -132,7 +132,7 @@ private claim and burn is byte for byte the same. **In LEZ's wallet shape** (`FE
 actions with dummies, notes padded, the fee refunded to the payer's alias under a recovery binding, the dummies' and
 the recovery note's randomness from the operating system as the wallet draws it; claims 15,435 bytes, burns 14,876), all 29 checks but the published comparison pass: the gate on every
 private default, the adversary at chance on both legs, nothing hidden found, recovery complete. The release candidates'
-tables reproduce unchanged in every run. After the suite, CI's job `lez-040-privacy` runs
+tables reproduce unchanged in every run. After the suite, the integrated `ci.yml`'s job `lez-040-privacy` runs
 `FERRATA_PRIVACY_DIR=target/privacy python3 -I scripts/privacy/test_lez040_layout.py`, which decodes every byte of the
 run's private transactions ([`../../scripts/privacy/lez040_layout.py`](../../scripts/privacy/lez040_layout.py)) and
 fails if a varying byte lies outside a named field, or if a value the gate cuts as a nullifier or fresh randomness occurs in two transactions (a
