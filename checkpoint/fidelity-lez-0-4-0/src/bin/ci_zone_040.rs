@@ -85,13 +85,11 @@ fn cmd_checkpoint(opts: &BTreeMap<String, String>) -> Result<()> {
     let stale = stale_blocks(&blocks[..=t_index])?;
     if !stale.is_empty() {
         bail!(
-            "{} block(s) do not carry the hash of their own content (ids {:?}{}): not the sequencer's chain as it \
+            "{} block(s) do not carry the hash of their own content (ids {stale:?}): not the sequencer's chain as it \
              hashed it. A driver's published log (crown-driver export's blocks.borsh) has every program-loader \
              WriteSegment's bytecode removed (segments.tsv lists them); give the unabridged log of the driver's run \
              directory (<--run-dir>/blocks.borsh)",
-            stale.len(),
-            &stale[..stale.len().min(8)],
-            if stale.len() > 8 { ", ..." } else { "" }
+            stale.len()
         );
     }
     let cp = checkpoint(&config, &parent, &blocks[..=t_index], t_index)?;
