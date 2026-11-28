@@ -111,7 +111,7 @@ class ProcPath:
 
 GENERIC = [  # (what, pattern, text only)
     # /home/<name> with or without a slash after it (HOME=/home/<name> is a path too); not inside a longer path segment.
-    ("a home directory", re.compile(PATH_START + rb"(?:/home|/Users)/[^/\s\"'`:;,)\\]+|" + PATH_START + rb"/root(?![\w.-])"),
+    ("a home directory", re.compile(PATH_START + rb"(?:/home|/Users)/(?:\\u[0-9a-fA-F]{4}|[^/\s\"'`:;,)\\])+|" + PATH_START + rb"/root(?![\w.-])"),
      False),
     ("an agent folder", re.compile(rb"spike/tmp/|ferrata-wt-|\.claude/"), False),
     # /proc/<pid> and /proc/<pid>/... (a browser's TMPDIR through /proc/PID/fd/N, say), however spelt (ProcPath);
