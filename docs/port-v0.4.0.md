@@ -1,13 +1,17 @@
 # Porting Ferrata from LEZ v0.4.0-rc3 to LEZ v0.4.0
 
-**Status of 28 November 2026, 13:20Z. The port is in progress: nothing on this page claims that Ferrata works on
+**Status of 28 November 2026, 15:00Z. The port is in progress: nothing on this page claims that Ferrata works on
 v0.4.0 beyond what the Status column shows, and every status other than "not started" names its evidence.**
 Of the 23 rows, 2 are tested on v0.4.0 (C12, S3), 9 are recorded runs (C1, C3, C7, C8, C9, C13, C19, S1, S2), C20
 is not ported and 11 are building. No dedicated v0.4.0 job (`lez-040`, `lez-040-privacy`, `lez-040-guests`, `sequencer-zone-v040`, `sequencer-attest-v040`) gates yet: each keeps `continue-on-error` until a run of it passes as
 written on the tree that carries it. GitHub ran the v0.4.0 jobs for the first time on the published port commit
 ([`port-v0.4.0/ci-6a539b7f/`](port-v0.4.0/ci-6a539b7f/README.md)): the harness's five shards and the guests passed,
-the privacy suite's shard did not: on v0.4.0 its differential gate tells two users' private claims, and two
-private burns, apart (the core piece's to fix; until then nothing here claims Privacy #4 on v0.4.0).
+the privacy suite's shard did not, at byte 5 of the private claims and burns. That was the gate's own parser, not a
+link between users: v0.4.0's actor entries carry an authority byte (65 bytes, the release candidates' 64), and cutting
+a fresh actor's 64 bytes left that byte, `None` in all 40 transactions, at a position its public, fresh id gives
+([`privacy/RESULTS.md`](privacy/RESULTS.md), [`privacy/v0.4.0-review.md`](privacy/v0.4.0-review.md)). With the
+collector and gate fixed, the shard passes 33 of 33 on the build box as `ci.yml` runs it (EVIDENCE 311); GitHub has
+not run it since.
 
 The port was developed on unpublished branches and published as one commit, `6a539b7f` ("LEZ v0.4.0 port"), on
 `fb27c1e2`. Commit ids on this page and in the port's records name commits of that development history (where a

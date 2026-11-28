@@ -579,7 +579,12 @@ built, and the test or recorded run that shows the mitigation.
 
 ## 5. The proof system
 
-- **RISC Zero zkVM 3.0.5, Groth16 via risc0-ethereum v3.0.0.** The vault pins RISC Zero's base Groth16
+- **RISC Zero zkVM, Groth16 via risc0-ethereum.** On the release candidates' path (the public test network today)
+  the guests are RISC Zero 3.0.5 builds with RISC Zero 3.0's Groth16 seals (verified by risc0-ethereum v3.0.0's
+  verifier, [`bridge/RESULTS.md`](../bridge/RESULTS.md)); on LEZ v0.4.0's path (the port,
+  [`port-v0.4.0.md`](port-v0.4.0.md)) they are 3.1.0 builds with RISC Zero 3.1's seals (verified by risc0-ethereum
+  v3.1.0's verifier, which the vault's libraries pin, `vault/lib.lock`); EVIDENCE row 273 verifies seals of both
+  here. Either way the vault pins RISC Zero's base Groth16
   verifier behind its unmodified emergency-stop wrapper, never the router, whose admin can add verifiers
   ([`bridge.md`](design/bridge.md) §15, §18; [`vault/GAS.md`](../vault/GAS.md)). Upstream BLS (`blst`, NCC
   Group audit 2021) and RISC Zero's own components are reused, not reimplemented (R.8;
@@ -806,7 +811,9 @@ refunded to ([`privacy/generated/fields.md`](privacy/generated/fields.md)).
   except watchers and the multisigs is permissionless; freezes lapse; claims never expire. User escape:
   submit directly; pick another relayer per operation; refunds after retirement (which anyone can
   trigger 30 days plus one candidate wait after the last checkpoint progress) and a sunset checkpoint.
-- **Open.** Risk: no module catalog is published yet, and an operator builds from source. Mitigation: the whole
+- **Open.** Risk: the module catalog is the project's own ([ADR 0035](decisions/0035-own-module-catalog-index-on-main.md);
+  published and installed from, EVIDENCE rows 253, 254, 261 and 263), so an operator trusts its publisher's signatures
+  or builds from source. Mitigation: the whole
   stack is in this repository, every daemon also as a Logos module ([`modules/`](../modules/README.md)), guest image
   ids reproduce at any path (§5), the deployment is scripted and rehearsed. User escape: run your own updater,
   importer, prover, relayer and wrapper from the repository.
