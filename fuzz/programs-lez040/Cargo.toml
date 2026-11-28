@@ -9,6 +9,10 @@ description = "fuzz/programs' bridge_handle on LEZ v0.4.0: the bridge program's 
 [package.metadata]
 cargo-fuzz = true
 
+# The one LEZ selection it builds on (below): scripts/deny_all.py skips it on any other; CI's deps job checks it on this.
+[package.metadata.ferrata]
+lez-select = "v0.4.0"
+
 # Build only after `lez/scripts/lez-select.sh v0.4.0`: the wire crates below point at LEZ v0.4.0 then (as committed,
 # at v0.4.0-rc1, and one graph cannot hold both). run.sh does it and selects v0.4.0-rc1 again afterwards.
 [dependencies]
