@@ -237,16 +237,30 @@ class Gates(Temporary):
                 _, g = self.gates(t2)
                 self.assertEqual(g["rule-b-accepted"][0], "FAIL")
                 self.assertIn(said, g["rule-b-accepted"][1])
-        rec = t / "e2e/runs/ci-sequencer-attest-v040/records"
-        rec.mkdir(parents=True)
-        head = "phase\tstep\ttx_hash\tblock\tposition\tstatus"
-        row = "fresh-private\tfresh private attestation (consumer AttestPrivately), real proof\tab\t692\t0\t{}"
-        (rec / "run.tsv").write_text(head + "\n" + row.format("dropped") + "\n")
+
+    def test_private_attest_is_ci_s_check_stage(self):
+        # the gate runs scripts/ci/sequencer-attest.sh's check stage on a copy of the record: the real record passes;
+        # a bare AttestPrivately row (R4's review) and the record with AttestPrivately refused do not
+        t = self.tree()
+        for rel in ("scripts/ci/sequencer-attest.sh", "scripts/ci/sequencer-records.sh"):
+            (t / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(ROOT / rel, t / rel)
+        rec = t / "e2e/runs/ci-sequencer-attest-v040"
+        shutil.copytree(ROOT / "e2e/runs/ci-sequencer-attest-v040", rec)
+        _, g = self.gates(t)
+        self.assertEqual(g["private-attest"][0], "PASS", g["private-attest"])
+        run = rec / "records/run.tsv"
+        rows = run.read_text().splitlines()
+        refused = ["\t".join(c if i != 5 else "refused" for i, c in enumerate(r.split("\t")))
+                   if "consumer AttestPrivately" in r else r for r in rows]
+        run.write_text("\n".join(refused) + "\n")
         _, g = self.gates(t)
         self.assertEqual(g["private-attest"][0], "FAIL")
-        (rec / "run.tsv").write_text(head + "\n" + row.format("applied") + "\n")
+        self.assertIn("refuses the v0.4.0 attest record", g["private-attest"][1])
+        run.write_text(rows[0] + "\n" + "\t".join(["fresh-private", "fresh private attestation (consumer AttestPrivately), real proof",
+                                                    "ab", "692", "0", "applied"] + ["-"] * 15) + "\n")
         _, g = self.gates(t)
-        self.assertEqual(g["private-attest"], ("PASS", "AttestPrivately applied in block 692 (a real proof, verified by the sequencer)"))
+        self.assertEqual(g["private-attest"][0], "FAIL")
 
     def test_staged_artifacts(self):
         t = self.tree()
@@ -280,7 +294,8 @@ class Gates(Temporary):
                            "--programs31", str(p31), "--web", str(web))
         self.assertEqual(rc, 1)
         self.assertIn("ferrata_lez.bin: sha256 is not the v0.4.0 record's", g["programs"][1])
-        self.assertEqual(g["host-binaries"], ("FAIL", "no executable seqnet-fund"))
+        self.assertIn("no executable seqnet-fund", g["host-binaries"][1])
+        self.assertIn("ferrata-day1 is not an ELF executable", g["host-binaries"][1])   # empty scripts are not builds
         self.assertIn("realblocks-crown reads LEZ layout 'v0.4.0-rc1'", g["bridge-binaries"][1])
         self.assertIn("no checkpoint_b_lez040.bin", g["bridge-binaries"][1])
         self.assertEqual(g["web"][0], "PASS", g["web"])
@@ -291,6 +306,17 @@ class Gates(Temporary):
         (art / "ferrata").write_text("#!/bin/sh\necho '{\"result\": {\"public\": [{\"initialKey\": null}]}}'\n")
         _, g = self.gates(t, "--art", str(art))
         self.assertIn("not a v0.4.0 build", g["host-binaries"][1])
+        # ELF files that no committed build record names, or whose sha256 is not the recorded one
+        for name in ("ferrata-day1", "ferrata-updater"):
+            (art / name).write_bytes(b"\x7fELF" + name.encode())
+        record = t / "lez/results/v0.4.0/host-binaries.sha256"
+        record.write_text(hashlib.sha256(b"\x7fELFanother build").hexdigest() + "  ferrata-updater\n")
+        _, g = self.gates(t, "--art", str(art))
+        self.assertIn("no committed build record names ferrata-day1", g["host-binaries"][1])
+        self.assertIn("ferrata-updater is not a recorded v0.4.0 build", g["host-binaries"][1])
+        record.write_text(hashlib.sha256(b"\x7fELFferrata-updater").hexdigest() + "  ./tools/ferrata-updater\n")
+        _, g = self.gates(t, "--art", str(art))
+        self.assertNotIn("ferrata-updater", g["host-binaries"][1])
         self.assertTrue(rec)  # the record exists for the comparison above
 
 

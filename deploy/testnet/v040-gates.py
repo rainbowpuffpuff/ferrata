@@ -33,6 +33,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import pathlib
@@ -202,10 +203,42 @@ def programs_dir_bridge(root, a, tag):
     return None
 
 
+# Committed records of the v0.4.0 host binaries' builds (sha256sum format, by file name): each staged binary must be one
+# of them. cli/results/v040-box-builds-1 is the clients' (lez-040r-clients); the updater's and the day-one tool's builds
+# have no committed record yet, so those two fail until one is added here.
+HOST_RECORDS = ("cli/results/v040-box-builds-1/SHA256SUMS", "lez/results/v0.4.0/host-binaries.sha256")
+
+
+def host_records(root):
+    """binary name -> set of recorded sha256 (from every HOST_RECORDS file the tree has)."""
+    out = {}
+    for rel in HOST_RECORDS:
+        path = os.path.join(root, rel)
+        if os.path.isfile(path):
+            for line in read(root, rel).splitlines():
+                m = re.fullmatch(r"([0-9a-f]{64}) [ *](\S+)", line.strip())
+                if m:
+                    out.setdefault(os.path.basename(m.group(2)), set()).add(m.group(1))
+    return out
+
+
 def gate_host_binaries(root, a):
     if not a.art:
         return "NOT CHECKED", "give --art DIR (the v0.4.0 host binaries)"
     problems = [f"no executable {b}" for b in HOST_BINARIES if not os.access(os.path.join(a.art, b), os.X_OK)]
+    records = host_records(root)
+    for b in HOST_BINARIES:
+        path = os.path.join(a.art, b)
+        if not os.path.isfile(path):
+            continue
+        with open(path, "rb") as f:
+            if f.read(4) != b"\x7fELF":
+                problems.append(f"{b} is not an ELF executable")
+                continue
+        if b not in records:
+            problems.append(f"no committed build record names {b} ({', '.join(HOST_RECORDS)})")
+        elif sha256(path) not in records[b]:
+            problems.append(f"{b} is not a recorded v0.4.0 build (its sha256 is in no record)")
     ferrata = os.path.join(a.art, "ferrata")
     if os.access(ferrata, os.X_OK):
         seed = os.path.join(a.scratch, "v040-gates-public-test-seed.txt")
@@ -281,21 +314,39 @@ def gate_rule_b(root, a):
                     "both burns released (submit, finalizeAttested, two releases mined)")
 
 
+ATTEST_RUN = "e2e/runs/ci-sequencer-attest-v040"
+
+
 def gate_private_attest(root, a):
-    rel = "e2e/runs/ci-sequencer-attest-v040/records/run.tsv"
+    """CI's own check stage (scripts/ci/sequencer-attest.sh check, LEZ v0.4.0) on a copy of the v0.4.0 run's record, its
+    clock an hour after the record's finalized block (as scripts/ci/test-sequencer-records.sh runs it): every phase as
+    designed, the private attestation's row by name among them."""
+    rec = os.path.join(root, ATTEST_RUN)
     try:
-        rows = [l.split("\t") for l in read(root, rel).splitlines()]
-    except FileNotFoundError:
-        return "FAIL", f"no {rel}"
-    head = rows[0] if rows else []
-    if not {"phase", "step", "status", "block"} <= set(head):
-        return "FAIL", f"{rel}: not the driver's run table"
-    col = {k: head.index(k) for k in ("phase", "step", "status", "block")}
-    for r in rows[1:]:
-        if (len(r) == len(head) and r[col["phase"]] == "fresh-private" and "AttestPrivately" in r[col["step"]]
-                and r[col["status"]] == "applied"):
-            return "PASS", f"AttestPrivately applied in block {r[col['block']]} (a real proof, verified by the sequencer)"
-    return "FAIL", "the live driver's private attestation (fresh-private, AttestPrivately) is not applied in " + rel
+        fin = json.loads(read(rec, "fresh/check.json"))["finalizedTime"]
+    except (FileNotFoundError, ValueError, KeyError):
+        return "FAIL", f"no {ATTEST_RUN}/fresh/check.json"
+    import datetime
+    now = int(datetime.datetime.strptime(fin, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc).timestamp()) + 3600
+    copy = os.path.join(a.scratch, "v040-gates-attest-record")
+    shutil.rmtree(copy, ignore_errors=True)
+    shutil.copytree(rec, copy)
+    env = {k: v for k, v in os.environ.items() if k not in ("GITHUB_ACTIONS", "GITHUB_STEP_SUMMARY")}
+    env.update({"FERRATA_CI_NOW": str(now), "FERRATA_CI_LEZ_TAG": "v0.4.0"})
+    try:
+        p = subprocess.run(["bash", os.path.join(root, "scripts/ci/sequencer-attest.sh"), copy, "check"], env=env,
+                           capture_output=True, text=True, timeout=120)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return "FAIL", f"CI's check stage did not run: {e}"
+    finally:
+        shutil.rmtree(copy, ignore_errors=True)
+    out = p.stdout + p.stderr
+    named = '"fresh private attestation (consumer AttestPrivately), real proof" applied' in out
+    if p.returncode != 0 or not named or "check: every phase as designed" not in out:
+        missing = [l.strip() for l in out.splitlines() if "MISSING" in l][:3]
+        return "FAIL", "CI's check stage refuses the v0.4.0 attest record" + (": " + "; ".join(missing) if missing else "")
+    return "PASS", ("CI's check stage passes the v0.4.0 attest record: every phase as designed, AttestPrivately applied "
+                    "(a real proof, verified by the sequencer)")
 
 
 def gate_gas_drop(root, a):
