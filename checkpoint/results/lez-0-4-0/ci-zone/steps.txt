@@ -1,10 +1,11 @@
-resolve exit 0 2 s 17:30:28
-tests exit 0 118 s 17:32:26
-build exit 0 1 s 17:32:27
-genesis exit 0 0 s 17:32:27
-checkpoint-unlinked-refused exit 0 0 s 17:32:27
-checkpoint-no-burn-refused exit 0 0 s 17:32:27
-checkpoint exit 0 0 s 17:32:27
-e2e-build exit 0 1 s 17:32:28
-guest-exec exit 0 0 s 17:32:28
+resolve exit 0 3 s 18:48:26
+tests exit 0 120 s 18:50:26
+build exit 0 1 s 18:50:27
+genesis exit 0 0 s 18:50:27
+checkpoint-published-log-refused exit 0 0 s 18:50:27
+checkpoint-no-burn-refused exit 0 0 s 18:50:27
+checkpoint exit 0 0 s 18:50:27
+e2e-build exit 0 1 s 18:50:28
+guest-exec exit 0 0 s 18:50:28
 r0vm: risc0-r0vm 3.1.0
+deploy-tool-tests exit 0 87 s 18:51:55
