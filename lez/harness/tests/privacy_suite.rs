@@ -60,7 +60,7 @@ use harness::{
         CHAIN_ID, DENOMINATIONS, ETH,
     },
     compat,
-    private::{Freshness, PrivateAccount},
+    private::{Freshness, PrivateAccount, Shape},
     settle::LeeTransaction,
     TxReport,
 };
@@ -98,6 +98,18 @@ fn proof_mode() -> &'static str {
             "run this test with RISC0_DEV_MODE=1, or with FERRATA_PRIVACY_PROOFS=real for real proofs"
         );
         "dev"
+    }
+}
+
+/// The shape the private claims and burns are built in: [`Shape::Bare`] (the default; deterministic, the published
+/// tables), or with `FERRATA_PRIVACY_SHAPE=wallet` as LEZ's wallet builds every private transaction (dummy actions up to
+/// seven, notes padded, the refund to the payer's alias bound by a recovery note). The dummies, the other actors'
+/// aliases and the recovery note's key then come from the operating system's randomness, as the wallet draws them (the
+/// payer's alias opening and the witness seed still from this test's labels): such a run does not repeat byte for byte.
+fn shape() -> Shape {
+    match std::env::var("FERRATA_PRIVACY_SHAPE") {
+        Err(_) => Shape::Bare,
+        Ok(s) => Shape::parse(&s).unwrap_or_else(|| panic!("FERRATA_PRIVACY_SHAPE: `wallet` or `bare`, not {s:?}")),
     }
 }
 
@@ -465,7 +477,8 @@ fn actor_entries(actors: &DeclaredActors) -> Vec<Vec<u8>> {
     actors
         .iter()
         .map(|(a, authority)| {
-            [&a.account_id.value()[..], &a.program_account_id.value()[..], &borsh::to_vec(authority).unwrap()[..]].concat()
+            [&a.account_id.value()[..], &a.program_account_id.value()[..], &borsh::to_vec(authority).unwrap()[..]]
+                .concat()
         })
         .collect()
 }
@@ -498,6 +511,15 @@ fn private_fields(tx: &PrivacyPreservingTransaction, program: AccountId) -> (Vec
     boundary_fields("boundary", &e.boundary, program, &mut f);
     for (j, a) in e.private_actions.iter().enumerate() {
         action_fields(&format!("private_actions[{j}]"), a, &mut f);
+    }
+    // The wallet's shape binds the payer's alias for its fee refund with a note to the payer (none in the bare shape).
+    for (i, b) in e.recovery_bindings.iter().enumerate() {
+        f.push((format!("recovery_bindings[{i}].address"), b.address.value().to_vec()));
+        f.push((
+            format!("recovery_bindings[{i}].note.ciphertext"),
+            borsh::to_vec(&b.note.ciphertext).unwrap()[4..].to_vec(),
+        ));
+        f.push((format!("recovery_bindings[{i}].note.epk"), borsh::to_vec(&b.note.epk).unwrap()[4..].to_vec()));
     }
     if let Some(fee) = compat::proven_fee_details(e) {
         if let Some(r) = &fee.refund_to {
@@ -663,7 +685,7 @@ fn collect_private(
     let time = w.time;
     let run = w
         .chain
-        .prove_and_settle_private_fresh(
+        .prove_and_settle_private_shaped(
             sender,
             me,
             borsh::to_vec(message).unwrap(),
@@ -673,6 +695,7 @@ fn collect_private(
             time,
             None,
             fresh,
+            shape(),
         )
         .unwrap_or_else(|e| panic!("{id}: {e}"));
     assert!(run.charge.revert.is_none(), "{id}: {:?}", run.charge.revert);
@@ -1053,7 +1076,7 @@ fn privacy_suite_lez_half() {
         label(user.public_dest, "a public destination (plaintext universe)");
         label(holder(user.public_dest), "holder(a public destination) (plaintext universe)");
     }
-    let lez = json!({
+    let mut lez = json!({
         "accounts": labels,
         "bridge_image_id": bridge_image,
         "circuit_image_id": harness::image_id_hex(lee::PRIVACY_PRESERVING_CIRCUIT_ID),
@@ -1064,6 +1087,9 @@ fn privacy_suite_lez_half() {
         "config_id": hx(&cid),
         "records": records.iter().map(Record::json).collect::<Vec<_>>(),
     });
+    if shape() == Shape::Wallet {
+        lez["shape"] = json!("wallet");
+    }
     for (name, v) in [("scenario.json", &scenario), ("truth.json", &truth), ("lez.json", &lez)] {
         fs::write(dir.join(name), serde_json::to_string_pretty(v).unwrap()).unwrap();
     }

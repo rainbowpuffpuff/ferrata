@@ -492,7 +492,7 @@ def main(argv):
             rest.append(arg)
         i += 1
     if len(rest) != 1:
-        print("usage: python3 -I scripts/privacy/check-results.py OUT_DIR [--committed DIR]   "
+        print("usage: python3 -I scripts/privacy/check-results.py OUT_DIR [--committed DIR | --no-published]   "
               "(or: --self-test)", file=sys.stderr)
         return 2
     out_dir = Path(rest[0])
@@ -501,6 +501,10 @@ def main(argv):
             print("check-results.py: --no-published and --committed exclude each other", file=sys.stderr)
             return 2
         res = parse_results(load_files(out_dir)["results.json"])
+        if not isinstance(res, dict) or res.get("shape") != "wallet":
+            print("check-results.py: --no-published is for a run in LEZ's wallet shape (results.json names it); "
+                  "this run repeats byte for byte: compare it with its published copy", file=sys.stderr)
+            return 2
         checks = [c for c in all_checks(res, {}, {}, res, out_dir) if not c[0].startswith("5 published")]
         print("published copy: none (--no-published: check 5 left out)")
         return 1 if report(checks) else 0

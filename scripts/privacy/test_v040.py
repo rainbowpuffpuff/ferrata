@@ -5,10 +5,9 @@ no data needed: every record here is synthetic.
     python3 -I scripts/privacy/test_v040.py
 
 - The declared actors are a map to each actor's authority on v0.4.0 (`BTreeMap<Actor, Authority>`: 65-byte entries,
-  sorted by actor). A fresh actor sorts to a position its own id gives: the gate must pass when only that varies, fail
-  when an authority differs between records, and the collector's 64-byte view (before this port) reproduces the
-  "differs at byte 5" GitHub saw. Without the authority fields (as the release candidates' collector writes) a planted
-  authority goes unseen: they are what the gate compares.
+  sorted by actor). A fresh actor sorts to a position its own id gives: the gate must pass when only that varies, and
+  fail when a cut entry's authority or program differs between records, or two fresh actors swap their authorities;
+  the collector's 64-byte view (before this port) reproduces the "differs at byte 5" GitHub saw.
 - A receipt's claim is pruned to its digest on v0.4.0: `framed_message_prefix` ties it to the framed prefix of the
   transaction's own message and to nothing else.
 - The receipt's refund is classed with the base fee only when refund + fee_base + tip is one value in every group.
@@ -38,11 +37,11 @@ def fresh_account(first_byte, i):
     return bytes([first_byte]) + h(b"fresh", bytes([i]))[1:]
 
 
-def claim_record(i, first_byte, fresh_authority=0, entry_bytes=65, authority_fields=True):
-    """A private-claim-like LEZ record: the variant byte, the actors' count and their sorted entries, then a constant
-    tail. `entry_bytes` 64 is what the collector recorded before this port (account ‖ program, the authority left out)."""
-    fresh = fresh_account(first_byte, i)
-    actors = sorted([(acc + PROGRAM, 0) for acc in CONSTANT_ACCOUNTS] + [(fresh + PROGRAM, fresh_authority)])
+def lez_record(i, fresh, entry_bytes=65, authority_fields=True):
+    """A private-claim-like LEZ record: the variant byte, the actors' count and their sorted entries (the constant
+    actors and `fresh`: (classified field name, account, program, authority) each), then a constant tail.
+    `entry_bytes` 64 is what the collector recorded before this port (account ‖ program, the authority left out)."""
+    actors = sorted([(acc + PROGRAM, 0) for acc in CONSTANT_ACCOUNTS] + [(acc + prog, auth) for _, acc, prog, auth in fresh])
     tx = b"\x01" + len(actors).to_bytes(4, "little") + b"".join(a + bytes([auth]) for a, auth in actors) + TAIL
     x = A.Rec(f"lez:claim:private:{i:02}", "lez", "claim", "private", i)
     x.blobs = [("tx", tx), ("receipt", b""), ("block.rest", b"")]
@@ -52,8 +51,22 @@ def claim_record(i, first_byte, fresh_authority=0, entry_bytes=65, authority_fie
         x.fields.append((f"public_context.actors[{j}]", (a + bytes([auth]))[:entry_bytes]))
         if authority_fields:
             x.fields.append((f"public_context.actors[{j}].authority", bytes([auth])))
-    x.fields.append(("derived.nullifier_account", fresh))  # classified: a nullifier (a PDA of N)
+    for name, acc, _, _ in fresh:
+        x.fields.append((name, acc))  # a classified field: the cut actor's role
     return x
+
+
+def claim_record(i, first_byte, fresh_authority=0, entry_bytes=65, authority_fields=True, program=PROGRAM):
+    """One fresh actor, the claim's nullifier account (classified: a nullifier, a PDA of N)."""
+    fresh = [("derived.nullifier_account", fresh_account(first_byte, i), program, fresh_authority)]
+    return lez_record(i, fresh, entry_bytes, authority_fields)
+
+
+def two_fresh_record(i, first_bytes, authorities):
+    """Two fresh actors with two roles (a nullifier account and a burn record account)."""
+    fresh = [("derived.nullifier_account", fresh_account(first_bytes[0], i), PROGRAM, authorities[0]),
+             ("derived.burn_record_account", fresh_account(first_bytes[1], 100 + i), PROGRAM, authorities[1])]
+    return lez_record(i, fresh)
 
 
 def gate(recs):
@@ -75,7 +88,24 @@ class ActorMapGate(unittest.TestCase):
         recs = [claim_record(i, b, fresh_authority=1 if i == 2 else 0) for i, b in enumerate(POSITIONS)]
         ok, why = gate(recs)
         self.assertFalse(ok)
-        self.assertIn("public_context.actors[].authority", why)
+        self.assertIn("public_context.actors[] cut", why)
+
+    def test_a_cut_actor_declared_under_another_program_fails(self):
+        other = bytes([0x55]) * 32
+        recs = [claim_record(i, b, program=other if i == 1 else PROGRAM) for i, b in enumerate(POSITIONS)]
+        ok, why = gate(recs)
+        self.assertFalse(ok)
+        self.assertIn("public_context.actors[] cut", why)
+
+    def test_two_fresh_actors_in_any_order_pass_and_swapping_their_authorities_fails(self):
+        # The nullifier account sorts before the record account in some records and after it in others.
+        layouts = [(0x10, 0xD0), (0xD0, 0x10), (0x50, 0x90), (0x90, 0x50)]
+        same = [two_fresh_record(i, firsts, (1, 0)) for i, firsts in enumerate(layouts)]
+        self.assertEqual(gate(same), (True, "identical after the cut"))
+        swapped = [two_fresh_record(i, firsts, (0, 1) if i == 3 else (1, 0)) for i, firsts in enumerate(layouts)]
+        ok, why = gate(swapped)
+        self.assertFalse(ok)
+        self.assertIn("public_context.actors[] cut", why)
 
     def test_the_collectors_64_byte_view_reproduces_githubs_byte_5(self):
         recs = [claim_record(i, b, entry_bytes=64) for i, b in enumerate(POSITIONS)]
@@ -83,10 +113,10 @@ class ActorMapGate(unittest.TestCase):
         self.assertFalse(ok)
         self.assertIn("part tx differs at byte 5", why)
 
-    def test_without_the_authority_fields_a_planted_authority_goes_unseen(self):
+    def test_without_the_authority_fields_a_planted_authority_is_still_caught(self):
         recs = [claim_record(i, b, fresh_authority=1 if i == 2 else 0, authority_fields=False)
                 for i, b in enumerate(POSITIONS)]
-        self.assertTrue(gate(recs)[0], "the entry is cut whole: only the authority fields carry its authority")
+        self.assertFalse(gate(recs)[0], "the gate reads the authority from the cut entry itself")
 
     def test_a_constant_actors_authority_is_compared_in_place(self):
         recs = [claim_record(i, 0x10) for i in range(4)]
@@ -161,6 +191,11 @@ class Refund(unittest.TestCase):
         claims = [receipt_record(i, 6_305_760, tip, self.RESERVE - 6_305_760 - tip) for i, tip in enumerate((0, 1_000, 0))]
         self.assertTrue(A.refund_follows_fee([claims]))
 
+    def test_every_group_must_hold_not_just_one(self):
+        good = [receipt_record(i, 6_305_760, 0, self.RESERVE - 6_305_760) for i in range(3)]
+        bad = [receipt_record(i, 5_926_992, 0, self.RESERVE - 5_926_992 + (i == 2), "burn") for i in range(3)]
+        self.assertFalse(A.refund_follows_fee([good, bad]))
+
     def test_a_refund_off_by_one_in_one_record_does_not(self):
         claims = [receipt_record(i, 6_305_760, 0, self.RESERVE - 6_305_760 + (i == 1)) for i in range(3)]
         self.assertFalse(A.refund_follows_fee([claims]))
@@ -187,9 +222,21 @@ class PublishedCopy(unittest.TestCase):
         self.assertIsNone(C.lez_tag_of(v040 + "\n" + rc1))
         self.assertIsNone(C.lez_tag_of("[package]"))
 
-    def test_this_checkouts_harness_picks_its_own_copy(self):
-        tag = C.selected_lez_tag()
-        self.assertEqual(C.committed_default(), C.COMMITTED_V040 if tag == "v0.4.0" else C.COMMITTED_DEFAULT)
+    def test_v040s_copy_on_v040_and_the_release_candidates_otherwise(self):
+        real = C.selected_lez_tag
+        try:
+            for tag, expected in (("v0.4.0", C.COMMITTED_V040), ("v0.4.0-rc1", C.COMMITTED_DEFAULT),
+                                  ("v0.4.0-rc3", C.COMMITTED_DEFAULT), (None, C.COMMITTED_DEFAULT)):
+                C.selected_lez_tag = lambda tag=tag: tag
+                self.assertEqual(C.committed_default(), expected, tag)
+        finally:
+            C.selected_lez_tag = real
+        self.assertNotEqual(C.COMMITTED_V040, C.COMMITTED_DEFAULT)
+
+    def test_both_published_copies_are_in_the_repository(self):
+        for directory in (C.COMMITTED_DEFAULT, C.COMMITTED_V040):
+            for name in C.FILES:
+                self.assertTrue((directory / name).is_file(), f"{directory.name}/{name}")
 
 
 if __name__ == "__main__":

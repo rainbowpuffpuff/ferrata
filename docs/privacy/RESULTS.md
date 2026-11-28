@@ -106,6 +106,24 @@ by 4,360 per position; the private burn's execution gas is 511,906; the releases
 two: EIP-2028 prices the calldata's zero bytes, a function of public data); the informational claim → burn rate is
 4.5% (two records drew a wrong singleton set).
 
+**On LEZ v0.4.0 (28 November 2026; tables in [`generated-v0.4.0/`](generated-v0.4.0/), these stay the release
+candidates').** The suite runs on LEZ v0.4.0 (`lez/scripts/lez-select.sh v0.4.0`, CI's job `lez-040`, shard
+`updater-privacy`) against the bridge program's v0.4.0 build (`ferrata_bridge_040`, image `7e39359d…26e0`). GitHub's
+first run of that job (run 46129891225) failed the gate on the private claims and burns, "part tx differs at byte 5":
+v0.4.0 declares actors as a map to their authority (`BTreeMap<Actor, Authority>`, 65-byte entries; the release
+candidates' `BTreeSet<Actor>` had 64), each private transaction's fresh actor (the claim's nullifier account, the
+burn's record account) sorts to a position its own id gives, and the gate, cutting that actor's 64 bytes, left its
+authority byte behind at that position. The byte is `None` in all 40 transactions and its position a function of a
+value that is public and fresh anyway: no link. The collector now records each actor as the transaction carries it
+and the gate compares what a cut entry says besides its account (its role, program and authority). Behind it, two more v0.4.0 changes needed the analysis to
+follow: the receipt's claim is always pruned to its digest (LEZ accepts no other encoding), which `adversary.py` now
+ties to the transaction's own message from the public bytes; and the block publishes each transaction's receipt
+(LEZ #1107), whose refund (the reserve less the fee charged) moves with the base fee. With those, every verdict is
+the release candidates': the gate passes on every private default (a private claim is 3,345 bytes in dev mode, a burn
+2,828: the pruned fake receipt is 34 bytes), the adversary is at chance on both legs (5.0%, 0 of 20 identified) and
+at 100% on the three controls, 0 of 680 hidden values are found, recovery is complete. What v0.4.0 changed and how each
+change was judged: [`v0.4.0-review.md`](v0.4.0-review.md).
+
 ## Results in brief
 
 | check | default private path | linkable variants |
@@ -293,7 +311,8 @@ Everything public about the root import is §B6's "the vault's root at a block" 
    transaction, and the wallet has to.
 10. **Method traps met, for whoever extends this** (not properties of the bridge): LEZ's declared actors
     are a sorted set, so a per-record account moves the others' byte positions (the gate cuts whole
-    actors, the adversary reads fields as separate items); a block id such as `05 00…00` also occurs
+    actors, the adversary reads fields as separate items); on v0.4.0 they are a sorted map to each actor's
+    authority, so "whole" includes that byte (the collector records the entry as the transaction carries it); a block id such as `05 00…00` also occurs
     inside the 10^8 reserve's encoding, so short time values must not be cut out of a transaction; and
     the commitment-set root and the shared accounts chain each transaction to the previous one, which an
     adversary must treat as order, not identity.
@@ -332,6 +351,9 @@ Everything public about the root import is §B6's "the vault's root at a block" 
 # from the repository root, on a machine with lez/'s and vault/'s toolchains (vault/lib installed)
 export RISC0_HOME=$PWD/../risc0-home-lez        # as lez/BRIDGE-RESULTS.md §10
 scripts/privacy/run.sh                          # LEZ half, Foundry half, analysis -> docs/privacy/generated/
+# on LEZ v0.4.0, as CI's job lez-040 runs it (it selects v0.4.0 first; work on a copy of the tree):
+FERRATA_LEZ_TAG=v0.4.0 scripts/ci/lez-harness.sh --shard updater-privacy build
+FERRATA_LEZ_TAG=v0.4.0 scripts/ci/lez-harness.sh --shard updater-privacy   # its gate compares with generated-v0.4.0/
 ```
 
 The negative controls, on that run's raw data ([`CONTROLS.md`](CONTROLS.md); 68 s on 2 vCPU):

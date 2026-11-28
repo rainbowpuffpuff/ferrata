@@ -7,7 +7,8 @@
 #                                           # lez/ is selected on: docs/privacy/generated-v0.4.0 on v0.4.0
 #                                           # (lez/scripts/lez-select.sh), docs/privacy/generated on the release candidates
 #
-# Needs what lez/ and vault/ need (RISC0_HOME for lez/, Foundry with vault/lib installed). The raw
+# Needs what lez/ and vault/ need (RISC0_HOME for lez/, Foundry; vault/script/privacy-half.sh installs vault/lib where
+# it is absent). The raw
 # data (about 4 MB) goes to target/privacy/ (FERRATA_PRIVACY_DIR overrides) and is not committed.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -17,5 +18,5 @@ if [ "$("$root/lez/scripts/lez-select.sh" --show)" = v0.4.0 ]; then tables="$roo
 out="${1:-$tables}"
 rm -f "$FERRATA_PRIVACY_DIR"/{lez.json,scenario.json,truth.json,eth.jsonl}
 (cd "$root/lez" && RISC0_DEV_MODE=1 cargo test -p harness --locked --test privacy_suite -- --nocapture)
-(cd "$root/vault" && forge test --match-contract PrivacySuiteTest -vv)
+bash "$root/vault/script/privacy-half.sh"  # the vault's half: its libraries as vault/lib.lock pins them, eth.jsonl required
 python3 -I "$root/scripts/privacy/adversary.py" "$FERRATA_PRIVACY_DIR" "$out"
