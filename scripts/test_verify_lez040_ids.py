@@ -8,7 +8,9 @@ record, the build's input files, LEZ's tags record, docs/image-ids.md), each cop
 source, a file added to or removed from the build's inputs, the selector's lockfile patch, the record's LEZ commit,
 r0vm's cross-check, a v0.4.0 table in docs/image-ids.md that disagrees. Each must FAIL with a line naming what differs;
 a record naming a commit this clone lacks makes the check SKIP, never PASS. The copies are read with this clone's git
-objects (the record's commit is there).
+objects. Where the clone lacks the commit a record names (GitHub's clone: the port's unpublished history is not in it),
+the check reads the record's sources.tsv instead; the tests then expect what it says from that list, and the one test
+that compares sources.tsv with git's tree at the commit is skipped, saying so.
 """
 from __future__ import annotations
 
@@ -76,6 +78,11 @@ class ImageIdRecord(unittest.TestCase):
             self.assertTrue(any(contains in ln for ln in r.lines), f"no line names {contains!r}:\n" + "\n".join(r.lines))
         return r
 
+    def record_commit(self) -> tuple:
+        """The commit the record names, and whether this clone has it."""
+        commit = json.loads((self.rec / "build.json").read_text())["ferrata_commit"]
+        return commit, M._has_commit(Ctx(root=ROOT, git_dir=ROOT), commit)
+
     def edit(self, rel: str, old: str, new: str):
         p = self.copy / rel
         s = p.read_text()
@@ -122,7 +129,16 @@ class ImageIdRecord(unittest.TestCase):
         m = self.copy / "bench/residue/Cargo.toml"
         text = m.read_text()
         m.write_text(text.replace("[dependencies]\n", '[dependencies]\nferrata-spectests = { path = "../../crates/ferrata-spectests" }\n', 1))
-        self.assertStatus("FAIL", "crates/ferrata-spectests/src/lib.rs differs")
+        # The crate is a build input now. Git's tree at the record's commit has it, so the edited src/lib.rs differs
+        # from it there. Where this clone lacks the commit, the record's sources.tsv lists only the build's inputs,
+        # which did not include the crate: each of its files is reported as new, its Cargo.toml among the twenty lines
+        # shown (src/lib.rs sorts after its fixtures).
+        _, have = self.record_commit()
+        if have:
+            self.assertStatus("FAIL", "crates/ferrata-spectests/src/lib.rs differs")
+        else:
+            self.assertStatus("FAIL", "crates/ferrata-spectests/Cargo.toml is in this tree and was not in the build's "
+                                      "source")
 
     def test_a_file_added(self):
         (self.copy / "lez/rebate-wire/src/extra.rs").write_text("pub const X: u8 = 1;\n")
@@ -276,6 +292,10 @@ class ImageIdRecord(unittest.TestCase):
         src = self.copy / self.rel / M.SOURCES
         if not src.is_file():
             self.skipTest(f"{self.rel} has no {M.SOURCES}")
+        commit, have = self.record_commit()
+        if not have:
+            self.skipTest(f"this clone lacks {commit[:12]}, the commit {self.rel} names (the port's unpublished "
+                          f"history): there is no git tree there to compare {M.SOURCES} with")
         first = next(ln for ln in src.read_text().splitlines() if ln and not ln.startswith("#"))
         self.edit(str(self.rel / M.SOURCES), first + "\n", "")
         self.assertStatus("FAIL", f"{M.SOURCES} differs from git's tree at")
