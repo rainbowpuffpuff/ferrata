@@ -456,17 +456,14 @@ pub(crate) fn private_wallet(home: &Path, rpc: &str, client: TapClient) -> Resul
 /// notes, and LEZ's wallet pays a private transaction whose public part can fail from the note alone (that keeps its
 /// fee fallback payable): a private session's first transaction refuses to build ("Fee payer ... holds 0"). So the
 /// session first receives the account's pending native credits into its note, one transaction each (a receipt pays its
-/// fee out of what it credits), each settled before the next. In dev mode (a fake receipt) only a sequencer that takes
-/// fake receipts (LEZ's development mode, `RISC0_DEV_MODE=1` in the sequencer: `run.sh`'s
-/// `FERRATA_LIVE_SEQUENCER_DEV_MODE=1`) applies it; any other refuses it, and the session stops here with that said.
-/// `stage` prefixes the printed lines. (The crown driver, which includes this file, keeps its own copy in crown.rs.)
-/// Why a fake credit was not applied: the sequencer verifies receipts (it does unless it runs in LEZ's development mode).
-#[cfg(feature = "lez-040")]
-#[allow(dead_code)]
-pub(crate) const FAKE_CREDIT_REFUSED: &str = "; if the sequencer does not run in LEZ's development mode (RISC0_DEV_MODE=1 \
-     in the sequencer: run.sh's FERRATA_LIVE_SEQUENCER_DEV_MODE=1), it refuses this fake receipt (RISC0_DEV_MODE=1 here); \
-     without the credit in its note the session's private transactions on v0.4.0 cannot pay their fee";
-
+/// fee out of what it credits), each settled before the next, the wallet synced after each.
+///
+/// With a fake receipt (`RISC0_DEV_MODE=1` here: phase private-fake, inbound `--private fake`) the session is what it
+/// is on the release candidates, a check that the sequencer verifies receipts, and on v0.4.0 the credit is the first
+/// fake receipt it sends: the credit must be dropped, and then the note stays unfunded, the session's own fake
+/// transaction cannot be built, and the session ends there (`Ok(false)`). A fake credit that applies (a sequencer in
+/// LEZ's development mode, which takes fake receipts) fails the check. `Ok(true)`: the note holds the credits (or none
+/// was pending), the session goes on. `stage` prefixes the printed lines. (The crown driver keeps its own copy.)
 #[cfg(feature = "lez-040")]
 #[allow(dead_code)]
 pub(crate) async fn receive_native_credits(
@@ -474,13 +471,13 @@ pub(crate) async fn receive_native_credits(
     live: &mut Live,
     wallet: &mut WalletCore<TapClient>,
     me: AccountId,
-) -> Result<()> {
+) -> Result<bool> {
     let fake = dev_mode();
     for round in 0..4 {
         let pending = wallet.owned_pending_messages().await?;
         let Some(credit) = pending.into_iter().find(|p| p.recipient.account_id() == me && p.native_credit().is_some())
         else {
-            return Ok(());
+            return Ok(true);
         };
         let amount = credit.native_credit().unwrap_or(0);
         let step = format!("receive a pending credit of {amount} into the private account {me} (#{round})");
@@ -504,19 +501,25 @@ pub(crate) async fn receive_native_credits(
                 note: "LEZ v0.4.0: a genesis credit received into the note before the session's transactions".into(),
             })
             .await?;
-        ensure!(
-            outcome.applied(),
-            "{step}: {} {} {}{}",
-            outcome.row.status,
-            outcome.row.exit,
-            outcome.row.note,
-            if fake { FAKE_CREDIT_REFUSED } else { "" }
-        );
+        if fake {
+            ensure!(
+                outcome.row.status == "dropped",
+                "{step}: a sequencer that verifies receipts must drop a fake one; it {} it (a sequencer in LEZ's \
+                 development mode takes fake receipts: the fake sessions check a verifying sequencer)",
+                outcome.row.status
+            );
+            println!(
+                "{stage} {step}: dropped, as a sequencer that verifies receipts must; the note stays unfunded, so on v0.4.0 \
+                 the session's fake private transaction cannot be built: the fake session ends here"
+            );
+            return Ok(false);
+        }
+        ensure!(outcome.applied(), "{step}: {} {} {}", outcome.row.status, outcome.row.exit, outcome.row.note);
         live.sync().await?;
         let height = live.follower.height();
         wallet.sync_to_block(height).await?;
     }
-    Ok(())
+    Ok(true)
 }
 
 /// As `private_wallet`, with LEZ's test private account `index` (0 or 1 on LEZ's local network).
@@ -586,7 +589,9 @@ pub async fn private_update(
     let (mut wallet, payer) = private_wallet(&dir.join("wallet"), &live.opts.rpc, client)?;
     let tip = wallet.start_at_chain_tip().await?;
     #[cfg(feature = "lez-040")]
-    crate::private::receive_native_credits("[private]", live, &mut wallet, payer).await?;
+    if !crate::private::receive_native_credits("[private]", live, &mut wallet, payer).await? {
+        return live.save();
+    }
     let catalog = ProgramCatalog::from([(twin, Program::new(Cow::Owned(program.bytes.clone()))?)]);
     let mentions = || {
         vec![

@@ -1,5 +1,4 @@
-live-driver exit 0 46 s 11:44:50 (cargo test --release --bins; this line and the next are from the job's previous run, whose
-  lez040 step failed because the restored build box had lost r0vm 3.1.0; lez040 was rerun alone below after install-risc0.sh)
-crown-driver exit 0 42 s 11:45:32 (cargo test --release --bins and the release build)
-lez040 exit 0 50 s 11:48:27
-ALL DONE 11:48:27
+lez040 exit 0 51 s 11:56:12
+live-driver exit 0 9 s 11:56:21
+crown-driver exit 0 29 s 11:56:50
+ALL DONE 11:56:50

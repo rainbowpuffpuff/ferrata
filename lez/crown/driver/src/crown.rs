@@ -1561,6 +1561,10 @@ pub async fn session_b(live: &mut Live, program: &GuestBinary, bridge_bin: &Gues
         } else {
             // The private claim of deposit 1, then the two burns.
             let mut session = PrivateSession::open(live, bridge_bin, &b.private).await?;
+            if !session.funded {
+                println!("[crown-b] the fake credit was dropped as expected; no private claim and no burns without a real one");
+                break;
+            }
             let (w, nullifier, kind) = witness(&vault, &stage.deposits, 1)?;
             ensure!(w.token == b.token.address, "deposit 1 is not the selected token");
             ensure!(kind == DestKind::Private && w.dest == *session.me.value(), "deposit 1 is the private one, to the wallet's private account");
@@ -1646,20 +1650,23 @@ fn note_json(i: u64, kind: &str, cid: &Root, vault: &[u8; 20], note: &Note, s_ou
 /// notes, and LEZ's wallet pays a private transaction whose public part can fail from the note alone (that keeps its
 /// fee fallback payable): the bridge's private claim refuses to build ("Fee payer ... holds 0"). So the session first
 /// receives the account's pending native credits into its note, one transaction each (a receipt pays its fee out of
-/// what it credits), each settled before the next. A fake receipt (`--private fake`) is applied only by a sequencer in
-/// LEZ's development mode (`RISC0_DEV_MODE=1` in the sequencer); any other refuses it, and the session stops here.
+/// what it credits), each settled before the next, the wallet synced after each. With `--private fake` the session is
+/// a check that the sequencer verifies receipts (as on the release candidates), and the credit is its first fake
+/// receipt: it must be dropped, and then the note stays unfunded and the private claim cannot be built (`Ok(false)`:
+/// the session's caller stops before the claim). A fake credit that applies (a sequencer in LEZ's development mode)
+/// fails the check. `Ok(true)`: the note holds the credits, or none was pending.
 #[cfg(feature = "lez-040")]
 async fn receive_native_credits(
     live: &mut Live,
     wallet: &mut wallet::WalletCore<TapClient>,
     me: AccountId,
     fake: bool,
-) -> Result<()> {
+) -> Result<bool> {
     for round in 0..4 {
         let pending = wallet.owned_pending_messages().await?;
         let Some(credit) = pending.into_iter().find(|p| p.recipient.account_id() == me && p.native_credit().is_some())
         else {
-            return Ok(());
+            return Ok(true);
         };
         let amount = credit.native_credit().unwrap_or(0);
         let step = format!("receive a pending credit of {amount} into private test account 0 (#{round})");
@@ -1683,25 +1690,25 @@ async fn receive_native_credits(
                 note: "LEZ v0.4.0: a genesis credit received into the note before the session's transactions".into(),
             })
             .await?;
-        ensure!(
-            outcome.applied(),
-            "{step}: {} {} {}{}",
-            outcome.row.status,
-            outcome.row.exit,
-            outcome.row.note,
-            if fake {
-                "; if the sequencer does not run in LEZ's development mode (RISC0_DEV_MODE=1 in the sequencer), it refuses \
-                 this fake receipt (--private fake); without the credit in its note the session's private transactions on \
-                 v0.4.0 cannot pay their fee"
-            } else {
-                ""
-            }
-        );
+        if fake {
+            ensure!(
+                outcome.row.status == "dropped",
+                "{step}: a sequencer that verifies receipts must drop a fake one; it {} it (a sequencer in LEZ's \
+                 development mode takes fake receipts: --private fake checks a verifying sequencer)",
+                outcome.row.status
+            );
+            println!(
+                "[crown-b] {step}: dropped, as a sequencer that verifies receipts must; the note stays unfunded, so on \
+                 v0.4.0 the fake private claim cannot be built"
+            );
+            return Ok(false);
+        }
+        ensure!(outcome.applied(), "{step}: {} {} {}", outcome.row.status, outcome.row.exit, outcome.row.note);
         live.sync().await?;
         let height = live.follower.height();
         wallet.sync_to_block(height).await?;
     }
-    Ok(())
+    Ok(true)
 }
 
 /// LEZ's wallet holding the private test account 0, for the session's private transactions:
@@ -1713,6 +1720,8 @@ struct PrivateSession {
     catalog: ProgramCatalog,
     dir: PathBuf,
     fake: bool,
+    /// The note holds its credits (always, before LEZ v0.4.0); `false` only after a fake credit was dropped.
+    funded: bool,
 }
 
 impl PrivateSession {
@@ -1734,10 +1743,12 @@ impl PrivateSession {
         let tip = wallet.start_at_chain_tip().await?;
         println!("[crown-b] private wallet at block {tip}: account {me}");
         #[cfg(feature = "lez-040")]
-        receive_native_credits(live, &mut wallet, me, fake).await?;
+        let funded = receive_native_credits(live, &mut wallet, me, fake).await?;
+        #[cfg(not(feature = "lez-040"))]
+        let funded = true;
         let bridge = deployment_accounts(BRIDGE, bridge_bin).0;
         let catalog = ProgramCatalog::from([(bridge, Program::new(Cow::Owned(bridge_bin.bytes.clone()))?)]);
-        Ok(Self { wallet, me, bridge, catalog, dir, fake })
+        Ok(Self { wallet, me, bridge, catalog, dir, fake, funded })
     }
 
     /// Prove and send `message` at this account's actor with `publics`, and settle it.

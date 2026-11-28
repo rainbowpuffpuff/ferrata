@@ -8,4 +8,4 @@ test the_fee_program_is_the_system_upgraders_pda_of_its_name ... ok
 test a_private_transaction_without_a_fee_fallback_is_refused_at_admission ... ok
 test every_receipt_records_what_settlement_charged ... ok
 test a_refused_transaction_has_a_failed_receipt_and_still_pays ... ok
-test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 41.47s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 41.72s
