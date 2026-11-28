@@ -27,10 +27,16 @@ use harness::{
 };
 use lee::{
     privacy_preserving_transaction::{circuit::ProgramCatalog, WitnessSet},
-    test_utils::TestSigner,
+    test_utils::{no_seal, TestSigner},
     Account, AccountId, Actor, FeeDeclaration, PrivacyPreservingTransaction,
 };
-use lee_core::{encryption::EncryptionScheme, execution_state::BoundaryStep, native_token, SharedSecretKey};
+use lee_core::{
+    encryption::EncryptionScheme,
+    execution_state::BoundaryStep,
+    native_token,
+    program::{MessageEnvelope, Publication},
+    SharedSecretKey,
+};
 
 fn require_dev_mode() {
     assert_eq!(std::env::var("RISC0_DEV_MODE").as_deref(), Ok("1"), "run these tests with RISC0_DEV_MODE=1");
@@ -211,6 +217,11 @@ fn a_private_transaction_with_a_public_payer_settles_and_charges_only_that_payer
     };
     assert_eq!(fee_payer, payer.account_id());
     assert_eq!((gas_limit, declared_tip), (market::MAX_GAS_EXEC, TIP));
+    // LEZ #1148's screen sends a declared public payer down the public path, not the fee-fallback rule: no fallback
+    // needed (it has no in-proof fee at all), though its public part (the transfer to a public recipient) can fail.
+    assert!(lee_tx.public_part_can_fail());
+    screen_private_fee_fallback(&lee_tx)
+        .expect("a declared public payer is screened as a public payer, not for a fallback");
 
     let opening = opening_fee_state(&chain.state);
     let reserve = fee_reserve(&view, &opening);
@@ -351,6 +362,8 @@ fn a_private_transaction_without_a_fee_fallback_is_refused_at_admission() {
     assert!(run.charge.receipt.success, "the private attestation applies: {:?}", run.charge.revert);
     let tx = LeeTransaction::PrivacyPreserving(run.tx.clone());
     assert!(matches!(classify(&tx), Ok(FeeTxView::Private { .. })), "its fee is paid inside the proof");
+    // LEZ #1081 (catalogue C17): nothing to publish, so no publication mode (see the test below).
+    assert!(run.tx.message.execution.async_messages.is_empty(), "Ferrata's private attestation publishes nothing");
     assert!(tx.public_part_can_fail(), "its public part reads the record");
     screen_private_fee_fallback(&tx).expect("Ferrata's private transaction carries a fee fallback");
 
@@ -380,7 +393,44 @@ fn a_private_transaction_without_a_fee_fallback_is_refused_at_admission() {
         .expect("the fee's delivery to the fee inbox");
     bare.execution.public_root = None;
     bare.execution.boundary = vec![delivery, BoundaryStep::EndPublicSubtree];
-    let lone = LeeTransaction::PrivacyPreserving(PrivacyPreservingTransaction::new(bare, run.tx.witness_set().clone()));
+    let lone = LeeTransaction::PrivacyPreserving(PrivacyPreservingTransaction::new(
+        bare.clone(),
+        run.tx.witness_set().clone(),
+    ));
     assert!(!lone.public_part_can_fail(), "a lone fee delivery cannot fail");
     screen_private_fee_fallback(&lone).expect("a lone fee delivery needs no fee fallback");
+
+    // The lone delivery and one more public effect the proof does not settle: a clear publication (checked against the
+    // state) or a public promotion (which settlement must reach). Either can fail, so a fallback is needed again.
+    let mut publishes = bare.clone();
+    publishes.execution.async_messages.push(Publication::Clear(MessageEnvelope {
+        from: inbox,
+        to: inbox,
+        message: vec![],
+    }));
+    let mut promotes = bare;
+    promotes.public_context.promotions.insert(0);
+    for (what, message) in [("a clear publication", publishes), ("a public promotion", promotes)] {
+        let tx =
+            LeeTransaction::PrivacyPreserving(PrivacyPreservingTransaction::new(message, run.tx.witness_set().clone()));
+        assert!(matches!(classify(&tx), Ok(FeeTxView::Private { .. })), "{what}: still a private fee view");
+        assert!(tx.public_part_can_fail(), "a fee delivery with {what} can fail");
+        let err = screen_private_fee_fallback(&tx).expect_err("a fee delivery with a public effect needs a fallback");
+        assert!(err.contains("no fee fallback"), "{what}: {err}");
+    }
+}
+
+/// LEZ #1081 (catalogue C17): each durable asynchronous message a private execution sends is published in the clear or
+/// sealed, as the transaction's builder chooses (`execute_and_prove`'s `choose_publications`). Ferrata's private
+/// builders (`harness::private`, every `execute_and_prove` there) pass LEZ's `no_seal`: no message, no mode; a message,
+/// no proof, so nothing of theirs is published in the clear by default. Their programs send none (the bridge refuses
+/// one, D10), and the private attestation above publishes nothing. (The drivers send through LEZ's wallet with no seal
+/// and no clear message requested: `send_privacy_preserving_tx_with_pre_check`, `AsyncDelivery::default()`.)
+#[test]
+fn the_private_builders_choose_no_publication_and_refuse_to_prove_one() {
+    assert!(no_seal(&[]).expect("no message, no publication mode").is_empty());
+    let inbox = Actor::native_balance(system_accounts::fee_inbox_account_id());
+    let message = MessageEnvelope { from: inbox, to: inbox, message: vec![1] };
+    let Err(err) = no_seal(&[message]) else { panic!("a message is refused, not published in the clear") };
+    assert!(err.to_string().contains("No seal"), "{err}");
 }

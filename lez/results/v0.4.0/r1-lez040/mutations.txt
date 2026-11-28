@@ -1,3 +1,8 @@
 fallback-ignored: exit 101 (panicked at harness/tests/lez040.rs:366:53:; no fee fallback while the public part can fail)
 public-part-always-fails: exit 101 (panicked at harness/tests/lez040.rs:384:5:; a lone fee delivery cannot fail)
 fallback-required-always: exit 101 (panicked at harness/tests/lez040.rs:385:40:; a lone fee delivery needs no fee fallback: )
+lez040 (with the declared-payer screen case) exit 0: test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 41.85s
+non-private-view-refused: exit 101 (panicked at harness/tests/lez040.rs:218:10:; a declared public payer is screened as a public payer, not for a fallback: )
+lez040 (with the clear-publication and public-promotion cases) exit 0: test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 42.02s
+clear-publication-ignored: exit 101 (panicked at harness/tests/lez040.rs:415:9:; a fee delivery with a clear publication can fail)
+public-promotion-ignored: exit 101 (panicked at harness/tests/lez040.rs:415:9:; a fee delivery with a public promotion can fail)

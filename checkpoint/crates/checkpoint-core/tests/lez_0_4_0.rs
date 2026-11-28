@@ -316,6 +316,57 @@ fn mutated_zone_blocks_are_refused_with_the_error_for_what_broke() {
 
 // ---- the zone's inscriptions under the bedrock-0-3-5 Mantle layout ------------------------------------
 
+/// A deterministic random sweep in place of a fuzzer (`fuzz/programs` does not build on v0.4.0): 20,000 changes of
+/// one byte (a random position of a random one of the zone's 107 real blocks, xored with a random non-zero mask). Each
+/// is refused by the parser or fails the link the rules check before they read a block's calls (`rule::link_block`:
+/// the recomputed hash against the stored one, the block id and the parent hash), and none panics, but for the last
+/// byte, `bedrock_status`, which LEZ's block hash does not cover (`hash_parsed_block`) and the rules do not read: a
+/// change there parses to the same block but its status, or is refused (a status above 2).
+#[test]
+fn single_byte_changes_to_real_v040_blocks_are_never_accepted() {
+    let z = zone();
+    let mut state: u64 = 0x9e37_79b9_7f4a_7c15;
+    let mut next = || {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        state
+    };
+    let (mut refused, mut unlinked, mut status) = (0u32, 0u32, 0u32);
+    for _ in 0..20_000 {
+        let i = (next() % z.blocks.len() as u64) as usize;
+        let original = &z.blocks[i];
+        let at = (next() % original.len() as u64) as usize;
+        let mask = (next() % 255 + 1) as u8;
+        let mut b = original.clone();
+        b[at] ^= mask;
+        let before = parse(original).unwrap();
+        let header = before.header;
+        match parse(&b) {
+            Err(_) => refused += 1,
+            Ok(summary) if at == original.len() - 1 => {
+                // The status byte: the same block but its status (LEZ's hash and the rules leave it out).
+                assert_eq!(
+                    (summary.header, summary.tx_count, summary.receipts),
+                    (header, before.tx_count, before.receipts)
+                );
+                assert_ne!(summary.status, before.status);
+                status += 1;
+            }
+            Ok(summary) => {
+                let hash = hash_parsed_block(&b).unwrap();
+                let links = hash == summary.header.hash
+                    && summary.header.block_id == header.block_id
+                    && summary.header.prev_block_hash == header.prev_block_hash;
+                assert!(!links, "block {} with byte {at} xored by {mask:#04x} parses and links", i + 1);
+                unlinked += 1;
+            }
+        }
+    }
+    assert_eq!(refused + unlinked + status, 20_000);
+    assert!(refused > 0 && unlinked > 0, "both kinds of refusal: {refused} by the parser, {unlinked} by the link");
+}
+
 #[test]
 fn every_inscription_checks_in_the_0_3_5_layout_with_the_zones_fork_digest() {
     let z = zone();

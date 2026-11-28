@@ -1,0 +1,2 @@
+head-first: exit 101 (last panic: thread 'day1::tests::a_deployment_writes_the_chain_lez_v040s_loader_reads_back' (21607) panicked at src/day1.rs:1593:13: assertion `left == right` failed   left: Actor { account_id: Gyode5vJe3gn2B5RM7NLWCkisv1KNB61X5VVPB)
+untagged-segment-read: exit 101 (last panic: thread 'day1::tests::a_deployment_writes_the_chain_lez_v040s_loader_reads_back' (21761) panicked at src/day1.rs:1637:52: a segment  )
