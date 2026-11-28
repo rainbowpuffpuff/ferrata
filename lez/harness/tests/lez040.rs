@@ -211,6 +211,11 @@ fn a_private_transaction_with_a_public_payer_settles_and_charges_only_that_payer
     };
     assert_eq!(fee_payer, payer.account_id());
     assert_eq!((gas_limit, declared_tip), (market::MAX_GAS_EXEC, TIP));
+    // LEZ #1148's screen sends a declared public payer down the public path, not the fee-fallback rule: no fallback
+    // needed (it has no in-proof fee at all), though its public part (the transfer to a public recipient) can fail.
+    assert!(lee_tx.public_part_can_fail());
+    screen_private_fee_fallback(&lee_tx)
+        .expect("a declared public payer is screened as a public payer, not for a fallback");
 
     let opening = opening_fee_state(&chain.state);
     let reserve = fee_reserve(&view, &opening);
