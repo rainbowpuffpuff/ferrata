@@ -790,10 +790,12 @@ pub fn sepolia_base(fixture: &Path) -> Result<Chain> {
 /// genesis validators root and time, slot length; the mainnet preset), its weak-subjectivity period computed from the
 /// finalized state's total active balance as the specification does (`ferrata_core::ws`); `bootstrap.ssz` of the
 /// finalized checkpoint `chain.json` names, which must hash to it and to `beacon_header_<slot>.json`'s root; every
-/// `update_<p>.ssz` from the checkpoint's period on without a gap, each signed in its period and in the bootstrap's
-/// light-client layout or a later one (a period's best update may be attested before a fork the bootstrap is past:
-/// the step path refuses such an update, so the checkpoint must be taken before that fork; `e2e/realcl/config.yaml`
-/// puts Gloas at epoch 5, after the first finalized checkpoint, and the store crosses into Gloas on the chain).
+/// `update_<p>.ssz` from the checkpoint's period on without a gap, if any, each a finality update signed in its period
+/// and in the bootstrap's light-client layout or a later one (the step path refuses an earlier layout:
+/// `e2e/realcl/config.yaml` puts Gloas at epoch 5, after the first finalized checkpoint, and the store crosses into
+/// Gloas on the chain). None is needed for a run inside the checkpoint's period, whose current committee signs every
+/// finality update it applies; `lcbase.py` writes none when the beacon node's best update of the period is not a
+/// finality update (a devnet's first period: attested before the first finality, its finality branch zero).
 pub fn devnet_base(fixture: &Path) -> Result<Chain> {
     let c: Value = serde_json::from_slice(&read(fixture, "chain.json")?).context("chain.json")?;
     let u = |k: &str| c[k].as_u64().ok_or_else(|| anyhow!("chain.json: {k}"));
@@ -856,7 +858,6 @@ pub fn devnet_base(fixture: &Path) -> Result<Chain> {
         }
     }
     periods.sort_unstable();
-    ensure!(!periods.is_empty(), "{}: no update_<period>.ssz: the store would not learn the next committee", fixture.display());
     ensure!(
         periods.iter().enumerate().all(|(i, p)| *p == first + i as u64),
         "{}: the updates' periods {periods:?} are not {first}, {}, ... without a gap",
@@ -867,6 +868,10 @@ pub fn devnet_base(fixture: &Path) -> Result<Chain> {
     for p in periods {
         let name = format!("update_{p}.ssz");
         let update = decode_update(&config, &read(fixture, &name)?, &name)?;
+        ensure!(
+            ferrata_core::validate::is_finality_update(&update),
+            "{name} is not a finality update (the policy applies finality updates only)"
+        );
         ensure!(spec.period_at_slot(update.signature_slot) == p, "{name} is not signed in period {p}");
         let layout = layout_at(&config, update.attested_header.beacon.slot).ok_or_else(|| anyhow!("{name}: no layout"))?;
         ensure!(
@@ -1378,8 +1383,10 @@ pub async fn session_a(live: &mut Live, program: &GuestBinary, bridge_bin: &Gues
         let o = run.outcome.ok_or_else(|| anyhow!("period {p} update: not applied (native store and sequencer refuse it)"))?;
         println!("[crown-a] period {p} update applied: advanced {}, adopted {}, rotated {}", o.advanced, o.adopted, o.rotated);
     }
+    // A devnet run stays inside its checkpoint's sync-committee period (`devnet_base`), whose current committee signs
+    // every update it applies: it needs no next committee (as the stand-in).
     ensure!(
-        chain.stand_in || world.native.core().is_next_sync_committee_known(),
+        chain.stand_in || chain.kind == "devnet" || world.native.core().is_next_sync_committee_known(),
         "after the catch-up the instance does not know the next sync committee"
     );
     live.sync().await?;

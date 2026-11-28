@@ -238,12 +238,23 @@ def devnet_lc(ctx, run: str, captures=("capture-1", "capture-2"), adoption_parts
                  "its 512-key committee's root verifies under the header's state root")
     # -- the period update(s): the next committee under the attested state root
     period = chain["checkpoint"]["period"]
-    upd = update(read(f"{L}/update_{period}.ssz"))
-    exp(branch_ok(committee_root(upd["next"]), upd["next_branch"], GINDEX["next_sync_committee"][upd["layout"]],
-                  upd["attested"]["state_root"]), f"update_{period}: the next committee's branch does not verify")
-    exp((upd["signature_slot"] // SLOTS_PER_EPOCH) // EPOCHS_PER_PERIOD == period, f"update_{period}: not signed in period {period}")
-    lines.append(f"update_{period}: {upd['layout']}, attested slot {upd['attested']['slot']}, signed at {upd['signature_slot']} by "
-                 f"{signers(upd)}/512; the next committee verifies under the attested state root")
+    if ctx.path(f"{L}/update_{period}.ssz").exists():
+        upd = update(read(f"{L}/update_{period}.ssz"))
+        exp(branch_ok(committee_root(upd["next"]), upd["next_branch"], GINDEX["next_sync_committee"][upd["layout"]],
+                      upd["attested"]["state_root"]), f"update_{period}: the next committee's branch does not verify")
+        exp((upd["signature_slot"] // SLOTS_PER_EPOCH) // EPOCHS_PER_PERIOD == period, f"update_{period}: not signed in period {period}")
+        lines.append(f"update_{period}: {upd['layout']}, attested slot {upd['attested']['slot']}, signed at {upd['signature_slot']} "
+                     f"by {signers(upd)}/512; the next committee verifies under the attested state root")
+    else:
+        served = [r for r in js(f"{L}/SOURCE.json") if "/light_client/updates" in r["path"]]
+        exp(len(served) == 1 and served[0].get("split", {}).get("finality_update") is False,
+            f"no update_{period}.ssz, and SOURCE.json does not record the served one as a non-finality update")
+        if served:
+            sp = served[0].get("split", {})
+            lines.append(f"period {period}'s best update as served (attested slot {sp.get('attested_slot')}, {sp.get('layout')}, "
+                         f"sha256 {str(sp.get('sha256'))[:12]}…) is not a finality update: not used; every update the instance "
+                         "applies is a finality update signed by the checkpoint period's committee")
+    last_period = period
     # -- the captures: each finality update's finalized header binds the capture's execution block
     keccak = _keccak(ctx)
     last = slot
@@ -265,6 +276,8 @@ def devnet_lc(ctx, run: str, captures=("capture-1", "capture-2"), adoption_parts
         exp(last < fin["slot"] <= att["slot"] < fu["signature_slot"], f"{c}: slots out of order ({last}, {fin['slot']}, "
             f"{att['slot']}, {fu['signature_slot']})")
         exp(signers(fu) * 3 >= 2 * COMMITTEE, f"{c}: {signers(fu)}/512 signers, below two thirds")
+        exp((fu["signature_slot"] // SLOTS_PER_EPOCH) // EPOCHS_PER_PERIOD == last_period,
+            f"{c}: signed outside the checkpoint's period (the instance knows only that period's committee)")
         proof = js(f"{d}/proof_{fx['storage'][0]['address']}_{fx['block']}.json")["result"]
         state_root = fx["state_root"]
         exp(keccak(bytes.fromhex(proof["accountProof"][0].removeprefix("0x"))).hex() == state_root.removeprefix("0x"),

@@ -91,9 +91,22 @@ def main():
     if len(chunks) != 1:
         sys.exit(f"{len(chunks)} updates for period {period}")
     digest, payload = chunks[0]
-    open(os.path.join(a.out, f"update_{period}.ssz"), "wb").write(payload)
-    source[-1].update({"file": f"update_{period}.ssz", "split": {"fork_digest": "0x" + digest.hex(),
-                       "sha256": hashlib.sha256(payload).hexdigest(), "bytes": len(payload)}})
+    upd = g.parse_update(payload)
+    # A finality update's finality branch is not zero (validate.rs is_finality_update). The best update of a devnet's
+    # first period is attested before the first finality: Lodestar serves it with a zero finality branch, and the
+    # policy (finality updates only) refuses it; the instance needs none inside the checkpoint's period.
+    fin_at = 4 + 513 * 48 + 6 * 32 + 4 if upd["layout"] == "electra" else 496 + 513 * 48 + 11 * 32 + 496
+    nfin = 7 if upd["layout"] == "electra" else 9
+    finality = any(payload[fin_at + 32 * i:fin_at + 32 * (i + 1)] != bytes(32) for i in range(nfin))
+    split = {"fork_digest": "0x" + digest.hex(), "sha256": hashlib.sha256(payload).hexdigest(), "bytes": len(payload),
+             "layout": upd["layout"], "attested_slot": upd["attested"], "signature_slot": upd["signature_slot"],
+             "finality_update": finality}
+    if finality:
+        open(os.path.join(a.out, f"update_{period}.ssz"), "wb").write(payload)
+        source[-1].update({"file": f"update_{period}.ssz", "split": split})
+    else:
+        source[-1].update({"file": None, "split": split, "not_written": "not a finality update (zero finality branch): "
+                           "the policy applies finality updates only, and a run inside the checkpoint's period needs none"})
     vals = get("/eth/v1/beacon/states/finalized/validators?status=active", "validators.json")["data"]
     total = sum(int(v["validator"]["effective_balance"]) for v in vals)
     versions = [cfg[f"{f}_FORK_VERSION"] for f in FORKS]
@@ -112,8 +125,9 @@ def main():
     }
     json.dump(chain, open(os.path.join(a.out, "chain.json"), "w"), indent=1)
     json.dump(source, open(os.path.join(a.out, "SOURCE.json"), "w"), indent=1)
-    print(f"base: checkpoint slot {slot} (epoch {fin['epoch']}, period {period}) root {root}; update_{period}.ssz "
-          f"(digest 0x{digest.hex()}); {len(vals)} active validators, {total} Gwei")
+    print(f"base: checkpoint slot {slot} (epoch {fin['epoch']}, period {period}) root {root}; period {period}'s best update "
+          f"(attested {upd['attested']}, {upd['layout']}): {'update_%d.ssz' % period if finality else 'not a finality update, not written'};"
+          f" {len(vals)} active validators, {total} Gwei")
 
 
 if __name__ == "__main__":
