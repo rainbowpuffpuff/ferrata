@@ -1793,12 +1793,16 @@ checksum = "64cd1e32ddd350061ae6edb1b082d7c54915b5c672c389143b9a63403a109f24"
 name = "fidelity-lez-0-4-0"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
+ "attestor-core",
  "borsh",
  "checkpoint-core",
  "common",
+ "ed25519-dalek 2.2.0",
  "hex",
  "lee",
  "lee_core",
+ "serde_json",
 ]
 
 [[package]]
