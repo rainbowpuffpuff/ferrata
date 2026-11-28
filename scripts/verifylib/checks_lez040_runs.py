@@ -1010,6 +1010,9 @@ def ci_runs(ctx):
 # record): CI's own check step re-run on the record, each step's exit in order, and the job's run texts in its README.
 CI_ZONE = "e2e/runs/ci-zone-v040"
 CI_ZONE_STEPS = ("fetch", "risc0", "bundle", "standalone", "vote", "check")
+# The workflow's own order (RISC Zero's toolchains before the upstream fetch): a gating run's; the rehearsal ran the
+# fetch first (neither reads the other's output).
+CI_ZONE_STEPS_WORKFLOW = ("risc0", "fetch", "bundle", "standalone", "vote", "check")
 CI_ZONE_SETUP = ("sudo rm -rf ", "sudo apt-get ", "rustup toolchain install ")
 CI_ZONE_JOB_INPUTS = ("checkpoint/attestor/zone-bundle.sh", "checkpoint/attestor/zone-v040.sh",
                       "checkpoint/attestor/zone-lib.sh", "checkpoint/attestor/check_zone_v040.py",
@@ -1033,12 +1036,13 @@ def _ci_zone_record(ctx, rel: str):
         problems.append(f"{rel}: check_zone_v040.py says {got[-3:]} (exit {p.returncode})")
     steps = [ln.split() for ln in _text(ctx, f"{rel}/ci/steps.txt").splitlines() if ln.strip()]
     names = [s[1] for s in steps if len(s) >= 4]
-    _same(problems, f"{rel}/ci/steps.txt", "the steps in order", tuple(names), CI_ZONE_STEPS)
+    _same(problems, f"{rel}/ci/steps.txt", "the steps in order", tuple(names),
+          CI_ZONE_STEPS_WORKFLOW if tuple(names) == CI_ZONE_STEPS_WORKFLOW else CI_ZONE_STEPS)
     for s in steps:
         if len(s) < 4 or s[2] != "exit" or s[3] != "0":
             problems.append(f"{rel}/ci/steps.txt: step {' '.join(s[1:4])} did not exit 0")
     readme = _text(ctx, f"{rel}/README.md")
-    commit = re.search(r"The tree was `lez-040r-zone` at `([0-9a-f]{8})`", readme)
+    commit = re.search(r"The tree was `[A-Za-z0-9._/-]+` at `([0-9a-f]{8,40})`", readme)
     workflow = _text(ctx, ".github/workflows/sequencer.yml")
     job = workflow.split("\n  sequencer-zone-v040:\n", 1)[-1].split("\n\n  # ", 1)[0]
     runs = [ln.split("run: ", 1)[1].strip() for ln in job.splitlines() if ln.strip().startswith("run: ")]
@@ -1090,6 +1094,7 @@ def ci_zone_run(ctx):
 # docs/image-ids.md's LEZ v0.4.0 rows (the stage itself compares the deployed images with the run's guest-ids.tsv).
 SEQ_ATTEST = "e2e/runs/ci-sequencer-attest-v040"
 SEQ_ATTEST_STEPS = ("fetch", "risc0", "checkpoint", "build", "data", "run", "check", "summary")
+SEQ_ATTEST_STEPS_WORKFLOW = ("risc0", "fetch", "checkpoint", "build", "data", "run", "check", "summary")
 
 
 def _seq_attest_record(ctx, rel: str):
@@ -1100,8 +1105,9 @@ def _seq_attest_record(ctx, rel: str):
     import tempfile
     problems = []
     steps = [ln.split() for ln in _text(ctx, f"{rel}/ci/steps.txt").splitlines() if ln.strip()]
-    _same(problems, f"{rel}/ci/steps.txt", "the steps in order", tuple(s[1] for s in steps if len(s) > 3),
-          SEQ_ATTEST_STEPS)
+    names = tuple(s[1] for s in steps if len(s) > 3)
+    _same(problems, f"{rel}/ci/steps.txt", "the steps in order", names,
+          SEQ_ATTEST_STEPS_WORKFLOW if names == SEQ_ATTEST_STEPS_WORKFLOW else SEQ_ATTEST_STEPS)
     for s in steps:
         if len(s) > 3 and s[1] in SEQ_ATTEST_STEPS[:6] and s[3] != "0":
             problems.append(f"{rel}/ci/steps.txt: step {s[1]} exit {s[3]}")
@@ -1204,7 +1210,7 @@ def _gate_runs(ctx) -> list:
             outcomes = {" ".join(r[:-2]): r[-2:] == ["exit", "0"] for r in rows if len(r) > 2}
         else:  # one line per step of the job ('<n> <step> exit <code> ...'): the job's steps in order, each exit 0,
             # and the record's own check (CI's check stage on it) passing
-            want = CI_ZONE_STEPS if job == "sequencer-zone-v040" else SEQ_ATTEST_STEPS
+            want = CI_ZONE_STEPS_WORKFLOW if job == "sequencer-zone-v040" else SEQ_ATTEST_STEPS_WORKFLOW
             passed = tuple(r[1] for r in rows if len(r) > 3) == tuple(want) \
                 and all(len(r) > 3 and r[2] == "exit" and r[3] == "0" for r in rows)
             if passed:
