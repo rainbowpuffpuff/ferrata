@@ -7,10 +7,12 @@ the hash tree roots and Merkle branches of the bootstrap, the period update and 
 each capture's execution header is the block its finality update finalizes (keccak of the RLP header against the
 light-client header's block hash) and that its account proof hangs from that header's state root; and that the LEZ
 instance session A created is the instance of that configuration and checkpoint (its id recomputed from the borsh of
-the configuration, as lez/wire's `instance_id`). The sync committee's BLS signatures are not verified here: the Rust
-differential (crates/ferrata-spectests/tests/helios_step_oracle.rs) replays the same files through Helios and the
-program's step path. :func:`roundtrip` of checks_zone_v040 runs over the same record for the zone, the attestations,
-the proofs and the vault.
+the configuration, as lez/wire's `instance_id`); and the sync committee's BLS signatures: the bootstrap's 512 keys
+(decompressed, in G1's r-torsion, summing to its aggregate key) and every recorded update's aggregate signature by its
+participants over its signing root, under the devnet's genesis validators root and fork versions (FastAggregateVerify,
+scripts/verifylib/bls12381.py; the Rust differential, helios_step_oracle.rs, replays the same files through Helios and
+the program's step path). :func:`roundtrip` of checks_zone_v040 runs over the same record for the zone, the
+attestations, the proofs and the vault.
 """
 from __future__ import annotations
 
@@ -19,7 +21,7 @@ import importlib.util
 import json
 import re
 
-from . import checks_f7, checks_zone_v040
+from . import bls12381, checks_f7, checks_zone_v040
 from .core import check, fail_if
 
 RUN = "e2e/runs/zone-bridge-v040-realcl"
@@ -128,21 +130,23 @@ def update(b: bytes) -> dict:
         H = GLOAS_HEADER
         return {"layout": "gloas", "kind": "finality", "attested": header(b[:H], "gloas"),
                 "finalized": header(b[H:2 * H], "gloas"), "finality_branch": chunks(b[2 * H:2 * H + 288]),
-                "bits": b[2 * H + 288:2 * H + 352], "signature_slot": u64(b, 2 * H + 448)}
+                "bits": b[2 * H + 288:2 * H + 352], "signature": b[2 * H + 352:2 * H + 448],
+                "signature_slot": u64(b, 2 * H + 448)}
     if len(b) == GLOAS_UPDATE:
         H, C = GLOAS_HEADER, COMMITTEE_BYTES
         fin = H + C + 352
         return {"layout": "gloas", "kind": "period", "attested": header(b[:H], "gloas"), "next": b[H:H + C],
                 "next_branch": chunks(b[H + C:fin]), "finalized": header(b[fin:fin + H], "gloas"),
                 "finality_branch": chunks(b[fin + H:fin + H + 288]), "bits": b[fin + H + 288:fin + H + 352],
-                "signature_slot": u64(b, len(b) - 8)}
+                "signature": b[fin + H + 352:fin + H + 448], "signature_slot": u64(b, len(b) - 8)}
     att, fin = u32(b, 0), u32(b, 4 + COMMITTEE_BYTES + 192)
     if att != ELECTRA_UPDATE_FIXED or not att < fin <= len(b):
         raise ValueError(f"not an Electra or Gloas light-client update ({len(b)} bytes)")
     return {"layout": "electra", "kind": "period", "attested": header(b[att:fin], "electra"),
             "next": b[4:4 + COMMITTEE_BYTES], "next_branch": chunks(b[4 + COMMITTEE_BYTES:4 + COMMITTEE_BYTES + 192]),
             "finalized_raw": b[fin:], "finality_branch": chunks(b[8 + COMMITTEE_BYTES + 192:8 + COMMITTEE_BYTES + 192 + 224]),
-            "bits": b[ELECTRA_UPDATE_FIXED - 168:ELECTRA_UPDATE_FIXED - 104], "signature_slot": u64(b, ELECTRA_UPDATE_FIXED - 8)}
+            "bits": b[ELECTRA_UPDATE_FIXED - 168:ELECTRA_UPDATE_FIXED - 104],
+            "signature": b[ELECTRA_UPDATE_FIXED - 104:ELECTRA_UPDATE_FIXED - 8], "signature_slot": u64(b, ELECTRA_UPDATE_FIXED - 8)}
 
 
 def rlp_list(b: bytes) -> list[bytes]:
@@ -175,6 +179,57 @@ def rlp_list(b: bytes) -> list[bytes]:
 
 def signers(u: dict) -> int:
     return sum(bin(x).count("1") for x in u["bits"])
+
+
+DOMAIN_SYNC_COMMITTEE = bytes.fromhex("07000000")
+
+
+def sync_signing_root(attested_beacon: bytes, chain: dict, signature_slot: int) -> bytes:
+    """compute_signing_root(attested header, DOMAIN_SYNC_COMMITTEE at the fork of signature_slot - 1's epoch, the
+    chain's genesis validators root): the message the sync committee signs (validate_light_client_update)."""
+    epoch = (max(signature_slot, 1) - 1) // SLOTS_PER_EPOCH
+    version = None
+    for v, e in zip(chain["fork_versions"], chain["fork_epochs"]):
+        if epoch >= e:
+            version = bytes.fromhex(v.removeprefix("0x"))
+    gvr = bytes.fromhex(chain["genesis_validators_root"].removeprefix("0x"))
+    fork_data_root = sha(version + bytes(28), gvr)
+    return sha(beacon_root(attested_beacon), DOMAIN_SYNC_COMMITTEE + fork_data_root[:28])
+
+
+_COMMITTEES: dict = {}  # committee bytes -> points (pure functions of public data: memoized within one process)
+_VERIFIED: dict = {}
+
+
+def committee_points(committee: bytes) -> list:
+    """The 512 public keys of a SyncCommittee as G1 points (each distinct key decompressed and subgroup-checked once);
+    ValueError if a key is invalid or the keys do not sum to its aggregate key."""
+    if committee in _COMMITTEES:
+        return _COMMITTEES[committee]
+    cache, pts = {}, []
+    for i in range(COMMITTEE):
+        k = committee[i * PK:(i + 1) * PK]
+        if k not in cache:
+            cache[k] = bls12381.g1_decompress(k)
+        pts.append(cache[k])
+    total = None
+    for pt in pts:
+        total = bls12381.g1_add(total, pt)
+    if total != bls12381.g1_decompress(committee[COMMITTEE * PK:COMMITTEE_BYTES]):
+        raise ValueError("the keys do not sum to the committee's aggregate key")
+    _COMMITTEES[committee] = pts
+    return pts
+
+
+def sync_signature_ok(u: dict, keys: list, chain: dict) -> bool:
+    """FastAggregateVerify of the update's sync aggregate by the participants among `keys` (bit i: byte i // 8, bit
+    i % 8) over its signing root."""
+    part = [keys[i] for i in range(COMMITTEE) if u["bits"][i // 8] >> (i % 8) & 1]
+    root = sync_signing_root(u["attested"]["beacon"], chain, u["signature_slot"])
+    memo = (tuple(part), root, bytes(u["signature"]))
+    if memo not in _VERIFIED:
+        _VERIFIED[memo] = bls12381.fast_aggregate_verify(part, root, u["signature"])
+    return _VERIFIED[memo]
 
 
 def config_values(text: str) -> dict:
@@ -272,6 +327,13 @@ def devnet_lc(ctx, run: str, captures=("capture-1", "capture-2"), adoption_parts
                  f"{ws_period(chain['total_active_balance_gwei'])} epochs); chain.json = config.yaml = the node's spec and genesis")
     lines.append(f"bootstrap: slot {slot} ({boot['layout']}) hashes to the checkpoint {chain['checkpoint']['root'][:12]}…; "
                  "its 512-key committee's root verifies under the header's state root")
+    try:
+        keys = committee_points(boot["committee"])
+    except ValueError as e:
+        keys = None
+        problems.append(f"the bootstrap's committee: {e}")
+    distinct = len({boot["committee"][i * PK:(i + 1) * PK] for i in range(COMMITTEE)})
+    signed = []  # (what, update) whose BLS signature is verified below
     # -- the period update(s): the next committee under the attested state root
     period = chain["checkpoint"]["period"]
     if ctx.path(f"{L}/update_{period}.ssz").exists():
@@ -287,6 +349,7 @@ def devnet_lc(ctx, run: str, captures=("capture-1", "capture-2"), adoption_parts
                                        GINDEX["finalized_root"][upd["layout"]], upd["attested"]["state_root"]),
             f"update_{period}: not a finality update whose finality branch verifies")
         exp(fin_slot <= upd["attested"]["slot"], f"update_{period}: finalized after its attested slot")
+        signed.append((f"update_{period}", upd))
         lines.append(f"update_{period}: {upd['layout']}, attested slot {upd['attested']['slot']}, signed at {upd['signature_slot']} "
                      f"by {signers(upd)}/512; it finalizes slot {fin_slot}"
                      + (" (the checkpoint)" if beacon_root(fin_beacon) == cp else "")
@@ -324,6 +387,7 @@ def devnet_lc(ctx, run: str, captures=("capture-1", "capture-2"), adoption_parts
         exp(last < fin["slot"] <= att["slot"] < fu["signature_slot"], f"{c}: slots out of order ({last}, {fin['slot']}, "
             f"{att['slot']}, {fu['signature_slot']})")
         exp(signers(fu) * 3 >= 2 * COMMITTEE, f"{c}: {signers(fu)}/512 signers, below two thirds")
+        signed.append((c, fu))
         exp((fu["signature_slot"] // SLOTS_PER_EPOCH) // EPOCHS_PER_PERIOD == last_period,
             f"{c}: signed outside the checkpoint's period (the instance knows only that period's committee)")
         fields = rlp_list(rlp)  # parent, ommers, coinbase, state root, ..., number (index 8)
@@ -346,6 +410,16 @@ def devnet_lc(ctx, run: str, captures=("capture-1", "capture-2"), adoption_parts
                      "block hash, its branches and the finality branch verify; the vault's account path and its "
                      f"{len(fx['storage'][0]['slots'])} slots verify under that header's state root (e2e/crown/mpt.py)")
         last = fin["slot"]
+    # -- the sync committee's signatures: every update's aggregate signature by its participants, over its signing root
+    # under the devnet's genesis validators root and fork versions (every update here is signed in the checkpoint's
+    # period, by the bootstrap's committee: checked above)
+    if keys is not None and not problems:  # (the pairings cost seconds: only over records that hold so far)
+        for what, u in signed:
+            exp(sync_signature_ok(u, keys, chain), f"{what}: the sync committee's BLS signature does not verify")
+        lines.append(f"BLS: the bootstrap's 512 keys ({distinct} distinct) decompressed, in G1's r-torsion and summing to "
+                     f"its aggregate key; {len(signed)} sync aggregate signature(s) ({', '.join(w for w, _ in signed)}) "
+                     "verified by FastAggregateVerify over each update's signing root (DOMAIN_SYNC_COMMITTEE, the fork "
+                     "version at its signature slot - 1, the devnet's genesis validators root): scripts/verifylib/bls12381.py")
     # -- the LEZ instance session A created: the instance of this configuration and checkpoint
     a = js(f"{run}/lez/session-a/session-a.json")
     store_fork = {"electra": 3, "gloas": 4}[boot["layout"]]
@@ -362,10 +436,6 @@ def devnet_lc(ctx, run: str, captures=("capture-1", "capture-2"), adoption_parts
     lines.append(f"LEZ instance: session A's attestationRootId {a['attestationRootId'][:12]}… = H(program ‖ instance id), the "
                  "instance id H(config ‖ checkpoint) recomputed over chain.json (genesis validators root, fork versions "
                  "and epochs, slot length, weak-subjectivity period) and the bootstrap's checkpoint")
-    lines.append("LIMIT: the sync committee's BLS signatures are verified by the Rust differential "
-                 "(crates/ferrata-spectests/tests/helios_step_oracle.rs devnet_real_cl_records_agree_with_helios_on_step_path: "
-                 "Helios 0.12.0 and the program's step path over these files), not here: this check counts the signer "
-                 "bits and binds the files by hash and Merkle branch only")
     lines.append("LIMIT: the LEZ transactions that applied these updates are not decoded from the recorded node answers "
                  "and matched to these files byte for byte; session A's instance id (over this configuration and "
                  "checkpoint) and the driver's logs name them")
@@ -375,7 +445,8 @@ def devnet_lc(ctx, run: str, captures=("capture-1", "capture-2"), adoption_parts
 
 @check(id="lez040-run-zone-bridge-realcl", family="record", mode="offline", tier="quick", rows=("RFP-022 F.7",),
        evidence=(), title="LEZ v0.4.0 bridge round trip on a devnet with a real consensus layer, rebuilt from its record",
-       what="the devnet's configuration against its node's answers; the bootstrap's, period update's and finality "
+       what="the devnet's configuration against its node's answers; the sync committee's BLS signatures of every recorded "
+            "update (FastAggregateVerify, standard library); the bootstrap's, period update's and finality "
             "updates' roots and branches; each capture's block bound to its finality update; the LEZ instance's id over "
             "the devnet's configuration; then the round trip's attestations, burns, proofs and vault (checks_zone_v040)",
        against="the run's eth/ (config, genesis, the beacon node's light-client answers), lez/ (session A, the captures) "

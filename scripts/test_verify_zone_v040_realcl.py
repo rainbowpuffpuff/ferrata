@@ -64,6 +64,16 @@ class Probe(unittest.TestCase):
         self.assertEqual("0x" + m.update(self.fus[0])["finalized"]["block_hash"].hex(),
                          "0x04b3af03f5b7d0e1c1c560e684a21db71d04aa69a7cf875492b53fb0b791012f")
 
+    def test_probe_signatures(self):
+        # the probe's committee and its three updates' sync aggregate signatures (Gloas at epoch 1 there)
+        keys = m.committee_points(m.bootstrap(self.boot)["committee"])
+        for raw in [self.upd] + self.fus:
+            self.assertTrue(m.sync_signature_ok(m.update(raw), keys, self.chain))
+        forged = m.update(flip(self.fus[1], 2 * m.GLOAS_HEADER + 288 + 64 + 5))
+        self.assertFalse(m.sync_signature_ok(forged, keys, self.chain))
+        other_root = dict(self.chain, genesis_validators_root="0x" + "11" * 32)
+        self.assertFalse(m.sync_signature_ok(m.update(self.fus[1]), keys, other_root))
+
     def test_ws_period_and_borsh(self):
         self.assertEqual(m.ws_period(64 * 32 * 10**9), 256)  # MIN_VALIDATOR_WITHDRAWABILITY_DELAY: the churn term is 0
         self.assertEqual(m.ws_period(33_554_432 * 10**9), 256 + 10 * 33_554_432 * 10**9 // (512 * 10**9 * 200))
@@ -74,6 +84,43 @@ class Probe(unittest.TestCase):
 
 
 RUN = ROOT / m.RUN
+VECTORS = ROOT / "vectors/bls12-381-tests-v0.1.2"  # scripts/fetch-vectors.sh (CI's test job fetches them)
+
+
+@unittest.skipUnless(VECTORS.is_dir(), "ethereum/bls12-381-tests v0.1.2 not fetched (scripts/fetch-vectors.sh)")
+class OfficialVectors(unittest.TestCase):
+    """scripts/verifylib/bls12381.py against ethereum/bls12-381-tests v0.1.2: hash_to_G2, fast_aggregate_verify."""
+
+    def test_hash_to_g2(self):
+        import re
+        from verifylib import bls12381 as b
+        dst = b"QUUX-V01-CS02-with-BLS12381G2_XMD:SHA-256_SSWU_RO_"
+        files = sorted((VECTORS / "hash_to_G2").glob("*.yaml"))
+        self.assertTrue(files)
+        for f in files:
+            t = f.read_text()
+            msg = re.search(r"msg: ([^}\n]*)\}", t).group(1).strip().strip("'\"")
+            xs = re.search(r"x: '([^']*)'", t).group(1).split(",")
+            ys = re.search(r"y: '([^']*)'", t).group(1).split(",")
+            want = ((int(xs[0], 16), int(xs[1], 16)), (int(ys[0], 16), int(ys[1], 16)))
+            self.assertEqual(b.hash_to_g2(msg.encode(), dst), want, f.name)
+
+    def test_fast_aggregate_verify(self):
+        import re
+        from verifylib import bls12381 as b
+        files = sorted((VECTORS / "fast_aggregate_verify").glob("*.yaml"))
+        self.assertTrue(files)
+        for f in files:
+            t = f.read_text()
+            want = re.search(r"output: (\w+)", t).group(1) == "true"
+            try:
+                keys = [b.g1_decompress(bytes.fromhex(k[2:])) for k in re.findall(r"'(0x[0-9a-f]{96})'", t)]
+                got = all(k is not None for k in keys) and b.fast_aggregate_verify(
+                    keys, bytes.fromhex(re.search(r"message: '0x([0-9a-f]*)'", t).group(1)),
+                    bytes.fromhex(re.search(r"signature: '0x([0-9a-f]*)'", t).group(1)))
+            except ValueError:
+                got = False
+            self.assertEqual(got, want, f.name)
 
 
 @unittest.skipUnless((RUN / "vault-checks.json").exists(), "the round trip's record is not in this checkout")
@@ -147,18 +194,30 @@ class Record(unittest.TestCase):
         self.edit_bytes("lez/inputs/capture-1/finality_update.ssz", 2 * m.GLOAS_HEADER + 288 + 64 + 10)
         self.fails("records another finality update")
 
-    def test_a_forged_signature_with_its_hash_is_this_checks_limit(self):
-        # the same byte with fixture.json re-hashed passes here: BLS is the Rust differential's (the check's LIMIT line)
-        rel = "lez/inputs/capture-1/finality_update.ssz"
-        self.edit_bytes(rel, 2 * m.GLOAS_HEADER + 288 + 64 + 10)
-        b = (self.tmp / m.RUN / rel).read_bytes()
+    def rehashed(self, cap, data):
+        """capture `cap`'s finality_update.ssz replaced by `data`, its fixture.json's hash made to match."""
+        import hashlib
+        rel = f"lez/inputs/{cap}/finality_update.ssz"
+        (self.tmp / m.RUN / rel).write_bytes(data)
 
         def rehash(v):
-            import hashlib
-            v["finality_update"]["sha256"] = hashlib.sha256(b).hexdigest()
-        self.edit_json("lez/inputs/capture-1/fixture.json", rehash)
-        lines = m.zone_v040_realcl(self.ctx)
-        self.assertTrue(any(x.startswith("LIMIT: the sync committee's BLS signatures") for x in lines))
+            v["finality_update"]["sha256"] = hashlib.sha256(data).hexdigest()
+        self.edit_json(f"lez/inputs/{cap}/fixture.json", rehash)
+
+    def test_a_forged_signature_with_its_hash_is_refused(self):
+        # the hash binding passes, the BLS verification does not
+        rel = "lez/inputs/capture-1/finality_update.ssz"
+        b = (self.tmp / m.RUN / rel).read_bytes()
+        self.rehashed("capture-1", flip(b, 2 * m.GLOAS_HEADER + 288 + 64 + 40))
+        self.fails("capture-1: the sync committee's BLS signature does not verify")
+
+    def test_a_dropped_signer_is_refused(self):
+        # one participant's bit cleared (511 of 512, above two thirds): the aggregate key no longer matches
+        rel = "lez/inputs/capture-2/finality_update.ssz"
+        b = bytearray((self.tmp / m.RUN / rel).read_bytes())
+        b[2 * m.GLOAS_HEADER + 288] &= 0xFE
+        self.rehashed("capture-2", bytes(b))
+        self.fails("capture-2: the sync committee's BLS signature does not verify")
 
     def test_signer_bits_below_two_thirds(self):
         p = self.tmp / m.RUN / "lez/inputs/capture-2/finality_update.ssz"

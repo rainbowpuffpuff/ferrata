@@ -67,11 +67,15 @@ genesis; the LEZ zone's leader proofs are in dev mode (as every LEZ devnet here)
 
 **Check it:** `python3 -I scripts/verify.py lez040-run-zone-bridge-realcl` (offline: the devnet's configuration
 against its node's answers; the hash tree roots and Merkle branches of the bootstrap, the period update and the
-finality updates; each capture's block bound by keccak to its finality update and its account proof to that header's
-state root; the LEZ instance's id recomputed over the devnet's configuration; then R2's round-trip checks over this
-record: attestations, burns, the three Groth16 seals under RISC Zero 3.1.0, the vault's records, the journal's words).
-The sync committee's BLS signatures over these files: `cd crates/ferrata-spectests && cargo test --release --locked
---test helios_step_oracle devnet_real_cl` (Helios 0.12.0 and the program's step path; 0 disagreements).
+finality updates; the sync committee's BLS signatures: the bootstrap's 512 keys valid and summing to its aggregate key,
+and the aggregate signature of the period update and of both captures' finality updates verified by FastAggregateVerify
+under the devnet's genesis validators root and fork versions, in pure Python (`scripts/verifylib/bls12381.py`, checked
+against the ethereum/bls12-381-tests vectors); each capture's block bound by keccak to its finality update and the
+vault's account and slot proofs to that header's state root; the LEZ instance's id recomputed over the devnet's
+configuration; then R2's round-trip checks over this record: attestations, burns, the three Groth16 seals under RISC
+Zero 3.1.0, the vault's records, the journal's words; about 13 s). The same files through Helios 0.12.0 and the
+program's step path: `cd crates/ferrata-spectests && cargo test --release --locked --test helios_step_oracle
+devnet_real_cl` (0 disagreements; CI's test job runs it with the workspace's tests).
 
 **Earlier attempt (its log lines open logs/zone-bridge.log):** the first zone run (15:20Z) applied the devnet's
 bootstrap on LEZ (Init and both adoption parts), then the program refused period 0's update as Lodestar served it
