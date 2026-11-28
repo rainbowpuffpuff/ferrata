@@ -70,7 +70,7 @@ def _states(problems: list, where: str, line: str | None, fragments) -> None:
                "checks verify, the rc3 round trip's steps.tsv (which rc3-roundtrip-record checks with CI's check stage), "
                "and the registry and --coverage of this verify.py",
        inputs=(EVIDENCE_DOC, STATUS_DOC, VERIFY_DOC, RUN_SUMMARY, RT_STEPS, "scripts/verify-mainnet-risc0.py",
-               "e2e/runs", "vault/test", "bridge/artifacts", "lez/results", "checkpoint/artifacts", "bench/report",
+               "docs/port-v0.4.0/privacy-real-v0.4.0", "e2e/runs", "vault/test", "bridge/artifacts", "lez/results", "checkpoint/artifacts", "bench/report",
                "checkpoint/realblocks", "checkpoint/attestor/runs", "scripts/ci/row-tests.toml",
                "scripts/ci/check-row-tests.py"))
 def evidence_rows_integ(ctx):

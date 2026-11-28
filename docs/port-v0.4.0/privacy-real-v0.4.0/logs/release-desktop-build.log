@@ -1,0 +1,6 @@
+{"bytes":230360,"image_id":"0xfc50fbc34f3ecddcfb5be6abcbfafd4f721aaea96b781c990458b19a530dabe3","program":"<work>/out/releases/release.bin","sha256":"e00eb7ed2fbc1620cca23cc76a11264b6ba80f5d97a02c2200e95598e47368cb"}
+elf target/riscv-guest/methods/ferrata-guests/riscv32im-risc0-zkvm-elf/release/release
+{"bytes":230360,"image_id":"0xfc50fbc34f3ecddcfb5be6abcbfafd4f721aaea96b781c990458b19a530dabe3","program":"<work>/out/releases/release.bin","sha256":"e00eb7ed2fbc1620cca23cc76a11264b6ba80f5d97a02c2200e95598e47368cb"}
+{"bytes":230360,"image_id":"0xfc50fbc34f3ecddcfb5be6abcbfafd4f721aaea96b781c990458b19a530dabe3","program":"<work>/out/releases/release.bin","sha256":"e00eb7ed2fbc1620cca23cc76a11264b6ba80f5d97a02c2200e95598e47368cb"}
+release program 0xfc50fbc34f3ecddcfb5be6abcbfafd4f721aaea96b781c990458b19a530dabe3, docs/image-ids.md release_31 0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd
+user ELF sha256 d45f3ed2f9c53d3b6f30873dcec67db8f0bb48369dfd663f61187e3314274825 (target/riscv-guest/methods/ferrata-guests/riscv32im-risc0-zkvm-elf/release/release)
