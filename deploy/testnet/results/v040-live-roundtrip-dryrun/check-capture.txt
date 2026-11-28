@@ -1,0 +1,4 @@
+update_1424.ssz: attested slot 11665481, period 1425's committee (434 distinct keys) under its attested state root (next-committee branch verified)
+finality_update.ssz: attested slot 11679808, signed at 11679809 by 474/512; it finalizes slot 11679744, execution block 12231715 0x2c91aaf41414cfb1e38f61485987b4e7054f3842612f9793ca32b2117428b8db (keccak of header.rlp; finality and block-hash branches verified)
+BLS: the aggregate signature verifies (FastAggregateVerify, Sepolia's genesis validators root and fork version at the signature slot)
+CAPTURE OK

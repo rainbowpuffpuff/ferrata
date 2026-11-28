@@ -211,6 +211,98 @@ class Record(unittest.TestCase):
         self.rehashed("capture-1", flip(b, 2 * m.GLOAS_HEADER + 288 + 64 + 40))
         self.fails("capture-1: the sync committee's BLS signature does not verify")
 
+    def test_another_valid_update_for_the_same_block_is_refused(self):
+        # review M3: capture-1's finality update signed one slot later (the same fork, so the same signing root: its
+        # BLS signature still verifies, its roots, branches and block binding hold); the Open on LEZ carried the other
+        u = bytearray((self.tmp / m.RUN / "lez/inputs/capture-1/finality_update.ssz").read_bytes())
+        at = 2 * m.GLOAS_HEADER + 448
+        u[at:at + 8] = (m.u64(bytes(u), at) + 1).to_bytes(8, "little")
+        self.rehashed("capture-1", bytes(u))
+        self.fails("LEZ: the Open at block 134 does not carry capture-1's update byte for byte")
+
+    def export(self):
+        import io
+        import tarfile
+        import subprocess
+        raw = (self.tmp / m.RUN / "lez/session-b/driver-export.tar.zst").read_bytes()
+        try:
+            from compression import zstd
+            data = zstd.decompress(raw)
+        except ImportError:
+            data = subprocess.run(["zstd", "-q", "-d", "-c"], input=raw, capture_output=True, check=True).stdout
+        with tarfile.open(fileobj=io.BytesIO(data)) as t:
+            return t.extractfile("export/blocks.borsh").read()
+
+    def repack(self, blocks: bytes):
+        import io
+        import subprocess
+        import tarfile
+        buf = io.BytesIO()
+        with tarfile.open(fileobj=buf, mode="w") as t:
+            info = tarfile.TarInfo("export/blocks.borsh")
+            info.size = len(blocks)
+            t.addfile(info, io.BytesIO(blocks))
+        try:
+            from compression import zstd
+            data = zstd.compress(buf.getvalue())
+        except ImportError:
+            data = subprocess.run(["zstd", "-q", "-c"], input=buf.getvalue(), capture_output=True, check=True).stdout
+        (self.tmp / m.RUN / "lez/session-b/driver-export.tar.zst").write_bytes(data)
+
+    def test_the_export_repacks_unchanged(self):
+        self.repack(self.export())
+        lines = m.zone_v040_realcl(self.ctx)
+        self.assertTrue(any(x.startswith("LEZ: the zone's blocks 60..214") for x in lines))
+
+    def test_an_altered_init_in_the_export_is_refused(self):
+        # review M3: one byte of the Init's bootstrap changed in the zone's block 60 (its hash no longer recomputes)
+        raw = self.export()
+        header = (self.tmp / m.RUN / "eth/lc/bootstrap.ssz").read_bytes()[m.ELECTRA_BOOTSTRAP_FIXED:]
+        at = raw.index(header)  # the bootstrap's light-client header, inside the Init's compact bootstrap
+        self.repack(flip(raw, at + 100))
+        self.fails("LEZ: block 60's hash does not recompute from its bytes")
+
+    def test_period_update_forged_signature_with_its_source_hash_is_refused(self):
+        # review M1: update_0.ssz's aggregate signature changed and SOURCE.json's recorded hash refreshed
+        import hashlib
+        rel = "eth/lc/update_0.ssz"
+        p = self.tmp / m.RUN / rel
+        b = flip(p.read_bytes(), m.ELECTRA_UPDATE_FIXED - 104 + 30)
+        p.write_bytes(b)
+
+        def rehash(rows):
+            for r in rows:
+                if r.get("file") == "update_0.ssz":
+                    r["sha256"] = hashlib.sha256(b).hexdigest()
+                    r.setdefault("split", {})["sha256"] = hashlib.sha256(b).hexdigest()
+        self.edit_json("eth/lc/SOURCE.json", rehash)
+        self.fails("update_0: the sync committee's BLS signature does not verify")
+
+    def test_an_emptied_deposit_log_is_refused(self):
+        # review M2: capture-1's Deposit logs removed
+        f = next((self.tmp / m.RUN / "lez/inputs/capture-1").glob("deposits_*.json"))
+        f.write_text("[]\n")
+        self.fails("capture-1: 0 deposit logs, the proven leaf count is 1")
+
+    def test_an_altered_deposit_amount_is_refused(self):
+        # review M2: one Deposit log's amount changed: the logs no longer rebuild the proven deposit root
+        f = next((self.tmp / m.RUN / "lez/inputs/capture-2").glob("deposits_*.json"))
+        logs = json.loads(f.read_text())
+        d = logs[1]["data"]
+        word = int(d[2 + 128:2 + 192], 16) + 1
+        logs[1]["data"] = d[:2 + 128] + format(word, "064x") + d[2 + 192:]
+        f.write_text(json.dumps(logs))
+        self.fails("capture-2: the deposit logs do not rebuild the proven deposit root (slot 0)")
+
+    def test_removed_replay_rows_are_refused(self):
+        # review M4: the vault leg's replay refusals left out of vault-checks.json
+        def drop(v):
+            v["replaysRefused"] = []
+        self.edit_json("vault-checks.json", drop)
+        with self.assertRaises(CheckFailed) as e:
+            m.zone_v040_realcl(self.ctx)
+        self.assertIn("replays recorded for []", str(e.exception))
+
     def test_a_dropped_signer_is_refused(self):
         # one participant's bit cleared (511 of 512, above two thirds): the aggregate key no longer matches
         rel = "lez/inputs/capture-2/finality_update.ssz"

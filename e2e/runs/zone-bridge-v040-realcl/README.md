@@ -4,8 +4,11 @@
 in the same box command (`tmp/after-releases-zone-bridge-v040-realcl`), `wraps vault verify`; a Modal build box,
 28 November 2026, from 15:36:35 UTC to stage verify, started 16:52:05 ([`logs/zone-bridge.log`](logs/zone-bridge.log);
 its lines before 15:36:35 are the first zone attempt, below; its line "then stage verify" had the box's scratch path,
-shortened by hand as the scrub would). [`logs/verify.log`](logs/verify.log) is stage verify's output (paths shortened). Nothing was sent to any public network: the devnet has no peers and listens on loopback only, and
-`e2e/crown/sepolia.sh`'s proxy had the devnet's endpoint as its only one ([`net/proxy.log`](net/proxy.log)).
+shortened by hand as the scrub would). [`logs/verify.log`](logs/verify.log) is stage verify's output (paths shortened). No request or transaction went to a public Ethereum network: the devnet has no peers and listens on loopback only,
+and `e2e/crown/sepolia.sh`'s proxy had the devnet's endpoint as its only one ([`net/proxy.log`](net/proxy.log)).
+Outside the chains: the box downloaded the clients' release archives from GitHub (`e2e/realcl/devnet.sh fetch`, each
+held to its pinned sha256), the run ran on a Modal build box, and its three Groth16 steps ran on Modal with RISC Zero's
+prover image (`e2e/crown/wrap.py`).
 
 Inputs as the zone piece's run [`../zone-bridge-v040/`](../zone-bridge-v040/README.md): LEZ v0.4.0 `a255b42c`, its bundle (sha256
 `34b8e31d…`, the zone piece's: the four-key devnet's binaries with this tree's v0.4.0 programs, `ferrata_lez.bin` `66466e83…`,
@@ -50,8 +53,8 @@ anvil did not.
 **What this shows:** on LEZ v0.4.0, with a zone of four sequencers, the bridge's whole round trip works with the
 LEZ-side light client following the sync committee of a real consensus layer: the attestation program took that
 layer's bootstrap, its period update and the two finality updates that finalized the deposits' blocks (on the
-chain, across the Electra-to-Gloas layout change; the driver's logs and session A's instance id, recomputed over the
-devnet's configuration, show it: the offline check does not decode those LEZ transactions from the node's answers), and every deposit, claim, burn, the checkpoint and the releases are
+chain, across the Electra-to-Gloas layout change; the offline check decodes those LEZ transactions from session B's
+driver export and finds the recorded files in them byte for byte), and every deposit, claim, burn, the checkpoint and the releases are
 as in the zone piece's run, the releases paid on the same network the deposits were made on, with W and the release delay in real
 time.
 
@@ -72,8 +75,12 @@ and the aggregate signature of the period update and of both captures' finality 
 under the devnet's genesis validators root and fork versions, in pure Python (`scripts/verifylib/bls12381.py`, checked
 against the ethereum/bls12-381-tests vectors); each capture's block bound by keccak to its finality update and the
 vault's account and slot proofs to that header's state root; the LEZ instance's id recomputed over the devnet's
-configuration; then the zone piece's round-trip checks over this record: attestations, burns, the three Groth16 seals under RISC
-Zero 3.1.0, the vault's records, the journal's words; about 13 s). The same files through Helios 0.12.0 and the
+configuration; the LEZ transactions that applied these files, decoded from session B's driver export
+(`lez/session-b/driver-export.tar.zst`: the zone's blocks 60 to 214 rehashed, each naming its parent's, their hashes
+`checkpoint/blocks.tsv`'s to the proven tip): the Init carries the configuration, the checkpoint and bootstrap.ssz's
+compact form, the three Opens the compact forms of update_0.ssz and both captures' finality updates, the four adoption
+parts the committees' keys, all byte for byte; then the zone piece's round-trip checks over this record: attestations, burns, the
+three Groth16 seals under RISC Zero 3.1.0, the vault's records, the journal's words; about 13 s). The same files through Helios 0.12.0 and the
 program's step path: `cd crates/ferrata-spectests && cargo test --release --locked --test helios_step_oracle
 devnet_real_cl` (0 disagreements; CI's test job runs it with the workspace's tests).
 
