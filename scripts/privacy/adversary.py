@@ -405,6 +405,8 @@ CLASSES = [
     (r"\.commitment_root$|^commitment_root\.", TIME, "LEZ: the commitment-set root (state the proof read)"),
     (r"^boundary\[\]\.(out|in)\.(from|to)$|^fee\.fallback\.boundary\[\]\.(out|in)\.(from|to)$", FRESH,
      "LEZ: the sender's one-time alias (where it varies)"),
+    (r"^recovery_bindings\[\]\.address$", FRESH, "LEZ: the payer's one-time alias its recovery note binds (the wallet's "
+     "fee refund)"),
     (r"Burn\.(r|memo|mac|c_out)$", FRESH, "the burn note (tag, encrypted recipient, mac, COut)"),
     (r"^derived\.burn_record_account$", FRESH, "the burn record account, a PDA of the note's tag r"),
     (r"^witness_set$", FRESH, "the proof (dev mode: a fake receipt) or the submitter's signature"),
@@ -435,6 +437,18 @@ def classify(name):
         if re.search(pat, norm(name)):
             return cls, what
     return None, None
+
+
+def refund_follows_fee(groups):
+    """LEZ v0.4.0's block publishes each transaction's whole receipt (LEZ #1107), the refund of the fee reserve
+    included. True if some LEZ group names refunds and, in every such group, refund + fee_base + tip is one value
+    across its records (the fixed reserve, or the payer's declared maximum): the refund is then the reserve less the
+    fee charged, and moves with the base fee (time)."""
+    named = [recs for recs in groups if recs and recs[0].chain == "lez"
+             and all(any(n == "receipt.refund" for n, _ in x.fields) for x in recs)]
+    return bool(named) and all(
+        len({sum(int.from_bytes(v, "little") for n, v in x.fields if n in ("receipt.refund", "receipt.fee_base", "receipt.tip"))
+             for x in recs}) == 1 for recs in named)
 
 
 # ------------------------------------------------------------------------------------------------
@@ -667,7 +681,8 @@ B6_MAP = [  # (operation kinds, normalized field pattern, the section B6 item it
     ("claim burn", r"native\.Credit$", "a one-time fee alias with a fixed reserve"),
     ("claim burn", r"time_ms$|^validity$|^block\.", "time"),
     ("claim", r"Issue\.leaf_count$|StateReply\.state$|message\.Read$", "the root read"),
-    ("claim burn", r"\.(out|in)\.(from|to)$", "a one-time fee alias with a fixed reserve", "varies"),
+    ("claim burn", r"\.(out|in)\.(from|to)$|^recovery_bindings\[\]\.address$", "a one-time fee alias with a fixed reserve",
+     "varies"),
     ("burn", r"Burn\.(r|memo|mac|c_out)$|derived\.burn_record_account", "the burn note"),
     ("import-root", r"ImportRoot\.", "the vault's root at a block"),
     ("deposit", r"^tx\.from$|Deposit\.depositor$|^balance", "depositor"),
@@ -1200,14 +1215,7 @@ def main():
             EXPLAINED[n] = (TIME, "LEZ execution gas: follows the position (the shared state the public part updates)")
     if list(checks.values())[2]:
         EXPLAINED["receipt.gasUsed"] = (TIME, "gas used: the first release's relay fee creates the relayer's account")
-    # LEZ v0.4.0's block publishes each transaction's whole receipt (LEZ #1107), the refund of the fee reserve
-    # included. If refund + fee_base + tip is one value across every record of each LEZ group (the fixed reserve, or the
-    # payer's declared maximum), the refund is the reserve less the fee charged: it moves with the base fee (time).
-    refund_groups = [k for k, recs in G.items() if recs[0].chain == "lez"
-                     and all(any(n == "receipt.refund" for n, _ in x.fields) for x in recs)]
-    if refund_groups and all(len({sum(int.from_bytes(v, "little") for n, v in x.fields
-                                      if n in ("receipt.refund", "receipt.fee_base", "receipt.tip"))
-                                  for x in G[k]}) == 1 for k in refund_groups):
+    if refund_follows_fee(G.values()):
         EXPLAINED["receipt.refund"] = (TIME, "LEZ v0.4.0: the reserve refunded, the reserve less the base fee and tip "
                                              "charged (their sum one value in every record of the step): moves with the base fee")
     for k, recs in G.items():
@@ -1374,8 +1382,12 @@ def write_markdown(out_dir, results, lez_json, scenario, n, half):
          f"Bridge program image `{lez_json['bridge_image_id']}`; vault "
          f"`{scenario['vault']}` on chain {scenario['chain_id']}; configuration `{scenario['config_id']}`; "
          f"{n} users per direction; proofs: **{pr.get('mode', 'dev')}** (LEZ's privacy-preserving circuit "
-         f"`{pr.get('circuit_image_id')}`). Written by `scripts/privacy/adversary.py`.", "",
-         "## The differential gate", "", "| records | bytes (LEZ transaction / Ethereum calldata), min-max | identical once nullifiers, fresh randomness, own addresses and time are cut |", "|---|---|---|"]
+         f"`{pr.get('circuit_image_id')}`). Written by `scripts/privacy/adversary.py`.", ""]
+    if lez_json.get("shape") == "wallet":
+        s += ["Private claims and burns built as LEZ's wallet builds every private transaction (`FERRATA_PRIVACY_SHAPE="
+              "wallet`: dummy actions up to seven, notes padded, the fee refunded to the payer's alias under a recovery "
+              "note, the wallet's own randomness): such a run does not repeat byte for byte.", ""]
+    s += ["## The differential gate", "", "| records | bytes (LEZ transaction / Ethereum calldata), min-max | identical once nullifiers, fresh randomness, own addresses and time are cut |", "|---|---|---|"]
     for k, v in results["gate"].items():
         lo, hi = results["sizes"][k]
         s.append(f"| {k} | {lo:,}-{hi:,} | {'yes' if v['pass'] else 'NO: ' + v['detail']} |")

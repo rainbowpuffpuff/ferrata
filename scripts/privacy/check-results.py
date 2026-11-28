@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The privacy suite's CI gate (RFP-022 Privacy #1, #4, #6). Standard library only.
 
-    python3 -I scripts/privacy/check-results.py OUT_DIR [--committed DIR]
+    python3 -I scripts/privacy/check-results.py OUT_DIR [--committed DIR | --no-published]
     python3 -I scripts/privacy/check-results.py --self-test
 
 `scripts/privacy/run.sh` runs the 20 users' round trips and `scripts/privacy/adversary.py` writes
@@ -41,7 +41,9 @@ After `scripts/privacy/run.sh [OUT_DIR]` (its OUT_DIR defaults to docs/privacy/g
     python3 -I scripts/privacy/check-results.py OUT_DIR
 
 `--self-test` loads each committed copy's `results.json` instead (both tags'), flips one verdict at a
-time in memory and checks that each altered case is refused.
+time in memory and checks that each altered case is refused. `--no-published` leaves out check 5, for a
+run that cannot repeat byte for byte and has no published copy: the suite in LEZ's wallet shape
+(`FERRATA_PRIVACY_SHAPE=wallet`, the wallet's own randomness); every other check stands.
 """
 
 import json
@@ -128,13 +130,19 @@ def adversary_succeeds(av, n):
             and av["success"] >= CONTROL_SUCCESS and av.get("exactly_identified", -1) >= max(1, n // 2))
 
 
+def lez_tag_of(manifest):
+    """The one LEZ tree a Cargo manifest's paths name (`../../upstream/lez-<tag>/...`, as lez/scripts/lez-select.sh
+    writes them), or None when it names none or several."""
+    tags = set(re.findall(r"upstream/lez-([A-Za-z0-9.+-]*)/", manifest))
+    return tags.pop() if len(tags) == 1 else None
+
+
 def selected_lez_tag():
-    """The LEZ tag `lez/harness` (the collector) is built against: the one LEZ tree its manifest names, or None."""
+    """The LEZ tag `lez/harness` (the collector) is built against, or None."""
     try:
-        tags = set(re.findall(r"upstream/lez-([A-Za-z0-9.+-]*)/", (REPO / "lez" / "harness" / "Cargo.toml").read_text()))
+        return lez_tag_of((REPO / "lez" / "harness" / "Cargo.toml").read_text())
     except OSError:
         return None
-    return tags.pop() if len(tags) == 1 else None
 
 
 def committed_default():
@@ -465,13 +473,16 @@ def self_test(committed=COMMITTED_DEFAULT):
 
 def main(argv):
     committed = None
+    published = True
     rest = []
     i = 0
     while i < len(argv):
         arg = argv[i]
         if arg == "--self-test":
             return max(self_test(c) for c in (COMMITTED_DEFAULT, COMMITTED_V040))
-        if arg == "--committed":
+        if arg == "--no-published":
+            published = False
+        elif arg == "--committed":
             i += 1
             if i >= len(argv):
                 print("check-results.py: --committed needs a directory", file=sys.stderr)
@@ -485,6 +496,14 @@ def main(argv):
               "(or: --self-test)", file=sys.stderr)
         return 2
     out_dir = Path(rest[0])
+    if not published:
+        if committed is not None:
+            print("check-results.py: --no-published and --committed exclude each other", file=sys.stderr)
+            return 2
+        res = parse_results(load_files(out_dir)["results.json"])
+        checks = [c for c in all_checks(res, {}, {}, res, out_dir) if not c[0].startswith("5 published")]
+        print("published copy: none (--no-published: check 5 left out)")
+        return 1 if report(checks) else 0
     if committed is None:
         committed = committed_default()
         print(f"published copy: {committed.relative_to(REPO)} (lez/harness on LEZ {selected_lez_tag() or 'unknown'})")
