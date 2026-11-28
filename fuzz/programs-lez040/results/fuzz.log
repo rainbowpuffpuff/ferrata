@@ -1,0 +1,69 @@
+WARNING: Failed to find function "__sanitizer_acquire_crash_state".
+WARNING: Failed to find function "__sanitizer_print_stack_trace".
+WARNING: Failed to find function "__sanitizer_set_death_callback".
+INFO: Running with entropic power schedule (0xFF, 100).
+INFO: Seed: 4126260261
+INFO: Loaded 1 modules   (10408 inline 8-bit counters): 10408 [0x55da2ac60870, 0x55da2ac63118), 
+INFO: Loaded 1 PC tables (10408 PCs): 10408 [0x55da2ac63118,0x55da2ac8bb98), 
+INFO: -fork=2: fuzzing in separate process(s)
+INFO: -fork=2: 654 seed inputs, starting to fuzz in <scratch>FuzzerTemp.FuzzWithFork5150.dir
+#92387: cov: 2132 ft: 4716 corp: 654 exec/s: 46193 oom/timeout/crash: 0/0/0 time: 2s job: 1 dft_time: 0
+#253684: cov: 2440 ft: 5091 corp: 768 exec/s: 53765 oom/timeout/crash: 0/0/0 time: 3s job: 2 dft_time: 0
+#456353: cov: 2509 ft: 5172 corp: 791 exec/s: 50667 oom/timeout/crash: 0/0/0 time: 6s job: 3 dft_time: 0
+#738750: cov: 2574 ft: 5274 corp: 822 exec/s: 56479 oom/timeout/crash: 0/0/0 time: 8s job: 4 dft_time: 0
+#1105328: cov: 2607 ft: 5334 corp: 835 exec/s: 61096 oom/timeout/crash: 0/0/0 time: 12s job: 5 dft_time: 0
+#1527907: cov: 2638 ft: 5391 corp: 854 exec/s: 60368 oom/timeout/crash: 0/0/0 time: 15s job: 6 dft_time: 0
+#1936500: cov: 2685 ft: 5446 corp: 872 exec/s: 51074 oom/timeout/crash: 0/0/0 time: 20s job: 7 dft_time: 0
+#2510180: cov: 2739 ft: 5526 corp: 893 exec/s: 63742 oom/timeout/crash: 0/0/0 time: 24s job: 8 dft_time: 0
+#3182220: cov: 2761 ft: 5548 corp: 900 exec/s: 67204 oom/timeout/crash: 0/0/0 time: 30s job: 9 dft_time: 0
+#3858034: cov: 2774 ft: 5561 corp: 908 exec/s: 61437 oom/timeout/crash: 0/0/0 time: 35s job: 10 dft_time: 0
+#4591645: cov: 2829 ft: 5620 corp: 925 exec/s: 61134 oom/timeout/crash: 0/0/0 time: 42s job: 11 dft_time: 0
+#5297893: cov: 2920 ft: 5725 corp: 941 exec/s: 54326 oom/timeout/crash: 0/0/0 time: 48s job: 12 dft_time: 0
+#6211634: cov: 2930 ft: 5751 corp: 947 exec/s: 65267 oom/timeout/crash: 0/0/0 time: 56s job: 13 dft_time: 0
+#7114820: cov: 2952 ft: 5774 corp: 954 exec/s: 60212 oom/timeout/crash: 0/0/0 time: 63s job: 14 dft_time: 0
+#8159964: cov: 2963 ft: 5785 corp: 960 exec/s: 65321 oom/timeout/crash: 0/0/0 time: 72s job: 15 dft_time: 0
+#9204683: cov: 2982 ft: 5825 corp: 971 exec/s: 61454 oom/timeout/crash: 0/0/0 time: 80s job: 16 dft_time: 0
+#10394568: cov: 2986 ft: 5830 corp: 974 exec/s: 66104 oom/timeout/crash: 0/0/0 time: 90s job: 17 dft_time: 0
+#11702621: cov: 3008 ft: 5853 corp: 981 exec/s: 68844 oom/timeout/crash: 0/0/0 time: 99s job: 18 dft_time: 0
+#12970800: cov: 3016 ft: 5905 corp: 989 exec/s: 63408 oom/timeout/crash: 0/0/0 time: 111s job: 19 dft_time: 0
+#14469640: cov: 3017 ft: 5916 corp: 993 exec/s: 71373 oom/timeout/crash: 0/0/0 time: 120s job: 20 dft_time: 0
+#15790171: cov: 3106 ft: 6009 corp: 1000 exec/s: 60024 oom/timeout/crash: 0/0/0 time: 133s job: 21 dft_time: 0
+#17281135: cov: 3106 ft: 6022 corp: 1002 exec/s: 64824 oom/timeout/crash: 0/0/0 time: 144s job: 22 dft_time: 0
+#18766334: cov: 3107 ft: 6055 corp: 1010 exec/s: 61883 oom/timeout/crash: 0/0/0 time: 157s job: 23 dft_time: 0
+#20395280: cov: 3112 ft: 6065 corp: 1014 exec/s: 65157 oom/timeout/crash: 0/0/0 time: 169s job: 24 dft_time: 0
+#22181774: cov: 3137 ft: 6096 corp: 1017 exec/s: 68711 oom/timeout/crash: 0/0/0 time: 183s job: 25 dft_time: 0
+#23615278: cov: 3139 ft: 6098 corp: 1019 exec/s: 53092 oom/timeout/crash: 0/0/0 time: 196s job: 26 dft_time: 0
+#25166560: cov: 3148 ft: 6119 corp: 1030 exec/s: 55402 oom/timeout/crash: 0/0/0 time: 211s job: 27 dft_time: 0
+#27225014: cov: 3152 ft: 6124 corp: 1032 exec/s: 70981 oom/timeout/crash: 0/0/0 time: 225s job: 28 dft_time: 0
+#29113594: cov: 3156 ft: 6129 corp: 1034 exec/s: 62952 oom/timeout/crash: 0/0/0 time: 241s job: 29 dft_time: 0
+#30966590: cov: 3156 ft: 6137 corp: 1037 exec/s: 59774 oom/timeout/crash: 0/0/0 time: 256s job: 30 dft_time: 0
+#32895750: cov: 3282 ft: 6517 corp: 1098 exec/s: 60286 oom/timeout/crash: 0/0/0 time: 273s job: 31 dft_time: 0
+#34879559: cov: 3286 ft: 6522 corp: 1101 exec/s: 60115 oom/timeout/crash: 0/0/0 time: 289s job: 32 dft_time: 0
+#36788495: cov: 3287 ft: 6538 corp: 1111 exec/s: 56145 oom/timeout/crash: 0/0/0 time: 307s job: 33 dft_time: 0
+#39032088: cov: 3291 ft: 6561 corp: 1120 exec/s: 64102 oom/timeout/crash: 0/0/0 time: 324s job: 34 dft_time: 0
+#41096206: cov: 3296 ft: 6578 corp: 1126 exec/s: 57336 oom/timeout/crash: 0/0/0 time: 343s job: 35 dft_time: 0
+#43186147: cov: 3301 ft: 6584 corp: 1131 exec/s: 56484 oom/timeout/crash: 0/0/0 time: 361s job: 36 dft_time: 0
+#45054495: cov: 3302 ft: 6629 corp: 1147 exec/s: 49167 oom/timeout/crash: 0/0/0 time: 381s job: 37 dft_time: 0
+#47361377: cov: 3313 ft: 6641 corp: 1152 exec/s: 59150 oom/timeout/crash: 0/0/0 time: 400s job: 38 dft_time: 0
+#49522129: cov: 3323 ft: 6656 corp: 1156 exec/s: 54018 oom/timeout/crash: 0/0/0 time: 421s job: 39 dft_time: 0
+#51825384: cov: 3327 ft: 6660 corp: 1157 exec/s: 56176 oom/timeout/crash: 0/0/0 time: 441s job: 40 dft_time: 0
+#54146806: cov: 3330 ft: 6667 corp: 1161 exec/s: 55271 oom/timeout/crash: 0/0/0 time: 464s job: 41 dft_time: 0
+#56487549: cov: 3331 ft: 6670 corp: 1163 exec/s: 54435 oom/timeout/crash: 0/0/0 time: 485s job: 42 dft_time: 0
+#58930463: cov: 3332 ft: 6685 corp: 1165 exec/s: 55520 oom/timeout/crash: 0/0/0 time: 508s job: 43 dft_time: 0
+#61514665: cov: 3332 ft: 6688 corp: 1167 exec/s: 57426 oom/timeout/crash: 0/0/0 time: 530s job: 44 dft_time: 0
+#64359211: cov: 3332 ft: 6688 corp: 1167 exec/s: 61837 oom/timeout/crash: 0/0/0 time: 554s job: 45 dft_time: 0
+#67073639: cov: 3332 ft: 6694 corp: 1168 exec/s: 57753 oom/timeout/crash: 0/0/0 time: 577s job: 46 dft_time: 0
+#69860053: cov: 3332 ft: 6703 corp: 1170 exec/s: 58050 oom/timeout/crash: 0/0/0 time: 602s job: 47 dft_time: 0
+#72646127: cov: 3332 ft: 6703 corp: 1170 exec/s: 56858 oom/timeout/crash: 0/0/0 time: 626s job: 48 dft_time: 0
+#75480734: cov: 3332 ft: 6703 corp: 1170 exec/s: 56692 oom/timeout/crash: 0/0/0 time: 652s job: 49 dft_time: 0
+#78454446: cov: 3332 ft: 6705 corp: 1171 exec/s: 58308 oom/timeout/crash: 0/0/0 time: 677s job: 50 dft_time: 0
+#81618512: cov: 3332 ft: 6711 corp: 1175 exec/s: 60847 oom/timeout/crash: 0/0/0 time: 704s job: 51 dft_time: 0
+#84567033: cov: 3332 ft: 6713 corp: 1176 exec/s: 55632 oom/timeout/crash: 0/0/0 time: 730s job: 52 dft_time: 0
+#87816743: cov: 3332 ft: 6713 corp: 1176 exec/s: 60179 oom/timeout/crash: 0/0/0 time: 758s job: 53 dft_time: 0
+#90931857: cov: 3357 ft: 6738 corp: 1180 exec/s: 56638 oom/timeout/crash: 0/0/0 time: 785s job: 54 dft_time: 0
+#94035258: cov: 3358 ft: 6742 corp: 1183 exec/s: 55417 oom/timeout/crash: 0/0/0 time: 814s job: 55 dft_time: 0
+#97137513: cov: 3358 ft: 6743 corp: 1184 exec/s: 54425 oom/timeout/crash: 0/0/0 time: 842s job: 56 dft_time: 0
+#100543015: cov: 3358 ft: 6750 corp: 1185 exec/s: 58715 oom/timeout/crash: 0/0/0 time: 872s job: 57 dft_time: 0
+#104210815: cov: 3358 ft: 6754 corp: 1188 exec/s: 62166 oom/timeout/crash: 0/0/0 time: 901s job: 58 dft_time: 0
+INFO: fuzzed for 901 seconds, wrapping up soon
+INFO: exiting: 0 time: 901s

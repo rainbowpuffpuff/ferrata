@@ -1,0 +1,8 @@
+select exit 0 1 s 19:12:55
+cargo-fuzz exit 0 0 s 19:12:55
+build exit 0 8 s 19:13:03
+seeds: 907 (fuzz/programs' corpus/bridge_handle and regressions/bridge_handle)
+regressions exit 0 0 s 19:13:03
+fuzz exit 0 902 s 19:28:05
+fork workers 2, 900 s; corpus 534 files; artifacts 0
+restore exit 0 19:28:07
