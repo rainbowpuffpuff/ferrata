@@ -1,0 +1,4 @@
+{"method": "open", "params": {"chain": "http://127.0.0.1:18700/"}}
+{"method": "info", "params": {}}
+{"method": "scan", "params": {}}
+{"method": "registry", "params": {}}
