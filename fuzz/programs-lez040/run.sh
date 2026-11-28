@@ -3,9 +3,10 @@
 # ReceiveInput with grants). Run from the repository root, with the LEZ clones beside it (scripts/fetch-upstream.sh):
 #   bash fuzz/programs-lez040/run.sh            (FUZZ_SECS, default 900; FUZZ_TMP, default fuzz/programs-lez040/runs/last)
 # lez-select.sh v0.4.0 first, restored to v0.4.0-rc1 at the end whatever happens (as the run of results/ did; the wire
-# crates no longer need it since they build on v0.4.0 through v040-wire/'s manifests); cargo fuzz build (debug assertions, overflow checks); fuzz/programs' regressions replayed; then FUZZ_SECS
-# of libFuzzer's fork mode (one worker per CPU, at most 16) seeded with fuzz/programs' corpus. Logs into
-# fuzz/programs-lez040/results/. (The box job of results/ ran these steps from a scratch copy of this script.)
+# crates no longer need it since they build on v0.4.0 through v040-wire/'s manifests); cargo fuzz build (debug
+# assertions, overflow checks); fuzz/programs' regressions replayed; then FUZZ_SECS of libFuzzer's fork mode (one worker
+# per CPU, at most 16) seeded with fuzz/programs' corpus. Logs into fuzz/programs-lez040/results/. (The box job of
+# results/ ran these steps from a scratch copy of this script.)
 set -uo pipefail
 W="$PWD"; SP="$(cd "$W/.." && pwd)"; T="${FUZZ_TMP:-$W/fuzz/programs-lez040/runs/last}"; R="$W/fuzz/programs-lez040/results"
 SECS="${FUZZ_SECS:-900}"; J="$(nproc)"; [ "$J" -le 16 ] || J=16
