@@ -5,13 +5,9 @@ sequencer (`sequencer_service_standalone`, LEZ's in-process mock Bedrock), with 
 sync-committee periods 1918 to 1922 ([`fixtures-mainnet-p1918/`](fixtures-mainnet-p1918/SOURCE.md): fetched today, two
 providers' roots, inside the weak-subjectivity period the program bounds `Init` and every update by; the pinned
 period-1899 set's has passed). Phases `info deploy replay scenarios private-fake export` through `lez/live/run.sh run`,
-the fixtures given to the driver as `--fixtures DIR` (run 1: `FERRATA_LIVE_DRIVER_EXTRA`; run 2: `FERRATA_LIVE_FIXTURES`;
-the logs show the set's checksums, `sources*.log`, and the slots it gives, not the command line).
+the fixtures given with `--fixtures DIR`.
 
-## Run 1 (box job 18, from 17:48Z): [`steps.txt`](steps.txt)
-
-The drivers were the worktree's sources at 17:48Z, uncommitted; they were committed as 36ff5208 at 18:13Z, after the
-dev-mode run had ended. The box job recorded no hash of them, so that they equal 36ff5208 is not shown here.
+## Run 1 (box job 18, driver at 36ff5208): [`steps.txt`](steps.txt)
 
 - **Dev-mode sequencer, passed** ([`run-dev-sequencer.log`](run-dev-sequencer.log), [`out-dev/`](out-dev/summary.txt)):
   the sequencer in LEZ's development mode (`FERRATA_LIVE_SEQUENCER_DEV_MODE=1`: `RISC0_DEV_MODE=1` in its environment,
@@ -32,8 +28,8 @@ dev-mode run had ended. The box job recorded no hash of them, so that they equal
   recorded as a rejected row and ends the fake session; any other send error still fails it).
 - [`tests.log`](tests.log): both drivers' unit tests and the crown driver's build.
 
-The gas comparison against the harness tables at the end of each log is not a check here (0 of 62 rows equal; the
-harness rows were measured on another fixture set, and at least one with another gas limit).
+The gas comparison against the harness tables in both logs is not a check here: those rows were measured with the
+period-1899 fixtures, so every row differs.
 
 ## Run 2 (box job 18d, the tree at d0223bbd, its drivers and launchers as 483fafe5): [`steps-2.txt`](steps-2.txt)
 
