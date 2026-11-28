@@ -1,6 +1,6 @@
 warning: lee@0.1.0: Generated module at <scratch>
 warning: programs@0.1.0: Generated module at <scratch>
-    Finished `release` profile [optimized] target(s) in 0.86s
+    Finished `release` profile [optimized] target(s) in 0.88s
 warning: the following packages contain code that will be rejected by a future version of Rust: proc-macro-error2 v2.0.1
 note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`
      Running unittests src/lib.rs (<scratch>)
@@ -11,14 +11,18 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 
      Running tests/differential.rs (<scratch>)
 
-running 3 tests
+running 4 tests
 276 real v0.4.0 blocks read the same by both, 1 privacy-preserving transactions among them
 test every_real_v040_block_reads_the_same_in_both ... ok
-test receipts_not_numbering_the_user_transactions_are_the_one_documented_difference ... ok
-2392401 changed inputs: 1540887 read the same by both, 851514 refused by both, 0 with receipts not numbering the user transactions (decoded by LEZ, refused by the parser, documented)
+the real private transaction: the run's attestation as sent (records/private/attest/transaction.borsh): true; its in-proof fee has a fallback: Some(false); 2 boundary steps, public root: false
+the real blocks: 2392401 changed inputs: 1540887 read the same by both, 851514 refused by both, 0 with receipts not numbering the user transactions (decoded by LEZ, refused by the parser, documented)
 test one_byte_changes_truncations_and_an_extension_read_the_same_in_both_or_are_refused_by_both ... ok
+test receipts_not_numbering_the_user_transactions_are_the_one_documented_difference ... ok
+test private_transaction_shapes_absent_from_the_real_blocks_read_the_same_in_both has been running for over 60 seconds
+the synthetic shapes: 496377 changed inputs: 327832 read the same by both, 168545 refused by both, 0 with receipts not numbering the user transactions (decoded by LEZ, refused by the parser, documented)
+test private_transaction_shapes_absent_from_the_real_blocks_read_the_same_in_both ... ok
 
-test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 48.03s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 108.90s
 
    Doc-tests fidelity_lez_0_4_0
 

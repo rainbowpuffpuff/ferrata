@@ -11,8 +11,14 @@ checkpoint-core = { path = "../crates/checkpoint-core", features = ["std", "lez-
 # LEZ v0.4.0 (tag clone a255b42c, read-only), by path: its `Block` and the decoder its sequencer reads inscriptions
 # with. `common` pulls in zone-sdk and the Bedrock node, which is why this crate is apart from checkpoint/fidelity.
 common = { path = "../../../upstream/lez-v0.4.0/lez/common" }
+# LEZ's own types of a block's visible calls (lez_calls), as `common` uses them.
+lee_core = { path = "../../../upstream/lez-v0.4.0/lee/state_machine/core", features = ["host"] }
 borsh = "1"
 hex = "0.4"
+
+[dev-dependencies]
+# For the synthetic transaction shapes (tests/differential.rs).
+lee = { path = "../../../upstream/lez-v0.4.0/lee/state_machine" }
 
 # A workspace of its own (as checkpoint/fidelity): its lockfile is LEZ v0.4.0's, pruned to what this crate uses, so the
 # LEZ crates resolve as LEZ's own build resolves them; checkpoint/'s lockfile is left as it is. Its target directory is
