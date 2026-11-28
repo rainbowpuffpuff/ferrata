@@ -868,7 +868,7 @@ execution.fee: Some("refund_to None, fallback true")
 nonces: 0, admission evidence: 0
 
 settled: execution gas 421,737 (PRIVATE_VERIFY_GAS 409,764 + public part 11,973 cycles), storage gas 238,086, base fee 5,278,584
-	Command being timed: "/root/p4/attest-pad/prove_attest --shape wallet --tx-out tx-attest.borsh"
+	Command being timed: "<box>/p4/attest-pad/prove_attest --shape wallet --tx-out tx-attest.borsh"
 	User time (seconds): 6738.41
 	System time (seconds): 7.10
 	Percent of CPU this job got: 754%

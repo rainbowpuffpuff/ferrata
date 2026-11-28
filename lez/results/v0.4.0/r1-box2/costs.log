@@ -1,7 +1,7 @@
-warning: lee@0.1.0: Generated module at spike/tmp/r1core/v040/src/lez/target/debug/build/lee-2865d15886dbbe1c/out/lee/privacy_preserving_circuit/mod.rs
-warning: programs@0.1.0: Generated module at spike/tmp/r1core/v040/src/lez/target/debug/build/programs-388cf71b7ec0c8df/out/lez/programs/mod.rs
-   Compiling methods v0.1.0 (spike/tmp/r1core/v040/src/lez/methods)
-   Compiling harness v0.1.0 (spike/tmp/r1core/v040/src/lez/harness)
+warning: lee@0.1.0: Generated module at <scratch>/v040/src/lez/target/debug/build/lee-2865d15886dbbe1c/out/lee/privacy_preserving_circuit/mod.rs
+warning: programs@0.1.0: Generated module at <scratch>/v040/src/lez/target/debug/build/programs-388cf71b7ec0c8df/out/lez/programs/mod.rs
+   Compiling methods v0.1.0 (<scratch>/v040/src/lez/methods)
+   Compiling harness v0.1.0 (<scratch>/v040/src/lez/harness)
 warning: use of deprecated function `risc0_zkvm::is_dev_mode`: dev-mode can be enabled programatically, so this function is no longer authoritative. Use `ProverOpts::is_dev_mode` or `VerifierContext::is_dev_mode`
   --> harness/src/bin/prove_vault_claim.rs:86:27
    |

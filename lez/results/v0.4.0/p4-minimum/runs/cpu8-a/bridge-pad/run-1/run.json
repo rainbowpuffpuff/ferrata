@@ -69,13 +69,13 @@
    "tx": "tx-claim.borsh",
    "flipped_bit0_of_byte": 119224,
    "settle_exit": 101,
-   "log_tail": "der root n = 8, configuration 58c6c27cdab6; N = 1dbba1cacb2c3b88480a9f252a16cac0d96c2685524509f4b2165d1a6df068c2\n\nthread 'main' (998) panicked at harness/src/bin/prove_bridge.rs:366:33:\nprivate claim: settlement refuses /root/p4/bridge-pad/run-1/tampered-tx-claim.borsh: Invalid privacy preserving execution circuit proof\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n"
+   "log_tail": "der root n = 8, configuration 58c6c27cdab6; N = 1dbba1cacb2c3b88480a9f252a16cac0d96c2685524509f4b2165d1a6df068c2\n\nthread 'main' (998) panicked at harness/src/bin/prove_bridge.rs:366:33:\nprivate claim: settlement refuses <box>/p4/bridge-pad/run-1/tampered-tx-claim.borsh: Invalid privacy preserving execution circuit proof\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n"
   },
   {
    "tx": "tx-burn.borsh",
    "flipped_bit0_of_byte": 118944,
    "settle_exit": 101,
-   "log_tail": "public part 151,433 cycles), storage gas 238,448, base fee 6,397,160; receipt at bytes 15,401..238,448 of 238,448\n\nthread 'main' (1379) panicked at harness/src/bin/prove_bridge.rs:366:33:\nprivate burn: settlement refuses /root/p4/bridge-pad/run-1/tampered-tx-burn.borsh: Invalid privacy preserving execution circuit proof\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n"
+   "log_tail": "public part 151,433 cycles), storage gas 238,448, base fee 6,397,160; receipt at bytes 15,401..238,448 of 238,448\n\nthread 'main' (1379) panicked at harness/src/bin/prove_bridge.rs:366:33:\nprivate burn: settlement refuses <box>/p4/bridge-pad/run-1/tampered-tx-burn.borsh: Invalid privacy preserving execution circuit proof\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n"
   }
  ],
  "finished_at_utc": "2026-11-28T12:04:49Z"

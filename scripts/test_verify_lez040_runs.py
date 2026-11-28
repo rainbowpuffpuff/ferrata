@@ -840,23 +840,27 @@ class Lez040CiGatesTamperTests(unittest.TestCase):
             (rec / "harness-3.log").write_text("test result: FAILED. 2 passed; 1 failed\n[9 s] passed shard harness-3\n")
             self.assertFalse(R._box_job_ok(rec, "lez-040 (harness-3)"))
 
-    def test_a_file_only_other_jobs_read_does_not_void_ci_ymls_gates(self):
-        """scripts/scrub_records.py: the zone job's scripts call it, nothing ci.yml's v0.4.0 jobs build or run names it;
-        guest-rustc.py, which scripts/guest-rustc runs by its directory, counts for them."""
+    def test_scripts_count_whole_for_the_sequencer_jobs(self):
+        """Review round 5: scripts/fetch-sepolia-checkpoint.py, which the attestation job runs, loads
+        fetch-sepolia-gloas.py by its directory, so all of scripts/ counts for the sequencer jobs. ci.yml's jobs run no
+        loader of that kind: for them scripts/ci/, scripts/privacy/ and guest-rustc count whole, and another scripts/
+        file only when their code names it (scrub_records.py: no)."""
         from verifylib import checks_lez040_runs as R
-        wf = (ROOT / ".github/workflows/ci.yml").read_text()
-        named = R._named_by_ci_yml_code(ROOT, wf, R.CI_YML_JOBS, ["scripts/scrub_records.py", "scripts/fetch-upstream.sh"])
-        self.assertEqual(named, ["scripts/fetch-upstream.sh"])
+        for f in ("scripts/scrub_records.py", "scripts/fetch-sepolia-gloas.py", "scripts/guest-rustc.py"):
+            self.assertTrue(f.startswith(R.SEQ_TREES), f)
         self.assertTrue("scripts/guest-rustc.py".startswith(R.CI_YML_TREES))
+        self.assertFalse("scripts/scrub_records.py".startswith(R.CI_YML_TREES))
+        wf = (ROOT / ".github/workflows/ci.yml").read_text()
+        self.assertEqual(R._named_by_code(ROOT, wf, ("lez-040",), ["scripts/scrub_records.py"], R.CI_YML_TREES), [])
+        self.assertEqual(R.SCRIPT_KINDS, (".sh",))
 
-    def test_the_sequencer_jobs_read_what_their_scripts_name(self):
-        """sequencer.yml's v0.4.0 jobs: zone-v040.sh names scripts/scrub_records.py (read); nothing they build or run
-        names the test network's deploy scripts (not read); a file a harness test opens by its full path is read."""
+    def test_the_sequencer_jobs_read_what_their_code_names(self):
+        """A file outside the sequencer jobs' trees counts when their code names it: a harness test opens
+        deploy/testnet/web/msg/client.js by its full path."""
         from verifylib import checks_lez040_runs as R
         wf = (ROOT / ".github/workflows/sequencer.yml").read_text()
-        named = R._named_by_code(ROOT, wf, R.SEQ_JOBS, ["scripts/scrub_records.py", "deploy/testnet/provision.sh",
-                                                        "deploy/testnet/web/msg/client.js"], R.SEQ_TREES)
-        self.assertEqual(named, ["scripts/scrub_records.py", "deploy/testnet/web/msg/client.js"])
+        self.assertIn("deploy/testnet/web/msg/client.js",
+                      R._named_by_code(ROOT, wf, R.SEQ_JOBS, ["deploy/testnet/web/msg/client.js"], R.SEQ_TREES))
 
     def test_second_audit_cases_refuse_the_gate(self):
         """The gate's second audit: a continue-on-error step missing from the record; a record at a commit that is not
@@ -883,6 +887,19 @@ class Lez040CiGatesTamperTests(unittest.TestCase):
         self.assertEqual(R.PARSED_JOBS["lez-040"], ("lez-harness",))
         wf = (ROOT / ".github/workflows/ci.yml").read_text()
         self.assertTrue(R._job_spec_steps(wf, "lez-harness"))
+
+    def test_a_setup_steps_log_missing_does_not_qualify(self):
+        from verifylib import checks_lez040_runs as R
+        import tempfile as tf
+        with tf.TemporaryDirectory(prefix="box-setup-", dir=SCRATCH) as temporary:
+            rec = Path(temporary)
+            steps = ["1-check-shards", "1-install-risc0", "1-fetch-upstream", "guests-ids", "guests-diff", "guests-fidelity"]
+            (rec / "steps-1.txt").write_text("".join(f"{n} exit 0 1 s 00:00:00\n" for n in steps))
+            for n in steps:
+                (rec / f"{n}.log").write_text("ok\n")
+            self.assertTrue(R._box_job_ok(rec, "lez-040-guests"))
+            (rec / "1-install-risc0.log").unlink()
+            self.assertFalse(R._box_job_ok(rec, "lez-040-guests"))
 
     def test_a_failed_box_run(self):
         r = self._result(lambda root: self._box(root, "lez-040-guests exit 1"))
@@ -918,7 +935,7 @@ class Lez040CiGatesTamperTests(unittest.TestCase):
             body, rest = head[1].split("\n    steps:\n", 1)
             body = "\n".join(ln for ln in body.splitlines() if not ln.strip().startswith("continue-on-error"))
             wf.write_text(head[0] + "\n  sequencer-zone-v040:\n" + body + "\n    steps:\n" + rest)
-            rec = root / "e2e/runs/ci-zone-v040-gate"
+            rec = root / "e2e/runs/ci-zone-v040-gate-test"  # its own directory (the real gating record may be present)
             (rec / "ci").mkdir(parents=True)
             (rec / "README.md").write_text(f"The tree was `lez-040-pub` at `{self.HEAD}`.\n")
             (rec / "ci/steps.txt").write_text("1 only-this-line exit 0\n")

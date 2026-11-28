@@ -1089,6 +1089,18 @@ def ci_zone_run(ctx):
     return _ci_zone_record(ctx, CI_ZONE)
 
 
+@check(id="lez040-run-ci-zone-gate", family="record", mode="offline", rows=(), evidence=(), needs=("python3", "git"),
+       title="sequencer.yml's job sequencer-zone-v040 run as written at the integrated tree: its record (the run that lets "
+             "the job gate)",
+       what=f"{CI_ZONE}-gate/: the same as lez040-run-ci-zone (CI's check step on the record's facts, the steps in the "
+            "workflow's order each exit 0, every run text of the job among the README's commands), on the zone piece's "
+            "run at the tree with the round-7 scrub fix",
+       against="the record's facts.json files, ci/steps.txt and README.md; the workflow; git's blobs at the run's commit",
+       inputs=(CI_ZONE + "-gate", "checkpoint/attestor/check_zone_v040.py", ".github/workflows/sequencer.yml"))
+def ci_zone_gate_run(ctx):
+    return _ci_zone_record(ctx, CI_ZONE + "-gate")
+
+
 # sequencer.yml's job sequencer-attest-v040, its commands run on the build box as GitHub runs them (the zone piece's
 # record): CI's own check stage re-run on the record offline, its clock at the run's end, and the run's guest ids tied to
 # docs/image-ids.md's LEZ v0.4.0 rows (the stage itself compares the deployed images with the run's guest-ids.tsv).
@@ -1186,6 +1198,7 @@ GATE_JOBS = {
     "lez-040-guests": (".github/workflows/ci.yml", "lez-040-guests"),
     "sequencer-zone-v040": (".github/workflows/sequencer.yml", "sequencer-zone-v040"),
     "sequencer-attest-v040": (".github/workflows/sequencer.yml", "sequencer-attest-v040"),
+    "sequencer-roundtrip-v040": (".github/workflows/sequencer.yml", "sequencer-roundtrip-v040"),
 }
 
 
@@ -1257,7 +1270,8 @@ def _box_job_ok(rec: Path, name: str) -> bool:
         boxes = {k.split("-", 1)[0] for k in got if re.fullmatch(r"\d+-[a-z0-9-]+", k)}
         ok = all(got[n] == "0" and (rec / f"{n}.log").is_file() for n in need)
         ok = ok and all(m in got and (rec / f"{m}.log").is_file() for m in may)  # run, whatever its exit
-        ok = ok and any(all(got.get(f"{b}-{u}") == "0" for u in setup) for b in boxes)
+        ok = ok and any(all(got.get(f"{b}-{u}") == "0" and (rec / f"{b}-{u}.log").is_file() for u in setup)
+                        for b in boxes)
         if ok and shard:
             log = (rec / f"{shard.group(1)}.log").read_text(encoding="utf-8", errors="replace")
             ok = f"passed shard {shard.group(1)}" in log and "test result: FAILED" not in log
@@ -1378,6 +1392,7 @@ def _changed_since(git_dir, commit: str) -> list | None:
                 pending.append(fields[i] if i < len(fields) else "")
         i += 1
     docs_read = _docs_named_by_code(git_dir)
+    pending = [f for f in pending if not (f.startswith(".") and f.split("/")[0] not in (".cargo", ".github"))]
     changed = {f for f in set(committed) | set(pending) if f and _read_by_jobs(f, docs_read)}
     # A run record added since in a directory of its own under e2e/runs/ (no job's code lists e2e/runs/, it only
     # checks that a run directory it is given lies there): a directory the run's commit did not have.
@@ -1391,9 +1406,9 @@ def _changed_since(git_dir, commit: str) -> list | None:
 
 # sequencer.yml's v0.4.0 jobs build LEZ v0.4.0's sequencer, wallet, node and the live driver, and run the zone and
 # attestation scripts (checkpoint/attestor/, scripts/ci/, lez/live/): the same rule with these trees.
-SEQ_TREES = ("lez/", "crates/", "bridge/", "checkpoint/", "scripts/ci/", ".cargo/", "Cargo.toml", "Cargo.lock",
-             "rust-toolchain.toml", "rust-toolchain", "docs/privacy/generated", "scripts/guest-rustc")
-SEQ_JOBS = ("sequencer-zone-v040", "sequencer-attest-v040")
+SEQ_TREES = ("lez/", "crates/", "bridge/", "checkpoint/", "scripts/", ".cargo/", "Cargo.toml", "Cargo.lock",
+             "rust-toolchain.toml", "rust-toolchain", "docs/privacy/generated")
+SEQ_JOBS = ("sequencer-zone-v040", "sequencer-attest-v040", "sequencer-roundtrip-v040")
 # ci.yml's v0.4.0 jobs (lez-040, lez-040-privacy, lez-040-guests) build and run only these trees (the harness and
 # updater workspaces with their path dependencies, the guests, the privacy suite's two halves, the shard map, the
 # fetch and toolchain scripts they call). A changed file outside them counts as read by those jobs only if a
@@ -1401,13 +1416,16 @@ SEQ_JOBS = ("sequencer-zone-v040", "sequencer-attest-v040")
 # level holding it (a file a job's code never names, e.g. a script only the sequencer jobs run, cannot change what
 # these jobs do). The sequencer jobs keep the whole-tree rule: their scripts call into far more of the tree.
 CI_YML_TREES = ("lez/", "crates/", "bridge/", "checkpoint/crates/", "checkpoint/fidelity-lez-0-4-0/", "vault/",
-                "scripts/ci/", "scripts/privacy/", "bench/", ".cargo/", "Cargo.toml", "Cargo.lock",
-                "rust-toolchain.toml", "rust-toolchain", "docs/privacy/generated",
-                "scripts/guest-rustc")  # and guest-rustc.py, which it runs by its own directory, not by a path
+                "scripts/ci/", "scripts/privacy/", "scripts/guest-rustc", "bench/", ".cargo/", "Cargo.toml",
+                "Cargo.lock", "rust-toolchain.toml", "rust-toolchain", "docs/privacy/generated")
+# (Not scripts/ whole, as for the sequencer jobs: nothing ci.yml's v0.4.0 jobs run loads a scripts/ file by a computed
+# path; the loaders there, lez/scripts/fetch-*.py and bench/perf's tools, fetch fixtures or summarize and are run by no
+# job. scripts/guest-rustc runs guest-rustc.py by its own directory, so both are in. Other scripts/ files count when
+# the jobs' code or steps name them, e.g. scripts/fetch-upstream.sh and scripts/vault_libs.py.)
 _CODE_SKIP = (".md", ".json", ".txt", ".log", ".tsv", ".jsonl", ".ssz", ".bin", ".gz", ".zst", ".tar")
 # Scripts run only when something names them (a step, a built source, or a script already counted): a Python test or a
 # shell script in the same trees that the job never runs cannot change what it does.
-SCRIPT_KINDS = (".sh", ".py")
+SCRIPT_KINDS = (".sh",)  # Python loads modules by name (importlib, sys.path): counted whole
 
 
 def _named_by_ci_yml_code(git_dir, wf_text: str, jobs: tuple, paths: list) -> list:
@@ -1432,7 +1450,9 @@ def _named_by_code(git_dir, wf_text: str, jobs: tuple, paths: list, trees: tuple
     trees = trees or CI_YML_TREES
     files = [f for f in subprocess.run(["git", "ls-files", "-z", "--", *[t.rstrip("/") for t in trees]],
                                        cwd=git_dir, capture_output=True, text=True).stdout.split("\0")
-             if f and not f.endswith(_CODE_SKIP) and f != "scripts/ci/row-tests.toml"]
+             if f and not f.endswith(_CODE_SKIP) and f != "scripts/ci/row-tests.toml"
+             and not f.startswith("scripts/verifylib/") and not re.match(r"scripts/test_verify[^/]*\.py$", f)]
+    # (verify.py's checks and their tamper tests name records and sources to re-check them; no job runs them)
     lines = [ln for j in jobs for ln in _job_spec_steps(wf_text, j)]
     for rel in files:
         if not rel.endswith(SCRIPT_KINDS):
@@ -1457,7 +1477,7 @@ def _named_by_code(git_dir, wf_text: str, jobs: tuple, paths: list, trees: tuple
 @check(id="lez040-ci-gates", family="docs", mode="offline", rows=(), evidence=(), needs=("python3", "git"),
        title="The v0.4.0 CI jobs gate only on a run that passed as written, on a tree with this tree's inputs",
        what="each v0.4.0 job of ci.yml and sequencer.yml (lez-040, lez-040-privacy, lez-040-guests, sequencer-zone-v040, "
-            "sequencer-attest-v040): without continue-on-error only if a recorded run of it (every matrix shard) passed "
+            "sequencer-attest-v040, sequencer-roundtrip-v040): without continue-on-error only if a recorded run of it (every matrix shard) passed "
             "at a commit whose job steps in the workflow equal this tree's and where no file a job may read differs from "
             "this tree (docs other than the privacy tables and those the jobs' code names, verify.py's checks and tests, "
             "run records, the workflows' other lines and Markdown outside the built trees may; for ci.yml's jobs also a "

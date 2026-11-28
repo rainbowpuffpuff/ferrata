@@ -266,16 +266,16 @@
    Compiling ed25519 v2.2.3
    Compiling tracing v0.1.44
    Compiling cobs v0.3.0
-   Compiling ferrata-core v0.0.1 (spike/tmp/r1core/v040/src/crates/ferrata-core)
+   Compiling ferrata-core v0.0.1 (<scratch>/v040/src/crates/ferrata-core)
    Compiling crypto-bigint v0.5.5
    Compiling rfc6979 v0.4.0
-   Compiling ferrata-bridge-core v0.2.0 (spike/tmp/r1core/v040/src/bridge/crates/ferrata-bridge-core)
+   Compiling ferrata-bridge-core v0.2.0 (<scratch>/v040/src/bridge/crates/ferrata-bridge-core)
    Compiling serde_with v3.20.0
    Compiling derive_builder_macro v0.20.2
    Compiling ruint v1.20.0
    Compiling sha3 v0.10.9
-   Compiling ferrata-lez-msg-v2-wire v0.1.0 (spike/tmp/r1core/v040/src/lez/msg-v2-wire)
-   Compiling ferrata-lez-msg-wire v0.1.0 (spike/tmp/r1core/v040/src/lez/msg-wire)
+   Compiling ferrata-lez-msg-v2-wire v0.1.0 (<scratch>/v040/src/lez/msg-v2-wire)
+   Compiling ferrata-lez-msg-wire v0.1.0 (<scratch>/v040/src/lez/msg-wire)
    Compiling derive_builder v0.20.2
    Compiling ed25519-dalek v2.2.0
    Compiling postcard v1.1.3
@@ -291,50 +291,50 @@
    Compiling derive_more v2.1.1
    Compiling cargo_metadata v0.19.2
    Compiling serde_yaml v0.9.34+deprecated
-   Compiling attestor-core v0.1.0 (spike/tmp/r1core/v040/src/checkpoint/crates/attestor-core)
+   Compiling attestor-core v0.1.0 (<scratch>/v040/src/checkpoint/crates/attestor-core)
    Compiling risc0-binfmt v3.0.6
    Compiling risc0-circuit-recursion v4.1.0
    Compiling prost v0.13.5
    Compiling sec1 v0.7.3
    Compiling toml v0.8.23
-   Compiling ferrata-spectests v0.0.1 (spike/tmp/r1core/v040/src/crates/ferrata-spectests)
-   Compiling checkpoint-core v0.1.0 (spike/tmp/r1core/v040/src/checkpoint/crates/checkpoint-core)
+   Compiling ferrata-spectests v0.0.1 (<scratch>/v040/src/crates/ferrata-spectests)
+   Compiling checkpoint-core v0.1.0 (<scratch>/v040/src/checkpoint/crates/checkpoint-core)
    Compiling ark-poly v0.5.0
    Compiling ark-relations v0.5.1
    Compiling risc0-circuit-rv32im v4.1.0
-   Compiling build_utils v0.1.0 (spike/tmp/r1core/v040/upstream/lez-v0.4.0/build_utils)
+   Compiling build_utils v0.1.0 (<scratch>/v040/upstream/lez-v0.4.0/build_utils)
    Compiling ark-snark v0.5.1
    Compiling ark-ec v0.5.0
    Compiling rzup v0.5.2
    Compiling elliptic-curve v0.13.8
-   Compiling lee v0.1.0 (spike/tmp/r1core/v040/upstream/lez-v0.4.0/lee/state_machine)
+   Compiling lee v0.1.0 (<scratch>/v040/upstream/lez-v0.4.0/lee/state_machine)
    Compiling ecdsa v0.16.9
-   Compiling programs v0.1.0 (spike/tmp/r1core/v040/upstream/lez-v0.4.0/lez/programs)
+   Compiling programs v0.1.0 (<scratch>/v040/upstream/lez-v0.4.0/lez/programs)
    Compiling risc0-build v3.0.7
    Compiling ark-crypto-primitives v0.5.0
    Compiling ark-bn254 v0.5.0
    Compiling k256 v0.13.4
    Compiling ark-groth16 v0.5.0
-warning: lee@0.1.0: Generated module at spike/tmp/r1core/v040/src/lez/target/debug/build/lee-2865d15886dbbe1c/out/lee/privacy_preserving_circuit/mod.rs
+warning: lee@0.1.0: Generated module at <scratch>/v040/src/lez/target/debug/build/lee-2865d15886dbbe1c/out/lee/privacy_preserving_circuit/mod.rs
    Compiling risc0-groth16 v3.0.6
-warning: programs@0.1.0: Generated module at spike/tmp/r1core/v040/src/lez/target/debug/build/programs-388cf71b7ec0c8df/out/lez/programs/mod.rs
+warning: programs@0.1.0: Generated module at <scratch>/v040/src/lez/target/debug/build/programs-388cf71b7ec0c8df/out/lez/programs/mod.rs
    Compiling risc0-zkvm v3.1.0
-   Compiling methods v0.1.0 (spike/tmp/r1core/v040/src/lez/methods)
-   Compiling lee_core v0.1.0 (spike/tmp/r1core/v040/upstream/lez-v0.4.0/lee/state_machine/core)
-   Compiling ferrata-lez-wire v0.1.0 (spike/tmp/r1core/v040/src/lez/wire)
-   Compiling sequencer_stake_core v0.1.0 (spike/tmp/r1core/v040/upstream/lez-v0.4.0/lez/programs/sequencer_stake/core)
-   Compiling program_loader_core v0.1.0 (spike/tmp/r1core/v040/upstream/lez-v0.4.0/lee/program_loader)
-   Compiling fee_core v0.1.0 (spike/tmp/r1core/v040/upstream/lez-v0.4.0/lez/programs/fee/core)
-   Compiling bridge_core v0.1.0 (spike/tmp/r1core/v040/upstream/lez-v0.4.0/lez/programs/bridge/core)
-   Compiling clock_core v0.1.0 (spike/tmp/r1core/v040/upstream/lez-v0.4.0/lez/programs/clock/core)
-   Compiling test_guest_core v0.1.0 (spike/tmp/r1core/v040/upstream/lez-v0.4.0/test_guest_core)
-   Compiling system_upgrader_core v0.1.0 (spike/tmp/r1core/v040/upstream/lez-v0.4.0/lez/programs/system_upgrader/core)
-   Compiling ferrata-lez-rebate-wire v0.1.0 (spike/tmp/r1core/v040/src/lez/rebate-wire)
-   Compiling ferrata-lez-holdings-wire v0.1.0 (spike/tmp/r1core/v040/src/lez/holdings-wire)
-   Compiling ferrata-lez-bridge-wire v0.1.0 (spike/tmp/r1core/v040/src/lez/bridge-wire)
-   Compiling ferrata-lez-statements-wire v0.1.0 (spike/tmp/r1core/v040/src/lez/statements-wire)
-   Compiling system_accounts v0.1.0 (spike/tmp/r1core/v040/upstream/lez-v0.4.0/lez/system_accounts)
-   Compiling harness v0.1.0 (spike/tmp/r1core/v040/src/lez/harness)
+   Compiling methods v0.1.0 (<scratch>/v040/src/lez/methods)
+   Compiling lee_core v0.1.0 (<scratch>/v040/upstream/lez-v0.4.0/lee/state_machine/core)
+   Compiling ferrata-lez-wire v0.1.0 (<scratch>/v040/src/lez/wire)
+   Compiling sequencer_stake_core v0.1.0 (<scratch>/v040/upstream/lez-v0.4.0/lez/programs/sequencer_stake/core)
+   Compiling program_loader_core v0.1.0 (<scratch>/v040/upstream/lez-v0.4.0/lee/program_loader)
+   Compiling fee_core v0.1.0 (<scratch>/v040/upstream/lez-v0.4.0/lez/programs/fee/core)
+   Compiling bridge_core v0.1.0 (<scratch>/v040/upstream/lez-v0.4.0/lez/programs/bridge/core)
+   Compiling clock_core v0.1.0 (<scratch>/v040/upstream/lez-v0.4.0/lez/programs/clock/core)
+   Compiling test_guest_core v0.1.0 (<scratch>/v040/upstream/lez-v0.4.0/test_guest_core)
+   Compiling system_upgrader_core v0.1.0 (<scratch>/v040/upstream/lez-v0.4.0/lez/programs/system_upgrader/core)
+   Compiling ferrata-lez-rebate-wire v0.1.0 (<scratch>/v040/src/lez/rebate-wire)
+   Compiling ferrata-lez-holdings-wire v0.1.0 (<scratch>/v040/src/lez/holdings-wire)
+   Compiling ferrata-lez-bridge-wire v0.1.0 (<scratch>/v040/src/lez/bridge-wire)
+   Compiling ferrata-lez-statements-wire v0.1.0 (<scratch>/v040/src/lez/statements-wire)
+   Compiling system_accounts v0.1.0 (<scratch>/v040/upstream/lez-v0.4.0/lez/system_accounts)
+   Compiling harness v0.1.0 (<scratch>/v040/src/lez/harness)
 warning: use of deprecated function `risc0_zkvm::is_dev_mode`: dev-mode can be enabled programatically, so this function is no longer authoritative. Use `ProverOpts::is_dev_mode` or `VerifierContext::is_dev_mode`
   --> harness/src/bin/prove_vault_claim.rs:86:27
    |

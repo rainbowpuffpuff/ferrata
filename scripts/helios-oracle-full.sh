@@ -7,7 +7,7 @@
 # Runs:
 #   1. Pin and no-[patch] verification (Cargo.lock + source tree SHA-256).
 #   2. All 7 default tests in crates/ferrata-spectests/tests/helios_step_oracle.rs
-#      (pin check, all 324 recorded real updates across all 336 repo .ssz files,
+#      (pin check, all 329 recorded real updates across all 342 repo .ssz files,
 #      all 33 Helios-decodable consensus-specs sync vectors [96 two-way + 15
 #      post-force_update one-way], 467 field/edge/SSZ-framing update mutations,
 #      17 bootstrap/store differential mutations, 18 step-path-only wire/witness/job
@@ -97,7 +97,7 @@ helios_src_sha:17be8945b6af08d5b07da5f84d734c09c9375d86f982713beaf1a9cdfa410a20
 
 EOF
 
-  echo "=== [1/3] helios_step_oracle (default CI subset: pin, all 324 real updates, 33 spec vectors [96+15], 467 update + 17 boot/store + 18 step-only + 8 adopt-root, 45 re-signed, 400 random) ==="
+  echo "=== [1/3] helios_step_oracle (default CI subset: pin, all 329 real updates, 33 spec vectors [96+15], 467 update + 17 boot/store + 18 step-only + 8 adopt-root, 45 re-signed, 400 random) ==="
   cargo test --locked -p ferrata-spectests --test helios_step_oracle -- --nocapture --test-threads="$test_threads" || return $?
   echo
 

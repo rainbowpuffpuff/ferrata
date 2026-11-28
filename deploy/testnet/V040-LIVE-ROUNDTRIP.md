@@ -1,0 +1,223 @@
+# The bridge's round trip on the v0.4.0 test network, against Sepolia (option 1, for the owner)
+
+**Not run by this project.** Every command that sends a transaction is marked **SENDS**, with who pays and roughly
+what it costs in Sepolia ETH; everything else reads. Nothing here was sent to Sepolia or to any public LEZ network. The
+Sepolia side was rehearsed on a local anvil fork of Sepolia (anvil reads Sepolia's state over a public endpoint and
+keeps every transaction to itself), and the capture's reads against Sepolia's public endpoints (§4).
+
+What this adds to the records: the first round trip whose LEZ-side light client follows **Sepolia's own sync
+committee**. The deposit's block would be finalized by Sepolia's validators, and the finality update that proves it,
+signed by Sepolia's sync committee, would be applied by the attestation program's Sepolia instance on the v0.4.0 test
+network. The rest would be as in the zone runs: [`e2e/runs/zone-bridge-v040/`](../../e2e/runs/zone-bridge-v040/README.md) (anvil, the
+driver's own committee) and [`e2e/runs/zone-bridge-v040-realcl/`](../../e2e/runs/zone-bridge-v040-realcl/README.md) (a
+local devnet with a real consensus layer: 64 interop validators, not Sepolia's).
+
+## 1. Before you start
+
+- The test network is on v0.4.0 by [`V040-REDEPLOY.md`](V040-REDEPLOY.md) through §3.7 (§3.8 too for a private claim
+  whose fee the gas drop pays): the attestation program's Sepolia instance initialised and its updater running (§3.6
+  `programs run`, `programs handover`); the v0.4.0 vault deployed on Sepolia with the zone's configuration (§3.7); the
+  bridge's units active (`ferrata-bridge-start`: relayer, importer timer, attestors, prover). Do not start before §2's
+  gates pass there.
+- The `ferrata` CLI of the v0.4.0 build (`cli/results/v040-box-builds-1/SHA256SUMS`, which lands with the clients
+  piece's branch, `lez-040r-clients`; not in this tree yet) and a wallet made with it (v0.4.0 imports with `--secret`; an
+  rc3 key derives another, empty account).
+- The CLI's settings (`cli/src/main.rs`; environment variables or the same flags): `FERRATA_ETH_RPC` (a Sepolia
+  endpoint), `FERRATA_CHAIN_ID=11155111`, `FERRATA_VAULT`, `FERRATA_FROM_BLOCK` (the vault's deployment block: without
+  it the CLI reads the vault's events from block 0), `FERRATA_SEQUENCER` (the test network's LEZ RPC),
+  `FERRATA_BRIDGE_ACCOUNT` (the bridge program's account id on LEZ, from `programs publish`), `FERRATA_SEED` (the seed
+  file), `FERRATA_LEZ_WALLET` and `FERRATA_LEZ_PASSWORD_FILE` (the LEZ wallet's home and password file). The CLI reads
+  the files; it never prints them.
+- Funds: the depositor's address about **0.008 Sepolia ETH** (the deposit's value, 0.001 ETH in the rehearsals, and its
+  gas up to 0.0062 ETH at 10 gwei, §3); the relayer's address
+  (`ferrata-bridge-keys` made it; `/var/lib/ferrata/bridge/addresses.json`) about **0.03 Sepolia ETH** (the checkpoint's two transactions and the release; the
+  vault pays the relay fee back with the release); the LEZ operator's and the updater's accounts funded as §3.6 says
+  (LEZ fees, not Sepolia ETH).
+- A v0.4.0 CLI that writes the release's journal file (step 2.8: a gap in the v0.4.0 build).
+- On the workstation: `D=deploy/testnet/deploy.sh` (as in V040-REDEPLOY.md), `SEPOLIA_RPC_URL` (a public Sepolia
+  endpoint), `VAULT` (the vault's address), the depositor's keystore and password files (read by the CLI; never on a
+  command line).
+
+## 2. The round trip
+
+| step | who runs it | sends | Sepolia ETH |
+|---|---|---|---|
+| 2.0 pre-flight | workstation | nothing | 0 |
+| 2.1 deposit | the depositor | **Sepolia: `depositETH`** | the denomination and its fees (back at 2.8, less fees) + gas, ≤ 0.0007 at 1 gwei |
+| 2.2 Sepolia finalizes the block | nobody (wait) | nothing | 0 |
+| 2.3 the finality update on LEZ | the updater, on its own | LEZ: `Open`, `Miller`, `Finish` | 0 (LEZ fees) |
+| 2.4 the deposit root on LEZ | the operator (or the importer timer) | LEZ: `ImportRoot` | 0 (LEZ fees) |
+| 2.5 claim | the holder | LEZ: `Claim` or `ClaimPrivately` | 0 |
+| 2.6 burn | the holder | LEZ: `Burn` | 0 |
+| 2.7 the checkpoint | the host (prover, relayer) | **Sepolia: `submitCandidate`, then `finalizeAttested` after Δ** | ≤ 0.0016 at 1 gwei (the relayer) |
+| 2.8 the release | the holder's input, the host's prover and relayer | **Sepolia: `release`** | ≤ 0.00091 at 1 gwei (the relayer; the vault pays it the relay fee) |
+| 2.9 check | workstation | nothing | 0 |
+
+### 2.0 Pre-flight (reads only)
+
+```sh
+cast call "$VAULT" 'delta()(uint256)' --rpc-url "$SEPOLIA_RPC_URL"           # 3600: rule (B)'s wait, Δ
+cast call "$VAULT" 'nextLeafIndex()(uint64)' --rpc-url "$SEPOLIA_RPC_URL"     # the leaves so far
+cast call "$VAULT" 'finalState()(bytes32)' --rpc-url "$SEPOLIA_RPC_URL"       # the configuration's genesis state until a checkpoint is final
+"$D" status                                                               # the network's status.json: the LEZ head and the Sepolia instance's records advancing
+ferrata deposit --denomination N --from 0xDEPOSITOR                         # a dry run: the denomination, the fees, the call and its gas
+```
+
+`N` is the index of the smallest denomination the vault registered for ETH (the dry run prints its amount; 0.001 ETH in
+the rehearsals).
+
+### 2.1 Deposit: **SENDS on Sepolia** (the depositor pays: the value and about 175,000-620,000 gas)
+
+```sh
+ferrata deposit --denomination N --keystore me.json --password-file me.pass --send --yes
+```
+
+One transaction, the vault's `depositETH(denomIndex, commitment, index)` with the denomination and its fees as value.
+Keep what it prints: the transaction, its block `B`, the leaf index and the commitment.
+
+### 2.2 Sepolia finalizes block `B` (reads only)
+
+```sh
+until [ "$(cast block finalized -f number --rpc-url "$SEPOLIA_RPC_URL")" -ge "$B" ]; do sleep 60; done
+```
+
+About 13 to 19 minutes (two epochs, when Sepolia finalizes normally). If Sepolia does not finalize, nothing below can
+happen: the program applies finality updates only.
+
+### 2.3 Sepolia's finality update on LEZ: **SENDS on LEZ** (the updater, on its own; LEZ fees from its key)
+
+Nothing to run. The updater (V040-REDEPLOY.md §3.6 `handover`) applies Sepolia's newest finality update to the
+instance: `Open` with the update, `Miller`, `Finish`. This is the step that uses Sepolia's sync committee: the program
+checks the update's aggregate signature by the committee the instance holds. Wait until the instance's newest record
+is at or above `B` (`"$D" status`, or the updater's journal).
+
+### 2.4 The deposit root on LEZ: **SENDS on LEZ** (the operator; LEZ fees)
+
+```sh
+"$D" sh '/opt/ferrata/bin/ferrata-bridge-lez-import --wait 1800'          # a dry run: every check, nothing sent
+"$D" sh '/opt/ferrata/bin/ferrata-bridge-lez-import --send --wait 1800'   # SENDS: the bridge program's ImportRoot to root(cid, n)
+```
+
+It reads the vault's slots 0 and 1 with `eth_getProof` at the instance's newest record (public endpoints), checks them
+natively as the program will, and sends `ImportRoot`. The importer timer does the same on its own.
+
+### 2.5 Claim: **SENDS on LEZ** (the holder)
+
+```sh
+ferrata claim --bridge-program bridge.bin                    # a dry run: the oldest claimable deposit past its delay
+ferrata claim --bridge-program bridge.bin --send --yes      # SENDS: a private claim (its fee in the proof or by a relayer)
+```
+
+A private deposit waits for its claim delay, 1 to 12 hours drawn per deposit from the seed (`cli/README.md`);
+`ferrata claim` says when.
+
+### 2.6 Burn: **SENDS on LEZ** (the holder)
+
+```sh
+ferrata burn --amount 0.001 --recipient 0xRECIPIENT --bridge-program bridge.bin --send --yes
+```
+
+### 2.7 The checkpoint: **SENDS on Sepolia** (the relayer pays: `submitCandidate` about 375,000-730,000 gas, `finalizeAttested` about 220,000-845,000 gas)
+
+```sh
+"$D" sh '/opt/ferrata/bin/ferrata-bridge-checkpoint --wait-burn'           # a dry run: the input built at each new attested tip, nothing proven
+"$D" sh '/opt/ferrata/bin/ferrata-bridge-checkpoint --wait-burn --prove'   # the input to the prover; the relayer SENDS submitCandidate, then finalizeAttested
+```
+
+The prover proves `checkpoint_b_lez040` over the zone's blocks and wraps it to Groth16 (GPU time on the prover's
+account, no Sepolia ETH); the relayer sends `submitCandidate` and, Δ = 3,600 s later, `finalizeAttested`. Watch
+`/var/log/ferrata/bridge-prover.log` and `/var/log/ferrata/bridge-relayer.log`, and
+`cast call "$VAULT" 'finalState()(bytes32)'` change.
+
+### 2.8 The release: **SENDS on Sepolia** (the relayer pays about 390,000-910,000 gas; the vault pays it the relay fee)
+
+**A gap in the v0.4.0 build, to close before this step.** The host's prover takes a release as two files:
+`FILE.input` (the guest's input, private) and `FILE.json` beside it (`{"kind": "release", "journal": "<hex>"}`, the
+journal the proof must carry, public). `ferrata-bridge-release` refuses without the `.json`. Only the rc3 CLI writes it:
+`deploy/testnet/cli-rc3/cli-rc3.patch` adds five lines to `cli/src/flow.rs` after `--input-out`'s write. The v0.4.0
+CLI (`cli/src/flow.rs` here, and on `lez-040r-clients` too) writes the input only and prints just the journal's sha256:
+no v0.4.0 build has these lines yet. The clients piece has to add them to the v0.4.0 CLI, and you rebuild it, before you
+run step 2.8. Without them the round trip stops after
+the burn, with the checkpoint final.
+
+```sh
+ferrata release --input-out release.input     # the holder, after the release delay: release.input and release.json (sends nothing)
+# copy both files to the host (any path root reads), then:
+"$D" sh '/opt/ferrata/bin/ferrata-bridge-release /PATH/ON/HOST/release.input'
+```
+
+The prover proves `release_31` and wraps it to Groth16 (GPU time on the prover's account); the relayer checks the call
+with `eth_call` and sends `release`. The recipient gets the denomination less the checkpoint fee (0.1 %) and the relay
+fee. Without the host's relayer, the holder sends it. The journal must then name no relayer and a relay fee of 0, and
+the vault holds the seal to exactly that journal. The files above name the registered relay fee (0.2 % of each
+denomination in `vault/script/DeployVault.s.sol`'s defaults), so make them with `--self-send` instead:
+`ferrata release --self-send --input-out release.input` (with the same five lines, the `.json` beside it). Prove and
+wrap the release elsewhere from those two files, as the zone runs made theirs (`checkpoint/attestor/zone-bridge.sh`
+stages `releases` and `wraps`: `ferrata-e2e prove` with the `.json` as `--meta`, `p254`, `e2e/crown/wrap.py`,
+`groth16`). Then send `ferrata release --self-send --seal seal.hex --keystore me.json --password-file me.pass --send --yes`
+(**SENDS on Sepolia**: the holder pays the gas, no relay fee; the CLI checks the call with `eth_call` first).
+
+### 2.9 Check (reads only)
+
+```sh
+cast call "$VAULT" 'nextLeafIndex()(uint64)' --rpc-url "$SEPOLIA_RPC_URL"
+cast receipt <release transaction> --rpc-url "$SEPOLIA_RPC_URL"            # status 1, the Release event
+cast call --from <relayer> "$VAULT" --data <the release's input> --rpc-url "$SEPOLIA_RPC_URL"   # again: NullifierAlreadyUsed
+```
+
+Keep the transactions, the LEZ transactions and the relayer's and updater's logs as the zone runs keep theirs; a record
+of the run can follow `e2e/runs/zone-bridge-v040-realcl/` (its check holds the light-client files byte for byte to the
+LEZ transactions that applied them).
+
+## 3. What it costs in Sepolia ETH
+
+Gas of each transaction, as the rehearsal on the fork used it, and as the devnet of the real-consensus-layer run used
+it (reth v2.11.0 under Amsterdam's rules, which raise the vault's gas; `e2e/runs/zone-bridge-v040-realcl/manifest.json`).
+**Sepolia executes Amsterdam's rules now:** the block the rehearsal's capture read (12,231,715) has Amsterdam's header
+fields (`blockAccessListHash`, `slotNumber`), while anvil 1.5.1 executes earlier rules. So the Amsterdam column is the
+one to budget with; the fork column shows only what the same calls cost before Amsterdam.
+
+| transaction | sender | gas, fork (anvil 1.5.1) | gas, Amsterdam (reth) | at 1 gwei | at 10 gwei |
+|---|---|---|---|---|---|
+| `depositETH` (the vault's first; a later one) | depositor | 229,766; 175,576 | 618,146; 306,520 | 0.00062 | 0.0062 |
+| `submitCandidate` | relayer | 375,245 | 729,385 | 0.00073 | 0.0073 |
+| `finalizeAttested` | relayer | 218,373 | 844,361 | 0.00084 | 0.0084 |
+| `release` (the vault's first; a later one) | relayer | 427,110; 387,862 | 908,958; 519,842 | 0.00091 | 0.0091 |
+| **one round trip** | | 1,250,494 | 3,100,850 | **0.0031** | **0.031** |
+
+Prices when rehearsed (28 Nov 2026, 18:50Z, Sepolia blocks 12,231,798 to 12,231,817, `eth_feeHistory`:
+[`fee-history.json`](results/v040-live-roundtrip-dryrun/fee-history.json)): base fee 16 wei, the 50th and 90th
+percentile priority fees at most 1 gwei; so about 1 gwei per gas is what a wallet pays today. Besides the gas, the deposit sends the
+denomination and its registered fees to the vault (0.001 ETH in the rehearsals), and the release pays the denomination
+back to the burn's recipient less the 0.1 % checkpoint fee and the relay fee (0.000999 ETH of 0.001 in the rehearsals,
+the relay fee there 0). The vault's deployment (V040-REDEPLOY.md §3.7, eight transactions) used 12,703,902 gas on the
+fork (0.0127 ETH at 1 gwei).
+
+## 4. The rehearsal (28 Nov 2026; nothing sent to Sepolia)
+
+The record: [`results/v040-live-roundtrip-dryrun/`](results/v040-live-roundtrip-dryrun/README.md).
+
+1. **The Sepolia side on a fork**: `vault/script/fork-rehearsal-31.sh` with the v0.4.0 zone run's real proofs
+   (`FERRATA_REHEARSAL_RUN=../e2e/runs/zone-bridge-v040`, fixture `test/real/fixtures/zone-bridge-v040.json`): anvil
+   forked from a public Sepolia endpoint at block 12,231,782, the vault deployed by `script/deploy.sh` as the owner
+   runs it (eight transactions, impersonated deployer), the deposits, the checkpoint submitted with its real
+   `checkpoint_b_lez040` seal and final after Δ, both releases paid with their real `release_31` seals, a replay
+   refused, and the watcher's and freeze authority's controls against a forged seal: **FORK REHEARSAL 31 OK**. These
+   are the Sepolia transactions of §2.1, 2.7 and 2.8 (the CLI and the relayer send the same calls), on Sepolia's
+   state, but executed by anvil 1.5.1 under rules earlier than Amsterdam's, which Sepolia now runs: its gas is not
+   Sepolia's (§3).
+2. **The capture against Sepolia itself (reads only)**: `lez/scripts/fetch-attest-fixture.py --network sepolia` fetched
+   Sepolia's newest finality update (Gloas layout), the execution block it finalizes, `eth_getProof` of an existing
+   Sepolia vault's slots 0 and 1 there and its deposits, and the period update that gives the signing committee
+   (period 1424's, naming period 1425's committee). `check-capture.py` in the record checks them offline: the
+   committee's branch and the period update's finality branch, the finality update's branches and the block bound by
+   keccak, the finalized root and block hash as a second provider serves them, and the aggregate signature by 474 of
+   512 members of that committee, verified by FastAggregateVerify (`scripts/verifylib/bls12381.py`, the code that
+   checks the devnet run's): **CAPTURE OK**. It does not chain that committee to a trusted Sepolia checkpoint (the
+   period update's own signature is not checked; on LEZ the instance does that chaining, from its Init), nor
+   re-verify the vault's proofs. These are the reads behind steps 2.3 and 2.4.
+3. **Not rehearsed here**: the LEZ side on the public test network (it does not run v0.4.0 yet; the same LEZ
+   transactions ran on zones of four v0.4.0 sequencers in the two zone records above), the host's bridge units on a
+   v0.4.0 host (V040-REDEPLOY.md §6), and the CLI's `deposit` and `release` against the fork (the rehearsal's forge
+   script sent the same calls). A review of this runbook found the release's gap (step 2.8) by reading the CLI and the
+   host's script; a rehearsal of the CLI's release on v0.4.0 would have stopped there.
