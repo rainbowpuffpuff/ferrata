@@ -227,15 +227,14 @@ def scrub(root):
             stack.extend(x for x in v if isinstance(x, (dict, list)))
     return root
 out = []
-for line in open(path, encoding="utf-8", errors="surrogateescape").read().splitlines():
+# Lines end at \n only: JSON allows U+2028, U+2029 and U+0085 inside a string (round 13: splitlines cut such a line).
+lines = open(path, encoding="utf-8", errors="surrogateescape").read().split("\n")
+if lines and lines[-1] == "":
+    lines.pop()
+for line in lines:
     try:
         value = scrub(json.loads(line))
-        text = json.dumps(value, separators=(",", ":"), ensure_ascii=False)
-        try:
-            text.encode("utf-8")
-        except UnicodeEncodeError:  # a lone surrogate (round 12: it failed the write, and the log was removed)
-            text = json.dumps(value, separators=(",", ":"))
-        out.append((text, value))
+        out.append((json.dumps(value, separators=(",", ":"), ensure_ascii=False), value))
     except Exception:  # not JSON, or too deep to read or write as JSON: not kept
         out.append((None if line.strip() else line, None))
 # A second pass, once every redacted seed is known: a line naming a seed, or repeating one, is not kept.
@@ -249,7 +248,9 @@ def kept(text, value):
 out = [kept(t, v) for t, v in out]
 tmp = path + ".scrub"
 with open(tmp, "w", encoding="utf-8", errors="surrogateescape") as f:
-    f.write("".join(l + "\n" for l in out))
+    # A lone surrogate is written as its JSON escape (it can only sit inside a string), after the checks above ran on
+    # the line as read (rounds 12 and 13: it failed the write; escaping the whole line first hid a seed from them).
+    f.write("".join(l.encode("utf-8", "backslashreplace").decode("utf-8") + "\n" for l in out))
 os.replace(tmp, path)
 ' "$1" "$SEED_LINE" ${2:+"$2"} || rm -f "$1" "$1.scrub"
 }

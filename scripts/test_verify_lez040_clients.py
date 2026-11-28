@@ -482,6 +482,18 @@ class Lez040ClientsVerifyTamperTests(unittest.TestCase):
         self.assertIsNotNone(out, "the log was removed")
         self.assertEqual(out.decode("utf-8").splitlines(), ['{"x":"\\ud800"}', '{"y":"a\\udc80b"}', '{"z":1}'])
 
+    def test_65_a_lone_surrogate_hides_no_seed_and_a_line_separator_cuts_no_line(self):
+        # Review round 13: escaping a line with a lone surrogate before the checks hid a seed split across fields with
+        # non-ASCII separators; splitlines() cut a JSON line at a raw U+2028 inside a string.
+        _, bridge, _ = self._secrets()
+        dot = "\u00b7"
+        leaking = {"x": "\ud800", "a": dot.join(str(b) for b in bridge[:16]), "b": dot.join(str(b) for b in bridge[16:])}
+        lines = [json.dumps(leaking), json.dumps({"note": "a\u2028b", "n": 1}, ensure_ascii=False), '{"z":1}']
+        out = self._scrub(("\n".join(lines) + "\n").encode("utf-8", "surrogatepass"), seed_phrase=self.PHRASE)
+        self.assertIsNotNone(out, "the log was removed")
+        got = out.decode("utf-8").split("\n")
+        self.assertEqual(got, ['{"note":"' + self.PLACEHOLDER + '"}', '{"note":"a\u2028b","n":1}', '{"z":1}', ""], got)
+
     def test_59_the_recorders_scrub_removes_the_log_without_its_seed_file(self):
         script = (ROOT / "cli/v040/roundtrip-clients.sh").read_text(encoding="utf-8")
         function = re.search(r"^SEED_LINE=.*?^scrub_bridge_seeds\(\) \{\n.*?^\}\n", script, re.M | re.S).group(0)
