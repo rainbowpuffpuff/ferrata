@@ -1,0 +1,32 @@
+[
+ {
+  "path": "gpu-prover/results/gpu-l4-bridge/lez-bridge/bridge-private-claim-tx.borsh",
+  "sha256": "1fdb42076236d3d4625ee87d5b2dc482206bee03255c5a8edef170bae15dd437",
+  "what": "release candidates (RISC Zero 3.0.5, GPU, 10 Nov 2026 run)"
+ },
+ {
+  "path": "gpu-prover/results/gpu-l4-bridge/lez-bridge/bridge-private-burn-tx.borsh",
+  "sha256": "aea412d8d5745db37fb0407c21aff071abd7ab614b1ba76bf6af7df6f08b1093",
+  "what": "release candidates (RISC Zero 3.0.5)"
+ },
+ {
+  "path": "gpu-prover/results/gpu-l4-attest-2/lez-attest/stage4-private-attest-tx.borsh",
+  "sha256": "5b1d6292f7dc70894ca6f06403dbaef05f3b42e7e1c2a8a1b9b61d1c812fbdcf",
+  "what": "release candidates (RISC Zero 3.0.5), another program"
+ },
+ {
+  "path": "lez/results/v0.4.0/p4-minimum/runs/cpu16/bridge-pad/run-1/tx-claim.borsh",
+  "sha256": "3bb8e614c2c02f16638c9c6413f80d4b68b733d1a8d8860c0f396512981cb019",
+  "what": "LEZ v0.4.0 (RISC Zero 3.1.0), the build box, earlier the same day"
+ },
+ {
+  "path": "lez/results/v0.4.0/p4-minimum/runs/cpu16/bridge-pad/run-1/tx-burn.borsh",
+  "sha256": "a07cbacca7673d2eb31faa45d3f9b3a9808ca173a782d28cbc436a852f282e53",
+  "what": "LEZ v0.4.0 (RISC Zero 3.1.0), the build box, earlier the same day"
+ },
+ {
+  "path": "lez/results/v0.4.0/p4-minimum/runs/cpu16/attest-pad/run-1/tx-attest.borsh",
+  "sha256": "f349ee1b22550ca6993caa4c2e554f623d069c101cc1d83f49fc5e88ee987a67",
+  "what": "LEZ v0.4.0 (RISC Zero 3.1.0), the build box, earlier the same day, another program"
+ }
+]
