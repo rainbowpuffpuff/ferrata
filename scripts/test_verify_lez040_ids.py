@@ -246,12 +246,39 @@ class ImageIdRecord(unittest.TestCase):
         p.write_text("\n".join(lines) + "\n")
         self.assertStatus("FAIL", "differs from the build record")
 
-    def test_a_commit_this_clone_lacks_skips(self):
+    def _lacked_commit(self):
         b = self.copy / self.rel / "build.json"
         d = json.loads(b.read_text())
         d["ferrata_commit"] = "f" * 40
         b.write_text(json.dumps(d))
+
+    def test_a_commit_this_clone_lacks_skips(self):
+        self._lacked_commit()
+        (self.copy / self.rel / M.SOURCES).unlink(missing_ok=True)
         self.assertStatus("SKIP", "lacks commit")
+
+    def test_a_commit_this_clone_lacks_is_read_from_the_records_sources(self):
+        if not (self.copy / self.rel / M.SOURCES).is_file():
+            self.skipTest(f"{self.rel} has no {M.SOURCES}")
+        self._lacked_commit()
+        self.assertStatus("PASS", f"equal to {M.SOURCES}'s list (this clone lacks ffffffffffff)")
+
+    def test_the_records_sources_differ_from_the_tree_when_the_commit_is_lacking(self):
+        src = self.copy / self.rel / M.SOURCES
+        if not src.is_file():
+            self.skipTest(f"{self.rel} has no {M.SOURCES}")
+        self._lacked_commit()
+        first = next(ln for ln in src.read_text().splitlines() if ln and not ln.startswith("#"))
+        self.edit(str(self.rel / M.SOURCES), first, first[:-1] + ("0" if first[-1] != "0" else "1"))
+        self.assertStatus("FAIL", "differs from the build's source")
+
+    def test_the_records_sources_differ_from_gits_tree_at_the_commit(self):
+        src = self.copy / self.rel / M.SOURCES
+        if not src.is_file():
+            self.skipTest(f"{self.rel} has no {M.SOURCES}")
+        first = next(ln for ln in src.read_text().splitlines() if ln and not ln.startswith("#"))
+        self.edit(str(self.rel / M.SOURCES), first + "\n", "")
+        self.assertStatus("FAIL", f"{M.SOURCES} differs from git's tree at")
 
     def test_no_record_fails(self):
         shutil.rmtree(self.copy / M.RECORDS)

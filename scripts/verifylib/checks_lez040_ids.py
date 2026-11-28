@@ -160,10 +160,34 @@ def _built(root: Path, paths: list, f: str) -> bool:
     return rel.parts[0] not in NOT_BUILT
 
 
+# A record's sources.tsv: `path<TAB>blob` of each input file of the build at its commit, for clones that lack the commit
+# (a commit of the port's unpublished history). Where the commit is present, the list must equal git's tree there.
+SOURCES = "sources.tsv"
+
+
+def _has_commit(ctx, commit: str) -> bool:
+    p = subprocess.run(["git", "cat-file", "-e", f"{commit}^{{commit}}"], cwd=_git(ctx), capture_output=True)
+    return p.returncode == 0
+
+
+def _listed_sources(rec: Path, paths: list) -> dict | None:
+    """{path: blob} of the record's sources.tsv under `paths` (None: the record has none)."""
+    f = rec / SOURCES
+    if not f.is_file():
+        return None
+    out = {}
+    for ln in f.read_text(encoding="utf-8").splitlines():
+        if not ln.strip() or ln.startswith("#"):
+            continue
+        path, blob = ln.split("\t")
+        if any(path == q.rstrip("/") or path.startswith(q.rstrip("/") + "/") for q in paths):
+            out[path] = blob
+    return out
+
+
 def _tree_at(ctx, commit: str, paths: list) -> dict:
     """{path: blob} of the files under `paths` at `commit`, from the repository's git objects."""
-    p = subprocess.run(["git", "cat-file", "-e", f"{commit}^{{commit}}"], cwd=_git(ctx), capture_output=True)
-    if p.returncode != 0:
+    if not _has_commit(ctx, commit):
         raise Skipped(f"this clone lacks commit {commit[:12]} the record names (`git fetch` and run again)")
     p = subprocess.run(["git", "ls-tree", "-r", "-z", commit, "--"] + paths, cwd=_git(ctx), capture_output=True)
     if p.returncode != 0:
@@ -253,7 +277,16 @@ def lez040_image_ids(ctx):
             problems.append(f"{name}: build.json's ferrata_commit {commit!r} is not a 40-hex commit")
             continue
         paths = _inputs(ctx.root, list(b.get("crates", [])), str(b.get("workspace", "lez")))
-        then, now = _tree_at(ctx, commit, paths), _tree_here(ctx.root, paths)
+        listed = _listed_sources(bj.parent, paths)
+        if listed is not None and not _has_commit(ctx, commit):
+            then, source = listed, f"{SOURCES}'s list (this clone lacks {commit[:12]})"
+        else:
+            then, source = _tree_at(ctx, commit, paths), "the commit's"
+            if listed is not None and listed != then:
+                odd = sorted(f for f in set(listed) | set(then) if listed.get(f) != then.get(f))
+                problems.append(f"{name}: {SOURCES} differs from git's tree at {commit[:12]} ({len(odd)} file(s), "
+                                f"first {odd[0]})")
+        now = _tree_here(ctx.root, paths)
         then = {f: b for f, b in then.items() if _built(ctx.root, paths, f)}
         now = {f: b for f, b in now.items() if _built(ctx.root, paths, f)}
         for f in sorted(set(then) | set(now)):
@@ -285,7 +318,7 @@ def lez040_image_ids(ctx):
             full[key] = (r[2], r[3], int(r[4]), r[5])
         lines.append(f"{name}: {len(rows)} guest(s) built at {commit[:12]} on LEZ v0.4.0 {want_lez[:8]} "
                      f"({', '.join(r[1] + ' ' + r[2][:12] + '…' for r in rows if len(r) == 7)}); {len(now)} input "
-                     f"files of the build equal to the commit's")
+                     f"files of the build equal to {source}")
     for ws, other_rel in (("lez", OTHER_BUILD), ("checkpoint", OTHER_BUILD_CHECKPOINT)):
         other = ctx.root / other_rel
         mine_recs = [bj for bj in recs if json.loads(bj.read_text()).get("workspace", "lez") == ws]
