@@ -6,6 +6,9 @@
 //! its signing hash, BIP-340 signatures and the wire form `sendTransaction` takes.
 //!
 //! Secrets (the seed, the signing keys) are zeroized when dropped, have no `Debug` and never leave this module.
+//!
+//! A LEZ v0.4.0 build (feature `lez-040`) signs with `lezkey040.rs`; it keeps this module's phrase, ids, fee and wire.
+#![cfg_attr(feature = "lez-040", allow(dead_code))]
 
 use hmac::{Hmac, Mac};
 use k256::elliptic_curve::{ff::PrimeField, sec1::ToEncodedPoint};

@@ -131,6 +131,8 @@ pub(crate) enum Authority {
 /// transaction_message.rs `PublicAccountEvidence`: a never-used account by its initial key, or a PDA.
 #[derive(Clone)]
 pub(crate) enum Evidence040 {
+    /// Not used by the network session (its accounts are admitted by their nonces or as PDAs); tested here.
+    #[allow(dead_code)]
     Key(KeyState),
     Pda { program: Id, seed: [u8; 32] },
 }
