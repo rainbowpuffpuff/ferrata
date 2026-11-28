@@ -385,6 +385,11 @@ jobs:
         env:
           SHARD: ${{ matrix.shard }}
         run: scripts/ci/lez-harness.sh --shard "$SHARD"
+      - name: The updater's sequencer backend on LEZ v0.4.0 (day1.rs's loader path, catalogue C2)
+        if: matrix.shard == 'updater-gate'
+        timeout-minutes: 45
+        working-directory: lez/updater/sequencer
+        run: cargo test --locked --lib
 
   # lez-040's sixth shard, updater-privacy (the updater's tests and the privacy suite, both halves), on LEZ v0.4.0, with
   # the same steps: continue-on-error until a run of it passes (in run 46129891225 the updater's tests passed and the
@@ -451,6 +456,10 @@ jobs:
         env:
           SHARD: ${{ matrix.shard }}
         run: scripts/ci/lez-harness.sh --shard "$SHARD"
+      - name: The v0.4.0 transactions' layout, on the run's own data (each collector field its decoded bytes; every varying byte in a named field)
+        env:
+          FERRATA_PRIVACY_DIR: target/privacy
+        run: python3 -I scripts/privacy/test_lez040_layout.py
 
   # Every lez/ guest built against LEZ v0.4.0 (lez/scripts/guest-ids.sh: RISC Zero 3.1.0, guest Rust 1.91.1, through
   # scripts/guest-rustc), its image ids compared with the recorded ones (lez/results/v0.4.0/ids-v0.4.0.tsv, built on the
