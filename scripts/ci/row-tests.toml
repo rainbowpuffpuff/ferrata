@@ -290,7 +290,7 @@ tests = [
   { path = "crates/ferrata-spectests/tests/helios_lab_record.rs", kind = "test", ci = "test" },
   { path = "crates/ferrata-spectests/tests/helios_step_oracle.rs", kind = "test", ci = "test" },
   { path = "scripts/helios-oracle-full.sh", kind = "test", ci = "local", run = "bash scripts/helios-oracle-full.sh" },
-  { path = "crates/ferrata-spectests/results/helios-step-oracle-2026-11-24.txt", kind = "record" },
+  { path = "crates/ferrata-spectests/results/helios-step-oracle-2026-11-28.txt", kind = "record" },
   { path = "crates/ferrata-spectests/tests/mpt_proofs.rs", kind = "test", ci = "test" },
   { path = "crates/ferrata-spectests/tests/bls_vectors.rs", kind = "test", ci = "test" },
   { path = "scripts/test_audit_scope.py", kind = "test", ci = "links", run = "python3 -I scripts/test_audit_scope.py" },
@@ -298,7 +298,7 @@ tests = [
   { path = "crates/ferrata-spectests/tests/fuzz_bls_corpus.rs", kind = "test", ci = "test" },
   { path = "crates/ferrata-spectests/results/spec-vectors-v1.7.0-beta.5-2026-11-27.txt", kind = "record" },
 ]
-note = "BLS is blst (upstream audited; zkcrypto as a cross-check), 61 official vectors on both libraries; Merkle-Patricia and RLP checked against alloy-trie and alloy-rlp; the light-client logic is Ferrata's own transcription against the specification, checked on the program's step path against Helios 0.12.0, source unmodified, built with this repo's lockfile (bls12_381 0.8.0) on all 321 recorded real updates, 33 official vectors (96 two-way compared, 15 post-force_update checked one way), 467 field/edge/SSZ-framing mutations, 17 bootstrap/store mutations, 45 re-signed semantic edges, and 400 CI / 10,000 full random mutations, alongside 18 step-path-only wire/witness/job and 8 adoption key-root binding refusals; the audit's scope is written for an auditor (docs/security/audit-scope.md), its source inventory generated from the tree and held to the document in CI (scripts/test_audit_scope.py)"
+note = "BLS is blst (upstream audited; zkcrypto as a cross-check), 61 official vectors on both libraries; Merkle-Patricia and RLP checked against alloy-trie and alloy-rlp; the light-client logic is Ferrata's own transcription against the specification, checked on the program's step path against Helios 0.12.0, source unmodified, built with this repo's lockfile (bls12_381 0.8.0) on all 324 recorded real updates, 33 official vectors (96 two-way compared, 15 post-force_update checked one way), 467 field/edge/SSZ-framing mutations, 17 bootstrap/store mutations, 45 re-signed semantic edges, and 400 CI / 10,000 full random mutations, alongside 18 step-path-only wire/witness/job and 8 adoption key-root binding refusals; the audit's scope is written for an auditor (docs/security/audit-scope.md), its source inventory generated from the tree and held to the document in CI (scripts/test_audit_scope.py)"
 
 [[row]]
 id = "RFP-021 R.7"
