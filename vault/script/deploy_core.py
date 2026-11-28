@@ -10,8 +10,9 @@ deploy.sh runs and at the end, so that a stop at any step resumes from the last 
 Before anything is sent (decision D1 (a) of docs/design/risc0-3.1-migration.md, the vault deployed by
 vault/script/deploy.sh and DeployVault.s.sol):
   - the signer is `deployer`, the endpoint is chain 11155111, nothing of the deployer's is pending;
-  - the programs are docs/image-ids.md's RISC Zero 3.1 ids (or LEZ v0.4.0's pair, checkpoint/results/lez-0-4-0/: both
-    rules on v0.4.0's layout, or neither); lezConfigId and genesisState are set; 1 <= tMin <= nMin;
+  - the programs are RISC Zero 3.1's (docs/image-ids.md; LEZ v0.4.0's in checkpoint/results/lez-0-4-0/): a rule (B)
+    program and the rule (A) program of the same block layout (LAYOUTS_31), and the release program; lezConfigId and
+    genesisState are set; 1 <= tMin <= nMin;
   - lezConfigId is the hash of the LEZ bridge configuration the params carry (`lezConfig`), and that configuration
     names Sepolia and `expect_vault`: a vault deployed with another zone's configuration could never take a checkpoint;
   - a freeze authority that is none of 0x0, the deployer and the keyless default of the November vaults; one to three
@@ -50,6 +51,13 @@ IDS_31 = {
     # build; the same RISC Zero 3.1 toolchain). A v0.4.0 zone's vault pins these two together, with the same release.
     "checkpoint_b_lez040": "0x04a6ba29daefeb1472969677699cbfa6fb8cf937ea34e4632bdd293e75b36e7f",
     "checkpoint_lez040": "0xfb78cb9317aa041ca732dc5c5c56073d80539bcac1f193cd0bfe05cfd3bc8b53",
+}
+# The rule (B) and rule (A) programs of each block layout, by rule (B)'s id: a vault records both (rule (A)'s is unused
+# under rule (B)), and a pair taken from two layouts records a vault no zone matches.
+LAYOUTS_31 = {
+    IDS_31["checkpoint_b"]: (IDS_31["checkpoint"], "Logos Blockchain d480efc6 (LEZ v0.4.0-rc1)"),
+    IDS_31["checkpoint_b_0_3_5"]: (IDS_31["checkpoint_0_3_5"], "Logos Blockchain 0.3.5-rc.1 (LEZ v0.4.0-rc3)"),
+    IDS_31["checkpoint_b_lez040"]: (IDS_31["checkpoint_lez040"], "LEZ v0.4.0 (Logos Blockchain 0.4.0-rc.2)"),
 }
 RULE_B_DELTA = 3600  # DeployVault.s.sol RULE_B_DELTA: rule (B)'s design wait, the least this tool deploys
 ZERO = "0x" + "0" * 40
@@ -116,6 +124,26 @@ def _int(text: str) -> int:
     return int(text.split()[0])
 
 
+def programs(b: str, ca: str, r: str) -> str:
+    """The block layout a deployment's programs read (`b` checkpointImageIdB, `ca` checkpointImageIdA, `r`
+    releaseImageId; lower-case hex), or Stop: a RISC Zero 3.1 rule (B) program, the rule (A) program of the same layout
+    (LAYOUTS_31), and the release program."""
+    if b not in LAYOUTS_31:
+        raise Stop(f"checkpointImageIdB {b} is not a RISC Zero 3.1 checkpoint_b (docs/image-ids.md, "
+                   "checkpoint/results/lez-0-4-0/README.md)")
+    if r != IDS_31["release"]:
+        raise Stop(f"releaseImageId {r} is not the RISC Zero 3.1 release program {IDS_31['release']}")
+    want, layout = LAYOUTS_31[b]
+    if ca not in {a for a, _ in LAYOUTS_31.values()}:
+        raise Stop(f"checkpointImageIdA {ca} is not a RISC Zero 3.1 checkpoint program (unused under rule B, recorded)")
+    if ca != want:
+        v040 = IDS_31["checkpoint_lez040"] in (ca, want)
+        raise Stop(f"checkpointImageIdA {ca} and checkpointImageIdB {b} are two block layouts' programs: the rule (A) "
+                   f"program of {layout} is {want}" + ("; LEZ v0.4.0's programs go together (checkpoint_lez040 and "
+                   "checkpoint_b_lez040, checkpoint/results/lez-0-4-0/README.md)" if v040 else ""))
+    return layout
+
+
 class Run:
     def __init__(self, a: dict, rpc: str, frm: str, key: tuple[str, str] | None, *, vault_dir: str, logs_root: str,
                  deployer: str, state_dir: str | None = None, commit=None, fork_port: int = 8545):
@@ -157,21 +185,7 @@ class Run:
             raise Stop(f"the endpoint is chain {chain}, not Sepolia ({CHAIN})")
         p = self.params = dict(a["params"])
         b, r, ca = (str(p.get(k, "")).lower() for k in ("checkpointImageIdB", "releaseImageId", "checkpointImageIdA"))
-        self.layout = {IDS_31["checkpoint_b"]: "Logos Blockchain d480efc6 (LEZ v0.4.0-rc1)",
-                       IDS_31["checkpoint_b_0_3_5"]: "Logos Blockchain 0.3.5-rc.1 (LEZ v0.4.0-rc3)",
-                       IDS_31["checkpoint_b_lez040"]: "LEZ v0.4.0 (Logos Blockchain 0.4.0-rc.2)"}.get(b)
-        if not self.layout:
-            raise Stop(f"checkpointImageIdB {b} is not a RISC Zero 3.1 checkpoint_b (docs/image-ids.md)")
-        if r != IDS_31["release"]:
-            raise Stop(f"releaseImageId {r} is not the RISC Zero 3.1 release program {IDS_31['release']}")
-        if ca not in (IDS_31["checkpoint"], IDS_31["checkpoint_0_3_5"], IDS_31["checkpoint_lez040"]):
-            raise Stop(f"checkpointImageIdA {ca} is not a RISC Zero 3.1 checkpoint program (unused under rule B, recorded)")
-        # LEZ v0.4.0's block layout is read by its own pair of programs only: a v0.4.0 rule (B) program beside a release
-        # candidate's rule (A) one (or the reverse) records a vault no zone matches. (The release candidates' pairs are
-        # checked as before.)
-        if (b == IDS_31["checkpoint_b_lez040"]) != (ca == IDS_31["checkpoint_lez040"]):
-            raise Stop(f"checkpointImageIdA {ca} and checkpointImageIdB {b}: LEZ v0.4.0's programs go together "
-                       "(checkpoint_lez040 and checkpoint_b_lez040, checkpoint/results/lez-0-4-0/README.md)")
+        self.layout = programs(b, ca, r)
         for k in ("lezConfigId", "genesisState"):
             if not re.fullmatch(r"0x[0-9a-fA-F]{64}", str(p.get(k, ""))) or int(p[k], 16) == 0:
                 raise Stop(f"params: {k} must be the LEZ side's (32 bytes, not zero)")

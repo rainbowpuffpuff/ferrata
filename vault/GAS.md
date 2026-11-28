@@ -333,6 +333,22 @@ Same tests and state as "Rule (B) and rule (A) with the real verifier (v4)" belo
 
 Every row is under the M0 thresholds (`docs/traceability.md`, P.3: candidate and finalisation ≤ 500k, release ≤ 450k).
 
+### A rule (B) checkpoint over a LEZ v0.4.0 zone
+
+The same vault with LEZ v0.4.0's rule (B) program (`checkpoint_b_lez040`, `test/real/ZoneV040.t.sol`, a real seal over
+the four-key v0.4.0 zone's blocks; `forge test --isolate --match-contract ZoneV040Gas -vv`) beside the rc3 zone's real
+seal (`forge test --isolate --match-contract ZoneBridgeRc3Test --match-test test_gas -vv`), laptop, 28 November 2026:
+
+| Step | LEZ v0.4.0 (no burn) | LEZ v0.4.0-rc3 (2 burns) |
+|---|---:|---:|
+| `submitCandidate`, real rule (B) seal | 372,457 | 372,505 |
+| `finalizeAttested` after the wait | 198,449 | 218,385 |
+
+The Groth16 verification and the 17-word journal are the same for both layouts, so the candidate costs the same but for
+its calldata's zero bytes; the finalisation's 19,936 more on rc3 are about one storage slot set from zero (its
+checkpoint imports two deposits, `finalImportedLeafCount` 2; the v0.4.0 zone's imports none). Both are under P.3's
+500k.
+
 ## Creating the contracts on today's Sepolia
 
 Measured read-only on 2026-11-10 with `eth_estimateGas` against `https://ethereum-sepolia-rpc.publicnode.com` (reth

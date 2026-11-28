@@ -10,7 +10,7 @@ The vault's code is unchanged (FerrataVault v5, RISC Zero's Groth16 verifier 3.1
   `python3 -I scripts/test_deploy_sepolia.py` on a local anvil: 8 of 8, the v0.4.0 template's `--dry` deployment
   reading `checkpointImageId` back among them, and both mixed pairs refused ([`deploytool.log`](deploytool.log)).
 - **A real v0.4.0 proof against RISC Zero's real verifier**: `forge test --match-path test/real/ZoneV040.t.sol`, 13 of
-  13 ([`zone040.log`](zone040.log)): the journal (3 of 4 keys over the zone, tip 24); candidate, the wait, final; all 17
+  13 ([`zone040.log`](zone040.log)): the journal (n = 4, t = 3, tip 24: of the four keys only the zone's producer seq-0 and its real inscription of block 24 are the zone's; three stand-in channel keys certified the three stand-in attestation keys that attest); candidate, the wait, final; all 17
   journal words bound at the verifier the vault pins; every checkpoint field changed alone refused (by the verifier or
   the vault's own check first); another chain refused; a flipped seal byte refused; vaults pinning rc3's or rc1's rule (B) program,
   other floors or three keys refuse it; a vault pinning v0.4.0's program refuses the rc3 zone's real proof. Gas
