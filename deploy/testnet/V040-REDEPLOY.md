@@ -221,7 +221,11 @@ MODAL_PROFILE=OWNER_PROFILE modal run vault/script/deploy_sepolia.py --params P.
 `crown-driver`, `realblocks-crown`, `ferrata_attestor` (the last two built with `lez-0-4-0`), `release.bin` (sha256
 `d0fdcac9…`) and `checkpoint_b_lez040.bin` (sha256 `c6ce9c21ff3175dc5a90e17c207c58fa1de5599c6d65eee10b80da386e8dea9c`).
 The vault's parameters file follows `vault/script/params/sepolia-v040.template.json` (its rule (B) and release ids are
-the ones above); `deploy_core.py` refuses a v0.4.0 id beside a release candidate's.
+the ones above); `deploy_core.py` refuses a v0.4.0 id beside a release candidate's. The vault step with these programs
+was rehearsed on a fork of Sepolia (`vault/results/fork-rehearsal-v040/`, lez-040r-vault: `script/deploy.sh` as the owner
+runs it, the vault at the address the v0.4.0 zone's configuration names, the round trip's checkpoint final and both
+releases paid), and `vault/test/real/ZoneBridgeV040.t.sol` (lez-040r-vault) runs the round trip's real seals against
+RISC Zero's verifier.
 
 Expected: dry and live vault deployments bind slot 2 to the new config id; `bridge-start --dry` prints `"ok": true`; pairing/attestor setup creates fresh state, and the three bridge units become active. Fund the new watcher/relayer addresses before live start as the existing installer instructs. The old vault remains on Sepolia but is not part of this zone.
 
