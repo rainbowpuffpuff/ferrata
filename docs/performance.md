@@ -27,7 +27,17 @@ LEZ's limits on v0.4: a block, and so a transaction, may use 10M execution cycle
 base fee stops rising at 5M (`TARGET_GAS_EXEC`); a private transaction costs a flat 409,764 execution
 gas plus its public part's cycles and a flat 224,063 storage gas, and at most four fit in a block
 ([`attestation.md`](design/attestation.md) §4.2). Execution gas is the user cycles LEZ metered; storage
-gas is the transaction's serialized size.
+gas is the transaction's serialized size. Every figure on this page is from LEZ's release candidates unless it says LEZ v0.4.0, the release.
+
+**On LEZ v0.4.0** (the port, [`port-v0.4.0.md`](port-v0.4.0.md) C7 and C10; nothing deployed on it): a private
+transaction's storage gas is its own charged size, not the flat 224,063 (LEZ #1044): 225,962 to 226,243 for the
+attestation program's private transactions in the harness, with the proof at LEZ's `PROOF_BYTES` (223,047), and 235,661
+for a private transfer proven for real on a v0.4.0 sequencer; the attestation program's handlers moved by a few hundred
+to a few thousand cycles (RISC Zero 3.1.0, LEZ #1124), and a public transaction is 42 to 44 bytes longer (#1080, #1135).
+Those figures are asserted on v0.4.0 by the harness's pinned-figure tests in CI's `lez-040` job
+(`costs_attestation`, `device_workload`; [`lez/results/v0.4.0/costs/`](../lez/results/v0.4.0/costs/README.md), which
+also lists what moved); LEZ's circuit's own session and a real proof's wall clock and memory are not measured on
+v0.4.0.
 
 ---
 
