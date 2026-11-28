@@ -199,6 +199,20 @@ class LoopbackOnlyTests(unittest.TestCase):
         self.assertEqual(json.loads(out).get("result"), 7, out)
         self.assertEqual(self.trapped, [])
 
+    def test_roundtrip_clients_sh_runs_without_proxy_variables(self):
+        # cli/v040/roundtrip-clients.sh's readiness and stop requests to seqnet-chain on 127.0.0.1 followed http_proxy
+        # (review round 4): its no-proxy lines, then its readiness curl line against the stand-in, with the trap set.
+        script = (ROOT / "cli" / "v040" / "roundtrip-clients.sh").read_text(encoding="utf-8")
+        block = re.search(r"^# no-proxy \{\n(.*?)^# \} no-proxy\n", script, re.M | re.S).group(1)
+        ready = re.search(r"^ *(curl -fsS -m 2 -d '\{\"method\":\"module\.info\".*?\"http://127\.0\.0\.1:\$PORT/\")", script, re.M).group(1)
+        stop = re.search(r"^ *(curl -fsS -m 5 -d '\{\"method\":\"module\.stop\".*?\"http://127\.0\.0\.1:\$PORT/\")", script, re.M).group(1)
+        port = self.sequencer.server_address[1]
+        for line in (ready, stop):
+            subprocess.run(["bash", "-c", block + f"PORT={port}\n" + line], env=dict(os.environ), check=True,
+                           capture_output=True)
+        self.assertEqual(self.trapped, [], "a request went to the proxy named in http_proxy")
+        self.assertEqual(len(self.served), 2, "the stand-in received the readiness and stop requests")
+
     def test_browser040_reads_ignore_the_proxy(self):
         explorer = _import(HERE / "browser040.py", "browser040_under_test")
         self.assertEqual(explorer.rpc(self.upstream + "/", "getLastBlockId"), 7)

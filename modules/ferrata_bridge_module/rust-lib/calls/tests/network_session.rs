@@ -400,10 +400,23 @@ fn declared040(wire: &str) -> (Vec<([u8; 32], [u8; 32], u8)>, Vec<[u8; 32]>, Vec
     take(8 + 8 + 16);
     let n = count(take(4));
     for _ in 0..n {
-        let len = if take(1)[0] == 0 { 33 } else { 64 };
+        // transaction_message.rs `PublicAccountEvidence`: Key (a 33-byte key state) or Pda (program and seed), no other.
+        let len = match take(1)[0] {
+            0 => 33,
+            1 => 64,
+            t => panic!("evidence tag {t}: not a PublicAccountEvidence variant"),
+        };
         take(len);
     }
     assert_eq!(at, m.len(), "bytes after the message's last field");
+    // LEZ's maps refuse any repeat (DuplicateActor, Nonces) and are written in key order: strictly increasing keys,
+    // and the authorized accounts are the nonce map's keys (review round 4).
+    let actors: Vec<([u8; 32], [u8; 32], u8)> = actors;
+    assert!(actors.windows(2).all(|w| (w[0].0, w[0].1) < (w[1].0, w[1].1)), "actors repeated or out of order");
+    let authorized: Vec<[u8; 32]> = authorized;
+    let nonces: Vec<([u8; 32], u128)> = nonces;
+    assert!(nonces.windows(2).all(|w| w[0].0 < w[1].0), "nonces repeated or out of order");
+    assert_eq!(authorized, nonces.iter().map(|n| n.0).collect::<Vec<_>>(), "authorized accounts = the nonce map's keys");
     (actors, authorized, nonces, payer)
 }
 

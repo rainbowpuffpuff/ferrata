@@ -12,26 +12,48 @@
 #      it (modules/ferrata_bridge_module's `call wallet` driver): open, info, scan, registry
 # Each needs only what the round trip had made when it stopped; a client whose inputs are missing is recorded as skipped.
 set -uo pipefail
+# Everything here is 127.0.0.1 (the zone, anvil, seqnet-chain): no proxy from the environment (review round 4: the chain
+# service's readiness and stop requests went to http_proxy's host). test_loopback_only.py runs these lines.
+# no-proxy {
+unset http_proxy https_proxy all_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY
+export NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost
+# } no-proxy
 C="$R/clients"; mkdir -p "$C"; S="$C/summary.tsv"; : > "$S"
 CHAIN_PID=""; MODULE_PID=""
-# seqnet-chain logs every reply, module.session's bridge seed among them: kept out of the record, whatever its form
-# (any value of a bridge_seed field at any depth of a JSON line; on a line that is not JSON, a string or array value).
-# scripts/test_verify_lez040_clients.py runs this function on every form (reviews round 2 M5, round 3).
+# seqnet-chain logs every reply, module.session's bridge seed among them: kept out of the record, whatever its form.
+# Fail closed: every bridge_seed value at any depth of a JSON line becomes the placeholder (an iterative walk, so no
+# depth makes it fail); a line that is not JSON, or cannot be read or written as JSON, and names bridge_seed is
+# replaced whole; if Python fails, sed replaces every line that names bridge_seed; if that fails too, cleanup removes
+# the file. scripts/test_verify_lez040_clients.py runs this function on every form (reviews round 2 M5, round 3).
+SEED_LINE='{"note":"a line holding a bridge seed, not recorded"}'
 scrub_bridge_seeds() {
   python3 -I -c '
-import json, re, sys
-def scrub(v):
-    if isinstance(v, dict):
-        return {k: ("(not recorded)" if k == "bridge_seed" else scrub(x)) for k, x in v.items()}
-    return [scrub(x) for x in v] if isinstance(v, list) else v
-lines = []
-for line in open(sys.argv[1], encoding="utf-8").read().splitlines():
+import json, os, sys
+path, placeholder = sys.argv[1], sys.argv[2]
+def scrub(root):
+    stack = [root]
+    while stack:
+        v = stack.pop()
+        if isinstance(v, dict):
+            for k in v:
+                if k == "bridge_seed":
+                    v[k] = "(not recorded)"
+                elif isinstance(v[k], (dict, list)):
+                    stack.append(v[k])
+        elif isinstance(v, list):
+            stack.extend(x for x in v if isinstance(x, (dict, list)))
+    return root
+out = []
+for line in open(path, encoding="utf-8", errors="surrogateescape").read().splitlines():
     try:
-        lines.append(json.dumps(scrub(json.loads(line)), separators=(",", ":"), ensure_ascii=False))
-    except ValueError:
-        lines.append(re.sub(r"\"bridge_seed\"\s*:\s*(\"[^\"]*\"|\[[^\]]*\]|[^,}\]]*)", "\"bridge_seed\":\"(not recorded)\"", line))
-open(sys.argv[1], "w", encoding="utf-8").write("".join(l + "\n" for l in lines))
-' "$1" || sed -i -E 's/"bridge_seed" *: *("[^"]*"|\[[^]]*\])/"bridge_seed":"(not recorded)"/g' "$1"  # a file Python cannot read
+        out.append(json.dumps(scrub(json.loads(line)), separators=(",", ":"), ensure_ascii=False))
+    except Exception:  # not JSON, or too deep to read or write as JSON: a line naming a seed is not kept
+        out.append(placeholder if "bridge_seed" in line else line)
+tmp = path + ".scrub"
+with open(tmp, "w", encoding="utf-8", errors="surrogateescape") as f:
+    f.write("".join(l + "\n" for l in out))
+os.replace(tmp, path)
+' "$1" "$SEED_LINE" || sed -i "/bridge_seed/c\\$SEED_LINE" "$1"
 }
 cleanup() {
   for p in $MODULE_PID $CHAIN_PID; do kill "$p" 2>/dev/null; done
@@ -39,7 +61,7 @@ cleanup() {
     for _ in $(seq 20); do kill -0 "$p" 2>/dev/null || break; sleep 0.25; done
     kill -9 "$p" 2>/dev/null; wait "$p" 2>/dev/null
   done
-  [ -f "$C/chain-calls.jsonl" ] && scrub_bridge_seeds "$C/chain-calls.jsonl"
+  [ -f "$C/chain-calls.jsonl" ] && { scrub_bridge_seeds "$C/chain-calls.jsonl" || rm -f "$C/chain-calls.jsonl"; }
   return 0
 }
 trap cleanup EXIT

@@ -269,40 +269,56 @@ class Lez040ClientsVerifyTamperTests(unittest.TestCase):
                                                               '"bridge_seed":"(not recorded)"', '"bridge_seed":[171,205,239,171]'),
                              "bridge seed", "171, 205")
 
-    def test_52_the_recorders_scrub_leaves_no_seed_in_any_form(self):
-        # cli/v040/roundtrip-clients.sh's scrub_bridge_seeds, run here on every form a seed could take; its output then
-        # passes the record check's seed rule.
+    def _scrub(self, data: bytes, path_prefix: str = "") -> bytes:
+        """cli/v040/roundtrip-clients.sh's scrub_bridge_seeds (with its placeholder line) run on `data`."""
         script = (ROOT / "cli/v040/roundtrip-clients.sh").read_text(encoding="utf-8")
-        function = re.search(r"^scrub_bridge_seeds\(\) \{\n.*?^\}\n", script, re.M | re.S).group(0)
-        secret = "ab" * 32
-        lines = [{"reply": {"bridge_seed": "0x" + secret}}, {"reply": {"bridge_seed": secret}},
-                 {"reply": {"bridge_seed": [171, 205, 239]}}, {"a": [{"b": {"bridge_seed": "0x" + secret}}]},
-                 {"reply": {"bridge_seed": [[171], [205]]}}]
-        text = "".join(json.dumps(x) + "\n" for x in lines) + 'not json: "bridge_seed" : "0x' + secret + '", more\n'
-        with tempfile.TemporaryDirectory(prefix="scrub-", dir=SCRATCH) as temporary:
-            path = Path(temporary) / "chain-calls.jsonl"
-            path.write_text(text, encoding="utf-8")
-            subprocess.run(["bash", "-c", function + 'scrub_bridge_seeds "$1"', "_", str(path)], check=True)
-            out = path.read_text(encoding="utf-8")
-        self.assertNotIn(secret, out)
-        self.assertNotIn("171", out)
-        self.assertEqual(out.count('"bridge_seed":"(not recorded)"'), 6, out)
-
-    def test_53_the_recorders_scrub_on_a_log_python_cannot_read(self):
-        # A log that is not UTF-8 throughout: the scrub falls back to its sed rule for strings and flat arrays.
-        script = (ROOT / "cli/v040/roundtrip-clients.sh").read_text(encoding="utf-8")
-        function = re.search(r"^scrub_bridge_seeds\(\) \{\n.*?^\}\n", script, re.M | re.S).group(0)
-        secret = "cd" * 32
-        data = ('{"r":{"bridge_seed":"0x' + secret + '"}}\n').encode() + b'\xff\xfe {"bridge_seed" : [205, 239]}\n'
+        function = re.search(r"^SEED_LINE=.*?^scrub_bridge_seeds\(\) \{\n.*?^\}\n", script, re.M | re.S).group(0)
         with tempfile.TemporaryDirectory(prefix="scrub-", dir=SCRATCH) as temporary:
             path = Path(temporary) / "chain-calls.jsonl"
             path.write_bytes(data)
-            subprocess.run(["bash", "-c", function + 'scrub_bridge_seeds "$1"', "_", str(path)], check=True,
+            subprocess.run(["bash", "-c", path_prefix + function + 'scrub_bridge_seeds "$1"', "_", str(path)], check=True,
                            stderr=subprocess.DEVNULL)
-            out = path.read_bytes()
+            return path.read_bytes()
+
+    def test_52_the_recorders_scrub_leaves_no_seed_in_any_form(self):
+        # Every bridge_seed value at any depth of a JSON line, however deep, becomes the placeholder; a line that is not
+        # JSON and names bridge_seed is replaced whole (reviews round 3 and 4: a deep line failed open, and a regex
+        # replaced only a prefix of an escaped or nested value).
+        secret = "ab" * 32
+        deep = {"bridge_seed": "0x" + secret}
+        for _ in range(5000):
+            deep = [deep]
+        lines = [json.dumps({"reply": {"bridge_seed": "0x" + secret}}), json.dumps({"reply": {"bridge_seed": secret}}),
+                 json.dumps({"reply": {"bridge_seed": [171, 205, 239]}}), json.dumps({"a": [{"b": {"bridge_seed": secret}}]}),
+                 json.dumps({"reply": {"bridge_seed": [[171], [205]]}}), json.dumps(deep),
+                 'not json: "bridge_seed" : "0x' + secret + '", more', 'not json: "bridge_seed" : [[171,205],[239,171]], more',
+                 'not json: "bridge_seed" : ["abc]TOPSECRET"], more', 'not json: "bridge_seed" : "abc\\"TOPSECRET", more',
+                 '{"kept": "a line without a seed"}']
+        out = self._scrub(("\n".join(lines) + "\n").encode()).decode()
+        for leak in (secret, "171", "TOPSECRET"):
+            self.assertNotIn(leak, out)
+        self.assertEqual(out.count('"bridge_seed":"(not recorded)"'), 6, out[:400])
+        self.assertEqual(out.count("a line holding a bridge seed, not recorded"), 4)
+        self.assertIn('{"kept":"a line without a seed"}', out)
+
+    def test_53_the_recorders_scrub_on_a_line_that_is_not_utf8(self):
+        secret = "cd" * 32
+        data = ('{"r":{"bridge_seed":"0x' + secret + '"}}\n').encode() + b'\xff\xfe {"bridge_seed" : [205, 239]}\n'
+        out = self._scrub(data)
         self.assertNotIn(secret.encode(), out)
         self.assertNotIn(b"205", out)
-        self.assertEqual(out.count(b'"bridge_seed":"(not recorded)"'), 2, out)
+        self.assertEqual(out, b'{"r":{"bridge_seed":"(not recorded)"}}\n{"note":"a line holding a bridge seed, not recorded"}\n')
+
+    def test_54_the_recorders_scrub_when_python_fails(self):
+        # Without a working python3 the sed rule replaces every line that names bridge_seed.
+        stub = SCRATCH / "no-python"
+        stub.mkdir(parents=True, exist_ok=True)
+        (stub / "python3").write_text("#!/bin/sh\nexit 1\n")
+        (stub / "python3").chmod(0o755)
+        secret = "ef" * 32
+        out = self._scrub(('{"r":{"bridge_seed":"0x' + secret + '"}}\n{"x":1}\n').encode(), f'PATH="{stub}:$PATH"\n')
+        self.assertNotIn(secret.encode(), out)
+        self.assertEqual(out, b'{"note":"a line holding a bridge seed, not recorded"}\n{"x":1}\n')
 
     def _cell(self, run, match, edit):
         def change(data):
