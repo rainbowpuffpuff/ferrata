@@ -10,6 +10,7 @@
 Nothing runs `aws` (a stand-in records the calls), nothing leaves this machine, scratch stays in .scratch/.
 """
 import hashlib
+import io
 import json
 import os
 import pathlib
@@ -17,6 +18,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 
@@ -89,7 +91,7 @@ class Bundle(Temporary):
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("ART_DIR", r.stderr)
         self.assertIsNone(sums)
-        self.assertNotIn("s3 cp", (self.d / "aws.log").read_text())
+        self.assertFalse((self.d / "aws.log").exists())   # nothing asked of AWS (review round 4)
 
     def test_rc3_unchanged(self):
         r, sums = self.bundle("v0.4.0-rc3")
@@ -99,30 +101,54 @@ class Bundle(Temporary):
 
 class HostArtifacts(Temporary):
     """provision.sh fetch on v0.4.0: install_host_art installs ferrata, ferrata-gasdrop, seqnet-fund and gasdrop.bin only
-    when the tarball's SHA256SUMS holds and each binary is a committed v0.4.0 build (review, lead H1)."""
+    when the tarball holds exactly those and SHA256SUMS as regular files, each matches its own SHA256SUMS line, each
+    binary is a committed v0.4.0 build of its own name, and gasdrop.bin is gasdrop_31 (reviews: lead H1, round 4)."""
 
     NAMES = ("ferrata", "ferrata-gasdrop", "seqnet-fund", "gasdrop.bin")
 
-    def run_install(self, tamper=None, unrecorded=None):
+    def run_install(self, case=None):
         text = (TESTNET / "provision.sh").read_text()
         fn = re.search(r"^install_host_art\(\) \{\n.*?^\}\n", text, re.MULTILINE | re.DOTALL)
         self.assertIsNotNone(fn)
         self.assertIn('install_host_art "$BUILD/host-art.tar.gz"', text)
         art, opt, build, src = (self.d / n for n in ("art", "opt", "build", "src"))
-        for p in (art, opt / "bin", opt / "programs", build, src / "ferrata/cli/results/v040-box-builds-1"):
-            p.mkdir(parents=True, exist_ok=True)
+        for q in (art, opt / "bin", opt / "programs", build, src / "ferrata/cli/results/v040-box-builds-1", src / "ferrata/docs"):
+            q.mkdir(parents=True, exist_ok=True)
         for n in self.NAMES:
             (art / n).write_bytes(b"\x7fELF " + n.encode())
         sums = {n: hashlib.sha256((art / n).read_bytes()).hexdigest() for n in self.NAMES}
-        listed = dict(sums, **({tamper: "00" * 32} if tamper else {}))
-        (art / "SHA256SUMS").write_text("".join(f"{listed[n]}  {n}\n" for n in self.NAMES))
-        subprocess.run(["tar", "-czf", str(self.d / "host-art.tar.gz"), "-C", str(art), *self.NAMES, "SHA256SUMS"], check=True)
-        (src / "ferrata/cli/results/v040-box-builds-1/SHA256SUMS").write_text(
-            "".join(f"{sums[n]}  ./tools/{n}\n" for n in self.NAMES[:3] if n != unrecorded))
+        listed = dict(sums)
+        if case == "tamper":
+            listed["ferrata-gasdrop"] = "00" * 32
+        lines = [f"{listed[n]}  {n}" for n in self.NAMES]
+        if case == "wildcard":   # a line for gasdropXbin, none for gasdrop.bin
+            lines = [l.replace("  gasdrop.bin", "  gasdropXbin") for l in lines]
+        (art / "SHA256SUMS").write_text("\n".join(lines) + "\n")
+        members = [*self.NAMES, "SHA256SUMS"]
+        if case == "symlink":
+            (art / "ferrata").unlink()
+            (art / "ferrata").symlink_to(art / "ferrata-gasdrop")
+        if case == "fifo":
+            os.mkfifo(art / "notes")
+            members.append("notes")
+        if case == "extra":
+            (art / "README").write_text("x")
+            members.append("README")
+        subprocess.run(["tar", "-czf", str(self.d / "host-art.tar.gz"), "-C", str(art), *members], check=True)
+        names = {"swap": {"ferrata": "ferrata-day1"}, "unrecorded": {"seqnet-fund": None}}.get(case, {})
+        (src / "ferrata/cli/results/v040-box-builds-1/SHA256SUMS").write_text("".join(
+            f"{sums[n]}  ./tools-v040/{names.get(n, n)}\n" for n in self.NAMES[:3] if names.get(n, n)))
+        guest = "11" * 32 if case == "guest" else sums["gasdrop.bin"]
+        (src / "ferrata/docs/image-ids.md").write_text(
+            f"| gas-drop receipt (`bridge/guests`): `gasdrop_31` | `0x{'22' * 32}` | `{guest}` | 230,648 | `{'33' * 32}` |\n")
         script = f'set -euo pipefail; OPT="{opt}"; BUILD="{build}"; SRC="{src}"; ' + fn.group(0) + f'install_host_art "{self.d}/host-art.tar.gz"'
         r = subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=30)
-        installed = sorted(p.name for p in (opt / "bin").iterdir()) + sorted(p.name for p in (opt / "programs").iterdir())
+        installed = sorted(q.name for q in (opt / "bin").iterdir()) + sorted(q.name for q in (opt / "programs").iterdir())
         return r, installed
+
+    def test_refusals_hold_without_errexit(self):
+        text = (TESTNET / "provision.sh").read_text()
+        self.assertEqual(text.count("|| { refuse "), 6)   # each refusal returns by itself, not only through set -e
 
     def test_installs_the_checked_artifacts(self):
         r, installed = self.run_install()
@@ -130,17 +156,23 @@ class HostArtifacts(Temporary):
         self.assertEqual(installed, ["ferrata", "ferrata-gasdrop", "host-art.sha256", "seqnet-fund", "gasdrop.bin"])
         self.assertTrue(os.access(self.d / "opt/bin/seqnet-fund", os.X_OK))
 
-    def test_a_tampered_tarball_installs_nothing(self):
-        r, installed = self.run_install(tamper="ferrata-gasdrop")
-        self.assertNotEqual(r.returncode, 0)
-        self.assertEqual(installed, [])
-
-    def test_a_binary_no_record_names_installs_nothing(self):
-        r, installed = self.run_install(unrecorded="seqnet-fund")
-        self.assertNotEqual(r.returncode, 0)
-        self.assertIn("seqnet-fund", r.stderr)
-        self.assertIn("is not a committed v0.4.0 build", r.stderr)
-        self.assertEqual(installed, [])
+    def test_each_refusal_installs_nothing(self):
+        for case, said in (("tamper", "ferrata-gasdrop does not match its SHA256SUMS line"),
+                           ("wildcard", "gasdrop.bin does not match its SHA256SUMS line"),
+                           ("unrecorded", "seqnet-fund"),
+                           ("swap", "ferrata ("),   # another name's recorded build
+                           ("guest", "gasdrop.bin"),
+                           ("symlink", "a directory, link or special file"),
+                           ("fifo", "a directory, link or special file"),
+                           ("extra", "other files than")):
+            with self.subTest(case=case):
+                shutil.rmtree(self.d / "art", ignore_errors=True)
+                shutil.rmtree(self.d / "opt", ignore_errors=True)
+                r, installed = self.run_install(case)
+                self.assertNotEqual(r.returncode, 0, case)
+                self.assertIn(said, r.stderr)
+                self.assertEqual(installed, [])
+                self.assertFalse((self.d / "build/host-art").exists(), case)   # what was unpacked is removed (round 5)
 
 
 class Publish(Temporary):
@@ -318,15 +350,16 @@ class Gates(Temporary):
         for rel in parts.values():
             shutil.copytree(ROOT / rel, t / rel, ignore=shutil.ignore_patterns("node_modules"))
 
-        def pack(name, edit=None):
+        def pack(name, edit=None, drop=(), dot=False):
             stage = self.d / ("site-" + name)
             for arc, rel in parts.items():
-                shutil.copytree(t / rel, stage / arc, ignore=shutil.ignore_patterns("node_modules"))
+                if arc not in drop:
+                    shutil.copytree(t / rel, stage / arc, ignore=shutil.ignore_patterns("node_modules"))
             if edit:
                 edit(stage)
             out = self.d / (name + ".tar.gz")
-            subprocess.run(["tar", "-czf", str(out), "-C", str(stage), "build", "explorer", "wallet", "msg", "names"],
-                           check=True)
+            tops = ["."] if dot else [x for x in ("build", "explorer", "wallet", "msg", "names") if (stage / x).exists()]
+            subprocess.run(["tar", "-czf", str(out), "-C", str(stage), *tops], check=True)
             return out
 
         def changed(stage):
@@ -341,13 +374,55 @@ class Gates(Temporary):
 
         _, g = self.gates(t, "--web", str(pack("good")))
         self.assertEqual(g["web"][0], "PASS", g["web"])
-        for name, edit, said in (("changed", changed, "files that are not this tree's: wallet/app.js"),
-                                 ("extra", extra, "build/extra.html (not in this tree)"),
-                                 ("missing", missing, "this tree's served files missing: wallet/eth.js")):
+        # review round 5: packed as `tar -C stage .`, with umask 002's group-writable files, or without the vendor
+        # build files install-web.sh does not serve (wallet/vendor/build.sh, entry.js, package*.json): still this site
+        def group_writable(stage):
+            os.chmod(stage / "wallet/app.js", 0o664)
+
+        def no_vendor_build(stage):
+            for f in ("build.sh", "entry.js", "package.json", "package-lock.json"):
+                (stage / "wallet/vendor" / f).unlink(missing_ok=True)
+
+        for name, edit, dot in (("dot-root", None, True), ("group-writable", group_writable, False),
+                                ("no-vendor-build", no_vendor_build, False)):
             with self.subTest(case=name):
-                _, g = self.gates(t, "--web", str(pack(name, edit)))
+                _, g = self.gates(t, "--web", str(pack(name, edit, dot=dot)))
+                self.assertEqual(g["web"][0], "PASS", g["web"])
+        def fifo(stage):
+            os.mkfifo(stage / "build/pipe")
+
+        def setuid(stage):
+            os.chmod(stage / "build/index.html", 0o4755)
+
+        def writable(stage):
+            os.chmod(stage / "wallet/app.js", 0o666)
+
+        for name, edit, drop, said in (("changed", changed, (), "files that are not this tree's: wallet/app.js"),
+                                       ("extra", extra, (), "build/extra.html (not in this tree)"),
+                                       ("missing", missing, (), "this tree's served files missing: wallet/eth.js"),
+                                       ("no-msg", None, ("msg",), "this tree's served files missing: msg/"),
+                                       ("fifo", fifo, (), "build/pipe: not a regular file or directory"),
+                                       ("setuid", setuid, (), "build/index.html: mode 4755"),
+                                       ("writable", writable, (), "wallet/app.js: mode 666"),
+                                       ("empty-dir", lambda st: (st / "build/emptydir").mkdir(), (),
+                                        "directories that are not this tree's: build/emptydir")):
+            with self.subTest(case=name):
+                _, g = self.gates(t, "--web", str(pack(name, edit, drop)))
                 self.assertEqual(g["web"][0], "FAIL", g["web"])
                 self.assertIn(said, g["web"][1])
+        # a member whose path has an empty part (build//<absolute path>), which the tree comparison must not follow
+        good = pack("good2")
+        odd = self.d / "odd.tar.gz"
+        with tarfile.open(good, "r:gz") as src, tarfile.open(odd, "w:gz") as dst:
+            for m in src.getmembers():
+                dst.addfile(m, src.extractfile(m) if m.isfile() else None)
+            body = (ROOT / "README.md").read_bytes()
+            info = tarfile.TarInfo("build/" + str(ROOT / "README.md"))
+            info.size = len(body)
+            dst.addfile(info, io.BytesIO(body))
+        _, g = self.gates(t, "--web", str(odd))
+        self.assertEqual(g["web"][0], "FAIL", g["web"])
+        self.assertIn("not a plain relative path", g["web"][1])
 
     def run_record(self, t):
         """The real v0.4.0 bridge record, copied into the tree (each case then breaks one of its files)."""
@@ -490,11 +565,14 @@ class Gates(Temporary):
         layout = '[ "$1" = --layout ] && { echo v0.4.0; exit 0; }\n'
         out_arg = 'o=""; p=""; while [ $# -gt 0 ]; do case "$1" in --out) o="$2";; --parent-state) p="$2";; esac; shift; done\n'
         proven = f'mkdir -p "$o" && cp "{t}/e2e/runs/zone-bridge-v040/checkpoint/zone-25-114.input" "$o/"\n'
+        new_state = json.loads((ROOT / "e2e/runs/zone-bridge-v040/checkpoint/zone-25-114.json").read_text())["new_state"]
+        state = f"""printf '%s\\n' '{{"tip_id": 114, "digest": "{new_state}"}}' > "$o/state.json"\n"""
+        refuse = '[ -n "$p" ] && { echo "--parent-state $p: not a state" >&2; exit 1; }\n'
         for name, body, said in (
                 ("the string only", "# --parent-state\nexit 0\n", "does not re-derive the round trip's proven input"),
-                ("ignores --parent-state", out_arg + proven, "did not refuse a malformed --parent-state file"),
-                ("the chain build's behaviour", out_arg + '[ -n "$p" ] && { echo "--parent-state $p: not a state" >&2; exit 1; }\n'
-                 + proven, None)):
+                ("ignores --parent-state", out_arg + proven + state, "did not refuse a malformed --parent-state file"),
+                ("writes no state", out_arg + refuse + proven, "wrote no state.json whose digest is the proven journal's"),
+                ("the chain build's behaviour", out_arg + refuse + proven + state, None)):
             with self.subTest(stand_in=name):
                 crown.write_text("#!/bin/sh\n" + layout + body)
                 _, g = self.gates(t, "--bridge-bin", str(bridge), "--programs31", str(p31))
@@ -515,9 +593,18 @@ class Gates(Temporary):
         self.assertIn("build/index.html is empty", g["web"][1])
 
         self.assertNotIn("ferrata_attestor reads", g["bridge-binaries"][1])
-        (art / "ferrata").write_text("#!/bin/sh\necho '{\"result\": {\"public\": [{\"initialKey\": null}]}}'\n")
+        ran = self.d / "ferrata-ran"
+        (art / "ferrata").write_text(f"#!/bin/sh\ntouch '{ran}'\necho '{{\"result\": {{\"public\": [{{\"initialKey\": null}}]}}}}'\n")
+        _, g = self.gates(t, "--art", str(art))   # an unrecorded ferrata is not run (review round 4)
+        self.assertFalse(ran.exists())
+        self.assertNotIn("not a v0.4.0 build", g["host-binaries"][1])
+        rec = t / "cli/results/v040-box-builds-1/SHA256SUMS"   # recorded: run, and its missing typed key refused
+        rec.parent.mkdir(parents=True, exist_ok=True)
+        rec.write_text(hashlib.sha256((art / "ferrata").read_bytes()).hexdigest() + "  ./tools-v040/ferrata\n")
         _, g = self.gates(t, "--art", str(art))
+        self.assertTrue(ran.exists())
         self.assertIn("not a v0.4.0 build", g["host-binaries"][1])
+        rec.unlink()
         # ELF files that no committed build record names, or whose sha256 is not the recorded one
         for name in ("ferrata-day1", "ferrata-updater"):
             (art / name).write_bytes(b"\x7fELF" + name.encode())

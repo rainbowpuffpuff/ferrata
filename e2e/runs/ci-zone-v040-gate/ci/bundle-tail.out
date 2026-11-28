@@ -1,0 +1,12 @@
+[17:05:16] LEZ v0.4.0 (a255b42c0fc80d1cb219454a3a1f5ec3b5d92115): the Logos Blockchain node by LEZ's resolver (host)
+[17:22:24] sequencer_service and wallet (release, --locked)
+[17:35:37] sequencer_service --features standalone (its mock Bedrock actor)
+[17:48:59] r0vm 3.1.0 (the risc0-zkvm of LEZ v0.4.0's lockfile)
+risc0-r0vm 3.1.0
+[17:49:01] bundle: tmp/bundle.tar.zst, 134473029 bytes, sha256 e3cce5f6a54b6dbf533a5bc2a179744f4e1c0f37b41f88394066ca6fa8307a28
+990c7e55c5627c6d78968c5fa6c6c98119a6282b5298831ccb52178f0dff9310  ./bin/r0vm
+4af2f89449e2497f1785e24bb5bbaa3e342e735a54b027789a21f20cb292b6bc  ./bin/sequencer_service
+8dce25a8ad4d1ba9a442d6435981c6c332ca061dedde0aa78f1aecbbf729ef3c  ./bin/sequencer_service_standalone
+ac9820a110c26247eb3cd1d92491e6015a9c6e56c3a4d325a6801617c8cff4d3  ./bin/wallet
+ab4b49850ccdc671a0461813f470cdecc5ed57b263fae847740130c98688a5e9  ./node/logos-blockchain-node
+b18f3a1bd0d480c819af2eacec4e12eea3964d7eb6c350b057d0bde9d65ebc0c  ./node/metadata.json

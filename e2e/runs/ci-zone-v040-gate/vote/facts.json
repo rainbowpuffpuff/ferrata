@@ -1,0 +1,72 @@
+{
+ "bedrock_took_params": true,
+ "bundle_sha256": "e3cce5f6a54b6dbf533a5bc2a179744f4e1c0f37b41f88394066ca6fa8307a28",
+ "channel_created": {
+  "accredited_keys": [
+   "c95b3c7c2f6a0cfcacc27b6e6ecee65dd08a6fc0ae8cc73be2e27d20c1d21d37"
+  ],
+  "config_tip_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+  "configuration_threshold": 1,
+  "posting_timeframe": 0,
+  "posting_timeout": 0,
+  "tip_message": "bb7b34fce69e3daf48f2b21841a63da59ebc1c96f660d21d570275e55643e377",
+  "tip_sequencer": 0,
+  "tip_sequencer_starting_slot": 2598831,
+  "tip_slot": 2598831,
+  "transfer_threshold": 1
+ },
+ "channel_keys": [
+  "c95b3c7c2f6a0cfcacc27b6e6ecee65dd08a6fc0ae8cc73be2e27d20c1d21d37",
+  "1ab8a5fc5c2abdaa372540212d907f2ae933a7a94bb223c37a072025c40a8690",
+  "976851d3a018deb3baf6797f9bf5dd661faebe5c3f92819b7e111d9cc20e7a8b",
+  "0d6193b0ff7c3f992629c0e1a1c4e5239fffff98be9d8f2e5af1541ea58baa43"
+ ],
+ "channel_posting_timeframe_after_vote_1": "60",
+ "channel_posting_timeframe_after_vote_2": "60",
+ "channel_posting_timeframe_after_vote_3": "90",
+ "finality_depth": 35,
+ "four_keys_after_s": 10,
+ "heights_end": "77/77/77/77",
+ "key_removed_after_s": "31",
+ "key_removed_node_height": "128",
+ "lez": "v0.4.0 a255b42c0fc80d1cb219454a3a1f5ec3b5d92115",
+ "node_info_end": {
+  "cryptarchia_info": {
+   "height": 197,
+   "lib": "ef2c8c689ddafbde7ce061db90749c70b97c1299b52de5e6f410cf6f3f8acc66",
+   "lib_slot": 2599025,
+   "slot": 2599028,
+   "state": "Online",
+   "tip": "eda59f3a467026b2e98707cf38f3df025e70285a7a0473b6c9844d28a2ff17b8"
+  },
+  "phase": "Following"
+ },
+ "node_info_start": {
+  "cryptarchia_info": {
+   "height": 0,
+   "lib": "99e4fdba361357efe9db02962ac49157c7aebfc1d73fbbf403ca70cf381d0f5b",
+   "lib_slot": 0,
+   "slot": 0,
+   "state": "Bootstrapping",
+   "tip": "99e4fdba361357efe9db02962ac49157c7aebfc1d73fbbf403ca70cf381d0f5b"
+  },
+  "phase": "InitialBlockDownload"
+ },
+ "posting_timeframe_before": 60,
+ "posting_timeframe_voted": 90,
+ "release_after_s": 306,
+ "release_destination_before": 1000,
+ "release_node_height": "196",
+ "release_paid": 149,
+ "sha256_r0vm": "990c7e55c5627c6d78968c5fa6c6c98119a6282b5298831ccb52178f0dff9310",
+ "sha256_sequencer_service": "4af2f89449e2497f1785e24bb5bbaa3e342e735a54b027789a21f20cb292b6bc",
+ "sha256_sequencer_service_standalone": "8dce25a8ad4d1ba9a442d6435981c6c332ca061dedde0aa78f1aecbbf729ef3c",
+ "sha256_wallet": "ac9820a110c26247eb3cd1d92491e6015a9c6e56c3a4d325a6801617c8cff4d3",
+ "unstake_destination": "Public/BZvXXjUNnL63whMV2dZ4qRid26dzrwNY2BcKyVXXSgUU",
+ "unstake_enabled": true,
+ "unstake_node_height": "127",
+ "unstake_out": "Releasing 149 to BZvXXjUNnL63whMV2dZ4qRid26dzrwNY2BcKyVXXSgUU: f913abb6e82e85a29fe704e1447df6224cbafba91e67bc3a0c59ecacddc324e3 Included in block 47 ",
+ "vote_1": "Included in block 35 1 of the 3 accredited keys these params need have voted for them ",
+ "vote_2": "Included in block 38 2 of the 3 accredited keys these params need have voted for them ",
+ "vote_3": "Included in block 41 The channel params are now ChannelParams { minimum_sequencer_stake: 149, posting_timeframe: 90, posting_timeout: 25, max_block_size: 1048576, finality_depth: 35 }, by this vote or others that landed first "
+}
