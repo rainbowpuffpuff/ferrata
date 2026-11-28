@@ -1118,7 +1118,8 @@ fn helios_pin_is_unmodified_0_12_0() {
 /// Explicit exclusions for tracked `.ssz` files that are intentionally NOT replayable mainnet or
 /// Sepolia light-client fixtures (for example synthetic/corrupted fixtures or non-light-client SSZ
 /// files). Add `(repo_relative_path, reason)` entries here only when a file cannot be replayed in
-/// `every_recorded_real_update_in_repo_agrees_with_helios_on_step_path`.
+/// `every_recorded_real_update_in_repo_agrees_with_helios_on_step_path`, or, for a real record made after the
+/// differential's corpus and not replayed yet, with that reason (none since the LEZ v0.4.0 rehearsal's replay block).
 const NON_REPLAY_SSZ: &[(&str, &str)] = &[];
 
 fn format_uncovered_ssz_message(uncovered: &[&String]) -> String {

@@ -87,6 +87,31 @@ class ImageIdRecord(unittest.TestCase):
         p.write_bytes(p.read_bytes().replace(b"\n", b"\n\n", 1))
         self.assertStatus("FAIL", "crates/ferrata-core/Cargo.toml differs")
 
+    def test_a_reached_crates_tests_are_no_build_input(self):
+        """A dependency's integration tests are not compiled into a guest: a change there leaves the ids standing, a
+        change in the same crate's src/ does not."""
+        p = self.copy / "crates/ferrata-core/tests"
+        p.mkdir(exist_ok=True)
+        (p / "one_more.rs").write_text("// one more test file\n")
+        self.assertStatus("PASS")
+        q = self.copy / "crates/ferrata-core/src/lib.rs"
+        q.write_bytes(q.read_bytes() + b"\n// one more line\n")
+        self.assertStatus("FAIL", "crates/ferrata-core/src/lib.rs differs")
+
+    def test_a_dev_dependency_is_no_build_input(self):
+        """ferrata-spectests is reached only through bench/residue*'s [dev-dependencies]: never built into a guest, so
+        a change anywhere in it (its src/ too) leaves the ids standing; the same crate named under [dependencies] is
+        an input again."""
+        if not (self.copy / "crates/ferrata-spectests").exists():
+            shutil.copytree(ROOT / "crates/ferrata-spectests", self.copy / "crates/ferrata-spectests")
+        q = self.copy / "crates/ferrata-spectests/src/lib.rs"
+        q.write_bytes(q.read_bytes() + b"\n// one more line\n")
+        self.assertStatus("PASS")
+        m = self.copy / "bench/residue/Cargo.toml"
+        text = m.read_text()
+        m.write_text(text.replace("[dependencies]\n", '[dependencies]\nferrata-spectests = { path = "../../crates/ferrata-spectests" }\n', 1))
+        self.assertStatus("FAIL", "crates/ferrata-spectests/src/lib.rs differs")
+
     def test_a_file_added(self):
         (self.copy / "lez/rebate-wire/src/extra.rs").write_text("pub const X: u8 = 1;\n")
         self.assertStatus("FAIL", "lez/rebate-wire/src/extra.rs is in this tree and was not")

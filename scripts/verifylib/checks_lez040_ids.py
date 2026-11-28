@@ -55,6 +55,21 @@ def _crate_dir(root: Path, p: Path) -> Path | None:
     return None
 
 
+def _built_sections(manifest: str) -> str:
+    """A Cargo.toml without its dev-dependency tables (`[dev-dependencies]`, `[dev-dependencies.X]`,
+    `[target.'cfg(..)'.dev-dependencies]`): cargo builds a crate's dev-dependencies only for that crate's own tests,
+    examples and benches, never when it builds the crate as a dependency or a guest binary."""
+    kept, dev = [], False
+    for line in manifest.splitlines():
+        header = re.match(r"\s*\[+\s*([^\]]+?)\s*\]+\s*(#.*)?$", line)
+        if header:
+            name = header.group(1)
+            dev = name == "dev-dependencies" or name.startswith("dev-dependencies.") or ".dev-dependencies" in name
+        if not dev:
+            kept.append(line)
+    return "\n".join(kept)
+
+
 def _inputs(root: Path, crates: list) -> list:
     """Repository-relative directories and files the build of the methods crates `crates` reads from this tree."""
     root = root.resolve()
@@ -70,7 +85,7 @@ def _inputs(root: Path, crates: list) -> list:
             continue
         seen.add(d)
         text = (d / "Cargo.toml").read_text()
-        refs = re.findall(r'path\s*=\s*"([^"]+)"', text)
+        refs = re.findall(r'path\s*=\s*"([^"]+)"', _built_sections(text))
         for block in re.findall(r"^methods\s*=\s*\[([^\]]*)\]", text, re.M | re.S):  # risc0-build's guest list
             refs += re.findall(r'"([^"]+)"', block)
         for ref in refs:
@@ -79,6 +94,22 @@ def _inputs(root: Path, crates: list) -> list:
                 todo.append(c)
     rels = sorted(str(d.relative_to(root)) for d in seen)
     return rels + [f for f in FIXED_INPUTS]
+
+
+# What cargo does not compile when it builds a crate as a dependency (or a guest as a binary): its integration tests,
+# benches and examples. A change there (e.g. a replay block in crates/ferrata-spectests/tests/) cannot change an id.
+NOT_BUILT = ("tests", "benches", "examples")
+
+
+def _built(root: Path, paths: list, f: str) -> bool:
+    """Whether file `f` (repository-relative) under the inputs `paths` is part of a crate's build: not under the
+    tests/, benches/ or examples/ directory of the innermost crate holding it."""
+    crates = [p for p in paths if (root / p / "Cargo.toml").is_file()]
+    holders = [c for c in crates if f.startswith(c.rstrip("/") + "/")]
+    if not holders:
+        return True
+    rel = Path(f).relative_to(max(holders, key=len))
+    return rel.parts[0] not in NOT_BUILT
 
 
 def _tree_at(ctx, commit: str, paths: list) -> dict:
@@ -172,6 +203,8 @@ def lez040_image_ids(ctx):
             continue
         paths = _inputs(ctx.root, list(b.get("crates", [])))
         then, now = _tree_at(ctx, commit, paths), _tree_here(ctx.root, paths)
+        then = {f: b for f, b in then.items() if _built(ctx.root, paths, f)}
+        now = {f: b for f, b in now.items() if _built(ctx.root, paths, f)}
         for f in sorted(set(then) | set(now)):
             if f not in now:
                 problems.append(f"{name}: {f} is in the build's source ({commit[:12]}) and not in this tree")
