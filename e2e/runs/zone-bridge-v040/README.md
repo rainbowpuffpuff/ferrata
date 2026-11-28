@@ -1,11 +1,12 @@
 # zone-bridge-v040: the bridge's whole round trip on a LEZ v0.4.0 zone of four, with real proofs
 
 **Run:** `checkpoint/attestor/zone-bridge.sh` stages `build zone input prove releases groth16 vault fixture verify` on a
-Modal build box, 28 November 2026: the bundle 10:37–11:08 UTC, the stages from zone on 11:10–12:49 UTC
-([`logs/zone-bridge.log`](logs/zone-bridge.log); the log's "crown-driver (this tree)" line names `ZB_DRIVER`'s driver,
-a label fixed since). The verify stage's output is [`logs/verify.log`](logs/verify.log): stage verify run again at 13:32
-UTC over this directory as committed, with the same tools, its output kept (paths shortened). Nothing was sent to any
-public network. The inputs:
+Modal build box, 28 November 2026, the stages from zone on 11:10:59–12:49:24 UTC
+([`logs/zone-bridge.log`](logs/zone-bridge.log); stage build, the bundle, ran before them, and the log's first line is
+the bundle's sha256; its "crown-driver (this tree)" line names `ZB_DRIVER`'s driver, a label fixed since). The verify
+stage's output is [`logs/verify.log`](logs/verify.log): stage verify run again over this directory as committed, with
+the same tools, its output kept (paths shortened; it prints no times). Nothing was sent to any public network. The
+inputs:
 - `ZB_LEZ`: LEZ v0.4.0 `a255b42c`, unmodified; the bundle built from its tree (`zone-bundle.sh v0.4.0`) with this tree's
   v0.4.0 programs added (`zone-bundle.sh add-programs`): `ferrata_lez.bin` sha256 `66466e83…`, `ferrata_bridge.bin`
   `6c943d7f…` (`lez/results/v0.4.0/ids-v0.4.0.tsv`).
