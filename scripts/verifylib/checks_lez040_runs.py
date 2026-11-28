@@ -1023,28 +1023,21 @@ def _zone_job_steps(workflow: str) -> list:
             and not ln.strip().startswith("continue-on-error")]
 
 
-@check(id="lez040-run-ci-zone", family="record", mode="offline", rows=(), evidence=(308,), needs=("python3", "git"),
-       title="sequencer.yml's job sequencer-zone-v040 run on the build box as GitHub runs it: its record",
-       what=f"{CI_ZONE}/: CI's check step (checkpoint/attestor/check_zone_v040.py) on the record's facts; the six steps "
-            "in order, each exit 0; every run text of the job in .github/workflows/sequencer.yml among the README's "
-            "commands; the job's inputs changed since the run's commit, listed",
-       against="the record's facts.json files, ci/steps.txt and README.md; the workflow; git's blobs at the run's commit",
-       inputs=(CI_ZONE, "checkpoint/attestor/check_zone_v040.py", ".github/workflows/sequencer.yml"))
-def ci_zone_run(ctx):
+def _ci_zone_record(ctx, rel: str):
     import subprocess
     problems = []
-    p = subprocess.run(["python3", "-I", "checkpoint/attestor/check_zone_v040.py", CI_ZONE], cwd=ctx.root,
+    p = subprocess.run(["python3", "-I", "checkpoint/attestor/check_zone_v040.py", rel], cwd=ctx.root,
                        capture_output=True, text=True, timeout=120)
     got = (p.stdout + p.stderr).strip().splitlines()
     if p.returncode != 0 or got != ["standalone/facts.json: ok", "vote/facts.json: ok"]:
-        problems.append(f"{CI_ZONE}: check_zone_v040.py says {got[-3:]} (exit {p.returncode})")
-    steps = [ln.split() for ln in _text(ctx, f"{CI_ZONE}/ci/steps.txt").splitlines() if ln.strip()]
+        problems.append(f"{rel}: check_zone_v040.py says {got[-3:]} (exit {p.returncode})")
+    steps = [ln.split() for ln in _text(ctx, f"{rel}/ci/steps.txt").splitlines() if ln.strip()]
     names = [s[1] for s in steps if len(s) >= 4]
-    _same(problems, f"{CI_ZONE}/ci/steps.txt", "the steps in order", tuple(names), CI_ZONE_STEPS)
+    _same(problems, f"{rel}/ci/steps.txt", "the steps in order", tuple(names), CI_ZONE_STEPS)
     for s in steps:
         if len(s) < 4 or s[2] != "exit" or s[3] != "0":
-            problems.append(f"{CI_ZONE}/ci/steps.txt: step {' '.join(s[1:4])} did not exit 0")
-    readme = _text(ctx, f"{CI_ZONE}/README.md")
+            problems.append(f"{rel}/ci/steps.txt: step {' '.join(s[1:4])} did not exit 0")
+    readme = _text(ctx, f"{rel}/README.md")
     commit = re.search(r"The tree was `lez-040r-zone` at `([0-9a-f]{8})`", readme)
     workflow = _text(ctx, ".github/workflows/sequencer.yml")
     job = workflow.split("\n  sequencer-zone-v040:\n", 1)[-1].split("\n\n  # ", 1)[0]
@@ -1054,31 +1047,42 @@ def ci_zone_run(ctx):
     runs = [r for r in runs if not r.startswith(CI_ZONE_SETUP)]
     for run in runs:
         if run not in readme.replace("\\|", "|"):
-            problems.append(f"{CI_ZONE}/README.md: the job's step `{run[:80]}` is not among the commands it ran")
+            problems.append(f"{rel}/README.md: the job's step `{run[:80]}` is not among the commands it ran")
     if len(runs) != len(CI_ZONE_STEPS):
         problems.append(f".github/workflows/sequencer.yml: sequencer-zone-v040 has {len(runs)} run steps besides the "
                         f"runner's setup, the record {len(CI_ZONE_STEPS)} ({', '.join(CI_ZONE_STEPS)})")
     changed = []
     if commit:
         git_dir = getattr(ctx, "git_dir", None) or ctx.root
-        for rel in CI_ZONE_JOB_INPUTS:
-            then = subprocess.run(["git", "show", f"{commit.group(1)}:{rel}"], cwd=git_dir, capture_output=True, text=True)
-            now = ctx.root / rel
+        for inp in CI_ZONE_JOB_INPUTS:
+            then = subprocess.run(["git", "show", f"{commit.group(1)}:{inp}"], cwd=git_dir, capture_output=True, text=True)
+            now = ctx.root / inp
             if then.returncode != 0 or not now.is_file():
-                changed.append(f"{rel} (not comparable here)")
-            elif rel.endswith(".yml"):  # the job's own steps, not the workflow's comments or other jobs
+                changed.append(f"{inp} (not comparable here)")
+            elif inp.endswith(".yml"):  # the job's own steps, not the workflow's comments or other jobs
                 if _zone_job_steps(then.stdout) != _zone_job_steps(now.read_text(encoding="utf-8")):
-                    changed.append(f"{rel} (the job's steps)")
+                    changed.append(f"{inp} (the job's steps)")
             elif then.stdout != now.read_text(encoding="utf-8"):
-                changed.append(rel)
+                changed.append(inp)
     else:
-        problems.append(f"{CI_ZONE}/README.md: names no run commit")
+        problems.append(f"{rel}/README.md: names no run commit")
     fail_if(problems, "the box run of sequencer-zone-v040")
-    return [f"{CI_ZONE}: CI's check step on the record: standalone and vote facts ok; steps "
+    return [f"{rel}: CI's check step on the record: standalone and vote facts ok; steps "
             f"{', '.join(names)} each exit 0 at {commit.group(1) if commit else '?'}; the job's {len(runs)} run steps "
             f"among the README's commands ({len(setup)} setup steps of the runner not run: the box has what they install)",
             "LIMIT: the job's inputs changed since that run: " + (", ".join(changed) if changed else "none")
             + " (a change needs the run again before the record stands for this tree)"]
+
+
+@check(id="lez040-run-ci-zone", family="record", mode="offline", rows=(), evidence=(308,), needs=("python3", "git"),
+       title="sequencer.yml's job sequencer-zone-v040 run on the build box as GitHub runs it: its record",
+       what=f"{CI_ZONE}/: CI's check step (checkpoint/attestor/check_zone_v040.py) on the record's facts; the six steps "
+            "in order, each exit 0; every run text of the job in .github/workflows/sequencer.yml among the README's "
+            "commands; the job's inputs changed since the run's commit, listed",
+       against="the record's facts.json files, ci/steps.txt and README.md; the workflow; git's blobs at the run's commit",
+       inputs=(CI_ZONE, "checkpoint/attestor/check_zone_v040.py", ".github/workflows/sequencer.yml"))
+def ci_zone_run(ctx):
+    return _ci_zone_record(ctx, CI_ZONE)
 
 
 # sequencer.yml's job sequencer-attest-v040, its commands run on the build box as GitHub runs them (the zone piece's
@@ -1086,6 +1090,56 @@ def ci_zone_run(ctx):
 # docs/image-ids.md's LEZ v0.4.0 rows (the stage itself compares the deployed images with the run's guest-ids.tsv).
 SEQ_ATTEST = "e2e/runs/ci-sequencer-attest-v040"
 SEQ_ATTEST_STEPS = ("fetch", "risc0", "checkpoint", "build", "data", "run", "check", "summary")
+
+
+def _seq_attest_record(ctx, rel: str):
+    import datetime
+    import os
+    import shutil
+    import subprocess
+    import tempfile
+    problems = []
+    steps = [ln.split() for ln in _text(ctx, f"{rel}/ci/steps.txt").splitlines() if ln.strip()]
+    _same(problems, f"{rel}/ci/steps.txt", "the steps in order", tuple(s[1] for s in steps if len(s) > 3),
+          SEQ_ATTEST_STEPS)
+    for s in steps:
+        if len(s) > 3 and s[1] in SEQ_ATTEST_STEPS[:6] and s[3] != "0":
+            problems.append(f"{rel}/ci/steps.txt: step {s[1]} exit {s[3]}")
+    run_end = next((s[0] for s in steps if len(s) > 1 and s[1] == "run"), None)
+    day = _json(ctx, f"{rel}/fresh/check.json")["checkedAt"][:10]
+    at = datetime.datetime.strptime(f"{day}T{run_end}Z", "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc)
+    env = dict(os.environ, FERRATA_CI_NOW=str(int(at.timestamp())), FERRATA_CI_LEZ_TAG="v0.4.0")
+    env.pop("GITHUB_ACTIONS", None)
+    work = ctx.root / ".scratch" / "verify-seq-attest"
+    work.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=work) as d:
+        copy = Path(d) / Path(rel).name
+        shutil.copytree(ctx.root / rel, copy, symlinks=False)  # the stage logs into the directory it checks
+        p = subprocess.run(["bash", "scripts/ci/sequencer-attest.sh", str(copy.relative_to(ctx.root)), "check"],
+                           cwd=ctx.root, env=env, capture_output=True, text=True, timeout=300)
+    out = [ln.strip() for ln in (p.stdout + p.stderr).splitlines() if ln.strip()]
+    if p.returncode != 0:
+        problems += [f"{rel}: {ln}" for ln in out if "MISSING" in ln or "STOP" in ln] or [f"{rel}: {out[-1:]}"]
+    if not any('"fresh private attestation (consumer AttestPrivately), real proof" applied' in ln for ln in out):
+        problems.append(f"{rel}: the private attestation is not among the conditions the check stage met")
+    doc = (ctx.root / "docs/image-ids.md").read_text(encoding="utf-8").split("## LEZ v0.4.0", 1)[-1].split("\n## ", 1)[0]
+    for ln in _text(ctx, f"{rel}/guest-ids.tsv").splitlines():
+        cells = ln.split("\t")
+        if len(cells) >= 2 and cells[0] in ("ferrata_lez", "ferrata_consumer", "scripted"):
+            if f"`{cells[0]}_040` | `0x{cells[1].removeprefix('0x')}`" not in doc:
+                problems.append(f"{rel}/guest-ids.tsv: {cells[0]} {cells[1][:16]}… is not docs/image-ids.md's "
+                                "v0.4.0 id")
+    fail_if(problems, "the box run of sequencer-attest-v040")
+    oks = [ln for ln in out if ln.startswith("ok:")]
+    summary = next((ln for ln in out if ln.startswith("==") and "applied" in ln), "")
+    recorded = next((s[3] for s in steps if len(s) > 3 and s[1] == "check"), "?")
+    return [f"{rel}: CI's check stage on the record, its clock at the run's end ({at:%Y-%m-%dT%H:%M:%SZ}): "
+            f"{len(oks)} conditions hold, {summary.strip('= ')}; the private attestation applied",
+            ("the steps fetch to run each exit 0; the run's own check step exited 0"
+             if recorded == "0" else
+             f"the steps fetch to run each exit 0; the run's own check step exited {recorded} (the count of fresh-private "
+             "on v0.4.0, corrected in scripts/ci/sequencer-attest.sh since)") + "; the deployed images are "
+            "docs/image-ids.md's v0.4.0 ones"]
 
 
 @check(id="lez040-run-sequencer-attest", family="record", mode="offline", rows=(), evidence=(308,), needs=("bash", "python3"),
@@ -1097,51 +1151,7 @@ SEQ_ATTEST_STEPS = ("fetch", "risc0", "checkpoint", "build", "data", "run", "che
        against="the record's records/, fresh/, guest-ids.tsv and ci/steps.txt; docs/image-ids.md",
        inputs=(SEQ_ATTEST, "scripts/ci/sequencer-attest.sh", "scripts/ci/sequencer-records.sh", "docs/image-ids.md"))
 def seq_attest_run(ctx):
-    import datetime
-    import os
-    import shutil
-    import subprocess
-    import tempfile
-    problems = []
-    steps = [ln.split() for ln in _text(ctx, f"{SEQ_ATTEST}/ci/steps.txt").splitlines() if ln.strip()]
-    _same(problems, f"{SEQ_ATTEST}/ci/steps.txt", "the steps in order", tuple(s[1] for s in steps if len(s) > 3),
-          SEQ_ATTEST_STEPS)
-    for s in steps:
-        if len(s) > 3 and s[1] in SEQ_ATTEST_STEPS[:6] and s[3] != "0":
-            problems.append(f"{SEQ_ATTEST}/ci/steps.txt: step {s[1]} exit {s[3]}")
-    run_end = next((s[0] for s in steps if len(s) > 1 and s[1] == "run"), None)
-    day = _json(ctx, f"{SEQ_ATTEST}/fresh/check.json")["checkedAt"][:10]
-    at = datetime.datetime.strptime(f"{day}T{run_end}Z", "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc)
-    env = dict(os.environ, FERRATA_CI_NOW=str(int(at.timestamp())), FERRATA_CI_LEZ_TAG="v0.4.0")
-    env.pop("GITHUB_ACTIONS", None)
-    work = ctx.root / ".scratch" / "verify-seq-attest"
-    work.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=work) as d:
-        copy = Path(d) / Path(SEQ_ATTEST).name
-        shutil.copytree(ctx.root / SEQ_ATTEST, copy, symlinks=False)  # the stage logs into the directory it checks
-        p = subprocess.run(["bash", "scripts/ci/sequencer-attest.sh", str(copy.relative_to(ctx.root)), "check"],
-                           cwd=ctx.root, env=env, capture_output=True, text=True, timeout=300)
-    out = [ln.strip() for ln in (p.stdout + p.stderr).splitlines() if ln.strip()]
-    if p.returncode != 0:
-        problems += [f"{SEQ_ATTEST}: {ln}" for ln in out if "MISSING" in ln or "STOP" in ln] or [f"{SEQ_ATTEST}: {out[-1:]}"]
-    if not any('"fresh private attestation (consumer AttestPrivately), real proof" applied' in ln for ln in out):
-        problems.append(f"{SEQ_ATTEST}: the private attestation is not among the conditions the check stage met")
-    doc = (ctx.root / "docs/image-ids.md").read_text(encoding="utf-8").split("## LEZ v0.4.0", 1)[-1].split("\n## ", 1)[0]
-    for ln in _text(ctx, f"{SEQ_ATTEST}/guest-ids.tsv").splitlines():
-        cells = ln.split("\t")
-        if len(cells) >= 2 and cells[0] in ("ferrata_lez", "ferrata_consumer", "scripted"):
-            if f"`{cells[0]}_040` | `0x{cells[1].removeprefix('0x')}`" not in doc:
-                problems.append(f"{SEQ_ATTEST}/guest-ids.tsv: {cells[0]} {cells[1][:16]}… is not docs/image-ids.md's "
-                                "v0.4.0 id")
-    fail_if(problems, "the box run of sequencer-attest-v040")
-    oks = [ln for ln in out if ln.startswith("ok:")]
-    summary = next((ln for ln in out if ln.startswith("==") and "applied" in ln), "")
-    recorded = next((s[3] for s in steps if len(s) > 3 and s[1] == "check"), "?")
-    return [f"{SEQ_ATTEST}: CI's check stage on the record, its clock at the run's end ({at:%Y-%m-%dT%H:%M:%SZ}): "
-            f"{len(oks)} conditions hold, {summary.strip('= ')}; the private attestation applied",
-            f"the steps fetch to run each exit 0; the run's own check step exited {recorded} (the count of fresh-private "
-            "on v0.4.0, corrected in scripts/ci/sequencer-attest.sh since); the deployed images are docs/image-ids.md's "
-            "v0.4.0 ones"]
+    return _seq_attest_record(ctx, SEQ_ATTEST)
 
 
 # Rule (4) of the port: a v0.4.0 CI job runs without continue-on-error only when a run of it passed exactly as the
