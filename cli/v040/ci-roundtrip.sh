@@ -38,7 +38,7 @@ lez_home() {
   done
   die "no RISC Zero home with guest Rust 1.91.1 for LEZ (RISC0_HOME_LEZ; scripts/ci/install-risc0.sh)"
 }
-stage="${1:?usage: cli/v040/ci-roundtrip.sh tools TOOLS | bundle DIR | run NAME TOOLS BUNDLE}"; shift
+stage="${1:?usage: cli/v040/ci-roundtrip.sh tools TOOLS | bundle DIR | run NAME TOOLS BUNDLE | check NAME}"; shift
 
 case "$stage" in
   tools)
@@ -46,6 +46,9 @@ case "$stage" in
     # The builds in this tree are copied from their own target directories (bridge/target, checkpoint/target: the
     # .cargo/config.toml of checkpoint/fidelity and checkpoint/fidelity-lez-0-4-0), as in CI, where nothing sets this.
     unset CARGO_TARGET_DIR
+    if [ -n "${CI_ZONE_SRC:-}${CHECKPOINT_B_BIN:-}" ] && { [ -z "${CI_ZONE_SRC:-}" ] || [ -z "${CHECKPOINT_B_BIN:-}" ]; }; then
+      die "CI_ZONE_SRC and CHECKPOINT_B_BIN go together (a ci_zone_040 and its checkpoint_b_lez040)"
+    fi
     [ -f "$BESIDE/upstream/lez-v0.4.0/Cargo.toml" ] || die "LEZ v0.4.0 is not beside the repository (scripts/fetch-upstream.sh)"
     [ "$(bash "$REPO/lez/scripts/lez-select.sh" --show)" = v0.4.0-rc1 ] || die "the tree's manifests do not point at LEZ v0.4.0-rc1"
     LH="$(lez_home)"
@@ -99,7 +102,7 @@ case "$stage" in
     RISC0_HOME="$LH" CARGO_TARGET_DIR="$W/target-cli" \
       bash "$SRC/cli/v040/build.sh" "$SRC" build --features seqnet --bin seqnet-fund --bin seqnet-txs
     for f in ferrata ferrata-relayer seqnet-fund seqnet-txs; do cp "$W/target-cli/release/$f" "$TOOLS/"; done
-    ( cd "$TOOLS" && sha256sum ./* > SHA256SUMS.tmp && mv SHA256SUMS.tmp SHA256SUMS )
+    ( cd "$TOOLS" && rm -f SHA256SUMS SHA256SUMS.tmp && sha256sum ./* > SHA256SUMS.tmp && mv SHA256SUMS.tmp SHA256SUMS )
     say "tools in $TOOLS: $(ls "$TOOLS" | grep -vc SHA256SUMS) files"
     ;;
   bundle)

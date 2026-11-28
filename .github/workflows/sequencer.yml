@@ -360,10 +360,10 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }} # LEZ's node resolver lists the node's releases (as sequencer-zone-v040)
         run: cli/v040/ci-roundtrip.sh bundle ../tmp/zone-v040
       - name: The tools (the tag-independent pieces; the v0.4.0 tool, crown-driver and LEZ programs in a copy of the tree)
-        timeout-minutes: 140
+        timeout-minutes: 125
         run: cli/v040/ci-roundtrip.sh tools ../tmp/v040-tools
       - name: The round trip (the standalone sequencer; anvil forking Sepolia; every step asserted)
-        timeout-minutes: 60
+        timeout-minutes: 45
         run: cli/v040/ci-roundtrip.sh run ci-sequencer-roundtrip-v040 ../tmp/v040-tools ../tmp/zone-v040/bundle.tar.zst
       - name: Check (sequencer-roundtrip's check stage, the 14 steps in order, each ok, and the facts)
         timeout-minutes: 5
