@@ -33,3 +33,37 @@ test('private master keys equal LEZ keys_private.rs master_key_generation', { sk
   assert.equal(child.vpk.length, 1184);
   assert.notDeepEqual(child.accountId, k.accountId);
 });
+
+test('private tab: mounted text follows the network version, with rc3 as the fallback', (t) => {
+  class FakeNode {
+    constructor(tag = null, text = undefined) { this.tag = tag; this.kids = []; this.text = text; this.attributes = {}; }
+    append(...children) { this.text = undefined; this.kids.push(...children); }
+    prepend(...children) { this.text = undefined; this.kids.unshift(...children); }
+    setAttribute(name, value) { this.attributes[name] = value; }
+    get textContent() { return this.text !== undefined ? this.text : this.kids.map((k) => k.textContent).join(''); }
+    set textContent(value) { this.text = String(value); this.kids = []; }
+  }
+  const saved = { document: globalThis.document, window: globalThis.window, location: globalThis.location };
+  globalThis.document = { createElement: (tag) => new FakeNode(tag), createTextNode: (s) => new FakeNode(null, String(s)) };
+  globalThis.window = { addEventListener() {} };
+  globalThis.location = { hash: '' };
+  t.after(() => {
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete globalThis[key]; else globalThis[key] = value;
+    }
+  });
+  return import('../private.js').then(({ mountPrivate }) => {
+    const shown = (version) => {
+      const root = new FakeNode('div');
+      mountPrivate(root, { net: version === undefined ? undefined : { version }, S: {},
+        lez: {}, seq: { programIds: () => new Promise(() => {}) } });
+      return root.textContent;
+    };
+    assert.match(shown('v0.4.0'), /409,764 execution gas plus its own size as storage gas \(235,661 for a private transfer measured on LEZ v0\.4\.0\)/);
+    assert.doesNotMatch(shown('v0.4.0'), /224,063 storage gas/);
+    for (const version of ['v0.4.0-rc3', 'unknown', undefined]) {
+      assert.match(shown(version), /409,764 execution gas plus 224,063 storage gas/);
+      assert.doesNotMatch(shown(version), /235,661|its own size as storage gas/);
+    }
+  });
+});

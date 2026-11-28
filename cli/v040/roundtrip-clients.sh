@@ -20,8 +20,9 @@ cleanup() {
     for _ in $(seq 20); do kill -0 "$p" 2>/dev/null || break; sleep 0.25; done
     kill -9 "$p" 2>/dev/null; wait "$p" 2>/dev/null
   done
-  # seqnet-chain logs every reply, module.session's bridge seed among them: kept out of the record.
-  [ -f "$C/chain-calls.jsonl" ] && sed -i -E 's/"bridge_seed": *"0x[0-9a-fA-F]+"/"bridge_seed":"(not recorded)"/g' "$C/chain-calls.jsonl"
+  # seqnet-chain logs every reply, module.session's bridge seed among them: kept out of the record, whatever its form
+  # (a string, with or without 0x, or an array of bytes; review round 2, M5).
+  [ -f "$C/chain-calls.jsonl" ] && sed -i -E 's/"bridge_seed": *("[^"]*"|\[[^]]*\])/"bridge_seed":"(not recorded)"/g' "$C/chain-calls.jsonl"
   return 0
 }
 trap cleanup EXIT

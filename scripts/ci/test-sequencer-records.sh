@@ -204,6 +204,30 @@ check "roundtrip: the replayed release accepted fails it" not stage_check roundt
 check "roundtrip: the release short-paid fails it" not stage_check roundtrip short-paid -- \
   "$(declare -f set_json); set_json run/facts.json release.recipientBalanceWei '\"996000000000000\"'"
 
+# The round trip's choices that depend on the LEZ tag (the hook's rt_tag_choices): on the release candidates the rows,
+# the deposit and ci_zone as before v0.4.0, whatever FERRATA_CI_CHECKPOINT_ROW says; on v0.4.0 its own (review round 2,
+# M6: an ungated read of that variable on rc passed every test here before).
+eval "$(sed -n '/^rt_tag_choices() {$/,/^}$/p' "$here/sequencer-roundtrip-hook.sh")"
+tag_choices_are() {
+  ( if [ -n "$1" ]; then export LEZ_TAG=$1; else unset LEZ_TAG; fi
+    if [ -n "$2" ]; then export FERRATA_CI_CHECKPOINT_ROW=$2; else unset FERRATA_CI_CHECKPOINT_ROW; fi
+    rt_tag_choices
+    [ "$ATTEST_ROW $BRIDGE_DEFAULT $CPB_ROW ${DEPOSIT_NAMES_SEQUENCER:-0} ${CI_ZONE_IN_LEZ_HOME:-0}" = "$3" ] )
+}
+for tag in "" v0.4.0-rc1 v0.4.0-rc3; do
+  for row in "" checkpoint_b_040; do
+    check "round trip, LEZ_TAG '${tag:-unset}', FERRATA_CI_CHECKPOINT_ROW '${row:-unset}': rc rows, checkpoint_b_31, no sequencer on the deposit, ci_zone as before" \
+      tag_choices_are "$tag" "$row" "ferrata_lez ferrata_bridge_lezfee checkpoint_b_31 0 0"
+  done
+done
+check "round trip on v0.4.0: the *_040 rows, checkpoint_b_31 by default, the deposit names the sequencer, ci_zone in the LEZ home" \
+  tag_choices_are v0.4.0 "" "ferrata_lez_040 ferrata_bridge_040 checkpoint_b_31 1 1"
+check "round trip on v0.4.0: FERRATA_CI_CHECKPOINT_ROW names the rule (B) guest" \
+  tag_choices_are v0.4.0 checkpoint_b_040 "ferrata_lez_040 ferrata_bridge_040 checkpoint_b_040 1 1"
+# Nothing else in the hook reads the tag, but the zone genesis note.
+check "the round trip hook reads LEZ_TAG only in rt_tag_choices and its genesis note" \
+  test "$(sed '/^rt_tag_choices() {$/,/^}$/d' "$here/sequencer-roundtrip-hook.sh" | grep -v '^ *#' | grep -c 'LEZ_TAG')" = 1
+
 echo
 echo "test-sequencer-records.sh: $npass passed, $nfail failed"
 [ "$nfail" = 0 ]

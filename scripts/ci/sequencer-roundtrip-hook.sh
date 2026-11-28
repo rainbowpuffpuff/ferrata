@@ -96,10 +96,26 @@ pass_time() { cast rpc evm_increaseTime "$1" --rpc-url "$RPC" > /dev/null && cas
 call() { cast call "$VAULT" "$@" --rpc-url "$RPC"; }
 docs_id() { python3 -I -c 'import re, sys; m = re.search(r"`" + re.escape(sys.argv[2]) + r"` \| `(0x[0-9a-f]{64})`", open(sys.argv[1]).read()); print(m.group(1) if m else "")' "$REPO/docs/image-ids.md" "$1"; }
 image_id() { "$B/ferrata-e2e" image-id "$1" 2>/dev/null | grep -o -E '0x[0-9a-f]{64}' | head -n 1; }
-# ci_zone is built on LEZ v0.4.0-rc1's crates (RISC Zero 3.0.5) whatever the run's tag: on a v0.4.0 run, whose r0vm is
-# 3.1.0 (RISC0_SERVER_PATH), it finds its own 3.0.5 in the LEZ home, as on the release candidates.
+# What depends on the run's LEZ tag (LEZ_TAG; unset: the release candidate rc1), in one function so that
+# scripts/ci/test-sequencer-records.sh holds the release candidates' choices to what they were before v0.4.0 (review
+# round 2, M6): the programs' docs/image-ids.md rows (on v0.4.0 the `*_040` builds, cli/v040/roundtrip.sh), the rule (B)
+# guest's row (checkpoint_b_31, whose parser reads the release candidates' blocks; on v0.4.0 FERRATA_CI_CHECKPOINT_ROW
+# may name the guest built with checkpoint-core's lez-0-4-0 parser), whether the deposit names the sequencer (a v0.4.0
+# ferrata reads the network's LEZ before a deposit, which commits to an account of its key tree, and sends none without
+# one) and whether ci_zone finds its r0vm in the LEZ home (ci_zone is built on LEZ v0.4.0-rc1's crates, RISC Zero
+# 3.0.5, whatever the tag; a v0.4.0 run's r0vm is 3.1.0, RISC0_SERVER_PATH).
+rt_tag_choices() {
+  if [ "${LEZ_TAG:-}" = v0.4.0 ]; then
+    ATTEST_ROW=ferrata_lez_040; BRIDGE_DEFAULT=ferrata_bridge_040; CPB_ROW="${FERRATA_CI_CHECKPOINT_ROW:-checkpoint_b_31}"
+    DEPOSIT_NAMES_SEQUENCER=1; CI_ZONE_IN_LEZ_HOME=1
+  else
+    ATTEST_ROW=ferrata_lez; BRIDGE_DEFAULT=ferrata_bridge_lezfee; CPB_ROW=checkpoint_b_31
+    DEPOSIT_NAMES_SEQUENCER=; CI_ZONE_IN_LEZ_HOME=
+  fi
+}
+rt_tag_choices
 ci_zone() {
-  if [ "${LEZ_TAG:-}" = v0.4.0 ]; then env -u RISC0_SERVER_PATH RISC0_HOME="$CI_RT_LEZ_HOME" "$B/ci_zone" "$@"; else "$B/ci_zone" "$@"; fi
+  if [ -n "$CI_ZONE_IN_LEZ_HOME" ]; then env -u RISC0_SERVER_PATH RISC0_HOME="$CI_RT_LEZ_HOME" "$B/ci_zone" "$@"; else "$B/ci_zone" "$@"; fi
 }
 relayer_round() {
   "$B/ferrata-relayer" --eth-rpc "$RPC" --vault "$VAULT" --chain-id "$CHAIN" --unlocked "$RELAYER" --from-block "$FROM" \
@@ -173,9 +189,7 @@ D=(--program-bin "$B/ferrata_lez.bin" --bridge-bin "$B/ferrata_bridge.bin" --rpc
   --identity-out "$W/session-a.json" > "$R/lez/crown-a.log" 2>&1 || { tail -n 25 "$R/lez/crown-a.log"; die "crown-driver crown-a"; }
 SA="$W/session-a.json"; cp "$SA" "$R/lez/session-a.json"
 ATTEST="$(jq -r .attestation.account "$SA")"; BRIDGE="$(jq -r .bridge.header "$SA")"
-# On LEZ v0.4.0 (cli/v040/roundtrip.sh) the programs are the v0.4.0 builds, docs/image-ids.md's `*_040` rows.
-if [ "${LEZ_TAG:-}" = v0.4.0 ]; then ATTEST_ROW=ferrata_lez_040; BRIDGE_DEFAULT=ferrata_bridge_040
-else ATTEST_ROW=ferrata_lez; BRIDGE_DEFAULT=ferrata_bridge_lezfee; fi
+# The programs' rows: rt_tag_choices (ATTEST_ROW, BRIDGE_DEFAULT).
 [ "$(jq -r .attestation.imageId "$SA")" = "$(docs_id "$ATTEST_ROW")" ] || die "the attestation program is not docs/image-ids.md's $ATTEST_ROW"
 # FERRATA_CI_BRIDGE_ROW: the docs/image-ids.md row the deployed bridge program must be (CI: this tree's; a rehearsal of
 # the test network's program sets ferrata_bridge_b1 and puts that binary in place: e2e/rc3-roundtrip/run.sh).
@@ -199,10 +213,7 @@ ci_zone genesis --identity "$W/ci-identity.json" > "$W/ci-genesis.json" 2>"$W/ci
 GS="$(jq -r .genesisState "$W/ci-genesis.json")"
 CPB_ID="$(image_id "$B/checkpoint_b.bin")"; REL_ID="$(image_id "$B/release.bin")"
 [ -n "$CPB_ID" ] && [ -n "$REL_ID" ] || die "ferrata-e2e image-id"
-# The rule (B) guest's docs/image-ids.md row: checkpoint_b_31 (its parser reads the release candidates' blocks); on a
-# v0.4.0 run FERRATA_CI_CHECKPOINT_ROW may name the guest built with checkpoint-core's lez-0-4-0 parser.
-CPB_ROW=checkpoint_b_31
-[ "${LEZ_TAG:-}" != v0.4.0 ] || CPB_ROW="${FERRATA_CI_CHECKPOINT_ROW:-checkpoint_b_31}"
+# The rule (B) guest's docs/image-ids.md row: rt_tag_choices (CPB_ROW).
 [ "$CPB_ID" = "$(docs_id "$CPB_ROW")" ] && [ "$REL_ID" = "$(docs_id release_31)" ] || die "the guests built are not docs/image-ids.md's $CPB_ROW and release_31 ($CPB_ID, $REL_ID)"
 FROM="$(cast block-number --rpc-url "$RPC")"
 jq -n --arg c "$CID" --arg g "$GS" --arg a "$(docs_id checkpoint_31)" --arg b "$CPB_ID" --arg r "$REL_ID" \
@@ -247,9 +258,8 @@ cast wallet import depositor --private-key "$(cast wallet private-key --mnemonic
   --keystore-dir "$U/keystore" --unsafe-password ci-depositor > /dev/null || die "the depositor's keystore"
 [ "$(cast wallet address --keystore "$U/keystore/depositor" --password ci-depositor)" = "$DEPOSITOR" ] || die "the depositor's keystore is not anvil's account 2"
 FE=("$B/ferrata" --seed "$U/seed.txt" --eth-rpc "$RPC" --chain-id "$CHAIN" --vault "$VAULT" --from-block "$FROM")
-# A v0.4.0 ferrata reads the network's LEZ before a deposit (the deposit commits to an account of its key tree) and sends
-# none without a sequencer named.
-DEP=(); [ "${LEZ_TAG:-}" != v0.4.0 ] || DEP=(--sequencer "$SEQ")
+# Whether the deposit names the sequencer: rt_tag_choices.
+DEP=(); [ -z "$DEPOSIT_NAMES_SEQUENCER" ] || DEP=(--sequencer "$SEQ")
 u 01-keys "${FE[@]}" keys --accounts 2 || die "keys"
 u 02-status "${FE[@]}" status || die "status"
 u 03-deposit-dry-run "${FE[@]}" "${DEP[@]}" deposit --denomination 0 --kind public --i-accept-public-account --from "$DEPOSITOR" || die "the deposit's dry run"

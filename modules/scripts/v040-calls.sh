@@ -19,10 +19,12 @@
 # 4. one PASS/FAIL verdict per module, with a failing exit status if any requested module fails.
 #
 # What PASS covers: the crates build on LEZ v0.4.0's lee crates and RISC Zero 3.1.0, and their tests pass, the bridge
-# module's with the wallet's v0.4.0 bridge image id (feature lez-040). The bridge module's network session (net.rs,
-# lezkey.rs: its own LEZ v0.4.0-rc3 encoder for the deployed test network) is not ported: it serves only the
-# deployment compiled into KNOWN (the rc3 test network's program, configuration, vault and chain) and refuses any
-# other network at open, a v0.4.0 one included, before anything is signed.
+# module's with feature lez-040: the wallet's v0.4.0 bridge image id, and the network session (net.rs) signing in LEZ
+# v0.4.0's format (lezkey040.rs: per-nonce keys and account ids from the initial key state, actor authorities, the fee
+# after the nonces, witness entries with the next key state; the faucet given the initial key state) and refusing at
+# open, before anything is signed, a sequencer that does not answer getSequencerStatus as LEZ v0.4.0 does. It still
+# serves only the deployment compiled into KNOWN (the rc3 test network's program, configuration, vault and chain), so a
+# v0.4.0 build refuses that network at the version check; a v0.4.0 entry comes with the test network's redeploy.
 set -euo pipefail
 SRC="$(cd "${1:?usage: $0 SRC [MODULE...]}" && pwd)"; shift
 [ ! -e "$SRC/.git" ] || { echo "refused: $SRC is a git working tree; run on a copy (the manifests are rewritten)" >&2; exit 1; }

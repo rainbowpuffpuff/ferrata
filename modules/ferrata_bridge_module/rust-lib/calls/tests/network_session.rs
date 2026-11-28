@@ -24,8 +24,18 @@ use serde_json::{json, Value};
 use tiny_keccak::{Hasher, Keccak};
 
 const PHRASE: &str = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
+#[cfg(not(feature = "lez-040"))]
 const ACCOUNT0: &str = "AKRYNTU8c4MZ4fSr5FHcn6BGE6T4dfRCzn1ziQCNKFBu";
+// Account /0 of the phrase on LEZ v0.4.0 (its id is its initial key state's, LEZ #1135): the account a LEZ v0.4.0
+// sequencer credited in cli/results/v040-standalone-1.
+#[cfg(feature = "lez-040")]
+const ACCOUNT0: &str = "E6Mb7gptmMnFDmL7r4fxeAvYwcWf6hpBFDVi5xUd9ddC";
+#[cfg(not(feature = "lez-040"))]
 const PUBLIC_KEY0: &str = "c8730d3953a94b608d67710f3c7cbb2f0694665ae60af5c7584253f49346b231";
+// On LEZ v0.4.0 the faucet takes account /0's initial key state (33 bytes), as the ferrata CLI's `keys`, the web
+// wallet's v0.4.0 page (deploy/testnet/web/wallet/test/results/v040-page-1) and e2e/runs/v040-roundtrip-1 show it.
+#[cfg(feature = "lez-040")]
+const PUBLIC_KEY0: &str = "000537b6dc1db5e86d0ef9b254ffd13856a4647cfb41a0526d50e9a43435286381";
 const PROGRAM_B58: &str = "36iqVMFpfgHrwoeuVvZhXX3caM1JPBJh56PBw5A4H1rk";
 const IMAGE: &str = "847a4336c202269dbc1f46f67e469186e258a185839ed3ce61425ef99ca17515";
 const CID_HEX: &str = "3773b58836d2fa242e16b3eb580a15630de2a437218a432f52e5b01152ae67cd";
@@ -344,6 +354,22 @@ fn captured_bridge_message(wire: &str) -> Result<bw::BridgeMessage, String> {
     bw::BridgeMessage::try_from_slice(&captured_bridge_data(wire)?).map_err(|e| format!("current BridgeMessage decoder: {e}"))
 }
 
+
+/// A captured public transaction's message and its one witness entry: (message, authentication data, next key state).
+/// LEZ v0.4.0's entries are `auth_data` (129 bytes at nonce 0: the initial key state first; 96 after) and the next state.
+#[cfg(feature = "lez-040")]
+fn split_v040(tx: &[u8]) -> (&[u8], &[u8], &[u8]) {
+    for auth in [129usize, 96] {
+        let Some(at) = tx.len().checked_sub(4 + 4 + auth + 33) else { continue };
+        let count = u32::from_le_bytes(tx[at..at + 4].try_into().unwrap());
+        let len = u32::from_le_bytes(tx[at + 4..at + 8].try_into().unwrap()) as usize;
+        if count == 1 && len == auth {
+            return (&tx[..at], &tx[at + 8..at + 8 + auth], &tx[at + 8 + auth..]);
+        }
+    }
+    panic!("not a LEZ v0.4.0 public transaction with one witness entry");
+}
+
 /// A captured transaction's root call's data.
 fn captured_bridge_data(wire: &str) -> Result<Vec<u8>, String> {
     let raw = base64::engine::general_purpose::STANDARD.decode(wire).map_err(|e| e.to_string())?;
@@ -357,12 +383,17 @@ fn captured_bridge_data(wire: &str) -> Result<Vec<u8>, String> {
     let count = |b: &[u8]| -> Result<usize, String> {
         Ok(u32::from_le_bytes(b.try_into().map_err(|_| "u32 length")?) as usize)
     };
+    // An actor is its two account ids, and on LEZ v0.4.0 its authority byte; v0.4.0 adds the private signers' list.
+    let actor_bytes = if cfg!(feature = "lez-040") { 65 } else { 64 };
     let actors = count(take(4)?)?;
-    take(actors.checked_mul(64).ok_or("actor count overflow")?)?;
+    take(actors.checked_mul(actor_bytes).ok_or("actor count overflow")?)?;
     let signers = count(take(4)?)?;
     take(signers.checked_mul(32).ok_or("signer count overflow")?)?;
     if count(take(4)?)? != 0 {
         return Err("promoted actors in a public bridge call".into());
+    }
+    if cfg!(feature = "lez-040") && count(take(4)?)? != 0 {
+        return Err("private signers in a public bridge call".into());
     }
     take(64)?;
     let data_len = count(take(4)?)?;
@@ -395,6 +426,8 @@ fn network(f: Arc<Fixture>, state: Arc<Mutex<NetworkState>>) -> String {
         let claim_applied = st.claim_applied;
         let result = match method.as_str() {
             "getLastBlockId" => json!(5),
+            // Asked by a LEZ v0.4.0 build only (its version check at open): this stand-in is a v0.4.0 sequencer then.
+            "getSequencerStatus" => json!({ "state": "online", "height": 5, "isOurTurn": true }),
             "getAccountsNonces" => {
                 let n = req["params"][0].as_array().map_or(0, Vec::len);
                 json!(vec![0; n])
@@ -573,6 +606,23 @@ fn confirm_and_wait(view: &mut ViewClient, pending_id: &str) -> Value {
 }
 
 /// The captured burn carries one valid signature over exactly its approved message hash.
+#[cfg(feature = "lez-040")]
+fn assert_signed(wire: &str, approved_hash: &str) {
+    // On LEZ v0.4.0 the approved hash is the keyed hash every signer signs: the message's hash and the next key state.
+    let raw = base64::engine::general_purpose::STANDARD.decode(wire).unwrap();
+    assert_eq!(raw[0], 0);
+    let (message, auth, next) = split_v040(&raw[1..]);
+    let pad = |s: &[u8]| { let mut d = [0u8; 32]; d[..s.len()].copy_from_slice(s); d };
+    let message_hash = sha256(&[pad(b"/LEE/v0.3/Message/Public/").as_slice(), message].concat());
+    let keyed = sha256(&[pad(b"/LEE/v0.3/KeyedMessage/Public/").as_slice(), &message_hash, next].concat());
+    assert_eq!(hash_hex(&keyed), approved_hash.trim_start_matches("0x"), "the signed message is the approved one");
+    let at = auth.len() - 96;
+    let signature = k256::schnorr::Signature::try_from(&auth[at..at + 64]).unwrap();
+    let key = k256::schnorr::VerifyingKey::from_bytes(&auth[at + 64..]).unwrap();
+    key.verify_raw(&keyed, &signature).expect("BIP-340 signature over the approved keyed hash");
+}
+
+#[cfg(not(feature = "lez-040"))]
 fn assert_signed(wire: &str, approved_hash: &str) {
     let raw = base64::engine::general_purpose::STANDARD.decode(wire).unwrap();
     assert_eq!(raw[0], 0);
@@ -613,7 +663,10 @@ fn terminal_calls_file_drives_the_whole_network_session_offline() {
     assert_eq!(opened["result"]["public_accounts"].as_array().unwrap().len(), 8);
     assert_eq!(opened["result"]["lez_rpc"], format!("{base}/rpc"));
     assert_eq!(opened["result"]["eth_rpc"], eth);
-    assert_eq!(opened["result"]["checks"].as_array().unwrap().len(), 3, "configuration, Ethereum and LEZ checks");
+    // A LEZ v0.4.0 build checks the sequencer's LEZ version too.
+    let checks = opened["result"]["checks"].as_array().unwrap();
+    assert_eq!(checks.len(), if cfg!(feature = "lez-040") { 4 } else { 3 }, "configuration, Ethereum and LEZ checks: {checks:?}");
+    assert_eq!(checks.iter().any(|c| c.as_str().unwrap().contains("runs LEZ v0.4.0")), cfg!(feature = "lez-040"));
     assert!(!replies[3].contains(PHRASE), "the phrase is never printed by the open reply");
     assert_error(&r[4], "belongs to the Ferrata Bridge view");
     assert_error(&r[5], "each call must carry its counter and MAC");

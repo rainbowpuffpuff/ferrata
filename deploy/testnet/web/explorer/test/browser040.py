@@ -54,10 +54,14 @@ def native_units(value):
     return f"{whole:,}" + (f".{fraction:09d}".rstrip("0") if fraction else "") + " LGO"
 
 
+# The replay server is on loopback: no proxy from the environment (build_opener's default ProxyHandler would use one).
+LOOPBACK_ONLY = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
 def rpc(base, method, params=None):
     body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params or []}).encode()
     request = urllib.request.Request(base + "rpc", data=body, headers={"Content-Type": "application/json"})
-    with urllib.request.urlopen(request, timeout=5) as response:
+    with LOOPBACK_ONLY.open(request, timeout=5) as response:
         answer = json.load(response)
     if "error" in answer:
         raise RuntimeError(f"{method}: {answer['error']}")

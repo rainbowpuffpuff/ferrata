@@ -90,6 +90,12 @@ export function wantsDeadLetters(version) {
   return version !== "v0.4.0";
 }
 
+/** The home and features pages' dead-letter read, gated by the network version; failures leave the row without evidence. */
+export function deadLetters(rpc) {
+  return rpc.lezVersion().catch(() => null)
+    .then((version) => (wantsDeadLetters(version) ? rpc.call("getCrossZoneDeadLetters") : null)).catch(() => null);
+}
+
 /** The programs built into a zone of `version`, as the registry page lists them: [name, account id, what it does]. */
 export function builtinPrograms(version) {
   if (version === "v0.4.0") {

@@ -46,9 +46,14 @@ The matrix includes:
   explorer answers select rc3 provisionally (`versionKnown = false`), as the
   existing client specifies;
 - `lez-read.py --lez-version auto --json head`. A successful real head reports
-  its `lez` field. Against a stand-in, its read error is the observation and the
-  method log proves that only the version probe and read-only head calls occur.
-  Unknown answers explicitly fall back to provisional rc3 decoding.
+  its `lez` field. Against a stand-in, its read error is expected (a stand-in
+  serves no blocks); the method log must start with the version probe and hold
+  only read-only head calls, and the decoder lez-read selects is read directly
+  from its `Reader` (`observed.selected`: the network's tag, or `v0.4.0-rc3
+  (provisional)` on an unknown answer). Before this (records -1 and -2) the
+  selection on a stand-in was not observed: a lez-read that never probed passed
+  (review round 1); `test_version_matrix.py` now runs that mutant and requires it
+  to fail.
 
 All mismatch/unknown JS cells reject any submitting method in the stand-in log;
 the wallet additionally requires that no non-status method occur. Missing
@@ -117,22 +122,16 @@ against a real LEZ v0.4.0 sequencer, a real LEZ v0.4.0-rc3 zone and the nine sta
 **separate** tiny Ethereum stand-in for that one read, so supplied
 `seqnet-chain` binaries reach the LEZ check without modifying the client.
 
-`ferrata-relayer` performs its complete Ethereum vault/provider bootstrap
-(`cli/src/relayerd.rs`, approximately lines 1299-1408) before the sequencer
-branch calls `lezver::require` (approximately lines 1409-1419). A valid vault
-and its many Ethereum reads are needed just to reach the LEZ probe. The matrix
-uses a closed loopback Ethereum port and, if no `getSequencerStatus` arrives,
-records the relayer cell as a skip explaining that the LEZ check was not
-reached—not as a pass. This is the only client whose signing gate cannot be
-reached by the included minimal stand-ins.
-
-To cover the relayer without a full Ethereum deployment, the exact client
-change would be to move the existing config-gated
-`crate::lezver::require(rpc).await?` for `cli.sequencer` in
-`cli/src/relayerd.rs::run` to before the Ethereum startup view loop, and remove
-the later duplicate. That would make the LEZ version the first network gate, as
-it is in the seqnet tools. This task does not modify that file. A build without
-the `lez-wallet` feature also cannot exercise this sequencer path.
+`ferrata-relayer` used to perform its complete Ethereum vault/provider bootstrap
+before calling `lezver::require`, so on the matrix's closed loopback Ethereum
+port it never reached the LEZ probe, and the first record
+(`cli/results/v040-version-matrix-1`) has its cells as skips. 59403b3e moved the
+check before the Ethereum start-up; `cli/results/v040-version-matrix-2` has the
+relayer's nine stand-in cells passing on the probe alone. The matrix no longer
+skips a relayer that makes no LEZ request: such a cell fails ("lezver::require
+was not reached", review round 1), and `test_version_matrix.py` runs an
+old-order stand-in relayer and requires the matrix to fail. A build without the
+`lez-wallet` feature cannot exercise this sequencer path.
 
 The read-only clients retain their intentional unknown-answer behavior rather
 than being forced to refuse reads: explorer and `lez-read` mark the version as

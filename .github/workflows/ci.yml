@@ -565,6 +565,8 @@ jobs:
         run: node --test deploy/testnet/web/wallet/test/net.test.mjs
       - name: The explorer's LEZ v0.4.0 decoder and version choice on the same vectors (rc3's lez.js unchanged)
         run: node --test deploy/testnet/web/explorer/test/decode040.test.mjs deploy/testnet/web/explorer/test/v040_programs.test.mjs
+      - name: rc3's explorer pages as before v0.4.0 (activity, registry, dead letters) and the wallet's private tab per version
+        run: node --test deploy/testnet/web/explorer/test/rc3_compat.test.mjs deploy/testnet/web/wallet/test/private.test.mjs
       - name: The IDLs are what idl/tools/msg_idl.py writes
         run: python3 -I idl/tools/msg_idl.py --check
       - name: Free disk space
@@ -889,6 +891,8 @@ jobs:
         run: python3 -I deploy/testnet/tests/test_site_delta.py
       - name: The local server's host layout serves nothing outside its bundle (deploy/testnet/web/wallet/test/test_serve_site.py)
         run: python3 -I deploy/testnet/web/wallet/test/test_serve_site.py
+      - name: The live v0.4.0 browser runs' RPC hops stay on loopback whatever proxy is set (deploy/testnet/web/explorer/test/test_loopback_only.py)
+        run: python3 -I deploy/testnet/web/explorer/test/test_loopback_only.py
       - name: lez-read's LEZ v0.4.0 decoder on vectors LEZ v0.4.0's crates made, its version probe, reads only (scripts/test_lez040_decode.py)
         run: python3 -I scripts/test_lez040_decode.py
       - name: The modules' staging takes a LEZ tag, rc1 by default (modules/scripts/test_stage_tag.py)

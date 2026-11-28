@@ -21,6 +21,8 @@ ROUNDTRIP = "e2e/runs/v040-roundtrip-1"
 MATRIX_1 = "cli/results/v040-version-matrix-1"
 MATRIX_2 = "cli/results/v040-version-matrix-2"
 IMAGE_IDS = "docs/image-ids.md"
+RECEIPT_FEE_KEYS = {"gas_exec", "gas_stor", "fee_base", "tip", "refund"}
+V040_BUILTINS = "native token, program loader, system upgrader, clock, fee, bridge, sequencer stake, signature"
 DECODER = ("scripts/verifylib/lez040.py", "scripts/verifylib/lez.py", "scripts/verifylib/__init__.py")
 
 
@@ -53,23 +55,33 @@ def _transfer(tx: dict):
        what=f"{WEB}: three transfers by the wallet's codec and network layer, each applied with its receipt's fee, in "
             "blocks whose hashes recompute; the wallet page's own send (one recorded wire: a native transfer of 2.5 LGO "
             "at nonce 0, the payer's initial key in its witness) applied by the sequencer with the recipient's balance "
-            "read back; the explorer's 15 and the page's 17 browser checks all passed; the genesis block holds LEZ's "
-            "own bridge credits",
+            "read back; the explorer's 15 and the page's 17 browser checks all passed (as many as each record lists, "
+            "the same in the second run, which adds the registry's: exactly v0.4.0's eight built-in programs); each "
+            "receipt's five fee fields as the block's; the genesis block holds LEZ's own bridge credits",
        against="the blocks as getBlock served them and the page's wire, decoded here (scripts/verifylib/lez040.py, "
                "hashes recomputed); the browsers' records (page/record.json, explorer/record.json) and run/facts.json; "
-               "the README's figures",
+               "the README's figures (fees, blocks, storage gas, balance, funding) held to those files",
        inputs=(WEB, WEB_2, *DECODER))
 def run_web(ctx):
     problems = []
     lines = _web_run(ctx, WEB, problems, explorer_total=15)
     lines += _web_run(ctx, WEB_2, problems, explorer_total=16)
-    # The second run, after the explorer followed v0.4.0's built-in programs: its registry check, and no dead letters
-    # asked of the v0.4.0 network (the first run's log has the calls the change removed).
+    # The same browser checks in both runs (the second explorer run adds the registry's, before its last), so that a
+    # check dropped from one record shows.
+    names = lambda run, name: [c.get("name") for c in _json(ctx, f"{run}/{name}/record.json").get("checks", [])]  # noqa: E731
+    first, second = names(WEB, "explorer"), names(WEB_2, "explorer")
+    if len(second) < 2 or second[:-2] + second[-1:] != first or not str(second[-2]).startswith("registry:"):
+        problems.append(f"{WEB_2}/explorer/record.json: its checks are not v040-live-1's and the registry's")
+    if names(WEB, "page") != names(WEB_2, "page"):
+        problems.append(f"{WEB_2}/page/record.json: its checks are not v040-live-1's")
+    # The second run, after the explorer followed v0.4.0's built-in programs: its registry check (LEZ v0.4.0's eight
+    # built-in programs exactly), and no dead letters asked of the v0.4.0 network (the first run's log has the calls
+    # the change removed).
     explorer2 = _json(ctx, f"{WEB_2}/explorer/record.json")
     registry = [c for c in explorer2.get("checks", []) if c.get("name", "").startswith("registry:")]
-    if len(registry) != 1 or not registry[0].get("ok") or "signature" not in registry[0].get("detail", "") \
-            or "wrapped token" in registry[0].get("detail", ""):
-        problems.append(f"{WEB_2}/explorer/record.json: no passed registry check listing v0.4.0's built-in programs")
+    if len(registry) != 1 or not registry[0].get("ok") or registry[0].get("detail") != V040_BUILTINS:
+        problems.append(f"{WEB_2}/explorer/record.json: no passed registry check listing exactly v0.4.0's built-in "
+                        f"programs ({V040_BUILTINS})")
     if "getCrossZoneDeadLetters" in _text(ctx, f"{WEB_2}/explorer/replay040.log"):
         problems.append(f"{WEB_2}/explorer/replay040.log: the explorer asked a v0.4.0 network for dead letters")
     if "16 of 16" not in _flat(_text(ctx, f"{WEB_2}/README.md")):
@@ -98,9 +110,15 @@ def _web_run(ctx, WEB, problems, explorer_total):
         i = hashes.index(s["hash"])
         if lez040.outcome(b, i) != "applied":
             problems.append(f"{rel}: transaction {s['hash'][:16]}… is {lez040.outcome(b, i)}, not applied")
-        fee = {k: b["receipts"][i][k] for k in s["receipt"]["fee"]} if i < len(b["receipts"]) else None
-        if fee != s["receipt"]["fee"]:
-            problems.append(f"{rel}: the receipt's fee {fee} is not facts.json's {s['receipt']['fee']}")
+        recorded = s.get("receipt") or {}
+        if set(recorded.get("fee") or {}) != RECEIPT_FEE_KEYS or recorded.get("success") is not True or \
+                not all(isinstance(v, int) and not isinstance(v, bool) for v in recorded["fee"].values()):
+            problems.append(f"{WEB}/run/facts.json: send {s['nonce']}'s receipt is not a successful one with "
+                            f"{sorted(RECEIPT_FEE_KEYS)}: {recorded}")
+        served = b["receipts"][i] if i < len(b["receipts"]) else {}
+        fee = {k: served.get(k) for k in RECEIPT_FEE_KEYS}
+        if fee != (recorded.get("fee") or {}) or served.get("success") is not True:
+            problems.append(f"{rel}: the receipt's fee {fee} is not facts.json's {recorded.get('fee')}")
         tr = _transfer(b["transactions"][i])
         if not tr or str(tr[1]) != s["amount"]:
             problems.append(f"{rel}: transaction {s['hash'][:16]}… is not a native transfer of {s['amount']}")
@@ -121,7 +139,7 @@ def _web_run(ctx, WEB, problems, explorer_total):
                         f"(hash_ok {genesis['hash_ok']}, {len(credits)} credits)")
 
     page = _json(ctx, f"{WEB}/page/record.json")
-    if page.get("mode") != "live sequencer" or not (page.get("passed") == page.get("total") == 17):
+    if page.get("mode") != "live sequencer" or not (page.get("passed") == page.get("total") == len(page.get("checks", [])) == 17):
         problems.append(f"{WEB}/page/record.json: not 17 of 17 against a live sequencer ({page.get('passed')} of "
                         f"{page.get('total')}, {page.get('mode')})")
     if any(not c.get("ok") for c in page.get("checks", [])):
@@ -146,8 +164,8 @@ def _web_run(ctx, WEB, problems, explorer_total):
                 or not after.get("hashOk") or after.get("recipientBalance") != expected.get("amount"):
             problems.append(f"{WEB}/page/record.json: the sequencer's own answers do not show the send applied")
     explorer = _json(ctx, f"{WEB}/explorer/record.json")
-    if explorer.get("mode") != "live sequencer" or not (explorer.get("passed") == explorer.get("total") == explorer_total) \
-            or any(not c.get("ok") for c in explorer.get("checks", [])):
+    if explorer.get("mode") != "live sequencer" or any(not c.get("ok") for c in explorer.get("checks", [])) or \
+            not (explorer.get("passed") == explorer.get("total") == len(explorer.get("checks", [])) == explorer_total):
         problems.append(f"{WEB}/explorer/record.json: not {explorer_total} of {explorer_total} against a live sequencer")
     if sends and explorer.get("transfer", {}).get("hash") != sends[0]["hash"]:
         problems.append(f"{WEB}/explorer/record.json: its transfer is not the run's first")
@@ -158,6 +176,21 @@ def _web_run(ctx, WEB, problems, explorer_total):
     for fragment in (f"**{explorer_total} of {explorer_total}**", "**17 of 17**"):
         if fragment not in readme:
             problems.append(f"{WEB}/README.md: does not state {fragment!r}")
+    if WEB.endswith("-1"):
+        # The first run's README gives the figures; each is held to the file it comes from.
+        after = page.get("sequencer_after", {})
+        fee = (after.get("receipt") or {}).get("fee") or {}
+        funding = page.get("funding") or {}
+        base = [int(((s.get("receipt") or {}).get("fee") or {}).get("fee_base") or 0) for s in sends]
+        figures = [f"fees {base[0]:,}, {base[1]:,}" if len(base) > 1 else "fees (two sends)",
+                   "blocks " + ", ".join(str(s["block"]) for s in sends),
+                   f"fee {fee.get('fee_base', 0):,}, storage gas {fee.get('gas_stor')}",
+                   f"(block {after.get('block')},",
+                   f"balance ({int(after.get('recipientBalance') or 0):,} = 2.5 LGO)",
+                   f"paid {(int(funding.get('after', 0)) - int(funding.get('before', 0))) // 10**9} LGO"]
+        for fragment in figures:
+            if fragment not in readme:
+                problems.append(f"{WEB}/README.md: does not state {fragment!r}, the records' figure")
     return [f"{WEB}: 3 transfers applied in blocks {[s['block'] for s in sends]} (hashes recomputed, receipts as recorded); "
             f"the page's wire {page.get('transaction_hash', '')[:16]}… a 2.5 LGO transfer at nonce 0, applied in block "
             f"{page.get('sequencer_after', {}).get('block')}; page 17/17, explorer {explorer_total}/{explorer_total}; "
@@ -181,7 +214,8 @@ def _docs_row(image_ids: str, row: str) -> str | None:
             "(the deposit naming the sequencer), the claim refused again, the holding 0.001 ETH after the claim and 0 "
             "after the burn (its own recover outputs); the programs those of docs/image-ids.md's v0.4.0 rows; on the same zone the monitor's "
             "decoded instance, the relayer's burn watch finding the burn, the bridge module's 4 replies through the "
-            "chain service (its scan showing the burn), and no bridge seed recorded",
+            "chain service (its scan showing the burn), and no bridge seed recorded (every bridge_seed field the "
+            "placeholder)",
        against="steps.tsv, the user's outputs (run/user/: the commands, their sent transactions, recover's holdings), the zone's transactions (run/lez/), the clients' "
                "outputs (run/clients/), tools.sha256 against docs/image-ids.md, and V040.md's statements",
        inputs=(ROUNDTRIP, IMAGE_IDS))
@@ -261,8 +295,21 @@ def run_roundtrip(ctx):
     burns = replies[2].get("result", {}).get("burns", []) if len(replies) > 2 else []
     if len(replies) != 4 or not all(r.get("ok") for r in replies) or [b.get("amount") for b in burns] != [denomination]:
         problems.append(f"{ROUNDTRIP}/run/clients/module-replies.jsonl: not 4 replies ok with the scan showing the burn")
-    if re.search(r'"bridge_seed": *"0x', _text(ctx, f"{ROUNDTRIP}/run/clients/chain-calls.jsonl")):
-        problems.append(f"{ROUNDTRIP}/run/clients/chain-calls.jsonl: a bridge seed is recorded")
+    # Every bridge_seed field the chain service answered is the recorder's placeholder, whatever its form or depth.
+    def seeds(value):
+        if isinstance(value, dict):
+            for k, v in value.items():
+                if k == "bridge_seed":
+                    yield v
+                yield from seeds(v)
+        elif isinstance(value, list):
+            for v in value:
+                yield from seeds(v)
+    calls = [json.loads(l) for l in _text(ctx, f"{ROUNDTRIP}/run/clients/chain-calls.jsonl").splitlines() if l.strip()]
+    found = [v for c in calls for v in seeds(c)]
+    if not found or any(v != "(not recorded)" for v in found):
+        problems.append(f"{ROUNDTRIP}/run/clients/chain-calls.jsonl: a bridge seed is recorded (or no bridge_seed field "
+                        f"at all): {sorted(set(map(str, found)))[:3]}")
     readme = _flat(_text(ctx, f"{ROUNDTRIP}/V040.md"))
     for fragment in ("| checkpoint journal | ci_zone | **stopped**", "`checkpoint-needed`, 1 burn", "4 of 4"):
         if fragment not in readme:
@@ -272,6 +319,32 @@ def run_roundtrip(ctx):
             f"{sent.get('08-claim.txt', '')[:12]}… and burn {sent.get('13-burn.txt', '')[:12]}… applied; programs = the "
             f"*_040 rows; clients: lez-version match, monitor applied {monitor.get('applied')}, relayer found 1 burn, "
             "module 4 of 4"]
+
+
+# Writes a sequencer serves: rc3's sendTransaction, and v0.4.0's sendTransaction and submitSystemApproval (LEZ v0.4.0's
+# sequencer/service/rpc), with the other names version-matrix.py's SUBMITTING counts.
+TRANSACTIONS = {"sendTransaction", "submitSystemApproval", "send_transaction", "submitTransaction", "submit_transaction",
+                "sendRawTransaction", "sendRawTransactionSync", "send", "submit"}
+# What a client may ask a network whose generation it does not sign for, after the version probe: lez-read reads the
+# head (and reports the read error); nothing else.
+READS_AFTER_PROBE = {"py:lez-read": {"getLastBlockId"}}
+
+
+def _rust_verdict(c: dict) -> str | None:
+    """Re-derive a Rust client's stand-in cell from its output and exit status (not its recorded status)."""
+    out, code, seen = c.get("output", ""), c.get("exit_code"), (c.get("observed") or {}).get("version")
+    expected = c.get("expected")
+    if expected == "refuse":
+        ok = code == 1 and seen == "refused" and "refused before anything was signed or sent" in out
+    elif expected == "unknown":
+        ok = code == 1 and seen == "unknown" and ("its LEZ version is unknown" in out or "no JSON-RPC reply" in out)
+    elif expected == "match":
+        ok = "refused before" not in out and "version is unknown" not in out and (
+            (code == 0 and "match:" in out) if c.get("client") == "rust:ferrata:lez-version"
+            else seen == "past version check")
+    else:
+        return None
+    return None if ok else f"{c.get('client')} {c.get('network')}: {expected} not shown (exit {code}, observed {seen})"
 
 
 def _matrix(ctx, run: str, problems: list, want: dict) -> dict:
@@ -284,11 +357,27 @@ def _matrix(ctx, run: str, problems: list, want: dict) -> dict:
     if m.get("audit"):
         problems.append(f"{run}/matrix.json: audit findings {m['audit']}")
     for c in results:
-        if c.get("status") == "pass" and c.get("reason"):
-            problems.append(f"{run}/matrix.json: a passed cell carries a failure reason: {c.get('client')} {c.get('network')}")
-        if c.get("status") == "pass" and c.get("expected") != "match" and \
-                any(x in (c.get("received_methods") or []) for x in ("sendTransaction", "submitTransaction")):
-            problems.append(f"{run}/matrix.json: a refusing cell received a transaction: {c.get('client')} {c.get('network')}")
+        if c.get("status") != "pass":
+            continue
+        cell = f"{c.get('client')} {c.get('network')} {c.get('build')}"
+        if c.get("reason"):
+            problems.append(f"{run}/matrix.json: a passed cell carries a failure reason: {cell}")
+        methods = c.get("received_methods") or []
+        if c.get("expected") != "match":
+            if TRANSACTIONS & set(methods):
+                problems.append(f"{run}/matrix.json: a refusing cell received a transaction: {cell}: {methods}")
+            extra = set(methods) - {"getSequencerStatus"} - READS_AFTER_PROBE.get(c.get("client"), set())
+            if extra:
+                problems.append(f"{run}/matrix.json: a refusing cell received more than the version probe: {cell}: "
+                                f"{sorted(extra)}")
+        if not c.get("network", "").startswith("real-"):
+            # A stand-in records what it received: the version probe comes first, for every client.
+            if methods[:1] != ["getSequencerStatus"]:
+                problems.append(f"{run}/matrix.json: {cell}: the version probe was not the first request ({methods[:3]})")
+            if c.get("client", "").startswith("rust:"):
+                wrong = _rust_verdict(c)
+                if wrong:
+                    problems.append(f"{run}/matrix.json: {wrong}")
     real = {(c["client"], c["network"], c["build"]): c for c in results if c.get("network", "").startswith("real-")}
     rc3 = real.get(("rust:ferrata:lez-version", "real-rc3", "v0.4.0"))
     v040 = real.get(("rust:ferrata:lez-version", "real-v040", "v0.4.0"))
@@ -311,7 +400,9 @@ def _matrix(ctx, run: str, problems: list, want: dict) -> dict:
 @check(id="lez040-run-matrix", family="record", mode="offline", rows=(), evidence=(),
        title="The clients' LEZ-version check on both generations' real sequencers and on unknown answers",
        what=f"{MATRIX_1} and {MATRIX_2}: every cell's status counted (111/0/175 and 120/0/166), no failed cell, no "
-            "audit finding, no transaction received by a refusing cell; against the real rc3 zone (which answers "
+            "audit finding; a refusing cell received the version probe and nothing else (lez-read: and the head), no "
+            "transaction (sendTransaction, submitSystemApproval); every stand-in cell's first request the probe; each "
+            "Rust client's stand-in verdict re-derived from its output and exit status; against the real rc3 zone (which answers "
             "getSequencerStatus -32601) the v0.4.0 ferrata refuses and the explorer, messages CLI and lez-read read "
             "rc3; against the real v0.4.0 sequencer they read v0.4.0 and ferrata matches; in the second run the "
             "relayer's nine stand-in cells pass, getSequencerStatus their only method",

@@ -131,7 +131,7 @@
   "decimals": 9
  },
  "browser_tmp": {
-  "path": "/proc/3477971/fd/5",
+  "path": "/proc/<pid>/fd/<n>",
   "physical": "deploy/testnet/web/results/v040-live-1/page"
  },
  "outcome": "In block 7, applied; the nonce moved to 1. Balance: 7.499995032 LGO. Transaction a5ea60b9b061bcec8612b780d0ce5756cf22755164d78266199c25413057e729.",

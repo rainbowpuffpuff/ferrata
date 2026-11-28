@@ -20,7 +20,10 @@ A fresh home: blocks 1 (genesis) to 7.
 | 4 | `deploy/testnet/web/wallet/test/v040_page.py --sequencer URL`: the wallet page in headless Chromium (a phone viewport) against the live sequencer through a recording proxy | **17 of 17** ([`page/record.json`](page/record.json), the wire [`page/wires.jsonl`](page/wires.jsonl)): account /0 of BIP-39's `legal winner` phrase first paid 10 LGO by LEZ's published test account; the page imports the phrase, reads LEZ v0.4.0 in its settings, shows the 66-hex admission key and the receive code Node derives, sends 2.5 LGO to the never-used account /1 (admitted by its initial key) at nonce 0 with the initial key in its witness; Node decodes the recorded wire and verifies its signature, actors and amount; the page reports it applied; the sequencer itself gives its receipt (`success: true`, fee 4,968, storage gas 621), the block holding it (block 7, hash recomputed, the transfer applied) and the recipient's balance (2,500,000,000 = 2.5 LGO); lock and unlock keep the receive code; no script error and no request off the page's origin |
 
 The paths of the machine that ran it are scrubbed (`scripts/scrub_records.py`; the sequencer's work directory is written
-`<seq>/`). Chromium's shader cache and the explorer's screenshots are not kept.
+`<seq>/`). Chromium's shader cache and the explorer's screenshots are not kept. Edited after the run (review, round 1):
+`page/record.json`'s `browser_tmp.path`, the `/proc/PID/fd/N` path Chromium's sockets went through, without its process
+id (`/proc/<pid>/fd/<n>`), which the scrub did not then refuse; v040_page.py no longer records it and the scrub refuses
+such paths.
 
 **Re-checked offline:** `node --test deploy/testnet/web/explorer/test/decode040.test.mjs` reads this run's genesis block
 (`run/blocks/block-1.json`) and holds the explorer's activity sentence for LEZ's own bridge program to it (its genesis

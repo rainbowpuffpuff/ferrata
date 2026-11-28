@@ -2353,7 +2353,7 @@ mod tests {
     fn open_view(held: u128) -> (ViewClient, crate::net::tests::StandIn, Value) {
         close();
         let seed = crate::lezkey::seed_of_phrase(PHRASE).unwrap();
-        let id0 = crate::lezkey::public_accounts(&seed, 1).unwrap()[0].id;
+        let id0 = crate::net::tests::account0(&seed);
         let dep = &crate::net::KNOWN[0];
         let program = AccountId::new(crate::lezkey::id_from_string(dep.bridge_program).unwrap());
         let cid: Hash = fixed(&json!(dep.config_id), "c").unwrap();
