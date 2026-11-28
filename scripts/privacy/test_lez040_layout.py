@@ -8,7 +8,10 @@ With data (what the privacy suite's LEZ half wrote on v0.4.0): every transaction
 every field the collector names in a private claim or burn is exactly the bytes at the place the decoder gives it; and
 every byte range whose value varies across a step's 20 private transactions lies inside a named field. Naming is what
 this shows, not classing: the gate then cuts a named field only if its class allows (scripts/privacy/adversary.py) and
-compares every other byte as it is.
+compares every other byte as it is. And no value the gate cuts as a nullifier or fresh randomness appears in two
+different private transactions (claims and burns together): the gate's classes go by field name, so a stable per-user
+value in such a field (a reused alias opening, a dummy note's key, a fixed burn memo) would be cut and missed there;
+its one public symptom is that it repeats, across that user's transactions.
 """
 
 import importlib.util
@@ -23,6 +26,29 @@ _SPEC = importlib.util.spec_from_file_location("lez040_layout", Path(__file__).w
 layout = importlib.util.module_from_spec(_SPEC)
 assert _SPEC.loader is not None
 _SPEC.loader.exec_module(layout)
+_ASPEC = importlib.util.spec_from_file_location("adversary", Path(__file__).with_name("adversary.py"))
+adversary = importlib.util.module_from_spec(_ASPEC)
+_ASPEC.loader.exec_module(adversary)
+
+
+def fresh_values_repeated(records):
+    """Values the gate cuts as a nullifier or fresh randomness (a field adversary.classify puts in one of those classes,
+    with a value not common to every record of its step, kind and variant) that occur in more than one of `records`
+    (lez.json's), each with the records and field names it occurs in. A value's repeats within one record (the fee
+    fallback's copy of its action's nullifier, an alias in two boundary steps) do not count."""
+    steps = {}
+    for record in records:
+        steps.setdefault((record["kind"], record["variant"]), []).append(record)
+    seen = {}
+    for step in steps.values():
+        per_record = [{(adversary.norm(n), v) for n, v in r["fields"]} for r in step]
+        common = set.intersection(*per_record)
+        for record in step:
+            for name, value in record["fields"]:
+                cls, _ = adversary.classify(name)
+                if cls in (adversary.NULLIFIER, adversary.FRESH) and (adversary.norm(name), value) not in common:
+                    seen.setdefault(value, {}).setdefault(record["id"], []).append(name)
+    return {v: where for v, where in seen.items() if len(where) > 1}
 
 
 class Synthetic:
@@ -154,6 +180,37 @@ class LayoutSyntheticTests(unittest.TestCase):
         return offset, offset + length
 
 
+class FreshRepeats(unittest.TestCase):
+    """fresh_values_repeated on synthetic records: what it reports and what it leaves alone."""
+
+    @staticmethod
+    def record(kind, i, fields):
+        return {"id": f"lez:{kind}:private:{i:02}", "kind": kind, "variant": "private",
+                "fields": [[n, v] for n, v in fields]}
+
+    def records(self, burn_alias_of_claim=None):
+        alias = lambda tag, i: f"{tag:02x}{i:02x}" * 16  # 32 bytes, distinct per record
+        claims = [self.record("claim", i, [("boundary[0].out.from", alias(1, i)), ("boundary[2].out.from", alias(1, i)),
+                                           ("private_actions[0].nullifier", alias(2, i)),
+                                           ("fee.fallback.action.nullifier", alias(2, i)),
+                                           ("boundary[0].out.to", "ae" * 32)]) for i in range(3)]
+        burns = [self.record("burn", i, [("boundary[0].out.from", alias(3, i)), ("boundary[0].out.message.Burn.memo",
+                                          alias(4, i)[:40])]) for i in range(3)]
+        if burn_alias_of_claim is not None:  # the user of claim 1 burns with the alias of that claim (a reused opening)
+            burns[2]["fields"][0][1] = claims[burn_alias_of_claim]["fields"][0][1]
+        return claims + burns
+
+    def test_honest_records_repeat_nothing_across_transactions(self):
+        # Same-transaction copies (the alias in two boundary steps, the fallback's nullifier) and a constant public end
+        # (boundary[0].out.to, cut by nothing) are not repeats.
+        self.assertEqual(fresh_values_repeated(self.records()), {})
+
+    def test_an_alias_reused_across_a_claim_and_a_burn_is_reported(self):
+        repeated = fresh_values_repeated(self.records(burn_alias_of_claim=1))
+        self.assertEqual([sorted(where) for where in repeated.values()],
+                         [["lez:burn:private:02", "lez:claim:private:01"]])
+
+
 @unittest.skipUnless(os.environ.get("FERRATA_PRIVACY_DIR"), "FERRATA_PRIVACY_DIR is unset")
 class RecordedDataTests(unittest.TestCase):
     @classmethod
@@ -190,6 +247,10 @@ class RecordedDataTests(unittest.TestCase):
                     selected = layout.field_ranges(record, ranges, name)
                     self.assertTrue(selected, f"no decoded place for {name}: extend collector_candidates")
                     self.assertEqual(layout.field_bytes(tx, ranges, record, name), bytes.fromhex(expected_hex))
+
+    def test_no_nullifier_or_fresh_value_repeats_across_private_transactions(self):
+        repeated = fresh_values_repeated(self.private())
+        self.assertEqual(repeated, {}, "a value the gate cuts as fresh or a nullifier occurs in two transactions")
 
     def test_every_varying_leaf_lies_inside_a_named_field(self):
         for kind in ("claim", "burn"):
