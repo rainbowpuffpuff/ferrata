@@ -96,7 +96,8 @@ transaction's storage its charged bytes (225,962-226,243 for the private update,
 `PROOF_BYTES`) instead of the flat 224,063; `tests/costs_attestation.rs` and `tests/device_workload.rs` assert them on
 v0.4.0 (`mod v040`). The device's proofs on v0.4.0, made for real at the declared minimum (8 CPUs, 16 GiB, r0vm 3.1.0;
 [`results/v0.4.0/p4-minimum/README.md`](results/v0.4.0/p4-minimum/README.md)): the padded private attestation, claim
-and burn in 885.8, 878.4 and 704.2 s (medians; the release candidates' 1,236.8, 1,146.0 and 988.9 s), LEZ's circuit
+and burn in 885.8, 878.4 and 704.2 s (medians; the release candidates' 1,236.8, 1,146.0 and 988.9 s; at 16 CPUs 465.8,
+365.6 and 295.0 s), LEZ's circuit
 about 1.1M cycles cheaper for each (LEZ #1146), peak memory 9.20 GiB, every receipt 223,047 bytes and verified. The
 table below is the release candidates'.
 

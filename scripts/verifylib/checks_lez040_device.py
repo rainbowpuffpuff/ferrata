@@ -6,7 +6,8 @@ build box's logs of the binaries it proved with (box/), summary.json (summarize.
 `lez040-run-device` checks, from those files alone:
 
 - each container ran the stage's binaries (its own hash check of the stage against the stage's MANIFEST.json), r0vm
-  3.1.0 as the prover, real proofs (RISC0_DEV_MODE 0), 8 CPUs and a 16 GiB limit (its cgroup's quota and limit), and the
+  3.1.0 as the prover, real proofs (RISC0_DEV_MODE 0), 8 or 16 CPUs (its CPU count equal to its cgroup's quota) and a
+  16 GiB limit, at least one container of each job at 8 CPUs (the declared minimum), and the
   image ids the binaries reported are this tree's v0.4.0 guests' (lez/results/v0.4.0/ids-v0.4.0.tsv: ferrata_consumer
   and ferrata_lez for the attestation, ferrata_bridge for the claim and burn);
 - every run exited 0 and settled each of its transactions with the receipt verified (LEZ's settlement, exit 0, its
@@ -39,7 +40,7 @@ JOBS = {
     "bridge-pad": {"txs": ("tx-claim.borsh", "tx-burn.borsh"), "ids": {"bridge image": "ferrata_bridge"}},
 }
 PROOF_OF = {"tx-attest.borsh": "private attestation", "tx-claim.borsh": "private claim", "tx-burn.borsh": "private burn"}
-CPU_QUOTA, MEMORY_LIMIT = "800000", "17179869184"  # 8 CPUs of 100,000 us; 16 GiB
+CPU_QUOTAS, MEMORY_LIMIT = {"8": "800000", "16": "1600000"}, "17179869184"  # CPUs of 100,000 us each; 16 GiB
 REFUSAL = "Invalid privacy preserving execution circuit proof"
 # device_workload.rs's v040 names, per proof: the padded pair, the transitions.
 PINS = {"private attestation": ("ATTEST_PADDED", "ATTEST_TRANSITIONS", "ATTEST"),
@@ -101,6 +102,7 @@ def lez040_run_device(ctx):
     ids = _ids(root)
     job_dirs = sorted((root / RECORD).glob("runs/*/*"))
     seen = {job: 0 for job in JOBS}
+    minimum = {job: 0 for job in JOBS}
     for d in job_dirs:
         job = d.name
         if job not in JOBS:
@@ -115,10 +117,12 @@ def lez040_run_device(ctx):
         if (c.get("env_set") or {}).get("RISC0_DEV_MODE") != "0":
             problems.append(f"{rel}/container.json: RISC0_DEV_MODE is not 0 (no real proof)")
         cg = c.get("cgroup") or {}
-        if (c.get("nproc"), cg.get("cpu/cpu.cfs_quota_us"), cg.get("memory/memory.limit_in_bytes")) != ("8", CPU_QUOTA,
-                                                                                                     MEMORY_LIMIT):
-            problems.append(f"{rel}/container.json: not 8 CPUs with a 16 GiB limit ({c.get('nproc')}, "
+        cpus = c.get("nproc")
+        if (CPU_QUOTAS.get(cpus), MEMORY_LIMIT) != (cg.get("cpu/cpu.cfs_quota_us"), cg.get("memory/memory.limit_in_bytes")):
+            problems.append(f"{rel}/container.json: not 8 or 16 CPUs held by its quota with a 16 GiB limit ({cpus}, "
                             f"{cg.get('cpu/cpu.cfs_quota_us')}, {cg.get('memory/memory.limit_in_bytes')})")
+        elif cpus == "8":
+            minimum[job] += 1
         reported = str(c.get("image_ids", ""))
         for label, guest in JOBS[job]["ids"].items():
             m = re.search(rf"{label} ([0-9a-f]{{64}})", reported)
@@ -161,6 +165,8 @@ def lez040_run_device(ctx):
     for job, n in seen.items():
         if n == 0:
             problems.append(f"{RECORD}/runs/*/{job}: no run of the job")
+        elif minimum[job] == 0:
+            problems.append(f"{RECORD}/runs/*/{job}: no container at the declared minimum (8 CPUs)")
     fail_if(problems, "the device proofs' runs")
     mod = _summarizer(root)
     summary = json.loads(json.dumps(mod.summary()))

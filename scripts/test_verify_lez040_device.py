@@ -56,7 +56,8 @@ class Lez040DeviceTamperTests(unittest.TestCase):
                 shutil.copytree(source, target)
             else:
                 shutil.copy2(source, target)
-        jobs = sorted((self.tmp / RECORD).glob("runs/*/*"))
+        jobs = [d for d in sorted((self.tmp / RECORD).glob("runs/*/*"))
+                if json.loads((d / "container.json").read_text()).get("nproc") == "8"]
         self.attest = next(d for d in jobs if d.name == "attest-pad")
         self.bridge = next(d for d in jobs if d.name == "bridge-pad")
 
@@ -93,14 +94,25 @@ class Lez040DeviceTamperTests(unittest.TestCase):
         _edit_json(self.bridge / "container.json", lambda c: c.update(r0vm_version="risc0-r0vm 3.0.5"))
         self.assert_fails("not r0vm 3.1.0")
 
-    def test_12_more_cpus_fail(self):
+    def test_12_a_quota_unlike_its_cpu_count_fails(self):
         _edit_json(self.attest / "container.json", lambda c: c["cgroup"].update({"cpu/cpu.cfs_quota_us": "1600000"}))
-        self.assert_fails("not 8 CPUs with a 16 GiB limit")
+        self.assert_fails("not 8 or 16 CPUs held by its quota with a 16 GiB limit")
+
+    def test_12b_another_memory_limit_fails(self):
+        _edit_json(self.bridge / "container.json", lambda c: c["cgroup"].update(
+            {"memory/memory.limit_in_bytes": str(32 << 30)}))
+        self.assert_fails("with a 16 GiB limit")
 
     def test_13_another_bridge_image_fails(self):
         _edit_json(self.bridge / "container.json",
                    lambda c: c.update(image_ids=c["image_ids"].replace("bridge image 7e", "bridge image 7f")))
         self.assert_fails("ferrata_bridge's")
+
+    def test_13b_no_container_at_the_minimum_fails(self):
+        for d in sorted((self.tmp / RECORD).glob("runs/*/attest-pad")):
+            if json.loads((d / "container.json").read_text()).get("nproc") == "8":
+                shutil.rmtree(d)
+        self.assert_fails("no container at the declared minimum (8 CPUs)")
 
     def test_14_a_failed_settlement_fails(self):
         _edit_json(self.bridge / "run-1" / "run.json", lambda r: r.update(settle_exit=1))

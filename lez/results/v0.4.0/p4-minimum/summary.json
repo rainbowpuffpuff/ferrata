@@ -2,6 +2,85 @@
  "runs": [
   {
    "job": "attest-pad",
+   "container": "runs/cpu16/attest-pad",
+   "machine": {
+    "nproc": "16",
+    "cfs_quota_us": "1600000",
+    "memory_limit_bytes": "17179869184",
+    "vendor": "AuthenticAMD",
+    "family": "25",
+    "model": "1",
+    "bogomips": "3086.77",
+    "flags": [
+     "adx",
+     "avx2",
+     "bmi2",
+     "ht",
+     "sha_ni"
+    ],
+    "cloud": "AZURE",
+    "region": "us-west"
+   },
+   "cpus": 16,
+   "r0vm": "risc0-r0vm 3.1.0",
+   "image_ids": "consumer image 41a36bde4976fb08fafc8df730d0be5dac5520f8eb9081aa42a25c97f01029c2 (485892 ELF bytes); program image 95a93abfe4073a7eaad8f86be311af45e7729f1c3dba7f1b0ce016b7b1b8e2f1 (641184 ELF bytes); RISC0_DEV_MODE off; shape wallet",
+   "inputs_equal_manifest": true,
+   "run": 1,
+   "exit_code": 0,
+   "wall_s": 470.71,
+   "gnu_time": {
+    "user_s": "6830.21",
+    "sys_s": "29.21",
+    "cpu_percent": "1457%",
+    "wall": "7:50.67",
+    "max_rss_kib": "9653968",
+    "exit_status": "0"
+   },
+   "sampled_max": {
+    "cgroup_current_bytes": 9935749120,
+    "meminfo_used_kib": 9703028,
+    "rss_sum_kib": 9757988,
+    "r0vm_rss_kib": 9653968
+   },
+   "settle_exit": 0,
+   "tamper": [
+    101
+   ],
+   "proofs": [
+    {
+     "label": "private attestation",
+     "execute_and_prove_s": 465.8,
+     "prove_and_settle_s": 466.0,
+     "receipt_bytes": 223047,
+     "tx_bytes": 238086,
+     "proven_sessions": [
+      {
+       "segments": 1,
+       "total_cycles": 131072,
+       "user_cycles": 41468,
+       "gap_s": 14.7
+      },
+      {
+       "segments": 1,
+       "total_cycles": 524288,
+       "user_cycles": 347078,
+       "gap_s": 58.0
+      },
+      {
+       "segments": 3,
+       "total_cycles": 2228224,
+       "user_cycles": 1816265,
+       "gap_s": 392.9
+      }
+     ],
+     "user_cycles": 2204811,
+     "segments": 5,
+     "total_cycles": 2883584
+    }
+   ]
+  },
+  {
+   "job": "attest-pad",
    "container": "runs/cpu8-a/attest-pad",
    "machine": {
     "nproc": "8",
@@ -21,6 +100,7 @@
     "cloud": "AZURE",
     "region": "us-east"
    },
+   "cpus": 8,
    "r0vm": "risc0-r0vm 3.1.0",
    "image_ids": "consumer image 41a36bde4976fb08fafc8df730d0be5dac5520f8eb9081aa42a25c97f01029c2 (485892 ELF bytes); program image 95a93abfe4073a7eaad8f86be311af45e7729f1c3dba7f1b0ce016b7b1b8e2f1 (641184 ELF bytes); RISC0_DEV_MODE off; shape wallet",
    "inputs_equal_manifest": true,
@@ -99,6 +179,7 @@
     "cloud": "AZURE",
     "region": "us-west"
    },
+   "cpus": 8,
    "r0vm": "risc0-r0vm 3.1.0",
    "image_ids": "consumer image 41a36bde4976fb08fafc8df730d0be5dac5520f8eb9081aa42a25c97f01029c2 (485892 ELF bytes); program image 95a93abfe4073a7eaad8f86be311af45e7729f1c3dba7f1b0ce016b7b1b8e2f1 (641184 ELF bytes); RISC0_DEV_MODE off; shape wallet",
    "inputs_equal_manifest": true,
@@ -177,6 +258,7 @@
     "cloud": "AZURE",
     "region": "us-west"
    },
+   "cpus": 8,
    "r0vm": "risc0-r0vm 3.1.0",
    "image_ids": "consumer image 41a36bde4976fb08fafc8df730d0be5dac5520f8eb9081aa42a25c97f01029c2 (485892 ELF bytes); program image 95a93abfe4073a7eaad8f86be311af45e7729f1c3dba7f1b0ce016b7b1b8e2f1 (641184 ELF bytes); RISC0_DEV_MODE off; shape wallet",
    "inputs_equal_manifest": true,
@@ -234,6 +316,110 @@
   },
   {
    "job": "bridge-pad",
+   "container": "runs/cpu16/bridge-pad",
+   "machine": {
+    "nproc": "16",
+    "cfs_quota_us": "1600000",
+    "memory_limit_bytes": "17179869184",
+    "vendor": "AuthenticAMD",
+    "family": "25",
+    "model": "1",
+    "bogomips": "3050.00",
+    "flags": [
+     "adx",
+     "avx2",
+     "bmi2",
+     "ht",
+     "sha_ni"
+    ],
+    "cloud": "GCP",
+    "region": "eu-west"
+   },
+   "cpus": 16,
+   "r0vm": "risc0-r0vm 3.1.0",
+   "image_ids": "bridge image 7e39359d8d447d6e98696a4a64266c0d12aaa2a2bdcfd0a3704545fbbfbc26e0 (646252 ELF bytes); RISC0_DEV_MODE off; shape wallet",
+   "inputs_equal_manifest": true,
+   "run": 1,
+   "exit_code": 0,
+   "wall_s": 669.74,
+   "gnu_time": {
+    "user_s": "9703.45",
+    "sys_s": "53.99",
+    "cpu_percent": "1456%",
+    "wall": "11:09.72",
+    "max_rss_kib": "9653120",
+    "exit_status": "0"
+   },
+   "sampled_max": {
+    "cgroup_current_bytes": 9925476352,
+    "meminfo_used_kib": 9693008,
+    "rss_sum_kib": 9748380,
+    "r0vm_rss_kib": 9648216
+   },
+   "settle_exit": 0,
+   "tamper": [
+    101,
+    101
+   ],
+   "proofs": [
+    {
+     "label": "private claim",
+     "execute_and_prove_s": 365.6,
+     "prove_and_settle_s": 366.1,
+     "receipt_bytes": 223047,
+     "tx_bytes": 238448,
+     "proven_sessions": [
+      {
+       "segments": 1,
+       "total_cycles": 131072,
+       "user_cycles": 46753,
+       "gap_s": 12.5
+      },
+      {
+       "segments": 1,
+       "total_cycles": 262144,
+       "user_cycles": 110602,
+       "gap_s": 24.8
+      },
+      {
+       "segments": 3,
+       "total_cycles": 2228224,
+       "user_cycles": 1808993,
+       "gap_s": 327.7
+      }
+     ],
+     "user_cycles": 1966348,
+     "segments": 5,
+     "total_cycles": 2621440
+    },
+    {
+     "label": "private burn",
+     "execute_and_prove_s": 295.0,
+     "prove_and_settle_s": 295.4,
+     "receipt_bytes": 223047,
+     "tx_bytes": 237889,
+     "proven_sessions": [
+      {
+       "segments": 1,
+       "total_cycles": 131072,
+       "user_cycles": 29604,
+       "gap_s": 12.5
+      },
+      {
+       "segments": 2,
+       "total_cycles": 2097152,
+       "user_cycles": 1732886,
+       "gap_s": 282.2
+      }
+     ],
+     "user_cycles": 1762490,
+     "segments": 3,
+     "total_cycles": 2228224
+    }
+   ]
+  },
+  {
+   "job": "bridge-pad",
    "container": "runs/cpu8-a/bridge-pad",
    "machine": {
     "nproc": "8",
@@ -253,6 +439,7 @@
     "cloud": "AZURE",
     "region": "us-east"
    },
+   "cpus": 8,
    "r0vm": "risc0-r0vm 3.1.0",
    "image_ids": "bridge image 7e39359d8d447d6e98696a4a64266c0d12aaa2a2bdcfd0a3704545fbbfbc26e0 (646252 ELF bytes); RISC0_DEV_MODE off; shape wallet",
    "inputs_equal_manifest": true,
@@ -356,6 +543,7 @@
     "cloud": "AZURE",
     "region": "us-east"
    },
+   "cpus": 8,
    "r0vm": "risc0-r0vm 3.1.0",
    "image_ids": "bridge image 7e39359d8d447d6e98696a4a64266c0d12aaa2a2bdcfd0a3704545fbbfbc26e0 (646252 ELF bytes); RISC0_DEV_MODE off; shape wallet",
    "inputs_equal_manifest": true,
@@ -623,6 +811,80 @@
     2878382
    ],
    "over_release_candidates": 0.71
+  }
+ },
+ "at_16_cpus": {
+  "private attestation": {
+   "execute_and_prove_s": [
+    465.8
+   ],
+   "median_s": 465.8,
+   "user_cycles": [
+    2204811
+   ],
+   "circuit_user_cycles": [
+    1816265
+   ],
+   "peak_rss_gib": 9.21,
+   "peak_container_gib": 9.25,
+   "receipt_bytes": [
+    223047
+   ],
+   "tx_bytes": [
+    238086
+   ],
+   "settled_with_receipt_verified": 1,
+   "of": 1,
+   "release_candidates_padded_median_s_16cpu": 633.3,
+   "over_release_candidates": 0.74
+  },
+  "private claim": {
+   "execute_and_prove_s": [
+    365.6
+   ],
+   "median_s": 365.6,
+   "user_cycles": [
+    1966348
+   ],
+   "circuit_user_cycles": [
+    1808993
+   ],
+   "peak_rss_gib": 9.21,
+   "peak_container_gib": 9.24,
+   "receipt_bytes": [
+    223047
+   ],
+   "tx_bytes": [
+    238448
+   ],
+   "settled_with_receipt_verified": 1,
+   "of": 1,
+   "release_candidates_padded_median_s_16cpu": 600.7,
+   "over_release_candidates": 0.61
+  },
+  "private burn": {
+   "execute_and_prove_s": [
+    295.0
+   ],
+   "median_s": 295.0,
+   "user_cycles": [
+    1762490
+   ],
+   "circuit_user_cycles": [
+    1732886
+   ],
+   "peak_rss_gib": 9.21,
+   "peak_container_gib": 9.24,
+   "receipt_bytes": [
+    223047
+   ],
+   "tx_bytes": [
+    237889
+   ],
+   "settled_with_receipt_verified": 1,
+   "of": 1,
+   "release_candidates_padded_median_s_16cpu": 525.9,
+   "over_release_candidates": 0.56
   }
  }
 }
