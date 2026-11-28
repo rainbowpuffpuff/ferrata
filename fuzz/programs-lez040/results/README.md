@@ -5,7 +5,8 @@
 under LEZ v0.4.0's `ReceiveInput` (a delivery's grants, LEZ #1144). Properties: no panic (overflow checks and debug
 assertions on); refusals inside the program's code block, never 0; a written state decodes and re-encodes to the same
 bytes; a sync message to the program's own actors decodes canonically; every grant a sync message attaches is one the
-delivery holds (LEZ v0.4.0 refuses the call otherwise).
+delivery holds (LEZ v0.4.0's rule for a public sender; a private sender may also attach a grant under another address
+of a held actor's account, which this host-side target does not model: a review's Low).
 
 This run ([`steps.txt`](steps.txt)) on a build box, by the steps of `../run.sh` (added after the run; the box job ran
 them from a scratch copy). Its tree: the job started right after 7042111a was committed (19:12:50Z; `select` at
@@ -25,10 +26,12 @@ them from a scratch copy). Its tree: the job started right after 7042111a was co
   104,210,815 executions, coverage from 2,132 to 3,358 edges (6,754 features), 534 new corpus files (kept on the box,
   not committed); 0 crashes, 0 OOMs, 0 timeouts ([`artifacts.log`](artifacts.log) is empty).
 
-Limits (a review of this crate, a fresh Claude subagent): the cosigners' chain is reachable only at its first hop. A
-sender is never a signer's own actor and the receiver is fixed for the six steps, so the middle hops
-(`from == own_actor(signers[at - 1])`) and the configuration's end (`from == own_actor(last)`) are not reached, nor
-`lend_cosigners` with `at >= 1`, the cosigned Sunset approval or Freeze (the paths LEZ #1144 changed). And the
+Limits (two reviews of this crate): the cosigners' chain is reached at its first hop. The middle hops
+(`from == own_actor(signers[at - 1])`) and the configuration's end (`from == own_actor(last)`) need a sender that is a
+signer's own actor, which no sender option names (the options are none, the awaited actor, actors 0 to 4, the
+receiver, `fees(cid, token)`); they are reached only if the fuzzer makes a signer's 32 bytes equal to the account of
+an actor it can name (a PDA), and whether this run did is not measured. So `lend_cosigners` with `at >= 1`, the
+cosigned Sunset approval and Freeze (the paths LEZ #1144 changed) are, at best, rarely reached. And the
 attached-grants property holds by construction in this program (its only attachment, `lend_cosigners`, filters on
 the delivery's grants), so the run adds no evidence for it; what LEZ needs at the next hop (the grant its
 `is_authorized()` checks arrives) is not checked. Fix: a sender field that can name a signer's own actor and a choice
