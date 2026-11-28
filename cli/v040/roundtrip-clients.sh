@@ -45,7 +45,7 @@ def names_a_seed(text):
             break
         t = u
     return re.search(r"bridge[\W_]*seed", t.replace("\\", ""), re.I) is not None
-seeds, raw = set(), set()
+seeds, short, raw = set(), set(), set()
 def as_bytes(value):
     # The bytes a value spells, if any: a list of byte values (nested lists flattened), a hex string (0x or not), or a
     # base64 or base64url string.
@@ -66,7 +66,7 @@ def as_bytes(value):
     h = t.lower().removeprefix("0x")
     if h and len(h) % 2 == 0 and re.fullmatch(r"[0-9a-f]+", h):
         out.append(bytes.fromhex(h))
-    if re.fullmatch(r"[A-Za-z0-9+/_-]+=*", t) and len(t) >= 8:
+    if re.fullmatch(r"[A-Za-z0-9+/_-]+=*", t) and len(t) >= 4:
         for alt in (None, b"-_"):
             try:
                 out.append(base64.b64decode(t + "=" * (-len(t) % 4), altchars=alt, validate=True))
@@ -74,24 +74,42 @@ def as_bytes(value):
                 pass
     return out
 def remember(value):
-    # A redacted seed: its text as given, and the bytes it spells (32 for a bridge seed).
+    # A redacted seed: its text as given, and the bytes it spells (32 for a bridge seed). One of 8 bytes or more is
+    # looked for inside every other value; a shorter one only as a whole value (inside, it would match by chance).
     raw.add(json.dumps(value, sort_keys=True))
     for b in as_bytes(value):
         if len(b) >= 8:
             seeds.add(b)
+        elif b:
+            short.add(b)
+def inside_text(text):
+    # A seed written inside a longer string: as hex (any case), as base64 or base64url (padded or not), or as a
+    # bracketed list of byte values (nested or not).
+    low = text.lower()
+    for seed in seeds:
+        b64 = base64.b64encode(seed).decode()
+        if seed.hex() in low or b64.rstrip("=") in text or base64.urlsafe_b64encode(seed).decode().rstrip("=") in text:
+            return True
+    for m in re.finditer(r"\[[\[\]\d,\s]*\]", text):
+        values = [int(x) for x in re.findall(r"\d+", m.group(0))]
+        if values and all(v < 256 for v in values) and any(seed in bytes(values) for seed in seeds):
+            return True
+    return False
 def repeats_a_seed(root):
-    # Any value of the line (each string, number list or other scalar on its own, not joined with its neighbours)
-    # that is a redacted seed as given, or spells bytes holding one.
+    # Any value or key of the line, each on its own (not joined with its neighbours): a redacted seed as given; bytes
+    # holding a seed (or equal to a short one); a string holding one in any of those spellings.
     stack = [root]
     while stack:
         v = stack.pop()
         if json.dumps(v, sort_keys=True) in raw:
             return True
-        if any(seed in b for b in as_bytes(v) for seed in seeds):
+        spelt = as_bytes(v)
+        if any(seed in b for b in spelt for seed in seeds) or any(b in short for b in spelt):
             return True
-        if isinstance(v, str) and any(seed.hex() in v.lower() for seed in seeds):
+        if isinstance(v, str) and inside_text(v):
             return True
         if isinstance(v, dict):
+            stack.extend(v.keys())
             stack.extend(v.values())
         elif isinstance(v, list):
             stack.extend(v)

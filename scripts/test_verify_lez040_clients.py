@@ -27,10 +27,12 @@ from verifylib.core import Ctx, REGISTRY, run_check  # noqa: E402
 
 SCRATCH = ROOT / ".scratch" / "verify-lez040-clients-tests"
 WEB, ROUNDTRIP, MATRIX = "lez040-run-web", "lez040-run-roundtrip", "lez040-run-matrix"
-CHECK_IDS = (WEB, ROUNDTRIP, MATRIX)
+RELEASE = "lez040-run-roundtrip-release"
+CHECK_IDS = (WEB, ROUNDTRIP, MATRIX, RELEASE)
 WEB_RUN = "deploy/testnet/web/results/v040-live-1"
 WEB_RUN_2 = "deploy/testnet/web/results/v040-live-2"
 RT_RUN = "e2e/runs/v040-roundtrip-1"
+RT2 = "e2e/runs/v040-roundtrip-2"
 M1, M2 = "cli/results/v040-version-matrix-1", "cli/results/v040-version-matrix-2"
 
 
@@ -339,6 +341,25 @@ class Lez040ClientsVerifyTamperTests(unittest.TestCase):
         self.assertIn('{"x":"01234567","y":"89abcdef"}', out)
         self.assertIn('{"kept":[171,171,3],"tx":"' + "ff" * 32 + '"}', out)
 
+    def test_56_the_recorders_scrub_drops_a_seed_as_a_key_inside_text_or_re_encoded_short(self):
+        # Review of the eighth round: a seed copied as an object key; written inside a longer string as base64,
+        # base64url or a byte list (nested or not); a short seed re-encoded (0X, a byte list, base64). Ordinary lines
+        # are kept.
+        secret = "ab" * 31 + "cd"
+        raw = bytes.fromhex(secret)
+        lines = [{"bridge_seed": secret}, {secret: "copy"}, {base64.b64encode(raw).decode(): 1},
+                 {"copy": "the seed is " + base64.b64encode(raw).decode()},
+                 {"copy": base64.urlsafe_b64encode(raw).decode().rstrip("=") + " in the reply"},
+                 {"copy": str(list(raw))}, {"copy": str([[v] for v in raw])},
+                 {"bridge_seed": "0x01020304"}, {"copy": "0X01020304"}, {"copy": [1, 2, 3, 4]}, {"b64": "AQIDBA=="},
+                 {"kept": "ordinary", "x": "01234567", "y": "89abcdef"}, {"tx": "ff" * 32, "list": [1, 2, 3]}]
+        out = self._scrub("".join(json.dumps(x) + "\n" for x in lines).encode()).decode()
+        for leak in (secret, base64.b64encode(raw).decode()[:24], "171, 171, 171", "01020304", "AQIDBA"):
+            self.assertNotIn(leak, out)
+        self.assertEqual(out.count(self.PLACEHOLDER), 9, out)
+        self.assertIn('{"kept":"ordinary","x":"01234567","y":"89abcdef"}', out)
+        self.assertIn('{"tx":"' + "ff" * 32 + '","list":[1,2,3]}', out)
+
     def test_54_the_recorders_scrub_removes_the_log_when_python_fails(self):
         # Without a working python3 nothing can say which lines are safe: the log is removed.
         stub = SCRATCH / "no-python"
@@ -348,6 +369,46 @@ class Lez040ClientsVerifyTamperTests(unittest.TestCase):
         secret = "ef" * 32
         data = ('{"bridge\\u005fseed":"0x' + secret + '"}\n{"x":1}\n').encode()
         self.assertIsNone(self._scrub(data, f'PATH="{stub}:$PATH"\n'), "the log is still there")
+
+    # --- the full round trip (deposit through release) ---
+    def test_70_the_release_not_paid(self):
+        self._altered(RELEASE, lambda root: _replace(root / RT2 / "run/steps.tsv", "release paid\tok", "release paid\tFAILED"),
+                      "14 steps")
+
+    def test_71_the_recipients_balance(self):
+        self._altered(RELEASE, lambda root: _edit_json(root / RT2 / "run/facts.json",
+                                                        lambda d: d["release"].update(recipientBalanceWei="998000000000000")),
+                      "fresh address")
+
+    def test_72_another_rule_b_guest_ran(self):
+        self._altered(RELEASE, lambda root: _replace(root / RT2 / "run/checkpoint/exec.txt", "0x04a6ba29", "0x04a6ba28"),
+                      "checkpoint_b_lez040")
+
+    def test_73_the_rule_b_guests_binary(self):
+        self._altered(RELEASE, lambda root: _replace(root / RT2 / "tools.sha256", "c6ce9c21", "c6ce9c22"), "checkpoint_b_lez040")
+
+    def test_74_another_ci_zone_adapter(self):
+        self._altered(RELEASE, lambda root: _replace(root / "cli/v040/ci-zone-040.sh", '--blocks "$W/crown/blocks.borsh"',
+                                                      '--blocks "$exp/blocks.borsh"'), "ci_zone")
+
+    def test_75_the_replay_not_refused(self):
+        def edit(root):
+            path = root / RT2 / "run/eth/replay.txt"
+            path.write_text(path.read_text().replace("0xcad2ae02", "0x00000000"))
+        self._altered(RELEASE, edit, "NullifierAlreadyUsed")
+
+    def test_76_a_bridge_seed_in_the_full_run(self):
+        self._altered_secret(RELEASE, lambda root: _replace(root / RT2 / "run/clients/chain-calls.jsonl",
+                                                            '"bridge_seed":"(not recorded)"', '"bridge_seed":"' + "cd" * 32 + '"'),
+                             "bridge seed", "cd" * 32)
+
+    def test_78_a_relinked_chain(self):
+        self._altered(RELEASE, lambda root: _edit_json(root / RT2 / "run/checkpoint/cp-ci-b.json",
+                                                        lambda d: d.update(staleHashes=14, relinkedBlocks=35)), "relinked")
+
+    def test_77_the_v040_notes(self):
+        self._altered(RELEASE, lambda root: _replace(root / RT2 / "V040.md", "| release paid | the vault |", "| release paid | ? |"),
+                      "release paid")
 
     def _cell(self, run, match, edit):
         def change(data):

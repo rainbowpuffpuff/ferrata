@@ -1,0 +1,66 @@
+[18:05:37] == run: LEZ v0.4.0's sequencer (standalone: its mock Bedrock, no Logos Blockchain node), blocks every 3 s; the round trip in its hook
+[18:05:37] run: LEZ sequencer (standalone) + scripts/ci/sequencer-roundtrip-hook.sh (output to e2e/runs/v040-roundtrip-2/sequencer-roundtrip.log)
+== Bedrock: the sequencer's in-process mock (LEZ's `standalone` feature); no Logos Blockchain node runs
+== sequencer: sequencer_service_standalone (8dce25a8ad4d1ba9a442d6435981c6c332ca061dedde0aa78f1aecbbf729ef3c), pid 2435581, RPC 127.0.0.1:3040
+   head block 1, 2 s after the sequencer was started
+command: <scratch>/bin/sequencer_service_standalone start <scratch>/run/sequencer_home --rpc-listen-address 127.0.0.1:3040 
+RISC0_* variables in the sequencer's environment: RISC0_HOME=<risc0-home> RISC0_SERVER_PATH=~/.cargo/bin/r0vm 
+(RISC0_DEV_MODE absent: receipts of privacy-preserving transactions are verified)
+== phase hook (18:05:40)
+[hook 18:05:40] == fork
+[hook 18:05:41] ok: fork: Sepolia block 12231534 (2026-11-28T17:50:00Z, 940 s old), hash 0x4ac083279b6bd2330c971d5f580cb400c20caf4796ec17769f4030892457b6c7, from https://ethereum-sepolia-rpc.publicnode.com; anvil forks it, chain id 11155111
+[hook 18:05:41] == zone: programs and the stand-in instance
+[hook 18:06:38] ok: zone: programs and the stand-in instance: attestation program 0x95a93abfe4… and bridge program 0x7e39359d8d… deployed through LEZ's loader; stand-in instance 0x354976d2d0… (bootstrap slot 11673664); zone tip 20
+[hook 18:06:38] == vault deployed on the fork
+[hook 18:06:55] ok: vault deployed on the fork: vault 0x67aC447386F2ea14eF2Fbf55eF33Ce1d8F386516 (rule B), configId 0x9a8bf7bac78ecd66261a4eda84eef3f92545ae86190217c67bcc48eac6f592f7, genesisState 0xb4f0e4f1144c9a5c3e8043b4c25ac6c906082ec37e2b6032336f9ece292c836f (ci_zone's test committee); RISC Zero's Groth16 verifier 0x25Fa4286d401bdc4AC7657bc7a1ebdE1B737F4b1 (code hash 0x47dfdcd8969f76d298cd5c4bc1f2889a6bc042b8c0f1e428f526cce1316b9970) deployed by DeployVault, its code then replaced on the fork by MockRiscZeroVerifier's; checkpoint guest 0x04a6ba29daefeb1472969677699cbfa6fb8cf937ea34e4632bdd293e75b36e7f, release guest 0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd
+[hook 18:06:55] == deposit
+[hook 18:06:56] ok: deposit: 0.001 ETH to the user's public /0, Ethereum tx 0x0d443978608beb51e2d9dc4387cc52410246845bf75a205b5d086c44cd65b55a; the vault's tree holds 1 leaf
+[hook 18:06:56] == operator import
+[hook 18:07:21] ok: operator import: the stand-in committee finalized the fork's block 12231543; bridge Init (pairing: configId in the vault's slot 2), bridge Register ETH (registry entry, schedules 0 and 1, leaf count), bridge ImportRoot n=1 (stage 1, block 12231543): 3 of 3 applied
+[hook 18:07:21] == fees
+[hook 18:07:23] ok: fees: native LEZ to the user's public /0 (0xc2871cfce41a841463e12480dbad2d47ec653c5d98d766fb18296b1920501363): 3000000000000
+[hook 18:07:23] == claim (plaintext)
+[hook 18:07:23] the claim's delay let pass on the fork's clock: 1501 blocks
+[hook 18:07:29] ok: claim (plaintext): LEZ tx c81fe8ed8f9787c05a0d68ad078c6fec5aab839d4868040ac094d00cb3158e57 applied; the user's public /0 holds 1000000000000000 (0.001 ETH)
+[hook 18:07:29] == claim again refused
+[hook 18:07:30] ok: claim again refused: refused: error: refused: LEZ bridge program exit code 250 ALREADY_CLAIMED (checked before sending: the zone's history shows it claimed): the deposit's nullifier is spent; the holding unchanged
+[hook 18:07:30] == burn
+[hook 18:07:35] ok: burn: LEZ tx 229e4f399e795a923620ea616d1f174a03c284b351a81452004d2195d41153be applied: 0.001 ETH burnt to 0x1CA9f079ba4686175B9102EEC4Df100041Ab8463; the holding is 0
+[hook 18:07:35] == checkpoint journal
+[hook 18:07:40] ok: checkpoint journal: 35 applied zone transactions in 29 blocks; the guest's journal equals the native one ({"executor_wall_s":0.680691587,"image_id":"0x04a6ba29daefeb1472969677699cbfa6fb8cf937ea34e4632bdd293e75b36e7f","input_by); 1 burn, root 0x1778859a5cb5a5babceaa97c0985c051891cc6c2278a17eccafd37f1d2ca0165
+[hook 18:07:40] == checkpoint accepted
+[hook 18:07:40] the fork's clock moved on 3601 s: the candidate's wait (Delta 3600 s)
+[hook 18:07:41] ok: checkpoint accepted: submitCandidate, Delta let pass, finalizeAttested by ferrata-relayer; finalState 0x1bf3bf49f9646fcb4918622a8df9738dbea373fb56c0264693ab466e14f0bedc; burn root accepted
+[hook 18:07:41] == release journal
+[hook 18:07:41] the release was held (its delay after the checkpoint)
+[hook 18:07:41] the fork's clock moved on 121 s: the release delay (120 s after finalizeAttested)
+[hook 18:07:41] ok: release journal: release guest 0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd: journal equal to the native one (RISC0_DEV_MODE: executed, receipt fake)
+[hook 18:07:41] == release paid
+[hook 18:07:42] ok: release paid: Ethereum tx 0xe26480c4b407f749c36811af65db445d496f804c3437f8be6e6e533d9e941ea3: the Release event pays out the burnt 1000000000000000 wei: 997000000000000 to the fresh address, 2000000000000 relay fee to the relayer, 1000000000000 credited (OwedCredited: the checkpoint fee)
+[hook 18:07:42] == release again refused
+[hook 18:07:42] ok: release again refused: eth_call of the same release reverts with NullifierAlreadyUsed (0xcad2ae02); nullifierUsed(0x4a86f11b8066e299b3947e659b724b17ada44e2ee3e6cd9dab793193cfdb7445) = true
+[hook 18:07:44] ethtxs.py failed:   File "<repo>/e2e/seqnet/ethtxs.py", line 20, in rpc
+    raise RuntimeError(f"{method}: {out['error']}")
+RuntimeError: eth_getBlockTransactionCountByNumber: {'code': 4444, 'message': 'pruned history unavailable: requested 0, earliest available 1000000'}
+[hook 18:07:44] the round trip: every step ok (14 steps)
+<repo>/lez/live/run-live.sh: line 442: <repo>/.scratch/v040-roundtrip/bin/sequencer_service_standalone.toolchain: No such file or directory
+# The run's environment
+
+- started 2026-11-28T18:05:37Z, finished 2026-11-28T18:07:48Z (UTC); exit status of the phases: 0
+- phases: hook
+- LEZ: v0.4.0, commit a255b42c0fc80d1cb219454a3a1f5ec3b5d92115, source tree unmodified
+- sequencer: sequencer_service_standalone, sha256 8dce25a8ad4d1ba9a442d6435981c6c332ca061dedde0aa78f1aecbbf729ef3c, built with 
+- Bedrock: none; the sequencer's mock Bedrock actor (LEZ's `standalone` feature)
+- sequencer configuration: LEZ's lez/sequencer/service/networks/local.json with the changes of config/sequencer_config.diff
+- RISC0_* variables in the sequencer's environment: RISC0_HOME=<risc0-home> RISC0_SERVER_PATH=~/.cargo/bin/r0vm 
+- head rewinds in the sequencer's log: 0; inscriptions it gave up on: 0
+- driver: live-driver, built from lez/live/driver at ba98d4eef722c2e76da5a9c8eafa502f9454edbe (uncommitted paths: 86)
+- r0vm: risc0-r0vm 3.1.0
+- guest binaries: program sha256 66466e83abdfecfca097690b05c5e45eb8ed50bb4f9f5536ca8a02bd9550e761, scripted sha256 acf5aad4ea41d112a8025dcdbe4ddfd5aabc00e3b98141c2e843e5de935c35e1
+- machine: 8 CPUs visible, AMD Ryzen 9 7940HS w/ Radeon 780M Graphics, 55 GiB, Linux 7.3.4-300.fc45.x86_64
+- ports: sequencer RPC 127.0.0.1:3040, metrics 127.0.0.1:9000, Bedrock API 127.0.0.1:18080
+- last block: 43; blocks the sequencer published to Bedrock: 0; its last channel update: 
+== records in e2e/runs/v040-roundtrip-2/zone
+[18:07:48] run done at 2 min
+[18:07:58] == check: the records of e2e/runs/v040-roundtrip-2/run
+[18:07:58] check: every step of the round trip as designed

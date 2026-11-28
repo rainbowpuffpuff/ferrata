@@ -15,11 +15,15 @@
 #   as CI builds them:  ci_zone, ferrata-e2e, release.bin, checkpoint_b.bin (scripts/ci/sequencer-roundtrip.sh build)
 #   optional:           attest-monitor, seqnet-chain, bridge-module-call: then, before anvil stops, those clients run
 #                       against the same live zone (cli/v040/roundtrip-clients.sh; records in run/clients/)
+#   or, for the checkpoint and the release on v0.4.0: ci_zone_040 (the core piece's, checkpoint/fidelity-lez-0-4-0) in
+#                       place of ci_zone, with checkpoint_b.bin the rule (B) guest checkpoint_b_lez040: then
+#                       cli/v040/ci-zone-040.sh is installed as ci_zone (the hook unchanged) and FERRATA_CI_CHECKPOINT_ROW
+#                       defaults to checkpoint_b_lez040
 # BUNDLE: a LEZ v0.4.0 bundle (checkpoint/attestor/zone-bundle.sh v0.4.0): its sequencer_service_standalone, and its
 # r0vm 3.1.0 for LEZ's crates and ferrata-e2e. The vault is built here (forge). FERRATA_CI_CHECKPOINT_ROW names the rule
 # (B) guest's docs/image-ids.md row when checkpoint_b.bin is the one built with checkpoint-core's lez-0-4-0 parser
-# (the default, checkpoint_b_31, reads the release candidates' blocks: with it the round trip stops at its checkpoint
-# journal, as ci_zone puts the zone's transactions in v0.4.0-rc1 blocks).
+# (the default with ci_zone, checkpoint_b_31, reads the release candidates' blocks: with it the round trip stops at
+# its checkpoint journal, as ci_zone puts the zone's transactions in v0.4.0-rc1 blocks).
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 NAME="${1:?usage: cli/v040/roundtrip.sh NAME TOOLS BUNDLE}"; TOOLS_IN="$(realpath -e "${2:?TOOLS}")"; BUNDLE="$(realpath -e "${3:?BUNDLE}")"
@@ -29,11 +33,19 @@ say() { echo "[v040-roundtrip $(date -u +%T)] $*"; }
 die() { echo "v040-roundtrip: $*" >&2; exit 1; }
 [ -f "$REPO/../upstream/lez-v0.4.0/Cargo.toml" ] || die "LEZ v0.4.0 is not beside the repository (scripts/fetch-upstream.sh)"
 mkdir -p "$T/tools" "$T/bin" "$T/bundle"
-for f in ferrata ferrata-relayer seqnet-fund seqnet-txs crown-driver ci_zone ferrata-e2e release.bin checkpoint_b.bin \
+zone=ci_zone; [ -f "$TOOLS_IN/ci_zone_040" ] && zone=ci_zone_040
+for f in ferrata ferrata-relayer seqnet-fund seqnet-txs crown-driver "$zone" ferrata-e2e release.bin checkpoint_b.bin \
          ferrata_lez.bin ferrata_bridge.bin scripted.bin; do
   [ -f "$TOOLS_IN/$f" ] || die "TOOLS has no $f"
   install -m 755 "$TOOLS_IN/$f" "$T/tools/$f"
 done
+if [ "$zone" = ci_zone_040 ]; then
+  # The core piece's ci_zone for v0.4.0, under the interface the hook calls (cli/v040/ci-zone-040.sh).
+  install -m 755 "$REPO/cli/v040/ci-zone-040.sh" "$T/tools/ci_zone"
+  export FERRATA_CI_CHECKPOINT_ROW="${FERRATA_CI_CHECKPOINT_ROW:-checkpoint_b_lez040}"
+else
+  rm -f "$T/tools/ci_zone_040"
+fi
 # Optional, for the other clients run against the same live zone (cli/v040/roundtrip-clients.sh): attest-monitor
 # (monitor/attest on v0.4.0), seqnet-chain (cli/v040/build.sh ... --bin seqnet-chain), bridge-module-call (the bridge
 # module's calls example, modules/scripts/v040-calls.sh's build).
