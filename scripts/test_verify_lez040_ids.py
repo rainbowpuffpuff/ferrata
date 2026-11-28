@@ -364,20 +364,64 @@ class CheckpointPins(unittest.TestCase):
     def test_the_deploy_tools_pair_moved(self):
         self.alter("vault/script/deploy_core.py", self.A, self.OTHER, "IDS_31['checkpoint_lez040'] is")
 
-    def test_a_later_assignment_moves_the_deploy_tools_pair(self):
-        # The literal stays; Python's value of IDS_31 is another (a second reviewer's surviving mutation).
-        p = self.copy / "vault/script/deploy_core.py"
-        p.write_text(p.read_text() + f'\nIDS_31["checkpoint_b_lez040"] = "{self.OTHER}"\n')
+    def refused(self, appended: str, contains: str, rel: str = "vault/script/deploy_core.py"):
+        p = self.copy / rel
+        p.write_text(p.read_text() + appended)
         r = self.status()
         self.assertEqual(r.status, "FAIL", "\n".join(r.lines))
-        self.assertTrue(any(f"IDS_31['checkpoint_b_lez040'] is {self.OTHER}" in ln for ln in r.lines), r.lines)
+        self.assertTrue(any(contains in ln for ln in r.lines), f"no line names {contains!r}:\n" + "\n".join(r.lines))
 
-    def test_a_deploy_tool_that_does_not_load(self):
+    def test_a_later_assignment_moves_the_deploy_tools_pair(self):
+        # The literal stays; what the tool uses is another (a second reviewer's surviving mutation, round 4).
+        self.refused(f'\nIDS_31["checkpoint_b_lez040"] = "{self.OTHER}"\n', "IDS_31 changed, aliased or passed on")
+
+    def test_an_override_under_the_tools_module_name(self):
+        # Round 5: only when imported as the tool imports it (`import deploy_core`).
+        self.refused(f'\nif __name__ == "deploy_core":\n    IDS_31["checkpoint_b_lez040"] = "{self.OTHER}"\n',
+                     "IDS_31 changed, aliased or passed on")
+
+    def test_an_update_call_an_alias_and_a_second_assignment(self):
+        for appended in (f'\nIDS_31.update(checkpoint_b_lez040="{self.OTHER}")\n', "\n_ids = IDS_31\n",
+                         f'\nIDS_31 = {{"checkpoint_b_lez040": "{self.OTHER}"}}\n'):
+            with self.subTest(appended=appended):
+                self.setUp()
+                self.refused(appended, "deploy_core.py:")
+
+    def test_dynamic_access_to_the_modules_names(self):
+        for appended, name in (("\nglobals()['IDS' + '_31']['checkpoint_b_lez040'] = '0x'\n", "globals"),
+                               ("\nimport sys\nsys.modules[__name__].IDS_31.clear()\n", ".modules"),
+                               ("\nimport deploy_core\ndeploy_core.IDS_31.clear()\n", ".IDS_31")):
+            with self.subTest(name=name):
+                self.setUp()
+                self.refused(appended, name)
+
+    def test_a_key_given_twice_and_an_id_not_hex(self):
         p = self.copy / "vault/script/deploy_core.py"
-        p.write_text(p.read_text() + "\nraise SystemExit('no')\n")
+        text = p.read_text()
+        p.write_text(text.replace(f'    "checkpoint_lez040": "{self.A}",',
+                                  f'    "checkpoint_lez040": "{self.A}",\n    "checkpoint_lez040": "{self.OTHER}",', 1))
         r = self.status()
-        self.assertEqual(r.status, "FAIL", "\n".join(r.lines))
-        self.assertTrue(any("deploy_core.py: does not load" in ln for ln in r.lines), r.lines)
+        self.assertEqual(r.status, "FAIL")
+        self.assertTrue(any("gives 'checkpoint_lez040' twice" in ln for ln in r.lines), r.lines)
+        p.write_text(text.replace(self.A, self.A.upper().replace("0X", "0x"), 1))
+        r = self.status()
+        self.assertEqual(r.status, "FAIL")
+        self.assertTrue(any("not 0x and 64 lowercase hex digits" in ln for ln in r.lines), r.lines)
+
+    def test_the_deploy_tool_naming_the_pins(self):
+        self.refused('\ncore.IDS_31["checkpoint_b_lez040"] = "0x"\n', "deploy_sepolia.py names IDS_31",
+                     rel="vault/script/deploy_sepolia.py")
+
+    def test_the_module_is_read_not_run(self):
+        # Round 5: loading it ran it; an exit at its end ended the check with status 0. Read, it changes nothing.
+        p = self.copy / "vault/script/deploy_core.py"
+        p.write_text(p.read_text() + "\nimport os\nos._exit(0)\n")
+        r = self.status()
+        self.assertEqual(r.status, "PASS", "\n".join(r.lines))
+        self.assertTrue(any("deploy_core.py" in ln for ln in r.lines), r.lines)
+
+    def test_a_deploy_tool_that_does_not_parse(self):
+        self.refused("\ndef (\n", "does not parse")
 
     def test_the_template_moved(self):
         self.alter("vault/script/params/sepolia-v040.template.json", self.B, self.OTHER, "checkpointImageIdB")

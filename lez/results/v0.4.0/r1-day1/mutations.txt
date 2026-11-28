@@ -1,2 +1,3 @@
-head-first: exit 101 (last panic: thread 'day1::tests::a_deployment_writes_the_chain_lez_v040s_loader_reads_back' (21607) panicked at src/day1.rs:1593:13: assertion `left == right` failed   left: Actor { account_id: Gyode5vJe3gn2B5RM7NLWCkisv1KNB61X5VVPB)
-untagged-segment-read: exit 101 (last panic: thread 'day1::tests::a_deployment_writes_the_chain_lez_v040s_loader_reads_back' (21761) panicked at src/day1.rs:1637:52: a segment  )
+head-first: exit 101 (last panic: thread 'day1::tests::a_deployment_writes_the_chain_lez_v040s_loader_reads_back' (53439) panicked at src/day1.rs:1606:13: assertion `left == right` failed   left: Actor { account_id: 9oLbq1xiH51HGRCZ4s8jucaC7gs74Xxb27p3DQ)
+segment-key-not-signing: exit 101 (last panic: thread 'day1::tests::a_deployment_writes_the_chain_lez_v040s_loader_reads_back' (53594) panicked at src/day1.rs:1587:38: LEZ's stateless checks: signers, nonces and signatures agree: Nonces note: run with `RUST_BACKTRACE)
+untagged-segment-read: exit 101 (last panic: thread 'day1::tests::a_deployment_writes_the_chain_lez_v040s_loader_reads_back' (53749) panicked at src/day1.rs:1651:52: a segment  )

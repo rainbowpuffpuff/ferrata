@@ -24,10 +24,10 @@ checkpoint/results/lez-0-4-0/box1/ids.tsv (the core piece's build box).
 """
 from __future__ import annotations
 
+import ast
 import hashlib
 import json
 import re
-import runpy
 import subprocess
 from pathlib import Path
 
@@ -326,6 +326,7 @@ CP_FIXTURE_INPUT = "vault/test/real/inputs/zone-v040-four-keys-1"
 CP_PROOF = "checkpoint/results/lez-0-4-0/proof-four-keys"
 CP_SUITE = "vault/test/real/ZoneV040.t.sol"
 CP_DEPLOY_CORE = "vault/script/deploy_core.py"
+CP_DEPLOY_TOOL = "vault/script/deploy_sepolia.py"  # what imports deploy_core.py to deploy
 CP_TEMPLATE = "vault/script/params/sepolia-v040.template.json"
 # The fixture's fields that are the input's (its meta), word for word.
 CP_SHARED = ("journal", "journalSha256", "keys", "postingTimeframe", "configTipHash", "parentTipId", "parentTipHash",
@@ -355,13 +356,78 @@ PINS = dict(id="lez040-checkpoint-pins", family="hash", mode="offline", needs=("
        title="The v0.4.0 checkpoint programs' ids where the vault and its tools pin them; the real-proof fixture held "
              "to its input",
        what=f"{CP_SUITE}'s CHECKPOINT_B_LEZ040_IMAGE_ID, the fixture {CP_FIXTURE} (its imageId, journal and fields), "
-            f"{CP_DEPLOY_CORE}'s v0.4.0 pair (its IDS_31 as Python evaluates the module), {CP_TEMPLATE}; the proof's "
-            f"records in {CP_PROOF}/",
+            f"{CP_DEPLOY_CORE}'s v0.4.0 pair (its IDS_31, read from the source and held to be the only value the tool "
+            f"can use), {CP_TEMPLATE}; the proof's records in {CP_PROOF}/",
        against=f"the checkpoint records' ids.tsv ({RECORDS}/, held to the source by lez040-image-ids) and the build box's "
                f"{OTHER_BUILD_CHECKPOINT}; the fixture input's meta ({CP_FIXTURE_INPUT}/cp-lez040-b.json, held to "
                "checkpoint-core by its test) and the input's sha256",
        inputs=(RECORDS, OTHER_BUILD_CHECKPOINT, CP_FIXTURE, CP_FIXTURE_INPUT, CP_PROOF, CP_SUITE, CP_DEPLOY_CORE,
-               CP_TEMPLATE))
+               CP_DEPLOY_TOOL, CP_TEMPLATE))
+
+
+_DYNAMIC = {"globals", "locals", "vars", "exec", "eval", "compile", "setattr", "delattr", "getattr", "__import__",
+            "__builtins__", "import_module", "reload"}
+
+
+def _deploy_pins(root: Path, problems: list) -> dict:
+    """deploy_core.py's IDS_31, read from its source without running it (a second reviewer, rounds 4 and 5: its first
+    literal is not what the tool uses if a later statement changes it, and loading the module would run the input under
+    check). It holds only if the tool can use no other value: one top-level `IDS_31 = {...}` of string literals, each id
+    `0x` and 64 lowercase hex digits, no key twice; every other use of the name a read `IDS_31["<literal>"]`; no
+    dynamic access to the module's names (globals(), exec, getattr, ...; the string "IDS_31"); and the deploy tool
+    that imports it does not name IDS_31. Anything else is refused, and the pair then counts as absent."""
+    path = root / CP_DEPLOY_CORE
+    try:
+        tree = ast.parse(path.read_text(), filename=CP_DEPLOY_CORE)
+    except (SyntaxError, ValueError) as e:
+        problems.append(f"{CP_DEPLOY_CORE}: does not parse ({e})")
+        return {}
+    bad, found, reads = [], [], set()
+    for st in tree.body:
+        if isinstance(st, ast.Assign) and [type(t) for t in st.targets] == [ast.Name] and st.targets[0].id == "IDS_31":
+            found.append(st)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Subscript) and isinstance(node.value, ast.Name) and node.value.id == "IDS_31":
+            if isinstance(node.ctx, ast.Load) and isinstance(node.slice, ast.Constant) and isinstance(node.slice.value, str):
+                reads.add(id(node.value))
+        if isinstance(node, (ast.Global, ast.Nonlocal)) and "IDS_31" in node.names:
+            bad.append(f"line {node.lineno}: {type(node).__name__.lower()} IDS_31")
+        if isinstance(node, ast.Name) and node.id in _DYNAMIC:
+            bad.append(f"line {node.lineno}: {node.id}")
+        if isinstance(node, ast.Attribute) and node.attr in _DYNAMIC | {"IDS_31", "__dict__", "__setitem__",
+                                                                         "__delitem__", "modules"}:
+            bad.append(f"line {node.lineno}: .{node.attr}")
+        if isinstance(node, ast.alias) and "IDS_31" in (node.name, node.asname):
+            bad.append(f"line {node.lineno}: an import naming IDS_31")
+        if isinstance(node, ast.Constant) and node.value == "IDS_31":
+            bad.append(f"line {node.lineno}: the string 'IDS_31'")
+    targets = {id(st.targets[0]) for st in found}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Name) and node.id == "IDS_31" and id(node) not in targets | reads:
+            bad.append(f"line {node.lineno}: IDS_31 changed, aliased or passed on (only IDS_31[\"<literal>\"] reads are held)")
+    if len(found) != 1:
+        bad.append(f"{len(found)} top-level assignments of IDS_31, not one")
+    pins = {}
+    if len(found) == 1:
+        d = found[0].value
+        ok = isinstance(d, ast.Dict) and all(
+            isinstance(k, ast.Constant) and isinstance(k.value, str) and isinstance(v, ast.Constant)
+            and isinstance(v.value, str) for k, v in zip(d.keys, d.values))
+        if not ok:
+            bad.append(f"line {found[0].lineno}: IDS_31 is not a literal dict of strings")
+        else:
+            for k, v in zip(d.keys, d.values):
+                if k.value in pins:
+                    bad.append(f"line {k.lineno}: IDS_31 gives {k.value!r} twice")
+                if not re.fullmatch(r"0x[0-9a-f]{64}", v.value):
+                    bad.append(f"line {v.lineno}: IDS_31[{k.value!r}] is not 0x and 64 lowercase hex digits")
+                pins[k.value] = v.value
+    tool = root / CP_DEPLOY_TOOL
+    if tool.is_file() and "IDS_31" in tool.read_text():
+        bad.append(f"{CP_DEPLOY_TOOL} names IDS_31 (the check reads deploy_core.py's alone)")
+    for b in bad:
+        problems.append(f"{CP_DEPLOY_CORE}: {b}")
+    return {} if bad else pins
 
 
 def lez040_checkpoint_pins(ctx):
@@ -386,16 +452,9 @@ def lez040_checkpoint_pins(ctx):
     m = re.search(r"CHECKPOINT_B_LEZ040_IMAGE_ID\s*=\s*(0x[0-9a-fA-F]{64})", suite)
     if not m or m.group(1).lower() != b:
         problems.append(f"{CP_SUITE}: CHECKPOINT_B_LEZ040_IMAGE_ID is {m.group(1) if m else 'absent'}, not {b}")
-    # The deploy tool's pair as Python evaluates the module, not its first literal (a second reviewer: an assignment to
-    # IDS_31 after it changed what the tool uses while the literal, and a textual check, stayed). deploy_core.py uses
-    # the standard library only and does nothing when loaded but define its constants and functions.
-    try:
-        effective = runpy.run_path(str(root / CP_DEPLOY_CORE), run_name="ferrata_deploy_core_pins").get("IDS_31")
-    except (Exception, SystemExit) as e:  # noqa: BLE001 - a module that does not load pins nothing
-        effective = None
-        problems.append(f"{CP_DEPLOY_CORE}: does not load ({type(e).__name__}: {e})")
+    effective = _deploy_pins(root, problems)
     for name, want in (("checkpoint_b_lez040", b), ("checkpoint_lez040", a)):
-        got = str(effective.get(name, "absent")).lower() if isinstance(effective, dict) else "absent"
+        got = effective.get(name, "absent")
         if got != want:
             problems.append(f"{CP_DEPLOY_CORE}: IDS_31[{name!r}] is {got}, not {want}")
     t = json.loads((root / CP_TEMPLATE).read_text())
