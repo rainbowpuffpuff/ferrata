@@ -9,9 +9,9 @@ and it carries a fee fallback. The same message without the fallback is refused 
 message; reduced to the lone delivery of its fee to the fee inbox it needs none; and that lone delivery with one more
 public effect the proof does not settle, a clear publication or a public promotion, needs one again.
 
-- [`lez040.log`](lez040.log): `cargo test --locked -p harness --test lez040` on a copy selected on v0.4.0 with this
-  branch's `settle040.rs` and `lez040.rs`: 11 of 11 (the last run, [`steps.txt`](steps.txt)'s last line, with catalogue
-  C17's `the_private_builders_choose_no_publication_and_refuse_to_prove_one`: the publication chooser every
+- [`lez040.log`](lez040.log): `cargo test --locked -p harness --test lez040` in `lez/`, on a copy selected on v0.4.0
+  with this branch's `settle040.rs` and `lez040.rs`: 11 of 11 (the last run, [`steps.txt`](steps.txt)'s last line, with
+  catalogue C17's `the_private_builders_choose_no_publication_and_refuse_to_prove_one`: the publication chooser every
   `execute_and_prove` of `harness::private` passes, LEZ's `no_seal`, gives no mode for no message and refuses to prove
   one, rather than publish it in the clear; and Ferrata's private attestation publishes nothing). That test holds LEZ's
   chooser and the attestation's output, not the call sites: a builder passing another chooser is not caught by it.

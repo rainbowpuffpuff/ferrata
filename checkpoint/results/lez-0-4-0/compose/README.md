@@ -14,6 +14,6 @@ over 1..=26, the vault fixture's). `ferrata-e2e compose` ([`runs.txt`](runs.txt)
 | the default segment guest `segment_31` `0x24076663…3ad9` (the rc layout's) | refused: `no receipt found to resolve assumption`, for the claim digest of `segment_lez040`'s id and that journal |
 | `checkpoint_b_lez040` `0x04a6ba29…6e7f` | refused, the same |
 
-The inputs: checkpoint-core's `write_the_v040_composition_inputs` (ignored test,
+The inputs: checkpoint-core's `write_the_v040_composition_inputs` (ignored test, run from `checkpoint/`:
 `FERRATA_LEZ040_COMPOSE_OUT=DIR cargo +1.88 test -p checkpoint-core --features lez-0-4-0 --test lez_0_4_0 -- --ignored
 write_the_v040_composition_inputs`), from `a_segment_of_v040_blocks_composes_with_rule_b`'s segment.

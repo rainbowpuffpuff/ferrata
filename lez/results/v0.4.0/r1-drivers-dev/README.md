@@ -1,6 +1,6 @@
 # The drivers on LEZ v0.4.0 and their fake (dev-mode) private sessions (build box, 28 November 2026)
 
-**What the drivers do now (5ad10f95 and after).** A fake private session (`RISC0_DEV_MODE=1` in the driver: live
+**What the drivers do now (8ac2eba1 and after).** A fake private session (`RISC0_DEV_MODE=1` in the driver: live
 phase private-fake, `inbound --private fake`, crown `--private fake`) is, as on the release candidates, a check that the
 sequencer verifies receipts: its fake transactions must be dropped. On v0.4.0 the first one it sends is the receipt of
 the private account's pending genesis credit; it must be dropped, and then the note stays unfunded, the session's own
