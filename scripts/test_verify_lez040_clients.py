@@ -651,7 +651,8 @@ class Lez040ClientsVerifyTamperTests(unittest.TestCase):
         texts = [(base64.b32encode(bridge).decode(), "as base32"), ("x" + base64.b64encode(b"\x00" + bridge).decode()[1:], "as base64"),
                  (str(int.from_bytes(bridge, "big")), "as one number"),
                  (json.dumps([int.from_bytes(bridge[i:i + 4], "little") for i in range(0, 32, 4)]), "as 32-bit words"),
-                 (rust, "as hex"), (json.dumps(self.PHRASE.split()), "as its words")]
+                 (rust, "as hex"), (json.dumps(self.PHRASE.split()), "as its words"),
+                 ('{"m": "' + "\\u0020".join(self.PHRASE.split()) + '"}', "as its words")]
         for text, form in texts:
             with self.subTest(form=form):
                 self._planted(RELEASE, RT2, "run/clients/seqnet-chain.log", text + "\n", form)

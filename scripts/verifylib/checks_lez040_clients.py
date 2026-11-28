@@ -271,7 +271,8 @@ def _secret_forms(data: bytes, secrets: list) -> list:
                     runs.append(base64.b64decode(u + "=" * (-len(u) % 4), altchars=alt, validate=True))
                 except ValueError:
                     pass
-    letters = " ".join(re.findall(r"[a-z]+", re.sub(r"\\[nrtbf]", " ", low)))
+    # JSON escapes are separators (\n, \u0020; round 12: words joined by \u0020 passed)
+    letters = " ".join(re.findall(r"[a-z]+", re.sub(r"\\(?:u[0-9a-f]{4}|[nrtbf])", " ", low)))
 
     def in_a_row(want):
         return any(nums[i:i + len(want)] == want for i in range(len(nums) - len(want) + 1))
