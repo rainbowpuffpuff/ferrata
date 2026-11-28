@@ -1,0 +1,1 @@
+check-lez-shards.py: ok — 6 shards cover lez/harness (lib, 12 bins, doc, 48 active + 10 feature-gated tests) and lez/updater (lib, 1 bin, doc, 16 tests)

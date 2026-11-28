@@ -1,0 +1,9 @@
+7-check-shards exit 0 8 s 16:20:57
+7-install-risc0 exit 0 2 s 16:20:59
+7-fetch-upstream exit 0 5 s 16:21:04
+7-vault-libs exit 0 16 s 16:21:20
+harness-1-build exit 0 454 s 16:28:54
+harness-1 exit 0 621 s 16:39:16
+harness-2-build exit 0 19 s 16:39:35
+harness-2 exit 0 756 s 16:52:11
+ALL DONE 16:52:11
