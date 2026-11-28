@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """The privacy suite's CI gate (RFP-022 Privacy #1, #4, #6). Standard library only.
 
-    python3 -I scripts/privacy/check-results.py OUT_DIR [--committed DIR]
+    python3 -I scripts/privacy/check-results.py OUT_DIR [--committed DIR | --no-published]
     python3 -I scripts/privacy/check-results.py --self-test
 
 `scripts/privacy/run.sh` runs the 20 users' round trips and `scripts/privacy/adversary.py` writes
 `results.json`, `summary.md`, `b6.md` and `fields.md` into OUT_DIR — but exits 0 whatever it finds.
-This reads them and exits 0 only when privacy holds, so CI has a check that fails. DIR (default
-`docs/privacy/generated`) is the committed copy: the published tables.
+This reads them and exits 0 only when privacy holds, so CI has a check that fails. DIR is the committed
+copy, the published tables: by default `docs/privacy/generated` (the release candidates' run), or
+`docs/privacy/generated-v0.4.0` when `lez/harness` is built against LEZ v0.4.0 (the LEZ tree its manifest
+names, as `lez/scripts/lez-select.sh --show` reads it; CI's job `lez-040`).
 
 What is checked, and the requirement each check answers (RFP-022, "Privacy Preservation"):
 
@@ -38,8 +40,10 @@ After `scripts/privacy/run.sh [OUT_DIR]` (its OUT_DIR defaults to docs/privacy/g
 
     python3 -I scripts/privacy/check-results.py OUT_DIR
 
-`--self-test` loads the committed `results.json` instead, flips one verdict at a time in memory and
-checks that each altered case is refused.
+`--self-test` loads each committed copy's `results.json` instead (both tags'), flips one verdict at a
+time in memory and checks that each altered case is refused. `--no-published` leaves out check 5, for a
+run that cannot repeat byte for byte and has no published copy: the suite in LEZ's wallet shape
+(`FERRATA_PRIVACY_SHAPE=wallet`, the wallet's own randomness); every other check stands.
 """
 
 import json
@@ -49,6 +53,9 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 COMMITTED_DEFAULT = REPO / "docs" / "privacy" / "generated"
+# LEZ v0.4.0's run (lez/scripts/lez-select.sh v0.4.0, CI's job lez-040): its own published copy beside the release
+# candidates', which stays as it is.
+COMMITTED_V040 = REPO / "docs" / "privacy" / "generated-v0.4.0"
 FILES = ("fields.md", "b6.md", "summary.md", "results.json")
 
 # The suite is 20 users per direction (lez/harness/tests/privacy_suite.rs, "Twenty fresh users" in
@@ -121,6 +128,27 @@ def adversary_succeeds(av, n):
     """A control's game identifies the pairing: far above chance, and most pairs pinned exactly."""
     return (isinstance(av, dict) and isinstance(av.get("success"), (int, float))
             and av["success"] >= CONTROL_SUCCESS and av.get("exactly_identified", -1) >= max(1, n // 2))
+
+
+def lez_tag_of(manifest):
+    """The one LEZ tree a Cargo manifest's paths name (`../../upstream/lez-<tag>/...`, as lez/scripts/lez-select.sh
+    writes them), or None when it names none or several."""
+    tags = set(re.findall(r"upstream/lez-([A-Za-z0-9.+-]*)/", manifest))
+    return tags.pop() if len(tags) == 1 else None
+
+
+def selected_lez_tag():
+    """The LEZ tag `lez/harness` (the collector) is built against, or None."""
+    try:
+        return lez_tag_of((REPO / "lez" / "harness" / "Cargo.toml").read_text())
+    except OSError:
+        return None
+
+
+def committed_default():
+    """The published copy to compare a run with: v0.4.0's when `lez/harness` is selected on v0.4.0, else the release
+    candidates'. A mismatch can only fail (another program's image id, other tables), never pass."""
+    return COMMITTED_V040 if selected_lez_tag() == "v0.4.0" else COMMITTED_DEFAULT
 
 
 def load_files(directory):
@@ -325,13 +353,14 @@ def neuter(av):
                "candidate_set_sizes": [[N_USERS, N_USERS]], "max_score": 0.0})
 
 
-def self_test():
-    files = load_files(COMMITTED_DEFAULT)
+def self_test(committed=COMMITTED_DEFAULT):
+    print(f"self-test: {committed.relative_to(REPO)}")
+    files = load_files(committed)
     res = parse_results(files["results.json"])
     if res is None or any(v is None for v in files.values()):
-        print(f"self-test: cannot read the committed files in {COMMITTED_DEFAULT}")
+        print(f"self-test: cannot read the committed files in {committed.relative_to(REPO)}")
         return 1
-    base = all_checks(res, files, files, res, COMMITTED_DEFAULT)
+    base = all_checks(res, files, files, res, committed)
     if any(not ok for _, ok, _ in base):
         report(base)
         print("self-test: the committed record itself is refused; the checks are wrong, not the record")
@@ -420,7 +449,7 @@ def self_test():
         if files_mutate:
             files_mutate(out_files)
         checks = all_checks(altered, out_files, committed_files,
-                            parse_results(committed_files["results.json"]), COMMITTED_DEFAULT)
+                            parse_results(committed_files["results.json"]), committed)
         failures = [name for name, ok, _ in checks if not ok]
         if expect is None:  # accepted by design: shows exactly what the normalisation swallows
             if failures:
@@ -443,14 +472,17 @@ def self_test():
 # ------------------------------------------------------------------------------------------------
 
 def main(argv):
-    committed = COMMITTED_DEFAULT
+    committed = None
+    published = True
     rest = []
     i = 0
     while i < len(argv):
         arg = argv[i]
         if arg == "--self-test":
-            return self_test()
-        if arg == "--committed":
+            return max(self_test(c) for c in (COMMITTED_DEFAULT, COMMITTED_V040))
+        if arg == "--no-published":
+            published = False
+        elif arg == "--committed":
             i += 1
             if i >= len(argv):
                 print("check-results.py: --committed needs a directory", file=sys.stderr)
@@ -464,6 +496,17 @@ def main(argv):
               "(or: --self-test)", file=sys.stderr)
         return 2
     out_dir = Path(rest[0])
+    if not published:
+        if committed is not None:
+            print("check-results.py: --no-published and --committed exclude each other", file=sys.stderr)
+            return 2
+        res = parse_results(load_files(out_dir)["results.json"])
+        checks = [c for c in all_checks(res, {}, {}, res, out_dir) if not c[0].startswith("5 published")]
+        print("published copy: none (--no-published: check 5 left out)")
+        return 1 if report(checks) else 0
+    if committed is None:
+        committed = committed_default()
+        print(f"published copy: {committed.relative_to(REPO)} (lez/harness on LEZ {selected_lez_tag() or 'unknown'})")
     out_files, committed_files = load_files(out_dir), load_files(committed)
     res, res_committed = parse_results(out_files["results.json"]), parse_results(committed_files["results.json"])
     if out_dir.exists() and out_dir.resolve() == Path(committed).resolve():
