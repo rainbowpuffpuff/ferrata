@@ -2549,7 +2549,7 @@ private burn: REAL PROOF: execute_and_prove 700.6 s (prove + settle 701.2 s); re
 private burn: wrote the proven transaction to tx-burn.borsh (237889 bytes)
 private burn: one private-to-public delivery of the 185-byte Burn to the token's account, from an alias
 private burn: settled: execution gas 518,778 (PRIVATE_VERIFY_GAS 409,764 + public part 109,014 cycles), storage gas 237,889, base fee 6,053,336; receipt at bytes 14,842..237,889 of 237,889
-	Command being timed: "/root/p4/bridge-pad/prove_bridge --shape wallet --claim-out tx-claim.borsh --burn-out tx-burn.borsh"
+	Command being timed: "<box>/p4/bridge-pad/prove_bridge --shape wallet --claim-out tx-claim.borsh --burn-out tx-burn.borsh"
 	User time (seconds): 11810.72
 	System time (seconds): 16.41
 	Percent of CPU this job got: 749%

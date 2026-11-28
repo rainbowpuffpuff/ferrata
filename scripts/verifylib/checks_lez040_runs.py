@@ -1257,7 +1257,8 @@ def _box_job_ok(rec: Path, name: str) -> bool:
         boxes = {k.split("-", 1)[0] for k in got if re.fullmatch(r"\d+-[a-z0-9-]+", k)}
         ok = all(got[n] == "0" and (rec / f"{n}.log").is_file() for n in need)
         ok = ok and all(m in got and (rec / f"{m}.log").is_file() for m in may)  # run, whatever its exit
-        ok = ok and any(all(got.get(f"{b}-{u}") == "0" for u in setup) for b in boxes)
+        ok = ok and any(all(got.get(f"{b}-{u}") == "0" and (rec / f"{b}-{u}.log").is_file() for u in setup)
+                        for b in boxes)
         if ok and shard:
             log = (rec / f"{shard.group(1)}.log").read_text(encoding="utf-8", errors="replace")
             ok = f"passed shard {shard.group(1)}" in log and "test result: FAILED" not in log
@@ -1378,6 +1379,7 @@ def _changed_since(git_dir, commit: str) -> list | None:
                 pending.append(fields[i] if i < len(fields) else "")
         i += 1
     docs_read = _docs_named_by_code(git_dir)
+    pending = [f for f in pending if not (f.startswith(".") and f.split("/")[0] not in (".cargo", ".github"))]
     changed = {f for f in set(committed) | set(pending) if f and _read_by_jobs(f, docs_read)}
     # A run record added since in a directory of its own under e2e/runs/ (no job's code lists e2e/runs/, it only
     # checks that a run directory it is given lies there): a directory the run's commit did not have.
@@ -1391,8 +1393,8 @@ def _changed_since(git_dir, commit: str) -> list | None:
 
 # sequencer.yml's v0.4.0 jobs build LEZ v0.4.0's sequencer, wallet, node and the live driver, and run the zone and
 # attestation scripts (checkpoint/attestor/, scripts/ci/, lez/live/): the same rule with these trees.
-SEQ_TREES = ("lez/", "crates/", "bridge/", "checkpoint/", "scripts/ci/", ".cargo/", "Cargo.toml", "Cargo.lock",
-             "rust-toolchain.toml", "rust-toolchain", "docs/privacy/generated", "scripts/guest-rustc")
+SEQ_TREES = ("lez/", "crates/", "bridge/", "checkpoint/", "scripts/", ".cargo/", "Cargo.toml", "Cargo.lock",
+             "rust-toolchain.toml", "rust-toolchain", "docs/privacy/generated")
 SEQ_JOBS = ("sequencer-zone-v040", "sequencer-attest-v040")
 # ci.yml's v0.4.0 jobs (lez-040, lez-040-privacy, lez-040-guests) build and run only these trees (the harness and
 # updater workspaces with their path dependencies, the guests, the privacy suite's two halves, the shard map, the
@@ -1401,13 +1403,12 @@ SEQ_JOBS = ("sequencer-zone-v040", "sequencer-attest-v040")
 # level holding it (a file a job's code never names, e.g. a script only the sequencer jobs run, cannot change what
 # these jobs do). The sequencer jobs keep the whole-tree rule: their scripts call into far more of the tree.
 CI_YML_TREES = ("lez/", "crates/", "bridge/", "checkpoint/crates/", "checkpoint/fidelity-lez-0-4-0/", "vault/",
-                "scripts/ci/", "scripts/privacy/", "bench/", ".cargo/", "Cargo.toml", "Cargo.lock",
-                "rust-toolchain.toml", "rust-toolchain", "docs/privacy/generated",
-                "scripts/guest-rustc")  # and guest-rustc.py, which it runs by its own directory, not by a path
+                "scripts/", "bench/", ".cargo/", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml",
+                "rust-toolchain", "docs/privacy/generated")  # scripts/ whole: its scripts load one another by name
 _CODE_SKIP = (".md", ".json", ".txt", ".log", ".tsv", ".jsonl", ".ssz", ".bin", ".gz", ".zst", ".tar")
 # Scripts run only when something names them (a step, a built source, or a script already counted): a Python test or a
 # shell script in the same trees that the job never runs cannot change what it does.
-SCRIPT_KINDS = (".sh", ".py")
+SCRIPT_KINDS = (".sh",)  # Python loads modules by name (importlib, sys.path): counted whole
 
 
 def _named_by_ci_yml_code(git_dir, wf_text: str, jobs: tuple, paths: list) -> list:
