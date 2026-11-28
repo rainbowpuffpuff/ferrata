@@ -9,3 +9,8 @@ sizes exit 1 1 s 10:46:03
 zone040 exit 0 11 s 10:46:14
 real exit 0 1 s 10:46:15
 ALL DONE 10:46:15
+libs exit 0 0 s 10:50:42
+sizes exit 1 7 s 10:50:49
+zone040 exit 0 9 s 10:50:58
+real exit 0 1 s 10:50:59
+ALL DONE 10:50:59

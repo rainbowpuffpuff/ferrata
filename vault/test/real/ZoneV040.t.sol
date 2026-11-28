@@ -96,6 +96,76 @@ contract ZoneV040Test is ZoneV040Fixture {
         vault.submitCandidate(c, seal); // control
     }
 
+    /// @notice The checkpoint journal's 17 words: the real seal verifies, at the verifier the vault pins, for the journal
+    ///         as proven and for no journal with one word changed.
+    function test_v040_everyCheckpointJournalWordIsBoundByTheRealSeal() public view {
+        assertEq(journal.length, 17 * 32, "17 words");
+        vault.verifier().verify(seal, imageId, sha256(journal)); // the control: no revert
+        for (uint256 w = 0; w < 17; w++) {
+            bytes memory x = bytes.concat(journal);
+            x[32 * w + 31] = x[32 * w + 31] ^ 0x01;
+            try vault.verifier().verify(seal, imageId, sha256(x)) {
+                revert(string.concat("checkpoint journal word ", vm.toString(w), " is not bound"));
+            } catch (bytes memory reason) {
+                // casting to 'bytes4' is safe because a custom error's first four bytes are its selector
+                // forge-lint: disable-next-line(unsafe-typecast)
+                assertEq(bytes4(reason), VerificationFailed.selector, "refused by the verifier's pairing check");
+            }
+        }
+    }
+
+    /// @notice Each checkpoint field changed alone: refused, by the verifier or by the vault's own check first.
+    function test_v040_everyCheckpointFieldChangedAloneIsRefused() public {
+        bytes4[14] memory want = [
+            VerificationFailed.selector, // 0 newState
+            VerificationFailed.selector, // 1 burnRoot
+            VerificationFailed.selector, // 2 burnCount
+            VerificationFailed.selector, // 3 importedLeafCount
+            VerificationFailed.selector, // 4 sunset
+            VerificationFailed.selector, // 5 tipId
+            VerificationFailed.selector, // 6 tipHash
+            VerificationFailed.selector, // 7 n above the floor
+            VerificationFailed.selector, // 8 t above the floor
+            FerrataVault.ParentNotFinal.selector, // 9 parentState
+            FerrataVault.WrongCommitteeFloor.selector, // 10 nMin
+            FerrataVault.KeySetBelowFloor.selector, // 11 t below the floor
+            FerrataVault.EchoNonceNotZero.selector, // 12 echoNonce under rule (B)
+            FerrataVault.WrongCommitteeFloor.selector // 13 tMin
+        ];
+        for (uint256 k = 0; k < want.length; k++) {
+            FerrataVault.Checkpoint memory x = _checkpoint();
+            if (k == 0) x.newState = keccak256(abi.encode(x.newState));
+            if (k == 1) x.burnRoot = keccak256(abi.encode(x.burnRoot));
+            if (k == 2) x.burnCount += 1;
+            if (k == 3) x.importedLeafCount += 1;
+            if (k == 4) x.sunset = !x.sunset;
+            if (k == 5) x.tipId += 1;
+            if (k == 6) x.tipHash = keccak256(abi.encode(x.tipHash));
+            if (k == 7) x.n += 1;
+            if (k == 8) x.t += 1;
+            if (k == 9) x.parentState = keccak256(abi.encode(x.parentState));
+            if (k == 10) x.nMin += 1;
+            if (k == 11) x.t = 1;
+            if (k == 12) x.echoNonce = bytes32(uint256(1));
+            if (k == 13) x.tMin += 1;
+            vm.expectRevert(want[k]);
+            vault.submitCandidate{gas: TAMPERED_CALL_GAS}(x, seal);
+        }
+        vault.submitCandidate(_checkpoint(), seal);
+        (,,,, uint48 submittedAt,,,) = vault.candidates(_checkpoint().newState);
+        assertEq(submittedAt, block.timestamp, "the unaltered checkpoint is taken");
+    }
+
+    /// @notice On another chain the real checkpoint is refused (the chain id is a journal word, read at call time).
+    function test_v040_onAnotherChainTheRealCheckpointIsRefused() public {
+        uint256 chain = block.chainid;
+        vm.chainId(chain + 1);
+        vm.expectRevert(VerificationFailed.selector);
+        vault.submitCandidate{gas: TAMPERED_CALL_GAS}(_checkpoint(), seal);
+        vm.chainId(chain);
+        vault.submitCandidate(_checkpoint(), seal);
+    }
+
     function test_v040_aFlippedByteInTheSealIsRefused() public {
         FerrataVault.Checkpoint memory c = _checkpoint();
         for (uint256 word = 0; word < 8; word++) {

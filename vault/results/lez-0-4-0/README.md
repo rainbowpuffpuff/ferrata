@@ -9,9 +9,14 @@ The vault's code is unchanged (FerrataVault v5, RISC Zero's Groth16 verifier 3.1
   unchanged. `vault/script/deploy_core.py` takes the pair and refuses either beside a release candidate's program.
   `python3 -I scripts/test_deploy_sepolia.py` on a local anvil: 8 of 8, the v0.4.0 template's `--dry` deployment
   reading `checkpointImageId` back among them, and both mixed pairs refused ([`deploytool.log`](deploytool.log)).
-- **A real v0.4.0 proof against RISC Zero's real verifier**: `forge test --match-path test/real/ZoneV040.t.sol`, 10 of
-  10 ([`zone040.log`](zone040.log)): the journal (3 of 4 keys over the zone, tip 24); candidate, the wait, final; every
-  journal word bound under the real seal; a flipped seal byte refused; vaults pinning rc3's or rc1's rule (B) program,
+- **A real v0.4.0 proof against RISC Zero's real verifier**: `forge test --match-path test/real/ZoneV040.t.sol`, 13 of
+  13 ([`zone040.log`](zone040.log)): the journal (3 of 4 keys over the zone, tip 24); candidate, the wait, final; all 17
+  journal words bound at the verifier the vault pins; every checkpoint field changed alone refused (by the verifier or
+  the vault's own check first); another chain refused; a flipped seal byte refused; vaults pinning rc3's or rc1's rule (B) program,
   other floors or three keys refuse it; a vault pinning v0.4.0's program refuses the rc3 zone's real proof. Gas
   (`test_gas_v040`): in the log. The whole `test/real/` directory still passes (its skips as documented in
   `vault/test/real/README.md`): [`real.log`](real.log).
+- **EIP-170** ([`sizes.log`](sizes.log), `forge build --sizes --skip test --skip script` into an output directory of its
+  own, as `scripts/release.sh` builds the release): FerrataVault 24,567 B runtime (margin 9 B), FerrataRegistry 14,666 B,
+  as before (the code did not change). forge exits 1 there on two test handlers it still compiles (`VaultHandler`,
+  `EntitlementHandler`, invariant-test contracts under `test/` that are never deployed).
