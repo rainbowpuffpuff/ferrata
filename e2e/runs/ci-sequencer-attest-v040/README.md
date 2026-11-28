@@ -1,13 +1,17 @@
 # sequencer-attest on LEZ v0.4.0: sequencer.yml's job sequencer-attest-v040, its commands run on a build box: every phase as designed, the private attestation included
 
-**Run:** 28 November 2026, 10:23–11:26 UTC, on a Modal build box (16 cores), not on GitHub Actions (nothing was pushed).
-The tree was `lez-040r-zone` at `be0ca9ee` (`996510e5`, which has the live driver of `lez-040-core` `ab7d51c4`: a
-private account's pending credit is received before its private transactions, and the wait for its inclusion counts
-from its submission). Nothing was sent to any public network: the sequencer was on 127.0.0.1; the Sepolia data was read
+**Run:** 28 November 2026, 10:23–11:26 UTC, on a Modal build box, not on GitHub Actions (nothing was pushed). The box's
+processes saw 2 CPUs (`records/environment.md`: gVisor), so the script took its floor of 4 build jobs and 4 prover
+threads, as on GitHub's 4-core runner. The tree was `lez-040r-zone` at `be0ca9ee` (`996510e5`, which has the live driver
+of `lez-040-core` `ab7d51c4`: a private account's pending credit is received before its private transactions, and the
+wait for its inclusion counts from its submission). `records/environment.md` says the driver was built "at HEAD
+(uncommitted paths: 37)": those paths were round 1's record of this directory, deleted before the run so that the run
+writes its own; no source file was changed. Nothing was sent to any public network: the sequencer was on 127.0.0.1; the Sepolia data was read
 from public endpoints when the run started.
 
-The job's `run:` steps in order, each with its timeout, as `.github/workflows/sequencer.yml` has them, with
-`FERRATA_CI_LEZ_TAG=v0.4.0` ([`ci/steps.txt`](ci/steps.txt), each step's output in `ci/`):
+The job's `run:` steps, each with its timeout, as `.github/workflows/sequencer.yml` has them, with
+`FERRATA_CI_LEZ_TAG=v0.4.0` ([`ci/steps.txt`](ci/steps.txt), each step's output in `ci/`). One order differs: the job runs
+the RISC Zero toolchains before the fetch; here the fetch ran first (neither reads what the other writes):
 
 | Step | Command | Exit | Time |
 |---|---|---|---|
@@ -16,7 +20,7 @@ The job's `run:` steps in order, each with its timeout, as `.github/workflows/se
 | Sepolia checkpoint (15 min) | `scripts/ci/sequencer-attest.sh e2e/runs/ci-sequencer-attest-v040 checkpoint` | 0 | 1 s |
 | Build (170 min) | `... build` | 0 | 1,637 s |
 | Sepolia finality update and the facts under its block (50 min) | `... data` | 0 | 2 s |
-| Run (150 min) | `... run` | 0 | 2,097 s |
+| Run (170 min; 150 when it ran) | `... run` | 0 | 2,097 s |
 | Check (5 min) | `... check` | **1**, then 0 | 0 s |
 | Job summary (always) | `... summary` | 0 | 0 s |
 
@@ -39,8 +43,9 @@ here) and verified by the sequencer (block 682: gas 420,882 + 237,974, fee 5,270
 proven ([`../zone-bridge-v040/`](../zone-bridge-v040/README.md) shows the same step on a zone of four).
 
 **On GitHub's 4-core runner** one such proof took 2,927 s (rc3's run 45333224944). `fresh-private` now proves twice on
-v0.4.0, so its phase cap is 8,400 s there (5,400 s on the release candidates; `FERRATA_LIVE_PHASE_SECONDS`), within the
-run step's 150 minutes. That estimate, not a GitHub run, is what this record says about the runner.
+v0.4.0, so its phase cap is 8,400 s there (5,400 s on the release candidates; `FERRATA_LIVE_PHASE_SECONDS`), and the run
+step's limit is 170 minutes (150 when this ran). Here, with the same 4 prover threads, the two proofs took 668.5 s and
+1,070 s; rc3's one took 1,222 s with 4 threads here and 2,927 s on GitHub. That estimate, not a GitHub run, is what this record says about the runner.
 
 ## The script's summary
 

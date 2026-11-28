@@ -1,11 +1,13 @@
 # ci-zone-v040: sequencer.yml's job `sequencer-zone-v040`, its commands run on a build box: every step passed
 
-**Run:** 28 November 2026, 10:24–11:20 UTC, on a Modal build box (16 cores), not on GitHub Actions (nothing was pushed).
+**Run:** 28 November 2026, 10:24–11:20 UTC, on a Modal build box (its processes saw 2 CPUs; the bundle's cargo ran
+with `ZONE_BUNDLE_JOBS=4`, as the job sets it), not on GitHub Actions (nothing was pushed).
 The tree was `lez-040r-zone` at `be0ca9ee` (`996510e5` with the attestor's v0.4.0 build added, which this job does not
 use). Nothing was sent to any public network: the sequencers and the node ran on 127.0.0.1.
 
-The job's `run:` steps, in order, each with the step's own timeout (`timeout-minutes`) and environment as
-`.github/workflows/sequencer.yml` has them; a failed step would have skipped the rest, as on GitHub:
+The job's `run:` steps, each with the step's own timeout (`timeout-minutes`) and environment as
+`.github/workflows/sequencer.yml` has them; a failed step would have skipped the rest, as on GitHub. One order differs:
+the job runs the RISC Zero toolchains before the fetch; here the fetch ran first (neither reads what the other writes):
 
 | Step (sequencer.yml) | Command | Exit | Time |
 |---|---|---|---|
@@ -19,10 +21,9 @@ The job's `run:` steps, in order, each with the step's own timeout (`timeout-min
 `RUNNER_TEMP` was a scratch directory beside the repository. Not run here, because the box already has what they
 install: the checkout, the disk clean-up, the apt packages, the Rust toolchains (1.93.0, 1.98.1) and the RISC Zero
 cache restore (`install-risc0.sh` checked and completed it). `GITHUB_TOKEN` was not set: LEZ's node resolver read
-GitHub's releases unauthenticated (one run, within the hourly limit). The box has 16 cores where GitHub's runner has 4:
-the bundle took 42 min here with `ZONE_BUNDLE_JOBS=4` (the step allows 150), and the private transfer's proof 133 s
-(on GitHub's runner class a private LEZ proof took 2,927 s, `scripts/ci/sequencer-attest.sh`'s header, run
-45333224944: within the step's 75 min).
+GitHub's releases unauthenticated (one run, within the hourly limit). The bundle took 42 min here with
+`ZONE_BUNDLE_JOBS=4` (the step allows 150), and the private transfer's proof 133 s (on GitHub's runner class a private
+LEZ proof took 2,927 s, `scripts/ci/sequencer-attest.sh`'s header, run 45333224944: within the step's 75 min).
 
 **What the steps show** (each figure from the run's own `facts.json`, which `check_zone_v040.py` checks):
 - [`standalone/`](standalone/): LEZ v0.4.0 `a255b42c` built from its own tree (sha256 of each binary in `facts.json`);
