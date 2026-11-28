@@ -9,6 +9,8 @@ This note records what the published code says about one question: can an Ethere
 - Logos Blockchain (Bedrock) at [`ee5e344`](https://github.com/logos-blockchain/logos-blockchain/tree/ee5e344) (HEAD on 2026-11-09). LEZ pins an older rev, `d480efc6`.
 - [lez-programs@6674d78](https://github.com/logos-blockchain/lez-programs/tree/6674d78), [spel@c6f73ce](https://github.com/logos-co/spel/tree/c6f73ce), [risc0 v3.0.5](https://github.com/risc0/risc0/tree/v3.0.5), [risc0-ethereum v3.0.1](https://github.com/risc0/risc0-ethereum/tree/v3.0.1) and `main`, and the Logos module repositories at the commits linked in §8.
 
+**LEZ v0.4.0 (27 November 2026) has no cross-zone messaging**: [logos-execution-zone#1147](https://github.com/logos-blockchain/logos-execution-zone/pull/1147) removed it, after [#1092](https://github.com/logos-blockchain/logos-execution-zone/pull/1092) had let any program send and receive cross-zone messages. v0.4.0 has no `cross_zone_*`, `ping_*`, `bridge_lock` or `wrapped_token` program and no dead-letter RPC, so the passages below on cross-zone messaging, `bridge_lock` and `wrapped_token` describe the release candidates (these sources are rc1's) only. What else v0.4.0 changes for Ferrata is in [`port-v0.4.0.md`](../port-v0.4.0.md).
+
 Line links point at the tag or commit above. For other repositories, the link goes to the repository, commit or issue, and the path and lines are given in text.
 
 **Labels.** Unlabelled statements describe what the tagged code does. **Planned** marks something that exists only as a comment, TODO, issue or roadmap entry. **[M]** is a measured or published number. **[E]** is an estimate, with its basis; it has not been measured. **[U]** or UNCONFIRMED means inferred but not tested, or not checked.
