@@ -320,6 +320,82 @@ class CheckpointRecord(unittest.TestCase):
         self.assertStatus("FAIL", "not at checkpoint/methods-rebate/")
 
 
+class CheckpointPins(unittest.TestCase):
+    """`lez040-checkpoint-pins` on a copy of its inputs, each copy with one pin or one fixture field altered."""
+
+    def setUp(self):
+        reg = M.PINS_CHECK
+        self.copy = SCRATCH / ("pins-" + self._testMethodName)
+        shutil.rmtree(self.copy, ignore_errors=True)
+        for rel in reg.inputs:
+            src = ROOT / rel
+            if src.is_dir():
+                shutil.copytree(src, self.copy / rel, ignore=shutil.ignore_patterns("target", ".scratch"))
+            elif src.is_file():
+                (self.copy / rel).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(src, self.copy / rel)
+
+    def tearDown(self):
+        shutil.rmtree(self.copy, ignore_errors=True)
+
+    def status(self):
+        return run_check(M.PINS_CHECK, Ctx(root=self.copy, git_dir=ROOT, cache=self.copy / ".scratch"))
+
+    def alter(self, rel: str, old: str, new: str, contains: str):
+        p = self.copy / rel
+        text = p.read_text()
+        self.assertIn(old, text, f"{rel}: the needle is gone")
+        p.write_text(text.replace(old, new, 1))
+        r = self.status()
+        self.assertEqual(r.status, "FAIL", "\n".join(r.lines))
+        self.assertTrue(any(contains in ln for ln in r.lines), f"no line names {contains!r}:\n" + "\n".join(r.lines))
+
+    B = "0x04a6ba29daefeb1472969677699cbfa6fb8cf937ea34e4632bdd293e75b36e7f"
+    A = "0xfb78cb9317aa041ca732dc5c5c56073d80539bcac1f193cd0bfe05cfd3bc8b53"
+    OTHER = "0x" + "11" * 32
+
+    def test_the_copy_passes(self):
+        r = self.status()
+        self.assertEqual(r.status, "PASS", "\n".join(r.lines))
+
+    def test_the_suites_constant_moved(self):
+        self.alter("vault/test/real/ZoneV040.t.sol", self.B, self.OTHER, "CHECKPOINT_B_LEZ040_IMAGE_ID")
+
+    def test_the_deploy_tools_pair_moved(self):
+        self.alter("vault/script/deploy_core.py", self.A, self.OTHER, "deploy_core.py: checkpoint_lez040")
+
+    def test_the_template_moved(self):
+        self.alter("vault/script/params/sepolia-v040.template.json", self.B, self.OTHER, "checkpointImageIdB")
+
+    def test_the_fixtures_image_moved(self):
+        self.alter("vault/test/real/fixtures/zone-v040-four-keys.json", f'"imageId": "{self.B}"',
+                   f'"imageId": "{self.OTHER}"', "imageId")
+
+    def test_a_fixture_field_moved(self):
+        p = self.copy / "vault/test/real/fixtures/zone-v040-four-keys.json"
+        d = json.loads(p.read_text())
+        d["tipId"] = d["tipId"] + 1
+        p.write_text(json.dumps(d))
+        r = self.status()
+        self.assertEqual(r.status, "FAIL")
+        self.assertTrue(any("tipId differs" in ln for ln in r.lines), r.lines)
+
+    def test_the_input_changed(self):
+        p = self.copy / "vault/test/real/inputs/zone-v040-four-keys-1/cp-lez040-b.input"
+        p.write_bytes(p.read_bytes() + b"\0")
+        r = self.status()
+        self.assertEqual(r.status, "FAIL")
+        self.assertTrue(any("cp-lez040-b.input: sha256" in ln for ln in r.lines), r.lines)
+
+    def test_the_seal_is_not_the_proofs(self):
+        p = self.copy / "checkpoint/results/lez-0-4-0/proof-four-keys/seal.hex"
+        t = p.read_text().strip()
+        p.write_text(t[:-1] + ("0" if t[-1] != "0" else "1") + "\n")
+        r = self.status()
+        self.assertEqual(r.status, "FAIL")
+        self.assertTrue(any("its seal is not" in ln for ln in r.lines), r.lines)
+
+
 class CompareRebuild(unittest.TestCase):
     """scripts/reproduce/compare_lez040_ids.py, which lez040-image-ids-rebuild's script ends with."""
 

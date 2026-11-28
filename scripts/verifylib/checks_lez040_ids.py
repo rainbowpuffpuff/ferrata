@@ -30,7 +30,7 @@ import re
 import subprocess
 from pathlib import Path
 
-from .core import CheckFailed, Skipped, check, command, fail_if
+from .core import Check, CheckFailed, Skipped, check, command, fail_if
 
 RECORDS = "docs/port-v0.4.0/image-ids"
 TAGS = "docs/port-v0.4.0/lez-tags.json"
@@ -316,3 +316,111 @@ command(id="lez040-image-ids-rebuild", family="hash", mode="offline", tier="test
              "a clean worktree beside the repository (scripts/verify-lez040-ids.sh)",
         against="the record's ids.tsv: image id and the R0BF binary's sha256 per guest",
         inputs=(RECORDS, "scripts/verify-lez040-ids.sh"))
+
+
+# ---- the v0.4.0 checkpoint programs where the vault and its tools pin them -----------------------------------------
+
+CP_FIXTURE = "vault/test/real/fixtures/zone-v040-four-keys.json"
+CP_FIXTURE_INPUT = "vault/test/real/inputs/zone-v040-four-keys-1"
+CP_PROOF = "checkpoint/results/lez-0-4-0/proof-four-keys"
+CP_SUITE = "vault/test/real/ZoneV040.t.sol"
+CP_DEPLOY_CORE = "vault/script/deploy_core.py"
+CP_TEMPLATE = "vault/script/params/sepolia-v040.template.json"
+# The fixture's fields that are the input's (its meta), word for word.
+CP_SHARED = ("journal", "journalSha256", "keys", "postingTimeframe", "configTipHash", "parentTipId", "parentTipHash",
+             "tipId", "tipHash", "lezConfigId", "parentState", "newState")
+
+
+def _checkpoint_record_ids(root: Path, problems: list) -> dict:
+    """name -> image id over every checkpoint record (build.json "workspace": "checkpoint"); a disagreement is a
+    problem."""
+    ids = {}
+    for bj in sorted((root / RECORDS).glob("*/build.json")):
+        if json.loads(bj.read_text()).get("workspace", "lez") != "checkpoint":
+            continue
+        for ln in (bj.parent / "ids.tsv").read_text().splitlines()[1:]:
+            c = ln.split("\t")
+            if len(c) != 7:
+                continue
+            if c[1] in ids and ids[c[1]] != c[2]:
+                problems.append(f"{bj.parent.name}: {c[1]} is {c[2]}, another checkpoint record says {ids[c[1]]}")
+            ids.setdefault(c[1], c[2])
+    return ids
+
+
+# Not registered in verify.py's catalogue (whose documents count its checks): `scripts/check-lez040-pins.py` runs it as
+# `PINS_CHECK` (at the end of this file), and so do its tamper tests.
+PINS = dict(id="lez040-checkpoint-pins", family="hash", mode="offline", needs=("python3",),
+       title="The v0.4.0 checkpoint programs' ids where the vault and its tools pin them; the real-proof fixture held "
+             "to its input",
+       what=f"{CP_SUITE}'s CHECKPOINT_B_LEZ040_IMAGE_ID, the fixture {CP_FIXTURE} (its imageId, journal and fields), "
+            f"{CP_DEPLOY_CORE}'s v0.4.0 pair, {CP_TEMPLATE}; the proof's records in {CP_PROOF}/",
+       against=f"the checkpoint records' ids.tsv ({RECORDS}/, held to the source by lez040-image-ids) and the build box's "
+               f"{OTHER_BUILD_CHECKPOINT}; the fixture input's meta ({CP_FIXTURE_INPUT}/cp-lez040-b.json, held to "
+               "checkpoint-core by its test) and the input's sha256",
+       inputs=(RECORDS, OTHER_BUILD_CHECKPOINT, CP_FIXTURE, CP_FIXTURE_INPUT, CP_PROOF, CP_SUITE, CP_DEPLOY_CORE,
+               CP_TEMPLATE))
+
+
+def lez040_checkpoint_pins(ctx):
+    root = ctx.root
+    problems, lines = [], []
+    ids = _checkpoint_record_ids(root, problems)
+    b, a = ids.get("checkpoint_b_lez040"), ids.get("checkpoint_lez040")
+    if not (b and a):
+        raise CheckFailed(f"no checkpoint record under {RECORDS}/ lists checkpoint_b_lez040 and checkpoint_lez040")
+    box = {}
+    for ln in (root / OTHER_BUILD_CHECKPOINT).read_text().splitlines()[1:]:
+        c = ln.split("\t")
+        if len(c) == 7 and c[0] == "checkpoint":
+            box[c[1]] = c[2]
+    for name in ("segment_lez040", "checkpoint_lez040", "checkpoint_b_lez040"):
+        if ids.get(name) != box.get(name):
+            problems.append(f"{OTHER_BUILD_CHECKPOINT}: {name} is {box.get(name)}, the record says {ids.get(name)}")
+    fx = json.loads((root / CP_FIXTURE).read_text())
+    if fx.get("imageId") != b:
+        problems.append(f"{CP_FIXTURE}: imageId {fx.get('imageId')} is not checkpoint_b_lez040's {b}")
+    suite = (root / CP_SUITE).read_text()
+    m = re.search(r"CHECKPOINT_B_LEZ040_IMAGE_ID\s*=\s*(0x[0-9a-fA-F]{64})", suite)
+    if not m or m.group(1).lower() != b:
+        problems.append(f"{CP_SUITE}: CHECKPOINT_B_LEZ040_IMAGE_ID is {m.group(1) if m else 'absent'}, not {b}")
+    dc = (root / CP_DEPLOY_CORE).read_text()
+    for name, want in (("checkpoint_b_lez040", b), ("checkpoint_lez040", a)):
+        m = re.search(rf'"{name}":\s*"(0x[0-9a-fA-F]{{64}})"', dc)
+        if not m or m.group(1).lower() != want:
+            problems.append(f"{CP_DEPLOY_CORE}: {name} is {m.group(1) if m else 'absent'}, not {want}")
+    t = json.loads((root / CP_TEMPLATE).read_text())
+    for key, want in (("checkpointImageIdB", b), ("checkpointImageIdA", a)):
+        if str(t.get(key, "")).lower() != want:
+            problems.append(f"{CP_TEMPLATE}: {key} is {t.get(key)}, not {want}")
+    meta = json.loads((root / CP_FIXTURE_INPUT / "cp-lez040-b.json").read_text())
+    for key in CP_SHARED:
+        if fx.get(key) != meta.get(key):
+            problems.append(f"{CP_FIXTURE}: {key} differs from the input's meta ({CP_FIXTURE_INPUT}/cp-lez040-b.json)")
+    journal = bytes.fromhex(str(fx.get("journal", "")).removeprefix("0x"))
+    if "0x" + hashlib.sha256(journal).hexdigest() != fx.get("journalSha256"):
+        problems.append(f"{CP_FIXTURE}: journalSha256 is not the sha256 of its journal")
+    data = (root / CP_FIXTURE_INPUT / "cp-lez040-b.input").read_bytes()
+    input_sha = hashlib.sha256(data).hexdigest()
+    prove = json.loads((root / CP_PROOF / "prove.json").read_text())
+    if "0x" + input_sha != meta.get("inputSha256") or input_sha != prove.get("input_sha256"):
+        problems.append(f"{CP_FIXTURE_INPUT}/cp-lez040-b.input: sha256 {input_sha} is not the meta's inputSha256 and "
+                        f"the proof's input_sha256 ({CP_PROOF}/prove.json)")
+    if prove.get("image_id") != b:
+        problems.append(f"{CP_PROOF}/prove.json: proven under {prove.get('image_id')}, not {b}")
+    g = json.loads((root / CP_PROOF / "groth16.json").read_text())
+    seal = (root / CP_PROOF / "seal.hex").read_text().strip()
+    if g.get("image_id") != b or "0x" + str(g.get("journal_sha256")) != fx.get("journalSha256"):
+        problems.append(f"{CP_PROOF}/groth16.json: its image id or journal digest is not the fixture's")
+    if seal != fx.get("seal"):
+        problems.append(f"{CP_FIXTURE}: its seal is not {CP_PROOF}/seal.hex")
+    fail_if(problems, "the v0.4.0 checkpoint programs' pins")
+    lines.append(f"checkpoint_b_lez040 {b[:18]}… and checkpoint_lez040 {a[:18]}… (the checkpoint records, the box's build) "
+                 f"are what {CP_SUITE}, the fixture, {CP_DEPLOY_CORE} and {CP_TEMPLATE} pin")
+    lines.append(f"the fixture's {len(CP_SHARED)} shared fields are its input's meta's; the input's sha256 is the meta's "
+                 "and the proof's; the seal and journal digest are the proof's")
+    return lines
+
+
+# The check as an object of verify's kind, outside its catalogue (see `PINS`).
+PINS_CHECK = Check(fn=lez040_checkpoint_pins, **PINS)

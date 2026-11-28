@@ -110,9 +110,14 @@ impl LeeTransaction {
 /// sequencer runs on every submitted transaction before it enters the mempool: a private transaction whose fee its
 /// proof pays (the private fee view; a declared public payer is screened as a public transaction) must carry a fee
 /// fallback, which pays the fee if the public part fails, unless that public part cannot fail
-/// ([`LeeTransaction::public_part_can_fail`]). `Err` is LEZ's `MissingFeeFallback` message. The rest of the screen
-/// (static limits, the public payer's authorization and balance) is the settlement's own checks here.
+/// ([`LeeTransaction::public_part_can_fail`]). `Err` is LEZ's `MissingFeeFallback` message (or the transaction's
+/// classification error). Only that branch is mirrored: upstream first runs `validate_static_tx` (so its first error can
+/// be another), and a public transaction, which never reaches this branch, is admitted here as it is (upstream also
+/// classifies system injections and sequencer-stake operations as exempt, which the harness's `classify` does not know).
 pub fn screen_private_fee_fallback(tx: &LeeTransaction) -> Result<(), String> {
+    if let LeeTransaction::Public(_) = tx {
+        return Ok(());
+    }
     let FeeTxView::Private { .. } = classify(tx)? else {
         return Ok(());
     };

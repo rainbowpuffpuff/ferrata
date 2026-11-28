@@ -1690,9 +1690,9 @@ async fn receive_native_credits(
             outcome.row.exit,
             outcome.row.note,
             if fake {
-                "; a fake receipt (--private fake) is taken only by a sequencer in LEZ's development mode (RISC0_DEV_MODE=1 \
-                 in the sequencer), and without the credit in its note the session's private transactions on v0.4.0 cannot \
-                 pay their fee"
+                "; if the sequencer does not run in LEZ's development mode (RISC0_DEV_MODE=1 in the sequencer), it refuses \
+                 this fake receipt (--private fake); without the credit in its note the session's private transactions on \
+                 v0.4.0 cannot pay their fee"
             } else {
                 ""
             }

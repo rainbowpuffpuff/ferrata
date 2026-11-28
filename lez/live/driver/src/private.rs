@@ -463,9 +463,9 @@ pub(crate) fn private_wallet(home: &Path, rpc: &str, client: TapClient) -> Resul
 /// Why a fake credit was not applied: the sequencer verifies receipts (it does unless it runs in LEZ's development mode).
 #[cfg(feature = "lez-040")]
 #[allow(dead_code)]
-pub(crate) const FAKE_CREDIT_REFUSED: &str = "; a fake receipt (RISC0_DEV_MODE=1 here) is taken only by a sequencer in LEZ's \
-     development mode (RISC0_DEV_MODE=1 in the sequencer: run.sh's FERRATA_LIVE_SEQUENCER_DEV_MODE=1), and without the \
-     credit in its note the session's private transactions on v0.4.0 cannot pay their fee";
+pub(crate) const FAKE_CREDIT_REFUSED: &str = "; if the sequencer does not run in LEZ's development mode (RISC0_DEV_MODE=1 \
+     in the sequencer: run.sh's FERRATA_LIVE_SEQUENCER_DEV_MODE=1), it refuses this fake receipt (RISC0_DEV_MODE=1 here); \
+     without the credit in its note the session's private transactions on v0.4.0 cannot pay their fee";
 
 #[cfg(feature = "lez-040")]
 #[allow(dead_code)]
