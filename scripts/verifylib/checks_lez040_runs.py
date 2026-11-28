@@ -1160,6 +1160,19 @@ def seq_attest_run(ctx):
     return _seq_attest_record(ctx, SEQ_ATTEST)
 
 
+@check(id="lez040-run-sequencer-attest-gate", family="record", mode="offline", rows=(), evidence=(), needs=("bash", "python3"),
+       title="sequencer.yml's job sequencer-attest-v040 run as written at the integrated tree: CI's check stage on its "
+             "record (the run that lets the job gate)",
+       what=f"{SEQ_ATTEST}-gate/: the same as lez040-run-sequencer-attest (CI's check stage with its clock at the run's "
+            "end, every phase's outcomes, the private attestation applied, the steps each exit 0, the guest ids the "
+            "documented v0.4.0 ones), on the zone piece's run at the core piece's run commit",
+       against="the record's records/, fresh/, guest-ids.tsv and ci/steps.txt; docs/image-ids.md",
+       inputs=(SEQ_ATTEST + "-gate", "scripts/ci/sequencer-attest.sh", "scripts/ci/sequencer-records.sh",
+               "docs/image-ids.md"))
+def seq_attest_gate_run(ctx):
+    return _seq_attest_record(ctx, SEQ_ATTEST + "-gate")
+
+
 # Rule (4) of the port: a v0.4.0 CI job runs without continue-on-error only when a run of it passed exactly as the
 # workflow runs it, on a tree whose files the job may read equal this tree's. GATE_JOBS: each job's workflow and the
 # display name its runs have (with the matrix shard).
