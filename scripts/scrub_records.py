@@ -11,7 +11,8 @@ Every text file under DIR (any name, any depth: logs/, net/, zone/ ...) has each
 A file is rewritten only if a rule changed it. Then every file is checked, text or not (an archive, .gz, .zst or
 .tar, .xz, .bz2 or .zip, by what it holds, a tar member's name, link target and owner too; a symbolic link by its
 target): none may contain a rule's FROM or DIR, a home directory (/home/<name> or /Users/<name>, with or without a
-slash after it, /root), a scratch or worktree folder of this project's agents (spike/tmp/, ferrata-wt-, .claude/), or, in text, a
+slash after it, /root), a process's own path (/proc/<number>, with or without a slash after it: a process id of the
+machine), a scratch or worktree folder of this project's agents (spike/tmp/, ferrata-wt-, .claude/), or, in text, a
 match of the regular expression in FERRATA_SCRUB_DENY if it is set (case-sensitive; names kept outside the
 repository, such as cloud workspace names). Any of them: the file, the line and which pattern are listed (not the
 text), exit 1.
@@ -24,6 +25,7 @@ import gzip
 import io
 import lzma
 import os
+import posixpath
 import re
 import subprocess
 import sys
@@ -31,10 +33,44 @@ import tarfile
 import tempfile
 import zipfile
 
+class ProcPath:
+    """A process's path, however spelt: each /proc/... token (a full stop or colon right after it, as in a sentence or
+    a traceback, is not part of it) is normalized lexically (`.`, `..`, repeated slashes) and names /proc/<number>, at
+    once or after a process's root link (/proc/self/root, /proc/thread-self/root, /proc/<n>/root) is read as /, to a
+    fixed point. Matches as a compiled pattern does (search, finditer), on the original bytes."""
+    token = re.compile(rb"(?<![\w.-])/proc/[^\s\"'`<>,;)\]}]*")
+    root = re.compile(r"^/proc/(?:self|thread-self|\d+)/root(?=/|$)")
+    pid = re.compile(r"^/proc/\d+(?:/|$)")
+
+    def names_a_process(self, path):
+        p = posixpath.normpath(path)
+        while True:
+            if self.pid.match(p):
+                return True
+            q = posixpath.normpath(self.root.sub("", p) or "/")
+            if q == p:
+                return False
+            p = q
+
+    def finditer(self, data):
+        for m in self.token.finditer(data):
+            t = m.group(0).decode("utf-8", "replace")
+            if len(t) > 1 and t[-1] in ".:" and t[-2].isalnum():
+                t = t[:-1]
+            if self.names_a_process(t):
+                yield m
+
+    def search(self, data):
+        return next(self.finditer(data), None)
+
+
 GENERIC = [  # (what, pattern, text only)
     # /home/<name> with or without a slash after it (HOME=/home/<name> is a path too); not inside a longer path segment.
     ("a home directory", re.compile(rb"(?<![\w.-])(?:/home|/Users)/[^/\s\"'`:;,)]+|(?<![\w.-])/root(?![\w.-])"), False),
     ("an agent folder", re.compile(rb"spike/tmp/|ferrata-wt-|\.claude/"), False),
+    # /proc/<pid> and /proc/<pid>/... (a browser's TMPDIR through /proc/PID/fd/N, say), however spelt (ProcPath);
+    # /proc/cpuinfo, /proc/self/, /proc/12ab and /proc/123/../cpuinfo name no process (reviews rounds 1 to 7).
+    ("a process's path", ProcPath(), False),
 ]
 
 

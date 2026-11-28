@@ -21,7 +21,8 @@ abstract contract ZoneBridgeRc3Fixture is RuleBMultiFixture {
     /// @dev docs/image-ids.md, RISC Zero 3.1: checkpoint_b_0_3_5_31, checkpoint_b_31 (the d480efc6 layout), release_31.
     bytes32 internal constant CHECKPOINT_B_0_3_5_IMAGE_ID =
         0x8917f58e76aa805dedc04fc5e2b70404f5078b66b271ec44aaa0c78d9f5eaf04;
-    bytes32 internal constant CHECKPOINT_B_IMAGE_ID = 0xdafa6ab9a26841681fd071b8e4cdfae514371f82902426dc9fb1e2c80d29cda0;
+    bytes32 internal constant CHECKPOINT_B_IMAGE_ID =
+        0xdafa6ab9a26841681fd071b8e4cdfae514371f82902426dc9fb1e2c80d29cda0;
     bytes32 internal constant RELEASE_IMAGE_ID = 0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd;
     /// @dev The selector of RISC Zero's Groth16 verifier 3.1.0 (a seal's first four bytes).
     bytes4 internal constant SELECTOR_31 = 0xe71e6620;
@@ -30,13 +31,19 @@ abstract contract ZoneBridgeRc3Fixture is RuleBMultiFixture {
     function _n() internal pure virtual returns (uint32);
     function _t() internal pure virtual returns (uint32);
 
+    /// @dev The rule (B) program the fixture's checkpoint was proven with: checkpoint_b_0_3_5 for the rc3 zones;
+    ///      ZoneBridgeV040.t.sol runs these tests on a LEZ v0.4.0 zone's seals (checkpoint_b_lez040).
+    function _checkpointImageId() internal pure virtual returns (bytes32) {
+        return CHECKPOINT_B_0_3_5_IMAGE_ID;
+    }
+
     function _releaseImageId() internal pure override returns (bytes32) {
         return RELEASE_IMAGE_ID;
     }
 
     function setUp() public {
         _load();
-        require(imageId == CHECKPOINT_B_0_3_5_IMAGE_ID, "the fixture's checkpoint image is not checkpoint_b_0_3_5_31");
+        require(imageId == _checkpointImageId(), "the fixture's checkpoint image is not the suite's rule (B) program");
         _deploy(FerrataVault.Mode.B, imageId, _state(keys), 4, 3);
         _registerAndDeposit();
     }

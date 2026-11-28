@@ -1,0 +1,3 @@
+# LEZ v0.4.0's host toolchain (its rust-toolchain.toml; lez/ pins the same): its Bedrock crates need it.
+[toolchain]
+channel = "1.98.1"

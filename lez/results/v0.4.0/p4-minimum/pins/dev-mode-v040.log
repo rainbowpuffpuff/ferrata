@@ -1,0 +1,335 @@
+v0.4.0
+warning: lee@0.1.0: Generated module at <scratch>
+warning: programs@0.1.0: Generated module at <scratch>
+   Compiling methods v0.1.0 (<scratch>)
+   Compiling harness v0.1.0 (<scratch>)
+warning: use of deprecated function `risc0_zkvm::is_dev_mode`: dev-mode can be enabled programatically, so this function is no longer authoritative. Use `ProverOpts::is_dev_mode` or `VerifierContext::is_dev_mode`
+  --> harness/src/bin/prove_vault_claim.rs:86:27
+   |
+86 |     let dev = risc0_zkvm::is_dev_mode();
+   |                           ^^^^^^^^^^^
+   |
+   = note: `#[warn(deprecated)]` on by default
+
+warning: use of deprecated function `risc0_zkvm::is_dev_mode`: dev-mode can be enabled programatically, so this function is no longer authoritative. Use `ProverOpts::is_dev_mode` or `VerifierContext::is_dev_mode`
+   --> harness/src/bin/prove_vault_claim.rs:244:24
+    |
+244 |         if risc0_zkvm::is_dev_mode() { "RISC0_DEV_MODE on: a fake receipt passes too" } else { "receipt verified" };
+    |                        ^^^^^^^^^^^
+
+warning: `harness` (bin "prove_vault_claim") generated 2 warnings
+    Finished `test` profile [optimized] target(s) in 14.03s
+     Running tests/costs_attestation.rs (target/debug/deps/costs_attestation-e10bb0e6a9bf3be0)
+
+running 9 tests
+
+Pinned: the proven path's per-update charge (dev mode)
+record: lez/results/v0.4.0-rc3/rc1-rerun/harness-tests-dev-mode.log,
+`an_update_verified_privately_applies_to_the_public_instance`
+on LEZ v0.4.0 the record is v0.4.0's: lez/results/v0.4.0/costs/README.md
+| pinned | value |
+|---|---:|
+| a finality update, proven: PRIVATE_VERIFY_GAS (flat) | 409,764 |
+| a finality update, proven: the public part's cycles | 77,831 |
+| a finality update, proven: execution gas | 487,595 |
+| a private transaction's storage gas (charged bytes) | 225,962 |
+| a handoff, proven: the public part's cycles | 42,096 |
+| a handoff, proven: execution gas | 451,860 |
+test an_update_verified_privately_costs_what_it_is_charged ... ok
+
+Pinned: an attestation beside accumulated records
+record: lez/results/v0.4.0-rc3/rc1-rerun/harness-tests-dev-mode.log,
+`every_kind_of_fact_is_attested_under_the_real_record`, the row
+`storage slot: a WETH balance, value >= 1`; the eight statement types: lez/results/stage4-attest.md
+on LEZ v0.4.0 the record is v0.4.0's: lez/results/v0.4.0/costs/README.md
+| pinned | value |
+|---|---:|
+| an attestation of a WETH balance slot: cycles | 275,992 |
+| an attestation of a WETH balance slot: execution gas | 275,992 |
+| an attestation of a WETH balance slot: storage gas | 7,380 |
+| the record it attests under: actor state (bytes) | 365 |
+| account: the WETH contract (nonce, balance, storage root, code hash): cycles | 168,872 |
+| storage slot: a WETH balance, value >= 1: cycles | 275,992 |
+| storage slot: an absent slot is zero: cycles | 270,705 |
+| account: an address without an account: cycles | 151,931 |
+| event log: an ERC-20 Transfer (receipt with 7 logs): cycles | 97,467 |
+| event log: a Transfer in the block's largest receipt (306 logs): cycles | 1,619,931 |
+| storage slot 16 blocks back: one EIP-2935 hop, then the slot: cycles | 499,404 |
+| four facts in one call (account, two slots, a log) and a relation: cycles | 454,259 |
+| the same attestation, a thousand more records held: cycles | 275,992 |
+| every statement type, a thousand more records held | the same cycles, execution and storage gas |
+| records the chain holds for the second attestation | 1,002 accounts, 365,730 bytes of record state |
+test an_attestation_costs_the_same_whatever_the_chain_holds ... ok
+
+Pinned: Init and Succeed beside accumulated accounts
+record: lez/results/perf-state-actions.md; Init also lez/results/v0.4.0-rc3/stage1-replay.md rows 1-3
+on LEZ v0.4.0 the record is v0.4.0's: lez/results/v0.4.0/costs/README.md
+| pinned | value |
+|---|---:|
+| Init (Init → JobOpen): handlers (cycles each) | Init 191,509 → JobOpen 21,426 |
+| Init (Init → JobOpen): execution gas | 212,935 |
+| Init (Init → JobOpen): storage gas | 1,972 |
+| Init: adoption 1/2: handlers (cycles each) | Adopt 3,398,707 |
+| Init: adoption 1/2: execution gas | 3,398,707 |
+| Init: adoption 1/2: storage gas | 25,022 |
+| Init: adoption 2/2 (Adopt → Apply → Record): handlers (cycles each) | Adopt 3,408,752 → Apply 58,850 → Record 18,998 |
+| Init: adoption 2/2 (Adopt → Apply → Record): execution gas | 3,486,600 |
+| Init: adoption 2/2 (Adopt → Apply → Record): storage gas | 25,152 |
+| Succeed (→ Spawn): handlers (cycles each) | Succeed 45,751 → Spawn 27,452 |
+| Succeed (→ Spawn): execution gas | 73,203 |
+| Succeed (→ Spawn): storage gas | 740 |
+| added for the second run of each | a thousand records and a thousand instances |
+test init_and_succeed_cost_the_same_whatever_the_chain_holds ... ok
+
+Pinned: an update verified in one call beside accumulated accounts (dev mode)
+record: lez/results/perf-state-actions.md; the public one also lez/results/v0.4.0-rc3/stage1-one-transaction.md
+on LEZ v0.4.0 the record is v0.4.0's: lez/results/v0.4.0/costs/README.md
+| pinned | value |
+|---|---:|
+| VerifyAll, public (→ ApplyVerified → Record): handlers (cycles each) | VerifyAll 9,051,295 → ApplyVerified 58,833 → Record 18,998 |
+| VerifyAll, public (→ ApplyVerified → Record): execution gas | 9,129,126 |
+| VerifyAll, public (→ ApplyVerified → Record): storage gas | 4,149 |
+| the proven path: the fee payer's membership path (levels) | 3 |
+| the same, a thousand more commitments | 10 |
+| VerifyAll, private (the proven path; public part ApplyVerified → Record): handlers (cycles each) | VerifyAll, private execution (executor) 9,051,295 → public part 77,831 |
+| VerifyAll, private (the proven path; public part ApplyVerified → Record): execution gas | 487,595 |
+| VerifyAll, private (the proven path; public part ApplyVerified → Record): storage gas | 225,962 |
+| added for the second run of each | a thousand records and a thousand instances; for the private one, a thousand commitments too |
+test an_update_verified_in_one_call_costs_the_same_whatever_the_chain_holds ... ok
+
+Pinned: the accumulator-leaf statement beside accumulated records
+record: lez/results/perf-state-actions.md; lez/results/stage5-vault-synthetic.md rows 1-5
+on LEZ v0.4.0 the record is v0.4.0's: lez/results/v0.4.0/costs/README.md
+| pinned | value |
+|---|---:|
+| vault slots 0 and 1, no leaf (synthetic state, Gloas record): cycles | 122,001 |
+| vault slots 0 and 1 and one deposit leaf: cycles | 187,696 |
+| vault slots 0 and 1 and two deposit leaves: cycles | 252,993 |
+| vault slots 0 and 1 and all eight deposit leaves: cycles | 645,756 |
+| the same with one leaf, under a record that holds the payload's fields (no header): cycles | 167,094 |
+| added for the second run | a thousand records of the synthetic instance |
+test the_leaf_statement_costs_the_same_whatever_the_chain_holds ... ok
+
+Pinned: the finality update and the next-committee handover (scenarios::finality_path())
+record: lez/results/v0.4.0-rc3/rc1-rerun/harness-tests-dev-mode.log,
+`a_finality_update_is_three_transactions`, and stage1-finality.md's post-state column
+on LEZ v0.4.0 the record is v0.4.0's: lez/results/v0.4.0/costs/README.md
+| pinned | value |
+|---|---:|
+| finality update: Open's cycles (step 1) | 2,171,702 |
+| finality update: JobOpen's cycles | 25,157 |
+| finality update: step 1's execution gas | 2,196,859 |
+| finality update: step 1's storage gas | 3,568 |
+| finality update: Miller's cycles (step 2, a smaller job state than an adopting one) | 3,308,028 |
+| finality update: Finish's cycles (step 3) | 3,647,703 |
+| finality update: Apply's cycles | 61,436 |
+| finality update: Record's cycles | 18,998 |
+| finality update: step 3's execution gas | 3,728,137 |
+| finality update: step 3's storage gas | 571 |
+| finality update: total execution gas | 9,233,024 |
+| finality update: total storage gas | 4,580 |
+| derived: §P.3's per-hour row, one an hour | 221,592,576 execution gas a day |
+| finality update: the pairing steps (Miller + Finish) | 6,955,731 |
+| the pairing share of its total execution gas | 75.3% of 9,233,024 — the share a native precompile could remove at most |
+| a finality job's account after JobOpen (bytes) | 1,022 |
+| a finality job's account after Miller (bytes) | 1,118 |
+| next-committee update: Open's cycles (step 1) | 2,185,189 |
+| next-committee update: step 1's execution gas | 2,212,603 |
+| next-committee update: step 1's storage gas | 3,648 |
+| next-committee update: total execution gas | 16,052,523 |
+| next-committee update: total storage gas | 54,639 |
+test the_finality_update_costs_what_the_hourly_row_assumes ... ok
+
+Pinned: the reference consumer's vault pattern beside accumulated accounts (dev mode)
+record: lez/results/perf-state-actions.md; the first public claim also
+lez/results/stage5-consumer-public.md row 1, the private claim stage5-consumer-private.md
+on LEZ v0.4.0 the record is v0.4.0's: lez/results/v0.4.0/costs/README.md
+| pinned | value |
+|---|---:|
+| ClaimDeposit, the destination's first credit: handlers (cycles each) | consumer ClaimDeposit 120,847 → Attest 332,758 → consumer (reply) 36,369 → consumer CreditHolder 18,066 |
+| ClaimDeposit, the destination's first credit: execution gas | 508,040 |
+| ClaimDeposit, the destination's first credit: storage gas | 9,182 |
+| ClaimDeposit, the holder credited before: handlers (cycles each) | consumer ClaimDeposit 120,847 → Attest 332,758 → consumer (reply) 36,369 → consumer CreditHolder 20,571 |
+| ClaimDeposit, the holder credited before: execution gas | 510,545 |
+| ClaimDeposit, the holder credited before: storage gas | 9,182 |
+| ClaimDepositPrivately, private (public part Read → Spend → CreditHolder): handlers (cycles each) | ClaimDepositPrivately, private (executor) 108,922 → the record's reply, private (executor) 1,392,673 → public part 51,280 |
+| ClaimDepositPrivately, private (public part Read → Spend → CreditHolder): execution gas | 461,044 |
+| ClaimDepositPrivately, private (public part Read → Spend → CreditHolder): storage gas | 226,243 |
+| added for the second run of each | a thousand records, spent claims and holders (and commitments, for the private claim); the holder credited 1,001 times |
+| a private-kind claim, holding 0 pools: the root call's cycles | 97,624 |
+| the same: the reply's cycles | 1,409,962 |
+| holding 100 pools: the root call's cycles | 193,596 |
+| the same: the reply's cycles | 1,520,513 |
+| derived: the claim's private transitions, per pool held (cycles) | 2,065 |
+test the_vault_pattern_costs_the_same_whatever_the_chain_holds ... ok
+
+Pinned: the five mainnet updates through LEZ (scenarios::replay(2))
+record: lez/results/v0.4.0-rc3/rc1-rerun/harness-tests-dev-mode.log, `mainnet_replay_through_lez`,
+and stage1-replay.md's post-state column
+on LEZ v0.4.0 the record is v0.4.0's: lez/results/v0.4.0/costs/README.md
+| pinned | value |
+|---|---:|
+| JobOpen's cycles (in step 1's transaction) | 27,414 |
+| Miller's cycles (step 2, the Miller loop) | 3,312,355 |
+| adopt 1/2's cycles (256 keys) | 3,410,975 |
+| adopt 2/2's cycles (256 keys) | 3,418,169 |
+| Finish's cycles (step 3, the final exponentiation) | 3,653,196 |
+| update_0: Open's cycles (step 1) | 2,129,881 |
+| update_0: Open's message bytes | 2,391 |
+| update_0: step 1's execution gas | 2,157,295 |
+| update_0: step 1's storage gas | 2,896 |
+| update_0: Apply's cycles | 45,225 |
+| update_0: step 3's execution gas | 3,698,421 |
+| update_0: step 3's storage gas | 506 |
+| update_0: the update's total execution gas | 15,997,215 |
+| update_0: the update's total storage gas | 53,887 |
+| update_1: Open's cycles (step 1) | 2,186,719 |
+| update_1: Open's message bytes | 3,143 |
+| update_1: step 1's execution gas | 2,214,133 |
+| update_1: step 1's storage gas | 3,648 |
+| update_1: Apply's cycles | 65,441 |
+| update_1: Record's cycles | 18,998 |
+| update_1: step 3's execution gas | 3,737,635 |
+| update_1: step 3's storage gas | 571 |
+| update_1: the update's total execution gas | 16,093,267 |
+| update_1: the update's total storage gas | 54,704 |
+| update_2: Open's cycles (step 1) | 2,186,481 |
+| update_2: Open's message bytes | 3,153 |
+| update_2: step 1's execution gas | 2,213,895 |
+| update_2: step 1's storage gas | 3,658 |
+| update_2: Apply's cycles | 65,441 |
+| update_2: Record's cycles | 18,998 |
+| update_2: step 3's execution gas | 3,737,635 |
+| update_2: step 3's storage gas | 571 |
+| update_2: the update's total execution gas | 16,093,029 |
+| update_2: the update's total storage gas | 54,714 |
+| update_3: Open's cycles (step 1) | 2,131,994 |
+| update_3: Open's message bytes | 2,390 |
+| update_3: step 1's execution gas | 2,159,408 |
+| update_3: step 1's storage gas | 2,895 |
+| update_3: Apply's cycles | 65,441 |
+| update_3: Record's cycles | 18,998 |
+| update_3: step 3's execution gas | 3,737,635 |
+| update_3: step 3's storage gas | 571 |
+| update_3: the update's total execution gas | 16,038,542 |
+| update_3: the update's total storage gas | 53,951 |
+| update_4: Open's cycles (step 1) | 2,159,707 |
+| update_4: Open's message bytes | 2,759 |
+| update_4: step 1's execution gas | 2,187,121 |
+| update_4: step 1's storage gas | 3,264 |
+| update_4: Apply's cycles | 65,441 |
+| update_4: Record's cycles | 18,998 |
+| update_4: step 3's execution gas | 3,737,635 |
+| update_4: step 3's storage gas | 571 |
+| update_4: the update's total execution gas | 16,066,255 |
+| update_4: the update's total storage gas | 54,320 |
+| an adopting update's pairing steps (Miller + Finish) | 6,965,551 |
+| the pairing share of its total execution gas | 43.3% of 16,093,267 |
+| the record of slot 15556608: actor state (bytes) | 365 |
+| the record of slot 15564800: actor state (bytes) | 365 |
+| the record of slot 15572992: actor state (bytes) | 365 |
+| the record of slot 15581184: actor state (bytes) | 365 |
+| the record of slot 15589599: actor state (bytes) | 365 |
+| the record's HeaderRecord encoding (bytes, every record) | 289 |
+| the job account after JobOpen (bytes) | 1,281 |
+| the job account after Miller (bytes) | 1,377 |
+| the job account after adopt 1/2 (bytes) | 1,409 |
+| the job account after adopt 2/2, its largest (bytes) | 1,441 |
+| the instance's state as Init leaves it (bytes) | 505 |
+| the instance's state with a next committee (bytes, every update's Apply) | 585 |
+| the instance's state as the replay leaves it (bytes) | 585 |
+| derived at §P.7's cadence (9,081 records a year) | 3,314,565 bytes of record state a year, 16,572,825 over five years |
+test the_per_period_updates_cost_what_the_record_shows_and_do_not_grow ... ok
+
+Pinned: the reference consumer beside accumulated accounts
+record: lez/results/perf-state-actions.md; the first read: lez/results/v0.4.0-rc3/shell-costs.md row 1;
+the first call and the first claim also
+lez/results/stage4-attest-consumer.md rows 1 and 3
+on LEZ v0.4.0 the record is v0.4.0's: lez/results/v0.4.0/costs/README.md
+| pinned | value |
+|---|---:|
+| ReadRecord (→ Read → reply), empty reader: handlers (cycles each) | consumer ReadRecord 12,378 → Read 11,973 → consumer (reply) 15,853 |
+| ReadRecord (→ Read → reply), empty reader: execution gas | 40,204 |
+| ReadRecord (→ Read → reply), empty reader: storage gas | 647 |
+| ReadRecord, reader holding the record read before: handlers (cycles each) | consumer ReadRecord 16,527 → Read 11,973 → consumer (reply) 17,097 |
+| ReadRecord, reader holding the record read before: execution gas | 45,597 |
+| ReadRecord, reader holding the record read before: storage gas | 647 |
+| ReadPadded, 1,024 bytes of padding: handlers (cycles each) | consumer ReadPadded 26,094 → ReadPadded 18,103 → consumer (reply) 16,925 |
+| ReadPadded, 1,024 bytes of padding: execution gas | 61,122 |
+| ReadPadded, 1,024 bytes of padding: storage gas | 1,671 |
+| CallAttest, empty reader: handlers (cycles each) | consumer CallAttest 82,338 → Attest 279,477 → consumer (reply) 20,555 |
+| CallAttest, empty reader: execution gas | 382,370 |
+| CallAttest, empty reader: storage gas | 7,550 |
+| CallAttest, reader holding the previous reply: handlers (cycles each) | consumer CallAttest 93,259 → Attest 279,477 → consumer (reply) 22,927 |
+| CallAttest, reader holding the previous reply: execution gas | 395,663 |
+| CallAttest, reader holding the previous reply: storage gas | 7,550 |
+| Claim, the sender's first credit: handlers (cycles each) | consumer Claim 38,082 → Attest 100,460 → consumer (reply) 32,387 → consumer Credit 17,856 |
+| Claim, the sender's first credit: execution gas | 188,785 |
+| Claim, the sender's first credit: storage gas | 2,812 |
+| Claim, the sender credited before: handlers (cycles each) | consumer Claim 38,082 → Attest 100,460 → consumer (reply) 32,387 → consumer Credit 20,089 |
+| Claim, the sender credited before: execution gas | 191,018 |
+| Claim, the sender credited before: storage gas | 2,812 |
+| AttestPrivately, private (public part Read): handlers (cycles each) | AttestPrivately, private (executor) 38,835 → the record's reply, private (executor) 347,078 → public part 11,973 |
+| AttestPrivately, private (public part Read): execution gas | 421,737 |
+| AttestPrivately, private (public part Read): storage gas | 226,042 |
+| added for the second run of each | a thousand records, spent claims, balances and readers (and commitments, for the private read); the sender credited 1,001 times |
+test the_reference_consumer_costs_the_same_whatever_the_chain_holds ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 33.23s
+
+     Running tests/device_workload.rs (target/debug/deps/device_workload-bf3fa9828d859d7e)
+
+running 3 tests
+# private attestation — the record: lez/results/v0.4.0/costs/README.md, dev mode
+| session | user cycles | segments | cycles with padding | the record |
+|---|---:|---:|---:|---|
+| the consumer's private transition 1 (this tree) | 38,835 | 1 | 131,072 | the record: 41,468 / 1 / 131,072 (lez/results/v0.4.0/p4-minimum/README.md, real proofs at 8 CPUs) |
+| the consumer's private transition 2 (this tree) | 347,078 | 1 | 524,288 | the record: 347,078 / 1 / 524,288 (lez/results/v0.4.0/p4-minimum/README.md, real proofs at 8 CPUs) |
+| LEZ's circuit, bare (no real proof of this shape on this build: not measured) | - | - | - | |
+| the whole proof, bare (no real proof of this shape on this build: not measured) | - | - | - | |
+the private attestation (bare): transaction 226,042 bytes, the record's 223,047-byte receipt inside — the record: 226,042 bytes (lez/results/v0.4.0/costs/README.md, dev mode)
+the private attestation (bare): 1 private actions of 1,485 bytes, 297-byte ciphertexts over 1,092-byte epks, 0 recovery note(s) of 0 bytes, the fee's 400-byte fallback note — the record's row (lez/results/v0.4.0/costs/README.md, dev mode)
+| LEZ's circuit, padded (the record only: dev mode cannot measure it) | 1,815,728-1,816,785 | 3 | 2,228,224 | (lez/results/v0.4.0/p4-minimum/README.md) |
+| the whole proof, padded (the record only: dev mode cannot measure it) | 2,204,274-2,205,331 | 5 | 2,883,584 | (lez/results/v0.4.0/p4-minimum/README.md) |
+the private attestation (wallet): transaction 238,086 bytes, the record's 223,047-byte receipt inside — the record: 238,086 bytes (lez/results/v0.4.0/p4-minimum/README.md, real proofs at 8 CPUs)
+the private attestation (wallet): 7 private actions of 1,704 bytes, 516-byte ciphertexts over 1,092-byte epks, 1 recovery note(s) of 1,258 bytes, the fee's 775-byte fallback note — the record's row (lez/results/v0.4.0/costs/README.md, dev mode)
+test the_private_attestation_proves_the_work_the_record_measured ... ok
+# private claim (bare) — the record: lez/results/v0.4.0/costs/README.md, dev mode
+| session | user cycles | segments | cycles with padding | the record |
+|---|---:|---:|---:|---|
+| the bridge program's private transition 1 (this tree) | 43,857 | 1 | 131,072 | the record: 46,753 / 1 / 131,072 (lez/results/v0.4.0/p4-minimum/README.md, real proofs at 8 CPUs) |
+| the bridge program's private transition 2 (this tree) | 110,602 | 1 | 262,144 | the record: 110,602 / 1 / 262,144 (lez/results/v0.4.0/p4-minimum/README.md, real proofs at 8 CPUs) |
+| LEZ's circuit, bare (no real proof of this shape on this build: not measured) | - | - | - | |
+| the whole proof, bare (no real proof of this shape on this build: not measured) | - | - | - | |
+the private claim (bare): transaction 226,358 bytes, the record's 223,047-byte receipt inside — the record: 226,358 bytes (lez/results/v0.4.0/costs/README.md, dev mode)
+# private burn (bare) — the record: lez/results/v0.4.0/costs/README.md, dev mode
+| session | user cycles | segments | cycles with padding | the record |
+|---|---:|---:|---:|---|
+| the bridge program's private transition (this tree) | 26,691 | 1 | 131,072 | the record: 29,604 / 1 / 131,072 (lez/results/v0.4.0/p4-minimum/README.md, real proofs at 8 CPUs) |
+| LEZ's circuit, bare (no real proof of this shape on this build: not measured) | - | - | - | |
+| the whole proof, bare (no real proof of this shape on this build: not measured) | - | - | - | |
+the private claim (bare): transaction 226,358 bytes, the record's 223,047-byte receipt inside — the record: 226,358 bytes (lez/results/v0.4.0/costs/README.md, dev mode)
+the private burn (bare): transaction 225,841 bytes, the record's 223,047-byte receipt inside — the record: 225,841 bytes (lez/results/v0.4.0/costs/README.md, dev mode)
+# private claim (wallet) — the record: lez/results/v0.4.0/costs/README.md, dev mode
+| session | user cycles | segments | cycles with padding | the record |
+|---|---:|---:|---:|---|
+| the bridge program's private transition 1 (this tree) | 43,857 | 1 | 131,072 | the record: 46,753 / 1 / 131,072 (lez/results/v0.4.0/p4-minimum/README.md, real proofs at 8 CPUs) |
+| the bridge program's private transition 2 (this tree) | 110,602 | 1 | 262,144 | the record: 110,602 / 1 / 262,144 (lez/results/v0.4.0/p4-minimum/README.md, real proofs at 8 CPUs) |
+| LEZ's circuit, padded (the record only: dev mode cannot measure it) | 1,809,006-1,810,249 | 3 | 2,228,224 | (lez/results/v0.4.0/p4-minimum/README.md) |
+| the whole proof, padded (the record only: dev mode cannot measure it) | 1,966,361-1,967,604 | 5 | 2,621,440 | (lez/results/v0.4.0/p4-minimum/README.md) |
+the private claim (wallet): transaction 238,448 bytes, the record's 223,047-byte receipt inside — the record: 238,448 bytes (lez/results/v0.4.0/p4-minimum/README.md, real proofs at 8 CPUs)
+the private claim (wallet): 7 private actions of 1,704 bytes, 516-byte ciphertexts over 1,092-byte epks, 1 recovery note(s) of 1,258 bytes, the fee's 775-byte fallback note — the record's row (lez/results/v0.4.0/costs/README.md, dev mode)
+test the_private_claim_proves_the_work_the_record_measured ... ok
+the private claim (wallet): transaction 238,448 bytes, the record's 223,047-byte receipt inside — the record: 238,448 bytes (lez/results/v0.4.0/p4-minimum/README.md, real proofs at 8 CPUs)
+# private burn (wallet) — the record: lez/results/v0.4.0/costs/README.md, dev mode
+| session | user cycles | segments | cycles with padding | the record |
+|---|---:|---:|---:|---|
+| the bridge program's private transition (this tree) | 26,691 | 1 | 131,072 | the record: 29,604 / 1 / 131,072 (lez/results/v0.4.0/p4-minimum/README.md, real proofs at 8 CPUs) |
+| LEZ's circuit, padded (the record only: dev mode cannot measure it) | 1,733,606-1,734,063 | 2 | 2,097,152 | (lez/results/v0.4.0/p4-minimum/README.md) |
+| the whole proof, padded (the record only: dev mode cannot measure it) | 1,763,210-1,763,667 | 3 | 2,228,224 | (lez/results/v0.4.0/p4-minimum/README.md) |
+the private burn (wallet): transaction 237,889 bytes, the record's 223,047-byte receipt inside — the record: 237,889 bytes (lez/results/v0.4.0/p4-minimum/README.md, real proofs at 8 CPUs)
+the private burn (wallet): 7 private actions of 1,704 bytes, 516-byte ciphertexts over 1,092-byte epks, 1 recovery note(s) of 1,258 bytes, the fee's 775-byte fallback note — the record's row (lez/results/v0.4.0/costs/README.md, dev mode)
+test the_private_burn_proves_the_work_the_record_measured ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 25.92s
+

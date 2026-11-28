@@ -279,6 +279,24 @@ compares at another path than the record's: all 15 rebuilt there with the same i
 | their reference reader (`lez/guests/statements-reader`): `ferrata_statements_reader_040` | `0x5086019aba6ce2849ad50d53e47445a934b61fbbff4b8f2dcfc914587a552be2` | `d90084a6400765e2bd3fb0fa3afd5456356aea732ee42691c88d4e8d8671b780` | 330,900 | `3c83f41a9d03aeb1b0a88cf666d8a34db54d02cc8d43e88f725291fd15ab23c2` |
 | the scripted test guest (`lez/guests/scripted`): `scripted_040` | `0x0a37d9ba1f59c9abb457f3fd62d6b7bd7e15ccb327d24f847d8cd61f51ce329c` | `acf5aad4ea41d112a8025dcdbe4ddfd5aabc00e3b98141c2e843e5de935c35e1` | 284,236 | `9c986e6e5fd62bc8957d9a309437a41a86136447b2dc2537c0b8420c9f6c0451` |
 
+### The checkpoint guests for LEZ v0.4.0 zones (not deployed; no vault pins them)
+
+The release leg's guests for a zone running LEZ v0.4.0: the three guests of `checkpoint/guests-lez-0-4-0/`, built by
+`checkpoint/methods-segment-lez-0-4-0` and `checkpoint/methods-lez-0-4-0` with checkpoint-core's feature `lez-0-4-0`
+(LEZ v0.4.0's block layout), RISC Zero 3.1.0, guest Rust 1.88.0; the two checkpoint guests verify segment receipts
+under `segment_lez040`'s id. Built on the build box at the core piece's `d0b7b97c`
+([`checkpoint/results/lez-0-4-0/`](../checkpoint/results/lez-0-4-0/README.md)) and on the laptop, then rebuilt at a
+second path ([`port-v0.4.0/image-ids/laptop-checkpoint-1337812b/`](port-v0.4.0/image-ids/laptop-checkpoint-1337812b/)):
+the same ids and binaries, 3 of 3, held to the source by `python3 -I scripts/verify.py lez040-image-ids`. A vault for a
+v0.4.0 zone would pin `checkpoint_b_lez040` (rule (B)) with the unchanged `release_31`; the same box build gave the nine
+`_31` rows above unchanged.
+
+| Program | Image id | sha256 of the binary | Bytes | sha256 of the user ELF |
+|---|---|---|---:|---|
+| segment, LEZ v0.4.0 (`checkpoint/guests-lez-0-4-0/segment`): `segment_lez040` | `0xaced869adae255d5595f0f6c4ae20fdb30d2aa9a69a9ca3250bba0df3aa9557d` | `61a643aebfd89f05ec0cb63ed5921439a3567fedd4da36bcb49e3d5dea4e3816` | 272,744 | `327db2126dfba4fc61915463f075e04e20e44cf0a21e65b00330c0086f578cf5` |
+| checkpoint, rule (A), LEZ v0.4.0 (`checkpoint/guests-lez-0-4-0/checkpoint`): `checkpoint_lez040` | `0xfb78cb9317aa041ca732dc5c5c56073d80539bcac1f193cd0bfe05cfd3bc8b53` | `84f9f45da8e43a1edb3b373141c1123f4463604a63039238f98726b281da99ba` | 449,628 | `1f22b50046ec9d82ac06ee31431abc289bda3c6a2277f2e41fe121d268892234` |
+| checkpoint, rule (B), LEZ v0.4.0 (`checkpoint/guests-lez-0-4-0/checkpoint-b`): `checkpoint_b_lez040` | `0x04a6ba29daefeb1472969677699cbfa6fb8cf937ea34e4632bdd293e75b36e7f` | `c6ce9c21ff3175dc5a90e17c207c58fa1de5599c6d65eee10b80da386e8dea9c` | 451,072 | `2de46d0676d8bb4741aea380aac08428aeaccf0104be101e6c435fcdaf3c7799` |
+
 ## Superseded: the ids the November vaults and the recorded runs pin
 
 Rows this tree no longer builds, kept under their names because deployments and records pin them: the Ethereum-side

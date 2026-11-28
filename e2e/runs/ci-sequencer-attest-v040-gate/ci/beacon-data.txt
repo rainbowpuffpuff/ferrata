@@ -1,0 +1,4 @@
+fresh/attest/finality_update.ssz
+fresh/checkpoint/bootstrap.ssz
+fresh/checkpoint/finality_update.ssz
+fresh/checkpoint/update_1425.ssz

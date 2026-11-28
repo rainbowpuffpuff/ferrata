@@ -1,0 +1,35 @@
+[crown-b] crown devnet: vault 0x22b2d2794e4ef8edd22472474e872dc3d1b8c281, configId 0x43110d9de3c12d3a80c156f3dbe0855f68ab499fce6e26106ceb354e028c647e, instance 0x89418ef7feae119a6c73df24d221ece147547dfef0ce16809a35a59ecb469080
+[crown-b] stage 1 finality update (block 287) Open (step 1)          applied        gas   1993516 block  134 + 25.3s a408cee348447b3df62ca6666e2394be44a73bfc91f0dcbb974f96fc6480048a
+[crown-b] stage 1 finality update (block 287) Miller (step 2)        applied        gas   3305354 block  136 + 19.9s d6950023f2d7203c8c8a3d03169542f47d7cb872cf70f09de634f9eb0bf302ed
+[crown-b] stage 1 finality update (block 287) Finish (step 3)        applied        gas   3726768 block  138 + 19.8s 32b1cb5e765979072d8ee7323acb64023d697de69d07be8e75a455a5f6084888
+[crown-b] bridge Init (pairing: configId in the vault's slot 2)      applied        gas    226833 block  140 + 27.6s 2d632d6ac5f86d2ef2378c128bb8463387c3d0e01926a373a2f673ff199a5c01
+[crown-b] ETH schedule 0 announced and effective at 1795881033
+[crown-b] bridge Register ETH (registry entry, schedules 0 and 1, leaf count) applied        gas    460459 block  142 + 19.6s 02164348d87dbfec4f55569c744bb175648d9ac4a128620e65a77e9c5cd5787d
+[crown-b] token(cid, ETH): 1 schedule(s), known until leaf 1
+[crown-b] bridge ImportRoot n=1 (stage 1, block 287)                 applied        gas    301482 block  144 + 19.4s cacd1eee328814b656d57bfcfc60ae69aa4c47bcd2d10e0ea6b57f497ea58d45
+[crown-b] bridge Claim: deposit 0 (public) under root(cid, 1)        applied        gas    266455 block  146 + 20.0s 99b137ef36f2f1edf8b4f577d14666d34a786b78b49b23a818d0bf2f2bee50a6
+[crown-b] public test account 0's holding: Some(Holder(HolderState { holdings: [Holding { config_id: [67, 17, 13, 157, 227, 193, 45, 58, 128, 193, 86, 243, 219, 224, 133, 95, 104, 171, 73, 159, 206, 110, 38, 16, 108, 235, 53, 78, 2, 140, 100, 126], token: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], amount: 1000000000000000 }], pending: None }))
+[crown-b] stage 2 finality update (block 383) Open (step 1)          applied        gas   1993414 block  148 + 19.1s 6db5a38fd740928aff94d462728b610cc22a8cc1fea7cfd55533c26e05134b45
+[crown-b] stage 2 finality update (block 383) Miller (step 2)        applied        gas   3305354 block  150 + 19.7s 68aec0a9687b7762197d0e8a41feb1aa5d43394ac94e6992dd6c28f893173d8a
+[crown-b] stage 2 finality update (block 383) Finish (step 3)        applied        gas   3723709 block  152 + 19.8s 2bb7c294c47a1c5f5783e607a894ab43c6c9459fc343f139cc9926d8c74f02ca
+[crown-b] bridge ImportFees: ETH schedule 1 absent at n=2            applied        gas    314980 block  154 + 19.5s ac89fdf1470eb2bed08178927799d41e734e193a925e9442254f3142409c0cf2
+[crown-b] token(cid, ETH): 1 schedule(s), known until leaf 2
+[crown-b] bridge ImportRoot n=2 (stage 2, block 383)                 applied        gas    301482 block  156 + 19.5s f61f06144df61a7a816b315b6f859a5e82bb1ef015572eafb5388b29152993b7
+[crown-b] private wallet at block 157: account 44KVvzvh2ephQU9aR5snboGUXKgS1FnPYh1W4KZKwmhm
+Latest block is 157
+[crown-b] receive a pending credit of 10000000000000 into private test account 0 (#0): executed, proven and sent in 118.3 s
+[crown-b] receive a pending credit of 10000000000000 into private test account 0 (#0) applied        gas    409764 block  170 + 25.0s 2a3748c0275a3b1185a857cf14734ad4da3a255b16f00b77ba32b3aa1b34e6e2
+Syncing to block 170. Blocks to sync: 13
+Synced to block 170 in 12.188049ms
+Latest block is 171
+Syncing to block 171. Blocks to sync: 1
+Synced to block 171 in 980.03µs
+[crown-b] bridge ClaimPrivately: deposit 1 at LEZ's private test account 0 (real proof): executed, proven and sent in 175.8 s (238416 bytes)
+[crown-b] bridge ClaimPrivately: deposit 1 at LEZ's private test account 0 (real proof) applied        gas    561333 block  189 + 21.0s 97fe6a98c57998bda50e6963bf20d5b02f28f47cb223c4663c55a151f8b32c0c
+[crown-b] bridge Burn (public): 0.001 ETH of public test account 0, note 0 applied        gas    161006 block  191 + 19.4s 72e1ea245e548b41d13a1ef730090937d66a68b4a538bbc4496266743e23bc3d
+Syncing to block 191. Blocks to sync: 20
+Synced to block 191 in 21.360269ms
+[crown-b] private test account 0 after the claim (wallet's view at block 191): Some(HolderState { holdings: [Holding { config_id: [67, 17, 13, 157, 227, 193, 45, 58, 128, 193, 86, 243, 219, 224, 133, 95, 104, 171, 73, 159, 206, 110, 38, 16, 108, 235, 53, 78, 2, 140, 100, 126], token: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], amount: 1000000000000000 }], pending: None })
+[crown-b] bridge Burn (private): 0.001 ETH of private test account 0, note 1 (real proof): executed, proven and sent in 215.4 s (237954 bytes)
+[crown-b] bridge Burn (private): 0.001 ETH of private test account 0, note 1 (real proof) applied        gas    514852 block  214 + 24.7s 2174e4433449b42aa06fe5a6a6091fcb988fa829b1a0d0ed41b167cf2f426db9
+[crown-b] blocks 74..=214 (T1 0x758f0338bb996348db397347593050e8d311f34c20764ac57f16e3fe114314ea); 2 burn note(s) written to work/burn-notes.json

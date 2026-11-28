@@ -1,0 +1,94 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.84s
+     Running unittests src/lib.rs (<scratch>/target-calls040/debug/deps/ferrata_bridge_calls-90073a46f225508e)
+running 78 tests
+test admin::tests::freeze_actions_need_the_freeze_authority_and_a_flag ... ok
+test evm::tests::decimal_and_arrays_decode ... ok
+test admin::tests::register_token_is_encoded_as_the_vault_declares_it ... ok
+test evm::tests::a_deposit_log_decodes ... ok
+test evm::tests::a_dynamic_tuple_is_encoded_with_offsets ... ok
+test evm::tests::quantities_without_leading_zeros_parse ... ok
+test evm::tests::eip55_checksums ... ok
+test admin::tests::pause_and_sunset_are_rooted_at_the_roles_own_actor ... ok
+test admin::tests::lez_role_messages_are_rooted_at_the_roles_own_actor ... ok
+test evm::tests::selectors_are_the_known_ones ... ok
+test lez::tests::a_config_copy_sits_beside_the_config_and_never_nests ... ok
+test lez::tests::accounts_map_to_lez_core_kinds ... ok
+test lez::tests::an_empty_lez_core_reply_is_no_answer_never_equal ... ok
+test lez::tests::bytes_are_the_sdk_canonical_form ... ok
+test lez::tests::every_tokens_lez_states_are_read_again_through_lez_core ... ok
+test lez::tests::natively_lez_core_is_not_reachable ... ok
+test lezkey040::tests::conflicting_repeats_are_refused_and_identical_ones_dropped ... ok
+test admin::tests::a_vault_error_is_named_by_its_selector ... ok
+test jobs::tests::a_failed_job_keeps_its_error_and_a_panic_fails_it ... ok
+test jobs::tests::a_job_answers_at_once_runs_in_its_thread_and_settles ... ok
+test jobs::tests::a_send_not_yet_mined_ends_unconfirmed_not_failed ... ok
+test lezkey040::tests::every_public_vector_message_entry_and_transaction_is_lez_v040s ... ok
+test lezkey::tests::lez_master_and_tweak_vectors ... ok
+test lezkey::tests::bip340_vectors ... ok
+test net::tests::addresses_and_eip55 ... ok
+test jobs::tests::two_starts_of_one_step_give_one_job_and_another_step_is_refused ... ok
+test jobs::tests::unknown_id_and_missing_id ... ok
+test jobs::tests::wait_runs_the_step_in_the_call_and_answers_as_the_call_did ... ok
+test net::tests::endpoints_https_or_this_machine ... ok
+test net::tests::each_call_counter_is_accepted_once ... ok
+test net::tests::a_bad_phrase_is_refused_without_naming_a_word ... ok
+test net::tests::m2_the_bridge_keys_are_wiped ... ok
+test net::tests::m3_a_release_address_must_be_entered_checksummed ... ok
+test lezkey::tests::a_public_call_as_lez_js_signs_it ... ok
+test lezkey040::tests::the_key_tree_and_every_nonce_key_are_lez_v040s ... ok
+test lezkey::tests::the_test_phrase_accounts ... ok
+test net::tests::b1_claim_is_approved_signed_and_decoded_in_b1s_layout ... ok
+test net::tests::h1_a_lez_transaction_is_signed_only_when_confirmed_as_prepared ... ok
+test net::tests::m1_f13_claim_is_approved_signed_and_decoded_with_the_current_wire ... ok
+test net::tests::the_module_names_the_wallets_image_ids ... ok
+test rpc::tests::the_request_names_the_path ... ok
+test rpc::tests::urls_and_bodies ... ok
+test seal::tests::a_one_time_key_is_used_once ... ok
+test seal::tests::the_views_sealed_phrase_opens_in_the_module ... ok
+test net::tests::refuses_a_vault_it_does_not_know ... ok
+test net::tests::refuses_a_vault_that_holds_another_configuration ... ok
+test net::tests::refuses_a_wrong_chain_id ... ok
+test net::tests::refuses_an_unknown_program_id ... ok
+test net::tests::refuses_plain_http_to_another_host ... ok
+test send::tests::the_margin_covers_the_gap_that_reverted_an_approved_cap ... ok
+test send::tests::a_bundle_is_sent_and_every_receipt_checked ... ok
+test session::tests::a_lez_role_message_is_sent_only_after_a_persons_approval ... ok
+test send::tests::a_receipt_not_seen_in_time_is_broadcast_not_yet_mined_never_failed ... ok
+test send::tests::a_request_still_open_at_the_timeout_is_withdrawn ... ok
+test send::tests::every_call_is_sent_with_a_string_gas_limit_above_the_estimate_or_the_callers_own ... ok
+test send::tests::only_a_pinned_deployment_is_sent_to_and_the_purpose_names_it ... ok
+test session::tests::a_second_deposit_waits_while_the_first_is_unmined_unless_the_person_says_again ... ok
+test session::tests::h1_an_idle_network_session_ends_by_itself ... ok
+test session::tests::h1_m3_a_burn_waits_for_approval_and_needs_a_checksummed_address ... ok
+test session::tests::h1_only_the_view_that_opened_the_network_session_can_use_it ... ok
+test session::tests::m1_a_new_phrases_words_come_back_sealed ... ok
+test session::tests::m1_the_phrase_is_never_taken_in_clear ... ok
+test session::tests::m1_the_view_learns_that_qt_logs_typed_keys ... ok
+test net::tests::l2_a_slow_host_cannot_hold_a_call_past_its_limit ... ok
+test session::tests::m4_a_deposit_is_not_sent_from_the_network_session ... ok
+test tests::amounts ... ok
+test tests::burn_release_round_trip ... ok
+test tests::deposit_claim_status_round_trip ... ok
+test tests::selectors ... ok
+test tests::unreadable_requests ... ok
+test wallet::tests::release_by_the_wallet_rule ... ok
+test session::tests::r2_l1_the_opens_note_says_what_the_debug_log_holds ... ok
+test session::tests::r2_mf1_no_public_method_reaches_the_sessions_keys ... ok
+test session::tests::r2_mf2_the_views_secret_gets_the_modules_randomness ... ok
+test session::tests::r2_mf3_nothing_of_the_phrase_before_the_checks ... ok
+test session::tests::the_view_reaches_the_jobs_through_wallet ... ok
+test session::tests::while_a_job_runs_what_would_wait_for_it_is_refused_at_once ... ok
+test net::tests::refuses_a_sequencer_of_another_lez ... ok
+test result: ok. 78 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.12s
+     Running tests/endpoints.rs (<scratch>/target-calls040/debug/deps/endpoints-6c3d5c4d95dee33c)
+running 1 test
+test endpoints_switch_through_their_owners_and_stay_on_failure ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.62s
+     Running tests/network_session.rs (<scratch>/target-calls040/debug/deps/network_session-12ac7659a9d4a9a1)
+running 1 test
+test terminal_calls_file_drives_the_whole_network_session_offline ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.69s
+   Doc-tests ferrata_bridge_calls
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+exit 0

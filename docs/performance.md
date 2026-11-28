@@ -27,7 +27,20 @@ LEZ's limits on v0.4: a block, and so a transaction, may use 10M execution cycle
 base fee stops rising at 5M (`TARGET_GAS_EXEC`); a private transaction costs a flat 409,764 execution
 gas plus its public part's cycles and a flat 224,063 storage gas, and at most four fit in a block
 ([`attestation.md`](design/attestation.md) §4.2). Execution gas is the user cycles LEZ metered; storage
-gas is the transaction's serialized size.
+gas is the transaction's serialized size. Every figure on this page is from LEZ's release candidates unless it says LEZ v0.4.0, the release.
+
+**On LEZ v0.4.0** (the port, [`port-v0.4.0.md`](port-v0.4.0.md) C7 and C10; nothing deployed on it): a private
+transaction's storage gas is its own charged size, not the flat 224,063 (LEZ #1044): 225,962 to 226,243 for the
+attestation program's private transactions in the harness, with the proof at LEZ's `PROOF_BYTES` (223,047), and 235,661
+for a private transfer proven for real on a v0.4.0 sequencer; the attestation program's handlers moved by a few hundred
+to a few thousand cycles (RISC Zero 3.1.0, LEZ #1124), and a public transaction is 42 to 44 bytes longer (#1080, #1135).
+Those figures are asserted on v0.4.0 by the harness's pinned-figure tests in CI's `lez-040` job
+(`costs_attestation`, `device_workload`; [`lez/results/v0.4.0/costs/`](../lez/results/v0.4.0/costs/README.md), which
+also lists what moved). A device's three proofs on v0.4.0, padded as LEZ's wallet pads them and proven for real at
+the declared minimum (8 CPUs, 16 GiB, r0vm 3.1.0), took 885.8, 878.4 and 704.2 s (medians; the release candidates'
+1,236.8, 1,146.0 and 988.9 s; at 16 CPUs 465.8, 365.6 and 295.0 s), LEZ's circuit about 1.1 million cycles cheaper each (LEZ #1146), peak memory 9.20 GiB (9.21 at 16 CPUs),
+every receipt 223,047 bytes ([`lez/results/v0.4.0/p4-minimum/`](../lez/results/v0.4.0/p4-minimum/README.md),
+EVIDENCE row 312, `python3 -I scripts/verify.py lez040-run-device`).
 
 ---
 

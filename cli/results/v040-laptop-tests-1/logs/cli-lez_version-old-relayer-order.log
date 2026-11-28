@@ -1,0 +1,23 @@
+    Finished `test` profile [optimized + debuginfo] target(s) in 23.21s
+note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`
+     Running tests/lez_version.rs (<scratch>/target-v040/debug/deps/lez_version-be22a12b3650c1d8)
+running 4 tests
+test an_unknown_answer_stops_without_a_verdict ... ok
+test the_relayer_reads_the_network_before_ethereum ... FAILED
+test a_deposit_checks_the_network_first ... ok
+test the_network_and_the_build_must_match ... ok
+failures:
+---- the_relayer_reads_the_network_before_ethereum stdout ----
+thread 'the_relayer_reads_the_network_before_ethereum' (3779116) panicked at tests/lez_version.rs:210:5:
+expected the exact refusal before any Ethereum read, got: Error: the Ethereum endpoint did not answer within 0 s
+Caused by:
+    0: error sending request for url (http://127.0.0.1:9/)
+    1: error sending request for url (http://127.0.0.1:9/)
+    2: client error (Connect)
+    3: tcp connect error
+    4: Connection refused (os error 111)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+failures:
+    the_relayer_reads_the_network_before_ethereum
+test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+error: test failed, to rerun pass `--test lez_version`

@@ -9,6 +9,7 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
+. "$HERE/lez-tag.sh"   # LEZ_TAG: the bridge's interface below is the tag's (FERRATA_LEZ_TAG, else the host's record)
 TGZ="${1:?web tarball}"
 WWW=/srv/ferrata/www
 STAGE=/opt/ferrata/web-stage
@@ -66,9 +67,14 @@ fi
 install -m 644 "$HERE/host/www/status.html" "$WWW/health.html"; install -m 644 "$HERE/host/www/health.js" "$WWW/health.js"
 install -m 644 "$HERE/host/www/style.css" "$HERE/host/www/robots.txt" "$WWW/"
 install -d -m 755 "$WWW/idl"
-# The test network runs ferrata_bridge_b1: its frozen interface is the one the explorer decodes with (idl/deployed/).
+# The rc3 network runs ferrata_bridge_b1: its frozen interface is the one the explorer decodes with (idl/deployed/). A
+# v0.4.0 network runs this tree's bridge program (ferrata_bridge, 0x7e39359d…): its interface is idl/ferrata_bridge.
 install -m 644 "$REPO"/idl/ferrata_attestation.idl.json "$WWW/idl/"
-install -m 644 "$REPO"/idl/deployed/ferrata_bridge_b1.idl.json "$WWW/idl/ferrata_bridge.idl.json"
+if [ "$LEZ_TAG" = v0.4.0 ]; then
+  install -m 644 "$REPO"/idl/ferrata_bridge.idl.json "$WWW/idl/ferrata_bridge.idl.json"
+else
+  install -m 644 "$REPO"/idl/deployed/ferrata_bridge_b1.idl.json "$WWW/idl/ferrata_bridge.idl.json"
+fi
 [ -f /var/lib/ferrata/status/programs.json ] && install -m 644 /var/lib/ferrata/status/programs.json "$WWW/programs.json"
 [ -f "$WWW/programs.json" ] || echo '{"status": "being deployed"}' > "$WWW/programs.json"
 cp "$WWW/programs.json" "$WWW/status/programs.json"

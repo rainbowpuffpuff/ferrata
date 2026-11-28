@@ -1,0 +1,124 @@
+[10:51:34] == run: LEZ v0.4.0's sequencer (standalone: its mock Bedrock, no Logos Blockchain node), blocks every 3 s; the round trip in its hook
+[10:51:34] run: LEZ sequencer (standalone) + scripts/ci/sequencer-roundtrip-hook.sh (output to e2e/runs/v040-roundtrip-1/sequencer-roundtrip.log)
+== Bedrock: the sequencer's in-process mock (LEZ's `standalone` feature); no Logos Blockchain node runs
+== sequencer: sequencer_service_standalone (8dce25a8ad4d1ba9a442d6435981c6c332ca061dedde0aa78f1aecbbf729ef3c), pid 3568014, RPC 127.0.0.1:3040
+   head block 1, 2 s after the sequencer was started
+command: <scratch>/bin/sequencer_service_standalone start <scratch>/run/sequencer_home --rpc-listen-address 127.0.0.1:3040 
+RISC0_* variables in the sequencer's environment: RISC0_HOME=<risc0-home> RISC0_SERVER_PATH=~/.cargo/bin/r0vm 
+(RISC0_DEV_MODE absent: receipts of privacy-preserving transactions are verified)
+== phase hook (10:51:36)
+[hook 10:51:36] == fork
+[hook 10:51:38] ok: fork: Sepolia block 12229516 (2026-11-28T10:35:00Z, 997 s old), hash 0x2dee5b87ced563e5576fe653d9f5bd8b7822ec1b01a39a6a8c83ed0893583fe7, from https://ethereum-sepolia-rpc.publicnode.com; anvil forks it, chain id 11155111
+[hook 10:51:38] == zone: programs and the stand-in instance
+[hook 10:52:37] ok: zone: programs and the stand-in instance: attestation program 0x95a93abfe4… and bridge program 0x7e39359d8d… deployed through LEZ's loader; stand-in instance 0x354976d2d0… (bootstrap slot 11673664); zone tip 21
+[hook 10:52:37] == vault deployed on the fork
+Error: genesis: StateTransition { tx_index: 0, reason: "Failed to execute program: Your installation of the r0vm server is not compatible with your host's risc0-zkvm crate.\nDo one of the following to fix this issue:\n\n1. Install r0vm server version 3.0\n2. Change the risc0-zkvm and risc0-build dependencies in your project to 3.1\n\nrisc0-zkvm version: 3.0.5\nr0vm server version: 3.1.0" }
+[hook 10:52:37] STOP in "vault deployed on the fork": ci_zone genesis
+== phase hook FAILED (exit 1)
+<repo>/lez/live/run-live.sh: line 442: <repo>/.scratch/v040-roundtrip/bin/sequencer_service_standalone.toolchain: No such file or directory
+# The run's environment
+
+- started 2026-11-28T10:51:34Z, finished 2026-11-28T10:52:38Z (UTC); exit status of the phases: 1
+- phases: hook
+- LEZ: v0.4.0, commit a255b42c0fc80d1cb219454a3a1f5ec3b5d92115, source tree unmodified
+- sequencer: sequencer_service_standalone, sha256 8dce25a8ad4d1ba9a442d6435981c6c332ca061dedde0aa78f1aecbbf729ef3c, built with 
+- Bedrock: none; the sequencer's mock Bedrock actor (LEZ's `standalone` feature)
+- sequencer configuration: LEZ's lez/sequencer/service/networks/local.json with the changes of config/sequencer_config.diff
+- RISC0_* variables in the sequencer's environment: RISC0_HOME=<risc0-home> RISC0_SERVER_PATH=~/.cargo/bin/r0vm 
+- head rewinds in the sequencer's log: 0; inscriptions it gave up on: 0
+- driver: live-driver, built from lez/live/driver at 7f2a971fe8235250d87330e23472596ca9ec6f3b (uncommitted paths: 5)
+- r0vm: risc0-r0vm 3.1.0
+- guest binaries: program sha256 66466e83abdfecfca097690b05c5e45eb8ed50bb4f9f5536ca8a02bd9550e761, scripted sha256 acf5aad4ea41d112a8025dcdbe4ddfd5aabc00e3b98141c2e843e5de935c35e1
+- machine: 8 CPUs visible, AMD Ryzen 9 7940HS w/ Radeon 780M Graphics, 55 GiB, Linux 7.3.4-300.fc45.x86_64
+- ports: sequencer RPC 127.0.0.1:3040, metrics 127.0.0.1:9000, Bedrock API 127.0.0.1:18080
+- last block: 21; blocks the sequencer published to Bedrock: 0; its last channel update: 
+== records in e2e/runs/v040-roundtrip-1/zone
+[10:53:16] == run: LEZ v0.4.0's sequencer (standalone: its mock Bedrock, no Logos Blockchain node), blocks every 3 s; the round trip in its hook
+[10:53:16] run: LEZ sequencer (standalone) + scripts/ci/sequencer-roundtrip-hook.sh (output to e2e/runs/v040-roundtrip-1/sequencer-roundtrip.log)
+== Bedrock: the sequencer's in-process mock (LEZ's `standalone` feature); no Logos Blockchain node runs
+== sequencer: sequencer_service_standalone (8dce25a8ad4d1ba9a442d6435981c6c332ca061dedde0aa78f1aecbbf729ef3c), pid 3577748, RPC 127.0.0.1:3040
+   head block 1, 1 s after the sequencer was started
+command: <scratch>/bin/sequencer_service_standalone start <scratch>/run/sequencer_home --rpc-listen-address 127.0.0.1:3040 
+RISC0_* variables in the sequencer's environment: RISC0_HOME=<risc0-home> RISC0_SERVER_PATH=~/.cargo/bin/r0vm 
+(RISC0_DEV_MODE absent: receipts of privacy-preserving transactions are verified)
+== phase hook (10:53:17)
+[hook 10:53:17] == fork
+[hook 10:53:18] ok: fork: Sepolia block 12229516 (2026-11-28T10:35:00Z, 1097 s old), hash 0x2dee5b87ced563e5576fe653d9f5bd8b7822ec1b01a39a6a8c83ed0893583fe7, from https://ethereum-sepolia-rpc.publicnode.com; anvil forks it, chain id 11155111
+[hook 10:53:18] == zone: programs and the stand-in instance
+[hook 10:54:15] ok: zone: programs and the stand-in instance: attestation program 0x95a93abfe4… and bridge program 0x7e39359d8d… deployed through LEZ's loader; stand-in instance 0x354976d2d0… (bootstrap slot 11673664); zone tip 20
+[hook 10:54:15] == vault deployed on the fork
+[hook 10:54:32] ok: vault deployed on the fork: vault 0x67aC447386F2ea14eF2Fbf55eF33Ce1d8F386516 (rule B), configId 0x9a8bf7bac78ecd66261a4eda84eef3f92545ae86190217c67bcc48eac6f592f7, genesisState 0x8e54c7d6a8de29730ff8874b4f6ab32653c3d6f85274cc44fa19057391a3efb8 (ci_zone's test committee); RISC Zero's Groth16 verifier 0x25Fa4286d401bdc4AC7657bc7a1ebdE1B737F4b1 (code hash 0x47dfdcd8969f76d298cd5c4bc1f2889a6bc042b8c0f1e428f526cce1316b9970) deployed by DeployVault, its code then replaced on the fork by MockRiscZeroVerifier's; checkpoint guest 0xdafa6ab9a26841681fd071b8e4cdfae514371f82902426dc9fb1e2c80d29cda0, release guest 0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd
+[hook 10:54:32] == deposit
+[hook 10:54:32] STOP in "deposit": status
+== phase hook FAILED (exit 1)
+<repo>/lez/live/run-live.sh: line 442: <repo>/.scratch/v040-roundtrip/bin/sequencer_service_standalone.toolchain: No such file or directory
+# The run's environment
+
+- started 2026-11-28T10:53:16Z, finished 2026-11-28T10:54:35Z (UTC); exit status of the phases: 1
+- phases: hook
+- LEZ: v0.4.0, commit a255b42c0fc80d1cb219454a3a1f5ec3b5d92115, source tree unmodified
+- sequencer: sequencer_service_standalone, sha256 8dce25a8ad4d1ba9a442d6435981c6c332ca061dedde0aa78f1aecbbf729ef3c, built with 
+- Bedrock: none; the sequencer's mock Bedrock actor (LEZ's `standalone` feature)
+- sequencer configuration: LEZ's lez/sequencer/service/networks/local.json with the changes of config/sequencer_config.diff
+- RISC0_* variables in the sequencer's environment: RISC0_HOME=<risc0-home> RISC0_SERVER_PATH=~/.cargo/bin/r0vm 
+- head rewinds in the sequencer's log: 0; inscriptions it gave up on: 0
+- driver: live-driver, built from lez/live/driver at 7f2a971fe8235250d87330e23472596ca9ec6f3b (uncommitted paths: 5)
+- r0vm: risc0-r0vm 3.1.0
+- guest binaries: program sha256 66466e83abdfecfca097690b05c5e45eb8ed50bb4f9f5536ca8a02bd9550e761, scripted sha256 acf5aad4ea41d112a8025dcdbe4ddfd5aabc00e3b98141c2e843e5de935c35e1
+- machine: 8 CPUs visible, AMD Ryzen 9 7940HS w/ Radeon 780M Graphics, 55 GiB, Linux 7.3.4-300.fc45.x86_64
+- ports: sequencer RPC 127.0.0.1:3040, metrics 127.0.0.1:9000, Bedrock API 127.0.0.1:18080
+- last block: 26; blocks the sequencer published to Bedrock: 0; its last channel update: 
+== records in e2e/runs/v040-roundtrip-1/zone
+[10:55:22] == run: LEZ v0.4.0's sequencer (standalone: its mock Bedrock, no Logos Blockchain node), blocks every 3 s; the round trip in its hook
+[10:55:22] run: LEZ sequencer (standalone) + scripts/ci/sequencer-roundtrip-hook.sh (output to e2e/runs/v040-roundtrip-1/sequencer-roundtrip.log)
+== Bedrock: the sequencer's in-process mock (LEZ's `standalone` feature); no Logos Blockchain node runs
+== sequencer: sequencer_service_standalone (8dce25a8ad4d1ba9a442d6435981c6c332ca061dedde0aa78f1aecbbf729ef3c), pid 3585663, RPC 127.0.0.1:3040
+   head block 1, 1 s after the sequencer was started
+command: <scratch>/bin/sequencer_service_standalone start <scratch>/run/sequencer_home --rpc-listen-address 127.0.0.1:3040 
+RISC0_* variables in the sequencer's environment: RISC0_HOME=<risc0-home> RISC0_SERVER_PATH=~/.cargo/bin/r0vm 
+(RISC0_DEV_MODE absent: receipts of privacy-preserving transactions are verified)
+== phase hook (10:55:23)
+[hook 10:55:23] == fork
+[hook 10:55:25] ok: fork: Sepolia block 12229547 (2026-11-28T10:41:24Z, 839 s old), hash 0x1a1028002875725d423663f43f6e777626c1765121ffcd734778e926a142b33a, from https://ethereum-sepolia-rpc.publicnode.com; anvil forks it, chain id 11155111
+[hook 10:55:25] == zone: programs and the stand-in instance
+[hook 10:56:25] ok: zone: programs and the stand-in instance: attestation program 0x95a93abfe4… and bridge program 0x7e39359d8d… deployed through LEZ's loader; stand-in instance 0x354976d2d0… (bootstrap slot 11673664); zone tip 21
+[hook 10:56:25] == vault deployed on the fork
+[hook 10:56:45] ok: vault deployed on the fork: vault 0x67aC447386F2ea14eF2Fbf55eF33Ce1d8F386516 (rule B), configId 0x9a8bf7bac78ecd66261a4eda84eef3f92545ae86190217c67bcc48eac6f592f7, genesisState 0x8e54c7d6a8de29730ff8874b4f6ab32653c3d6f85274cc44fa19057391a3efb8 (ci_zone's test committee); RISC Zero's Groth16 verifier 0x25Fa4286d401bdc4AC7657bc7a1ebdE1B737F4b1 (code hash 0x47dfdcd8969f76d298cd5c4bc1f2889a6bc042b8c0f1e428f526cce1316b9970) deployed by DeployVault, its code then replaced on the fork by MockRiscZeroVerifier's; checkpoint guest 0xdafa6ab9a26841681fd071b8e4cdfae514371f82902426dc9fb1e2c80d29cda0, release guest 0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd
+[hook 10:56:45] == deposit
+[hook 10:56:45] ok: deposit: 0.001 ETH to the user's public /0, Ethereum tx 0xd8522ce442c82fe55d2f6859ad2530e60cefc3093a953523b70f48eb3a8d8414; the vault's tree holds 1 leaf
+[hook 10:56:45] == operator import
+[hook 10:57:12] ok: operator import: the stand-in committee finalized the fork's block 12229556; bridge Init (pairing: configId in the vault's slot 2), bridge Register ETH (registry entry, schedules 0 and 1, leaf count), bridge ImportRoot n=1 (stage 1, block 12229556): 3 of 3 applied
+[hook 10:57:12] == fees
+[hook 10:57:16] ok: fees: native LEZ to the user's public /0 (0xc2871cfce41a841463e12480dbad2d47ec653c5d98d766fb18296b1920501363): 3000000000000
+[hook 10:57:16] == claim (plaintext)
+[hook 10:57:17] the claim's delay let pass on the fork's clock: 1501 blocks
+[hook 10:57:24] ok: claim (plaintext): LEZ tx 8fdd9f2e90d2d90a90147b983839e026bd8c8fd3a5bc3d24a445659f1ad40aab applied; the user's public /0 holds 1000000000000000 (0.001 ETH)
+[hook 10:57:24] == claim again refused
+[hook 10:57:25] ok: claim again refused: refused: error: refused: LEZ bridge program exit code 250 ALREADY_CLAIMED (checked before sending: the zone's history shows it claimed): the deposit's nullifier is spent; the holding unchanged
+[hook 10:57:25] == burn
+[hook 10:57:29] ok: burn: LEZ tx 35eb3000bdc9439ff9da7fc40b087804e540392602170f9748353796541d1eca applied: 0.001 ETH burnt to 0xCC8cDde0306dc05717199f84c712999826b35bD6; the holding is 0
+[hook 10:57:29] == checkpoint journal
+Error: borsh(LeeTransaction)
+
+Caused by:
+    Unexpected length of input
+[hook 10:57:29] STOP in "checkpoint journal": ci_zone checkpoint
+== phase hook FAILED (exit 1)
+<repo>/lez/live/run-live.sh: line 442: <repo>/.scratch/v040-roundtrip/bin/sequencer_service_standalone.toolchain: No such file or directory
+# The run's environment
+
+- started 2026-11-28T10:55:22Z, finished 2026-11-28T10:57:32Z (UTC); exit status of the phases: 1
+- phases: hook
+- LEZ: v0.4.0, commit a255b42c0fc80d1cb219454a3a1f5ec3b5d92115, source tree unmodified
+- sequencer: sequencer_service_standalone, sha256 8dce25a8ad4d1ba9a442d6435981c6c332ca061dedde0aa78f1aecbbf729ef3c, built with 
+- Bedrock: none; the sequencer's mock Bedrock actor (LEZ's `standalone` feature)
+- sequencer configuration: LEZ's lez/sequencer/service/networks/local.json with the changes of config/sequencer_config.diff
+- RISC0_* variables in the sequencer's environment: RISC0_HOME=<risc0-home> RISC0_SERVER_PATH=~/.cargo/bin/r0vm 
+- head rewinds in the sequencer's log: 0; inscriptions it gave up on: 0
+- driver: live-driver, built from lez/live/driver at 7f2a971fe8235250d87330e23472596ca9ec6f3b (uncommitted paths: 9)
+- r0vm: risc0-r0vm 3.1.0
+- guest binaries: program sha256 66466e83abdfecfca097690b05c5e45eb8ed50bb4f9f5536ca8a02bd9550e761, scripted sha256 acf5aad4ea41d112a8025dcdbe4ddfd5aabc00e3b98141c2e843e5de935c35e1
+- machine: 8 CPUs visible, AMD Ryzen 9 7940HS w/ Radeon 780M Graphics, 55 GiB, Linux 7.3.4-300.fc45.x86_64
+- ports: sequencer RPC 127.0.0.1:3040, metrics 127.0.0.1:9000, Bedrock API 127.0.0.1:18080
+- last block: 43; blocks the sequencer published to Bedrock: 0; its last channel update: 
+== records in e2e/runs/v040-roundtrip-1/zone

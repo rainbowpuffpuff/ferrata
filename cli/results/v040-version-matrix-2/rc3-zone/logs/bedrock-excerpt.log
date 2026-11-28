@@ -1,0 +1,163 @@
+Error reading the log directory/files: No such file or directory (os error 2)
+2026-11-28T11:31:35.123586Z  INFO logos_blockchain::tracing::service: Service 'Tracing' is ready.
+2026-11-28T11:31:35.131105Z  INFO logos_blockchain::storage: Service 'Storage' is ready.
+2026-11-28T11:31:35.132188Z  INFO logos_blockchain::ledger::mantle::sdp: Applied genesis SDP declaration diagnostic="blend_reachability" event="sdp_genesis_declaration_applied" canonical=true provider_id=ProviderId(PublicKey(PublicKey(59c662860b737f4e2515599adb3434856db8070b373a449ff66955ad3da6b473))) declaration_id=0x39539bcb175a908b15a1706e0e857b6a84d967c0a102aeb71d41376b6f97f4a5 ledger_epoch=0 ledger_slot=0 initial_active_epoch=2 inactivity_period=2
+2026-11-28T11:31:35.132280Z  INFO logos_blockchain::node: Running chain 0.2.1 on fork 0xc025c6d2ea30f6338c463b115af83f926ed1211dbfcad685a96a5384513558ac.
+2026-11-28T11:31:35.132338Z  INFO logos_blockchain::chain::service: recovering Cryptarchia tip=HeaderId(99e4fdba361357efe9db02962ac49157c7aebfc1d73fbbf403ca70cf381d0f5b) lib=HeaderId(99e4fdba361357efe9db02962ac49157c7aebfc1d73fbbf403ca70cf381d0f5b) lib_height=0 genesis=HeaderId(99e4fdba361357efe9db02962ac49157c7aebfc1d73fbbf403ca70cf381d0f5b)
+2026-11-28T11:31:35.132364Z  INFO logos_blockchain::chain::service: loading stored blocks for chain recovery lib=HeaderId(99e4fdba361357efe9db02962ac49157c7aebfc1d73fbbf403ca70cf381d0f5b) tip=HeaderId(99e4fdba361357efe9db02962ac49157c7aebfc1d73fbbf403ca70cf381d0f5b)
+2026-11-28T11:31:35.132368Z  INFO logos_blockchain::chain::service: found 0 stored blocks to replay during chain recovery
+2026-11-28T11:31:35.132373Z  INFO logos_blockchain::chain::service: 0 blocks replayed. Chain recovery finished tip_height=0 lib_height=0
+2026-11-28T11:31:35.132383Z  INFO logos_blockchain::chain::service: Service 'Cryptarchia' is ready.
+2026-11-28T11:31:35.132393Z  INFO logos_blockchain::chain::service: entering AwaitingGenesisTime phase
+2026-11-28T11:31:35.132397Z  INFO logos_blockchain::chain::service: genesis time is already in the past: finishing AwaitingGenesisTime phase with no-op
+2026-11-28T11:31:35.132400Z  INFO logos_blockchain::chain::service: entering InitialBlockDownload phase
+2026-11-28T11:31:35.132416Z  INFO logos_blockchain::sdp: Service 'Sdp' is ready.
+2026-11-28T11:31:35.132432Z  INFO logos_blockchain::libp2p: libp2p peer_id:12D3KooWG4KLGSKXUMGMXKK6ucH2j8RHurgkggWQZExMEpL24hur
+2026-11-28T11:31:35.132441Z  INFO logos_blockchain::wallet::service: Wallet connecting to chain tip=HeaderId(99e4fdba361357efe9db02962ac49157c7aebfc1d73fbbf403ca70cf381d0f5b) lib=HeaderId(99e4fdba361357efe9db02962ac49157c7aebfc1d73fbbf403ca70cf381d0f5b) slot=Slot(0)
+2026-11-28T11:31:35.132459Z  INFO logos_blockchain::blend::service: Waiting for chain to become Online mode
+2026-11-28T11:31:35.134861Z  INFO logos_blockchain::wallet::core: initializing wallet with LIB ledger state lib=HeaderId(99e4fdba361357efe9db02962ac49157c7aebfc1d73fbbf403ca70cf381d0f5b) n_known_keys=2 n_known_vouchers=0 n_all_vouchers=0
+2026-11-28T11:31:35.134891Z  INFO logos_blockchain::wallet::service: Wallet service is ready and subscribed to blocks
+2026-11-28T11:31:35.136448Z  INFO logos_blockchain::libp2p::behaviour::nat::gateway-monitor: Initial gateway detected: 172.20.49.254
+2026-11-28T11:31:35.136749Z  INFO logos_blockchain::network_service: Service 'Network' is ready.
+2026-11-28T11:31:35.136771Z  INFO logos_blockchain::mempool::service: Service 'Mempool' is ready.
+2026-11-28T11:31:35.637002Z  WARN libp2p_kad::behaviour: Failed to trigger bootstrap: No known peers.
+2026-11-28T11:31:36.138992Z  WARN logos_blockchain::chain::network::bootstrap::ibd: Skipping IBD as no peers are configured
+2026-11-28T11:31:36.139000Z  INFO logos_blockchain::chain::network: Initial Block Download completed successfully
+2026-11-28T11:31:36.139029Z  INFO logos_blockchain::chain::service: IBD completed: finishing InitialBlockDownload phase
+2026-11-28T11:31:36.139038Z  INFO logos_blockchain::chain::service: entering ProlongedBootstrapPeriod phase
+2026-11-28T11:31:36.139061Z  INFO logos_blockchain::chain::network: Tip-poll lag watchdog enabled era=0 cadence_slots=2 lag_threshold_slots=6 max_peers=5
+2026-11-28T11:31:36.139071Z  INFO logos_blockchain::chain::network: Service 'ChainNetwork' is ready.
+2026-11-28T11:31:37.140103Z  INFO logos_blockchain::chain::service: Prolonged Bootstrap Period completed: switching chain to online
+2026-11-28T11:31:37.140124Z  INFO logos_blockchain::chain::service: chain switched to online
+2026-11-28T11:31:37.140157Z  INFO logos_blockchain::blend::service: Chain is now Online.
+2026-11-28T11:31:37.140253Z  INFO logos_blockchain::chain::service: entering Following phase
+2026-11-28T11:31:39.003125Z  WARN logos_blockchain::ledger::cryptarchia: skipped epochs old_epoch=Epoch(0) new_epoch=Epoch(43218) epochs_skipped=43217 old_total_stake=1000048100000 new_total_stake=1 slot=Slot(2593118)
+2026-11-28T11:31:39.003168Z  INFO logos_blockchain::blend::service: current membership is ready members=0
+2026-11-28T11:31:39.003175Z  INFO logos_blockchain::blend::service::orchestrator: Starting service BlendBroadcast
+2026-11-28T11:31:39.003209Z  INFO logos_blockchain::blend::service::orchestrator: Waiting until service BlendBroadcast is ready
+2026-11-28T11:31:39.005380Z  WARN logos_blockchain::ledger::cryptarchia: skipped epochs old_epoch=Epoch(0) new_epoch=Epoch(43218) epochs_skipped=43217 old_total_stake=1000048100000 new_total_stake=1 slot=Slot(2593118)
+2026-11-28T11:31:39.005409Z  INFO logos_blockchain::blend::service::broadcast: Service 'BlendBroadcast' is ready.
+2026-11-28T11:31:39.005422Z  INFO logos_blockchain::blend::service: Service 'Blend' is ready.
+2026-11-28T11:31:39.005435Z  INFO logos_blockchain::chain::leader: Waiting for chain to become online
+2026-11-28T11:31:39.005436Z  INFO logos_blockchain::pow: Waiting for the chain to become online
+2026-11-28T11:31:39.005443Z  INFO logos_blockchain::chain::leader: Chain is online. Starting block proposals.
+2026-11-28T11:31:39.005444Z  INFO logos_blockchain::pow: Chain is online; starting the PoW service
+2026-11-28T11:31:39.005491Z  INFO logos_blockchain::chain::leader: Service 'CryptarchiaLeader' is ready.
+2026-11-28T11:31:39.007622Z  WARN logos_blockchain::ledger::cryptarchia: skipped epochs old_epoch=Epoch(0) new_epoch=Epoch(43218) epochs_skipped=43217 old_total_stake=1000048100000 new_total_stake=1 slot=Slot(2593118)
+2026-11-28T11:31:39.142561Z  WARN logos_blockchain::api::http::mantle: missing block body for indexed header 0x99e4fdba361357efe9db02962ac49157c7aebfc1d73fbbf403ca70cf381d0f5b, skipping
+2026-11-28T11:31:39.248195Z  WARN logos_blockchain::ledger::cryptarchia: skipped epochs old_epoch=Epoch(0) new_epoch=Epoch(43218) epochs_skipped=43217 old_total_stake=1000048100000 new_total_stake=1 slot=Slot(2593118)
+2026-11-28T11:31:39.251757Z  INFO logos_blockchain::chain::leader: proposed block HeaderId(bc4afd001606f1a3736ce21778fa2a80cac91d8a831ce0aab72826ae4c2524c7) with 0 transactions (0 removed)
+2026-11-28T11:31:39.254033Z  WARN logos_blockchain::ledger::cryptarchia: skipped epochs old_epoch=Epoch(0) new_epoch=Epoch(43218) epochs_skipped=43217 old_total_stake=1000048100000 new_total_stake=1 slot=Slot(2593118)
+2026-11-28T11:31:39.255894Z  INFO logos_blockchain::chain::service: Canonical TSI epoch state committed diagnostic="blend_reachability" event="tsi_epoch_committed" canonical=true from_epoch=0 to_epoch=43218 skipped_epochs=43217 source_block_slot=2593118 source_block_id=0xbc4afd001606f1a3736ce21778fa2a80cac91d8a831ce0aab72826ae4c2524c7 old_total_stake=1000048100000 new_total_stake=1
+2026-11-28T11:31:39.839819Z  WARN logos_blockchain::api::http::mantle: missing block body for indexed header 0x99e4fdba361357efe9db02962ac49157c7aebfc1d73fbbf403ca70cf381d0f5b, skipping
+2026-11-28T11:31:43.251367Z  INFO logos_blockchain::chain::leader: proposed block HeaderId(fc82ef1476fb4e7c93209ea1c100f1ce09c6f883446a0f86a743cc8aa45d1db6) with 1 transactions (0 removed)
+2026-11-28T11:31:47.241631Z  INFO logos_blockchain::chain::leader: proposed block HeaderId(7af71cfefb6dd7a0ab994151c6e871ffe4eec09ebe4fb63d719afd0d7820fb73) with 0 transactions (0 removed)
+2026-11-28T11:31:51.218266Z  INFO logos_blockchain::chain::leader: proposed block HeaderId(0de4c9e321e0b3ef55561ced59432e9fff209219be4860320edd9b48d499ca37) with 1 transactions (0 removed)
+2026-11-28T11:31:55.254766Z  INFO logos_blockchain::chain::leader: proposed block HeaderId(0d95abcee0627e9856d50eb438930195598ae26661600bd63722007acb5f2b6d) with 0 transactions (0 removed)
+2026-11-28T11:31:59.262773Z  INFO logos_blockchain::chain::leader: proposed block HeaderId(b8635138731eddc444ae1e528b3b5b14bef5de6c51815a5d06f226ece8e9ba35) with 0 transactions (0 removed)
+2026-11-28T11:32:03.234045Z  INFO logos_blockchain::chain::leader: proposed block HeaderId(a62439d1e79ca83b2e065d52deaa87c718c58da69e3adb6edd97b17218c714d4) with 1 transactions (0 removed)
+2026-11-28T11:32:07.228872Z  INFO logos_blockchain::chain::leader: proposed block HeaderId(2f333eeaa539b8b4a4342756578b646d57c16b7980d504dbcedd0ee212b014df) with 0 transactions (0 removed)
+2026-11-28T11:32:10.259182Z ERROR logos_blockchain::network_service::backends::libp2p::gossipsub: failed to broadcast message to topic: /logos-blockchain/c025c6d2ea30f6338c463b115af83f926ed1211dbfcad685a96a5384513558ac/cryptarchia NoPeersSubscribedToTopic
+2026-11-28T11:32:10.941681Z ERROR logos_blockchain::network_service::backends::libp2p::gossipsub: failed to broadcast message to topic: /logos-blockchain/c025c6d2ea30f6338c463b115af83f926ed1211dbfcad685a96a5384513558ac/mempool NoPeersSubscribedToTopic
+2026-11-28T11:32:11.235246Z  INFO logos_blockchain::chain::leader: proposed block HeaderId(faec79649c88dcff6a099e030479e43e80cebc3ccf476e6e7ab6f4c078a68570) with 1 transactions (0 removed)
+2026-11-28T11:32:14.260085Z ERROR logos_blockchain::network_service::backends::libp2p::gossipsub: failed to broadcast message to topic: /logos-blockchain/c025c6d2ea30f6338c463b115af83f926ed1211dbfcad685a96a5384513558ac/cryptarchia NoPeersSubscribedToTopic
+2026-11-28T11:32:15.138655Z ERROR logos_blockchain::network_service::backends::libp2p::gossipsub: failed to broadcast message to topic: /logos-blockchain/c025c6d2ea30f6338c463b115af83f926ed1211dbfcad685a96a5384513558ac/mempool NoPeersSubscribedToTopic
+2026-11-28T11:32:15.244961Z  INFO logos_blockchain::chain::leader: proposed block HeaderId(9512034ffa0d597dc73431a63ca7e2d6fb1cfd88e09b2357eb46740658aa66f5) with 0 transactions (0 removed)
+2026-11-28T11:32:18.246272Z ERROR logos_blockchain::network_service::backends::libp2p::gossipsub: failed to broadcast message to topic: /logos-blockchain/c025c6d2ea30f6338c463b115af83f926ed1211dbfcad685a96a5384513558ac/cryptarchia NoPeersSubscribedToTopic
+2026-11-28T11:32:19.256589Z  INFO logos_blockchain::chain::leader: proposed block HeaderId(fdd3cad29b8964fb11b67ff6dd78702b89cfcfd8d7557ace07291ce7a0bc45ee) with 0 transactions (0 removed)
+2026-11-28T11:32:21.503539Z ERROR logos_blockchain::network_service::backends::libp2p::gossipsub: failed to broadcast message to topic: /logos-blockchain/c025c6d2ea30f6338c463b115af83f926ed1211dbfcad685a96a5384513558ac/mempool NoPeersSubscribedToTopic
+2026-11-28T11:32:22.227428Z ERROR logos_blockchain::network_service::backends::libp2p::gossipsub: failed to broadcast message to topic: /logos-blockchain/c025c6d2ea30f6338c463b115af83f926ed1211dbfcad685a96a5384513558ac/cryptarchia NoPeersSubscribedToTopic
+2026-11-28T11:32:23.251687Z  INFO logos_blockchain::chain::leader: proposed block HeaderId(f8e1721792289f915266d576ca22f5ed8652bba615f0b77cce79356b7d0c73e3) with 1 transactions (0 removed)
+2026-11-28T11:32:26.260370Z ERROR logos_blockchain::network_service::backends::libp2p::gossipsub: failed to broadcast message to topic: /logos-blockchain/c025c6d2ea30f6338c463b115af83f926ed1211dbfcad685a96a5384513558ac/cryptarchia NoPeersSubscribedToTopic
+2026-11-28T11:32:27.260864Z  INFO logos_blockchain::chain::leader: proposed block HeaderId(75a55bf6d44e4b535139841daaf046615d1de5c58b173a088fd6e8ef61e358f9) with 0 transactions (0 removed)
+2026-11-28T11:32:30.268861Z ERROR logos_blockchain::network_service::backends::libp2p::gossipsub: failed to broadcast message to topic: /logos-blockchain/c025c6d2ea30f6338c463b115af83f926ed1211dbfcad685a96a5384513558ac/cryptarchia NoPeersSubscribedToTopic
+2026-11-28T11:32:31.223144Z  INFO logos_blockchain::chain::leader: proposed block HeaderId(feebb5f21bd3e6b3640ce4e50b3e3e0541418b828007c3a1c68d882dab72a04d) with 1 transactions (0 removed)
+2026-11-28T11:32:31.535648Z ERROR logos_blockchain::network_service::backends::libp2p::gossipsub: failed to broadcast message to topic: /logos-blockchain/c025c6d2ea30f6338c463b115af83f926ed1211dbfcad685a96a5384513558ac/mempool NoPeersSubscribedToTopic
+2026-11-28T11:32:34.242290Z ERROR logos_blockchain::network_service::backends::libp2p::gossipsub: failed to broadcast message to topic: /logos-blockchain/c025c6d2ea30f6338c463b115af83f926ed1211dbfcad685a96a5384513558ac/cryptarchia NoPeersSubscribedToTopic
+2026-11-28T11:32:35.217043Z  INFO logos_blockchain::chain::leader: proposed block HeaderId(9b91b46e3a6e23df82050e4682ee98efac6e27e80a5dfb07404fbfa7cecdb71c) with 0 transactions (0 removed)
+2026-11-28T11:32:38.234875Z ERROR logos_blockchain::network_service::backends::libp2p::gossipsub: failed to broadcast message to topic: /logos-blockchain/c025c6d2ea30f6338c463b115af83f926ed1211dbfcad685a96a5384513558ac/cryptarchia NoPeersSubscribedToTopic
+2026-11-28T11:32:39.233698Z  INFO logos_blockchain::chain::leader: proposed block HeaderId(8162297fadd720e37a00e7b135731198b08c46323d82719d5c7b5c6b439c908f) with 0 transactions (0 removed)
+2026-11-28T11:32:41.535611Z ERROR logos_blockchain::network_service::backends::libp2p::gossipsub: failed to broadcast message to topic: /logos-blockchain/c025c6d2ea30f6338c463b115af83f926ed1211dbfcad685a96a5384513558ac/mempool NoPeersSubscribedToTopic
+2026-11-28T11:32:42.243285Z ERROR logos_blockchain::network_service::backends::libp2p::gossipsub: failed to broadcast message to topic: /logos-blockchain/c025c6d2ea30f6338c463b115af83f926ed1211dbfcad685a96a5384513558ac/cryptarchia NoPeersSubscribedToTopic
+2026-11-28T11:32:43.215416Z  INFO logos_blockchain::chain::leader: proposed block HeaderId(5bb321aaf7151eac711ad969bf393b728b80e045a689308153dd781625fdd4a3) with 1 transactions (0 removed)
+2026-11-28T11:32:46.250060Z ERROR logos_blockchain::network_service::backends::libp2p::gossipsub: failed to broadcast message to topic: /logos-blockchain/c025c6d2ea30f6338c463b115af83f926ed1211dbfcad685a96a5384513558ac/cryptarchia NoPeersSubscribedToTopic
+2026-11-28T11:32:47.200064Z  INFO logos_blockchain::chain::leader: proposed block HeaderId(7ca273aa3dff49bfeb6dde224e5604716fa3664f20d1e3cf1ecd577c050bb2bc) with 0 transactions (0 removed)
+2026-11-28T11:32:50.263282Z ERROR logos_blockchain::network_service::backends::libp2p::gossipsub: failed to broadcast message to topic: /logos-blockchain/c025c6d2ea30f6338c463b115af83f926ed1211dbfcad685a96a5384513558ac/cryptarchia NoPeersSubscribedToTopic
+2026-11-28T11:32:51.193333Z  INFO logos_blockchain::chain::leader: proposed block HeaderId(7a7260e01d88f5975146b57db48f5b057c78cfe2a3fd5242f11f138fdc59ad83) with 1 transactions (0 removed)
+2026-11-28T11:32:51.524388Z ERROR logos_blockchain::network_service::backends::libp2p::gossipsub: failed to broadcast message to topic: /logos-blockchain/c025c6d2ea30f6338c463b115af83f926ed1211dbfcad685a96a5384513558ac/mempool NoPeersSubscribedToTopic
+2026-11-28T11:32:54.259312Z ERROR logos_blockchain::network_service::backends::libp2p::gossipsub: failed to broadcast message to topic: /logos-blockchain/c025c6d2ea30f6338c463b115af83f926ed1211dbfcad685a96a5384513558ac/cryptarchia NoPeersSubscribedToTopic
+2026-11-28T11:32:55.209713Z  INFO logos_blockchain::chain::leader: proposed block HeaderId(46610ebb345360a017746098db82f87e844f28ac58b6d5fb62e49d842acd1ee4) with 0 transactions (0 removed)
+2026-11-28T11:32:58.267365Z ERROR logos_blockchain::network_service::backends::libp2p::gossipsub: failed to broadcast message to topic: /logos-blockchain/c025c6d2ea30f6338c463b115af83f926ed1211dbfcad685a96a5384513558ac/cryptarchia NoPeersSubscribedToTopic
+2026-11-28T11:32:59.242989Z  INFO logos_blockchain::chain::leader: proposed block HeaderId(a1ea721c13f1370b902b96d20feb0afc1088f1cfb8934d8d7198fb0f1a2efdac) with 0 transactions (0 removed)
+2026-11-28T11:33:01.522009Z ERROR logos_blockchain::network_service::backends::libp2p::gossipsub: failed to broadcast message to topic: /logos-blockchain/c025c6d2ea30f6338c463b115af83f926ed1211dbfcad685a96a5384513558ac/mempool NoPeersSubscribedToTopic
+2026-11-28T11:33:02.230911Z ERROR logos_blockchain::network_service::backends::libp2p::gossipsub: failed to broadcast message to topic: /logos-blockchain/c025c6d2ea30f6338c463b115af83f926ed1211dbfcad685a96a5384513558ac/cryptarchia NoPeersSubscribedToTopic
+2026-11-28T11:33:03.219893Z  INFO logos_blockchain::chain::leader: proposed block HeaderId(b203cffbda21dbb419bbda7ecb0bcc7e9cf9113b287234f56ecc1422a2f86146) with 1 transactions (0 removed)
+2026-11-28T11:33:06.222136Z ERROR logos_blockchain::network_service::backends::libp2p::gossipsub: failed to broadcast message to topic: /logos-blockchain/c025c6d2ea30f6338c463b115af83f926ed1211dbfcad685a96a5384513558ac/cryptarchia NoPeersSubscribedToTopic
+2026-11-28T11:33:07.002176Z  INFO logos_blockchain::ledger::cryptarchia: epoch transition old_epoch=Epoch(43218) new_epoch=Epoch(43219) old_total_stake=1 new_total_stake=1 slot=Slot(2593140)
+2026-11-28T11:33:07.002284Z  INFO logos_blockchain::ledger::cryptarchia: epoch transition old_epoch=Epoch(43218) new_epoch=Epoch(43219) old_total_stake=1 new_total_stake=1 slot=Slot(2593140)
+2026-11-28T11:33:07.002324Z  INFO logos_blockchain::ledger::cryptarchia: epoch transition old_epoch=Epoch(43218) new_epoch=Epoch(43219) old_total_stake=1 new_total_stake=1 slot=Slot(2593140)
+2026-11-28T11:33:07.189766Z  INFO logos_blockchain::ledger::cryptarchia: epoch transition old_epoch=Epoch(43218) new_epoch=Epoch(43219) old_total_stake=1 new_total_stake=1 slot=Slot(2593140)
+2026-11-28T11:33:07.192479Z  INFO logos_blockchain::chain::leader: proposed block HeaderId(b7923796bd9689c8933daa10967e0b0bbb44d6ebbf198c1dda196e9b92d20b95) with 0 transactions (0 removed)
+2026-11-28T11:33:07.192496Z  INFO logos_blockchain::ledger::cryptarchia: epoch transition old_epoch=Epoch(43218) new_epoch=Epoch(43219) old_total_stake=1 new_total_stake=1 slot=Slot(2593140)
+2026-11-28T11:33:07.194291Z  INFO logos_blockchain::chain::service: Canonical TSI epoch state committed diagnostic="blend_reachability" event="tsi_epoch_committed" canonical=true from_epoch=43218 to_epoch=43219 skipped_epochs=0 source_block_slot=2593140 source_block_id=0xb7923796bd9689c8933daa10967e0b0bbb44d6ebbf198c1dda196e9b92d20b95 old_total_stake=1 new_total_stake=1
+2026-11-28T11:33:10.240427Z ERROR logos_blockchain::network_service::backends::libp2p::gossipsub: failed to broadcast message to topic: /logos-blockchain/c025c6d2ea30f6338c463b115af83f926ed1211dbfcad685a96a5384513558ac/cryptarchia NoPeersSubscribedToTopic
+2026-11-28T11:33:11.190097Z  INFO logos_blockchain::chain::leader: proposed block HeaderId(0e6b103a3d282a021dd98526e7f76945af8aeaad5645fd12ffd2bb6d40fe7843) with 1 transactions (0 removed)
+2026-11-28T11:33:11.522718Z ERROR logos_blockchain::network_service::backends::libp2p::gossipsub: failed to broadcast message to topic: /logos-blockchain/c025c6d2ea30f6338c463b115af83f926ed1211dbfcad685a96a5384513558ac/mempool NoPeersSubscribedToTopic
+2026-11-28T11:33:14.225300Z ERROR logos_blockchain::network_service::backends::libp2p::gossipsub: failed to broadcast message to topic: /logos-blockchain/c025c6d2ea30f6338c463b115af83f926ed1211dbfcad685a96a5384513558ac/cryptarchia NoPeersSubscribedToTopic
+2026-11-28T11:33:15.236219Z  INFO logos_blockchain::chain::leader: proposed block HeaderId(787d7ecc51c0a4b82284f6e423ef2d53ae74381596f268d3c247e4994adfb1e7) with 0 transactions (0 removed)
+2026-11-28T11:33:18.205852Z ERROR logos_blockchain::network_service::backends::libp2p::gossipsub: failed to broadcast message to topic: /logos-blockchain/c025c6d2ea30f6338c463b115af83f926ed1211dbfcad685a96a5384513558ac/cryptarchia NoPeersSubscribedToTopic
+[...] epochs begun, blocks proposed with transactions, blocks proposed with transactions removed
+[...] (and, if the node logged at trace level, why a transaction was left out: once per transaction and reason):
+2026-11-28T11:31:43.251367Z  INFO logos_blockchain::chain::leader: proposed block HeaderId(fc82ef1476fb4e7c93209ea1c100f1ce09c6f883446a0f86a743cc8aa45d1db6) with 1 transactions (0 removed)
+2026-11-28T11:31:51.218266Z  INFO logos_blockchain::chain::leader: proposed block HeaderId(0de4c9e321e0b3ef55561ced59432e9fff209219be4860320edd9b48d499ca37) with 1 transactions (0 removed)
+2026-11-28T11:32:03.234045Z  INFO logos_blockchain::chain::leader: proposed block HeaderId(a62439d1e79ca83b2e065d52deaa87c718c58da69e3adb6edd97b17218c714d4) with 1 transactions (0 removed)
+2026-11-28T11:32:11.235246Z  INFO logos_blockchain::chain::leader: proposed block HeaderId(faec79649c88dcff6a099e030479e43e80cebc3ccf476e6e7ab6f4c078a68570) with 1 transactions (0 removed)
+2026-11-28T11:32:23.251687Z  INFO logos_blockchain::chain::leader: proposed block HeaderId(f8e1721792289f915266d576ca22f5ed8652bba615f0b77cce79356b7d0c73e3) with 1 transactions (0 removed)
+2026-11-28T11:32:31.223144Z  INFO logos_blockchain::chain::leader: proposed block HeaderId(feebb5f21bd3e6b3640ce4e50b3e3e0541418b828007c3a1c68d882dab72a04d) with 1 transactions (0 removed)
+2026-11-28T11:32:43.215416Z  INFO logos_blockchain::chain::leader: proposed block HeaderId(5bb321aaf7151eac711ad969bf393b728b80e045a689308153dd781625fdd4a3) with 1 transactions (0 removed)
+2026-11-28T11:32:51.193333Z  INFO logos_blockchain::chain::leader: proposed block HeaderId(7a7260e01d88f5975146b57db48f5b057c78cfe2a3fd5242f11f138fdc59ad83) with 1 transactions (0 removed)
+2026-11-28T11:33:03.219893Z  INFO logos_blockchain::chain::leader: proposed block HeaderId(b203cffbda21dbb419bbda7ecb0bcc7e9cf9113b287234f56ecc1422a2f86146) with 1 transactions (0 removed)
+2026-11-28T11:33:07.002176Z  INFO logos_blockchain::ledger::cryptarchia: epoch transition old_epoch=Epoch(43218) new_epoch=Epoch(43219) old_total_stake=1 new_total_stake=1 slot=Slot(2593140)
+2026-11-28T11:33:11.190097Z  INFO logos_blockchain::chain::leader: proposed block HeaderId(0e6b103a3d282a021dd98526e7f76945af8aeaad5645fd12ffd2bb6d40fe7843) with 1 transactions (0 removed)
+[...] the end:
+2026-11-28T11:32:22.227428Z ERROR logos_blockchain::network_service::backends::libp2p::gossipsub: failed to broadcast message to topic: /logos-blockchain/c025c6d2ea30f6338c463b115af83f926ed1211dbfcad685a96a5384513558ac/cryptarchia NoPeersSubscribedToTopic
+2026-11-28T11:32:23.251687Z  INFO logos_blockchain::chain::leader: proposed block HeaderId(f8e1721792289f915266d576ca22f5ed8652bba615f0b77cce79356b7d0c73e3) with 1 transactions (0 removed)
+2026-11-28T11:32:26.260370Z ERROR logos_blockchain::network_service::backends::libp2p::gossipsub: failed to broadcast message to topic: /logos-blockchain/c025c6d2ea30f6338c463b115af83f926ed1211dbfcad685a96a5384513558ac/cryptarchia NoPeersSubscribedToTopic
+2026-11-28T11:32:27.260864Z  INFO logos_blockchain::chain::leader: proposed block HeaderId(75a55bf6d44e4b535139841daaf046615d1de5c58b173a088fd6e8ef61e358f9) with 0 transactions (0 removed)
+2026-11-28T11:32:30.268861Z ERROR logos_blockchain::network_service::backends::libp2p::gossipsub: failed to broadcast message to topic: /logos-blockchain/c025c6d2ea30f6338c463b115af83f926ed1211dbfcad685a96a5384513558ac/cryptarchia NoPeersSubscribedToTopic
+2026-11-28T11:32:31.223144Z  INFO logos_blockchain::chain::leader: proposed block HeaderId(feebb5f21bd3e6b3640ce4e50b3e3e0541418b828007c3a1c68d882dab72a04d) with 1 transactions (0 removed)
+2026-11-28T11:32:31.535648Z ERROR logos_blockchain::network_service::backends::libp2p::gossipsub: failed to broadcast message to topic: /logos-blockchain/c025c6d2ea30f6338c463b115af83f926ed1211dbfcad685a96a5384513558ac/mempool NoPeersSubscribedToTopic
+2026-11-28T11:32:34.242290Z ERROR logos_blockchain::network_service::backends::libp2p::gossipsub: failed to broadcast message to topic: /logos-blockchain/c025c6d2ea30f6338c463b115af83f926ed1211dbfcad685a96a5384513558ac/cryptarchia NoPeersSubscribedToTopic
+2026-11-28T11:32:35.217043Z  INFO logos_blockchain::chain::leader: proposed block HeaderId(9b91b46e3a6e23df82050e4682ee98efac6e27e80a5dfb07404fbfa7cecdb71c) with 0 transactions (0 removed)
+2026-11-28T11:32:38.234875Z ERROR logos_blockchain::network_service::backends::libp2p::gossipsub: failed to broadcast message to topic: /logos-blockchain/c025c6d2ea30f6338c463b115af83f926ed1211dbfcad685a96a5384513558ac/cryptarchia NoPeersSubscribedToTopic
+2026-11-28T11:32:39.233698Z  INFO logos_blockchain::chain::leader: proposed block HeaderId(8162297fadd720e37a00e7b135731198b08c46323d82719d5c7b5c6b439c908f) with 0 transactions (0 removed)
+2026-11-28T11:32:41.535611Z ERROR logos_blockchain::network_service::backends::libp2p::gossipsub: failed to broadcast message to topic: /logos-blockchain/c025c6d2ea30f6338c463b115af83f926ed1211dbfcad685a96a5384513558ac/mempool NoPeersSubscribedToTopic
+2026-11-28T11:32:42.243285Z ERROR logos_blockchain::network_service::backends::libp2p::gossipsub: failed to broadcast message to topic: /logos-blockchain/c025c6d2ea30f6338c463b115af83f926ed1211dbfcad685a96a5384513558ac/cryptarchia NoPeersSubscribedToTopic
+2026-11-28T11:32:43.215416Z  INFO logos_blockchain::chain::leader: proposed block HeaderId(5bb321aaf7151eac711ad969bf393b728b80e045a689308153dd781625fdd4a3) with 1 transactions (0 removed)
+2026-11-28T11:32:46.250060Z ERROR logos_blockchain::network_service::backends::libp2p::gossipsub: failed to broadcast message to topic: /logos-blockchain/c025c6d2ea30f6338c463b115af83f926ed1211dbfcad685a96a5384513558ac/cryptarchia NoPeersSubscribedToTopic
+2026-11-28T11:32:47.200064Z  INFO logos_blockchain::chain::leader: proposed block HeaderId(7ca273aa3dff49bfeb6dde224e5604716fa3664f20d1e3cf1ecd577c050bb2bc) with 0 transactions (0 removed)
+2026-11-28T11:32:50.263282Z ERROR logos_blockchain::network_service::backends::libp2p::gossipsub: failed to broadcast message to topic: /logos-blockchain/c025c6d2ea30f6338c463b115af83f926ed1211dbfcad685a96a5384513558ac/cryptarchia NoPeersSubscribedToTopic
+2026-11-28T11:32:51.193333Z  INFO logos_blockchain::chain::leader: proposed block HeaderId(7a7260e01d88f5975146b57db48f5b057c78cfe2a3fd5242f11f138fdc59ad83) with 1 transactions (0 removed)
+2026-11-28T11:32:51.524388Z ERROR logos_blockchain::network_service::backends::libp2p::gossipsub: failed to broadcast message to topic: /logos-blockchain/c025c6d2ea30f6338c463b115af83f926ed1211dbfcad685a96a5384513558ac/mempool NoPeersSubscribedToTopic
+2026-11-28T11:32:54.259312Z ERROR logos_blockchain::network_service::backends::libp2p::gossipsub: failed to broadcast message to topic: /logos-blockchain/c025c6d2ea30f6338c463b115af83f926ed1211dbfcad685a96a5384513558ac/cryptarchia NoPeersSubscribedToTopic
+2026-11-28T11:32:55.209713Z  INFO logos_blockchain::chain::leader: proposed block HeaderId(46610ebb345360a017746098db82f87e844f28ac58b6d5fb62e49d842acd1ee4) with 0 transactions (0 removed)
+2026-11-28T11:32:58.267365Z ERROR logos_blockchain::network_service::backends::libp2p::gossipsub: failed to broadcast message to topic: /logos-blockchain/c025c6d2ea30f6338c463b115af83f926ed1211dbfcad685a96a5384513558ac/cryptarchia NoPeersSubscribedToTopic
+2026-11-28T11:32:59.242989Z  INFO logos_blockchain::chain::leader: proposed block HeaderId(a1ea721c13f1370b902b96d20feb0afc1088f1cfb8934d8d7198fb0f1a2efdac) with 0 transactions (0 removed)
+2026-11-28T11:33:01.522009Z ERROR logos_blockchain::network_service::backends::libp2p::gossipsub: failed to broadcast message to topic: /logos-blockchain/c025c6d2ea30f6338c463b115af83f926ed1211dbfcad685a96a5384513558ac/mempool NoPeersSubscribedToTopic
+2026-11-28T11:33:02.230911Z ERROR logos_blockchain::network_service::backends::libp2p::gossipsub: failed to broadcast message to topic: /logos-blockchain/c025c6d2ea30f6338c463b115af83f926ed1211dbfcad685a96a5384513558ac/cryptarchia NoPeersSubscribedToTopic
+2026-11-28T11:33:03.219893Z  INFO logos_blockchain::chain::leader: proposed block HeaderId(b203cffbda21dbb419bbda7ecb0bcc7e9cf9113b287234f56ecc1422a2f86146) with 1 transactions (0 removed)
+2026-11-28T11:33:06.222136Z ERROR logos_blockchain::network_service::backends::libp2p::gossipsub: failed to broadcast message to topic: /logos-blockchain/c025c6d2ea30f6338c463b115af83f926ed1211dbfcad685a96a5384513558ac/cryptarchia NoPeersSubscribedToTopic
+2026-11-28T11:33:07.002176Z  INFO logos_blockchain::ledger::cryptarchia: epoch transition old_epoch=Epoch(43218) new_epoch=Epoch(43219) old_total_stake=1 new_total_stake=1 slot=Slot(2593140)
+2026-11-28T11:33:07.002284Z  INFO logos_blockchain::ledger::cryptarchia: epoch transition old_epoch=Epoch(43218) new_epoch=Epoch(43219) old_total_stake=1 new_total_stake=1 slot=Slot(2593140)
+2026-11-28T11:33:07.002324Z  INFO logos_blockchain::ledger::cryptarchia: epoch transition old_epoch=Epoch(43218) new_epoch=Epoch(43219) old_total_stake=1 new_total_stake=1 slot=Slot(2593140)
+2026-11-28T11:33:07.189766Z  INFO logos_blockchain::ledger::cryptarchia: epoch transition old_epoch=Epoch(43218) new_epoch=Epoch(43219) old_total_stake=1 new_total_stake=1 slot=Slot(2593140)
+2026-11-28T11:33:07.192479Z  INFO logos_blockchain::chain::leader: proposed block HeaderId(b7923796bd9689c8933daa10967e0b0bbb44d6ebbf198c1dda196e9b92d20b95) with 0 transactions (0 removed)
+2026-11-28T11:33:07.192496Z  INFO logos_blockchain::ledger::cryptarchia: epoch transition old_epoch=Epoch(43218) new_epoch=Epoch(43219) old_total_stake=1 new_total_stake=1 slot=Slot(2593140)
+2026-11-28T11:33:07.194291Z  INFO logos_blockchain::chain::service: Canonical TSI epoch state committed diagnostic="blend_reachability" event="tsi_epoch_committed" canonical=true from_epoch=43218 to_epoch=43219 skipped_epochs=0 source_block_slot=2593140 source_block_id=0xb7923796bd9689c8933daa10967e0b0bbb44d6ebbf198c1dda196e9b92d20b95 old_total_stake=1 new_total_stake=1
+2026-11-28T11:33:10.240427Z ERROR logos_blockchain::network_service::backends::libp2p::gossipsub: failed to broadcast message to topic: /logos-blockchain/c025c6d2ea30f6338c463b115af83f926ed1211dbfcad685a96a5384513558ac/cryptarchia NoPeersSubscribedToTopic
+2026-11-28T11:33:11.190097Z  INFO logos_blockchain::chain::leader: proposed block HeaderId(0e6b103a3d282a021dd98526e7f76945af8aeaad5645fd12ffd2bb6d40fe7843) with 1 transactions (0 removed)
+2026-11-28T11:33:11.522718Z ERROR logos_blockchain::network_service::backends::libp2p::gossipsub: failed to broadcast message to topic: /logos-blockchain/c025c6d2ea30f6338c463b115af83f926ed1211dbfcad685a96a5384513558ac/mempool NoPeersSubscribedToTopic
+2026-11-28T11:33:14.225300Z ERROR logos_blockchain::network_service::backends::libp2p::gossipsub: failed to broadcast message to topic: /logos-blockchain/c025c6d2ea30f6338c463b115af83f926ed1211dbfcad685a96a5384513558ac/cryptarchia NoPeersSubscribedToTopic
+2026-11-28T11:33:15.236219Z  INFO logos_blockchain::chain::leader: proposed block HeaderId(787d7ecc51c0a4b82284f6e423ef2d53ae74381596f268d3c247e4994adfb1e7) with 0 transactions (0 removed)
+2026-11-28T11:33:18.205852Z ERROR logos_blockchain::network_service::backends::libp2p::gossipsub: failed to broadcast message to topic: /logos-blockchain/c025c6d2ea30f6338c463b115af83f926ed1211dbfcad685a96a5384513558ac/cryptarchia NoPeersSubscribedToTopic
+the whole log: 108 lines, 25491 bytes; blocks proposed: 25, of which with transactions: 10, with a transaction removed: 0

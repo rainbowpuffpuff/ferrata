@@ -3,6 +3,9 @@
 //! real blocks re-keyed to {lab, k1, k2} (n = 3, t = 2), with attestations made by the devnet's seeded keys standing in
 //! for the run's: every case written is refused by the checkpoint program's rule with the error its meta names, the same
 //! attestations of the same tip alone reach t and are accepted, and the inputs the tool must not build are refused by it.
+// The lab's blocks are in the release candidates' layout (rc1 to rc3), which the default build reads; the LEZ v0.4.0
+// build (feature `lez-0-4-0`) has its own tests over a real v0.4.0 zone: tests/lez_0_4_0.rs.
+#![cfg(not(feature = "lez-0-4-0"))]
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;

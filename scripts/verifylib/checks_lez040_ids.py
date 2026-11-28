@@ -24,13 +24,14 @@ checkpoint/results/lez-0-4-0/box1/ids.tsv (the core piece's build box).
 """
 from __future__ import annotations
 
+import ast
 import hashlib
 import json
 import re
 import subprocess
 from pathlib import Path
 
-from .core import CheckFailed, Skipped, check, command, fail_if
+from .core import Check, CheckFailed, Skipped, check, command, fail_if, register
 
 RECORDS = "docs/port-v0.4.0/image-ids"
 TAGS = "docs/port-v0.4.0/lez-tags.json"
@@ -66,6 +67,21 @@ def _crate_dir(root: Path, p: Path) -> Path | None:
     return None
 
 
+def _built_sections(manifest: str) -> str:
+    """A Cargo.toml without its dev-dependency tables (`[dev-dependencies]`, `[dev-dependencies.X]`,
+    `[target.'cfg(..)'.dev-dependencies]`): cargo builds a crate's dev-dependencies only for that crate's own tests,
+    examples and benches, never when it builds the crate as a dependency or a guest binary."""
+    kept, dev = [], False
+    for line in manifest.splitlines():
+        header = re.match(r"\s*\[+\s*([^\]]+?)\s*\]+\s*(#.*)?$", line)
+        if header:
+            name = header.group(1)
+            dev = name == "dev-dependencies" or name.startswith("dev-dependencies.") or ".dev-dependencies" in name
+        if not dev:
+            kept.append(line)
+    return "\n".join(kept)
+
+
 def _workspace_root(root: Path, d: Path, ws: str) -> Path | None:
     """The guest workspace a crate of checkpoint/ belongs to (the nearest parent below checkpoint/ whose manifest has a
     [workspace] table), or None (checkpoint/'s own, a fixed input)."""
@@ -97,7 +113,7 @@ def _inputs(root: Path, crates: list, ws: str = "lez") -> list:
             continue
         seen.add(d)
         text = (d / "Cargo.toml").read_text()
-        refs = re.findall(r'path\s*=\s*"([^"]+)"', text)
+        refs = re.findall(r'path\s*=\s*"([^"]+)"', _built_sections(text))
         for block in re.findall(r"^methods\s*=\s*\[([^\]]*)\]", text, re.M | re.S):  # risc0-build's guest list
             refs += re.findall(r'"([^"]+)"', block)
         for ref in refs:
@@ -144,10 +160,34 @@ def _built(root: Path, paths: list, f: str) -> bool:
     return rel.parts[0] not in NOT_BUILT
 
 
+# A record's sources.tsv: `path<TAB>blob` of each input file of the build at its commit, for clones that lack the commit
+# (a commit of the port's unpublished history). Where the commit is present, the list must equal git's tree there.
+SOURCES = "sources.tsv"
+
+
+def _has_commit(ctx, commit: str) -> bool:
+    p = subprocess.run(["git", "cat-file", "-e", f"{commit}^{{commit}}"], cwd=_git(ctx), capture_output=True)
+    return p.returncode == 0
+
+
+def _listed_sources(rec: Path, paths: list) -> dict | None:
+    """{path: blob} of the record's sources.tsv under `paths` (None: the record has none)."""
+    f = rec / SOURCES
+    if not f.is_file():
+        return None
+    out = {}
+    for ln in f.read_text(encoding="utf-8").splitlines():
+        if not ln.strip() or ln.startswith("#"):
+            continue
+        path, blob = ln.split("\t")
+        if any(path == q.rstrip("/") or path.startswith(q.rstrip("/") + "/") for q in paths):
+            out[path] = blob
+    return out
+
+
 def _tree_at(ctx, commit: str, paths: list) -> dict:
     """{path: blob} of the files under `paths` at `commit`, from the repository's git objects."""
-    p = subprocess.run(["git", "cat-file", "-e", f"{commit}^{{commit}}"], cwd=_git(ctx), capture_output=True)
-    if p.returncode != 0:
+    if not _has_commit(ctx, commit):
         raise Skipped(f"this clone lacks commit {commit[:12]} the record names (`git fetch` and run again)")
     p = subprocess.run(["git", "ls-tree", "-r", "-z", commit, "--"] + paths, cwd=_git(ctx), capture_output=True)
     if p.returncode != 0:
@@ -182,8 +222,9 @@ TSV_HEADER = "workspace\tname\timage_id\tsha256_bin\tbytes_bin\tsha256_user_elf\
 
 def _doc_rows(text: str, problems: list) -> dict:
     """name -> (image id, binary sha256, bytes, user ELF sha256) from the v0.4.0 section of docs/image-ids.md (absent:
-    {}). The section names a guest with the suffix `_040` (`ferrata_rebate_040`): the document names each program once
-    (scripts/test_image_ids.py), and the release candidates' rows keep the plain names."""
+    {}). The section names a lez/ guest with the suffix `_040` (`ferrata_rebate_040`): the document names each program
+    once (scripts/test_image_ids.py), and the release candidates' rows keep the plain names; checkpoint/'s v0.4.0 guests
+    keep their records' names (`checkpoint_b_lez040`)."""
     if DOC_SECTION not in text:
         return {}
     sec = text.split(DOC_SECTION, 1)[1].split("\n## ", 1)[0]
@@ -191,11 +232,13 @@ def _doc_rows(text: str, problems: list) -> dict:
     for ln in sec.splitlines():
         if not ln.startswith("|"):
             continue
-        names = re.findall(r"`([a-z0-9_]+_040)`", ln)
+        names = re.findall(r"`([a-z0-9_]+_(?:lez)?040)`", ln)
         if not names:
             continue
         cells = [c.strip().strip("`") for c in ln.strip().strip("|").split("|")]
-        name = names[0].removesuffix("_040")
+        # lez/'s guests carry `_040` beside their release candidates' names; checkpoint/'s v0.4.0 guests are named
+        # `*_lez040` in their own record (checkpoint/results/lez-0-4-0/), which the table uses as it is.
+        name = names[0] if names[0].endswith("_lez040") else names[0].removesuffix("_040")
         if len(cells) != 5 or not re.fullmatch(r"0x[0-9a-f]{64}", cells[1]) or not re.fullmatch(r"[0-9a-f]{64}", cells[2]) \
                 or not re.fullmatch(r"[0-9]{1,3}(,[0-9]{3})*", cells[3]) or not re.fullmatch(r"[0-9a-f]{64}|-", cells[4]):
             problems.append(f"{DOC}: malformed v0.4.0 row for {name}: {ln[:120]}")
@@ -234,7 +277,16 @@ def lez040_image_ids(ctx):
             problems.append(f"{name}: build.json's ferrata_commit {commit!r} is not a 40-hex commit")
             continue
         paths = _inputs(ctx.root, list(b.get("crates", [])), str(b.get("workspace", "lez")))
-        then, now = _tree_at(ctx, commit, paths), _tree_here(ctx.root, paths)
+        listed = _listed_sources(bj.parent, paths)
+        if listed is not None and not _has_commit(ctx, commit):
+            then, source = listed, f"{SOURCES}'s list (this clone lacks {commit[:12]})"
+        else:
+            then, source = _tree_at(ctx, commit, paths), "the commit's"
+            if listed is not None and listed != then:
+                odd = sorted(f for f in set(listed) | set(then) if listed.get(f) != then.get(f))
+                problems.append(f"{name}: {SOURCES} differs from git's tree at {commit[:12]} ({len(odd)} file(s), "
+                                f"first {odd[0]})")
+        now = _tree_here(ctx.root, paths)
         then = {f: b for f, b in then.items() if _built(ctx.root, paths, f)}
         now = {f: b for f, b in now.items() if _built(ctx.root, paths, f)}
         for f in sorted(set(then) | set(now)):
@@ -266,7 +318,7 @@ def lez040_image_ids(ctx):
             full[key] = (r[2], r[3], int(r[4]), r[5])
         lines.append(f"{name}: {len(rows)} guest(s) built at {commit[:12]} on LEZ v0.4.0 {want_lez[:8]} "
                      f"({', '.join(r[1] + ' ' + r[2][:12] + '…' for r in rows if len(r) == 7)}); {len(now)} input "
-                     f"files of the build equal to the commit's")
+                     f"files of the build equal to {source}")
     for ws, other_rel in (("lez", OTHER_BUILD), ("checkpoint", OTHER_BUILD_CHECKPOINT)):
         other = ctx.root / other_rel
         mine_recs = [bj for bj in recs if json.loads(bj.read_text()).get("workspace", "lez") == ws]
@@ -316,3 +368,207 @@ command(id="lez040-image-ids-rebuild", family="hash", mode="offline", tier="test
              "a clean worktree beside the repository (scripts/verify-lez040-ids.sh)",
         against="the record's ids.tsv: image id and the R0BF binary's sha256 per guest",
         inputs=(RECORDS, "scripts/verify-lez040-ids.sh"))
+
+
+# ---- the v0.4.0 checkpoint programs where the vault and its tools pin them -----------------------------------------
+
+CP_FIXTURE = "vault/test/real/fixtures/zone-v040-four-keys.json"
+CP_FIXTURE_INPUT = "vault/test/real/inputs/zone-v040-four-keys-1"
+CP_PROOF = "checkpoint/results/lez-0-4-0/proof-four-keys"
+CP_SUITE = "vault/test/real/ZoneV040.t.sol"
+CP_DEPLOY_CORE = "vault/script/deploy_core.py"
+CP_DEPLOY_TOOL = "vault/script/deploy_sepolia.py"  # what imports deploy_core.py to deploy
+CP_TEMPLATE = "vault/script/params/sepolia-v040.template.json"
+# The fixture's fields that are the input's (its meta), word for word.
+CP_SHARED = ("journal", "journalSha256", "keys", "postingTimeframe", "configTipHash", "parentTipId", "parentTipHash",
+             "tipId", "tipHash", "lezConfigId", "parentState", "newState")
+
+
+def _checkpoint_record_ids(root: Path, problems: list) -> dict:
+    """name -> image id over every checkpoint record (build.json "workspace": "checkpoint"); a disagreement is a
+    problem."""
+    ids = {}
+    for bj in sorted((root / RECORDS).glob("*/build.json")):
+        if json.loads(bj.read_text()).get("workspace", "lez") != "checkpoint":
+            continue
+        for ln in (bj.parent / "ids.tsv").read_text().splitlines()[1:]:
+            c = ln.split("\t")
+            if len(c) != 7:
+                continue
+            if c[1] in ids and ids[c[1]] != c[2]:
+                problems.append(f"{bj.parent.name}: {c[1]} is {c[2]}, another checkpoint record says {ids[c[1]]}")
+            ids.setdefault(c[1], c[2])
+    return ids
+
+
+# Registered in verify.py's catalogue (CI's verify job runs it with every quick check); `scripts/check-lez040-pins.py`
+# and its tamper tests run the same object, `PINS_CHECK` (at the end of this file).
+PINS = dict(id="lez040-checkpoint-pins", family="hash", mode="offline", needs=("python3",),
+       title="The v0.4.0 checkpoint programs' ids where the vault and its tools pin them; the real-proof fixture held "
+             "to its input",
+       what=f"{CP_SUITE}'s CHECKPOINT_B_LEZ040_IMAGE_ID, the fixture {CP_FIXTURE} (its imageId, journal and fields), "
+            f"{CP_DEPLOY_CORE}'s v0.4.0 pair (its IDS_31 literals, read from the source, with a syntactic hold over it "
+            f"and {CP_DEPLOY_TOOL}: plain and reflective changes to the table refused, not a guarantee of the value the "
+            f"running tool uses), {CP_TEMPLATE}; the proof's records in {CP_PROOF}/",
+       against=f"the checkpoint records' ids.tsv ({RECORDS}/, held to the source by lez040-image-ids) and the build box's "
+               f"{OTHER_BUILD_CHECKPOINT}; the fixture input's meta ({CP_FIXTURE_INPUT}/cp-lez040-b.json, held to "
+               "checkpoint-core by its test) and the input's sha256",
+       inputs=(RECORDS, OTHER_BUILD_CHECKPOINT, CP_FIXTURE, CP_FIXTURE_INPUT, CP_PROOF, CP_SUITE, CP_DEPLOY_CORE,
+               CP_DEPLOY_TOOL, CP_TEMPLATE))
+
+
+_DYNAMIC = {"globals", "locals", "vars", "exec", "eval", "compile", "setattr", "delattr", "getattr", "__import__",
+            "__builtins__", "import_module", "reload"}
+# Modules through which a module's names are reached by other means than its own statements.
+_REFLECTIVE = {"builtins", "importlib", "inspect", "gc", "ctypes", "types", "operator", "sys"}
+
+
+def _reflective_uses(tree: ast.AST, allow_modules: set) -> list:
+    """The constructs of `tree` that reach a module's names dynamically: the names and attributes of `_DYNAMIC`, any
+    dunder attribute (`__dict__`, `__globals__`, ...), any dunder name but `__file__` and `__name__`, `.modules`, and an
+    import of a `_REFLECTIVE` module (by any alias) other than `allow_modules`."""
+    bad = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Name) and (node.id in _DYNAMIC or (node.id.startswith("__")
+                                                                   and node.id not in ("__file__", "__name__"))):
+            bad.append(f"line {node.lineno}: {node.id}")
+        if isinstance(node, ast.Attribute) and (node.attr in _DYNAMIC | {"modules"} or node.attr.startswith("__")):
+            bad.append(f"line {node.lineno}: .{node.attr}")
+        if isinstance(node, ast.Import):
+            bad += [f"line {node.lineno}: import {a.name}" for a in node.names
+                    if a.name.split(".")[0] in _REFLECTIVE - allow_modules]
+        if isinstance(node, ast.ImportFrom) and (node.module or "").split(".")[0] in _REFLECTIVE - allow_modules:
+            bad.append(f"line {node.lineno}: from {node.module} import ...")
+    return bad
+
+
+def _deploy_pins(root: Path, problems: list) -> dict:
+    """deploy_core.py's IDS_31, read from its source without running it (a second reviewer, rounds 4 to 6: its first
+    literal is not what the tool uses if a later statement changes it, and loading the module would run the input under
+    check). Held: one top-level `IDS_31 = {...}` of string literals, each id `0x` and 64 lowercase hex digits, no key
+    twice; every other use of the name a read `IDS_31["<literal>"]`; and, in deploy_core.py and in the deploy tool that
+    imports it, none of the constructs that reach a module's names dynamically (`_reflective_uses`: globals(), exec,
+    getattr, dunder attributes such as `__dict__`, imports of builtins, importlib, inspect, ...; the tool may import
+    sys) nor the name IDS_31 in the tool. Anything else is refused, and the pair then counts as absent. A syntactic
+    hold: it refuses the plain and the usual dynamic ways to change the table, not every program that could (a value
+    passed through other objects); such a change to the deploy tool is a reviewer's to catch."""
+    path = root / CP_DEPLOY_CORE
+    try:
+        tree = ast.parse(path.read_text(), filename=CP_DEPLOY_CORE)
+    except (SyntaxError, ValueError) as e:
+        problems.append(f"{CP_DEPLOY_CORE}: does not parse ({e})")
+        return {}
+    bad, found, reads = [], [], set()
+    for st in tree.body:
+        if isinstance(st, ast.Assign) and [type(t) for t in st.targets] == [ast.Name] and st.targets[0].id == "IDS_31":
+            found.append(st)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Subscript) and isinstance(node.value, ast.Name) and node.value.id == "IDS_31":
+            if isinstance(node.ctx, ast.Load) and isinstance(node.slice, ast.Constant) and isinstance(node.slice.value, str):
+                reads.add(id(node.value))
+        if isinstance(node, (ast.Global, ast.Nonlocal)) and "IDS_31" in node.names:
+            bad.append(f"line {node.lineno}: {type(node).__name__.lower()} IDS_31")
+        if isinstance(node, ast.Attribute) and node.attr == "IDS_31":
+            bad.append(f"line {node.lineno}: .IDS_31")
+        if isinstance(node, ast.alias) and "IDS_31" in (node.name, node.asname):
+            bad.append(f"line {node.lineno}: an import naming IDS_31")
+        if isinstance(node, ast.Constant) and node.value == "IDS_31":
+            bad.append(f"line {node.lineno}: the string 'IDS_31'")
+    bad += _reflective_uses(tree, set())
+    targets = {id(st.targets[0]) for st in found}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Name) and node.id == "IDS_31" and id(node) not in targets | reads:
+            bad.append(f"line {node.lineno}: IDS_31 changed, aliased or passed on (only IDS_31[\"<literal>\"] reads are held)")
+    if len(found) != 1:
+        bad.append(f"{len(found)} top-level assignments of IDS_31, not one")
+    pins = {}
+    if len(found) == 1:
+        d = found[0].value
+        ok = isinstance(d, ast.Dict) and all(
+            isinstance(k, ast.Constant) and isinstance(k.value, str) and isinstance(v, ast.Constant)
+            and isinstance(v.value, str) for k, v in zip(d.keys, d.values))
+        if not ok:
+            bad.append(f"line {found[0].lineno}: IDS_31 is not a literal dict of strings")
+        else:
+            for k, v in zip(d.keys, d.values):
+                if k.value in pins:
+                    bad.append(f"line {k.lineno}: IDS_31 gives {k.value!r} twice")
+                if not re.fullmatch(r"0x[0-9a-f]{64}", v.value):
+                    bad.append(f"line {v.lineno}: IDS_31[{k.value!r}] is not 0x and 64 lowercase hex digits")
+                pins[k.value] = v.value
+    tool = root / CP_DEPLOY_TOOL
+    if tool.is_file():
+        text = tool.read_text()
+        if "IDS_31" in text:
+            bad.append(f"{CP_DEPLOY_TOOL} names IDS_31 (the check reads deploy_core.py's alone)")
+        try:
+            bad += [f"{CP_DEPLOY_TOOL} {b}" for b in _reflective_uses(ast.parse(text, filename=CP_DEPLOY_TOOL), {"sys"})]
+        except (SyntaxError, ValueError) as e:
+            bad.append(f"{CP_DEPLOY_TOOL} does not parse ({e})")
+    for b in bad:
+        problems.append(f"{CP_DEPLOY_CORE}: {b}")
+    return {} if bad else pins
+
+
+def lez040_checkpoint_pins(ctx):
+    root = ctx.root
+    problems, lines = [], []
+    ids = _checkpoint_record_ids(root, problems)
+    b, a = ids.get("checkpoint_b_lez040"), ids.get("checkpoint_lez040")
+    if not (b and a):
+        raise CheckFailed(f"no checkpoint record under {RECORDS}/ lists checkpoint_b_lez040 and checkpoint_lez040")
+    box = {}
+    for ln in (root / OTHER_BUILD_CHECKPOINT).read_text().splitlines()[1:]:
+        c = ln.split("\t")
+        if len(c) == 7 and c[0] == "checkpoint":
+            box[c[1]] = c[2]
+    for name in ("segment_lez040", "checkpoint_lez040", "checkpoint_b_lez040"):
+        if ids.get(name) != box.get(name):
+            problems.append(f"{OTHER_BUILD_CHECKPOINT}: {name} is {box.get(name)}, the record says {ids.get(name)}")
+    fx = json.loads((root / CP_FIXTURE).read_text())
+    if fx.get("imageId") != b:
+        problems.append(f"{CP_FIXTURE}: imageId {fx.get('imageId')} is not checkpoint_b_lez040's {b}")
+    suite = (root / CP_SUITE).read_text()
+    m = re.search(r"CHECKPOINT_B_LEZ040_IMAGE_ID\s*=\s*(0x[0-9a-fA-F]{64})", suite)
+    if not m or m.group(1).lower() != b:
+        problems.append(f"{CP_SUITE}: CHECKPOINT_B_LEZ040_IMAGE_ID is {m.group(1) if m else 'absent'}, not {b}")
+    effective = _deploy_pins(root, problems)
+    for name, want in (("checkpoint_b_lez040", b), ("checkpoint_lez040", a)):
+        got = effective.get(name, "absent")
+        if got != want:
+            problems.append(f"{CP_DEPLOY_CORE}: IDS_31[{name!r}] is {got}, not {want}")
+    t = json.loads((root / CP_TEMPLATE).read_text())
+    for key, want in (("checkpointImageIdB", b), ("checkpointImageIdA", a)):
+        if str(t.get(key, "")).lower() != want:
+            problems.append(f"{CP_TEMPLATE}: {key} is {t.get(key)}, not {want}")
+    meta = json.loads((root / CP_FIXTURE_INPUT / "cp-lez040-b.json").read_text())
+    for key in CP_SHARED:
+        if fx.get(key) != meta.get(key):
+            problems.append(f"{CP_FIXTURE}: {key} differs from the input's meta ({CP_FIXTURE_INPUT}/cp-lez040-b.json)")
+    journal = bytes.fromhex(str(fx.get("journal", "")).removeprefix("0x"))
+    if "0x" + hashlib.sha256(journal).hexdigest() != fx.get("journalSha256"):
+        problems.append(f"{CP_FIXTURE}: journalSha256 is not the sha256 of its journal")
+    data = (root / CP_FIXTURE_INPUT / "cp-lez040-b.input").read_bytes()
+    input_sha = hashlib.sha256(data).hexdigest()
+    prove = json.loads((root / CP_PROOF / "prove.json").read_text())
+    if "0x" + input_sha != meta.get("inputSha256") or input_sha != prove.get("input_sha256"):
+        problems.append(f"{CP_FIXTURE_INPUT}/cp-lez040-b.input: sha256 {input_sha} is not the meta's inputSha256 and "
+                        f"the proof's input_sha256 ({CP_PROOF}/prove.json)")
+    if prove.get("image_id") != b:
+        problems.append(f"{CP_PROOF}/prove.json: proven under {prove.get('image_id')}, not {b}")
+    g = json.loads((root / CP_PROOF / "groth16.json").read_text())
+    seal = (root / CP_PROOF / "seal.hex").read_text().strip()
+    if g.get("image_id") != b or "0x" + str(g.get("journal_sha256")) != fx.get("journalSha256"):
+        problems.append(f"{CP_PROOF}/groth16.json: its image id or journal digest is not the fixture's")
+    if seal != fx.get("seal"):
+        problems.append(f"{CP_FIXTURE}: its seal is not {CP_PROOF}/seal.hex")
+    fail_if(problems, "the v0.4.0 checkpoint programs' pins")
+    lines.append(f"checkpoint_b_lez040 {b[:18]}… and checkpoint_lez040 {a[:18]}… (the checkpoint records, the box's build) "
+                 f"are what {CP_SUITE}, the fixture, {CP_DEPLOY_CORE} and {CP_TEMPLATE} pin")
+    lines.append(f"the fixture's {len(CP_SHARED)} shared fields are its input's meta's; the input's sha256 is the meta's "
+                 "and the proof's; the seal and journal digest are the proof's")
+    return lines
+
+
+# The check as an object of verify's kind, registered in its catalogue (see `PINS`).
+PINS_CHECK = register(Check(fn=lez040_checkpoint_pins, **PINS))

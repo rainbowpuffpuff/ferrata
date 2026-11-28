@@ -316,6 +316,59 @@ fn mutated_zone_blocks_are_refused_with_the_error_for_what_broke() {
 
 // ---- the zone's inscriptions under the bedrock-0-3-5 Mantle layout ------------------------------------
 
+/// A deterministic random sweep of the parser and the link (`checkpoint/fidelity-lez-0-4-0` holds the parser to LEZ's
+/// own decoder): 20,000 changes of one byte (a random position of a random one of the zone's 107 real blocks, xored
+/// with a random non-zero mask). Each is refused by the parser or fails the link the rules check before they read a
+/// block's calls (`rule::link_block`: the recomputed hash against the stored one, the block id and the parent hash),
+/// and none panics, but for the last byte, `bedrock_status`, which LEZ's block hash does not cover
+/// (`hash_parsed_block`) and neither the link nor a segment reads: a change there parses to the same block but its
+/// status, or is refused (a status above 2). It keeps the link, not every checkpoint: at a block a checkpoint anchors
+/// on, the inscription's signature covers it ([`a_status_change_breaks_only_the_producers_inscription`]).
+#[test]
+fn one_byte_changes_to_real_v040_blocks_are_refused_or_fail_the_link() {
+    let z = zone();
+    let mut state: u64 = 0x9e37_79b9_7f4a_7c15;
+    let mut next = || {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        state
+    };
+    let (mut refused, mut unlinked, mut status) = (0u32, 0u32, 0u32);
+    for _ in 0..20_000 {
+        let i = (next() % z.blocks.len() as u64) as usize;
+        let original = &z.blocks[i];
+        let at = (next() % original.len() as u64) as usize;
+        let mask = (next() % 255 + 1) as u8;
+        let mut b = original.clone();
+        b[at] ^= mask;
+        let before = parse(original).unwrap();
+        let header = before.header;
+        match parse(&b) {
+            Err(_) => refused += 1,
+            Ok(summary) if at == original.len() - 1 => {
+                // The status byte: the same block but its status (LEZ's hash and the rules leave it out).
+                assert_eq!(
+                    (summary.header, summary.tx_count, summary.receipts),
+                    (header, before.tx_count, before.receipts)
+                );
+                assert_ne!(summary.status, before.status);
+                status += 1;
+            }
+            Ok(summary) => {
+                let hash = hash_parsed_block(&b).unwrap();
+                let links = hash == summary.header.hash
+                    && summary.header.block_id == header.block_id
+                    && summary.header.prev_block_hash == header.prev_block_hash;
+                assert!(!links, "block {} with byte {at} xored by {mask:#04x} parses and links", i + 1);
+                unlinked += 1;
+            }
+        }
+    }
+    assert_eq!(refused + unlinked + status, 20_000);
+    assert!(refused > 0 && unlinked > 0, "both kinds of refusal: {refused} by the parser, {unlinked} by the link");
+}
+
 #[test]
 fn every_inscription_checks_in_the_0_3_5_layout_with_the_zones_fork_digest() {
     let z = zone();
@@ -554,6 +607,38 @@ fn rule_b_over_the_zone_with_the_real_producer() {
         rule::run_checkpoint_b(&far).unwrap_err(),
         bedrock_0_3_5::Error::Core(Error::NotADescendant { tip_id: 27 })
     );
+}
+
+/// The status byte (`bedrock_status`, the last), outside LEZ's block hash and read by no rule, changed in a block of
+/// the checkpoint: at the block the producer inscribed (T), its inscription's signature, over the whole block
+/// (`mantle::check`), no longer holds and rule (B) refuses; at another block, the checkpoint is the same (a second
+/// reviewer, round 5, on the sweep above).
+#[test]
+fn a_status_change_breaks_only_the_producers_inscription() {
+    let z = zone();
+    let c = config(&z);
+    let (keys, attestors) = rule_b_setup(&z);
+    let atts = attestations(&c, &z, &keys, &attestors, &[T, T + 1, T + 2]);
+    let run = |blocks: &[Vec<u8>]| {
+        let mut input = input_b(&c, &z, genesis_state(&z, keys.clone()), 0, T + 2, atts.clone());
+        input.blocks = blocks.iter().map(Vec::as_slice).collect();
+        rule::run_checkpoint_b(&input).map(|out| out.journal)
+    };
+    let journal = run(&z.blocks[..=T + 2]).unwrap();
+    for at in [2, T - 1, T, T + 1] {
+        let mut blocks: Vec<Vec<u8>> = z.blocks[..=T + 2].to_vec();
+        let status = blocks[at].last_mut().unwrap();
+        *status = if *status == 0 { 1 } else { 0 };
+        if at == T {
+            assert_eq!(
+                run(&blocks).unwrap_err(),
+                bedrock_0_3_5::Error::Core(Error::BadSignature),
+                "the producer's block"
+            );
+        } else {
+            assert_eq!(run(&blocks).unwrap(), journal, "block index {at}: the same checkpoint");
+        }
+    }
 }
 
 #[test]

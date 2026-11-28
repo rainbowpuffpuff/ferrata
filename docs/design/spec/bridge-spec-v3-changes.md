@@ -158,7 +158,8 @@ signer next to every sequencer.
   whoever holds the keys.
 - A payee that can never receive keeps its `owed` balance forever.
 - Retired keys stay counted until a finalised checkpoint carries the rotation; LEZ's
-  `exit_delay` (about 40 min on testnet values) is shorter than `W`.
+  `exit_delay` (about 40 min on testnet values) is shorter than `W`. (LEZ v0.4.0 has no `exit_delay`, [#1026](https://github.com/logos-blockchain/logos-execution-zone/pull/1026):
+  the stake leaves once the key's removal is final on Logos Blockchain, `2 × finality_depth − 1` of its blocks later.)
 
 ## D9. §3.2–3.3 Leaf index range
 

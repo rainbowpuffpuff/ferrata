@@ -520,5 +520,482 @@ class CliEndToEnd(unittest.TestCase):
         self.assertEqual(r.status, "FAIL", r.lines)
 
 
+class Lez040CiRunTamperTests(unittest.TestCase):
+    """lez040-run-ci: GitHub's recorded run of the v0.4.0 jobs. A copy of its inputs passes; a log byte, a conclusion,
+    a shard's totals, the privacy summary or the guests' ids altered (with SHA256SUMS made to match where the case is
+    about more than the pin) must FAIL with a line naming the difference."""
+    CID = "lez040-run-ci"
+    BASE = "docs/port-v0.4.0/ci-6a539b7f"
+
+    @classmethod
+    def setUpClass(cls):
+        SCRATCH.mkdir(parents=True, exist_ok=True)
+
+    def _copy(self, destination: Path) -> Path:
+        for rel in sorted(set(REGISTRY[self.CID].inputs)):
+            source, target = ROOT / rel, destination / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            (shutil.copytree if source.is_dir() else shutil.copy2)(source, target)
+        return destination
+
+    def _result(self, edit=None):
+        with tempfile.TemporaryDirectory(prefix="ci-run-", dir=SCRATCH) as temporary:
+            root = self._copy(Path(temporary))
+            if edit:
+                edit(root)
+            return run_check(REGISTRY[self.CID], Ctx(root=root, git_dir=ROOT))
+
+    def _repin(self, root: Path, rel: str, raw: bytes | None = None) -> None:
+        """Rewrite one recorded file (a log given uncompressed) and SHA256SUMS to match it."""
+        import gzip, hashlib
+        base = root / self.BASE
+        sums = dict(line.split("  ", 1)[::-1] for line in (base / "SHA256SUMS").read_text().splitlines())
+        if rel.endswith(".log.gz"):
+            packed = gzip.compress(raw, mtime=0)
+            (base / rel).write_bytes(packed)
+            sums[rel[:-3]] = hashlib.sha256(raw).hexdigest()
+            sums[rel] = hashlib.sha256(packed).hexdigest()
+        else:
+            sums[rel] = hashlib.sha256((base / rel).read_bytes()).hexdigest()
+        (base / "SHA256SUMS").write_text("".join(f"{h}  {r}\n" for r, h in sorted(sums.items())))
+
+    def _log_edit(self, job_file: str, old: str, new: str, count: int = 1):
+        import gzip
+        def edit(root):
+            rel = f"logs/{job_file}.log.gz"
+            raw = gzip.decompress((root / self.BASE / rel).read_bytes()).decode()
+            self.assertEqual(raw.count(old), count, f"{job_file}: {old!r}")
+            self._repin(root, rel, raw.replace(old, new, 1).encode())
+        return edit
+
+    def _fails(self, edit, contains: str):
+        r = self._result(edit)
+        self.assertEqual(r.status, "FAIL", r.lines)
+        self.assertTrue(any(contains.casefold() in ln.casefold() for ln in r.lines), r.lines)
+
+    def test_01_passes_on_the_tree_and_on_a_copy(self):
+        self.assertEqual(run_check(REGISTRY[self.CID], Ctx(root=ROOT, git_dir=ROOT)).status, "PASS")
+        self.assertEqual(self._result().status, "PASS")
+
+    def test_a_log_byte_changed_without_the_pin(self):
+        import gzip
+        def edit(root):
+            path = root / self.BASE / "logs/lez-040__harness-3_.log.gz"
+            raw = gzip.decompress(path.read_bytes()).replace(b"test result: ok. ", b"test result: ok.  ", 1)
+            path.write_bytes(gzip.compress(raw, mtime=0))
+        self._fails(edit, "differs from SHA256SUMS")
+
+    def _edit_run(self, change):
+        def edit(root):
+            path = root / self.BASE / "run.json"
+            record = json.loads(path.read_text(encoding="utf-8"))
+            change(record)
+            path.write_text(json.dumps(record, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+            self._repin(root, "run.json")
+        return edit
+
+    def test_a_job_conclusion(self):
+        def change(record):
+            next(j for j in record["jobs"] if j["name"] == "lez-040 (harness-2)")["conclusion"] = "failure"
+        self._fails(self._edit_run(change), "harness-2): conclusion")
+
+    def test_another_commit(self):
+        def change(record):
+            record["run"]["head_sha"] = "6a539b7fd486a34321bdc365600d48a17408f08e"
+        self._fails(self._edit_run(change), "head_sha")
+
+    def test_a_shard_total(self):
+        import gzip, re as re_
+        def edit(root):
+            rel = "logs/lez-040__harness-1_.log.gz"
+            raw = gzip.decompress((root / self.BASE / rel).read_bytes()).decode()
+            raw = re_.sub(r"test result: ok\. (\d+) passed", lambda m: f"test result: ok. {int(m.group(1)) + 1} passed", raw, count=1)
+            self._repin(root, rel, raw.encode())
+        self._fails(edit, "harness-1")
+
+    def _count(self, job_file: str, needle: str) -> int:
+        import gzip
+        raw = gzip.decompress((ROOT / self.BASE / f"logs/{job_file}.log.gz").read_bytes()).decode()
+        return raw.count(needle)
+
+    def test_a_failed_test_binary(self):
+        n = self._count("lez-040__harness-4_", "test result: ok.")
+        self._fails(self._log_edit("lez-040__harness-4_", "test result: ok.", "test result: FAILED.", count=n), "FAILED")
+
+    def test_another_tag_selected(self):
+        n = self._count("lez-040__updater-gate_", "LEZ v0.4.0 (lez/scripts/lez-select.sh)")
+        def edit(root):
+            import gzip
+            rel = "logs/lez-040__updater-gate_.log.gz"
+            raw = gzip.decompress((root / self.BASE / rel).read_bytes()).decode()
+            self._repin(root, rel, raw.replace("LEZ v0.4.0 (lez/scripts/lez-select.sh)", "LEZ v0.4.0-rc3 (lez/scripts/lez-select.sh)").encode())
+        self.assertGreaterEqual(n, 1)
+        self._fails(edit, "does not select LEZ v0.4.0")
+
+    def test_the_privacy_summary(self):
+        self._fails(self._log_edit("lez-040__updater-privacy_", "summary: 6 of 33 checks FAILED", "summary: 5 of 33 checks FAILED"),
+                    "privacy suite's summary")
+
+    def test_a_printed_guest_id(self):
+        self._fails(self._log_edit("lez-040-guests", "ferrata_msg\t0xcefe3560", "ferrata_msg\t0xcefe3561"),
+                    "ids the job printed differ")
+
+    def test_the_recorded_ids_table(self):
+        self._fails(lambda root: _replace(root / "lez/results/v0.4.0/ids-v0.4.0.tsv", "ferrata_msg\t0xcefe3560",
+                                          "ferrata_msg\t0xcefe3561"), "ids the job printed differ")
+
+
+class Lez040CiZoneTamperTests(unittest.TestCase):
+    """lez040-run-ci-zone: the box run of sequencer.yml's sequencer-zone-v040. A copy of its inputs passes; a step that
+    did not exit 0, a step missing, a job command the README lacks, or a fact the checker refuses must FAIL."""
+    CID = "lez040-run-ci-zone"
+    REC = "e2e/runs/ci-zone-v040"
+
+    @classmethod
+    def setUpClass(cls):
+        SCRATCH.mkdir(parents=True, exist_ok=True)
+
+    def _result(self, edit=None):
+        with tempfile.TemporaryDirectory(prefix="ci-zone-", dir=SCRATCH) as temporary:
+            root = Path(temporary)
+            for rel in sorted(set(REGISTRY[self.CID].inputs)):
+                source, target = ROOT / rel, root / rel
+                target.parent.mkdir(parents=True, exist_ok=True)
+                (shutil.copytree if source.is_dir() else shutil.copy2)(source, target)
+            if edit:
+                edit(root)
+            return run_check(REGISTRY[self.CID], Ctx(root=root, git_dir=ROOT))
+
+    def _fails(self, edit, contains):
+        r = self._result(edit)
+        self.assertEqual(r.status, "FAIL", r.lines)
+        self.assertTrue(any(contains.casefold() in ln.casefold() for ln in r.lines), r.lines)
+
+    def test_01_passes(self):
+        self.assertEqual(run_check(REGISTRY[self.CID], Ctx(root=ROOT, git_dir=ROOT)).status, "PASS")
+        self.assertEqual(self._result().status, "PASS")
+
+    def test_a_step_failed(self):
+        self._fails(lambda root: _replace(root / self.REC / "ci/steps.txt", "vote exit 0", "vote exit 1"),
+                    "step vote exit 1 did not exit 0")
+
+    def test_a_step_missing(self):
+        def edit(root):
+            path = root / self.REC / "ci/steps.txt"
+            path.write_text("".join(ln + "\n" for ln in path.read_text().splitlines() if " risc0 " not in ln))
+        self._fails(edit, "the steps in order")
+
+    def test_a_job_command_not_run(self):
+        self._fails(lambda root: _replace(root / self.REC / "README.md", "ZONE_BUNDLE_JOBS=4 checkpoint/attestor/zone-bundle.sh",
+                                          "ZONE_BUNDLE_JOBS=8 checkpoint/attestor/zone-bundle.sh"),
+                    "is not among the commands it ran")
+
+    def test_a_fact_the_checker_refuses(self):
+        def edit(root):
+            path = root / self.REC / "vote/facts.json"
+            facts = json.loads(path.read_text())
+            text = json.dumps(facts)
+            path.write_text(text.replace('"bedrock_took_params": true', '"bedrock_took_params": false'))
+            self.assertNotEqual(path.read_text(), text if '"bedrock_took_params": true' in text else "")
+        self._fails(edit, "check_zone_v040.py says")
+
+
+class Lez040SeqAttestTamperTests(unittest.TestCase):
+    """lez040-run-sequencer-attest: CI's check stage on the box record of sequencer-attest-v040. A copy of its inputs
+    passes; a failed step before the check, the private attestation's row gone, or a guest id that is not the
+    documented one must FAIL."""
+    CID = "lez040-run-sequencer-attest"
+    REC = "e2e/runs/ci-sequencer-attest-v040"
+
+    @classmethod
+    def setUpClass(cls):
+        SCRATCH.mkdir(parents=True, exist_ok=True)
+
+    def _result(self, edit=None):
+        with tempfile.TemporaryDirectory(prefix="seq-attest-", dir=SCRATCH) as temporary:
+            root = Path(temporary)
+            for rel in sorted(set(REGISTRY[self.CID].inputs)):
+                source, target = ROOT / rel, root / rel
+                target.parent.mkdir(parents=True, exist_ok=True)
+                (shutil.copytree if source.is_dir() else shutil.copy2)(source, target)
+            if edit:
+                edit(root)
+            return run_check(REGISTRY[self.CID], Ctx(root=root, git_dir=ROOT))
+
+    def _fails(self, edit, contains):
+        r = self._result(edit)
+        self.assertEqual(r.status, "FAIL", r.lines)
+        self.assertTrue(any(contains.casefold() in ln.casefold() for ln in r.lines), r.lines)
+
+    def test_01_passes(self):
+        self.assertEqual(run_check(REGISTRY[self.CID], Ctx(root=ROOT, git_dir=ROOT)).status, "PASS")
+        r = self._result()
+        self.assertEqual(r.status, "PASS", r.lines)
+
+    def test_a_step_before_the_check_failed(self):
+        self._fails(lambda root: _replace(root / self.REC / "ci/steps.txt", " build exit 0 ", " build exit 2 "),
+                    "step build exit 2")
+
+    def test_the_private_attestation_row_gone(self):
+        def edit(root):
+            path = root / self.REC / "records/run.tsv"
+            path.write_text("".join(ln + "\n" for ln in path.read_text().splitlines()
+                                    if "AttestPrivately" not in ln))
+        self._fails(edit, "private attestation")
+
+    def test_a_guest_id_not_the_documented_one(self):
+        self._fails(lambda root: _replace(root / self.REC / "guest-ids.tsv", "ferrata_consumer\t41a36bde",
+                                          "ferrata_consumer\t41a36bdf"), "is not docs/image-ids.md's v0.4.0 id")
+
+
+class Lez040CiGatesTamperTests(unittest.TestCase):
+    """lez040-ci-gates: a v0.4.0 job runs without continue-on-error only on a recorded passing run of it whose tree has
+    this tree's inputs of the job. With every job shown (continue-on-error) it passes; a job that gates on GitHub's run
+    at another tree, on a failed box run, or on a run before its steps changed must FAIL; a passing box run at this
+    tree (HEAD) qualifies it."""
+    CID = "lez040-ci-gates"
+    GUESTS = "  lez-040-guests:\n    runs-on: ubuntu-latest\n    timeout-minutes: 90\n    continue-on-error: true\n"
+
+    @classmethod
+    def setUpClass(cls):
+        SCRATCH.mkdir(parents=True, exist_ok=True)
+        import subprocess
+        cls.HEAD = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True,
+                                  check=True).stdout.strip()
+
+    def _result(self, edit=None):
+        with tempfile.TemporaryDirectory(prefix="ci-gates-", dir=SCRATCH) as temporary:
+            root = Path(temporary)
+            for rel in sorted(set(REGISTRY[self.CID].inputs)):
+                source, target = ROOT / rel, root / rel
+                if not source.exists():  # a record not yet made (the -gate runs)
+                    continue
+                target.parent.mkdir(parents=True, exist_ok=True)
+                (shutil.copytree if source.is_dir() else shutil.copy2)(source, target)
+            if edit:
+                edit(root)
+            return run_check(REGISTRY[self.CID], Ctx(root=root, git_dir=ROOT))
+
+    def _box(self, root, line, gate_guests=True, step_edit=None, steps=None):
+        if gate_guests:
+            _replace(root / ".github/workflows/ci.yml", self.GUESTS, self.GUESTS.replace("    continue-on-error: true\n", ""))
+        if step_edit:
+            _replace(root / ".github/workflows/ci.yml", *step_edit)
+        box = root / "docs/port-v0.4.0/ci-box-test"
+        box.mkdir(parents=True)
+        (box / "README.md").write_text(f"The tree was `lez-040-pub` at `{self.HEAD}`.\n")
+        (box / "jobs.txt").write_text(line + "\n")
+        if steps is None:
+            steps = ["1-check-shards exit 0", "1-install-risc0 exit 0", "1-fetch-upstream exit 0", "guests-ids exit 0",
+                     "guests-diff exit 0", "guests-fidelity exit 101"]
+        (box / "steps-1.txt").write_text("".join(f"{ln} 1 s 00:00:00\n" for ln in steps))
+        for ln in steps:
+            (box / f"{ln.split()[0]}.log").write_text("log\n")
+
+    def test_01_passes(self):
+        self.assertEqual(run_check(REGISTRY[self.CID], Ctx(root=ROOT, git_dir=ROOT)).status, "PASS")
+        self.assertEqual(self._result().status, "PASS")
+
+    def test_a_gate_on_githubs_run_at_another_tree(self):
+        def edit(root):
+            path = root / ".github/workflows/ci.yml"
+            text = path.read_text()
+            head = "  lez-040:\n    name: lez-040 (${{ matrix.shard }})\n    runs-on: ubuntu-latest\n    timeout-minutes: 120\n"
+            path.write_text(text.replace(head + "    continue-on-error: true\n", head, 1))
+        r = self._result(edit)
+        self.assertEqual(r.status, "FAIL", r.lines)
+        self.assertTrue(any("no recorded run of 'lez-040 (harness-1)'" in ln for ln in r.lines), r.lines)
+
+    def test_a_passing_box_run_at_this_tree_qualifies(self):
+        r = self._result(lambda root: self._box(root, "lez-040-guests exit 0"))
+        self.assertEqual(r.status, "PASS", r.lines)
+        self.assertTrue(any(ln.startswith("lez-040-guests: gates; lez-040-guests: docs/port-v0.4.0/ci-box-test")
+                            for ln in r.lines), r.lines)
+
+    def test_a_box_record_without_the_jobs_steps_does_not_qualify(self):
+        """Round 4 of review: jobs.txt alone (or a step failed, or a step's log missing) is no run of the job."""
+        cases = {
+            "no steps": ["1-check-shards exit 0", "1-install-risc0 exit 0", "1-fetch-upstream exit 0"],
+            "diff failed": ["1-check-shards exit 0", "1-install-risc0 exit 0", "1-fetch-upstream exit 0",
+                            "guests-ids exit 0", "guests-diff exit 1"],
+            "no setup": ["guests-ids exit 0", "guests-diff exit 0"],
+        }
+        for label, steps in cases.items():
+            with self.subTest(case=label):
+                r = self._result(lambda root, steps=steps: self._box(root, "lez-040-guests exit 0", steps=steps))
+                self.assertEqual(r.status, "FAIL", r.lines)
+
+    def test_a_shard_log_without_the_harness_pass_line_does_not_qualify(self):
+        from verifylib import checks_lez040_runs as R
+        import tempfile as tf
+        with tf.TemporaryDirectory(prefix="box-shard-", dir=SCRATCH) as temporary:
+            rec = Path(temporary)
+            steps = ["1-check-shards", "1-install-risc0", "1-fetch-upstream", "1-vault-libs", "harness-3-build", "harness-3"]
+            (rec / "steps-1.txt").write_text("".join(f"{n} exit 0 1 s 00:00:00\n" for n in steps))
+            for n in steps:
+                (rec / f"{n}.log").write_text("ok\n")
+            self.assertFalse(R._box_job_ok(rec, "lez-040 (harness-3)"))
+            (rec / "harness-3.log").write_text("test result: ok. 3 passed; 0 failed\n[9 s] passed shard harness-3\n")
+            self.assertTrue(R._box_job_ok(rec, "lez-040 (harness-3)"))
+            (rec / "harness-3.log").write_text("test result: FAILED. 2 passed; 1 failed\n[9 s] passed shard harness-3\n")
+            self.assertFalse(R._box_job_ok(rec, "lez-040 (harness-3)"))
+
+    def test_a_file_only_other_jobs_read_does_not_void_ci_ymls_gates(self):
+        """scripts/scrub_records.py: the zone job's scripts call it, nothing ci.yml's v0.4.0 jobs build or run names it;
+        guest-rustc.py, which scripts/guest-rustc runs by its directory, counts for them."""
+        from verifylib import checks_lez040_runs as R
+        wf = (ROOT / ".github/workflows/ci.yml").read_text()
+        named = R._named_by_ci_yml_code(ROOT, wf, R.CI_YML_JOBS, ["scripts/scrub_records.py", "scripts/fetch-upstream.sh"])
+        self.assertEqual(named, ["scripts/fetch-upstream.sh"])
+        self.assertTrue("scripts/guest-rustc.py".startswith(R.CI_YML_TREES))
+
+    def test_the_sequencer_jobs_read_what_their_scripts_name(self):
+        """sequencer.yml's v0.4.0 jobs: zone-v040.sh names scripts/scrub_records.py (read); nothing they build or run
+        names the test network's deploy scripts (not read); a file a harness test opens by its full path is read."""
+        from verifylib import checks_lez040_runs as R
+        wf = (ROOT / ".github/workflows/sequencer.yml").read_text()
+        named = R._named_by_code(ROOT, wf, R.SEQ_JOBS, ["scripts/scrub_records.py", "deploy/testnet/provision.sh",
+                                                        "deploy/testnet/web/msg/client.js"], R.SEQ_TREES)
+        self.assertEqual(named, ["scripts/scrub_records.py", "deploy/testnet/web/msg/client.js"])
+
+    def test_second_audit_cases_refuse_the_gate(self):
+        """The gate's second audit: a continue-on-error step missing from the record; a record at a commit that is not
+        an ancestor of this tree."""
+        r = self._result(lambda root: self._box(root, "lez-040-guests exit 0", steps=[
+            "1-check-shards exit 0", "1-install-risc0 exit 0", "1-fetch-upstream exit 0", "guests-ids exit 0",
+            "guests-diff exit 0"]))
+        self.assertEqual(r.status, "FAIL", r.lines)
+        import subprocess
+        orphan = subprocess.run(["git", "commit-tree", "HEAD^{tree}", "-m", "orphan"], cwd=ROOT, capture_output=True,
+                                text=True, env={**__import__("os").environ, "GIT_AUTHOR_NAME": "t",
+                                                "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t",
+                                                "GIT_COMMITTER_EMAIL": "t@t"}).stdout.strip()
+        def edit(root):
+            self._box(root, "lez-040-guests exit 0")
+            readme = root / "docs/port-v0.4.0/ci-box-test/README.md"
+            readme.write_text(readme.read_text().replace(self.HEAD, orphan))
+        r = self._result(edit)
+        self.assertEqual(r.status, "FAIL", r.lines)
+        self.assertTrue(any("is not an ancestor of this tree" in ln for ln in r.lines), r.lines)
+
+    def test_the_lez_harness_matrix_is_read_by_lez_040(self):
+        from verifylib import checks_lez040_runs as R
+        self.assertEqual(R.PARSED_JOBS["lez-040"], ("lez-harness",))
+        wf = (ROOT / ".github/workflows/ci.yml").read_text()
+        self.assertTrue(R._job_spec_steps(wf, "lez-harness"))
+
+    def test_a_failed_box_run(self):
+        r = self._result(lambda root: self._box(root, "lez-040-guests exit 1"))
+        self.assertEqual(r.status, "FAIL", r.lines)
+        self.assertTrue(any("no recorded run of 'lez-040-guests'" in ln for ln in r.lines), r.lines)
+
+    def test_files_a_job_reads_changed_since_the_run(self):
+        import subprocess
+        from verifylib import checks_lez040_runs as R
+        last = subprocess.run(["git", "log", "-1", "--format=%H", "--", "lez/"], cwd=ROOT, capture_output=True,
+                              text=True, check=True).stdout.strip()
+        parent = subprocess.run(["git", "rev-parse", f"{last}^1"], cwd=ROOT, capture_output=True, text=True,
+                                check=True).stdout.strip()
+        then = subprocess.run(["git", "show", f"{parent}:.github/workflows/ci.yml"], cwd=ROOT, capture_output=True,
+                              text=True).stdout
+        if R._job_spec_steps(then, "lez-040-guests") != R._job_spec_steps(
+                (ROOT / ".github/workflows/ci.yml").read_text(), "lez-040-guests"):
+            self.skipTest("the guests job's steps differ at that commit too")
+
+        def edit(root):
+            self._box(root, "lez-040-guests exit 0")
+            readme = root / "docs/port-v0.4.0/ci-box-test/README.md"
+            readme.write_text(readme.read_text().replace(self.HEAD, parent))
+        r = self._result(edit)
+        self.assertEqual(r.status, "FAIL", r.lines)
+        self.assertTrue(any(f"a job may read changed since {parent[:8]}" in ln for ln in r.lines), r.lines)
+
+    def test_a_sequencer_record_of_one_passing_line_does_not_qualify(self):
+        def edit(root):
+            wf = root / ".github/workflows/sequencer.yml"
+            text = wf.read_text()
+            head = text.split("\n  sequencer-zone-v040:\n", 1)
+            body, rest = head[1].split("\n    steps:\n", 1)
+            body = "\n".join(ln for ln in body.splitlines() if not ln.strip().startswith("continue-on-error"))
+            wf.write_text(head[0] + "\n  sequencer-zone-v040:\n" + body + "\n    steps:\n" + rest)
+            rec = root / "e2e/runs/ci-zone-v040-gate"
+            (rec / "ci").mkdir(parents=True)
+            (rec / "README.md").write_text(f"The tree was `lez-040-pub` at `{self.HEAD}`.\n")
+            (rec / "ci/steps.txt").write_text("1 only-this-line exit 0\n")
+        r = self._result(edit)
+        self.assertEqual(r.status, "FAIL", r.lines)
+        self.assertTrue(any("no recorded run of 'sequencer-zone-v040'" in ln for ln in r.lines), r.lines)
+
+    def test_a_doc_a_job_reads_changed_since_the_run(self):
+        import subprocess
+        from verifylib import checks_lez040_runs as R
+        last = subprocess.run(["git", "log", "-1", "--format=%H", "--", "docs/image-ids.md"], cwd=ROOT,
+                              capture_output=True, text=True, check=True).stdout.strip()
+        parent = subprocess.run(["git", "rev-parse", f"{last}^1"], cwd=ROOT, capture_output=True, text=True,
+                                check=True).stdout.strip()
+        self.assertIn("docs/image-ids.md", R._docs_named_by_code(ROOT))
+        changed = R._changed_since(ROOT, parent)
+        self.assertIn("docs/image-ids.md", changed)
+        self.assertNotIn("docs/port-v0.4.0.md", changed)
+
+    def test_a_steps_continue_on_error_removed_since_the_run(self):
+        steps = "        continue-on-error: true\n        timeout-minutes: 45\n        working-directory: checkpoint/fidelity-lez-0-4-0\n"
+        if steps not in (ROOT / ".github/workflows/ci.yml").read_text():
+            self.skipTest("the guests job has no step-level continue-on-error")
+        r = self._result(lambda root: self._box(root, "lez-040-guests exit 0", step_edit=(
+            steps, "        timeout-minutes: 45\n        working-directory: checkpoint/fidelity-lez-0-4-0\n")))
+        self.assertEqual(r.status, "FAIL", r.lines)
+        self.assertTrue(any("the job's steps (or a job its code parses) changed since" in ln for ln in r.lines), r.lines)
+
+    def test_audit_cases_refuse_the_gate(self):
+        """The gate audit's cases: a workflow-wide env added, a job's continue-on-error an expression, a job listed as
+        failed then passed, a comment line inside a run block changed: each refuses the gate."""
+        guests_flag = "    timeout-minutes: 90\n    continue-on-error: true\n"
+        cases = {
+            "workflow env": lambda root: (self._box(root, "lez-040-guests exit 0"), _replace(
+                root / ".github/workflows/ci.yml", "\nenv:\n", "\nenv:\n  RUSTFLAGS: -Dwarnings\n")),
+            "expression flag": lambda root: _replace(root / ".github/workflows/ci.yml", guests_flag,
+                                                     "    timeout-minutes: 90\n    continue-on-error: ${{ false }}\n"),
+            "duplicate lines": lambda root: self._box(root, "lez-040-guests exit 1\nlez-040-guests exit 0"),
+        }
+        for label, edit in cases.items():
+            with self.subTest(case=label):
+                r = self._result(edit)
+                self.assertEqual(r.status, "FAIL", r.lines)
+                self.assertTrue(any("no recorded run of 'lez-040-guests'" in ln for ln in r.lines), r.lines)
+
+    def test_block_scalar_lines_are_compared_and_ci_model_is_read(self):
+        from verifylib import checks_lez040_runs as R
+        wf = "name: x\njobs:\n  a:\n    steps:\n      - run: |\n          echo one\n          # payload\n  b:\n    x: 1\n"
+        self.assertNotEqual(R._job_spec_steps(wf, "a"), R._job_spec_steps(wf.replace("# payload", "# other"), "a"))
+        self.assertEqual(R._job_spec_steps(wf, "a"), R._job_spec_steps(wf.replace("  b:\n", "  # note\n  b:\n"), "a"))
+        self.assertTrue(R._read_by_jobs("scripts/ci/ci_model.py"))
+
+    def test_a_new_record_directory_under_e2e_runs_is_not_read_but_an_existing_one_is(self):
+        import subprocess
+        from verifylib import checks_lez040_runs as R
+        first = subprocess.run(["git", "log", "--diff-filter=A", "--format=%H", "--",
+                                "e2e/runs/zone-bridge-v040/README.md"], cwd=ROOT, capture_output=True,
+                               text=True).stdout.split()
+        if not first:
+            self.skipTest("no commit adding e2e/runs/zone-bridge-v040/")
+        before = subprocess.run(["git", "rev-parse", first[-1] + "^1"], cwd=ROOT, capture_output=True,
+                                text=True).stdout.strip()
+        self.assertFalse([f for f in R._changed_since(ROOT, before) if f.startswith("e2e/runs/zone-bridge-v040/")])
+        # once it existed at the run's commit, a later change to it counts
+        changes = subprocess.run(["git", "log", "--format=%H", "--", "e2e/runs/zone-bridge-v040/", ":!*.md"],
+                                 cwd=ROOT, capture_output=True, text=True).stdout.split()  # Markdown there may differ
+        if len(changes) > 1:
+            older = subprocess.run(["git", "rev-parse", changes[0] + "^1"], cwd=ROOT, capture_output=True,
+                                   text=True).stdout.strip()
+            self.assertTrue([f for f in R._changed_since(ROOT, older) if f.startswith("e2e/runs/zone-bridge-v040/")])
+
+    def test_a_step_changed_since_the_run(self):
+        r = self._result(lambda root: self._box(root, "lez-040-guests exit 0", step_edit=(
+            "  lez-040-guests:\n    runs-on: ubuntu-latest\n    timeout-minutes: 90\n",
+            "  lez-040-guests:\n    runs-on: ubuntu-latest\n    timeout-minutes: 91\n")))
+        self.assertEqual(r.status, "FAIL", r.lines)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

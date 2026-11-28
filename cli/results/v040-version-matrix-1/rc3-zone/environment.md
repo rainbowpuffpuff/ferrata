@@ -1,0 +1,21 @@
+# The run's environment
+
+- started 2026-11-28T11:09:15Z, finished 2026-11-28T11:11:25Z (UTC); exit status of the phases: 0
+- phases: hook
+- LEZ: v0.4.0-rc3, commit bafd07be0701398f9bc435f73ab05e9a7936c301, source tree unmodified
+- sequencer: sequencer_service, sha256 , built with 
+- Bedrock: a Logos Blockchain node run as a process, resolved by LEZ's bedrock/tools/resolve_bedrock_node.py: 
+- Bedrock configuration: LEZ's bedrock/node-config.yaml (see config/bedrock-node-config.diff) and bedrock/deployment-settings.yaml, POL_PROOF_DEV_MODE=true as in LEZ's container entrypoint (leader proofs in dev mode)
+- sequencer configuration: LEZ's lez/sequencer/service/networks/local.json with the changes of config/sequencer_config.diff
+- RISC0_* variables in the sequencer's environment: RISC0_HOME=<risc0-home> RISC0_SERVER_PATH=<scratch>/bundle/bin/r0vm 
+- block phase: slot 0 of the Bedrock node is unix second 1785493027, so an epoch (60 slots of 4 s) begins at seconds = 67 mod 240; the sequencer makes its blocks 4 s after the seconds at which an epoch can begin and 6 s before the next such second (interval 10 s; wanted: 1 to 6 s after); the zone was started 1 time(s) to get this
+- as the logs show it: 10 blocks published, at seconds after an epoch second (mod 10): 4 s (x10); 0 epochs began during the run, at seconds after slot 0 (mod 240): none; the least time from a published block to the next epoch's first second: no epoch began after a block; blocks the node proposed with a transaction removed: 0
+- Bedrock gas prices during the run (logs/bedrock-gas-prices.log): 1 values; first: 2026-11-28T11:09:35.246Z execution_base_gas_price:1 storage_gas_price:1; last: 2026-11-28T11:09:35.246Z execution_base_gas_price:1 storage_gas_price:1
+- head rewinds in the sequencer's log: 1; inscriptions it gave up on: 1
+- driver: live-driver, built from lez/live/driver at 402af36e5cf3cba63630e066110f1934d5469c60 (uncommitted paths: 9)
+- r0vm: risc0-r0vm 3.0.5
+- guest binaries: program sha256 ddfde69bea89a5b882f55266fcb4b7c887df7debc1c9d4972d8ebea5a72eaad9, scripted sha256 ddfde69bea89a5b882f55266fcb4b7c887df7debc1c9d4972d8ebea5a72eaad9
+- machine: 8 CPUs visible, AMD Ryzen 9 7940HS w/ Radeon 780M Graphics, 55 GiB, Linux 7.3.4-300.fc45.x86_64
+- ports: sequencer RPC 127.0.0.1:3040, metrics 127.0.0.1:9000, Bedrock API 127.0.0.1:18080
+- last block: 11; blocks the sequencer published to Bedrock: 11; its last channel update: adopted none, finalized 9..=9 (1), head Some(10)
+- Bedrock node at the end (cryptarchia/info): {"cryptarchia_info":{"lib":"3bd441b672278def875737ac425baa7dc5b8a0cec62827aadc196237298d66b8","lib_slot":2592811,"tip":"27915cb64bd92d4463bd91da30bdf1d2baea42b9fd95a1757a61957e3150737f","slot":2592814,"height":27,"state":"Online"},"phase":"Following"}

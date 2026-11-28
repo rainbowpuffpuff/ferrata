@@ -1,0 +1,35 @@
+{
+  "finalState": "0x3cdaa77214fe3ec3e0a9c107298db9cced4802a4d03a453312f390b1000d4271",
+  "burnRoot": "0xe3a8e11501cdc6deb4696ad5020e8ae9ebd4615e1dcb86c260fb131a98cfc237",
+  "burnRootAccepted": true,
+  "releases": [
+    {
+      "recipient": "0x79a95ae9a3f9000eb41f7cbab6a6f97826895c07",
+      "nullifier": "0xdb0c3978addeb856fe4b1f111cf783513a25e70f0eb9acba31a656312edd22c8",
+      "paidWei": "999000000000000"
+    },
+    {
+      "recipient": "0x79a95ae9a3f9000eb41f7cbab6a6f97826895c07",
+      "nullifier": "0x909b75eedd7b4bfcf8a2de006066b199f86fde6fd22eab8ee0deab69e7ed0600",
+      "paidWei": "999000000000000"
+    }
+  ],
+  "replaysRefused": [
+    {
+      "what": "release-0",
+      "transaction": "0x475b1abd41fbdf4dcbfed3c78c091d1962760fe7e513d53f66bcc8e60c9de4e6",
+      "refused": "NullifierAlreadyUsed"
+    },
+    {
+      "what": "release-1",
+      "transaction": "0x2a9d48604794aaf4a832c337f719ec13c9c66057a9415dad4a47c76b555e394f",
+      "refused": "NullifierAlreadyUsed"
+    },
+    {
+      "what": "submit",
+      "transaction": "0x2e3cdc49d3271b6c77033f1714a9f689ee63d4f54b778687cea27b33fcb719ae",
+      "refused": "ParentNotFinal"
+    }
+  ],
+  "vaultBalanceWeiAfter": "6000000000000"
+}

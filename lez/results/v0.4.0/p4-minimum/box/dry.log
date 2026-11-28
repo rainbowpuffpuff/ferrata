@@ -1,0 +1,43 @@
+consumer image 41a36bde4976fb08fafc8df730d0be5dac5520f8eb9081aa42a25c97f01029c2 (485892 ELF bytes); program image 95a93abfe4073a7eaad8f86be311af45e7729f1c3dba7f1b0ce016b7b1b8e2f1 (641184 ELF bytes); RISC0_DEV_MODE on; shape wallet
+record: header(id, 15624480) of instance 599a0de5f1dc, mainnet block 26384851; fact: Transfer of token a0b86991c6218b36c1d19d4a2e9eb0ce3606eb48 in transaction 0, log 0
+the consumer's private transitions (executor):
+| handler execution | input bytes (ReceiveInput) | journal bytes | user cycles | segments | cycles with padding (sum of 2^po2) | exit |
+|---|---:|---:|---:|---:|---:|---:|
+| AttestPrivately (sends Read) | 2,318 | 4,664 | 38,835 | 1 | 131,072 | 0 |
+| the record's reply (verifies the fact) | 2,754 | 2,899 | 347,078 | 1 | 524,288 | 0 |
+
+DRY RUN, NOT A PROOF (RISC0_DEV_MODE=1): execute_and_prove 0.7 s (prove + settle 0.9 s); receipt (fake receipt) 34 bytes; transaction 15073 bytes
+wrote the proven transaction to <scratch> (15073 bytes)
+public_context.actors (2): native@5eMLvcGKqkd2jjPs37Ftzz6LsCq7ZL3EDE8XiNYa6sYt, ferrata@G5JyYwZxxgejuedmBNprXoQT9LH1Wei7r2bFY5WanSg6
+public_context.authorized_accounts: {}
+execution.public_root: None
+execution.boundary (6 steps):
+  - PrivateToPublic from consumer@7YzZ2YUkkTwaD4zwbsDCvGKcsNiA4vJnqxcgmJBd2Htk to ferrata@G5JyYwZxxgejuedmBNprXoQT9LH1Wei7r2bFY5WanSg6: Read (1 bytes)
+  - PublicToPrivate from ferrata@G5JyYwZxxgejuedmBNprXoQT9LH1Wei7r2bFY5WanSg6 to consumer@7YzZ2YUkkTwaD4zwbsDCvGKcsNiA4vJnqxcgmJBd2Htk: StateReply { state: 365 bytes } (369 bytes)
+  - EndPrivateSubtree
+  - EndPublicSubtree
+  - PrivateToPublic from native@D74Az6Yu4JjHk3LTepdhZgNsnRLD7jx4w4RKz8a6pc1j to native@5eMLvcGKqkd2jjPs37Ftzz6LsCq7ZL3EDE8XiNYa6sYt: Some(Credit(100000000)) (17 bytes)
+  - EndPublicSubtree
+execution.program_image_claims (1):
+  - Disclosed { program: consumer, image_id: 41a36bde4976fb08fafc8df730d0be5dac5520f8eb9081aa42a25c97f01029c2 }
+execution.private_actions (7): each a nullifier, a commitment-tree root, a new commitment and an encrypted note (11256 bytes)
+execution.async_messages: 0
+execution.recovery_bindings: 1
+execution.validity: ValidityWindows { blocks: ValidityWindow { from: None, to: None }, timestamps: ValidityWindow { from: None, to: None } }
+execution.fee: Some("refund_to None, fallback true")
+nonces: 0, admission evidence: 0
+
+settled: execution gas 421,737 (PRIVATE_VERIFY_GAS 409,764 + public part 11,973 cycles), storage gas 238,086, base fee 5,278,584
+bridge image 7e39359d8d447d6e98696a4a64266c0d12aaa2a2bdcfd0a3704545fbbfbc26e0 (646252 ELF bytes); RISC0_DEV_MODE on; shape wallet
+private claim: vault A leaf 5 (1 ETH, private kind) under root n = 8, configuration 58c6c27cdab6; N = 1dbba1cacb2c3b88480a9f252a16cac0d96c2685524509f4b2165d1a6df068c2
+private claim: DRY RUN, NOT A PROOF (RISC0_DEV_MODE=1): execute_and_prove 1.3 s (prove + settle 2.0 s); receipt (fake receipt) 34 bytes; transaction 15435 bytes
+private claim: wrote the proven transaction to <scratch> (15435 bytes)
+private claim: of its 15435 transaction bytes, none holds the destination, s, C, the leaf, the depositor, the witness or any of 32 path siblings; N, configId and the root read are present
+private claim: settled: execution gas 561,197 (PRIVATE_VERIFY_GAS 409,764 + public part 151,433 cycles), storage gas 238,448, base fee 6,397,160; receipt at bytes 15,401..15,435 of 15,435
+private burn: DRY RUN, NOT A PROOF (RISC0_DEV_MODE=1): execute_and_prove 0.8 s (prove + settle 1.2 s); receipt (fake receipt) 34 bytes; transaction 14876 bytes
+private burn: wrote the proven transaction to <scratch> (14876 bytes)
+private burn: one private-to-public delivery of the 185-byte Burn to the token's account, from an alias
+private burn: settled: execution gas 518,778 (PRIVATE_VERIFY_GAS 409,764 + public part 109,014 cycles), storage gas 237,889, base fee 6,053,336; receipt at bytes 14,842..14,876 of 14,876
+-rw-r--r-- 1 root root 15073 Nov 28 11:33 <scratch>
+-rw-r--r-- 1 root root 14876 Nov 28 11:33 <scratch>
+-rw-r--r-- 1 root root 15435 Nov 28 11:33 <scratch>

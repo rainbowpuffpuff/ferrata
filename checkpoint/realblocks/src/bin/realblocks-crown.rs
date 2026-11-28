@@ -40,6 +40,11 @@
 //! place of the deployment settings' SHA-256, checks them with checkpoint-core's second build
 //! (`checkpoint_core::bedrock_0_3_5`, the code of the `checkpoint_b_0_3_5` guest) and runs that build's rule (B).
 //!
+//! A zone of LEZ v0.4.0 (on Logos Blockchain 0.4.0-rc.2, whose transactions are framed as 0.3.5-rc.1's): the build with
+//! the cargo feature `lez-0-4-0` parses and re-hashes every block as v0.4.0's (`checkpoint_core::lez_0_4_0`) and runs
+//! that build's rule (B) (`checkpoint_core::lez_0_4_0::rule`, the code of the `checkpoint_b_lez040` guest); it refuses
+//! transactions without a fork digest. `realblocks-crown --layout` prints which build a binary is.
+//!
 //! Every inscription the node holds for the channel is parsed strictly and re-hashed by
 //! `checkpoint-core` exactly as the guest does, framed, BLAKE2b-hashed and signature-checked, and the
 //! MsgId chain is followed. The attestor: the channel key certifies an attestation key whose secret
@@ -57,13 +62,17 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{anyhow, bail, ensure, Context as _, Result};
 use attestor_core::{sign_certificate, Deployment, FinalTip, SignedAttestation};
+use checkpoint_core::bedrock_0_3_5;
 use checkpoint_core::hash::{sha256_parts, threshold};
 use checkpoint_core::input::CheckpointInputB;
+#[cfg(not(feature = "lez-0-4-0"))]
 use checkpoint_core::lez::{hash_parsed_block, parse_block, Actor, NoVisitor, Origin, Visitor};
+#[cfg(feature = "lez-0-4-0")]
+use checkpoint_core::lez_0_4_0::{hash_parsed_block, parse_block, Actor, NoVisitor, Origin, Visitor};
 use checkpoint_core::mantle::{
     inscription_msg_id, tx_hash, ConfigChange, ElidedInscription, OP_CHANNEL_CONFIG, OP_CHANNEL_INSCRIBE, OP_TRANSFER,
 };
-use checkpoint_core::bedrock_0_3_5;
+#[cfg(not(feature = "lez-0-4-0"))]
 use checkpoint_core::rule_b::run_checkpoint_b;
 use checkpoint_core::state::{key_set_hash, Config, State};
 use checkpoint_core::tree::{burn_leaf, zero_hashes, Frontier};
@@ -426,7 +435,14 @@ fn identity(a: &BTreeMap<String, String>) -> Result<Identity> {
     Ok((id, t0, t1, hashes))
 }
 
+/// The LEZ block layout this binary reads (`--layout`): the release candidates' (rc1 to rc3 encode alike) or v0.4.0's.
+const LEZ_LAYOUT: &str = if cfg!(feature = "lez-0-4-0") { "v0.4.0" } else { "v0.4.0-rc1" };
+
 fn main() -> Result<()> {
+    if std::env::args().nth(1).as_deref() == Some("--layout") {
+        println!("{LEZ_LAYOUT}");
+        return Ok(());
+    }
     let a = args()?;
     let get = |k: &str| a.get(k).with_context(|| format!("--{k} is required"));
     let out_dir = PathBuf::from(get("out")?);
@@ -455,7 +471,11 @@ fn main() -> Result<()> {
                 "identity.bedrockGenesisId is not the zone's fork digest {}",
                 hx(&d)
             );
-            println!("Logos Blockchain 0.3.5-rc.1 layout: every transaction carries fork digest {} (= bedrockGenesisId)", hx(&d));
+            println!(
+                "Logos Blockchain {} layout: every transaction carries fork digest {} (= bedrockGenesisId)",
+                if cfg!(feature = "lez-0-4-0") { "0.4.0-rc.2 (0.3.5-rc.1's framing)" } else { "0.3.5-rc.1" },
+                hx(&d)
+            );
             d
         }
         None => {
@@ -778,10 +798,19 @@ fn main() -> Result<()> {
         attestations: attestations.clone(),
         segments: Vec::new(),
     };
+    #[cfg(not(feature = "lez-0-4-0"))]
     let outcome = match fork_digest {
         None => run_checkpoint_b(&input).map_err(|e| anyhow!("run_checkpoint_b refused the span: {e:?}"))?,
         Some(_) => bedrock_0_3_5::rule::run_checkpoint_b(&input)
             .map_err(|e| anyhow!("the 0.3.5-rc.1 build's run_checkpoint_b refused the span: {e:?}"))?,
+    };
+    #[cfg(feature = "lez-0-4-0")]
+    let outcome = match fork_digest {
+        None => {
+            bail!("the LEZ v0.4.0 build reads Logos Blockchain 0.4.0-rc.2 zones only: the node served no fork digest")
+        }
+        Some(_) => checkpoint_core::lez_0_4_0::rule::run_checkpoint_b(&input)
+            .map_err(|e| anyhow!("the LEZ v0.4.0 build's run_checkpoint_b refused the span: {e:?}"))?,
     };
     let journal = outcome.journal.encode();
     let encoded = input.encode();

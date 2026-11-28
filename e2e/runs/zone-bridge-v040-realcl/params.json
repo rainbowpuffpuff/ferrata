@@ -1,0 +1,13 @@
+{
+  "_source": "zone-bridge (checkpoint/attestor/zone-bridge.sh): the zone of four sequencers (lez-v0.4.0), nMin 4, tMin 3",
+  "checkpointImageIdA": "0xfb78cb9317aa041ca732dc5c5c56073d80539bcac1f193cd0bfe05cfd3bc8b53",
+  "checkpointImageIdB": "0x04a6ba29daefeb1472969677699cbfa6fb8cf937ea34e4632bdd293e75b36e7f",
+  "releaseImageId": "0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd",
+  "lezConfigId": "0x43110d9de3c12d3a80c156f3dbe0855f68ab499fce6e26106ceb354e028c647e",
+  "genesisState": "0xf618a28752397b9c59a4510a69e19986bfd0a2201b0faa62c934bbd4bfad44dd",
+  "nMin": 4,
+  "tMin": 3,
+  "postingTimeframe": 0,
+  "ethLezDefinition": "0x0000000000000000000000000000000000000000000000000000000000000000",
+  "tokenLezDefinition": "0x0000000000000000000000000000000000000000000000000000000000000000"
+}

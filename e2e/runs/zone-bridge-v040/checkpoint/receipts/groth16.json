@@ -1,0 +1,9 @@
+{
+  "image_id": "0x04a6ba29daefeb1472969677699cbfa6fb8cf937ea34e4632bdd293e75b36e7f",
+  "journal_sha256": "406a84c87954bb2eddb092d7e9799d14a6685b7237adfc0d0db6f0773d13d812",
+  "receipt_bytes": 1585,
+  "seal_bytes": 260,
+  "selector": "0xe71e6620",
+  "step": "groth16 receipt from proof.json (prover image run outside r0vm)",
+  "verifies": true
+}

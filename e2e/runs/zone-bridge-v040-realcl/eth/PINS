@@ -1,0 +1,4 @@
+# name     release   URL (the project's official GitHub release asset)                                                        sha256 of the asset (computed at download, 28 Nov 2026; prysmctl's equals the release's own .sha256 file)
+reth       v2.11.0   https://github.com/paradigmxyz/reth/releases/download/v2.11.0/reth-v2.11.0-x86_64-unknown-linux-gnu.tar.gz   3b4dc68d56c0690801b91f5c5aabc6014b40ac4da2ed6d8ee6209a170f6a8e11
+lodestar   v1.51.0   https://github.com/ChainSafe/lodestar/releases/download/v1.51.0/lodestar-v1.51.0-linux-amd64.tar.gz          22576037d394b8049c601c7652700355e5ba159a043f55a1668f136bff5356d9
+prysmctl   v7.3.2    https://github.com/OffchainLabs/prysm/releases/download/v7.3.2/prysmctl-v7.3.2-linux-amd64                    1137bc3b31c81058f4e23e00a1433e19be44fe8b3916b226ff1f9ccf67849103

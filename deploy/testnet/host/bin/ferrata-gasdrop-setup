@@ -10,7 +10,11 @@
 #                                               (/etc/ferrata/gasdrop-terms.json, "paused" until funded); AMOUNT: native
 #                                               LEZ per drop (one per deposit: the claim's fee and a later burn's);
 #                                               BRIDGE: the bridge program's account, 32-byte hex (/programs.json).
-#                                               Prints the relayer's LEZ public account /0 to fund.
+#                                               Prints the relayer's LEZ public account /0 to fund. On LEZ v0.4.0 also
+#                                               its typed initial key (66 hex: 00, then the key; `ferrata keys` of a
+#                                               v0.4.0 build prints it), recorded as FERRATA_RELAYER_LEZ_INITIAL_KEY: a
+#                                               transfer to a never-used v0.4.0 account must name it (ferrata-day1
+#                                               transfer --to-pk)
 #   ferrata-gasdrop-setup fund AMOUNT           after the operator paid native LEZ to that public account /0: AMOUNT of
 #                                               it to the drop account (private /0), proven here (seqnet-fund
 #                                               --private-only); then the terms lose "paused"
@@ -20,6 +24,21 @@
 #
 # Idempotent: an existing seed is kept. Nothing here sends to Ethereum; `fund` sends one LEZ transaction on this zone.
 set -euo pipefail
+# The host's LEZ tag: FERRATA_LEZ_TAG (empty counts as unset), else the tag install.sh records on a v0.4.0 host
+# (/etc/ferrata/lez-tag), else v0.4.0-rc3; a variable that disagrees with the record is refused (as lez-tag.sh does)
+lez_host_tag() {
+  local f="${FERRATA_LEZ_TAG_FILE:-/etc/ferrata/lez-tag}" host="" tag
+  if [ -e "$f" ] || [ -L "$f" ]; then   # a record (a dangling link too) must name a tag: refused, never taken for rc3
+    host="$(tr -d '[:space:]' < "$f" 2>/dev/null)" || host=""
+    case "$host" in v0.4.0-rc3|v0.4.0) ;; *) echo "this host's tag record $f holds '$host', not v0.4.0-rc3 or v0.4.0" >&2; return 2 ;; esac
+  fi
+  if [ -n "${FERRATA_LEZ_TAG:-}" ] && [ -n "$host" ] && [ "$FERRATA_LEZ_TAG" != "$host" ]; then
+    echo "FERRATA_LEZ_TAG=$FERRATA_LEZ_TAG, but this host runs LEZ $host ($f)" >&2; return 2
+  fi
+  tag="${FERRATA_LEZ_TAG:-${host:-v0.4.0-rc3}}"
+  case "$tag" in v0.4.0-rc3|v0.4.0) echo "$tag" ;; *) echo "FERRATA_LEZ_TAG must be v0.4.0-rc3 or v0.4.0 (got '$tag')" >&2; return 2 ;; esac
+}
+LEZ_TAG="$(lez_host_tag)" || exit 2
 B=/var/lib/ferrata/gasdrop
 BIN=/opt/ferrata/bin
 TERMS=/etc/ferrata/gasdrop-terms.json
@@ -29,7 +48,17 @@ as_gasdrop() {
   systemd-run --quiet --wait --pipe --collect --uid=ferrata-gasdrop --gid=ferrata-gasdrop \
     -p TemporaryFileSystem=/var/lib/ferrata:ro -p BindPaths="$B" -p UMask=0077 \
     -E HOME="$B" -E XDG_CACHE_HOME="$B/cache" -E RISC0_SERVER_PATH="$BIN/r0vm" -E PATH=/usr/bin:/bin -- "$@"; }
-relayer_public() { as_gasdrop "$BIN/ferrata" --seed "$B/seed.txt" keys --accounts 1 2>/dev/null | awk '/public accounts/{getline; print $2; exit}'; }
+# The relayer's public account /0 as `ferrata keys` prints it: `  /0  <id>` and, from a v0.4.0 build, `  initial key <66 hex>`
+# (awk reads to the end: one that exits early makes `ferrata keys` write into a closed pipe, which pipefail then fails)
+relayer_line() { as_gasdrop "$BIN/ferrata" --seed "$B/seed.txt" keys --accounts 1 2>/dev/null | awk 'f == 0 && /public accounts/ {getline; print; f = 1}'; }
+relayer_public() { relayer_line | awk '{print $2}'; }
+relayer_initial_key() { relayer_line | awk '$3 == "initial" && $4 == "key" {print $5}'; }
+# On LEZ v0.4.0: the typed initial key (66 hex: 00, then the key), or a failure saying why (an rc build prints none)
+relayer_v040_key() {
+  local k; k="$(relayer_initial_key)"
+  [[ "$k" =~ ^00[0-9a-f]{64}$ ]] || { echo "the relayer's typed initial key could not be read (ferrata keys of a v0.4.0 build prints it)" >&2; return 1; }
+  printf '%s\n' "$k"
+}
 terms_set() { # KEY JSON-VALUE (null deletes)
   python3 -I - "$TERMS" "$1" "$2" <<'EOF'
 import json, os, sys
@@ -69,11 +98,15 @@ init)
   ID="$("$BIN/r0vm" --id --elf "$SRC" | tail -n 1)"
   case "$ID" in 0x*) ;; *) ID="0x$ID" ;; esac
   install -D -m 644 "$SRC" "$GUEST"
-  RL="$(relayer_public)"
-  [ -n "$RL" ] || { echo "the relayer's public account could not be read (ferrata keys)" >&2; exit 1; }
+  RL="$(relayer_public)" || { echo "ferrata keys failed: the relayer's public account could not be read" >&2; exit 1; }
+  [[ "$RL" =~ ^0x[0-9a-f]{64}$ ]] \
+    || { echo "the relayer's public account could not be read (ferrata keys gave '${RL:-nothing}', not an account id)" >&2; exit 1; }
+  RLK=""
+  if [ "$LEZ_TAG" = v0.4.0 ]; then RLK="$(relayer_v040_key)" || exit 1; fi
   umask 022
   printf 'FERRATA_BRIDGE_ACCOUNT=%s\nFERRATA_RELAYER_LEZ_ACCOUNT=%s\nFERRATA_GASDROP_IMAGE_ID=%s\nFERRATA_DROP_AMOUNT=%s\n' \
     "$BRIDGE" "$RL" "$ID" "$AMOUNT" > "$ENVF"
+  if [ -n "$RLK" ]; then printf 'FERRATA_RELAYER_LEZ_INITIAL_KEY=%s\n' "$RLK" >> "$ENVF"; fi
   [ -f "$TERMS" ] || printf '{}' > "$TERMS"
   terms_set relayer "\"$RL\""; terms_set imageId "\"$ID\""; terms_set amount "\"$AMOUNT\""
   terms_set covers '["claim", "burn"]'; terms_set chainId "$CHAIN"; terms_set vault "\"$VAULT\""
@@ -81,6 +114,7 @@ init)
   grep -q '^GASDROP_INFO=' /etc/ferrata/gateway.env 2>/dev/null || \
     printf 'GASDROP_INFO=%s\nGASDROP_GUEST=%s\nGASDROP_INBOX=%s\nGASDROP_CHECK=%s\n' "$TERMS" "$GUEST" "$B/inbox" "$BIN/ferrata-gasdrop" >> /etc/ferrata/gateway.env
   echo "relayer LEZ public account /0: $RL (fund it with native LEZ, then: $0 fund AMOUNT)"
+  if [ -n "$RLK" ]; then echo "its typed initial key: $RLK (a first transfer to it names the key: ferrata-day1 transfer --to-pk)"; fi
   echo "guest $ID; $AMOUNT per drop; terms $TERMS (paused)"
   ;;
 fund)
@@ -101,5 +135,5 @@ status)
   cat "$TERMS"; echo; ls -la "$B/inbox"; cat "$B/state/drops.json" 2>/dev/null; echo
   tail -n 5 /var/log/ferrata/gasdrop.log 2>/dev/null || true
   ;;
-*) sed -n '2,22p' "$0"; exit 2 ;;
+*) sed -n '2,25p' "$0"; exit 2 ;;
 esac

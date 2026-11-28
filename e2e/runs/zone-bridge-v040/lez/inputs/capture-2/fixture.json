@@ -1,11 +1,11 @@
 {
   "network": "local anvil, no fork, chain id 11155111 (STAND-IN: not finalized by any beacon chain)",
   "block": 10,
-  "block_hash": "0xb9e22302d4dd119782434e4b7a981fa1b5decac7f95e7db55aedb673814a23ef",
-  "anvil_block_hash": "0xb9e22302d4dd119782434e4b7a981fa1b5decac7f95e7db55aedb673814a23ef",
+  "block_hash": "0x018dc1a1e815d6cac17240bb16017e2cd22e9e3a3415451cb33953d83f9cf026",
+  "anvil_block_hash": "0x018dc1a1e815d6cac17240bb16017e2cd22e9e3a3415451cb33953d83f9cf026",
   "state_root_patched": false,
-  "timestamp": 1795838645,
-  "state_root": "0xf87ad5059ede1a664b9ea581152b3cf7b2f2459e991dd7cf1f7b5cfa3e2281b2",
+  "timestamp": 1795864561,
+  "state_root": "0x59a2202ee1500613c701fc94ca8aec25ae824e1bd705332b75e6c53352efe210",
   "storage": [
     {
       "address": "0x78c360569aa61a70d8f45d2d940211c863b8d672",
@@ -28,7 +28,7 @@
         },
         {
           "slot": "0x9aa0b42bfab58f5661a89501a520051162e6336036c5c42663bd4f8f1ac012ce",
-          "value": "0xc0c1a4f49170e50d3a9b340d8f9a7fee224da9a35b4887178b5c346e41f1950d"
+          "value": "0xc1e6468ea1e26728fd2cb8fff54702a24f4945e1c0b83ab5459578fe554fb3c9"
         },
         {
           "slot": "0x07dbb398239016a117a7e00064fdec5830d1a809cdc146e8228b3d0ed733d432",

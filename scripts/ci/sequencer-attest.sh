@@ -39,7 +39,8 @@
 #               private proofs) and the driver's phases `info deploy fresh-follow fresh-scenarios fresh-consume
 #               fresh-private export` (lez/live/driver/src/fresh.rs; FERRATA_CI_PRIVATE=skip leaves out the private
 #               attestation and its real proof: for a local run only, refused under GitHub Actions, and the summary
-#               then says the run is incomplete), each capped at FERRATA_LIVE_PHASE_SECONDS (default 5,400: the proof
+#               then says the run is incomplete), each capped at FERRATA_LIVE_PHASE_SECONDS (default 5,400, 8,400 on
+#               v0.4.0, whose fresh-private proves twice: the proof
 #               took 1,222 s with 4 threads on the build box and 2,927 s on GitHub's 4-core runner, run 45333224944).
 #   check       the records: every transaction's outcome as designed, by exact count phase by phase and by name
 #               (the period updates' Finish among them); the private attestation required under GitHub Actions; the
@@ -316,7 +317,11 @@ stage_run() {
   export FERRATA_PROGRAM_BIN="$program" FERRATA_SCRIPTED_BIN="$scripted"
   export FERRATA_LIVE_DRIVER_EXTRA="--consumer-bin $consumer --fresh-checkpoint $FRESH/checkpoint --fresh-attest $FRESH/attest"
   export FERRATA_LIVE_PHASES="$phases" FERRATA_LIVE_OUT="$RECORDS"
-  export FERRATA_LIVE_PHASE_SECONDS="${FERRATA_LIVE_PHASE_SECONDS:-5400}"
+  # Each phase's cap. On LEZ v0.4.0 fresh-private proves twice for real (the pending credit, then AttestPrivately: 668 s
+  # and 1,070 s on the build box, e2e/runs/ci-sequencer-attest-v040/), where one such proof took 2,927 s on GitHub's
+  # 4-core runner (run 45333224944): 8,400 s for two, within the v0.4.0 job's run step of 170 minutes.
+  local cap=5400; [ "$LEZ_TAG" = v0.4.0 ] && cap=8400
+  export FERRATA_LIVE_PHASE_SECONDS="${FERRATA_LIVE_PHASE_SECONDS:-$cap}"
   rm -rf "$RECORDS"
   say "== run: LEZ $LEZ_TAG's sequencer (standalone: its mock Bedrock, no Logos Blockchain node), blocks every 3 s; phases: $phases (each at most $FERRATA_LIVE_PHASE_SECONDS s)"
   run_logged "run: LEZ sequencer (standalone) + the driver's phases" bash "$REPO/lez/live/run.sh" run
@@ -385,16 +390,19 @@ PY
     || { echo "  MISSING: the bootstrap period's update in fresh/check.json" >&2; fail=1; }
   # The private attestation: always required under GitHub Actions; a local run may leave it out (FERRATA_CI_PRIVATE=
   # skip), and the summary then says the run is incomplete.
-  local private=0
+  local private=0 private_applied
   if [ -n "${GITHUB_ACTIONS:-}" ] || grep -q fresh-private "$OUT/phases.txt" 2> /dev/null; then private=1; fi
+  # On LEZ v0.4.0 the private account's genesis credit is pending, not in its note: before AttestPrivately the driver
+  # receives it with a transaction of its own, proven for real (lez/live/driver/src/private.rs receive_native_credits).
+  private_applied="$private"; [ "$LEZ_TAG" = v0.4.0 ] && private_applied=$(( 2 * private ))
   # Exact counts, phase by phase: deploy 20 (the program twice in 8 transactions, scripted in 4), fresh-follow 6 + 5
   # per period update (Init in 3; each update Open, Miller, two adoption parts, Finish; the finality update Open, Miller,
   # Finish), fresh-scenarios 23 applied, 16 refused, 2 reverted, fresh-consume 12 applied (the consumer's deployment in
-  # 6) and 5 refused, fresh-private 1.
+  # 6) and 5 refused, fresh-private 1 (v0.4.0: 2, the credit received first).
   local phase st n want_n
   for phase in deploy:applied:20 fresh-follow:applied:$(( 6 + 5 * nperiods )) fresh-scenarios:applied:23 \
                fresh-scenarios:refused:16 fresh-scenarios:reverted:2 fresh-consume:applied:12 fresh-consume:refused:5 \
-               fresh-private:applied:$private; do
+               fresh-private:applied:$private_applied; do
     st="$(echo "$phase" | cut -d: -f2)"; want_n="${phase##*:}"; phase="${phase%%:*}"
     n="$(awk -F'\t' -v p="$phase" -v s="$st" 'NR > 1 && $1 == p && $6 == s' "$RECORDS/run.tsv" | wc -l)"
     exactly "phase $phase, $st" "$n" "$want_n"
@@ -403,7 +411,7 @@ PY
   applied="$(status_count "$RECORDS/run.tsv" applied)"; refused="$(status_count "$RECORDS/run.tsv" refused)"
   reverted="$(status_count "$RECORDS/run.tsv" reverted)"
   other="$(awk -F'\t' 'NR > 1 && $6 != "applied" && $6 != "refused" && $6 != "reverted"' "$RECORDS/run.tsv" | wc -l)"
-  exactly "applied in all" "$applied" "$(( 61 + 5 * nperiods + private ))"
+  exactly "applied in all" "$applied" "$(( 61 + 5 * nperiods + private_applied ))"
   exactly "refused with the program's exit codes" "$refused" 21
   exactly "reverted otherwise (the wallet's default gas limit; the validity window)" "$reverted" 2
   exactly "dropped, rejected or unfinished" "$other" 0
@@ -437,6 +445,10 @@ PY
   want "fresh consumer Claim again (replay)" refused 223
   if [ "$private" = 1 ]; then
     want "fresh private attestation (consumer AttestPrivately), real proof" applied
+    if [ "$LEZ_TAG" = v0.4.0 ]; then   # the pending credit received first, once, applied (its name carries the account)
+      n="$(awk -F'\t' 'NR > 1 && $1 == "fresh-private" && index($2, "receive a pending credit of ") == 1 && $6 == "applied"' "$RECORDS/run.tsv" | wc -l)"
+      exactly "fresh-private: the pending credit received (v0.4.0), applied" "$n" 1
+    fi
   else
     echo "  NOTE: the private attestation was left out (FERRATA_CI_PRIVATE=skip, a local run): this run is incomplete" >&2
   fi

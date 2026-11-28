@@ -44,5 +44,6 @@ bridge's (`cd bridge && cargo build --release --locked -p methods`) exactly the 
 checkpoint-core's tests in the same job: the default build, `bedrock-0-3-5` and `lez-0-4-0` all pass
 ([`box1/box1-tests.log`](box1/box1-tests.log)); `cargo clippy --all-targets --features lez-0-4-0 -D warnings` stops on
 a test file's unused enum variant (`tests/redteam.rs`, `Obs::Unsupported`, never constructed; the same in every build,
-not in CI's clippy, which covers the root workspace only).
+not in CI's clippy, which covers the root workspace only). Allowed in 1337812b; since then clippy passes in all three
+builds ([`clippy-01fbf4e7.log`](clippy-01fbf4e7.log), the laptop, Rust 1.88.0: the job's log above is the earlier run).
 

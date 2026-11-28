@@ -1,0 +1,82 @@
+lez-select: v0.4.0-rc1 -> v0.4.0 (a255b42c0fc80d1cb219454a3a1f5ec3b5d92115)
+    Blocking waiting for file lock on package cache
+    Updating crates.io index
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+warning: function `check_shape` is never used
+   --> <box>/mon/ferrata/crates/ferrata-core/src/bls/mod.rs:107:15
+    |
+107 | pub(crate) fn check_shape(committee: &SyncCommittee, bits: &[bool]) -> Result<usize, Error> {
+    |               ^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `ferrata-core` (lib) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 42s
+     Running unittests src/lib.rs (<box>/target-mon-v040/debug/deps/ferrata_attest_monitor-d3948523178ea054)
+
+running 4 tests
+test watch::tests::a_newly_judgeable_header_goes_before_older_undecidable_ones ... ok
+test watch::tests::a_provider_back_makes_its_headers_newly_judgeable_and_settled_ones_are_not_due ... ok
+test watch::tests::every_due_header_is_judged_within_due_over_per_poll_polls ... ok
+test watch::tests::only_a_settled_confirmation_replaces_diverged_or_clears_ahead ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running unittests src/main.rs (<box>/target-mon-v040/debug/deps/attest_monitor-b59f7acb2133e185)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/monitor.rs (<box>/target-mon-v040/debug/deps/monitor-f05eeceb4b9dbfb1)
+
+running 28 tests
+test past_the_weak_subjectivity_period_the_instance_must_be_replaced ... ok
+test a_forged_finalized_header_is_called_diverged_and_runs_the_consumers_freeze_hook ... ok
+test healthy_when_three_providers_confirm_the_finalized_header ... ok
+test unreachable_and_wrong_chain_providers_are_not_counted ... ok
+test the_stall_resists_one_lying_provider_with_three_providers_not_with_two ... ok
+test the_r7_stall_raises_the_stall_and_half_weak_subjectivity_alarms_and_the_resume_clears_them ... ok
+test b2_forged_instance_ahead_of_every_providers_finality_raises_a_critical_alert ... ok
+test a_provider_behind_the_instance_is_not_counted ... ok
+test one_colluding_provider_cannot_hide_a_divergence_from_the_freeze_hook ... ok
+test a_header_younger_than_the_finality_delay_is_critical_whatever_the_providers_say ... ok
+test a_header_ahead_of_every_providers_finality_is_critical_after_the_grace ... ok
+test the_divergence_rule_one_liar_raises_it_by_default_and_not_with_diverge_at_2 ... ok
+test a_state_file_from_before_settled_judges_its_unconfirmed_headers_again_not_its_confirmed_ones ... ok
+test a_false_too_new_from_a_slow_clock_clears_once_every_provider_confirms_the_header ... ok
+test the_daemon_alerts_on_change_recovers_and_stops_on_sigterm ... ok
+test a_too_new_header_stays_raised_after_the_instance_moves_on ... ok
+test an_honest_providers_outage_while_colluders_confirm_is_not_a_recovery ... ok
+test with_diverge_at_2_an_honest_provider_dropping_out_is_not_a_recovery ... ok
+test b3_r3_colluders_confirming_while_the_honest_provider_is_down_do_not_settle_the_header ... ok
+test b3_r2_colluders_confirming_while_the_honest_provider_is_behind_do_not_settle_the_header ... ok
+test an_ahead_of_providers_header_stays_raised_when_it_turns_contested_or_diverged ... ok
+test huge_operator_values_do_not_overflow ... ok
+test the_daemon_judges_an_earlier_header_again_once_the_providers_finalize_its_slot ... ok
+test b2_daemon_keeps_a_forged_header_raised_once_the_instance_has_moved_ahead_again ... ok
+test the_daemon_holds_a_divergence_through_an_outage_and_retries_a_failed_freeze_hook ... ok
+test reads_the_instance_from_a_lez_sequencers_get_account ... ok
+test b3_r5_undecidable_older_headers_do_not_hold_the_recheck ... ok
+test b3_r4_a_slow_state_read_does_not_make_an_honest_header_too_new ... ok
+
+test result: ok. 28 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 33.49s
+
+   Doc-tests ferrata_attest_monitor
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+warning: function `check_shape` is never used
+   --> <box>/mon/ferrata/crates/ferrata-core/src/bls/mod.rs:107:15
+    |
+107 | pub(crate) fn check_shape(committee: &SyncCommittee, bits: &[bool]) -> Result<usize, Error> {
+    |               ^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `ferrata-core` (lib) generated 1 warning
+    Finished `release` profile [optimized] target(s) in 1m 47s

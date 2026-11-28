@@ -1,0 +1,21 @@
+warning: lee@0.1.0: Generated module at <worktree>/lez/target/debug/build/lee-bfbb807917f04120/out/lee/privacy_preserving_circuit/mod.rs
+warning: programs@0.1.0: Generated module at <worktree>/lez/target/debug/build/programs-a7533b1370803830/out/lez/programs/mod.rs
+   Compiling methods v0.1.0 (<worktree>/lez/methods)
+   Compiling harness v0.1.0 (<worktree>/lez/harness)
+warning: use of deprecated function `risc0_zkvm::is_dev_mode`: dev-mode can be enabled programatically, so this function is no longer authoritative. Use `ProverOpts::is_dev_mode` or `VerifierContext::is_dev_mode`
+  --> harness/src/bin/prove_vault_claim.rs:86:27
+   |
+86 |     let dev = risc0_zkvm::is_dev_mode();
+   |                           ^^^^^^^^^^^
+   |
+   = note: `#[warn(deprecated)]` on by default
+
+warning: use of deprecated function `risc0_zkvm::is_dev_mode`: dev-mode can be enabled programatically, so this function is no longer authoritative. Use `ProverOpts::is_dev_mode` or `VerifierContext::is_dev_mode`
+   --> harness/src/bin/prove_vault_claim.rs:244:24
+    |
+244 |         if risc0_zkvm::is_dev_mode() { "RISC0_DEV_MODE on: a fake receipt passes too" } else { "receipt verified" };
+    |                        ^^^^^^^^^^^
+
+warning: `harness` (bin "prove_vault_claim") generated 2 warnings
+    Finished `test` profile [optimized] target(s) in 10.35s
+  Executable tests/privacy_suite.rs (target/debug/deps/privacy_suite-95208cf2ffb70410)

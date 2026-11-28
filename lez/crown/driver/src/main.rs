@@ -28,7 +28,8 @@
 //!   capture-slots  the vault slots a capture must prove
 //!
 //! Common options: --program-bin FILE (attestation program), --bridge-bin FILE (merged bridge),
-//! --chain sepolia|stand-in, --fixture DIR (a checkpoint fixture: crates/ferrata-spectests/fixtures/sepolia-2026-11-12),
+//! --chain sepolia|stand-in|devnet, --fixture DIR (a checkpoint fixture: crates/ferrata-spectests/fixtures/sepolia-2026-11-12;
+//! for devnet, what e2e/realcl/devnet.sh base wrote from a local network's own beacon node),
 //! --run-dir DIR (the driver's state: wallet, follower, manifest), --out DIR, --gas-limit N,
 //! --wait-final yes|no, --sequencer-log FILE; --token eth|test-token (default eth) on capture-slots, config-id,
 //! check, crown-a and crown-b; test-token also takes --token-address ADDR (the run's deploy.json `.token`).
@@ -135,7 +136,8 @@ fn base_chain(args: &Args) -> Result<crown::Chain> {
     match args.get("chain").unwrap_or("sepolia") {
         "sepolia" => crown::sepolia_base(&args.path("fixture")?),
         "stand-in" => crown::stand_in_base(),
-        other => bail!("--chain {other}: sepolia or stand-in"),
+        "devnet" => crown::devnet_base(&args.path("fixture")?),
+        other => bail!("--chain {other}: sepolia, stand-in or devnet"),
     }
 }
 

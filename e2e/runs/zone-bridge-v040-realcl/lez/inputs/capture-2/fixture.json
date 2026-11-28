@@ -1,0 +1,59 @@
+{
+  "network": "devnet: a local Ethereum network (reth and Lodestar, 64 interop validators), chain id 11155111; the block is finalized by the network's own consensus layer",
+  "block": 383,
+  "block_hash": "0x64ccea113df6d66bb6c0f498ae47859e8bc6ee420790f5a1f71d9ffbbce93269",
+  "timestamp": 1795881393,
+  "state_root": "0x63f7472e1ae77ae589c5d3bbc8b00688af6a5113842eebb2140479b36b360bec",
+  "finality_update": {
+    "attested_slot": 448,
+    "finalized_slot": 384,
+    "finalized_block_hash": "0x64ccea113df6d66bb6c0f498ae47859e8bc6ee420790f5a1f71d9ffbbce93269",
+    "signature_slot": 449,
+    "signers": 512,
+    "eth_consensus_version": "gloas",
+    "sha256": "d9ff60b061f90d89c1699d73bee0ad0c069c1e753ce1d998269858b6ad548097"
+  },
+  "storage": [
+    {
+      "address": "0x22b2d2794e4ef8edd22472474e872dc3d1b8c281",
+      "slots": [
+        {
+          "slot": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "value": "0x4e512ceb3854ef492d6ef69acc07d55f906288c55816edcb0488946a4d4bad37"
+        },
+        {
+          "slot": "0x0000000000000000000000000000000000000000000000000000000000000001",
+          "value": "0x0000000000000000000000000000000000000000000000000000000000000002"
+        },
+        {
+          "slot": "0x0000000000000000000000000000000000000000000000000000000000000002",
+          "value": "0x43110d9de3c12d3a80c156f3dbe0855f68ab499fce6e26106ceb354e028c647e"
+        },
+        {
+          "slot": "0x2f7d2fc425649f0a2184f57eb1355c97d45240e80cf9b2fa1972b849a0d0433c",
+          "value": "0x898160360b5b4aab318e281b88c160e31bf1f284aba2a0c877c3033809b2ce30"
+        },
+        {
+          "slot": "0x9aa0b42bfab58f5661a89501a520051162e6336036c5c42663bd4f8f1ac012ce",
+          "value": "0x6f42ca540fc609cef507e7402856255fac564414e4f81abb5e21c74c3921b7b2"
+        },
+        {
+          "slot": "0x07dbb398239016a117a7e00064fdec5830d1a809cdc146e8228b3d0ed733d432",
+          "value": "0x0000000000000000000000000000000000000000000000000000000000000000"
+        },
+        {
+          "slot": "0x7562a45bac1c8819e729cd0eaeca60a92515a5573de0e2919190dbf5f3f17676",
+          "value": "0x0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      ]
+    }
+  ],
+  "deposits": {
+    "vault": "0x22b2d2794e4ef8edd22472474e872dc3d1b8c281",
+    "from_block": 256,
+    "event": "Deposit(address,uint64,uint64,address,uint256,bytes32)",
+    "topic": "0x83d2d1c34c8825843c9af84bec80378e997084e8c1d6d5a3c2a6e758fe05538e",
+    "count": 2
+  },
+  "updates": []
+}

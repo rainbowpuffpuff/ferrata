@@ -55,8 +55,9 @@ GROUPS = {
     ),
     "checkpoint/crates/checkpoint-core/src/lez_0_4_0/": (
         "LEZ v0.4.0 block parsing and the checkpoint rules over it (the LEZ v0.4.0 port)",
-        "feature lez-0-4-0 only; no guest is built with it yet",
-        "library calls (tests only so far)",
+        "feature lez-0-4-0 only; linked into segment_lez040, checkpoint_lez040 and checkpoint_b_lez040 "
+        "(docs/image-ids.md, LEZ v0.4.0; deployed nowhere)",
+        "library calls from the v0.4.0 checkpoint guests",
     ),
     "checkpoint/crates/checkpoint-core/src/": (
         "LEZ block parsing, checkpoint rules, segments and journals",
@@ -88,6 +89,21 @@ GROUPS = {
         "rule B for the Bedrock 0.3.5-rc.1 transaction layout",
         "RISC Zero checkpoint_b_0_3_5_31 (docs/image-ids.md:91)",
         "zkVM main reads CheckpointInputB",
+    ),
+    "checkpoint/guests-lez-0-4-0/checkpoint/src/": (
+        "checkpoint rule A over LEZ v0.4.0 blocks (the port)",
+        "RISC Zero checkpoint_lez040 (docs/image-ids.md, LEZ v0.4.0; deployed nowhere)",
+        "zkVM main reads CheckpointInput",
+    ),
+    "checkpoint/guests-lez-0-4-0/checkpoint-b/src/": (
+        "checkpoint rule B over LEZ v0.4.0 blocks (the port)",
+        "RISC Zero checkpoint_b_lez040 (docs/image-ids.md, LEZ v0.4.0; deployed nowhere)",
+        "zkVM main reads CheckpointInputB",
+    ),
+    "checkpoint/guests-lez-0-4-0/segment/src/": (
+        "bounded LEZ v0.4.0 block-chain segment used by either v0.4.0 checkpoint rule",
+        "RISC Zero segment_lez040 (docs/image-ids.md, LEZ v0.4.0; deployed nowhere), verified by the v0.4.0 checkpoint guests",
+        "zkVM main reads SegmentInput",
     ),
     "bridge/crates/ferrata-bridge-core/src/": (
         "deposit/burn trees, commitments, nullifiers and release encoding",

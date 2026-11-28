@@ -1,0 +1,36 @@
+13:01:34 fork of Sepolia at block 12230189 (2026-11-28T13:00:12Z)
+13:01:34 deployer 0x4AfFD9f7800993dc114135B5dd7DCF2b0E1F2EfA (nonce 0 on Sepolia), the vault expected at 0x78C360569Aa61A70d8f45D2d940211C863B8d672; freeze authority 0xA9bC6823b7305bAc62f025ba0C6148738cC99CB4, watcher 0x537A8BF66d46f5D2D2B280C7D4e30f22B6608A50
+FERRATA_SENT groth16Verifier 0x0a150396025e3b13aa2b540ce39ac41edd8a706358e270aadccafaf300f80741 gas limit 1474967, used 1179974
+FERRATA_SENT emergencyStop 0x82593315adf2c73fab903a8e7879fe5c44bc43e369a9d25e6055ba6c60216c33 gas limit 564695, used 451756
+FERRATA_SENT registry 0xdcf7d5746cc5d11a6180303e8bf060d64f31f986a4c64433570a52f22bae7425 gas limit 4031108, used 3224887
+FERRATA_SENT vault 0x7d2d3a304bda9d6f8f46609f6e4d76f91bf1adde89216023f06bd83485287a06 gas limit 7268426, used 5814741
+FERRATA_SENT token 0xbcbcb89bef9dbf3fa72c34bfa58f30e827ab25bdcb8ca71cb9291919fa4ecf29 gas limit 635045, used 508036
+FERRATA_SENT renounceStopOwner 0xbfff5f8bd9a4ed01d9b84449ce7266435bbfe2e1895bc540c0bdf51833146ba5 gas limit 37905, used 25524
+FERRATA_SENT registerETH 0xe974e35c024dba13649f9ea32255db73ba5b29abea12b9b8bc221309709a0417 gas limit 950612, used 749163
+FERRATA_SENT registerToken 0x33c35dfe15b4e7af6bcfed79f2516d68aea1c0e0a2f3f50f6561fd7be85f091a gas limit 951451, used 749821
+13:01:52 deployed in 18 s: record deployments/fork-31-11155111-B.json
+13:01:52 verifier 0x6148F460645E926641256588Fc3457d570B5efF6 VERSION 3.1.0 SELECTOR 0xe71e6620; stop 0x4cB790a52B3e8F82EB1281877407d61Ba29d8257, owner renounced; vault 0x78C360569Aa61A70d8f45D2d940211C863B8d672; freeze authority set
+13:01:52 caps (capacity, refill/s, available): deposit 1030000000000 [1.03e12] 11921297 [1.192e7] 1030000000000 [1.03e12] / release 1030000000000 [1.03e12] 11921297 [1.192e7] 1030000000000 [1.03e12] / release floor 10025000000 [1.002e10]
+13:01:53 FERRATA_OK binding: chain, vault, configuration and genesis are the journal's (0.2 s)
+13:01:53 FERRATA_OK deposits: 2 leaves (0.3 s, gas 229766,175576)
+13:01:53 the run's checkpoint was proven under RISC Zero 3.1 only: no seal of 3.0.5 to show refused (step skipped)
+13:01:53 FERRATA_OK candidate submitted with its RISC Zero 3.1 seal (0.5 s, gas 375245)
+13:01:54 fork clock +3601 s
+13:01:54 FERRATA_OK final; burn root accepted (0.2 s, gas 218373)
+13:01:54 fork clock +121 s
+13:01:54 FERRATA_OK releases frozen (0.2 s, gas 47347)
+13:01:54 FERRATA_OK release 0 refused as expected (0.2 s)
+13:01:55 FERRATA_OK releases unfrozen (0.3 s, gas 25374)
+13:01:55 FERRATA_OK release 0 paid (wei) 999000000000000 (0.4 s, gas 427110)
+13:01:56 FERRATA_OK release 1 paid (wei) 999000000000000 (0.4 s, gas 390374)
+13:01:56 FERRATA_OK release 0 refused as expected (0.2 s)
+13:01:56 recipient 0x79a95ae9a3f9000eb41f7cbab6a6f97826895c07 received 1998000000000000 wei for the two releases
+13:01:56 FERRATA_OK one more deposit (0.3 s, gas 163488)
+13:01:56 the verifier's code replaced on the fork by STOP (the forgery stood in for: every seal accepted)
+13:01:57 FERRATA_OK checkpoints paused by a watcher (0.3 s, gas 47260)
+13:01:57 FERRATA_OK the forged checkpoint refused as expected (0.2 s)
+13:01:57 FERRATA_OK releases frozen (0.2 s, gas 47347)
+13:01:57 FERRATA_OK the forged release refused as expected (0.2 s)
+13:01:58 FERRATA_OK releases unfrozen (0.3 s, gas 25374)
+13:01:58 FERRATA_OK the forged release paid (wei) 999000000000000 (0.3 s, gas 166066)
+13:01:58 FORK REHEARSAL 31 OK

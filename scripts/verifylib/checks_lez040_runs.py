@@ -18,7 +18,7 @@ import tempfile
 from pathlib import Path
 
 from . import lez040
-from .core import CheckFailed, check, command, fail_if, run_script
+from .core import CheckFailed, Skipped, check, command, fail_if, run_script
 
 STANDALONE = "e2e/runs/zone-v040-standalone-1"
 FOUR_KEYS = "e2e/runs/zone-v040-four-keys-1"
@@ -904,3 +904,624 @@ def harness_run(ctx):
     lines = [_harness_record(ctx, run, problems) for run in HARNESS_RUNS]
     fail_if(problems, "the v0.4.0 harness records")
     return lines + ["log records: dev mode, not repeated offline"]
+
+
+# GitHub's own runs of the v0.4.0 CI jobs (ci.yml lez-040 and lez-040-guests), recorded by scripts/fetch-ci-run.py:
+# run.json (the run and every job with its steps, as GitHub's API listed them) and the v0.4.0 jobs' logs, gzipped byte
+# for byte, both pinned by SHA256SUMS. Each entry: the record's directory, the run, its commit, and per job its
+# conclusion and, for a shard, the passed/failed/ignored totals of cargo's `test result` lines in its log.
+CI_RUNS = (
+    ("docs/port-v0.4.0/ci-6a539b7f", 46129891225, "6a539b7fd486a34321bdc365600d48a17408f08f", {
+        "lez-040 (harness-1)": ("success", (45, 0, 0)),
+        "lez-040 (harness-2)": ("success", (37, 0, 0)),
+        "lez-040 (harness-3)": ("success", (45, 0, 0)),
+        "lez-040 (harness-4)": ("success", (36, 0, 0)),
+        "lez-040 (updater-gate)": ("success", (8, 0, 0)),
+        "lez-040 (updater-privacy)": ("failure", (115, 0, 0)),
+        "lez-040-guests": ("success", None),
+    }),
+)
+IDS_V040 = "lez/results/v0.4.0/ids-v0.4.0.tsv"
+_GH_STAMP = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d+Z ", re.M)
+_TEST_RESULT = re.compile(r"test result: (ok|FAILED)\. (\d+) passed; (\d+) failed; (\d+) ignored")
+_PRIVACY_SUMMARY = re.compile(r"^summary: (\d+) of (\d+) checks FAILED$", re.M)
+
+
+def _ci_record(ctx, base: str, run_id: int, sha: str, jobs: dict, problems: list) -> str:
+    import gzip
+    sums = {}
+    for line in _text(ctx, f"{base}/SHA256SUMS").splitlines():
+        digest, _, rel = line.partition("  ")
+        sums[rel] = digest
+    logs = {}
+    for rel, digest in sorted(sums.items()):
+        if rel.endswith(".log"):
+            continue  # the uncompressed log's digest, checked below with its .gz
+        data = ctx.path(f"{base}/{rel}").read_bytes()
+        if hashlib.sha256(data).hexdigest() != digest:
+            problems.append(f"{base}/{rel}: SHA-256 differs from SHA256SUMS")
+        if rel.endswith(".log.gz"):
+            raw = gzip.decompress(data)
+            if hashlib.sha256(raw).hexdigest() != sums.get(rel[:-3]):
+                problems.append(f"{base}/{rel}: the uncompressed log's SHA-256 differs from SHA256SUMS")
+            logs[rel] = raw.decode("utf-8", "replace")
+    record = _json(ctx, f"{base}/run.json")
+    run = record.get("run", {})
+    _same(problems, f"{base}/run.json", "repository", record.get("repository"), "rainbowpuffpuff/ferrata")
+    for key, want in (("id", run_id), ("head_sha", sha), ("status", "completed"), ("event", "push"),
+                      ("head_branch", "lez-040")):
+        _same(problems, f"{base}/run.json", key, run.get(key), want)
+    by_name = {j.get("name"): j for j in record.get("jobs", [])}
+    shown = []
+    for name, (conclusion, totals) in jobs.items():
+        job = by_name.get(name)
+        if job is None:
+            problems.append(f"{base}/run.json: no job {name!r}")
+            continue
+        _same(problems, f"{base}/run.json", f"{name}: conclusion", job.get("conclusion"), conclusion)
+        _same(problems, f"{base}/run.json", f"{name}: head_sha", job.get("head_sha"), sha)
+        text = logs.get(job.get("log", ""))
+        if text is None:
+            problems.append(f"{base}: no log of {name} pinned by SHA256SUMS")
+            continue
+        body = _GH_STAMP.sub("", text)
+        if name.startswith("lez-040 ("):
+            if "LEZ v0.4.0 (lez/scripts/lez-select.sh)" not in body:
+                problems.append(f"{base}: {name}: the log does not select LEZ v0.4.0 first")
+            found = _TEST_RESULT.findall(body)
+            sums_ = tuple(sum(int(r[i]) for r in found) for i in (1, 2, 3))
+            _same(problems, f"{base}: {name}", "passed/failed/ignored of cargo's test results", sums_, totals)
+            if any(r[0] != "ok" for r in found):
+                problems.append(f"{base}: {name}: a test binary's result is FAILED")
+            if name.endswith("(updater-privacy)"):
+                summary = _PRIVACY_SUMMARY.findall(body)
+                _same(problems, f"{base}: {name}", "the privacy suite's summary", summary, [("6", "33")])
+            shown.append(f"{name.split('(')[1].rstrip(')')} {conclusion} {sums_[0]} passed")
+        else:
+            table = body.split("guest-ids: 15 guests -> ", 1)
+            printed = table[1].split("\n", 1)[1].split("##[group]Run diff", 1)[0] if len(table) == 2 else ""
+            want = _text(ctx, IDS_V040)
+            if printed.strip().splitlines() != want.strip().splitlines():
+                problems.append(f"{base}: {name}: the ids the job printed differ from {IDS_V040}")
+            steps = {s.get("name", ""): s.get("conclusion") for s in job.get("steps", [])}
+            diff_step = [v for k, v in steps.items() if k.startswith("The image ids as recorded")]
+            _same(problems, f"{base}: {name}", "the diff step against the recorded ids", diff_step, ["success"])
+            shown.append(f"guests {conclusion}: 15 ids equal {IDS_V040}")
+    return f"run {run_id} at {sha[:8]}: " + "; ".join(shown)
+
+
+@check(id="lez040-run-ci", family="record", mode="offline", rows=(), evidence=(306,),
+       title="GitHub's runs of the v0.4.0 CI jobs: the recorded run, its jobs' conclusions and their logs",
+       what="each record under docs/port-v0.4.0/ci-*/: run.json and the logs against SHA256SUMS, the run's commit, "
+            "each v0.4.0 job's conclusion, each shard's selection of v0.4.0 and the totals of its cargo test results, "
+            "the privacy suite's summary, the guests' printed ids against the recorded table",
+       against="run.json and the gzipped logs as GitHub served them (scripts/fetch-ci-run.py), "
+               "lez/results/v0.4.0/ids-v0.4.0.tsv",
+       inputs=tuple(f"{base}/{name}" for base, *_ in CI_RUNS for name in ("run.json", "SHA256SUMS", "logs"))
+       + (IDS_V040,))
+def ci_runs(ctx):
+    problems = []
+    lines = [_ci_record(ctx, base, run_id, sha, jobs, problems) for base, run_id, sha, jobs in CI_RUNS]
+    fail_if(problems, "the recorded GitHub runs of the v0.4.0 jobs")
+    return lines + ["GitHub's runners, dev mode; lez-040's jobs were continue-on-error in this run"]
+
+
+# sequencer.yml's job sequencer-zone-v040, its run steps executed on the build box as GitHub runs them (the zone piece's
+# record): CI's own check step re-run on the record, each step's exit in order, and the job's run texts in its README.
+CI_ZONE = "e2e/runs/ci-zone-v040"
+CI_ZONE_STEPS = ("fetch", "risc0", "bundle", "standalone", "vote", "check")
+# The workflow's own order (RISC Zero's toolchains before the upstream fetch): a gating run's; the rehearsal ran the
+# fetch first (neither reads the other's output).
+CI_ZONE_STEPS_WORKFLOW = ("risc0", "fetch", "bundle", "standalone", "vote", "check")
+CI_ZONE_SETUP = ("sudo rm -rf ", "sudo apt-get ", "rustup toolchain install ")
+CI_ZONE_JOB_INPUTS = ("checkpoint/attestor/zone-bundle.sh", "checkpoint/attestor/zone-v040.sh",
+                      "checkpoint/attestor/zone-lib.sh", "checkpoint/attestor/check_zone_v040.py",
+                      "scripts/fetch-upstream.sh", "scripts/ci/install-risc0.sh", ".github/workflows/sequencer.yml")
+
+
+def _zone_job_steps(workflow: str) -> list:
+    """sequencer-zone-v040's steps as written (names, run texts, working directories, timeouts, env), its comments out."""
+    job = workflow.split("\n  sequencer-zone-v040:\n", 1)[-1].split("\n\n  # ", 1)[0]
+    return [ln.strip() for ln in job.splitlines() if ln.strip() and not ln.strip().startswith("#")
+            and not ln.strip().startswith("continue-on-error")]
+
+
+def _ci_zone_record(ctx, rel: str):
+    import subprocess
+    problems = []
+    p = subprocess.run(["python3", "-I", "checkpoint/attestor/check_zone_v040.py", rel], cwd=ctx.root,
+                       capture_output=True, text=True, timeout=120)
+    got = (p.stdout + p.stderr).strip().splitlines()
+    if p.returncode != 0 or got != ["standalone/facts.json: ok", "vote/facts.json: ok"]:
+        problems.append(f"{rel}: check_zone_v040.py says {got[-3:]} (exit {p.returncode})")
+    steps = [ln.split() for ln in _text(ctx, f"{rel}/ci/steps.txt").splitlines() if ln.strip()]
+    names = [s[1] for s in steps if len(s) >= 4]
+    _same(problems, f"{rel}/ci/steps.txt", "the steps in order", tuple(names),
+          CI_ZONE_STEPS_WORKFLOW if tuple(names) == CI_ZONE_STEPS_WORKFLOW else CI_ZONE_STEPS)
+    for s in steps:
+        if len(s) < 4 or s[2] != "exit" or s[3] != "0":
+            problems.append(f"{rel}/ci/steps.txt: step {' '.join(s[1:4])} did not exit 0")
+    readme = _text(ctx, f"{rel}/README.md")
+    commit = re.search(r"The tree was `[A-Za-z0-9._/-]+` at `([0-9a-f]{8,40})`", readme)
+    workflow = _text(ctx, ".github/workflows/sequencer.yml")
+    job = workflow.split("\n  sequencer-zone-v040:\n", 1)[-1].split("\n\n  # ", 1)[0]
+    runs = [ln.split("run: ", 1)[1].strip() for ln in job.splitlines() if ln.strip().startswith("run: ")]
+    # The runner's own setup, which the box has already (the README says so): disk space, apt packages, toolchains.
+    setup = [r for r in runs if r.startswith(CI_ZONE_SETUP)]
+    runs = [r for r in runs if not r.startswith(CI_ZONE_SETUP)]
+    for run in runs:
+        if run not in readme.replace("\\|", "|"):
+            problems.append(f"{rel}/README.md: the job's step `{run[:80]}` is not among the commands it ran")
+    if len(runs) != len(CI_ZONE_STEPS):
+        problems.append(f".github/workflows/sequencer.yml: sequencer-zone-v040 has {len(runs)} run steps besides the "
+                        f"runner's setup, the record {len(CI_ZONE_STEPS)} ({', '.join(CI_ZONE_STEPS)})")
+    changed = []
+    if commit:
+        git_dir = getattr(ctx, "git_dir", None) or ctx.root
+        for inp in CI_ZONE_JOB_INPUTS:
+            then = subprocess.run(["git", "show", f"{commit.group(1)}:{inp}"], cwd=git_dir, capture_output=True, text=True)
+            now = ctx.root / inp
+            if then.returncode != 0 or not now.is_file():
+                changed.append(f"{inp} (not comparable here)")
+            elif inp.endswith(".yml"):  # the job's own steps, not the workflow's comments or other jobs
+                if _zone_job_steps(then.stdout) != _zone_job_steps(now.read_text(encoding="utf-8")):
+                    changed.append(f"{inp} (the job's steps)")
+            elif then.stdout != now.read_text(encoding="utf-8"):
+                changed.append(inp)
+    else:
+        problems.append(f"{rel}/README.md: names no run commit")
+    fail_if(problems, "the box run of sequencer-zone-v040")
+    return [f"{rel}: CI's check step on the record: standalone and vote facts ok; steps "
+            f"{', '.join(names)} each exit 0 at {commit.group(1) if commit else '?'}; the job's {len(runs)} run steps "
+            f"among the README's commands ({len(setup)} setup steps of the runner not run: the box has what they install)",
+            "LIMIT: the job's inputs changed since that run: " + (", ".join(changed) if changed else "none")
+            + " (a change needs the run again before the record stands for this tree)"]
+
+
+@check(id="lez040-run-ci-zone", family="record", mode="offline", rows=(), evidence=(308,), needs=("python3", "git"),
+       title="sequencer.yml's job sequencer-zone-v040 run on the build box as GitHub runs it: its record",
+       what=f"{CI_ZONE}/: CI's check step (checkpoint/attestor/check_zone_v040.py) on the record's facts; the six steps "
+            "in order, each exit 0; every run text of the job in .github/workflows/sequencer.yml among the README's "
+            "commands; the job's inputs changed since the run's commit, listed",
+       against="the record's facts.json files, ci/steps.txt and README.md; the workflow; git's blobs at the run's commit",
+       inputs=(CI_ZONE, "checkpoint/attestor/check_zone_v040.py", ".github/workflows/sequencer.yml"))
+def ci_zone_run(ctx):
+    return _ci_zone_record(ctx, CI_ZONE)
+
+
+# sequencer.yml's job sequencer-attest-v040, its commands run on the build box as GitHub runs them (the zone piece's
+# record): CI's own check stage re-run on the record offline, its clock at the run's end, and the run's guest ids tied to
+# docs/image-ids.md's LEZ v0.4.0 rows (the stage itself compares the deployed images with the run's guest-ids.tsv).
+SEQ_ATTEST = "e2e/runs/ci-sequencer-attest-v040"
+SEQ_ATTEST_STEPS = ("fetch", "risc0", "checkpoint", "build", "data", "run", "check", "summary")
+SEQ_ATTEST_STEPS_WORKFLOW = ("risc0", "fetch", "checkpoint", "build", "data", "run", "check", "summary")
+
+
+def _seq_attest_record(ctx, rel: str):
+    import datetime
+    import os
+    import shutil
+    import subprocess
+    import tempfile
+    problems = []
+    steps = [ln.split() for ln in _text(ctx, f"{rel}/ci/steps.txt").splitlines() if ln.strip()]
+    names = tuple(s[1] for s in steps if len(s) > 3)
+    _same(problems, f"{rel}/ci/steps.txt", "the steps in order", names,
+          SEQ_ATTEST_STEPS_WORKFLOW if names == SEQ_ATTEST_STEPS_WORKFLOW else SEQ_ATTEST_STEPS)
+    for s in steps:
+        if len(s) > 3 and s[1] in SEQ_ATTEST_STEPS[:6] and s[3] != "0":
+            problems.append(f"{rel}/ci/steps.txt: step {s[1]} exit {s[3]}")
+    run_end = next((s[0] for s in steps if len(s) > 1 and s[1] == "run"), None)
+    day = _json(ctx, f"{rel}/fresh/check.json")["checkedAt"][:10]
+    at = datetime.datetime.strptime(f"{day}T{run_end}Z", "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc)
+    env = dict(os.environ, FERRATA_CI_NOW=str(int(at.timestamp())), FERRATA_CI_LEZ_TAG="v0.4.0")
+    env.pop("GITHUB_ACTIONS", None)
+    work = ctx.root / ".scratch" / "verify-seq-attest"
+    work.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=work) as d:
+        copy = Path(d) / Path(rel).name
+        shutil.copytree(ctx.root / rel, copy, symlinks=False)  # the stage logs into the directory it checks
+        p = subprocess.run(["bash", "scripts/ci/sequencer-attest.sh", str(copy.relative_to(ctx.root)), "check"],
+                           cwd=ctx.root, env=env, capture_output=True, text=True, timeout=300)
+    out = [ln.strip() for ln in (p.stdout + p.stderr).splitlines() if ln.strip()]
+    if p.returncode != 0:
+        problems += [f"{rel}: {ln}" for ln in out if "MISSING" in ln or "STOP" in ln] or [f"{rel}: {out[-1:]}"]
+    if not any('"fresh private attestation (consumer AttestPrivately), real proof" applied' in ln for ln in out):
+        problems.append(f"{rel}: the private attestation is not among the conditions the check stage met")
+    doc = (ctx.root / "docs/image-ids.md").read_text(encoding="utf-8").split("## LEZ v0.4.0", 1)[-1].split("\n## ", 1)[0]
+    for ln in _text(ctx, f"{rel}/guest-ids.tsv").splitlines():
+        cells = ln.split("\t")
+        if len(cells) >= 2 and cells[0] in ("ferrata_lez", "ferrata_consumer", "scripted"):
+            if f"`{cells[0]}_040` | `0x{cells[1].removeprefix('0x')}`" not in doc:
+                problems.append(f"{rel}/guest-ids.tsv: {cells[0]} {cells[1][:16]}… is not docs/image-ids.md's "
+                                "v0.4.0 id")
+    fail_if(problems, "the box run of sequencer-attest-v040")
+    oks = [ln for ln in out if ln.startswith("ok:")]
+    summary = next((ln for ln in out if ln.startswith("==") and "applied" in ln), "")
+    recorded = next((s[3] for s in steps if len(s) > 3 and s[1] == "check"), "?")
+    return [f"{rel}: CI's check stage on the record, its clock at the run's end ({at:%Y-%m-%dT%H:%M:%SZ}): "
+            f"{len(oks)} conditions hold, {summary.strip('= ')}; the private attestation applied",
+            ("the steps fetch to run each exit 0; the run's own check step exited 0"
+             if recorded == "0" else
+             f"the steps fetch to run each exit 0; the run's own check step exited {recorded} (the count of fresh-private "
+             "on v0.4.0, corrected in scripts/ci/sequencer-attest.sh since)") + "; the deployed images are "
+            "docs/image-ids.md's v0.4.0 ones"]
+
+
+@check(id="lez040-run-sequencer-attest", family="record", mode="offline", rows=(), evidence=(308,), needs=("bash", "python3"),
+       title="sequencer.yml's job sequencer-attest-v040 run on the build box as GitHub runs it: CI's check stage on its "
+             "record",
+       what=f"{SEQ_ATTEST}/: scripts/ci/sequencer-attest.sh's check stage (every phase's outcomes by exact count and name, "
+            "the private attestation applied, the images, instance A at Sepolia's root, the data's age), its clock at the "
+            "run's end; the steps up to the run each exit 0; the run's guest ids are docs/image-ids.md's v0.4.0 ones",
+       against="the record's records/, fresh/, guest-ids.tsv and ci/steps.txt; docs/image-ids.md",
+       inputs=(SEQ_ATTEST, "scripts/ci/sequencer-attest.sh", "scripts/ci/sequencer-records.sh", "docs/image-ids.md"))
+def seq_attest_run(ctx):
+    return _seq_attest_record(ctx, SEQ_ATTEST)
+
+
+@check(id="lez040-run-sequencer-attest-gate", family="record", mode="offline", rows=(), evidence=(), needs=("bash", "python3"),
+       title="sequencer.yml's job sequencer-attest-v040 run as written at the integrated tree: CI's check stage on its "
+             "record (the run that lets the job gate)",
+       what=f"{SEQ_ATTEST}-gate/: the same as lez040-run-sequencer-attest (CI's check stage with its clock at the run's "
+            "end, every phase's outcomes, the private attestation applied, the steps each exit 0, the guest ids the "
+            "documented v0.4.0 ones), on the zone piece's run at the core piece's run commit",
+       against="the record's records/, fresh/, guest-ids.tsv and ci/steps.txt; docs/image-ids.md",
+       inputs=(SEQ_ATTEST + "-gate", "scripts/ci/sequencer-attest.sh", "scripts/ci/sequencer-records.sh",
+               "docs/image-ids.md"))
+def seq_attest_gate_run(ctx):
+    return _seq_attest_record(ctx, SEQ_ATTEST + "-gate")
+
+
+# Rule (4) of the port: a v0.4.0 CI job runs without continue-on-error only when a run of it passed exactly as the
+# workflow runs it, on a tree whose files the job may read equal this tree's. GATE_JOBS: each job's workflow and the
+# display name its runs have (with the matrix shard).
+CI_YML_JOBS = ("lez-040", "lez-040-privacy", "lez-040-guests")
+# Other jobs of the same workflow a job's own code reads: lez-040's and lez-040-privacy's first step,
+# scripts/ci/check-lez-shards.py, checks the lez-harness job's shard matrix against the shard map.
+PARSED_JOBS = {"lez-040": ("lez-harness",), "lez-040-privacy": ("lez-harness",)}
+GATE_JOBS = {
+    "lez-040": (".github/workflows/ci.yml", "lez-040 ({shard})"),
+    "lez-040-privacy": (".github/workflows/ci.yml", "lez-040 ({shard})"),
+    "lez-040-guests": (".github/workflows/ci.yml", "lez-040-guests"),
+    "sequencer-zone-v040": (".github/workflows/sequencer.yml", "sequencer-zone-v040"),
+    "sequencer-attest-v040": (".github/workflows/sequencer.yml", "sequencer-attest-v040"),
+}
+
+
+def _yaml_lines(text: str) -> list:
+    """Lines as written (indentation kept), comment lines dropped except inside block scalars (`run: |` and the like,
+    whose lines are data), blank lines dropped."""
+    out, block = [], None
+    for ln in text.splitlines():
+        indent = len(ln) - len(ln.lstrip(" "))
+        if block is not None and (not ln.strip() or indent > block):
+            out.append(ln.rstrip())
+            continue
+        block = None
+        if not ln.strip() or ln.strip().startswith("#"):
+            continue
+        out.append(ln.rstrip())
+        m = re.match(r"^(\s*)(?:- )?[A-Za-z0-9_.-]+:\s*[|>][-+0-9]*\s*(#.*)?$", ln)
+        if m:
+            block = len(m.group(1))
+    return [ln for ln in out if ln.strip()]
+
+
+def _job_spec_steps(workflow_text: str, job: str) -> list:
+    """What must be equal between a run's tree and this one for a job: the workflow's own settings before `jobs:`
+    (env, defaults, permissions, triggers) and the job's lines as written (its steps, names, run texts, env, conditions,
+    timeouts, each step's continue-on-error; indentation kept), comments outside block scalars and the job's own
+    continue-on-error left out. A job using YAML aliases or merge keys is not comparable (empty)."""
+    part = workflow_text.split(f"\n  {job}:\n", 1)
+    if len(part) != 2 or "\njobs:\n" not in part[0] + "\n":
+        return []
+    globals_ = _yaml_lines(part[0].split("\njobs:\n", 1)[0])
+    body = re.split(r"\n  [A-Za-z0-9_-]+:\n", "\n" + part[1], maxsplit=1)[0]
+    lines = [ln for ln in _yaml_lines(body) if not re.match(r"    continue-on-error:", ln)]
+    if any(re.search(r"(^|[\s:\[,])\*[A-Za-z0-9_-]+\s*$|<<:", ln) for ln in lines):
+        return []
+    return ["(workflow) " + ln for ln in globals_] + lines
+
+
+# A box run of ci.yml's v0.4.0 jobs (the core piece's format): steps*.txt, one line per step '<step> exit <code> ...'
+# (steps of a box first: '<n>-check-shards', '<n>-install-risc0', '<n>-fetch-upstream', '<n>-vault-libs'), each step's
+# log '<step>.log' beside it. What each job's run must show, step by step; the steps marked continue-on-error in
+# ci.yml may have failed (GitHub's result of the job ignores them).
+BOX_JOB_STEPS = {
+    "lez-040-guests": (("guests-ids", "guests-diff"), ("guests-fidelity",)),
+}
+BOX_SETUP_STEPS = ("check-shards", "install-risc0", "fetch-upstream")
+
+
+def _box_job_ok(rec: Path, name: str) -> bool:
+    """Whether a box record shows the job `name` passing: its steps (the shard's build and run, the job's other steps)
+    in one steps file with that box's setup steps, each exit 0 bar the continue-on-error ones, each with its log; a
+    harness shard's log ending in the harness's pass line, with no failed test result."""
+    shard = re.fullmatch(r"lez-040 \(([a-z0-9-]+)\)", name)
+    if shard:
+        s = shard.group(1)
+        need = (f"{s}-build", s) + (("updater-privacy-layout",) if s == "updater-privacy" else ())
+        may = ("updater-gate-day1",) if s == "updater-gate" else ()
+        setup = BOX_SETUP_STEPS + ("vault-libs",)
+    elif name in BOX_JOB_STEPS:
+        need, may = BOX_JOB_STEPS[name]
+        setup = BOX_SETUP_STEPS
+    else:
+        return False
+    for steps_file in sorted(rec.glob("steps*.txt")):
+        rows = [ln.split() for ln in steps_file.read_text(encoding="utf-8").splitlines() if ln.strip()]
+        got = {r[0]: r[2] for r in rows if len(r) > 2 and r[1] == "exit"}
+        if not all(n in got for n in need):
+            continue
+        boxes = {k.split("-", 1)[0] for k in got if re.fullmatch(r"\d+-[a-z0-9-]+", k)}
+        ok = all(got[n] == "0" and (rec / f"{n}.log").is_file() for n in need)
+        ok = ok and all(m in got and (rec / f"{m}.log").is_file() for m in may)  # run, whatever its exit
+        ok = ok and any(all(got.get(f"{b}-{u}") == "0" for u in setup) for b in boxes)
+        if ok and shard:
+            log = (rec / f"{shard.group(1)}.log").read_text(encoding="utf-8", errors="replace")
+            ok = f"passed shard {shard.group(1)}" in log and "test result: FAILED" not in log
+        return ok
+    return False
+
+
+def _gate_runs(ctx) -> list:
+    """(record, commit, {run display name: passed}) of every run record that may qualify a v0.4.0 job: GitHub's runs
+    (docs/port-v0.4.0/ci-*/run.json), box runs of ci.yml's jobs (docs/port-v0.4.0/ci-box-*/: jobs.txt, one line
+    '<job's display name> exit <code>' per job; README.md naming the tree) and the sequencer jobs' box runs."""
+    runs = []
+    base = ctx.root / "docs/port-v0.4.0"
+    for rel, run_id, sha, jobs in CI_RUNS:  # GitHub's runs: only those lez040-run-ci holds to their logs and digests
+        if not (ctx.root / rel / "run.json").is_file():
+            continue
+        problems = []
+        try:
+            _ci_record(ctx, rel, run_id, sha, jobs, problems)
+        except (CheckFailed, OSError, ValueError, KeyError):
+            problems.append("unreadable")
+        if not problems:
+            runs.append((rel, sha, {name: want[0] == "success" for name, want in jobs.items()}))
+    boxes = [(str(d.relative_to(ctx.root)), None) for d in sorted(base.glob("ci-box-*"))] if base.is_dir() else []
+    seq = [(str(d.relative_to(ctx.root)), job) for pattern, job in ((CI_ZONE + "*", "sequencer-zone-v040"),
+                                                                   (SEQ_ATTEST + "*", "sequencer-attest-v040"))
+           for d in sorted((ctx.root / "e2e/runs").glob(Path(pattern).name)) if d.is_dir()]
+    for rel, job in boxes + seq:
+        readme = ctx.root / rel / "README.md"
+        files = sorted((ctx.root / rel).glob("jobs*.txt")) if job is None else [ctx.root / rel / "ci/steps.txt"]
+        if not (readme.is_file() and files and all(f.is_file() for f in files)):
+            continue
+        commit = re.search(r"The tree was `[A-Za-z0-9._/-]+` at `([0-9a-f]{8,40})`", readme.read_text(encoding="utf-8"))
+        rows = [ln.split() for f in files for ln in f.read_text(encoding="utf-8").splitlines() if ln.strip()]
+        if not commit or not rows:
+            continue
+        if job is None:  # one line per job: '<display name> exit <code>'; a name given twice counts as failed;
+            # and the job's own steps shown passing in the record's steps files and logs (_box_job_ok)
+            names = [" ".join(r[:-2]) for r in rows if len(r) > 2]
+            outcomes = {" ".join(r[:-2]): r[-2:] == ["exit", "0"] and names.count(" ".join(r[:-2])) == 1
+                        and _box_job_ok(ctx.root / rel, " ".join(r[:-2]))
+                        for r in rows if len(r) > 2}
+        else:  # one line per step of the job ('<n> <step> exit <code> ...'): the job's steps in order, each exit 0,
+            # and the record's own check (CI's check stage on it) passing
+            want = CI_ZONE_STEPS_WORKFLOW if job == "sequencer-zone-v040" else SEQ_ATTEST_STEPS_WORKFLOW
+            passed = tuple(r[1] for r in rows if len(r) > 3) == tuple(want) \
+                and all(len(r) > 3 and r[2] == "exit" and r[3] == "0" for r in rows)
+            if passed:
+                try:
+                    (_ci_zone_record if job == "sequencer-zone-v040" else _seq_attest_record)(ctx, rel)
+                except (CheckFailed, Skipped, OSError, ValueError, KeyError):
+                    passed = False
+            outcomes = {job: passed}
+        runs.append((rel, commit.group(1), outcomes))
+    return runs
+
+
+# What a v0.4.0 job cannot read, so may change after the run that qualifies it: the docs (not docs/privacy/, which the
+# privacy suite's gate compares), verify.py's checks and their tests, the run records, the workflows (each job's own
+# steps are compared separately), the justfile and Markdown outside the trees the jobs build. Anything else changed since
+# the run's commit means the run no longer stands for this tree.
+NOT_READ_BY_JOBS = ("docs/", "site/", "scripts/verifylib/", ".github/workflows/", "lez/results/v0.4.0/ci-")
+# (the sequencer jobs' earlier records are read: checkpoint/fidelity-lez-0-4-0 read the attest record's blocks, the
+# Helios oracle its .ssz; their gating records are new directories under e2e/runs/, which _changed_since lets in)
+NOT_READ_FILES = ("README.md", "justfile", "scripts/ci/test_ci_model.py", "scripts/ci/row-tests.toml",
+                  "scripts/ci/check-row-tests.py")  # not scripts/ci/ci_model.py: check-lez-shards.py imports it
+BUILT_TREES = ("lez/", "crates/", "bridge/", "checkpoint/", "vault/", "scripts/privacy/", "docs/privacy/")
+
+
+CODE_TREES = ("lez", "crates", "bridge", "checkpoint", "vault", "scripts/ci", "scripts/privacy", "bench")
+
+
+def _docs_named_by_code(git_dir) -> tuple:
+    """The docs/ paths that code the v0.4.0 jobs build or run names in a string (a test or script may read them): every
+    `docs/...` inside a quoted string on a line that is not a comment, in those trees' files other than Markdown and records."""
+    import subprocess
+    out = subprocess.run(["git", "grep", "-h", "-I", "-E", r"[\"'][^\"' ]*docs/[A-Za-z0-9_./-]+", "HEAD", "--", *CODE_TREES,
+                          ":!*.md", ":!*.json", ":!*.txt", ":!*.log", ":!*.tsv", ":!*.jsonl", ":!*.toml"],
+                         cwd=git_dir, capture_output=True, text=True).stdout
+    found = set()
+    for ln in out.splitlines():
+        text = ln.split(":", 1)[-1].strip() if ln.startswith("HEAD:") else ln.strip()
+        if text.startswith(("//", "#", "*", "--", ";")):
+            continue
+        found.update(m.rstrip("./") for m in re.findall(r"[\"'][^\"' ]*?(docs/[A-Za-z0-9_./-]+)", text))
+    return tuple(sorted(found))
+
+
+def _read_by_jobs(path: str, docs_read: tuple = ()) -> bool:
+    if path.startswith("docs/privacy/generated"):  # the published tables the privacy suite's gate compares
+        return True
+    if path.startswith("docs/") and any(path == d or path.startswith(d + "/") for d in docs_read):
+        return True
+    if path.startswith(NOT_READ_BY_JOBS) or path in NOT_READ_FILES:
+        return False
+    if re.fullmatch(r"scripts/test_verify[^/]*\.py", path):
+        return False
+    return not (path.endswith(".md") and not path.startswith(BUILT_TREES))
+
+
+def _changed_since(git_dir, commit: str) -> list | None:
+    """Paths a v0.4.0 job may read that differ between the run's commit and this tree (HEAD and what is uncommitted);
+    None: the commit is not in this clone."""
+    import subprocess
+    if subprocess.run(["git", "cat-file", "-e", f"{commit}^{{commit}}"], cwd=git_dir, capture_output=True).returncode:
+        return None
+    committed = subprocess.run(["git", "diff", "--name-only", "-z", "--no-renames", commit, "HEAD"], cwd=git_dir,
+                               capture_output=True, text=True).stdout.split("\0")
+    fields = subprocess.run(["git", "status", "--porcelain=v1", "-z", "--untracked-files=all"], cwd=git_dir,
+                            capture_output=True, text=True).stdout.split("\0")  # untracked too (ignored ones not)
+    pending, i = [], 0
+    while i < len(fields):
+        entry = fields[i]
+        if len(entry) > 3:
+            pending.append(entry[3:])
+            if entry[0] in "RC" or entry[1] in "RC":  # a rename or copy: its source path follows
+                i += 1
+                pending.append(fields[i] if i < len(fields) else "")
+        i += 1
+    docs_read = _docs_named_by_code(git_dir)
+    changed = {f for f in set(committed) | set(pending) if f and _read_by_jobs(f, docs_read)}
+    # A run record added since in a directory of its own under e2e/runs/ (no job's code lists e2e/runs/, it only
+    # checks that a run directory it is given lies there): a directory the run's commit did not have.
+    new_dirs = {f.split("/")[2] for f in changed if f.startswith("e2e/runs/") and f.count("/") >= 3}
+    existed = set(subprocess.run(["git", "ls-tree", "--name-only", f"{commit}:e2e/runs"], cwd=git_dir,
+                                 capture_output=True, text=True).stdout.split())
+    fresh = {d for d in new_dirs if d not in existed}
+    return sorted(f for f in changed if not (f.startswith("e2e/runs/") and f.count("/") >= 3
+                                             and f.split("/")[2] in fresh))
+
+
+# sequencer.yml's v0.4.0 jobs build LEZ v0.4.0's sequencer, wallet, node and the live driver, and run the zone and
+# attestation scripts (checkpoint/attestor/, scripts/ci/, lez/live/): the same rule with these trees.
+SEQ_TREES = ("lez/", "crates/", "bridge/", "checkpoint/", "scripts/ci/", ".cargo/", "Cargo.toml", "Cargo.lock",
+             "rust-toolchain.toml", "rust-toolchain", "docs/privacy/generated", "scripts/guest-rustc")
+SEQ_JOBS = ("sequencer-zone-v040", "sequencer-attest-v040")
+# ci.yml's v0.4.0 jobs (lez-040, lez-040-privacy, lez-040-guests) build and run only these trees (the harness and
+# updater workspaces with their path dependencies, the guests, the privacy suite's two halves, the shard map, the
+# fetch and toolchain scripts they call). A changed file outside them counts as read by those jobs only if a
+# non-comment line of that code, or of the job's own lines in the workflow, names it or a directory below the top
+# level holding it (a file a job's code never names, e.g. a script only the sequencer jobs run, cannot change what
+# these jobs do). The sequencer jobs keep the whole-tree rule: their scripts call into far more of the tree.
+CI_YML_TREES = ("lez/", "crates/", "bridge/", "checkpoint/crates/", "checkpoint/fidelity-lez-0-4-0/", "vault/",
+                "scripts/ci/", "scripts/privacy/", "bench/", ".cargo/", "Cargo.toml", "Cargo.lock",
+                "rust-toolchain.toml", "rust-toolchain", "docs/privacy/generated",
+                "scripts/guest-rustc")  # and guest-rustc.py, which it runs by its own directory, not by a path
+_CODE_SKIP = (".md", ".json", ".txt", ".log", ".tsv", ".jsonl", ".ssz", ".bin", ".gz", ".zst", ".tar")
+# Scripts run only when something names them (a step, a built source, or a script already counted): a Python test or a
+# shell script in the same trees that the job never runs cannot change what it does.
+SCRIPT_KINDS = (".sh", ".py")
+
+
+def _named_by_ci_yml_code(git_dir, wf_text: str, jobs: tuple, paths: list) -> list:
+    return _named_by_code(git_dir, wf_text, jobs, paths, CI_YML_TREES)
+
+
+def _named_by_code(git_dir, wf_text: str, jobs: tuple, paths: list, trees: tuple = None) -> list:
+    """Those of `paths` (outside `trees`, default CI_YML_TREES) that the jobs' code or steps name. The code is every
+    file of those trees but scripts (shell, Python), and a script there only once the steps or code already counted
+    name it (a script nothing the jobs run names, such as a live run's hook or another job's test, is not run by them)."""
+    import subprocess
+    if not paths:
+        return []
+
+    def code_lines(rel):
+        try:
+            body = (Path(git_dir) / rel).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            return []
+        return [ln for ln in body.splitlines() if not ln.strip().startswith(("#", "//", "*", "--", ";"))]
+
+    trees = trees or CI_YML_TREES
+    files = [f for f in subprocess.run(["git", "ls-files", "-z", "--", *[t.rstrip("/") for t in trees]],
+                                       cwd=git_dir, capture_output=True, text=True).stdout.split("\0")
+             if f and not f.endswith(_CODE_SKIP) and f != "scripts/ci/row-tests.toml"]
+    lines = [ln for j in jobs for ln in _job_spec_steps(wf_text, j)]
+    for rel in files:
+        if not rel.endswith(SCRIPT_KINDS):
+            lines += code_lines(rel)
+    scripts, blob, grew = [f for f in files if f.endswith(SCRIPT_KINDS)], "\n".join(lines), True
+    while grew:  # scripts named by what counts so far, until no more
+        grew = False
+        for rel in list(scripts):
+            if rel in blob:
+                blob += "\n" + "\n".join(code_lines(rel))
+                scripts.remove(rel)
+                grew = True
+    # the file's path, or a directory holding it (below the top level), named as a whole: not as the start of a longer
+    # path (code naming deploy/testnet/web/... names that directory, not deploy/testnet/)
+    def named(f):
+        parts = f.split("/")
+        keys = [f] + ["/".join(parts[:i]) for i in range(2, len(parts))]
+        return any(re.search(re.escape(k) + r"/?(?![A-Za-z0-9_./-])", blob) for k in keys)
+    return [f for f in paths if named(f)]
+
+
+@check(id="lez040-ci-gates", family="docs", mode="offline", rows=(), evidence=(), needs=("python3", "git"),
+       title="The v0.4.0 CI jobs gate only on a run that passed as written, on a tree with this tree's inputs",
+       what="each v0.4.0 job of ci.yml and sequencer.yml (lez-040, lez-040-privacy, lez-040-guests, sequencer-zone-v040, "
+            "sequencer-attest-v040): without continue-on-error only if a recorded run of it (every matrix shard) passed "
+            "at a commit whose job steps in the workflow equal this tree's and where no file a job may read differs from "
+            "this tree (docs other than the privacy tables and those the jobs' code names, verify.py's checks and tests, "
+            "run records, the workflows' other lines and Markdown outside the built trees may; for ci.yml's jobs also a "
+            "file outside the trees they build that their code never names)",
+       against="the workflows; GitHub's run records (docs/port-v0.4.0/ci-*/run.json) and the box runs' records "
+               "(e2e/runs/ci-zone-v040*/, e2e/runs/ci-sequencer-attest-v040*/); git's trees at the runs' commits",
+       # The run records it reads, by name (not docs/port-v0.4.0/ whole: lez040-catalogue counts a record as re-checked
+       # when another lez040 check has it among its inputs).
+       inputs=(".github/workflows/ci.yml", ".github/workflows/sequencer.yml", "docs/port-v0.4.0/ci-6a539b7f", CI_ZONE,
+               SEQ_ATTEST, CI_ZONE + "-gate", SEQ_ATTEST + "-gate"))
+def ci_gates(ctx):
+    import subprocess
+    git_dir = getattr(ctx, "git_dir", None) or ctx.root
+    problems, lines = [], []
+    runs = _gate_runs(ctx)
+    for job, (wf, display) in GATE_JOBS.items():
+        text = (ctx.root / wf).read_text(encoding="utf-8")
+        steps_now = _job_spec_steps(text, job)
+        if not steps_now:
+            problems.append(f"{wf}: no job {job}")
+            continue
+        header = text.split(f"\n  {job}:\n", 1)[1].split("\n    steps:\n", 1)[0]
+        flag = re.search(r"^    continue-on-error:\s*(.+?)\s*$", header, re.M)
+        guarded = bool(flag) and flag.group(1).strip("'\"").lower() == "true"  # an expression needs a run like false
+        shards = re.search(r"shard: \[([^\]]*)\]", "\n".join(steps_now))
+        names = [display.format(shard=s.strip()) for s in shards.group(1).split(",")] if shards else [display]
+        if guarded:
+            lines.append(f"{job}: continue-on-error (shown, not gating)")
+            continue
+        qualified = []
+        for name in names:
+            ok, why = None, []
+            for rel, commit, outcomes in runs:
+                if not outcomes.get(name):
+                    continue
+                then = subprocess.run(["git", "show", f"{commit}:{wf}"], cwd=git_dir, capture_output=True, text=True)
+                if then.returncode != 0:
+                    why.append(f"{rel}: commit {commit[:8]} not in this clone")
+                    continue
+                if any(_job_spec_steps(then.stdout, j) != _job_spec_steps(text, j) for j in (job,) + PARSED_JOBS.get(job, ())):
+                    why.append(f"{rel}: the job's steps (or a job its code parses) changed since {commit[:8]}")
+                    continue
+                if subprocess.run(["git", "merge-base", "--is-ancestor", commit, "HEAD"], cwd=git_dir,
+                                  capture_output=True).returncode:
+                    why.append(f"{rel}: {commit[:8]} is not an ancestor of this tree")
+                    continue
+                changed = _changed_since(git_dir, commit)
+                if changed:  # files outside the trees the workflow's v0.4.0 jobs build count only if their code names them
+                    trees, jobs = (CI_YML_TREES, CI_YML_JOBS) if wf.endswith("ci.yml") else (SEQ_TREES, SEQ_JOBS)
+                    outside = [f for f in changed if not f.startswith(trees)]
+                    named = set(_named_by_code(git_dir, text, (job,) + PARSED_JOBS.get(job, ()), outside, trees))
+                    changed = [f for f in changed if f.startswith(trees) or f in named]
+                if changed:
+                    why.append(f"{rel}: {len(changed)} file(s) a job may read changed since {commit[:8]} "
+                               f"({', '.join(changed[:3])}{', ...' if len(changed) > 3 else ''})")
+                    continue
+                ok = f"{rel} at {commit[:8]}"
+                break
+            if ok is None:
+                problems.append(f"{wf}: {job} gates, but no recorded run of '{name}' passed on a tree with this tree's "
+                                f"files and the job's steps" + (": " + "; ".join(why) if why else ""))
+            else:
+                qualified.append(f"{name}: {ok}")
+        if qualified:
+            lines.append(f"{job}: gates; " + "; ".join(qualified))
+    fail_if(problems, "the v0.4.0 jobs' gating")
+    return lines

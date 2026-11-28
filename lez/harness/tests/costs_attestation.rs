@@ -69,7 +69,8 @@
 //! so most handlers' cycles move by a few hundred to a few thousand, with three larger moves: the vault pattern's public
 //! `ClaimDeposit` by +6,613 cycles (its transaction's execution gas by +7,834), and the claimant's own private claim's
 //! root call by -16,693 cycles holding 0 pools and -20,291 holding 100 (`HOLDINGS_0`, `HOLDINGS_100`); a public
-//! transaction's storage gas grows by 42-44 bytes, and a private transaction's storage gas is its charged bytes
+//! transaction's storage gas grows by 42-44 bytes (76 for `Init`, 77 for `ClaimDeposit`), and a private transaction's
+//! storage gas is its charged bytes
 //! (LEZ #1044), pinned per transaction.
 //!
 //! The top-level `lez/results/stage1-replay.md` and `lez/results/stage1-finality.md` predate the
@@ -424,7 +425,8 @@ mod rc {
 /// with the proof counted at `PROOF_BYTES` (LEZ #1044), so each private transaction has its own storage figure here.
 /// Execution gas is still the handlers' cycles (a public transaction) or `PRIVATE_VERIFY_GAS` plus the public part's
 /// cycles (a private one); a public transaction's storage gas is still its serialized size, 42-44 bytes more than the
-/// release candidates' (the message's fee declaration and the keyed witness, LEZ #1080 and #1135).
+/// release candidates' for most (76 for `Init`, 77 for `ClaimDeposit`; the message's fee declaration and the keyed
+/// witness, LEZ #1080 and #1135).
 #[cfg(feature = "lez-040")]
 #[allow(dead_code)]
 mod v040 {

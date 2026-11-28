@@ -21,7 +21,8 @@
 //!
 //! Keys: the person's recovery phrase (BIP-39), sealed by the view to this module's one-time key (`seal.rs`) or made
 //! here (its words sealed back to the view, which shows them once). From it the session keeps, in this process's
-//! memory only, the signing keys of public accounts `/0`..`/7` (LEZ's key tree, `lezkey.rs`) and the bridge keys
+//! memory only, the signing keys of public accounts `/0`..`/7` (LEZ's key tree, `lezkey.rs`; on a LEZ v0.4.0 build,
+//! feature `lez-040`, each account's secret, from which `lezkey040.rs` derives a key per nonce) and the bridge keys
 //! (kAuth, kView); the phrase, the 64-byte seed and the bridge seed are wiped as soon as those are derived, and the
 //! keys are wiped when the session ends (close, idle, Basecamp quitting). The process is made non-dumpable while it
 //! holds them (Linux: `PR_SET_DUMPABLE`, so no core dump and no ptrace or /proc reads by other processes of the user).
@@ -48,7 +49,12 @@ use ferrata_wallet::{AccountId, Actor as WActor};
 use serde_json::{json, Value};
 use zeroize::Zeroizing;
 
-use crate::lezkey::{self, Evidence, Fee, Message, PublicAccount};
+use crate::lezkey::{self, Fee};
+#[cfg(not(feature = "lez-040"))]
+use crate::lezkey::{Evidence, Message, PublicAccount};
+// LEZ v0.4.0 (feature lez-040): the session's accounts, messages and witnesses in v0.4.0's format (lezkey040.rs).
+#[cfg(feature = "lez-040")]
+use crate::lezkey040::{self, Authority, Evidence040, Message040, PublicAccount040 as PublicAccount};
 use crate::seal;
 use crate::{fixed, hex, unhex};
 
@@ -264,6 +270,20 @@ pub(crate) struct Lez {
 
 impl Lez {
     pub(crate) fn call(&self, method: &str, params: Value) -> Result<Value, String> {
+        let (status, text) = self.exchange(method, params)?;
+        if status != 200 {
+            return Err(format!("{method}: HTTP {status} from the network's RPC"));
+        }
+        let v: Value = serde_json::from_str(&text).map_err(|e| format!("{method}: the answer is not JSON: {e}"))?;
+        if let Some(e) = v.get("error").filter(|e| !e.is_null()) {
+            return Err(format!("{method}: {}", e["message"].as_str().map_or_else(|| e.to_string(), str::to_string)));
+        }
+        Ok(v["result"].clone())
+    }
+
+    /// One JSON-RPC request: on 429/502/503 it waits and tries again, at most four times; the last answer's HTTP
+    /// status and body.
+    fn exchange(&self, method: &str, params: Value) -> Result<(u16, String), String> {
         let body = json!({ "jsonrpc": "2.0", "id": 1, "method": method, "params": params }).to_string();
         for attempt in 0..5u32 {
             let (status, text, retry) = post(&self.url, &body, TIMEOUT)?;
@@ -275,14 +295,7 @@ impl Lez {
                 std::thread::sleep(wait);
                 continue;
             }
-            if status != 200 {
-                return Err(format!("{method}: HTTP {status} from the network's RPC"));
-            }
-            let v: Value = serde_json::from_str(&text).map_err(|e| format!("{method}: the answer is not JSON: {e}"))?;
-            if let Some(e) = v.get("error").filter(|e| !e.is_null()) {
-                return Err(format!("{method}: {}", e["message"].as_str().map_or_else(|| e.to_string(), str::to_string)));
-            }
-            return Ok(v["result"].clone());
+            return Ok((status, text));
         }
         Err(format!("{method}: the network's RPC kept asking to wait"))
     }
@@ -424,8 +437,14 @@ struct Pending {
     kind: &'static str,
     /// The message's borsh, its fee ceiling included: what is signed.
     bytes: Vec<u8>,
+    #[cfg(not(feature = "lez-040"))]
     signers: Vec<[u8; 32]>,
+    /// What each signer signs: the message's hash up to LEZ v0.4.0-rc3; on v0.4.0 the keyed hash over the message and
+    /// every signer's next key state.
     hash: [u8; 32],
+    /// The signers' nonces, in account-id order (a v0.4.0 witness entry is made with the key of its signer's nonce).
+    #[cfg(feature = "lez-040")]
+    nonces: Vec<([u8; 32], u128)>,
     expect: Option<WActor>,
     what: String,
     payer: u32,
@@ -623,6 +642,39 @@ pub(crate) struct Checked {
     checks: Vec<String>,
 }
 
+#[cfg(not(feature = "lez-040"))]
+fn pda_evidence(program: [u8; 32], seed: [u8; 32]) -> Evidence {
+    Evidence::Pda { program, seed }
+}
+
+#[cfg(feature = "lez-040")]
+fn pda_evidence(program: [u8; 32], seed: [u8; 32]) -> Evidence040 {
+    Evidence040::Pda { program, seed }
+}
+
+/// LEZ v0.4.0's sequencer answers `getSequencerStatus` (its state, or its not-online error -31902); an earlier one answers
+/// -32601, method not found (the test network's gateway too, with HTTP 403); any other answer names no version. A
+/// v0.4.0 build signs in v0.4.0's format only, so any other answer refuses the network before anything is signed (the
+/// rule of the ferrata CLI's cli/src/lezver.rs).
+#[cfg(feature = "lez-040")]
+fn network_runs_v040(lez: &Lez) -> Result<(), String> {
+    let rpc = &lez.url;
+    let (status, text) = lez.exchange("getSequencerStatus", json!([]))?;
+    let unknown = |what: String| format!("the LEZ sequencer {rpc} answered getSequencerStatus with {what}: its LEZ version is unknown; refused before anything was signed or sent");
+    let reply: Value = serde_json::from_str(&text).map_err(|_| unknown(format!("HTTP {status} and no JSON-RPC reply")))?;
+    match reply.pointer("/error/code").and_then(Value::as_i64) {
+        Some(-31902) => Ok(()),
+        Some(-32601) => Err(format!(
+            "refused before anything was signed or sent: this module is built for LEZ v0.4.0, but the sequencer at {rpc} runs a LEZ \
+             before v0.4.0 (it does not serve getSequencerStatus, which v0.4.0 added); use the module built for that network's LEZ"
+        )),
+        Some(code) => Err(unknown(format!("error {code}"))),
+        None if (200..300).contains(&status)
+            && matches!(reply.pointer("/result/state").and_then(Value::as_str), Some("online" | "bootstrapping")) => Ok(()),
+        None => Err(unknown(format!("HTTP {status} and neither a sequencer status nor an error"))),
+    }
+}
+
 /// The network's configuration, the vault on Ethereum and the bridge on LEZ, checked against [`KNOWN`] (the file's
 /// comment says what each is).
 fn check_network(base: &str, eth: &str) -> Result<Checked, String> {
@@ -659,6 +711,11 @@ fn check_network(base: &str, eth: &str) -> Result<Checked, String> {
     }
     checks.push(format!("the network's configuration names {} (program, configuration, vault, chain)", dep.name));
     let lez = Lez { url: same_origin(base, cfg["rpc"].as_str().unwrap_or("/rpc"), "its RPC")? };
+    #[cfg(feature = "lez-040")]
+    {
+        network_runs_v040(&lez)?;
+        checks.push("LEZ: the network's sequencer runs LEZ v0.4.0 (it serves getSequencerStatus), as this module is built for".into());
+    }
     let faucet = same_origin(base, cfg["faucet"].as_str().unwrap_or("/faucet"), "its faucet")?;
     let vault: [u8; 20] = fixed(&json!(dep.vault), "vault")?;
     let cid: Hash = fixed(&json!(dep.config_id), "config_id")?;
@@ -749,7 +806,10 @@ pub(crate) fn open(params: &Value, channel: seal::Keys) -> Result<(Value, Value)
         }
     };
     let seed = lezkey::seed_of_phrase(std::str::from_utf8(&phrase).map_err(|_| "not a valid BIP-39 English recovery phrase (not text)".to_string())?)?;
+    #[cfg(not(feature = "lez-040"))]
     let accounts = lezkey::public_accounts(&seed, GAP)?;
+    #[cfg(feature = "lez-040")]
+    let accounts = lezkey040::public_accounts(&seed, GAP)?;
     let private = lezkey::private_account_ids(&seed, GAP);
     let keys = {
         let bridge_seed = Zeroizing::new(lezkey::hmac256(seed.as_ref(), crate::BRIDGE_SEED_LABEL));
@@ -827,9 +887,20 @@ fn lez() -> Result<Lez, String> {
     with(|n| Ok(n.lez.clone()))
 }
 
-/// The session's public account `/index`: (id, public key).
-pub(crate) fn public_account(index: u32) -> Result<([u8; 32], [u8; 32]), String> {
-    with(|n| n.accounts.get(index as usize).map(|a| (a.id, a.pk)).ok_or_else(|| format!("account /{index} is outside the recovery window")))
+/// The session's public account `/index`: (id, the key a never-used account is admitted by, in hex: its public key up to
+/// LEZ v0.4.0-rc3, its initial key state, 66 hex, on LEZ v0.4.0).
+pub(crate) fn public_account(index: u32) -> Result<([u8; 32], String), String> {
+    with(|n| n.accounts.get(index as usize).map(|a| (a.id, admission_hex(a))).ok_or_else(|| format!("account /{index} is outside the recovery window")))
+}
+
+#[cfg(not(feature = "lez-040"))]
+fn admission_hex(a: &PublicAccount) -> String {
+    hex(&a.pk)[2..].to_string()
+}
+
+#[cfg(feature = "lez-040")]
+fn admission_hex(a: &PublicAccount) -> String {
+    hex(&a.initial)[2..].to_string()
 }
 
 /// Which of the session's public accounts `id` is, if one.
@@ -989,10 +1060,13 @@ pub(crate) fn prepare(kind: &'static str, message: &[u8], accounts: &Value, root
     let mut actors = Vec::new();
     let mut evidence = Vec::new();
     let mut signers = vec![payer_id];
+    // Per actor, whether the call relies on its account's signature (on LEZ v0.4.0 that actor's authority is Signer).
+    let mut signs = Vec::new();
     for (i, a) in list.iter().enumerate() {
         let actor = lezkey::Actor { account: fixed(&a["account"], &format!("accounts[{i}].account"))?, program: fixed(&a["program"], &format!("accounts[{i}].program"))? };
+        signs.push(a["kind"] == "signer");
         match a["kind"].as_str().unwrap_or("") {
-            "pda" => evidence.push(Evidence::Pda { program: actor.program, seed: fixed(&a["seed"], &format!("accounts[{i}].seed"))? }),
+            "pda" => evidence.push(pda_evidence(actor.program, fixed(&a["seed"], &format!("accounts[{i}].seed"))?)),
             "signer" => {
                 if index_of(&actor.account).is_none() {
                     return Err("the call needs the signature of an account this phrase does not hold".into());
@@ -1013,28 +1087,68 @@ pub(crate) fn prepare(kind: &'static str, message: &[u8], accounts: &Value, root
         nonces.push((*s, lez.nonce(s)?));
     }
     let (be, bs) = lez.base_fees()?;
-    let build = |max_fee: u128| Message {
-        actors: actors.clone(),
-        signers: signers.clone(),
-        to,
-        data: message.to_vec(),
-        fee: Some(Fee { payer: payer_id, gas_limit, tip: 0, max_fee }),
-        nonces: nonces.clone(),
-        evidence: evidence.clone(),
+    let ceiling = |max_fee: u128| -> Result<u128, String> {
+        if max_fee > MAX_FEE {
+            return Err(format!(
+                "refused: at the network's fee state this call may cost up to {max_fee} units (10^-9 LGO), above this module's ceiling of {MAX_FEE}: nothing was signed"
+            ));
+        }
+        let balance = lez.balance(&payer_id)?;
+        if balance < max_fee {
+            return Err(format!("{what} needs up to {max_fee} units (10^-9 LGO) in LEZ fees; account /{payer} holds {balance}: use the faucet first"));
+        }
+        Ok(balance)
     };
-    let size = lezkey::encode_transaction(&lezkey::encode_message(&build(0)), &vec![([0u8; 64], [0u8; 32]); signers.len()]).len() + 1;
-    let (_, max_fee) = lezkey::fee_for(gas_limit, size, be, bs);
-    if max_fee > MAX_FEE {
-        return Err(format!(
-            "refused: at the network's fee state this call may cost up to {max_fee} units (10^-9 LGO), above this module's ceiling of {MAX_FEE}: nothing was signed"
-        ));
-    }
-    let balance = lez.balance(&payer_id)?;
-    if balance < max_fee {
-        return Err(format!("{what} needs up to {max_fee} units (10^-9 LGO) in LEZ fees; account /{payer} holds {balance}: use the faucet first"));
-    }
-    let bytes = lezkey::encode_message(&build(max_fee));
-    let hash = lezkey::message_hash(&bytes);
+    #[cfg(not(feature = "lez-040"))]
+    let (bytes, hash, max_fee, balance) = {
+        let _ = &signs;
+        let build = |max_fee: u128| Message {
+            actors: actors.clone(),
+            signers: signers.clone(),
+            to,
+            data: message.to_vec(),
+            fee: Some(Fee { payer: payer_id, gas_limit, tip: 0, max_fee }),
+            nonces: nonces.clone(),
+            evidence: evidence.clone(),
+        };
+        let size = lezkey::encode_transaction(&lezkey::encode_message(&build(0)), &vec![([0u8; 64], [0u8; 32]); signers.len()]).len() + 1;
+        let (_, max_fee) = lezkey::fee_for(gas_limit, size, be, bs);
+        let balance = ceiling(max_fee)?;
+        let bytes = lezkey::encode_message(&build(max_fee));
+        let hash = lezkey::message_hash(&bytes);
+        (bytes, hash, max_fee, balance)
+    };
+    // LEZ v0.4.0: every actor with its authority (Signer where the call relies on the account's signature; the payer
+    // co-signs without one unless it is such an actor), the nonces of every signer, the fee after them; each signer
+    // signs the keyed hash over the message and every signer's next key state (LEZ #1135, #1144, #1080).
+    #[cfg(feature = "lez-040")]
+    let (bytes, hash, max_fee, balance) = {
+        let build = |max_fee: u128| Message040 {
+            actors: actors.iter().zip(&signs).map(|(a, s)| (*a, if *s { Authority::Signer } else { Authority::None })).collect(),
+            to,
+            data: message.to_vec(),
+            nonces: nonces.clone(),
+            fee: Some(Fee { payer: payer_id, gas_limit, tip: 0, max_fee }),
+            evidence: evidence.clone(),
+        };
+        // Its size as sent: the message, each signer's witness entry at its nonce, the transaction's tag byte.
+        let entries: usize = nonces.iter().map(|(_, n)| lezkey040::entry_size(*n)).sum();
+        let size = lezkey040::encode_message(&build(0))?.len() + 4 + entries + 1;
+        let (_, max_fee) = lezkey::fee_for(gas_limit, size, be, bs);
+        let balance = ceiling(max_fee)?;
+        let bytes = lezkey040::encode_message(&build(max_fee))?;
+        let next = with(|n| {
+            nonces
+                .iter()
+                .map(|(id, nonce)| {
+                    let a = n.accounts.iter().find(|a| &a.id == id).ok_or_else(|| "a signer outside the session".to_string())?;
+                    lezkey040::next_key_state(a, *nonce)
+                })
+                .collect::<Result<Vec<_>, String>>()
+        })?;
+        let hash = lezkey040::message_with_keys(&bytes, &next);
+        (bytes, hash, max_fee, balance)
+    };
     let mut raw = [0u8; 16];
     getrandom::getrandom(&mut raw).map_err(|e| format!("no randomness from the operating system: {e}"))?;
     let id = hex(&raw)[2..].to_string();
@@ -1054,7 +1168,23 @@ pub(crate) fn prepare(kind: &'static str, message: &[u8], accounts: &Value, root
         "signed": false,
     });
     with_mut(|n| {
-        n.pending = Some(Pending { id, kind, bytes, signers, hash, expect, what: what.to_string(), payer, max_fee, reply, holding_of, made: Instant::now() });
+        n.pending = Some(Pending {
+            id,
+            kind,
+            bytes,
+            #[cfg(not(feature = "lez-040"))]
+            signers,
+            hash,
+            #[cfg(feature = "lez-040")]
+            nonces,
+            expect,
+            what: what.to_string(),
+            payer,
+            max_fee,
+            reply,
+            holding_of,
+            made: Instant::now(),
+        });
         Ok(())
     })?;
     Ok(record)
@@ -1081,15 +1211,33 @@ pub(crate) fn confirm(id: &str) -> Result<Value, String> {
         if p.made.elapsed() >= PENDING_TTL {
             return Err("refused: the approval waited more than five minutes (nonces and fees move): prepare it again".into());
         }
-        let witnesses = p
-            .signers
-            .iter()
-            .map(|s| {
-                let a = n.accounts.iter().find(|a| &a.id == s).ok_or("a signer outside the session")?;
-                Ok((a.sign(&p.hash)?, a.pk))
-            })
-            .collect::<Result<Vec<_>, String>>()?;
-        let tx = lezkey::encode_transaction(&p.bytes, &witnesses);
+        #[cfg(not(feature = "lez-040"))]
+        let tx = {
+            let witnesses = p
+                .signers
+                .iter()
+                .map(|s| {
+                    let a = n.accounts.iter().find(|a| &a.id == s).ok_or("a signer outside the session")?;
+                    Ok((a.sign(&p.hash)?, a.pk))
+                })
+                .collect::<Result<Vec<_>, String>>()?;
+            lezkey::encode_transaction(&p.bytes, &witnesses)
+        };
+        // LEZ v0.4.0: one witness entry per signer, in account-id order, each with the key of its nonce.
+        #[cfg(feature = "lez-040")]
+        let tx = {
+            let entries = p
+                .nonces
+                .iter()
+                .map(|(s, nonce)| {
+                    let a = n.accounts.iter().find(|a| &a.id == s).ok_or("a signer outside the session")?;
+                    let mut aux = [0u8; 32];
+                    getrandom::getrandom(&mut aux).map_err(|e| format!("no randomness from the operating system: {e}"))?;
+                    a.entry(&p.hash, *nonce, &aux)
+                })
+                .collect::<Result<Vec<_>, String>>()?;
+            lezkey040::encode_transaction(&p.bytes, &entries)?
+        };
         Ok((p, tx))
     })?;
     let (wire, hash) = lezkey::wire(&tx);
@@ -1127,13 +1275,15 @@ pub(crate) fn confirm(id: &str) -> Result<Value, String> {
 }
 
 /// One claim at the network's faucet for public account `/index` (its id and public key: a never-used account needs
-/// the key as LEZ's admission evidence). The faucet's limits are its own (one claim per account per day). Its credit
+/// the key as LEZ's admission evidence; on LEZ v0.4.0 its initial key state, 66 hex). The faucet's limits are its own (one claim per account per day). Its credit
 /// is looked for while the call has time; the reply says when it was not seen yet.
 pub(crate) fn faucet(index: u32) -> Result<Value, String> {
-    let (id, pk) = public_account(index)?;
+    let (id, key) = public_account(index)?;
     let (url, lez) = with(|n| Ok((n.faucet.clone(), n.lez.clone())))?;
     let before = lez.balance(&id).unwrap_or(0);
-    let body = json!({ "account": lezkey::id_string(&id), "public_key": hex(&pk)[2..] }).to_string();
+    // A never-used account's admission key: its public key up to LEZ v0.4.0-rc3; its initial key state (66 hex) on
+    // v0.4.0, which the test network's faucet takes on a v0.4.0 network.
+    let body = json!({ "account": lezkey::id_string(&id), "public_key": key }).to_string();
     let (status, text, retry) = post(&url, &body, Duration::from_secs(120))?;
     let reply: Value = serde_json::from_str(&text).unwrap_or_else(|_| json!({ "ok": false, "error": format!("HTTP {status}") }));
     if reply["ok"] != true {
@@ -1250,6 +1400,180 @@ pub(crate) mod tests {
         /// Claims a strict stand-in decoded, in its program's layout, from accepted public transactions.
         pub decoded: Arc<Mutex<Vec<deployed::DecodedClaim>>>,
         pub base_fee: Arc<std::sync::atomic::AtomicU64>,
+        /// The nonce getAccountsNonces answers for every account (0 unless a test sets it).
+        pub nonce: Arc<std::sync::atomic::AtomicU64>,
+    }
+
+    /// A LEZ v0.4.0 public message as `lezkey040::encode_message` writes it, read back field by field (every byte).
+    #[cfg(feature = "lez-040")]
+    #[derive(Debug)]
+    pub(crate) struct Message040View {
+        pub actors: Vec<([u8; 32], [u8; 32], u8)>,
+        pub authorized: Vec<[u8; 32]>,
+        pub to: ([u8; 32], [u8; 32]),
+        pub data: Vec<u8>,
+        pub nonces: Vec<([u8; 32], u128)>,
+        pub fee: Option<([u8; 32], u64, u64, u128)>,
+        pub evidence: Vec<Vec<u8>>,
+    }
+
+    #[cfg(feature = "lez-040")]
+    pub(crate) fn decode_message040(m: &[u8]) -> Message040View {
+        let mut at = 0usize;
+        let mut take = |n: usize| -> Vec<u8> {
+            let s = m.get(at..at + n).expect("the message ends early").to_vec();
+            at += n;
+            s
+        };
+        let id = |b: Vec<u8>| -> [u8; 32] { b.try_into().unwrap() };
+        let count = |b: Vec<u8>| u32::from_le_bytes(b.try_into().unwrap()) as usize;
+        let n = count(take(4));
+        // execution_state.rs `Authority`: None (0) or Signer (1), no other.
+        let authority = |b: Vec<u8>| match b[0] {
+            a @ (0 | 1) => a,
+            a => panic!("authority {a}: not an Authority variant"),
+        };
+        let actors = (0..n).map(|_| (id(take(32)), id(take(32)), authority(take(1)))).collect();
+        let n = count(take(4));
+        let authorized = (0..n).map(|_| id(take(32))).collect();
+        assert_eq!(count(take(4)), 0, "no promotions");
+        assert_eq!(count(take(4)), 0, "no private signers");
+        let to = (id(take(32)), id(take(32)));
+        let n = count(take(4));
+        let data = take(n);
+        let n = count(take(4));
+        let nonces = (0..n).map(|_| (id(take(32)), u128::from_le_bytes(take(16).try_into().unwrap()))).collect();
+        let fee = match take(1)[0] {
+            0 => None,
+            1 => Some((
+                id(take(32)),
+                u64::from_le_bytes(take(8).try_into().unwrap()),
+                u64::from_le_bytes(take(8).try_into().unwrap()),
+                u128::from_le_bytes(take(16).try_into().unwrap()),
+            )),
+            t => panic!("fee option tag {t}"),
+        };
+        let n = count(take(4));
+        let evidence = (0..n)
+            .map(|_| match take(1)[0] {
+                // A key state: signing_key.rs `KeyType` Schnorr (0) is the only one, then its commitment.
+                0 => {
+                    let key = take(33);
+                    assert_eq!(key[0], 0, "evidence key type {}: not a KeyType variant", key[0]);
+                    key
+                }
+                1 => take(64),
+                t => panic!("evidence tag {t}"),
+            })
+            .collect();
+        assert_eq!(at, m.len(), "bytes after the message's last field");
+        // LEZ's maps refuse any repeat and are written in key order; the authorized accounts are the nonce map's keys.
+        let (actors, nonces): (Vec<([u8; 32], [u8; 32], u8)>, Vec<([u8; 32], u128)>) = (actors, nonces);
+        assert!(actors.windows(2).all(|w| (w[0].0, w[0].1) < (w[1].0, w[1].1)), "actors repeated or out of order");
+        assert!(nonces.windows(2).all(|w| w[0].0 < w[1].0), "nonces repeated or out of order");
+        let authorized: Vec<[u8; 32]> = authorized;
+        assert_eq!(authorized, nonces.iter().map(|n| n.0).collect::<Vec<_>>(), "authorized accounts = the nonce keys");
+        // transaction_message.rs `check_signers` (UnsignedAuthority) and fees.rs `is_fee_authorized`: a Signer actor's
+        // account and the fee's payer are in the nonce map (review round 6).
+        assert!(actors.iter().all(|a| a.2 == 0 || authorized.contains(&a.0)), "a Signer actor that does not sign");
+        let fee: Option<([u8; 32], u64, u64, u128)> = fee;
+        assert!(fee.is_none_or(|f| authorized.contains(&f.0)), "a fee payer that does not sign");
+        Message040View { actors, authorized, to, data, nonces, fee, evidence }
+    }
+
+    /// The tests' v0.4.0 decoder refuses what LEZ refuses (review round 4): a third evidence variant, a repeated actor.
+    #[cfg(feature = "lez-040")]
+    #[test]
+    #[should_panic(expected = "a Signer actor that does not sign")]
+    fn decode040_refuses_a_signer_outside_the_nonces() {
+        let mut bytes = a_message040(1, false);
+        bytes[4 + 65 + 64] = 1; // the second actor (account [2; 32], no nonce) made a Signer
+        decode_message040(&bytes);
+    }
+
+    #[cfg(feature = "lez-040")]
+    #[test]
+    #[should_panic(expected = "a fee payer that does not sign")]
+    fn decode040_refuses_a_payer_outside_the_nonces() {
+        use crate::lezkey040::{encode_message, Authority, Message040};
+        let a = lezkey::Actor { account: [1; 32], program: [9; 32] };
+        let m = Message040 { actors: vec![(a, Authority::Signer)], to: a, data: vec![], nonces: vec![([1; 32], 0)],
+                             fee: Some(Fee { payer: [3; 32], gas_limit: 5, tip: 0, max_fee: 9 }), evidence: vec![] };
+        decode_message040(&encode_message(&m).unwrap());
+    }
+
+    #[cfg(feature = "lez-040")]
+    #[test]
+    #[should_panic(expected = "authority 2")]
+    fn decode040_refuses_an_unknown_authority() {
+        let mut bytes = a_message040(1, false);
+        bytes[4 + 64] = 2; // the first actor's authority byte
+        decode_message040(&bytes);
+    }
+
+    #[cfg(feature = "lez-040")]
+    #[test]
+    #[should_panic(expected = "evidence key type 2")]
+    fn decode040_refuses_an_unknown_key_type() {
+        use crate::lezkey040::{encode_message, Authority, Evidence040, Message040};
+        let a = lezkey::Actor { account: [1; 32], program: [9; 32] };
+        let mut key = [5u8; 33];
+        key[0] = 2;
+        let m = Message040 { actors: vec![(a, Authority::Signer)], to: a, data: vec![], nonces: vec![([1; 32], 0)], fee: None,
+                             evidence: vec![Evidence040::Key(key)] };
+        decode_message040(&encode_message(&m).unwrap());
+    }
+
+    #[cfg(feature = "lez-040")]
+    fn a_message040(evidence_tag: u8, repeat_actor: bool) -> Vec<u8> {
+        use crate::lezkey040::{encode_message, Authority, Evidence040, Message040};
+        let a = |n: u8| lezkey::Actor { account: [n; 32], program: [9; 32] };
+        let m = Message040 {
+            actors: vec![(a(1), Authority::Signer), (a(2), Authority::None)],
+            to: a(1),
+            data: vec![7],
+            nonces: vec![([1; 32], 0)],
+            fee: Some(Fee { payer: [1; 32], gas_limit: 5, tip: 0, max_fee: 9 }),
+            evidence: vec![Evidence040::Pda { program: [9; 32], seed: [3; 32] }],
+        };
+        let mut bytes = encode_message(&m).unwrap();
+        let tail = bytes.len() - 65; // the evidence: its tag, then program and seed
+        bytes[tail] = evidence_tag;
+        if repeat_actor {
+            // The second actor (account [2; 32]) written again in the first's place: the list keeps its length.
+            let second = bytes[4 + 65..4 + 130].to_vec();
+            bytes[4..4 + 65].copy_from_slice(&second);
+        }
+        bytes
+    }
+
+    #[cfg(feature = "lez-040")]
+    #[test]
+    fn decode040_reads_a_well_formed_message() {
+        let v = decode_message040(&a_message040(1, false));
+        assert_eq!((v.actors.len(), v.evidence.len(), v.nonces), (2, 1, vec![([1; 32], 0)]));
+    }
+
+    #[cfg(feature = "lez-040")]
+    #[test]
+    #[should_panic(expected = "evidence tag 2")]
+    fn decode040_refuses_an_unknown_evidence_tag() {
+        decode_message040(&a_message040(2, false));
+    }
+
+    #[cfg(feature = "lez-040")]
+    #[test]
+    #[should_panic(expected = "actors repeated or out of order")]
+    fn decode040_refuses_a_repeated_actor() {
+        decode_message040(&a_message040(1, true));
+    }
+
+    /// Account /0 of a seed, in the build's LEZ generation.
+    pub(crate) fn account0(seed: &[u8; 64]) -> [u8; 32] {
+        #[cfg(not(feature = "lez-040"))]
+        return lezkey::public_accounts(seed, 1).unwrap()[0].id;
+        #[cfg(feature = "lez-040")]
+        return crate::lezkey040::public_accounts(seed, 1).unwrap()[0].id;
     }
 
     /// The root call's data out of a captured public LEZ transaction.
@@ -1266,12 +1590,17 @@ pub(crate) mod tests {
         let count = |b: &[u8]| -> Result<usize, String> {
             Ok(u32::from_le_bytes(b.try_into().map_err(|_| "u32 length")?) as usize)
         };
+        // An actor is its two account ids, and on LEZ v0.4.0 its authority byte; v0.4.0 adds the private signers' list.
+        let actor_bytes = if cfg!(feature = "lez-040") { 65 } else { 64 };
         let actors = count(take(4)?)?;
-        take(actors.checked_mul(64).ok_or("actor count overflow")?)?;
+        take(actors.checked_mul(actor_bytes).ok_or("actor count overflow")?)?;
         let signers = count(take(4)?)?;
         take(signers.checked_mul(32).ok_or("signer count overflow")?)?;
         if count(take(4)?)? != 0 {
             return Err("promoted actors in a public bridge call".into());
+        }
+        if cfg!(feature = "lez-040") && count(take(4)?)? != 0 {
+            return Err("private signers in a public bridge call".into());
         }
         take(64)?;
         let data_len = count(take(4)?)?;
@@ -1304,7 +1633,8 @@ pub(crate) mod tests {
         let sent = Arc::new(Mutex::new(Vec::new()));
         let decoded = Arc::new(Mutex::new(Vec::new()));
         let base_fee = Arc::new(std::sync::atomic::AtomicU64::new(8));
-        let (m, tx, fee, messages) = (methods.clone(), sent.clone(), base_fee.clone(), decoded.clone());
+        let nonce = Arc::new(std::sync::atomic::AtomicU64::new(0));
+        let (m, tx, fee, messages, at_nonce) = (methods.clone(), sent.clone(), base_fee.clone(), decoded.clone(), nonce.clone());
         let dep = &KNOWN[0];
         let cid: Hash = fixed(&json!(dep.config_id), "c").unwrap();
         let holder_state = borsh::to_vec(&BridgeState::Holder(bw::HolderState {
@@ -1315,7 +1645,8 @@ pub(crate) mod tests {
         std::thread::spawn(move || {
             for s in l.incoming() {
                 let Ok(mut s) = s else { break };
-                let (m, tx, holder_state, fee, messages) = (m.clone(), tx.clone(), holder_state.clone(), fee.clone(), messages.clone());
+                let (m, tx, holder_state, fee, messages, at_nonce) =
+                    (m.clone(), tx.clone(), holder_state.clone(), fee.clone(), messages.clone(), at_nonce.clone());
                 std::thread::spawn(move || {
                     let mut buf = Vec::new();
                     let mut chunk = [0u8; 8192];
@@ -1339,7 +1670,7 @@ pub(crate) mod tests {
                     m.lock().unwrap().push(method.clone());
                     let program = KNOWN[0].bridge_program;
                     let result = match method.as_str() {
-                        "getAccountsNonces" => json!([0]),
+                        "getAccountsNonces" => json!([at_nonce.load(Ordering::SeqCst)]),
                         "getFeeState" => json!({ "base_fee_exec": fee.load(Ordering::SeqCst), "base_fee_stor": 8 }),
                         "getAccountBalance" => json!(10_000_000_000u64),
                         "getLastBlockId" => json!(5),
@@ -1377,7 +1708,7 @@ pub(crate) mod tests {
                 });
             }
         });
-        StandIn { url, methods, sent, decoded, base_fee }
+        StandIn { url, methods, sent, decoded, base_fee, nonce }
     }
 
     #[test]
@@ -1398,6 +1729,12 @@ pub(crate) mod tests {
     /// A stand-in network on 127.0.0.1: its `/wallet/config.json`, and an Ethereum JSON-RPC (any other path) answering
     /// `chain` for eth_chainId and `held` for the vault's lezConfigId(). One request per connection.
     fn stand_in(config: Value, chain: &'static str, held: String) -> String {
+        // Asked by a LEZ v0.4.0 build only (its version check at open): the stand-in is a v0.4.0 sequencer then.
+        stand_in_status(config, chain, held, 200, json!({ "result": { "state": "online", "height": 16, "isOurTurn": true } }))
+    }
+
+    /// The stand-in network, answering getSequencerStatus with `reply` (a `result` or an `error`) and HTTP `code`.
+    fn stand_in_status(config: Value, chain: &'static str, held: String, code: u16, reply: Value) -> String {
         let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let base = format!("http://{}", l.local_addr().unwrap());
         std::thread::spawn(move || {
@@ -1425,6 +1762,14 @@ pub(crate) mod tests {
                 } else {
                     let b = text.find("\r\n\r\n").map_or("", |i| &text[i + 4..]);
                     let req: Value = serde_json::from_str(b).unwrap_or(Value::Null);
+                    if req["method"] == "getSequencerStatus" {
+                        let mut answer = reply.clone();
+                        answer["jsonrpc"] = json!("2.0");
+                        answer["id"] = req["id"].clone();
+                        let body = answer.to_string();
+                        let _ = write!(s, "HTTP/1.1 {code} X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}", body.len(), body);
+                        continue;
+                    }
                     let result = match req["method"].as_str().unwrap_or("") {
                         "eth_chainId" => json!(chain),
                         "eth_getCode" => json!("0x6080"),
@@ -1473,6 +1818,26 @@ pub(crate) mod tests {
     fn refuses_a_wrong_chain_id() {
         let e = open_at(&stand_in(live_config(), "0x1", format!("0x{}", KNOWN[0].config_id)));
         assert!(e.contains("wrong chain id") && e.contains("answers chain 1,"), "{e}");
+    }
+
+    /// LEZ v0.4.0 build: a network whose sequencer runs a LEZ before v0.4.0 (getSequencerStatus unknown: -32601, also
+    /// behind the gateway's HTTP 403) or answers neither a status nor an error is refused at open.
+    #[cfg(feature = "lez-040")]
+    #[test]
+    fn refuses_a_sequencer_of_another_lez() {
+        let before = json!({ "error": { "code": -32601, "message": "Method not found" } });
+        for code in [200, 403] {
+            let e = open_at(&stand_in_status(live_config(), "0xaa36a7", format!("0x{}", KNOWN[0].config_id), code, before.clone()));
+            assert!(e.contains("runs a LEZ before v0.4.0") && e.contains("before anything was signed"), "{code}: {e}");
+        }
+        for reply in [json!({ "result": null }), json!({ "result": { "state": "sleeping" } }), json!({ "error": { "code": -32000, "message": "x" } })] {
+            let e = open_at(&stand_in_status(live_config(), "0xaa36a7", format!("0x{}", KNOWN[0].config_id), 200, reply.clone()));
+            assert!(e.contains("its LEZ version is unknown") && e.contains("before anything was signed"), "{reply}: {e}");
+        }
+        // Not online yet (-31902) is still v0.4.0: the open goes on to the next check (here the vault's configuration).
+        let e = open_at(&stand_in_status(live_config(), "0xaa36a7", format!("0x{}", "11".repeat(32)), 200,
+                                         json!({ "error": { "code": -31902, "message": "not online" } })));
+        assert!(e.contains("wrong vault"), "{e}");
     }
 
     #[test]
@@ -1593,7 +1958,7 @@ pub(crate) mod tests {
         let cid: Hash = fixed(&json!(dep.config_id), "config id").unwrap();
         let vault: [u8; 20] = fixed(&json!(dep.vault), "vault").unwrap();
         let seed = lezkey::seed_of_phrase(PHRASE).unwrap();
-        let dest = lezkey::public_accounts(&seed, 1).unwrap()[0].id;
+        let dest = account0(&seed);
         let holder = *bw::holder_actor(program, &cid, AccountId::new(dest)).account_id.value();
         let net = stand_in_claims(holder, 0, layout);
         SKIP_CHECKS.store(true, Ordering::SeqCst);
@@ -1786,7 +2151,7 @@ pub(crate) mod tests {
         close();
         SKIP_CHECKS.store(true, Ordering::SeqCst);
         let seed = lezkey::seed_of_phrase(PHRASE).unwrap();
-        let id0 = lezkey::public_accounts(&seed, 1).unwrap()[0].id;
+        let id0 = account0(&seed);
         let dep = &KNOWN[0];
         let program = AccountId::new(lezkey::id_from_string(dep.bridge_program).unwrap());
         let cid: Hash = fixed(&json!(dep.config_id), "c").unwrap();
@@ -1826,20 +2191,91 @@ pub(crate) mod tests {
         use base64::Engine as _;
         let raw = base64::engine::general_purpose::STANDARD.decode(&wires[0]).unwrap();
         let tx = &raw[1..];
-        let (message, rest) = tx.split_at(tx.len() - 4 - 96);
-        assert_eq!(rest[..4], 1u32.to_le_bytes(), "one witness");
-        let hash = lezkey::message_hash(message);
-        assert_eq!(hex(&hash), record["message_hash"].as_str().unwrap());
-        let sig = k256::schnorr::Signature::try_from(&rest[4..68]).unwrap();
-        let vk = k256::schnorr::VerifyingKey::from_bytes(&rest[68..100]).unwrap();
-        assert!(vk.verify_raw(&hash, &sig).is_ok(), "signed by the payer over the approved hash");
+        #[cfg(not(feature = "lez-040"))]
+        {
+            let (message, rest) = tx.split_at(tx.len() - 4 - 96);
+            assert_eq!(rest[..4], 1u32.to_le_bytes(), "one witness");
+            let hash = lezkey::message_hash(message);
+            assert_eq!(hex(&hash), record["message_hash"].as_str().unwrap());
+            let sig = k256::schnorr::Signature::try_from(&rest[4..68]).unwrap();
+            let vk = k256::schnorr::VerifyingKey::from_bytes(&rest[68..100]).unwrap();
+            assert!(vk.verify_raw(&hash, &sig).is_ok(), "signed by the payer over the approved hash");
+        }
+        // LEZ v0.4.0: one witness entry (the stand-in's nonce is 0: the initial key state, the signature by the nonce-0
+        // key, that key), the next key state; the approved hash is the keyed hash, and the entry's signature is over it.
+        #[cfg(feature = "lez-040")]
+        {
+            let account = crate::lezkey040::PublicAccount040::at(&seed, 0).unwrap();
+            let next = crate::lezkey040::next_key_state(&account, 0).unwrap();
+            let tail = 4 + 4 + 129 + 33;
+            let (message, rest) = tx.split_at(tx.len() - tail);
+            assert_eq!((&rest[..4], &rest[4..8]), (&1u32.to_le_bytes()[..], &129u32.to_le_bytes()[..]), "one entry at nonce 0");
+            assert_eq!(&rest[8..41], &account.initial[..], "the initial key state first");
+            assert_eq!(&rest[137..], &next[..], "the next key state");
+            let keyed = crate::lezkey040::message_with_keys(message, &[next]);
+            assert_eq!(hex(&keyed), record["message_hash"].as_str().unwrap());
+            let sig = k256::schnorr::Signature::try_from(&rest[41..105]).unwrap();
+            let vk = k256::schnorr::VerifyingKey::from_bytes(&rest[105..137]).unwrap();
+            assert!(vk.verify_raw(&keyed, &sig).is_ok(), "signed by the payer over the approved keyed hash");
+            assert_eq!(crate::lezkey040::key_state_of(&rest[105..137].try_into().unwrap()), account.initial, "the nonce-0 key");
+            // What the message declares (review round 3): the burn's own actor signs (Signer), the configuration's PDA
+            // does not (None); the authorized accounts and the nonces are /0's alone, at the stand-in's nonce; /0 pays
+            // the declared gas; the fee ceiling is priced at the size sent.
+            let m = decode_message040(message);
+            let mut actors = vec![
+                (*me.account_id.value(), *me.program_account_id.value(), 1u8),
+                (*bw::config_actor(program, &cid).account_id.value(), *program.value(), 0u8),
+            ];
+            actors.sort();
+            assert_eq!(m.actors, actors, "the burn's own actor Signer, the configuration's PDA None");
+            assert_eq!((m.authorized.clone(), m.nonces.clone()), (vec![id0], vec![(id0, 0u128)]), "/0 alone signs, at nonce 0");
+            assert_eq!(m.to, (*me.account_id.value(), *me.program_account_id.value()));
+            assert_eq!(m.evidence.len(), 1, "the configuration's PDA admitted by its seed");
+            let (payer, gas, tip, max_fee) = m.fee.expect("a fee declaration");
+            assert_eq!((payer, gas, tip), (id0, BURN_GAS, 0));
+            assert_eq!(max_fee, lezkey::fee_for(BURN_GAS, raw.len(), 8, 8).1, "the ceiling priced at the size sent");
+            assert_eq!(record["max_fee"], json!(max_fee.to_string()));
+        }
         assert!(confirm(&id).unwrap_err().starts_with("refused: no transaction waits"), "used once");
+        // LEZ v0.4.0 at a later nonce (3): the entry is the signature and the nonce-3 key (96 bytes, no initial key
+        // state), the next state that of nonce 4, the ceiling priced at that smaller size (review round 3: the stand-ins
+        // answered nonce 0 only, so this path had not run).
+        #[cfg(feature = "lez-040")]
+        {
+            net.nonce.store(3, Ordering::SeqCst);
+            let record = prepare("burn", b"a burn", &accounts, 0, "Burn (public) of /0", 0, Some(bw::burn_actor(program, &cid, &r)),
+                                 BURN_GAS, json!({ "i": 1 }), 0).unwrap();
+            let done = confirm(record["pending_id"].as_str().unwrap()).unwrap();
+            assert_eq!(done["settled"], true, "{done}");
+            net.nonce.store(0, Ordering::SeqCst);
+            let wires = sent.lock().unwrap().clone();
+            assert_eq!(wires.len(), 2);
+            let raw = base64::engine::general_purpose::STANDARD.decode(&wires[1]).unwrap();
+            let tx = &raw[1..];
+            let account = crate::lezkey040::PublicAccount040::at(&seed, 0).unwrap();
+            let next = crate::lezkey040::next_key_state(&account, 3).unwrap();
+            let (message, rest) = tx.split_at(tx.len() - (4 + 4 + 96 + 33));
+            assert_eq!((&rest[..4], &rest[4..8]), (&1u32.to_le_bytes()[..], &96u32.to_le_bytes()[..]), "one entry, 96 bytes");
+            assert_eq!(&rest[104..], &next[..], "the next key state: nonce 4's");
+            let keyed = crate::lezkey040::message_with_keys(message, &[next]);
+            assert_eq!(hex(&keyed), record["message_hash"].as_str().unwrap());
+            let sig = k256::schnorr::Signature::try_from(&rest[8..72]).unwrap();
+            let vk = k256::schnorr::VerifyingKey::from_bytes(&rest[72..104]).unwrap();
+            assert!(vk.verify_raw(&keyed, &sig).is_ok(), "signed over the approved keyed hash");
+            assert_eq!(crate::lezkey040::key_state_of(&rest[72..104].try_into().unwrap()),
+                       crate::lezkey040::next_key_state(&account, 2).unwrap(), "by the nonce-3 key");
+            let m = decode_message040(message);
+            assert_eq!(m.nonces, vec![(id0, 3u128)]);
+            let (_, _, _, max_fee) = m.fee.unwrap();
+            assert_eq!(max_fee, lezkey::fee_for(BURN_GAS, raw.len(), 8, 8).1, "the ceiling priced at the size sent");
+        }
         // Fees above the ceiling (review L3: the host sets the base fee): refused, nothing waits for approval.
         net.base_fee.store(1_000, Ordering::SeqCst);
         let e = prepare("burn", b"a burn", &accounts, 0, "Burn (public) of /0", 0, None, BURN_GAS, json!({}), 0).unwrap_err();
         assert!(e.contains("above this module's ceiling") && e.contains("nothing was signed"), "{e}");
         assert!(with(|n| Ok(n.pending.is_none())).unwrap());
-        assert_eq!(sent.lock().unwrap().len(), 1);
+        // Nothing sent after the refusal (the v0.4.0 build sent its nonce-3 burn above).
+        assert_eq!(sent.lock().unwrap().len(), if cfg!(feature = "lez-040") { 2 } else { 1 });
         close();
         assert!(!is_open());
     }

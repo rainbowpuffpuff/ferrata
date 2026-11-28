@@ -81,7 +81,7 @@ the 51 lockfiles lock risc0-zkvm 3.0.5; 18 guests in `docs/image-ids.md` plus th
 5. **Live, the owner**: new vaults on Sepolia with the new ids and the D1 wiring, a round trip, `verify-sepolia.py`,
    Sourcify; then the README and EVIDENCE rows of the live runs replaced.
 
-What waited on Logos, a LEZ tag on risc0 3.1, came on 27 November 2026 (LEZ v0.4.0; also new image ids and transaction and fee formats): phase 2, our port to it, is now ours and has not started. Still waiting on Logos: Logos's own answer for LEZ's
+What waited on Logos, a LEZ tag on risc0 3.1, came on 27 November 2026 (LEZ v0.4.0; also new image ids and transaction and fee formats): phase 2, our port to it, is now ours and in progress ([`port-v0.4.0.md`](../port-v0.4.0.md); nothing deployed on v0.4.0). Still waiting on Logos: Logos's own answer for LEZ's
 privacy-preserving transactions on rc1, rc3 and the public testnet (v0.3.1); testnet 0.4, which, built from `dev`,
 would refuse our current 3.0.5 receipts, so the day-one kit must be rebuilt in phase 2 before it is used there; the
 module SDK and `lez_core` versions the modules link.

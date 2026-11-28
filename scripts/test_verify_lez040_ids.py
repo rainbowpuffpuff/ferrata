@@ -102,11 +102,26 @@ class ImageIdRecord(unittest.TestCase):
     def test_a_reached_crates_tests_are_no_build_input(self):
         """A dependency's integration tests are not compiled into a guest: a change there leaves the ids standing, a
         change in the same crate's src/ does not."""
-        p = self.copy / "crates/ferrata-spectests/tests/helios_step_oracle.rs"
-        p.write_bytes(p.read_bytes() + b"\n// one more line\n")
+        p = self.copy / "crates/ferrata-core/tests"
+        p.mkdir(exist_ok=True)
+        (p / "one_more.rs").write_text("// one more test file\n")
         self.assertStatus("PASS")
+        q = self.copy / "crates/ferrata-core/src/lib.rs"
+        q.write_bytes(q.read_bytes() + b"\n// one more line\n")
+        self.assertStatus("FAIL", "crates/ferrata-core/src/lib.rs differs")
+
+    def test_a_dev_dependency_is_no_build_input(self):
+        """ferrata-spectests is reached only through bench/residue*'s [dev-dependencies]: never built into a guest, so
+        a change anywhere in it (its src/ too) leaves the ids standing; the same crate named under [dependencies] is
+        an input again."""
+        if not (self.copy / "crates/ferrata-spectests").exists():
+            shutil.copytree(ROOT / "crates/ferrata-spectests", self.copy / "crates/ferrata-spectests")
         q = self.copy / "crates/ferrata-spectests/src/lib.rs"
         q.write_bytes(q.read_bytes() + b"\n// one more line\n")
+        self.assertStatus("PASS")
+        m = self.copy / "bench/residue/Cargo.toml"
+        text = m.read_text()
+        m.write_text(text.replace("[dependencies]\n", '[dependencies]\nferrata-spectests = { path = "../../crates/ferrata-spectests" }\n', 1))
         self.assertStatus("FAIL", "crates/ferrata-spectests/src/lib.rs differs")
 
     def test_a_file_added(self):
@@ -162,7 +177,9 @@ class ImageIdRecord(unittest.TestCase):
         self.assertStatus("FAIL", "is in no build record")
 
     def test_the_doc_table_agrees(self):
-        n = len((self.rec / "ids.tsv").read_text().splitlines()) - 1
+        # every record's guests are in the section: lez/'s (`*_040`) and checkpoint/'s (`*_lez040`)
+        n = sum(len((bj.parent / "ids.tsv").read_text().splitlines()) - 1
+                for bj in (ROOT / M.RECORDS).glob("*/build.json"))
         self.assertStatus("PASS", f"v0.4.0 section: {n} row(s)")
 
     def test_no_doc_section_passes_without_it(self):
@@ -229,12 +246,39 @@ class ImageIdRecord(unittest.TestCase):
         p.write_text("\n".join(lines) + "\n")
         self.assertStatus("FAIL", "differs from the build record")
 
-    def test_a_commit_this_clone_lacks_skips(self):
+    def _lacked_commit(self):
         b = self.copy / self.rel / "build.json"
         d = json.loads(b.read_text())
         d["ferrata_commit"] = "f" * 40
         b.write_text(json.dumps(d))
+
+    def test_a_commit_this_clone_lacks_skips(self):
+        self._lacked_commit()
+        (self.copy / self.rel / M.SOURCES).unlink(missing_ok=True)
         self.assertStatus("SKIP", "lacks commit")
+
+    def test_a_commit_this_clone_lacks_is_read_from_the_records_sources(self):
+        if not (self.copy / self.rel / M.SOURCES).is_file():
+            self.skipTest(f"{self.rel} has no {M.SOURCES}")
+        self._lacked_commit()
+        self.assertStatus("PASS", f"equal to {M.SOURCES}'s list (this clone lacks ffffffffffff)")
+
+    def test_the_records_sources_differ_from_the_tree_when_the_commit_is_lacking(self):
+        src = self.copy / self.rel / M.SOURCES
+        if not src.is_file():
+            self.skipTest(f"{self.rel} has no {M.SOURCES}")
+        self._lacked_commit()
+        first = next(ln for ln in src.read_text().splitlines() if ln and not ln.startswith("#"))
+        self.edit(str(self.rel / M.SOURCES), first, first[:-1] + ("0" if first[-1] != "0" else "1"))
+        self.assertStatus("FAIL", "differs from the build's source")
+
+    def test_the_records_sources_differ_from_gits_tree_at_the_commit(self):
+        src = self.copy / self.rel / M.SOURCES
+        if not src.is_file():
+            self.skipTest(f"{self.rel} has no {M.SOURCES}")
+        first = next(ln for ln in src.read_text().splitlines() if ln and not ln.startswith("#"))
+        self.edit(str(self.rel / M.SOURCES), first + "\n", "")
+        self.assertStatus("FAIL", f"{M.SOURCES} differs from git's tree at")
 
     def test_no_record_fails(self):
         shutil.rmtree(self.copy / M.RECORDS)
@@ -266,6 +310,26 @@ class CheckpointRecord(unittest.TestCase):
     def test_the_copy_passes(self):
         r = self.assertStatus("PASS")
         self.assertTrue(any(M.OTHER_BUILD_CHECKPOINT in ln and "3 of 3" in ln for ln in r.lines), r.lines)
+
+    def _doc_with_checkpoint_rows(self, alter=None) -> None:
+        """docs/image-ids.md reduced to its v0.4.0 section's checkpoint/ rows (named `*_lez040`, as their record)."""
+        real = (ROOT / M.DOC).read_text()
+        rows = [ln for ln in real.split(M.DOC_SECTION, 1)[1].split("\n## ", 1)[0].splitlines()
+                if ln.startswith("|") and "_lez040`" in ln]
+        self.assertEqual(len(rows), 3, rows)
+        if alter:
+            rows = [alter(ln) for ln in rows]
+        (self.copy / M.DOC).write_text(f"{M.DOC_SECTION}\n\n| Program | Image id | sha256 of the binary | Bytes | "
+                                       "sha256 of the user ELF |\n|---|---|---|---:|---|\n" + "\n".join(rows) + "\n")
+
+    def test_the_doc_rows_of_the_checkpoint_guests_agree(self):
+        self._doc_with_checkpoint_rows()
+        r = self.assertStatus("PASS")
+        self.assertTrue(any("3 row(s)" in ln for ln in r.lines), r.lines)
+
+    def test_a_doc_row_of_a_checkpoint_guest_disagrees(self):
+        self._doc_with_checkpoint_rows(lambda ln: ln.replace("0x04a6ba29daefeb14", "0x04a6ba29daefeb15"))
+        self.assertStatus("FAIL", f"{M.DOC}: checkpoint_b_lez040: its image id is 0x04a6ba29daefeb15")
 
     def test_its_inputs_are_the_guests_and_checkpoint_core(self):
         b = json.loads((self.rec / "build.json").read_text())
@@ -318,6 +382,156 @@ class CheckpointRecord(unittest.TestCase):
         d["crates"] = ["methods-rebate"]
         b.write_text(json.dumps(d))
         self.assertStatus("FAIL", "not at checkpoint/methods-rebate/")
+
+
+class CheckpointPins(unittest.TestCase):
+    """`lez040-checkpoint-pins` on a copy of its inputs, each copy with one pin or one fixture field altered."""
+
+    def setUp(self):
+        reg = M.PINS_CHECK
+        self.copy = SCRATCH / ("pins-" + self._testMethodName)
+        shutil.rmtree(self.copy, ignore_errors=True)
+        for rel in reg.inputs:
+            src = ROOT / rel
+            if src.is_dir():
+                shutil.copytree(src, self.copy / rel, ignore=shutil.ignore_patterns("target", ".scratch"))
+            elif src.is_file():
+                (self.copy / rel).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(src, self.copy / rel)
+
+    def tearDown(self):
+        shutil.rmtree(self.copy, ignore_errors=True)
+
+    def status(self):
+        return run_check(M.PINS_CHECK, Ctx(root=self.copy, git_dir=ROOT, cache=self.copy / ".scratch"))
+
+    def alter(self, rel: str, old: str, new: str, contains: str):
+        p = self.copy / rel
+        text = p.read_text()
+        self.assertIn(old, text, f"{rel}: the needle is gone")
+        p.write_text(text.replace(old, new, 1))
+        r = self.status()
+        self.assertEqual(r.status, "FAIL", "\n".join(r.lines))
+        self.assertTrue(any(contains in ln for ln in r.lines), f"no line names {contains!r}:\n" + "\n".join(r.lines))
+
+    B = "0x04a6ba29daefeb1472969677699cbfa6fb8cf937ea34e4632bdd293e75b36e7f"
+    A = "0xfb78cb9317aa041ca732dc5c5c56073d80539bcac1f193cd0bfe05cfd3bc8b53"
+    OTHER = "0x" + "11" * 32
+
+    def test_the_copy_passes(self):
+        r = self.status()
+        self.assertEqual(r.status, "PASS", "\n".join(r.lines))
+
+    def test_the_suites_constant_moved(self):
+        self.alter("vault/test/real/ZoneV040.t.sol", self.B, self.OTHER, "CHECKPOINT_B_LEZ040_IMAGE_ID")
+
+    def test_the_deploy_tools_pair_moved(self):
+        self.alter("vault/script/deploy_core.py", self.A, self.OTHER, "IDS_31['checkpoint_lez040'] is")
+
+    def refused(self, appended: str, contains: str, rel: str = "vault/script/deploy_core.py"):
+        p = self.copy / rel
+        p.write_text(p.read_text() + appended)
+        r = self.status()
+        self.assertEqual(r.status, "FAIL", "\n".join(r.lines))
+        self.assertTrue(any(contains in ln for ln in r.lines), f"no line names {contains!r}:\n" + "\n".join(r.lines))
+
+    def test_a_later_assignment_moves_the_deploy_tools_pair(self):
+        # The literal stays; what the tool uses is another (a second reviewer's surviving mutation, round 4).
+        self.refused(f'\nIDS_31["checkpoint_b_lez040"] = "{self.OTHER}"\n', "IDS_31 changed, aliased or passed on")
+
+    def test_an_override_under_the_tools_module_name(self):
+        # Round 5: only when imported as the tool imports it (`import deploy_core`).
+        self.refused(f'\nif __name__ == "deploy_core":\n    IDS_31["checkpoint_b_lez040"] = "{self.OTHER}"\n',
+                     "IDS_31 changed, aliased or passed on")
+
+    def test_an_update_call_an_alias_and_a_second_assignment(self):
+        for appended in (f'\nIDS_31.update(checkpoint_b_lez040="{self.OTHER}")\n', "\n_ids = IDS_31\n",
+                         f'\nIDS_31 = {{"checkpoint_b_lez040": "{self.OTHER}"}}\n'):
+            with self.subTest(appended=appended):
+                self.setUp()
+                self.refused(appended, "deploy_core.py:")
+
+    def test_dynamic_access_to_the_modules_names(self):
+        for appended, name in (("\nglobals()['IDS' + '_31']['checkpoint_b_lez040'] = '0x'\n", "globals"),
+                               ("\nimport sys\nsys.modules[__name__].IDS_31.clear()\n", ".modules"),
+                               ("\nimport deploy_core\ndeploy_core.IDS_31.clear()\n", ".IDS_31")):
+            with self.subTest(name=name):
+                self.setUp()
+                self.refused(appended, name)
+
+    def test_reflective_routes_reviewer_round_6(self):
+        # Round 6's two reproduced bypasses and a function alias: refused, whatever the alias or string pieces.
+        for rel, appended, name in (
+                ("vault/script/deploy_core.py",
+                 "\nfrom builtins import globals as g\ng()['IDS' + '_31']['checkpoint_b_lez040'] = '0x'\n", "from builtins"),
+                ("vault/script/deploy_core.py", "\ndef f():\n    pass\nf.__globals__['IDS' + '_31'].clear()\n",
+                 ".__globals__"),
+                ("vault/script/deploy_core.py", "\nimport operator as o\n", "import operator"),
+                ("vault/script/deploy_sepolia.py", "\ncore.__dict__['IDS' + '_31']['checkpoint_b_lez040'] = '0x'\n",
+                 "deploy_sepolia.py line"),
+                ("vault/script/deploy_sepolia.py", "\nimport importlib\n", "import importlib")):
+            with self.subTest(name=name):
+                self.setUp()
+                self.refused(appended, name, rel=rel)
+
+    def test_a_key_given_twice_and_an_id_not_hex(self):
+        p = self.copy / "vault/script/deploy_core.py"
+        text = p.read_text()
+        p.write_text(text.replace(f'    "checkpoint_lez040": "{self.A}",',
+                                  f'    "checkpoint_lez040": "{self.A}",\n    "checkpoint_lez040": "{self.OTHER}",', 1))
+        r = self.status()
+        self.assertEqual(r.status, "FAIL")
+        self.assertTrue(any("gives 'checkpoint_lez040' twice" in ln for ln in r.lines), r.lines)
+        p.write_text(text.replace(self.A, self.A.upper().replace("0X", "0x"), 1))
+        r = self.status()
+        self.assertEqual(r.status, "FAIL")
+        self.assertTrue(any("not 0x and 64 lowercase hex digits" in ln for ln in r.lines), r.lines)
+
+    def test_the_deploy_tool_naming_the_pins(self):
+        self.refused('\ncore.IDS_31["checkpoint_b_lez040"] = "0x"\n', "deploy_sepolia.py names IDS_31",
+                     rel="vault/script/deploy_sepolia.py")
+
+    def test_the_module_is_read_not_run(self):
+        # Round 5: loading it ran it; an exit at its end ended the check with status 0. Read, it changes nothing.
+        p = self.copy / "vault/script/deploy_core.py"
+        p.write_text(p.read_text() + "\nimport os\nos._exit(0)\n")
+        r = self.status()
+        self.assertEqual(r.status, "PASS", "\n".join(r.lines))
+        self.assertTrue(any("deploy_core.py" in ln for ln in r.lines), r.lines)
+
+    def test_a_deploy_tool_that_does_not_parse(self):
+        self.refused("\ndef (\n", "does not parse")
+
+    def test_the_template_moved(self):
+        self.alter("vault/script/params/sepolia-v040.template.json", self.B, self.OTHER, "checkpointImageIdB")
+
+    def test_the_fixtures_image_moved(self):
+        self.alter("vault/test/real/fixtures/zone-v040-four-keys.json", f'"imageId": "{self.B}"',
+                   f'"imageId": "{self.OTHER}"', "imageId")
+
+    def test_a_fixture_field_moved(self):
+        p = self.copy / "vault/test/real/fixtures/zone-v040-four-keys.json"
+        d = json.loads(p.read_text())
+        d["tipId"] = d["tipId"] + 1
+        p.write_text(json.dumps(d))
+        r = self.status()
+        self.assertEqual(r.status, "FAIL")
+        self.assertTrue(any("tipId differs" in ln for ln in r.lines), r.lines)
+
+    def test_the_input_changed(self):
+        p = self.copy / "vault/test/real/inputs/zone-v040-four-keys-1/cp-lez040-b.input"
+        p.write_bytes(p.read_bytes() + b"\0")
+        r = self.status()
+        self.assertEqual(r.status, "FAIL")
+        self.assertTrue(any("cp-lez040-b.input: sha256" in ln for ln in r.lines), r.lines)
+
+    def test_the_seal_is_not_the_proofs(self):
+        p = self.copy / "checkpoint/results/lez-0-4-0/proof-four-keys/seal.hex"
+        t = p.read_text().strip()
+        p.write_text(t[:-1] + ("0" if t[-1] != "0" else "1") + "\n")
+        r = self.status()
+        self.assertEqual(r.status, "FAIL")
+        self.assertTrue(any("its seal is not" in ln for ln in r.lines), r.lines)
 
 
 class CompareRebuild(unittest.TestCase):

@@ -1,0 +1,24 @@
+[
+  {
+    "burnRoot": "0xe3a8e11501cdc6deb4696ad5020e8ae9ebd4615e1dcb86c260fb131a98cfc237",
+    "denomIndex": 0,
+    "name": "public-0",
+    "nullifier": "0xdb0c3978addeb856fe4b1f111cf783513a25e70f0eb9acba31a656312edd22c8",
+    "recipient": "0x79a95ae9a3f9000eb41f7cbab6a6f97826895c07",
+    "relayFee": "0x0000000000000000000000000000000000000000000000000000000000000000",
+    "relayer": "0x79a95ae9a3f9000eb41f7cbab6a6f97826895c07",
+    "seal": null,
+    "token": "0x0000000000000000000000000000000000000000"
+  },
+  {
+    "burnRoot": "0xe3a8e11501cdc6deb4696ad5020e8ae9ebd4615e1dcb86c260fb131a98cfc237",
+    "denomIndex": 0,
+    "name": "private-1",
+    "nullifier": "0x909b75eedd7b4bfcf8a2de006066b199f86fde6fd22eab8ee0deab69e7ed0600",
+    "recipient": "0x79a95ae9a3f9000eb41f7cbab6a6f97826895c07",
+    "relayFee": "0x0000000000000000000000000000000000000000000000000000000000000000",
+    "relayer": "0x79a95ae9a3f9000eb41f7cbab6a6f97826895c07",
+    "seal": null,
+    "token": "0x0000000000000000000000000000000000000000"
+  }
+]

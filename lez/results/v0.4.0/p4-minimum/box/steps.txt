@@ -1,0 +1,12 @@
+boxenv exit 0 1 s 11:30:46
+upstream exit 0 0 s 11:30:46
+r0vm31 exit 0 1 s 11:30:47
+build exit 101 596 s 11:30:48
+STOP at build 11:30:48
+copy exit 0 5 s 11:30:52
+build exit 0 125 s 11:32:57
+ids exit 0 0 s 11:32:57
+dry exit 0 21 s 11:33:18
+costs exit 0 84 s 11:34:42
+stage exit 0 1 s 11:34:43
+ALL DONE 11:34:43

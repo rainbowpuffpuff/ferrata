@@ -656,6 +656,8 @@ impl Stage {
 pub struct Chain {
     pub name: String,
     pub stand_in: bool,
+    /// `sepolia`, `stand-in` or `devnet` (`--chain`): session A's `chain`.
+    pub kind: &'static str,
     pub config: Config,
     pub checkpoint: Root,
     pub bootstrap: LightClientBootstrap,
@@ -771,6 +773,118 @@ pub fn sepolia_base(fixture: &Path) -> Result<Chain> {
     Ok(Chain {
         name: "crown sepolia".into(),
         stand_in: false,
+        kind: "sepolia",
+        config,
+        checkpoint,
+        bootstrap,
+        bootstrap_fork,
+        catch_up,
+        base_updates,
+        stages: Vec::new(),
+    })
+}
+
+/// A local Ethereum network with its own consensus layer (`--chain devnet --fixture DIR`; `e2e/realcl/devnet.sh base`
+/// writes DIR from the network's beacon node): `chain.json`, the instance's configuration (the network's chain id,
+/// which must be Sepolia's because the bridge's records name [`SEPOLIA_CHAIN_ID`]; its fork versions and epochs,
+/// genesis validators root and time, slot length; the mainnet preset), its weak-subjectivity period computed from the
+/// finalized state's total active balance as the specification does (`ferrata_core::ws`); `bootstrap.ssz` of the
+/// finalized checkpoint `chain.json` names, which must hash to it and to `beacon_header_<slot>.json`'s root; every
+/// `update_<p>.ssz` from the checkpoint's period on without a gap, if any, each a finality update signed in its period
+/// and in the bootstrap's light-client layout or a later one (the step path refuses an earlier layout:
+/// `e2e/realcl/config.yaml` puts Gloas at epoch 5, after the first finalized checkpoint, and the store crosses into
+/// Gloas on the chain). None is needed for a run inside the checkpoint's period, whose current committee signs every
+/// finality update it applies; `lcbase.py` writes none when the beacon node's best update of the period is not a
+/// finality update (a devnet's first period: attested before the first finality, its finality branch zero).
+pub fn devnet_base(fixture: &Path) -> Result<Chain> {
+    let c: Value = serde_json::from_slice(&read(fixture, "chain.json")?).context("chain.json")?;
+    let u = |k: &str| c[k].as_u64().ok_or_else(|| anyhow!("chain.json: {k}"));
+    let chain_id = u("chain_id")?;
+    ensure!(chain_id == SEPOLIA_CHAIN_ID, "chain.json: chain id {chain_id}; the bridge's records name {SEPOLIA_CHAIN_ID}");
+    let list = |k: &str| c[k].as_array().cloned().ok_or_else(|| anyhow!("chain.json: {k}"));
+    let versions = list("fork_versions")?;
+    let epochs = list("fork_epochs")?;
+    ensure!(versions.len() == 9 && epochs.len() == 9, "chain.json: nine fork versions and epochs (Phase 0 .. Heze)");
+    let mut fork_versions = [[0u8; 4]; 9];
+    let mut fork_epochs = [0u64; 9];
+    for i in 0..9 {
+        fork_versions[i] = hex_n::<4>(versions[i].as_str().unwrap_or(""))?;
+        fork_epochs[i] = epochs[i].as_u64().ok_or_else(|| anyhow!("chain.json: fork_epochs[{i}]"))?;
+    }
+    let preset = ferrata_core::fork::Preset::MAINNET;
+    ensure!(
+        u("sync_committee_size")? == preset.sync_committee_size as u64
+            && u("slots_per_epoch")? == preset.slots_per_epoch
+            && u("epochs_per_sync_committee_period")? == preset.epochs_per_sync_committee_period
+            && u("min_sync_committee_participants")? == preset.min_sync_committee_participants,
+        "chain.json: not the mainnet preset"
+    );
+    let total = u("total_active_balance_gwei")?;
+    let ws_period_epochs = ferrata_core::ws::compute_weak_subjectivity_period(total, &ferrata_core::ws::WsConfig::MAINNET)
+        .filter(|p| *p > 0)
+        .ok_or_else(|| anyhow!("chain.json: no weak-subjectivity period for {total} Gwei"))?;
+    let mut config = Config {
+        chain_id,
+        sync_committee_size: preset.sync_committee_size as u32,
+        slots_per_epoch: preset.slots_per_epoch,
+        epochs_per_sync_committee_period: preset.epochs_per_sync_committee_period,
+        min_sync_committee_participants: preset.min_sync_committee_participants,
+        fork_versions,
+        fork_epochs,
+        genesis_validators_root: hex_n::<32>(c["genesis_validators_root"].as_str().unwrap_or(""))?,
+        genesis_time: u("genesis_time")?,
+        seconds_per_slot: u("seconds_per_slot")?,
+        store_fork: 0,
+        adoption_parts: ADOPTION_PARTS,
+        ws_period_epochs,
+    };
+    let spec = config.spec();
+    let (bootstrap, bootstrap_fork) = decode_bootstrap(&config, &read(fixture, "bootstrap.ssz")?)?;
+    config.store_fork = store_fork_of(bootstrap_fork);
+    let slot = bootstrap.header.beacon.slot;
+    let checkpoint = hex_n::<32>(c["checkpoint"]["root"].as_str().unwrap_or(""))?;
+    ensure!(c["checkpoint"]["slot"].as_u64() == Some(slot), "chain.json: the checkpoint is not at the bootstrap's slot {slot}");
+    ensure!(bootstrap.header.beacon.hash_tree_root() == checkpoint, "bootstrap.ssz (slot {slot}) does not hash to chain.json's checkpoint");
+    let name = format!("beacon_header_{slot}.json");
+    let v: Value = serde_json::from_slice(&read(fixture, &name)?).with_context(|| name.clone())?;
+    ensure!(hex_n::<32>(v["data"]["root"].as_str().unwrap_or(""))? == checkpoint, "{name}: not the checkpoint's root");
+    ensure!(v["data"]["canonical"].as_bool() != Some(false), "{name}: not canonical");
+    let first = spec.period_at_slot(slot);
+    let mut periods = Vec::new();
+    for entry in fs::read_dir(fixture).with_context(|| fixture.display().to_string())? {
+        let n = entry?.file_name().to_string_lossy().into_owned();
+        if let Some(p) = n.strip_prefix("update_").and_then(|r| r.strip_suffix(".ssz")) {
+            periods.push(p.parse::<u64>().map_err(|_| anyhow!("{n}: not update_<period>.ssz"))?);
+        }
+    }
+    periods.sort_unstable();
+    ensure!(
+        periods.iter().enumerate().all(|(i, p)| *p == first + i as u64),
+        "{}: the updates' periods {periods:?} are not {first}, {}, ... without a gap",
+        fixture.display(),
+        first + 1
+    );
+    let mut catch_up = Vec::new();
+    for p in periods {
+        let name = format!("update_{p}.ssz");
+        let update = decode_update(&config, &read(fixture, &name)?, &name)?;
+        ensure!(
+            ferrata_core::validate::is_finality_update(&update),
+            "{name} is not a finality update (the policy applies finality updates only)"
+        );
+        ensure!(spec.period_at_slot(update.signature_slot) == p, "{name} is not signed in period {p}");
+        let layout = layout_at(&config, update.attested_header.beacon.slot).ok_or_else(|| anyhow!("{name}: no layout"))?;
+        ensure!(
+            layout >= bootstrap_fork,
+            "{name} is in the {layout:?} layout, before the bootstrap's {bootstrap_fork:?}: take a checkpoint before the fork"
+        );
+        catch_up.push((p, update));
+    }
+    let base_updates = catch_up.len();
+    Ok(Chain {
+        name: "crown devnet".into(),
+        stand_in: false,
+        kind: "devnet",
         config,
         checkpoint,
         bootstrap,
@@ -832,6 +946,7 @@ pub fn stand_in_base() -> Result<Chain> {
     Ok(Chain {
         name: "crown STAND-IN".into(),
         stand_in: true,
+        kind: "stand-in",
         checkpoint: header0.beacon.hash_tree_root(),
         config,
         bootstrap,
@@ -1268,8 +1383,10 @@ pub async fn session_a(live: &mut Live, program: &GuestBinary, bridge_bin: &Gues
         let o = run.outcome.ok_or_else(|| anyhow!("period {p} update: not applied (native store and sequencer refuse it)"))?;
         println!("[crown-a] period {p} update applied: advanced {}, adopted {}, rotated {}", o.advanced, o.adopted, o.rotated);
     }
+    // A devnet run stays inside its checkpoint's sync-committee period (`devnet_base`), whose current committee signs
+    // every update it applies: it needs no next committee (as the stand-in).
     ensure!(
-        chain.stand_in || world.native.core().is_next_sync_committee_known(),
+        chain.stand_in || chain.kind == "devnet" || world.native.core().is_next_sync_committee_known(),
         "after the catch-up the instance does not know the next sync committee"
     );
     live.sync().await?;
@@ -1288,8 +1405,12 @@ pub async fn session_a(live: &mut Live, program: &GuestBinary, bridge_bin: &Gues
     ensure!(!keys.is_empty(), "the channel accredits no key");
     println!("[crown-a] the channel accredits {} key(s)", keys.len());
     let identity = Identity {
-        label: if chain.stand_in { "STAND-IN rehearsal (beacon committee held by the driver; not Sepolia)".into() } else { "crown".into() },
-        chain: if chain.stand_in { "stand-in".into() } else { "sepolia".into() },
+        label: match chain.kind {
+            "stand-in" => "STAND-IN rehearsal (beacon committee held by the driver; not Sepolia)".into(),
+            "devnet" => "devnet: a local Ethereum network's own consensus layer (64 interop validators; not Sepolia)".into(),
+            _ => "crown".into(),
+        },
+        chain: chain.kind.into(),
         tip_id,
         tip_hash,
         bedrock_genesis_id: match a.fork_digest { Some(d) => d, None => sha256(&fs::read(&a.genesis)?) },
@@ -1561,6 +1682,10 @@ pub async fn session_b(live: &mut Live, program: &GuestBinary, bridge_bin: &Gues
         } else {
             // The private claim of deposit 1, then the two burns.
             let mut session = PrivateSession::open(live, bridge_bin, &b.private).await?;
+            if !session.funded {
+                println!("[crown-b] the fake credit was dropped as expected; no private claim and no burns without a real one");
+                break;
+            }
             let (w, nullifier, kind) = witness(&vault, &stage.deposits, 1)?;
             ensure!(w.token == b.token.address, "deposit 1 is not the selected token");
             ensure!(kind == DestKind::Private && w.dest == *session.me.value(), "deposit 1 is the private one, to the wallet's private account");
@@ -1646,20 +1771,23 @@ fn note_json(i: u64, kind: &str, cid: &Root, vault: &[u8; 20], note: &Note, s_ou
 /// notes, and LEZ's wallet pays a private transaction whose public part can fail from the note alone (that keeps its
 /// fee fallback payable): the bridge's private claim refuses to build ("Fee payer ... holds 0"). So the session first
 /// receives the account's pending native credits into its note, one transaction each (a receipt pays its fee out of
-/// what it credits), each settled before the next. A fake receipt (`--private fake`) is applied only by a sequencer in
-/// LEZ's development mode (`RISC0_DEV_MODE=1` in the sequencer); any other refuses it, and the session stops here.
+/// what it credits), each settled before the next, the wallet synced after each. With `--private fake` the session is
+/// a check that the sequencer verifies receipts (as on the release candidates), and the credit is its first fake
+/// receipt: it must be dropped, and then the note stays unfunded and the private claim cannot be built (`Ok(false)`:
+/// the session's caller stops before the claim). A fake credit that applies (a sequencer in LEZ's development mode)
+/// fails the check. `Ok(true)`: the note holds the credits, or none was pending.
 #[cfg(feature = "lez-040")]
 async fn receive_native_credits(
     live: &mut Live,
     wallet: &mut wallet::WalletCore<TapClient>,
     me: AccountId,
     fake: bool,
-) -> Result<()> {
+) -> Result<bool> {
     for round in 0..4 {
         let pending = wallet.owned_pending_messages().await?;
         let Some(credit) = pending.into_iter().find(|p| p.recipient.account_id() == me && p.native_credit().is_some())
         else {
-            return Ok(());
+            return Ok(true);
         };
         let amount = credit.native_credit().unwrap_or(0);
         let step = format!("receive a pending credit of {amount} into private test account 0 (#{round})");
@@ -1683,25 +1811,25 @@ async fn receive_native_credits(
                 note: "LEZ v0.4.0: a genesis credit received into the note before the session's transactions".into(),
             })
             .await?;
-        ensure!(
-            outcome.applied(),
-            "{step}: {} {} {}{}",
-            outcome.row.status,
-            outcome.row.exit,
-            outcome.row.note,
-            if fake {
-                "; a fake receipt (--private fake) is taken only by a sequencer in LEZ's development mode (RISC0_DEV_MODE=1 \
-                 in the sequencer), and without the credit in its note the session's private transactions on v0.4.0 cannot \
-                 pay their fee"
-            } else {
-                ""
-            }
-        );
+        if fake {
+            ensure!(
+                outcome.row.status == "dropped",
+                "{step}: a sequencer that verifies receipts must drop a fake one; it {} it (a sequencer in LEZ's \
+                 development mode takes fake receipts: --private fake checks a verifying sequencer)",
+                outcome.row.status
+            );
+            println!(
+                "[crown-b] {step}: dropped, as a sequencer that verifies receipts must; the note stays unfunded, so on \
+                 v0.4.0 the fake private claim cannot be built"
+            );
+            return Ok(false);
+        }
+        ensure!(outcome.applied(), "{step}: {} {} {}", outcome.row.status, outcome.row.exit, outcome.row.note);
         live.sync().await?;
         let height = live.follower.height();
         wallet.sync_to_block(height).await?;
     }
-    Ok(())
+    Ok(true)
 }
 
 /// LEZ's wallet holding the private test account 0, for the session's private transactions:
@@ -1713,6 +1841,8 @@ struct PrivateSession {
     catalog: ProgramCatalog,
     dir: PathBuf,
     fake: bool,
+    /// The note holds its credits (always, before LEZ v0.4.0); `false` only after a fake credit was dropped.
+    funded: bool,
 }
 
 impl PrivateSession {
@@ -1734,10 +1864,12 @@ impl PrivateSession {
         let tip = wallet.start_at_chain_tip().await?;
         println!("[crown-b] private wallet at block {tip}: account {me}");
         #[cfg(feature = "lez-040")]
-        receive_native_credits(live, &mut wallet, me, fake).await?;
+        let funded = receive_native_credits(live, &mut wallet, me, fake).await?;
+        #[cfg(not(feature = "lez-040"))]
+        let funded = true;
         let bridge = deployment_accounts(BRIDGE, bridge_bin).0;
         let catalog = ProgramCatalog::from([(bridge, Program::new(Cow::Owned(bridge_bin.bytes.clone()))?)]);
-        Ok(Self { wallet, me, bridge, catalog, dir, fake })
+        Ok(Self { wallet, me, bridge, catalog, dir, fake, funded })
     }
 
     /// Prove and send `message` at this account's actor with `publics`, and settle it.

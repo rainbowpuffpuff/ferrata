@@ -1,0 +1,5 @@
+[11:31:15Z] LEZ v0.4.0 sequencer at http://127.0.0.1:19496 (8dce25a8ad4d1ba9…)
+[11:31:15Z] LEZ v0.4.0-rc3 zone: sequencer_service be2ac354f4268d7c…, node 2f30172903a36175…
+[11:31:15Z] the matrix, as the rc3 zone's hook (lez/live/run.sh run, LEZ_TAG=v0.4.0-rc3, a Logos Blockchain node)
+[11:33:19Z] lez/live/run.sh: exit 0; the matrix: {'fail': 0, 'pass': 120, 'skip': 166}
+[11:33:19Z] done: ok

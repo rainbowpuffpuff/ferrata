@@ -1,0 +1,9 @@
+6-check-shards exit 0 11 s 16:01:47
+6-install-risc0 exit 0 3 s 16:01:50
+6-fetch-upstream exit 0 4 s 16:01:54
+6-vault-libs exit 0 13 s 16:02:07
+updater-gate-build exit 0 500 s 16:10:27
+updater-gate exit 0 1872 s 16:41:39
+updater-gate-day1 exit 0 185 s 16:44:44
+  (updater-gate-day1: continue-on-error)
+ALL DONE 16:44:44
