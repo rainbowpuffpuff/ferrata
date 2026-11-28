@@ -325,8 +325,10 @@ def lez040_run_device(ctx):
     for rel in PINS_LOGS:
         f = root / RECORD / rel
         text = f.read_text(errors="replace") if f.is_file() else ""
-        if not ("test result: ok. 9 passed; 0 failed" in text and "test result: ok. 3 passed; 0 failed" in text):
-            problems.append(f"{RECORD}/{rel}: not the two suites passing (9 and 3)")
+        results = re.findall(r"test result: (\S+?)\.? (\d+) passed; (\d+) failed", text)
+        if not ("test result: ok. 9 passed; 0 failed" in text and "test result: ok. 3 passed; 0 failed" in text) \
+                or any(status != "ok" or failed != "0" for status, _, failed in results):
+            problems.append(f"{RECORD}/{rel}: not the two suites passing (9 and 3), or a failed result beside them")
     v040_log = (root / RECORD / PINS_LOGS[0]).read_text(errors="replace") if (root / RECORD / PINS_LOGS[0]).is_file() else ""
     for name in re.findall(r"const (\w+_NOW): [^=]+= ", block):
         vals = re.search(rf"const {name}: [^=]+= (.*?);", block).group(1)

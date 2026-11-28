@@ -391,7 +391,9 @@ def four_keys(ctx):
                 if operation.get("opcode") == 0x11 and \
                         str(payload.get("channel_id", "")).lower().removeprefix("0x") == CHANNEL_ID:
                     inscription_hex.append(str(payload.get("inscription", "")).lower())
-    if ctx.path(CKPT_DATA).is_file():
+    if not ctx.path(CKPT_DATA).is_file():
+        problems.append(f"{CKPT_DATA}: checkpoint-core's v0.4.0 parser test data is missing")
+    else:
         test_data = [ln.strip().lower() for ln in _text(ctx, CKPT_DATA).splitlines() if ln.strip()]
         if test_data != inscription_hex:
             problems.append(f"{CKPT_DATA}: checkpoint-core's v0.4.0 test data is not the run's {len(inscription_hex)} "

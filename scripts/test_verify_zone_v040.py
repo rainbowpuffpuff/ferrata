@@ -41,6 +41,12 @@ def _flip_hex(value: str) -> str:
 RUN40 = "e2e/runs/zone-bridge-v040"
 
 
+def _lose_files(root: Path) -> None:
+    """Three files of the committed record gone (a lost or partial archive): a failure, not a LIMIT line."""
+    for rel in ("checkpoint/exec-all.json", "checkpoint/refusals/native.txt", "logs/zone-bridge.log"):
+        (root / RUN40 / rel).unlink()
+
+
 class V040RecordTests(unittest.TestCase):
     """The registered check on the v0.4.0 record, and edits of it that only the proven journal's words catch (review
     rounds 2 and 3: a record whose files agree with each other but not with the proof; each field the journal holds
@@ -95,6 +101,7 @@ class V040RecordTests(unittest.TestCase):
                                   ("record-imported", field(meta, "imported_leaf_count", 3), "words 9-10, burns and imported leaves"),
                                   ("record-sunset", field(meta, "sunset", True), "word 11, sunset"),
                                   ("burns-last-import", last_import, "word 10, imported leaves (burns.json's last import)"),
+                                  ("lost-files", _lose_files, "files of the committed record are missing"),
                                   ("blocks-tip-row", tip_row_hash, "word 14, the tip's hash (blocks.tsv's row of the tip)"),
                                   ("paid-one-wei", paid("1"), "paid wei (its amount less the relay fee"),
                                   ("paid-without-fee", paid("1000000000000000"), "paid wei (its amount less the relay fee")):

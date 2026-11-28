@@ -114,13 +114,8 @@ def _release_records(ctx, run: str) -> list[tuple[str, dict]]:
     return out
 
 
-def _f7_limit(ctx, run: str, stem: str) -> str | None:
-    """Why _record cannot run unchanged, or None when its whole non-rotation path applies.
-
-    In particular, silently catching selected _record failures would weaken it.  Preflight its
-    required layout and its explicit rc3/ERC-20 assumptions instead; when applicable, call it as-is
-    and propagate every comparison it makes into this check's problems.
-    """
+def _f7_required(stem: str) -> list:
+    """The record files checks_f7._record reads in a zone run."""
     required = [
         "params.json", "deploy.json", "identity.json", "crown.json", "vault-checks.json", "manifest.json",
         "README.md", "logs/zone-bridge.log", "checkpoint/attestor.json", "checkpoint/burns.json",
@@ -133,6 +128,17 @@ def _f7_limit(ctx, run: str, stem: str) -> str | None:
     required += [f"checkpoint/refusals/{stem}-refuse-{name}.json"
                  for name in ("below-t", "outsider", "repeated", "stale-tip")]
     required += [f"prover/{name}" for name in ("calls.tsv", "summary.txt")]
+    return required
+
+
+def _f7_limit(ctx, run: str, stem: str) -> str | None:
+    """Why _record cannot run unchanged, or None when its whole non-rotation path applies.
+
+    In particular, silently catching selected _record failures would weaken it.  Preflight its
+    required layout and its explicit rc3/ERC-20 assumptions instead; when applicable, call it as-is
+    and propagate every comparison it makes into this check's problems.
+    """
+    required = _f7_required(stem)
     missing = [rel for rel in required if not ctx.path(f"{run}/{rel}").is_file()]
     missing += [rel for rel in (checks_f7.DEPLOY_SCRIPT, checks_f7.TEST_ERC20)
                 if not ctx.path(rel).is_file()]
@@ -146,7 +152,27 @@ def _f7_limit(ctx, run: str, stem: str) -> str | None:
     return None
 
 
+def _f7_lost(ctx, run: str, stem: str) -> list:
+    """Files _f7_limit needs that this clone's HEAD holds in the record but the tree checked lacks: lost evidence,
+    a failure (the ones the run never wrote stay a LIMIT)."""
+    import subprocess
+    from .core import ROOT
+    git_dir = ctx.git_dir or ROOT
+    lost = []
+    for rel in _f7_required(stem):
+        if ctx.path(f"{run}/{rel}").is_file():
+            continue
+        if subprocess.run(["git", "cat-file", "-e", f"HEAD:{run}/{rel}"], cwd=git_dir,
+                          capture_output=True).returncode == 0:
+            lost.append(rel)
+    return lost
+
+
 def _f7_record(ctx, run: str, stem: str, problems: list, lines: list) -> None:
+    lost = _f7_lost(ctx, run, stem)
+    if lost:
+        problems.append(f"{run}: files of the committed record are missing: {', '.join(lost)}")
+        return
     limit = _f7_limit(ctx, run, stem)
     if limit is not None:
         lines.append(f"LIMIT: checks_f7._record(ctx, run) was not applicable unchanged: {limit}; none of its "

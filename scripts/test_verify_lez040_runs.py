@@ -243,6 +243,11 @@ class Lez040RunVerifyTamperTests(unittest.TestCase):
             path.write_text("\n".join(lines) + "\n", encoding="utf-8")
         self._altered(FOUR_KEYS, edit, "checkpoint-core's v0.4.0 test data")
 
+    def test_26_checkpoint_test_data_missing(self):
+        def edit(root: Path) -> None:
+            (root / "checkpoint/crates/checkpoint-core/tests/data/zone-v040-four-keys-1/blocks.hex").unlink()
+        self._altered(FOUR_KEYS, edit, "parser test data is missing")
+
     def test_21_the_readmes_107_fails(self):
         self._replace_and_fail(FOUR_KEYS, f"{FOUR}/README.md", "107 channel inscriptions", "106 channel inscriptions",
                                "inscription/node/per-sequencer counts and turns")

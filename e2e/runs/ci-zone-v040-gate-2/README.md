@@ -41,5 +41,5 @@ holds the files this run wrote there ([`ci/written.txt`](ci/written.txt)), not t
   149 paid at node height 149 (LEZ PR 1026's L1 finality).
 - [`ci/`](ci/): each step's exit status and time (`steps.txt`) and output (`*.out`).
 
-**Check it:** `python3 -I checkpoint/attestor/check_zone_v040.py e2e/runs/ci-zone-v040-gate` (each `facts.json`);
+**Check it:** `python3 -I checkpoint/attestor/check_zone_v040.py e2e/runs/ci-zone-v040-gate-2` (each `facts.json`);
 `python3 -I scripts/verify.py lez040-ci-gates` reads this record as the job's gating run.

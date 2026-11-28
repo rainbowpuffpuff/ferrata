@@ -185,6 +185,11 @@ class Lez040DeviceTamperTests(unittest.TestCase):
                  "test result: FAILED. 2 passed; 1 failed")
         self.assert_fails("not the two suites passing")
 
+    def test_13p2_a_failed_run_appended_to_a_pins_log_fails(self):
+        f = self.tmp / RECORD / "pins" / "dev-mode-rc1.log"
+        f.write_text(f.read_text() + "\ntest result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured\n")
+        self.assert_fails("a failed result beside them")
+
     def test_13q_a_pins_log_missing_fails(self):
         (self.tmp / RECORD / "pins" / "dev-mode-v040.log").unlink()
         self.assert_fails("not the two suites passing")
