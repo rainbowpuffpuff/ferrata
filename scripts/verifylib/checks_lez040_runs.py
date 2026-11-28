@@ -1207,6 +1207,47 @@ def _job_spec_steps(workflow_text: str, job: str) -> list:
     return ["(workflow) " + ln for ln in globals_] + lines
 
 
+# A box run of ci.yml's v0.4.0 jobs (the core piece's format): steps*.txt, one line per step '<step> exit <code> ...'
+# (steps of a box first: '<n>-check-shards', '<n>-install-risc0', '<n>-fetch-upstream', '<n>-vault-libs'), each step's
+# log '<step>.log' beside it. What each job's run must show, step by step; the steps marked continue-on-error in
+# ci.yml may have failed (GitHub's result of the job ignores them).
+BOX_JOB_STEPS = {
+    "lez-040-guests": (("guests-ids", "guests-diff"), ("guests-fidelity",)),
+}
+BOX_SETUP_STEPS = ("check-shards", "install-risc0", "fetch-upstream")
+
+
+def _box_job_ok(rec: Path, name: str) -> bool:
+    """Whether a box record shows the job `name` passing: its steps (the shard's build and run, the job's other steps)
+    in one steps file with that box's setup steps, each exit 0 bar the continue-on-error ones, each with its log; a
+    harness shard's log ending in the harness's pass line, with no failed test result."""
+    shard = re.fullmatch(r"lez-040 \(([a-z0-9-]+)\)", name)
+    if shard:
+        s = shard.group(1)
+        need = (f"{s}-build", s) + (("updater-privacy-layout",) if s == "updater-privacy" else ())
+        may = ("updater-gate-day1",) if s == "updater-gate" else ()
+        setup = BOX_SETUP_STEPS + ("vault-libs",)
+    elif name in BOX_JOB_STEPS:
+        need, may = BOX_JOB_STEPS[name]
+        setup = BOX_SETUP_STEPS
+    else:
+        return False
+    for steps_file in sorted(rec.glob("steps*.txt")):
+        rows = [ln.split() for ln in steps_file.read_text(encoding="utf-8").splitlines() if ln.strip()]
+        got = {r[0]: r[2] for r in rows if len(r) > 2 and r[1] == "exit"}
+        if not all(n in got for n in need):
+            continue
+        boxes = {k.split("-", 1)[0] for k in got if re.fullmatch(r"\d+-[a-z0-9-]+", k)}
+        ok = all(got[n] == "0" and (rec / f"{n}.log").is_file() for n in need)
+        ok = ok and all(m not in got or (rec / f"{m}.log").is_file() for m in may)
+        ok = ok and any(all(got.get(f"{b}-{u}") == "0" for u in setup) for b in boxes)
+        if ok and shard:
+            log = (rec / f"{shard.group(1)}.log").read_text(encoding="utf-8", errors="replace")
+            ok = f"passed shard {shard.group(1)}" in log and "test result: FAILED" not in log
+        return ok
+    return False
+
+
 def _gate_runs(ctx) -> list:
     """(record, commit, {run display name: passed}) of every run record that may qualify a v0.4.0 job: GitHub's runs
     (docs/port-v0.4.0/ci-*/run.json), box runs of ci.yml's jobs (docs/port-v0.4.0/ci-box-*/: jobs.txt, one line
@@ -1229,16 +1270,18 @@ def _gate_runs(ctx) -> list:
            for d in sorted((ctx.root / "e2e/runs").glob(Path(pattern).name)) if d.is_dir()]
     for rel, job in boxes + seq:
         readme = ctx.root / rel / "README.md"
-        steps = ctx.root / rel / ("jobs.txt" if job is None else "ci/steps.txt")
-        if not (readme.is_file() and steps.is_file()):
+        files = sorted((ctx.root / rel).glob("jobs*.txt")) if job is None else [ctx.root / rel / "ci/steps.txt"]
+        if not (readme.is_file() and files and all(f.is_file() for f in files)):
             continue
         commit = re.search(r"The tree was `[A-Za-z0-9._/-]+` at `([0-9a-f]{8,40})`", readme.read_text(encoding="utf-8"))
-        rows = [ln.split() for ln in steps.read_text(encoding="utf-8").splitlines() if ln.strip()]
+        rows = [ln.split() for f in files for ln in f.read_text(encoding="utf-8").splitlines() if ln.strip()]
         if not commit or not rows:
             continue
-        if job is None:  # one line per job: '<display name> exit <code>'; a name given twice counts as failed
+        if job is None:  # one line per job: '<display name> exit <code>'; a name given twice counts as failed;
+            # and the job's own steps shown passing in the record's steps files and logs (_box_job_ok)
             names = [" ".join(r[:-2]) for r in rows if len(r) > 2]
             outcomes = {" ".join(r[:-2]): r[-2:] == ["exit", "0"] and names.count(" ".join(r[:-2])) == 1
+                        and _box_job_ok(ctx.root / rel, " ".join(r[:-2]))
                         for r in rows if len(r) > 2}
         else:  # one line per step of the job ('<n> <step> exit <code> ...'): the job's steps in order, each exit 0,
             # and the record's own check (CI's check stage on it) passing

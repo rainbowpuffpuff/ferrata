@@ -776,7 +776,7 @@ class Lez040CiGatesTamperTests(unittest.TestCase):
                 edit(root)
             return run_check(REGISTRY[self.CID], Ctx(root=root, git_dir=ROOT))
 
-    def _box(self, root, line, gate_guests=True, step_edit=None):
+    def _box(self, root, line, gate_guests=True, step_edit=None, steps=None):
         if gate_guests:
             _replace(root / ".github/workflows/ci.yml", self.GUESTS, self.GUESTS.replace("    continue-on-error: true\n", ""))
         if step_edit:
@@ -785,6 +785,12 @@ class Lez040CiGatesTamperTests(unittest.TestCase):
         box.mkdir(parents=True)
         (box / "README.md").write_text(f"The tree was `lez-040-pub` at `{self.HEAD}`.\n")
         (box / "jobs.txt").write_text(line + "\n")
+        if steps is None:
+            steps = ["1-check-shards exit 0", "1-install-risc0 exit 0", "1-fetch-upstream exit 0", "guests-ids exit 0",
+                     "guests-diff exit 0", "guests-fidelity exit 101"]
+        (box / "steps-1.txt").write_text("".join(f"{ln} 1 s 00:00:00\n" for ln in steps))
+        for ln in steps:
+            (box / f"{ln.split()[0]}.log").write_text("log\n")
 
     def test_01_passes(self):
         self.assertEqual(run_check(REGISTRY[self.CID], Ctx(root=ROOT, git_dir=ROOT)).status, "PASS")
@@ -805,6 +811,34 @@ class Lez040CiGatesTamperTests(unittest.TestCase):
         self.assertEqual(r.status, "PASS", r.lines)
         self.assertTrue(any(ln.startswith("lez-040-guests: gates; lez-040-guests: docs/port-v0.4.0/ci-box-test")
                             for ln in r.lines), r.lines)
+
+    def test_a_box_record_without_the_jobs_steps_does_not_qualify(self):
+        """Round 4 of review: jobs.txt alone (or a step failed, or a step's log missing) is no run of the job."""
+        cases = {
+            "no steps": ["1-check-shards exit 0", "1-install-risc0 exit 0", "1-fetch-upstream exit 0"],
+            "diff failed": ["1-check-shards exit 0", "1-install-risc0 exit 0", "1-fetch-upstream exit 0",
+                            "guests-ids exit 0", "guests-diff exit 1"],
+            "no setup": ["guests-ids exit 0", "guests-diff exit 0"],
+        }
+        for label, steps in cases.items():
+            with self.subTest(case=label):
+                r = self._result(lambda root, steps=steps: self._box(root, "lez-040-guests exit 0", steps=steps))
+                self.assertEqual(r.status, "FAIL", r.lines)
+
+    def test_a_shard_log_without_the_harness_pass_line_does_not_qualify(self):
+        from verifylib import checks_lez040_runs as R
+        import tempfile as tf
+        with tf.TemporaryDirectory(prefix="box-shard-", dir=SCRATCH) as temporary:
+            rec = Path(temporary)
+            steps = ["1-check-shards", "1-install-risc0", "1-fetch-upstream", "1-vault-libs", "harness-3-build", "harness-3"]
+            (rec / "steps-1.txt").write_text("".join(f"{n} exit 0 1 s 00:00:00\n" for n in steps))
+            for n in steps:
+                (rec / f"{n}.log").write_text("ok\n")
+            self.assertFalse(R._box_job_ok(rec, "lez-040 (harness-3)"))
+            (rec / "harness-3.log").write_text("test result: ok. 3 passed; 0 failed\n[9 s] passed shard harness-3\n")
+            self.assertTrue(R._box_job_ok(rec, "lez-040 (harness-3)"))
+            (rec / "harness-3.log").write_text("test result: FAILED. 2 passed; 1 failed\n[9 s] passed shard harness-3\n")
+            self.assertFalse(R._box_job_ok(rec, "lez-040 (harness-3)"))
 
     def test_a_failed_box_run(self):
         r = self._result(lambda root: self._box(root, "lez-040-guests exit 1"))
