@@ -382,6 +382,9 @@ def _client_outputs(ctx, run: str, problems: list, denomination: str):
     monitor = _json(ctx, f"{run}/clients/monitor-state.json")
     if monitor.get("active") is not True or not isinstance(monitor.get("applied"), int) or monitor["applied"] < 1:
         problems.append(f"{run}/clients/monitor-state.json: not an active instance with an update applied")
+    # The instance crown-driver initialised (its session record), not another one (review round 11).
+    if str(monitor.get("id", "")).lower() != str(_json(ctx, f"{run}/lez/session-a.json").get("instance", {}).get("id", "-")).lower():
+        problems.append(f"{run}/clients/monitor-state.json: not the instance of the session (run/lez/session-a.json)")
     replies = [json.loads(l) for l in _text(ctx, f"{run}/clients/module-replies.jsonl").splitlines() if l.strip()]
     burns = replies[2].get("result", {}).get("burns", []) if len(replies) > 2 else []
     if len(replies) != 4 or not all(r.get("ok") for r in replies) or [b.get("amount") for b in burns] != [denomination]:
@@ -625,7 +628,9 @@ def run_roundtrip_release(ctx):
                  [_h32(cp.get("tipHash")), _h32(chain.get(str(u(13)), "")),
                   _h32(next(iter(re.findall(rf"Publishing block block_id={u(13) + 1} pin=([0-9a-f]{{64}})",
                                             _text(ctx, f"{ROUNDTRIP_2}/zone/logs/sequencer.log"))), ""))]),
-                ("words 15-16, the key set", (u(15), u(16)), [(cp.get("n"), cp.get("t"))])):
+                ("words 15-16, the key set", (u(15), u(16)),
+                 [(cp.get("n"), cp.get("t")), (cp.get("n"), cp.get("attestors")),
+                  tuple(int(x) for x in (re.findall(r"n = (\d+), t = (\d+)", str(cp.get("description"))) or [("-1", "-1")])[0])])):
             if any(got != want for want in wants):
                 problems.append(f"{R}: the checkpoint journal's {name} is not what the records say "
                                 f"({got} against {wants})")
