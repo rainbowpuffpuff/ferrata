@@ -1405,6 +1405,9 @@ CI_YML_TREES = ("lez/", "crates/", "bridge/", "checkpoint/crates/", "checkpoint/
                 "rust-toolchain.toml", "rust-toolchain", "docs/privacy/generated",
                 "scripts/guest-rustc")  # and guest-rustc.py, which it runs by its own directory, not by a path
 _CODE_SKIP = (".md", ".json", ".txt", ".log", ".tsv", ".jsonl", ".ssz", ".bin", ".gz", ".zst", ".tar")
+# Scripts run only when something names them (a step, a built source, or a script already counted): a Python test or a
+# shell script in the same trees that the job never runs cannot change what it does.
+SCRIPT_KINDS = (".sh", ".py")
 
 
 def _named_by_ci_yml_code(git_dir, wf_text: str, jobs: tuple, paths: list) -> list:
@@ -1413,8 +1416,8 @@ def _named_by_ci_yml_code(git_dir, wf_text: str, jobs: tuple, paths: list) -> li
 
 def _named_by_code(git_dir, wf_text: str, jobs: tuple, paths: list, trees: tuple = None) -> list:
     """Those of `paths` (outside `trees`, default CI_YML_TREES) that the jobs' code or steps name. The code is every
-    file of those trees but shell scripts, and a shell script there only once the steps or code already counted name it
-    (a script nothing the jobs run names, such as a live run's hook, is not run by them)."""
+    file of those trees but scripts (shell, Python), and a script there only once the steps or code already counted
+    name it (a script nothing the jobs run names, such as a live run's hook or another job's test, is not run by them)."""
     import subprocess
     if not paths:
         return []
@@ -1432,10 +1435,10 @@ def _named_by_code(git_dir, wf_text: str, jobs: tuple, paths: list, trees: tuple
              if f and not f.endswith(_CODE_SKIP) and f != "scripts/ci/row-tests.toml"]
     lines = [ln for j in jobs for ln in _job_spec_steps(wf_text, j)]
     for rel in files:
-        if not rel.endswith(".sh"):
+        if not rel.endswith(SCRIPT_KINDS):
             lines += code_lines(rel)
-    scripts, blob, grew = [f for f in files if f.endswith(".sh")], "\n".join(lines), True
-    while grew:  # shell scripts named by what counts so far, until no more
+    scripts, blob, grew = [f for f in files if f.endswith(SCRIPT_KINDS)], "\n".join(lines), True
+    while grew:  # scripts named by what counts so far, until no more
         grew = False
         for rel in list(scripts):
             if rel in blob:
@@ -1505,7 +1508,7 @@ def ci_gates(ctx):
                 if changed:  # files outside the trees the workflow's v0.4.0 jobs build count only if their code names them
                     trees, jobs = (CI_YML_TREES, CI_YML_JOBS) if wf.endswith("ci.yml") else (SEQ_TREES, SEQ_JOBS)
                     outside = [f for f in changed if not f.startswith(trees)]
-                    named = set(_named_by_code(git_dir, text, jobs, outside, trees))
+                    named = set(_named_by_code(git_dir, text, (job,) + PARSED_JOBS.get(job, ()), outside, trees))
                     changed = [f for f in changed if f.startswith(trees) or f in named]
                 if changed:
                     why.append(f"{rel}: {len(changed)} file(s) a job may read changed since {commit[:8]} "
