@@ -49,6 +49,16 @@
 //! (`checkpoint_core::bedrock_0_3_5` for 0.3.5-rc.1). Inputs built from such answers are run natively with the second
 //! build's rule ([`run_b`]).
 //!
+//! **LEZ v0.4.0.** LEZ v0.4.0 (`a255b42c`) changed its block encoding (receipts, authorities, fee declarations, typed
+//! keys: `checkpoint_core::lez_0_4_0`'s module doc), so a binary reads one LEZ layout, chosen when it is built: the
+//! default build reads the release candidates' blocks (rc1, rc2 and rc3 encode alike), the build with the cargo feature
+//! `lez-0-4-0` reads v0.4.0's ([`LEZ_LAYOUT`]; `ferrata_attestor layout` prints it). A block of the other layout does
+//! not parse and is passed over like any unparsable payload, so a wrong build signs nothing. A v0.4.0 zone runs on
+//! Logos Blockchain 0.4.0-rc.2, whose transactions are framed as 0.3.5-rc.1's (fork digest first); the v0.4.0 build
+//! takes only inputs in that layout and runs rule (B) as `checkpoint_core::lez_0_4_0::rule` does. Such a zone's
+//! sequencer opens its channel with a `ChannelConfigOp` in the transaction of its first inscription, which
+//! [`Inscription::from_node`] encodes too.
+//!
 //! **Signing.** Before it signs, the attestor checks that its certificate certifies its attestation
 //! key for this deployment, that its channel key is in `K` (a certificate dies with its key), that the tier
 //! was checked against a LEZ node, and that the tip descends from what it signed before (a lower tip, or a
@@ -70,12 +80,17 @@ use attestor_core::{key_set_hash, verify_certificate, Deployment, FinalTip, Sign
 use checkpoint_core::bedrock_0_3_5;
 use checkpoint_core::hash::{sha256_parts, threshold};
 use checkpoint_core::input::CheckpointInputB;
+#[cfg(not(feature = "lez-0-4-0"))]
 use checkpoint_core::lez::{hash_parsed_block, parse_block, NoVisitor};
+#[cfg(feature = "lez-0-4-0")]
+use checkpoint_core::lez_0_4_0::{hash_parsed_block, parse_block, NoVisitor};
 use checkpoint_core::mantle::{
     inscription_msg_id, tx_hash, ChannelConfigOp, CheckedInscription, ConfigChange, ElidedInscription,
-    OP_CHANNEL_INSCRIBE, OP_CHANNEL_TRANSFER, OP_CHANNEL_WITHDRAW, OP_TRANSFER,
+    OP_CHANNEL_CONFIG, OP_CHANNEL_INSCRIBE, OP_CHANNEL_TRANSFER, OP_CHANNEL_WITHDRAW, OP_TRANSFER,
 };
-use checkpoint_core::rule_b::{run_checkpoint_b, OutcomeB};
+#[cfg(not(feature = "lez-0-4-0"))]
+use checkpoint_core::rule_b::run_checkpoint_b;
+use checkpoint_core::rule_b::OutcomeB;
 use checkpoint_core::state::Config;
 use checkpoint_core::Hash;
 use ed25519_dalek::SigningKey;
@@ -89,6 +104,15 @@ pub const STATE_VERSION: &str = "ferrata-attestor-state/v2";
 
 /// `BedrockStatus::Finalized`, the last byte of a LEZ block as its node serves it (outside the hash).
 pub const LEZ_FINALIZED: u8 = 2;
+
+/// The LEZ block layout this binary reads (the module doc's "LEZ v0.4.0"): `v0.4.0-rc1` for the release candidates'
+/// (rc1, rc2 and rc3 encode alike), `v0.4.0` for the build with the cargo feature `lez-0-4-0`.
+#[cfg(not(feature = "lez-0-4-0"))]
+pub const LEZ_LAYOUT: &str = "v0.4.0-rc1";
+/// The LEZ block layout this binary reads (the module doc's "LEZ v0.4.0"): `v0.4.0-rc1` for the release candidates'
+/// (rc1, rc2 and rc3 encode alike), `v0.4.0` for the build with the cargo feature `lez-0-4-0`.
+#[cfg(feature = "lez-0-4-0")]
+pub const LEZ_LAYOUT: &str = "v0.4.0";
 
 pub fn hexa<const N: usize>(v: &Value, what: &str) -> Result<[u8; N]> {
     let s = v.as_str().with_context(|| format!("{what}: not a string"))?;
@@ -550,6 +574,23 @@ fn encode_ops(ops: &[Value], reverse_fr: bool) -> Result<Vec<u8>> {
         let p = &op["payload"];
         out.push(code);
         match code {
+            // `ChannelConfigOp { channel, parent, keys, posting_timeframe, posting_timeout, configuration_threshold,
+            // transfer_threshold }` (`checkpoint-core::mantle`'s module doc): a LEZ v0.4.0 sequencer opens its channel
+            // with one, in the transaction of its first inscription. The keys are Ed25519 keys, not field elements.
+            OP_CHANNEL_CONFIG => {
+                out.extend(hexa::<32>(&p["channel"], "channel")?);
+                out.extend(hexa::<32>(&p["parent"], "parent")?);
+                let keys = p["keys"].as_array().context("keys")?;
+                out.extend(u16::try_from(keys.len())?.to_le_bytes());
+                for k in keys {
+                    out.extend(hexa::<32>(k, "key")?);
+                }
+                let int = |what: &str| p[what].as_u64().with_context(|| what.to_string());
+                out.extend(u32::try_from(int("posting_timeframe")?)?.to_le_bytes());
+                out.extend(u32::try_from(int("posting_timeout")?)?.to_le_bytes());
+                out.extend(u16::try_from(int("configuration_threshold")?)?.to_le_bytes());
+                out.extend(u16::try_from(int("transfer_threshold")?)?.to_le_bytes());
+            }
             OP_CHANNEL_INSCRIBE => {
                 out.extend(hexa::<32>(&p["channel_id"], "channel_id")?);
                 let ins = hex::decode(p["inscription"].as_str().context("inscription")?)?;
@@ -573,7 +614,7 @@ fn encode_ops(ops: &[Value], reverse_fr: bool) -> Result<Vec<u8>> {
                 inputs(p, &mut out)?;
                 outputs(p, &mut out)?;
             }
-            c => bail!("opcode {c:#04x}: not one this attestor encodes (it encodes 0x00, 0x11, 0x13 and 0x14)"),
+            c => bail!("opcode {c:#04x}: not one this attestor encodes (it encodes 0x00, 0x10, 0x11, 0x13 and 0x14)"),
         }
     }
     Ok(out)
@@ -1680,6 +1721,7 @@ pub fn is_bedrock_0_3_5(input: &CheckpointInputB<'_>) -> bool {
 
 /// The native run of the program `input` is for: rule (B) of the default build, or of the second build for an input
 /// in the 0.3.5-rc.1 layout; a refusal as the guest would print it (`Debug`).
+#[cfg(not(feature = "lez-0-4-0"))]
 pub fn run_b(input: &CheckpointInputB<'_>) -> std::result::Result<OutcomeB, String> {
     if is_bedrock_0_3_5(input) {
         bedrock_0_3_5::rule::run_checkpoint_b(input).map_err(|e| format!("{e:?}"))
@@ -1688,8 +1730,27 @@ pub fn run_b(input: &CheckpointInputB<'_>) -> std::result::Result<OutcomeB, Stri
     }
 }
 
+/// The native run of the program `input` is for, in the LEZ v0.4.0 build: rule (B) over v0.4.0 blocks
+/// (`checkpoint_core::lez_0_4_0::rule`), which reads transactions only in the 0.3.5-rc.1 layout that Logos Blockchain
+/// 0.4.0-rc.2 keeps; an input in another layout is refused before the rule runs. A refusal as the guest would print it.
+#[cfg(feature = "lez-0-4-0")]
+pub fn run_b(input: &CheckpointInputB<'_>) -> std::result::Result<OutcomeB, String> {
+    if !is_bedrock_0_3_5(input) {
+        return Err(NOT_0_3_5_LAYOUT.to_string());
+    }
+    checkpoint_core::lez_0_4_0::rule::run_checkpoint_b(input).map_err(|e| format!("{e:?}"))
+}
+
+/// The LEZ v0.4.0 build's refusal of an input whose transactions are not in the 0.3.5-rc.1 layout.
+#[cfg(feature = "lez-0-4-0")]
+pub const NOT_0_3_5_LAYOUT: &str =
+    "NotFramed: the LEZ v0.4.0 build reads Logos Blockchain 0.4.0-rc.2 inputs only (T's transaction must start with the \
+     configuration's bedrockGenesisId, the zone's fork digest)";
+
 /// A rotation's `ChannelConfigOp`, read in `input`'s layout.
 fn config_op<'a>(input: &CheckpointInputB<'a>, change: &ConfigChange<'a>) -> Result<ChannelConfigOp<'a>> {
+    #[cfg(feature = "lez-0-4-0")]
+    ensure!(is_bedrock_0_3_5(input), "rotation: {NOT_0_3_5_LAYOUT}");
     if is_bedrock_0_3_5(input) {
         Ok(bedrock_0_3_5::mantle::config_op(change, &input.config.bedrock_genesis_id)
             .map_err(|e| anyhow!("rotation: {e:?}"))?

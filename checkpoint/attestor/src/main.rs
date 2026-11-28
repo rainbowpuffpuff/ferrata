@@ -5,6 +5,8 @@
 //! keygen  --out KEY [--seed-label L]          a 32-byte attestation key (OS randomness; a label only
 //!                                              for reproducible devnet keys); prints its public key
 //! pubkey  --key KEY                            the public key of a 32-byte secret key file
+//! layout                                       the LEZ block layout this binary reads: v0.4.0-rc1 (the default
+//!                                              build: rc1, rc2 and rc3) or v0.4.0 (cargo feature lez-0-4-0)
 //! deployment --input IN --out DEP              the deployment (chain, vault, configId, channel) a
 //!                                              checkpoint_b input's configuration serves
 //! certify --channel-key KEY --att-pub HEX --deployment DEP --out CERT
@@ -394,6 +396,10 @@ fn main() -> Result<()> {
         "keygen" => cmd_keygen(&a),
         "pubkey" => {
             println!("{}", hex::encode(read_key(Path::new(a.get("key")?))?.verifying_key().to_bytes()));
+            Ok(())
+        }
+        "layout" => {
+            println!("{}", ferrata_attestor::LEZ_LAYOUT);
             Ok(())
         }
         "deployment" => cmd_deployment(&a),
