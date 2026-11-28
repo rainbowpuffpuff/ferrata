@@ -243,6 +243,11 @@ jobs:
           cargo test --locked -p checkpoint-core --features lez-0-4-0
           cargo test --locked -p ferrata-attestor --features lez-0-4-0
           cargo build --locked -p realblocks --bin realblocks-crown --features lez-0-4-0
+          # The v0.4.0 bridge round trip's rule (B) input (e2e/runs/zone-bridge-v040/): the crown block tool's v0.4.0
+          # build re-derives it byte for byte from the recorded node answers, its journal the proven one; the default
+          # build refuses those blocks.
+          cargo test --locked -p realblocks --features lez-0-4-0 --test zone_bridge_v040
+          cargo test --locked -p realblocks --test zone_bridge_v040
           cargo test --locked -p checkpoint-core --features bedrock-0-3-5
 
   # The LEZ suites (scripts/ci/lez-harness.sh): the attestation and bridge programs through LEZ v0.4.0-rc1's state
