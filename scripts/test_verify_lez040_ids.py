@@ -10,7 +10,8 @@ r0vm's cross-check, a v0.4.0 table in docs/image-ids.md that disagrees. Each mus
 a record naming a commit this clone lacks, with no sources.tsv, makes the check SKIP, never PASS. The copies are read
 with this clone's git objects. Where the clone lacks the commit a record names (GitHub's clone: the port's unpublished
 history is not in it), the check reads the record's sources.tsv instead; the tests then expect what it says from that
-list, and the one test that compares sources.tsv with git's tree at the commit is skipped, saying so.
+list, and the one that compares a sources.tsv with git's tree at its commit runs on checkpoint/'s record, whose commit
+is published, with a list made from git's tree there.
 """
 from __future__ import annotations
 
@@ -289,15 +290,25 @@ class ImageIdRecord(unittest.TestCase):
         self.assertStatus("FAIL", "differs from the build's source")
 
     def test_the_records_sources_differ_from_gits_tree_at_the_commit(self):
-        src = self.copy / self.rel / M.SOURCES
-        if not src.is_file():
-            self.skipTest(f"{self.rel} has no {M.SOURCES}")
+        rel = self.rel
         commit, have = self.record_commit()
         if not have:
-            self.skipTest(f"this clone lacks {commit[:12]}, the commit {self.rel} names (the port's unpublished "
-                          f"history): there is no git tree there to compare {M.SOURCES} with")
+            # This clone lacks the record's commit (the port's unpublished history, as on GitHub): the cross-check runs
+            # on checkpoint/'s record, whose commit is published, given a sources.tsv made from git's tree there.
+            rec = record("checkpoint")
+            rel, b = rec.relative_to(ROOT), json.loads((rec / "build.json").read_text())
+            ctx = Ctx(root=ROOT, git_dir=ROOT)
+            if not M._has_commit(ctx, b["ferrata_commit"]):
+                self.skipTest(f"this clone lacks {commit[:12]} and {b['ferrata_commit'][:12]}, the commits the records "
+                              f"name: there is no git tree to compare a {M.SOURCES} with")
+            tree = M._tree_at(ctx, b["ferrata_commit"], M._inputs(ROOT, b["crates"], b.get("workspace", "lez")))
+            (self.copy / rel / M.SOURCES).write_text("".join(f"{p}\t{h}\n" for p, h in sorted(tree.items())))
+            self.assertStatus("PASS")  # that list is git's tree at the commit: nothing to say
+        src = self.copy / rel / M.SOURCES
+        if not src.is_file():
+            self.skipTest(f"{rel} has no {M.SOURCES}")
         first = next(ln for ln in src.read_text().splitlines() if ln and not ln.startswith("#"))
-        self.edit(str(self.rel / M.SOURCES), first + "\n", "")
+        self.edit(str(rel / M.SOURCES), first + "\n", "")
         self.assertStatus("FAIL", f"{M.SOURCES} differs from git's tree at")
 
     def test_no_record_fails(self):
