@@ -12,8 +12,8 @@
 //!   `2af9b41887e069144ee56cd710f3ddca195473f8`, no `[patch]` override, and that Helios links
 //!   `bls12_381` (not `blst`).
 //! * `every_recorded_real_update_in_repo_agrees_with_helios_on_step_path`: replays **every**
-//!   recorded real mainnet and Sepolia update across all 19 `.ssz` directories in the repository
-//!   (all 13 bootstraps and 319 update files / 321 updates, Electra and Gloas, period and finality,
+//!   recorded real mainnet and Sepolia update in the 25 directories of the repository that hold `.ssz` files
+//!   (all 14 bootstraps and 322 update files / 324 updates, Electra and Gloas, period and finality,
 //!   including the Electra→Gloas fork upgrade) and asserts 100% of non-vector `.ssz` files
 //!   are covered (or explicitly listed with a reason in `NON_REPLAY_SSZ`).
 //! * `official_sync_vectors_agree_with_helios_on_step_path`: replays all 33 Helios-decodable
@@ -1112,21 +1112,14 @@ fn helios_pin_is_unmodified_0_12_0() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// 2. Every recorded real update in the repository (mainnet + Sepolia, all 19 .ssz directories)
+// 2. Every recorded real update in the repository (mainnet + Sepolia, the 25 directories holding .ssz files)
 // ---------------------------------------------------------------------------------------------
 
 /// Explicit exclusions for tracked `.ssz` files that are intentionally NOT replayable mainnet or
 /// Sepolia light-client fixtures (for example synthetic/corrupted fixtures or non-light-client SSZ
 /// files). Add `(repo_relative_path, reason)` entries here only when a file cannot be replayed in
 /// `every_recorded_real_update_in_repo_agrees_with_helios_on_step_path`.
-const NON_REPLAY_SSZ: &[(&str, &str)] = &[
-    ("e2e/runs/ci-sequencer-attest-v040/fresh/attest/finality_update.ssz", V040_REHEARSAL),
-    ("e2e/runs/ci-sequencer-attest-v040/fresh/checkpoint/bootstrap.ssz", V040_REHEARSAL),
-    ("e2e/runs/ci-sequencer-attest-v040/fresh/checkpoint/finality_update.ssz", V040_REHEARSAL),
-    ("e2e/runs/ci-sequencer-attest-v040/fresh/checkpoint/update_1425.ssz", V040_REHEARSAL),
-];
-const V040_REHEARSAL: &str =
-    "the LEZ v0.4.0 port's sequencer-attest rehearsal (28 Nov 2026): Sepolia data it fetched, after the differential's corpus and not yet replayed through Helios (scripts/verifylib/checks_lc.py POST_CORPUS)";
+const NON_REPLAY_SSZ: &[(&str, &str)] = &[];
 
 fn format_uncovered_ssz_message(uncovered: &[&String]) -> String {
     let list = uncovered.iter().map(|p| format!("  - {p}")).collect::<Vec<_>>().join("\n");
@@ -1619,6 +1612,29 @@ fn every_recorded_real_update_in_repo_agrees_with_helios_on_step_path() {
         }
     }
 
+    // 13. The LEZ v0.4.0 port's sequencer-attest rehearsal, 28 Nov 2026 (Sepolia p1425 Gloas bootstrap +
+    //     update_1425, which adopts the next committee without moving the finalized header, + 2 finality updates)
+    {
+        let dir = "e2e/runs/ci-sequencer-attest-v040/fresh";
+        let boot_rel = format!("{dir}/checkpoint/bootstrap.ssz");
+        t.record_bootstrap(&boot_rel);
+        let mut q = Quad::<MainnetConsensusSpec>::from_bootstrap(
+            "ci-sequencer-attest-v040",
+            s_spec.clone(),
+            s_gvr,
+            root("0x065d112a62a2b7d5249762cdbce437c2155425a8dc232c9b9b7c289af1ac5bb1"),
+            &read_repo(&boot_rel),
+            LcFork::Gloas,
+            2,
+        );
+        let u_rel = format!("{dir}/checkpoint/update_1425.ssz");
+        t.run_update(&mut q, &u_rel, "", &read_repo(&u_rel), UpdateKind::Period, LcFork::Gloas, false, true);
+        let f1_rel = format!("{dir}/checkpoint/finality_update.ssz");
+        t.run_update(&mut q, &f1_rel, "", &read_repo(&f1_rel), UpdateKind::Finality, LcFork::Gloas, false, true);
+        let f2_rel = format!("{dir}/attest/finality_update.ssz");
+        t.run_update(&mut q, &f2_rel, "", &read_repo(&f2_rel), UpdateKind::Finality, LcFork::Gloas, false, true);
+    }
+
     // Completeness check: EVERY non-vector .ssz file in the repository must be covered (or
     // explicitly excluded with a reason in `NON_REPLAY_SSZ`).
     let all_repo = collect_all_repo_ssz();
@@ -1648,7 +1664,7 @@ fn every_recorded_real_update_in_repo_agrees_with_helios_on_step_path() {
         t.covered_files.len(),
         all_repo.len(),
     );
-    assert!(total_updates >= 321, "expected at least 321 recorded updates, got {total_updates}");
+    assert!(total_updates >= 324, "expected at least 324 recorded updates, got {total_updates}");
 }
 
 // ---------------------------------------------------------------------------------------------
