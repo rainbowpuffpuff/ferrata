@@ -10,8 +10,8 @@ Outside the chains: the box downloaded the clients' release archives from GitHub
 held to its pinned sha256), the run ran on a Modal build box, and its three Groth16 steps ran on Modal with RISC Zero's
 prover image (`e2e/crown/wrap.py`).
 
-Inputs as R2's run [`../zone-bridge-v040/`](../zone-bridge-v040/README.md): LEZ v0.4.0 `a255b42c`, its bundle (sha256
-`34b8e31d…`, R2's: the four-key devnet's binaries with this tree's v0.4.0 programs, `ferrata_lez.bin` `66466e83…`,
+Inputs as the zone piece's run [`../zone-bridge-v040/`](../zone-bridge-v040/README.md): LEZ v0.4.0 `a255b42c`, its bundle (sha256
+`34b8e31d…`, the zone piece's: the four-key devnet's binaries with this tree's v0.4.0 programs, `ferrata_lez.bin` `66466e83…`,
 `ferrata_bridge.bin` `6c943d7f…`), the checkpoint guests `checkpoint_b_lez040` `0x04a6ba29…6e7f` (pinned by the vault)
 and `release_31` `0xf279af41…a6fd`. `ZB_DRIVER` is this tree's crown-driver (`--chain devnet`), built on the box with
 `lez-select.sh v0.4.0` at commit `9dbb26b8` (sha256 `9a003c38…`). The zone stage ran `zone-bridge.sh` as of that
@@ -47,7 +47,7 @@ the execution genesis with go-ethereum's system contracts, chain id 11155111 and
 | Each release's and the candidate's mined calldata called again from its sender (`cast call`, an `eth_call` against the vault's state after them: nothing signed, sent or mined) | devnet | each reverted: `NullifierAlreadyUsed`, `NullifierAlreadyUsed`, `ParentNotFinal` |
 | Stage verify: the checkpoint's input, journal and burns re-derived from the recorded node answers and attestations; every receipt verified | box | equal; the checkpoint's and both releases' succinct and Groth16 receipts verify ([`logs/verify.log`](logs/verify.log)) |
 
-The vault's gas is higher than in R2's anvil run (submitCandidate 375,245 there): reth executes Amsterdam's rules,
+The vault's gas is higher than in the zone piece's anvil run (submitCandidate 375,245 there): reth executes Amsterdam's rules,
 anvil did not.
 
 **What this shows:** on LEZ v0.4.0, with a zone of four sequencers, the bridge's whole round trip works with the
@@ -55,7 +55,7 @@ LEZ-side light client following the sync committee of a real consensus layer: th
 layer's bootstrap, its period update and the two finality updates that finalized the deposits' blocks (on the
 chain, across the Electra-to-Gloas layout change; the offline check decodes those LEZ transactions from session B's
 driver export and finds the recorded files in them byte for byte), and every deposit, claim, burn, the checkpoint and the releases are
-as in R2's run, the releases paid on the same network the deposits were made on, with W and the release delay in real
+as in the zone piece's run, the releases paid on the same network the deposits were made on, with W and the release delay in real
 time.
 
 **What stays a stand-in:** the validators are 64 local interop keys (public, deterministic), not Sepolia's, all in one
@@ -72,14 +72,16 @@ genesis; the LEZ zone's leader proofs are in dev mode (as every LEZ devnet here)
 against its node's answers; the hash tree roots and Merkle branches of the bootstrap, the period update and the
 finality updates; the sync committee's BLS signatures: the bootstrap's 512 keys valid and summing to its aggregate key,
 and the aggregate signature of the period update and of both captures' finality updates verified by FastAggregateVerify
-under the devnet's genesis validators root and fork versions, in pure Python (`scripts/verifylib/bls12381.py`, checked
-against the ethereum/bls12-381-tests vectors); each capture's block bound by keccak to its finality update and the
+under the devnet's genesis validators root and fork versions, in pure Python (`scripts/verifylib/bls12381.py`: the
+ethereum/bls12-381-tests v0.1.2 vectors pass, `OfficialVectors` in the test file, which runs where
+`vectors/bls12-381-tests-v0.1.2` is present and is skipped in CI's verify job; and it verifies Sepolia's own sync
+committee, 474 of 512 signers, in `deploy/testnet/results/v040-live-roundtrip-dryrun/`); each capture's block bound by keccak to its finality update and the
 vault's account and slot proofs to that header's state root; the LEZ instance's id recomputed over the devnet's
 configuration; the LEZ transactions that applied these files, decoded from session B's driver export
-(`lez/session-b/driver-export.tar.zst`: the zone's blocks 60 to 214 rehashed, each naming its parent's, their hashes
-`checkpoint/blocks.tsv`'s to the proven tip): the Init carries the configuration, the checkpoint and bootstrap.ssz's
+(`lez/session-b/driver-export.tar.zst`: the zone's blocks 60 to 214 rehashed, each naming its parent's, up to the
+proven tip, the checkpoint journal's words 13 and 14; `checkpoint/blocks.tsv`'s rows name the same hashes): the Init carries the configuration, the checkpoint and bootstrap.ssz's
 compact form, the three Opens the compact forms of update_0.ssz and both captures' finality updates, the four adoption
-parts the committees' keys, all byte for byte; then R2's round-trip checks over this record: attestations, burns, the
+parts the committees' keys, all byte for byte; then the zone piece's round-trip checks over this record: attestations, burns, the
 three Groth16 seals under RISC Zero 3.1.0, the vault's records, the journal's words; about 13 s). The same files through Helios 0.12.0 and the
 program's step path: `cd crates/ferrata-spectests && cargo test --release --locked --test helios_step_oracle
 devnet_real_cl` (0 disagreements; CI's test job runs it with the workspace's tests).

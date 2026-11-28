@@ -27,6 +27,7 @@ import subprocess
 import tarfile
 
 from . import bls12381, checks_f7, checks_zone_v040, lez040
+from .checks_zone import _uint, _words
 from .core import check, fail_if
 from .lez import Reader
 
@@ -260,6 +261,8 @@ def committee_points(committee: bytes) -> list:
         k = committee[i * PK:(i + 1) * PK]
         if k not in cache:
             cache[k] = bls12381.g1_decompress(k)
+            if cache[k] is None:  # KeyValidate: not the point at infinity
+                raise ValueError(f"key {i} is the point at infinity")
         pts.append(cache[k])
     total = None
     for pt in pts:
@@ -383,9 +386,10 @@ def export_blocks(ctx, run: str) -> list[dict]:
 def lez_applied(ctx, run: str, exp, config: bytes, cp: bytes, boot_raw: bytes, updates: list, parts: int) -> list[str]:
     """The attestation program's transactions on the zone carry the recorded files byte for byte: the Init the
     configuration, the checkpoint and the compact bootstrap.ssz; each Open the compact form of its update's SSZ (in
-    the order the updates were signed: update_<p>, then the captures); the adoption parts the committees' keys. Each
-    block from the Init to the checkpoint's tip recomputes its hash and names its parent's, and their hashes are
-    blocks.tsv's (whose tip row is the proven journal's word 14, checks_zone_v040) and session A's tip's."""
+    the order the updates were signed: update_<p>, then the captures); the adoption parts the committees' keys, each
+    part once and in order. Each block from the Init to the proven tip (the checkpoint journal's words 13 and 14, the
+    journal its Groth16 seal proves: checks_zone_v040) recomputes its hash and names its parent's, so the export's
+    blocks are the proven chain's; blocks.tsv's rows (one per block) and session A's tip name the same hashes."""
     read = lambda rel: ctx.path(rel).read_bytes()
     blocks = export_blocks(ctx, run)
     ids = [b["header"]["block_id"] for b in blocks]
@@ -398,16 +402,28 @@ def lez_applied(ctx, run: str, exp, config: bytes, cp: bytes, boot_raw: bytes, u
     if not exp(txs, "LEZ: no transaction to the attestation program in the driver export"):
         return []
     first = txs[0][0]["header"]["block_id"]
-    for b in blocks[first - 1:]:
+    # the proven tip: the checkpoint journal's words 13 (id) and 14 (hash)
+    burns = json.loads(read(f"{run}/checkpoint/burns.json"))
+    meta = json.loads(read(f"{run}/checkpoint/zone-{burns['parent_tip']}-{burns['tip']}.json"))
+    words = _words(checks_zone_v040._bytes(meta["journal"]), 17)
+    if not exp(words, "LEZ: the checkpoint's journal is not 17 words"):
+        return []
+    tip, tip_hash = _uint(words[13]), words[14]
+    if not exp(first <= tip <= len(blocks), f"LEZ: the driver export does not hold the proven tip {tip} at or above "
+               f"the Init's block {first} (it ends at block {len(blocks)})"):
+        return []
+    exp(blocks[tip - 1]["header"]["hash"] == tip_hash, f"LEZ: the export's block {tip} is not the proven tip (journal word 14)")
+    for b in blocks[first - 1:tip]:
         n = b["header"]["block_id"]
         exp(b["hash_ok"], f"LEZ: block {n}'s hash does not recompute from its bytes")
         exp(n == first or b["header"]["prev_block_hash"] == blocks[n - 2]["header"]["hash"],
             f"LEZ: block {n} does not name block {n - 1}'s hash as its parent")
+    exp(all(b["header"]["block_id"] <= tip for b, _, _ in txs), f"LEZ: an attestation-program transaction above the proven tip {tip}")
     rows = [ln.split("\t") for ln in read(f"{run}/checkpoint/blocks.tsv").decode().splitlines()[1:]]
-    named = {int(r[0]): r[1] for r in rows if len(r) > 1}
-    exp(len(blocks) in named, f"LEZ: the export's last block {len(blocks)} is not in checkpoint/blocks.tsv")
-    for n, h in named.items():
-        if n <= len(blocks):
+    nums = [int(r[0]) for r in rows if len(r) > 1]
+    exp(len(nums) == len(set(nums)), "LEZ: checkpoint/blocks.tsv names a block more than once")
+    for n, h in ((int(r[0]), r[1]) for r in rows if len(r) > 1):
+        if n <= tip:
             exp(blocks[n - 1]["header"]["hash"].hex() == h, f"LEZ: block {n}'s hash is not checkpoint/blocks.tsv's")
     tip_a = int(a["tip"]["id"])
     exp(0 < tip_a <= len(blocks) and "0x" + blocks[tip_a - 1]["header"]["hash"].hex() == a["tip"]["hash"],
@@ -423,7 +439,7 @@ def lez_applied(ctx, run: str, exp, config: bytes, cp: bytes, boot_raw: bytes, u
         return []
     committees, at = [bootstrap(boot_raw)["committee"]], []
     opens = iter(updates)
-    current = None
+    current, part = None, 0
     for b, i, t in txs:
         n, msg = b["header"]["block_id"], t["root"]["message"]
         exp(lez040.outcome(b, i) == "applied", f"LEZ: block {n}'s {ATTEST[msg[0]]} was not applied")
@@ -433,6 +449,7 @@ def lez_applied(ctx, run: str, exp, config: bytes, cp: bytes, boot_raw: bytes, u
             exp(msg[203:235] == cp, f"LEZ: the Init (block {n}) does not carry the checkpoint")
             exp(msg[239:] == compact_bootstrap(boot_raw), f"LEZ: the Init (block {n}) does not carry bootstrap.ssz byte for byte")
             at.append(f"Init {n}")
+            part = 0
         elif msg[0] == 1:
             current = next(opens)
             L = u32(msg, 1) if len(msg) >= 5 else -1
@@ -442,14 +459,16 @@ def lez_applied(ctx, run: str, exp, config: bytes, cp: bytes, boot_raw: bytes, u
             if update(current[1])["kind"] == "period":
                 committees.append(update(current[1])["next"])
             at.append(f"Open {n} ({current[0]})")
+            part = 0
         elif msg[0] == 3:
-            exp(adoption_ok(msg, committees[-1], parts), f"LEZ: the adoption part at block {n} is not "
-                f"{'the bootstrap' if current is None else current[0]}'s committee's keys")
+            exp(msg[1:2] == bytes([part]) and adoption_ok(msg, committees[-1], parts), f"LEZ: the adoption part at block "
+                f"{n} is not part {part} of {'the bootstrap' if current is None else current[0]}'s committee's keys")
+            part += 1
         else:
             exp(len(msg) == 1, f"LEZ: block {n}'s {ATTEST[msg[0]]} carries data")
-    return [f"LEZ: the zone's blocks {first}..{len(blocks)} (session B's driver export) recompute their hashes and each "
-            f"names its parent's; they are checkpoint/blocks.tsv's to the tip {len(blocks)} (the proven journal's word 14) "
-            f"and session A's tip {tip_a}; the attestation program's {len(txs)} transactions there, all applied, carry "
+    return [f"LEZ: the zone's blocks {first}..{tip} (session B's driver export) recompute their hashes and each names its "
+            f"parent's, up to the proven tip {tip} (the checkpoint journal's words 13 and 14); checkpoint/blocks.tsv's rows "
+            f"and session A's tip {tip_a} name the same hashes; the attestation program's {len(txs)} transactions there, all applied, carry "
             f"these files byte for byte: {', '.join(at)}: the configuration, the checkpoint and the compact bootstrap; "
             "the compact updates; the adoption parts the bootstrap's and the period update's next committee's keys "
             "(x and the sign of y each)"]
@@ -556,6 +575,7 @@ def devnet_lc(ctx, run: str, captures=("capture-1", "capture-2"), adoption_parts
                                        GINDEX["finalized_root"][upd["layout"]], upd["attested"]["state_root"]),
             f"update_{period}: not a finality update whose finality branch verifies")
         exp(fin_slot <= upd["attested"]["slot"], f"update_{period}: finalized after its attested slot")
+        exp(upd["attested"]["slot"] < upd["signature_slot"], f"update_{period}: signed at or before its attested slot")
         signed.append((f"update_{period}", upd))
         lines.append(f"update_{period}: {upd['layout']}, attested slot {upd['attested']['slot']}, signed at {upd['signature_slot']} "
                      f"by {signers(upd)}/512; it finalizes slot {fin_slot}"
@@ -719,7 +739,10 @@ def replays(ctx, run: str) -> list[str]:
 def zone_v040_realcl(ctx):
     lines = devnet_lc(ctx, RUN)
     # the whole round trip: without the vault leg's records roundtrip() fails (it reads vault-checks.json)
-    lines += checks_zone_v040.roundtrip(ctx, RUN, checks_zone_v040.IMAGE_B, checks_zone_v040.RELEASE_ID,
-                                        require_release="3.1.0")
+    # (roundtrip's ancestry limit does not hold here: lez_applied rebuilt the chain from the Init to the proven tip)
+    lines += [x.replace("but LEZ ancestry/descendance is not independently rebuilt from zone blocks",
+                        "and LEZ ancestry is rebuilt above from session B's driver export (the Init's block to the proven tip)")
+              for x in checks_zone_v040.roundtrip(ctx, RUN, checks_zone_v040.IMAGE_B, checks_zone_v040.RELEASE_ID,
+                                                  require_release="3.1.0")]
     lines += replays(ctx, RUN)
     return lines

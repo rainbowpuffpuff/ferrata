@@ -74,6 +74,19 @@ class Probe(unittest.TestCase):
         other_root = dict(self.chain, genesis_validators_root="0x" + "11" * 32)
         self.assertFalse(m.sync_signature_ok(m.update(self.fus[1]), keys, other_root))
 
+    def test_the_point_at_infinity_is_not_a_key(self):
+        # KeyValidate (the second reviewer's Low): a committee key 0xc0 00.. (infinity) is refused, and no key list
+        # holding it verifies
+        c = bytearray(m.bootstrap(self.boot)["committee"])
+        c[0:m.PK] = bytes([0xC0]) + bytes(m.PK - 1)
+        with self.assertRaises(ValueError):
+            m.committee_points(bytes(c))
+        keys = m.committee_points(m.bootstrap(self.boot)["committee"])
+        u = m.update(self.fus[1])
+        root = m.sync_signing_root(u["attested"]["beacon"], self.chain, u["signature_slot"])
+        self.assertTrue(m.bls12381.fast_aggregate_verify(keys, root, u["signature"]))
+        self.assertFalse(m.bls12381.fast_aggregate_verify(keys + [None], root, u["signature"]))
+
     def test_ws_period_and_borsh(self):
         self.assertEqual(m.ws_period(64 * 32 * 10**9), 256)  # MIN_VALIDATOR_WITHDRAWABILITY_DELAY: the churn term is 0
         self.assertEqual(m.ws_period(33_554_432 * 10**9), 256 + 10 * 33_554_432 * 10**9 // (512 * 10**9 * 200))
@@ -190,7 +203,7 @@ class Record(unittest.TestCase):
         self.fails()
 
     def test_finality_update_signature_byte(self):
-        # refused because fixture.json pins the update's sha256: this check does not verify BLS signatures
+        # refused because fixture.json pins the update's sha256 (before its BLS signature is verified)
         self.edit_bytes("lez/inputs/capture-1/finality_update.ssz", 2 * m.GLOAS_HEADER + 288 + 64 + 10)
         self.fails("records another finality update")
 
@@ -261,6 +274,36 @@ class Record(unittest.TestCase):
         at = raw.index(header)  # the bootstrap's light-client header, inside the Init's compact bootstrap
         self.repack(flip(raw, at + 100))
         self.fails("LEZ: block 60's hash does not recompute from its bytes")
+
+    def blocks_borsh(self, keep: int) -> bytes:
+        """the export's first `keep` blocks (borsh Vec<Block>)."""
+        from verifylib import lez040
+        from verifylib.lez import Reader
+        raw = self.export()
+        r = Reader(raw)
+        r.u32()
+        ends = []
+        for _ in range(keep):
+            r.take(80)
+            r.vec(lez040.read_transaction)
+            r.vec(lez040._receipt)
+            r.u8()
+            ends.append(r.pos)
+        return keep.to_bytes(4, "little") + raw[4:ends[-1]]
+
+    def test_a_truncated_export_is_refused(self):
+        # the second reviewer's High: an export cut after the last light-client transaction (block 152), its blocks
+        # and blocks.tsv's rows below it unchanged, is not the proven chain to the tip 214
+        self.repack(self.blocks_borsh(152))
+        self.fails("LEZ: the driver export does not hold the proven tip 214")
+
+    def test_a_repeated_blocks_tsv_row_is_refused(self):
+        # the same review: a second row for the tip (the first row is the one the journal's check reads)
+        p = self.tmp / m.RUN / "checkpoint/blocks.tsv"
+        rows = p.read_text().splitlines()
+        tip = next(r for r in rows if r.startswith("214\t"))
+        p.write_text("\n".join(rows + [tip]) + "\n")
+        self.fails("LEZ: checkpoint/blocks.tsv names a block more than once")
 
     def test_period_update_forged_signature_with_its_source_hash_is_refused(self):
         # review M1: update_0.ssz's aggregate signature changed and SOURCE.json's recorded hash refreshed
