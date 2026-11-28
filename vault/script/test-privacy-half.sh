@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # script/privacy-half.sh and the privacy suite's Ethereum half refuse to pass without the LEZ half's data: no
-# FERRATA_PRIVACY_DIR, a directory without scenario.json, and a scenario forge cannot read each stop with their own
+# FERRATA_PRIVACY_DIR, a directory outside target/privacy (where forge may not read), a directory without scenario.json,
+# a scenario forge cannot read, and a forge that exits 0 without writing over a stale eth.jsonl each stop with their own
 # reason; PrivacySuiteTest skips only when no directory is named (a checkout where the LEZ half never ran), and fails
 # when the named directory holds no scenario (before 28 November 2026 it skipped there too, so a LEZ half that wrote
 # nothing passed as a skipped Ethereum half). The suite's passing run needs the LEZ half's scenario (about 4 MB, not
@@ -11,19 +12,19 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 export PATH="$HOME/.foundry/bin:$PATH" FOUNDRY_DISABLE_NIGHTLY_WARNING=1
 half="$root/vault/script/privacy-half.sh"
-# Scratch under target/ (ignored by git). forge reads only under ../target/privacy (vault/foundry.toml's
-# fs_permissions), so the forge cases use a directory of their own inside it, removed at the end with target/privacy
-# itself if this test created it.
+# Scratch under target/ (ignored by git), every directory made here by mktemp, so the cleanup removes only what this
+# run created. forge reads only under ../target/privacy (vault/foundry.toml's fs_permissions): the forge cases live in
+# a directory of their own inside it, and target/privacy itself is removed at the end if this run created it.
 created_parent=0
 [ -d "$root/target/privacy" ] || { mkdir -p "$root/target/privacy"; created_parent=1; }
-case_dir="$root/target/privacy/selftest-$$"
-empty_dir="$root/target/privacy-half-selftest-$$"
+case_dir="$(mktemp -d "$root/target/privacy/selftest.XXXXXX")"
+outside_dir="$(mktemp -d "$root/target/privacy-half-selftest.XXXXXX")"
+fake_bin="$(mktemp -d "$root/target/privacy-half-forge.XXXXXX")"
 cleanup() {
-  rm -rf "$case_dir" "$empty_dir"
+  rm -rf "$case_dir" "$outside_dir" "$fake_bin"
   [ "$created_parent" = 1 ] && rmdir "$root/target/privacy" 2> /dev/null || true
 }
 trap cleanup EXIT
-mkdir -p "$case_dir" "$empty_dir"
 
 expect() { # NAME CODE SUBSTRING COMMAND...: the command exits CODE and prints SUBSTRING
   local name="$1" code="$2" want="$3" out got
@@ -38,7 +39,12 @@ expect() { # NAME CODE SUBSTRING COMMAND...: the command exits CODE and prints S
 }
 
 expect "no directory named" 2 "FERRATA_PRIVACY_DIR is not set" env -u FERRATA_PRIVACY_DIR bash "$half"
-expect "a directory without scenario.json" 2 "no $empty_dir/scenario.json" env FERRATA_PRIVACY_DIR="$empty_dir" bash "$half"
+expect "a directory that does not exist" 2 "is not a directory" env FERRATA_PRIVACY_DIR="$case_dir/absent" bash "$half"
+printf '{}\n' > "$outside_dir/scenario.json"
+expect "a directory outside target/privacy" 2 "outside $root/target/privacy" \
+  env FERRATA_PRIVACY_DIR="$outside_dir" bash "$half"
+expect "a directory without scenario.json" 2 "no $(cd "$case_dir" && pwd -P)/scenario.json" \
+  env FERRATA_PRIVACY_DIR="$case_dir" bash "$half"
 cd "$root/vault"
 expect "the suite with no directory named: skipped" 0 "1 skipped" \
   env -u FERRATA_PRIVACY_DIR forge test --match-contract PrivacySuiteTest
@@ -47,6 +53,14 @@ expect "the suite with a named directory without its scenario: fails" 1 "FERRATA
 printf '{}\n' > "$case_dir/scenario.json"
 expect "a scenario forge cannot read: fails after the libraries' check" 1 "PrivacySuiteTest failed" \
   env FERRATA_PRIVACY_DIR="$case_dir" bash "$half"
-[ ! -e "$case_dir/eth.jsonl" ] || [ ! -s "$case_dir/eth.jsonl" ] ||
-  { echo "test-privacy-half: a failed run left transactions in eth.jsonl"; exit 1; }
-echo "TEST PRIVACY-HALF OK: no directory, no scenario and an unreadable scenario each refused; the suite skips only when no directory is named"
+[ ! -s "$case_dir/eth.jsonl" ] || { echo "test-privacy-half: a failed run left transactions in eth.jsonl"; exit 1; }
+# A forge that exits 0 and writes nothing, over an eth.jsonl an earlier run left: the old output is removed first, so
+# the run is refused for writing none (a relative DIR, taken from where the script runs, also reaches it).
+printf '#!/bin/sh\nexit 0\n' > "$fake_bin/forge" && chmod 755 "$fake_bin/forge"
+printf 'a stale transaction\n' > "$case_dir/eth.jsonl"
+cd "$root"
+expect "a forge that writes nothing, over a stale eth.jsonl" 1 "the suite wrote no" \
+  env FERRATA_PRIVACY_DIR="target/privacy/$(basename "$case_dir")" FORGE="$fake_bin/forge" bash "$half"
+[ ! -e "$case_dir/eth.jsonl" ] || { echo "test-privacy-half: the stale eth.jsonl was kept"; exit 1; }
+echo "TEST PRIVACY-HALF OK: no directory, a missing one, one outside target/privacy, no scenario, an unreadable scenario" \
+  "and a forge writing nothing over stale output each refused; the suite skips only when no directory is named"

@@ -1,0 +1,13 @@
+{
+  "_source": "fork-rehearsal-31.sh: e2e/runs/zone-bridge-v040/params.json with the RISC Zero 3.1 programs",
+  "checkpointImageIdA": "0xfb78cb9317aa041ca732dc5c5c56073d80539bcac1f193cd0bfe05cfd3bc8b53",
+  "checkpointImageIdB": "0x04a6ba29daefeb1472969677699cbfa6fb8cf937ea34e4632bdd293e75b36e7f",
+  "releaseImageId": "0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd",
+  "lezConfigId": "0xbaa5af860825ad539fcf627dba90f1872bfa8f6d3e651dac81bfc067ccbd7b54",
+  "genesisState": "0x7bf7084fe497239a5f3ea0d8b3c3778b56de8aec94706cd6dddd5fb0bb313c6e",
+  "nMin": 4,
+  "tMin": 3,
+  "postingTimeframe": 0,
+  "ethLezDefinition": "0x0000000000000000000000000000000000000000000000000000000000000000",
+  "tokenLezDefinition": "0x0000000000000000000000000000000000000000000000000000000000000000"
+}

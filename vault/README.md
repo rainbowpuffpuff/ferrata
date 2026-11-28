@@ -69,7 +69,9 @@ of four ([`../e2e/runs/zone-bridge-v040/`](../e2e/runs/zone-bridge-v040/README.m
 attestations, n = 4, t = 3): the checkpoint final after the hour, both burns (a public and a private one) released once
 each with their real `release_31` seals, a redirected, repriced or replayed release refused, a vault pinning rc3's
 program refusing it, and the run's and the template's programs the proven ones; its gas is the rc3 four-key zone's
-(GAS.md).
+(GAS.md). The same run on a Sepolia fork, the vault deployed by `script/deploy.sh` as the owner deploys it with the
+v0.4.0 parameters: checkpoint final, both releases paid, the freeze and watcher controls holding against a stood-in
+forgery ([`results/fork-rehearsal-v040/`](results/fork-rehearsal-v040/README.md)).
 
 ## Running it
 
@@ -115,9 +117,9 @@ The vault takes the vendored one-function `IRiscZeroVerifier`, whose selector is
 runtime is 24,567 bytes, 9 below the EIP-170 limit (`forge build --sizes`, solc 0.8.26, 200 optimizer runs; 24,423 at
 the tree before ADR 0048's accrual, 24,554 with it, and 24,617 with the internal review's S-1 re-check before that check
 and the one before a deposit became one function), with the library (14,666 bytes) holding the cold admin code; further features need more of it moved to the library. `forge build
---sizes` prints these and exits 1 with "some contracts exceed the runtime size limit": the one over it is
-`VaultHandler` (39,720 bytes), the invariant campaign's test-only handler, which is never deployed (forge does not
-apply EIP-170 to tests).
+--sizes` prints these and exits 1 with "some contracts exceed the runtime size limit": the ones over it are the
+invariant campaigns' test-only handlers `VaultHandler` (39,720 bytes) and `EntitlementHandler` (27,450 bytes), which
+are never deployed (forge does not apply EIP-170 to tests).
 
 ## How it works
 
