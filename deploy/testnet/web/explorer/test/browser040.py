@@ -241,6 +241,17 @@ def main():
                              "What LEZ v0.4.0 does here")
                 page.screenshot(path=str(out / "features.png"), full_page=True)
 
+                # The registry lists the network's own built-in programs: v0.4.0's system accounts, no removed program.
+                page.goto(base + "registry/")
+                page.wait_for_function(
+                    "() => [...document.querySelectorAll('h2')].some(h => h.textContent === 'Built into LEZ') && "
+                    "document.body.innerText.includes('system upgrader')", timeout=20000)
+                builtins = page.evaluate(
+                    "(() => { const h = [...document.querySelectorAll('h2')].find(x => x.textContent === 'Built into LEZ');"
+                    " return [...h.parentElement.querySelectorAll('table tbody tr td:first-child')].map(td => td.innerText); })()")
+                record.check("registry: LEZ v0.4.0's built-in programs, none of the cross-zone programs v0.4.0 removed",
+                             builtins == ["native token", "program loader", "system upgrader", "clock", "fee", "bridge",
+                                          "sequencer stake", "signature"], ", ".join(builtins))
                 record.check("no script errors, failed local requests, or off-loopback requests",
                              not errors and not outside, (errors + outside)[:8])
                 browser.close()

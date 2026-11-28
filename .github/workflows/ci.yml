@@ -489,7 +489,7 @@ jobs:
       - name: The web wallet's network choice (rc3 as today, v0.4.0 with lez040.js, read-only when unknown), stubbed RPC
         run: node --test deploy/testnet/web/wallet/test/net.test.mjs
       - name: The explorer's LEZ v0.4.0 decoder and version choice on the same vectors (rc3's lez.js unchanged)
-        run: node --test deploy/testnet/web/explorer/test/decode040.test.mjs
+        run: node --test deploy/testnet/web/explorer/test/decode040.test.mjs deploy/testnet/web/explorer/test/v040_programs.test.mjs
       - name: The IDLs are what idl/tools/msg_idl.py writes
         run: python3 -I idl/tools/msg_idl.py --check
       - name: Free disk space

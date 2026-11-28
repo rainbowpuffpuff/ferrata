@@ -6,7 +6,7 @@ import { features, featuresTable } from "./features.js";
 import { NameService, normalizeName, wellFormedName, nameStatus, mailboxSummary } from "./names.js";
 import { hex, b58, fmtInt, fmtTime, fmtAge, fmtBytes, shortHex, parseAccountId, fromHex, fmtNative } from "./util.js";
 import { rootOf, builtinProgramId, isZero, NATIVE_TOKEN_PROGRAM_ID, PROGRAM_LOADER_ID } from "./lez.js";
-import { signerAccounts, BUILTINS, systemProgramId } from "./lez040.js";
+import { signerAccounts, BUILTINS, systemProgramId, wantsDeadLetters } from "./lez040.js";
 import { outcome, receiptAt } from "./outcome.js";
 import { Programs } from "./programs.js";
 import { FORKS, beaconClock, attestationPda, CHAIN_NAMES } from "./ferrata.js";
@@ -260,6 +260,12 @@ function usePanel() {
       el("li", {}, el("a", { href: "#/messages" }, "Messages"), " · ", el("a", { href: "#/features" }, "LEZ features here"), " · ", el("a", { href: href("status/") }, "Ethereum light client"))));
 }
 
+/** The network's cross-zone dead letters, or null; not asked of a LEZ v0.4.0 network, which removed them (LEZ #1147). */
+function deadLetters() {
+  return rpc.lezVersion().catch(() => null)
+    .then((version) => (wantsDeadLetters(version) ? rpc.call("getCrossZoneDeadLetters") : null)).catch(() => null);
+}
+
 async function home(view, stale) {
   setTitle("Explorer");
   view.replaceChildren(loading());
@@ -269,7 +275,7 @@ async function home(view, stale) {
     chainIdentity(),
     rpc.feeState().catch(() => null),
     rpc.programIds().catch(() => null),
-    rpc.call("getCrossZoneDeadLetters").catch(() => null),
+    deadLetters(),
     getJsonMaybe(config.status_api || "status/status.json").then((r) => (r.ok ? r.body : null)),
     getJsonMaybe(config.status_history || "status/history.json").then((r) => (r.ok && Array.isArray(r.body) ? r.body : null)),
   ]);
@@ -481,7 +487,7 @@ async function featuresPage(view, stale) {
     rpc.blockRange(Math.max(1, head - FEED_BLOCKS + 1), head),
     rpc.feeState().catch(() => null),
     rpc.programIds().catch(() => null),
-    rpc.call("getCrossZoneDeadLetters").catch(() => null),
+    deadLetters(),
     getJsonMaybe(config.status_api || "status/status.json").then((r) => (r.ok ? r.body : null)),
   ]);
   if (stale()) return;
