@@ -12,8 +12,8 @@
 //!   `2af9b41887e069144ee56cd710f3ddca195473f8`, no `[patch]` override, and that Helios links
 //!   `bls12_381` (not `blst`).
 //! * `every_recorded_real_update_in_repo_agrees_with_helios_on_step_path`: replays **every**
-//!   recorded real mainnet and Sepolia update in the 25 directories of the repository that hold `.ssz` files
-//!   (all 14 bootstraps and 322 update files / 324 updates, Electra and Gloas, period and finality,
+//!   recorded real mainnet and Sepolia update in the 26 directories of the repository that hold `.ssz` files
+//!   (all 15 bootstraps and 327 update files / 329 updates, Electra and Gloas, period and finality,
 //!   including the Electra→Gloas fork upgrade) and asserts 100% of non-vector `.ssz` files
 //!   are covered (or explicitly listed with a reason in `NON_REPLAY_SSZ`, or under `DEVNET_DIRS`).
 //! * `devnet_real_cl_records_agree_with_helios_on_step_path`: replays the light-client data of a
@@ -1166,7 +1166,7 @@ fn helios_pin_is_unmodified_0_12_0() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// 2. Every recorded real update in the repository (mainnet + Sepolia, the 25 directories holding .ssz files; a local
+// 2. Every recorded real update in the repository (mainnet + Sepolia, the 26 directories holding .ssz files; a local
 //    devnet's records, under DEVNET_DIRS, are the devnet test's below)
 // ---------------------------------------------------------------------------------------------
 
@@ -1828,6 +1828,27 @@ fn every_recorded_real_update_in_repo_agrees_with_helios_on_step_path() {
         t.run_update(&mut q, &f2_rel, "", &read_repo(&f2_rel), UpdateKind::Finality, LcFork::Gloas, false, true);
     }
 
+    // 14. Mainnet periods 1918-1922 (Fulu), fetched 28 Nov 2026 for the live driver's dev-mode run on LEZ v0.4.0
+    //     (lez/results/v0.4.0/r1-live-dev/fixtures-mainnet-p1918; the same shape as block 1's p1899 set)
+    {
+        let dir = "lez/results/v0.4.0/r1-live-dev/fixtures-mainnet-p1918";
+        let boot_rel = format!("{dir}/bootstrap.ssz");
+        t.record_bootstrap(&boot_rel);
+        let mut q = Quad::<MainnetConsensusSpec>::from_bootstrap(
+            "mainnet-p1918",
+            m_spec.clone(),
+            m_gvr,
+            root("0x66ba09b9b289f6b22f626cf27cbd12ad110b05af6e80ab6f333aba62c7675bab"),
+            &read_repo(&boot_rel),
+            LcFork::Electra,
+            2,
+        );
+        for i in 0..5 {
+            let rel = format!("{dir}/update_{i}.ssz");
+            t.run_update(&mut q, &rel, "", &read_repo(&rel), UpdateKind::Period, LcFork::Electra, true, true);
+        }
+    }
+
     // Completeness check: EVERY non-vector .ssz file in the repository must be covered (or
     // explicitly excluded with a reason in `NON_REPLAY_SSZ`).
     let all_repo = collect_all_repo_ssz();
@@ -1860,7 +1881,7 @@ fn every_recorded_real_update_in_repo_agrees_with_helios_on_step_path() {
         t.covered_files.len(),
         all_repo.len(),
     );
-    assert!(total_updates >= 324, "expected at least 324 recorded updates, got {total_updates}");
+    assert!(total_updates >= 329, "expected at least 329 recorded updates, got {total_updates}");
 }
 
 /// The repository's directories of a LOCAL devnet's light-client data (R7, `e2e/realcl`): replayed by
