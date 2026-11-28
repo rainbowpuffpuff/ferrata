@@ -313,6 +313,39 @@ signatures, the rule (B) checkpoint, both releases paid by the vault). Beside th
 clients' v0.4.0 runs (`cli/results/v040-*`), the harness on v0.4.0 (`docs/port-v0.4.0/harness-a7a45cb6/`), and the
 wallet's and explorer's replays. None of it is a deployment rehearsal.
 
+**After §3.9: the Logos bridge module's v0.4.0 deployment entry.** The bridge module's network session
+(`modules/ferrata_bridge_module/rust-lib/calls/src/net.rs`, `KNOWN`) serves only the deployments compiled into it and,
+in a LEZ v0.4.0 build (feature `lez-040`), refuses at open any sequencer that does not answer `getSequencerStatus` as
+v0.4.0 does; today's only entry is the rc3 network's. Once the new network's `/wallet/config.json` is final, give the
+v0.4.0 build its own entry, and keep the rc3 entry for rc builds:
+
+```rust
+#[cfg(not(feature = "lez-040"))]
+pub(crate) const KNOWN: &[Deployment] = &[/* the rc3 entry, unchanged */];
+#[cfg(feature = "lez-040")]
+pub(crate) const KNOWN: &[Deployment] = &[Deployment {
+    name: "Ferrata's LEZ v0.4.0 test network (vault on Sepolia, RISC Zero 3.1)",
+    bridge_program: "<bridge.program: the bridge program's account, base58>",
+    // ferrata_bridge_040 (docs/image-ids.md): ferrata_wallet::deployed::F13_IMAGE_ID under lez-040, F13's claim layout
+    // (no fee-schedule range); check it equals programs.json's bridge entry and the loader header on the network.
+    bridge_image_id: "7e39359d8d447d6e98696a4a64266c0d12aaa2a2bdcfd0a3704545fbbfbc26e0",
+    config_id: "<bridge.configId: 64 hex, no 0x>",
+    evm_chain_id: 11_155_111,
+    vault: "<bridge.vault: 40 hex, lower case, no 0x>",
+    from_block: <bridge.fromBlock: the vault's deployment block>,
+}];
+```
+
+Every value is read from the network's own `https://$HOST/wallet/config.json` (`.bridge.program`, `.configId`,
+`.vault`, `.evmChainId`, `.fromBlock`), which is what the module compares field by field at open, and the image id from
+`programs.json` and the program's loader header (`ferrata lez-read programs` or the explorer's registry page). The
+module's tests built with `lez-040` use `KNOWN[0]`: with this entry their claim fixtures move from B1's layout (a range)
+to F13's (none): `tests/network_session.rs`'s fixture and `net.rs`'s `b1_claim_*` tests take the F13 path under
+`lez-040`. Then: `modules/scripts/v040-calls.sh SRC ferrata_bridge_module` (the module's tests on v0.4.0, all passing),
+a new module package built with `lez-040`, and one session against the network before announcing it: open (its checks
+list "LEZ: the network's sequencer runs LEZ v0.4.0"), the faucet for account /0 (its 66-hex initial key), a claim of a
+test deposit and a burn, each applied.
+
 ## 4. What changes for users
 
 - Generate wallets and accounts again with the v0.4.0 web wallet and v0.4.0 `ferrata`/LEZ wallet builds. Set a wallet-storage password. Do not import rc3 public keys or reuse rc3 account ids; old-key import derives a different, empty account.
