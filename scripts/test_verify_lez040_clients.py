@@ -446,6 +446,8 @@ class Lez040ClientsVerifyTamperTests(unittest.TestCase):
         self.assertTrue(helper, "write_release_meta")
         self.assertEqual(helper.group(1), body.group(1) + "journal" + body.group(2))
         release = re.search(r"(?ms)^pub async fn release_burn<.*?^}\n", flow).group(0)
+        # The helper sits above release_burn's own doc line and clippy allowance (review round 12: it was between them).
+        self.assertIn("/// `ferrata release`.\n#[allow(clippy::too_many_arguments)]\npub async fn release_burn<", flow)
         self.assertRegex(release, r'#\[cfg\(feature = "lez-040"\)\]\n\s*\{\n\s*if let Some\(path\) = &o\.input_out \{\n'
                                   r'\s*let meta = write_release_meta\(path, &plan\.journal\)\?;')
         touched = re.findall(r"^\+\+\+ b/(\S+)$", patch, re.M)
@@ -471,6 +473,14 @@ class Lez040ClientsVerifyTamperTests(unittest.TestCase):
         lines = out.decode().splitlines()
         self.assertEqual(lines[0], json.dumps(long_line, separators=(",", ":")))
         self.assertEqual(lines[1:], ['{"note":"' + self.PLACEHOLDER + '"}'] * len(forms), lines)
+
+    def test_64_the_recorders_scrub_keeps_a_line_with_a_lone_surrogate(self):
+        # Review round 12: {"x":"\ud800"} (valid JSON) failed the write and the whole log was removed; a raw 0x80 inside
+        # a string was written back as is. Both are kept now, written with escapes, and the log stays UTF-8.
+        data = b'{"x":"\\ud800"}\n{"y":"a\x80b"}\n{"z":1}\n'
+        out = self._scrub(data)
+        self.assertIsNotNone(out, "the log was removed")
+        self.assertEqual(out.decode("utf-8").splitlines(), ['{"x":"\\ud800"}', '{"y":"a\\udc80b"}', '{"z":1}'])
 
     def test_59_the_recorders_scrub_removes_the_log_without_its_seed_file(self):
         script = (ROOT / "cli/v040/roundtrip-clients.sh").read_text(encoding="utf-8")

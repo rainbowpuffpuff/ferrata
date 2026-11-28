@@ -1216,8 +1216,6 @@ pub async fn pick_root(eth: &Eth, token: Address, burn_index: u64) -> Result<(et
     }
 }
 
-/// `ferrata release`.
-#[allow(clippy::too_many_arguments)]
 /// Beside a release's guest input `FILE.input`, `FILE.json`: the journal the proof must carry (public: the release
 /// publishes it), which deploy/testnet/host/bin/ferrata-bridge-release hands the prover with the input. The bytes the rc3
 /// build writes (deploy/testnet/cli-rc3/cli-rc3.patch): pretty JSON `{"kind": "release", "journal": <hex>}`.
@@ -1229,6 +1227,8 @@ pub(crate) fn write_release_meta(input: &Path, journal: &[u8]) -> Result<PathBuf
     Ok(meta)
 }
 
+/// `ferrata release`.
+#[allow(clippy::too_many_arguments)]
 pub async fn release_burn<L: Ledger>(
     eth: &Eth,
     seed: &Seed,

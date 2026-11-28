@@ -230,7 +230,12 @@ out = []
 for line in open(path, encoding="utf-8", errors="surrogateescape").read().splitlines():
     try:
         value = scrub(json.loads(line))
-        out.append((json.dumps(value, separators=(",", ":"), ensure_ascii=False), value))
+        text = json.dumps(value, separators=(",", ":"), ensure_ascii=False)
+        try:
+            text.encode("utf-8")
+        except UnicodeEncodeError:  # a lone surrogate (round 12: it failed the write, and the log was removed)
+            text = json.dumps(value, separators=(",", ":"))
+        out.append((text, value))
     except Exception:  # not JSON, or too deep to read or write as JSON: not kept
         out.append((None if line.strip() else line, None))
 # A second pass, once every redacted seed is known: a line naming a seed, or repeating one, is not kept.
