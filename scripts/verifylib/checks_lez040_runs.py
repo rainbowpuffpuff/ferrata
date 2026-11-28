@@ -1164,6 +1164,9 @@ def seq_attest_run(ctx):
 # workflow runs it, on a tree whose files the job may read equal this tree's. GATE_JOBS: each job's workflow and the
 # display name its runs have (with the matrix shard).
 CI_YML_JOBS = ("lez-040", "lez-040-privacy", "lez-040-guests")
+# Other jobs of the same workflow a job's own code reads: lez-040's and lez-040-privacy's first step,
+# scripts/ci/check-lez-shards.py, checks the lez-harness job's shard matrix against the shard map.
+PARSED_JOBS = {"lez-040": ("lez-harness",), "lez-040-privacy": ("lez-harness",)}
 GATE_JOBS = {
     "lez-040": (".github/workflows/ci.yml", "lez-040 ({shard})"),
     "lez-040-privacy": (".github/workflows/ci.yml", "lez-040 ({shard})"),
@@ -1240,7 +1243,7 @@ def _box_job_ok(rec: Path, name: str) -> bool:
             continue
         boxes = {k.split("-", 1)[0] for k in got if re.fullmatch(r"\d+-[a-z0-9-]+", k)}
         ok = all(got[n] == "0" and (rec / f"{n}.log").is_file() for n in need)
-        ok = ok and all(m not in got or (rec / f"{m}.log").is_file() for m in may)
+        ok = ok and all(m in got and (rec / f"{m}.log").is_file() for m in may)  # run, whatever its exit
         ok = ok and any(all(got.get(f"{b}-{u}") == "0" for u in setup) for b in boxes)
         if ok and shard:
             log = (rec / f"{shard.group(1)}.log").read_text(encoding="utf-8", errors="replace")
@@ -1350,8 +1353,8 @@ def _changed_since(git_dir, commit: str) -> list | None:
         return None
     committed = subprocess.run(["git", "diff", "--name-only", "-z", "--no-renames", commit, "HEAD"], cwd=git_dir,
                                capture_output=True, text=True).stdout.split("\0")
-    fields = subprocess.run(["git", "status", "--porcelain=v1", "-z", "--untracked-files=no"], cwd=git_dir,
-                            capture_output=True, text=True).stdout.split("\0")
+    fields = subprocess.run(["git", "status", "--porcelain=v1", "-z", "--untracked-files=all"], cwd=git_dir,
+                            capture_output=True, text=True).stdout.split("\0")  # untracked too (ignored ones not)
     pending, i = [], 0
     while i < len(fields):
         entry = fields[i]
@@ -1478,8 +1481,12 @@ def ci_gates(ctx):
                 if then.returncode != 0:
                     why.append(f"{rel}: commit {commit[:8]} not in this clone")
                     continue
-                if _job_spec_steps(then.stdout, job) != steps_now:
-                    why.append(f"{rel}: the job's steps changed since {commit[:8]}")
+                if any(_job_spec_steps(then.stdout, j) != _job_spec_steps(text, j) for j in (job,) + PARSED_JOBS.get(job, ())):
+                    why.append(f"{rel}: the job's steps (or a job its code parses) changed since {commit[:8]}")
+                    continue
+                if subprocess.run(["git", "merge-base", "--is-ancestor", commit, "HEAD"], cwd=git_dir,
+                                  capture_output=True).returncode:
+                    why.append(f"{rel}: {commit[:8]} is not an ancestor of this tree")
                     continue
                 changed = _changed_since(git_dir, commit)
                 if changed:  # files outside the trees the workflow's v0.4.0 jobs build count only if their code names them
