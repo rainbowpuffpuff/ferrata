@@ -224,7 +224,7 @@ class HostTagCopies(unittest.TestCase):
         return env
 
     def test_bash_copies(self):
-        for tool in ("host/bin/ferrata-bridge-configure", "host/bin/ferrata-sweep-published"):
+        for tool in ("host/bin/ferrata-bridge-configure", "host/bin/ferrata-sweep-published", "host/bin/ferrata-gasdrop-setup"):
             text = (TESTNET / tool).read_text()
             m = re.search(r"^lez_host_tag\(\) \{\n.*?^\}\n", text, re.MULTILINE | re.DOTALL)
             self.assertIsNotNone(m, tool)
@@ -254,6 +254,53 @@ class HostTagCopies(unittest.TestCase):
                     else:
                         self.assertNotEqual(r.returncode, 0)
                         self.assertIn(said[0], r.stderr)
+
+
+class GasdropRelayerKey(TemporaryTest):
+    """ferrata-gasdrop-setup reads the relayer's public account /0 from `ferrata keys`: its id (field 2) on every tag,
+    and on v0.4.0 its typed initial key (the line's `initial key <66 hex>`, lez-040r-clients 6bb8cf1e), which init records
+    as FERRATA_RELAYER_LEZ_INITIAL_KEY for the first transfer to the never-used account (V040-REDEPLOY §3.8)."""
+    TOOL = TESTNET / "host/bin/ferrata-gasdrop-setup"
+    ID = "0x" + "ab" * 32
+    KEY = "00" + "cd" * 32
+
+    def functions(self):
+        text = self.TOOL.read_text()
+        out = []
+        for name in ("relayer_line", "relayer_public", "relayer_initial_key"):
+            m = re.search(r"^" + name + r"\(\) \{.*?\}\n", text, re.MULTILINE)
+            self.assertIsNotNone(m, name)
+            out.append(m.group(0))
+        return "".join(out)
+
+    def keys_output(self, line):
+        # `ferrata keys` as cli/src/main.rs prints it: the public accounts' header, /0's line, the private accounts
+        fake = self.directory / "ferrata"
+        fake.write_text("#!/bin/sh\nprintf '%s\\n' 'LEZ public accounts (wallet key tree, /a):' '" + line
+                        + "' 'LEZ private accounts (wallet key tree, /a):' '  /0  0x" + "ef" * 32 + "'\n")
+        fake.chmod(0o755)
+        script = ('as_gasdrop() { "$@"; }; BIN="$1"; B="$1"; ' + self.functions()
+                  + 'echo "id=$(relayer_public)"; echo "key=$(relayer_initial_key)"')
+        r = subprocess.run(["bash", "-c", "set -euo pipefail; " + script, "t", str(self.directory)], capture_output=True,
+                           text=True, timeout=20)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return dict(l.split("=", 1) for l in r.stdout.splitlines())
+
+    def test_v040_line_gives_id_and_initial_key(self):
+        self.assertEqual(self.keys_output(f"  /0  {self.ID}  initial key {self.KEY}"), {"id": self.ID, "key": self.KEY})
+
+    def test_rc3_line_gives_the_id_alone(self):
+        self.assertEqual(self.keys_output(f"  /0  {self.ID}"), {"id": self.ID, "key": ""})
+
+    def test_init_records_the_key_on_v040_only_and_refuses_a_malformed_one(self):
+        text = self.TOOL.read_text()
+        m = re.search(r'  if \[ "\$LEZ_TAG" = v0\.4\.0 \]; then\n    RLK="\$\(relayer_initial_key\)"\n(.*?)\n  fi\n', text,
+                      re.DOTALL)
+        self.assertIsNotNone(m, "init reads the initial key on v0.4.0")
+        self.assertIn('[[ "$RLK" =~ ^00[0-9a-f]{64}$ ]]', m.group(1))
+        self.assertIn("exit 1", m.group(1))
+        self.assertIn("printf 'FERRATA_RELAYER_LEZ_INITIAL_KEY=%s\\n' \"$RLK\" >> \"$ENVF\"", text)
+        self.assertIn('LEZ_TAG="$(lez_host_tag)" || exit 2', text)
 
 
 class NodeConfig(TemporaryTest):
