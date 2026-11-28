@@ -7,8 +7,8 @@ its lines before 15:36:35 are the first zone attempt, below; its line "then stag
 shortened by hand as the scrub would). [`logs/verify.log`](logs/verify.log) is stage verify's output (paths shortened). Nothing was sent to any public network: the devnet has no peers and listens on loopback only, and
 `e2e/crown/sepolia.sh`'s proxy had the devnet's endpoint as its only one ([`net/proxy.log`](net/proxy.log)).
 
-Inputs as R2's run [`../zone-bridge-v040/`](../zone-bridge-v040/README.md): LEZ v0.4.0 `a255b42c`, its bundle (sha256
-`34b8e31d…`, R2's: the four-key devnet's binaries with this tree's v0.4.0 programs, `ferrata_lez.bin` `66466e83…`,
+Inputs as the zone piece's run [`../zone-bridge-v040/`](../zone-bridge-v040/README.md): LEZ v0.4.0 `a255b42c`, its bundle (sha256
+`34b8e31d…`, the zone piece's: the four-key devnet's binaries with this tree's v0.4.0 programs, `ferrata_lez.bin` `66466e83…`,
 `ferrata_bridge.bin` `6c943d7f…`), the checkpoint guests `checkpoint_b_lez040` `0x04a6ba29…6e7f` (pinned by the vault)
 and `release_31` `0xf279af41…a6fd`. `ZB_DRIVER` is this tree's crown-driver (`--chain devnet`), built on the box with
 `lez-select.sh v0.4.0` at commit `9dbb26b8` (sha256 `9a003c38…`). The zone stage ran `zone-bridge.sh` as of that
@@ -44,7 +44,7 @@ the execution genesis with go-ethereum's system contracts, chain id 11155111 and
 | Each release's and the candidate's mined calldata called again from its sender (`cast call`, an `eth_call` against the vault's state after them: nothing signed, sent or mined) | devnet | each reverted: `NullifierAlreadyUsed`, `NullifierAlreadyUsed`, `ParentNotFinal` |
 | Stage verify: the checkpoint's input, journal and burns re-derived from the recorded node answers and attestations; every receipt verified | box | equal; the checkpoint's and both releases' succinct and Groth16 receipts verify ([`logs/verify.log`](logs/verify.log)) |
 
-The vault's gas is higher than in R2's anvil run (submitCandidate 375,245 there): reth executes Amsterdam's rules,
+The vault's gas is higher than in the zone piece's anvil run (submitCandidate 375,245 there): reth executes Amsterdam's rules,
 anvil did not.
 
 **What this shows:** on LEZ v0.4.0, with a zone of four sequencers, the bridge's whole round trip works with the
@@ -52,7 +52,7 @@ LEZ-side light client following the sync committee of a real consensus layer: th
 layer's bootstrap, its period update and the two finality updates that finalized the deposits' blocks (on the
 chain, across the Electra-to-Gloas layout change; the driver's logs and session A's instance id, recomputed over the
 devnet's configuration, show it: the offline check does not decode those LEZ transactions from the node's answers), and every deposit, claim, burn, the checkpoint and the releases are
-as in R2's run, the releases paid on the same network the deposits were made on, with W and the release delay in real
+as in the zone piece's run, the releases paid on the same network the deposits were made on, with W and the release delay in real
 time.
 
 **What stays a stand-in:** the validators are 64 local interop keys (public, deterministic), not Sepolia's, all in one
@@ -68,7 +68,7 @@ genesis; the LEZ zone's leader proofs are in dev mode (as every LEZ devnet here)
 **Check it:** `python3 -I scripts/verify.py lez040-run-zone-bridge-realcl` (offline: the devnet's configuration
 against its node's answers; the hash tree roots and Merkle branches of the bootstrap, the period update and the
 finality updates; each capture's block bound by keccak to its finality update and its account proof to that header's
-state root; the LEZ instance's id recomputed over the devnet's configuration; then R2's round-trip checks over this
+state root; the LEZ instance's id recomputed over the devnet's configuration; then the zone piece's round-trip checks over this
 record: attestations, burns, the three Groth16 seals under RISC Zero 3.1.0, the vault's records, the journal's words).
 The sync committee's BLS signatures over these files: `cd crates/ferrata-spectests && cargo test --release --locked
 --test helios_step_oracle devnet_real_cl` (Helios 0.12.0 and the program's step path; 0 disagreements).
