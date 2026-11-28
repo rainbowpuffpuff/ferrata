@@ -121,8 +121,17 @@ ties to the transaction's own message from the public bytes; and the block publi
 (LEZ #1107), whose refund (the reserve less the fee charged) moves with the base fee. With those, every verdict is
 the release candidates': the gate passes on every private default (a private claim is 3,345 bytes in dev mode, a burn
 2,828: the pruned fake receipt is 34 bytes), the adversary is at chance on both legs (5.0%, 0 of 20 identified) and
-at 100% on the three controls, 0 of 680 hidden values are found, recovery is complete. What v0.4.0 changed and how each
-change was judged: [`v0.4.0-review.md`](v0.4.0-review.md).
+at 100% on the three controls, 0 of 680 hidden values are found, recovery is complete. CI's job ran as `ci.yml` has it
+(`FERRATA_LEZ_TAG=v0.4.0 scripts/ci/lez-harness.sh --shard updater-privacy`, on the build box) twice: the first run's
+tables are [`generated-v0.4.0/`](generated-v0.4.0/); the second passed all 33 checks against them and the negative
+controls (272 of 272 planted leaks caught, 16 of 16 weakened detectors caught). Its raw data differ from the first's only
+in the public transactions' signatures, which v0.4.0 randomizes and the gate classes as fresh randomness; every private
+claim and burn is byte for byte the same. **In LEZ's wallet shape** (`FERRATA_PRIVACY_SHAPE=wallet`: seven private
+actions with dummies, notes padded, the fee refunded to the payer's alias under a recovery binding, the wallet's own
+randomness; claims 15,435 bytes, burns 14,876), all 29 checks but the published comparison pass: the gate on every
+private default, the adversary at chance on both legs, nothing hidden found, recovery complete. The release candidates'
+tables reproduce unchanged in both runs. What v0.4.0 changed and how each change was judged:
+[`v0.4.0-review.md`](v0.4.0-review.md).
 
 ## Results in brief
 
