@@ -1446,7 +1446,9 @@ def _named_by_code(git_dir, wf_text: str, jobs: tuple, paths: list, trees: tuple
     trees = trees or CI_YML_TREES
     files = [f for f in subprocess.run(["git", "ls-files", "-z", "--", *[t.rstrip("/") for t in trees]],
                                        cwd=git_dir, capture_output=True, text=True).stdout.split("\0")
-             if f and not f.endswith(_CODE_SKIP) and f != "scripts/ci/row-tests.toml"]
+             if f and not f.endswith(_CODE_SKIP) and f != "scripts/ci/row-tests.toml"
+             and not f.startswith("scripts/verifylib/") and not re.match(r"scripts/test_verify[^/]*\.py$", f)]
+    # (verify.py's checks and their tamper tests name records and sources to re-check them; no job runs them)
     lines = [ln for j in jobs for ln in _job_spec_steps(wf_text, j)]
     for rel in files:
         if not rel.endswith(SCRIPT_KINDS):
