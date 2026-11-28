@@ -14,3 +14,13 @@
 {"t": 1795881305.995977, "kind": "send", "hash": "0x52f95564d99807a1ed573d3774e51a8107983b1e5ea770ff69cb2b993983fb8f", "nonce": 9, "stage": "deposit-1"}
 {"t": 1795881306.7729034, "kind": "pin", "block": 354, "head": 354, "fence": 265}
 {"t": 1795881596.7060468, "kind": "pin", "block": 450, "head": 450, "fence": 354}
+{"t": 1795884414.7916794, "kind": "pin", "block": 1382, "head": 1382, "fence": 354}
+{"t": 1795884415.200279, "kind": "send", "hash": "0x2a760948b8c95b73698992666944bad3db6b3bf3593951602f642225a7c73d40", "nonce": 10, "stage": "submit"}
+{"t": 1795884543.7271743, "kind": "pin", "block": 1425, "head": 1425, "fence": 1383}
+{"t": 1795884544.1348076, "kind": "send", "hash": "0x83476ea814e8e200f22a3c5247422c130c773f3b6c3e0d12ce9fa3bc37617892", "nonce": 11, "stage": "finalizeAttested"}
+{"t": 1795884672.9227285, "kind": "pin", "block": 1468, "head": 1468, "fence": 1426}
+{"t": 1795884673.3235276, "kind": "send", "hash": "0x852b25e4b1ccda3d1027436de3c66f6bd8cfebd83e632ac4a30963e374f0f6d4", "nonce": 12, "stage": "release-0"}
+{"t": 1795884675.606825, "kind": "pin", "block": 1469, "head": 1469, "fence": 1426}
+{"t": 1795884676.9220715, "kind": "pin", "block": 1469, "head": 1469, "fence": 1469}
+{"t": 1795884677.2681093, "kind": "send", "hash": "0xd1fbdd90e346de7f4975bdb7c3551f90bc031e8580092ce3cea23540589d486f", "nonce": 13, "stage": "release-1"}
+{"t": 1795884680.0767844, "kind": "pin", "block": 1470, "head": 1470, "fence": 1470}

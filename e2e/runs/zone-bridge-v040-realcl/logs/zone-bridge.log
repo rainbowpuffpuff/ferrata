@@ -98,3 +98,21 @@ work/att-3/final.json: verifies (channel key 1a074e4376b7700e5bc526ccad66a604699
 [16:14:36] node answers (read after the sequencers stopped): slots from 2596202 to the LIB 2597358, 3 windows, 5206601 bytes (1362992 compressed)
 [16:14:37] realcl: kept running (work/devnet/keep)
 [16:15:01] zone stage done
+[16:45:06] then stage wraps (tmp/after-releases-zone-bridge-v040-realcl)
+[16:46:46] wraps: work/checkpoint/proof.json arrived
+[16:46:46] wraps: work/release-private-1/proof.json arrived
+[16:46:46] wraps: work/release-public-0/proof.json arrived
+[16:46:50] then stage vault (tmp/after-releases-zone-bridge-v040-realcl)
+[16:46:53] devnet still running since stage zone: block 1381, finalized epoch 41
+[16:49:02] W passed in real time: 120 s after the candidate's block (time 1795884417)
+[16:49:07] finalState 0x69458d5bee5d602d050fc8c20e7ca063c6b4941f75745946506f88d850ed4056 = the journal's new state; burnRootStatus(0x5fe1922dd348d84b2761801e86f93bc6b39149d5466f7ffe01fc70bb683366c4) = true 1795884546 [1.795e9] 
+[16:51:12] release delay passed in real time: 120 s after the finalisation's block (time 1795884546)
+[16:51:16] release 0: recipient 0x79a95ae9a3f9000eb41f7cbab6a6f97826895c07 +999000000000000 wei; nullifierUsed true
+[16:51:19] release 1: recipient 0x79a95ae9a3f9000eb41f7cbab6a6f97826895c07 +999000000000000 wei; nullifierUsed true
+[16:51:19] release-0 (transaction 0x852b25e4b1ccda3d1027436de3c66f6bd8cfebd83e632ac4a30963e374f0f6d4) called again: refused (NullifierAlreadyUsed)
+[16:51:19] release-1 (transaction 0xd1fbdd90e346de7f4975bdb7c3551f90bc031e8580092ce3cea23540589d486f) called again: refused (NullifierAlreadyUsed)
+[16:51:19] submit (transaction 0x2a760948b8c95b73698992666944bad3db6b3bf3593951602f642225a7c73d40) called again: refused (ParentNotFinal)
+[2026-11-28T16:51:20Z] chain 11155111 block 1470 (pinned) deployer nonce 14
+[2026-11-28T16:51:20Z] vault 0x22B2d2794E4eF8edD22472474e872dC3D1B8C281: finalState 0x69458d5bee5d602d050fc8c20e7ca063c6b4941f75745946506f88d850ed4056 leaves 2 checkpoints 1
+[16:51:21] realcl: stopped
+[16:52:05] then stage verify (tmp/after-releases-zone-bridge-v040-realcl)

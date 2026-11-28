@@ -1123,8 +1123,9 @@ esac
 # stage within that command; a command started with fewer stages is extended this way.
 if [ "$rc" = 0 ] && [ -s "$T/after-$STAGE-$NAME" ]; then
   for next in $(cat "$T/after-$STAGE-$NAME"); do
-    log "then stage $next ($T/after-$STAGE-$NAME)"
+    log "then stage $next (tmp/after-$STAGE-$NAME)"
     bash "${BASH_SOURCE[0]}" "$next" "$RUN_ARG" || exit $?
   done
+  records_final || exit 1   # the chain's last stage may be one that checks no record (verify)
 fi
 exit "$rc"
