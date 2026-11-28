@@ -6,7 +6,10 @@
 #   deploy-programs.sh run      FERRATA_TESTNET_SEND=yes day1.sh run: (a) the attestation program 0x816d1fef…, (b) Init of
 #                               a Sepolia instance, (c) the updater, (d) one attestation, (e) the bridge program at B1
 #                               0x847a4336…; the kit leaves its updater detached (setsid), which a stop/start of the
-#                               host does not bring back: run `handover` next, before any resize
+#                               host does not bring back: run `handover` next, before any resize. On LEZ v0.4.0
+#                               (lez-tag.sh) the kit deploys v0.4.0's builds: the attestation program 0x95a93abf… and
+#                               this tree's bridge program 0x7e39359d… (lez/results/v0.4.0/ids-v0.4.0.tsv), published as
+#                               ferrata_bridge (rc3 publishes ferrata_bridge_b1)
 #   deploy-programs.sh publish  programs.json (public ids only) for the site, AGENTS.md and the status page
 #   deploy-programs.sh handover the kit's detached updater handed to systemd (ferrata-updater), attest-monitor started
 #                               (ferrata-monitor, /etc/ferrata/attest.env), programs.json published, the site's config filled
@@ -25,13 +28,18 @@ export PATH=/opt/ferrata/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin XDG_CA
 LOG=/var/log/ferrata/deploy-programs.log
 as_ferrata() { runuser -u ferrata -- env PATH="$PATH" XDG_CACHE_HOME="$XDG_CACHE_HOME" RISC0_SERVER_PATH="$RISC0_SERVER_PATH" \
   FERRATA_DAY1_BIN="$FERRATA_DAY1_BIN" FERRATA_DAY1_PROGRAMS="$FERRATA_DAY1_PROGRAMS" FERRATA_DAY1_STATE="$FERRATA_DAY1_STATE" \
-  FERRATA_DAY1_KEYS="$FERRATA_DAY1_KEYS" FERRATA_DAY1_BRIDGE=1 HOME="$DATA" "$@"; }
+  FERRATA_DAY1_KEYS="$FERRATA_DAY1_KEYS" FERRATA_DAY1_BRIDGE=1 FERRATA_LEZ_TAG="$LEZ_TAG" HOME="$DATA" "$@"; }
 D="$REPO/lez/testnet04/day1.sh"
 
-programs_dir() { # the kit's names: ferrata_lez.bin, ferrata_bridge.bin (the B1 build, sha256 checked by day1.sh)
+programs_dir() { # the kit's names: ferrata_lez.bin, ferrata_bridge.bin (rc3: the B1 build; v0.4.0: this tree's bridge;
+                 # sha256 checked by day1.sh for the tag)
   install -d -m 755 "$FERRATA_DAY1_PROGRAMS"
   install -m 644 /opt/ferrata/programs/ferrata_lez.bin "$FERRATA_DAY1_PROGRAMS/ferrata_lez.bin"
-  install -m 644 /opt/ferrata/programs/ferrata_bridge_b1.bin "$FERRATA_DAY1_PROGRAMS/ferrata_bridge.bin"
+  if [ "$LEZ_TAG" = v0.4.0 ]; then
+    install -m 644 /opt/ferrata/programs/ferrata_bridge.bin "$FERRATA_DAY1_PROGRAMS/ferrata_bridge.bin"
+  else
+    install -m 644 /opt/ferrata/programs/ferrata_bridge_b1.bin "$FERRATA_DAY1_PROGRAMS/ferrata_bridge.bin"
+  fi
   install -d -o ferrata -g ferrata -m 750 "$DATA/day1"
   # The kit reads its repository; the host's copy is root's: give ferrata a readable copy of what it runs.
   chmod -R o+rX "$REPO/lez/testnet04" "$REPO/lez-v03/scripts" 2>/dev/null || true
@@ -49,14 +57,26 @@ prog = acc.get("program") or {}
 brid = acc.get("bridge") or {}
 def pid(x):
     return x.get("header") or x.get("program") or x.get("account")
+if tag == "v0.4.0":   # lez/results/v0.4.0/ids-v0.4.0.tsv: the builds with v0.4.0 selected (risc0 3.1.0)
+    attestation = ("0x95a93abfe4073a7eaad8f86be311af45e7729f1c3dba7f1b0ce016b7b1b8e2f1",
+                   "66466e83abdfecfca097690b05c5e45eb8ed50bb4f9f5536ca8a02bd9550e761",
+                   "attestation program (RFP-021), lez/results/v0.4.0 ferrata_lez (LEZ v0.4.0)")
+    bridge = ("ferrata_bridge", "0x7e39359d8d447d6e98696a4a64266c0d12aaa2a2bdcfd0a3704545fbbfbc26e0",
+              "6c943d7f71392b93bf85073a11341f4e8cfe1287af5b04b54ad6d99cdf7328c9",
+              "bridge program (RFP-022), lez/results/v0.4.0 ferrata_bridge (LEZ v0.4.0)")
+else:
+    attestation = ("0x816d1fef464d25493c5bacf6e97dea288419821bc6ab052f9dd7ed29ee4f03df",
+                   "ddfde69bea89a5b882f55266fcb4b7c887df7debc1c9d4972d8ebea5a72eaad9",
+                   "attestation program (RFP-021), docs/image-ids.md ferrata_lez")
+    bridge = ("ferrata_bridge_b1", "0x847a4336c202269dbc1f46f67e469186e258a185839ed3ce61425ef99ca17515",
+              "537cbe7a4c6900419b54e556b9741a9e37d86adf53f5e65683aa2b22c8e9a036",
+              "bridge program at milestone B1 (RFP-022), docs/image-ids.md ferrata_bridge_b1; not configured with a vault")
 if prog:
-    d["programs"]["ferrata_attestation"] = {"program_account": pid(prog), "image_id": "0x816d1fef464d25493c5bacf6e97dea288419821bc6ab052f9dd7ed29ee4f03df",
-        "binary_sha256": "ddfde69bea89a5b882f55266fcb4b7c887df7debc1c9d4972d8ebea5a72eaad9", "immutable": True,
-        "note": "attestation program (RFP-021), docs/image-ids.md ferrata_lez"}
+    d["programs"]["ferrata_attestation"] = {"program_account": pid(prog), "image_id": attestation[0],
+        "binary_sha256": attestation[1], "immutable": True, "note": attestation[2]}
 if brid:
-    d["programs"]["ferrata_bridge_b1"] = {"program_account": pid(brid), "image_id": "0x847a4336c202269dbc1f46f67e469186e258a185839ed3ce61425ef99ca17515",
-        "binary_sha256": "537cbe7a4c6900419b54e556b9741a9e37d86adf53f5e65683aa2b22c8e9a036", "immutable": True,
-        "note": "bridge program at milestone B1 (RFP-022), docs/image-ids.md ferrata_bridge_b1; not configured with a vault"}
+    d["programs"][bridge[0]] = {"program_account": pid(brid), "image_id": bridge[1], "binary_sha256": bridge[2],
+        "immutable": True, "note": bridge[3]}
 p = os.path.join(keys, "instance.json")
 if os.path.exists(p):
     inst = json.load(open(p))

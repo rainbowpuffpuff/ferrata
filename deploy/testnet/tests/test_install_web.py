@@ -58,6 +58,7 @@ def tree(t):
         raise SystemExit(f"install-web.sh names paths outside the scratch tree: {left}")
     (d / "install-web.sh").write_text(text)
     shutil.copy(SRC / "web-config.py", d / "web-config.py")
+    shutil.copy(SRC / "lez-tag.sh", d / "lez-tag.sh")   # install-web.sh sources it (the tag's bridge interface)
     for f in ("status.html", "health.js", "style.css", "robots.txt", "AGENTS-limits.md"):
         shutil.copy(SRC / "host" / "www" / f, d / "host" / "www" / f)
     shutil.copy(SRC / "host" / "Caddyfile", d / "host" / "Caddyfile")
@@ -142,5 +143,24 @@ with tempfile.TemporaryDirectory(dir=HERE) as d:
     check("... and the messaging module's", json.loads((t / "www" / "msg" / "config.json").read_text()).get("note") == "edited by the operator")
     check("the wallet's panels on the programs its bundled clients speak (v1), whatever was set",
           (w3["msg"], w3["names"]) == ({"program": MSG1}, {"program": NAMES1}))
+# A host on LEZ v0.4.0 (FERRATA_LEZ_TAG; on a host its record): its bridge is this tree's ferrata_bridge, published as
+# programs.json's "ferrata_bridge" (deploy-programs.sh), and the explorer decodes it with idl/ferrata_bridge.idl.json, not
+# rc3's frozen B1 interface.
+with tempfile.TemporaryDirectory(dir=HERE) as d:
+    t = pathlib.Path(d)
+    tree(t)
+    progs = json.loads((t / "status" / "programs.json").read_text())
+    progs["programs"]["ferrata_bridge"] = {"program_account": "B" * 44}
+    (t / "status" / "programs.json").write_text(json.dumps(progs))
+    env = {**os.environ, "PATH": f"{t / 'bin'}:{os.environ['PATH']}", "FERRATA_LEZ_TAG": "v0.4.0",
+           "FERRATA_LEZ_TAG_FILE": str(t / "no-host-record")}
+    r = subprocess.run(["bash", str(t / "deploy" / "testnet" / "install-web.sh"), str(t / "web.tgz")], env=env,
+                       capture_output=True, text=True, timeout=120)
+    check("v0.4.0: completes", r.returncode == 0, (r.stdout + r.stderr)[-400:])
+    check("v0.4.0: the explorer's bridge interface is idl/ferrata_bridge.idl.json",
+          (t / "www" / "idl" / "ferrata_bridge.idl.json").read_bytes() == (REPO / "idl" / "ferrata_bridge.idl.json").read_bytes()
+          and (REPO / "idl" / "ferrata_bridge.idl.json").read_bytes() != (REPO / "idl" / "deployed" / "ferrata_bridge_b1.idl.json").read_bytes())
+    check("v0.4.0: the wallet's bridge program is programs.json's ferrata_bridge",
+          json.loads((t / "www" / "wallet" / "config.json").read_text())["bridge"]["program"] == "B" * 44)
 print("all passed" if not FAILED else f"FAILED {len(FAILED)}")
 sys.exit(1 if FAILED else 0)

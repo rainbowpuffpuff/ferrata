@@ -400,6 +400,8 @@ class GeneratedLabels(BridgeTemporaryTest):
             "programs": {
                 "ferrata_attestation": {"program_account": "1" * 44, "image_id": "0x11"},
                 "ferrata_bridge_b1": {"program_account": "2" * 44, "image_id": "0x22"},
+                # a v0.4.0 network publishes its bridge as ferrata_bridge (deploy-programs.sh publish)
+                "ferrata_bridge": {"program_account": "3" * 44, "image_id": "0x7e"},
             },
             "instances": {"sepolia": {"instance_id": "33" * 32, "checkpoint": "44" * 32}},
         }))
@@ -445,6 +447,8 @@ class GeneratedLabels(BridgeTemporaryTest):
                     identity["label"],
                     "ferrata-testnet: LEZ " + selected + " on Logos Blockchain " + bedrock + ", one sequencer (AWS)",
                 )
+                # the bridge is the tag's entry: rc3's B1 build, or v0.4.0's ferrata_bridge
+                self.assertEqual(identity["bridge"]["imageId"], "0x7e" if selected == "v0.4.0" else "0x22")
 
 
 if __name__ == "__main__":
