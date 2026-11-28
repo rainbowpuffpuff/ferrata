@@ -1,5 +1,5 @@
 # The devnet's consensus configuration (e2e/realcl/devnet.sh): Sepolia's config.yaml (eth-clients/sepolia, metadata/config.yaml)
-# with every fork through Fulu at epoch 0 and Gloas at epoch 1, the devnet's own fork versions (0x..000038), 3-second slots, 64 genesis
+# with every fork through Fulu at epoch 0 and Gloas at epoch 5, the devnet's own fork versions (0x..000038), 3-second slots, 64 genesis
 # validators, no terminal difficulty, no blob schedule and no gas-limit schedule; the mainnet preset (PRESET_BASE).
 # Extends the mainnet preset
 PRESET_BASE: 'mainnet'
@@ -49,7 +49,7 @@ FULU_FORK_EPOCH: 0
 
 # Gloas
 GLOAS_FORK_VERSION: 0x80000038
-GLOAS_FORK_EPOCH: 1
+GLOAS_FORK_EPOCH: 5
 # Heze (the fork after Gloas): never, on this devnet
 HEZE_FORK_VERSION: 0x90000038
 HEZE_FORK_EPOCH: 18446744073709551615

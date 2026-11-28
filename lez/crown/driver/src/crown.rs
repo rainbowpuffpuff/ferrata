@@ -790,9 +790,10 @@ pub fn sepolia_base(fixture: &Path) -> Result<Chain> {
 /// genesis validators root and time, slot length; the mainnet preset), its weak-subjectivity period computed from the
 /// finalized state's total active balance as the specification does (`ferrata_core::ws`); `bootstrap.ssz` of the
 /// finalized checkpoint `chain.json` names, which must hash to it and to `beacon_header_<slot>.json`'s root; every
-/// `update_<p>.ssz` from the checkpoint's period on without a gap, each signed in its period. An update in an earlier
-/// light-client layout than the bootstrap's (the period's best update, attested before the fork the bootstrap is in)
-/// is upgraded to the bootstrap's layout, as the step path requires of a submitter (`ferrata_core::steps`).
+/// `update_<p>.ssz` from the checkpoint's period on without a gap, each signed in its period and in the bootstrap's
+/// light-client layout or a later one (a period's best update may be attested before a fork the bootstrap is past:
+/// the step path refuses such an update, so the checkpoint must be taken before that fork; `e2e/realcl/config.yaml`
+/// puts Gloas at epoch 5, after the first finalized checkpoint, and the store crosses into Gloas on the chain).
 pub fn devnet_base(fixture: &Path) -> Result<Chain> {
     let c: Value = serde_json::from_slice(&read(fixture, "chain.json")?).context("chain.json")?;
     let u = |k: &str| c[k].as_u64().ok_or_else(|| anyhow!("chain.json: {k}"));
@@ -865,13 +866,13 @@ pub fn devnet_base(fixture: &Path) -> Result<Chain> {
     let mut catch_up = Vec::new();
     for p in periods {
         let name = format!("update_{p}.ssz");
-        let mut update = decode_update(&config, &read(fixture, &name)?, &name)?;
+        let update = decode_update(&config, &read(fixture, &name)?, &name)?;
         ensure!(spec.period_at_slot(update.signature_slot) == p, "{name} is not signed in period {p}");
         let layout = layout_at(&config, update.attested_header.beacon.slot).ok_or_else(|| anyhow!("{name}: no layout"))?;
-        if layout < bootstrap_fork {
-            update = ferrata_core::upgrade::upgrade_update(update, layout, bootstrap_fork, &spec)
-                .map_err(|e| anyhow!("{name}: upgrading from {layout:?} to {bootstrap_fork:?}: {e:?}"))?;
-        }
+        ensure!(
+            layout >= bootstrap_fork,
+            "{name} is in the {layout:?} layout, before the bootstrap's {bootstrap_fork:?}: take a checkpoint before the fork"
+        );
         catch_up.push((p, update));
     }
     let base_updates = catch_up.len();

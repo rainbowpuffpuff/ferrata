@@ -2,7 +2,7 @@
 # A local Ethereum network with a real consensus layer, for the bridge's round trip on a LEZ v0.4.0 zone whose light
 # client follows that layer's sync committee (e2e/runs/zone-bridge-v040-realcl): one execution client (reth), one
 # beacon node and one validator client (Lodestar) with 64 interop validators; the mainnet preset with 3-second slots,
-# every fork through Fulu at genesis and Gloas from epoch 1 (config.yaml). Nothing public: no discovery, no peers,
+# every fork through Fulu at genesis and Gloas from epoch 5 (config.yaml). Nothing public: no discovery, no peers,
 # every port on loopback; the release binaries are pinned by URL and sha256 (PINS).
 #
 #   e2e/realcl/devnet.sh fetch BIN           the pinned release binaries into BIN (each archive's sha256 checked first)
