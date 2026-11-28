@@ -997,7 +997,7 @@ pub async fn private(
     let (mut wallet, me) = private_wallet_at(&dir.join("wallet"), &live.opts.rpc, client, private_account)?;
     let tip = wallet.start_at_chain_tip().await?;
     #[cfg(feature = "lez-040")]
-    crate::private::receive_native_credits("[fresh]", live, &mut wallet, me).await?;
+    crate::private::receive_native_credits("[fresh]", live, &mut wallet, me, false).await?;
     let catalog = ProgramCatalog::from([
         (consumer_at, Program::new(Cow::Owned(consumer_bin.bytes.clone()))?),
         (main, Program::new(Cow::Owned(program.bytes.clone()))?),

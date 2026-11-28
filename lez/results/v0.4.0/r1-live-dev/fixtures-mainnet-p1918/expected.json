@@ -1,0 +1,26 @@
+{
+ "trusted_block_root": "0x66ba09b9b289f6b22f626cf27cbd12ad110b05af6e80ab6f333aba62c7675bab",
+ "finalized": [
+  [
+   15712256,
+   "0x66ba09b9b289f6b22f626cf27cbd12ad110b05af6e80ab6f333aba62c7675bab"
+  ],
+  [
+   15720512,
+   "0xcca62001c6cc82c2c65e7ab501838afe873073b5987197587b7087805944e322"
+  ],
+  [
+   15728640,
+   "0x8ce91adf926506f33b740771dcff3e0064015ab71dfddb19e1681477663978f0"
+  ],
+  [
+   15736832,
+   "0xf1fe5e1ed26783f87fe6edfbfe30e6c6d9501494d8444521eea24fbd4c5ab322"
+  ],
+  [
+   15745024,
+   "0xace1a55ff4c1baa09ccd0bac49910abbdecb8e66fe706be25dc79c934df2fdbd"
+  ]
+ ],
+ "second_provider": "ethereum-beacon-api.publicnode.com /eth/v1/beacon/headers/{slot}"
+}

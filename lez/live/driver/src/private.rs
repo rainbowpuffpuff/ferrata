@@ -412,6 +412,14 @@ fn dev_mode() -> bool {
     matches!(std::env::var("RISC0_DEV_MODE").as_deref(), Ok("1") | Ok("true"))
 }
 
+/// Whether this run's sequencer takes fake receipts: `FERRATA_LIVE_SEQUENCER_DEV_MODE=1`, with which run-live.sh starts it
+/// in LEZ's development mode (`RISC0_DEV_MODE=1`). The private update's fake session then runs through, its fake receipts
+/// applied and the instance checked as after a real proof; against a verifying sequencer (the default) its first fake
+/// receipt must be dropped and the session ends there.
+pub(crate) fn sequencer_takes_fakes() -> bool {
+    std::env::var("FERRATA_LIVE_SEQUENCER_DEV_MODE").as_deref() == Ok("1")
+}
+
 pub struct PrivateJob {
     pub world: World,
     pub update: ferrata_core::types::LightClientUpdate,
@@ -471,6 +479,7 @@ pub(crate) async fn receive_native_credits(
     live: &mut Live,
     wallet: &mut WalletCore<TapClient>,
     me: AccountId,
+    sequencer_takes_fakes: bool,
 ) -> Result<bool> {
     let fake = dev_mode();
     for round in 0..4 {
@@ -501,7 +510,7 @@ pub(crate) async fn receive_native_credits(
                 note: "LEZ v0.4.0: a genesis credit received into the note before the session's transactions".into(),
             })
             .await?;
-        if fake {
+        if fake && !sequencer_takes_fakes {
             ensure!(
                 outcome.row.status == "dropped",
                 "{step}: a sequencer that verifies receipts must drop a fake one; it {} it (a sequencer in LEZ's \
@@ -515,6 +524,9 @@ pub(crate) async fn receive_native_credits(
             return Ok(false);
         }
         ensure!(outcome.applied(), "{step}: {} {} {}", outcome.row.status, outcome.row.exit, outcome.row.note);
+        if fake {
+            println!("{stage} {step}: applied, as a sequencer in LEZ's development mode applies a fake receipt");
+        }
         live.sync().await?;
         let height = live.follower.height();
         wallet.sync_to_block(height).await?;
@@ -575,6 +587,7 @@ pub async fn private_update(
         dev_mode() == (proof == Proof::Fake),
         "RISC0_DEV_MODE must be 1 for the fake receipt and unset for the real proof"
     );
+    let takes_fakes = proof == Proof::Fake && sequencer_takes_fakes();
     live.sync().await?;
     let on_chain = store(live, &world_b_after(twin, fixtures, &[])?.inst).await?;
     let PrivateJob { mut world, update, message, slot } = private_job(twin, fixtures, Some(&on_chain))?;
@@ -589,7 +602,7 @@ pub async fn private_update(
     let (mut wallet, payer) = private_wallet(&dir.join("wallet"), &live.opts.rpc, client)?;
     let tip = wallet.start_at_chain_tip().await?;
     #[cfg(feature = "lez-040")]
-    if !crate::private::receive_native_credits("[private]", live, &mut wallet, payer).await? {
+    if !crate::private::receive_native_credits("[private]", live, &mut wallet, payer, takes_fakes).await? {
         return live.save();
     }
     let catalog = ProgramCatalog::from([(twin, Program::new(Cow::Owned(program.bytes.clone()))?)]);
@@ -669,19 +682,23 @@ pub async fn private_update(
         })
         .await?;
     match proof {
-        Proof::Fake => ensure!(
+        Proof::Fake if !takes_fakes => ensure!(
             outcome.row.status == "dropped",
             "a sequencer that verifies receipts must not include a fake one; it {} it",
             outcome.row.status
         ),
-        Proof::Real => {
-            if outcome.applied() {
-                world.native.process(&update).map_err(|e| anyhow!("native: {e:?}"))?;
-                check_store(live, &world).await?;
-                check_record(live, &world, slot).await?;
-                println!("[private] the instance holds the native store after the update, and the record of slot {slot}");
-            }
-        }
+        Proof::Fake => ensure!(
+            outcome.applied(),
+            "a sequencer in LEZ's development mode (FERRATA_LIVE_SEQUENCER_DEV_MODE=1) applies a fake receipt; it {} it",
+            outcome.row.status
+        ),
+        Proof::Real => {}
+    }
+    if outcome.applied() {
+        world.native.process(&update).map_err(|e| anyhow!("native: {e:?}"))?;
+        check_store(live, &world).await?;
+        check_record(live, &world, slot).await?;
+        println!("[private] the instance holds the native store after the update, and the record of slot {slot}");
     }
     live.save()
 }
