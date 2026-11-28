@@ -7,10 +7,10 @@
 record, the build's input files, LEZ's tags record, docs/image-ids.md), each copy with one thing altered: a guest's
 source, a file added to or removed from the build's inputs, the selector's lockfile patch, the record's LEZ commit,
 r0vm's cross-check, a v0.4.0 table in docs/image-ids.md that disagrees. Each must FAIL with a line naming what differs;
-a record naming a commit this clone lacks makes the check SKIP, never PASS. The copies are read with this clone's git
-objects. Where the clone lacks the commit a record names (GitHub's clone: the port's unpublished history is not in it),
-the check reads the record's sources.tsv instead; the tests then expect what it says from that list, and the one test
-that compares sources.tsv with git's tree at the commit is skipped, saying so.
+a record naming a commit this clone lacks, with no sources.tsv, makes the check SKIP, never PASS. The copies are read
+with this clone's git objects. Where the clone lacks the commit a record names (GitHub's clone: the port's unpublished
+history is not in it), the check reads the record's sources.tsv instead; the tests then expect what it says from that
+list, and the one test that compares sources.tsv with git's tree at the commit is skipped, saying so.
 """
 from __future__ import annotations
 
