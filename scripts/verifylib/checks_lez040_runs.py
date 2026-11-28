@@ -1023,7 +1023,7 @@ def _zone_job_steps(workflow: str) -> list:
             and not ln.strip().startswith("continue-on-error")]
 
 
-@check(id="lez040-run-ci-zone", family="record", mode="offline", rows=(), evidence=(), needs=("python3", "git"),
+@check(id="lez040-run-ci-zone", family="record", mode="offline", rows=(), evidence=(308,), needs=("python3", "git"),
        title="sequencer.yml's job sequencer-zone-v040 run on the build box as GitHub runs it: its record",
        what=f"{CI_ZONE}/: CI's check step (checkpoint/attestor/check_zone_v040.py) on the record's facts; the six steps "
             "in order, each exit 0; every run text of the job in .github/workflows/sequencer.yml among the README's "
@@ -1088,7 +1088,7 @@ SEQ_ATTEST = "e2e/runs/ci-sequencer-attest-v040"
 SEQ_ATTEST_STEPS = ("fetch", "risc0", "checkpoint", "build", "data", "run", "check", "summary")
 
 
-@check(id="lez040-run-sequencer-attest", family="record", mode="offline", rows=(), evidence=(), needs=("bash", "python3"),
+@check(id="lez040-run-sequencer-attest", family="record", mode="offline", rows=(), evidence=(308,), needs=("bash", "python3"),
        title="sequencer.yml's job sequencer-attest-v040 run on the build box as GitHub runs it: CI's check stage on its "
              "record",
        what=f"{SEQ_ATTEST}/: scripts/ci/sequencer-attest.sh's check stage (every phase's outcomes by exact count and name, "
