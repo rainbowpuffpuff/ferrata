@@ -28,6 +28,7 @@ python3 -I scripts/test_verify_lez040_rc5.py   # the rc5 record and C20 decision
 python3 -I scripts/test_verify_lez040_ids.py   # the v0.4.0 image-id records' tamper tests: seconds
 python3 -I scripts/test_verify_lez040_runs.py  # the v0.4.0 zone runs' tamper tests: seconds
 python3 -I scripts/test_verify_lez040_clients.py  # the clients' v0.4.0 records' tamper tests: seconds
+python3 -I scripts/test_verify_zone_v040_realcl.py  # the real-consensus-layer round trip's tamper tests: seconds
 python3 -I scripts/test_verify_f13.py          # the F.13 fee records' tamper tests (ADR 0046's and ADR 0048's): seconds
 python3 -I scripts/test_verify_f7.py           # the F.7 runs' records' tamper tests: seconds
 python3 -I scripts/test_verify_bridge.py       # the bridge records' tamper tests: seconds
