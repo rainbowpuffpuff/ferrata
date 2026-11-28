@@ -70,7 +70,7 @@ git status --short                         # no uncommitted source/dependency/de
    `bridge-binaries` (the attestor and `realblocks-crown` read v0.4.0's blocks; the rule programs and `release.bin` are the
    recorded builds), `rule-b-accepted` (the v0.4.0 zone's bridge run mined `submitCandidate`, `finalizeAttested` and both
    releases), `private-attest` (the live driver's private attestation applied on v0.4.0), `gas-drop` (the setup records
-   the relayer's initial key) and `web` (the site archive is this tree's site byte for byte: every file it holds is this tree's, none outside `build/`, `explorer/`, `wallet/`, `msg/`, `names/js/`, none of the files `install-web.sh` serves missing; an archive packed from an rc3 tree differs in the port's site files). Tests: `deploy/testnet/tests/test_v040_pins.py`.
+   the relayer's initial key) and `web` (the site archive is this tree's site byte for byte: every file it holds is this tree's, none outside `build/`, `explorer/`, `wallet/`, `msg/`, `names/js/`, none of the files `install-web.sh` serves missing; an archive packed from another tree fails where its site differs: an rc3 tree's in 9 served files against the integrated tree, none against this branch alone; plain files and directories only, no setuid, setgid, sticky or world-writable file). Tests: `deploy/testnet/tests/test_v040_pins.py`.
    The items below say how to make each gate pass.
 
 1. **Selector/manifests/lockfiles and all program binaries.** `lez/scripts/lez-select.sh v0.4.0` must succeed. The 15 v0.4.0 guest records exist (`lez/results/v0.4.0/image-ids.md`, §1's table). Rebuild the reviewed tree with v0.4.0 selected and stage the binaries. The publisher pins take v0.4.0's builds on v0.4.0: `deploy.sh bundle` packs `ferrata_lez.bin`, `ferrata_bridge.bin` (this tree's bridge, not B1), `ferrata_holdings.bin` and `ferrata_consumer.bin` with their v0.4.0 sha256s; `deploy-programs.sh` gives the day-one kit that bridge and publishes it as `programs.json`'s `ferrata_bridge`; `lez/testnet04/day1.sh` checks v0.4.0's ids; the site reads that entry and serves `idl/ferrata_bridge.idl.json` (`deploy/testnet/tests/test_v040_pins.py`, `test_install_web.py`). No artifact is approved for deployment until these checks pass. Verify, rather than trusting filenames:
@@ -173,7 +173,7 @@ reviewed builds), and `ferrata-relayer` comes with the bridge binaries under the
 
 ### 3.5 New keys, genesis, node, and sequencer
 
-**Sends:** `run install` starts the node, the sequencer, the indexer, the explorer, the topup and status timers, the gateway (with its faucet, which sends LEZ to whoever asks once ingress opens) and caddy, and sends live transactions: Bedrock funding transfers paid from the node's stake key (`install.sh`) and the published test accounts' LEZ swept into the faucet, signed by those accounts (`ferrata-sweep-published`). The two checks after it read only.
+**Sends:** `run install` starts the node, the sequencer, the indexer, the explorer, the status timer and the topup timer (which tops up on its own), the gateway with its faucet (which sends LEZ to whoever asks) and caddy, which opens ingress; it sends live transactions: Bedrock funding transfers paid from the node's stake key (`install.sh`) and the published test accounts' LEZ swept into the faucet, signed by those accounts (`ferrata-sweep-published`). Of the two commands after it the first reads only and the second stops caddy and the gateway again.
 
 
 ```sh
@@ -186,7 +186,7 @@ Expected: two `v0.4.0` markers, `typed keys: 2` (66 hex characters each; the com
 
 ### 3.6 Programs: plan, fund, run, publish, handover
 
-**Sends:** `plan`, `publish` and `verify` read only; `fund` sends LEZ transfers from the operator's account; `run` deploys the attestation and bridge programs, initialises the Sepolia instance (LEZ transactions) and leaves the kit's updater running detached, which from then on sends LEZ transactions on its own; `handover` moves it under systemd and starts attest-monitor; `deploy-extra-programs.sh` deploys each program it is given (LEZ transactions paid by the operator).
+**Sends:** `plan`, `publish` and `verify` read only; `fund` sends LEZ transfers from the operator's account; `run` deploys the attestation and bridge programs, initialises the Sepolia instance and sends one attestation (LEZ transactions), and leaves the kit's updater running detached, which from then on sends LEZ transactions on its own; `handover` moves it under systemd, starts attest-monitor and reruns `install-web.sh` (which restarts caddy); `deploy-extra-programs.sh` deploys each program it is given (LEZ transactions paid by the operator).
 
 
 ```sh
@@ -254,7 +254,7 @@ Expected: dry and live vault deployments bind slot 2 to the new config id; `brid
 
 ### 3.8 Gas-drop relayer: new seed, guest, account, and funding
 
-**Sends:** `init` sends nothing; the operator's transfer to the relayer's account and `fund` send LEZ transactions (`fund` a proven private one); `start` starts the relayer, which from then on sends gas drops on its own.
+**Sends:** `init` sends nothing; the operator's transfer to the relayer's account and `fund` send LEZ transactions (`fund` a proven private one); `start` starts the relayer, which from then on sends gas drops on its own; `start` also restarts the gateway.
 
 
 The gas drop is chain-local too. `/opt/ferrata/programs/gasdrop.bin`, `ferrata`, `ferrata-gasdrop` and `seqnet-fund` are on

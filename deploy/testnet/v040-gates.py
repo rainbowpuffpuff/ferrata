@@ -37,8 +37,10 @@ The exit status is 0 only when every gate passes; the network must not be moved 
                    and check the relayer's typed initial key on v0.4.0 (§3.8)
   web              --web TGZ: the site archive is this tree's site (README: Artifacts): its five pages and configs regular,
                    non-empty, the configs JSON objects; each file it holds byte for byte this tree's (build/, explorer/,
-                   wallet/, msg/ from deploy/testnet/web/, names/js/), none outside them, and none of the files
-                   install-web.sh serves from a part it carries missing (an rc3 archive differs in the port's files)
+                   wallet/, msg/ from deploy/testnet/web/, names/js/) and each directory one of this tree's, none outside
+                   them, every part there and none of the files install-web.sh serves missing; plain files and
+                   directories only, no setuid, setgid, sticky or world-writable file. An archive packed from another
+                   tree fails where its site differs (an rc3 tree's: 9 served files against the integrated tree)
 """
 import argparse
 import hashlib
@@ -586,17 +588,35 @@ def gate_gas_drop(root, a):
 
 
 WEB_REQUIRED = ("build/index.html", "explorer/index.html", "explorer/config.json", "wallet/index.html", "wallet/config.json")
+def _package_json(rel):   # install-web.sh's `-name 'package*.json'`, at any depth
+    base = rel.rsplit("/", 1)[-1]
+    return base.startswith("package") and base.endswith(".json")
+
+
 # The site archive's parts and where this tree keeps each (deploy/testnet/README.md, Artifacts: packed from this tree),
 # with the files install-web.sh serves from it: (archive prefix, tree directory, is a file under it served?).
 SITE_PARTS = (
     ("build/", "deploy/testnet/web/build/", lambda rel: True),
     ("explorer/", "deploy/testnet/web/explorer/", lambda rel: not rel.startswith("test/") and rel != "package.json"),
-    ("wallet/", "deploy/testnet/web/wallet/", lambda rel: not rel.startswith("test/") and rel not in ("README.md", "build.sh", "entry.js")
-     and not (rel.startswith("package") and rel.endswith(".json"))),
-    ("msg/", "deploy/testnet/web/msg/", lambda rel: not rel.startswith("test/") and rel != "README.md"
-     and not (rel.startswith("package") and rel.endswith(".json"))),
+    ("wallet/", "deploy/testnet/web/wallet/", lambda rel: not rel.startswith("test/")
+     and rel.rsplit("/", 1)[-1] not in ("README.md", "build.sh", "entry.js") and not _package_json(rel)),
+    ("msg/", "deploy/testnet/web/msg/", lambda rel: not rel.startswith("test/") and rel.rsplit("/", 1)[-1] != "README.md"
+     and not _package_json(rel)),
     ("names/js/", "names/js/", lambda rel: not rel.startswith("test/") and rel.endswith((".js", ".mjs"))),
 )
+
+
+def site_dir_problems(root, dirs):
+    """Directories the archive declares under a site part that are not directories of this tree's site (an empty one,
+    or one where the tree has a file, would make install-web.sh stop half way)."""
+    bad = []
+    for name in sorted(dirs):
+        for pre, tree, _ in SITE_PARTS:
+            if (name + "/").startswith(pre) and len(name) + 1 > len(pre):
+                if not os.path.isdir(os.path.join(root, tree, name[len(pre):])):
+                    bad.append(name)
+                break
+    return [f"directories that are not this tree's: {', '.join(bad[:5])}{' ...' if len(bad) > 5 else ''} ({len(bad)})"] if bad else []
 
 
 def site_problems(root, t, by_name):
@@ -645,13 +665,16 @@ def gate_web(root, a):
         with tarfile.open(a.web, "r:gz") as t:
             members = t.getmembers()
             names = {m.name.removeprefix("./") for m in members if m.isfile()}
+            members = [m for m in members if m.name not in (".", "./")]   # the root of `tar -C stage .`
             problems = [f"{m.name}: not a plain relative path" for m in members
                         if m.name.startswith("/") or ".." in pathlib.PurePosixPath(m.name).parts or m.issym() or m.islnk()
                         or any(c in ("", ".") for c in m.name.removeprefix("./").rstrip("/").split("/"))]
             # install-web.sh unpacks as root and copies build/ into the web root: plain files and directories only, no
             # file setuid, setgid, sticky or writable by others than its owner
             problems += [f"{m.name}: not a regular file or directory" for m in members if not (m.isfile() or m.isdir())]
-            problems += [f"{m.name}: mode {m.mode:o}" for m in members if m.isfile() and m.mode & 0o7022]
+            problems += [f"{m.name}: mode {m.mode:o}" for m in members if m.isfile() and m.mode & 0o7002]
+            dirs = {m.name.removeprefix("./").rstrip("/") for m in members if m.isdir()}
+            problems += site_dir_problems(root, dirs)
             problems += [f"no {n} (a regular file)" for n in WEB_REQUIRED if n not in names]
             by_name = {m.name.removeprefix("./"): m for m in members if m.isfile()}
             for n in WEB_REQUIRED:
