@@ -17,7 +17,13 @@ Today’s host runs the units and pinned artifacts in `deploy/testnet/README.md`
 | Fees/messaging | previous fee and cross-zone configuration | private transactions metered by size; a signing public account may pay a private fee; receipts report payment; cross-zone messaging removed | 1044, 1080, 1107, 1147 |
 | Bridge | Sepolia vault bound to rc3 configuration and rule (A)/(B) | new configuration and vault; rebuild rule (A)/(B) for 0.4.0-rc.2 blocks; initialise pairing again | 1154 plus bridge deployment |
 
-The rule (B) result on a v0.4.0 zone: RULE_B_RESULT
+The rule (B) result on a v0.4.0 zone (28 Nov 2026, [`e2e/runs/zone-bridge-v040/`](../../e2e/runs/zone-bridge-v040/README.md)):
+**accepted.** On a zone of four v0.4.0 sequencers on a 0.4.0-rc.2 node, the four attestors (built with `lez-0-4-0`)
+signed T1; three of four went into a rule (B) input over the zone's real blocks that `checkpoint_b_lez040` accepted and
+proved; the vault pinning `checkpoint_b_lez040` and `release_31` took the checkpoint (`submitCandidate`,
+`finalizeAttested`) and paid both burns' releases through RISC Zero's verifier 3.1.0, after the claims (one private) and
+burns (one private) on the zone, every private step proven for real. `python3 -I scripts/verify.py
+lez040-run-zone-bridge` re-checks the record offline. The Ethereum side was a local anvil, as in every rehearsal here.
 
 The bridge's v0.4.0 programs and tools (all built from this tree; ids as RISC Zero 3.1.0 computes them):
 
@@ -215,7 +221,11 @@ MODAL_PROFILE=OWNER_PROFILE modal run vault/script/deploy_sepolia.py --params P.
 `crown-driver`, `realblocks-crown`, `ferrata_attestor` (the last two built with `lez-0-4-0`), `release.bin` (sha256
 `d0fdcac9…`) and `checkpoint_b_lez040.bin` (sha256 `c6ce9c21ff3175dc5a90e17c207c58fa1de5599c6d65eee10b80da386e8dea9c`).
 The vault's parameters file follows `vault/script/params/sepolia-v040.template.json` (its rule (B) and release ids are
-the ones above); `deploy_core.py` refuses a v0.4.0 id beside a release candidate's.
+the ones above); `deploy_core.py` refuses a v0.4.0 id beside a release candidate's. The vault step with these programs
+was rehearsed on a fork of Sepolia (`vault/results/fork-rehearsal-v040/`, lez-040r-vault: `script/deploy.sh` as the owner
+runs it, the vault at the address the v0.4.0 zone's configuration names, the round trip's checkpoint final and both
+releases paid), and `vault/test/real/ZoneBridgeV040.t.sol` (lez-040r-vault) runs the round trip's real seals against
+RISC Zero's verifier.
 
 Expected: dry and live vault deployments bind slot 2 to the new config id; `bridge-start --dry` prints `"ok": true`; pairing/attestor setup creates fresh state, and the three bridge units become active. Fund the new watcher/relayer addresses before live start as the existing installer instructs. The old vault remains on Sepolia but is not part of this zone.
 
@@ -262,15 +272,16 @@ sequencer with LEZ's wallet, a public and a private transfer with receipts and a
 a node 0.4.0-rc.2 ([`zone-v040-four-keys-1/`](../../e2e/runs/zone-v040-four-keys-1/README.md)); the committee's
 parameter vote and an unstake paid 69 node blocks (2 × `finality_depth` − 1) after its key's removal
 ([`zone-v040-vote-2/`](../../e2e/runs/zone-v040-vote-2/README.md)). The test network's own `local.json` genesis gives
-`finality_depth` 35 too: an operator's full unstake on the redeployed network waits that long. Also: `sequencer-attest`
-rehearsed on a box ([`e2e/runs/ci-sequencer-attest-v040/`](../../e2e/runs/ci-sequencer-attest-v040/README.md): the
-attestation program deployed, Init, period and finality updates, the scenarios and the consumption as designed; the
-private attestation not sent: its credit receipt, proven for real, was dropped by the standalone sequencer; an
-earlier attempt was refused for an empty fee note). The bridge's deposit-to-burn half
-([`e2e/runs/zone-bridge-v040/`](../../e2e/runs/zone-bridge-v040/README.md): both claims and both burns applied; no
-attestation, so no release). Beside this branch, at the integration: the clients' v0.4.0 runs (`cli/results/v040-*`), the
-harness on v0.4.0 (`docs/port-v0.4.0/harness-a7a45cb6/`), and the wallet's and explorer's replays. None of it is a
-deployment rehearsal.
+`finality_depth` 35 too: an operator's full unstake on the redeployed network waits that long. The CI jobs' commands on
+the box: `sequencer-zone-v040`, every step passing ([`e2e/runs/ci-zone-v040/`](../../e2e/runs/ci-zone-v040/README.md)),
+and `sequencer-attest-v040`, every phase as designed with the live driver's private attestation applied
+([`e2e/runs/ci-sequencer-attest-v040/`](../../e2e/runs/ci-sequencer-attest-v040/README.md): the attestation program
+deployed, Init, period and finality updates, the scenarios, the consumption, the private account's pending credit
+received and `AttestPrivately` proven for real). The bridge's whole round trip on a zone of four with real proofs
+([`e2e/runs/zone-bridge-v040/`](../../e2e/runs/zone-bridge-v040/README.md): both claims, both burns, the attestors'
+signatures, the rule (B) checkpoint, both releases paid by the vault). Beside this branch, at the integration: the
+clients' v0.4.0 runs (`cli/results/v040-*`), the harness on v0.4.0 (`docs/port-v0.4.0/harness-a7a45cb6/`), and the
+wallet's and explorer's replays. None of it is a deployment rehearsal.
 
 ## 4. What changes for users
 
@@ -305,14 +316,26 @@ Expected: old chain height/state resumes and rc3 accounts, faucet, programs, exp
 
 ## 6. What this tree does not yet provide for v0.4.0
 
-The network **must not be moved** until each item below is supplied and its §2 gate has passed:
+The network **must not be moved** until `deploy/testnet/v040-gates.py` passes every gate (§2.0). On this tree, its
+static gates pass (`selector`, `guest-records`, `publisher-pins`, `rule-b-accepted`, `private-attest`, `gas-drop`); the
+gates on staged artifacts need the owner's files, and these are still missing:
 
-- `lez/scripts/lez-select.sh v0.4.0` exists (the selector's fourth tag, `lez/lockfiles/v0.4.0.patch`, feature `lez-040`), so `provision.sh fetch` selects v0.4.0; whether every crate this host builds (`ferrata-day1`, `ferrata-updater`, `attest-monitor`) builds and works on it is the next gates' question.
-- The 15 v0.4.0 guest records exist (`lez/results/v0.4.0/image-ids.md`; `docs/image-ids.md`'s "LEZ v0.4.0" section from lez-040-verify), reproducible with `scripts/verify-lez040-ids.sh` (lez-040-verify). Still rc3's: `scripts/reproduce-image-ids.sh` (pinned to rc1), `deploy.sh bundle` (it requires `ferrata_bridge_b1.bin` and writes rc3's `SHA256SUMS`), the day1/publish pins (`deploy.sh`, `lez/testnet04/day1.sh`), the extra sites and the IDL. Staged v0.4.0 binaries and their publisher changes are missing.
-- `ferrata-day1` and `ferrata-updater` have v0.4.0 code: built with v0.4.0 selected, the updater passed its recorded-data tests and demo (`docs/port-v0.4.0/harness-a7a45cb6/`, at the integration), and the attestation program took its Init, period and finality updates on v0.4.0 ([`e2e/runs/ci-sequencer-attest-v040/`](../../e2e/runs/ci-sequencer-attest-v040/README.md)). The live driver's private attestation is not shown: in the latest rehearsal its credit receipt was dropped by the standalone sequencer (`lez-040-core` `ab7d51c4` waits for inclusion from the submission; not re-run). `attest-monitor` has a v0.4.0 build path (`cli/v040/build.sh`) but no recorded test. The host binaries and their hashes, and an integrated updater/monitor rehearsal, remain gates.
-- The gateway forwards `getSequencerStatus` and `getTransactionReceipt` on v0.4.0, no longer forwards cross-zone dead letters, and takes v0.4.0's typed initial key at the faucet (`deploy/testnet/tests/test_gateway_tag.py`). The published-account sweep and the gas drop need a live rehearsal. The explorer's recursion fallback is rc3's only, and its artifacts are not pinned if the download is refused.
-- The gas drop's funding (§3.8): `ferrata-gasdrop-setup` records the relayer's new account by its id only. On v0.4.0 a
-  transfer to a never-used account needs its typed initial key (`--to-pk`), which the relayer CLI (`ferrata keys`) must
-  print and the setup must record.
-- Clients: use `cli/v040/build.sh` (lez-040-clients), not `cli-rc3/build.sh`. Its release target leaves out `seqnet-fund`. The gas drop and the private fee path are unrehearsed, and the tested artifacts and site metadata must still be staged. `ferrata-status` and `ferrata-bridge-identity` read only fields that v0.4.0's blocks keep (tested on recorded v0.4.0 blocks: `deploy/testnet/tests/test_host_blocks.py`). Their installed binaries and live RPC behaviour remain part of the rehearsal.
-- Bridge: the installer and configuration take the operator's v0.4.0 pins and rule (A)/(B)/release ids. The vault pins what the prover proves with, and checkpoint-core has a v0.4.0 parser. Still to do: build and pin v0.4.0 rule (A)/(B) guests, port the attestor to that parser, and complete a real-proof bridge/vault rehearsal through checkpoint and release. No accepted rule (B) result and no v0.4.0 rule (A)/(B) image ids exist yet; this remains a hard gate.
+- **Host binaries and their records.** `ferrata-day1` and `ferrata-updater` have v0.4.0 code (built with v0.4.0
+  selected; the updater's recorded-data tests and demo at the integration, `docs/port-v0.4.0/harness-a7a45cb6/`; the
+  attestation program's Init, period and finality updates and the live driver's private attestation on v0.4.0,
+  `e2e/runs/ci-sequencer-attest-v040/`). Their v0.4.0 builds are recorded in
+  `lez/results/v0.4.0/host-binaries.sha256` (`host-binaries.md`: from `lez-040-core` `ab7d51c4`), the clients' tools in
+  `cli/results/v040-box-builds-1/SHA256SUMS` (lez-040-clients), `seqnet-fund` among them (`cli/v040/build.sh`'s release
+  target leaves it out: build it as that record says). The `host-binaries` gate takes exactly those builds; `attest-monitor`
+  has a record there too but no test against a running v0.4.0 host.
+- **A rehearsal of the host itself.** The updater and monitor against a v0.4.0 sequencer as the host runs them, the
+  published-account sweep, the gas drop (`ferrata-gasdrop-setup` records the relayer's typed initial key and §3.8 funds
+  it with `--to-pk`, tested offline, never run), and the explorer's recursion fallback (rc3's only; its artifacts are
+  not pinned if the download is refused). `ferrata-status` and `ferrata-bridge-identity` read only fields v0.4.0's
+  blocks keep (`deploy/testnet/tests/test_host_blocks.py`); their live RPC behaviour is part of that rehearsal.
+- **The staged artifacts:** the four site programs, the five bridge binaries and the three rule programs, the gas-drop
+  guest and the site archive (§2.0's `--programs`, `--art`, `--bridge-bin`, `--programs31`, `--web`).
+- **CI on GitHub.** Both sequencer jobs' commands passed on the build box (above); `sequencer-attest-v040` keeps
+  `continue-on-error` until a GitHub run passes.
+- The runbook itself has never been executed; only §3.7's installer command and the gates are tested
+  (`deploy/testnet/tests/test_bridge_tag.py`, `test_v040_pins.py`).

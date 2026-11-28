@@ -1,0 +1,22 @@
+{
+  "image_id": "0x04a6ba29daefeb1472969677699cbfa6fb8cf937ea34e4632bdd293e75b36e7f",
+  "input_sha256": "043586bacf64f06be623cc1b7c42975af1f930b42cd0bc4bd22c8ad705e1d2a8",
+  "journal_equals_native": true,
+  "loadavg_after": "0.00 0.00 0.00 1/15 452",
+  "loadavg_before": "0.00 0.00 0.00 1/15 332",
+  "paging_cycles": 1846118,
+  "program_sha256": "c6ce9c21ff3175dc5a90e17c207c58fa1de5599c6d65eee10b80da386e8dea9c",
+  "prover": "r0vm, CPU",
+  "rayon_num_threads": null,
+  "receipt_bytes": 224314,
+  "receipt_kind": "succinct",
+  "receipt_sha256": "52e84659d3c39d979192db8325c4cff1436481287cf107a84cbcb9bc69c7c809",
+  "reserved_cycles": 740320,
+  "risc0_zkvm": "3.1.0",
+  "segments": 23,
+  "threads": 32,
+  "total_cycles": 24117248,
+  "user_cycles": 21530810,
+  "verifies": true,
+  "wall_s": 1700.779005347
+}

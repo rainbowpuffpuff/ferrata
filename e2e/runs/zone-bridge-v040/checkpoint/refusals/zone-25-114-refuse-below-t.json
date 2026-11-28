@@ -1,0 +1,48 @@
+{
+  "attestations": [
+    {
+      "attestation_key": "99117c3a4de8dc7af2f8461cd0f7e6cb58acd1217caf606d6e199cf9741d0b73",
+      "channel_key": "4d5a2a28cd75c1f2a9e96e9a2558c9fbd18041dee124325d8cab3042101c8479",
+      "tip_id": 114
+    },
+    {
+      "attestation_key": "6f269d03897231ef60e27f7f1a86ae1ce29f6414d36fb547898254833163a2b9",
+      "channel_key": "6b45fe698a819dc0360672f8492c5f67807daa576a0da139375c4b3dae3c2afb",
+      "tip_id": 114
+    }
+  ],
+  "block_bytes": 808346,
+  "blocks": 89,
+  "blocks_to_t": 89,
+  "config_tip_hash": "92225d617059518d5c3dbb65da3ee796b043bc753b97d33a29bef20d6e5562ee",
+  "deployment": {
+    "channel_id": "0101010101010101010101010101010101010101010101010101010101010101",
+    "evm_chain_id": "0000000000000000000000000000000000000000000000000000000000aa36a7",
+    "lez_config_id": "baa5af860825ad539fcf627dba90f1872bfa8f6d3e651dac81bfc067ccbd7b54",
+    "vault": "0x78c360569aa61a70d8f45d2d940211c863b8d672"
+  },
+  "description": "must be refused: 2 real attestations of the t = 3 that n = 4 needs",
+  "expect_refusal": "Core(InsufficientAttestations { have: 2, need: 3 })",
+  "input_bytes": 811032,
+  "keys": [
+    "4d5a2a28cd75c1f2a9e96e9a2558c9fbd18041dee124325d8cab3042101c8479",
+    "1a074e4376b7700e5bc526ccad66a60469948484b1edf745fbd4f6b40342110a",
+    "5b6cc548cb8b7266a7a3a1d8b84920ae67fa74ae5912d325d8ea483a4ed571d1",
+    "6b45fe698a819dc0360672f8492c5f67807daa576a0da139375c4b3dae3c2afb"
+  ],
+  "kind": "checkpoint-b",
+  "n": 4,
+  "n_min": 4,
+  "name": "zone-25-114-refuse-below-t",
+  "native": "refused: Core(InsufficientAttestations { have: 2, need: 3 })",
+  "parent_state": "7bf7084fe497239a5f3ea0d8b3c3778b56de8aec94706cd6dddd5fb0bb313c6e",
+  "parent_tip_hash": "63a472e86971d1ba491c625052bd5d5e58562e9edec6814bcd1fdae9b076bd4e",
+  "parent_tip_id": 25,
+  "posting_timeframe": 60,
+  "segments": 0,
+  "t": 3,
+  "t_min": 3,
+  "tip": 114,
+  "tip_hash": "b70d34f5cbdfa9490bec1e35587c6d788dc57894c67f3616546565b67e930e1e",
+  "transactions": 194
+}
