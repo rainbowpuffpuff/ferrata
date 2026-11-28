@@ -554,7 +554,7 @@ def _words(command: str) -> list:
 
 def _is_run_record(path: str) -> bool:
     p = path.rstrip("/")
-    web = p.startswith("deploy/testnet/web/") and "/test/results/" in p + "/"
+    web = p.startswith("deploy/testnet/web/results/") or (p.startswith("deploy/testnet/web/") and "/test/results/" in p + "/")
     return web or any(p.startswith(d) and len(p) > len(d.rstrip("/")) for d in RUN_RECORD_DIRS)
 
 
@@ -876,7 +876,7 @@ def lez040_catalogue(ctx):
                     problems.append(f"{row_id}: recorded-run path {path} does not exist under the repository root")
                 elif not _is_run_record(path):
                     problems.append(f"{row_id}: recorded-run path {path} is not a run's record (under "
-                                    f"{', '.join(RUN_RECORD_DIRS)} or deploy/testnet/web/*/test/results/)")
+                                    f"{', '.join(RUN_RECORD_DIRS)}, deploy/testnet/web/results/ or deploy/testnet/web/*/test/results/)")
                 elif not _read_by(path, other_inputs):
                     problems.append(f"{row_id}: recorded-run path {path} is in no other lez040 check's inputs")
         elif status == "not ported":
