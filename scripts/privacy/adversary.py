@@ -214,8 +214,9 @@ def framed_message_prefix(tx, digest, circuit_id, limit):
     length, then the bytes) of the message's first `n` bytes (`tx[1:1 + n]`, after the transaction's variant byte)
     for the `n <= limit` whose ReceiptClaim::ok(circuit id, frame) has that digest; None if no prefix does. LEZ
     v0.4.0 verifies a receipt against `to_borsh_frame(&(public_context, execution))`, the message's first two
-    fields (upstream `Proof::is_valid_for`), and accepts only claims pruned to their digest."""
-    for n in range(1, min(limit, len(tx) - 1) + 1):
+    fields (upstream `Proof::is_valid_for`), and accepts only claims pruned to their digest. Tried from the longest
+    prefix down: the journal ends a few bytes before the message does (its last fields: nonces, fee, evidence)."""
+    for n in range(min(limit, len(tx) - 1), 0, -1):
         journal = n.to_bytes(4, "little") + tx[1:1 + n]
         if claim_ok_digest(circuit_id, journal) == digest:
             return journal
@@ -477,9 +478,19 @@ def gate(recs, ctx):
             # unrelated bytes (block 5 is `05 00…`, which the 10^8 fee reserve also contains).
             if cls is not None and (norm(n), v) not in common and not n.startswith(("block.", "commitment_root.")):
                 allowed.add(v)
-        for n, v in x.fields:  # a declared actor is account ‖ program: cut it whole
+        for n, v in x.fields:  # a declared actor is account ‖ program (‖ authority on v0.4.0): cut it whole
             if norm(n) == "public_context.actors[]" and v[:32] in allowed:
                 allowed.add(v)
+        # What a cut actor entry says beyond its account must not vary: its program and, on LEZ v0.4.0
+        # (`BTreeMap<Actor, Authority>`), its authority. Kept, with the account's role (the classified field it is) in
+        # its place, and compared below as a sorted list: the entries sort by account, so where a fresh one sits is a
+        # function of its own id, not of its user.
+        role = {}
+        for n, v in sorted(x.fields):
+            if classify(n)[0] is not None and norm(n) != "public_context.actors[]":
+                role.setdefault(v, norm(n))
+        cut_actors = sorted(role.get(v[:32], "?").encode() + b"|" + v[32:]
+                            for n, v in x.fields if norm(n) == "public_context.actors[]" and v[:32] in allowed)
         parts = []
         if x.chain == "lez":
             parts.append(("tx", cut(dict(x.blobs)["tx"], allowed)))
@@ -497,12 +508,7 @@ def gate(recs, ctx):
                 else:
                     entries.append(cut(acc, allowed) + b"|" + cut(before, allowed) + b"|" + cut(after, allowed))
             parts.append(("diff", b"\n".join(sorted(entries))))
-            # LEZ v0.4.0 declares each actor with its authority (`BTreeMap<Actor, Authority>`: the entry's last byte),
-            # which the cut takes with a varying actor's entry; compared here as a multiset (the entries sort by actor,
-            # so where a fresh actor's entry sits is a function of its own id), so the cut hides no authority that
-            # differs between records. The release candidates declare actors without one: empty in every record.
-            parts.append(("public_context.actors[].authority", b"".join(sorted(
-                v for n, v in x.fields if norm(n) == "public_context.actors[].authority"))))
+            parts.append(("public_context.actors[] cut (role, program, authority)", b"\n".join(cut_actors)))
         else:
             for n, v in x.fields:
                 if classify(n)[0] is None:
@@ -1325,6 +1331,8 @@ def main():
         lez_receipts[k] = {n: sorted(v) for n, v in vals.items()}
     results["lez_receipts"] = lez_receipts
 
+    if lez_json.get("shape") == "wallet":
+        results["shape"] = "wallet"  # LEZ's wallet shape: no byte-for-byte repeat (check-results.py --no-published)
     (out_dir / "results.json").write_text(json.dumps(results, indent=1, default=lambda v: v.hex() if isinstance(v, bytes) else str(v)))
     write_markdown(out_dir, results, lez_json, scenario, n_users, half)
     print(json.dumps({"gate": {k: v["pass"] for k, v in results["gate"].items()},
@@ -1386,7 +1394,8 @@ def write_markdown(out_dir, results, lez_json, scenario, n, half):
     if lez_json.get("shape") == "wallet":
         s += ["Private claims and burns built as LEZ's wallet builds every private transaction (`FERRATA_PRIVACY_SHAPE="
               "wallet`: dummy actions up to seven, notes padded, the fee refunded to the payer's alias under a recovery "
-              "note, the wallet's own randomness): such a run does not repeat byte for byte.", ""]
+              "note). The dummies, the other actors' aliases and the recovery note's key come from the operating "
+              "system's randomness, as the wallet draws them: such a run does not repeat byte for byte.", ""]
     s += ["## The differential gate", "", "| records | bytes (LEZ transaction / Ethereum calldata), min-max | identical once nullifiers, fresh randomness, own addresses and time are cut |", "|---|---|---|"]
     for k, v in results["gate"].items():
         lo, hi = results["sizes"][k]
