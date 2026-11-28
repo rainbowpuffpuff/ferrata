@@ -1,0 +1,14 @@
+    Finished `test` profile [optimized + debuginfo] target(s) in 28m 49s
+     Running tests/keys.rs (<scratch>/target-cli-rc/debug/deps/keys-b3a8aee24ada37aa)
+running 2 tests
+test the_json_result_lists_the_accounts_and_their_initial_keys ... ok
+test the_report_names_each_public_account_and_on_v040_its_initial_key ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+     Running tests/lez_version.rs (<scratch>/target-cli-rc/debug/deps/lez_version-3d77211a747e2e8e)
+running 4 tests
+test an_unknown_answer_stops_without_a_verdict ... ok
+test a_deposit_checks_the_network_first ... ok
+test the_relayer_reads_the_network_before_ethereum ... ok
+test the_network_and_the_build_must_match ... ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+exit 0

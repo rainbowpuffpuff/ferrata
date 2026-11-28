@@ -82,6 +82,14 @@ pub(crate) fn key_state(secret: &[u8; 32], nonce: u128) -> Result<KeyState, Stri
     Ok(s)
 }
 
+/// The key state of a Schnorr public key (what a witness entry's key must commit to).
+#[cfg(test)]
+pub(crate) fn key_state_of(pk: &[u8; 32]) -> KeyState {
+    let mut s = [0u8; 33];
+    s[1..].copy_from_slice(&key_commitment(pk));
+    s
+}
+
 /// account.rs `AccountId::for_initial_key`: `None` for a key state that is not a Schnorr one.
 pub(crate) fn account_id_for_initial_key(state: &KeyState) -> Option<Id> {
     if state[0] != 0 {
@@ -153,8 +161,9 @@ fn u32le(out: &mut Vec<u8>, n: usize) -> Result<(), String> {
     Ok(())
 }
 
-/// The message's borsh. LEZ's `actor_map` and `nonce_map` refuse a key given twice with another value: a repeat with
-/// the same value is dropped (the map's bytes are the same), a conflicting one is refused before anything is signed.
+/// The message's borsh. LEZ's `actor_map` and `nonce_map` refuse any key given twice (DuplicateActor, Nonces); as
+/// lez040.js does, a repeat with the same value is dropped here (the map's bytes are those of one) and a conflicting
+/// one is refused before anything is signed.
 pub(crate) fn encode_message(m: &Message040) -> Result<Vec<u8>, String> {
     let mut actors: Vec<(Actor, Authority)> = Vec::new();
     for (a, auth) in &m.actors {

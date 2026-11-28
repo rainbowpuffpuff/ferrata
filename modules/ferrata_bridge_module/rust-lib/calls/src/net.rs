@@ -21,7 +21,8 @@
 //!
 //! Keys: the person's recovery phrase (BIP-39), sealed by the view to this module's one-time key (`seal.rs`) or made
 //! here (its words sealed back to the view, which shows them once). From it the session keeps, in this process's
-//! memory only, the signing keys of public accounts `/0`..`/7` (LEZ's key tree, `lezkey.rs`) and the bridge keys
+//! memory only, the signing keys of public accounts `/0`..`/7` (LEZ's key tree, `lezkey.rs`; on a LEZ v0.4.0 build,
+//! feature `lez-040`, each account's secret, from which `lezkey040.rs` derives a key per nonce) and the bridge keys
 //! (kAuth, kView); the phrase, the 64-byte seed and the bridge seed are wiped as soon as those are derived, and the
 //! keys are wiped when the session ends (close, idle, Basecamp quitting). The process is made non-dumpable while it
 //! holds them (Linux: `PR_SET_DUMPABLE`, so no core dump and no ptrace or /proc reads by other processes of the user).
@@ -1274,7 +1275,7 @@ pub(crate) fn confirm(id: &str) -> Result<Value, String> {
 }
 
 /// One claim at the network's faucet for public account `/index` (its id and public key: a never-used account needs
-/// the key as LEZ's admission evidence). The faucet's limits are its own (one claim per account per day). Its credit
+/// the key as LEZ's admission evidence; on LEZ v0.4.0 its initial key state, 66 hex). The faucet's limits are its own (one claim per account per day). Its credit
 /// is looked for while the call has time; the reply says when it was not seen yet.
 pub(crate) fn faucet(index: u32) -> Result<Value, String> {
     let (id, key) = public_account(index)?;
@@ -1399,6 +1400,64 @@ pub(crate) mod tests {
         /// Claims a strict stand-in decoded, in its program's layout, from accepted public transactions.
         pub decoded: Arc<Mutex<Vec<deployed::DecodedClaim>>>,
         pub base_fee: Arc<std::sync::atomic::AtomicU64>,
+        /// The nonce getAccountsNonces answers for every account (0 unless a test sets it).
+        pub nonce: Arc<std::sync::atomic::AtomicU64>,
+    }
+
+    /// A LEZ v0.4.0 public message as `lezkey040::encode_message` writes it, read back field by field (every byte).
+    #[cfg(feature = "lez-040")]
+    #[derive(Debug)]
+    pub(crate) struct Message040View {
+        pub actors: Vec<([u8; 32], [u8; 32], u8)>,
+        pub authorized: Vec<[u8; 32]>,
+        pub to: ([u8; 32], [u8; 32]),
+        pub data: Vec<u8>,
+        pub nonces: Vec<([u8; 32], u128)>,
+        pub fee: Option<([u8; 32], u64, u64, u128)>,
+        pub evidence: Vec<Vec<u8>>,
+    }
+
+    #[cfg(feature = "lez-040")]
+    pub(crate) fn decode_message040(m: &[u8]) -> Message040View {
+        let mut at = 0usize;
+        let mut take = |n: usize| -> Vec<u8> {
+            let s = m.get(at..at + n).expect("the message ends early").to_vec();
+            at += n;
+            s
+        };
+        let id = |b: Vec<u8>| -> [u8; 32] { b.try_into().unwrap() };
+        let count = |b: Vec<u8>| u32::from_le_bytes(b.try_into().unwrap()) as usize;
+        let n = count(take(4));
+        let actors = (0..n).map(|_| (id(take(32)), id(take(32)), take(1)[0])).collect();
+        let n = count(take(4));
+        let authorized = (0..n).map(|_| id(take(32))).collect();
+        assert_eq!(count(take(4)), 0, "no promotions");
+        assert_eq!(count(take(4)), 0, "no private signers");
+        let to = (id(take(32)), id(take(32)));
+        let n = count(take(4));
+        let data = take(n);
+        let n = count(take(4));
+        let nonces = (0..n).map(|_| (id(take(32)), u128::from_le_bytes(take(16).try_into().unwrap()))).collect();
+        let fee = match take(1)[0] {
+            0 => None,
+            1 => Some((
+                id(take(32)),
+                u64::from_le_bytes(take(8).try_into().unwrap()),
+                u64::from_le_bytes(take(8).try_into().unwrap()),
+                u128::from_le_bytes(take(16).try_into().unwrap()),
+            )),
+            t => panic!("fee option tag {t}"),
+        };
+        let n = count(take(4));
+        let evidence = (0..n)
+            .map(|_| match take(1)[0] {
+                0 => take(33),
+                1 => take(64),
+                t => panic!("evidence tag {t}"),
+            })
+            .collect();
+        assert_eq!(at, m.len(), "bytes after the message's last field");
+        Message040View { actors, authorized, to, data, nonces, fee, evidence }
     }
 
     /// Account /0 of a seed, in the build's LEZ generation.
@@ -1466,7 +1525,8 @@ pub(crate) mod tests {
         let sent = Arc::new(Mutex::new(Vec::new()));
         let decoded = Arc::new(Mutex::new(Vec::new()));
         let base_fee = Arc::new(std::sync::atomic::AtomicU64::new(8));
-        let (m, tx, fee, messages) = (methods.clone(), sent.clone(), base_fee.clone(), decoded.clone());
+        let nonce = Arc::new(std::sync::atomic::AtomicU64::new(0));
+        let (m, tx, fee, messages, at_nonce) = (methods.clone(), sent.clone(), base_fee.clone(), decoded.clone(), nonce.clone());
         let dep = &KNOWN[0];
         let cid: Hash = fixed(&json!(dep.config_id), "c").unwrap();
         let holder_state = borsh::to_vec(&BridgeState::Holder(bw::HolderState {
@@ -1477,7 +1537,8 @@ pub(crate) mod tests {
         std::thread::spawn(move || {
             for s in l.incoming() {
                 let Ok(mut s) = s else { break };
-                let (m, tx, holder_state, fee, messages) = (m.clone(), tx.clone(), holder_state.clone(), fee.clone(), messages.clone());
+                let (m, tx, holder_state, fee, messages, at_nonce) =
+                    (m.clone(), tx.clone(), holder_state.clone(), fee.clone(), messages.clone(), at_nonce.clone());
                 std::thread::spawn(move || {
                     let mut buf = Vec::new();
                     let mut chunk = [0u8; 8192];
@@ -1501,7 +1562,7 @@ pub(crate) mod tests {
                     m.lock().unwrap().push(method.clone());
                     let program = KNOWN[0].bridge_program;
                     let result = match method.as_str() {
-                        "getAccountsNonces" => json!([0]),
+                        "getAccountsNonces" => json!([at_nonce.load(Ordering::SeqCst)]),
                         "getFeeState" => json!({ "base_fee_exec": fee.load(Ordering::SeqCst), "base_fee_stor": 8 }),
                         "getAccountBalance" => json!(10_000_000_000u64),
                         "getLastBlockId" => json!(5),
@@ -1539,7 +1600,7 @@ pub(crate) mod tests {
                 });
             }
         });
-        StandIn { url, methods, sent, decoded, base_fee }
+        StandIn { url, methods, sent, decoded, base_fee, nonce }
     }
 
     #[test]
@@ -2048,14 +2109,65 @@ pub(crate) mod tests {
             let sig = k256::schnorr::Signature::try_from(&rest[41..105]).unwrap();
             let vk = k256::schnorr::VerifyingKey::from_bytes(&rest[105..137]).unwrap();
             assert!(vk.verify_raw(&keyed, &sig).is_ok(), "signed by the payer over the approved keyed hash");
+            assert_eq!(crate::lezkey040::key_state_of(&rest[105..137].try_into().unwrap()), account.initial, "the nonce-0 key");
+            // What the message declares (review round 3): the burn's own actor signs (Signer), the configuration's PDA
+            // does not (None); the authorized accounts and the nonces are /0's alone, at the stand-in's nonce; /0 pays
+            // the declared gas; the fee ceiling is priced at the size sent.
+            let m = decode_message040(message);
+            let mut actors = vec![
+                (*me.account_id.value(), *me.program_account_id.value(), 1u8),
+                (*bw::config_actor(program, &cid).account_id.value(), *program.value(), 0u8),
+            ];
+            actors.sort();
+            assert_eq!(m.actors, actors, "the burn's own actor Signer, the configuration's PDA None");
+            assert_eq!((m.authorized.clone(), m.nonces.clone()), (vec![id0], vec![(id0, 0u128)]), "/0 alone signs, at nonce 0");
+            assert_eq!(m.to, (*me.account_id.value(), *me.program_account_id.value()));
+            assert_eq!(m.evidence.len(), 1, "the configuration's PDA admitted by its seed");
+            let (payer, gas, tip, max_fee) = m.fee.expect("a fee declaration");
+            assert_eq!((payer, gas, tip), (id0, BURN_GAS, 0));
+            assert_eq!(max_fee, lezkey::fee_for(BURN_GAS, raw.len(), 8, 8).1, "the ceiling priced at the size sent");
+            assert_eq!(record["max_fee"], json!(max_fee.to_string()));
         }
         assert!(confirm(&id).unwrap_err().starts_with("refused: no transaction waits"), "used once");
+        // LEZ v0.4.0 at a later nonce (3): the entry is the signature and the nonce-3 key (96 bytes, no initial key
+        // state), the next state that of nonce 4, the ceiling priced at that smaller size (review round 3: the stand-ins
+        // answered nonce 0 only, so this path had not run).
+        #[cfg(feature = "lez-040")]
+        {
+            net.nonce.store(3, Ordering::SeqCst);
+            let record = prepare("burn", b"a burn", &accounts, 0, "Burn (public) of /0", 0, Some(bw::burn_actor(program, &cid, &r)),
+                                 BURN_GAS, json!({ "i": 1 }), 0).unwrap();
+            let done = confirm(record["pending_id"].as_str().unwrap()).unwrap();
+            assert_eq!(done["settled"], true, "{done}");
+            net.nonce.store(0, Ordering::SeqCst);
+            let wires = sent.lock().unwrap().clone();
+            assert_eq!(wires.len(), 2);
+            let raw = base64::engine::general_purpose::STANDARD.decode(&wires[1]).unwrap();
+            let tx = &raw[1..];
+            let account = crate::lezkey040::PublicAccount040::at(&seed, 0).unwrap();
+            let next = crate::lezkey040::next_key_state(&account, 3).unwrap();
+            let (message, rest) = tx.split_at(tx.len() - (4 + 4 + 96 + 33));
+            assert_eq!((&rest[..4], &rest[4..8]), (&1u32.to_le_bytes()[..], &96u32.to_le_bytes()[..]), "one entry, 96 bytes");
+            assert_eq!(&rest[104..], &next[..], "the next key state: nonce 4's");
+            let keyed = crate::lezkey040::message_with_keys(message, &[next]);
+            assert_eq!(hex(&keyed), record["message_hash"].as_str().unwrap());
+            let sig = k256::schnorr::Signature::try_from(&rest[8..72]).unwrap();
+            let vk = k256::schnorr::VerifyingKey::from_bytes(&rest[72..104]).unwrap();
+            assert!(vk.verify_raw(&keyed, &sig).is_ok(), "signed over the approved keyed hash");
+            assert_eq!(crate::lezkey040::key_state_of(&rest[72..104].try_into().unwrap()),
+                       crate::lezkey040::next_key_state(&account, 2).unwrap(), "by the nonce-3 key");
+            let m = decode_message040(message);
+            assert_eq!(m.nonces, vec![(id0, 3u128)]);
+            let (_, _, _, max_fee) = m.fee.unwrap();
+            assert_eq!(max_fee, lezkey::fee_for(BURN_GAS, raw.len(), 8, 8).1, "the ceiling priced at the size sent");
+        }
         // Fees above the ceiling (review L3: the host sets the base fee): refused, nothing waits for approval.
         net.base_fee.store(1_000, Ordering::SeqCst);
         let e = prepare("burn", b"a burn", &accounts, 0, "Burn (public) of /0", 0, None, BURN_GAS, json!({}), 0).unwrap_err();
         assert!(e.contains("above this module's ceiling") && e.contains("nothing was signed"), "{e}");
         assert!(with(|n| Ok(n.pending.is_none())).unwrap());
-        assert_eq!(sent.lock().unwrap().len(), 1);
+        // Nothing sent after the refusal (the v0.4.0 build sent its nonce-3 burn above).
+        assert_eq!(sent.lock().unwrap().len(), if cfg!(feature = "lez-040") { 2 } else { 1 });
         close();
         assert!(!is_open());
     }

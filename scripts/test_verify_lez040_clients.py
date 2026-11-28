@@ -288,6 +288,22 @@ class Lez040ClientsVerifyTamperTests(unittest.TestCase):
         self.assertNotIn("171", out)
         self.assertEqual(out.count('"bridge_seed":"(not recorded)"'), 6, out)
 
+    def test_53_the_recorders_scrub_on_a_log_python_cannot_read(self):
+        # A log that is not UTF-8 throughout: the scrub falls back to its sed rule for strings and flat arrays.
+        script = (ROOT / "cli/v040/roundtrip-clients.sh").read_text(encoding="utf-8")
+        function = re.search(r"^scrub_bridge_seeds\(\) \{\n.*?^\}\n", script, re.M | re.S).group(0)
+        secret = "cd" * 32
+        data = ('{"r":{"bridge_seed":"0x' + secret + '"}}\n').encode() + b'\xff\xfe {"bridge_seed" : [205, 239]}\n'
+        with tempfile.TemporaryDirectory(prefix="scrub-", dir=SCRATCH) as temporary:
+            path = Path(temporary) / "chain-calls.jsonl"
+            path.write_bytes(data)
+            subprocess.run(["bash", "-c", function + 'scrub_bridge_seeds "$1"', "_", str(path)], check=True,
+                           stderr=subprocess.DEVNULL)
+            out = path.read_bytes()
+        self.assertNotIn(secret.encode(), out)
+        self.assertNotIn(b"205", out)
+        self.assertEqual(out.count(b'"bridge_seed":"(not recorded)"'), 2, out)
+
     def _cell(self, run, match, edit):
         def change(data):
             edit(next(c for c in data["results"] if match(c)))

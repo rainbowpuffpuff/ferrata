@@ -370,6 +370,61 @@ fn split_v040(tx: &[u8]) -> (&[u8], &[u8], &[u8]) {
     panic!("not a LEZ v0.4.0 public transaction with one witness entry");
 }
 
+/// What a captured LEZ v0.4.0 public transaction declares, every byte of its message read: the actors with their
+/// authority byte (0 None, 1 Signer), the authorized accounts, the nonces and the fee's payer (review round 3).
+#[cfg(feature = "lez-040")]
+#[allow(clippy::type_complexity)]
+fn declared040(wire: &str) -> (Vec<([u8; 32], [u8; 32], u8)>, Vec<[u8; 32]>, Vec<([u8; 32], u128)>, [u8; 32]) {
+    let raw = base64::engine::general_purpose::STANDARD.decode(wire).unwrap();
+    let (m, _, _) = split_v040(&raw[1..]);
+    let mut at = 0usize;
+    let mut take = |n: usize| -> Vec<u8> {
+        let s = m.get(at..at + n).expect("the message ends early").to_vec();
+        at += n;
+        s
+    };
+    let id = |b: Vec<u8>| -> [u8; 32] { b.try_into().unwrap() };
+    let count = |b: Vec<u8>| u32::from_le_bytes(b.try_into().unwrap()) as usize;
+    let n = count(take(4));
+    let actors = (0..n).map(|_| (id(take(32)), id(take(32)), take(1)[0])).collect();
+    let n = count(take(4));
+    let authorized = (0..n).map(|_| id(take(32))).collect();
+    assert_eq!((count(take(4)), count(take(4))), (0, 0), "no promotions, no private signers");
+    take(64);
+    let n = count(take(4));
+    take(n);
+    let n = count(take(4));
+    let nonces = (0..n).map(|_| (id(take(32)), u128::from_le_bytes(take(16).try_into().unwrap()))).collect();
+    assert_eq!(take(1)[0], 1, "a fee declaration");
+    let payer = id(take(32));
+    take(8 + 8 + 16);
+    let n = count(take(4));
+    for _ in 0..n {
+        let len = if take(1)[0] == 0 { 33 } else { 64 };
+        take(len);
+    }
+    assert_eq!(at, m.len(), "bytes after the message's last field");
+    (actors, authorized, nonces, payer)
+}
+
+/// The sent claim and burn as LEZ v0.4.0 must see them: /0 alone authorized and paying, at the stand-in's nonce 0; the
+/// claim relies on no actor's signature (every actor None: its PDAs and the recipient's holding); the burn on /0's own
+/// actor alone (Signer), its PDAs None. All Signer would be refused at admission (UnsignedAuthority), all None would
+/// revert the burn (NOT_AUTHORIZED) with its fee charged (review round 3).
+#[cfg(feature = "lez-040")]
+fn assert_claim_and_burn_declared040(sent: &[String]) {
+    let id0: [u8; 32] = bs58::decode(ACCOUNT0).into_vec().unwrap().try_into().unwrap();
+    assert_eq!(sent.len(), 2);
+    for (i, wire) in sent.iter().enumerate() {
+        let (actors, authorized, nonces, payer) = declared040(wire);
+        assert_eq!((authorized, nonces, payer), (vec![id0], vec![(id0, 0u128)], id0), "tx {i}: /0 alone signs and pays, at nonce 0");
+        let signers: Vec<[u8; 32]> = actors.iter().filter(|a| a.2 == 1).map(|a| a.0).collect();
+        assert!(actors.iter().all(|a| a.2 <= 1), "tx {i}: an authority byte other than None or Signer");
+        assert_eq!(signers, if i == 0 { vec![] } else { vec![id0] }, "tx {i}: the actors that sign");
+        assert!(actors.len() >= 3, "tx {i}: the call's PDAs are declared");
+    }
+}
+
 /// A captured transaction's root call's data.
 fn captured_bridge_data(wire: &str) -> Result<Vec<u8>, String> {
     let raw = base64::engine::general_purpose::STANDARD.decode(wire).map_err(|e| e.to_string())?;
@@ -737,6 +792,8 @@ fn terminal_calls_file_drives_the_whole_network_session_offline() {
         assert_eq!(st.claims.as_slice(), &[fixture.claim.clone()], "state followed the decoded B1 claim");
         assert_signed(&st.sent[1], burn_done["approved"]["message_hash"].as_str().unwrap());
         assert_eq!(captured_bridge_message(&st.sent[1]).unwrap(), fixture.burn_message);
+        #[cfg(feature = "lez-040")]
+        assert_claim_and_burn_declared040(&st.sent);
         assert_eq!(
             st.decoded.as_slice(),
             &[fixture.burn_message.clone()],
@@ -817,6 +874,8 @@ fn terminal_calls_file_drives_the_whole_network_session_offline() {
         assert_eq!(st.claims.as_slice(), &[fixture.claim.clone()]);
         assert_signed(&st.sent[1], &approved_hash);
         assert_eq!(captured_bridge_message(&st.sent[1]).unwrap(), fixture.burn_message);
+        #[cfg(feature = "lez-040")]
+        assert_claim_and_burn_declared040(&st.sent);
         assert_eq!(st.decoded.as_slice(), &[fixture.burn_message.clone()]);
     }
     assert_ok(&value(&view.call("close", &json!({}))));
