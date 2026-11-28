@@ -252,7 +252,9 @@ def case_paths_let_through(tmp):
                  '{"p": "/proc/\\u0033934125/fd/5"}\n'):
         write(f"{run}/page/record.json", bare)
         refused(run, f"a bare process path ({bare.strip()!r})", "page/record.json:1: a process's path")
-    for home in ('{"e": "a\\n/home/alice/x"}\n', '{"e": "a\\u000a/Users/bob"}\n', '{"e": "x\\t/root"}\n'):
+    for home in ('{"e": "a\\n/home/alice/x"}\n', '{"e": "a\\u000a/Users/bob"}\n', '{"e": "x\\t/root"}\n',
+                 # review round 12: a name written with JSON escapes (json.dumps' default for non-ASCII letters)
+                 '{"p": "/home/\\u00e9mile/x"}\n', '{"p": "/Users/\\u5f20\\u4f1f/work"}\n', '{"p": "/home/\\u00e9mile"}\n'):
         write(f"{run}/page/record.json", home)
         refused(run, f"a home directory after a JSON escape ({home.strip()!r})", "page/record.json:1: a home directory")
     os.remove(f"{run}/page/record.json")
