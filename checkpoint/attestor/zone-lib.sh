@@ -32,6 +32,11 @@ zl_known_tag() { zl_lez_commit "${1:-}" > /dev/null; }
 # zl_is_v040 TAG: exit 0 for v0.4.0 (the release tag; no release candidate of it is a tag here)
 zl_is_v040() { [ "${1:-}" = v0.4.0 ]; }
 
+# zl_lez_layout TAG: the LEZ block layout of the tag's blocks, as `ferrata_attestor layout` and `realblocks-crown --layout`
+# print it: the release candidates encode alike (v0.4.0-rc1), v0.4.0 is the checkpoint crates' build with the cargo
+# feature lez-0-4-0 (exit 1 for an unknown tag)
+zl_lez_layout() { zl_known_tag "${1:-}" || return 1; if zl_is_v040 "$1"; then echo v0.4.0; else echo v0.4.0-rc1; fi; }
+
 # zl_r0vm_version TAG: the r0vm of the tag's risc0-zkvm (Cargo.lock)
 zl_r0vm_version() { if zl_is_v040 "${1:-}"; then echo 3.1.0; else echo 3.0.5; fi; }
 

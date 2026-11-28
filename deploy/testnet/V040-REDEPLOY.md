@@ -1,6 +1,6 @@
 # Moving the public test network from LEZ v0.4.0-rc3 to LEZ v0.4.0
 
-**Not run by this project.** This is the owner’s planned whole-network regenesis, not an in-place upgrade. The present tree still fails the gates in §2 and §6: **do not start this procedure until every gate passes and the rule (B) result below is accepted.** Send the downtime announcement through the network’s normal owner channel.
+**Not run by this project.** This is the owner’s planned whole-network regenesis, not an in-place upgrade. **Do not start this procedure until every gate passes:** `python3 -I deploy/testnet/v040-gates.py --programs "$PROGRAMS_DIR" --art "$ART" --bridge-bin "$BRIDGE_BIN" --programs31 "$P31" --web "$WEB_TGZ"` checks each gate of §2 and §6 against this tree and the staged artifacts (it reads files only: no `aws`, no network) and exits 0 only when all of them pass (§2.0). Send the downtime announcement through the network’s normal owner channel.
 
 ## 1. What runs today and what changes
 
@@ -17,7 +17,30 @@ Today’s host runs the units and pinned artifacts in `deploy/testnet/README.md`
 | Fees/messaging | previous fee and cross-zone configuration | private transactions metered by size; a signing public account may pay a private fee; receipts report payment; cross-zone messaging removed | 1044, 1080, 1107, 1147 |
 | Bridge | Sepolia vault bound to rc3 configuration and rule (A)/(B) | new configuration and vault; rebuild rule (A)/(B) for 0.4.0-rc.2 blocks; initialise pairing again | 1154 plus bridge deployment |
 
-Result of the rule (B) check on a v0.4.0 zone (28 Nov 2026, [`e2e/runs/zone-v040-four-keys-1/`](../../e2e/runs/zone-v040-four-keys-1/README.md)): **refused.** A zone of four v0.4.0 sequencers on a 0.4.0-rc.2 node works (every key inscribes in turn), but this tree's rc3-era attestor stops at the first LEZ block in the channel (`NotStrictlyOrdered { what: "actors" }`: v0.4.0 encodes a transaction's actors as a map, LEZ PR 1144). The Bedrock layer (0.4.0-rc.2's block JSON, inscriptions) was read. `checkpoint_b_0_3_5_31` shares that decoder, so the bridge's checkpoints need rule (A)/(B) programs and an attestor built for v0.4.0's LEZ layout (new image ids, a new vault pinning them) before the bridge can move. Since then `lez-040-core` has added checkpoint-core's v0.4.0 LEZ decoder (feature `lez-0-4-0`; it parses, re-hashes and links all 107 blocks of that run). The attestor and a v0.4.0 rule (B) program are not built on it yet, so the result stands. In the bridge run on v0.4.0 ([`e2e/runs/zone-bridge-v040/`](../../e2e/runs/zone-bridge-v040/README.md)), both deposits were claimed (the private one with a real proof) and both burns applied, but the attestors signed no tip: no checkpoint, no release.
+The rule (B) result on a v0.4.0 zone (28 Nov 2026, [`e2e/runs/zone-bridge-v040/`](../../e2e/runs/zone-bridge-v040/README.md)):
+**accepted.** On a zone of four v0.4.0 sequencers on a 0.4.0-rc.2 node, the four attestors (built with `lez-0-4-0`)
+signed T1; three of four went into a rule (B) input over the zone's real blocks that `checkpoint_b_lez040` accepted and
+proved; the vault pinning `checkpoint_b_lez040` and `release_31` took the checkpoint (`submitCandidate`,
+`finalizeAttested`) and paid both burns' releases through RISC Zero's verifier 3.1.0, after the claims (one private) and
+burns (one private) on the zone, every private step proven for real. `python3 -I scripts/verify.py
+lez040-run-zone-bridge` re-checks the record offline. The Ethereum side was a local anvil, as in every rehearsal here.
+
+The bridge's v0.4.0 programs and tools (all built from this tree; ids as RISC Zero 3.1.0 computes them):
+
+| Piece | v0.4.0 build | Image id | Record |
+|---|---|---|---|
+| attestation program | `ferrata_lez.bin` | `0x95a93abfe4073a7eaad8f86be311af45e7729f1c3dba7f1b0ce016b7b1b8e2f1` | `lez/results/v0.4.0/image-ids.md` |
+| bridge program | `ferrata_bridge.bin` (not rc3's B1) | `0x7e39359d8d447d6e98696a4a64266c0d12aaa2a2bdcfd0a3704545fbbfbc26e0` | same |
+| holdings, consumer | `ferrata_holdings.bin`, `ferrata_consumer.bin` | `0x79a7bab4b979842ed2032f8813fcf60208dea4a7a920c642c1b94be74b64f9fb`, `0x41a36bde4976fb08fafc8df730d0be5dac5520f8eb9081aa42a25c97f01029c2` | same |
+| names, messages | `ferrata_names.bin`, `ferrata_msg.bin`, `ferrata_msg_v2.bin` | `0x9339342a2c1251e00321740f8f4cea330a2f3632f99e5c58a555f17d031937a4`, `0xcefe356029b86d4efd67cd57738cc7010afa8842fd0c35ec12caf7f7eacbe553`, `0xe3c2b44875ad8c5d9bdc93629e991ec40b3960e2f0403ea625b3a65e9bbc7313` | same |
+| rule (B) checkpoint | `checkpoint_b_lez040.bin` | `0x04a6ba29daefeb1472969677699cbfa6fb8cf937ea34e4632bdd293e75b36e7f` | `checkpoint/results/lez-0-4-0/README.md` |
+| rule (A) checkpoint (recorded, unused under rule (B)) | `checkpoint_lez040.bin` | `0xfb78cb9317aa041ca732dc5c5c56073d80539bcac1f193cd0bfe05cfd3bc8b53` | same |
+| segment (verified inside both) | `segment_lez040.bin` | `0xaced869adae255d5595f0f6c4ae20fdb30d2aa9a69a9ca3250bba0df3aa9557d` | same |
+| release (unchanged: it reads the burn tree, not LEZ blocks) | `release.bin` (`release_31`) | `0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd` | `docs/image-ids.md` |
+| attestor, input builder | `ferrata_attestor`, `realblocks-crown`: `cargo build --release --locked --features lez-0-4-0` in `checkpoint/` (`ferrata_attestor layout` and `realblocks-crown --layout` print `v0.4.0`) | - | `checkpoint/attestor/tests/lez_0_4_0*.rs` |
+| vault parameters | `vault/script/params/sepolia-v040.template.json` (rule (B) `checkpoint_b_lez040`, `release_31`; `deploy_core.py` refuses a v0.4.0 id beside an rc id) | - | `scripts/test_deploy_sepolia.py` |
+
+An attestor of the release candidates' layout parses no v0.4.0 block (`NotStrictlyOrdered { what: "actors" }`, LEZ PR 1144) and signs nothing: that is how the first v0.4.0 bridge run stopped. `install-bridge.sh` and `zone-bridge.sh` refuse such a build before they start.
 
 Evidence boundary: the supplied upstream snapshots confirm the `V2`, genesis-key, receipt, stake-layout, `finality_depth`, and `--secret` forms. They carry lockfiles (`Cargo.lock`, `flake.lock`) but no git history. In a git clone of LEZ, v0.4.0 (`a255b42c`) and v0.4.0-rc4 (`313d2a72`) have the same git tree (`3049ef3065d54e7473f8d203200e8289fdfb7c75`, `git rev-parse <tag>^{tree}`): the release is rc4's code. PR provenance, size metering/payment details, non-migration code, and the old-key empty-account runtime result are **not confirmed** there. The release and Bedrock/risc0 pins are independently recorded in `checkpoint/attestor/zone-lib.sh`. Both supplied wallet snapshots mention passwords, so a password *introduced between these tags* is not confirmed. These boundaries do not make reuse of old state or keys safe.
 
@@ -27,11 +50,30 @@ Work from a reviewed, committed tree containing the external v0.4.0 ports; `depl
 
 ```sh
 export ART=/path/to/v040-host-binaries PROGRAMS_DIR=/path/to/v040-programs WEB_TGZ=/path/to/v040-web.tar.gz
+export BRIDGE_BIN=/path/to/v040-bridge-binaries P31=/path/to/v040-rule-programs   # §2.3: the five bridge binaries; release.bin, checkpoint_b_lez040.bin, checkpoint_lez040.bin
 export FERRATA_LEZ_TAG=v0.4.0 D=deploy/testnet/deploy.sh STACK="${STACK:-ferrata-testnet}"
 git status --short                         # no uncommitted source/dependency/deployment changes
 ```
 
-1. **Selector/manifests/lockfiles and all program binaries.** `lez/scripts/lez-select.sh v0.4.0` must succeed. The 15 v0.4.0 guest records exist (`lez/results/v0.4.0/image-ids.md`; `docs/image-ids.md`'s "LEZ v0.4.0" section from lez-040-verify). The gate is to rebuild the reviewed tree, stage the binaries, and port the publisher pins that are still rc3's: `deploy.sh bundle` (it requires `ferrata_bridge_b1.bin` and writes rc3's `SHA256SUMS`), day1/publish (`deploy.sh` and `lez/testnet04/day1.sh` publish rc3 ids), the extra sites and the IDL. No artifact is approved for deployment until these checks pass. Verify, rather than trusting filenames:
+0. **Every gate, checked.** Run the gates script on the reviewed tree and the staged artifacts; it prints one line per
+   gate (`PASS`, `FAIL` and why, or `NOT CHECKED` when an option was not given) and exits 0 only when all pass. Do not
+   continue past a `FAIL` or a `NOT CHECKED`:
+
+   ```sh
+   python3 -I deploy/testnet/v040-gates.py --programs "$PROGRAMS_DIR" --art "$ART" --bridge-bin "$BRIDGE_BIN" --programs31 "$P31" --web "$WEB_TGZ"
+   ```
+
+   Its gates: `selector` (v0.4.0 a selector tag with its lockfile patch), `guest-records` (the 15 LEZ program records,
+   the v0.4.0 checkpoint guests' and `release_31`'s), `programs` (each staged site program is the recorded v0.4.0 build,
+   no B1 bridge), `publisher-pins` (`deploy.sh bundle`, `deploy-programs.sh` and the day-one kit pin v0.4.0's programs),
+   `host-binaries` (the host's tools, `seqnet-fund` included, and a `ferrata` that prints v0.4.0's typed initial key),
+   `bridge-binaries` (the attestor and `realblocks-crown` read v0.4.0's blocks; the rule programs and `release.bin` are the
+   recorded builds), `rule-b-accepted` (the v0.4.0 zone's bridge run mined `submitCandidate`, `finalizeAttested` and both
+   releases), `private-attest` (the live driver's private attestation applied on v0.4.0), `gas-drop` (the setup records
+   the relayer's initial key) and `web` (the site archive reads). Tests: `deploy/testnet/tests/test_v040_pins.py`.
+   The items below say how to make each gate pass.
+
+1. **Selector/manifests/lockfiles and all program binaries.** `lez/scripts/lez-select.sh v0.4.0` must succeed. The 15 v0.4.0 guest records exist (`lez/results/v0.4.0/image-ids.md`, §1's table). Rebuild the reviewed tree with v0.4.0 selected and stage the binaries. The publisher pins take v0.4.0's builds on v0.4.0: `deploy.sh bundle` packs `ferrata_lez.bin`, `ferrata_bridge.bin` (this tree's bridge, not B1), `ferrata_holdings.bin` and `ferrata_consumer.bin` with their v0.4.0 sha256s; `deploy-programs.sh` gives the day-one kit that bridge and publishes it as `programs.json`'s `ferrata_bridge`; `lez/testnet04/day1.sh` checks v0.4.0's ids; the site reads that entry and serves `idl/ferrata_bridge.idl.json` (`deploy/testnet/tests/test_v040_pins.py`, `test_install_web.py`). No artifact is approved for deployment until these checks pass. Verify, rather than trusting filenames:
 
    ```sh
    lez/scripts/lez-select.sh v0.4.0 && test "$(lez/scripts/lez-select.sh --show)" = v0.4.0
@@ -45,7 +87,7 @@ git status --short                         # no uncommitted source/dependency/de
 
    Record each output beside the updated `docs/image-ids.md`; each id must be its v0.4.0 value. Redeploy every additional site program too (holdings, consumer, names, messages, and any others in the current `/programs.json`).
 
-2. **Ferrata services and users’ clients.** `ferrata-day1`, `ferrata-updater`, and `attest-monitor` must be built and exercised against v0.4.0 elsewhere in this project, with their sha256 recorded. The updater must use the final RISC Zero dependencies; day1 must create typed 33-byte genesis keys. The gateway/faucet, published-account sweep, gas-drop tools, status block reader, and Bedrock funding/top-up helpers must pass the same rehearsal. Ship only v0.4.0 web-wallet and `ferrata` CLI builds plus the gas-drop guest.
+2. **Ferrata services and users’ clients.** `ferrata-day1`, `ferrata-updater`, and `attest-monitor` must be built and exercised against v0.4.0 elsewhere in this project, with their sha256 recorded. The updater must use the final RISC Zero dependencies; day1 must create typed 33-byte genesis keys. The gateway/faucet, published-account sweep, gas-drop tools, status block reader, and Bedrock funding/top-up helpers must pass the same rehearsal. Ship only v0.4.0 web-wallet and `ferrata` CLI builds plus the gas-drop guest. The `ferrata` build must print each public account's typed initial key (`ferrata keys`: `  /0  <id>  initial key 00<64 hex>`; `ferrata --json keys`: `result.public[0].initialKey`), which §3.8's funding needs, and `seqnet-fund` must be built for v0.4.0 too (§3.8's `fund`).
 
    ```sh
    for f in ferrata-day1 ferrata-updater attest-monitor ferrata ferrata-relayer ferrata-gasdrop seqnet-fund; do test -x "$ART/$f"; done
@@ -53,7 +95,7 @@ git status --short                         # no uncommitted source/dependency/de
    test -s "$WEB_TGZ" && tar -tzf "$WEB_TGZ" >/dev/null
    ```
 
-3. **Bridge.** Stage v0.4.0 bridge/attestor/relayer/crown-driver binaries, a release guest, and rule (A)/(B) guests proven to read 0.4.0-rc.2 blocks. The rule (B) result above must say accepted. On v0.4.0, `install-bridge.sh` takes every artifact's sha256 from the operator's pins file (`FERRATA_BRIDGE_PINS`, in `sha256sum` format, naming the five binaries, `release.bin` and the rule (B) program `FERRATA_BRIDGE_CHECKPOINT_B` once each; rc3's pins are never used on v0.4.0). It also takes the rule (A)/(B) and release image ids (`FERRATA_CHECKPOINT_IMAGE_A`, `FERRATA_CHECKPOINT_IMAGE_B`, `FERRATA_RELEASE_IMAGE_ID`) and checks all of them before installing anything (`deploy/testnet/tests/test_bridge_tag.py`, which also runs §3.7's command). Write those values from the v0.4.0 builds before this step. Stage them on the host as `/opt/ferrata/bridge-v040-bin` and `/opt/ferrata/programs/31-v040` after stopping the network.
+3. **Bridge.** Stage v0.4.0 bridge/attestor/relayer/crown-driver binaries, a release guest, and rule (A)/(B) guests proven to read 0.4.0-rc.2 blocks (§1's table: `checkpoint_b_lez040.bin`, `checkpoint_lez040.bin`, `release.bin`, as R0BF programs, `ferrata-e2e program-binary`). `ferrata_attestor` and `realblocks-crown` are the builds with `checkpoint/`'s cargo feature `lez-0-4-0` (`cargo build --release --locked --features lez-0-4-0 -p ferrata-attestor`, and `-p realblocks --bin realblocks-crown`); `install-bridge.sh` runs each once and refuses one that does not print `v0.4.0`. The rule (B) result above must say accepted. On v0.4.0, `install-bridge.sh` takes every artifact's sha256 from the operator's pins file (`FERRATA_BRIDGE_PINS`, in `sha256sum` format, naming the five binaries, `release.bin` and the rule (B) program `FERRATA_BRIDGE_CHECKPOINT_B` once each; rc3's pins are never used on v0.4.0). It also takes the rule (A)/(B) and release image ids (`FERRATA_CHECKPOINT_IMAGE_A`, `FERRATA_CHECKPOINT_IMAGE_B`, `FERRATA_RELEASE_IMAGE_ID`) and checks all of them before installing anything (`deploy/testnet/tests/test_bridge_tag.py`, which also runs §3.7's command). Write those values from the v0.4.0 builds before this step. Stage them on the host as `/opt/ferrata/bridge-v040-bin` and `/opt/ferrata/programs/31-v040` after stopping the network.
 
 4. **Recovery.** Identify the current data volume and confirm an earlier snapshot is readable. The procedure creates a quiesced `$SNAP` and an rc3 archive before changing anything. Do not proceed until `snapshot-completed` finishes and the archive checks pass.
 
@@ -120,11 +162,11 @@ Expected: the exact commit, r0vm **3.1.0**, Bedrock **0.4.0-rc.2**, all stages `
 
 ```sh
 FERRATA_LEZ_TAG=v0.4.0 "$D" run install
-"$D" sh 'set -eu; grep -Fx v0.4.0 /var/lib/ferrata/keys/operator/payer.key.tag /var/lib/ferrata/keys/faucet/payer.key.tag; test "$(for k in operator faucet; do jq -r .payer_public_key "/var/lib/ferrata/keys/$k/accounts.json"; done | grep -Ec "^00[0-9a-f]{64}$")" = 2 || { echo "typed keys: not 2" >&2; exit 1; }; echo "typed keys: 2"; grep "^  0: !V2$" /var/lib/ferrata/node/deployment-settings.yaml; systemctl is-active ferrata-node ferrata-sequencer ferrata-indexer; curl -fsS http://127.0.0.1:18080/leader/aged-notes | jq -e ".count > 0"; curl -fsS http://127.0.0.1:3040 -H "content-type: application/json" -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"getLastBlockId\",\"params\":[]}" | jq -e ".result >= 2"'
+"$D" sh 'set -eu; grep -Fx v0.4.0 /var/lib/ferrata/keys/operator/payer.key.tag /var/lib/ferrata/keys/faucet/payer.key.tag; test "$(for k in operator faucet; do jq -r .payer_public_key "/var/lib/ferrata/keys/$k/accounts.json"; done | grep -Ec "^00[0-9a-f]{64}$")" = 2 || { echo "typed keys: not 2" >&2; exit 1; }; echo "typed keys: 2"; grep "^  0: !V2$" /var/lib/ferrata/node/deployment-settings.yaml; systemctl is-active ferrata-node ferrata-sequencer ferrata-indexer; test "$(tr "\\0" "\\n" < /proc/$(systemctl show -p MainPID --value ferrata-sequencer)/environ | grep -c ^RISC0_DEV_MODE=)" = 0 || { echo "the sequencer runs with RISC0_DEV_MODE" >&2; exit 1; }; if grep -rqs RISC0_DEV_MODE /etc/systemd/system/ferrata-sequencer.service /etc/systemd/system/ferrata-sequencer.service.d /etc/ferrata/*.env; then echo "RISC0_DEV_MODE in the sequencer unit or an env file" >&2; exit 1; fi; curl -fsS http://127.0.0.1:18080/leader/aged-notes | jq -e ".count > 0"; curl -fsS http://127.0.0.1:3040 -H "content-type: application/json" -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"getLastBlockId\",\"params\":[]}" | jq -e ".result >= 2"'
 "$D" sh 'systemctl stop caddy ferrata-gateway'
 ```
 
-Expected: two `v0.4.0` markers, `typed keys: 2` (66 hex characters each; the command stops otherwise), `V2`, three `active` lines, leader aged notes, and height at least 2. `install.sh` creates the keys/genesis, copies `V2` settings, funds the fresh Bedrock key, and starts node/sequencer; no manual import is needed. Keep public ingress closed until programs and site are ready.
+Expected: two `v0.4.0` markers, `typed keys: 2` (66 hex characters each; the command stops otherwise), `V2`, three `active` lines, no `RISC0_DEV_MODE` in the sequencer's environment or its unit and env files (LEZ v0.4.0 is not built with RISC Zero's `disable-dev-mode`: a sequencer verifying in dev mode would accept fake receipts, so a private transaction nobody proved), leader aged notes, and height at least 2. `install.sh` creates the keys/genesis, copies `V2` settings, funds the fresh Bedrock key, and starts node/sequencer; no manual import is needed. Keep public ingress closed until programs and site are ready.
 
 ### 3.6 Programs: plan, fund, run, publish, handover
 
@@ -136,17 +178,19 @@ FERRATA_LEZ_TAG=v0.4.0 "$D" programs publish
 FERRATA_LEZ_TAG=v0.4.0 "$D" programs handover
 ```
 
-Check the plan before funding: fresh payer/daemon ids and updated v0.4.0 image ids, not rc3’s `0x816d1fef…`/`0x847a4336…`. `run` deploys the attestation and bridge programs and initialises a **new** Sepolia instance. `handover` must print `active` for updater and monitor.
+Check the plan before funding: fresh payer/daemon ids and v0.4.0's image ids, the attestation program `0x95a93abf…` and the bridge `0x7e39359d…` (§1), not rc3’s `0x816d1fef…`/`0x847a4336…` (`deploy-programs.sh` passes `FERRATA_LEZ_TAG` to the day-one kit, which then checks v0.4.0's sha256s and ids). `run` deploys the attestation and bridge programs and initialises a **new** Sepolia instance. `publish` writes the bridge as `programs.json`'s `ferrata_bridge` (rc3's network has `ferrata_bridge_b1`). `handover` must print `active` for updater and monitor.
 
 Deploy all remaining programs from their updated ids (substitute exact values, replacing the bridge name if the ported kit renamed it), then publish again:
 
 ```sh
-"$D" sh 'FERRATA_LEZ_TAG=v0.4.0 /opt/ferrata/src/ferrata/deploy/testnet/deploy-extra-programs.sh ferrata_holdings=/opt/ferrata/programs/ferrata_holdings.bin:0xUPDATED_HOLDINGS_IMAGE ferrata_consumer=/opt/ferrata/programs/ferrata_consumer.bin:0xUPDATED_CONSUMER_IMAGE'
+"$D" sh 'FERRATA_LEZ_TAG=v0.4.0 /opt/ferrata/src/ferrata/deploy/testnet/deploy-extra-programs.sh ferrata_holdings=/opt/ferrata/programs/ferrata_holdings.bin:0x79a7bab4b979842ed2032f8813fcf60208dea4a7a920c642c1b94be74b64f9fb ferrata_consumer=/opt/ferrata/programs/ferrata_consumer.bin:0x41a36bde4976fb08fafc8df730d0be5dac5520f8eb9081aa42a25c97f01029c2 ferrata_names=/opt/ferrata/programs/ferrata_names.bin:0x9339342a2c1251e00321740f8f4cea330a2f3632f99e5c58a555f17d031937a4 ferrata_msg=/opt/ferrata/programs/ferrata_msg.bin:0xcefe356029b86d4efd67cd57738cc7010afa8842fd0c35ec12caf7f7eacbe553 ferrata_msg_v2=/opt/ferrata/programs/ferrata_msg_v2.bin:0xe3c2b44875ad8c5d9bdc93629e991ec40b3960e2f0403ea625b3a65e9bbc7313'
 FERRATA_LEZ_TAG=v0.4.0 "$D" programs publish
 "$D" sh 'systemctl stop caddy ferrata-gateway'
 ```
 
-Use further `NAME=/absolute/file.bin:0xIMAGE` arguments for names/messages and every other current program. The script verifies each id with r0vm and records new immutable accounts; it never migrates program state.
+The ids are `lez/results/v0.4.0/image-ids.md`'s; stage the five binaries in `/opt/ferrata/programs/` first (the
+programs tarball of §3.4 carries the four of `deploy.sh bundle`). Add a `NAME=/absolute/file.bin:0xIMAGE` argument for
+every other program the current `/programs.json` lists (their v0.4.0 ids are in the same record). The script verifies each id with r0vm and records new immutable accounts; it never migrates program state.
 
 ### 3.7 New bridge vault and configuration (no reuse)
 
@@ -166,12 +210,18 @@ refuses to run without the table. install.sh records the host's tag in `/etc/fer
 `FERRATA_LEZ_TAG` then uses v0.4.0, and a variable that disagrees with the record is refused.
 
 ```sh
-"$D" sh 'FERRATA_LEZ_TAG=v0.4.0 FERRATA_BRIDGE_PINS=/opt/ferrata/bridge-v040-pins.sha256 FERRATA_BRIDGE_CHECKPOINT_B=<the v0.4.0 rule (B) file name> FERRATA_CHECKPOINT_IMAGE_A=0x<v0.4.0 rule (A) id> FERRATA_CHECKPOINT_IMAGE_B=0x<v0.4.0 rule (B) id> FERRATA_RELEASE_IMAGE_ID=0x<the release program id> /opt/ferrata/src/ferrata/deploy/testnet/install-bridge.sh /opt/ferrata/bridge-v040-bin /opt/ferrata/programs/31-v040 0xNEW_PREDICTED_VAULT'
-"$D" sh 'FERRATA_LEZ_TAG=v0.4.0 FERRATA_CHECKPOINT_IMAGE_A=0x<v0.4.0 rule (A) id> FERRATA_CHECKPOINT_IMAGE_B=0x<v0.4.0 rule (B) id> /opt/ferrata/bin/ferrata-bridge-configure --vault 0xNEW_PREDICTED_VAULT'
+"$D" sh 'FERRATA_LEZ_TAG=v0.4.0 FERRATA_BRIDGE_PINS=/opt/ferrata/bridge-v040-pins.sha256 FERRATA_BRIDGE_CHECKPOINT_B=checkpoint_b_lez040.bin FERRATA_CHECKPOINT_IMAGE_A=0xfb78cb9317aa041ca732dc5c5c56073d80539bcac1f193cd0bfe05cfd3bc8b53 FERRATA_CHECKPOINT_IMAGE_B=0x04a6ba29daefeb1472969677699cbfa6fb8cf937ea34e4632bdd293e75b36e7f FERRATA_RELEASE_IMAGE_ID=0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd /opt/ferrata/src/ferrata/deploy/testnet/install-bridge.sh /opt/ferrata/bridge-v040-bin /opt/ferrata/programs/31-v040 0xNEW_PREDICTED_VAULT'
+"$D" sh 'FERRATA_LEZ_TAG=v0.4.0 FERRATA_CHECKPOINT_IMAGE_A=0xfb78cb9317aa041ca732dc5c5c56073d80539bcac1f193cd0bfe05cfd3bc8b53 FERRATA_CHECKPOINT_IMAGE_B=0x04a6ba29daefeb1472969677699cbfa6fb8cf937ea34e4632bdd293e75b36e7f /opt/ferrata/bin/ferrata-bridge-configure --vault 0xNEW_PREDICTED_VAULT'
 MODAL_PROFILE=OWNER_PROFILE modal run vault/script/deploy_sepolia.py --params P.json --freeze-authority 0xOWNER --watchers 0xWATCHER --expect-vault 0xNEW_PREDICTED_VAULT --dry
 MODAL_PROFILE=OWNER_PROFILE modal run vault/script/deploy_sepolia.py --params P.json --freeze-authority 0xOWNER --watchers 0xWATCHER --expect-vault 0xNEW_PREDICTED_VAULT
 "$D" sh '/opt/ferrata/bin/ferrata-bridge-start --vault 0xNEW_PREDICTED_VAULT --dry && /opt/ferrata/bin/ferrata-bridge-start --vault 0xNEW_PREDICTED_VAULT && /opt/ferrata/bin/ferrata-bridge-lez-init --send && /opt/ferrata/bin/ferrata-bridge-attestor setup && systemctl enable --now ferrata-bridge-attestor ferrata-bridge-import.timer'
 ```
+
+`/opt/ferrata/bridge-v040-pins.sha256` is the `sha256sum` of the staged files: `ferrata-relayer`, `monitor`,
+`crown-driver`, `realblocks-crown`, `ferrata_attestor` (the last two built with `lez-0-4-0`), `release.bin` (sha256
+`d0fdcac9…`) and `checkpoint_b_lez040.bin` (sha256 `c6ce9c21ff3175dc5a90e17c207c58fa1de5599c6d65eee10b80da386e8dea9c`).
+The vault's parameters file follows `vault/script/params/sepolia-v040.template.json` (its rule (B) and release ids are
+the ones above); `deploy_core.py` refuses a v0.4.0 id beside a release candidate's.
 
 Expected: dry and live vault deployments bind slot 2 to the new config id; `bridge-start --dry` prints `"ok": true`; pairing/attestor setup creates fresh state, and the three bridge units become active. Fund the new watcher/relayer addresses before live start as the existing installer instructs. The old vault remains on Sepolia but is not part of this zone.
 
@@ -180,16 +230,17 @@ Expected: dry and live vault deployments bind slot 2 to the new config id; `brid
 The gas drop is chain-local too. Stage `/opt/ferrata/programs/gasdrop.bin`; substitute the new bridge header exactly as `programs.json` records it (no `Public/` prefix). `init` prints a fresh public account /0 and leaves terms paused. Fund that printed account from the new operator, shield the operating float, then start:
 
 ```sh
-"$D" sh '/opt/ferrata/bin/ferrata-gasdrop-setup init /opt/ferrata/programs/gasdrop.bin 200000000 NEW_BRIDGE_HEADER'
-"$D" sh 'set -eu; RL="$(sed -n s/^FERRATA_RELAYER_LEZ_ACCOUNT=//p /etc/ferrata/gasdrop.env)"; runuser -u ferrata -- env XDG_CACHE_HOME=/opt/ferrata/cache RISC0_SERVER_PATH=/opt/ferrata/bin/r0vm /opt/ferrata/bin/ferrata-day1 transfer --from-key /var/lib/ferrata/keys/operator/payer.key --to "$RL" --amount 20000000000 --rpc http://127.0.0.1:3040 --state /var/lib/ferrata/keys/operator/tool --wait 300; /opt/ferrata/bin/ferrata-gasdrop-setup fund 15000000000; /opt/ferrata/bin/ferrata-gasdrop-setup start; /opt/ferrata/bin/ferrata-gasdrop-setup status'
+"$D" sh 'FERRATA_LEZ_TAG=v0.4.0 /opt/ferrata/bin/ferrata-gasdrop-setup init /opt/ferrata/programs/gasdrop.bin 200000000 NEW_BRIDGE_HEADER'
+"$D" sh 'set -eu; RL="$(sed -n s/^FERRATA_RELAYER_LEZ_ACCOUNT=//p /etc/ferrata/gasdrop.env)"; RLK="$(sed -n s/^FERRATA_RELAYER_LEZ_INITIAL_KEY=//p /etc/ferrata/gasdrop.env)"; printf %s "$RLK" | grep -Eq "^00[0-9a-f]{64}$" || { echo "no typed initial key in /etc/ferrata/gasdrop.env" >&2; exit 1; }; runuser -u ferrata -- env XDG_CACHE_HOME=/opt/ferrata/cache RISC0_SERVER_PATH=/opt/ferrata/bin/r0vm /opt/ferrata/bin/ferrata-day1 transfer --from-key /var/lib/ferrata/keys/operator/payer.key --to "$RL" --to-pk "$RLK" --amount 20000000000 --rpc http://127.0.0.1:3040 --state /var/lib/ferrata/keys/operator/tool --wait 300; /opt/ferrata/bin/ferrata-gasdrop-setup fund 15000000000; /opt/ferrata/bin/ferrata-gasdrop-setup start; /opt/ferrata/bin/ferrata-gasdrop-setup status'
 "$D" sh 'systemctl stop caddy ferrata-gateway'
 ```
 
-**Not yet runnable on v0.4.0 as written.** The relayer's account `RL` is new, and on v0.4.0 a transfer to a never-used
-public account must name its typed initial key (`ferrata-day1 transfer … --to-pk <66 hex>`). `ferrata-gasdrop-setup init`
-records only the account's id (`FERRATA_RELAYER_LEZ_ACCOUNT`, read from `ferrata keys`), so the second command's
-transfer cannot reach it. Before §3.8, the v0.4.0 relayer CLI must print the account's initial key and the setup must
-record it (for example `FERRATA_RELAYER_LEZ_INITIAL_KEY`) for the transfer's `--to-pk` (§6).
+On v0.4.0 a transfer to a never-used public account must name its typed initial key (LEZ PR 1135). `init` reads it from
+the relayer's `ferrata keys` (a v0.4.0 build prints `  /0  <id>  initial key 00<64 hex>`) and records it as
+`FERRATA_RELAYER_LEZ_INITIAL_KEY` beside `FERRATA_RELAYER_LEZ_ACCOUNT`; it stops if the key is missing or malformed (an rc
+build of `ferrata`), and the second command stops before sending if the record has none. The operator's transfer then
+names it (`ferrata-day1 transfer --to-pk`, 66 hex on v0.4.0). Tests: `deploy/testnet/tests/test_lez_tag.py`
+(`GasdropRelayerKey`). `fund` runs `seqnet-fund`, which must be a v0.4.0 build (§2.2).
 
 Expected: both units active, terms without `paused`, and a funded drop account. The amounts match `README.md`’s existing deployment; adjust them only as an announced policy change. Do not restore the rc3 seed, inbox, terms, or drops.
 
@@ -217,15 +268,16 @@ sequencer with LEZ's wallet, a public and a private transfer with receipts and a
 a node 0.4.0-rc.2 ([`zone-v040-four-keys-1/`](../../e2e/runs/zone-v040-four-keys-1/README.md)); the committee's
 parameter vote and an unstake paid 69 node blocks (2 × `finality_depth` − 1) after its key's removal
 ([`zone-v040-vote-2/`](../../e2e/runs/zone-v040-vote-2/README.md)). The test network's own `local.json` genesis gives
-`finality_depth` 35 too: an operator's full unstake on the redeployed network waits that long. Also: `sequencer-attest`
-rehearsed on a box ([`e2e/runs/ci-sequencer-attest-v040/`](../../e2e/runs/ci-sequencer-attest-v040/README.md): the
-attestation program deployed, Init, period and finality updates, the scenarios and the consumption as designed; the
-private attestation not sent: its credit receipt, proven for real, was dropped by the standalone sequencer; an
-earlier attempt was refused for an empty fee note). The bridge's deposit-to-burn half
-([`e2e/runs/zone-bridge-v040/`](../../e2e/runs/zone-bridge-v040/README.md): both claims and both burns applied; no
-attestation, so no release). Beside this branch, at the integration: the clients' v0.4.0 runs (`cli/results/v040-*`), the
-harness on v0.4.0 (`docs/port-v0.4.0/harness-a7a45cb6/`), and the wallet's and explorer's replays. None of it is a
-deployment rehearsal.
+`finality_depth` 35 too: an operator's full unstake on the redeployed network waits that long. The CI jobs' commands on
+the box: `sequencer-zone-v040`, every step passing ([`e2e/runs/ci-zone-v040/`](../../e2e/runs/ci-zone-v040/README.md)),
+and `sequencer-attest-v040`, every phase as designed with the live driver's private attestation applied
+([`e2e/runs/ci-sequencer-attest-v040/`](../../e2e/runs/ci-sequencer-attest-v040/README.md): the attestation program
+deployed, Init, period and finality updates, the scenarios, the consumption, the private account's pending credit
+received and `AttestPrivately` proven for real). The bridge's whole round trip on a zone of four with real proofs
+([`e2e/runs/zone-bridge-v040/`](../../e2e/runs/zone-bridge-v040/README.md): both claims, both burns, the attestors'
+signatures, the rule (B) checkpoint, both releases paid by the vault). Beside this branch, at the integration: the
+clients' v0.4.0 runs (`cli/results/v040-*`), the harness on v0.4.0 (`docs/port-v0.4.0/harness-a7a45cb6/`), and the
+wallet's and explorer's replays. None of it is a deployment rehearsal.
 
 ## 4. What changes for users
 
@@ -260,14 +312,25 @@ Expected: old chain height/state resumes and rc3 accounts, faucet, programs, exp
 
 ## 6. What this tree does not yet provide for v0.4.0
 
-The network **must not be moved** until each item below is supplied and its §2 gate has passed:
+The network **must not be moved** until `deploy/testnet/v040-gates.py` passes every gate (§2.0). On this tree, its
+static gates pass (`selector`, `guest-records`, `publisher-pins`, `rule-b-accepted`, `private-attest`, `gas-drop`); the
+gates on staged artifacts need the owner's files, and these are still missing:
 
-- `lez/scripts/lez-select.sh v0.4.0` exists (the selector's fourth tag, `lez/lockfiles/v0.4.0.patch`, feature `lez-040`), so `provision.sh fetch` selects v0.4.0; whether every crate this host builds (`ferrata-day1`, `ferrata-updater`, `attest-monitor`) builds and works on it is the next gates' question.
-- The 15 v0.4.0 guest records exist (`lez/results/v0.4.0/image-ids.md`; `docs/image-ids.md`'s "LEZ v0.4.0" section from lez-040-verify), reproducible with `scripts/verify-lez040-ids.sh` (lez-040-verify). Still rc3's: `scripts/reproduce-image-ids.sh` (pinned to rc1), `deploy.sh bundle` (it requires `ferrata_bridge_b1.bin` and writes rc3's `SHA256SUMS`), the day1/publish pins (`deploy.sh`, `lez/testnet04/day1.sh`), the extra sites and the IDL. Staged v0.4.0 binaries and their publisher changes are missing.
-- `ferrata-day1` and `ferrata-updater` have v0.4.0 code: built with v0.4.0 selected, the updater passed its recorded-data tests and demo (`docs/port-v0.4.0/harness-a7a45cb6/`, at the integration), and the attestation program took its Init, period and finality updates on v0.4.0 ([`e2e/runs/ci-sequencer-attest-v040/`](../../e2e/runs/ci-sequencer-attest-v040/README.md)). The live driver's private attestation is not shown: in the latest rehearsal its credit receipt was dropped by the standalone sequencer (`lez-040-core` `ab7d51c4` waits for inclusion from the submission; not re-run). `attest-monitor` has a v0.4.0 build path (`cli/v040/build.sh`) but no recorded test. The host binaries and their hashes, and an integrated updater/monitor rehearsal, remain gates.
-- The gateway forwards `getSequencerStatus` and `getTransactionReceipt` on v0.4.0, no longer forwards cross-zone dead letters, and takes v0.4.0's typed initial key at the faucet (`deploy/testnet/tests/test_gateway_tag.py`). The published-account sweep and the gas drop need a live rehearsal. The explorer's recursion fallback is rc3's only, and its artifacts are not pinned if the download is refused.
-- The gas drop's funding (§3.8): `ferrata-gasdrop-setup` records the relayer's new account by its id only. On v0.4.0 a
-  transfer to a never-used account needs its typed initial key (`--to-pk`), which the relayer CLI (`ferrata keys`) must
-  print and the setup must record.
-- Clients: use `cli/v040/build.sh` (lez-040-clients), not `cli-rc3/build.sh`. Its release target leaves out `seqnet-fund`. The gas drop and the private fee path are unrehearsed, and the tested artifacts and site metadata must still be staged. `ferrata-status` and `ferrata-bridge-identity` read only fields that v0.4.0's blocks keep (tested on recorded v0.4.0 blocks: `deploy/testnet/tests/test_host_blocks.py`). Their installed binaries and live RPC behaviour remain part of the rehearsal.
-- Bridge: the installer and configuration take the operator's v0.4.0 pins and rule (A)/(B)/release ids. The vault pins what the prover proves with, and checkpoint-core has a v0.4.0 parser. Still to do: build and pin v0.4.0 rule (A)/(B) guests, port the attestor to that parser, and complete a real-proof bridge/vault rehearsal through checkpoint and release. No accepted rule (B) result and no v0.4.0 rule (A)/(B) image ids exist yet; this remains a hard gate.
+- **Host binaries and their records.** `ferrata-day1` and `ferrata-updater` have v0.4.0 code (built with v0.4.0
+  selected; the updater's recorded-data tests and demo at the integration, `docs/port-v0.4.0/harness-a7a45cb6/`; the
+  attestation program's Init, period and finality updates and the live driver's private attestation on v0.4.0,
+  `e2e/runs/ci-sequencer-attest-v040/`). No committed record names their v0.4.0 build's sha256
+  (`lez/results/v0.4.0/host-binaries.sha256`, which `host-binaries` reads, does not exist yet), so the gate fails for
+  them. The clients' tools are recorded in `cli/results/v040-box-builds-1/SHA256SUMS` (lez-040-clients), `seqnet-fund`
+  among them; `cli/v040/build.sh`'s release target leaves `seqnet-fund` out, so build it as that record says.
+- **A rehearsal of the host itself.** The updater and monitor against a v0.4.0 sequencer as the host runs them, the
+  published-account sweep, the gas drop (`ferrata-gasdrop-setup` records the relayer's typed initial key and §3.8 funds
+  it with `--to-pk`, tested offline, never run), and the explorer's recursion fallback (rc3's only; its artifacts are
+  not pinned if the download is refused). `ferrata-status` and `ferrata-bridge-identity` read only fields v0.4.0's
+  blocks keep (`deploy/testnet/tests/test_host_blocks.py`); their live RPC behaviour is part of that rehearsal.
+- **The staged artifacts:** the four site programs, the five bridge binaries and the three rule programs, the gas-drop
+  guest and the site archive (§2.0's `--programs`, `--art`, `--bridge-bin`, `--programs31`, `--web`).
+- **CI on GitHub.** Both sequencer jobs' commands passed on the build box (above); `sequencer-attest-v040` keeps
+  `continue-on-error` until a GitHub run passes.
+- The runbook itself has never been executed; only §3.7's installer command and the gates are tested
+  (`deploy/testnet/tests/test_bridge_tag.py`, `test_v040_pins.py`).

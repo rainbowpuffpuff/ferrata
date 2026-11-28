@@ -1,0 +1,479 @@
+#!/usr/bin/env python3
+"""The gates of V040-REDEPLOY.md (§2 and §6), each checked: run it before moving the test network to LEZ v0.4.0.
+
+    python3 -I deploy/testnet/v040-gates.py [--programs DIR] [--art DIR] [--bridge-bin DIR] [--programs31 DIR]
+                                            [--web TGZ] [--root TREE] [--json]
+
+It reads this tree (or --root) and the staged artifacts named by the options; it never runs `aws`, never contacts a
+network and never changes a file. A gate is PASS, FAIL (with why), or NOT CHECKED (the option it needs was not given).
+The exit status is 0 only when every gate passes; the network must not be moved otherwise (V040-REDEPLOY.md §2).
+
+  selector         lez/scripts/lez-select.sh knows v0.4.0 (its commit) and lez/lockfiles/v0.4.0.patch exists
+  guest-records    the 15 LEZ program records (lez/results/v0.4.0/ids-v0.4.0.tsv), the v0.4.0 checkpoint guests'
+                   (checkpoint/results/lez-0-4-0/box1/r0bf-ids.jsonl: checkpoint_b_lez040, checkpoint_lez040,
+                   segment_lez040) and release_31's id in docs/image-ids.md
+  programs         --programs DIR (the site's programs, V040-REDEPLOY §2.1): SHA256SUMS holds, and every program the
+                   record names (ferrata_lez, ferrata_bridge, ferrata_holdings, ferrata_consumer at least) is there with
+                   the recorded sha256 (so its image id is the recorded one)
+  publisher-pins   deploy.sh bundle, deploy-programs.sh and lez/testnet04/day1.sh pin v0.4.0's programs on v0.4.0
+                   (rc3's B1 bridge and its ids are not used)
+  host-binaries    --art DIR: ferrata-day1, ferrata-updater, attest-monitor, ferrata, ferrata-relayer, ferrata-gasdrop and
+                   seqnet-fund are there and executable, and `ferrata keys` prints v0.4.0's typed initial key (a build
+                   for v0.4.0, which the gas drop's funding needs: §3.8)
+  bridge-binaries  --bridge-bin DIR and --programs31 DIR: ferrata_attestor and realblocks-crown read v0.4.0's blocks
+                   (`layout`), and checkpoint_b_lez040.bin, checkpoint_lez040.bin and release.bin are the recorded builds
+  rule-b-accepted  e2e/runs/zone-bridge-v040/: the round trip on a v0.4.0 zone reached the releases (finalizeAttested and
+                   both releases mined with status 1, the vault's checks recorded)
+  private-attest   e2e/runs/ci-sequencer-attest-v040/: the live driver's private attestation applied on v0.4.0
+  gas-drop         ferrata-gasdrop-setup records the relayer's typed initial key on v0.4.0 (§3.8)
+  web              --web TGZ: the v0.4.0 site archive reads
+"""
+import argparse
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import pathlib
+import tarfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+V040_COMMIT = "a255b42c0fc80d1cb219454a3a1f5ec3b5d92115"
+RELEASE_31 = "0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd"
+SITE_PROGRAMS = ("ferrata_lez", "ferrata_bridge", "ferrata_holdings", "ferrata_consumer")
+CHECKPOINT_PROGRAMS = ("checkpoint_b_lez040", "checkpoint_lez040", "segment_lez040")
+# install-bridge.sh's five binaries (it pins and installs exactly these)
+BRIDGE_BINARIES = ("ferrata-relayer", "monitor", "crown-driver", "realblocks-crown", "ferrata_attestor")
+# the gas-drop guest the `ferrata` tool pins (docs/image-ids.md gasdrop_31), staged as $ART/gasdrop.bin (§2.2, §3.8)
+GASDROP_SHA256 = ("b0a7dab9e24547e3e234e700c64335cb217810e34cbb08d930914b2f72c84395",   # the R0BF program
+                  "efa336d2a43323d37dd55d56e96d1491732604e0f28ee66218c6bc880920af10")   # its user ELF
+HOST_BINARIES = ("ferrata-day1", "ferrata-updater", "attest-monitor", "ferrata", "ferrata-relayer", "ferrata-gasdrop",
+                 "seqnet-fund")
+# Foundry's public development mnemonic (its docs and anvil print it): a throwaway seed for `ferrata keys`, offline
+PUBLIC_TEST_SEED = "test test test test test test test test test test test junk"
+
+
+def sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def read(root, rel):
+    with open(os.path.join(root, rel), encoding="utf-8") as f:
+        return f.read()
+
+
+def lez_records(root):
+    """name -> (image id, sha256) of lez/results/v0.4.0/ids-v0.4.0.tsv (the 15 LEZ programs built for v0.4.0)."""
+    out = {}
+    for line in read(root, "lez/results/v0.4.0/ids-v0.4.0.tsv").splitlines():
+        cols = line.split("\t")
+        if len(cols) >= 3 and re.fullmatch(r"0x[0-9a-f]{64}", cols[1]) and re.fullmatch(r"[0-9a-f]{64}", cols[2]):
+            out[cols[0]] = (cols[1], cols[2])
+    return out
+
+
+def checkpoint_records(root):
+    """program name (no .bin) -> (image id, sha256) of the v0.4.0 checkpoint guests' R0BF builds."""
+    out = {}
+    for line in read(root, "checkpoint/results/lez-0-4-0/box1/r0bf-ids.jsonl").splitlines():
+        if line.strip():
+            e = json.loads(line)
+            out[e["program"].removesuffix(".bin")] = (e["image_id"], e["sha256"])
+    return out
+
+
+def run(cmd, timeout=60):
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        return p.returncode, p.stdout.strip()
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return None, str(e)
+
+
+# ---- the gates: each returns (status, detail) -------------------------------------------------------------------
+
+def gate_selector(root, a):
+    sel = read(root, "lez/scripts/lez-select.sh")
+    problems = []
+    if V040_COMMIT not in sel:
+        problems.append(f"lez-select.sh does not name v0.4.0's commit {V040_COMMIT[:8]}")
+    if not os.path.isfile(os.path.join(root, "lez/lockfiles/v0.4.0.patch")):
+        problems.append("no lez/lockfiles/v0.4.0.patch")
+    return ("FAIL", "; ".join(problems)) if problems else ("PASS", "v0.4.0 is a selector tag with its lockfile patch")
+
+
+def gate_guest_records(root, a):
+    problems = []
+    lez = lez_records(root)
+    if len(lez) != 15:
+        problems.append(f"lez/results/v0.4.0/ids-v0.4.0.tsv records {len(lez)} programs, not 15")
+    for p in SITE_PROGRAMS:
+        if p not in lez:
+            problems.append(f"no v0.4.0 record of {p}")
+    try:
+        ck = checkpoint_records(root)
+    except FileNotFoundError:
+        ck = {}
+    for p in CHECKPOINT_PROGRAMS:
+        if p not in ck:
+            problems.append(f"no v0.4.0 record of {p} (checkpoint/results/lez-0-4-0/box1/r0bf-ids.jsonl)")
+    if RELEASE_31 not in read(root, "docs/image-ids.md"):
+        problems.append("docs/image-ids.md does not name release_31's id")
+    if problems:
+        return "FAIL", "; ".join(problems)
+    return "PASS", (f"15 LEZ programs; rule (B) {ck['checkpoint_b_lez040'][0][:10]}…, rule (A) "
+                    f"{ck['checkpoint_lez040'][0][:10]}…, release_31 {RELEASE_31[:10]}…")
+
+
+def gate_programs(root, a):
+    if not a.programs:
+        return "NOT CHECKED", "give --programs DIR (the site's v0.4.0 program binaries and their SHA256SUMS)"
+    d = a.programs
+    if not os.path.isfile(os.path.join(d, "SHA256SUMS")):
+        return "FAIL", f"no {d}/SHA256SUMS"
+    problems = []
+    listed = {}
+    for line in read(d, "SHA256SUMS").splitlines():
+        m = re.fullmatch(r"([0-9a-f]{64}) [ *](\S+)", line.strip())
+        if not m:
+            problems.append(f"SHA256SUMS line not in sha256sum format: {line[:60]}")
+            continue
+        listed[m.group(2)] = m.group(1)
+        f = os.path.join(d, m.group(2))
+        if not os.path.isfile(f) or sha256(f) != m.group(1):
+            problems.append(f"{m.group(2)}: does not match SHA256SUMS")
+    lez = lez_records(root)
+    for name in sorted(set(SITE_PROGRAMS) | {n.removesuffix(".bin") for n in listed if n.removesuffix(".bin") in lez}):
+        f = os.path.join(d, name + ".bin")
+        if not os.path.isfile(f):
+            problems.append(f"no {name}.bin")
+        elif name not in lez:
+            problems.append(f"{name}.bin: no v0.4.0 record")
+        elif sha256(f) != lez[name][1]:
+            problems.append(f"{name}.bin: sha256 is not the v0.4.0 record's ({lez[name][1][:12]}…; image {lez[name][0][:10]}…)")
+    if "ferrata_bridge_b1.bin" in listed:
+        problems.append("ferrata_bridge_b1.bin is rc3's B1 bridge: v0.4.0's is ferrata_bridge.bin")
+    return ("FAIL", "; ".join(problems)) if problems else ("PASS", f"{len(listed)} files, each the v0.4.0 record's")
+
+
+def gate_publisher_pins(root, a):
+    problems = []
+    lez = lez_records(root)
+    want = {f"{n}.bin": lez[n][1] for n in SITE_PROGRAMS if n in lez}
+    got = bundle_selection(root, "v0.4.0")
+    if got != want:
+        problems.append(f"deploy.sh bundle packs {sorted(got or {})} on v0.4.0, not v0.4.0's four with their recorded sha256")
+    for tag, source in (("v0.4.0", "/opt/ferrata/programs/ferrata_bridge.bin"),
+                        ("v0.4.0-rc3", "/opt/ferrata/programs/ferrata_bridge_b1.bin")):
+        got = programs_dir_bridge(root, a, tag)
+        if got != source:
+            problems.append(f"deploy-programs.sh programs_dir gives the kit {got or 'no bridge'} on {tag}, not {source}")
+    day1 = day1_selection(root, "v0.4.0")
+    for n, key in (("ferrata_lez", "PROGRAM"), ("ferrata_bridge", "BRIDGE")):
+        if n in lez and (day1.get(f"{key}_SHA256"), day1.get(f"{key}_IMAGE")) != (lez[n][1], lez[n][0].removeprefix("0x")):
+            problems.append(f"lez/testnet04/day1.sh does not know v0.4.0's {n} image {lez[n][0][:10]}…")
+    return ("FAIL", "; ".join(problems)) if problems else ("PASS", "bundle, program deploy and day-one kit pin v0.4.0's")
+
+
+def bundle_selection(root, tag):
+    """deploy.sh bundle's program list and sha256s for `tag`, as its selection block assigns them (run, not read):
+    {file: sha256}, or None if the block is not found or does not run."""
+    text = read(root, "deploy/testnet/deploy.sh")
+    m = re.search(r'^    if \[ "\$LEZ_TAG" = v0\.4\.0 \]; then\n.*?progs=\(.*?^    fi\n', text, re.MULTILINE | re.DOTALL)
+    if not m:
+        return None
+    p = subprocess.run(["bash", "-c", m.group(0) + 'for i in "${!progs[@]}"; do echo "${progs[$i]} ${sums[$i]}"; done'],
+                       env={"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "LEZ_TAG": tag}, capture_output=True,
+                       text=True, timeout=30)
+    if p.returncode != 0:
+        return None
+    return dict(l.split() for l in p.stdout.splitlines() if len(l.split()) == 2)
+
+
+def day1_selection(root, tag):
+    """lez/testnet04/day1.sh's program constants with FERRATA_LEZ_TAG=tag, as its assignments set them (run)."""
+    text = read(root, "lez/testnet04/day1.sh")
+    m = re.search(r"^PROGRAM_SHA256=.*?^fi\n", text, re.MULTILINE | re.DOTALL)
+    if not m:
+        return {}
+    p = subprocess.run(["bash", "-c", m.group(0) + 'echo "$PROGRAM_SHA256 $PROGRAM_IMAGE $BRIDGE_SHA256 $BRIDGE_IMAGE"'],
+                       env={"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "FERRATA_LEZ_TAG": tag}, capture_output=True,
+                       text=True, timeout=30)
+    v = p.stdout.split()
+    return dict(zip(("PROGRAM_SHA256", "PROGRAM_IMAGE", "BRIDGE_SHA256", "BRIDGE_IMAGE"), v)) if len(v) == 4 else {}
+
+
+def programs_dir_bridge(root, a, tag):
+    """deploy-programs.sh's programs_dir run with LEZ_TAG=tag and a stand-in `install` that records its calls: the
+    source file it installs as the kit's ferrata_bridge.bin (None if none)."""
+    text = read(root, "deploy/testnet/deploy-programs.sh")
+    m = re.search(r"^programs_dir\(\) \{.*?^\}\n", text, re.MULTILINE | re.DOTALL)
+    if not m:
+        return None
+    log = os.path.join(a.scratch, "v040-gates-install.log")
+    script = ('install() { printf "%s\\n" "$*" >> "$INSTALL_LOG"; }; chmod() { :; }; REPO=/nonexistent; DATA=/nonexistent; '
+              'FERRATA_DAY1_PROGRAMS=/kit; ' + m.group(0) + "programs_dir")
+    if os.path.exists(log):
+        os.remove(log)
+    p = subprocess.run(["bash", "-c", script], env={"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "LEZ_TAG": tag,
+                                                     "INSTALL_LOG": log}, capture_output=True, text=True, timeout=30)
+    calls = open(log).read().splitlines() if os.path.exists(log) else []
+    if os.path.exists(log):
+        os.remove(log)
+    if p.returncode != 0:
+        return None
+    for c in calls:
+        words = c.split()
+        if words and words[-1] == "/kit/ferrata_bridge.bin":
+            return words[-2]
+    return None
+
+
+# Committed records of the v0.4.0 host binaries' builds (sha256sum format, by file name): each staged binary must be one
+# of them. cli/results/v040-box-builds-1 is the clients' (lez-040r-clients); the updater's and the day-one tool's builds
+# have no committed record yet, so those two fail until one is added here.
+HOST_RECORDS = ("cli/results/v040-box-builds-1/SHA256SUMS", "lez/results/v0.4.0/host-binaries.sha256")
+
+
+def host_records(root):
+    """binary name -> set of recorded sha256 (from every HOST_RECORDS file the tree has)."""
+    out = {}
+    for rel in HOST_RECORDS:
+        path = os.path.join(root, rel)
+        if os.path.isfile(path):
+            for line in read(root, rel).splitlines():
+                m = re.fullmatch(r"([0-9a-f]{64}) [ *](\S+)", line.strip())
+                if m:
+                    out.setdefault(os.path.basename(m.group(2)), set()).add(m.group(1))
+    return out
+
+
+def gate_host_binaries(root, a):
+    if not a.art:
+        return "NOT CHECKED", "give --art DIR (the v0.4.0 host binaries)"
+    problems = [f"no executable {b}" for b in HOST_BINARIES if not os.access(os.path.join(a.art, b), os.X_OK)]
+    records = host_records(root)
+    for b in HOST_BINARIES:
+        path = os.path.join(a.art, b)
+        if not os.path.isfile(path):
+            continue
+        with open(path, "rb") as f:
+            if f.read(4) != b"\x7fELF":
+                problems.append(f"{b} is not an ELF executable")
+                continue
+        if b not in records:
+            problems.append(f"no committed build record names {b} ({', '.join(HOST_RECORDS)})")
+        elif sha256(path) not in records[b]:
+            problems.append(f"{b} is not a recorded v0.4.0 build (its sha256 is in no record)")
+    guest = os.path.join(a.art, "gasdrop.bin")
+    if not os.path.isfile(guest) or sha256(guest) not in GASDROP_SHA256:
+        problems.append("no gasdrop.bin with gasdrop_31's sha256 (docs/image-ids.md), the guest §3.8 installs")
+    ferrata = os.path.join(a.art, "ferrata")
+    if os.access(ferrata, os.X_OK):
+        seed = os.path.join(a.scratch, "v040-gates-public-test-seed.txt")
+        with open(seed, "w") as f:
+            f.write(PUBLIC_TEST_SEED + "\n")
+        code, out = run([ferrata, "--json", "--seed", seed, "keys", "--accounts", "1"])
+        os.remove(seed)
+        key = None
+        if code == 0:
+            try:
+                key = json.loads(out)["result"]["public"][0]["initialKey"]
+            except (ValueError, KeyError, IndexError, TypeError):
+                key = None
+        if not (isinstance(key, str) and re.fullmatch(r"00[0-9a-f]{64}", key)):
+            problems.append("ferrata keys prints no typed initial key: not a v0.4.0 build (cli/v040/build.sh)")
+    return ("FAIL", "; ".join(problems)) if problems else ("PASS", "all present; ferrata is a v0.4.0 build")
+
+
+def gate_bridge_binaries(root, a):
+    if not (a.bridge_bin and a.programs31):
+        return "NOT CHECKED", "give --bridge-bin DIR and --programs31 DIR (the bridge's v0.4.0 binaries and programs)"
+    problems = [f"no executable {b} in {a.bridge_bin}" for b in BRIDGE_BINARIES
+                if not os.access(os.path.join(a.bridge_bin, b), os.X_OK)]
+    for b, flag in (("ferrata_attestor", "layout"), ("realblocks-crown", "--layout")):
+        path = os.path.join(a.bridge_bin, b)
+        code, out = run([path, flag]) if os.access(path, os.X_OK) else (None, "absent")
+        if code != 0 or out != "v0.4.0":
+            problems.append(f"{b} reads LEZ layout '{out if code == 0 else 'none'}', not v0.4.0 (checkpoint/'s feature lez-0-4-0)")
+    ck = checkpoint_records(root)
+    for name, (image, sha) in (("checkpoint_b_lez040", ck.get("checkpoint_b_lez040", (None, None))),
+                               ("checkpoint_lez040", ck.get("checkpoint_lez040", (None, None))),
+                               ("release", (RELEASE_31, "d0fdcac9fa71ee87d22014ccfbb90f4ac543ae2559838d85a9dd0315c7cae2ac"))):
+        f = os.path.join(a.programs31, name + ".bin")
+        if not os.path.isfile(f):
+            problems.append(f"no {name}.bin in {a.programs31}")
+        elif sha is None or sha256(f) != sha:
+            problems.append(f"{name}.bin is not the recorded build (image {str(image)[:10]}…)")
+    return ("FAIL", "; ".join(problems)) if problems else ("PASS", "the attestor and realblocks-crown read v0.4.0; rule (A)/(B) and release are the recorded builds")
+
+
+def gate_rule_b(root, a):
+    run = "e2e/runs/zone-bridge-v040"
+    load = lambda rel: json.loads(read(root, f"{run}/{rel}"))
+    try:
+        manifest, params, identity = load("manifest.json"), load("params.json"), load("identity.json")
+        vault, burns = load("vault-checks.json"), load("checkpoint/burns.json")
+        meta = load(f"checkpoint/zone-{burns['parent_tip']}-{burns['tip']}.json")
+        journal = read(root, f"{run}/checkpoint/receipts/journal.hex").strip().removeprefix("0x")
+    except (FileNotFoundError, ValueError, KeyError) as e:
+        return "FAIL", f"the v0.4.0 bridge run's records are incomplete ({type(e).__name__}: {e})"
+    ck = checkpoint_records(root)
+    problems = []
+    stages = manifest.get("stages", {})
+    missing = [s for s in ("submit", "finalizeAttested", "release-0", "release-1")
+               if not stages.get(s) or stages[s][-1].get("status") != "0x1"]
+    if missing:
+        problems.append("not mined: " + ", ".join(missing))
+    if params.get("checkpointImageIdB") != ck["checkpoint_b_lez040"][0] or params.get("releaseImageId") != RELEASE_31:
+        problems.append("the run's vault does not pin checkpoint_b_lez040 and release_31")
+    if not re.fullmatch(r"[0-9a-f]{64}", str(identity.get("forkDigest", ""))):
+        problems.append("the run's identity has no fork digest (not a 0.4.0-rc.2 zone)")
+    if journal != meta.get("journal") or not journal:
+        problems.append("the checkpoint receipt's journal is not the native run's")
+    if vault.get("burnRootAccepted") is not True or str(vault.get("finalState")).lower() != str(meta.get("new_state")).lower():
+        problems.append("vault-checks.json: the burn root not accepted, or the final state is not the checkpoint's")
+    if str(vault.get("burnRoot")).lower() != str(burns.get("burn_root")).lower():
+        problems.append("vault-checks.json: another burn root than burns.json's")
+    releases = vault.get("releases") or []
+    if len(releases) != len(burns.get("burns", [])) or len(releases) != 2 or not all(int(r.get("paidWei", 0)) > 0 for r in releases):
+        problems.append("vault-checks.json: not two paid releases, one per burn")
+    if problems:
+        return "FAIL", "the v0.4.0 bridge run: " + "; ".join(problems)
+    return "PASS", (f"checkpoint_b_lez040's checkpoint of blocks {meta['first_block']}..={meta['tip']} accepted by the vault; "
+                    "both burns released (submit, finalizeAttested, two releases mined)")
+
+
+ATTEST_RUN = "e2e/runs/ci-sequencer-attest-v040"
+
+
+def gate_private_attest(root, a):
+    """CI's own check stage (scripts/ci/sequencer-attest.sh check, LEZ v0.4.0) on a copy of the v0.4.0 run's record, its
+    clock an hour after the record's finalized block (as scripts/ci/test-sequencer-records.sh runs it): every phase as
+    designed, the private attestation's row by name among them."""
+    rec = os.path.join(root, ATTEST_RUN)
+    try:
+        fin = json.loads(read(rec, "fresh/check.json"))["finalizedTime"]
+    except (FileNotFoundError, ValueError, KeyError):
+        return "FAIL", f"no {ATTEST_RUN}/fresh/check.json"
+    import datetime
+    now = int(datetime.datetime.strptime(fin, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc).timestamp()) + 3600
+    copy = os.path.join(a.scratch, "v040-gates-attest-record")
+    shutil.rmtree(copy, ignore_errors=True)
+    shutil.copytree(rec, copy)
+    env = {k: v for k, v in os.environ.items() if k not in ("GITHUB_ACTIONS", "GITHUB_STEP_SUMMARY")}
+    env.update({"FERRATA_CI_NOW": str(now), "FERRATA_CI_LEZ_TAG": "v0.4.0"})
+    try:
+        p = subprocess.run(["bash", os.path.join(root, "scripts/ci/sequencer-attest.sh"), copy, "check"], env=env,
+                           capture_output=True, text=True, timeout=120)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return "FAIL", f"CI's check stage did not run: {e}"
+    finally:
+        shutil.rmtree(copy, ignore_errors=True)
+    out = p.stdout + p.stderr
+    named = '"fresh private attestation (consumer AttestPrivately), real proof" applied' in out
+    if p.returncode != 0 or not named or "check: every phase as designed" not in out:
+        missing = [l.strip() for l in out.splitlines() if "MISSING" in l][:3]
+        return "FAIL", "CI's check stage refuses the v0.4.0 attest record" + (": " + "; ".join(missing) if missing else "")
+    return "PASS", ("CI's check stage passes the v0.4.0 attest record: every phase as designed, AttestPrivately applied "
+                    "(a real proof, verified by the sequencer)")
+
+
+def gate_gas_drop(root, a):
+    setup = read(root, "deploy/testnet/host/bin/ferrata-gasdrop-setup")
+    fns = []
+    for name in ("relayer_line", "relayer_public", "relayer_initial_key"):
+        m = re.search(r"^" + name + r"\(\) \{.*?\}\n", setup, re.MULTILINE)
+        if not m:
+            return "FAIL", f"ferrata-gasdrop-setup has no {name}"
+        fns.append(m.group(0))
+    rid, key = "0x" + "ab" * 32, "00" + "cd" * 32
+    problems = []
+    for line, want in ((f"  /0  {rid}  initial key {key}", (rid, key)), (f"  /0  {rid}", (rid, ""))):
+        fake = os.path.join(a.scratch, "v040-gates-ferrata")
+        with open(fake, "w") as f:   # `ferrata keys` as cli/src/main.rs prints it
+            f.write("#!/bin/sh\nprintf '%s\\n' 'LEZ public accounts (wallet key tree, /a):' '" + line + "'"
+                    " 'LEZ private accounts (wallet key tree, /a):' '  /0  0x" + "ef" * 32 + "'\n")
+        os.chmod(fake, 0o755)
+        script = ('as_gasdrop() { "$@"; }; BIN="$1"; B="$1"; ' + "".join(fns)
+                  + 'mv "$BIN/v040-gates-ferrata" "$BIN/ferrata"; echo "$(relayer_public) $(relayer_initial_key)"; rm -f "$BIN/ferrata"')
+        p = subprocess.run(["bash", "-c", "set -euo pipefail; " + script, "g", a.scratch], capture_output=True, text=True,
+                           timeout=30)
+        got = tuple((p.stdout.split() + ["", ""])[:2]) if p.returncode == 0 else None
+        if got != want:
+            problems.append(f"from {line.strip()!r} the setup reads {got}, not {want}")
+    guard = re.search(r'if \[ "\$LEZ_TAG" = v0\.4\.0 \]; then\n\s+RLK="\$\(relayer_initial_key\)"\n(.*?)\n\s+fi\n', setup, re.DOTALL)
+    if not guard or '^00[0-9a-f]{64}$' not in guard.group(1) or "exit 1" not in guard.group(1):
+        problems.append("init does not read and check the initial key on v0.4.0")
+    if "printf 'FERRATA_RELAYER_LEZ_INITIAL_KEY=%s\\n' \"$RLK\" >> \"$ENVF\"" not in setup:
+        problems.append("init does not record FERRATA_RELAYER_LEZ_INITIAL_KEY")
+    if problems:
+        return "FAIL", "; ".join(problems)
+    return "PASS", "init reads the relayer's typed initial key from ferrata keys on v0.4.0, checks it and records it (--to-pk)"
+
+
+WEB_REQUIRED = ("build/index.html", "explorer/index.html", "explorer/config.json", "wallet/index.html", "wallet/config.json")
+
+
+def gate_web(root, a):
+    if not a.web:
+        return "NOT CHECKED", "give --web TGZ (the v0.4.0 site archive)"
+    try:
+        with tarfile.open(a.web, "r:gz") as t:
+            members = t.getmembers()
+            names = {m.name.removeprefix("./") for m in members if m.isfile()}
+            problems = [f"{m.name}: not a plain relative path" for m in members
+                        if m.name.startswith("/") or ".." in pathlib.PurePosixPath(m.name).parts or m.issym() or m.islnk()]
+            problems += [f"no {n} (a regular file)" for n in WEB_REQUIRED if n not in names]
+            if "wallet/config.json" in names:
+                cfg = json.load(t.extractfile(t.getmember(next(m.name for m in members if m.name.removeprefix("./") == "wallet/config.json"))))
+                if not isinstance(cfg, dict):
+                    problems.append("wallet/config.json is not an object")
+    except (OSError, tarfile.TarError, ValueError) as e:
+        return "FAIL", f"{a.web}: {e}"
+    return ("FAIL", "; ".join(problems)) if problems else ("PASS", f"{len(names)} entries: the build page, explorer and wallet")
+
+
+GATES = (("selector", gate_selector), ("guest-records", gate_guest_records), ("programs", gate_programs),
+         ("publisher-pins", gate_publisher_pins), ("host-binaries", gate_host_binaries),
+         ("bridge-binaries", gate_bridge_binaries), ("rule-b-accepted", gate_rule_b), ("private-attest", gate_private_attest),
+         ("gas-drop", gate_gas_drop), ("web", gate_web))
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--root", default=os.path.dirname(os.path.dirname(HERE)))
+    ap.add_argument("--programs")
+    ap.add_argument("--art")
+    ap.add_argument("--bridge-bin")
+    ap.add_argument("--programs31")
+    ap.add_argument("--web")
+    ap.add_argument("--json", action="store_true")
+    a = ap.parse_args()
+    a.scratch = os.path.join(a.root, ".scratch")   # the throwaway seed file only; never /tmp
+    os.makedirs(a.scratch, exist_ok=True)
+    results = []
+    for name, gate in GATES:
+        try:
+            status, detail = gate(a.root, a)
+        except (OSError, ValueError, KeyError) as e:
+            status, detail = "FAIL", f"{type(e).__name__}: {e}"
+        results.append({"gate": name, "status": status, "detail": detail})
+    if a.json:
+        print(json.dumps(results, indent=1))
+    else:
+        for r in results:
+            print(f"{r['status']:<12} {r['gate']:<16} {r['detail']}")
+    ok = all(r["status"] == "PASS" for r in results)
+    print(("all gates pass" if ok else "NOT READY: the network must not be moved (V040-REDEPLOY.md §2)"), file=sys.stderr)
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

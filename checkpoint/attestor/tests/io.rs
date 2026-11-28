@@ -3,6 +3,9 @@
 //! and a LEZ node's `getBlock` (JSON-RPC, base64 `borsh(Block)` as LEZ serves it), asked with curl as in
 //! production. The second round reads only from the signed tip's slot; what a round saved replays to the
 //! same decision; a reused directory is refused; a LEZ node that does not answer is a node error.
+// The lab's blocks are in the release candidates' layout (rc1 to rc3), which the default build reads; the LEZ v0.4.0
+// build (feature `lez-0-4-0`) has its own tests over a real v0.4.0 zone: tests/lez_0_4_0.rs.
+#![cfg(not(feature = "lez-0-4-0"))]
 mod support;
 
 use std::collections::BTreeMap;

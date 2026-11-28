@@ -14,7 +14,7 @@
 #   deploy.sh status             the stack's outputs and the network's status.json
 #   deploy.sh sh 'COMMAND'       one root command on the host (SSM), its output
 #
-# PROGRAMS_DIR: the four program binaries (ferrata_lez.bin, ferrata_bridge_b1.bin, ferrata_holdings.bin,
+# PROGRAMS_DIR: the four program binaries (ferrata_lez.bin, ferrata_bridge_b1.bin on rc3 or ferrata_bridge.bin on v0.4.0, ferrata_holdings.bin,
 # ferrata_consumer.bin), each checked against docs/image-ids.md before upload (scripts/reproduce-image-ids.sh builds them).
 # WEB_TGZ (optional): the site bundle install-web.sh takes (README: Artifacts); fetched to /opt/ferrata/web.tar.gz.
 # FERRATA_LEZ_TAG: LEZ v0.4.0-rc3 (default) or v0.4.0, forwarded to the host's provision and program commands.
@@ -63,14 +63,20 @@ case "${1:-}" in
     bucket="$(out ArtifactBucketName)"; tmp="$(mktemp -d "${TMPDIR:-$REPO/..}/ferrata-bundle.XXXX")"
     git -C "$REPO" archive --format=tar.gz -o "$tmp/ferrata-src.tar.gz" HEAD
     P="${PROGRAMS_DIR:?PROGRAMS_DIR: the four program binaries}"
-    # docs/image-ids.md: the four programs' sha256s (each file must have its own).
-    ( cd "$P" && printf '%s  %s\n' \
-        ddfde69bea89a5b882f55266fcb4b7c887df7debc1c9d4972d8ebea5a72eaad9 ferrata_lez.bin \
-        537cbe7a4c6900419b54e556b9741a9e37d86adf53f5e65683aa2b22c8e9a036 ferrata_bridge_b1.bin \
-        504a67c071a103b5d99de10163ae97f925151b09b59c49048e50f3d315b710c5 ferrata_holdings.bin \
-        d02e4aa394f73702fec3e9983f32e8c9743dbaa1a41d2d705fc06f1b63e94ca5 ferrata_consumer.bin > SHA256SUMS \
-      && sha256sum -c SHA256SUMS && tar -czf "$tmp/programs.tar.gz" ferrata_lez.bin ferrata_bridge_b1.bin \
-         ferrata_holdings.bin ferrata_consumer.bin SHA256SUMS )
+    if [ "$LEZ_TAG" = v0.4.0 ]; then
+      # lez/results/v0.4.0/ids-v0.4.0.tsv: the four programs built with v0.4.0 selected (risc0 3.1.0); the bridge is
+      # this tree's ferrata_bridge (0x7e39359d…), not rc3's B1 build
+      progs=(ferrata_lez.bin ferrata_bridge.bin ferrata_holdings.bin ferrata_consumer.bin)
+      sums=(66466e83abdfecfca097690b05c5e45eb8ed50bb4f9f5536ca8a02bd9550e761 6c943d7f71392b93bf85073a11341f4e8cfe1287af5b04b54ad6d99cdf7328c9
+            eacdb5db3149860457f5592c4200dc115345df408bdeec3da06f10cd53bf9298 6fc67c84d1d9fa8441addc2f919d370bb4f45c3eea96137643bc5f3205e04388)
+    else
+      # docs/image-ids.md: the four programs' sha256s (each file must have its own).
+      progs=(ferrata_lez.bin ferrata_bridge_b1.bin ferrata_holdings.bin ferrata_consumer.bin)
+      sums=(ddfde69bea89a5b882f55266fcb4b7c887df7debc1c9d4972d8ebea5a72eaad9 537cbe7a4c6900419b54e556b9741a9e37d86adf53f5e65683aa2b22c8e9a036
+            504a67c071a103b5d99de10163ae97f925151b09b59c49048e50f3d315b710c5 d02e4aa394f73702fec3e9983f32e8c9743dbaa1a41d2d705fc06f1b63e94ca5)
+    fi
+    ( cd "$P" && for i in 0 1 2 3; do printf '%s  %s\n' "${sums[$i]}" "${progs[$i]}"; done > SHA256SUMS \
+      && sha256sum -c SHA256SUMS && tar -czf "$tmp/programs.tar.gz" "${progs[@]}" SHA256SUMS )
     aws s3 cp "$tmp/ferrata-src.tar.gz" "s3://$bucket/bundle/ferrata-src.tar.gz"
     aws s3 cp "$tmp/programs.tar.gz" "s3://$bucket/bundle/programs.tar.gz"
     if [ -n "${WEB_TGZ:-}" ]; then aws s3 cp "$WEB_TGZ" "s3://$bucket/bundle/web.tar.gz"; fi

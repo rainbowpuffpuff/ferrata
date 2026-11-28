@@ -56,8 +56,19 @@ class InstallerHarness(BridgeTemporaryTest):
         self.path = str(fake_bin) + os.pathsep + os.environ.get("PATH", os.defpath)
         for name in BINARIES:
             (self.bin_dir / name).write_bytes(("v0.4.0 binary payload: " + name + "\n").encode())
+        # the two checkpoint tools are run once (their LEZ layout): stand-ins that print v0.4.0's
+        self.layouts("v0.4.0", "v0.4.0")
         for name in PROGRAMS:
             (self.programs_dir / name).write_bytes(("v0.4.0 program payload: " + name + "\n").encode())
+
+    def layouts(self, attestor, realblocks):
+        for name, flag, layout in (("ferrata_attestor", "layout", attestor), ("realblocks-crown", "--layout", realblocks)):
+            path = self.bin_dir / name
+            if layout is None:  # a build before the layout command: it refuses the argument
+                path.write_text("#!/bin/sh\necho 'unknown command' >&2\nexit 1\n")
+            else:
+                path.write_text(f"#!/bin/sh\n[ \"$1\" = {flag} ] && echo {layout} && exit 0\nexit 1\n")
+            path.chmod(0o755)
 
     def pin_line(self, name):
         path = self.bin_dir / name if name in BINARIES else self.programs_dir / name
@@ -160,6 +171,22 @@ class InstallerPins(InstallerHarness):
             self.assertIn(str(self.bin_dir / name), commands[0])
 
 
+class InstallerLayouts(InstallerHarness):
+    def test_v040_refuses_checkpoint_tools_of_another_layout(self):
+        # an attestor of the release candidates' layout parses no v0.4.0 block (e2e/runs/zone-bridge-v040's first run)
+        for attestor, realblocks, said in (("v0.4.0-rc1", "v0.4.0", "ferrata_attestor reads LEZ layout 'v0.4.0-rc1'"),
+                                           ("v0.4.0", "v0.4.0-rc1", "realblocks-crown reads LEZ layout 'v0.4.0-rc1'"),
+                                           (None, "v0.4.0", "ferrata_attestor reads LEZ layout 'none'"),
+                                           ("v0.4.0", None, "realblocks-crown reads LEZ layout 'none'")):
+            with self.subTest(attestor=attestor, realblocks=realblocks):
+                self.layouts(attestor, realblocks)
+                result = self.run_installer(pins=self.write_pins())  # pinned as they are: the sha256 checks pass
+                self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+                self.assertIn(said, result.stderr)
+                self.assertIn("lez-0-4-0", result.stderr)
+                self.assertFalse(self.install_log.exists(), "installed before the layout check")
+
+
 class InstallerProgramIds(InstallerHarness):
     def test_v040_needs_the_rule_b_image_id(self):
         pins = self.write_pins()
@@ -224,6 +251,26 @@ class RunbookCommand(InstallerHarness):
                                     release_id=test_values["FERRATA_RELEASE_IMAGE_ID"] if "FERRATA_RELEASE_IMAGE_ID" in given else None,
                                     image_a=test_values["FERRATA_CHECKPOINT_IMAGE_A"] if "FERRATA_CHECKPOINT_IMAGE_A" in given else None)
         self.assertEqual(result.returncode, 93, result.stdout + result.stderr)   # as test_good_v040_pins_are_checked_before_install
+
+    def test_runbook_ids_are_the_recorded_v040_builds(self):
+        # §3.7's commands name the v0.4.0 checkpoint guests of checkpoint/results/lez-0-4-0 and release_31, nothing else
+        records = {}
+        for line in (ROOT / "checkpoint/results/lez-0-4-0/box1/r0bf-ids.jsonl").read_text().splitlines():
+            e = json.loads(line)
+            records[e["program"]] = e["image_id"]
+        want = {"FERRATA_BRIDGE_CHECKPOINT_B": "checkpoint_b_lez040.bin",
+                "FERRATA_CHECKPOINT_IMAGE_B": records["checkpoint_b_lez040.bin"],
+                "FERRATA_CHECKPOINT_IMAGE_A": records["checkpoint_lez040.bin"],
+                "FERRATA_RELEASE_IMAGE_ID": records["release.bin"]}
+        text = (TESTNET / "V040-REDEPLOY.md").read_text()
+        for command in ("/install-bridge.sh /opt/ferrata/bridge-v040-bin", "/ferrata-bridge-configure --vault"):
+            lines = [l for l in text.splitlines() if command in l]
+            self.assertEqual(len(lines), 1, (command, lines))
+            given = dict(re.findall(r"(FERRATA_[A-Z0-9_]+)=(\S+)", lines[0]))
+            for k, v in want.items():
+                if k in given:
+                    self.assertEqual(given[k], v, (command, k))
+            self.assertIn("FERRATA_CHECKPOINT_IMAGE_B", given, command)
 
 
 class GeneratedLabels(BridgeTemporaryTest):
@@ -373,6 +420,8 @@ class GeneratedLabels(BridgeTemporaryTest):
             "programs": {
                 "ferrata_attestation": {"program_account": "1" * 44, "image_id": "0x11"},
                 "ferrata_bridge_b1": {"program_account": "2" * 44, "image_id": "0x22"},
+                # a v0.4.0 network publishes its bridge as ferrata_bridge (deploy-programs.sh publish)
+                "ferrata_bridge": {"program_account": "3" * 44, "image_id": "0x7e"},
             },
             "instances": {"sepolia": {"instance_id": "33" * 32, "checkpoint": "44" * 32}},
         }))
@@ -418,6 +467,8 @@ class GeneratedLabels(BridgeTemporaryTest):
                     identity["label"],
                     "ferrata-testnet: LEZ " + selected + " on Logos Blockchain " + bedrock + ", one sequencer (AWS)",
                 )
+                # the bridge is the tag's entry: rc3's B1 build, or v0.4.0's ferrata_bridge
+                self.assertEqual(identity["bridge"]["imageId"], "0x7e" if selected == "v0.4.0" else "0x22")
 
 
 if __name__ == "__main__":
