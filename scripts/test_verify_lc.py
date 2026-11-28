@@ -56,7 +56,7 @@ VERDICT_OR_CODE = {
     "lc-stage-refusals": ("lez/results/stage1-refusals.md", "duplicate Open (same job) | Open 2,171,611 → JobOpen 16,529 | 2,188,140 | 44% | 3,525 | 17,533,320 | refused: exit 207", "duplicate Open (same job) | Open 2,171,611 → JobOpen 16,529 | 2,188,140 | 44% | 3,525 | 17,533,320 | refused: exit 208"),
     "lc-stage4-attest-costs": ("lez/results/stage4-attest.md", "| 1 | account: the WETH contract (nonce, balance, storage root, code hash) | Attest 168,909 | 168,909 | 3% | 4,424 | 1,386,664 | applied |", "| 1 | account: the WETH contract (nonce, balance, storage root, code hash) | Attest 168,909 | 168,909 | 3% | 4,424 | 1,386,664 | refused |"),
     "lc-perf-state": ("lez/results/perf-state.md", "Every statement was charged the same execution and storage gas at every K (asserted).", "Every statement was charged the same execution and storage gas at every K (not asserted)."),
-    "lc-helios-step-oracle": (ORACLE, "1 valid optimistic-only NotNewer", "1 valid optimistic-only NotFinalized"),
+    "lc-helios-step-oracle": (ORACLE, "328 applied by step path, 1 valid optimistic-only NotNewer", "328 applied by step path, 1 valid optimistic-only NotFinalized"),
 }
 
 RECORD_NUMBER = {
@@ -71,7 +71,7 @@ RECORD_NUMBER = {
     "lc-stage-refusals": ("lez/results/stage1-refusals.md", "duplicate Open (same job) | Open 2,171,611 → JobOpen 16,529 | 2,188,140", "duplicate Open (same job) | Open 2,171,611 → JobOpen 16,529 | 2,188,141"),
     "lc-stage4-attest-costs": ("lez/results/stage4-attest.md", "account: the WETH contract (nonce, balance, storage root, code hash) | Attest 168,909 | 168,909", "account: the WETH contract (nonce, balance, storage root, code hash) | Attest 168,909 | 168,910"),
     "lc-perf-state": ("lez/results/perf-state.md", "| header(id, slot) record | 365 | 421 | 453 |", "| header(id, slot) record | 365 | 421 | 454 |"),
-    "lc-helios-step-oracle": (ORACLE, "real-update step-path oracle: 14 bootstraps, 324 updates", "real-update step-path oracle: 14 bootstraps, 323 updates"),
+    "lc-helios-step-oracle": (ORACLE, "real-update step-path oracle: 15 bootstraps, 329 updates", "real-update step-path oracle: 15 bootstraps, 328 updates"),
 }
 
 # check id: (requirement row, old number-bearing fragment, altered fragment)
@@ -87,7 +87,7 @@ STATUS_NUMBER = {
     "lc-stage-refusals": ("R.8", "Duplicate Open (207)", "Duplicate Open (208)"),
     "lc-stage4-attest-costs": ("P.1", "97,485 to 1,619,960", "97,486 to 1,619,960"),
     "lc-perf-state": ("P.7", "record 453 B", "record 454 B"),
-    "lc-helios-step-oracle": ("R.6", "all 324 recorded real", "all 323 recorded real"),
+    "lc-helios-step-oracle": ("R.6", "all 329 recorded real", "all 328 recorded real"),
 }
 
 

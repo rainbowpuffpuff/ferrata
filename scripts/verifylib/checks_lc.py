@@ -737,7 +737,7 @@ def _random_totals(problems: list, output: str, seed: str) -> tuple[int, int, in
 
 @check(id="lc-helios-step-oracle", title="R.6: Helios step-oracle aggregate ledgers and suite arithmetic",
        family="record", mode="offline", tier="quick", rows=("RFP-021 R.6",), evidence=(1, 140, 153, 257),
-       what="324/336 real-data counts, 33/96 vectors, 467-mutation split, random class sums and 1,404/11,404 totals",
+       what="329/342 real-data counts, 33/96 vectors, 467-mutation split, random class sums and 1,410/11,410 totals",
        against="the 28 Nov run output, HELIOS-DIFFERENTIAL.md, actual .ssz inventory and RFP-021 R.6 status text",
        inputs=(STATUS, ORACLE_TXT, ORACLE_MD))
 def lc_helios(ctx):
@@ -749,7 +749,7 @@ def lc_helios(ctx):
     ssz = [f for f in ssz if f not in later]
     _expect(problems, not missing, f"R.6: tracked .ssz files missing from the tree: {', '.join(missing[:3])}")
     boot_files = [p for p in ssz if p.rsplit("/", 1)[-1].endswith("bootstrap.ssz")]
-    _expect(problems, len(ssz) == 336 and len(boot_files) == 14,
+    _expect(problems, len(ssz) == 342 and len(boot_files) == 15,
             f"R.6: actual SSZ inventory is {len(ssz)} files/{len(boot_files)} bootstrap files")
     real = re.search(r"real-update step-path oracle: (\d+) bootstraps, (\d+) updates \((\d+) mainnet, (\d+) Sepolia; "
                      r"(\d+) period, (\d+) finality; (\d+) unique update payloads by sha256; (\d+) applied by step path, "
@@ -758,12 +758,12 @@ def lc_helios(ctx):
     if real:
         vals = tuple(int(x) for x in real.groups())
         boots, updates, mainnet, sepolia, period, finality, unique, applied, not_newer, covered, total_files, disagreements = vals
-        _expect(problems, updates == mainnet + sepolia == period + finality == applied + not_newer == 324,
-                f"R.6: real-update partitions do not total 324: {vals}")
-        _expect(problems, boots == len(boot_files) == 14 and covered == total_files == len(ssz) == 336,
+        _expect(problems, updates == mainnet + sepolia == period + finality == applied + not_newer == 329,
+                f"R.6: real-update partitions do not total 329: {vals}")
+        _expect(problems, boots == len(boot_files) == 15 and covered == total_files == len(ssz) == 342,
                 f"R.6: recorded/repo bootstrap and SSZ coverage differ: {vals}")
-        _expect(problems, boots + updates == 338 and disagreements == 0, "R.6: real suite total/disagreements changed")
-        _expect(problems, unique == 274, "R.6: unique-payload count changed")
+        _expect(problems, boots + updates == 344 and disagreements == 0, "R.6: real suite total/disagreements changed")
+        _expect(problems, unique == 279, "R.6: unique-payload count changed")
     vectors = re.search(r"consensus-specs step-path oracle: (\d+) cases, (\d+) updates \((\d+) compared verdict & state "
                         r"against Helios \[(\d+) applied, (\d+) policy-refused\]; (\d+) post-force_update across (\d+) cases "
                         r"checked one way \[(\d+) applied, (\d+) refused\]; (\d+) in-place fork upgrades\); (\d+) disagreements",
@@ -791,8 +791,8 @@ def lc_helios(ctx):
              "16 accepted by both, 439 refused by both, 4 valid optimistic-only", "8 #872 pins",
              "467 update mutations + 17 bootstrap/store differential + 18 step-path-only",
              "96 two-way compared (61 applied, 35 policy-refused); 15 post-`force_update` checked one way (0 applied, 15 refused)",
-             "8 step-path-only refusals", "re-signed updates", "| 45 |", "1,404 cases", "11,404 cases",
-             "11,404 step-path cases + 246 lab-record updates + 2,000 mainnet mutations")
+             "8 step-path-only refusals", "re-signed updates", "| 45 |", "1,410 cases", "11,410 cases",
+             "11,410 step-path cases + 246 lab-record updates + 2,000 mainnet mutations")
     _expect(problems, 16 + 439 + 4 + 8 == 467 and 467 + 17 + 18 == 502, "R.6: mutation arithmetic changed")
     _expect(problems, 61 + 35 == 96 and 96 + 15 == 111 and 35 + 15 == 50, "R.6: two-way/forced vector arithmetic changed")
     ci = _random_totals(problems, output, "0x26112401")
@@ -810,12 +810,12 @@ def lc_helios(ctx):
     if len(region_rows) == 14:
         totals = tuple(sum(int(row[i]) for row in region_rows) for i in range(4))
         _expect(problems, totals == (2000, 1987, 13, 0), f"R.6: old region sums {totals}")
-    ci_cases = 338 + 111 + 502 + 45 + ci[0] + 8
+    ci_cases = 344 + 111 + 502 + 45 + ci[0] + 8
     recorded_cases = ci_cases + full[0]
-    _expect(problems, ci_cases == 1404 and recorded_cases == 11404,
+    _expect(problems, ci_cases == 1410 and recorded_cases == 11410,
             f"R.6: suite totals CI={ci_cases}, recorded={recorded_cases}")
-    _expect(problems, "finished in 18.98s" in output, "R.6: recorded CI duration changed")
-    _expect(problems, "=== DONE: all Helios differential suites passed with 0 unexpected disagreements in 145 s ===" in output,
+    _expect(problems, "finished in 15.97s" in output, "R.6: recorded CI duration changed")
+    _expect(problems, "=== DONE: all Helios differential suites passed with 0 unexpected disagreements in 130 s ===" in output,
             "R.6: final zero-disagreement run summary absent")
     pin_rev = re.search(r"^helios_pin:.*rev ([0-9a-f]{40})$", output, re.M)
     pin_sha = re.search(r"^helios_src_sha:([0-9a-f]{64})$", output, re.M)
@@ -826,14 +826,14 @@ def lc_helios(ctx):
     _phrases(problems, doc, "Helios differential record", "blst 0.3.17", "bls12_381 0.8.0",
              "2af9b41887e069144ee56cd710f3ddca195473f8", pin_sha.group(1) if pin_sha else "missing")
     row = _row(ctx, "R.6")
-    _phrases(problems, row, "R.6", "all 324 recorded real mainnet and Sepolia updates", "all 336 `.ssz` files",
+    _phrases(problems, row, "R.6", "all 329 recorded real mainnet and Sepolia updates", "all 342 `.ssz` files",
              "33 official sync vectors", "96 updates compared", "467 single-field/edge/SSZ-framing mutations",
              "16 accepted by both, 439 refused by both, 4 optimistic-only step-refused, 8 #872 pins",
              "17 bootstrap and store mutations", "18 step-path-only wire", "8 step-path-only adoption", "45 re-signed semantic edges",
-             "400 CI / 10,000 full", "1,404 CI cases", "11,404 in the full script", "all of them in its committed record",
+             "400 CI / 10,000 full", "1,410 CI cases", "11,410 in the full script", "all of them in its committed record",
              "2,000 mainnet mutations", "0 unexpected disagreements")
     fail_if(problems, "Helios oracle record/status mismatch")
-    return [f"SSZ inventory: {len(ssz)} files = {len(boot_files)} bootstraps + {len(ssz)-len(boot_files)} update files; run: 324 updates (multi-update files included)"
+    return [f"SSZ inventory: {len(ssz)} files = {len(boot_files)} bootstraps + {len(ssz)-len(boot_files)} update files; run: 329 updates (multi-update files included)"
             + (f"; {len(later)} later files outside the corpus: " + "; ".join(f"{d} ({why})" for d, why in POST_CORPUS.items()
                                                                        if any(f.startswith(d) for f in later)) if later else ""),
             "vectors: 33/111, with 96 two-way = 61 applied + 35 refused and 15 one-way; 467 = 16+439+4+8 and 502 = 467+17+18",
