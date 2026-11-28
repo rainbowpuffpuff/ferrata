@@ -6,6 +6,8 @@
 #   cli/v040/ci-roundtrip.sh tools  TOOLS        every binary cli/v040/roundtrip.sh needs, into TOOLS (and TOOLS/SHA256SUMS)
 #   cli/v040/ci-roundtrip.sh bundle DIR          checkpoint/attestor/zone-bundle.sh v0.4.0 DIR (DIR/bundle.tar.zst)
 #   cli/v040/ci-roundtrip.sh run    NAME TOOLS BUNDLE   cli/v040/roundtrip.sh NAME TOOLS BUNDLE (records in e2e/runs/NAME/)
+#   cli/v040/ci-roundtrip.sh check  NAME         scripts/ci/sequencer-roundtrip.sh's check stage on e2e/runs/NAME (its 14 steps
+#                                                in order, each ok, and the facts), with FERRATA_CI_LEZ_TAG=v0.4.0
 #
 # tools builds, as scripts/ci/sequencer-roundtrip.sh's build stage does for the release candidates:
 #   - in this tree (its committed rc1 manifests; these do not depend on the zone's LEZ): the release guest and
@@ -90,5 +92,9 @@ case "$stage" in
     NAME="${1:?NAME}"; TOOLS="${2:?TOOLS}"; BUNDLE="${3:?BUNDLE}"
     exec bash "$REPO/cli/v040/roundtrip.sh" "$NAME" "$TOOLS" "$BUNDLE"
     ;;
-  *) die "unknown stage $stage (tools, bundle, run)" ;;
+  check)
+    NAME="${1:?NAME}"
+    FERRATA_CI_LEZ_TAG=v0.4.0 exec bash "$REPO/scripts/ci/sequencer-roundtrip.sh" "$REPO/e2e/runs/$NAME" check
+    ;;
+  *) die "unknown stage $stage (tools, bundle, run, check)" ;;
 esac
