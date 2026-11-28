@@ -6,6 +6,7 @@
 //! ```text
 //! attestor-refusals --base BASE_N3 --answers DIR --out-dir DIR
 //! attestor-refusals --base BASE --real ATT,ATT,... [--stale ATT] --out-dir DIR [--prefix NAME]
+//! attestor-refusals --layout        the LEZ block layout of this build (ferrata_attestor's LEZ_LAYOUT)
 //! ```
 //! writes `rbm-refuse-<case>.{input,json}` (the json says which refusal the native run gave).
 //!
@@ -109,6 +110,10 @@ fn read_att(path: &str) -> Result<SignedAttestation> {
 
 fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().collect();
+    if args.get(1).map(String::as_str) == Some("--layout") {
+        println!("{}", ferrata_attestor::LEZ_LAYOUT);
+        return Ok(());
+    }
     let get = |k: &str| -> Result<String> {
         let i = args.iter().position(|a| a == &format!("--{k}")).with_context(|| format!("--{k} is required"))?;
         args.get(i + 1).cloned().with_context(|| format!("--{k} needs a value"))

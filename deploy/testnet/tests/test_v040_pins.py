@@ -1,0 +1,298 @@
+#!/usr/bin/env python3
+"""The test network's publisher pins on LEZ v0.4.0, and the gates script of V040-REDEPLOY.md.
+
+    python3 -I deploy/testnet/tests/test_v040_pins.py
+
+- deploy.sh bundle, deploy-programs.sh publish and lez/testnet04/day1.sh pin, on v0.4.0, the programs built with v0.4.0
+  selected, as lez/results/v0.4.0/ids-v0.4.0.tsv records them (sha256 and image id), and rc3's on rc3, unchanged.
+- deploy/testnet/v040-gates.py over synthetic trees: each gate passes on what it requires and fails, with its reason, on
+  what it refuses; a gate whose input was not given is NOT CHECKED, and the exit status is 0 only when all pass.
+Nothing runs `aws` (a stand-in records the calls), nothing leaves this machine, scratch stays in .scratch/.
+"""
+import hashlib
+import json
+import os
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+HERE = pathlib.Path(__file__).resolve().parent
+TESTNET = HERE.parent
+ROOT = HERE.parents[2]
+SCRATCH = ROOT / ".scratch"
+GATES = TESTNET / "v040-gates.py"
+
+RC3 = {"ferrata_lez.bin": "ddfde69bea89a5b882f55266fcb4b7c887df7debc1c9d4972d8ebea5a72eaad9",
+       "ferrata_bridge_b1.bin": "537cbe7a4c6900419b54e556b9741a9e37d86adf53f5e65683aa2b22c8e9a036",
+       "ferrata_holdings.bin": "504a67c071a103b5d99de10163ae97f925151b09b59c49048e50f3d315b710c5",
+       "ferrata_consumer.bin": "d02e4aa394f73702fec3e9983f32e8c9743dbaa1a41d2d705fc06f1b63e94ca5"}
+
+
+def v040_records():
+    out = {}
+    for line in (ROOT / "lez/results/v0.4.0/ids-v0.4.0.tsv").read_text().splitlines()[1:]:
+        c = line.split("\t")
+        out[c[0]] = (c[1], c[2])
+    return out
+
+
+class Temporary(unittest.TestCase):
+    def setUp(self):
+        SCRATCH.mkdir(exist_ok=True)
+        self.temp = tempfile.TemporaryDirectory(prefix="test-v040-pins-", dir=SCRATCH)
+        self.d = pathlib.Path(self.temp.name)
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+
+class Bundle(Temporary):
+    """deploy.sh bundle writes the tag's SHA256SUMS into PROGRAMS_DIR and checks the files against it."""
+
+    def bundle(self, tag):
+        fake = self.d / "fake-bin"
+        fake.mkdir(exist_ok=True)
+        (fake / "aws").write_text("#!/bin/sh\necho \"$*\" >> \"$AWS_LOG\"\ncase \"$*\" in *describe-stacks*) echo bucket-x;; esac\n")
+        (fake / "aws").chmod(0o755)
+        progs = self.d / ("programs-" + tag)
+        progs.mkdir()
+        env = {k: v for k, v in os.environ.items() if k not in ("FERRATA_LEZ_TAG",)}
+        env.update({"PATH": f"{fake}:{env['PATH']}", "AWS_LOG": str(self.d / "aws.log"), "PROGRAMS_DIR": str(progs),
+                    "TMPDIR": str(self.d), "FERRATA_LEZ_TAG": tag, "FERRATA_LEZ_TAG_FILE": str(self.d / "no-record")})
+        r = subprocess.run(["bash", str(TESTNET / "deploy.sh"), "bundle"], env=env, capture_output=True, text=True,
+                           timeout=120)
+        sums = dict(reversed(l.split("  ", 1)) for l in (progs / "SHA256SUMS").read_text().splitlines())
+        return r, sums
+
+    def test_v040_pins_the_v040_builds(self):
+        r, sums = self.bundle("v0.4.0")
+        rec = v040_records()
+        want = {f"{n}.bin": rec[n][1] for n in ("ferrata_lez", "ferrata_bridge", "ferrata_holdings", "ferrata_consumer")}
+        self.assertEqual(sums, want)
+        # the stand-in files are not the builds: refused before anything is uploaded
+        self.assertNotEqual(r.returncode, 0)
+        self.assertNotIn("s3 cp", (self.d / "aws.log").read_text())
+
+    def test_rc3_unchanged(self):
+        r, sums = self.bundle("v0.4.0-rc3")
+        self.assertEqual(sums, RC3)
+        self.assertNotEqual(r.returncode, 0)
+
+
+class Publish(Temporary):
+    """deploy-programs.sh publish: programs.json names the tag's programs (v0.4.0: ferrata_bridge, its ids)."""
+
+    def publish(self, tag):
+        text = (TESTNET / "deploy-programs.sh").read_text()
+        m = re.search(r"<<'EOF'\n(import json, os, sys\nkeys, state, out, tag = .*?)\nEOF\n", text, re.DOTALL)
+        self.assertIsNotNone(m)
+        keys, state, status = self.d / "keys", self.d / "state", self.d / "status"
+        for p in (keys, state, status):
+            p.mkdir()
+        (keys / "accounts.json").write_text(json.dumps({"program": {"header": "P" * 44}, "bridge": {"header": "B" * 44}}))
+        r = subprocess.run([sys.executable, "-I", "-c", m.group(1), str(keys), str(state), str(status / "programs.json"), tag],
+                           capture_output=True, text=True, timeout=30)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return json.loads((status / "programs.json").read_text())
+
+    def test_v040(self):
+        d = self.publish("v0.4.0")
+        rec = v040_records()
+        self.assertEqual(d["lez"], "v0.4.0")
+        self.assertEqual(sorted(d["programs"]), ["ferrata_attestation", "ferrata_bridge"])
+        self.assertEqual((d["programs"]["ferrata_bridge"]["image_id"], d["programs"]["ferrata_bridge"]["binary_sha256"]),
+                         rec["ferrata_bridge"])
+        self.assertEqual((d["programs"]["ferrata_attestation"]["image_id"],
+                          d["programs"]["ferrata_attestation"]["binary_sha256"]), rec["ferrata_lez"])
+
+    def test_rc3_unchanged(self):
+        d = self.publish("v0.4.0-rc3")
+        self.assertEqual(sorted(d["programs"]), ["ferrata_attestation", "ferrata_bridge_b1"])
+        self.assertEqual(d["programs"]["ferrata_bridge_b1"]["image_id"],
+                         "0x847a4336c202269dbc1f46f67e469186e258a185839ed3ce61425ef99ca17515")
+        self.assertEqual(d["programs"]["ferrata_attestation"]["binary_sha256"], RC3["ferrata_lez.bin"])
+
+
+class DayOneKit(unittest.TestCase):
+    """lez/testnet04/day1.sh checks the tag's builds: on v0.4.0 (FERRATA_LEZ_TAG, from deploy-programs.sh) v0.4.0's."""
+
+    def constants(self, tag):
+        text = (ROOT / "lez/testnet04/day1.sh").read_text()
+        m = re.search(r'^PROGRAM_SHA256=.*?^fi\n', text, re.MULTILINE | re.DOTALL)
+        self.assertIsNotNone(m)
+        env = {k: v for k, v in os.environ.items() if k != "FERRATA_LEZ_TAG"}
+        if tag:
+            env["FERRATA_LEZ_TAG"] = tag
+        r = subprocess.run(["bash", "-c", m.group(0) + 'echo "$PROGRAM_SHA256 $PROGRAM_IMAGE $BRIDGE_SHA256 $BRIDGE_IMAGE"'],
+                           env=env, capture_output=True, text=True, timeout=20)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout.split()
+
+    def test_v040(self):
+        rec = v040_records()
+        self.assertEqual(self.constants("v0.4.0"), [rec["ferrata_lez"][1], rec["ferrata_lez"][0][2:],
+                                                    rec["ferrata_bridge"][1], rec["ferrata_bridge"][0][2:]])
+
+    def test_other_tags_unchanged(self):
+        for tag in (None, "v0.4.0-rc3"):
+            self.assertEqual(self.constants(tag)[:2], [RC3["ferrata_lez.bin"],
+                                                       "816d1fef464d25493c5bacf6e97dea288419821bc6ab052f9dd7ed29ee4f03df"])
+
+
+class Gates(Temporary):
+    """v040-gates.py over a synthetic tree (--root) and staged artifacts."""
+
+    def tree(self):
+        t = self.d / "tree"
+        for rel in ("lez/scripts/lez-select.sh", "lez/lockfiles/v0.4.0.patch", "lez/results/v0.4.0/ids-v0.4.0.tsv",
+                    "checkpoint/results/lez-0-4-0/box1/r0bf-ids.jsonl", "docs/image-ids.md", "deploy/testnet/deploy.sh",
+                    "deploy/testnet/deploy-programs.sh", "lez/testnet04/day1.sh", "deploy/testnet/host/bin/ferrata-gasdrop-setup"):
+            (t / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(ROOT / rel, t / rel)
+        return t
+
+    def gates(self, root, *args):
+        r = subprocess.run([sys.executable, "-I", str(GATES), "--root", str(root), "--json", *args], capture_output=True,
+                           text=True, timeout=120)
+        return r.returncode, {g["gate"]: (g["status"], g["detail"]) for g in json.loads(r.stdout)}
+
+    def test_this_tree_static_gates(self):
+        rc, g = self.gates(self.tree())
+        self.assertEqual(rc, 1)
+        for name in ("selector", "guest-records", "publisher-pins", "gas-drop"):
+            self.assertEqual(g[name][0], "PASS", (name, g[name]))
+        for name in ("programs", "host-binaries", "bridge-binaries", "web"):
+            self.assertEqual(g[name][0], "NOT CHECKED", (name, g[name]))
+        self.assertEqual(g["rule-b-accepted"][0], "FAIL")   # the synthetic tree has no run records
+        self.assertEqual(g["private-attest"][0], "FAIL")
+
+    def test_static_gates_refuse(self):
+        t = self.tree()
+        (t / "lez/lockfiles/v0.4.0.patch").unlink()
+        day1 = t / "lez/testnet04/day1.sh"
+        day1.write_text(day1.read_text().replace("7e39359d8d447d6e98696a4a64266c0d12aaa2a2bdcfd0a3704545fbbfbc26e0", "00" * 32))
+        setup = t / "deploy/testnet/host/bin/ferrata-gasdrop-setup"
+        text = setup.read_text()
+        setup.write_text(text.replace("""awk '$3 == "initial" && $4 == "key" {print $5}'""", """awk '$3 == "initial" && $4 == "key" {print $4}'"""))
+        programs = t / "deploy/testnet/deploy-programs.sh"
+        programs.write_text(programs.read_text().replace(
+            'install -m 644 /opt/ferrata/programs/ferrata_bridge.bin "$FERRATA_DAY1_PROGRAMS/ferrata_bridge.bin"',
+            'install -m 644 /opt/ferrata/programs/ferrata_bridge_b1.bin "$FERRATA_DAY1_PROGRAMS/ferrata_bridge.bin"'))
+        _, g = self.gates(t)
+        self.assertEqual(g["selector"], ("FAIL", "no lez/lockfiles/v0.4.0.patch"))
+        self.assertIn("day1.sh does not know v0.4.0's ferrata_bridge image", g["publisher-pins"][1])
+        self.assertIn("programs_dir gives the kit /opt/ferrata/programs/ferrata_bridge_b1.bin on v0.4.0", g["publisher-pins"][1])
+        self.assertEqual(g["gas-drop"][0], "FAIL")
+        self.assertIn("the setup reads ('0x" + "ab" * 32 + "', 'key')", g["gas-drop"][1])
+        setup.write_text(text.replace("printf 'FERRATA_RELAYER_LEZ_INITIAL_KEY=%s\\n'", "printf 'X=%s\\n'"))
+        _, g = self.gates(t)
+        self.assertEqual(g["gas-drop"], ("FAIL", "init does not record FERRATA_RELAYER_LEZ_INITIAL_KEY"))
+
+    def run_record(self, t, **change):
+        """A synthetic v0.4.0 bridge record whose files agree with each other; `change` breaks one of them."""
+        run = t / "e2e/runs/zone-bridge-v040"
+        (run / "checkpoint/receipts").mkdir(parents=True, exist_ok=True)
+        ck = {json.loads(l)["program"]: json.loads(l)["image_id"]
+              for l in (ROOT / "checkpoint/results/lez-0-4-0/box1/r0bf-ids.jsonl").read_text().splitlines()}
+        ok = [{"status": "0x1"}]
+        records = {
+            "manifest.json": {"stages": {"submit": ok, "finalizeAttested": ok, "release-0": ok, "release-1": ok}},
+            "params.json": {"checkpointImageIdB": ck["checkpoint_b_lez040.bin"], "releaseImageId": ck["release.bin"]},
+            "identity.json": {"forkDigest": "ad" * 32},
+            "checkpoint/burns.json": {"parent_tip": 25, "tip": 106, "burn_root": "0x" + "bb" * 32, "burns": [{}, {}]},
+            "checkpoint/zone-25-106.json": {"journal": "ab" * 8, "new_state": "0x" + "ee" * 32, "first_block": 26, "tip": 106},
+            "vault-checks.json": {"burnRootAccepted": True, "finalState": "0x" + "ee" * 32, "burnRoot": "0x" + "bb" * 32,
+                                  "releases": [{"paidWei": "999"}, {"paidWei": "999"}]},
+        }
+        for rel, new in change.items():
+            records[rel.replace("__", "/")] = new
+        for rel, value in records.items():
+            (run / rel).write_text(json.dumps(value))
+        (run / "checkpoint/receipts/journal.hex").write_text(change.get("journal", "ab" * 8) + "\n")
+
+    def test_run_records(self):
+        t = self.tree()
+        self.run_record(t)
+        _, g = self.gates(t)
+        self.assertEqual(g["rule-b-accepted"][0], "PASS", g["rule-b-accepted"])
+        ok = [{"status": "0x1"}]
+        for change, said in (
+                ({"manifest.json": {"stages": {"submit": ok, "finalizeAttested": ok, "release-0": ok, "release-1": [{"status": "0x0"}]}}},
+                 "not mined: release-1"),
+                ({"params.json": {"checkpointImageIdB": "0x" + "8917f58e" * 8, "releaseImageId": "0x" + "f279af41" * 8}},
+                 "does not pin checkpoint_b_lez040 and release_31"),
+                ({"identity.json": {}}, "no fork digest"),
+                ({"journal": "cd" * 8}, "journal is not the native run's"),
+                ({"vault-checks.json": {}}, "burn root not accepted"),
+                ({"vault-checks.json": {"burnRootAccepted": True, "finalState": "0x" + "ee" * 32, "burnRoot": "0x" + "bb" * 32,
+                                        "releases": [{"paidWei": "999"}]}}, "not two paid releases")):
+            with self.subTest(change=list(change)):
+                t2 = self.d / ("tree-" + str(abs(hash(said))))
+                shutil.copytree(t, t2)
+                self.run_record(t2, **change)
+                _, g = self.gates(t2)
+                self.assertEqual(g["rule-b-accepted"][0], "FAIL")
+                self.assertIn(said, g["rule-b-accepted"][1])
+        rec = t / "e2e/runs/ci-sequencer-attest-v040/records"
+        rec.mkdir(parents=True)
+        head = "phase\tstep\ttx_hash\tblock\tposition\tstatus"
+        row = "fresh-private\tfresh private attestation (consumer AttestPrivately), real proof\tab\t692\t0\t{}"
+        (rec / "run.tsv").write_text(head + "\n" + row.format("dropped") + "\n")
+        _, g = self.gates(t)
+        self.assertEqual(g["private-attest"][0], "FAIL")
+        (rec / "run.tsv").write_text(head + "\n" + row.format("applied") + "\n")
+        _, g = self.gates(t)
+        self.assertEqual(g["private-attest"], ("PASS", "AttestPrivately applied in block 692 (a real proof, verified by the sequencer)"))
+
+    def test_staged_artifacts(self):
+        t = self.tree()
+        rec = v040_records()
+        progs = self.d / "programs"
+        progs.mkdir()
+        for n in ("ferrata_lez", "ferrata_bridge", "ferrata_holdings", "ferrata_consumer"):
+            (progs / f"{n}.bin").write_bytes(b"not the build " + n.encode())
+        (progs / "SHA256SUMS").write_text("".join(f"{hashlib.sha256((progs / f).read_bytes()).hexdigest()}  {f}\n"
+                                                  for f in sorted(os.listdir(progs)) if f.endswith(".bin")))
+        bridge, p31, art = self.d / "bridge", self.d / "p31", self.d / "art"
+        for p in (bridge, p31, art):
+            p.mkdir()
+        for name, flag, out in (("ferrata_attestor", "layout", "v0.4.0"), ("realblocks-crown", "--layout", "v0.4.0-rc1")):
+            (bridge / name).write_text(f"#!/bin/sh\n[ \"$1\" = {flag} ] && echo {out}\n")
+            (bridge / name).chmod(0o755)
+        for name in ("ferrata-day1", "ferrata-updater", "attest-monitor", "ferrata-relayer", "ferrata-gasdrop"):
+            (art / name).write_text("#!/bin/sh\nexit 0\n")
+            (art / name).chmod(0o755)
+        (art / "ferrata").write_text("#!/bin/sh\necho '{\"result\": {\"public\": [{\"initialKey\": \"00" + "ab" * 32 + "\"}]}}'\n")
+        (art / "ferrata").chmod(0o755)
+        site = self.d / "site"
+        for rel in ("build/index.html", "explorer/index.html", "explorer/config.json", "wallet/index.html", "wallet/config.json"):
+            (site / rel).parent.mkdir(parents=True, exist_ok=True)
+            (site / rel).write_text("{}" if rel.endswith(".json") else "<p>x</p>")
+        web = self.d / "web.tar.gz"
+        subprocess.run(["tar", "-czf", str(web), "-C", str(site), "build", "explorer", "wallet"], check=True)
+        bad_web = self.d / "bad-web.tar.gz"   # one unrelated file is not a site
+        subprocess.run(["tar", "-czf", str(bad_web), "-C", str(art), "ferrata"], check=True)
+        rc, g = self.gates(t, "--programs", str(progs), "--art", str(art), "--bridge-bin", str(bridge),
+                           "--programs31", str(p31), "--web", str(web))
+        self.assertEqual(rc, 1)
+        self.assertIn("ferrata_lez.bin: sha256 is not the v0.4.0 record's", g["programs"][1])
+        self.assertEqual(g["host-binaries"], ("FAIL", "no executable seqnet-fund"))
+        self.assertIn("realblocks-crown reads LEZ layout 'v0.4.0-rc1'", g["bridge-binaries"][1])
+        self.assertIn("no checkpoint_b_lez040.bin", g["bridge-binaries"][1])
+        self.assertEqual(g["web"][0], "PASS", g["web"])
+        _, g = self.gates(t, "--web", str(bad_web))
+        self.assertEqual(g["web"][0], "FAIL")
+        self.assertIn("no build/index.html", g["web"][1])
+        self.assertNotIn("ferrata_attestor reads", g["bridge-binaries"][1])
+        (art / "ferrata").write_text("#!/bin/sh\necho '{\"result\": {\"public\": [{\"initialKey\": null}]}}'\n")
+        _, g = self.gates(t, "--art", str(art))
+        self.assertIn("not a v0.4.0 build", g["host-binaries"][1])
+        self.assertTrue(rec)  # the record exists for the comparison above
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=1)

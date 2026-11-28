@@ -1004,3 +1004,67 @@ def ci_runs(ctx):
     lines = [_ci_record(ctx, base, run_id, sha, jobs, problems) for base, run_id, sha, jobs in CI_RUNS]
     fail_if(problems, "the recorded GitHub runs of the v0.4.0 jobs")
     return lines + ["GitHub's runners, dev mode; lez-040's jobs were continue-on-error in this run"]
+
+
+# sequencer.yml's job sequencer-zone-v040, its run steps executed on the build box as GitHub runs them (the zone piece's
+# record): CI's own check step re-run on the record, each step's exit in order, and the job's run texts in its README.
+CI_ZONE = "e2e/runs/ci-zone-v040"
+CI_ZONE_STEPS = ("fetch", "risc0", "bundle", "standalone", "vote", "check")
+CI_ZONE_SETUP = ("sudo rm -rf ", "sudo apt-get ", "rustup toolchain install ")
+CI_ZONE_JOB_INPUTS = ("checkpoint/attestor/zone-bundle.sh", "checkpoint/attestor/zone-v040.sh",
+                      "checkpoint/attestor/zone-lib.sh", "checkpoint/attestor/check_zone_v040.py",
+                      "scripts/fetch-upstream.sh", "scripts/ci/install-risc0.sh", ".github/workflows/sequencer.yml")
+
+
+@check(id="lez040-run-ci-zone", family="record", mode="offline", rows=(), evidence=(), needs=("python3", "git"),
+       title="sequencer.yml's job sequencer-zone-v040 run on the build box as GitHub runs it: its record",
+       what=f"{CI_ZONE}/: CI's check step (checkpoint/attestor/check_zone_v040.py) on the record's facts; the six steps "
+            "in order, each exit 0; every run text of the job in .github/workflows/sequencer.yml among the README's "
+            "commands; the job's inputs changed since the run's commit, listed",
+       against="the record's facts.json files, ci/steps.txt and README.md; the workflow; git's blobs at the run's commit",
+       inputs=(CI_ZONE, "checkpoint/attestor/check_zone_v040.py", ".github/workflows/sequencer.yml"))
+def ci_zone_run(ctx):
+    import subprocess
+    problems = []
+    p = subprocess.run(["python3", "-I", "checkpoint/attestor/check_zone_v040.py", CI_ZONE], cwd=ctx.root,
+                       capture_output=True, text=True, timeout=120)
+    got = (p.stdout + p.stderr).strip().splitlines()
+    if p.returncode != 0 or got != ["standalone/facts.json: ok", "vote/facts.json: ok"]:
+        problems.append(f"{CI_ZONE}: check_zone_v040.py says {got[-3:]} (exit {p.returncode})")
+    steps = [ln.split() for ln in _text(ctx, f"{CI_ZONE}/ci/steps.txt").splitlines() if ln.strip()]
+    names = [s[1] for s in steps if len(s) >= 4]
+    _same(problems, f"{CI_ZONE}/ci/steps.txt", "the steps in order", tuple(names), CI_ZONE_STEPS)
+    for s in steps:
+        if len(s) < 4 or s[2] != "exit" or s[3] != "0":
+            problems.append(f"{CI_ZONE}/ci/steps.txt: step {' '.join(s[1:4])} did not exit 0")
+    readme = _text(ctx, f"{CI_ZONE}/README.md")
+    commit = re.search(r"The tree was `lez-040r-zone` at `([0-9a-f]{8})`", readme)
+    workflow = _text(ctx, ".github/workflows/sequencer.yml")
+    job = workflow.split("\n  sequencer-zone-v040:\n", 1)[-1].split("\n\n  # ", 1)[0]
+    runs = [ln.split("run: ", 1)[1].strip() for ln in job.splitlines() if ln.strip().startswith("run: ")]
+    # The runner's own setup, which the box has already (the README says so): disk space, apt packages, toolchains.
+    setup = [r for r in runs if r.startswith(CI_ZONE_SETUP)]
+    runs = [r for r in runs if not r.startswith(CI_ZONE_SETUP)]
+    for run in runs:
+        if run not in readme.replace("\\|", "|"):
+            problems.append(f"{CI_ZONE}/README.md: the job's step `{run[:80]}` is not among the commands it ran")
+    if len(runs) != len(CI_ZONE_STEPS):
+        problems.append(f".github/workflows/sequencer.yml: sequencer-zone-v040 has {len(runs)} run steps besides the "
+                        f"runner's setup, the record {len(CI_ZONE_STEPS)} ({', '.join(CI_ZONE_STEPS)})")
+    changed = []
+    if commit:
+        for rel in CI_ZONE_JOB_INPUTS:
+            q = subprocess.run(["git", "diff", "--quiet", commit.group(1), "--", rel], cwd=getattr(ctx, "git_dir", None)
+                               or ctx.root, capture_output=True)
+            if q.returncode == 1:
+                changed.append(rel)
+            elif q.returncode not in (0, 1):
+                changed.append(f"{rel} (not comparable here)")
+    else:
+        problems.append(f"{CI_ZONE}/README.md: names no run commit")
+    fail_if(problems, "the box run of sequencer-zone-v040")
+    return [f"{CI_ZONE}: CI's check step on the record: standalone and vote facts ok; steps "
+            f"{', '.join(names)} each exit 0 at {commit.group(1) if commit else '?'}; the job's {len(runs)} run steps "
+            f"among the README's commands ({len(setup)} setup steps of the runner not run: the box has what they install)",
+            "LIMIT: the job's inputs changed since that run: " + (", ".join(changed) if changed else "none")
+            + " (a change needs the run again before the record stands for this tree)"]

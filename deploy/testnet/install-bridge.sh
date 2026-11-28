@@ -9,7 +9,10 @@
 # left out when the pinned release.bin is rc3's own, whose id is known); the bridge's prover client is given those
 # programs (/etc/ferrata/bridge-prover-programs.json and a drop-in of ferrata-bridge-prover.service).
 # FERRATA_CHECKPOINT_IMAGE_A is the v0.4.0 rule (A) program's image id, which ferrata-bridge-configure (run at the end)
-# writes into the vault's parameters with the other two. All are checked before anything is installed.
+# writes into the vault's parameters with the other two. All are checked before anything is installed, and so is the
+# LEZ block layout ferrata_attestor and realblocks-crown read (`ferrata_attestor layout`, `realblocks-crown --layout`):
+# on v0.4.0 both must be the build with checkpoint/'s cargo feature lez-0-4-0 (an attestor of the release candidates'
+# layout parses no v0.4.0 block and signs nothing; e2e/runs/zone-bridge-v040).
 #     BIN_DIR           ferrata-relayer (cli/), monitor (monitor/), crown-driver (lez/crown/driver/), realblocks-crown
 #                       and ferrata_attestor (checkpoint/), built as README "Artifacts" says; each is checked against
 #                       the sha256 pinned below, and refused otherwise
@@ -80,6 +83,12 @@ bridge_check_v040_pins() {
   ( cd "$BIN" && printf '%s\n' "${sums[ferrata-relayer]}" "${sums[monitor]}" "${sums[crown-driver]}" \
       "${sums[realblocks-crown]}" "${sums[ferrata_attestor]}" | sha256sum -c - )
   ( cd "$P31" && printf '%s\n' "${sums[release.bin]}" "${sums[$BRIDGE_CHECKPOINT_B]}" | sha256sum -c - )
+  # the pinned binaries, run once each: the LEZ block layout they read must be v0.4.0's
+  local layout
+  layout="$("$BIN/ferrata_attestor" layout 2>/dev/null)" || layout=none
+  [ "$layout" = v0.4.0 ] || { echo "install-bridge.sh: $BIN/ferrata_attestor reads LEZ layout '$layout', not v0.4.0 (build it with checkpoint/'s feature lez-0-4-0)" >&2; return 2; }
+  layout="$("$BIN/realblocks-crown" --layout 2>/dev/null)" || layout=none
+  [ "$layout" = v0.4.0 ] || { echo "install-bridge.sh: $BIN/realblocks-crown reads LEZ layout '$layout', not v0.4.0 (build it with checkpoint/'s feature lez-0-4-0)" >&2; return 2; }
 }
 
 # bridge_prover_programs FILE: the prover client's program table for v0.4.0 (after bridge_check_v040_pins)

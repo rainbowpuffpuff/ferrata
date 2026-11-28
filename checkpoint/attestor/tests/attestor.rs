@@ -10,6 +10,9 @@
 //! sequencer served all of its blocks `Finalized` (measured, `docs/design/lez-v0.4-findings.md` §3), so
 //! these tests stand it in with every inscribed block served as final ([`honest_lez`]). The tests of what
 //! the LEZ node decides are in `lez_check.rs`.
+// The lab's blocks are in the release candidates' layout (rc1 to rc3), which the default build reads; the LEZ v0.4.0
+// build (feature `lez-0-4-0`) has its own tests over a real v0.4.0 zone: tests/lez_0_4_0.rs.
+#![cfg(not(feature = "lez-0-4-0"))]
 use std::fs;
 use std::path::PathBuf;
 

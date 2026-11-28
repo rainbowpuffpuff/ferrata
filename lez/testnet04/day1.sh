@@ -57,6 +57,14 @@ PROGRAM_SHA256="ddfde69bea89a5b882f55266fcb4b7c887df7debc1c9d4972d8ebea5a72eaad9
 PROGRAM_IMAGE="816d1fef464d25493c5bacf6e97dea288419821bc6ab052f9dd7ed29ee4f03df"
 BRIDGE_SHA256="a17854ccdf405ab76b941196b9e977e79bb66dcafe2a84fcca34944f6f94dd5a"   # docs/image-ids.md ferrata_bridge_lezfee (since ADR 0048, 27 Nov 2026; ADR 0046's and B1's before)
 BRIDGE_IMAGE="9d02d54d56b026079e94c8d9b12db69f3a96b7acccd11283f68e5bc343bfa321"
+# LEZ v0.4.0 (FERRATA_LEZ_TAG, as deploy/testnet/deploy-programs.sh passes it): the builds with v0.4.0 selected
+# (lez/results/v0.4.0/ids-v0.4.0.tsv: ferrata_lez, ferrata_bridge; risc0 3.1.0 moves every image id)
+if [ "${FERRATA_LEZ_TAG:-}" = v0.4.0 ]; then
+  PROGRAM_SHA256="66466e83abdfecfca097690b05c5e45eb8ed50bb4f9f5536ca8a02bd9550e761"
+  PROGRAM_IMAGE="95a93abfe4073a7eaad8f86be311af45e7729f1c3dba7f1b0ce016b7b1b8e2f1"
+  BRIDGE_SHA256="6c943d7f71392b93bf85073a11341f4e8cfe1287af5b04b54ad6d99cdf7328c9"
+  BRIDGE_IMAGE="7e39359d8d447d6e98696a4a64266c0d12aaa2a2bdcfd0a3704545fbbfbc26e0"
+fi
 FETCH_PY="$REPO/lez-v03/scripts/fetch.py"               # public beacon and execution APIs, generic User-Agent
 T04="${FERRATA_DAY1_HOME:-$BESIDE/tmp/testnet04}"           # the day-one kit's own folder (tests use one of theirs)
 TOOL_DIR="${FERRATA_DAY1_BIN:-$T04/bin}"

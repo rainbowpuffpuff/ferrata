@@ -645,5 +645,60 @@ class Lez040CiRunTamperTests(unittest.TestCase):
                                           "ferrata_msg\t0xcefe3561"), "ids the job printed differ")
 
 
+class Lez040CiZoneTamperTests(unittest.TestCase):
+    """lez040-run-ci-zone: the box run of sequencer.yml's sequencer-zone-v040. A copy of its inputs passes; a step that
+    did not exit 0, a step missing, a job command the README lacks, or a fact the checker refuses must FAIL."""
+    CID = "lez040-run-ci-zone"
+    REC = "e2e/runs/ci-zone-v040"
+
+    @classmethod
+    def setUpClass(cls):
+        SCRATCH.mkdir(parents=True, exist_ok=True)
+
+    def _result(self, edit=None):
+        with tempfile.TemporaryDirectory(prefix="ci-zone-", dir=SCRATCH) as temporary:
+            root = Path(temporary)
+            for rel in sorted(set(REGISTRY[self.CID].inputs)):
+                source, target = ROOT / rel, root / rel
+                target.parent.mkdir(parents=True, exist_ok=True)
+                (shutil.copytree if source.is_dir() else shutil.copy2)(source, target)
+            if edit:
+                edit(root)
+            return run_check(REGISTRY[self.CID], Ctx(root=root, git_dir=ROOT))
+
+    def _fails(self, edit, contains):
+        r = self._result(edit)
+        self.assertEqual(r.status, "FAIL", r.lines)
+        self.assertTrue(any(contains.casefold() in ln.casefold() for ln in r.lines), r.lines)
+
+    def test_01_passes(self):
+        self.assertEqual(run_check(REGISTRY[self.CID], Ctx(root=ROOT, git_dir=ROOT)).status, "PASS")
+        self.assertEqual(self._result().status, "PASS")
+
+    def test_a_step_failed(self):
+        self._fails(lambda root: _replace(root / self.REC / "ci/steps.txt", "vote exit 0", "vote exit 1"),
+                    "step vote exit 1 did not exit 0")
+
+    def test_a_step_missing(self):
+        def edit(root):
+            path = root / self.REC / "ci/steps.txt"
+            path.write_text("".join(ln + "\n" for ln in path.read_text().splitlines() if " risc0 " not in ln))
+        self._fails(edit, "the steps in order")
+
+    def test_a_job_command_not_run(self):
+        self._fails(lambda root: _replace(root / self.REC / "README.md", "ZONE_BUNDLE_JOBS=4 checkpoint/attestor/zone-bundle.sh",
+                                          "ZONE_BUNDLE_JOBS=8 checkpoint/attestor/zone-bundle.sh"),
+                    "is not among the commands it ran")
+
+    def test_a_fact_the_checker_refuses(self):
+        def edit(root):
+            path = root / self.REC / "vote/facts.json"
+            facts = json.loads(path.read_text())
+            text = json.dumps(facts)
+            path.write_text(text.replace('"bedrock_took_params": true', '"bedrock_took_params": false'))
+            self.assertNotEqual(path.read_text(), text if '"bedrock_took_params": true' in text else "")
+        self._fails(edit, "check_zone_v040.py says")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

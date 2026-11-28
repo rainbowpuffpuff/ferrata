@@ -103,7 +103,8 @@ def main():
     if t0 is None:
         raise SystemExit("no final block in the last 200: is Bedrock finalising?")
     progs = json.load(open(PROGRAMS))
-    att, br = progs["programs"]["ferrata_attestation"], progs["programs"]["ferrata_bridge_b1"]
+    # the bridge's entry as deploy-programs.sh publishes it: rc3's B1 build, v0.4.0's ferrata_bridge
+    att, br = progs["programs"]["ferrata_attestation"], progs["programs"]["ferrata_bridge" if tag == "v0.4.0" else "ferrata_bridge_b1"]
     inst = progs["instances"]["sepolia"]
     keys = ch["accredited_keys"]
     identity = {

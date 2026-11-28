@@ -16,7 +16,7 @@ set -euo pipefail
 # (/etc/ferrata/lez-tag), else v0.4.0-rc3; a variable that disagrees with the record is refused (as lez-tag.sh does)
 lez_host_tag() {
   local f="${FERRATA_LEZ_TAG_FILE:-/etc/ferrata/lez-tag}" host="" tag
-  if [ -e "$f" ]; then   # a record that exists must name a tag: an empty or damaged one is refused, never taken for rc3
+  if [ -e "$f" ] || [ -L "$f" ]; then   # a record (a dangling link too) must name a tag: refused, never taken for rc3
     host="$(tr -d '[:space:]' < "$f" 2>/dev/null)" || host=""
     case "$host" in v0.4.0-rc3|v0.4.0) ;; *) echo "this host's tag record $f holds '$host', not v0.4.0-rc3 or v0.4.0" >&2; return 2 ;; esac
   fi

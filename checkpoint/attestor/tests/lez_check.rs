@@ -9,6 +9,9 @@
 //! - M7: the read starts at the signed tip; the guard against two histories is total; and over random
 //!   sequences of rounds with restarts (the state read from its file each round), forged blocks, garbage,
 //!   withdrawals, compromised nodes and outages, no two signed tips conflict.
+// The lab's blocks are in the release candidates' layout (rc1 to rc3), which the default build reads; the LEZ v0.4.0
+// build (feature `lez-0-4-0`) has its own tests over a real v0.4.0 zone: tests/lez_0_4_0.rs.
+#![cfg(not(feature = "lez-0-4-0"))]
 mod support;
 
 use std::collections::{BTreeMap, HashMap, HashSet};

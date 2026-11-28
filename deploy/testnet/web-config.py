@@ -95,6 +95,10 @@ def host_values(stage, served, name):
     return keep(read(os.path.join(stage, "live-configs") if stage else ""), read(served))
 
 
+# The bridge program's entry in programs.json (deploy-programs.sh publish): rc3's B1 build, or v0.4.0's ferrata_bridge
+BRIDGE_KEY = {"v0.4.0-rc3": "ferrata_bridge_b1", "v0.4.0": "ferrata_bridge"}
+
+
 def lez_host_tag():
     """The host's LEZ tag: FERRATA_LEZ_TAG (empty counts as unset), else the tag install.sh records on a v0.4.0 host
     (/etc/ferrata/lez-tag), else v0.4.0-rc3; a variable that disagrees with the record is refused (as lez-tag.sh does)."""
@@ -123,7 +127,9 @@ def explorer(www, site, progs, range_limit):
         return
     c = load(p)
     c.update({"public_rpc": f"{site}/rpc", "site": site, "wallet": "/wallet/", "faucet": "/faucet",
-              "faucet_api": "POST /faucet {\"account\": \"<base58 public account id>\", \"public_key\": \"<64 hex, for an account never used>\"}",
+              "faucet_api": "POST /faucet {\"account\": \"<base58 public account id>\", \"public_key\": \""
+                            + ("<66 hex: the typed initial key, 00 and the public key, for an account never used>"
+                               if lez_host_tag() == "v0.4.0" else "<64 hex, for an account never used>") + "\"}",
               "status_api": "/status/status.json", "range_limit": range_limit})
     # the Logos Blockchain node release the host runs per LEZ tag (lez-tag.sh's BEDROCK_RELEASE)
     node_version = "0.4.0-rc.2" if lez_host_tag() == "v0.4.0" else "0.3.5-rc.1"
@@ -131,7 +137,7 @@ def explorer(www, site, progs, range_limit):
                                         "channel_id": "0101010101010101010101010101010101010101010101010101010101010101"})
     accounts = {k: (v or {}).get("program_account") for k, v in (progs.get("programs") or {}).items()}
     # The catalogue's entries are the programs the explorer reads (their image and IDL): the first versions.
-    key_of = {"ferrata_attestation": "attestation", "ferrata_bridge_b1": "bridge", "ferrata_consumer": "consumer",
+    key_of = {"ferrata_attestation": "attestation", BRIDGE_KEY[lez_host_tag()]: "bridge", "ferrata_consumer": "consumer",
               "ferrata_holdings": "holdings", "ferrata_msg": "msg"}
     for prog in c.get("programs", []):
         for name, acct in accounts.items():
@@ -190,7 +196,7 @@ def wallet(www, progs, stage, served):
     if a:
         c["attestation"] = {"program": a, "instances": ([{"id": "0x" + inst["instance_id"].removeprefix("0x"), "chainId": 11155111,
                             "name": "Sepolia"}] if inst and inst.get("instance_id") else [])}
-    b = account(progs, "ferrata_bridge_b1")
+    b = account(progs, BRIDGE_KEY[lez_host_tag()])
     if b:
         c.setdefault("bridge", {})["program"] = b
     # The encrypted inbox and names panels turn on when their program is set: the one their bundled client is written

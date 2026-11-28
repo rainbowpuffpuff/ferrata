@@ -95,8 +95,15 @@ BUNDLE="${ZB_BUNDLE:-$SPIKE/tmp/crown-fresh/lez/bundle.tar.zst}"
 PROGRAMS="${ZB_PROGRAMS:-$SPIKE/tmp/final-build/repro-a/r0bf}"
 if zl_is_v040 "$TAG"; then TARGET_LEZ="$T/target-lez-$TAG"; else TARGET_LEZ="$T/target-lez"; fi
 DRV="${ZB_DRIVER:-$TARGET_LEZ/release/crown-driver}"
-ATT="$REPO/checkpoint/target/release/ferrata_attestor"
-RC="$REPO/checkpoint/target/release/realblocks-crown"
+# The checkpoint crates read one LEZ block layout per build (ferrata_attestor's module doc, "LEZ v0.4.0"): on v0.4.0 the
+# attestor, realblocks-crown and attestor-refusals are the build with the cargo feature lez-0-4-0, in a target directory
+# of their own; every stage that runs one first checks the layout it prints (zl_lez_layout).
+if zl_is_v040 "$TAG"; then CK_TARGET="$REPO/checkpoint/target/lez040"; CK_FEATURES=(--features lez-0-4-0)
+else CK_TARGET="$REPO/checkpoint/target"; CK_FEATURES=(); fi
+LAYOUT="$(zl_lez_layout "$TAG")"
+ATT="$CK_TARGET/release/ferrata_attestor"
+RC="$CK_TARGET/release/realblocks-crown"
+REF="$CK_TARGET/release/attestor-refusals"
 E="$REPO/bridge/target/release/ferrata-e2e"
 ROUND_S="${ZB_ROUND_S:-60}"
 CKB="${ZB_CHECKPOINT_B:-checkpoint_b}"
@@ -136,11 +143,23 @@ stop_pid() { # pid name [seconds]: SIGTERM, then SIGKILL
 
 # ---- build -----------------------------------------------------------------------------------------------------
 stage_build() {
-  ( cd "$REPO/lez/crown/driver" && RISC0_HOME="${ZB_RISC0_HOME:-$SPIKE/risc0-home-lez}" CARGO_TARGET_DIR="$TARGET_LEZ" cargo build --release --locked )
-  ( cd "$REPO/checkpoint" && cargo build --release --locked -p realblocks --bin realblocks-crown && cargo build --release --locked -p ferrata-attestor )
+  if [ -n "${ZB_DRIVER:-}" ]; then echo "crown-driver: ZB_DRIVER, not built here"
+  else ( cd "$REPO/lez/crown/driver" && RISC0_HOME="${ZB_RISC0_HOME:-$SPIKE/risc0-home-lez}" CARGO_TARGET_DIR="$TARGET_LEZ" cargo build --release --locked ); fi
+  ( cd "$REPO/checkpoint" && cargo build --release --locked --target-dir "$CK_TARGET" "${CK_FEATURES[@]}" -p realblocks --bin realblocks-crown \
+      && cargo build --release --locked --target-dir "$CK_TARGET" "${CK_FEATURES[@]}" -p ferrata-attestor )
   ( cd "$REPO/bridge" && cargo build --release --locked -p ferrata-e2e )
   ( cd "$REPO/vault" && forge build )
-  sha256sum "$DRV" "$RC" "$ATT" "$E"
+  check_layouts
+  sha256sum "$DRV" "$RC" "$ATT" "$REF" "$E"
+}
+
+check_layouts() { # the checkpoint crates' binaries read this zone's LEZ blocks (an attestor of the other layout signs nothing)
+  local got pair bin flag
+  for pair in "$ATT"$'\t'layout "$RC"$'\t'--layout "$REF"$'\t'--layout; do
+    bin="${pair%$'\t'*}"; flag="${pair##*$'\t'}"
+    got="$("$bin" "$flag" 2>/dev/null)" || got="none"
+    [ "$got" = "$LAYOUT" ] || { echo "zone-bridge: $bin reads LEZ layout '$got', not $LAYOUT, LEZ $TAG's (stage build)"; exit 2; }
+  done
 }
 
 # ---- zone: the live part ----------------------------------------------------------------------------------------
@@ -329,6 +348,7 @@ save_answers() { # the node's answers from FROM to its LIB, as zone.sh reads the
 stage_zone() {
   [ -e "$RUN/identity.json" ] && { echo "$RUN holds a run already (a new run directory, please)"; exit 2; }
   for f in "$DRV" "$ATT" "$E" "$BUNDLE" "$PROGRAMS/$CKB.bin"; do [ -e "$f" ] || { echo "missing $f (stage build, --put)"; exit 2; }; done
+  check_layouts
   rm -rf "$W"; mkdir -p "$W/bundle" "$W/bedrock" "$W/logs" "$W/inputs" "$RUN/zone" "$RUN/lez/session-a" "$RUN/lez/session-b" "$RUN/lez/inputs"
   trap zone_cleanup EXIT
   log "zone-bridge $NAME: bundle sha256 $(sha256sum "$BUNDLE" | cut -c1-64)"
@@ -618,6 +638,7 @@ all_but_one() { local i out=""; for i in $(seq 0 $(( $(n_att) - 1 ))); do [ "$i"
 cname() { echo "zone-$(jq -r .tip.id "$RUN/lez/session-a/session-a.json")-$(tip_of_attestors)"; }
 
 stage_input() {
+  check_layouts
   local C="$RUN/checkpoint" nd n i; mkdir -p "$C"; nd="$(node_dir)"; n="$(cname)"
   for i in $(seq 1 $(( $(n_att) - 1 ))); do
     [ "$(jq -r '.tip_id, .tip_hash' "$RUN/zone/attestor-$i/final.json")" = "$(jq -r '.tip_id, .tip_hash' "$RUN/zone/attestor-0/final.json")" ] \
@@ -651,7 +672,7 @@ stage_input() {
   # RFP-022 F.7's refusals over the run's real attestations (checkpoint/attestor's attestor-refusals --real): t - 1 of
   # them alone, with an attestation by a key outside the live set, with one of them twice, and with the earliest round
   # of the attestor left out (a real signature of an older tip); each refused natively (its meta) and by the guest
-  local REF="$REPO/checkpoint/target/release/attestor-refusals" RD="$T/refusals-$NAME" stale=() f c want got
+  local RD="$T/refusals-$NAME" stale=() f c want got
   [ -x "$REF" ] || die "no $REF (stage build)"
   [ -f "$RUN/zone/attestor-$(left_out)/first-round.json" ] && stale=(--stale "$RUN/zone/attestor-$(left_out)/first-round.json")
   rm -rf "$RD"; mkdir -p "$RD" "$C/refusals"
@@ -897,6 +918,7 @@ stage_fixture() {
 
 # ---- verify -----------------------------------------------------------------------------------------------------
 stage_verify() {
+  check_layouts
   local C="$RUN/checkpoint" n v="$T/verify-$NAME" nd args p m
   n="$(cname)"; rm -rf "$v"; mkdir -p "$v"; nd="$(node_dir)"
   mapfile -d '' args < <(rc_args "$(all_but_one)" "$nd")
