@@ -11,15 +11,17 @@
 #                          use risc0-zkvm 3.1.0 (^2.2.3), and one lockfile cannot hold both
 # methods-segment/, methods/  build the guests in guests/ (risc0-build 3.0.7) and embed them
 # methods-0-3-5/           builds the checkpoint guests of guests-0-3-5/ (zones on Logos Blockchain 0.3.5-rc.1)
+# methods-segment-lez-0-4-0/, methods-lez-0-4-0/  build the guests of guests-lez-0-4-0/ (LEZ v0.4.0 zones: the segment
+#                          guest and the two checkpoint guests over checkpoint-core's feature `lez-0-4-0`)
 # host/                    executor bench, composition demo, proving
 #
 # guests/ is a workspace of its own so that its [patch.crates-io] (RISC Zero's accelerated sha2
 # and curve25519-dalek) applies there and nowhere else.
 [workspace]
 resolver = "2"
-members = ["crates/checkpoint-core", "crates/attestor-core", "methods-segment", "methods", "methods-0-3-5", "methods-plain", "host", "realblocks", "attestor"]
+members = ["crates/checkpoint-core", "crates/attestor-core", "methods-segment", "methods", "methods-0-3-5", "methods-segment-lez-0-4-0", "methods-lez-0-4-0", "methods-plain", "host", "realblocks", "attestor"]
 default-members = ["crates/checkpoint-core", "crates/attestor-core"]
-exclude = ["guests", "guests-plain", "guests-0-3-5", "fidelity"]
+exclude = ["guests", "guests-plain", "guests-0-3-5", "guests-lez-0-4-0", "fidelity"]
 
 [workspace.package]
 edition = "2021"

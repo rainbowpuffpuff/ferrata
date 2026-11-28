@@ -39,6 +39,8 @@ enum Obs {
     Refused { error: String, note: String },
     EffectMismatch(String),
     Panic(String),
+    /// The vectors' "unsupported" outcome; no vector reaches it today.
+    #[allow(dead_code)]
     Unsupported(String),
     HarnessError(String),
 }

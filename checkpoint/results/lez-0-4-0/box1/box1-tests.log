@@ -1,0 +1,94 @@
+==== checkpoint-core 
+     Running unittests src/lib.rs (target/debug/deps/checkpoint_core-46eec5c99a2a7051)
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/bedrock_0_3_5.rs (target/debug/deps/bedrock_0_3_5-e450cc342c4123f8)
+running 3 tests
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/bedrock_0_3_5_rules.rs (target/debug/deps/bedrock_0_3_5_rules-5df12bb1d01e20b6)
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/cross_vectors.rs (target/debug/deps/cross_vectors-b4395b0e2237501c)
+running 3 tests
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests/lez_0_4_0.rs (target/debug/deps/lez_0_4_0-314b872d2bcdc9d0)
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/redteam.rs (target/debug/deps/redteam-e62d048ee39be014)
+running 1 test
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+     Running tests/review_guests.rs (target/debug/deps/review_guests-f8ab096900c132f3)
+running 3 tests
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests/rule_b.rs (target/debug/deps/rule_b-aa343f071ca0257c)
+running 14 tests
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+     Running tests/units.rs (target/debug/deps/units-8e1ef567c738d823)
+running 11 tests
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+==== checkpoint-core --features bedrock-0-3-5
+     Running unittests src/lib.rs (target/debug/deps/checkpoint_core-1d19e79051d1ff5d)
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/bedrock_0_3_5.rs (target/debug/deps/bedrock_0_3_5-8a1e99d39c88e781)
+running 8 tests
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+     Running tests/bedrock_0_3_5_rules.rs (target/debug/deps/bedrock_0_3_5_rules-6dfe9c5ee0237191)
+running 4 tests
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+     Running tests/cross_vectors.rs (target/debug/deps/cross_vectors-9ea2be2925dc55a1)
+running 3 tests
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests/lez_0_4_0.rs (target/debug/deps/lez_0_4_0-e4b6797909f7d4dc)
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/redteam.rs (target/debug/deps/redteam-59f6c5fda1591fbd)
+running 1 test
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+     Running tests/review_guests.rs (target/debug/deps/review_guests-f0616fa4b5cffc81)
+running 3 tests
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests/rule_b.rs (target/debug/deps/rule_b-12ebe784cac9c916)
+running 14 tests
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+     Running tests/units.rs (target/debug/deps/units-b9df3e79e76a18d8)
+running 11 tests
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+==== checkpoint-core --features lez-0-4-0
+     Running unittests src/lib.rs (target/debug/deps/checkpoint_core-fb35d4634919279d)
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/bedrock_0_3_5.rs (target/debug/deps/bedrock_0_3_5-d4d516040a877df3)
+running 8 tests
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests/bedrock_0_3_5_rules.rs (target/debug/deps/bedrock_0_3_5_rules-2a6eea25e2630af9)
+running 4 tests
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+     Running tests/cross_vectors.rs (target/debug/deps/cross_vectors-e7c0c4e48c7e752c)
+running 3 tests
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests/lez_0_4_0.rs (target/debug/deps/lez_0_4_0-13db7eb93b2c9215)
+running 12 tests
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+     Running tests/redteam.rs (target/debug/deps/redteam-2034b3e58dd1bd28)
+running 1 test
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+     Running tests/review_guests.rs (target/debug/deps/review_guests-32e8c4c43a17f7fc)
+running 3 tests
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests/rule_b.rs (target/debug/deps/rule_b-91febdd2ff4042c4)
+running 14 tests
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+     Running tests/units.rs (target/debug/deps/units-17531ce9526e971f)
+running 11 tests
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+==== clippy, lez-0-4-0
+
+error: could not compile `checkpoint-core` (test "redteam") due to 1 previous error
+warning: build failed, waiting for other jobs to finish...

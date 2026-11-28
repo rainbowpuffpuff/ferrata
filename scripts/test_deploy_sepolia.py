@@ -170,6 +170,10 @@ class DeployToolTest(unittest.TestCase):
             ({"delta": 3599}, "below rule (B)'s design wait"),
             ({"params": p(checkpointImageIdB=OLD_CHECKPOINT_B_0_3_5)}, "is not a RISC Zero 3.1 checkpoint_b"),
             ({"params": p(releaseImageId=OLD_RELEASE)}, "is not the RISC Zero 3.1 release program"),
+            # LEZ v0.4.0's pair (checkpoint/results/lez-0-4-0/) only together: its rule (B) program beside rc3's rule (A)
+            # one, and the reverse.
+            ({"params": p(checkpointImageIdB=core.IDS_31["checkpoint_b_lez040"])}, "LEZ v0.4.0's programs go together"),
+            ({"params": p(checkpointImageIdA=core.IDS_31["checkpoint_lez040"])}, "LEZ v0.4.0's programs go together"),
             ({"params": p(lezConfigId="0x" + "00" * 32)}, "lezConfigId must be the LEZ side's"),
             ({"params": p(nMin=0, tMin=0)}, "need 1 <= tMin <= nMin"),
             ({"params": p(nMin=1, tMin=2)}, "need 1 <= tMin <= nMin"),
@@ -302,6 +306,22 @@ class DeployToolTest(unittest.TestCase):
         self.assertIn("--dry: 9 of 9 checks hold", text)  # capped, our own verifier 3.1.0
         self.assertIn(f"groth16Verifier  {sh('cast', 'compute-address', frm, '--nonce', str(self.nonce(frm))).split()[-1]}",
                       text)
+
+    # ---- LEZ v0.4.0's programs: vault/script/params/sepolia-v040.template.json's ids deploy (--dry) and read back -----
+    def test_07_lez040_programs(self):
+        frm = self.keys["main"][0]
+        n0, vault = self.nonce(frm), self.predicted(frm)
+        t = json.loads((VAULT / "script" / "params" / "sepolia-v040.template.json").read_text())
+        self.assertEqual((t["checkpointImageIdB"], t["checkpointImageIdA"], t["releaseImageId"]),
+                         (core.IDS_31["checkpoint_b_lez040"], core.IDS_31["checkpoint_lez040"], core.IDS_31["release"]))
+        rc3 = json.loads((VAULT / "script" / "params" / "sepolia-31.template.json").read_text())
+        self.assertEqual(rc3["checkpointImageIdB"], core.IDS_31["checkpoint_b_0_3_5"], "rc3's template unchanged")
+        ids = {k: t[k] for k in ("checkpointImageIdA", "checkpointImageIdB", "releaseImageId")}
+        out = self.run_tool("main", True, "fork-test-v040", params={**params_for(vault), **ids})
+        text = "\n".join(out)
+        self.assertIn(f"checkpoint_b {ids['checkpointImageIdB']} (LEZ v0.4.0 (Logos Blockchain 0.4.0-rc.2))", text)
+        self.assertIn("--dry: 9 of 9 checks hold", text)  # among them: the vault's checkpointImageId is v0.4.0's
+        self.assertEqual(self.nonce(frm), n0)
 
 
 if __name__ == "__main__":

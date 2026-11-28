@@ -1,0 +1,7 @@
+r0vm exit 0 2 s 10:14:19
+tests exit 1 38 s 10:14:57
+e2e exit 0 117 s 10:16:16
+guests exit 0 330 s 10:21:46
+ids exit 0 1 s 10:21:47
+r0bf exit 0 2 s 10:21:49
+ALL DONE 10:21:49
