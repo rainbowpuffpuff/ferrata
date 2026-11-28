@@ -666,6 +666,42 @@ fn write_the_v040_vault_fixture() {
     std::fs::write(out.join("cp-lez040-b.json"), serde_json::to_string_pretty(&meta).unwrap() + "\n").unwrap();
 }
 
+/// Writes the inputs of a composition run of the v0.4.0 guests into `FERRATA_LEZ040_COMPOSE_OUT`
+/// (`checkpoint/results/lez-0-4-0/compose/`; `ferrata-e2e compose`): [`a_segment_of_v040_blocks_composes_with_rule_b`]'s
+/// segment over blocks 1..=12 (`segment.input`, its native journal in `segment.json`) and the rule (B) checkpoint over
+/// blocks 13..=26 that continues from it (`composed.input`, `composed.json`: its journal is the direct checkpoint's
+/// over 1..=26, the vault fixture's).
+#[test]
+#[ignore = "writes the composition run's inputs into FERRATA_LEZ040_COMPOSE_OUT"]
+fn write_the_v040_composition_inputs() {
+    let out = std::env::var("FERRATA_LEZ040_COMPOSE_OUT").expect("FERRATA_LEZ040_COMPOSE_OUT=DIR");
+    let out = std::path::Path::new(&out);
+    let z = zone();
+    let c = config(&z);
+    let (keys, attestors) = rule_b_setup(&z);
+    let genesis = genesis_state(&z, keys.clone());
+    let seg_input = SegmentInput {
+        config: c.clone(),
+        parent: genesis.clone(),
+        blocks: z.blocks[..12].iter().map(Vec::as_slice).collect(),
+    };
+    let (segment, state12) = rule::run_segment(&seg_input).unwrap();
+    let atts = attestations(&c, &z, &keys, &attestors, &[T, T + 1, T + 2]);
+    let mut composed = input_b(&c, &z, state12, 12, T + 2, atts.clone());
+    composed.segments = vec![segment];
+    let journal = rule::run_checkpoint_b(&composed).unwrap().journal;
+    assert_eq!(journal, rule::run_checkpoint_b(&input_b(&c, &z, genesis, 0, T + 2, atts)).unwrap().journal);
+    std::fs::create_dir_all(out).unwrap();
+    std::fs::write(out.join("segment.input"), seg_input.encode()).unwrap();
+    let seg_meta = serde_json::json!({"kind": "segment", "guest": "segment_lez040", "journal": hx(&segment.encode()),
+        "blocks": "1..=12 of e2e/runs/zone-v040-four-keys-1"});
+    std::fs::write(out.join("segment.json"), serde_json::to_string_pretty(&seg_meta).unwrap() + "\n").unwrap();
+    std::fs::write(out.join("composed.input"), composed.encode()).unwrap();
+    let meta = serde_json::json!({"kind": "checkpoint-b", "guest": "checkpoint_b_lez040", "journal": hx(&journal.encode()),
+        "blocks": "13..=26 of e2e/runs/zone-v040-four-keys-1, continuing from the segment over 1..=12; T = 24"});
+    std::fs::write(out.join("composed.json"), serde_json::to_string_pretty(&meta).unwrap() + "\n").unwrap();
+}
+
 fn sha2_256(bytes: &[u8]) -> Hash {
     sha256_parts(&[bytes])
 }

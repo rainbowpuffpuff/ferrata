@@ -1,0 +1,36 @@
+warning: lee@0.1.0: Generated module at <scratch>
+warning: programs@0.1.0: Generated module at <scratch>
+   Compiling methods v0.1.0 (<scratch>)
+   Compiling harness v0.1.0 (<scratch>)
+warning: use of deprecated function `risc0_zkvm::is_dev_mode`: dev-mode can be enabled programatically, so this function is no longer authoritative. Use `ProverOpts::is_dev_mode` or `VerifierContext::is_dev_mode`
+  --> harness/src/bin/prove_vault_claim.rs:86:27
+   |
+86 |     let dev = risc0_zkvm::is_dev_mode();
+   |                           ^^^^^^^^^^^
+   |
+   = note: `#[warn(deprecated)]` on by default
+
+warning: use of deprecated function `risc0_zkvm::is_dev_mode`: dev-mode can be enabled programatically, so this function is no longer authoritative. Use `ProverOpts::is_dev_mode` or `VerifierContext::is_dev_mode`
+   --> harness/src/bin/prove_vault_claim.rs:244:24
+    |
+244 |         if risc0_zkvm::is_dev_mode() { "RISC0_DEV_MODE on: a fake receipt passes too" } else { "receipt verified" };
+    |                        ^^^^^^^^^^^
+
+warning: `harness` (bin "prove_vault_claim") generated 2 warnings
+    Finished `test` profile [optimized] target(s) in 13.00s
+     Running tests/lez040.rs (target/debug/deps/lez040-f2ac8fb99aa56b31)
+
+running 10 tests
+test a_declared_payer_absent_from_nonces_and_witness_is_not_fee_authorized ... ok
+test a_declared_gas_limit_below_private_verification_is_refused ... ok
+test a_declared_fee_and_an_in_proof_fee_are_refused_as_a_double_fee ... ok
+test a_private_transaction_with_a_public_payer_settles_and_charges_only_that_payer ... ok
+test an_in_proof_fee_still_classifies_as_a_private_fee_view ... ok
+test a_private_transaction_pays_storage_for_its_size_with_the_proof_at_proof_bytes ... ok
+test the_fee_program_is_the_system_upgraders_pda_of_its_name ... ok
+test a_private_transaction_without_a_fee_fallback_is_refused_at_admission ... ok
+test every_receipt_records_what_settlement_charged ... ok
+test a_refused_transaction_has_a_failed_receipt_and_still_pays ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 55.36s
+

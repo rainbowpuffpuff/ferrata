@@ -1,0 +1,1 @@
+updater/sequencer cargo test --locked --all-targets exit 0 232 s 11:10:25

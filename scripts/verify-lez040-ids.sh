@@ -60,12 +60,14 @@ build_at() { # WORKSPACE COMMIT CRATE...: a clean worktree of COMMIT beside the 
   for c in "$@"; do args+=(-p "$c"); done
   if [ "$ws" = checkpoint ]; then
     ( cd "$wt/checkpoint" && unset CARGO_TARGET_DIR RUSTFLAGS CARGO_ENCODED_RUSTFLAGS FERRATA_GUEST_REMAP_EXTRA \
+        RUSTC_WORKSPACE_WRAPPER RISC0_BUILD_DEBUG RISC0_RUST_SRC RISC0_DEV_MODE \
         && RUSTC_WRAPPER="$wt/scripts/guest-rustc" RISC0_BUILD_LOCKED=1 RISC0_HOME="$R0CP" CARGO_TERM_COLOR=never \
            cargo build --release "${args[@]}" --locked ) > "$wt/.scratch/build.log" 2>&1
     return
   fi
   ( cd "$wt" && bash lez/scripts/lez-select.sh v0.4.0 )
   ( cd "$wt/lez" && unset CARGO_TARGET_DIR RUSTFLAGS CARGO_ENCODED_RUSTFLAGS FERRATA_GUEST_REMAP_EXTRA \
+      RUSTC_WORKSPACE_WRAPPER RISC0_BUILD_DEBUG RISC0_RUST_SRC RISC0_DEV_MODE \
       && RUSTC_WRAPPER="$wt/scripts/guest-rustc" RISC0_BUILD_LOCKED=1 RISC0_HOME="$R0LEZ" CARGO_TERM_COLOR=never \
          cargo build "${args[@]}" --locked ) > "$wt/.scratch/build.log" 2>&1
 }
