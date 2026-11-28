@@ -11,7 +11,12 @@ link between users: v0.4.0's actor entries carry an authority byte (65 bytes, th
 a fresh actor's 64 bytes left that byte, `None` in all 40 transactions, at a position its public, fresh id gives
 ([`privacy/RESULTS.md`](privacy/RESULTS.md), [`privacy/v0.4.0-review.md`](privacy/v0.4.0-review.md)). With the
 collector and gate fixed, the shard passes 33 of 33 on the build box as `ci.yml` runs it (EVIDENCE 311); GitHub has
-not run it since.
+not run it since. With real proofs in place of development mode, the suite passes 33 of 33 on v0.4.0: 40 private LEZ transactions proven
+and settled, 20 releases proven, wrapped to Groth16 and accepted by the vault's verifier 3.1.0
+([`port-v0.4.0/privacy-real-v0.4.0/`](port-v0.4.0/privacy-real-v0.4.0/README.md), `lez040-privacy-real`, EVIDENCE 316). One finding of that run
+is open: a fresh build of the release guest on another machine, with no source change, gave image id `0xfc50fbc3…`, not
+`release_31`'s `0xf279af41…`; whether the toolchain's build or a reproducibility gap of the guest build causes it was not
+found, and the run proved with `release_31`'s recorded binary after checking its id.
 
 The port was developed on unpublished branches and published as one commit, `6a539b7f` ("LEZ v0.4.0 port"), on
 `fb27c1e2`. Commit ids on this page and in the port's records name commits of that development history (where a
