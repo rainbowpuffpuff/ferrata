@@ -587,6 +587,77 @@ fn a_segment_of_v040_blocks_composes_with_rule_b() {
     assert_eq!(composed.parent_state, segment.start_state);
 }
 
+fn hx(bytes: &[u8]) -> String {
+    format!("0x{}", hex::encode(bytes))
+}
+
+/// Where the v0.4.0 vault's real-proof suite keeps this input (`vault/test/real/inputs/zone-v040-four-keys-1/`).
+fn fixture_dir() -> std::path::PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../vault/test/real/inputs/zone-v040-four-keys-1")
+}
+
+/// The rule (B) checkpoint that the v0.4.0 vault's real-proof suite proves (`vault/test/real/ZoneV040.t.sol`, fixture
+/// `zone-v040-four-keys.json`): [`rule_b_over_the_zone_with_the_real_producer`]'s input, the zone's real blocks 1..=26
+/// and the real inscription of T = 24 by its producer (seq-0), attested by the three stand-ins (`rule_b_setup`), as the
+/// guest `checkpoint_b_lez040` reads it. With `FERRATA_LEZ040_FIXTURE_OUT=DIR` it writes `DIR/cp-lez040-b.input` and
+/// `DIR/cp-lez040-b.json` (the journal the rule gives natively, which `ferrata-e2e exec` and `prove` hold the guest to,
+/// and the fields the vault's fixture reads); otherwise it holds the committed copy to this build: the same input bytes
+/// (Ed25519 signatures are deterministic) and the same journal.
+#[test]
+fn the_v040_vault_fixture_is_this_rule_b_checkpoint() {
+    let z = zone();
+    let c = config(&z);
+    let (keys, attestors) = rule_b_setup(&z);
+    let atts = attestations(&c, &z, &keys, &attestors, &[T, T + 1, T + 2]);
+    let parent = genesis_state(&z, keys.clone());
+    let input = input_b(&c, &z, parent.clone(), 0, T + 2, atts);
+    let bytes = input.encode();
+    let journal = rule::run_checkpoint_b(&input).unwrap().journal;
+    let encoded = journal.encode();
+    let meta = serde_json::json!({
+        "_source": "checkpoint-core tests/lez_0_4_0.rs the_v040_vault_fixture_is_this_rule_b_checkpoint: the LEZ v0.4.0 \
+                    zone e2e/runs/zone-v040-four-keys-1 (four sequencer keys, Logos Blockchain 0.4.0-rc.2), its real \
+                    blocks 1..=26 and the real inscription of T = 24 by its producer; three stand-in attestors \
+                    certified by stand-in channel keys (n = 4, t = 3)",
+        "kind": "checkpoint-b",
+        "guest": "checkpoint_b_lez040",
+        "inputSha256": hx(&sha2_256(&bytes)),
+        "journal": hx(&encoded),
+        "journalSha256": hx(&sha2_256(&encoded)),
+        "keys": keys.iter().map(|k| hx(k)).collect::<Vec<_>>(),
+        "postingTimeframe": z.posting_timeframe,
+        "configTipHash": hx(&z.config_tip_hash),
+        "parentTipId": parent.tip_id,
+        "parentTipHash": hx(&parent.tip_hash),
+        "parentState": hx(&parent.digest()),
+        "newState": hx(&journal.new_state),
+        "lezConfigId": hx(&c.config_id()),
+        "tipId": journal.tip_id,
+        "tipHash": hx(&journal.tip_hash),
+        "n": journal.n,
+        "t": journal.t,
+        "burnCount": journal.burn_count,
+    });
+    assert_eq!((journal.tip_id, journal.n, journal.t, journal.burn_count), (24, 4, 3, 0));
+    assert_eq!(journal.parent_state, parent.digest());
+    if let Ok(out) = std::env::var("FERRATA_LEZ040_FIXTURE_OUT") {
+        let out = std::path::Path::new(&out);
+        std::fs::create_dir_all(out).unwrap();
+        std::fs::write(out.join("cp-lez040-b.input"), &bytes).unwrap();
+        std::fs::write(out.join("cp-lez040-b.json"), serde_json::to_string_pretty(&meta).unwrap() + "\n").unwrap();
+        return;
+    }
+    let dir = fixture_dir();
+    let committed = std::fs::read(dir.join("cp-lez040-b.input")).expect("the committed input (FERRATA_LEZ040_FIXTURE_OUT writes it)");
+    assert!(committed == bytes, "the committed input is not this build's");
+    let committed: Value = serde_json::from_slice(&std::fs::read(dir.join("cp-lez040-b.json")).unwrap()).unwrap();
+    assert_eq!(committed, meta, "the committed meta is not this build's");
+}
+
+fn sha2_256(bytes: &[u8]) -> Hash {
+    sha256_parts(&[bytes])
+}
+
 // ---- upstream's pinned layouts (v0.4.0) and what the zone did not produce -------------------------------
 
 fn actor(account: u8, program: u8) -> Vec<u8> {
