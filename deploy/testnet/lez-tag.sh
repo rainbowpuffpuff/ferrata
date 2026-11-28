@@ -6,7 +6,7 @@
 # variable does not take rc3's settings, and a FERRATA_LEZ_TAG that disagrees with the record is refused.
 LEZ_TAG_FILE="${FERRATA_LEZ_TAG_FILE:-/etc/ferrata/lez-tag}"
 LEZ_HOST_TAG=""
-if [ -e "$LEZ_TAG_FILE" ]; then   # a record that exists must name a tag: an empty or damaged one is refused, not taken for rc3
+if [ -e "$LEZ_TAG_FILE" ] || [ -L "$LEZ_TAG_FILE" ]; then   # a record (a dangling link too) must name a tag: refused, never taken for rc3
   LEZ_HOST_TAG="$(tr -d '[:space:]' < "$LEZ_TAG_FILE" 2>/dev/null)" || LEZ_HOST_TAG=""
   case "$LEZ_HOST_TAG" in
     v0.4.0-rc3|v0.4.0) ;;

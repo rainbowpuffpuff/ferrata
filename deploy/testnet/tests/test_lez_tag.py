@@ -37,14 +37,14 @@ TAGS = {
 }
 
 
-def lez_shell(tag, script, *args, default=False, source=None, record=None):
+def lez_shell(tag, script, *args, default=False, source=None, record=None, record_kind="file"):
     """Source lez-tag.sh in a fresh bash and run script with the supplied positional arguments. RECORD is the host's tag
     record (/etc/ferrata/lez-tag on a host), None for a host without one."""
     env = os.environ.copy()
     env.pop("FERRATA_LEZ_TAG", None)
     env.pop("FERRATA_LEZ_SRC", None)
     env["LEZ_TAG_LIB"] = str(LIB)
-    env["FERRATA_LEZ_TAG_FILE"] = host_record(record)
+    env["FERRATA_LEZ_TAG_FILE"] = host_record(record, record_kind)
     if not default:
         env["FERRATA_LEZ_TAG"] = tag
     if source is not None:
@@ -58,14 +58,25 @@ def lez_shell(tag, script, *args, default=False, source=None, record=None):
     )
 
 
-def host_record(record):
-    """A host tag record file holding RECORD (or a path that does not exist, for None)."""
+def host_record(record, kind="file"):
+    """Make RECORD under SCRATCH as a plain file, valid or dangling symlink, or directory."""
     SCRATCH.mkdir(exist_ok=True)
     path = SCRATCH / ("test-lez-tag-record-" + str(os.getpid()))
-    if record is None:
-        path.unlink(missing_ok=True)
-    else:
-        path.write_text(record + "\n")
+    if path.is_symlink() or path.is_file():
+        path.unlink()
+    elif path.is_dir():
+        path.rmdir()
+    if kind == "file":
+        if record is not None:
+            path.write_text(record + "\n")
+    elif kind == "symlink":
+        target = SCRATCH / ("test-lez-tag-record-target-" + str(os.getpid()))
+        target.write_text(record + "\n")
+        path.symlink_to(target)
+    elif kind == "dangling":
+        path.symlink_to(path.with_name(path.name + "-missing-target"))
+    elif kind == "directory":
+        path.mkdir()
     return str(path)
 
 
@@ -162,6 +173,22 @@ class TagValues(ReferenceTest):
         with open(TESTNET / "install.sh") as f:
             self.assertIn("echo v0.4.0 > /etc/ferrata/lez-tag", f.read())
 
+    def test_symlink_and_directory_host_records(self):
+        for tag in (None, "v0.4.0-rc3", "v0.4.0"):
+            with self.subTest(kind="dangling", tag=tag):
+                r = lez_shell(tag, 'echo "$LEZ_TAG"', default=tag is None, record="", record_kind="dangling")
+                self.assertEqual((r.returncode, r.stdout), (2, ""))
+                self.assertIn("this host's tag record", r.stderr)
+                self.assertIn("not v0.4.0-rc3 or v0.4.0", r.stderr)
+        with self.subTest(kind="symlink"):
+            r = lez_shell(None, 'echo "$LEZ_TAG"', default=True, record="v0.4.0", record_kind="symlink")
+            self.assertEqual((r.returncode, r.stdout.strip()), (0, "v0.4.0"), r.stderr)
+        with self.subTest(kind="directory"):
+            r = lez_shell(None, 'echo "$LEZ_TAG"', default=True, record_kind="directory")
+            self.assertEqual((r.returncode, r.stdout), (2, ""))
+            self.assertIn("this host's tag record", r.stderr)
+            self.assertIn("not v0.4.0-rc3 or v0.4.0", r.stderr)
+
     def test_bad_tag_is_an_error(self):
         for bad in ("v0.4.0-rc4", "v0.4.1", "v0.4.0 "):
             with self.subTest(tag=bad):
@@ -174,17 +201,24 @@ class TagValues(ReferenceTest):
 class HostTagCopies(unittest.TestCase):
     """The host's tools read the tag as lez-tag.sh does (each carries its own copy: they are installed on their own):
     the variable, else the host's record, else rc3; an empty variable is unset; a disagreement is refused."""
-    # (variable, record, the tag; or None and the refusal's words)
-    CASES = ((None, None, "v0.4.0-rc3"), ("", None, "v0.4.0-rc3"), ("v0.4.0", None, "v0.4.0"), (None, "v0.4.0", "v0.4.0"),
-             ("", "v0.4.0", "v0.4.0"), ("v0.4.0", "v0.4.0", "v0.4.0"), (None, "v0.4.0-rc3", "v0.4.0-rc3"),
-             ("v0.4.0-rc3", "v0.4.0", None, "this host runs LEZ v0.4.0"),
-             ("v0.4.1", None, None, "must be v0.4.0-rc3 or v0.4.0"),           # no unknown tag taken for rc3
-             (None, "", None, "not v0.4.0-rc3 or v0.4.0"),                     # an empty record is not rc3
-             (None, "garbage", None, "not v0.4.0-rc3 or v0.4.0"))
+    # (variable, record contents, record kind, the tag; or None and the refusal's words)
+    CASES = ((None, None, "file", "v0.4.0-rc3"), ("", None, "file", "v0.4.0-rc3"),
+             ("v0.4.0", None, "file", "v0.4.0"), (None, "v0.4.0", "file", "v0.4.0"),
+             ("", "v0.4.0", "file", "v0.4.0"), ("v0.4.0", "v0.4.0", "file", "v0.4.0"),
+             (None, "v0.4.0-rc3", "file", "v0.4.0-rc3"),
+             ("v0.4.0-rc3", "v0.4.0", "file", None, "this host runs LEZ v0.4.0"),
+             ("v0.4.1", None, "file", None, "must be v0.4.0-rc3 or v0.4.0"),   # no unknown tag taken for rc3
+             (None, "", "file", None, "not v0.4.0-rc3 or v0.4.0"),             # an empty record is not rc3
+             (None, "garbage", "file", None, "not v0.4.0-rc3 or v0.4.0"),
+             (None, "", "dangling", None, "this host's tag record"),
+             ("v0.4.0-rc3", "", "dangling", None, "this host's tag record"),
+             ("v0.4.0", "", "dangling", None, "this host's tag record"),
+             (None, "v0.4.0", "symlink", "v0.4.0"),
+             (None, None, "directory", None, "this host's tag record"))
 
-    def env(self, tag, record):
+    def env(self, tag, record, kind):
         env = {k: v for k, v in os.environ.items() if k != "FERRATA_LEZ_TAG"}
-        env["FERRATA_LEZ_TAG_FILE"] = host_record(record)
+        env["FERRATA_LEZ_TAG_FILE"] = host_record(record, kind)
         if tag is not None:
             env["FERRATA_LEZ_TAG"] = tag
         return env
@@ -194,10 +228,10 @@ class HostTagCopies(unittest.TestCase):
             text = (TESTNET / tool).read_text()
             m = re.search(r"^lez_host_tag\(\) \{\n.*?^\}\n", text, re.MULTILINE | re.DOTALL)
             self.assertIsNotNone(m, tool)
-            for tag, record, want, *said in self.CASES:
-                with self.subTest(tool=tool, tag=tag, record=record):
+            for tag, record, kind, want, *said in self.CASES:
+                with self.subTest(tool=tool, tag=tag, record=record, kind=kind):
                     r = subprocess.run(["bash", "-c", m.group(0) + "lez_host_tag"], capture_output=True, text=True,
-                                       env=self.env(tag, record), timeout=20)
+                                       env=self.env(tag, record, kind), timeout=20)
                     if want:
                         self.assertEqual((r.returncode, r.stdout.strip()), (0, want), r.stderr)
                     else:
@@ -211,10 +245,10 @@ class HostTagCopies(unittest.TestCase):
                  "m = importlib.util.module_from_spec(spec); loader.exec_module(m)\n"
                  "print(m.lez_host_tag())\n")
         for tool in ("host/bin/ferrata-bridge-identity", "web-config.py", "host/bin/ferrata-gateway"):
-            for tag, record, want, *said in self.CASES:
-                with self.subTest(tool=tool, tag=tag, record=record):
+            for tag, record, kind, want, *said in self.CASES:
+                with self.subTest(tool=tool, tag=tag, record=record, kind=kind):
                     r = subprocess.run([sys.executable, "-I", "-B", "-c", probe, str(TESTNET / tool)], capture_output=True,
-                                       text=True, env=self.env(tag, record), timeout=20)
+                                       text=True, env=self.env(tag, record, kind), timeout=20)
                     if want:
                         self.assertEqual((r.returncode, r.stdout.strip()), (0, want), r.stderr)
                     else:
