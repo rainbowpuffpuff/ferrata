@@ -18,7 +18,7 @@ import tempfile
 from pathlib import Path
 
 from . import lez040
-from .core import CheckFailed, check, command, fail_if, run_script
+from .core import CheckFailed, Skipped, check, command, fail_if, run_script
 
 STANDALONE = "e2e/runs/zone-v040-standalone-1"
 FOUR_KEYS = "e2e/runs/zone-v040-four-keys-1"
@@ -1202,8 +1202,17 @@ def _gate_runs(ctx) -> list:
             continue
         if job is None:  # one line per job: '<display name> exit <code>'
             outcomes = {" ".join(r[:-2]): r[-2:] == ["exit", "0"] for r in rows if len(r) > 2}
-        else:  # one line per step of the job: '<n> <step> exit <code> ...'
-            outcomes = {job: all(len(r) > 3 and r[2] == "exit" and r[3] == "0" for r in rows)}
+        else:  # one line per step of the job ('<n> <step> exit <code> ...'): the job's steps in order, each exit 0,
+            # and the record's own check (CI's check stage on it) passing
+            want = CI_ZONE_STEPS if job == "sequencer-zone-v040" else SEQ_ATTEST_STEPS
+            passed = tuple(r[1] for r in rows if len(r) > 3) == tuple(want) \
+                and all(len(r) > 3 and r[2] == "exit" and r[3] == "0" for r in rows)
+            if passed:
+                try:
+                    (_ci_zone_record if job == "sequencer-zone-v040" else _seq_attest_record)(ctx, rel)
+                except (CheckFailed, Skipped, OSError, ValueError, KeyError):
+                    passed = False
+            outcomes = {job: passed}
         runs.append((rel, commit.group(1), outcomes))
     return runs
 
@@ -1219,8 +1228,29 @@ NOT_READ_FILES = ("README.md", "justfile", "scripts/ci/ci_model.py", "scripts/ci
 BUILT_TREES = ("lez/", "crates/", "bridge/", "checkpoint/", "vault/", "scripts/privacy/", "docs/privacy/")
 
 
-def _read_by_jobs(path: str) -> bool:
+CODE_TREES = ("lez", "crates", "bridge", "checkpoint", "vault", "scripts/ci", "scripts/privacy", "bench")
+
+
+def _docs_named_by_code(git_dir) -> tuple:
+    """The docs/ paths that code the v0.4.0 jobs build or run names in a string (a test or script may read them): every
+    `docs/...` inside a quoted string on a line that is not a comment, in those trees' files other than Markdown and records."""
+    import subprocess
+    out = subprocess.run(["git", "grep", "-h", "-I", "-E", r"[\"'][^\"' ]*docs/[A-Za-z0-9_./-]+", "HEAD", "--", *CODE_TREES,
+                          ":!*.md", ":!*.json", ":!*.txt", ":!*.log", ":!*.tsv", ":!*.jsonl", ":!*.toml"],
+                         cwd=git_dir, capture_output=True, text=True).stdout
+    found = set()
+    for ln in out.splitlines():
+        text = ln.split(":", 1)[-1].strip() if ln.startswith("HEAD:") else ln.strip()
+        if text.startswith(("//", "#", "*", "--", ";")):
+            continue
+        found.update(m.rstrip("./") for m in re.findall(r"[\"'][^\"' ]*?(docs/[A-Za-z0-9_./-]+)", text))
+    return tuple(sorted(found))
+
+
+def _read_by_jobs(path: str, docs_read: tuple = ()) -> bool:
     if path.startswith("docs/privacy/"):
+        return True
+    if path.startswith("docs/") and any(path == d or path.startswith(d + "/") for d in docs_read):
         return True
     if path.startswith(NOT_READ_BY_JOBS) or path in NOT_READ_FILES:
         return False
@@ -1239,7 +1269,8 @@ def _changed_since(git_dir, commit: str) -> list | None:
                                capture_output=True, text=True).stdout.split()
     pending = [ln[3:] for ln in subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=git_dir,
                                                capture_output=True, text=True).stdout.splitlines() if len(ln) > 3]
-    return sorted(f for f in set(committed) | set(pending) if _read_by_jobs(f))
+    docs_read = _docs_named_by_code(git_dir)
+    return sorted(f for f in set(committed) | set(pending) if _read_by_jobs(f, docs_read))
 
 
 @check(id="lez040-ci-gates", family="docs", mode="offline", rows=(), evidence=(), needs=("python3", "git"),

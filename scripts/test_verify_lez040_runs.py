@@ -832,6 +832,34 @@ class Lez040CiGatesTamperTests(unittest.TestCase):
         self.assertEqual(r.status, "FAIL", r.lines)
         self.assertTrue(any(f"a job may read changed since {parent[:8]}" in ln for ln in r.lines), r.lines)
 
+    def test_a_sequencer_record_of_one_passing_line_does_not_qualify(self):
+        def edit(root):
+            wf = root / ".github/workflows/sequencer.yml"
+            text = wf.read_text()
+            head = text.split("\n  sequencer-zone-v040:\n", 1)
+            body, rest = head[1].split("\n    steps:\n", 1)
+            body = "\n".join(ln for ln in body.splitlines() if not ln.strip().startswith("continue-on-error"))
+            wf.write_text(head[0] + "\n  sequencer-zone-v040:\n" + body + "\n    steps:\n" + rest)
+            rec = root / "e2e/runs/ci-zone-v040-gate"
+            (rec / "ci").mkdir(parents=True)
+            (rec / "README.md").write_text(f"The tree was `lez-040-pub` at `{self.HEAD}`.\n")
+            (rec / "ci/steps.txt").write_text("1 only-this-line exit 0\n")
+        r = self._result(edit)
+        self.assertEqual(r.status, "FAIL", r.lines)
+        self.assertTrue(any("no recorded run of 'sequencer-zone-v040'" in ln for ln in r.lines), r.lines)
+
+    def test_a_doc_a_job_reads_changed_since_the_run(self):
+        import subprocess
+        from verifylib import checks_lez040_runs as R
+        last = subprocess.run(["git", "log", "-1", "--format=%H", "--", "docs/image-ids.md"], cwd=ROOT,
+                              capture_output=True, text=True, check=True).stdout.strip()
+        parent = subprocess.run(["git", "rev-parse", f"{last}^1"], cwd=ROOT, capture_output=True, text=True,
+                                check=True).stdout.strip()
+        self.assertIn("docs/image-ids.md", R._docs_named_by_code(ROOT))
+        changed = R._changed_since(ROOT, parent)
+        self.assertIn("docs/image-ids.md", changed)
+        self.assertNotIn("docs/port-v0.4.0.md", changed)
+
     def test_a_step_changed_since_the_run(self):
         r = self._result(lambda root: self._box(root, "lez-040-guests exit 0", step_edit=(
             "  lez-040-guests:\n    runs-on: ubuntu-latest\n    timeout-minutes: 90\n",
