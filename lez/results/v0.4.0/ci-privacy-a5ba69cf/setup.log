@@ -1,0 +1,17 @@
+check-lez-shards.py: ok — 6 shards cover lez/harness (lib, 12 bins, doc, 48 active + 10 feature-gated tests) and lez/updater (lib, 1 bin, doc, 16 tests)
+~/.risc0:
+extensions/v3.0.5-cargo-risczero-x86_64-unknown-linux-gnu/cargo-risczero
+extensions/v3.0.5-cargo-risczero-x86_64-unknown-linux-gnu/r0vm
+extensions/v3.1.0-cargo-risczero-x86_64-unknown-linux-gnu/cargo-risczero
+extensions/v3.1.0-cargo-risczero-x86_64-unknown-linux-gnu/r0vm
+toolchains/v1.88.0-rust-x86_64-unknown-linux-gnu
+toolchains/v2024.1.5-cpp-x86_64-unknown-linux-gnu
+<spike>/risc0-home-lez:
+extensions/v3.0.5-cargo-risczero-x86_64-unknown-linux-gnu/cargo-risczero
+extensions/v3.0.5-cargo-risczero-x86_64-unknown-linux-gnu/r0vm
+extensions/v3.1.0-cargo-risczero-x86_64-unknown-linux-gnu/cargo-risczero
+extensions/v3.1.0-cargo-risczero-x86_64-unknown-linux-gnu/r0vm
+toolchains/v1.91.1-rust-x86_64-unknown-linux-gnu
+toolchains/v2024.1.5-cpp-x86_64-unknown-linux-gnu
+upstream sources ready in <spike>/upstream
+a255b42c0fc80d1cb219454a3a1f5ec3b5d92115
