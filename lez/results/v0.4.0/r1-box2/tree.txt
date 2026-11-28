@@ -1,0 +1,24 @@
+fatal: ambiguous argument 'HEAD': unknown revision or path not in the working tree.
+Use '--' to separate paths from revisions, like this:
+'git <command> [<revision>...] -- [<file>...]'
+HEAD
+?? .cargo/
+?? .github/
+?? .gitignore
+?? Cargo.lock
+?? Cargo.toml
+?? LICENSE-APACHE
+?? LICENSE-MIT
+?? README.md
+?? SECURITY.md
+?? admin/
+?? bench/
+?? bridge/
+?? checkpoint/
+?? cli/
+?? crates/
+?? deny.toml
+?? deploy/
+?? docs/
+?? e2e/
+?? fuzz/
