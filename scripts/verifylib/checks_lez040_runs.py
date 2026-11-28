@@ -1096,11 +1096,13 @@ def ci_zone_run(ctx):
              "the job gate)",
        what=f"{CI_ZONE}-gate/: the same as lez040-run-ci-zone (CI's check step on the record's facts, the steps in the "
             "workflow's order each exit 0, every run text of the job among the README's commands), on the zone piece's "
-            "run at the tree with the round-7 scrub fix",
+            "run at the tree with the round-7 scrub fix; and -gate-2/, the same on its run at 61d40bde, whose files "
+            "the job reads equal the integrated tree's",
        against="the record's facts.json files, ci/steps.txt and README.md; the workflow; git's blobs at the run's commit",
-       inputs=(CI_ZONE + "-gate", "checkpoint/attestor/check_zone_v040.py", ".github/workflows/sequencer.yml"))
+       inputs=(CI_ZONE + "-gate", CI_ZONE + "-gate-2", "checkpoint/attestor/check_zone_v040.py",
+               ".github/workflows/sequencer.yml"))
 def ci_zone_gate_run(ctx):
-    return _ci_zone_record(ctx, CI_ZONE + "-gate")
+    return _ci_zone_record(ctx, CI_ZONE + "-gate") + _ci_zone_record(ctx, CI_ZONE + "-gate-2")
 
 
 # sequencer.yml's job sequencer-attest-v040, its commands run on the build box as GitHub runs them (the zone piece's
@@ -1179,12 +1181,13 @@ def seq_attest_run(ctx):
              "record (the run that lets the job gate)",
        what=f"{SEQ_ATTEST}-gate/: the same as lez040-run-sequencer-attest (CI's check stage with its clock at the run's "
             "end, every phase's outcomes, the private attestation applied, the steps each exit 0, the guest ids the "
-            "documented v0.4.0 ones), on the zone piece's run at the core piece's run commit",
+            "documented v0.4.0 ones), on the zone piece's run at the core piece's run commit; and -gate-2/, the same "
+            "on its run at 61d40bde, whose files the job reads equal the integrated tree's",
        against="the record's records/, fresh/, guest-ids.tsv and ci/steps.txt; docs/image-ids.md",
-       inputs=(SEQ_ATTEST + "-gate", "scripts/ci/sequencer-attest.sh", "scripts/ci/sequencer-records.sh",
+       inputs=(SEQ_ATTEST + "-gate", SEQ_ATTEST + "-gate-2", "scripts/ci/sequencer-attest.sh", "scripts/ci/sequencer-records.sh",
                "docs/image-ids.md"))
 def seq_attest_gate_run(ctx):
-    return _seq_attest_record(ctx, SEQ_ATTEST + "-gate")
+    return _seq_attest_record(ctx, SEQ_ATTEST + "-gate") + _seq_attest_record(ctx, SEQ_ATTEST + "-gate-2")
 
 
 # Rule (4) of the port: a v0.4.0 CI job runs without continue-on-error only when a run of it passed exactly as the
@@ -1491,7 +1494,7 @@ def _named_by_code(git_dir, wf_text: str, jobs: tuple, paths: list, trees: tuple
        # when another lez040 check has it among its inputs).
        inputs=(".github/workflows/ci.yml", ".github/workflows/sequencer.yml", "docs/port-v0.4.0/ci-6a539b7f",
                "docs/port-v0.4.0/ci-box-992bdab0", CI_ZONE,
-               SEQ_ATTEST, CI_ZONE + "-gate", SEQ_ATTEST + "-gate"))
+               SEQ_ATTEST, CI_ZONE + "-gate", SEQ_ATTEST + "-gate", CI_ZONE + "-gate-2", SEQ_ATTEST + "-gate-2"))
 def ci_gates(ctx):
     import subprocess
     git_dir = getattr(ctx, "git_dir", None) or ctx.root
