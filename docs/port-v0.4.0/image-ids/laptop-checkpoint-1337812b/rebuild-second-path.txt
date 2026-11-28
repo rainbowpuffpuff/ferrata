@@ -1,8 +1,9 @@
 # A rebuild of this record's 3 guests at another path than the record's (28 November 2026, 10:59-11:01 UTC)
 #
-# Command: bash scripts/verify-lez040-ids.sh docs/port-v0.4.0/image-ids/laptop-checkpoint-1337812b. The record was built at commit c61dabc2 (build.json;
-# the directory is named after 1337812b, HEAD when its build was started; the one commit between them changes a test
-# file outside the build's inputs). The rebuild works in a clean worktree of c61dabc2 named
+# Command: bash scripts/verify-lez040-ids.sh docs/port-v0.4.0/image-ids/laptop-checkpoint-1337812b. The record was built at commit c61dabc2 (build.json:
+# the script records HEAD when it runs, and c61dabc2 was committed while the job waited for the build lock; the
+# directory's name, chosen before, is 1337812b's; the one commit between them changes a test file outside the build's
+# inputs). The rebuild works in a clean worktree of c61dabc2 named
 # ferrata-verify-lez040-ids-c61dabc2-rebuild beside the repository (the record's own build in
 # ferrata-verify-lez040-ids-c61dabc2), a fresh target directory, on the laptop, with a RISC Zero home defaulting to
 # guest Rust 1.88.0. Its output, unedited below: each guest's recorded and rebuilt image id and whether the binaries'
