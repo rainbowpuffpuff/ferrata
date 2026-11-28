@@ -1,0 +1,56 @@
+[0 s] LEZ v0.4.0 (lez/scripts/lez-select.sh)
+lez-select: v0.4.0-rc1 -> v0.4.0 (a255b42c0fc80d1cb219454a3a1f5ec3b5d92115)
+[1 s] guard: check scripts/ci/lez-harness-shards.json against lez/harness and lez/updater
+check-lez-shards.py: ok — 6 shards cover lez/harness (lib, 12 bins, doc, 48 active + 10 feature-gated tests) and lez/updater (lib, 1 bin, doc, 16 tests)
+[9 s] shard harness-3: cargo test -p harness --locked --no-run --test attest_private --test bridge_burn_tag --test bridge_depth --test bridge_roles --test bridge_time --test history_hops_review --test interrupted_operations --test lez040 --test lez040_guards --test redteam_attest --test sepolia --test statements_same_block --test successor
+   Compiling build_utils v0.1.0 (../upstream/lez-v0.4.0/build_utils)
+   Compiling methods v0.1.0 (lez/methods)
+   Compiling lee_core v0.1.0 (../upstream/lez-v0.4.0/lee/state_machine/core)
+   Compiling lee v0.1.0 (../upstream/lez-v0.4.0/lee/state_machine)
+   Compiling programs v0.1.0 (../upstream/lez-v0.4.0/lez/programs)
+warning: lee@0.1.0: Generated module at lez/target/debug/build/lee-1509cacb0251793f/out/lee/privacy_preserving_circuit/mod.rs
+warning: programs@0.1.0: Generated module at lez/target/debug/build/programs-ae3f5ff46ff61314/out/lez/programs/mod.rs
+   Compiling ferrata-lez-wire v0.1.0 (lez/wire)
+   Compiling program_loader_core v0.1.0 (../upstream/lez-v0.4.0/lee/program_loader)
+   Compiling sequencer_stake_core v0.1.0 (../upstream/lez-v0.4.0/lez/programs/sequencer_stake/core)
+   Compiling fee_core v0.1.0 (../upstream/lez-v0.4.0/lez/programs/fee/core)
+   Compiling clock_core v0.1.0 (../upstream/lez-v0.4.0/lez/programs/clock/core)
+   Compiling bridge_core v0.1.0 (../upstream/lez-v0.4.0/lez/programs/bridge/core)
+   Compiling test_guest_core v0.1.0 (../upstream/lez-v0.4.0/test_guest_core)
+   Compiling system_upgrader_core v0.1.0 (../upstream/lez-v0.4.0/lez/programs/system_upgrader/core)
+   Compiling ferrata-lez-holdings-wire v0.1.0 (lez/holdings-wire)
+   Compiling ferrata-lez-statements-wire v0.1.0 (lez/statements-wire)
+   Compiling ferrata-lez-bridge-wire v0.1.0 (lez/bridge-wire)
+   Compiling ferrata-lez-rebate-wire v0.1.0 (lez/rebate-wire)
+   Compiling system_accounts v0.1.0 (../upstream/lez-v0.4.0/lez/system_accounts)
+   Compiling harness v0.1.0 (lez/harness)
+warning: use of deprecated function `risc0_zkvm::is_dev_mode`: dev-mode can be enabled programatically, so this function is no longer authoritative. Use `ProverOpts::is_dev_mode` or `VerifierContext::is_dev_mode`
+  --> harness/src/bin/prove_vault_claim.rs:86:27
+   |
+86 |     let dev = risc0_zkvm::is_dev_mode();
+   |                           ^^^^^^^^^^^
+   |
+   = note: `#[warn(deprecated)]` on by default
+
+warning: use of deprecated function `risc0_zkvm::is_dev_mode`: dev-mode can be enabled programatically, so this function is no longer authoritative. Use `ProverOpts::is_dev_mode` or `VerifierContext::is_dev_mode`
+   --> harness/src/bin/prove_vault_claim.rs:244:24
+    |
+244 |         if risc0_zkvm::is_dev_mode() { "RISC0_DEV_MODE on: a fake receipt passes too" } else { "receipt verified" };
+    |                        ^^^^^^^^^^^
+
+warning: `harness` (bin "prove_vault_claim") generated 2 warnings
+    Finished `test` profile [optimized] target(s) in 2m 01s
+  Executable tests/attest_private.rs (target/debug/deps/attest_private-3aa521e583ca914c)
+  Executable tests/bridge_burn_tag.rs (target/debug/deps/bridge_burn_tag-783176f30f9cd45f)
+  Executable tests/bridge_depth.rs (target/debug/deps/bridge_depth-9d7ee1939cbc9ebe)
+  Executable tests/bridge_roles.rs (target/debug/deps/bridge_roles-f51e653d9b35c6fc)
+  Executable tests/bridge_time.rs (target/debug/deps/bridge_time-5d3f3c1b2a95050b)
+  Executable tests/history_hops_review.rs (target/debug/deps/history_hops_review-0b2887770c2e49e1)
+  Executable tests/interrupted_operations.rs (target/debug/deps/interrupted_operations-b7ea8fa2ea605f45)
+  Executable tests/lez040.rs (target/debug/deps/lez040-ba1b047f8c783359)
+  Executable tests/lez040_guards.rs (target/debug/deps/lez040_guards-d1e24da0cfb919d8)
+  Executable tests/redteam_attest.rs (target/debug/deps/redteam_attest-3add04f250130768)
+  Executable tests/sepolia.rs (target/debug/deps/sepolia-74261493f6519227)
+  Executable tests/statements_same_block.rs (target/debug/deps/statements_same_block-2fc608145fdedb7f)
+  Executable tests/successor.rs (target/debug/deps/successor-e8aeb4cd6e44af0e)
+[131 s] built shard harness-3

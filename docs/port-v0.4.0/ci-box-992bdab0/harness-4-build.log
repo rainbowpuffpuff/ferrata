@@ -1,0 +1,38 @@
+[0 s] LEZ v0.4.0 (lez/scripts/lez-select.sh)
+lez-select: already v0.4.0
+[0 s] guard: check scripts/ci/lez-harness-shards.json against lez/harness and lez/updater
+check-lez-shards.py: ok — 6 shards cover lez/harness (lib, 12 bins, doc, 48 active + 10 feature-gated tests) and lez/updater (lib, 1 bin, doc, 16 tests)
+[8 s] shard harness-4: cargo test -p harness --locked --no-run --test bridge_controls --test bridge_secfix --test bridge_vault_storage --test history_hops --test private_placement --test public_path --test security_lc --test security_privacy --test validity_after_rotations --test vault_claim_hops --test vault_consumer --test wallet_padding
+warning: lee@0.1.0: Generated module at lez/target/debug/build/lee-1509cacb0251793f/out/lee/privacy_preserving_circuit/mod.rs
+warning: programs@0.1.0: Generated module at lez/target/debug/build/programs-ae3f5ff46ff61314/out/lez/programs/mod.rs
+   Compiling methods v0.1.0 (lez/methods)
+   Compiling harness v0.1.0 (lez/harness)
+warning: use of deprecated function `risc0_zkvm::is_dev_mode`: dev-mode can be enabled programatically, so this function is no longer authoritative. Use `ProverOpts::is_dev_mode` or `VerifierContext::is_dev_mode`
+  --> harness/src/bin/prove_vault_claim.rs:86:27
+   |
+86 |     let dev = risc0_zkvm::is_dev_mode();
+   |                           ^^^^^^^^^^^
+   |
+   = note: `#[warn(deprecated)]` on by default
+
+warning: use of deprecated function `risc0_zkvm::is_dev_mode`: dev-mode can be enabled programatically, so this function is no longer authoritative. Use `ProverOpts::is_dev_mode` or `VerifierContext::is_dev_mode`
+   --> harness/src/bin/prove_vault_claim.rs:244:24
+    |
+244 |         if risc0_zkvm::is_dev_mode() { "RISC0_DEV_MODE on: a fake receipt passes too" } else { "receipt verified" };
+    |                        ^^^^^^^^^^^
+
+warning: `harness` (bin "prove_vault_claim") generated 2 warnings
+    Finished `test` profile [optimized] target(s) in 10.88s
+  Executable tests/bridge_controls.rs (target/debug/deps/bridge_controls-49a5e1f9584ffc82)
+  Executable tests/bridge_secfix.rs (target/debug/deps/bridge_secfix-38a7324f2b54339f)
+  Executable tests/bridge_vault_storage.rs (target/debug/deps/bridge_vault_storage-e9fa2c710dc9d5ae)
+  Executable tests/history_hops.rs (target/debug/deps/history_hops-924680785c3324f9)
+  Executable tests/private_placement.rs (target/debug/deps/private_placement-a985003186419e1d)
+  Executable tests/public_path.rs (target/debug/deps/public_path-ff7b618e1475a668)
+  Executable tests/security_lc.rs (target/debug/deps/security_lc-3a725650cf6a5162)
+  Executable tests/security_privacy.rs (target/debug/deps/security_privacy-6bde531c50cef285)
+  Executable tests/validity_after_rotations.rs (target/debug/deps/validity_after_rotations-a17ba8388a2defd5)
+  Executable tests/vault_claim_hops.rs (target/debug/deps/vault_claim_hops-c6f400b5ee2f75ad)
+  Executable tests/vault_consumer.rs (target/debug/deps/vault_consumer-f77d8beb6c2b1373)
+  Executable tests/wallet_padding.rs (target/debug/deps/wallet_padding-9a9013b7ca6e9839)
+[19 s] built shard harness-4

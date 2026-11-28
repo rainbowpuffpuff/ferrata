@@ -1,0 +1,15 @@
+test_a_repeated_nullifier_is_reported (__main__.FreshRepeats.test_a_repeated_nullifier_is_reported) ... ok
+test_an_alias_reused_across_a_claim_and_a_burn_is_reported (__main__.FreshRepeats.test_an_alias_reused_across_a_claim_and_a_burn_is_reported) ... ok
+test_honest_records_repeat_nothing_across_transactions (__main__.FreshRepeats.test_honest_records_repeat_nothing_across_transactions) ... ok
+test_one_value_under_two_field_names_is_reported (__main__.FreshRepeats.test_one_value_under_two_field_names_is_reported) ... ok
+test_fake_pruned_transaction_exact_ranges_and_rejections (__main__.LayoutSyntheticTests.test_fake_pruned_transaction_exact_ranges_and_rejections) ... ok
+test_succinct_receipt_fields (__main__.LayoutSyntheticTests.test_succinct_receipt_fields) ... ok
+test_every_record_has_full_exact_coverage (__main__.RecordedDataTests.test_every_record_has_full_exact_coverage) ... ok
+test_every_varying_leaf_lies_inside_a_named_field (__main__.RecordedDataTests.test_every_varying_leaf_lies_inside_a_named_field) ... ok
+test_no_nullifier_or_fresh_value_repeats_across_private_transactions (__main__.RecordedDataTests.test_no_nullifier_or_fresh_value_repeats_across_private_transactions) ... ok
+test_private_collector_fields_are_their_bytes (__main__.RecordedDataTests.test_private_collector_fields_are_their_bytes) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.174s
+
+OK
