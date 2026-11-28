@@ -1,61 +1,66 @@
-# zone-bridge-v040: the bridge round trip on LEZ v0.4.0, partial: both deposits claimed (one with a real proof) and both burns applied; no attestation, so no release
+# zone-bridge-v040: the bridge's whole round trip on a LEZ v0.4.0 zone of four, with real proofs
 
-**Run:** `checkpoint/attestor/zone-bridge.sh zone e2e/runs/zone-bridge-v040` on a Modal build box, 28 November 2026,
-03:59–04:18 UTC ([`logs/zone-bridge.log`](logs/zone-bridge.log)). The inputs:
-- `ZB_LEZ=<spike>/upstream/lez-v0.4.0`: LEZ v0.4.0 `a255b42c`, unmodified.
-- `ZB_BUNDLE`: the bundle of `zone-v040-standalone-1/`, plus this tree's v0.4.0 programs added by
-  `checkpoint/attestor/zone-bundle.sh add-programs`. `ferrata_lez.bin` has sha256 `66466e83…` and `ferrata_bridge.bin`
-  `6c943d7f…`, as `lez-040-core` builds them with `lez/scripts/lez-select.sh v0.4.0`; both were checked against their
-  `ids.jsonl`.
-- `ZB_DRIVER`: crown-driver built from `lez-040-core` `41614cfe`, sha256 `4dee0f3a…`. It speaks the v0.4.0 bridge's image
-  id, and before a private claim it receives the private test account's pending genesis credit into its note.
-- `ZB_PROGRAMS`: the RISC Zero 3.1 rule (A)/(B) and release programs of `docs/image-ids.md`
-  (`ZB_CHECKPOINT_A=checkpoint_0_3_5`, `ZB_CHECKPOINT_B=checkpoint_b_0_3_5`). These are rc3's, which the vault pins in
-  `params.json`.
-- `ZB_FINAL_TRIES=3`.
+**Run:** `checkpoint/attestor/zone-bridge.sh` stages `build zone input prove releases groth16 vault fixture verify` on a
+Modal build box, 28 November 2026, 11:08–12:49 UTC ([`logs/zone-bridge.log`](logs/zone-bridge.log)). Nothing was sent
+to any public network. The inputs:
+- `ZB_LEZ`: LEZ v0.4.0 `a255b42c`, unmodified; the bundle built from its tree (`zone-bundle.sh v0.4.0`) with this tree's
+  v0.4.0 programs added (`zone-bundle.sh add-programs`): `ferrata_lez.bin` sha256 `66466e83…`, `ferrata_bridge.bin`
+  `6c943d7f…` (`lez/results/v0.4.0/ids-v0.4.0.tsv`).
+- `ZB_DRIVER`: crown-driver built from `lez-040-core` `ab7d51c4` with `lez-select.sh v0.4.0` (sha256 `d43837a8…`): it
+  receives a private account's pending genesis credit before a private claim, waiting for its inclusion from its
+  submission.
+- `ZB_PROGRAMS`: the v0.4.0 checkpoint guests (`checkpoint/results/lez-0-4-0/README.md`): rule (B)
+  `checkpoint_b_lez040` `0x04a6ba29…6e7f`, which the vault pins (`ZB_CHECKPOINT_B`), rule (A) `checkpoint_lez040`
+  `0xfb78cb93…8b53` (`ZB_CHECKPOINT_A`, recorded, unused under rule (B)), and the unchanged `release_31` `0xf279af41…a6fd`.
+- The checkpoint tools built with `checkpoint/`'s feature `lez-0-4-0` (the attestor, `attestor-refusals`,
+  `realblocks-crown`: LEZ v0.4.0's block layout, checkpoint-core's `lez_0_4_0`); the build stage checked each prints
+  layout `v0.4.0` (`zone-bridge.sh` `check_layouts`).
 
-The zone is upstream's four-key devnet at v0.4.0 on a Logos Blockchain 0.4.0-rc.2 node (V2 deployment settings,
-dev-mode leader proofs), set up as in `zone-v040-four-keys-1/`. (`zone/logs/anvil.log` lists anvil's well-known
-development accounts, from Foundry's public test mnemonic, as the base's `e2e/runs/endpoints-*` records do.) As in every zone-bridge run, two parts are STAND-INs: the
-beacon chain on LEZ (the driver's committee) and the Ethereum side (a local anvil with Sepolia's chain id). Nothing was
-sent to any public network.
-
-**What applied on the v0.4.0 zone** ([`zone/logs/driver-a.log`](zone/logs/driver-a.log),
-[`zone/logs/driver-b.log`](zone/logs/driver-b.log)):
+The zone is upstream's four-key devnet at v0.4.0 on a Logos Blockchain 0.4.0-rc.2 node (V2 deployment settings, dev-mode
+leader proofs), fork digest `0xadcd39fb…2411` ([`zone/chain-fork.json`](zone/chain-fork.json)), which session A takes as
+`bedrockGenesisId`. As in every zone-bridge run, two parts are STAND-INs: the beacon chain on LEZ (the driver's committee)
+and the Ethereum side (a local anvil with Sepolia's chain id; W and the release delay warped; `zone/logs/anvil.log` lists
+anvil's public development accounts, from Foundry's test mnemonic). Real: the four sequencers and their gossip, the
+node's channel and turns, the programs, LEZ's private proofs, the attestors and their certificates, the checkpoint's and
+the releases' proofs and Groth16 wraps, RISC Zero's verifier 3.1.0 in the vault.
 
 | Step | Where | Result |
 |---|---|---|
-| The four sequencers started in phase with the node's epochs (`seq_aligned` reads v0.4.0's tracing-format logs) | LEZ | four keys accredited, heights 2/2/2/2 |
-| The node's fork digest (`GET /chain/fork`) as session A's `bedrockGenesisId` | node 0.4.0-rc.2 | [`zone/chain-fork.json`](zone/chain-fork.json) |
-| crown-a: the attestation and bridge programs deployed (program loader); the attestation program's STAND-IN Init, adopted in two steps | LEZ | applied; T0 = block 25 ([`lez/`](lez/)) |
-| The v5 vault over the zone's four keys; deposits j0 (public) and j1 (private) and their captures | anvil | deployed and mined ([`deploy.json`](deploy.json), [`crown.json`](crown.json), [`lez/inputs/`](lez/inputs/)); `crown-driver check` accepted both captures |
-| Four attestors, each certified by its sequencer's channel key for this deployment | | certified ([`zone/attestor-*/cert.json`](zone/)) |
-| crown-b: the light client's stage-1 finality update (Open, Miller, Finish) | LEZ | applied, blocks 29–34 |
-| bridge Init (pairing: the configId in the vault's slot 2); Register ETH; ImportRoot n=1 | LEZ | applied, blocks 36, 38, 40 |
-| **bridge Claim of deposit 0 (public)** | LEZ | **applied**, block 42; the public test account's holding credited |
-| The stage-2 finality update; ImportFees; ImportRoot n=2 | LEZ | applied, blocks 44–52 |
-| The private test account receives its pending genesis credit into its note (real proof, 118 s) | LEZ | applied, block 66 |
-| **bridge ClaimPrivately of deposit 1** (real proof by LEZ's wallet, 179 s, 238,416 bytes) | LEZ | **applied**, block 85 |
-| **bridge Burn (public)**, 0.001 ETH of the public test account | LEZ | **applied**, block 87 |
-| **bridge Burn (private)**, 0.001 ETH of the private test account (real proof, 151 s) | LEZ | **applied**, block 104 = T1; two burn notes written |
-| The attestors' final rounds: a tip at or above T1 signed by the threshold | LEZ → attestors | **none signed** in 3 rounds (heights 105–107, all four sequencers level): `STOP: the attestors did not sign one tip at or above T1 = 104 in 3 rounds` |
+| Four sequencers in phase with the node's epochs; four keys accredited | LEZ, node 0.4.0-rc.2 | heights 3/2/2/2 at the start ([`logs/zone-bridge.log`](logs/zone-bridge.log)) |
+| crown-a: the attestation and bridge programs deployed; the STAND-IN Init in two steps | LEZ | T0 = block 25 ([`lez/session-a/`](lez/session-a/)) |
+| The v5 vault over the zone's four keys (nMin 4, tMin 3), pinning `checkpoint_b_lez040` and `release_31`; deposits j0 (public) and j1 (private) and their captures | anvil | [`deploy.json`](deploy.json), [`params.json`](params.json), [`lez/inputs/`](lez/inputs/); `crown-driver check` accepted both |
+| Four attestors, each certified by its sequencer's channel key for this deployment, a round every 60 s | | they signed every new tip from block 27 on (15 tips, [`zone/attestor-0/tips-signed.txt`](zone/attestor-0/tips-signed.txt)); 0.14–0.81 s wall and 18 MB peak per round, all four ([`zone/attestor-0/resources.tsv`](zone/attestor-0/resources.tsv) and the others) |
+| crown-b: two light-client finality updates; bridge Init, Register ETH, ImportRoot n=1, **Claim (public)** of deposit 0, ImportFees, ImportRoot n=2 | LEZ | applied, blocks 29–50 ([`zone/logs/driver-b.log`](zone/logs/driver-b.log)) |
+| The private test account's pending genesis credit received into its note (real proof, 150.7 s) | LEZ | applied, block 67 |
+| **ClaimPrivately** of deposit 1 (real proof by LEZ's wallet, 224.3 s, 238,416 bytes) | LEZ | applied, block 91 |
+| **Burn (public)** 0.001 ETH; **Burn (private)** 0.001 ETH (real proof, 189.0 s) | LEZ | applied, blocks 93 and 114 = T1; two burn notes |
+| The final round, each attestor against its own sequencer's LEZ node | LEZ → attestors | all four signed tip 114 = T1 in round 1; each attestation verifies ([`zone/attestor-*/final.json`](zone/)) |
+| The node's answers from the first slot read to its LIB, after the sequencers stopped | node | [`zone/node-answers.tar.zst`](zone/node-answers.tar.zst): the checkpoint's input is built from these alone |
+| realblocks-crown (v0.4.0 build): blocks 26..=114 parsed, re-hashed, linked; all 114 inscriptions checked under the fork digest and the channel's four keys | | [`checkpoint/realblocks-crown.txt`](checkpoint/realblocks-crown.txt): 89 blocks, 194 transactions, 808,346 bytes; burns 2, root `0xe3a8e115…c237` |
+| The collector: 3 of 4 attestations (the last attestor's left out) into the input; all 4 accepted; 2 of 4 refused | native | [`checkpoint/collect-all.txt`](checkpoint/collect-all.txt), [`checkpoint/collect-below.txt`](checkpoint/collect-below.txt): `InsufficientAttestations { have: 2, need: 3 }` |
+| `checkpoint_b_lez040` in r0vm's executor on the input | r0vm 3.1.0 | journal equal to the native one; 21,530,810 user cycles, 23 segments ([`checkpoint/exec.json`](checkpoint/exec.json)) |
+| F.7's refusals over the run's real attestations: below t, an outsider's key, a repeated attestor, a stale tip (block 27, an earlier round) | native and guest | each refused by both with the same error ([`checkpoint/refusals/guest.txt`](checkpoint/refusals/guest.txt)) |
+| The checkpoint's proof (CPU, not dev mode), `identity_p254`, Groth16 with RISC Zero 3.1's prover image (`v2026-10-20.1`, `e2e/crown/wrap.py`) | | 1,700.8 s, succinct receipt 224,314 bytes; seal 260 bytes, selector `0xe71e6620` (verifier 3.1.0), verified ([`checkpoint/receipts/`](checkpoint/receipts/)) |
+| The two release statements (`crown-release`), their proofs and Groth16 wraps | | 14.4 s and 14.0 s each; seals of selector `0xe71e6620`, verified ([`releases/`](releases/)) |
+| **submitCandidate** (block 11, gas 375,245), W warped, **finalizeAttested** (block 13, 218,373) | anvil, RISC Zero's Groth16 verifier 3.1.0 | mined; the vault's final state `0x3cdaa772…4271` is the journal's new state; the burn root accepted ([`vault-checks.json`](vault-checks.json)) |
+| The release delay warped; **release 0** (public burn; block 15, gas 452,110) and **release 1** (private burn; block 16, 390,374) | anvil | each paid 999,000,000,000,000 wei to the recipient, nullifier used ([`manifest.json`](manifest.json)) |
+| Each release sent again; the candidate sent again | anvil | refused: `NullifierAlreadyUsed`, `NullifierAlreadyUsed`, `ParentNotFinal` |
+| `zone-bridge.sh verify`: the input and journal re-derived from the recorded node answers and attestations; every receipt verified | | identical input, journal and burns; the checkpoint's and both releases' succinct and Groth16 receipts verify |
 
-**Not reached:** the checkpoint (rule (B)) and its proof, the vault's `submitCandidate`/`finalizeAttested`, and the
-releases. This tree's attestor still reads LEZ blocks with the release candidates' decoder. On v0.4.0's blocks it
-refuses at the first LEZ block, with `NotStrictlyOrdered { what: "actors" }` (shown in
-`zone-v040-four-keys-1/attest-run.txt`), so it signs no tip. Its loop logs here
-([`zone/logs/attest-loop-*.log`](zone/logs/)) are empty: the loop does not log a round's refusal. `lez-040-core` now has
-checkpoint-core's v0.4.0 LEZ decoder (feature `lez-0-4-0`, which parses, re-hashes and links all 107 blocks of
-`zone-v040-four-keys-1/`). The attestor (`ferrata_attestor tier`) and a v0.4.0 rule (B) program are not yet ported to it.
-The vault here pins rc3's rule programs, which could not verify a v0.4.0 checkpoint in any case.
+**What this shows:** on LEZ v0.4.0, with a zone of four sequencers on node 0.4.0-rc.2, the bridge's whole round trip works:
+deposit, claim (public and private, real proofs), burn (public and private, real proof), the attestors' signatures of
+the zone's final tier, the rule (B) checkpoint over the zone's real blocks proven by `checkpoint_b_lez040`, and the
+releases paid by the vault through RISC Zero's real verifier.
 
-**What this does show:** on LEZ v0.4.0, with a zone of four sequencers on node 0.4.0-rc.2, the deposit-to-burn half of
-the round trip works end to end. Ferrata's attestation program (its v0.4.0 build) takes its STAND-IN Init and two
-light-client finality updates. The bridge program (its v0.4.0 build) takes the pairing, the ETH registration, two root
-imports, the fee import, a public claim, a private claim proven for real by LEZ's wallet and verified by the sequencers,
-and both a public and a private burn. The return half (attest → checkpoint → release) waits on the attestor's port.
+**Check it:** `python3 -I scripts/verify.py lez040-run-zone-bridge` (offline: every attestation's certificate and
+signature re-verified, the burn leaves and root recomputed, the three Groth16 seals verified under RISC Zero 3.1.0
+against `checkpoint_b_lez040` and `release_31` and their journals, the vault's records reconciled;
+`scripts/verifylib/checks_zone_v040.py`). The vault fixture made from this run: `vault/test/real/fixtures/zone-bridge-v040.json`.
 
-**Earlier attempt (commit `f7764d9a`, replaced by this record):** the same stage with crown-driver `7fed77f6`. It stopped
-before sending ClaimPrivately (`Fee payer 44KVvzvh… holds 0`). At v0.4.0 the private test account starts with an empty
-note and is credited through publications, so the claim could not pay its fee from the note. The driver of `41614cfe`
-receives that credit first: the block 66 transaction above.
+**Earlier attempts (replaced by this record):** round 1's run (`6a539b7f`'s tree; this directory's earlier README) applied
+both claims and both burns but stopped at the final rounds: its attestors read LEZ blocks with the release candidates'
+parser, which refuses v0.4.0's (`NotStrictlyOrdered { what: "actors" }`), so they signed no tip. Today, two proving attempts
+were lost when the build box restarted from a snapshot (a detached job's hold had started on another container), and one
+stopped at the executor (the restored box's default r0vm was 3.0.5; `RISC0_SERVER_PATH` then named the bundle's r0vm
+3.1.0); a Groth16 wrap with the image of RISC Zero 3.0.x was refused by its circuit (the image of 3.1 then wrapped all
+three). The zone stage ran once; the input stage's result was the same each time it ran.

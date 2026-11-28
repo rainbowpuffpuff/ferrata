@@ -1,0 +1,2 @@
+kept 4 of 4 (n = 4, t = 3)
+zone-25-114-all: accepted: n = 4, t = 3, 4 attestations counted, producer 4d5a2a28cd75c1f2a9e96e9a2558c9fbd18041dee124325d8cab3042101c8479

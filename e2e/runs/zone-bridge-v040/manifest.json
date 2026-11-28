@@ -20,6 +20,46 @@
         "to": null,
         "contractAddress": null
       }
+    ],
+    "submit": [
+      {
+        "hash": "0x2e3cdc49d3271b6c77033f1714a9f689ee63d4f54b778687cea27b33fcb719ae",
+        "blockNumber": "0xb",
+        "status": "0x1",
+        "gasUsed": "0x5b9cd",
+        "to": null,
+        "contractAddress": null
+      }
+    ],
+    "finalizeAttested": [
+      {
+        "hash": "0x766d4aba56fa4b42e0038258306b412f305f8935addec51bb19d15ead034b9f1",
+        "blockNumber": "0xd",
+        "status": "0x1",
+        "gasUsed": "0x35505",
+        "to": null,
+        "contractAddress": null
+      }
+    ],
+    "release-0": [
+      {
+        "hash": "0x475b1abd41fbdf4dcbfed3c78c091d1962760fe7e513d53f66bcc8e60c9de4e6",
+        "blockNumber": "0xf",
+        "status": "0x1",
+        "gasUsed": "0x6e60e",
+        "to": null,
+        "contractAddress": null
+      }
+    ],
+    "release-1": [
+      {
+        "hash": "0x2a9d48604794aaf4a832c337f719ec13c9c66057a9415dad4a47c76b555e394f",
+        "blockNumber": "0x10",
+        "status": "0x1",
+        "gasUsed": "0x5f4e6",
+        "to": null,
+        "contractAddress": null
+      }
     ]
   }
 }
