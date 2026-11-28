@@ -95,6 +95,28 @@ toolchain() {
   "$OPT/bin/r0vm" --version
 }
 
+# install_host_art TGZ: ferrata, ferrata-gasdrop and seqnet-fund to $OPT/bin, gasdrop.bin to $OPT/programs, each first
+# checked against the tarball's SHA256SUMS and the binaries against this tree's committed v0.4.0 build records (the
+# records v040-gates.py's host-binaries gate holds them to); nothing is installed unless all four check.
+install_host_art() {
+  local d="$BUILD/host-art" sum r recs=()
+  rm -rf "$d"; mkdir -p "$d"; tar -xzf "$1" -C "$d"
+  ( cd "$d" && for f in ferrata ferrata-gasdrop seqnet-fund gasdrop.bin; do grep -Eq "^[0-9a-f]{64}  $f\$" SHA256SUMS \
+      || { echo "host-art: SHA256SUMS does not list $f" >&2; exit 1; }; done && sha256sum -c --quiet SHA256SUMS )
+  for r in "$SRC/ferrata/cli/results/v040-box-builds-1/SHA256SUMS" "$SRC/ferrata/lez/results/v0.4.0/host-binaries.sha256"; do
+    if [ -f "$r" ]; then recs+=("$r"); fi
+  done
+  [ "${#recs[@]}" -gt 0 ] || { echo "host-art: no committed v0.4.0 build record in this tree" >&2; return 1; }
+  for f in ferrata ferrata-gasdrop seqnet-fund; do
+    sum="$(sha256sum "$d/$f" | cut -c1-64)"
+    awk -v s="$sum" '$1 == s {found = 1} END {exit !found}' "${recs[@]}" \
+      || { echo "host-art: $f ($sum) is not a committed v0.4.0 build" >&2; return 1; }
+  done
+  install -m 755 "$d/ferrata" "$d/ferrata-gasdrop" "$d/seqnet-fund" "$OPT/bin/"
+  install -m 644 "$d/gasdrop.bin" "$OPT/programs/gasdrop.bin"
+  ( cd "$d" && sha256sum ferrata ferrata-gasdrop seqnet-fund gasdrop.bin ) | tee "$OPT/bin/host-art.sha256"
+}
+
 fetch() {
   local bucket="${1:?artifact bucket}"
   local lez="$LEZ_SRC"
@@ -111,6 +133,10 @@ fetch() {
   # The site bundle, when the operator uploaded one (deploy.sh bundle with WEB_TGZ): install.sh installs it.
   aws s3 cp --only-show-errors "s3://$bucket/bundle/web.tar.gz" "$OPT/web.tar.gz" 2>/dev/null || true
   ( cd "$OPT/programs" && sha256sum -c SHA256SUMS )
+  if [ "$LEZ_TAG" = v0.4.0 ]; then   # the gated host artifacts (deploy.sh bundle with ART_DIR)
+    aws s3 cp --only-show-errors "s3://$bucket/bundle/host-art.tar.gz" "$BUILD/host-art.tar.gz"
+    install_host_art "$BUILD/host-art.tar.gz"
+  fi
   # Ferrata's LEZ crates against the selected tag (manifests, features, lockfiles); the rc3 path is what the rehearsal built.
   "$SRC/ferrata/lez/scripts/lez-select.sh" "$LEZ_TAG"
 }

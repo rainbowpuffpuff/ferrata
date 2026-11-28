@@ -151,12 +151,19 @@ Expected: all checks silent/successful; no old key or chain directory remains at
 Upload the v0.4.0 source/programs/site, then provision in stages. `deploy.sh run` performs `fetch` first, so do not repeat `fetch`. With `FERRATA_LEZ_TAG=v0.4.0` it first runs the host's installed `/opt/ferrata/provision.sh fetch` (an rc3 host's copy predates `lez-tag.sh`), puts this tree's `provision.sh` and `lez-tag.sh` in its place, and fetches again with them (`deploy/testnet/tests/test_lez_tag.py` checks the command).
 
 ```sh
-PROGRAMS_DIR="$PROGRAMS_DIR" WEB_TGZ="$WEB_TGZ" FERRATA_LEZ_TAG=v0.4.0 "$D" bundle
+PROGRAMS_DIR="$PROGRAMS_DIR" ART_DIR="$ART" WEB_TGZ="$WEB_TGZ" FERRATA_LEZ_TAG=v0.4.0 "$D" bundle
 FERRATA_LEZ_TAG=v0.4.0 "$D" run toolchain build-zone build-ferrata build-explorer
-"$D" sh 'test "$(git -C /opt/ferrata/src/upstream/lez-v0.4.0 rev-parse HEAD)" = a255b42c0fc80d1cb219454a3a1f5ec3b5d92115; /opt/ferrata/bin/r0vm --version; cat /opt/ferrata/bin/bedrock/metadata.json; cat /opt/ferrata/bin/zone.sha256 /opt/ferrata/bin/ferrata.sha256 /opt/ferrata/bin/explorer.sha256'
+"$D" sh 'test "$(git -C /opt/ferrata/src/upstream/lez-v0.4.0 rev-parse HEAD)" = a255b42c0fc80d1cb219454a3a1f5ec3b5d92115; /opt/ferrata/bin/r0vm --version; cat /opt/ferrata/bin/bedrock/metadata.json; cat /opt/ferrata/bin/zone.sha256 /opt/ferrata/bin/ferrata.sha256 /opt/ferrata/bin/explorer.sha256; cat /opt/ferrata/bin/host-art.sha256; ls /opt/ferrata/programs'
 ```
 
-Expected: the exact commit, r0vm **3.1.0**, Bedrock **0.4.0-rc.2**, all stages `done`, and recorded sums. A selector, dependency, monitor, updater, or recursion-artifact failure stops the migration; restore service from §5 rather than improvising on the live host.
+Expected: the exact commit, r0vm **3.1.0**, Bedrock **0.4.0-rc.2**, all stages `done`, and recorded sums. On v0.4.0 the
+bundle also carries §3.6's three other programs (`ferrata_names`, `ferrata_msg`, `ferrata_msg_v2`, each checked against
+`lez/results/v0.4.0/ids-v0.4.0.tsv`) and the gated host artifacts (`ART_DIR`: `ferrata`, `ferrata-gasdrop`, `seqnet-fund`,
+`gasdrop.bin`; `deploy.sh bundle` refuses them unless `v040-gates.py --only host-binaries` passes on them); `fetch`
+installs the three binaries to `/opt/ferrata/bin` and the guest to `/opt/ferrata/programs/gasdrop.bin` only after the
+tarball's `SHA256SUMS` holds and each binary is one of this tree's committed v0.4.0 builds
+(`cli/results/v040-box-builds-1/SHA256SUMS`, `lez/results/v0.4.0/host-binaries.sha256`): `host-art.sha256` lists the
+four, and `/opt/ferrata/programs` holds the seven programs and `gasdrop.bin`. A selector, dependency, monitor, updater, or recursion-artifact failure stops the migration; restore service from §5 rather than improvising on the live host.
 
 ### 3.5 New keys, genesis, node, and sequencer
 
@@ -188,8 +195,8 @@ FERRATA_LEZ_TAG=v0.4.0 "$D" programs publish
 "$D" sh 'systemctl stop caddy ferrata-gateway'
 ```
 
-The ids are `lez/results/v0.4.0/image-ids.md`'s; stage the five binaries in `/opt/ferrata/programs/` first (the
-programs tarball of §3.4 carries the four of `deploy.sh bundle`). Add a `NAME=/absolute/file.bin:0xIMAGE` argument for
+The ids are `lez/results/v0.4.0/image-ids.md`'s; the five binaries are in `/opt/ferrata/programs/` already (the
+programs tarball of §3.4 carries the seven, checked by `fetch`). Add a `NAME=/absolute/file.bin:0xIMAGE` argument for
 every other program the current `/programs.json` lists (their v0.4.0 ids are in the same record). The script verifies each id with r0vm and records new immutable accounts; it never migrates program state.
 
 ### 3.7 New bridge vault and configuration (no reuse)
@@ -232,7 +239,8 @@ Expected: dry and live vault deployments bind slot 2 to the new config id; `brid
 
 ### 3.8 Gas-drop relayer: new seed, guest, account, and funding
 
-The gas drop is chain-local too. Stage `/opt/ferrata/programs/gasdrop.bin`; substitute the new bridge header exactly as `programs.json` records it (no `Public/` prefix). `init` prints a fresh public account /0 and leaves terms paused. Fund that printed account from the new operator, shield the operating float, then start:
+The gas drop is chain-local too. `/opt/ferrata/programs/gasdrop.bin`, `ferrata`, `ferrata-gasdrop` and `seqnet-fund` are on
+the host from §3.4 (`host-art.sha256`); substitute the new bridge header exactly as `programs.json` records it (no `Public/` prefix). `init` prints a fresh public account /0 and leaves terms paused. Fund that printed account from the new operator, shield the operating float, then start:
 
 ```sh
 "$D" sh 'FERRATA_LEZ_TAG=v0.4.0 /opt/ferrata/bin/ferrata-gasdrop-setup init /opt/ferrata/programs/gasdrop.bin 200000000 NEW_BRIDGE_HEADER'
@@ -337,6 +345,9 @@ gates on staged artifacts need the owner's files, and these are still missing:
   blocks keep (`deploy/testnet/tests/test_host_blocks.py`); their live RPC behaviour is part of that rehearsal.
 - **The staged artifacts:** the four site programs, the five bridge binaries and the three rule programs, the gas-drop
   guest and the site archive (§2.0's `--programs`, `--art`, `--bridge-bin`, `--programs31`, `--web`).
+- **A recorded v0.4.0 site build.** The `web` gate checks the archive's shape only; nothing in the tree pins a v0.4.0
+  site build, so the gate does not tell it from an rc3 archive: check the archive against the clients piece's build
+  before §3.9.
 - **CI on GitHub.** Neither v0.4.0 sequencer job has run on GitHub. Both jobs' commands passed on the build box (above);
   in this tree both keep `continue-on-error`, which the integration drops only for a job whose box run at the integrated
   commit its `lez040-ci-gates` check accepts.
