@@ -5,17 +5,17 @@
 //! ci_zone_040 genesis --identity <identity.json>
 //!     the deployment the vault is built with: configId and genesisState (stdout, JSON)
 //! ci_zone_040 checkpoint --identity <identity.json> --blocks <blocks.borsh> --out-dir <dir> [--tip <block id>]
-//!     [--relink yes] [--allow-no-burn yes]
+//!     [--allow-no-burn yes]
 //!     <dir>/cp-ci-b.input   the rule (B) guest's input
 //!     <dir>/cp-ci-b.json    the journal the rule gives natively on those bytes, and its fields
 //! ```
 //!
 //! `identity.json`: `ci_zone`'s format (`fidelity_lez_0_4_0::ci_zone::config`). `blocks.borsh`: `borsh(Vec<Block>)` of
-//! LEZ v0.4.0, the sequencer's blocks from its first (id 1) on, as `crown-driver export` writes them (`blocks.borsh` in
-//! its output directory). `T` is the last block, or the one with id `--tip`; a checkpoint that collects no burn is
-//! refused (as `ci_zone`'s), unless `--allow-no-burn yes`. Blocks that do not link by the hashes of their contents are
-//! refused unless `--relink yes` (`fidelity_lez_0_4_0::ci_zone::relink`: a chain re-encoded from LEZ v0.4.0's RPC does
-//! not always carry its own hashes); the counts are in the output (`staleHashes`, `relinkedBlocks`).
+//! LEZ v0.4.0, the sequencer's blocks from its first (id 1) on, byte for byte as it made them: the unabridged block log
+//! a driver keeps in its run directory (`<--run-dir>/blocks.borsh`; not `crown-driver export`'s published log, whose
+//! program bytecode is removed: refused, as any chain that does not carry its own hashes). `T` is the last block, or
+//! the one with id `--tip`; a checkpoint that collects no burn is refused (as `ci_zone`'s), unless `--allow-no-burn
+//! yes`.
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
@@ -23,7 +23,7 @@ use std::path::PathBuf;
 use anyhow::{bail, ensure, Context as _, Result};
 use checkpoint_core::hash::threshold;
 use checkpoint_core::tree::zero_hashes;
-use fidelity_lez_0_4_0::ci_zone::{checkpoint, config, genesis_state, relink, N_MIN, T_MIN};
+use fidelity_lez_0_4_0::ci_zone::{checkpoint, config, genesis_state, stale_blocks, N_MIN, T_MIN};
 use serde_json::{json, Value};
 
 fn hx(bytes: &[u8]) -> String {
@@ -69,7 +69,7 @@ fn cmd_checkpoint(opts: &BTreeMap<String, String>) -> Result<()> {
     let data = fs::read(path).with_context(|| format!("reading {path}"))?;
     let served: Vec<common::block::Block> =
         borsh::from_slice(&data).with_context(|| format!("{path}: borsh(Vec<Block>) of LEZ v0.4.0"))?;
-    let mut blocks: Vec<Vec<u8>> = served.iter().map(borsh::to_vec).collect::<std::io::Result<_>>()?;
+    let blocks: Vec<Vec<u8>> = served.iter().map(borsh::to_vec).collect::<std::io::Result<_>>()?;
     ensure!(!blocks.is_empty(), "{path}: no block");
     let t_index = match opts.get("tip") {
         None => blocks.len() - 1,
@@ -82,14 +82,16 @@ fn cmd_checkpoint(opts: &BTreeMap<String, String>) -> Result<()> {
     fs::create_dir_all(&dir)?;
 
     let parent = genesis_state();
-    let relinked = relink(&mut blocks[..=t_index], parent.tip_hash)?;
-    if relinked.rewritten > 0 && opts.get("relink").map(String::as_str) != Some("yes") {
+    let stale = stale_blocks(&blocks[..=t_index])?;
+    if !stale.is_empty() {
         bail!(
-            "{} of the blocks do not hash to the hash they carry ({} would be rewritten to link them); a chain read \
-             back from LEZ v0.4.0's RPC does not give every transaction byte for byte: --relink yes links them by the \
-             hashes of their contents",
-            relinked.stale_hashes,
-            relinked.rewritten
+            "{} block(s) do not carry the hash of their own content (ids {:?}{}): not the sequencer's chain as it \
+             hashed it. A driver's published log (crown-driver export's blocks.borsh) has every program-loader \
+             WriteSegment's bytecode removed (segments.tsv lists them); give the unabridged log of the driver's run \
+             directory (<--run-dir>/blocks.borsh)",
+            stale.len(),
+            &stale[..stale.len().min(8)],
+            if stale.len() > 8 { ", ..." } else { "" }
         );
     }
     let cp = checkpoint(&config, &parent, &blocks[..=t_index], t_index)?;
@@ -126,8 +128,9 @@ fn cmd_checkpoint(opts: &BTreeMap<String, String>) -> Result<()> {
         "attestors": cp.outcome.attestors,
         "burnRootCheck": hx(&cp.outcome.new_state.burns.root(&zero_hashes())),
         "blocks": t_index + 1,
-        "staleHashes": relinked.stale_hashes,
-        "relinkedBlocks": relinked.rewritten,
+        // Always 0: a chain whose blocks do not carry their own hashes is refused above (8eb24941's `--relink` is gone).
+        "staleHashes": 0,
+        "relinkedBlocks": 0,
         "inputBytes": cp.input.len(),
     });
     fs::write(dir.join("cp-ci-b.input"), &cp.input)?;

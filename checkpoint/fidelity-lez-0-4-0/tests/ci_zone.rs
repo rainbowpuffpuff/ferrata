@@ -3,13 +3,23 @@
 //!   sequencer's, from block 1 with parent hash zero, as CI's standalone sequencer serves its own), under the test
 //!   committee from the vault's genesis state; only checkpoint-core's `lez-0-4-0` build reads them;
 //! - the zone round trip's blocks 26..=114 (`tests/data/zone-bridge-v040/`, with the bridge's two burns) from a parent
-//!   at block 25: the same two burns and burn root as the zone piece's real checkpoint over them.
+//!   at block 25: the same two burns and burn root as the zone piece's real checkpoint over them;
+//! - a driver's published block log (`tests/data/sequencer-attest-v040-1/blocks.borsh`, program bytecode removed):
+//!   refused;
+//! - and the binary itself (`ci_zone_040`, run as a subprocess on files in Cargo's per-target temporary directory).
 
+use attestor_core::{verify_attestation, verify_certificate, Deployment};
 use checkpoint_core::input::CheckpointInputB;
 use checkpoint_core::lez_0_4_0::{parse_block, NoVisitor};
+use checkpoint_core::mantle::inscription_msg_id;
+use checkpoint_core::state::key_set_hash;
 use checkpoint_core::state::State;
-use fidelity_lez_0_4_0::ci_zone::{checkpoint, config, genesis_state, relink, sequencer_key, Inscription, Relinked, N};
+use fidelity_lez_0_4_0::ci_zone::{
+    checkpoint, config, genesis_state, sequencer_key, stale_blocks, Inscription, N, POSTING_TIMEFRAME,
+};
 use serde_json::json;
+use std::path::{Path, PathBuf};
+use std::process::Command;
 
 fn identity() -> serde_json::Value {
     json!({
@@ -53,6 +63,26 @@ fn the_four_key_zones_blocks_from_genesis_check_under_the_test_committee() {
     let input = CheckpointInputB::decode(&cp.input).unwrap();
     assert!(checkpoint_core::rule_b::run_checkpoint_b(&input).is_err());
     assert!(checkpoint_core::bedrock_0_3_5::rule::run_checkpoint_b(&input).is_err());
+
+    // Every attestation attests T, with the message id of T's inscription in the input, under the committee's key set.
+    let header = parse_block(&blocks[11], &mut NoVisitor).unwrap().header;
+    let parent: [u8; 32] = input.producer.suffix[..32].try_into().unwrap();
+    let signer: [u8; 32] = input.producer.suffix[32..64].try_into().unwrap();
+    let final_msg_id = inscription_msg_id(&c.channel_id, &blocks[11], &parent, &signer);
+    let d = Deployment {
+        evm_chain_id: c.evm_chain_id,
+        vault: c.vault,
+        lez_config_id: c.config_id(),
+        channel_id: c.channel_id,
+    };
+    let ksh = key_set_hash(&genesis.keys, POSTING_TIMEFRAME);
+    assert_eq!(input.attestations.len(), 3);
+    for a in &input.attestations {
+        assert_eq!((a.tip.tip_id, a.tip.tip_hash, a.tip.final_msg_id), (12, header.hash, final_msg_id));
+        assert!(genesis.keys.contains(&a.channel_key));
+        assert!(verify_certificate(&a.channel_key, &d, &a.att_key, &a.certificate));
+        assert!(verify_attestation(&a.att_key, &d, &ksh, &a.tip, &a.signature));
+    }
 
     // Another key set than the committee's (the producer's key replaced): the checkpoint is refused.
     let mut other = genesis.clone();
@@ -99,35 +129,101 @@ fn the_zone_round_trips_blocks_give_its_two_burns() {
     assert_eq!(hex::encode(j.burn_root), "e3a8e11501cdc6deb4696ad5020e8ae9ebd4615e1dcb86c260fb131a98cfc237");
 }
 
+/// A driver's published block log (program-loader `WriteSegment`s without their bytecode, the original hashes kept) is
+/// not the sequencer's chain: its 22 stripped blocks are named and the checkpoint is refused.
 #[test]
-fn relinking_changes_nothing_in_a_chain_that_carries_its_own_hashes_and_links_one_that_does_not() {
+fn a_published_block_log_is_refused() {
+    let served: Vec<common::block::Block> =
+        borsh::from_slice(include_bytes!("data/sequencer-attest-v040-1/blocks.borsh")).unwrap();
+    let blocks: Vec<Vec<u8>> = served.iter().map(|b| borsh::to_vec(b).unwrap()).collect();
+    let stale = stale_blocks(&blocks).unwrap();
+    let expected: Vec<u64> = (2..=8).chain(10..=16).chain(18..=20).chain(83..=87).collect();
+    assert_eq!(stale, expected, "the blocks of the run's 22 WriteSegments (its segments.tsv)");
+    assert!(stale_blocks(&four_key_blocks()).unwrap().is_empty());
     let c = config(&identity()).unwrap();
-    let mut blocks = four_key_blocks()[..12].to_vec();
-    assert_eq!(relink(&mut blocks, [0; 32]).unwrap(), Relinked { stale_hashes: 0, rewritten: 0 });
-    assert!(blocks == four_key_blocks()[..12], "the zone's blocks carry their own hashes");
-
-    // One byte of block 5's header changed: its stored hash is stale and the rule refuses the chain; relinked, the
-    // blocks from it on carry new hashes and the checkpoint passes.
-    let mut changed = four_key_blocks()[..12].to_vec();
-    changed[4][72] ^= 1; // its timestamp's low byte: hashed, and any value parses
-    assert!(checkpoint(&c, &genesis_state(), &changed, 11).is_err());
-    assert_eq!(relink(&mut changed, [0; 32]).unwrap(), Relinked { stale_hashes: 1, rewritten: 8 });
-    assert_eq!(checkpoint(&c, &genesis_state(), &changed, 11).unwrap().outcome.journal.tip_id, 12);
+    assert!(checkpoint(&c, &genesis_state(), &blocks, blocks.len() - 1).is_err());
 }
 
-/// The case `--relink` is for: a v0.4.0 sequencer's chain as its RPC served it and the live driver re-encoded it
-/// (`tests/data/sequencer-attest-v040-1/blocks.borsh`): 22 of its 169 blocks carry a hash of other bytes than their
-/// own.
+fn tmp(name: &str) -> PathBuf {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("ci_zone").join(name);
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn ci_zone(args: &[&str]) -> (bool, String) {
+    let out = Command::new(env!("CARGO_BIN_EXE_ci_zone_040")).args(args).output().unwrap();
+    (out.status.success(), format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr)))
+}
+
+/// The binary on files: genesis; the four-key zone's exact chain refused for collecting no burn (no file written),
+/// accepted with `--allow-no-burn yes` (T the last block, or `--tip`); a published log refused, naming its cause.
 #[test]
-fn a_chain_read_back_from_the_rpc_checks_once_relinked() {
-    let data = include_bytes!("data/sequencer-attest-v040-1/blocks.borsh");
-    let served: Vec<common::block::Block> = borsh::from_slice(data).unwrap();
-    let mut blocks: Vec<Vec<u8>> = served.iter().map(|b| borsh::to_vec(b).unwrap()).collect();
-    let c = config(&identity()).unwrap();
-    let last = blocks.len() - 1;
-    assert!(checkpoint(&c, &genesis_state(), &blocks, last).is_err(), "as served, the chain does not link");
-    let relinked = relink(&mut blocks, [0; 32]).unwrap();
-    assert_eq!(relinked.stale_hashes, 22);
-    let cp = checkpoint(&c, &genesis_state(), &blocks, last).unwrap();
-    assert_eq!(cp.outcome.journal.tip_id, served[last].header.block_id);
+fn the_binary_writes_the_checkpoint_only_for_an_exact_chain_and_a_burn_or_the_flag() {
+    let dir = tmp("cli");
+    let identity = dir.join("identity.json");
+    std::fs::write(&identity, identity().to_string()).unwrap();
+    let id = identity.to_str().unwrap();
+    let mut four = u32::try_from(four_key_blocks().len()).unwrap().to_le_bytes().to_vec();
+    four_key_blocks().iter().for_each(|b| four.extend_from_slice(b));
+    let exact = dir.join("four-key.borsh");
+    std::fs::write(&exact, four).unwrap();
+    let published = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/sequencer-attest-v040-1/blocks.borsh");
+
+    let (ok, out) = ci_zone(&["genesis", "--identity", id]);
+    assert!(ok, "{out}");
+    let genesis: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(genesis["genesisState"], format!("0x{}", hex::encode(genesis_state().digest())));
+
+    let refused = dir.join("refused");
+    let (ok, out) = ci_zone(&[
+        "checkpoint",
+        "--identity",
+        id,
+        "--blocks",
+        exact.to_str().unwrap(),
+        "--out-dir",
+        refused.to_str().unwrap(),
+    ]);
+    assert!(!ok && out.contains("collected no burn"), "{out}");
+    assert!(!refused.join("cp-ci-b.input").exists() && !refused.join("cp-ci-b.json").exists());
+
+    let accepted = dir.join("accepted");
+    let args =
+        ["checkpoint", "--identity", id, "--blocks", exact.to_str().unwrap(), "--out-dir", accepted.to_str().unwrap()];
+    let (ok, out) = ci_zone(&[&args[..], &["--allow-no-burn", "yes"]].concat());
+    assert!(ok, "{out}");
+    let meta: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(accepted.join("cp-ci-b.json")).unwrap()).unwrap();
+    assert_eq!(
+        (meta["tipId"].as_u64(), meta["burnCount"].as_u64(), meta["blocks"].as_u64()),
+        (Some(107), Some(0), Some(107))
+    );
+    assert_eq!(meta["parentState"], genesis["genesisState"]);
+    assert_eq!((meta["staleHashes"].as_u64(), meta["relinkedBlocks"].as_u64()), (Some(0), Some(0)));
+    assert!(CheckpointInputB::decode(&std::fs::read(accepted.join("cp-ci-b.input")).unwrap()).is_ok());
+
+    let tip = dir.join("tip");
+    let args =
+        ["checkpoint", "--identity", id, "--blocks", exact.to_str().unwrap(), "--out-dir", tip.to_str().unwrap()];
+    let (ok, out) = ci_zone(&[&args[..], &["--allow-no-burn", "yes", "--tip", "50"]].concat());
+    assert!(ok, "{out}");
+    let meta: serde_json::Value = serde_json::from_slice(&std::fs::read(tip.join("cp-ci-b.json")).unwrap()).unwrap();
+    assert_eq!((meta["tipId"].as_u64(), meta["blocks"].as_u64()), (Some(50), Some(50)));
+
+    let stale = dir.join("stale");
+    let args = [
+        "checkpoint",
+        "--identity",
+        id,
+        "--blocks",
+        published,
+        "--out-dir",
+        stale.to_str().unwrap(),
+        "--allow-no-burn",
+        "yes",
+    ];
+    let (ok, out) = ci_zone(&args);
+    assert!(!ok && out.contains("run directory") && out.contains("WriteSegment"), "{out}");
+    assert!(!stale.join("cp-ci-b.input").exists());
 }
