@@ -427,8 +427,8 @@ pub fn proven_fee_bytes(execution: &lee_core::ProvenExecution) -> Vec<u8> {
     borsh::to_vec(&execution.fee).expect("a proven fee's borsh encoding")
 }
 
-/// Encode a v0.4.0 proof's complete fee commitment, renamed `proven_fee` and carrying a tip (LEZ
-/// #1146 and #1044).
+/// Encode a v0.4.0 proof's complete fee commitment, renamed `proven_fee` (LEZ #1080) and carrying a tip (LEZ
+/// #1125).
 #[cfg(feature = "lez-040")]
 pub fn proven_fee_bytes(execution: &lee_core::ProvenExecution) -> Vec<u8> {
     borsh::to_vec(&execution.proven_fee).expect("a proven fee's borsh encoding")
