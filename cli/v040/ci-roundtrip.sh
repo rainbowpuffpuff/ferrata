@@ -43,6 +43,9 @@ stage="${1:?usage: cli/v040/ci-roundtrip.sh tools TOOLS | bundle DIR | run NAME 
 case "$stage" in
   tools)
     TOOLS="$(realpath -m "${1:?TOOLS}")"; mkdir -p "$TOOLS"
+    # The builds in this tree are copied from their own target directories (bridge/target, checkpoint/target: the
+    # .cargo/config.toml of checkpoint/fidelity and checkpoint/fidelity-lez-0-4-0), as in CI, where nothing sets this.
+    unset CARGO_TARGET_DIR
     [ -f "$BESIDE/upstream/lez-v0.4.0/Cargo.toml" ] || die "LEZ v0.4.0 is not beside the repository (scripts/fetch-upstream.sh)"
     [ "$(bash "$REPO/lez/scripts/lez-select.sh" --show)" = v0.4.0-rc1 ] || die "the tree's manifests do not point at LEZ v0.4.0-rc1"
     LH="$(lez_home)"
@@ -75,8 +78,9 @@ case "$stage" in
       done < <(find "$REPO/checkpoint/target/riscv-guest" -path '*riscv32im-risc0-zkvm-elf/release/*' -name '*.bin')
       [ -n "$got" ] || die "no built guest has checkpoint_b_lez040's image id $want"
       cp "$got" "$TOOLS/checkpoint_b.bin"
+      # Its .cargo/config.toml puts its builds in checkpoint/target, as checkpoint/fidelity's (ci_zone above).
       ( cd "$REPO/checkpoint/fidelity-lez-0-4-0" && cargo build --release --locked --bin ci_zone_040 )
-      cp "$REPO/checkpoint/fidelity-lez-0-4-0/target/release/ci_zone_040" "$TOOLS/"
+      cp "$REPO/checkpoint/target/release/ci_zone_040" "$TOOLS/"
     fi
 
     say "a copy of the tree with LEZ v0.4.0 selected: the LEZ programs, crown-driver, the v0.4.0 CLI"
