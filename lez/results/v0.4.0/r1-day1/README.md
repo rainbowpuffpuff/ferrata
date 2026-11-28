@@ -22,4 +22,4 @@ message is checked and the header written by the test), and a live sequencer (R2
 [`mutations.txt`](mutations.txt): three mutations, each failing the test: `sign_deploy` writing the head first (the
 order assertion), a segment's key left out of the signatures (LEZ's stateless check: `Nonces`), and `segment_of` reading
 the loader's state untagged, as LEZ v0.4.0-rc1 wrote it (the walk finds no segment). Command: `cargo test --locked
---all-targets` in `lez/updater/sequencer` after `lez/scripts/lez-select.sh v0.4.0` (no CI job builds this crate).
+--all-targets` in `lez/updater/sequencer` after `lez/scripts/lez-select.sh v0.4.0` (no GitHub run of it yet: CI's `lez-040` job runs it in the updater-gate shard as a step not gating yet, since `ae4fed66`).

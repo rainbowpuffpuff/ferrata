@@ -38,7 +38,7 @@ Those figures are asserted on v0.4.0 by the harness's pinned-figure tests in CI'
 (`costs_attestation`, `device_workload`; [`lez/results/v0.4.0/costs/`](../lez/results/v0.4.0/costs/README.md), which
 also lists what moved). A device's three proofs on v0.4.0, padded as LEZ's wallet pads them and proven for real at
 the declared minimum (8 CPUs, 16 GiB, r0vm 3.1.0), took 885.8, 878.4 and 704.2 s (medians; the release candidates'
-1,236.8, 1,146.0 and 988.9 s; at 16 CPUs 465.8, 365.6 and 295.0 s), LEZ's circuit about 1.1 million cycles cheaper each (LEZ #1146), peak memory 9.20 GiB,
+1,236.8, 1,146.0 and 988.9 s; at 16 CPUs 465.8, 365.6 and 295.0 s), LEZ's circuit about 1.1 million cycles cheaper each (LEZ #1146), peak memory 9.20 GiB (9.21 at 16 CPUs),
 every receipt 223,047 bytes ([`lez/results/v0.4.0/p4-minimum/`](../lez/results/v0.4.0/p4-minimum/README.md),
 EVIDENCE row 312, `python3 -I scripts/verify.py lez040-run-device`).
 

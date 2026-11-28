@@ -42,5 +42,5 @@ direction (the attestation's fee delivery, and 36,428 changed inputs); a clear p
 
 What it does not cover: a sealed publication's and a recovery binding's inner layout beyond their framing, a second
 real private transaction (only shapes made from one), and what the rules do with the calls (checkpoint-core's own
-tests). No CI job runs it (it compiles LEZ v0.4.0's `common`, with zone-sdk and the Bedrock node: 158 s on the box).
+tests). No GitHub run of it yet: CI's `lez-040-guests` job runs it as a step not gating yet, since `ae4fed66` (it compiles LEZ v0.4.0's `common`, with zone-sdk and the Bedrock node: 158 s on the box).
 Command: `cargo test --release --locked` in `checkpoint/fidelity-lez-0-4-0`.

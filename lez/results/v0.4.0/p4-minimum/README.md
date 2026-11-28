@@ -55,7 +55,7 @@ circuit over them). Peak memory: `r0vm`'s resident set (GNU time) and the contai
   `fee_core::market::PROOF_BYTES`, what LEZ v0.4.0 charges a proof at and the most it accepts (LEZ #1044); the
   transactions are 238,086 (attestation), 238,448 (claim) and 237,889 bytes (burn), the sizes
   `device_workload`'s v0.4.0 pins state (`lez/results/v0.4.0/costs/README.md`).
-- **16 GiB is enough.** `r0vm` peaked at 9.20 GiB resident and the container at 9.25 GiB in every run, as on the
+- **16 GiB is enough.** `r0vm` peaked at 9.20 GiB resident and the container at 9.25 GiB in every 8-CPU run (9.21 / 9.24-9.25 at 16 CPUs), as on the
   release candidates (9.23-9.25 / 9.23): the peak is set by segments of 2^20 cycles, r0vm's default segment limit, not
   by the circuit's length.
 - **LEZ's circuit is cheaper on v0.4.0.** It proves about 1.1M fewer user cycles than the release candidates' padded
