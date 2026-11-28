@@ -1,0 +1,16 @@
+# checkpoint-core's clippy, every build (default, bedrock-0-3-5, lez-0-4-0), at 01fbf4e7, on the laptop; the crate's
+# sources touched before each run so it is checked again (not replayed from cache)
+# rustc 1.88.0 (6b00bc388 2025-06-23); clippy 0.1.88 (6b00bc3880 2025-06-23)
+# tree: git status --porcelain -- checkpoint/ prints 0 changed tracked files
+$ cargo +1.88 clippy --locked -p checkpoint-core --all-targets  -- -D warnings
+    Checking checkpoint-core v0.1.0 (crates/checkpoint-core)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.55s
+exit 0
+$ cargo +1.88 clippy --locked -p checkpoint-core --all-targets --features bedrock-0-3-5 -- -D warnings
+    Checking checkpoint-core v0.1.0 (crates/checkpoint-core)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.65s
+exit 0
+$ cargo +1.88 clippy --locked -p checkpoint-core --all-targets --features lez-0-4-0 -- -D warnings
+    Checking checkpoint-core v0.1.0 (crates/checkpoint-core)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.83s
+exit 0

@@ -1,0 +1,118 @@
+== lax-bool
+thread 'one_byte_changes_truncations_and_an_extension_read_the_same_in_both_or_are_refused_by_both' (1038) panicked at tests/differential.rs:133:9:
+199 of 2392401 differ:
+four-key block 1, byte 8370 xor 0xff: the parser accepts what LEZ refuses (Invalid bool representation: 254): BlockSummary { header: Header { block_id: 1, prev_block_hash: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], hash: [188, 42, 123, 41, 72, 2
+four-key block 1, byte 8435 xor 0xff: the parser accepts what LEZ refuses (Invalid bool representation: 254): BlockSummary { header: Header { block_id: 1, prev_block_hash: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], hash: [188, 42, 123, 41, 72, 2
+four-key block 1, byte 8500 xor 0xff: the parser accepts what LEZ refuses (Invalid bool representation: 254): BlockSummary { header: Header { block_id: 1, prev_block_hash: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], hash: [188, 42, 123, 41, 72, 2
+four-key block 1, byte 8565 xor 0xff: the parser accepts what LEZ refuses (Invalid bool representation: 254): BlockSummary { header: Header { block_id: 1, prev_block_hash: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], hash: [188, 42, 123, 41, 72, 2
+four-key block 1, byte 8630 xor 0xff: the parser accepts what LEZ refuses (Invalid bool representation: 254): BlockSummary { header: Header { block_id: 1, prev_block_hash: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], hash: [188, 42, 123, 41, 72, 2
+four-key block 1, byte 8695 xor 0xff: the parser accepts what LEZ refuses (Invalid bool representation: 254): BlockSummary { header: Header { block_id: 1, prev_block_hash: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], hash: [188, 42, 123, 41, 72, 2
+four-key block 1, byte 8760 xor 0xff: the parser accepts what LEZ refuses (Invalid bool representation: 254): BlockSummary { header: Header { block_id: 1, prev_block_hash: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], hash: [188, 42, 123, 41, 72, 2
+four-key block 1, byte 8825 xor 0xff: the parser accepts what LEZ refuses (Invalid bool representation: 254): BlockSummary { header: Header { block_id: 1, prev_block_hash: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], hash: [188, 42, 123, 41, 72, 2
+four-key block 1, byte 8890 xor 0xff: the parser accepts what LEZ refuses (Invalid bool representation: 254): BlockSummary { header: Header { block_id: 1, prev_block_hash: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], hash: [188, 42, 123, 41, 72, 2
+four-key block 1, byte 8955 xor 0xff: the parser accepts what LEZ refuses (Invalid bool representation: 254): BlockSummary { header: Header { block_id: 1, prev_block_hash: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], hash: [188, 42, 123, 41, 72, 2
+four-key block 1, byte 9020 xor 0xff: the parser accepts what LEZ refuses (Invalid bool representation: 254): BlockSummary { header: Header { block_id: 1, prev_block_hash: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], hash: [188, 42, 123, 41, 72, 2
+four-key block 1, byte 9085 xor 0xff: the parser accepts what LEZ refuses (Invalid bool representation: 254): BlockSummary { header: Header { block_id: 1, prev_block_hash: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], hash: [188, 42, 123, 41, 72, 2
+--
+thread 'private_transaction_shapes_absent_from_the_real_blocks_read_the_same_in_both' (1039) panicked at tests/differential.rs:133:9:
+10 of 496377 differ:
+a clear publication, byte 237386 xor 0xff: the parser accepts what LEZ refuses (Invalid bool representation: 254): BlockSummary { header: Header { block_id: 166, prev_block_hash: [251, 162, 130, 145, 45, 166, 160, 65, 16, 98, 121, 196, 58, 33, 138, 109, 229, 4, 69, 155, 147, 10, 90, 176, 116, 102, 9
+a declared public payer, byte 237304 xor 0xff: the parser accepts what LEZ refuses (Invalid bool representation: 254): BlockSummary { header: Header { block_id: 166, prev_block_hash: [251, 162, 130, 145, 45, 166, 160, 65, 16, 98, 121, 196, 58, 33, 138, 109, 229, 4, 69, 155, 147, 10, 90, 176, 116, 10
+promotions and private signers, byte 237330 xor 0xff: the parser accepts what LEZ refuses (Invalid bool representation: 254): BlockSummary { header: Header { block_id: 166, prev_block_hash: [251, 162, 130, 145, 45, 166, 160, 65, 16, 98, 121, 196, 58, 33, 138, 109, 229, 4, 69, 155, 147, 10, 90, 176, 
+an actor without authority, an authorized account, byte 237347 xor 0xff: the parser accepts what LEZ refuses (Invalid bool representation: 254): BlockSummary { header: Header { block_id: 166, prev_block_hash: [251, 162, 130, 145, 45, 166, 160, 65, 16, 98, 121, 196, 58, 33, 138, 109, 229, 4, 69, 155,
+a grant and a PDA seed on a delivery, byte 237346 xor 0xff: the parser accepts what LEZ refuses (Invalid bool representation: 254): BlockSummary { header: Header { block_id: 166, prev_block_hash: [251, 162, 130, 145, 45, 166, 160, 65, 16, 98, 121, 196, 58, 33, 138, 109, 229, 4, 69, 155, 147, 10, 90,
+a public root, byte 1595 xor 0xff: the parser accepts what LEZ refuses (Invalid Option representation: 254. The first byte must be 0 or 1): BlockSummary { header: Header { block_id: 166, prev_block_hash: [251, 162, 130, 145, 45, 166, 160, 65, 16, 98, 121, 196, 58, 33, 138, 109, 229, 4, 69, 155, 147,
+a public root, byte 237320 xor 0xff: the parser accepts what LEZ refuses (Invalid bool representation: 254): BlockSummary { header: Header { block_id: 166, prev_block_hash: [251, 162, 130, 145, 45, 166, 160, 65, 16, 98, 121, 196, 58, 33, 138, 109, 229, 4, 69, 155, 147, 10, 90, 176, 116, 102, 97, 60,
+admission evidence, byte 237315 xor 0xff: the parser accepts what LEZ refuses (Invalid bool representation: 254): BlockSummary { header: Header { block_id: 166, prev_block_hash: [251, 162, 130, 145, 45, 166, 160, 65, 16, 98, 121, 196, 58, 33, 138, 109, 229, 4, 69, 155, 147, 10, 90, 176, 116, 102, 97
+a refund address and a tip, byte 237282 xor 0xff: the parser accepts what LEZ refuses (Invalid bool representation: 254): BlockSummary { header: Header { block_id: 166, prev_block_hash: [251, 162, 130, 145, 45, 166, 160, 65, 16, 98, 121, 196, 58, 33, 138, 109, 229, 4, 69, 155, 147, 10, 90, 176, 116,
+a fee fallback, byte 237553 xor 0xff: the parser accepts what LEZ refuses (Invalid bool representation: 254): BlockSummary { header: Header { block_id: 166, prev_block_hash: [251, 162, 130, 145, 45, 166, 160, 65, 16, 98, 121, 196, 58, 33, 138, 109, 229, 4, 69, 155, 147, 10, 90, 176, 116, 102, 97, 60
+
+
+== receipts-unchecked
+thread 'receipts_not_numbering_the_user_transactions_are_the_one_documented_difference' (1222) panicked at tests/differential.rs:322:9:
+assertion `left == right` failed: a receipt short
+  left: Ok(BothAccept)
+ right: Ok(ReceiptsUnmatched)
+
+
+failures:
+    receipts_not_numbering_the_user_transactions_are_the_one_documented_difference
+
+test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 125.47s
+
+error: test failed, to rerun pass `--test differential`
+== public-root-call-dropped
+thread 'every_real_v040_block_reads_the_same_in_both' (1401) panicked at tests/differential.rs:58:9:
+assertion `left == right` failed: four-key block 1
+  left: Err("visible calls: the parser reads 0, LEZ 15")
+ right: Ok(BothAccept)
+
+---- private_transaction_shapes_absent_from_the_real_blocks_read_the_same_in_both stdout ----
+the real private transaction: the run's attestation as sent (attest-transaction.borsh): true; its in-proof fee has a fallback: Some(false); 2 boundary steps, public root: false
+
+thread 'private_transaction_shapes_absent_from_the_real_blocks_read_the_same_in_both' (1403) panicked at tests/differential.rs:303:9:
+assertion `left == right` failed: a clear publication
+  left: Err("visible calls: the parser reads 2, LEZ 4")
+ right: Ok(BothAccept)
+
+---- one_byte_changes_truncations_and_an_extension_read_the_same_in_both_or_are_refused_by_both stdout ----
+the real blocks: 2392401 changed inputs: 0 read the same by both, 851514 refused by both, 0 with receipts not numbering the user transactions (decoded by LEZ, refused by the parser, documented)
+
+thread 'one_byte_changes_truncations_and_an_extension_read_the_same_in_both_or_are_refused_by_both' (1402) panicked at tests/differential.rs:133:9:
+1540887 of 2392401 differ:
+four-key block 1, byte 0 xor 0x01: visible calls: the parser reads 0, LEZ 15
+four-key block 1, byte 0 xor 0xff: visible calls: the parser reads 0, LEZ 15
+four-key block 1, byte 1 xor 0x01: visible calls: the parser reads 0, LEZ 15
+four-key block 1, byte 1 xor 0xff: visible calls: the parser reads 0, LEZ 15
+four-key block 1, byte 2 xor 0x01: visible calls: the parser reads 0, LEZ 15
+four-key block 1, byte 2 xor 0xff: visible calls: the parser reads 0, LEZ 15
+four-key block 1, byte 3 xor 0x01: visible calls: the parser reads 0, LEZ 15
+four-key block 1, byte 3 xor 0xff: visible calls: the parser reads 0, LEZ 15
+four-key block 1, byte 4 xor 0x01: visible calls: the parser reads 0, LEZ 15
+four-key block 1, byte 4 xor 0xff: visible calls: the parser reads 0, LEZ 15
+four-key block 1, byte 5 xor 0x01: visible calls: the parser reads 0, LEZ 15
+four-key block 1, byte 5 xor 0xff: visible calls: the parser reads 0, LEZ 15
+== delivery-origin-swapped
+thread 'every_real_v040_block_reads_the_same_in_both' (1583) panicked at tests/differential.rs:58:9:
+assertion `left == right` failed: attest-run block #165
+  left: Err("visible call 0: the parser reports (0, PublicToPrivate, Some(([95, 169, 57, 205, 247, 111, 163, 117, 20, 117, 152, 87, 5, 127, 12, 237, 242, 138, 106, 215, 237, 144, 70, 167, 117, 87, 3, 181, 57, 178, 74, 202], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 
+ right: Ok(BothAccept)
+
+---- private_transaction_shapes_absent_from_the_real_blocks_read_the_same_in_both stdout ----
+the real private transaction: the run's attestation as sent (attest-transaction.borsh): true; its in-proof fee has a fallback: Some(false); 2 boundary steps, public root: false
+
+thread 'private_transaction_shapes_absent_from_the_real_blocks_read_the_same_in_both' (1585) panicked at tests/differential.rs:303:9:
+assertion `left == right` failed: a clear publication
+  left: Err("visible call 0: the parser reports (0, PublicToPrivate, Some(([95, 169, 57, 205, 247, 111, 163, 117, 20, 117, 152, 87, 5, 127, 12, 237, 242, 138, 106, 215, 237, 144, 70, 167, 117, 87, 3, 181, 57, 178, 74, 202], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 
+ right: Ok(BothAccept)
+
+---- one_byte_changes_truncations_and_an_extension_read_the_same_in_both_or_are_refused_by_both stdout ----
+the real blocks: 2392401 changed inputs: 1504459 read the same by both, 851514 refused by both, 0 with receipts not numbering the user transactions (decoded by LEZ, refused by the parser, documented)
+
+thread 'one_byte_changes_truncations_and_an_extension_read_the_same_in_both_or_are_refused_by_both' (1584) panicked at tests/differential.rs:133:9:
+36428 of 2392401 differ:
+attest-run block #165, byte 0 xor 0x01: visible call 0: the parser reports (0, PublicToPrivate, Some(([95, 169, 57, 205, 247, 111, 163, 117, 20, 117, 152, 87, 5, 127, 12, 237, 242, 138, 106, 215, 237, 144, 70, 167, 117, 87, 3, 181, 57, 178, 74, 202], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 
+attest-run block #165, byte 0 xor 0xff: visible call 0: the parser reports (0, PublicToPrivate, Some(([95, 169, 57, 205, 247, 111, 163, 117, 20, 117, 152, 87, 5, 127, 12, 237, 242, 138, 106, 215, 237, 144, 70, 167, 117, 87, 3, 181, 57, 178, 74, 202], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 
+attest-run block #165, byte 1 xor 0x01: visible call 0: the parser reports (0, PublicToPrivate, Some(([95, 169, 57, 205, 247, 111, 163, 117, 20, 117, 152, 87, 5, 127, 12, 237, 242, 138, 106, 215, 237, 144, 70, 167, 117, 87, 3, 181, 57, 178, 74, 202], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 
+attest-run block #165, byte 1 xor 0xff: visible call 0: the parser reports (0, PublicToPrivate, Some(([95, 169, 57, 205, 247, 111, 163, 117, 20, 117, 152, 87, 5, 127, 12, 237, 242, 138, 106, 215, 237, 144, 70, 167, 117, 87, 3, 181, 57, 178, 74, 202], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 
+attest-run block #165, byte 2 xor 0x01: visible call 0: the parser reports (0, PublicToPrivate, Some(([95, 169, 57, 205, 247, 111, 163, 117, 20, 117, 152, 87, 5, 127, 12, 237, 242, 138, 106, 215, 237, 144, 70, 167, 117, 87, 3, 181, 57, 178, 74, 202], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 
+attest-run block #165, byte 2 xor 0xff: visible call 0: the parser reports (0, PublicToPrivate, Some(([95, 169, 57, 205, 247, 111, 163, 117, 20, 117, 152, 87, 5, 127, 12, 237, 242, 138, 106, 215, 237, 144, 70, 167, 117, 87, 3, 181, 57, 178, 74, 202], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 
+attest-run block #165, byte 3 xor 0x01: visible call 0: the parser reports (0, PublicToPrivate, Some(([95, 169, 57, 205, 247, 111, 163, 117, 20, 117, 152, 87, 5, 127, 12, 237, 242, 138, 106, 215, 237, 144, 70, 167, 117, 87, 3, 181, 57, 178, 74, 202], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 
+attest-run block #165, byte 3 xor 0xff: visible call 0: the parser reports (0, PublicToPrivate, Some(([95, 169, 57, 205, 247, 111, 163, 117, 20, 117, 152, 87, 5, 127, 12, 237, 242, 138, 106, 215, 237, 144, 70, 167, 117, 87, 3, 181, 57, 178, 74, 202], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 
+attest-run block #165, byte 4 xor 0x01: visible call 0: the parser reports (0, PublicToPrivate, Some(([95, 169, 57, 205, 247, 111, 163, 117, 20, 117, 152, 87, 5, 127, 12, 237, 242, 138, 106, 215, 237, 144, 70, 167, 117, 87, 3, 181, 57, 178, 74, 202], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 
+attest-run block #165, byte 4 xor 0xff: visible call 0: the parser reports (0, PublicToPrivate, Some(([95, 169, 57, 205, 247, 111, 163, 117, 20, 117, 152, 87, 5, 127, 12, 237, 242, 138, 106, 215, 237, 144, 70, 167, 117, 87, 3, 181, 57, 178, 74, 202], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 
+attest-run block #165, byte 5 xor 0x01: visible call 0: the parser reports (0, PublicToPrivate, Some(([95, 169, 57, 205, 247, 111, 163, 117, 20, 117, 152, 87, 5, 127, 12, 237, 242, 138, 106, 215, 237, 144, 70, 167, 117, 87, 3, 181, 57, 178, 74, 202], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 
+attest-run block #165, byte 5 xor 0xff: visible call 0: the parser reports (0, PublicToPrivate, Some(([95, 169, 57, 205, 247, 111, 163, 117, 20, 117, 152, 87, 5, 127, 12, 237, 242, 138, 106, 215, 237, 144, 70, 167, 117, 87, 3, 181, 57, 178, 74, 202], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 
+== clear-publication-sender-dropped
+thread 'private_transaction_shapes_absent_from_the_real_blocks_read_the_same_in_both' (1767) panicked at tests/differential.rs:303:9:
+assertion `left == right` failed: a clear publication
+  left: Err("visible call 1: the parser reports (0, ClearPublication, None, ([69, 0, 61, 121, 122, 34, 3, 237, 217, 96, 57, 187, 39, 202, 50, 71, 243, 74, 70, 32, 217, 178, 83, 69, 130, 198, 138, 132, 186, 182, 242, 57], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 
+ right: Ok(BothAccept)
+
+
+failures:
+    private_transaction_shapes_absent_from_the_real_blocks_read_the_same_in_both
+
+test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 63.93s
+
+error: test failed, to rerun pass `--test differential`

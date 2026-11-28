@@ -1,0 +1,13 @@
+{
+  "configId": "0x41ce6eaa6b26cc9a1bc443457279fe533a0b907738262cff4ce7be2c31edc3f6",
+  "genesisState": "0xb4f0e4f1144c9a5c3e8043b4c25ac6c906082ec37e2b6032336f9ece292c836f",
+  "genesisTip": {
+    "hash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+    "id": 0
+  },
+  "lez": "v0.4.0",
+  "n": 4,
+  "nMin": 3,
+  "t": 3,
+  "tMin": 2
+}
