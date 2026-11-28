@@ -1,0 +1,16 @@
+{
+  "chainId": 11155111,
+  "vault": "0x22B2d2794E4eF8edD22472474e872dC3D1B8C281",
+  "deposits": [
+    {
+      "j": 0,
+      "denomIndex": 0,
+      "commitment": "0x3aea36f0b780a4ec8fb2604c60d9b38d7a1e44203f17d9cd73a4904cccb6efa8"
+    },
+    {
+      "j": 1,
+      "denomIndex": 0,
+      "commitment": "0x6f2ef0b922ae16cf8d17513fb1cb5bb97a480be45dedf5f082a7692d4d83082a"
+    }
+  ]
+}

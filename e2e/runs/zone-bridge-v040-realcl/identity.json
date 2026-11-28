@@ -1,0 +1,10 @@
+{
+  "label": "devnet: a local Ethereum network with its own consensus layer (reth, Lodestar, 64 interop validators: e2e/realcl), Sepolia's chain id because crown-driver pins it; W and the release delay pass in real time; the zone, its programs and proofs are real",
+  "chainId": 11155111,
+  "vault": "0x22B2d2794E4eF8edD22472474e872dC3D1B8C281",
+  "configId": "0x43110d9de3c12d3a80c156f3dbe0855f68ab499fce6e26106ceb354e028c647e",
+  "genesisState": "0xf618a28752397b9c59a4510a69e19986bfd0a2201b0faa62c934bbd4bfad44dd",
+  "delta": 120,
+  "deployer": "0xC3bE1f390D5bc95a59034511FF624F92F5D51f79",
+  "forkDigest": "adcd39fbb80de06acd426a8adf0908d85eb9171140d7e6cb7e1fef9836db2411"
+}

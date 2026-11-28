@@ -1,0 +1,21 @@
+No files changed, compilation skipped
+Script ran successfully.
+
+== Logs ==
+  warning: FERRATA_DELTA is below the design's wait for the rule (a test deployment only)
+  deployer 0xC3bE1f390D5bc95a59034511FF624F92F5D51f79, rule B, gas rule eip8037, cap 77870901, block gas limit 77870901
+  FERRATA_STEP groth16Verifier
+  FERRATA_GAS groth16Verifier estimate 7795319 limit 9744148 cap 77870901
+  FERRATA_CREATED groth16Verifier 0x5EA025b180F7c1f17eBDD0ddc388436698F3fc7d
+
+SKIPPING ON CHAIN SIMULATION.
+
+
+==========================
+
+ONCHAIN EXECUTION COMPLETE & SUCCESSFUL.
+
+Transactions saved to: vault/broadcast/DeployVault.s.sol/11155111/run-latest.json
+
+Sensitive values saved to: vault/cache/DeployVault.s.sol/11155111/run-latest.json
+

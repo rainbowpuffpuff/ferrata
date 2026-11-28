@@ -1,0 +1,100 @@
+[15:20:15] zone-bridge zone-bridge-v040-realcl: bundle sha256 34b8e31db72f107c1c834f1eb655c009f242b2534bc7c777851f81b1e9f8971b
+[15:20:16] LEZ program ferrata_lez.bin sha256 66466e83abdfecfca097690b05c5e45eb8ed50bb4f9f5536ca8a02bd9550e761
+[15:20:16] LEZ program ferrata_bridge.bin sha256 6c943d7f71392b93bf85073a11341f4e8cfe1287af5b04b54ad6d99cdf7328c9
+[15:20:16] crown-driver (ZB_DRIVER) sha256 b35cabdcc509dfa872e5def0cd02dc9172246153d8276cc314f681ffb97b843e
+[15:20:20] realcl: reth v2.11.0: sha256 3b4dc68d56c0690801b91f5c5aabc6014b40ac4da2ed6d8ee6209a170f6a8e11
+[15:20:26] realcl: lodestar v1.51.0: sha256 22576037d394b8049c601c7652700355e5ba159a043f55a1668f136bff5356d9
+[15:20:29] realcl: prysmctl v7.3.2: sha256 1137bc3b31c81058f4e23e00a1433e19be44fe8b3916b226ff1f9ccf67849103
+[15:20:30] realcl: genesis at 1795879274 (15:21:14): 64 interop validators, chain id 11155111, deployer 0xC3bE1f390D5bc95a59034511FF624F92F5D51f79 funded
+[15:20:48] realcl: started: reth http://127.0.0.1:8545, Lodestar beacon http://127.0.0.1:9596, validator (interop 0..63); Lodestar/v1.51.0/7923280
+[15:20:49] node up: {"cryptarchia_info":{"lib":"99e4fdba361357efe9db02962ac49157c7aebfc1d73fbbf403ca70cf381d0f5b","lib_slot":0,"tip":"99e4fdba361357efe9db02962ac49157c7aebfc1d73fbbf403ca70cf381d0f5b","slot":0,"height":0,"state":"Bootstrapping"},"phase":"InitialBlockDownload"}
+[15:20:59] node slot 0 is unix second 1793282695
+[15:20:59] seq-0 set up: channel key 4d5a2a28cd75c1f2a9e96e9a2558c9fbd18041dee124325d8cab3042101c8479
+[15:20:59] seq-1 set up: channel key 6b45fe698a819dc0360672f8492c5f67807daa576a0da139375c4b3dae3c2afb
+[15:20:59] seq-2 set up: channel key 5b6cc548cb8b7266a7a3a1d8b84920ae67fa74ae5912d325d8ea483a4ed571d1
+[15:20:59] seq-3 set up: channel key 1a074e4376b7700e5bc526ccad66a60469948484b1edf745fbd4f6b40342110a
+[15:21:06] seq-0 start 1: scheduler 6 s after the launch; its blocks fall 0 s after an epoch second
+[15:21:14] seq-0 start 2: scheduler 1 s after the launch; its blocks fall 8 s after an epoch second
+[15:21:19] seq-0 start 3: scheduler 1 s after the launch; its blocks fall 3 s after an epoch second
+[15:21:20] seq-1 start 1: scheduler 0 s after the launch; its blocks fall 4 s after an epoch second
+[15:21:21] seq-2 start 1: scheduler 0 s after the launch; its blocks fall 5 s after an epoch second
+[15:21:22] seq-3 start 1: scheduler 0 s after the launch; its blocks fall 6 s after an epoch second
+[15:21:32] four keys accredited; heights 2/2/2/2; lib slot 2596563
+[15:21:32] node: Logos Blockchain with a fork digest (GET /chain/fork): adcd39fbb80de06acd426a8adf0908d85eb9171140d7e6cb7e1fef9836db2411
+[15:27:40] realcl: finalized epoch 2 (head slot 128)
+base: checkpoint slot 64 (epoch 2, period 0) root 0x185ab6c6bc705cbefddd3850e8645dc16727059ec2cf6923387b395d87dae1be; update_0.ssz (digest 0x777490b1); 64 active validators, 2048000000000 Gwei
+[15:27:41] crown-a: {"keys":4,"posting_timeframe":60,"configuration_threshold":3}
+[15:32:23] STOP: crown-a
+[15:36:35] zone-bridge zone-bridge-v040-realcl: bundle sha256 34b8e31db72f107c1c834f1eb655c009f242b2534bc7c777851f81b1e9f8971b
+[15:36:36] LEZ program ferrata_lez.bin sha256 66466e83abdfecfca097690b05c5e45eb8ed50bb4f9f5536ca8a02bd9550e761
+[15:36:36] LEZ program ferrata_bridge.bin sha256 6c943d7f71392b93bf85073a11341f4e8cfe1287af5b04b54ad6d99cdf7328c9
+[15:36:36] crown-driver (ZB_DRIVER) sha256 9a003c3832f6e7f00469dc3293ad562f72bc52639402ebaab7a2496afd6e9209
+[15:36:38] realcl: reth v2.11.0: sha256 3b4dc68d56c0690801b91f5c5aabc6014b40ac4da2ed6d8ee6209a170f6a8e11
+[15:36:39] realcl: lodestar v1.51.0: sha256 22576037d394b8049c601c7652700355e5ba159a043f55a1668f136bff5356d9
+[15:36:39] realcl: prysmctl v7.3.2: sha256 1137bc3b31c81058f4e23e00a1433e19be44fe8b3916b226ff1f9ccf67849103
+[15:36:40] realcl: genesis at 1795880244 (15:37:24): 64 interop validators, chain id 11155111, deployer 0xC3bE1f390D5bc95a59034511FF624F92F5D51f79 funded
+[15:36:55] realcl: started: reth http://127.0.0.1:8545, Lodestar beacon http://127.0.0.1:9596, validator (interop 0..63); Lodestar/v1.51.0/7923280
+[15:36:55] node up: {"cryptarchia_info":{"lib":"99e4fdba361357efe9db02962ac49157c7aebfc1d73fbbf403ca70cf381d0f5b","lib_slot":0,"tip":"99e4fdba361357efe9db02962ac49157c7aebfc1d73fbbf403ca70cf381d0f5b","slot":0,"height":0,"state":"Bootstrapping"},"phase":"InitialBlockDownload"}
+[15:37:07] node slot 0 is unix second 1793283421
+[15:37:07] seq-0 set up: channel key 4d5a2a28cd75c1f2a9e96e9a2558c9fbd18041dee124325d8cab3042101c8479
+[15:37:07] seq-1 set up: channel key 6b45fe698a819dc0360672f8492c5f67807daa576a0da139375c4b3dae3c2afb
+[15:37:07] seq-2 set up: channel key 5b6cc548cb8b7266a7a3a1d8b84920ae67fa74ae5912d325d8ea483a4ed571d1
+[15:37:07] seq-3 set up: channel key 1a074e4376b7700e5bc526ccad66a60469948484b1edf745fbd4f6b40342110a
+[15:37:14] seq-0 start 1: scheduler 7 s after the launch; its blocks fall 3 s after an epoch second
+[15:37:18] seq-1 start 1: scheduler 1 s after the launch; its blocks fall 6 s after an epoch second
+[15:37:19] seq-2 start 1: scheduler 0 s after the launch; its blocks fall 7 s after an epoch second
+[15:37:25] seq-2 start 2: scheduler 0 s after the launch; its blocks fall 3 s after an epoch second
+[15:37:26] seq-3 start 1: scheduler 0 s after the launch; its blocks fall 4 s after an epoch second
+[15:37:31] four keys accredited; heights 2/2/2/2; lib slot 2596803
+[15:37:31] node: Logos Blockchain with a fork digest (GET /chain/fork): adcd39fbb80de06acd426a8adf0908d85eb9171140d7e6cb7e1fef9836db2411
+[15:43:51] realcl: finalized epoch 2 (head slot 129)
+base: checkpoint slot 64 (epoch 2, period 0) root 0x431cd6e99a3368635247fdef6df90b11f925e2c6995aab7dc6f1dacdc4d05063; period 0's best update (attested 128, electra): update_0.ssz; 64 active validators, 2048000000000 Gwei
+[15:43:52] crown-a: {"keys":4,"posting_timeframe":60,"configuration_threshold":3}
+[crown-a] period 0 update Finish (step 3)                            applied        gas   3698421 block   73 + 19.7s 4391df587e06a1b6191b6ae7f4817c4272e7b6d02b96a0895fda471ae731203e
+[crown-a] period 0 update applied: advanced false, adopted true, rotated false
+[crown-a] the channel accredits 4 key(s)
+[crown-a] T0 = block 73 0xda3d3ab27b7fae5fc6de02f4caec855fa7d87c0e87b8e165aa05302e788c7c0c; identity written to work/session-a.json
+[15:50:12] T0 = 73 0xda3d3ab27b7fae5fc6de02f4caec855fa7d87c0e87b8e165aa05302e788c7c0c; key set n = 4, posting timeframe 60
+[15:50:12] devnet (local, chain id 11155111, its own consensus layer): deployer 0xC3bE1f390D5bc95a59034511FF624F92F5D51f79 (keystore) nonce 0; vault 0x22B2d2794E4eF8edD22472474e872dC3D1B8C281; configId 0x43110d9de3c12d3a80c156f3dbe0855f68ab499fce6e26106ceb354e028c647e; genesisState 0xf618a28752397b9c59a4510a69e19986bfd0a2201b0faa62c934bbd4bfad44dd
+[2026-11-28T15:50:37Z] deploy complete: vault 0x22B2d2794E4eF8edD22472474e872dC3D1B8C281, configId and genesisState as the run's identity
+[2026-11-28T15:50:40Z] deposit-0: 1 transaction(s) mined, in the manifest: 0xbc007842e5fa212598c9549193d1eea6733e212d34352efdf9d87c90f2830ec0
+capture of block 287 0xdf1bb386c81300d43e255af6a33edff2e2b55ed48f31ce9c0cf624f17b8ecb31: finalized at slot 288 (attested 352, signed at 353 by 512/512); 1 deposit(s), 7 slot(s)
+[2026-11-28T15:55:07Z] deposit-1: 1 transaction(s) mined, in the manifest: 0x52f95564d99807a1ed573d3774e51a8107983b1e5ea770ff69cb2b993983fb8f
+capture of block 383 0x64ccea113df6d66bb6c0f498ae47859e8bc6ee420790f5a1f71d9ffbbce93269: finalized at slot 384 (attested 448, signed at 449 by 512/512); 2 deposit(s), 7 slot(s)
+[2026-11-28T15:59:56Z] chain 11155111 block 450 (pinned) deployer nonce 10
+[2026-11-28T15:59:57Z] vault 0x22B2d2794E4eF8edD22472474e872dC3D1B8C281: finalState 0xf618a28752397b9c59a4510a69e19986bfd0a2201b0faa62c934bbd4bfad44dd leaves 2 checkpoints 0
+[check] stage 1: configId 0x43110d9de3c12d3a80c156f3dbe0855f68ab499fce6e26106ceb354e028c647e in slot 2; pairing, import and register requests accepted natively
+[check] stage 2: finalized slot 384 binds block 383 (timestamp 1795881393); 2 deposit(s) open to the run; ETH entry matches the vault; schedule 0 time Some(1795881033)
+[check] stage 2: configId 0x43110d9de3c12d3a80c156f3dbe0855f68ab499fce6e26106ceb354e028c647e in slot 2; pairing, import and register requests accepted natively
+certified 157c57a95707322792ae84bae8ecc210021472fb4e25d5441a241ef2574cb095 by channel key 4d5a2a28cd75c1f2a9e96e9a2558c9fbd18041dee124325d8cab3042101c8479
+certified 49dd6794e328bb4243ff6a44289296e6ea1f141850f46f2e3b5af7d789056914 by channel key 6b45fe698a819dc0360672f8492c5f67807daa576a0da139375c4b3dae3c2afb
+certified a8f4578529c38b12ff7b94f3972db4d161efedfe0578bd3e0b83f03bf54c626b by channel key 5b6cc548cb8b7266a7a3a1d8b84920ae67fa74ae5912d325d8ea483a4ed571d1
+certified bdfea366a18bbf278b0eb9929073daa481a959243718eaf8b78d67d0da4e2b8d by channel key 1a074e4376b7700e5bc526ccad66a60469948484b1edf745fbd4f6b40342110a
+[15:59:57] four attestors started (a round every 60 s; attestation keys from the OS's randomness, never written to the repository)
+Latest block is 171
+Syncing to block 171. Blocks to sync: 1
+Synced to block 171 in 980.03µs
+[crown-b] bridge ClaimPrivately: deposit 1 at LEZ's private test account 0 (real proof): executed, proven and sent in 175.8 s (238416 bytes)
+[crown-b] bridge ClaimPrivately: deposit 1 at LEZ's private test account 0 (real proof) applied        gas    561333 block  189 + 21.0s 97fe6a98c57998bda50e6963bf20d5b02f28f47cb223c4663c55a151f8b32c0c
+[crown-b] bridge Burn (public): 0.001 ETH of public test account 0, note 0 applied        gas    161006 block  191 + 19.4s 72e1ea245e548b41d13a1ef730090937d66a68b4a538bbc4496266743e23bc3d
+Syncing to block 191. Blocks to sync: 20
+Synced to block 191 in 21.360269ms
+[crown-b] private test account 0 after the claim (wallet's view at block 191): Some(HolderState { holdings: [Holding { config_id: [67, 17, 13, 157, 227, 193, 45, 58, 128, 193, 86, 243, 219, 224, 133, 95, 104, 171, 73, 159, 206, 110, 38, 16, 108, 235, 53, 78, 2, 140, 100, 126], token: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], amount: 1000000000000000 }], pending: None })
+[crown-b] bridge Burn (private): 0.001 ETH of private test account 0, note 1 (real proof): executed, proven and sent in 215.4 s (237954 bytes)
+[crown-b] bridge Burn (private): 0.001 ETH of private test account 0, note 1 (real proof) applied        gas    514852 block  214 + 24.7s 2174e4433449b42aa06fe5a6a6091fcb988fa829b1a0d0ed41b167cf2f426db9
+[crown-b] blocks 74..=214 (T1 0x758f0338bb996348db397347593050e8d311f34c20764ac57f16e3fe114314ea); 2 burn note(s) written to work/burn-notes.json
+[16:14:20] session B: T1 = 214; steps [["bridge Init (pairing: configId in the vault's slot 2)","applied","140"],["bridge Register ETH (registry entry, schedules 0 and 1, leaf count)","applied","142"],["bridge ImportRoot n=1 (stage 1, block 287)","applied","144"],["bridge Claim: deposit 0 (public) under root(cid, 1)","applied","146"],["bridge ImportFees: ETH schedule 1 absent at n=2","applied","154"],["bridge ImportRoot n=2 (stage 2, block 383)","applied","156"],["bridge ClaimPrivately: deposit 1 at LEZ's private test account 0 (real proof)","applied","189"],["bridge Burn (public): 0.001 ETH of public test account 0, note 0","appl
+[16:14:22] final round 1: tips signed 214 (T1 = 214, heights 215/215/215/215, lib 2597355)
+attested: channel key 4d5a2a28cd75c1f2a9e96e9a2558c9fbd18041dee124325d8cab3042101c8479 | attestation key 157c57a95707322792ae84bae8ecc210021472fb4e25d5441a241ef2574cb095 | final tip 214 758f0338bb996348db397347593050e8d311f34c20764ac57f16e3fe114314ea (final message c07e975045f043791c86e3ddf7f286a743e4315e4694ae1f275429f26a9f06ce) | node lib slot 2597355, blocks 212..=214 followed, the tip final in the LEZ node | key set n = 4 hash a6331285cf57f5a0f2fe422247172f22f518d404384d06246ba05a0351a5600f
+attested: channel key 6b45fe698a819dc0360672f8492c5f67807daa576a0da139375c4b3dae3c2afb | attestation key 49dd6794e328bb4243ff6a44289296e6ea1f141850f46f2e3b5af7d789056914 | final tip 214 758f0338bb996348db397347593050e8d311f34c20764ac57f16e3fe114314ea (final message c07e975045f043791c86e3ddf7f286a743e4315e4694ae1f275429f26a9f06ce) | node lib slot 2597355, blocks 212..=214 followed, the tip final in the LEZ node | key set n = 4 hash a6331285cf57f5a0f2fe422247172f22f518d404384d06246ba05a0351a5600f
+attested: channel key 5b6cc548cb8b7266a7a3a1d8b84920ae67fa74ae5912d325d8ea483a4ed571d1 | attestation key a8f4578529c38b12ff7b94f3972db4d161efedfe0578bd3e0b83f03bf54c626b | final tip 214 758f0338bb996348db397347593050e8d311f34c20764ac57f16e3fe114314ea (final message c07e975045f043791c86e3ddf7f286a743e4315e4694ae1f275429f26a9f06ce) | node lib slot 2597355, blocks 212..=214 followed, the tip final in the LEZ node | key set n = 4 hash a6331285cf57f5a0f2fe422247172f22f518d404384d06246ba05a0351a5600f
+attested: channel key 1a074e4376b7700e5bc526ccad66a60469948484b1edf745fbd4f6b40342110a | attestation key bdfea366a18bbf278b0eb9929073daa481a959243718eaf8b78d67d0da4e2b8d | final tip 214 758f0338bb996348db397347593050e8d311f34c20764ac57f16e3fe114314ea (final message c07e975045f043791c86e3ddf7f286a743e4315e4694ae1f275429f26a9f06ce) | node lib slot 2597355, blocks 212..=214 followed, the tip final in the LEZ node | key set n = 4 hash a6331285cf57f5a0f2fe422247172f22f518d404384d06246ba05a0351a5600f
+work/att-0/final.json: verifies (channel key 4d5a2a28cd75c1f2a9e96e9a2558c9fbd18041dee124325d8cab3042101c8479, tip 214)
+work/att-1/final.json: verifies (channel key 6b45fe698a819dc0360672f8492c5f67807daa576a0da139375c4b3dae3c2afb, tip 214)
+work/att-2/final.json: verifies (channel key 5b6cc548cb8b7266a7a3a1d8b84920ae67fa74ae5912d325d8ea483a4ed571d1, tip 214)
+work/att-3/final.json: verifies (channel key 1a074e4376b7700e5bc526ccad66a60469948484b1edf745fbd4f6b40342110a, tip 214)
+[16:14:24] sequencers stopped; waiting for the node's LIB to pass the channel's tip
+[16:14:32] channel tip slot 2597358, lib 2597358
+[16:14:36] node answers (read after the sequencers stopped): slots from 2596202 to the LIB 2597358, 3 windows, 5206601 bytes (1362992 compressed)
+[16:14:37] realcl: kept running (work/devnet/keep)
+[16:15:01] zone stage done
