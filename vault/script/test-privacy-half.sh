@@ -17,19 +17,20 @@ half="$root/vault/script/privacy-half.sh"
 # a directory of their own inside it, and target/privacy and target are removed at the end if this run created them.
 # A privacy run's own data in target/privacy (scripts/privacy/run.sh's default) is never read or written: the one case
 # that would (the suite with no directory named reads target/privacy) is left out while a scenario is there.
-created_target=0 created_parent=0
+created_target=0 created_parent=0 case_dir="" outside_dir="" fake_bin="" fake_root=""
+cleanup() { # only what this run made: the mktemp directories recorded so far, then the parents it created, if empty
+  local d
+  for d in "$case_dir" "$outside_dir" "$fake_bin" "$fake_root"; do [ -z "$d" ] || rm -rf "$d"; done
+  [ "$created_parent" = 1 ] && rmdir "$root/target/privacy" 2> /dev/null || true
+  [ "$created_target" = 1 ] && rmdir "$root/target" 2> /dev/null || true
+}
+trap cleanup EXIT
 [ -d "$root/target" ] || created_target=1
 [ -d "$root/target/privacy" ] || { mkdir -p "$root/target/privacy"; created_parent=1; }
 case_dir="$(mktemp -d "$root/target/privacy/selftest.XXXXXX")"
 outside_dir="$(mktemp -d "$root/target/privacy-half-selftest.XXXXXX")"
 fake_bin="$(mktemp -d "$root/target/privacy-half-forge.XXXXXX")"
 fake_root="$(mktemp -d "$root/target/privacy-half-root.XXXXXX")"
-cleanup() {
-  rm -rf "$case_dir" "$outside_dir" "$fake_bin" "$fake_root"
-  [ "$created_parent" = 1 ] && rmdir "$root/target/privacy" 2> /dev/null || true
-  [ "$created_target" = 1 ] && rmdir "$root/target" 2> /dev/null || true
-}
-trap cleanup EXIT
 
 expect() { # NAME CODE SUBSTRING COMMAND...: the command exits CODE and prints SUBSTRING
   local name="$1" code="$2" want="$3" out got

@@ -15,7 +15,8 @@ vault/script/deploy.sh and DeployVault.s.sol):
     genesisState are set; 1 <= tMin <= nMin;
   - lezConfigId is the hash of the LEZ bridge configuration the params carry (`lezConfig`), and that configuration
     names Sepolia and `expect_vault`: a vault deployed with another zone's configuration could never take a checkpoint;
-    its bridge build is LEZ v0.4.0's (LEZ040_BRIDGES) exactly when the checkpoint program is v0.4.0's;
+    its bridge build is LEZ v0.4.0's (LEZ040_BRIDGES) exactly when the checkpoint program is v0.4.0's (among the
+    release candidates' layouts the bridge build does not tell which: LEZ040_BRIDGES's comment);
   - a freeze authority that is none of 0x0, the deployer and the keyless default of the November vaults; one to three
     watchers, none of them 0x0, the deployer, the keyless default or the freeze authority, no two alike;
   - Δ (`delta`, seconds) not below rule (B)'s design wait, 3,600 s (0: that wait);
@@ -61,8 +62,11 @@ LAYOUTS_31 = {
     IDS_31["checkpoint_b_lez040"]: (IDS_31["checkpoint_lez040"], "LEZ v0.4.0 (Logos Blockchain 0.4.0-rc.2)"),
 }
 # The bridge program's builds on LEZ v0.4.0 (lez/results/v0.4.0/ids-v0.4.0.tsv, `ferrata_bridge`): a zone whose bridge
-# configuration names one of these runs LEZ v0.4.0, so only LEZ v0.4.0's checkpoint program can read its blocks, and a
-# zone whose configuration names another build runs a release candidate, whose blocks v0.4.0's program cannot read.
+# configuration names one of these runs LEZ v0.4.0 (a release candidate's build cannot run there, nor this build on a
+# release candidate), so only LEZ v0.4.0's checkpoint program can read its blocks; a zone whose configuration names
+# another build runs a release candidate, whose blocks v0.4.0's program cannot read. Among the release candidates the
+# bridge build does not tell the block layout (the rc1 builds ran on rc3 zones, e2e/runs/zone-bridge-rc3), so there the
+# rule (B) program is the deployer's to match to the zone's node.
 LEZ040_BRIDGES = {"0x7e39359d8d447d6e98696a4a64266c0d12aaa2a2bdcfd0a3704545fbbfbc26e0"}
 RULE_B_DELTA = 3600  # DeployVault.s.sol RULE_B_DELTA: rule (B)'s design wait, the least this tool deploys
 ZERO = "0x" + "0" * 40

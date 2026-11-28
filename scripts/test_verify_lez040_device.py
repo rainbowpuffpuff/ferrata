@@ -208,6 +208,17 @@ class Lez040DeviceTamperTests(unittest.TestCase):
                  "something else")
         self.assert_fails("was not refused")
 
+    def test_13v_a_proof_line_unlike_prove_log_fails(self):
+        f = next(d for d in sorted((self.tmp / RECORD).glob("runs/cpu8-b/attest-pad/run-2")))
+        _edit_json(f / "run.json", lambda r: r.update(proof_lines=[l.replace("execute_and_prove 885.2 s", "execute_and_prove 1.0 s")
+                                                                   for l in r["proof_lines"]]))
+        self.assert_fails("run.json's proof lines are not prove.log's")
+
+    def test_13w_a_run_number_unlike_its_directory_fails(self):
+        f = next(d for d in sorted((self.tmp / RECORD).glob("runs/cpu8-b/attest-pad/run-1")))
+        _edit_json(f / "run.json", lambda r: r.update(run=2))
+        self.assert_fails("its directory is run 1")
+
     def test_14_a_failed_settlement_fails(self):
         _edit_json(self.bridge / "run-1" / "run.json", lambda r: r.update(settle_exit=1))
         self.assert_fails("settle exit 1")
