@@ -1,0 +1,199 @@
+#!/usr/bin/env python3
+"""Tamper tests for verifylib.checks_lez040_clients (offline, standard library only).
+
+The three checks pass on the repository and on copies of just their declared inputs; each later case alters exactly one
+recorded or stated value and requires FAIL with a diagnostic naming that difference. Copies stay under
+.scratch/verify-lez040-clients-tests/.
+
+    python3 -I scripts/test_verify_lez040_clients.py
+"""
+from __future__ import annotations
+
+import base64
+import json
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from verifylib import checks_lez040_clients  # noqa: E402,F401 - registers the checks
+from verifylib.core import Ctx, REGISTRY, run_check  # noqa: E402
+
+SCRATCH = ROOT / ".scratch" / "verify-lez040-clients-tests"
+WEB, ROUNDTRIP, MATRIX = "lez040-run-web", "lez040-run-roundtrip", "lez040-run-matrix"
+CHECK_IDS = (WEB, ROUNDTRIP, MATRIX)
+WEB_RUN = "deploy/testnet/web/results/v040-live-1"
+RT_RUN = "e2e/runs/v040-roundtrip-1"
+M1, M2 = "cli/results/v040-version-matrix-1", "cli/results/v040-version-matrix-2"
+
+
+def _replace(path: Path, old: str, new: str) -> None:
+    text = path.read_text(encoding="utf-8")
+    if text.count(old) < 1:
+        raise AssertionError(f"tamper target {path}: no {old!r}")
+    path.write_text(text.replace(old, new, 1), encoding="utf-8")
+
+
+def _edit_json(path: Path, edit) -> None:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    edit(data)
+    path.write_text(json.dumps(data, indent=1), encoding="utf-8")
+
+
+class Lez040ClientsVerifyTamperTests(unittest.TestCase):
+    maxDiff = 5000
+
+    @classmethod
+    def setUpClass(cls):
+        SCRATCH.mkdir(parents=True, exist_ok=True)
+        cls.checks = {cid: REGISTRY[cid] for cid in CHECK_IDS}
+
+    def _copy(self, cid: str, destination: Path) -> Path:
+        for rel in sorted(set(self.checks[cid].inputs)):
+            source, target = ROOT / rel, destination / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            (shutil.copytree if source.is_dir() else shutil.copy2)(source, target)
+        return destination
+
+    def _run(self, cid: str, root: Path = ROOT):
+        return run_check(self.checks[cid], Ctx(root=root, git_dir=ROOT))
+
+    def _altered(self, cid: str, edit, contains: str):
+        with tempfile.TemporaryDirectory(prefix=cid + "-", dir=SCRATCH) as temporary:
+            root = self._copy(cid, Path(temporary))
+            edit(root)
+            result = self._run(cid, root)
+        self.assertEqual(result.status, "FAIL", f"{cid} did not detect the alteration: {result.lines}")
+        self.assertTrue(any(contains.casefold() in line.casefold() for line in result.lines),
+                        f"{cid}: no failure line names {contains!r}: {result.lines}")
+
+    def test_01_all_pass_on_the_real_tree(self):
+        for cid in CHECK_IDS:
+            with self.subTest(check=cid):
+                result = self._run(cid)
+                self.assertEqual(result.status, "PASS", f"{cid}: {result.lines}")
+
+    def test_02_minimal_input_copies_pass(self):
+        for cid in CHECK_IDS:
+            with self.subTest(check=cid), tempfile.TemporaryDirectory(prefix=cid + "-clean-", dir=SCRATCH) as temporary:
+                result = self._run(cid, self._copy(cid, Path(temporary)))
+                self.assertEqual(result.status, "PASS", f"{cid}: {result.lines}")
+
+    def test_03_metadata_and_inputs(self):
+        for cid, c in self.checks.items():
+            with self.subTest(check=cid):
+                self.assertEqual((c.family, c.mode), ("record", "offline"))
+                self.assertTrue(c.title and c.what and c.against and c.inputs and c.fn)
+                for rel in c.inputs:
+                    self.assertFalse(Path(rel).is_absolute() or ".." in Path(rel).parts, rel)
+                    self.assertTrue((ROOT / rel).exists(), f"{cid}: missing input {rel}")
+
+    # --- the live web record ---
+    def test_10_a_transfer_block_byte(self):
+        def edit(root):
+            path = root / WEB_RUN / "run/blocks/block-3.json"
+            raw = bytearray(base64.b64decode(json.loads(path.read_text())))
+            raw[100] ^= 1
+            path.write_text(json.dumps(base64.b64encode(raw).decode()))
+        self._altered(WEB, edit, "recomputed block hash")
+
+    def test_11_a_recorded_receipt_fee(self):
+        self._altered(WEB, lambda root: _edit_json(root / WEB_RUN / "run/facts.json",
+                                                    lambda d: d["sends"][1]["receipt"]["fee"].update(fee_base=1)),
+                      "receipt's fee")
+
+    def test_12_the_page_wire_amount(self):
+        def edit(root):
+            path = root / WEB_RUN / "page/wires.jsonl"
+            w = json.loads(path.read_text().splitlines()[0])
+            raw = bytearray(base64.b64decode(w["wire"]))
+            raw[raw.index((2_500_000_000).to_bytes(16, "little"))] ^= 1
+            w["wire"] = base64.b64encode(raw).decode()
+            path.write_text(json.dumps(w) + "\n")
+        self._altered(WEB, edit, "wire")
+
+    def test_13_the_explorer_count(self):
+        self._altered(WEB, lambda root: _edit_json(root / WEB_RUN / "explorer/record.json",
+                                                    lambda d: d.update(passed=14)), "15 of 15")
+
+    def test_14_the_recipient_balance_read_back(self):
+        self._altered(WEB, lambda root: _edit_json(root / WEB_RUN / "page/record.json",
+                                                    lambda d: d["sequencer_after"].update(recipientBalance="0")),
+                      "sequencer's own answers")
+
+    def test_15_the_readme_count(self):
+        self._altered(WEB, lambda root: _replace(root / WEB_RUN / "README.md", "**17 of 17**", "**16 of 17**"),
+                      "17 of 17")
+
+    # --- the round trip record ---
+    def test_20_a_step_not_ok(self):
+        self._altered(ROUNDTRIP, lambda root: _replace(root / RT_RUN / "run/steps.tsv", "burn\tok", "burn\tFAILED"),
+                      "steps.tsv")
+
+    def test_21_the_holding_after_the_burn(self):
+        self._altered(ROUNDTRIP, lambda root: _replace(root / RT_RUN / "run/user/14-recover.txt", '"holdings":[]',
+                                                       '"holdings":[{"account":0,"amount":"1","kind":"public"}]'),
+                      "14-recover")
+
+    def test_22_the_relayer_found_no_burn(self):
+        self._altered(ROUNDTRIP, lambda root: _replace(root / RT_RUN / "run/clients/relayer-lez.jsonl",
+                                                       '"burns":1', '"burns":0'), "burn watch")
+
+    def test_23_a_program_binary(self):
+        self._altered(ROUNDTRIP, lambda root: _replace(root / RT_RUN / "tools.sha256", "66466e83", "66466e84"),
+                      "ferrata_lez_040")
+
+    def test_24_a_recorded_bridge_seed(self):
+        self._altered(ROUNDTRIP, lambda root: _replace(root / RT_RUN / "run/clients/chain-calls.jsonl",
+                                                       '"bridge_seed":"(not recorded)"', '"bridge_seed": "0x0102"'),
+                      "bridge seed")
+
+    def test_25_the_claim_not_applied(self):
+        def edit(root):
+            claim = next(l for l in (root / RT_RUN / "run/user/08-claim.txt").read_text().splitlines() if "sent: " in l)
+            h = claim.split("sent: ")[1][:64]
+            path = root / RT_RUN / "run/lez/transactions.tsv"
+            lines = [l.replace("\tfalse\t", "\ttrue\t") if h in l else l for l in path.read_text().splitlines()]
+            path.write_text("\n".join(lines) + "\n")
+        self._altered(ROUNDTRIP, edit, "not listed applied")
+
+    def test_26_the_v040_notes(self):
+        self._altered(ROUNDTRIP, lambda root: _replace(root / RT_RUN / "V040.md", "4 of 4", "3 of 4"), "4 of 4")
+
+    # --- the matrix records ---
+    def test_30_a_cell_status(self):
+        def edit(data):
+            cell = next(c for c in data["results"] if c["status"] == "pass")
+            cell["status"] = "skip"
+        self._altered(MATRIX, lambda root: _edit_json(root / M1 / "matrix.json", edit), "count")
+
+    def test_31_the_rc3_zone_answer(self):
+        self._altered(MATRIX, lambda root: _replace(root / M1 / "logs/rc3-status.json", "-32601", "-32000"), "-32601")
+
+    def test_32_a_refusing_cell_that_received_a_transaction(self):
+        def edit(data):
+            cell = next(c for c in data["results"] if c["status"] == "pass" and c["expected"] == "refuse")
+            cell["received_methods"] = ["getSequencerStatus", "sendTransaction"]
+        self._altered(MATRIX, lambda root: _edit_json(root / M2 / "matrix.json", edit), "received a transaction")
+
+    def test_33_the_real_rc3_refusal(self):
+        def edit(data):
+            cell = next(c for c in data["results"]
+                        if (c["client"], c["network"], c["build"]) == ("rust:ferrata:lez-version", "real-rc3", "v0.4.0"))
+            cell["exit_code"] = 0
+        self._altered(MATRIX, lambda root: _edit_json(root / M1 / "matrix.json", edit), "real rc3")
+
+    def test_34_a_relayer_cell(self):
+        def edit(data):
+            cell = next(c for c in data["results"] if c["client"] == "rust:ferrata-relayer" and c["build"] == "v0.4.0"
+                        and c["network"] == "rc3")
+            cell["status"], cell["reason"] = "skip", "not reached"
+        self._altered(MATRIX, lambda root: _edit_json(root / M2 / "matrix.json", edit), "relayer")
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
