@@ -1,0 +1,17 @@
+{
+  "ferrata_commit": "c61dabc26d66696245b4878b1435a8107d9c5c36",
+  "lez_tag": "v0.4.0",
+  "lez_commit": "a255b42c0fc80d1cb219454a3a1f5ec3b5d92115",
+  "crates": [
+    "methods-lez-0-4-0"
+  ],
+  "date": "2026-11-28T10:57:33Z",
+  "where": "a clean git worktree of the commit, a fresh target directory",
+  "command": "scripts/verify-lez040-ids.sh --record NAME --workspace checkpoint methods-lez-0-4-0",
+  "toolchains": {
+    "cargo": "cargo 1.93.0 (083ac5135 2025-12-15)",
+    "guest toolchains in RISC0_HOME": "v1.88.0-rust-x86_64-unknown-linux-gnu v2024.1.5-cpp-x86_64-unknown-linux-gnu (default: rust = 1.88.0 cpp = 2024.1.5 )",
+    "r0vm (the cross-check column)": "risc0-r0vm 3.1.0"
+  },
+  "workspace": "checkpoint"
+}
