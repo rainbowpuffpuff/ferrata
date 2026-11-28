@@ -25,6 +25,8 @@ import urllib.parse
 import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+# The devnet's own loopback endpoints, never through an HTTP proxy the environment names.
+LOCAL = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 sys.dont_write_bytecode = True
 _spec = importlib.util.spec_from_file_location("gloas", os.path.join(HERE, "..", "..", "scripts", "fetch-sepolia-gloas.py"))
 g = importlib.util.module_from_spec(_spec)
@@ -59,7 +61,7 @@ def main():
 
     def get(path, name, ssz=False):
         req = urllib.request.Request(a.beacon + path, headers={"accept": "application/octet-stream" if ssz else "application/json"})
-        with urllib.request.urlopen(req, timeout=60) as r:
+        with LOCAL.open(req, timeout=60) as r:
             raw, version = r.read(), r.headers.get("Eth-Consensus-Version")
         if name:
             open(os.path.join(a.out, name), "wb").write(raw)

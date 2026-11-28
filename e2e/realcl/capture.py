@@ -25,6 +25,8 @@ import urllib.parse
 import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+# The devnet's own loopback endpoints, never through an HTTP proxy the environment names.
+LOCAL = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 sys.dont_write_bytecode = True
 _spec = importlib.util.spec_from_file_location("fetch_mainnet_e2e", os.path.join(HERE, "..", "..", "scripts", "fetch-mainnet-e2e.py"))
 e2e = importlib.util.module_from_spec(_spec)
@@ -72,7 +74,7 @@ def main():
     def call(method, params):
         body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode()
         req = urllib.request.Request(rpc, body, {"content-type": "application/json"})
-        raw = urllib.request.urlopen(req, timeout=60).read()
+        raw = LOCAL.open(req, timeout=60).read()
         got = json.loads(raw)
         if "error" in got:
             raise SystemExit(f"{method}: {got['error']}")
@@ -83,7 +85,7 @@ def main():
         try:
             req = urllib.request.Request(beacon + "/eth/v1/beacon/light_client/finality_update",
                                          headers={"accept": "application/octet-stream"})
-            with urllib.request.urlopen(req, timeout=30) as r:
+            with LOCAL.open(req, timeout=30) as r:
                 ssz, version = r.read(), r.headers.get("Eth-Consensus-Version")
             fu = parse_finality_update(ssz)
             _, blk = call("eth_getBlockByHash", [fu["finalized_block_hash"], False])

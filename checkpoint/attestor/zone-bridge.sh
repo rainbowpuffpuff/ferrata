@@ -171,10 +171,11 @@ devnet_keystore() { # forge's and cast's signer on the devnet: a keystore of the
 }
 wait_chain_time() { # until the devnet's latest block is at or past unix second $1 (W and the release delay in real time)
   local ts deadline=$(( $1 + 300 ))
-  while [ "$(date +%s)" -le "$deadline" ]; do
-    ts="$(cast block latest --field timestamp --rpc-url "$R" 2>/dev/null || echo 0)"; [ "$ts" -ge "$1" ] 2>/dev/null && return 0; sleep 3
+  while :; do
+    ts="$(cast block latest --field timestamp --rpc-url "$R" 2>/dev/null || echo 0)"; [ "$ts" -ge "$1" ] 2>/dev/null && return 0
+    [ "$(date +%s)" -le "$deadline" ] || die "the devnet's blocks did not reach unix second $1 (five minutes past it)"
+    sleep 3
   done
-  die "the devnet's blocks did not reach unix second $1 (five minutes past it)"
 }
 devnet_records() { # the devnet's own records in the run: configuration, genesis, the light client's starting point, logs
   local E="$RUN/eth" f; mkdir -p "$E/lc" "$E/logs"
@@ -1114,6 +1115,10 @@ set +e
   esac )
 rc=$?
 set -e
+# a stage after a successful zone stage that fails stops the devnet it left running (stage vault stops it itself)
+if [ "$rc" != 0 ] && [ "$ETH_KIND" = devnet ] && [ "$STAGE" != zone ] && [ -s "$W/devnet/pids" ]; then
+  REALCL_FORCE_STOP=1 devnet stop "$W/devnet" > /dev/null 2>&1 || true
+fi
 case "$STAGE" in
   zone|answers|input|prove|releases|gpu-seals|groth16|wraps|vault|fixture|records)
     records_final || { log "STOP: the records name this machine or an agent's folder (listed above)"; [ "$rc" -ne 0 ] || rc=1; } ;;
@@ -1124,7 +1129,7 @@ esac
 if [ "$rc" = 0 ] && [ -s "$T/after-$STAGE-$NAME" ]; then
   for next in $(cat "$T/after-$STAGE-$NAME"); do
     log "then stage $next (tmp/after-$STAGE-$NAME)"
-    bash "${BASH_SOURCE[0]}" "$next" "$RUN_ARG" || exit $?
+    bash "${BASH_SOURCE[0]}" "$next" "$RUN_ARG" || exit $?   # (a failed stage has stopped the devnet itself)
   done
   records_final || exit 1   # the chain's last stage may be one that checks no record (verify)
 fi

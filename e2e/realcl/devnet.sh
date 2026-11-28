@@ -26,6 +26,7 @@
 # Environment: REALCL_BIN (the binaries, default DIR/../bin), REALCL_DEPLOYER (genesis), REALCL_GENESIS_DELAY (s, 45),
 # REALCL_EL_RPC (8545), REALCL_CL_REST (9596). Ports for the clients' own peer-to-peer listeners are fixed and local.
 set -euo pipefail
+export no_proxy="127.0.0.1,localhost" NO_PROXY="127.0.0.1,localhost"   # the devnet's endpoints: never through a proxy
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
 CMD="${1:?fetch|genesis|start|wait-final|base|stop}"; DIR_ARG="${2:?directory}"

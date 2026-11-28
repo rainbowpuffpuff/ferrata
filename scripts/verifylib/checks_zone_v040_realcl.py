@@ -206,6 +206,14 @@ def config_borsh(chain: dict, store_fork: int, adoption_parts: int) -> bytes:
     return out
 
 
+def _mpt(ctx):
+    """e2e/crown/mpt.py: eth_getProof's account path and storage paths checked against a state root."""
+    spec = importlib.util.spec_from_file_location("crown_mpt", ctx.path("e2e/crown/mpt.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
 def _keccak(ctx):
     spec = importlib.util.spec_from_file_location("fetch_mainnet_e2e", ctx.path("scripts/fetch-mainnet-e2e.py"))
     mod = importlib.util.module_from_spec(spec)
@@ -271,6 +279,7 @@ def devnet_lc(ctx, run: str, captures=("capture-1", "capture-2"), adoption_parts
         exp(branch_ok(committee_root(upd["next"]), upd["next_branch"], GINDEX["next_sync_committee"][upd["layout"]],
                       upd["attested"]["state_root"]), f"update_{period}: the next committee's branch does not verify")
         exp((upd["signature_slot"] // SLOTS_PER_EPOCH) // EPOCHS_PER_PERIOD == period, f"update_{period}: not signed in period {period}")
+        exp(signers(upd) * 3 >= 2 * COMMITTEE, f"update_{period}: {signers(upd)}/512 signers, below two thirds")
         lines.append(f"update_{period}: {upd['layout']}, attested slot {upd['attested']['slot']}, signed at {upd['signature_slot']} "
                      f"by {signers(upd)}/512; the next committee verifies under the attested state root")
     else:
@@ -285,6 +294,8 @@ def devnet_lc(ctx, run: str, captures=("capture-1", "capture-2"), adoption_parts
     last_period = period
     # -- the captures: each finality update's finalized header binds the capture's execution block
     keccak = _keccak(ctx)
+    mpt = _mpt(ctx)
+    vault_addr = js(f"{run}/identity.json")["vault"].lower()
     last = slot
     for c in captures:
         d = f"{run}/lez/inputs/{c}"
@@ -309,12 +320,22 @@ def devnet_lc(ctx, run: str, captures=("capture-1", "capture-2"), adoption_parts
         fields = rlp_list(rlp)  # parent, ommers, coinbase, state root, ..., number (index 8)
         exp(int.from_bytes(fields[8], "big") == fx["block"], f"{c}: header.rlp's number is not fixture.json's block")
         exp("0x" + fields[3].hex() == fx["state_root"], f"{c}: header.rlp's state root is not fixture.json's")
+        raw_fu = read(f"{d}/finality_update.ssz")
+        exp(fx.get("finality_update", {}).get("sha256") == hashlib.sha256(raw_fu).hexdigest(),
+            f"{c}: fixture.json records another finality update than finality_update.ssz")
+        exp(fx["storage"][0]["address"].lower() == vault_addr, f"{c}: the proof is not of the run's vault")
         proof = js(f"{d}/proof_{fx['storage'][0]['address']}_{fx['block']}.json")["result"]
-        exp(keccak(bytes.fromhex(proof["accountProof"][0].removeprefix("0x"))) == fields[3],
-            f"{c}: the vault's account proof does not hang from header.rlp's state root")
+        try:  # the account's whole path from header.rlp's state root, then each slot's path from its storage root
+            got = mpt.check_account_and_slots(fields[3], proof)
+            exp(proof["address"].lower() == vault_addr, f"{c}: eth_getProof's address is not the vault")
+            want = {x["slot"]: int(x["value"], 16) for x in fx["storage"][0]["slots"]}
+            exp(got["slots"] == want, f"{c}: the proven slots are not fixture.json's")
+        except ValueError as e:
+            problems.append(f"{c}: the vault's proof does not verify under header.rlp's state root: {e}")
         lines.append(f"{c}: block {fx['block']} {fx['block_hash'][:12]}… finalized at slot {fin['slot']} (attested {att['slot']},"
                      f" signed at {fu['signature_slot']} by {signers(fu)}/512): keccak(header.rlp) is the finalized header's "
-                     "block hash, its branches and the finality branch verify, the vault's proof hangs from its state root")
+                     "block hash, its branches and the finality branch verify; the vault's account path and its "
+                     f"{len(fx['storage'][0]['slots'])} slots verify under that header's state root (e2e/crown/mpt.py)")
         last = fin["slot"]
     # -- the LEZ instance session A created: the instance of this configuration and checkpoint
     a = js(f"{run}/lez/session-a/session-a.json")
@@ -323,14 +344,22 @@ def devnet_lc(ctx, run: str, captures=("capture-1", "capture-2"), adoption_parts
     account = bytes.fromhex(a["attestation"]["account"].removeprefix("0x"))
     root_id = sha(BRIDGE_DOMAIN, b"attestation-root", account, iid)
     exp(a.get("chain") == "devnet", f"session-a.json: chain {a.get('chain')!r}, not devnet")
+    exp(a["instance"]["id"] == "0x" + iid.hex(), "session-a.json's instance is not the devnet configuration's")
+    exp(a["instance"]["checkpoint"] == chain["checkpoint"]["root"], "session-a.json's checkpoint is not chain.json's")
+    b = js(f"{run}/lez/session-b/session-b.json")
+    exp(b.get("instance") == a["instance"]["id"], "session-b.json names another instance than session A's")
     exp(a["attestationRootId"] == "0x" + root_id.hex(),
         "session-a.json's attestationRootId is not H(attestation program, instance of the devnet's configuration)")
     lines.append(f"LEZ instance: session A's attestationRootId {a['attestationRootId'][:12]}… = H(program ‖ instance id), the "
                  "instance id H(config ‖ checkpoint) recomputed over chain.json (genesis validators root, fork versions "
                  "and epochs, slot length, weak-subjectivity period) and the bootstrap's checkpoint")
     lines.append("LIMIT: the sync committee's BLS signatures are verified by the Rust differential "
-                 "(crates/ferrata-spectests/tests/helios_step_oracle.rs: Helios 0.12.0 and the program's step path over "
-                 "these files), not here")
+                 "(crates/ferrata-spectests/tests/helios_step_oracle.rs devnet_real_cl_records_agree_with_helios_on_step_path: "
+                 "Helios 0.12.0 and the program's step path over these files), not here: this check counts the signer "
+                 "bits and binds the files by hash and Merkle branch only")
+    lines.append("LIMIT: the LEZ transactions that applied these updates are not decoded from the recorded node answers "
+                 "and matched to these files byte for byte; session A's instance id (over this configuration and "
+                 "checkpoint) and the driver's logs name them")
     fail_if(problems, f"{run}: the devnet's light-client records differ")
     return lines
 
@@ -345,9 +374,7 @@ def devnet_lc(ctx, run: str, captures=("capture-1", "capture-2"), adoption_parts
        inputs=(RUN, "e2e/realcl/PINS", checks_f7.DEPLOY_SCRIPT, checks_f7.TEST_ERC20))
 def zone_v040_realcl(ctx):
     lines = devnet_lc(ctx, RUN)
-    if ctx.path(f"{RUN}/vault-checks.json").exists():
-        lines += checks_zone_v040.roundtrip(ctx, RUN, checks_zone_v040.IMAGE_B, checks_zone_v040.RELEASE_ID,
-                                            require_release="3.1.0")
-    else:
-        lines.append("LIMIT: no vault-checks.json in this record: the round trip stopped before the vault stage")
+    # the whole round trip: without the vault leg's records roundtrip() fails (it reads vault-checks.json)
+    lines += checks_zone_v040.roundtrip(ctx, RUN, checks_zone_v040.IMAGE_B, checks_zone_v040.RELEASE_ID,
+                                        require_release="3.1.0")
     return lines
