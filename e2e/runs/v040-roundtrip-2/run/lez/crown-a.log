@@ -1,18 +1,18 @@
-Transaction hash is bc54170f1191e2ec8ea5aa60f5532722f728c8a49237e4eabe6aff9d6a2b970b
+Transaction hash is 6074bc65ecb0fc1595634a9911bd415250dd9fa72067e7fb9fbe49b2be28023d
 Transaction is included in block 2
-Transaction hash is 0871645033aae442a51a2a08a099369b263473a95c3fa79ce07d6dcfa182f4c4
+Transaction hash is 0a0e9212c2e9fc91d907dbe4ed925530e44851476f287c0740134e06d609fcbb
 Transaction is included in block 3
-Transaction hash is 34fadc3e34795b29e4dac5f3a32e31f745caccba7ab7a8e6cd96e74a3f738380
+Transaction hash is bcea691825aa933979e910dc5e60441a4dc39c7f7cef3c684eef30f0ba54714c
 Transaction is included in block 4
-Transaction hash is a0b682809d4e137b97fe409c9f334acc8d9318d404e90e11ac7533c88ff9e2be
+Transaction hash is 2356a287006ff8ff44c1f35344d7d687919fa827a594f761da9634c6e36f8430
 Transaction is included in block 5
-Transaction hash is b6e10494630decf308800d3495c8b93236c0afbea5170c0d93a9f7060b6b761e
+Transaction hash is 12f4af7b0ec99cac020c3ce504f219e59d1c207b22cc6932834caafc4b68647e
 Transaction is included in block 6
-Transaction hash is daaa35e27329641913c6463d84a3e0f46d3208f0bcff83a194ad114f5a0bb013
+Transaction hash is 9964b012ea3fbdd5b556c68f43943b99d779e3f1088f91f5830980cc6d69a99e
 Transaction is included in block 7
-Transaction hash is 52ccaed6695e504094826d7c0b0833a41a9dcefa73bad54a93f94f51add18f8e
+Transaction hash is afff846c5f9ef7bcda9e29ff5af0e7587c00db2f879c6e4733c47f1b585667c2
 Transaction is included in block 8
-Transaction hash is db55c300c83b54f5e4f2368f828d29828a31679a120fa120ca747516bfc68f28
+Transaction hash is e002aa798ec232257480b5b54cf8542c08be8434cd695c9557149dae7519f7f0
 Transaction is included in block 9
 [crown-a] deploy attest: WriteSegment 7 of 7 (18936 bytes)           applied   gas         0 +   19661 bytes, block    2
 [crown-a] deploy attest: WriteSegment 6 of 7 (98304 bytes)           applied   gas     18942 +   99028 bytes, block    3
@@ -23,21 +23,21 @@ Transaction is included in block 9
 [crown-a] deploy attest: WriteSegment 1 of 7 (98304 bytes)           applied   gas     98342 +   99028 bytes, block    8
 [crown-a] deploy attest: CreateHeader (immutable) at 684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF applied   gas    608994 +     720 bytes, block    9
 [deploy] attest: image 95a93abfe4073a7eaad8f86be311af45e7729f1c3dba7f1b0ce016b7b1b8e2f1 at 684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF (computed by the sequencer's loader), immutable
-Transaction hash is 2051b21664c80a422e951a7525cf502ebe625555e2278aa5ced1840a4c97e5ea
+Transaction hash is 2e520be79fc40cbd6fade899d3c000639c91f41aca6ef68727df9703121afaf9
 Transaction is included in block 10
-Transaction hash is 988ced5da4732effd5d022a1747acb401a3893251f3654910fcec26a9b7e0329
+Transaction hash is 12633607ea661b69b3f6b11433603cec503ac19956a88235d20eef699aceb16e
 Transaction is included in block 11
-Transaction hash is a59b17eb9309a0c218cabd56c96e892c7f7bcef645a600eac1ad12eef0ce48aa
+Transaction hash is 21f5aa47b9f853acaed92fd7a48dd0f9651ba9c453dfcfbb323c8d5b84a5b47c
 Transaction is included in block 12
-Transaction hash is 687da66d3c617859cf99ffdc89b7deef34cd0a58b672b2490c7c92cbacb17885
+Transaction hash is e2c30570b7edea277cd5fc2dcb5cb55ed7121f1632ce78f0c35fd740d58ef330
 Transaction is included in block 13
-Transaction hash is 4442e9cf9895aa3c32d4f7811bc55212c68eff8b0177a40bcd4b595b08910951
+Transaction hash is 69cd03de50929383386977e79d6250489c8da4af926245cc76563bf2f9308a83
 Transaction is included in block 14
-Transaction hash is 92e88e20b85a0c6f2eeb8d7319772a1e803dbe9365f9125a5f3206ea29d58372
+Transaction hash is 1d8a423df9304b464e767ec12c481d015b377a962b1c72a43b3eef65d5cfb954
 Transaction is included in block 15
-Transaction hash is de7b29d5ed4ce2671e03eb8e9d99501427a5a39b3d748a5c8cd0f308ae8ab457
+Transaction hash is 5fd652fd588e35322fa063420c8b88b94d007a3a5a7be64f733ce6d0cc86fc12
 Transaction is included in block 16
-Transaction hash is e011f5f7c3370371e6834e74211d72c53af6842a4f6d0d3254067fde405c112d
+Transaction hash is 96d1f31d64184e5326c6935b2f036e9da80b1b691b67ab915f0f408ac5df11bb
 Transaction is included in block 17
 [crown-a] deploy bridge: WriteSegment 7 of 7 (24004 bytes)           applied   gas         0 +   24696 bytes, block   10
 [crown-a] deploy bridge: WriteSegment 6 of 7 (98304 bytes)           applied   gas     24010 +   99028 bytes, block   11
@@ -49,8 +49,8 @@ Transaction is included in block 17
 [crown-a] deploy bridge: CreateHeader (immutable) at FtiweXVVe2W4nhq9jEYUxLeekcPbs1JNQhp11Q5FiB2Z applied   gas    614062 +     720 bytes, block   17
 [deploy] bridge: image 7e39359d8d447d6e98696a4a64266c0d12aaa2a2bdcfd0a3704545fbbfbc26e0 at FtiweXVVe2W4nhq9jEYUxLeekcPbs1JNQhp11Q5FiB2Z (computed by the sequencer's loader), immutable
 [crown-a] crown STAND-IN: attestation program 684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF, bridge FtiweXVVe2W4nhq9jEYUxLeekcPbs1JNQhp11Q5FiB2Z, instance 0x354976d2d031bba2ae24b3967e62b3a7f0f41b6a25be01416731ca80b86fb170
-[crown-a] crown STAND-IN Init Init                                   applied        gas    117636 block   18 +  1.8s 42d3e0ee04990509157d0b8db33d14da9daf18640b87c5b3e99ae3a9ec608079
-[crown-a] crown STAND-IN Init adopt 1/2                              applied        gas   3396726 block   19 +  2.8s 2350ad824deb04bb8bf5eaefd5557886d725b0b8a6cf01dc251406718c8b11a3
-[crown-a] crown STAND-IN Init adopt 2/2                              applied        gas   3481335 block   20 +  3.2s 12a01d66c7f4d4bb9f8a728eb6a628a73e783b70e98f237f415f34ffd0b11674
+[crown-a] crown STAND-IN Init Init                                   applied        gas    117636 block   18 +  1.6s fb7fa0f76d131d5d59d748388d891d5695a6838ea3d71de238777d6633f510c9
+[crown-a] crown STAND-IN Init adopt 1/2                              applied        gas   3396726 block   19 +  2.8s 94578d53c52bec8e0bd4b97159806ccb25211c9d2e358b090f38bbf4c66a5915
+[crown-a] crown STAND-IN Init adopt 2/2                              applied        gas   3481335 block   20 +  3.3s a9e47db8079cdc61ec813fcb2ed155e99d49d0ed4da36516562b634601f9fc4c
 [crown-a] the channel accredits 1 key(s)
-[crown-a] T0 = block 20 0x164ca41ef9480b685d828583e29a6c4be23298c67739fe7dd88f2f747b73f0c0; identity written to <repo>/.scratch/v040-roundtrip/work/session-a.json
+[crown-a] T0 = block 20 0x2b5949a9cbaf1204a1070c50c9efc0d619449adee0feff550942e202597d98c9; identity written to <repo>/.scratch/v040-roundtrip/work/session-a.json

@@ -34,26 +34,34 @@ import tempfile
 import zipfile
 
 class ProcPath:
-    """A process's path, however spelt: each /proc/... token (a full stop or colon right after it, as in a sentence or
-    a traceback, is not part of it) is normalized lexically (`.`, `..`, repeated slashes) and names /proc/<number>, at
-    once or after a process's root link (/proc/self/root, /proc/thread-self/root, /proc/<n>/root) is read as /, to a
-    fixed point. Matches as a compiled pattern does (search, finditer), on the original bytes."""
-    token = re.compile(rb"(?<![\w.-])/proc/[^\s\"'`<>,;)\]}]*")
-    root = re.compile(r"^/proc/(?:self|thread-self|\d+)/root(?=/|$)")
-    pid = re.compile(r"^/proc/\d+(?:/|$)")
+    """A process's path, however spelt: each absolute path token (a full stop or colon right after it, as in a sentence
+    or a traceback, is not part of it), read component by component from / (empty and `.` skipped, `..` one up, a
+    process's root link /proc/self/root or /proc/thread-self/root back to /), that at any point is /proc/<number>: it
+    spells or reaches a process id of the machine (/proc/123/../cpuinfo spells one too). Matches as a compiled pattern
+    does (search, finditer), on the original bytes."""
+    token = re.compile(rb"(?<![\w.-])/[^\s\"'`<>,;)\]}]*")
 
-    def names_a_process(self, path):
-        p = posixpath.normpath(path)
-        while True:
-            if self.pid.match(p):
+    @staticmethod
+    def names_a_process(path):
+        stack = []
+        for part in path.split("/"):
+            if part in ("", "."):
+                continue
+            if part == "..":
+                if stack:
+                    stack.pop()
+                continue
+            stack.append(part)
+            if len(stack) == 2 and stack[0] == "proc" and stack[1].isdigit():
                 return True
-            q = posixpath.normpath(self.root.sub("", p) or "/")
-            if q == p:
-                return False
-            p = q
+            if len(stack) == 3 and stack[0] == "proc" and stack[1] in ("self", "thread-self") and stack[2] == "root":
+                stack = []
+        return False
 
     def finditer(self, data):
         for m in self.token.finditer(data):
+            if b"proc" not in m.group(0):
+                continue
             t = m.group(0).decode("utf-8", "replace")
             if len(t) > 1 and t[-1] in ".:" and t[-2].isalnum():
                 t = t[:-1]
@@ -69,7 +77,7 @@ GENERIC = [  # (what, pattern, text only)
     ("a home directory", re.compile(rb"(?<![\w.-])(?:/home|/Users)/[^/\s\"'`:;,)]+|(?<![\w.-])/root(?![\w.-])"), False),
     ("an agent folder", re.compile(rb"spike/tmp/|ferrata-wt-|\.claude/"), False),
     # /proc/<pid> and /proc/<pid>/... (a browser's TMPDIR through /proc/PID/fd/N, say), however spelt (ProcPath);
-    # /proc/cpuinfo, /proc/self/, /proc/12ab and /proc/123/../cpuinfo name no process (reviews rounds 1 to 7).
+    # /proc/cpuinfo, /proc/self/ and /proc/12ab name no process (reviews rounds 1 to 7, and the eighth).
     ("a process's path", ProcPath(), False),
 ]
 

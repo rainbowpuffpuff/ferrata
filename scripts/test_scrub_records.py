@@ -236,14 +236,16 @@ def case_paths_let_through(tmp):
                  '{"p": "/proc/self/root/proc/3934125/fd/5"}\n', '{"p": "/proc/thread-self/root/proc//3934125"}\n',
                  "at /proc/self/root/proc/3934125.\n", "at /proc/self/root/proc/3934125: no such file\n",
                  "at /proc/self/../../proc/3934125.\n", "/proc/123/root\n",
-                 "/proc/self/root" * 17 + "/proc/3934125\n"):
+                 "/proc/self/root" * 17 + "/proc/3934125\n", "/proc/self/root/../proc/1/status\n",
+                 "/proc/thread-self/root/../../proc/3934125\n", "/proc/123/../cpuinfo\n", "/proc/123/..\n",
+                 "/tmp/../proc/3934125/fd/5\n"):
         write(f"{run}/page/record.json", bare)
         refused(run, f"a bare process path ({bare.strip()!r})", "page/record.json:1: a process's path")
     write(f"{run}/page/record.json",
           '{"path": "/proc/<pid>/fd/<n>", "cpu": "/proc/cpuinfo", "self": "/proc/self/fd/3", "odd": "/proc/12ab", '
-          '"up": "/proc/123/../cpuinfo", "top": "/proc/123/..", "end": "see /proc/cpuinfo."}\n')
+          '"root": "/proc/self/root/etc/hosts", "end": "see /proc/cpuinfo.", "other": "/usr/lib/1/2"}\n')
     r = tool("--check-only", run)
-    check("F: /proc/cpuinfo, /proc/self/, /proc/12ab, /proc/123/../cpuinfo and a written-out /proc/<pid>/ pass",
+    check("F: /proc/cpuinfo, /proc/self/, /proc/12ab, /proc/self/root/etc and a written-out /proc/<pid>/ pass",
           r.returncode == 0, r.stdout + r.stderr)
 
 

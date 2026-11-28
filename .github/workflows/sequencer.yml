@@ -15,7 +15,7 @@ name: sequencer
 #                        a node with four sequencers and their committee's parameter vote (checkpoint/attestor/zone-v040.sh).
 #   sequencer-roundtrip-v040  sequencer-roundtrip's round trip with the v0.4.0 `ferrata` tool on LEZ v0.4.0's own
 #                        standalone sequencer (cli/v040/ci-roundtrip.sh); shown, not gating, until a run of it passes.
-# The two v0.4.0 jobs run beside rc3's with `continue-on-error` while the port is in progress: their result is shown, and
+# The three v0.4.0 jobs run beside rc3's with `continue-on-error` while the port is in progress: their result is shown, and
 # a failure does not fail the workflow (rc3 is what the test network runs). Nothing claims v0.4.0 works until a run of
 # them passes; remove `continue-on-error` then.
 # Each job's data is fetched when it runs, so a run is never a replay that ages out of the attestation program's

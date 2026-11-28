@@ -4,11 +4,12 @@
 # guest it serves is checkpoint_b_lez040), so the hook runs unchanged.
 #   ci_zone genesis --identity FILE                          ci_zone_040 genesis --identity FILE
 #   ci_zone checkpoint --identity FILE --txs FILE --out-dir DIR
-#       ci_zone_040 checkpoint --identity FILE --blocks EXPORT/blocks.borsh --out-dir DIR --relink yes
-# ci_zone_040 reads the sequencer's own blocks from its genesis, not the hook's transaction list: they are exported
-# here first (crown-driver export, with the hook's own arguments, from the environment the hook runs in: CI_RT_TOOLS,
-# CI_RT_WORK, ZONE_RPC, ZONE_LOG), into CI_RT_WORK/export-040 (work, not the record). --relink yes: a chain read back
-# through LEZ v0.4.0's getBlock does not carry its own hashes in every block (checkpoint/results/lez-0-4-0/ci-zone/).
+#       ci_zone_040 checkpoint --identity FILE --blocks CI_RT_WORK/crown/blocks.borsh --out-dir DIR
+# ci_zone_040 reads the sequencer's own blocks from its genesis, not the hook's transaction list: the unabridged log
+# crown-driver keeps in its run directory (the hook's --run-dir, CI_RT_WORK/crown), brought to the zone's tip first by
+# a crown-driver export with the hook's own arguments (from the environment the hook runs in: CI_RT_TOOLS,
+# CI_RT_WORK, ZONE_RPC, ZONE_LOG; its elided copy, without the programs' bytecode, goes to CI_RT_WORK/export-040 and
+# is not used). Every block of that log carries its own hash: no relinking.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 [ -x "$here/ci_zone_040" ] || { echo "ci-zone-040: no ci_zone_040 beside this file" >&2; exit 2; }
@@ -31,9 +32,9 @@ case "${1:-}" in
     "$B/crown-driver" export --chain stand-in --program-bin "$B/ferrata_lez.bin" --bridge-bin "$B/ferrata_bridge.bin" \
       --rpc "${ZONE_RPC:?}" --run-dir "$W/crown" --wait-final no --sequencer-log "${ZONE_LOG:?}/sequencer.log" \
       --out "$exp" > "$W/export-040.log" 2>&1 || { tail -n 5 "$W/export-040.log" >&2; exit 1; }
-    [ -s "$exp/blocks.borsh" ] || { echo "ci-zone-040: crown-driver export wrote no blocks.borsh" >&2; exit 1; }
-    exec "$here/ci_zone_040" checkpoint --identity "$identity" --blocks "$exp/blocks.borsh" --out-dir "$out" \
-      --relink yes ${rest[@]+"${rest[@]}"}
+    [ -s "$W/crown/blocks.borsh" ] || { echo "ci-zone-040: no crown-driver block log in $W/crown" >&2; exit 1; }
+    exec "$here/ci_zone_040" checkpoint --identity "$identity" --blocks "$W/crown/blocks.borsh" --out-dir "$out" \
+      ${rest[@]+"${rest[@]}"}
     ;;
   *) exec "$here/ci_zone_040" "$@" ;;
 esac

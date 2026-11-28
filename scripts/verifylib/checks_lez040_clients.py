@@ -360,7 +360,8 @@ FULL_STEPS = ROUNDTRIP_STEPS + ("checkpoint journal", "checkpoint accepted", "re
        title="The ferrata tool's whole bridge path on LEZ v0.4.0's own sequencer, deposit through release",
        what=f"{ROUNDTRIP_2}: CI's round trip on v0.4.0, its 14 steps from the fork to the release replay ok in order; the "
             "holding 0.001 ETH after the claim and 0 after the burn; a rule (B) checkpoint over the sequencer's own "
-            "blocks with one burn, by the guest checkpoint_b_lez040 (its journal equal to the native one), accepted by "
+            "blocks (each with its own hash, none relinked) with one burn, by the guest checkpoint_b_lez040 (its "
+            "journal equal to the native one), accepted by "
             "the vault (its final state the checkpoint's new state, the burn root accepted); the ferrata tool's release "
             "paying out the burnt amount less the relay fee and credited fees, and the same release refused "
             "(NullifierAlreadyUsed); the programs and guests those of docs/image-ids.md's v0.4.0 rows; ci_zone the "
@@ -401,6 +402,10 @@ def run_roundtrip_release(ctx):
     cp = _json(ctx, f"{R}/checkpoint/cp-ci-b.json")
     if str(cp.get("burnCount")) != "1" or str(cp.get("burnRoot", "")).lower() != str(c.get("burnRoot", "-")).lower():
         problems.append(f"{R}/checkpoint/cp-ci-b.json: not one burn under facts.json's burn root")
+    # The sequencer's own chain: every block with its own hash, none relinked (a relinked chain is a rewritten one).
+    if cp.get("staleHashes", 0) != 0 or cp.get("relinkedBlocks", 0) != 0:
+        problems.append(f"{R}/checkpoint/cp-ci-b.json: the checkpoint's chain was relinked ({cp.get('staleHashes')} stale "
+                        f"hashes, {cp.get('relinkedBlocks')} relinked blocks): not the sequencer's own")
     exec_line = [l for l in _text(ctx, f"{R}/checkpoint/exec.txt").splitlines() if l.startswith("{")]
     image_ids = _text(ctx, IMAGE_IDS)
     lez040_id = re.search(r"`checkpoint_b_lez040` \| `(0x[0-9a-f]{64})`", image_ids)
