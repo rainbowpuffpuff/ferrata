@@ -423,10 +423,13 @@ class Lez040ClientsVerifyTamperTests(unittest.TestCase):
         # Review round 10 (Low): a bridge_seed of true, 0x, null or "" was remembered, and every later line with that
         # value was dropped. Those lines are kept now; the field itself is still the placeholder.
         lines = [{"bridge_seed": True}, {"bridge_seed": "0x"}, {"bridge_seed": None}, {"bridge_seed": ""},
-                 {"ok": True, "result": {"active": True}}, {"hex": "0x", "v": None, "s": ""}]
+                 {"bridge_seed": 0}, {"bridge_seed": 32}, {"bridge_seed": "<redacted>"}, {"bridge_seed": "00"},
+                 {"ok": True, "result": {"active": True}}, {"hex": "0x", "v": None, "s": ""},
+                 {"lez_head": 0, "len": 32, "password": "<redacted>", "pad": "00"}]
         out = self._scrub("".join(json.dumps(x) + "\n" for x in lines).encode()).decode().splitlines()
-        self.assertEqual(out[:4], ['{"bridge_seed":"(not recorded)"}'] * 4, out)
-        self.assertEqual(out[4:], ['{"ok":true,"result":{"active":true}}', '{"hex":"0x","v":null,"s":""}'], out)
+        self.assertEqual(out[:8], ['{"bridge_seed":"(not recorded)"}'] * 8, out)
+        self.assertEqual(out[8:], ['{"ok":true,"result":{"active":true}}', '{"hex":"0x","v":null,"s":""}',
+                                   '{"lez_head":0,"len":32,"password":"<redacted>","pad":"00"}'], out)
 
     def test_62_the_v040_release_writes_its_journal_beside_the_input_as_rc3_does(self):
         # The owner's live v0.4.0 round trip (deploy/testnet/V040-LIVE-ROUNDTRIP.md, step 2.8): ferrata-bridge-release
@@ -687,6 +690,17 @@ class Lez040ClientsVerifyTamperTests(unittest.TestCase):
                 self._altered(RELEASE, edit, says)
         self._altered(ROUNDTRIP, lambda root: _replace(root / "e2e/runs/v040-roundtrip-1/run/user/01-keys.txt",
                                                          "0x2837b820ce651723", "0x2837b820ce651724"), "kAuth's fingerprint")
+
+    def test_105_the_monitors_instance_and_the_key_sets_size(self):
+        # Review round 11, Low: the monitor's instance id and the journal's n and t were held only to themselves.
+        for edit, says in ((lambda root: _edit_json(root / RT2 / "run/clients/monitor-state.json",
+                                                    lambda d: d.update(id="0x" + "66" * 32)), "session"),
+                           (lambda root: _edit_json(root / RT2 / "run/checkpoint/cp-ci-b.json",
+                                                    lambda d: d.update(attestors=2)), "words 15-16")):
+            with self.subTest(says=says):
+                self._altered(RELEASE, edit, says)
+        self._altered(ROUNDTRIP, lambda root: _edit_json(root / "e2e/runs/v040-roundtrip-1/run/clients/monitor-state.json",
+                                                          lambda d: d.update(id="0x" + "66" * 32)), "session")
 
     def test_103_a_long_digit_run_in_a_record_is_not_a_failure(self):
         # Review round 11: int() on more than 4300 digits raised and failed a clean record.
