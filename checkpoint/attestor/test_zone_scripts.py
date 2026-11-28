@@ -149,7 +149,8 @@ class Scripts(unittest.TestCase):
             self.assertIn("check_layouts", body, stage)
 
         def fake(name, out, rc=0):
-            path = os.path.join(self.d, name)
+            os.makedirs(os.path.join(self.d, "a dir"), exist_ok=True)   # a path with a space is one path
+            path = os.path.join(self.d, "a dir", name)
             with open(path, "w") as f:
                 f.write(f"#!/bin/sh\necho {out}\nexit {rc}\n")
             os.chmod(path, 0o755)

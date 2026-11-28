@@ -154,10 +154,11 @@ stage_build() {
 }
 
 check_layouts() { # the checkpoint crates' binaries read this zone's LEZ blocks (an attestor of the other layout signs nothing)
-  local b got
-  for b in "$ATT layout" "$RC --layout" "$REF --layout"; do
-    got="$($b 2>/dev/null)" || got="none"
-    [ "$got" = "$LAYOUT" ] || { echo "zone-bridge: ${b%% *} reads LEZ layout '$got', not $LAYOUT, LEZ $TAG's (stage build)"; exit 2; }
+  local got pair bin flag
+  for pair in "$ATT"$'\t'layout "$RC"$'\t'--layout "$REF"$'\t'--layout; do
+    bin="${pair%$'\t'*}"; flag="${pair##*$'\t'}"
+    got="$("$bin" "$flag" 2>/dev/null)" || got="none"
+    [ "$got" = "$LAYOUT" ] || { echo "zone-bridge: $bin reads LEZ layout '$got', not $LAYOUT, LEZ $TAG's (stage build)"; exit 2; }
   done
 }
 
