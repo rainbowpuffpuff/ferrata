@@ -21,11 +21,11 @@ export NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost
 C="$R/clients"; mkdir -p "$C"; S="$C/summary.tsv"; : > "$S"
 CHAIN_PID=""; MODULE_PID=""
 # seqnet-chain logs every reply, module.session's bridge seed among them: kept out of the record, whatever its form.
-# Fail closed: every bridge_seed value at any depth of a JSON line becomes the placeholder (an iterative walk, so no
-# depth makes it fail); a line that is not JSON, or cannot be read or written as JSON, and names bridge_seed is
-# replaced whole; if Python fails, sed replaces every line that names bridge_seed; if that fails too, cleanup removes
-# the file. scripts/test_verify_lez040_clients.py runs this function on every form (reviews round 2 M5, round 3).
-SEED_LINE='{"note":"a line holding a bridge seed, not recorded"}'
+# Fail closed: each line is read as JSON (any spelling of the key, escaped or not, is decoded) and every bridge_seed value
+# at any depth becomes the placeholder (an iterative walk: no depth makes it fail); a line that cannot be read, scrubbed
+# and written as JSON is replaced whole, whatever it holds; if Python fails, the log is removed.
+# scripts/test_verify_lez040_clients.py runs this function on every form (reviews rounds 2 to 5).
+SEED_LINE='{"note":"a line the seed scrub could not read as JSON, not recorded"}'
 scrub_bridge_seeds() {
   python3 -I -c '
 import json, os, sys
@@ -47,13 +47,13 @@ out = []
 for line in open(path, encoding="utf-8", errors="surrogateescape").read().splitlines():
     try:
         out.append(json.dumps(scrub(json.loads(line)), separators=(",", ":"), ensure_ascii=False))
-    except Exception:  # not JSON, or too deep to read or write as JSON: a line naming a seed is not kept
-        out.append(placeholder if "bridge_seed" in line else line)
+    except Exception:  # not JSON, or too deep to read or write as JSON: not kept
+        out.append(placeholder if line.strip() else line)
 tmp = path + ".scrub"
 with open(tmp, "w", encoding="utf-8", errors="surrogateescape") as f:
     f.write("".join(l + "\n" for l in out))
 os.replace(tmp, path)
-' "$1" "$SEED_LINE" || sed -i "/bridge_seed/c\\$SEED_LINE" "$1"
+' "$1" "$SEED_LINE" || rm -f "$1" "$1.scrub"
 }
 cleanup() {
   for p in $MODULE_PID $CHAIN_PID; do kill "$p" 2>/dev/null; done

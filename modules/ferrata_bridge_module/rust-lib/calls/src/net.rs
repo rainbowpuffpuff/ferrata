@@ -1428,7 +1428,12 @@ pub(crate) mod tests {
         let id = |b: Vec<u8>| -> [u8; 32] { b.try_into().unwrap() };
         let count = |b: Vec<u8>| u32::from_le_bytes(b.try_into().unwrap()) as usize;
         let n = count(take(4));
-        let actors = (0..n).map(|_| (id(take(32)), id(take(32)), take(1)[0])).collect();
+        // execution_state.rs `Authority`: None (0) or Signer (1), no other.
+        let authority = |b: Vec<u8>| match b[0] {
+            a @ (0 | 1) => a,
+            a => panic!("authority {a}: not an Authority variant"),
+        };
+        let actors = (0..n).map(|_| (id(take(32)), id(take(32)), authority(take(1)))).collect();
         let n = count(take(4));
         let authorized = (0..n).map(|_| id(take(32))).collect();
         assert_eq!(count(take(4)), 0, "no promotions");
@@ -1451,7 +1456,12 @@ pub(crate) mod tests {
         let n = count(take(4));
         let evidence = (0..n)
             .map(|_| match take(1)[0] {
-                0 => take(33),
+                // A key state: signing_key.rs `KeyType` Schnorr (0) is the only one, then its commitment.
+                0 => {
+                    let key = take(33);
+                    assert_eq!(key[0], 0, "evidence key type {}: not a KeyType variant", key[0]);
+                    key
+                }
                 1 => take(64),
                 t => panic!("evidence tag {t}"),
             })
@@ -1467,6 +1477,28 @@ pub(crate) mod tests {
     }
 
     /// The tests' v0.4.0 decoder refuses what LEZ refuses (review round 4): a third evidence variant, a repeated actor.
+    #[cfg(feature = "lez-040")]
+    #[test]
+    #[should_panic(expected = "authority 2")]
+    fn decode040_refuses_an_unknown_authority() {
+        let mut bytes = a_message040(1, false);
+        bytes[4 + 64] = 2; // the first actor's authority byte
+        decode_message040(&bytes);
+    }
+
+    #[cfg(feature = "lez-040")]
+    #[test]
+    #[should_panic(expected = "evidence key type 2")]
+    fn decode040_refuses_an_unknown_key_type() {
+        use crate::lezkey040::{encode_message, Authority, Evidence040, Message040};
+        let a = lezkey::Actor { account: [1; 32], program: [9; 32] };
+        let mut key = [5u8; 33];
+        key[0] = 2;
+        let m = Message040 { actors: vec![(a, Authority::Signer)], to: a, data: vec![], nonces: vec![([1; 32], 0)], fee: None,
+                             evidence: vec![Evidence040::Key(key)] };
+        decode_message040(&encode_message(&m).unwrap());
+    }
+
     #[cfg(feature = "lez-040")]
     fn a_message040(evidence_tag: u8, repeat_actor: bool) -> Vec<u8> {
         use crate::lezkey040::{encode_message, Authority, Evidence040, Message040};

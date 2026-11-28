@@ -269,8 +269,9 @@ class Lez040ClientsVerifyTamperTests(unittest.TestCase):
                                                               '"bridge_seed":"(not recorded)"', '"bridge_seed":[171,205,239,171]'),
                              "bridge seed", "171, 205")
 
-    def _scrub(self, data: bytes, path_prefix: str = "") -> bytes:
-        """cli/v040/roundtrip-clients.sh's scrub_bridge_seeds (with its placeholder line) run on `data`."""
+    def _scrub(self, data: bytes, path_prefix: str = ""):
+        """cli/v040/roundtrip-clients.sh's scrub_bridge_seeds (with its placeholder line) run on `data`: the log's bytes
+        after it, or None when it removed the log."""
         script = (ROOT / "cli/v040/roundtrip-clients.sh").read_text(encoding="utf-8")
         function = re.search(r"^SEED_LINE=.*?^scrub_bridge_seeds\(\) \{\n.*?^\}\n", script, re.M | re.S).group(0)
         with tempfile.TemporaryDirectory(prefix="scrub-", dir=SCRATCH) as temporary:
@@ -278,12 +279,14 @@ class Lez040ClientsVerifyTamperTests(unittest.TestCase):
             path.write_bytes(data)
             subprocess.run(["bash", "-c", path_prefix + function + 'scrub_bridge_seeds "$1"', "_", str(path)], check=True,
                            stderr=subprocess.DEVNULL)
-            return path.read_bytes()
+            return path.read_bytes() if path.exists() else None
+
+    PLACEHOLDER = "a line the seed scrub could not read as JSON, not recorded"
 
     def test_52_the_recorders_scrub_leaves_no_seed_in_any_form(self):
-        # Every bridge_seed value at any depth of a JSON line, however deep, becomes the placeholder; a line that is not
-        # JSON and names bridge_seed is replaced whole (reviews round 3 and 4: a deep line failed open, and a regex
-        # replaced only a prefix of an escaped or nested value).
+        # Every bridge_seed value at any depth of a JSON line, however deep and however the key is spelt (escaped),
+        # becomes the placeholder; a line that is not JSON is replaced whole, whatever it holds (reviews rounds 3 to 5:
+        # a deep line failed open, a regex replaced only a prefix, an escaped key passed a literal check).
         secret = "ab" * 32
         deep = {"bridge_seed": "0x" + secret}
         for _ in range(5000):
@@ -291,34 +294,33 @@ class Lez040ClientsVerifyTamperTests(unittest.TestCase):
         lines = [json.dumps({"reply": {"bridge_seed": "0x" + secret}}), json.dumps({"reply": {"bridge_seed": secret}}),
                  json.dumps({"reply": {"bridge_seed": [171, 205, 239]}}), json.dumps({"a": [{"b": {"bridge_seed": secret}}]}),
                  json.dumps({"reply": {"bridge_seed": [[171], [205]]}}), json.dumps(deep),
+                 '{"reply": {"bridge\\u005fseed": "0x' + secret + '"}}',
                  'not json: "bridge_seed" : "0x' + secret + '", more', 'not json: "bridge_seed" : [[171,205],[239,171]], more',
                  'not json: "bridge_seed" : ["abc]TOPSECRET"], more', 'not json: "bridge_seed" : "abc\\"TOPSECRET", more',
+                 'not json: "bridge\\u005fseed" : "abc\\"TOPSECRET", more',
                  '{"kept": "a line without a seed"}']
         out = self._scrub(("\n".join(lines) + "\n").encode()).decode()
         for leak in (secret, "171", "TOPSECRET"):
             self.assertNotIn(leak, out)
-        self.assertEqual(out.count('"bridge_seed":"(not recorded)"'), 6, out[:400])
-        self.assertEqual(out.count("a line holding a bridge seed, not recorded"), 4)
+        self.assertEqual(out.count('"bridge_seed":"(not recorded)"'), 7, out[:400])
+        self.assertEqual(out.count(self.PLACEHOLDER), 5)
         self.assertIn('{"kept":"a line without a seed"}', out)
 
     def test_53_the_recorders_scrub_on_a_line_that_is_not_utf8(self):
         secret = "cd" * 32
         data = ('{"r":{"bridge_seed":"0x' + secret + '"}}\n').encode() + b'\xff\xfe {"bridge_seed" : [205, 239]}\n'
         out = self._scrub(data)
-        self.assertNotIn(secret.encode(), out)
-        self.assertNotIn(b"205", out)
-        self.assertEqual(out, b'{"r":{"bridge_seed":"(not recorded)"}}\n{"note":"a line holding a bridge seed, not recorded"}\n')
+        self.assertEqual(out, ('{"r":{"bridge_seed":"(not recorded)"}}\n{"note":"' + self.PLACEHOLDER + '"}\n').encode())
 
-    def test_54_the_recorders_scrub_when_python_fails(self):
-        # Without a working python3 the sed rule replaces every line that names bridge_seed.
+    def test_54_the_recorders_scrub_removes_the_log_when_python_fails(self):
+        # Without a working python3 nothing can say which lines are safe: the log is removed.
         stub = SCRATCH / "no-python"
         stub.mkdir(parents=True, exist_ok=True)
         (stub / "python3").write_text("#!/bin/sh\nexit 1\n")
         (stub / "python3").chmod(0o755)
         secret = "ef" * 32
-        out = self._scrub(('{"r":{"bridge_seed":"0x' + secret + '"}}\n{"x":1}\n').encode(), f'PATH="{stub}:$PATH"\n')
-        self.assertNotIn(secret.encode(), out)
-        self.assertEqual(out, b'{"note":"a line holding a bridge seed, not recorded"}\n{"x":1}\n')
+        data = ('{"bridge\\u005fseed":"0x' + secret + '"}\n{"x":1}\n').encode()
+        self.assertIsNone(self._scrub(data, f'PATH="{stub}:$PATH"\n'), "the log is still there")
 
     def _cell(self, run, match, edit):
         def change(data):

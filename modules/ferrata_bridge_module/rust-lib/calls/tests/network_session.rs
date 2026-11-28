@@ -386,7 +386,14 @@ fn declared040(wire: &str) -> (Vec<([u8; 32], [u8; 32], u8)>, Vec<[u8; 32]>, Vec
     let id = |b: Vec<u8>| -> [u8; 32] { b.try_into().unwrap() };
     let count = |b: Vec<u8>| u32::from_le_bytes(b.try_into().unwrap()) as usize;
     let n = count(take(4));
-    let actors = (0..n).map(|_| (id(take(32)), id(take(32)), take(1)[0])).collect();
+    // execution_state.rs `Authority`: None (0) or Signer (1), no other.
+    let actors = (0..n)
+        .map(|_| {
+            let (account, program, authority) = (id(take(32)), id(take(32)), take(1)[0]);
+            assert!(authority <= 1, "authority {authority}: not an Authority variant");
+            (account, program, authority)
+        })
+        .collect();
     let n = count(take(4));
     let authorized = (0..n).map(|_| id(take(32))).collect();
     assert_eq!((count(take(4)), count(take(4))), (0, 0), "no promotions, no private signers");
@@ -401,12 +408,11 @@ fn declared040(wire: &str) -> (Vec<([u8; 32], [u8; 32], u8)>, Vec<[u8; 32]>, Vec
     let n = count(take(4));
     for _ in 0..n {
         // transaction_message.rs `PublicAccountEvidence`: Key (a 33-byte key state) or Pda (program and seed), no other.
-        let len = match take(1)[0] {
-            0 => 33,
-            1 => 64,
+        match take(1)[0] {
+            0 => assert_eq!(take(33)[0], 0, "evidence key type: Schnorr (0) is signing_key.rs's only KeyType"),
+            1 => drop(take(64)),
             t => panic!("evidence tag {t}: not a PublicAccountEvidence variant"),
-        };
-        take(len);
+        }
     }
     assert_eq!(at, m.len(), "bytes after the message's last field");
     // LEZ's maps refuse any repeat (DuplicateActor, Nonces) and are written in key order: strictly increasing keys,
