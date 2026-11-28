@@ -16,9 +16,11 @@
 # home with LEZ's guest Rust (default ../risc0-home-lez, as scripts/reproduce-image-ids.sh). The worktree is removed
 # afterwards. Exit 1 on any difference. Two guests take about two minutes on four cores.
 # A record whose build.json says "workspace": "checkpoint" builds checkpoint/'s methods crates instead (cargo build
-# --release, as docs/image-ids.md builds the checkpoint guests), with RISC0_HOME_CHECKPOINT, the RISC Zero home with
-# the checkpoint guests' Rust 1.88.0 (default ~/.risc0); it reads no LEZ source (the guests parse v0.4.0's blocks with
-# checkpoint-core's own code), so neither the selector nor ../upstream/lez-v0.4.0 is used for it.
+# --release, as docs/image-ids.md builds the checkpoint guests), with RISC0_HOME_CHECKPOINT, a RISC Zero home whose
+# settings.toml defaults to the checkpoint guests' Rust 1.88.0 (default ../risc0-home-cp if it exists, else ~/.risc0;
+# any other default is refused: risc0-build takes the home's default toolchain, and a home that defaults to LEZ's 1.91.1
+# builds other binaries); it reads no LEZ source (the guests parse v0.4.0's blocks with checkpoint-core's own code), so
+# neither the selector nor ../upstream/lez-v0.4.0 is used for it.
 # scripts/verify.py lez040-image-ids-rebuild runs it (toolchain tier); lez040-image-ids (offline) holds the records to
 # this tree's source.
 set -euo pipefail
@@ -26,7 +28,8 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SRC="$(cd "$HERE/.." && pwd)"
 BESIDE="$(cd "$SRC/.." && pwd)"
 R0LEZ="${RISC0_HOME_LEZ:-$BESIDE/risc0-home-lez}"
-R0CP="${RISC0_HOME_CHECKPOINT:-$HOME/.risc0}"
+if [ -n "${RISC0_HOME_CHECKPOINT:-}" ]; then R0CP="$RISC0_HOME_CHECKPOINT"
+elif [ -d "$BESIDE/risc0-home-cp" ]; then R0CP="$BESIDE/risc0-home-cp"; else R0CP="$HOME/.risc0"; fi
 LEZ_COMMIT=a255b42c0fc80d1cb219454a3a1f5ec3b5d92115
 need_lez() {
   [ -d "$R0LEZ" ] || { echo "verify-lez040-ids: no RISC Zero home for LEZ's guests at $R0LEZ (set RISC0_HOME_LEZ)" >&2; exit 1; }
@@ -34,6 +37,8 @@ need_lez() {
 }
 need_checkpoint() {
   [ -d "$R0CP/toolchains" ] || { echo "verify-lez040-ids: no RISC Zero home for the checkpoint guests at $R0CP (set RISC0_HOME_CHECKPOINT)" >&2; exit 1; }
+  local rust; rust="$(sed -n 's/^rust *= *"\(.*\)"/\1/p' "$R0CP/settings.toml" 2>/dev/null | head -n 1)"
+  [ "$rust" = 1.88.0 ] || { echo "verify-lez040-ids: the RISC Zero home $R0CP defaults to guest Rust ${rust:-(none)}, not the checkpoint guests' 1.88.0 (set RISC0_HOME_CHECKPOINT to a home whose settings.toml says rust = \"1.88.0\")" >&2; exit 1; }
 }
 
 wt=""
@@ -84,7 +89,7 @@ if [ "${1:-}" = --record ]; then
   mkdir -p "$out"
   python3 -I "$wt/scripts/reproduce/guest_ids.py" "$wt" "$out/ids.tsv" > /dev/null
   FERRATA_LEZ040_IDS_WORKSPACE="$ws" python3 -I "$HERE/reproduce/lez040_build_json.py" "$out/build.json" "$commit" "$LEZ_COMMIT" "$started" \
-    "$(cd "$wt/$ws" && cargo --version)" "$(ls "$home/toolchains" | tr '\n' ' ')" \
+    "$(cd "$wt/$ws" && cargo --version)" "$(ls "$home/toolchains" | tr '\n' ' ')$( [ "$ws" = lez ] || echo "(default: $(grep -E '^(rust|cpp) ' "$home/settings.toml" | tr -d '"' | tr '\n' ' '))")" \
     "$(r0vm --version 2>/dev/null | head -n 1 || echo 'not installed')" "$@"
   cat "$out/ids.tsv"
   done_with
