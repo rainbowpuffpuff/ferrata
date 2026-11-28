@@ -1,0 +1,3 @@
+[sequencer-attest 16:13:12] == run: LEZ v0.4.0's sequencer (standalone: its mock Bedrock, no Logos Blockchain node), blocks every 3 s; phases: info deploy fresh-follow fresh-scenarios fresh-consume fresh-private export (each at most 8400 s)
+[sequencer-attest 16:13:12] run: LEZ sequencer (standalone) + the driver's phases (output to e2e/runs/ci-sequencer-attest-v040/sequencer-attest.log)
+[sequencer-attest 16:56:05] run done at 42 min
