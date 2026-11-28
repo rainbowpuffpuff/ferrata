@@ -17,7 +17,7 @@ type HmacSha256 = Hmac<Sha256>;
 
 pub(crate) type Id = [u8; 32];
 
-fn hmac512(key: &[u8], msg: &[u8]) -> Zeroizing<[u8; 64]> {
+pub(crate) fn hmac512(key: &[u8], msg: &[u8]) -> Zeroizing<[u8; 64]> {
     let mut m = HmacSha512::new_from_slice(key).expect("HMAC takes any key length");
     m.update(msg);
     let mut out = Zeroizing::new([0u8; 64]);
@@ -40,7 +40,7 @@ pub(crate) fn sha256(parts: &[&[u8]]) -> [u8; 32] {
 }
 
 /// A label padded with zeros to 32 bytes (LEZ's domain prefixes).
-fn pad32(s: &str) -> [u8; 32] {
+pub(crate) fn pad32(s: &str) -> [u8; 32] {
     let mut b = [0u8; 32];
     b[..s.len()].copy_from_slice(s.as_bytes());
     b

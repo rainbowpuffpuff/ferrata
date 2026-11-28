@@ -1,0 +1,9 @@
+    Finished `test` profile [optimized + debuginfo] target(s) in 19.46s
+note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`
+     Running tests/lez_version.rs (<scratch>/target-v040/debug/deps/lez_version-be22a12b3650c1d8)
+running 4 tests
+test an_unknown_answer_stops_without_a_verdict ... ok
+test the_relayer_reads_the_network_before_ethereum ... ok
+test a_deposit_checks_the_network_first ... ok
+test the_network_and_the_build_must_match ... ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
