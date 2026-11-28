@@ -1457,7 +1457,58 @@ pub(crate) mod tests {
             })
             .collect();
         assert_eq!(at, m.len(), "bytes after the message's last field");
+        // LEZ's maps refuse any repeat and are written in key order; the authorized accounts are the nonce map's keys.
+        let (actors, nonces): (Vec<([u8; 32], [u8; 32], u8)>, Vec<([u8; 32], u128)>) = (actors, nonces);
+        assert!(actors.windows(2).all(|w| (w[0].0, w[0].1) < (w[1].0, w[1].1)), "actors repeated or out of order");
+        assert!(nonces.windows(2).all(|w| w[0].0 < w[1].0), "nonces repeated or out of order");
+        let authorized: Vec<[u8; 32]> = authorized;
+        assert_eq!(authorized, nonces.iter().map(|n| n.0).collect::<Vec<_>>(), "authorized accounts = the nonce keys");
         Message040View { actors, authorized, to, data, nonces, fee, evidence }
+    }
+
+    /// The tests' v0.4.0 decoder refuses what LEZ refuses (review round 4): a third evidence variant, a repeated actor.
+    #[cfg(feature = "lez-040")]
+    fn a_message040(evidence_tag: u8, repeat_actor: bool) -> Vec<u8> {
+        use crate::lezkey040::{encode_message, Authority, Evidence040, Message040};
+        let a = |n: u8| lezkey::Actor { account: [n; 32], program: [9; 32] };
+        let m = Message040 {
+            actors: vec![(a(1), Authority::Signer), (a(2), Authority::None)],
+            to: a(1),
+            data: vec![7],
+            nonces: vec![([1; 32], 0)],
+            fee: Some(Fee { payer: [1; 32], gas_limit: 5, tip: 0, max_fee: 9 }),
+            evidence: vec![Evidence040::Pda { program: [9; 32], seed: [3; 32] }],
+        };
+        let mut bytes = encode_message(&m).unwrap();
+        let tail = bytes.len() - 65; // the evidence: its tag, then program and seed
+        bytes[tail] = evidence_tag;
+        if repeat_actor {
+            // The second actor (account [2; 32]) written again in the first's place: the list keeps its length.
+            let second = bytes[4 + 65..4 + 130].to_vec();
+            bytes[4..4 + 65].copy_from_slice(&second);
+        }
+        bytes
+    }
+
+    #[cfg(feature = "lez-040")]
+    #[test]
+    fn decode040_reads_a_well_formed_message() {
+        let v = decode_message040(&a_message040(1, false));
+        assert_eq!((v.actors.len(), v.evidence.len(), v.nonces), (2, 1, vec![([1; 32], 0)]));
+    }
+
+    #[cfg(feature = "lez-040")]
+    #[test]
+    #[should_panic(expected = "evidence tag 2")]
+    fn decode040_refuses_an_unknown_evidence_tag() {
+        decode_message040(&a_message040(2, false));
+    }
+
+    #[cfg(feature = "lez-040")]
+    #[test]
+    #[should_panic(expected = "actors repeated or out of order")]
+    fn decode040_refuses_a_repeated_actor() {
+        decode_message040(&a_message040(1, true));
     }
 
     /// Account /0 of a seed, in the build's LEZ generation.
