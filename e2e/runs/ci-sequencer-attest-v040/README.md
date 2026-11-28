@@ -1,36 +1,46 @@
-# sequencer-attest on LEZ v0.4.0, rehearsed on a build box: every phase as designed up to the private attestation, whose fee credit the standalone sequencer dropped
+# sequencer-attest on LEZ v0.4.0: sequencer.yml's job sequencer-attest-v040, its commands run on a build box: every phase as designed, the private attestation included
 
-**Run:** `FERRATA_CI_LEZ_TAG=v0.4.0 scripts/ci/sequencer-attest.sh e2e/runs/ci-sequencer-attest-v040` (stages checkpoint,
-build, data, run) on a Modal build box (2 CPUs), 28 November 2026, 07:18–07:37 UTC. The tree was `lez-040-zone` at
-`93c46f76`, which has `lez-040-core` `b24aff0d` merged: the live driver receives a private account's pending credit
-before its private sessions. This was not on GitHub Actions: nothing was pushed from here. The summary below was
-written afterwards by the script's own `summary` stage, run on a copy of this directory. Nothing was sent to any
-network: the sequencer was on 127.0.0.1, and the Sepolia data was read from public endpoints.
+**Run:** 28 November 2026, 10:23–11:26 UTC, on a Modal build box (16 cores), not on GitHub Actions (nothing was pushed).
+The tree was `lez-040r-zone` at `be0ca9ee` (`996510e5`, which has the live driver of `lez-040-core` `ab7d51c4`: a
+private account's pending credit is received before its private transactions, and the wait for its inclusion counts
+from its submission). Nothing was sent to any public network: the sequencer was on 127.0.0.1; the Sepolia data was read
+from public endpoints when the run started.
 
-**What it shows:**
-- The guests were built after `lez/scripts/lez-select.sh v0.4.0`. Their ids, as r0vm 3.1.0 computes them
-  ([`guest-ids.tsv`](guest-ids.tsv)), equal `lez/results/v0.4.0/image-ids.md`'s: `ferrata_lez` `0x95a93abf…`,
-  `scripted` `0x0a37d9ba…`, `ferrata_consumer` `0x41a36bde…`.
-- On LEZ v0.4.0's standalone sequencer (real proofs verified: `RISC0_DEV_MODE` unset), four phases ran as designed:
-  deploy, fresh-follow, fresh-scenarios and fresh-consume. That is 89 transactions: 66 applied, 21 refused with the
-  program's exit codes, and 2 reverted (the out-of-gas detour at a 2,000,000 limit, and a job opened before its signature
-  slot). These are the counts of rc3's recorded run (`../ci-sequencer-2026-11-24/attest/`) without its private
-  attestation.
-- Instance A followed Sepolia from the checkpoint and holds the finalized slot 11676352, with the second provider's root.
+The job's `run:` steps in order, each with its timeout, as `.github/workflows/sequencer.yml` has them, with
+`FERRATA_CI_LEZ_TAG=v0.4.0` ([`ci/steps.txt`](ci/steps.txt), each step's output in `ci/`):
 
-The script's `check` stage, run on a copy with the clock at the run's end (`FERRATA_CI_NOW`), confirms every row it
-names except the private attestation, and counts the one dropped transaction below.
+| Step | Command | Exit | Time |
+|---|---|---|---|
+| Fetch the upstream sources | `scripts/fetch-upstream.sh` | 0 | 4 s |
+| RISC Zero toolchains (rzup) | `scripts/ci/install-risc0.sh` | 0 | 38 s |
+| Sepolia checkpoint (15 min) | `scripts/ci/sequencer-attest.sh e2e/runs/ci-sequencer-attest-v040 checkpoint` | 0 | 1 s |
+| Build (170 min) | `... build` | 0 | 1,637 s |
+| Sepolia finality update and the facts under its block (50 min) | `... data` | 0 | 2 s |
+| Run (150 min) | `... run` | 0 | 2,097 s |
+| Check (5 min) | `... check` | **1**, then 0 | 0 s |
+| Job summary (always) | `... summary` | 0 | 0 s |
 
-**Where it stopped:** `fresh-private`. The live driver first received the private account's pending credit of
-20,000,000,000,000 into its note: `executed, proven and sent in 219.3 s` (a real proof by LEZ's wallet). The sequencer did
-not include it: `dropped … not included within 4 blocks` (transaction `a9fb4bb9…`). So `AttestPrivately` was not sent.
-The same receiving step was included in a zone of four (`../zone-bridge-v040/`, block 66, crown driver), so the difference
-lies with the standalone sequencer or its `local.json` private genesis. The sequencer's log here says nothing about the
-drop. This is reported to the core port (`lez-040-core`), which owns the driver.
+**The check's one miss, and its fix.** Every phase ran to its end, and every transaction's outcome was as designed but
+one count: on v0.4.0 `fresh-private` applies two transactions, not one. A private account's genesis credit is pending
+there, so before `AttestPrivately` the driver receives it into the account's note with a transaction of its own, proven
+for real (block 314, 668.5 s). The check still counted rc3's one (`MISSING: phase fresh-private, applied: 1 designed,
+got 2`, [`ci/check.out`](ci/check.out)). `scripts/ci/sequencer-attest.sh` now counts two on v0.4.0, and requires the
+credit's row by name. The fixed check, run on this record with the clock at the run's end (`FERRATA_CI_NOW` =
+2026-11-28T11:26:03Z, `FERRATA_CI_LEZ_TAG=v0.4.0`), passes: `check: every phase as designed`, 68 applied, 21 refused with
+the program's exit codes, 2 reverted, 0 dropped. `scripts/ci/test-sequencer-records.sh` runs it on this record and on
+copies without the credit's row or with `AttestPrivately` refused (both fail). The summary below was written again
+after that check.
 
-**Earlier rehearsals (replaced by this record):** `a37f3c74` stopped in `fresh-scenarios`. On v0.4.0,
-`wallet::DEFAULT_GAS_LIMIT` is the protocol's cap, so the out-of-gas detour applied. `73c8fa30` passed the four phases and
-stopped in `fresh-private`, whose dry run refused a fee payer with an empty note.
+**The private attestation on v0.4.0** ([`records/run.tsv`](records/run.tsv), phase `fresh-private`): the pending credit
+of 20,000,000,000,000 received into the private account's note (block 314: gas 409,764 + 236,527, fee 5,170,328),
+then the reference consumer's `AttestPrivately` of the Transfer at that account, proven for real by LEZ's wallet (1,070 s
+here) and verified by the sequencer (block 682: gas 420,882 + 237,974, fee 5,270,848; a 237,974-byte transaction with a
+223,047-byte receipt). Round 1's rehearsal stopped before it: the credit's inclusion window had passed while it was
+proven ([`../zone-bridge-v040/`](../zone-bridge-v040/README.md) shows the same step on a zone of four).
+
+**On GitHub's 4-core runner** one such proof took 2,927 s (rc3's run 45333224944). `fresh-private` now proves twice on
+v0.4.0, so its phase cap is 8,400 s there (5,400 s on the release candidates; `FERRATA_LIVE_PHASE_SECONDS`), within the
+run step's 150 minutes. That estimate, not a GitHub run, is what this record says about the runner.
 
 ## The script's summary
 
@@ -42,12 +52,12 @@ Sepolia, read from public endpoints when the run started.
 | | |
 |---|---|
 | checkpoint | Sepolia slot 11673600 (2026-11-27T22:00:00Z, period 1425, Gloas layout), block root `0x065d112a62a2b7d5249762cdbce437c2155425a8dc232c9b9b7c289af1ac5bb1`, the second provider's; Init valid until 2026-12-13T14:51:12Z |
-| freshness | checked at 2026-11-28T07:28:15Z: the finalized block 1071 s old, the bootstrap 34095 s old (bounds 7200 and 115200 s) |
+| freshness | checked at 2026-11-28T10:51:06Z: the finalized block 954 s old, the bootstrap 46266 s old (bounds 7200 and 115200 s) |
 | period updates | 1425 (finalized slot 11673600; advanced False, adopted True) |
-| finality update | finalizes slot 11676352 (2026-11-28T07:10:24Z), root `0xb4de784c95280f3c85f7c05839b1edbf3d4d77320859f32d49e0c0b7f60f36a5` (the second provider's), signature slot 11676417, 474/512 signers |
-| its execution block | 12228553, hash `0xd1c0498bc8570f9e0849c6bacc46b1caba22e3b52ab9cec717f4ea2be847d9f8` |
-| storage fact | `0x1c7d4b196cb0c7b01d743fbc6116a902379c7238` slot `0x000000000000000000000000000000000000000000000000000000000000000b` = `0x0000000000000000000000000000000000000000000000009512c99f57706d09` (Sepolia USDC `totalSupply_`, equal to `totalSupply()` at the block) |
-| log fact | ERC-20 Transfer, tx 4 log 0: token `0xf6081c62c44e85a025101c99fb9f74afc36b23ca`, from `0x3ec84659862c59619e82f16b787b798bd423d038` to `0x8b2a1415b29c72bc22c4d74a8b899badef451d18`, amount 77433485091956308 |
+| finality update | finalizes slot 11677376 (2026-11-28T10:35:12Z), root `0xdf2510f146fbfabc0093f251f1bd00ae2fa62a23594c20d8288295620ef5d5ca` (the second provider's), signature slot 11677441, 474/512 signers |
+| its execution block | 12229516, hash `0x2dee5b87ced563e5576fe653d9f5bd8b7822ec1b01a39a6a8c83ed0893583fe7` |
+| storage fact | `0x1c7d4b196cb0c7b01d743fbc6116a902379c7238` slot `0x000000000000000000000000000000000000000000000000000000000000000b` = `0x0000000000000000000000000000000000000000000000009512c99e8714e71f` (Sepolia USDC `totalSupply_`, equal to `totalSupply()` at the block) |
+| log fact | ERC-20 Transfer, tx 7 log 0: token `0x77f32fbac87bf25b70b412f5fa8e20ede34ef1cb`, from `0xb83540da4d49cecc55a3fef0f0e2c3354041dbaa` to `0x1427ff8c905fd62d8d6fc9b5bb040c5207303fa7`, amount 1763345500076827852641089 |
 
 | phase | sent | applied | refused (exit code) | reverted | other |
 |---|---:|---:|---:|---:|---:|
@@ -55,10 +65,10 @@ Sepolia, read from public endpoints when the run started.
 | fresh-follow | 11 | 11 | 0 | 0 | 0 |
 | fresh-scenarios | 41 | 23 | 16 | 2 | 0 |
 | fresh-consume | 17 | 12 | 5 | 0 | 0 |
-| fresh-private | 1 | 0 | 0 | 0 | 1 |
+| fresh-private | 2 | 2 | 0 | 0 | 0 |
 
 - phases: `info deploy fresh-follow fresh-scenarios fresh-consume fresh-private export`
-- outcome: **== phase fresh-private FAILED (exit 1)**
+- outcome: every phase ran to its end (the check step asserts each outcome)
 - records: `records/` (run.tsv the manifest, summary.txt, chain.tsv, blocks.borsh, programs.tsv, instances.tsv,
   environment.md, logs/, private/), `fresh/` (the fetched data, each directory pinned by its SHA256SUMS; check.json,
   fetch.log), `sequencer-attest.log`

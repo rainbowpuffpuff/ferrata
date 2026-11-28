@@ -172,6 +172,22 @@ check "attest: a finalized block over fresh-check's bound when fetched fails it"
   "$(declare -f set_json); set_json fresh/check.json finalizedAgeS 9000"
 check "attest: one refusal more (CallAttest refused) fails it" not stage_check attest one-refusal-more -- \
   "awk -F'\t' -v OFS='\t' '\$2 == \"fresh consumer CallAttest: the Transfer log\" { \$6 = \"refused\"; \$7 = 215 } 1' records/run.tsv > x && mv x records/run.tsv"
+# The v0.4.0 box record (sequencer-attest-v040's commands on the build box, 28 November 2026, e2e/runs/ci-sequencer-
+# attest-v040/): it passes its check with FERRATA_CI_LEZ_TAG=v0.4.0, where fresh-private applies two transactions (the
+# private account's pending credit received, then AttestPrivately); without the credit's row, or with AttestPrivately
+# refused, it fails.
+V40=$repo/e2e/runs/ci-sequencer-attest-v040
+V40_NOW=$(t_of "$V40/fresh/check.json" finalizedTime 3600)
+stage_check40() { # NAME CHANGE
+  local d=$S/checks/v040-$1; rm -rf "$d"; mkdir -p "$S/checks"; cp -r "$V40" "$d"; (cd "$d" && eval "$2")
+  env -u GITHUB_ACTIONS -u GITHUB_STEP_SUMMARY FERRATA_CI_NOW="$V40_NOW" FERRATA_CI_LEZ_TAG=v0.4.0 \
+    bash "$here/sequencer-attest.sh" "$d" check > "$d.log" 2>&1
+}
+check "attest v0.4.0: the box record passes its check" stage_check40 as-recorded ':'
+check "attest v0.4.0: without the pending credit's row it fails" not stage_check40 no-credit \
+  "awk -F'\t' '!(\$1 == \"fresh-private\" && index(\$2, \"receive a pending credit of \") == 1)' records/run.tsv > x && mv x records/run.tsv"
+check "attest v0.4.0: AttestPrivately refused fails it" not stage_check40 private-refused \
+  "awk -F'\t' -v OFS='\t' '\$2 == \"fresh private attestation (consumer AttestPrivately), real proof\" { \$6 = \"refused\"; \$7 = 1 } 1' records/run.tsv > x && mv x records/run.tsv"
 check "roundtrip: the box record passes its check" stage_check roundtrip as-recorded -- ':'
 check "roundtrip: a burn FAILED line beside its ok line fails it" not stage_check roundtrip burn-failed-and-ok -- \
   "awk -F'\t' -v OFS='\t' '\$1 == \"burn\" { print \"burn\", \"FAILED\", 180, \"not in a block after 3 min\" } 1' run/steps.tsv > x && mv x run/steps.tsv"
