@@ -148,6 +148,9 @@ Expected: all checks silent/successful; no old key or chain directory remains at
 
 ### 3.4 Fetch and build v0.4.0
 
+**Sends:** nothing to any chain (uploads to the artifact bucket, builds on the host).
+
+
 Upload the v0.4.0 source/programs/site, then provision in stages. `deploy.sh run` performs `fetch` first, so do not repeat `fetch`. With `FERRATA_LEZ_TAG=v0.4.0` it first runs the host's installed `/opt/ferrata/provision.sh fetch` (an rc3 host's copy predates `lez-tag.sh`), puts this tree's `provision.sh` and `lez-tag.sh` in its place, and fetches again with them (`deploy/testnet/tests/test_lez_tag.py` checks the command).
 
 ```sh
@@ -167,6 +170,9 @@ four, and `/opt/ferrata/programs` holds the seven programs and `gasdrop.bin`. A 
 
 ### 3.5 New keys, genesis, node, and sequencer
 
+**Sends:** `run install` starts the node, the sequencer and the indexer and sends live transactions paid by the new operator: Bedrock funding transfers (`install.sh`) and LEZ sweeps of the published test accounts (`ferrata-sweep-published`). The two checks after it read only.
+
+
 ```sh
 FERRATA_LEZ_TAG=v0.4.0 "$D" run install
 "$D" sh 'set -eu; grep -Fx v0.4.0 /var/lib/ferrata/keys/operator/payer.key.tag /var/lib/ferrata/keys/faucet/payer.key.tag; test "$(for k in operator faucet; do jq -r .payer_public_key "/var/lib/ferrata/keys/$k/accounts.json"; done | grep -Ec "^00[0-9a-f]{64}$")" = 2 || { echo "typed keys: not 2" >&2; exit 1; }; echo "typed keys: 2"; grep "^  0: !V2$" /var/lib/ferrata/node/deployment-settings.yaml; systemctl is-active ferrata-node ferrata-sequencer ferrata-indexer; P="$(pgrep -u ferrata -f /opt/ferrata/bin/sequencer_service | head -n 1)"; test -n "$P" || { echo "no sequencer_service process" >&2; exit 1; }; E="$(tr "\0" "\n" < /proc/$P/environ)" || { echo "the environment of sequencer_service $P could not be read" >&2; exit 1; }; if printf "%s\n" "$E" | grep -q "^RISC0_DEV_MODE="; then echo "the sequencer runs with RISC0_DEV_MODE" >&2; exit 1; fi; if grep -rqsE "^[[:space:]]*Environment=.*RISC0_DEV_MODE" /etc/systemd/system/ferrata-sequencer.service /etc/systemd/system/ferrata-sequencer.service.d || grep -qsE "^(export )?RISC0_DEV_MODE=" /etc/ferrata/*.env; then echo "RISC0_DEV_MODE set in the sequencer unit or an env file" >&2; exit 1; fi; curl -fsS http://127.0.0.1:18080/leader/aged-notes | jq -e ".count > 0"; curl -fsS http://127.0.0.1:3040 -H "content-type: application/json" -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"getLastBlockId\",\"params\":[]}" | jq -e ".result >= 2"'
@@ -176,6 +182,9 @@ FERRATA_LEZ_TAG=v0.4.0 "$D" run install
 Expected: two `v0.4.0` markers, `typed keys: 2` (66 hex characters each; the command stops otherwise), `V2`, three `active` lines, no `RISC0_DEV_MODE` in the environment of the `sequencer_service` process (not its Python parent) and none set by its unit (whose `UnsetEnvironment=RISC0_DEV_MODE` is the guard itself) or an env file (LEZ v0.4.0 is not built with RISC Zero's `disable-dev-mode`: a sequencer verifying in dev mode would accept fake receipts, so a private transaction nobody proved), leader aged notes, and height at least 2. `install.sh` creates the keys/genesis, copies `V2` settings, funds the fresh Bedrock key, and starts node/sequencer; no manual import is needed. Keep public ingress closed until programs and site are ready.
 
 ### 3.6 Programs: plan, fund, run, publish, handover
+
+**Sends:** `plan`, `publish` and `verify` read only; `fund` sends LEZ transfers from the operator's account; `run` deploys the attestation and bridge programs and initialises the Sepolia instance (LEZ transactions); `handover` starts the updater, which from then on sends LEZ transactions on its own; `deploy-extra-programs.sh` deploys each program it is given (LEZ transactions paid by the operator).
+
 
 ```sh
 FERRATA_LEZ_TAG=v0.4.0 "$D" programs plan
@@ -200,6 +209,9 @@ programs tarball of §3.4 carries the seven, checked by `fetch`). Add a `NAME=/a
 every other program the current `/programs.json` lists (their v0.4.0 ids are in the same record). The script verifies each id with r0vm and records new immutable accounts; it never migrates program state.
 
 ### 3.7 New bridge vault and configuration (no reuse)
+
+**Sends:** the vault's deployment sends Sepolia transactions from the deployer's key (after its dry run, which sends nothing); `ferrata-bridge-start` starts the relayer, the importers and the prover, which from then on send LEZ and Sepolia transactions on their own.
+
 
 Only after §2’s bridge gates pass, use the **ported** installer and a newly predicted vault address. `install-bridge.sh` makes fresh host roles/keystores and LEZ configuration; then follow the dry-then-live owner deployment of `F13-REDEPLOY.md` §3 with the host’s `/var/lib/ferrata/bridge/params.json` copied to local `P.json`:
 
@@ -239,6 +251,9 @@ Expected: dry and live vault deployments bind slot 2 to the new config id; `brid
 
 ### 3.8 Gas-drop relayer: new seed, guest, account, and funding
 
+**Sends:** `init` sends nothing; the operator's transfer to the relayer's account and `fund` send LEZ transactions (`fund` a proven private one); `start` starts the relayer, which from then on sends gas drops on its own.
+
+
 The gas drop is chain-local too. `/opt/ferrata/programs/gasdrop.bin`, `ferrata`, `ferrata-gasdrop` and `seqnet-fund` are on
 the host from §3.4 (`host-art.sha256`); substitute the new bridge header exactly as `programs.json` records it (no `Public/` prefix). `init` prints a fresh public account /0 and leaves terms paused. Fund that printed account from the new operator, shield the operating float, then start:
 
@@ -258,6 +273,9 @@ names it (`ferrata-day1 transfer --to-pk`, 66 hex on v0.4.0). Tests: `deploy/tes
 Expected: both units active, terms without `paused`, and a funded drop account. The amounts match `README.md`’s existing deployment; adjust them only as an announced policy change. Do not restore the rc3 seed, inbox, terms, or drops.
 
 ### 3.9 Site configuration and verification
+
+**Sends:** nothing; it opens ingress (caddy, the gateway) and reads (`programs verify`, the `curl` checks; the receipt check reads a send you made yourself).
+
 
 `handover` already reruns `install-web.sh`; repeat it after all ids are final, then open ingress and check locally and publicly:
 
