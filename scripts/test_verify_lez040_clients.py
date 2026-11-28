@@ -553,6 +553,75 @@ class Lez040ClientsVerifyTamperTests(unittest.TestCase):
             path.write_text(path.read_text() + json.dumps({"accepted": 0, "burns": 1, "event": "checkpoint-needed"}) + "\n")
         self._altered(RELEASE, edit, "nothing left to checkpoint")
 
+    # Review round 10 (M4): the run's own secrets, derived from the hook's test phrase, in any file of either record.
+    def _planted(self, cid, record, rel, text, form):
+        def edit(root):
+            path = root / record / rel
+            path.write_text(path.read_text(encoding="utf-8") + text, encoding="utf-8")
+        with tempfile.TemporaryDirectory(prefix=cid + "-", dir=SCRATCH) as temporary:
+            root = self._copy(cid, Path(temporary))
+            edit(root)
+            result = self._run(cid, root)
+        self.assertEqual(result.status, "FAIL", f"{cid}: {rel} {form}")
+        self.assertTrue(any(rel in line and form in line for line in result.lines), result.lines)
+        secrets = [v.hex() if isinstance(v, bytes) else v for v in self._secrets()]
+        self.assertFalse(any(x in line for x in secrets for line in result.lines), "the diagnostic repeats a secret")
+
+    def test_91_the_bridge_seed_in_the_chain_services_log(self):
+        _, bridge, _ = self._secrets()
+        self._planted(RELEASE, RT2, "run/clients/seqnet-chain.log", "derived 0x" + bridge.hex() + "\n", "as hex")
+
+    def test_92_kauth_as_base64_in_the_modules_replies(self):
+        _, _, k_auth = self._secrets()
+        self._planted(RELEASE, RT2, "run/clients/module-replies.jsonl",
+                      json.dumps({"k": base64.b64encode(k_auth).decode()}) + "\n", "as base64")
+
+    def test_93_the_bip39_seed_as_bytes_in_after_log(self):
+        seed64, _, _ = self._secrets()
+        self._planted(RELEASE, RT2, "run/after.log", " ".join(str(b) for b in seed64) + "\n", "as decimal bytes")
+
+    def test_94_the_words_in_the_first_records_hook_log(self):
+        self._planted(ROUNDTRIP, "e2e/runs/v040-roundtrip-1", "zone/logs/hook.log", "phrase: " + self.PHRASE + "\n",
+                      "as its words")
+
+    def test_95_hex_with_separators_in_the_first_record(self):
+        _, bridge, _ = self._secrets()
+        self._planted(ROUNDTRIP, "e2e/runs/v040-roundtrip-1", "run/clients/seqnet-chain.log",
+                      ":".join(f"{b:02X}" for b in bridge) + "\n", "as hex")
+
+    # Review round 10 (M2, M3): what the checkpoint record and V040.md say, each held to the record.
+    def test_96_the_relink_counts_missing(self):
+        self._altered(RELEASE, lambda root: _edit_json(root / RT2 / "run/checkpoint/cp-ci-b.json",
+                                                        lambda d: (d.pop("staleHashes"), d.pop("relinkedBlocks"))), "relinked")
+
+    def test_97_another_guest_named(self):
+        self._altered(RELEASE, lambda root: _edit_json(root / RT2 / "run/checkpoint/cp-ci-b.json",
+                                                        lambda d: d.update(guest="checkpoint_b_31")), "checkpoint_b_lez040's checkpoint")
+
+    def test_98_the_vault_pins_another_guest(self):
+        self._altered(RELEASE, lambda root: _edit_json(root / RT2 / "run/params.json",
+                                                        lambda d: d.update(checkpointImageIdB="0x" + "44" * 32)), "pin")
+
+    def test_99_the_guest_ran_on_another_input(self):
+        self._altered(RELEASE, lambda root: _replace(root / RT2 / "run/checkpoint/exec.txt", '"input_bytes":1342651',
+                                                      '"input_bytes":1342650'), "another input")
+
+    def test_100_the_sequencers_log_another_tip(self):
+        self._altered(RELEASE, lambda root: _replace(root / RT2 / "zone/logs/sequencer.log",
+                                                      "block_id=41 pin=bdd5c4c2", "block_id=41 pin=bdd5c4c3"), "word 14")
+
+    def test_101_v040_figures(self):
+        for old, new, says in (("the sequencer's 40 blocks from genesis", "the sequencer's 41 blocks from genesis", "40 blocks"),
+                               ("(9,519,690 user cycles)", "(1 user cycles)", "user cycles"),
+                               ("0.000997 ETH to the fresh address", "0.000998 ETH to the fresh address", "fresh address"),
+                               ("refused: `ALREADY_CLAIMED`", "refused: `NOT_FOUND`", "ALREADY_CLAIMED"),
+                               ("(none relinked)", "(all relinked)", "none relinked"),
+                               ("Sepolia block 12,231,534 forked", "Sepolia block 12,231,535 forked", "12,231,534"),
+                               ("`crown-driver` `d43837a8…`", "`crown-driver` `d43837a9…`", "hashes"),
+                               ("(`da559d86…`)", "(`da559d87…`)", "adapter")):
+            with self.subTest(says=says):
+                self._altered(RELEASE, lambda root, o=old, n=new: _replace(root / RT2 / "V040.md", o, n), says)
+
     def _cell(self, run, match, edit):
         def change(data):
             edit(next(c for c in data["results"] if match(c)))

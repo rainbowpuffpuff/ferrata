@@ -21,6 +21,7 @@ WEB_2 = "deploy/testnet/web/results/v040-live-2"
 ROUNDTRIP = "e2e/runs/v040-roundtrip-1"
 ROUNDTRIP_2 = "e2e/runs/v040-roundtrip-2"
 ZONE_ADAPTER = "cli/v040/ci-zone-040.sh"
+HOOK = "scripts/ci/sequencer-roundtrip-hook.sh"  # its published test phrase: the round trips' user seed
 MATRIX_1 = "cli/results/v040-version-matrix-1"
 MATRIX_2 = "cli/results/v040-version-matrix-2"
 IMAGE_IDS = "docs/image-ids.md"
@@ -210,6 +211,64 @@ def _docs_row(image_ids: str, row: str) -> str | None:
     return m.group(1) if m else None
 
 
+def _docs_image_id(image_ids: str, row: str) -> str | None:
+    """The image id in docs/image-ids.md's row `row`."""
+    m = re.search(r"`" + re.escape(row) + r"` \| `(0x[0-9a-f]{64})`", image_ids)
+    return m.group(1) if m else None
+
+
+def _eth(wei) -> str:
+    """An amount in wei as V040.md writes it in ETH (0.000997)."""
+    from decimal import Decimal
+    return format(Decimal(int(wei)) / Decimal(10) ** 18, "f").rstrip("0").rstrip(".")
+
+
+def _run_secrets(ctx) -> list:
+    """What the round trip's user seed derives (the hook's published test phrase; cli/src/seed.rs and
+    ferrata-bridge-core's derive_keys): the BIP-39 seed, the bridge seed, kAuth and kView, with their names; and the
+    phrase's words. None of them is published by a record (review round 10: the check read only bridge_seed fields)."""
+    import hmac
+    import unicodedata
+    m = re.search(r'(?m)^PHRASE="([a-z ]+)"', _text(ctx, HOOK))
+    if not m:
+        return []
+    phrase = m.group(1)
+    seed64 = hashlib.pbkdf2_hmac("sha512", unicodedata.normalize("NFKD", phrase).encode(), b"mnemonic", 2048, 64)
+    bridge = hmac.new(seed64, b"ferrata/bridge-seed/v1", hashlib.sha256).digest()
+    return [("the BIP-39 seed", seed64), ("the bridge seed", bridge),
+            ("kAuth", hmac.new(bridge, b"ferrata/auth/v1", hashlib.sha256).digest()),
+            ("kView", hmac.new(bridge, b"ferrata/view/v1", hashlib.sha256).digest()), ("the seed words", phrase)]
+
+
+def _secret_hits(ctx, record: str, secrets: list) -> list:
+    """Every file of the record holding one of the secrets: as hex (any case, with or without separators or 0x before
+    each byte), base64 or base64url (padded or not), its decimal bytes in a row (any separators), or the words. The
+    diagnostics name the file, the secret and the form, never the value (review round 3)."""
+    hits = []
+    root = ctx.path(record)
+    for path in sorted(p for p in root.rglob("*") if p.is_file()):
+        data = path.read_bytes()
+        if len(data) > 64 << 20:
+            hits.append(f"{record}/{path.relative_to(root)}: too large to search for the run's secrets")
+            continue
+        text = data.decode("utf-8", "replace")
+        low = text.lower()
+        bare = re.sub(r"[^0-9a-f]", "", low.replace("0x", ""))
+        nums = [int(x) for x in re.findall(r"\d+", text)]
+        for name, value in secrets:
+            if isinstance(value, str):
+                forms = [("its words", " ".join(value.split()) in " ".join(text.split()))]
+            else:
+                want = list(value)
+                forms = [("hex", value.hex() in bare),
+                         ("base64", base64.b64encode(value).decode().rstrip("=") in text
+                          or base64.urlsafe_b64encode(value).decode().rstrip("=") in text),
+                         ("decimal bytes", any(nums[i:i + len(want)] == want for i in range(len(nums) - len(want) + 1)))]
+            hits += [f"{record}/{path.relative_to(root)}: holds {name} of the round trip's test seed as {form}"
+                     for form, found in forms if found]
+    return hits
+
+
 def _client_outputs(ctx, run: str, problems: list, denomination: str):
     """What the clients after the round trip printed (cli/v040/roundtrip-clients.sh), beyond their exit statuses: the
     version check's match, the monitor's instance, the bridge module's four replies (its scan showing the burn); the
@@ -276,10 +335,11 @@ def _int(value) -> int | None:
             "after the burn (its own recover outputs); the programs those of docs/image-ids.md's v0.4.0 rows; on the same zone the monitor's "
             "decoded instance, the relayer's burn watch finding the burn, the bridge module's 4 replies through the "
             "chain service (its scan showing the burn), and no bridge seed recorded (every bridge_seed field the "
-            "placeholder)",
-       against="steps.tsv, the user's outputs (run/user/: the commands, their sent transactions, recover's holdings), the zone's transactions (run/lez/), the clients' "
-               "outputs (run/clients/), tools.sha256 against docs/image-ids.md, and V040.md's statements",
-       inputs=(ROUNDTRIP, IMAGE_IDS))
+            "placeholder; none of the round trip's own secrets, derived from the hook's test phrase, in any file)",
+       against="steps.tsv, the user's outputs (run/user/: the commands, their sent transactions, recover's holdings), "
+               "the zone's transactions (run/lez/), the clients' outputs (run/clients/), tools.sha256 against "
+               "docs/image-ids.md, every file against the secrets the hook's phrase derives, and V040.md's statements",
+       inputs=(ROUNDTRIP, IMAGE_IDS, HOOK))
 def run_roundtrip(ctx):
     problems = []
     rows = list(csv.reader(io.StringIO(_text(ctx, f"{ROUNDTRIP}/run/steps.tsv")), delimiter="\t"))
@@ -364,6 +424,8 @@ def run_roundtrip(ctx):
     for fragment in ("| checkpoint journal | ci_zone | **stopped**", "`checkpoint-needed`, 1 burn", "4 of 4"):
         if fragment not in readme:
             problems.append(f"{ROUNDTRIP}/V040.md: does not state {fragment!r}")
+    secrets = _run_secrets(ctx)
+    problems += _secret_hits(ctx, ROUNDTRIP, secrets) if secrets else [f"{HOOK}: no PHRASE line to derive the seed from"]
     fail_if(problems, "the v0.4.0 round trip's record differs")
     return [f"{len(ROUNDTRIP_STEPS)} steps ok (fork … burn), then the checkpoint journal failed; claim "
             f"{sent.get('08-claim.txt', '')[:12]}… and burn {sent.get('13-burn.txt', '')[:12]}… applied; programs = the "
@@ -413,12 +475,14 @@ FULL_STEPS = ROUNDTRIP_STEPS + ("checkpoint journal", "checkpoint accepted", "re
             "committed adapter around ci_zone_040; every statement of the checkpoint (its record, the facts, the vault's "
             "parameters, the relayer's events, the exported chain's tip hash) the words of the journal the guest "
             "computed; the other clients' own outputs (the version match, the monitor's instance with its 2 updates, "
-            "the bridge module's 4 replies, the relayer finding nothing left to checkpoint) and no bridge seed recorded",
+            "the bridge module's 4 replies, the relayer finding nothing left to checkpoint); no bridge seed recorded, and "
+            "none of the round trip's own secrets (derived from the hook's test phrase) in any file of the record; "
+            "V040.md's figures (blocks, transactions, cycles, fork block, amounts, refusal, relink counts, tool hashes)",
        against="steps.tsv, facts.json, params.json, identity.json, checkpoint/ (cp-ci-b.json and its journal, exec.txt), "
                "eth/ (replay.txt, relayer.jsonl), lez/export/chain.tsv, the user's outputs (run/user/), the clients' "
-               "outputs (run/clients/), tools.sha256 against docs/image-ids.md and the adapter's own bytes, and "
-               "V040.md's statements",
-       inputs=(ROUNDTRIP_2, IMAGE_IDS, ZONE_ADAPTER))
+               "outputs (run/clients/), zone/logs/sequencer.log, tools.sha256 against docs/image-ids.md and the "
+               "adapter's own bytes, every file against the secrets the hook's phrase derives, and V040.md's figures",
+       inputs=(ROUNDTRIP_2, IMAGE_IDS, ZONE_ADAPTER, HOOK))
 def run_roundtrip_release(ctx):
     import hashlib
     problems = []
@@ -493,14 +557,16 @@ def run_roundtrip_release(ctx):
                 ("word 12, the echo nonce (zero under rule (B))", u(12), [0, _int(cp.get("echoNonce"))]),
                 ("word 13, the tip (the chain's whole length)", u(13), [_int(cp.get("tipId")), _int(cp.get("blocks")),
                                                                          _int(c.get("tipId"))]),
-                ("word 14, the tip's hash (the exported chain's)", x(14),
-                 [_h32(cp.get("tipHash")), _h32(chain.get(str(u(13)), ""))]),
+                ("word 14, the tip's hash (the exported chain's, the sequencer's own log's)", x(14),
+                 [_h32(cp.get("tipHash")), _h32(chain.get(str(u(13)), "")),
+                  _h32(next(iter(re.findall(rf"Publishing block block_id={u(13) + 1} pin=([0-9a-f]{{64}})",
+                                            _text(ctx, f"{ROUNDTRIP_2}/zone/logs/sequencer.log"))), ""))]),
                 ("words 15-16, the key set", (u(15), u(16)), [(cp.get("n"), cp.get("t"))])):
             if any(got != want for want in wants):
                 problems.append(f"{R}: the checkpoint journal's {name} is not what the records say "
                                 f"({got} against {wants})")
     # The sequencer's own chain: every block with its own hash, none relinked (a relinked chain is a rewritten one).
-    if cp.get("staleHashes", 0) != 0 or cp.get("relinkedBlocks", 0) != 0:
+    if any(type(cp.get(k)) is not int or cp.get(k) != 0 for k in ("staleHashes", "relinkedBlocks")):
         problems.append(f"{R}/checkpoint/cp-ci-b.json: the checkpoint's chain was relinked ({cp.get('staleHashes')} stale "
                         f"hashes, {cp.get('relinkedBlocks')} relinked blocks): not the sequencer's own")
     exec_line = [l for l in _text(ctx, f"{R}/checkpoint/exec.txt").splitlines() if l.startswith("{")]
@@ -513,6 +579,13 @@ def run_roundtrip_release(ctx):
     if not lez040_id or ex.get("image_id") != lez040_id.group(1) or ex.get("journal_equals_native") is not True:
         problems.append(f"{R}/checkpoint/exec.txt: the rule (B) guest that ran is not docs/image-ids.md's checkpoint_b_lez040, "
                         "or its journal is not the native one")
+    if (cp.get("guest") != "checkpoint_b_lez040" or ex.get("input_bytes") != cp.get("inputBytes")
+            or ex.get("journal_bytes") != 17 * 32):
+        problems.append(f"{R}/checkpoint/cp-ci-b.json, exec.txt: not checkpoint_b_lez040's checkpoint, or the guest ran on "
+                        "another input or journal size")
+    if (str(params.get("checkpointImageIdB", "")).lower() != _docs_image_id(image_ids, "checkpoint_b_lez040")
+            or str(params.get("releaseImageId", "")).lower() != _docs_image_id(image_ids, "release_31")):
+        problems.append(f"{R}/params.json: the vault does not pin docs/image-ids.md's checkpoint_b_lez040 and release_31")
     user = lambda name: _text(ctx, f"{R}/user/{name}")  # noqa: E731
     if "--sequencer http://127.0.0.1:" not in user("04-deposit.txt").splitlines()[0]:
         problems.append(f"{R}/user/04-deposit.txt: the deposit did not name the sequencer")
@@ -556,8 +629,28 @@ def run_roundtrip_release(ctx):
         problems.append(f"{R}/clients/chain-calls.jsonl: a bridge seed is recorded ({sum(x != '(not recorded)' for x in found)} "
                         f"of {len(found)} bridge_seed fields), or there is none")
     readme = _flat(_text(ctx, f"{ROUNDTRIP_2}/V040.md"))
+    # V040.md's figures, each derived from the record (review round 10: only four fragments were read).
+    figures = [f"the sequencer's {cp.get('blocks')} blocks from genesis", f"({ex.get('user_cycles', 0):,} user cycles)",
+               f"Sepolia at block {f.get('fork', {}).get('block', 0):,}", f"Sepolia block {f.get('fork', {}).get('block', 0):,} forked",
+               f"{_eth(r.get('recipientBalanceWei', 0))} ETH to the fresh address, {_eth(r.get('relayFeeWei', 0))} ETH relay fee, "
+               f"{_eth(r.get('creditedFeesWei', 0))} ETH credited fees", "refused: `ALREADY_CLAIMED`",
+               "{} transactions with the sequencer's per-block system transactions".format(
+                   (re.findall(r"\((\d+) transactions\)", str(cp.get("description"))) or ["-"])[0])]
+    if cp.get("staleHashes") == 0 and cp.get("relinkedBlocks") == 0:
+        figures += ["(none relinked)", "(`staleHashes` and `relinkedBlocks` are 0 here)"]
+    named = {"ferrata_lez_040": "ferrata_lez.bin", "ferrata_bridge_040": "ferrata_bridge.bin", "scripted_040": "scripted.bin",
+             "checkpoint_b_lez040": "checkpoint_b.bin", "crown-driver": "crown-driver", "ci_zone_040": "ci_zone_040"}
+    pairs = re.findall(r"`([\w.-]+)` \(?`([0-9a-f]{8})…`", readme)
+    stated = {name: prefix for name, prefix in pairs if name in named}
+    if len(stated) != len(named) or any(tools.get(named[n], "")[:8] != p for n, p in stated.items()):
+        problems.append(f"{ROUNDTRIP_2}/V040.md: the tools' hashes it states are not tools.sha256's ({stated})")
+    if adapter[:8] + "…" not in readme:
+        problems.append(f"{ROUNDTRIP_2}/V040.md: does not state the adapter's hash {adapter[:8]}…")
+    problems += [f"{ROUNDTRIP_2}/V040.md: does not state {x!r}" for x in figures if x not in readme]
+    secrets = _run_secrets(ctx)
+    problems += _secret_hits(ctx, ROUNDTRIP_2, secrets) if secrets else [f"{HOOK}: no PHRASE line to derive the seed from"]
     for fragment in ("| release paid | the vault |", "| release again refused | eth_call |", "4 of 4",
-                     "the instance active, 2 updates applied", "the sequencer's 40 blocks from genesis",
+                     "the instance active, 2 updates applied",
                      f"checkpoint_b_lez040` `{(lez040_id.group(1) if lez040_id else '-')[:10]}…`"):
         if fragment not in readme:
             problems.append(f"{ROUNDTRIP_2}/V040.md: does not state {fragment!r}")
