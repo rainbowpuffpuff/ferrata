@@ -33,6 +33,11 @@ import tarfile
 import tempfile
 import zipfile
 
+# Where a path may start: not inside a longer name, or right after a JSON escape such as \n or \u000a (review rounds 10
+# and 11: "a\n/proc/<pid>" and "a\n/home/<name>" started no match).
+PATH_START = rb"(?:(?<![\w.-])|(?<=\\[nrtbf])|(?<=\\u[0-9a-fA-F]{4}))"
+
+
 class ProcPath:
     """A process's path, as spelt (lexically): each absolute path token (it may start right after an escape such as \\n
     or \\u000a and ends at a backslash or NUL, as in an escaped or C string; a full stop or colon right after it, as in
@@ -41,10 +46,12 @@ class ProcPath:
     /proc/thread-self/root back to /), that at any point is /proc/<number> (ASCII digits, then the component's end or a
     character that cannot continue a name: /proc/123..., /proc/123|x, /proc/123=x): it spells or reaches a process id of
     the machine (/proc/123/../cpuinfo spells one too). What only the kernel resolves (/proc/self/cwd/.., a descriptor's
-    link, /proc/self/task/<tid>) is not followed. Matches as a compiled pattern does (search, finditer), on the original
-    bytes."""
-    token = re.compile(rb"(?:(?<![\w.-])|(?<=\\[nrtbf])|(?<=\\u[0-9a-fA-F]{4}))/[^\s\"'`<>,;)\]}\\\x00]*")
-    pid = re.compile(r"[0-9]+(?![\w-]|\.\w)")
+    link, /proc/self/task/<tid>) is not followed. A line holding JSON escapes is also read with them decoded (\\u002e,
+    \\/: a match there is reported at the line). Matches as a compiled pattern does (search, finditer), on the bytes."""
+    token = re.compile(PATH_START + rb"/[^\s\"'`<>,;)\]}\\\x00]*")
+    pid = re.compile(r"[0-9]+(?![\w-]|\.\w)", re.ASCII)
+    # A line's JSON escapes decoded (\uXXXX, \/), the others made spaces: "/proc/self/\u002e\u002e/<pid>" (round 11).
+    escape = re.compile(rb"\\(?:u([0-9a-fA-F]{4})|(/)|[nrtbf\\\"])")
 
     @staticmethod
     def names_a_process(path):
@@ -63,7 +70,32 @@ class ProcPath:
                 stack = []
         return False
 
+    @staticmethod
+    def _unescaped(m):
+        if m.group(1):
+            c = int(m.group(1), 16)
+            return bytes([c]) if 32 <= c < 127 else b" "
+        return b"/" if m.group(2) else b" "
+
+    class _At:  # a match found in a decoded line: reported at that line's start
+        def __init__(self, start):
+            self._start = start
+
+        def start(self):
+            return self._start
+
     def finditer(self, data):
+        yield from self._raw(data)
+        if b"\\" in data:
+            offset = 0
+            for line in data.split(b"\n"):
+                if b"\\" in line:
+                    decoded = self.escape.sub(self._unescaped, line)
+                    if next(self._raw(decoded), None) is not None:
+                        yield ProcPath._At(offset)
+                offset += len(line) + 1
+
+    def _raw(self, data):
         for m in self.token.finditer(data):
             if b"proc" not in m.group(0):
                 continue
@@ -79,7 +111,8 @@ class ProcPath:
 
 GENERIC = [  # (what, pattern, text only)
     # /home/<name> with or without a slash after it (HOME=/home/<name> is a path too); not inside a longer path segment.
-    ("a home directory", re.compile(rb"(?<![\w.-])(?:/home|/Users)/[^/\s\"'`:;,)]+|(?<![\w.-])/root(?![\w.-])"), False),
+    ("a home directory", re.compile(PATH_START + rb"(?:/home|/Users)/[^/\s\"'`:;,)\\]+|" + PATH_START + rb"/root(?![\w.-])"),
+     False),
     ("an agent folder", re.compile(rb"spike/tmp/|ferrata-wt-|\.claude/"), False),
     # /proc/<pid> and /proc/<pid>/... (a browser's TMPDIR through /proc/PID/fd/N, say), however spelt (ProcPath);
     # /proc/cpuinfo, /proc/self/ and /proc/12ab name no process (reviews rounds 1 to 7, and the eighth).
