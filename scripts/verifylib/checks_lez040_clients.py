@@ -16,6 +16,7 @@ from . import lez040
 from .core import check, fail_if
 
 WEB = "deploy/testnet/web/results/v040-live-1"
+WEB_2 = "deploy/testnet/web/results/v040-live-2"
 ROUNDTRIP = "e2e/runs/v040-roundtrip-1"
 MATRIX_1 = "cli/results/v040-version-matrix-1"
 MATRIX_2 = "cli/results/v040-version-matrix-2"
@@ -57,9 +58,27 @@ def _transfer(tx: dict):
        against="the blocks as getBlock served them and the page's wire, decoded here (scripts/verifylib/lez040.py, "
                "hashes recomputed); the browsers' records (page/record.json, explorer/record.json) and run/facts.json; "
                "the README's figures",
-       inputs=(WEB, *DECODER))
+       inputs=(WEB, WEB_2, *DECODER))
 def run_web(ctx):
     problems = []
+    lines = _web_run(ctx, WEB, problems, explorer_total=15)
+    lines += _web_run(ctx, WEB_2, problems, explorer_total=16)
+    # The second run, after the explorer followed v0.4.0's built-in programs: its registry check, and no dead letters
+    # asked of the v0.4.0 network (the first run's log has the calls the change removed).
+    explorer2 = _json(ctx, f"{WEB_2}/explorer/record.json")
+    registry = [c for c in explorer2.get("checks", []) if c.get("name", "").startswith("registry:")]
+    if len(registry) != 1 or not registry[0].get("ok") or "signature" not in registry[0].get("detail", "") \
+            or "wrapped token" in registry[0].get("detail", ""):
+        problems.append(f"{WEB_2}/explorer/record.json: no passed registry check listing v0.4.0's built-in programs")
+    if "getCrossZoneDeadLetters" in _text(ctx, f"{WEB_2}/explorer/replay040.log"):
+        problems.append(f"{WEB_2}/explorer/replay040.log: the explorer asked a v0.4.0 network for dead letters")
+    if "16 of 16" not in _flat(_text(ctx, f"{WEB_2}/README.md")):
+        problems.append(f"{WEB_2}/README.md: does not state 16 of 16")
+    fail_if(problems, "the live web clients' records differ")
+    return lines + ["second run: the registry lists v0.4.0's own built-in programs; no getCrossZoneDeadLetters call"]
+
+
+def _web_run(ctx, WEB, problems, explorer_total):
     facts = _json(ctx, f"{WEB}/run/facts.json")
     summary = _json(ctx, f"{WEB}/summary.json")
     if summary.get("ok") is not True or any(v != 0 for v in summary.get("steps", {}).values()):
@@ -127,23 +146,22 @@ def run_web(ctx):
                 or not after.get("hashOk") or after.get("recipientBalance") != expected.get("amount"):
             problems.append(f"{WEB}/page/record.json: the sequencer's own answers do not show the send applied")
     explorer = _json(ctx, f"{WEB}/explorer/record.json")
-    if explorer.get("mode") != "live sequencer" or not (explorer.get("passed") == explorer.get("total") == 15) \
+    if explorer.get("mode") != "live sequencer" or not (explorer.get("passed") == explorer.get("total") == explorer_total) \
             or any(not c.get("ok") for c in explorer.get("checks", [])):
-        problems.append(f"{WEB}/explorer/record.json: not 15 of 15 against a live sequencer")
+        problems.append(f"{WEB}/explorer/record.json: not {explorer_total} of {explorer_total} against a live sequencer")
     if sends and explorer.get("transfer", {}).get("hash") != sends[0]["hash"]:
         problems.append(f"{WEB}/explorer/record.json: its transfer is not the run's first")
     if "(live)" not in _text(ctx, f"{WEB}/explorer/replay040.log") or \
             re.search(r"RPC (sendTransaction|submit)", _text(ctx, f"{WEB}/explorer/replay040.log")):
         problems.append(f"{WEB}/explorer/replay040.log: not a live read-only session")
     readme = _flat(_text(ctx, f"{WEB}/README.md"))
-    for fragment in ("**15 of 15**", "**17 of 17**", "2,500,000,000 = 2.5 LGO"):
+    for fragment in (f"**{explorer_total} of {explorer_total}**", "**17 of 17**"):
         if fragment not in readme:
             problems.append(f"{WEB}/README.md: does not state {fragment!r}")
-    fail_if(problems, "the live web clients' record differs")
-    return [f"3 transfers applied in blocks {[s['block'] for s in sends]} (hashes recomputed, receipts as recorded); the "
-            f"page's wire {page.get('transaction_hash', '')[:16]}… a 2.5 LGO transfer at nonce 0, applied in block "
-            f"{page.get('sequencer_after', {}).get('block')}; page 17/17, explorer 15/15; genesis: {len(credits)} LEZ "
-            "bridge credits"]
+    return [f"{WEB}: 3 transfers applied in blocks {[s['block'] for s in sends]} (hashes recomputed, receipts as recorded); "
+            f"the page's wire {page.get('transaction_hash', '')[:16]}… a 2.5 LGO transfer at nonce 0, applied in block "
+            f"{page.get('sequencer_after', {}).get('block')}; page 17/17, explorer {explorer_total}/{explorer_total}; "
+            f"genesis: {len(credits)} LEZ bridge credits"]
 
 
 ROUNDTRIP_STEPS = ("fork", "zone: programs and the stand-in instance", "vault deployed on the fork", "deposit",

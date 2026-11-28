@@ -27,6 +27,7 @@ SCRATCH = ROOT / ".scratch" / "verify-lez040-clients-tests"
 WEB, ROUNDTRIP, MATRIX = "lez040-run-web", "lez040-run-roundtrip", "lez040-run-matrix"
 CHECK_IDS = (WEB, ROUNDTRIP, MATRIX)
 WEB_RUN = "deploy/testnet/web/results/v040-live-1"
+WEB_RUN_2 = "deploy/testnet/web/results/v040-live-2"
 RT_RUN = "e2e/runs/v040-roundtrip-1"
 M1, M2 = "cli/results/v040-version-matrix-1", "cli/results/v040-version-matrix-2"
 
@@ -128,6 +129,16 @@ class Lez040ClientsVerifyTamperTests(unittest.TestCase):
     def test_15_the_readme_count(self):
         self._altered(WEB, lambda root: _replace(root / WEB_RUN / "README.md", "**17 of 17**", "**16 of 17**"),
                       "17 of 17")
+
+    def test_16_the_second_run_asks_for_dead_letters(self):
+        self._altered(WEB, lambda root: (root / WEB_RUN_2 / "explorer/replay040.log").open("a").write(
+            "RPC getCrossZoneDeadLetters [] (live)\n"), "dead letters")
+
+    def test_17_the_second_run_lists_a_removed_program(self):
+        def edit(data):
+            check = next(c for c in data["checks"] if c["name"].startswith("registry:"))
+            check["detail"] += ", wrapped token"
+        self._altered(WEB, lambda root: _edit_json(root / WEB_RUN_2 / "explorer/record.json", edit), "registry check")
 
     # --- the round trip record ---
     def test_20_a_step_not_ok(self):

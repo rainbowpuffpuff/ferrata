@@ -1,0 +1,87 @@
+replay v0.4.0 RPC on http://127.0.0.1:41895/ (live: /rpc to http://127.0.0.1:19490)
+RPC getSequencerStatus [] (live)
+POST "POST /rpc HTTP/1.1" 200 -
+RPC getLastBlockId [] (live)
+POST "POST /rpc HTTP/1.1" 200 -
+RPC getBlock [3] (live)
+POST "POST /rpc HTTP/1.1" 200 -
+RPC getTransactionReceipt ["79cefba23dae27bf19aa95d0ff4cb5b89b029312b782c240012a169055f5e581"] (live)
+POST "POST /rpc HTTP/1.1" 200 -
+GET "GET /explorer/ HTTP/1.1" 200 -
+GET "GET /assets/style.css HTTP/1.1" 200 -
+GET "GET /assets/explorer.js HTTP/1.1" 200 -
+GET "GET /assets/ui.js HTTP/1.1" 200 -
+GET "GET /assets/activity.js HTTP/1.1" 200 -
+GET "GET /assets/features.js HTTP/1.1" 200 -
+GET "GET /assets/util.js HTTP/1.1" 200 -
+GET "GET /assets/lez.js HTTP/1.1" 200 -
+GET "GET /assets/names.js HTTP/1.1" 200 -
+GET "GET /assets/facts.js HTTP/1.1" 200 -
+GET "GET /assets/ferrata.js HTTP/1.1" 200 -
+GET "GET /assets/idl.js HTTP/1.1" 200 -
+GET "GET /assets/programs.js HTTP/1.1" 200 -
+GET "GET /assets/outcome.js HTTP/1.1" 200 -
+GET "GET /assets/lez040.js HTTP/1.1" 200 -
+GET "GET /assets/rpc.js HTTP/1.1" 200 -
+GET "GET /assets/sha256.js HTTP/1.1" 200 -
+GET "GET /assets/borsh.js HTTP/1.1" 200 -
+GET "GET /assets/eth.js HTTP/1.1" 200 -
+GET "GET /config.json HTTP/1.1" 200 -
+RPC getLastBlockId [] (live)
+RPC getLastBlockId [] (live)
+POST "POST /rpc HTTP/1.1" 200 -
+POST "POST /rpc HTTP/1.1" 200 -
+RPC getSequencerStatus [] (live)
+RPC getFeeState [] (live)
+POST "POST /rpc HTTP/1.1" 200 -
+POST "POST /rpc HTTP/1.1" 200 -
+RPC getProgramIds [] (live)
+POST "POST /rpc HTTP/1.1" 200 -
+GET "GET /status/status.json HTTP/1.1" 200 -
+GET "GET /status/history.json HTTP/1.1" 200 -
+RPC getBlock [5] (live)
+POST "POST /rpc HTTP/1.1" 200 -
+RPC getBlockRange [1,5] (live)
+POST "POST /rpc HTTP/1.1" 200 -
+RPC getBlock [1] (live)
+POST "POST /rpc HTTP/1.1" 200 -
+RPC getBlock [2] (live)
+POST "POST /rpc HTTP/1.1" 200 -
+GET "GET /faucet HTTP/1.1" 200 -
+RPC getLastBlockId [] (live)
+RPC getBlock [3] (live)
+POST "POST /rpc HTTP/1.1" 200 -
+POST "POST /rpc HTTP/1.1" 200 -
+RPC getTransaction ["79cefba23dae27bf19aa95d0ff4cb5b89b029312b782c240012a169055f5e581"] (live)
+POST "POST /rpc HTTP/1.1" 200 -
+RPC getBlock [3] (live)
+POST "POST /rpc HTTP/1.1" 200 -
+RPC getLastBlockId [] (live)
+POST "POST /rpc HTTP/1.1" 200 -
+RPC getFeeState [] (live)
+RPC getProgramIds [] (live)
+POST "POST /rpc HTTP/1.1" 200 -
+POST "POST /rpc HTTP/1.1" 200 -
+GET "GET /status/status.json HTTP/1.1" 200 -
+RPC getBlockRange [1,5] (live)
+POST "POST /rpc HTTP/1.1" 200 -
+GET "GET /registry/ HTTP/1.1" 200 -
+GET "GET /assets/style.css HTTP/1.1" 200 -
+GET "GET /assets/registry.js HTTP/1.1" 200 -
+GET "GET /assets/ui.js HTTP/1.1" 200 -
+GET "GET /assets/util.js HTTP/1.1" 200 -
+GET "GET /assets/lez040.js HTTP/1.1" 200 -
+GET "GET /assets/lez.js HTTP/1.1" 200 -
+GET "GET /assets/rpc.js HTTP/1.1" 200 -
+GET "GET /assets/idl.js HTTP/1.1" 200 -
+GET "GET /assets/borsh.js HTTP/1.1" 200 -
+GET "GET /assets/sha256.js HTTP/1.1" 200 -
+GET "GET /config.json HTTP/1.1" 200 -
+RPC getLastBlockId [] (live)
+RPC getSequencerStatus [] (live)
+POST "POST /rpc HTTP/1.1" 200 -
+POST "POST /rpc HTTP/1.1" 200 -
+RPC getProgramIds [] (live)
+POST "POST /rpc HTTP/1.1" 200 -
+RPC getBlock [5] (live)
+POST "POST /rpc HTTP/1.1" 200 -
