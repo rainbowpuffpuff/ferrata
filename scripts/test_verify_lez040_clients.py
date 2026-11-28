@@ -271,15 +271,19 @@ class Lez040ClientsVerifyTamperTests(unittest.TestCase):
                                                               '"bridge_seed":"(not recorded)"', '"bridge_seed":[171,205,239,171]'),
                              "bridge seed", "171, 205")
 
-    def _scrub(self, data: bytes, path_prefix: str = ""):
-        """cli/v040/roundtrip-clients.sh's scrub_bridge_seeds (with its placeholder line) run on `data`: the log's bytes
-        after it, or None when it removed the log."""
+    def _scrub(self, data: bytes, path_prefix: str = "", seed_phrase: str | None = None):
+        """cli/v040/roundtrip-clients.sh's scrub_bridge_seeds (with its placeholder line) run on `data`, with a seed file
+        holding `seed_phrase` if given: the log's bytes after it, or None when it removed the log."""
         script = (ROOT / "cli/v040/roundtrip-clients.sh").read_text(encoding="utf-8")
         function = re.search(r"^SEED_LINE=.*?^scrub_bridge_seeds\(\) \{\n.*?^\}\n", script, re.M | re.S).group(0)
         with tempfile.TemporaryDirectory(prefix="scrub-", dir=SCRATCH) as temporary:
             path = Path(temporary) / "chain-calls.jsonl"
             path.write_bytes(data)
-            subprocess.run(["bash", "-c", path_prefix + function + 'scrub_bridge_seeds "$1"', "_", str(path)], check=True,
+            args = [str(path)]
+            if seed_phrase is not None:
+                (Path(temporary) / "seed.txt").write_text(seed_phrase + "\n", encoding="utf-8")
+                args.append(str(Path(temporary) / "seed.txt"))
+            subprocess.run(["bash", "-c", path_prefix + function + 'scrub_bridge_seeds "$@"', "_", *args], check=True,
                            stderr=subprocess.DEVNULL)
             return path.read_bytes() if path.exists() else None
 
@@ -372,6 +376,68 @@ class Lez040ClientsVerifyTamperTests(unittest.TestCase):
         self.assertEqual(out[1:5], ['{"note":"' + self.PLACEHOLDER + '"}'] * 4, out)
         self.assertEqual(out[5:], ['{"kept":"[1, 2, 3]"}', '{"kept":"[1, 2, 3, 4, 5]"}', '{"kept":"[4, 3, 2, 1]"}',
                                    '{"kept":"[]"}', '{"kept":"[1, 2, 300, 4]"}'], out)
+
+    # The hook's published test phrase (scripts/ci/sequencer-roundtrip-hook.sh) and what cli/src/seed.rs derives.
+    PHRASE = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
+
+    @classmethod
+    def _secrets(cls):
+        import hashlib
+        import hmac
+        seed64 = hashlib.pbkdf2_hmac("sha512", cls.PHRASE.encode(), b"mnemonic", 2048, 64)
+        bridge = hmac.new(seed64, b"ferrata/bridge-seed/v1", hashlib.sha256).digest()
+        return seed64, bridge, hmac.new(bridge, b"ferrata/auth/v1", hashlib.sha256).digest()
+
+    def test_58_the_recorders_scrub_knows_the_seed_files_secrets_and_their_spellings(self):
+        # Review round 10: a seed is learnt only under the key bridge_seed, as a string or byte list, and several
+        # spellings are not decoded. With the seed file seqnet-chain is given, its secrets are known before the log is
+        # read; each spelling below is dropped though no line names it; ordinary lines are kept.
+        seed64, bridge, k_auth = self._secrets()
+        h = bridge.hex()
+        pairs = [h[i:i + 2] for i in range(0, 64, 2)]
+        forms = [{"method": "module.private", "params": {"key": "0x" + h}},
+                 {"error": "derivation failed for [" + ", ".join(pairs) + "]"},
+                 {"hex": ":".join(pairs)}, {"hex": " ".join(pairs).upper()},
+                 {"list": pairs}, {"list": ["0x" + p for p in pairs]},
+                 {str(i): b for i, b in enumerate(bridge)},
+                 {"words": [int.from_bytes(bridge[i:i + 4], "little") for i in range(0, 32, 4)]},
+                 {"b64": "prefix " + base64.b64encode(b"x" + bridge).decode() + " suffix"},
+                 {"b32": base64.b32encode(bridge).decode()}, {"n": str(int.from_bytes(bridge, "big"))},
+                 {"csv": ", ".join(str(b) for b in bridge)}, {"k": k_auth.hex()}, {"s": seed64.hex()},
+                 {"note": "the words " + self.PHRASE}]
+        kept = [{"tx": "ff" * 32, "block": 40, "list": [1, 2, 3]}, {"x": "01234567", "y": "89abcdef"},
+                {"method": "module.info", "result": {"name": "ferrata", "version": "0.4.0"}}]
+        out = self._scrub("".join(json.dumps(x) + "\n" for x in forms + kept).encode(), seed_phrase=self.PHRASE)
+        lines = out.decode().splitlines()
+        self.assertEqual(lines[:len(forms)], ['{"note":"' + self.PLACEHOLDER + '"}'] * len(forms), lines)
+        self.assertEqual(lines[len(forms):], [json.dumps(x, separators=(",", ":")) for x in kept])
+        # Learnt from the log too, under any spelling of the key, nested or not: then repeated elsewhere.
+        s2 = "cd" * 32
+        learnt = [{"bridgeSeed": "0x" + s2}, {"k": "0x" + s2}, {"r": {"BRIDGE-SEED": {"hex": "0x" + "ef" * 32}}},
+                  {"copy": "ef" * 32}, {"bridge_seed": ["0x" + "12" * 32]}, {"copy": base64.b64encode(b"\x12" * 32).decode()}]
+        out = self._scrub("".join(json.dumps(x) + "\n" for x in learnt).encode()).decode()
+        for leak in ("cd" * 32, "ef" * 32, "12" * 32, base64.b64encode(b"\x12" * 32).decode()[:20]):
+            self.assertNotIn(leak, out)
+
+    def test_59_the_recorders_scrub_removes_the_log_without_its_seed_file(self):
+        script = (ROOT / "cli/v040/roundtrip-clients.sh").read_text(encoding="utf-8")
+        function = re.search(r"^SEED_LINE=.*?^scrub_bridge_seeds\(\) \{\n.*?^\}\n", script, re.M | re.S).group(0)
+        with tempfile.TemporaryDirectory(prefix="scrub-", dir=SCRATCH) as temporary:
+            path = Path(temporary) / "chain-calls.jsonl"
+            path.write_text('{"x":1}\n', encoding="utf-8")
+            subprocess.run(["bash", "-c", function + 'scrub_bridge_seeds "$1" "$2"', "_", str(path),
+                            str(Path(temporary) / "missing-seed.txt")], check=True, stderr=subprocess.DEVNULL)
+            self.assertFalse(path.exists(), "the log is still there without the seed file")
+
+    def test_60_the_raw_log_stays_out_of_the_record_until_scrubbed(self):
+        # Review round 10: seqnet-chain wrote its log straight into the record, scrubbed only by the EXIT trap; a run cut
+        # short left the seed there. It writes in the work directory; only the scrubbed log is moved into the record.
+        script = (ROOT / "cli/v040/roundtrip-clients.sh").read_text(encoding="utf-8")
+        self.assertRegex(script, r'(?m)^RAW="\$W/chain-calls\.raw\.jsonl"')
+        self.assertIn('--log "$RAW"', script)
+        self.assertNotIn('--log "$C/', script)
+        self.assertRegex(script, r'scrub_bridge_seeds "\$RAW" "\$U/seed\.txt" \|\| rm -f "\$RAW"\n\s+\[ -f "\$RAW" \] && '
+                                 r'mv -f "\$RAW" "\$C/chain-calls\.jsonl"')
 
     def test_54_the_recorders_scrub_removes_the_log_when_python_fails(self):
         # Without a working python3 nothing can say which lines are safe: the log is removed.
@@ -486,6 +552,75 @@ class Lez040ClientsVerifyTamperTests(unittest.TestCase):
             path = root / RT2 / "run/clients/relayer-lez.jsonl"
             path.write_text(path.read_text() + json.dumps({"accepted": 0, "burns": 1, "event": "checkpoint-needed"}) + "\n")
         self._altered(RELEASE, edit, "nothing left to checkpoint")
+
+    # Review round 10 (M4): the run's own secrets, derived from the hook's test phrase, in any file of either record.
+    def _planted(self, cid, record, rel, text, form):
+        def edit(root):
+            path = root / record / rel
+            path.write_text(path.read_text(encoding="utf-8") + text, encoding="utf-8")
+        with tempfile.TemporaryDirectory(prefix=cid + "-", dir=SCRATCH) as temporary:
+            root = self._copy(cid, Path(temporary))
+            edit(root)
+            result = self._run(cid, root)
+        self.assertEqual(result.status, "FAIL", f"{cid}: {rel} {form}")
+        self.assertTrue(any(rel in line and form in line for line in result.lines), result.lines)
+        secrets = [v.hex() if isinstance(v, bytes) else v for v in self._secrets()]
+        self.assertFalse(any(x in line for x in secrets for line in result.lines), "the diagnostic repeats a secret")
+
+    def test_91_the_bridge_seed_in_the_chain_services_log(self):
+        _, bridge, _ = self._secrets()
+        self._planted(RELEASE, RT2, "run/clients/seqnet-chain.log", "derived 0x" + bridge.hex() + "\n", "as hex")
+
+    def test_92_kauth_as_base64_in_the_modules_replies(self):
+        _, _, k_auth = self._secrets()
+        self._planted(RELEASE, RT2, "run/clients/module-replies.jsonl",
+                      json.dumps({"k": base64.b64encode(k_auth).decode()}) + "\n", "as base64")
+
+    def test_93_the_bip39_seed_as_bytes_in_after_log(self):
+        seed64, _, _ = self._secrets()
+        self._planted(RELEASE, RT2, "run/after.log", " ".join(str(b) for b in seed64) + "\n", "as decimal bytes")
+
+    def test_94_the_words_in_the_first_records_hook_log(self):
+        self._planted(ROUNDTRIP, "e2e/runs/v040-roundtrip-1", "zone/logs/hook.log", "phrase: " + self.PHRASE + "\n",
+                      "as its words")
+
+    def test_95_hex_with_separators_in_the_first_record(self):
+        _, bridge, _ = self._secrets()
+        self._planted(ROUNDTRIP, "e2e/runs/v040-roundtrip-1", "run/clients/seqnet-chain.log",
+                      ":".join(f"{b:02X}" for b in bridge) + "\n", "as hex")
+
+    # Review round 10 (M2, M3): what the checkpoint record and V040.md say, each held to the record.
+    def test_96_the_relink_counts_missing(self):
+        self._altered(RELEASE, lambda root: _edit_json(root / RT2 / "run/checkpoint/cp-ci-b.json",
+                                                        lambda d: (d.pop("staleHashes"), d.pop("relinkedBlocks"))), "relinked")
+
+    def test_97_another_guest_named(self):
+        self._altered(RELEASE, lambda root: _edit_json(root / RT2 / "run/checkpoint/cp-ci-b.json",
+                                                        lambda d: d.update(guest="checkpoint_b_31")), "checkpoint_b_lez040's checkpoint")
+
+    def test_98_the_vault_pins_another_guest(self):
+        self._altered(RELEASE, lambda root: _edit_json(root / RT2 / "run/params.json",
+                                                        lambda d: d.update(checkpointImageIdB="0x" + "44" * 32)), "pin")
+
+    def test_99_the_guest_ran_on_another_input(self):
+        self._altered(RELEASE, lambda root: _replace(root / RT2 / "run/checkpoint/exec.txt", '"input_bytes":1342651',
+                                                      '"input_bytes":1342650'), "another input")
+
+    def test_100_the_sequencers_log_another_tip(self):
+        self._altered(RELEASE, lambda root: _replace(root / RT2 / "zone/logs/sequencer.log",
+                                                      "block_id=41 pin=bdd5c4c2", "block_id=41 pin=bdd5c4c3"), "word 14")
+
+    def test_101_v040_figures(self):
+        for old, new, says in (("the sequencer's 40 blocks from genesis", "the sequencer's 41 blocks from genesis", "40 blocks"),
+                               ("(9,519,690 user cycles)", "(1 user cycles)", "user cycles"),
+                               ("0.000997 ETH to the fresh address", "0.000998 ETH to the fresh address", "fresh address"),
+                               ("refused: `ALREADY_CLAIMED`", "refused: `NOT_FOUND`", "ALREADY_CLAIMED"),
+                               ("(none relinked)", "(all relinked)", "none relinked"),
+                               ("Sepolia block 12,231,534 forked", "Sepolia block 12,231,535 forked", "12,231,534"),
+                               ("`crown-driver` `d43837a8…`", "`crown-driver` `d43837a9…`", "hashes"),
+                               ("(`da559d86…`)", "(`da559d87…`)", "adapter")):
+            with self.subTest(says=says):
+                self._altered(RELEASE, lambda root, o=old, n=new: _replace(root / RT2 / "V040.md", o, n), says)
 
     def _cell(self, run, match, edit):
         def change(data):
