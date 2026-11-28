@@ -31,7 +31,7 @@ import runpy
 import subprocess
 from pathlib import Path
 
-from .core import Check, CheckFailed, Skipped, check, command, fail_if
+from .core import Check, CheckFailed, Skipped, check, command, fail_if, register
 
 RECORDS = "docs/port-v0.4.0/image-ids"
 TAGS = "docs/port-v0.4.0/lez-tags.json"
@@ -367,8 +367,8 @@ def _checkpoint_record_ids(root: Path, problems: list) -> dict:
     return ids
 
 
-# Not registered in verify.py's catalogue (whose documents count its checks): `scripts/check-lez040-pins.py` runs it as
-# `PINS_CHECK` (at the end of this file), and so do its tamper tests.
+# Registered in verify.py's catalogue (CI's verify job runs it with every quick check); `scripts/check-lez040-pins.py`
+# and its tamper tests run the same object, `PINS_CHECK` (at the end of this file).
 PINS = dict(id="lez040-checkpoint-pins", family="hash", mode="offline", needs=("python3",),
        title="The v0.4.0 checkpoint programs' ids where the vault and its tools pin them; the real-proof fixture held "
              "to its input",
@@ -449,5 +449,5 @@ def lez040_checkpoint_pins(ctx):
     return lines
 
 
-# The check as an object of verify's kind, outside its catalogue (see `PINS`).
-PINS_CHECK = Check(fn=lez040_checkpoint_pins, **PINS)
+# The check as an object of verify's kind, registered in its catalogue (see `PINS`).
+PINS_CHECK = register(Check(fn=lez040_checkpoint_pins, **PINS))
