@@ -428,6 +428,33 @@ class Lez040ClientsVerifyTamperTests(unittest.TestCase):
         self.assertEqual(out[:4], ['{"bridge_seed":"(not recorded)"}'] * 4, out)
         self.assertEqual(out[4:], ['{"ok":true,"result":{"active":true}}', '{"hex":"0x","v":null,"s":""}'], out)
 
+    def test_62_the_v040_release_writes_its_journal_beside_the_input_as_rc3_does(self):
+        # The owner's live v0.4.0 round trip (deploy/testnet/V040-LIVE-ROUNDTRIP.md, step 2.8): ferrata-bridge-release
+        # needs FILE.json beside `ferrata release --input-out FILE.input`; only the rc3 patch wrote it. A LEZ v0.4.0 build
+        # writes it now, in the same bytes (cli/src/flow.rs's unit test holds the helper to them), and the rc3 patch
+        # still applies to the tree unchanged.
+        flow = (ROOT / "cli/src/flow.rs").read_text(encoding="utf-8")
+        patch = (ROOT / "deploy/testnet/cli-rc3/cli-rc3.patch").read_text(encoding="utf-8")
+        body = re.search(r"^\+\s*let body = (serde_json::json!\(\{ \"kind\": \"release\", \"journal\": hex::encode\()&plan\.journal(\) \}\));$",
+                         patch, re.M)
+        self.assertTrue(body, "the rc3 patch's journal line")
+        helper = re.search(r"(?ms)^pub\(crate\) fn write_release_meta\(input: &Path, journal: &\[u8\]\) -> Result<PathBuf> \{\n"
+                           r"    let meta = input\.with_extension\(\"json\"\);\n    let body = (.*?);\n", flow)
+        self.assertTrue(helper, "write_release_meta")
+        self.assertEqual(helper.group(1), body.group(1) + "journal" + body.group(2))
+        release = re.search(r"(?ms)^pub async fn release_burn<.*?^}\n", flow).group(0)
+        self.assertRegex(release, r'#\[cfg\(feature = "lez-040"\)\]\n\s*\{\n\s*if let Some\(path\) = &o\.input_out \{\n'
+                                  r'\s*let meta = write_release_meta\(path, &plan\.journal\)\?;')
+        touched = re.findall(r"^\+\+\+ b/(\S+)$", patch, re.M)
+        with tempfile.TemporaryDirectory(prefix="rc3-patch-", dir=SCRATCH) as temporary:
+            for rel in touched:
+                (Path(temporary) / rel).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(ROOT / rel, Path(temporary) / rel)
+            r = subprocess.run(["patch", "-p1", "--dry-run", "-i", str(ROOT / "deploy/testnet/cli-rc3/cli-rc3.patch")],
+                               cwd=temporary, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertNotIn("FAILED", r.stdout)
+
     def test_59_the_recorders_scrub_removes_the_log_without_its_seed_file(self):
         script = (ROOT / "cli/v040/roundtrip-clients.sh").read_text(encoding="utf-8")
         function = re.search(r"^SEED_LINE=.*?^scrub_bridge_seeds\(\) \{\n.*?^\}\n", script, re.M | re.S).group(0)
