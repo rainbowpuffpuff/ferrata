@@ -211,6 +211,57 @@ class Record(unittest.TestCase):
         self.rehashed("capture-1", flip(b, 2 * m.GLOAS_HEADER + 288 + 64 + 40))
         self.fails("capture-1: the sync committee's BLS signature does not verify")
 
+    def test_another_valid_update_for_the_same_block_is_refused(self):
+        # review M3: capture-1's finality update signed one slot later (the same fork, so the same signing root: its
+        # BLS signature still verifies, its roots, branches and block binding hold); the Open on LEZ carried the other
+        u = bytearray((self.tmp / m.RUN / "lez/inputs/capture-1/finality_update.ssz").read_bytes())
+        at = 2 * m.GLOAS_HEADER + 448
+        u[at:at + 8] = (m.u64(bytes(u), at) + 1).to_bytes(8, "little")
+        self.rehashed("capture-1", bytes(u))
+        self.fails("LEZ: the Open at block 134 does not carry capture-1's update byte for byte")
+
+    def export(self):
+        import io
+        import tarfile
+        import subprocess
+        raw = (self.tmp / m.RUN / "lez/session-b/driver-export.tar.zst").read_bytes()
+        try:
+            from compression import zstd
+            data = zstd.decompress(raw)
+        except ImportError:
+            data = subprocess.run(["zstd", "-q", "-d", "-c"], input=raw, capture_output=True, check=True).stdout
+        with tarfile.open(fileobj=io.BytesIO(data)) as t:
+            return t.extractfile("export/blocks.borsh").read()
+
+    def repack(self, blocks: bytes):
+        import io
+        import subprocess
+        import tarfile
+        buf = io.BytesIO()
+        with tarfile.open(fileobj=buf, mode="w") as t:
+            info = tarfile.TarInfo("export/blocks.borsh")
+            info.size = len(blocks)
+            t.addfile(info, io.BytesIO(blocks))
+        try:
+            from compression import zstd
+            data = zstd.compress(buf.getvalue())
+        except ImportError:
+            data = subprocess.run(["zstd", "-q", "-c"], input=buf.getvalue(), capture_output=True, check=True).stdout
+        (self.tmp / m.RUN / "lez/session-b/driver-export.tar.zst").write_bytes(data)
+
+    def test_the_export_repacks_unchanged(self):
+        self.repack(self.export())
+        lines = m.zone_v040_realcl(self.ctx)
+        self.assertTrue(any(x.startswith("LEZ: the zone's blocks 60..214") for x in lines))
+
+    def test_an_altered_init_in_the_export_is_refused(self):
+        # review M3: one byte of the Init's bootstrap changed in the zone's block 60 (its hash no longer recomputes)
+        raw = self.export()
+        header = (self.tmp / m.RUN / "eth/lc/bootstrap.ssz").read_bytes()[m.ELECTRA_BOOTSTRAP_FIXED:]
+        at = raw.index(header)  # the bootstrap's light-client header, inside the Init's compact bootstrap
+        self.repack(flip(raw, at + 100))
+        self.fails("LEZ: block 60's hash does not recompute from its bytes")
+
     def test_period_update_forged_signature_with_its_source_hash_is_refused(self):
         # review M1: update_0.ssz's aggregate signature changed and SOURCE.json's recorded hash refreshed
         import hashlib

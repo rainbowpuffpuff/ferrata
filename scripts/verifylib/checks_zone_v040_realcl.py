@@ -11,18 +11,24 @@ the configuration, as lez/wire's `instance_id`); and the sync committee's BLS si
 (decompressed, in G1's r-torsion, summing to its aggregate key) and every recorded update's aggregate signature by its
 participants over its signing root, under the devnet's genesis validators root and fork versions (FastAggregateVerify,
 scripts/verifylib/bls12381.py; the Rust differential, helios_step_oracle.rs, replays the same files through Helios and
-the program's step path). :func:`roundtrip` of checks_zone_v040 runs over the same record for the zone, the
-attestations, the proofs and the vault.
+the program's step path); and that the LEZ transactions that applied them carry these files byte for byte
+(:func:`lez_applied`: session B's driver export of the zone's blocks, each block from session A's Init to the
+checkpoint's tip rehashed and chained to the proven tip). :func:`roundtrip` of checks_zone_v040 runs over the same
+record for the zone, the attestations, the proofs and the vault.
 """
 from __future__ import annotations
 
 import hashlib
 import importlib.util
+import io
 import json
 import re
+import subprocess
+import tarfile
 
-from . import bls12381, checks_f7, checks_zone_v040
+from . import bls12381, checks_f7, checks_zone_v040, lez040
 from .core import check, fail_if
+from .lez import Reader
 
 RUN = "e2e/runs/zone-bridge-v040-realcl"
 FORKS = ["GENESIS", "ALTAIR", "BELLATRIX", "CAPELLA", "DENEB", "ELECTRA", "FULU", "GLOAS", "HEZE"]
@@ -77,10 +83,18 @@ def beacon_root(h: bytes) -> bytes:
     return merkleize([h[0:8] + bytes(24), h[8:16] + bytes(24), h[16:48], h[48:80], h[80:112]])
 
 
+def _key_root(k: bytes) -> bytes:
+    return sha(k[:32], k[32:48] + bytes(16))
+
+
+def pubkeys_root(c: bytes) -> bytes:
+    """hash_tree_root of a SyncCommittee's 512 public keys (48 bytes each, two chunks)."""
+    return merkleize([_key_root(c[i * PK:(i + 1) * PK]) for i in range(COMMITTEE)])
+
+
 def committee_root(c: bytes) -> bytes:
-    """hash_tree_root(SyncCommittee): its 512 public keys and the aggregate key (48 bytes each, two chunks)."""
-    key = lambda k: sha(k[:32], k[32:48] + bytes(16))
-    return sha(merkleize([key(c[i * PK:(i + 1) * PK]) for i in range(COMMITTEE)]), key(c[COMMITTEE * PK:COMMITTEE_BYTES]))
+    """hash_tree_root(SyncCommittee): its 512 public keys and the aggregate key."""
+    return sha(pubkeys_root(c), _key_root(c[COMMITTEE * PK:COMMITTEE_BYTES]))
 
 
 def branch_ok(leaf: bytes, branch: list[bytes], gindex: int, root: bytes) -> bool:
@@ -283,6 +297,164 @@ def ws_period(total_gwei: int) -> int:
     return 256 + 10 * total_gwei // (churn * 2 * 100)
 
 
+FORK_BYTE = {"electra": 3, "gloas": 4}  # ferrata-core's Fork, as the compact witnesses and Config's store fork name it
+ATTEST = {0: "Init", 1: "Open", 2: "Miller", 3: "adoption part", 4: "Finish"}  # the attestation program's instructions
+
+
+def le32(n: int) -> bytes:
+    return n.to_bytes(4, "little")
+
+
+def summary(c: bytes) -> bytes:
+    """ferrata-core's CommitteeSummary of a SyncCommittee: its public keys' root and its aggregate key."""
+    return pubkeys_root(c) + c[COMMITTEE * PK:COMMITTEE_BYTES]
+
+
+def compact_bootstrap(b: bytes) -> bytes:
+    """The Init's bootstrap (ferrata-core CompactBootstrap) of a bootstrap.ssz: the fork byte, the light-client header
+    (length-prefixed), the committee's summary, its branch."""
+    bt = bootstrap(b)
+    if bt["layout"] == "electra":
+        h, branch = b[ELECTRA_BOOTSTRAP_FIXED:], b[4 + COMMITTEE_BYTES:ELECTRA_BOOTSTRAP_FIXED]
+    else:
+        h, branch = b[:GLOAS_HEADER], b[GLOAS_HEADER + COMMITTEE_BYTES:]
+    return bytes([FORK_BYTE[bt["layout"]]]) + le32(len(h)) + h + summary(bt["committee"]) + branch
+
+
+def compact_update(b: bytes) -> bytes:
+    """An Open's update (ferrata-core CompactUpdate, as scripts/verifylib/lc.py decodes it) of an update's SSZ: the fork
+    byte, the attested header, the next committee's summary and branch (a finality update: none, its branch zero), the
+    finalized header, the finality branch, the sync aggregate, the signature slot."""
+    u, C, H = update(b), COMMITTEE_BYTES, GLOAS_HEADER
+    if u["layout"] == "gloas" and u["kind"] == "finality":
+        att, fin, nxt = b[:H], b[H:2 * H], b"\0" + bytes(11 * 32)
+    elif u["layout"] == "gloas":
+        f0 = H + C + 352
+        att, fin, nxt = b[:H], b[f0:f0 + H], b"\1" + summary(b[H:H + C]) + b[H + C:f0]
+    else:
+        a0, f0 = u32(b, 0), u32(b, 4 + C + 192)
+        att, fin, nxt = b[a0:f0], b[f0:], b"\1" + summary(b[4:4 + C]) + b[4 + C:4 + C + 192]
+    return (bytes([FORK_BYTE[u["layout"]]]) + le32(len(att)) + att + nxt + le32(len(fin)) + fin
+            + b"".join(u["finality_branch"]) + u["bits"] + u["signature"] + u["signature_slot"].to_bytes(8, "little"))
+
+
+def adoption_ok(msg: bytes, committee: bytes, parts: int) -> bool:
+    """An adoption part (instruction 3: the part, u32 n, n keys uncompressed as x ‖ y) is its share of `committee`:
+    each key's x its compressed key's, y on the curve, with the sign the compressed key's flag names."""
+    per = COMMITTEE // parts
+    part = msg[1] if len(msg) > 1 else parts
+    if part >= parts or len(msg) < 6 or u32(msg, 2) != per or len(msg) != 6 + 96 * per:
+        return False
+    P = bls12381.P
+    for i in range(per):
+        pk, k = committee[(part * per + i) * PK:(part * per + i + 1) * PK], msg[6 + 96 * i:6 + 96 * (i + 1)]
+        x, y = int.from_bytes(k[:48], "big"), int.from_bytes(k[48:], "big")
+        if k[:48] != bytes([pk[0] & 0x1F]) + pk[1:] or not y < P or (y * y - x ** 3 - 4) % P or (y > P - y) != bool(pk[0] & 0x20):
+            return False
+    return True
+
+
+def _unzstd(raw: bytes) -> bytes:
+    try:
+        from compression import zstd  # Python 3.14's standard library
+    except ImportError:  # earlier Pythons: the zstd tool, as scripts/scrub_records.py
+        return subprocess.run(["zstd", "-q", "-d", "-c"], input=raw, capture_output=True, check=True).stdout
+    return zstd.decompress(raw)
+
+
+def export_blocks(ctx, run: str) -> list[dict]:
+    """Session B's driver export (lez/session-b/driver-export.tar.zst, export/blocks.borsh): the zone's blocks from 1 as
+    its sequencer served them (borsh Vec<Block>, the program bytecode elided), each read by lez040.decode_block."""
+    data = _unzstd(ctx.path(f"{run}/lez/session-b/driver-export.tar.zst").read_bytes())
+    with tarfile.open(fileobj=io.BytesIO(data)) as t:
+        raw = t.extractfile("export/blocks.borsh").read()
+    r, out = Reader(raw), []
+    for _ in range(r.u32()):
+        start = r.pos
+        r.take(80)  # the header: id, parent hash, hash, timestamp
+        r.vec(lez040.read_transaction)
+        r.vec(lez040._receipt)
+        r.u8()
+        out.append(lez040.decode_block(raw[start:r.pos]))
+    r.finish("blocks.borsh")
+    return out
+
+
+def lez_applied(ctx, run: str, exp, config: bytes, cp: bytes, boot_raw: bytes, updates: list, parts: int) -> list[str]:
+    """The attestation program's transactions on the zone carry the recorded files byte for byte: the Init the
+    configuration, the checkpoint and the compact bootstrap.ssz; each Open the compact form of its update's SSZ (in
+    the order the updates were signed: update_<p>, then the captures); the adoption parts the committees' keys. Each
+    block from the Init to the checkpoint's tip recomputes its hash and names its parent's, and their hashes are
+    blocks.tsv's (whose tip row is the proven journal's word 14, checks_zone_v040) and session A's tip's."""
+    read = lambda rel: ctx.path(rel).read_bytes()
+    blocks = export_blocks(ctx, run)
+    ids = [b["header"]["block_id"] for b in blocks]
+    if not exp(ids == list(range(1, len(ids) + 1)), "LEZ: the driver export's blocks are not 1.. in order"):
+        return []
+    a = json.loads(read(f"{run}/lez/session-a/session-a.json"))
+    program = bytes.fromhex(a["attestation"]["account"].removeprefix("0x"))
+    txs = [(b, i, t) for b in blocks for i, t in enumerate(b["transactions"])
+           if t.get("root") and t["root"]["to"]["program_account_id"] == program]
+    if not exp(txs, "LEZ: no transaction to the attestation program in the driver export"):
+        return []
+    first = txs[0][0]["header"]["block_id"]
+    for b in blocks[first - 1:]:
+        n = b["header"]["block_id"]
+        exp(b["hash_ok"], f"LEZ: block {n}'s hash does not recompute from its bytes")
+        exp(n == first or b["header"]["prev_block_hash"] == blocks[n - 2]["header"]["hash"],
+            f"LEZ: block {n} does not name block {n - 1}'s hash as its parent")
+    rows = [ln.split("\t") for ln in read(f"{run}/checkpoint/blocks.tsv").decode().splitlines()[1:]]
+    named = {int(r[0]): r[1] for r in rows if len(r) > 1}
+    exp(len(blocks) in named, f"LEZ: the export's last block {len(blocks)} is not in checkpoint/blocks.tsv")
+    for n, h in named.items():
+        if n <= len(blocks):
+            exp(blocks[n - 1]["header"]["hash"].hex() == h, f"LEZ: block {n}'s hash is not checkpoint/blocks.tsv's")
+    tip_a = int(a["tip"]["id"])
+    exp(0 < tip_a <= len(blocks) and "0x" + blocks[tip_a - 1]["header"]["hash"].hex() == a["tip"]["hash"],
+        f"LEZ: session A's tip {tip_a} is not the export's block")
+    # the instructions in order: the Init and its adoption; per update its Open, Miller, the next committee's adoption
+    # (a period update), its Finish
+    want = [0] + [3] * parts
+    for w, raw in updates:
+        want += [1, 2] + ([3] * parts if update(raw)["kind"] == "period" else []) + [4]
+    got = [t["root"]["message"][:1] for _, _, t in txs]
+    if not exp(got == [bytes([d]) for d in want], "LEZ: the attestation program's transactions are "
+               f"{[ATTEST.get(g[0], g.hex()) if g else '-' for g in got]}, not {[ATTEST[d] for d in want]}"):
+        return []
+    committees, at = [bootstrap(boot_raw)["committee"]], []
+    opens = iter(updates)
+    current = None
+    for b, i, t in txs:
+        n, msg = b["header"]["block_id"], t["root"]["message"]
+        exp(lez040.outcome(b, i) == "applied", f"LEZ: block {n}'s {ATTEST[msg[0]]} was not applied")
+        if msg[0] == 0:
+            L = u32(msg, 235) if len(msg) >= 239 else -1
+            exp(len(msg) == 239 + L and msg[1:203] == config, f"LEZ: the Init (block {n}) does not carry the devnet's configuration")
+            exp(msg[203:235] == cp, f"LEZ: the Init (block {n}) does not carry the checkpoint")
+            exp(msg[239:] == compact_bootstrap(boot_raw), f"LEZ: the Init (block {n}) does not carry bootstrap.ssz byte for byte")
+            at.append(f"Init {n}")
+        elif msg[0] == 1:
+            current = next(opens)
+            L = u32(msg, 1) if len(msg) >= 5 else -1
+            L2 = u32(msg, 5 + L) if 0 <= L and len(msg) >= 9 + L else -1
+            exp(0 <= L2 and len(msg) == 9 + L + L2 and msg[5:5 + L] == compact_update(current[1]),
+                f"LEZ: the Open at block {n} does not carry {current[0]}'s update byte for byte")
+            if update(current[1])["kind"] == "period":
+                committees.append(update(current[1])["next"])
+            at.append(f"Open {n} ({current[0]})")
+        elif msg[0] == 3:
+            exp(adoption_ok(msg, committees[-1], parts), f"LEZ: the adoption part at block {n} is not "
+                f"{'the bootstrap' if current is None else current[0]}'s committee's keys")
+        else:
+            exp(len(msg) == 1, f"LEZ: block {n}'s {ATTEST[msg[0]]} carries data")
+    return [f"LEZ: the zone's blocks {first}..{len(blocks)} (session B's driver export) recompute their hashes and each "
+            f"names its parent's; they are checkpoint/blocks.tsv's to the tip {len(blocks)} (the proven journal's word 14) "
+            f"and session A's tip {tip_a}; the attestation program's {len(txs)} transactions there, all applied, carry "
+            f"these files byte for byte: {', '.join(at)}: the configuration, the checkpoint and the compact bootstrap; "
+            "the compact updates; the adoption parts the bootstrap's and the period update's next committee's keys "
+            "(x and the sign of y each)"]
+
+
 def config_borsh(chain: dict, store_fork: int, adoption_parts: int) -> bytes:
     """borsh(lez/wire Config) in field order."""
     le = lambda v, n: int(v).to_bytes(n, "little")
@@ -483,7 +655,7 @@ def devnet_lc(ctx, run: str, captures=("capture-1", "capture-2"), adoption_parts
                      "version at its signature slot - 1, the devnet's genesis validators root): scripts/verifylib/bls12381.py")
     # -- the LEZ instance session A created: the instance of this configuration and checkpoint
     a = js(f"{run}/lez/session-a/session-a.json")
-    store_fork = {"electra": 3, "gloas": 4}[boot["layout"]]
+    store_fork = FORK_BYTE[boot["layout"]]
     iid = sha(DOMAIN, b"instance-id", config_borsh(chain, store_fork, adoption_parts), cp)
     account = bytes.fromhex(a["attestation"]["account"].removeprefix("0x"))
     root_id = sha(BRIDGE_DOMAIN, b"attestation-root", account, iid)
@@ -497,9 +669,12 @@ def devnet_lc(ctx, run: str, captures=("capture-1", "capture-2"), adoption_parts
     lines.append(f"LEZ instance: session A's attestationRootId {a['attestationRootId'][:12]}… = H(program ‖ instance id), the "
                  "instance id H(config ‖ checkpoint) recomputed over chain.json (genesis validators root, fork versions "
                  "and epochs, slot length, weak-subjectivity period) and the bootstrap's checkpoint")
-    lines.append("LIMIT: the LEZ transactions that applied these updates are not decoded from the recorded node answers "
-                 "and matched to these files byte for byte; session A's instance id (over this configuration and "
-                 "checkpoint) and the driver's logs name them")
+    # -- the LEZ transactions that applied these files (only over records that hold so far: it reads every block)
+    if not problems:
+        applied = [(w, f"{L}/{w}.ssz" if w.startswith("update_") else f"{run}/lez/inputs/{w}/finality_update.ssz")
+                   for w, _ in signed]
+        lines += lez_applied(ctx, run, exp, config_borsh(chain, store_fork, adoption_parts), cp,
+                             read(f"{L}/bootstrap.ssz"), [(w, read(rel)) for w, rel in applied], adoption_parts)
     fail_if(problems, f"{run}: the devnet's light-client records differ")
     return lines
 
@@ -535,7 +710,8 @@ def replays(ctx, run: str) -> list[str]:
        what="the devnet's configuration against its node's answers; the sync committee's BLS signatures of every recorded "
             "update (FastAggregateVerify, standard library); the bootstrap's, period update's and finality "
             "updates' roots and branches; each capture's block bound to its finality update; the LEZ instance's id over "
-            "the devnet's configuration; then the round trip's attestations, burns, proofs and vault (checks_zone_v040)",
+            "the devnet's configuration; the LEZ transactions that applied these files carry them byte for byte (session "
+            "B's driver export, its blocks chained to the proven tip); then the round trip's attestations, burns, proofs and vault (checks_zone_v040)",
        against="the run's eth/ (config, genesis, the beacon node's light-client answers), lez/ (session A, the captures) "
                "and the round trip's zone, checkpoint, release and vault records",
        inputs=(RUN, "e2e/realcl/PINS", "e2e/crown/mpt.py", "scripts/fetch-mainnet-e2e.py", checks_f7.DEPLOY_SCRIPT,
