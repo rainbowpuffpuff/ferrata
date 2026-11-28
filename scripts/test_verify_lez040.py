@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -71,13 +72,14 @@ class Lez040VerifyTamperTests(unittest.TestCase):
 
     def _copy(self, cid: str, destination: Path) -> Path:
         rels = list(self.checks[cid].inputs)
-        if cid == "lez040-catalogue":  # the paths a "tested on v0.4.0" row's commands name, which the check requires
-            import re
+        if cid == "lez040-catalogue":  # tested commands' paths, and every shell script ci_model's trace can enter
             text = (ROOT / PORT).read_text(encoding="utf-8")
             for _, status, evidence in checks_lez040._catalogue_rows(text):
                 if status == "tested on v0.4.0":
-                    for command in re.findall(r"`((?:python3|node|cargo|bash|just|forge) [^`]*)`", evidence):
+                    for command in checks_lez040._tested_commands(evidence):
                         rels += [t for t in command.split() if "/" in t and (ROOT / t).exists()]
+            shells = subprocess.run(["git", "ls-files", "*.sh"], cwd=ROOT, capture_output=True, text=True, check=True)
+            rels += shells.stdout.splitlines()
         for rel in dict.fromkeys(rels):
             source = ROOT / rel
             target = destination / rel
@@ -398,6 +400,68 @@ class Lez040VerifyTamperTests(unittest.TestCase):
             (other / "x.json").write_text("{}", encoding="utf-8")
             _catalogue_row(root, "S2", "recorded run", "`idl/generated/at-f739d8a-lez-a255b42c-other/`")
         self._altered("lez040-catalogue", edit, "no other lez040 check's inputs")
+
+    # Tested-on-v0.4.0 means its failure gates a push/pull-request run, not merely that a path occurs in CI text.
+    def _c1_command(self, root: Path, command: str) -> None:
+        _catalogue_row(root, "C1", "tested on v0.4.0", f"`{command}`")
+
+    def test_53_catalogue_a_verify_recheck_alone_is_no_test(self):
+        """A quick verify.py check CI runs re-reads a record or the source: it backs a row, but a row is tested on
+        v0.4.0 only through a test CI runs on it."""
+        def edit(root):
+            self._c1_command(root, "python3 -I scripts/verify.py lez040-image-ids")
+        self._altered("lez040-catalogue", edit, "a verify.py re-check, not a test")
+
+    def test_54_catalogue_privacy_shard_does_not_gate(self):
+        def edit(root):
+            self._c1_command(root, "FERRATA_LEZ_TAG=v0.4.0 bash scripts/ci/lez-harness.sh --shard updater-privacy")
+        self._altered("lez040-catalogue", edit, "continue-on-error")
+
+    def test_55_catalogue_gating_shard_with_leading_env_passes(self):
+        with tempfile.TemporaryDirectory(prefix="catalogue-harness3-", dir=SCRATCH) as temporary:
+            root = self._copy("lez040-catalogue", Path(temporary))
+            self._c1_command(root, "FERRATA_LEZ_TAG=v0.4.0 bash scripts/ci/lez-harness.sh --shard harness-3")
+            result = self._run("lez040-catalogue", root)
+        self.assertEqual(result.status, "PASS", result.lines)
+
+    def test_56_catalogue_node_test_in_continue_on_error_job_fails(self):
+        def edit(root):
+            _replace(root / ".github/workflows/ci.yml", "  msg:\n    runs-on: ubuntu-latest\n",
+                     "  msg:\n    continue-on-error: true\n    runs-on: ubuntu-latest\n")
+            rel = "deploy/testnet/web/wallet/test/conformance040.test.mjs"
+            target = root / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(ROOT / rel, target)
+            self._c1_command(root, f"FERRATA_LEZ_TAG=v0.4.0 node --test {rel}")
+        self._altered("lez040-catalogue", edit, "continue-on-error")
+
+    def test_57_catalogue_manual_only_test_fails(self):
+        def edit(root):
+            rel = "scripts/test_lez040_manual.py"
+            shutil.copy2(ROOT / "scripts/test_lez040_decode.py", root / rel)
+            workflow = root / ".github/workflows/v040-manual.yml"
+            workflow.write_text(f"""name: manual v0.4.0
+on: workflow_dispatch
+jobs:
+  manual-v040:
+    runs-on: ubuntu-latest
+    steps:
+      - run: python3 -I {rel}
+""", encoding="utf-8")
+            self._c1_command(root, f"FERRATA_LEZ_TAG=v0.4.0 python3 -I {rel}")
+        self._altered("lez040-catalogue", edit, "workflow_dispatch")
+
+    def test_58_catalogue_test_no_job_runs_fails(self):
+        def edit(root):
+            rel = "scripts/test_lez040_not_in_ci.py"
+            shutil.copy2(ROOT / "scripts/test_lez040_decode.py", root / rel)
+            self._c1_command(root, f"python3 -I {rel}")
+        self._altered("lez040-catalogue", edit, "no command of an on_change job runs it")
+
+    def test_59_catalogue_verify_tests_tier_does_not_count_as_all(self):
+        def edit(root):
+            self._c1_command(root, "python3 -I scripts/verify.py lez040-spel-rerun")
+        self._altered("lez040-catalogue", edit, "not in the quick tier")
 
 
 if __name__ == "__main__":

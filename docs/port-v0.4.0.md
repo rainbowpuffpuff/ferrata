@@ -44,8 +44,9 @@ RISC Zero pins at each, as GitHub listed them on 28 November 02:15Z, are in
   - **clients** (`lez-040-clients`): the `ferrata` CLI and its wallet, the Logos modules, the chain service, relayer
     and monitor, `lez-read`, the web wallet and explorer (transaction, fee, receipt and wallet formats);
   - **verify** (`lez-040-verify`): this page, SPEL and the IDLs on v0.4.0, the `verify` checks, the docs and rows.
-- **Status words**: *not started*; *building* (work on a piece's branch, named by commit); *tested on v0.4.0* (a named
-  test passes against v0.4.0; the command is in the Evidence column); *recorded run* (a run on v0.4.0 is recorded in
+- **Status words**: *not started*; *building* (work on a piece's branch, named by commit); *tested on v0.4.0* (a named test passes against v0.4.0, and a CI job runs it on v0.4.0 on every push without
+  `continue-on-error`, so that its failure fails the run; the command is in the Evidence column; a `verify.py` re-check of a
+  record backs a row but does not make it tested); *recorded run* (a run on v0.4.0 is recorded in
   the repository; its path is in the Evidence column); *not ported* (a change after v0.4.0 that Ferrata does not follow, argued in LEZ's own words, with the record of what LEZ changed and the check that holds the row to it). A row takes the weakest status of its parts, and moves only on
   evidence that exists; `python3 -I scripts/verify.py lez040-catalogue` holds the Evidence column to that.
 

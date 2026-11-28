@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import json
-import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -53,8 +53,10 @@ class Lez040Rc5TamperTests(unittest.TestCase):
             text = (ROOT / PORT).read_text(encoding="utf-8")
             for _, status, evidence in checks_lez040._catalogue_rows(text):
                 if status == "tested on v0.4.0":
-                    for command in re.findall(r"`((?:python3|node|cargo|bash|just|forge) [^`]*)`", evidence):
+                    for command in checks_lez040._tested_commands(evidence):
                         rels += [word for word in command.split() if "/" in word and (ROOT / word).exists()]
+            shells = subprocess.run(["git", "ls-files", "*.sh"], cwd=ROOT, capture_output=True, text=True, check=True)
+            rels += shells.stdout.splitlines()
         for rel in dict.fromkeys(rels):
             source, target = ROOT / rel, destination / rel
             target.parent.mkdir(parents=True, exist_ok=True)
