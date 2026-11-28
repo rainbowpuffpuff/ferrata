@@ -22,6 +22,17 @@ from urllib import error as urlerror, request as urlrequest
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 BUILDS = ("v0.4.0-rc1", "v0.4.0-rc3", "v0.4.0")
+LEZ_READ = ROOT / "scripts/lez-read.py"
+# The decoder lez-read selects for a network, read from its Reader (its probe, no block read): a stand-in serves no
+# blocks, so the head's read error alone would not show which generation lez-read chose (review round 1, finding 1).
+LEZ_READ_SELECTION = (
+    "import importlib.util, sys\n"
+    "spec = importlib.util.spec_from_file_location('lez_read', sys.argv[1])\n"
+    "m = importlib.util.module_from_spec(spec)\n"
+    "spec.loader.exec_module(m)\n"
+    "r = m.Reader(sys.argv[2], 512, 'auto')\n"
+    "print('selected ' + r.lez_version + ('' if r.sure else ' (provisional)'))\n"
+)
 STANDIN_KINDS = (
     "v040", "v040-boot", "rc3", "gateway-rc3", "unknown-null",
     "unknown-error", "unknown-html", "unknown-garbage", "unknown-state",
@@ -475,7 +486,7 @@ class Matrix:
         return done
 
     def run_lez_read(self, network):
-        command = [sys.executable, "-I", str(ROOT / "scripts/lez-read.py"), "--lez", network.site,
+        command = [sys.executable, "-I", str(LEZ_READ), "--lez", network.site,
                    "--lez-version", "auto", "--json", "head"]
         before = len(network.standin.requests) if network.standin else 0
         # A real head may be large and its reader has a 120 second budget.
@@ -501,6 +512,18 @@ class Matrix:
             bad.append(f"decoded as {version}, expected {network.expected}")
         if code == 0 and version != network.expected:
             bad.append(f"successful head names {version}, expected {network.expected}")
+        if network.standin and methods[:1] != ["getSequencerStatus"]:
+            bad.append(f"no version probe before the read: {methods[:3]}")
+        # Which decoder lez-read selects, observed directly: the network's own on a known one, rc3 provisionally on an
+        # unknown answer.
+        scode, soutput, _ = run_command([sys.executable, "-I", "-c", LEZ_READ_SELECTION, str(LEZ_READ), network.site],
+                                        self.timeout)
+        m = re.search(r"^selected (\S+(?: \(provisional\))?)$", soutput, re.M)
+        selected = m.group(1) if scode == 0 and m else f"error (exit {scode})"
+        c["observed"]["selected"] = selected
+        want = "v0.4.0-rc3 (provisional)" if network.expected == "unknown" else network.expected
+        if selected != want:
+            bad.append(f"lez-read selects {selected}, expected {want}")
         # A failing head is expected from a stand-in (its reads all fail). It is
         # still a valid observation: output records the error and methods above
         # prove auto-probing/read-only behavior. Real writes are impossible: this
@@ -617,13 +640,9 @@ class Matrix:
         verdict = expected_verdict(build, network.expected)
         c = base_cell(client, network, build, verdict)
         c.update(command=shown, exit_code=code, output=clip(output), received_methods=methods)
-        if executable == "ferrata-relayer" and "getSequencerStatus" not in methods:
-            # The relayer currently completes an Ethereum vault bootstrap first.
-            # With no Ethereum deployment here, it cannot be driven to lezver.
-            c["status"] = "skip"
-            c["observed"] = {"version": "not reached"}
-            c["reason"] = "the client's Ethereum bootstrap precedes lezver::require; no LEZ request was made without a valid Ethereum deployment"
-            return c
+        # The relayer reads the LEZ version before its Ethereum start-up (59403b3e), so it is held like every other
+        # client: a relayer that makes no LEZ request fails below (review round 1, finding 2; matrix-1 was recorded with
+        # a skip here, before that fix).
         bad = []
         if "getSequencerStatus" not in methods:
             bad.append("lezver::require was not reached")

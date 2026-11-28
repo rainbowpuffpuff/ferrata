@@ -6,6 +6,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import unittest
@@ -157,6 +158,47 @@ class MatrixIntegrationTests(unittest.TestCase):
         self.assertGreater(report["summary"]["skip"], 0)
         self.assertTrue(all(c["status"] == "skip" and "missing executable" in c["reason"]
                             for c in report["results"]))
+
+    def test_lez_read_without_its_version_probe_fails(self):
+        # lez-read forced to rc3's decoder (no probe), in a copy: its stand-in cells must fail (review round 1, finding 1:
+        # the head's read error alone passed them).
+        copy = OUT / "lez-read-no-probe"
+        if copy.exists():
+            shutil.rmtree(copy)
+        shutil.copytree(ROOT / "scripts" / "verifylib", copy / "scripts" / "verifylib")
+        source = (ROOT / "scripts" / "lez-read.py").read_text()
+        probe = 'lez_version = "v0.4.0" if lez040.probe(self.site + "/rpc") == "v0.4.0" else "v0.4.0-rc3"'
+        self.assertEqual(source.count(probe), 1)
+        (copy / "scripts" / "lez-read.py").write_text(source.replace(probe, 'lez_version = "v0.4.0-rc3"'))
+        saved, vm.LEZ_READ = vm.LEZ_READ, copy / "scripts" / "lez-read.py"
+        try:
+            out = OUT / "test-version-matrix-lez-read-no-probe"
+            matrix = vm.Matrix(out, network_names=["v040", "rc3"], include_js=False, include_rust=False)
+            self.assertFalse(matrix.run(), "a lez-read that never probes must not pass")
+        finally:
+            vm.LEZ_READ = saved
+        cells = {c["network"]: c for c in json.loads((out / "matrix.json").read_text())["results"]}
+        self.assertEqual(cells["v040"]["status"], "fail")
+        self.assertIn("no version probe before the read", cells["v040"]["reason"])
+        self.assertIn("lez-read selects v0.4.0-rc3, expected v0.4.0", cells["v040"]["reason"])
+        self.assertIn("no version probe before the read", cells["rc3"]["reason"])
+
+    def test_relayer_that_makes_no_lez_request_fails(self):
+        # A relayer with the old order (Ethereum first, 59403b3e's parent) on the matrix's closed Ethereum port: no LEZ
+        # request, exit 1. It must fail, not skip (review round 1, finding 2).
+        bins = OUT / "old-order-relayer"
+        bins.mkdir(parents=True, exist_ok=True)
+        relayer = bins / "ferrata-relayer"
+        relayer.write_text("#!/bin/sh\necho 'Error: the Ethereum endpoint did not answer within 0 s' >&2\nexit 1\n")
+        relayer.chmod(0o755)
+        out = OUT / "test-version-matrix-old-order-relayer"
+        matrix = vm.Matrix(out, bins={"v0.4.0": str(bins)}, builds=["v0.4.0"], network_names=["rc3"],
+                           include_js=False, include_python=False)
+        self.assertFalse(matrix.run(), "a relayer that never reads the LEZ version must fail the matrix")
+        report = json.loads((out / "matrix.json").read_text())
+        cell = next(c for c in report["results"] if c["client"] == "rust:ferrata-relayer")
+        self.assertEqual(cell["status"], "fail")
+        self.assertIn("lezver::require was not reached", cell["reason"])
 
 
 if __name__ == "__main__":
