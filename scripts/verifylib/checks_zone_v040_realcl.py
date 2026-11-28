@@ -280,8 +280,17 @@ def devnet_lc(ctx, run: str, captures=("capture-1", "capture-2"), adoption_parts
                       upd["attested"]["state_root"]), f"update_{period}: the next committee's branch does not verify")
         exp((upd["signature_slot"] // SLOTS_PER_EPOCH) // EPOCHS_PER_PERIOD == period, f"update_{period}: not signed in period {period}")
         exp(signers(upd) * 3 >= 2 * COMMITTEE, f"update_{period}: {signers(upd)}/512 signers, below two thirds")
+        # a finality update (lcbase.py writes no other): its finalized header under the attested state root
+        fin_beacon = upd["finalized_raw"][:112] if upd["layout"] == "electra" else upd["finalized"]["beacon"]
+        fin_slot = u64(fin_beacon)
+        exp(fin_slot > 0 and branch_ok(beacon_root(fin_beacon), upd["finality_branch"],
+                                       GINDEX["finalized_root"][upd["layout"]], upd["attested"]["state_root"]),
+            f"update_{period}: not a finality update whose finality branch verifies")
+        exp(fin_slot <= upd["attested"]["slot"], f"update_{period}: finalized after its attested slot")
         lines.append(f"update_{period}: {upd['layout']}, attested slot {upd['attested']['slot']}, signed at {upd['signature_slot']} "
-                     f"by {signers(upd)}/512; the next committee verifies under the attested state root")
+                     f"by {signers(upd)}/512; it finalizes slot {fin_slot}"
+                     + (" (the checkpoint)" if beacon_root(fin_beacon) == cp else "")
+                     + " (finality branch verified) and its next committee verifies under the attested state root")
     else:
         served = [r for r in js(f"{L}/SOURCE.json") if "/light_client/updates" in r["path"]]
         exp(len(served) == 1 and served[0].get("split", {}).get("finality_update") is False,
@@ -371,7 +380,8 @@ def devnet_lc(ctx, run: str, captures=("capture-1", "capture-2"), adoption_parts
             "the devnet's configuration; then the round trip's attestations, burns, proofs and vault (checks_zone_v040)",
        against="the run's eth/ (config, genesis, the beacon node's light-client answers), lez/ (session A, the captures) "
                "and the round trip's zone, checkpoint, release and vault records",
-       inputs=(RUN, "e2e/realcl/PINS", checks_f7.DEPLOY_SCRIPT, checks_f7.TEST_ERC20))
+       inputs=(RUN, "e2e/realcl/PINS", "e2e/crown/mpt.py", "scripts/fetch-mainnet-e2e.py", checks_f7.DEPLOY_SCRIPT,
+               checks_f7.TEST_ERC20))
 def zone_v040_realcl(ctx):
     lines = devnet_lc(ctx, RUN)
     # the whole round trip: without the vault leg's records roundtrip() fails (it reads vault-checks.json)

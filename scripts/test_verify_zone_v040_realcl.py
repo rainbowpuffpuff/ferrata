@@ -81,10 +81,12 @@ class Record(unittest.TestCase):
     """The check over the real record passes; over a copy with one thing changed it fails."""
 
     def setUp(self):
-        # a root whose entries are the repository's (symlinks), but for a copy of the run's record
-        scratch = ROOT / ".scratch"
-        scratch.mkdir(exist_ok=True)
-        self.tmp = Path(tempfile.mkdtemp(prefix="test-realcl-", dir=scratch))
+        # a root whose entries are the repository's (symlinks), but for a copy of the run's record; under target/,
+        # which every .ssz walk skips (helios_step_oracle.rs, checks_lc.py), and removed even if setUp fails
+        scratch = ROOT / "target" / "test-verify-realcl"
+        scratch.mkdir(parents=True, exist_ok=True)
+        self.tmp = Path(tempfile.mkdtemp(prefix="copy-", dir=scratch))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
         for e in ROOT.iterdir():
             if e.name not in ("e2e", ".git", ".scratch", "target"):
                 os.symlink(e, self.tmp / e.name)
@@ -94,9 +96,6 @@ class Record(unittest.TestCase):
                 os.symlink(e, self.tmp / "e2e" / e.name)
         shutil.copytree(RUN, self.tmp / m.RUN, ignore=shutil.ignore_patterns("work"))
         self.ctx = Ctx(root=self.tmp)
-
-    def tearDown(self):
-        shutil.rmtree(self.tmp)
 
     def edit_json(self, rel, fn):
         p = self.tmp / m.RUN / rel
@@ -109,9 +108,11 @@ class Record(unittest.TestCase):
         b = p.read_bytes()
         p.write_bytes(flip(b, at))
 
-    def fails(self):
-        with self.assertRaises(CheckFailed):
+    def fails(self, why=None):
+        with self.assertRaises(CheckFailed) as e:
             m.zone_v040_realcl(self.ctx)
+        if why:
+            self.assertIn(why, str(e.exception) + " " + " ".join(map(str, getattr(e.exception, "problems", []) or [])))
 
     def test_record_passes(self):
         lines = m.zone_v040_realcl(self.ctx)
@@ -142,8 +143,22 @@ class Record(unittest.TestCase):
         self.fails()
 
     def test_finality_update_signature_byte(self):
+        # refused because fixture.json pins the update's sha256: this check does not verify BLS signatures
         self.edit_bytes("lez/inputs/capture-1/finality_update.ssz", 2 * m.GLOAS_HEADER + 288 + 64 + 10)
-        self.fails()
+        self.fails("records another finality update")
+
+    def test_a_forged_signature_with_its_hash_is_this_checks_limit(self):
+        # the same byte with fixture.json re-hashed passes here: BLS is the Rust differential's (the check's LIMIT line)
+        rel = "lez/inputs/capture-1/finality_update.ssz"
+        self.edit_bytes(rel, 2 * m.GLOAS_HEADER + 288 + 64 + 10)
+        b = (self.tmp / m.RUN / rel).read_bytes()
+
+        def rehash(v):
+            import hashlib
+            v["finality_update"]["sha256"] = hashlib.sha256(b).hexdigest()
+        self.edit_json("lez/inputs/capture-1/fixture.json", rehash)
+        lines = m.zone_v040_realcl(self.ctx)
+        self.assertTrue(any(x.startswith("LIMIT: the sync committee's BLS signatures") for x in lines))
 
     def test_signer_bits_below_two_thirds(self):
         p = self.tmp / m.RUN / "lez/inputs/capture-2/finality_update.ssz"

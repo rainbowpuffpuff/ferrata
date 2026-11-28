@@ -109,7 +109,18 @@ def main():
     else:
         source[-1].update({"file": None, "split": split, "not_written": "not a finality update (zero finality branch): "
                            "the policy applies finality updates only, and a run inside the checkpoint's period needs none"})
+    # the finalized state's validators: the checkpoint's state only if finality did not move meanwhile (checked after)
     vals = get("/eth/v1/beacon/states/finalized/validators?status=active", "validators.json")["data"]
+    again = get("/eth/v1/beacon/states/head/finality_checkpoints", None)["data"]["finalized"]
+    if again["root"] != root:  # read it all again from the new checkpoint (twice at most)
+        tries = int(os.environ.get("REALCL_BASE_TRIES", "0"))
+        if tries >= 2:
+            sys.exit(f"finality moved from {root} to {again['root']} while reading the base, {tries + 1} times")
+        for n in os.listdir(a.out):
+            os.remove(os.path.join(a.out, n))
+        os.environ["REALCL_BASE_TRIES"] = str(tries + 1)
+        print(f"finality moved from {root} to {again['root']} while reading the base: again", file=sys.stderr)
+        os.execv(sys.executable, [sys.executable, "-I", os.path.abspath(__file__)] + sys.argv[1:])
     total = sum(int(v["validator"]["effective_balance"]) for v in vals)
     versions = [cfg[f"{f}_FORK_VERSION"] for f in FORKS]
     epochs = [0] + [int(cfg[f"{f}_FORK_EPOCH"]) for f in FORKS[1:]]

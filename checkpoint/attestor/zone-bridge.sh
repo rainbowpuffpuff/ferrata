@@ -80,7 +80,7 @@
 # of it in the work directory, and sepolia.sh's proxy is given the devnet's endpoint as its only one. The devnet keeps
 # running after a zone stage that succeeds (it stops when that stage fails, or at the end of stage vault): stage vault
 # on the devnet must run in the same box command as stage zone, because a lone Lodestar restarted under Gloas does not
-# resume block production from its anchor (PORT-NOTES). Its configuration, genesis, light-client starting point and
+# resume block production from its anchor (e2e/realcl/devnet.sh's header). Its configuration, genesis, light-client starting point and
 # logs are kept in the run's eth/.
 # Every attestor round is timed (GNU time: wall, user and system CPU, peak RSS) and the bytes of the node's and the LEZ
 # node's answers it read are counted (zone/attestor-<i>/resources.tsv: RFP-022 P.6's ferrata_attestor), and each
@@ -127,7 +127,10 @@ CHAIN_ID=11155111                                                       # crown-
 ETH_KIND="${ZB_ETH:-anvil}"
 case "$ETH_KIND" in anvil|devnet) ;; *) echo "ZB_ETH must be anvil or devnet"; exit 2 ;; esac
 REALCL="$REPO/e2e/realcl"; CLR="http://127.0.0.1:${REALCL_CL_REST:-9596}"
-if [ "$ETH_KIND" = devnet ]; then R="http://127.0.0.1:${REALCL_EL_RPC:-8545}"; fi
+if [ "$ETH_KIND" = devnet ]; then
+  R="http://127.0.0.1:${REALCL_EL_RPC:-8545}"
+  export no_proxy="127.0.0.1,localhost" NO_PROXY="127.0.0.1,localhost"   # the devnet's endpoints: never through a proxy
+fi
 SELECTED_TOKEN="${ZB_TOKEN:-eth}"
 case "$SELECTED_TOKEN" in eth|test-token) ;; *) echo "ZB_TOKEN must be eth or test-token"; exit 2 ;; esac
 # The default ETH fixture name is historical; ERC-20's default is the suite written with this change.
@@ -564,7 +567,7 @@ stage_zone() {
   local ELABEL DELTA
   if [ "$ETH_KIND" = devnet ]; then
     DELTA="${ZB_DELTA:-120}"
-    ELABEL="devnet: a local Ethereum network with its own consensus layer (reth, Lodestar, 64 interop validators: e2e/realcl), Sepolia's chain id because crown-driver pins it; W and the release delay pass in real time; the zone, its programs and proofs are real"
+    ELABEL="devnet: a local Ethereum network with its own consensus layer (reth, Lodestar, e2e/realcl); STAND-IN parts: its 64 interop validators in one validator client, its own 3-second slots and fork schedule, Sepolia's chain id because crown-driver pins it, W and the release delay a test deployment's (in real time); the zone, its programs and proofs are real"
     log "devnet (local, chain id $CHAIN_ID, its own consensus layer): deployer $DEPLOYER (keystore) nonce $N; vault $VAULT; configId $CID; genesisState $GS"
   else
     DELTA="${ZB_DELTA:-3600}"
@@ -906,7 +909,7 @@ stage_vault() {
     [ -d "$W/devnet/el" ] || die "no devnet at $W/devnet (stage zone)"
   else
     [ -s "$W/anvil-state.json" ] || die "no saved anvil state at $W/anvil-state.json"
-    vault_attempt_aside   # a devnet keeps its chain: a rerun goes on from the stages its journal holds
+    vault_attempt_aside   # (a devnet's stage vault stops it at its end: it cannot run twice on one devnet)
   fi
   local C="$RUN/checkpoint" n rel="[]" e p VAULT
   n="$(cname)"; VAULT="$(jq -r .vault "$RUN/identity.json")"
@@ -1115,19 +1118,20 @@ set +e
   esac )
 rc=$?
 set -e
-# a stage after a successful zone stage that fails stops the devnet it left running (stage vault stops it itself)
-if [ "$rc" != 0 ] && [ "$ETH_KIND" = devnet ] && [ "$STAGE" != zone ] && [ -s "$W/devnet/pids" ]; then
-  REALCL_FORCE_STOP=1 devnet stop "$W/devnet" > /dev/null 2>&1 || true
-fi
 case "$STAGE" in
   zone|answers|input|prove|releases|gpu-seals|groth16|wraps|vault|fixture|records)
     records_final || { log "STOP: the records name this machine or an agent's folder (listed above)"; [ "$rc" -ne 0 ] || rc=1; } ;;
 esac
+# A stage that failed (or whose records failed) stops the devnet it may have left running (stage vault stops it itself)
+if [ "$rc" != 0 ] && [ "$ETH_KIND" = devnet ] && [ -s "$W/devnet/pids" ]; then
+  REALCL_FORCE_STOP=1 devnet stop "$W/devnet" > /dev/null 2>&1 || true
+fi
 # More stages in this process, after this one succeeded: $T/after-<stage>-<run name> lists them (one line). A devnet
 # lives only as long as the box command that started it (ZB_ETH=devnet), so its stage vault must follow its zone
 # stage within that command; a command started with fewer stages is extended this way.
 if [ "$rc" = 0 ] && [ -s "$T/after-$STAGE-$NAME" ]; then
-  for next in $(cat "$T/after-$STAGE-$NAME"); do
+  mv "$T/after-$STAGE-$NAME" "$T/after-$STAGE-$NAME.done"   # consumed: a later run of this stage chains nothing
+  for next in $(cat "$T/after-$STAGE-$NAME.done"); do
     log "then stage $next (tmp/after-$STAGE-$NAME)"
     bash "${BASH_SOURCE[0]}" "$next" "$RUN_ARG" || exit $?   # (a failed stage has stopped the devnet itself)
   done
