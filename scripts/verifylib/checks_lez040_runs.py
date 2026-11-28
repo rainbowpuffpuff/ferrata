@@ -1016,6 +1016,13 @@ CI_ZONE_JOB_INPUTS = ("checkpoint/attestor/zone-bundle.sh", "checkpoint/attestor
                       "scripts/fetch-upstream.sh", "scripts/ci/install-risc0.sh", ".github/workflows/sequencer.yml")
 
 
+def _zone_job_steps(workflow: str) -> list:
+    """sequencer-zone-v040's steps as written (names, run texts, working directories, timeouts, env), its comments out."""
+    job = workflow.split("\n  sequencer-zone-v040:\n", 1)[-1].split("\n\n  # ", 1)[0]
+    return [ln.strip() for ln in job.splitlines() if ln.strip() and not ln.strip().startswith("#")
+            and not ln.strip().startswith("continue-on-error")]
+
+
 @check(id="lez040-run-ci-zone", family="record", mode="offline", rows=(), evidence=(), needs=("python3", "git"),
        title="sequencer.yml's job sequencer-zone-v040 run on the build box as GitHub runs it: its record",
        what=f"{CI_ZONE}/: CI's check step (checkpoint/attestor/check_zone_v040.py) on the record's facts; the six steps "
@@ -1053,13 +1060,17 @@ def ci_zone_run(ctx):
                         f"runner's setup, the record {len(CI_ZONE_STEPS)} ({', '.join(CI_ZONE_STEPS)})")
     changed = []
     if commit:
+        git_dir = getattr(ctx, "git_dir", None) or ctx.root
         for rel in CI_ZONE_JOB_INPUTS:
-            q = subprocess.run(["git", "diff", "--quiet", commit.group(1), "--", rel], cwd=getattr(ctx, "git_dir", None)
-                               or ctx.root, capture_output=True)
-            if q.returncode == 1:
-                changed.append(rel)
-            elif q.returncode not in (0, 1):
+            then = subprocess.run(["git", "show", f"{commit.group(1)}:{rel}"], cwd=git_dir, capture_output=True, text=True)
+            now = ctx.root / rel
+            if then.returncode != 0 or not now.is_file():
                 changed.append(f"{rel} (not comparable here)")
+            elif rel.endswith(".yml"):  # the job's own steps, not the workflow's comments or other jobs
+                if _zone_job_steps(then.stdout) != _zone_job_steps(now.read_text(encoding="utf-8")):
+                    changed.append(f"{rel} (the job's steps)")
+            elif then.stdout != now.read_text(encoding="utf-8"):
+                changed.append(rel)
     else:
         problems.append(f"{CI_ZONE}/README.md: names no run commit")
     fail_if(problems, "the box run of sequencer-zone-v040")
