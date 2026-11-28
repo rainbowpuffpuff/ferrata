@@ -1731,20 +1731,18 @@ pub fn run_b(input: &CheckpointInputB<'_>) -> std::result::Result<OutcomeB, Stri
 }
 
 /// The native run of the program `input` is for, in the LEZ v0.4.0 build: rule (B) over v0.4.0 blocks
-/// (`checkpoint_core::lez_0_4_0::rule`), which reads transactions only in the 0.3.5-rc.1 layout that Logos Blockchain
-/// 0.4.0-rc.2 keeps; an input in another layout is refused before the rule runs. A refusal as the guest would print it.
+/// (`checkpoint_core::lez_0_4_0::rule`, the `checkpoint_b_lez040` guest's code), which reads transactions only in the
+/// 0.3.5-rc.1 layout that Logos Blockchain 0.4.0-rc.2 keeps (an input in another layout is the rule's refusal, as the
+/// guest prints it).
 #[cfg(feature = "lez-0-4-0")]
 pub fn run_b(input: &CheckpointInputB<'_>) -> std::result::Result<OutcomeB, String> {
-    if !is_bedrock_0_3_5(input) {
-        return Err(NOT_0_3_5_LAYOUT.to_string());
-    }
     checkpoint_core::lez_0_4_0::rule::run_checkpoint_b(input).map_err(|e| format!("{e:?}"))
 }
 
-/// The LEZ v0.4.0 build's refusal of an input whose transactions are not in the 0.3.5-rc.1 layout.
+/// The LEZ v0.4.0 build's refusal of a rotation in an input whose transactions are not in the 0.3.5-rc.1 layout.
 #[cfg(feature = "lez-0-4-0")]
-pub const NOT_0_3_5_LAYOUT: &str =
-    "NotFramed: the LEZ v0.4.0 build reads Logos Blockchain 0.4.0-rc.2 inputs only (T's transaction must start with the \
+const NOT_0_3_5_LAYOUT: &str =
+    "the LEZ v0.4.0 build reads Logos Blockchain 0.4.0-rc.2 inputs only (T's transaction must start with the \
      configuration's bedrockGenesisId, the zone's fork digest)";
 
 /// A rotation's `ChannelConfigOp`, read in `input`'s layout.

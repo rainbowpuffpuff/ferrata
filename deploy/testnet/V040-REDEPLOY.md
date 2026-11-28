@@ -1,6 +1,6 @@
 # Moving the public test network from LEZ v0.4.0-rc3 to LEZ v0.4.0
 
-**Not run by this project.** This is the owner’s planned whole-network regenesis, not an in-place upgrade. **Do not start this procedure until every gate passes:** `python3 -I deploy/testnet/v040-gates.py --programs "$PROGRAMS_DIR" --art "$ART" --bridge-bin "$BRIDGE_BIN" --programs31 "$P31" --web "$WEB_TGZ"` checks each gate of §2 and §6 against this tree and the staged artifacts (it reads files only: no `aws`, no network) and exits 0 only when all of them pass (§2.0). Send the downtime announcement through the network’s normal owner channel.
+**Not run by this project.** This is the owner’s planned whole-network regenesis, not an in-place upgrade. **Do not start this procedure until every gate passes:** `python3 -I deploy/testnet/v040-gates.py --programs "$PROGRAMS_DIR" --art "$ART" --bridge-bin "$BRIDGE_BIN" --programs31 "$P31" --web "$WEB_TGZ"` checks each gate of §2 and §6 against this tree and the staged artifacts (it reads files, runs this tree's own tests and record checks, and runs the staged `ferrata`, `ferrata_attestor` and `realblocks-crown` once each for their read-only key and layout probes; no `aws`, no network) and exits 0 only when all of them pass (§2.0). Send the downtime announcement through the network’s normal owner channel.
 
 ## 1. What runs today and what changes
 
@@ -37,7 +37,7 @@ The bridge's v0.4.0 programs and tools (all built from this tree; ids as RISC Ze
 | rule (A) checkpoint (recorded, unused under rule (B)) | `checkpoint_lez040.bin` | `0xfb78cb9317aa041ca732dc5c5c56073d80539bcac1f193cd0bfe05cfd3bc8b53` | same |
 | segment (verified inside both) | `segment_lez040.bin` | `0xaced869adae255d5595f0f6c4ae20fdb30d2aa9a69a9ca3250bba0df3aa9557d` | same |
 | release (unchanged: it reads the burn tree, not LEZ blocks) | `release.bin` (`release_31`) | `0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd` | `docs/image-ids.md` |
-| attestor, input builder | `ferrata_attestor`, `realblocks-crown`: `cargo build --release --locked --features lez-0-4-0` in `checkpoint/` (`ferrata_attestor layout` and `realblocks-crown --layout` print `v0.4.0`) | - | `checkpoint/attestor/tests/lez_0_4_0*.rs` |
+| attestor, input builder | `ferrata_attestor`, `realblocks-crown`: in `checkpoint/`, `cargo build --release --locked --features lez-0-4-0 -p ferrata-attestor` and `... -p realblocks --bin realblocks-crown` (`ferrata_attestor layout` and `realblocks-crown --layout` print `v0.4.0`) | - | `checkpoint/attestor/tests/lez_0_4_0*.rs`, `checkpoint/realblocks/tests/zone_bridge_v040.rs` |
 | vault parameters | `vault/script/params/sepolia-v040.template.json` (rule (B) `checkpoint_b_lez040`, `release_31`; `deploy_core.py` refuses a v0.4.0 id beside an rc id) | - | `scripts/test_deploy_sepolia.py` |
 
 An attestor of the release candidates' layout parses no v0.4.0 block (`NotStrictlyOrdered { what: "actors" }`, LEZ PR 1144) and signs nothing: that is how the first v0.4.0 bridge run stopped. `install-bridge.sh` and `zone-bridge.sh` refuse such a build before they start.
@@ -162,11 +162,11 @@ Expected: the exact commit, r0vm **3.1.0**, Bedrock **0.4.0-rc.2**, all stages `
 
 ```sh
 FERRATA_LEZ_TAG=v0.4.0 "$D" run install
-"$D" sh 'set -eu; grep -Fx v0.4.0 /var/lib/ferrata/keys/operator/payer.key.tag /var/lib/ferrata/keys/faucet/payer.key.tag; test "$(for k in operator faucet; do jq -r .payer_public_key "/var/lib/ferrata/keys/$k/accounts.json"; done | grep -Ec "^00[0-9a-f]{64}$")" = 2 || { echo "typed keys: not 2" >&2; exit 1; }; echo "typed keys: 2"; grep "^  0: !V2$" /var/lib/ferrata/node/deployment-settings.yaml; systemctl is-active ferrata-node ferrata-sequencer ferrata-indexer; test "$(tr "\\0" "\\n" < /proc/$(systemctl show -p MainPID --value ferrata-sequencer)/environ | grep -c ^RISC0_DEV_MODE=)" = 0 || { echo "the sequencer runs with RISC0_DEV_MODE" >&2; exit 1; }; if grep -rqs RISC0_DEV_MODE /etc/systemd/system/ferrata-sequencer.service /etc/systemd/system/ferrata-sequencer.service.d /etc/ferrata/*.env; then echo "RISC0_DEV_MODE in the sequencer unit or an env file" >&2; exit 1; fi; curl -fsS http://127.0.0.1:18080/leader/aged-notes | jq -e ".count > 0"; curl -fsS http://127.0.0.1:3040 -H "content-type: application/json" -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"getLastBlockId\",\"params\":[]}" | jq -e ".result >= 2"'
+"$D" sh 'set -eu; grep -Fx v0.4.0 /var/lib/ferrata/keys/operator/payer.key.tag /var/lib/ferrata/keys/faucet/payer.key.tag; test "$(for k in operator faucet; do jq -r .payer_public_key "/var/lib/ferrata/keys/$k/accounts.json"; done | grep -Ec "^00[0-9a-f]{64}$")" = 2 || { echo "typed keys: not 2" >&2; exit 1; }; echo "typed keys: 2"; grep "^  0: !V2$" /var/lib/ferrata/node/deployment-settings.yaml; systemctl is-active ferrata-node ferrata-sequencer ferrata-indexer; P="$(pgrep -u ferrata -f /opt/ferrata/bin/sequencer_service | head -n 1)"; test -n "$P" || { echo "no sequencer_service process" >&2; exit 1; }; if tr "\0" "\n" < /proc/$P/environ | grep -q "^RISC0_DEV_MODE="; then echo "the sequencer runs with RISC0_DEV_MODE" >&2; exit 1; fi; if grep -rqsE "^[[:space:]]*Environment=.*RISC0_DEV_MODE" /etc/systemd/system/ferrata-sequencer.service /etc/systemd/system/ferrata-sequencer.service.d || grep -qsE "^(export )?RISC0_DEV_MODE=" /etc/ferrata/*.env; then echo "RISC0_DEV_MODE set in the sequencer unit or an env file" >&2; exit 1; fi; curl -fsS http://127.0.0.1:18080/leader/aged-notes | jq -e ".count > 0"; curl -fsS http://127.0.0.1:3040 -H "content-type: application/json" -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"getLastBlockId\",\"params\":[]}" | jq -e ".result >= 2"'
 "$D" sh 'systemctl stop caddy ferrata-gateway'
 ```
 
-Expected: two `v0.4.0` markers, `typed keys: 2` (66 hex characters each; the command stops otherwise), `V2`, three `active` lines, no `RISC0_DEV_MODE` in the sequencer's environment or its unit and env files (LEZ v0.4.0 is not built with RISC Zero's `disable-dev-mode`: a sequencer verifying in dev mode would accept fake receipts, so a private transaction nobody proved), leader aged notes, and height at least 2. `install.sh` creates the keys/genesis, copies `V2` settings, funds the fresh Bedrock key, and starts node/sequencer; no manual import is needed. Keep public ingress closed until programs and site are ready.
+Expected: two `v0.4.0` markers, `typed keys: 2` (66 hex characters each; the command stops otherwise), `V2`, three `active` lines, no `RISC0_DEV_MODE` in the environment of the `sequencer_service` process (not its Python parent) and none set by its unit (whose `UnsetEnvironment=RISC0_DEV_MODE` is the guard itself) or an env file (LEZ v0.4.0 is not built with RISC Zero's `disable-dev-mode`: a sequencer verifying in dev mode would accept fake receipts, so a private transaction nobody proved), leader aged notes, and height at least 2. `install.sh` creates the keys/genesis, copies `V2` settings, funds the fresh Bedrock key, and starts node/sequencer; no manual import is needed. Keep public ingress closed until programs and site are ready.
 
 ### 3.6 Programs: plan, fund, run, publish, handover
 
@@ -217,7 +217,7 @@ MODAL_PROFILE=OWNER_PROFILE modal run vault/script/deploy_sepolia.py --params P.
 "$D" sh '/opt/ferrata/bin/ferrata-bridge-start --vault 0xNEW_PREDICTED_VAULT --dry && /opt/ferrata/bin/ferrata-bridge-start --vault 0xNEW_PREDICTED_VAULT && /opt/ferrata/bin/ferrata-bridge-lez-init --send && /opt/ferrata/bin/ferrata-bridge-attestor setup && systemctl enable --now ferrata-bridge-attestor ferrata-bridge-import.timer'
 ```
 
-`/opt/ferrata/bridge-v040-pins.sha256` is the `sha256sum` of the staged files: `ferrata-relayer`, `monitor`,
+`/opt/ferrata/bridge-v040-pins.sha256` holds the sha256 each file must have, written on the build workstation from the builds you reviewed (not computed on the host from the staged copies, which would make the installer's check vacuous): `ferrata-relayer`, `monitor`,
 `crown-driver`, `realblocks-crown`, `ferrata_attestor` (the last two built with `lez-0-4-0`), `release.bin` (sha256
 `d0fdcac9…`) and `checkpoint_b_lez040.bin` (sha256 `c6ce9c21ff3175dc5a90e17c207c58fa1de5599c6d65eee10b80da386e8dea9c`).
 The vault's parameters file follows `vault/script/params/sepolia-v040.template.json` (its rule (B) and release ids are
@@ -325,7 +325,8 @@ gates on staged artifacts need the owner's files, and these are still missing:
   attestation program's Init, period and finality updates and the live driver's private attestation on v0.4.0,
   `e2e/runs/ci-sequencer-attest-v040/`). Their v0.4.0 builds are recorded in
   `lez/results/v0.4.0/host-binaries.sha256` (`host-binaries.md`: from `lez-040-core` `ab7d51c4`), the clients' tools in
-  `cli/results/v040-box-builds-1/SHA256SUMS` (lez-040-clients), `seqnet-fund` among them (`cli/v040/build.sh`'s release
+  `cli/results/v040-box-builds-1/SHA256SUMS` (lez-040-clients; the record comes with `lez-040r-clients` at the
+  integration, so on this branch alone the `host-binaries` gate reports it missing), `seqnet-fund` among them (`cli/v040/build.sh`'s release
   target leaves it out: build it as that record says). The `host-binaries` gate takes exactly those builds; `attest-monitor`
   has a record there too but no test against a running v0.4.0 host.
 - **A rehearsal of the host itself.** The updater and monitor against a v0.4.0 sequencer as the host runs them, the
@@ -335,7 +336,8 @@ gates on staged artifacts need the owner's files, and these are still missing:
   blocks keep (`deploy/testnet/tests/test_host_blocks.py`); their live RPC behaviour is part of that rehearsal.
 - **The staged artifacts:** the four site programs, the five bridge binaries and the three rule programs, the gas-drop
   guest and the site archive (§2.0's `--programs`, `--art`, `--bridge-bin`, `--programs31`, `--web`).
-- **CI on GitHub.** Both sequencer jobs' commands passed on the build box (above); `sequencer-attest-v040` keeps
-  `continue-on-error` until a GitHub run passes.
+- **CI on GitHub.** Neither v0.4.0 sequencer job has run on GitHub. Both jobs' commands passed on the build box (above);
+  in this tree both keep `continue-on-error`, which the integration drops only for a job whose box run at the integrated
+  commit its `lez040-ci-gates` check accepts.
 - The runbook itself has never been executed; only §3.7's installer command and the gates are tested
   (`deploy/testnet/tests/test_bridge_tag.py`, `test_v040_pins.py`).

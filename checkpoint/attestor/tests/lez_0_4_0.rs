@@ -179,12 +179,21 @@ mod v040 {
     }
 
     #[test]
-    fn an_input_not_in_the_0_3_5_layout_is_refused_by_the_v040_build() {
-        let base = base();
-        let mut input = CheckpointInputB::decode(&base).unwrap();
-        input.config.bedrock_genesis_id[0] ^= 1; // T's transaction no longer starts with bedrockGenesisId
-        let e = run_b(&input).unwrap_err();
-        assert!(e.starts_with("NotFramed"), "{e}");
+    fn a_deployment_pinned_to_another_fork_digest_is_refused_by_the_v040_build() {
+        // The zone's blocks under a configuration whose bedrockGenesisId is not the zone's fork digest, attested by t
+        // keys for that deployment: the zone's transactions carry another digest, the rule's own refusal (as
+        // checkpoint_b_lez040 prints it; checkpoint-core's tests/lez_0_4_0.rs makes the same input by hand).
+        let a = zone_k3();
+        let other = base_from_answers(&a, &channel(), [0xd2; 32], 90, 107, 3, 2).unwrap();
+        let d = deployment_of(&CheckpointInputB::decode(&other).unwrap().config);
+        let tier = read(&a, &honest_lez(&a)).unwrap();
+        let atts: Vec<_> = (1..=2).map(|i| attestor(i, &d).attest(&tier, None).unwrap()).collect();
+        let input = assemble_unchecked(&other, &atts).unwrap();
+        assert_eq!(run_b(&CheckpointInputB::decode(&input).unwrap()).unwrap_err(), "WrongForkDigest");
+        // the same attestors' input over the zone's own digest is accepted (the test above, with this deployment's keys)
+        let d = deployment_of(&CheckpointInputB::decode(&base()).unwrap().config);
+        let atts: Vec<_> = (1..=2).map(|i| attestor(i, &d).attest(&tier, None).unwrap()).collect();
+        assert!(run_b(&CheckpointInputB::decode(&assemble_unchecked(&base(), &atts).unwrap()).unwrap()).is_ok());
     }
 
     #[test]

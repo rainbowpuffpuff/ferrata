@@ -1,8 +1,11 @@
 # zone-bridge-v040: the bridge's whole round trip on a LEZ v0.4.0 zone of four, with real proofs
 
 **Run:** `checkpoint/attestor/zone-bridge.sh` stages `build zone input prove releases groth16 vault fixture verify` on a
-Modal build box, 28 November 2026, 11:08–12:49 UTC ([`logs/zone-bridge.log`](logs/zone-bridge.log)). Nothing was sent
-to any public network. The inputs:
+Modal build box, 28 November 2026: the bundle 10:37–11:08 UTC, the stages from zone on 11:10–12:49 UTC
+([`logs/zone-bridge.log`](logs/zone-bridge.log); the log's "crown-driver (this tree)" line names `ZB_DRIVER`'s driver,
+a label fixed since). The verify stage's output is [`logs/verify.log`](logs/verify.log): stage verify run again at 13:32
+UTC over this directory as committed, with the same tools, its output kept (paths shortened). Nothing was sent to any
+public network. The inputs:
 - `ZB_LEZ`: LEZ v0.4.0 `a255b42c`, unmodified; the bundle built from its tree (`zone-bundle.sh v0.4.0`) with this tree's
   v0.4.0 programs added (`zone-bundle.sh add-programs`): `ferrata_lez.bin` sha256 `66466e83…`, `ferrata_bridge.bin`
   `6c943d7f…` (`lez/results/v0.4.0/ids-v0.4.0.tsv`).
@@ -45,7 +48,7 @@ the releases' proofs and Groth16 wraps, RISC Zero's verifier 3.1.0 in the vault.
 | **submitCandidate** (block 11, gas 375,245), W warped, **finalizeAttested** (block 13, 218,373) | anvil, RISC Zero's Groth16 verifier 3.1.0 | mined; the vault's final state `0x3cdaa772…4271` is the journal's new state; the burn root accepted ([`vault-checks.json`](vault-checks.json)) |
 | The release delay warped; **release 0** (public burn; block 15, gas 452,110) and **release 1** (private burn; block 16, 390,374) | anvil | each paid 999,000,000,000,000 wei to the recipient, nullifier used ([`manifest.json`](manifest.json)) |
 | Each release sent again; the candidate sent again | anvil | refused: `NullifierAlreadyUsed`, `NullifierAlreadyUsed`, `ParentNotFinal` |
-| `zone-bridge.sh verify`: the input and journal re-derived from the recorded node answers and attestations; every receipt verified | | identical input, journal and burns; the checkpoint's and both releases' succinct and Groth16 receipts verify |
+| `zone-bridge.sh verify`: the input and journal re-derived from the recorded node answers and attestations; every receipt verified | | identical input, journal and burns; the checkpoint's and both releases' succinct and Groth16 receipts verify ([`logs/verify.log`](logs/verify.log)) |
 
 **What this shows:** on LEZ v0.4.0, with a zone of four sequencers on node 0.4.0-rc.2, the bridge's whole round trip works:
 deposit, claim (public and private, real proofs), burn (public and private, real proof), the attestors' signatures of

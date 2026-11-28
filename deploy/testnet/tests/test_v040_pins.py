@@ -148,7 +148,16 @@ class Gates(Temporary):
 
     def tree(self):
         t = self.d / "tree"
-        for rel in ("lez/scripts/lez-select.sh", "lez/lockfiles/v0.4.0.patch", "lez/results/v0.4.0/ids-v0.4.0.tsv",
+        # the selector gate runs lez-select.sh's own test: here a link to this tree's, which then tests this tree's
+        # selector and manifests (the test finds them from its resolved path); the tree's copy of the script and
+        # lockfiles is what the gate's static part reads (and the refusal cases break)
+        (t / "lez/scripts").mkdir(parents=True)
+        shutil.copy(ROOT / "lez/scripts/lez-select.sh", t / "lez/scripts/lez-select.sh")
+        (t / "lez/scripts/test_lez_select.py").symlink_to(ROOT / "lez/scripts/test_lez_select.py")
+        shutil.copytree(ROOT / "lez/lockfiles", t / "lez/lockfiles")
+        (t / "scripts").mkdir(parents=True, exist_ok=True)
+        shutil.copytree(ROOT / "scripts/verifylib", t / "scripts/verifylib")   # rule-b-accepted re-checks the record
+        for rel in ("lez/results/v0.4.0/ids-v0.4.0.tsv",
                     "checkpoint/results/lez-0-4-0/box1/r0bf-ids.jsonl", "docs/image-ids.md", "deploy/testnet/deploy.sh",
                     "deploy/testnet/deploy-programs.sh", "lez/testnet04/day1.sh", "deploy/testnet/host/bin/ferrata-gasdrop-setup"):
             (t / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -190,57 +199,69 @@ class Gates(Temporary):
         self.assertIn("deploy.sh bundle packs [] on v0.4.0, not v0.4.0's four", g["publisher-pins"][1])
         self.assertIn("day1.sh does not know v0.4.0's ferrata_bridge image", g["publisher-pins"][1])
         self.assertIn("programs_dir gives the kit /opt/ferrata/programs/ferrata_bridge_b1.bin on v0.4.0", g["publisher-pins"][1])
+        publish = t / "deploy/testnet/deploy-programs.sh"   # publish naming B1 on v0.4.0 (review round 2)
+        publish.write_text(publish.read_text().replace('    bridge = ("ferrata_bridge", "0x7e39359d', '    bridge = ("ferrata_bridge_b1", "0x7e39359d'))
+        _, g = self.gates(t)
+        self.assertIn("deploy-programs.sh publish writes", g["publisher-pins"][1])
         self.assertEqual(g["gas-drop"][0], "FAIL")
-        self.assertIn("the setup reads ('0x" + "ab" * 32 + "', 'key')", g["gas-drop"][1])
+        self.assertIn("the setup reads ('0x" + "ab" * 32 + "', 'key', 'refused')", g["gas-drop"][1])
         setup.write_text(text.replace("printf 'FERRATA_RELAYER_LEZ_INITIAL_KEY=%s\\n'", "printf 'X=%s\\n'"))
         _, g = self.gates(t)
         self.assertEqual(g["gas-drop"], ("FAIL", "init does not record FERRATA_RELAYER_LEZ_INITIAL_KEY"))
 
-    def run_record(self, t, **change):
-        """A synthetic v0.4.0 bridge record whose files agree with each other; `change` breaks one of them."""
+    def run_record(self, t):
+        """The real v0.4.0 bridge record, copied into the tree (each case then breaks one of its files)."""
         run = t / "e2e/runs/zone-bridge-v040"
-        (run / "checkpoint/receipts").mkdir(parents=True, exist_ok=True)
-        ck = {json.loads(l)["program"]: json.loads(l)["image_id"]
-              for l in (ROOT / "checkpoint/results/lez-0-4-0/box1/r0bf-ids.jsonl").read_text().splitlines()}
-        ok = [{"status": "0x1"}]
-        records = {
-            "manifest.json": {"stages": {"submit": ok, "finalizeAttested": ok, "release-0": ok, "release-1": ok}},
-            "params.json": {"checkpointImageIdB": ck["checkpoint_b_lez040.bin"], "releaseImageId": ck["release.bin"]},
-            "identity.json": {"forkDigest": "ad" * 32},
-            "checkpoint/burns.json": {"parent_tip": 25, "tip": 106, "burn_root": "0x" + "bb" * 32, "burns": [{}, {}]},
-            "checkpoint/zone-25-106.json": {"journal": "ab" * 8, "new_state": "0x" + "ee" * 32, "first_block": 26, "tip": 106},
-            "vault-checks.json": {"burnRootAccepted": True, "finalState": "0x" + "ee" * 32, "burnRoot": "0x" + "bb" * 32,
-                                  "releases": [{"paidWei": "999"}, {"paidWei": "999"}]},
-        }
-        for rel, new in change.items():
-            records[rel.replace("__", "/")] = new
-        for rel, value in records.items():
-            (run / rel).write_text(json.dumps(value))
-        (run / "checkpoint/receipts/journal.hex").write_text(change.get("journal", "ab" * 8) + "\n")
+        shutil.copytree(ROOT / "e2e/runs/zone-bridge-v040", run, ignore=shutil.ignore_patterns("work"))
+        return run
 
     def test_run_records(self):
         t = self.tree()
-        self.run_record(t)
+        run = self.run_record(t)
         _, g = self.gates(t)
         self.assertEqual(g["rule-b-accepted"][0], "PASS", g["rule-b-accepted"])
-        ok = [{"status": "0x1"}]
-        for change, said in (
-                ({"manifest.json": {"stages": {"submit": ok, "finalizeAttested": ok, "release-0": ok, "release-1": [{"status": "0x0"}]}}},
-                 "not mined: release-1"),
-                ({"params.json": {"checkpointImageIdB": "0x" + "8917f58e" * 8, "releaseImageId": "0x" + "f279af41" * 8}},
-                 "does not pin checkpoint_b_lez040 and release_31"),
-                ({"identity.json": {}}, "no fork digest"),
-                ({"journal": "cd" * 8}, "journal is not the native run's"),
-                ({"vault-checks.json": {}}, "burn root not accepted"),
-                ({"vault-checks.json": {"burnRootAccepted": True, "finalState": "0x" + "ee" * 32, "burnRoot": "0x" + "bb" * 32,
-                                        "releases": [{"paidWei": "999"}]}}, "not two paid releases")):
-            with self.subTest(change=list(change)):
-                t2 = self.d / ("tree-" + str(abs(hash(said))))
-                shutil.copytree(t, t2)
-                self.run_record(t2, **change)
+
+        def edit_json(rel, fn):
+            def edit(r):
+                d = json.loads((r / rel).read_text())
+                fn(d)
+                (r / rel).write_text(json.dumps(d))
+            return edit
+
+        def flip_hex(rel, at):
+            def edit(r):
+                h = (r / rel).read_text().strip()
+                (r / rel).write_text(h[:at] + ("0" if h[at] != "0" else "1") + h[at + 1:] + "\n")
+            return edit
+
+        cases = (
+            ("release-1 not mined", edit_json("manifest.json", lambda d: d["stages"]["release-1"][-1].update(status="0x0")),
+             "not mined: release-1"),
+            ("an rc program pinned", edit_json("params.json", lambda d: d.update(checkpointImageIdB="0x" + "8917f58e" * 8)),
+             "does not pin checkpoint_b_lez040 and release_31"),
+            ("no fork digest", edit_json("identity.json", lambda d: d.pop("forkDigest")), "no fork digest"),
+            ("another journal", flip_hex("checkpoint/receipts/journal.hex", 70), "journal is not the native run's"),
+            ("the burn root refused", edit_json("vault-checks.json", lambda d: d.update(burnRootAccepted=False)),
+             "burn root not accepted"),
+            ("one release", edit_json("vault-checks.json", lambda d: d["releases"].pop()), "not two paid releases"),
+            # review 1c (High): a corrupted seal, a forged attestation, a changed burn: the verify module refuses them
+            ("a seal byte", flip_hex("checkpoint/receipts/seal.hex", 20), "lez040-run-zone-bridge refuses the record"),
+            ("an attestation signature", edit_json("zone/attestor-1/final.json",
+                                                   lambda d: d.update(signature=("00" if d["signature"][:2] != "00" else "11") + d["signature"][2:])),
+             "lez040-run-zone-bridge refuses the record"),
+            ("a burn's amount", edit_json("checkpoint/burns.json",
+                                          lambda d: d["burns"][0].update(amount="0x" + "00" * 31 + "01")),
+             "lez040-run-zone-bridge refuses the record"),
+        )
+        for label, edit, said in cases:
+            with self.subTest(case=label):
+                t2 = self.d / ("tree-" + re.sub(r"\W", "-", label))
+                shutil.copytree(t, t2, symlinks=True)
+                edit(t2 / "e2e/runs/zone-bridge-v040")
                 _, g = self.gates(t2)
-                self.assertEqual(g["rule-b-accepted"][0], "FAIL")
-                self.assertIn(said, g["rule-b-accepted"][1])
+                self.assertEqual(g["rule-b-accepted"][0], "FAIL", (label, g["rule-b-accepted"]))
+                self.assertIn(said, g["rule-b-accepted"][1], label)
+        self.assertTrue(run.is_dir())
 
     def test_private_attest_is_ci_s_check_stage(self):
         # the gate runs scripts/ci/sequencer-attest.sh's check stage on a copy of the record: the real record passes;
@@ -300,6 +321,12 @@ class Gates(Temporary):
         (dirs / "wallet/config.json").write_text("{}")
         dirs_web = self.d / "dirs-web.tar.gz"
         subprocess.run(["tar", "-czf", str(dirs_web), "-C", str(dirs), "build", "explorer", "wallet"], check=True)
+        empty = self.d / "empty-site"   # the site's files, all empty (review 1c)
+        for rel in ("build/index.html", "explorer/index.html", "explorer/config.json", "wallet/index.html", "wallet/config.json"):
+            (empty / rel).parent.mkdir(parents=True, exist_ok=True)
+            (empty / rel).write_text("")
+        empty_web = self.d / "empty-web.tar.gz"
+        subprocess.run(["tar", "-czf", str(empty_web), "-C", str(empty), "build", "explorer", "wallet"], check=True)
         rc, g = self.gates(t, "--programs", str(progs), "--art", str(art), "--bridge-bin", str(bridge),
                            "--programs31", str(p31), "--web", str(web))
         self.assertEqual(rc, 1)
@@ -308,6 +335,7 @@ class Gates(Temporary):
         self.assertIn("ferrata-day1 is not an ELF executable", g["host-binaries"][1])   # empty scripts are not builds
         self.assertIn("realblocks-crown reads LEZ layout 'v0.4.0-rc1'", g["bridge-binaries"][1])
         self.assertIn("no executable monitor", g["bridge-binaries"][1])   # install-bridge.sh's five binaries
+        self.assertIn("ferrata_attestor is not an ELF executable", g["bridge-binaries"][1])   # a stand-in printing v0.4.0
         self.assertIn("no gasdrop.bin", g["host-binaries"][1])
         self.assertIn("no checkpoint_b_lez040.bin", g["bridge-binaries"][1])
         self.assertEqual(g["web"][0], "PASS", g["web"])
@@ -317,6 +345,9 @@ class Gates(Temporary):
         _, g = self.gates(t, "--web", str(dirs_web))
         self.assertEqual(g["web"][0], "FAIL")
         self.assertIn("no explorer/index.html (a regular file)", g["web"][1])
+        _, g = self.gates(t, "--web", str(empty_web))
+        self.assertEqual(g["web"][0], "FAIL")
+        self.assertIn("build/index.html is empty", g["web"][1])
 
         self.assertNotIn("ferrata_attestor reads", g["bridge-binaries"][1])
         (art / "ferrata").write_text("#!/bin/sh\necho '{\"result\": {\"public\": [{\"initialKey\": null}]}}'\n")

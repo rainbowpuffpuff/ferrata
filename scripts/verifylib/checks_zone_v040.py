@@ -11,7 +11,8 @@ import json
 from pathlib import Path
 
 from . import checks_f7, groth16
-from .checks_zone import _attestation_verifies, _deployment_prefix, _key_set_hash
+from .checks_zone import (CHECKPOINT_DOMAIN, _address, _attestation_verifies, _deployment_prefix, _hex32, _key_set_hash,
+                          _uint, _words)
 from .core import CheckFailed, check, fail_if
 
 RUN = "e2e/runs/zone-bridge-v040"
@@ -312,6 +313,40 @@ def _vault(ctx, run: str, meta: dict, burns: dict, releases: list[tuple[str, dic
                     f"{checks_rel}: burn {burn['burn_index']} paid amount is not positive")
 
 
+def _journal_words(ctx, run: str, meta: dict, burns: dict, problems: list) -> None:
+    """The proven journal's 17 words (checkpoint-core journal.rs) against every record: chain, vault, configuration,
+    floors, parent and new state, burn root and counts, sunset, the tip, n and t (as checks_zone.py holds rc3's)."""
+    rel = meta["_rel"]
+    journal = _bytes(meta["journal"])
+    words = _words(journal, 17)
+    _expect(problems, bool(words), f"{rel}: the journal is not 17 words")
+    if not words:
+        return
+    identity, params = _json(ctx, f"{run}/identity.json"), _json(ctx, f"{run}/params.json")
+    collector = _json(ctx, f"{run}/checkpoint/attestor.json")
+    for name, got, want in (
+            ("word 0, the checkpoint domain", words[0].hex(), CHECKPOINT_DOMAIN.hex()),
+            ("words 1-3, chain, vault, configuration (the run's)", (_uint(words[1]), _address(words[2]), words[3].hex()),
+             (int(identity["chainId"]), _hex32(identity["vault"]), _hex32(params["lezConfigId"]))),
+            ("words 1-3 (the checkpoint record's)", (_uint(words[1]), _address(words[2]), words[3].hex()),
+             (int(meta["evm_chain_id"]), _hex32(meta["vault"]), _hex32(meta["lez_config_id"]))),
+            ("words 4-5, the floors", (_uint(words[4]), _uint(words[5])), (int(params["nMin"]), int(params["tMin"]))),
+            ("word 6, the parent state (the vault's genesis)", words[6].hex(), _hex32(params["genesisState"])),
+            ("word 6, the parent state (the record's)", words[6].hex(), _hex32(meta["parent_state"])),
+            ("word 7, the new state", words[7].hex(), _hex32(meta["new_state"])),
+            ("word 8, the burn root", words[8].hex(), _hex32(burns["burn_root"])),
+            ("words 9-10, burns and imported leaves", (_uint(words[9]), _uint(words[10])),
+             (len(burns["burns"]), int(meta["imported_leaf_count"]))),
+            ("word 11, sunset", _uint(words[11]), int(bool(meta["sunset"]))),
+            ("word 12, the echo nonce (zero under rule (B))", _uint(words[12]), 0),
+            ("words 13-14, the tip (the collector's)", (_uint(words[13]), words[14].hex()),
+             (int(collector["tip_id"]), _hex32(collector["tip_hash"]))),
+            ("words 13-14, the tip (the checkpoint record's)", (_uint(words[13]), words[14].hex()),
+             (int(meta["tip"]), _hex32(meta["tip_hash"]))),
+            ("words 15-16, n and t", (_uint(words[15]), _uint(words[16])), (int(collector["n"]), int(collector["t"])))):
+        _same(problems, rel, f"the proven journal's {name}", got, want)
+
+
 def roundtrip(ctx, run, image_b, release_id, require_release=None):
     """Recompute the v0.4.0 round trip for ``run`` and the two expected image ids (and, when given, the RISC Zero
     release every Groth16 seal must be of: the v0.4.0 run's are 3.1.0's)."""
@@ -328,6 +363,7 @@ def roundtrip(ctx, run, image_b, release_id, require_release=None):
     final_count, final_verified, selected = _attestations(ctx, run, meta, t1, problems)
     root = _burns(ctx, run, meta, burns, vault, problems)
     proof_count = _proofs(ctx, run, meta, releases, image_b, release_id, problems, require_release)
+    _journal_words(ctx, run, meta, burns, problems)
     _vault(ctx, run, meta, burns, releases, vault, problems)
     _f7_record(ctx, run, stem, problems, lines)
 
@@ -342,6 +378,9 @@ def roundtrip(ctx, run, image_b, release_id, require_release=None):
         "of their receipt journals; checkpoint/release journals equal their statements and params image ids are expected",
         "vault: submit/finalizeAttested/release-0/release-1 each have one 0x1 mined record; accepted burn root, final "
         "state equals new_state, and exactly one positive paid vault row per burn's release nullifier",
+        "journal: the proven journal's 17 words hold the run's chain, vault, configuration, floors, parent and new state, "
+        "burn root and counts, sunset, tip and n/t against identity.json, params.json, attestor.json, burns.json and the "
+        "checkpoint record",
         "LIMIT: manifest/vault records are reconciled offline; their EVM calls and balance changes are not replayed",
         "LIMIT: signed tip identity and T1 height are checked, but LEZ ancestry/descendance is not independently rebuilt "
         "from zone blocks; native checkpoint/release execution and receipt-succinct.bin are not rerun/reparsed",
