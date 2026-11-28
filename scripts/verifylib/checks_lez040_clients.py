@@ -240,33 +240,127 @@ def _run_secrets(ctx) -> list:
             ("kView", hmac.new(bridge, b"ferrata/view/v1", hashlib.sha256).digest()), ("the seed words", phrase)]
 
 
+def _secrets_are_the_records(ctx, run: str, secrets: list, problems: list) -> None:
+    """The keys derived from the hook's phrase are the run's own: their fingerprints (the first 8 bytes of each key's
+    sha256) are the ones `ferrata keys` printed in the record (review round 11: kView's derivation was tested nowhere,
+    and the phrase was read from today's hook, not from the record)."""
+    keys = _text(ctx, f"{run}/user/01-keys.txt")
+    for name in ("kAuth", "kView"):
+        m = re.search(rf"(?m)^{name}\s+fingerprint 0x([0-9a-f]{{16}})", keys)
+        derived = next((v for n, v in secrets if n == name), b"")
+        if not m or hashlib.sha256(derived).hexdigest()[:16] != m.group(1):
+            problems.append(f"{run}/user/01-keys.txt: {name}'s fingerprint is not that of the key the hook's phrase derives")
+
+
+def _secret_forms(data: bytes, secrets: list) -> list:
+    """Which secrets `data` holds, and how: the raw bytes; hex (any case, separators or 0x per byte, or one-digit bytes as
+    Rust prints them); base64 or base64url (at any offset of a run); base32; decimal bytes or 32-bit words in a row; one
+    number; or the words, in any case and between any separators (review round 11: these passed)."""
+    text = data.decode("utf-8", "replace")
+    low = text.lower()
+    bare = re.sub(r"[^0-9a-f]", "", low.replace("0x", ""))
+    toks = bytes(int(t, 16) for t in re.findall(r"(?<![0-9a-z])(?:0x)?([0-9a-f]{1,2})(?![0-9a-z])", low))
+    nums = [int(x) if len(x) <= 10 else -1 for x in re.findall(r"\d+", text)]
+    runs = []
+    for m in re.finditer(r"[A-Za-z0-9+/_-]{16,}", text):
+        for cut in range(4):
+            u = m.group(0)[cut:]
+            u = u[:-1] if len(u) % 4 == 1 else u
+            for alt in (None, b"-_"):
+                try:
+                    runs.append(base64.b64decode(u + "=" * (-len(u) % 4), altchars=alt, validate=True))
+                except ValueError:
+                    pass
+    letters = " ".join(re.findall(r"[a-z]+", re.sub(r"\\[nrtbf]", " ", low)))
+
+    def in_a_row(want):
+        return any(nums[i:i + len(want)] == want for i in range(len(nums) - len(want) + 1))
+
+    found = []
+    for name, value in secrets:
+        if isinstance(value, str):
+            if " ".join(re.findall(r"[a-z]+", value.lower())) in letters:
+                found.append((name, "its words"))
+            continue
+        words = [[int.from_bytes(value[i:i + 4], o) for i in range(0, len(value), 4)] for o in ("little", "big")]
+        for form, hit in (("raw bytes", value in data), ("hex", value.hex() in bare or value in toks),
+                          ("base64", any(value in r for r in runs)),
+                          ("base32", base64.b32encode(value).decode().rstrip("=") in text.upper()),
+                          ("decimal bytes", in_a_row(list(value))), ("32-bit words", any(in_a_row(w) for w in words)),
+                          ("one number", str(int.from_bytes(value, "big")) in text
+                           or str(int.from_bytes(value, "little")) in text)):
+            if hit:
+                found.append((name, form))
+    return found
+
+
 def _secret_hits(ctx, record: str, secrets: list) -> list:
-    """Every file of the record holding one of the secrets: as hex (any case, with or without separators or 0x before
-    each byte), base64 or base64url (padded or not), its decimal bytes in a row (any separators), or the words. The
-    diagnostics name the file, the secret and the form, never the value (review round 3)."""
+    """Every file of the record holding one of the secrets in any form _secret_forms knows, a gzip file's content too.
+    The diagnostics name the file, the secret and the form, never the value (review round 3)."""
+    import gzip
     hits = []
     root = ctx.path(record)
     for path in sorted(p for p in root.rglob("*") if p.is_file()):
         data = path.read_bytes()
+        rel = f"{record}/{path.relative_to(root)}"
         if len(data) > 64 << 20:
-            hits.append(f"{record}/{path.relative_to(root)}: too large to search for the run's secrets")
+            hits.append(f"{rel}: too large to search for the run's secrets")
             continue
-        text = data.decode("utf-8", "replace")
-        low = text.lower()
-        bare = re.sub(r"[^0-9a-f]", "", low.replace("0x", ""))
-        nums = [int(x) for x in re.findall(r"\d+", text)]
-        for name, value in secrets:
-            if isinstance(value, str):
-                forms = [("its words", " ".join(value.split()) in " ".join(text.split()))]
-            else:
-                want = list(value)
-                forms = [("hex", value.hex() in bare),
-                         ("base64", base64.b64encode(value).decode().rstrip("=") in text
-                          or base64.urlsafe_b64encode(value).decode().rstrip("=") in text),
-                         ("decimal bytes", any(nums[i:i + len(want)] == want for i in range(len(nums) - len(want) + 1)))]
-            hits += [f"{record}/{path.relative_to(root)}: holds {name} of the round trip's test seed as {form}"
-                     for form, found in forms if found]
+        views = [("", data)]
+        if data[:2] == b"\x1f\x8b":
+            try:
+                views.append((" (its gzip content)", gzip.decompress(data)))
+            except (OSError, EOFError):
+                hits.append(f"{rel}: a gzip file that cannot be read")
+        for where, view in views:
+            hits += [f"{rel}{where}: holds {name} of the round trip's test seed as {form}"
+                     for name, form in _secret_forms(view, secrets)]
     return hits
+
+
+def _user_outputs(ctx, run: str, problems: list, denomination: str) -> dict:
+    """The user's own outputs of a round trip (run/user/, the hook's raw files; facts.json summarises them): the
+    holding of /0 after the claim and after the burn (`ferrata --json recover`), the deposit naming the sequencer and
+    sent, the claim and the burn sent and applied (run/lez/transactions.tsv), the claim refused again, the v0.4.0 keys.
+    Returns the claim's and the burn's transaction hashes."""
+    user = lambda name: _text(ctx, f"{run}/user/{name}")  # noqa: E731
+
+    # The holding of the user's public /0, as `ferrata --json recover` reported it (the hook writes facts.json only
+    # at the end of a whole round trip).
+    def holding(name):
+        lines = [l for l in user(name).splitlines() if l.startswith('{"command"')]
+        try:
+            found = json.loads(lines[-1])["result"]["holdings"]
+        except (IndexError, KeyError, ValueError):
+            problems.append(f"{run}/user/{name}: no `ferrata --json recover` result")
+            return None
+        return next((h["amount"] for h in found if h.get("kind") == "public" and h.get("account") == 0), "0")
+
+    if (holding("09-recover.txt"), holding("14-recover.txt")) != (denomination, "0"):
+        problems.append(f"{run}/user/09-recover.txt, 14-recover.txt: the public /0 does not hold 0.001 ETH "
+                        "after the claim and 0 after the burn")
+    deposit = user("04-deposit.txt")
+    if "--sequencer http://127.0.0.1:" not in deposit.splitlines()[0] or not re.search(r"sent: 0x[0-9a-f]{64}", deposit):
+        problems.append(f"{run}/user/04-deposit.txt: the deposit did not name the sequencer or was not sent")
+    sent = {}
+    for name in ("08-claim.txt", "13-burn.txt"):
+        m = re.search(r"sent: ([0-9a-f]{64})", user(name))
+        if not m:
+            problems.append(f"{run}/user/{name}: no LEZ transaction sent")
+        else:
+            sent[name] = m.group(1)
+    if "ALREADY_CLAIMED" not in user("10-claim-again.txt"):
+        problems.append(f"{run}/user/10-claim-again.txt: the second claim was not refused as claimed")
+    keys = user("01-keys.txt")
+    if not re.search(r"/0  0x[0-9a-f]{64}  initial key 00[0-9a-f]{64}", keys):
+        problems.append(f"{run}/user/01-keys.txt: the v0.4.0 keys do not show account /0's initial key")
+    zone = list(csv.DictReader(io.StringIO(_text(ctx, f"{run}/lez/transactions.tsv")), delimiter="\t"))
+    for name, h in sent.items():
+        row = next((r for r in zone if r.get("tx_hash") == h), None)
+        if row is None or row.get("reverted") != "false":
+            problems.append(f"{run}/lez/transactions.tsv: {name}'s transaction {h[:16]}… is not listed applied")
+
+    return sent
 
 
 def _client_outputs(ctx, run: str, problems: list, denomination: str):
@@ -338,7 +432,8 @@ def _int(value) -> int | None:
             "placeholder; none of the round trip's own secrets, derived from the hook's test phrase, in any file)",
        against="steps.tsv, the user's outputs (run/user/: the commands, their sent transactions, recover's holdings), "
                "the zone's transactions (run/lez/), the clients' outputs (run/clients/), tools.sha256 against "
-               "docs/image-ids.md, every file against the secrets the hook's phrase derives, and V040.md's statements",
+               "docs/image-ids.md, every file against the secrets the hook's phrase derives, and three of V040.md's "
+               "statements (the checkpoint journal stopped, the relayer's burn, the module's 4 of 4)",
        inputs=(ROUNDTRIP, IMAGE_IDS, HOOK))
 def run_roundtrip(ctx):
     problems = []
@@ -349,43 +444,8 @@ def run_roundtrip(ctx):
     if names[len(ROUNDTRIP_STEPS):] != ("checkpoint journal",) or rows[-1][1] != "FAILED":
         problems.append(f"{ROUNDTRIP}/run/steps.tsv: the record does not end at a failed checkpoint journal: "
                         f"{names[len(ROUNDTRIP_STEPS):]}")
-    user = lambda name: _text(ctx, f"{ROUNDTRIP}/run/user/{name}")  # noqa: E731
-
-    # The holding of the user's public /0, as `ferrata --json recover` reported it (the hook writes facts.json only
-    # at the end of a whole round trip).
-    def holding(name):
-        lines = [l for l in user(name).splitlines() if l.startswith('{"command"')]
-        try:
-            found = json.loads(lines[-1])["result"]["holdings"]
-        except (IndexError, KeyError, ValueError):
-            problems.append(f"{ROUNDTRIP}/run/user/{name}: no `ferrata --json recover` result")
-            return None
-        return next((h["amount"] for h in found if h.get("kind") == "public" and h.get("account") == 0), "0")
-
     denomination = "1000000000000000"
-    if (holding("09-recover.txt"), holding("14-recover.txt")) != (denomination, "0"):
-        problems.append(f"{ROUNDTRIP}/run/user/09-recover.txt, 14-recover.txt: the public /0 does not hold 0.001 ETH "
-                        "after the claim and 0 after the burn")
-    deposit = user("04-deposit.txt")
-    if "--sequencer http://127.0.0.1:" not in deposit.splitlines()[0] or not re.search(r"sent: 0x[0-9a-f]{64}", deposit):
-        problems.append(f"{ROUNDTRIP}/run/user/04-deposit.txt: the deposit did not name the sequencer or was not sent")
-    sent = {}
-    for name in ("08-claim.txt", "13-burn.txt"):
-        m = re.search(r"sent: ([0-9a-f]{64})", user(name))
-        if not m:
-            problems.append(f"{ROUNDTRIP}/run/user/{name}: no LEZ transaction sent")
-        else:
-            sent[name] = m.group(1)
-    if "ALREADY_CLAIMED" not in user("10-claim-again.txt"):
-        problems.append(f"{ROUNDTRIP}/run/user/10-claim-again.txt: the second claim was not refused as claimed")
-    keys = user("01-keys.txt")
-    if not re.search(r"/0  0x[0-9a-f]{64}  initial key 00[0-9a-f]{64}", keys):
-        problems.append(f"{ROUNDTRIP}/run/user/01-keys.txt: the v0.4.0 keys do not show account /0's initial key")
-    zone = list(csv.DictReader(io.StringIO(_text(ctx, f"{ROUNDTRIP}/run/lez/transactions.tsv")), delimiter="\t"))
-    for name, h in sent.items():
-        row = next((r for r in zone if r.get("tx_hash") == h), None)
-        if row is None or row.get("reverted") != "false":
-            problems.append(f"{ROUNDTRIP}/run/lez/transactions.tsv: {name}'s transaction {h[:16]}… is not listed applied")
+    sent = _user_outputs(ctx, f"{ROUNDTRIP}/run", problems, denomination)
 
     image_ids = _text(ctx, IMAGE_IDS)
     tools = {}
@@ -426,6 +486,7 @@ def run_roundtrip(ctx):
             problems.append(f"{ROUNDTRIP}/V040.md: does not state {fragment!r}")
     secrets = _run_secrets(ctx)
     problems += _secret_hits(ctx, ROUNDTRIP, secrets) if secrets else [f"{HOOK}: no PHRASE line to derive the seed from"]
+    _secrets_are_the_records(ctx, f"{ROUNDTRIP}/run", secrets, problems)
     fail_if(problems, "the v0.4.0 round trip's record differs")
     return [f"{len(ROUNDTRIP_STEPS)} steps ok (fork … burn), then the checkpoint journal failed; claim "
             f"{sent.get('08-claim.txt', '')[:12]}… and burn {sent.get('13-burn.txt', '')[:12]}… applied; programs = the "
@@ -476,8 +537,11 @@ FULL_STEPS = ROUNDTRIP_STEPS + ("checkpoint journal", "checkpoint accepted", "re
             "parameters, the relayer's events, the exported chain's tip hash) the words of the journal the guest "
             "computed; the other clients' own outputs (the version match, the monitor's instance with its 2 updates, "
             "the bridge module's 4 replies, the relayer finding nothing left to checkpoint); no bridge seed recorded, and "
-            "none of the round trip's own secrets (derived from the hook's test phrase) in any file of the record; "
-            "V040.md's figures (blocks, transactions, cycles, fork block, amounts, refusal, relink counts, tool hashes)",
+            "none of the round trip's own secrets (derived from the hook's test phrase, held to the record's key "
+            "fingerprints) in any file of the record; the user's own outputs and the relayer's release events; "
+            "V040.md's statements of: the blocks from genesis and the transactions the checkpoint read, the user "
+            "cycles, the fork block, the release's three amounts, the refusal code, the relink counts, six tools' and "
+            "the adapter's hashes",
        against="steps.tsv, facts.json, params.json, identity.json, checkpoint/ (cp-ci-b.json and its journal, exec.txt), "
                "eth/ (replay.txt, relayer.jsonl), lez/export/chain.tsv, the user's outputs (run/user/), the clients' "
                "outputs (run/clients/), zone/logs/sequencer.log, tools.sha256 against docs/image-ids.md and the "
@@ -587,10 +651,15 @@ def run_roundtrip_release(ctx):
             or str(params.get("releaseImageId", "")).lower() != _docs_image_id(image_ids, "release_31")):
         problems.append(f"{R}/params.json: the vault does not pin docs/image-ids.md's checkpoint_b_lez040 and release_31")
     user = lambda name: _text(ctx, f"{R}/user/{name}")  # noqa: E731
-    if "--sequencer http://127.0.0.1:" not in user("04-deposit.txt").splitlines()[0]:
-        problems.append(f"{R}/user/04-deposit.txt: the deposit did not name the sequencer")
-    if "ALREADY_CLAIMED" not in user("10-claim-again.txt"):
-        problems.append(f"{R}/user/10-claim-again.txt: the second claim was not refused as claimed")
+    _user_outputs(ctx, R, problems, denomination)  # review round 11: not facts.json's summary alone
+    # The relayer's own events of the release: its transaction, the relay fee it was paid, the fees it collected.
+    rel = next((e.get("result", {}) for e in events if e.get("event") == "job-done" and e.get("job") == "release.json"), {})
+    fees = [e for e in events if e.get("event") == "fees-collected"]
+    if (rel.get("tx") != r.get("tx") or rel.get("relayFee") != r.get("relayFeeWei") or rel.get("paid") != r.get("relayFeeWei")
+            or len(fees) != 1 or fees[0].get("amount") != r.get("creditedFeesWei")
+            or str(rel.get("recipient", "")).lower() != str(f.get("burn", {}).get("recipient", "-")).lower()):
+        problems.append(f"{R}/eth/relayer.jsonl: the relayer's release (its transaction, relay fee, recipient) or the fees "
+                        "it collected are not facts.json's")
     if "journal equal to the native one" not in user("16-release.txt") or " release " not in user("16-release.txt").splitlines()[0] + " ":
         problems.append(f"{R}/user/16-release.txt: not the ferrata tool's release with its journal equal to the native one")
     tools = {}
@@ -649,6 +718,7 @@ def run_roundtrip_release(ctx):
     problems += [f"{ROUNDTRIP_2}/V040.md: does not state {x!r}" for x in figures if x not in readme]
     secrets = _run_secrets(ctx)
     problems += _secret_hits(ctx, ROUNDTRIP_2, secrets) if secrets else [f"{HOOK}: no PHRASE line to derive the seed from"]
+    _secrets_are_the_records(ctx, R, secrets, problems)
     for fragment in ("| release paid | the vault |", "| release again refused | eth_call |", "4 of 4",
                      "the instance active, 2 updates applied",
                      f"checkpoint_b_lez040` `{(lez040_id.group(1) if lez040_id else '-')[:10]}…`"):

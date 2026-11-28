@@ -455,6 +455,20 @@ class Lez040ClientsVerifyTamperTests(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertNotIn("FAILED", r.stdout)
 
+    def test_63_the_recorders_scrub_on_long_digit_runs_rust_hex_and_the_words_in_any_form(self):
+        # Review round 11: a line with more than 4300 digits made int() raise and the whole log was removed; Rust's
+        # {:x?} (one-digit bytes) and the words between other separators or in upper case were kept.
+        seed64, bridge, k_auth = self._secrets()
+        long_line = {"method": "module.tx", "data": "0x" + "00" * 2600, "n": "9" * 5000}
+        rust = "[" + ", ".join(f"{b:x}" for b in k_auth) + "]"
+        forms = [{"error": "derivation failed for " + rust}, {"m": self.PHRASE.split()},
+                 {"m": "\n".join(self.PHRASE.split())}, {"m": self.PHRASE.upper()}, {"m": "-".join(self.PHRASE.split())}]
+        out = self._scrub("".join(json.dumps(x) + "\n" for x in [long_line] + forms).encode(), seed_phrase=self.PHRASE)
+        self.assertIsNotNone(out, "the log was removed")
+        lines = out.decode().splitlines()
+        self.assertEqual(lines[0], json.dumps(long_line, separators=(",", ":")))
+        self.assertEqual(lines[1:], ['{"note":"' + self.PLACEHOLDER + '"}'] * len(forms), lines)
+
     def test_59_the_recorders_scrub_removes_the_log_without_its_seed_file(self):
         script = (ROOT / "cli/v040/roundtrip-clients.sh").read_text(encoding="utf-8")
         function = re.search(r"^SEED_LINE=.*?^scrub_bridge_seeds\(\) \{\n.*?^\}\n", script, re.M | re.S).group(0)
@@ -624,6 +638,63 @@ class Lez040ClientsVerifyTamperTests(unittest.TestCase):
         _, bridge, _ = self._secrets()
         self._planted(ROUNDTRIP, "e2e/runs/v040-roundtrip-1", "run/clients/seqnet-chain.log",
                       ":".join(f"{b:02X}" for b in bridge) + "\n", "as hex")
+
+    def test_102_more_forms_of_the_secrets_in_a_record(self):
+        # Review round 11: base32, base64 at an offset, one number, 32-bit words, Rust's one-digit hex, the words as a
+        # list, a gzip file's content and the raw bytes in a binary file passed the checks.
+        import gzip
+        seed64, bridge, k_auth = self._secrets()
+        rust = "[" + ", ".join(f"{b:x}" for b in k_auth) + "]"
+        texts = [(base64.b32encode(bridge).decode(), "as base32"), ("x" + base64.b64encode(b"\x00" + bridge).decode()[1:], "as base64"),
+                 (str(int.from_bytes(bridge, "big")), "as one number"),
+                 (json.dumps([int.from_bytes(bridge[i:i + 4], "little") for i in range(0, 32, 4)]), "as 32-bit words"),
+                 (rust, "as hex"), (json.dumps(self.PHRASE.split()), "as its words")]
+        for text, form in texts:
+            with self.subTest(form=form):
+                self._planted(RELEASE, RT2, "run/clients/seqnet-chain.log", text + "\n", form)
+        for name, data, form in (("extra.log.gz", gzip.compress(k_auth.hex().encode()), "(its gzip content)"),
+                                 ("extra.bin", b"\x00\x01" + k_auth + b"\xff", "as raw bytes")):
+            with self.subTest(form=form), tempfile.TemporaryDirectory(prefix="release-", dir=SCRATCH) as temporary:
+                root = self._copy(RELEASE, Path(temporary))
+                (root / RT2 / "run/clients" / name).write_bytes(data)
+                result = self._run(RELEASE, root)
+                self.assertEqual(result.status, "FAIL")
+                self.assertTrue(any(name in line and form in line for line in result.lines), result.lines)
+
+    def test_104_the_users_own_outputs_and_the_relayers_release(self):
+        # Review round 11: the release check read the user's results from facts.json alone.
+        def recover_zero(root):
+            path = root / RT2 / "run/user/09-recover.txt"
+            path.write_text(path.read_text().replace('"amount":"1000000000000000"', '"amount":"0"'))
+
+        def claim_reverted(root):
+            claim = re.search(r"sent: ([0-9a-f]{64})", (root / RT2 / "run/user/08-claim.txt").read_text()).group(1)
+            path = root / RT2 / "run/lez/transactions.tsv"
+            lines = path.read_text().splitlines()
+            head = lines[0].split("\t")
+            i = head.index("reverted")
+            out = [lines[0]] + ["\t".join(c[:i] + ["true"] + c[i + 1:]) if claim in l else l
+                                for l, c in ((l, l.split("\t")) for l in lines[1:])]
+            path.write_text("\n".join(out) + "\n")
+
+        for edit, says in ((recover_zero, "09-recover.txt"), (claim_reverted, "transactions.tsv"),
+                           (lambda root: _replace(root / RT2 / "run/user/08-claim.txt", "sent: ", "not sent: x"), "08-claim.txt"),
+                           (lambda root: _replace(root / RT2 / "run/eth/relayer.jsonl", '"relayFee":"2000000000000"',
+                                                  '"relayFee":"3000000000000"'), "relayer.jsonl"),
+                           (lambda root: _replace(root / RT2 / "run/user/01-keys.txt", "0x2e0b7663cf8942fd",
+                                                  "0x2e0b7663cf8942fe"), "kView's fingerprint")):
+            with self.subTest(says=says):
+                self._altered(RELEASE, edit, says)
+        self._altered(ROUNDTRIP, lambda root: _replace(root / "e2e/runs/v040-roundtrip-1/run/user/01-keys.txt",
+                                                         "0x2837b820ce651723", "0x2837b820ce651724"), "kAuth's fingerprint")
+
+    def test_103_a_long_digit_run_in_a_record_is_not_a_failure(self):
+        # Review round 11: int() on more than 4300 digits raised and failed a clean record.
+        with tempfile.TemporaryDirectory(prefix="release-", dir=SCRATCH) as temporary:
+            root = self._copy(RELEASE, Path(temporary))
+            (root / RT2 / "run/clients/extra.log").write_text("data 0x" + "00" * 2600 + " " + "9" * 5000 + "\n")
+            result = self._run(RELEASE, root)
+        self.assertEqual(result.status, "PASS", result.lines)
 
     # Review round 10 (M2, M3): what the checkpoint record and V040.md say, each held to the record.
     def test_96_the_relink_counts_missing(self):
