@@ -1,5 +1,6 @@
 //! fuzz/programs' shared code for the bridge on LEZ v0.4.0: the bridge guest's v0.4.0 source compiled on the host, and
-//! the actors a delivery can name (as fuzz/programs/src/lib.rs; a `Cosigned` message also names its first signer).
+//! the actors a delivery can name (as fuzz/programs/src/lib.rs, with the fee messages of ADR 0048, which fuzz/programs'
+//! copy predates, and actor 8, `fees(cid, token)`; a `Cosigned` message also names its first signer).
 
 use ferrata_lez_bridge_wire as w;
 use lee_core::account::{AccountId, Actor};
@@ -132,6 +133,10 @@ pub fn names(m: &w::BridgeMessage) -> Names {
             n.config_id = *config_id;
             n.token = *token;
         }
+        M::CollectFees { config_id, token, .. } | M::AccrueFees { config_id, token, .. } | M::MintFees { config_id, token, .. } => {
+            n.config_id = *config_id;
+            n.token = *token;
+        }
         M::Transfer { config_id, token, to, .. } | M::Credit { config_id, token, to, .. } => {
             n.config_id = *config_id;
             n.token = *token;
@@ -141,10 +146,10 @@ pub fn names(m: &w::BridgeMessage) -> Names {
     n
 }
 
-/// One of the program's actors named by `n` (mode 0..=7).
+/// One of the program's actors named by `n` (mode 0..=8).
 pub fn actor(mode: u8, n: &Names) -> Actor {
     let p = program();
-    match mode % 8 {
+    match mode % 9 {
         0 => w::config_actor(p, &n.config_id),
         1 => w::token_actor(p, &n.config_id, &n.token),
         2 => w::root_actor(p, &n.config_id, n.leaf_count),
@@ -152,7 +157,8 @@ pub fn actor(mode: u8, n: &Names) -> Actor {
         4 => w::holder_actor(p, &n.config_id, AccountId::new(n.account)),
         5 => w::burn_actor(p, &n.config_id, &n.note),
         6 => w::own_actor(p, AccountId::new(n.account)),
-        _ => Actor::new(AccountId::new(n.account), p),
+        7 => Actor::new(AccountId::new(n.account), p),
+        _ => w::fees_actor(p, &n.config_id, &n.token),
     }
 }
 
