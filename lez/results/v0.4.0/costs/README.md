@@ -20,6 +20,9 @@ What moved from the release candidates' figures, and why (the v0.4.0 builds of t
 - **Cycles** of the attestation program's handlers by a few hundred to a few thousand each (`Record` 17,350 → 18,998;
   `JobOpen` 26,464 → 27,414; the Miller loop 3,313,372 → 3,312,355); every flat step is still flat across the five
   updates, and every action still costs the same with a thousand more accounts on the chain (#9).
+- **Cycles of the reference consumer's vault pattern** move more: the public `ClaimDeposit` handler 114,234 → 120,847
+  (its transaction's execution gas 500,206 → 508,040), and the claimant's own private claim's root call 114,317 → 97,624
+  holding 0 pools and 213,887 → 193,596 holding 100 (`HOLDINGS_0`, `HOLDINGS_100`).
 - **Storage gas** of a public transaction: 42-44 bytes more (the message's optional fee declaration and the keyed
   witness, LEZ #1080, #1135). Of a private transaction: its charged bytes (LEZ #1044) instead of the flat 224,063:
   225,962 (`VerifyAll` privately), 226,042 (`AttestPrivately`), 226,243 (`ClaimDepositPrivately`).

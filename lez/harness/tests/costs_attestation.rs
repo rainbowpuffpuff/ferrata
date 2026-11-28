@@ -66,8 +66,11 @@
 //! release candidates' module `rc` has): `lez/results/v0.4.0/costs/README.md`, measured on the build box in RISC Zero
 //! dev mode from this file's own printout (`lez/results/v0.4.0/r1-box2/costs.log`), as the release candidates' pins come
 //! from their dev-mode log. The programs there are their v0.4.0 builds (RISC Zero 3.1.0) and the settlement is v0.4.0's,
-//! so cycles move by a few hundred to a few thousand per handler, a public transaction's storage gas grows by 42-44
-//! bytes, and a private transaction's storage gas is its charged bytes (LEZ #1044), pinned per transaction.
+//! so most handlers' cycles move by a few hundred to a few thousand, with three larger moves: the vault pattern's public
+//! `ClaimDeposit` by +6,613 cycles (its transaction's execution gas by +7,834), and the claimant's own private claim's
+//! root call by -16,693 cycles holding 0 pools and -20,291 holding 100 (`HOLDINGS_0`, `HOLDINGS_100`); a public
+//! transaction's storage gas grows by 42-44 bytes, and a private transaction's storage gas is its charged bytes
+//! (LEZ #1044), pinned per transaction.
 //!
 //! The top-level `lez/results/stage1-replay.md` and `lez/results/stage1-finality.md` predate the
 //! successors merge, so their record account is 333 bytes (no root id then) and their cycles are

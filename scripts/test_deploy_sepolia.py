@@ -82,6 +82,43 @@ class Anvil:
         self.p.wait()
 
 
+class ProgramPairsTest(unittest.TestCase):
+    """deploy_core.programs alone (no anvil): of the nine rule (B) x rule (A) combinations of RISC Zero 3.1's checkpoint
+    programs, the three of one block layout pass, naming it; the six crossed ones stop before anything is sent."""
+
+    B = ("checkpoint_b", "checkpoint_b_0_3_5", "checkpoint_b_lez040")
+    A = ("checkpoint", "checkpoint_0_3_5", "checkpoint_lez040")
+    LAYOUTS = ("LEZ v0.4.0-rc1", "LEZ v0.4.0-rc3", "LEZ v0.4.0 (")
+
+    def test_each_rule_b_program_takes_only_its_own_rule_a_program(self):
+        ids, release = core.IDS_31, core.IDS_31["release"]
+        for i, b in enumerate(self.B):
+            for j, a in enumerate(self.A):
+                with self.subTest(b=b, a=a):
+                    if i == j:
+                        self.assertIn(self.LAYOUTS[i], core.programs(ids[b], ids[a], release))
+                    else:
+                        with self.assertRaises(core.Stop) as ctx:
+                            core.programs(ids[b], ids[a], release)
+                        self.assertIn("are two block layouts' programs", str(ctx.exception))
+                        self.assertIn(ids[self.A[i]], str(ctx.exception), "the message names the right rule (A) program")
+
+    def test_unknown_programs_and_release_stop(self):
+        ids, release = core.IDS_31, core.IDS_31["release"]
+        with self.assertRaises(core.Stop) as ctx:
+            core.programs(OLD_CHECKPOINT_B_0_3_5, ids["checkpoint_0_3_5"], release)
+        self.assertIn("is not a RISC Zero 3.1 checkpoint_b", str(ctx.exception))
+        with self.assertRaises(core.Stop) as ctx:
+            core.programs(ids["checkpoint_b_lez040"], "0x" + "11" * 32, release)
+        self.assertIn("is not a RISC Zero 3.1 checkpoint program", str(ctx.exception))
+        with self.assertRaises(core.Stop) as ctx:
+            core.programs(ids["checkpoint_b_lez040"], ids["checkpoint_lez040"], OLD_RELEASE)
+        self.assertIn("is not the RISC Zero 3.1 release program", str(ctx.exception))
+        # Upper-case hex is the caller's to lower (Run.check does); programs() compares exactly.
+        with self.assertRaises(core.Stop):
+            core.programs(ids["checkpoint_b_lez040"].upper(), ids["checkpoint_lez040"], release)
+
+
 class DeployToolTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -174,6 +211,9 @@ class DeployToolTest(unittest.TestCase):
             # one, and the reverse.
             ({"params": p(checkpointImageIdB=core.IDS_31["checkpoint_b_lez040"])}, "LEZ v0.4.0's programs go together"),
             ({"params": p(checkpointImageIdA=core.IDS_31["checkpoint_lez040"])}, "LEZ v0.4.0's programs go together"),
+            # The release candidates' pairs crossed: rc1's rule (B) program beside rc3's rule (A) one, and the reverse.
+            ({"params": p(checkpointImageIdB=core.IDS_31["checkpoint_b"])}, "are two block layouts' programs"),
+            ({"params": p(checkpointImageIdA=core.IDS_31["checkpoint"])}, "are two block layouts' programs"),
             ({"params": p(lezConfigId="0x" + "00" * 32)}, "lezConfigId must be the LEZ side's"),
             ({"params": p(nMin=0, tMin=0)}, "need 1 <= tMin <= nMin"),
             ({"params": p(nMin=1, tMin=2)}, "need 1 <= tMin <= nMin"),
