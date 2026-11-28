@@ -72,8 +72,8 @@
 # which `sequencer_service stake` needs when that wallet is sealed (LEZ PR 987, in rc3 already; crown-driver decides).
 # ZB_ETH=devnet (default anvil): the Ethereum side is a local network with its own consensus layer in place of anvil
 # (e2e/realcl/devnet.sh: reth, Lodestar's beacon node and validator client, 64 interop validators, Gloas from epoch 5;
-# e2e/runs/zone-bridge-v040-realcl): session A's instance starts from that layer's finalized checkpoint (its bootstrap
-# and period update, crown-driver --chain devnet), each deposit is captured once that layer's validators finalized it
+# e2e/runs/zone-bridge-v040-realcl): session A's instance starts from that layer's finalized checkpoint (its bootstrap,
+# and its period's best update when that is a finality update; crown-driver --chain devnet), each deposit is captured once that layer's validators finalized it
 # (e2e/realcl/capture.py: the finality update the capture carries is the beacon node's), and the vault's wait W and
 # release delay pass in real time (ZB_DELTA, default 120 s; anvil's 3600 s are warped). The deployer is the address of
 # a key derived from a public label (ZB_DEPLOYER_KEY_LABEL), funded at the devnet's genesis; forge signs with a keystore
@@ -407,8 +407,8 @@ stage_zone() {
   for p in ferrata_lez ferrata_bridge; do log "LEZ program $p.bin sha256 $(sha256sum "$B/program/$p.bin" | cut -c1-64)"; done
   log "crown-driver ($(if [ -n "${ZB_DRIVER:-}" ]; then echo ZB_DRIVER; else echo this tree; fi)) sha256 $(sha256sum "$DRV" | cut -c1-64)"
 
-  # -- the devnet from genesis, before the zone: its first finalized checkpoint (epoch 2, about 7 minutes) is ready by
-  #    the time session A starts
+  # -- the devnet from genesis, before the zone: its first finalized checkpoint (epoch 2, about 7 minutes after genesis)
+  #    is ready by the time session A starts
   if [ "$ETH_KIND" = devnet ]; then
     devnet fetch "$T/realcl-bin" | tee -a "$RUN/logs/zone-bridge.log"
     devnet genesis "$W/devnet" | tee -a "$RUN/logs/zone-bridge.log"
@@ -492,7 +492,9 @@ stage_zone() {
   #    64 slots into the current Sepolia period, or the previous one in the period's first 600 slots
   local CH=(--chain stand-in --fixture "$B/fixture")
   if [ "$ETH_KIND" = devnet ]; then
-    # -- the devnet's light-client starting point: its first finalized checkpoint (before Gloas), from its beacon node
+    # -- the devnet's light-client starting point: the checkpoint finalized once epoch 2 is, from its beacon node; it
+    #    is before Gloas (epoch 5) when the zone is up within about 12 minutes of genesis (otherwise the bootstrap is
+    #    Gloas's, and crown-driver refuses a period update in the earlier layout)
     devnet wait-final "$W/devnet" 2 | tee -a "$RUN/logs/zone-bridge.log"
     devnet base "$W/devnet" "$W/devnet-base" | tee -a "$RUN/logs/zone-bridge.log"
     CH=(--chain devnet --fixture "$W/devnet-base")

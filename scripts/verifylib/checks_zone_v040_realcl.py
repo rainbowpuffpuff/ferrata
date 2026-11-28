@@ -145,6 +145,34 @@ def update(b: bytes) -> dict:
             "bits": b[ELECTRA_UPDATE_FIXED - 168:ELECTRA_UPDATE_FIXED - 104], "signature_slot": u64(b, ELECTRA_UPDATE_FIXED - 8)}
 
 
+def rlp_list(b: bytes) -> list[bytes]:
+    """The items of an RLP list of byte strings (an execution block header)."""
+    def item(at: int) -> tuple[int, int, int]:  # (payload start, payload length, next)
+        t = b[at]
+        if t < 0x80:
+            return at, 1, at + 1
+        if t < 0xb8:
+            return at + 1, t - 0x80, at + 1 + t - 0x80
+        if t < 0xc0:
+            n = t - 0xb7
+            ln = int.from_bytes(b[at + 1:at + 1 + n], "big")
+            return at + 1 + n, ln, at + 1 + n + ln
+        if t < 0xf8:
+            return at + 1, t - 0xc0, at + 1 + t - 0xc0
+        n = t - 0xf7
+        ln = int.from_bytes(b[at + 1:at + 1 + n], "big")
+        return at + 1 + n, ln, at + 1 + n + ln
+    start, length, end = item(0)
+    if b[0] < 0xc0 or end != len(b):
+        raise ValueError("not one RLP list")
+    out, at = [], start
+    while at < start + length:
+        s0, ln, nxt = item(at)
+        out.append(b[s0:s0 + ln])
+        at = nxt
+    return out
+
+
 def signers(u: dict) -> int:
     return sum(bin(x).count("1") for x in u["bits"])
 
@@ -278,10 +306,12 @@ def devnet_lc(ctx, run: str, captures=("capture-1", "capture-2"), adoption_parts
         exp(signers(fu) * 3 >= 2 * COMMITTEE, f"{c}: {signers(fu)}/512 signers, below two thirds")
         exp((fu["signature_slot"] // SLOTS_PER_EPOCH) // EPOCHS_PER_PERIOD == last_period,
             f"{c}: signed outside the checkpoint's period (the instance knows only that period's committee)")
+        fields = rlp_list(rlp)  # parent, ommers, coinbase, state root, ..., number (index 8)
+        exp(int.from_bytes(fields[8], "big") == fx["block"], f"{c}: header.rlp's number is not fixture.json's block")
+        exp("0x" + fields[3].hex() == fx["state_root"], f"{c}: header.rlp's state root is not fixture.json's")
         proof = js(f"{d}/proof_{fx['storage'][0]['address']}_{fx['block']}.json")["result"]
-        state_root = fx["state_root"]
-        exp(keccak(bytes.fromhex(proof["accountProof"][0].removeprefix("0x"))).hex() == state_root.removeprefix("0x"),
-            f"{c}: the vault's account proof does not hang from the block's state root")
+        exp(keccak(bytes.fromhex(proof["accountProof"][0].removeprefix("0x"))) == fields[3],
+            f"{c}: the vault's account proof does not hang from header.rlp's state root")
         lines.append(f"{c}: block {fx['block']} {fx['block_hash'][:12]}… finalized at slot {fin['slot']} (attested {att['slot']},"
                      f" signed at {fu['signature_slot']} by {signers(fu)}/512): keccak(header.rlp) is the finalized header's "
                      "block hash, its branches and the finality branch verify, the vault's proof hangs from its state root")
