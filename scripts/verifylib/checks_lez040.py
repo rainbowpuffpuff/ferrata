@@ -403,7 +403,7 @@ def _read_by(path: str, inputs: set) -> bool:
 EXPECTED_ROWS = tuple(f"C{i}" for i in range(1, 21)) + ("S1", "S2", "S3")
 # Where a run's record lives: a "recorded run" path must be one, not any file a check happens to read.
 RUN_RECORD_DIRS = ("e2e/runs/", "cli/results/", "docs/port-v0.4.0/image-ids/", "docs/port-v0.4.0/harness-",
-                   "idl/generated/", "lez/results/")
+                   "docs/port-v0.4.0/ci-", "idl/generated/", "lez/results/")
 # A "tested on v0.4.0" row needs at least one command that is about v0.4.0: a lez040 check, or a path or flag that
 # names it (any CI test would otherwise do).
 V040_MARKERS = ("lez040", "lez_040", "v040", "v0.4.0", "lez-0-4-0", "lez_0_4_0", "lez-a255b42c")

@@ -520,5 +520,130 @@ class CliEndToEnd(unittest.TestCase):
         self.assertEqual(r.status, "FAIL", r.lines)
 
 
+class Lez040CiRunTamperTests(unittest.TestCase):
+    """lez040-run-ci: GitHub's recorded run of the v0.4.0 jobs. A copy of its inputs passes; a log byte, a conclusion,
+    a shard's totals, the privacy summary or the guests' ids altered (with SHA256SUMS made to match where the case is
+    about more than the pin) must FAIL with a line naming the difference."""
+    CID = "lez040-run-ci"
+    BASE = "docs/port-v0.4.0/ci-6a539b7f"
+
+    @classmethod
+    def setUpClass(cls):
+        SCRATCH.mkdir(parents=True, exist_ok=True)
+
+    def _copy(self, destination: Path) -> Path:
+        for rel in sorted(set(REGISTRY[self.CID].inputs)):
+            source, target = ROOT / rel, destination / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            (shutil.copytree if source.is_dir() else shutil.copy2)(source, target)
+        return destination
+
+    def _result(self, edit=None):
+        with tempfile.TemporaryDirectory(prefix="ci-run-", dir=SCRATCH) as temporary:
+            root = self._copy(Path(temporary))
+            if edit:
+                edit(root)
+            return run_check(REGISTRY[self.CID], Ctx(root=root, git_dir=ROOT))
+
+    def _repin(self, root: Path, rel: str, raw: bytes | None = None) -> None:
+        """Rewrite one recorded file (a log given uncompressed) and SHA256SUMS to match it."""
+        import gzip, hashlib
+        base = root / self.BASE
+        sums = dict(line.split("  ", 1)[::-1] for line in (base / "SHA256SUMS").read_text().splitlines())
+        if rel.endswith(".log.gz"):
+            packed = gzip.compress(raw, mtime=0)
+            (base / rel).write_bytes(packed)
+            sums[rel[:-3]] = hashlib.sha256(raw).hexdigest()
+            sums[rel] = hashlib.sha256(packed).hexdigest()
+        else:
+            sums[rel] = hashlib.sha256((base / rel).read_bytes()).hexdigest()
+        (base / "SHA256SUMS").write_text("".join(f"{h}  {r}\n" for r, h in sorted(sums.items())))
+
+    def _log_edit(self, job_file: str, old: str, new: str, count: int = 1):
+        import gzip
+        def edit(root):
+            rel = f"logs/{job_file}.log.gz"
+            raw = gzip.decompress((root / self.BASE / rel).read_bytes()).decode()
+            self.assertEqual(raw.count(old), count, f"{job_file}: {old!r}")
+            self._repin(root, rel, raw.replace(old, new, 1).encode())
+        return edit
+
+    def _fails(self, edit, contains: str):
+        r = self._result(edit)
+        self.assertEqual(r.status, "FAIL", r.lines)
+        self.assertTrue(any(contains.casefold() in ln.casefold() for ln in r.lines), r.lines)
+
+    def test_01_passes_on_the_tree_and_on_a_copy(self):
+        self.assertEqual(run_check(REGISTRY[self.CID], Ctx(root=ROOT, git_dir=ROOT)).status, "PASS")
+        self.assertEqual(self._result().status, "PASS")
+
+    def test_a_log_byte_changed_without_the_pin(self):
+        import gzip
+        def edit(root):
+            path = root / self.BASE / "logs/lez-040__harness-3_.log.gz"
+            raw = gzip.decompress(path.read_bytes()).replace(b"test result: ok. ", b"test result: ok.  ", 1)
+            path.write_bytes(gzip.compress(raw, mtime=0))
+        self._fails(edit, "differs from SHA256SUMS")
+
+    def _edit_run(self, change):
+        def edit(root):
+            path = root / self.BASE / "run.json"
+            record = json.loads(path.read_text(encoding="utf-8"))
+            change(record)
+            path.write_text(json.dumps(record, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+            self._repin(root, "run.json")
+        return edit
+
+    def test_a_job_conclusion(self):
+        def change(record):
+            next(j for j in record["jobs"] if j["name"] == "lez-040 (harness-2)")["conclusion"] = "failure"
+        self._fails(self._edit_run(change), "harness-2): conclusion")
+
+    def test_another_commit(self):
+        def change(record):
+            record["run"]["head_sha"] = "6a539b7fd486a34321bdc365600d48a17408f08e"
+        self._fails(self._edit_run(change), "head_sha")
+
+    def test_a_shard_total(self):
+        import gzip, re as re_
+        def edit(root):
+            rel = "logs/lez-040__harness-1_.log.gz"
+            raw = gzip.decompress((root / self.BASE / rel).read_bytes()).decode()
+            raw = re_.sub(r"test result: ok\. (\d+) passed", lambda m: f"test result: ok. {int(m.group(1)) + 1} passed", raw, count=1)
+            self._repin(root, rel, raw.encode())
+        self._fails(edit, "harness-1")
+
+    def _count(self, job_file: str, needle: str) -> int:
+        import gzip
+        raw = gzip.decompress((ROOT / self.BASE / f"logs/{job_file}.log.gz").read_bytes()).decode()
+        return raw.count(needle)
+
+    def test_a_failed_test_binary(self):
+        n = self._count("lez-040__harness-4_", "test result: ok.")
+        self._fails(self._log_edit("lez-040__harness-4_", "test result: ok.", "test result: FAILED.", count=n), "FAILED")
+
+    def test_another_tag_selected(self):
+        n = self._count("lez-040__updater-gate_", "LEZ v0.4.0 (lez/scripts/lez-select.sh)")
+        def edit(root):
+            import gzip
+            rel = "logs/lez-040__updater-gate_.log.gz"
+            raw = gzip.decompress((root / self.BASE / rel).read_bytes()).decode()
+            self._repin(root, rel, raw.replace("LEZ v0.4.0 (lez/scripts/lez-select.sh)", "LEZ v0.4.0-rc3 (lez/scripts/lez-select.sh)").encode())
+        self.assertGreaterEqual(n, 1)
+        self._fails(edit, "does not select LEZ v0.4.0")
+
+    def test_the_privacy_summary(self):
+        self._fails(self._log_edit("lez-040__updater-privacy_", "summary: 6 of 33 checks FAILED", "summary: 5 of 33 checks FAILED"),
+                    "privacy suite's summary")
+
+    def test_a_printed_guest_id(self):
+        self._fails(self._log_edit("lez-040-guests", "ferrata_msg\t0xcefe3560", "ferrata_msg\t0xcefe3561"),
+                    "ids the job printed differ")
+
+    def test_the_recorded_ids_table(self):
+        self._fails(lambda root: _replace(root / "lez/results/v0.4.0/ids-v0.4.0.tsv", "ferrata_msg\t0xcefe3560",
+                                          "ferrata_msg\t0xcefe3561"), "ids the job printed differ")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

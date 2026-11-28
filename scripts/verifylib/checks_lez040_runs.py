@@ -904,3 +904,103 @@ def harness_run(ctx):
     lines = [_harness_record(ctx, run, problems) for run in HARNESS_RUNS]
     fail_if(problems, "the v0.4.0 harness records")
     return lines + ["log records: dev mode, not repeated offline"]
+
+
+# GitHub's own runs of the v0.4.0 CI jobs (ci.yml lez-040 and lez-040-guests), recorded by scripts/fetch-ci-run.py:
+# run.json (the run and every job with its steps, as GitHub's API listed them) and the v0.4.0 jobs' logs, gzipped byte
+# for byte, both pinned by SHA256SUMS. Each entry: the record's directory, the run, its commit, and per job its
+# conclusion and, for a shard, the passed/failed/ignored totals of cargo's `test result` lines in its log.
+CI_RUNS = (
+    ("docs/port-v0.4.0/ci-6a539b7f", 46129891225, "6a539b7fd486a34321bdc365600d48a17408f08f", {
+        "lez-040 (harness-1)": ("success", (45, 0, 0)),
+        "lez-040 (harness-2)": ("success", (37, 0, 0)),
+        "lez-040 (harness-3)": ("success", (45, 0, 0)),
+        "lez-040 (harness-4)": ("success", (36, 0, 0)),
+        "lez-040 (updater-gate)": ("success", (8, 0, 0)),
+        "lez-040 (updater-privacy)": ("failure", (115, 0, 0)),
+        "lez-040-guests": ("success", None),
+    }),
+)
+IDS_V040 = "lez/results/v0.4.0/ids-v0.4.0.tsv"
+_GH_STAMP = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d+Z ", re.M)
+_TEST_RESULT = re.compile(r"test result: (ok|FAILED)\. (\d+) passed; (\d+) failed; (\d+) ignored")
+_PRIVACY_SUMMARY = re.compile(r"^summary: (\d+) of (\d+) checks FAILED$", re.M)
+
+
+def _ci_record(ctx, base: str, run_id: int, sha: str, jobs: dict, problems: list) -> str:
+    import gzip
+    sums = {}
+    for line in _text(ctx, f"{base}/SHA256SUMS").splitlines():
+        digest, _, rel = line.partition("  ")
+        sums[rel] = digest
+    logs = {}
+    for rel, digest in sorted(sums.items()):
+        if rel.endswith(".log"):
+            continue  # the uncompressed log's digest, checked below with its .gz
+        data = ctx.path(f"{base}/{rel}").read_bytes()
+        if hashlib.sha256(data).hexdigest() != digest:
+            problems.append(f"{base}/{rel}: SHA-256 differs from SHA256SUMS")
+        if rel.endswith(".log.gz"):
+            raw = gzip.decompress(data)
+            if hashlib.sha256(raw).hexdigest() != sums.get(rel[:-3]):
+                problems.append(f"{base}/{rel}: the uncompressed log's SHA-256 differs from SHA256SUMS")
+            logs[rel] = raw.decode("utf-8", "replace")
+    record = _json(ctx, f"{base}/run.json")
+    run = record.get("run", {})
+    _same(problems, f"{base}/run.json", "repository", record.get("repository"), "rainbowpuffpuff/ferrata")
+    for key, want in (("id", run_id), ("head_sha", sha), ("status", "completed"), ("event", "push"),
+                      ("head_branch", "lez-040")):
+        _same(problems, f"{base}/run.json", key, run.get(key), want)
+    by_name = {j.get("name"): j for j in record.get("jobs", [])}
+    shown = []
+    for name, (conclusion, totals) in jobs.items():
+        job = by_name.get(name)
+        if job is None:
+            problems.append(f"{base}/run.json: no job {name!r}")
+            continue
+        _same(problems, f"{base}/run.json", f"{name}: conclusion", job.get("conclusion"), conclusion)
+        _same(problems, f"{base}/run.json", f"{name}: head_sha", job.get("head_sha"), sha)
+        text = logs.get(job.get("log", ""))
+        if text is None:
+            problems.append(f"{base}: no log of {name} pinned by SHA256SUMS")
+            continue
+        body = _GH_STAMP.sub("", text)
+        if name.startswith("lez-040 ("):
+            if "LEZ v0.4.0 (lez/scripts/lez-select.sh)" not in body:
+                problems.append(f"{base}: {name}: the log does not select LEZ v0.4.0 first")
+            found = _TEST_RESULT.findall(body)
+            sums_ = tuple(sum(int(r[i]) for r in found) for i in (1, 2, 3))
+            _same(problems, f"{base}: {name}", "passed/failed/ignored of cargo's test results", sums_, totals)
+            if any(r[0] != "ok" for r in found):
+                problems.append(f"{base}: {name}: a test binary's result is FAILED")
+            if name.endswith("(updater-privacy)"):
+                summary = _PRIVACY_SUMMARY.findall(body)
+                _same(problems, f"{base}: {name}", "the privacy suite's summary", summary, [("6", "33")])
+            shown.append(f"{name.split('(')[1].rstrip(')')} {conclusion} {sums_[0]} passed")
+        else:
+            table = body.split("guest-ids: 15 guests -> ", 1)
+            printed = table[1].split("\n", 1)[1].split("##[group]Run diff", 1)[0] if len(table) == 2 else ""
+            want = _text(ctx, IDS_V040)
+            if printed.strip().splitlines() != want.strip().splitlines():
+                problems.append(f"{base}: {name}: the ids the job printed differ from {IDS_V040}")
+            steps = {s.get("name", ""): s.get("conclusion") for s in job.get("steps", [])}
+            diff_step = [v for k, v in steps.items() if k.startswith("The image ids as recorded")]
+            _same(problems, f"{base}: {name}", "the diff step against the recorded ids", diff_step, ["success"])
+            shown.append(f"guests {conclusion}: 15 ids equal {IDS_V040}")
+    return f"run {run_id} at {sha[:8]}: " + "; ".join(shown)
+
+
+@check(id="lez040-run-ci", family="record", mode="offline", rows=(), evidence=(),
+       title="GitHub's runs of the v0.4.0 CI jobs: the recorded run, its jobs' conclusions and their logs",
+       what="each record under docs/port-v0.4.0/ci-*/: run.json and the logs against SHA256SUMS, the run's commit, "
+            "each v0.4.0 job's conclusion, each shard's selection of v0.4.0 and the totals of its cargo test results, "
+            "the privacy suite's summary, the guests' printed ids against the recorded table",
+       against="run.json and the gzipped logs as GitHub served them (scripts/fetch-ci-run.py), "
+               "lez/results/v0.4.0/ids-v0.4.0.tsv",
+       inputs=tuple(f"{base}/{name}" for base, *_ in CI_RUNS for name in ("run.json", "SHA256SUMS", "logs"))
+       + (IDS_V040,))
+def ci_runs(ctx):
+    problems = []
+    lines = [_ci_record(ctx, base, run_id, sha, jobs, problems) for base, run_id, sha, jobs in CI_RUNS]
+    fail_if(problems, "the recorded GitHub runs of the v0.4.0 jobs")
+    return lines + ["GitHub's runners, dev mode; lez-040's jobs were continue-on-error in this run"]
