@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The privacy suite's Ethereum half (test/PrivacySuite.t.sol) as CI runs it, wherever it runs: GitHub's runner, a
+# The privacy suite's Ethereum half (test/PrivacySuite.t.sol) as CI is to run it, wherever it runs: GitHub's runner, a
 # build box or a laptop replaying CI's job, after the LEZ half (lez/harness/tests/privacy_suite.rs) has written its
 # scenario. scripts/privacy/run.sh (the privacy suite's driver) is to call it in place of its own forge line.
 #
@@ -14,7 +14,7 @@
 #    names, the same command as CI's own step) and every tree held to vault/lib.lock's hash, also when CI's cache
 #    restored them (scripts/vault_libs.py install).
 # 3. forge test --match-contract PrivacySuiteTest (FORGE: another forge binary), then DIR/eth.jsonl, removed before,
-#    must exist again and hold one line per transaction.
+#    must exist again and not be empty (the suite writes one line per transaction; their count is not checked here).
 #
 # Exit 0: the suite passed and wrote DIR/eth.jsonl; 1: forge, the libraries or the output failed; 2: usage (no DIR, a
 # DIR outside target/privacy, no scenario, no forge). Foundry 1.3.6 with solc 0.8.26: vault/foundry.toml keeps forge

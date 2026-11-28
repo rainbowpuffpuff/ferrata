@@ -91,7 +91,8 @@ attestation, claim and burn proven for real and applied by rc3's sequencer in fi
 `lez/scripts/lez-select.sh v0.4.0`). The programs' v0.4.0 builds (RISC Zero 3.1.0) cost what
 [`results/v0.4.0/costs/README.md`](results/v0.4.0/costs/README.md) records in dev mode: most handlers within a few
 hundred to a few thousand cycles of the release candidates' (the vault pattern's public `ClaimDeposit` +6,613, the
-claimant's private root call -16,693 and -20,291), a public transaction's storage 42-44 bytes more, and a private
+claimant's private root call -16,693 and -20,291), a public transaction's storage 42-44 bytes more (76 for `Init`, 77
+for `ClaimDeposit`), and a private
 transaction's storage its charged bytes (225,962-226,243 for the private update, attestation and claim, the proof at
 `PROOF_BYTES`) instead of the flat 224,063; `tests/costs_attestation.rs` and `tests/device_workload.rs` assert them on
 v0.4.0 (`mod v040`). The device's proofs on v0.4.0, made for real at the declared minimum (8 CPUs, 16 GiB, r0vm 3.1.0;

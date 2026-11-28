@@ -100,7 +100,10 @@ const RESERVE: u128 = 100_000_000;
 // ---------------------------------------------------------------------------------------------
 // The record's rows. Every cite is a line of a committed record: "p4-minimum:N" is
 // `lez/results/p4-minimum/README.md` line N; "p4-macos:N" is `lez/results/p4-macos/README.md`
-// line N.
+// line N. On LEZ v0.4.0 (module `v040`) the real-proof figures are in
+// `lez/results/v0.4.0/p4-minimum/summary.json` and its runs' prove.log files (the README's tables give the circuit's and
+// the totals; the transitions are summary.json's `transitions`), the dev-mode ones in that directory's
+// `pins/dev-mode-v040.log` and in `lez/results/v0.4.0/costs/`.
 // ---------------------------------------------------------------------------------------------
 
 /// The private part's public shape, at the sizes the record's padded-section table states
@@ -259,7 +262,8 @@ mod v040 {
     pub(super) const CLAIM_TRANSITIONS: [(u64, usize, u64); 2] = [(46_753, 1, 131_072), (110_602, 1, 262_144)];
     pub(super) const BURN_TRANSITION: (u64, usize, u64) = (29_604, 1, 131_072);
     /// The same transitions as this tree's executor runs them (`write_receive_input` over the program, the input the
-    /// harness builds; the binaries print the same numbers in their own tables). The second transition of each proof
+    /// harness builds; `prove_attest` prints the attestation's in its own table, and this file's run on v0.4.0 prints
+    /// all five, `lez/results/v0.4.0/p4-minimum/pins/dev-mode-v040.log`). The second transition of each proof
     /// is the proven one to the cycle; each proof's first (root) transition runs 2,633 (attestation), 2,896 (claim) and
     /// 2,913 (burn) cycles fewer here than in the proof, in the same single segment of 131,072 padded cycles: LEZ
     /// v0.4.0's circuit writes the root delivery's input itself (its `grants` among it, LEZ #1144) and the harness's

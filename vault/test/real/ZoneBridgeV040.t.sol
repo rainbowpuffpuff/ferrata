@@ -78,6 +78,25 @@ contract ZoneBridgeV040Test is ZoneBridgeRc3Fixture {
         vault.submitCandidate(_checkpoint(), seal);
     }
 
+    /// @notice On another chain the real v0.4.0 checkpoint and release are refused (the chain id is part of both
+    ///         statements); on its own chain the release is paid.
+    function test_v040bridge_onAnotherChainTheCheckpointAndReleaseAreRefused() public {
+        uint256 chain = block.chainid;
+        vm.chainId(chain + 1);
+        vm.expectRevert(VerificationFailed.selector);
+        vault.submitCandidate{gas: TAMPERED_CALL_GAS}(_checkpoint(), seal);
+        vm.chainId(chain);
+        _final();
+        vm.warp(block.timestamp + 121);
+        (FerrataVault.ReleaseRequest memory r, bytes memory s) = _releaseAt(0);
+        vm.chainId(chain + 1);
+        vm.expectRevert(VerificationFailed.selector);
+        vault.release{gas: TAMPERED_CALL_GAS}(r, s);
+        vm.chainId(chain);
+        vault.release(r, s);
+        assertTrue(vault.nullifierUsed(r.nullifier), "paid on its own chain");
+    }
+
     /// @notice Both burns are under the one burn root this checkpoint makes final, as the journal counts them.
     function test_v040bridge_bothReleasesAreUnderTheCheckpointsBurnRoot() public view {
         FerrataVault.Checkpoint memory c = _checkpoint();

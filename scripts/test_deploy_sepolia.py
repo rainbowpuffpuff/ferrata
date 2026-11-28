@@ -43,6 +43,14 @@ RC3_CONFIG = {"bedrockGenesisId": _S["bedrockGenesisId"], "channelId": _S["chann
               "salt": _S["salt"]}
 
 
+# The LEZ v0.4.0 zone's bridge configuration (the zone piece's round trip, e2e/runs/zone-bridge-v040: its Init's
+# fields): its bridge is LEZ v0.4.0's build (lez/results/v0.4.0/ids-v0.4.0.tsv, ferrata_bridge).
+_S040 = json.loads((ROOT / "e2e" / "runs" / "zone-bridge-v040" / "lez" / "session-a" / "session-a.json").read_text())
+V040_CONFIG = {"bedrockGenesisId": _S040["bedrockGenesisId"], "channelId": _S040["channel"]["id"],
+               "bridgeHeader": _S040["bridge"]["header"], "bridgeImageId": _S040["bridge"]["imageId"],
+               "attestationRootId": _S040["attestationRootId"], "salt": _S040["salt"]}
+
+
 def params_for(vault: str, **config) -> dict:
     """The rehearsal's params with a configuration of the rc3 zone's fields naming `vault`, and its hash."""
     c = {**RC3_CONFIG, "vault": vault, **config}
@@ -80,6 +88,16 @@ class Anvil:
     def stop(self) -> None:
         self.p.kill()
         self.p.wait()
+
+
+class Lez040BridgesTest(unittest.TestCase):
+    """deploy_core.LEZ040_BRIDGES is the bridge program's v0.4.0 build the v0.4.0 records name (no anvil)."""
+
+    def test_the_v040_bridge_is_the_records(self):
+        rows = [l.split("\t") for l in (ROOT / "lez/results/v0.4.0/ids-v0.4.0.tsv").read_text().splitlines()[1:]]
+        self.assertEqual(core.LEZ040_BRIDGES, {r[1].lower() for r in rows if r[0] == "ferrata_bridge"})
+        self.assertIn(V040_CONFIG["bridgeImageId"].lower(), core.LEZ040_BRIDGES, "the v0.4.0 zone's Init took it")
+        self.assertNotIn(RC3_CONFIG["bridgeImageId"].lower(), core.LEZ040_BRIDGES)
 
 
 class ProgramPairsTest(unittest.TestCase):
@@ -214,6 +232,11 @@ class DeployToolTest(unittest.TestCase):
             # The release candidates' pairs crossed: rc1's rule (B) program beside rc3's rule (A) one, and the reverse.
             ({"params": p(checkpointImageIdB=core.IDS_31["checkpoint_b"])}, "are two block layouts' programs"),
             ({"params": p(checkpointImageIdA=core.IDS_31["checkpoint"])}, "are two block layouts' programs"),
+            # A zone's bridge build and the checkpoint program from two LEZ versions: rc3's programs beside a v0.4.0
+            # zone's configuration, and v0.4.0's beside the rc3 zone's.
+            ({"params": params_for(vault, **V040_CONFIG)}, "are not the same LEZ version's"),
+            ({"params": p(checkpointImageIdB=core.IDS_31["checkpoint_b_lez040"],
+                          checkpointImageIdA=core.IDS_31["checkpoint_lez040"])}, "are not the same LEZ version's"),
             ({"params": p(lezConfigId="0x" + "00" * 32)}, "lezConfigId must be the LEZ side's"),
             ({"params": p(nMin=0, tMin=0)}, "need 1 <= tMin <= nMin"),
             ({"params": p(nMin=1, tMin=2)}, "need 1 <= tMin <= nMin"),
@@ -357,7 +380,7 @@ class DeployToolTest(unittest.TestCase):
         rc3 = json.loads((VAULT / "script" / "params" / "sepolia-31.template.json").read_text())
         self.assertEqual(rc3["checkpointImageIdB"], core.IDS_31["checkpoint_b_0_3_5"], "rc3's template unchanged")
         ids = {k: t[k] for k in ("checkpointImageIdA", "checkpointImageIdB", "releaseImageId")}
-        out = self.run_tool("main", True, "fork-test-v040", params={**params_for(vault), **ids})
+        out = self.run_tool("main", True, "fork-test-v040", params={**params_for(vault, **V040_CONFIG), **ids})
         text = "\n".join(out)
         self.assertIn(f"checkpoint_b {ids['checkpointImageIdB']} (LEZ v0.4.0 (Logos Blockchain 0.4.0-rc.2))", text)
         self.assertIn("--dry: 9 of 9 checks hold", text)  # among them: the vault's checkpointImageId is v0.4.0's

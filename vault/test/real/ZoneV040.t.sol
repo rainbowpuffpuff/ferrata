@@ -232,6 +232,27 @@ contract ZoneV040WrongProgramTest is ZoneV040Fixture {
     }
 }
 
+/// @notice The same vault, the same programs and genesis, at another address than the journal names: the real v0.4.0
+///         seal is refused (the vault's own address is part of the statement it verifies).
+contract ZoneV040AnotherVaultTest is ZoneV040Fixture {
+    function _vaultAddress(address) internal pure override returns (address) {
+        return address(uint160(uint256(keccak256("another vault, not the journal's"))));
+    }
+
+    function setUp() public {
+        _loadV040();
+        _deploy(FerrataVault.Mode.B, imageId, _state(keys), 3, 2);
+    }
+
+    function test_v040_aVaultAtAnotherAddressRefusesIt() public {
+        (,, address named,,) = abi.decode(journal, (bytes32, uint256, address, bytes32, FerrataVault.Checkpoint));
+        assertTrue(address(vault) != named, "the vault is not where the journal says");
+        assertEq(vault.genesisState(), _checkpoint().parentState, "otherwise the same vault");
+        vm.expectRevert(VerificationFailed.selector);
+        vault.submitCandidate{gas: TAMPERED_CALL_GAS}(_checkpoint(), seal);
+    }
+}
+
 /// @notice The rc3 zone's real checkpoint (checkpoint_b_0_3_5) on a vault that pins v0.4.0's program: refused.
 contract ZoneV040RefusesRc3Test is ZoneV040Fixture {
     function _path() internal pure override returns (string memory) {

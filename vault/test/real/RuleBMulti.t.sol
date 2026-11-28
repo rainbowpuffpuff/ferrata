@@ -104,9 +104,16 @@ abstract contract RuleBMultiFixture is Test {
         }
     }
 
+    /// @dev Where `_deploy` puts the vault: the address the journal names (a suite overrides it to show a vault elsewhere
+    ///      refusing the seal).
+    function _vaultAddress(address journalAt) internal pure virtual returns (address) {
+        return journalAt;
+    }
+
     function _deploy(FerrataVault.Mode mode, bytes32 id, bytes32 genesisState, uint32 nMin_, uint32 tMin_) internal {
-        (, uint256 chainId, address at, bytes32 lezConfigId,) =
+        (, uint256 chainId, address journalAt, bytes32 lezConfigId,) =
             abi.decode(journal, (bytes32, uint256, address, bytes32, FerrataVault.Checkpoint));
+        address at = _vaultAddress(journalAt);
         vm.chainId(chainId);
         RiscZeroGroth16Verifier groth16 =
             new RiscZeroGroth16Verifier(ControlID.CONTROL_ROOT, ControlID.BN254_CONTROL_ID);

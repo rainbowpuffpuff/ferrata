@@ -150,6 +150,64 @@ class Lez040DeviceTamperTests(unittest.TestCase):
         f.write_text(text.replace(line, "0" * 64 + "  bridge/prove_bridge"))
         self.assert_fails("bridge/prove_bridge sha256")
 
+    def test_13k_memory_figures_unlike_the_raw_logs_fail(self):
+        _edit_json(self.attest / "run-1" / "run.json", lambda r: r["gnu_time"].update(max_rss_kib="4825612"))
+        self.assert_fails("is not prove.log's")
+
+    def test_13l_sampled_maxima_unlike_samples_csv_fail(self):
+        _edit_json(self.bridge / "run-1" / "run.json",
+                   lambda r: r["sampled"]["max"].update(cgroup_current_bytes=r["sampled"]["max"]["cgroup_current_bytes"] // 2))
+        self.assert_fails("are not samples.csv's")
+
+    def test_13m_samples_csv_missing_fails(self):
+        (self.bridge / "run-2" / "samples.csv").unlink()
+        self.assert_fails("are not samples.csv's")
+
+    def test_13n_a_changed_summarizer_is_caught_by_the_recomputation(self):
+        f = self.tmp / RECORD / "summarize.py"
+        f.write_text(f.read_text().replace("med = round(statistics.median(times), 1)", "med = round(max(times), 1)", 1))
+        import subprocess
+        subprocess.run([sys.executable, "-I", str(f)], check=True, capture_output=True)
+        out = subprocess.run([sys.executable, "-I", str(f)], check=True, capture_output=True, text=True).stdout
+        readme = self.tmp / RECORD / "README.md"
+        text = readme.read_text()
+        start = text.index("## Result\n\n") + len("## Result\n\n")
+        end = text.index("\n\n`execute_and_prove` is the binary's own timer")
+        readme.write_text(text[:start] + out.rstrip("\n") + text[end:])
+        self.assert_fails("are not the runs' proof lines'")
+
+    def test_13o_an_executor_count_unlike_the_pin_fails(self):
+        _replace(self.attest / "run-1" / "prove.log", "| 38,835 |", "| 38,836 |")
+        self.assert_fails("executor counts")
+
+    def test_13p_a_pins_log_with_a_failure_fails(self):
+        _replace(self.tmp / RECORD / "pins" / "dev-mode-rc1.log", "test result: ok. 3 passed; 0 failed",
+                 "test result: FAILED. 2 passed; 1 failed")
+        self.assert_fails("not the two suites passing")
+
+    def test_13q_a_pins_log_missing_fails(self):
+        (self.tmp / RECORD / "pins" / "dev-mode-v040.log").unlink()
+        self.assert_fails("not the two suites passing")
+
+    def test_13r_a_record_row_the_pins_log_did_not_print_fails(self):
+        _replace(self.tmp / SUITE, 'Some(row("1,733,606-1,734,063", "2", "2,097,152"',
+                 'Some(row("1,733,606-1,734,064", "2", "2,097,152"')
+        self.assert_fails("BURN_CIRCUIT_PADDED")
+
+    def test_13s_the_attestation_image_ids_fail(self):
+        _edit_json(self.attest / "container.json",
+                   lambda c: c.update(image_ids=c["image_ids"].replace("program image 95", "program image 96")))
+        self.assert_fails("ferrata_lez's")
+
+    def test_13t_the_stage_hash_check_fails(self):
+        _edit_json(self.attest / "container.json", lambda c: c.update(input_hashes_equal_manifest=False))
+        self.assert_fails("the stage's files are not its manifest's")
+
+    def test_13u_the_refusal_text_missing_fails(self):
+        _replace(self.bridge / "run-1" / "tampered-tx-claim.borsh.log", "Invalid privacy preserving execution circuit proof",
+                 "something else")
+        self.assert_fails("was not refused")
+
     def test_14_a_failed_settlement_fails(self):
         _edit_json(self.bridge / "run-1" / "run.json", lambda r: r.update(settle_exit=1))
         self.assert_fails("settle exit 1")

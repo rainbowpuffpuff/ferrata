@@ -14,8 +14,11 @@ export PATH="$HOME/.foundry/bin:$PATH" FOUNDRY_DISABLE_NIGHTLY_WARNING=1
 half="$root/vault/script/privacy-half.sh"
 # Scratch under target/ (ignored by git), every directory made here by mktemp, so the cleanup removes only what this
 # run created. forge reads only under ../target/privacy (vault/foundry.toml's fs_permissions): the forge cases live in
-# a directory of their own inside it, and target/privacy itself is removed at the end if this run created it.
-created_parent=0
+# a directory of their own inside it, and target/privacy and target are removed at the end if this run created them.
+# A privacy run's own data in target/privacy (scripts/privacy/run.sh's default) is never read or written: the one case
+# that would (the suite with no directory named reads target/privacy) is left out while a scenario is there.
+created_target=0 created_parent=0
+[ -d "$root/target" ] || created_target=1
 [ -d "$root/target/privacy" ] || { mkdir -p "$root/target/privacy"; created_parent=1; }
 case_dir="$(mktemp -d "$root/target/privacy/selftest.XXXXXX")"
 outside_dir="$(mktemp -d "$root/target/privacy-half-selftest.XXXXXX")"
@@ -24,6 +27,7 @@ fake_root="$(mktemp -d "$root/target/privacy-half-root.XXXXXX")"
 cleanup() {
   rm -rf "$case_dir" "$outside_dir" "$fake_bin" "$fake_root"
   [ "$created_parent" = 1 ] && rmdir "$root/target/privacy" 2> /dev/null || true
+  [ "$created_target" = 1 ] && rmdir "$root/target" 2> /dev/null || true
 }
 trap cleanup EXIT
 
@@ -53,8 +57,13 @@ expect "target/privacy a link elsewhere" 2 "is outside" \
 expect "a directory without scenario.json" 2 "no $(cd "$case_dir" && pwd -P)/scenario.json" \
   env FERRATA_PRIVACY_DIR="$case_dir" bash "$half"
 cd "$root/vault"
-expect "the suite with no directory named: skipped" 0 "1 skipped" \
-  env -u FERRATA_PRIVACY_DIR forge test --match-contract PrivacySuiteTest
+if [ -e "$root/target/privacy/scenario.json" ]; then
+  echo "  the suite with no directory named: not run (target/privacy holds a privacy run's scenario, which it would read" \
+    "and whose eth.jsonl it would rewrite)"
+else
+  expect "the suite with no directory named: skipped" 0 "1 skipped" \
+    env -u FERRATA_PRIVACY_DIR forge test --match-contract PrivacySuiteTest
+fi
 expect "the suite with a named directory without its scenario: fails" 1 "FERRATA_PRIVACY_DIR has no scenario.json" \
   env FERRATA_PRIVACY_DIR="$case_dir" forge test --match-contract PrivacySuiteTest
 printf '{}\n' > "$case_dir/scenario.json"

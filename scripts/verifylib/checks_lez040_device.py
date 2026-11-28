@@ -19,11 +19,18 @@ build box's logs of the binaries it proved with (box/), summary.json (summarize.
   "SETTLED FROM ... (receipt verified)" line naming the transaction's receipt and size); in run 1 each transaction with
   one flipped bit was refused (a non-zero exit, LEZ's "Invalid privacy preserving execution circuit proof");
 - each proven transaction in the record is the size and sha256 its run.json states and the size its prove.log states;
-- summary.json is what the logs give (summarize.py's own computation, re-run here over this tree's files);
-- README.md holds summarize.py's tables of that summary, byte for byte;
+- each run's memory figures are its raw logs': run.json's GNU time block is the one in prove.log, its sampled maxima the
+  maxima of samples.csv;
+- summary.json is what the logs give (summarize.py's own computation, re-run here over this tree's files), and its
+  medians, receipt and transaction sizes are also recomputed here from the runs' proof lines, apart from summarize.py;
+- README.md holds summarize.py's tables of that summary, byte for byte (its prose figures are the summary's; they are
+  not compared word by word);
 - lez/harness/tests/device_workload.rs's v0.4.0 pins are the record's: `PROOF` the receipts' size, the padded pairs'
   transaction bytes the proven transactions' sizes, the transitions' (user cycles, segments, cycles with padding) the
-  proven sessions'.
+  proven sessions', the circuit's and whole proof's printed rows the summary's; the attestation's executor counts
+  (`ATTEST_TRANSITIONS_NOW`) are the ones prove_attest printed in every attestation run; and pins/, the build box's runs
+  of the file on v0.4.0 and on rc1, passed (9 and 3 each) and printed each of the v0.4.0 module's executor counts and
+  record rows.
 """
 from __future__ import annotations
 
@@ -53,6 +60,9 @@ EXPECTED_RUNS = {"cpu8-a/attest-pad": [1], "cpu8-b/attest-pad": [1, 2], "cpu8-a/
 STAGE_LOG = "box/stage.log"
 # What a finished, unharmed run's logs never hold (a tampered transaction's refusal panics in tampered-*.log only).
 BAD_MARKS = ("panicked at", "fatal runtime error", "Killed", "SIGKILL", "out of memory")
+PINS_LOGS = ("pins/dev-mode-v040.log", "pins/dev-mode-rc1.log")
+PROOF_LINE = re.compile(r"(?:(private claim|private burn): )?REAL PROOF: execute_and_prove ([0-9.]+) s .*?receipt \(.*?\) "
+                        r"(\d+) bytes; transaction (\d+) bytes")
 REFUSAL = "Invalid privacy preserving execution circuit proof"
 # device_workload.rs's v040 names, per proof: the padded pair, the transitions.
 PINS = {"private attestation": ("ATTEST_PADDED", "ATTEST_TRANSITIONS", "ATTEST"),
@@ -141,6 +151,7 @@ def lez040_run_device(ctx):
         problems.append(f"{RECORD}/runs: the runs are {found}, the record states {EXPECTED_RUNS}")
     seen = {job: 0 for job in JOBS}
     minimum = {job: 0 for job in JOBS}
+    executor = {}
     for d in job_dirs:
         job = d.name
         if job not in JOBS:
@@ -198,6 +209,25 @@ def lez040_run_device(ctx):
                 bad = [m for m in BAD_MARKS if m in text]
                 if bad:
                     problems.append(f"{where}/{name}: {bad[0]!r} in a run that says it finished")
+            gnu = {k: m.group(1) for k, pat in (("max_rss_kib", r"Maximum resident set size \(kbytes\): (\d+)"),
+                                                 ("exit_status", r"Exit status: (\d+)"))
+                   for m in [re.search(pat, prove)] if m}
+            if any(gnu.get(k) != (r.get("gnu_time") or {}).get(k) for k in ("max_rss_kib", "exit_status")):
+                problems.append(f"{where}: run.json's GNU time {r.get('gnu_time')} is not prove.log's {gnu}")
+            samples = (rd / "samples.csv").read_text().splitlines() if (rd / "samples.csv").is_file() else []
+            head = samples[0].split(",") if samples else []
+            peaks = {}
+            for col in ("cgroup_current_bytes", "r0vm_rss_kib"):
+                if col in head:
+                    i = head.index(col)
+                    peaks[col] = max(int(l.split(",")[i]) for l in samples[1:] if l.count(",") == len(head) - 1)
+            mx = (r.get("sampled") or {}).get("max") or {}
+            if not samples or any(peaks.get(k) != mx.get(k) for k in ("cgroup_current_bytes", "r0vm_rss_kib")):
+                problems.append(f"{where}: run.json's sampled maxima {mx} are not samples.csv's {peaks}")
+            if job == "attest-pad":
+                executor[str(rd.relative_to(root))] = re.findall(r"^\| (?:AttestPrivately \(sends Read\)|the record's "
+                                                                  r"reply \(verifies the fact\)) \| [0-9,]+ \| [0-9,]+ \| "
+                                                                  r"([0-9,]+) \|", prove, re.M)
             for t in JOBS[job]["txs"]:
                 f = rd / t
                 if not f.is_file():
@@ -231,6 +261,25 @@ def lez040_run_device(ctx):
     committed = json.loads((root / RECORD / "summary.json").read_text())
     if committed != summary:
         problems.append(f"{RECORD}/summary.json is not what the runs' logs give (summarize.py)")
+    # summarize.py's medians and sizes, recomputed from the runs' own proof lines (at 8 CPUs) without summarize.py
+    times, sizes = {}, {}
+    for d in job_dirs:
+        if json.loads((d / "container.json").read_text()).get("nproc") != "8":
+            continue
+        default = {"attest-pad": "private attestation", "bridge-pad": "private claim"}[d.name]
+        for rd in d.glob("run-*"):
+            for line in json.loads((rd / "run.json").read_text()).get("proof_lines") or []:
+                m = PROOF_LINE.search(line)
+                if m:
+                    label = m.group(1) or default
+                    times.setdefault(label, []).append(float(m.group(2)))
+                    sizes.setdefault(label, set()).add((int(m.group(3)), int(m.group(4))))
+    for label, p in summary["proofs"].items():
+        ts = sorted(times.get(label, []))
+        med = round((ts[len(ts) // 2] if len(ts) % 2 else (ts[len(ts) // 2 - 1] + ts[len(ts) // 2]) / 2), 1) if ts else None
+        if med != p["median_s"] or sizes.get(label) != {(p["receipt_bytes"][0], p["tx_bytes"][0])}:
+            problems.append(f"{RECORD}/summary.json: {label}'s median or sizes ({p['median_s']}, {p['receipt_bytes']}, "
+                            f"{p['tx_bytes']}) are not the runs' proof lines' ({med}, {sorted(sizes.get(label, []))})")
     readme = (root / RECORD / "README.md").read_text()
     if mod.table(summary) not in readme:
         problems.append(f"{RECORD}/README.md does not hold summarize.py's tables of summary.json")
@@ -261,6 +310,29 @@ def lez040_run_device(ctx):
             if not m or m.groups() != (cycles, segs, padded):
                 problems.append(f"{SUITE}: v040's {name} {m.groups() if m else 'absent'}, the record's "
                                 f"{(cycles, segs, padded)}")
+    now = re.search(r"const ATTEST_TRANSITIONS_NOW: \[u64; 2\] = \[([0-9_]+), ([0-9_]+)\];", block)
+    want_now = [f"{_int(x):,}" for x in now.groups()] if now else None
+    for where, counts in executor.items():
+        if counts != want_now:
+            problems.append(f"{where}/prove.log: prove_attest's executor counts {counts}, device_workload's "
+                            f"ATTEST_TRANSITIONS_NOW {want_now}")
+    for rel in PINS_LOGS:
+        f = root / RECORD / rel
+        text = f.read_text(errors="replace") if f.is_file() else ""
+        if not ("test result: ok. 9 passed; 0 failed" in text and "test result: ok. 3 passed; 0 failed" in text):
+            problems.append(f"{RECORD}/{rel}: not the two suites passing (9 and 3)")
+    v040_log = (root / RECORD / PINS_LOGS[0]).read_text(errors="replace") if (root / RECORD / PINS_LOGS[0]).is_file() else ""
+    for name in re.findall(r"const (\w+_NOW): [^=]+= ", block):
+        vals = re.search(rf"const {name}: [^=]+= (.*?);", block).group(1)
+        for v in re.findall(r"[0-9][0-9_]*", vals):
+            if "PADDED" in name or "BARE" in name:
+                continue
+            if f"| {_int(v):,} |" not in v040_log:
+                problems.append(f"{RECORD}/{PINS_LOGS[0]}: no row printing {name}'s {_int(v):,}")
+    for m in re.finditer(r'const (\w+_(?:CIRCUIT|WHOLE)_PADDED): Option<RecordRow> =\s*Some\(row\("([^"]*)", "([^"]*)", "([^"]*)"',
+                         block):
+        if f"| {m.group(2)} | {m.group(3)} | {m.group(4)} |" not in v040_log:
+            problems.append(f"{RECORD}/{PINS_LOGS[0]}: no row printing {m.group(1)} ({m.group(2)}, {m.group(3)}, {m.group(4)})")
     fail_if(problems, "the device record's summary and the suite's pins")
     for label, p in summary["proofs"].items():
         lines.append(f"{label}: {len(p['execute_and_prove_s'])} real proofs, median {p['median_s']} s at 8 CPUs "

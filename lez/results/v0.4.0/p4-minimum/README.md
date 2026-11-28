@@ -11,7 +11,10 @@ give, the release candidates' second pass). Measured on 28 November 2026; every 
 [`runs/`](runs/) (the harness executor's counts, compared in the transitions' bullet below, are in
 [`pins/dev-mode-v040.log`](pins/dev-mode-v040.log)), and [`summarize.py`](summarize.py) recomputes the tables from them
 (`python3 -I lez/results/v0.4.0/p4-minimum/summarize.py --check`; `python3 -I scripts/verify.py lez040-run-device`
-re-reads the whole record and holds `lez/harness/tests/device_workload.rs`'s v0.4.0 pins to it).
+re-reads the runs (each container's stage, prover and limits; exits, settlements, tamper refusals; memory against the
+raw logs), the build box's stage, summary.json (also recomputed apart from summarize.py) and the tables, and holds
+`lez/harness/tests/device_workload.rs`'s v0.4.0 pins and its runs in [`pins/`](pins/) to them; the prose's figures are
+the summary's, not compared word by word).
 
 ## Result
 
@@ -57,10 +60,9 @@ circuit over them). Peak memory: `r0vm`'s resident set (GNU time) and the contai
   by the circuit's length.
 - **LEZ's circuit is cheaper on v0.4.0.** It proves about 1.1M fewer user cycles than the release candidates' padded
   circuit for each proof (one segment fewer for the attestation and the claim, two for the burn), so each proof takes
-  0.71-0.77 times the release candidates' median on the same 8 CPUs. Between runs of one transaction it varies more than
-  the release candidates' did (up to 1,243 cycles for the claim, 1,057 for the attestation, 457 for the burn; the
-  release candidates' up to 107, from random dummy notes); the cause of the larger spread was not examined. The programs'
-  transitions do not vary between runs.
+  0.71-0.77 times the release candidates' median on the same 8 CPUs. Between runs of one transaction it varies by up to
+  1,243 cycles (claim), 1,057 (attestation) and 457 (burn), as the release candidates' padded circuit did (up to 1,227 to
+  1,640, `../../p4-minimum/summary-pad.json`); the programs' transitions do not vary between runs.
 - **At 16 CPUs** the attestation took 465.8 s, the claim 365.6 s and the burn 295.0 s (one run each; the release
   candidates' 633.3, 600.7 and 525.9 s), with the same 9.21 GiB peak: 0.53 / 0.42 / 0.42 of the 8-CPU medians.
 - **The programs' transitions.** The second transition of each proof (the attestation's record reply, the claim's
@@ -92,6 +94,10 @@ circuit over them). Peak memory: `r0vm`'s resident set (GNU time) and the contai
    the restarted container's runs are `runs/cpu8-b/attest-pad/`. The claim and burn are one run of `prove_bridge`
    (`runs/cpu8-a/bridge-pad/`), so they share its memory figure. The 16-CPU runs (`runs/cpu16/`) are the same stage in a
    second Volume, `P4_CPU=16`, `--runs 1`.
+
+`device_workload.rs` and `costs_attestation.rs` as committed (since 5b360409; their v0.4.0 pins and record rows
+unchanged after it) ran on the build box in dev mode on LEZ v0.4.0 and on the release candidates' rc1, 9 and 3 tests
+passing each ([`pins/`](pins/)).
 
 Not measured on v0.4.0: the bare shape (the binaries' former default; the release candidates' first pass), the Macs,
 the release program's proof (unchanged by LEZ v0.4.0: `release_31`), and a GPU.
