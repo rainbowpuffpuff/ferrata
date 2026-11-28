@@ -53,6 +53,19 @@ pub struct PublicAccount {
     pub key: PublicSecret,
 }
 
+impl PublicAccount {
+    /// The account's typed initial key as LEZ v0.4.0's own wallet prints it ("With initial key …"; LEZ #1135): 66 hex,
+    /// the key type byte (`00`, Schnorr) and the commitment to the account's nonce-0 key. The account id is made from
+    /// it, and a never-used account is paid by it (LEZ's wallet `--to-initial-key`, `ik:`; the test network's faucet
+    /// on v0.4.0). `None` before v0.4.0, where an account is named by its id alone.
+    pub fn initial_key_hex(&self) -> Option<String> {
+        #[cfg(feature = "lez-040")]
+        return Some(lee::signature::initial_key(&self.key).to_string());
+        #[cfg(not(feature = "lez-040"))]
+        None
+    }
+}
+
 /// The seed and what the tool derives from it. No `Debug`: it must not end up in a log.
 pub struct Seed {
     mnemonic: Mnemonic,
@@ -231,5 +244,36 @@ mod tests {
         // The bridge seed is not any LEZ secret key.
         assert!(pubs.iter().all(|p| *p.key.value() != a.bridge_seed()));
         assert!(Seed::from_phrase("not a mnemonic").is_err());
+    }
+
+    /// On v0.4.0 each public account has a typed initial key (66 hex, `00` then the nonce-0 key's commitment), and its
+    /// id is the one LEZ makes from that key. The expected values for accounts /0 and /1 of the test phrase are the
+    /// web wallet's (deploy/testnet/web/wallet/lez040.js `deriveNode`, `initialKey`), an implementation of its own: /0's
+    /// id is the account a LEZ v0.4.0 sequencer credited in cli/results/v040-standalone-1 (its recipient).
+    #[test]
+    fn public_accounts_have_their_initial_key_on_v040_only() {
+        let seed = Seed::from_phrase(TEST_PHRASE).unwrap();
+        let pubs = seed.public_accounts(2).unwrap();
+        #[cfg(feature = "lez-040")]
+        {
+            let expect = [
+                (
+                    "c2871cfce41a841463e12480dbad2d47ec653c5d98d766fb18296b1920501363",
+                    "000537b6dc1db5e86d0ef9b254ffd13856a4647cfb41a0526d50e9a43435286381",
+                ),
+                (
+                    "af0b60ec10779251ac52d66cbc4ef40b12473b4801b1980a7af221eb7bc49b20",
+                    "00dd2dad3b22997e13b5ea54aabca9ade2dbbc48590fc960d2036ebec62f3c77d6",
+                ),
+            ];
+            for (a, (id, ik)) in pubs.iter().zip(expect) {
+                assert_eq!(crate::hx(a.id.value()), format!("0x{id}"), "account /{}", a.index);
+                assert_eq!(a.initial_key_hex().expect("v0.4.0 has initial keys"), ik, "account /{}", a.index);
+                let state = lee::signature::initial_key(&a.key);
+                assert_eq!(AccountId::for_initial_key(&state), Some(a.id), "LEZ makes the id from the initial key");
+            }
+        }
+        #[cfg(not(feature = "lez-040"))]
+        assert!(pubs.iter().all(|a| a.initial_key_hex().is_none()));
     }
 }
