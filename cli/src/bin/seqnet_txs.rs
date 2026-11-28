@@ -73,15 +73,8 @@ async fn main() -> Result<()> {
     std::fs::create_dir_all(&a.home)?;
     let config = a.home.join("wallet_config.json");
     let storage = a.home.join("storage.json");
-    std::fs::write(
-        &config,
-        format!(
-            "{{\n  \"sequencer\": {{ \"sequencer_addr\": \"{}\" }},\n  \"seq_poll_timeout\": \"1s\",\n  \
-             \"seq_tx_poll_max_blocks\": 120,\n  \"seq_poll_max_retries\": 2,\n  \"seq_block_poll_max_amount\": 100,\n  \
-             \"gas_limit\": 4000000\n}}\n",
-            a.sequencer
-        ),
-    )?;
+    // The same configuration `ferrata` writes (its own gas limit, 4,000,000, on every tag).
+    std::fs::write(&config, lez::wallet_config_json(&a.sequencer))?;
     let wallet = if storage.exists() {
         WalletCore::new_update_chain(config, storage, None, "")?
     } else {

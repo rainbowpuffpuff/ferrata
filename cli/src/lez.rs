@@ -824,8 +824,12 @@ fn write_json_atomic(path: &Path, value: &serde_json::Value) -> Result<()> {
     Ok(())
 }
 
+/// LEZ's wallet configuration for the sequencer at `rpc`, as `ferrata` and the seqnet tools write it: its `gas_limit`
+/// is the tools' own, 4,000,000, on every tag (LEZ's wallet's default is 2,000,000 on the release candidates and
+/// MAX_GAS_EXEC, 10,000,000, on v0.4.0: LEZ #1132). On v0.4.0 the wallet simulates a public transaction within it and
+/// declares the measured gas plus its margin, at most this.
 #[cfg(feature = "lez-wallet")]
-fn wallet_config_json(rpc: &str) -> String {
+pub fn wallet_config_json(rpc: &str) -> String {
     format!(
         "{{\n  \"sequencer\": {{ \"sequencer_addr\": \"{rpc}\" }},\n  \"seq_poll_timeout\": \"1s\",\n  \
          \"seq_tx_poll_max_blocks\": 120,\n  \"seq_poll_max_retries\": 2,\n  \"seq_block_poll_max_amount\": 100,\n  \
@@ -1554,6 +1558,19 @@ pub fn reveals(call: &LezCall) -> &'static str {
 mod tests {
     use super::*;
     use ferrata_lez_bridge_wire::ClaimWitness;
+
+    /// C16 (LEZ #1132): the configuration `ferrata`, seqnet-txs and seqnet-fund write names their own gas limit,
+    /// 4,000,000, read back as such by the LEZ wallet this build links (v0.4.0's under `lez-040`), not LEZ's default.
+    #[cfg(feature = "lez-wallet")]
+    #[test]
+    fn the_wallet_configuration_names_the_tools_own_gas_limit() {
+        let config: wallet::config::WalletConfig =
+            serde_json::from_str(&wallet_config_json("http://127.0.0.1:1")).expect("LEZ's wallet reads the configuration");
+        assert_eq!(config.gas_limit, 4_000_000);
+        assert_ne!(config.gas_limit, wallet::DEFAULT_GAS_LIMIT, "not LEZ's own default");
+        #[cfg(feature = "lez-040")]
+        assert_eq!(wallet::DEFAULT_GAS_LIMIT, 10_000_000, "LEZ v0.4.0's default is MAX_GAS_EXEC (#1132)");
+    }
 
     /// F.8: a plaintext claim publishes its deposit's leaf under any configuration of the program, so the leaf leaves
     /// every later private claim's anonymity set; only this configuration's claims spend a nullifier here.
