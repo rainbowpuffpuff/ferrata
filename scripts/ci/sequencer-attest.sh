@@ -319,7 +319,7 @@ stage_run() {
   export FERRATA_LIVE_PHASES="$phases" FERRATA_LIVE_OUT="$RECORDS"
   # Each phase's cap. On LEZ v0.4.0 fresh-private proves twice for real (the pending credit, then AttestPrivately: 668 s
   # and 1,070 s on the build box, e2e/runs/ci-sequencer-attest-v040/), where one such proof took 2,927 s on GitHub's
-  # 4-core runner (run 45333224944): 8,400 s for two, within the run step's 150 minutes.
+  # 4-core runner (run 45333224944): 8,400 s for two, within the v0.4.0 job's run step of 170 minutes.
   local cap=5400; [ "$LEZ_TAG" = v0.4.0 ] && cap=8400
   export FERRATA_LIVE_PHASE_SECONDS="${FERRATA_LIVE_PHASE_SECONDS:-$cap}"
   rm -rf "$RECORDS"
