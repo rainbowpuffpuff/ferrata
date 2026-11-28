@@ -151,7 +151,7 @@ jobs:
     continue-on-error: true
     env:
       FERRATA_CI_LEZ_TAG: v0.4.0
-    timeout-minutes: 340
+    timeout-minutes: 355
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -200,7 +200,9 @@ jobs:
         timeout-minutes: 50
         run: scripts/ci/sequencer-attest.sh e2e/runs/ci-sequencer-attest-v040 data
       - name: Run (the standalone sequencer and the driver's phases)
-        timeout-minutes: 150
+        # fresh-private proves twice on v0.4.0 (the pending credit, then AttestPrivately; its phase cap 8,400 s, one such
+        # proof took 2,927 s on this runner class): 170 min, as the build step's
+        timeout-minutes: 170
         run: scripts/ci/sequencer-attest.sh e2e/runs/ci-sequencer-attest-v040 run
       - name: Check (every phase's outcomes, exact counts, the images, instance A at Sepolia's root, the data's age)
         timeout-minutes: 5
