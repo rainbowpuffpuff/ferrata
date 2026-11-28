@@ -33,31 +33,23 @@ import tarfile
 import tempfile
 import zipfile
 
-class ProcPath:
-    """A process's path, however spelt: each /proc/... token (a full stop or colon right after it, as in a sentence or
-    a traceback, is not part of it) is normalized lexically (`.`, `..`, repeated slashes) and names /proc/<number>, at
-    once or after a process's root link (/proc/self/root, /proc/thread-self/root, /proc/<n>/root) is read as /, to a
-    fixed point. Matches as a compiled pattern does (search, finditer), on the original bytes."""
+class ProcAlias:
+    """A process's path written through other components (/proc/self/../../proc/<pid>, /proc/self/root/proc/<pid>):
+    each /proc/... token, lexically normalized (`.`, `..`, repeated slashes; a process's root link read as /), that
+    names /proc/<number>. Matches as a compiled pattern does (search, finditer), on the original bytes."""
     token = re.compile(rb"(?<![\w.-])/proc/[^\s\"'`<>,;)\]}]*")
     root = re.compile(r"^/proc/(?:self|thread-self|\d+)/root(?=/|$)")
     pid = re.compile(r"^/proc/\d+(?:/|$)")
 
-    def names_a_process(self, path):
-        p = posixpath.normpath(path)
-        while True:
-            if self.pid.match(p):
-                return True
-            q = posixpath.normpath(self.root.sub("", p) or "/")
-            if q == p:
-                return False
-            p = q
-
     def finditer(self, data):
         for m in self.token.finditer(data):
-            t = m.group(0).decode("utf-8", "replace")
-            if len(t) > 1 and t[-1] in ".:" and t[-2].isalnum():
-                t = t[:-1]
-            if self.names_a_process(t):
+            p = posixpath.normpath(m.group(0).decode("utf-8", "replace"))
+            for _ in range(16):
+                q = posixpath.normpath(self.root.sub("", p) or "/")
+                if q == p:
+                    break
+                p = q
+            if self.pid.match(p):
                 yield m
 
     def search(self, data):
@@ -68,9 +60,12 @@ GENERIC = [  # (what, pattern, text only)
     # /home/<name> with or without a slash after it (HOME=/home/<name> is a path too); not inside a longer path segment.
     ("a home directory", re.compile(rb"(?<![\w.-])(?:/home|/Users)/[^/\s\"'`:;,)]+|(?<![\w.-])/root(?![\w.-])"), False),
     ("an agent folder", re.compile(rb"spike/tmp/|ferrata-wt-|\.claude/"), False),
-    # /proc/<pid> and /proc/<pid>/... (a browser's TMPDIR through /proc/PID/fd/N, say), however spelt (ProcPath);
-    # /proc/cpuinfo, /proc/self/, /proc/12ab and /proc/123/../cpuinfo name no process (reviews rounds 1 to 7).
-    ("a process's path", ProcPath(), False),
+    # /proc/<pid> and /proc/<pid>/... (a browser's TMPDIR through /proc/PID/fd/N, say), also spelt /proc//<pid>,
+    # /proc/./<pid> or /proc/self/../<pid> (any component then ..); /proc/cpuinfo, /proc/self/ and /proc/12ab name no
+    # process.
+    ("a process's path", re.compile(rb"(?<![\w.-])/proc/+(?:(?:\.|[^/\s\"'`]+/+\.\.)/+)*\d+(?![\w-]|\.\w)"), False),
+    # ... and through any other components that lead back to one (review round 6).
+    ("a process's path", ProcAlias(), False),
 ]
 
 
