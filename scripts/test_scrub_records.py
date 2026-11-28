@@ -230,9 +230,13 @@ def case_paths_let_through(tmp):
     run = os.path.join(tmp, "f-proc")
     write(f"{run}/page/record.json", '{\n "browser_tmp": {\n  "path": "/proc/3934125/fd/5"\n }\n}\n')
     refused(run, "a process's own path", "page/record.json:3: a process's path")
-    write(f"{run}/page/record.json", '{"path": "/proc/<pid>/fd/<n>", "cpu": "/proc/cpuinfo", "self": "/proc/self/fd/3"}\n')
+    for bare in ('{"browser_tmp": "/proc/3934125"}\n', "pid dir /proc/3934125\n", "at /proc/3934125.\n"):
+        write(f"{run}/page/record.json", bare)
+        refused(run, f"a bare process path ({bare.strip()!r})", "page/record.json:1: a process's path")
+    write(f"{run}/page/record.json",
+          '{"path": "/proc/<pid>/fd/<n>", "cpu": "/proc/cpuinfo", "self": "/proc/self/fd/3", "odd": "/proc/12ab"}\n')
     r = tool("--check-only", run)
-    check("F: /proc/cpuinfo, /proc/self/ and a written-out /proc/<pid>/ pass", r.returncode == 0, r.stdout + r.stderr)
+    check("F: /proc/cpuinfo, /proc/self/, /proc/12ab and a written-out /proc/<pid>/ pass", r.returncode == 0, r.stdout + r.stderr)
 
 
 def main():

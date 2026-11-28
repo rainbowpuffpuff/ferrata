@@ -17,6 +17,12 @@
 #
 #   cli/v040/live-web.sh BUNDLE OUT [PORT]      BUNDLE: a LEZ v0.4.0 bundle (checkpoint/attestor/zone-bundle.sh v0.4.0)
 set -uo pipefail
+# Everything here is 127.0.0.1: no proxy from the environment for curl, lez-read, node or the browsers' servers (review
+# round 3: curl's genesis block and lez-read's reads went to http_proxy's host). test_loopback_only.py runs these lines.
+# no-proxy {
+unset http_proxy https_proxy all_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY
+export NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost
+# } no-proxy
 BUNDLE="$(realpath -e "${1:?usage: $0 BUNDLE OUT [PORT]}")"; OUT="$(realpath -m "${2:?usage: $0 BUNDLE OUT [PORT]}")"
 PORT="${3:-19490}"
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"

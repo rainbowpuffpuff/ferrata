@@ -307,9 +307,12 @@ def run_roundtrip(ctx):
                 yield from seeds(v)
     calls = [json.loads(l) for l in _text(ctx, f"{ROUNDTRIP}/run/clients/chain-calls.jsonl").splitlines() if l.strip()]
     found = [v for c in calls for v in seeds(c)]
-    if not found or any(v != "(not recorded)" for v in found):
-        problems.append(f"{ROUNDTRIP}/run/clients/chain-calls.jsonl: a bridge seed is recorded (or no bridge_seed field "
-                        f"at all): {sorted(set(map(str, found)))[:3]}")
+    recorded = [v for v in found if v != "(not recorded)"]
+    if not found or recorded:
+        # Never the value itself: the diagnostic must not publish the seed it found (review round 3).
+        problems.append(f"{ROUNDTRIP}/run/clients/chain-calls.jsonl: a bridge seed is recorded ({len(recorded)} of "
+                        f"{len(found)} bridge_seed fields, of types {sorted({type(v).__name__ for v in recorded})}), or "
+                        "there is no bridge_seed field at all")
     readme = _flat(_text(ctx, f"{ROUNDTRIP}/V040.md"))
     for fragment in ("| checkpoint journal | ci_zone | **stopped**", "`checkpoint-needed`, 1 burn", "4 of 4"):
         if fragment not in readme:
