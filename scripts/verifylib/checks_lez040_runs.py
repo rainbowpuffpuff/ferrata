@@ -990,7 +990,7 @@ def _ci_record(ctx, base: str, run_id: int, sha: str, jobs: dict, problems: list
     return f"run {run_id} at {sha[:8]}: " + "; ".join(shown)
 
 
-@check(id="lez040-run-ci", family="record", mode="offline", rows=(), evidence=(),
+@check(id="lez040-run-ci", family="record", mode="offline", rows=(), evidence=(306,),
        title="GitHub's runs of the v0.4.0 CI jobs: the recorded run, its jobs' conclusions and their logs",
        what="each record under docs/port-v0.4.0/ci-*/: run.json and the logs against SHA256SUMS, the run's commit, "
             "each v0.4.0 job's conclusion, each shard's selection of v0.4.0 and the totals of its cargo test results, "
