@@ -1,4 +1,4 @@
-# A vault for a LEZ v0.4.0 zone, deployed as the owner deploys and run on a Sepolia fork with real v0.4.0 proofs (28 November 2026)
+# A vault for a LEZ v0.4.0 zone, deployed by the owner's deploy.sh and run on a Sepolia fork with real v0.4.0 proofs (28 November 2026)
 
 `vault/script/fork-rehearsal-31.sh` on a laptop, with the zone piece's LEZ v0.4.0 round trip
 ([`../../../e2e/runs/zone-bridge-v040/`](../../../e2e/runs/zone-bridge-v040/README.md): four LEZ v0.4.0 sequencers on
@@ -14,7 +14,8 @@ Result: **FORK REHEARSAL 31 OK** ([`transcript.txt`](transcript.txt)).
 
 ## What it shows
 
-1. **The deployment the owner runs** (`script/deploy.sh`, as `script/deploy_sepolia.py` runs it), with the v0.4.0
+1. **The deployment step the owner runs** (`script/deploy.sh`, which `script/deploy_sepolia.py` runs after
+   `deploy_core.py`'s checks; those checks did not run here: the run's parameters carry no `lezConfig`), with the v0.4.0
    programs: the run's parameters with `checkpointImageIdB` = `checkpoint_b_lez040`, `checkpointImageIdA` =
    `checkpoint_lez040` (the rule (A) program of the same layout, taken from `script/deploy_core.py`'s `LAYOUTS_31`) and
    `releaseImageId` = `release_31` ([`params.json`](params.json)); rule (B), gas rule `eip8037`, capped defaults, our

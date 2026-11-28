@@ -356,8 +356,9 @@ seals; `forge test --isolate --match-contract ZoneBridgeV040Test --match-test te
 | `release`, the second | 367,116 | 367,152 |
 
 The Groth16 verification and the 17-word journal are the same for both layouts, so the candidate costs the same but for
-its calldata's zero bytes; the finalisation's 19,936 more on rc3 are about one storage slot set from zero (its
-checkpoint imports two deposits, `finalImportedLeafCount` 2; the v0.4.0 zone's imports none). With the same deposits and
+its calldata's zero bytes; the finalisation's 19,936 more on rc3 are one storage slot set from zero: the finalised
+checkpoint record's packed slot (burn count, imported-leaf count, flags), which stays zero for the four-key v0.4.0 zone's
+checkpoint (no burn, no import) and is not for rc3's (two of each). With the same deposits and
 burns the two layouts cost the same within a few dozen gas; every row is under P.3's thresholds (candidate and
 finalisation 500k, release 450k).
 

@@ -1,0 +1,135 @@
+{
+ "declared": {
+  "modal_cpu_request_and_limit": 16.0,
+  "modal_memory_mib_request_and_limit": 16384
+ },
+ "nproc": "16",
+ "nproc_all": "16",
+ "os_cpu_count": 16,
+ "sched_getaffinity": 16,
+ "cpuinfo_processors": 16,
+ "cpuinfo_model_names": [
+  "unknown"
+ ],
+ "cpuinfo_ids": [
+  [
+   "bogomips",
+   "3086.77"
+  ],
+  [
+   "cache size",
+   "8192 KB"
+  ],
+  [
+   "cpu family",
+   "25"
+  ],
+  [
+   "model",
+   "1"
+  ],
+  [
+   "stepping",
+   "unknown"
+  ],
+  [
+   "vendor_id",
+   "AuthenticAMD"
+  ]
+ ],
+ "cpuinfo_siblings": [
+  "16"
+ ],
+ "cpuinfo_cpu_cores": [
+  "16"
+ ],
+ "cpu_flags": [
+  "adx",
+  "avx2",
+  "bmi2",
+  "ht",
+  "sha_ni"
+ ],
+ "cgroup": {
+  "cgroup.controllers": null,
+  "cpu.max": null,
+  "cpu.weight": null,
+  "cpuset.cpus.effective": null,
+  "memory.max": null,
+  "memory.high": null,
+  "memory.current": null,
+  "memory.peak": null,
+  "memory.swap.max": null,
+  "memory.events": null,
+  "memory/memory.limit_in_bytes": "17179869184",
+  "memory/memory.max_usage_in_bytes": null,
+  "memory/memory.usage_in_bytes": "70197248",
+  "cpu/cpu.cfs_quota_us": "1600000",
+  "cpu/cpu.cfs_period_us": "100000",
+  "cpuset/cpuset.cpus": "0-15"
+ },
+ "proc_self_cgroup": "7:pids:/ta-01M8H4PQ35JD49CN5PSY6BKZXR\n6:memory:/ta-01M8H4PQ35JD49CN5PSY6BKZXR\n5:job:/ta-01M8H4PQ35JD49CN5PSY6BKZXR\n4:devices:/ta-01M8H4PQ35JD49CN5PSY6BKZXR\n3:cpuset:/ta-01M8H4PQ35JD49CN5PSY6BKZXR\n2:cpuacct:/ta-01M8H4PQ35JD49CN5PSY6BKZXR\n1:cpu:/ta-01M8H4PQ35JD49CN5PSY6BKZXR",
+ "meminfo_kib": {
+  "MemTotal": 16777216,
+  "MemFree": 16708616,
+  "MemAvailable": 16708616,
+  "Cached": 31164,
+  "SwapTotal": 0,
+  "SwapFree": 0,
+  "Shmem": 0
+ },
+ "kernel": "Linux version 4.19.0-gvisor #1 SMP Sun Jan 10 15:06:54 PST 2016",
+ "os": "Ubuntu 24.04.5 LTS",
+ "glibc": "ldd (Ubuntu GLIBC 2.39-0ubuntu8.9) 2.39",
+ "env": {
+  "MODAL_REGION": "us-west",
+  "MODAL_CLOUD_PROVIDER": "CLOUD_PROVIDER_AZURE"
+ },
+ "job": "attest-pad",
+ "tag": "v040-cpu16-mem16g",
+ "affinity": 0,
+ "manifest": {
+  "binary_from": "lez/target/debug/prove_attest",
+  "ferrata_commit": "aa099d8a8debf3726770cd2836ff6729547f3277",
+  "ferrata_uncommitted_changes": 3,
+  "fixtures_from": "crates/ferrata-spectests/fixtures/mainnet-attest-2026-11-10",
+  "expected_consumer_image_id": "41a36bde4976fb08fafc8df730d0be5dac5520f8eb9081aa42a25c97f01029c2",
+  "program_image_id": "95a93abfe4073a7eaad8f86be311af45e7729f1c3dba7f1b0ce016b7b1b8e2f1",
+  "prove_command": "FERRATA_EXPECT_CONSUMER_IMAGE_ID=<expected_consumer_image_id> FERRATA_ATTEST_FIXTURE_DIR=<this directory>/mainnet-attest-2026-11-10 RISC0_DEV_MODE=0 RISC0_SERVER_PATH=<r0vm 3.0.5 built with CUDA> /usr/bin/time -v ./prove_attest --tx-out stage4-private-attest-tx.borsh > prove-attest.log 2>&1",
+  "files": {
+   "mainnet-attest-2026-11-10/SHA256SUMS": {
+    "bytes": 1726,
+    "sha256": "b3dc1cd99692007f22226720e83c6922a58b3194b5872f78929eb2f1c34f4cc2"
+   },
+   "mainnet-attest-2026-11-10/bootstrap.ssz": {
+    "bytes": 25672,
+    "sha256": "39c7dc83d265b3cfb61efbdf29d9c1673e018281d62970bb11469ae609a37143"
+   },
+   "mainnet-attest-2026-11-10/finality_update.ssz": {
+    "bytes": 2097,
+    "sha256": "7f12dfcc5b2e22faba2eb68d9161f2fedd6cc6a9ffd0e8fcd8111839cd403055"
+   },
+   "mainnet-attest-2026-11-10/fixture.json": {
+    "bytes": 2792,
+    "sha256": "5ca51e4312e38d01a1a88937e5f8fc767df49b1ded2d97c51b92eacc911bc40d"
+   },
+   "mainnet-attest-2026-11-10/receipts_26384851.json": {
+    "bytes": 1563122,
+    "sha256": "5602e32302d32d42efb98943a14a455d50c40817e95bb970ac7247040e52ca01"
+   },
+   "prove_attest": {
+    "bytes": 14647392,
+    "sha256": "424c12bf1de76fbebd34dc7d27d094f7f4f4d34953154f88fb042046c61cb837"
+   }
+  }
+ },
+ "input_hashes_equal_manifest": true,
+ "r0vm_version": "risc0-r0vm 3.1.0",
+ "r0vm_sha256": "990c7e55c5627c6d78968c5fa6c6c98119a6282b5298831ccb52178f0dff9310",
+ "image_ids": "consumer image 41a36bde4976fb08fafc8df730d0be5dac5520f8eb9081aa42a25c97f01029c2 (485892 ELF bytes); program image 95a93abfe4073a7eaad8f86be311af45e7729f1c3dba7f1b0ce016b7b1b8e2f1 (641184 ELF bytes); RISC0_DEV_MODE off; shape wallet",
+ "env_set": {
+  "RISC0_DEV_MODE": "0",
+  "RISC0_INFO": "1",
+  "RUST_LOG": "info"
+ }
+}

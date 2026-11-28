@@ -6,10 +6,15 @@ the release candidates' circuit). LEZ v0.4.0 changes what a device proves: its p
 (LEZ #1124) and its privacy circuit proves a private transaction's fee more cheaply (LEZ #1146). Here the same three
 proofs ran for real (`RISC0_DEV_MODE=0`) on LEZ v0.4.0, in the shape the binaries prove by default (padded as LEZ's
 wallet pads every private transaction), in cloud containers held to the minimum: 8 CPUs and a hard 16 GiB limit
-(request = limit), `r0vm` 3.1.0 as the prover. Measured on 28 November 2026; every figure below is in the logs under
-[`runs/`](runs/), and [`summarize.py`](summarize.py) recomputes the tables from them
+(request = limit), `r0vm` 3.1.0 as the prover, and once more each at 16 CPUs (what an 8-core x86 laptop's 16 threads
+give, the release candidates' second pass). Measured on 28 November 2026; every figure below is in the logs under
+[`runs/`](runs/) (the harness executor's counts, compared in the transitions' bullet below, are in
+[`pins/dev-mode-v040.log`](pins/dev-mode-v040.log)), and [`summarize.py`](summarize.py) recomputes the tables from them
 (`python3 -I lez/results/v0.4.0/p4-minimum/summarize.py --check`; `python3 -I scripts/verify.py lez040-run-device`
-re-reads the whole record and holds `lez/harness/tests/device_workload.rs`'s v0.4.0 pins to it).
+re-reads the runs (each container's stage, prover and limits; exits, settlements, tamper refusals; memory against the
+raw logs), the build box's stage, summary.json (also recomputed apart from summarize.py) and the tables, and holds
+`lez/harness/tests/device_workload.rs`'s v0.4.0 pins and its runs in [`pins/`](pins/) to them; the prose's figures are
+the summary's, not compared word by word).
 
 ## Result
 
@@ -19,16 +24,26 @@ re-reads the whole record and holds `lez/harness/tests/device_workload.rs`'s v0.
 | private claim | 866.4 / 890.4 | 878.4 | 1146.0 (0.77×) | 1,966,361–1,967,604 (5) | 1,809,006–1,810,249 | 3 (2,228,224) | 9.20 / 9.25 | 223,047 | 238,448 | 2 of 2 |
 | private burn | 700.6 / 707.9 | 704.2 | 988.9 (0.71×) | 1,763,210–1,763,667 (3) | 1,733,606–1,734,063 | 2 (2,097,152) | 9.20 / 9.25 | 223,047 | 237,889 | 2 of 2 |
 
+| proof (padded, LEZ v0.4.0) | 16 CPUs: `execute_and_prove` (s), each run | median | release candidates' median (s) | LEZ's circuit: user cycles | peak GiB, r0vm RSS / container | receipt (B) | transaction (B) | settled, receipt verified |
+|---|---|---:|---:|---:|---:|---:|---:|---|
+| private attestation | 465.8 | 465.8 | 633.3 (0.74×) | 1,816,265 | 9.21 / 9.25 | 223,047 | 238,086 | 1 of 1 |
+| private claim | 365.6 | 365.6 | 600.7 (0.61×) | 1,808,993 | 9.21 / 9.24 | 223,047 | 238,448 | 1 of 1 |
+| private burn | 295.0 | 295.0 | 525.9 (0.56×) | 1,732,886 | 9.21 / 9.24 | 223,047 | 237,889 | 1 of 1 |
+
 | container (job, run) | CPUs | CPU, cloud region | r0vm | `execute_and_prove` (s) | tamper: settle exit |
 |---|---:|---|---|---|---|
+| `runs/cpu16/attest-pad` run 1 | 16 | AMD Zen 3, AZURE us-west | risc0-r0vm 3.1.0 | private attestation 465.8 | [101] |
 | `runs/cpu8-a/attest-pad` run 1 | 8 | AMD Zen 3, AZURE us-east | risc0-r0vm 3.1.0 | private attestation 885.8 | [101] |
 | `runs/cpu8-b/attest-pad` run 1 | 8 | AMD Zen 3, AZURE us-west | risc0-r0vm 3.1.0 | private attestation 888.8 | [101] |
 | `runs/cpu8-b/attest-pad` run 2 | 8 | AMD Zen 3, AZURE us-west | risc0-r0vm 3.1.0 | private attestation 885.2 | – |
+| `runs/cpu16/bridge-pad` run 1 | 16 | AMD Zen 3, GCP eu-west | risc0-r0vm 3.1.0 | private claim 365.6; private burn 295.0 | [101, 101] |
 | `runs/cpu8-a/bridge-pad` run 1 | 8 | AMD Zen 3, AZURE us-east | risc0-r0vm 3.1.0 | private claim 866.4; private burn 700.6 | [101, 101] |
 | `runs/cpu8-a/bridge-pad` run 2 | 8 | AMD Zen 3, AZURE us-east | risc0-r0vm 3.1.0 | private claim 890.4; private burn 707.9 | – |
 
 `execute_and_prove` is the binary's own timer around LEZ's `execute_and_prove`, the proving alone. The release
-candidates' medians are their padded pass at 8 CPUs ([`../../p4-minimum/summary-pad.json`](../../p4-minimum/summary-pad.json)).
+candidates' medians are their padded pass at the same CPU count
+([`../../p4-minimum/summary-pad.json`](../../p4-minimum/summary-pad.json)). `device_workload`'s pins are the 8-CPU
+runs' (the declared minimum); the 16-CPU runs proved the same transitions, segments and padded cycles.
 User cycles are the proven sessions' (r0vm's log of each session it proves: the programs' transitions, then LEZ's
 circuit over them). Peak memory: `r0vm`'s resident set (GNU time) and the container's (its cgroup, sampled every 0.5 s).
 
@@ -45,10 +60,11 @@ circuit over them). Peak memory: `r0vm`'s resident set (GNU time) and the contai
   by the circuit's length.
 - **LEZ's circuit is cheaper on v0.4.0.** It proves about 1.1M fewer user cycles than the release candidates' padded
   circuit for each proof (one segment fewer for the attestation and the claim, two for the burn), so each proof takes
-  0.71-0.77 times the release candidates' median on the same 8 CPUs. Between runs of one transaction it varies more than
-  the release candidates' did (up to 1,243 cycles for the claim, 1,057 for the attestation, 457 for the burn; the
-  release candidates' up to 107, from random dummy notes); the cause of the larger spread was not examined. The programs'
-  transitions do not vary between runs.
+  0.71-0.77 times the release candidates' median on the same 8 CPUs. Between runs of one transaction it varies by up to
+  1,243 cycles (claim), 1,057 (attestation) and 457 (burn), as the release candidates' padded circuit did (up to 1,227 to
+  1,640, `../../p4-minimum/summary-pad.json`); the programs' transitions do not vary between runs.
+- **At 16 CPUs** the attestation took 465.8 s, the claim 365.6 s and the burn 295.0 s (one run each; the release
+  candidates' 633.3, 600.7 and 525.9 s), with the same 9.21 GiB peak: 0.53 / 0.42 / 0.42 of the 8-CPU medians.
 - **The programs' transitions.** The second transition of each proof (the attestation's record reply, the claim's
   second) is the one `device_workload` executes, to the cycle. The first (root) transition of each proof ran 2,633
   (attestation), 2,896 (claim) and 2,913 cycles (burn) more in the proof than in the harness's executor, in the same
@@ -72,9 +88,16 @@ circuit over them). Peak memory: `r0vm`'s resident set (GNU time) and the contai
    unchanged, `P4_CPU=8 P4_MEM_MIB=16384 modal run minimum.py::main --job attest-pad --runs 2` and `--job bridge-pad
    --runs 2` (each run: GNU time around the binary with `RISC0_DEV_MODE=0 RISC0_INFO=1 RUST_LOG=info`, the memory
    sampler, then the settlement with the receipt verified; after run 1 the tampered transactions). The first attestation
-   container was preempted by the cloud during its second run; its finished first run is `runs/cpu8-a/attest-pad/`, and
+   container was preempted by the cloud during its second run (the Modal client printed "Container terminated due to
+   preemption. Your Function will be restarted with the same input."; its log is not committed, it names the cloud
+   workspace); its finished first run is `runs/cpu8-a/attest-pad/`, and
    the restarted container's runs are `runs/cpu8-b/attest-pad/`. The claim and burn are one run of `prove_bridge`
-   (`runs/cpu8-a/bridge-pad/`), so they share its memory figure.
+   (`runs/cpu8-a/bridge-pad/`), so they share its memory figure. The 16-CPU runs (`runs/cpu16/`) are the same stage in a
+   second Volume, `P4_CPU=16`, `--runs 1`.
 
-Not measured on v0.4.0: the bare shape (the binaries' former default; the release candidates' first pass), 16 CPUs, the
-Macs, the release program's proof (unchanged by LEZ v0.4.0: `release_31`), and a GPU.
+`device_workload.rs` and `costs_attestation.rs` as committed (since 5b360409; their v0.4.0 pins and record rows
+unchanged after it) ran on the build box in dev mode on LEZ v0.4.0 and on the release candidates' rc1, 9 and 3 tests
+passing each ([`pins/`](pins/)).
+
+Not measured on v0.4.0: the bare shape (the binaries' former default; the release candidates' first pass), the Macs,
+the release program's proof (unchanged by LEZ v0.4.0: `release_31`), and a GPU.

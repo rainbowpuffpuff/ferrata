@@ -40,11 +40,11 @@ Status: prototype evidence for a grant proposal. **Not audited.** This v5 vault 
 run, which made the whole round trip through it on 12 November 2026 ([`../e2e/runs/crown-live-3/`](../e2e/runs/crown-live-3/README.md)),
 and at `0xfE3199fa2634413CbAC317371076Cae3EB2d9E54` (the first run's programs), through which it made the round trip on
 11 November 2026 ([`../e2e/runs/crown-live-1/`](../e2e/runs/crown-live-1/README.md)); the v3 vault of the end-to-end
-fixture is on Sepolia with one deposit (`../lez/live/inbound/README.md`, "On Sepolia"). In the vault's own tests outside `test/real/` proofs are mocked: the base verifier accepts exactly the (image id, journal digest) pairs a test registers (the 148 cases of `test/real/` use real proofs; 47 of them are skipped, below).
+fixture is on Sepolia with one deposit (`../lez/live/inbound/README.md`, "On Sepolia"). In the vault's own tests outside `test/real/` proofs are mocked: the base verifier accepts exactly the (image id, journal digest) pairs a test registers (the 150 cases of `test/real/` use real proofs; 47 of them are skipped, below).
 It sits behind RISC Zero's unmodified `RiscZeroVerifierEmergencyStop`, as a deployment's would. `test/real/` runs
 with no mock on the Ethereum side: RISC Zero's real Groth16 verifier **3.1.0** behind the same stop and real proofs
 made under RISC Zero 3.1 (since the move to 3.1, [`test/real/README.md`](test/real/README.md)): rule (B) checkpoints of
-real LEZ zones and the releases of their burns, end to end. **47 of its 148 cases are skipped** (11 suites, each skipped
+real LEZ zones and the releases of their burns, end to end. **47 of its 150 cases are skipped** (11 suites, each skipped
 in `setUp` with its reason): their fixtures are records of earlier programs proven under RISC Zero 3.0.5, which this
 tree's guests cannot prove again (an input not recorded, or recorded for an earlier program); among them **every rule
 (A) case** (the return leg, `ReturnLeg.t.sol`) and `RuleBReal.t.sol`. Rule (A) has no real-proof test under 3.1; its
@@ -57,21 +57,24 @@ programs for v0.4.0's block layout ([`../checkpoint/results/lez-0-4-0/README.md`
 `checkpoint_b_lez040` under rule (B), `checkpoint_lez040` recorded beside it) and the unchanged release program
 (`release_31`). Its parameters are [`script/params/sepolia-v040.template.json`](script/params/sepolia-v040.template.json),
 filled as the release candidates' template says; `script/deploy_core.py` takes both v0.4.0 programs or neither
-(`python3 -I ../scripts/test_deploy_sepolia.py`). No such vault is deployed anywhere. `test/real/ZoneV040.t.sol` (14
-cases) holds a real `checkpoint_b_lez040` Groth16 seal over the real blocks of a four-key v0.4.0 zone (three stand-in
-attestors certified by stand-in channel keys) against RISC Zero's verifier 3.1.0: accepted, final after the wait, every
-journal word bound, the deploy template's ids its own, refused by vaults that pin a release candidate's program, other floors or three keys, and a vault
+(`python3 -I ../scripts/test_deploy_sepolia.py`). No such vault is deployed anywhere. `test/real/ZoneV040.t.sol` (15
+cases) holds a real `checkpoint_b_lez040` Groth16 seal over the real blocks of a four-key v0.4.0 zone (the key set is
+the zone's producer key and three stand-in channel keys whose stand-in attestors attest) against RISC Zero's verifier
+3.1.0: accepted, final after the wait, every
+journal word bound, the deploy template's ids its own, refused by a vault at another address and by vaults that pin a release candidate's program, other floors or three keys, and a vault
 pinning v0.4.0's program refuses the rc3 zone's real proof ([`results/lez-0-4-0/`](results/lez-0-4-0/README.md)). Its
 gas is the release candidates': 372,457 for `submitCandidate` (rc3's zone: 372,505) and 198,449 for
 `finalizeAttested` with no burn (`forge test --isolate --match-contract ZoneV040Gas -vv`). The whole return leg on
-v0.4.0 with real seals: `test/real/ZoneBridgeV040.t.sol` (10 cases) over the zone piece's round trip on a v0.4.0 zone
+v0.4.0 with real seals: `test/real/ZoneBridgeV040.t.sol` (11 cases) over the zone piece's round trip on a v0.4.0 zone
 of four ([`../e2e/runs/zone-bridge-v040/`](../e2e/runs/zone-bridge-v040/README.md): real attestors, three of four
 attestations, n = 4, t = 3): the checkpoint final after the hour, both burns (a public and a private one) released once
-each with their real `release_31` seals, a redirected, repriced or replayed release refused, a vault pinning rc3's
+each with their real `release_31` seals, a redirected, repriced or replayed release and the same release on another
+chain refused, a vault pinning rc3's
 program refusing it, and the run's and the template's programs the proven ones; its gas is the rc3 four-key zone's
-(GAS.md). The same run on a Sepolia fork, the vault deployed by `script/deploy.sh` as the owner deploys it with the
-v0.4.0 parameters: checkpoint final, both releases paid, the freeze and watcher controls holding against a stood-in
-forgery ([`results/fork-rehearsal-v040/`](results/fork-rehearsal-v040/README.md)).
+(GAS.md). The same run on a Sepolia fork, the vault deployed by `script/deploy.sh` (the step `deploy_sepolia.py` runs
+after `deploy_core.py`'s checks, which did not run here: the run's parameters carry no `lezConfig`) with the v0.4.0
+programs: checkpoint final, both releases paid, the freeze and watcher controls holding against a stood-in forgery
+([`results/fork-rehearsal-v040/`](results/fork-rehearsal-v040/README.md)).
 
 ## Running it
 
@@ -92,7 +95,7 @@ forge test --isolate --match-contract ZoneBridgeRc3Test --match-test test_gas -v
                                                          # (ReturnLegGas, GAS.md's "With the real verifier", is a 3.0.5 record)
 forge test --match-path test/real/ZoneV040.t.sol -vv     # LEZ v0.4.0: a real checkpoint_b_lez040 seal
 bash script/test-privacy-half.sh                         # the privacy suite's Ethereum half refuses to pass without its data
-FERRATA_PRIVACY_DIR=../target/privacy script/privacy-half.sh   # that half as CI runs it (../scripts/privacy/run.sh)
+FERRATA_PRIVACY_DIR=../target/privacy script/privacy-half.sh   # that half as CI is to run it (via ../scripts/privacy/run.sh)
 forge test --gas-report --no-match-path 'test/invariant/*' > gas-report.txt
 forge coverage --report summary
 forge fmt --check
