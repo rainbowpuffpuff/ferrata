@@ -158,7 +158,7 @@ exact journal and carried by the seal) against `results.json`'s summary and the 
 release seal verified in pure Python (`scripts/verifylib/groth16.py`) against `release_31` and its journal, each
 journal naming this run's chain, vault and configuration and no two alike; the releases', finish and vault logs; the
 run's record (release id, r0vm 3.1.0, the LEZ half's exit, CPU only on this machine); the control receipts' sha256;
-this README's counts, times and gas; `dev/` against `docs/privacy/generated-v0.4.0/`. Tamper tests (26 altered
+this README's counts, times and gas (the vault half's above the mock run's); `dev/` against `docs/privacy/generated-v0.4.0/`. Tamper tests (28 altered
 records, each refused, and 3 baselines): `python3 -I scripts/test_verify_privacy_real040.py`.
 
 ## Reproduce

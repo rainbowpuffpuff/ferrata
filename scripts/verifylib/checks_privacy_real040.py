@@ -269,9 +269,15 @@ def lez040_privacy_real(ctx):
     if rel_lines != names or fin_lines != names:
         problems.append(f"logs/releases.txt or finish.txt: {len(rel_lines)} and {len(fin_lines)} releases proven / "
                         f"assembled and verified, not the {len(names)} of proofs.json")
-    vlog = log("vault-half.log")
-    if "[PASS] test_privacySuite_ethereumHalf()" not in vlog or "Suite result: ok. 1 passed; 0 failed" not in vlog:
+    vlog, mlog = log("vault-half.log"), log("vault-half-mock-verifier.log")
+    gas_re = r"\[PASS\] test_privacySuite_ethereumHalf\(\) \(gas: (\d+)\)"
+    gas, mgas = re.search(gas_re, vlog), re.search(gas_re, mlog)
+    if not gas or "Suite result: ok. 1 passed; 0 failed" not in vlog:
         problems.append("logs/vault-half.log: the vault half with the real verifier did not pass")
+    elif not mgas or int(gas.group(1)) <= int(mgas.group(1)):
+        # The real verifier's pairing checks cost gas the mock does not: the same suite on the mock must cost less.
+        problems.append("logs/vault-half.log: its gas is not above the mock-verifier run's (vault-half-mock-verifier.log): "
+                        "not the run with RiscZeroGroth16Verifier")
     steps_log = log("steps.txt")
     for line in ("real-lez exit 0 ", f"finish groth16+verify ok {USERS} of {USERS} ", "real-vault-groth16 exit 0 ",
                  "real-full-analysis exit 0 ", "dev-lez exit 0 "):
@@ -294,8 +300,9 @@ def lez040_privacy_real(ctx):
     # 5. The control receipts.
     controls = json.loads((rec / "controls.json").read_text(encoding="utf-8"))
     for c in controls:
-        f = ctx.path(c.get("path", ""))
-        if not f.is_file() or hashlib.sha256(f.read_bytes()).hexdigest() != c.get("sha256"):
+        rel = str(c.get("path", ""))
+        f = ctx.path(rel)
+        if rel.startswith("/") or ".." in rel.split("/") or not f.is_file() or hashlib.sha256(f.read_bytes()).hexdigest() != c.get("sha256"):
             problems.append(f"controls.json: {c.get('path')} is not in the tree with sha256 {str(c.get('sha256'))[:12]}…")
     unrelated = sorted(((rproofs.get("shared_windows_lez_seals") or {}).get("unrelated_receipts") or {}))
     if unrelated != sorted(c.get("path", "").rsplit("/", 1)[-1] for c in controls):
@@ -305,7 +312,6 @@ def lez040_privacy_real(ctx):
     rel_w = [r["succinct"]["wall_s"] for r in releases if (r.get("succinct") or {}).get("wall_s")]
     rel_p = [r["p254_s"] for r in releases if r.get("p254_s")]
     g16 = [r["groth16_prover"]["seconds"] for r in releases if r.get("groth16_prover")]
-    gas = re.search(r"\[PASS\] test_privacySuite_ethereumHalf\(\) \(gas: (\d+)\)", vlog)
     phrases = [MACHINE, f"**{len(txs)} of {2 * USERS}** private LEZ transactions", f"**{len(sealed)} of {USERS}** releases",
                f"checks 0-4: {sum(ok for _, ok, _ in rules)} of {len(rules)}"]
     for kind, (a, _, _) in times.items():
@@ -315,7 +321,7 @@ def lez040_privacy_real(ctx):
     if g16:
         phrases.append(f"{min(g16)}–{max(g16)} s, median {statistics.median(g16):g} s")
     if gas:
-        phrases.append(f"{int(gas.group(1)):,}")
+        phrases.append(f"with the real verifier: {int(gas.group(1)):,}")
     for p in phrases:
         if p not in readme:
             problems.append(f"README.md does not state {p!r}")

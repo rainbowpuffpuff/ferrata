@@ -224,6 +224,14 @@ class PrivacyReal040TamperTests(unittest.TestCase):
     def test_35_a_release_not_verified_in_the_finish_log_fails(self):
         _replace(self.rec / "logs" / "finish.txt", "verify-groth16 0", "verify-groth16 1")
         self.assert_fails("logs/releases.txt or finish.txt")
+    # Review C (a fresh reviewer at 64026368).
+    def test_36_the_mock_verifier_run_as_the_real_one_fails(self):
+        shutil.copy2(self.rec / "logs" / "vault-half-mock-verifier.log", self.rec / "logs" / "vault-half.log")
+        self.assert_fails("not the run with RiscZeroGroth16Verifier")
+
+    def test_37_a_control_outside_the_tree_fails(self):
+        _edit_json(self.rec / "controls.json", lambda c: c[0].update(path="/" + c[0]["path"]))
+        self.assert_fails("controls.json: /")
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

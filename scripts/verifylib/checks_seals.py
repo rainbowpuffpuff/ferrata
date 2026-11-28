@@ -84,11 +84,12 @@ def _privacy_real040_proofs(root: Path) -> list:
 
 def _extra_proofs(root: Path) -> list:
     """The 3.1.0 proofs recorded outside the catalog's rules: the live round trip's and the privacy suite's on v0.4.0,
-    each seal once (a seal recorded by both sources is counted, and verified, under the first)."""
+    each (seal, image id, journal digest) once (recorded by both sources, it is counted and verified under the first)."""
     out, seen = [], set()
     for e in _live_proofs(root) + _privacy_real040_proofs(root):
-        if e["seal"] not in seen:
-            seen.add(e["seal"])
+        key = (e["seal"], e["image"], e["digest"])
+        if key not in seen:
+            seen.add(key)
             out.append(e)
     return out
 
