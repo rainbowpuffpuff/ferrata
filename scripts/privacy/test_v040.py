@@ -243,15 +243,40 @@ class Refund(unittest.TestCase):
         claims = [receipt_record(i, 8 * (550_000 + i + 226_358) + users[i], 0, 0, gas_exec=550_000 + i) for i in range(4)]
         self.assertFalse(A.fee_follows_gas([claims]))
 
-    def test_one_gas_needs_a_whole_price_per_unit(self):
-        self.assertTrue(A.fee_follows_gas([[receipt_record(0, 8 * (561_862 + 226_358), 0, 0)]]))
-        self.assertFalse(A.fee_follows_gas([[receipt_record(0, 8 * (561_862 + 226_358) + 1, 0, 0)]]))
+    def test_one_gas_needs_whole_prices_and_one_fee(self):
+        # A reviewer's case: execution and storage base fees of 8 and 4 (LEZ prices them apart) over one gas pair.
+        honest = 8 * 819_528 + 4 * 226_358
+        one = lambda i, fee: receipt_record(i, fee, 0, 0, gas_exec=819_528, gas_stor=226_358)
+        self.assertTrue(A.fee_follows_gas([[one(i, honest) for i in range(4)]]))
+        self.assertFalse(A.fee_follows_gas([[one(0, honest), one(1, honest + 1)]]))
+        # Gas (3, 5) charged 8 (prices 1, 1) in one record and 9 (prices 3, 0) in another: each alone has whole
+        # prices, but one gas has one fee.
+        self.assertFalse(A.fee_follows_gas([[receipt_record(0, 8, 0, 0, gas_exec=3, gas_stor=5),
+                                             receipt_record(1, 9, 0, 0, gas_exec=3, gas_stor=5)]]))
+        # No whole non-negative prices make 7 from gases 3 and 5 (the Frobenius number of 3 and 5).
+        self.assertFalse(A.fee_follows_gas([[receipt_record(0, 7, 0, 0, gas_exec=3, gas_stor=5)]]))
+        self.assertTrue(A.fee_follows_gas([[receipt_record(0, 8, 0, 0, gas_exec=3, gas_stor=5)]]))
 
-    def test_gases_that_are_multiples_of_one_another_need_one_price_per_unit(self):
-        claims = [receipt_record(0, 1_200, 0, 0, gas_exec=100, gas_stor=50),
-                  receipt_record(1, 2_400, 0, 0, gas_exec=200, gas_stor=100)]
+    def test_a_negative_price_is_not_a_price(self):
+        # Gases (1, 1) and (2, 1) charged 4 and 9 lie on p_exec = 5, p_stor = -1 only.
+        claims = [receipt_record(0, 4, 0, 0, gas_exec=1, gas_stor=1), receipt_record(1, 9, 0, 0, gas_exec=2, gas_stor=1)]
+        self.assertFalse(A.fee_follows_gas([claims]))
+
+    def test_every_group_must_be_priced_and_one_without_fees_is_skipped(self):
+        good = [receipt_record(i, 8 * (gas + 226_358), 0, 0, gas_exec=gas) for i, gas in enumerate((557_286, 561_862))]
+        bad = [receipt_record(i, 8 * (515_033 + 225_841) + i, 0, 0, "burn", gas_exec=515_033, gas_stor=225_841)
+               for i in range(2)]
+        self.assertFalse(A.fee_follows_gas([good, bad]))
+        feeless = A.Rec("lez:import-root:private:0", "lez", "import-root", "private", 0)
+        feeless.fields = [("receipt.gas_exec", (1).to_bytes(8, "little"))]
+        self.assertTrue(A.fee_follows_gas([[feeless], good]))
+
+    def test_gases_that_are_multiples_of_one_another_scale_their_fee(self):
+        # Base fees 8 and 4: gas (100, 50) costs 1,000 and (200, 100) costs 2,000.
+        claims = [receipt_record(0, 1_000, 0, 0, gas_exec=100, gas_stor=50),
+                  receipt_record(1, 2_000, 0, 0, gas_exec=200, gas_stor=100)]
         self.assertTrue(A.fee_follows_gas([claims]))
-        claims[1] = receipt_record(1, 2_401, 0, 0, gas_exec=200, gas_stor=100)
+        claims[1] = receipt_record(1, 2_001, 0, 0, gas_exec=200, gas_stor=100)
         self.assertFalse(A.fee_follows_gas([claims]))
 
     def test_a_base_fee_and_refund_that_vary_with_the_user_at_equal_gas_are_not_time(self):

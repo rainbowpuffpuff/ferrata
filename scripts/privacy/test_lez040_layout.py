@@ -210,6 +210,20 @@ class FreshRepeats(unittest.TestCase):
         self.assertEqual([sorted(where) for where in repeated.values()],
                          [["lez:burn:private:02", "lez:claim:private:01"]])
 
+    def test_a_repeated_nullifier_is_reported(self):
+        records = self.records()
+        records[2]["fields"][2][1] = records[0]["fields"][2][1]  # claim 2 spends claim 0's private-action nullifier
+        records[2]["fields"][3][1] = records[0]["fields"][3][1]  # (and its fee fallback names it too)
+        self.assertEqual([sorted(where) for where in fresh_values_repeated(records).values()],
+                         [["lez:claim:private:00", "lez:claim:private:02"]])
+
+    def test_one_value_under_two_field_names_is_reported(self):
+        records = self.records()
+        burn = records[3]
+        burn["fields"].append(["boundary[0].out.message.Burn.c_out", records[0]["fields"][0][1]])  # COut = a claim's alias
+        self.assertEqual([sorted(where) for where in fresh_values_repeated(records).values()],
+                         [["lez:burn:private:00", "lez:claim:private:00"]])
+
 
 @unittest.skipUnless(os.environ.get("FERRATA_PRIVACY_DIR"), "FERRATA_PRIVACY_DIR is unset")
 class RecordedDataTests(unittest.TestCase):

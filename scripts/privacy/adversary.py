@@ -444,6 +444,24 @@ def classify(name):
     return None, None
 
 
+def _whole_prices(a, b, fee):
+    """Whether whole numbers p, q >= 0 with p * a + q * b == fee exist (a, b, fee >= 0): the extended Euclidean algorithm
+    gives one integer solution, and the solutions p + k * b / g, q - k * a / g are searched for a non-negative one."""
+    if a == 0 or b == 0:
+        unit = a or b
+        return fee == 0 if unit == 0 else fee % unit == 0
+    x0, y0, x1, y1, r0, r1 = 1, 0, 0, 1, a, b
+    while r1:
+        q = r0 // r1
+        r0, r1, x0, x1, y0, y1 = r1, r0 - q * r1, x1, x0 - q * x1, y1, y0 - q * y1
+    g = r0  # x0 * a + y0 * b == g
+    if fee % g:
+        return False
+    p, q = x0 * (fee // g), y0 * (fee // g)
+    step_p, step_q = b // g, a // g
+    return -(p // step_p) <= q // step_q  # some k with p + k * step_p >= 0 and q - k * step_q >= 0
+
+
 def fee_follows_gas(groups):
     """True if, in every LEZ group that names a base fee, one pair of base fees, whole numbers as LEZ's are, prices
     every record's gas: fee_base = p_exec * gas_exec + p_stor * gas_stor for all of them (LEZ charges the gas at the
@@ -462,9 +480,26 @@ def fee_follows_gas(groups):
                               for n in ("receipt.gas_exec", "receipt.gas_stor", "receipt.fee_base")))
         pts = sorted(pts)
         basis = next(((p, q) for i, p in enumerate(pts) for q in pts[i + 1:] if p[0] * q[1] != p[1] * q[0]), None)
-        if basis is None:  # one gas, or gases that are multiples of one another: one whole base fee per unit of gas
-            unit = Fraction(pts[0][2], max(pts[0][0] + pts[0][1], 1))
-            if unit.denominator != 1 or any((a + b) * unit != fee for a, b, fee in pts):
+        if basis is None:  # one gas, or gases that are multiples of one primitive gas: one fee per multiple of it, which
+            # some pair of whole base fees must charge
+            nonzero = next(((a, b) for a, b, _ in pts if a or b), None)
+            if nonzero is None:
+                if any(fee for _, _, fee in pts):
+                    return False
+                continue
+            g = math.gcd(*nonzero)
+            unit_a, unit_b = nonzero[0] // g, nonzero[1] // g
+            per_unit = set()
+            for a, b, fee in pts:
+                m = a // unit_a if unit_a else b // unit_b
+                if m == 0:
+                    if fee:
+                        return False
+                    continue
+                if fee % m:
+                    return False
+                per_unit.add(fee // m)
+            if len(per_unit) > 1 or not all(_whole_prices(unit_a, unit_b, f) for f in per_unit):
                 return False
             continue
         (a1, b1, f1), (a2, b2, f2) = basis
