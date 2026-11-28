@@ -1172,16 +1172,39 @@ GATE_JOBS = {
 }
 
 
+def _yaml_lines(text: str) -> list:
+    """Lines as written (indentation kept), comment lines dropped except inside block scalars (`run: |` and the like,
+    whose lines are data), blank lines dropped."""
+    out, block = [], None
+    for ln in text.splitlines():
+        indent = len(ln) - len(ln.lstrip(" "))
+        if block is not None and (not ln.strip() or indent > block):
+            out.append(ln.rstrip())
+            continue
+        block = None
+        if not ln.strip() or ln.strip().startswith("#"):
+            continue
+        out.append(ln.rstrip())
+        m = re.match(r"^(\s*)(?:- )?[A-Za-z0-9_.-]+:\s*[|>][-+0-9]*\s*(#.*)?$", ln)
+        if m:
+            block = len(m.group(1))
+    return [ln for ln in out if ln.strip()]
+
+
 def _job_spec_steps(workflow_text: str, job: str) -> list:
-    """A job's own lines in its workflow as written (its steps, names, run texts, env, conditions, timeouts, each
-    step's continue-on-error; indentation kept), comment lines and the job's own continue-on-error left out: what must
-    be equal between a run's tree and this one."""
+    """What must be equal between a run's tree and this one for a job: the workflow's own settings before `jobs:`
+    (env, defaults, permissions, triggers) and the job's lines as written (its steps, names, run texts, env, conditions,
+    timeouts, each step's continue-on-error; indentation kept), comments outside block scalars and the job's own
+    continue-on-error left out. A job using YAML aliases or merge keys is not comparable (empty)."""
     part = workflow_text.split(f"\n  {job}:\n", 1)
-    if len(part) != 2:
+    if len(part) != 2 or "\njobs:\n" not in part[0] + "\n":
         return []
+    globals_ = _yaml_lines(part[0].split("\njobs:\n", 1)[0])
     body = re.split(r"\n  [A-Za-z0-9_-]+:\n", "\n" + part[1], maxsplit=1)[0]
-    return [ln.rstrip() for ln in body.splitlines() if ln.strip() and not ln.strip().startswith("#")
-            and not re.match(r"    continue-on-error:", ln)]
+    lines = [ln for ln in _yaml_lines(body) if not re.match(r"    continue-on-error:", ln)]
+    if any(re.search(r"(^|[\s:\[,])\*[A-Za-z0-9_-]+\s*$|<<:", ln) for ln in lines):
+        return []
+    return ["(workflow) " + ln for ln in globals_] + lines
 
 
 def _gate_runs(ctx) -> list:
@@ -1190,10 +1213,16 @@ def _gate_runs(ctx) -> list:
     '<job's display name> exit <code>' per job; README.md naming the tree) and the sequencer jobs' box runs."""
     runs = []
     base = ctx.root / "docs/port-v0.4.0"
-    for rj in sorted(base.glob("ci-*/run.json")) if base.is_dir() else []:
-        rec = json.loads(rj.read_text(encoding="utf-8"))
-        runs.append((str(rj.parent.relative_to(ctx.root)), rec["run"]["head_sha"],
-                     {j["name"]: j.get("conclusion") == "success" for j in rec.get("jobs", [])}))
+    for rel, run_id, sha, jobs in CI_RUNS:  # GitHub's runs: only those lez040-run-ci holds to their logs and digests
+        if not (ctx.root / rel / "run.json").is_file():
+            continue
+        problems = []
+        try:
+            _ci_record(ctx, rel, run_id, sha, jobs, problems)
+        except (CheckFailed, OSError, ValueError, KeyError):
+            problems.append("unreadable")
+        if not problems:
+            runs.append((rel, sha, {name: want[0] == "success" for name, want in jobs.items()}))
     boxes = [(str(d.relative_to(ctx.root)), None) for d in sorted(base.glob("ci-box-*"))] if base.is_dir() else []
     seq = [(str(d.relative_to(ctx.root)), job) for pattern, job in ((CI_ZONE + "*", "sequencer-zone-v040"),
                                                                    (SEQ_ATTEST + "*", "sequencer-attest-v040"))
@@ -1207,8 +1236,10 @@ def _gate_runs(ctx) -> list:
         rows = [ln.split() for ln in steps.read_text(encoding="utf-8").splitlines() if ln.strip()]
         if not commit or not rows:
             continue
-        if job is None:  # one line per job: '<display name> exit <code>'
-            outcomes = {" ".join(r[:-2]): r[-2:] == ["exit", "0"] for r in rows if len(r) > 2}
+        if job is None:  # one line per job: '<display name> exit <code>'; a name given twice counts as failed
+            names = [" ".join(r[:-2]) for r in rows if len(r) > 2]
+            outcomes = {" ".join(r[:-2]): r[-2:] == ["exit", "0"] and names.count(" ".join(r[:-2])) == 1
+                        for r in rows if len(r) > 2}
         else:  # one line per step of the job ('<n> <step> exit <code> ...'): the job's steps in order, each exit 0,
             # and the record's own check (CI's check stage on it) passing
             want = CI_ZONE_STEPS_WORKFLOW if job == "sequencer-zone-v040" else SEQ_ATTEST_STEPS_WORKFLOW
@@ -1230,8 +1261,8 @@ def _gate_runs(ctx) -> list:
 # the run's commit means the run no longer stands for this tree.
 NOT_READ_BY_JOBS = ("docs/", "site/", "scripts/verifylib/", ".github/workflows/", "lez/results/v0.4.0/ci-",
                     "e2e/runs/ci-zone-v040", "e2e/runs/ci-sequencer-attest-v040")
-NOT_READ_FILES = ("README.md", "justfile", "scripts/ci/ci_model.py", "scripts/ci/test_ci_model.py",
-                  "scripts/ci/row-tests.toml", "scripts/ci/check-row-tests.py")
+NOT_READ_FILES = ("README.md", "justfile", "scripts/ci/test_ci_model.py", "scripts/ci/row-tests.toml",
+                  "scripts/ci/check-row-tests.py")  # not scripts/ci/ci_model.py: check-lez-shards.py imports it
 BUILT_TREES = ("lez/", "crates/", "bridge/", "checkpoint/", "vault/", "scripts/privacy/", "docs/privacy/")
 
 
@@ -1272,12 +1303,21 @@ def _changed_since(git_dir, commit: str) -> list | None:
     import subprocess
     if subprocess.run(["git", "cat-file", "-e", f"{commit}^{{commit}}"], cwd=git_dir, capture_output=True).returncode:
         return None
-    committed = subprocess.run(["git", "diff", "--name-only", "--no-renames", commit, "HEAD"], cwd=git_dir,
-                               capture_output=True, text=True).stdout.split()
-    pending = [ln[3:] for ln in subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=git_dir,
-                                               capture_output=True, text=True).stdout.splitlines() if len(ln) > 3]
+    committed = subprocess.run(["git", "diff", "--name-only", "-z", "--no-renames", commit, "HEAD"], cwd=git_dir,
+                               capture_output=True, text=True).stdout.split("\0")
+    fields = subprocess.run(["git", "status", "--porcelain=v1", "-z", "--untracked-files=no"], cwd=git_dir,
+                            capture_output=True, text=True).stdout.split("\0")
+    pending, i = [], 0
+    while i < len(fields):
+        entry = fields[i]
+        if len(entry) > 3:
+            pending.append(entry[3:])
+            if entry[0] in "RC" or entry[1] in "RC":  # a rename or copy: its source path follows
+                i += 1
+                pending.append(fields[i] if i < len(fields) else "")
+        i += 1
     docs_read = _docs_named_by_code(git_dir)
-    return sorted(f for f in set(committed) | set(pending) if _read_by_jobs(f, docs_read))
+    return sorted(f for f in set(committed) | set(pending) if f and _read_by_jobs(f, docs_read))
 
 
 @check(id="lez040-ci-gates", family="docs", mode="offline", rows=(), evidence=(), needs=("python3", "git"),
@@ -1305,8 +1345,8 @@ def ci_gates(ctx):
             problems.append(f"{wf}: no job {job}")
             continue
         header = text.split(f"\n  {job}:\n", 1)[1].split("\n    steps:\n", 1)[0]
-        flag = re.search(r"^    continue-on-error:\s*(\S+)", header, re.M)
-        guarded = bool(flag) and flag.group(1).lower() != "false"
+        flag = re.search(r"^    continue-on-error:\s*(.+?)\s*$", header, re.M)
+        guarded = bool(flag) and flag.group(1).strip("'\"").lower() == "true"  # an expression needs a run like false
         shards = re.search(r"shard: \[([^\]]*)\]", "\n".join(steps_now))
         names = [display.format(shard=s.strip()) for s in shards.group(1).split(",")] if shards else [display]
         if guarded:

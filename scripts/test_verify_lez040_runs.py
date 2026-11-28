@@ -869,6 +869,30 @@ class Lez040CiGatesTamperTests(unittest.TestCase):
         self.assertEqual(r.status, "FAIL", r.lines)
         self.assertTrue(any("the job's steps changed since" in ln for ln in r.lines), r.lines)
 
+    def test_audit_cases_refuse_the_gate(self):
+        """The gate audit's cases: a workflow-wide env added, a job's continue-on-error an expression, a job listed as
+        failed then passed, a comment line inside a run block changed: each refuses the gate."""
+        guests_flag = "    timeout-minutes: 90\n    continue-on-error: true\n"
+        cases = {
+            "workflow env": lambda root: (self._box(root, "lez-040-guests exit 0"), _replace(
+                root / ".github/workflows/ci.yml", "\nenv:\n", "\nenv:\n  RUSTFLAGS: -Dwarnings\n")),
+            "expression flag": lambda root: _replace(root / ".github/workflows/ci.yml", guests_flag,
+                                                     "    timeout-minutes: 90\n    continue-on-error: ${{ false }}\n"),
+            "duplicate lines": lambda root: self._box(root, "lez-040-guests exit 1\nlez-040-guests exit 0"),
+        }
+        for label, edit in cases.items():
+            with self.subTest(case=label):
+                r = self._result(edit)
+                self.assertEqual(r.status, "FAIL", r.lines)
+                self.assertTrue(any("no recorded run of 'lez-040-guests'" in ln for ln in r.lines), r.lines)
+
+    def test_block_scalar_lines_are_compared_and_ci_model_is_read(self):
+        from verifylib import checks_lez040_runs as R
+        wf = "name: x\njobs:\n  a:\n    steps:\n      - run: |\n          echo one\n          # payload\n  b:\n    x: 1\n"
+        self.assertNotEqual(R._job_spec_steps(wf, "a"), R._job_spec_steps(wf.replace("# payload", "# other"), "a"))
+        self.assertEqual(R._job_spec_steps(wf, "a"), R._job_spec_steps(wf.replace("  b:\n", "  # note\n  b:\n"), "a"))
+        self.assertTrue(R._read_by_jobs("scripts/ci/ci_model.py"))
+
     def test_a_step_changed_since_the_run(self):
         r = self._result(lambda root: self._box(root, "lez-040-guests exit 0", step_edit=(
             "  lez-040-guests:\n    runs-on: ubuntu-latest\n    timeout-minutes: 90\n",
