@@ -1218,6 +1218,17 @@ pub async fn pick_root(eth: &Eth, token: Address, burn_index: u64) -> Result<(et
 
 /// `ferrata release`.
 #[allow(clippy::too_many_arguments)]
+/// Beside a release's guest input `FILE.input`, `FILE.json`: the journal the proof must carry (public: the release
+/// publishes it), which deploy/testnet/host/bin/ferrata-bridge-release hands the prover with the input. The bytes the rc3
+/// build writes (deploy/testnet/cli-rc3/cli-rc3.patch): pretty JSON `{"kind": "release", "journal": <hex>}`.
+#[cfg_attr(not(feature = "lez-040"), allow(dead_code))]
+pub(crate) fn write_release_meta(input: &Path, journal: &[u8]) -> Result<PathBuf> {
+    let meta = input.with_extension("json");
+    let body = serde_json::json!({ "kind": "release", "journal": hex::encode(journal) });
+    std::fs::write(&meta, serde_json::to_vec_pretty(&body)?).with_context(|| format!("writing {}", meta.display()))?;
+    Ok(meta)
+}
+
 pub async fn release_burn<L: Ledger>(
     eth: &Eth,
     seed: &Seed,
@@ -1306,6 +1317,16 @@ pub async fn release_burn<L: Ledger>(
         ));
         if !proven.dev_mode {
             succinct = Some(proven.receipt);
+        }
+    }
+    // LEZ v0.4.0 builds: the journal beside the guest input, the file the host's release prover needs (the rc3 build
+    // writes it with the input, deploy/testnet/cli-rc3/cli-rc3.patch; here, below that patch's lines, so it still
+    // applies to this file unchanged).
+    #[cfg(feature = "lez-040")]
+    {
+        if let Some(path) = &o.input_out {
+            let meta = write_release_meta(path, &plan.journal)?;
+            out.line(format!("its journal written to {} (the prover checks the proof against it)", meta.display()));
         }
     }
     let input = release::calldata(&plan, o.seal.clone().unwrap_or_default());
@@ -1553,7 +1574,27 @@ mod tests {
         outbound::{burn_tag, BurnNote, PublishedBurn, ReleaseTarget},
     };
 
-    use super::{anonymity_line, burns, journal_counters, lez, scan, Context, Out, Seed};
+    use super::{anonymity_line, burns, journal_counters, lez, scan, write_release_meta, Context, Out, Seed};
+
+    /// The owner's live v0.4.0 round trip (deploy/testnet/V040-LIVE-ROUNDTRIP.md, step 2.8): `ferrata release
+    /// --input-out FILE.input` on a LEZ v0.4.0 build writes FILE.json beside the input, byte for byte what the rc3
+    /// build writes (cli-rc3.patch's lines), which ferrata-bridge-release requires (kind "release", a journal).
+    #[test]
+    fn a_release_input_gets_its_journal_beside_it_as_the_rc3_build_writes_it() {
+        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target/unit-tmp/release-meta");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let journal: Vec<u8> = (0u8..=255).cycle().take(300).collect();
+        let meta = write_release_meta(&dir.join("release.input"), &journal).unwrap();
+        assert_eq!(meta, dir.join("release.json"));
+        let rc3 = serde_json::to_vec_pretty(&serde_json::json!({ "kind": "release", "journal": hex::encode(&journal) }))
+            .unwrap();
+        let written = std::fs::read(&meta).unwrap();
+        assert_eq!(written, rc3);
+        let read: serde_json::Value = serde_json::from_slice(&written).unwrap();
+        assert_eq!(read["kind"], "release");
+        assert_eq!(hex::decode(read["journal"].as_str().unwrap()).unwrap(), journal);
+    }
 
     /// Review M1 (22 November 2026), the journal's half: `ferrata release` and `ferrata recover` read this seed's
     /// counters from the burn journal in the LEZ wallet's home and search past every counter reserved there, so a burn
