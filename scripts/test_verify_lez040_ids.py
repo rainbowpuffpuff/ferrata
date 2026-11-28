@@ -395,6 +395,21 @@ class CheckpointPins(unittest.TestCase):
                 self.setUp()
                 self.refused(appended, name)
 
+    def test_reflective_routes_reviewer_round_6(self):
+        # Round 6's two reproduced bypasses and a function alias: refused, whatever the alias or string pieces.
+        for rel, appended, name in (
+                ("vault/script/deploy_core.py",
+                 "\nfrom builtins import globals as g\ng()['IDS' + '_31']['checkpoint_b_lez040'] = '0x'\n", "from builtins"),
+                ("vault/script/deploy_core.py", "\ndef f():\n    pass\nf.__globals__['IDS' + '_31'].clear()\n",
+                 ".__globals__"),
+                ("vault/script/deploy_core.py", "\nimport operator as o\n", "import operator"),
+                ("vault/script/deploy_sepolia.py", "\ncore.__dict__['IDS' + '_31']['checkpoint_b_lez040'] = '0x'\n",
+                 "deploy_sepolia.py line"),
+                ("vault/script/deploy_sepolia.py", "\nimport importlib\n", "import importlib")):
+            with self.subTest(name=name):
+                self.setUp()
+                self.refused(appended, name, rel=rel)
+
     def test_a_key_given_twice_and_an_id_not_hex(self):
         p = self.copy / "vault/script/deploy_core.py"
         text = p.read_text()

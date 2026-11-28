@@ -367,15 +367,39 @@ PINS = dict(id="lez040-checkpoint-pins", family="hash", mode="offline", needs=("
 
 _DYNAMIC = {"globals", "locals", "vars", "exec", "eval", "compile", "setattr", "delattr", "getattr", "__import__",
             "__builtins__", "import_module", "reload"}
+# Modules through which a module's names are reached by other means than its own statements.
+_REFLECTIVE = {"builtins", "importlib", "inspect", "gc", "ctypes", "types", "operator", "sys"}
+
+
+def _reflective_uses(tree: ast.AST, allow_modules: set) -> list:
+    """The constructs of `tree` that reach a module's names dynamically: the names and attributes of `_DYNAMIC`, any
+    dunder attribute (`__dict__`, `__globals__`, ...), any dunder name but `__file__` and `__name__`, `.modules`, and an
+    import of a `_REFLECTIVE` module (by any alias) other than `allow_modules`."""
+    bad = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Name) and (node.id in _DYNAMIC or (node.id.startswith("__")
+                                                                   and node.id not in ("__file__", "__name__"))):
+            bad.append(f"line {node.lineno}: {node.id}")
+        if isinstance(node, ast.Attribute) and (node.attr in _DYNAMIC | {"modules"} or node.attr.startswith("__")):
+            bad.append(f"line {node.lineno}: .{node.attr}")
+        if isinstance(node, ast.Import):
+            bad += [f"line {node.lineno}: import {a.name}" for a in node.names
+                    if a.name.split(".")[0] in _REFLECTIVE - allow_modules]
+        if isinstance(node, ast.ImportFrom) and (node.module or "").split(".")[0] in _REFLECTIVE - allow_modules:
+            bad.append(f"line {node.lineno}: from {node.module} import ...")
+    return bad
 
 
 def _deploy_pins(root: Path, problems: list) -> dict:
-    """deploy_core.py's IDS_31, read from its source without running it (a second reviewer, rounds 4 and 5: its first
+    """deploy_core.py's IDS_31, read from its source without running it (a second reviewer, rounds 4 to 6: its first
     literal is not what the tool uses if a later statement changes it, and loading the module would run the input under
-    check). It holds only if the tool can use no other value: one top-level `IDS_31 = {...}` of string literals, each id
-    `0x` and 64 lowercase hex digits, no key twice; every other use of the name a read `IDS_31["<literal>"]`; no
-    dynamic access to the module's names (globals(), exec, getattr, ...; the string "IDS_31"); and the deploy tool
-    that imports it does not name IDS_31. Anything else is refused, and the pair then counts as absent."""
+    check). Held: one top-level `IDS_31 = {...}` of string literals, each id `0x` and 64 lowercase hex digits, no key
+    twice; every other use of the name a read `IDS_31["<literal>"]`; and, in deploy_core.py and in the deploy tool that
+    imports it, none of the constructs that reach a module's names dynamically (`_reflective_uses`: globals(), exec,
+    getattr, dunder attributes such as `__dict__`, imports of builtins, importlib, inspect, ...; the tool may import
+    sys) nor the name IDS_31 in the tool. Anything else is refused, and the pair then counts as absent. A syntactic
+    hold: it refuses the plain and the usual dynamic ways to change the table, not every program that could (a value
+    passed through other objects); such a change to the deploy tool is a reviewer's to catch."""
     path = root / CP_DEPLOY_CORE
     try:
         tree = ast.parse(path.read_text(), filename=CP_DEPLOY_CORE)
@@ -392,15 +416,13 @@ def _deploy_pins(root: Path, problems: list) -> dict:
                 reads.add(id(node.value))
         if isinstance(node, (ast.Global, ast.Nonlocal)) and "IDS_31" in node.names:
             bad.append(f"line {node.lineno}: {type(node).__name__.lower()} IDS_31")
-        if isinstance(node, ast.Name) and node.id in _DYNAMIC:
-            bad.append(f"line {node.lineno}: {node.id}")
-        if isinstance(node, ast.Attribute) and node.attr in _DYNAMIC | {"IDS_31", "__dict__", "__setitem__",
-                                                                         "__delitem__", "modules"}:
-            bad.append(f"line {node.lineno}: .{node.attr}")
+        if isinstance(node, ast.Attribute) and node.attr == "IDS_31":
+            bad.append(f"line {node.lineno}: .IDS_31")
         if isinstance(node, ast.alias) and "IDS_31" in (node.name, node.asname):
             bad.append(f"line {node.lineno}: an import naming IDS_31")
         if isinstance(node, ast.Constant) and node.value == "IDS_31":
             bad.append(f"line {node.lineno}: the string 'IDS_31'")
+    bad += _reflective_uses(tree, set())
     targets = {id(st.targets[0]) for st in found}
     for node in ast.walk(tree):
         if isinstance(node, ast.Name) and node.id == "IDS_31" and id(node) not in targets | reads:
@@ -423,8 +445,14 @@ def _deploy_pins(root: Path, problems: list) -> dict:
                     bad.append(f"line {v.lineno}: IDS_31[{k.value!r}] is not 0x and 64 lowercase hex digits")
                 pins[k.value] = v.value
     tool = root / CP_DEPLOY_TOOL
-    if tool.is_file() and "IDS_31" in tool.read_text():
-        bad.append(f"{CP_DEPLOY_TOOL} names IDS_31 (the check reads deploy_core.py's alone)")
+    if tool.is_file():
+        text = tool.read_text()
+        if "IDS_31" in text:
+            bad.append(f"{CP_DEPLOY_TOOL} names IDS_31 (the check reads deploy_core.py's alone)")
+        try:
+            bad += [f"{CP_DEPLOY_TOOL} {b}" for b in _reflective_uses(ast.parse(text, filename=CP_DEPLOY_TOOL), {"sys"})]
+        except (SyntaxError, ValueError) as e:
+            bad.append(f"{CP_DEPLOY_TOOL} does not parse ({e})")
     for b in bad:
         problems.append(f"{CP_DEPLOY_CORE}: {b}")
     return {} if bad else pins
