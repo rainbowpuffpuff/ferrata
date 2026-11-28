@@ -15,6 +15,7 @@ from __future__ import annotations
 import http.server
 import json
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -168,6 +169,35 @@ class LoopbackOnlyTests(unittest.TestCase):
         finally:
             process.terminate()
             process.wait(timeout=10)
+
+    def test_every_hop_in_the_live_scripts_goes_through_the_loopback_opener(self):
+        # The tests above drive the openers and launch(); this holds the call sites to them (review round 3: a server
+        # started with Popen in main(), or a readiness read through urlopen, passed them).
+        for path in (WALLET_TEST / "v040_page.py", HERE / "replay040.py", HERE / "browser040.py"):
+            source = path.read_text(encoding="utf-8")
+            self.assertNotIn("urlopen(", source, path.name)
+            self.assertEqual(source.count("build_opener("), 1, path.name)
+            self.assertIn("build_opener(urllib.request.ProxyHandler({})", source, path.name)
+        page = (WALLET_TEST / "v040_page.py").read_text(encoding="utf-8")
+        self.assertEqual(page.count("Popen("), 1, "v040_page.py starts a server outside launch()")
+        self.assertRegex(page, r"def launch\(command, stream\):\n.*\n    return subprocess\.Popen\(.*env=NO_PROXY_ENV\)")
+
+    def test_live_web_sh_runs_without_proxy_variables(self):
+        # cli/v040/live-web.sh's curl and lez-read follow http_proxy unless the script clears it: run its no-proxy lines
+        # with the trap set and read the environment they leave.
+        script = (ROOT / "cli" / "v040" / "live-web.sh").read_text(encoding="utf-8")
+        block = re.search(r"^# no-proxy \{\n(.*?)^# \} no-proxy\n", script, re.M | re.S).group(1)
+        env = subprocess.run(["bash", "-c", block + "env"], env=dict(os.environ), text=True, capture_output=True,
+                             check=True).stdout
+        names = {line.split("=", 1)[0] for line in env.splitlines() if "=" in line}
+        self.assertFalse(names & {"http_proxy", "HTTP_PROXY", "https_proxy", "HTTPS_PROXY", "all_proxy", "ALL_PROXY"})
+        self.assertIn("NO_PROXY=127.0.0.1,localhost", env.splitlines())
+        # And the curl line itself, under that environment, reaches the loopback sequencer, not the trap.
+        rpc = re.search(r"^rpc\(\) \{ (curl .*); \}$", script, re.M).group(1)
+        out = subprocess.run(["bash", "-c", block + "URL=$1\n" + rpc.replace("$1", "getLastBlockId").replace("${2:-[]}", "[]"),
+                              "_", self.upstream], env=dict(os.environ), text=True, capture_output=True, check=True).stdout
+        self.assertEqual(json.loads(out).get("result"), 7, out)
+        self.assertEqual(self.trapped, [])
 
     def test_browser040_reads_ignore_the_proxy(self):
         explorer = _import(HERE / "browser040.py", "browser040_under_test")

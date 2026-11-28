@@ -14,15 +14,32 @@
 set -uo pipefail
 C="$R/clients"; mkdir -p "$C"; S="$C/summary.tsv"; : > "$S"
 CHAIN_PID=""; MODULE_PID=""
+# seqnet-chain logs every reply, module.session's bridge seed among them: kept out of the record, whatever its form
+# (any value of a bridge_seed field at any depth of a JSON line; on a line that is not JSON, a string or array value).
+# scripts/test_verify_lez040_clients.py runs this function on every form (reviews round 2 M5, round 3).
+scrub_bridge_seeds() {
+  python3 -I -c '
+import json, re, sys
+def scrub(v):
+    if isinstance(v, dict):
+        return {k: ("(not recorded)" if k == "bridge_seed" else scrub(x)) for k, x in v.items()}
+    return [scrub(x) for x in v] if isinstance(v, list) else v
+lines = []
+for line in open(sys.argv[1], encoding="utf-8").read().splitlines():
+    try:
+        lines.append(json.dumps(scrub(json.loads(line)), separators=(",", ":"), ensure_ascii=False))
+    except ValueError:
+        lines.append(re.sub(r"\"bridge_seed\"\s*:\s*(\"[^\"]*\"|\[[^\]]*\]|[^,}\]]*)", "\"bridge_seed\":\"(not recorded)\"", line))
+open(sys.argv[1], "w", encoding="utf-8").write("".join(l + "\n" for l in lines))
+' "$1"
+}
 cleanup() {
   for p in $MODULE_PID $CHAIN_PID; do kill "$p" 2>/dev/null; done
   for p in $MODULE_PID $CHAIN_PID; do
     for _ in $(seq 20); do kill -0 "$p" 2>/dev/null || break; sleep 0.25; done
     kill -9 "$p" 2>/dev/null; wait "$p" 2>/dev/null
   done
-  # seqnet-chain logs every reply, module.session's bridge seed among them: kept out of the record, whatever its form
-  # (a string, with or without 0x, or an array of bytes; review round 2, M5).
-  [ -f "$C/chain-calls.jsonl" ] && sed -i -E 's/"bridge_seed": *("[^"]*"|\[[^]]*\])/"bridge_seed":"(not recorded)"/g' "$C/chain-calls.jsonl"
+  [ -f "$C/chain-calls.jsonl" ] && scrub_bridge_seeds "$C/chain-calls.jsonl"
   return 0
 }
 trap cleanup EXIT

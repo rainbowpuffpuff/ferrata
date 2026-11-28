@@ -11,7 +11,9 @@ from __future__ import annotations
 
 import base64
 import json
+import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -71,6 +73,16 @@ class Lez040ClientsVerifyTamperTests(unittest.TestCase):
         self.assertEqual(result.status, "FAIL", f"{cid} did not detect the alteration: {result.lines}")
         self.assertTrue(any(contains.casefold() in line.casefold() for line in result.lines),
                         f"{cid}: no failure line names {contains!r}: {result.lines}")
+
+    def _altered_secret(self, cid: str, edit, contains: str, secret: str):
+        """As _altered, and the diagnostic never repeats the planted secret (review round 3)."""
+        with tempfile.TemporaryDirectory(prefix=cid + "-", dir=SCRATCH) as temporary:
+            root = self._copy(cid, Path(temporary))
+            edit(root)
+            result = self._run(cid, root)
+        self.assertEqual(result.status, "FAIL", f"{cid} did not detect the alteration")
+        self.assertTrue(any(contains.casefold() in line.casefold() for line in result.lines), f"{cid}: {contains!r}")
+        self.assertFalse(any(secret in line for line in result.lines), f"{cid}: the diagnostic repeats the secret")
 
     def test_01_all_pass_on_the_real_tree(self):
         for cid in CHECK_IDS:
@@ -159,9 +171,9 @@ class Lez040ClientsVerifyTamperTests(unittest.TestCase):
                       "ferrata_lez_040")
 
     def test_24_a_recorded_bridge_seed(self):
-        self._altered(ROUNDTRIP, lambda root: _replace(root / RT_RUN / "run/clients/chain-calls.jsonl",
-                                                       '"bridge_seed":"(not recorded)"', '"bridge_seed": "0x0102"'),
-                      "bridge seed")
+        self._altered_secret(ROUNDTRIP, lambda root: _replace(root / RT_RUN / "run/clients/chain-calls.jsonl",
+                                                              '"bridge_seed":"(not recorded)"', '"bridge_seed": "0x0102"'),
+                             "bridge seed", "0102")
 
     def test_25_the_claim_not_applied(self):
         def edit(root):
@@ -248,9 +260,33 @@ class Lez040ClientsVerifyTamperTests(unittest.TestCase):
                       "receipt")
 
     def test_50_a_bridge_seed_without_0x(self):
-        self._altered(ROUNDTRIP, lambda root: _replace(root / RT_RUN / "run/clients/chain-calls.jsonl",
-                                                       '"bridge_seed":"(not recorded)"', '"bridge_seed":"' + "ab" * 32 + '"'),
-                      "bridge seed")
+        self._altered_secret(ROUNDTRIP, lambda root: _replace(root / RT_RUN / "run/clients/chain-calls.jsonl",
+                                                              '"bridge_seed":"(not recorded)"', '"bridge_seed":"' + "ab" * 32 + '"'),
+                             "bridge seed", "ab" * 32)
+
+    def test_51_a_bridge_seed_as_an_array(self):
+        self._altered_secret(ROUNDTRIP, lambda root: _replace(root / RT_RUN / "run/clients/chain-calls.jsonl",
+                                                              '"bridge_seed":"(not recorded)"', '"bridge_seed":[171,205,239,171]'),
+                             "bridge seed", "171, 205")
+
+    def test_52_the_recorders_scrub_leaves_no_seed_in_any_form(self):
+        # cli/v040/roundtrip-clients.sh's scrub_bridge_seeds, run here on every form a seed could take; its output then
+        # passes the record check's seed rule.
+        script = (ROOT / "cli/v040/roundtrip-clients.sh").read_text(encoding="utf-8")
+        function = re.search(r"^scrub_bridge_seeds\(\) \{\n.*?^\}\n", script, re.M | re.S).group(0)
+        secret = "ab" * 32
+        lines = [{"reply": {"bridge_seed": "0x" + secret}}, {"reply": {"bridge_seed": secret}},
+                 {"reply": {"bridge_seed": [171, 205, 239]}}, {"a": [{"b": {"bridge_seed": "0x" + secret}}]},
+                 {"reply": {"bridge_seed": [[171], [205]]}}]
+        text = "".join(json.dumps(x) + "\n" for x in lines) + 'not json: "bridge_seed" : "0x' + secret + '", more\n'
+        with tempfile.TemporaryDirectory(prefix="scrub-", dir=SCRATCH) as temporary:
+            path = Path(temporary) / "chain-calls.jsonl"
+            path.write_text(text, encoding="utf-8")
+            subprocess.run(["bash", "-c", function + 'scrub_bridge_seeds "$1"', "_", str(path)], check=True)
+            out = path.read_text(encoding="utf-8")
+        self.assertNotIn(secret, out)
+        self.assertNotIn("171", out)
+        self.assertEqual(out.count('"bridge_seed":"(not recorded)"'), 6, out)
 
     def _cell(self, run, match, edit):
         def change(data):
