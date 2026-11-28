@@ -1,0 +1,29 @@
+clone exit 0 2 s 17:43:34
+rust exit 0 23 s 17:43:57
+foundry exit 0 17:45:16
+upstream exit 0 12 s 17:46:38
+select040 exit 0 0 s 17:46:38
+risc0 exit 0 66 s 17:48:48
+build exit 0 114 s 17:50:42
+SETUP DONE 17:50:42
+real-lez start 17:50:56 target/debug/deps/privacy_suite-db8a2978a5ed0dba
+rel-home exit 0 201 s 17:58:39
+real-lez exit 0 5145 s 19:16:41
+real-vault exit 0 3 s 19:16:44
+real-analysis exit 0 19:17:04
+REAL DONE 19:17:04
+rel-build exit 0 32 s 19:17:52
+rel-stage exit 1 0 s 19:17:52
+rel-stage31 exit 0 0 s 19:21:43
+rel-prove exit 0 610 s 19:31:53
+RELEASES DONE 19:31:53
+finish groth16+verify ok 20 of 20 19:32:51
+real-vault-groth16 exit 0 2 s 19:32:53
+real-full-analysis exit 0 19:33:17
+real-proofs exit 0 19:33:17 {"lez_private_transactions": 40, "releases": 20, "releases_with_seal": 20, "releases_verified_both": 20}
+REAL FULL DONE 19:33:17
+dev-lez exit 0 41 s 19:33:58
+dev-vault exit 0 19:33:59
+dev-analysis exit 0 19:34:01
+DEV DONE 19:34:01
+real-full-analysis (controls + 3 v0.4.0 receipts) exit 0 19:35:45

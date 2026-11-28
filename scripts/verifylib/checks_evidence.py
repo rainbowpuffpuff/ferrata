@@ -126,7 +126,7 @@ def evidence_rows_integ(ctx):
         # live round trip's proofs the catalog does not already hold
         entries, nojournal, unmapped = checks_seals.recorded_seals(ctx.root, release)
         if release == "3.1.0":
-            live = checks_seals._live_proofs(ctx.root)
+            live = checks_seals._extra_proofs(ctx.root)
             seen = {e["seal"] for e in entries}
             entries = entries + [e for e in live if e["seal"] not in seen]
             unmapped = {k: v for k, v in unmapped.items() if bytes.fromhex(k) not in {e["seal"] for e in live}}

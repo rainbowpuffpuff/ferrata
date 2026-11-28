@@ -1,0 +1,49 @@
+
+running 1 test
+test privacy_suite_lez_half ... privacy suite, LEZ half: proofs real; bridge image 7e39359d8d447d6e98696a4a64266c0d12aaa2a2bdcfd0a3704545fbbfbc26e0
+lez:claim:private:00: proven in 141.6 s (succinct), receipt 223047 bytes, transaction 226358 bytes
+lez:claim:private:01: proven in 143.8 s (succinct), receipt 223047 bytes, transaction 226358 bytes
+lez:claim:private:02: proven in 143.9 s (succinct), receipt 223047 bytes, transaction 226358 bytes
+lez:claim:private:03: proven in 144.2 s (succinct), receipt 223047 bytes, transaction 226358 bytes
+lez:claim:private:04: proven in 142.2 s (succinct), receipt 223047 bytes, transaction 226358 bytes
+lez:claim:private:05: proven in 142.1 s (succinct), receipt 223047 bytes, transaction 226358 bytes
+lez:claim:private:06: proven in 142.6 s (succinct), receipt 223047 bytes, transaction 226358 bytes
+lez:claim:private:07: proven in 142.2 s (succinct), receipt 223047 bytes, transaction 226358 bytes
+lez:claim:private:08: proven in 143.7 s (succinct), receipt 223047 bytes, transaction 226358 bytes
+lez:claim:private:09: proven in 142.4 s (succinct), receipt 223047 bytes, transaction 226358 bytes
+lez:claim:private:10: proven in 142.9 s (succinct), receipt 223047 bytes, transaction 226358 bytes
+lez:claim:private:11: proven in 141.5 s (succinct), receipt 223047 bytes, transaction 226358 bytes
+lez:claim:private:12: proven in 142.5 s (succinct), receipt 223047 bytes, transaction 226358 bytes
+lez:claim:private:13: proven in 141.8 s (succinct), receipt 223047 bytes, transaction 226358 bytes
+lez:claim:private:14: proven in 140.7 s (succinct), receipt 223047 bytes, transaction 226358 bytes
+lez:claim:private:15: proven in 142.7 s (succinct), receipt 223047 bytes, transaction 226358 bytes
+lez:claim:private:16: proven in 142.1 s (succinct), receipt 223047 bytes, transaction 226358 bytes
+lez:claim:private:17: proven in 141.1 s (succinct), receipt 223047 bytes, transaction 226358 bytes
+lez:claim:private:18: proven in 141.3 s (succinct), receipt 223047 bytes, transaction 226358 bytes
+lez:claim:private:19: proven in 141.5 s (succinct), receipt 223047 bytes, transaction 226358 bytes
+lez:burn:private:00: proven in 112.6 s (succinct), receipt 223047 bytes, transaction 225841 bytes
+lez:burn:private:01: proven in 112.6 s (succinct), receipt 223047 bytes, transaction 225841 bytes
+lez:burn:private:02: proven in 114.3 s (succinct), receipt 223047 bytes, transaction 225841 bytes
+lez:burn:private:03: proven in 114.2 s (succinct), receipt 223047 bytes, transaction 225841 bytes
+lez:burn:private:04: proven in 113.7 s (succinct), receipt 223047 bytes, transaction 225841 bytes
+lez:burn:private:05: proven in 114.6 s (succinct), receipt 223047 bytes, transaction 225841 bytes
+lez:burn:private:06: proven in 113.9 s (succinct), receipt 223047 bytes, transaction 225841 bytes
+lez:burn:private:07: proven in 113.7 s (succinct), receipt 223047 bytes, transaction 225841 bytes
+lez:burn:private:08: proven in 113.9 s (succinct), receipt 223047 bytes, transaction 225841 bytes
+lez:burn:private:09: proven in 113.8 s (succinct), receipt 223047 bytes, transaction 225841 bytes
+lez:burn:private:10: proven in 114.2 s (succinct), receipt 223047 bytes, transaction 225841 bytes
+lez:burn:private:11: proven in 114.8 s (succinct), receipt 223047 bytes, transaction 225841 bytes
+lez:burn:private:12: proven in 113.2 s (succinct), receipt 223047 bytes, transaction 225841 bytes
+lez:burn:private:13: proven in 113.0 s (succinct), receipt 223047 bytes, transaction 225841 bytes
+lez:burn:private:14: proven in 113.1 s (succinct), receipt 223047 bytes, transaction 225841 bytes
+lez:burn:private:15: proven in 113.5 s (succinct), receipt 223047 bytes, transaction 225841 bytes
+lez:burn:private:16: proven in 112.8 s (succinct), receipt 223047 bytes, transaction 225841 bytes
+lez:burn:private:17: proven in 112.9 s (succinct), receipt 223047 bytes, transaction 225841 bytes
+lez:burn:private:18: proven in 114.6 s (succinct), receipt 223047 bytes, transaction 225841 bytes
+lez:burn:private:19: proven in 113.4 s (succinct), receipt 223047 bytes, transaction 225841 bytes
+bridge core recover_burns over the 20 LEZ notes (v2 mac): 20 found
+privacy suite, LEZ half: 82 records (20 private claims, 20 burns, 20 plaintext claims, 20 naive) in <work>/ferrata/target/privacy
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5145.00s
+

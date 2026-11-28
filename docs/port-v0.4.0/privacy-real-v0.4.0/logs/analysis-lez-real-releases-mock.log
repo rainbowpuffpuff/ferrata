@@ -1,0 +1,70 @@
+{
+ "gate": {
+  "deposit (A: private destinations)": true,
+  "deposit (B: public destinations)": true,
+  "claim, private (default)": true,
+  "claim, naive nullifier N = fid": true,
+  "claim, plaintext": false,
+  "burn, private holding": true,
+  "release, NOut of the release statement": true,
+  "release, naive NOut = burnId": true
+ },
+ "adversary": {
+  "inbound, private (default)": 0.05,
+  "inbound, naive nullifier N = fid": 1.0,
+  "inbound, plaintext claim": 1.0,
+  "outbound, private (default)": 0.05,
+  "outbound, naive NOut = burnId": 1.0,
+  "round trip: deposit to release (informational)": 0.05,
+  "on LEZ: claim to burn (informational)": 0.05
+ },
+ "recovery": {
+  "unclaimed_found": 10,
+  "unclaimed_expected": 10,
+  "claimed_seen_as_claimed": 10,
+  "unreleased_found": 10,
+  "unreleased_expected": 10,
+  "released_seen_as_released": 10,
+  "foreign_items": 0,
+  "nout_matches_vault": 20,
+  "recipients_decrypted_correctly": 20,
+  "rust_core": 20
+ }
+}
+note: OUT_DIR is the committed directory itself, so the byte-for-byte check compares each
+      file with itself; run the suite into a fresh directory to compare a run with the
+      published tables.
+ok  0 suite: the record is the 20-user suite's (adversary.py's chance is 1/20): 20 users, chance 0.0500
+ok  1 gate: deposit (A: private destinations): the private default group passes the differential gate (Privacy #4: the connecting information is absent from the submitted data): pass=True
+ok  1 gate: claim, private (default): the private default group passes the differential gate (Privacy #4: the connecting information is absent from the submitted data): pass=True
+ok  1 gate: burn, private holding: the private default group passes the differential gate (Privacy #4: the connecting information is absent from the submitted data): pass=True
+ok  1 gate: release, NOut of the release statement: the private default group passes the differential gate (Privacy #4: the connecting information is absent from the submitted data): pass=True
+ok  1 control: claim, naive nullifier N = fid is found linkable (the gate fails on it, or the adversary identifies it): the adversary identifies it (success 1.0000, 20 of 20)
+ok  1 control: claim, plaintext is found linkable (the gate fails on it, or the adversary identifies it): the gate fails on the group, and the adversary identifies it (1.0000)
+ok  1 control: release, naive NOut = burnId is found linkable (the gate fails on it, or the adversary identifies it): the adversary identifies it (success 1.0000, 20 of 20)
+ok  2 adversary: inbound, private (default) is at chance (Privacy #1: 'no correlation derivable from public state identifies the true deposit-to-mint pairing better than chance'): success 0.0500 vs chance 0.0500 (tolerance 1e-12)
+ok  2 adversary: inbound, private (default) identifies no pair exactly: 0 of 20
+ok  2 adversary: outbound, private (default) is at chance (Privacy #1: 'no correlation derivable from public state identifies the true deposit-to-mint pairing better than chance'): success 0.0500 vs chance 0.0500 (tolerance 1e-12)
+ok  2 adversary: outbound, private (default) identifies no pair exactly: 0 of 20
+ok  2 adversary: control inbound, naive nullifier N = fid succeeds on the deliberately linkable variant: success 1.0000 (bar 0.5); 20 of 20 identified exactly (bar 10)
+ok  2 adversary: control inbound, plaintext claim succeeds on the deliberately linkable variant: success 1.0000 (bar 0.5); 20 of 20 identified exactly (bar 10)
+ok  2 adversary: control outbound, naive NOut = burnId succeeds on the deliberately linkable variant: success 1.0000 (bar 0.5); 20 of 20 identified exactly (bar 10)
+ok  3 hidden: deposit hides the LEZ destination (Privacy #4: what must stay hidden is absent from all submitted transaction data): 0 of 100 values found in the records' public bytes (bar: at least 40)
+ok  3 hidden: claim hides which deposit and a private destination (Privacy #4: what must stay hidden is absent from all submitted transaction data): 0 of 180 values found in the records' public bytes (bar: at least 40)
+ok  3 hidden: burn hides the holder and the recipient (Privacy #4: what must stay hidden is absent from all submitted transaction data): 0 of 160 values found in the records' public bytes (bar: at least 40)
+ok  3 hidden: release hides which burn (Privacy #4: what must stay hidden is absent from all submitted transaction data): 0 of 240 values found in the records' public bytes (bar: at least 40)
+ok  3 hidden: no value recorded as FOUND: none
+ok  4 recovery: every unclaimed deposit recovered (Privacy #4: the seed alone, which never leaves the user's control, is the only thing that connects the legs): 10 of 10
+ok  4 recovery: every claimed deposit seen as claimed (Privacy #4: the seed alone, which never leaves the user's control, is the only thing that connects the legs): 10 of 10
+ok  4 recovery: every unreleased burn recovered (Privacy #4: the seed alone, which never leaves the user's control, is the only thing that connects the legs): 10 of 10
+ok  4 recovery: every released burn seen as released (Privacy #4: the seed alone, which never leaves the user's control, is the only thing that connects the legs): 10 of 10
+ok  4 recovery: no other user's item taken as own (Privacy #4: the seed alone, which never leaves the user's control, is the only thing that connects the legs): 0 foreign items
+ok  4 recovery: every recipient decrypted and authenticated (Privacy #4: the seed alone, which never leaves the user's control, is the only thing that connects the legs): 20 of 20
+ok  4 recovery: every recovered NOut equals the vault's (Privacy #4: the seed alone, which never leaves the user's control, is the only thing that connects the legs): 20 of 20
+ok  4 recovery: the bridge core's recover_burns finds every burn (Privacy #4: the seed alone, which never leaves the user's control, is the only thing that connects the legs): 20 of 20
+ok  4 recovery: each user's wallet finds exactly its one deposit and one burn, recipient ok (Privacy #4: the seed alone, which never leaves the user's control, is the only thing that connects the legs): 20 of 20 wallets
+ok  5 published: fields.md equals the committed file byte for byte (Privacy #6: the published tables, fields.md's third-party view included, are what the code produces): identical (the proving times normalised; nothing else)
+ok  5 published: b6.md equals the committed file byte for byte (Privacy #6: the published tables, fields.md's third-party view included, are what the code produces): identical (the proving times normalised; nothing else)
+ok  5 published: summary.md equals the committed file byte for byte (Privacy #6: the published tables, fields.md's third-party view included, are what the code produces): identical (the proving times normalised; nothing else)
+ok  5 published: results.json equals the committed file byte for byte (Privacy #6: the published tables, fields.md's third-party view included, are what the code produces): identical (the proving times normalised; nothing else)
+summary: 33 of 33 checks hold
