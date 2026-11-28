@@ -15,7 +15,12 @@
 #   deploy.sh sh 'COMMAND'       one root command on the host (SSM), its output
 #
 # PROGRAMS_DIR: the four program binaries (ferrata_lez.bin, ferrata_bridge_b1.bin on rc3 or ferrata_bridge.bin on v0.4.0, ferrata_holdings.bin,
-# ferrata_consumer.bin), each checked against docs/image-ids.md before upload (scripts/reproduce-image-ids.sh builds them).
+# ferrata_consumer.bin), each checked against docs/image-ids.md before upload (scripts/reproduce-image-ids.sh builds them);
+# on v0.4.0 also V040-REDEPLOY §3.6's ferrata_names.bin, ferrata_msg.bin and ferrata_msg_v2.bin, each against
+# lez/results/v0.4.0/ids-v0.4.0.tsv.
+# ART_DIR (v0.4.0, required): the gated host artifacts (V040-REDEPLOY §2.0's --art): ferrata, ferrata-gasdrop and
+# seqnet-fund (installed to /opt/ferrata/bin) and gasdrop.bin (to /opt/ferrata/programs) by provision.sh fetch; refused
+# unless v040-gates.py's host-binaries gate passes on ART_DIR (committed build records, gasdrop_31, ferrata's typed key).
 # WEB_TGZ (optional): the site bundle install-web.sh takes (README: Artifacts); fetched to /opt/ferrata/web.tar.gz.
 # FERRATA_LEZ_TAG: LEZ v0.4.0-rc3 (default) or v0.4.0, forwarded to the host's provision and program commands.
 # RECURSION_ZKR (optional): RISC Zero v3.0.5's src/recursion_zkr.zip (sha256 744b999f...), for build-explorer when
@@ -64,21 +69,33 @@ case "${1:-}" in
     git -C "$REPO" archive --format=tar.gz -o "$tmp/ferrata-src.tar.gz" HEAD
     P="${PROGRAMS_DIR:?PROGRAMS_DIR: the four program binaries}"
     if [ "$LEZ_TAG" = v0.4.0 ]; then
+      A="${ART_DIR:?ART_DIR: the gated v0.4.0 host artifacts (ferrata, ferrata-gasdrop, seqnet-fund, gasdrop.bin; V040-REDEPLOY §2.0 --art)}"
       # lez/results/v0.4.0/ids-v0.4.0.tsv: the four programs built with v0.4.0 selected (risc0 3.1.0); the bridge is
-      # this tree's ferrata_bridge (0x7e39359d…), not rc3's B1 build
-      progs=(ferrata_lez.bin ferrata_bridge.bin ferrata_holdings.bin ferrata_consumer.bin)
+      # this tree's ferrata_bridge (0x7e39359d…), not rc3's B1 build; then §3.6's other three
+      progs=(ferrata_lez.bin ferrata_bridge.bin ferrata_holdings.bin ferrata_consumer.bin ferrata_names.bin ferrata_msg.bin
+             ferrata_msg_v2.bin)
       sums=(66466e83abdfecfca097690b05c5e45eb8ed50bb4f9f5536ca8a02bd9550e761 6c943d7f71392b93bf85073a11341f4e8cfe1287af5b04b54ad6d99cdf7328c9
-            eacdb5db3149860457f5592c4200dc115345df408bdeec3da06f10cd53bf9298 6fc67c84d1d9fa8441addc2f919d370bb4f45c3eea96137643bc5f3205e04388)
+            eacdb5db3149860457f5592c4200dc115345df408bdeec3da06f10cd53bf9298 6fc67c84d1d9fa8441addc2f919d370bb4f45c3eea96137643bc5f3205e04388
+            9f7645c4ac2ba0236c7a71b2dab11052748c0f582f1da68c3c0d1c0d310d39c8 0bb512045eb65a8c0bb90f7a9a1329b11584f78a3827d48b470f6497dbe268b8
+            df1f18aa682427baeb1e516a1c173c7a5f22fbaa33de8c6ed1aacdbdcaade3c4)
     else
       # docs/image-ids.md: the four programs' sha256s (each file must have its own).
       progs=(ferrata_lez.bin ferrata_bridge_b1.bin ferrata_holdings.bin ferrata_consumer.bin)
       sums=(ddfde69bea89a5b882f55266fcb4b7c887df7debc1c9d4972d8ebea5a72eaad9 537cbe7a4c6900419b54e556b9741a9e37d86adf53f5e65683aa2b22c8e9a036
             504a67c071a103b5d99de10163ae97f925151b09b59c49048e50f3d315b710c5 d02e4aa394f73702fec3e9983f32e8c9743dbaa1a41d2d705fc06f1b63e94ca5)
     fi
-    ( cd "$P" && for i in 0 1 2 3; do printf '%s  %s\n' "${sums[$i]}" "${progs[$i]}"; done > SHA256SUMS \
+    ( cd "$P" && for i in "${!progs[@]}"; do printf '%s  %s\n' "${sums[$i]}" "${progs[$i]}"; done > SHA256SUMS \
       && sha256sum -c SHA256SUMS && tar -czf "$tmp/programs.tar.gz" "${progs[@]}" SHA256SUMS )
+    if [ "$LEZ_TAG" = v0.4.0 ]; then   # the host artifacts: the gate's checks, then one tarball with their sums
+      python3 -I "$HERE/v040-gates.py" --root "$REPO" --art "$A" --only host-binaries \
+        || { echo "deploy.sh bundle: ART_DIR $A does not pass the host-binaries gate" >&2; exit 1; }
+      mkdir "$tmp/art"; cp "$A/ferrata" "$A/ferrata-gasdrop" "$A/seqnet-fund" "$A/gasdrop.bin" "$tmp/art/"
+      ( cd "$tmp/art" && sha256sum ferrata ferrata-gasdrop seqnet-fund gasdrop.bin > SHA256SUMS \
+        && tar -czf "$tmp/host-art.tar.gz" ferrata ferrata-gasdrop seqnet-fund gasdrop.bin SHA256SUMS )
+    fi
     aws s3 cp "$tmp/ferrata-src.tar.gz" "s3://$bucket/bundle/ferrata-src.tar.gz"
     aws s3 cp "$tmp/programs.tar.gz" "s3://$bucket/bundle/programs.tar.gz"
+    if [ "$LEZ_TAG" = v0.4.0 ]; then aws s3 cp "$tmp/host-art.tar.gz" "s3://$bucket/bundle/host-art.tar.gz"; fi
     if [ -n "${WEB_TGZ:-}" ]; then aws s3 cp "$WEB_TGZ" "s3://$bucket/bundle/web.tar.gz"; fi
     if [ -n "${RECURSION_ZKR:-}" ]; then
       echo "744b999f0a35b3c86753311c7efb2a0054be21727095cf105af6ee7d3f4d8849  $RECURSION_ZKR" | sha256sum -c - \
