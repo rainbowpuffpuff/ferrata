@@ -15,6 +15,12 @@ command, where and when). `lez040-image-ids` checks every record:
 - the guests' ids that docs/image-ids.md's v0.4.0 section states, if it has one, are the record's;
 - the core piece's own build of the guests on another machine (lez/results/v0.4.0/ids-v0.4.0.tsv), if present, has
   the same id, binary sha256 and size for every recorded guest.
+
+A record whose build.json says `"workspace": "checkpoint"` is a build of checkpoint/'s methods crates (the checkpoint
+guests for LEZ v0.4.0 zones, `methods-lez-0-4-0`): its inputs are those crates, the guests and every crate they reach by
+path, each guest workspace's manifest and lockfile (and what that manifest reaches by path), checkpoint/'s workspace
+manifest and lockfile and the build wrapper; the other machine's build it is held to is
+checkpoint/results/lez-0-4-0/box1/ids.tsv (the core piece's build box).
 """
 from __future__ import annotations
 
@@ -32,6 +38,11 @@ FIXED_INPUTS = ("lez/Cargo.toml", "lez/Cargo.lock", "lez/rust-toolchain.toml", "
                 "lez/lockfiles/v0.4.0.patch", ".cargo/config.toml", "scripts/guest-rustc", "scripts/guest-rustc.py")
 DOC = "docs/image-ids.md"
 OTHER_BUILD = "lez/results/v0.4.0/ids-v0.4.0.tsv"  # the core piece's build of every guest on the build box
+# checkpoint/'s records (build.json "workspace": "checkpoint"): their fixed inputs and the core piece's box build.
+FIXED_INPUTS_CHECKPOINT = ("checkpoint/Cargo.toml", "checkpoint/Cargo.lock", ".cargo/config.toml", "scripts/guest-rustc",
+                           "scripts/guest-rustc.py")
+OTHER_BUILD_CHECKPOINT = "checkpoint/results/lez-0-4-0/box1/ids.tsv"
+WORKSPACES = ("lez", "checkpoint")
 DOC_SECTION = "## LEZ v0.4.0"
 
 
@@ -55,14 +66,30 @@ def _crate_dir(root: Path, p: Path) -> Path | None:
     return None
 
 
-def _inputs(root: Path, crates: list) -> list:
-    """Repository-relative directories and files the build of the methods crates `crates` reads from this tree."""
+def _workspace_root(root: Path, d: Path, ws: str) -> Path | None:
+    """The guest workspace a crate of checkpoint/ belongs to (the nearest parent below checkpoint/ whose manifest has a
+    [workspace] table), or None (checkpoint/'s own, a fixed input)."""
+    top = root / ws
+    for p in [d] + list(d.parents):
+        if p == top or top not in p.parents:
+            return None
+        m = p / "Cargo.toml"
+        if m.is_file() and re.search(r"^\[workspace\]", m.read_text(), re.M):
+            return p
+    return None
+
+
+def _inputs(root: Path, crates: list, ws: str = "lez") -> list:
+    """Repository-relative directories and files the build of the methods crates `crates` of workspace `ws` (lez/ or
+    checkpoint/) reads from this tree."""
+    if ws not in WORKSPACES:
+        raise CheckFailed(f"build.json's workspace {ws!r} is not one of {', '.join(WORKSPACES)}")
     root = root.resolve()
-    todo, seen = [], set()
+    todo, seen, files = [], set(), set()
     for name in crates:
-        d = root / "lez" / name
+        d = root / ws / name
         if not (d / "Cargo.toml").is_file():
-            raise CheckFailed(f"build.json names the methods crate {name}, which is not at lez/{name}/")
+            raise CheckFailed(f"build.json names the methods crate {name}, which is not at {ws}/{name}/")
         todo.append(d)
     while todo:
         d = todo.pop()
@@ -77,8 +104,18 @@ def _inputs(root: Path, crates: list) -> list:
             c = _crate_dir(root, d / ref)
             if c is not None and c not in seen:
                 todo.append(c)
+        # checkpoint/'s guests take their dependencies from their own workspace's manifest (`x.workspace = true`):
+        # that manifest, its lockfile and what it reaches by path are inputs too.
+        w = _workspace_root(root, d, ws) if ws == "checkpoint" else None
+        if w is not None and w != d and w not in seen:
+            files.update(str((w / f).relative_to(root)) for f in ("Cargo.toml", "Cargo.lock") if (w / f).is_file())
+            for ref in re.findall(r'path\s*=\s*"([^"]+)"', (w / "Cargo.toml").read_text()):
+                c = _crate_dir(root, w / ref)
+                if c is not None and c not in seen:
+                    todo.append(c)
     rels = sorted(str(d.relative_to(root)) for d in seen)
-    return rels + [f for f in FIXED_INPUTS]
+    fixed = FIXED_INPUTS if ws == "lez" else FIXED_INPUTS_CHECKPOINT
+    return rels + sorted(files - set(rels)) + [f for f in fixed]
 
 
 def _tree_at(ctx, commit: str, paths: list) -> dict:
@@ -150,8 +187,8 @@ def _doc_rows(text: str, problems: list) -> dict:
        against="git's blobs at the recorded commit against this tree's files, for every input of those guests' build "
                "(the guests, the crates they reach by path, the methods crates, the selector, the v0.4.0 lockfile "
                "patch, the build wrapper); LEZ's v0.4.0 commit in docs/port-v0.4.0/lez-tags.json; docs/image-ids.md",
-       inputs=(RECORDS, TAGS, DOC, "lez", ".cargo/config.toml", "scripts/guest-rustc", "scripts/guest-rustc.py",
-               "crates"))
+       inputs=(RECORDS, TAGS, DOC, "lez", "checkpoint", ".cargo/config.toml", "scripts/guest-rustc",
+               "scripts/guest-rustc.py", "crates"))
 def lez040_image_ids(ctx):
     base = ctx.root / RECORDS
     recs = sorted(base.glob("*/build.json")) if base.is_dir() else []
@@ -170,7 +207,7 @@ def lez040_image_ids(ctx):
         if not re.fullmatch(r"[0-9a-f]{40}", commit):
             problems.append(f"{name}: build.json's ferrata_commit {commit!r} is not a 40-hex commit")
             continue
-        paths = _inputs(ctx.root, list(b.get("crates", [])))
+        paths = _inputs(ctx.root, list(b.get("crates", [])), str(b.get("workspace", "lez")))
         then, now = _tree_at(ctx, commit, paths), _tree_here(ctx.root, paths)
         for f in sorted(set(then) | set(now)):
             if f not in now:
@@ -202,28 +239,33 @@ def lez040_image_ids(ctx):
         lines.append(f"{name}: {len(rows)} guest(s) built at {commit[:12]} on LEZ v0.4.0 {want_lez[:8]} "
                      f"({', '.join(r[1] + ' ' + r[2][:12] + '…' for r in rows if len(r) == 7)}); {len(now)} input "
                      f"files of the build equal to the commit's")
-    other = ctx.root / OTHER_BUILD
-    if other.is_file():
+    for ws, other_rel in (("lez", OTHER_BUILD), ("checkpoint", OTHER_BUILD_CHECKPOINT)):
+        other = ctx.root / other_rel
+        mine_recs = [bj for bj in recs if json.loads(bj.read_text()).get("workspace", "lez") == ws]
+        if not other.is_file() or not mine_recs:
+            continue
         theirs = {}
         for ln in other.read_text().splitlines()[1:]:
             c = ln.split("\t")
-            if len(c) >= 4:
+            if ws == "lez" and len(c) >= 4:  # lez/results/v0.4.0/ids-v0.4.0.tsv: name, id, sha256, bytes
                 theirs[c[0]] = (c[1], c[2], c[3])
+            elif ws == "checkpoint" and len(c) == 7 and c[0] == "checkpoint":  # guest_ids.py's table
+                theirs[c[1]] = (c[2], c[3], c[4])
         rows = {}
-        for bj in recs:
+        for bj in mine_recs:
             for ln in (bj.parent / "ids.tsv").read_text().splitlines()[1:]:
                 c = ln.split("\t")
                 if len(c) == 7:
                     rows[c[1]] = (c[2], c[3], c[4])
         for n, mine in sorted(rows.items()):
             if n not in theirs:
-                problems.append(f"{OTHER_BUILD}: {n} is not in the other machine's build")
+                problems.append(f"{other_rel}: {n} is not in the other machine's build")
             elif theirs[n] != mine:
-                problems.append(f"{OTHER_BUILD}: {n} differs from the build record: {theirs[n][0][:18]}… "
+                problems.append(f"{other_rel}: {n} differs from the build record: {theirs[n][0][:18]}… "
                                 f"(binary {theirs[n][1][:12]}…, {theirs[n][2]} B) there, {mine[0][:18]}… "
                                 f"(binary {mine[1][:12]}…, {mine[2]} B) here")
-        if rows and not any(p.startswith(OTHER_BUILD) for p in problems):
-            lines.append(f"{OTHER_BUILD} (another machine's build, the core piece's): {len(rows)} of {len(rows)} "
+        if rows and not any(p.startswith(other_rel) for p in problems):
+            lines.append(f"{other_rel} (another machine's build, the core piece's): {len(rows)} of {len(rows)} "
                          "guests with the same image id, binary sha256 and size")
     for n, cells in sorted(doc_rows.items()):
         if n not in full:
