@@ -75,7 +75,7 @@ From the repository root:
 
 ```sh
 python3 -I cli/v040/test_version_matrix.py
-python3 -I cli/v040/version-matrix.py --out .worker-tmp/matrix
+python3 -I cli/v040/version-matrix.py --out .scratch/matrix
 node --test deploy/testnet/web/wallet/test/net.test.mjs
 python3 -I scripts/test_lez040_decode.py
 ```
@@ -91,7 +91,7 @@ A Rust/real-endpoint run is, for example (replace paths and URLs):
 
 ```sh
 python3 -I cli/v040/version-matrix.py \
-  --out .worker-tmp/matrix-all \
+  --out .scratch/matrix-all \
   --bin v0.4.0-rc1=PATH_TO_RC1_BIN_DIRECTORY \
   --bin v0.4.0-rc3=PATH_TO_RC3_BIN_DIRECTORY \
   --bin v0.4.0=PATH_TO_V040_BIN_DIRECTORY \
@@ -111,7 +111,7 @@ itself had two defects, fixed before the record: a refusal was looked for in the
 seed-permission warning pushed seqnet-chain's past them), and `ferrata lez-version` was required to print its build's
 tag on an unknown answer (it stops before that line). Also fixed then: the node helper's `--wallet-only` and `--no-msg`
 were never honoured, the scratch seed, password and key were written readable by others, the self-test wrote under
-`.worker-tmp/`, and records named interpreters by machine path. No client was found to refuse wrongly.
+a worker's scratch folder, and records named interpreters by machine path. No client was found to refuse wrongly.
 
 The record: `cli/results/v040-version-matrix-1/` (`cli/v040/version-matrix-live.sh`): 111 pass, 0 fail, 175 skip,
 against a real LEZ v0.4.0 sequencer, a real LEZ v0.4.0-rc3 zone and the nine stand-ins.
