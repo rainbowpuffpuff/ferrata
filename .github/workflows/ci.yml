@@ -312,10 +312,75 @@ jobs:
   # The same LEZ suites on LEZ v0.4.0 (released 27 November 2026; lez/scripts/lez-select.sh v0.4.0, feature lez-040):
   # the shard map of lez-harness, run after selecting the tag (FERRATA_LEZ_TAG). The release candidates' jobs above
   # stay on the committed v0.4.0-rc1. Guests on RISC Zero 3.1.0 (LEZ #1124), guest Rust 1.91.1 as LEZ's own builds.
-  # continue-on-error until a GitHub run of it passes: so far these suites ran on the Modal build box
-  # (lez/results/v0.4.0/suites.md) and a laptop, never on GitHub, and a failure here must not turn the release
-  # candidates' CI red.
+  # Gating since GitHub's run 46129891225 on the published port commit 6a539b7f passed these five shards
+  # (docs/port-v0.4.0/ci-6a539b7f/); the sixth, updater-privacy, is the job lez-040-privacy below, still
+  # continue-on-error: its privacy suite failed there (the differential gate on the private claim and burn).
   lez-040:
+    name: lez-040 (${{ matrix.shard }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [harness-1, harness-2, harness-3, harness-4, updater-gate]
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+      CARGO_INCREMENTAL: "0"
+      FERRATA_LEZ_TAG: v0.4.0
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Check the LEZ shard map (scripts/ci/check-lez-shards.py)
+        run: python3 -I scripts/ci/check-lez-shards.py
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL && df -h .
+      - uses: dtolnay/rust-toolchain@2b28c52cef68d77e9a4de0b428559db37728c04f # 1.93.0
+      - name: Rust 1.98.1 (LEZ v0.4.0's toolchain, as its release candidates')
+        run: rustup toolchain install 1.98.1 --profile minimal
+      - name: Cache RISC Zero's toolchains
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.risc0
+            ~/risc0-home-lez
+          key: risc0-3.1.0-3.0.5-rust-1.88.0-1.91.1-cpp-2024.1.5-${{ hashFiles('scripts/ci/install-risc0.sh') }}
+      - name: RISC Zero toolchains (rzup; r0vm 3.1.0 beside 3.0.5 in the LEZ home)
+        env:
+          GITHUB_TOKEN: ${{ github.token }} # rzup's GitHub API calls: the job's read-only token, not the 60-an-hour limit
+        run: scripts/ci/install-risc0.sh
+      - name: Cache the upstream sources (LEZ v0.4.0-rc1 1806e87 to v0.4.0 a255b42, Logos Blockchain d480efc6)
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ github.workspace }}/../upstream
+          key: upstream-lez-1806e87-e3edf47-bafd07b-a255b42-logos-blockchain-d480efc6
+      - name: Fetch the upstream sources (LEZ v0.4.0 among them)
+        run: scripts/fetch-upstream.sh
+      - uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1
+        with:
+          version: v1.3.6
+      - name: Cache the vault's libraries
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: vault/lib
+          key: vault-lib-forge-std-1.10.0-oz-5.4.0-risc0-ethereum-3.1.0
+      - name: Libraries (the privacy suite's Ethereum half)
+        working-directory: vault
+        run: '[ -d lib/risc0-ethereum ] || forge install --no-git foundry-rs/forge-std@v1.10.0 OpenZeppelin/openzeppelin-contracts@v5.4.0 risc0/risc0-ethereum@v3.1.0'
+      - name: Build on LEZ v0.4.0 (shard ${{ matrix.shard }} and the guests)
+        timeout-minutes: 45
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: scripts/ci/lez-harness.sh --shard "$SHARD" build
+      - name: The LEZ suites on LEZ v0.4.0, dev mode (shard ${{ matrix.shard }})
+        timeout-minutes: 60
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: scripts/ci/lez-harness.sh --shard "$SHARD"
+
+  # lez-040's sixth shard, updater-privacy (the updater's tests and the privacy suite, both halves), on LEZ v0.4.0, with
+  # the same steps: continue-on-error until a run of it passes (in run 46129891225 the updater's tests passed and the
+  # privacy suite failed 6 of its 33 checks).
+  lez-040-privacy:
     name: lez-040 (${{ matrix.shard }})
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -323,7 +388,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [harness-1, harness-2, harness-3, harness-4, updater-gate, updater-privacy]
+        shard: [updater-privacy]
     env:
       CARGO_PROFILE_DEV_DEBUG: "0"
       CARGO_PROFILE_TEST_DEBUG: "0"
@@ -380,12 +445,11 @@ jobs:
 
   # Every lez/ guest built against LEZ v0.4.0 (lez/scripts/guest-ids.sh: RISC Zero 3.1.0, guest Rust 1.91.1, through
   # scripts/guest-rustc), its image ids compared with the recorded ones (lez/results/v0.4.0/ids-v0.4.0.tsv, built on the
-  # Modal build box and reproduced on a laptop); the release candidates' builds and ids are unchanged.
-  # continue-on-error until a GitHub run of it passes.
+  # Modal build box and reproduced on a laptop); the release candidates' builds and ids are unchanged. Gating since
+  # GitHub's run 46129891225 at 6a539b7f passed it (docs/port-v0.4.0/ci-6a539b7f/).
   lez-040-guests:
     runs-on: ubuntu-latest
     timeout-minutes: 90
-    continue-on-error: true
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Free disk space
