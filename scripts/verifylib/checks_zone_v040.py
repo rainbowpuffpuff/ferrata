@@ -16,6 +16,9 @@ from .checks_zone import (CHECKPOINT_DOMAIN, _address, _attestation_verifies, _d
 from .core import CheckFailed, check, fail_if
 
 RUN = "e2e/runs/zone-bridge-v040"
+# The vault's ETH schedule as vault/script/DeployVault.s.sol `_ethParams` deploys it: denomination -> checkpoint fee
+# (0.1% of each); a release pays its amount less its relay fee and that fee.
+ETH_CHECKPOINT_FEES = {10**15: 10**12, 10**16: 10**13, 10**17: 10**14}
 IMAGE_B = "0x04a6ba29daefeb1472969677699cbfa6fb8cf937ea34e4632bdd293e75b36e7f"
 RELEASE_ID = "0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd"
 
@@ -309,8 +312,13 @@ def _vault(ctx, run: str, meta: dict, burns: dict, releases: list[tuple[str, dic
         if len(paid) == 1:
             _same_hash(problems, checks_rel, f"burn {burn['burn_index']} paid recipient",
                        paid[0]["recipient"], statement["recipient"])
-            _expect(problems, int(paid[0]["paidWei"]) > 0,
-                    f"{checks_rel}: burn {burn['burn_index']} paid amount is not positive")
+            amount, relay_fee = int(statement["amount"], 16), int(statement["relay_fee"], 16)
+            fee = ETH_CHECKPOINT_FEES.get(amount) if int(statement["token"], 16) == 0 else None
+            _expect(problems, fee is not None,
+                    f"{statement_rel}: release amount {amount} is not an ETH denomination of the deploy's schedule")
+            if fee is not None:
+                _same(problems, checks_rel, f"burn {burn['burn_index']} paid wei (its amount less the relay fee and the "
+                      "0.1% checkpoint fee)", int(paid[0]["paidWei"]), amount - relay_fee - fee)
 
 
 def _journal_words(ctx, run: str, meta: dict, burns: dict, problems: list) -> None:
@@ -377,7 +385,8 @@ def roundtrip(ctx, run, image_b, release_id, require_release=None):
         "against expected image ids and SHA-256 "
         "of their receipt journals; checkpoint/release journals equal their statements and params image ids are expected",
         "vault: submit/finalizeAttested/release-0/release-1 each have one 0x1 mined record; accepted burn root, final "
-        "state equals new_state, and exactly one positive paid vault row per burn's release nullifier",
+        "state equals new_state, and exactly one paid vault row per burn's release nullifier, paying the release's amount "
+        "less its relay fee and the deploy's 0.1% checkpoint fee",
         "journal: the proven journal's 17 words hold the run's chain, vault, configuration, floors, parent and new state, "
         "burn root and counts, sunset, tip and n/t against identity.json, params.json, attestor.json, burns.json and the "
         "checkpoint record",

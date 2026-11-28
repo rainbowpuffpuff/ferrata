@@ -68,8 +68,16 @@ class V040RecordTests(unittest.TestCase):
             a = _load(root / RUN40 / "checkpoint/attestor.json"); a["tip_hash"] = "22" * 32
             _save(root / RUN40 / "checkpoint/attestor.json", a)
 
+        def paid(wei):   # the vault's paid row for release 0 (review round 3: any positive value passed)
+            def edit(root):
+                v = _load(root / RUN40 / "vault-checks.json"); v["releases"][0]["paidWei"] = wei
+                _save(root / RUN40 / "vault-checks.json", v)
+            return edit
+
         for label, edit, said in (("new-state", new_state, "word 7, the new state"),
-                                  ("tip-hash", tip_hash, "words 13-14, the tip")):
+                                  ("tip-hash", tip_hash, "words 13-14, the tip"),
+                                  ("paid-one-wei", paid("1"), "paid wei (its amount less the relay fee"),
+                                  ("paid-without-fee", paid("1000000000000000"), "paid wei (its amount less the relay fee")):
             with self.subTest(case=label), tempfile.TemporaryDirectory(prefix=label + "-", dir=SCRATCH) as tmp:
                 root = Path(tmp)
                 shutil.copytree(ROOT / RUN40, root / RUN40, ignore=shutil.ignore_patterns("work"))
