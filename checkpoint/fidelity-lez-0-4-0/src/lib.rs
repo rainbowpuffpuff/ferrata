@@ -11,6 +11,8 @@
 //!   [`lez_calls`] derives from LEZ's decoded block (transaction index, origin, sender, target, message bytes, in
 //!   order).
 
+pub mod ci_zone;
+
 use checkpoint_core::lez_0_4_0::{hash_parsed_block, parse_block, Actor, Origin, TxKind, Visitor};
 use common::block::{BedrockStatus, Block, HashableBlockData};
 use common::transaction::LeeTransaction;
