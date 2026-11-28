@@ -1,0 +1,72 @@
+downloading rapidsnark 0.0.8 (rapidsnark-linux-x86_64-pic-v0.0.8.zip)
+ok rapidsnark 0.0.8: sha256 59bdd709eed96235de061f352893f4650c923b54b591052118593012bb1cd831, 4 files checked, ~/.cache/ferrata/native/rapidsnark-0.0.8-59bdd709eed96235
+downloading logos-blockchain-circuits 0.5.7 (logos-blockchain-circuits-v0.5.7-linux-x86_64.tar.gz)
+ok logos-blockchain-circuits 0.5.7: sha256 92a0c6ad810d486631518b7b9b247a2b66f66af6f8f8ddce381acbbdfedc0f7f, 18 files checked, ~/.cache/ferrata/native/logos-blockchain-circuits-0.5.7-92a0c6ad810d4866
+    Blocking waiting for file lock on package cache
+    Updating crates.io index
+    Updating git repository `https://github.com/keycard-tech/keycard-rs`
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+warning: lee@0.1.0: Generated module at <box>/target-cli-rc1/debug/build/lee-b7c8edc29a485b03/out/lee/privacy_preserving_circuit/mod.rs
+warning: programs@0.1.0: Generated module at <box>/target-cli-rc1/debug/build/programs-66377061329ddecd/out/lez/programs/mod.rs
+error: failed to run custom build command for `pcsc-sys v1.3.0`
+
+Caused by:
+  process didn't exit successfully: `<box>/target-cli-rc1/debug/build/pcsc-sys-890934eaaeb4b7df/build-script-build` (exit status: 1)
+  --- stdout
+  cargo:rerun-if-env-changed=LIBPCSCLITE_NO_PKG_CONFIG
+  cargo:rerun-if-env-changed=PKG_CONFIG_x86_64-unknown-linux-gnu
+  cargo:rerun-if-env-changed=PKG_CONFIG_x86_64_unknown_linux_gnu
+  cargo:rerun-if-env-changed=HOST_PKG_CONFIG
+  cargo:rerun-if-env-changed=PKG_CONFIG
+  cargo:rerun-if-env-changed=LIBPCSCLITE_STATIC
+  cargo:rerun-if-env-changed=LIBPCSCLITE_DYNAMIC
+  cargo:rerun-if-env-changed=PKG_CONFIG_ALL_STATIC
+  cargo:rerun-if-env-changed=PKG_CONFIG_ALL_DYNAMIC
+  cargo:rerun-if-env-changed=PKG_CONFIG_PATH_x86_64-unknown-linux-gnu
+  cargo:rerun-if-env-changed=PKG_CONFIG_PATH_x86_64_unknown_linux_gnu
+  cargo:rerun-if-env-changed=HOST_PKG_CONFIG_PATH
+  cargo:rerun-if-env-changed=PKG_CONFIG_PATH
+  cargo:rerun-if-env-changed=PKG_CONFIG_LIBDIR_x86_64-unknown-linux-gnu
+  cargo:rerun-if-env-changed=PKG_CONFIG_LIBDIR_x86_64_unknown_linux_gnu
+  cargo:rerun-if-env-changed=HOST_PKG_CONFIG_LIBDIR
+  cargo:rerun-if-env-changed=PKG_CONFIG_LIBDIR
+  cargo:rerun-if-env-changed=PKG_CONFIG_SYSROOT_DIR_x86_64-unknown-linux-gnu
+  cargo:rerun-if-env-changed=PKG_CONFIG_SYSROOT_DIR_x86_64_unknown_linux_gnu
+  cargo:rerun-if-env-changed=HOST_PKG_CONFIG_SYSROOT_DIR
+  cargo:rerun-if-env-changed=PKG_CONFIG_SYSROOT_DIR
+
+  --- stderr
+  Could not find a PCSC library.
+  For the target OS `linux`, I tried to use pkg-config to find libpcsclite.
+  The error given is: 
+  pkg-config exited with status code 1
+  > PKG_CONFIG_ALLOW_SYSTEM_LIBS=1 PKG_CONFIG_ALLOW_SYSTEM_CFLAGS=1 pkg-config --libs --cflags libpcsclite 'libpcsclite >= 1'
+
+  pkg-config output:
+    Package libpcsclite was not found in the pkg-config search path.
+    Perhaps you should add the directory containing `libpcsclite.pc'
+    to the PKG_CONFIG_PATH environment variable
+    Package 'libpcsclite', required by 'virtual:world', not found
+    Package 'libpcsclite', required by 'virtual:world', not found
+
+  The system library `libpcsclite` required by crate `pcsc-sys` was not found.
+  The file `libpcsclite.pc` needs to be installed and the PKG_CONFIG_PATH environment variable must contain its parent directory.
+  The PKG_CONFIG_PATH environment variable is not set.
+
+  HINT: if you have installed the library, try setting PKG_CONFIG_PATH to the directory containing `libpcsclite.pc`.
+
+  If you are using Debian (or a derivative), try:
+
+      $ sudo apt install pkgconf libpcsclite-dev
+
+  If you are using Arch (or a derivative), try:
+
+      $ sudo pacman -S pkgconf pcsclite
+
+  If you are using Fedora (or a derivative), try:
+
+      $ sudo dnf install pkgconf pcsc-lite-devel
+
+warning: build failed, waiting for other jobs to finish...
