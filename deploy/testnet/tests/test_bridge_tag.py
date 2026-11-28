@@ -273,6 +273,59 @@ class RunbookCommand(InstallerHarness):
             self.assertIn("FERRATA_CHECKPOINT_IMAGE_B", given, command)
 
 
+class ChainBuildTag(BridgeTemporaryTest):
+    """checkpoint-chain/build.sh: the realblocks-crown ferrata-bridge-checkpoint needs (--parent-state), built for the
+    tag FERRATA_LEZ_TAG names (v0.4.0: checkpoint/'s feature lez-0-4-0, for both its chained test and the build); a
+    stand-in cargo records its arguments and leaves a realblocks-crown that prints the layout it was built for."""
+
+    BUILD = TESTNET / "checkpoint-chain" / "build.sh"
+    CROWN = "checkpoint/realblocks/src/bin/realblocks-crown.rs"
+
+    def build(self, tag):
+        src = self.directory / f"src-{tag or 'none'}"
+        (src / self.CROWN).parent.mkdir(parents=True)
+        (src / self.CROWN).write_bytes((ROOT / self.CROWN).read_bytes())   # what the patch changes
+        bin_dir, target = self.directory / "bin", self.directory / f"target-{tag or 'none'}"
+        bin_dir.mkdir(exist_ok=True)
+        (bin_dir / "cargo").write_text(
+            "#!/bin/sh\necho \"$*\" >> \"$CARGO_LOG\"\nmkdir -p \"$CARGO_TARGET_DIR/release\"\n"
+            "case \"$*\" in *lez-0-4-0*) L=v0.4.0 ;; *) L=v0.4.0-rc1 ;; esac\n"
+            "printf '#!/bin/sh\\necho %s\\n' \"$L\" > \"$CARGO_TARGET_DIR/release/realblocks-crown\"\n"
+            "chmod +x \"$CARGO_TARGET_DIR/release/realblocks-crown\"\n")
+        (bin_dir / "cargo").chmod(0o755)
+        log = self.directory / f"cargo-{tag or 'none'}.log"
+        env = dict(os.environ, PATH=f"{bin_dir}:/usr/bin:/bin", CARGO_TARGET_DIR=str(target), CARGO_LOG=str(log))
+        env.pop("FERRATA_LEZ_TAG", None)
+        if tag is not None:
+            env["FERRATA_LEZ_TAG"] = tag
+        r = subprocess.run(["bash", str(self.BUILD), str(src)], env=env, capture_output=True, text=True, timeout=60)
+        calls = log.read_text().splitlines() if log.exists() else []
+        return r, calls, (src / "checkpoint/realblocks/src/parent_state.rs").exists()
+
+    def test_v040_builds_and_tests_with_the_feature(self):
+        r, calls, patched = self.build("v0.4.0")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(patched, "the chain patch was not applied")
+        self.assertEqual(len(calls), 2, calls)
+        self.assertTrue(calls[0].startswith("test ") and calls[1].startswith("build "), calls)
+        self.assertTrue(all(c.endswith("--features lez-0-4-0") for c in calls), calls)
+        self.assertIn("realblocks-crown layout: v0.4.0", r.stdout)
+
+    def test_rc_tags_and_no_tag_build_the_default_layout(self):
+        for tag in (None, "v0.4.0-rc3"):
+            r, calls, patched = self.build(tag)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertTrue(patched and len(calls) == 2, calls)
+            self.assertFalse(any("lez-0-4-0" in c for c in calls), calls)
+            self.assertIn("realblocks-crown layout: v0.4.0-rc1", r.stdout)
+
+    def test_another_tag_is_refused_before_cargo(self):
+        r, calls, _ = self.build("v0.5.0")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("is not a LEZ tag this tree builds", r.stderr)
+        self.assertEqual(calls, [])
+
+
 class GeneratedLabels(BridgeTemporaryTest):
     def configure_source(self, tag=None):
         text = CONFIGURE.read_text()

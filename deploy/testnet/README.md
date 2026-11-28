@@ -232,7 +232,8 @@ the claim's own `sendTransaction` through `/rpc` is in the access log with its a
   stack candidates and to build when the vault's `finalState` cannot be read, against a stand-in Sepolia endpoint;
   `--rebuild` with a stand-in `realblocks-crown` (its copy kept where no parent is chosen from).
 - `deploy/testnet/checkpoint-chain/build.sh SRC`: realblocks' `tests/chained.rs` (two chained checkpoints end at the
-  state of one over the same blocks).
+  state of one over the same blocks); with `FERRATA_LEZ_TAG=v0.4.0`, the test and the build with checkpoint/'s feature
+  `lez-0-4-0` (`deploy/testnet/tests/test_bridge_tag.py`'s `ChainBuildTag`; the tool prints its layout).
 - `deploy/testnet/tests/relayer-replay/replay.sh FERRATA_RELAYER`: the relayer's stall and its fix on an anvil fork of
   Sepolia.
 

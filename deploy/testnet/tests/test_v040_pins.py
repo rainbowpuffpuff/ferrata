@@ -334,11 +334,16 @@ class Gates(Temporary):
         self.assertIn("no executable seqnet-fund", g["host-binaries"][1])
         self.assertIn("ferrata-day1 is not an ELF executable", g["host-binaries"][1])   # empty scripts are not builds
         self.assertIn("realblocks-crown reads LEZ layout 'v0.4.0-rc1'", g["bridge-binaries"][1])
+        self.assertIn("realblocks-crown is not the chain build", g["bridge-binaries"][1])   # no --parent-state
         self.assertIn("no executable monitor", g["bridge-binaries"][1])   # install-bridge.sh's five binaries
         self.assertIn("ferrata_attestor is not an ELF executable", g["bridge-binaries"][1])   # a stand-in printing v0.4.0
         self.assertIn("no gasdrop.bin", g["host-binaries"][1])
         self.assertIn("no checkpoint_b_lez040.bin", g["bridge-binaries"][1])
         self.assertEqual(g["web"][0], "PASS", g["web"])
+        (bridge / "realblocks-crown").write_text("#!/bin/sh\n# --parent-state\n[ \"$1\" = --layout ] && echo v0.4.0\n")
+        _, g = self.gates(t, "--bridge-bin", str(bridge), "--programs31", str(p31))
+        self.assertNotIn("realblocks-crown is not the chain build", g["bridge-binaries"][1])
+        self.assertNotIn("realblocks-crown reads LEZ layout", g["bridge-binaries"][1])
         _, g = self.gates(t, "--web", str(bad_web))
         self.assertEqual(g["web"][0], "FAIL")
         self.assertIn("no build/index.html", g["web"][1])
