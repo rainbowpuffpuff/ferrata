@@ -661,6 +661,33 @@ class Lez040ClientsVerifyTamperTests(unittest.TestCase):
                 self.assertEqual(result.status, "FAIL")
                 self.assertTrue(any(name in line and form in line for line in result.lines), result.lines)
 
+    def test_104_the_users_own_outputs_and_the_relayers_release(self):
+        # Review round 11: the release check read the user's results from facts.json alone.
+        def recover_zero(root):
+            path = root / RT2 / "run/user/09-recover.txt"
+            path.write_text(path.read_text().replace('"amount":"1000000000000000"', '"amount":"0"'))
+
+        def claim_reverted(root):
+            claim = re.search(r"sent: ([0-9a-f]{64})", (root / RT2 / "run/user/08-claim.txt").read_text()).group(1)
+            path = root / RT2 / "run/lez/transactions.tsv"
+            lines = path.read_text().splitlines()
+            head = lines[0].split("\t")
+            i = head.index("reverted")
+            out = [lines[0]] + ["\t".join(c[:i] + ["true"] + c[i + 1:]) if claim in l else l
+                                for l, c in ((l, l.split("\t")) for l in lines[1:])]
+            path.write_text("\n".join(out) + "\n")
+
+        for edit, says in ((recover_zero, "09-recover.txt"), (claim_reverted, "transactions.tsv"),
+                           (lambda root: _replace(root / RT2 / "run/user/08-claim.txt", "sent: ", "not sent: x"), "08-claim.txt"),
+                           (lambda root: _replace(root / RT2 / "run/eth/relayer.jsonl", '"relayFee":"2000000000000"',
+                                                  '"relayFee":"3000000000000"'), "relayer.jsonl"),
+                           (lambda root: _replace(root / RT2 / "run/user/01-keys.txt", "0x2e0b7663cf8942fd",
+                                                  "0x2e0b7663cf8942fe"), "kView's fingerprint")):
+            with self.subTest(says=says):
+                self._altered(RELEASE, edit, says)
+        self._altered(ROUNDTRIP, lambda root: _replace(root / "e2e/runs/v040-roundtrip-1/run/user/01-keys.txt",
+                                                         "0x2837b820ce651723", "0x2837b820ce651724"), "kAuth's fingerprint")
+
     def test_103_a_long_digit_run_in_a_record_is_not_a_failure(self):
         # Review round 11: int() on more than 4300 digits raised and failed a clean record.
         with tempfile.TemporaryDirectory(prefix="release-", dir=SCRATCH) as temporary:
