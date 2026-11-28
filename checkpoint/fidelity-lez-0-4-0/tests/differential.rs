@@ -81,48 +81,224 @@ fn positions(n: usize, seed: u64) -> Vec<usize> {
     p
 }
 
-#[test]
-fn one_byte_changes_truncations_and_an_extension_read_the_same_in_both_or_are_refused_by_both() {
-    let (mut both, mut refused, mut unmatched, mut calls) = (0usize, 0usize, 0usize, 0usize);
-    let mut failures = Vec::new();
-    let mut tally = |name: &str, what: String, data: &[u8]| {
-        calls += 1;
+/// The outcomes of many inputs, and those that broke a property.
+#[derive(Default)]
+struct Tally {
+    both: usize,
+    refused: usize,
+    unmatched: usize,
+    calls: usize,
+    failures: Vec<String>,
+}
+
+impl Tally {
+    fn run(&mut self, name: &str, what: &str, data: &[u8]) {
+        self.calls += 1;
         match differential(data) {
-            Ok(Outcome::BothAccept) => both += 1,
-            Ok(Outcome::BothRefuse) => refused += 1,
-            Ok(Outcome::ReceiptsUnmatched) => unmatched += 1,
-            Err(e) => failures.push(format!("{name}, {what}: {e}")),
+            Ok(Outcome::BothAccept) => self.both += 1,
+            Ok(Outcome::BothRefuse) => self.refused += 1,
+            Ok(Outcome::ReceiptsUnmatched) => self.unmatched += 1,
+            Err(e) => self.failures.push(format!("{name}, {what}: {e}")),
         }
-    };
-    for (k, (name, block)) in corpus().iter().enumerate() {
+    }
+
+    /// One-byte changes, truncations and an extension of `block` (module documentation).
+    fn sweep(&mut self, k: usize, name: &str, block: &[u8]) {
         let n = block.len();
-        let mut b = block.clone();
+        let mut b = block.to_vec();
         for at in positions(n, 0x9e37_79b9_7f4a_7c15 ^ k as u64) {
             for flip in [0x01u8, 0xff] {
                 b[at] ^= flip;
-                tally(name, format!("byte {at} xor {flip:#04x}"), &b);
+                self.run(name, &format!("byte {at} xor {flip:#04x}"), &b);
                 b[at] ^= flip;
             }
         }
         let cuts: Vec<usize> = if n <= 16 * 1024 { (0..n).collect() } else { positions(n, k as u64 + 7) };
         for cut in cuts {
-            tally(name, format!("cut to {cut} bytes"), &block[..cut]);
+            self.run(name, &format!("cut to {cut} bytes"), &block[..cut]);
         }
-        let mut longer = block.clone();
+        let mut longer = block.to_vec();
         longer.push(0);
-        tally(name, "a byte appended".into(), &longer);
+        self.run(name, "a byte appended", &longer);
     }
+
+    fn report(&self, what: &str) {
+        println!(
+            "{what}: {} changed inputs: {} read the same by both, {} refused by both, {} with receipts not numbering \
+             the user transactions (decoded by LEZ, refused by the parser, documented)",
+            self.calls, self.both, self.refused, self.unmatched
+        );
+        assert!(
+            self.failures.is_empty(),
+            "{} of {} differ:\n{}",
+            self.failures.len(),
+            self.calls,
+            self.failures[..self.failures.len().min(20)].join("\n")
+        );
+        assert!(self.both > 0 && self.refused > 0, "the changes reach both outcomes");
+    }
+}
+
+#[test]
+fn one_byte_changes_truncations_and_an_extension_read_the_same_in_both_or_are_refused_by_both() {
+    let mut tally = Tally::default();
+    for (k, (name, block)) in corpus().iter().enumerate() {
+        tally.sweep(k, name, block);
+    }
+    tally.report("the real blocks");
+}
+
+/// Shapes of a private transaction that the real blocks lack, made from the run's private attestation with LEZ's own
+/// types and encoded by LEZ's encoder (proofs and signatures are not checked by either decoder, so each is a block both
+/// must read): a clear publication, a declared public payer in place of the in-proof fee, public promotions and private
+/// signers, an actor without authority and an authorized account, a grant and a PDA seed on a boundary delivery, a
+/// public root, admission evidence, a refund address and a tip, and a fee fallback (the real one has none). Each reads
+/// the same by both, and so does each of its one-byte changes, truncations and extension.
+#[test]
+fn private_transaction_shapes_absent_from_the_real_blocks_read_the_same_in_both() {
+    use common::block::Block;
+    use common::transaction::LeeTransaction;
+    use lee::{FeeDeclaration, PrivacyPreservingTransaction, PublicAccountEvidence};
+    use lee_core::{
+        account::Actor,
+        execution_state::{Authority, BoundaryStep},
+        program::{MessageEnvelope, PdaSeed, Publication},
+        FeeFallback, RootCall,
+    };
+
+    let with_private = attest_run_blocks().into_iter().find(|b| private_transactions(b) > 0).expect("the attestation");
+    let block: Block = borsh::from_slice(&with_private).unwrap();
+    let (at, tx) = block
+        .body
+        .transactions
+        .iter()
+        .enumerate()
+        .find_map(|(i, t)| match t {
+            LeeTransaction::PrivacyPreserving(p) => Some((i, p.clone())),
+            LeeTransaction::Public(_) => None,
+        })
+        .unwrap();
+    let file = concat!(env!("CARGO_MANIFEST_DIR"), "/../../e2e/runs/ci-sequencer-attest-v040/records/private/attest/");
+    let sent = std::fs::read(format!("{file}transaction.borsh")).expect("the attestation as the run sent it");
+    let as_lee = borsh::to_vec(&LeeTransaction::PrivacyPreserving(tx.clone())).unwrap();
     println!(
-        "{calls} changed inputs: {both} read the same by both, {refused} refused by both, {unmatched} with receipts \
-         not numbering the user transactions (decoded by LEZ, refused by the parser, documented)"
+        "the real private transaction: the run's attestation as sent (records/private/attest/transaction.borsh): {}; \
+         its in-proof fee has a fallback: {:?}; {} boundary steps, public root: {}",
+        sent == as_lee || sent == borsh::to_vec(&tx).unwrap(),
+        tx.message.execution.proven_fee.as_ref().map(|f| f.fallback.is_some()),
+        tx.message.execution.boundary.len(),
+        tx.message.execution.public_root.is_some()
     );
-    assert!(
-        failures.is_empty(),
-        "{} of {calls} differ:\n{}",
-        failures.len(),
-        failures[..failures.len().min(20)].join("\n")
-    );
-    assert!(both > 0 && refused > 0, "the changes reach both outcomes");
+    let delivery_to = tx
+        .message
+        .execution
+        .boundary
+        .iter()
+        .find_map(|step| match step {
+            BoundaryStep::PrivateToPublic(d) => Some(d.envelope.to),
+            _ => None,
+        })
+        .expect("the fee's delivery");
+    let other = Actor::new(delivery_to.program_account_id, delivery_to.account_id);
+    let shape = |f: &dyn Fn(&mut PrivacyPreservingTransaction)| {
+        let mut t = tx.clone();
+        f(&mut t);
+        t
+    };
+    let shapes: Vec<(&str, PrivacyPreservingTransaction)> = vec![
+        (
+            "a clear publication",
+            shape(&|t| {
+                t.message.execution.async_messages.push(Publication::Clear(MessageEnvelope {
+                    from: other,
+                    to: delivery_to,
+                    message: vec![1, 2, 3],
+                }))
+            }),
+        ),
+        (
+            "a declared public payer",
+            shape(&|t| {
+                t.message.execution.proven_fee = None;
+                t.message.fee = Some(FeeDeclaration::new(delivery_to.account_id, 500_000, 7, 1_000_000_000_000));
+            }),
+        ),
+        (
+            "promotions and private signers",
+            shape(&|t| {
+                t.message.public_context.promotions.extend([1, 4]);
+                t.message.public_context.private_signers.insert(other);
+            }),
+        ),
+        (
+            "an actor without authority, an authorized account",
+            shape(&|t| {
+                t.message.public_context.actors.insert(other, Authority::None);
+                t.message.public_context.authorized_accounts.insert(other.account_id);
+            }),
+        ),
+        (
+            "a grant and a PDA seed on a delivery",
+            shape(&|t| {
+                for step in &mut t.message.execution.boundary {
+                    if let BoundaryStep::PrivateToPublic(d) = step {
+                        d.grants.insert(other);
+                        d.pda_seeds.insert(PdaSeed::new([9; 32]));
+                    }
+                }
+            }),
+        ),
+        (
+            "a public root",
+            shape(&|t| t.message.execution.public_root = Some(RootCall { to: other, message: vec![5, 6] })),
+        ),
+        (
+            "admission evidence",
+            shape(&|t| {
+                t.message
+                    .admission_evidence
+                    .push(PublicAccountEvidence::Pda { program: other.program_account_id, seed: PdaSeed::new([3; 32]) })
+            }),
+        ),
+        (
+            "a refund address and a tip",
+            shape(&|t| {
+                let fee = t.message.execution.proven_fee.as_mut().expect("an in-proof fee");
+                fee.refund_to = Some(other.account_id);
+                fee.tip = 11;
+            }),
+        ),
+        (
+            "a fee fallback",
+            shape(&|t| {
+                // FeeFallback's fields are private to LEZ: made by LEZ's own decoder from its layout (nullifier, root,
+                // commitment, ciphertext, then the boundary it replays: the fee's delivery alone).
+                let delivery = t
+                    .message
+                    .execution
+                    .boundary
+                    .iter()
+                    .find(|step| matches!(step, BoundaryStep::PrivateToPublic(_)))
+                    .cloned()
+                    .expect("the fee's delivery");
+                let mut raw: Vec<u8> = [[1u8; 32], [2; 32], [3; 32]].concat();
+                raw.extend(borsh::to_vec(&vec![7u8; 40]).unwrap());
+                raw.extend(borsh::to_vec(&vec![delivery, BoundaryStep::EndPublicSubtree]).unwrap());
+                let fallback: FeeFallback = borsh::from_slice(&raw).expect("a fee fallback, by LEZ's decoder");
+                t.message.execution.proven_fee.as_mut().expect("an in-proof fee").fallback = Some(fallback);
+            }),
+        ),
+    ];
+    let mut tally = Tally::default();
+    for (k, (name, t)) in shapes.into_iter().enumerate() {
+        assert_ne!(borsh::to_vec(&t).unwrap(), borsh::to_vec(&tx).unwrap(), "{name}: a change");
+        let mut b = block.clone();
+        b.body.transactions[at] = LeeTransaction::PrivacyPreserving(t);
+        let bytes = borsh::to_vec(&b).unwrap();
+        assert_eq!(differential(&bytes), Ok(Outcome::BothAccept), "{name}");
+        tally.sweep(k, name, &bytes);
+    }
+    tally.report("the synthetic shapes");
 }
 
 /// The one documented difference: LEZ decodes a block whose receipts do not number its user transactions, the parser

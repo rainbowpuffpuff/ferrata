@@ -1797,6 +1797,8 @@ dependencies = [
  "checkpoint-core",
  "common",
  "hex",
+ "lee",
+ "lee_core",
 ]
 
 [[package]]
