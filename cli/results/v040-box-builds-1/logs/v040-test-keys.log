@@ -1,0 +1,12 @@
+exit 0; errors: 0
+    --> src/attest.rs:2045:11
+    --> src/attest.rs:2085:8
+     Running unittests src/lib.rs (<box>/target-cli-v040/debug/deps/ferrata_cli-a460bda96f475495)
+test result: ok. 80 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.04s
+     Running tests/keys.rs (<box>/target-cli-v040/debug/deps/keys-ef5698e510d36eb0)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+     Running tests/lez_version.rs (<box>/target-cli-v040/debug/deps/lez_version-d2ac54d8758020ed)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+

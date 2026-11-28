@@ -95,6 +95,11 @@ machine that saves only some directories between runs, point `WALLET_WORK` at on
   `testMint`: offer the test token's open mint).
 - `test/public_read.py`: read-only against the public network (no faucet, no transaction). Record
   `test/results/public-read-2026-11-23/record.json`: 7 of 7.
+- `test/v040_page.py`: the page on LEZ v0.4.0 in headless Chromium: against the loopback stand-in `test/v040_stub.py`
+  (`--out DIR`), or against a live LEZ v0.4.0 sequencer (`--sequencer URL`: a recording proxy passes the page's RPC to
+  it; the payer is first paid from LEZ's published local test account, and the sequencer itself is asked for the send's
+  receipt, block and the recipient's balance). The live run: `cli/v040/live-web.sh`, record
+  `../results/v040-live-1/` (17 of 17).
 
 The run records of 23 November (`live-*`, `live-claim-2026-11-23`) and `../android/published/apk.json` name commits and bundle ids of the wallet's
 development history, which is not public; the merged state is `e8e2c007`, whose served files equal those reviewed at the

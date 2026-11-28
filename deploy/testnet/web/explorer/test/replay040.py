@@ -2,12 +2,19 @@
 """Serve the explorer over a replay of LEZ v0.4.0's own recorded standalone sequencer.
 
     python3 deploy/testnet/web/explorer/test/replay040.py [--port 18751] [--run RUN]
+    python3 deploy/testnet/web/explorer/test/replay040.py --upstream http://127.0.0.1:PORT [--port N] [--run RUN]
 
 RUN is cli/results/v040-standalone-1 by default. Its block-N.json files are the base64 Borsh answers getBlock returned
 in that run, and are served unchanged. Transactions and receipts are indexed from those same bytes, not from the page
 or from a second fixture. Only loopback is bound and only reads are served. Every HTTP request and RPC method is logged
 to stdout; this program writes nothing. The standard library is sufficient.
+
+With --upstream (a live LEZ v0.4.0 sequencer on loopback, e.g. cli/v040/seq040.sh's), /rpc is passed to that sequencer
+unchanged instead of the replay (each method still logged); the explorer's files and config are served as before.
 """
+import urllib.error
+import urllib.parse
+import urllib.request
 import argparse
 import base64
 import hashlib
@@ -16,6 +23,16 @@ import json
 import mimetypes
 import sys
 from pathlib import Path
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """The live mode passes requests to one loopback sequencer: a redirect is answered as it came, never followed."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise urllib.error.HTTPError(req.full_url, code, f"redirect to {newurl} not followed", headers, fp)
+
+
+LOOPBACK_ONLY = urllib.request.build_opener(NoRedirect)
 
 HERE = Path(__file__).resolve().parent
 BUNDLE = HERE.parent
@@ -315,6 +332,29 @@ def handle(world, method, params):
 
 class Handler(http.server.BaseHTTPRequestHandler):
     world = None
+    upstream = None  # a live sequencer's URL: /rpc goes there instead of the replay
+
+    def forward(self, body):
+        """The live mode: the request to the sequencer as it came, its answer back as it came."""
+        try:
+            request = json.loads(body or b"null")
+        except ValueError:
+            request = None
+        for req in request if isinstance(request, list) else [request]:
+            if isinstance(req, dict):
+                print(f"RPC {req.get('method')} {json.dumps(req.get('params') or [], separators=(',', ':'))} (live)", flush=True)
+                if req.get("method") in ("sendTransaction", "submitSystemApproval"):  # reads only, as the replay
+                    return self.send(200, json.dumps({"jsonrpc": "2.0", "id": req.get("id"), "error": {
+                        "code": -32601, "message": "this explorer test server forwards reads only"}}))
+        forward = urllib.request.Request(self.upstream, data=body, method="POST", headers={"Content-Type": "application/json"})
+        try:
+            with LOOPBACK_ONLY.open(forward, timeout=30) as response:
+                return self.send(response.status, response.read())
+        except urllib.error.HTTPError as error:
+            return self.send(error.code, error.read())
+        except OSError as error:
+            return self.send(502, json.dumps({"jsonrpc": "2.0", "id": None,
+                                              "error": {"code": -32000, "message": f"upstream: {error}"}}))
 
     def log_message(self, fmt, *args):
         sys.stdout.write("%s %s\n" % (self.command, fmt % args))
@@ -338,6 +378,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_POST(self):
+        if self.upstream and self.path == "/rpc":
+            return self.forward(self.rfile.read(int(self.headers.get("Content-Length") or 0)))
         try:
             request = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"null")
         except ValueError:
@@ -394,11 +436,18 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, default=18751, help="127.0.0.1 port; 0 chooses a free one")
     parser.add_argument("--run", default=str(DEFAULT_RUN))
+    parser.add_argument("--upstream", help="a live LEZ v0.4.0 sequencer on loopback: /rpc is passed to it")
     args = parser.parse_args()
+    if args.upstream:
+        u = urllib.parse.urlparse(args.upstream)
+        if u.scheme != "http" or u.hostname not in ("127.0.0.1", "localhost"):
+            raise SystemExit(f"--upstream must be a loopback http:// URL, not {args.upstream}")
+        Handler.upstream = args.upstream.rstrip("/")
     Handler.world = load(args.run)
     server = http.server.ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     print(f"replay v0.4.0 RPC on http://127.0.0.1:{server.server_address[1]}/ "
-          f"(head {Handler.world['head']}, {len(Handler.world['blocks'])} recorded blocks)", flush=True)
+          + (f"(live: /rpc to {Handler.upstream})" if Handler.upstream else
+             f"(head {Handler.world['head']}, {len(Handler.world['blocks'])} recorded blocks)"), flush=True)
     try:
         server.serve_forever()
     finally:

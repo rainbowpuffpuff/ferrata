@@ -1,0 +1,90 @@
+{
+ "block": 4,
+ "lez": "v0.4.0",
+ "hash": "e561aa6edd42737501f910420b4edc589d4289614a07db3f1e9314117d173749",
+ "hash_recomputed": "e561aa6edd42737501f910420b4edc589d4289614a07db3f1e9314117d173749",
+ "hash_ok": true,
+ "prev": "be5d639d309f8de5339b33f674272fd74a67e5a9757a622deb2012a290c5a291",
+ "time_utc": "2026-11-28T10:37:35Z",
+ "bedrock_status": "Pending",
+ "bytes": 1343,
+ "transactions": [
+  {
+   "hash": "0f0a4c15bf5ecb507e42070dea87a3792120ad9d77b4b7604bd8cfa30aa33e53",
+   "kind": "Public",
+   "size": 553,
+   "signers": [
+    "7VDm7YRPvimbZgCzuFqCGf6RwPsTV3XY5W9DzT71oain"
+   ],
+   "nonces": [
+    {
+     "account": "7VDm7YRPvimbZgCzuFqCGf6RwPsTV3XY5W9DzT71oain",
+     "nonce": 1
+    }
+   ],
+   "outcome": "applied",
+   "fee": {
+    "gas_exec": 0,
+    "gas_stor": 554,
+    "fee_base": 4432,
+    "tip": 0,
+    "refund": 0
+   },
+   "call": {
+    "program": "11111111111111111111111111111111",
+    "program_name": "native token",
+    "account": "7VDm7YRPvimbZgCzuFqCGf6RwPsTV3XY5W9DzT71oain",
+    "message_bytes": 49,
+    "instruction": "transfer",
+    "args": {
+     "to": "c2871cfce41a841463e12480dbad2d47ec653c5d98d766fb18296b1920501363",
+     "amount": 2345
+    }
+   }
+  },
+  {
+   "hash": "7f35b04eedc814578084c70a67d6559b8e5ce21ace82d7a0c805930c7996d135",
+   "kind": "Public",
+   "size": 454,
+   "signers": [],
+   "nonces": [],
+   "outcome": "system",
+   "call": {
+    "program": "A4mG7xw3u7HTf93mshirDTaxTNRe1XoxsNULwTdHEagv",
+    "program_name": "fee",
+    "account": "3zLMBxW8DGD76NmhqdMtrNo4GPop39D9AWZzSp23MvdK",
+    "message_bytes": 97,
+    "instruction": "distribute",
+    "args": {
+     "summary": {
+      "gas_used_exec": 0,
+      "gas_used_stor": 554,
+      "revenue_base": 4432,
+      "revenue_tip": 0
+     },
+     "payout": 188,
+     "producer": "becce10490034a181dc420a836e59d1ada20f5db12af6fb6c5752763c4e390bb"
+    }
+   }
+  },
+  {
+   "hash": "c907e1494db73ea0b78b970731cf680ca96c5d0ff1f2df9e12e457217112b713",
+   "kind": "Public",
+   "size": 179,
+   "signers": [],
+   "nonces": [],
+   "outcome": "system",
+   "call": {
+    "program": "7timEoFDdtDAjQdKWNB5GFAHBAtZy6j1hfu6UKvjoki2",
+    "program_name": "clock",
+    "account": "4BdcjoXkq786TMWcBGGHqcxeLYMZmn17rL4eM9ZyRWNT",
+    "message_bytes": 17,
+    "instruction": "tick",
+    "args": {
+     "timestamp": 1795862255284,
+     "block_id": 4
+    }
+   }
+  }
+ ]
+}

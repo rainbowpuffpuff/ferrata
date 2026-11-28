@@ -1,0 +1,25 @@
+[hook 10:55:23] == fork
+[hook 10:55:25] ok: fork: Sepolia block 12229547 (2026-11-28T10:41:24Z, 839 s old), hash 0x1a1028002875725d423663f43f6e777626c1765121ffcd734778e926a142b33a, from https://ethereum-sepolia-rpc.publicnode.com; anvil forks it, chain id 11155111
+[hook 10:55:25] == zone: programs and the stand-in instance
+[hook 10:56:25] ok: zone: programs and the stand-in instance: attestation program 0x95a93abfe4… and bridge program 0x7e39359d8d… deployed through LEZ's loader; stand-in instance 0x354976d2d0… (bootstrap slot 11673664); zone tip 21
+[hook 10:56:25] == vault deployed on the fork
+[hook 10:56:45] ok: vault deployed on the fork: vault 0x67aC447386F2ea14eF2Fbf55eF33Ce1d8F386516 (rule B), configId 0x9a8bf7bac78ecd66261a4eda84eef3f92545ae86190217c67bcc48eac6f592f7, genesisState 0x8e54c7d6a8de29730ff8874b4f6ab32653c3d6f85274cc44fa19057391a3efb8 (ci_zone's test committee); RISC Zero's Groth16 verifier 0x25Fa4286d401bdc4AC7657bc7a1ebdE1B737F4b1 (code hash 0x47dfdcd8969f76d298cd5c4bc1f2889a6bc042b8c0f1e428f526cce1316b9970) deployed by DeployVault, its code then replaced on the fork by MockRiscZeroVerifier's; checkpoint guest 0xdafa6ab9a26841681fd071b8e4cdfae514371f82902426dc9fb1e2c80d29cda0, release guest 0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd
+[hook 10:56:45] == deposit
+[hook 10:56:45] ok: deposit: 0.001 ETH to the user's public /0, Ethereum tx 0xd8522ce442c82fe55d2f6859ad2530e60cefc3093a953523b70f48eb3a8d8414; the vault's tree holds 1 leaf
+[hook 10:56:45] == operator import
+[hook 10:57:12] ok: operator import: the stand-in committee finalized the fork's block 12229556; bridge Init (pairing: configId in the vault's slot 2), bridge Register ETH (registry entry, schedules 0 and 1, leaf count), bridge ImportRoot n=1 (stage 1, block 12229556): 3 of 3 applied
+[hook 10:57:12] == fees
+[hook 10:57:16] ok: fees: native LEZ to the user's public /0 (0xc2871cfce41a841463e12480dbad2d47ec653c5d98d766fb18296b1920501363): 3000000000000
+[hook 10:57:16] == claim (plaintext)
+[hook 10:57:17] the claim's delay let pass on the fork's clock: 1501 blocks
+[hook 10:57:24] ok: claim (plaintext): LEZ tx 8fdd9f2e90d2d90a90147b983839e026bd8c8fd3a5bc3d24a445659f1ad40aab applied; the user's public /0 holds 1000000000000000 (0.001 ETH)
+[hook 10:57:24] == claim again refused
+[hook 10:57:25] ok: claim again refused: refused: error: refused: LEZ bridge program exit code 250 ALREADY_CLAIMED (checked before sending: the zone's history shows it claimed): the deposit's nullifier is spent; the holding unchanged
+[hook 10:57:25] == burn
+[hook 10:57:29] ok: burn: LEZ tx 35eb3000bdc9439ff9da7fc40b087804e540392602170f9748353796541d1eca applied: 0.001 ETH burnt to 0xCC8cDde0306dc05717199f84c712999826b35bD6; the holding is 0
+[hook 10:57:29] == checkpoint journal
+Error: borsh(LeeTransaction)
+
+Caused by:
+    Unexpected length of input
+[hook 10:57:29] STOP in "checkpoint journal": ci_zone checkpoint
