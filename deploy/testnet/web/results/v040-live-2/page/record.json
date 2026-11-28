@@ -1,0 +1,181 @@
+{
+ "passed": 17,
+ "total": 17,
+ "checks": [
+  {
+   "name": "live: the payer /0 is paid 10 LGO by LEZ's published local test account (receipt success)",
+   "ok": true,
+   "detail": "38fbe07a8bb8595e\u2026, 0 -> 10000000000",
+   "t": 13.5
+  },
+  {
+   "name": "Settings reports LEZ v0.4.0",
+   "ok": true,
+   "detail": "v0.4.0",
+   "t": 14.8
+  },
+  {
+   "name": "receive admission key is 66 hex digits starting 00",
+   "ok": true,
+   "detail": "00650999fc2c1de298ee324d1c3a78d79df5ceb4d19da108c4410e49eff66b7bb1",
+   "t": 14.8
+  },
+  {
+   "name": "receive code equals Node's lez040.js account /0 derivation",
+   "ok": true,
+   "detail": "lez:GhCk4ngDP25PyuQUwEVTv3SuR2RniR77ZtWT6BD6SYz9?pk=00650999fc2c1de298ee324d1c3a78d79df5ceb4d19da108c4410e49eff66b7bb1",
+   "t": 14.8
+  },
+  {
+   "name": "recorded wire decodes as the named v0.4.0 public native transfer",
+   "ok": true,
+   "detail": "24974fcff2bb2863a62dd06289205b013c1c16faaae8b05826f4a4861cd31745",
+   "t": 29.3
+  },
+  {
+   "name": "wire payer nonce is 0",
+   "ok": true,
+   "detail": "",
+   "t": 29.3
+  },
+  {
+   "name": "actors: the payer's and recipient's native-token actors, the payer alone signing, one witness",
+   "ok": true,
+   "detail": "",
+   "t": 29.3
+  },
+  {
+   "name": "nonce-0 witness carries the payer initial key and rotates its key",
+   "ok": true,
+   "detail": "",
+   "t": 29.3
+  },
+  {
+   "name": "witness signature verifies over messageWithKeys with the nonce-0 key",
+   "ok": true,
+   "detail": "",
+   "t": 29.3
+  },
+  {
+   "name": "recipient initial key state is the admission evidence",
+   "ok": true,
+   "detail": "",
+   "t": 29.3
+  },
+  {
+   "name": "wire amount is 2.5 times 10^config.token.decimals",
+   "ok": true,
+   "detail": "2500000000 atomic units",
+   "t": 29.3
+  },
+  {
+   "name": "page reports the transaction outcome as applied",
+   "ok": true,
+   "detail": "In block 7, applied; the nonce moved to 1. Balance: 7.499995032 LGO. Transaction 24974fcff2bb2863a62dd06289205b013c1c16faaae8b05826f4a4861cd31745.",
+   "t": 29.3
+  },
+  {
+   "name": "live: the sequencer's receipt for the page's transaction says success",
+   "ok": true,
+   "detail": "{\"gas_exec\": 0, \"gas_stor\": 621, \"fee_base\": 4968, \"tip\": 0, \"refund\": 800000}",
+   "t": 29.6
+  },
+  {
+   "name": "live: the sequencer's block holding it decodes, its hash recomputed, the transfer applied",
+   "ok": true,
+   "detail": "block 7",
+   "t": 29.6
+  },
+  {
+   "name": "live: the recipient /1 holds the 2.5 LGO the page sent",
+   "ok": true,
+   "detail": "2500000000",
+   "t": 29.6
+  },
+  {
+   "name": "lock and passphrase unlock preserve the receive code",
+   "ok": true,
+   "detail": "lez:GhCk4ngDP25PyuQUwEVTv3SuR2RniR77ZtWT6BD6SYz9?pk=00650999fc2c1de298ee324d1c3a78d79df5ceb4d19da108c4410e49eff66b7bb1",
+   "t": 29.8
+  },
+  {
+   "name": "no page script errors or non-origin requests",
+   "ok": true,
+   "detail": "",
+   "t": 29.8
+  }
+ ],
+ "phrase": "BIP-39 `legal winner` public test vector",
+ "amount": "2.5",
+ "mode": "live sequencer",
+ "base": "http://127.0.0.1:33439",
+ "rpc": "http://127.0.0.1:44099/rpc",
+ "wire_log": "deploy/testnet/web/results/v040-live-2/page/wires.jsonl",
+ "sequencer": "http://127.0.0.1:19490",
+ "funding": {
+  "hash": "38fbe07a8bb8595ee6a1a91fb06d8907f0d4193f3684d7e4bbdb37dd7c059643",
+  "nonce": "3",
+  "success": true,
+  "payee": "GhCk4ngDP25PyuQUwEVTv3SuR2RniR77ZtWT6BD6SYz9",
+  "before": "0",
+  "after": "10000000000"
+ },
+ "expected": {
+  "payer": "GhCk4ngDP25PyuQUwEVTv3SuR2RniR77ZtWT6BD6SYz9",
+  "payerKey": "00650999fc2c1de298ee324d1c3a78d79df5ceb4d19da108c4410e49eff66b7bb1",
+  "recipient": "E2z8w2sKo1qjYkgxFAaBtLMVtjrGJ9Tt8AAB7mGu3y9S",
+  "recipientKey": "0053a30cb393ecd6f784907d8c7bfb05a98e256ed5a50ceb8f410fe553c95159b9",
+  "payerCode": "lez:GhCk4ngDP25PyuQUwEVTv3SuR2RniR77ZtWT6BD6SYz9?pk=00650999fc2c1de298ee324d1c3a78d79df5ceb4d19da108c4410e49eff66b7bb1",
+  "recipientCode": "lez:E2z8w2sKo1qjYkgxFAaBtLMVtjrGJ9Tt8AAB7mGu3y9S?pk=0053a30cb393ecd6f784907d8c7bfb05a98e256ed5a50ceb8f410fe553c95159b9",
+  "amount": "2500000000",
+  "decimals": 9
+ },
+ "browser_tmp": {
+  "path": "/proc/3934125/fd/5",
+  "physical": "deploy/testnet/web/results/v040-live-2/page"
+ },
+ "outcome": "In block 7, applied; the nonce moved to 1. Balance: 7.499995032 LGO. Transaction 24974fcff2bb2863a62dd06289205b013c1c16faaae8b05826f4a4861cd31745.",
+ "transaction_hash": "24974fcff2bb2863a62dd06289205b013c1c16faaae8b05826f4a4861cd31745",
+ "wire_verification": {
+  "public": true,
+  "hash": true,
+  "nonce": true,
+  "authorities": true,
+  "initial": true,
+  "signature": true,
+  "admission": true,
+  "amount": true,
+  "decodedHash": "24974fcff2bb2863a62dd06289205b013c1c16faaae8b05826f4a4861cd31745"
+ },
+ "sequencer_after": {
+  "receipt": {
+   "success": true,
+   "fee": {
+    "gas_exec": 0,
+    "gas_stor": 621,
+    "fee_base": 4968,
+    "tip": 0,
+    "refund": 800000
+   }
+  },
+  "block": 7,
+  "hashOk": true,
+  "inBlock": true,
+  "outcome": "applied",
+  "recipientBalance": "2500000000"
+ },
+ "rpc_methods": [
+  "getAccount",
+  "getAccountBalance",
+  "getAccountsNonces",
+  "getBlockRange",
+  "getChannelId",
+  "getFeeState",
+  "getLastBlockId",
+  "getProgramIds",
+  "getSequencerStatus",
+  "getTransaction",
+  "getTransactionReceipt",
+  "sendTransaction"
+ ]
+}

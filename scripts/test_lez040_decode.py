@@ -153,6 +153,16 @@ class Presentation(unittest.TestCase):
         _, r = self.reader("v0.4.0")
         self.assertEqual(r.builtins[lez.b58encode(lez040.SYSTEM_UPGRADER)], "system upgrader")
 
+    def test_v040s_program_table_has_no_removed_program(self):
+        # LEZ #1147 removed rc3's cross-zone programs, bridge lock and wrapped token: v0.4.0's table names only its own.
+        _, r040 = self.reader("v0.4.0")
+        self.assertEqual(sorted(r040.builtins.values()), sorted(["native token", "program loader", "system upgrader",
+                                                                 "clock", "fee", "bridge", "sequencer stake", "signature"]))
+        _, r3 = self.reader("v0.4.0-rc3")
+        for removed in ("bridge lock", "cross zone inbox", "cross zone outbox", "wrapped token", "ping sender"):
+            self.assertIn(removed, r3.builtins.values())
+            self.assertNotIn(removed, r040.builtins.values())
+
     def test_an_rc3_fallback_reads_v040_bytes_as_v040(self):
         mod, r = self.reader("v0.4.0-rc3")
         r.sure = False  # as after a failed probe

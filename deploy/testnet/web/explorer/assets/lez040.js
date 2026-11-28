@@ -6,10 +6,11 @@
 
 import { Reader, DecodeError } from "./borsh.js";
 import { sha256 } from "./sha256.js";
+import { Idl } from "./idl.js";
 import { hex, concat, utf8 } from "./util.js";
 import {
-  BEDROCK_STATUS, BLOCK_HASH_PREFIX, BUILTINS as RC3_BUILTINS, forPublicPda,
-  CLOCK_IDL, FEE_IDL, LEZ_BRIDGE_IDL, STAKE_IDL, signerAccounts as rc3SignerAccounts,
+  BEDROCK_STATUS, BLOCK_HASH_PREFIX, BUILTINS as RC3_BUILTINS, forPublicPda, builtinProgramId, NATIVE_TOKEN_PROGRAM_ID,
+  PROGRAM_LOADER_ID, LOADER_IDL, CLOCK_IDL, FEE_IDL, LEZ_BRIDGE_IDL, signerAccounts as rc3SignerAccounts,
 } from "./lez.js";
 
 export * from "./lez.js";
@@ -27,13 +28,94 @@ export function systemProgramId(name) {
   return forPublicPda(SYSTEM_UPGRADER_ID, seed);
 }
 
+const acctT = "account_id";
+const keyT = { array: ["u8", 32] };
+
+// lee/program_loader/src/lib.rs at v0.4.0: rc3's three messages and two more (LEZ #946). A superset of rc3's IDL: the
+// loader keeps its 0xfe account on both, rc3 never carries tags 3 and 4, and every rc3 message decodes as before.
+export const LOADER_IDL_040 = new Idl({
+  name: "program_loader",
+  instructions: [
+    ...LOADER_IDL.json.instructions,
+    { name: "create_header_of", discriminator: [3], args: [{ name: "first_segment", type: acctT }, { name: "image_id", type: "program_id" }, { name: "immutable", type: "bool" }] },
+    { name: "assert_mutable", discriminator: [4], args: [] },
+  ],
+  accounts: LOADER_IDL.json.accounts,
+  types: LOADER_IDL.json.types,
+});
+
+// lez/programs/sequencer_stake/core/src/lib.rs at v0.4.0 (`Message`, variant order = tag): unstake requests carry no
+// `requested_at` and `ChannelParams` has `finality_depth` after `max_block_size` in place of rc3's `exit_delay` (LEZ
+// #1026); committee approvals and the votes on channel parameters are new.
+const CHANNEL_PARAMS_040 = { kind: "struct", fields: [
+  { name: "minimum_sequencer_stake", type: "u128" }, { name: "posting_timeframe", type: "u32" },
+  { name: "posting_timeout", type: "u32" }, { name: "max_block_size", type: "u64" }, { name: "finality_depth", type: "u64" },
+] };
+export const STAKE_IDL_040 = new Idl({
+  name: "sequencer_stake",
+  instructions: [
+    { name: "stake", discriminator: [0], args: [{ name: "sequencer_key", type: keyT }, { name: "amount", type: "u128" }, { name: "has_record", type: "bool" }, { name: "funding", type: acctT }] },
+    { name: "unstake_request", discriminator: [1], args: [{ name: "sequencer_key", type: keyT }, { name: "amount", type: "u128" }, { name: "destination", type: acctT }] },
+    { name: "finalize_unstake", discriminator: [2], args: [{ name: "sequencer_key", type: keyT }] },
+    { name: "slash", discriminator: [3], args: [{ name: "sequencer_key", type: keyT }, { name: "inscription", type: keyT }, { name: "approvals", type: { vec: { defined: "SlashApproval" } } }] },
+    { name: "init_channel_params", discriminator: [4], args: [{ name: "params", type: { defined: "ChannelParams" } }, { name: "channel_id", type: keyT }] },
+    { name: "record_stake", discriminator: [5], args: [{ name: "sequencer_key", type: keyT }, { name: "ownership", type: acctT }, { name: "amount", type: "u128" }, { name: "has_record", type: "bool" }] },
+    { name: "track_unstake_request", discriminator: [6], args: [{ name: "sequencer_key", type: keyT }, { name: "ownership", type: acctT }, { name: "amount", type: "u128" }, { name: "destination", type: acctT }] },
+    { name: "verify_approvals", discriminator: [7], args: [{ name: "domain", type: keyT }, { name: "payload", type: { vec: "u8" } }, { name: "approvals", type: { vec: { defined: "CommitteeApproval" } } }] },
+    { name: "vote_channel_params", discriminator: [8], args: [{ name: "sequencer_key", type: keyT }, { name: "params", type: { defined: "ChannelParams" } }] },
+    { name: "record_channel_params_vote", discriminator: [9], args: [{ name: "sequencer_key", type: keyT }, { name: "ownership", type: acctT }, { name: "params", type: { defined: "ChannelParams" } }] },
+    { name: "withdraw_channel_params_vote", discriminator: [10], args: [{ name: "sequencer_key", type: keyT }] },
+    { name: "drop_channel_params_vote", discriminator: [11], args: [{ name: "sequencer_key", type: keyT }, { name: "ownership", type: acctT }] },
+  ],
+  types: [
+    { name: "SlashApproval", type: { kind: "struct", fields: [{ name: "signer", type: keyT }, { name: "signature", type: { vec: "u8" } }] } },
+    { name: "CommitteeApproval", type: { kind: "struct", fields: [{ name: "signer", type: keyT }, { name: "valid_until", type: "u64" }, { name: "signature", type: { vec: "u8" } }] } },
+    { name: "ChannelParams", type: CHANNEL_PARAMS_040 },
+  ],
+});
+
 // v0.4.0's system programs (lee/state_machine/core/src/program/mod.rs, lez/programs/*/core, signing_key.rs);
-// cross-zone messaging and its programs were removed (LEZ #1147).
+// cross-zone messaging and its programs were removed (LEZ #1147). The map serves both generations' pages (rc3's ids
+// keep rc3's entries); the loader's shared 0xfe entry takes the superset IDL.
 export const BUILTINS = new Map(RC3_BUILTINS);
+BUILTINS.set(hex(PROGRAM_LOADER_ID), { id: PROGRAM_LOADER_ID, name: "program loader", idl: LOADER_IDL_040 });
 for (const [name, idl] of [["system_upgrader", null], ["clock", CLOCK_IDL], ["fee", FEE_IDL], ["bridge", LEZ_BRIDGE_IDL],
-  ["sequencer_stake", STAKE_IDL], ["signature", null]]) {
+  ["sequencer_stake", STAKE_IDL_040], ["signature", null]]) {
   const id = systemProgramId(name);
   BUILTINS.set(hex(id), { id, name: name.replaceAll("_", " "), idl });
+}
+
+/** Whether a page asks the network for cross-zone dead letters: LEZ v0.4.0 removed them and their RPC (LEZ #1147). */
+export function wantsDeadLetters(version) {
+  return version !== "v0.4.0";
+}
+
+/** The programs built into a zone of `version`, as the registry page lists them: [name, account id, what it does]. */
+export function builtinPrograms(version) {
+  if (version === "v0.4.0") {
+    return [
+      ["native token", NATIVE_TOKEN_PROGRAM_ID, "balances and transfers of the zone's native token"],
+      ["program loader", PROGRAM_LOADER_ID, "deploys programs: segments of RISC Zero bytecode and a header naming the image"],
+      ["system upgrader", systemProgramId("system_upgrader"), "the system programs' own account: the committee schedules, cancels and installs their upgrades by signed approvals (LEZ #946)"],
+      ["clock", systemProgramId("clock"), "the block id and time, ticked by the sequencer as each block's last transaction"],
+      ["fee", systemProgramId("fee"), "the fee market: base fees, the block's distribution to the producer"],
+      ["bridge", systemProgramId("bridge"), "LEZ's native bridge from Logos Blockchain deposits (genesis allocations come this way)"],
+      ["sequencer stake", systemProgramId("sequencer_stake"), "the sequencers' stake, committee approvals and votes on the channel's parameters; a stake is released once its key's removal is final on the Logos Blockchain (LEZ #1026)"],
+      ["signature", systemProgramId("signature"), "public accounts' per-nonce Schnorr keys (LEZ #1135)"],
+    ];
+  }
+  return [
+    ["native token", NATIVE_TOKEN_PROGRAM_ID, "balances and transfers of the zone's native token"],
+    ["program loader", PROGRAM_LOADER_ID, "deploys programs: segments of RISC Zero bytecode and a header naming the image"],
+    ["clock", builtinProgramId("clock"), "the block id and time, ticked by the sequencer as each block's last transaction"],
+    ["fee", builtinProgramId("fee"), "the fee market: base fees, the block's distribution to the producer"],
+    ["bridge", builtinProgramId("bridge"), "LEZ's native bridge from Logos Blockchain deposits (withdrawals disabled in this version)"],
+    ["bridge lock", builtinProgramId("bridge_lock"), "locks for LEZ's native bridge"],
+    ["sequencer stake", builtinProgramId("sequencer_stake"), "the sequencers' stake"],
+    ["cross-zone inbox", builtinProgramId("cross_zone_inbox"), "messages arriving from other zones"],
+    ["cross-zone outbox", builtinProgramId("cross_zone_outbox"), "messages leaving for other zones"],
+    ["wrapped token", builtinProgramId("wrapped_token"), "LEZ's wrapped-token program"],
+  ];
 }
 
 const actor = (r) => ({ account_id: r.bytes(32), program_account_id: r.bytes(32) });
