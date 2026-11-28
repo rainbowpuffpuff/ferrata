@@ -7,18 +7,30 @@ assertions on); refusals inside the program's code block, never 0; a written sta
 bytes; a sync message to the program's own actors decodes canonically; every grant a sync message attaches is one the
 delivery holds (LEZ v0.4.0 refuses the call otherwise).
 
-This run ([`steps.txt`](steps.txt)), of the tree at 7042111a, on a build box (2 CPUs visible):
+This run ([`steps.txt`](steps.txt)) on a build box, by the steps of `../run.sh` (added after the run; the box job ran
+them from a scratch copy). Its tree: the job started right after 7042111a was committed (19:12:50Z; `select` at
+19:12:55Z); no commit was recorded by the job.
 
 - [`select.log`](select.log): `lez/scripts/lez-select.sh v0.4.0` (the wire crates point at LEZ v0.4.0); restored to
   v0.4.0-rc1 at the end ([`restore.log`](restore.log)).
-- [`build.log`](build.log): `RUSTFLAGS=-Coverflow-checks=on cargo fuzz build --fuzz-dir . -a -s none bridge_handle`
-  (cargo-fuzz 0.13.2, Rust 1.98.1); `../Cargo.lock` is the lockfile it resolved.
+- [`build.log`](build.log): `run.sh`'s `cargo fuzz build` (overflow checks, debug assertions; cargo-fuzz 0.13.2,
+  [`cargo-fuzz.log`](cargo-fuzz.log); the crate's `rust-toolchain.toml` pins Rust 1.98.1); `../Cargo.lock` is the
+  lockfile it resolved.
 - [`regressions.log`](regressions.log): `fuzz/programs/regressions/bridge_handle/`'s four inputs replayed through this
   target: none fails.
-- [`fuzz.log`](fuzz.log): 900 s of libFuzzer's fork mode (2 workers), seeded with `fuzz/programs`' 903-file
-  `corpus/bridge_handle` and the four regressions (the same input layout; flags bits 4 and 5 and mode bit 4 are new):
+- [`fuzz.log`](fuzz.log): 900 s of libFuzzer's fork mode (2 workers: the box's CPU count, `steps.txt`), seeded with
+  `fuzz/programs`' 903-file `corpus/bridge_handle` and the four regressions. The layout is fuzz/programs' with mode
+  bit 4 and flags bits 4 and 5 given new meanings: 355 of the 903 seeds set one of them and no longer replay their rc
+  scenario (110 get another receiver; in 269 a step's grants or sender change); the four regressions set none:
   104,210,815 executions, coverage from 2,132 to 3,358 edges (6,754 features), 534 new corpus files (kept on the box,
   not committed); 0 crashes, 0 OOMs, 0 timeouts ([`artifacts.log`](artifacts.log) is empty).
 
-Not measured: whether the run reached the cosigners' chain with lent grants (the only place the program attaches
-grants); a coverage report would say. Minutes on 2 CPUs, not days.
+Limits (a review of this crate, a fresh Claude subagent): the cosigners' chain is reachable only at its first hop. A
+sender is never a signer's own actor and the receiver is fixed for the six steps, so the middle hops
+(`from == own_actor(signers[at - 1])`) and the configuration's end (`from == own_actor(last)`) are not reached, nor
+`lend_cosigners` with `at >= 1`, the cosigned Sunset approval or Freeze (the paths LEZ #1144 changed). And the
+attached-grants property holds by construction in this program (its only attachment, `lend_cosigners`, filters on
+the delivery's grants), so the run adds no evidence for it; what LEZ needs at the next hop (the grant its
+`is_authorized()` checks arrives) is not checked. Fix: a sender field that can name a signer's own actor and a choice
+of the signer the receiver is, or a harness over several actors that routes sync messages as LEZ attaches grants.
+Minutes on 2 CPUs, not days.
