@@ -25,12 +25,36 @@ import gzip
 import io
 import lzma
 import os
+import posixpath
 import re
 import subprocess
 import sys
 import tarfile
 import tempfile
 import zipfile
+
+class ProcAlias:
+    """A process's path written through other components (/proc/self/../../proc/<pid>, /proc/self/root/proc/<pid>):
+    each /proc/... token, lexically normalized (`.`, `..`, repeated slashes; a process's root link read as /), that
+    names /proc/<number>. Matches as a compiled pattern does (search, finditer), on the original bytes."""
+    token = re.compile(rb"(?<![\w.-])/proc/[^\s\"'`<>,;)\]}]*")
+    root = re.compile(r"^/proc/(?:self|thread-self|\d+)/root(?=/|$)")
+    pid = re.compile(r"^/proc/\d+(?:/|$)")
+
+    def finditer(self, data):
+        for m in self.token.finditer(data):
+            p = posixpath.normpath(m.group(0).decode("utf-8", "replace"))
+            for _ in range(16):
+                q = posixpath.normpath(self.root.sub("", p) or "/")
+                if q == p:
+                    break
+                p = q
+            if self.pid.match(p):
+                yield m
+
+    def search(self, data):
+        return next(self.finditer(data), None)
+
 
 GENERIC = [  # (what, pattern, text only)
     # /home/<name> with or without a slash after it (HOME=/home/<name> is a path too); not inside a longer path segment.
@@ -40,6 +64,8 @@ GENERIC = [  # (what, pattern, text only)
     # /proc/./<pid> or /proc/self/../<pid> (any component then ..); /proc/cpuinfo, /proc/self/ and /proc/12ab name no
     # process.
     ("a process's path", re.compile(rb"(?<![\w.-])/proc/+(?:(?:\.|[^/\s\"'`]+/+\.\.)/+)*\d+(?![\w-]|\.\w)"), False),
+    # ... and through any other components that lead back to one (review round 6).
+    ("a process's path", ProcAlias(), False),
 ]
 
 

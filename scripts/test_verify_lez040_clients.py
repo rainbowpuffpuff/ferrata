@@ -281,7 +281,7 @@ class Lez040ClientsVerifyTamperTests(unittest.TestCase):
                            stderr=subprocess.DEVNULL)
             return path.read_bytes() if path.exists() else None
 
-    PLACEHOLDER = "a line the seed scrub could not read as JSON, not recorded"
+    PLACEHOLDER = "a line the seed scrub did not keep, not recorded"
 
     def test_52_the_recorders_scrub_leaves_no_seed_in_any_form(self):
         # Every bridge_seed value at any depth of a JSON line, however deep and however the key is spelt (escaped),
@@ -298,19 +298,38 @@ class Lez040ClientsVerifyTamperTests(unittest.TestCase):
                  'not json: "bridge_seed" : "0x' + secret + '", more', 'not json: "bridge_seed" : [[171,205],[239,171]], more',
                  'not json: "bridge_seed" : ["abc]TOPSECRET"], more', 'not json: "bridge_seed" : "abc\\"TOPSECRET", more',
                  'not json: "bridge\\u005fseed" : "abc\\"TOPSECRET", more',
-                 '{"kept": "a line without a seed"}']
+                 # A seed inside a string (a serialized reply in an error, at two levels of escaping), a top-level string,
+                 # an array, another spelling: the line is not kept (review round 6).
+                 json.dumps({"error": "request failed: " + json.dumps({"bridge_seed": "0x" + secret})}),
+                 json.dumps({"e": json.dumps({"x": json.dumps({"bridge\\u005fseed": secret})})}),
+                 json.dumps("bridge_seed=0x" + secret), json.dumps(["bridge_seed", "0x" + secret]),
+                 json.dumps({"e": "BridgeSeed: " + secret}),
+                 '{"kept": "a line without a seed"}', '{"reply": {"bridge_seed": "(not recorded)", "ok": true}}']
         out = self._scrub(("\n".join(lines) + "\n").encode()).decode()
         for leak in (secret, "171", "TOPSECRET"):
             self.assertNotIn(leak, out)
-        self.assertEqual(out.count('"bridge_seed":"(not recorded)"'), 7, out[:400])
-        self.assertEqual(out.count(self.PLACEHOLDER), 5)
+        self.assertEqual(out.count('"bridge_seed":"(not recorded)"'), 8, out[:400])
+        self.assertEqual(out.count(self.PLACEHOLDER), 10)
         self.assertIn('{"kept":"a line without a seed"}', out)
+        self.assertIn('{"reply":{"bridge_seed":"(not recorded)","ok":true}}', out)
 
     def test_53_the_recorders_scrub_on_a_line_that_is_not_utf8(self):
         secret = "cd" * 32
         data = ('{"r":{"bridge_seed":"0x' + secret + '"}}\n').encode() + b'\xff\xfe {"bridge_seed" : [205, 239]}\n'
         out = self._scrub(data)
         self.assertEqual(out, ('{"r":{"bridge_seed":"(not recorded)"}}\n{"note":"' + self.PLACEHOLDER + '"}\n').encode())
+
+    def test_55_the_recorders_scrub_drops_a_seed_repeated_elsewhere(self):
+        # A seed redacted from a bridge_seed field and repeated under another key, in another case, with 0X, or as its
+        # bytes (inside a longer list too): the line is not kept; other lines are.
+        secret = "ab" * 31 + "cd"
+        lines = [{"r": {"bridge_seed": "0x" + secret}}, {"x": secret.upper()}, {"y": "the seed 0X" + secret},
+                 {"z": list(bytes.fromhex(secret))}, {"q": [1, 2] + list(bytes.fromhex(secret)) + [3]},
+                 {"kept": [171, 171, 3], "tx": "ff" * 32}]
+        out = self._scrub("".join(json.dumps(x) + "\n" for x in lines).encode()).decode()
+        self.assertNotIn(secret, out.lower())
+        self.assertEqual(out.count(self.PLACEHOLDER), 4, out)
+        self.assertIn('{"kept":[171,171,3],"tx":"' + "ff" * 32 + '"}', out)
 
     def test_54_the_recorders_scrub_removes_the_log_when_python_fails(self):
         # Without a working python3 nothing can say which lines are safe: the log is removed.

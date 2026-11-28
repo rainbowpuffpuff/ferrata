@@ -1473,10 +1473,35 @@ pub(crate) mod tests {
         assert!(nonces.windows(2).all(|w| w[0].0 < w[1].0), "nonces repeated or out of order");
         let authorized: Vec<[u8; 32]> = authorized;
         assert_eq!(authorized, nonces.iter().map(|n| n.0).collect::<Vec<_>>(), "authorized accounts = the nonce keys");
+        // transaction_message.rs `check_signers` (UnsignedAuthority) and fees.rs `is_fee_authorized`: a Signer actor's
+        // account and the fee's payer are in the nonce map (review round 6).
+        assert!(actors.iter().all(|a| a.2 == 0 || authorized.contains(&a.0)), "a Signer actor that does not sign");
+        let fee: Option<([u8; 32], u64, u64, u128)> = fee;
+        assert!(fee.is_none_or(|f| authorized.contains(&f.0)), "a fee payer that does not sign");
         Message040View { actors, authorized, to, data, nonces, fee, evidence }
     }
 
     /// The tests' v0.4.0 decoder refuses what LEZ refuses (review round 4): a third evidence variant, a repeated actor.
+    #[cfg(feature = "lez-040")]
+    #[test]
+    #[should_panic(expected = "a Signer actor that does not sign")]
+    fn decode040_refuses_a_signer_outside_the_nonces() {
+        let mut bytes = a_message040(1, false);
+        bytes[4 + 65 + 64] = 1; // the second actor (account [2; 32], no nonce) made a Signer
+        decode_message040(&bytes);
+    }
+
+    #[cfg(feature = "lez-040")]
+    #[test]
+    #[should_panic(expected = "a fee payer that does not sign")]
+    fn decode040_refuses_a_payer_outside_the_nonces() {
+        use crate::lezkey040::{encode_message, Authority, Message040};
+        let a = lezkey::Actor { account: [1; 32], program: [9; 32] };
+        let m = Message040 { actors: vec![(a, Authority::Signer)], to: a, data: vec![], nonces: vec![([1; 32], 0)],
+                             fee: Some(Fee { payer: [3; 32], gas_limit: 5, tip: 0, max_fee: 9 }), evidence: vec![] };
+        decode_message040(&encode_message(&m).unwrap());
+    }
+
     #[cfg(feature = "lez-040")]
     #[test]
     #[should_panic(expected = "authority 2")]
