@@ -228,6 +228,25 @@ class Refund(unittest.TestCase):
         claims[3] = receipt_record(3, 8 * (571_014 + 226_358), 0, 0, gas_exec=571_014)
         self.assertTrue(A.fee_follows_gas([claims]))
 
+    def test_a_line_only_fractional_prices_draw_is_not_a_price(self):
+        # A reviewer's case: execution gas 550,000 + i and base fee 6,305,760 + i lie on a line, but only with a
+        # storage price of 5,755,760 / 226,358 per unit: no base fee LEZ charges.
+        claims = [receipt_record(i, 6_305_760 + i, 0, self.RESERVE - 6_305_760 - i, gas_exec=550_000 + i)
+                  for i in range(4)]
+        self.assertTrue(A.refund_follows_fee([claims]))
+        self.assertFalse(A.fee_follows_gas([claims]))
+        # The same with the storage gas moving instead, and a base fee that follows a permutation of the users while
+        # the gas follows the position.
+        claims = [receipt_record(i, 6_305_760 + i, 0, 0, gas_stor=226_358 + i) for i in range(4)]
+        self.assertFalse(A.fee_follows_gas([claims]))
+        users = (2, 0, 3, 1)
+        claims = [receipt_record(i, 8 * (550_000 + i + 226_358) + users[i], 0, 0, gas_exec=550_000 + i) for i in range(4)]
+        self.assertFalse(A.fee_follows_gas([claims]))
+
+    def test_one_gas_needs_a_whole_price_per_unit(self):
+        self.assertTrue(A.fee_follows_gas([[receipt_record(0, 8 * (561_862 + 226_358), 0, 0)]]))
+        self.assertFalse(A.fee_follows_gas([[receipt_record(0, 8 * (561_862 + 226_358) + 1, 0, 0)]]))
+
     def test_gases_that_are_multiples_of_one_another_need_one_price_per_unit(self):
         claims = [receipt_record(0, 1_200, 0, 0, gas_exec=100, gas_stor=50),
                   receipt_record(1, 2_400, 0, 0, gas_exec=200, gas_stor=100)]

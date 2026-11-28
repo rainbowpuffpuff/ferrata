@@ -118,7 +118,8 @@ value that is public and fresh anyway: no link. The collector now records each a
 and the gate compares what a cut entry says besides its account (its role, program and authority). Behind it, two more v0.4.0 changes needed the analysis to
 follow: the receipt's claim is always pruned to its digest (LEZ accepts no other encoding), which `adversary.py` now
 ties to the transaction's own message from the public bytes; and the block publishes each transaction's receipt
-(LEZ #1107), whose refund (the reserve less the fee charged) moves with the base fee. With those, every verdict is
+(LEZ #1107), whose refund (the reserve less the fee charged) moves with the base fee, itself the gas priced at one
+pair of base fees (8 × (execution + storage gas) in every record). With those, every verdict is
 the release candidates': the gate passes on every private default (a private claim is 3,345 bytes in dev mode, a burn
 2,828: the pruned fake receipt is 34 bytes), the adversary is at chance on both legs (5.0%, 0 of 20 identified) and
 at 100% on the three controls, 0 of 680 hidden values are found, recovery is complete. CI's job ran as `ci.yml` has it
