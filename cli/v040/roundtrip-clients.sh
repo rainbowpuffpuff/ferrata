@@ -24,7 +24,8 @@ CHAIN_PID=""; MODULE_PID=""
 # Fail closed: each line is read as JSON (any spelling of the key, escaped or not, is decoded) and every bridge_seed value
 # at any depth becomes the placeholder (an iterative walk: no depth makes it fail); a line that cannot be read, scrubbed
 # and written as JSON is replaced whole, whatever it holds, and so is one that still names a bridge seed anywhere once its
-# bridge_seed fields are redacted (a string holding a serialized reply, at any level of escaping, in any letter case);
+# bridge_seed fields are redacted (a string holding a serialized reply, at any level of escaping, in any letter case),
+# or that repeats a seed value redacted anywhere in the log (as hex, any case, with or without 0x, or its byte list);
 # if Python fails, the log is removed.
 # scripts/test_verify_lez040_clients.py runs this function on every form (reviews rounds 2 to 5).
 SEED_LINE='{"note":"a line the seed scrub did not keep, not recorded"}'
@@ -43,6 +44,23 @@ def names_a_seed(text):
             break
         t = u
     return re.search(r"bridge[\W_]*seed", t.replace("\\", ""), re.I) is not None
+seeds = set()
+def remember(value):
+    # A redacted seed, as the hex a line may repeat elsewhere (the bytes of a list, or the digits of a hex string).
+    if isinstance(value, list) and value and all(isinstance(b, int) and 0 <= b < 256 for b in value):
+        seeds.add(bytes(value).hex())
+    elif isinstance(value, str):
+        h = value.lower().removeprefix("0x")
+        if len(h) >= 16 and re.fullmatch(r"[0-9a-f]+", h):
+            seeds.add(h)
+def repeats_a_seed(text):
+    # As hex (digits only, any case), or as a list of byte values.
+    forms = [re.sub(r"[^0-9a-f]", "", text.lower())]
+    for m in re.finditer(r"\[\s*(\d{1,3}(?:\s*,\s*\d{1,3})+)\s*\]", text):
+        values = [int(x) for x in re.split(r"\s*,\s*", m.group(1))]
+        if all(v < 256 for v in values):
+            forms.append(bytes(values).hex())
+    return any(h in f for h in seeds for f in forms)
 def scrub(root):
     stack = [root]
     while stack:
@@ -50,6 +68,7 @@ def scrub(root):
         if isinstance(v, dict):
             for k in v:
                 if k == "bridge_seed":
+                    remember(v[k])
                     v[k] = "(not recorded)"
                 elif isinstance(v[k], (dict, list)):
                     stack.append(v[k])
@@ -59,10 +78,11 @@ def scrub(root):
 out = []
 for line in open(path, encoding="utf-8", errors="surrogateescape").read().splitlines():
     try:
-        text = json.dumps(scrub(json.loads(line)), separators=(",", ":"), ensure_ascii=False)
-        out.append(placeholder if names_a_seed(text) else text)
+        out.append(json.dumps(scrub(json.loads(line)), separators=(",", ":"), ensure_ascii=False))
     except Exception:  # not JSON, or too deep to read or write as JSON: not kept
-        out.append(placeholder if line.strip() else line)
+        out.append(None if line.strip() else line)
+# A second pass, once every redacted seed is known: a line naming a seed, or repeating one, is not kept.
+out = [placeholder if l is None or (l and (names_a_seed(l) or repeats_a_seed(l))) else l for l in out]
 tmp = path + ".scrub"
 with open(tmp, "w", encoding="utf-8", errors="surrogateescape") as f:
     f.write("".join(l + "\n" for l in out))

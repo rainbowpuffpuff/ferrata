@@ -319,6 +319,18 @@ class Lez040ClientsVerifyTamperTests(unittest.TestCase):
         out = self._scrub(data)
         self.assertEqual(out, ('{"r":{"bridge_seed":"(not recorded)"}}\n{"note":"' + self.PLACEHOLDER + '"}\n').encode())
 
+    def test_55_the_recorders_scrub_drops_a_seed_repeated_elsewhere(self):
+        # A seed redacted from a bridge_seed field and repeated under another key, in another case, with 0X, or as its
+        # bytes (inside a longer list too): the line is not kept; other lines are.
+        secret = "ab" * 31 + "cd"
+        lines = [{"r": {"bridge_seed": "0x" + secret}}, {"x": secret.upper()}, {"y": "the seed 0X" + secret},
+                 {"z": list(bytes.fromhex(secret))}, {"q": [1, 2] + list(bytes.fromhex(secret)) + [3]},
+                 {"kept": [171, 171, 3], "tx": "ff" * 32}]
+        out = self._scrub("".join(json.dumps(x) + "\n" for x in lines).encode()).decode()
+        self.assertNotIn(secret, out.lower())
+        self.assertEqual(out.count(self.PLACEHOLDER), 4, out)
+        self.assertIn('{"kept":[171,171,3],"tx":"' + "ff" * 32 + '"}', out)
+
     def test_54_the_recorders_scrub_removes_the_log_when_python_fails(self):
         # Without a working python3 nothing can say which lines are safe: the log is removed.
         stub = SCRATCH / "no-python"
