@@ -1173,14 +1173,15 @@ GATE_JOBS = {
 
 
 def _job_spec_steps(workflow_text: str, job: str) -> list:
-    """A job's own lines in its workflow (its steps, names, run texts, env, timeouts), comments and continue-on-error
-    left out: what must be equal between a run's tree and this one."""
+    """A job's own lines in its workflow as written (its steps, names, run texts, env, conditions, timeouts, each
+    step's continue-on-error; indentation kept), comment lines and the job's own continue-on-error left out: what must
+    be equal between a run's tree and this one."""
     part = workflow_text.split(f"\n  {job}:\n", 1)
     if len(part) != 2:
         return []
     body = re.split(r"\n  [A-Za-z0-9_-]+:\n", "\n" + part[1], maxsplit=1)[0]
-    return [ln.strip() for ln in body.splitlines() if ln.strip() and not ln.strip().startswith("#")
-            and not ln.strip().startswith("continue-on-error")]
+    return [ln.rstrip() for ln in body.splitlines() if ln.strip() and not ln.strip().startswith("#")
+            and not re.match(r"    continue-on-error:", ln)]
 
 
 def _gate_runs(ctx) -> list:

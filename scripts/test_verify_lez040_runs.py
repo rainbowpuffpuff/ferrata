@@ -860,6 +860,15 @@ class Lez040CiGatesTamperTests(unittest.TestCase):
         self.assertIn("docs/image-ids.md", changed)
         self.assertNotIn("docs/port-v0.4.0.md", changed)
 
+    def test_a_steps_continue_on_error_removed_since_the_run(self):
+        steps = "        continue-on-error: true\n        timeout-minutes: 45\n        working-directory: checkpoint/fidelity-lez-0-4-0\n"
+        if steps not in (ROOT / ".github/workflows/ci.yml").read_text():
+            self.skipTest("the guests job has no step-level continue-on-error")
+        r = self._result(lambda root: self._box(root, "lez-040-guests exit 0", step_edit=(
+            steps, "        timeout-minutes: 45\n        working-directory: checkpoint/fidelity-lez-0-4-0\n")))
+        self.assertEqual(r.status, "FAIL", r.lines)
+        self.assertTrue(any("the job's steps changed since" in ln for ln in r.lines), r.lines)
+
     def test_a_step_changed_since_the_run(self):
         r = self._result(lambda root: self._box(root, "lez-040-guests exit 0", step_edit=(
             "  lez-040-guests:\n    runs-on: ubuntu-latest\n    timeout-minutes: 90\n",
