@@ -1198,6 +1198,7 @@ GATE_JOBS = {
     "lez-040-guests": (".github/workflows/ci.yml", "lez-040-guests"),
     "sequencer-zone-v040": (".github/workflows/sequencer.yml", "sequencer-zone-v040"),
     "sequencer-attest-v040": (".github/workflows/sequencer.yml", "sequencer-attest-v040"),
+    "sequencer-roundtrip-v040": (".github/workflows/sequencer.yml", "sequencer-roundtrip-v040"),
 }
 
 
@@ -1407,7 +1408,7 @@ def _changed_since(git_dir, commit: str) -> list | None:
 # attestation scripts (checkpoint/attestor/, scripts/ci/, lez/live/): the same rule with these trees.
 SEQ_TREES = ("lez/", "crates/", "bridge/", "checkpoint/", "scripts/", ".cargo/", "Cargo.toml", "Cargo.lock",
              "rust-toolchain.toml", "rust-toolchain", "docs/privacy/generated")
-SEQ_JOBS = ("sequencer-zone-v040", "sequencer-attest-v040")
+SEQ_JOBS = ("sequencer-zone-v040", "sequencer-attest-v040", "sequencer-roundtrip-v040")
 # ci.yml's v0.4.0 jobs (lez-040, lez-040-privacy, lez-040-guests) build and run only these trees (the harness and
 # updater workspaces with their path dependencies, the guests, the privacy suite's two halves, the shard map, the
 # fetch and toolchain scripts they call). A changed file outside them counts as read by those jobs only if a
@@ -1470,7 +1471,7 @@ def _named_by_code(git_dir, wf_text: str, jobs: tuple, paths: list, trees: tuple
 @check(id="lez040-ci-gates", family="docs", mode="offline", rows=(), evidence=(), needs=("python3", "git"),
        title="The v0.4.0 CI jobs gate only on a run that passed as written, on a tree with this tree's inputs",
        what="each v0.4.0 job of ci.yml and sequencer.yml (lez-040, lez-040-privacy, lez-040-guests, sequencer-zone-v040, "
-            "sequencer-attest-v040): without continue-on-error only if a recorded run of it (every matrix shard) passed "
+            "sequencer-attest-v040, sequencer-roundtrip-v040): without continue-on-error only if a recorded run of it (every matrix shard) passed "
             "at a commit whose job steps in the workflow equal this tree's and where no file a job may read differs from "
             "this tree (docs other than the privacy tables and those the jobs' code names, verify.py's checks and tests, "
             "run records, the workflows' other lines and Markdown outside the built trees may; for ci.yml's jobs also a "
