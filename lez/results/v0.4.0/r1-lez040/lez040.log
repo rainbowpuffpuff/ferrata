@@ -5,7 +5,8 @@ test a_private_transaction_with_a_public_payer_settles_and_charges_only_that_pay
 test an_in_proof_fee_still_classifies_as_a_private_fee_view ... ok
 test a_private_transaction_pays_storage_for_its_size_with_the_proof_at_proof_bytes ... ok
 test the_fee_program_is_the_system_upgraders_pda_of_its_name ... ok
+test the_private_builders_choose_no_publication_and_refuse_to_prove_one ... ok
 test a_private_transaction_without_a_fee_fallback_is_refused_at_admission ... ok
 test every_receipt_records_what_settlement_charged ... ok
 test a_refused_transaction_has_a_failed_receipt_and_still_pays ... ok
-test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 42.02s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 41.71s
