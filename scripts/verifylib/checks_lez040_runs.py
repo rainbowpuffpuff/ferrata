@@ -1163,6 +1163,7 @@ def seq_attest_run(ctx):
 # Rule (4) of the port: a v0.4.0 CI job runs without continue-on-error only when a run of it passed exactly as the
 # workflow runs it, on a tree whose files the job may read equal this tree's. GATE_JOBS: each job's workflow and the
 # display name its runs have (with the matrix shard).
+CI_YML_JOBS = ("lez-040", "lez-040-privacy", "lez-040-guests")
 GATE_JOBS = {
     "lez-040": (".github/workflows/ci.yml", "lez-040 ({shard})"),
     "lez-040-privacy": (".github/workflows/ci.yml", "lez-040 ({shard})"),
@@ -1372,6 +1373,53 @@ def _changed_since(git_dir, commit: str) -> list | None:
                                              and f.split("/")[2] in fresh))
 
 
+# ci.yml's v0.4.0 jobs (lez-040, lez-040-privacy, lez-040-guests) build and run only these trees (the harness and
+# updater workspaces with their path dependencies, the guests, the privacy suite's two halves, the shard map, the
+# fetch and toolchain scripts they call). A changed file outside them counts as read by those jobs only if a
+# non-comment line of that code, or of the job's own lines in the workflow, names it or a directory below the top
+# level holding it (a file a job's code never names, e.g. a script only the sequencer jobs run, cannot change what
+# these jobs do). The sequencer jobs keep the whole-tree rule: their scripts call into far more of the tree.
+CI_YML_TREES = ("lez/", "crates/", "bridge/", "checkpoint/crates/", "checkpoint/fidelity-lez-0-4-0/", "vault/",
+                "scripts/ci/", "scripts/privacy/", "bench/", ".cargo/", "Cargo.toml", "Cargo.lock",
+                "rust-toolchain.toml", "rust-toolchain", "docs/privacy/",
+                "scripts/guest-rustc")  # and guest-rustc.py, which it runs by its own directory, not by a path
+_CODE_SKIP = (".md", ".json", ".txt", ".log", ".tsv", ".jsonl", ".ssz", ".bin", ".gz", ".zst", ".tar")
+
+
+def _named_by_ci_yml_code(git_dir, wf_text: str, jobs: tuple, paths: list) -> list:
+    """Those of `paths` (outside CI_YML_TREES) that ci.yml's v0.4.0 jobs' code or steps name. The code is every file
+    of those trees but shell scripts, and a shell script there only once the steps or code already counted name it
+    (a script nothing the jobs run names, such as a live run's hook, is not run by them)."""
+    import subprocess
+    if not paths:
+        return []
+
+    def code_lines(rel):
+        try:
+            body = (Path(git_dir) / rel).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            return []
+        return [ln for ln in body.splitlines() if not ln.strip().startswith(("#", "//", "*", "--", ";"))]
+
+    files = [f for f in subprocess.run(["git", "ls-files", "-z", "--", *[t.rstrip("/") for t in CI_YML_TREES]],
+                                       cwd=git_dir, capture_output=True, text=True).stdout.split("\0")
+             if f and not f.endswith(_CODE_SKIP) and f != "scripts/ci/row-tests.toml"]
+    lines = [ln for j in jobs for ln in _job_spec_steps(wf_text, j)]
+    for rel in files:
+        if not rel.endswith(".sh"):
+            lines += code_lines(rel)
+    scripts, blob, grew = [f for f in files if f.endswith(".sh")], "\n".join(lines), True
+    while grew:  # shell scripts named by what counts so far, until no more
+        grew = False
+        for rel in list(scripts):
+            if rel in blob:
+                blob += "\n" + "\n".join(code_lines(rel))
+                scripts.remove(rel)
+                grew = True
+    keys = {f: [f] + ["/".join(f.split("/")[:i]) + "/" for i in range(2, len(f.split("/")))] for f in paths}
+    return [f for f in paths if any(k in blob for k in keys[f])]
+
+
 @check(id="lez040-ci-gates", family="docs", mode="offline", rows=(), evidence=(), needs=("python3", "git"),
        title="The v0.4.0 CI jobs gate only on a run that passed as written, on a tree with this tree's inputs",
        what="each v0.4.0 job of ci.yml and sequencer.yml (lez-040, lez-040-privacy, lez-040-guests, sequencer-zone-v040, "
@@ -1418,6 +1466,10 @@ def ci_gates(ctx):
                     why.append(f"{rel}: the job's steps changed since {commit[:8]}")
                     continue
                 changed = _changed_since(git_dir, commit)
+                if changed and wf.endswith("ci.yml"):  # ci.yml's jobs: files outside their trees only if named
+                    outside = [f for f in changed if not f.startswith(CI_YML_TREES)]
+                    named = set(_named_by_ci_yml_code(git_dir, text, CI_YML_JOBS, outside))
+                    changed = [f for f in changed if f.startswith(CI_YML_TREES) or f in named]
                 if changed:
                     why.append(f"{rel}: {len(changed)} file(s) a job may read changed since {commit[:8]} "
                                f"({', '.join(changed[:3])}{', ...' if len(changed) > 3 else ''})")

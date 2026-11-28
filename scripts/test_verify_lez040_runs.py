@@ -840,6 +840,15 @@ class Lez040CiGatesTamperTests(unittest.TestCase):
             (rec / "harness-3.log").write_text("test result: FAILED. 2 passed; 1 failed\n[9 s] passed shard harness-3\n")
             self.assertFalse(R._box_job_ok(rec, "lez-040 (harness-3)"))
 
+    def test_a_file_only_other_jobs_read_does_not_void_ci_ymls_gates(self):
+        """scripts/scrub_records.py: the zone job's scripts call it, nothing ci.yml's v0.4.0 jobs build or run names it;
+        guest-rustc.py, which scripts/guest-rustc runs by its directory, counts for them."""
+        from verifylib import checks_lez040_runs as R
+        wf = (ROOT / ".github/workflows/ci.yml").read_text()
+        named = R._named_by_ci_yml_code(ROOT, wf, R.CI_YML_JOBS, ["scripts/scrub_records.py", "scripts/fetch-upstream.sh"])
+        self.assertEqual(named, ["scripts/fetch-upstream.sh"])
+        self.assertTrue("scripts/guest-rustc.py".startswith(R.CI_YML_TREES))
+
     def test_a_failed_box_run(self):
         r = self._result(lambda root: self._box(root, "lez-040-guests exit 1"))
         self.assertEqual(r.status, "FAIL", r.lines)
