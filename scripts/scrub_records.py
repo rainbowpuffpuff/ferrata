@@ -36,9 +36,10 @@ GENERIC = [  # (what, pattern, text only)
     # /home/<name> with or without a slash after it (HOME=/home/<name> is a path too); not inside a longer path segment.
     ("a home directory", re.compile(rb"(?<![\w.-])(?:/home|/Users)/[^/\s\"'`:;,)]+|(?<![\w.-])/root(?![\w.-])"), False),
     ("an agent folder", re.compile(rb"spike/tmp/|ferrata-wt-|\.claude/"), False),
-    # /proc/<pid> and /proc/<pid>/... (a browser's TMPDIR through /proc/PID/fd/N, say), also spelt /proc//<pid> or
-    # /proc/./<pid>; /proc/cpuinfo, /proc/self/ and /proc/12ab name no process.
-    ("a process's path", re.compile(rb"(?<![\w.-])/proc/+(?:\./+)*\d+(?![\w-]|\.\w)"), False),
+    # /proc/<pid> and /proc/<pid>/... (a browser's TMPDIR through /proc/PID/fd/N, say), also spelt /proc//<pid>,
+    # /proc/./<pid> or /proc/self/../<pid> (any component then ..); /proc/cpuinfo, /proc/self/ and /proc/12ab name no
+    # process.
+    ("a process's path", re.compile(rb"(?<![\w.-])/proc/+(?:(?:\.|[^/\s\"'`]+/+\.\.)/+)*\d+(?![\w-]|\.\w)"), False),
 ]
 
 
