@@ -131,8 +131,11 @@ claim and burn is byte for byte the same. **In LEZ's wallet shape** (`FERRATA_PR
 actions with dummies, notes padded, the fee refunded to the payer's alias under a recovery binding, the wallet's own
 randomness; claims 15,435 bytes, burns 14,876), all 29 checks but the published comparison pass: the gate on every
 private default, the adversary at chance on both legs, nothing hidden found, recovery complete. The release candidates'
-tables reproduce unchanged in both runs. What v0.4.0 changed and how each change was judged:
-[`v0.4.0-review.md`](v0.4.0-review.md).
+tables reproduce unchanged in both runs. On v0.4.0, CI also decodes every byte of the run's private transactions
+([`../../scripts/privacy/lez040_layout.py`](../../scripts/privacy/lez040_layout.py)) and fails if a varying byte lies
+outside a named field, or if a value the gate cuts as a nullifier or fresh randomness occurs in two transactions (a
+stable per-user value in a field the gate takes for fresh would repeat across its owner's claim and burn). What v0.4.0
+changed and how each change was judged: [`v0.4.0-review.md`](v0.4.0-review.md).
 
 ## Results in brief
 
