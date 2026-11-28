@@ -13,6 +13,8 @@ name: sequencer
 #                        its standalone build, the wallet, the Logos Blockchain node 0.4.0-rc.2 by LEZ's resolver, r0vm
 #                        3.1.0), then the standalone sequencer with LEZ's sealed wallet (a transfer and its receipt) and
 #                        a node with four sequencers and their committee's parameter vote (checkpoint/attestor/zone-v040.sh).
+#   sequencer-roundtrip-v040  sequencer-roundtrip's round trip with the v0.4.0 `ferrata` tool on LEZ v0.4.0's own
+#                        standalone sequencer (cli/v040/ci-roundtrip.sh); shown, not gating, until a run of it passes.
 # The two v0.4.0 jobs run beside rc3's with `continue-on-error` while the port is in progress: their result is shown, and
 # a failure does not fail the workflow (rc3 is what the test network runs). Nothing claims v0.4.0 works until a run of
 # them passes; remove `continue-on-error` then.
@@ -283,6 +285,82 @@ jobs:
         with:
           name: ci-zone-v040-records
           path: e2e/runs/ci-zone-v040
+
+  # The v0.4.0 `ferrata` tool's round trip (cli/v040/ci-roundtrip.sh): sequencer-roundtrip's steps (anvil forking
+  # Sepolia, the vault, deposit, import, plaintext claim, public burn, checkpoint, release; the hook unchanged, with
+  # FERRATA_CI_LEZ_TAG=v0.4.0) against LEZ v0.4.0's own standalone sequencer, built as sequencer-zone-v040 builds it (its
+  # Rust build restored from that job's cache, not saved here), with this tree's v0.4.0 builds of the tool, crown-driver
+  # and the LEZ programs (a copy of the tree with lez-select.sh v0.4.0) and the tag-independent pieces as
+  # sequencer-roundtrip builds them. Shown, not gating: until a ci_zone for v0.4.0 exists the run stops at the
+  # checkpoint journal (e2e/runs/v040-roundtrip-1/V040.md, the same steps run on a laptop); remove continue-on-error
+  # once a run passes. Sizes: the bundle's build as sequencer-zone-v040's, the tools about 2 h uncached on this runner
+  # class (estimated, not yet run here), the round trip itself 3 min on a laptop.
+  sequencer-roundtrip-v040:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false # no step uses git's credentials
+      - name: Free disk space (LEZ v0.4.0's bundle and the tools need about 30 GB)
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL && df -h .
+      - name: System libraries (libpcsclite for LEZ's wallet crates, protoc, zstd)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libpcsclite-dev protobuf-compiler zstd
+      - uses: dtolnay/rust-toolchain@2b28c52cef68d77e9a4de0b428559db37728c04f # 1.93.0
+      - name: Rust 1.98.1 (LEZ v0.4.0's toolchain; cli/ and checkpoint/fidelity)
+        run: rustup toolchain install 1.98.1 --profile minimal
+      - uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1
+        with:
+          version: v1.3.6
+      - name: RISC Zero's toolchains (restored from ci.yml's cache, not saved here)
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.risc0
+            ~/risc0-home-lez
+          key: risc0-3.1.0-3.0.5-rust-1.88.0-1.91.1-cpp-2024.1.5-${{ hashFiles('scripts/ci/install-risc0.sh') }}
+      - name: RISC Zero toolchains (rzup; r0vm 3.1.0 is LEZ v0.4.0's)
+        env:
+          GITHUB_TOKEN: ${{ github.token }} # rzup's GitHub API calls: the job's read-only token, not the 60-an-hour limit
+        run: scripts/ci/install-risc0.sh
+      - name: Fetch the upstream sources (LEZ v0.4.0-rc1, rc2, rc3, v0.4.0; Logos Blockchain d480efc6)
+        run: scripts/fetch-upstream.sh
+      - name: The vault's libraries (restored from ci.yml's cache, not saved here)
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: vault/lib
+          key: vault-lib-forge-std-1.10.0-oz-5.4.0-risc0-ethereum-3.1.0
+      - name: The checked native archives (restored from ci.yml's cache, not saved here; scripts/native-deps.json)
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cache/ferrata/native
+          key: native-${{ hashFiles('scripts/native-deps.json') }}
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: |
+            ../upstream/lez-v0.4.0 -> ../../tmp/zone-v040/target
+          shared-key: sequencer-zone-v040-1
+          # sequencer-zone-v040's cache, restored only: that job saves it.
+          save-if: false
+          cache-on-failure: false
+      - name: LEZ v0.4.0's bundle (checkpoint/attestor/zone-bundle.sh, as sequencer-zone-v040 builds it)
+        timeout-minutes: 150
+        env:
+          GITHUB_TOKEN: ${{ github.token }} # LEZ's node resolver lists the node's releases (as sequencer-zone-v040)
+        run: cli/v040/ci-roundtrip.sh bundle ../tmp/zone-v040
+      - name: The tools (the tag-independent pieces; the v0.4.0 tool, crown-driver and LEZ programs in a copy of the tree)
+        timeout-minutes: 140
+        run: cli/v040/ci-roundtrip.sh tools ../tmp/v040-tools
+      - name: The round trip (the standalone sequencer; anvil forking Sepolia; every step asserted)
+        timeout-minutes: 60
+        run: cli/v040/ci-roundtrip.sh run ci-sequencer-roundtrip-v040 ../tmp/v040-tools ../tmp/zone-v040/bundle.tar.zst
+      - name: Records
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ci-sequencer-roundtrip-v040-records
+          path: e2e/runs/ci-sequencer-roundtrip-v040
 
   # RFP-022 Reliability #10. Stages, one step each: the build (the vault, the release and rule (B) guests, ci_zone,
   # ferrata-e2e, the LEZ guests, LEZ v0.4.0-rc1's standalone sequencer, crown-driver and the `ferrata` tool, with the
