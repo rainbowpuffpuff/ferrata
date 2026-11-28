@@ -1,0 +1,11 @@
+[sequencer-attest 19:57:12] == build (started 2026-11-28T19:57:12Z); scratch tmp/sequencer-v0.4.0; 4 build jobs
+[sequencer-attest 19:57:14] select LEZ v0.4.0 for the guests, the sequencer and the driver (lez/scripts/lez-select.sh) (output to e2e/runs/ci-sequencer-attest-v040/build.log)
+[sequencer-attest 19:57:16] build: the guest programs (lez methods; LEZ v0.4.0 selected) (output to e2e/runs/ci-sequencer-attest-v040/build.log)
+[sequencer-attest 20:04:28] guest ferrata_lez.bin: sha256 66466e83abdfecfc
+[sequencer-attest 20:04:28] guest scripted.bin: sha256 acf5aad4ea41d112
+[sequencer-attest 20:04:28] guest ferrata_consumer.bin: sha256 6fc67c84d1d9fa84
+[sequencer-attest 20:04:28] build: LEZ v0.4.0's sequencer_service (standalone) (output to e2e/runs/ci-sequencer-attest-v040/build.log)
+[sequencer-attest 20:19:30] build: the live driver against LEZ v0.4.0 (output to e2e/runs/ci-sequencer-attest-v040/build.log)
+[sequencer-attest 20:29:42] build: the updater's sequencer backend and ferrata-day1 against LEZ v0.4.0 (output to e2e/runs/ci-sequencer-attest-v040/build.log)
+[sequencer-attest 20:30:01] build: the native code linked only from the checked archives (scripts/fetch_native.py check-build) (output to e2e/runs/ci-sequencer-attest-v040/build.log)
+[sequencer-attest 20:30:04] build took 32 min

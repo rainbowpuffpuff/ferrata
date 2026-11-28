@@ -1,0 +1,8 @@
+19:57:07 risc0 exit 0 47 s
+19:57:11 fetch exit 0 4 s
+19:57:12 checkpoint exit 0 1 s
+20:30:04 build exit 0 1972 s
+20:30:36 data exit 0 32 s
+21:15:20 run exit 0 2684 s
+21:15:21 check exit 0 1 s
+21:15:21 summary exit 0 0 s

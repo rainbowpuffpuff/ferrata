@@ -1,0 +1,54 @@
+[sequencer-attest 21:15:20] == check: the records of e2e/runs/ci-sequencer-attest-v040/records
+  ok: records/run.tsv is written
+  ok: records/summary.txt is written
+  ok: records/chain.tsv is written
+  ok: records/programs.tsv is written
+  ok: records/instances.tsv is written
+  ok: records/environment.md is written
+  ok: records/logs/driver.log is written
+  ok: records/logs/sequencer.log is written
+  ok: fresh when fetched (fresh-check): the finalized block 1164 s old, the bootstrap 81036 s old (bounds 7,200 and 115,200 s)
+  ok: this run's data by this check's clock: the finalized block 3848 s old, the bootstrap 83720 s old (bounds 21,600 and 129,600 s)
+  ok: 1 period update(s): 1425
+  ok: phase deploy, applied: 20
+  ok: phase fresh-follow, applied: 11
+  ok: phase fresh-scenarios, applied: 23
+  ok: phase fresh-scenarios, refused: 16
+  ok: phase fresh-scenarios, reverted: 2
+  ok: phase fresh-consume, applied: 12
+  ok: phase fresh-consume, refused: 5
+  ok: phase fresh-private, applied: 2
+  ok: applied in all: 68
+  ok: refused with the program's exit codes: 21
+  ok: reverted otherwise (the wallet's default gas limit; the validity window): 2
+  ok: dropped, rejected or unfinished: 0
+  ok: "fresh A Init Init" applied -
+  ok: "fresh A period 1425 update Finish (step 3)" applied -
+  ok: "fresh A finality update Finish (step 3)" applied -
+  ok: "fresh twin Init adopt 1/2 with a 2,000,000 gas limit (the release candidates' wallet default)" reverted -
+  ok: "fresh twin period 1425 update Finish (step 3)" applied -
+  ok: "fresh malformed signature: Open (step 1)" refused 41
+  ok: "fresh forged signature: Finish (step 3)" refused 40
+  ok: "fresh Apply sent as the transaction root" refused 202
+  ok: "fresh Init of an existing instance" refused 203
+  ok: "fresh other chain period update Finish (step 3)" refused 40
+  ok: "fresh Open before its signature slot (validity window)" reverted -
+  ok: "fresh finality update Finish (step 3)" applied -
+  ok: "fresh duplicate Open (same job)" refused 207
+  ok: "fresh Open an applied update again" refused 52
+  ok: "fresh Attest: the slot and the log in one request" applied -
+  ok: "fresh Attest refused: no block header for a record that binds a block hash" refused 215
+  ok: "fresh Attest refused: a false value for the slot" refused 130
+  ok: "fresh consumer CallAttest: the Transfer log" applied -
+  ok: "fresh consumer Claim: the ERC-20 Transfer (credits its sender once)" applied -
+  ok: "fresh consumer Claim again (replay)" refused 223
+  ok: "fresh private attestation (consumer AttestPrivately), real proof" applied -
+  ok: fresh-private: the pending credit received (v0.4.0), applied: 1
+  ok: main is ferrata_lez 0x95a93abf… (this run's v0.4.0 build (guest-ids.tsv))
+  ok: twin is ferrata_lez 0x95a93abf… (this run's v0.4.0 build (guest-ids.tsv))
+  ok: scripted is scripted 0x0a37d9ba… (this run's v0.4.0 build (guest-ids.tsv))
+  ok: consumer is ferrata_consumer 0x41a36bde… (this run's v0.4.0 build (guest-ids.tsv))
+  ok: the consumer deployed through the loader (its header and every segment applied)
+  ok: instance A active at finalized slot 11680256, root 0xbaf5e4b2a570ab3e… (the second provider's)
+== 68 applied, 21 refused with an exit code, 2 reverted, 0 dropped, rejected or unfinished
+[sequencer-attest 21:15:21] check: every phase as designed
