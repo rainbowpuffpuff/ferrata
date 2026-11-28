@@ -30,7 +30,13 @@ use lee::{
     test_utils::TestSigner,
     Account, AccountId, Actor, FeeDeclaration, PrivacyPreservingTransaction,
 };
-use lee_core::{encryption::EncryptionScheme, execution_state::BoundaryStep, native_token, SharedSecretKey};
+use lee_core::{
+    encryption::EncryptionScheme,
+    execution_state::BoundaryStep,
+    native_token,
+    program::{MessageEnvelope, Publication},
+    SharedSecretKey,
+};
 
 fn require_dev_mode() {
     assert_eq!(std::env::var("RISC0_DEV_MODE").as_deref(), Ok("1"), "run these tests with RISC0_DEV_MODE=1");
@@ -385,7 +391,29 @@ fn a_private_transaction_without_a_fee_fallback_is_refused_at_admission() {
         .expect("the fee's delivery to the fee inbox");
     bare.execution.public_root = None;
     bare.execution.boundary = vec![delivery, BoundaryStep::EndPublicSubtree];
-    let lone = LeeTransaction::PrivacyPreserving(PrivacyPreservingTransaction::new(bare, run.tx.witness_set().clone()));
+    let lone = LeeTransaction::PrivacyPreserving(PrivacyPreservingTransaction::new(
+        bare.clone(),
+        run.tx.witness_set().clone(),
+    ));
     assert!(!lone.public_part_can_fail(), "a lone fee delivery cannot fail");
     screen_private_fee_fallback(&lone).expect("a lone fee delivery needs no fee fallback");
+
+    // The lone delivery and one more public effect the proof does not settle: a clear publication (checked against the
+    // state) or a public promotion (which settlement must reach). Either can fail, so a fallback is needed again.
+    let mut publishes = bare.clone();
+    publishes.execution.async_messages.push(Publication::Clear(MessageEnvelope {
+        from: inbox,
+        to: inbox,
+        message: vec![],
+    }));
+    let mut promotes = bare;
+    promotes.public_context.promotions.insert(0);
+    for (what, message) in [("a clear publication", publishes), ("a public promotion", promotes)] {
+        let tx =
+            LeeTransaction::PrivacyPreserving(PrivacyPreservingTransaction::new(message, run.tx.witness_set().clone()));
+        assert!(matches!(classify(&tx), Ok(FeeTxView::Private { .. })), "{what}: still a private fee view");
+        assert!(tx.public_part_can_fail(), "a fee delivery with {what} can fail");
+        let err = screen_private_fee_fallback(&tx).expect_err("a fee delivery with a public effect needs a fallback");
+        assert!(err.contains("no fee fallback"), "{what}: {err}");
+    }
 }
