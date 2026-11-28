@@ -1,0 +1,9 @@
+[17:49:20] standalone sequencer up: block 2 after 17 s
+[17:49:20] published test account imported by --secret: Public/7VDm7YRPvimbZgCzuFqCGf6RwPsTV3XY5W9DzT71oain
+[17:49:51] public transfer Public/7VDm7YRPvimbZgCzuFqCGf6RwPsTV3XY5W9DzT71oain -> Public/eeb3WQkrQ77hexW28yhyyuku62wpDcNG9XSaNJBbKCE (1000): 83e1264176552981ee2b82fbdeebd4102bbdf9e9b899864769d396b4a5d75ad3
+[17:49:51] receipt: {"success":true,"fee":{"gas_exec":0,"gas_stor":621,"fee_base":4968,"tip":0,"refund":0}}
+[17:52:16] private transfer Public/7VDm7YRPvimbZgCzuFqCGf6RwPsTV3XY5W9DzT71oain -> Private/4MpcrQJAAHg2kxW1xHbVbJyBvTAqeUGXiYm7ykosnidq (500), proven and sent in 145 s: 1aae73764854d1d66896e46cbd54b94af7ef6baaeb9bafc4adfd50b0ab100ffe
+[17:52:16] private transfer's receipt: {"success":true,"fee":{"gas_exec":409764,"gas_stor":235661,"fee_base":5163400,"tip":0,"refund":0}}
+[17:52:16] the wallet's storage.json is sealed (version, kdf, nonce, ciphertext)
+[17:52:16] standalone sequencer at block 13 after 193 s
+[17:52:16] standalone done
