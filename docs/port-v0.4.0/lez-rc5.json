@@ -1,0 +1,261 @@
+{
+ "fetched": "2026-11-28T10:07Z to 10:10Z",
+ "source": "GitHub's API for logos-blockchain/logos-execution-zone, unauthenticated reads of public data: compare/v0.4.0...v0.4.0-rc5, releases v0.4.0 and v0.4.0-rc5, pulls 1157, 1159, 1160 and 1161, branches main and dev",
+ "releases": {
+  "v0.4.0": {
+   "isPrerelease": false,
+   "name": "v0.4.0",
+   "publishedAt": "2026-11-27T04:06:19Z",
+   "tagName": "v0.4.0",
+   "targetCommitish": "dev"
+  },
+  "v0.4.0-rc5": {
+   "isPrerelease": true,
+   "name": "LEZ v0.4.0-rc5",
+   "publishedAt": "2026-11-28T00:13:45Z",
+   "tagName": "v0.4.0-rc5",
+   "targetCommitish": "dev",
+   "notes": "**Full Changelog**: https://github.com/logos-blockchain/logos-execution-zone/compare/v0.4.0-rc5...v0.4.0-rc5\n\n## What's Changed\n* fix(tests): cover the epoch storage price rise in cucumber sequencer … by @erhant in https://github.com/logos-blockchain/logos-execution-zone/pull/1157\n* fix(nix): drop risc0 recursion zkr prefetch, enable lee test-signer for unit tests by @erhant in https://github.com/logos-blockchain/logos-execution-zone/pull/1159\n* chore: bump zone-sdk to v0.2.1-rc.1 by @davidrusu in https://github.com/logos-blockchain/logos-execution-zone/pull/1160\n* feat(core_ffi)!: start the sequencer like `sequencer_service start` by @davidrusu in https://github.com/logos-blockchain/logos-execution-zone/pull/1161\n\n\n**Full Changelog**: https://github.com/logos-blockchain/logos-execution-zone/compare/v0.4.0-rc4...v0.4.0-rc5"
+  }
+ },
+ "tags": {
+  "v0.4.0": "a255b42c0fc80d1cb219454a3a1f5ec3b5d92115",
+  "v0.4.0-rc5": "cee9f7a7db7d5abb742e3cf1c2efb806b3690407"
+ },
+ "branches": {
+  "main": "a255b42c0fc80d1cb219454a3a1f5ec3b5d92115",
+  "dev": "cee9f7a7db7d5abb742e3cf1c2efb806b3690407"
+ },
+ "compare": {
+  "base": "v0.4.0",
+  "head": "v0.4.0-rc5",
+  "status": "diverged",
+  "ahead_by": 15,
+  "behind_by": 1,
+  "commits": [
+   {
+    "sha": "1304678453355e6a4d8dfd8f5e625320d888a56b",
+    "date": "2026-11-27T09:06:25Z",
+    "title": "fix(tests): cover the epoch storage price rise in cucumber sequencer funding"
+   },
+   {
+    "sha": "30dd0ead9e1b2555f47d0f11d9b31cba20684191",
+    "date": "2026-11-27T13:31:02Z",
+    "title": "Merge pull request #1157 from logos-blockchain/erhant/fix-post-zone-sdk-bump-multiseq-ci-failure"
+   },
+   {
+    "sha": "11803739dbe6ee5091825dc3ed58befd5bb70aa1",
+    "date": "2026-11-27T16:09:13Z",
+    "title": "fix(nix): drop the risc0 recursion zkr prefetch"
+   },
+   {
+    "sha": "0885ad750e0072506002ff6c1e9cbf606c65195c",
+    "date": "2026-11-27T16:45:04Z",
+    "title": "Merge pull request #1159 from logos-blockchain/erhant/fixes-for-0.4.0"
+   },
+   {
+    "sha": "53d07043e8a497288a5adc2378bab17f16ba90e0",
+    "date": "2026-11-27T16:56:07Z",
+    "title": "chore: bump zone-sdk to v0.2.1-rc.1"
+   },
+   {
+    "sha": "675ef448e3adb1bc5c3d43702060169eb3e8dbd2",
+    "date": "2026-11-27T17:57:35Z",
+    "title": "Merge pull request #1160 from logos-blockchain/chore/bump-zone-sdk-v0.2.1-rc.1"
+   },
+   {
+    "sha": "980a939660c512d9a1ae39bfed7c866305707d09",
+    "date": "2026-11-27T17:46:33Z",
+    "title": "feat(core_ffi): start the sequencer like `sequencer_service start`"
+   },
+   {
+    "sha": "a82551008fd71863f2143c1638f39fe11e2513d4",
+    "date": "2026-11-27T18:02:12Z",
+    "title": "feat(core_ffi)!: one sequencer start, taking `start`'s arguments"
+   },
+   {
+    "sha": "b3d43c7bc368e2701d11676c0a4b5db59edb00ed",
+    "date": "2026-11-27T18:12:39Z",
+    "title": "feat(core_ffi)!: start the sequencer from a home and typed overrides"
+   },
+   {
+    "sha": "d218ce2a3a7e7e0fce0aad0b67ececec49216543",
+    "date": "2026-11-27T18:18:41Z",
+    "title": "refactor(core_ffi): implement Default for SequencerStartOverrides"
+   },
+   {
+    "sha": "98866be51c4959cf93207d58340f97f6e49de42b",
+    "date": "2026-11-27T19:02:22Z",
+    "title": "fix(sequencer_service): ops server holds a Weak to the sequencer handle"
+   },
+   {
+    "sha": "9e66839b4f1be4826a005a313979ce6bcaa3eb35",
+    "date": "2026-11-27T19:17:51Z",
+    "title": "feat(core_ffi): sequencer_ffi_setup, the FFI counterpart of `setup`"
+   },
+   {
+    "sha": "969b8a4aa5750417e4b6ba66dd8049b59eb74de2",
+    "date": "2026-11-27T19:47:44Z",
+    "title": "feat(core_ffi)!: take setup and start options as JSON"
+   },
+   {
+    "sha": "d520501b8e4dab993fe682da6d9e208696f68fb9",
+    "date": "2026-11-27T20:41:39Z",
+    "title": "feat(sequencer_core): a config may leave out `home`"
+   },
+   {
+    "sha": "cee9f7a7db7d5abb742e3cf1c2efb806b3690407",
+    "date": "2026-11-28T00:12:11Z",
+    "title": "Merge pull request #1161 from logos-blockchain/feat/sequencer-ffi-start-options"
+   }
+  ],
+  "files": [
+   {
+    "filename": "Cargo.lock",
+    "status": "modified",
+    "additions": 129,
+    "deletions": 127
+   },
+   {
+    "filename": "Cargo.toml",
+    "status": "modified",
+    "additions": 1,
+    "deletions": 1
+   },
+   {
+    "filename": "flake.nix",
+    "status": "modified",
+    "additions": 0,
+    "deletions": 41
+   },
+   {
+    "filename": "integration_tests/src/cucumber/steps/environment/helpers.rs",
+    "status": "modified",
+    "additions": 2,
+    "deletions": 1
+   },
+   {
+    "filename": "integration_tests/src/ffi_helpers/sequencer.rs",
+    "status": "modified",
+    "additions": 74,
+    "deletions": 30
+   },
+   {
+    "filename": "integration_tests/tests/sequencer_ffi.rs",
+    "status": "modified",
+    "additions": 62,
+    "deletions": 0
+   },
+   {
+    "filename": "lez/core_ffi/Cargo.toml",
+    "status": "modified",
+    "additions": 4,
+    "deletions": 0
+   },
+   {
+    "filename": "lez/core_ffi/core_ffi.h",
+    "status": "modified",
+    "additions": 70,
+    "deletions": 6
+   },
+   {
+    "filename": "lez/core_ffi/src/sequencer/api/lifecycle.rs",
+    "status": "modified",
+    "additions": 320,
+    "deletions": 62
+   },
+   {
+    "filename": "lez/core_ffi/src/sequencer/service.rs",
+    "status": "modified",
+    "additions": 43,
+    "deletions": 13
+   },
+   {
+    "filename": "lez/sequencer/core/src/config.rs",
+    "status": "modified",
+    "additions": 4,
+    "deletions": 0
+   },
+   {
+    "filename": "lez/sequencer/service/Cargo.toml",
+    "status": "modified",
+    "additions": 1,
+    "deletions": 0
+   },
+   {
+    "filename": "lez/sequencer/service/src/lib.rs",
+    "status": "modified",
+    "additions": 7,
+    "deletions": 0
+   },
+   {
+    "filename": "lez/sequencer/service/src/main.rs",
+    "status": "modified",
+    "additions": 23,
+    "deletions": 274
+   },
+   {
+    "filename": "lez/sequencer/service/src/operator.rs",
+    "status": "modified",
+    "additions": 9,
+    "deletions": 73
+   },
+   {
+    "filename": "lez/sequencer/service/src/ops.rs",
+    "status": "modified",
+    "additions": 130,
+    "deletions": 13
+   },
+   {
+    "filename": "lez/sequencer/service/src/setup.rs",
+    "status": "added",
+    "additions": 129,
+    "deletions": 0
+   },
+   {
+    "filename": "lez/sequencer/service/src/start.rs",
+    "status": "added",
+    "additions": 239,
+    "deletions": 0
+   }
+  ]
+ },
+ "pulls": [
+  {
+   "number": 1157,
+   "title": "fix(tests): cover the epoch storage price rise in cucumber sequencer …",
+   "url": "https://github.com/logos-blockchain/logos-execution-zone/pull/1157",
+   "base": "dev",
+   "merged_at": "2026-11-27T13:31:04Z",
+   "merge_commit": "30dd0ead9e1b2555f47d0f11d9b31cba20684191",
+   "body": "## 🎯 Purpose\n\nFix the flaky `cucumber / multi-sequencer` CI job, which has been failing often since #1154 with:\n\n```\nTimed out: sequencer 'SEQ_B' did not become the posting turn within 120s\n```\n\nThe scenario reaches that step about 95–100 s after genesis, which is where the L1 rolls into epoch 1 (100 one-second slots). From slot 100 on, the node log shows every proposed block as `0 transactions (N removed)`: the leader drops every inscription as invalid.\n\nThe L1 updates its storage price at the epoch transition, and Cucumber sequencers fund inscriptions with only a 12% fee reserve. An inscription funded before the transition stays underfunded however often it is resubmitted, and test fixtures set `stale_refund_slots: 0`, so it is never re-funded. When both sequencers hold such a block at the boundary, each keeps building on its own unmined block and nothing lands on the channel again: no channel updates, no finalization, and the indexer stops.\n\nThe node does not log why it removes a transaction, so the underfunding is inferred from the timing and from the reserve the Rust integration tests already use for this reason.\n\nThis is not specific to #1154. The same failure appears in a run from before the bump, and passing runs show the same outage at slot 100, losing about 5 blocks. They recover only when one sequencer happens to have no stuck block and publishes a fresh one. Why the failure became more frequent after #1154 is not determined; the zone-sdk source is identical between the old pin and `v0.2.0`, so the difference is on the L1 side (node `0.4.0-rc.2`, V2 era settings).\n\n## ⚙️ Approach\n\n- [x] Raise `STACK_PRIORITY_FEE_PERCENT` from 12 to 150 in `integration_tests/src/cucumber/steps/environment/helpers.rs`, matching the `priority_fee_percent: 150` the Rust integration tests set to cover the storage price doubling at the devnet's first epoch rotations.\n\nThe constant feeds the base sequencer config shared by every Cucumber suite, so all of them get the larger reserve.\n\n## 🧪 How to Test\n\nCI: the `cucumber / multi-sequencer` job should pass without re-runs. The failure was intermittent, so a single green run is weak evidence; re-run the job a few times.\n\nLocally:\n\n```bash\njust resolve-host-bedrock-node\n\nRISC0_DEV_MODE=1 \\\nLOGOS_BLOCKCHAIN_NODE_BIN=\"$PWD/bedrock/.resolved-host/logos-blockchain-node\" \\\ncargo test -p integration_tests --features cucumber --test cucumber -- --tags @multi_sequencer_ci\n```\n\nBesides the scenario passing, the sequencer log should no longer show a multi-block `Channel conflict orphaned=N..` / `Head rewound` shortly after the turn that starts near slot 100.\n\n## 🔗 Dependencies\n\nNone.\n\n## 🔜 Future Work\n\n- `integration_tests/tests/multi_sequencer.rs` does not set the 150% reserve either, so it is exposed to the same stall.\n- Test fixtures disable `stale_refund_slots`, so tests never exercise the path that re-funds an underfunded inscription. Whether the default 12% reserve is enough for a production sequencer at low storage prices is a separate question.\n\n## 📋 PR Completion Checklist\n\n- [x] Complete PR description\n- [x] Implement the core functionality\n- [x] Add/update tests\n- [x] Add/update documentation and inline comments"
+  },
+  {
+   "number": 1159,
+   "title": "fix(nix): drop risc0 recursion zkr prefetch, enable lee test-signer for unit tests",
+   "url": "https://github.com/logos-blockchain/logos-execution-zone/pull/1159",
+   "base": "dev",
+   "merged_at": "2026-11-27T16:45:06Z",
+   "merge_commit": "0885ad750e0072506002ff6c1e9cbf606c65195c",
+   "body": "## 🎯 Purpose\n\n`nix build` of this repo is broken at `v0.4.0`, so nothing that consumes the flake (the Logos modules pin it for `core_ffi`) can build the release tag. Two independent problems, both introduced by changes that the workspace-wide cargo CI does not exercise:\n\n1. The risc0 bump (`6aaabe526`) moved `risc0-circuit-recursion` from 4.0.4 to 4.1.0. `flake.nix` reads a hash out of that crate's `build.rs` to pre-fetch the recursion zkr zip, and 4.1.0 has no `build.rs`:\n\n```sh\nextract-risc0-recursion-zkr-hash> grep: .../risc0-circuit-recursion-4.1.0/build.rs: No such file or directory\n```\n\n2. A `core_ffi` unit test (`lez/core_ffi/src/primitives/types/transaction.rs`) uses `lee::test_utils`, which is gated behind `lee`'s `test-signer` feature. `core_ffi` never enables it, so building the crate on its own (`-p core_ffi`, as the flake does) fails:\n\n```rs\nerror[E0433]: cannot find test_utils in lee\n```\n\nA workspace-wide `cargo test` hides this because other crates enable the feature.\n\n## ⚙️ Approach\n\n- [x] Fix: remove the recursion zkr prefetch from `flake.nix` (the crate download, the `build.rs` hash extraction, the S3 zip fetch and `RECURSION_SRC_PATH`). Since 4.1.0 the zkrs ship as regular crates (`risc0-circuit-recursion-zkrs`, `risc0-circuit-recursion-control-zkrs`) that crane already vendors, so there is nothing left to download in the sandbox.\n- [x] Fix: add `lee` with `features = [\"test-signer\"]` to `core_ffi`'s `[dev-dependencies]`, so its tests compile when the crate is built alone. Test builds only; the shipped library is unchanged.\n\n## 🧪 How to Test\n\n```sh\nnix build .#core -L\n```\n\nOn main this fails at evaluation with the first error above. On this branch it builds, and the 21 core_ffi unit tests pass in the check phase.\n\nTo reproduce the second problem without nix, on main:\n\n```sh\ncargo test -p core_ffi --no-run\n```\n\nVerified on aarch64-darwin, both directly and through the `lez_core` module build that consumes this flake. Not verified on Linux.\n\n🔗 Dependencies\n\nNone.\n\n🔜 Future Work\n\n- A CI job that runs nix build .#core (and .#indexer) would catch both classes of breakage; neither is covered today.\n- Downstream modules need a tag or commit that contains this fix to pin a buildable 0.4.0. **I will do this as part of my 0.4.0 bumps on modules.**\n\n📋 PR Completion Checklist\n\n- [x] Complete PR description\n- [x] Implement the core functionality\n- [ ] Add/update tests\n- [x] Add/update documentation and inline comments"
+  },
+  {
+   "number": 1160,
+   "title": "chore: bump zone-sdk to v0.2.1-rc.1",
+   "url": "https://github.com/logos-blockchain/logos-execution-zone/pull/1160",
+   "base": "dev",
+   "merged_at": "2026-11-27T17:57:37Z",
+   "merge_commit": "675ef448e3adb1bc5c3d43702060169eb3e8dbd2",
+   "body": "Bumps `logos-blockchain-zone-sdk` from tag `v0.2.0` to `v0.2.1-rc.1`.\n\nThis moves the transitive `logos-blockchain-*` crates (and the Cargo-resolved node binary) from `0.4.0-rc.2` to `0.4.0-rc.4`. Upstream changes in that range:\n- fix(api): read optional digest for era in the API (#4295)\n- fix(c-bindings): unify optional era reading with the HTTP API (#4296)\n- feat(node): follow the 0.3.1 testnet when no deployment is given\n- fix(deployment): pin the otel collector to 0.165.0\n\nNo source changes were needed, and the deployment-settings format is unchanged between rc.2 and rc.4.\n\n## Testing\n- `cargo check --workspace --all-targets` passes\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"
+  },
+  {
+   "number": 1161,
+   "title": "feat(core_ffi)!: start the sequencer like `sequencer_service start`",
+   "url": "https://github.com/logos-blockchain/logos-execution-zone/pull/1161",
+   "base": "dev",
+   "merged_at": "2026-11-28T00:12:13Z",
+   "merge_commit": "cee9f7a7db7d5abb742e3cf1c2efb806b3690407",
+   "body": "Phase 1 of running the LEZ sequencer through `logosctl` + the `lez_core` module.\n\nUntil now, `sequencer_ffi_start_sequencer(runtime, config_path)` only read a config file:\n- It ignored `start`'s overrides (signing key file, funding key, Bedrock URL, create/wait-for-channel, gossip, …).\n- It always kept the config's genesis.\n- It bound the RPC to `127.0.0.1:0` and served no `/health` or `/metrics`.\n\nThe infra-logos deployment depends on all of these. nginx and BI read the RPC on 3040, health checks hit the RPC port, and Consul scrapes `/metrics` on 9000.\n\n## Changes\n- **`sequencer_service` lib:**\n  - `StartArgs` and `load_config` move here from the binary, unchanged. The RPC default becomes the `DEFAULT_RPC_LISTEN_ADDRESS` const.\n  - `ops.rs` moves here too, wrapped in a small `OpsServer` (`start` / `set_sequencer` / `stop`).\n  - The Prometheus recorder is installed once per process and reused on later starts. A restarted embedded sequencer therefore keeps the first one's `sequencer` label.\n- **`sequencer_service start`:** uses the above. Behaviour is unchanged.\n- **`sequencer_core`:** `SequencerConfig::home` now defaults (`#[serde(default)]`), since `setup` and `start` always set it to the home they are given. A config passed to them, such as lez-explorer-ui's, may leave it out.\n- **`core_ffi`:**\n  - **Breaking:** the start is now `sequencer_ffi_start_sequencer(runtime, home, overrides_json)`.\n    - `home` is required; there's no default, since it holds the database and channel signing key.\n    - `overrides_json` (null or empty for none) is a JSON object of `start`'s other options, by name: `config`, `create_channel`, `wait_for_channel`, `channel_signing_key_file`, `funding_public_key`, `bedrock_node_url`, `channel_id`, `rpc_listen_address`, `metrics_listen_address`, `gossip_listen_addr`, `gossip_bootstrap_peers`. A field left out takes its default; unknown or mistyped fields are refused with `InvalidArgument`.\n    - `StartArgs` derives serde `Deserialize`, so CLI flags, env vars and JSON fields come from one definition, and the FFI and CLI run the same `load_config`. Unlike the CLI, the FFI reads no `SEQUENCER_*` env vars.\n    - With no `config`, the home's own `<home>/sequencer_config.json` (written by `setup`) is used, with its genesis. `create_channel` needs an explicit `config`.\n    - It serves the RPC on `rpc_listen_address` (default `127.0.0.1:3040`), and `/ping`, `/health` and `/metrics` on the metrics address.\n  - New `sequencer_ffi_setup(home, args_json, out_channel_public_key)`, the FFI counterpart of `sequencer_service setup`. `args_json` is `{\"config\", \"funding_public_key\", \"create_channel\"?}`, from a new `SetupArgs` that the CLI's `setup` flattens. Setup's logic moves into the lib, and the CLI keeps its output. Embedders set up a home once, then start out of it.\n  - New `sequencer_ffi_is_healthy(sequencer)`, the same check as `/health`. It lets a host such as the module or a container entrypoint tell when the sequencer has died.\n  - `SequencerServiceFFI::new(handle, ops, runtime)` now owns the ops server; the handle is behind an `Arc`, and the ops server only holds a `Weak` to it (upgraded per `/health`). Drop stops the ops server first, then shuts the handle down, without panicking.\n  - `core_ffi.h` is regenerated. `core_ffi` no longer depends on clap.\n- **Tests:**\n  - Every FFI join (staked and no-stake) goes through one `start_sequencer_ffi` helper. It passes the home, plus JSON overrides with the config and RPC and metrics on `127.0.0.1:0`, so parallel tests can't collide.\n  - New `sequencer_ffi_serves_rpc_and_ops` starts on fixed ports. It checks `is_healthy`, `/health`, `/metrics` and the RPC, and that both ports are freed after stop.\n\n## Migration for `lez_core` (logos-execution-zone-module)\nCurrently pinned to `v0.4.0-rc3`, so nothing breaks until it bumps. On bumping, the plan is `start_sequencer(home, json_args)`:\n- **`json_args`:** passed through to `overrides_json` unchanged (logos-execution-zone-module#82).\n- **Empty `home`:** defaults to `sequencer_dir()`, the instance persistence dir. That replaces `override_sequencer_home`'s in-place config rewrite, which fails on read-only mounts.\n- **Genesis:** it's now dropped unless `create_channel` is set, as for the CLI.\n- **Test mock and stub header:** these need the new signature.\n\n## Known gap\nWith `wait_for_channel`, the FFI start call blocks until the channel exists and can't be cancelled. The CLI stops on SIGTERM.\n\n## Testing\n- `cargo clippy` (workspace lints) on `core_ffi`, `sequencer_service` and `integration_tests`, plus `cargo +nightly-2026-10-08 fmt --check`, pass.\n- Integration tests pass locally at 969b8a4aa: `sequencer_ffi_serves_rpc_and_ops`, `sequencer_ffi_join_setup_and_simple_queries_test` (staked join), `wallet_ffi_account_creation` (no-stake join, 3 tests).\n- `core_ffi` unit tests cover `sequencer_ffi_setup` (`setup_prepares_a_home_start_accepts`) and the JSON overrides (`start_overrides_parse_like_start_options`).\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n"
+  }
+ ]
+}

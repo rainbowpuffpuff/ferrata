@@ -21,6 +21,7 @@ TAGS = ("v0.4.0-rc1", "v0.4.0-rc2", "v0.4.0-rc3", "v0.4.0")
 SELECTOR = "lez/scripts/lez-select.sh"
 TAG_RECORD = "docs/port-v0.4.0/lez-tags.json"
 PORT_DOC = "docs/port-v0.4.0.md"
+PORT_DIR = "docs/port-v0.4.0"
 LEZ_REMOTE = "https://github.com/logos-blockchain/logos-execution-zone"
 RAW_LEZ = "https://raw.githubusercontent.com/logos-blockchain/logos-execution-zone"
 RISC0_NAMES = ("risc0-zkvm", "risc0-build", "risc0-zkos-v1compat")
@@ -473,10 +474,11 @@ def lez040_catalogue(ctx):
     if "**Status of " not in text:
         problems.append(f"{PORT_DOC}: no '**Status of ' line")
     rows = list(_catalogue_rows(text))
+    row_text = {line.split('|')[1].strip(): line for line in text.splitlines() if re.match(r"\| [CS]\d+ \|", line)}
     missing = [r for r in EXPECTED_ROWS if r not in {row_id for row_id, _, _ in rows}]
     if missing:
         problems.append(f"{PORT_DOC}: no row {', '.join(missing)} in a table with Status and Evidence columns")
-    counts = {status: 0 for status in ("not started", "building", "tested on v0.4.0", "recorded run")}
+    counts = {status: 0 for status in ("not started", "building", "tested on v0.4.0", "recorded run", "not ported")}
     git_dir = getattr(ctx, "git_dir", None) or ctx.root
     needs_git = any(status == "building" for _, status, _ in rows)
     if needs_git and (shutil.which("git") is None or not (git_dir / ".git").exists()):
@@ -525,6 +527,19 @@ def lez040_catalogue(ctx):
                                     f"{', '.join(RUN_RECORD_DIRS)} or deploy/testnet/web/*/test/results/)")
                 elif not _read_by(path, other_inputs):
                     problems.append(f"{row_id}: recorded-run path {path} is in no other lez040 check's inputs")
+        elif status == "not ported":
+            # A change after v0.4.0 decided against: LEZ's pull requests linked, and a record of what LEZ changed
+            # (under docs/port-v0.4.0/) that another lez040 check reads and holds the row to.
+            if not re.search(r"\(https://github\.com/logos-blockchain/logos-execution-zone/pull/\d+\)", row_text.get(row_id, "")):
+                problems.append(f"{row_id}: not ported, but no LEZ pull request is linked in the row")
+            records = [p for p in re.findall(r"`([^`\s]+/[^`\s]*)`", evidence) if p.startswith(f"{PORT_DIR}/")]
+            if not records:
+                problems.append(f"{row_id}: not ported, but the evidence cites no record under {PORT_DIR}/")
+            for path in records:
+                if _under_root(ctx, path) is None:
+                    problems.append(f"{row_id}: not-ported record {path} does not exist under the repository root")
+                elif not _read_by(path, other_inputs):
+                    problems.append(f"{row_id}: not-ported record {path} is in no other lez040 check's inputs")
     fail_if(problems, "the LEZ v0.4.0 catalogue")
     summary = ", ".join(f"{counts[status]} {status}" for status in counts)
     return [
