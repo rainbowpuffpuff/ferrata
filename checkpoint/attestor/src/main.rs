@@ -34,9 +34,10 @@
 //!                                              devnet replays of recorded runs without a LEZ node: saves
 //!                                              every inscribed block as the LEZ node's final block, in
 //!                                              DIR2/lez (default DIR/lez), for attest --lez-answers
-//! base    --answers DIR --genesis FILE --from A --to T --n-min N --t-min T --out IN
+//! base    --answers DIR (--genesis FILE | --fork-digest HEX) --from A --to T --n-min N --t-min T --out IN
 //!                                              devnet set-up: an input over final blocks A..=T from the
-//!                                              node's answers alone (bridge values are stand-ins)
+//!                                              node's answers alone (bridge values are stand-ins);
+//!                                              --fork-digest for a 0.3.5-rc.1 or 0.4.0-rc.2 node
 //! rekey   --base IN --keys HEX,HEX,... --n-min N --t-min T [--posting-timeframe P] --out IN2
 //! rotate  --base IN --keys HEX,HEX,... --threshold C --signer I:KEY... --out IN2
 //!                                              devnet set-up: one rotation of the base's set, signed
@@ -317,7 +318,13 @@ fn cmd_tier(a: &Args) -> Result<()> {
 fn cmd_base(a: &Args) -> Result<()> {
     let answers = NodeAnswers::load(Path::new(a.get("answers")?))?;
     let channel: Hash = hex_str(a.opt("channel").unwrap_or(DEFAULT_CHANNEL), "channel")?;
-    let genesis_id = sha256_parts(&[fs::read(a.get("genesis")?)?.as_slice()]);
+    // bedrockGenesisId: a d480efc6 node's deployment settings, hashed; a 0.3.5-rc.1 or 0.4.0-rc.2 node's fork digest
+    // (its GET /chain/fork), which its transactions carry and the second and v0.4.0 builds require.
+    let genesis_id = match (a.opt("genesis"), a.opt("fork-digest")) {
+        (Some(f), None) => sha256_parts(&[fs::read(f)?.as_slice()]),
+        (None, Some(d)) => hex_str(d, "fork digest")?,
+        _ => bail!("give --genesis FILE (a d480efc6 node's deployment settings) or --fork-digest HEX (a 0.3.5-rc.1 or 0.4.0-rc.2 node's)"),
+    };
     let bytes = ferrata_attestor::base_from_answers(
         &answers,
         &channel,
