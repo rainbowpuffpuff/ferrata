@@ -1,0 +1,6 @@
+sources exit 0 0 s 17:48:05
+build exit 0 31 s 17:48:36
+run-dev-sequencer exit 0 1446 s 18:12:42
+run-verifying-sequencer exit 1 1417 s 18:36:19
+tests exit 0 44 s 18:37:03
+ALL DONE 18:37:03

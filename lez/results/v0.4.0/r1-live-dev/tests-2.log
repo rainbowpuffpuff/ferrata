@@ -1,0 +1,22 @@
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test live::rpcurl::tests::hosts_read ... ok
+test live::rpcurl::tests::loopback_hosts ... ok
+test live::rpcurl::tests::not_loopback ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test crown::tests::on_v040_the_driver_speaks_the_v040_build_of_the_bridge ... ok
+test crown::tests::test_token_entry_and_schedule_zero_match_the_vault_publication_rule ... ok
+test crown::tests::test_token_caps_cover_both_claims_and_burns ... ok
+test crown::tests::new_role_keys_private_from_creation_and_never_overwritten ... ok
+test crown::tests::the_configuration_is_capped_by_default ... ok
+test crown::tests::utc_formats_unix_ms ... ok
+test live::rpcurl::tests::hosts_read ... ok
+test live::rpcurl::tests::not_loopback ... ok
+test live::rpcurl::tests::loopback_hosts ... ok
+test crown::tests::crown_fixture_reads_and_replays ... ok
+test crown::tests::stand_in_period_end ... ok
+test crown::tests::replay_fixture_reads_and_is_outside_its_period ... ok
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.35s
+    Finished `release` profile [optimized] target(s) in 22.04s
+warning: the following packages contain code that will be rejected by a future version of Rust: proc-macro-error2 v2.0.1
+note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`
