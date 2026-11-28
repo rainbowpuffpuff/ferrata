@@ -1187,7 +1187,10 @@ def _gate_runs(ctx) -> list:
         runs.append((str(rj.parent.relative_to(ctx.root)), rec["run"]["head_sha"],
                      {j["name"]: j.get("conclusion") == "success" for j in rec.get("jobs", [])}))
     boxes = [(str(d.relative_to(ctx.root)), None) for d in sorted(base.glob("ci-box-*"))] if base.is_dir() else []
-    for rel, job in boxes + [(CI_ZONE, "sequencer-zone-v040"), (SEQ_ATTEST, "sequencer-attest-v040")]:
+    seq = [(str(d.relative_to(ctx.root)), job) for pattern, job in ((CI_ZONE + "*", "sequencer-zone-v040"),
+                                                                   (SEQ_ATTEST + "*", "sequencer-attest-v040"))
+           for d in sorted((ctx.root / "e2e/runs").glob(Path(pattern).name)) if d.is_dir()]
+    for rel, job in boxes + seq:
         readme = ctx.root / rel / "README.md"
         steps = ctx.root / rel / ("jobs.txt" if job is None else "ci/steps.txt")
         if not (readme.is_file() and steps.is_file()):
@@ -1222,8 +1225,9 @@ def _same_inputs(git_dir, commit: str, inputs) -> bool:
             "and that run's commit has this tree's inputs of the job: the paths it builds and tests from and its own "
             "steps in the workflow",
        against="the workflows; GitHub's run records (docs/port-v0.4.0/ci-*/run.json) and the box runs' records "
-               "(e2e/runs/ci-zone-v040/, e2e/runs/ci-sequencer-attest-v040/); git's trees at the runs' commits",
-       inputs=(".github/workflows/ci.yml", ".github/workflows/sequencer.yml", "docs/port-v0.4.0", CI_ZONE, SEQ_ATTEST))
+               "(e2e/runs/ci-zone-v040*/, e2e/runs/ci-sequencer-attest-v040*/); git's trees at the runs' commits",
+       inputs=(".github/workflows/ci.yml", ".github/workflows/sequencer.yml", "docs/port-v0.4.0", CI_ZONE, SEQ_ATTEST,
+               CI_ZONE + "-gate", SEQ_ATTEST + "-gate"))
 def ci_gates(ctx):
     import subprocess
     git_dir = getattr(ctx, "git_dir", None) or ctx.root

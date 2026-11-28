@@ -768,6 +768,8 @@ class Lez040CiGatesTamperTests(unittest.TestCase):
             root = Path(temporary)
             for rel in sorted(set(REGISTRY[self.CID].inputs)):
                 source, target = ROOT / rel, root / rel
+                if not source.exists():  # a record not yet made (the -gate runs)
+                    continue
                 target.parent.mkdir(parents=True, exist_ok=True)
                 (shutil.copytree if source.is_dir() else shutil.copy2)(source, target)
             if edit:
