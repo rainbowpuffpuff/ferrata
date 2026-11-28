@@ -930,7 +930,7 @@ class Lez040CiGatesTamperTests(unittest.TestCase):
             body, rest = head[1].split("\n    steps:\n", 1)
             body = "\n".join(ln for ln in body.splitlines() if not ln.strip().startswith("continue-on-error"))
             wf.write_text(head[0] + "\n  sequencer-zone-v040:\n" + body + "\n    steps:\n" + rest)
-            rec = root / "e2e/runs/ci-zone-v040-gate"
+            rec = root / "e2e/runs/ci-zone-v040-gate-test"  # its own directory (the real gating record may be present)
             (rec / "ci").mkdir(parents=True)
             (rec / "README.md").write_text(f"The tree was `lez-040-pub` at `{self.HEAD}`.\n")
             (rec / "ci/steps.txt").write_text("1 only-this-line exit 0\n")

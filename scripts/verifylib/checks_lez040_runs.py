@@ -1089,6 +1089,18 @@ def ci_zone_run(ctx):
     return _ci_zone_record(ctx, CI_ZONE)
 
 
+@check(id="lez040-run-ci-zone-gate", family="record", mode="offline", rows=(), evidence=(), needs=("python3", "git"),
+       title="sequencer.yml's job sequencer-zone-v040 run as written at the integrated tree: its record (the run that lets "
+             "the job gate)",
+       what=f"{CI_ZONE}-gate/: the same as lez040-run-ci-zone (CI's check step on the record's facts, the steps in the "
+            "workflow's order each exit 0, every run text of the job among the README's commands), on the zone piece's "
+            "run at the tree with the round-7 scrub fix",
+       against="the record's facts.json files, ci/steps.txt and README.md; the workflow; git's blobs at the run's commit",
+       inputs=(CI_ZONE + "-gate", "checkpoint/attestor/check_zone_v040.py", ".github/workflows/sequencer.yml"))
+def ci_zone_gate_run(ctx):
+    return _ci_zone_record(ctx, CI_ZONE + "-gate")
+
+
 # sequencer.yml's job sequencer-attest-v040, its commands run on the build box as GitHub runs them (the zone piece's
 # record): CI's own check stage re-run on the record offline, its clock at the run's end, and the run's guest ids tied to
 # docs/image-ids.md's LEZ v0.4.0 rows (the stage itself compares the deployed images with the run's guest-ids.tsv).
