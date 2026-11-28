@@ -419,6 +419,15 @@ class Lez040ClientsVerifyTamperTests(unittest.TestCase):
         for leak in ("cd" * 32, "ef" * 32, "12" * 32, base64.b64encode(b"\x12" * 32).decode()[:20]):
             self.assertNotIn(leak, out)
 
+    def test_61_the_recorders_scrub_keeps_lines_when_a_bridge_seed_field_holds_no_seed(self):
+        # Review round 10 (Low): a bridge_seed of true, 0x, null or "" was remembered, and every later line with that
+        # value was dropped. Those lines are kept now; the field itself is still the placeholder.
+        lines = [{"bridge_seed": True}, {"bridge_seed": "0x"}, {"bridge_seed": None}, {"bridge_seed": ""},
+                 {"ok": True, "result": {"active": True}}, {"hex": "0x", "v": None, "s": ""}]
+        out = self._scrub("".join(json.dumps(x) + "\n" for x in lines).encode()).decode().splitlines()
+        self.assertEqual(out[:4], ['{"bridge_seed":"(not recorded)"}'] * 4, out)
+        self.assertEqual(out[4:], ['{"ok":true,"result":{"active":true}}', '{"hex":"0x","v":null,"s":""}'], out)
+
     def test_59_the_recorders_scrub_removes_the_log_without_its_seed_file(self):
         script = (ROOT / "cli/v040/roundtrip-clients.sh").read_text(encoding="utf-8")
         function = re.search(r"^SEED_LINE=.*?^scrub_bridge_seeds\(\) \{\n.*?^\}\n", script, re.M | re.S).group(0)

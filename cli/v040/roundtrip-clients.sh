@@ -95,6 +95,9 @@ def as_bytes(value):
 def remember(value):
     # A redacted seed: its text as given, and the bytes it spells (32 for a bridge seed). One of 8 bytes or more is
     # looked for inside every other value; a shorter one only as a whole value (inside, it would match by chance).
+    # true, false, null and an empty value hold no seed: remembered, they dropped every line with one (round 10).
+    if value is None or isinstance(value, bool) or (isinstance(value, (str, list, dict)) and not value) or value == "0x":
+        return
     raw.add(json.dumps(value, sort_keys=True))
     for b in as_bytes(value):
         if len(b) >= 8:
