@@ -28,11 +28,30 @@ SCRATCH = ROOT / ".scratch" / "verify-lez040-ids-tests"
 CID = "lez040-image-ids"
 
 
-def record() -> Path:
-    recs = sorted((ROOT / M.RECORDS).glob("*/build.json"))
+def record(ws: str = "lez") -> Path:
+    """The first record of workspace `ws` (build.json's "workspace", absent: lez)."""
+    recs = [bj.parent for bj in sorted((ROOT / M.RECORDS).glob("*/build.json"))
+            if json.loads(bj.read_text()).get("workspace", "lez") == ws]
     if not recs:
-        raise unittest.SkipTest(f"no record under {M.RECORDS}")
-    return recs[0].parent
+        raise unittest.SkipTest(f"no {ws} record under {M.RECORDS}")
+    return recs[0]
+
+
+def copy_inputs(dest: Path, recs: list) -> None:
+    """Every input of the records `recs` (their build.json), the records themselves, and the check's other inputs."""
+    rels = []
+    for rec in recs:
+        b = json.loads((rec / "build.json").read_text())
+        rels += M._inputs(ROOT, b["crates"], b.get("workspace", "lez"))
+    for rel in sorted(set(rels)) + [M.TAGS, M.DOC, M.OTHER_BUILD, M.OTHER_BUILD_CHECKPOINT]:
+        src = ROOT / rel
+        if src.is_dir():
+            shutil.copytree(src, dest / rel, ignore=shutil.ignore_patterns("target", ".scratch"), dirs_exist_ok=True)
+        elif src.is_file():
+            (dest / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, dest / rel)
+    for rec in recs:
+        shutil.copytree(rec, dest / rec.relative_to(ROOT), dirs_exist_ok=True)
 
 
 def run(root: Path):
@@ -45,14 +64,7 @@ class ImageIdRecord(unittest.TestCase):
         self.rel = self.rec.relative_to(ROOT)
         self.copy = SCRATCH / self._testMethodName
         shutil.rmtree(self.copy, ignore_errors=True)
-        crates = json.loads((self.rec / "build.json").read_text())["crates"]
-        for rel in M._inputs(ROOT, crates) + [M.RECORDS, M.TAGS, M.DOC, M.OTHER_BUILD]:
-            src = ROOT / rel
-            if src.is_dir():
-                shutil.copytree(src, self.copy / rel, ignore=shutil.ignore_patterns("target", ".scratch"))
-            elif src.is_file():
-                (self.copy / rel).parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(src, self.copy / rel)
+        copy_inputs(self.copy, [bj.parent for bj in sorted((ROOT / M.RECORDS).glob("*/build.json"))])
 
     def tearDown(self):
         shutil.rmtree(self.copy, ignore_errors=True)
@@ -217,6 +229,75 @@ class ImageIdRecord(unittest.TestCase):
     def test_no_record_fails(self):
         shutil.rmtree(self.copy / M.RECORDS)
         self.assertStatus("FAIL", "no record")
+
+
+class CheckpointRecord(unittest.TestCase):
+    """A record of checkpoint/'s methods crates (build.json "workspace": "checkpoint"), alone in a copy of its inputs."""
+
+    def setUp(self):
+        self.rec = record("checkpoint")
+        self.rel = self.rec.relative_to(ROOT)
+        self.copy = SCRATCH / ("cp-" + self._testMethodName)
+        shutil.rmtree(self.copy, ignore_errors=True)
+        copy_inputs(self.copy, [self.rec])
+        # docs/image-ids.md's v0.4.0 section names the LEZ record's guests, which this copy leaves out.
+        (self.copy / M.DOC).unlink()
+
+    def tearDown(self):
+        shutil.rmtree(self.copy, ignore_errors=True)
+
+    def assertStatus(self, status, contains=None):
+        r = run(self.copy)
+        self.assertEqual(r.status, status, "\n".join(r.lines))
+        if contains:
+            self.assertTrue(any(contains in ln for ln in r.lines), f"no line names {contains!r}:\n" + "\n".join(r.lines))
+        return r
+
+    def test_the_copy_passes(self):
+        r = self.assertStatus("PASS")
+        self.assertTrue(any(M.OTHER_BUILD_CHECKPOINT in ln and "3 of 3" in ln for ln in r.lines), r.lines)
+
+    def test_its_inputs_are_the_guests_and_checkpoint_core(self):
+        b = json.loads((self.rec / "build.json").read_text())
+        rels = M._inputs(ROOT, b["crates"], "checkpoint")
+        for want in ("checkpoint/methods-lez-0-4-0", "checkpoint/methods-segment-lez-0-4-0", "checkpoint/guests-lez-0-4-0/segment",
+                     "checkpoint/guests-lez-0-4-0/checkpoint-b", "checkpoint/guests-lez-0-4-0/Cargo.lock",
+                     "checkpoint/guests-lez-0-4-0/Cargo.toml", "checkpoint/crates/checkpoint-core",
+                     "checkpoint/crates/attestor-core", "checkpoint/Cargo.lock", "scripts/guest-rustc"):
+            self.assertIn(want, rels)
+        self.assertNotIn("lez/Cargo.lock", rels)
+
+    def test_the_v040_parser_changed(self):
+        p = self.copy / "checkpoint/crates/checkpoint-core/src/lez_0_4_0/rule.rs"
+        p.write_bytes(p.read_bytes() + b"\n// one more line\n")
+        self.assertStatus("FAIL", "checkpoint/crates/checkpoint-core/src/lez_0_4_0/rule.rs differs")
+
+    def test_the_guest_workspace_lockfile_changed(self):
+        p = self.copy / "checkpoint/guests-lez-0-4-0/Cargo.lock"
+        p.write_bytes(p.read_bytes() + b"\n")
+        self.assertStatus("FAIL", "checkpoint/guests-lez-0-4-0/Cargo.lock differs")
+
+    def test_a_guest_source_changed(self):
+        p = self.copy / "checkpoint/guests-lez-0-4-0/checkpoint-b/src/main.rs"
+        p.write_bytes(p.read_bytes() + b"\n")
+        self.assertStatus("FAIL", "checkpoint/guests-lez-0-4-0/checkpoint-b/src/main.rs differs")
+
+    def test_the_box_build_differs(self):
+        p = self.copy / M.OTHER_BUILD_CHECKPOINT
+        lines = p.read_text().splitlines()
+        i = next(k for k, ln in enumerate(lines) if "\tcheckpoint_b_lez040\t" in ln)
+        cells = lines[i].split("\t")
+        cells[3] = "00" + cells[3][2:]
+        lines[i] = "\t".join(cells)
+        p.write_text("\n".join(lines) + "\n")
+        self.assertStatus("FAIL", "differs from the build record")
+
+    def test_a_crate_not_in_checkpoint_fails(self):
+        b = self.copy / self.rel / "build.json"
+        d = json.loads(b.read_text())
+        d["crates"] = ["methods-rebate"]
+        b.write_text(json.dumps(d))
+        self.assertStatus("FAIL", "not at checkpoint/methods-rebate/")
 
 
 class CompareRebuild(unittest.TestCase):
