@@ -205,6 +205,82 @@ class Lez040ClientsVerifyTamperTests(unittest.TestCase):
             cell["status"], cell["reason"] = "skip", "not reached"
         self._altered(MATRIX, lambda root: _edit_json(root / M2 / "matrix.json", edit), "relayer")
 
+    # --- review round 2 (M4, M5) and round 1 (findings 3, 4): what the checks did not hold before ---
+    def test_40_a_failed_check_removed_from_the_explorer_record(self):
+        def edit(data):
+            data["checks"] = [c for c in data["checks"] if not c["name"].startswith("home: LEZ's genesis")]
+        self._altered(WEB, lambda root: _edit_json(root / WEB_RUN / "explorer/record.json", edit), "15 of 15")
+
+    def test_41_a_failed_check_removed_from_both_page_records(self):
+        def edit(data):
+            data["checks"] = [c for c in data["checks"] if not c["name"].startswith("live: the recipient /1")]
+            data["passed"] = data["total"] = 16
+        self._altered(WEB, lambda root: [_edit_json(root / run / "page/record.json", edit) for run in (WEB_RUN, WEB_RUN_2)],
+                      "17 of 17")
+
+    def test_42_a_check_renamed_in_the_second_run(self):
+        def edit(data):
+            data["checks"][0]["name"] += " (and more)"
+        self._altered(WEB, lambda root: _edit_json(root / WEB_RUN_2 / "page/record.json", edit), "v040-live-1's")
+
+    def test_43_the_registry_lists_a_removed_program(self):
+        def edit(data):
+            check = next(c for c in data["checks"] if c["name"].startswith("registry:"))
+            check["detail"] += ", bridge lock"
+        self._altered(WEB, lambda root: _edit_json(root / WEB_RUN_2 / "explorer/record.json", edit), "registry check")
+
+    def test_44_the_readme_fees(self):
+        self._altered(WEB, lambda root: _replace(root / WEB_RUN / "README.md", "fees 4,968, 4,432", "fees 1,968, 1,432"),
+                      "fees 4,968, 4,432")
+
+    def test_45_the_readme_block(self):
+        self._altered(WEB, lambda root: _replace(root / WEB_RUN / "README.md", "(block 7,", "(block 9,"), "(block 7,")
+
+    def test_46_every_recorded_fee_emptied(self):
+        def edit(data):
+            for send in data["sends"]:
+                send["receipt"]["fee"] = {}
+        self._altered(WEB, lambda root: _edit_json(root / WEB_RUN / "run/facts.json", edit), "receipt")
+
+    def test_47_a_fee_field_deleted(self):
+        self._altered(WEB, lambda root: _edit_json(root / WEB_RUN_2 / "run/facts.json",
+                                                    lambda d: d["sends"][0]["receipt"]["fee"].pop("gas_stor")),
+                      "receipt")
+
+    def test_50_a_bridge_seed_without_0x(self):
+        self._altered(ROUNDTRIP, lambda root: _replace(root / RT_RUN / "run/clients/chain-calls.jsonl",
+                                                       '"bridge_seed":"(not recorded)"', '"bridge_seed":"' + "ab" * 32 + '"'),
+                      "bridge seed")
+
+    def _cell(self, run, match, edit):
+        def change(data):
+            edit(next(c for c in data["results"] if match(c)))
+        return lambda root: _edit_json(root / run / "matrix.json", change)
+
+    def test_60_a_refusing_cell_received_submit_system_approval(self):
+        self._altered(MATRIX, self._cell(M2, lambda c: (c["client"], c["network"]) == ("rust:seqnet-txs", "gateway-rc3")
+                                         and c["status"] == "pass",
+                                         lambda c: c.update(received_methods=["getSequencerStatus", "submitSystemApproval"])),
+                      "received a transaction")
+
+    def test_61_a_refusing_cell_read_further(self):
+        self._altered(MATRIX, self._cell(M2, lambda c: (c["client"], c["network"]) == ("rust:seqnet-fund", "rc3")
+                                         and c["status"] == "pass",
+                                         lambda c: c.update(received_methods=["getSequencerStatus", "getAccountsNonces",
+                                                                              "getAccountBalance"])),
+                      "more than the version probe")
+
+    def test_62_a_relayer_refusal_turned_into_acceptance(self):
+        def edit(c):
+            c.update(exit_code=0, observed={"version": "accepted"}, output="match accepted; command continued")
+        self._altered(MATRIX, self._cell(M2, lambda c: (c["client"], c["network"], c["build"]) ==
+                                         ("rust:ferrata-relayer", "rc3", "v0.4.0"), edit), "refuse not shown")
+
+    def test_63_a_lez_read_cell_without_the_version_probe(self):
+        self._altered(MATRIX, self._cell(M1, lambda c: (c["client"], c["network"]) == ("py:lez-read", "v040"),
+                                         lambda c: c.update(received_methods=["getLastBlockId"])),
+                      "version probe was not the first request")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
