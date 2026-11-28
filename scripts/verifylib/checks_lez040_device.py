@@ -200,11 +200,17 @@ def lez040_run_device(ctx):
             seen[job] += 1
             r = json.loads((rd / "run.json").read_text())
             where = rd.relative_to(root)
+            number = int(rd.name.split("-")[1])
+            if r.get("run") != number:
+                problems.append(f"{where}/run.json: run {r.get('run')}, its directory is run {number}")
             if r.get("exit_code") != 0 or r.get("settle_exit") != 0 or (r.get("gnu_time") or {}).get("exit_status") != "0":
                 problems.append(f"{where}: prove exit {r.get('exit_code')} (GNU time {(r.get('gnu_time') or {}).get('exit_status')}),"
                                 f" settle exit {r.get('settle_exit')}")
             settle = (rd / "settle.log").read_text(errors="replace")
             prove = (rd / "prove.log").read_text(errors="replace")
+            logged = [ln.strip() for ln in prove.splitlines() if "REAL PROOF" in ln or "DRY RUN" in ln]
+            if logged != [ln.strip() for ln in r.get("proof_lines") or []]:
+                problems.append(f"{where}: run.json's proof lines are not prove.log's")
             for name, text in (("prove.log", prove), ("settle.log", settle)):
                 bad = [m for m in BAD_MARKS if m in text]
                 if bad:
@@ -242,7 +248,7 @@ def lez040_run_device(ctx):
                     problems.append(f"{where}/settle.log: no 'SETTLED FROM {t} (receipt verified)' at {len(data)} bytes")
                 if f"transaction {len(data)} bytes" not in prove:
                     problems.append(f"{where}/prove.log: no proof line for a {len(data)}-byte transaction")
-            if r.get("run") == 1:
+            if number == 1:
                 tampered = {x.get("tx"): x for x in r.get("tamper") or []}
                 for t in JOBS[job]["txs"]:
                     x = tampered.get(t)
