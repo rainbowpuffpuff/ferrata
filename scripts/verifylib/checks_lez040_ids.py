@@ -407,8 +407,9 @@ PINS = dict(id="lez040-checkpoint-pins", family="hash", mode="offline", needs=("
        title="The v0.4.0 checkpoint programs' ids where the vault and its tools pin them; the real-proof fixture held "
              "to its input",
        what=f"{CP_SUITE}'s CHECKPOINT_B_LEZ040_IMAGE_ID, the fixture {CP_FIXTURE} (its imageId, journal and fields), "
-            f"{CP_DEPLOY_CORE}'s v0.4.0 pair (its IDS_31, read from the source and held to be the only value the tool "
-            f"can use), {CP_TEMPLATE}; the proof's records in {CP_PROOF}/",
+            f"{CP_DEPLOY_CORE}'s v0.4.0 pair (its IDS_31 literals, read from the source, with a syntactic hold over it "
+            f"and {CP_DEPLOY_TOOL}: plain and reflective changes to the table refused, not a guarantee of the value the "
+            f"running tool uses), {CP_TEMPLATE}; the proof's records in {CP_PROOF}/",
        against=f"the checkpoint records' ids.tsv ({RECORDS}/, held to the source by lez040-image-ids) and the build box's "
                f"{OTHER_BUILD_CHECKPOINT}; the fixture input's meta ({CP_FIXTURE_INPUT}/cp-lez040-b.json, held to "
                "checkpoint-core by its test) and the input's sha256",
