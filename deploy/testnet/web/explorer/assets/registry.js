@@ -2,9 +2,9 @@
 // checked live against the loader header on this network; LEZ's built-in programs; the apps and tools; how to deploy.
 
 import { shell, el, kv, table, panel, badge, accountLink, setTitle, href, loadIdl, copyButton } from "./ui.js";
-import { hex, b58, fmtInt, shortHex, fromB58 } from "./util.js";
-import { LOADER_IDL, PROGRAM_LOADER_ID, builtinProgramId, NATIVE_TOKEN_PROGRAM_ID } from "./lez.js";
-import { builtinPrograms } from "./lez040.js";
+import { hex, fmtInt, shortHex, fromB58 } from "./util.js";
+import { LOADER_IDL, PROGRAM_LOADER_ID } from "./lez.js";
+import { builtinPanel } from "./registry_builtins.js";
 
 const { main, config, rpc } = await shell("registry");
 setTitle("Programs and apps");
@@ -18,7 +18,7 @@ main.replaceChildren(
   el("p", { class: "muted" }, "Every program on LEZ is a RISC Zero guest, named on chain by its image id: the hash of its exact binary. Ferrata's binaries build reproducibly (the same commit gives the same ids on any machine), so you can rebuild one and compare its id with the header on this network."),
   el("h2", {}, "Ferrata's programs"),
   progBox,
-  builtinPanel(),
+  builtinPanel(rpc),
   appsPanel(),
   deployPanel(),
 );
@@ -74,27 +74,6 @@ async function programCard(p) {
     ]),
     idlInfo,
   );
-}
-
-function builtinPanel() {
-  const note = el("p", { class: "muted small" }, "Programs every LEZ v0.4 zone carries; their account ids are fixed by name.");
-  const box = panel(el("h2", {}, "Built into LEZ"), note);
-  const list = el("div");
-  box.append(list);
-  rpc.lezVersion().catch(() => "v0.4.0-rc3").then((version) => {
-    note.textContent = version === "v0.4.0"
-      ? "Programs every LEZ v0.4.0 zone carries: the system programs are accounts of system_upgrader, derived from each name (LEZ #946); v0.4.0 has no cross-zone programs (LEZ #1147)."
-      : "Programs every LEZ v0.4 zone carries; their account ids are fixed by name (SHA-256 of a prefix and the name).";
-    list.replaceChildren(table(["Program", "Account", "What it does"], builtinPrograms(version)
-      .map(([name, id, what]) => [el("strong", {}, name), accountLink(id), el("span", { class: "wrap small" }, what)])));
-  });
-  const circuit = el("p", { class: "small muted" }, "privacy-preserving circuit: …");
-  box.append(circuit);
-  rpc.programIds().then((ids) => {
-    const c = ids.privacy_preserving_circuit;
-    circuit.replaceChildren("Privacy-preserving circuit image id (getProgramIds): ", el("span", { class: "mono" }, c ? `0x${c}` : "not reported"));
-  }).catch(() => circuit.replaceChildren("getProgramIds did not answer"));
-  return box;
 }
 
 function appsPanel() {

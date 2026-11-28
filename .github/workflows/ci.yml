@@ -490,6 +490,8 @@ jobs:
         run: node --test deploy/testnet/web/wallet/test/net.test.mjs
       - name: The explorer's LEZ v0.4.0 decoder and version choice on the same vectors (rc3's lez.js unchanged)
         run: node --test deploy/testnet/web/explorer/test/decode040.test.mjs deploy/testnet/web/explorer/test/v040_programs.test.mjs
+      - name: rc3's explorer pages as before v0.4.0 (activity, registry, dead letters) and the wallet's private tab per version
+        run: node --test deploy/testnet/web/explorer/test/rc3_compat.test.mjs deploy/testnet/web/wallet/test/private.test.mjs
       - name: The IDLs are what idl/tools/msg_idl.py writes
         run: python3 -I idl/tools/msg_idl.py --check
       - name: Free disk space

@@ -30,9 +30,9 @@ export async function activityOf(tx, block, index, programs, config) {
   }
   if (!root) return null;
   const { info, decoded } = await programs.decodeMessage(root.to.program_account_id, root.message);
-  // Ferrata's programs by their configured key; LEZ's own system programs (kind "builtin") only by name, below: LEZ's
-  // bridge program is named "bridge" too, and its deposits (genesis allocations among them) are not Ferrata's.
-  const key = info && info.kind === "ferrata" ? info.key || info.name : null;
+  // On v0.4.0 (receipt-bearing blocks), Ferrata's programs match by configured key; LEZ's own system programs only by
+  // name, below: its bridge is named "bridge" too. rc3 keeps its old key-or-name rule, including for that bridge.
+  const key = info && (!Array.isArray(block.receipts) || info.kind === "ferrata") ? info.key || info.name : null;
   const name = decoded ? decoded.ins.name : null;
   const args = decoded ? decoded.args : [];
   if (!tx.witnesses.length && (key === "clock" || key === "fee" || info.name === "clock" || info.name === "fee")) return null;
