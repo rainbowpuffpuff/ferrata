@@ -1,0 +1,375 @@
+Installing forge-std in spike/tmp/r1core/v040/src/vault/lib/forge-std (url: Some("https://github.com/foundry-rs/forge-std"), tag: Some("v1.10.0"))
+Cloning into 'spike/tmp/r1core/v040/src/vault/lib/forge-std'...
+    Installed forge-std v1.10.0
+Installing openzeppelin-contracts in spike/tmp/r1core/v040/src/vault/lib/openzeppelin-contracts (url: Some("https://github.com/OpenZeppelin/openzeppelin-contracts"), tag: Some("v5.4.0"))
+Cloning into 'spike/tmp/r1core/v040/src/vault/lib/openzeppelin-contracts'...
+Submodule 'lib/erc4626-tests' (https://github.com/a16z/erc4626-tests.git) registered for path 'lib/erc4626-tests'
+Submodule 'lib/forge-std' (https://github.com/foundry-rs/forge-std) registered for path 'lib/forge-std'
+Submodule 'lib/halmos-cheatcodes' (https://github.com/a16z/halmos-cheatcodes) registered for path 'lib/halmos-cheatcodes'
+Cloning into 'spike/tmp/r1core/v040/src/vault/lib/openzeppelin-contracts/lib/erc4626-tests'...
+Cloning into 'spike/tmp/r1core/v040/src/vault/lib/openzeppelin-contracts/lib/forge-std'...
+Cloning into 'spike/tmp/r1core/v040/src/vault/lib/openzeppelin-contracts/lib/halmos-cheatcodes'...
+    Installed openzeppelin-contracts v5.4.0
+Installing risc0-ethereum in spike/tmp/r1core/v040/src/vault/lib/risc0-ethereum (url: Some("https://github.com/risc0/risc0-ethereum"), tag: Some("v3.1.0"))
+Cloning into 'spike/tmp/r1core/v040/src/vault/lib/risc0-ethereum'...
+Submodule 'lib/forge-std' (https://github.com/foundry-rs/forge-std) registered for path 'lib/forge-std'
+Submodule 'lib/openzeppelin-contracts' (https://github.com/OpenZeppelin/openzeppelin-contracts) registered for path 'lib/openzeppelin-contracts'
+Cloning into 'spike/tmp/r1core/v040/src/vault/lib/risc0-ethereum/lib/forge-std'...
+Cloning into 'spike/tmp/r1core/v040/src/vault/lib/risc0-ethereum/lib/openzeppelin-contracts'...
+Submodule 'lib/erc4626-tests' (https://github.com/a16z/erc4626-tests.git) registered for path 'lib/openzeppelin-contracts/lib/erc4626-tests'
+Submodule 'lib/forge-std' (https://github.com/foundry-rs/forge-std) registered for path 'lib/openzeppelin-contracts/lib/forge-std'
+Submodule 'lib/halmos-cheatcodes' (https://github.com/a16z/halmos-cheatcodes) registered for path 'lib/openzeppelin-contracts/lib/halmos-cheatcodes'
+Cloning into 'spike/tmp/r1core/v040/src/vault/lib/risc0-ethereum/lib/openzeppelin-contracts/lib/erc4626-tests'...
+Cloning into 'spike/tmp/r1core/v040/src/vault/lib/risc0-ethereum/lib/openzeppelin-contracts/lib/forge-std'...
+Cloning into 'spike/tmp/r1core/v040/src/vault/lib/risc0-ethereum/lib/openzeppelin-contracts/lib/halmos-cheatcodes'...
+    Installed risc0-ethereum v3.1.0
+vault_libs: forge-std (foundry-rs/forge-std@v1.10.0): 60 files, tree hash ddb80f51bf3ae961da3520a409f99a22286c9b0e93bae5d66664ba482768a9e5: as pinned
+vault_libs: openzeppelin-contracts (OpenZeppelin/openzeppelin-contracts@v5.4.0): 834 files, tree hash 1059160495f67b1c74bce2cecaa0018c7686d16e0203e68f2d14af928e65c77d: as pinned
+vault_libs: risc0-ethereum (risc0/risc0-ethereum@v3.1.0): 911 files, tree hash 4d9296b0ef5411b786bb147191ba40b9386c40745448d83ea29f90fa41cf7b1a: as pinned
+warning: lee@0.1.0: Generated module at spike/tmp/r1core/v040/src/lez/target/debug/build/lee-2865d15886dbbe1c/out/lee/privacy_preserving_circuit/mod.rs
+warning: programs@0.1.0: Generated module at spike/tmp/r1core/v040/src/lez/target/debug/build/programs-388cf71b7ec0c8df/out/lez/programs/mod.rs
+   Compiling methods v0.1.0 (spike/tmp/r1core/v040/src/lez/methods)
+   Compiling harness v0.1.0 (spike/tmp/r1core/v040/src/lez/harness)
+warning: use of deprecated function `risc0_zkvm::is_dev_mode`: dev-mode can be enabled programatically, so this function is no longer authoritative. Use `ProverOpts::is_dev_mode` or `VerifierContext::is_dev_mode`
+  --> harness/src/bin/prove_vault_claim.rs:86:27
+   |
+86 |     let dev = risc0_zkvm::is_dev_mode();
+   |                           ^^^^^^^^^^^
+   |
+   = note: `#[warn(deprecated)]` on by default
+
+warning: use of deprecated function `risc0_zkvm::is_dev_mode`: dev-mode can be enabled programatically, so this function is no longer authoritative. Use `ProverOpts::is_dev_mode` or `VerifierContext::is_dev_mode`
+   --> harness/src/bin/prove_vault_claim.rs:244:24
+    |
+244 |         if risc0_zkvm::is_dev_mode() { "RISC0_DEV_MODE on: a fake receipt passes too" } else { "receipt verified" };
+    |                        ^^^^^^^^^^^
+
+warning: `harness` (bin "prove_vault_claim") generated 2 warnings
+    Finished `test` profile [optimized] target(s) in 14.26s
+     Running tests/privacy_suite.rs (target/debug/deps/privacy_suite-e2637a0363650278)
+
+running 1 test
+privacy suite, LEZ half: proofs dev; bridge image 7e39359d8d447d6e98696a4a64266c0d12aaa2a2bdcfd0a3704545fbbfbc26e0
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+lez:claim:private:00: proven in 1.3 s (fake), receipt 34 bytes, transaction 3345 bytes
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+lez:claim:private:01: proven in 1.3 s (fake), receipt 34 bytes, transaction 3345 bytes
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+lez:claim:private:02: proven in 1.3 s (fake), receipt 34 bytes, transaction 3345 bytes
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+lez:claim:private:03: proven in 1.3 s (fake), receipt 34 bytes, transaction 3345 bytes
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+lez:claim:private:04: proven in 1.3 s (fake), receipt 34 bytes, transaction 3345 bytes
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+lez:claim:private:05: proven in 1.3 s (fake), receipt 34 bytes, transaction 3345 bytes
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+lez:claim:private:06: proven in 1.3 s (fake), receipt 34 bytes, transaction 3345 bytes
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+lez:claim:private:07: proven in 1.3 s (fake), receipt 34 bytes, transaction 3345 bytes
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+lez:claim:private:08: proven in 1.3 s (fake), receipt 34 bytes, transaction 3345 bytes
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+lez:claim:private:09: proven in 1.3 s (fake), receipt 34 bytes, transaction 3345 bytes
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+lez:claim:private:10: proven in 1.3 s (fake), receipt 34 bytes, transaction 3345 bytes
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+lez:claim:private:11: proven in 1.4 s (fake), receipt 34 bytes, transaction 3345 bytes
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+lez:claim:private:12: proven in 1.3 s (fake), receipt 34 bytes, transaction 3345 bytes
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+lez:claim:private:13: proven in 1.2 s (fake), receipt 34 bytes, transaction 3345 bytes
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+lez:claim:private:14: proven in 1.3 s (fake), receipt 34 bytes, transaction 3345 bytes
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+lez:claim:private:15: proven in 1.3 s (fake), receipt 34 bytes, transaction 3345 bytes
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+lez:claim:private:16: proven in 1.2 s (fake), receipt 34 bytes, transaction 3345 bytes
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+lez:claim:private:17: proven in 1.3 s (fake), receipt 34 bytes, transaction 3345 bytes
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+lez:claim:private:18: proven in 1.2 s (fake), receipt 34 bytes, transaction 3345 bytes
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+lez:claim:private:19: proven in 1.4 s (fake), receipt 34 bytes, transaction 3345 bytes
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+lez:burn:private:00: proven in 0.8 s (fake), receipt 34 bytes, transaction 2828 bytes
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+lez:burn:private:01: proven in 0.8 s (fake), receipt 34 bytes, transaction 2828 bytes
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+lez:burn:private:02: proven in 0.8 s (fake), receipt 34 bytes, transaction 2828 bytes
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+lez:burn:private:03: proven in 0.8 s (fake), receipt 34 bytes, transaction 2828 bytes
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+lez:burn:private:04: proven in 0.8 s (fake), receipt 34 bytes, transaction 2828 bytes
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+lez:burn:private:05: proven in 0.8 s (fake), receipt 34 bytes, transaction 2828 bytes
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+lez:burn:private:06: proven in 0.8 s (fake), receipt 34 bytes, transaction 2828 bytes
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+lez:burn:private:07: proven in 0.8 s (fake), receipt 34 bytes, transaction 2828 bytes
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+lez:burn:private:08: proven in 0.8 s (fake), receipt 34 bytes, transaction 2828 bytes
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+lez:burn:private:09: proven in 0.8 s (fake), receipt 34 bytes, transaction 2828 bytes
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+lez:burn:private:10: proven in 0.8 s (fake), receipt 34 bytes, transaction 2828 bytes
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+lez:burn:private:11: proven in 0.8 s (fake), receipt 34 bytes, transaction 2828 bytes
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+lez:burn:private:12: proven in 0.8 s (fake), receipt 34 bytes, transaction 2828 bytes
+test privacy_suite_lez_half has been running for over 60 seconds
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+lez:burn:private:13: proven in 0.8 s (fake), receipt 34 bytes, transaction 2828 bytes
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+lez:burn:private:14: proven in 0.7 s (fake), receipt 34 bytes, transaction 2828 bytes
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+lez:burn:private:15: proven in 0.7 s (fake), receipt 34 bytes, transaction 2828 bytes
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+lez:burn:private:16: proven in 0.7 s (fake), receipt 34 bytes, transaction 2828 bytes
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+lez:burn:private:17: proven in 0.7 s (fake), receipt 34 bytes, transaction 2828 bytes
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+lez:burn:private:18: proven in 0.7 s (fake), receipt 34 bytes, transaction 2828 bytes
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+lez:burn:private:19: proven in 0.8 s (fake), receipt 34 bytes, transaction 2828 bytes
+bridge core recover_burns over the 20 LEZ notes (v2 mac): 20 found
+privacy suite, LEZ half: 82 records (20 private claims, 20 burns, 20 plaintext claims, 20 naive) in spike/tmp/r1core/v040/src/target/privacy
+test privacy_suite_lez_half ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 105.60s
+
+Compiling 51 files with Solc 0.8.26
+Solc 0.8.26 finished in 4.99s
+Compiler run successful!
+
+Ran 1 test for test/PrivacySuite.t.sol:PrivacySuiteTest
+[PASS] test_privacySuite_ethereumHalf() (gas: 248376132)
+Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 451.80ms (448.01ms CPU time)
+
+Ran 1 test suite in 455.79ms (451.80ms CPU time): 1 tests passed, 0 failed, 0 skipped (1 total tests)
+{
+ "gate": {
+  "deposit (A: private destinations)": true,
+  "deposit (B: public destinations)": true,
+  "claim, private (default)": false,
+  "claim, naive nullifier N = fid": false,
+  "claim, plaintext": false,
+  "burn, private holding": false,
+  "release, NOut of the release statement": true,
+  "release, naive NOut = burnId": true
+ },
+ "adversary": {
+  "inbound, private (default)": 0.05,
+  "inbound, naive nullifier N = fid": 1.0,
+  "inbound, plaintext claim": 1.0,
+  "outbound, private (default)": 0.05,
+  "outbound, naive NOut = burnId": 1.0,
+  "round trip: deposit to release (informational)": 0.05,
+  "on LEZ: claim to burn (informational)": 0.0475
+ },
+ "recovery": {
+  "unclaimed_found": 10,
+  "unclaimed_expected": 10,
+  "claimed_seen_as_claimed": 10,
+  "unreleased_found": 10,
+  "unreleased_expected": 10,
+  "released_seen_as_released": 10,
+  "foreign_items": 0,
+  "nout_matches_vault": 20,
+  "recipients_decrypted_correctly": 20,
+  "rust_core": 20
+ }
+}
+ok  0 suite: the record is the 20-user suite's (adversary.py's chance is 1/20): 20 users, chance 0.0500
+ok  1 gate: deposit (A: private destinations): the private default group passes the differential gate (Privacy #4: the connecting information is absent from the submitted data): pass=True
+FAIL  1 gate: claim, private (default): the private default group passes the differential gate (Privacy #4: the connecting information is absent from the submitted data): pass=False (lez:claim:private:01 vs lez:claim:private:00: part tx differs at byte 5 of 1425/1425 after the cut (0107000000…)
+FAIL  1 gate: burn, private holding: the private default group passes the differential gate (Privacy #4: the connecting information is absent from the submitted data): pass=False (lez:burn:private:01 vs lez:burn:private:00: part tx differs at byte 5 of 862/862 after the cut (01040000000045…)
+ok  1 gate: release, NOut of the release statement: the private default group passes the differential gate (Privacy #4: the connecting information is absent from the submitted data): pass=True
+ok  1 control: claim, naive nullifier N = fid is found linkable (the gate fails on it, or the adversary identifies it): the gate fails on the group, and the adversary identifies it (1.0000)
+ok  1 control: claim, plaintext is found linkable (the gate fails on it, or the adversary identifies it): the gate fails on the group, and the adversary identifies it (1.0000)
+ok  1 control: release, naive NOut = burnId is found linkable (the gate fails on it, or the adversary identifies it): the adversary identifies it (success 1.0000, 20 of 20)
+ok  2 adversary: inbound, private (default) is at chance (Privacy #1: 'no correlation derivable from public state identifies the true deposit-to-mint pairing better than chance'): success 0.0500 vs chance 0.0500 (tolerance 1e-12)
+ok  2 adversary: inbound, private (default) identifies no pair exactly: 0 of 20
+ok  2 adversary: outbound, private (default) is at chance (Privacy #1: 'no correlation derivable from public state identifies the true deposit-to-mint pairing better than chance'): success 0.0500 vs chance 0.0500 (tolerance 1e-12)
+ok  2 adversary: outbound, private (default) identifies no pair exactly: 0 of 20
+ok  2 adversary: control inbound, naive nullifier N = fid succeeds on the deliberately linkable variant: success 1.0000 (bar 0.5); 20 of 20 identified exactly (bar 10)
+ok  2 adversary: control inbound, plaintext claim succeeds on the deliberately linkable variant: success 1.0000 (bar 0.5); 20 of 20 identified exactly (bar 10)
+ok  2 adversary: control outbound, naive NOut = burnId succeeds on the deliberately linkable variant: success 1.0000 (bar 0.5); 20 of 20 identified exactly (bar 10)
+ok  3 hidden: deposit hides the LEZ destination (Privacy #4: what must stay hidden is absent from all submitted transaction data): 0 of 100 values found in the records' public bytes (bar: at least 40)
+ok  3 hidden: claim hides which deposit and a private destination (Privacy #4: what must stay hidden is absent from all submitted transaction data): 0 of 180 values found in the records' public bytes (bar: at least 40)
+ok  3 hidden: burn hides the holder and the recipient (Privacy #4: what must stay hidden is absent from all submitted transaction data): 0 of 160 values found in the records' public bytes (bar: at least 40)
+ok  3 hidden: release hides which burn (Privacy #4: what must stay hidden is absent from all submitted transaction data): 0 of 240 values found in the records' public bytes (bar: at least 40)
+ok  3 hidden: no value recorded as FOUND: none
+ok  4 recovery: every unclaimed deposit recovered (Privacy #4: the seed alone, which never leaves the user's control, is the only thing that connects the legs): 10 of 10
+ok  4 recovery: every claimed deposit seen as claimed (Privacy #4: the seed alone, which never leaves the user's control, is the only thing that connects the legs): 10 of 10
+ok  4 recovery: every unreleased burn recovered (Privacy #4: the seed alone, which never leaves the user's control, is the only thing that connects the legs): 10 of 10
+ok  4 recovery: every released burn seen as released (Privacy #4: the seed alone, which never leaves the user's control, is the only thing that connects the legs): 10 of 10
+ok  4 recovery: no other user's item taken as own (Privacy #4: the seed alone, which never leaves the user's control, is the only thing that connects the legs): 0 foreign items
+ok  4 recovery: every recipient decrypted and authenticated (Privacy #4: the seed alone, which never leaves the user's control, is the only thing that connects the legs): 20 of 20
+ok  4 recovery: every recovered NOut equals the vault's (Privacy #4: the seed alone, which never leaves the user's control, is the only thing that connects the legs): 20 of 20
+ok  4 recovery: the bridge core's recover_burns finds every burn (Privacy #4: the seed alone, which never leaves the user's control, is the only thing that connects the legs): 20 of 20
+ok  4 recovery: each user's wallet finds exactly its one deposit and one burn, recipient ok (Privacy #4: the seed alone, which never leaves the user's control, is the only thing that connects the legs): 20 of 20 wallets
+FAIL  5 published: fields.md equals the committed file byte for byte (Privacy #6: the published tables, fields.md's third-party view included, are what the code produces): first difference at line 70: '| `proof.claim` | 33 | 20 distinct | UNCLASSIFIED |  | - |' vs '| `proof.claim` | 4500 | 20 distinct | a function of public …'
+FAIL  5 published: b6.md equals the committed file byte for byte (Privacy #6: the published tables, fields.md's third-party view included, are what the code produces): first difference at line 65: '- `proof.claim`: 20 distinct; UNCLASSIFIED' vs '- `proof.claim`: 20 distinct; a function of public data; the…'
+FAIL  5 published: summary.md equals the committed file byte for byte (Privacy #6: the published tables, fields.md's third-party view included, are what the code produces): first difference at line 3: 'Bridge program image `7e39359d8d447d6e98696a4a64266c0d12aaa2…' vs 'Bridge program image `9d02d54d56b026079e94c8d9b12db69f3a96b7…'
+FAIL  5 published: results.json equals the committed file byte for byte (Privacy #6: the published tables, fields.md's third-party view included, are what the code produces): first difference at line 12: '   "pass": false,' vs '   "pass": true,'
+summary: 6 of 33 checks FAILED

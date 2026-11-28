@@ -1538,4 +1538,122 @@ mod tests {
         assert!(Deployment::load(&dir.join("theirs")).is_err());
         fs::remove_dir_all(&dir).unwrap();
     }
+
+    /// LEZ #946 on v0.4.0 (catalogue C2): the loader moved into LEE (`program_loader_core` at `lee/program_loader`).
+    /// `sign_deploy`'s transactions pass LEZ's stateless checks (`SignedTransaction::check_stateless`: signers, nonces
+    /// and signatures agree) and, handed to LEZ v0.4.0's own loader (`handle_message`) with the grants LEZ's
+    /// `root_grants` gives a public root (each actor declared `Signer` whose account the signatures authorize), write
+    /// the segment chain LEZ's deployer would split (`build_segments`), tail first; LEZ's resolver (`get_program_via`)
+    /// and `day1`'s own reader (`segment_of`, the walk of `inspect`) read the program's bytes back from those states.
+    /// Not the stateful checks (nonces and key states against accounts) nor a sequencer's settlement; the header's
+    /// image id is not computed here (LEZ computes it from a real program's ELF; this one is a stand-in), only its
+    /// message checked.
+    #[cfg(feature = "lez-040")]
+    #[test]
+    fn a_deployment_writes_the_chain_lez_v040s_loader_reads_back() {
+        use lee::SignedTransaction as _;
+        use lee_core::{
+            account::ActorState,
+            execution_state::Authority,
+            program::{ProgramHeader, ReceiveInput},
+        };
+        use program_loader_core::{build_segments, get_program_via, handle_message, LoaderActorState};
+        use std::{
+            collections::BTreeSet,
+            panic::{catch_unwind, AssertUnwindSafe},
+        };
+        type Call = (Actor, BTreeSet<Actor>, LoaderMessage);
+
+        let user_elf: Vec<u8> =
+            (0..2 * program_loader_core::MAX_SEGMENT_DATA_LEN + 1_000).map(|i| (i * 31 % 251) as u8).collect();
+        let binary =
+            GuestBinary { name: "stand-in".into(), bytes: Vec::new(), user_elf: user_elf.clone(), image_id: [7; 8] };
+        let header = fresh_key().unwrap();
+        let d = Deployment {
+            account: id_of(&header),
+            header: Some(header),
+            segments: (0..3).map(|_| fresh_key().unwrap()).collect(),
+        };
+        let seg_ids: Vec<AccountId> = d.segments.iter().map(id_of).collect();
+        let txs = sign_deploy(&fresh_key().unwrap(), 0, &d, &binary, (1, 1)).unwrap();
+        assert_eq!(txs.len(), 4, "three segments and the header");
+
+        // Each transaction, checked as LEZ checks it before execution, and its root call with the grants LEZ's
+        // `root_grants` gives it (`lee/state_machine/core/src/execution_state.rs`).
+        let calls: Vec<Call> = txs
+            .iter()
+            .map(|(tx, _)| {
+                let LeeTransaction::Public(tx) = tx else { panic!("a deploy transaction is public") };
+                tx.check_stateless().expect("LEZ's stateless checks: signers, nonces and signatures agree");
+                let m = tx.message();
+                let context = &m.public_context;
+                let grants = context
+                    .actors
+                    .iter()
+                    .filter(|(a, auth)| {
+                        **auth == Authority::Signer && context.authorized_accounts.contains(&a.account_id)
+                    })
+                    .map(|(a, _)| *a)
+                    .collect();
+                (m.execution.root.to, grants, borsh::from_slice(&m.execution.root.message).expect("a loader message"))
+            })
+            .collect();
+
+        // LEZ's own split of the ELF over these accounts, written tail first; then the header, immutable.
+        let split = build_segments(&user_elf, &seg_ids).unwrap();
+        for (i, (to, grants, msg)) in calls[..3].iter().enumerate() {
+            let k = 2 - i;
+            assert_eq!(*to, Actor::new(seg_ids[k], PROGRAM_LOADER_ACCOUNT_ID));
+            assert!(grants.contains(to), "segment {k}'s key signs for it");
+            let LoaderMessage::WriteSegment { bytecode, next_segment } = msg else { panic!("{msg:?}") };
+            assert_eq!((bytecode, next_segment), (&split[k].bytecode, &split[k].next_segment), "segment {k}");
+        }
+        assert_eq!(calls[3].0, Actor::new(d.program(), PROGRAM_LOADER_ACCOUNT_ID));
+        assert!(calls[3].1.contains(&calls[3].0), "the header's key signs for it");
+        assert_eq!(calls[3].2, LoaderMessage::CreateHeader { first_segment: seg_ids[0], immutable: true });
+
+        let empty = ActorState::default();
+        let input = |(to, grants, msg): &Call| ReceiveInput {
+            receiver: *to,
+            from: None,
+            grants: grants.clone(),
+            pre_state: ActorState::default(),
+            message: borsh::to_vec(msg).unwrap(),
+        };
+        // Head first, LEZ's loader refuses the head (its next segment holds nothing yet): the order matters.
+        let mut states: BTreeMap<AccountId, ActorState> = BTreeMap::new();
+        let head_first = catch_unwind(AssertUnwindSafe(|| {
+            handle_message(&input(&calls[2]), |id| states.get(&id).unwrap_or(&empty))
+        }));
+        assert!(head_first.is_err(), "the head before its next segment is refused");
+        // Without the grant (the segment's key not signing), refused too.
+        let mut unsigned = input(&calls[0]);
+        unsigned.grants.clear();
+        assert!(catch_unwind(AssertUnwindSafe(|| handle_message(&unsigned, |_| &empty))).is_err());
+
+        // In the order signed, each segment is written.
+        for call in &calls[..3] {
+            let (transition, _) = handle_message(&input(call), |id| states.get(&id).unwrap_or(&empty));
+            states.insert(call.0.account_id, transition.response.post_state.expect("the loader writes the segment"));
+        }
+        let header = ProgramHeader { image_id: binary.image_id, program_first_segment: seg_ids[0], immutable: true };
+        states.insert(d.program(), header.to_loader_actor_state().into());
+
+        let (image_id, elf) = get_program_via(d.program(), |id| states.get(&id)).expect("LEZ resolves the program");
+        assert_eq!(image_id, binary.image_id);
+        assert!(elf == user_elf, "LEZ reads back the program's bytes");
+
+        // day1's reader: the header (the drivers' `program_header`) and the walk `inspect` makes through `segment_of`.
+        let read_header = crate::programs::program_header(&states[&d.program()]).expect("the header");
+        assert_eq!(read_header.program_first_segment, seg_ids[0]);
+        let (mut next, mut read) = (Some(read_header.program_first_segment), Vec::new());
+        while let Some(id) = next {
+            let segment = segment_of(&states[&id]).expect("a segment");
+            read.extend_from_slice(&segment.bytecode);
+            next = segment.next_segment;
+        }
+        assert!(read == user_elf, "day1 reads back the program's bytes");
+        assert!(segment_of(&states[&d.program()]).is_none(), "a header is not read as a segment");
+        assert!(crate::programs::program_header(&states[&seg_ids[2]]).is_none(), "nor a segment as a header");
+    }
 }

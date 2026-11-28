@@ -13,11 +13,13 @@
 //! transactions, the same executor sessions, the same sizes — so that a change which would
 //! invalidate the record fails here, and the measurements have to be redone.
 //!
-//! On LEZ v0.4.0 (feature `lez-040`) none of the record's numbers below is asserted: the record
-//! measured the release candidates' builds (RISC Zero 3.0.5), and v0.4.0's programs (3.1.0) and
-//! transaction encoding differ. There the cycles, sizes and shapes are printed beside the record,
-//! and what is still checked is that each transition executes and verifies (exit code 0), that the
-//! consumer and the claim verify in two transitions, and the deposit's destination.
+//! On LEZ v0.4.0 (feature `lez-040`) the p4 records measured other builds (the release candidates', RISC Zero 3.0.5)
+//! and another circuit (v0.4.0's private fees are cheaper to prove, LEZ #1146), so there the same checks hold v0.4.0's
+//! own record (module `v040`; `lez/results/v0.4.0/costs/README.md`): the programs' transitions (user cycles, segments,
+//! cycles with padding) as this file measured them on v0.4.0 in dev mode, each transaction's size with its proof at
+//! `fee_core::market::PROOF_BYTES` (223,047: what v0.4.0 charges a proof at, and the most it accepts, LEZ #1044, so
+//! these are the sizes LEZ charges), and the shapes (v0.4.0's compact fee fallback). The circuit's own rows are not
+//! measured on v0.4.0 (dev mode cannot; the record's are another circuit's): they print as such.
 //!
 //! What is checked against the record (on the release candidates), and where the record states it:
 //!
@@ -98,53 +100,6 @@ const RESERVE: u128 = 100_000_000;
 // line N.
 // ---------------------------------------------------------------------------------------------
 
-/// The programs' private transitions the real proofs proved, per proof in their order: user
-/// cycles, segments, cycles with padding (each segment's `2^po2`). The record states them from
-/// the r0vm logs of the 8-CPU proofs (p4-minimum:67-74), of the 16-CPU pass (117-122) and of the
-/// Macs' runs (p4-macos:51-58); they do not vary between runs (p4-minimum:32-33) and are
-/// unchanged by the wallet's padding (p4-minimum:349-351). The segments and their padded sizes,
-/// what a prover proves and what sets its time and memory, are asserted equal to the record's.
-const ATTEST_TRANSITIONS: [(u64, usize, u64); 2] = [(34_337, 1, 131_072), (346_240, 1, 524_288)];
-const CLAIM_TRANSITIONS: [(u64, usize, u64); 2] = [(41_160, 1, 131_072), (111_596, 1, 262_144)];
-const BURN_TRANSITION: (u64, usize, u64) = (25_377, 1, 131_072);
-
-/// The same transitions' user cycles as this tree's programs execute them (build box, 22 November
-/// 2026). The programs changed after the record's runs by up to about 1,800 cycles per transition, inside
-/// the same segments and padded sizes; these exact pins catch the next change, which must then be
-/// checked against the record's segments again (the asserts below) or the measurements redone.
-const ATTEST_TRANSITIONS_NOW: [u64; 2] = [34_717, 346_763];
-/// 41,322 and 110,378 since ADR 0046 (27 November 2026; 41,785 and 110,944 before): the claim names no fee schedule,
-/// so it no longer carries or checks a range; 41,321 and 110,358 since ADR 0048 (`ferrata_bridge_lezfee`, the same
-/// day); still one segment each, of 131,072 and 262,144 padded cycles, as the record's.
-const CLAIM_TRANSITIONS_NOW: [u64; 2] = [41_321, 110_358];
-/// 23,610 since ADR 0032 (22 November 2026): the burn record is keyed on the note's tag, so the private transition no
-/// longer hashes the note (25,773 before); 23,580 since ADR 0046 (27 November 2026: the holder's state no longer holds
-/// a claim's schedule range); 23,579 since ADR 0048 (the same day); still one segment of 131,072 padded cycles, as the
-/// record's.
-const BURN_TRANSITION_NOW: u64 = 23_579;
-
-/// Each proof's receipt and transaction sizes as the record states them, `(receipt bytes,
-/// transaction bytes)`: the unpadded first pass (p4-minimum:23-25) and the padded pass (337-339;
-/// the Macs measured the same sizes, p4-macos:26-27).
-const ATTEST_BARE: (usize, usize) = (227_170, 231_214);
-const ATTEST_PADDED: (usize, usize) = (239_214, 255_302);
-const CLAIM_BARE: (usize, usize) = (227_538, 231_950);
-const CLAIM_PADDED: (usize, usize) = (239_628, 256_130);
-const BURN_BARE: (usize, usize) = (226_998, 230_870);
-const BURN_PADDED: (usize, usize) = (239_046, 254_966);
-
-/// This tree's private attestation transaction, at the same receipt sizes: 32 bytes larger than the
-/// record's runs measured it, bare and padded (build box, 22 November 2026); the claim's and the
-/// burn's are the record's to the byte. The record's proving times and memory are of the smaller
-/// transaction: LEZ's circuit, which dominates them, reads the message, and its cycles cannot be
-/// measured in dev mode (module header), so this difference is reported, not hidden.
-const ATTEST_BARE_NOW: usize = 231_246;
-/// This tree's private claim transaction, at the record's receipt sizes: 24 bytes smaller than the record's runs measured
-/// it, bare and padded, since ADR 0046 (the claim's public `Issue` no longer carries a 24-byte schedule range).
-const CLAIM_BARE_NOW: usize = CLAIM_BARE.1 - 24;
-const CLAIM_PADDED_NOW: usize = CLAIM_PADDED.1 - 24;
-const ATTEST_PADDED_NOW: usize = 255_334;
-
 /// The private part's public shape, at the sizes the record's padded-section table states
 /// (p4-minimum:323-325): the same fields `tests/wallet_padding.rs` compares.
 struct ShapeRow {
@@ -163,27 +118,147 @@ struct ShapeRow {
     refund_named: bool,
 }
 
-/// LEZ's wallet's own transaction and each of ours padded, field for field (p4-minimum:323-324).
-const WALLET_ROW: ShapeRow = ShapeRow {
-    actions: 7,
-    action_bytes: 1_704,
-    ciphertext: 516,
-    epk: 1_092,
-    recovery: (1, 1_258),
-    fallback: 1_868,
-    refund_named: false,
-};
+#[cfg(not(feature = "lez-040"))]
+use rc::*;
+#[cfg(feature = "lez-040")]
+use v040::*;
 
-/// Ours as the binaries built them before the padding: the private attestation (p4-minimum:325).
-const BARE_ATTESTATION_ROW: ShapeRow = ShapeRow {
-    actions: 1,
-    action_bytes: 1_485,
-    ciphertext: 297,
-    epk: 1_092,
-    recovery: (0, 0),
-    fallback: 1_493,
-    refund_named: true,
-};
+/// The p4 records' rows and this tree's pins on the release candidates (the default build).
+#[cfg(not(feature = "lez-040"))]
+mod rc {
+    use super::ShapeRow;
+
+    /// The programs' private transitions the real proofs proved, per proof in their order: user
+    /// cycles, segments, cycles with padding (each segment's `2^po2`). The record states them from
+    /// the r0vm logs of the 8-CPU proofs (p4-minimum:67-74), of the 16-CPU pass (117-122) and of the
+    /// Macs' runs (p4-macos:51-58); they do not vary between runs (p4-minimum:32-33) and are
+    /// unchanged by the wallet's padding (p4-minimum:349-351). The segments and their padded sizes,
+    /// what a prover proves and what sets its time and memory, are asserted equal to the record's.
+    pub(super) const ATTEST_TRANSITIONS: [(u64, usize, u64); 2] = [(34_337, 1, 131_072), (346_240, 1, 524_288)];
+    pub(super) const CLAIM_TRANSITIONS: [(u64, usize, u64); 2] = [(41_160, 1, 131_072), (111_596, 1, 262_144)];
+    pub(super) const BURN_TRANSITION: (u64, usize, u64) = (25_377, 1, 131_072);
+
+    /// The same transitions' user cycles as this tree's programs execute them (build box, 22 November
+    /// 2026). The programs changed after the record's runs by up to about 1,800 cycles per transition, inside
+    /// the same segments and padded sizes; these exact pins catch the next change, which must then be
+    /// checked against the record's segments again (the asserts below) or the measurements redone.
+    pub(super) const ATTEST_TRANSITIONS_NOW: [u64; 2] = [34_717, 346_763];
+    /// 41,322 and 110,378 since ADR 0046 (27 November 2026; 41,785 and 110,944 before): the claim names no fee schedule,
+    /// so it no longer carries or checks a range; 41,321 and 110,358 since ADR 0048 (`ferrata_bridge_lezfee`, the same
+    /// day); still one segment each, of 131,072 and 262,144 padded cycles, as the record's.
+    pub(super) const CLAIM_TRANSITIONS_NOW: [u64; 2] = [41_321, 110_358];
+    /// 23,610 since ADR 0032 (22 November 2026): the burn record is keyed on the note's tag, so the private transition no
+    /// longer hashes the note (25,773 before); 23,580 since ADR 0046 (27 November 2026: the holder's state no longer holds
+    /// a claim's schedule range); 23,579 since ADR 0048 (the same day); still one segment of 131,072 padded cycles, as the
+    /// record's.
+    pub(super) const BURN_TRANSITION_NOW: u64 = 23_579;
+
+    /// Each proof's receipt and transaction sizes as the record states them, `(receipt bytes,
+    /// transaction bytes)`: the unpadded first pass (p4-minimum:23-25) and the padded pass (337-339;
+    /// the Macs measured the same sizes, p4-macos:26-27).
+    pub(super) const ATTEST_BARE: (usize, usize) = (227_170, 231_214);
+    pub(super) const ATTEST_PADDED: (usize, usize) = (239_214, 255_302);
+    pub(super) const CLAIM_BARE: (usize, usize) = (227_538, 231_950);
+    pub(super) const CLAIM_PADDED: (usize, usize) = (239_628, 256_130);
+    pub(super) const BURN_BARE: (usize, usize) = (226_998, 230_870);
+    pub(super) const BURN_PADDED: (usize, usize) = (239_046, 254_966);
+
+    /// This tree's private attestation transaction, at the same receipt sizes: 32 bytes larger than the
+    /// record's runs measured it, bare and padded (build box, 22 November 2026); the claim's and the
+    /// burn's are the record's to the byte. The record's proving times and memory are of the smaller
+    /// transaction: LEZ's circuit, which dominates them, reads the message, and its cycles cannot be
+    /// measured in dev mode (module header), so this difference is reported, not hidden.
+    pub(super) const ATTEST_BARE_NOW: usize = 231_246;
+    /// This tree's private claim transaction, at the record's receipt sizes: 24 bytes smaller than the record's runs measured
+    /// it, bare and padded, since ADR 0046 (the claim's public `Issue` no longer carries a 24-byte schedule range).
+    pub(super) const CLAIM_BARE_NOW: usize = CLAIM_BARE.1 - 24;
+    pub(super) const CLAIM_PADDED_NOW: usize = CLAIM_PADDED.1 - 24;
+    pub(super) const ATTEST_PADDED_NOW: usize = 255_334;
+
+    /// LEZ's wallet's own transaction and each of ours padded, field for field (p4-minimum:323-324).
+    pub(super) const WALLET_ROW: ShapeRow = ShapeRow {
+        actions: 7,
+        action_bytes: 1_704,
+        ciphertext: 516,
+        epk: 1_092,
+        recovery: (1, 1_258),
+        fallback: 1_868,
+        refund_named: false,
+    };
+
+    /// Ours as the binaries built them before the padding: the private attestation (p4-minimum:325).
+    pub(super) const BARE_ATTESTATION_ROW: ShapeRow = ShapeRow {
+        actions: 1,
+        action_bytes: 1_485,
+        ciphertext: 297,
+        epk: 1_092,
+        recovery: (0, 0),
+        fallback: 1_493,
+        refund_named: true,
+    };
+}
+
+/// LEZ v0.4.0's record (feature `lez-040`; `lez/results/v0.4.0/costs/README.md`): what this file measured on v0.4.0 in
+/// RISC Zero dev mode on the build box (`lez/results/v0.4.0/r1-box2/costs.log`, printed beside the p4 records before this
+/// module existed). The programs' transitions: no real proof on v0.4.0 is behind these, so a record's tuple and this
+/// tree's pin are the same measurement. The transaction sizes are with the proof at `PROOF_BYTES` (the receipt size in
+/// each pair), the size LEZ charges; a real v0.4.0 proof may not be longer (LEZ v0.4.0's classify refuses it).
+#[cfg(feature = "lez-040")]
+mod v040 {
+    use super::ShapeRow;
+
+    /// `fee_core::market::PROOF_BYTES` at LEZ v0.4.0.
+    const PROOF: usize = 223_047;
+    pub(super) const ATTEST_TRANSITIONS: [(u64, usize, u64); 2] = [(38_835, 1, 131_072), (347_078, 1, 524_288)];
+    pub(super) const CLAIM_TRANSITIONS: [(u64, usize, u64); 2] = [(43_857, 1, 131_072), (110_602, 1, 262_144)];
+    pub(super) const BURN_TRANSITION: (u64, usize, u64) = (26_691, 1, 131_072);
+    pub(super) const ATTEST_TRANSITIONS_NOW: [u64; 2] = [38_835, 347_078];
+    pub(super) const CLAIM_TRANSITIONS_NOW: [u64; 2] = [43_857, 110_602];
+    pub(super) const BURN_TRANSITION_NOW: u64 = 26_691;
+    /// `(proof bytes, transaction bytes)`: the transaction with its proof at `PROOF_BYTES`. The record's printout gave
+    /// each with the release candidates' receipt sizes inside (230,165 bytes with 227,170 for the bare attestation, and
+    /// so on); a proof is a borsh byte vector, so the size moves byte for byte with the receipt's.
+    pub(super) const ATTEST_BARE: (usize, usize) = (PROOF, 226_042);
+    pub(super) const ATTEST_PADDED: (usize, usize) = (PROOF, 238_086);
+    pub(super) const CLAIM_BARE: (usize, usize) = (PROOF, 226_358);
+    pub(super) const CLAIM_PADDED: (usize, usize) = (PROOF, 238_448);
+    pub(super) const BURN_BARE: (usize, usize) = (PROOF, 225_841);
+    pub(super) const BURN_PADDED: (usize, usize) = (PROOF, 237_889);
+    pub(super) const ATTEST_BARE_NOW: usize = ATTEST_BARE.1;
+    pub(super) const CLAIM_BARE_NOW: usize = CLAIM_BARE.1;
+    pub(super) const CLAIM_PADDED_NOW: usize = CLAIM_PADDED.1;
+    pub(super) const ATTEST_PADDED_NOW: usize = ATTEST_PADDED.1;
+    /// The wallet's shape on v0.4.0: the same seven 1,704-byte private actions, and v0.4.0's compact fee fallback
+    /// (LEZ #1146: nullifier, root, commitment and ciphertext, no whole action), 775 bytes.
+    pub(super) const WALLET_ROW: ShapeRow = ShapeRow {
+        actions: 7,
+        action_bytes: 1_704,
+        ciphertext: 516,
+        epk: 1_092,
+        recovery: (1, 1_258),
+        fallback: 775,
+        refund_named: false,
+    };
+    /// The bare attestation on v0.4.0: one 1,485-byte private action, a 400-byte compact fee fallback.
+    pub(super) const BARE_ATTESTATION_ROW: ShapeRow = ShapeRow {
+        actions: 1,
+        action_bytes: 1_485,
+        ciphertext: 297,
+        epk: 1_092,
+        recovery: (0, 0),
+        fallback: 400,
+        refund_named: true,
+    };
+}
+
+/// A citation of the p4 records, or on LEZ v0.4.0 of v0.4.0's own record (module `v040`).
+fn cite(release_candidates: &'static str) -> &'static str {
+    if cfg!(feature = "lez-040") {
+        "lez/results/v0.4.0/costs/README.md, dev mode"
+    } else {
+        release_candidates
+    }
+}
 
 fn require_dev_mode() {
     assert_eq!(std::env::var("RISC0_DEV_MODE").as_deref(), Ok("1"), "run these tests with RISC0_DEV_MODE=1");
@@ -210,11 +285,6 @@ fn check_session(what: &str, executed: &Executed, record: (u64, usize, u64), now
         grouped(padded)
     );
     assert_eq!(executed.exit_code, 0, "{what}: the transition did not verify");
-    // On LEZ v0.4.0 (feature `lez-040`) the programs are their v0.4.0 builds (RISC Zero 3.1.0, LEZ #1124): the pins
-    // and the p4 records measure the release candidates' builds, so the row above is printed and not held to them.
-    if cfg!(feature = "lez-040") {
-        return;
-    }
     assert_eq!(
         executed.cycles,
         now,
@@ -242,6 +312,13 @@ fn check_session(what: &str, executed: &Executed, record: (u64, usize, u64), now
 /// proof's totals, which the circuit dominates — printed into the same table beside the checked
 /// rows, clearly marked, so the printed proof is the whole one. See the module header for why.
 fn record_row(what: &str, user_cycles: &str, segments: &str, padded: &str, cite: &str) {
+    if cfg!(feature = "lez-040") {
+        println!(
+            "| {what} (LEZ v0.4.0: not measured; dev mode cannot, and the p4 records' rows are another circuit's) | - | - \
+             | - | |"
+        );
+        return;
+    }
     println!(
         "| {what} (the record only: dev mode cannot measure it) | {user_cycles} | {segments} | {padded} | ({cite}) |"
     );
@@ -272,11 +349,6 @@ fn check_size(what: &str, shape: Shape, run: &PrivateRun, record: (usize, usize)
         grouped(receipt as u64),
         grouped(recorded as u64)
     );
-    // On LEZ v0.4.0 the transaction's encoding changed (a compact fee fallback, LEZ #1146): the size is printed above,
-    // not held to the release candidates' pin or record.
-    if cfg!(feature = "lez-040") {
-        return;
-    }
     assert_eq!(
         bytes,
         now,
@@ -294,20 +366,6 @@ fn check_size(what: &str, shape: Shape, run: &PrivateRun, record: (usize, usize)
 /// (p4-minimum:323-325); the wallet's row is LEZ's own transfer's row, equal to each of ours.
 fn check_shape(what: &str, shape: Shape, run: &PrivateRun, row: &ShapeRow, cite: &str) {
     let e = &run.tx.message.execution;
-    // On LEZ v0.4.0 the shape is printed, not held to the release candidates' record (see check_size).
-    if cfg!(feature = "lez-040") {
-        let actions: Vec<usize> = e.private_actions.iter().map(len).collect();
-        let fallback = compat::proven_fee_details(e).and_then(|fee| fee.fallback.map(|fallback| fallback.encoded_len));
-        println!(
-            "{what} ({}) on v0.4.0: private actions of {actions:?} bytes, fee fallback {fallback:?} bytes; the record \
-             (release candidates): {} actions of {} bytes, fallback {} bytes ({cite})",
-            shape.name(),
-            row.actions,
-            row.action_bytes,
-            row.fallback
-        );
-        return;
-    }
     assert_eq!(
         e.private_actions.len(),
         row.actions,
@@ -450,13 +508,13 @@ fn the_private_attestation_proves_the_work_the_record_measured() {
     let header = s.header(slot);
     let message = s.private_message(&pool, slot, &t);
 
-    print_header("private attestation", "p4-minimum:23,67-69,325,337");
+    print_header("private attestation", cite("p4-minimum:23,67-69,325,337"));
     let account = s.w.chain.add_private_account(0x81, 1_000_000_000_000);
     let executed = s.private_transitions(account.id(), slot, &message);
     assert_eq!(executed.len(), 2, "the consumer verifies the fact in two transitions");
     let names = ["the consumer's private transition 1", "the consumer's private transition 2"];
     for (((what, e), record), now) in names.iter().zip(&executed).zip(ATTEST_TRANSITIONS).zip(ATTEST_TRANSITIONS_NOW) {
-        check_session(what, e, record, now, "p4-minimum:67-68 (16 CPUs: 117; the Macs: p4-macos:51,53)");
+        check_session(what, e, record, now, cite("p4-minimum:67-68 (16 CPUs: 117; the Macs: p4-macos:51,53)"));
     }
 
     for shape in [Shape::Bare, Shape::Wallet] {
@@ -483,8 +541,8 @@ fn the_private_attestation_proves_the_work_the_record_measured() {
             Shape::Bare => {
                 record_row("LEZ's circuit, bare", "1,975,088-1,975,089", "3", "2,621,440", "p4-minimum:69");
                 record_row("the whole proof, bare", "2,355,665-2,355,666", "5", "3,276,800", "p4-minimum:23");
-                check_size("the private attestation", shape, &run, ATTEST_BARE, ATTEST_BARE_NOW, "p4-minimum:23");
-                check_shape("the private attestation", shape, &run, &BARE_ATTESTATION_ROW, "p4-minimum:325");
+                check_size("the private attestation", shape, &run, ATTEST_BARE, ATTEST_BARE_NOW, cite("p4-minimum:23"));
+                check_shape("the private attestation", shape, &run, &BARE_ATTESTATION_ROW, cite("p4-minimum:325"));
             }
             Shape::Wallet => {
                 record_row(
@@ -495,8 +553,15 @@ fn the_private_attestation_proves_the_work_the_record_measured() {
                     "p4-minimum:337, p4-macos:20",
                 );
                 record_row("the whole proof, padded", "3,334,152-3,336,541", "6", "-", "p4-minimum:337, p4-macos:20");
-                check_size("the private attestation", shape, &run, ATTEST_PADDED, ATTEST_PADDED_NOW, "p4-minimum:337");
-                check_shape("the private attestation", shape, &run, &WALLET_ROW, "p4-minimum:324");
+                check_size(
+                    "the private attestation",
+                    shape,
+                    &run,
+                    ATTEST_PADDED,
+                    ATTEST_PADDED_NOW,
+                    cite("p4-minimum:337"),
+                );
+                check_shape("the private attestation", shape, &run, &WALLET_ROW, cite("p4-minimum:324"));
             }
         }
     }
@@ -511,13 +576,13 @@ fn the_private_claim_proves_the_work_the_record_measured() {
     require_dev_mode();
     for shape in [Shape::Bare, Shape::Wallet] {
         let BridgeRun { mut w, account, me, cid, message, actors, .. } = bridge_run();
-        print_header(&format!("private claim ({})", shape.name()), "p4-minimum:24,70-72,338");
+        print_header(&format!("private claim ({})", shape.name()), cite("p4-minimum:24,70-72,338"));
         let executed = private_claim_transitions(&w, account.id(), &message, &cid, 8);
         assert_eq!(executed.len(), 2, "the claim verifies in two transitions");
         let names = ["the bridge program's private transition 1", "the bridge program's private transition 2"];
         for (((what, e), record), now) in names.iter().zip(&executed).zip(CLAIM_TRANSITIONS).zip(CLAIM_TRANSITIONS_NOW)
         {
-            check_session(what, e, record, now, "p4-minimum:70-71 (16 CPUs: 119; the Macs: p4-macos:52)");
+            check_session(what, e, record, now, cite("p4-minimum:70-71 (16 CPUs: 119; the Macs: p4-macos:52)"));
         }
         match shape {
             Shape::Bare => {
@@ -550,11 +615,11 @@ fn the_private_claim_proves_the_work_the_record_measured() {
             .expect("the claim proves and settles");
         match shape {
             Shape::Bare => {
-                check_size("the private claim", shape, &run, CLAIM_BARE, CLAIM_BARE_NOW, "p4-minimum:24");
+                check_size("the private claim", shape, &run, CLAIM_BARE, CLAIM_BARE_NOW, cite("p4-minimum:24"));
             }
             Shape::Wallet => {
-                check_size("the private claim", shape, &run, CLAIM_PADDED, CLAIM_PADDED_NOW, "p4-minimum:338");
-                check_shape("the private claim", shape, &run, &WALLET_ROW, "p4-minimum:324");
+                check_size("the private claim", shape, &run, CLAIM_PADDED, CLAIM_PADDED_NOW, cite("p4-minimum:338"));
+                check_shape("the private claim", shape, &run, &WALLET_ROW, cite("p4-minimum:324"));
             }
         }
     }
@@ -592,9 +657,9 @@ fn the_private_burn_proves_the_work_the_record_measured() {
             &claim,
             if shape == Shape::Bare { CLAIM_BARE } else { CLAIM_PADDED },
             if shape == Shape::Bare { CLAIM_BARE_NOW } else { CLAIM_PADDED_NOW },
-            if shape == Shape::Bare { "p4-minimum:24" } else { "p4-minimum:338" },
+            cite(if shape == Shape::Bare { "p4-minimum:24" } else { "p4-minimum:338" }),
         );
-        print_header(&format!("private burn ({})", shape.name()), "p4-minimum:25,73-74,339");
+        print_header(&format!("private burn ({})", shape.name()), cite("p4-minimum:25,73-74,339"));
 
         // The holder of the claimed 1 ETH, and its burn, both exactly as `prove_bridge` builds
         // them: the claimed account the chain holds, the burn of leaf 5's note under vault A.
@@ -614,7 +679,7 @@ fn the_private_burn_proves_the_work_the_record_measured() {
             &executed,
             BURN_TRANSITION,
             BURN_TRANSITION_NOW,
-            "p4-minimum:73 (16 CPUs: 121; the Macs: p4-macos:52)",
+            cite("p4-minimum:73 (16 CPUs: 121; the Macs: p4-macos:52)"),
         );
         match shape {
             Shape::Bare => {
@@ -650,11 +715,11 @@ fn the_private_burn_proves_the_work_the_record_measured() {
             .expect("the burn proves and settles");
         match shape {
             Shape::Bare => {
-                check_size("the private burn", shape, &run, BURN_BARE, BURN_BARE.1, "p4-minimum:25");
+                check_size("the private burn", shape, &run, BURN_BARE, BURN_BARE.1, cite("p4-minimum:25"));
             }
             Shape::Wallet => {
-                check_size("the private burn", shape, &run, BURN_PADDED, BURN_PADDED.1, "p4-minimum:339");
-                check_shape("the private burn", shape, &run, &WALLET_ROW, "p4-minimum:324");
+                check_size("the private burn", shape, &run, BURN_PADDED, BURN_PADDED.1, cite("p4-minimum:339"));
+                check_shape("the private burn", shape, &run, &WALLET_ROW, cite("p4-minimum:324"));
             }
         }
     }

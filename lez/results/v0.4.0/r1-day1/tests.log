@@ -1,0 +1,11 @@
+     Running unittests src/lib.rs (target/debug/deps/ferrata_updater_sequencer-8cb221bb455e4b89)
+test live::rpcurl::tests::hosts_read ... ok
+test live::rpcurl::tests::loopback_hosts ... ok
+test live::rpcurl::tests::not_loopback ... ok
+test day1::tests::a_program_known_by_its_account_has_no_keys_to_sign_with ... ok
+test day1::tests::a_deployment_writes_the_chain_lez_v040s_loader_reads_back ... ok
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+     Running unittests src/bin/ferrata-day1.rs (target/debug/deps/ferrata_day1-d2c26a9e53324e7a)
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running unittests src/main.rs (target/debug/deps/ferrata_updater-4168cf5a6d270e71)
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
