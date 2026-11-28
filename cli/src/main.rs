@@ -416,7 +416,15 @@ async fn run(cli: Cli, out: &mut flow::Out) -> Result<(&'static str, serde_json:
                 ));
                 out.line(format!("kView  fingerprint {}", hx(&ferrata_bridge_core::sha256(&k_view)[..8])));
             }
-            ("keys", json!({ "lez": lezver::BUILT_FOR, "public": public, "private": private }))
+            // The JSON result lists the accounts on a v0.4.0 build; an rc build's stays `{}`, as it was (review M3).
+            #[cfg(feature = "lez-040")]
+            let result = json!({ "lez": lezver::BUILT_FOR, "public": public, "private": private });
+            #[cfg(not(feature = "lez-040"))]
+            let result = {
+                let _ = (public, private);
+                json!({})
+            };
+            ("keys", result)
         }
 
         Command::Deposit { token, denomination, kind, i_accept_public_account, account: a, from, approve, send } => {

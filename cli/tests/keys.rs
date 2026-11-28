@@ -65,30 +65,25 @@ fn the_report_names_each_public_account_and_on_v040_its_initial_key() {
     assert!(first.starts_with("0x"));
 }
 
+/// On a v0.4.0 build the JSON result lists the accounts and their initial keys; an rc build's result is `{}`, as it
+/// was before the port (rc behaviour unchanged).
 #[test]
 fn the_json_result_lists_the_accounts_and_their_initial_keys() {
     let v: serde_json::Value = serde_json::from_str(keys(true).trim()).unwrap();
     assert_eq!(v["command"], "keys");
     let r = &v["result"];
-    let built = if cfg!(feature = "lez-040") {
-        "v0.4.0"
-    } else if cfg!(feature = "lez-rc3") {
-        "v0.4.0-rc3"
-    } else {
-        "v0.4.0-rc1"
-    };
-    assert_eq!(r["lez"], built);
+    if !cfg!(feature = "lez-040") {
+        assert_eq!(*r, serde_json::json!({}), "an rc build's keys result is unchanged");
+        return;
+    }
+    assert_eq!(r["lez"], "v0.4.0");
     let public = r["public"].as_array().unwrap();
     assert_eq!(public.len(), 2);
     assert_eq!(r["private"].as_array().unwrap().len(), 2);
     for (i, a) in public.iter().enumerate() {
         assert_eq!(a["index"], i);
-        if cfg!(feature = "lez-040") {
-            assert_eq!(a["id"], V040[i].0);
-            assert_eq!(a["initialKey"], V040[i].1);
-        } else {
-            assert!(a["initialKey"].is_null(), "{a}");
-        }
+        assert_eq!(a["id"], V040[i].0);
+        assert_eq!(a["initialKey"], V040[i].1);
     }
     // No secret in the JSON result.
     assert!(!r.to_string().contains("kAuth") && !r.to_string().contains("secret"));
