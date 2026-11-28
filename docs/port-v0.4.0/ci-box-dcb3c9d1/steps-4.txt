@@ -1,0 +1,13 @@
+4-check-shards exit 0 7 s 15:39:58
+4-install-risc0 exit 0 3 s 15:40:01
+4-fetch-upstream exit 0 4 s 15:40:05
+4-vault-libs exit 0 0 s 15:40:05
+updater-privacy-build exit 0 127 s 15:42:12
+updater-privacy exit 0 816 s 15:55:48
+updater-privacy-layout exit 0 0 s 15:55:48
+guests-restore exit 0 1 s 15:55:49
+guests-ids exit 0 437 s 16:03:06
+guests-diff exit 0 0 s 16:03:06
+guests-fidelity exit 0 116 s 16:05:02
+  (guests-fidelity: continue-on-error)
+ALL DONE 16:05:02
