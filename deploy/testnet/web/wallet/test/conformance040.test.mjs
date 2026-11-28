@@ -545,3 +545,39 @@ test('a real v0.4.0 transfer: this codec\'s keys sign as LEZ\'s wallet did, and 
   assert.deepEqual(built.messageBytes, t.messageBytes);
   assert.equal(lez.wrapPublic(lez.encodePublicTransaction(t.messageBytes, t.entries)).hash, real.facts.transfer_tx);
 });
+
+test('C7: LEZ v0.4.0 charges a transfer its own size as storage gas, which the wallet prices it by (two live runs)', async () => {
+  const { feeFor } = await import('../lez.js');
+  const root = new URL('../../../../../', import.meta.url);
+  let seen = 0;
+  for (const run of ['cli/results/v040-standalone-1', 'deploy/testnet/web/results/v040-live-1/run']) {
+    const w = JSON.parse(readFileSync(new URL(`${run}/wallet.json`, root), 'utf8'));
+    for (const s of w.sends) {
+      const block = lez.decodeBlock(JSON.parse(readFileSync(new URL(`${run}/blocks/block-${s.block}.json`, root), 'utf8')));
+      const i = block.transactions.findIndex((t) => t.hash === s.hash);
+      assert.ok(i >= 0, `${run}: ${s.hash} in block ${s.block}`);
+      // The size the wallet counts (wrapPublic: the tag byte and the transaction) is the storage gas LEZ charged...
+      const size = BigInt(block.transactions[i].tx.bytes.length + 1);
+      assert.equal(block.receipts[i].fee.gasStor, size, `${run}: nonce ${s.nonce}`);
+      // ...and the wallet's reserve at the head (feeFor, a native transfer: no execution gas) is the base fee charged.
+      const { reserve } = feeFor({ gasLimit: 0n, size, feeState: w.fee_state });
+      assert.equal(reserve, block.receipts[i].fee.feeBase + block.receipts[i].fee.tip, `${run}: nonce ${s.nonce}`);
+      seen += 1;
+    }
+  }
+  assert.equal(seen, 6);
+  // The page's own send in the browser run: its recorded wire is the size the sequencer charged.
+  const page = JSON.parse(readFileSync(new URL('deploy/testnet/web/results/v040-live-1/page/record.json', root), 'utf8'));
+  const wire = JSON.parse(readFileSync(new URL('deploy/testnet/web/results/v040-live-1/page/wires.jsonl', root), 'utf8').split('\n')[0]);
+  assert.equal(BigInt(base64.decode(wire.wire).length), BigInt(page.sequencer_after.receipt.fee.gas_stor));
+});
+
+test('C7: the private tab states the cost of a private transfer as measured on the network\'s LEZ', async () => {
+  const { privateCostText } = await import('../private.js');
+  assert.match(privateCostText('v0.4.0'), /409,764 execution gas plus its own size as storage gas \(235,661/);
+  assert.match(privateCostText('v0.4.0-rc3'), /409,764 execution gas plus 224,063 storage gas/);
+  assert.equal(privateCostText(undefined), privateCostText('v0.4.0-rc3'));
+  // The v0.4.0 figure is the recorded run's receipt.
+  const facts = JSON.parse(readFileSync(new URL('../../../../../e2e/runs/zone-v040-standalone-1/facts.json', import.meta.url), 'utf8'));
+  assert.deepEqual([facts.private_receipt.fee.gas_exec, facts.private_receipt.fee.gas_stor], [409764, 235661]);
+});

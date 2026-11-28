@@ -4,7 +4,7 @@
 // copy only when offline). It never sees the wallet's keys and never touches the network calls: the RPC and the faucet
 // are POSTs and pass straight through. A new build waits until the page asks for it (the "Reload" banner).
 // BEGIN FILES (written by test/pwa-files.mjs; do not edit by hand)
-const BUILD = 'a3d64d31f874c07c';
+const BUILD = 'bceb24bb7ed501a6';
 const FILES = {
   'app.js': '05b06cd680ec548b92c838352f6ee3da297c5746e2c044615f4371ac97d71707',
   'applock.js': 'a59bb7c8aa6978c1f9581599dc8c05f7df4598bc69ec62d9a66d406dce47eae4',
@@ -33,7 +33,7 @@ const FILES = {
   'msg/vendor/crypto.js': '44a587ee8f6c403f8cbbc6ad0a157f8073f2e8860f0e814ffa49cbe7212e1f16',
   'net.js': 'cf2b9a3ebcfb39a41fe812b7347cc1544dde6a65185f5dafd348c230089faa8c',
   'notify.js': '4373171f6b07b9bc6d1b503573dff70ed7d89f6ae971a10cd8cd6734c6e72515',
-  'private.js': 'b3da045726f7f676b7df7ca5495f211775e7094c991a565897682cc596cae2f0',
+  'private.js': '677c9fef21a987a6c84874d70b24359a829d2b052c3de50f93080b13cd082d5d',
   'prove.js': '6456709309cc7d42b6ce095ac4a068e83a90236d7fac9b9063f67bfa2ef07a2d',
   'pwa.js': '22b8e74f9d222d9e3870086602935b4cdd9a60d9eb423acdea88eb9927198594',
   'qr.js': 'e101b5b57702ce6b16c3e7c89e43bb519700463d9af89b9eed6ccc3fc538dd33',
