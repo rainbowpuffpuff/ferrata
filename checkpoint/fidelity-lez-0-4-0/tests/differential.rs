@@ -2,8 +2,10 @@
 //! one-byte changes, truncations and an extension of each:
 //! - the four-key zone's 107 blocks (checkpoint-core's `tests/data/zone-v040-four-keys-1/blocks.hex`, inscribed by a
 //!   v0.4.0 sequencer on Logos Blockchain 0.4.0-rc.2);
-//! - the 169 blocks of the sequencer-attest run on v0.4.0 (`e2e/runs/ci-sequencer-attest-v040/records/blocks.borsh`,
-//!   as the sequencer served them), among them blocks with privacy-preserving transactions (its private attestation).
+//! - the 169 blocks of a sequencer-attest run on v0.4.0 (`tests/data/sequencer-attest-v040-1/blocks.borsh`: the
+//!   `e2e/runs/ci-sequencer-attest-v040/records/blocks.borsh` of 6a539b7f, as the sequencer served them, kept here
+//!   because that run's directory has since been replaced by a later run), among them a block with the run's private
+//!   attestation (`attest-transaction.borsh`, as it was sent).
 //!
 //! In each block of at most 16 KiB every byte is changed twice (xor 0x01 and xor 0xff); in a larger one (a private
 //! transaction's proof is some 223 KB) every byte of its first and last 8 KiB (the header, the private transaction's
@@ -20,7 +22,7 @@ fn four_key_blocks() -> Vec<Vec<u8>> {
 }
 
 fn attest_run_blocks() -> Vec<Vec<u8>> {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../e2e/runs/ci-sequencer-attest-v040/records/blocks.borsh");
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/sequencer-attest-v040-1/blocks.borsh");
     let data = std::fs::read(path).expect("the sequencer-attest run's blocks");
     let blocks: Vec<common::block::Block> = borsh::from_slice(&data).expect("the run's blocks decode");
     let out: Vec<Vec<u8>> = blocks.iter().map(|b| borsh::to_vec(b).expect("re-encodes")).collect();
@@ -178,11 +180,14 @@ fn private_transaction_shapes_absent_from_the_real_blocks_read_the_same_in_both(
             LeeTransaction::Public(_) => None,
         })
         .unwrap();
-    let file = concat!(env!("CARGO_MANIFEST_DIR"), "/../../e2e/runs/ci-sequencer-attest-v040/records/private/attest/");
-    let sent = std::fs::read(format!("{file}transaction.borsh")).expect("the attestation as the run sent it");
+    let sent = std::fs::read(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/data/sequencer-attest-v040-1/attest-transaction.borsh"
+    ))
+    .expect("the attestation as the run sent it");
     let as_lee = borsh::to_vec(&LeeTransaction::PrivacyPreserving(tx.clone())).unwrap();
     println!(
-        "the real private transaction: the run's attestation as sent (records/private/attest/transaction.borsh): {}; \
+        "the real private transaction: the run's attestation as sent (attest-transaction.borsh): {}; \
          its in-proof fee has a fallback: {:?}; {} boundary steps, public root: {}",
         sent == as_lee || sent == borsh::to_vec(&tx).unwrap(),
         tx.message.execution.proven_fee.as_ref().map(|f| f.fallback.is_some()),
