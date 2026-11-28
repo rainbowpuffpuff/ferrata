@@ -4,8 +4,11 @@
 in the same box command (`tmp/after-releases-zone-bridge-v040-realcl`), `wraps vault verify`; a Modal build box,
 28 November 2026, from 15:36:35 UTC to stage verify, started 16:52:05 ([`logs/zone-bridge.log`](logs/zone-bridge.log);
 its lines before 15:36:35 are the first zone attempt, below; its line "then stage verify" had the box's scratch path,
-shortened by hand as the scrub would). [`logs/verify.log`](logs/verify.log) is stage verify's output (paths shortened). Nothing was sent to any public network: the devnet has no peers and listens on loopback only, and
-`e2e/crown/sepolia.sh`'s proxy had the devnet's endpoint as its only one ([`net/proxy.log`](net/proxy.log)).
+shortened by hand as the scrub would). [`logs/verify.log`](logs/verify.log) is stage verify's output (paths shortened). No request or transaction went to a public Ethereum network: the devnet has no peers and listens on loopback only,
+and `e2e/crown/sepolia.sh`'s proxy had the devnet's endpoint as its only one ([`net/proxy.log`](net/proxy.log)).
+Outside the chains: the box downloaded the clients' release archives from GitHub (`e2e/realcl/devnet.sh fetch`, each
+held to its pinned sha256), the run ran on a Modal build box, and its three Groth16 steps ran on Modal with RISC Zero's
+prover image (`e2e/crown/wrap.py`).
 
 Inputs as R2's run [`../zone-bridge-v040/`](../zone-bridge-v040/README.md): LEZ v0.4.0 `a255b42c`, its bundle (sha256
 `34b8e31d…`, R2's: the four-key devnet's binaries with this tree's v0.4.0 programs, `ferrata_lez.bin` `66466e83…`,

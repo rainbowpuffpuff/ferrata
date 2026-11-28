@@ -182,6 +182,41 @@ def signers(u: dict) -> int:
 
 
 DOMAIN_SYNC_COMMITTEE = bytes.fromhex("07000000")
+# The vault's deposit tree (bridge/crates/ferrata-bridge-core: encoding.rs, tree.rs): leaf sha256(0x00 ‖ LEAF_TAG ‖
+# leafIndex u64 ‖ depositor ‖ token ‖ amount ‖ C), node sha256(0x01 ‖ left ‖ right), depth 32, empty leaves zero.
+LEAF_TAG = bytes.fromhex("17b9508a0d0cbf61207c0fcb66f06ed92a6aeec110a54860479f0bf3cd6aff0b")
+TREE_DEPTH = 32
+DEPOSIT_EVENT = "Deposit(address,uint64,uint64,address,uint256,bytes32)"
+
+
+def deposit_root(leaves: list[bytes]) -> bytes:
+    zero = [ZERO]
+    for _ in range(TREE_DEPTH):
+        zero.append(sha(b"\x01", zero[-1], zero[-1]))
+    level = list(leaves)
+    for h in range(TREE_DEPTH):
+        if len(level) % 2:
+            level.append(zero[h])
+        level = [sha(b"\x01", level[i], level[i + 1]) for i in range(0, len(level), 2)] or [zero[h + 1]]
+    return level[0] if level else zero[TREE_DEPTH]
+
+
+def deposit_logs(logs: list, vault: str, topic: str) -> list[dict]:
+    """The recorded Deposit logs decoded (crown-driver's add_captures reads them the same way); ValueError if one is
+    not the vault's Deposit event."""
+    out = []
+    for lg in logs:
+        if lg["address"].lower() != vault or lg["topics"][0].lower() != topic or len(lg["topics"]) != 3:
+            raise ValueError(f"not the vault's Deposit event: {lg.get('transactionHash')}")
+        data = bytes.fromhex(lg["data"].removeprefix("0x"))
+        if len(data) != 128:
+            raise ValueError("a Deposit log's data is not four words")
+        w = [data[32 * k:32 * (k + 1)] for k in range(4)]
+        out.append({"j": int.from_bytes(w[0], "big"), "leaf_index": int.from_bytes(w[1], "big"),
+                    "depositor": bytes.fromhex(lg["topics"][1][-40:]), "token": bytes.fromhex(lg["topics"][2][-40:]),
+                    "amount": w[2], "commitment": w[3], "tx": lg["transactionHash"].lower(),
+                    "block": int(lg["blockNumber"], 16)})
+    return out
 
 
 def sync_signing_root(attested_beacon: bytes, chain: dict, signature_slot: int) -> bytes:
@@ -367,7 +402,11 @@ def devnet_lc(ctx, run: str, captures=("capture-1", "capture-2"), adoption_parts
     # -- the captures: each finality update's finalized header binds the capture's execution block
     keccak = _keccak(ctx)
     mpt = _mpt(ctx)
-    vault_addr = js(f"{run}/identity.json")["vault"].lower()
+    ident = js(f"{run}/identity.json")
+    vault_addr, deployer = ident["vault"].lower(), ident["deployer"].lower()
+    manifest = js(f"{run}/manifest.json")["stages"]
+    deposit_txs = {t["hash"].lower() for k, rows in manifest.items() if k.startswith("deposit-") for t in rows}
+    want_c = {x["j"]: x["commitment"].lower() for x in js(f"{run}/crown.json")["deposits"]}
     last = slot
     for c in captures:
         d = f"{run}/lez/inputs/{c}"
@@ -405,6 +444,28 @@ def devnet_lc(ctx, run: str, captures=("capture-1", "capture-2"), adoption_parts
             exp(got["slots"] == want, f"{c}: the proven slots are not fixture.json's")
         except ValueError as e:
             problems.append(f"{c}: the vault's proof does not verify under header.rlp's state root: {e}")
+            got = {"slots": {}}
+        # the deposits: the recorded Deposit logs rebuild the deposit root and count proven at this block (slots 0, 1)
+        topic = "0x" + keccak(DEPOSIT_EVENT.encode()).hex()
+        try:
+            deps = deposit_logs(js(f"{d}/deposits_{fx['block']}.json"), vault_addr, topic)
+        except (OSError, ValueError, KeyError) as e:
+            deps = []
+            problems.append(f"{c}: the deposit logs: {e}")
+        leaves = [sha(b"\x00", LEAF_TAG, x["leaf_index"].to_bytes(8, "big"), x["depositor"], x["token"], x["amount"],
+                      x["commitment"]) for x in deps]
+        proven = got["slots"]
+        exp([x["leaf_index"] for x in deps] == list(range(len(deps))), f"{c}: the deposit logs are not leaves 0..n-1")
+        exp(len(deps) == proven.get("0x" + "00" * 31 + "01"), f"{c}: {len(deps)} deposit logs, the proven leaf count is "
+            f"{proven.get('0x' + '00' * 31 + '01')}")
+        exp(deposit_root(leaves) == proven.get("0x" + "00" * 32, -1).to_bytes(32, "big") if proven else False,
+            f"{c}: the deposit logs do not rebuild the proven deposit root (slot 0)")
+        exp(all(x["block"] <= fx["block"] for x in deps), f"{c}: a deposit log after the captured block")
+        exp(all("0x" + x["depositor"].hex() == deployer for x in deps), f"{c}: a deposit not by the run's deployer")
+        exp(all(x["tx"] in deposit_txs and "0x" + x["commitment"].hex() == want_c.get(x["j"]) for x in deps),
+            f"{c}: a deposit log is not one of the run's deposits (manifest.json, crown.json)")
+        lines.append(f"{c}: {len(deps)} Deposit log(s) (the run's deployer and commitments, mined in the manifest's deposit "
+                     "transactions) rebuild the deposit root and leaf count proven at the block (slots 0 and 1)")
         lines.append(f"{c}: block {fx['block']} {fx['block_hash'][:12]}… finalized at slot {fin['slot']} (attested {att['slot']},"
                      f" signed at {fu['signature_slot']} by {signers(fu)}/512): keccak(header.rlp) is the finalized header's "
                      "block hash, its branches and the finality branch verify; the vault's account path and its "
@@ -443,6 +504,32 @@ def devnet_lc(ctx, run: str, captures=("capture-1", "capture-2"), adoption_parts
     return lines
 
 
+def replays(ctx, run: str) -> list[str]:
+    """The vault leg's replays: each release's and the candidate's mined calldata called again, each refused with the
+    vault's error for it, as vault-checks.json and the run's log record them for the manifest's mined transactions."""
+    problems = []
+    vc = json.loads(ctx.path(f"{run}/vault-checks.json").read_bytes())
+    stages = json.loads(ctx.path(f"{run}/manifest.json").read_bytes())["stages"]
+    log = ctx.path(f"{run}/logs/zone-bridge.log").read_text()
+    releases = sorted(k for k in stages if k.startswith("release-"))
+    want = {k: "NullifierAlreadyUsed" for k in releases} | {"submit": "ParentNotFinal"}
+    got = {r["what"]: r for r in vc.get("replaysRefused", [])}
+    if set(got) != set(want):
+        problems.append(f"replays recorded for {sorted(got)}, expected {sorted(want)}")
+    for what, err in want.items():
+        r = got.get(what)
+        mined = stages[what][-1]["hash"].lower() if what in stages else None
+        if r is None:
+            continue
+        if r["refused"] != err or r["transaction"].lower() != mined:
+            problems.append(f"{what}: replay row {r} is not {err} for the mined {mined}")
+        if f"{what} (transaction {mined}) called again: refused ({err})" not in log:
+            problems.append(f"{what}: the run's log does not record its replay refused with {err}")
+    fail_if(problems, f"{run}: the replays differ")
+    return [f"replays: {', '.join(f'{w} {e}' for w, e in want.items())}, each for the manifest's mined transaction, as "
+            "vault-checks.json and the run's log record them (an eth_call of the mined calldata; not re-executed here)"]
+
+
 @check(id="lez040-run-zone-bridge-realcl", family="record", mode="offline", tier="quick", rows=("RFP-022 F.7",),
        evidence=(), title="LEZ v0.4.0 bridge round trip on a devnet with a real consensus layer, rebuilt from its record",
        what="the devnet's configuration against its node's answers; the sync committee's BLS signatures of every recorded "
@@ -458,4 +545,5 @@ def zone_v040_realcl(ctx):
     # the whole round trip: without the vault leg's records roundtrip() fails (it reads vault-checks.json)
     lines += checks_zone_v040.roundtrip(ctx, RUN, checks_zone_v040.IMAGE_B, checks_zone_v040.RELEASE_ID,
                                         require_release="3.1.0")
+    lines += replays(ctx, RUN)
     return lines
