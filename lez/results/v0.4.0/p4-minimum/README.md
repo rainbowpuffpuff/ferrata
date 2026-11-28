@@ -66,8 +66,8 @@ circuit over them). Peak memory: `r0vm`'s resident set (GNU time) and the contai
    `95a93abf…`, the bridge `7e39359d…`, the v0.4.0 rows of `lez/results/v0.4.0/ids-v0.4.0.tsv`), their dev-mode dry runs
    (`dry.log`), `costs_attestation` and `device_workload` on v0.4.0 in dev mode (`costs.log`: 9 and 3 passed), and the
    stage (`stage.log`: `lez/scripts/stage-prove-attest.sh`, `stage-prove-bridge.sh`, and r0vm 3.1.0, sha256
-   `990c7e55…`). `steps.txt`'s first five lines are an earlier start of the same job whose sources the second start's
-   copy replaced while it was building (its build stopped, exit 101); the lines after them are the run that staged.
+   `990c7e55…`). Lines 4 and 5 of `steps.txt` (`build exit 101`, `STOP at build`) are an earlier start of the same job,
+   still building when this start's `copy` step replaced its sources; every other line is the run that staged.
 2. **The containers**: the stage in a Modal Volume, then [`../../p4-minimum/minimum.py`](../../p4-minimum/minimum.py)
    unchanged, `P4_CPU=8 P4_MEM_MIB=16384 modal run minimum.py::main --job attest-pad --runs 2` and `--job bridge-pad
    --runs 2` (each run: GNU time around the binary with `RISC0_DEV_MODE=0 RISC0_INFO=1 RUST_LOG=info`, the memory
