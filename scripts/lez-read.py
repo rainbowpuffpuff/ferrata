@@ -181,11 +181,14 @@ class Reader:
         self.lez_version = lez_version
         self.codec = lez040 if lez_version == "v0.4.0" else lez
         self.rpc = (lez040.Rpc040 if lez_version == "v0.4.0" else lez.Rpc)(self.site + "/rpc", budget_s=120)
-        # The built-in programs by account: v0.4.0's system programs are system_upgrader PDAs (LEZ #946).
-        self.builtins = dict(BUILTINS)
+        # The built-in programs by account: v0.4.0's system programs are system_upgrader PDAs (LEZ #946), and v0.4.0
+        # has none of rc3's cross-zone programs, bridge lock or wrapped token (LEZ #1147): its table is its own.
         if lez_version == "v0.4.0":
-            self.builtins.update({lez.b58encode(lez040.system_program_id(n)): n.replace("_", " ")
-                                  for n in lez040.SYSTEM_PROGRAMS})
+            self.builtins = {lez.b58encode(bytes(32)): "native token", lez.b58encode(LOADER): "program loader",
+                             **{lez.b58encode(lez040.system_program_id(n)): n.replace("_", " ")
+                                for n in lez040.SYSTEM_PROGRAMS}}
+        else:
+            self.builtins = dict(BUILTINS)
 
     def decode(self, what: str, raw: bytes):
         """`what` (decode_block or decode_transaction) with the selected codec; when the version is only rc3's

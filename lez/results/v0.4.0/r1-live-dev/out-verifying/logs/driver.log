@@ -1,0 +1,221 @@
+sequencer http://127.0.0.1:3040: head block 1, followed to block 1 (no Bedrock finality: LEZ's mock)
+fee state at height 1: base fee exec 8 / stor 8; block caps exec 10000000 / stor 1000000
+LEZ constants: wallet default gas limit 10000000, TARGET_GAS_EXEC 5000000, MAX_GAS_EXEC 10000000, TARGET_GAS_STOR 500000, MAX_GAS_STOR 1000000, PRIVATE_VERIFY_GAS 409764, private storage gas by size (PROOF_BYTES 223047)
+program: image 95a93abfe4073a7eaad8f86be311af45e7729f1c3dba7f1b0ce016b7b1b8e2f1, 641184 bytes (sha256 66466e83abdfecfca097690b05c5e45eb8ed50bb4f9f5536ca8a02bd9550e761), user ELF 608760 bytes in 7 segment(s)
+scripted: image 0a37d9ba1f59c9abb457f3fd62d6b7bd7e15ccb327d24f847d8cd61f51ce329c, 284236 bytes (sha256 acf5aad4ea41d112a8025dcdbe4ddfd5aabc00e3b98141c2e843e5de935c35e1), user ELF 251812 bytes in 3 segment(s)
+deployments: main 3M25gC1oV7Y4Rn5Rgq5YtMjnMfSshWpGHisFuNKHbFFF, twin BqMwAwgw18MC4VLGEDRV7UuVdycNmbWrneJLAsnYhnqC, scripted 86mjnZoN3ChYur1c7XScfQEZ1jGhV273Jh4uLrVe8BxX
+payer 0: 7VDm7YRPvimbZgCzuFqCGf6RwPsTV3XY5W9DzT71oain holds 10000000000000
+payer 1: 6AtC7ekAeMXh9QgiBoUnsb69SVEnCy9DMhCy4nmJDbkh holds 20000000000000
+payer 2: 7VDm7YRPvimbZgCzuFqCGf6RwPsTV3XY5W9DzT71oain holds 10000000000000
+payer 3: 6AtC7ekAeMXh9QgiBoUnsb69SVEnCy9DMhCy4nmJDbkh holds 20000000000000
+harness tables: 55 rows from <repo>/lez/results
+Transaction hash is d7dfb8c5cdec38545cae3f17c29c8e56de7d0c2fc4b00774a80f2257206840ea
+Transaction is included in block 2
+Transaction hash is c28e7abed9108a94225ac81627028f186a3088956ab038d4fa8c9bf731657907
+Transaction is included in block 3
+Transaction hash is 76a4d36a2880023d7000f8d8605be68fdd1ae0cb98e4610486b8085958966dff
+Transaction is included in block 4
+Transaction hash is 5b304dc6108174c2c3937c208230b80cd463ee760ce5ee5defbd3ad290ca76bc
+Transaction is included in block 5
+Transaction hash is e1ce0514cdd85bcb623a67bd433e0ecc842569c1628095cd57fd6ee4c2b122bb
+Transaction is included in block 6
+Transaction hash is ef7aaed2161ccb5103becdbcd1cfcaef013c19722eccdad90f232bdb07dd7c91
+Transaction is included in block 7
+Transaction hash is 3f59941d99633a25dfa9dddaefbbb04a619afb461d73c036c340d09c3b63e785
+Transaction is included in block 8
+Transaction hash is 250bc2d15834ae808e8cd311a738bc74d7ef4c874c296c8cd5c009d72a1574f6
+Transaction is included in block 9
+[deploy] deploy main: WriteSegment 7 of 7 (18936 bytes)             applied   gas         0 +   19661 bytes, block    2
+[deploy] deploy main: WriteSegment 6 of 7 (98304 bytes)             applied   gas     18942 +   99028 bytes, block    3
+[deploy] deploy main: WriteSegment 5 of 7 (98304 bytes)             applied   gas     98342 +   99028 bytes, block    4
+[deploy] deploy main: WriteSegment 4 of 7 (98304 bytes)             applied   gas     98342 +   99028 bytes, block    5
+[deploy] deploy main: WriteSegment 3 of 7 (98304 bytes)             applied   gas     98342 +   99028 bytes, block    6
+[deploy] deploy main: WriteSegment 2 of 7 (98304 bytes)             applied   gas     98342 +   99028 bytes, block    7
+[deploy] deploy main: WriteSegment 1 of 7 (98304 bytes)             applied   gas     98342 +   99028 bytes, block    8
+[deploy] deploy main: CreateHeader (immutable) at 3M25gC1oV7Y4Rn5Rgq5YtMjnMfSshWpGHisFuNKHbFFF applied   gas    608994 +     720 bytes, block    9
+[deploy] main: image 95a93abfe4073a7eaad8f86be311af45e7729f1c3dba7f1b0ce016b7b1b8e2f1 at 3M25gC1oV7Y4Rn5Rgq5YtMjnMfSshWpGHisFuNKHbFFF (computed by the sequencer's loader), immutable
+Transaction hash is bceb9157d4fc4e1129b8de70100f19a8e8747472203b57c7016361ec1eba8b12
+Transaction is included in block 10
+Transaction hash is d5dfa40e8553f03848245ed118690a50a6343b6a6ee28fc3264980fc48000452
+Transaction is included in block 11
+Transaction hash is c03d8f6db0efbcb358b80dac70b2589d5642a6c1bb45fb97d83b1990dedd57a9
+Transaction is included in block 12
+Transaction hash is 6f31cde1404022426c68bb93e0b267bce13db92f79387c4a8cc076829b4625e9
+Transaction is included in block 13
+Transaction hash is ffce762cf6764df772c269ce77e7f0b989fcd294f32c57ebed1c6369dbddaa94
+Transaction is included in block 14
+Transaction hash is e7dac74207b511ebb1a5a8e1d4c56018d2b77f891b1dfb47c9bcde009208251a
+Transaction is included in block 15
+Transaction hash is 2e72afffcde9028bf87f0a3cb1bb2aa9160d6e65274982b2db8036a09f14cd9e
+Transaction is included in block 16
+Transaction hash is c6cb64f78b729f62de2d678854d8e824504c8b6c44b0c7a467949f4f0d2cf851
+Transaction is included in block 17
+[deploy] deploy twin: WriteSegment 7 of 7 (18936 bytes)             applied   gas         0 +   19628 bytes, block   10
+[deploy] deploy twin: WriteSegment 6 of 7 (98304 bytes)             applied   gas     18942 +   99028 bytes, block   11
+[deploy] deploy twin: WriteSegment 5 of 7 (98304 bytes)             applied   gas     98342 +   99028 bytes, block   12
+[deploy] deploy twin: WriteSegment 4 of 7 (98304 bytes)             applied   gas     98342 +   99028 bytes, block   13
+[deploy] deploy twin: WriteSegment 3 of 7 (98304 bytes)             applied   gas     98342 +   99028 bytes, block   14
+[deploy] deploy twin: WriteSegment 2 of 7 (98304 bytes)             applied   gas     98342 +   99028 bytes, block   15
+[deploy] deploy twin: WriteSegment 1 of 7 (98304 bytes)             applied   gas     98342 +   99028 bytes, block   16
+[deploy] deploy twin: CreateHeader (immutable) at BqMwAwgw18MC4VLGEDRV7UuVdycNmbWrneJLAsnYhnqC applied   gas    608994 +     720 bytes, block   17
+[deploy] twin: image 95a93abfe4073a7eaad8f86be311af45e7729f1c3dba7f1b0ce016b7b1b8e2f1 at BqMwAwgw18MC4VLGEDRV7UuVdycNmbWrneJLAsnYhnqC (computed by the sequencer's loader), immutable
+Transaction hash is 81a9b5da1940a65eda90dae832c45eee604a580657dbf2f1fcd449fe3b6333f7
+Transaction is included in block 18
+Transaction hash is fafeb8dd7fadaca3b355f91e56a84ffb20d4382d647d56e9d5d73b003fab66c5
+Transaction is included in block 19
+Transaction hash is 185b3298b099ee0ec548ebf9f1329c59314144285b927a48ed56efa2a20cbb78
+Transaction is included in block 20
+Transaction hash is 902a1d7923958e4765dddf2d669c3e5eb5c9fe7d65589dd765933d7ff598f035
+Transaction is included in block 21
+[deploy] deploy scripted: WriteSegment 3 of 3 (55204 bytes)         applied   gas         0 +   55896 bytes, block   18
+[deploy] deploy scripted: WriteSegment 2 of 3 (98304 bytes)         applied   gas     55210 +   99028 bytes, block   19
+[deploy] deploy scripted: WriteSegment 1 of 3 (98304 bytes)         applied   gas     98342 +   99028 bytes, block   20
+[deploy] deploy scripted: CreateHeader (immutable) at 86mjnZoN3ChYur1c7XScfQEZ1jGhV273Jh4uLrVe8BxX applied   gas    251894 +     720 bytes, block   21
+[deploy] scripted: image 0a37d9ba1f59c9abb457f3fd62d6b7bd7e15ccb327d24f847d8cd61f51ce329c at 86mjnZoN3ChYur1c7XScfQEZ1jGhV273Jh4uLrVe8BxX (computed by the sequencer's loader), immutable
+[replay] Init Init                                                  applied        gas    212965 block   22 + 14.5s 7e054b3a5743bc0485a341c08f9c10a32a867369141f1f06ce49ae874c2223b4
+[replay] Init adopt 1/2                                             applied        gas   3398707 block   23 + 14.8s c9a700c14dc1fa943d917cd4d4cd6b1ff1877400cb4f58f2758963c3f7d47f1c
+[replay] Init adopt 2/2                                             applied        gas   3486600 block   24 + 15.2s 89af57c882a2c8bafe26b16fad81b0d71358129df63a9383578de1852bfd7a5c
+[replay] update_0 Open (step 1)                                     applied        gas   2186129 block   25 + 14.2s 2760de6406aaf8c46f3970bec63e5c1494f9b1bb82c3d06e5b3a3dc31b8c38de
+[replay] update_0 Miller (step 2)                                   applied        gas   3312355 block   26 + 14.6s 4e0dc1b385ab5d701e0d169662509176e847b6d7376f4d17611fceef86f79f60
+[replay] update_0 adopt 1/2                                         applied        gas   3410975 block   27 + 14.7s b95fd5b298ec19d564a958c174646ff835cc88becbaf0c59c289ffe5b972fb6c
+[replay] update_0 adopt 2/2                                         applied        gas   3418169 block   28 + 14.8s 621beae29fa3c8512f79ed656872761efd8e267d0621d02ee37fd20fb96fdb50
+[replay] update_0 Finish (step 3)                                   applied        gas   3698421 block   29 + 15.1s 6d346b9729dd6f8a56298ea1217792f1b1560ba495e3fca04a08ec539792e03e
+[replay] update_1 Open (step 1)                                     applied        gas   2159263 block   30 + 14.5s bc0f8c8ec91b70a7a63a316ec3b54c300ae48f1da73280b9414c7e97689dbbe1
+[replay] update_1 Miller (step 2)                                   applied        gas   3312355 block   31 + 14.5s ce40aa3f7c5a289fd616e6e0453416922d0f992b2e7d893c3d84a08521dc2fff
+[replay] update_1 adopt 1/2                                         applied        gas   3410975 block   32 + 15.0s f123b909ce431c055c24519822ea862714660178db1f636780bb41799bded8ac
+[replay] update_1 adopt 2/2                                         applied        gas   3418169 block   33 + 14.4s f7fa5feafbbddbfcbf64170c86cd7c5d45e0c1fb958e4113d63793cb751f4803
+[replay] update_1 Finish (step 3)                                   applied        gas   3737635 block   34 + 15.3s e88b2d80bd4c2ee74b5b2ce6f5a4a0a824cf9856a87ef9c8d1ee504b8b0b621c
+[replay] update_2 Open (step 1)                                     applied        gas   2213936 block   35 + 14.1s a14d75babcb9d361f199c1b6f204f3993e4bd1e75b177dcfa9832d261ede5c35
+[replay] update_2 Miller (step 2)                                   applied        gas   3312355 block   36 + 14.6s 3302f64d4936a7c073f85b0496e9e39995d37b972963c73a59ad4cf996823f57
+[replay] update_2 adopt 1/2                                         applied        gas   3410975 block   37 + 14.6s 9f1c7a0500ff9f793bb104309c1bc9cd5616d8dc43b079e17b3f1ac4619e0fd0
+[replay] update_2 adopt 2/2                                         applied        gas   3418169 block   38 + 14.8s cecb9a53f4c95f965c788637c02f6911d97c9e137d43826046f2fcb0d88fa177
+[replay] update_2 Finish (step 3)                                   applied        gas   3737635 block   39 + 15.4s bfaaf7901988ef7df76a56b5589eb3fafe29bd9b62fe62738c71c57f55274db0
+[replay] update_3 Open (step 1)                                     applied        gas   2187341 block   40 + 14.1s 4159c6d9f19e518d9f0dccfe73b3a15f104f9a38cd54195298193e4931ab316c
+[replay] update_3 Miller (step 2)                                   applied        gas   3312355 block   41 + 14.6s 1efe6738a2201af58367dd294a893ad32d87dc5694f9b0d0a09a5cb176e14470
+[replay] update_3 adopt 1/2                                         applied        gas   3410975 block   42 + 14.7s d53ec2f0abec4831332a0d2028d5f3a67ffcd752a817c805c6adf4252681c456
+[replay] update_3 adopt 2/2                                         applied        gas   3418169 block   43 + 14.8s a2af080820d2a09f7c2f83cc245665f46cdf2876ef2d1084c44334659a394bf9
+[replay] update_3 Finish (step 3)                                   applied        gas   3737635 block   44 + 15.4s 3f3af680609f8a891da6e06d739101d9fa1df2999b6a1bed22720e4b412c8cbc
+[replay] update_4 Open (step 1)                                     applied        gas   2158502 block   45 + 14.1s 3a013fa583975446c52bf5d98816254798526522b31a2e69acb7beae8151a035
+[replay] update_4 Miller (step 2)                                   applied        gas   3312355 block   46 + 14.6s e00a1e29954d89e72e2d678872dd8b7e166880666955a28a21c246f04b51477a
+[replay] update_4 adopt 1/2                                         applied        gas   3410975 block   47 + 14.8s 0bfc1cda23e0daff6ec0eb3157354a90223070f02e9ee1498d2b10563a7257c5
+[replay] update_4 adopt 2/2                                         applied        gas   3418169 block   48 + 14.7s a6bd70968475799ec94a6783027356bdb8a06776fc4caeb1df4c3e5bf7063c2c
+[replay] update_4 Finish (step 3)                                   applied        gas   3737635 block   49 + 15.4s 449ca745727ba032ad3ebb1aba1ded06491a8431ab4c3527672bafe38d3ca12e
+[scenarios] twin Init Init                                             applied        gas    212965 block   50 + 13.8s 9f689b06249db9ba2a6785e7a8f7dcec8ec0e38619b6b5bd37fdfaccd36ff418
+[scenarios] twin Init adopt 1/2 with a 2,000,000 gas limit (the release candidates' wallet default) reverted       gas   2000000 block   51 + 14.6s 9ec3634b7b6e5d7f4b111e74f0bd2b7d08cd77d2c3cdb0763398bcff609af98a
+[scenarios] twin Init adopt 1/2                                        applied        gas   3398707 block   52 + 15.0s 177c29cd5033285881cdbf0ef67aee69dfbd7f73c6b87c33622a944b79c2d002
+[scenarios] twin Init adopt 2/2                                        applied        gas   3486600 block   53 + 15.3s 7b769959cd6f4b1f22b9b86b80b0474addb1c34e8ea18c5ae076570ee16bbb56
+[scenarios] twin update_0 Open (step 1)                                applied        gas   2186129 block   54 + 14.2s 0d8063693bcf3a763f4b1cd700f3c93c41d599056219eb34f5b93455526fdb7a
+[scenarios] twin update_0 Miller (step 2)                              applied        gas   3312355 block   55 + 14.6s d6205e0bf25aaa241ab947602286216a68d936eafb45797f01f7727f308f693e
+[scenarios] twin update_0 adopt 1/2                                    applied        gas   3410975 block   56 + 14.6s d9ae196588c59a973594f8a3d6984c6c824bcbe82d08f7038097fc0e38e2bcb4
+[scenarios] twin update_0 adopt 2/2                                    applied        gas   3418169 block   57 + 14.8s 0d0227e6b71d3d82837fc09ea98c11eb11752d71e06a7b78aeb2623315674988
+[scenarios] twin update_0 Finish (step 3)                              applied        gas   3698421 block   58 + 15.1s d87dfff90b9f7be8718c922d991d73eae4c0d27000886d81a06c74cae64cb911
+[scenarios] malformed signature: Open (step 1)                         refused   41 (SignatureMalformed) gas    305187 block   59 + 14.1s 92603f3bf882f0467f5af67b1656b959031b45ca067aec7318172e4dbf15395c
+[scenarios] forged signature: Open (step 1)                            applied        gas   2142424 block   60 + 15.2s a6a7a409758319e6d6cc9aa35eafe82a6bdf37476935861c9d67069633ab241b
+[scenarios] forged signature: Miller (step 2)                          applied        gas   3308028 block   61 + 14.6s e646a6c48d2532a72c8c802dcf12a9ad0586cbefda3606a8a398cd37b4b00dee
+[scenarios] forged signature: Finish (step 3)                          refused   40 (SignatureInvalid) gas   3636199 block   62 + 15.0s faa8a01fd8411d8d2fe66b0ecd9823e13c7a72ec4450f3e11b8bf2a7c87039ec
+[scenarios] Apply sent as the transaction root                         refused   202 (WrongSender) gas     18815 block   63 + 14.3s 27ce1d528a44bf5ee7f58b1fb134967992baa538fd54a811cd86b5e1971ec83d
+[scenarios] Apply from another program's actor                         refused   202 (WrongSender) gas     32850 block   64 + 15.0s 898e4ac106853e7ae095a3fb694c08d5221e54a9f1c781f18bc0878cf7cc386f
+[scenarios] ApplyVerified from another program's actor                 refused   202 (WrongSender) gas     30171 block   65 + 14.8s c40bdb4a42a43bfab55d24c69a5d13b06a462d6a5210887d43c540f8baf12237
+[scenarios] JobOpen from another program's actor                       refused   202 (WrongSender) gas     24166 block   66 + 14.8s 0b41dbcb6640a855a8eb6d81b7df21614ee8eecf02e26b40423602b6ca358573
+[scenarios] Record from another program's actor                        refused   202 (WrongSender) gas     19651 block   67 + 14.8s 31789d38ca48efa7b2fb75466185077713303c6a61dcdbe59116cd018eb99f44
+[scenarios] Miller at the other deployment's address of the job        refused   205 (NoJob) gas      6028 block   68 + 14.7s 3e1f388e70ee294db8152ba2d46b8796f035af8fefe6c41d9400aac4d40e437e
+[scenarios] Init of an existing instance                               refused   203 (AlreadyInitialized) gas     18578 block   69 + 14.9s 03550c5b45bb9c4df67ff31c3bb692d1361d6e5e5eef1207e46b12f77ca8903f
+[scenarios] other chain Init Init                                      applied        gas    212965 block   70 + 15.0s 1e956a4b32a0e42a78e2e3fff5fa064ee8faf34b58863eeff56ffec736b125bd
+[scenarios] other chain Init adopt 1/2                                 applied        gas   3398707 block   71 + 14.8s 9267723c8cc9880adbb5e35b2faaca1f433613a5c370c53b612799c6b0868c2e
+[scenarios] other chain Init adopt 2/2                                 applied        gas   3486600 block   72 + 15.3s bcfc2d148097b91ea4e9067ed4c2744e446d3adf60eeaed0accc7be7db0f004b
+[scenarios] other chain update_0 Open (step 1)                         applied        gas   2186305 block   73 + 14.2s 56774a2579b1f0be928f42e83ee789a063eee2c8f1eeef95f9513e756139cdaf
+[scenarios] other chain update_0 Miller (step 2)                       applied        gas   3312355 block   74 + 14.6s a86c4a41ccb175a3b4bb449bae4f8ad386a3e1b96c473c6d98ad7da2f4b5acd8
+[scenarios] other chain update_0 adopt 1/2                             applied        gas   3410975 block   75 + 14.7s 67d858f84ae8cacfd01f721fff044caa70bca184c61177104e1f25cc0c8e25cd
+[scenarios] other chain update_0 adopt 2/2                             applied        gas   3418169 block   76 + 14.8s edb5a5fed1212230eaff5cb0c502295e79a793e0acc71853477d7c9d9033d7ae
+[scenarios] other chain update_0 Finish (step 3)                       refused   40 (SignatureInvalid) gas   3638503 block   77 + 15.1s 8fa3ee86ce84bd86bb5ff2f2077af0481e2f68ab10b8a87b2ed8e07fd6eed1b1
+[scenarios] instance A's job id sent to instance B                     refused   205 (NoJob) gas      6031 block   78 + 14.2s 2d172a182cb04fe7e9e102e7f4d5ef3ec4c0690aa2c0110f701d6b864ce611d5
+[scenarios] late clock Init Init                                       applied        gas    212965 block   79 + 15.0s 5837ade75d6a9418fdaf265fb1d0ac78e685bc59b5b3ba34ff98fca87f789443
+[scenarios] late clock Init adopt 1/2                                  applied        gas   3398707 block   80 + 14.8s b97e10cd2745465f470d06ec7d179a46e6338bfb193f00522c4575917502efb7
+[scenarios] late clock Init adopt 2/2                                  applied        gas   3486600 block   81 + 15.4s bbc9e14e99bf6350ab4ba75910e7fab6fa77471472f8ecb54d816984d12ca680
+[scenarios] Open before its signature slot (validity window)           reverted       gas   4000000 block   82 + 14.2s d56622201673f728080958559dcc7f960abf567c3e141dd135b3c8887628f0f6
+[scenarios] update_1 as finality update Open (step 1)                  applied        gas   2142424 block   83 + 14.8s c891ce4bfbb2f2e3342f46bf24543d657206c608a8ff0a4225a397261fbfe381
+[scenarios] duplicate Open (same job)                                  refused   207 (JobExists) gas   2136057 block   84 + 14.7s 8052a4e298c47d78b36cd6607a0ed5fafe8bed44f81a860ab429ef6a2027a5bc
+[scenarios] Finish before Miller (skipped step)                        refused   81 (StepError::Phase) gas     24141 block   85 + 14.0s b2c544141d074b2a7b1776fa0129e9a63ddda6ff7515e03a5f21b5782c089b5e
+[scenarios] update_1 as finality update Miller (step 2)                applied        gas   3308028 block   86 + 15.2s 346e497139e139385a4a608fdf053643f09d3e4157c2f79ed9803f9de1304700
+[scenarios] Miller replayed                                            refused   81 (StepError::Phase) gas     21136 block   87 + 14.4s 703a6d5679d7e12e7093a4b663a6fdb74bee2bd9fba1b1b0abf583ffb7437298
+[scenarios] update_1 as finality update Finish (step 3)                applied        gas   3728137 block   88 + 15.8s f17daebce72be5c2fd82655433c76cfbb25b0cadb247825f77dd01834c4debe1
+[scenarios] Finish replayed after the job applied                      refused   205 (NoJob) gas      6031 block   89 + 13.6s f47337cbdfc32b9e990d90690d6fb404f3ca1049baf9b51829654f4fa50d8433
+[scenarios] Open an applied update again                               refused   52 (NotNewer) gas    203670 block   90 + 14.9s c120b81bc5f0037b57fc2f45e8a93e3480a27b5584a44389dfe965cb412e9c6f
+[scenarios] update_1 (next committee only) Open (step 1)               applied        gas   2157582 block   91 + 15.2s 41b226aa3dcfb536a0a8b53165c1d875d52100d12188aec7d793449ea866783a
+[scenarios] update_1 (next committee only) Miller (step 2)             applied        gas   3312355 block   92 + 14.6s 460c07d0908d9b0d2888b0dd392d16c3797869617c9641e1ddd4d2509e5c0a66
+[scenarios] update_1 (next committee only) adopt 1/2                   applied        gas   3410975 block   93 + 15.0s 1aa58f5f235af4b061814d803584b4893778a3009fdedb20aea938d31bf180fc
+[scenarios] update_1 (next committee only) adopt 2/2                   applied        gas   3418169 block   94 + 14.2s 4c9ad4238c773c363441569d8757a1c3cf64547209f5a420b4fd31498fe40551
+[scenarios] update_1 (next committee only) Finish (step 3)             applied        gas   3698421 block   95 + 15.1s f2d9e42b0eb190514ba0faed956f0e89b33032dfc0d36fd8307673f3835a365b
+Latest block is 95
+WARNING: proving in dev mode. This will not generate valid, secure proofs.
+WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+Error: receive a pending credit of 10000000000000 into the private account 44KVvzvh2ephQU9aR5snboGUXKgS1FnPYh1W4KZKwmhm (#0): not sent: SequencerClientError("Invalid transaction: Invalid privacy preserving execution circuit proof")
+== phase private-fake FAILED (exit 1)
+blocks: 1..=95
+transactions: 94 sent; 76 applied, 16 refused with an exit code, 2 reverted otherwise, 0 dropped by the sequencer, 0 rejected at its RPC, 0 unfinished
+charged in all: execution gas 186407063, storage gas 2181642, base fees 1508709640
+against the harness tables: 62 transactions have a harness row; execution gas equal in 0, different in 62
+  differs: Init Init live 212965 harness 210666 ()
+  differs: Init adopt 1/2 live 3398707 harness 3399141 ()
+  differs: Init adopt 2/2 live 3486600 harness 3485575 ()
+  differs: update_0 Open (step 1) live 2186129 harness 2156300 ()
+  differs: update_0 Miller (step 2) live 3312355 harness 3313372 ()
+  differs: update_0 adopt 1/2 live 3410975 harness 3410995 ()
+  differs: update_0 adopt 2/2 live 3418169 harness 3418189 ()
+  differs: update_0 Finish (step 3) live 3698421 harness 3699098 ()
+  differs: update_1 Open (step 1) live 2159263 harness 2213138 ()
+  differs: update_1 Miller (step 2) live 3312355 harness 3313372 ()
+  differs: update_1 adopt 1/2 live 3410975 harness 3410995 ()
+  differs: update_1 adopt 2/2 live 3418169 harness 3418189 ()
+  differs: update_1 Finish (step 3) live 3737635 harness 3736661 ()
+  differs: update_2 Open (step 1) live 2213936 harness 2213712 ()
+  differs: update_2 Miller (step 2) live 3312355 harness 3313372 ()
+  differs: update_2 adopt 1/2 live 3410975 harness 3410995 ()
+  differs: update_2 adopt 2/2 live 3418169 harness 3418189 ()
+  differs: update_2 Finish (step 3) live 3737635 harness 3736661 ()
+  differs: update_3 Open (step 1) live 2187341 harness 2158346 ()
+  differs: update_3 Miller (step 2) live 3312355 harness 3313372 ()
+  differs: update_3 adopt 1/2 live 3410975 harness 3410995 ()
+  differs: update_3 adopt 2/2 live 3418169 harness 3418189 ()
+  differs: update_3 Finish (step 3) live 3737635 harness 3736661 ()
+  differs: update_4 Open (step 1) live 2158502 harness 2186126 ()
+  differs: update_4 Miller (step 2) live 3312355 harness 3313372 ()
+  differs: update_4 adopt 1/2 live 3410975 harness 3410995 ()
+  differs: update_4 adopt 2/2 live 3418169 harness 3418189 ()
+  differs: update_4 Finish (step 3) live 3737635 harness 3736661 ()
+  differs: twin Init Init live 212965 harness 210666 ()
+  differs: twin Init adopt 1/2 live 3398707 harness 3399141 ()
+  differs: twin Init adopt 2/2 live 3486600 harness 3485575 ()
+  differs: twin update_0 Open (step 1) live 2186129 harness 2156300 ()
+  differs: twin update_0 Miller (step 2) live 3312355 harness 3313372 ()
+  differs: twin update_0 adopt 1/2 live 3410975 harness 3410995 ()
+  differs: twin update_0 adopt 2/2 live 3418169 harness 3418189 ()
+  differs: twin update_0 Finish (step 3) live 3698421 harness 3699098 ()
+  differs: malformed signature: Open (step 1) live 305187 harness 357307 ()
+  differs: forged signature: Open (step 1) live 2142424 harness 2195028 ()
+  differs: forged signature: Miller (step 2) live 3308028 harness 3308048 ()
+  differs: forged signature: Finish (step 3) live 3636199 harness 3636300 ()
+  differs: Apply sent as the transaction root live 18815 harness 18877 ()
+  differs: Apply from another program's actor live 32850 harness 33166 ()
+  differs: ApplyVerified from another program's actor live 30171 harness 30476 ()
+  differs: JobOpen from another program's actor live 24166 harness 24432 ()
+  differs: Record from another program's actor live 19651 harness 19302 ()
+  differs: Init of an existing instance live 18578 harness 18588 ()
+  differs: other chain update_0 Finish (step 3) live 3638503 harness 3638518 ()
+  differs: instance A's job id sent to instance B live 6031 harness 6111 (here: the job id of the twin's instance (B) at the other chain's instance (C))
+  differs: Open before its signature slot (validity window) live 4000000 harness 10000000 (Execution outside of the validity window; update_0 on an instance whose slots start ten years later; the harness sets the block time instead and declares 10M)
+  differs: update_1 as finality update Open (step 1) live 2142424 harness 2194902 ()
+  differs: duplicate Open (same job) live 2136057 harness 2188140 ()
+  differs: Finish before Miller (skipped step) live 24141 harness 24242 ()
+  differs: update_1 as finality update Miller (step 2) live 3308028 harness 3308048 ()
+  differs: Miller replayed live 21136 harness 21237 ()
+  differs: update_1 as finality update Finish (step 3) live 3728137 harness 3725955 ()
+  differs: Finish replayed after the job applied live 6031 harness 6111 ()
+  differs: Open an applied update again live 203670 harness 211586 ()
+  differs: update_1 (next committee only) Open (step 1) live 2157582 harness 2211608 ()
+  differs: update_1 (next committee only) Miller (step 2) live 3312355 harness 3313372 ()
+  differs: update_1 (next committee only) adopt 1/2 live 3410975 harness 3410995 ()
+  differs: update_1 (next committee only) adopt 2/2 live 3418169 harness 3418189 ()
+  differs: update_1 (next committee only) Finish (step 3) live 3698421 harness 3699098 ()
+base fee exec over the blocks: min 8, max 8; blocks finalized on Bedrock at export: 0 of 95
+records written to <scratch>/run/export

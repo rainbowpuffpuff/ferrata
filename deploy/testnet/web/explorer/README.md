@@ -24,7 +24,10 @@ there.
   states, the privacy-preserving execution's grants, clear publications and proven-fee tip), with the same object
   shapes; `assets/rpc.js` picks it when the network answers `getSequencerStatus` (LEZ v0.4.0 added it), rc3's
   otherwise; a v0.4.0 page shows each transaction's receipt and charged fee (`assets/outcome.js`). Tested on vectors
-  LEZ v0.4.0's crates made: `node --test deploy/testnet/web/explorer/test/decode040.test.mjs`.
+  LEZ v0.4.0's crates made: `node --test deploy/testnet/web/explorer/test/decode040.test.mjs`. In headless Chromium:
+  over a replay of recorded v0.4.0 blocks (`test/browser040.py --out DIR`), or reading a live LEZ v0.4.0 sequencer
+  (`test/browser040.py --sequencer URL --run RUN --out DIR`, through `test/replay040.py --upstream`, reads only; run by
+  `cli/v040/live-web.sh`, record `deploy/testnet/web/results/v040-live-1/`).
 - `assets/idl.js`: SPEL's IDL format (as `idl/check.py`); `idl/` here is a copy of the repository's `idl/`, the bridge's from `idl/deployed/` (the test network runs B1's program; since ADR 0048 the repository's `idl/ferrata_bridge.idl.json` is the next program's, `ferrata_bridge_lezfee`).
 - `assets/ferrata.js`: ferrata-core's `CompactStore` and `HeaderRecord`, the beacon header's `hash_tree_root`, the
   attestation program's PDAs.

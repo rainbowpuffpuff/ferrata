@@ -2,24 +2,15 @@
 // checked live against the loader header on this network; LEZ's built-in programs; the apps and tools; how to deploy.
 
 import { shell, el, kv, table, panel, badge, accountLink, setTitle, href, loadIdl, copyButton } from "./ui.js";
-import { hex, b58, fmtInt, shortHex, fromB58 } from "./util.js";
-import { LOADER_IDL, PROGRAM_LOADER_ID, builtinProgramId, NATIVE_TOKEN_PROGRAM_ID } from "./lez.js";
+import { hex, fmtInt, shortHex, fromB58 } from "./util.js";
+import { LOADER_IDL, PROGRAM_LOADER_ID } from "./lez.js";
+import { builtinPanel } from "./registry_builtins.js";
 
 const { main, config, rpc } = await shell("registry");
 setTitle("Programs and apps");
 
-const BUILTIN_TEXT = {
-  "native token": [NATIVE_TOKEN_PROGRAM_ID, "balances and transfers of the zone's native token"],
-  "program loader": [new Uint8Array(32).fill(0xfe), "deploys programs: segments of RISC Zero bytecode and a header naming the image"],
-  clock: [builtinProgramId("clock"), "the block id and time, ticked by the sequencer as each block's last transaction"],
-  fee: [builtinProgramId("fee"), "the fee market: base fees, the block's distribution to the producer"],
-  bridge: [builtinProgramId("bridge"), "LEZ's native bridge from Logos Blockchain deposits (withdrawals disabled in this version)"],
-  "bridge lock": [builtinProgramId("bridge_lock"), "locks for LEZ's native bridge"],
-  "sequencer stake": [builtinProgramId("sequencer_stake"), "the sequencers' stake"],
-  "cross-zone inbox": [builtinProgramId("cross_zone_inbox"), "messages arriving from other zones"],
-  "cross-zone outbox": [builtinProgramId("cross_zone_outbox"), "messages leaving for other zones"],
-  "wrapped token": [builtinProgramId("wrapped_token"), "LEZ's wrapped-token program"],
-};
+// The built-in programs of the network's LEZ (lez040.js builtinPrograms): rc3's by name hash, v0.4.0's as
+// system_upgrader's PDAs, without the cross-zone programs v0.4.0 removed (LEZ #1147).
 
 const progBox = el("div");
 main.replaceChildren(
@@ -27,7 +18,7 @@ main.replaceChildren(
   el("p", { class: "muted" }, "Every program on LEZ is a RISC Zero guest, named on chain by its image id: the hash of its exact binary. Ferrata's binaries build reproducibly (the same commit gives the same ids on any machine), so you can rebuild one and compare its id with the header on this network."),
   el("h2", {}, "Ferrata's programs"),
   progBox,
-  builtinPanel(),
+  builtinPanel(rpc),
   appsPanel(),
   deployPanel(),
 );
@@ -83,19 +74,6 @@ async function programCard(p) {
     ]),
     idlInfo,
   );
-}
-
-function builtinPanel() {
-  const box = panel(el("h2", {}, "Built into LEZ"), el("p", { class: "muted small" }, "Programs every LEZ v0.4 zone carries; their account ids are fixed by name (SHA-256 of a prefix and the name)."));
-  const rows = Object.entries(BUILTIN_TEXT).map(([name, [id, what]]) => [el("strong", {}, name), accountLink(id), el("span", { class: "wrap small" }, what)]);
-  box.append(table(["Program", "Account", "What it does"], rows));
-  const circuit = el("p", { class: "small muted" }, "privacy-preserving circuit: …");
-  box.append(circuit);
-  rpc.programIds().then((ids) => {
-    const c = ids.privacy_preserving_circuit;
-    circuit.replaceChildren("Privacy-preserving circuit image id (getProgramIds): ", el("span", { class: "mono" }, c ? `0x${c}` : "not reported"));
-  }).catch(() => circuit.replaceChildren("getProgramIds did not answer"));
-  return box;
 }
 
 function appsPanel() {

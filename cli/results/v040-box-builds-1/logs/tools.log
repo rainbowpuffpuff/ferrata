@@ -1,0 +1,10 @@
+lez-select: v0.4.0-rc1 -> v0.4.0 (a255b42c0fc80d1cb219454a3a1f5ec3b5d92115)
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+warning: lee@0.1.0: Generated module at <box>/target-cli-v040/release/build/lee-4f585d07c2b87b3b/out/lee/privacy_preserving_circuit/mod.rs
+warning: programs@0.1.0: Generated module at <box>/target-cli-v040/release/build/programs-f20ff91b80746f46/out/lez/programs/mod.rs
+    Finished `release` profile [optimized] target(s) in 6m 01s
+warning: the following packages contain code that will be rejected by a future version of Rust: proc-macro-error2 v2.0.1
+note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`

@@ -157,3 +157,60 @@ fn a_deposit_checks_the_network_first() {
         assert!(!err.contains("refused before anything was signed or sent") && err.contains("--seed"), "{err}");
     }
 }
+
+/// `ferrata-relayer --sequencer` reads the network's LEZ before its Ethereum side starts or its LEZ wallet opens: on the
+/// other generation's network it stops with the refusal while its Ethereum endpoint is a closed port; on its own
+/// generation's it gets past the check and stops at that port instead.
+#[test]
+fn the_relayer_reads_the_network_before_ethereum() {
+    let built_040 = cfg!(feature = "lez-040");
+    let built = if built_040 {
+        "v0.4.0"
+    } else if cfg!(feature = "lez-rc3") {
+        "v0.4.0-rc3"
+    } else {
+        "v0.4.0-rc1"
+    };
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("relayer-lez-version");
+    std::fs::create_dir_all(&dir).unwrap();
+    let relayer = |sequencer: &str| {
+        let o = Command::new(env!("CARGO_BIN_EXE_ferrata-relayer"))
+            .args(["--eth-rpc", "http://127.0.0.1:9", "--vault", "0x0000000000000000000000000000000000000001"])
+            .args(["--unlocked", "0x0000000000000000000000000000000000000002", "--startup-wait", "0"])
+            .arg("--state")
+            .arg(dir.join("state"))
+            .args(["--sequencer", sequencer, "--seed"])
+            .arg(dir.join("no-seed.txt"))
+            .arg("--lez-wallet")
+            .arg(dir.join("no-wallet"))
+            .arg("--lez-password-file")
+            .arg(dir.join("no-password"))
+            .args(["--bridge-account", &"00".repeat(32), "status"])
+            .env_remove("FERRATA_SEQUENCER")
+            .env_remove("FERRATA_ETH_RPC")
+            .output()
+            .expect("ferrata-relayer runs");
+        (o.status.code().unwrap_or(-1), String::from_utf8_lossy(&o.stderr).into_owned())
+    };
+    let other = if built_040 { stand_in("200 OK", RC3) } else { stand_in("200 OK", V040) };
+    let (code, err) = relayer(&other);
+    assert_eq!(code, 1, "{err}");
+    let refusal = if built_040 {
+        format!(
+            "refused before anything was signed or sent: this ferrata is built for LEZ {built}, but the sequencer at \
+             {other} runs a LEZ before v0.4.0 (it does not serve getSequencerStatus, which v0.4.0 added); for the \
+             test network (LEZ v0.4.0-rc3) use the ferrata deploy/testnet/cli-rc3/build.sh builds"
+        )
+    } else {
+        format!(
+            "refused before anything was signed or sent: this ferrata is built for LEZ {built}, but the sequencer at \
+             {other} runs LEZ v0.4.0 (it serves getSequencerStatus); use the ferrata cli/v040/build.sh builds"
+        )
+    };
+    assert!(err.contains(&refusal), "expected the exact refusal before any Ethereum read, got: {err}");
+
+    let same = if built_040 { stand_in("200 OK", V040) } else { stand_in("403 Forbidden", GATEWAY) };
+    let (code, err) = relayer(&same);
+    assert_ne!(code, 0);
+    assert!(!err.contains("refused before anything was signed or sent"), "past the check on its own generation: {err}");
+}

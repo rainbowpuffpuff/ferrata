@@ -6,6 +6,7 @@ another lez040 check, so a recorded run cannot be cited without a re-check that 
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 import re
 import shutil
@@ -21,6 +22,8 @@ TAGS = ("v0.4.0-rc1", "v0.4.0-rc2", "v0.4.0-rc3", "v0.4.0")
 SELECTOR = "lez/scripts/lez-select.sh"
 TAG_RECORD = "docs/port-v0.4.0/lez-tags.json"
 PORT_DOC = "docs/port-v0.4.0.md"
+PORT_DIR = "docs/port-v0.4.0"
+RC5_RECORD = "docs/port-v0.4.0/lez-rc5.json"
 LEZ_REMOTE = "https://github.com/logos-blockchain/logos-execution-zone"
 RAW_LEZ = "https://raw.githubusercontent.com/logos-blockchain/logos-execution-zone"
 RISC0_NAMES = ("risc0-zkvm", "risc0-build", "risc0-zkos-v1compat")
@@ -398,11 +401,143 @@ def _read_by(path: str, inputs: set) -> bool:
     return any(p == i.rstrip("/") or p.startswith(i.rstrip("/") + "/") or i.startswith(p + "/") for i in inputs)
 
 
+RC5_V040 = "a255b42c0fc80d1cb219454a3a1f5ec3b5d92115"
+RC5_HEAD = "cee9f7a7db7d5abb742e3cf1c2efb806b3690407"
+RC5_CLASSES = (("integration_tests/", True), ("flake.nix", False), ("lez/core_ffi/", True),
+               ("lez/sequencer/service/", True), ("lez/sequencer/core/src/config.rs", False),
+               ("Cargo.toml", False), ("Cargo.lock", False))
+
+
+def _expect(problems: list, what: str, got, wanted) -> None:
+    if got != wanted:
+        problems.append(f"{what}: {got!r}, expected {wanted!r}")
+
+
+def _rc5_tree_files(root: Path):
+    """Ferrata's checked files, from git at a checkout top level, otherwise from the minimal copy's tree walk."""
+    if (root / ".git").exists():
+        out = subprocess.run(["git", "ls-files", "-z"], cwd=root, capture_output=True, check=True).stdout
+        names = out.decode("utf-8").split("\0")
+    else:
+        names = [str(p.relative_to(root)) for p in root.rglob("*") if p.is_file()]
+    for rel in names:
+        path = Path(rel)
+        if rel and not (rel.startswith(("docs/", "site/", "deploy/testnet/web/build/")) or rel == RC5_RECORD
+                        or path.suffix == ".md" or {"results", "runs"}.intersection(path.parts)):
+            yield rel, root / path
+
+
+def _rc5_record(record: dict, tags: dict, problems: list) -> None:
+    releases, branches, compare = record["releases"], record["branches"], record["compare"]
+    commits = compare["commits"]
+    _expect(problems, "GitHub's latest release of LEZ", record.get("latest_release"), "v0.4.0")
+    for tag, wanted in (("v0.4.0", RC5_V040), ("v0.4.0-rc5", RC5_HEAD)):
+        _expect(problems, f"{tag} tag commit", record["tags"].get(tag), wanted)
+    _expect(problems, "v0.4.0 lez-tags commit", tags["v0.4.0"]["commit"], RC5_V040)
+    for tag, wanted in (("v0.4.0", False), ("v0.4.0-rc5", True)):
+        _expect(problems, f"{tag} isPrerelease", releases[tag]["isPrerelease"], wanted)
+    if releases["v0.4.0-rc5"]["publishedAt"] <= releases["v0.4.0"]["publishedAt"]:
+        problems.append("v0.4.0-rc5 was not published after v0.4.0")
+    for branch, tag in (("main", "v0.4.0"), ("dev", "v0.4.0-rc5")):
+        _expect(problems, f"{branch} branch head", branches.get(branch), record["tags"][tag])
+    for key, wanted in (("base", "v0.4.0"), ("head", "v0.4.0-rc5"), ("ahead_by", len(commits))):
+        _expect(problems, f"compare {key}", compare.get(key), wanted)
+    _expect(problems, "last compare commit", commits[-1]["sha"] if commits else None, RC5_HEAD)
+    shas, numbers = {c["sha"] for c in commits}, [p["number"] for p in record["pulls"]]
+    for pull in record["pulls"]:
+        if pull["merge_commit"] not in shas:
+            problems.append(f"#{pull['number']} merge_commit {pull['merge_commit']} is outside the compare commits")
+        _expect(problems, f"#{pull['number']} base", pull["base"], "dev")
+    notes = releases["v0.4.0-rc5"]["notes"]
+    found = re.findall(r"https://github\.com/logos-blockchain/logos-execution-zone/pull/(\d+)", notes)
+    _expect(problems, "rc5 notes pull links", sorted(map(int, found)), sorted(numbers))
+
+
+@check(id="lez040-rc5", family="docs", mode="offline", rows=(), evidence=(),
+       title="LEZ rc5's record and why Ferrata's C20 leaves that pre-release unported",
+       what="the tag, release, branch, compare and pull records; C20's links and quotations; every changed file's class; "
+            "Ferrata's sequencer calls and fee reserve",
+       against="docs/port-v0.4.0/lez-rc5.json, C20, the tag record and the checked Ferrata tree",
+       inputs=(RC5_RECORD, PORT_DOC, TAG_RECORD, "checkpoint/attestor/zone-lib.sh",
+               "checkpoint/attestor/zone-v040.sh", "deploy/testnet/install.sh"))
+def lez040_rc5(ctx):
+    record = json.loads((ctx.root / RC5_RECORD).read_text(encoding="utf-8"))
+    tags = json.loads((ctx.root / TAG_RECORD).read_text(encoding="utf-8"))["tags"]
+    releases, branches, compare = record["releases"], record["branches"], record["compare"]
+    commits, files, pulls = compare["commits"], compare["files"], record["pulls"]
+    row = next((ln for ln in (ctx.root / PORT_DOC).read_text(encoding="utf-8").splitlines()
+                if ln.startswith("| C20 |")), "")
+    cells, problems = _cells(row) + [""] * 7, []
+    _rc5_record(record, tags, problems)
+    notes = releases["v0.4.0-rc5"]["notes"]
+    _expect(problems, "C20 status", cells[5], "not ported")
+    link_re = r"\(https://github\.com/logos-blockchain/logos-execution-zone/pull/(\d+)\)"
+    found = sorted(map(int, re.findall(link_re, row)))
+    _expect(problems, "C20 pull links", found, sorted(p["number"] for p in pulls))
+    quotations = re.findall(r'"([^"\n]{20,})"', row)
+    bodies = [p["body"] for p in pulls] + [notes]
+    for quotation in quotations:
+        if not any(quotation in body for body in bodies):
+            problems.append(f"C20 quotation absent from the pull bodies and rc5 notes: {quotation}")
+    for citation in (RC5_RECORD, "python3 -I scripts/verify.py lez040-rc5"):
+        if citation not in cells[6]:
+            problems.append(f"C20 Evidence does not cite {citation}")
+    if RC5_HEAD[:8] not in row:
+        problems.append(f"C20 does not name {RC5_HEAD[:8]}")
+    class_counts = dict.fromkeys((name for name, _ in RC5_CLASSES), 0)
+    for entry in files:
+        name = entry["filename"]
+        kind = next((key for key, prefix in RC5_CLASSES if name.startswith(key) if prefix), None)
+        kind = kind or next((key for key, prefix in RC5_CLASSES if name == key if not prefix), None)
+        if kind is None:
+            problems.append(f"rc5 changes {name}, which no class of C20 decides")
+        else:
+            class_counts[kind] += 1
+    scanned = 0
+    ffi_names = tuple("sequencer_ffi_" + name for name in ("start_sequencer", "setup", "is_healthy"))
+    for rel, path in _rc5_tree_files(ctx.root):
+        scanned += 1
+        data = path.read_bytes()
+        for name in ffi_names:
+            if name.encode() in data:
+                problems.append(f"{rel}: contains forbidden core FFI call {name}")
+    service = "sequencer_" + "service"
+    scripts = [ctx.root / f"checkpoint/attestor/{name}" for name in ("zone-lib.sh", "zone-v040.sh")]
+    running = any(re.search(rf"(?<![\w]){service}(?![\w])", line) for path in scripts
+                  for line in path.read_text(encoding="utf-8").splitlines() if not line.lstrip().startswith("#"))
+    if not running:
+        problems.append("zone-lib.sh and zone-v040.sh: no non-comment line runs sequencer_service")
+    # The reserve the local zones run with: LEZ v0.4.0's devnet configuration, which zone-v040.sh starts from, as
+    # recorded (#1157's stall needs a 12% reserve and no re-funding; v0.4.0's devnet re-funds after 300 slots).
+    devnet = record.get("v040_devnet_sequencer_config", {})
+    _expect(problems, "devnet configuration's commit", devnet.get("commit"), RC5_V040)
+    reserve = (devnet.get("bedrock_config") or {})
+    zone_v040 = (ctx.root / "checkpoint/attestor/zone-v040.sh").read_text(encoding="utf-8")
+    if devnet.get("path", "").rsplit("/", 1)[0] not in zone_v040:
+        problems.append(f"zone-v040.sh does not start from {devnet.get('path')!r}'s directory")
+    stated = f"(12%, with `stale_refund_slots` 300,"
+    wanted = f"({reserve.get('priority_fee_percent')}%, with `stale_refund_slots` {reserve.get('stale_refund_slots')},"
+    if wanted not in row:
+        problems.append(f"C20 does not state the devnet reserve as recorded: {wanted!r} (the row's form: {stated!r})")
+    install = (ctx.root / "deploy/testnet/install.sh").read_text(encoding="utf-8")
+    fee = re.search(r'\["priority_fee_percent"\]\s*=\s*(\d+)', install)
+    value = int(fee.group(1)) if fee else None
+    if value is None or value < 150:
+        problems.append(f"deploy/testnet/install.sh priority_fee_percent is {value}, expected at least 150")
+    if value is None or f"`priority_fee_percent` {value}" not in row:
+        problems.append(f"C20 does not state `priority_fee_percent` {value} as install.sh sets it")
+    fail_if(problems, "LEZ v0.4.0-rc5 and C20")
+    return [f"{len(commits)} compare commits; main=v0.4.0, dev=rc5 {RC5_HEAD[:8]}, published after v0.4.0",
+            f"{len(files)} changed files by C20 class: " + ", ".join(f"{k}={v}" for k, v in class_counts.items()),
+            f"{len(pulls)} pulls and {len(quotations)} quotations checked against the record",
+            f"{scanned} Ferrata files scanned; zone scripts run {service}; priority_fee_percent={value} in install and C20"]
+
+
 # The rows the catalogue must hold (more may follow), so that a renamed header cannot leave nothing to check.
 EXPECTED_ROWS = tuple(f"C{i}" for i in range(1, 21)) + ("S1", "S2", "S3")
 # Where a run's record lives: a "recorded run" path must be one, not any file a check happens to read.
 RUN_RECORD_DIRS = ("e2e/runs/", "cli/results/", "docs/port-v0.4.0/image-ids/", "docs/port-v0.4.0/harness-",
-                   "idl/generated/", "lez/results/")
+                   "docs/port-v0.4.0/ci-", "idl/generated/", "lez/results/")
 # A "tested on v0.4.0" row needs at least one command that is about v0.4.0: a lez040 check, or a path or flag that
 # names it (any CI test would otherwise do).
 V040_MARKERS = ("lez040", "lez_040", "v040", "v0.4.0", "lez-0-4-0", "lez_0_4_0", "lez-a255b42c")
@@ -419,7 +554,7 @@ def _words(command: str) -> list:
 
 def _is_run_record(path: str) -> bool:
     p = path.rstrip("/")
-    web = p.startswith("deploy/testnet/web/") and "/test/results/" in p + "/"
+    web = p.startswith("deploy/testnet/web/results/") or (p.startswith("deploy/testnet/web/") and "/test/results/" in p + "/")
     return web or any(p.startswith(d) and len(p) > len(d.rstrip("/")) for d in RUN_RECORD_DIRS)
 
 
@@ -430,27 +565,201 @@ def _about_v040(command: str) -> bool:
     return any(marker in token for token in tokens for marker in V040_MARKERS)
 
 
-CI_FILES = (".github/workflows/ci.yml", ".github/workflows/sequencer.yml", ".github/workflows/verify-online.yml", "justfile")
+CI_FILES = (".github/workflows", "justfile", "scripts/ci")
+COMMAND_RE = re.compile(
+    r"`((?:[A-Za-z_][A-Za-z0-9_]*=[^\s`]+\s+)*(?:python3|node|cargo|bash|just|forge) [^`]*)`")
+
+
+def _tested_commands(evidence: str) -> list[str]:
+    return COMMAND_RE.findall(evidence)
+
+
+_CI_MODEL = None
+
+
+def _load_ci_model():
+    global _CI_MODEL
+    if _CI_MODEL is None:
+        path = Path(__file__).resolve().parents[1] / "ci" / "ci_model.py"
+        spec = importlib.util.spec_from_file_location("ferrata_verify_ci_model", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        _CI_MODEL = module
+    return _CI_MODEL
+
+
+class _CIRuns:
+    """The repository copy's CI jobs, with ci_model's root set only while its helpers read that copy."""
+
+    def __init__(self, root: Path):
+        self.root, self.model, self.traces = root, _load_ci_model(), {}
+        previous = self.model.ROOT
+        self.model.ROOT = root
+        try:
+            self.jobs = self.model.jobs(root)
+            if (root / ".git").exists():
+                self.tracked = self.model.tracked_paths()
+            else:
+                self.tracked = {p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file()}
+        finally:
+            self.model.ROOT = previous
+
+    def trace(self, name: str):
+        if name not in self.traces:
+            previous = self.model.ROOT
+            self.model.ROOT = self.root
+            try:
+                self.traces[name] = self.model.trace(self.jobs[name], self.tracked)
+            finally:
+                self.model.ROOT = previous
+        return self.traces[name]
+
+    def ordered_jobs(self):
+        # C1's quick verify citation is the common case; the other jobs need not be traced once it qualifies.
+        return sorted(self.jobs.items(), key=lambda item: item[0] != "verify")
+
+    def _cargo_or_forge(self, cmd, path: str):
+        probe = self.model.Cmd(cmd.argv, cmd.cwd, cmd.env, cmd.origin)
+        previous = self.model.ROOT
+        self.model.ROOT = self.root
+        try:
+            if path.endswith(".rs"):
+                return self.model.cargo_runs(probe, path)
+            return self.model.forge_runs(probe, path)
+        finally:
+            self.model.ROOT = previous
+
+    def _selected(self, cmd, path: str, tokens: list[str]):
+        """Would this command select path, before considering its guard? (selected, selection reason)."""
+        if path.endswith((".rs", ".sol")):
+            selected, why = self._cargo_or_forge(cmd, path)
+            return selected, "" if selected else why
+        if path.endswith(".sh"):
+            selected = self.model.script_invoked(cmd, self.tracked) == path
+            if selected and path == "scripts/ci/lez-harness.sh":
+                wanted = next((tokens[i + 1] for i, token in enumerate(tokens[:-1])
+                               if token == "--shard"), None)
+                wanted = wanted or next((t.split("=", 1)[1] for t in tokens if t.startswith("--shard=")), None)
+                actual = next((cmd.argv[i + 1] for i, token in enumerate(cmd.argv[:-1])
+                               if token == "--shard"), None)
+                actual = actual or next((t.split("=", 1)[1] for t in cmd.argv if t.startswith("--shard=")), None)
+                if wanted is not None and actual != wanted:
+                    return False, f"the traced command selects shard {actual!r}, not {wanted!r}"
+                for name in ("FERRATA_LEZ_TAG", "FERRATA_CI_LEZ_TAG"):
+                    given = next((t.split("=", 1)[1] for t in tokens if t.startswith(name + "=")), None)
+                    if given is not None and cmd.env.get(name) != given:
+                        return False, f"the traced command's {name} is {cmd.env.get(name)!r}, not {given!r}"
+            return selected, "no command of a job invokes it"
+        selected = path in cmd.argv
+        return selected, "the command's words do not contain the path"
+
+    @staticmethod
+    def _trigger_reason(job) -> str:
+        triggers = ", ".join(job.triggers) or "no trigger"
+        return f"the job runs only on {triggers}, not on push or pull request"
+
+    def _about_here(self, command: str, cmd) -> bool:
+        return _about_v040(command) or any(cmd.env.get(name) == "v0.4.0"
+                                             for name in ("FERRATA_LEZ_TAG", "FERRATA_CI_LEZ_TAG"))
+
+    def _path_gates(self, command: str, path: str):
+        tokens, reasons, misses = _words(command), [], []
+        for name, job in self.ordered_jobs():
+            for cmd in self.trace(name):
+                selected, selection_why = self._selected(cmd, path, tokens)
+                if not selected:
+                    # Keep selection diagnostics short, and behind guards/triggers of commands that do select the file.
+                    if path.endswith((".rs", ".sol")) and cmd.argv[:2] != ["cargo", "test"] and selection_why:
+                        continue
+                    if selection_why not in ("not cargo", "not cargo test", "not forge test", "no command of a job invokes it",
+                                             "the command's words do not contain the path"):
+                        misses.append(f"{name}: `{' '.join(cmd.argv)}`: {selection_why}")
+                    continue
+                if cmd.guard:
+                    reasons.append(f"{name}: {cmd.guard}")
+                elif not job.on_change:
+                    reasons.append(f"{name}: {self._trigger_reason(job)}")
+                elif not self._about_here(command, cmd):
+                    reasons.append(f"{name}: it runs, but neither the command nor its environment selects LEZ v0.4.0")
+                else:
+                    return True, []
+        reasons = list(dict.fromkeys(reasons or misses[:3]))
+        if not reasons:
+            reasons.append("no command of an on_change job runs it")
+        return False, "; ".join(reasons)
+
+    def _verify_all_gates(self):
+        reasons = []
+        for name, job in self.ordered_jobs():
+            for cmd in self.trace(name):
+                previous = self.model.ROOT
+                self.model.ROOT = self.root
+                try:
+                    selected = self.model.script_invoked(cmd, self.tracked) == "scripts/verify.py" and "--all" in cmd.argv
+                finally:
+                    self.model.ROOT = previous
+                if not selected:
+                    continue
+                if cmd.guard:
+                    reasons.append(f"{name}: {cmd.guard}")
+                elif not job.on_change:
+                    reasons.append(f"{name}: {self._trigger_reason(job)}")
+                else:
+                    return True, []
+        return False, "; ".join(dict.fromkeys(reasons)) or "no unguarded on_change job runs scripts/verify.py --all"
+
+
+def _verify_ids(tokens: list[str]):
+    """Check IDs of exactly `python3 -I scripts/verify.py ...`, after any leading NAME=value assignments."""
+    while tokens and re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", tokens[0]):
+        tokens = tokens[1:]
+    if tokens[:3] != ["python3", "-I", "scripts/verify.py"]:
+        return None
+    return [t for t in tokens[3:] if not t.startswith("-")]
+
+
+def _registered_command(command: str) -> bool:
+    tokens = _words(command)
+    ids = _verify_ids(tokens)
+    if ids is not None:
+        return bool(ids) and all(i in REGISTRY for i in ids)
+    return any(((" ".join(c.argv) if c.argv else c.shell) == command) for c in REGISTRY.values())
+
+
+def _command_gates(ctx, command: str, ci: _CIRuns | None = None):
+    """(qualifies, reason): the cited command gates push/pull-request CI on LEZ v0.4.0."""
+    tokens = _words(command)
+    ids = _verify_ids(tokens)
+    if ids is not None:
+        missing = [i for i in ids if i not in REGISTRY]
+        if not ids or missing:
+            return False, "not every ID is a registered check" + (f": {', '.join(missing)}" if missing else "")
+        wrong_tier = [i for i in ids if REGISTRY[i].tier != "quick"]
+        if wrong_tier:
+            return False, f"not in the quick tier --all runs: {', '.join(wrong_tier)}"
+        return (ci or _CIRuns(ctx.root))._verify_all_gates()
+    if "scripts/verify.py" in tokens:
+        return False, "the verifier command is not exactly python3 -I scripts/verify.py ID ..."
+    paths = [Path(_under_root(ctx, t)).as_posix() for t in tokens
+             if "/" in t and Path(t).suffix in (".rs", ".sol", ".sh", ".py", ".mjs", ".js") and _under_root(ctx, t)]
+    if not paths:
+        return False, "it is no quick registered verify command and names no existing test path"
+    ci = ci or _CIRuns(ctx.root)
+    failures = []
+    for path in paths:
+        ok, why = ci._path_gates(command, path)
+        if ok:
+            return True, ""
+        failures.append(f"{path}: {why}")
+    return False, "; ".join(failures)
 
 
 def _command_runs_somewhere(ctx, command: str) -> bool:
-    """A "tested on v0.4.0" command must be run by something that fails when it fails: `scripts/verify.py` naming
-    registered checks only, the command of a registered check itself, or a test file a CI workflow or the justfile
-    runs. This check does not run the command; CI's jobs and verify.py do."""
-    from . import catalog  # every module's checks (verify.py loads them all; a test may import this module alone)
+    """Compatibility name: now specifically a command whose failure gates on-change CI on LEZ v0.4.0."""
+    from . import catalog
     from .core import ROOT
     catalog.load(ROOT)
-    tokens = _words(command)
-    if "scripts/verify.py" in tokens:
-        ids = [t for t in tokens[tokens.index("scripts/verify.py") + 1:] if not t.startswith("-")]
-        return bool(ids) and all(i in REGISTRY for i in ids)
-    for registered in REGISTRY.values():
-        own = " ".join(registered.argv) if registered.argv else registered.shell
-        if own and own == command:
-            return True
-    runners = "\n".join((ctx.root / f).read_text(encoding="utf-8") for f in CI_FILES if (ctx.root / f).is_file())
-    paths = [t for t in tokens if "/" in t and _under_root(ctx, t)]
-    return bool(paths) and all(path in runners for path in paths)
+    return _command_gates(ctx, command)[0]
 
 
 def _commit_exists(git_dir: Path, commit: str) -> bool:
@@ -458,6 +767,13 @@ def _commit_exists(git_dir: Path, commit: str) -> bool:
                        capture_output=True, text=True)
     return p.returncode == 0
 
+
+# The records the catalogue's recorded-run rows cite beyond SPEL's (each read by another lez040 check), so that a
+# copy of this check's inputs holds them.
+CITED_RECORDS = ("e2e/runs/zone-v040-vote-1", "e2e/runs/zone-v040-vote-2", "e2e/runs/ci-sequencer-attest-v040",
+                 "cli/results/v040-e2e-1", "e2e/runs/ci-zone-v040", "docs/port-v0.4.0/ci-6a539b7f",
+                 "docs/port-v0.4.0/harness-a7a45cb6", "docs/port-v0.4.0/image-ids", "e2e/runs/zone-bridge-v040",
+                 "e2e/runs/zone-v040-standalone-1", "lez/results/v0.4.0/costs", "lez/results/v0.4.0/p4-minimum")
 
 # The port's unpublished development history: ids the catalogue and records name, published as one commit.
 UNPUBLISHED = "docs/port-v0.4.0/unpublished-commits.txt"
@@ -474,23 +790,27 @@ def _unpublished_ids(root: Path) -> set:
 
 @check(id="lez040-catalogue", family="docs", mode="offline", rows=(), evidence=(),
        title="The v0.4.0 port catalogue's statuses held to the evidence they name",
-       what="rows C1-C20 and S1-S3 present, each with an allowed status; building commits in git (or the port's listed unpublished "
-            "history, published as 6a539b7f), tested commands and "
-            "their paths (one of them about v0.4.0), recorded-run paths that are a run's record another lez040 check "
-            "actually reads, and the page's status line",
-       against="docs/port-v0.4.0.md, this clone's git objects, the cited files and the lez040 checks' declared inputs",
+       what="rows C1-C20 and S1-S3 present, each with an allowed status; building commits in git (or the port's listed "
+            "unpublished history, published as 6a539b7f); tested rows with one test an unguarded push/pull-request job "
+            "runs on v0.4.0 (a verify.py re-check alone does not count); recorded-run paths a lez040 check reads",
+       against="docs/port-v0.4.0.md, this clone's git objects, the cited files, CI's traced jobs and the checks' inputs",
        needs=("python3", "git"),
-       inputs=(PORT_DOC, UNPUBLISHED) + tuple(_spel_paths(tree)[0] for _, tree in SPEL_RUNS) + CI_FILES)
+       inputs=(PORT_DOC, RC5_RECORD, UNPUBLISHED) + tuple(_spel_paths(tree)[0] for _, tree in SPEL_RUNS) + CI_FILES
+       + CITED_RECORDS)
 def lez040_catalogue(ctx):
+    from . import catalog  # a tamper test may import this module without loading the rest
+    from .core import ROOT
+    catalog.load(ROOT)
     text = (ctx.root / PORT_DOC).read_text(encoding="utf-8")
     problems = []
     if "**Status of " not in text:
         problems.append(f"{PORT_DOC}: no '**Status of ' line")
     rows = list(_catalogue_rows(text))
+    row_text = {line.split('|')[1].strip(): line for line in text.splitlines() if re.match(r"\| [CS]\d+ \|", line)}
     missing = [r for r in EXPECTED_ROWS if r not in {row_id for row_id, _, _ in rows}]
     if missing:
         problems.append(f"{PORT_DOC}: no row {', '.join(missing)} in a table with Status and Evidence columns")
-    counts = {status: 0 for status in ("not started", "building", "tested on v0.4.0", "recorded run")}
+    counts = {status: 0 for status in ("not started", "building", "tested on v0.4.0", "recorded run", "not ported")}
     git_dir = getattr(ctx, "git_dir", None) or ctx.root
     needs_git = any(status == "building" for _, status, _ in rows)
     if needs_git and (shutil.which("git") is None or not (git_dir / ".git").exists()):
@@ -517,17 +837,36 @@ def lez040_catalogue(ctx):
                     problems.append(f"{row_id}: building commit {commit} is not a commit in this repository nor one of "
                                     f"{UNPUBLISHED} (published as {PUBLISHED_PORT})")
         elif status == "tested on v0.4.0":
-            commands = re.findall(r"`((?:python3|node|cargo|bash|just|forge) [^`]*)`", evidence)
+            commands = _tested_commands(evidence)
             if not commands:
                 problems.append(f"{row_id}: tested on v0.4.0 evidence has no backticked command with an allowed runner")
             for command in commands:
                 for token in command.split():
                     if "/" in token and _under_root(ctx, token) is None:
                         problems.append(f"{row_id}: command path {token!r} does not exist under the repository root")
-                if not _command_runs_somewhere(ctx, command):
-                    problems.append(f"{row_id}: the command {command!r} is no registered check, names none, and is no "
-                                    "test CI runs")
-            if commands and not any(_about_v040(command) for command in commands):
+            outcomes = {}
+            if commands:
+                ci = _CIRuns(ctx.root)
+                # A quick verify citation is the usual qualifying one; at least one, not every citation, must qualify.
+                # Only a test CI runs can make a row tested: a verify.py check re-reads a record or the source, so it
+                # is checked (registered, quick tier) but does not qualify the row by itself.
+                for command in sorted(commands, key=lambda c: _verify_ids(_words(c)) is not None):
+                    ok, why = _command_gates(ctx, command, ci)
+                    if ok and _verify_ids(_words(command)) is not None:
+                        ok, why = False, "a verify.py re-check, not a test: it backs the row but does not make it tested"
+                    outcomes[command] = (ok, why)
+                    if ok:
+                        break
+            if commands and not any(ok for ok, _ in outcomes.values()):
+                for command in commands:
+                    why = outcomes[command][1]
+                    if not _registered_command(command):
+                        problems.append(f"{row_id}: the command {command!r} is no registered check, names none, and is no "
+                                        f"test CI runs: {why}")
+                    else:
+                        problems.append(f"{row_id}: the command {command!r} does not gate an on_change CI run on LEZ "
+                                        f"v0.4.0: {why}")
+            if commands and not any(ok for ok, _ in outcomes.values()) and not any(_about_v040(c) for c in commands):
                 problems.append(f"{row_id}: tested on v0.4.0, but no command is about v0.4.0 (a lez040 check, or a "
                                 "path or flag naming v0.4.0)")
         elif status == "recorded run":
@@ -540,9 +879,22 @@ def lez040_catalogue(ctx):
                     problems.append(f"{row_id}: recorded-run path {path} does not exist under the repository root")
                 elif not _is_run_record(path):
                     problems.append(f"{row_id}: recorded-run path {path} is not a run's record (under "
-                                    f"{', '.join(RUN_RECORD_DIRS)} or deploy/testnet/web/*/test/results/)")
+                                    f"{', '.join(RUN_RECORD_DIRS)}, deploy/testnet/web/results/ or deploy/testnet/web/*/test/results/)")
                 elif not _read_by(path, other_inputs):
                     problems.append(f"{row_id}: recorded-run path {path} is in no other lez040 check's inputs")
+        elif status == "not ported":
+            # A change after v0.4.0 decided against: LEZ's pull requests linked, and a record of what LEZ changed
+            # (under docs/port-v0.4.0/) that another lez040 check reads and holds the row to.
+            if not re.search(r"\(https://github\.com/logos-blockchain/logos-execution-zone/pull/\d+\)", row_text.get(row_id, "")):
+                problems.append(f"{row_id}: not ported, but no LEZ pull request is linked in the row")
+            records = [p for p in re.findall(r"`([^`\s]+/[^`\s]*)`", evidence) if p.startswith(f"{PORT_DIR}/")]
+            if not records:
+                problems.append(f"{row_id}: not ported, but the evidence cites no record under {PORT_DIR}/")
+            for path in records:
+                if _under_root(ctx, path) is None:
+                    problems.append(f"{row_id}: not-ported record {path} does not exist under the repository root")
+                elif not _read_by(path, other_inputs):
+                    problems.append(f"{row_id}: not-ported record {path} is in no other lez040 check's inputs")
     fail_if(problems, "the LEZ v0.4.0 catalogue")
     summary = ", ".join(f"{counts[status]} {status}" for status in counts)
     return [
@@ -550,8 +902,9 @@ def lez040_catalogue(ctx):
         f"building: {len(checked_commits)} distinct commit ids found in this clone's git objects; tested on v0.4.0: "
         "every command has an allowed runner and every path it names exists",
         "recorded run: every cited path exists, is a run's record and is an input of another lez040 check (which "
-        "CI's verify job runs); tested on v0.4.0: every command is a registered check, names registered checks, or is "
-        "a test CI runs, and one is about v0.4.0 (this check does not run them)",
+        "CI's verify job runs); tested on v0.4.0: one test path an unguarded on_change job runs on v0.4.0 (a cited "
+        "verify.py check must be registered and of the quick tier, but does not qualify a row alone; this check runs "
+        "none of them)",
     ]
 
 

@@ -1323,6 +1323,13 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
             "--gas-drops-only needs --sequencer, --gasdrop-image-id, --lez-account and --drop-amount"
         );
     }
+    // The network's LEZ first, before the Ethereum side starts or a LEZ wallet is opened (LEZ v0.4.0 changed the
+    // formats): a mismatch stops the relayer at once, whatever its Ethereum endpoint does. A build without a LEZ wallet
+    // (the relayer module's) refuses --sequencer below, without asking.
+    #[cfg(feature = "lez-wallet")]
+    if let (Some(rpc), None) = (&cli.sequencer, &cli.lez_devnet) {
+        crate::lezver::require(rpc).await?;
+    }
     let (p, me, unlocked) = match (&cli.keystore, &cli.password_file, cli.unlocked) {
         (None, None, None) if cli.gas_drops_only => (eth::provider(&url)?, Address::ZERO, false),
         (None, None, None) if logos => {
@@ -1411,13 +1418,8 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
         (Some(_), Some(_)) => bail!("give --sequencer or --lez-devnet, not both"),
         (seq, devnet) => {
             let zone = match (seq, devnet) {
-                (Some(rpc), _) => {
-                    // The network's LEZ before the relayer opens its wallet (LEZ v0.4.0 changed the formats); a build
-                    // without a LEZ wallet (the relayer module's) refuses --sequencer first, without asking.
-                    #[cfg(feature = "lez-wallet")]
-                    crate::lezver::require(rpc).await?;
-                    sequencer(&cli, rpc)?
-                }
+                // The network's LEZ was read at the start (above); a build without a LEZ wallet refuses here.
+                (Some(rpc), _) => sequencer(&cli, rpc)?,
                 (_, Some(url)) => Zone::Devnet(lez::DevnetZone::new(url)?),
                 (None, None) => unreachable!(),
             };

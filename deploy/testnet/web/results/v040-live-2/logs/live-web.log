@@ -1,0 +1,12 @@
+[11:50:20Z] bundle 019d07107cd9990d…; the sequencer: cli/v040/seq040.sh start (port 19490)
+[11:50:37Z] sequencer up at http://127.0.0.1:19490: {"jsonrpc":"2.0","id":1,"result":{"state":"online","height":2,"isOurTurn":true}}; its binary 8dce25a8ad4d1ba9…
+[11:50:37Z] 1. live040.mjs (the wallet's codec and net.js: three transfers)
+[11:51:21Z] live040.mjs: exit 0
+[11:51:21Z] 2. lez-read
+[11:51:22Z] lez-read: exit 0
+[11:51:22Z] 3. the explorer in Chromium on the live sequencer (browser040.py --sequencer)
+[11:51:23Z] browser040.py: exit 0 (16 of 16)
+[11:51:23Z] 4. the wallet page in Chromium on the live sequencer (v040_page.py --sequencer)
+[11:51:54Z] v040_page.py: exit 0 (17 of 17)
+[11:51:54Z] sequencer at block 7; status {"jsonrpc":"2.0","id":1,"result":{"state":"online","height":7,"isOurTurn":true}}
+[11:51:54Z] done: ok

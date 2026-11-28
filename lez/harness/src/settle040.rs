@@ -3,8 +3,9 @@
 //!
 //! Copied from logos-execution-zone v0.4.0 (commit a255b42c, MIT or Apache-2.0):
 //! `lez/chain_state/src/apply.rs` (`settle_charged_transaction`, `settle_private_transaction`),
-//! `lez/chain_state/src/classify.rs` (`classify`, `private_fee_reserve`) and `lez/common/src/transaction.rs`
-//! (`LeeTransaction::charged_bytes`, `fee_reserve_invocation`, `fee_refund_invocation`,
+//! `lez/chain_state/src/classify.rs` (`classify`, `private_fee_reserve`), the private branch of the sequencer's
+//! admission screen `lez/sequencer/core/src/fees.rs` (`screen`: `MissingFeeFallback`) and `lez/common/src/transaction.rs`
+//! (`LeeTransaction::charged_bytes`, `public_part_can_fail`, `fee_reserve_invocation`, `fee_refund_invocation`,
 //! `private_fee_refund_invocation`, `validate_private_fee_credit`, `validate_reward_target`, the restricted-account
 //! guard). `chain_state` and `common` themselves are not used because they pull in zone-sdk and with it the Bedrock
 //! node (libp2p, RocksDB); every call into `lee`, the state machine, is the same.
@@ -47,7 +48,7 @@ use lee_core::{
     account::Balance,
     execution_state::{Authority, BoundaryStep, Delivery},
     native_token,
-    program::TransactionEvent,
+    program::{Publication, TransactionEvent},
     BlockId, Timestamp,
 };
 
@@ -79,6 +80,61 @@ impl LeeTransaction {
             Self::Public(tx) => lee::is_fee_authorized(tx.message()),
             Self::PrivacyPreserving(tx) => lee::is_fee_authorized(tx.message()),
         }
+    }
+
+    /// `common::transaction::LeeTransaction::public_part_can_fail`: whether the public part can fail once the
+    /// transaction is admitted; `false` only for a private transaction whose public part is the delivery of its
+    /// in-proof fee to the fee inbox and nothing else (no public root, no clear publication, no public promotion).
+    pub fn public_part_can_fail(&self) -> bool {
+        let Self::PrivacyPreserving(tx) = self else {
+            return true;
+        };
+        let message = tx.message();
+        let execution = &message.execution;
+        let inbox = Actor::native_balance(system_accounts::fee_inbox_account_id());
+        let delivers_fee_alone = matches!(
+            execution.boundary.as_slice(),
+            [BoundaryStep::PrivateToPublic(delivery), BoundaryStep::EndPublicSubtree]
+                if delivery.envelope.to == inbox
+        );
+        // A sealed publication is checked by the proof; a clear one against the state.
+        let publishes_clear =
+            execution.async_messages.iter().any(|publication| matches!(publication, Publication::Clear(_)));
+        // The proof enforces private promotions only; an unreached public one fails settlement.
+        let promotes = !message.public_context.promotions.is_empty();
+        execution.public_root.is_some() || !delivers_fee_alone || publishes_clear || promotes
+    }
+}
+
+/// The private branch of LEZ v0.4.0's admission screen (`sequencer_core::fees::screen`, LEZ #1148), which the
+/// sequencer runs on every submitted transaction before it enters the mempool: a private transaction whose fee its
+/// proof pays (the private fee view; a declared public payer is screened as a public transaction) must carry a fee
+/// fallback, which pays the fee if the public part fails, unless that public part cannot fail
+/// ([`LeeTransaction::public_part_can_fail`]). `Err` is LEZ's `MissingFeeFallback` message (or the transaction's
+/// classification error). Only that branch is mirrored: upstream first runs `validate_static_tx` (so its first error can
+/// be another), and a public transaction, which never reaches this branch, is admitted here as it is (upstream also
+/// classifies system injections and sequencer-stake operations as exempt, which the harness's `classify` does not know).
+pub fn screen_private_fee_fallback(tx: &LeeTransaction) -> Result<(), String> {
+    if let LeeTransaction::Public(_) = tx {
+        return Ok(());
+    }
+    let FeeTxView::Private { .. } = classify(tx)? else {
+        return Ok(());
+    };
+    if !tx.public_part_can_fail() {
+        return Ok(());
+    }
+    let has_fallback = matches!(
+        tx,
+        LeeTransaction::PrivacyPreserving(tx)
+            if tx.message().execution.proven_fee.as_ref().is_some_and(|fee| fee.fallback.is_some())
+    );
+    if has_fallback {
+        Ok(())
+    } else {
+        Err("private transaction has a public part that can fail but no fee fallback: fund the payer beforehand or \
+             declare a public payer"
+            .into())
     }
 }
 

@@ -316,6 +316,59 @@ fn mutated_zone_blocks_are_refused_with_the_error_for_what_broke() {
 
 // ---- the zone's inscriptions under the bedrock-0-3-5 Mantle layout ------------------------------------
 
+/// A deterministic random sweep of the parser and the link (`checkpoint/fidelity-lez-0-4-0` holds the parser to LEZ's
+/// own decoder): 20,000 changes of one byte (a random position of a random one of the zone's 107 real blocks, xored
+/// with a random non-zero mask). Each is refused by the parser or fails the link the rules check before they read a
+/// block's calls (`rule::link_block`: the recomputed hash against the stored one, the block id and the parent hash),
+/// and none panics, but for the last byte, `bedrock_status`, which LEZ's block hash does not cover
+/// (`hash_parsed_block`) and neither the link nor a segment reads: a change there parses to the same block but its
+/// status, or is refused (a status above 2). It keeps the link, not every checkpoint: at a block a checkpoint anchors
+/// on, the inscription's signature covers it ([`a_status_change_breaks_only_the_producers_inscription`]).
+#[test]
+fn one_byte_changes_to_real_v040_blocks_are_refused_or_fail_the_link() {
+    let z = zone();
+    let mut state: u64 = 0x9e37_79b9_7f4a_7c15;
+    let mut next = || {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        state
+    };
+    let (mut refused, mut unlinked, mut status) = (0u32, 0u32, 0u32);
+    for _ in 0..20_000 {
+        let i = (next() % z.blocks.len() as u64) as usize;
+        let original = &z.blocks[i];
+        let at = (next() % original.len() as u64) as usize;
+        let mask = (next() % 255 + 1) as u8;
+        let mut b = original.clone();
+        b[at] ^= mask;
+        let before = parse(original).unwrap();
+        let header = before.header;
+        match parse(&b) {
+            Err(_) => refused += 1,
+            Ok(summary) if at == original.len() - 1 => {
+                // The status byte: the same block but its status (LEZ's hash and the rules leave it out).
+                assert_eq!(
+                    (summary.header, summary.tx_count, summary.receipts),
+                    (header, before.tx_count, before.receipts)
+                );
+                assert_ne!(summary.status, before.status);
+                status += 1;
+            }
+            Ok(summary) => {
+                let hash = hash_parsed_block(&b).unwrap();
+                let links = hash == summary.header.hash
+                    && summary.header.block_id == header.block_id
+                    && summary.header.prev_block_hash == header.prev_block_hash;
+                assert!(!links, "block {} with byte {at} xored by {mask:#04x} parses and links", i + 1);
+                unlinked += 1;
+            }
+        }
+    }
+    assert_eq!(refused + unlinked + status, 20_000);
+    assert!(refused > 0 && unlinked > 0, "both kinds of refusal: {refused} by the parser, {unlinked} by the link");
+}
+
 #[test]
 fn every_inscription_checks_in_the_0_3_5_layout_with_the_zones_fork_digest() {
     let z = zone();
@@ -556,6 +609,38 @@ fn rule_b_over_the_zone_with_the_real_producer() {
     );
 }
 
+/// The status byte (`bedrock_status`, the last), outside LEZ's block hash and read by no rule, changed in a block of
+/// the checkpoint: at the block the producer inscribed (T), its inscription's signature, over the whole block
+/// (`mantle::check`), no longer holds and rule (B) refuses; at another block, the checkpoint is the same (a second
+/// reviewer, round 5, on the sweep above).
+#[test]
+fn a_status_change_breaks_only_the_producers_inscription() {
+    let z = zone();
+    let c = config(&z);
+    let (keys, attestors) = rule_b_setup(&z);
+    let atts = attestations(&c, &z, &keys, &attestors, &[T, T + 1, T + 2]);
+    let run = |blocks: &[Vec<u8>]| {
+        let mut input = input_b(&c, &z, genesis_state(&z, keys.clone()), 0, T + 2, atts.clone());
+        input.blocks = blocks.iter().map(Vec::as_slice).collect();
+        rule::run_checkpoint_b(&input).map(|out| out.journal)
+    };
+    let journal = run(&z.blocks[..=T + 2]).unwrap();
+    for at in [2, T - 1, T, T + 1] {
+        let mut blocks: Vec<Vec<u8>> = z.blocks[..=T + 2].to_vec();
+        let status = blocks[at].last_mut().unwrap();
+        *status = if *status == 0 { 1 } else { 0 };
+        if at == T {
+            assert_eq!(
+                run(&blocks).unwrap_err(),
+                bedrock_0_3_5::Error::Core(Error::BadSignature),
+                "the producer's block"
+            );
+        } else {
+            assert_eq!(run(&blocks).unwrap(), journal, "block index {at}: the same checkpoint");
+        }
+    }
+}
+
 #[test]
 fn a_segment_of_v040_blocks_composes_with_rule_b() {
     let z = zone();
@@ -585,6 +670,125 @@ fn a_segment_of_v040_blocks_composes_with_rule_b() {
     let composed = rule::run_checkpoint_b(&composed).unwrap().journal;
     assert_eq!(composed, rule::run_checkpoint_b(&direct).unwrap().journal);
     assert_eq!(composed.parent_state, segment.start_state);
+}
+
+fn hx(bytes: &[u8]) -> String {
+    format!("0x{}", hex::encode(bytes))
+}
+
+/// Where the v0.4.0 vault's real-proof suite keeps this input (`vault/test/real/inputs/zone-v040-four-keys-1/`).
+fn fixture_dir() -> std::path::PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../vault/test/real/inputs/zone-v040-four-keys-1")
+}
+
+/// The rule (B) checkpoint that the v0.4.0 vault's real-proof suite proves (`vault/test/real/ZoneV040.t.sol`, fixture
+/// `zone-v040-four-keys.json`): [`rule_b_over_the_zone_with_the_real_producer`]'s input, the zone's real blocks 1..=26
+/// and the real inscription of T = 24 by its producer (seq-0), attested by the three stand-ins (`rule_b_setup`), as the
+/// guest `checkpoint_b_lez040` reads it, and its meta: the journal the rule gives natively (which `ferrata-e2e exec` and
+/// `prove` hold the guest's journal to) and the fields the vault's fixture reads.
+fn v040_vault_fixture() -> (Vec<u8>, Value) {
+    let z = zone();
+    let c = config(&z);
+    let (keys, attestors) = rule_b_setup(&z);
+    let atts = attestations(&c, &z, &keys, &attestors, &[T, T + 1, T + 2]);
+    let parent = genesis_state(&z, keys.clone());
+    let input = input_b(&c, &z, parent.clone(), 0, T + 2, atts);
+    let bytes = input.encode();
+    let journal = rule::run_checkpoint_b(&input).unwrap().journal;
+    let encoded = journal.encode();
+    assert_eq!((journal.tip_id, journal.n, journal.t, journal.burn_count), (24, 4, 3, 0));
+    assert_eq!(journal.parent_state, parent.digest());
+    let meta = serde_json::json!({
+        "_source": "checkpoint-core tests/lez_0_4_0.rs the_v040_vault_fixture_is_this_rule_b_checkpoint: the LEZ v0.4.0 \
+                    zone e2e/runs/zone-v040-four-keys-1 (four sequencer keys, Logos Blockchain 0.4.0-rc.2), its real \
+                    blocks 1..=26 and the real inscription of T = 24 by its producer; three stand-in attestors \
+                    certified by stand-in channel keys (n = 4, t = 3)",
+        "kind": "checkpoint-b",
+        "guest": "checkpoint_b_lez040",
+        "inputSha256": hx(&sha2_256(&bytes)),
+        "journal": hx(&encoded),
+        "journalSha256": hx(&sha2_256(&encoded)),
+        "keys": keys.iter().map(|k| hx(k)).collect::<Vec<_>>(),
+        "postingTimeframe": z.posting_timeframe,
+        "configTipHash": hx(&z.config_tip_hash),
+        "parentTipId": parent.tip_id,
+        "parentTipHash": hx(&parent.tip_hash),
+        "parentState": hx(&parent.digest()),
+        "newState": hx(&journal.new_state),
+        "lezConfigId": hx(&c.config_id()),
+        "tipId": journal.tip_id,
+        "tipHash": hx(&journal.tip_hash),
+        "n": journal.n,
+        "t": journal.t,
+        "burnCount": journal.burn_count,
+    });
+    (bytes, meta)
+}
+
+/// The committed copy in `vault/test/real/inputs/zone-v040-four-keys-1/` is this build's: the same input bytes (Ed25519
+/// signatures are deterministic) and the same meta, so the vault's real proof is of this input.
+#[test]
+fn the_v040_vault_fixture_is_this_rule_b_checkpoint() {
+    let (bytes, meta) = v040_vault_fixture();
+    let dir = fixture_dir();
+    let committed =
+        std::fs::read(dir.join("cp-lez040-b.input")).expect("the committed input (write_the_v040_vault_fixture)");
+    assert!(committed == bytes, "the committed input is not this build's");
+    let committed: Value = serde_json::from_slice(&std::fs::read(dir.join("cp-lez040-b.json")).unwrap()).unwrap();
+    assert_eq!(committed, meta, "the committed meta is not this build's");
+}
+
+/// Writes the fixture's input and meta into `FERRATA_LEZ040_FIXTURE_OUT` (`cargo test -p checkpoint-core --features
+/// lez-0-4-0 --test lez_0_4_0 -- --ignored write_the_v040_vault_fixture`); the test above holds the committed copy.
+#[test]
+#[ignore = "writes the v0.4.0 vault fixture into FERRATA_LEZ040_FIXTURE_OUT"]
+fn write_the_v040_vault_fixture() {
+    let out = std::env::var("FERRATA_LEZ040_FIXTURE_OUT").expect("FERRATA_LEZ040_FIXTURE_OUT=DIR");
+    let (bytes, meta) = v040_vault_fixture();
+    let out = std::path::Path::new(&out);
+    std::fs::create_dir_all(out).unwrap();
+    std::fs::write(out.join("cp-lez040-b.input"), &bytes).unwrap();
+    std::fs::write(out.join("cp-lez040-b.json"), serde_json::to_string_pretty(&meta).unwrap() + "\n").unwrap();
+}
+
+/// Writes the inputs of a composition run of the v0.4.0 guests into `FERRATA_LEZ040_COMPOSE_OUT`
+/// (`checkpoint/results/lez-0-4-0/compose/`; `ferrata-e2e compose`): [`a_segment_of_v040_blocks_composes_with_rule_b`]'s
+/// segment over blocks 1..=12 (`segment.input`, its native journal in `segment.json`) and the rule (B) checkpoint over
+/// blocks 13..=26 that continues from it (`composed.input`, `composed.json`: its journal is the direct checkpoint's
+/// over 1..=26, the vault fixture's).
+#[test]
+#[ignore = "writes the composition run's inputs into FERRATA_LEZ040_COMPOSE_OUT"]
+fn write_the_v040_composition_inputs() {
+    let out = std::env::var("FERRATA_LEZ040_COMPOSE_OUT").expect("FERRATA_LEZ040_COMPOSE_OUT=DIR");
+    let out = std::path::Path::new(&out);
+    let z = zone();
+    let c = config(&z);
+    let (keys, attestors) = rule_b_setup(&z);
+    let genesis = genesis_state(&z, keys.clone());
+    let seg_input = SegmentInput {
+        config: c.clone(),
+        parent: genesis.clone(),
+        blocks: z.blocks[..12].iter().map(Vec::as_slice).collect(),
+    };
+    let (segment, state12) = rule::run_segment(&seg_input).unwrap();
+    let atts = attestations(&c, &z, &keys, &attestors, &[T, T + 1, T + 2]);
+    let mut composed = input_b(&c, &z, state12, 12, T + 2, atts.clone());
+    composed.segments = vec![segment];
+    let journal = rule::run_checkpoint_b(&composed).unwrap().journal;
+    assert_eq!(journal, rule::run_checkpoint_b(&input_b(&c, &z, genesis, 0, T + 2, atts)).unwrap().journal);
+    std::fs::create_dir_all(out).unwrap();
+    std::fs::write(out.join("segment.input"), seg_input.encode()).unwrap();
+    let seg_meta = serde_json::json!({"kind": "segment", "guest": "segment_lez040", "journal": hx(&segment.encode()),
+        "blocks": "1..=12 of e2e/runs/zone-v040-four-keys-1"});
+    std::fs::write(out.join("segment.json"), serde_json::to_string_pretty(&seg_meta).unwrap() + "\n").unwrap();
+    std::fs::write(out.join("composed.input"), composed.encode()).unwrap();
+    let meta = serde_json::json!({"kind": "checkpoint-b", "guest": "checkpoint_b_lez040", "journal": hx(&journal.encode()),
+        "blocks": "13..=26 of e2e/runs/zone-v040-four-keys-1, continuing from the segment over 1..=12; T = 24"});
+    std::fs::write(out.join("composed.json"), serde_json::to_string_pretty(&meta).unwrap() + "\n").unwrap();
+}
+
+fn sha2_256(bytes: &[u8]) -> Hash {
+    sha256_parts(&[bytes])
 }
 
 // ---- upstream's pinned layouts (v0.4.0) and what the zone did not produce -------------------------------

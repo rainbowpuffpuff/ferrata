@@ -6,7 +6,7 @@ import { features, featuresTable } from "./features.js";
 import { NameService, normalizeName, wellFormedName, nameStatus, mailboxSummary } from "./names.js";
 import { hex, b58, fmtInt, fmtTime, fmtAge, fmtBytes, shortHex, parseAccountId, fromHex, fmtNative } from "./util.js";
 import { rootOf, builtinProgramId, isZero, NATIVE_TOKEN_PROGRAM_ID, PROGRAM_LOADER_ID } from "./lez.js";
-import { signerAccounts, BUILTINS, systemProgramId } from "./lez040.js";
+import { signerAccounts, BUILTINS, systemProgramId, deadLetters } from "./lez040.js";
 import { outcome, receiptAt } from "./outcome.js";
 import { Programs } from "./programs.js";
 import { FORKS, beaconClock, attestationPda, CHAIN_NAMES } from "./ferrata.js";
@@ -269,7 +269,7 @@ async function home(view, stale) {
     chainIdentity(),
     rpc.feeState().catch(() => null),
     rpc.programIds().catch(() => null),
-    rpc.call("getCrossZoneDeadLetters").catch(() => null),
+    deadLetters(rpc),
     getJsonMaybe(config.status_api || "status/status.json").then((r) => (r.ok ? r.body : null)),
     getJsonMaybe(config.status_history || "status/history.json").then((r) => (r.ok && Array.isArray(r.body) ? r.body : null)),
   ]);
@@ -481,7 +481,7 @@ async function featuresPage(view, stale) {
     rpc.blockRange(Math.max(1, head - FEED_BLOCKS + 1), head),
     rpc.feeState().catch(() => null),
     rpc.programIds().catch(() => null),
-    rpc.call("getCrossZoneDeadLetters").catch(() => null),
+    deadLetters(rpc),
     getJsonMaybe(config.status_api || "status/status.json").then((r) => (r.ok ? r.body : null)),
   ]);
   if (stale()) return;

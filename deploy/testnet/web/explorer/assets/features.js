@@ -137,7 +137,13 @@ export function features(ctx) {
       live: el("span", {}, "genesis allocations in ", blockLink(1)),
       sources: [src("lez/programs/bridge/core/src/lib.rs#L19", "bridge messages"), src("lez/programs/bridge/src/main.rs#L24", "withdrawals disabled")],
     },
-    {
+    receiptWire ? {
+      name: "Cross-zone messages",
+      state: "off",
+      what: "LEZ v0.4.0 has no messages between zones: the inbox and outbox programs, their dead-letter RPC and the bridge lock were removed (LEZ #1147), and this explorer does not ask for dead letters here.",
+      live: el("span", { class: "muted" }, "removed in LEZ v0.4.0"),
+      sources: [el("a", { href: "https://github.com/logos-blockchain/logos-execution-zone/pull/1147", rel: "noopener" }, "LEZ #1147")],
+    } : {
       name: "Cross-zone messages",
       state: "off",
       what: "Inbox and outbox programs for messages between zones are in the code; this network is one zone with no peer.",

@@ -30,7 +30,9 @@ export async function activityOf(tx, block, index, programs, config) {
   }
   if (!root) return null;
   const { info, decoded } = await programs.decodeMessage(root.to.program_account_id, root.message);
-  const key = info && (info.key || info.name);
+  // On v0.4.0 (receipt-bearing blocks), Ferrata's programs match by configured key; LEZ's own system programs only by
+  // name, below: its bridge is named "bridge" too. rc3 keeps its old key-or-name rule, including for that bridge.
+  const key = info && (!Array.isArray(block.receipts) || info.kind === "ferrata") ? info.key || info.name : null;
   const name = decoded ? decoded.ins.name : null;
   const args = decoded ? decoded.args : [];
   if (!tx.witnesses.length && (key === "clock" || key === "fee" || info.name === "clock" || info.name === "fee")) return null;
@@ -92,10 +94,12 @@ export async function activityOf(tx, block, index, programs, config) {
   if (info.name === "bridge" && name === "deposit") return out("bridge", "⇄", ["LEZ bridge credited ", el("strong", {}, fmtNative(v(args, "amount").v, native)), " to ", acct(v(args, "recipient_id")), el("span", { class: "muted" }, " (a Logos Blockchain deposit; genesis allocations come this way)")]);
   if (info.name === "program loader") {
     if (name === "write_segment") return out("deploy", "⬆", [who, ` uploaded a program segment (${fmtBytes(v(args, "bytecode").v.length)})`]);
-    if (name === "create_header" || name === "update_header") {
+    if (name === "create_header" || name === "update_header" || name === "create_header_of") {
       const p = await programs.info(root.to.account_id);
-      return out("deploy", "⬆", [who, name === "create_header" ? " deployed a program at " : " updated the program at ", accountLink(root.to.account_id), p.name ? el("span", { class: "muted" }, ` (${p.name})`) : ""]);
+      const named = name === "create_header_of" ? el("span", { class: "muted" }, ` with the image id it named, 0x${hex(v(args, "image_id").v)}`) : "";
+      return out("deploy", "⬆", [who, name === "update_header" ? " updated the program at " : " deployed a program at ", accountLink(root.to.account_id), named, p.name ? el("span", { class: "muted" }, ` (${p.name})`) : ""]);
     }
+    if (name === "assert_mutable") return out("deploy", "⬆", [who, " checked that the program at ", accountLink(root.to.account_id), " can still be updated"]);
   }
   if (info.name === "sequencer stake") return out("stake", "◆", [who, ` sequencer stake: ${name || "?"}`]);
   return out("call", "·", [who, " called ", prog, name ? [" ", el("span", { class: "mono" }, name)] : el("span", { class: "muted" }, ` (${root.message.length} B)`)]);

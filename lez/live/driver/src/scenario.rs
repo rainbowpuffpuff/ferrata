@@ -23,8 +23,7 @@ use crate::{
     live::{Live, Outcome, Tx},
     manifest::Row,
     plan::{
-        as_finality_update, exit_name, mainnet_config, plan_job, root, signer_witness, Fixtures, Instance, Native,
-        Pda, EXPECTED_FINALIZED, TRUSTED_BLOCK_ROOT,
+        as_finality_update, exit_name, mainnet_config, plan_job, signer_witness, Fixtures, Instance, Native, Pda,
     },
     programs::{image_id_hex, GuestBinary},
 };
@@ -212,9 +211,10 @@ impl World {
         Ok(Self { inst: Instance::new(name, program, config, checkpoint), native, jobs: Vec::new() })
     }
 
-    pub fn new(name: &str, program: AccountId, config: ferrata_lez_wire::Config, bootstrap: &LightClientBootstrap) -> Result<Self> {
-        let checkpoint = root(TRUSTED_BLOCK_ROOT);
-        let native = Native::new(&config, &checkpoint, bootstrap)?;
+    /// From the fixtures' bootstrap and trusted root.
+    pub fn new(name: &str, program: AccountId, config: ferrata_lez_wire::Config, fixtures: &Fixtures) -> Result<Self> {
+        let checkpoint = fixtures.trusted_root;
+        let native = Native::new(&config, &checkpoint, &fixtures.bootstrap)?;
         Ok(Self { inst: Instance::new(name, program, config, checkpoint), native, jobs: Vec::new() })
     }
 }
@@ -477,15 +477,15 @@ pub async fn apply(live: &mut Live, world: &mut World, update: &LightClientUpdat
 /// Instance A on the main deployment: `Init`, then the five mainnet updates as served (each
 /// adopts a committee; four rotate), exactly `harness::scenarios::replay(2)`.
 pub async fn replay(live: &mut Live, program: AccountId, fixtures: &Fixtures, payer: AccountId) -> Result<()> {
-    let mut world = World::new("A", program, mainnet_config(2), &fixtures.bootstrap)?;
+    let mut world = World::new("A", program, mainnet_config(2), fixtures)?;
     init(live, &mut world, &fixtures.bootstrap, "Init", Harness::Prefix("stage1-replay", "Init".into()), payer).await?;
-    for (i, (slot, block_root)) in EXPECTED_FINALIZED.into_iter().enumerate() {
+    for (i, &(slot, block_root)) in fixtures.expected_finalized.iter().enumerate() {
         let label = format!("update_{i}");
         apply(live, &mut world, &fixtures.updates[i], &label, Harness::Prefix("stage1-replay", label.clone()), payer).await?;
         let on_chain = store(live, &world.inst).await?;
         ensure!(on_chain.finalized.slot == slot, "{label}: finalized slot {}", on_chain.finalized.slot);
         ensure!(
-            on_chain.finalized.hash_tree_root() == root(block_root),
+            on_chain.finalized.hash_tree_root() == block_root,
             "{label}: the finalized root is not the canonical root a second provider reports"
         );
     }
@@ -495,7 +495,7 @@ pub async fn replay(live: &mut Live, program: AccountId, fixtures: &Fixtures, pa
 /// The twin deployment's instance B after `Init` and update_0, recomputed natively (for phases
 /// that run in a later process).
 pub fn world_b_after(program: AccountId, fixtures: &Fixtures, updates: &[LightClientUpdate]) -> Result<World> {
-    let mut world = World::new("B", program, mainnet_config(2), &fixtures.bootstrap)?;
+    let mut world = World::new("B", program, mainnet_config(2), fixtures)?;
     for update in updates {
         world.native.process(update).map_err(|e| anyhow!("native replay: {e:?}"))?;
     }
@@ -529,7 +529,7 @@ pub async fn scenarios(
 ) -> Result<()> {
     let refusals = "stage1-refusals";
     let updates = &fixtures.updates;
-    let mut b = World::new("B", twin, mainnet_config(2), &fixtures.bootstrap)?;
+    let mut b = World::new("B", twin, mainnet_config(2), fixtures)?;
 
     // Init, with one detour: the wallet's default gas limit on the first adoption part.
     let (init_job, txs) = init_txs(&b.inst, &fixtures.bootstrap, "twin Init", payer)?;
@@ -677,7 +677,7 @@ pub async fn scenarios(
     {
         let mut config = mainnet_config(2);
         config.genesis_validators_root = [0x42; 32];
-        let mut other = World::new("C", twin, config, &fixtures.bootstrap)?;
+        let mut other = World::new("C", twin, config, fixtures)?;
         ensure!(other.inst.id != b.inst.id, "another instance");
         init(live, &mut other, &fixtures.bootstrap, "other chain Init", Harness::None, payer).await?;
         let run = apply(live, &mut other, &updates[0], "other chain update_0", Harness::None, payer).await?;
@@ -713,7 +713,7 @@ pub async fn scenarios(
     {
         let mut config = mainnet_config(2);
         config.genesis_time += FUTURE_SHIFT_SECONDS;
-        let mut early = World::new("D", twin, config, &fixtures.bootstrap)?;
+        let mut early = World::new("D", twin, config, fixtures)?;
         init(live, &mut early, &fixtures.bootstrap, "late clock Init", Harness::None, payer).await?;
         let inst = &early.inst;
         let update = &updates[0];

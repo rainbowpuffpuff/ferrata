@@ -380,7 +380,12 @@ A burn root the vault accepts comes from valid LEZ blocks provided ([`bridge.md`
 the current set's threshold, and refuses to advance below the deployment's floors (`nMin ≥ 3`, `tMin ≥ 2`
 outside testnets). **Retired keys stay counted** until a finalised checkpoint carries the rotation, while
 their stake is released after `exit_delay` (about 40 min on testnet values), well before the wait: V1
-covers them by its wording ([`bridge.md`](design/bridge.md) §8.5, §11.9). Measured: `t` keys can sign any
+covers them by its wording ([`bridge.md`](design/bridge.md) §8.5, §11.9). On LEZ v0.4.0 (the port; the test network
+runs rc3) `exit_delay` is gone ([logos-execution-zone#1026](https://github.com/logos-blockchain/logos-execution-zone/pull/1026)):
+a full stake is paid out only once the key's removal is final on Logos Blockchain, `2 × finality_depth − 1` of its
+blocks after it (`finality_depth` 180 in LEZ v0.4.0's testnet and devnet settings; recorded with 35, a local zone's,
+69 blocks: `e2e/runs/zone-v040-vote-2/`). Retired keys still stay counted until a finalised checkpoint carries the
+rotation, and V1 covers them by its wording whatever the stake does. Measured: `t` keys can sign any
 history (200 of 200 simulated runs); with the producer's inscription checked, an invalid tip needs
 `t + 1` keys ([`bridge.md`](design/bridge.md) §11.2, §11.8).
 
@@ -533,6 +538,26 @@ the same pair at construction (`RolesMustDiffer`). The program's second build (n
 Under rule (B) every off-chain role apart from the accredited sequencers, their attestors and the LEZ and Logos Blockchain nodes each attestor reads is liveness-only (Security #7); under rule
 (A) the watchers also have the safety role of §3.4.
 
+**On LEZ v0.4.0** (the port, [`port-v0.4.0.md`](port-v0.4.0.md) C3 and C13; the test network still runs rc3, where
+neither power exists) the accredited sequencers gain two powers, each needing two thirds of the accredited keys,
+rounded up (at least two for a system change): the same `t` as above for every committee of three or more.
+- **LEZ's system programs can be replaced**
+  ([logos-execution-zone#946](https://github.com/logos-blockchain/logos-execution-zone/pull/946)): its clock, fee,
+  staking and signature programs and LEZ's own bridge are addresses of `system_upgrader`, which schedules, cancels or
+  installs a system program on the committee's approvals, in a block the approvals name (the program asks no minimum
+  notice). The program loader is not among them, and it refuses to change a header deployed as immutable, as
+  Ferrata's programs are; their accounts change only through them. What reaches Ferrata is what its programs take
+  from LEZ's own (fees, the staked key set the return leg's committee is), and the `t` keys this needs can already
+  forge a burn root under rule (B) (§3.2).
+- **The channel's parameters can change**: the same two thirds replace them by vote (`sequencer_stake`'s
+  `vote-params`; recorded: the posting timeframe 60 → 90 on a local zone of four, `e2e/runs/zone-v040-vote-1/`), so a
+  zone's turn length, stake floor or `finality_depth` are not fixed when Ferrata is deployed. The turn length is bound
+  into `keySetHash` with the keys and the vault's wait is computed from it (D3, [`bridge.md`](design/bridge.md) §8),
+  and the checkpoint program refuses a configuration op whose `posting_timeframe` differs from the bound one
+  (`checkpoint/crates/checkpoint-core/src/rule.rs`): after such a vote the vault's checkpoints stop, a stall rather
+  than a forged root, until a deployment for the new turn length. By the design and that source; no v0.4.0 run has
+  made the vote under a checkpoint.
+
 ### 4.3 Outages and malfunctions of third-party components (RFP-022 R.9)
 
 Each component a third party is expected to run, what its outage and its malfunction do, the mitigation that is
@@ -554,7 +579,12 @@ built, and the test or recorded run that shows the mitigation.
 
 ## 5. The proof system
 
-- **RISC Zero zkVM 3.0.5, Groth16 via risc0-ethereum v3.0.0.** The vault pins RISC Zero's base Groth16
+- **RISC Zero zkVM, Groth16 via risc0-ethereum.** On the release candidates' path (the public test network today)
+  the guests are RISC Zero 3.0.5 builds with RISC Zero 3.0's Groth16 seals (verified by risc0-ethereum v3.0.0's
+  verifier, [`bridge/RESULTS.md`](../bridge/RESULTS.md)); on LEZ v0.4.0's path (the port,
+  [`port-v0.4.0.md`](port-v0.4.0.md)) they are 3.1.0 builds with RISC Zero 3.1's seals (verified by risc0-ethereum
+  v3.1.0's verifier, which the vault's libraries pin, `vault/lib.lock`); EVIDENCE row 273 verifies seals of both
+  here. Either way the vault pins RISC Zero's base Groth16
   verifier behind its unmodified emergency-stop wrapper, never the router, whose admin can add verifiers
   ([`bridge.md`](design/bridge.md) §15, §18; [`vault/GAS.md`](../vault/GAS.md)). Upstream BLS (`blst`, NCC
   Group audit 2021) and RISC Zero's own components are reused, not reimplemented (R.8;
@@ -781,7 +811,9 @@ refunded to ([`privacy/generated/fields.md`](privacy/generated/fields.md)).
   except watchers and the multisigs is permissionless; freezes lapse; claims never expire. User escape:
   submit directly; pick another relayer per operation; refunds after retirement (which anyone can
   trigger 30 days plus one candidate wait after the last checkpoint progress) and a sunset checkpoint.
-- **Open.** Risk: no module catalog is published yet, and an operator builds from source. Mitigation: the whole
+- **Open.** Risk: the module catalog is the project's own ([ADR 0035](decisions/0035-own-module-catalog-index-on-main.md);
+  published and installed from, EVIDENCE rows 253, 254, 261 and 263), so an operator trusts its publisher's signatures
+  or builds from source. Mitigation: the whole
   stack is in this repository, every daemon also as a Logos module ([`modules/`](../modules/README.md)), guest image
   ids reproduce at any path (§5), the deployment is scripted and rehearsed. User escape: run your own updater,
   importer, prover, relayer and wrapper from the repository.

@@ -8,6 +8,7 @@
 //!   or a file at exactly the temporary name `write_atomic_via` is given.
 //! - L7: the CLI records the signed tip in its state before it writes the attestation: when the attestation
 //!   cannot be written, the state already holds the tip, and the next round signs the same tip again.
+#![cfg_attr(feature = "lez-0-4-0", allow(unused_imports, dead_code))]
 mod support;
 
 use std::collections::BTreeMap;
@@ -152,6 +153,7 @@ fn l6_create_new_never_opens_what_is_at_the_temporary_name() {
 
 /// The lab node's answers, with the channel accrediting the stand-in key set n3, saved as a directory the CLI
 /// reads (`--answers`), with a LEZ node's saved answers holding 186..=202 final (`lez/`).
+#[cfg(not(feature = "lez-0-4-0"))] // the lab's blocks: the release candidates' layout
 fn answers_dir(d: &Path) -> PathBuf {
     let src = dir().join("vectors/lab-node");
     let a = d.join("answers");
@@ -177,6 +179,7 @@ fn answers_dir(d: &Path) -> PathBuf {
 }
 
 #[test]
+#[cfg(not(feature = "lez-0-4-0"))] // the lab's blocks: the release candidates' layout
 fn l7_the_state_holds_the_tip_before_the_attestation_is_written() {
     let d = scratch("order");
     let answers = answers_dir(&d);

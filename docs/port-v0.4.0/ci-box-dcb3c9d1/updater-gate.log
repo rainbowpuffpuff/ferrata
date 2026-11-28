@@ -1,0 +1,47 @@
+[0 s] LEZ v0.4.0 (lez/scripts/lez-select.sh)
+lez-select: already v0.4.0
+[0 s] guard: check scripts/ci/lez-harness-shards.json against lez/harness and lez/updater
+check-lez-shards.py: ok — 6 shards cover lez/harness (lib, 12 bins, doc, 48 active + 10 feature-gated tests) and lez/updater (lib, 1 bin, doc, 16 tests)
+[9 s] shard updater-gate: cargo test -p ferrata-updater --features harness --locked --test recorded -- --test-threads 4 --exact an_update_one_client_serves_is_held_back catches_up_mainnet_and_sepolia_from_recorded_data gate_copies_join_or_wait gate_overlapping_updates_join_or_wait gate_poll_speeds_share_the_cost gate_two_honest_one_adversary restart_mid_job_and_mid_period stale_and_down_sources_fall_back
+warning: lee@0.1.0: Generated module at lez/target/debug/build/lee-1509cacb0251793f/out/lee/privacy_preserving_circuit/mod.rs
+warning: programs@0.1.0: Generated module at lez/target/debug/build/programs-ae3f5ff46ff61314/out/lez/programs/mod.rs
+   Compiling methods v0.1.0 (lez/methods)
+   Compiling harness v0.1.0 (lez/harness)
+   Compiling ferrata-updater v0.1.0 (lez/updater)
+warning: field `rounds` is never read
+   --> updater/tests/recorded.rs:416:5
+    |
+415 | struct GateRun {
+    |        ------- field in this struct
+416 |     rounds: usize,
+    |     ^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `ferrata-updater` (test "recorded") generated 1 warning
+    Finished `test` profile [optimized] target(s) in 14.70s
+     Running tests/recorded.rs (target/debug/deps/recorded-349e534b636d5d29)
+
+running 8 tests
+test an_update_one_client_serves_is_held_back has been running for over 60 seconds
+test catches_up_mainnet_and_sepolia_from_recorded_data has been running for over 60 seconds
+test gate_copies_join_or_wait has been running for over 60 seconds
+test gate_overlapping_updates_join_or_wait has been running for over 60 seconds
+test catches_up_mainnet_and_sepolia_from_recorded_data ... ok
+test gate_poll_speeds_share_the_cost has been running for over 60 seconds
+test an_update_one_client_serves_is_held_back ... ok
+test gate_two_honest_one_adversary has been running for over 60 seconds
+test gate_copies_join_or_wait ... ok
+test restart_mid_job_and_mid_period has been running for over 60 seconds
+test gate_overlapping_updates_join_or_wait ... ok
+test restart_mid_job_and_mid_period ... ok
+test stale_and_down_sources_fall_back has been running for over 60 seconds
+test stale_and_down_sources_fall_back ... ok
+test gate_two_honest_one_adversary ... ok
+test gate_poll_speeds_share_the_cost ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 9 filtered out; finished in 1792.41s
+
+[1816 s] shard updater-gate: bash updater/dev/demo.sh target/updater-demo
+demo: /health 200 ok; /metrics present; unknown route 404; SIGTERM exit 0; journal 28 lines
+[1871 s] passed shard updater-gate

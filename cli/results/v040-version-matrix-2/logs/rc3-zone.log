@@ -1,0 +1,38 @@
+lez/live/run-live.sh: line 132: <rc3>/bedrock/.resolved-host/metadata.json: No such file or directory
+== Bedrock: Logos Blockchain node , pid 3799945, API 127.0.0.1:18080
+== slot 0 of the Bedrock node is unix second 1785493027, so an epoch (60 slots of 4 s) begins at seconds = 67 mod 240
+lez/live/run-live.sh: line 132: <rc3>/bedrock/.resolved-host/metadata.json: No such file or directory
+== Bedrock: Logos Blockchain node , pid 3801749, API 127.0.0.1:18080
+== sequencer: sequencer_service (), pid 3802373, RPC 127.0.0.1:3040
+   head block 1, 2 s after the sequencer was started
+   the sequencer started its scheduler 1 s after it was started: its blocks are made 3 s after the seconds at which an epoch can begin, 7 s before the next such second
+== slot 0 of the Bedrock node is unix second 1785493027, so an epoch (60 slots of 4 s) begins at seconds = 67 mod 240; the sequencer makes its blocks 3 s after the seconds at which an epoch can begin and 7 s before the next such second (interval 10 s; wanted: 1 to 6 s after); the zone was started 1 time(s) to get this
+command: <scratch>/bin/sequencer_service start <scratch>/run/sequencer_home --rpc-listen-address 127.0.0.1:3040 
+RISC0_* variables in the sequencer's environment: RISC0_HOME=<risc0-home> RISC0_SERVER_PATH=<scratch>/bundle/bin/r0vm 
+(RISC0_DEV_MODE absent: receipts of privacy-preserving transactions are verified)
+== phase hook (11:31:51)
+cli/results/v040-version-matrix-2/matrix.md: 120 pass, 0 fail, 166 skip
+lez/live/run-live.sh: line 442: <rc3>/bin/sequencer_service.toolchain: No such file or directory
+lez/live/run-live.sh: line 444: <rc3>/bedrock/.resolved-host/metadata.json: No such file or directory
+# The run's environment
+
+- started 2026-11-28T11:31:15Z, finished 2026-11-28T11:33:19Z (UTC); exit status of the phases: 0
+- phases: hook
+- LEZ: v0.4.0-rc3, commit bafd07be0701398f9bc435f73ab05e9a7936c301, source tree unmodified
+- sequencer: sequencer_service, sha256 , built with 
+- Bedrock: a Logos Blockchain node run as a process, resolved by LEZ's bedrock/tools/resolve_bedrock_node.py: 
+- Bedrock configuration: LEZ's bedrock/node-config.yaml (see config/bedrock-node-config.diff) and bedrock/deployment-settings.yaml, POL_PROOF_DEV_MODE=true as in LEZ's container entrypoint (leader proofs in dev mode)
+- sequencer configuration: LEZ's lez/sequencer/service/networks/local.json with the changes of config/sequencer_config.diff
+- RISC0_* variables in the sequencer's environment: RISC0_HOME=<risc0-home> RISC0_SERVER_PATH=<scratch>/bundle/bin/r0vm 
+- block phase: slot 0 of the Bedrock node is unix second 1785493027, so an epoch (60 slots of 4 s) begins at seconds = 67 mod 240; the sequencer makes its blocks 3 s after the seconds at which an epoch can begin and 7 s before the next such second (interval 10 s; wanted: 1 to 6 s after); the zone was started 1 time(s) to get this
+- as the logs show it: 9 blocks published, at seconds after an epoch second (mod 10): 3 s (x9); 1 epochs began during the run, at seconds after slot 0 (mod 240): 0 (x1); the least time from a published block to the next epoch's first second: 7 s; blocks the node proposed with a transaction removed: 0
+- Bedrock gas prices during the run (logs/bedrock-gas-prices.log): 2 values; first: 2026-11-28T11:31:35.317Z execution_base_gas_price:1 storage_gas_price:1; last: 2026-11-28T11:33:07.365Z execution_base_gas_price:1 storage_gas_price:2
+- head rewinds in the sequencer's log: 0; inscriptions it gave up on: 0
+- driver: live-driver, built from lez/live/driver at c5614170aedbe4ae223e416892c42184f5043c35 (uncommitted paths: 2)
+- r0vm: risc0-r0vm 3.0.5
+- guest binaries: program sha256 ddfde69bea89a5b882f55266fcb4b7c887df7debc1c9d4972d8ebea5a72eaad9, scripted sha256 ddfde69bea89a5b882f55266fcb4b7c887df7debc1c9d4972d8ebea5a72eaad9
+- machine: 8 CPUs visible, AMD Ryzen 9 7940HS w/ Radeon 780M Graphics, 55 GiB, Linux 7.3.4-300.fc45.x86_64
+- ports: sequencer RPC 127.0.0.1:3040, metrics 127.0.0.1:9000, Bedrock API 127.0.0.1:18080
+- last block: 10; blocks the sequencer published to Bedrock: 10; its last channel update: adopted none, finalized 9..=9 (1), head Some(10)
+- Bedrock node at the end (cryptarchia/info): {"cryptarchia_info":{"lib":"b203cffbda21dbb419bbda7ecb0bcc7e9cf9113b287234f56ecc1422a2f86146","lib_slot":2593139,"tip":"787d7ecc51c0a4b82284f6e423ef2d53ae74381596f268d3c247e4994adfb1e7","slot":2593142,"height":25,"state":"Online"},"phase":"Following"}
+== records in cli/results/v040-version-matrix-2/rc3-zone

@@ -26,6 +26,9 @@
 #                          reports fewer CPUs than it may use; FERRATA_LIVE_PROOF_NICE its niceness
 #                          (default 10: below the node and the sequencer)
 #   FERRATA_LIVE_OUT       where the records go (default results/ here)
+#   FERRATA_LIVE_FIXTURES  another fixture set for every driver phase, private-real included (--fixtures DIR:
+#                          bootstrap.ssz, update_*.ssz, SHA256SUMS, expected.json; default: the driver's
+#                          compiled-in mainnet period 1899); verify-run.sh --fixtures re-checks such a run
 #   FERRATA_LIVE_DRIVER_EXTRA  more options for every driver phase but private-real (for example
 #                          --consumer-bin FILE, which phase attest-private needs)
 #   FERRATA_LIVE_HOOK      the script phase `hook` runs while the zone runs, with the zone's RPC,

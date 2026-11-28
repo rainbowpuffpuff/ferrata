@@ -62,6 +62,17 @@
 //!   which document row each number carries, and where the document's figure is an earlier
 //!   image's.
 //!
+//! On LEZ v0.4.0 (feature `lez-040`) the same scenarios are held to v0.4.0's own record (module `v040`, every name the
+//! release candidates' module `rc` has): `lez/results/v0.4.0/costs/README.md`, measured on the build box in RISC Zero
+//! dev mode from this file's own printout (`lez/results/v0.4.0/r1-box2/costs.log`), as the release candidates' pins come
+//! from their dev-mode log. The programs there are their v0.4.0 builds (RISC Zero 3.1.0) and the settlement is v0.4.0's,
+//! so most handlers' cycles move by a few hundred to a few thousand, with three larger moves: the vault pattern's public
+//! `ClaimDeposit` by +6,613 cycles (its transaction's execution gas by +7,834), and the claimant's own private claim's
+//! root call by -16,693 cycles holding 0 pools and -20,291 holding 100 (`HOLDINGS_0`, `HOLDINGS_100`); a public
+//! transaction's storage gas grows by 42-44 bytes (76 for `Init`, 77 for `ClaimDeposit`), and a private transaction's
+//! storage gas is its charged bytes
+//! (LEZ #1044), pinned per transaction.
+//!
 //! The top-level `lez/results/stage1-replay.md` and `lez/results/stage1-finality.md` predate the
 //! successors merge, so their record account is 333 bytes (no root id then) and their cycles are
 //! the earlier image's; `lez/RESULTS.md` names the differences. Where `docs/performance.md`
@@ -99,132 +110,6 @@ use lee::Actor;
 // The pinned figures
 // ---------------------------------------------------------------------------------------------
 
-// The mainnet replay (`scenarios::replay(2)`, five adopting updates). Record: the
-// `mainnet_replay_through_lez` printout of the dev-mode log named in the module header, with the
-// handler post-state bytes of `lez/results/v0.4.0-rc3/stage1-replay.md`.
-
-/// Step 1 of update `i` (`Open`, then `JobOpen`). The one step whose cycles vary: with the
-/// non-signer witness its update carries (the message bytes below, 2,391–3,153 across the
-/// record), not with the state the chain holds — `docs/design/attestation.md` §4.2 quotes these
-/// as "2.13–2.18M cycles".
-const OPEN_CYCLES: [u64; 5] = [2_129_836, 2_186_674, 2_187_248, 2_131_882, 2_159_662];
-const OPEN_MSG_BYTES: [u64; 5] = [2_391, 3_143, 3_153, 2_390, 2_759];
-const OPEN_TX_GAS: [u64; 5] = [2_156_300, 2_213_138, 2_213_712, 2_158_346, 2_186_126];
-const OPEN_TX_STOR: [u64; 5] = [2_853, 3_605, 3_615, 2_852, 3_221];
-
-/// `JobOpen`, the record's flat number in every update.
-const JOB_OPEN_CYCLES: u64 = 26_464;
-/// Step 2, the Miller loop: flat in every update (`docs/performance.md` §P.8's "3.31M").
-const MILLER_CYCLES: u64 = 3_313_372;
-/// The adoption's two transactions of 256 keys each (`attestation.md` §4.3): flat.
-const ADOPT1_CYCLES: u64 = 3_410_995;
-const ADOPT2_CYCLES: u64 = 3_418_189;
-/// Step 3, the final exponentiation: flat (`docs/performance.md` §P.8's "3.65M").
-const FINISH_CYCLES: u64 = 3_653_838;
-/// `Apply`: update_0 re-finalizes the checkpoint's own slot and sends no `Record`; every other
-/// update finalizes a new header, so `Apply` carries a record write (`Record` after it).
-const APPLY_NO_RECORD: u64 = 45_260;
-const APPLY_WITH_RECORD: u64 = 65_473;
-/// The `Record` handler, one execution per new finalized header.
-const RECORD_CYCLES: u64 = 17_350;
-
-/// The flat steps' transactions run one handler each, so their execution gas equals the
-/// handler's cycles and their transaction size is constant across updates.
-const MILLER_TX_STOR: u64 = 399;
-const ADOPT_TX_STOR: u64 = 24_980;
-
-/// Step 3's transaction (`Finish`, then `Apply`, then `Record` for updates 1–4).
-const FINISH_TX_GAS: [u64; 5] = [3_699_098, 3_736_661, 3_736_661, 3_736_661, 3_736_661];
-const FINISH_TX_STOR: [u64; 5] = [463, 527, 527, 527, 527];
-
-/// #8: an adopting update's two pairing steps — the cycles a native precompile of the pairing
-/// would remove — against its total, the share printed beside them.
-const PAIRING_CYCLES: u64 = MILLER_CYCLES + FINISH_CYCLES;
-
-/// #3: each update's total over its five transactions, the number the "once per period (a
-/// handoff)" row of `docs/performance.md` §P.3 is derived from (its 16,076,120 is the earlier
-/// image's; the current build charges 16,092,355 for update_1, about 5.17 billion a year at the
-/// 321 periods the row assumes). Update_0 only supplies the next committee, so it finalizes no
-/// new header and its `Finish` transaction carries no `Record`.
-const UPDATE_TX_GAS: [u64; 5] = [15_997_954, 16_092_355, 16_092_929, 16_037_563, 16_065_343];
-const UPDATE_TX_STOR: [u64; 5] = [53_675, 54_491, 54_501, 53_738, 54_107];
-
-/// #7: the accounts that accumulate with usage. A record is 365 bytes of actor state — a
-/// 289-byte `ferrata_core::witness::HeaderRecord` encoding plus the instance id, the chain id, a
-/// length and (since the successors merge) the root id; `lez/RESULTS.md` names the change
-/// ("365 bytes of state, not 333"), and `docs/performance.md` §P.7's "333 B" is the figure
-/// before it. The instance holds its committees as fixed 80-byte summaries, so it does not grow
-/// with usage: 505 bytes as `Init` leaves it, 585 once an update supplies the next committee's
-/// summary (§P.7's "425–505 B" is the earlier image's; `attestation.md` §3.1). A job's account
-/// exists only while the job runs — `Finish` clears it — so it does not accumulate either.
-const RECORD_STATE_BYTES: usize = 365;
-const RECORD_CONTENT_BYTES: usize = 289;
-const INSTANCE_AT_INIT: usize = 505;
-const INSTANCE_WITH_NEXT: usize = 585;
-const JOB_STATE: [usize; 4] = [1_281, 1_377, 1_409, 1_441];
-
-// The finality update of `scenarios::finality_path` (three transactions) and the job after it
-// that only supplies the next committee. Record: the `a_finality_update_is_three_transactions`
-// printout of the same log, with the post-state bytes of `lez/results/v0.4.0-rc3/
-// stage1-finality.md`. `docs/design/attestation.md` §4.2's "9,216,121" for this row is the
-// earlier image's; the current build charges 9,228,905, the input of `docs/performance.md`
-// §P.3's "once per hour while importing" row (24 a day: 221,493,720 execution gas).
-
-const FIN_OPEN_CYCLES: u64 = 2_171_611;
-const FIN_JOB_OPEN_CYCLES: u64 = 23_291;
-/// The pairing steps of a finality job: slightly cheaper than an adopting job's, because the
-/// job account it loads is smaller (1,022–1,118 bytes, `attestation.md` §3.1).
-const FIN_MILLER_CYCLES: u64 = 3_308_048;
-const FIN_FINISH_CYCLES: u64 = 3_647_652;
-const FIN_APPLY_CYCLES: u64 = 60_953;
-const FIN_PAIRING_CYCLES: u64 = FIN_MILLER_CYCLES + FIN_FINISH_CYCLES;
-const FIN_OPEN_TX_GAS: u64 = 2_194_902;
-const FIN_OPEN_TX_STOR: u64 = 3_525;
-const FIN_FINISH_TX_GAS: u64 = 3_725_955;
-const FIN_FINISH_TX_STOR: u64 = 527;
-const FIN_TOTAL_GAS: u64 = 9_228_905;
-const FIN_TOTAL_STOR: u64 = 4_451;
-const FIN_JOB_STATE: [usize; 2] = [1_022, 1_118];
-
-/// The job that only supplies the next committee, in the same world (after the finality update
-/// applied): adoption without a new header.
-const NC_OPEN_CYCLES: u64 = 2_185_144;
-const NC_OPEN_TX_GAS: u64 = 2_211_608;
-const NC_OPEN_TX_STOR: u64 = 3_605;
-const NC_TOTAL_GAS: u64 = 16_053_262;
-const NC_TOTAL_STOR: u64 = 54_427;
-
-// #3, the proven path (`VerifyAll` in one private call, settled through LEZ's private fee path;
-// RISC Zero dev mode). Record: the `an_update_verified_privately_applies_to_the_public_instance`
-// printout of the same log: "charged: execution gas 485,298 (PRIVATE_VERIFY_GAS 409,764 + public
-// part 75,534 cycles)" and "handoff verified privately: execution gas 451,895 (public part
-// 42,131 cycles)". `docs/performance.md` §P.3's proven rows (479,854; 448,530) are the earlier
-// image's.
-
-const FINALITY_PRIVATE_CYCLES: u64 = 75_534;
-const FINALITY_PRIVATE_GAS: u64 = 485_298;
-const HANDOFF_PRIVATE_CYCLES: u64 = 42_131;
-const HANDOFF_PRIVATE_GAS: u64 = 451_895;
-/// The flat parts of a private transaction's charge: LEZ's receipt gas and the private
-/// transaction's storage gas (`fee_core::market`, §"Where things were measured" of
-/// `docs/performance.md`).
-const PRIVATE_VERIFY_GAS: u64 = 409_764;
-const PRIVATE_GAS_STOR: u64 = 224_063;
-
-// #3's per-attestation half and #9: the attestation of a WETH storage slot under the record of
-// the finalized block (`Stage4`, the fixture of 10 November 2026). Record: the
-// `every_kind_of_fact_is_attested_under_the_real_record` printout of the same log, the row
-// "storage slot: a WETH balance, value >= 1" (275,865 cycles, 7,338 storage gas).
-
-const ATTEST_CYCLES: u64 = 275_865;
-const ATTEST_STOR: u64 = 7_338;
-/// How many more records the second attestation of #9's measurement runs against — a tenth of
-/// the 9,081 records a year of `docs/performance.md` §P.7's cadence projection.
-const MORE_RECORDS: u64 = 1_000;
-
-// #9 for every other action (`harness::accumulated`). Record: `lez/results/perf-state-actions.md`,
-// the K = 0 rows (the sweep there goes to 100,000 of each account, here to `MORE_RECORDS`).
-
 /// A transaction's pinned charge: each handler's cycles in order, then its execution and storage
 /// gas.
 struct Tx {
@@ -233,161 +118,502 @@ struct Tx {
     stor: u64,
 }
 
-/// `Init` and its committee's adoption in two parts (`scenarios::World::new(2)`); also rows 1–3 of
-/// `lez/results/v0.4.0-rc3/stage1-replay.md`.
-const INIT_TXS: [Tx; 3] = [
-    Tx { handlers: &[("Init", 191_616), ("JobOpen", 19_050)], exec: 210_666, stor: 1_896 },
-    Tx { handlers: &[("Adopt", 3_399_141)], exec: 3_399_141, stor: 24_980 },
-    Tx { handlers: &[("Adopt", 3_409_234), ("Apply", 58_991), ("Record", 17_350)], exec: 3_485_575, stor: 25_108 },
-];
-/// `Succeed` at the mainnet instance after update_0 (a successor with Gloas scheduled at epoch
-/// 600,000), and the `Spawn` it sends.
-const SUCCEED_TX: Tx = Tx { handlers: &[("Succeed", 45_512), ("Spawn", 25_098)], exec: 70_610, stor: 697 };
-/// update_1 as a finality update in one public transaction, after update_0; also
-/// `lez/results/v0.4.0-rc3/stage1-one-transaction.md`.
-const VERIFY_ALL_TX: Tx = Tx {
-    handlers: &[("VerifyAll", 9_049_362), ("ApplyVerified", 58_184), ("Record", 17_350)],
-    exec: 9_124_896,
-    stor: 4_105,
-};
-/// The same update in one private transaction: the private execution's cycles in RISC Zero's
-/// executor (what the sender proves; LEZ charges it the flat `PRIVATE_VERIFY_GAS`; the same
-/// handler, message and empty pre-state as the public transaction's `VerifyAll`), then the public
-/// part's (`FINALITY_PRIVATE_CYCLES`, the record of `an_update_verified_privately_costs_what_it_is_charged`).
-const PRIVATE_VERIFY_ALL_TX: Tx = Tx {
-    handlers: &[("VerifyAll, private execution (executor)", 9_049_362), ("public part", FINALITY_PRIVATE_CYCLES)],
-    exec: FINALITY_PRIVATE_GAS,
-    stor: PRIVATE_GAS_STOR,
-};
-/// The eight statement types, each one `Attest` (cycles, which are its execution gas; storage
-/// gas): rows 1–8 of `lez/results/stage4-attest.md`, the absent slot (3), the absent account (4)
-/// and the four facts (8) among them.
-const STATEMENTS: [(u64, u64); 8] = [
-    (168_909, 4_424),
-    (275_865, 7_338),
-    (270_580, 7_291),
-    (151_829, 4_150),
-    (97_485, 2_623),
-    (1_619_960, 58_812),
-    (499_277, 13_578),
-    (454_255, 12_309),
-];
-/// `CallAttest` of the WETH balance slot from an empty reader (row 1 of
-/// `lez/results/stage4-attest-consumer.md`), then from the reader holding that reply (each call
-/// replaces it, so a third call costs the second's).
-const CALL_ATTEST_EMPTY: Tx = Tx {
-    handlers: &[("consumer CallAttest", 87_410), ("Attest", 279_023), ("consumer (reply)", 19_748)],
-    exec: 386_181,
-    stor: 7_507,
-};
-const CALL_ATTEST_HOLDING: Tx = Tx {
-    handlers: &[("consumer CallAttest", 93_003), ("Attest", 279_023), ("consumer (reply)", 22_977)],
-    exec: 395_003,
-    stor: 7_507,
-};
-/// The fee payer's membership path in LEZ's commitment tree (levels) as each private scenario leaves
-/// the chain, and with a thousand more commitments (1,00x leaves: 2^10).
-const PATH_LEVELS: (u64, u64) = (3, 10);
-/// The accumulator-leaf statement and the vault's slots on the synthetic vault (cycles, which are
-/// the execution gas; storage gas): rows 1–5 of `lez/results/stage5-vault-synthetic.md` — slots 0
-/// and 1 alone, with one, two and eight deposit leaves under a record that binds the block hash, and
-/// with one leaf under a record that holds the payload's fields.
-const LEAVES: [(u64, u64); 5] =
-    [(122_067, 2_319), (187_786, 3_391), (253_107, 4_463), (646_014, 10_895), (167_123, 2_700)];
-/// The reference consumer's private read (`AttestPrivately`): its two private transitions in the
-/// executor and the public part (`Read`), charged the flat receipt gas plus `Read`'s 12,268
-/// (`docs/performance.md` §P.1's "422,032 (flat 409,764 + 12,268)").
-const ATTEST_PRIVATELY_TX: Tx = Tx {
-    handlers: &[
-        ("AttestPrivately, private (executor)", 34_717),
-        ("the record's reply, private (executor)", 346_763),
-        ("public part", 12_268),
-    ],
-    exec: 422_032,
-    stor: PRIVATE_GAS_STOR,
-};
-/// The vault pattern's public claim of FerrataVault v5's deposit 0 (row 1 of
-/// `lez/results/stage5-consumer-public.md`), then the same to a holder credited before.
-const CLAIM_DEPOSIT_FIRST: Tx = Tx {
-    handlers: &[
-        ("consumer ClaimDeposit", 114_234),
-        ("Attest", 333_071),
-        ("consumer (reply)", 36_995),
-        ("consumer CreditHolder", 15_906),
-    ],
-    exec: 500_206,
-    stor: 9_105,
-};
-const CLAIM_DEPOSIT_CREDITED: Tx = Tx {
-    handlers: &[
-        ("consumer ClaimDeposit", 114_234),
-        ("Attest", 333_071),
-        ("consumer (reply)", 36_995),
-        ("consumer CreditHolder", 18_521),
-    ],
-    exec: 502_821,
-    stor: 9_105,
-};
-/// The vault pattern's private claim of deposit 0: its two private transitions in the executor and
-/// the public part (`Read`, `Spend`, `CreditHolder`); `lez/results/stage5-consumer-private.md`
-/// gives the same transitions and execution gas.
-const CLAIM_DEPOSIT_PRIVATELY_TX: Tx = Tx {
-    handlers: &[
-        ("ClaimDepositPrivately, private (executor)", 112_597),
-        ("the record's reply, private (executor)", 1_392_412),
-        ("public part", 47_083),
-    ],
-    exec: 456_847,
-    stor: PRIVATE_GAS_STOR,
-};
-/// A private-kind claim's two private transitions with the claimant holding 0 and 100 other pools:
-/// the claim's private transitions grow by about 2,000–2,300 cycles a pool (the circuit's share not
-/// measured).
-const HOLDINGS_0: (u64, u64) = (114_317, 1_409_528);
-const HOLDINGS_100: (u64, u64) = (213_887, 1_523_672);
-/// A public reader's `ReadRecord` (`Read` at the record) with an empty reader (row 1 of
-/// `lez/results/v0.4.0-rc3/shell-costs.md`, another record of the same size), then with the reader
-/// holding the record it read, then `ReadPadded` with 1,024 bytes of padding.
-const READS: [Tx; 3] = [
-    Tx {
-        handlers: &[("consumer ReadRecord", 12_061), ("Read", 12_268), ("consumer (reply)", 15_081)],
-        exec: 39_410,
-        stor: 604,
-    },
-    Tx {
-        handlers: &[("consumer ReadRecord", 16_461), ("Read", 12_268), ("consumer (reply)", 17_559)],
-        exec: 46_288,
-        stor: 604,
-    },
-    Tx {
-        handlers: &[("consumer ReadPadded", 27_561), ("ReadPadded", 18_377), ("consumer (reply)", 17_381)],
-        exec: 63_319,
-        stor: 1_628,
-    },
-];
-/// The reference consumer's claim, crediting its sender for the first time (row 3 of
-/// `stage4-attest-consumer.md`), and the same claim when the sender's balance holds earlier
-/// credits.
-const CLAIM_FIRST: Tx = Tx {
-    handlers: &[
-        ("consumer Claim", 37_667),
-        ("Attest", 100_517),
-        ("consumer (reply)", 31_502),
-        ("consumer Credit", 15_703),
-    ],
-    exec: 185_389,
-    stor: 2_768,
-};
-const CLAIM_CREDITED: Tx = Tx {
-    handlers: &[
-        ("consumer Claim", 37_667),
-        ("Attest", 100_517),
-        ("consumer (reply)", 31_502),
-        ("consumer Credit", 18_035),
-    ],
-    exec: 187_721,
-    stor: 2_768,
-};
+#[cfg(not(feature = "lez-040"))]
+use rc::*;
+#[cfg(feature = "lez-040")]
+use v040::*;
+
+/// The release candidates' records (the module header's list): what the default build (LEZ v0.4.0-rc1, and the rc2
+/// and rc3 selections) is held to.
+#[cfg(not(feature = "lez-040"))]
+#[allow(dead_code)]
+mod rc {
+    use super::Tx;
+
+    // The mainnet replay (`scenarios::replay(2)`, five adopting updates). Record: the
+    // `mainnet_replay_through_lez` printout of the dev-mode log named in the module header, with the
+    // handler post-state bytes of `lez/results/v0.4.0-rc3/stage1-replay.md`.
+
+    /// Step 1 of update `i` (`Open`, then `JobOpen`). The one step whose cycles vary: with the
+    /// non-signer witness its update carries (the message bytes below, 2,391–3,153 across the
+    /// record), not with the state the chain holds — `docs/design/attestation.md` §4.2 quotes these
+    /// as "2.13–2.18M cycles".
+    pub(super) const OPEN_CYCLES: [u64; 5] = [2_129_836, 2_186_674, 2_187_248, 2_131_882, 2_159_662];
+    pub(super) const OPEN_MSG_BYTES: [u64; 5] = [2_391, 3_143, 3_153, 2_390, 2_759];
+    pub(super) const OPEN_TX_GAS: [u64; 5] = [2_156_300, 2_213_138, 2_213_712, 2_158_346, 2_186_126];
+    pub(super) const OPEN_TX_STOR: [u64; 5] = [2_853, 3_605, 3_615, 2_852, 3_221];
+
+    /// `JobOpen`, the record's flat number in every update.
+    pub(super) const JOB_OPEN_CYCLES: u64 = 26_464;
+    /// Step 2, the Miller loop: flat in every update (`docs/performance.md` §P.8's "3.31M").
+    pub(super) const MILLER_CYCLES: u64 = 3_313_372;
+    /// The adoption's two transactions of 256 keys each (`attestation.md` §4.3): flat.
+    pub(super) const ADOPT1_CYCLES: u64 = 3_410_995;
+    pub(super) const ADOPT2_CYCLES: u64 = 3_418_189;
+    /// Step 3, the final exponentiation: flat (`docs/performance.md` §P.8's "3.65M").
+    pub(super) const FINISH_CYCLES: u64 = 3_653_838;
+    /// `Apply`: update_0 re-finalizes the checkpoint's own slot and sends no `Record`; every other
+    /// update finalizes a new header, so `Apply` carries a record write (`Record` after it).
+    pub(super) const APPLY_NO_RECORD: u64 = 45_260;
+    pub(super) const APPLY_WITH_RECORD: u64 = 65_473;
+    /// The `Record` handler, one execution per new finalized header.
+    pub(super) const RECORD_CYCLES: u64 = 17_350;
+
+    /// The flat steps' transactions run one handler each, so their execution gas equals the
+    /// handler's cycles and their transaction size is constant across updates.
+    pub(super) const MILLER_TX_STOR: u64 = 399;
+    pub(super) const ADOPT_TX_STOR: u64 = 24_980;
+
+    /// Step 3's transaction (`Finish`, then `Apply`, then `Record` for updates 1–4).
+    pub(super) const FINISH_TX_GAS: [u64; 5] = [3_699_098, 3_736_661, 3_736_661, 3_736_661, 3_736_661];
+    pub(super) const FINISH_TX_STOR: [u64; 5] = [463, 527, 527, 527, 527];
+
+    /// #8: an adopting update's two pairing steps — the cycles a native precompile of the pairing
+    /// would remove — against its total, the share printed beside them.
+    pub(super) const PAIRING_CYCLES: u64 = MILLER_CYCLES + FINISH_CYCLES;
+
+    /// #3: each update's total over its five transactions, the number the "once per period (a
+    /// handoff)" row of `docs/performance.md` §P.3 is derived from (its 16,076,120 is the earlier
+    /// image's; the current build charges 16,092,355 for update_1, about 5.17 billion a year at the
+    /// 321 periods the row assumes). Update_0 only supplies the next committee, so it finalizes no
+    /// new header and its `Finish` transaction carries no `Record`.
+    pub(super) const UPDATE_TX_GAS: [u64; 5] = [15_997_954, 16_092_355, 16_092_929, 16_037_563, 16_065_343];
+    pub(super) const UPDATE_TX_STOR: [u64; 5] = [53_675, 54_491, 54_501, 53_738, 54_107];
+
+    /// #7: the accounts that accumulate with usage. A record is 365 bytes of actor state — a
+    /// 289-byte `ferrata_core::witness::HeaderRecord` encoding plus the instance id, the chain id, a
+    /// length and (since the successors merge) the root id; `lez/RESULTS.md` names the change
+    /// ("365 bytes of state, not 333"), and `docs/performance.md` §P.7's "333 B" is the figure
+    /// before it. The instance holds its committees as fixed 80-byte summaries, so it does not grow
+    /// with usage: 505 bytes as `Init` leaves it, 585 once an update supplies the next committee's
+    /// summary (§P.7's "425–505 B" is the earlier image's; `attestation.md` §3.1). A job's account
+    /// exists only while the job runs — `Finish` clears it — so it does not accumulate either.
+    pub(super) const RECORD_STATE_BYTES: usize = 365;
+    pub(super) const RECORD_CONTENT_BYTES: usize = 289;
+    pub(super) const INSTANCE_AT_INIT: usize = 505;
+    pub(super) const INSTANCE_WITH_NEXT: usize = 585;
+    pub(super) const JOB_STATE: [usize; 4] = [1_281, 1_377, 1_409, 1_441];
+
+    // The finality update of `scenarios::finality_path` (three transactions) and the job after it
+    // that only supplies the next committee. Record: the `a_finality_update_is_three_transactions`
+    // printout of the same log, with the post-state bytes of `lez/results/v0.4.0-rc3/
+    // stage1-finality.md`. `docs/design/attestation.md` §4.2's "9,216,121" for this row is the
+    // earlier image's; the current build charges 9,228,905, the input of `docs/performance.md`
+    // §P.3's "once per hour while importing" row (24 a day: 221,493,720 execution gas).
+
+    pub(super) const FIN_OPEN_CYCLES: u64 = 2_171_611;
+    pub(super) const FIN_JOB_OPEN_CYCLES: u64 = 23_291;
+    /// The pairing steps of a finality job: slightly cheaper than an adopting job's, because the
+    /// job account it loads is smaller (1,022–1,118 bytes, `attestation.md` §3.1).
+    pub(super) const FIN_MILLER_CYCLES: u64 = 3_308_048;
+    pub(super) const FIN_FINISH_CYCLES: u64 = 3_647_652;
+    pub(super) const FIN_APPLY_CYCLES: u64 = 60_953;
+    pub(super) const FIN_PAIRING_CYCLES: u64 = FIN_MILLER_CYCLES + FIN_FINISH_CYCLES;
+    pub(super) const FIN_OPEN_TX_GAS: u64 = 2_194_902;
+    pub(super) const FIN_OPEN_TX_STOR: u64 = 3_525;
+    pub(super) const FIN_FINISH_TX_GAS: u64 = 3_725_955;
+    pub(super) const FIN_FINISH_TX_STOR: u64 = 527;
+    pub(super) const FIN_TOTAL_GAS: u64 = 9_228_905;
+    pub(super) const FIN_TOTAL_STOR: u64 = 4_451;
+    pub(super) const FIN_JOB_STATE: [usize; 2] = [1_022, 1_118];
+
+    /// The job that only supplies the next committee, in the same world (after the finality update
+    /// applied): adoption without a new header.
+    pub(super) const NC_OPEN_CYCLES: u64 = 2_185_144;
+    pub(super) const NC_OPEN_TX_GAS: u64 = 2_211_608;
+    pub(super) const NC_OPEN_TX_STOR: u64 = 3_605;
+    pub(super) const NC_TOTAL_GAS: u64 = 16_053_262;
+    pub(super) const NC_TOTAL_STOR: u64 = 54_427;
+
+    // #3, the proven path (`VerifyAll` in one private call, settled through LEZ's private fee path;
+    // RISC Zero dev mode). Record: the `an_update_verified_privately_applies_to_the_public_instance`
+    // printout of the same log: "charged: execution gas 485,298 (PRIVATE_VERIFY_GAS 409,764 + public
+    // part 75,534 cycles)" and "handoff verified privately: execution gas 451,895 (public part
+    // 42,131 cycles)". `docs/performance.md` §P.3's proven rows (479,854; 448,530) are the earlier
+    // image's.
+
+    pub(super) const FINALITY_PRIVATE_CYCLES: u64 = 75_534;
+    pub(super) const FINALITY_PRIVATE_GAS: u64 = 485_298;
+    pub(super) const HANDOFF_PRIVATE_CYCLES: u64 = 42_131;
+    pub(super) const HANDOFF_PRIVATE_GAS: u64 = 451_895;
+    /// The flat parts of a private transaction's charge: LEZ's receipt gas and the private
+    /// transaction's storage gas (`fee_core::market`, §"Where things were measured" of
+    /// `docs/performance.md`).
+    pub(super) const PRIVATE_VERIFY_GAS: u64 = 409_764;
+    pub(super) const PRIVATE_GAS_STOR: u64 = 224_063;
+    /// The finality update's private transaction's storage gas: the flat (the release candidates charge every private
+    /// transaction the same).
+    pub(super) const FINALITY_PRIVATE_STOR: u64 = PRIVATE_GAS_STOR;
+
+    // #3's per-attestation half and #9: the attestation of a WETH storage slot under the record of
+    // the finalized block (`Stage4`, the fixture of 10 November 2026). Record: the
+    // `every_kind_of_fact_is_attested_under_the_real_record` printout of the same log, the row
+    // "storage slot: a WETH balance, value >= 1" (275,865 cycles, 7,338 storage gas).
+
+    pub(super) const ATTEST_CYCLES: u64 = 275_865;
+    pub(super) const ATTEST_STOR: u64 = 7_338;
+    /// How many more records the second attestation of #9's measurement runs against — a tenth of
+    /// the 9,081 records a year of `docs/performance.md` §P.7's cadence projection.
+    pub(super) const MORE_RECORDS: u64 = 1_000;
+
+    // #9 for every other action (`harness::accumulated`). Record: `lez/results/perf-state-actions.md`,
+    // the K = 0 rows (the sweep there goes to 100,000 of each account, here to `MORE_RECORDS`).
+
+    /// `Init` and its committee's adoption in two parts (`scenarios::World::new(2)`); also rows 1–3 of
+    /// `lez/results/v0.4.0-rc3/stage1-replay.md`.
+    pub(super) const INIT_TXS: [Tx; 3] = [
+        Tx { handlers: &[("Init", 191_616), ("JobOpen", 19_050)], exec: 210_666, stor: 1_896 },
+        Tx { handlers: &[("Adopt", 3_399_141)], exec: 3_399_141, stor: 24_980 },
+        Tx { handlers: &[("Adopt", 3_409_234), ("Apply", 58_991), ("Record", 17_350)], exec: 3_485_575, stor: 25_108 },
+    ];
+    /// `Succeed` at the mainnet instance after update_0 (a successor with Gloas scheduled at epoch
+    /// 600,000), and the `Spawn` it sends.
+    pub(super) const SUCCEED_TX: Tx =
+        Tx { handlers: &[("Succeed", 45_512), ("Spawn", 25_098)], exec: 70_610, stor: 697 };
+    /// update_1 as a finality update in one public transaction, after update_0; also
+    /// `lez/results/v0.4.0-rc3/stage1-one-transaction.md`.
+    pub(super) const VERIFY_ALL_TX: Tx = Tx {
+        handlers: &[("VerifyAll", 9_049_362), ("ApplyVerified", 58_184), ("Record", 17_350)],
+        exec: 9_124_896,
+        stor: 4_105,
+    };
+    /// The same update in one private transaction: the private execution's cycles in RISC Zero's
+    /// executor (what the sender proves; LEZ charges it the flat `PRIVATE_VERIFY_GAS`; the same
+    /// handler, message and empty pre-state as the public transaction's `VerifyAll`), then the public
+    /// part's (`FINALITY_PRIVATE_CYCLES`, the record of `an_update_verified_privately_costs_what_it_is_charged`).
+    pub(super) const PRIVATE_VERIFY_ALL_TX: Tx = Tx {
+        handlers: &[("VerifyAll, private execution (executor)", 9_049_362), ("public part", FINALITY_PRIVATE_CYCLES)],
+        exec: FINALITY_PRIVATE_GAS,
+        stor: PRIVATE_GAS_STOR,
+    };
+    /// The eight statement types, each one `Attest` (cycles, which are its execution gas; storage
+    /// gas): rows 1–8 of `lez/results/stage4-attest.md`, the absent slot (3), the absent account (4)
+    /// and the four facts (8) among them.
+    pub(super) const STATEMENTS: [(u64, u64); 8] = [
+        (168_909, 4_424),
+        (275_865, 7_338),
+        (270_580, 7_291),
+        (151_829, 4_150),
+        (97_485, 2_623),
+        (1_619_960, 58_812),
+        (499_277, 13_578),
+        (454_255, 12_309),
+    ];
+    /// `CallAttest` of the WETH balance slot from an empty reader (row 1 of
+    /// `lez/results/stage4-attest-consumer.md`), then from the reader holding that reply (each call
+    /// replaces it, so a third call costs the second's).
+    pub(super) const CALL_ATTEST_EMPTY: Tx = Tx {
+        handlers: &[("consumer CallAttest", 87_410), ("Attest", 279_023), ("consumer (reply)", 19_748)],
+        exec: 386_181,
+        stor: 7_507,
+    };
+    pub(super) const CALL_ATTEST_HOLDING: Tx = Tx {
+        handlers: &[("consumer CallAttest", 93_003), ("Attest", 279_023), ("consumer (reply)", 22_977)],
+        exec: 395_003,
+        stor: 7_507,
+    };
+    /// The fee payer's membership path in LEZ's commitment tree (levels) as each private scenario leaves
+    /// the chain, and with a thousand more commitments (1,00x leaves: 2^10).
+    pub(super) const PATH_LEVELS: (u64, u64) = (3, 10);
+    /// The accumulator-leaf statement and the vault's slots on the synthetic vault (cycles, which are
+    /// the execution gas; storage gas): rows 1–5 of `lez/results/stage5-vault-synthetic.md` — slots 0
+    /// and 1 alone, with one, two and eight deposit leaves under a record that binds the block hash, and
+    /// with one leaf under a record that holds the payload's fields.
+    pub(super) const LEAVES: [(u64, u64); 5] =
+        [(122_067, 2_319), (187_786, 3_391), (253_107, 4_463), (646_014, 10_895), (167_123, 2_700)];
+    /// The reference consumer's private read (`AttestPrivately`): its two private transitions in the
+    /// executor and the public part (`Read`), charged the flat receipt gas plus `Read`'s 12,268
+    /// (`docs/performance.md` §P.1's "422,032 (flat 409,764 + 12,268)").
+    pub(super) const ATTEST_PRIVATELY_TX: Tx = Tx {
+        handlers: &[
+            ("AttestPrivately, private (executor)", 34_717),
+            ("the record's reply, private (executor)", 346_763),
+            ("public part", 12_268),
+        ],
+        exec: 422_032,
+        stor: PRIVATE_GAS_STOR,
+    };
+    /// The vault pattern's public claim of FerrataVault v5's deposit 0 (row 1 of
+    /// `lez/results/stage5-consumer-public.md`), then the same to a holder credited before.
+    pub(super) const CLAIM_DEPOSIT_FIRST: Tx = Tx {
+        handlers: &[
+            ("consumer ClaimDeposit", 114_234),
+            ("Attest", 333_071),
+            ("consumer (reply)", 36_995),
+            ("consumer CreditHolder", 15_906),
+        ],
+        exec: 500_206,
+        stor: 9_105,
+    };
+    pub(super) const CLAIM_DEPOSIT_CREDITED: Tx = Tx {
+        handlers: &[
+            ("consumer ClaimDeposit", 114_234),
+            ("Attest", 333_071),
+            ("consumer (reply)", 36_995),
+            ("consumer CreditHolder", 18_521),
+        ],
+        exec: 502_821,
+        stor: 9_105,
+    };
+    /// The vault pattern's private claim of deposit 0: its two private transitions in the executor and
+    /// the public part (`Read`, `Spend`, `CreditHolder`); `lez/results/stage5-consumer-private.md`
+    /// gives the same transitions and execution gas.
+    pub(super) const CLAIM_DEPOSIT_PRIVATELY_TX: Tx = Tx {
+        handlers: &[
+            ("ClaimDepositPrivately, private (executor)", 112_597),
+            ("the record's reply, private (executor)", 1_392_412),
+            ("public part", 47_083),
+        ],
+        exec: 456_847,
+        stor: PRIVATE_GAS_STOR,
+    };
+    /// A private-kind claim's two private transitions with the claimant holding 0 and 100 other pools:
+    /// the claim's private transitions grow by about 2,000–2,300 cycles a pool (the circuit's share not
+    /// measured).
+    pub(super) const HOLDINGS_0: (u64, u64) = (114_317, 1_409_528);
+    pub(super) const HOLDINGS_100: (u64, u64) = (213_887, 1_523_672);
+    /// A public reader's `ReadRecord` (`Read` at the record) with an empty reader (row 1 of
+    /// `lez/results/v0.4.0-rc3/shell-costs.md`, another record of the same size), then with the reader
+    /// holding the record it read, then `ReadPadded` with 1,024 bytes of padding.
+    pub(super) const READS: [Tx; 3] = [
+        Tx {
+            handlers: &[("consumer ReadRecord", 12_061), ("Read", 12_268), ("consumer (reply)", 15_081)],
+            exec: 39_410,
+            stor: 604,
+        },
+        Tx {
+            handlers: &[("consumer ReadRecord", 16_461), ("Read", 12_268), ("consumer (reply)", 17_559)],
+            exec: 46_288,
+            stor: 604,
+        },
+        Tx {
+            handlers: &[("consumer ReadPadded", 27_561), ("ReadPadded", 18_377), ("consumer (reply)", 17_381)],
+            exec: 63_319,
+            stor: 1_628,
+        },
+    ];
+    /// The reference consumer's claim, crediting its sender for the first time (row 3 of
+    /// `stage4-attest-consumer.md`), and the same claim when the sender's balance holds earlier
+    /// credits.
+    pub(super) const CLAIM_FIRST: Tx = Tx {
+        handlers: &[
+            ("consumer Claim", 37_667),
+            ("Attest", 100_517),
+            ("consumer (reply)", 31_502),
+            ("consumer Credit", 15_703),
+        ],
+        exec: 185_389,
+        stor: 2_768,
+    };
+    pub(super) const CLAIM_CREDITED: Tx = Tx {
+        handlers: &[
+            ("consumer Claim", 37_667),
+            ("Attest", 100_517),
+            ("consumer (reply)", 31_502),
+            ("consumer Credit", 18_035),
+        ],
+        exec: 187_721,
+        stor: 2_768,
+    };
+}
+
+/// LEZ v0.4.0's record (feature `lez-040`): what this file's scenarios measured on v0.4.0 in RISC Zero dev mode, the same
+/// names as the release candidates' constants above. The record: `lez/results/v0.4.0/costs/README.md` (the run's whole
+/// output in `lez/results/v0.4.0/r1-box2/costs.log`: every row there printed this number beside the release candidates'
+/// record before this module existed). The programs are their v0.4.0 builds (RISC Zero 3.1.0, LEZ #1124), the
+/// settlement v0.4.0's (`harness::settle040`): receipts (LEZ #1107), a private transaction's storage gas its charged bytes
+/// with the proof counted at `PROOF_BYTES` (LEZ #1044), so each private transaction has its own storage figure here.
+/// Execution gas is still the handlers' cycles (a public transaction) or `PRIVATE_VERIFY_GAS` plus the public part's
+/// cycles (a private one); a public transaction's storage gas is still its serialized size, 42-44 bytes more than the
+/// release candidates' for most (76 for `Init`, 77 for `ClaimDeposit`; the message's fee declaration and the keyed
+/// witness, LEZ #1080 and #1135).
+#[cfg(feature = "lez-040")]
+#[allow(dead_code)]
+mod v040 {
+    use super::Tx;
+
+    // The mainnet replay (`scenarios::replay(2)`), as above.
+    pub(super) const OPEN_CYCLES: [u64; 5] = [2_129_881, 2_186_719, 2_186_481, 2_131_994, 2_159_707];
+    pub(super) const OPEN_MSG_BYTES: [u64; 5] = [2_391, 3_143, 3_153, 2_390, 2_759];
+    pub(super) const OPEN_TX_GAS: [u64; 5] = [2_157_295, 2_214_133, 2_213_895, 2_159_408, 2_187_121];
+    pub(super) const OPEN_TX_STOR: [u64; 5] = [2_896, 3_648, 3_658, 2_895, 3_264];
+    pub(super) const JOB_OPEN_CYCLES: u64 = 27_414;
+    pub(super) const MILLER_CYCLES: u64 = 3_312_355;
+    pub(super) const ADOPT1_CYCLES: u64 = 3_410_975;
+    pub(super) const ADOPT2_CYCLES: u64 = 3_418_169;
+    pub(super) const FINISH_CYCLES: u64 = 3_653_196;
+    pub(super) const APPLY_NO_RECORD: u64 = 45_225;
+    pub(super) const APPLY_WITH_RECORD: u64 = 65_441;
+    pub(super) const RECORD_CYCLES: u64 = 18_998;
+    /// The flat steps' transactions: the finality update's step 2 printed 441 (the replay's equal: every update's total
+    /// storage gas below is its five transactions' sum with these two).
+    pub(super) const MILLER_TX_STOR: u64 = 441;
+    pub(super) const ADOPT_TX_STOR: u64 = 25_022;
+    pub(super) const FINISH_TX_GAS: [u64; 5] = [3_698_421, 3_737_635, 3_737_635, 3_737_635, 3_737_635];
+    pub(super) const FINISH_TX_STOR: [u64; 5] = [506, 571, 571, 571, 571];
+    pub(super) const PAIRING_CYCLES: u64 = MILLER_CYCLES + FINISH_CYCLES;
+    pub(super) const UPDATE_TX_GAS: [u64; 5] = [15_997_215, 16_093_267, 16_093_029, 16_038_542, 16_066_255];
+    pub(super) const UPDATE_TX_STOR: [u64; 5] = [53_887, 54_704, 54_714, 53_951, 54_320];
+    pub(super) const RECORD_STATE_BYTES: usize = 365;
+    pub(super) const RECORD_CONTENT_BYTES: usize = 289;
+    pub(super) const INSTANCE_AT_INIT: usize = 505;
+    pub(super) const INSTANCE_WITH_NEXT: usize = 585;
+    pub(super) const JOB_STATE: [usize; 4] = [1_281, 1_377, 1_409, 1_441];
+
+    // The finality update and the next-committee job (`scenarios::finality_path`).
+    pub(super) const FIN_OPEN_CYCLES: u64 = 2_171_702;
+    pub(super) const FIN_JOB_OPEN_CYCLES: u64 = 25_157;
+    pub(super) const FIN_MILLER_CYCLES: u64 = 3_308_028;
+    pub(super) const FIN_FINISH_CYCLES: u64 = 3_647_703;
+    pub(super) const FIN_APPLY_CYCLES: u64 = 61_436;
+    pub(super) const FIN_PAIRING_CYCLES: u64 = FIN_MILLER_CYCLES + FIN_FINISH_CYCLES;
+    pub(super) const FIN_OPEN_TX_GAS: u64 = 2_196_859;
+    pub(super) const FIN_OPEN_TX_STOR: u64 = 3_568;
+    pub(super) const FIN_FINISH_TX_GAS: u64 = 3_728_137;
+    pub(super) const FIN_FINISH_TX_STOR: u64 = 571;
+    pub(super) const FIN_TOTAL_GAS: u64 = 9_233_024;
+    pub(super) const FIN_TOTAL_STOR: u64 = 4_580;
+    pub(super) const FIN_JOB_STATE: [usize; 2] = [1_022, 1_118];
+    pub(super) const NC_OPEN_CYCLES: u64 = 2_185_189;
+    pub(super) const NC_OPEN_TX_GAS: u64 = 2_212_603;
+    pub(super) const NC_OPEN_TX_STOR: u64 = 3_648;
+    pub(super) const NC_TOTAL_GAS: u64 = 16_052_523;
+    pub(super) const NC_TOTAL_STOR: u64 = 54_639;
+
+    // The proven path (`VerifyAll` in one private call). Its storage gas is the transaction's charged bytes.
+    pub(super) const FINALITY_PRIVATE_CYCLES: u64 = 77_831;
+    pub(super) const FINALITY_PRIVATE_GAS: u64 = 487_595;
+    pub(super) const HANDOFF_PRIVATE_CYCLES: u64 = 42_096;
+    pub(super) const HANDOFF_PRIVATE_GAS: u64 = 451_860;
+    pub(super) const PRIVATE_VERIFY_GAS: u64 = 409_764;
+    /// The finality update's private transaction: its charged bytes (`LeeTransaction::charged_bytes`, the proof at
+    /// `PROOF_BYTES`, 223,047).
+    pub(super) const FINALITY_PRIVATE_STOR: u64 = 225_962;
+
+    // The attestation of a WETH storage slot (`Stage4`).
+    pub(super) const ATTEST_CYCLES: u64 = 275_992;
+    pub(super) const ATTEST_STOR: u64 = 7_380;
+    pub(super) const MORE_RECORDS: u64 = 1_000;
+
+    // `harness::accumulated`, as above.
+    pub(super) const INIT_TXS: [Tx; 3] = [
+        Tx { handlers: &[("Init", 191_509), ("JobOpen", 21_426)], exec: 212_935, stor: 1_972 },
+        Tx { handlers: &[("Adopt", 3_398_707)], exec: 3_398_707, stor: 25_022 },
+        Tx { handlers: &[("Adopt", 3_408_752), ("Apply", 58_850), ("Record", 18_998)], exec: 3_486_600, stor: 25_152 },
+    ];
+    pub(super) const SUCCEED_TX: Tx =
+        Tx { handlers: &[("Succeed", 45_751), ("Spawn", 27_452)], exec: 73_203, stor: 740 };
+    pub(super) const VERIFY_ALL_TX: Tx = Tx {
+        handlers: &[("VerifyAll", 9_051_295), ("ApplyVerified", 58_833), ("Record", 18_998)],
+        exec: 9_129_126,
+        stor: 4_149,
+    };
+    pub(super) const PRIVATE_VERIFY_ALL_TX: Tx = Tx {
+        handlers: &[("VerifyAll, private execution (executor)", 9_051_295), ("public part", FINALITY_PRIVATE_CYCLES)],
+        exec: FINALITY_PRIVATE_GAS,
+        stor: FINALITY_PRIVATE_STOR,
+    };
+    pub(super) const STATEMENTS: [(u64, u64); 8] = [
+        (168_872, 4_466),
+        (275_992, 7_380),
+        (270_705, 7_333),
+        (151_931, 4_192),
+        (97_467, 2_665),
+        (1_619_931, 58_854),
+        (499_404, 13_620),
+        (454_259, 12_351),
+    ];
+    pub(super) const CALL_ATTEST_EMPTY: Tx = Tx {
+        handlers: &[("consumer CallAttest", 82_338), ("Attest", 279_477), ("consumer (reply)", 20_555)],
+        exec: 382_370,
+        stor: 7_550,
+    };
+    pub(super) const CALL_ATTEST_HOLDING: Tx = Tx {
+        handlers: &[("consumer CallAttest", 93_259), ("Attest", 279_477), ("consumer (reply)", 22_927)],
+        exec: 395_663,
+        stor: 7_550,
+    };
+    pub(super) const PATH_LEVELS: (u64, u64) = (3, 10);
+    pub(super) const LEAVES: [(u64, u64); 5] =
+        [(122_001, 2_394), (187_696, 3_433), (252_993, 4_505), (645_756, 10_937), (167_094, 2_742)];
+    pub(super) const ATTEST_PRIVATELY_TX: Tx = Tx {
+        handlers: &[
+            ("AttestPrivately, private (executor)", 38_835),
+            ("the record's reply, private (executor)", 347_078),
+            ("public part", 11_973),
+        ],
+        exec: 421_737,
+        stor: 226_042,
+    };
+    pub(super) const CLAIM_DEPOSIT_FIRST: Tx = Tx {
+        handlers: &[
+            ("consumer ClaimDeposit", 120_847),
+            ("Attest", 332_758),
+            ("consumer (reply)", 36_369),
+            ("consumer CreditHolder", 18_066),
+        ],
+        exec: 508_040,
+        stor: 9_182,
+    };
+    pub(super) const CLAIM_DEPOSIT_CREDITED: Tx = Tx {
+        handlers: &[
+            ("consumer ClaimDeposit", 120_847),
+            ("Attest", 332_758),
+            ("consumer (reply)", 36_369),
+            ("consumer CreditHolder", 20_571),
+        ],
+        exec: 510_545,
+        stor: 9_182,
+    };
+    pub(super) const CLAIM_DEPOSIT_PRIVATELY_TX: Tx = Tx {
+        handlers: &[
+            ("ClaimDepositPrivately, private (executor)", 108_922),
+            ("the record's reply, private (executor)", 1_392_673),
+            ("public part", 51_280),
+        ],
+        exec: 461_044,
+        stor: 226_243,
+    };
+    pub(super) const HOLDINGS_0: (u64, u64) = (97_624, 1_409_962);
+    pub(super) const HOLDINGS_100: (u64, u64) = (193_596, 1_520_513);
+    pub(super) const READS: [Tx; 3] = [
+        Tx {
+            handlers: &[("consumer ReadRecord", 12_378), ("Read", 11_973), ("consumer (reply)", 15_853)],
+            exec: 40_204,
+            stor: 647,
+        },
+        Tx {
+            handlers: &[("consumer ReadRecord", 16_527), ("Read", 11_973), ("consumer (reply)", 17_097)],
+            exec: 45_597,
+            stor: 647,
+        },
+        Tx {
+            handlers: &[("consumer ReadPadded", 26_094), ("ReadPadded", 18_103), ("consumer (reply)", 16_925)],
+            exec: 61_122,
+            stor: 1_671,
+        },
+    ];
+    pub(super) const CLAIM_FIRST: Tx = Tx {
+        handlers: &[
+            ("consumer Claim", 38_082),
+            ("Attest", 100_460),
+            ("consumer (reply)", 32_387),
+            ("consumer Credit", 17_856),
+        ],
+        exec: 188_785,
+        stor: 2_812,
+    };
+    pub(super) const CLAIM_CREDITED: Tx = Tx {
+        handlers: &[
+            ("consumer Claim", 38_082),
+            ("Attest", 100_460),
+            ("consumer (reply)", 32_387),
+            ("consumer Credit", 20_089),
+        ],
+        exec: 191_018,
+        stor: 2_812,
+    };
+}
 
 // ---------------------------------------------------------------------------------------------
 // Helpers
@@ -405,15 +631,9 @@ impl Pins {
         Self { rows: Vec::new() }
     }
 
-    /// Assert `got` is the number the record gives, and record the row. On LEZ v0.4.0 (feature `lez-040`) the records
-    /// are the release candidates' programs' (v0.4.0 builds them with RISC Zero 3.1.0, LEZ #1124): the row shows both
-    /// numbers, and what stays asserted is the invariants around the call sites (the same cost whatever the chain
-    /// holds; no growth from one update to the next; the fee arithmetic).
+    /// Assert `got` is the number the record gives, and record the row. On LEZ v0.4.0 (feature `lez-040`) the record is
+    /// v0.4.0's own (module `v040`), on the release candidates theirs (module `rc`).
     fn eq(&mut self, what: &str, got: u64, want: u64) {
-        if cfg!(feature = "lez-040") {
-            self.rows.push(format!("| {what} | {} (the release candidates' record: {}) |", grouped(got), grouped(want)));
-            return;
-        }
         assert_eq!(got, want, "{what}: the pinned number moved (record: {want})");
         self.pin(what, want);
     }
@@ -429,7 +649,11 @@ impl Pins {
     }
 
     fn print(&self, heading: &str) {
-        println!("\n{heading}\n| pinned | value |\n|---|---:|");
+        println!("\n{heading}");
+        if cfg!(feature = "lez-040") {
+            println!("on LEZ v0.4.0 the record is v0.4.0's: lez/results/v0.4.0/costs/README.md");
+        }
+        println!("| pinned | value |\n|---|---:|");
         for row in &self.rows {
             println!("{row}");
         }
@@ -439,22 +663,11 @@ impl Pins {
 /// Assert `got` is the transaction `want` pins, and record its rows.
 fn pin_tx(pins: &mut Pins, got: &Charged, want: &Tx) {
     let handlers: Vec<(&str, u64)> = got.handlers.iter().map(|(h, c)| (h.as_str(), *c)).collect();
-    // On LEZ v0.4.0 the handlers' cycles are printed beside the release candidates' pins (see `Pins::eq`).
-    if !cfg!(feature = "lez-040") {
-        assert_eq!(handlers, want.handlers, "{}: the pinned handlers' cycles moved", got.action);
-    }
+    assert_eq!(handlers, want.handlers, "{}: the pinned handlers' cycles moved", got.action);
     pins.note(&format!("{}: handlers (cycles each)", got.action), &got.handlers_text());
     pins.eq(&format!("{}: execution gas", got.action), got.gas_exec, want.exec);
-    #[cfg(not(feature = "lez-040"))]
+    // On LEZ v0.4.0 a private transaction's storage gas is its charged bytes (LEZ #1044): pinned per transaction.
     pins.eq(&format!("{}: storage gas", got.action), got.gas_stor, want.stor);
-    #[cfg(feature = "lez-040")]
-    if want.stor == PRIVATE_GAS_STOR {
-        // v0.4.0 charges a private transaction's bytes, its proof counted at PROOF_BYTES (LEZ #1044): at least that.
-        assert!(got.gas_stor > market::PROOF_BYTES, "{}: private storage gas {} below PROOF_BYTES", got.action, got.gas_stor);
-        pins.note(&format!("{}: storage gas (charged bytes)", got.action), &grouped(got.gas_stor));
-    } else {
-        pins.eq(&format!("{}: storage gas", got.action), got.gas_stor, want.stor);
-    }
 }
 
 /// The only execution of `handler` in `report`.
@@ -471,8 +684,6 @@ fn one<'a>(report: &'a TxReport, handler: &str) -> &'a TransitionTrace {
 /// exceeds the one before it, while the records the chain holds grow with every job.
 fn flat(pins: &mut Pins, world: &World, what: &str, at: usize, handler: &str, want: u64) {
     let seen: Vec<u64> = (1..world.runs.len()).map(|r| one(&world.runs[r].reports[at], handler).cycles).collect();
-    // On LEZ v0.4.0 the record's number is the release candidates' (see `Pins::eq`): every update still costs the same.
-    let want = if cfg!(feature = "lez-040") { seen[0] } else { want };
     assert!(seen.iter().all(|&c| c == want), "{what}: {seen:?}, the record pins {want}");
     assert!(seen.windows(2).all(|w| w[1] <= w[0]), "{what}: {seen:?} grew from one update to the next");
     pins.pin(what, want);
@@ -520,26 +731,19 @@ fn the_per_period_updates_cost_what_the_record_shows_and_do_not_grow() {
     flat(&mut pins, &world, "Finish's cycles (step 3, the final exponentiation)", 4, "Finish", FINISH_CYCLES);
 
     // The gas of the flat steps' transactions follows their only handler's cycles, and their
-    // storage gas — the transaction's serialized size — is constant too. On v0.4.0 the rc3
-    // absolute pins do not apply, but update_0 supplies a baseline for the no-growth assertion.
-    let miller_exec = if cfg!(feature = "lez-040") { world.runs[1].reports[1].charge.gas_exec } else { MILLER_CYCLES };
-    let miller_stor = if cfg!(feature = "lez-040") { world.runs[1].reports[1].charge.gas_stor } else { MILLER_TX_STOR };
-    let adopt1_exec = if cfg!(feature = "lez-040") { world.runs[1].reports[2].charge.gas_exec } else { ADOPT1_CYCLES };
-    let adopt1_stor = if cfg!(feature = "lez-040") { world.runs[1].reports[2].charge.gas_stor } else { ADOPT_TX_STOR };
-    let adopt2_exec = if cfg!(feature = "lez-040") { world.runs[1].reports[3].charge.gas_exec } else { ADOPT2_CYCLES };
-    let adopt2_stor = if cfg!(feature = "lez-040") { world.runs[1].reports[3].charge.gas_stor } else { ADOPT_TX_STOR };
+    // storage gas — the transaction's serialized size — is constant too.
     for i in 0..5 {
         let run = &world.runs[1 + i];
-        assert_eq!(run.reports[1].charge.gas_exec, miller_exec, "update_{i}: step 2's execution gas");
-        assert_eq!(run.reports[1].charge.gas_stor, miller_stor, "update_{i}: step 2's storage gas");
+        assert_eq!(run.reports[1].charge.gas_exec, MILLER_CYCLES, "update_{i}: step 2's execution gas");
+        assert_eq!(run.reports[1].charge.gas_stor, MILLER_TX_STOR, "update_{i}: step 2's storage gas");
         assert_eq!(
             (run.reports[2].charge.gas_exec, run.reports[2].charge.gas_stor),
-            (adopt1_exec, adopt1_stor),
+            (ADOPT1_CYCLES, ADOPT_TX_STOR),
             "update_{i}: adopt 1/2's transaction"
         );
         assert_eq!(
             (run.reports[3].charge.gas_exec, run.reports[3].charge.gas_stor),
-            (adopt2_exec, adopt2_stor),
+            (ADOPT2_CYCLES, ADOPT_TX_STOR),
             "update_{i}: adopt 2/2's transaction"
         );
     }
@@ -696,14 +900,8 @@ fn the_finality_update_costs_what_the_hourly_row_assumes() {
         one(&fin.reports[1], "Miller").cycles,
         FIN_MILLER_CYCLES,
     );
-    // v0.4.0 still charges this one-handler transaction its handler's cycles; only the rc3
-    // absolute cycle and serialized-size pins are relaxed.
-    let miller_exec = if cfg!(feature = "lez-040") { one(&fin.reports[1], "Miller").cycles } else { FIN_MILLER_CYCLES };
-    assert_eq!(fin.reports[1].charge.gas_exec, miller_exec, "step 2's execution gas");
-    #[cfg(not(feature = "lez-040"))]
+    assert_eq!(fin.reports[1].charge.gas_exec, FIN_MILLER_CYCLES, "step 2's execution gas");
     assert_eq!(fin.reports[1].charge.gas_stor, MILLER_TX_STOR, "step 2's storage gas");
-    #[cfg(feature = "lez-040")]
-    pins.eq("finality update: step 2's storage gas", fin.reports[1].charge.gas_stor, MILLER_TX_STOR);
     pins.eq("finality update: Finish's cycles (step 3)", one(&fin.reports[2], "Finish").cycles, FIN_FINISH_CYCLES);
     pins.eq("finality update: Apply's cycles", one(&fin.reports[2], "Apply").cycles, FIN_APPLY_CYCLES);
     pins.eq("finality update: Record's cycles", one(&fin.reports[2], "Record").cycles, RECORD_CYCLES);
@@ -744,34 +942,18 @@ fn the_finality_update_costs_what_the_hourly_row_assumes() {
     );
 
     // The other way a committee handover runs — adoption with no new header (five transactions):
-    // the flat steps cost the adopting updates' numbers again, in another world. On LEZ v0.4.0
-    // (feature `lez-040`) those numbers are rc3's pins, so there they are printed beside, not
-    // compared: this world's flat steps are not checked against the first world's on v0.4.0.
+    // the flat steps cost the adopting updates' numbers again, in another world.
     let nc = &world.runs[3];
     assert_eq!(nc.reports.len(), 5, "adoption runs in five transactions");
     pins.eq("next-committee update: Open's cycles (step 1)", one(&nc.reports[0], "Open").cycles, NC_OPEN_CYCLES);
     pins.eq("next-committee update: step 1's execution gas", nc.reports[0].charge.gas_exec, NC_OPEN_TX_GAS);
     pins.eq("next-committee update: step 1's storage gas", nc.reports[0].charge.gas_stor, NC_OPEN_TX_STOR);
-    #[cfg(not(feature = "lez-040"))]
-    {
-        assert_eq!(one(&nc.reports[0], "JobOpen").cycles, JOB_OPEN_CYCLES, "JobOpen's cycles, flat here too");
-        assert_eq!(one(&nc.reports[1], "Miller").cycles, MILLER_CYCLES, "Miller's cycles, flat here too");
-        assert_eq!(one(&nc.reports[2], "Adopt").cycles, ADOPT1_CYCLES, "adopt 1/2's cycles, flat here too");
-        assert_eq!(one(&nc.reports[3], "Adopt").cycles, ADOPT2_CYCLES, "adopt 2/2's cycles, flat here too");
-        assert_eq!(one(&nc.reports[4], "Finish").cycles, FINISH_CYCLES, "Finish's cycles, flat here too");
-        assert_eq!(one(&nc.reports[4], "Apply").cycles, APPLY_NO_RECORD, "no new header, so the lighter Apply");
-    }
-    #[cfg(feature = "lez-040")]
-    {
-        // Print these second-world checks beside rc3's record without pretending that one run
-        // supplies a v0.4.0 record. The first world's cross-update checks remain in force.
-        pins.eq("next-committee update: JobOpen's cycles", one(&nc.reports[0], "JobOpen").cycles, JOB_OPEN_CYCLES);
-        pins.eq("next-committee update: Miller's cycles", one(&nc.reports[1], "Miller").cycles, MILLER_CYCLES);
-        pins.eq("next-committee update: adopt 1/2's cycles", one(&nc.reports[2], "Adopt").cycles, ADOPT1_CYCLES);
-        pins.eq("next-committee update: adopt 2/2's cycles", one(&nc.reports[3], "Adopt").cycles, ADOPT2_CYCLES);
-        pins.eq("next-committee update: Finish's cycles", one(&nc.reports[4], "Finish").cycles, FINISH_CYCLES);
-        pins.eq("next-committee update: Apply's cycles", one(&nc.reports[4], "Apply").cycles, APPLY_NO_RECORD);
-    }
+    assert_eq!(one(&nc.reports[0], "JobOpen").cycles, JOB_OPEN_CYCLES, "JobOpen's cycles, flat here too");
+    assert_eq!(one(&nc.reports[1], "Miller").cycles, MILLER_CYCLES, "Miller's cycles, flat here too");
+    assert_eq!(one(&nc.reports[2], "Adopt").cycles, ADOPT1_CYCLES, "adopt 1/2's cycles, flat here too");
+    assert_eq!(one(&nc.reports[3], "Adopt").cycles, ADOPT2_CYCLES, "adopt 2/2's cycles, flat here too");
+    assert_eq!(one(&nc.reports[4], "Finish").cycles, FINISH_CYCLES, "Finish's cycles, flat here too");
+    assert_eq!(one(&nc.reports[4], "Apply").cycles, APPLY_NO_RECORD, "no new header, so the lighter Apply");
     let gas: u64 = nc.reports.iter().map(|r| r.charge.gas_exec).sum();
     let stor: u64 = nc.reports.iter().map(|r| r.charge.gas_stor).sum();
     pins.eq("next-committee update: total execution gas", gas, NC_TOTAL_GAS);
@@ -823,11 +1005,13 @@ fn an_update_verified_privately_costs_what_it_is_charged() {
     assert!(run.charge.revert.is_none(), "{:?}", run.charge.revert);
     #[cfg(not(feature = "lez-040"))]
     assert_eq!(run.charge.gas_stor, market::PRIVATE_GAS_STOR, "the private storage gas is fee_core's flat");
-    #[cfg(not(feature = "lez-040"))]
-    let expected_stor = PRIVATE_GAS_STOR;
     #[cfg(feature = "lez-040")]
-    let expected_stor = compat::private_storage_gas(&LeeTransaction::PrivacyPreserving(run.tx.clone()));
-    assert_eq!(run.charge.gas_stor, expected_stor);
+    assert_eq!(
+        run.charge.gas_stor,
+        compat::private_storage_gas(&LeeTransaction::PrivacyPreserving(run.tx.clone())),
+        "the private storage gas is the transaction's charged bytes, the proof at PROOF_BYTES (LEZ #1044)"
+    );
+    assert_eq!(run.charge.gas_stor, FINALITY_PRIVATE_STOR, "the private transaction's storage gas moved");
     assert_eq!(
         run.charge.gas_exec,
         market::PRIVATE_VERIFY_GAS + run.charge.cycles,
@@ -837,9 +1021,9 @@ fn an_update_verified_privately_costs_what_it_is_charged() {
     pins.eq("a finality update, proven: the public part's cycles", run.charge.cycles, FINALITY_PRIVATE_CYCLES);
     pins.eq("a finality update, proven: execution gas", run.charge.gas_exec, FINALITY_PRIVATE_GAS);
     #[cfg(not(feature = "lez-040"))]
-    pins.pin("a private transaction's storage gas (flat)", PRIVATE_GAS_STOR);
+    pins.pin("a private transaction's storage gas (flat)", FINALITY_PRIVATE_STOR);
     #[cfg(feature = "lez-040")]
-    pins.pin("a private transaction's storage gas (charged bytes)", expected_stor);
+    pins.pin("a private transaction's storage gas (charged bytes)", FINALITY_PRIVATE_STOR);
     w.native.process_update(&update, update.signature_slot + 1, &ctx).unwrap();
     w.check_store();
     w.check_record(update.finalized_header.beacon.slot);
@@ -910,15 +1094,7 @@ fn an_attestation_costs_the_same_whatever_the_chain_holds() {
     let few_all = acc::attest_all(&mut s, &requests);
     for (c, (cycles, stor)) in few_all.iter().zip(STATEMENTS) {
         pins.eq(&format!("{}: cycles", c.action), c.cycles("Attest"), cycles);
-        #[cfg(not(feature = "lez-040"))]
         assert_eq!((c.gas_exec, c.gas_stor), (cycles, stor), "{}: execution and storage gas", c.action);
-        #[cfg(feature = "lez-040")]
-        {
-            // Keep v0.4.0's execution-gas identity and the few/many comparison; only its
-            // rc3 storage-size figure is not a pin.
-            assert_eq!(c.gas_exec, c.cycles("Attest"), "{}: execution gas is its Attest cycles", c.action);
-            pins.eq(&format!("{}: storage gas", c.action), c.gas_stor, stor);
-        }
     }
 
     // #9 and #7: a thousand more records — placed as the program writes them
@@ -1112,13 +1288,7 @@ fn the_leaf_statement_costs_the_same_whatever_the_chain_holds() {
     acc::assert_flat(&few, &many, more);
     for (c, (cycles, stor)) in few.iter().zip(LEAVES) {
         pins.eq(&format!("{}: cycles", c.action), c.cycles("Attest"), cycles);
-        #[cfg(not(feature = "lez-040"))]
         assert_eq!((c.gas_exec, c.gas_stor), (cycles, stor), "{}: execution and storage gas", c.action);
-        #[cfg(feature = "lez-040")]
-        {
-            assert_eq!(c.gas_exec, c.cycles("Attest"), "{}: execution gas is its Attest cycles", c.action);
-            pins.eq(&format!("{}: storage gas", c.action), c.gas_stor, stor);
-        }
     }
     pins.note("added for the second run", "a thousand records of the synthetic instance");
     pins.print(

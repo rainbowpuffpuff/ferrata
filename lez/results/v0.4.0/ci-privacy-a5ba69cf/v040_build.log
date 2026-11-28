@@ -1,0 +1,63 @@
+[0 s] LEZ v0.4.0 (lez/scripts/lez-select.sh)
+lez-select: v0.4.0-rc1 -> v0.4.0 (a255b42c0fc80d1cb219454a3a1f5ec3b5d92115)
+[2 s] guard: check scripts/ci/lez-harness-shards.json against lez/harness and lez/updater
+check-lez-shards.py: ok — 6 shards cover lez/harness (lib, 12 bins, doc, 48 active + 10 feature-gated tests) and lez/updater (lib, 1 bin, doc, 16 tests)
+[10 s] shard updater-privacy: cargo test -p harness --locked --no-run --test privacy_suite
+warning: lee@0.1.0: Generated module at <copy of the tree>/lez/target/debug/build/lee-4ee8bc9de1d1d4b6/out/lee/privacy_preserving_circuit/mod.rs
+warning: programs@0.1.0: Generated module at <copy of the tree>/lez/target/debug/build/programs-731753a5a0b8bdd8/out/lez/programs/mod.rs
+   Compiling methods v0.1.0 (<copy of the tree>/lez/methods)
+   Compiling harness v0.1.0 (<copy of the tree>/lez/harness)
+warning: use of deprecated function `risc0_zkvm::is_dev_mode`: dev-mode can be enabled programatically, so this function is no longer authoritative. Use `ProverOpts::is_dev_mode` or `VerifierContext::is_dev_mode`
+  --> harness/src/bin/prove_vault_claim.rs:86:27
+   |
+86 |     let dev = risc0_zkvm::is_dev_mode();
+   |                           ^^^^^^^^^^^
+   |
+   = note: `#[warn(deprecated)]` on by default
+
+warning: use of deprecated function `risc0_zkvm::is_dev_mode`: dev-mode can be enabled programatically, so this function is no longer authoritative. Use `ProverOpts::is_dev_mode` or `VerifierContext::is_dev_mode`
+   --> harness/src/bin/prove_vault_claim.rs:244:24
+    |
+244 |         if risc0_zkvm::is_dev_mode() { "RISC0_DEV_MODE on: a fake receipt passes too" } else { "receipt verified" };
+    |                        ^^^^^^^^^^^
+
+warning: `harness` (bin "prove_vault_claim") generated 2 warnings
+    Finished `test` profile [optimized] target(s) in 12.64s
+  Executable tests/privacy_suite.rs (target/debug/deps/privacy_suite-092a6dd48cd1624c)
+[22 s] shard updater-privacy: cargo test -p ferrata-updater --features harness --locked --no-run --lib --bins --test bounds --test config --test copies --test daemon_clock --test diversity_limits --test every_party --test execution --test health --test jobs --test join_wait --test recorded --test redating --test refusals --test replacement --test serve --test turns
+warning: lee@0.1.0: Generated module at <copy of the tree>/lez/target/debug/build/lee-4ee8bc9de1d1d4b6/out/lee/privacy_preserving_circuit/mod.rs
+warning: programs@0.1.0: Generated module at <copy of the tree>/lez/target/debug/build/programs-731753a5a0b8bdd8/out/lez/programs/mod.rs
+   Compiling methods v0.1.0 (<copy of the tree>/lez/methods)
+   Compiling harness v0.1.0 (<copy of the tree>/lez/harness)
+   Compiling ferrata-updater v0.1.0 (<copy of the tree>/lez/updater)
+warning: field `rounds` is never read
+   --> updater/tests/recorded.rs:416:5
+    |
+415 | struct GateRun {
+    |        ------- field in this struct
+416 |     rounds: usize,
+    |     ^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `ferrata-updater` (test "recorded") generated 1 warning
+    Finished `test` profile [optimized] target(s) in 13.76s
+  Executable unittests src/lib.rs (target/debug/deps/ferrata_updater-f4decccd2249724c)
+  Executable unittests src/main.rs (target/debug/deps/ferrata_updater-090aed5b7f0485f3)
+  Executable tests/bounds.rs (target/debug/deps/bounds-c6d8975e374d1618)
+  Executable tests/config.rs (target/debug/deps/config-383473b5f5ede326)
+  Executable tests/copies.rs (target/debug/deps/copies-e145a15932670ead)
+  Executable tests/daemon_clock.rs (target/debug/deps/daemon_clock-813591030b461e47)
+  Executable tests/diversity_limits.rs (target/debug/deps/diversity_limits-c6914c9a479d5f3f)
+  Executable tests/every_party.rs (target/debug/deps/every_party-892404019bd3263e)
+  Executable tests/execution.rs (target/debug/deps/execution-f52ec7c9936429cd)
+  Executable tests/health.rs (target/debug/deps/health-26b317759b9215e6)
+  Executable tests/jobs.rs (target/debug/deps/jobs-f3ad55778de3de53)
+  Executable tests/join_wait.rs (target/debug/deps/join_wait-34ebecc68f522efa)
+  Executable tests/recorded.rs (target/debug/deps/recorded-7e80a9378bd0e0bb)
+  Executable tests/redating.rs (target/debug/deps/redating-bae6685e12a565da)
+  Executable tests/refusals.rs (target/debug/deps/refusals-1a99d526f610719c)
+  Executable tests/replacement.rs (target/debug/deps/replacement-aeb60f270b49c325)
+  Executable tests/serve.rs (target/debug/deps/serve-2c84b33f90bc561d)
+  Executable tests/turns.rs (target/debug/deps/turns-899bf81ba255809e)
+[36 s] built shard updater-privacy

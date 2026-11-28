@@ -1,0 +1,69 @@
+{
+ "run": 2,
+ "exit_code": 0,
+ "wall_s": 1611.13,
+ "gnu_time": {
+  "user_s": "12021.53",
+  "sys_s": "18.22",
+  "cpu_percent": "747%",
+  "wall": "26:51.09",
+  "max_rss_kib": "9651212",
+  "exit_status": "0"
+ },
+ "proof_lines": [
+  "private claim: REAL PROOF: execute_and_prove 890.4 s (prove + settle 891.2 s); receipt (succinct InnerReceipt, borsh) 223047 bytes; transaction 238448 bytes",
+  "private burn: REAL PROOF: execute_and_prove 707.9 s (prove + settle 708.3 s); receipt (succinct InnerReceipt, borsh) 223047 bytes; transaction 237889 bytes"
+ ],
+ "sampled": {
+  "max": {
+   "cgroup_current_bytes": 9928343552,
+   "meminfo_used_kib": 9695848,
+   "rss_sum_kib": 9751220,
+   "r0vm_rss_kib": 9651212
+  },
+  "samples": 3211,
+  "period_s": 0.5,
+  "cpu_s_by_process_name": {
+   "prove_bridge": 1.5,
+   "r0vm": 12023.5
+  }
+ },
+ "cgroup_after": {
+  "cgroup.controllers": null,
+  "cpu.max": null,
+  "cpu.weight": null,
+  "cpuset.cpus.effective": null,
+  "memory.max": null,
+  "memory.high": null,
+  "memory.current": null,
+  "memory.peak": null,
+  "memory.swap.max": null,
+  "memory.events": null,
+  "memory/memory.limit_in_bytes": "17179869184",
+  "memory/memory.max_usage_in_bytes": null,
+  "memory/memory.usage_in_bytes": "70332416",
+  "cpu/cpu.cfs_quota_us": "800000",
+  "cpu/cpu.cfs_period_us": "100000",
+  "cpuset/cpuset.cpus": "0-7"
+ },
+ "txs": {
+  "tx-claim.borsh": {
+   "bytes": 238448,
+   "sha256": "f13cab0d5c23ee05181bd6be9b5741a40fe50c4ba3bf17a8109d81ad4fe3c749"
+  },
+  "tx-burn.borsh": {
+   "bytes": 237889,
+   "sha256": "19dd7378ca8cca592c380ccc589913d23e96c1ba8a2e7e4c1bba3e4462f3a461"
+  }
+ },
+ "settle_exit": 0,
+ "settle_wall_s": 11.77,
+ "settle_lines": [
+  "private claim: SETTLED FROM tx-claim.borsh (receipt verified): receipt 223047 bytes, transaction 238448 bytes, settled in 0.6 s",
+  "private claim: settled: execution gas 561,197 (PRIVATE_VERIFY_GAS 409,764 + public part 151,433 cycles), storage gas 238,448, base fee 6,397,160; receipt at bytes 15,401..238,448 of 238,448",
+  "private burn: SETTLED FROM tx-burn.borsh (receipt verified): receipt 223047 bytes, transaction 237889 bytes, settled in 0.4 s",
+  "private burn: settled: execution gas 518,778 (PRIVATE_VERIFY_GAS 409,764 + public part 109,014 cycles), storage gas 237,889, base fee 6,053,336; receipt at bytes 14,842..237,889 of 237,889"
+ ],
+ "tamper": [],
+ "finished_at_utc": "2026-11-28T12:31:55Z"
+}

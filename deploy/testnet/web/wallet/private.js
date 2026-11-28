@@ -7,6 +7,15 @@ const el = (tag, attrs = {}, ...kids) => {
   return e;
 };
 
+/** What a private transfer costs, as measured on the network's LEZ: on v0.4.0 storage gas is the transaction's own size
+ *  (LEZ #1044: no padding; repo e2e/runs/zone-v040-standalone-1, a private transfer charged 235,661 bytes); on rc3 a
+ *  padded 224,063. The execution gas is the same flat 409,764 on both. */
+export function privateCostText(version) {
+  return version === 'v0.4.0'
+    ? ') ran your transfer correctly, about 250 KB on the wire, costing a flat 409,764 execution gas plus its own size as storage gas (235,661 for a private transfer measured on LEZ v0.4.0); at most four fit in a block.'
+    : ') ran your transfer correctly, about 250 KB on the wire, costing a flat 409,764 execution gas plus 224,063 storage gas; at most four fit in a block.';
+}
+
 export function mountPrivate(root, c) {
   root.textContent = '';
   const circuit = el('code', { 'data-testid': 'private-circuit', text: 'reading…' });
@@ -14,7 +23,7 @@ export function mountPrivate(root, c) {
     el('p', { class: 'lead', text: 'A private LEZ account keeps its balance and its owner off the public state: the chain sees only a commitment, a nullifier when it is spent, and an encrypted note only your keys open.' }),
     el('h3', { text: 'What a private transfer is' }),
     el('p', {}, 'A privacy-preserving transaction: a RISC Zero proof that LEZ\'s privacy circuit (this network\'s image ', circuit,
-      ') ran your transfer correctly, about 250 KB on the wire, costing a flat 409,764 execution gas plus 224,063 storage gas; at most four fit in a block.'),
+      privateCostText(c.net && c.net.version)),
     el('h3', { text: 'Why this page does not prove it (yet)' }),
     el('ul', {},
       el('li', { text: 'Proving takes a RISC Zero prover: measured 49.5 s on an L4 GPU, and 887 s for a private update on 32 CPU threads with LEZ\'s rc3 wallet (claim 264 s, burn 302 s). RISC Zero\'s prover has no browser (wasm32) build, and a phone or laptop tab would need hours and gigabytes of memory.' }),

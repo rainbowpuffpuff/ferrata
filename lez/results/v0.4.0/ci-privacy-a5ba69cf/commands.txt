@@ -1,0 +1,12 @@
+# On the build box (16 CPUs), from the worktree at commit a5ba69cf, by .scratch/box-privacy040.sh (the privacy piece's, not tracked):
+# setup, as ci.yml's steps before the build:
+python3 -I scripts/ci/check-lez-shards.py && scripts/ci/install-risc0.sh && scripts/fetch-upstream.sh
+(cd vault && [ -d lib/risc0-ethereum ] || forge install --no-git foundry-rs/forge-std@v1.10.0 OpenZeppelin/openzeppelin-contracts@v5.4.0 risc0/risc0-ethereum@v3.1.0)
+# job lez-040 (updater-privacy), on a copy of the tree (lez-harness.sh selects v0.4.0 in it):
+CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0 FERRATA_LEZ_TAG=v0.4.0 RISC0_HOME_LEZ=<spike>/risc0-home-lez scripts/ci/lez-harness.sh --shard updater-privacy build
+CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0 FERRATA_LEZ_TAG=v0.4.0 RISC0_HOME_LEZ=<spike>/risc0-home-lez scripts/ci/lez-harness.sh --shard updater-privacy
+# job lez-harness (updater-privacy), the release candidates (committed v0.4.0-rc1), its privacy commands only:
+(cd lez && cargo test -p harness --locked --no-run --test privacy_suite)
+RISC0_HOME=<spike>/risc0-home-lez bash scripts/privacy/run.sh OUT && python3 -I scripts/privacy/check-results.py OUT && python3 -I scripts/privacy/controls.py target/privacy OUT-controls
+# LEZ's wallet shape, after the v0.4.0 shard, in the same selected copy:
+RISC0_HOME=<spike>/risc0-home-lez FERRATA_PRIVACY_SHAPE=wallet bash scripts/privacy/run.sh OUT && python3 -I scripts/privacy/check-results.py OUT --no-published

@@ -466,7 +466,7 @@ With `t(n)`: `n` = 3, 4, 5, 6, 7, 10 give `t` = 2, 3, 4, 4, 5, 7, so `t − 1` =
 
 - **Floors.** Outside testnets `nMin >= 3` and `tMin >= 2`. Committees below three keys are for testnets only. Recommended committee for rule (A): `n >= 6` (D13).
 - **Silent keys.** Under rule (A), in simulation, finalisation stopped exactly when silent keys exceeded `n − 1 − t` (experiment (g)); v0.4 has no liveness fault. The exclusion of `D` costs one tolerated silent key; it stays because it is the only defence against a partitioned producer.
-- **Retired keys** stay counted until a finalised checkpoint carries the rotation, while their stake is released after `exit_delay` (about 40 min on testnet values), well before `W`. V1 covers them by its wording.
+- **Retired keys** stay counted until a finalised checkpoint carries the rotation, while their stake is released after `exit_delay` (about 40 min on testnet values), well before `W`; on LEZ v0.4.0, which has no `exit_delay` ([#1026](https://github.com/logos-blockchain/logos-execution-zone/pull/1026)), once the key's removal is final on Logos Blockchain (`2 × finality_depth − 1` of its blocks; [`trust.md`](../trust.md) §3.2). V1 covers them by its wording.
 
 ## 12. Burn notes and the release proof (F.5–F.7, R.2, Security #2)
 
@@ -723,7 +723,7 @@ Documented, not fixed in this version (beyond the unbuilt items of §19):
 - Cancellation is not sticky; under rule (A), outside F1–F4, the watchers are trusted for safety.
 - Until replaced, a compromised freeze authority can renew freezes, revoke honest checkpoints within the window and retire the vault: denial of service, not theft.
 - A payee that can never receive keeps its `owed` balance forever.
-- Retired keys stay counted until a finalised checkpoint carries the rotation; `exit_delay` (about 40 min on testnet values) is shorter than `W`. Configuration branches can stall the vault until a revocation or a new vault.
+- Retired keys stay counted until a finalised checkpoint carries the rotation; `exit_delay` (about 40 min on testnet values) is shorter than `W` (LEZ v0.4.0 has no `exit_delay`: the stake leaves once the key's removal is final on Logos Blockchain). Configuration branches can stall the vault until a revocation or a new vault.
 - One silent key stalls rule (A) for `n <= 5`.
 - Until B1, a second configuration of the same vault can freeze a public-kind deposit whose `s` it knows, and a destination's holder account can be filled (§3, "Known issues, 18 November 2026"); the program's second build, not deployed, has neither.
 - A change of turn length or slot length forces retirement; escrow backing tokens never burned stays in the vault.

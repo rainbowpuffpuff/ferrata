@@ -84,7 +84,7 @@ use lee::{AccountId, PrivateKey};
 use crate::{
     keys::{account_of, lez_test_payers},
     live::{Live, Options},
-    plan::{load_fixtures, mainnet_config, root, Fixtures, Instance, TRUSTED_BLOCK_ROOT},
+    plan::{load_fixtures, mainnet_config, Fixtures, Instance},
     programs::GuestBinary,
     scenario::{deployment_accounts, deployment_keys},
 };
@@ -129,7 +129,7 @@ fn fixtures(args: &Args) -> Result<Fixtures> {
         .get("fixtures")
         .map(PathBuf::from)
         .unwrap_or_else(|| repository_root().join("crates/ferrata-spectests/fixtures/mainnet-p1899"));
-    load_fixtures(&dir)
+    load_fixtures(&dir, args.get("fixtures").is_none())
 }
 
 /// Everything a phase needs.
@@ -262,7 +262,7 @@ async fn info(run: &Run) -> Result<()> {
 
 /// The instances the scenarios create, by name.
 fn instances(run: &Run) -> Vec<Instance> {
-    let checkpoint = root(TRUSTED_BLOCK_ROOT);
+    let checkpoint = run.fixtures.trusted_root;
     let mut other = mainnet_config(2);
     other.genesis_validators_root = [0x42; 32];
     let mut late = mainnet_config(2);
@@ -440,7 +440,12 @@ async fn export(run: &mut Run) -> Result<()> {
 
 async fn run(args: Args) -> Result<()> {
     match args.command.as_str() {
-        "verify" => return verify::verify(&args.path("dir")?, &args.all("binary")),
+        "verify" => {
+            // --fixtures DIR: the run's own fixture set (as the run was given it), for instance A's check.
+            let roots = args.get("fixtures").map(|d| load_fixtures(Path::new(d), false)).transpose()?;
+            let roots = roots.map(|f| (f.trusted_root, f.expected_finalized));
+            return verify::verify(&args.path("dir")?, &args.all("binary"), roots);
+        }
         "inbound-check" => {
             let program = GuestBinary::load("program", &args.path("program-bin")?)?;
             let bridge = GuestBinary::load("bridge", &args.path("bridge-bin")?)?;

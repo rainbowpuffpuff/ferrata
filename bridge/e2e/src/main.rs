@@ -18,6 +18,11 @@
 //!     tree, recomputes the checkpoint journals, and writes release-<name>.{input,json}
 //! ferrata-e2e exec  --program <bin> --input <file> --meta <file.json>
 //!     executor only: the guest's journal must equal the native one; prints cycles and segments
+//! ferrata-e2e compose --segment-program <bin> --segment-input <file> --segment-meta <file.json>
+//!                     --program <bin> --input <file> --meta <file.json> [--claim-image-id <0x…>]
+//!     executor only, composition: the segment guest runs on its input (journal = native), then the checkpoint guest
+//!     with that journal as an assumption under the segment program's image id (or --claim-image-id): its `env::verify`
+//!     finds it only if the id is the one compiled into it; prints whether the checkpoint was accepted (journal = native)
 //! ferrata-e2e prove --program <bin> --input <file> --meta <file.json> --out-dir <dir>
 //!     succinct receipt on this machine's CPU (meant for the release guest)
 //! ferrata-e2e verify --receipt <bin> --image-id <0x…> --meta <file.json>
@@ -581,6 +586,42 @@ fn cmd_exec(opts: &BTreeMap<String, String>) -> Result<()> {
     Ok(())
 }
 
+/// `compose`: the segment's journal handed to the checkpoint guest as an (unresolved) assumption whose claim names
+/// `--claim-image-id` (default: the segment program's own id), as a prover would hand it a segment receipt.
+fn cmd_compose(opts: &BTreeMap<String, String>) -> Result<()> {
+    let segment = job(&BTreeMap::from([
+        ("program".to_string(), required(opts, "segment-program")?.to_string()),
+        ("input".to_string(), required(opts, "segment-input")?.to_string()),
+        ("meta".to_string(), required(opts, "segment-meta")?.to_string()),
+    ]))?;
+    let seg = default_executor().execute(segment.env()?, &segment.program)?;
+    ensure!(seg.journal.bytes == segment.journal, "the segment guest's journal differs from the native one");
+    let claim_id = match opts.get("claim-image-id") {
+        Some(_) => image_id(&BTreeMap::from([("image-id".to_string(), opts["claim-image-id"].clone())]))?,
+        None => segment.image_id,
+    };
+    let job = job(opts)?;
+    let mut builder = ExecutorEnv::builder();
+    builder.add_assumption(risc0_zkvm::ReceiptClaim::ok(claim_id, seg.journal.bytes.clone()));
+    builder.write_slice(&u32::try_from(job.input.len())?.to_le_bytes());
+    builder.write_slice(job.input.as_slice());
+    let outcome = default_executor().execute(builder.build()?, &job.program);
+    let (accepted, detail) = match &outcome {
+        Ok(info) if info.journal.bytes == job.journal => {
+            (true, "the checkpoint's journal equals the native one".to_string())
+        }
+        Ok(_) => bail!("the checkpoint guest ran but its journal differs from the native one"),
+        Err(e) => (false, format!("{e:#}").chars().take(300).collect()),
+    };
+    println!(
+        "{}",
+        json!({"segment_image_id": hx(segment.image_id.as_bytes()), "segment_user_cycles": seg.cycles(),
+               "segment_journal_equals_native": true, "assumption_claim_image_id": hx(claim_id.as_bytes()),
+               "checkpoint_image_id": hx(job.image_id.as_bytes()), "checkpoint_accepted": accepted, "detail": detail})
+    );
+    Ok(())
+}
+
 fn cmd_prove(opts: &BTreeMap<String, String>) -> Result<()> {
     refuse_dev_mode()?;
     let job = job(opts)?;
@@ -1055,6 +1096,7 @@ fn main() -> Result<()> {
         Some("notes") => cmd_notes(&options(rest)?),
         Some("release") => cmd_release(&options(rest)?),
         Some("exec") => cmd_exec(&options(rest)?),
+        Some("compose") => cmd_compose(&options(rest)?),
         Some("prove") => cmd_prove(&options(rest)?),
         Some("verify") => cmd_verify(&options(rest)?),
         Some("p254") => cmd_p254(&options(rest)?),

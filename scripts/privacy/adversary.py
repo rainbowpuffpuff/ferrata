@@ -209,10 +209,34 @@ def seal_claim_digest(part):
     return None if any(h >= 1 << 16 for h in hs) else b"".join(bytes([h & 0xFF, h >> 8]) for h in hs)
 
 
+_LAYOUT = None
+
+
+def message_journal(tx):
+    """The journal LEZ v0.4.0 verifies a privacy-preserving transaction's receipt against, from its public bytes alone:
+    `to_borsh_frame(&(public_context, execution))` (upstream `Proof::is_valid_for`), the frame (a u32 length, then
+    the bytes) of the message's first two fields, which end where its `nonces` begin; the v0.4.0 decoder
+    (lez040_layout.py, beside this file) finds that boundary. None if the transaction does not decode as v0.4.0's.
+    v0.4.0 accepts only claims pruned to their digest, so the journal is not in the receipt."""
+    global _LAYOUT
+    if _LAYOUT is None:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("lez040_layout", Path(__file__).with_name("lez040_layout.py"))
+        _LAYOUT = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(_LAYOUT)
+    try:
+        ranges = _LAYOUT.decode(tx)
+    except ValueError:
+        return None
+    end = next((o for o, _, path in ranges if path == "message.nonces.length"), None)
+    return None if end is None else (end - 1).to_bytes(4, "little") + tx[1:end]
+
+
 def receipt_checks(x, circuit_id):
     """From a private LEZ record's public bytes: is the receipt's claim ReceiptClaim::ok(circuit id, journal), with
     the journal the frame LEZ builds from the transaction's message (a prefix of the message's bytes); does the
-    seal's output carry that claim's digest."""
+    seal's output carry that claim's digest. A claim pruned to its digest (LEZ v0.4.0's one encoding) carries no
+    journal: it is rebuilt from the message's public bytes (message_journal) and must give that digest."""
     f = dict(x.fields)
     if "proof.claim" not in f:
         return {}
@@ -223,6 +247,9 @@ def receipt_checks(x, circuit_id):
         return {"claim_parsed": False, "error": str(e)}
     tx = dict(x.blobs)["tx"]
     out["claim_parsed"] = True
+    if journal is None:
+        out["claim_pruned"] = True
+        journal = message_journal(tx)
     out["journal_is_message_prefix"] = (journal is not None and int.from_bytes(journal[:4], "little") == len(journal) - 4
                                         and tx[1:len(journal) - 3] == journal[4:])
     out["claim_is_ok_of_journal"] = journal is not None and digest == claim_ok_digest(circuit_id, journal)
@@ -417,6 +444,96 @@ def classify(name):
     return None, None
 
 
+def _whole_prices(a, b, fee):
+    """Whether whole numbers p, q >= 0 with p * a + q * b == fee exist (a, b, fee >= 0): the extended Euclidean algorithm
+    gives one integer solution, and the solutions p + k * b / g, q - k * a / g are searched for a non-negative one."""
+    if a == 0 or b == 0:
+        unit = a or b
+        return fee == 0 if unit == 0 else fee % unit == 0
+    x0, y0, x1, y1, r0, r1 = 1, 0, 0, 1, a, b
+    while r1:
+        q = r0 // r1
+        r0, r1, x0, x1, y0, y1 = r1, r0 - q * r1, x1, x0 - q * x1, y1, y0 - q * y1
+    g = r0  # x0 * a + y0 * b == g
+    if fee % g:
+        return False
+    p, q = x0 * (fee // g), y0 * (fee // g)
+    step_p, step_q = b // g, a // g
+    return -(p // step_p) <= q // step_q  # some k with p + k * step_p >= 0 and q - k * step_q >= 0
+
+
+def fee_follows_gas(groups):
+    """True if, in every LEZ group that names a base fee, one pair of base fees, whole numbers as LEZ's are, prices
+    every record's gas: fee_base = p_exec * gas_exec + p_stor * gas_stor for all of them (LEZ charges the gas at the
+    block's opening base fees, which the suite's chain holds constant). The base fee is then a function of the gas,
+    whose own variation main checks to follow the position, not of the user; a base fee off that line, two for one
+    gas, or a line only fractional prices draw fails this."""
+    from fractions import Fraction
+    for recs in groups:
+        if not recs or recs[0].chain != "lez":
+            continue
+        pts = set()
+        for x in recs:
+            f = dict(x.fields)
+            if "receipt.fee_base" in f:
+                pts.add(tuple(int.from_bytes(f.get(n, b""), "little")
+                              for n in ("receipt.gas_exec", "receipt.gas_stor", "receipt.fee_base")))
+        pts = sorted(pts)
+        basis = next(((p, q) for i, p in enumerate(pts) for q in pts[i + 1:] if p[0] * q[1] != p[1] * q[0]), None)
+        if basis is None:  # one gas, or gases that are multiples of one primitive gas: one fee per multiple of it, which
+            # some pair of whole base fees must charge
+            nonzero = next(((a, b) for a, b, _ in pts if a or b), None)
+            if nonzero is None:
+                if any(fee for _, _, fee in pts):
+                    return False
+                continue
+            g = math.gcd(*nonzero)
+            unit_a, unit_b = nonzero[0] // g, nonzero[1] // g
+            per_unit = set()
+            for a, b, fee in pts:
+                m = a // unit_a if unit_a else b // unit_b
+                if m == 0:
+                    if fee:
+                        return False
+                    continue
+                if fee % m:
+                    return False
+                per_unit.add(fee // m)
+            if len(per_unit) > 1 or not all(_whole_prices(unit_a, unit_b, f) for f in per_unit):
+                return False
+            continue
+        (a1, b1, f1), (a2, b2, f2) = basis
+        det = a1 * b2 - a2 * b1
+        p_exec, p_stor = Fraction(f1 * b2 - f2 * b1, det), Fraction(a1 * f2 - a2 * f1, det)
+        if (p_exec < 0 or p_stor < 0 or p_exec.denominator != 1 or p_stor.denominator != 1
+                or any(p_exec * a + p_stor * b != fee for a, b, fee in pts)):
+            return False
+    return True
+
+
+def refund_follows_fee(groups):
+    """LEZ v0.4.0's block publishes each transaction's whole receipt (LEZ #1107), the refund of the fee reserve
+    included. True if some LEZ group names refunds and, in every such group, refund + fee_base + tip is one value
+    across its records (the fixed reserve, or the payer's declared maximum): the refund is then the reserve less the
+    fee charged, and moves with the base fee (time)."""
+    named = [recs for recs in groups if recs and recs[0].chain == "lez"
+             and all(any(n == "receipt.refund" for n, _ in x.fields) for x in recs)]
+    return bool(named) and all(
+        len({sum(int.from_bytes(v, "little") for n, v in x.fields if n in ("receipt.refund", "receipt.fee_base", "receipt.tip"))
+             for x in recs}) == 1 for recs in named)
+
+
+def explain_fees(groups):
+    """The base fee is time only if one pair of base fees prices every record's gas (fee_follows_gas); otherwise it is
+    left unclassified, for the gate to compare. LEZ v0.4.0's refund is time only if the base fee is and refund_follows_fee holds."""
+    groups = list(groups)
+    if not fee_follows_gas(groups):
+        EXPLAINED["receipt.fee_base"] = (None, None)
+    elif refund_follows_fee(groups):
+        EXPLAINED["receipt.refund"] = (TIME, "LEZ v0.4.0: the reserve refunded, the reserve less the base fee and tip "
+                                             "charged (their sum one value in every record of the step): moves with the base fee")
+
+
 # ------------------------------------------------------------------------------------------------
 # The differential gate
 # ------------------------------------------------------------------------------------------------
@@ -443,9 +560,19 @@ def gate(recs, ctx):
             # unrelated bytes (block 5 is `05 00…`, which the 10^8 fee reserve also contains).
             if cls is not None and (norm(n), v) not in common and not n.startswith(("block.", "commitment_root.")):
                 allowed.add(v)
-        for n, v in x.fields:  # a declared actor is account ‖ program: cut it whole
+        for n, v in x.fields:  # a declared actor is account ‖ program (‖ authority on v0.4.0): cut it whole
             if norm(n) == "public_context.actors[]" and v[:32] in allowed:
                 allowed.add(v)
+        # What a cut actor entry says beyond its account must not vary: its program and, on LEZ v0.4.0
+        # (`BTreeMap<Actor, Authority>`), its authority. Kept, with the account's role (the classified field it is) in
+        # its place, and compared below as a sorted list: the entries sort by account, so where a fresh one sits is a
+        # function of its own id, not of its user.
+        role = {}
+        for n, v in sorted(x.fields):
+            if classify(n)[0] is not None and norm(n) != "public_context.actors[]":
+                role.setdefault(v, norm(n))
+        cut_actors = sorted(role.get(v[:32], "?").encode() + b"|" + v[32:]
+                            for n, v in x.fields if norm(n) == "public_context.actors[]" and v[:32] in allowed)
         parts = []
         if x.chain == "lez":
             parts.append(("tx", cut(dict(x.blobs)["tx"], allowed)))
@@ -463,6 +590,7 @@ def gate(recs, ctx):
                 else:
                     entries.append(cut(acc, allowed) + b"|" + cut(before, allowed) + b"|" + cut(after, allowed))
             parts.append(("diff", b"\n".join(sorted(entries))))
+            parts.append(("public_context.actors[] cut (role, program, authority)", b"\n".join(cut_actors)))
         else:
             for n, v in x.fields:
                 if classify(n)[0] is None:
@@ -641,7 +769,8 @@ B6_MAP = [  # (operation kinds, normalized field pattern, the section B6 item it
     ("claim burn", r"native\.Credit$", "a one-time fee alias with a fixed reserve"),
     ("claim burn", r"time_ms$|^validity$|^block\.", "time"),
     ("claim", r"Issue\.leaf_count$|StateReply\.state$|message\.Read$", "the root read"),
-    ("claim burn", r"\.(out|in)\.(from|to)$", "a one-time fee alias with a fixed reserve", "varies"),
+    ("claim burn", r"\.(out|in)\.(from|to)$|^recovery_bindings\[\]\.address$", "a one-time fee alias with a fixed reserve",
+     "varies"),
     ("burn", r"Burn\.(r|memo|mac|c_out)$|derived\.burn_record_account", "the burn note"),
     ("import-root", r"ImportRoot\.", "the vault's root at a block"),
     ("deposit", r"^tx\.from$|Deposit\.depositor$|^balance", "depositor"),
@@ -672,6 +801,8 @@ def b6_item(kind, name, varies=True):
 
 
 DESCRIBE = [  # what a field is, for the rows the classes do not describe
+    (r"^public_context\.actors\[\]\.authority", "each declared actor's authority, the last byte of its entry (LEZ v0.4.0: "
+     "0 none, 1 signer)"),
     (r"^public_context\.actors\[\] \(members", "the declared public accounts every record shares (root, token, configuration, fee recipient, relayer, fee inbox; per step)"),
     (r"^public_context\.actors\[\] \(other", "the per-record declared account"),
     (r"\.(out|in)\.(from|to)( \(members in every record\))?$", "a public end of a boundary message (where constant: the root, the token's account, the fee inbox)"),
@@ -1051,8 +1182,13 @@ def main():
     if private_txs and all(c.get("journal_is_message_prefix") and c.get("claim_is_ok_of_journal") and
                            x.meta.get("claim_is_ok_of_journal") is not False
                            for x, c in ((x, public_checks[x.id]) for x in private_txs)):
-        EXPLAINED["proof.claim"] = (DERIVED, "the receipt's claim: ReceiptClaim::ok(circuit id, journal), the journal "
-                                             "the frame of the transaction's message (checked from the public bytes)")
+        if any(public_checks[x.id].get("claim_pruned") for x in private_txs):
+            EXPLAINED["proof.claim"] = (DERIVED, "the receipt's claim pruned to its digest (LEZ v0.4.0's one encoding): "
+                                                 "that of ReceiptClaim::ok(circuit id, journal), the journal the frame of "
+                                                 "the transaction's message's first fields (found from the public bytes)")
+        else:
+            EXPLAINED["proof.claim"] = (DERIVED, "the receipt's claim: ReceiptClaim::ok(circuit id, journal), the journal "
+                                                 "the frame of the transaction's message (checked from the public bytes)")
     succinct = [x for x in private_txs if "proof.seal.claim_digest" in dict(x.fields)]
     if succinct and all(public_checks[x.id].get("seal_outputs_carry_claim_digest") for x in succinct):
         EXPLAINED["proof.seal.claim_digest"] = (DERIVED, "seal outputs: the claim's digest in 16-bit halves (Montgomery "
@@ -1167,6 +1303,7 @@ def main():
             EXPLAINED[n] = (TIME, "LEZ execution gas: follows the position (the shared state the public part updates)")
     if list(checks.values())[2]:
         EXPLAINED["receipt.gasUsed"] = (TIME, "gas used: the first release's relay fee creates the relayer's account")
+    explain_fees(G.values())
     for k, recs in G.items():
         sz = [len(dict(x.blobs)["tx"]) if x.chain == "lez" else len(dict(x.blobs)["calldata"]) for x in recs]
         results["sizes"][k] = [min(sz), max(sz)]
@@ -1274,6 +1411,8 @@ def main():
         lez_receipts[k] = {n: sorted(v) for n, v in vals.items()}
     results["lez_receipts"] = lez_receipts
 
+    if lez_json.get("shape") == "wallet":
+        results["shape"] = "wallet"  # LEZ's wallet shape: no byte-for-byte repeat (check-results.py --no-published)
     (out_dir / "results.json").write_text(json.dumps(results, indent=1, default=lambda v: v.hex() if isinstance(v, bytes) else str(v)))
     write_markdown(out_dir, results, lez_json, scenario, n_users, half)
     print(json.dumps({"gate": {k: v["pass"] for k, v in results["gate"].items()},
@@ -1331,8 +1470,13 @@ def write_markdown(out_dir, results, lez_json, scenario, n, half):
          f"Bridge program image `{lez_json['bridge_image_id']}`; vault "
          f"`{scenario['vault']}` on chain {scenario['chain_id']}; configuration `{scenario['config_id']}`; "
          f"{n} users per direction; proofs: **{pr.get('mode', 'dev')}** (LEZ's privacy-preserving circuit "
-         f"`{pr.get('circuit_image_id')}`). Written by `scripts/privacy/adversary.py`.", "",
-         "## The differential gate", "", "| records | bytes (LEZ transaction / Ethereum calldata), min-max | identical once nullifiers, fresh randomness, own addresses and time are cut |", "|---|---|---|"]
+         f"`{pr.get('circuit_image_id')}`). Written by `scripts/privacy/adversary.py`.", ""]
+    if lez_json.get("shape") == "wallet":
+        s += ["Private claims and burns built as LEZ's wallet builds every private transaction (`FERRATA_PRIVACY_SHAPE="
+              "wallet`: dummy actions up to seven, notes padded, the fee refunded to the payer's alias under a recovery "
+              "note). The dummies, the other actors' aliases and the recovery note's key come from the operating "
+              "system's randomness, as the wallet draws them: such a run does not repeat byte for byte.", ""]
+    s += ["## The differential gate", "", "| records | bytes (LEZ transaction / Ethereum calldata), min-max | identical once nullifiers, fresh randomness, own addresses and time are cut |", "|---|---|---|"]
     for k, v in results["gate"].items():
         lo, hi = results["sizes"][k]
         s.append(f"| {k} | {lo:,}-{hi:,} | {'yes' if v['pass'] else 'NO: ' + v['detail']} |")

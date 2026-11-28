@@ -1,0 +1,14 @@
+== building LEZ sequencer_service (sequencer_service_standalone) with 16 jobs
+warning: lee@0.1.0: Generated module at <scratch>
+warning: programs@0.1.0: Generated module at <scratch>
+    Finished `release` profile [optimized] target(s) in 1.39s
+warning: the following packages contain code that will be rejected by a future version of Rust: proc-macro-error2 v2.0.1
+note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`
+== <scratch> (8dce25a8ad4d1ba9a442d6435981c6c332ca061dedde0aa78f1aecbbf729ef3c)
+== building the driver with 16 jobs
+warning: lee@0.1.0: Generated module at <scratch>
+warning: programs@0.1.0: Generated module at <scratch>
+   Compiling live-driver v0.1.0 (<scratch>)
+    Finished `release` profile [optimized] target(s) in 26.93s
+warning: the following packages contain code that will be rejected by a future version of Rust: proc-macro-error2 v2.0.1
+note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`

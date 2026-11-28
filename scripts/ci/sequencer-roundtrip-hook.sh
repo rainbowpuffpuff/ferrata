@@ -68,7 +68,14 @@ say() { echo "[hook $(date -u +%T)] $*"; }
 begin() { CURRENT="$1"; STEP_T0=$(date +%s); say "== $1"; }
 ok() { printf '%s\tok\t%s\t%s\n' "$CURRENT" "$(( $(date +%s) - STEP_T0 ))" "${1:-}" >> "$STEPS"; say "ok: $CURRENT${1:+: $1}"; }
 die() { printf '%s\tFAILED\t%s\t%s\n' "$CURRENT" "$(( $(date +%s) - STEP_T0 ))" "$*" >> "$STEPS"; say "STOP in \"$CURRENT\": $*" >&2; exit 1; }
-cleanup() { if [ -n "$ANVIL" ]; then kill "$ANVIL" 2>/dev/null; wait "$ANVIL" 2>/dev/null; fi; }
+# CI_RT_AFTER (unset in CI; cli/v040/roundtrip.sh's other clients): a script run before anvil stops, whatever the steps
+# did, with this run's names in its environment; its output in after.log, its status never this run's.
+after() {
+  [ -n "${CI_RT_AFTER:-}" ] && [ -f "$CI_RT_AFTER" ] || return 0
+  ( export RPC CHAIN SEQ R W B U RELAYER DEPLOYER DEPOSITOR MOCK="${MOCK:-}" VAULT="${VAULT:-}" BRIDGE="${BRIDGE:-}" ATTEST="${ATTEST:-}" SA="${SA:-}" \
+      FROM="${FROM:-}" REL_ID="${REL_ID:-}"; bash "$CI_RT_AFTER" ) >> "$R/after.log" 2>&1 || true
+}
+cleanup() { after; if [ -n "$ANVIL" ]; then kill "$ANVIL" 2>/dev/null; wait "$ANVIL" 2>/dev/null; fi; }
 trap cleanup EXIT
 lower() { tr 'A-F' 'a-f'; }
 # int TEXT: TEXT as a decimal integer if it is one (decimal or 0x hex), else nothing and status 1; never arithmetic on
@@ -89,6 +96,27 @@ pass_time() { cast rpc evm_increaseTime "$1" --rpc-url "$RPC" > /dev/null && cas
 call() { cast call "$VAULT" "$@" --rpc-url "$RPC"; }
 docs_id() { python3 -I -c 'import re, sys; m = re.search(r"`" + re.escape(sys.argv[2]) + r"` \| `(0x[0-9a-f]{64})`", open(sys.argv[1]).read()); print(m.group(1) if m else "")' "$REPO/docs/image-ids.md" "$1"; }
 image_id() { "$B/ferrata-e2e" image-id "$1" 2>/dev/null | grep -o -E '0x[0-9a-f]{64}' | head -n 1; }
+# What depends on the run's LEZ tag (LEZ_TAG; unset: the release candidate rc1), in one function so that
+# scripts/ci/test-sequencer-records.sh holds the release candidates' choices to what they were before v0.4.0 (review
+# round 2, M6): the programs' docs/image-ids.md rows (on v0.4.0 the `*_040` builds, cli/v040/roundtrip.sh), the rule (B)
+# guest's row (checkpoint_b_31, whose parser reads the release candidates' blocks; on v0.4.0 FERRATA_CI_CHECKPOINT_ROW
+# may name the guest built with checkpoint-core's lez-0-4-0 parser), whether the deposit names the sequencer (a v0.4.0
+# ferrata reads the network's LEZ before a deposit, which commits to an account of its key tree, and sends none without
+# one) and whether ci_zone finds its r0vm in the LEZ home (ci_zone is built on LEZ v0.4.0-rc1's crates, RISC Zero
+# 3.0.5, whatever the tag; a v0.4.0 run's r0vm is 3.1.0, RISC0_SERVER_PATH).
+rt_tag_choices() {
+  if [ "${LEZ_TAG:-}" = v0.4.0 ]; then
+    ATTEST_ROW=ferrata_lez_040; BRIDGE_DEFAULT=ferrata_bridge_040; CPB_ROW="${FERRATA_CI_CHECKPOINT_ROW:-checkpoint_b_31}"
+    DEPOSIT_NAMES_SEQUENCER=1; CI_ZONE_IN_LEZ_HOME=1
+  else
+    ATTEST_ROW=ferrata_lez; BRIDGE_DEFAULT=ferrata_bridge_lezfee; CPB_ROW=checkpoint_b_31
+    DEPOSIT_NAMES_SEQUENCER=; CI_ZONE_IN_LEZ_HOME=
+  fi
+}
+rt_tag_choices
+ci_zone() {
+  if [ -n "$CI_ZONE_IN_LEZ_HOME" ]; then env -u RISC0_SERVER_PATH RISC0_HOME="$CI_RT_LEZ_HOME" "$B/ci_zone" "$@"; else "$B/ci_zone" "$@"; fi
+}
 relayer_round() {
   "$B/ferrata-relayer" --eth-rpc "$RPC" --vault "$VAULT" --chain-id "$CHAIN" --unlocked "$RELAYER" --from-block "$FROM" \
     --state "$W/relayer" run --inbox "$W/relayer-inbox" --poll-secs 1 --rounds 1 >> "$R/eth/relayer.jsonl" 2>> "$W/relayer.err" \
@@ -161,10 +189,11 @@ D=(--program-bin "$B/ferrata_lez.bin" --bridge-bin "$B/ferrata_bridge.bin" --rpc
   --identity-out "$W/session-a.json" > "$R/lez/crown-a.log" 2>&1 || { tail -n 25 "$R/lez/crown-a.log"; die "crown-driver crown-a"; }
 SA="$W/session-a.json"; cp "$SA" "$R/lez/session-a.json"
 ATTEST="$(jq -r .attestation.account "$SA")"; BRIDGE="$(jq -r .bridge.header "$SA")"
-[ "$(jq -r .attestation.imageId "$SA")" = "$(docs_id ferrata_lez)" ] || die "the attestation program is not docs/image-ids.md's ferrata_lez"
+# The programs' rows: rt_tag_choices (ATTEST_ROW, BRIDGE_DEFAULT).
+[ "$(jq -r .attestation.imageId "$SA")" = "$(docs_id "$ATTEST_ROW")" ] || die "the attestation program is not docs/image-ids.md's $ATTEST_ROW"
 # FERRATA_CI_BRIDGE_ROW: the docs/image-ids.md row the deployed bridge program must be (CI: this tree's; a rehearsal of
 # the test network's program sets ferrata_bridge_b1 and puts that binary in place: e2e/rc3-roundtrip/run.sh).
-BRIDGE_ROW="${FERRATA_CI_BRIDGE_ROW:-ferrata_bridge_lezfee}"
+BRIDGE_ROW="${FERRATA_CI_BRIDGE_ROW:-$BRIDGE_DEFAULT}"
 [ -n "$(docs_id "$BRIDGE_ROW")" ] || die "docs/image-ids.md has no row $BRIDGE_ROW"
 [ "$(jq -r .bridge.imageId "$SA")" = "$(docs_id "$BRIDGE_ROW")" ] || die "the bridge program is not docs/image-ids.md's $BRIDGE_ROW"
 ok "attestation program $(jq -r .attestation.imageId "$SA" | cut -c1-12)… and bridge program $(jq -r .bridge.imageId "$SA" | cut -c1-12)… deployed through LEZ's loader; stand-in instance $(jq -r .instance.id "$SA" | cut -c1-12)… (bootstrap slot $STAND_IN_SLOT); zone tip $(jq -r .tip.id "$SA")"
@@ -179,12 +208,13 @@ CID="$(jq -r .configId "$W/config.json")"
 jq -n --arg v "$VAULT" --argjson s "$(cat "$SA")" --argjson c "$CHAIN" '{evm_chain_id: $c, vault: $v,
   bedrock_genesis_id: $s.bedrockGenesisId, channel_id: $s.channel.id, bridge_header: $s.bridge.header,
   bridge_image_id: $s.bridge.imageId, attestation_root_id: $s.attestationRootId, salt: $s.salt}' > "$W/ci-identity.json"
-"$B/ci_zone" genesis --identity "$W/ci-identity.json" > "$W/ci-genesis.json" 2>"$W/ci-genesis.err" || { cat "$W/ci-genesis.err"; die "ci_zone genesis"; }
+ci_zone genesis --identity "$W/ci-identity.json" > "$W/ci-genesis.json" 2>"$W/ci-genesis.err" || { cat "$W/ci-genesis.err"; die "ci_zone genesis"; }
 [ "$(jq -r .configId "$W/ci-genesis.json" | lower)" = "$(echo "$CID" | lower)" ] || die "ci_zone's configId $(jq -r .configId "$W/ci-genesis.json") is not the bridge configuration's $CID"
 GS="$(jq -r .genesisState "$W/ci-genesis.json")"
 CPB_ID="$(image_id "$B/checkpoint_b.bin")"; REL_ID="$(image_id "$B/release.bin")"
 [ -n "$CPB_ID" ] && [ -n "$REL_ID" ] || die "ferrata-e2e image-id"
-[ "$CPB_ID" = "$(docs_id checkpoint_b_31)" ] && [ "$REL_ID" = "$(docs_id release_31)" ] || die "the guests built are not docs/image-ids.md's checkpoint_b_31 and release_31 ($CPB_ID, $REL_ID)"
+# The rule (B) guest's docs/image-ids.md row: rt_tag_choices (CPB_ROW).
+[ "$CPB_ID" = "$(docs_id "$CPB_ROW")" ] && [ "$REL_ID" = "$(docs_id release_31)" ] || die "the guests built are not docs/image-ids.md's $CPB_ROW and release_31 ($CPB_ID, $REL_ID)"
 FROM="$(cast block-number --rpc-url "$RPC")"
 jq -n --arg c "$CID" --arg g "$GS" --arg a "$(docs_id checkpoint_31)" --arg b "$CPB_ID" --arg r "$REL_ID" \
   --arg z 0x0000000000000000000000000000000000000000000000000000000000000000 \
@@ -228,10 +258,12 @@ cast wallet import depositor --private-key "$(cast wallet private-key --mnemonic
   --keystore-dir "$U/keystore" --unsafe-password ci-depositor > /dev/null || die "the depositor's keystore"
 [ "$(cast wallet address --keystore "$U/keystore/depositor" --password ci-depositor)" = "$DEPOSITOR" ] || die "the depositor's keystore is not anvil's account 2"
 FE=("$B/ferrata" --seed "$U/seed.txt" --eth-rpc "$RPC" --chain-id "$CHAIN" --vault "$VAULT" --from-block "$FROM")
+# Whether the deposit names the sequencer: rt_tag_choices.
+DEP=(); [ -z "$DEPOSIT_NAMES_SEQUENCER" ] || DEP=(--sequencer "$SEQ")
 u 01-keys "${FE[@]}" keys --accounts 2 || die "keys"
 u 02-status "${FE[@]}" status || die "status"
-u 03-deposit-dry-run "${FE[@]}" deposit --denomination 0 --kind public --i-accept-public-account --from "$DEPOSITOR" || die "the deposit's dry run"
-u 04-deposit "${FE[@]}" deposit --denomination 0 --kind public --i-accept-public-account --keystore "$U/keystore/depositor" \
+u 03-deposit-dry-run "${FE[@]}" "${DEP[@]}" deposit --denomination 0 --kind public --i-accept-public-account --from "$DEPOSITOR" || die "the deposit's dry run"
+u 04-deposit "${FE[@]}" "${DEP[@]}" deposit --denomination 0 --kind public --i-accept-public-account --keystore "$U/keystore/depositor" \
   --password-file "$U/eth.pass" --send --yes || die "the deposit"
 DEPOSIT_TX="$(grep -o -E 'sent: 0x[0-9a-fA-F]{64}' "$R/user/04-deposit.txt" | tail -n 1 | awk '{print $2}')"
 [ -n "$DEPOSIT_TX" ] || die "the deposit printed no transaction (user/04-deposit.txt)"
@@ -308,7 +340,7 @@ begin "checkpoint journal"
 "$B/seqnet-txs" --sequencer "$SEQ" --home "$W/txs-wallet-all" --bridge-account "$BRIDGE" --attest-account "$ATTEST" \
   --txs-json "$W/txs.json" > "$R/lez/transactions.tsv" 2> "$W/txs.err" || { tail -n 5 "$W/txs.err"; die "seqnet-txs"; }
 mkdir -p "$W/checkpoint"
-"$B/ci_zone" checkpoint --identity "$W/ci-identity.json" --txs "$W/txs.json" --out-dir "$W/checkpoint" > "$W/ci-zone.log" 2>&1 \
+ci_zone checkpoint --identity "$W/ci-identity.json" --txs "$W/txs.json" --out-dir "$W/checkpoint" > "$W/ci-zone.log" 2>&1 \
   || { tail -n 10 "$W/ci-zone.log"; die "ci_zone checkpoint"; }
 cp "$W/checkpoint/cp-ci-b.json" "$R/checkpoint/"
 # ferrata-e2e (bridge/) is on risc0-zkvm 3.1.0, whose executor is r0vm 3.1.0 (scripts/ci/install-risc0.sh puts it in

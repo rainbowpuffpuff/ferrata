@@ -387,13 +387,23 @@ async fn run(cli: Cli, out: &mut flow::Out) -> Result<(&'static str, serde_json:
         }
         Command::Keys { accounts, show_secrets } => {
             let seed = seed_of(c)?;
+            // On v0.4.0 each public line ends with the account's initial key (LEZ #1135: a never-used account is paid
+            // by it, e.g. the gas-drop relayer's funding); the id stays the line's second field.
             out.line("LEZ public accounts (wallet key tree, /a):");
+            let mut public = Vec::new();
             for a in seed.public_accounts(accounts)? {
-                out.line(format!("  /{}  {}", a.index, hx(a.id.value())));
+                let ik = a.initial_key_hex();
+                out.line(match &ik {
+                    Some(ik) => format!("  /{}  {}  initial key {ik}", a.index, hx(a.id.value())),
+                    None => format!("  /{}  {}", a.index, hx(a.id.value())),
+                });
+                public.push(json!({ "index": a.index, "id": hx(a.id.value()), "initialKey": ik }));
             }
             out.line("LEZ private accounts (wallet key tree, /a):");
+            let mut private = Vec::new();
             for (a, id) in seed.private_account_ids(accounts)?.iter().enumerate() {
                 out.line(format!("  /{a}  {}", hx(id.value())));
+                private.push(json!({ "index": a, "id": hx(id.value()) }));
             }
             let (k_auth, k_view) = seed.bridge_key_bytes();
             if show_secrets {
@@ -406,7 +416,15 @@ async fn run(cli: Cli, out: &mut flow::Out) -> Result<(&'static str, serde_json:
                 ));
                 out.line(format!("kView  fingerprint {}", hx(&ferrata_bridge_core::sha256(&k_view)[..8])));
             }
-            ("keys", json!({}))
+            // The JSON result lists the accounts on a v0.4.0 build; an rc build's stays `{}`, as it was (review M3).
+            #[cfg(feature = "lez-040")]
+            let result = json!({ "lez": lezver::BUILT_FOR, "public": public, "private": private });
+            #[cfg(not(feature = "lez-040"))]
+            let result = {
+                let _ = (public, private);
+                json!({})
+            };
+            ("keys", result)
         }
 
         Command::Deposit { token, denomination, kind, i_accept_public_account, account: a, from, approve, send } => {

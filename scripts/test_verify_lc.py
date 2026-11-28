@@ -24,7 +24,7 @@ from verifylib.core import Ctx, REGISTRY, run_check  # noqa: E402
 SCRATCH = Path(os.environ.get("RUNNER_TEMP") or ROOT / ".scratch") / "verify-lc-tests"
 LC = "lez/results/lc-security"
 R11 = "lez/results/v0.4.0-rc3/r11-one-block"
-ORACLE = "crates/ferrata-spectests/results/helios-step-oracle-2026-11-24.txt"
+ORACLE = "crates/ferrata-spectests/results/helios-step-oracle-2026-11-28.txt"
 FIXTURES = "crates/ferrata-spectests/fixtures"
 
 CHECK_IDS = (
@@ -71,7 +71,7 @@ RECORD_NUMBER = {
     "lc-stage-refusals": ("lez/results/stage1-refusals.md", "duplicate Open (same job) | Open 2,171,611 → JobOpen 16,529 | 2,188,140", "duplicate Open (same job) | Open 2,171,611 → JobOpen 16,529 | 2,188,141"),
     "lc-stage4-attest-costs": ("lez/results/stage4-attest.md", "account: the WETH contract (nonce, balance, storage root, code hash) | Attest 168,909 | 168,909", "account: the WETH contract (nonce, balance, storage root, code hash) | Attest 168,909 | 168,910"),
     "lc-perf-state": ("lez/results/perf-state.md", "| header(id, slot) record | 365 | 421 | 453 |", "| header(id, slot) record | 365 | 421 | 454 |"),
-    "lc-helios-step-oracle": (ORACLE, "real-update step-path oracle: 13 bootstraps, 321 updates", "real-update step-path oracle: 13 bootstraps, 320 updates"),
+    "lc-helios-step-oracle": (ORACLE, "real-update step-path oracle: 14 bootstraps, 324 updates", "real-update step-path oracle: 14 bootstraps, 323 updates"),
 }
 
 # check id: (requirement row, old number-bearing fragment, altered fragment)
@@ -87,7 +87,7 @@ STATUS_NUMBER = {
     "lc-stage-refusals": ("R.8", "Duplicate Open (207)", "Duplicate Open (208)"),
     "lc-stage4-attest-costs": ("P.1", "97,485 to 1,619,960", "97,486 to 1,619,960"),
     "lc-perf-state": ("P.7", "record 453 B", "record 454 B"),
-    "lc-helios-step-oracle": ("R.6", "all 321 recorded real", "all 320 recorded real"),
+    "lc-helios-step-oracle": ("R.6", "all 324 recorded real", "all 323 recorded real"),
 }
 
 

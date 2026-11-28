@@ -81,14 +81,8 @@ fn faucet_wallet(home: &PathBuf, rpc: &str) -> Result<(WalletCore<sequencer_serv
     std::fs::create_dir_all(home)?;
     let config = home.join("wallet_config.json");
     let storage = home.join("storage.json");
-    std::fs::write(
-        &config,
-        format!(
-            "{{\n  \"sequencer\": {{ \"sequencer_addr\": \"{rpc}\" }},\n  \"seq_poll_timeout\": \"1s\",\n  \
-             \"seq_tx_poll_max_blocks\": 120,\n  \"seq_poll_max_retries\": 2,\n  \"seq_block_poll_max_amount\": 100,\n  \
-             \"gas_limit\": 4000000\n}}\n"
-        ),
-    )?;
+    // The same configuration `ferrata` writes (its own gas limit, 4,000,000, on every tag).
+    std::fs::write(&config, lez::wallet_config_json(rpc))?;
     let bytes: [u8; 32] = hex::decode(FAUCET_KEY)?.try_into().map_err(|_| anyhow!("the faucet key is not 32 bytes"))?;
     #[cfg(not(feature = "lez-040"))]
     let (key, id) = {

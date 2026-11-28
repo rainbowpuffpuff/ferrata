@@ -23,6 +23,9 @@ mod evm;
 mod jobs;
 mod lez;
 mod lezkey;
+// LEZ v0.4.0's public side for the network session (lezkey.rs is LEZ v0.4.0-rc3's).
+#[cfg(feature = "lez-040")]
+mod lezkey040;
 mod net;
 mod rpc;
 mod seal;

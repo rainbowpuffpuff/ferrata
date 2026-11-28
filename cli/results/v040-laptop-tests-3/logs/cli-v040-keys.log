@@ -1,0 +1,6 @@
+    Finished `test` profile [optimized + debuginfo] target(s) in 18.55s
+     Running tests/keys.rs (<scratch>/target-v040/debug/deps/keys-e771c7400f41b032)
+running 2 tests
+test the_json_result_lists_the_accounts_and_their_initial_keys ... ok
+test the_report_names_each_public_account_and_on_v040_its_initial_key ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s

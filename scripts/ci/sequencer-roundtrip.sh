@@ -186,7 +186,14 @@ stage_run() {
   # in ~/risc0-home-lez, which lez/live/env.sh does not look for; ~/.risc0 holds 3.1.0 for bridge/ and checkpoint/).
   export RISC0_HOME="$LH"
   local r0vm
-  r0vm="$(r0vm_of "$LH" 3.0.5)" || die "no r0vm 3.0.5 in $LH or on PATH (scripts/ci/install-risc0.sh)"
+  if [ "$LEZ_TAG" = v0.4.0 ]; then
+    # LEZ v0.4.0's crates are on risc0-zkvm 3.1.0 (LEZ PR 1124), as scripts/ci/sequencer-attest.sh finds it.
+    r0vm="$(r0vm_of "$LH" 3.1.0 || r0vm_of "$HOME/.risc0" 3.1.0)" \
+      || die "no r0vm 3.1.0 in $LH, $HOME/.risc0 or on PATH (scripts/ci/install-risc0.sh)"
+    export RISC0_SERVER_PATH="$r0vm"
+  else
+    r0vm="$(r0vm_of "$LH" 3.0.5)" || die "no r0vm 3.0.5 in $LH or on PATH (scripts/ci/install-risc0.sh)"
+  fi
   export PATH="$(dirname "$r0vm"):$PATH"
   CI_RT_R0VM31="$(r0vm_of "$HOME/.risc0" 3.1.0)" || die "no r0vm 3.1.0 in ~/.risc0 (scripts/ci/install-risc0.sh)"
   export CI_RT_R0VM31

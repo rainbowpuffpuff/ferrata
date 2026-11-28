@@ -13,7 +13,9 @@
      zone/): exit 0 and none left anywhere in the run, read by this test, not by the tool; a path the stage cannot
      map makes it exit 1;
   F  what review-integ9d's L10 found let through: a home directory with no slash after it, a symbolic link's target,
-     a tar member's name, link target and owner, and the contents of .xz, .bz2 and .zip files.
+     a tar member's name, link target and owner, and the contents of .xz, .bz2 and .zip files; and what the clients'
+     round-1 review found: a process's own path (/proc/PID/fd/N, a browser's TMPDIR), while /proc/cpuinfo and the
+     written-out /proc/<pid>/fd/<n> pass.
 
 Run from anywhere; scratch goes to $TMPDIR (set it to a directory of yours). E writes e2e/runs/scrub-records-test/
 and removes it.
@@ -225,6 +227,19 @@ def case_paths_let_through(tmp):
     with zipfile.ZipFile(f"{run}/logs/bundle.zip", "w") as z:
         z.writestr("inner.log", "cargo at /home/bob/.cargo/bin\n")
     refused(run, "a home directory inside a .zip file", "bundle.zip!inner.log:1: a home directory")
+    run = os.path.join(tmp, "f-proc")
+    write(f"{run}/page/record.json", '{\n "browser_tmp": {\n  "path": "/proc/3934125/fd/5"\n }\n}\n')
+    refused(run, "a process's own path", "page/record.json:3: a process's path")
+    for bare in ('{"browser_tmp": "/proc/3934125"}\n', "pid dir /proc/3934125\n", "at /proc/3934125.\n",
+                 '{"p": "/proc//3934125/fd/5"}\n', '{"p": "/proc/./3934125/fd/5"}\n',
+                 '{"p": "/proc/self/../3934125/fd/5"}\n', '{"p": "/proc/self/../../proc/3934125"}\n',
+                 '{"p": "/proc/self/root/proc/3934125/fd/5"}\n', '{"p": "/proc/thread-self/root/proc//3934125"}\n'):
+        write(f"{run}/page/record.json", bare)
+        refused(run, f"a bare process path ({bare.strip()!r})", "page/record.json:1: a process's path")
+    write(f"{run}/page/record.json",
+          '{"path": "/proc/<pid>/fd/<n>", "cpu": "/proc/cpuinfo", "self": "/proc/self/fd/3", "odd": "/proc/12ab"}\n')
+    r = tool("--check-only", run)
+    check("F: /proc/cpuinfo, /proc/self/, /proc/12ab and a written-out /proc/<pid>/ pass", r.returncode == 0, r.stdout + r.stderr)
 
 
 def main():

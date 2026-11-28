@@ -10,9 +10,13 @@ deploy.sh runs and at the end, so that a stop at any step resumes from the last 
 Before anything is sent (decision D1 (a) of docs/design/risc0-3.1-migration.md, the vault deployed by
 vault/script/deploy.sh and DeployVault.s.sol):
   - the signer is `deployer`, the endpoint is chain 11155111, nothing of the deployer's is pending;
-  - the programs are docs/image-ids.md's RISC Zero 3.1 ids; lezConfigId and genesisState are set; 1 <= tMin <= nMin;
+  - the programs are RISC Zero 3.1's (docs/image-ids.md; LEZ v0.4.0's in checkpoint/results/lez-0-4-0/): a rule (B)
+    program and the rule (A) program of the same block layout (LAYOUTS_31), and the release program; lezConfigId and
+    genesisState are set; 1 <= tMin <= nMin;
   - lezConfigId is the hash of the LEZ bridge configuration the params carry (`lezConfig`), and that configuration
     names Sepolia and `expect_vault`: a vault deployed with another zone's configuration could never take a checkpoint;
+    its bridge build is LEZ v0.4.0's (LEZ040_BRIDGES) exactly when the checkpoint program is v0.4.0's (among the
+    release candidates' layouts the bridge build does not tell which: LEZ040_BRIDGES's comment);
   - a freeze authority that is none of 0x0, the deployer and the keyless default of the November vaults; one to three
     watchers, none of them 0x0, the deployer, the keyless default or the freeze authority, no two alike;
   - Δ (`delta`, seconds) not below rule (B)'s design wait, 3,600 s (0: that wait);
@@ -45,7 +49,25 @@ IDS_31 = {
     "checkpoint": "0x7c93425e9b6fedbd0d79092b3a0b6c164b9a6ee250b9e2e89b26a7fadc4497c1",
     "checkpoint_0_3_5": "0x9140ec7479debc9b40529b0805095d4cfdef93a1e0500c6687a1d7ec4d7c42de",
     "release": "0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd",
+    # checkpoint/results/lez-0-4-0/README.md: the checkpoint guests for LEZ v0.4.0 zones (checkpoint-core's lez-0-4-0
+    # build; the same RISC Zero 3.1 toolchain). A v0.4.0 zone's vault pins these two together, with the same release.
+    "checkpoint_b_lez040": "0x04a6ba29daefeb1472969677699cbfa6fb8cf937ea34e4632bdd293e75b36e7f",
+    "checkpoint_lez040": "0xfb78cb9317aa041ca732dc5c5c56073d80539bcac1f193cd0bfe05cfd3bc8b53",
 }
+# The rule (B) and rule (A) programs of each block layout, by rule (B)'s id: a vault records both (rule (A)'s is unused
+# under rule (B)), and a pair taken from two layouts records a vault no zone matches.
+LAYOUTS_31 = {
+    IDS_31["checkpoint_b"]: (IDS_31["checkpoint"], "Logos Blockchain d480efc6 (LEZ v0.4.0-rc1)"),
+    IDS_31["checkpoint_b_0_3_5"]: (IDS_31["checkpoint_0_3_5"], "Logos Blockchain 0.3.5-rc.1 (LEZ v0.4.0-rc3)"),
+    IDS_31["checkpoint_b_lez040"]: (IDS_31["checkpoint_lez040"], "LEZ v0.4.0 (Logos Blockchain 0.4.0-rc.2)"),
+}
+# The bridge program's builds on LEZ v0.4.0 (lez/results/v0.4.0/ids-v0.4.0.tsv, `ferrata_bridge`): a zone whose bridge
+# configuration names one of these runs LEZ v0.4.0 (a release candidate's build cannot run there, nor this build on a
+# release candidate), so only LEZ v0.4.0's checkpoint program can read its blocks; a zone whose configuration names
+# another build runs a release candidate, whose blocks v0.4.0's program cannot read. Among the release candidates the
+# bridge build does not tell the block layout (the rc1 builds ran on rc3 zones, e2e/runs/zone-bridge-rc3), so there the
+# rule (B) program is the deployer's to match to the zone's node.
+LEZ040_BRIDGES = {"0x7e39359d8d447d6e98696a4a64266c0d12aaa2a2bdcfd0a3704545fbbfbc26e0"}
 RULE_B_DELTA = 3600  # DeployVault.s.sol RULE_B_DELTA: rule (B)'s design wait, the least this tool deploys
 ZERO = "0x" + "0" * 40
 ETH = ZERO
@@ -111,6 +133,26 @@ def _int(text: str) -> int:
     return int(text.split()[0])
 
 
+def programs(b: str, ca: str, r: str) -> str:
+    """The block layout a deployment's programs read (`b` checkpointImageIdB, `ca` checkpointImageIdA, `r`
+    releaseImageId; lower-case hex), or Stop: a RISC Zero 3.1 rule (B) program, the rule (A) program of the same layout
+    (LAYOUTS_31), and the release program."""
+    if b not in LAYOUTS_31:
+        raise Stop(f"checkpointImageIdB {b} is not a RISC Zero 3.1 checkpoint_b (docs/image-ids.md, "
+                   "checkpoint/results/lez-0-4-0/README.md)")
+    if r != IDS_31["release"]:
+        raise Stop(f"releaseImageId {r} is not the RISC Zero 3.1 release program {IDS_31['release']}")
+    want, layout = LAYOUTS_31[b]
+    if ca not in {a for a, _ in LAYOUTS_31.values()}:
+        raise Stop(f"checkpointImageIdA {ca} is not a RISC Zero 3.1 checkpoint program (unused under rule B, recorded)")
+    if ca != want:
+        v040 = IDS_31["checkpoint_lez040"] in (ca, want)
+        raise Stop(f"checkpointImageIdA {ca} and checkpointImageIdB {b} are two block layouts' programs: the rule (A) "
+                   f"program of {layout} is {want}" + ("; LEZ v0.4.0's programs go together (checkpoint_lez040 and "
+                   "checkpoint_b_lez040, checkpoint/results/lez-0-4-0/README.md)" if v040 else ""))
+    return layout
+
+
 class Run:
     def __init__(self, a: dict, rpc: str, frm: str, key: tuple[str, str] | None, *, vault_dir: str, logs_root: str,
                  deployer: str, state_dir: str | None = None, commit=None, fork_port: int = 8545):
@@ -143,6 +185,29 @@ class Run:
         return _sh(["cast", *x, *(["--rpc-url", rpc] if rpc else [])], hide=self.rpc)
 
     # ---- checks ---------------------------------------------------------------------------------------------------
+    PROGRAM_KEYS = ("checkpointImageIdB", "checkpointImageIdA", "releaseImageId")
+
+    def validate_programs(self, p: dict) -> tuple[str, str, str]:
+        """`programs` on the parameters' triple (lower-cased), which then becomes authoritative: kept as `self.programs`
+        (immutable) and written back into `p`, and what Forge is given comes from it (`forge_params`)."""
+        b, ca, r = (str(p.get(k, "")).lower() for k in self.PROGRAM_KEYS)
+        self.layout = programs(b, ca, r)
+        self.programs = (b, ca, r)
+        for k, v in zip(self.PROGRAM_KEYS, self.programs):
+            p[k] = v
+        return self.programs
+
+    def forge_params(self) -> dict:
+        """The parameters handed to Forge: `self.params` with the validated program triple, refused if anything changed
+        those three after `validate_programs` (an independent review: a later assignment would otherwise be deployed
+        unchecked, while every check and the pin check held)."""
+        p = dict(self.params)
+        for k, want in zip(self.PROGRAM_KEYS, self.programs):
+            if str(p.get(k, "")).lower() != want:
+                raise Stop(f"params: {k} is {p.get(k)}, not the {want} that was validated: nothing is sent")
+            p[k] = want
+        return p
+
     def check(self) -> None:
         a, frm, rpc = self.a, self.frm, self.rpc
         if frm.lower() != self.deployer.lower():
@@ -151,15 +216,7 @@ class Run:
         if chain != CHAIN:
             raise Stop(f"the endpoint is chain {chain}, not Sepolia ({CHAIN})")
         p = self.params = dict(a["params"])
-        b, r, ca = (str(p.get(k, "")).lower() for k in ("checkpointImageIdB", "releaseImageId", "checkpointImageIdA"))
-        self.layout = {IDS_31["checkpoint_b"]: "Logos Blockchain d480efc6 (LEZ v0.4.0-rc1)",
-                       IDS_31["checkpoint_b_0_3_5"]: "Logos Blockchain 0.3.5-rc.1 (LEZ v0.4.0-rc3)"}.get(b)
-        if not self.layout:
-            raise Stop(f"checkpointImageIdB {b} is not a RISC Zero 3.1 checkpoint_b (docs/image-ids.md)")
-        if r != IDS_31["release"]:
-            raise Stop(f"releaseImageId {r} is not the RISC Zero 3.1 release program {IDS_31['release']}")
-        if ca not in (IDS_31["checkpoint"], IDS_31["checkpoint_0_3_5"]):
-            raise Stop(f"checkpointImageIdA {ca} is not a RISC Zero 3.1 checkpoint program (unused under rule B, recorded)")
+        b, ca, r = self.validate_programs(p)
         for k in ("lezConfigId", "genesisState"):
             if not re.fullmatch(r"0x[0-9a-fA-F]{64}", str(p.get(k, ""))) or int(p[k], 16) == 0:
                 raise Stop(f"params: {k} must be the LEZ side's (32 bytes, not zero)")
@@ -195,6 +252,12 @@ class Run:
         if str(c["vault"]).lower() != self.expect.lower():
             raise Stop(f"params: lezConfig names the vault {c['vault']}, not --expect-vault {self.expect}: no checkpoint "
                        "of that configuration could name this vault")
+        bridge = str(c.get("bridgeImageId", "")).lower()
+        if (bridge in LEZ040_BRIDGES) != (b == IDS_31["checkpoint_b_lez040"]):
+            raise Stop(f"params: lezConfig.bridgeImageId {bridge} and checkpointImageIdB {b} are not the same LEZ version's: "
+                       f"a zone running LEZ v0.4.0's bridge build ({', '.join(sorted(LEZ040_BRIDGES))}) needs "
+                       "checkpoint_b_lez040, any other zone a release candidate's checkpoint_b (the vault could never take "
+                       "a checkpoint, so its deposits could never leave)")
         self.name = str(a.get("name", ""))
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}", self.name) or self.name.startswith("fork-dry-"):
             raise Stop(f"--name {self.name!r}: letters, digits, '.', '_', '-' (and not fork-dry-*)")
@@ -241,7 +304,7 @@ class Run:
                 shutil.copy(self.record, rec_path)
         logs = pathlib.Path(self.logs_root, rec_name, time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()))
         logs.mkdir(parents=True, exist_ok=True)
-        (deps / f"{rec_name}.params.json").write_text(json.dumps(self.params))  # forge may read ./deployments
+        (deps / f"{rec_name}.params.json").write_text(json.dumps(self.forge_params()))  # forge may read ./deployments
         env = base_env()
         env.update(FERRATA_MODE="B", FERRATA_GAS_RULE="eip8037", FERRATA_PARAMS=f"deployments/{rec_name}.params.json",
                    ETH_FROM=self.frm, FERRATA_FREEZE_AUTHORITY=self.freeze, FERRATA_WATCHERS=",".join(self.watchers),
@@ -374,7 +437,7 @@ class Run:
             ("stop: owner renounced, not paused, wraps the verifier",
              got["stop owner"] == ZERO and got["stop paused"] == "false" and low(got["stop verifier"]) == low(g)),
             ("vault -> stop", low(got["vault verifier"]) == low(s)),
-            ("programs", low(got["checkpointImageId"]) == low(p["checkpointImageIdB"]) and low(got["releaseImageId"]) == low(p["releaseImageId"])),
+            ("programs", low(got["checkpointImageId"]) == self.programs[0] and low(got["releaseImageId"]) == self.programs[2]),
             ("configuration and genesis", low(got["lezConfigId"]) == low(p["lezConfigId"]) and low(got["genesisState"]) == low(p["genesisState"])),
             ("rule (B), nMin/tMin", got["mode"] == "1" and got["nMin, tMin"] == (p["nMin"], p["tMin"])),
             ("admin = deployer, freeze authority, watchers",

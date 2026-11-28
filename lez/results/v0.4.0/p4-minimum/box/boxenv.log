@@ -1,0 +1,8 @@
+2026-11-28T11:30:45Z
+nproc 2
+model name	: unknown
+MemTotal:       67108864 kB
+rustc 1.93.0 (254b59607 2026-01-19)
+cargo 1.93.0 (083ac5135 2025-12-15)
+ldd (Ubuntu GLIBC 2.39-0ubuntu8.9) 2.39
+FERRATA_HEAD=aa099d8a8debf3726770cd2836ff6729547f3277 FERRATA_DIRTY=3

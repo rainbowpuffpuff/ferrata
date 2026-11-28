@@ -23,7 +23,7 @@ from .rows import status_rows
 CHECK_MODULES = ("checks_hashes", "checks_lez040_ids", "checks_seals", "checks_sigs", "checks_lc", "checks_f13", "checks_f13_lez",
                  "checks_f7", "checks_bridge",
                  "checks_bridge_rows", "checks_online", "runrecord", "checks_zone", "checks_evidence", "checks_sec",
-                 "checks_lez040", "checks_lez040_runs")
+                 "checks_lez040", "checks_lez040_runs", "checks_lez040_clients", "checks_lez040_device", "checks_zone_v040")
 
 
 def _py(id, script, *args, **kw):

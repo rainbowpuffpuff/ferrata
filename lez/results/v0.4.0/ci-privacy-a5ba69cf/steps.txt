@@ -1,0 +1,8 @@
+setup exit 0 8 s 12:12:25
+rc_build exit 0 10 s 12:12:35
+rc_run exit 0 204 s 12:15:59
+copy exit 0 3 s 12:16:02
+v040_build exit 0 36 s 12:16:38
+v040_run exit 0 912 s 12:31:50
+wallet exit 0 100 s 12:33:31
+ALL DONE 12:33:31

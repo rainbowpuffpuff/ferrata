@@ -1,0 +1,45 @@
+warning: lee@0.1.0: Generated module at <scratch>
+warning: programs@0.1.0: Generated module at <scratch>
+    Finished `release` profile [optimized] target(s) in 0.97s
+warning: the following packages contain code that will be rejected by a future version of Rust: proc-macro-error2 v2.0.1
+note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`
+     Running unittests src/lib.rs (<scratch>)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/ci_zone_040.rs (<scratch>)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/ci_zone.rs (<scratch>)
+
+running 5 tests
+test a_published_block_log_is_refused ... ok
+test the_four_key_zones_blocks_from_genesis_check_under_the_test_committee ... ok
+test the_inscription_is_a_0_3_5_transaction_the_guest_checks ... ok
+test the_zone_round_trips_blocks_give_its_two_burns ... ok
+test the_binary_writes_the_checkpoint_only_for_an_exact_chain_and_a_burn_or_the_flag ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests/differential.rs (<scratch>)
+
+running 4 tests
+test every_real_v040_block_reads_the_same_in_both ... ok
+test one_byte_changes_truncations_and_an_extension_read_the_same_in_both_or_are_refused_by_both ... ok
+test receipts_not_numbering_the_user_transactions_are_the_one_documented_difference ... ok
+test private_transaction_shapes_absent_from_the_real_blocks_read_the_same_in_both has been running for over 60 seconds
+test private_transaction_shapes_absent_from_the_real_blocks_read_the_same_in_both ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 117.40s
+
+   Doc-tests fidelity_lez_0_4_0
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

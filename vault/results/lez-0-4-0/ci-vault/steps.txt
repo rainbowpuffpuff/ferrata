@@ -1,0 +1,13 @@
+libraries exit 0 0 s 14:16:02: (cd vault && bash -c [ -d lib/risc0-ethereum ] || forge install --no-git foundry-rs/forge-std@v1.10.0 OpenZeppelin/openzeppelin-contracts@v5.4.0 risc0/risc0-ethereum@v3.1.0)
+libraries-pinned exit 0 0 s 14:16:02: (cd . && python3 -I scripts/vault_libs.py check)
+evm-verify-libraries exit 0 0 s 14:16:02: (cd bridge/evm-verify && bash -c [ -d lib/risc0-ethereum ] || forge install --no-git foundry-rs/forge-std@v1.10.0 risc0/risc0-ethereum@v3.0.0)
+forge-test exit 0 27 s 14:16:29: (cd vault && forge test --no-match-contract PrivacySuite)
+evm-verify-test exit 0 1 s 14:16:30: (cd bridge/evm-verify && forge test)
+test-admin exit 1 0 s 14:16:30: (cd . && bash vault/script/test-admin.sh)
+test-check-verifier-local exit 0 4 s 14:16:34: (cd . && bash vault/script/test-check-verifier-local.sh)
+test-vault-deploy exit 0 11 s 14:16:45: (cd . && bash e2e/seqnet/test-vault-deploy.sh)
+test-privacy-half exit 0 8 s 14:16:53: (cd . && bash vault/script/test-privacy-half.sh)
+test-deploy-sepolia exit 0 99 s 14:18:32: (cd . && env TMPDIR=<scratch> python3 -I scripts/test_deploy_sepolia.py)
+Ran 86 test suites in 23.95s (211.69s CPU time): 705 tests passed, 0 failed, 11 skipped (716 total tests)
+Ran 3 test suites in 47.41ms (91.35ms CPU time): 21 tests passed, 0 failed, 0 skipped (21 total tests)
+DONE 14:18:33
