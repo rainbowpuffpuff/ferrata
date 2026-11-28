@@ -337,7 +337,9 @@ gates on staged artifacts need the owner's files, and these are still missing:
   blocks keep (`deploy/testnet/tests/test_host_blocks.py`); their live RPC behaviour is part of that rehearsal.
 - **The staged artifacts:** the four site programs, the five bridge binaries and the three rule programs, the gas-drop
   guest and the site archive (§2.0's `--programs`, `--art`, `--bridge-bin`, `--programs31`, `--web`).
-- **CI on GitHub.** Neither v0.4.0 sequencer job has run on GitHub. Both jobs' commands passed on the build box (above);
+- **CI on GitHub.** Neither v0.4.0 sequencer job has run on GitHub. On the build box (above) the zone job's commands passed
+  every step; the attestation job's ran every phase as designed, but its own check step stopped on a count corrected
+  since (EVIDENCE 308); a run of each as written at the integrated tree decides whether it gates;
   in this tree both keep `continue-on-error`, which the integration drops only for a job whose box run at the integrated
   commit its `lez040-ci-gates` check accepts.
 - The runbook itself has never been executed; only §3.7's installer command and the gates are tested

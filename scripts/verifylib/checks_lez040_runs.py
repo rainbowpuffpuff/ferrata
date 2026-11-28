@@ -1331,7 +1331,7 @@ def _docs_named_by_code(git_dir) -> tuple:
 
 
 def _read_by_jobs(path: str, docs_read: tuple = ()) -> bool:
-    if path.startswith("docs/privacy/"):
+    if path.startswith("docs/privacy/generated"):  # the published tables the privacy suite's gate compares
         return True
     if path.startswith("docs/") and any(path == d or path.startswith(d + "/") for d in docs_read):
         return True
@@ -1381,7 +1381,7 @@ def _changed_since(git_dir, commit: str) -> list | None:
 # these jobs do). The sequencer jobs keep the whole-tree rule: their scripts call into far more of the tree.
 CI_YML_TREES = ("lez/", "crates/", "bridge/", "checkpoint/crates/", "checkpoint/fidelity-lez-0-4-0/", "vault/",
                 "scripts/ci/", "scripts/privacy/", "bench/", ".cargo/", "Cargo.toml", "Cargo.lock",
-                "rust-toolchain.toml", "rust-toolchain", "docs/privacy/",
+                "rust-toolchain.toml", "rust-toolchain", "docs/privacy/generated",
                 "scripts/guest-rustc")  # and guest-rustc.py, which it runs by its own directory, not by a path
 _CODE_SKIP = (".md", ".json", ".txt", ".log", ".tsv", ".jsonl", ".ssz", ".bin", ".gz", ".zst", ".tar")
 
@@ -1425,8 +1425,9 @@ def _named_by_ci_yml_code(git_dir, wf_text: str, jobs: tuple, paths: list) -> li
        what="each v0.4.0 job of ci.yml and sequencer.yml (lez-040, lez-040-privacy, lez-040-guests, sequencer-zone-v040, "
             "sequencer-attest-v040): without continue-on-error only if a recorded run of it (every matrix shard) passed "
             "at a commit whose job steps in the workflow equal this tree's and where no file a job may read differs from "
-            "this tree (only docs outside docs/privacy/, verify.py's checks and tests, run records, the workflows and "
-            "Markdown outside the built trees may)",
+            "this tree (docs other than the privacy tables and those the jobs' code names, verify.py's checks and tests, "
+            "run records, the workflows' other lines and Markdown outside the built trees may; for ci.yml's jobs also a "
+            "file outside the trees they build that their code never names)",
        against="the workflows; GitHub's run records (docs/port-v0.4.0/ci-*/run.json) and the box runs' records "
                "(e2e/runs/ci-zone-v040*/, e2e/runs/ci-sequencer-attest-v040*/); git's trees at the runs' commits",
        # The run records it reads, by name (not docs/port-v0.4.0/ whole: lez040-catalogue counts a record as re-checked
