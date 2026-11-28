@@ -6,7 +6,8 @@
 #   FERRATA_PRIVACY_DIR=DIR vault/script/privacy-half.sh
 #
 # 1. DIR must be named, exist at or below the repository's target/privacy (the only place vault/foundry.toml's
-#    fs_permissions let forge read and write; a relative DIR is taken from where this is run) and hold the LEZ half's
+#    fs_permissions let forge read and write; neither target nor target/privacy may be a link elsewhere; a relative DIR
+#    is taken from where this is run) and hold the LEZ half's
 #    scenario.json: the suite then fails, never skips, when it cannot read it (PrivacySuite.t.sol refuses a named
 #    directory without the scenario).
 # 2. The vault's libraries: installed where they are absent (`forge install --no-git` of the tags vault/lib.lock
@@ -26,6 +27,8 @@ dir="${FERRATA_PRIVACY_DIR:-}"
 [ -n "$dir" ] || { echo "privacy-half: FERRATA_PRIVACY_DIR is not set (scripts/privacy/run.sh exports it)" >&2; exit 2; }
 dir="$(cd "$dir" 2> /dev/null && pwd -P)" || { echo "privacy-half: $FERRATA_PRIVACY_DIR is not a directory" >&2; exit 2; }
 allowed="$(cd "$root/target/privacy" 2> /dev/null && pwd -P)" || allowed=""
+# target/privacy itself a link elsewhere would carry a directory outside the repository through the check below
+[ "$allowed" = "$(cd "$root" && pwd -P)/target/privacy" ] || allowed=""
 case "$dir/" in
   "$allowed"/*) [ -n "$allowed" ] ;;
   *) false ;;

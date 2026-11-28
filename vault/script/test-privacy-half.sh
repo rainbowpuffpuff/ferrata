@@ -20,8 +20,9 @@ created_parent=0
 case_dir="$(mktemp -d "$root/target/privacy/selftest.XXXXXX")"
 outside_dir="$(mktemp -d "$root/target/privacy-half-selftest.XXXXXX")"
 fake_bin="$(mktemp -d "$root/target/privacy-half-forge.XXXXXX")"
+fake_root="$(mktemp -d "$root/target/privacy-half-root.XXXXXX")"
 cleanup() {
-  rm -rf "$case_dir" "$outside_dir" "$fake_bin"
+  rm -rf "$case_dir" "$outside_dir" "$fake_bin" "$fake_root"
   [ "$created_parent" = 1 ] && rmdir "$root/target/privacy" 2> /dev/null || true
 }
 trap cleanup EXIT
@@ -43,6 +44,12 @@ expect "a directory that does not exist" 2 "is not a directory" env FERRATA_PRIV
 printf '{}\n' > "$outside_dir/scenario.json"
 expect "a directory outside target/privacy" 2 "outside $root/target/privacy" \
   env FERRATA_PRIVACY_DIR="$outside_dir" bash "$half"
+# A copy of the script in a root whose target/privacy is a link to a directory elsewhere: refused before forge.
+mkdir -p "$fake_root/vault/script" "$fake_root/target" "$fake_root/elsewhere/sub"
+cp "$half" "$fake_root/vault/script/" && ln -s "$fake_root/elsewhere" "$fake_root/target/privacy"
+printf '{}\n' > "$fake_root/elsewhere/sub/scenario.json"
+expect "target/privacy a link elsewhere" 2 "is outside" \
+  env FERRATA_PRIVACY_DIR="$fake_root/target/privacy/sub" FORGE=/nonexistent-forge bash "$fake_root/vault/script/privacy-half.sh"
 expect "a directory without scenario.json" 2 "no $(cd "$case_dir" && pwd -P)/scenario.json" \
   env FERRATA_PRIVACY_DIR="$case_dir" bash "$half"
 cd "$root/vault"
@@ -62,5 +69,6 @@ cd "$root"
 expect "a forge that writes nothing, over a stale eth.jsonl" 1 "the suite wrote no" \
   env FERRATA_PRIVACY_DIR="target/privacy/$(basename "$case_dir")" FORGE="$fake_bin/forge" bash "$half"
 [ ! -e "$case_dir/eth.jsonl" ] || { echo "test-privacy-half: the stale eth.jsonl was kept"; exit 1; }
-echo "TEST PRIVACY-HALF OK: no directory, a missing one, one outside target/privacy, no scenario, an unreadable scenario" \
-  "and a forge writing nothing over stale output each refused; the suite skips only when no directory is named"
+echo "TEST PRIVACY-HALF OK: no directory, a missing one, one outside target/privacy, a linked target/privacy, no scenario," \
+  "an unreadable scenario and a forge writing nothing over stale output each refused; the suite skips only when no" \
+  "directory is named"

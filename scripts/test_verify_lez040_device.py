@@ -96,7 +96,7 @@ class Lez040DeviceTamperTests(unittest.TestCase):
 
     def test_12_a_quota_unlike_its_cpu_count_fails(self):
         _edit_json(self.attest / "container.json", lambda c: c["cgroup"].update({"cpu/cpu.cfs_quota_us": "1600000"}))
-        self.assert_fails("not 8 or 16 CPUs held by its quota with a 16 GiB limit")
+        self.assert_fails("not 8 or 16 CPUs requested and held")
 
     def test_12b_another_memory_limit_fails(self):
         _edit_json(self.bridge / "container.json", lambda c: c["cgroup"].update(
@@ -113,6 +113,42 @@ class Lez040DeviceTamperTests(unittest.TestCase):
             if json.loads((d / "container.json").read_text()).get("nproc") == "8":
                 shutil.rmtree(d)
         self.assert_fails("no container at the declared minimum (8 CPUs)")
+
+    def test_13c_four_effective_cpus_fail(self):
+        _edit_json(self.attest / "container.json", lambda c: c["cgroup"].update({"cpu/cpu.cfs_period_us": "200000"}))
+        self.assert_fails("not 8 or 16 CPUs requested and held")
+
+    def test_13d_another_declared_memory_fails(self):
+        _edit_json(self.bridge / "container.json", lambda c: c["declared"].update(modal_memory_mib_request_and_limit=32768))
+        self.assert_fails("not 8 or 16 CPUs requested and held")
+
+    def test_13e_a_missing_run_fails(self):
+        shutil.rmtree(next(d for d in sorted((self.tmp / RECORD).glob("runs/cpu8-b/attest-pad/run-2"))))
+        self.assert_fails("the record states")
+
+    def test_13f_a_panic_in_a_finished_run_fails(self):
+        f = self.attest / "run-1" / "prove.log"
+        f.write_text(f.read_text(errors="replace") + "thread 'main' panicked at harness/src/bin/prove_attest.rs: x\n")
+        self.assert_fails("'panicked at' in a run that says it finished")
+
+    def test_13g_gnu_time_disagreeing_fails(self):
+        _edit_json(self.bridge / "run-1" / "run.json", lambda r: r["gnu_time"].update(exit_status="1"))
+        self.assert_fails("GNU time 1")
+
+    def test_13h_another_r0vm_fails(self):
+        _edit_json(self.attest / "container.json", lambda c: c.update(r0vm_sha256="0" * 64))
+        self.assert_fails("r0vm sha256")
+
+    def test_13i_a_stage_manifest_not_the_boxs_fails(self):
+        _edit_json(self.bridge / "container.json", lambda c: c["manifest"].update(ferrata_commit="0" * 40))
+        self.assert_fails("its stage manifest is none of those")
+
+    def test_13j_the_boxs_binary_hash_differing_fails(self):
+        f = self.tmp / RECORD / "box" / "stage.log"
+        text = f.read_text()
+        line = next(l for l in text.splitlines() if l.endswith("  bridge/prove_bridge"))
+        f.write_text(text.replace(line, "0" * 64 + "  bridge/prove_bridge"))
+        self.assert_fails("bridge/prove_bridge sha256")
 
     def test_14_a_failed_settlement_fails(self):
         _edit_json(self.bridge / "run-1" / "run.json", lambda r: r.update(settle_exit=1))

@@ -5,12 +5,17 @@ container.json, run-N/run.json, prove.log, settle.log, samples.csv, tampered-*.l
 build box's logs of the binaries it proved with (box/), summary.json (summarize.py's tables) and README.md.
 `lez040-run-device` checks, from those files alone:
 
-- each container ran the stage's binaries (its own hash check of the stage against the stage's MANIFEST.json), r0vm
-  3.1.0 as the prover, real proofs (RISC0_DEV_MODE 0), 8 or 16 CPUs (its CPU count equal to its cgroup's quota) and a
-  16 GiB limit, at least one container of each job at 8 CPUs (the declared minimum), and the
+- the record holds exactly the runs it states (EXPECTED_RUNS: three attestations and two claim-and-burn runs at 8 CPUs,
+  one of each at 16), no more and no fewer;
+- each container ran the build box's stage: its stage manifest (source commit, image ids, every file's size and
+  sha256) is one of the two box/stage.log printed, its binary's and r0vm's sha256 are the ones box/stage.log printed,
+  and its own hash check of the stage held; r0vm 3.1.0 as the prover, real proofs (RISC0_DEV_MODE 0), 8 or 16 CPUs
+  (requested and limited: the declared request, the cgroup's quota over a 100,000 us period, the affinity) and a 16 GiB
+  limit (declared and the cgroup's); and the
   image ids the binaries reported are this tree's v0.4.0 guests' (lez/results/v0.4.0/ids-v0.4.0.tsv: ferrata_consumer
   and ferrata_lez for the attestation, ferrata_bridge for the claim and burn);
-- every run exited 0 and settled each of its transactions with the receipt verified (LEZ's settlement, exit 0, its
+- every run exited 0 (run.json and GNU time agree; no panic, fatal error or kill in its prove.log or settle.log) and
+  settled each of its transactions with the receipt verified (LEZ's settlement, exit 0, its
   "SETTLED FROM ... (receipt verified)" line naming the transaction's receipt and size); in run 1 each transaction with
   one flipped bit was refused (a non-zero exit, LEZ's "Invalid privacy preserving execution circuit proof");
 - each proven transaction in the record is the size and sha256 its run.json states and the size its prove.log states;
@@ -40,7 +45,14 @@ JOBS = {
     "bridge-pad": {"txs": ("tx-claim.borsh", "tx-burn.borsh"), "ids": {"bridge image": "ferrata_bridge"}},
 }
 PROOF_OF = {"tx-attest.borsh": "private attestation", "tx-claim.borsh": "private claim", "tx-burn.borsh": "private burn"}
-CPU_QUOTAS, MEMORY_LIMIT = {"8": "800000", "16": "1600000"}, "17179869184"  # CPUs of 100,000 us each; 16 GiB
+CPU_QUOTAS, CPU_PERIOD, MEMORY_LIMIT = {"8": "800000", "16": "1600000"}, "100000", "17179869184"  # 16 GiB
+MEMORY_MIB = 16384
+# Every run the record states, by container and job (README.md's tables): no fewer, no more.
+EXPECTED_RUNS = {"cpu8-a/attest-pad": [1], "cpu8-b/attest-pad": [1, 2], "cpu8-a/bridge-pad": [1, 2],
+                 "cpu16/attest-pad": [1], "cpu16/bridge-pad": [1]}
+STAGE_LOG = "box/stage.log"
+# What a finished, unharmed run's logs never hold (a tampered transaction's refusal panics in tampered-*.log only).
+BAD_MARKS = ("panicked at", "fatal runtime error", "Killed", "SIGKILL", "out of memory")
 REFUSAL = "Invalid privacy preserving execution circuit proof"
 # device_workload.rs's v040 names, per proof: the padded pair, the transitions.
 PINS = {"private attestation": ("ATTEST_PADDED", "ATTEST_TRANSITIONS", "ATTEST"),
@@ -90,6 +102,26 @@ def _int(s: str) -> int:
     return int(s.replace("_", ""))
 
 
+def _stage(root: Path, problems: list) -> tuple[list, dict]:
+    """The stage manifests box/stage.log printed (JSON objects) and the sha256 lines it printed, by file."""
+    text = (root / RECORD / STAGE_LOG).read_text(errors="replace")
+    objs, depth, start = [], 0, None
+    for i, ch in enumerate(text):
+        if ch == "{":
+            depth, start = depth + 1, (i if depth == 0 else start)
+        elif ch == "}" and depth:
+            depth -= 1
+            if depth == 0:
+                try:
+                    objs.append(json.loads(text[start:i + 1]))
+                except ValueError:
+                    pass
+    sums = {m.group(2): m.group(1) for m in re.finditer(r"^([0-9a-f]{64})  (\S+)$", text, re.M)}
+    if not objs or not sums:
+        problems.append(f"{RECORD}/{STAGE_LOG}: no stage manifest or sha256 lines")
+    return objs, sums
+
+
 @check(id="lez040-run-device", family="record", mode="offline", needs=("python3",),
        title="LEZ v0.4.0's device proofs at the declared minimum: real proofs, verified, summarized and pinned",
        what=f"{RECORD}/: each container's binaries, prover and limits; each run's exit, settlement and tamper refusal; "
@@ -101,6 +133,12 @@ def lez040_run_device(ctx):
     problems, lines = [], []
     ids = _ids(root)
     job_dirs = sorted((root / RECORD).glob("runs/*/*"))
+    staged, sums = _stage(root, problems)
+    found = {}
+    for d in job_dirs:
+        found[f"{d.parent.name}/{d.name}"] = sorted(int(rd.name.split("-")[1]) for rd in d.glob("run-*"))
+    if found != EXPECTED_RUNS:
+        problems.append(f"{RECORD}/runs: the runs are {found}, the record states {EXPECTED_RUNS}")
     seen = {job: 0 for job in JOBS}
     minimum = {job: 0 for job in JOBS}
     for d in job_dirs:
@@ -118,11 +156,26 @@ def lez040_run_device(ctx):
             problems.append(f"{rel}/container.json: RISC0_DEV_MODE is not 0 (no real proof)")
         cg = c.get("cgroup") or {}
         cpus = c.get("nproc")
-        if (CPU_QUOTAS.get(cpus), MEMORY_LIMIT) != (cg.get("cpu/cpu.cfs_quota_us"), cg.get("memory/memory.limit_in_bytes")):
-            problems.append(f"{rel}/container.json: not 8 or 16 CPUs held by its quota with a 16 GiB limit ({cpus}, "
-                            f"{cg.get('cpu/cpu.cfs_quota_us')}, {cg.get('memory/memory.limit_in_bytes')})")
+        held = (cg.get("cpu/cpu.cfs_quota_us"), cg.get("cpu/cpu.cfs_period_us"), cg.get("memory/memory.limit_in_bytes"))
+        declared = c.get("declared") or {}
+        if cpus not in CPU_QUOTAS or held != (CPU_QUOTAS[cpus], CPU_PERIOD, MEMORY_LIMIT) \
+                or c.get("sched_getaffinity") != int(cpus) \
+                or declared != {"modal_cpu_request_and_limit": float(cpus), "modal_memory_mib_request_and_limit": MEMORY_MIB}:
+            problems.append(f"{rel}/container.json: not 8 or 16 CPUs requested and held (quota over a {CPU_PERIOD} us "
+                            f"period, affinity) with a 16 GiB limit ({cpus}, {held}, {c.get('sched_getaffinity')}, "
+                            f"{declared})")
         elif cpus == "8":
             minimum[job] += 1
+        manifest = c.get("manifest")
+        if manifest not in staged:
+            problems.append(f"{rel}/container.json: its stage manifest is none of those {STAGE_LOG} printed")
+        binary = {"attest-pad": "attest/prove_attest", "bridge-pad": "bridge/prove_bridge"}[job]
+        mine = ((manifest or {}).get("files") or {}).get(binary.split("/")[1], {}).get("sha256")
+        if mine is None or sums.get(binary) != mine:
+            problems.append(f"{rel}/container.json: its {binary} sha256 {mine} is not {STAGE_LOG}'s {sums.get(binary)}")
+        if c.get("r0vm_sha256") != sums.get("r0vm/r0vm"):
+            problems.append(f"{rel}/container.json: r0vm sha256 {c.get('r0vm_sha256')} is not {STAGE_LOG}'s "
+                            f"{sums.get('r0vm/r0vm')}")
         reported = str(c.get("image_ids", ""))
         for label, guest in JOBS[job]["ids"].items():
             m = re.search(rf"{label} ([0-9a-f]{{64}})", reported)
@@ -136,10 +189,15 @@ def lez040_run_device(ctx):
             seen[job] += 1
             r = json.loads((rd / "run.json").read_text())
             where = rd.relative_to(root)
-            if r.get("exit_code") != 0 or r.get("settle_exit") != 0:
-                problems.append(f"{where}: prove exit {r.get('exit_code')}, settle exit {r.get('settle_exit')}")
+            if r.get("exit_code") != 0 or r.get("settle_exit") != 0 or (r.get("gnu_time") or {}).get("exit_status") != "0":
+                problems.append(f"{where}: prove exit {r.get('exit_code')} (GNU time {(r.get('gnu_time') or {}).get('exit_status')}),"
+                                f" settle exit {r.get('settle_exit')}")
             settle = (rd / "settle.log").read_text(errors="replace")
             prove = (rd / "prove.log").read_text(errors="replace")
+            for name, text in (("prove.log", prove), ("settle.log", settle)):
+                bad = [m for m in BAD_MARKS if m in text]
+                if bad:
+                    problems.append(f"{where}/{name}: {bad[0]!r} in a run that says it finished")
             for t in JOBS[job]["txs"]:
                 f = rd / t
                 if not f.is_file():

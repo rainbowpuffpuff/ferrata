@@ -8,7 +8,8 @@ proofs ran for real (`RISC0_DEV_MODE=0`) on LEZ v0.4.0, in the shape the binarie
 wallet pads every private transaction), in cloud containers held to the minimum: 8 CPUs and a hard 16 GiB limit
 (request = limit), `r0vm` 3.1.0 as the prover, and once more each at 16 CPUs (what an 8-core x86 laptop's 16 threads
 give, the release candidates' second pass). Measured on 28 November 2026; every figure below is in the logs under
-[`runs/`](runs/), and [`summarize.py`](summarize.py) recomputes the tables from them
+[`runs/`](runs/) (the harness executor's counts, compared in the transitions' bullet below, are in
+[`pins/dev-mode-v040.log`](pins/dev-mode-v040.log)), and [`summarize.py`](summarize.py) recomputes the tables from them
 (`python3 -I lez/results/v0.4.0/p4-minimum/summarize.py --check`; `python3 -I scripts/verify.py lez040-run-device`
 re-reads the whole record and holds `lez/harness/tests/device_workload.rs`'s v0.4.0 pins to it).
 
@@ -85,7 +86,9 @@ circuit over them). Peak memory: `r0vm`'s resident set (GNU time) and the contai
    unchanged, `P4_CPU=8 P4_MEM_MIB=16384 modal run minimum.py::main --job attest-pad --runs 2` and `--job bridge-pad
    --runs 2` (each run: GNU time around the binary with `RISC0_DEV_MODE=0 RISC0_INFO=1 RUST_LOG=info`, the memory
    sampler, then the settlement with the receipt verified; after run 1 the tampered transactions). The first attestation
-   container was preempted by the cloud during its second run; its finished first run is `runs/cpu8-a/attest-pad/`, and
+   container was preempted by the cloud during its second run (the Modal client printed "Container terminated due to
+   preemption. Your Function will be restarted with the same input."; its log is not committed, it names the cloud
+   workspace); its finished first run is `runs/cpu8-a/attest-pad/`, and
    the restarted container's runs are `runs/cpu8-b/attest-pad/`. The claim and burn are one run of `prove_bridge`
    (`runs/cpu8-a/bridge-pad/`), so they share its memory figure. The 16-CPU runs (`runs/cpu16/`) are the same stage in a
    second Volume, `P4_CPU=16`, `--runs 1`.
