@@ -1,0 +1,7 @@
+upstream exit 0 6 s 10:17:58
+r0vm exit 0 1 s 10:17:59
+copy exit 0 12 s 10:18:11
+build exit 0 635 s 10:28:46
+costs exit 0 92 s 10:30:18
+privacy exit 1 156 s 10:32:54
+ALL DONE (the last three lines restored from the job's own output: a second build-box call synced this file while the job ran)

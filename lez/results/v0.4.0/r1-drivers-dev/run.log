@@ -1,0 +1,112 @@
+66466e83abdfecfca097690b05c5e45eb8ed50bb4f9f5536ca8a02bd9550e761  <scratch>
+acf5aad4ea41d112a8025dcdbe4ddfd5aabc00e3b98141c2e843e5de935c35e1  <scratch>
+== Bedrock: the sequencer's in-process mock (LEZ's `standalone` feature); no Logos Blockchain node runs
+== sequencer: sequencer_service_standalone (8dce25a8ad4d1ba9a442d6435981c6c332ca061dedde0aa78f1aecbbf729ef3c), pid 19778, RPC 127.0.0.1:3040
+   head block 1, 2 s after the sequencer was started
+command: <scratch>/bin/sequencer_service_standalone start <scratch>/run/sequencer_home --rpc-listen-address 127.0.0.1:3040 
+RISC0_* variables in the sequencer's environment: RISC0_HOME=<risc0-home> RISC0_DEV_MODE=1 
+(RISC0_DEV_MODE=1, FERRATA_LIVE_SEQUENCER_DEV_MODE: receipts of privacy-preserving transactions are NOT verified; fake receipts are taken)
+== phase info (10:47:45)
+sequencer http://127.0.0.1:3040: head block 1, followed to block 1 (no Bedrock finality: LEZ's mock)
+fee state at height 1: base fee exec 8 / stor 8; block caps exec 10000000 / stor 1000000
+LEZ constants: wallet default gas limit 10000000, TARGET_GAS_EXEC 5000000, MAX_GAS_EXEC 10000000, TARGET_GAS_STOR 500000, MAX_GAS_STOR 1000000, PRIVATE_VERIFY_GAS 409764, private storage gas by size (PROOF_BYTES 223047)
+program: image 95a93abfe4073a7eaad8f86be311af45e7729f1c3dba7f1b0ce016b7b1b8e2f1, 641184 bytes (sha256 66466e83abdfecfca097690b05c5e45eb8ed50bb4f9f5536ca8a02bd9550e761), user ELF 608760 bytes in 7 segment(s)
+scripted: image 0a37d9ba1f59c9abb457f3fd62d6b7bd7e15ccb327d24f847d8cd61f51ce329c, 284236 bytes (sha256 acf5aad4ea41d112a8025dcdbe4ddfd5aabc00e3b98141c2e843e5de935c35e1), user ELF 251812 bytes in 3 segment(s)
+deployments: main 3M25gC1oV7Y4Rn5Rgq5YtMjnMfSshWpGHisFuNKHbFFF, twin BqMwAwgw18MC4VLGEDRV7UuVdycNmbWrneJLAsnYhnqC, scripted 86mjnZoN3ChYur1c7XScfQEZ1jGhV273Jh4uLrVe8BxX
+payer 0: 7VDm7YRPvimbZgCzuFqCGf6RwPsTV3XY5W9DzT71oain holds 10000000000000
+payer 1: 6AtC7ekAeMXh9QgiBoUnsb69SVEnCy9DMhCy4nmJDbkh holds 20000000000000
+payer 2: 7VDm7YRPvimbZgCzuFqCGf6RwPsTV3XY5W9DzT71oain holds 10000000000000
+payer 3: 6AtC7ekAeMXh9QgiBoUnsb69SVEnCy9DMhCy4nmJDbkh holds 20000000000000
+harness tables: 55 rows from <scratch>
+== phase deploy (10:47:46)
+Transaction hash is 9bcbe11b8a15d48e660076d229990ad2bd1e55aa16ba8b92103d8a8dc2a28ece
+Transaction is included in block 2
+Transaction hash is 0b9d8b75fa3e12e5d111df483a9df626c3902b4b94dee310ba50d0a6015a348e
+Transaction is included in block 3
+Transaction hash is 89e3ff5925a9aa9b05a4e1cf81a35da7cfb84a5aec830b6a88990b700a154234
+Transaction is included in block 4
+Transaction hash is 26aea966294dc1a9575d139506faa5d9ba04aaad97d6943bc1f79456b1275c0a
+Transaction is included in block 5
+Transaction hash is c354bfdff9b67fb814e5e7decd6b7777ddfd50a762c0cdaa8b12a175f5e246f2
+Transaction is included in block 6
+Transaction hash is 505d8b89ebe131485adcad6da4e69aa1bff9d01266cb2dd960a6b9111403d227
+Transaction is included in block 7
+Transaction hash is ec248a4e4ff19791195c93915d1e1e1fbcfb13e1fbb198657b6288402039af6a
+Transaction is included in block 8
+Transaction hash is 0ff1743da3256b00652fc4083ea3d852d0efe160f856ee082db280c0afa0a761
+Transaction is included in block 9
+[deploy] deploy main: WriteSegment 7 of 7 (18936 bytes)             applied   gas         0 +   19661 bytes, block    2
+[deploy] deploy main: WriteSegment 6 of 7 (98304 bytes)             applied   gas     18942 +   99028 bytes, block    3
+[deploy] deploy main: WriteSegment 5 of 7 (98304 bytes)             applied   gas     98342 +   99028 bytes, block    4
+[deploy] deploy main: WriteSegment 4 of 7 (98304 bytes)             applied   gas     98342 +   99028 bytes, block    5
+[deploy] deploy main: WriteSegment 3 of 7 (98304 bytes)             applied   gas     98342 +   99028 bytes, block    6
+[deploy] deploy main: WriteSegment 2 of 7 (98304 bytes)             applied   gas     98342 +   99028 bytes, block    7
+[deploy] deploy main: WriteSegment 1 of 7 (98304 bytes)             applied   gas     98342 +   99028 bytes, block    8
+[deploy] deploy main: CreateHeader (immutable) at 3M25gC1oV7Y4Rn5Rgq5YtMjnMfSshWpGHisFuNKHbFFF applied   gas    608994 +     720 bytes, block    9
+[deploy] main: image 95a93abfe4073a7eaad8f86be311af45e7729f1c3dba7f1b0ce016b7b1b8e2f1 at 3M25gC1oV7Y4Rn5Rgq5YtMjnMfSshWpGHisFuNKHbFFF (computed by the sequencer's loader), immutable
+Transaction hash is 644fd0eb9fb249e4df451c968616ae2527e7cf79a5b33a8705ab50a25b695144
+Transaction is included in block 10
+Transaction hash is c8b1b4c4019081728d3b0982641c82bd8544ab5fe73f714941ecc9365578f9fd
+Transaction is included in block 11
+Transaction hash is 8474ec8ba38a1a0c585cfe9d9fe9cda9df622ef58ae5c3cfa268645bc86a317d
+Transaction is included in block 12
+Transaction hash is d39db88ea402ceab3f8321a8bacaeee4de7de76f519bbeec82be3f279811b7fc
+Transaction is included in block 13
+Transaction hash is 195a22297d4b0c797b2ead9896bcf5e8fa810bb46278e68342d932658e860558
+Transaction is included in block 14
+Transaction hash is d163dc13d110c1be1c71c011f1db5b5b26b8a8a782468f8fe77719e7aa5be8b1
+Transaction is included in block 15
+Transaction hash is 36065b07ff68a96be77e8f5b3fdbe45c54a993f2d20b0d74b4fe0f67516404ee
+Transaction is included in block 16
+Transaction hash is 80d5fc3c5fad8a160ab069ba223f5e6a853b4c525027ee1fd841f54ec1fb952f
+Transaction is included in block 17
+[deploy] deploy twin: WriteSegment 7 of 7 (18936 bytes)             applied   gas         0 +   19628 bytes, block   10
+[deploy] deploy twin: WriteSegment 6 of 7 (98304 bytes)             applied   gas     18942 +   99028 bytes, block   11
+[deploy] deploy twin: WriteSegment 5 of 7 (98304 bytes)             applied   gas     98342 +   99028 bytes, block   12
+[deploy] deploy twin: WriteSegment 4 of 7 (98304 bytes)             applied   gas     98342 +   99028 bytes, block   13
+[deploy] deploy twin: WriteSegment 3 of 7 (98304 bytes)             applied   gas     98342 +   99028 bytes, block   14
+[deploy] deploy twin: WriteSegment 2 of 7 (98304 bytes)             applied   gas     98342 +   99028 bytes, block   15
+[deploy] deploy twin: WriteSegment 1 of 7 (98304 bytes)             applied   gas     98342 +   99028 bytes, block   16
+[deploy] deploy twin: CreateHeader (immutable) at BqMwAwgw18MC4VLGEDRV7UuVdycNmbWrneJLAsnYhnqC applied   gas    608994 +     720 bytes, block   17
+[deploy] twin: image 95a93abfe4073a7eaad8f86be311af45e7729f1c3dba7f1b0ce016b7b1b8e2f1 at BqMwAwgw18MC4VLGEDRV7UuVdycNmbWrneJLAsnYhnqC (computed by the sequencer's loader), immutable
+Transaction hash is db0f6084573b7e6d9b769334d36111dd88784c2205e7dab468f30164c0dbed80
+Transaction is included in block 18
+Transaction hash is 1fc8e09fb0f7b336eaa93ff7d6f510987cac8676b53c2c37447fcff394c2e677
+Transaction is included in block 19
+Transaction hash is 80dd1f7ef8ce283239cb700be429e16cd77d250d49880e604b29028c8bff17cd
+Transaction is included in block 20
+Transaction hash is 583ad1021d0589cf9e9d169c1d86ba6075285f4a91ebf1d8ece1a5376b5ecbf7
+Transaction is included in block 21
+[deploy] deploy scripted: WriteSegment 3 of 3 (55204 bytes)         applied   gas         0 +   55896 bytes, block   18
+[deploy] deploy scripted: WriteSegment 2 of 3 (98304 bytes)         applied   gas     55210 +   99028 bytes, block   19
+[deploy] deploy scripted: WriteSegment 1 of 3 (98304 bytes)         applied   gas     98342 +   99028 bytes, block   20
+[deploy] deploy scripted: CreateHeader (immutable) at 86mjnZoN3ChYur1c7XScfQEZ1jGhV273Jh4uLrVe8BxX applied   gas    251894 +     720 bytes, block   21
+[deploy] scripted: image 0a37d9ba1f59c9abb457f3fd62d6b7bd7e15ccb327d24f847d8cd61f51ce329c at 86mjnZoN3ChYur1c7XScfQEZ1jGhV273Jh4uLrVe8BxX (computed by the sequencer's loader), immutable
+== phase replay (10:52:47)
+[replay] Init Init                                                  reverted       gas   4000000 block   22 + 14.0s df713cc250d30aa5c41758330744455bc9cbcf0d4a7c425ae0a31ef80599b489
+Error: Init Init: expected to apply, got reverted  Execution outside of the validity window
+== phase replay FAILED (exit 1)
+blocks: 1..=22
+transactions: 21 sent; 20 applied, 0 refused with an exit code, 1 reverted otherwise, 0 dropped by the sequencer, 0 rejected at its RPC, 0 unfinished
+charged in all: execution gas 6644738, storage gas 1485741, base fees 65043832
+against the harness tables: 1 transactions have a harness row; execution gas equal in 0, different in 1
+  differs: Init Init live 4000000 harness 210666 (Execution outside of the validity window)
+base fee exec over the blocks: min 8, max 8; blocks finalized on Bedrock at export: 0 of 22
+records written to <scratch>
+# The run's environment
+
+- started 2026-11-28T10:47:42Z, finished 2026-11-28T10:53:03Z (UTC); exit status of the phases: 1
+- phases: info deploy replay private-fake export
+- LEZ: v0.4.0, commit a255b42c0fc80d1cb219454a3a1f5ec3b5d92115, source tree unmodified
+- sequencer: sequencer_service_standalone, sha256 8dce25a8ad4d1ba9a442d6435981c6c332ca061dedde0aa78f1aecbbf729ef3c, built with rustc 1.98.1 (48a229cea 2026-09-01) cargo 1.98.1 (797e8a9bc 2026-08-05) 
+- Bedrock: none; the sequencer's mock Bedrock actor (LEZ's `standalone` feature)
+- sequencer configuration: LEZ's lez/sequencer/service/networks/local.json with the changes of config/sequencer_config.diff
+- RISC0_* variables in the sequencer's environment: RISC0_HOME=<risc0-home> RISC0_DEV_MODE=1 
+- head rewinds in the sequencer's log: 0; inscriptions it gave up on: 0
+- driver: live-driver, built from lez/live/driver at HEAD (uncommitted paths: 37)
+- r0vm: risc0-r0vm 3.1.0
+- guest binaries: program sha256 66466e83abdfecfca097690b05c5e45eb8ed50bb4f9f5536ca8a02bd9550e761, scripted sha256 acf5aad4ea41d112a8025dcdbe4ddfd5aabc00e3b98141c2e843e5de935c35e1
+- machine: 2 CPUs visible, unknown, 64 GiB, Linux 4.19.0-gvisor
+- ports: sequencer RPC 127.0.0.1:3040, metrics 127.0.0.1:9000, Bedrock API 127.0.0.1:18080
+- last block: 22; blocks the sequencer published to Bedrock: 0; its last channel update: 
+== records in <scratch>
