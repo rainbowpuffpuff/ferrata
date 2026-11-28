@@ -135,8 +135,9 @@ account, no Sepolia ETH); the relayer sends `submitCandidate` and, Δ = 3,600 s 
 `FILE.input` (the guest's input, private) and `FILE.json` beside it (`{"kind": "release", "journal": "<hex>"}`, the
 journal the proof must carry, public). `ferrata-bridge-release` refuses without the `.json`. Only the rc3 CLI writes it:
 `deploy/testnet/cli-rc3/cli-rc3.patch` adds five lines to `cli/src/flow.rs` after `--input-out`'s write. The v0.4.0
-CLI (`cli/src/flow.rs` here) writes the input only and prints just the journal's sha256. Give the v0.4.0 CLI the same
-five lines (the clients piece's code) and rebuild it before you run step 2.8. Without them the round trip stops after
+CLI (`cli/src/flow.rs` here, and on `lez-040r-clients` too) writes the input only and prints just the journal's sha256:
+no v0.4.0 build has these lines yet. The clients piece has to add them to the v0.4.0 CLI, and you rebuild it, before you
+run step 2.8. Without them the round trip stops after
 the burn, with the checkpoint final.
 
 ```sh
@@ -147,10 +148,14 @@ ferrata release --input-out release.input     # the holder, after the release de
 
 The prover proves `release_31` and wraps it to Groth16 (GPU time on the prover's account); the relayer checks the call
 with `eth_call` and sends `release`. The recipient gets the denomination less the checkpoint fee (0.1 %) and the relay
-fee. Without the host's relayer: prove and wrap the release elsewhere from the same two files, as the zone runs made
-theirs (`checkpoint/attestor/zone-bridge.sh` stages `releases` and `wraps`: `ferrata-e2e prove` with the `.json` as
-`--meta`, `p254`, `e2e/crown/wrap.py`, `groth16`). Then `ferrata release --self-send --seal seal.hex --keystore me.json
---password-file me.pass --send --yes` (**SENDS on Sepolia**: the holder pays the gas, no relay fee).
+fee. Without the host's relayer, the holder sends it. The journal must then name no relayer and a relay fee of 0, and
+the vault holds the seal to exactly that journal. The files above name the registered relay fee (0.2 % of each
+denomination in `vault/script/DeployVault.s.sol`'s defaults), so make them with `--self-send` instead:
+`ferrata release --self-send --input-out release.input` (with the same five lines, the `.json` beside it). Prove and
+wrap the release elsewhere from those two files, as the zone runs made theirs (`checkpoint/attestor/zone-bridge.sh`
+stages `releases` and `wraps`: `ferrata-e2e prove` with the `.json` as `--meta`, `p254`, `e2e/crown/wrap.py`,
+`groth16`). Then send `ferrata release --self-send --seal seal.hex --keystore me.json --password-file me.pass --send --yes`
+(**SENDS on Sepolia**: the holder pays the gas, no relay fee; the CLI checks the call with `eth_call` first).
 
 ### 2.9 Check (reads only)
 

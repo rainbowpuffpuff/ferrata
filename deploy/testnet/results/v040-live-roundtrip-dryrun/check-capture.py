@@ -77,18 +77,20 @@ def main() -> int:
     ok = tried and m.sync_signature_ok(fu, keys, chain)
     exp(ok or not tried, "finality_update.ssz: the sync committee's BLS signature does not verify")
     distinct = len({pu["next"][i * m.PK:(i + 1) * m.PK] for i in range(m.COMMITTEE)})
+    for p in problems:
+        print("FAIL: " + p)
+    if problems:
+        print("CAPTURE FAILED")
+        return 1
     print(f"{name}: attested slot {pu['attested']['slot']}, period {period}'s committee ({distinct} distinct keys) under "
           "its attested state root (next-committee and finality branches verified; its own signature not checked here)")
     print(f"finality_update.ssz: attested slot {fu['attested']['slot']}, signed at {fu['signature_slot']} by {n}/512; it "
           f"finalizes slot {fin['slot']}, execution block {number} 0x{fin['block_hash'].hex()} (keccak of header.rlp; "
           "finality and block-hash branches verified; a second provider serves the same finalized root and block hash)")
-    print("BLS: " + ("the aggregate signature by the committee update_" + str(period - 1) + " names verifies "
-                     "(FastAggregateVerify, Sepolia's genesis validators root and fork version at the signature slot)"
-                     if ok else "NOT verified" if tried else "not tried (the checks above failed)"))
-    for p in problems:
-        print("FAIL: " + p)
-    print("CAPTURE OK" if not problems else "CAPTURE FAILED")
-    return 0 if not problems else 1
+    print(f"BLS: the aggregate signature by the committee update_{period - 1} names verifies (FastAggregateVerify, "
+          "Sepolia's genesis validators root and fork version at the signature slot)")
+    print("CAPTURE OK")
+    return 0
 
 
 if __name__ == "__main__":
