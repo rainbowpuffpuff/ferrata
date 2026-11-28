@@ -115,25 +115,27 @@ candidates' `BTreeSet<Actor>` had 64), each private transaction's fresh actor (t
 burn's record account) sorts to a position its own id gives, and the gate, cutting that actor's 64 bytes, left its
 authority byte behind at that position. The byte is `None` in all 40 transactions and its position a function of a
 value that is public and fresh anyway: no link. The collector now records each actor as the transaction carries it
-and the gate compares what a cut entry says besides its account (its role, program and authority). Behind it, two more v0.4.0 changes needed the analysis to
-follow: the receipt's claim is always pruned to its digest (LEZ accepts no other encoding), which `adversary.py` now
+and the gate compares what a cut entry says besides its account (its role, program and authority). Behind it, two
+more v0.4.0 changes needed the analysis to follow: the receipt's claim is always pruned to its digest (LEZ accepts no other encoding), which `adversary.py` now
 ties to the transaction's own message from the public bytes; and the block publishes each transaction's receipt
 (LEZ #1107), whose refund (the reserve less the fee charged) moves with the base fee, itself the gas priced at one
 pair of base fees (8 × (execution + storage gas) in every record). With those, every verdict is
 the release candidates': the gate passes on every private default (a private claim is 3,345 bytes in dev mode, a burn
 2,828: the pruned fake receipt is 34 bytes), the adversary is at chance on both legs (5.0%, 0 of 20 identified) and
 at 100% on the three controls, 0 of 680 hidden values are found, recovery is complete. CI's job ran as `ci.yml` has it
-(`FERRATA_LEZ_TAG=v0.4.0 scripts/ci/lez-harness.sh --shard updater-privacy`, on the build box) twice: the first run's
-tables are [`generated-v0.4.0/`](generated-v0.4.0/); the second passed all 33 checks against them and the negative
-controls (272 of 272 planted leaks caught, 16 of 16 weakened detectors caught). Its raw data differ from the first's only
-in the public transactions' signatures, which v0.4.0 randomizes and the gate classes as fresh randomness; every private
-claim and burn is byte for byte the same. **In LEZ's wallet shape** (`FERRATA_PRIVACY_SHAPE=wallet`: seven private
-actions with dummies, notes padded, the fee refunded to the payer's alias under a recovery binding, the wallet's own
-randomness; claims 15,435 bytes, burns 14,876), all 29 checks but the published comparison pass: the gate on every
+(`FERRATA_LEZ_TAG=v0.4.0 scripts/ci/lez-harness.sh --shard updater-privacy`, on the build box) five times: the first
+run's tables are [`generated-v0.4.0/`](generated-v0.4.0/); each later run, one after every change to the analysis
+the reviews brought and the last at the final one, passed all 33 checks against them and the negative controls (272
+of 272 planted leaks caught, 16 of 16 weakened detectors caught). The second run's raw data differ from the first's
+only in the public transactions' signatures, which v0.4.0 randomizes and the gate classes as fresh randomness; every
+private claim and burn is byte for byte the same. **In LEZ's wallet shape** (`FERRATA_PRIVACY_SHAPE=wallet`: seven private
+actions with dummies, notes padded, the fee refunded to the payer's alias under a recovery binding, the dummies' and
+the recovery note's randomness from the operating system as the wallet draws it; claims 15,435 bytes, burns 14,876), all 29 checks but the published comparison pass: the gate on every
 private default, the adversary at chance on both legs, nothing hidden found, recovery complete. The release candidates'
-tables reproduce unchanged in both runs. On v0.4.0, CI also decodes every byte of the run's private transactions
-([`../../scripts/privacy/lez040_layout.py`](../../scripts/privacy/lez040_layout.py)) and fails if a varying byte lies
-outside a named field, or if a value the gate cuts as a nullifier or fresh randomness occurs in two transactions (a
+tables reproduce unchanged in every run. After the suite, the integrated `ci.yml`'s job `lez-040-privacy` runs
+`FERRATA_PRIVACY_DIR=target/privacy python3 -I scripts/privacy/test_lez040_layout.py`, which decodes every byte of the
+run's private transactions ([`../../scripts/privacy/lez040_layout.py`](../../scripts/privacy/lez040_layout.py)) and
+fails if a varying byte lies outside a named field, or if a value the gate cuts as a nullifier or fresh randomness occurs in two transactions (a
 stable per-user value in a field the gate takes for fresh would repeat across its owner's claim and burn). What v0.4.0
 changed and how each change was judged: [`v0.4.0-review.md`](v0.4.0-review.md).
 

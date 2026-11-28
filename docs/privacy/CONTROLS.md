@@ -15,8 +15,10 @@ at this worktree's path, image `ccde6171…71dd`, [`controls/baseline/summary.md
 **On LEZ v0.4.0 (28 November 2026).** CI's job `lez-040 (updater-privacy)` runs `controls.py` after the gate on the
 v0.4.0 suite's data; on the build box (the shard as `ci.yml` runs it, lez-040r-privacy `a5ba69cf`) all 272 planted
 leaks were caught and all 16 weakened detectors missed one the real gate finds. The v0.4.0 rules the gate gained
-(a cut actor entry's role, program and authority; the pruned claim; the refund) have their own negative cases in
-[`../../scripts/privacy/test_v040.py`](../../scripts/privacy/test_v040.py), each rule mutated away failing one.
+(a cut actor entry's role, program and authority; the pruned claim's journal; the base fee and refund; a recovery
+address cut only as a classified value) have their own positive and negative cases in
+[`../../scripts/privacy/test_v040.py`](../../scripts/privacy/test_v040.py); during the reviews each rule was also
+removed or weakened in a scratch copy, and a test failed every time.
 
 ## The gate
 
