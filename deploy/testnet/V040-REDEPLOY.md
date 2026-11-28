@@ -319,10 +319,11 @@ gates on staged artifacts need the owner's files, and these are still missing:
 - **Host binaries and their records.** `ferrata-day1` and `ferrata-updater` have v0.4.0 code (built with v0.4.0
   selected; the updater's recorded-data tests and demo at the integration, `docs/port-v0.4.0/harness-a7a45cb6/`; the
   attestation program's Init, period and finality updates and the live driver's private attestation on v0.4.0,
-  `e2e/runs/ci-sequencer-attest-v040/`). No committed record names their v0.4.0 build's sha256
-  (`lez/results/v0.4.0/host-binaries.sha256`, which `host-binaries` reads, does not exist yet), so the gate fails for
-  them. The clients' tools are recorded in `cli/results/v040-box-builds-1/SHA256SUMS` (lez-040-clients), `seqnet-fund`
-  among them; `cli/v040/build.sh`'s release target leaves `seqnet-fund` out, so build it as that record says.
+  `e2e/runs/ci-sequencer-attest-v040/`). Their v0.4.0 builds are recorded in
+  `lez/results/v0.4.0/host-binaries.sha256` (`host-binaries.md`: from `lez-040-core` `ab7d51c4`), the clients' tools in
+  `cli/results/v040-box-builds-1/SHA256SUMS` (lez-040-clients), `seqnet-fund` among them (`cli/v040/build.sh`'s release
+  target leaves it out: build it as that record says). The `host-binaries` gate takes exactly those builds; `attest-monitor`
+  has a record there too but no test against a running v0.4.0 host.
 - **A rehearsal of the host itself.** The updater and monitor against a v0.4.0 sequencer as the host runs them, the
   published-account sweep, the gas drop (`ferrata-gasdrop-setup` records the relayer's typed initial key and §3.8 funds
   it with `--to-pk`, tested offline, never run), and the explorer's recursion fallback (rc3's only; its artifacts are
