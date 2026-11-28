@@ -203,7 +203,7 @@ build box use untracked files too). Tests: [`scripts/test_fetch_native.py`](../s
 [`scripts/test_release_manifest.py`](../scripts/test_release_manifest.py) (25),
 [`scripts/test_release_scripts.py`](../scripts/test_release_scripts.py) (13: the release path end to end with stub
 cargo, forge, rustc, r0vm and nm, including review-fix-supply's failed-build case),
-[`scripts/test_deny_all.py`](../scripts/test_deny_all.py) (14).
+[`scripts/test_deny_all.py`](../scripts/test_deny_all.py) (13).
 
 ### Release 0.1.0-rc.1 (`releases/0.1.0-rc.1/`)
 

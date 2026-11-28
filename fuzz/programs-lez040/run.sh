@@ -2,8 +2,8 @@
 # fuzz/programs-lez040: fuzz/programs' bridge_handle on LEZ v0.4.0 (the bridge's v0.4.0 source, LEZ v0.4.0's
 # ReceiveInput with grants). Run from the repository root, with the LEZ clones beside it (scripts/fetch-upstream.sh):
 #   bash fuzz/programs-lez040/run.sh            (FUZZ_SECS, default 900; FUZZ_TMP, default fuzz/programs-lez040/runs/last)
-# lez-select.sh v0.4.0 first (the wire crates must point at v0.4.0), restored to v0.4.0-rc1 at the end whatever
-# happens; cargo fuzz build (debug assertions, overflow checks); fuzz/programs' regressions replayed; then FUZZ_SECS
+# lez-select.sh v0.4.0 first, restored to v0.4.0-rc1 at the end whatever happens (as the run of results/ did; the wire
+# crates no longer need it since they build on v0.4.0 through v040-wire/'s manifests); cargo fuzz build (debug assertions, overflow checks); fuzz/programs' regressions replayed; then FUZZ_SECS
 # of libFuzzer's fork mode (one worker per CPU, at most 16) seeded with fuzz/programs' corpus. Logs into
 # fuzz/programs-lez040/results/. (The box job of results/ ran these steps from a scratch copy of this script.)
 set -uo pipefail

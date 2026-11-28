@@ -1,0 +1,19 @@
+# lez/wire as `lez/scripts/lez-select.sh v0.4.0` builds it, for fuzz/programs-lez040 only: its source (lez/wire/src,
+# unchanged) on LEZ v0.4.0's lee_core. The selection changes nothing else in lez/wire/Cargo.toml, so this manifest is
+# that one with v0.4.0's path, wherever lez/ is selected (as committed: v0.4.0-rc1); keep its dependencies the same.
+[package]
+name = "ferrata-lez-wire"
+description = "lez/wire on LEZ v0.4.0, for fuzz/programs-lez040"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[lib]
+path = "../../../../lez/wire/src/lib.rs"
+
+[dependencies]
+ferrata-core = { path = "../../../../crates/ferrata-core", default-features = false }
+lee_core = { path = "../../../../../upstream/lez-v0.4.0/lee/state_machine/core" }
+borsh = { version = "=1.6.1", features = ["derive"] }
+sha2 = { version = "0.10", default-features = false }

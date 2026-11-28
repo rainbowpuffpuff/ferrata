@@ -20,10 +20,6 @@ For each workspace, one cargo-deny run (`--all-features --locked`) checks bans, 
   - a Logos Core module's library (modules/*/rust-lib) whose staged copies are absent: the missing Cargo.toml lies
     inside the module's directory, in a path git ignores (its staging copies: logos-rust-sdk-src, rust-lib/staged/,
     rust-lib/crates/, ...; `git check-ignore`, or the .gitignore files where there is no .git).
-- a workspace that builds on one LEZ selection only (its Cargo.toml's `[package.metadata.ferrata] lez-select = "TAG"`:
-  fuzz/programs-lez040, whose wire crates point at LEZ v0.4.0 once `lez/scripts/lez-select.sh v0.4.0` has run) is
-  SKIPPED, cargo not run, while lez/ is on another selection (`lez-select.sh --show`); CI's deps job selects the tag
-  and checks it there with --require-all.
 - advisories (RustSec vulnerabilities, unmaintained and unsound crates, and yanked versions): `report` (the default)
   lists them and does not fail; `baseline` fails on any one that FILE (default scripts/deny-advisories-baseline.txt)
   does not accept for that workspace (each line: an advisory id, `yanked:CRATE@VERSION` or `CODE:CRATE@VERSION`,
@@ -33,7 +29,7 @@ For each workspace, one cargo-deny run (`--all-features --locked`) checks bans, 
 --out DIR: one JSON log per workspace (cargo-deny's own lines, machine paths replaced by . and ~) and summary.tsv.
 --write-baseline FILE: write every advisory and yanked crate found, with the workspaces it is in.
 Exit status 0 when every workspace passed or was skipped as above, 1 otherwise. Needs cargo-deny 0.20 on PATH.
-Standard library only (tomllib: Python 3.11 or later).
+Standard library only.
 """
 import argparse
 import datetime
@@ -42,7 +38,6 @@ import os
 import re
 import subprocess
 import sys
-import tomllib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHECK_BITS = {"advisories": 1, "bans": 2, "licenses": 4, "sources": 8}
@@ -138,26 +133,6 @@ def skip_reason(stderr, root, ws):
         if not under(p, root) and under(p, parent) and not under(p, cargo_home()):
             return f"needs {scrub(p, root)} (beside the repository, absent)"
     return None
-
-
-def built_on(root, ws):
-    """The LEZ selection a workspace builds on only (its Cargo.toml's `[package.metadata.ferrata] lez-select`), or None."""
-    try:
-        with open(os.path.join(root, ws, "Cargo.toml"), "rb") as f:
-            meta = tomllib.load(f).get("package", {}).get("metadata", {})
-    except (OSError, tomllib.TOMLDecodeError):
-        return None
-    tag = meta.get("ferrata", {}).get("lez-select") if isinstance(meta.get("ferrata"), dict) else None
-    return tag if isinstance(tag, str) else None
-
-
-def lez_selection(root):
-    """The LEZ tag lez/'s manifests point at (`lez/scripts/lez-select.sh --show`), or None where it cannot tell."""
-    script = os.path.join(root, "lez", "scripts", "lez-select.sh")
-    if not os.path.isfile(script):
-        return None
-    r = subprocess.run(["bash", script, "--show"], capture_output=True, text=True)
-    return (r.stdout.strip() or None) if r.returncode == 0 else None
 
 
 def config_for(root, ws, explicit):
@@ -268,17 +243,9 @@ def main():
     if a.out:
         os.makedirs(a.out, exist_ok=True)
     rows, seen, bad = [], {}, 0
-    selection = None  # lez/'s LEZ selection: read once, and only if a workspace builds on one selection only
     for ws in todo:
         cfg = config_for(root, ws, explicit)
-        need = built_on(root, ws)
-        if need and selection is None:
-            selection = lez_selection(root) or "an unknown selection"
-        if need and need != selection:
-            status, detail, advs, log = "SKIPPED", f"builds on LEZ's {need} selection only (lez/scripts/lez-select.sh " \
-                f"{need}; lez/ is on {selection}): CI's deps job checks it there", {}, ""
-        else:
-            status, detail, advs, log, _ = run_one(root, ws, cfg, checks)
+        status, detail, advs, log, _ = run_one(root, ws, cfg, checks)
         new = sorted(k for k in advs if ws not in baseline.get(k, ())) if a.advisories == "baseline" else []
         if status == "PASS" and new:
             status, detail = "FAIL", "advisories the baseline does not accept here: " + ", ".join(new)

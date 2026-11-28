@@ -7,8 +7,6 @@
   path inside the repository or inside cargo's home all FAIL, and the run's exit status is 1. The stderr fixtures are
   cargo's own (1.93 / 1.98.1, recorded on the build box: review-fix-supply box C, fix-supply-2 box run 1), with the
   machine's paths replaced by the test's.
-- A workspace that builds on one LEZ selection only (fuzz/programs-lez040) is SKIPPED, cargo not run, while lez/ is on
-  another selection, and checked on its own.
 - The advisories baseline accepts an advisory only in the workspaces its line names; a line naming none is refused.
 - Each workspace is checked with the deny.toml nearest to it (gpu-prover/deny.toml for gpu-prover/prover).
 - The policy files: gpu-prover/deny.toml is the root policy plus exactly the RISC Zero prover's exceptions; NCSA is
@@ -262,43 +260,6 @@ class Run(unittest.TestCase):
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertRegex(r.stdout, r"FAIL +cli .*does not resolve with --locked")
         self.assertIn("1 passed, 1 failed, 1 skipped", r.stdout)
-
-    def test_a_workspace_built_on_one_lez_selection_only(self):
-        """fuzz/programs-lez040 builds on LEZ v0.4.0's selection only ([package.metadata.ferrata] lez-select): on
-        another selection it is skipped, saying which, with cargo not run (its graph would hold both LEZ trees); on its
-        own it is checked; --require-all turns the skip into a failure."""
-        self.workspace("fuzz/programs-lez040", {"metadata": {"rc": 101, "stderr": "error: package collision"}})
-        with open(os.path.join(self.root, "fuzz/programs-lez040/Cargo.toml"), "w") as f:
-            f.write('[package]\nname = "x"\n\n[package.metadata]\ncargo-fuzz = true\n\n'
-                    '[package.metadata.ferrata]\nlez-select = "v0.4.0"\n')
-        self.workspace("ok", {})
-        scripts = os.path.join(self.root, "lez", "scripts")
-        os.makedirs(scripts)
-        with open(os.path.join(scripts, "lez-select.sh"), "w") as f:
-            f.write('[ "$1" = --show ] && cat "$(dirname "$0")/selected"\n')
-
-        def select(tag):
-            with open(os.path.join(scripts, "selected"), "w") as f:
-                f.write(tag + "\n")
-
-        select("v0.4.0-rc1")
-        r = self.run_all("--advisories", "off")
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertRegex(r.stdout, r"SKIPPED fuzz/programs-lez040 .*builds on LEZ's v0\.4\.0 selection only "
-                                   r"\(lez/scripts/lez-select\.sh v0\.4\.0; lez/ is on v0\.4\.0-rc1\)")
-        self.assertIn("1 passed, 0 failed, 1 skipped", r.stdout)
-        self.assertFalse(os.path.exists(self.deny_log) and "programs-lez040" in open(self.deny_log).read())
-        r = self.run_all("--advisories", "off", "--require-all", "fuzz/programs-lez040")
-        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
-        select("v0.4.0")
-        r = self.run_all("--advisories", "off", "--require-all", "fuzz/programs-lez040")
-        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
-        self.assertRegex(r.stdout, r"FAIL +fuzz/programs-lez040 .*does not resolve with --locked: error: package collision")
-        with open(os.path.join(self.root, "fuzz/programs-lez040/fixture.json"), "w") as f:
-            f.write("{}")
-        r = self.run_all("--advisories", "off", "--require-all", "fuzz/programs-lez040")
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertRegex(r.stdout, r"PASS +fuzz/programs-lez040 ")
 
     def test_lock_mismatch_and_deleted_revision_fail(self):
         self.workspace("cli", {"metadata": {"rc": 101, "stderr": LOCKED_MISMATCH}})
