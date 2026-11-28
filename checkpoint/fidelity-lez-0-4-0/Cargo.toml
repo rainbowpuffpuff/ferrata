@@ -1,0 +1,30 @@
+[package]
+name = "fidelity-lez-0-4-0"
+version = "0.1.0"
+description = "Host-only: checkpoint-core's LEZ v0.4.0 block parser, differential against LEZ v0.4.0's own block decoder, on real v0.4.0 blocks and on every one-byte change of them"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+checkpoint-core = { path = "../crates/checkpoint-core", features = ["std", "lez-0-4-0"] }
+# LEZ v0.4.0 (tag clone a255b42c, read-only), by path: its `Block` and the decoder its sequencer reads inscriptions
+# with. `common` pulls in zone-sdk and the Bedrock node, which is why this crate is apart from checkpoint/fidelity.
+common = { path = "../../../upstream/lez-v0.4.0/lez/common" }
+borsh = "1"
+hex = "0.4"
+
+# A workspace of its own (as checkpoint/fidelity): its lockfile is LEZ v0.4.0's, pruned to what this crate uses, so the
+# LEZ crates resolve as LEZ's own build resolves them; checkpoint/'s lockfile is left as it is. Its target directory is
+# checkpoint/target (../.cargo/config.toml).
+[workspace]
+resolver = "2"
+
+[profile.test]
+opt-level = 3
+
+# LEZ v0.4.0's own patches (its Cargo.toml), so its crates build as LEZ builds them.
+[patch.crates-io]
+keccak = { git = "https://github.com/logos-blockchain/sponges", rev = "3a56e99771beedf04946eab21a4a62adc2951377" }
+curve25519-dalek = { git = "https://github.com/risc0/curve25519-dalek", rev = "385adda1fa3b66d9aaa8b8fcc99ddc324d33ba32" }
+crypto-bigint = { git = "https://github.com/risc0/RustCrypto-crypto-bigint", rev = "3ab63a6f1048833f7047d5a50532e4a4cc789384" }

@@ -1,0 +1,2 @@
+lax-bool: exit 101 (every_real_v040_block_reads_the_same_in_both ... ok;receipts_not_numbering_the_user_transactions_are_the_one_documented_difference ... ok;one_byte_changes_truncations_and_an_extension_read_the_same_in_both_or_are_refused_by_both ... FAILED;; 199 of 2392401 differ)
+receipts-unchecked: exit 101 (every_real_v040_block_reads_the_same_in_both ... ok;receipts_not_numbering_the_user_transactions_are_the_one_documented_difference ... FAILED;one_byte_changes_truncations_and_an_extension_read_the_same_in_both_or_are_refused_by_both ... ok;; left: Ok(BothAccept))
