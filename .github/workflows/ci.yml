@@ -237,6 +237,9 @@ jobs:
           export PATH="$R0_RUST/bin:$PATH"
           export RUSTC="$R0_RUST/bin/rustc" RUSTDOC="$R0_RUST/bin/rustdoc_tool_binary"
           cargo test --locked -p checkpoint-core -p attestor-core -p ferrata-attestor
+          # checkpoint-core's third build, LEZ v0.4.0's block layout (feature lez-0-4-0; the port, docs/port-v0.4.0.md
+          # C19): its tests on the four-key v0.4.0 run's 107 inscribed blocks among them.
+          cargo test --locked -p checkpoint-core --features lez-0-4-0
 
   # The LEZ suites (scripts/ci/lez-harness.sh): the attestation and bridge programs through LEZ v0.4.0-rc1's state
   # machine and fee settlement in the harness, every non-feature-gated target of lez/harness and lez/updater (lib unit
