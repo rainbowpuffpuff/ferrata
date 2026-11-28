@@ -2,24 +2,24 @@
   "network": "sepolia",
   "chain_id": 11155111,
   "period": 1425,
-  "attested_slot": 11676416,
-  "signature_slot": 11676417,
+  "attested_slot": 11677440,
+  "signature_slot": 11677441,
   "participants": 474,
-  "finalized_slot": 11676352,
-  "finalized_root": "0xb4de784c95280f3c85f7c05839b1edbf3d4d77320859f32d49e0c0b7f60f36a5",
-  "block": 12228553,
-  "block_hash": "0xd1c0498bc8570f9e0849c6bacc46b1caba22e3b52ab9cec717f4ea2be847d9f8",
-  "state_root": "0x0b29eb219d34d03eeb1291c52147dcc8b2b66783e2a17cc367e1d2e1433737a6",
-  "receipts_root": "0x508245611f05e6acce4c69a469078b238a66a2c77d9d1a6bc7d296cd58a00e41",
-  "receipts": 138,
-  "head_when_fetched": 12228635,
+  "finalized_slot": 11677376,
+  "finalized_root": "0xdf2510f146fbfabc0093f251f1bd00ae2fa62a23594c20d8288295620ef5d5ca",
+  "block": 12229516,
+  "block_hash": "0x2dee5b87ced563e5576fe653d9f5bd8b7822ec1b01a39a6a8c83ed0893583fe7",
+  "state_root": "0xa30daa042139b9844958fa488030447c69daf070452c0796119f58a850be1491",
+  "receipts_root": "0x6efb3503b3b4523085aca8a189c754f0ec6ea060965f99b8d79f51c2a407f58a",
+  "receipts": 112,
+  "head_when_fetched": 12229595,
   "storage": [
     {
       "address": "0x1c7d4b196cb0c7b01d743fbc6116a902379c7238",
       "slots": [
         {
           "slot": "0x000000000000000000000000000000000000000000000000000000000000000b",
-          "value": "0x0000000000000000000000000000000000000000000000009512c99f57706d09",
+          "value": "0x0000000000000000000000000000000000000000000000009512c99e8714e71f",
           "getter": "totalSupply()"
         }
       ]
@@ -27,14 +27,14 @@
   ],
   "same_address": null,
   "transfer": {
-    "tx_index": 4,
+    "tx_index": 7,
     "log_index": 0,
-    "block_log_index": 5,
-    "logs_in_receipt": 17,
-    "token": "0xf6081c62c44e85a025101c99fb9f74afc36b23ca",
-    "from": "0x3ec84659862c59619e82f16b787b798bd423d038",
-    "to": "0x8b2a1415b29c72bc22c4d74a8b899badef451d18",
-    "value": "0x000000000000000000000000000000000000000000000000011319582ca06654"
+    "block_log_index": 6,
+    "logs_in_receipt": 3,
+    "token": "0x77f32fbac87bf25b70b412f5fa8e20ede34ef1cb",
+    "from": "0xb83540da4d49cecc55a3fef0f0e2c3354041dbaa",
+    "to": "0x1427ff8c905fd62d8d6fc9b5bb040c5207303fa7",
+    "value": "0x00000000000000000000000000000000000000000001756726ae930272339341"
   },
   "deposits": null,
   "updates": [],

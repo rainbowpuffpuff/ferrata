@@ -1,6 +1,6 @@
 # Sepolia: a Gloas bootstrap of period 1425 (slot 11,673,600) and the period updates from it
 
-Fetched by `scripts/fetch-sepolia-checkpoint.py` between 2026-11-28T07:18:56Z and 2026-11-28T07:18:57Z (UTC). Every request went
+Fetched by `scripts/fetch-sepolia-checkpoint.py` between 2026-11-28T10:23:46Z and 2026-11-28T10:23:47Z (UTC). Every request went
 to a public endpoint without an API key, with User-Agent `curl/8`. Responses are stored byte for byte,
 except the `updates` stream, which is split into one file per period with its 8-byte length and 4-byte fork
 digest removed (the digests are listed below). `SHA256SUMS` pins every file.
@@ -34,7 +34,7 @@ finalized header at that time, which the updates move forward).
 | chain | Sepolia: chain id 11155111, `genesis_validators_root` 0xd8ea171f3c94aea21ebc42a1ed61052acf3f9209c00e4efbaaddac09ed9b8078; Gloas since epoch 353,024 (version 0x90000076) |
 | bootstrap (Gloas layout, 25,472 bytes) | slot 11,673,600 (2026-11-27T22:00:00Z), period 1425, block root 0x065d112a62a2b7d5249762cdbce437c2155425a8dc232c9b9b7c289af1ac5bb1 (the second provider's, `beacon_header_11673600_second.json`) |
 | its weak-subjectivity end (3,532 epochs) | slot 11,786,656, 2026-12-13T14:51:12Z |
-| finality update (Gloas) | attested slot 11,676,384, signature slot 11,676,385, 474/512 signers; finalized slot 11,676,320, root 0xe22ac4e880bf432aa67beaa4a5dc95e65ed5f0b6bd5ed85c986a04a08645c189 |
+| finality update (Gloas) | attested slot 11,677,312, signature slot 11,677,313, 474/512 signers; finalized slot 11,677,248, root 0x3b00429e620ebe793e56de8fc834a7e4e2936cf278955ceaed654ca317b940c1 |
 
 | period | layout | fork digest | attested slot | signature slot | finalized slot | signers | relevant to the bootstrapped store as |
 |---|---|---|---|---|---|---|---|
@@ -52,9 +52,9 @@ light client itself (`crown-driver check --chain sepolia`, the driver's tests, a
 
 | UTC | endpoint | request | file | note |
 |---|---|---|---|---|
-| 2026-11-28T07:18:56Z | https://lodestar-sepolia.chainsafe.io | `GET /eth/v1/beacon/light_client/finality_update` | finality_update.ssz | gloas |
-| 2026-11-28T07:18:56Z | https://ethereum-sepolia-beacon-api.publicnode.com | `GET /eth/v1/beacon/headers/11673600` |  |  |
-| 2026-11-28T07:18:56Z | https://lodestar-sepolia.chainsafe.io | `GET /eth/v1/beacon/light_client/bootstrap/0x065d112a62a2b7d5249762cdbce437c2155425a8dc232c9b9b7c289af1ac5bb1` |  | gloas |
-| 2026-11-28T07:18:56Z | https://lodestar-sepolia.chainsafe.io | `GET /eth/v1/beacon/light_client/updates?start_period=1425&count=1` |  | gloas |
-| 2026-11-28T07:18:56Z | https://ethereum-sepolia-beacon-api.publicnode.com | `GET /eth/v1/beacon/headers/11673600` | beacon_header_11673600_second.json |  |
-| 2026-11-28T07:18:57Z | https://ethereum-sepolia-beacon-api.publicnode.com | `GET /eth/v1/beacon/headers/11676320` | beacon_header_11676320_second.json |  |
+| 2026-11-28T10:23:46Z | https://lodestar-sepolia.chainsafe.io | `GET /eth/v1/beacon/light_client/finality_update` | finality_update.ssz | gloas |
+| 2026-11-28T10:23:46Z | https://ethereum-sepolia-beacon-api.publicnode.com | `GET /eth/v1/beacon/headers/11673600` |  |  |
+| 2026-11-28T10:23:47Z | https://lodestar-sepolia.chainsafe.io | `GET /eth/v1/beacon/light_client/bootstrap/0x065d112a62a2b7d5249762cdbce437c2155425a8dc232c9b9b7c289af1ac5bb1` |  | gloas |
+| 2026-11-28T10:23:47Z | https://lodestar-sepolia.chainsafe.io | `GET /eth/v1/beacon/light_client/updates?start_period=1425&count=1` |  | gloas |
+| 2026-11-28T10:23:47Z | https://ethereum-sepolia-beacon-api.publicnode.com | `GET /eth/v1/beacon/headers/11673600` | beacon_header_11673600_second.json |  |
+| 2026-11-28T10:23:47Z | https://ethereum-sepolia-beacon-api.publicnode.com | `GET /eth/v1/beacon/headers/11677248` | beacon_header_11677248_second.json |  |
