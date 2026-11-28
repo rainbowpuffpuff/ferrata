@@ -412,18 +412,25 @@ class Lez040VerifyTamperTests(unittest.TestCase):
             self._c1_command(root, "python3 -I scripts/verify.py lez040-image-ids")
         self._altered("lez040-catalogue", edit, "a verify.py re-check, not a test")
 
-    def test_54_catalogue_privacy_shard_does_not_gate(self):
+    def test_54_catalogue_shard_of_a_shown_job_does_not_gate(self):
+        """A shard of a job with continue-on-error (lez-040-privacy as before it gated) tests nothing."""
         def edit(root):
+            head = "  lez-040-privacy:\n    name: lez-040 (${{ matrix.shard }})\n    runs-on: ubuntu-latest\n    timeout-minutes: 120\n"
+            ci = root / ".github/workflows/ci.yml"
+            if head + "    continue-on-error: true\n" not in ci.read_text(encoding="utf-8"):
+                _replace(ci, head, head + "    continue-on-error: true\n")
             self._c1_command(root, "FERRATA_LEZ_TAG=v0.4.0 bash scripts/ci/lez-harness.sh --shard updater-privacy")
         self._altered("lez040-catalogue", edit, "continue-on-error")
 
     def test_55_catalogue_gating_shard_with_leading_env_passes(self):
         with tempfile.TemporaryDirectory(prefix="catalogue-harness3-", dir=SCRATCH) as temporary:
             root = self._copy("lez040-catalogue", Path(temporary))
-            # The job gating, as at the integration (it keeps continue-on-error until a run of it qualifies).
-            _replace(root / ".github/workflows/ci.yml", "    timeout-minutes: 120\n    continue-on-error: true\n    strategy:\n"
-                     "      fail-fast: false\n      matrix:\n        shard: [harness-1,",
-                     "    timeout-minutes: 120\n    strategy:\n      fail-fast: false\n      matrix:\n        shard: [harness-1,")
+            # The job gating, as since the integration (whether or not this tree still shows it).
+            ci = root / ".github/workflows/ci.yml"
+            shown = ("    timeout-minutes: 120\n    continue-on-error: true\n    strategy:\n      fail-fast: false\n      matrix:\n"
+                     "        shard: [harness-1,")
+            if shown in ci.read_text(encoding="utf-8"):
+                _replace(ci, shown, shown.replace("    continue-on-error: true\n", ""))
             self._c1_command(root, "FERRATA_LEZ_TAG=v0.4.0 bash scripts/ci/lez-harness.sh --shard harness-3")
             result = self._run("lez040-catalogue", root)
         self.assertEqual(result.status, "PASS", result.lines)

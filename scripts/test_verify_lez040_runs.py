@@ -40,6 +40,25 @@ def _replace(path: Path, old: str, new: str) -> None:
         raise AssertionError(f"tamper target {path}: expected one {old!r}, found {text.count(old)}")
     path.write_text(text.replace(old, new, 1), encoding="utf-8")
 
+def _shown(root: Path) -> None:
+    """Every v0.4.0 job back to shown (job-level continue-on-error after its timeout), as before any gated: the tamper
+    tests start from no job gating and no run of record, whatever this tree gates."""
+    for wf, jobs in ((".github/workflows/ci.yml", ("lez-040", "lez-040-privacy", "lez-040-guests")),
+                     (".github/workflows/sequencer.yml", ("sequencer-zone-v040", "sequencer-attest-v040",
+                                                          "sequencer-roundtrip-v040"))):
+        path = root / wf
+        text = path.read_text(encoding="utf-8")
+        for job in jobs:
+            head, rest = text.split(f"\n  {job}:\n", 1)
+            body, tail = rest.split("\n    steps:\n", 1)
+            lines = body.split("\n")
+            if not any(ln.startswith("    continue-on-error:") for ln in lines):
+                at = next(i for i, ln in enumerate(lines) if ln.startswith("    timeout-minutes:"))
+                lines.insert(at + 1, "    continue-on-error: true")
+            text = head + f"\n  {job}:\n" + "\n".join(lines) + "\n    steps:\n" + tail
+        path.write_text(text, encoding="utf-8")
+
+
 
 class Lez040RunVerifyTamperTests(unittest.TestCase):
     maxDiff = 5000
@@ -770,8 +789,11 @@ class Lez040CiGatesTamperTests(unittest.TestCase):
                 source, target = ROOT / rel, root / rel
                 if not source.exists():  # a record not yet made (the -gate runs)
                     continue
+                if rel.startswith("docs/port-v0.4.0/ci-box-") or rel.endswith("-gate-2"):
+                    continue  # this tree's runs of record: each test makes the runs it needs
                 target.parent.mkdir(parents=True, exist_ok=True)
                 (shutil.copytree if source.is_dir() else shutil.copy2)(source, target)
+            _shown(root)
             if edit:
                 edit(root)
             return run_check(REGISTRY[self.CID], Ctx(root=root, git_dir=ROOT))
