@@ -147,6 +147,11 @@ class Scripts(unittest.TestCase):
         for stage in ("stage_build", "stage_zone", "stage_input", "stage_verify"):
             body = re.search(r"^" + stage + r"\(\) \{.*?^\}\n", text, re.MULTILINE | re.DOTALL).group(0)
             self.assertIn("check_layouts", body, stage)
+            if stage != "stage_build":   # the build checks what it built; the others check before they write anything
+                lines = [l.strip() for l in body.splitlines()[1:]]
+                first_write = next(i for i, l in enumerate(lines) if re.search(r"\b(mkdir|rm -rf|cp|tee|>)", l)
+                                   and not l.startswith("[ -e"))
+                self.assertLess(lines.index("check_layouts"), first_write, stage)
 
         def fake(name, out, rc=0):
             os.makedirs(os.path.join(self.d, "a dir"), exist_ok=True)   # a path with a space is one path

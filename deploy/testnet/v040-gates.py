@@ -35,6 +35,7 @@ import os
 import re
 import subprocess
 import sys
+import pathlib
 import tarfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -163,14 +164,42 @@ def gate_publisher_pins(root, a):
     for n, sha in want.items():
         if sha not in deploy:
             problems.append(f"deploy.sh bundle does not pin v0.4.0's {n}.bin ({sha[:12]}…)")
-    programs = read(root, "deploy/testnet/deploy-programs.sh")
-    if not re.search(r'LEZ_TAG.*v0\.4\.0', programs) or "ferrata_bridge.bin" not in programs:
-        problems.append("deploy-programs.sh installs rc3's B1 bridge on every tag")
+    for tag, source in (("v0.4.0", "/opt/ferrata/programs/ferrata_bridge.bin"),
+                        ("v0.4.0-rc3", "/opt/ferrata/programs/ferrata_bridge_b1.bin")):
+        got = programs_dir_bridge(root, a, tag)
+        if got != source:
+            problems.append(f"deploy-programs.sh programs_dir gives the kit {got or 'no bridge'} on {tag}, not {source}")
     day1 = read(root, "lez/testnet04/day1.sh")
     for n in ("ferrata_lez", "ferrata_bridge"):
         if n in lez and lez[n][0].removeprefix("0x") not in day1:
             problems.append(f"lez/testnet04/day1.sh does not know v0.4.0's {n} image {lez[n][0][:10]}…")
     return ("FAIL", "; ".join(problems)) if problems else ("PASS", "bundle, program deploy and day-one kit pin v0.4.0's")
+
+
+def programs_dir_bridge(root, a, tag):
+    """deploy-programs.sh's programs_dir run with LEZ_TAG=tag and a stand-in `install` that records its calls: the
+    source file it installs as the kit's ferrata_bridge.bin (None if none)."""
+    text = read(root, "deploy/testnet/deploy-programs.sh")
+    m = re.search(r"^programs_dir\(\) \{.*?^\}\n", text, re.MULTILINE | re.DOTALL)
+    if not m:
+        return None
+    log = os.path.join(a.scratch, "v040-gates-install.log")
+    script = ('install() { printf "%s\\n" "$*" >> "$INSTALL_LOG"; }; chmod() { :; }; REPO=/nonexistent; DATA=/nonexistent; '
+              'FERRATA_DAY1_PROGRAMS=/kit; ' + m.group(0) + "programs_dir")
+    if os.path.exists(log):
+        os.remove(log)
+    p = subprocess.run(["bash", "-c", script], env={"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "LEZ_TAG": tag,
+                                                     "INSTALL_LOG": log}, capture_output=True, text=True, timeout=30)
+    calls = open(log).read().splitlines() if os.path.exists(log) else []
+    if os.path.exists(log):
+        os.remove(log)
+    if p.returncode != 0:
+        return None
+    for c in calls:
+        words = c.split()
+        if words and words[-1] == "/kit/ferrata_bridge.bin":
+            return words[-2]
+    return None
 
 
 def gate_host_binaries(root, a):
@@ -217,19 +246,39 @@ def gate_bridge_binaries(root, a):
 
 
 def gate_rule_b(root, a):
-    run_dir = os.path.join(root, "e2e/runs/zone-bridge-v040")
+    run = "e2e/runs/zone-bridge-v040"
+    load = lambda rel: json.loads(read(root, f"{run}/{rel}"))
     try:
-        manifest = json.loads(read(run_dir, "manifest.json"))
-    except (FileNotFoundError, ValueError):
-        return "FAIL", "no e2e/runs/zone-bridge-v040/manifest.json"
+        manifest, params, identity = load("manifest.json"), load("params.json"), load("identity.json")
+        vault, burns = load("vault-checks.json"), load("checkpoint/burns.json")
+        meta = load(f"checkpoint/zone-{burns['parent_tip']}-{burns['tip']}.json")
+        journal = read(root, f"{run}/checkpoint/receipts/journal.hex").strip().removeprefix("0x")
+    except (FileNotFoundError, ValueError, KeyError) as e:
+        return "FAIL", f"the v0.4.0 bridge run's records are incomplete ({type(e).__name__}: {e})"
+    ck = checkpoint_records(root)
+    problems = []
     stages = manifest.get("stages", {})
     missing = [s for s in ("submit", "finalizeAttested", "release-0", "release-1")
                if not stages.get(s) or stages[s][-1].get("status") != "0x1"]
     if missing:
-        return "FAIL", "the v0.4.0 bridge run did not mine " + ", ".join(missing) + " (no accepted rule (B) checkpoint and release)"
-    if not os.path.isfile(os.path.join(run_dir, "vault-checks.json")):
-        return "FAIL", "the v0.4.0 bridge run has no vault-checks.json"
-    return "PASS", "submit, finalizeAttested and both releases mined on the v0.4.0 zone's checkpoint"
+        problems.append("not mined: " + ", ".join(missing))
+    if params.get("checkpointImageIdB") != ck["checkpoint_b_lez040"][0] or params.get("releaseImageId") != RELEASE_31:
+        problems.append("the run's vault does not pin checkpoint_b_lez040 and release_31")
+    if not re.fullmatch(r"[0-9a-f]{64}", str(identity.get("forkDigest", ""))):
+        problems.append("the run's identity has no fork digest (not a 0.4.0-rc.2 zone)")
+    if journal != meta.get("journal") or not journal:
+        problems.append("the checkpoint receipt's journal is not the native run's")
+    if vault.get("burnRootAccepted") is not True or str(vault.get("finalState")).lower() != str(meta.get("new_state")).lower():
+        problems.append("vault-checks.json: the burn root not accepted, or the final state is not the checkpoint's")
+    if str(vault.get("burnRoot")).lower() != str(burns.get("burn_root")).lower():
+        problems.append("vault-checks.json: another burn root than burns.json's")
+    releases = vault.get("releases") or []
+    if len(releases) != len(burns.get("burns", [])) or len(releases) != 2 or not all(int(r.get("paidWei", 0)) > 0 for r in releases):
+        problems.append("vault-checks.json: not two paid releases, one per burn")
+    if problems:
+        return "FAIL", "the v0.4.0 bridge run: " + "; ".join(problems)
+    return "PASS", (f"checkpoint_b_lez040's checkpoint of blocks {meta['first_block']}..={meta['tip']} accepted by the vault; "
+                    "both burns released (submit, finalizeAttested, two releases mined)")
 
 
 def gate_private_attest(root, a):
@@ -251,9 +300,38 @@ def gate_private_attest(root, a):
 
 def gate_gas_drop(root, a):
     setup = read(root, "deploy/testnet/host/bin/ferrata-gasdrop-setup")
-    if "FERRATA_RELAYER_LEZ_INITIAL_KEY" not in setup or "relayer_initial_key" not in setup:
-        return "FAIL", "ferrata-gasdrop-setup does not record the relayer's typed initial key"
-    return "PASS", "init records FERRATA_RELAYER_LEZ_INITIAL_KEY on v0.4.0 (the funding transfer's --to-pk)"
+    fns = []
+    for name in ("relayer_line", "relayer_public", "relayer_initial_key"):
+        m = re.search(r"^" + name + r"\(\) \{.*?\}\n", setup, re.MULTILINE)
+        if not m:
+            return "FAIL", f"ferrata-gasdrop-setup has no {name}"
+        fns.append(m.group(0))
+    rid, key = "0x" + "ab" * 32, "00" + "cd" * 32
+    problems = []
+    for line, want in ((f"  /0  {rid}  initial key {key}", (rid, key)), (f"  /0  {rid}", (rid, ""))):
+        fake = os.path.join(a.scratch, "v040-gates-ferrata")
+        with open(fake, "w") as f:   # `ferrata keys` as cli/src/main.rs prints it
+            f.write("#!/bin/sh\nprintf '%s\\n' 'LEZ public accounts (wallet key tree, /a):' '" + line + "'"
+                    " 'LEZ private accounts (wallet key tree, /a):' '  /0  0x" + "ef" * 32 + "'\n")
+        os.chmod(fake, 0o755)
+        script = ('as_gasdrop() { "$@"; }; BIN="$1"; B="$1"; ' + "".join(fns)
+                  + 'mv "$BIN/v040-gates-ferrata" "$BIN/ferrata"; echo "$(relayer_public) $(relayer_initial_key)"; rm -f "$BIN/ferrata"')
+        p = subprocess.run(["bash", "-c", "set -euo pipefail; " + script, "g", a.scratch], capture_output=True, text=True,
+                           timeout=30)
+        got = tuple((p.stdout.split() + ["", ""])[:2]) if p.returncode == 0 else None
+        if got != want:
+            problems.append(f"from {line.strip()!r} the setup reads {got}, not {want}")
+    guard = re.search(r'if \[ "\$LEZ_TAG" = v0\.4\.0 \]; then\n\s+RLK="\$\(relayer_initial_key\)"\n(.*?)\n\s+fi\n', setup, re.DOTALL)
+    if not guard or '^00[0-9a-f]{64}$' not in guard.group(1) or "exit 1" not in guard.group(1):
+        problems.append("init does not read and check the initial key on v0.4.0")
+    if "printf 'FERRATA_RELAYER_LEZ_INITIAL_KEY=%s\\n' \"$RLK\" >> \"$ENVF\"" not in setup:
+        problems.append("init does not record FERRATA_RELAYER_LEZ_INITIAL_KEY")
+    if problems:
+        return "FAIL", "; ".join(problems)
+    return "PASS", "init reads the relayer's typed initial key from ferrata keys on v0.4.0, checks it and records it (--to-pk)"
+
+
+WEB_REQUIRED = ("build/index.html", "explorer/index.html", "explorer/config.json", "wallet/index.html", "wallet/config.json")
 
 
 def gate_web(root, a):
@@ -261,10 +339,18 @@ def gate_web(root, a):
         return "NOT CHECKED", "give --web TGZ (the v0.4.0 site archive)"
     try:
         with tarfile.open(a.web, "r:gz") as t:
-            n = len(t.getnames())
-    except (OSError, tarfile.TarError) as e:
+            members = t.getmembers()
+            names = {m.name.removeprefix("./") for m in members}
+            problems = [f"{m.name}: not a plain relative path" for m in members
+                        if m.name.startswith("/") or ".." in pathlib.PurePosixPath(m.name).parts or m.issym() or m.islnk()]
+            problems += [f"no {n}" for n in WEB_REQUIRED if n not in names]
+            if "wallet/config.json" in names:
+                cfg = json.load(t.extractfile(t.getmember(next(m.name for m in members if m.name.removeprefix("./") == "wallet/config.json"))))
+                if not isinstance(cfg, dict):
+                    problems.append("wallet/config.json is not an object")
+    except (OSError, tarfile.TarError, ValueError) as e:
         return "FAIL", f"{a.web}: {e}"
-    return ("PASS", f"{n} entries") if n else ("FAIL", f"{a.web} is empty")
+    return ("FAIL", "; ".join(problems)) if problems else ("PASS", f"{len(names)} entries: the build page, explorer and wallet")
 
 
 GATES = (("selector", gate_selector), ("guest-records", gate_guest_records), ("programs", gate_programs),
