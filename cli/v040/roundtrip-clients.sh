@@ -31,7 +31,7 @@ for line in open(sys.argv[1], encoding="utf-8").read().splitlines():
     except ValueError:
         lines.append(re.sub(r"\"bridge_seed\"\s*:\s*(\"[^\"]*\"|\[[^\]]*\]|[^,}\]]*)", "\"bridge_seed\":\"(not recorded)\"", line))
 open(sys.argv[1], "w", encoding="utf-8").write("".join(l + "\n" for l in lines))
-' "$1"
+' "$1" || sed -i -E 's/"bridge_seed" *: *("[^"]*"|\[[^]]*\])/"bridge_seed":"(not recorded)"/g' "$1"  # a file Python cannot read
 }
 cleanup() {
   for p in $MODULE_PID $CHAIN_PID; do kill "$p" 2>/dev/null; done
