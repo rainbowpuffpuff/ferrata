@@ -1,0 +1,102 @@
+{
+  "binary_from": "lez/target/debug/prove_attest",
+  "ferrata_commit": "aa099d8a8debf3726770cd2836ff6729547f3277",
+  "ferrata_uncommitted_changes": 3,
+  "fixtures_from": "crates/ferrata-spectests/fixtures/mainnet-attest-2026-11-10",
+  "expected_consumer_image_id": "41a36bde4976fb08fafc8df730d0be5dac5520f8eb9081aa42a25c97f01029c2",
+  "program_image_id": "95a93abfe4073a7eaad8f86be311af45e7729f1c3dba7f1b0ce016b7b1b8e2f1",
+  "prove_command": "FERRATA_EXPECT_CONSUMER_IMAGE_ID=<expected_consumer_image_id> FERRATA_ATTEST_FIXTURE_DIR=<this directory>/mainnet-attest-2026-11-10 RISC0_DEV_MODE=0 RISC0_SERVER_PATH=<r0vm 3.0.5 built with CUDA> /usr/bin/time -v ./prove_attest --tx-out stage4-private-attest-tx.borsh > prove-attest.log 2>&1",
+  "files": {
+    "mainnet-attest-2026-11-10/SHA256SUMS": {
+      "bytes": 1726,
+      "sha256": "b3dc1cd99692007f22226720e83c6922a58b3194b5872f78929eb2f1c34f4cc2"
+    },
+    "mainnet-attest-2026-11-10/bootstrap.ssz": {
+      "bytes": 25672,
+      "sha256": "39c7dc83d265b3cfb61efbdf29d9c1673e018281d62970bb11469ae609a37143"
+    },
+    "mainnet-attest-2026-11-10/finality_update.ssz": {
+      "bytes": 2097,
+      "sha256": "7f12dfcc5b2e22faba2eb68d9161f2fedd6cc6a9ffd0e8fcd8111839cd403055"
+    },
+    "mainnet-attest-2026-11-10/fixture.json": {
+      "bytes": 2792,
+      "sha256": "5ca51e4312e38d01a1a88937e5f8fc767df49b1ded2d97c51b92eacc911bc40d"
+    },
+    "mainnet-attest-2026-11-10/receipts_26384851.json": {
+      "bytes": 1563122,
+      "sha256": "5602e32302d32d42efb98943a14a455d50c40817e95bb970ac7247040e52ca01"
+    },
+    "prove_attest": {
+      "bytes": 14647392,
+      "sha256": "424c12bf1de76fbebd34dc7d27d094f7f4f4d34953154f88fb042046c61cb837"
+    }
+  }
+}
+{
+  "binary_from": "lez/target/debug/prove_bridge",
+  "ferrata_commit": "aa099d8a8debf3726770cd2836ff6729547f3277",
+  "ferrata_uncommitted_changes": 3,
+  "expected_bridge_image_id": "7e39359d8d447d6e98696a4a64266c0d12aaa2a2bdcfd0a3704545fbbfbc26e0",
+  "prove_command": "FERRATA_EXPECT_BRIDGE_IMAGE_ID=<expected_bridge_image_id> RISC0_DEV_MODE=0 RISC0_SERVER_PATH=<r0vm 3.0.5 built with CUDA> /usr/bin/time -v ./prove_bridge --claim-out bridge-private-claim-tx.borsh --burn-out bridge-private-burn-tx.borsh > prove-bridge.log 2>&1",
+  "files": {
+    "prove_bridge": {
+      "bytes": 15001096,
+      "sha256": "a23add8b9b20949aebe9c7d931acf54f90545294450dd25a82e5738ac78cfbb4"
+    }
+  }
+}
+424c12bf1de76fbebd34dc7d27d094f7f4f4d34953154f88fb042046c61cb837  attest/prove_attest
+a23add8b9b20949aebe9c7d931acf54f90545294450dd25a82e5738ac78cfbb4  bridge/prove_bridge
+990c7e55c5627c6d78968c5fa6c6c98119a6282b5298831ccb52178f0dff9310  r0vm/r0vm
+{
+  "binary_from": "lez/target/debug/prove_attest",
+  "ferrata_commit": "aa099d8a8debf3726770cd2836ff6729547f3277",
+  "ferrata_uncommitted_changes": 3,
+  "fixtures_from": "crates/ferrata-spectests/fixtures/mainnet-attest-2026-11-10",
+  "expected_consumer_image_id": "41a36bde4976fb08fafc8df730d0be5dac5520f8eb9081aa42a25c97f01029c2",
+  "program_image_id": "95a93abfe4073a7eaad8f86be311af45e7729f1c3dba7f1b0ce016b7b1b8e2f1",
+  "prove_command": "FERRATA_EXPECT_CONSUMER_IMAGE_ID=<expected_consumer_image_id> FERRATA_ATTEST_FIXTURE_DIR=<this directory>/mainnet-attest-2026-11-10 RISC0_DEV_MODE=0 RISC0_SERVER_PATH=<r0vm 3.0.5 built with CUDA> /usr/bin/time -v ./prove_attest --tx-out stage4-private-attest-tx.borsh > prove-attest.log 2>&1",
+  "files": {
+    "mainnet-attest-2026-11-10/SHA256SUMS": {
+      "bytes": 1726,
+      "sha256": "b3dc1cd99692007f22226720e83c6922a58b3194b5872f78929eb2f1c34f4cc2"
+    },
+    "mainnet-attest-2026-11-10/bootstrap.ssz": {
+      "bytes": 25672,
+      "sha256": "39c7dc83d265b3cfb61efbdf29d9c1673e018281d62970bb11469ae609a37143"
+    },
+    "mainnet-attest-2026-11-10/finality_update.ssz": {
+      "bytes": 2097,
+      "sha256": "7f12dfcc5b2e22faba2eb68d9161f2fedd6cc6a9ffd0e8fcd8111839cd403055"
+    },
+    "mainnet-attest-2026-11-10/fixture.json": {
+      "bytes": 2792,
+      "sha256": "5ca51e4312e38d01a1a88937e5f8fc767df49b1ded2d97c51b92eacc911bc40d"
+    },
+    "mainnet-attest-2026-11-10/receipts_26384851.json": {
+      "bytes": 1563122,
+      "sha256": "5602e32302d32d42efb98943a14a455d50c40817e95bb970ac7247040e52ca01"
+    },
+    "prove_attest": {
+      "bytes": 14647392,
+      "sha256": "424c12bf1de76fbebd34dc7d27d094f7f4f4d34953154f88fb042046c61cb837"
+    }
+  }
+}
+{
+  "binary_from": "lez/target/debug/prove_bridge",
+  "ferrata_commit": "aa099d8a8debf3726770cd2836ff6729547f3277",
+  "ferrata_uncommitted_changes": 3,
+  "expected_bridge_image_id": "7e39359d8d447d6e98696a4a64266c0d12aaa2a2bdcfd0a3704545fbbfbc26e0",
+  "prove_command": "FERRATA_EXPECT_BRIDGE_IMAGE_ID=<expected_bridge_image_id> RISC0_DEV_MODE=0 RISC0_SERVER_PATH=<r0vm 3.0.5 built with CUDA> /usr/bin/time -v ./prove_bridge --claim-out bridge-private-claim-tx.borsh --burn-out bridge-private-burn-tx.borsh > prove-bridge.log 2>&1",
+  "files": {
+    "prove_bridge": {
+      "bytes": 15001096,
+      "sha256": "a23add8b9b20949aebe9c7d931acf54f90545294450dd25a82e5738ac78cfbb4"
+    }
+  }
+}
+16M	<scratch>
+15M	<scratch>
+78M	<scratch>

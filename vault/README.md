@@ -40,11 +40,11 @@ Status: prototype evidence for a grant proposal. **Not audited.** This v5 vault 
 run, which made the whole round trip through it on 12 November 2026 ([`../e2e/runs/crown-live-3/`](../e2e/runs/crown-live-3/README.md)),
 and at `0xfE3199fa2634413CbAC317371076Cae3EB2d9E54` (the first run's programs), through which it made the round trip on
 11 November 2026 ([`../e2e/runs/crown-live-1/`](../e2e/runs/crown-live-1/README.md)); the v3 vault of the end-to-end
-fixture is on Sepolia with one deposit (`../lez/live/inbound/README.md`, "On Sepolia"). In the vault's own tests outside `test/real/` proofs are mocked: the base verifier accepts exactly the (image id, journal digest) pairs a test registers (the 138 cases of `test/real/` use real proofs; 47 of them are skipped, below).
+fixture is on Sepolia with one deposit (`../lez/live/inbound/README.md`, "On Sepolia"). In the vault's own tests outside `test/real/` proofs are mocked: the base verifier accepts exactly the (image id, journal digest) pairs a test registers (the 148 cases of `test/real/` use real proofs; 47 of them are skipped, below).
 It sits behind RISC Zero's unmodified `RiscZeroVerifierEmergencyStop`, as a deployment's would. `test/real/` runs
 with no mock on the Ethereum side: RISC Zero's real Groth16 verifier **3.1.0** behind the same stop and real proofs
 made under RISC Zero 3.1 (since the move to 3.1, [`test/real/README.md`](test/real/README.md)): rule (B) checkpoints of
-real LEZ zones and the releases of their burns, end to end. **47 of its 138 cases are skipped** (11 suites, each skipped
+real LEZ zones and the releases of their burns, end to end. **47 of its 148 cases are skipped** (11 suites, each skipped
 in `setUp` with its reason): their fixtures are records of earlier programs proven under RISC Zero 3.0.5, which this
 tree's guests cannot prove again (an input not recorded, or recorded for an earlier program); among them **every rule
 (A) case** (the return leg, `ReturnLeg.t.sol`) and `RuleBReal.t.sol`. Rule (A) has no real-proof test under 3.1; its
@@ -63,8 +63,15 @@ attestors certified by stand-in channel keys) against RISC Zero's verifier 3.1.0
 journal word bound, the deploy template's ids its own, refused by vaults that pin a release candidate's program, other floors or three keys, and a vault
 pinning v0.4.0's program refuses the rc3 zone's real proof ([`results/lez-0-4-0/`](results/lez-0-4-0/README.md)). Its
 gas is the release candidates': 372,457 for `submitCandidate` (rc3's zone: 372,505) and 198,449 for
-`finalizeAttested` with no burn (`forge test --isolate --match-contract ZoneV040Gas -vv`). Not yet shown on v0.4.0
-with a real seal: a release (it needs a v0.4.0 zone's burns under a checkpoint, the round trip's fixture).
+`finalizeAttested` with no burn (`forge test --isolate --match-contract ZoneV040Gas -vv`). The whole return leg on
+v0.4.0 with real seals: `test/real/ZoneBridgeV040.t.sol` (10 cases) over the zone piece's round trip on a v0.4.0 zone
+of four ([`../e2e/runs/zone-bridge-v040/`](../e2e/runs/zone-bridge-v040/README.md): real attestors, three of four
+attestations, n = 4, t = 3): the checkpoint final after the hour, both burns (a public and a private one) released once
+each with their real `release_31` seals, a redirected, repriced or replayed release refused, a vault pinning rc3's
+program refusing it, and the run's and the template's programs the proven ones; its gas is the rc3 four-key zone's
+(GAS.md). The same run on a Sepolia fork, the vault deployed by `script/deploy.sh` as the owner deploys it with the
+v0.4.0 parameters: checkpoint final, both releases paid, the freeze and watcher controls holding against a stood-in
+forgery ([`results/fork-rehearsal-v040/`](results/fork-rehearsal-v040/README.md)).
 
 ## Running it
 
@@ -110,9 +117,9 @@ The vault takes the vendored one-function `IRiscZeroVerifier`, whose selector is
 runtime is 24,567 bytes, 9 below the EIP-170 limit (`forge build --sizes`, solc 0.8.26, 200 optimizer runs; 24,423 at
 the tree before ADR 0048's accrual, 24,554 with it, and 24,617 with the internal review's S-1 re-check before that check
 and the one before a deposit became one function), with the library (14,666 bytes) holding the cold admin code; further features need more of it moved to the library. `forge build
---sizes` prints these and exits 1 with "some contracts exceed the runtime size limit": the one over it is
-`VaultHandler` (39,720 bytes), the invariant campaign's test-only handler, which is never deployed (forge does not
-apply EIP-170 to tests).
+--sizes` prints these and exits 1 with "some contracts exceed the runtime size limit": the ones over it are the
+invariant campaigns' test-only handlers `VaultHandler` (39,720 bytes) and `EntitlementHandler` (27,450 bytes), which
+are never deployed (forge does not apply EIP-170 to tests).
 
 ## How it works
 

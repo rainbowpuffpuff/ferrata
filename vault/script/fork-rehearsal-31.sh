@@ -19,6 +19,8 @@
 #      a watcher's pause refuses a forged checkpoint; a freeze refuses a forged release; lifted, the forgery is paid.
 #
 #   script/fork-rehearsal-31.sh [<log directory>]     FERRATA_FORK_URL: a public Sepolia RPC (default publicnode)
+# LEZ v0.4.0's zone of four (e2e/runs/zone-bridge-v040, checkpoint_b_lez040; vault/results/fork-rehearsal-v040/):
+# FERRATA_REHEARSAL_RUN=../e2e/runs/zone-bridge-v040 FERRATA_REHEARSAL_FIXTURE=test/real/fixtures/zone-bridge-v040.json.
 # Another recorded run (RFP-022 F.7: the four-sequencer rc3 zone of e2e/runs/zone-bridge-rc3-multi, nMin 4, tMin 3):
 # FERRATA_REHEARSAL_RUN (default ../e2e/runs/zone-bridge-rc3) and FERRATA_REHEARSAL_FIXTURE (default
 # test/real/fixtures/zone-bridge-rc3.json), the run's deployer again of nonce 0 on Sepolia. A run proven under RISC Zero
@@ -69,11 +71,15 @@ for a in "$deployer" "$freeze" "$watcher" "$relayer"; do
 done
 say "deployer $deployer (nonce 0 on Sepolia), the vault expected at $expect; freeze authority $freeze, watcher $watcher"
 
-# The session's configuration and genesis; the programs of RISC Zero 3.1 (the fixture's ids: docs/image-ids.md).
-jq --arg b "$(jq -r .imageId "$fixture")" --arg r "$(jq -r .releaseImageId "$fixture")" \
+# The session's configuration and genesis; the programs of RISC Zero 3.1 (the fixture's ids: docs/image-ids.md, and
+# checkpoint/results/lez-0-4-0/ for a LEZ v0.4.0 zone's), the rule (A) program the one of the fixture's rule (B)
+# program's block layout (script/deploy_core.py LAYOUTS_31: recorded beside it, unused under rule (B)).
+idb="$(jq -r .imageId "$fixture")"
+ida="$(python3 -I -c 'import sys; sys.path.insert(0, "script"); import deploy_core as c; print(c.LAYOUTS_31[sys.argv[1].lower()][0])' "$idb")" ||
+  die "the fixture's rule (B) program $idb is not a RISC Zero 3.1 checkpoint_b (script/deploy_core.py LAYOUTS_31)"
+jq --arg b "$idb" --arg r "$(jq -r .releaseImageId "$fixture")" --arg a "$ida" \
   --arg src "fork-rehearsal-31.sh: ${run#../}/params.json with the RISC Zero 3.1 programs" '._source = $src |
-   .checkpointImageIdB = $b | .releaseImageId = $r |
-   .checkpointImageIdA = "0x9140ec7479debc9b40529b0805095d4cfdef93a1e0500c6687a1d7ec4d7c42de"' \
+   .checkpointImageIdB = $b | .releaseImageId = $r | .checkpointImageIdA = $a' \
   "$run/params.json" > deployments/fork-31-params.json   # forge reads ./deployments (foundry.toml fs_permissions)
 cp deployments/fork-31-params.json "$logs/params.json"
 export FERRATA_RPC_URL="$rpc" FERRATA_UNLOCKED=1 ETH_FROM="$deployer" FERRATA_LOG_DIR="$logs/deploy"
