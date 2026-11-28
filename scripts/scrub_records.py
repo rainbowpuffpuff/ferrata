@@ -34,12 +34,17 @@ import tempfile
 import zipfile
 
 class ProcPath:
-    """A process's path, however spelt: each absolute path token (a full stop or colon right after it, as in a sentence
-    or a traceback, is not part of it), read component by component from / (empty and `.` skipped, `..` one up, a
-    process's root link /proc/self/root or /proc/thread-self/root back to /), that at any point is /proc/<number>: it
-    spells or reaches a process id of the machine (/proc/123/../cpuinfo spells one too). Matches as a compiled pattern
-    does (search, finditer), on the original bytes."""
-    token = re.compile(rb"(?<![\w.-])/[^\s\"'`<>,;)\]}]*")
+    """A process's path, as spelt (lexically): each absolute path token (it may start right after an escape such as \\n
+    or \\u000a and ends at a backslash or NUL, as in an escaped or C string; a full stop or colon right after it, as in
+    a sentence or a traceback, is not part of it), read
+    component by component from / (empty and `.` skipped, `..` one up, a process's root link /proc/self/root or
+    /proc/thread-self/root back to /), that at any point is /proc/<number> (ASCII digits, then the component's end or a
+    character that cannot continue a name: /proc/123..., /proc/123|x, /proc/123=x): it spells or reaches a process id of
+    the machine (/proc/123/../cpuinfo spells one too). What only the kernel resolves (/proc/self/cwd/.., a descriptor's
+    link, /proc/self/task/<tid>) is not followed. Matches as a compiled pattern does (search, finditer), on the original
+    bytes."""
+    token = re.compile(rb"(?:(?<![\w.-])|(?<=\\[nrtbf])|(?<=\\u[0-9a-fA-F]{4}))/[^\s\"'`<>,;)\]}\\\x00]*")
+    pid = re.compile(r"[0-9]+(?![\w-]|\.\w)")
 
     @staticmethod
     def names_a_process(path):
@@ -52,7 +57,7 @@ class ProcPath:
                     stack.pop()
                 continue
             stack.append(part)
-            if len(stack) == 2 and stack[0] == "proc" and stack[1].isdigit():
+            if len(stack) == 2 and stack[0] == "proc" and ProcPath.pid.match(stack[1]):
                 return True
             if len(stack) == 3 and stack[0] == "proc" and stack[1] in ("self", "thread-self") and stack[2] == "root":
                 stack = []

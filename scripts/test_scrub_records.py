@@ -238,14 +238,29 @@ def case_paths_let_through(tmp):
                  "at /proc/self/../../proc/3934125.\n", "/proc/123/root\n",
                  "/proc/self/root" * 17 + "/proc/3934125\n", "/proc/self/root/../proc/1/status\n",
                  "/proc/thread-self/root/../../proc/3934125\n", "/proc/123/../cpuinfo\n", "/proc/123/..\n",
-                 "/tmp/../proc/3934125/fd/5\n"):
+                 "/tmp/../proc/3934125/fd/5\n",
+                 # review round 10: an escape, a NUL or punctuation right after the number (72da094c refused these)
+                 '{"stderr": "error at /proc/3934125\\nnext"}\n', '{"msg": "{\\"p\\": \\"/proc/3934125\\"}"}\n',
+                 '{"msg": "/proc/3934125\\tx"}\n', '"/proc/3934125\\u0022\n', "see /proc/3934125...\n",
+                 "/proc/3934125|grep\n", "/proc/3934125=x\n", "/proc/3934125:12:3\n", "/proc/3934125!\n",
+                 "/proc/3934125?x=1\n", "/proc/3934125#frag\n", "/proc/3934125\u2026\n",
+                 # a path right after a JSON escape, or after a path that ends at one
+                 '{"e": "a\\n/proc/3934125"}\n', '{"e": "x\\u000a/proc/3934125/fd/5"}\n',
+                 '{"e": "/proc/self/root\\n/proc/3934125"}\n'):
         write(f"{run}/page/record.json", bare)
         refused(run, f"a bare process path ({bare.strip()!r})", "page/record.json:1: a process's path")
+    os.remove(f"{run}/page/record.json")
+    with open(f"{run}/page/profile.db", "wb") as f:
+        f.write(b"SQLite format 3\x00\x00\x00/proc/3934125\x00\x00\x01\x02")
+    refused(run, "a process path as a C string in a binary file", "page/profile.db:1: a process's path")
+    os.remove(f"{run}/page/profile.db")
     write(f"{run}/page/record.json",
           '{"path": "/proc/<pid>/fd/<n>", "cpu": "/proc/cpuinfo", "self": "/proc/self/fd/3", "odd": "/proc/12ab", '
-          '"root": "/proc/self/root/etc/hosts", "end": "see /proc/cpuinfo.", "other": "/usr/lib/1/2"}\n')
+          '"root": "/proc/self/root/etc/hosts", "end": "see /proc/cpuinfo.", "other": "/usr/lib/1/2", '
+          '"sup": "/proc/\u00b2/status", "dot": "/proc/1.0/x", "dash": "/proc/123-foo", "esc": "x\\t/proc/cpuinfo"}\n')
     r = tool("--check-only", run)
-    check("F: /proc/cpuinfo, /proc/self/, /proc/12ab, /proc/self/root/etc and a written-out /proc/<pid>/ pass",
+    check("F: /proc/cpuinfo, /proc/self/, /proc/12ab, /proc/self/root/etc, a written-out /proc/<pid>/, /proc/<not ASCII "
+          "digits> and /proc/1.0, /proc/123-foo pass",
           r.returncode == 0, r.stdout + r.stderr)
 
 
