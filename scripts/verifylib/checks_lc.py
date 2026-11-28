@@ -681,6 +681,10 @@ def lc_perf_state(ctx):
 POST_CORPUS = {
     "e2e/runs/ci-sequencer-attest-v040/": "the LEZ v0.4.0 port's sequencer-attest rehearsal (28 Nov 2026): Sepolia "
                                           "data it fetched, not run through Helios",
+    "e2e/realcl/probe-2026-11-28/": "a local devnet's own consensus layer (R7, 28 Nov 2026; not mainnet or Sepolia): "
+                                    "replayed by helios_step_oracle.rs's devnet test, outside this corpus",
+    "e2e/runs/zone-bridge-v040-realcl/": "the round trip on that devnet (R7, 28 Nov 2026): replayed by "
+                                         "helios_step_oracle.rs's devnet test, outside this corpus",
 }
 
 

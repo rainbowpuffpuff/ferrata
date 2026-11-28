@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Tests of scripts/verifylib/checks_zone_v040_realcl.py over the devnet probe's light-client data
-(crates/ferrata-spectests/fixtures/devnet-realcl-2026-11-28): the SSZ roots and Merkle branches it recomputes hold on
+(e2e/realcl/probe-2026-11-28): the SSZ roots and Merkle branches it recomputes hold on
 the real files and fail on a changed byte; the weak-subjectivity period and the configuration's borsh are lez/wire's.
 
   python3 -I scripts/test_verify_zone_v040_realcl.py
@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 from verifylib import checks_zone_v040_realcl as m  # noqa: E402
 
-PROBE = ROOT / "crates/ferrata-spectests/fixtures/devnet-realcl-2026-11-28"
+PROBE = ROOT / "e2e/realcl/probe-2026-11-28"
 
 
 def flip(b: bytes, at: int) -> bytes:
