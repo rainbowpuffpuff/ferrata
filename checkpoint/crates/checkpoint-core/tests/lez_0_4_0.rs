@@ -599,12 +599,9 @@ fn fixture_dir() -> std::path::PathBuf {
 /// The rule (B) checkpoint that the v0.4.0 vault's real-proof suite proves (`vault/test/real/ZoneV040.t.sol`, fixture
 /// `zone-v040-four-keys.json`): [`rule_b_over_the_zone_with_the_real_producer`]'s input, the zone's real blocks 1..=26
 /// and the real inscription of T = 24 by its producer (seq-0), attested by the three stand-ins (`rule_b_setup`), as the
-/// guest `checkpoint_b_lez040` reads it. With `FERRATA_LEZ040_FIXTURE_OUT=DIR` it writes `DIR/cp-lez040-b.input` and
-/// `DIR/cp-lez040-b.json` (the journal the rule gives natively, which `ferrata-e2e exec` and `prove` hold the guest to,
-/// and the fields the vault's fixture reads); otherwise it holds the committed copy to this build: the same input bytes
-/// (Ed25519 signatures are deterministic) and the same journal.
-#[test]
-fn the_v040_vault_fixture_is_this_rule_b_checkpoint() {
+/// guest `checkpoint_b_lez040` reads it, and its meta: the journal the rule gives natively (which `ferrata-e2e exec` and
+/// `prove` hold the guest's journal to) and the fields the vault's fixture reads.
+fn v040_vault_fixture() -> (Vec<u8>, Value) {
     let z = zone();
     let c = config(&z);
     let (keys, attestors) = rule_b_setup(&z);
@@ -614,6 +611,8 @@ fn the_v040_vault_fixture_is_this_rule_b_checkpoint() {
     let bytes = input.encode();
     let journal = rule::run_checkpoint_b(&input).unwrap().journal;
     let encoded = journal.encode();
+    assert_eq!((journal.tip_id, journal.n, journal.t, journal.burn_count), (24, 4, 3, 0));
+    assert_eq!(journal.parent_state, parent.digest());
     let meta = serde_json::json!({
         "_source": "checkpoint-core tests/lez_0_4_0.rs the_v040_vault_fixture_is_this_rule_b_checkpoint: the LEZ v0.4.0 \
                     zone e2e/runs/zone-v040-four-keys-1 (four sequencer keys, Logos Blockchain 0.4.0-rc.2), its real \
@@ -638,20 +637,33 @@ fn the_v040_vault_fixture_is_this_rule_b_checkpoint() {
         "t": journal.t,
         "burnCount": journal.burn_count,
     });
-    assert_eq!((journal.tip_id, journal.n, journal.t, journal.burn_count), (24, 4, 3, 0));
-    assert_eq!(journal.parent_state, parent.digest());
-    if let Ok(out) = std::env::var("FERRATA_LEZ040_FIXTURE_OUT") {
-        let out = std::path::Path::new(&out);
-        std::fs::create_dir_all(out).unwrap();
-        std::fs::write(out.join("cp-lez040-b.input"), &bytes).unwrap();
-        std::fs::write(out.join("cp-lez040-b.json"), serde_json::to_string_pretty(&meta).unwrap() + "\n").unwrap();
-        return;
-    }
+    (bytes, meta)
+}
+
+/// The committed copy in `vault/test/real/inputs/zone-v040-four-keys-1/` is this build's: the same input bytes (Ed25519
+/// signatures are deterministic) and the same meta, so the vault's real proof is of this input.
+#[test]
+fn the_v040_vault_fixture_is_this_rule_b_checkpoint() {
+    let (bytes, meta) = v040_vault_fixture();
     let dir = fixture_dir();
-    let committed = std::fs::read(dir.join("cp-lez040-b.input")).expect("the committed input (FERRATA_LEZ040_FIXTURE_OUT writes it)");
+    let committed =
+        std::fs::read(dir.join("cp-lez040-b.input")).expect("the committed input (write_the_v040_vault_fixture)");
     assert!(committed == bytes, "the committed input is not this build's");
     let committed: Value = serde_json::from_slice(&std::fs::read(dir.join("cp-lez040-b.json")).unwrap()).unwrap();
     assert_eq!(committed, meta, "the committed meta is not this build's");
+}
+
+/// Writes the fixture's input and meta into `FERRATA_LEZ040_FIXTURE_OUT` (`cargo test -p checkpoint-core --features
+/// lez-0-4-0 --test lez_0_4_0 -- --ignored write_the_v040_vault_fixture`); the test above holds the committed copy.
+#[test]
+#[ignore = "writes the v0.4.0 vault fixture into FERRATA_LEZ040_FIXTURE_OUT"]
+fn write_the_v040_vault_fixture() {
+    let out = std::env::var("FERRATA_LEZ040_FIXTURE_OUT").expect("FERRATA_LEZ040_FIXTURE_OUT=DIR");
+    let (bytes, meta) = v040_vault_fixture();
+    let out = std::path::Path::new(&out);
+    std::fs::create_dir_all(out).unwrap();
+    std::fs::write(out.join("cp-lez040-b.input"), &bytes).unwrap();
+    std::fs::write(out.join("cp-lez040-b.json"), serde_json::to_string_pretty(&meta).unwrap() + "\n").unwrap();
 }
 
 fn sha2_256(bytes: &[u8]) -> Hash {
