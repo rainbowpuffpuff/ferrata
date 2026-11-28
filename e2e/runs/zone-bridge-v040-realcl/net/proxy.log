@@ -1,0 +1,61 @@
+[15:50:13] pubnet proxy on 127.0.0.1:40643: 1 endpoint(s) ['http://127.0.0.1:8545'], lag 0, sender 0xc3be1f390d5bc95a59034511ff624f92f5d51f79, fence 0
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 40166)
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.12/socketserver.py", line 692, in process_request_thread
+    self.finish_request(request, client_address)
+  File "/usr/local/lib/python3.12/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "/usr/local/lib/python3.12/socketserver.py", line 761, in __init__
+    self.handle()
+  File "/usr/local/lib/python3.12/http/server.py", line 436, in handle
+    self.handle_one_request()
+  File "/usr/local/lib/python3.12/http/server.py", line 424, in handle_one_request
+    method()
+  File "scripts/pubnet.py", line 1323, in do_POST
+    self.wfile.write(body)
+  File "/usr/local/lib/python3.12/socketserver.py", line 840, in write
+    self._sock.sendall(b)
+BrokenPipeError: [Errno 32] Broken pipe
+----------------------------------------
+[15:50:14] broadcast 0xdeb95440c72b041098f81f3843a130ad4a8f5b41034ccbb32e7d81500d6576f9: accepted by ['http://127.0.0.1:8545'], rejected [], unknown []
+[15:50:16] broadcast 0x41bc4c0583b76f9421618837b98a2758a0209d64cb05471611e7828ecdfb2b0a: accepted by ['http://127.0.0.1:8545'], rejected [], unknown []
+[15:50:19] broadcast 0x1ccaeb15f4a845921417cf3474d8d6e1bfc4afcbf2a7b7629afbf7680c6fdc62: accepted by ['http://127.0.0.1:8545'], rejected [], unknown []
+[15:50:22] broadcast 0x2a51af7fa19f8e2ceb09fc64fb661c74b6b1a03674b46e8965beed18bf6b0918: accepted by ['http://127.0.0.1:8545'], rejected [], unknown []
+[15:50:25] broadcast 0x6604095e41b7cb501af02526c4006cbd481201dfd0c9b8475b26bdd6bc9d63e5: accepted by ['http://127.0.0.1:8545'], rejected [], unknown []
+[15:50:28] broadcast 0xc1c03050547a5192deed949aeb1b6799f21aeb10e88d527d59b51ae9fe11da93: accepted by ['http://127.0.0.1:8545'], rejected [], unknown []
+[15:50:31] broadcast 0x19ca72bdf87975763e124463c87e1c246fe275197412e92108f3e11f345cb1fb: accepted by ['http://127.0.0.1:8545'], rejected [], unknown []
+[15:50:34] broadcast 0xb72d3de701c5235b4bd336cfaa5be691dc04c7cd87ab1bd71453738c9754e8d4: accepted by ['http://127.0.0.1:8545'], rejected [], unknown []
+[15:50:37] pubnet proxy on 127.0.0.1:58225: 1 endpoint(s) ['http://127.0.0.1:8545'], lag 0, sender 0xc3be1f390d5bc95a59034511ff624f92f5d51f79, fence 264
+[15:50:38] broadcast 0xbc007842e5fa212598c9549193d1eea6733e212d34352efdf9d87c90f2830ec0: accepted by ['http://127.0.0.1:8545'], rejected [], unknown []
+[15:55:04] pubnet proxy on 127.0.0.1:31207: 1 endpoint(s) ['http://127.0.0.1:8545'], lag 0, sender 0xc3be1f390d5bc95a59034511ff624f92f5d51f79, fence 265
+[15:55:05] broadcast 0x52f95564d99807a1ed573d3774e51a8107983b1e5ea770ff69cb2b993983fb8f: accepted by ['http://127.0.0.1:8545'], rejected [], unknown []
+[15:59:56] pubnet proxy on 127.0.0.1:35988: 1 endpoint(s) ['http://127.0.0.1:8545'], lag 0, sender 0xc3be1f390d5bc95a59034511ff624f92f5d51f79, fence 354
+[16:46:54] pubnet proxy on 127.0.0.1:19495: 1 endpoint(s) ['http://127.0.0.1:8545'], lag 0, sender 0xc3be1f390d5bc95a59034511ff624f92f5d51f79, fence 354
+[16:46:55] broadcast 0x2a760948b8c95b73698992666944bad3db6b3bf3593951602f642225a7c73d40: accepted by ['http://127.0.0.1:8545'], rejected [], unknown []
+[16:49:03] pubnet proxy on 127.0.0.1:53120: 1 endpoint(s) ['http://127.0.0.1:8545'], lag 0, sender 0xc3be1f390d5bc95a59034511ff624f92f5d51f79, fence 1383
+[16:49:04] broadcast 0x83476ea814e8e200f22a3c5247422c130c773f3b6c3e0d12ce9fa3bc37617892: accepted by ['http://127.0.0.1:8545'], rejected [], unknown []
+[16:51:12] pubnet proxy on 127.0.0.1:19937: 1 endpoint(s) ['http://127.0.0.1:8545'], lag 0, sender 0xc3be1f390d5bc95a59034511ff624f92f5d51f79, fence 1426
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 32063)
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.12/socketserver.py", line 692, in process_request_thread
+    self.finish_request(request, client_address)
+  File "/usr/local/lib/python3.12/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "/usr/local/lib/python3.12/socketserver.py", line 761, in __init__
+    self.handle()
+  File "/usr/local/lib/python3.12/http/server.py", line 436, in handle
+    self.handle_one_request()
+  File "/usr/local/lib/python3.12/http/server.py", line 424, in handle_one_request
+    method()
+  File "scripts/pubnet.py", line 1323, in do_POST
+    self.wfile.write(body)
+  File "/usr/local/lib/python3.12/socketserver.py", line 840, in write
+    self._sock.sendall(b)
+BrokenPipeError: [Errno 32] Broken pipe
+----------------------------------------
+[16:51:13] broadcast 0x852b25e4b1ccda3d1027436de3c66f6bd8cfebd83e632ac4a30963e374f0f6d4: accepted by ['http://127.0.0.1:8545'], rejected [], unknown []
+[16:51:16] pubnet proxy on 127.0.0.1:45340: 1 endpoint(s) ['http://127.0.0.1:8545'], lag 0, sender 0xc3be1f390d5bc95a59034511ff624f92f5d51f79, fence 1469
+[16:51:17] broadcast 0xd1fbdd90e346de7f4975bdb7c3551f90bc031e8580092ce3cea23540589d486f: accepted by ['http://127.0.0.1:8545'], rejected [], unknown []
+[16:51:19] pubnet proxy on 127.0.0.1:20100: 1 endpoint(s) ['http://127.0.0.1:8545'], lag 0, sender 0xc3be1f390d5bc95a59034511ff624f92f5d51f79, fence 1470

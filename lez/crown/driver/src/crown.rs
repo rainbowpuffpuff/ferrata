@@ -656,6 +656,8 @@ impl Stage {
 pub struct Chain {
     pub name: String,
     pub stand_in: bool,
+    /// `sepolia`, `stand-in` or `devnet` (`--chain`): session A's `chain`.
+    pub kind: &'static str,
     pub config: Config,
     pub checkpoint: Root,
     pub bootstrap: LightClientBootstrap,
@@ -771,6 +773,118 @@ pub fn sepolia_base(fixture: &Path) -> Result<Chain> {
     Ok(Chain {
         name: "crown sepolia".into(),
         stand_in: false,
+        kind: "sepolia",
+        config,
+        checkpoint,
+        bootstrap,
+        bootstrap_fork,
+        catch_up,
+        base_updates,
+        stages: Vec::new(),
+    })
+}
+
+/// A local Ethereum network with its own consensus layer (`--chain devnet --fixture DIR`; `e2e/realcl/devnet.sh base`
+/// writes DIR from the network's beacon node): `chain.json`, the instance's configuration (the network's chain id,
+/// which must be Sepolia's because the bridge's records name [`SEPOLIA_CHAIN_ID`]; its fork versions and epochs,
+/// genesis validators root and time, slot length; the mainnet preset), its weak-subjectivity period computed from the
+/// finalized state's total active balance as the specification does (`ferrata_core::ws`); `bootstrap.ssz` of the
+/// finalized checkpoint `chain.json` names, which must hash to it and to `beacon_header_<slot>.json`'s root; every
+/// `update_<p>.ssz` from the checkpoint's period on without a gap, if any, each a finality update signed in its period
+/// and in the bootstrap's light-client layout or a later one (the step path refuses an earlier layout:
+/// `e2e/realcl/config.yaml` puts Gloas at epoch 5, after the first finalized checkpoint, and the store crosses into
+/// Gloas on the chain). None is needed for a run inside the checkpoint's period, whose current committee signs every
+/// finality update it applies; `lcbase.py` writes none when the beacon node's best update of the period is not a
+/// finality update (a devnet's first period: attested before the first finality, its finality branch zero).
+pub fn devnet_base(fixture: &Path) -> Result<Chain> {
+    let c: Value = serde_json::from_slice(&read(fixture, "chain.json")?).context("chain.json")?;
+    let u = |k: &str| c[k].as_u64().ok_or_else(|| anyhow!("chain.json: {k}"));
+    let chain_id = u("chain_id")?;
+    ensure!(chain_id == SEPOLIA_CHAIN_ID, "chain.json: chain id {chain_id}; the bridge's records name {SEPOLIA_CHAIN_ID}");
+    let list = |k: &str| c[k].as_array().cloned().ok_or_else(|| anyhow!("chain.json: {k}"));
+    let versions = list("fork_versions")?;
+    let epochs = list("fork_epochs")?;
+    ensure!(versions.len() == 9 && epochs.len() == 9, "chain.json: nine fork versions and epochs (Phase 0 .. Heze)");
+    let mut fork_versions = [[0u8; 4]; 9];
+    let mut fork_epochs = [0u64; 9];
+    for i in 0..9 {
+        fork_versions[i] = hex_n::<4>(versions[i].as_str().unwrap_or(""))?;
+        fork_epochs[i] = epochs[i].as_u64().ok_or_else(|| anyhow!("chain.json: fork_epochs[{i}]"))?;
+    }
+    let preset = ferrata_core::fork::Preset::MAINNET;
+    ensure!(
+        u("sync_committee_size")? == preset.sync_committee_size as u64
+            && u("slots_per_epoch")? == preset.slots_per_epoch
+            && u("epochs_per_sync_committee_period")? == preset.epochs_per_sync_committee_period
+            && u("min_sync_committee_participants")? == preset.min_sync_committee_participants,
+        "chain.json: not the mainnet preset"
+    );
+    let total = u("total_active_balance_gwei")?;
+    let ws_period_epochs = ferrata_core::ws::compute_weak_subjectivity_period(total, &ferrata_core::ws::WsConfig::MAINNET)
+        .filter(|p| *p > 0)
+        .ok_or_else(|| anyhow!("chain.json: no weak-subjectivity period for {total} Gwei"))?;
+    let mut config = Config {
+        chain_id,
+        sync_committee_size: preset.sync_committee_size as u32,
+        slots_per_epoch: preset.slots_per_epoch,
+        epochs_per_sync_committee_period: preset.epochs_per_sync_committee_period,
+        min_sync_committee_participants: preset.min_sync_committee_participants,
+        fork_versions,
+        fork_epochs,
+        genesis_validators_root: hex_n::<32>(c["genesis_validators_root"].as_str().unwrap_or(""))?,
+        genesis_time: u("genesis_time")?,
+        seconds_per_slot: u("seconds_per_slot")?,
+        store_fork: 0,
+        adoption_parts: ADOPTION_PARTS,
+        ws_period_epochs,
+    };
+    let spec = config.spec();
+    let (bootstrap, bootstrap_fork) = decode_bootstrap(&config, &read(fixture, "bootstrap.ssz")?)?;
+    config.store_fork = store_fork_of(bootstrap_fork);
+    let slot = bootstrap.header.beacon.slot;
+    let checkpoint = hex_n::<32>(c["checkpoint"]["root"].as_str().unwrap_or(""))?;
+    ensure!(c["checkpoint"]["slot"].as_u64() == Some(slot), "chain.json: the checkpoint is not at the bootstrap's slot {slot}");
+    ensure!(bootstrap.header.beacon.hash_tree_root() == checkpoint, "bootstrap.ssz (slot {slot}) does not hash to chain.json's checkpoint");
+    let name = format!("beacon_header_{slot}.json");
+    let v: Value = serde_json::from_slice(&read(fixture, &name)?).with_context(|| name.clone())?;
+    ensure!(hex_n::<32>(v["data"]["root"].as_str().unwrap_or(""))? == checkpoint, "{name}: not the checkpoint's root");
+    ensure!(v["data"]["canonical"].as_bool() != Some(false), "{name}: not canonical");
+    let first = spec.period_at_slot(slot);
+    let mut periods = Vec::new();
+    for entry in fs::read_dir(fixture).with_context(|| fixture.display().to_string())? {
+        let n = entry?.file_name().to_string_lossy().into_owned();
+        if let Some(p) = n.strip_prefix("update_").and_then(|r| r.strip_suffix(".ssz")) {
+            periods.push(p.parse::<u64>().map_err(|_| anyhow!("{n}: not update_<period>.ssz"))?);
+        }
+    }
+    periods.sort_unstable();
+    ensure!(
+        periods.iter().enumerate().all(|(i, p)| *p == first + i as u64),
+        "{}: the updates' periods {periods:?} are not {first}, {}, ... without a gap",
+        fixture.display(),
+        first + 1
+    );
+    let mut catch_up = Vec::new();
+    for p in periods {
+        let name = format!("update_{p}.ssz");
+        let update = decode_update(&config, &read(fixture, &name)?, &name)?;
+        ensure!(
+            ferrata_core::validate::is_finality_update(&update),
+            "{name} is not a finality update (the policy applies finality updates only)"
+        );
+        ensure!(spec.period_at_slot(update.signature_slot) == p, "{name} is not signed in period {p}");
+        let layout = layout_at(&config, update.attested_header.beacon.slot).ok_or_else(|| anyhow!("{name}: no layout"))?;
+        ensure!(
+            layout >= bootstrap_fork,
+            "{name} is in the {layout:?} layout, before the bootstrap's {bootstrap_fork:?}: take a checkpoint before the fork"
+        );
+        catch_up.push((p, update));
+    }
+    let base_updates = catch_up.len();
+    Ok(Chain {
+        name: "crown devnet".into(),
+        stand_in: false,
+        kind: "devnet",
         config,
         checkpoint,
         bootstrap,
@@ -832,6 +946,7 @@ pub fn stand_in_base() -> Result<Chain> {
     Ok(Chain {
         name: "crown STAND-IN".into(),
         stand_in: true,
+        kind: "stand-in",
         checkpoint: header0.beacon.hash_tree_root(),
         config,
         bootstrap,
@@ -1268,8 +1383,10 @@ pub async fn session_a(live: &mut Live, program: &GuestBinary, bridge_bin: &Gues
         let o = run.outcome.ok_or_else(|| anyhow!("period {p} update: not applied (native store and sequencer refuse it)"))?;
         println!("[crown-a] period {p} update applied: advanced {}, adopted {}, rotated {}", o.advanced, o.adopted, o.rotated);
     }
+    // A devnet run stays inside its checkpoint's sync-committee period (`devnet_base`), whose current committee signs
+    // every update it applies: it needs no next committee (as the stand-in).
     ensure!(
-        chain.stand_in || world.native.core().is_next_sync_committee_known(),
+        chain.stand_in || chain.kind == "devnet" || world.native.core().is_next_sync_committee_known(),
         "after the catch-up the instance does not know the next sync committee"
     );
     live.sync().await?;
@@ -1288,8 +1405,12 @@ pub async fn session_a(live: &mut Live, program: &GuestBinary, bridge_bin: &Gues
     ensure!(!keys.is_empty(), "the channel accredits no key");
     println!("[crown-a] the channel accredits {} key(s)", keys.len());
     let identity = Identity {
-        label: if chain.stand_in { "STAND-IN rehearsal (beacon committee held by the driver; not Sepolia)".into() } else { "crown".into() },
-        chain: if chain.stand_in { "stand-in".into() } else { "sepolia".into() },
+        label: match chain.kind {
+            "stand-in" => "STAND-IN rehearsal (beacon committee held by the driver; not Sepolia)".into(),
+            "devnet" => "devnet: a local Ethereum network's own consensus layer (64 interop validators; not Sepolia)".into(),
+            _ => "crown".into(),
+        },
+        chain: chain.kind.into(),
         tip_id,
         tip_hash,
         bedrock_genesis_id: match a.fork_digest { Some(d) => d, None => sha256(&fs::read(&a.genesis)?) },

@@ -677,9 +677,15 @@ def lc_perf_state(ctx):
 
 
 # Records made after the differential's recorded run whose .ssz files it does not cover, each with its reason (the R.6
-# row must then say the corpus is the repository's .ssz files before them). None since the run of 28 Nov 2026, which
-# replays the LEZ v0.4.0 port's sequencer-attest rehearsal (e2e/runs/ci-sequencer-attest-v040/) too.
-POST_CORPUS: dict[str, str] = {}
+# row must then say the corpus is the repository's .ssz files before them). The LEZ v0.4.0 port's sequencer-attest
+# rehearsal (e2e/runs/ci-sequencer-attest-v040/) is replayed in the run of 28 Nov 2026; a local devnet's records are not
+# mainnet or Sepolia data and are replayed by helios_step_oracle.rs's devnet test instead.
+POST_CORPUS: dict[str, str] = {
+    "e2e/realcl/probe-2026-11-28/": "a local devnet's own consensus layer (28 Nov 2026; not mainnet or Sepolia): "
+                                    "replayed by helios_step_oracle.rs's devnet test, outside this corpus",
+    "e2e/runs/zone-bridge-v040-realcl/": "the round trip on that devnet (28 Nov 2026): replayed by "
+                                         "helios_step_oracle.rs's devnet test, outside this corpus",
+}
 
 
 def _ssz_files(root: Path) -> tuple[list[str], list[str]]:

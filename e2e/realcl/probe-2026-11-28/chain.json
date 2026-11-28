@@ -1,0 +1,41 @@
+{
+ "_source": "e2e/realcl/lcbase.py: the devnet's configuration (config.yaml, checked against the beacon node's /eth/v1/config/spec) and the node's genesis; the instance's Config (lez/wire) is built from it",
+ "chain_id": 11155111,
+ "sync_committee_size": 512,
+ "slots_per_epoch": 32,
+ "epochs_per_sync_committee_period": 256,
+ "min_sync_committee_participants": 1,
+ "fork_versions": [
+  "0x10000038",
+  "0x20000038",
+  "0x30000038",
+  "0x40000038",
+  "0x50000038",
+  "0x60000038",
+  "0x70000038",
+  "0x80000038",
+  "0x90000038"
+ ],
+ "fork_epochs": [
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  1,
+  18446744073709551615
+ ],
+ "genesis_validators_root": "0x83431ec7fcf92cfc44947fc0418e831c25e1d0806590231c439830db7ad54fda",
+ "genesis_time": 1795877917,
+ "seconds_per_slot": 3,
+ "checkpoint": {
+  "root": "0xf4b7d76b239229be8fb964bbcb144ab6f44892716d4bfb448a13747808b50951",
+  "slot": 64,
+  "epoch": 2,
+  "period": 0
+ },
+ "total_active_balance_gwei": 2048000000000,
+ "active_validators": 64
+}

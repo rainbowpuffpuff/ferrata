@@ -1,0 +1,4 @@
+zone-73-214-refuse-below-t: refused: Core(InsufficientAttestations { have: 2, need: 3 })
+zone-73-214-refuse-outsider: refused: Core(NotAccredited)
+zone-73-214-refuse-repeated: refused: Core(DuplicateAttestor)
+zone-73-214-refuse-stale-tip: refused: Core(NotADescendant { tip_id: 130 })

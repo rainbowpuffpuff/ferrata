@@ -1,0 +1,9 @@
+[check] crown devnet: instance 0x89418ef7feae119a6c73df24d221ece147547dfef0ce16809a35a59ecb469080 of the attestation program at 684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF; bridge at FtiweXVVe2W4nhq9jEYUxLeekcPbs1JNQhp11Q5FiB2Z
+[check] crown devnet: bootstrap slot 64 (period 0, Electra layout, store_fork 3), checkpoint 0x431cd6e99a3368635247fdef6df90b11f925e2c6995aab7dc6f1dacdc4d05063: accepted by the native store
+[check] period 0 update (attested 128, finalized 64): advanced false, adopted true, rotated false
+[check] after session A's 1 update(s): finalized slot 64, next sync committee known
+[check] session B: valid until slot 8288 (2026-11-28T22:31:48Z), the weak-subjectivity end of slot 64; now 2026-11-28T15:59:57Z: inside
+[check] stage 1: finalized slot 288 binds block 287 (timestamp 1795881105); 1 deposit(s) open to the run; ETH entry matches the vault; schedule 0 time Some(1795881033)
+[check] stage 1: configId 0x43110d9de3c12d3a80c156f3dbe0855f68ab499fce6e26106ceb354e028c647e in slot 2; pairing, import and register requests accepted natively
+[check] stage 2: finalized slot 384 binds block 383 (timestamp 1795881393); 2 deposit(s) open to the run; ETH entry matches the vault; schedule 0 time Some(1795881033)
+[check] stage 2: configId 0x43110d9de3c12d3a80c156f3dbe0855f68ab499fce6e26106ceb354e028c647e in slot 2; pairing, import and register requests accepted natively

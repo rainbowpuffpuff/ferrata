@@ -1,0 +1,110 @@
+{
+  "blocks": {
+    "from": 74,
+    "to": 214
+  },
+  "chain": "devnet",
+  "claims": [
+    {
+      "block": "146",
+      "dest": "0x6060d0087b51759e8a0c646ad897664728f32dbc1acde8f339e64c81d085890b",
+      "kind": "public",
+      "leaf": 0,
+      "nullifier": "0xcb0261b77229286d27a54f7a1015ab6838f61b88dd59e149037af548bba9192a",
+      "tx": "99b137ef36f2f1edf8b4f577d14666d34a786b78b49b23a818d0bf2f2bee50a6"
+    },
+    {
+      "block": "189",
+      "kind": "private",
+      "leaf": 1,
+      "nullifier": "0x60896b0ef99abaf4f24236775b4d9f2724d16740837871308463542f2cecaa8d",
+      "tx": "97fe6a98c57998bda50e6963bf20d5b02f28f47cb223c4663c55a151f8b32c0c"
+    }
+  ],
+  "configId": "0x43110d9de3c12d3a80c156f3dbe0855f68ab499fce6e26106ceb354e028c647e",
+  "instance": "0x89418ef7feae119a6c73df24d221ece147547dfef0ce16809a35a59ecb469080",
+  "label": "devnet: a local Ethereum network's own consensus layer (64 interop validators; not Sepolia)",
+  "steps": [
+    {
+      "block": "140",
+      "execGas": "226833",
+      "exit": "",
+      "status": "applied",
+      "step": "bridge Init (pairing: configId in the vault's slot 2)",
+      "tx": "2d632d6ac5f86d2ef2378c128bb8463387c3d0e01926a373a2f673ff199a5c01"
+    },
+    {
+      "block": "142",
+      "execGas": "460459",
+      "exit": "",
+      "status": "applied",
+      "step": "bridge Register ETH (registry entry, schedules 0 and 1, leaf count)",
+      "tx": "02164348d87dbfec4f55569c744bb175648d9ac4a128620e65a77e9c5cd5787d"
+    },
+    {
+      "block": "144",
+      "execGas": "301482",
+      "exit": "",
+      "status": "applied",
+      "step": "bridge ImportRoot n=1 (stage 1, block 287)",
+      "tx": "cacd1eee328814b656d57bfcfc60ae69aa4c47bcd2d10e0ea6b57f497ea58d45"
+    },
+    {
+      "block": "146",
+      "execGas": "266455",
+      "exit": "",
+      "status": "applied",
+      "step": "bridge Claim: deposit 0 (public) under root(cid, 1)",
+      "tx": "99b137ef36f2f1edf8b4f577d14666d34a786b78b49b23a818d0bf2f2bee50a6"
+    },
+    {
+      "block": "154",
+      "execGas": "314980",
+      "exit": "",
+      "status": "applied",
+      "step": "bridge ImportFees: ETH schedule 1 absent at n=2",
+      "tx": "ac89fdf1470eb2bed08178927799d41e734e193a925e9442254f3142409c0cf2"
+    },
+    {
+      "block": "156",
+      "execGas": "301482",
+      "exit": "",
+      "status": "applied",
+      "step": "bridge ImportRoot n=2 (stage 2, block 383)",
+      "tx": "f61f06144df61a7a816b315b6f859a5e82bb1ef015572eafb5388b29152993b7"
+    },
+    {
+      "block": "189",
+      "execGas": "561333",
+      "exit": "",
+      "status": "applied",
+      "step": "bridge ClaimPrivately: deposit 1 at LEZ's private test account 0 (real proof)",
+      "tx": "97fe6a98c57998bda50e6963bf20d5b02f28f47cb223c4663c55a151f8b32c0c"
+    },
+    {
+      "block": "191",
+      "execGas": "161006",
+      "exit": "",
+      "status": "applied",
+      "step": "bridge Burn (public): 0.001 ETH of public test account 0, note 0",
+      "tx": "72e1ea245e548b41d13a1ef730090937d66a68b4a538bbc4496266743e23bc3d"
+    },
+    {
+      "block": "214",
+      "execGas": "514852",
+      "exit": "",
+      "status": "applied",
+      "step": "bridge Burn (private): 0.001 ETH of private test account 0, note 1 (real proof)",
+      "tx": "2174e4433449b42aa06fe5a6a6091fcb988fa829b1a0d0ed41b167cf2f426db9"
+    }
+  ],
+  "tipT0": {
+    "hash": "0xda3d3ab27b7fae5fc6de02f4caec855fa7d87c0e87b8e165aa05302e788c7c0c",
+    "id": 73
+  },
+  "tipT1": {
+    "hash": "0x758f0338bb996348db397347593050e8d311f34c20764ac57f16e3fe114314ea",
+    "id": 214
+  },
+  "vault": "0x22b2d2794e4ef8edd22472474e872dc3d1b8c281"
+}
