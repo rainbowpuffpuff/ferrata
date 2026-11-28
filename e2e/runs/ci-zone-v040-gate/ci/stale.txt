@@ -1,0 +1,8 @@
+e2e/runs/ci-zone-v040/README.md
+e2e/runs/ci-zone-v040/ci/bundle-tail.out
+e2e/runs/ci-zone-v040/ci/check.out
+e2e/runs/ci-zone-v040/ci/fetch.out
+e2e/runs/ci-zone-v040/ci/risc0.out
+e2e/runs/ci-zone-v040/ci/standalone.out
+e2e/runs/ci-zone-v040/ci/steps.txt
+e2e/runs/ci-zone-v040/ci/vote.out

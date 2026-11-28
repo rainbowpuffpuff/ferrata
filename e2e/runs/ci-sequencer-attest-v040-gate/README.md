@@ -4,7 +4,8 @@
 gVisor; the script took its floor of 4 build jobs and 4 prover threads, as on GitHub's 4-core runner), not on GitHub
 Actions (nothing was pushed), from a clean detached worktree of the commit the integration takes for the v0.4.0 CI jobs.
 The tree was `lez-040r-core` at `dcb3c9d15458031a9ea6ba2d76e58ba78e2ef8b2` (`lez-040r-verify` dcb3c9d1 with every
-piece's final tip; ci.yml's v0.4.0 jobs ran at the same commit, `docs/port-v0.4.0/ci-box-dcb3c9d1/`). Nothing was sent
+piece's final tip; ci.yml's v0.4.0 jobs ran at the same commit, `docs/port-v0.4.0/ci-box-dcb3c9d1/` on lez-040r-core
+and lez-040r-verify). Nothing was sent
 to any public network: the sequencer was on 127.0.0.1; the Sepolia data was read from public endpoints when the run
 started.
 
@@ -31,7 +32,9 @@ it). `GITHUB_TOKEN` was not set (rzup read GitHub unauthenticated, within the ho
 stages replace what they produce: `fresh/checkpoint`, `fresh/attest`, `fresh/check.json`, `records/`); this directory holds
 the 41 files this run wrote there ([`ci/written.txt`](ci/written.txt)), not the 14 of the rehearsal it left in place
 ([`ci/stale.txt`](ci/stale.txt): its `ci/` and its earlier fetch's data); `records/environment.md`'s "uncommitted paths:
-37" counts those rewritten record files, not sources. The four `.ssz` files the run fetched (bootstrap, period update and
+37" counts those rewritten record files, not sources. The stages append to their logs, so `build.log` and
+`sequencer-attest.log` begin with the rehearsal's whole logs (their first 2,225 and 235 lines, as a GitHub run's
+would) and continue with this run's. The four `.ssz` files the run fetched (bootstrap, period update and
 the two finality updates) are in [`beacon-data.tar`](beacon-data.tar) at their paths ([`ci/beacon-data.txt`](ci/beacon-data.txt)),
 so the tree gains no `.ssz` file (crates/ferrata-spectests' Helios oracle replays or lists every one); `fresh/*/SHA256SUMS`
 hold for them once unpacked (`tar -xf beacon-data.tar`).
@@ -42,9 +45,10 @@ reference consumer's `AttestPrivately` of the Transfer at that account, proven f
 and submit 1,297.6 s) and verified by the sequencer (block 826: gas 420,882 + 237,974, fee 5,270,848; a 237,974-byte
 transaction with a 223,047-byte receipt). The check step counted v0.4.0's two `fresh-private` transactions and passed.
 
-**Check it:** `FERRATA_CI_NOW=$(date -d 2026-11-28T16:56:05Z +%s) FERRATA_CI_LEZ_TAG=v0.4.0 bash scripts/ci/sequencer-attest.sh e2e/runs/ci-sequencer-attest-v040-gate check`
-(the clock at the run step's end, `ci/steps.txt`); `python3 -I scripts/verify.py lez040-ci-gates` reads this record as
-the job's gating run.
+**Check it:** on a copy (the stage appends to the log of the directory it checks): `cp -r
+e2e/runs/ci-sequencer-attest-v040-gate .scratch/g && FERRATA_CI_NOW=$(date -d 2026-11-28T16:56:05Z +%s)
+FERRATA_CI_LEZ_TAG=v0.4.0 bash scripts/ci/sequencer-attest.sh .scratch/g check` (the clock at the run step's end,
+`ci/steps.txt`); verify.py's `lez040-ci-gates` (lez-040r-verify) reads this record as the job's gating run.
 
 ## The script's summary
 

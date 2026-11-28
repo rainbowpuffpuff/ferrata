@@ -65,7 +65,10 @@ case "${1:-}" in
     fi
     aws cloudformation describe-stacks --stack-name "$STACK" --query 'Stacks[0].Outputs' --output table ;;
   bundle)
+    # on v0.4.0 the gated host artifacts are required: checked before anything is asked of AWS or written
+    if [ "$LEZ_TAG" = v0.4.0 ]; then : "${ART_DIR:?ART_DIR: the gated v0.4.0 host artifacts (ferrata, ferrata-gasdrop, seqnet-fund, gasdrop.bin; V040-REDEPLOY §2.0 --art)}"; fi
     bucket="$(out ArtifactBucketName)"; tmp="$(mktemp -d "${TMPDIR:-$REPO/..}/ferrata-bundle.XXXX")"
+    trap 'rm -rf "$tmp"' EXIT   # the repository's archive and the tarballs, on success or failure
     git -C "$REPO" archive --format=tar.gz -o "$tmp/ferrata-src.tar.gz" HEAD
     P="${PROGRAMS_DIR:?PROGRAMS_DIR: the four program binaries}"
     if [ "$LEZ_TAG" = v0.4.0 ]; then

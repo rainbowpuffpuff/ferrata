@@ -166,11 +166,14 @@ bundle also carries §3.6's three other programs (`ferrata_names`, `ferrata_msg`
 installs the three binaries to `/opt/ferrata/bin` and the guest to `/opt/ferrata/programs/gasdrop.bin` only after the
 tarball's `SHA256SUMS` holds and each binary is one of this tree's committed v0.4.0 builds
 (`cli/results/v040-box-builds-1/SHA256SUMS`, `lez/results/v0.4.0/host-binaries.sha256`): `host-art.sha256` lists the
-four, and `/opt/ferrata/programs` holds the seven programs and `gasdrop.bin`. A selector, dependency, monitor, updater, or recursion-artifact failure stops the migration; restore service from §5 rather than improvising on the live host.
+four, and `/opt/ferrata/programs` holds the seven programs and `gasdrop.bin`. The host builds its own
+`ferrata-day1`, `ferrata-updater` and `attest-monitor` from the bundled source (`build-ferrata`, sums in
+`ferrata.sha256`; a Rust build embeds its paths, so these are not compared with `$ART`'s, which the gate checks as the
+reviewed builds), and `ferrata-relayer` comes with the bridge binaries under the pins of §3.7. A selector, dependency, monitor, updater, or recursion-artifact failure stops the migration; restore service from §5 rather than improvising on the live host.
 
 ### 3.5 New keys, genesis, node, and sequencer
 
-**Sends:** `run install` starts the node, the sequencer and the indexer and sends live transactions paid by the new operator: Bedrock funding transfers (`install.sh`) and LEZ sweeps of the published test accounts (`ferrata-sweep-published`). The two checks after it read only.
+**Sends:** `run install` starts the node, the sequencer, the indexer, the explorer, the topup and status timers, the gateway (with its faucet, which sends LEZ to whoever asks once ingress opens) and caddy, and sends live transactions: Bedrock funding transfers paid from the node's stake key (`install.sh`) and the published test accounts' LEZ swept into the faucet, signed by those accounts (`ferrata-sweep-published`). The two checks after it read only.
 
 
 ```sh
@@ -183,7 +186,7 @@ Expected: two `v0.4.0` markers, `typed keys: 2` (66 hex characters each; the com
 
 ### 3.6 Programs: plan, fund, run, publish, handover
 
-**Sends:** `plan`, `publish` and `verify` read only; `fund` sends LEZ transfers from the operator's account; `run` deploys the attestation and bridge programs and initialises the Sepolia instance (LEZ transactions); `handover` starts the updater, which from then on sends LEZ transactions on its own; `deploy-extra-programs.sh` deploys each program it is given (LEZ transactions paid by the operator).
+**Sends:** `plan`, `publish` and `verify` read only; `fund` sends LEZ transfers from the operator's account; `run` deploys the attestation and bridge programs, initialises the Sepolia instance (LEZ transactions) and leaves the kit's updater running detached, which from then on sends LEZ transactions on its own; `handover` moves it under systemd and starts attest-monitor; `deploy-extra-programs.sh` deploys each program it is given (LEZ transactions paid by the operator).
 
 
 ```sh
@@ -210,7 +213,7 @@ every other program the current `/programs.json` lists (their v0.4.0 ids are in 
 
 ### 3.7 New bridge vault and configuration (no reuse)
 
-**Sends:** the vault's deployment sends Sepolia transactions from the deployer's key (after its dry run, which sends nothing); `ferrata-bridge-start` starts the relayer, the importers and the prover, which from then on send LEZ and Sepolia transactions on their own.
+**Sends:** the vault's deployment sends Sepolia transactions from the deployer's key (after its dry run, which sends nothing); `ferrata-bridge-start` sends nothing itself and starts the relayer, the monitor and the prover, which from then on send LEZ and Sepolia transactions on their own; `ferrata-bridge-lez-init --send` sends the bridge's LEZ initialisation, paid by the operator; the same command then enables the attestor (it signs, sending nothing) and the import timer, which from then on sends LEZ imports on its own.
 
 
 Only after §2’s bridge gates pass, use the **ported** installer and a newly predicted vault address. `install-bridge.sh` makes fresh host roles/keystores and LEZ configuration; then follow the dry-then-live owner deployment of `F13-REDEPLOY.md` §3 with the host’s `/var/lib/ferrata/bridge/params.json` copied to local `P.json`:
@@ -274,7 +277,7 @@ Expected: both units active, terms without `paused`, and a funded drop account. 
 
 ### 3.9 Site configuration and verification
 
-**Sends:** nothing; it opens ingress (caddy, the gateway) and reads (`programs verify`, the `curl` checks; the receipt check reads a send you made yourself).
+**Sends:** nothing itself; it opens ingress (caddy and the gateway, whose faucet then sends LEZ to whoever asks) and reads (`programs verify`, the `curl` checks; the receipt check reads a send you made yourself).
 
 
 `handover` already reruns `install-web.sh`; repeat it after all ids are final, then open ingress and check locally and publicly:

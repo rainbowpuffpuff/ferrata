@@ -20,7 +20,11 @@ The exit status is 0 only when every gate passes; the network must not be moved 
                    lez/testnet04/day1.sh pin v0.4.0's programs on v0.4.0 (rc3's B1 bridge and its ids are not used)
   host-binaries    --art DIR: ferrata-day1, ferrata-updater, attest-monitor, ferrata, ferrata-relayer, ferrata-gasdrop and
                    seqnet-fund are regular ELF files whose sha256 a committed build record names, gasdrop.bin is
-                   gasdrop_31, and `ferrata keys` prints v0.4.0's typed initial key (the gas drop's funding needs it: §3.8)
+                   gasdrop_31, and `ferrata keys` of the recorded build prints v0.4.0's typed initial key (§3.8). Of these
+                   the host gets ferrata, ferrata-gasdrop, seqnet-fund and gasdrop.bin from them (deploy.sh bundle's
+                   ART_DIR, provision.sh fetch); it builds its own ferrata-day1, ferrata-updater and attest-monitor from
+                   the bundled source (build-ferrata: Rust builds embed their paths, so the host's are not compared with
+                   the records), and ferrata-relayer comes with the bridge binaries under the operator's pins (§3.7)
   bridge-binaries  --bridge-bin DIR and --programs31 DIR: install-bridge.sh's five binaries are regular ELF files,
                    ferrata_attestor and realblocks-crown read v0.4.0's blocks (`layout`), realblocks-crown is the chain
                    build (--parent-state), and checkpoint_b_lez040.bin, checkpoint_lez040.bin and release.bin are the
@@ -337,7 +341,8 @@ def gate_host_binaries(root, a):
     if not os.path.isfile(guest) or sha256(guest) not in GASDROP_SHA256:
         problems.append("no gasdrop.bin with gasdrop_31's sha256 (docs/image-ids.md), the guest §3.8 installs")
     ferrata = os.path.join(a.art, "ferrata")
-    if os.access(ferrata, os.X_OK):
+    recorded = os.path.isfile(ferrata) and sha256(ferrata) in records.get("ferrata", set())
+    if os.access(ferrata, os.X_OK) and recorded:   # run only a build a committed record names
         seed = os.path.join(a.scratch, "v040-gates-public-test-seed.txt")
         with open(seed, "w") as f:
             f.write(PUBLIC_TEST_SEED + "\n")
@@ -422,6 +427,18 @@ def chain_build_problem(root, a, crown):
         if code != 0 or not os.path.isfile(got) or sha256(got) != sha256(os.path.join(run_dir, "checkpoint/zone-25-114.input")):
             return ("realblocks-crown does not re-derive the round trip's proven input (zone-bridge-v040, byte for byte): "
                     "not a v0.4.0 build of checkpoint/realblocks")
+        with open(os.path.join(run_dir, "checkpoint/zone-25-114.json")) as f:
+            proved = json.load(f)
+        try:   # the state the next checkpoint starts from (ferrata-bridge-checkpoint's --parent-state)
+            with open(os.path.join(d, "out", "state.json")) as f:
+                state = json.load(f)
+        except (OSError, ValueError):
+            state = None
+        norm = lambda h: str(h).lower().removeprefix("0x")
+        if not isinstance(state, dict) or state.get("tip_id") != int(tip) \
+                or norm(state.get("digest")) != norm(proved["new_state"]):
+            return ("realblocks-crown is not the chain build ferrata-bridge-checkpoint needs: it wrote no state.json whose "
+                    "digest is the proven journal's new state (FERRATA_LEZ_TAG=v0.4.0 deploy/testnet/checkpoint-chain/build.sh)")
         bad = os.path.join(d, "bad-state.json")
         with open(bad, "w") as f:
             f.write('{"tip_id": "not a state"}\n')
@@ -603,7 +620,10 @@ def site_problems(root, t, by_name):
                 differ.append(name)
     for pre, tree, served in SITE_PARTS:
         base = os.path.join(root, tree)
-        if pre not in present or not os.path.isdir(base):
+        if not os.path.isdir(base):
+            continue
+        if pre not in present:   # a part left out would leave the host serving its old copy
+            absent.append(pre)
             continue
         for d, dirs, files in os.walk(base):
             dirs[:] = sorted(x for x in dirs if x != "node_modules")
@@ -626,7 +646,12 @@ def gate_web(root, a):
             members = t.getmembers()
             names = {m.name.removeprefix("./") for m in members if m.isfile()}
             problems = [f"{m.name}: not a plain relative path" for m in members
-                        if m.name.startswith("/") or ".." in pathlib.PurePosixPath(m.name).parts or m.issym() or m.islnk()]
+                        if m.name.startswith("/") or ".." in pathlib.PurePosixPath(m.name).parts or m.issym() or m.islnk()
+                        or any(c in ("", ".") for c in m.name.removeprefix("./").rstrip("/").split("/"))]
+            # install-web.sh unpacks as root and copies build/ into the web root: plain files and directories only, no
+            # file setuid, setgid, sticky or writable by others than its owner
+            problems += [f"{m.name}: not a regular file or directory" for m in members if not (m.isfile() or m.isdir())]
+            problems += [f"{m.name}: mode {m.mode:o}" for m in members if m.isfile() and m.mode & 0o7022]
             problems += [f"no {n} (a regular file)" for n in WEB_REQUIRED if n not in names]
             by_name = {m.name.removeprefix("./"): m for m in members if m.isfile()}
             for n in WEB_REQUIRED:
@@ -682,7 +707,8 @@ def main():
         for r in results:
             print(f"{r['status']:<12} {r['gate']:<16} {r['detail']}")
     ok = all(r["status"] == "PASS" for r in results)
-    print(("all gates pass" if ok else "NOT READY: the network must not be moved (V040-REDEPLOY.md §2)"), file=sys.stderr)
+    print(("the selected gates pass (--only: the others were not run)" if ok and a.only else "all gates pass" if ok
+           else "NOT READY: the network must not be moved (V040-REDEPLOY.md §2)"), file=sys.stderr)
     return 0 if ok else 1
 
 
