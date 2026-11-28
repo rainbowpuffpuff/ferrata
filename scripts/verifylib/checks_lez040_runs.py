@@ -1259,8 +1259,9 @@ def _gate_runs(ctx) -> list:
 # privacy suite's gate compares), verify.py's checks and their tests, the run records, the workflows (each job's own
 # steps are compared separately), the justfile and Markdown outside the trees the jobs build. Anything else changed since
 # the run's commit means the run no longer stands for this tree.
-NOT_READ_BY_JOBS = ("docs/", "site/", "scripts/verifylib/", ".github/workflows/", "lez/results/v0.4.0/ci-",
-                    "e2e/runs/ci-zone-v040", "e2e/runs/ci-sequencer-attest-v040")
+NOT_READ_BY_JOBS = ("docs/", "site/", "scripts/verifylib/", ".github/workflows/", "lez/results/v0.4.0/ci-")
+# (the sequencer jobs' earlier records are read: checkpoint/fidelity-lez-0-4-0 read the attest record's blocks, the
+# Helios oracle its .ssz; their gating records are new directories under e2e/runs/, which _changed_since lets in)
 NOT_READ_FILES = ("README.md", "justfile", "scripts/ci/test_ci_model.py", "scripts/ci/row-tests.toml",
                   "scripts/ci/check-row-tests.py")  # not scripts/ci/ci_model.py: check-lez-shards.py imports it
 BUILT_TREES = ("lez/", "crates/", "bridge/", "checkpoint/", "vault/", "scripts/privacy/", "docs/privacy/")
