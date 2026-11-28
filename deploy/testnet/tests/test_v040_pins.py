@@ -53,7 +53,7 @@ class Temporary(unittest.TestCase):
 class Bundle(Temporary):
     """deploy.sh bundle writes the tag's SHA256SUMS into PROGRAMS_DIR and checks the files against it."""
 
-    def bundle(self, tag):
+    def bundle(self, tag, art=True):
         fake = self.d / "fake-bin"
         fake.mkdir(exist_ok=True)
         (fake / "aws").write_text("#!/bin/sh\necho \"$*\" >> \"$AWS_LOG\"\ncase \"$*\" in *describe-stacks*) echo bucket-x;; esac\n")
@@ -63,24 +63,84 @@ class Bundle(Temporary):
         env = {k: v for k, v in os.environ.items() if k not in ("FERRATA_LEZ_TAG",)}
         env.update({"PATH": f"{fake}:{env['PATH']}", "AWS_LOG": str(self.d / "aws.log"), "PROGRAMS_DIR": str(progs),
                     "TMPDIR": str(self.d), "FERRATA_LEZ_TAG": tag, "FERRATA_LEZ_TAG_FILE": str(self.d / "no-record")})
+        env.pop("ART_DIR", None)
+        if art:
+            (self.d / "art").mkdir(exist_ok=True)
+            env["ART_DIR"] = str(self.d / "art")
         r = subprocess.run(["bash", str(TESTNET / "deploy.sh"), "bundle"], env=env, capture_output=True, text=True,
                            timeout=120)
-        sums = dict(reversed(l.split("  ", 1)) for l in (progs / "SHA256SUMS").read_text().splitlines())
+        f = progs / "SHA256SUMS"
+        sums = dict(reversed(l.split("  ", 1)) for l in f.read_text().splitlines()) if f.exists() else None
         return r, sums
 
     def test_v040_pins_the_v040_builds(self):
         r, sums = self.bundle("v0.4.0")
         rec = v040_records()
-        want = {f"{n}.bin": rec[n][1] for n in ("ferrata_lez", "ferrata_bridge", "ferrata_holdings", "ferrata_consumer")}
+        want = {f"{n}.bin": rec[n][1] for n in ("ferrata_lez", "ferrata_bridge", "ferrata_holdings", "ferrata_consumer",
+                                                 "ferrata_names", "ferrata_msg", "ferrata_msg_v2")}   # §3.6's three too
         self.assertEqual(sums, want)
         # the stand-in files are not the builds: refused before anything is uploaded
         self.assertNotEqual(r.returncode, 0)
+        self.assertNotIn("s3 cp", (self.d / "aws.log").read_text())
+
+    def test_v040_needs_the_host_artifacts(self):
+        """Review (lead, H1): on v0.4.0 the bundle carries the gated host artifacts; without ART_DIR it stops first."""
+        r, sums = self.bundle("v0.4.0", art=False)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("ART_DIR", r.stderr)
+        self.assertIsNone(sums)
         self.assertNotIn("s3 cp", (self.d / "aws.log").read_text())
 
     def test_rc3_unchanged(self):
         r, sums = self.bundle("v0.4.0-rc3")
         self.assertEqual(sums, RC3)
         self.assertNotEqual(r.returncode, 0)
+
+
+class HostArtifacts(Temporary):
+    """provision.sh fetch on v0.4.0: install_host_art installs ferrata, ferrata-gasdrop, seqnet-fund and gasdrop.bin only
+    when the tarball's SHA256SUMS holds and each binary is a committed v0.4.0 build (review, lead H1)."""
+
+    NAMES = ("ferrata", "ferrata-gasdrop", "seqnet-fund", "gasdrop.bin")
+
+    def run_install(self, tamper=None, unrecorded=None):
+        text = (TESTNET / "provision.sh").read_text()
+        fn = re.search(r"^install_host_art\(\) \{\n.*?^\}\n", text, re.MULTILINE | re.DOTALL)
+        self.assertIsNotNone(fn)
+        self.assertIn('install_host_art "$BUILD/host-art.tar.gz"', text)
+        art, opt, build, src = (self.d / n for n in ("art", "opt", "build", "src"))
+        for p in (art, opt / "bin", opt / "programs", build, src / "ferrata/cli/results/v040-box-builds-1"):
+            p.mkdir(parents=True, exist_ok=True)
+        for n in self.NAMES:
+            (art / n).write_bytes(b"\x7fELF " + n.encode())
+        sums = {n: hashlib.sha256((art / n).read_bytes()).hexdigest() for n in self.NAMES}
+        listed = dict(sums, **({tamper: "00" * 32} if tamper else {}))
+        (art / "SHA256SUMS").write_text("".join(f"{listed[n]}  {n}\n" for n in self.NAMES))
+        subprocess.run(["tar", "-czf", str(self.d / "host-art.tar.gz"), "-C", str(art), *self.NAMES, "SHA256SUMS"], check=True)
+        (src / "ferrata/cli/results/v040-box-builds-1/SHA256SUMS").write_text(
+            "".join(f"{sums[n]}  ./tools/{n}\n" for n in self.NAMES[:3] if n != unrecorded))
+        script = f'set -euo pipefail; OPT="{opt}"; BUILD="{build}"; SRC="{src}"; ' + fn.group(0) + f'install_host_art "{self.d}/host-art.tar.gz"'
+        r = subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=30)
+        installed = sorted(p.name for p in (opt / "bin").iterdir()) + sorted(p.name for p in (opt / "programs").iterdir())
+        return r, installed
+
+    def test_installs_the_checked_artifacts(self):
+        r, installed = self.run_install()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(installed, ["ferrata", "ferrata-gasdrop", "host-art.sha256", "seqnet-fund", "gasdrop.bin"])
+        self.assertTrue(os.access(self.d / "opt/bin/seqnet-fund", os.X_OK))
+
+    def test_a_tampered_tarball_installs_nothing(self):
+        r, installed = self.run_install(tamper="ferrata-gasdrop")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertEqual(installed, [])
+
+    def test_a_binary_no_record_names_installs_nothing(self):
+        r, installed = self.run_install(unrecorded="seqnet-fund")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("seqnet-fund", r.stderr)
+        self.assertIn("is not a committed v0.4.0 build", r.stderr)
+        self.assertEqual(installed, [])
 
 
 class Publish(Temporary):
@@ -192,11 +252,13 @@ class Gates(Temporary):
             'install -m 644 /opt/ferrata/programs/ferrata_bridge.bin "$FERRATA_DAY1_PROGRAMS/ferrata_bridge.bin"',
             'install -m 644 /opt/ferrata/programs/ferrata_bridge_b1.bin "$FERRATA_DAY1_PROGRAMS/ferrata_bridge.bin"'))
         deploy = t / "deploy/testnet/deploy.sh"   # the v0.4.0 branch disabled, its strings left in place (review 1b)
-        deploy.write_text(deploy.read_text().replace('    if [ "$LEZ_TAG" = v0.4.0 ]; then\n      # lez/results',
-                                                     '    if false; then\n      # lez/results'))
+        dtext = deploy.read_text()
+        anchor = '    if [ "$LEZ_TAG" = v0.4.0 ]; then\n      A="${ART_DIR:?'
+        self.assertEqual(dtext.count(anchor), 1)
+        deploy.write_text(dtext.replace(anchor, '    if false; then\n      A="${ART_DIR:?'))
         _, g = self.gates(t)
         self.assertEqual(g["selector"], ("FAIL", "no lez/lockfiles/v0.4.0.patch"))
-        self.assertIn("deploy.sh bundle packs [] on v0.4.0, not v0.4.0's four", g["publisher-pins"][1])
+        self.assertIn("deploy.sh bundle packs [] on v0.4.0, not v0.4.0's seven", g["publisher-pins"][1])
         self.assertIn("day1.sh does not know v0.4.0's ferrata_bridge image", g["publisher-pins"][1])
         self.assertIn("programs_dir gives the kit /opt/ferrata/programs/ferrata_bridge_b1.bin on v0.4.0", g["publisher-pins"][1])
         publish = t / "deploy/testnet/deploy-programs.sh"   # publish naming B1 on v0.4.0 (review round 2)
@@ -246,6 +308,46 @@ class Gates(Temporary):
             self.assertIn(f"{name} is not a regular file", g["bridge-binaries"][1])
         for name in ("ferrata-day1", "ferrata-updater"):
             self.assertIn(f"{name} is not a regular file", g["host-binaries"][1])
+
+    def test_web_is_this_trees_site(self):
+        """Review (lead, M1): the web gate passes only this tree's site, packed as README's Artifacts say; a changed, an
+        extra or a missing served file fails it (an rc3 archive differs from the integrated tree in the port's files)."""
+        t = self.tree()
+        parts = {"build": "deploy/testnet/web/build", "explorer": "deploy/testnet/web/explorer",
+                 "wallet": "deploy/testnet/web/wallet", "msg": "deploy/testnet/web/msg", "names/js": "names/js"}
+        for rel in parts.values():
+            shutil.copytree(ROOT / rel, t / rel, ignore=shutil.ignore_patterns("node_modules"))
+
+        def pack(name, edit=None):
+            stage = self.d / ("site-" + name)
+            for arc, rel in parts.items():
+                shutil.copytree(t / rel, stage / arc, ignore=shutil.ignore_patterns("node_modules"))
+            if edit:
+                edit(stage)
+            out = self.d / (name + ".tar.gz")
+            subprocess.run(["tar", "-czf", str(out), "-C", str(stage), "build", "explorer", "wallet", "msg", "names"],
+                           check=True)
+            return out
+
+        def changed(stage):
+            f = stage / "wallet/app.js"
+            f.write_text(f.read_text() + "\n// another version\n")
+
+        def extra(stage):
+            (stage / "build/extra.html").write_text("<p>not this tree's</p>")
+
+        def missing(stage):
+            (stage / "wallet/eth.js").unlink()
+
+        _, g = self.gates(t, "--web", str(pack("good")))
+        self.assertEqual(g["web"][0], "PASS", g["web"])
+        for name, edit, said in (("changed", changed, "files that are not this tree's: wallet/app.js"),
+                                 ("extra", extra, "build/extra.html (not in this tree)"),
+                                 ("missing", missing, "this tree's served files missing: wallet/eth.js")):
+            with self.subTest(case=name):
+                _, g = self.gates(t, "--web", str(pack(name, edit)))
+                self.assertEqual(g["web"][0], "FAIL", g["web"])
+                self.assertIn(said, g["web"][1])
 
     def run_record(self, t):
         """The real v0.4.0 bridge record, copied into the tree (each case then breaks one of its files)."""
@@ -369,19 +471,39 @@ class Gates(Temporary):
                            "--programs31", str(p31), "--web", str(web))
         self.assertEqual(rc, 1)
         self.assertIn("ferrata_lez.bin: sha256 is not the v0.4.0 record's", g["programs"][1])
+        for name in ("ferrata_names", "ferrata_msg", "ferrata_msg_v2"):   # §3.6's three are required too (review, lead M2)
+            self.assertIn(f"no {name}.bin", g["programs"][1])
         self.assertIn("no executable seqnet-fund", g["host-binaries"][1])
         self.assertIn("ferrata-day1 is not an ELF executable", g["host-binaries"][1])   # empty scripts are not builds
         self.assertIn("realblocks-crown reads LEZ layout 'v0.4.0-rc1'", g["bridge-binaries"][1])
-        self.assertIn("realblocks-crown is not the chain build", g["bridge-binaries"][1])   # no --parent-state
+        self.assertIn("no e2e/runs/zone-bridge-v040/zone/node-answers.tar.zst to check realblocks-crown against",
+                      g["bridge-binaries"][1])   # the chain build is checked by behaviour on the round trip's record
         self.assertIn("no executable monitor", g["bridge-binaries"][1])   # install-bridge.sh's five binaries
         self.assertIn("ferrata_attestor is not an ELF executable", g["bridge-binaries"][1])   # a stand-in printing v0.4.0
         self.assertIn("no gasdrop.bin", g["host-binaries"][1])
         self.assertIn("no checkpoint_b_lez040.bin", g["bridge-binaries"][1])
-        self.assertEqual(g["web"][0], "PASS", g["web"])
-        (bridge / "realblocks-crown").write_text("#!/bin/sh\n# --parent-state\n[ \"$1\" = --layout ] && echo v0.4.0\n")
-        _, g = self.gates(t, "--bridge-bin", str(bridge), "--programs31", str(p31))
-        self.assertNotIn("realblocks-crown is not the chain build", g["bridge-binaries"][1])
-        self.assertNotIn("realblocks-crown reads LEZ layout", g["bridge-binaries"][1])
+        self.assertEqual(g["web"][0], "FAIL", g["web"])   # a well-formed archive that is not this tree's site (lead M1)
+        self.assertIn("files that are not this tree's", g["web"][1])
+        # the chain build by behaviour on the round trip's record (review, lead M3: the string alone passed before)
+        self.run_record(t)
+        crown = bridge / "realblocks-crown"
+        layout = '[ "$1" = --layout ] && { echo v0.4.0; exit 0; }\n'
+        out_arg = 'o=""; p=""; while [ $# -gt 0 ]; do case "$1" in --out) o="$2";; --parent-state) p="$2";; esac; shift; done\n'
+        proven = f'mkdir -p "$o" && cp "{t}/e2e/runs/zone-bridge-v040/checkpoint/zone-25-114.input" "$o/"\n'
+        for name, body, said in (
+                ("the string only", "# --parent-state\nexit 0\n", "does not re-derive the round trip's proven input"),
+                ("ignores --parent-state", out_arg + proven, "did not refuse a malformed --parent-state file"),
+                ("the chain build's behaviour", out_arg + '[ -n "$p" ] && { echo "--parent-state $p: not a state" >&2; exit 1; }\n'
+                 + proven, None)):
+            with self.subTest(stand_in=name):
+                crown.write_text("#!/bin/sh\n" + layout + body)
+                _, g = self.gates(t, "--bridge-bin", str(bridge), "--programs31", str(p31))
+                self.assertNotIn("realblocks-crown reads LEZ layout", g["bridge-binaries"][1])
+                if said:
+                    self.assertIn(said, g["bridge-binaries"][1])
+                else:   # (the stand-in is still not an ELF build, which the ELF check says)
+                    for phrase in ("not the chain build", "does not re-derive", "could not be checked"):
+                        self.assertNotIn(phrase, g["bridge-binaries"][1])
         _, g = self.gates(t, "--web", str(bad_web))
         self.assertEqual(g["web"][0], "FAIL")
         self.assertIn("no build/index.html", g["web"][1])

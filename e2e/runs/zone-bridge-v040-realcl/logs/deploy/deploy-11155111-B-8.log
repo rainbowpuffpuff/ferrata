@@ -1,0 +1,21 @@
+No files changed, compilation skipped
+Script ran successfully.
+
+== Logs ==
+  warning: FERRATA_DELTA is below the design's wait for the rule (a test deployment only)
+  deployer 0xC3bE1f390D5bc95a59034511FF624F92F5D51f79, rule B, gas rule eip8037, cap 77340147, block gas limit 77340147
+  FERRATA_STEP registerToken
+  warning: a zero LEZ definition (registration is write-once; set it in FERRATA_PARAMS)
+  FERRATA_GAS registerToken estimate 3438853 limit 4298566 cap 77340147
+
+SKIPPING ON CHAIN SIMULATION.
+
+
+==========================
+
+ONCHAIN EXECUTION COMPLETE & SUCCESSFUL.
+
+Transactions saved to: vault/broadcast/DeployVault.s.sol/11155111/run-latest.json
+
+Sensitive values saved to: vault/cache/DeployVault.s.sol/11155111/run-latest.json
+

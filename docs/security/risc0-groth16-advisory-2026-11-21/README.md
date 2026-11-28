@@ -192,7 +192,7 @@ somewhere, and no flag of ours separates them: an instance refusing `ApplyVerifi
    advisory (the paragraph "The emergency stop did not trip" above).
 4. The move to risc0 3.1.0 and verifier 3.1.0, with new vaults: [risc0-3.1-migration.md](../../design/risc0-3.1-migration.md).
    Phase 1 (the Ethereum side) done on 23 November 2026: the 3.1 vault on Sepolia (EVIDENCE rows 231, 232).
-5. LEZ: a LEZ tag on risc0 3.1.0 came with LEZ v0.4.0 (27 November 2026); our port to it (phase 2) has not started.
+5. LEZ: a LEZ tag on risc0 3.1.0 came with LEZ v0.4.0 (27 November 2026); our port to it (phase 2) is in progress ([`port-v0.4.0.md`](../../port-v0.4.0.md); nothing deployed on v0.4.0).
 
 ```sh
 # The owner sent these calls with the deployer key (0x79A9…5C07) on 21 November 2026, in this order: the table below.

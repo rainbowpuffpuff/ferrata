@@ -1,0 +1,237 @@
+#!/usr/bin/env python3
+"""Tamper tests for verifylib.checks_privacy_real040 (offline, standard library only).
+
+`lez040-privacy-real` passes on the repository and on a copy of just its declared inputs. Each later case alters
+exactly one recorded or stated value of that copy and requires FAIL with a diagnostic naming the difference. Copies
+stay under .scratch/verify-privacy-real040-tests/.
+"""
+from __future__ import annotations
+
+import json
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from verifylib import checks_privacy_real040 as mod  # noqa: E402 - registers the check
+from verifylib.core import Ctx, REGISTRY, run_check  # noqa: E402
+
+SCRATCH = ROOT / ".scratch" / "verify-privacy-real040-tests"
+CID = "lez040-privacy-real"
+RECORD = Path(mod.RECORD)
+
+
+def _replace(path: Path, old: str, new: str) -> None:
+    text = path.read_text(encoding="utf-8")
+    if text.count(old) < 1:
+        raise AssertionError(f"tamper target {path}: no {old!r}")
+    path.write_text(text.replace(old, new, 1), encoding="utf-8")
+
+
+def _edit_json(path: Path, change) -> None:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    change(data)
+    path.write_text(json.dumps(data, indent=1), encoding="utf-8")
+
+
+def _flip_hex(h: str, at: int) -> str:
+    """h with the hex digit at `at` (counted after any 0x) changed."""
+    pre = "0x" if h.startswith("0x") else ""
+    body = h.removeprefix("0x")
+    return pre + body[:at] + ("0" if body[at] != "0" else "1") + body[at + 1:]
+
+
+class PrivacyReal040TamperTests(unittest.TestCase):
+    maxDiff = 5000
+
+    @classmethod
+    def setUpClass(cls):
+        SCRATCH.mkdir(parents=True, exist_ok=True)
+        cls.check = REGISTRY[CID]
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(dir=SCRATCH))
+        for rel in sorted(set(self.check.inputs)):
+            source, target = ROOT / rel, self.tmp / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if source.is_dir():
+                shutil.copytree(source, target)
+            else:
+                shutil.copy2(source, target)
+        self.rec = self.tmp / RECORD
+        proofs = json.loads((self.rec / "proofs.json").read_text(encoding="utf-8"))
+        self.sealed = [i for i, r in enumerate(proofs["releases"]) if r.get("seal")]
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def run_on(self, root: Path):
+        return run_check(self.check, Ctx(root=root, git_dir=ROOT, cache=root / ".scratch"))
+
+    def assert_fails(self, fragment: str):
+        r = self.run_on(self.tmp)
+        detail = "\n".join(r.lines)
+        self.assertEqual(r.status, "FAIL", f"expected FAIL naming {fragment!r}, got {r.status}: {detail}")
+        self.assertIn(fragment, detail)
+
+    def test_01_passes_on_the_repository(self):
+        r = self.run_on(ROOT)
+        self.assertEqual(r.status, "PASS", "\n".join(r.lines))
+
+    def test_02_passes_on_a_copy_of_its_inputs(self):
+        r = self.run_on(self.tmp)
+        self.assertEqual(r.status, "PASS", "\n".join(r.lines))
+
+    def test_03_metadata(self):
+        self.assertEqual(self.check.mode, "offline")
+        self.assertTrue(self.check.id.startswith("lez040-"))
+        self.assertIn(str(RECORD), self.check.inputs)
+        self.assertTrue(self.sealed, "the record holds no release seal to tamper with")
+
+    def test_10_a_flipped_seal_byte_fails(self):
+        i = self.sealed[0]
+        _edit_json(self.rec / "proofs.json", lambda p: p["releases"][i].update(seal=_flip_hex(p["releases"][i]["seal"], 100)))
+        self.assert_fails("its seal does not verify for release_31 and its journal")
+
+    def test_11_another_journal_fails(self):
+        name = f"release-{self.sealed[0]:02d}"
+
+        def change(j):
+            j[name]["journal"] = _flip_hex(j[name]["journal"], 10)
+        _edit_json(self.rec / "release-journals.json", change)
+        self.assert_fails(f"{name}: release-journals.json's journal_sha256 (Groth16 or succinct) is not its journal's")
+
+    def test_12_a_release_verified_once_fails(self):
+        i = self.sealed[-1]
+        _edit_json(self.rec / "proofs.json", lambda p: p["releases"][i].update(verified=["succinct"]))
+        self.assert_fails("not both its Groth16 and succinct receipts")
+
+    def test_13_another_release_program_fails(self):
+        _replace(self.tmp / mod.IMAGE_IDS, "`release_31` | `0xf279af41", "`release_31` | `0xf279af42")
+        self.assert_fails("not release_31")
+
+    def test_14_a_dev_mode_run_fails(self):
+        _edit_json(self.rec / "generated" / "results.json", lambda r: r["proofs"].update(mode="dev"))
+        self.assert_fails("generated/results.json proofs.mode 'dev'")
+
+    def test_15_a_failing_gate_fails(self):
+        cr = mod._check_results(self.tmp)
+        _edit_json(self.rec / "generated" / "results.json", lambda r: r["gate"][cr.GATE_PRIVATE[0]].update({"pass": False}))
+        self.assert_fails("generated: check-results 1 gate:")
+
+    def test_16_an_unpruned_claim_fails(self):
+        _edit_json(self.rec / "proofs.json", lambda p: p["lez_private_transactions"][3].update(claim_is_pruned=False))
+        self.assert_fails("not a succinct proof with its claim pruned")
+
+    def test_17_a_proving_time_unlike_the_summary_fails(self):
+        _edit_json(self.rec / "proofs.json",
+                   lambda p: p["lez_private_transactions"][0].update(prove_s=p["lez_private_transactions"][0]["prove_s"] + 1))
+        self.assert_fails("prove_s is not the proofs' own times")
+
+    def test_18_another_prover_fails(self):
+        _edit_json(self.rec / "proofs.json", lambda p: p["gpu_container"].update(r0vm_version="risc0-r0vm 3.0.5"))
+        self.assert_fails("not 3.1.0")
+
+    def test_19_a_missing_transaction_fails(self):
+        _edit_json(self.rec / "proofs.json", lambda p: p["lez_private_transactions"].pop())
+        self.assert_fails("private LEZ transactions, not the 40 claims and burns in order")
+
+    def test_20_a_readme_count_unlike_the_record_fails(self):
+        text = (self.rec / "README.md").read_text(encoding="utf-8")
+        n = sum(1 for _ in self.sealed)
+        _replace(self.rec / "README.md", f"**{n} of 20** releases", f"**{n - 1} of 20** releases")
+        self.assertNotEqual(text, (self.rec / "README.md").read_text(encoding="utf-8"))
+        self.assert_fails("README.md does not state")
+
+    def test_21_a_duplicated_seal_fails(self):
+        if len(self.sealed) < 2:
+            self.skipTest("fewer than two seals")
+        a, b = self.sealed[0], self.sealed[1]
+        _edit_json(self.rec / "proofs.json", lambda p: p["releases"][b].update(seal=p["releases"][a]["seal"]))
+        self.assert_fails("two releases carry the same seal")
+
+    def test_22_dev_tables_unlike_the_published_fail(self):
+        if not (self.rec / "dev").is_dir():
+            self.skipTest("no dev/ in the record")
+        _replace(self.rec / "dev" / "summary.md", "|", "!")
+        self.assert_fails("dev: check-results 5 published: summary.md")
+
+
+    # Review B (a fresh reviewer at cc9c326d): each of these passed before the check was strengthened.
+    def test_23_a_journal_of_another_run_fails(self):
+        import hashlib
+        name = f"release-{self.sealed[0]:02d}"
+
+        def change(j):
+            jb = bytearray(bytes.fromhex(j[name]["journal"].removeprefix("0x")))
+            jb[76] ^= 0x01  # the vault address
+            j[name]["journal"] = "0x" + jb.hex()
+            j[name]["journal_sha256"] = j[name]["journal_sha256_succinct"] = hashlib.sha256(bytes(jb)).hexdigest()
+        _edit_json(self.rec / "release-journals.json", change)
+        self.assert_fails(f"{name}: its journal does not name this run's chain")
+
+    def test_24_a_repeated_journal_fails(self):
+        a, b = (f"release-{i:02d}" for i in self.sealed[:2])
+        _edit_json(self.rec / "release-journals.json", lambda j: j.update({b: dict(j[a])}))
+        self.assert_fails(f"{b}: its journal is another release's")
+
+    def test_25_fake_receipts_in_the_tables_fail(self):
+        _edit_json(self.rec / "generated" / "results.json",
+                   lambda r: r["proofs"]["steps"]["claim, private (default)"].update(kinds=["fake"]))
+        self.assert_fails("kinds is ['fake'], not ['succinct']")
+
+    def test_26_a_public_check_not_held_fails(self):
+        _edit_json(self.rec / "generated" / "results.json", lambda r: r["proofs"]["steps"]["burn, private holding"]
+                   ["public_checks"].update(claim_is_ok_of_journal=[0, 20]))
+        self.assert_fails("public_checks: claim_is_ok_of_journal not 20 of 20")
+
+    def test_27_dev_tables_as_the_real_summary_fail(self):
+        shutil.copy2(self.rec / "dev" / "summary.md", self.rec / "generated" / "summary.md")
+        self.assert_fails("generated/summary.md says proofs: **dev**, not real")
+
+    def test_28_no_dev_run_fails(self):
+        shutil.rmtree(self.rec / "dev")
+        self.assert_fails("dev/ is missing")
+
+    def test_29_a_proof_line_unlike_proofs_json_fails(self):
+        _replace(self.rec / "logs" / "lez-half.log", "lez:burn:private:07: proven in ", "lez:burn:private:07: proven in 1")
+        self.assert_fails("logs/lez-half.log: lez:burn:private:07's line")
+
+    def test_30_a_failed_vault_half_fails(self):
+        _replace(self.rec / "logs" / "vault-half.log", "[PASS] test_privacySuite_ethereumHalf()", "[FAIL] test_privacySuite_ethereumHalf()")
+        self.assert_fails("the vault half with the real verifier did not pass")
+
+    def test_31_a_gpu_run_fails(self):
+        _edit_json(self.rec / "proofs.json", lambda p: p["gpu_container"].update(gpu="NVIDIA L4, 23034 MiB", nproc=8))
+        self.assert_fails("not the CPU-only")
+
+    def test_32_a_control_receipt_unlike_its_hash_fails(self):
+        _edit_json(self.rec / "controls.json", lambda c: c[3].update(sha256="0" * 64))
+        self.assert_fails("controls.json: ")
+
+    def test_33_a_readme_release_time_unlike_the_record_fails(self):
+        _replace(self.rec / "README.md", "10.6–10.8 s, median 10.7 s", "1.6–1.8 s, median 1.7 s")
+        self.assert_fails("README.md does not state")
+
+    def test_34_another_bridge_program_fails(self):
+        _edit_json(self.rec / "proofs.json", lambda p: p.update(bridge_image_id="00" * 32))
+        self.assert_fails("is not docs/image-ids.md's ferrata_bridge_040")
+
+    def test_35_a_release_not_verified_in_the_finish_log_fails(self):
+        _replace(self.rec / "logs" / "finish.txt", "verify-groth16 0", "verify-groth16 1")
+        self.assert_fails("logs/releases.txt or finish.txt")
+    # Review C (a fresh reviewer at 64026368).
+    def test_36_the_mock_verifier_run_as_the_real_one_fails(self):
+        shutil.copy2(self.rec / "logs" / "vault-half-mock-verifier.log", self.rec / "logs" / "vault-half.log")
+        self.assert_fails("not the run with RiscZeroGroth16Verifier")
+
+    def test_37_a_control_outside_the_tree_fails(self):
+        _edit_json(self.rec / "controls.json", lambda c: c[0].update(path="/" + c[0]["path"]))
+        self.assert_fails("controls.json: /")
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

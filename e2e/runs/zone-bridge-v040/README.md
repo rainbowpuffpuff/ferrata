@@ -48,7 +48,7 @@ the releases' proofs and Groth16 wraps, RISC Zero's verifier 3.1.0 in the vault.
 | The two release statements (`crown-release`), their proofs and Groth16 wraps | | 14.4 s and 14.0 s each; seals of selector `0xe71e6620`, verified ([`releases/`](releases/)) |
 | **submitCandidate** (block 11, gas 375,245), W warped, **finalizeAttested** (block 13, 218,373) | anvil, RISC Zero's Groth16 verifier 3.1.0 | mined; the vault's final state `0x3cdaa772…4271` is the journal's new state; the burn root accepted ([`vault-checks.json`](vault-checks.json)) |
 | The release delay warped; **release 0** (public burn; block 15, gas 452,110) and **release 1** (private burn; block 16, 390,374) | anvil | each paid 999,000,000,000,000 wei to the recipient, nullifier used ([`manifest.json`](manifest.json)) |
-| Each release sent again; the candidate sent again | anvil | refused: `NullifierAlreadyUsed`, `NullifierAlreadyUsed`, `ParentNotFinal` |
+| Each release's and the candidate's mined calldata called again from its sender (`cast call`, an `eth_call` against the vault's state after them: nothing signed, sent or mined) | anvil | each reverted: `NullifierAlreadyUsed`, `NullifierAlreadyUsed`, `ParentNotFinal` |
 | `zone-bridge.sh verify`: the input and journal re-derived from the recorded node answers and attestations; every receipt verified | | identical input, journal and burns; the checkpoint's and both releases' succinct and Groth16 receipts verify ([`logs/verify.log`](logs/verify.log)) |
 
 **What this shows:** on LEZ v0.4.0, with a zone of four sequencers on node 0.4.0-rc.2, the bridge's whole round trip works:

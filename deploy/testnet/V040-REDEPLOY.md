@@ -70,7 +70,7 @@ git status --short                         # no uncommitted source/dependency/de
    `bridge-binaries` (the attestor and `realblocks-crown` read v0.4.0's blocks; the rule programs and `release.bin` are the
    recorded builds), `rule-b-accepted` (the v0.4.0 zone's bridge run mined `submitCandidate`, `finalizeAttested` and both
    releases), `private-attest` (the live driver's private attestation applied on v0.4.0), `gas-drop` (the setup records
-   the relayer's initial key) and `web` (the site archive reads). Tests: `deploy/testnet/tests/test_v040_pins.py`.
+   the relayer's initial key) and `web` (the site archive is this tree's site byte for byte: every file it holds is this tree's, none outside `build/`, `explorer/`, `wallet/`, `msg/`, `names/js/`, none of the files `install-web.sh` serves missing; an archive packed from an rc3 tree differs in the port's site files). Tests: `deploy/testnet/tests/test_v040_pins.py`.
    The items below say how to make each gate pass.
 
 1. **Selector/manifests/lockfiles and all program binaries.** `lez/scripts/lez-select.sh v0.4.0` must succeed. The 15 v0.4.0 guest records exist (`lez/results/v0.4.0/image-ids.md`, §1's table). Rebuild the reviewed tree with v0.4.0 selected and stage the binaries. The publisher pins take v0.4.0's builds on v0.4.0: `deploy.sh bundle` packs `ferrata_lez.bin`, `ferrata_bridge.bin` (this tree's bridge, not B1), `ferrata_holdings.bin` and `ferrata_consumer.bin` with their v0.4.0 sha256s; `deploy-programs.sh` gives the day-one kit that bridge and publishes it as `programs.json`'s `ferrata_bridge`; `lez/testnet04/day1.sh` checks v0.4.0's ids; the site reads that entry and serves `idl/ferrata_bridge.idl.json` (`deploy/testnet/tests/test_v040_pins.py`, `test_install_web.py`). No artifact is approved for deployment until these checks pass. Verify, rather than trusting filenames:
@@ -148,17 +148,30 @@ Expected: all checks silent/successful; no old key or chain directory remains at
 
 ### 3.4 Fetch and build v0.4.0
 
+**Sends:** nothing to any chain (uploads to the artifact bucket, builds on the host).
+
+
 Upload the v0.4.0 source/programs/site, then provision in stages. `deploy.sh run` performs `fetch` first, so do not repeat `fetch`. With `FERRATA_LEZ_TAG=v0.4.0` it first runs the host's installed `/opt/ferrata/provision.sh fetch` (an rc3 host's copy predates `lez-tag.sh`), puts this tree's `provision.sh` and `lez-tag.sh` in its place, and fetches again with them (`deploy/testnet/tests/test_lez_tag.py` checks the command).
 
 ```sh
-PROGRAMS_DIR="$PROGRAMS_DIR" WEB_TGZ="$WEB_TGZ" FERRATA_LEZ_TAG=v0.4.0 "$D" bundle
+PROGRAMS_DIR="$PROGRAMS_DIR" ART_DIR="$ART" WEB_TGZ="$WEB_TGZ" FERRATA_LEZ_TAG=v0.4.0 "$D" bundle
 FERRATA_LEZ_TAG=v0.4.0 "$D" run toolchain build-zone build-ferrata build-explorer
-"$D" sh 'test "$(git -C /opt/ferrata/src/upstream/lez-v0.4.0 rev-parse HEAD)" = a255b42c0fc80d1cb219454a3a1f5ec3b5d92115; /opt/ferrata/bin/r0vm --version; cat /opt/ferrata/bin/bedrock/metadata.json; cat /opt/ferrata/bin/zone.sha256 /opt/ferrata/bin/ferrata.sha256 /opt/ferrata/bin/explorer.sha256'
+"$D" sh 'test "$(git -C /opt/ferrata/src/upstream/lez-v0.4.0 rev-parse HEAD)" = a255b42c0fc80d1cb219454a3a1f5ec3b5d92115; /opt/ferrata/bin/r0vm --version; cat /opt/ferrata/bin/bedrock/metadata.json; cat /opt/ferrata/bin/zone.sha256 /opt/ferrata/bin/ferrata.sha256 /opt/ferrata/bin/explorer.sha256; cat /opt/ferrata/bin/host-art.sha256; ls /opt/ferrata/programs'
 ```
 
-Expected: the exact commit, r0vm **3.1.0**, Bedrock **0.4.0-rc.2**, all stages `done`, and recorded sums. A selector, dependency, monitor, updater, or recursion-artifact failure stops the migration; restore service from §5 rather than improvising on the live host.
+Expected: the exact commit, r0vm **3.1.0**, Bedrock **0.4.0-rc.2**, all stages `done`, and recorded sums. On v0.4.0 the
+bundle also carries §3.6's three other programs (`ferrata_names`, `ferrata_msg`, `ferrata_msg_v2`, each checked against
+`lez/results/v0.4.0/ids-v0.4.0.tsv`) and the gated host artifacts (`ART_DIR`: `ferrata`, `ferrata-gasdrop`, `seqnet-fund`,
+`gasdrop.bin`; `deploy.sh bundle` refuses them unless `v040-gates.py --only host-binaries` passes on them); `fetch`
+installs the three binaries to `/opt/ferrata/bin` and the guest to `/opt/ferrata/programs/gasdrop.bin` only after the
+tarball's `SHA256SUMS` holds and each binary is one of this tree's committed v0.4.0 builds
+(`cli/results/v040-box-builds-1/SHA256SUMS`, `lez/results/v0.4.0/host-binaries.sha256`): `host-art.sha256` lists the
+four, and `/opt/ferrata/programs` holds the seven programs and `gasdrop.bin`. A selector, dependency, monitor, updater, or recursion-artifact failure stops the migration; restore service from §5 rather than improvising on the live host.
 
 ### 3.5 New keys, genesis, node, and sequencer
+
+**Sends:** `run install` starts the node, the sequencer and the indexer and sends live transactions paid by the new operator: Bedrock funding transfers (`install.sh`) and LEZ sweeps of the published test accounts (`ferrata-sweep-published`). The two checks after it read only.
+
 
 ```sh
 FERRATA_LEZ_TAG=v0.4.0 "$D" run install
@@ -169,6 +182,9 @@ FERRATA_LEZ_TAG=v0.4.0 "$D" run install
 Expected: two `v0.4.0` markers, `typed keys: 2` (66 hex characters each; the command stops otherwise), `V2`, three `active` lines, no `RISC0_DEV_MODE` in the environment of the `sequencer_service` process (not its Python parent) and none set by its unit (whose `UnsetEnvironment=RISC0_DEV_MODE` is the guard itself) or an env file (LEZ v0.4.0 is not built with RISC Zero's `disable-dev-mode`: a sequencer verifying in dev mode would accept fake receipts, so a private transaction nobody proved), leader aged notes, and height at least 2. `install.sh` creates the keys/genesis, copies `V2` settings, funds the fresh Bedrock key, and starts node/sequencer; no manual import is needed. Keep public ingress closed until programs and site are ready.
 
 ### 3.6 Programs: plan, fund, run, publish, handover
+
+**Sends:** `plan`, `publish` and `verify` read only; `fund` sends LEZ transfers from the operator's account; `run` deploys the attestation and bridge programs and initialises the Sepolia instance (LEZ transactions); `handover` starts the updater, which from then on sends LEZ transactions on its own; `deploy-extra-programs.sh` deploys each program it is given (LEZ transactions paid by the operator).
+
 
 ```sh
 FERRATA_LEZ_TAG=v0.4.0 "$D" programs plan
@@ -188,11 +204,14 @@ FERRATA_LEZ_TAG=v0.4.0 "$D" programs publish
 "$D" sh 'systemctl stop caddy ferrata-gateway'
 ```
 
-The ids are `lez/results/v0.4.0/image-ids.md`'s; stage the five binaries in `/opt/ferrata/programs/` first (the
-programs tarball of §3.4 carries the four of `deploy.sh bundle`). Add a `NAME=/absolute/file.bin:0xIMAGE` argument for
+The ids are `lez/results/v0.4.0/image-ids.md`'s; the five binaries are in `/opt/ferrata/programs/` already (the
+programs tarball of §3.4 carries the seven, checked by `fetch`). Add a `NAME=/absolute/file.bin:0xIMAGE` argument for
 every other program the current `/programs.json` lists (their v0.4.0 ids are in the same record). The script verifies each id with r0vm and records new immutable accounts; it never migrates program state.
 
 ### 3.7 New bridge vault and configuration (no reuse)
+
+**Sends:** the vault's deployment sends Sepolia transactions from the deployer's key (after its dry run, which sends nothing); `ferrata-bridge-start` starts the relayer, the importers and the prover, which from then on send LEZ and Sepolia transactions on their own.
+
 
 Only after §2’s bridge gates pass, use the **ported** installer and a newly predicted vault address. `install-bridge.sh` makes fresh host roles/keystores and LEZ configuration; then follow the dry-then-live owner deployment of `F13-REDEPLOY.md` §3 with the host’s `/var/lib/ferrata/bridge/params.json` copied to local `P.json`:
 
@@ -232,7 +251,11 @@ Expected: dry and live vault deployments bind slot 2 to the new config id; `brid
 
 ### 3.8 Gas-drop relayer: new seed, guest, account, and funding
 
-The gas drop is chain-local too. Stage `/opt/ferrata/programs/gasdrop.bin`; substitute the new bridge header exactly as `programs.json` records it (no `Public/` prefix). `init` prints a fresh public account /0 and leaves terms paused. Fund that printed account from the new operator, shield the operating float, then start:
+**Sends:** `init` sends nothing; the operator's transfer to the relayer's account and `fund` send LEZ transactions (`fund` a proven private one); `start` starts the relayer, which from then on sends gas drops on its own.
+
+
+The gas drop is chain-local too. `/opt/ferrata/programs/gasdrop.bin`, `ferrata`, `ferrata-gasdrop` and `seqnet-fund` are on
+the host from §3.4 (`host-art.sha256`); substitute the new bridge header exactly as `programs.json` records it (no `Public/` prefix). `init` prints a fresh public account /0 and leaves terms paused. Fund that printed account from the new operator, shield the operating float, then start:
 
 ```sh
 "$D" sh 'FERRATA_LEZ_TAG=v0.4.0 /opt/ferrata/bin/ferrata-gasdrop-setup init /opt/ferrata/programs/gasdrop.bin 200000000 NEW_BRIDGE_HEADER'
@@ -250,6 +273,9 @@ names it (`ferrata-day1 transfer --to-pk`, 66 hex on v0.4.0). Tests: `deploy/tes
 Expected: both units active, terms without `paused`, and a funded drop account. The amounts match `README.md`’s existing deployment; adjust them only as an announced policy change. Do not restore the rc3 seed, inbox, terms, or drops.
 
 ### 3.9 Site configuration and verification
+
+**Sends:** nothing; it opens ingress (caddy, the gateway) and reads (`programs verify`, the `curl` checks; the receipt check reads a send you made yourself).
+
 
 `handover` already reruns `install-web.sh`; repeat it after all ids are final, then open ingress and check locally and publicly:
 
@@ -337,7 +363,9 @@ gates on staged artifacts need the owner's files, and these are still missing:
   blocks keep (`deploy/testnet/tests/test_host_blocks.py`); their live RPC behaviour is part of that rehearsal.
 - **The staged artifacts:** the four site programs, the five bridge binaries and the three rule programs, the gas-drop
   guest and the site archive (§2.0's `--programs`, `--art`, `--bridge-bin`, `--programs31`, `--web`).
-- **CI on GitHub.** Neither v0.4.0 sequencer job has run on GitHub. Both jobs' commands passed on the build box (above);
+- **CI on GitHub.** Neither v0.4.0 sequencer job has run on GitHub. On the build box (above) the zone job's commands passed
+  every step; the attestation job's ran every phase as designed, but its own check step stopped on a count corrected
+  since (EVIDENCE 308); a run of each as written at the integrated tree decides whether it gates;
   in this tree both keep `continue-on-error`, which the integration drops only for a job whose box run at the integrated
   commit its `lez040-ci-gates` check accepts.
 - The runbook itself has never been executed; only §3.7's installer command and the gates are tested

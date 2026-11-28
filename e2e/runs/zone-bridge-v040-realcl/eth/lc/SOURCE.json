@@ -1,0 +1,67 @@
+[
+ {
+  "path": "/eth/v1/beacon/genesis",
+  "file": "genesis.json",
+  "sha256": "898a1b189c71b39be8cd41731cbfe3e3bb34b0e3eeef40899cc5c3526a6630e4",
+  "bytes": 169
+ },
+ {
+  "path": "/eth/v1/config/spec",
+  "file": "spec.json",
+  "sha256": "c50831612209ca463b2b8130f75cf609317f91ee043663b789ea3a1e35a535cd",
+  "bytes": 8738
+ },
+ {
+  "path": "/eth/v1/node/version",
+  "file": "version.json",
+  "sha256": "b97ae72891a49a3196eef5702eb21b265ebc82901d7314808df7faf8fffccaa7",
+  "bytes": 47
+ },
+ {
+  "path": "/eth/v1/beacon/states/head/finality_checkpoints",
+  "file": "finality_checkpoints.json",
+  "sha256": "a22f7b500db689bdb533eb67e7b61a6f3865dd58d15dfeb51972bcc9aedfae29",
+  "bytes": 380
+ },
+ {
+  "path": "/eth/v1/beacon/headers/0x431cd6e99a3368635247fdef6df90b11f925e2c6995aab7dc6f1dacdc4d05063",
+  "file": null,
+  "sha256": "fb1c276ed4c1d465a93b0dc4f924f047ef3efe9296b3d354f0540444a8fe39a4",
+  "bytes": 660
+ },
+ {
+  "path": "/eth/v1/beacon/headers/0x431cd6e99a3368635247fdef6df90b11f925e2c6995aab7dc6f1dacdc4d05063",
+  "file": "beacon_header_64.json",
+  "sha256": "fb1c276ed4c1d465a93b0dc4f924f047ef3efe9296b3d354f0540444a8fe39a4",
+  "bytes": 660
+ },
+ {
+  "path": "/eth/v1/beacon/light_client/bootstrap/0x431cd6e99a3368635247fdef6df90b11f925e2c6995aab7dc6f1dacdc4d05063",
+  "file": "bootstrap.ssz",
+  "sha256": "b250d4a75c65731832f874d1091a06cf89d1785420659867fdb88610389e6f1d",
+  "bytes": 25666,
+  "eth_consensus_version": "fulu"
+ },
+ {
+  "path": "/eth/v1/beacon/light_client/updates?start_period=0&count=1",
+  "file": "update_0.ssz",
+  "sha256": "d26a1a62dbefa3b94597e2341b77a2dab359cb8bc98dfc6a67b5ac57af1de5d9",
+  "bytes": 26920,
+  "eth_consensus_version": "fulu",
+  "split": {
+   "fork_digest": "0x777490b1",
+   "sha256": "89c80bed1f204413ae31dc5469d21b1bd631cd2ebfd801f34fa181252af7ddfb",
+   "bytes": 26908,
+   "layout": "electra",
+   "attested_slot": 128,
+   "signature_slot": 129,
+   "finality_update": true
+  }
+ },
+ {
+  "path": "/eth/v1/beacon/states/finalized/validators?status=active",
+  "file": "validators.json",
+  "sha256": "c93e509234a15e02ba9ea952508c183af08543072d22a11f1c3ff984e26ff500",
+  "bytes": 30190
+ }
+]

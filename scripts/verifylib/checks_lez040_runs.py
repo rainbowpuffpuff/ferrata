@@ -1160,9 +1160,26 @@ def seq_attest_run(ctx):
     return _seq_attest_record(ctx, SEQ_ATTEST)
 
 
+@check(id="lez040-run-sequencer-attest-gate", family="record", mode="offline", rows=(), evidence=(), needs=("bash", "python3"),
+       title="sequencer.yml's job sequencer-attest-v040 run as written at the integrated tree: CI's check stage on its "
+             "record (the run that lets the job gate)",
+       what=f"{SEQ_ATTEST}-gate/: the same as lez040-run-sequencer-attest (CI's check stage with its clock at the run's "
+            "end, every phase's outcomes, the private attestation applied, the steps each exit 0, the guest ids the "
+            "documented v0.4.0 ones), on the zone piece's run at the core piece's run commit",
+       against="the record's records/, fresh/, guest-ids.tsv and ci/steps.txt; docs/image-ids.md",
+       inputs=(SEQ_ATTEST + "-gate", "scripts/ci/sequencer-attest.sh", "scripts/ci/sequencer-records.sh",
+               "docs/image-ids.md"))
+def seq_attest_gate_run(ctx):
+    return _seq_attest_record(ctx, SEQ_ATTEST + "-gate")
+
+
 # Rule (4) of the port: a v0.4.0 CI job runs without continue-on-error only when a run of it passed exactly as the
 # workflow runs it, on a tree whose files the job may read equal this tree's. GATE_JOBS: each job's workflow and the
 # display name its runs have (with the matrix shard).
+CI_YML_JOBS = ("lez-040", "lez-040-privacy", "lez-040-guests")
+# Other jobs of the same workflow a job's own code reads: lez-040's and lez-040-privacy's first step,
+# scripts/ci/check-lez-shards.py, checks the lez-harness job's shard matrix against the shard map.
+PARSED_JOBS = {"lez-040": ("lez-harness",), "lez-040-privacy": ("lez-harness",)}
 GATE_JOBS = {
     "lez-040": (".github/workflows/ci.yml", "lez-040 ({shard})"),
     "lez-040-privacy": (".github/workflows/ci.yml", "lez-040 ({shard})"),
@@ -1239,7 +1256,7 @@ def _box_job_ok(rec: Path, name: str) -> bool:
             continue
         boxes = {k.split("-", 1)[0] for k in got if re.fullmatch(r"\d+-[a-z0-9-]+", k)}
         ok = all(got[n] == "0" and (rec / f"{n}.log").is_file() for n in need)
-        ok = ok and all(m not in got or (rec / f"{m}.log").is_file() for m in may)
+        ok = ok and all(m in got and (rec / f"{m}.log").is_file() for m in may)  # run, whatever its exit
         ok = ok and any(all(got.get(f"{b}-{u}") == "0" for u in setup) for b in boxes)
         if ok and shard:
             log = (rec / f"{shard.group(1)}.log").read_text(encoding="utf-8", errors="replace")
@@ -1330,7 +1347,7 @@ def _docs_named_by_code(git_dir) -> tuple:
 
 
 def _read_by_jobs(path: str, docs_read: tuple = ()) -> bool:
-    if path.startswith("docs/privacy/"):
+    if path.startswith("docs/privacy/generated"):  # the published tables the privacy suite's gate compares
         return True
     if path.startswith("docs/") and any(path == d or path.startswith(d + "/") for d in docs_read):
         return True
@@ -1349,8 +1366,8 @@ def _changed_since(git_dir, commit: str) -> list | None:
         return None
     committed = subprocess.run(["git", "diff", "--name-only", "-z", "--no-renames", commit, "HEAD"], cwd=git_dir,
                                capture_output=True, text=True).stdout.split("\0")
-    fields = subprocess.run(["git", "status", "--porcelain=v1", "-z", "--untracked-files=no"], cwd=git_dir,
-                            capture_output=True, text=True).stdout.split("\0")
+    fields = subprocess.run(["git", "status", "--porcelain=v1", "-z", "--untracked-files=all"], cwd=git_dir,
+                            capture_output=True, text=True).stdout.split("\0")  # untracked too (ignored ones not)
     pending, i = [], 0
     while i < len(fields):
         entry = fields[i]
@@ -1372,13 +1389,79 @@ def _changed_since(git_dir, commit: str) -> list | None:
                                              and f.split("/")[2] in fresh))
 
 
+# sequencer.yml's v0.4.0 jobs build LEZ v0.4.0's sequencer, wallet, node and the live driver, and run the zone and
+# attestation scripts (checkpoint/attestor/, scripts/ci/, lez/live/): the same rule with these trees.
+SEQ_TREES = ("lez/", "crates/", "bridge/", "checkpoint/", "scripts/ci/", ".cargo/", "Cargo.toml", "Cargo.lock",
+             "rust-toolchain.toml", "rust-toolchain", "docs/privacy/generated", "scripts/guest-rustc")
+SEQ_JOBS = ("sequencer-zone-v040", "sequencer-attest-v040")
+# ci.yml's v0.4.0 jobs (lez-040, lez-040-privacy, lez-040-guests) build and run only these trees (the harness and
+# updater workspaces with their path dependencies, the guests, the privacy suite's two halves, the shard map, the
+# fetch and toolchain scripts they call). A changed file outside them counts as read by those jobs only if a
+# non-comment line of that code, or of the job's own lines in the workflow, names it or a directory below the top
+# level holding it (a file a job's code never names, e.g. a script only the sequencer jobs run, cannot change what
+# these jobs do). The sequencer jobs keep the whole-tree rule: their scripts call into far more of the tree.
+CI_YML_TREES = ("lez/", "crates/", "bridge/", "checkpoint/crates/", "checkpoint/fidelity-lez-0-4-0/", "vault/",
+                "scripts/ci/", "scripts/privacy/", "bench/", ".cargo/", "Cargo.toml", "Cargo.lock",
+                "rust-toolchain.toml", "rust-toolchain", "docs/privacy/generated",
+                "scripts/guest-rustc")  # and guest-rustc.py, which it runs by its own directory, not by a path
+_CODE_SKIP = (".md", ".json", ".txt", ".log", ".tsv", ".jsonl", ".ssz", ".bin", ".gz", ".zst", ".tar")
+# Scripts run only when something names them (a step, a built source, or a script already counted): a Python test or a
+# shell script in the same trees that the job never runs cannot change what it does.
+SCRIPT_KINDS = (".sh", ".py")
+
+
+def _named_by_ci_yml_code(git_dir, wf_text: str, jobs: tuple, paths: list) -> list:
+    return _named_by_code(git_dir, wf_text, jobs, paths, CI_YML_TREES)
+
+
+def _named_by_code(git_dir, wf_text: str, jobs: tuple, paths: list, trees: tuple = None) -> list:
+    """Those of `paths` (outside `trees`, default CI_YML_TREES) that the jobs' code or steps name. The code is every
+    file of those trees but scripts (shell, Python), and a script there only once the steps or code already counted
+    name it (a script nothing the jobs run names, such as a live run's hook or another job's test, is not run by them)."""
+    import subprocess
+    if not paths:
+        return []
+
+    def code_lines(rel):
+        try:
+            body = (Path(git_dir) / rel).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            return []
+        return [ln for ln in body.splitlines() if not ln.strip().startswith(("#", "//", "*", "--", ";"))]
+
+    trees = trees or CI_YML_TREES
+    files = [f for f in subprocess.run(["git", "ls-files", "-z", "--", *[t.rstrip("/") for t in trees]],
+                                       cwd=git_dir, capture_output=True, text=True).stdout.split("\0")
+             if f and not f.endswith(_CODE_SKIP) and f != "scripts/ci/row-tests.toml"]
+    lines = [ln for j in jobs for ln in _job_spec_steps(wf_text, j)]
+    for rel in files:
+        if not rel.endswith(SCRIPT_KINDS):
+            lines += code_lines(rel)
+    scripts, blob, grew = [f for f in files if f.endswith(SCRIPT_KINDS)], "\n".join(lines), True
+    while grew:  # scripts named by what counts so far, until no more
+        grew = False
+        for rel in list(scripts):
+            if rel in blob:
+                blob += "\n" + "\n".join(code_lines(rel))
+                scripts.remove(rel)
+                grew = True
+    # the file's path, or a directory holding it (below the top level), named as a whole: not as the start of a longer
+    # path (code naming deploy/testnet/web/... names that directory, not deploy/testnet/)
+    def named(f):
+        parts = f.split("/")
+        keys = [f] + ["/".join(parts[:i]) for i in range(2, len(parts))]
+        return any(re.search(re.escape(k) + r"/?(?![A-Za-z0-9_./-])", blob) for k in keys)
+    return [f for f in paths if named(f)]
+
+
 @check(id="lez040-ci-gates", family="docs", mode="offline", rows=(), evidence=(), needs=("python3", "git"),
        title="The v0.4.0 CI jobs gate only on a run that passed as written, on a tree with this tree's inputs",
        what="each v0.4.0 job of ci.yml and sequencer.yml (lez-040, lez-040-privacy, lez-040-guests, sequencer-zone-v040, "
             "sequencer-attest-v040): without continue-on-error only if a recorded run of it (every matrix shard) passed "
             "at a commit whose job steps in the workflow equal this tree's and where no file a job may read differs from "
-            "this tree (only docs outside docs/privacy/, verify.py's checks and tests, run records, the workflows and "
-            "Markdown outside the built trees may)",
+            "this tree (docs other than the privacy tables and those the jobs' code names, verify.py's checks and tests, "
+            "run records, the workflows' other lines and Markdown outside the built trees may; for ci.yml's jobs also a "
+            "file outside the trees they build that their code never names)",
        against="the workflows; GitHub's run records (docs/port-v0.4.0/ci-*/run.json) and the box runs' records "
                "(e2e/runs/ci-zone-v040*/, e2e/runs/ci-sequencer-attest-v040*/); git's trees at the runs' commits",
        # The run records it reads, by name (not docs/port-v0.4.0/ whole: lez040-catalogue counts a record as re-checked
@@ -1414,10 +1497,19 @@ def ci_gates(ctx):
                 if then.returncode != 0:
                     why.append(f"{rel}: commit {commit[:8]} not in this clone")
                     continue
-                if _job_spec_steps(then.stdout, job) != steps_now:
-                    why.append(f"{rel}: the job's steps changed since {commit[:8]}")
+                if any(_job_spec_steps(then.stdout, j) != _job_spec_steps(text, j) for j in (job,) + PARSED_JOBS.get(job, ())):
+                    why.append(f"{rel}: the job's steps (or a job its code parses) changed since {commit[:8]}")
+                    continue
+                if subprocess.run(["git", "merge-base", "--is-ancestor", commit, "HEAD"], cwd=git_dir,
+                                  capture_output=True).returncode:
+                    why.append(f"{rel}: {commit[:8]} is not an ancestor of this tree")
                     continue
                 changed = _changed_since(git_dir, commit)
+                if changed:  # files outside the trees the workflow's v0.4.0 jobs build count only if their code names them
+                    trees, jobs = (CI_YML_TREES, CI_YML_JOBS) if wf.endswith("ci.yml") else (SEQ_TREES, SEQ_JOBS)
+                    outside = [f for f in changed if not f.startswith(trees)]
+                    named = set(_named_by_code(git_dir, text, (job,) + PARSED_JOBS.get(job, ()), outside, trees))
+                    changed = [f for f in changed if f.startswith(trees) or f in named]
                 if changed:
                     why.append(f"{rel}: {len(changed)} file(s) a job may read changed since {commit[:8]} "
                                f"({', '.join(changed[:3])}{', ...' if len(changed) > 3 else ''})")

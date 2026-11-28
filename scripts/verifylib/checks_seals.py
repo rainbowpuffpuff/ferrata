@@ -58,11 +58,47 @@ def _live_proofs(root: Path) -> list:
     return out
 
 
+PRIVACY_REAL040 = "docs/port-v0.4.0/privacy-real-v0.4.0"  # the privacy suite's release proofs on LEZ v0.4.0
+
+
+def _privacy_real040_proofs(root: Path) -> list:
+    """The release proofs of the privacy suite with real proofs on LEZ v0.4.0: proofs.json's seals and image ids with
+    release-journals.json's journals (`lez040-privacy-real` holds the rest of that record)."""
+    import hashlib
+    import json
+    d = root / PRIVACY_REAL040
+    if not (d / "proofs.json").exists() or not (d / "release-journals.json").exists():
+        return []
+    proofs = json.loads((d / "proofs.json").read_text())
+    journals = json.loads((d / "release-journals.json").read_text())
+    out = []
+    for r in proofs.get("releases") or []:
+        j = (journals.get(r.get("name")) or {}).get("journal")
+        image = (r.get("succinct") or {}).get("image_id")
+        if r.get("seal") and image and j:
+            out.append({"seal": bytes.fromhex(r["seal"].removeprefix("0x")), "image": bytes.fromhex(image.removeprefix("0x")),
+                        "digest": hashlib.sha256(bytes.fromhex(j.removeprefix("0x"))).digest(),
+                        "label": f"{PRIVACY_REAL040} {r['name']}"})
+    return out
+
+
+def _extra_proofs(root: Path) -> list:
+    """The 3.1.0 proofs recorded outside the catalog's rules: the live round trip's and the privacy suite's on v0.4.0,
+    each (seal, image id, journal digest) once (recorded by both sources, it is counted and verified under the first)."""
+    out, seen = [], set()
+    for e in _live_proofs(root) + _privacy_real040_proofs(root):
+        key = (e["seal"], e["image"], e["digest"])
+        if key not in seen:
+            seen.add(key)
+            out.append(e)
+    return out
+
+
 def _seal_check(ctx, release: str):
     t0 = time.monotonic()
     entries, nojournal, unmapped = recorded_seals(ctx.root, release)
     if release == "3.1.0":
-        live = _live_proofs(ctx.root)
+        live = _extra_proofs(ctx.root)
         seen = {e["seal"] for e in entries}
         entries = entries + [e for e in live if e["seal"] not in seen]
         unmapped = {k: v for k, v in unmapped.items() if bytes.fromhex(k) not in {e["seal"] for e in live}}
@@ -106,9 +142,10 @@ def seals_v30(ctx):
        title="Every recorded RISC Zero 3.1.0 Groth16 seal verified locally (pure Python)",
        what="each Groth16 seal of release 3.1.0 the tree records with its image id and journal: the vault's 3.1 "
             "fixtures, the four-key rc3 run (e2e/runs/zone-bridge-rc3-multi) and the test network's live round trip (its checkpoint and release proofs, e2e/runs/"
-            "live-roundtrip-2026-11-24/proofs.json, the ones the vault verified on Sepolia)",
+            "live-roundtrip-2026-11-24/proofs.json, the ones the vault verified on Sepolia) and the privacy suite's "
+            "release proofs on LEZ v0.4.0 (docs/port-v0.4.0/privacy-real-v0.4.0/, with their journals)",
        against="RiscZeroGroth16Verifier 3.1.0's own check (risc0-ethereum v3.1.0, selector 0xe71e6620, the verifier "
                "our test network's vault pins), in verifylib/groth16.py",
-       inputs=("scripts/verify-mainnet-risc0.py", LIVE_PROOFS, "vault/test/real"))
+       inputs=("scripts/verify-mainnet-risc0.py", LIVE_PROOFS, PRIVACY_REAL040, "vault/test/real"))
 def seals_v31(ctx):
     return _seal_check(ctx, "3.1.0")

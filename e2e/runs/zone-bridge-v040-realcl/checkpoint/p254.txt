@@ -1,0 +1,1 @@
+{"image_id":"0x04a6ba29daefeb1472969677699cbfa6fb8cf937ea34e4632bdd293e75b36e7f","loadavg_after":"0.00 0.00 0.00 1/1049 5695","loadavg_before":"0.00 0.00 0.00 1/1049 5625","p254_seal_bytes":222668,"step":"identity_p254","threads":32,"wall_s":20.417372615}

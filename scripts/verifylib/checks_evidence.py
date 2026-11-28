@@ -70,7 +70,7 @@ def _states(problems: list, where: str, line: str | None, fragments) -> None:
                "checks verify, the rc3 round trip's steps.tsv (which rc3-roundtrip-record checks with CI's check stage), "
                "and the registry and --coverage of this verify.py",
        inputs=(EVIDENCE_DOC, STATUS_DOC, VERIFY_DOC, RUN_SUMMARY, RT_STEPS, "scripts/verify-mainnet-risc0.py",
-               "e2e/runs", "vault/test", "bridge/artifacts", "lez/results", "checkpoint/artifacts", "bench/report",
+               "docs/port-v0.4.0/privacy-real-v0.4.0", "e2e/runs", "vault/test", "bridge/artifacts", "lez/results", "checkpoint/artifacts", "bench/report",
                "checkpoint/realblocks", "checkpoint/attestor/runs", "scripts/ci/row-tests.toml",
                "scripts/ci/check-row-tests.py"))
 def evidence_rows_integ(ctx):
@@ -126,7 +126,7 @@ def evidence_rows_integ(ctx):
         # live round trip's proofs the catalog does not already hold
         entries, nojournal, unmapped = checks_seals.recorded_seals(ctx.root, release)
         if release == "3.1.0":
-            live = checks_seals._live_proofs(ctx.root)
+            live = checks_seals._extra_proofs(ctx.root)
             seen = {e["seal"] for e in entries}
             entries = entries + [e for e in live if e["seal"] not in seen]
             unmapped = {k: v for k, v in unmapped.items() if bytes.fromhex(k) not in {e["seal"] for e in live}}

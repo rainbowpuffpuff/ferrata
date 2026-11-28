@@ -840,6 +840,50 @@ class Lez040CiGatesTamperTests(unittest.TestCase):
             (rec / "harness-3.log").write_text("test result: FAILED. 2 passed; 1 failed\n[9 s] passed shard harness-3\n")
             self.assertFalse(R._box_job_ok(rec, "lez-040 (harness-3)"))
 
+    def test_a_file_only_other_jobs_read_does_not_void_ci_ymls_gates(self):
+        """scripts/scrub_records.py: the zone job's scripts call it, nothing ci.yml's v0.4.0 jobs build or run names it;
+        guest-rustc.py, which scripts/guest-rustc runs by its directory, counts for them."""
+        from verifylib import checks_lez040_runs as R
+        wf = (ROOT / ".github/workflows/ci.yml").read_text()
+        named = R._named_by_ci_yml_code(ROOT, wf, R.CI_YML_JOBS, ["scripts/scrub_records.py", "scripts/fetch-upstream.sh"])
+        self.assertEqual(named, ["scripts/fetch-upstream.sh"])
+        self.assertTrue("scripts/guest-rustc.py".startswith(R.CI_YML_TREES))
+
+    def test_the_sequencer_jobs_read_what_their_scripts_name(self):
+        """sequencer.yml's v0.4.0 jobs: zone-v040.sh names scripts/scrub_records.py (read); nothing they build or run
+        names the test network's deploy scripts (not read); a file a harness test opens by its full path is read."""
+        from verifylib import checks_lez040_runs as R
+        wf = (ROOT / ".github/workflows/sequencer.yml").read_text()
+        named = R._named_by_code(ROOT, wf, R.SEQ_JOBS, ["scripts/scrub_records.py", "deploy/testnet/provision.sh",
+                                                        "deploy/testnet/web/msg/client.js"], R.SEQ_TREES)
+        self.assertEqual(named, ["scripts/scrub_records.py", "deploy/testnet/web/msg/client.js"])
+
+    def test_second_audit_cases_refuse_the_gate(self):
+        """The gate's second audit: a continue-on-error step missing from the record; a record at a commit that is not
+        an ancestor of this tree."""
+        r = self._result(lambda root: self._box(root, "lez-040-guests exit 0", steps=[
+            "1-check-shards exit 0", "1-install-risc0 exit 0", "1-fetch-upstream exit 0", "guests-ids exit 0",
+            "guests-diff exit 0"]))
+        self.assertEqual(r.status, "FAIL", r.lines)
+        import subprocess
+        orphan = subprocess.run(["git", "commit-tree", "HEAD^{tree}", "-m", "orphan"], cwd=ROOT, capture_output=True,
+                                text=True, env={**__import__("os").environ, "GIT_AUTHOR_NAME": "t",
+                                                "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t",
+                                                "GIT_COMMITTER_EMAIL": "t@t"}).stdout.strip()
+        def edit(root):
+            self._box(root, "lez-040-guests exit 0")
+            readme = root / "docs/port-v0.4.0/ci-box-test/README.md"
+            readme.write_text(readme.read_text().replace(self.HEAD, orphan))
+        r = self._result(edit)
+        self.assertEqual(r.status, "FAIL", r.lines)
+        self.assertTrue(any("is not an ancestor of this tree" in ln for ln in r.lines), r.lines)
+
+    def test_the_lez_harness_matrix_is_read_by_lez_040(self):
+        from verifylib import checks_lez040_runs as R
+        self.assertEqual(R.PARSED_JOBS["lez-040"], ("lez-harness",))
+        wf = (ROOT / ".github/workflows/ci.yml").read_text()
+        self.assertTrue(R._job_spec_steps(wf, "lez-harness"))
+
     def test_a_failed_box_run(self):
         r = self._result(lambda root: self._box(root, "lez-040-guests exit 1"))
         self.assertEqual(r.status, "FAIL", r.lines)
@@ -901,7 +945,7 @@ class Lez040CiGatesTamperTests(unittest.TestCase):
         r = self._result(lambda root: self._box(root, "lez-040-guests exit 0", step_edit=(
             steps, "        timeout-minutes: 45\n        working-directory: checkpoint/fidelity-lez-0-4-0\n")))
         self.assertEqual(r.status, "FAIL", r.lines)
-        self.assertTrue(any("the job's steps changed since" in ln for ln in r.lines), r.lines)
+        self.assertTrue(any("the job's steps (or a job its code parses) changed since" in ln for ln in r.lines), r.lines)
 
     def test_audit_cases_refuse_the_gate(self):
         """The gate audit's cases: a workflow-wide env added, a job's continue-on-error an expression, a job listed as

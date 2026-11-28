@@ -15,7 +15,16 @@
 //!   recorded real mainnet and Sepolia update in the 25 directories of the repository that hold `.ssz` files
 //!   (all 14 bootstraps and 322 update files / 324 updates, Electra and Gloas, period and finality,
 //!   including the Electra→Gloas fork upgrade) and asserts 100% of non-vector `.ssz` files
-//!   are covered (or explicitly listed with a reason in `NON_REPLAY_SSZ`).
+//!   are covered (or explicitly listed with a reason in `NON_REPLAY_SSZ`, or under `DEVNET_DIRS`).
+//! * `devnet_real_cl_records_agree_with_helios_on_step_path`: replays the light-client data of a
+//!   LOCAL devnet's own consensus layer (reth + Lodestar, 64 interop validators, the mainnet preset,
+//!   its own fork versions and genesis validators root from each directory's `chain.json`): the
+//!   probe `e2e/realcl/probe-2026-11-28` (a Gloas bootstrap, period 0's update as served, Electra and
+//!   attested before the first finality, and two Gloas finality updates) and, when recorded, the
+//!   round trip's `e2e/runs/zone-bridge-v040-realcl` (a Fulu-era bootstrap, the store crossing into
+//!   Gloas with the captures' finality updates); Helios gets the served bytes, the step path what
+//!   a submitter sends (an older-layout update upgraded first); every `.ssz` under `DEVNET_DIRS`
+//!   must be replayed.
 //! * `official_sync_vectors_agree_with_helios_on_step_path`: replays all 33 Helios-decodable
 //!   official `consensus-specs` v1.7.0-beta.4 `light_client/sync` vectors through Helios and the
 //!   program's step path (96 updates compared verdict & state against Helios; 15 post-`force_update`
@@ -722,8 +731,7 @@ impl<S: HeliosSpec> Quad<S> {
         q
     }
 
-    /// Judge one update (given as exact SSZ bytes) on a cloned or live state, comparing all four
-    /// implementations and panicking with the complete serialized case on any disagreement.
+    /// Judge exact served bytes without changing them before submission.
     #[allow(clippy::too_many_arguments)]
     fn judge(
         &mut self,
@@ -734,6 +742,39 @@ impl<S: HeliosSpec> Quad<S> {
         current_slot: u64,
         commit_if_ok: bool,
         expected_div: KnownDivergence,
+    ) -> StepReport {
+        self.judge_impl(case_id, bytes, kind, served_layout, current_slot, commit_if_ok, expected_div, false)
+    }
+
+    /// Judge exact served bytes in Helios, and the update a real submitter sends to Ferrata.
+    /// In particular, upgrade an older-layout update before submitting it to the step path.
+    #[allow(clippy::too_many_arguments)]
+    fn judge_submitted(
+        &mut self,
+        case_id: &str,
+        bytes: &[u8],
+        kind: UpdateKind,
+        served_layout: LcFork,
+        current_slot: u64,
+        commit_if_ok: bool,
+        expected_div: KnownDivergence,
+    ) -> StepReport {
+        self.judge_impl(case_id, bytes, kind, served_layout, current_slot, commit_if_ok, expected_div, true)
+    }
+
+    /// Judge one update (given as exact SSZ bytes) on a cloned or live state, comparing all four
+    /// implementations and panicking with the complete serialized case on any disagreement.
+    #[allow(clippy::too_many_arguments)]
+    fn judge_impl(
+        &mut self,
+        case_id: &str,
+        bytes: &[u8],
+        kind: UpdateKind,
+        served_layout: LcFork,
+        current_slot: u64,
+        commit_if_ok: bool,
+        expected_div: KnownDivergence,
+        upgrade_older_update_for_steps: bool,
     ) -> StepReport {
         let n = self.spec.preset.sync_committee_size;
         let ctx = Context { spec: &self.spec, genesis_validators_root: self.gvr, bls: &BLST };
@@ -797,10 +838,24 @@ impl<S: HeliosSpec> Quad<S> {
                     Err(e) => Err(*e),
                     _ => Err(Error::ForkMismatch),
                 };
-                // Program step path: NEVER told to upgrade; passes `served_layout` directly into
-                // `CompactUpdate::encode(served_layout)` -> `layout_of` -> `store_for_update`.
-                let steps_r = self.steps.run_public_job(u, served_layout, current_slot, &self.spec, &self.gvr);
-                let va_r = self.steps.run_verify_all(u, served_layout, current_slot, &self.spec, &self.gvr);
+                // The step path never upgrades an older-layout update: the submitter does that
+                // first, just like `wire` does off chain. Helios above still sees the served bytes.
+                let steps_input: Result<(LightClientUpdate, LcFork), Error> = {
+                    let store_layout = self.steps.compact_store().fork;
+                    if upgrade_older_update_for_steps && served_layout < store_layout {
+                        upgrade_update(u.clone(), served_layout, store_layout, &self.spec)
+                            .map(|upgraded| (upgraded, store_layout))
+                    } else {
+                        Ok((u.clone(), served_layout))
+                    }
+                };
+                let (steps_r, va_r) = match &steps_input {
+                    Ok((step_update, step_layout)) => (
+                        self.steps.run_public_job(step_update, *step_layout, current_slot, &self.spec, &self.gvr),
+                        self.steps.run_verify_all(step_update, *step_layout, current_slot, &self.spec, &self.gvr),
+                    ),
+                    Err(e) => (Err(StepError::Core(*e)), Err(StepError::Core(*e))),
+                };
                 (spec_r, policy_r, steps_r, va_r)
             }
         };
@@ -817,10 +872,9 @@ impl<S: HeliosSpec> Quad<S> {
             problems.push(format!("step path public job ({steps_ok}) != VerifyAll ({va_ok})"));
         }
         if steps_ok != policy_ok {
-            // Note: on a store that already upgraded to a later layout receiving an older-layout
-            // update, `store_for_update` refuses with `ForkMismatch` whereas native `upgrade_update`
-            // upgrades the update first; outside that explicit case they must match.
-            let downgrade_input = served_layout < self.steps.compact_store().fork;
+            // A raw replay of older bytes keeps the intentional `store_for_update` refusal;
+            // `judge_submitted` upgrades them first and therefore must match the native stores.
+            let downgrade_input = served_layout < self.steps.compact_store().fork && !upgrade_older_update_for_steps;
             if !downgrade_input {
                 problems.push(format!(
                     "step path ({steps_ok}, {:?}) != FinalizedStore(OnChain) ({policy_ok}, {:?})",
@@ -1112,7 +1166,8 @@ fn helios_pin_is_unmodified_0_12_0() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// 2. Every recorded real update in the repository (mainnet + Sepolia, the 25 directories holding .ssz files)
+// 2. Every recorded real update in the repository (mainnet + Sepolia, the 25 directories holding .ssz files; a local
+//    devnet's records, under DEVNET_DIRS, are the devnet test's below)
 // ---------------------------------------------------------------------------------------------
 
 /// Explicit exclusions for tracked `.ssz` files that are intentionally NOT replayable mainnet or
@@ -1200,14 +1255,24 @@ struct RealReplayTally {
     bootstraps: usize,
     mainnet_updates: usize,
     sepolia_updates: usize,
+    devnet_updates: usize,
     period_updates: usize,
     finality_updates: usize,
     accepted_by_steps: usize,
     optimistic_only_not_newer: usize,
+    non_finality_not_applied: usize,
     mainnet_periods: BTreeSet<u64>,
     sepolia_periods: BTreeSet<u64>,
+    devnet_periods: BTreeSet<u64>,
     unique_update_hashes: BTreeSet<[u8; 32]>,
     covered_files: BTreeSet<String>,
+}
+
+#[derive(Clone, Copy)]
+enum RealReplayNetwork {
+    Mainnet,
+    Sepolia,
+    Devnet,
 }
 
 impl RealReplayTally {
@@ -1228,30 +1293,157 @@ impl RealReplayTally {
         is_mainnet: bool,
         commit_if_ok: bool,
     ) {
+        let network = if is_mainnet { RealReplayNetwork::Mainnet } else { RealReplayNetwork::Sepolia };
+        self.run_update_inner(quad, rel, case_suffix, bytes, kind, layout, network, commit_if_ok, false);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn run_devnet_update(
+        &mut self,
+        quad: &mut Quad<MainnetConsensusSpec>,
+        rel: &str,
+        bytes: &[u8],
+        kind: UpdateKind,
+        layout: LcFork,
+    ) {
+        self.run_update_inner(quad, rel, "", bytes, kind, layout, RealReplayNetwork::Devnet, true, true);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn run_update_inner(
+        &mut self,
+        quad: &mut Quad<MainnetConsensusSpec>,
+        rel: &str,
+        case_suffix: &str,
+        bytes: &[u8],
+        kind: UpdateKind,
+        layout: LcFork,
+        network: RealReplayNetwork,
+        commit_if_ok: bool,
+        submitted: bool,
+    ) {
         let u = decode_ssz_update(bytes, kind, layout, 512).unwrap_or_else(|e| panic!("decode {rel}: {e}"));
         let label = if case_suffix.is_empty() { rel.to_string() } else { format!("{rel}#{case_suffix}") };
-        let rep = quad.judge(&label, bytes, kind, layout, u.signature_slot + 1, commit_if_ok, KnownDivergence::None);
+        // The corpus replays the served bytes on both sides (`judge`); a devnet's replay sends the step path what
+        // its submitter (crown-driver) would (`judge_submitted`).
+        let rep = if submitted {
+            quad.judge_submitted(&label, bytes, kind, layout, u.signature_slot + 1, commit_if_ok, KnownDivergence::None)
+        } else {
+            quad.judge(&label, bytes, kind, layout, u.signature_slot + 1, commit_if_ok, KnownDivergence::None)
+        };
         assert!(rep.helios_valid, "{label}: recorded real update must be valid");
         if rep.steps_ok {
             self.accepted_by_steps += 1;
         } else {
-            // Valid update that did not move finalized state (e.g. finality_update at bootstrap slot).
-            assert_eq!(rep.steps_err, Some(StepError::Core(Error::NotNewer)), "{label}");
-            self.optimistic_only_not_newer += 1;
+            match rep.steps_err {
+                // Valid optimistic update that does not advance finalized state or provide a
+                // finalized next committee (for example finality at the bootstrap slot).
+                Some(StepError::Core(Error::NotNewer)) => self.optimistic_only_not_newer += 1,
+                // The devnet period-0 update has an empty finalized header and zero finality
+                // branch. Helios/spec retain it as a valid best optimistic update, while the
+                // finalized-store policy and its step path deliberately accept finality only.
+                Some(StepError::Core(Error::NotFinalized)) => self.non_finality_not_applied += 1,
+                other => panic!("{label}: unexpected step-path refusal {other:?}"),
+            }
         }
         self.covered_files.insert(rel.to_string());
         self.unique_update_hashes.insert(Sha256::digest(bytes).into());
-        if is_mainnet {
-            self.mainnet_updates += 1;
-            self.mainnet_periods.insert(u.signature_slot / SLOTS_PER_PERIOD);
-        } else {
-            self.sepolia_updates += 1;
-            self.sepolia_periods.insert(u.signature_slot / SLOTS_PER_PERIOD);
+        let period = u.signature_slot / SLOTS_PER_PERIOD;
+        match network {
+            RealReplayNetwork::Mainnet => {
+                self.mainnet_updates += 1;
+                self.mainnet_periods.insert(period);
+            }
+            RealReplayNetwork::Sepolia => {
+                self.sepolia_updates += 1;
+                self.sepolia_periods.insert(period);
+            }
+            RealReplayNetwork::Devnet => {
+                self.devnet_updates += 1;
+                self.devnet_periods.insert(period);
+            }
         }
         match kind {
             UpdateKind::Period => self.period_updates += 1,
             UpdateKind::Finality => self.finality_updates += 1,
         }
+    }
+}
+
+fn devnet_layout(bytes: &[u8], kind: UpdateKind, spec: &ChainSpec, rel: &str) -> (LightClientUpdate, LcFork) {
+    let candidates: Vec<(LightClientUpdate, LcFork)> = [LcFork::Electra, LcFork::Gloas]
+        .into_iter()
+        .filter_map(|layout| {
+            let update = decode_ssz_update(bytes, kind, layout, spec.preset.sync_committee_size).ok()?;
+            let scheduled = spec.fork_at_epoch(spec.epoch_at_slot(update.attested_header.beacon.slot)).lc_fork();
+            (scheduled == Some(layout)).then_some((update, layout))
+        })
+        .collect();
+    assert_eq!(candidates.len(), 1, "{rel}: update layout must match exactly one scheduled fork");
+    candidates.into_iter().next().unwrap()
+}
+
+/// Replay a local devnet's bootstrap, all its `update_<period>.ssz` files, then finality updates
+/// in the order supplied. The original bytes go to Helios; `run_devnet_update` submits the
+/// explicitly upgraded update to Ferrata whenever the store has already crossed into Gloas.
+fn replay_devnet_directory(t: &mut RealReplayTally, label: &str, lc_dir: &str, finality_files: &[&str]) {
+    let chain_rel = format!("{lc_dir}/chain.json");
+    let chain_text = fs::read_to_string(repo_root().join(&chain_rel)).unwrap();
+    let chain: Value = serde_yaml::from_str(&chain_text).unwrap();
+    let versions: Vec<[u8; 4]> = chain["fork_versions"]
+        .as_sequence()
+        .unwrap()
+        .iter()
+        .map(|v| hex::decode(v.as_str().unwrap().trim_start_matches("0x")).unwrap().try_into().unwrap())
+        .collect();
+    let epochs: Vec<u64> = chain["fork_epochs"].as_sequence().unwrap().iter().map(|v| v.as_u64().unwrap()).collect();
+    let spec = ChainSpec {
+        preset: Preset::MAINNET,
+        versions: versions.try_into().unwrap_or_else(|_| panic!("{chain_rel}: expected nine fork versions")),
+        epochs: epochs.try_into().unwrap_or_else(|_| panic!("{chain_rel}: expected nine fork epochs")),
+    };
+    assert_eq!(chain["sync_committee_size"].as_u64(), Some(spec.preset.sync_committee_size as u64));
+    assert_eq!(chain["slots_per_epoch"].as_u64(), Some(spec.preset.slots_per_epoch));
+    assert_eq!(chain["epochs_per_sync_committee_period"].as_u64(), Some(spec.preset.epochs_per_sync_committee_period));
+    assert_eq!(chain["min_sync_committee_participants"].as_u64(), Some(spec.preset.min_sync_committee_participants));
+
+    let gvr = root(chain["genesis_validators_root"].as_str().unwrap());
+    let trusted = root(chain["checkpoint"]["root"].as_str().unwrap());
+    let checkpoint_slot = chain["checkpoint"]["slot"].as_u64().unwrap();
+    let boot_layout = spec
+        .fork_at_epoch(spec.epoch_at_slot(checkpoint_slot))
+        .lc_fork()
+        .expect("devnet checkpoint must be in a light-client fork");
+    let boot_rel = format!("{lc_dir}/bootstrap.ssz");
+    t.record_bootstrap(&boot_rel);
+    let mut q = Quad::<MainnetConsensusSpec>::from_bootstrap(
+        label,
+        spec.clone(),
+        gvr,
+        trusted,
+        &read_repo(&boot_rel),
+        boot_layout,
+        2,
+    );
+
+    let mut periods: Vec<u64> = fs::read_dir(repo_root().join(lc_dir))
+        .unwrap()
+        .filter_map(|entry| {
+            let name = entry.unwrap().file_name().into_string().unwrap();
+            name.strip_prefix("update_")?.strip_suffix(".ssz")?.parse().ok()
+        })
+        .collect();
+    periods.sort_unstable(); // none when the period's best update as served was not a finality update (lcbase.py)
+    for period in periods {
+        let rel = format!("{lc_dir}/update_{period}.ssz");
+        let bytes = read_repo(&rel);
+        let (_, layout) = devnet_layout(&bytes, UpdateKind::Period, &spec, &rel);
+        t.run_devnet_update(&mut q, &rel, &bytes, UpdateKind::Period, layout);
+    }
+    for rel in finality_files {
+        let bytes = read_repo(rel);
+        let (_, layout) = devnet_layout(&bytes, UpdateKind::Finality, &spec, rel);
+        t.run_devnet_update(&mut q, rel, &bytes, UpdateKind::Finality, layout);
     }
 }
 
@@ -1643,6 +1835,9 @@ fn every_recorded_real_update_in_repo_agrees_with_helios_on_step_path() {
     for (path, _) in NON_REPLAY_SSZ {
         assert!(all_repo.contains(*path), "stale NON_REPLAY_SSZ entry (file no longer exists): {path}");
     }
+    // The devnets' files are `devnet_real_cl_records_agree_with_helios_on_step_path`'s (outside this corpus).
+    let all_repo: BTreeSet<String> =
+        all_repo.into_iter().filter(|p| !DEVNET_DIRS.iter().any(|d| p.starts_with(d))).collect();
     let uncovered: Vec<&String> = all_repo.difference(&t.covered_files).filter(|p| !excluded.contains(*p)).collect();
     assert!(uncovered.is_empty(), "{}", format_uncovered_ssz_message(&uncovered));
 
@@ -1666,6 +1861,49 @@ fn every_recorded_real_update_in_repo_agrees_with_helios_on_step_path() {
         all_repo.len(),
     );
     assert!(total_updates >= 324, "expected at least 324 recorded updates, got {total_updates}");
+}
+
+/// The repository's directories of a LOCAL devnet's light-client data (R7, `e2e/realcl`): replayed by
+/// `devnet_real_cl_records_agree_with_helios_on_step_path`, outside the mainnet/Sepolia corpus.
+const DEVNET_DIRS: &[&str] = &["e2e/realcl/probe-2026-11-28/", "e2e/runs/zone-bridge-v040-realcl/"];
+
+#[test]
+fn devnet_real_cl_records_agree_with_helios_on_step_path() {
+    let mut t = RealReplayTally::default();
+    // The laptop probe (Gloas at epoch 1): a Gloas bootstrap, period 0's update as served (Electra, attested at
+    // slot 1, before the first finality: the policy refuses it, NotFinalized), finality at slots 64 and 96.
+    let probe = "e2e/realcl/probe-2026-11-28";
+    let (f64, f96) = (format!("{probe}/finality_update_64.ssz"), format!("{probe}/finality_update_96.ssz"));
+    replay_devnet_directory(&mut t, "devnet-probe-2026-11-28", probe, &[f64.as_str(), f96.as_str()]);
+    // The round trip (Gloas at epoch 5): a Fulu-era (Electra-layout) bootstrap and period update, then the two
+    // captures' Gloas finality updates, across which the store crosses into Gloas; replayed when recorded.
+    let run = "e2e/runs/zone-bridge-v040-realcl";
+    if repo_root().join(run).join("eth/lc").is_dir() {
+        let lc = format!("{run}/eth/lc");
+        let c1 = format!("{run}/lez/inputs/capture-1/finality_update.ssz");
+        let c2 = format!("{run}/lez/inputs/capture-2/finality_update.ssz");
+        replay_devnet_directory(&mut t, "zone-bridge-v040-realcl", &lc, &[c1.as_str(), c2.as_str()]);
+    }
+    let devnet_files: BTreeSet<String> =
+        collect_all_repo_ssz().into_iter().filter(|p| DEVNET_DIRS.iter().any(|d| p.starts_with(d))).collect();
+    let uncovered: Vec<&String> = devnet_files.difference(&t.covered_files).collect();
+    assert!(uncovered.is_empty(), "devnet .ssz files not replayed: {uncovered:?}");
+    println!(
+        "devnet step-path oracle: {} bootstraps, {} updates ({} period, {} finality; {} applied by step path, {} valid \
+         optimistic-only NotNewer, {} valid non-finality NotFinalized; periods {:?}; {}/{} devnet .ssz files covered); \
+         0 disagreements",
+        t.bootstraps,
+        t.devnet_updates,
+        t.period_updates,
+        t.finality_updates,
+        t.accepted_by_steps,
+        t.optimistic_only_not_newer,
+        t.non_finality_not_applied,
+        t.devnet_periods,
+        t.covered_files.len(),
+        devnet_files.len(),
+    );
+    assert!(t.devnet_updates >= 3, "expected the probe's three updates at least");
 }
 
 // ---------------------------------------------------------------------------------------------
