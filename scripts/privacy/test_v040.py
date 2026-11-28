@@ -13,8 +13,8 @@ no data needed: every record here is synthetic.
   not a shorter prefix's, nor one running into the witness, nor another circuit's.
 - A recovery binding's address is cut only as the value of a classified field (the payer's one-time alias), never by
   its name: a stable address there fails the gate.
-- The base fee is classed as time only if equal gas was charged an equal base fee in every group, and the refund only
-  then and when refund + fee_base + tip is one value in every group.
+- The base fee is classed as time only if one pair of base fees prices every record's gas in each group, and the
+  refund only then and when refund + fee_base + tip is one value in every group.
 - check-results.py's `--no-published` runs only on a run that results.json names as LEZ's wallet shape.
 """
 
@@ -219,6 +219,21 @@ class Refund(unittest.TestCase):
         claims = [receipt_record(i, fee, 0, self.RESERVE - fee, gas_exec=gas)
                   for i, (gas, fee) in enumerate(((557_286, 6_269_152), (561_862, 6_305_760), (561_862, 6_305_760)))]
         self.assertTrue(A.fee_follows_gas([claims]))
+
+    def test_a_base_fee_off_its_price_line_is_not_time_even_when_every_gas_differs(self):
+        # Every record's gas distinct (equal gas never recurs), the fourth record's base fee one more than its gas costs.
+        claims = [receipt_record(i, 8 * (gas + 226_358) + (i == 3), 0, 0, gas_exec=gas)
+                  for i, gas in enumerate((557_286, 561_862, 566_438, 571_014))]
+        self.assertFalse(A.fee_follows_gas([claims]))
+        claims[3] = receipt_record(3, 8 * (571_014 + 226_358), 0, 0, gas_exec=571_014)
+        self.assertTrue(A.fee_follows_gas([claims]))
+
+    def test_gases_that_are_multiples_of_one_another_need_one_price_per_unit(self):
+        claims = [receipt_record(0, 1_200, 0, 0, gas_exec=100, gas_stor=50),
+                  receipt_record(1, 2_400, 0, 0, gas_exec=200, gas_stor=100)]
+        self.assertTrue(A.fee_follows_gas([claims]))
+        claims[1] = receipt_record(1, 2_401, 0, 0, gas_exec=200, gas_stor=100)
+        self.assertFalse(A.fee_follows_gas([claims]))
 
     def test_a_base_fee_and_refund_that_vary_with_the_user_at_equal_gas_are_not_time(self):
         # A reviewer's counter-example: user i charged 6,305,760 + i and refunded the rest; the reserve still adds up.

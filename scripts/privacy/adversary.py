@@ -445,19 +445,31 @@ def classify(name):
 
 
 def fee_follows_gas(groups):
-    """True if, in every LEZ group that names a base fee, records charged the same execution and storage gas were
-    charged the same base fee: the base fee is then a function of the gas (whose own variation is checked to follow
-    the position, in main) and of the chain's opening base fees, not of the user. A base fee that varies while the gas
-    does not (or one per user) fails this, and is then not classed as time."""
+    """True if, in every LEZ group that names a base fee, one pair of base fees prices every record's gas:
+    fee_base = p_exec * gas_exec + p_stor * gas_stor for all of them (LEZ charges the gas at the block's opening base
+    fees, which the suite's chain holds constant). The base fee is then a function of the gas, whose own variation main
+    checks to follow the position, not of the user; a base fee off that line, or two for one gas, fails this."""
+    from fractions import Fraction
     for recs in groups:
         if not recs or recs[0].chain != "lez":
             continue
-        seen = {}
+        pts = set()
         for x in recs:
             f = dict(x.fields)
-            if "receipt.fee_base" in f and seen.setdefault((f.get("receipt.gas_exec"), f.get("receipt.gas_stor")),
-                                                           f["receipt.fee_base"]) != f["receipt.fee_base"]:
+            if "receipt.fee_base" in f:
+                pts.add(tuple(int.from_bytes(f.get(n, b""), "little")
+                              for n in ("receipt.gas_exec", "receipt.gas_stor", "receipt.fee_base")))
+        pts = sorted(pts)
+        basis = next(((p, q) for i, p in enumerate(pts) for q in pts[i + 1:] if p[0] * q[1] != p[1] * q[0]), None)
+        if basis is None:  # one gas, or gases that are multiples of one another: one base fee per unit of gas
+            if any((a + b) * pts[0][2] != (pts[0][0] + pts[0][1]) * fee for a, b, fee in pts):
                 return False
+            continue
+        (a1, b1, f1), (a2, b2, f2) = basis
+        det = a1 * b2 - a2 * b1
+        p_exec, p_stor = Fraction(f1 * b2 - f2 * b1, det), Fraction(a1 * f2 - a2 * f1, det)
+        if p_exec < 0 or p_stor < 0 or any(p_exec * a + p_stor * b != fee for a, b, fee in pts):
+            return False
     return True
 
 
@@ -474,8 +486,8 @@ def refund_follows_fee(groups):
 
 
 def explain_fees(groups):
-    """The base fee is time only if it follows the gas (fee_follows_gas); otherwise it is left unclassified, for the
-    gate to compare. LEZ v0.4.0's refund is time only if the base fee is and refund_follows_fee holds."""
+    """The base fee is time only if one pair of base fees prices every record's gas (fee_follows_gas); otherwise it is
+    left unclassified, for the gate to compare. LEZ v0.4.0's refund is time only if the base fee is and refund_follows_fee holds."""
     groups = list(groups)
     if not fee_follows_gas(groups):
         EXPLAINED["receipt.fee_base"] = (None, None)
