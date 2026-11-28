@@ -849,6 +849,15 @@ class Lez040CiGatesTamperTests(unittest.TestCase):
         self.assertEqual(named, ["scripts/fetch-upstream.sh"])
         self.assertTrue("scripts/guest-rustc.py".startswith(R.CI_YML_TREES))
 
+    def test_the_sequencer_jobs_read_what_their_scripts_name(self):
+        """sequencer.yml's v0.4.0 jobs: zone-v040.sh names scripts/scrub_records.py (read); nothing they build or run
+        names the test network's deploy scripts (not read); a file a harness test opens by its full path is read."""
+        from verifylib import checks_lez040_runs as R
+        wf = (ROOT / ".github/workflows/sequencer.yml").read_text()
+        named = R._named_by_code(ROOT, wf, R.SEQ_JOBS, ["scripts/scrub_records.py", "deploy/testnet/provision.sh",
+                                                        "deploy/testnet/web/msg/client.js"], R.SEQ_TREES)
+        self.assertEqual(named, ["scripts/scrub_records.py", "deploy/testnet/web/msg/client.js"])
+
     def test_a_failed_box_run(self):
         r = self._result(lambda root: self._box(root, "lez-040-guests exit 1"))
         self.assertEqual(r.status, "FAIL", r.lines)
