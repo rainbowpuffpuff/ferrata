@@ -1,0 +1,184 @@
+sequencer http://127.0.0.1:3040: head block 1, followed to block 1 (no Bedrock finality: LEZ's mock)
+fee state at height 1: base fee exec 8 / stor 8; block caps exec 10000000 / stor 1000000
+LEZ constants: wallet default gas limit 10000000, TARGET_GAS_EXEC 5000000, MAX_GAS_EXEC 10000000, TARGET_GAS_STOR 500000, MAX_GAS_STOR 1000000, PRIVATE_VERIFY_GAS 409764, private storage gas by size (PROOF_BYTES 223047)
+program: image 95a93abfe4073a7eaad8f86be311af45e7729f1c3dba7f1b0ce016b7b1b8e2f1, 641184 bytes (sha256 66466e83abdfecfca097690b05c5e45eb8ed50bb4f9f5536ca8a02bd9550e761), user ELF 608760 bytes in 7 segment(s)
+scripted: image 0a37d9ba1f59c9abb457f3fd62d6b7bd7e15ccb327d24f847d8cd61f51ce329c, 284236 bytes (sha256 acf5aad4ea41d112a8025dcdbe4ddfd5aabc00e3b98141c2e843e5de935c35e1), user ELF 251812 bytes in 3 segment(s)
+deployments: main 3M25gC1oV7Y4Rn5Rgq5YtMjnMfSshWpGHisFuNKHbFFF, twin BqMwAwgw18MC4VLGEDRV7UuVdycNmbWrneJLAsnYhnqC, scripted 86mjnZoN3ChYur1c7XScfQEZ1jGhV273Jh4uLrVe8BxX
+payer 0: 7VDm7YRPvimbZgCzuFqCGf6RwPsTV3XY5W9DzT71oain holds 10000000000000
+payer 1: 6AtC7ekAeMXh9QgiBoUnsb69SVEnCy9DMhCy4nmJDbkh holds 20000000000000
+payer 2: 7VDm7YRPvimbZgCzuFqCGf6RwPsTV3XY5W9DzT71oain holds 10000000000000
+payer 3: 6AtC7ekAeMXh9QgiBoUnsb69SVEnCy9DMhCy4nmJDbkh holds 20000000000000
+harness tables: 55 rows from <repo>/lez/results
+Transaction hash is 50095adf4154c87f762422d8690806a48b8dca5ad4896111cbda9e9dad9b93bd
+Transaction is included in block 2
+Transaction hash is a9417c91a8d1c6b836527b42cf4e473f33087832ecd3088c5abcf51f2a6e3c19
+Transaction is included in block 3
+Transaction hash is df23938686076caec0a8d0eb07d228454dbbc5fb1ce8661d3968cd93dc3f7ada
+Transaction is included in block 4
+Transaction hash is 61a222059659f74e20f078686374a2593a642e0e597d9c38992342865805f161
+Transaction is included in block 5
+Transaction hash is 0fff73b33a3092bb8396e57747154f568b1f6aa85f0e716f28ca9ee5ecc4a7b5
+Transaction is included in block 6
+Transaction hash is ee470b28c8adff7ef329da7518cf8928c7b12cf950a9719007730c9fd50ea9a4
+Transaction is included in block 7
+Transaction hash is ff7f11da1939fdaa95ce3d7ba304c9a6e072248eea1f43ec6233e69dededddac
+Transaction is included in block 8
+Transaction hash is 8d3f29eb30ada80fbdf7f6134ec0d2d8c0f8969e8eaf35db0476c70cee70b9b9
+Transaction is included in block 9
+[deploy] deploy main: WriteSegment 7 of 7 (18936 bytes)             applied   gas         0 +   19661 bytes, block    2
+[deploy] deploy main: WriteSegment 6 of 7 (98304 bytes)             applied   gas     18942 +   99028 bytes, block    3
+[deploy] deploy main: WriteSegment 5 of 7 (98304 bytes)             applied   gas     98342 +   99028 bytes, block    4
+[deploy] deploy main: WriteSegment 4 of 7 (98304 bytes)             applied   gas     98342 +   99028 bytes, block    5
+[deploy] deploy main: WriteSegment 3 of 7 (98304 bytes)             applied   gas     98342 +   99028 bytes, block    6
+[deploy] deploy main: WriteSegment 2 of 7 (98304 bytes)             applied   gas     98342 +   99028 bytes, block    7
+[deploy] deploy main: WriteSegment 1 of 7 (98304 bytes)             applied   gas     98342 +   99028 bytes, block    8
+[deploy] deploy main: CreateHeader (immutable) at 3M25gC1oV7Y4Rn5Rgq5YtMjnMfSshWpGHisFuNKHbFFF applied   gas    608994 +     720 bytes, block    9
+[deploy] main: image 95a93abfe4073a7eaad8f86be311af45e7729f1c3dba7f1b0ce016b7b1b8e2f1 at 3M25gC1oV7Y4Rn5Rgq5YtMjnMfSshWpGHisFuNKHbFFF (computed by the sequencer's loader), immutable
+Transaction hash is 3d7fe13ea54a41f7abf9ea7844f92a5167fe5ea376339ecf06c0ba342d631f72
+Transaction is included in block 10
+Transaction hash is fcc41331ce39ec7b2688c14d5b9e3c949350528095fb51597c1d161a8e93b7ee
+Transaction is included in block 11
+Transaction hash is 2c378b129f3e5a81296356aa65ba1ed2d5503a40c13d284fdd3ffeca0fb170d5
+Transaction is included in block 12
+Transaction hash is ec6f65e8a25e5f5763235d7f9dad0acf4402cd5bb66ac6d9bd9d21e5b899a5b6
+Transaction is included in block 13
+Transaction hash is 9b18f5f6cd654818bb52a4502c29c1e1dd4b98bf3e9de52d45e818dfc020dc5a
+Transaction is included in block 14
+Transaction hash is a47cf840ef6284b2b846c07870aa749342578bd97caec421379e5b68601345f6
+Transaction is included in block 15
+Transaction hash is 7b81c43e5ea9b7e260c8f1adeb919b23f30637721c41bd5d4beb3fb445de8bbb
+Transaction is included in block 16
+Transaction hash is a0a55c102f7f03a8fe5a00fe2f97aa2e16bc7ea9866e618e9fd81453a094745a
+Transaction is included in block 17
+[deploy] deploy twin: WriteSegment 7 of 7 (18936 bytes)             applied   gas         0 +   19628 bytes, block   10
+[deploy] deploy twin: WriteSegment 6 of 7 (98304 bytes)             applied   gas     18942 +   99028 bytes, block   11
+[deploy] deploy twin: WriteSegment 5 of 7 (98304 bytes)             applied   gas     98342 +   99028 bytes, block   12
+[deploy] deploy twin: WriteSegment 4 of 7 (98304 bytes)             applied   gas     98342 +   99028 bytes, block   13
+[deploy] deploy twin: WriteSegment 3 of 7 (98304 bytes)             applied   gas     98342 +   99028 bytes, block   14
+[deploy] deploy twin: WriteSegment 2 of 7 (98304 bytes)             applied   gas     98342 +   99028 bytes, block   15
+[deploy] deploy twin: WriteSegment 1 of 7 (98304 bytes)             applied   gas     98342 +   99028 bytes, block   16
+[deploy] deploy twin: CreateHeader (immutable) at BqMwAwgw18MC4VLGEDRV7UuVdycNmbWrneJLAsnYhnqC applied   gas    608994 +     720 bytes, block   17
+[deploy] twin: image 95a93abfe4073a7eaad8f86be311af45e7729f1c3dba7f1b0ce016b7b1b8e2f1 at BqMwAwgw18MC4VLGEDRV7UuVdycNmbWrneJLAsnYhnqC (computed by the sequencer's loader), immutable
+Transaction hash is 4615b633df1a41c1d5dd3a672d25d7772e180545db89c80d2bf5b4ac1065b5dc
+Transaction is included in block 19
+Transaction hash is 3cb6e04e7d91eb4ab66b3a9c3cc400451828cc7004323e671e6a890f73088126
+Transaction is included in block 20
+Transaction hash is 237dfcf86cc5d8aa80c973eaefe44d6e19df651a2e83e370d8b7718b762d2186
+Transaction is included in block 21
+Transaction hash is c37478582e6cef14b1818f654c9a6673e0640c8ce410fee828881a5f8f5302e3
+Transaction is included in block 22
+[deploy] deploy scripted: WriteSegment 3 of 3 (55204 bytes)         applied   gas         0 +   55896 bytes, block   19
+[deploy] deploy scripted: WriteSegment 2 of 3 (98304 bytes)         applied   gas     55210 +   99028 bytes, block   20
+[deploy] deploy scripted: WriteSegment 1 of 3 (98304 bytes)         applied   gas     98342 +   99028 bytes, block   21
+[deploy] deploy scripted: CreateHeader (immutable) at 86mjnZoN3ChYur1c7XScfQEZ1jGhV273Jh4uLrVe8BxX applied   gas    251894 +     720 bytes, block   22
+[deploy] scripted: image 0a37d9ba1f59c9abb457f3fd62d6b7bd7e15ccb327d24f847d8cd61f51ce329c at 86mjnZoN3ChYur1c7XScfQEZ1jGhV273Jh4uLrVe8BxX (computed by the sequencer's loader), immutable
+[fresh] instance A 0xe31cecf44a35ca387610ca169ad520f65b441bc0281db3734fa788640aa3c9bd of 3M25gC1oV7Y4Rn5Rgq5YtMjnMfSshWpGHisFuNKHbFFF: checkpoint 0x065d112a62a2b7d5249762cdbce437c2155425a8dc232c9b9b7c289af1ac5bb1 (slot 11673600), 1 period update(s), then the finality update of slot 11680256
+[fresh-follow] fresh A Init Init                                          applied        gas    117636 block   23 +  2.2s 17090e1648241fcd3a74bd6664a36a03a5b42be7bcfee4c438268699a6233ae9
+[fresh-follow] fresh A Init adopt 1/2                                     applied        gas   3396726 block   24 +  2.7s ed8e9ff1c7410f94618f4c5e29f0ec553b704cadb8d2fc55f3b40932b47e2159
+[fresh-follow] fresh A Init adopt 2/2                                     applied        gas   3481335 block   25 +  3.4s 7ebc6d23367853fe0bf01dde18f0df0038a96aae8dd2edf85a8c289aad9545e2
+[fresh-follow] fresh A period 1425 update Open (step 1)                   applied        gas   3043685 block   26 +  2.1s aa2a4d931da1ab3f718c2ff3c40ff078e5c753039273e207244adc3a3a9fe052
+[fresh-follow] fresh A period 1425 update Miller (step 2)                 applied        gas   3309537 block   27 +  2.3s 971ac70fb73482bd8ac1fdd73fe6aaccaec64333fbbd744e410ae0d4ec240ce3
+[fresh-follow] fresh A period 1425 update adopt 1/2                       applied        gas   3408091 block   28 +  2.6s 57147220088ad7463da3059ae5e2bdb916315415c5f7906c2cd61854fae31cf0
+[fresh-follow] fresh A period 1425 update adopt 2/2                       applied        gas   3415283 block   29 +  2.7s 69728624c3551381dd5f01b8fa7c0f662e1061bc2bdd1ce19be9914b39c49f69
+[fresh-follow] fresh A period 1425 update Finish (step 3)                 applied        gas   3695561 block   30 +  3.1s 7caf810920ba3df81ed8916a1424aae43f23749255b47a8641ba6252e0f43922
+[fresh] period 1425 update applied: advanced false, adopted true
+[fresh-follow] fresh A finality update Open (step 1)                      applied        gas   3022980 block   31 +  2.4s 43ffdcd8d2c5a28a1c67f9df8a58758557a1f903902519b782334e3731433a6a
+[fresh-follow] fresh A finality update Miller (step 2)                    applied        gas   3305354 block   32 +  2.4s 1d899ebb64c69ac5219d48b72572de425b00e0b76d38641931b27cf17401b007
+[fresh-follow] fresh A finality update Finish (step 3)                    applied        gas   3723709 block   33 +  3.3s 1b9026675a73263bc1c7ba12d66612a72892d5028cd2f75ba437aa5ea2651200
+[fresh] instance A holds finalized slot 11680256 with root 0xbaf5e4b2a570ab3e2a61a34bd4c4bd38d4258e832eb6c56fbfc972fb42c0073c (the second provider's) and its record
+[fresh-scenarios] fresh twin Init Init                                       applied        gas    117636 block   35 +  3.9s 673523c5626a75cc633c56580fe202b27c286683c4f367d068e642d528fc0233
+[fresh-scenarios] fresh twin Init adopt 1/2 with a 2,000,000 gas limit (the release candidates' wallet default) reverted       gas   2000000 block   36 +  2.4s b567921b2dd4a5115d232e2edc1c8ae2c5115047873097436bb1abe60488cf7f
+[fresh-scenarios] fresh twin Init adopt 1/2                                  applied        gas   3396726 block   37 +  3.0s 92bdc79eeb34d1e5d9273ee0091cf7591d0592491b20bac728c7738f46e023a4
+[fresh-scenarios] fresh twin Init adopt 2/2                                  applied        gas   3481335 block   38 +  3.3s 826042df81d679346c098d530922b7c26ce0d2ac9e124fb008ac68a56023ab2d
+[fresh-scenarios] fresh twin period 1425 update Open (step 1)                applied        gas   3043685 block   39 +  2.2s 625ae23413c88e32ddc15773b2a26e3e417ec294daadbabf12cc5a774855ad33
+[fresh-scenarios] fresh twin period 1425 update Miller (step 2)              applied        gas   3309537 block   40 +  2.4s 130110db2ebae9e66f249f482bf87c6258e4b10451cc578dcc26fe9e6106f43f
+[fresh-scenarios] fresh twin period 1425 update adopt 1/2                    applied        gas   3408091 block   41 +  2.8s 5aced6f4d69b66325aca29e80613ef0e8bd3a3f0ba4c8799ad49a2fbde162b50
+[fresh-scenarios] fresh twin period 1425 update adopt 2/2                    applied        gas   3415283 block   42 +  2.7s f17a2f7644e14824f9327a1890167bd9535db4f7cf460ae2e2280e8f09909c66
+[fresh-scenarios] fresh twin period 1425 update Finish (step 3)              applied        gas   3695561 block   43 +  3.2s 787cc8d1dcd87e5ed25635cb4fc65c5cd3b251e838bb69c13e9d897c822130a7
+[fresh-scenarios] fresh malformed signature: Open (step 1)                   refused   41 (SignatureMalformed) gas   1208298 block   44 +  2.0s 69192c433f69ec448f6230520b95fcde218c8ee4379de60d9b581bc86b62d196
+[fresh-scenarios] fresh forged signature: Open (step 1)                      applied        gas   3023106 block   45 +  3.3s 483daf1c7402f4c76692cfb489e5446bd81ca90397c89233fbd186c546320d71
+[fresh-scenarios] fresh forged signature: Miller (step 2)                    applied        gas   3305354 block   46 +  2.6s 60ae48b7cca333347f67371e40dd110ce1dbed68b72d8c54956045f04f4a34c4
+[fresh-scenarios] fresh forged signature: Finish (step 3)                    refused   40 (SignatureInvalid) gas   3635464 block   47 +  2.9s 3dd3d38c0f4d0d7905de2fc6d01a37e20c12c107e90c3be194de58bd10519b37
+[fresh-scenarios] fresh Apply sent as the transaction root                   refused   202 (WrongSender) gas     18472 block   48 +  1.7s 45bc56e4fc8380e50b0e035a4c5c5b5f1da1e5b3f71ec0d1d72e0e21f107e197
+[fresh-scenarios] fresh Apply from another program's actor                   refused   202 (WrongSender) gas     31635 block   49 +  3.0s 7bb2b027b5388a5b6ecd39bedb9e92edd4e99118ce6a6c61431162391c5ef534
+[fresh-scenarios] fresh ApplyVerified from another program's actor           refused   202 (WrongSender) gas     28971 block   50 +  2.7s 352b1e554df88442cd9dbe58949073c0bb7622ec8867312cdf976e4b40aa15a0
+[fresh-scenarios] fresh JobOpen from another program's actor                 refused   202 (WrongSender) gas     22951 block   51 +  3.1s d7d4e97ce9f346e7187e47417b50aef21aad682b0a8b47bbeb79caf3c1379012
+[fresh-scenarios] fresh Record from another program's actor                  refused   202 (WrongSender) gas     19651 block   52 +  2.2s 507a29e2ad76fb69bf2825c307b3234ffc2cebd194bff575a3b889fd71fda2c6
+[fresh-scenarios] fresh Miller at the other deployment's address of the job  refused   205 (NoJob) gas      6028 block   53 +  2.5s 380949443afb72f6116db82f14c00dc2caa270e582ca2fc95a9f0ced3e217ebc
+[fresh-scenarios] fresh Init of an existing instance                         refused   203 (AlreadyInitialized) gas     17969 block   54 +  2.9s 63b7935f1013857d918803ea7f65e04c0ac0f0cda9d65c6be829d9809a1b7615
+[fresh-scenarios] fresh other chain Init Init                                applied        gas    117636 block   55 +  3.0s 4409e217574cdb17507634b1bcc2d952d42ef09d4a1825ded6de7ea809cc5cd1
+[fresh-scenarios] fresh other chain Init adopt 1/2                           applied        gas   3396726 block   56 +  2.9s 6114492c05b96379d190de1026a912984107f0c898382ec07c4ca41dc5e04fe8
+[fresh-scenarios] fresh other chain Init adopt 2/2                           applied        gas   3481335 block   57 +  3.7s d10e29a24f444b2849b9b84da207ece959d3460859df92760f1d11f48b14cc4e
+[fresh-scenarios] fresh other chain period update Open (step 1)              applied        gas   3043685 block   59 +  4.4s c27b563b41ef1088247f9de9b0f4d2e789ac9025b3f962c24ba8e544417ad4c4
+[fresh-scenarios] fresh other chain period update Miller (step 2)            applied        gas   3309537 block   60 +  2.3s ea425fe6c4172bc700ffd7b7d6d9710d6ab020255d1943462429583de64f08df
+[fresh-scenarios] fresh other chain period update adopt 1/2                  applied        gas   3408091 block   61 +  2.5s 2ed1c2bcfcee050415083d1e5bf14675b8253e46026f6a01ce8585b44f4884ef
+[fresh-scenarios] fresh other chain period update adopt 2/2                  applied        gas   3415283 block   62 +  2.6s b75c3dd9c7b40fb88651b04c5fcc755b68cb921c8311d9b98fee07ea3c6e793d
+[fresh-scenarios] fresh other chain period update Finish (step 3)            refused   40 (SignatureInvalid) gas   3637768 block   63 +  3.2s 5f18fedaf214a399dbc370c2b1d70a56f70043888fe40ad41197b994fb876c97
+[fresh-scenarios] fresh instance B's job id sent to instance C               refused   205 (NoJob) gas      6031 block   64 +  1.8s c91d43c572a097a743d668a7d585c0b4b88a8d96661e08b97146ed2466fd7b71
+[fresh-scenarios] fresh late clock Init Init                                 applied        gas    117636 block   65 +  3.0s d76328225a11762f0e49adb89e1d48b23d0d69aede92b046ca6418f2ace84412
+[fresh-scenarios] fresh late clock Init adopt 1/2                            applied        gas   3396726 block   66 +  2.6s 3eeffb3dbf7348fd0f2fd6e668cdd05cba1e48b900e0481d848e9ac3adcfe0d1
+[fresh-scenarios] fresh late clock Init adopt 2/2                            applied        gas   3481335 block   67 +  3.4s 64a3c9b42637b86efaff74cbcdbda8800143733f456268aca0294769e200da83
+[fresh-scenarios] fresh Open before its signature slot (validity window)     reverted       gas   4000000 block   69 +  5.4s 8e994d2374933948499ce11d5c33c7a36623a23ed8d476f9875014e6243294e2
+[fresh-scenarios] fresh finality update Open (step 1)                        applied        gas   3022980 block   71 +  5.3s 653764b5d7fa7e6d71ec6a773932738296e0748eb2b1d0d429459dc74f86b6f1
+[fresh-scenarios] fresh duplicate Open (same job)                            refused   207 (JobExists) gas   3017044 block   73 +  6.0s dce8b5d82d03726dd7c83ad6e8169735d6d7216a7ad1520766149abaa3041b76
+[fresh-scenarios] fresh Finish before Miller (skipped step)                  refused   81 (StepError::Phase) gas     23376 block   75 +  3.7s 12a88533584609410e88df798d7970a6522b40abbbc0f300754ddf8178979539
+[fresh-scenarios] fresh finality update Miller (step 2)                      applied        gas   3305354 block   76 +  3.1s c2dc1e2252916a62a68cc7faa89fba92d15eb6bba5263d65c2fa6918c6262156
+[fresh-scenarios] fresh Miller replayed                                      refused   81 (StepError::Phase) gas     20401 block   77 +  2.2s 70d913638f027cb02bc6d34e743f8387b786292a743f441914cee06390bf78f0
+[fresh-scenarios] fresh finality update Finish (step 3)                      applied        gas   3723709 block   78 +  4.3s ccc52125e39d2d06d1f851343cbf6a5fa79c5ff0756815bd5e8b0ac6f720ca2d
+[fresh-scenarios] fresh Finish replayed after the job applied                refused   205 (NoJob) gas      6031 block   80 +  3.8s dfb7c3739d6df4c5725e3093385214a0f575c29298fb72c8e491611cec19c120
+[fresh-scenarios] fresh Open an applied update again                         refused   52 (NotNewer) gas    263902 block   81 +  2.8s 2d53fd33a575f879f9f0bb777d017bbad777a69157c37ee1a94340416c742817
+[fresh-consume] fresh Attest: storage slot (Sepolia USDC totalSupply_), with the block header applied        gas    279164 block   82 +  2.2s bc630616af3c46fde5c08ec3d9e6353e064b07af123ecde620e4baf9fcf9f9fd
+[fresh] fresh Attest: storage slot (Sepolia USDC totalSupply_), with the block header: applied, 2 statement(s), block 12232196
+[fresh-consume] fresh Attest: an ERC-20 Transfer log (emitter, topic 0, recipient), with the block header applied        gas    109635 block   83 +  2.9s fcb66ab32707445e180381a7b869a24e6c02095245a413b274cf92b1a9e0c740
+[fresh] fresh Attest: an ERC-20 Transfer log (emitter, topic 0, recipient), with the block header: applied, 1 statement(s), block 12232196
+[fresh-consume] fresh Attest: the slot and the log in one request          applied        gas    350274 block   84 +  2.8s 97dcaa387afa5e9561a62ba908b204099aa77fff381032830391b020b79e4670
+[fresh] fresh Attest: the slot and the log in one request: applied, 3 statement(s), block 12232196
+[fresh-consume] fresh Attest refused: no block header for a record that binds a block hash refused   215 (code 215) gas     38694 block   85 +  2.9s 6a0219bb0ecfea471c51bc089b74d7237415c21b69a5c9985d47b30e72ef2004
+[fresh-consume] fresh Attest refused: the block header with one byte changed refused   120 (code 120) gas     48434 block   86 +  2.6s ecd03ad988a3d4a182aa0963360db1ffe3df5a81bd819d041af015b47c28b97d
+[fresh-consume] fresh Attest refused: the same proof asked as a mainnet statement (chain id 1) refused   140 (code 140) gas     35641 block   87 +  2.8s 3477554d947e5369b06d528469010047cab8c92c80a9c74c74eca9f92680b7dd
+[fresh-consume] fresh Attest refused: a false value for the slot           refused   130 (code 130) gas    256430 block   88 +  2.9s 2915a88728b237bcc70be39375fa0baebaa566abf76e4b16544fb9d5a1714741
+Transaction hash is 2d7ee0df796e1585ed756a9448f0f238d6c6a8535f3f2ff22783d6ac8131a6e4
+Transaction is included in block 89
+Transaction hash is 358d8aeb052d4bccd2d22e664fd3af7c1a2fcda33d9f679fba855340b02c6e99
+Transaction is included in block 90
+Transaction hash is 23bda2ebb354ccb929ef55a0ad5ea6713e273d3aa4aad8b9b33d5171ffa17dda
+Transaction is included in block 91
+Transaction hash is c6f0105dec1f54e0e58ca19410b38c641199f22fc9df0ee8fe1d68f836fde58f
+Transaction is included in block 92
+Transaction hash is 5fea764ca3b68f273d3e1516679d167d579b06a963335e05a7229344c0b3ec6b
+Transaction is included in block 93
+Transaction hash is 1bf970d372c831603f84e97d6951c458e967cef75441cd0d3a6a71ed62fe59ff
+Transaction is included in block 94
+[fresh-consume] deploy consumer: WriteSegment 5 of 5 (60252 bytes)         applied   gas         0 +   60944 bytes, block   89
+[fresh-consume] deploy consumer: WriteSegment 4 of 5 (98304 bytes)         applied   gas     60258 +   99028 bytes, block   90
+[fresh-consume] deploy consumer: WriteSegment 3 of 5 (98304 bytes)         applied   gas     98342 +   99028 bytes, block   91
+[fresh-consume] deploy consumer: WriteSegment 2 of 5 (98304 bytes)         applied   gas     98342 +   99028 bytes, block   92
+[fresh-consume] deploy consumer: WriteSegment 1 of 5 (98304 bytes)         applied   gas     98342 +   99028 bytes, block   93
+[fresh-consume] deploy consumer: CreateHeader (immutable) at ePJB9Ggv9Es46reiCHaGN8hZ4UoNMJJ6V1d7BgjiVMZ applied   gas    453626 +     720 bytes, block   94
+[deploy] consumer: image 41a36bde4976fb08fafc8df730d0be5dac5520f8eb9081aa42a25c97f01029c2 at ePJB9Ggv9Es46reiCHaGN8hZ4UoNMJJ6V1d7BgjiVMZ (computed by the sequencer's loader), immutable
+[fresh-consume] fresh consumer CallAttest: storage slot                    applied        gas    388100 block   96 +  4.2s 8f124c09fbfa5cbad26f192d8145b0d573ae383f8c0bb1f1769d78040fa21fec
+[fresh] fresh consumer CallAttest: storage slot: the consumer keeps the program's reply (2 statement(s))
+[fresh-consume] fresh consumer CallAttest: the Transfer log                applied        gas    181780 block   97 +  2.5s ba841e5734f352b87970448d6681fffb3e020d99b0109342a0e5fc6606f2f960
+[fresh] fresh consumer CallAttest: the Transfer log: the consumer keeps the program's reply (1 statement(s))
+[fresh-consume] fresh consumer Claim: the ERC-20 Transfer (credits its sender once) applied        gas    205610 block   98 +  2.8s d6a71cf717cb25b72f2551491f84156ecb17dda4e14880d27af2ceb845444b2e
+[fresh-consume] fresh consumer Claim again (replay)                        refused   223 (code 223) gas     19617 block   99 +  1.5s 04b3d07f304179537e00bccc55dc876a0b93db664d602c851fcbf7c52e5db6c3
+[fresh] the consumer credited 0x0000000000000000000000000000000000000000 with 306080040167852 of token 0x07ea2ff889e6228cded329a09f66e370f12c705e once; the replay refused
+[deploy] consumer: already deployed at ePJB9Ggv9Es46reiCHaGN8hZ4UoNMJJ6V1d7BgjiVMZ
+Latest block is 99
+[fresh] receive a pending credit of 20000000000000 into the private account 478hD6LXFTYu5gRRkWkCyXPRsWgCwAfRredoCUfxr5b9 (#0): executed, proven and sent in 920.9 s
+[fresh-private] receive a pending credit of 20000000000000 into the private account 478hD6LXFTYu5gRRkWkCyXPRsWgCwAfRredoCUfxr5b9 (#0) applied        gas    409764 block  407 + 72.0s 277d45412ba24e29562d8cfd1c2ea17531cb4aea665b353c6d154b711bff9c15
+Syncing to block 430. Blocks to sync: 331
+Synced to block 430 in 410.534533ms
+Latest block is 432
+Syncing to block 432. Blocks to sync: 2
+Synced to block 432 in 3.248093ms
+[fresh] AttestPrivately of the Transfer (block 12232196, tx 32 log 0) at the private account 478hD6LXFTYu5gRRkWkCyXPRsWgCwAfRredoCUfxr5b9's actor of ePJB9Ggv9Es46reiCHaGN8hZ4UoNMJJ6V1d7BgjiVMZ; wallet synced at block 99; a real proof
+[fresh] proved and sent in 1304.8 s: transaction 237974 bytes: receipt 223047 bytes; claims image 41a36bde4976fb08fafc8df730d0be5dac5520f8eb9081aa42a25c97f01029c2 at account ePJB9Ggv9Es46reiCHaGN8hZ4UoNMJJ6V1d7BgjiVMZ; 7 private action(s); 6 boundary step(s)
+[fresh-private] fresh private attestation (consumer AttestPrivately), real proof applied        gas    420882 block  868 + 73.7s 54559ae88587d8c3a5e1bcee23a5b1c1d35b77b1045aede1c89d834dd638de20
+[fresh] fresh private attestation (consumer AttestPrivately), real proof: applied in block 868
+blocks: 1..=893
+transactions: 91 sent; 68 applied, 21 refused with an exit code, 2 reverted otherwise, 0 dropped by the sequencer, 0 rejected at its RPC, 0 unfinished
+charged in all: execution gas 125497909, storage gas 3052590, base fees 1028403992
+against the harness tables: 0 transactions have a harness row; execution gas equal in 0, different in 0
+base fee exec over the blocks: min 8, max 8; blocks finalized on Bedrock at export: 0 of 893
+records written to <scratch>/run/export
