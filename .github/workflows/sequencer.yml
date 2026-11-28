@@ -13,12 +13,14 @@ name: sequencer
 #                        its standalone build, the wallet, the Logos Blockchain node 0.4.0-rc.2 by LEZ's resolver, r0vm
 #                        3.1.0), then the standalone sequencer with LEZ's sealed wallet (a transfer and its receipt) and
 #                        a node with four sequencers and their committee's parameter vote (checkpoint/attestor/zone-v040.sh).
-# The two v0.4.0 jobs run beside rc3's and gate like them: their commands, run on a build box as these jobs run them,
-# passed (e2e/runs/ci-zone-v040/, `verify.py lez040-run-ci-zone`; e2e/runs/ci-sequencer-attest-v040/, whose own check
-# step stopped on fresh-private's count, two transactions on v0.4.0, corrected in scripts/ci/sequencer-attest.sh since and
-# passing on that record, `verify.py lez040-run-sequencer-attest`). Not yet run on GitHub: on its 4-core runner one real
-# LEZ proof took 2,927 s (run 45333224944) and sequencer-attest-v040's fresh-private proves twice, an estimate within the
-# run step's 150 minutes, not a measurement.
+# The two v0.4.0 jobs run beside rc3's with `continue-on-error`: their result is shown, and a failure does not fail the
+# workflow (rc3 is what the test network runs). Each loses it once a run of it passes exactly as it is written here, on
+# the tree that carries the change. So far their commands ran on a build box at an earlier tree (lez-040r-zone
+# be0ca9ee): sequencer-zone-v040 passed every step (e2e/runs/ci-zone-v040/, `verify.py lez040-run-ci-zone`; its
+# inputs have changed since); sequencer-attest-v040 applied every phase, the private attestation proven for real, and
+# its own check step stopped on fresh-private's count, two transactions on v0.4.0, corrected in
+# scripts/ci/sequencer-attest.sh since (e2e/runs/ci-sequencer-attest-v040/, `verify.py lez040-run-sequencer-attest`).
+# Neither has run on GitHub; on its 4-core runner one real LEZ proof took 2,927 s (run 45333224944).
 # Each job's data is fetched when it runs, so a run is never a replay that ages out of the attestation program's
 # weak-subjectivity window (the manual job's run of 21 November 2026 stopped on recorded data of 31 October,
 # e2e/runs/ci-sequencer-attest-2026-11-21/), and data older than a bound fails the run (the scripts' freshness checks).
@@ -150,7 +152,8 @@ jobs:
   # v0.4.0 for the sequencer, the live driver, the updater's backend and ferrata-day1; the guests from the committed tree).
   sequencer-attest-v040:
     runs-on: ubuntu-latest
-    # Gating: its commands passed on a build box as this job runs them (the header; e2e/runs/ci-sequencer-attest-v040/).
+    # Shown, not gating, until a run of the job as written passes (the header).
+    continue-on-error: true
     env:
       FERRATA_CI_LEZ_TAG: v0.4.0
     timeout-minutes: 340
@@ -224,7 +227,8 @@ jobs:
   # (facts.json) and uploaded. No Ferrata program yet: the programs on v0.4.0 come with the selector's guests.
   sequencer-zone-v040:
     runs-on: ubuntu-latest
-    # Gating: its commands passed on a build box as this job runs them (the header; e2e/runs/ci-zone-v040/).
+    # Shown, not gating, until a run of the job as written passes on the tree that carries the change (the header).
+    continue-on-error: true
     timeout-minutes: 355
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
