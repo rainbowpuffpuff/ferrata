@@ -1,0 +1,11 @@
+vault_libs: forge-std (foundry-rs/forge-std@v1.10.0): 60 files, tree hash ddb80f51bf3ae961da3520a409f99a22286c9b0e93bae5d66664ba482768a9e5: as pinned
+vault_libs: openzeppelin-contracts (OpenZeppelin/openzeppelin-contracts@v5.4.0): 834 files, tree hash 1059160495f67b1c74bce2cecaa0018c7686d16e0203e68f2d14af928e65c77d: as pinned
+vault_libs: risc0-ethereum (risc0/risc0-ethereum@v3.1.0): 911 files, tree hash 4d9296b0ef5411b786bb147191ba40b9386c40745448d83ea29f90fa41cf7b1a: as pinned
+No files changed, compilation skipped
+
+Ran 1 test for test/PrivacySuite.t.sol:PrivacySuiteTest
+[PASS] test_privacySuite_ethereumHalf() (gas: 287543731)
+Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 164.06ms (161.78ms CPU time)
+
+Ran 1 test suite in 164.67ms (164.06ms CPU time): 1 tests passed, 0 failed, 0 skipped (1 total tests)
+privacy-half: 80 transactions in <work>/ferrata/target/privacy/eth.jsonl
