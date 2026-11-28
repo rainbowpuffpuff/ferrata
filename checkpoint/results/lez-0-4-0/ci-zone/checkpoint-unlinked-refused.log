@@ -1,1 +1,0 @@
-Error: 22 of the blocks do not hash to the hash they carry (168 would be rewritten to link them); a chain read back from LEZ v0.4.0's RPC does not give every transaction byte for byte: --relink yes links them by the hashes of their contents

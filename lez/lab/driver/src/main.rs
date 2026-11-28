@@ -261,7 +261,7 @@ fn verify_lab(args: &Args) -> Result<()> {
     };
     let program = GuestBinary::load("program", &PathBuf::from(binary))?;
     println!("binary: image {}, sha256 {}", program.image_hex(), program.sha256());
-    let (follower, summary) = verify::check_full(&recorded, std::slice::from_ref(&program))?;
+    let (follower, summary) = verify::check_full(&recorded, std::slice::from_ref(&program), None)?;
     println!("full replay: {summary}");
     let program_account = recorded.programs.iter().find(|p| p.name == DEPLOYMENT).ok_or_else(|| anyhow!("no lab program"))?.account.parse::<AccountId>().map_err(|e| anyhow!("{e:?}"))?;
     for c in Chain::ALL {

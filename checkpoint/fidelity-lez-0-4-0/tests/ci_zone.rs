@@ -161,9 +161,9 @@ fn ci_zone(args: &[&str]) -> (bool, String) {
 #[test]
 fn the_binary_writes_the_checkpoint_only_for_an_exact_chain_and_a_burn_or_the_flag() {
     let dir = tmp("cli");
-    let identity = dir.join("identity.json");
-    std::fs::write(&identity, identity().to_string()).unwrap();
-    let id = identity.to_str().unwrap();
+    let identity_file = dir.join("identity.json");
+    std::fs::write(&identity_file, identity().to_string()).unwrap();
+    let id = identity_file.to_str().unwrap();
     let mut four = u32::try_from(four_key_blocks().len()).unwrap().to_le_bytes().to_vec();
     four_key_blocks().iter().for_each(|b| four.extend_from_slice(b));
     let exact = dir.join("four-key.borsh");
@@ -225,5 +225,8 @@ fn the_binary_writes_the_checkpoint_only_for_an_exact_chain_and_a_burn_or_the_fl
     ];
     let (ok, out) = ci_zone(&args);
     assert!(!ok && out.contains("run directory") && out.contains("WriteSegment"), "{out}");
-    assert!(!stale.join("cp-ci-b.input").exists());
+    // Every stripped block named (round 10: the message named the first eight only, and no test read it).
+    let ids: Vec<u64> = (2..=8).chain(10..=16).chain(18..=20).chain(83..=87).collect();
+    assert!(out.contains(&format!("22 block(s) do not carry the hash of their own content (ids {ids:?})")), "{out}");
+    assert!(!stale.join("cp-ci-b.input").exists() && !stale.join("cp-ci-b.json").exists());
 }

@@ -308,7 +308,8 @@ driver() { # phase [extra options]
   timeout --signal=TERM --kill-after=20 "$PHASE_SECONDS" "$BIN/live-driver" "$phase" --rpc "http://127.0.0.1:$RPC_PORT" --run-dir "$RUN_DIR/driver" --out "$DRIVER_OUT" \
     --program-bin "$PROGRAM_BIN" --scripted-bin "$SCRIPTED_BIN" --sequencer-log "$LOG/sequencer.log" \
     --harness-results "$HARNESS_RESULTS" --stored-tx "$STORED_TX" --wait-final "$WAIT_FINAL" \
-    ${FERRATA_LIVE_GAS_LIMIT:+--gas-limit "$FERRATA_LIVE_GAS_LIMIT"} ${FERRATA_LIVE_DRIVER_EXTRA:-} "$@"
+    ${FERRATA_LIVE_GAS_LIMIT:+--gas-limit "$FERRATA_LIVE_GAS_LIMIT"} ${FERRATA_LIVE_FIXTURES:+--fixtures "$FERRATA_LIVE_FIXTURES"} \
+    ${FERRATA_LIVE_DRIVER_EXTRA:-} "$@"
 }
 status=0
 proof_note=""
@@ -327,7 +328,8 @@ for phase in $PHASES; do
         setsid --wait nice -n "${FERRATA_LIVE_PROOF_NICE:-10}" timeout --signal=TERM --kill-after=20 "$PROOF_SECONDS" \
         "$BIN/live-driver" "$phase" --rpc "http://127.0.0.1:$RPC_PORT" --run-dir "$RUN_DIR/driver" --out "$DRIVER_OUT" \
         --program-bin "$PROGRAM_BIN" --scripted-bin "$SCRIPTED_BIN" --sequencer-log "$LOG/sequencer.log" \
-        --harness-results "$HARNESS_RESULTS" --wait-final "$WAIT_FINAL" 2>&1 | tee -a "$LOG/driver.log"; rc=${PIPESTATUS[0]}
+        --harness-results "$HARNESS_RESULTS" --wait-final "$WAIT_FINAL" \
+        ${FERRATA_LIVE_FIXTURES:+--fixtures "$FERRATA_LIVE_FIXTURES"} 2>&1 | tee -a "$LOG/driver.log"; rc=${PIPESTATUS[0]}
       proof_note="private-real: exit $rc after $(( $(date +%s) - proof_started )) s (cap $PROOF_SECONDS s; nice ${FERRATA_LIVE_PROOF_NICE:-10}; RAYON_NUM_THREADS ${FERRATA_LIVE_PROOF_THREADS:-not set})"
       if [ "$rc" = 124 ] || [ "$rc" = 137 ]; then
         pkill -KILL -x r0vm 2>/dev/null || true

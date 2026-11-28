@@ -174,8 +174,11 @@ pub fn differential(data: &[u8]) -> Result<Outcome, String> {
             Ok(Outcome::BothAccept)
         }
         (Err(e), Ok(block)) => {
+            // Excused only for the parser's one check beyond borsh, and only when the counts are what it refused (an
+            // independent review: any refusal was excused whenever the counts did not match, hiding other errors).
             let n = block.body.transactions.len();
-            if n < 2 || block.body.receipts.len() != n - 2 {
+            let unmatched = n < 2 || block.body.receipts.len() != n - 2;
+            if unmatched && matches!(e, checkpoint_core::Error::BadRevertedList { .. }) {
                 Ok(Outcome::ReceiptsUnmatched)
             } else {
                 Err(format!("the parser refuses a block LEZ decodes: {e:?}"))

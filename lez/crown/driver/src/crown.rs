@@ -1767,14 +1767,18 @@ fn note_json(i: u64, kind: &str, cid: &Root, vault: &[u8; 20], note: &Note, s_ou
     })
 }
 
+#[cfg(feature = "lez-040")]
+/// What LEZ v0.4.0's sequencer answers, at its RPC, to a privacy-preserving transaction whose receipt does not verify.
+const REFUSED_RECEIPT: &str = "Invalid privacy preserving execution circuit proof";
+
 /// LEZ v0.4.0: genesis credits LEZ's private test accounts by publications (`supply_private_account`), not in their
 /// notes, and LEZ's wallet pays a private transaction whose public part can fail from the note alone (that keeps its
 /// fee fallback payable): the bridge's private claim refuses to build ("Fee payer ... holds 0"). So the session first
 /// receives the account's pending native credits into its note, one transaction each (a receipt pays its fee out of
 /// what it credits), each settled before the next, the wallet synced after each. With `--private fake` the session is
 /// a check that the sequencer verifies receipts (as on the release candidates), and the credit is its first fake
-/// receipt: it must be dropped, and then the note stays unfunded and the private claim cannot be built (`Ok(false)`:
-/// the session's caller stops before the claim). A fake credit that applies (a sequencer in LEZ's development mode)
+/// receipt: it must be refused (at the RPC, `REFUSED_RECEIPT`, or dropped after it was taken), and then the note stays
+/// unfunded and the private claim cannot be built (`Ok(false)`: the session's caller stops before the claim). A fake credit that applies (a sequencer in LEZ's development mode)
 /// fails the check. `Ok(true)`: the note holds the credits, or none was pending.
 #[cfg(feature = "lez-040")]
 async fn receive_native_credits(
@@ -1792,10 +1796,32 @@ async fn receive_native_credits(
         let amount = credit.native_credit().unwrap_or(0);
         let step = format!("receive a pending credit of {amount} into private test account 0 (#{round})");
         let started = Instant::now();
-        let (hash, _) = wallet
-            .receive_pending_message(credit)
-            .await
-            .map_err(|e| anyhow!("{step}: not sent: {e:?}"))?;
+        let (hash, _) = match wallet.receive_pending_message(credit).await {
+            Ok(sent) => sent,
+            // LEZ v0.4.0's sequencer checks a privacy-preserving transaction's receipt when it is submitted: a verifying
+            // one refuses a fake receipt at its RPC (not only by dropping it after it was taken).
+            Err(e) if fake => {
+                let error = format!("{e:?}");
+                ensure!(
+                    error.contains(REFUSED_RECEIPT),
+                    "{step}: not sent, and not for its fake receipt (a sequencer that verifies receipts refuses one with \
+                     \"{REFUSED_RECEIPT}\"): {error}"
+                );
+                live.rows.push(Row {
+                    phase: live.phase.clone(),
+                    step: step.clone(),
+                    status: "rejected".into(),
+                    note: format!("refused at the sequencer's RPC, as a sequencer that verifies receipts must: {error}"),
+                    ..Row::default()
+                });
+                println!(
+                    "[crown-b] {step}: refused at the sequencer's RPC ({REFUSED_RECEIPT}), as a sequencer that verifies \
+                     receipts must; the note stays unfunded, so on v0.4.0 the fake private claim cannot be built"
+                );
+                return Ok(false);
+            }
+            Err(e) => bail!("{step}: not sent: {e:?}"),
+        };
         // A real proof takes minutes of blocks: the wait for inclusion counts from the submission.
         let since_head = live.head().await?;
         println!("[crown-b] {step}: executed, proven and sent in {:.1} s", started.elapsed().as_secs_f64());
