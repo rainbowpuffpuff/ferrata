@@ -209,25 +209,34 @@ def seal_claim_digest(part):
     return None if any(h >= 1 << 16 for h in hs) else b"".join(bytes([h & 0xFF, h >> 8]) for h in hs)
 
 
-def framed_message_prefix(tx, digest, circuit_id, limit):
-    """The journal a pruned claim's digest commits to, found from the transaction's bytes alone: the frame (a u32
-    length, then the bytes) of the message's first `n` bytes (`tx[1:1 + n]`, after the transaction's variant byte)
-    for the `n <= limit` whose ReceiptClaim::ok(circuit id, frame) has that digest; None if no prefix does. LEZ
-    v0.4.0 verifies a receipt against `to_borsh_frame(&(public_context, execution))`, the message's first two
-    fields (upstream `Proof::is_valid_for`), and accepts only claims pruned to their digest. Tried from the longest
-    prefix down: the journal ends a few bytes before the message does (its last fields: nonces, fee, evidence)."""
-    for n in range(min(limit, len(tx) - 1), 0, -1):
-        journal = n.to_bytes(4, "little") + tx[1:1 + n]
-        if claim_ok_digest(circuit_id, journal) == digest:
-            return journal
-    return None
+_LAYOUT = None
+
+
+def message_journal(tx):
+    """The journal LEZ v0.4.0 verifies a privacy-preserving transaction's receipt against, from its public bytes alone:
+    `to_borsh_frame(&(public_context, execution))` (upstream `Proof::is_valid_for`), the frame (a u32 length, then
+    the bytes) of the message's first two fields, which end where its `nonces` begin; the v0.4.0 decoder
+    (lez040_layout.py, beside this file) finds that boundary. None if the transaction does not decode as v0.4.0's.
+    v0.4.0 accepts only claims pruned to their digest, so the journal is not in the receipt."""
+    global _LAYOUT
+    if _LAYOUT is None:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("lez040_layout", Path(__file__).with_name("lez040_layout.py"))
+        _LAYOUT = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(_LAYOUT)
+    try:
+        ranges = _LAYOUT.decode(tx)
+    except ValueError:
+        return None
+    end = next((o for o, _, path in ranges if path == "message.nonces.length"), None)
+    return None if end is None else (end - 1).to_bytes(4, "little") + tx[1:end]
 
 
 def receipt_checks(x, circuit_id):
     """From a private LEZ record's public bytes: is the receipt's claim ReceiptClaim::ok(circuit id, journal), with
     the journal the frame LEZ builds from the transaction's message (a prefix of the message's bytes); does the
     seal's output carry that claim's digest. A claim pruned to its digest (LEZ v0.4.0's one encoding) carries no
-    journal: the prefix of the message whose framed ok-claim has that digest is found (framed_message_prefix)."""
+    journal: it is rebuilt from the message's public bytes (message_journal) and must give that digest."""
     f = dict(x.fields)
     if "proof.claim" not in f:
         return {}
@@ -240,10 +249,7 @@ def receipt_checks(x, circuit_id):
     out["claim_parsed"] = True
     if journal is None:
         out["claim_pruned"] = True
-        # The proof is the transaction's last bytes (its witness set: no signatures, then the proof's u32 length and
-        # the receipt), so the message, and the journal within it, ends before them.
-        proof_len = int.from_bytes(f["proof.length"], "little") if "proof.length" in f else 0
-        journal = framed_message_prefix(tx, digest, circuit_id, len(tx) - 1 - 8 - proof_len)
+        journal = message_journal(tx)
     out["journal_is_message_prefix"] = (journal is not None and int.from_bytes(journal[:4], "little") == len(journal) - 4
                                         and tx[1:len(journal) - 3] == journal[4:])
     out["claim_is_ok_of_journal"] = journal is not None and digest == claim_ok_digest(circuit_id, journal)
@@ -406,8 +412,6 @@ CLASSES = [
     (r"\.commitment_root$|^commitment_root\.", TIME, "LEZ: the commitment-set root (state the proof read)"),
     (r"^boundary\[\]\.(out|in)\.(from|to)$|^fee\.fallback\.boundary\[\]\.(out|in)\.(from|to)$", FRESH,
      "LEZ: the sender's one-time alias (where it varies)"),
-    (r"^recovery_bindings\[\]\.address$", FRESH, "LEZ: the payer's one-time alias its recovery note binds (the wallet's "
-     "fee refund)"),
     (r"Burn\.(r|memo|mac|c_out)$", FRESH, "the burn note (tag, encrypted recipient, mac, COut)"),
     (r"^derived\.burn_record_account$", FRESH, "the burn record account, a PDA of the note's tag r"),
     (r"^witness_set$", FRESH, "the proof (dev mode: a fake receipt) or the submitter's signature"),
@@ -440,6 +444,23 @@ def classify(name):
     return None, None
 
 
+def fee_follows_gas(groups):
+    """True if, in every LEZ group that names a base fee, records charged the same execution and storage gas were
+    charged the same base fee: the base fee is then a function of the gas (whose own variation is checked to follow
+    the position, in main) and of the chain's opening base fees, not of the user. A base fee that varies while the gas
+    does not (or one per user) fails this, and is then not classed as time."""
+    for recs in groups:
+        if not recs or recs[0].chain != "lez":
+            continue
+        seen = {}
+        for x in recs:
+            f = dict(x.fields)
+            if "receipt.fee_base" in f and seen.setdefault((f.get("receipt.gas_exec"), f.get("receipt.gas_stor")),
+                                                           f["receipt.fee_base"]) != f["receipt.fee_base"]:
+                return False
+    return True
+
+
 def refund_follows_fee(groups):
     """LEZ v0.4.0's block publishes each transaction's whole receipt (LEZ #1107), the refund of the fee reserve
     included. True if some LEZ group names refunds and, in every such group, refund + fee_base + tip is one value
@@ -450,6 +471,17 @@ def refund_follows_fee(groups):
     return bool(named) and all(
         len({sum(int.from_bytes(v, "little") for n, v in x.fields if n in ("receipt.refund", "receipt.fee_base", "receipt.tip"))
              for x in recs}) == 1 for recs in named)
+
+
+def explain_fees(groups):
+    """The base fee is time only if it follows the gas (fee_follows_gas); otherwise it is left unclassified, for the
+    gate to compare. LEZ v0.4.0's refund is time only if the base fee is and refund_follows_fee holds."""
+    groups = list(groups)
+    if not fee_follows_gas(groups):
+        EXPLAINED["receipt.fee_base"] = (None, None)
+    elif refund_follows_fee(groups):
+        EXPLAINED["receipt.refund"] = (TIME, "LEZ v0.4.0: the reserve refunded, the reserve less the base fee and tip "
+                                             "charged (their sum one value in every record of the step): moves with the base fee")
 
 
 # ------------------------------------------------------------------------------------------------
@@ -1221,9 +1253,7 @@ def main():
             EXPLAINED[n] = (TIME, "LEZ execution gas: follows the position (the shared state the public part updates)")
     if list(checks.values())[2]:
         EXPLAINED["receipt.gasUsed"] = (TIME, "gas used: the first release's relay fee creates the relayer's account")
-    if refund_follows_fee(G.values()):
-        EXPLAINED["receipt.refund"] = (TIME, "LEZ v0.4.0: the reserve refunded, the reserve less the base fee and tip "
-                                             "charged (their sum one value in every record of the step): moves with the base fee")
+    explain_fees(G.values())
     for k, recs in G.items():
         sz = [len(dict(x.blobs)["tx"]) if x.chain == "lez" else len(dict(x.blobs)["calldata"]) for x in recs]
         results["sizes"][k] = [min(sz), max(sz)]

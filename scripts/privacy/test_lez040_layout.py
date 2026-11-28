@@ -6,8 +6,9 @@
 
 With data (what the privacy suite's LEZ half wrote on v0.4.0): every transaction decodes with every byte covered once;
 every field the collector names in a private claim or burn is exactly the bytes at the place the decoder gives it; and
-every byte range whose value varies across a step's 20 private transactions lies inside a named field, so nothing that
-varies escapes the gate's classes unnamed.
+every byte range whose value varies across a step's 20 private transactions lies inside a named field. Naming is what
+this shows, not classing: the gate then cuts a named field only if its class allows (scripts/privacy/adversary.py) and
+compares every other byte as it is.
 """
 
 import importlib.util

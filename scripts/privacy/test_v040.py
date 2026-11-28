@@ -8,13 +8,21 @@ no data needed: every record here is synthetic.
   sorted by actor). A fresh actor sorts to a position its own id gives: the gate must pass when only that varies, and
   fail when a cut entry's authority or program differs between records, or two fresh actors swap their authorities;
   the collector's 64-byte view (before this port) reproduces the "differs at byte 5" GitHub saw.
-- A receipt's claim is pruned to its digest on v0.4.0: `framed_message_prefix` ties it to the framed prefix of the
-  transaction's own message and to nothing else.
-- The receipt's refund is classed with the base fee only when refund + fee_base + tip is one value in every group.
+- A receipt's claim is pruned to its digest on v0.4.0: `message_journal` rebuilds the journal from the message's
+  public bytes (its first two fields, whose end the v0.4.0 decoder finds), and only that journal's digest is accepted,
+  not a shorter prefix's, nor one running into the witness, nor another circuit's.
+- A recovery binding's address is cut only as the value of a classified field (the payer's one-time alias), never by
+  its name: a stable address there fails the gate.
+- The base fee is classed as time only if equal gas was charged an equal base fee in every group, and the refund only
+  then and when refund + fee_base + tip is one value in every group.
+- check-results.py's `--no-published` runs only on a run that results.json names as LEZ's wallet shape.
 """
 
+import contextlib
 import hashlib
 import importlib.util
+import io
+import json
 import unittest
 from pathlib import Path
 
@@ -129,58 +137,106 @@ class ActorMapGate(unittest.TestCase):
 
 
 CIRCUIT = h(b"the privacy circuit's image id")
-MESSAGE = h(b"m1") + h(b"m2") + h(b"m3") + h(b"m4")  # 128 bytes standing in for the message
-PREFIX = 96  # the journal frames the message's first fields: (public context, execution)
+_lspec = importlib.util.spec_from_file_location("test_lez040_layout", HERE / "test_lez040_layout.py")
+TL = importlib.util.module_from_spec(_lspec)
+_lspec.loader.exec_module(TL)
 
 
-def pruned_tx(digest_of=None):
-    """`01` ‖ message ‖ witness set (no signatures, the proof's u32 length, the receipt: tag 3, a pruned claim)."""
-    journal = PREFIX.to_bytes(4, "little") + (digest_of or MESSAGE[:PREFIX])
-    claim = b"\x01" + A.claim_ok_digest(CIRCUIT, journal)
-    receipt = b"\x03" + claim
-    tx = b"\x01" + MESSAGE + (0).to_bytes(4, "little") + len(receipt).to_bytes(4, "little") + receipt
-    return tx, claim, len(receipt)
+def pruned_tx(journal_of=None, circuit=CIRCUIT):
+    """A v0.4.0 privacy-preserving transaction (the decoder tests' synthetic one: actors, a public root, nonces, admission
+    evidence, a fake receipt) whose pruned claim is ReceiptClaim::ok(circuit, frame(the bytes `journal_of` picks)); by
+    default the message's first two fields, as LEZ frames them. Returns the transaction, its claim and the exact journal."""
+    builder = TL.Synthetic()
+    tx = bytearray(builder.build())
+    end = next(o for o, _, path in builder.expected if path == "message.nonces.length")
+    exact = (end - 1).to_bytes(4, "little") + bytes(tx[1:end])
+    body = journal_of(bytes(tx), end) if journal_of else bytes(tx[1:end])
+    claim = b"\x01" + A.claim_ok_digest(circuit, len(body).to_bytes(4, "little") + body)
+    tx[-32:] = claim[1:]  # the fake receipt's Pruned.digest ends the transaction
+    return bytes(tx), claim, exact
+
+
+def receipt_record_of(tx, claim):
+    x = A.Rec("lez:claim:private:00", "lez", "claim", "private", 0)
+    x.blobs = [("tx", tx)]
+    x.fields = [("proof.length", (34).to_bytes(4, "little")), ("proof.claim", claim)]
+    return x
 
 
 class PrunedClaim(unittest.TestCase):
-    def test_the_framed_prefix_is_found(self):
+    def test_the_journal_is_the_frame_of_the_messages_first_two_fields(self):
+        tx, claim, exact = pruned_tx()
+        self.assertEqual(A.message_journal(tx), exact)
+        self.assertEqual(A.receipt_checks(receipt_record_of(tx, claim), CIRCUIT),
+                         {"claim_parsed": True, "claim_pruned": True, "journal_is_message_prefix": True,
+                          "claim_is_ok_of_journal": True})
+
+    def test_a_shorter_prefix_a_prefix_into_the_witness_or_another_circuit_is_refused(self):
+        for label, picked, circuit in (
+                ("the message's first 10 bytes", lambda tx, end: tx[1:11], CIRCUIT),
+                ("the message and the witness set's first bytes", lambda tx, end: tx[1:len(tx) - 33], CIRCUIT),
+                ("another circuit", None, h(b"another circuit"))):
+            tx, claim, _ = pruned_tx(picked, circuit)
+            with self.subTest(label):
+                self.assertFalse(A.receipt_checks(receipt_record_of(tx, claim), CIRCUIT)["claim_is_ok_of_journal"])
+
+    def test_a_transaction_that_does_not_decode_has_no_journal(self):
         tx, claim, _ = pruned_tx()
-        journal = A.framed_message_prefix(tx, claim[1:], CIRCUIT, len(MESSAGE))
-        self.assertEqual(journal, PREFIX.to_bytes(4, "little") + MESSAGE[:PREFIX])
-
-    def test_another_circuit_a_changed_byte_or_a_short_limit_finds_nothing(self):
-        tx, claim, _ = pruned_tx()
-        self.assertIsNone(A.framed_message_prefix(tx, claim[1:], h(b"another circuit"), len(MESSAGE)))
-        changed = tx[:10] + bytes([tx[10] ^ 1]) + tx[11:]
-        self.assertIsNone(A.framed_message_prefix(changed, claim[1:], CIRCUIT, len(MESSAGE)))
-        self.assertIsNone(A.framed_message_prefix(tx, claim[1:], CIRCUIT, PREFIX - 1))
-
-    def test_a_digest_of_bytes_that_are_not_the_message_prefix_finds_nothing(self):
-        tx, claim, _ = pruned_tx(digest_of=MESSAGE[1:PREFIX + 1])
-        self.assertIsNone(A.framed_message_prefix(tx, claim[1:], CIRCUIT, len(MESSAGE)))
-
-    def test_receipt_checks_tie_a_pruned_claim_to_the_message(self):
-        tx, claim, receipt_len = pruned_tx()
-        x = A.Rec("lez:claim:private:00", "lez", "claim", "private", 0)
-        x.blobs = [("tx", tx)]
-        x.fields = [("proof.length", receipt_len.to_bytes(4, "little")), ("proof.claim", claim)]
-        self.assertEqual(A.receipt_checks(x, CIRCUIT), {"claim_parsed": True, "claim_pruned": True,
-                                                        "journal_is_message_prefix": True,
-                                                        "claim_is_ok_of_journal": True})
-        x.fields = [("proof.length", receipt_len.to_bytes(4, "little")), ("proof.claim", b"\x01" + h(b"x"))]
-        checks = A.receipt_checks(x, CIRCUIT)
-        self.assertFalse(checks["journal_is_message_prefix"] or checks["claim_is_ok_of_journal"])
+        self.assertIsNone(A.message_journal(tx[:-1]))
+        self.assertFalse(A.receipt_checks(receipt_record_of(tx[:-1], claim), CIRCUIT)["claim_is_ok_of_journal"])
 
 
-def receipt_record(i, fee_base, tip, refund, kind="claim"):
+class RecoveryAddress(unittest.TestCase):
+    def records(self, alias_too):
+        recs = []
+        for i, first in enumerate(POSITIONS):
+            account = fresh_account(first, i)  # one per user: a stable address if nothing classifies it
+            x = lez_record(i, [("recovery_bindings[0].address", account, PROGRAM, 0)])
+            if alias_too:
+                x.fields.append(("boundary[0].out.from", account))  # the payer's one-time alias: fresh randomness
+            recs.append(x)
+        return recs
+
+    def test_a_stable_recovery_address_fails_the_gate(self):
+        self.assertFalse(gate(self.records(alias_too=False))[0])
+
+    def test_one_that_is_the_payers_one_time_alias_is_cut_with_it(self):
+        self.assertEqual(gate(self.records(alias_too=True)), (True, "identical after the cut"))
+
+
+def receipt_record(i, fee_base, tip, refund, kind="claim", gas_exec=561_862, gas_stor=226_358):
     x = A.Rec(f"lez:{kind}:private:{i:02}", "lez", kind, "private", i)
-    x.fields = [("receipt.fee_base", fee_base.to_bytes(16, "little")), ("receipt.tip", tip.to_bytes(16, "little")),
+    x.fields = [("receipt.gas_exec", gas_exec.to_bytes(8, "little")), ("receipt.gas_stor", gas_stor.to_bytes(8, "little")),
+                ("receipt.fee_base", fee_base.to_bytes(16, "little")), ("receipt.tip", tip.to_bytes(16, "little")),
                 ("receipt.refund", refund.to_bytes(16, "little"))]
     return x
 
 
 class Refund(unittest.TestCase):
     RESERVE = 100_000_000
+
+    def test_the_base_fee_follows_the_gas(self):
+        claims = [receipt_record(i, fee, 0, self.RESERVE - fee, gas_exec=gas)
+                  for i, (gas, fee) in enumerate(((557_286, 6_269_152), (561_862, 6_305_760), (561_862, 6_305_760)))]
+        self.assertTrue(A.fee_follows_gas([claims]))
+
+    def test_a_base_fee_and_refund_that_vary_with_the_user_at_equal_gas_are_not_time(self):
+        # A reviewer's counter-example: user i charged 6,305,760 + i and refunded the rest; the reserve still adds up.
+        claims = [receipt_record(i, 6_305_760 + i, 0, self.RESERVE - 6_305_760 - i) for i in range(4)]
+        self.assertTrue(A.refund_follows_fee([claims]), "the sum alone cannot tell")
+        self.assertFalse(A.fee_follows_gas([claims]))
+        saved = dict(A.EXPLAINED)
+        try:
+            A.explain_fees([claims])
+            self.assertEqual(A.classify("receipt.fee_base"), (None, None))
+            self.assertEqual(A.classify("receipt.refund"), (None, None))
+            A.EXPLAINED.clear()
+            honest = [receipt_record(i, 6_305_760, 0, self.RESERVE - 6_305_760) for i in range(4)]
+            A.explain_fees([honest])
+            self.assertEqual(A.classify("receipt.refund")[0], A.TIME)
+        finally:
+            A.EXPLAINED.clear()
+            A.EXPLAINED.update(saved)
 
     def test_the_reserve_less_the_fee_follows_the_fee(self):
         claims = [receipt_record(i, fee, 0, self.RESERVE - fee) for i, fee in enumerate((6_269_152, 6_305_760, 6_305_760))]
@@ -237,6 +293,34 @@ class PublishedCopy(unittest.TestCase):
         for directory in (C.COMMITTED_DEFAULT, C.COMMITTED_V040):
             for name in C.FILES:
                 self.assertTrue((directory / name).is_file(), f"{directory.name}/{name}")
+
+
+class NoPublished(unittest.TestCase):
+    """`--no-published` (check 5 left out) only for a run that results.json names as LEZ's wallet shape."""
+
+    def setUp(self):
+        self.dir = HERE.parents[1] / "target" / "test-v040-no-published"  # target/: ignored by git
+        self.dir.mkdir(parents=True, exist_ok=True)
+        self.base = json.loads((C.COMMITTED_V040 / "results.json").read_text())
+
+    def tearDown(self):
+        for f in self.dir.iterdir():
+            f.unlink()
+        self.dir.rmdir()
+
+    def run_with(self, results, *args):
+        (self.dir / "results.json").write_text(json.dumps(results))
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            return C.main([str(self.dir), *args])
+
+    def test_a_run_in_the_wallet_shape_runs_every_other_check(self):
+        self.assertEqual(self.run_with({**self.base, "shape": "wallet"}, "--no-published"), 0)
+
+    def test_a_run_that_repeats_byte_for_byte_is_refused(self):
+        self.assertEqual(self.run_with(self.base, "--no-published"), 2)
+
+    def test_with_committed_it_is_refused(self):
+        self.assertEqual(self.run_with({**self.base, "shape": "wallet"}, "--no-published", "--committed", str(self.dir)), 2)
 
 
 if __name__ == "__main__":
