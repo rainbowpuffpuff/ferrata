@@ -102,28 +102,30 @@ toolchain() {
 # Nothing is installed unless every check passes.
 install_host_art() {
   local d="$BUILD/host-art" f sum r recs=()
+  # a refusal removes what was unpacked (as root tar may have made device nodes) and stops: nothing is installed
+  refuse() { echo "host-art: $*" >&2; rm -rf "$d"; return 1; }
   rm -rf "$d"; mkdir -p "$d"; tar -xzf "$1" -C "$d" --no-same-owner --no-same-permissions
   [ -z "$(find "$d" -mindepth 1 ! -type f -print -quit)" ] \
-    || { echo "host-art: the tarball holds a directory, link or special file" >&2; return 1; }
+    || { refuse "the tarball holds a directory, link or special file"; return 1; }
   [ "$(cd "$d" && find . -type f | LC_ALL=C sort | tr '\n' ' ')" = "./SHA256SUMS ./ferrata ./ferrata-gasdrop ./gasdrop.bin ./seqnet-fund " ] \
-    || { echo "host-art: the tarball holds other files than ferrata, ferrata-gasdrop, seqnet-fund, gasdrop.bin, SHA256SUMS" >&2; return 1; }
+    || { refuse "the tarball holds other files than ferrata, ferrata-gasdrop, seqnet-fund, gasdrop.bin, SHA256SUMS"; return 1; }
   for f in ferrata ferrata-gasdrop seqnet-fund gasdrop.bin; do
     sum="$(sha256sum "$d/$f" | cut -c1-64)"
     awk -v f="$f" -v s="$sum" '$2 == f && $1 == s {ok = 1} END {exit !ok}' "$d/SHA256SUMS" \
-      || { echo "host-art: $f does not match its SHA256SUMS line" >&2; return 1; }
+      || { refuse "$f does not match its SHA256SUMS line"; return 1; }
   done
   for r in "$SRC/ferrata/cli/results/v040-box-builds-1/SHA256SUMS" "$SRC/ferrata/lez/results/v0.4.0/host-binaries.sha256"; do
     if [ -f "$r" ]; then recs+=("$r"); fi
   done
-  [ "${#recs[@]}" -gt 0 ] || { echo "host-art: no committed v0.4.0 build record in this tree" >&2; return 1; }
+  [ "${#recs[@]}" -gt 0 ] || { refuse "no committed v0.4.0 build record in this tree"; return 1; }
   for f in ferrata ferrata-gasdrop seqnet-fund; do   # a record line for this very name (its path's last part)
     sum="$(sha256sum "$d/$f" | cut -c1-64)"
     awk -v f="$f" -v s="$sum" '{n = $2; sub(/.*\//, "", n)} n == f && $1 == s {ok = 1} END {exit !ok}' "${recs[@]}" \
-      || { echo "host-art: $f ($sum) is not a committed v0.4.0 build of $f" >&2; return 1; }
+      || { refuse "$f ($sum) is not a committed v0.4.0 build of $f"; return 1; }
   done
   sum="$(sha256sum "$d/gasdrop.bin" | cut -c1-64)"
   grep -F '`gasdrop_31`' "$SRC/ferrata/docs/image-ids.md" | grep -qF "\`$sum\`" \
-    || { echo "host-art: gasdrop.bin ($sum) is not docs/image-ids.md's gasdrop_31" >&2; return 1; }
+    || { refuse "gasdrop.bin ($sum) is not docs/image-ids.md's gasdrop_31"; return 1; }
   install -m 755 "$d/ferrata" "$d/ferrata-gasdrop" "$d/seqnet-fund" "$OPT/bin/"
   install -m 644 "$d/gasdrop.bin" "$OPT/programs/gasdrop.bin"
   ( cd "$d" && sha256sum ferrata ferrata-gasdrop seqnet-fund gasdrop.bin ) | tee "$OPT/bin/host-art.sha256"

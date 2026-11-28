@@ -146,6 +146,10 @@ class HostArtifacts(Temporary):
         installed = sorted(q.name for q in (opt / "bin").iterdir()) + sorted(q.name for q in (opt / "programs").iterdir())
         return r, installed
 
+    def test_refusals_hold_without_errexit(self):
+        text = (TESTNET / "provision.sh").read_text()
+        self.assertEqual(text.count("|| { refuse "), 6)   # each refusal returns by itself, not only through set -e
+
     def test_installs_the_checked_artifacts(self):
         r, installed = self.run_install()
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -168,6 +172,7 @@ class HostArtifacts(Temporary):
                 self.assertNotEqual(r.returncode, 0, case)
                 self.assertIn(said, r.stderr)
                 self.assertEqual(installed, [])
+                self.assertFalse((self.d / "build/host-art").exists(), case)   # what was unpacked is removed (round 5)
 
 
 class Publish(Temporary):
@@ -345,7 +350,7 @@ class Gates(Temporary):
         for rel in parts.values():
             shutil.copytree(ROOT / rel, t / rel, ignore=shutil.ignore_patterns("node_modules"))
 
-        def pack(name, edit=None, drop=()):
+        def pack(name, edit=None, drop=(), dot=False):
             stage = self.d / ("site-" + name)
             for arc, rel in parts.items():
                 if arc not in drop:
@@ -353,7 +358,7 @@ class Gates(Temporary):
             if edit:
                 edit(stage)
             out = self.d / (name + ".tar.gz")
-            tops = [x for x in ("build", "explorer", "wallet", "msg", "names") if (stage / x).exists()]
+            tops = ["."] if dot else [x for x in ("build", "explorer", "wallet", "msg", "names") if (stage / x).exists()]
             subprocess.run(["tar", "-czf", str(out), "-C", str(stage), *tops], check=True)
             return out
 
@@ -369,6 +374,20 @@ class Gates(Temporary):
 
         _, g = self.gates(t, "--web", str(pack("good")))
         self.assertEqual(g["web"][0], "PASS", g["web"])
+        # review round 5: packed as `tar -C stage .`, with umask 002's group-writable files, or without the vendor
+        # build files install-web.sh does not serve (wallet/vendor/build.sh, entry.js, package*.json): still this site
+        def group_writable(stage):
+            os.chmod(stage / "wallet/app.js", 0o664)
+
+        def no_vendor_build(stage):
+            for f in ("build.sh", "entry.js", "package.json", "package-lock.json"):
+                (stage / "wallet/vendor" / f).unlink(missing_ok=True)
+
+        for name, edit, dot in (("dot-root", None, True), ("group-writable", group_writable, False),
+                                ("no-vendor-build", no_vendor_build, False)):
+            with self.subTest(case=name):
+                _, g = self.gates(t, "--web", str(pack(name, edit, dot=dot)))
+                self.assertEqual(g["web"][0], "PASS", g["web"])
         def fifo(stage):
             os.mkfifo(stage / "build/pipe")
 
@@ -384,7 +403,9 @@ class Gates(Temporary):
                                        ("no-msg", None, ("msg",), "this tree's served files missing: msg/"),
                                        ("fifo", fifo, (), "build/pipe: not a regular file or directory"),
                                        ("setuid", setuid, (), "build/index.html: mode 4755"),
-                                       ("writable", writable, (), "wallet/app.js: mode 666")):
+                                       ("writable", writable, (), "wallet/app.js: mode 666"),
+                                       ("empty-dir", lambda st: (st / "build/emptydir").mkdir(), (),
+                                        "directories that are not this tree's: build/emptydir")):
             with self.subTest(case=name):
                 _, g = self.gates(t, "--web", str(pack(name, edit, drop)))
                 self.assertEqual(g["web"][0], "FAIL", g["web"])
