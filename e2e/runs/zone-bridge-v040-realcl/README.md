@@ -72,12 +72,14 @@ genesis; the LEZ zone's leader proofs are in dev mode (as every LEZ devnet here)
 against its node's answers; the hash tree roots and Merkle branches of the bootstrap, the period update and the
 finality updates; the sync committee's BLS signatures: the bootstrap's 512 keys valid and summing to its aggregate key,
 and the aggregate signature of the period update and of both captures' finality updates verified by FastAggregateVerify
-under the devnet's genesis validators root and fork versions, in pure Python (`scripts/verifylib/bls12381.py`, checked
-against the ethereum/bls12-381-tests vectors); each capture's block bound by keccak to its finality update and the
+under the devnet's genesis validators root and fork versions, in pure Python (`scripts/verifylib/bls12381.py`: the
+ethereum/bls12-381-tests v0.1.2 vectors pass, `OfficialVectors` in the test file, which runs where
+`vectors/bls12-381-tests-v0.1.2` is present and is skipped in CI's verify job; and it verifies Sepolia's own sync
+committee, 474 of 512 signers, in `deploy/testnet/results/v040-live-roundtrip-dryrun/`); each capture's block bound by keccak to its finality update and the
 vault's account and slot proofs to that header's state root; the LEZ instance's id recomputed over the devnet's
 configuration; the LEZ transactions that applied these files, decoded from session B's driver export
-(`lez/session-b/driver-export.tar.zst`: the zone's blocks 60 to 214 rehashed, each naming its parent's, their hashes
-`checkpoint/blocks.tsv`'s to the proven tip): the Init carries the configuration, the checkpoint and bootstrap.ssz's
+(`lez/session-b/driver-export.tar.zst`: the zone's blocks 60 to 214 rehashed, each naming its parent's, up to the
+proven tip, the checkpoint journal's words 13 and 14; `checkpoint/blocks.tsv`'s rows name the same hashes): the Init carries the configuration, the checkpoint and bootstrap.ssz's
 compact form, the three Opens the compact forms of update_0.ssz and both captures' finality updates, the four adoption
 parts the committees' keys, all byte for byte; then the zone piece's round-trip checks over this record: attestations, burns, the
 three Groth16 seals under RISC Zero 3.1.0, the vault's records, the journal's words; about 13 s). The same files through Helios 0.12.0 and the

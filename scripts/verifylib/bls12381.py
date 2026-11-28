@@ -453,7 +453,7 @@ def pairings_are_one(pairs) -> bool:
 def fast_aggregate_verify(pubkeys, message: bytes, signature: bytes, dst: bytes = DST_POP) -> bool:
     """Ethereum's FastAggregateVerify: every public key given (G1 points, already validated), one message, one
     compressed signature. False on an invalid signature encoding or an empty key list."""
-    if not pubkeys:
+    if not pubkeys or any(pk is None for pk in pubkeys):  # KeyValidate: no key the point at infinity
         return False
     try:
         sig = g2_decompress(signature)
