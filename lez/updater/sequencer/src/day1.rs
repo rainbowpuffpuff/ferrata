@@ -1540,14 +1540,18 @@ mod tests {
     }
 
     /// LEZ #946 on v0.4.0 (catalogue C2): the loader moved into LEE (`program_loader_core` at `lee/program_loader`).
-    /// `sign_deploy`'s transactions, handed to LEZ v0.4.0's own loader (`handle_message`) as its public settlement hands
-    /// a root call (a grant over each actor the message declares `Signer`), write the segment chain LEZ's deployer
-    /// would split (`build_segments`), tail first; LEZ's resolver (`get_program_via`) and `day1`'s own reader
-    /// (`segment_of`, the walk of `inspect`) read the program's bytes back from those states. The header's image id is
-    /// not computed here (LEZ computes it from a real program's ELF; this one is a stand-in), only its message checked.
+    /// `sign_deploy`'s transactions pass LEZ's stateless checks (`SignedTransaction::check_stateless`: signers, nonces
+    /// and signatures agree) and, handed to LEZ v0.4.0's own loader (`handle_message`) with the grants LEZ's
+    /// `root_grants` gives a public root (each actor declared `Signer` whose account the signatures authorize), write
+    /// the segment chain LEZ's deployer would split (`build_segments`), tail first; LEZ's resolver (`get_program_via`)
+    /// and `day1`'s own reader (`segment_of`, the walk of `inspect`) read the program's bytes back from those states.
+    /// Not the stateful checks (nonces and key states against accounts) nor a sequencer's settlement; the header's
+    /// image id is not computed here (LEZ computes it from a real program's ELF; this one is a stand-in), only its
+    /// message checked.
     #[cfg(feature = "lez-040")]
     #[test]
     fn a_deployment_writes_the_chain_lez_v040s_loader_reads_back() {
+        use lee::SignedTransaction as _;
         use lee_core::{
             account::ActorState,
             execution_state::Authority,
@@ -1574,14 +1578,23 @@ mod tests {
         let txs = sign_deploy(&fresh_key().unwrap(), 0, &d, &binary, (1, 1)).unwrap();
         assert_eq!(txs.len(), 4, "three segments and the header");
 
-        // Each transaction's root call, as LEZ v0.4.0's settlement hands it to the loader.
+        // Each transaction, checked as LEZ checks it before execution, and its root call with the grants LEZ's
+        // `root_grants` gives it (`lee/state_machine/core/src/execution_state.rs`).
         let calls: Vec<Call> = txs
             .iter()
             .map(|(tx, _)| {
                 let LeeTransaction::Public(tx) = tx else { panic!("a deploy transaction is public") };
+                tx.check_stateless().expect("LEZ's stateless checks: signers, nonces and signatures agree");
                 let m = tx.message();
-                let grants =
-                    m.public_context.actors.iter().filter(|(_, a)| **a == Authority::Signer).map(|(a, _)| *a).collect();
+                let context = &m.public_context;
+                let grants = context
+                    .actors
+                    .iter()
+                    .filter(|(a, auth)| {
+                        **auth == Authority::Signer && context.authorized_accounts.contains(&a.account_id)
+                    })
+                    .map(|(a, _)| *a)
+                    .collect();
                 (m.execution.root.to, grants, borsh::from_slice(&m.execution.root.message).expect("a loader message"))
             })
             .collect();
@@ -1609,8 +1622,9 @@ mod tests {
         };
         // Head first, LEZ's loader refuses the head (its next segment holds nothing yet): the order matters.
         let mut states: BTreeMap<AccountId, ActorState> = BTreeMap::new();
-        let head_first =
-            catch_unwind(AssertUnwindSafe(|| handle_message(&input(&calls[2]), |id| states.get(&id).unwrap_or(&empty))));
+        let head_first = catch_unwind(AssertUnwindSafe(|| {
+            handle_message(&input(&calls[2]), |id| states.get(&id).unwrap_or(&empty))
+        }));
         assert!(head_first.is_err(), "the head before its next segment is refused");
         // Without the grant (the segment's key not signing), refused too.
         let mut unsigned = input(&calls[0]);
