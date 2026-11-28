@@ -34,6 +34,16 @@ import urllib.request
 
 from playwright.sync_api import sync_playwright
 
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """The live mode passes requests to one loopback sequencer: a redirect is answered as it came, never followed."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise urllib.error.HTTPError(req.full_url, code, f"redirect to {newurl} not followed", headers, fp)
+
+
+LOOPBACK_ONLY = urllib.request.build_opener(NoRedirect)
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 PHRASE = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
@@ -144,7 +154,7 @@ class Recorder(http.server.BaseHTTPRequestHandler):
         forward = urllib.request.Request(self.upstream, data=body, method="POST",
                                          headers={"Content-Type": "application/json"})
         try:
-            with urllib.request.urlopen(forward, timeout=60) as response:
+            with LOOPBACK_ONLY.open(forward, timeout=60) as response:
                 status, data = response.status, response.read()
         except urllib.error.HTTPError as error:
             status, data = error.code, error.read()

@@ -16,7 +16,12 @@ cmd="${1:?usage: $0 start DIR BUNDLE [PORT] | stop DIR | url DIR}"; DIR="$(realp
 running() { [ -f "$DIR/seq.pid" ] && kill -0 "$(cat "$DIR/seq.pid")" 2>/dev/null; }
 case "$cmd" in
   stop)
-    if running; then kill "$(cat "$DIR/seq.pid")"; for _ in $(seq 1 50); do running || break; sleep 0.2; done; fi
+    if running; then
+      pid="$(cat "$DIR/seq.pid")"; kill "$pid"
+      for _ in $(seq 1 50); do running || break; sleep 0.2; done
+      if running; then kill -9 "$pid"; for _ in $(seq 1 25); do running || break; sleep 0.2; done; fi
+      running && { echo "the sequencer (pid $pid) is still running" >&2; exit 1; }
+    fi
     rm -f "$DIR/seq.pid"; echo "stopped"; exit 0 ;;
   url)
     running || { echo "not running" >&2; exit 1; }; cat "$DIR/url"; exit 0 ;;
@@ -47,11 +52,13 @@ RISC0_SERVER_PATH="$R0VM" "$SEQ" setup "$H" --config "$cfg" --funding-public-key
   exec setsid nice -n 10 "$SEQ" start "$H" --rpc-listen-address "127.0.0.1:$PORT" ) > "$DIR/sequencer.log" 2>&1 &
 echo $! > "$DIR/seq.pid"
 URL="http://127.0.0.1:$PORT"; echo "$URL" > "$DIR/url"
+# A start that fails below stops what it started.
+failed() { echo "$1" >&2; bash "$0" stop "$DIR" > /dev/null 2>&1; exit 1; }
 for _ in $(seq 1 180); do
   h="$(curl -s -m 5 -H 'content-type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"getLastBlockId","params":[]}' "$URL" \
        | python3 -I -c 'import json,sys; print(json.load(sys.stdin).get("result",""))' 2>/dev/null || true)"
   [ -n "$h" ] && [ "$h" -ge 2 ] 2>/dev/null && { echo "$URL"; exit 0; }
-  running || { tail -n 20 "$DIR/sequencer.log" >&2; echo "the sequencer exited" >&2; exit 1; }
+  running || { tail -n 20 "$DIR/sequencer.log" >&2; failed "the sequencer exited"; }
   sleep 1
 done
-echo "no block 2 within 180 s" >&2; exit 1
+failed "no block 2 within 180 s"

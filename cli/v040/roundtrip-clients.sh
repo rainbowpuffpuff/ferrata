@@ -13,6 +13,19 @@
 # Each needs only what the round trip had made when it stopped; a client whose inputs are missing is recorded as skipped.
 set -uo pipefail
 C="$R/clients"; mkdir -p "$C"; S="$C/summary.tsv"; : > "$S"
+CHAIN_PID=""; MODULE_PID=""
+cleanup() {
+  for p in $MODULE_PID $CHAIN_PID; do kill "$p" 2>/dev/null; done
+  for p in $MODULE_PID $CHAIN_PID; do
+    for _ in $(seq 20); do kill -0 "$p" 2>/dev/null || break; sleep 0.25; done
+    kill -9 "$p" 2>/dev/null; wait "$p" 2>/dev/null
+  done
+  # seqnet-chain logs every reply, module.session's bridge seed among them: kept out of the record.
+  [ -f "$C/chain-calls.jsonl" ] && sed -i -E 's/"bridge_seed": *"0x[0-9a-fA-F]+"/"bridge_seed":"(not recorded)"/g' "$C/chain-calls.jsonl"
+  return 0
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM
 note() { printf '%s\t%s\t%s\n' "$1" "$2" "$3" >> "$S"; echo "[clients $(date -u +%T)] $1: exit $2: $3"; }
 have() { [ -x "$B/$1" ] && return 0; note "$1" - "skipped: TOOLS has no $1"; return 1; }
 first() { tr '\n' ' ' < "$1" | cut -c1-"${2:-240}"; }
@@ -64,15 +77,15 @@ if have seqnet-chain && [ -n "$VAULT" ] && [ -n "$BRIDGE" ] && [ -n "$MOCK" ] &&
       printf '%s\n' "{\"method\": \"open\", \"params\": {\"chain\": \"http://127.0.0.1:$PORT/\"}}" \
         '{"method": "info", "params": {}}' '{"method": "scan", "params": {}}' '{"method": "registry", "params": {}}' \
         > "$C/module-calls.jsonl"
-      RISC0_DEV_MODE=1 "$B/bridge-module-call" wallet "$C/module-calls.jsonl" > "$C/module-replies.jsonl" 2> "$C/module.err"
-      rc=$?; oks="$(grep -c '"ok":true' "$C/module-replies.jsonl" 2>/dev/null || true)"
+      RISC0_DEV_MODE=1 "$B/bridge-module-call" wallet "$C/module-calls.jsonl" > "$C/module-replies.jsonl" 2> "$C/module.err" &
+      MODULE_PID=$!; wait "$MODULE_PID"; rc=$?; MODULE_PID=""; oks="$(grep -c '"ok":true' "$C/module-replies.jsonl" 2>/dev/null || true)"
       note "bridge module (calls through seqnet-chain)" "$rc" "$oks of 4 replies ok: $(first "$C/module-replies.jsonl" 300)"
     fi
   else
     note "seqnet-chain" 1 "did not come up: $(tail -n 5 "$C/seqnet-chain.log" | tr '\n' ' ' | cut -c1-300)"
   fi
   curl -fsS -m 5 -d '{"method":"module.stop","params":{}}' "http://127.0.0.1:$PORT/" > /dev/null 2>&1 || true
-  sleep 1; kill "$CHAIN_PID" 2>/dev/null; wait "$CHAIN_PID" 2>/dev/null
+  sleep 1
 else
   note "seqnet-chain" - "skipped: TOOLS has no seqnet-chain, or the round trip stopped before the vault and its mock"
 fi

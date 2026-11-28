@@ -199,9 +199,10 @@ ci_zone genesis --identity "$W/ci-identity.json" > "$W/ci-genesis.json" 2>"$W/ci
 GS="$(jq -r .genesisState "$W/ci-genesis.json")"
 CPB_ID="$(image_id "$B/checkpoint_b.bin")"; REL_ID="$(image_id "$B/release.bin")"
 [ -n "$CPB_ID" ] && [ -n "$REL_ID" ] || die "ferrata-e2e image-id"
-# FERRATA_CI_CHECKPOINT_ROW: the rule (B) guest's docs/image-ids.md row (default checkpoint_b_31, whose parser reads the
-# release candidates' blocks; a v0.4.0 round trip names the guest built with checkpoint-core's lez-0-4-0 parser).
-CPB_ROW="${FERRATA_CI_CHECKPOINT_ROW:-checkpoint_b_31}"
+# The rule (B) guest's docs/image-ids.md row: checkpoint_b_31 (its parser reads the release candidates' blocks); on a
+# v0.4.0 run FERRATA_CI_CHECKPOINT_ROW may name the guest built with checkpoint-core's lez-0-4-0 parser.
+CPB_ROW=checkpoint_b_31
+[ "${LEZ_TAG:-}" != v0.4.0 ] || CPB_ROW="${FERRATA_CI_CHECKPOINT_ROW:-checkpoint_b_31}"
 [ "$CPB_ID" = "$(docs_id "$CPB_ROW")" ] && [ "$REL_ID" = "$(docs_id release_31)" ] || die "the guests built are not docs/image-ids.md's $CPB_ROW and release_31 ($CPB_ID, $REL_ID)"
 FROM="$(cast block-number --rpc-url "$RPC")"
 jq -n --arg c "$CID" --arg g "$GS" --arg a "$(docs_id checkpoint_31)" --arg b "$CPB_ID" --arg r "$REL_ID" \

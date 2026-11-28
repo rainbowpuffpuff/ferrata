@@ -24,6 +24,16 @@ import mimetypes
 import sys
 from pathlib import Path
 
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """The live mode passes requests to one loopback sequencer: a redirect is answered as it came, never followed."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise urllib.error.HTTPError(req.full_url, code, f"redirect to {newurl} not followed", headers, fp)
+
+
+LOOPBACK_ONLY = urllib.request.build_opener(NoRedirect)
+
 HERE = Path(__file__).resolve().parent
 BUNDLE = HERE.parent
 REPO = HERE.parents[4]
@@ -338,7 +348,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                         "code": -32601, "message": "this explorer test server forwards reads only"}}))
         forward = urllib.request.Request(self.upstream, data=body, method="POST", headers={"Content-Type": "application/json"})
         try:
-            with urllib.request.urlopen(forward, timeout=30) as response:
+            with LOOPBACK_ONLY.open(forward, timeout=30) as response:
                 return self.send(response.status, response.read())
         except urllib.error.HTTPError as error:
             return self.send(error.code, error.read())

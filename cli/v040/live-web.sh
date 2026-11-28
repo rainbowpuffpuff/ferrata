@@ -71,9 +71,10 @@ rm -rf "$OUT/page/.cache"; rm -f "$OUT"/explorer/*.png
 tail -n 300 "$SEQD/sequencer.log" > "$OUT/logs/sequencer-tail.log"
 cp "$SEQD/seq-config.json" "$OUT/logs/" 2>/dev/null
 all=0; for k in live040 lezread explorer page; do [ "${RC[$k]}" = 0 ] || all=1; done
-python3 -I -c 'import json,sys; print(json.dumps({"ok": sys.argv[1] == "0", "steps": {k: int(v) for k, v in (a.split("=") for a in sys.argv[2:])}}))' \
-  "$all" "live040=${RC[live040]}" "lezread=${RC[lezread]}" "explorer=${RC[explorer]}" "page=${RC[page]}" > "$OUT/summary.json"
+RC[scrub]=0
 python3 -I scripts/scrub_records.py "$OUT" --map "$SEQD/=<seq>/" --map "$REPO/=" > "$OUT/logs/scrub.log" 2>&1 \
-  || { cat "$OUT/logs/scrub.log"; log "the records still name a machine path (see logs/scrub.log)"; all=1; }
+  || { cat "$OUT/logs/scrub.log"; log "the records still name a machine path (see logs/scrub.log)"; RC[scrub]=1; all=1; }
+python3 -I -c 'import json,sys; print(json.dumps({"ok": sys.argv[1] == "0", "steps": {k: int(v) for k, v in (a.split("=") for a in sys.argv[2:])}}))' \
+  "$all" "live040=${RC[live040]}" "lezread=${RC[lezread]}" "explorer=${RC[explorer]}" "page=${RC[page]}" "scrub=${RC[scrub]}" > "$OUT/summary.json"
 log "done: $([ $all = 0 ] && echo ok || echo 'a step failed')"
 exit $all
