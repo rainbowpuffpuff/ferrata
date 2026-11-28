@@ -177,7 +177,9 @@ class ImageIdRecord(unittest.TestCase):
         self.assertStatus("FAIL", "is in no build record")
 
     def test_the_doc_table_agrees(self):
-        n = len((self.rec / "ids.tsv").read_text().splitlines()) - 1
+        # every record's guests are in the section: lez/'s (`*_040`) and checkpoint/'s (`*_lez040`)
+        n = sum(len((bj.parent / "ids.tsv").read_text().splitlines()) - 1
+                for bj in (ROOT / M.RECORDS).glob("*/build.json"))
         self.assertStatus("PASS", f"v0.4.0 section: {n} row(s)")
 
     def test_no_doc_section_passes_without_it(self):
@@ -281,6 +283,26 @@ class CheckpointRecord(unittest.TestCase):
     def test_the_copy_passes(self):
         r = self.assertStatus("PASS")
         self.assertTrue(any(M.OTHER_BUILD_CHECKPOINT in ln and "3 of 3" in ln for ln in r.lines), r.lines)
+
+    def _doc_with_checkpoint_rows(self, alter=None) -> None:
+        """docs/image-ids.md reduced to its v0.4.0 section's checkpoint/ rows (named `*_lez040`, as their record)."""
+        real = (ROOT / M.DOC).read_text()
+        rows = [ln for ln in real.split(M.DOC_SECTION, 1)[1].split("\n## ", 1)[0].splitlines()
+                if ln.startswith("|") and "_lez040`" in ln]
+        self.assertEqual(len(rows), 3, rows)
+        if alter:
+            rows = [alter(ln) for ln in rows]
+        (self.copy / M.DOC).write_text(f"{M.DOC_SECTION}\n\n| Program | Image id | sha256 of the binary | Bytes | "
+                                       "sha256 of the user ELF |\n|---|---|---|---:|---|\n" + "\n".join(rows) + "\n")
+
+    def test_the_doc_rows_of_the_checkpoint_guests_agree(self):
+        self._doc_with_checkpoint_rows()
+        r = self.assertStatus("PASS")
+        self.assertTrue(any("3 row(s)" in ln for ln in r.lines), r.lines)
+
+    def test_a_doc_row_of_a_checkpoint_guest_disagrees(self):
+        self._doc_with_checkpoint_rows(lambda ln: ln.replace("0x04a6ba29daefeb14", "0x04a6ba29daefeb15"))
+        self.assertStatus("FAIL", f"{M.DOC}: checkpoint_b_lez040: its image id is 0x04a6ba29daefeb15")
 
     def test_its_inputs_are_the_guests_and_checkpoint_core(self):
         b = json.loads((self.rec / "build.json").read_text())

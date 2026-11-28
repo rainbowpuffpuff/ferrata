@@ -187,8 +187,9 @@ TSV_HEADER = "workspace\tname\timage_id\tsha256_bin\tbytes_bin\tsha256_user_elf\
 
 def _doc_rows(text: str, problems: list) -> dict:
     """name -> (image id, binary sha256, bytes, user ELF sha256) from the v0.4.0 section of docs/image-ids.md (absent:
-    {}). The section names a guest with the suffix `_040` (`ferrata_rebate_040`): the document names each program once
-    (scripts/test_image_ids.py), and the release candidates' rows keep the plain names."""
+    {}). The section names a lez/ guest with the suffix `_040` (`ferrata_rebate_040`): the document names each program
+    once (scripts/test_image_ids.py), and the release candidates' rows keep the plain names; checkpoint/'s v0.4.0 guests
+    keep their records' names (`checkpoint_b_lez040`)."""
     if DOC_SECTION not in text:
         return {}
     sec = text.split(DOC_SECTION, 1)[1].split("\n## ", 1)[0]
@@ -196,11 +197,13 @@ def _doc_rows(text: str, problems: list) -> dict:
     for ln in sec.splitlines():
         if not ln.startswith("|"):
             continue
-        names = re.findall(r"`([a-z0-9_]+_040)`", ln)
+        names = re.findall(r"`([a-z0-9_]+_(?:lez)?040)`", ln)
         if not names:
             continue
         cells = [c.strip().strip("`") for c in ln.strip().strip("|").split("|")]
-        name = names[0].removesuffix("_040")
+        # lez/'s guests carry `_040` beside their release candidates' names; checkpoint/'s v0.4.0 guests are named
+        # `*_lez040` in their own record (checkpoint/results/lez-0-4-0/), which the table uses as it is.
+        name = names[0] if names[0].endswith("_lez040") else names[0].removesuffix("_040")
         if len(cells) != 5 or not re.fullmatch(r"0x[0-9a-f]{64}", cells[1]) or not re.fullmatch(r"[0-9a-f]{64}", cells[2]) \
                 or not re.fullmatch(r"[0-9]{1,3}(,[0-9]{3})*", cells[3]) or not re.fullmatch(r"[0-9a-f]{64}|-", cells[4]):
             problems.append(f"{DOC}: malformed v0.4.0 row for {name}: {ln[:120]}")
