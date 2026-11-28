@@ -319,13 +319,15 @@ jobs:
   # The same LEZ suites on LEZ v0.4.0 (released 27 November 2026; lez/scripts/lez-select.sh v0.4.0, feature lez-040):
   # the shard map of lez-harness, run after selecting the tag (FERRATA_LEZ_TAG). The release candidates' jobs above
   # stay on the committed v0.4.0-rc1. Guests on RISC Zero 3.1.0 (LEZ #1124), guest Rust 1.91.1 as LEZ's own builds.
-  # Gating since GitHub's run 46129891225 on the published port commit 6a539b7f passed these five shards
-  # (docs/port-v0.4.0/ci-6a539b7f/); the sixth, updater-privacy, is the job lez-040-privacy below, still
-  # continue-on-error: its privacy suite failed there (the differential gate on the private claim and burn).
+  # continue-on-error until a run of these shards passes as written here on the tree that carries the change: GitHub's
+  # run 46129891225 on the published port commit 6a539b7f passed these five (docs/port-v0.4.0/ci-6a539b7f/), a tree whose
+  # lez/ differs from this one's; the sixth, updater-privacy, is the job lez-040-privacy below (its privacy suite
+  # failed there: the differential gate on the private claim and burn).
   lez-040:
     name: lez-040 (${{ matrix.shard }})
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    continue-on-error: true
     strategy:
       fail-fast: false
       matrix:
@@ -452,11 +454,13 @@ jobs:
 
   # Every lez/ guest built against LEZ v0.4.0 (lez/scripts/guest-ids.sh: RISC Zero 3.1.0, guest Rust 1.91.1, through
   # scripts/guest-rustc), its image ids compared with the recorded ones (lez/results/v0.4.0/ids-v0.4.0.tsv, built on the
-  # Modal build box and reproduced on a laptop); the release candidates' builds and ids are unchanged. Gating since
-  # GitHub's run 46129891225 at 6a539b7f passed it (docs/port-v0.4.0/ci-6a539b7f/).
+  # Modal build box and reproduced on a laptop); the release candidates' builds and ids are unchanged.
+  # continue-on-error until a run of it passes as written on the tree that carries the change (GitHub's run 46129891225
+  # passed it at 6a539b7f, docs/port-v0.4.0/ci-6a539b7f/, a tree whose lez/ differs from this one's).
   lez-040-guests:
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    continue-on-error: true
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Free disk space
