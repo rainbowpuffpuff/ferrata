@@ -31,9 +31,10 @@ The exit status is 0 only when every gate passes; the network must not be moved 
                    attestation applied on v0.4.0)
   gas-drop         ferrata-gasdrop-setup's functions, each defined once and run on stand-in `ferrata keys` output, read
                    and check the relayer's typed initial key on v0.4.0 (§3.8)
-  web              --web TGZ: the site archive's shape (its five pages and configs regular, non-empty, the configs JSON
-                   objects); it does not tell a v0.4.0 site from an rc3 one: no v0.4.0 site build is recorded to pin
-                   (V040-REDEPLOY §6)
+  web              --web TGZ: the site archive is this tree's site (README: Artifacts): its five pages and configs regular,
+                   non-empty, the configs JSON objects; each file it holds byte for byte this tree's (build/, explorer/,
+                   wallet/, msg/ from deploy/testnet/web/, names/js/), none outside them, and none of the files
+                   install-web.sh serves from a part it carries missing (an rc3 archive differs in the port's files)
 """
 import argparse
 import hashlib
@@ -568,6 +569,53 @@ def gate_gas_drop(root, a):
 
 
 WEB_REQUIRED = ("build/index.html", "explorer/index.html", "explorer/config.json", "wallet/index.html", "wallet/config.json")
+# The site archive's parts and where this tree keeps each (deploy/testnet/README.md, Artifacts: packed from this tree),
+# with the files install-web.sh serves from it: (archive prefix, tree directory, is a file under it served?).
+SITE_PARTS = (
+    ("build/", "deploy/testnet/web/build/", lambda rel: True),
+    ("explorer/", "deploy/testnet/web/explorer/", lambda rel: not rel.startswith("test/") and rel != "package.json"),
+    ("wallet/", "deploy/testnet/web/wallet/", lambda rel: not rel.startswith("test/") and rel not in ("README.md", "build.sh", "entry.js")
+     and not (rel.startswith("package") and rel.endswith(".json"))),
+    ("msg/", "deploy/testnet/web/msg/", lambda rel: not rel.startswith("test/") and rel != "README.md"
+     and not (rel.startswith("package") and rel.endswith(".json"))),
+    ("names/js/", "names/js/", lambda rel: not rel.startswith("test/") and rel.endswith((".js", ".mjs"))),
+)
+
+
+def site_problems(root, t, by_name):
+    """The archive against this tree's site: each file it holds under a part is this tree's, byte for byte; it holds no
+    file outside the parts; and every file install-web.sh would serve from a part it carries is there (an rc3 archive,
+    packed from an rc3 tree, differs in the files the port changed)."""
+    problems, differ, absent, outside = [], [], [], []
+    present = set()
+    for name, member in sorted(by_name.items()):
+        part = next(((pre, tree) for pre, tree, _ in SITE_PARTS if name.startswith(pre)), None)
+        if part is None:
+            outside.append(name)
+            continue
+        present.add(part[0])
+        local = os.path.join(root, part[1], name[len(part[0]):])
+        if not os.path.isfile(local):
+            differ.append(f"{name} (not in this tree)")
+            continue
+        with open(local, "rb") as f:
+            if f.read() != t.extractfile(member).read():
+                differ.append(name)
+    for pre, tree, served in SITE_PARTS:
+        base = os.path.join(root, tree)
+        if pre not in present or not os.path.isdir(base):
+            continue
+        for d, dirs, files in os.walk(base):
+            dirs[:] = sorted(x for x in dirs if x != "node_modules")
+            for fn in sorted(files):
+                rel = os.path.relpath(os.path.join(d, fn), base).replace(os.sep, "/")
+                if served(rel) and pre + rel not in by_name:
+                    absent.append(pre + rel)
+    for label, items in (("files that are not this tree's", differ), ("not part of the site", outside),
+                         ("this tree's served files missing", absent)):
+        if items:
+            problems.append(f"{label}: {', '.join(items[:5])}{' ...' if len(items) > 5 else ''} ({len(items)})")
+    return problems
 
 
 def gate_web(root, a):
@@ -592,9 +640,11 @@ def gate_web(root, a):
                         cfg = None
                     if not isinstance(cfg, dict):
                         problems.append(f"{n} is not a JSON object")
+            problems += site_problems(root, t, by_name)
     except (OSError, tarfile.TarError, ValueError) as e:
         return "FAIL", f"{a.web}: {e}"
-    return ("FAIL", "; ".join(problems)) if problems else ("PASS", f"{len(names)} entries: the build page, explorer and wallet")
+    return ("FAIL", "; ".join(problems)) if problems else (
+        "PASS", f"{len(names)} files, each this tree's site file byte for byte, none of its served files missing")
 
 
 GATES = (("selector", gate_selector), ("guest-records", gate_guest_records), ("programs", gate_programs),

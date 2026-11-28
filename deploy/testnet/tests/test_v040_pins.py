@@ -309,6 +309,46 @@ class Gates(Temporary):
         for name in ("ferrata-day1", "ferrata-updater"):
             self.assertIn(f"{name} is not a regular file", g["host-binaries"][1])
 
+    def test_web_is_this_trees_site(self):
+        """Review (lead, M1): the web gate passes only this tree's site, packed as README's Artifacts say; a changed, an
+        extra or a missing served file fails it (an rc3 archive differs from the integrated tree in the port's files)."""
+        t = self.tree()
+        parts = {"build": "deploy/testnet/web/build", "explorer": "deploy/testnet/web/explorer",
+                 "wallet": "deploy/testnet/web/wallet", "msg": "deploy/testnet/web/msg", "names/js": "names/js"}
+        for rel in parts.values():
+            shutil.copytree(ROOT / rel, t / rel, ignore=shutil.ignore_patterns("node_modules"))
+
+        def pack(name, edit=None):
+            stage = self.d / ("site-" + name)
+            for arc, rel in parts.items():
+                shutil.copytree(t / rel, stage / arc, ignore=shutil.ignore_patterns("node_modules"))
+            if edit:
+                edit(stage)
+            out = self.d / (name + ".tar.gz")
+            subprocess.run(["tar", "-czf", str(out), "-C", str(stage), "build", "explorer", "wallet", "msg", "names"],
+                           check=True)
+            return out
+
+        def changed(stage):
+            f = stage / "wallet/app.js"
+            f.write_text(f.read_text() + "\n// another version\n")
+
+        def extra(stage):
+            (stage / "build/extra.html").write_text("<p>not this tree's</p>")
+
+        def missing(stage):
+            (stage / "wallet/eth.js").unlink()
+
+        _, g = self.gates(t, "--web", str(pack("good")))
+        self.assertEqual(g["web"][0], "PASS", g["web"])
+        for name, edit, said in (("changed", changed, "files that are not this tree's: wallet/app.js"),
+                                 ("extra", extra, "build/extra.html (not in this tree)"),
+                                 ("missing", missing, "this tree's served files missing: wallet/eth.js")):
+            with self.subTest(case=name):
+                _, g = self.gates(t, "--web", str(pack(name, edit)))
+                self.assertEqual(g["web"][0], "FAIL", g["web"])
+                self.assertIn(said, g["web"][1])
+
     def run_record(self, t):
         """The real v0.4.0 bridge record, copied into the tree (each case then breaks one of its files)."""
         run = t / "e2e/runs/zone-bridge-v040"
@@ -442,7 +482,8 @@ class Gates(Temporary):
         self.assertIn("ferrata_attestor is not an ELF executable", g["bridge-binaries"][1])   # a stand-in printing v0.4.0
         self.assertIn("no gasdrop.bin", g["host-binaries"][1])
         self.assertIn("no checkpoint_b_lez040.bin", g["bridge-binaries"][1])
-        self.assertEqual(g["web"][0], "PASS", g["web"])
+        self.assertEqual(g["web"][0], "FAIL", g["web"])   # a well-formed archive that is not this tree's site (lead M1)
+        self.assertIn("files that are not this tree's", g["web"][1])
         # the chain build by behaviour on the round trip's record (review, lead M3: the string alone passed before)
         self.run_record(t)
         crown = bridge / "realblocks-crown"

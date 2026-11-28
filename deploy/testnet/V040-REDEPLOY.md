@@ -70,7 +70,7 @@ git status --short                         # no uncommitted source/dependency/de
    `bridge-binaries` (the attestor and `realblocks-crown` read v0.4.0's blocks; the rule programs and `release.bin` are the
    recorded builds), `rule-b-accepted` (the v0.4.0 zone's bridge run mined `submitCandidate`, `finalizeAttested` and both
    releases), `private-attest` (the live driver's private attestation applied on v0.4.0), `gas-drop` (the setup records
-   the relayer's initial key) and `web` (the site archive reads). Tests: `deploy/testnet/tests/test_v040_pins.py`.
+   the relayer's initial key) and `web` (the site archive is this tree's site byte for byte: every file it holds is this tree's, none outside `build/`, `explorer/`, `wallet/`, `msg/`, `names/js/`, none of the files `install-web.sh` serves missing; an archive packed from an rc3 tree differs in the port's site files). Tests: `deploy/testnet/tests/test_v040_pins.py`.
    The items below say how to make each gate pass.
 
 1. **Selector/manifests/lockfiles and all program binaries.** `lez/scripts/lez-select.sh v0.4.0` must succeed. The 15 v0.4.0 guest records exist (`lez/results/v0.4.0/image-ids.md`, §1's table). Rebuild the reviewed tree with v0.4.0 selected and stage the binaries. The publisher pins take v0.4.0's builds on v0.4.0: `deploy.sh bundle` packs `ferrata_lez.bin`, `ferrata_bridge.bin` (this tree's bridge, not B1), `ferrata_holdings.bin` and `ferrata_consumer.bin` with their v0.4.0 sha256s; `deploy-programs.sh` gives the day-one kit that bridge and publishes it as `programs.json`'s `ferrata_bridge`; `lez/testnet04/day1.sh` checks v0.4.0's ids; the site reads that entry and serves `idl/ferrata_bridge.idl.json` (`deploy/testnet/tests/test_v040_pins.py`, `test_install_web.py`). No artifact is approved for deployment until these checks pass. Verify, rather than trusting filenames:
@@ -363,9 +363,6 @@ gates on staged artifacts need the owner's files, and these are still missing:
   blocks keep (`deploy/testnet/tests/test_host_blocks.py`); their live RPC behaviour is part of that rehearsal.
 - **The staged artifacts:** the four site programs, the five bridge binaries and the three rule programs, the gas-drop
   guest and the site archive (§2.0's `--programs`, `--art`, `--bridge-bin`, `--programs31`, `--web`).
-- **A recorded v0.4.0 site build.** The `web` gate checks the archive's shape only; nothing in the tree pins a v0.4.0
-  site build, so the gate does not tell it from an rc3 archive: check the archive against the clients piece's build
-  before §3.9.
 - **CI on GitHub.** Neither v0.4.0 sequencer job has run on GitHub. On the build box (above) the zone job's commands passed
   every step; the attestation job's ran every phase as designed, but its own check step stopped on a count corrected
   since (EVIDENCE 308); a run of each as written at the integrated tree decides whether it gates;
