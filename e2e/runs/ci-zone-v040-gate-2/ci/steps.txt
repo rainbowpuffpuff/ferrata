@@ -1,0 +1,6 @@
+19:56:54 risc0 exit 0 39 s
+19:56:58 fetch exit 0 4 s
+20:35:48 bundle exit 0 2330 s
+20:38:48 standalone exit 0 180 s
+20:48:57 vote exit 0 609 s
+20:48:58 check exit 0 1 s
