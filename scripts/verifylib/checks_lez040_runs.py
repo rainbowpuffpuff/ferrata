@@ -1414,7 +1414,8 @@ SEQ_JOBS = ("sequencer-zone-v040", "sequencer-attest-v040", "sequencer-roundtrip
 # fetch and toolchain scripts they call). A changed file outside them counts as read by those jobs only if a
 # non-comment line of that code, or of the job's own lines in the workflow, names it or a directory below the top
 # level holding it (a file a job's code never names, e.g. a script only the sequencer jobs run, cannot change what
-# these jobs do). The sequencer jobs keep the whole-tree rule: their scripts call into far more of the tree.
+# these jobs do). The sequencer jobs count all of scripts/ and the trees in SEQ_TREES, and outside them what their
+# code names (their scripts call into far more of the tree, the attestation job's dynamic load among them).
 CI_YML_TREES = ("lez/", "crates/", "bridge/", "checkpoint/crates/", "checkpoint/fidelity-lez-0-4-0/", "vault/",
                 "scripts/ci/", "scripts/privacy/", "scripts/guest-rustc", "bench/", ".cargo/", "Cargo.toml",
                 "Cargo.lock", "rust-toolchain.toml", "rust-toolchain", "docs/privacy/generated")

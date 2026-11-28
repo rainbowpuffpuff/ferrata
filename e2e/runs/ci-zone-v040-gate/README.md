@@ -1,4 +1,4 @@
-# ci-zone-v040-gate: sequencer.yml's job `sequencer-zone-v040` at the integrated tree, its commands run on a build box: every step passed
+# ci-zone-v040-gate: sequencer.yml's job `sequencer-zone-v040` at b343e08d, its commands run on a build box: every step passed
 
 **Run:** 28 November 2026, 17:04–18:05 UTC, on a Modal build box (the bundle's cargo ran with `ZONE_BUNDLE_JOBS=4`, as
 the job sets it), not on GitHub Actions (nothing was pushed), from a clean detached worktree of the commit the
@@ -44,4 +44,6 @@ failing (a Modal `RemoteError`, nothing returned; not a step's result); this is 
 - [`ci/`](ci/): each step's exit status and time (`steps.txt`) and output (`*.out`).
 
 **Check it:** `python3 -I checkpoint/attestor/check_zone_v040.py e2e/runs/ci-zone-v040-gate` (each `facts.json`);
-`python3 -I scripts/verify.py lez040-ci-gates` reads this record as the job's gating run.
+`python3 -I scripts/verify.py lez040-ci-gates` reads this record with the job's other runs; files the job reads
+changed after b343e08d, so this run does not let the job gate (its run at 61d40bde, `e2e/runs/ci-zone-v040-gate-2/`,
+is the one at the integrated tree's inputs).

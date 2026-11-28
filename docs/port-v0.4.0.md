@@ -40,8 +40,13 @@ RISC Zero pins at each, as GitHub listed them on 28 November 02:15Z, are in
 
 - **rc3 stays supported.** The deployed test network runs rc3 (and the B1 bridge program) until it is redeployed.
   v0.4.0 is a new selector tag, `lez-select.sh v0.4.0` (Cargo feature `lez-040`), added as rc2 and rc3 were; every
-  default, committed lockfile and CI job keeps doing what it did before the port (the committed selection stays rc1;
-  the test network's builds stay rc3), and v0.4.0 gets its own CI steps.
+  default and committed lockfile stays as it was (the committed selection stays rc1; the test network's builds stay
+  rc3), and v0.4.0 gets its own CI jobs. Several of rc3's jobs also run v0.4.0 tests, as steps that gate with them:
+  among them `roundtrip` (checkpoint-core, the attestor and the crown block tool built with `lez-0-4-0`,
+  realblocks' `zone_bridge_v040`), `msg` and `links` (the v0.4.0 clients' and scripts' tests), and `vault`
+  (`forge test` with ZoneV040.t.sol and ZoneBridgeV040.t.sol; the Sepolia deploy tool's checks with v0.4.0's
+  programs, `scripts/test_deploy_sepolia.py`, whose last change, 457d0000, came after the vault job's recorded run
+  at f908c0e9, vault/results/lez-0-4-0/ci-vault/).
 - **Behaviour that changes on the release candidates' paths**, on purpose: `ferrata deposit` with `--sequencer` or
   `FERRATA_SEQUENCER` set reads the network's LEZ version first, also on a dry run, so an unreachable sequencer stops
   it; the web wallet reads the version again before every LEZ-dependent signature (one more request each); CI's

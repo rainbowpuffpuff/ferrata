@@ -1,4 +1,4 @@
-# The v0.4.0 CI jobs on the build box at the integrated tree (the core piece, 28 November 2026)
+# The v0.4.0 CI jobs on the build box at dcb3c9d1 (the core piece, 28 November 2026)
 
 The tree was `lez-040r-core` at `dcb3c9d15458031a9ea6ba2d76e58ba78e2ef8b2`.
 
@@ -15,5 +15,5 @@ toolchain install 1.98.1`) is the boxes' own; box 4 had built the branch before 
 
 Boxes 1 to 3 of the same run are not in this record: their first runs were stopped (started from worktrees that still
 held an earlier run's files) and restarted on the same boxes, where the stopped runs may have gone on beside them. Their
-restarted runs also passed every job (kept on the build box's scratch, not in the repository), and the
-pre-run at lez-040r-verify 9db4a580 passed all seven jobs (`ci-9db4a580/`).
+restarted runs and a pre-run at lez-040r-verify 9db4a580 are not recorded in the repository; nothing here rests on
+them.

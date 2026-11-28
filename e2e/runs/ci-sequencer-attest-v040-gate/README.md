@@ -1,8 +1,8 @@
-# ci-sequencer-attest-v040-gate: sequencer.yml's job `sequencer-attest-v040` at the integrated tree, its commands run on a build box: every step passed
+# ci-sequencer-attest-v040-gate: sequencer.yml's job `sequencer-attest-v040` at dcb3c9d1, its commands run on a build box: every step passed
 
 **Run:** 28 November 2026, 15:40–16:56 UTC, on a Modal build box (its processes saw 2 CPUs: `records/environment.md`,
 gVisor; the script took its floor of 4 build jobs and 4 prover threads, as on GitHub's 4-core runner), not on GitHub
-Actions (nothing was pushed), from a clean detached worktree of the commit the integration takes for the v0.4.0 CI jobs.
+Actions (nothing was pushed), from a clean detached worktree of the commit the integration then meant to take for the v0.4.0 CI jobs.
 The tree was `lez-040r-core` at `dcb3c9d15458031a9ea6ba2d76e58ba78e2ef8b2` (`lez-040r-verify` dcb3c9d1 with every
 piece's final tip; ci.yml's v0.4.0 jobs ran at the same commit, `docs/port-v0.4.0/ci-box-dcb3c9d1/` on lez-040r-core
 and lez-040r-verify). Nothing was sent
@@ -48,7 +48,9 @@ transaction with a 223,047-byte receipt). The check step counted v0.4.0's two `f
 **Check it:** on a copy (the stage appends to the log of the directory it checks): `cp -r
 e2e/runs/ci-sequencer-attest-v040-gate .scratch/g && FERRATA_CI_NOW=$(date -d 2026-11-28T16:56:05Z +%s)
 FERRATA_CI_LEZ_TAG=v0.4.0 bash scripts/ci/sequencer-attest.sh .scratch/g check` (the clock at the run step's end,
-`ci/steps.txt`); verify.py's `lez040-ci-gates` (lez-040r-verify) reads this record as the job's gating run.
+`ci/steps.txt`); verify.py's `lez040-ci-gates` reads this record with the job's other runs; files the job reads changed after
+dcb3c9d1, so this run does not let the job gate (its run at 61d40bde, `e2e/runs/ci-sequencer-attest-v040-gate-2/`, is
+the one at the integrated tree's inputs).
 
 ## The script's summary
 
