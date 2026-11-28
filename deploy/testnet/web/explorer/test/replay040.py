@@ -32,7 +32,8 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         raise urllib.error.HTTPError(req.full_url, code, f"redirect to {newurl} not followed", headers, fp)
 
 
-LOOPBACK_ONLY = urllib.request.build_opener(NoRedirect)
+# No proxy: build_opener's default ProxyHandler would pass these loopback requests to http_proxy's host (review M1).
+LOOPBACK_ONLY = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect)
 
 HERE = Path(__file__).resolve().parent
 BUNDLE = HERE.parent

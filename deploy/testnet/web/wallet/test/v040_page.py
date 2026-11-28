@@ -42,7 +42,12 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         raise urllib.error.HTTPError(req.full_url, code, f"redirect to {newurl} not followed", headers, fp)
 
 
-LOOPBACK_ONLY = urllib.request.build_opener(NoRedirect)
+# No proxy: build_opener's default ProxyHandler would pass these loopback requests to http_proxy's host (review M1).
+LOOPBACK_ONLY = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect)
+# The local servers this script starts (pwa_serve.py forwards /rpc to the loopback recorder or stub) without proxy
+# variables, for the same reason.
+NO_PROXY_ENV = {k: v for k, v in os.environ.items() if k.lower() not in ("http_proxy", "https_proxy", "all_proxy")}
+NO_PROXY_ENV["NO_PROXY"] = NO_PROXY_ENV["no_proxy"] = "127.0.0.1,localhost"
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -110,6 +115,11 @@ def browser_tempdir(out):
     return f"/proc/{os.getpid()}/fd/{fd}", out
 
 
+def launch(command, stream):
+    """A local server of this run (pwa_serve.py, the stub), without the environment's proxy variables."""
+    return subprocess.Popen(command, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT, env=NO_PROXY_ENV)
+
+
 def free_port():
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
         sock.bind(("127.0.0.1", 0))
@@ -120,7 +130,7 @@ def rpc(port, method, params=None):
     body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params or []}).encode()
     request = urllib.request.Request(f"http://127.0.0.1:{port}/rpc", data=body,
                                      headers={"Content-Type": "application/json"}, method="POST")
-    with urllib.request.urlopen(request, timeout=2) as response:
+    with LOOPBACK_ONLY.open(request, timeout=2) as response:
         return json.load(response)
 
 
@@ -133,7 +143,7 @@ def await_servers(rpc_port, web_port, processes):
         try:
             if rpc(rpc_port, "getSequencerStatus").get("result", {}).get("state") != "online":
                 continue
-            with urllib.request.urlopen(f"http://127.0.0.1:{web_port}/wallet/config.json", timeout=2) as response:
+            with LOOPBACK_ONLY.open(f"http://127.0.0.1:{web_port}/wallet/config.json", timeout=2) as response:
                 if json.load(response).get("token", {}).get("decimals") is not None:
                     return
         except (OSError, ValueError, urllib.error.URLError):
@@ -334,7 +344,7 @@ def main():
         for name, command in servers:
             stream = open(os.path.join(out, name + ".log"), "w", encoding="utf-8")
             streams.append(stream)
-            processes.append(subprocess.Popen(command, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT))
+            processes.append(launch(command, stream))
         await_servers(rpc_port, web_port, processes)
         base = f"http://127.0.0.1:{web_port}"
         extra.update({"base": base, "rpc": f"http://127.0.0.1:{rpc_port}/rpc", "wire_log": wire_log})
@@ -352,7 +362,9 @@ def main():
         browser_tmp, physical_tmp = browser_tempdir(out)
         os.environ["TMPDIR"] = browser_tmp  # inherited by Playwright's driver and all Chromium processes
         tempfile.tempdir = None
-        extra["browser_tmp"] = {"path": browser_tmp, "physical": physical_tmp}
+        # Not the /proc/PID/fd path itself: a process id of the machine that ran it (review, round 1).
+        extra["browser_tmp"] = {"path": "TMPDIR" if browser_tmp == physical_tmp else "/proc/<pid>/fd/<n>",
+                                "physical": physical_tmp}
         profile = tempfile.mkdtemp(prefix="v040-", dir=browser_tmp)
         with sync_playwright() as playwright:
             context = playwright.chromium.launch_persistent_context(

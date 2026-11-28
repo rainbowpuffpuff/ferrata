@@ -139,6 +139,7 @@ links:
     python3 -I deploy/testnet/tests/test_gateway_gasdrop.py
     python3 -I deploy/testnet/tests/test_site_delta.py
     python3 -I deploy/testnet/web/wallet/test/test_serve_site.py
+    python3 -I deploy/testnet/web/explorer/test/test_loopback_only.py
     python3 -I scripts/test_lez040_decode.py
     python3 -I modules/scripts/test_stage_tag.py
     python3 -I deploy/testnet/tests/test_zone_keys.py && python3 -I deploy/testnet/tests/test_checkpoint_attestors.py
