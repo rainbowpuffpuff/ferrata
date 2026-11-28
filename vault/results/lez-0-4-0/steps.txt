@@ -1,0 +1,11 @@
+libs exit 0 16 s 10:38:14
+sizes exit 1 72 s 10:39:26
+zone040 exit 1 1 s 10:39:27
+real exit 1 0 s 10:39:27
+deploytool exit 0 121 s 10:41:28
+ALL DONE 10:41:28
+libs exit 0 2 s 10:46:02
+sizes exit 1 1 s 10:46:03
+zone040 exit 0 11 s 10:46:14
+real exit 0 1 s 10:46:15
+ALL DONE 10:46:15

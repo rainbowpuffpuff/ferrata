@@ -1,0 +1,259 @@
+No files changed, compilation skipped
+
+Ran 1 test for test/real/RealBlocks.t.sol:RealBlocksTest
+[SKIP: skipped: real-blocks.json is a record of an earlier checkpoint_b under RISC Zero 3.0.5; this tree's guest refuses its recorded input's layout, so it was not proven again under 3.1 (test/real/README.md)] setUp() (gas: 0)
+Suite result: ok. 0 passed; 0 failed; 1 skipped; finished in 1.26ms (0.00ns CPU time)
+
+Ran 1 test for test/real/CrownR1.t.sol:CrownR1Test
+[SKIP: skipped: crown-r1/crown-r4 are records of the crown programs of 10-11 Nov 2026 under RISC Zero 3.0.5; their inputs are not recorded, so they were not proven again under 3.1 (test/real/README.md)] setUp() (gas: 0)
+Suite result: ok. 0 passed; 0 failed; 1 skipped; finished in 960.06µs (0.00ns CPU time)
+
+Ran 1 test for test/real/RuleBReal.t.sol:RuleBRealOnRuleAVaultTest
+[SKIP: skipped: rule-b.json is a record of an earlier checkpoint_b under RISC Zero 3.0.5; its input is not recorded, so it was not proven again under 3.1 (test/real/README.md)] setUp() (gas: 0)
+Suite result: ok. 0 passed; 0 failed; 1 skipped; finished in 1.64ms (0.00ns CPU time)
+
+Ran 1 test for test/real/RuleBReal.t.sol:RuleBRealGas
+[SKIP: skipped: rule-b.json is a record of an earlier checkpoint_b under RISC Zero 3.0.5; its input is not recorded, so it was not proven again under 3.1 (test/real/README.md)] setUp() (gas: 0)
+Suite result: ok. 0 passed; 0 failed; 1 skipped; finished in 954.31µs (0.00ns CPU time)
+
+Ran 1 test for test/real/RuleBMulti.t.sol:RuleBRotationTest
+[SKIP: skipped: rule-b-rotation.json is a record of an earlier checkpoint_b under RISC Zero 3.0.5; its input is not recorded, so it was not proven again under 3.1 (test/real/README.md); ZoneBridgeRotationTest proves a rotation under 3.1] setUp() (gas: 0)
+Suite result: ok. 0 passed; 0 failed; 1 skipped; finished in 941.13µs (0.00ns CPU time)
+
+Ran 1 test for test/real/ReturnLeg.t.sol:ReturnLegGas
+[SKIP: skipped: return-leg.json is a record of earlier rule (A) and release programs under RISC Zero 3.0.5; this tree's guests give other journals for its inputs, so it was not proven again under 3.1 (test/real/README.md)] setUp() (gas: 0)
+Suite result: ok. 0 passed; 0 failed; 1 skipped; finished in 1.17ms (0.00ns CPU time)
+
+Ran 1 test for test/real/RealBlocks.t.sol:RealBlocksWrongVaultTest
+[SKIP: skipped: real-blocks.json is a record of an earlier checkpoint_b under RISC Zero 3.0.5; this tree's guest refuses its recorded input's layout, so it was not proven again under 3.1 (test/real/README.md)] setUp() (gas: 0)
+Suite result: ok. 0 passed; 0 failed; 1 skipped; finished in 893.47µs (0.00ns CPU time)
+
+Ran 1 test for test/real/RealBlocks.t.sol:RealBlocksGas
+[SKIP: skipped: real-blocks.json is a record of an earlier checkpoint_b under RISC Zero 3.0.5; this tree's guest refuses its recorded input's layout, so it was not proven again under 3.1 (test/real/README.md)] setUp() (gas: 0)
+Suite result: ok. 0 passed; 0 failed; 1 skipped; finished in 2.06ms (0.00ns CPU time)
+
+Ran 1 test for test/real/CrownR1.t.sol:CrownR4Test
+[SKIP: skipped: crown-r1/crown-r4 are records of the crown programs of 10-11 Nov 2026 under RISC Zero 3.0.5; their inputs are not recorded, so they were not proven again under 3.1 (test/real/README.md)] setUp() (gas: 0)
+Suite result: ok. 0 passed; 0 failed; 1 skipped; finished in 3.34ms (0.00ns CPU time)
+
+Ran 1 test for test/real/RuleBReal.t.sol:RuleBRealTest
+[SKIP: skipped: rule-b.json is a record of an earlier checkpoint_b under RISC Zero 3.0.5; its input is not recorded, so it was not proven again under 3.1 (test/real/README.md)] setUp() (gas: 0)
+Suite result: ok. 0 passed; 0 failed; 1 skipped; finished in 1.85ms (0.00ns CPU time)
+
+Ran 1 test for test/real/ZoneV040.t.sol:ZoneV040Gas
+[PASS] test_gas_v040() (gas: 503795)
+Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 14.81ms (3.64ms CPU time)
+
+Ran 1 test for test/real/ReturnLeg.t.sol:ReturnLegTest
+[SKIP: skipped: return-leg.json is a record of earlier rule (A) and release programs under RISC Zero 3.0.5; this tree's guests give other journals for its inputs, so it was not proven again under 3.1 (test/real/README.md)] setUp() (gas: 0)
+Suite result: ok. 0 passed; 0 failed; 1 skipped; finished in 1.31ms (0.00ns CPU time)
+
+Ran 1 test for test/real/RuleBMulti.t.sol:RuleBMultiOnRuleAVaultTest
+[PASS] test_ruleB_realProof_refusedByARuleAVault() (gas: 322377)
+Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 30.39ms (7.05ms CPU time)
+
+Ran 1 test for test/real/RuleBMulti.t.sol:RuleBMultiGas
+[PASS] test_gas_ruleBMulti() (gas: 503733)
+Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 43.02ms (17.16ms CPU time)
+
+Ran 1 test for test/real/ZoneV040.t.sol:ZoneV040RefusesRc3Test
+[PASS] test_v040_aVaultPinningV040RefusesTheRc3Proof() (gas: 320159)
+Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 43.99ms (21.60ms CPU time)
+
+Ran 4 tests for test/real/RuleBMulti.t.sol:RuleBMultiWrongVaultTest
+[PASS] test_ruleBMulti_aOneKeyVaultRefusesIt() (gas: 1953046)
+[PASS] test_ruleBMulti_aVaultOfTwoKeysRefusesIt() (gas: 1955850)
+[PASS] test_ruleBMulti_aVaultPinningAnotherImageRefusesIt() (gas: 2190559)
+[PASS] test_ruleBMulti_aVaultWithOtherFloorsRefusesIt() (gas: 3523083)
+Suite result: ok. 4 passed; 0 failed; 0 skipped; finished in 44.47ms (31.29ms CPU time)
+
+Ran 4 tests for test/real/RuleBMulti.t.sol:RuleBZoneTest
+[PASS] test_gas_ruleBZone() (gas: 503757)
+[PASS] test_ruleBZone_candidateThenFinalAfterTheWait() (gas: 506592)
+[PASS] test_ruleBZone_fewerSignaturesOrOtherFloorsAreRefused() (gas: 1679358)
+[PASS] test_ruleBZone_theJournalIsThreeOfFour() (gas: 53204)
+Suite result: ok. 4 passed; 0 failed; 0 skipped; finished in 49.68ms (49.27ms CPU time)
+
+Ran 5 tests for test/real/RuleBMulti.t.sol:RuleBMultiTest
+[PASS] test_ruleBMulti_aFlippedByteInTheSealIsRefused() (gas: 15493862)
+[PASS] test_ruleBMulti_aJournalBelowTheFloorIsRefused() (gas: 86262)
+[PASS] test_ruleBMulti_anotherCommitteeUnderTheRealSealIsRefused() (gas: 1431031)
+[PASS] test_ruleBMulti_candidateThenFinalAfterTheWait() (gas: 520082)
+[PASS] test_ruleBMulti_theJournalIsTwoOfThree() (gas: 53613)
+Suite result: ok. 5 passed; 0 failed; 0 skipped; finished in 69.90ms (80.09ms CPU time)
+
+Ran 6 tests for test/real/ZoneBridgeRotation.t.sol:ZoneBridgeRotationLezCheckedTest
+[PASS] test_gas_zoneBridge() (gas: 523666)
+[PASS] test_zoneBridgeRotation_aVaultWhoseGenesisIsTheNewSetRefusesIt() (gas: 1672130)
+[PASS] test_zoneBridgeRotation_theProofAppliedTheCommitteesFiveKeySet() (gas: 81815)
+[PASS] test_zoneBridge_aFlippedSealByteOrFewerSignaturesAreRefused() (gas: 1966641)
+[PASS] test_zoneBridge_checkpointThenBothReleases() (gas: 1248471)
+[PASS] test_zoneBridge_theJournalIsTOfNOverTheZonesKeys() (gas: 53829)
+Suite result: ok. 6 passed; 0 failed; 0 skipped; finished in 72.17ms (47.91ms CPU time)
+
+Ran 4 tests for test/real/ZoneBridge.t.sol:ZoneBridgeLezCheckedTest
+[PASS] test_gas_zoneBridge() (gas: 523666)
+[PASS] test_zoneBridge_aFlippedSealByteOrFewerSignaturesAreRefused() (gas: 1966641)
+[PASS] test_zoneBridge_checkpointThenBothReleases() (gas: 1247488)
+[PASS] test_zoneBridge_theJournalIsTOfNOverTheZonesKeys() (gas: 53829)
+Suite result: ok. 4 passed; 0 failed; 0 skipped; finished in 85.16ms (44.59ms CPU time)
+
+Ran 9 tests for test/real/ZoneBridgeRc3Rotation.t.sol:ZoneBridgeRc3RotationTest
+[PASS] test_gas_rc3Multi() (gas: 1228112)
+[PASS] test_rc3Multi_aFlippedSealByteOrAnotherImageIsRefused() (gas: 3785458)
+[PASS] test_rc3Multi_aRedirectedRepricedOrReplayedReleaseIsRefused() (gas: 2037230)
+[PASS] test_rc3Multi_belowTheFloorOtherFloorsOrAnotherKeySetAreRefused() (gas: 3251125)
+[PASS] test_rc3Multi_checkpointThenBothReleasesEachOnce() (gas: 1260010)
+[PASS] test_rc3Multi_theFinalisedCheckpointIsNotTakenAgain() (gas: 525709)
+[PASS] test_rc3Multi_theJournalIsTOfNOverTheZonesKeys() (gas: 98613)
+[PASS] test_rc3Rotation_aVaultWhoseGenesisIsTheNewSetRefusesIt() (gas: 1672308)
+[PASS] test_rc3Rotation_theProofAppliedTheCommitteesFiveKeySet() (gas: 81979)
+Suite result: ok. 9 passed; 0 failed; 0 skipped; finished in 101.19ms (187.34ms CPU time)
+
+Ran 4 tests for test/real/ZoneV040.t.sol:ZoneV040WrongProgramTest
+[PASS] test_v040_aVaultOfThreeKeysRefusesIt() (gas: 1958628)
+[PASS] test_v040_aVaultPinningRc1sProgramRefusesIt() (gas: 2193218)
+[PASS] test_v040_aVaultPinningRc3sProgramRefusesIt() (gas: 2193240)
+[PASS] test_v040_aVaultWithOtherFloorsRefusesIt() (gas: 1960935)
+Suite result: ok. 4 passed; 0 failed; 0 skipped; finished in 97.72ms (25.76ms CPU time)
+
+Ran 7 tests for test/real/ZoneBridgeRc3Multi.t.sol:ZoneBridgeRc3MultiTest
+[PASS] test_gas_rc3Multi() (gas: 1226961)
+[PASS] test_rc3Multi_aFlippedSealByteOrAnotherImageIsRefused() (gas: 3785458)
+[PASS] test_rc3Multi_aRedirectedRepricedOrReplayedReleaseIsRefused() (gas: 2033892)
+[PASS] test_rc3Multi_belowTheFloorOtherFloorsOrAnotherKeySetAreRefused() (gas: 3251125)
+[PASS] test_rc3Multi_checkpointThenBothReleasesEachOnce() (gas: 1258403)
+[PASS] test_rc3Multi_theFinalisedCheckpointIsNotTakenAgain() (gas: 525709)
+[PASS] test_rc3Multi_theJournalIsTOfNOverTheZonesKeys() (gas: 97475)
+Suite result: ok. 7 passed; 0 failed; 0 skipped; finished in 100.24ms (156.94ms CPU time)
+
+Ran 4 tests for test/real/ZoneV040.t.sol:ZoneV040Test
+[PASS] test_v040_aFlippedByteInTheSealIsRefused() (gas: 15493819)
+[PASS] test_v040_anotherJournalUnderTheRealSealIsRefused() (gas: 1685344)
+[PASS] test_v040_candidateThenFinalAfterTheWait() (gas: 520037)
+[PASS] test_v040_theJournalIsThreeOfFourOverTheZone() (gas: 53909)
+Suite result: ok. 4 passed; 0 failed; 0 skipped; finished in 110.68ms (151.26ms CPU time)
+
+Ran 2 tests for test/real/ZoneBridgeRc3Erc20.t.sol:ZoneBridgeRc3Erc20Test
+[PASS] test_rc3Erc20_anotherRegisteredTokenOrAmountIsRefusedByTheRealVerifier() (gas: 2504242)
+[PASS] test_rc3Erc20_checkpointThenBothRealReleasesPayExactAmounts() (gas: 1295670)
+Suite result: ok. 2 passed; 0 failed; 0 skipped; finished in 108.47ms (53.31ms CPU time)
+
+Ran 4 tests for test/real/ZoneBridge.t.sol:ZoneBridgeTest
+[PASS] test_gas_zoneBridge() (gas: 523666)
+[PASS] test_zoneBridge_aFlippedSealByteOrFewerSignaturesAreRefused() (gas: 1966641)
+[PASS] test_zoneBridge_checkpointThenBothReleases() (gas: 1247488)
+[PASS] test_zoneBridge_theJournalIsTOfNOverTheZonesKeys() (gas: 53829)
+Suite result: ok. 4 passed; 0 failed; 0 skipped; finished in 116.48ms (42.71ms CPU time)
+
+Ran 8 tests for test/real/ZoneBridgeRc3.t.sol:ZoneBridgeRc3LezCheckedTest
+[PASS] test_gas_rc3() (gas: 523729)
+[PASS] test_rc3_aFlippedSealByteIsRefused() (gas: 1952735)
+[PASS] test_rc3_aRedirectedRepricedOrReplayedReleaseIsRefused() (gas: 2031538)
+[PASS] test_rc3_aVaultPinningTheDeployedCheckpointBRefusesThisCheckpoint() (gas: 3776340)
+[PASS] test_rc3_aWatcherCancelsTheRealCandidate() (gas: 353039)
+[PASS] test_rc3_afterTheStop_aRealProofIsRefused() (gas: 594355)
+[PASS] test_rc3_checkpointThenBothReleases() (gas: 1246876)
+[PASS] test_rc3_theJournalIsOneOfOneOverTheZonesKey() (gas: 53767)
+Suite result: ok. 8 passed; 0 failed; 0 skipped; finished in 115.37ms (180.85ms CPU time)
+
+Ran 8 tests for test/real/ZoneBridgeRc3.t.sol:ZoneBridgeRc3Test
+[PASS] test_gas_rc3() (gas: 523729)
+[PASS] test_rc3_aFlippedSealByteIsRefused() (gas: 1952735)
+[PASS] test_rc3_aRedirectedRepricedOrReplayedReleaseIsRefused() (gas: 2031538)
+[PASS] test_rc3_aVaultPinningTheDeployedCheckpointBRefusesThisCheckpoint() (gas: 3776340)
+[PASS] test_rc3_aWatcherCancelsTheRealCandidate() (gas: 353039)
+[PASS] test_rc3_afterTheStop_aRealProofIsRefused() (gas: 594355)
+[PASS] test_rc3_checkpointThenBothReleases() (gas: 1246876)
+[PASS] test_rc3_theJournalIsOneOfOneOverTheZonesKey() (gas: 53767)
+Suite result: ok. 8 passed; 0 failed; 0 skipped; finished in 129.69ms (155.75ms CPU time)
+
+Ran 4 tests for test/real/Rc3JournalWords.t.sol:Rc3JournalWordsMultiTest
+[PASS] test_rc3Words_everyCheckpointFieldChangedAloneIsRefused() (gas: 2823073)
+[PASS] test_rc3Words_everyCheckpointJournalWordIsBoundByTheRealSeal() (gas: 4289515)
+[PASS] test_rc3Words_everyReleaseJournalWordIsBoundByTheRealSeal() (gas: 5548593)
+[PASS] test_rc3Words_onAnotherChainTheRealCheckpointAndReleaseAreRefused() (gas: 1437030)
+Suite result: ok. 4 passed; 0 failed; 0 skipped; finished in 159.67ms (286.76ms CPU time)
+
+Ran 4 tests for test/real/Rc3JournalWords.t.sol:Rc3JournalWordsRotationTest
+[PASS] test_rc3Words_everyCheckpointFieldChangedAloneIsRefused() (gas: 2823073)
+[PASS] test_rc3Words_everyCheckpointJournalWordIsBoundByTheRealSeal() (gas: 4289515)
+[PASS] test_rc3Words_everyReleaseJournalWordIsBoundByTheRealSeal() (gas: 5549694)
+[PASS] test_rc3Words_onAnotherChainTheRealCheckpointAndReleaseAreRefused() (gas: 1437590)
+Suite result: ok. 4 passed; 0 failed; 0 skipped; finished in 216.64ms (382.08ms CPU time)
+
+Ran 6 tests for test/real/ZoneBridgeRotation.t.sol:ZoneBridgeRotationTest
+[PASS] test_gas_zoneBridge() (gas: 523666)
+[PASS] test_zoneBridgeRotation_aVaultWhoseGenesisIsTheNewSetRefusesIt() (gas: 1672130)
+[PASS] test_zoneBridgeRotation_theProofAppliedTheCommitteesFiveKeySet() (gas: 80681)
+[PASS] test_zoneBridge_aFlippedSealByteOrFewerSignaturesAreRefused() (gas: 1966641)
+[PASS] test_zoneBridge_checkpointThenBothReleases() (gas: 1248471)
+[PASS] test_zoneBridge_theJournalIsTOfNOverTheZonesKeys() (gas: 53829)
+Suite result: ok. 6 passed; 0 failed; 0 skipped; finished in 223.67ms (65.36ms CPU time)
+
+╭----------------------------------+--------+--------+---------╮
+| Test Suite                       | Passed | Failed | Skipped |
++==============================================================+
+| CrownR1Test                      | 0      | 0      | 1       |
+|----------------------------------+--------+--------+---------|
+| CrownR4Test                      | 0      | 0      | 1       |
+|----------------------------------+--------+--------+---------|
+| Rc3JournalWordsMultiTest         | 4      | 0      | 0       |
+|----------------------------------+--------+--------+---------|
+| Rc3JournalWordsRotationTest      | 4      | 0      | 0       |
+|----------------------------------+--------+--------+---------|
+| RealBlocksGas                    | 0      | 0      | 1       |
+|----------------------------------+--------+--------+---------|
+| RealBlocksTest                   | 0      | 0      | 1       |
+|----------------------------------+--------+--------+---------|
+| RealBlocksWrongVaultTest         | 0      | 0      | 1       |
+|----------------------------------+--------+--------+---------|
+| ReturnLegGas                     | 0      | 0      | 1       |
+|----------------------------------+--------+--------+---------|
+| ReturnLegTest                    | 0      | 0      | 1       |
+|----------------------------------+--------+--------+---------|
+| RuleBMultiGas                    | 1      | 0      | 0       |
+|----------------------------------+--------+--------+---------|
+| RuleBMultiOnRuleAVaultTest       | 1      | 0      | 0       |
+|----------------------------------+--------+--------+---------|
+| RuleBMultiTest                   | 5      | 0      | 0       |
+|----------------------------------+--------+--------+---------|
+| RuleBMultiWrongVaultTest         | 4      | 0      | 0       |
+|----------------------------------+--------+--------+---------|
+| RuleBRotationTest                | 0      | 0      | 1       |
+|----------------------------------+--------+--------+---------|
+| RuleBZoneTest                    | 4      | 0      | 0       |
+|----------------------------------+--------+--------+---------|
+| RuleBRealGas                     | 0      | 0      | 1       |
+|----------------------------------+--------+--------+---------|
+| RuleBRealOnRuleAVaultTest        | 0      | 0      | 1       |
+|----------------------------------+--------+--------+---------|
+| RuleBRealTest                    | 0      | 0      | 1       |
+|----------------------------------+--------+--------+---------|
+| ZoneBridgeLezCheckedTest         | 4      | 0      | 0       |
+|----------------------------------+--------+--------+---------|
+| ZoneBridgeTest                   | 4      | 0      | 0       |
+|----------------------------------+--------+--------+---------|
+| ZoneBridgeRc3LezCheckedTest      | 8      | 0      | 0       |
+|----------------------------------+--------+--------+---------|
+| ZoneBridgeRc3Test                | 8      | 0      | 0       |
+|----------------------------------+--------+--------+---------|
+| ZoneBridgeRc3Erc20Test           | 2      | 0      | 0       |
+|----------------------------------+--------+--------+---------|
+| ZoneBridgeRc3MultiTest           | 7      | 0      | 0       |
+|----------------------------------+--------+--------+---------|
+| ZoneBridgeRc3RotationTest        | 9      | 0      | 0       |
+|----------------------------------+--------+--------+---------|
+| ZoneBridgeRotationLezCheckedTest | 6      | 0      | 0       |
+|----------------------------------+--------+--------+---------|
+| ZoneBridgeRotationTest           | 6      | 0      | 0       |
+|----------------------------------+--------+--------+---------|
+| ZoneV040Gas                      | 1      | 0      | 0       |
+|----------------------------------+--------+--------+---------|
+| ZoneV040RefusesRc3Test           | 1      | 0      | 0       |
+|----------------------------------+--------+--------+---------|
+| ZoneV040Test                     | 4      | 0      | 0       |
+|----------------------------------+--------+--------+---------|
+| ZoneV040WrongProgramTest         | 4      | 0      | 0       |
+╰----------------------------------+--------+--------+---------╯
+

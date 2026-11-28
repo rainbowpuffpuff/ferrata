@@ -1,0 +1,31 @@
+Compiling 1 files with Solc 0.8.26
+Solc 0.8.26 finished in 7.98s
+Compiler run successful!
+
+Ran 4 tests for test/real/ZoneV040.t.sol:ZoneV040WrongProgramTest
+[PASS] test_v040_aVaultOfThreeKeysRefusesIt() (gas: 1958628)
+[PASS] test_v040_aVaultPinningRc1sProgramRefusesIt() (gas: 2193218)
+[PASS] test_v040_aVaultPinningRc3sProgramRefusesIt() (gas: 2193240)
+[PASS] test_v040_aVaultWithOtherFloorsRefusesIt() (gas: 1960935)
+Suite result: ok. 4 passed; 0 failed; 0 skipped; finished in 13.73ms (12.92ms CPU time)
+
+Ran 1 test for test/real/ZoneV040.t.sol:ZoneV040RefusesRc3Test
+[PASS] test_v040_aVaultPinningV040RefusesTheRc3Proof() (gas: 320159)
+Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 19.29ms (5.51ms CPU time)
+
+Ran 1 test for test/real/ZoneV040.t.sol:ZoneV040Gas
+[PASS] test_gas_v040() (gas: 503795)
+Logs:
+  LEZ v0.4.0 rule (B) n=4 t=3: submitCandidate, real checkpoint_b_lez040 seal 343581
+  LEZ v0.4.0 rule (B) n=4 t=3: finalizeAttested after the wait 161437
+
+Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 20.57ms (12.51ms CPU time)
+
+Ran 4 tests for test/real/ZoneV040.t.sol:ZoneV040Test
+[PASS] test_v040_aFlippedByteInTheSealIsRefused() (gas: 15493819)
+[PASS] test_v040_anotherJournalUnderTheRealSealIsRefused() (gas: 1685344)
+[PASS] test_v040_candidateThenFinalAfterTheWait() (gas: 520037)
+[PASS] test_v040_theJournalIsThreeOfFourOverTheZone() (gas: 53909)
+Suite result: ok. 4 passed; 0 failed; 0 skipped; finished in 75.94ms (86.45ms CPU time)
+
+Ran 4 test suites in 82.35ms (129.53ms CPU time): 10 tests passed, 0 failed, 0 skipped (10 total tests)
