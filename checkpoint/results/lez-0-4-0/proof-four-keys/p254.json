@@ -1,0 +1,9 @@
+{
+  "image_id": "0x04a6ba29daefeb1472969677699cbfa6fb8cf937ea34e4632bdd293e75b36e7f",
+  "loadavg_after": "0.00 0.00 0.00 34/117 20354",
+  "loadavg_before": "0.00 0.00 0.00 16/107 17088",
+  "p254_seal_bytes": 222668,
+  "step": "identity_p254",
+  "threads": 32,
+  "wall_s": 28.968785312
+}

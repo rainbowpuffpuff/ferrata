@@ -1,0 +1,175 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+pragma solidity ^0.8.26;
+
+// A checkpoint over a LEZ v0.4.0 zone, proven for real: the rule (B) program for v0.4.0's block layout
+// (checkpoint_b_lez040, checkpoint/results/lez-0-4-0/README.md) over the real blocks 1..=26 of the four-key v0.4.0 zone
+// e2e/runs/zone-v040-four-keys-1 (four LEZ v0.4.0 sequencers on a Logos Blockchain 0.4.0-rc.2 node), T = block 24 with
+// its producer's real inscription; three stand-in attestors certified by stand-in channel keys (the zone's own keys could
+// not certify attestation keys after the run), so n = 4, t = 3; the deployment's floors nMin 3, tMin 2. The input is written and held by checkpoint-core's test
+// `the_v040_vault_fixture_is_this_rule_b_checkpoint` (vault/test/real/inputs/zone-v040-four-keys-1/); the proof, the
+// identity_p254 step and the Groth16 step are recorded in checkpoint/results/lez-0-4-0/proof-four-keys/. The vault is v5
+// in mode (B), nMin 3, tMin 2 (the floors the input's configuration names), genesis = the zone's state before block 1 over the four keys, behind RISC Zero's real
+// Groth16 verifier 3.1.0 and its emergency stop, at the address and chain id the journal names. The zone ran no bridge
+// program: no burn, no release here (the round trip on a v0.4.0 zone is e2e/runs/zone-bridge-v040/).
+
+import {console2} from "forge-std/Test.sol";
+import {VerificationFailed} from "risc0/IRiscZeroVerifier.sol";
+
+import {FerrataVault} from "../../src/FerrataVault.sol";
+import {RuleBMultiFixture} from "./RuleBMulti.t.sol";
+
+abstract contract ZoneV040Fixture is RuleBMultiFixture {
+    /// @dev checkpoint/results/lez-0-4-0/README.md: rule (B) for LEZ v0.4.0 zones (RISC Zero 3.1).
+    bytes32 internal constant CHECKPOINT_B_LEZ040_IMAGE_ID =
+        0x04a6ba29daefeb1472969677699cbfa6fb8cf937ea34e4632bdd293e75b36e7f;
+    /// @dev The release candidates' rule (B) programs (docs/image-ids.md, RISC Zero 3.1): the 0.3.5-rc.1 layout (LEZ
+    ///      v0.4.0-rc3) and the d480efc6 one (LEZ v0.4.0-rc1).
+    bytes32 internal constant CHECKPOINT_B_0_3_5_IMAGE_ID =
+        0x8917f58e76aa805dedc04fc5e2b70404f5078b66b271ec44aaa0c78d9f5eaf04;
+    bytes32 internal constant CHECKPOINT_B_IMAGE_ID = 0xdafa6ab9a26841681fd071b8e4cdfae514371f82902426dc9fb1e2c80d29cda0;
+
+    function _path() internal pure virtual override returns (string memory) {
+        return "test/real/fixtures/zone-v040-four-keys.json";
+    }
+
+    function _loadV040() internal {
+        _load();
+        require(imageId == CHECKPOINT_B_LEZ040_IMAGE_ID, "the fixture's checkpoint image is not checkpoint_b_lez040");
+    }
+}
+
+contract ZoneV040Test is ZoneV040Fixture {
+    function setUp() public {
+        _loadV040();
+        _deploy(FerrataVault.Mode.B, imageId, _state(keys), 3, 2);
+    }
+
+    function test_v040_theJournalIsThreeOfFourOverTheZone() public view {
+        FerrataVault.Checkpoint memory c = _checkpoint();
+        assertEq(keys.length, 4);
+        assertEq(c.parentState, vault.genesisState());
+        assertEq(c.n, 4);
+        assertEq(c.t, 3);
+        assertEq(c.nMin, 3, "the configuration's floors");
+        assertEq(c.tMin, 2);
+        assertEq(c.tipId, 24);
+        assertEq(c.tipId, tipId);
+        assertEq(c.tipHash, tipHash);
+        assertEq(c.burnCount, 0, "the zone ran no bridge program");
+        assertEq(c.importedLeafCount, 0);
+        assertFalse(c.sunset);
+        assertEq(c.echoNonce, bytes32(0), "rule (B): no beacon");
+    }
+
+    function test_v040_candidateThenFinalAfterTheWait() public {
+        FerrataVault.Checkpoint memory c = _checkpoint();
+        vm.prank(makeAddr("anyone"));
+        vault.submitCandidate(c, seal);
+        uint256 at = block.timestamp;
+        (bytes32 digest,,,,,,,) = vault.candidates(c.newState);
+        assertEq(digest, sha256(journal));
+        assertEq(vault.finalState(), c.parentState, "nothing final before the wait");
+        vm.warp(at + WAIT - 1);
+        vm.expectRevert(FerrataVault.WaitNotOver.selector);
+        vault.finalizeAttested(c);
+        vm.warp(at + WAIT);
+        vm.prank(makeAddr("finaliser"));
+        vault.finalizeAttested(c);
+        assertEq(vault.finalState(), c.newState);
+        (bool accepted,) = vault.burnRootStatus(c.burnRoot);
+        assertTrue(accepted);
+    }
+
+    /// The journal's words are proven: another committee, tip or state under the real seal is refused.
+    function test_v040_anotherJournalUnderTheRealSealIsRefused() public {
+        FerrataVault.Checkpoint memory c = _checkpoint();
+        for (uint256 field = 0; field < 5; field++) {
+            FerrataVault.Checkpoint memory x = abi.decode(abi.encode(c), (FerrataVault.Checkpoint));
+            if (field == 0) x.t = 4;
+            if (field == 1) x.n = 5;
+            if (field == 2) x.tipHash = keccak256("another tip");
+            if (field == 3) x.tipId = c.tipId + 1;
+            if (field == 4) x.newState = keccak256("another state");
+            vm.expectRevert(VerificationFailed.selector);
+            vault.submitCandidate(x, seal);
+        }
+        vault.submitCandidate(c, seal); // control
+    }
+
+    function test_v040_aFlippedByteInTheSealIsRefused() public {
+        FerrataVault.Checkpoint memory c = _checkpoint();
+        for (uint256 word = 0; word < 8; word++) {
+            bytes memory bad = bytes.concat(seal);
+            bad[4 + 32 * word + 31] = bad[4 + 32 * word + 31] ^ 0x01;
+            vm.expectRevert();
+            vault.submitCandidate{gas: TAMPERED_CALL_GAS}(c, bad);
+        }
+        vault.submitCandidate(c, seal); // control
+    }
+}
+
+/// @notice The image pin separates the layouts: a vault pinning a release candidate's rule (B) program refuses the v0.4.0
+///         proof, and a vault pinning v0.4.0's refuses the rc3 zone's real proof (fixture zone-bridge-rc3.json).
+contract ZoneV040WrongProgramTest is ZoneV040Fixture {
+    function setUp() public {
+        _loadV040();
+    }
+
+    function test_v040_aVaultPinningRc3sProgramRefusesIt() public {
+        _deploy(FerrataVault.Mode.B, CHECKPOINT_B_0_3_5_IMAGE_ID, _state(keys), 3, 2);
+        vm.expectRevert(VerificationFailed.selector);
+        vault.submitCandidate(_checkpoint(), seal);
+    }
+
+    function test_v040_aVaultPinningRc1sProgramRefusesIt() public {
+        _deploy(FerrataVault.Mode.B, CHECKPOINT_B_IMAGE_ID, _state(keys), 3, 2);
+        vm.expectRevert(VerificationFailed.selector);
+        vault.submitCandidate(_checkpoint(), seal);
+    }
+
+    function test_v040_aVaultWithOtherFloorsRefusesIt() public {
+        _deploy(FerrataVault.Mode.B, imageId, _state(keys), 4, 3);
+        vm.expectRevert(FerrataVault.WrongCommitteeFloor.selector);
+        vault.submitCandidate(_checkpoint(), seal);
+    }
+
+    function test_v040_aVaultOfThreeKeysRefusesIt() public {
+        _deploy(FerrataVault.Mode.B, imageId, _state(_first(3)), 3, 2);
+        vm.expectRevert(FerrataVault.ParentNotFinal.selector);
+        vault.submitCandidate(_checkpoint(), seal);
+    }
+}
+
+/// @notice The rc3 zone's real checkpoint (checkpoint_b_0_3_5) on a vault that pins v0.4.0's program: refused.
+contract ZoneV040RefusesRc3Test is ZoneV040Fixture {
+    function _path() internal pure override returns (string memory) {
+        return "test/real/fixtures/zone-bridge-rc3.json";
+    }
+
+    function setUp() public {
+        _load();
+        require(imageId == CHECKPOINT_B_0_3_5_IMAGE_ID, "the rc3 fixture's program");
+        _deploy(FerrataVault.Mode.B, CHECKPOINT_B_LEZ040_IMAGE_ID, _state(keys), 1, 1);
+    }
+
+    function test_v040_aVaultPinningV040RefusesTheRc3Proof() public {
+        vm.expectRevert(VerificationFailed.selector);
+        vault.submitCandidate(_checkpoint(), seal);
+    }
+}
+
+contract ZoneV040Gas is ZoneV040Fixture {
+    function setUp() public {
+        _loadV040();
+        _deploy(FerrataVault.Mode.B, imageId, _state(keys), 3, 2);
+    }
+
+    function test_gas_v040() public {
+        FerrataVault.Checkpoint memory c = _checkpoint();
+        vault.submitCandidate(c, seal);
+        console2.log("LEZ v0.4.0 rule (B) n=4 t=3: submitCandidate, real checkpoint_b_lez040 seal", vm.lastCallGas().gasTotalUsed);
+        vm.warp(block.timestamp + WAIT);
+        vault.finalizeAttested(c);
+        console2.log("LEZ v0.4.0 rule (B) n=4 t=3: finalizeAttested after the wait", vm.lastCallGas().gasTotalUsed);
+    }
+}
