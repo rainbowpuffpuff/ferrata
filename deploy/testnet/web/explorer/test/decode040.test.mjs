@@ -339,3 +339,47 @@ test("features: Transaction outcome restores rc3's exact line-66 source link and
     "https://github.com/logos-blockchain/logos-execution-zone/blob/v0.4.0/lez/common/src/block.rs");
   assert.equal(current.children[0].text, "BlockBody.receipts");
 });
+
+test("activity: LEZ's own bridge program's genesis allocations read as LEZ bridge credits, Ferrata's bridge as Ferrata's", async (t) => {
+  // A minimal DOM for ui.js's el(): an activity sentence is elements and text.
+  class FakeNode {
+    constructor(text) { this.kids = []; this.text = text; }
+    append(...c) { this.kids.push(...c); }
+    setAttribute() {}
+    addEventListener() {}
+    get textContent() { return this.text ?? this.kids.map((k) => k.textContent).join(""); }
+    set textContent(v) { this.text = String(v); }
+  }
+  const saved = { document: globalThis.document, Node: globalThis.Node };
+  globalThis.Node = FakeNode;
+  globalThis.document = { createElement: () => new FakeNode(), createTextNode: (s) => new FakeNode(s) };
+  t.after(() => { globalThis.document = saved.document; globalThis.Node = saved.Node; });
+  const { activityOf } = await import("../assets/activity.js");
+  const { Programs } = await import("../assets/programs.js");
+  const text = (a) => a.parts.map((p) => (typeof p === "string" ? p : p.textContent)).join("");
+  // The genesis block LEZ v0.4.0's own standalone sequencer served in deploy/testnet/web/results/v040-live-1.
+  const block = JSON.parse(readFileSync(join(REPO, "deploy/testnet/web/results/v040-live-1/run/blocks/block-1.json"), "utf8"));
+  const b1 = lez.decodeBlock(b64decode(block));
+  assert.ok(b1.hash_ok);
+  const config = JSON.parse(readFileSync(join(REPO, "deploy/testnet/web/explorer/config.json"), "utf8"));
+  const native = config.native || { symbol: "LGO", decimals: 9 };
+  const programs = new Programs({ accountView: async () => { throw new Error("no RPC in this test"); } }, config);
+  const bridge = hex(lez.systemProgramId("bridge"));
+  const deposits = b1.transactions.map((tx, i) => [tx, i])
+    .filter(([tx]) => tx.execution && tx.execution.root && hex(tx.execution.root.to.program_account_id) === bridge);
+  assert.ok(deposits.length >= 3, `LEZ bridge deposits in genesis: ${deposits.length}`);
+  const said = [];
+  for (const [tx, i] of deposits) {
+    const s = text(await activityOf(tx, b1, i, programs, { native }));
+    assert.match(s, /^LEZ bridge credited /, s);
+    assert.doesNotMatch(s, /Ferrata/, s);
+    said.push(s);
+  }
+  // LEZ's local genesis supplies 10,000 and 20,000 LGO to its two published public accounts (its local.json).
+  assert.ok(said.some((s) => s.includes("10,000 LGO")) && said.some((s) => s.includes("20,000 LGO")), said.join(" | "));
+  // A program the config names as Ferrata's bridge is still Ferrata's.
+  const ferrata = { decodeMessage: async () => ({ info: { name: "Ferrata bridge", kind: "ferrata", key: "bridge" },
+    decoded: { ins: { name: "claim" }, args: [] } }) };
+  const [tx0, i0] = deposits[0];
+  assert.match(text(await activityOf(tx0, b1, i0, ferrata, { native })), /called the Ferrata bridge: claim/);
+});

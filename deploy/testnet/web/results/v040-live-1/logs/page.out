@@ -1,0 +1,18 @@
+PASS live: the payer /0 is paid 10 LGO by LEZ's published local test account (receipt success): 906b5626d716bc79…, 0 -> 10000000000
+PASS Settings reports LEZ v0.4.0: v0.4.0
+PASS receive admission key is 66 hex digits starting 00: 00650999fc2c1de298ee324d1c3a78d79df5ceb4d19da108c4410e49eff66b7bb1
+PASS receive code equals Node's lez040.js account /0 derivation: lez:GhCk4ngDP25PyuQUwEVTv3SuR2RniR77ZtWT6BD6SYz9?pk=00650999fc2c1de298ee324d1c3a78d79df5ceb4d19da108c4410e49eff66b7bb1
+PASS recorded wire decodes as the named v0.4.0 public native transfer: a5ea60b9b061bcec8612b780d0ce5756cf22755164d78266199c25413057e729
+PASS wire payer nonce is 0
+PASS actors: the payer's and recipient's native-token actors, the payer alone signing, one witness
+PASS nonce-0 witness carries the payer initial key and rotates its key
+PASS witness signature verifies over messageWithKeys with the nonce-0 key
+PASS recipient initial key state is the admission evidence
+PASS wire amount is 2.5 times 10^config.token.decimals: 2500000000 atomic units
+PASS page reports the transaction outcome as applied: In block 7, applied; the nonce moved to 1. Balance: 7.499995032 LGO. Transaction a5ea60b9b061bcec8612b780d0ce5756cf22755164d78266199c25413057e729.
+PASS live: the sequencer's receipt for the page's transaction says success: {"gas_exec": 0, "gas_stor": 621, "fee_base": 4968, "tip": 0, "refund": 800000}
+PASS live: the sequencer's block holding it decodes, its hash recomputed, the transfer applied: block 7
+PASS live: the recipient /1 holds the 2.5 LGO the page sent: 2500000000
+PASS lock and passphrase unlock preserve the receive code: lez:GhCk4ngDP25PyuQUwEVTv3SuR2RniR77ZtWT6BD6SYz9?pk=00650999fc2c1de298ee324d1c3a78d79df5ceb4d19da108c4410e49eff66b7bb1
+PASS no page script errors or non-origin requests
+17 of 17

@@ -1,0 +1,56 @@
+{
+ "ok": true,
+ "last_height": 5,
+ "lez": "v0.4.0 a255b42c (standalone sequencer_service, a v0.4.0 bundle)",
+ "wallet_ok": true,
+ "sends": [
+  {
+   "hash": "6f56cec35cf6859435bed095d192ac65f9007d044359a548d8a4719e278c1b26",
+   "nonce": "0",
+   "amount": "1000",
+   "block": 3,
+   "receipt": {
+    "success": true,
+    "fee": {
+     "gas_exec": 0,
+     "gas_stor": 621,
+     "fee_base": 4968,
+     "tip": 0,
+     "refund": 0
+    }
+   }
+  },
+  {
+   "hash": "0f0a4c15bf5ecb507e42070dea87a3792120ad9d77b4b7604bd8cfa30aa33e53",
+   "nonce": "1",
+   "amount": "2345",
+   "block": 4,
+   "receipt": {
+    "success": true,
+    "fee": {
+     "gas_exec": 0,
+     "gas_stor": 554,
+     "fee_base": 4432,
+     "tip": 0,
+     "refund": 0
+    }
+   }
+  },
+  {
+   "hash": "f4583aba173b9fcc7da9b522a0f73ba40e34d81be30e88375e44325beb63ddd3",
+   "nonce": "2",
+   "amount": "777",
+   "block": 5,
+   "receipt": {
+    "success": true,
+    "fee": {
+     "gas_exec": 0,
+     "gas_stor": 588,
+     "fee_base": 4704,
+     "tip": 0,
+     "refund": 0
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,12 @@
+{
+ "block": 5,
+ "lez": "v0.4.0",
+ "hash": "597c482b15e7c2bdcc2224693e3dc59bd610d4799ec3a902690920c72c69d889",
+ "hash_recomputed": "597c482b15e7c2bdcc2224693e3dc59bd610d4799ec3a902690920c72c69d889",
+ "hash_ok": true,
+ "prev": "e561aa6edd42737501f910420b4edc589d4289614a07db3f1e9314117d173749",
+ "time_utc": "2026-11-28T10:37:50Z",
+ "bedrock_status": "Pending",
+ "bytes": 1377,
+ "transactions": 3
+}

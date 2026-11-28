@@ -30,7 +30,9 @@ export async function activityOf(tx, block, index, programs, config) {
   }
   if (!root) return null;
   const { info, decoded } = await programs.decodeMessage(root.to.program_account_id, root.message);
-  const key = info && (info.key || info.name);
+  // Ferrata's programs by their configured key; LEZ's own system programs (kind "builtin") only by name, below: LEZ's
+  // bridge program is named "bridge" too, and its deposits (genesis allocations among them) are not Ferrata's.
+  const key = info && info.kind === "ferrata" ? info.key || info.name : null;
   const name = decoded ? decoded.ins.name : null;
   const args = decoded ? decoded.args : [];
   if (!tx.witnesses.length && (key === "clock" || key === "fee" || info.name === "clock" || info.name === "fee")) return null;

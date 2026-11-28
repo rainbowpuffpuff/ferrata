@@ -1,0 +1,118 @@
+{
+ "passed": 15,
+ "total": 15,
+ "checks": [
+  {
+   "name": "live RPC: v0.4.0 status, head at or past the run's, the run's block and receipt as recorded",
+   "ok": true,
+   "detail": "head=5, transfer=6f56cec35cf6\u2026 in block 3",
+   "t": 0.2
+  },
+  {
+   "name": "home: latest activity and blocks show the run's blocks 3, 4, 5",
+   "ok": true,
+   "detail": "activity transactions=10",
+   "t": 1.2
+  },
+  {
+   "name": "home: LEZ's genesis allocations show as LEZ bridge credits, none as a Ferrata bridge call",
+   "ok": true,
+   "detail": "5 LEZ bridge credits",
+   "t": 1.2
+  },
+  {
+   "name": "home: activity shows all three recorded transfer amounts",
+   "ok": true,
+   "detail": "0.000001 LGO, 0.000002345 LGO, 0.000000777 LGO",
+   "t": 1.2
+  },
+  {
+   "name": "block 3: all three recorded transactions appear in block order",
+   "ok": true,
+   "detail": "6f56cec35cf6\u2026, 5aaa80824bc8\u2026, 153a0c9d0603\u2026",
+   "t": 1.4
+  },
+  {
+   "name": "block 3: recorded block hash recomputes equal in the browser",
+   "ok": true,
+   "detail": "be5d639d309f8de5339b33f674272fd74a67e5a9757a622deb2012a290c5a291",
+   "t": 1.4
+  },
+  {
+   "name": "block 3 transfer: outcome is applied, as receipt success=true records",
+   "ok": true,
+   "detail": "applied fee 0.000004968 LGO \u00b7 refund 0 LGO",
+   "t": 1.4
+  },
+  {
+   "name": "block 3 transfer: charged base fee plus tip and refund match the receipt",
+   "ok": true,
+   "detail": "expected 'fee 0.000004968 LGO \u00b7 refund 0 LGO'; row says 'applied fee 0.000004968 LGO \u00b7 refund 0 LGO'",
+   "t": 1.4
+  },
+  {
+   "name": "block 3: trailing fee-distribute and clock-tick transactions are system transactions",
+   "ok": true,
+   "detail": "rows 1-2 statuses=['system', 'system']",
+   "t": 1.4
+  },
+  {
+   "name": "block 3 transfer transaction page: sender matches the recorded signer",
+   "ok": true,
+   "detail": "7VDm7YRPvimbZgCzuFqCGf6RwPsTV3XY5W9DzT71oain",
+   "t": 1.6
+  },
+  {
+   "name": "block 3 transfer transaction page: recipient matches the recorded native transfer argument",
+   "ok": true,
+   "detail": "E6Mb7gptmMnFDmL7r4fxeAvYwcWf6hpBFDVi5xUd9ddC",
+   "t": 1.6
+  },
+  {
+   "name": "block 3 transfer transaction page: amount matches the recorded 1,000 native units",
+   "ok": true,
+   "detail": "call argument amount=1,000",
+   "t": 1.6
+  },
+  {
+   "name": "block 3 transfer transaction page: receipt outcome and charged fee are shown",
+   "ok": true,
+   "detail": "fee 0.000004968 LGO \u00b7 refund 0 LGO",
+   "t": 1.6
+  },
+  {
+   "name": "features page: the probed network version is LEZ v0.4.0 wherever named",
+   "ok": true,
+   "detail": "What LEZ v0.4.0 does here",
+   "t": 1.7
+  },
+  {
+   "name": "no script errors, failed local requests, or off-loopback requests",
+   "ok": true,
+   "detail": "[]",
+   "t": 1.9
+  }
+ ],
+ "url": "http://127.0.0.1:41895/",
+ "run": "deploy/testnet/web/results/v040-live-1/run",
+ "mode": "live sequencer",
+ "sequencer": "http://127.0.0.1:19490",
+ "errors": [],
+ "off_loopback_requests": [],
+ "transfer": {
+  "hash": "6f56cec35cf6859435bed095d192ac65f9007d044359a548d8a4719e278c1b26",
+  "sender": "7VDm7YRPvimbZgCzuFqCGf6RwPsTV3XY5W9DzT71oain",
+  "recipient": "E6Mb7gptmMnFDmL7r4fxeAvYwcWf6hpBFDVi5xUd9ddC",
+  "amount_units": 1000,
+  "receipt": {
+   "success": true,
+   "fee": {
+    "gas_exec": 0,
+    "gas_stor": 621,
+    "fee_base": 4968,
+    "tip": 0,
+    "refund": 0
+   }
+  }
+ }
+}

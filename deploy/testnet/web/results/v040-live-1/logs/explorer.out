@@ -1,0 +1,16 @@
+PASS live RPC: v0.4.0 status, head at or past the run's, the run's block and receipt as recorded: head=5, transfer=6f56cec35cf6… in block 3
+PASS home: latest activity and blocks show the run's blocks 3, 4, 5: activity transactions=10
+PASS home: LEZ's genesis allocations show as LEZ bridge credits, none as a Ferrata bridge call: 5 LEZ bridge credits
+PASS home: activity shows all three recorded transfer amounts: 0.000001 LGO, 0.000002345 LGO, 0.000000777 LGO
+PASS block 3: all three recorded transactions appear in block order: 6f56cec35cf6…, 5aaa80824bc8…, 153a0c9d0603…
+PASS block 3: recorded block hash recomputes equal in the browser: be5d639d309f8de5339b33f674272fd74a67e5a9757a622deb2012a290c5a291
+PASS block 3 transfer: outcome is applied, as receipt success=true records: applied fee 0.000004968 LGO · refund 0 LGO
+PASS block 3 transfer: charged base fee plus tip and refund match the receipt: expected 'fee 0.000004968 LGO · refund 0 LGO'; row says 'applied fee 0.000004968 LGO · refund 0 LGO'
+PASS block 3: trailing fee-distribute and clock-tick transactions are system transactions: rows 1-2 statuses=['system', 'system']
+PASS block 3 transfer transaction page: sender matches the recorded signer: 7VDm7YRPvimbZgCzuFqCGf6RwPsTV3XY5W9DzT71oain
+PASS block 3 transfer transaction page: recipient matches the recorded native transfer argument: E6Mb7gptmMnFDmL7r4fxeAvYwcWf6hpBFDVi5xUd9ddC
+PASS block 3 transfer transaction page: amount matches the recorded 1,000 native units: call argument amount=1,000
+PASS block 3 transfer transaction page: receipt outcome and charged fee are shown: fee 0.000004968 LGO · refund 0 LGO
+PASS features page: the probed network version is LEZ v0.4.0 wherever named: What LEZ v0.4.0 does here
+PASS no script errors, failed local requests, or off-loopback requests: []
+15 of 15
