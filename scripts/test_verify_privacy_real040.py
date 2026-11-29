@@ -311,5 +311,20 @@ class PrivacyReal040TamperTests(unittest.TestCase):
         core = (ROOT / "bridge/crates/ferrata-bridge-core/src/encoding.rs").read_text(encoding="utf-8")
         self.assertIn(f'pub const RELEASE_DOMAIN: Hash = hex32("{mod.RELEASE_DOMAIN.hex()}");', core)
 
+    def test_45_dev_deposit_gas_off_by_one_more_than_f1_fails(self):
+        # Only F-1's shift of every deposit (44 gas) is allowed between dev/ and the published tables.
+        _replace(self.rec / "dev" / "results.json", f"{140664},", f"{140665},")
+        self.assert_fails("dev: check-results 5 published: results.json")
+
+    def test_46_published_deposit_gas_without_f1_fails(self):
+        # Published tables still carrying the pre-F-1 gas (dev/'s figures unshifted) no longer match.
+        _replace(self.tmp / mod.DEV_PUBLISHED / "summary.md", "[140620, ", "[140664, ")
+        self.assert_fails("dev: check-results 5 published: summary.md")
+
+    def test_47_dev_without_deposit_gas_lists_fails(self):
+        # A dev/ whose summary has no deposit gas list cannot be compared under F-1's shift.
+        _replace(self.rec / "dev" / "summary.md", "deposits by leaf index (universe A)", "deposits (universe A)")
+        self.assert_fails("dev: F-1's deposit gas lists found in 1 of 2 files")
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
