@@ -1501,6 +1501,26 @@ pub fn encode_input(input: &CheckpointInputB<'_>, prover: InputProver) -> Result
     }
 }
 
+/// For the set-up steps (retip, rekey, rotate, deployment), which run on a bare rule input before realblocks-crown
+/// appends the v0.4.0 prover and may run on the complete input after it: the rule input and the prover if the bytes
+/// carry one. A bare input is tried first: the rule's strict decoding refuses trailing bytes, so a complete input is
+/// never taken for a bare one.
+pub fn decode_input_or_bare(bytes: &[u8]) -> Result<(CheckpointInputB<'_>, Option<InputProver>)> {
+    if let Ok(input) = CheckpointInputB::decode(bytes) {
+        return Ok((input, None));
+    }
+    let (input, prover) = decode_input(bytes)?;
+    Ok((input, Some(prover)))
+}
+
+/// Encode what [`decode_input_or_bare`] decoded in the same form: with its prover restored, or bare.
+pub fn encode_input_or_bare(input: &CheckpointInputB<'_>, prover: Option<InputProver>) -> Result<Vec<u8>> {
+    match prover {
+        Some(prover) => encode_input(input, prover),
+        None => Ok(input.encode()),
+    }
+}
+
 /// Why the collector left an attestation out.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Dropped {
@@ -1597,7 +1617,7 @@ pub fn upgrade_pre_producer_input(old: &[u8], producer: &ElidedInscription<'_>) 
 /// replaced by the node's final inscription of that block. The blocks after `T` stay as the hash-linked
 /// path along which attestations of descendants of `T` are checked.
 pub fn retip(base: &[u8], answers: &NodeAnswers, tip: u64) -> Result<Vec<u8>> {
-    let mut input = CheckpointInputB::decode(base).map_err(|e| anyhow!("base input: {e:?}"))?;
+    let (mut input, prover) = decode_input_or_bare(base).map_err(|e| anyhow!("base input: {e}"))?;
     let first = parse_block(input.blocks[0], &mut NoVisitor).map_err(|e| anyhow!("{e:?}"))?.header.block_id;
     let index = tip.checked_sub(first).context("the tip is before the input's first block")?;
     ensure!((index as usize) < input.blocks.len(), "the tip is after the input's last block");
@@ -1605,7 +1625,7 @@ pub fn retip(base: &[u8], answers: &NodeAnswers, tip: u64) -> Result<Vec<u8>> {
     let t = ins.get(&tip).with_context(|| format!("the node holds no final inscription of block {tip}"))?;
     input.t_index = u32::try_from(index)?;
     input.producer = t.elided()?;
-    Ok(input.encode())
+    encode_input_or_bare(&input, prover)
 }
 
 /// Devnet set-up, not part of an attestor: `base` re-keyed to the stand-in key set `keys` (in this
@@ -1624,7 +1644,7 @@ pub fn rekey_base_with_timeframe(
     t_min: u32,
     posting_timeframe: Option<u32>,
 ) -> Result<Vec<u8>> {
-    let mut input = CheckpointInputB::decode(base).map_err(|e| anyhow!("base input: {e:?}"))?;
+    let (mut input, prover) = decode_input_or_bare(base).map_err(|e| anyhow!("base input: {e}"))?;
     ensure!(input.config_changes.is_empty(), "the base input rotates keys");
     input.parent.keys = keys.to_vec();
     if let Some(p) = posting_timeframe {
@@ -1633,7 +1653,7 @@ pub fn rekey_base_with_timeframe(
     input.config.n_min = n_min;
     input.config.t_min = t_min;
     input.attestations = Vec::new();
-    Ok(input.encode())
+    encode_input_or_bare(&input, prover)
 }
 
 /// A Mantle transaction with one `ChannelConfigOp` (`checkpoint-core::mantle`'s encoding: channel,
@@ -1665,7 +1685,7 @@ pub fn channel_config_tx(
 /// transaction hash, each `(index of the signing key in the parent's set, signing key)`.
 pub fn rotate_base(base: &[u8], ops: &[u8], signers: &[(u16, &SigningKey)]) -> Result<Vec<u8>> {
     use ed25519_dalek::Signer as _;
-    let mut input = CheckpointInputB::decode(base).map_err(|e| anyhow!("base input: {e:?}"))?;
+    let (mut input, prover) = decode_input_or_bare(base).map_err(|e| anyhow!("base input: {e}"))?;
     let hash = tx_hash(ops);
     let sigs: Vec<(u16, [u8; 64])> = signers.iter().map(|(i, k)| (*i, k.sign(&hash).to_bytes())).collect();
     input.config_changes = vec![checkpoint_core::mantle::ConfigChange {
@@ -1673,7 +1693,7 @@ pub fn rotate_base(base: &[u8], ops: &[u8], signers: &[(u16, &SigningKey)]) -> R
         op_index: 0,
         signatures: sigs.iter().map(|(i, s)| (*i, s)).collect(),
     }];
-    Ok(input.encode())
+    encode_input_or_bare(&input, prover)
 }
 
 /// Devnet set-up: a `checkpoint_b` input over the node's final blocks `from..=to` (`T = to`) built from the

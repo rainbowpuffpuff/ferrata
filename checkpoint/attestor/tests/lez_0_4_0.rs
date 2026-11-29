@@ -56,8 +56,8 @@ mod v040 {
     use checkpoint_core::input::CheckpointInputB;
     use checkpoint_core::Hash;
     use ferrata_attestor::{
-        assemble_unchecked, base_from_answers, bedrock_tier, collect, decode_input, deployment_of, fixture_meta, run_b,
-        Attestor, FinalTier, Inscription,
+        assemble_unchecked, base_from_answers, bedrock_tier, collect, decode_input, decode_input_or_bare, deployment_of,
+        fixture_meta, rekey_base, retip, rotate_base, run_b, Attestor, FinalTier, Inscription,
     };
     use serde_json::json;
 
@@ -207,6 +207,32 @@ mod v040 {
             assert!(collect(&bad, &[]).is_err(), "collect accepted an input without a usable prover");
             assert!(assemble_unchecked(&bad, &[]).is_err(), "assemble accepted an input without a usable prover");
             assert!(fixture_meta("bad-v040", &bad, "bad prover", Some("anything")).is_err());
+        }
+    }
+
+    #[test]
+    fn the_set_up_steps_keep_the_post_f1_prover_and_still_take_a_bare_rule_input() {
+        // retip, rekey, rotate and deployment run on a bare rule input before realblocks-crown appends the prover (the
+        // zone scripts' order), and on the complete input after: each keeps the form it was given (review k51 M-2).
+        let bound = base();
+        let (rule, _) = decode_input(&bound).unwrap();
+        let bare = rule.encode();
+        assert_eq!(decode_input_or_bare(&bare).unwrap().1, None);
+        assert_eq!(decode_input_or_bare(&bound).unwrap().1, Some(PROVER));
+        assert_eq!(deployment_of(&decode_input_or_bare(&bound).unwrap().0.config), deployment_of(&rule.config));
+        let a = zone_k3();
+        let steps: [(&str, Box<dyn Fn(&[u8]) -> Vec<u8>>); 3] = [
+            ("retip", Box::new(|b: &[u8]| retip(b, &a, 107).unwrap())),
+            ("rekey", Box::new(|b: &[u8]| rekey_base(b, &k3(), 3, 2).unwrap())),
+            ("rotate", Box::new(|b: &[u8]| rotate_base(b, &[1, 2, 3], &[]).unwrap())),
+        ];
+        for (step, f) in &steps {
+            let out = f(&bound);
+            assert_eq!(&out[out.len() - 20..], &PROVER, "{step}: the prover is not the input's last 20 bytes");
+            assert_eq!(decode_input(&out).unwrap().1, PROVER, "{step}");
+            let out_bare = f(&bare);
+            assert!(CheckpointInputB::decode(&out_bare).is_ok(), "{step}: a bare input did not stay bare");
+            assert_eq!(&out[..out.len() - 20], out_bare.as_slice(), "{step}: the rule input differs between the forms");
         }
     }
 

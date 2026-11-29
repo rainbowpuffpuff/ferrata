@@ -50,7 +50,6 @@ use std::path::Path;
 
 use anyhow::{anyhow, bail, ensure, Context as _, Result};
 use checkpoint_core::hash::sha256_parts;
-use checkpoint_core::input::CheckpointInputB;
 use checkpoint_core::Hash;
 use ed25519_dalek::SigningKey;
 use ferrata_attestor::{
@@ -109,7 +108,7 @@ fn cmd_keygen(a: &Args) -> Result<()> {
 
 fn cmd_deployment(a: &Args) -> Result<()> {
     let bytes = fs::read(a.get("input")?)?;
-    let input = CheckpointInputB::decode(&bytes).map_err(|e| anyhow!("input: {e:?}"))?;
+    let input = ferrata_attestor::decode_input_or_bare(&bytes)?.0;
     let d = deployment_json(&deployment_of(&input.config));
     write_json(a.get("out")?, &d)?;
     println!("{d}");
@@ -284,7 +283,7 @@ fn cmd_retip(a: &Args) -> Result<()> {
     let answers = NodeAnswers::load(Path::new(a.get("answers")?))?;
     let bytes = ferrata_attestor::retip(&base, &answers, a.get("tip")?.parse()?)?;
     fs::write(a.get("out")?, &bytes)?;
-    let input = CheckpointInputB::decode(&bytes).map_err(|e| anyhow!("{e:?}"))?;
+    let input = ferrata_attestor::decode_input_or_bare(&bytes)?.0;
     println!("T moved: tIndex {} of {} blocks", input.t_index, input.blocks.len());
     Ok(())
 }
@@ -335,7 +334,7 @@ fn cmd_base(a: &Args) -> Result<()> {
         a.get("t-min")?.parse()?,
     )?;
     fs::write(a.get("out")?, &bytes)?;
-    let input = CheckpointInputB::decode(&bytes).map_err(|e| anyhow!("{e:?}"))?;
+    let input = ferrata_attestor::decode_input_or_bare(&bytes)?.0;
     println!(
         "base: blocks {}..={}, n = {}, configId {}, parent state {}",
         input.parent.tip_id + 1,
@@ -349,7 +348,7 @@ fn cmd_base(a: &Args) -> Result<()> {
 
 fn cmd_rotate(a: &Args) -> Result<()> {
     let base = fs::read(a.get("base")?)?;
-    let input = CheckpointInputB::decode(&base).map_err(|e| anyhow!("{e:?}"))?;
+    let input = ferrata_attestor::decode_input_or_bare(&base)?.0;
     let keys: Vec<Hash> = a.get("keys")?.split(',').map(|k| hex_str(k, "key")).collect::<Result<_>>()?;
     let ops = ferrata_attestor::channel_config_tx(
         &input.config.channel_id,
@@ -385,7 +384,7 @@ fn cmd_rekey(a: &Args) -> Result<()> {
         timeframe,
     )?;
     fs::write(a.get("out")?, &bytes)?;
-    let input = CheckpointInputB::decode(&bytes).map_err(|e| anyhow!("{e:?}"))?;
+    let input = ferrata_attestor::decode_input_or_bare(&bytes)?.0;
     println!(
         "re-keyed: n = {}, nMin = {}, tMin = {}, configId {}, parent state {}",
         input.parent.keys.len(),
