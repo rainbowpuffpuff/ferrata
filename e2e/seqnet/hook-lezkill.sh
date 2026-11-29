@@ -33,6 +33,17 @@ check() { # NAME EXPECTED ACTUAL
   echo "$line" >> "$M/checks.txt"; say "R.7: $line"
 }
 
+# Logos Core (sockets in a short TMPDIR: a Unix socket path holds 107 bytes), and what is stopped at the end.
+LT="$BESIDE_SHORT"; mkdir -p "$LT"
+S="$W/core"; CHAIN_PID=""; HP_PID=""
+finish() {
+  TMPDIR="$LT" "$LOGOSCTL" --config-dir "$S" daemon stop >> "$M/logos-daemon.txt" 2>&1 || true
+  ls "$S"/logs/ > /dev/null 2>&1 && tail -n 200 "$S"/logs/*.log 2>/dev/null | sed "s#$W/#<work>/#g; s#$T/#<tmp>/#g" > "$M/core-logs-tail.txt" || true
+  curl -fsS -m 5 -d '{"method":"module.stop","params":{}}' "http://127.0.0.1:$CHAIN_PORT/" > /dev/null 2>&1 || true
+  sleep 1; for p in $CHAIN_PID $HP_PID; do kill "$p" 2>/dev/null || true; done
+}
+trap finish EXIT
+
 # 1. The chain service (the plain path), and the proxy in front of the sequencer for lez_core's wallet.
 mkdir -p "$W/relayer-inbox"
 "${PROVE[@]}" "$BIN/seqnet-chain" --listen "127.0.0.1:$CHAIN_PORT" --eth-rpc "$RPC" --chain-id 11155111 --vault "$VAULT" --from-block "$FROM" \
@@ -52,10 +63,7 @@ for _ in $(seq 50); do [ -s "$HP/port" ] && break; sleep 0.2; done
 PROXY="http://127.0.0.1:$(cat "$HP/port")"
 say "seqnet-chain on 127.0.0.1:$CHAIN_PORT; holdproxy $PROXY in front of the sequencer $SEQ (lez_core's wallet only)"
 
-# Logos Core (sockets in a short TMPDIR: a Unix socket path holds 107 bytes).
-LT="$BESIDE_SHORT"; mkdir -p "$LT"
 dmode=(env RISC0_DEV_MODE=1); [ "$PROOFS" = real ] && dmode=(env -u RISC0_DEV_MODE)
-S="$W/core"
 ctl() { TMPDIR="$LT" "$LOGOSCTL" --config-dir "$S" "$@"; }
 core_start() {
   mkdir -p "$S.home"
@@ -66,21 +74,25 @@ core_start() {
 modules_up() { # load lez_core and the module (installed once)
   ctl module load lez_core >> "$M/logos-daemon.txt" 2>&1 && ctl module load ferrata_bridge_module >> "$M/logos-daemon.txt" 2>&1
 }
-# The processes of this session: the daemon (--config-dir S) and every module host (logos_host ... S/...), as
-# modules/scripts/send-stack-kill.sh finds them.
-host_pids() {
-  local p a
+# The hosts of these modules in this session (logos_host ... --name MODULE ... S/...), as modules/scripts/
+# send-stack-kill.sh finds them; Logos Core's own modules (capability_module and the rest) are left running.
+host_pids() { # MODULE...
+  local p a m
   for p in $(pgrep -f logos_host 2>/dev/null); do
     a=$(tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null) || continue
-    case "$a" in *"$S/"*) echo "$p" ;; esac
+    case "$a" in *"$S/"*) ;; *) continue ;; esac
+    for m in "$@"; do case "$a" in *"--name $m "*) echo "$p" ;; esac; done
   done
 }
-kill_hosts() { # every module host of the session, SIGKILL; each command line in kills.log first
-  local p pids; pids="$(host_pids)"
-  for p in $pids; do printf '%s\t%s\n' "$p" "$(tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null | sed "s#$W/#<work>/#g; s#$T/#<tmp>/#g" | cut -c1-300)" >> "$M/kills.log"; done
-  for p in $pids; do kill -9 "$p" 2>/dev/null; done
-  for p in $pids; do for _ in $(seq 50); do kill -0 "$p" 2>/dev/null || break; sleep 0.1; done; done
-  echo "$pids" | wc -w
+kill_hosts() { # MODULE...: each module's host SIGKILLed in the order given and waited for; its command line in kills.log first
+  local m p
+  for m in "$@"; do
+    for p in $(host_pids "$m"); do
+      printf '%s\t%s\t%s\n' "$m" "$p" "$(tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null | sed "s#$W/#<work>/#g; s#$T/#<tmp>/#g" | cut -c1-300)" >> "$M/kills.log"
+      kill -9 "$p" 2>/dev/null
+      for _ in $(seq 50); do kill -0 "$p" 2>/dev/null || break; sleep 0.1; done
+    done
+  done
 }
 n=0
 call() { # METHOD JSON: one call of the module's wallet, as the mini-app's view makes it; the line in calls.jsonl
@@ -90,7 +102,8 @@ call() { # METHOD JSON: one call of the module's wallet, as the mini-app's view 
   t0=$(date +%s%N)
   out="$(ctl --timeout 3600000 call ferrata_bridge_module wallet "@$req" --json < /dev/null 2> "$W/call-$n.err")"; rc=$?
   ms=$(( ($(date +%s%N) - t0) / 1000000 ))
-  reply="$(echo "$out" | jq -c '.result | if type == "string" then (fromjson? // .) else . end' 2>/dev/null)"
+  # A failed call is logosctl's error envelope ({"status": "error", ...}, no result): kept as the error.
+  reply="$(echo "$out" | jq -c 'if type == "object" and .result != null then (.result | if type == "string" then (fromjson? // .) else . end) else empty end' 2>/dev/null)"
   [ -n "$reply" ] || reply="$(jq -c -n --arg o "$out" --arg e "$(head -c 400 "$W/call-$n.err")" '{ok: false, error: ("logosctl: " + $o + " " + $e)}')"
   jq -c -n --arg m "$method" --argjson p "$params" --argjson r "$reply" --argjson ms "$ms" --argjson rc "$rc" --arg t "$(date -u +%FT%TZ)" \
     '{t: $t, method: $m, request: $p, reply: $r, ms: $ms, logosctl_exit: $rc}' | sed "s#$W/#<work>/#g; s#$T/#<tmp>/#g" >> "$M/calls.jsonl"
@@ -98,14 +111,6 @@ call() { # METHOD JSON: one call of the module's wallet, as the mini-app's view 
   say "wallet $method: $(echo "$reply" | jq -r 'if .ok then (.result | if type == "object" then del(.accounts, .lez, .detail, .calls) else . end | tostring | .[0:220]) else ("ERROR " + (.error | tostring | .[0:300])) end')"
   echo "$reply" | jq -e '.ok == true' > /dev/null
 }
-finish() {
-  TMPDIR="$LT" "$LOGOSCTL" --config-dir "$S" daemon stop >> "$M/logos-daemon.txt" 2>&1 || true
-  ls "$S"/logs/ > /dev/null 2>&1 && tail -n 200 "$S"/logs/*.log 2>/dev/null | sed "s#$W/#<work>/#g; s#$T/#<tmp>/#g" > "$M/core-logs-tail.txt" || true
-  curl -fsS -m 5 -d '{"method":"module.stop","params":{}}' "http://127.0.0.1:$CHAIN_PORT/" > /dev/null 2>&1 || true
-  sleep 1; kill $CHAIN_PID $HP_PID 2>/dev/null || true
-}
-trap finish EXIT
-
 rm -rf "$S"; core_start || die "logosctl daemon start"
 ctl install "$LGX_DIR"/*.lgx -y >> "$M/logos-daemon.txt" 2>&1 && ctl install "$LEZ_PATCHED"/*.lgx -y >> "$M/logos-daemon.txt" 2>&1 \
   && modules_up || die "Logos Core (install, load)"
@@ -137,14 +142,16 @@ bash "$REPO/e2e/seqnet/ops.sh" chain > "$M/chain-before.json" || die "ops.sh cha
 echo "trap sendTransaction" > "$HP/ctl"; rm -f "$HP/ctl.hit"
 say "R.7: the proxy traps lez_core's next sendTransaction; the private claim started through the module"
 ( call claim '{"leaf_index": 0, "private": true, "wait": true}' ) > "$W/claim-1.out" 2>&1 &
-CLAIM_PID=$!
+CLAIM_PID=$!; n=$((n + 1))   # the subshell's call used this index
 for _ in $(seq 1800); do [ -s "$HP/ctl.hit" ] && break; kill -0 $CLAIM_PID 2>/dev/null || break; sleep 0.5; done
 [ -s "$HP/ctl.hit" ] || { cat "$W/claim-1.out"; die "the claim ended before its sendTransaction reached the proxy"; }
 say "R.7: the claim's proven transaction reached the proxy and is held there: $(tail -n 1 "$HP/ctl.hit")"
 sleep 2
-kill_hosts > /dev/null
-check "the module hosts of ferrata_bridge_module and lez_core SIGKILLed while the proven claim was held" "yes yes" \
-  "$(for m in ferrata_bridge_module lez_core; do grep -q -- "--name $m " "$M/kills.log" && printf 'yes ' || printf 'no '; done | sed 's/ $//')"
+# The module first: once it is dead nothing can fall back to the chain service's own send (session.rs, submit); then
+# lez_core, which holds the proof and waits for the trapped send's answer.
+kill_hosts ferrata_bridge_module lez_core
+check "the hosts of ferrata_bridge_module, then lez_core, SIGKILLed while the proven claim was held" "ferrata_bridge_module lez_core" \
+  "$(cut -f1 "$M/kills.log" | tr '\n' ' ' | sed 's/ $//')"
 # The claim's logosctl call ends once Logos Core sees its module gone; if it has not within 120 s it is stopped here.
 for _ in $(seq 240); do kill -0 $CLAIM_PID 2>/dev/null || break; sleep 0.5; done
 if kill -0 $CLAIM_PID 2>/dev/null; then
@@ -154,11 +161,13 @@ if kill -0 $CLAIM_PID 2>/dev/null; then
   done
 fi
 wait $CLAIM_PID 2>/dev/null
-check "no module host of the session left" "0" "$(host_pids | wc -w)"
+check "neither module's host left" "0" "$(host_pids ferrata_bridge_module lez_core | wc -w)"
 check "the claim's call did not succeed" "false" "$(sed -n '$p' "$M/calls.jsonl" | jq -r '.reply.ok')"
 sleep 3
-check "the proxy forwarded no sendTransaction (one trapped, none passed)" "1 0" \
-  "$(jq -s -r '[([.[] | select(.method == "sendTransaction" and .action == "trap")] | length), ([.[] | select(.method == "sendTransaction" and .action != "trap")] | length)] | map(tostring) | join(" ")' "$M/holdproxy.jsonl")"
+check "the proxy: one sendTransaction trapped and its client gone, none forwarded" "1 1 0" \
+  "$(jq -s -r '[.[] | select(.method == "sendTransaction")] as $s | [([$s[] | select(.action == "trapped (not forwarded)")] | length),
+    ([$s[] | select(.action == "trapped request'"'"'s client gone")] | length), ([$s[] | select(.action | startswith("forwarded"))] | length)]
+    | map(tostring) | join(" ")' "$M/holdproxy.jsonl")"
 check "the proxy is back to pass" "pass" "$(cat "$HP/ctl")"
 
 # 4. From the chains, not through the module.
@@ -183,6 +192,7 @@ check "after the kill: leaf 0 claimable (the module, its wallet files as the kil
   "$(jq -r '[.result.deposits[]? | select(.leaf_index == 0) | .state] | first // "none"' "$W/reply-$n.json")"
 check "after the kill: no private holding yet" "0" "$(jq -r '[.result.holdings[]? | select(.kind == "private")] | length' "$W/reply-$n.json")"
 call claim '{"leaf_index": 0, "private": true, "wait": true}' || die "the private claim, again"
+check "the claim made again was sent by lez_core (not the chain service's fallback)" "lez_core" "$(jq -r '.result.lez.via // "none"' "$W/reply-$n.json")"
 call scan '{}' || die "scan"
 check "the claim made again: leaf 0 claimed" "claimed" "$(jq -r '[.result.deposits[]? | select(.leaf_index == 0) | .state] | first // "none"' "$W/reply-$n.json")"
 check "the claim made again: the private holding is the deposit's 0.001 ETH" "1000000000000000" \
@@ -194,8 +204,8 @@ check "LEZ: exactly one private transaction applied since the kill, not reverted
     | [$b[0].lez.txs[] | select(.kind == "private" and ((.tx as $t | $old | index($t)) == null))] as $new
     | [($new | length), (if ($new | length) > 0 then ($new[0].reverted | tostring) else "none" end), ($new[0].visible // "none")]
     | map(tostring) | join(" ")')"
-check "the proxy passed the second claim's sendTransaction" "1" \
-  "$(jq -s -r '[.[] | select(.method == "sendTransaction" and .action != "trap")] | length' "$M/holdproxy.jsonl")"
+check "the proxy forwarded the second claim's sendTransaction, and only it" "1" \
+  "$(jq -s -r '[.[] | select(.method == "sendTransaction" and (.action | startswith("forwarded")))] | length' "$M/holdproxy.jsonl")"
 
 # The rest of the round trip: the burn and the release (the entitlement intact to Ethereum).
 FRESH="$(cast wallet new --json | jq -r '.[0].address')"
