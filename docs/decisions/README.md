@@ -16,7 +16,10 @@ that a later one replaces keeps its text and says "superseded by ADR n" in its s
 follow that rule: they were written on 26 November 2026 from the commits and documents of decisions taken on 21–25
 November and not recorded then; each names the commit that took it, and its date is the decision's. Nor did records
 0050–0055: they were written on 27 November 2026 from the commits of decisions taken on 23–27 November, found by
-reading the whole history for decisions no record covered, each naming the commits that took it. At each milestone delivery
+reading the whole history for decisions no record covered, each naming the commits that took it. Nor did records
+0057–0062: they were written on 28 and 29 November 2026 from the commits of the LEZ v0.4.0 port's decisions of 28
+November, each naming the commits that took it (the port's first part only through the commit it was published in:
+ADR 0058). At each milestone delivery
 the log is checked against the design notes and brought up to date in the same tagged commit.
 
 **Options.** The chosen option is the last; the decision it records is in the record's sources. Every other option
@@ -88,3 +91,9 @@ a later record, its text kept. A record describes only work in this tree.
 | [0054](0054-daily-read-only-online-verification.md) | Run public-state evidence checks daily in a separate read-only workflow, not in the offline gate | 26 November 2026 | accepted; built; scheduled daily and by hand | RFP-021 S.1; RFP-022 S.1 |
 | [0055](0055-generated-audit-scope.md) | Generate the audit inventory from an explicit production allowlist, tracked files and lockfiles | 26 November 2026 | accepted; built and checked in CI; no independent audit claimed | RFP-021 S.8, R.6; RFP-022 Sec.1 |
 | [0056](0056-user-proof-hop-limit.md) | At the x86-64 minimum a user's own proof carries at most two EIP-2935 hops; an older fact is read under an older record | 27 November 2026 | accepted; measured at the declared minimum's x86-64 shape, no hop declared on the Apple M1; not enforced in code | RFP-021 P.4, F.8 |
+| [0057](0057-lez-v040-as-a-new-selector-tag.md) | Add LEZ v0.4.0 as a selector tag beside the release candidates | 28 November 2026 | accepted; built and run on v0.4.0; rc1 remains the committed default and the test network remains on rc3 until its owner redeploys | RFP-021 S.1, S.2; RFP-022 S.1, R.10 |
+| [0058](0058-squashed-port-with-unpublished-commit-list.md) | Publish the port as one squashed commit and list its unpublished commit ids | 28 November 2026 | accepted; published as commit `6a539b7f`; the catalogue check accepts a listed id only with that commit present | RFP-021 R.1; RFP-022 R.11 |
+| [0059](0059-real-consensus-mainnet-preset-three-second-slots.md) | Use a real-consensus devnet with the mainnet preset and 3-second slots | 28 November 2026 | accepted; built and run locally on 28 November 2026; no public-network or independent-validator claim | RFP-021 F.1, F.2, R.1; RFP-022 F.7, R.10 |
+| [0060](0060-v040-vault-parameters-and-program-layout-refusals.md) | Pin a v0.4.0 vault to its own checkpoint pair and refuse crossed program layouts | 28 November 2026 | accepted; template and refusals built and tested offline; the deployment step rehearsed with the v0.4.0 programs on a Sepolia fork without the refusals; owner redeploy not run | RFP-022 F.7, F.15, S.1 |
+| [0061](0061-privacy-gate-65-byte-actor-entries.md) | Treat each v0.4.0 privacy actor as a 65-byte entry and compare its non-account data | 28 November 2026 | accepted; built and tested; 33 of 33 privacy checks pass in the recorded build-box run | RFP-022 Priv.1, Priv.2, R.11 |
+| [0062](0062-redeploy-refuses-dev-mode-sequencer.md) | Refuse a dev-mode sequencer in the v0.4.0 redeploy | 28 November 2026 | accepted; launcher and runbook guards written; the v0.4.0 redeploy has not run | RFP-021 S.1; RFP-022 Sec.2, Sec.6, S.1 |
