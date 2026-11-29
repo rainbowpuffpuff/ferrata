@@ -1,0 +1,44 @@
+Installing cargo-risczero version 3.1.0
+Downloading cargo-risczero version 3.1.0
+✓ Downloaded cargo-risczero version 3.1.0
+Installing cargo-risczero version 3.1.0
+✓ Installed cargo-risczero version 3.1.0
+✓ Setting cargo-risczero version 3.1.0 as default
+Installing cargo-risczero version 3.1.0
+Downloading cargo-risczero version 3.1.0
+✓ Downloaded cargo-risczero version 3.1.0
+Installing cargo-risczero version 3.1.0
+✓ Installed cargo-risczero version 3.1.0
+✓ Setting cargo-risczero version 3.1.0 as default
+Installing cargo-risczero version 3.0.5
+Downloading cargo-risczero version 3.0.5
+✓ Downloaded cargo-risczero version 3.0.5
+Installing cargo-risczero version 3.0.5
+✓ Installed cargo-risczero version 3.0.5
+✓ Setting cargo-risczero version 3.0.5 as default
+Installing cpp version 2024.1.5
+Downloading cpp version 2024.1.5
+✓ Downloaded cpp version 2024.1.5
+Installing cpp version 2024.1.5
+✓ Installed cpp version 2024.1.5
+✓ Setting cpp version 2024.1.5 as default
+Installing rust version 1.91.1
+Downloading rust version 1.91.1
+✓ Downloaded rust version 1.91.1
+Installing rust version 1.91.1
+✓ Installed rust version 1.91.1
+✓ Setting rust version 1.91.1 as default
+~/.risc0:
+extensions/v3.0.5-cargo-risczero-x86_64-unknown-linux-gnu/cargo-risczero
+extensions/v3.0.5-cargo-risczero-x86_64-unknown-linux-gnu/r0vm
+extensions/v3.1.0-cargo-risczero-x86_64-unknown-linux-gnu/cargo-risczero
+extensions/v3.1.0-cargo-risczero-x86_64-unknown-linux-gnu/r0vm
+toolchains/v1.88.0-rust-x86_64-unknown-linux-gnu
+toolchains/v2024.1.5-cpp-x86_64-unknown-linux-gnu
+~/risc0-home-lez:
+extensions/v3.0.5-cargo-risczero-x86_64-unknown-linux-gnu/cargo-risczero
+extensions/v3.0.5-cargo-risczero-x86_64-unknown-linux-gnu/r0vm
+extensions/v3.1.0-cargo-risczero-x86_64-unknown-linux-gnu/cargo-risczero
+extensions/v3.1.0-cargo-risczero-x86_64-unknown-linux-gnu/r0vm
+toolchains/v1.91.1-rust-x86_64-unknown-linux-gnu
+toolchains/v2024.1.5-cpp-x86_64-unknown-linux-gnu

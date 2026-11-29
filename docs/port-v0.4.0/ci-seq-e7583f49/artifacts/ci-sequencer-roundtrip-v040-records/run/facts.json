@@ -1,0 +1,48 @@
+{
+  "fork": {
+    "block": 12236790,
+    "hash": "0x9e88b36870e4f86eef9e8bc0674d2f2304aac4734dfdf3adcf9bb293a5356d04",
+    "time": "2026-11-29T12:30:12Z",
+    "ageS": 1060,
+    "maxAgeS": 3600,
+    "rpc": "https://ethereum-sepolia-rpc.publicnode.com"
+  },
+  "standInSlot": 11681856,
+  "vault": "0x67aC447386F2ea14eF2Fbf55eF33Ce1d8F386516",
+  "configId": "0xe6a2020581dce2fc1a9665b19e5d6270bd62c69eb167420b40e5a42932146a4d",
+  "deposit": {
+    "tx": "0x44a497d148ce1bdb19496a5b1422467cb60003540322325313776e0f0d6056d7",
+    "denominationWei": "1000000000000000"
+  },
+  "claim": {
+    "tx": "8f7a56794089a3cc12b04b1301ada16023cfa0780e3cebcca1781935a1a4a65c",
+    "holdingAfterClaim": "1000000000000000"
+  },
+  "burn": {
+    "tx": "e8b4b06ada66b32d563d9d73e65a0cf20e6c0c1a0dfdf5abde5198c6c33fd567",
+    "recipient": "0xf59A8742442e8014495c00BF0Fb2EdA60d003eb5",
+    "holdingAfterBurn": "0"
+  },
+  "checkpoint": {
+    "burnRoot": "0x81b36e90c63fb6596da8f9aca2cb727b009dd12bd196c44a76c78f8384bbbb85",
+    "burnCount": "1",
+    "newState": "0x0beef4012032f56e4e59d265bc4b142b62fb4f79e9295f535dc5341de5c1a91a",
+    "tipId": "39",
+    "vaultFinalState": "0x0beef4012032f56e4e59d265bc4b142b62fb4f79e9295f535dc5341de5c1a91a",
+    "burnRootAccepted": true
+  },
+  "release": {
+    "tx": "0xb823bfffad349772a28078a298635293d93d544ea798a9d837d68da641fad3f7",
+    "amountWei": "1000000000000000",
+    "relayFeeWei": "2000000000000",
+    "creditedFeesWei": "1000000000000",
+    "recipientBalanceWei": "997000000000000",
+    "nullifier": "0x12ff8a0ad73205beb560e0a6f70c0547564d320e20018e57253f47f09566ed04",
+    "replay": {
+      "callExit": 1,
+      "revertSelector": "0xcad2ae02",
+      "nullifierUsed": true
+    },
+    "replayRefused": true
+  }
+}

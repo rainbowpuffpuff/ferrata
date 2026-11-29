@@ -1,0 +1,60 @@
+# Sepolia: a Gloas bootstrap of period 1426 (slot 11,681,792) and the period updates from it
+
+Fetched by `scripts/fetch-sepolia-checkpoint.py` between 2026-11-29T10:36:42Z and 2026-11-29T10:36:45Z (UTC). Every request went
+to a public endpoint without an API key, with User-Agent `curl/8`. Responses are stored byte for byte,
+except the `updates` stream, which is split into one file per period with its 8-byte length and 4-byte fork
+digest removed (the digests are listed below). `SHA256SUMS` pins every file.
+
+**Why a new checkpoint.** The attestation program bounds every transaction that creates or extends an
+instance by the weak-subjectivity period of the instance's finalized header, by the sequencer's clock
+(`crates/ferrata-core/src/ws.rs`); the crown run's instance is configured with `ws_period_epochs` 3,532
+(`sepolia_config`). The period-1378 bootstrap of `sepolia-gloas-2026-11-10` (slot 11,288,576, 5 Oct 2026)
+left that period at slot 11,401,632 (2026-10-21T03:26:24Z), so the crown run's `Init`
+from it reverted on LEZ (`crown-live-2`, 12 Nov 2026). On 10 Nov Lodestar served no Gloas-era bootstrap
+(that fixture's SOURCE.md). Now it serves one for its current finalized checkpoint and answers HTTP 500
+"syncCommitteeWitness not available" for earlier ones (recorded below for the period's first checkpoint;
+on 12 Nov 2026 around 10:40Z also for the first 24 epoch-start checkpoints of period 1411, by a first version
+of this script, and for the 7 checkpoints before the then finalized one, by hand), so the bootstrap is the
+checkpoint Lodestar had finalized at the fetch.
+
+**The period's update is older than the bootstrap, and still taken.** Lodestar's best update of the
+bootstrap's period finalizes that period's first checkpoint, before the bootstrap. A store fresh from the
+bootstrap does not know the next sync committee, so the update is relevant all the same: it carries the next
+committee of the store's own period (`validate_light_client_update`'s `update_has_next_sync_committee`;
+`crates/ferrata-core/src/validate.rs`), and `apply_light_client_update` adopts that committee without moving
+the finalized header. The store then follows the chain into the next period, as the old fixture's did.
+
+**When this checkpoint leaves the period.** Slot 11,681,792 is in epoch 365,056; its period ends
+at the start of epoch 368,589, slot 11,794,848, **2026-12-14T18:09:36Z**. An `Init` from
+this checkpoint is valid only before then (each later transaction is bounded by the period of the store's
+finalized header at that time, which the updates move forward).
+
+| | |
+|---|---|
+| chain | Sepolia: chain id 11155111, `genesis_validators_root` 0xd8ea171f3c94aea21ebc42a1ed61052acf3f9209c00e4efbaaddac09ed9b8078; Gloas since epoch 353,024 (version 0x90000076) |
+| bootstrap (Gloas layout, 25,472 bytes) | slot 11,681,792 (2026-11-29T01:18:24Z), period 1426, block root 0x9b2b8d49af4febeb0934b0810cd0ad364acb7cbe5fa6dcbc4c328eea6f33fade (the second provider's, `beacon_header_11681792_second.json`) |
+| its weak-subjectivity end (3,532 epochs) | slot 11,794,848, 2026-12-14T18:09:36Z |
+| finality update (Gloas) | attested slot 11,684,576, signature slot 11,684,577, 490/512 signers; finalized slot 11,684,512, root 0xb18d5128e53022a48facc561c0da15936ef6bb207950ac0d75e7c7c7eff75cd1 |
+
+| period | layout | fork digest | attested slot | signature slot | finalized slot | signers | relevant to the bootstrapped store as |
+|---|---|---|---|---|---|---|---|
+| 1426 | gloas | 0x669e6c11 | 11681856 | 11681857 | 11681792 | 490/512 | newer than the bootstrap |
+
+Cross-checks made by the script: the bootstrap is in the Gloas layout and its header hashes to the root the
+second beacon provider (ethereum-sepolia-beacon-api.publicnode.com) reports as canonical at its slot; every
+update is attested, signed and finalized in its own period, carries a next sync committee, and is relevant
+to the bootstrapped store (last column); the second provider reports the root of every finalized header
+named (`beacon_header_*_second.json`), the finality update's included. The bootstrap's committee branch and
+the updates' signatures are verified by the
+light client itself (`crown-driver check --chain sepolia`, the driver's tests, and the program's `Init`).
+
+## Requests
+
+| UTC | endpoint | request | file | note |
+|---|---|---|---|---|
+| 2026-11-29T10:36:42Z | https://lodestar-sepolia.chainsafe.io | `GET /eth/v1/beacon/light_client/finality_update` | finality_update.ssz | gloas |
+| 2026-11-29T10:36:43Z | https://ethereum-sepolia-beacon-api.publicnode.com | `GET /eth/v1/beacon/headers/11681792` |  |  |
+| 2026-11-29T10:36:43Z | https://lodestar-sepolia.chainsafe.io | `GET /eth/v1/beacon/light_client/bootstrap/0x9b2b8d49af4febeb0934b0810cd0ad364acb7cbe5fa6dcbc4c328eea6f33fade` |  | gloas |
+| 2026-11-29T10:36:44Z | https://lodestar-sepolia.chainsafe.io | `GET /eth/v1/beacon/light_client/updates?start_period=1426&count=1` |  | gloas |
+| 2026-11-29T10:36:45Z | https://ethereum-sepolia-beacon-api.publicnode.com | `GET /eth/v1/beacon/headers/11681792` | beacon_header_11681792_second.json |  |
+| 2026-11-29T10:36:45Z | https://ethereum-sepolia-beacon-api.publicnode.com | `GET /eth/v1/beacon/headers/11684512` | beacon_header_11684512_second.json |  |

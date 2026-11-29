@@ -1,0 +1,4 @@
+<scratch>/run/sequencer_home is set up
+  channel signing public key  5b8e123abec117fceadacb13fe6ed0a3bb76163f6c5f1baad094b3451b512bf9
+`start` creates the channel if it does not exist yet.
+Creating the channel stakes that key at genesis.
