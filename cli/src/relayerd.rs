@@ -989,16 +989,10 @@ impl Daemon {
         let (old_max, old_priority) =
             (alloy::consensus::Transaction::max_fee_per_gas(&old), old.max_priority_fee_per_gas().unwrap_or(0));
         let (max_fee, priority) = replacement_fees(old_max, old_priority, self.max_fee_per_gas)?;
-        // A release's bump is priced against its fee like its first send: one that would cost more than the release
-        // pays is not replaced, and the transaction waits as it is (a second reviewer's M-2).
-        if let Err(e) = self.check_release_profit(Some(old.gas_limit()), max_fee, f.fee_wei) {
-            log(
-                &self.sink,
-                "inflight-pending",
-                json!({ "key": f.key, "nonce": f.nonce, "hash": f.hash, "reason": format!("not replaced: {e:#}") }),
-            );
-            return Ok(false);
-        }
+        // A transaction already broadcast is seen through to the hard ceiling (--max-fee-per-gas), whether its fee
+        // still pays for it or not: refusing the bump left the same refusal at every round, with every later duty
+        // behind the stuck nonce (an independent review's M-2). The loss is bounded by the ceiling, and it is said.
+        let pays = self.check_release_profit(Some(old.gas_limit()), max_fee, f.fee_wei).err().map(|e| format!("{e:#}"));
         let tx = TransactionRequest::default()
             .with_from(self.r.me)
             .with_to(self.r.vault)
@@ -1022,7 +1016,7 @@ impl Daemon {
             json!({ "key": f.key, "nonce": f.nonce, "oldHash": previous, "hash": f.hash,
                     "oldMaxFeePerGas": old_max, "maxFeePerGas": max_fee,
                     "oldMaxPriorityFeePerGas": old_priority, "maxPriorityFeePerGas": priority,
-                    "bumpPercent": 12.5, "sameNonce": true }),
+                    "bumpPercent": 12.5, "sameNonce": true, "atALoss": pays }),
         );
         let rc = self.wait_receipt(f.hash.expect("set")).await?;
         self.mined(&rc, f.nonce)?;
@@ -2217,7 +2211,9 @@ mod tests {
             request: None,
             max_fee_per_gas: Some(old_max),
             max_priority_fee_per_gas: Some(old_priority),
-            fee_wei: None,
+            // A fee that does not pay for the bump (an independent review's M-2): the bump is sent all the same,
+            // within the ceiling, and said to be at a loss, rather than wedging the relayer.
+            fee_wei: Some(U256::from(1u64)),
         };
         f.save(&dir).unwrap();
         let lines = Arc::new(std::sync::Mutex::new(Vec::<Value>::new()));
@@ -2282,6 +2278,8 @@ mod tests {
         assert_eq!(alloy::consensus::Transaction::max_fee_per_gas(&replacement), old_max * 9 / 8);
         assert_eq!(replacement.max_priority_fee_per_gas(), Some(old_priority * 9 / 8));
         assert!(Inflight::load(&dir).unwrap().is_none());
+        let replaced = lines.lock().unwrap().iter().find(|v| v["event"] == "inflight-replaced").cloned().unwrap();
+        assert!(replaced["atALoss"].as_str().is_some_and(|r| r.contains("not profitable")), "{replaced}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
