@@ -1584,16 +1584,20 @@ mod tests {
         let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target/unit-tmp/release-meta");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let journal: Vec<u8> = (0u8..=255).cycle().take(300).collect();
-        let meta = write_release_meta(&dir.join("release.input"), &journal).unwrap();
+        // The rc3 build's bytes for this journal, written out rather than recomputed with the serializer under test: its
+        // `serde_json::to_vec_pretty(&json!({"kind": "release", "journal": hex}))`, where serde_json sorts the keys
+        // (cli/lockfiles/Cargo.lock.v0.4.0-rc3: no `preserve_order`, its serde_json takes no indexmap), indents by two
+        // spaces and ends at the closing brace (no newline).
+        let meta = write_release_meta(&dir.join("release.input"), &[0x00, 0x01, 0xab, 0xff]).unwrap();
         assert_eq!(meta, dir.join("release.json"));
-        let rc3 = serde_json::to_vec_pretty(&serde_json::json!({ "kind": "release", "journal": hex::encode(&journal) }))
-            .unwrap();
-        let written = std::fs::read(&meta).unwrap();
-        assert_eq!(written, rc3);
+        assert_eq!(std::fs::read(&meta).unwrap(), b"{\n  \"journal\": \"0001abff\",\n  \"kind\": \"release\"\n}".to_vec());
+        // A whole journal (a release's is 352 bytes) reads back as written.
+        let journal: Vec<u8> = (0u8..=255).cycle().take(352).collect();
+        let written = std::fs::read(write_release_meta(&dir.join("release.input"), &journal).unwrap()).unwrap();
         let read: serde_json::Value = serde_json::from_slice(&written).unwrap();
         assert_eq!(read["kind"], "release");
         assert_eq!(hex::decode(read["journal"].as_str().unwrap()).unwrap(), journal);
+        assert_eq!(written.last(), Some(&b'}'));
     }
 
     /// Review M1 (22 November 2026), the journal's half: `ferrata release` and `ferrata recover` read this seed's
