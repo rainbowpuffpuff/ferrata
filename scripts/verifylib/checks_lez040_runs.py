@@ -984,28 +984,37 @@ GH_SEQ_JOBS = {
 GH_SETUP_STEPS = ("Set up job", "Complete job", "Set up runner", "Complete runner")  # the last two: a runner's hooks
 # Where a recorded job ran: scripts/fetch-ci-run.py's `ran_on` ("hosted": GitHub's runners; "desktop": the owner's
 # self-hosted desktop runners, .github/workflows/ci.yml's header), held to the labels and runner group it recorded beside
-# it (GitHub's runners: their group, "GitHub Actions", and no self-hosted label). A
-# record without them was fetched before the script recorded them; it predates the desktop runners when its run was
-# created before DESKTOP_SINCE, the moment of the first run that could reach them (sequencer.yml's dispatch 46243930155
-# and ci.yml's push 46243924995 of 29 November 2026, at 08:43:08Z and later): every job of this repository ran on
-# GitHub's runners until then. A gate counts only a job run on GitHub's runners (the run of record, a manual run with
-# `hosted` set); a desktop run is shown and checked like any other, and gates nothing (ci_gates).
-DESKTOP_SINCE = "2026-11-29T08:43:00Z"
+# it (GitHub's runners: their group, "GitHub Actions", and no self-hosted label). A record without them was fetched
+# before the script recorded them: its jobs ran on GitHub's runners when the workflow at the run's commit names nothing
+# but GitHub's images in its runs-on (every job of this repository's workflows did until the desktop runners' routing,
+# 29 November 2026); otherwise where they ran is not known. A gate counts only a job run on GitHub's runners (the run
+# of record, a manual run with `hosted` set); a desktop run is shown and checked like any other, and gates nothing
+# (ci_gates).
 RAN_ON = {"hosted": "GitHub's runners", "desktop": "the desktop runners"}
 HOSTED_IF = "runner.environment == 'github-hosted'"
 DESKTOP_IF = "runner.environment == 'self-hosted'"
+HOSTED_IMAGE = re.compile(r"(?:ubuntu|macos|windows)-[a-z0-9.]+")
 
 
-def _ran_on(record: dict, job: dict):
-    """"hosted", "desktop", or None when the record does not say (or says it against its own labels)."""
+def _hosted_only(git_dir, sha: str, workflow: str) -> bool:
+    """Whether .github/workflows/<workflow>.yml at `sha` sends every job to one of GitHub's images by name."""
+    import subprocess
+    then = subprocess.run(["git", "show", f"{sha}:.github/workflows/{workflow}.yml"], cwd=git_dir, capture_output=True,
+                          text=True)
+    runs_on = re.findall(r"^\s+runs-on:\s*(.*?)\s*$", then.stdout, re.M) if then.returncode == 0 else []
+    return bool(runs_on) and all(HOSTED_IMAGE.fullmatch(r.split(" #", 1)[0].strip().strip("'\"")) for r in runs_on)
+
+
+def _ran_on(record: dict, job: dict, hosted_only: bool = False):
+    """"hosted", "desktop", or None when the record does not say (or says it against its own labels and group); a
+    record without them: "hosted" when the run's workflow sent every job to GitHub's images (hosted_only)."""
     if "ran_on" in job or "labels" in job:
         where, labels = job.get("ran_on"), job.get("labels")
         hosted = isinstance(labels, list) and "self-hosted" not in labels and job.get("runner_group") == "GitHub Actions"
         if where in RAN_ON and isinstance(labels, list) and hosted == (where == "hosted"):
             return where
         return None
-    created = str((record.get("run") or {}).get("created_at") or "")
-    return "hosted" if re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", created) and created < DESKTOP_SINCE else None
+    return "hosted" if hosted_only else None
 
 
 def _step_conclusion(step_if: str, where: str) -> str:
@@ -1186,6 +1195,7 @@ def _ci_record(ctx, base: str, run_id: int, sha: str, meta: dict, jobs: dict, pr
                       ("head_branch", meta.get("branch", "lez-040")), ("name", meta.get("workflow"))):
         _same(problems, f"{base}/run.json", key, run.get(key), want)
     by_name = {j.get("name"): j for j in record.get("jobs", [])}
+    hosted_only = _hosted_only(getattr(ctx, "git_dir", None) or ctx.root, sha, str(meta.get("workflow")))
     shown = []
     for name, (conclusion, totals) in jobs.items():
         job = by_name.get(name)
@@ -1194,7 +1204,7 @@ def _ci_record(ctx, base: str, run_id: int, sha: str, meta: dict, jobs: dict, pr
             continue
         _same(problems, f"{base}/run.json", f"{name}: conclusion", job.get("conclusion"), conclusion)
         _same(problems, f"{base}/run.json", f"{name}: head_sha", job.get("head_sha"), sha)
-        ran_on = _ran_on(record, job)
+        ran_on = _ran_on(record, job, hosted_only)
         if where is not None:
             where[name] = ran_on
         if ran_on is None:

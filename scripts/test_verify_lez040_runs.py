@@ -900,22 +900,28 @@ class Lez040CiRunWhereTests(unittest.TestCase):
 
     def test_ran_on_from_the_record(self):
         ran_on = checks_lez040_runs._ran_on
-        before, after = {"run": {"created_at": "2026-11-29T03:52:33Z"}}, {"run": {"created_at": "2026-11-29T09:00:00Z"}}
-        self.assertEqual(ran_on(before, {}), "hosted")  # fetched before labels were recorded, before the runners existed
-        self.assertIsNone(ran_on(after, {}))  # after: it must say
-        self.assertIsNone(ran_on({"run": {}}, {}))
-        self.assertIsNone(ran_on({"run": {"created_at": "yesterday"}}, {}))
+        self.assertEqual(ran_on({}, {}, hosted_only=True), "hosted")  # fetched before labels; the workflow GitHub's only
+        self.assertIsNone(ran_on({}, {}))  # the workflow could send a job to the desktop: it must say
         gh = {"labels": ["ubuntu-latest"], "runner_group": "GitHub Actions"}
-        self.assertEqual(ran_on(after, dict(gh, ran_on="hosted")), "hosted")
-        self.assertEqual(ran_on(after, {"labels": self.DESKTOP_LABELS, "runner_group": "Default", "ran_on": "desktop"}),
+        self.assertEqual(ran_on({}, dict(gh, ran_on="hosted")), "hosted")
+        self.assertEqual(ran_on({}, {"labels": self.DESKTOP_LABELS, "runner_group": "Default", "ran_on": "desktop"}),
                          "desktop")
-        self.assertIsNone(ran_on(after, {"labels": self.DESKTOP_LABELS, "runner_group": "Default", "ran_on": "hosted"}))
-        self.assertIsNone(ran_on(after, dict(gh, ran_on="desktop")))  # against its labels and group
+        self.assertIsNone(ran_on({}, {"labels": self.DESKTOP_LABELS, "runner_group": "Default", "ran_on": "hosted"}))
+        self.assertIsNone(ran_on({}, dict(gh, ran_on="desktop")))  # against its labels and group
         # a hosted label on a runner of another group (a self-hosted runner can carry any label) is no hosted run
-        self.assertIsNone(ran_on(after, {"labels": ["ubuntu-latest"], "runner_group": "Default", "ran_on": "hosted"}))
-        self.assertIsNone(ran_on(after, {"labels": ["ubuntu-latest"], "ran_on": "hosted"}))  # group not recorded
-        self.assertIsNone(ran_on(before, {"labels": ["ubuntu-latest"], "ran_on": None}))  # no runner took it
-        self.assertIsNone(ran_on(before, {"ran_on": "hosted"}))  # labels missing beside it
+        self.assertIsNone(ran_on({}, {"labels": ["ubuntu-latest"], "runner_group": "Default", "ran_on": "hosted"}))
+        self.assertIsNone(ran_on({}, {"labels": ["ubuntu-latest"], "ran_on": "hosted"}, hosted_only=True))  # no group
+        self.assertIsNone(ran_on({}, dict(gh, ran_on=None), hosted_only=True))  # no runner took it
+        self.assertIsNone(ran_on({}, {"ran_on": "hosted"}, hosted_only=True))  # labels missing beside it
+
+    def test_hosted_only_from_the_workflow_at_the_commit(self):
+        hosted_only = checks_lez040_runs._hosted_only
+        self.assertTrue(hosted_only(ROOT, "37769a33", "sequencer"))  # before the desktop routing
+        self.assertTrue(hosted_only(ROOT, "37769a33", "ci"))
+        self.assertFalse(hosted_only(ROOT, "ed1b50d3", "sequencer"))  # the routing's first commit
+        self.assertFalse(hosted_only(ROOT, "ed1b50d3", "ci"))
+        self.assertFalse(hosted_only(ROOT, "37769a33", "no-such-workflow"))
+        self.assertFalse(hosted_only(ROOT, "0" * 40, "ci"))
 
     def test_fetch_ci_run_records_where(self):
         import importlib.util
@@ -932,10 +938,18 @@ class Lez040CiRunWhereTests(unittest.TestCase):
         self.assertEqual(mod.where(dict(gh, runner_name=None)), (["ubuntu-latest"], "GitHub Actions", None))
         self.assertEqual(mod.where(dict(gh, runner_name="")), (["ubuntu-latest"], "GitHub Actions", None))
 
-    def test_a_record_after_the_desktop_runners_must_say_where(self):
-        def change(record):
-            record["run"]["created_at"] = "2026-11-29T09:00:00Z"
-        self._fails(self._edit(self.BASE, change), "where it ran is not recorded")
+    def test_a_record_whose_workflow_could_reach_the_desktop_must_say_where(self):
+        # the same record held to a commit whose ci.yml can send a job to the desktop runners (the entry's commit
+        # changed with the run's): without labels, where its jobs ran is not known
+        problems = []
+        base, run_id, sha, meta, jobs = next(e for e in checks_lez040_runs.CI_RUNS if e[0] == self.BASE)
+        real = checks_lez040_runs._hosted_only
+        try:
+            checks_lez040_runs._hosted_only = lambda *a: False
+            checks_lez040_runs._ci_record(Ctx(root=ROOT, git_dir=ROOT), base, run_id, sha, meta, jobs, problems)
+        finally:
+            checks_lez040_runs._hosted_only = real
+        self.assertTrue(any("where it ran is not recorded" in p for p in problems), problems)
 
     def test_ran_on_against_its_labels(self):
         def change(record):
