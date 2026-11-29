@@ -37,20 +37,29 @@ Which inputs reproduce their recorded journal under this tree's guests was check
 
 | Fixture | Run and inputs | Seals |
 |---|---|---|
-| `zone-bridge-v040.json` | `e2e/runs/zone-bridge-v040` (the zone piece's run: four LEZ v0.4.0 sequencers on Logos Blockchain 0.4.0-rc.2, the v0.4.0 bridge and attestation programs, a public and a private claim and burn, four attestors certified by their sequencers' channel keys, three of four attestations; proven on the build box) | checkpoint (`checkpoint_b_lez040`), two releases (`release_31`) |
-| `zone-v040-four-keys.json` | `e2e/runs/zone-v040-four-keys-1` (four LEZ v0.4.0 sequencers on Logos Blockchain 0.4.0-rc.2): its real blocks 1..=26 and the real inscription of T = 24; three stand-in attestors certified by stand-in channel keys; the input written and held by checkpoint-core's test `the_v040_vault_fixture_is_this_rule_b_checkpoint` ([`inputs/zone-v040-four-keys-1/`](inputs/zone-v040-four-keys-1/)); proven on the build box's CPU, wrapped by RISC Zero's Groth16 prover image (`checkpoint/results/lez-0-4-0/proof-four-keys/`) | checkpoint (`checkpoint_b_lez040`); the zone ran no bridge program, so no burn and no release |
+| `zone-bridge-v040.json` (**pre-F-1**) | `e2e/runs/zone-bridge-v040` (the zone piece's run: four LEZ v0.4.0 sequencers on Logos Blockchain 0.4.0-rc.2, the v0.4.0 bridge and attestation programs, a public and a private claim and burn, four attestors certified by their sequencers' channel keys, three of four attestations; proven on the build box) | pre-F-1 checkpoint (`checkpoint_b_lez040`, 17-word journal), two releases (`release_31`) |
+| `zone-bridge-v040-f1.json` | `e2e/runs/zone-bridge-v040-f1` (the round trip's checkpoint proven again after F-1, with the checkpoint-fee recipient as journal word 17; its two release seals are unchanged) | post-F-1 checkpoint (`checkpoint_b_lez040`), two releases (`release_31`) |
+| `zone-v040-four-keys.json` (**pre-F-1**) | `e2e/runs/zone-v040-four-keys-1` (four LEZ v0.4.0 sequencers on Logos Blockchain 0.4.0-rc.2): its real blocks 1..=26 and the real inscription of T = 24; three stand-in attestors certified by stand-in channel keys; the input written and held by checkpoint-core's test `the_v040_vault_fixture_is_this_rule_b_checkpoint` ([`inputs/zone-v040-four-keys-1/`](inputs/zone-v040-four-keys-1/)); proven on the build box's CPU, wrapped by RISC Zero's Groth16 prover image (`checkpoint/results/lez-0-4-0/proof-four-keys/`) | pre-F-1 checkpoint (`checkpoint_b_lez040`); the zone ran no bridge program, so no burn and no release |
 
-`ZoneV040.t.sol` (15 cases, none skipped): the deploy template pins this program (and the unchanged release program); the journal (n = 4, t = 3, floors 3 and 2, tip 24); candidate, the wait,
-final; every journal word bound by the real seal, each checkpoint field changed alone refused, the same seal on another
-chain refused; one flipped byte in any proof word refused; vaults
-pinning rc3's or rc1's rule (B) program, other floors or three keys refuse it; a vault pinning `checkpoint_b_lez040`
-refuses the rc3 zone's real proof (`zone-bridge-rc3.json`); a vault at another address than the journal names refuses it;
-`ZoneV040Gas`. A v0.4.0 release with a real seal needs a
-v0.4.0 zone's burns under a checkpoint: `ZoneBridgeV040.t.sol` (11 cases, none skipped) runs the four-key suite's
-seven tests (ZoneBridgeRc3Fixture) on `zone-bridge-v040.json`'s seals, and four of its own: the run's parameters and
-the deploy template pin the proven programs; a vault pinning rc3's rule (B) program refuses the checkpoint and no
-release passes before it; on another chain the checkpoint and a release are refused; both releases are under its burn
-root.
+`ZoneV040.t.sol` (15 cases, none skipped; **pre-F-1**): the deploy template at the time pinned this program (and the
+unchanged release program); the journal (n = 4, t = 3, floors 3 and 2, tip 24); candidate, the wait, final; every journal
+word bound by the real seal, each checkpoint field changed alone refused, the same seal on another chain refused; one
+flipped byte in any proof word refused; vaults pinning rc3's or rc1's rule (B) program, other floors or three keys refuse
+it; a vault pinning `checkpoint_b_lez040` refuses the rc3 zone's real proof (`zone-bridge-rc3.json`); a vault at another
+address than the journal names refuses it; `ZoneV040Gas`.
+
+A v0.4.0 release with a real seal needs a v0.4.0 zone's burns under a checkpoint. `ZoneBridgeV040.t.sol` (11 cases, none
+skipped; **pre-F-1**) runs the four-key suite's seven tests (ZoneBridgeRc3Fixture) on `zone-bridge-v040.json`'s seals,
+and four of its own: the run's parameters and the deploy template at the time pinned the proven programs; a vault pinning
+rc3's rule (B) program refuses the checkpoint and no release passes before it; on another chain the checkpoint and a
+release are refused; both releases are under its burn root. These old fixtures are not pinned by the current template.
+Since F-1 the template pins rule (A) `0x250c31ce…` and rule (B) `0x839ee9f3…`, and `deploy_core.py` deploys
+`FerrataVaultV040`.
+
+`ZoneBridgeV040F1.t.sol` is the post-F-1 real-proof test, using `zone-bridge-v040-f1.json`. It deploys
+`FerrataVaultV040`, submits the 18-word checkpoint with `submitCandidate(c, prover, seal)`, finalizes it, and pays both
+releases. It also checks the prover binding and that the current template pins the post-F-1 rule (B) and unchanged
+release programs. This test is not a post-F-1 fork rehearsal of the owner deployment.
 
 ## Kept as records of RISC Zero 3.0.5, skipped: 47 of the 150 cases, every rule (A) case among them
 

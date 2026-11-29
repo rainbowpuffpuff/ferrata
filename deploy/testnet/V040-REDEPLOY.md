@@ -259,11 +259,13 @@ MODAL_PROFILE=OWNER_PROFILE modal run vault/script/deploy_sepolia.py --params P.
 `d0fdcac9…`) and `checkpoint_b_lez040.bin` (after F-1: sha256 `2f388bdef700b28b361e91285c78b6e05604d4ef30567eab36d7e21da9be777c`,
 453,500 bytes; the pre-F-1 binary `c6ce9c21…` must not be pinned).
 The vault's parameters file follows `vault/script/params/sepolia-v040.template.json` (its rule (B) and release ids are
-the ones above); `deploy_core.py` refuses a v0.4.0 id beside a release candidate's. The vault step with these programs
-was rehearsed on a fork of Sepolia (`vault/results/fork-rehearsal-v040/`, lez-040r-vault: `script/deploy.sh` as the owner
-runs it, the vault at the address the v0.4.0 zone's configuration names, the round trip's checkpoint final and both
-releases paid), and `vault/test/real/ZoneBridgeV040.t.sol` (lez-040r-vault) runs the round trip's real seals against
-RISC Zero's verifier.
+the ones above); `deploy_core.py` refuses a v0.4.0 id beside a release candidate's. The fork record
+`vault/results/fork-rehearsal-v040/` is **pre-F-1**, not a rehearsal of this deployment: it used the old ids
+`0xfb78cb93…`/`0x04a6ba29…`, `FerrataVault`, and 17-word two-argument submission. Its recipe
+`vault/script/fork-rehearsal-31.sh` now fails at id resolution, and `vault/test/real/ZoneBridgeV040.t.sol` tests the
+same old real seals. `vault/test/real/ZoneBridgeV040F1.t.sol` is the post-F-1 real-proof test. A post-F-1 fork rehearsal
+with `FerrataVaultV040`, the new pair `0x250c31ce…`/`0x839ee9f3…`, and three-argument
+`submitCandidate(c, prover, seal)` has not been run yet. Run one before the live redeploy and record it separately.
 
 Expected: dry and live vault deployments bind slot 2 to the new config id; `bridge-start --dry` prints `"ok": true`; pairing/attestor setup creates fresh state, and the three bridge units become active. Fund the new watcher/relayer addresses before live start as the existing installer instructs. The old vault remains on Sepolia but is not part of this zone.
 

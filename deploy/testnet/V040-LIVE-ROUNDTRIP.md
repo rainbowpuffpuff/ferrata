@@ -200,15 +200,21 @@ fork (0.0127 ETH at 1 gwei).
 
 The record: [`results/v040-live-roundtrip-dryrun/`](results/v040-live-roundtrip-dryrun/README.md).
 
-1. **The Sepolia side on a fork**: `vault/script/fork-rehearsal-31.sh` with the v0.4.0 zone run's real proofs
-   (`FERRATA_REHEARSAL_RUN=../e2e/runs/zone-bridge-v040`, fixture `test/real/fixtures/zone-bridge-v040.json`): anvil
-   forked from a public Sepolia endpoint at block 12,231,782, the vault deployed by `script/deploy.sh` as the owner
-   runs it (eight transactions, impersonated deployer), the deposits, the checkpoint submitted with its real
-   `checkpoint_b_lez040` seal and final after Δ, both releases paid with their real `release_31` seals, a replay
-   refused, and the watcher's and freeze authority's controls against a forged seal: **FORK REHEARSAL 31 OK**. These
-   are the Sepolia transactions of §2.1, 2.7 and 2.8 (the CLI and the relayer send the same calls), on Sepolia's
-   state, but executed by anvil 1.5.1 under rules earlier than Amsterdam's, which Sepolia now runs: its gas is not
-   Sepolia's (§3).
+1. **The pre-F-1 Sepolia side on a fork (historical record)**: `vault/script/fork-rehearsal-31.sh` with the v0.4.0
+   zone run's real proofs (`FERRATA_REHEARSAL_RUN=../e2e/runs/zone-bridge-v040`, fixture
+   `test/real/fixtures/zone-bridge-v040.json`): anvil forked from a public Sepolia endpoint at block 12,231,782, the
+   vault deployed by `script/deploy.sh` as the owner runs it (eight transactions, impersonated deployer), the deposits,
+   the checkpoint submitted with its real `checkpoint_b_lez040` seal and final after Δ, both releases paid with their
+   real `release_31` seals, a replay refused, and the watcher's and freeze authority's controls against a forged seal:
+   **FORK REHEARSAL 31 OK**. These are the Sepolia transactions of §2.1, 2.7 and 2.8 (the CLI and the relayer send the
+   same calls), on Sepolia's state, but executed by anvil 1.5.1 under rules earlier than Amsterdam's, which Sepolia now
+   runs: its gas is not Sepolia's (§3).
+
+   This run used the old ids `0xfb78cb93…`/`0x04a6ba29…`, `FerrataVault`, and 17-word two-argument submission. It did
+   not rehearse the post-F-1 deployment. Its recipe now fails at id resolution. `vault/test/real/ZoneBridgeV040F1.t.sol`
+   is the post-F-1 real-proof test, but it is not a fork rehearsal. A post-F-1 fork rehearsal with `FerrataVaultV040`,
+   the new pair `0x250c31ce…`/`0x839ee9f3…`, and three-argument `submitCandidate(c, prover, seal)` has not been run yet.
+   Run and record one before the live redeploy.
 2. **The capture against Sepolia itself (reads only)**: `lez/scripts/fetch-attest-fixture.py --network sepolia` fetched
    Sepolia's newest finality update (Gloas layout), the execution block it finalizes, `eth_getProof` of an existing
    Sepolia vault's slots 0 and 1 there and its deposits, and the period update that gives the signing committee
