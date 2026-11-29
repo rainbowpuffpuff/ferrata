@@ -74,6 +74,13 @@ core_start() {
 modules_up() { # load lez_core and the module (installed once)
   ctl module load lez_core >> "$M/logos-daemon.txt" 2>&1 && ctl module load ferrata_bridge_module >> "$M/logos-daemon.txt" 2>&1
 }
+modules_again() { # after the kill (the daemon still runs): each module reloaded, or loaded if Logos Core dropped it, as
+  # modules/scripts/send-stack-kill.sh's reload_hosts does
+  local m
+  for m in lez_core ferrata_bridge_module; do
+    ctl module reload "$m" >> "$M/logos-daemon.txt" 2>&1 || ctl module load "$m" >> "$M/logos-daemon.txt" 2>&1 || return 1
+  done
+}
 # The hosts of these modules in this session (logos_host ... --name MODULE ... S/...), as modules/scripts/
 # send-stack-kill.sh finds them; Logos Core's own modules (capability_module and the rest) are left running.
 host_pids() { # MODULE...
@@ -143,7 +150,8 @@ echo "trap sendTransaction" > "$HP/ctl"; rm -f "$HP/ctl.hit"
 say "R.7: the proxy traps lez_core's next sendTransaction; the private claim started through the module"
 ( call claim '{"leaf_index": 0, "private": true, "wait": true}' ) > "$W/claim-1.out" 2>&1 &
 CLAIM_PID=$!; n=$((n + 1))   # the subshell's call used this index
-for _ in $(seq 1800); do [ -s "$HP/ctl.hit" ] && break; kill -0 $CLAIM_PID 2>/dev/null || break; sleep 0.5; done
+# Up to 45 min: the module gives lez_core's send (its proof first) 40 (calls/src/lez.rs, SEND_MS).
+for _ in $(seq 5400); do [ -s "$HP/ctl.hit" ] && break; kill -0 $CLAIM_PID 2>/dev/null || break; sleep 0.5; done
 [ -s "$HP/ctl.hit" ] || { cat "$W/claim-1.out"; die "the claim ended before its sendTransaction reached the proxy"; }
 say "R.7: the claim's proven transaction reached the proxy and is held there: $(tail -n 1 "$HP/ctl.hit")"
 sleep 2
@@ -155,10 +163,14 @@ check "the hosts of ferrata_bridge_module, then lez_core, SIGKILLed while the pr
 # The claim's logosctl call ends once Logos Core sees its module gone; if it has not within 120 s it is stopped here.
 for _ in $(seq 240); do kill -0 $CLAIM_PID 2>/dev/null || break; sleep 0.5; done
 if kill -0 $CLAIM_PID 2>/dev/null; then
-  say "R.7: the claim's logosctl call had not returned 120 s after the kill: stopped"
-  for p in $(pgrep -f -- "--config-dir $S" 2>/dev/null); do
-    tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null | grep -q 'call ferrata_bridge_module' && kill "$p" 2>/dev/null
+  say "R.7: the claim's logosctl call had not returned 120 s after the kill: stopped (TERM, then KILL)"
+  for sig in TERM KILL; do
+    for p in $(pgrep -f -- "--config-dir $S" 2>/dev/null); do
+      tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null | grep -q 'call ferrata_bridge_module' && kill -s "$sig" "$p" 2>/dev/null
+    done
+    for _ in $(seq 20); do kill -0 $CLAIM_PID 2>/dev/null || break; sleep 0.5; done
   done
+  kill -0 $CLAIM_PID 2>/dev/null && kill -KILL $CLAIM_PID 2>/dev/null
 fi
 wait $CLAIM_PID 2>/dev/null
 check "neither module's host left" "0" "$(host_pids ferrata_bridge_module lez_core | wc -w)"
@@ -183,7 +195,7 @@ check "LEZ: the zone went on making blocks" "yes" \
   "$(jq -n --slurpfile a "$M/chain-before.json" --slurpfile b "$M/chain-after-kill.json" -r 'if $b[0].lez.head > $a[0].lez.head then "yes" else "no" end')"
 
 # 5. The modules loaded again, the session opened again on the same wallet files, the claim made again.
-modules_up || die "module load (after the kill)"
+modules_again || die "module reload (after the kill)"
 ctl module list --json < /dev/null > "$M/modules-after-kill.json" 2>&1 || true
 call open "$OPEN" || die "open (after the kill)"
 call lez "$LEZ_OPEN" || die "lez_core did not open the user's wallet again"
@@ -217,10 +229,18 @@ if ! call release '{"burn_index": 0}'; then
   bash "$REPO/e2e/seqnet/ops.sh" pass-time 121 "the release delay (120 s after finalizeAttested)" || die "pass-time"
   call release '{"burn_index": 0}' || die "release"
 fi
-check "the release paid the fresh address (wei, after the vault's fee)" "yes" \
-  "$(b="$(cast balance "$FRESH" --rpc-url "$RPC")"; [ "${b:-0}" -gt 0 ] 2>/dev/null && echo yes || echo "no ($b)")"
 call lez_report '{}'; jq '.result' "$W/reply-$n.json" > "$M/lez-report.json"
-bash "$REPO/e2e/seqnet/ops.sh" chain "$FRESH" > "$M/chain-end.json" || true
+bash "$REPO/e2e/seqnet/ops.sh" chain "$FRESH" > "$M/chain-end.json" || die "ops.sh chain"
+# The vault's Release events (data words: amount, relayer, relay fee, burn root): one to the fresh address, for the whole
+# denomination burned; the fresh address paid 997000000000000 wei, as every seqnet run's release has paid (the relay
+# fee and the schedule's fees deducted).
+check "Ethereum: one Release to the fresh address, of the 0.001 ETH burned; the fresh address holds 997000000000000 wei" \
+  "1 1000000000000000 997000000000000" "$(python3 -I -c '
+import json, sys
+j = json.load(open(sys.argv[1])); fresh = sys.argv[2].lower()[2:]
+logs = [l for l in j["eth"]["logs"].get("Release", []) if l["topics"][2][-40:].lower() == fresh]
+amount = int(logs[0]["data"][2:66], 16) if logs else -1
+print(len(logs), amount, j["eth"].get("fresh", {}).get("balance_wei", "?"))' "$M/chain-end.json" "$FRESH")"
 records
 say "R.7: $(grep -c '^PASS' "$M/checks.txt") passed, $fails failed"
 [ "$fails" = 0 ] || die "R.7: $fails checks failed ($M/checks.txt)"
