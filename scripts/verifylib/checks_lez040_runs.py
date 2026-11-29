@@ -941,6 +941,18 @@ CI_RUNS = (
          "sequencer-attest-v040": ("success", None),
          "sequencer-roundtrip-v040": ("success", None),
      }),
+    # lez-040-next at 51a246c2 (lez-040-r3-inputs, pushed to a side branch so that GitHub runs the gated jobs on the
+    # inputs it changes): every v0.4.0 job of ci.yml passed; the run failed on verify's lez040-ci-gates alone, as planned.
+    ("docs/port-v0.4.0/ci-51a246c2", 46222296900, "51a246c2bae26c712b35445946683bfdaef02ee8",
+     {"workflow": "ci", "event": "push", "branch": "lez-040-next", "privacy": ("33", "33", "hold")}, {
+         "lez-040 (harness-1)": ("success", (45, 0, 0)),
+         "lez-040 (harness-2)": ("success", (37, 0, 0)),
+         "lez-040 (harness-3)": ("success", (47, 0, 0)),
+         "lez-040 (harness-4)": ("success", (36, 0, 0)),
+         "lez-040 (updater-gate)": ("success", (13, 0, 0)),
+         "lez-040 (updater-privacy)": ("success", (115, 0, 0)),
+         "lez-040-guests": ("success", None),
+     }),
 )
 IDS_V040 = "lez/results/v0.4.0/ids-v0.4.0.tsv"
 _GH_STAMP = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d+Z ", re.M)
@@ -1766,7 +1778,7 @@ def _named_by_code(git_dir, wf_text: str, jobs: tuple, paths: list, trees: tuple
        # The run records it reads, by name (not docs/port-v0.4.0/ whole: lez040-catalogue counts a record as re-checked
        # when another lez040 check has it among its inputs).
        inputs=(".github/workflows/ci.yml", ".github/workflows/sequencer.yml", "docs/port-v0.4.0/ci-6a539b7f",
-               "docs/port-v0.4.0/ci-82594a81", "docs/port-v0.4.0/ci-seq-82594a81",
+               "docs/port-v0.4.0/ci-82594a81", "docs/port-v0.4.0/ci-seq-82594a81", "docs/port-v0.4.0/ci-51a246c2",
                "docs/port-v0.4.0/ci-box-992bdab0", CI_ZONE,
                SEQ_ATTEST, CI_ZONE + "-gate", SEQ_ATTEST + "-gate", CI_ZONE + "-gate-2", SEQ_ATTEST + "-gate-2",
                # what lez040-run-ci reads to hold GitHub's records (_ci_record, through _gate_runs)

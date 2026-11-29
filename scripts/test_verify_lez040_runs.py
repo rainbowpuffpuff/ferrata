@@ -974,7 +974,8 @@ class Lez040CiGatesTamperTests(unittest.TestCase):
     GUESTS = ("  lez-040-guests:\n    needs: changes\n    if: needs.changes.outputs.heavy == 'true'\n    runs-on: ubuntu-latest\n    timeout-minutes: 90\n"
               "    continue-on-error: true\n")
     # GitHub's runs of record at an ancestor whose read files equal this tree's (left out unless a test copies them)
-    GITHUB_AT_TREE = ("docs/port-v0.4.0/ci-82594a81", "docs/port-v0.4.0/ci-seq-82594a81")
+    GITHUB_AT_TREE = ("docs/port-v0.4.0/ci-82594a81", "docs/port-v0.4.0/ci-seq-82594a81",
+                      "docs/port-v0.4.0/ci-51a246c2")
 
     @classmethod
     def setUpClass(cls):
