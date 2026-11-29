@@ -83,7 +83,7 @@ register a token of a given kind, or a deployer to misconfigure, is ranked by wh
   recover the payout through `owed` (V-6).
 - **Fix (29 November 2026).** `Daemon::with_gas` refuses the padded estimate above `--max-gas`; its default
   is 600,000 gas, the largest current real-seal release in `vault/GAS.md` (426,340) plus 40% (596,876), rounded up. A
-  release pays only if `gas_limit * eth_gasPrice * (1 + --profit-margin-bps / 10,000)` is at most its relay fee (10%
+  release pays only if `gas_limit * maxFeePerGas * (1 + --profit-margin-bps / 10,000)` is at most its relay fee (10%
   cost margin by default); `--accept-unpaid` is the explicit exception for a zero-fee job. Both refusals are final
   `job-refused` reasons, and `start` and `status` name both settings. The bounded limit is used by the plain sender and
   tx_sender_module's decimal-string `gasLimit`, and is kept in `inflight.json` for a resend.
@@ -97,9 +97,18 @@ register a token of a given kind, or a deployer to misconfigure, is ranked by wh
   `--token-wei-per-unit TOKEN=WEI[/UNITS]` (static operator policy, rounded down) before the comparison; a paid token
   release without a rate is refused with that reason, before a succinct release is wrapped
   (`token_relay_fees_are_valued_at_the_operators_rate_before_the_profit_check`).
-- **Residual, not changed.** This targeted fix does not add a fee-per-gas ceiling independent of profitability or an
-  opt-in policy for recipients with code; those suggestions from the first review round remain operator-policy work,
-  separate from stopping an unbounded or knowingly loss-making send.
+- **The fee actually sent (a second reviewer's M-2).** The check sampled `eth_gasPrice` once while the signer's
+  filler chose the EIP-1559 fields later, and a lost transaction was resent unpriced. Now every plain-path send is
+  signed with the fee fields the relayer estimated (`eth_feeHistory`: twice the base fee plus the priority fee),
+  refused while `maxFeePerGas` is above `--max-fee-per-gas` (100 gwei by default, a wait rather than a refusal), and a
+  release must cover gas limit x that `maxFeePerGas`, its worst case. The release's fee in wei is journaled: a lost
+  release is priced again before it is resent (dropped and planned again when it no longer pays), and a same-nonce
+  bump of a release is not sent when it would cost more than the fee
+  (`sends_are_priced_at_their_signed_max_fee_and_a_lost_release_again`;
+  `relayerd_sends_a_profitable_release_with_the_bounded_limit` checks the sent fields and the journal). Residual: on
+  `--send-via logos`, `tx_sender_module` sets the fee fields; the relayer prices the same estimate but cannot bind them.
+- **Residual, not changed.** No opt-in policy for recipients with code; that suggestion from the first review round
+  remains operator-policy work, separate from stopping an unbounded or knowingly loss-making send.
 
 ### S-1 (Low) — a token hook lands a deposit in a retired vault
 

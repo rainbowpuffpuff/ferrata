@@ -385,6 +385,9 @@ pub struct Inflight {
     pub max_fee_per_gas: Option<u128>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_priority_fee_per_gas: Option<u128>,
+    /// A release's relay fee in wei, so a resend or a replacement is priced against it again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fee_wei: Option<U256>,
 }
 
 /// [`Inflight::via`] for the route through `tx_sender_module`.
@@ -543,7 +546,10 @@ impl Daemon {
         }
         let at = self.at.map_or(alloy::eips::BlockId::latest(), alloy::eips::BlockId::number);
         let tx = self.with_gas(tx, at).await?;
-        self.check_release_profit(tx.gas, release_fee).await?;
+        // tx_sender_module sets the fee fields itself: the check prices the same estimate the plain path would send
+        // with, but cannot bind the module's choice (the review's residual on this route).
+        let (max_fee, _) = self.fees().await?;
+        self.check_release_profit(tx.gas, max_fee, release_fee)?;
         let gas = tx.gas;
         // Journaled as on the plain path (R.06): the record before the request, with the nonce the account takes next;
         // the request's id as soon as `send` answers it; the hash once `send_status` broadcast it. A daemon killed in
@@ -573,6 +579,7 @@ impl Daemon {
             request: None,
             max_fee_per_gas: None,
             max_priority_fee_per_gas: None,
+            fee_wei: release_fee,
         };
         f.save(&self.state)?;
         let t0 = std::time::Instant::now();
@@ -691,7 +698,11 @@ impl Daemon {
             }
         }
         let tx = self.with_gas(tx, at).await?;
-        self.check_release_profit(tx.gas, release_fee).await?;
+        // The fee fields the transaction is signed with are the ones priced here: the check bounds what it can cost
+        // (gas limit x maxFeePerGas), not one eth_gasPrice sample the filler may later exceed (a second reviewer's M-2).
+        let (max_fee, priority) = self.fees().await?;
+        self.check_release_profit(tx.gas, max_fee, release_fee)?;
+        let tx = tx.with_max_fee_per_gas(max_fee).with_max_priority_fee_per_gas(priority);
         let gas = tx.gas;
         let nonce = match Inflight::load(&self.state)? {
             // The same call, lost by the node, sent again: with its nonce, at most one of them can be mined.
@@ -715,8 +726,9 @@ impl Daemon {
             from_block: self.at.unwrap_or(self.fence.block),
             via: None,
             request: None,
-            max_fee_per_gas: None,
-            max_priority_fee_per_gas: None,
+            max_fee_per_gas: Some(max_fee),
+            max_priority_fee_per_gas: Some(priority),
+            fee_wei: release_fee,
         };
         f.save(&self.state)?;
         self.require_chain().await?;
@@ -729,11 +741,6 @@ impl Daemon {
             }
         })?;
         f.hash = Some(*pending.tx_hash());
-        if let Ok(Some(sent)) = self.p.get_transaction_by_hash(f.hash.expect("set")).await {
-            use alloy::consensus::Transaction as _;
-            f.max_fee_per_gas = Some(sent.max_fee_per_gas());
-            f.max_priority_fee_per_gas = sent.max_priority_fee_per_gas();
-        }
         f.save(&self.state)?;
         let rc = self.wait_receipt(f.hash.expect("set")).await?;
         self.mined(&rc, nonce)?;
@@ -777,22 +784,34 @@ impl Daemon {
             .ok_or_else(|| anyhow!("refused: the relay fee's value in wei overflows ({fee} x {wei} / {units})"))
     }
 
-    /// A paid release must cover its maximum estimated network cost at the bounded gas limit, including the configured
-    /// margin. `--accept-unpaid` is the explicit opt-in for zero-fee releases; endpoint errors remain temporary failures.
-    async fn check_release_profit(&self, gas: Option<u64>, release_fee: Option<U256>) -> Result<()> {
+    /// The EIP-1559 fees a send is signed with: the endpoint's estimate (twice the base fee plus the priority fee), not
+    /// above `--max-fee-per-gas` (a price above it waits: the error is a temporary one).
+    async fn fees(&self) -> Result<(u128, u128)> {
+        let est = self.p.estimate_eip1559_fees().await.map_err(|e| anyhow!("estimating the fees (eth_feeHistory): {e}"))?;
+        ensure!(
+            est.max_fee_per_gas <= self.max_fee_per_gas,
+            "the fee estimate's maxFeePerGas {} wei is above --max-fee-per-gas {} wei: waiting for the price to fall",
+            est.max_fee_per_gas,
+            self.max_fee_per_gas
+        );
+        Ok((est.max_fee_per_gas, est.max_priority_fee_per_gas))
+    }
+
+    /// A paid release must cover the most its transaction can cost, its gas limit at the maxFeePerGas it is signed with,
+    /// with the configured margin. `--accept-unpaid` is the explicit opt-in for zero-fee releases.
+    fn check_release_profit(&self, gas: Option<u64>, max_fee: u128, release_fee: Option<U256>) -> Result<()> {
         let (Some(gas), Some(fee)) = (gas, release_fee) else { return Ok(()) };
         if fee.is_zero() && self.r.accept_unpaid {
             return Ok(());
         }
-        let gas_price = self.p.get_gas_price().await.map_err(|e| anyhow!("eth_gasPrice: {e}"))?;
-        let cost = U256::from(gas) * U256::from(gas_price);
+        let cost = U256::from(gas) * U256::from(max_fee);
         let multiplier =
             10_000u64.checked_add(self.profit_margin_bps).ok_or_else(|| anyhow!("--profit-margin-bps is too large"))?;
         let required = (cost * U256::from(multiplier)).div_ceil(U256::from(10_000u64));
         ensure!(
             fee >= required,
-            "refused: unprofitable release: cost {cost} wei ({gas} gas at {gas_price} wei/gas) with \
-             --profit-margin-bps {} requires a relay fee of at least {required} wei, but the request pays {fee} wei",
+            "refused: unprofitable release: worst-case cost {cost} wei ({gas} gas at maxFeePerGas {max_fee} wei) with \
+             --profit-margin-bps {} needs a relay fee of at least {required} wei; the release pays {fee} wei",
             self.profit_margin_bps
         );
         Ok(())
@@ -928,6 +947,16 @@ impl Daemon {
         let (old_max, old_priority) =
             (alloy::consensus::Transaction::max_fee_per_gas(&old), old.max_priority_fee_per_gas().unwrap_or(0));
         let (max_fee, priority) = replacement_fees(old_max, old_priority, self.max_fee_per_gas)?;
+        // A release's bump is priced against its fee like its first send: one that would cost more than the release
+        // pays is not replaced, and the transaction waits as it is (a second reviewer's M-2).
+        if let Err(e) = self.check_release_profit(Some(old.gas_limit()), max_fee, f.fee_wei) {
+            log(
+                &self.sink,
+                "inflight-pending",
+                json!({ "key": f.key, "nonce": f.nonce, "hash": f.hash, "reason": format!("not replaced: {e:#}") }),
+            );
+            return Ok(false);
+        }
         let tx = TransactionRequest::default()
             .with_from(self.r.me)
             .with_to(self.r.vault)
@@ -1136,19 +1165,30 @@ impl Daemon {
         if let Some(route) = self.logos.clone().filter(|r| logos && !r.fallback) {
             return self.resend_pinned(inbox, f, route).await;
         }
+        // Priced again, as a first send is (a second reviewer's M-2): above --max-fee-per-gas it stays in flight for a
+        // later round; a release that no longer pays for itself is dropped, its job planned again (and waiting).
+        let (max_fee, priority) = self.fees().await.map_err(|e| anyhow!("{e:#} (kept in flight)"))?;
+        if let Err(e) = self.check_release_profit(Some(gas), max_fee, f.fee_wei) {
+            log(&s, "inflight-dropped", json!({ "key": f.key, "reason": format!("{e:#}") }));
+            Inflight::clear(&self.state)?;
+            return Ok(true);
+        }
         self.require_chain().await?;
         let sent = self
             .p
-            .send_transaction(tx.with_gas_limit(gas).with_nonce(f.nonce).with_chain_id(self.chain_id))
+            .send_transaction(
+                tx.with_gas_limit(gas)
+                    .with_nonce(f.nonce)
+                    .with_chain_id(self.chain_id)
+                    .with_max_fee_per_gas(max_fee)
+                    .with_max_priority_fee_per_gas(priority),
+            )
             .await
             .map_err(|e| anyhow!("sending {} again (kept in flight): {e}", f.key))?;
         f.hash = Some(*sent.tx_hash());
         f.at = unix_now();
-        if let Ok(Some(signed)) = self.p.get_transaction_by_hash(f.hash.expect("set")).await {
-            use alloy::consensus::Transaction as _;
-            f.max_fee_per_gas = Some(signed.max_fee_per_gas());
-            f.max_priority_fee_per_gas = signed.max_priority_fee_per_gas();
-        }
+        f.max_fee_per_gas = Some(max_fee);
+        f.max_priority_fee_per_gas = Some(priority);
         f.save(&self.state)?;
         log(&s, "inflight-resent", json!({ "key": f.key, "nonce": f.nonce, "hash": f.hash }));
         let rc = self.wait_receipt(f.hash.expect("set")).await?;
@@ -2083,6 +2123,7 @@ mod tests {
             request: None,
             max_fee_per_gas: Some(old_max),
             max_priority_fee_per_gas: Some(old_priority),
+            fee_wei: None,
         };
         f.save(&dir).unwrap();
         let lines = Arc::new(std::sync::Mutex::new(Vec::<Value>::new()));
@@ -2366,8 +2407,9 @@ mod tests {
         let error = release(&mut d, 1_000_000_000_000).await.unwrap_err();
         let reason = format!("{error:#}");
         assert!(reason.contains("unprofitable release"), "{reason}");
-        assert!(reason.contains("requires a relay fee of at least 594000000000000 wei"), "{reason}");
-        assert!(reason.contains("request pays 1000000000000 wei"), "{reason}");
+        // 540,000 gas at maxFeePerGas 2 x 1 gwei + 0.001 gwei, plus 10%.
+        assert!(reason.contains("needs a relay fee of at least 1188594000000000 wei"), "{reason}");
+        assert!(reason.contains("release pays 1000000000000 wei"), "{reason}");
         assert_eq!(rpc.broadcast_count(), 0, "an unprofitable release must never be broadcast");
         Ok(())
     }
@@ -2378,12 +2420,18 @@ mod tests {
         let mut d = daemon(&rpc, "normal-release", 600_000);
         let receipt = rpc.state.answer(&json!({ "id": 1, "method": "eth_getTransactionReceipt", "params": [HASH] }));
         let _: TransactionReceipt = serde_json::from_value(receipt["result"].clone())?;
-        release(&mut d, 1_000_000_000_000_000).await?;
+        release(&mut d, 10_000_000_000_000_000).await?;
         assert_eq!(rpc.broadcast_count(), 1);
-        assert!(rpc.state.calls.lock().unwrap().iter().any(|m| m == "eth_gasPrice"), "profitability was not checked");
+        assert!(rpc.state.calls.lock().unwrap().iter().any(|m| m == "eth_feeHistory"), "the fees were not estimated");
         let sent = rpc.state.sent.lock().unwrap();
         assert_eq!(sent[0]["gas"], "0x8c322"); // 426,340 x 1.30 + 20,000 = 574,242.
         assert_eq!(sent[0]["nonce"], "0x0");
+        // A second reviewer's M-2: the transaction carries the fee fields the check priced (2 x 1 gwei + 0.001 gwei).
+        assert_eq!(sent[0]["maxFeePerGas"], "0x7744d640");
+        assert_eq!(sent[0]["maxPriorityFeePerGas"], "0xf4240");
+        let f = Inflight::load(&d.state)?.expect("journaled");
+        assert_eq!((f.max_fee_per_gas, f.max_priority_fee_per_gas), (Some(2_001_000_000), Some(1_000_000)));
+        assert_eq!(f.fee_wei, Some(U256::from(10_000_000_000_000_000u64)));
         let recorded_gas = u64::from_str_radix(sent[0]["gas"].as_str().unwrap().trim_start_matches("0x"), 16)?;
         assert!(recorded_gas <= d.max_gas);
         assert_eq!(Inflight::load(&d.state)?.and_then(|f| f.gas), Some(recorded_gas));
@@ -2406,11 +2454,11 @@ mod tests {
         let mut d = daemon(&rpc, "pinned-chain", 600_000);
         d.r.me = signer.address();
         d.p = eth::signing_provider(&rpc.url, signer)?;
-        release(&mut d, 1_000_000_000_000_000).await?;
+        release(&mut d, 10_000_000_000_000_000).await?;
         // The endpoint answers the pinned chain again: a later send must carry it too (no cached chain 1).
         rpc.state.chain_id.store(31_337, std::sync::atomic::Ordering::SeqCst);
         Inflight::clear(&d.state)?;
-        d.send(Bytes::from_static(&[5, 6, 7, 8]), "release", "release:second", None, Some(U256::from(10u64.pow(15))))
+        d.send(Bytes::from_static(&[5, 6, 7, 8]), "release", "release:second", None, Some(U256::from(10u64.pow(16))))
             .await?;
         let raw = rpc.state.raw.lock().unwrap();
         assert_eq!(raw.len(), 2, "both sends were signed here");
@@ -2438,6 +2486,49 @@ mod tests {
         let raw = rpc.state.raw.lock().unwrap();
         assert_eq!(raw.len(), 1, "the send was signed");
         assert_eq!(raw[0].chain_id(), Some(31_337), "eth::send signed for the endpoint's later answer");
+        Ok(())
+    }
+
+    /// A second reviewer's M-2: a price above --max-fee-per-gas sends nothing (and is not a final refusal), and a lost
+    /// release is priced again before it is resent: dropped when its fee no longer covers it, resent with the priced
+    /// fee fields when it does.
+    #[tokio::test]
+    async fn sends_are_priced_at_their_signed_max_fee_and_a_lost_release_again() -> Result<()> {
+        let rpc = Rpc::new(426_340, 1_000_000_000).await;
+        let mut d = daemon(&rpc, "priced", 600_000);
+        d.max_fee_per_gas = 2_000_000_000; // below the 2.001 gwei estimate
+        let error = release(&mut d, 10_000_000_000_000_000).await.unwrap_err();
+        assert!(format!("{error:#}").contains("above --max-fee-per-gas"), "{error:#}");
+        assert!(relayer::temporary(&format!("{error:#}")), "a price spike must not refuse the job for good");
+        assert_eq!(rpc.broadcast_count(), 0);
+        d.max_fee_per_gas = 100_000_000_000;
+        let lost = |fee: u64| Inflight {
+            key: "release:lost".into(),
+            label: "release".into(),
+            job: Some("job.json".into()),
+            input: Bytes::from_static(&[9]),
+            gas: Some(574_242),
+            nonce: 0,
+            hash: None,
+            at: unix_now(),
+            from_block: 0,
+            via: None,
+            request: None,
+            max_fee_per_gas: None,
+            max_priority_fee_per_gas: None,
+            fee_wei: Some(U256::from(fee)),
+        };
+        let inbox = d.state.join("inbox");
+        std::fs::create_dir_all(&inbox)?;
+        lost(1_000_000_000_000).save(&d.state)?;
+        assert!(d.resolve_inflight(&inbox).await?, "an unpaying lost release is dropped, its job planned again");
+        assert!(Inflight::load(&d.state)?.is_none());
+        assert_eq!(rpc.broadcast_count(), 0, "a lost release that no longer pays is not resent");
+        lost(10_000_000_000_000_000).save(&d.state)?;
+        let _ = d.resolve_inflight(&inbox).await;
+        let sent = rpc.state.sent.lock().unwrap();
+        assert_eq!(sent.len(), 1, "a lost release that still pays is resent");
+        assert_eq!((sent[0]["maxFeePerGas"].as_str(), sent[0]["gas"].as_str()), (Some("0x7744d640"), Some("0x8c322")));
         Ok(())
     }
 
