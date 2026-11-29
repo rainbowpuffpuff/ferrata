@@ -1,0 +1,160 @@
+#!/usr/bin/env python3
+"""V040-REDEPLOY §3.7: ferrata-bridge-start preserves the checkpoint-fee recipient.
+
+Run: python3 -I deploy/testnet/tests/test_bridge_start.py
+Scratch stays in .scratch/ (as the other tests here); JSON-RPC is a loopback stand-in and systemctl is a PATH stub.
+"""
+import http.server
+import json
+import os
+import pathlib
+import subprocess
+import sys
+import tempfile
+import threading
+import unittest
+
+HERE = pathlib.Path(__file__).resolve().parent
+ROOT = HERE.parents[2]
+SCRIPT = HERE.parent / "host/bin/ferrata-bridge-start"
+SCRATCH = ROOT / ".scratch"
+VAULT = "0x" + "19" * 20
+CONFIG_ID = "0x" + "42" * 32
+PROVER = "0x" + "3c" * 20
+
+
+class Rpc(http.server.BaseHTTPRequestHandler):
+    def do_POST(self):
+        q = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        method, params = q["method"], q["params"]
+        if method == "eth_chainId":
+            result = hex(11155111)
+        elif method == "eth_blockNumber":
+            result = hex(100)
+        elif method == "eth_getCode":
+            result = "0x6000" if int(params[1], 16) >= 100 else "0x"
+        elif method == "eth_getStorageAt":
+            result = CONFIG_ID
+        elif method == "eth_getBalance":
+            result = "0x1"
+        else:
+            self.send_error(500, method)
+            return
+        body = json.dumps({"jsonrpc": "2.0", "id": q["id"], "result": result}).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass
+
+
+class BridgeStart(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        SCRATCH.mkdir(exist_ok=True)
+        cls.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Rpc)
+        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.thread.start()
+        cls.rpc = f"http://127.0.0.1:{cls.server.server_address[1]}"
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+        cls.thread.join()
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(prefix="test-bridge-start-", dir=SCRATCH)
+        self.d = pathlib.Path(self.temp.name)
+        bridge = self.d / "bridge"
+        bridge.mkdir()
+        (bridge / "params.json").write_text(json.dumps({"vault": VAULT, "lezConfigId": CONFIG_ID}))
+        (bridge / "config.json").write_text(json.dumps({"vault": VAULT}))
+        (bridge / "addresses.json").write_text(json.dumps({
+            "watcher": "0x" + "11" * 20,
+            "relayer": "0x" + "22" * 20,
+        }))
+        self.env_file = self.d / "bridge.env"
+        self.systemctl_log = self.d / "systemctl.log"
+        stub = self.d / "bin/systemctl"
+        stub.parent.mkdir()
+        stub.write_text("""#!/bin/sh
+printf '%s\n' "$*" >> "$SYSTEMCTL_LOG"
+if [ "$1" = is-active ]; then
+  shift
+  for unit do echo active; done
+fi
+""")
+        stub.chmod(0o755)
+        self.env = {
+            **os.environ,
+            "PATH": str(stub.parent) + os.pathsep + os.environ.get("PATH", "/usr/bin:/bin"),
+            "FERRATA_BRIDGE_DIR": str(bridge),
+            "FERRATA_BRIDGE_ENV": str(self.env_file),
+            "FERRATA_LEZ_TAG": "v0.4.0",
+            "FERRATA_LEZ_TAG_FILE": str(self.d / "no-lez-tag"),
+            "SYSTEMCTL_LOG": str(self.systemctl_log),
+            "PYTHONDONTWRITEBYTECODE": "1",
+        }
+        self.env.pop("FERRATA_CHECKPOINT_PROVER", None)
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def start(self, *args):
+        return subprocess.run(
+            [sys.executable, "-I", str(SCRIPT), "--vault", VAULT, "--rpc", self.rpc, *args],
+            env=self.env, capture_output=True, text=True, timeout=30,
+        )
+
+    def test_non_dry_preserves_prover_and_other_operator_lines(self):
+        self.env_file.write_text(
+            f"FERRATA_CHECKPOINT_PROVER={PROVER}\n"
+            "FERRATA_OPERATOR_SETTING=keep me\n"
+            "FERRATA_FROM_BLOCK=1\n"
+            "# retained operator comment\n"
+            "FERRATA_ETH_RPC=http://stale.invalid\n"
+        )
+        result = self.start()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        lines = self.env_file.read_text().splitlines()
+        self.assertIn(f"FERRATA_CHECKPOINT_PROVER={PROVER}", lines)
+        self.assertIn("FERRATA_OPERATOR_SETTING=keep me", lines)
+        self.assertIn("# retained operator comment", lines)
+        self.assertIn("FERRATA_FROM_BLOCK=100", lines)
+        self.assertNotIn("FERRATA_FROM_BLOCK=1", lines)
+        self.assertNotIn("FERRATA_ETH_RPC=http://stale.invalid", lines)
+        self.assertEqual(sum(line.startswith("FERRATA_VAULT=") for line in lines), 1)
+        self.assertIn("enable --now ferrata-bridge-relayer.service", self.systemctl_log.read_text())
+        self.assertEqual(json.loads(result.stdout)["units"], {
+            "ferrata-bridge-relayer.service": "active",
+            "ferrata-bridge-monitor.service": "active",
+            "ferrata-bridge-prover.service": "active",
+        })
+
+    def test_dry_requires_a_nonzero_v040_prover(self):
+        for label, value in (("missing", None), ("zero", "0x" + "00" * 20), ("malformed", "0x1234")):
+            with self.subTest(case=label):
+                self.env_file.write_text("" if value is None else f"FERRATA_CHECKPOINT_PROVER={value}\n")
+                before = self.env_file.read_text()
+                result = self.start("--dry")
+                self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+                report = json.loads(result.stdout)
+                self.assertFalse(report["ok"])
+                self.assertIn("FERRATA_CHECKPOINT_PROVER", report["stop"])
+                self.assertIn("nonzero", report["stop"])
+                self.assertEqual(self.env_file.read_text(), before)
+                self.assertFalse(self.systemctl_log.exists())
+        self.env_file.write_text(f"FERRATA_CHECKPOINT_PROVER={PROVER}\n")
+        result = self.start("--dry")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertTrue(json.loads(result.stdout)["ok"])
+        self.assertEqual(self.env_file.read_text(), f"FERRATA_CHECKPOINT_PROVER={PROVER}\n")
+        self.assertFalse(self.systemctl_log.exists())
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

@@ -15,14 +15,16 @@ Sepolia header the zone's light-client instance holds) can only follow the vault
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 import urllib.request
 
-PARAMS = "/var/lib/ferrata/bridge/params.json"
-CONFIG = "/var/lib/ferrata/bridge/config.json"  # crown-driver config-id: the vault, configId, preimage, controls
-ADDRESSES = "/var/lib/ferrata/bridge/addresses.json"
-ENV = "/etc/ferrata/bridge.env"
+BRIDGE_DIR = os.environ.get("FERRATA_BRIDGE_DIR", "/var/lib/ferrata/bridge")
+PARAMS = os.path.join(BRIDGE_DIR, "params.json")
+CONFIG = os.path.join(BRIDGE_DIR, "config.json")  # crown-driver config-id: the vault, configId, preimage, controls
+ADDRESSES = os.path.join(BRIDGE_DIR, "addresses.json")
+ENV = os.environ.get("FERRATA_BRIDGE_ENV", "/etc/ferrata/bridge.env")
 UNITS = ["ferrata-bridge-relayer.service", "ferrata-bridge-monitor.service", "ferrata-bridge-prover.service"]
 
 
@@ -34,6 +36,38 @@ def call(rpc, method, params):
     if "error" in d:
         raise RuntimeError(f"{method}: {d['error']}")
     return d["result"]
+
+
+def lez_host_tag():
+    """The selected host tag, checked against install.sh's record as the other bridge tools do."""
+    env = os.environ.get("FERRATA_LEZ_TAG") or ""
+    path = os.environ.get("FERRATA_LEZ_TAG_FILE") or "/etc/ferrata/lez-tag"
+    host = ""
+    if os.path.lexists(path):
+        try:
+            with open(path) as f:
+                host = "".join(f.read().split())
+        except OSError as e:
+            sys.exit(f"this host's tag record {path} cannot be read: {e}")
+        if host not in ("v0.4.0-rc3", "v0.4.0"):
+            sys.exit(f"this host's tag record {path} holds {host!r}, not v0.4.0-rc3 or v0.4.0")
+    if env and host and env != host:
+        sys.exit(f"FERRATA_LEZ_TAG={env}, but this host runs LEZ {host} ({path})")
+    tag = env or host or "v0.4.0-rc3"
+    if tag not in ("v0.4.0-rc3", "v0.4.0"):
+        sys.exit(f"FERRATA_LEZ_TAG must be v0.4.0-rc3 or v0.4.0 (got {tag!r})")
+    return tag
+
+
+def configured_prover():
+    """The environment's recipient, else the env file's last setting (ferrata-bridge-checkpoint's precedence)."""
+    prover = os.environ.get("FERRATA_CHECKPOINT_PROVER", "")
+    if not prover and os.path.isfile(ENV):
+        with open(ENV) as f:
+            for line in f:
+                if line.startswith("FERRATA_CHECKPOINT_PROVER="):
+                    prover = line.split("=", 1)[1].strip()
+    return prover
 
 
 def main():
@@ -81,10 +115,25 @@ def main():
     bal = {k: int(call(a.rpc, "eth_getBalance", [addrs[k], "latest"]), 16) for k in ("watcher", "relayer")}
     out = {"vault": a.vault, "deployed_at_block": lo, "head": head, "configId": p["lezConfigId"],
            "balances_wei": bal, "warnings": [f"the {k} {addrs[k]} holds no Sepolia ETH: fund it" for k, v in bal.items() if v == 0]}
+    if lez_host_tag() == "v0.4.0":
+        prover = configured_prover()
+        if not re.fullmatch(r"0x[0-9a-fA-F]{40}", prover) or int(prover, 16) == 0:
+            stop("LEZ v0.4.0 requires FERRATA_CHECKPOINT_PROVER in the environment or bridge.env to be a nonzero "
+                 f"20-byte address (0x and 40 hex digits), not {prover or 'unset'!r}")
     if a.dry:
         print(json.dumps({"ok": True, "dry": True, **out}))
         return
+    managed = ("FERRATA_ETH_RPC=", "FERRATA_VAULT=", "FERRATA_CHAIN_ID=", "FERRATA_FROM_BLOCK=")
+    preserved = []
+    try:
+        with open(ENV) as f:
+            preserved = [line for line in f if not line.startswith(managed)]
+    except FileNotFoundError:
+        pass
     with open(ENV + ".tmp", "w") as f:
+        f.writelines(preserved)
+        if preserved and not preserved[-1].endswith("\n"):
+            f.write("\n")
         f.write(f"FERRATA_ETH_RPC={a.rpc}\nFERRATA_VAULT={a.vault}\nFERRATA_CHAIN_ID=11155111\nFERRATA_FROM_BLOCK={lo}\n")
     os.chmod(ENV + ".tmp", 0o644)
     os.replace(ENV + ".tmp", ENV)
