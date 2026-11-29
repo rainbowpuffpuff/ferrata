@@ -598,6 +598,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
         pass
 
     def send(self, code, obj, extra=None):
+        # A faucet response is held while its admission slots are released. Otherwise a client can read the answer,
+        # send its next claim at once, and find the claim that just answered still occupying its per-IP slot.
+        if hasattr(self, "_faucet_response"):
+            self._faucet_response.append((code, obj, extra))
+            return None
         body = json.dumps(obj, separators=(",", ":")).encode()
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
@@ -952,15 +957,23 @@ class Handler(http.server.BaseHTTPRequestHandler):
         # The IP's own cap before the shared slots, so that one client cannot hold them all.
         if not FAUCET_SLOTS_PER_IP.enter(ip, int(CFG["FAUCET_PER_IP_WAITING"])):
             return self.limited("a claim from this address is already in progress: wait for its answer", 10)
+        response = []
+        self._faucet_response = response
         try:
             if not FAUCET_SLOTS.acquire(blocking=False):
-                return self.limited("the faucet is busy; try again in a few seconds", 10)
-            try:
-                return self._faucet(ip)
-            finally:
-                FAUCET_SLOTS.release()
+                self.limited("the faucet is busy; try again in a few seconds", 10)
+            else:
+                try:
+                    self._faucet(ip)
+                finally:
+                    FAUCET_SLOTS.release()
         finally:
+            # Return the slots before the answer becomes visible. In particular, a failed claim is committed and no
+            # longer "in progress" when its client receives 502 and immediately makes its next claim.
             FAUCET_SLOTS_PER_IP.leave(ip)
+            del self._faucet_response
+        if response:
+            self.send(*response[0])
 
     def _faucet(self, ip):
         raw, n = self.read_body(4096)

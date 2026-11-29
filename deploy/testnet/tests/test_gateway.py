@@ -359,7 +359,7 @@ else:
     gw.BUCKETS.state.pop(("bytes", "*"), None)
     codes = [post(base + "/rpc", {"jsonrpc": "2.0", "id": 8, "method": "checkHealth"}, {"X-Real-IP": "192.0.2.1"})[0]
              for _ in range(31)]
-    check(codes[:30] == [200] * 30 and codes[30] == 429, "reads are limited per IP")
+    check(codes[:30] == [200] * 30 and codes[30] == 429, f"reads are limited per IP (codes={codes})")
     c, _, _ = post(base + "/rpc", {"jsonrpc": "2.0", "id": 9, "method": "checkHealth"}, {"X-Real-IP": "192.0.2.2"})
     check(c == 200, "another IP has its own bucket")
     conn = http.client.HTTPConnection("127.0.0.1", gw_port, timeout=5)
@@ -449,7 +449,8 @@ else:
           "a failed transfer is reported without the tool's output")
     c, _, b = post(base + "/faucet", {"account": fail}, {"X-Real-IP": "198.51.100.80"})
     c2, _, b2 = post(base + "/faucet", {"account": "2H49KF7DjgGJ2hq7QemPsm7FX7uSejtcQnf43gSnWYic"}, {"X-Real-IP": "198.51.100.80"})
-    check(c == 502 and c2 == 429 and "today" in b2["error"], "failed claims count against the IP's daily claims")
+    check(c == 502 and c2 == 429 and "today" in b2.get("error", ""),
+          f"failed claims count against the IP's daily claims (c={c}, b={b!r}, c2={c2}, b2={b2!r})")
     c, _, b = post(base + "/faucet", {"account": "2H49KF7DjgGJ2hq7QemPsm7FX7uSejtcQnf43gSnWYid"}, {"X-Real-IP": "198.51.100.81"})
     c2, _, b2 = post(base + "/faucet", {"account": "2H49KF7DjgGJ2hq7QemPsm7FX7uSejtcQnf43gSnWYie"}, {"X-Real-IP": "198.51.100.82"})
     check(c == 200 and c2 == 429 and "network" in b2["error"], "and against its /24 (3 a day here)")
