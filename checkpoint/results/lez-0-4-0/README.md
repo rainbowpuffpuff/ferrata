@@ -1,6 +1,6 @@
 # The checkpoint guests for LEZ v0.4.0 zones: their image ids
 
-**Superseded on 29 November 2026 (internal review F-1, ADR 0063):** the two checkpoint guests now commit the
+**Superseded on 29 November 2026 (internal review F-1, ADR 0057):** the two checkpoint guests now commit the
 checkpoint-fee recipient as journal word 17 (input: the rule's input, then 20 bytes), with new ids, `checkpoint_lez040`
 `0x250c31ce…f34f` and `checkpoint_b_lez040` `0x839ee9f3…c61b`
 ([`docs/port-v0.4.0/image-ids/desktop-checkpoint-e2bf4168/`](../../../docs/port-v0.4.0/image-ids/desktop-checkpoint-e2bf4168/));

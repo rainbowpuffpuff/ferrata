@@ -25,7 +25,7 @@ proved; the vault pinning `checkpoint_b_lez040` and `release_31` took the checkp
 burns (one private) on the zone, every private step proven for real. `python3 -I scripts/verify.py
 lez040-run-zone-bridge` re-checks the record offline. The Ethereum side was a local anvil, as in every rehearsal here.
 
-**After F-1 (29 Nov 2026, ADR 0063): new checkpoint programs and a new vault contract.** Internal review F-1: a
+**After F-1 (29 Nov 2026, ADR 0057): new checkpoint programs and a new vault contract.** Internal review F-1: a
 cancelled, revoked or stale candidate's public seal could be submitted again by anyone, who then took its checkpoint
 fees. The v0.4.0 checkpoint programs now read a checkpoint-fee recipient after their input and commit it as journal
 word 17, and `FerrataVaultV040` credits that prover, whoever submits. The run above proved the pre-F-1 program
@@ -46,7 +46,7 @@ The bridge's v0.4.0 programs and tools (all built from this tree; ids as RISC Ze
 | bridge program | `ferrata_bridge.bin` (not rc3's B1) | `0x7e39359d8d447d6e98696a4a64266c0d12aaa2a2bdcfd0a3704545fbbfbc26e0` | same |
 | holdings, consumer | `ferrata_holdings.bin`, `ferrata_consumer.bin` | `0x79a7bab4b979842ed2032f8813fcf60208dea4a7a920c642c1b94be74b64f9fb`, `0x41a36bde4976fb08fafc8df730d0be5dac5520f8eb9081aa42a25c97f01029c2` | same |
 | names, messages | `ferrata_names.bin`, `ferrata_msg.bin`, `ferrata_msg_v2.bin` | `0x9339342a2c1251e00321740f8f4cea330a2f3632f99e5c58a555f17d031937a4`, `0xcefe356029b86d4efd67cd57738cc7010afa8842fd0c35ec12caf7f7eacbe553`, `0xe3c2b44875ad8c5d9bdc93629e991ec40b3960e2f0403ea625b3a65e9bbc7313` | same |
-| rule (B) checkpoint, after F-1 (journal word 17: the checkpoint-fee recipient) | `checkpoint_b_lez040.bin` | `0x839ee9f3080e5061d351ad2abd60615fd362048254a603f0870f3cae809cc61b` | `docs/port-v0.4.0/image-ids/desktop-checkpoint-e2bf4168/` (ADR 0063) |
+| rule (B) checkpoint, after F-1 (journal word 17: the checkpoint-fee recipient) | `checkpoint_b_lez040.bin` | `0x839ee9f3080e5061d351ad2abd60615fd362048254a603f0870f3cae809cc61b` | `docs/port-v0.4.0/image-ids/desktop-checkpoint-e2bf4168/` (ADR 0057) |
 | rule (A) checkpoint, after F-1 (recorded, unused under rule (B)) | `checkpoint_lez040.bin` | `0x250c31cea8db607a4bb0f130603b3369fde3ffbf1259d59cb53157217e38f34f` | same |
 | segment (verified inside both; unchanged by F-1) | `segment_lez040.bin` | `0xaced869adae255d5595f0f6c4ae20fdb30d2aa9a69a9ca3250bba0df3aa9557d` | same |
 | release (unchanged: it reads the burn tree, not LEZ blocks) | `release.bin` (`release_31`) | `0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd` | `docs/image-ids.md` |

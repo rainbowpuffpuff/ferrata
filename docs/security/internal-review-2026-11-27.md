@@ -156,7 +156,7 @@ register a token of a given kind, or a deployer to misconfigure, is ranked by wh
 - **Where.** `vault/src/FerrataVault.sol` `submitCandidate` stores `prover: msg.sender`; the checkpoint journal (17
   words) names no recipient, so a seal submitted again after `cancelCandidate`, `revokeFrom` or a stale candidate pays
   whoever sends it (section 3).
-- **Fix (29 November 2026, [ADR 0063](../decisions/0063-v040-checkpoint-proofs-name-their-fee-recipient.md)).** LEZ
+- **Fix (29 November 2026, [ADR 0057](../decisions/0057-v040-checkpoint-proofs-name-their-fee-recipient.md)).** LEZ
   v0.4.0's checkpoint programs `checkpoint_lez040` and `checkpoint_b_lez040` read a 20-byte prover after the rule's
   input and commit it as an 18th journal word (`checkpoint/crates/checkpoint-core/src/lez_0_4_0/prover.rs`, `e2bf4168`;
   new image ids `0x250c31ce…f34f` and `0x839ee9f3…c61b`, `docs/port-v0.4.0/image-ids/desktop-checkpoint-e2bf4168/`).

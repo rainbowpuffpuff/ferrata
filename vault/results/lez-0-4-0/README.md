@@ -1,6 +1,6 @@
 # The vault for LEZ v0.4.0: parameters and real-proof tests (build box, 28 November 2026)
 
-**Superseded on 29 November 2026 (internal review F-1, ADR 0063):** this record is of the pre-F-1 v0.4.0 checkpoint
+**Superseded on 29 November 2026 (internal review F-1, ADR 0057):** this record is of the pre-F-1 v0.4.0 checkpoint
 programs (17-word journals) and FerrataVault. A v0.4.0 zone's vault is now `FerrataVaultV040` with the post-F-1
 programs (journal word 17, the checkpoint-fee recipient); the template and `deploy_core.py` pin those, and
 `vault/test/real/ZoneBridgeV040F1.t.sol` verifies their real proof (`e2e/runs/zone-bridge-v040-f1/`).

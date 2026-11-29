@@ -1,6 +1,6 @@
 # zone-bridge-v040-f1: the v0.4.0 round trip's checkpoint proven again with the post-F-1 checkpoint_b_lez040
 
-Internal review 2026-11-27 F-1 ([ADR 0063](../../../docs/decisions/0063-v040-checkpoint-proofs-name-their-fee-recipient.md)):
+Internal review 2026-11-27 F-1 ([ADR 0057](../../../docs/decisions/0057-v040-checkpoint-proofs-name-their-fee-recipient.md)):
 LEZ v0.4.0's checkpoint programs now read a 20-byte checkpoint-fee recipient (`prover`) after the rule's input and
 commit it as journal word 17. This record is a real proof of the new rule (B) program over the round trip's own
 checkpoint ([`../zone-bridge-v040/`](../zone-bridge-v040/README.md): four LEZ v0.4.0 sequencers on a Logos Blockchain

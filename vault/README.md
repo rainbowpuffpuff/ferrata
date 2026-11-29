@@ -509,7 +509,7 @@ has to agree on each):
   pending `submitCandidate` from the mempool takes the credit, and so does resubmitting a cancelled, revoked or stale
   candidate's public seal, which needs no mempool (internal review F-1, Low: for a watcher it is deterministic);
   closing both needs the prover's address in the checkpoint journal (a new checkpoint program). **Done for LEZ
-  v0.4.0 only** (ADR 0063, 29 November 2026): its checkpoint programs commit the fee recipient as journal word 17, and
+  v0.4.0 only** (ADR 0057, 29 November 2026): its checkpoint programs commit the fee recipient as journal word 17, and
   `src/FerrataVaultV040.sol` (this vault with `submitCandidate(c, prover, seal)`) verifies it as part of the journal
   and credits it, whoever submits; a copied submission pays the same prover (`test/ProverBinding.t.sol`,
   `test/real/ZoneBridgeV040F1.t.sol`). A cancellation there keeps the candidate's prover for its checkpoint until the
