@@ -220,7 +220,8 @@ register a token of a given kind, or a deployer to misconfigure, is ranked by wh
   survive holding a pipe. A node timeout is the ordinary node-read error, leading to `node-unreadable`; an alert
   timeout is reported on standard error as `alert command failed`, never as success. `cli::signer` clears `--key-env`
   after copying the key, as well as registering it for removal from later children. Host key setup now feeds the
-  password file through `script`'s pseudo-terminal (its own echo discarded), not through `CAST_PASSWORD` or argv.
+  password file through `script`'s pseudo-terminal once cast's prompt is shown (`script`'s output read through a pipe and
+  discarded), not through `CAST_PASSWORD` or argv.
 - **Parent process (operator requirement, still documented).** Linux may expose the original environment bytes in
   `/proc/<pid>/environ` even after `unsetenv`; code cannot guarantee their erasure. Use `--key-file` or an encrypted
   keystore and password file. `monitor/README.md` gives systemd's
@@ -234,8 +235,9 @@ register a token of a given kind, or a deployer to misconfigure, is ranked by wh
   password file made as the script makes it: the password only reaches its prompt, launcher output is discarded, and
   the key/password files are `0600`. A second review of these fixes found the script's password file has no newline,
   on which `cast`'s prompt waited for good (key setup hung on a fresh host; the earlier test wrote its own file with
-  one): `new_keystore` now feeds the file and a newline, and the test, whose file has none, fails at its 60-second
-  deadline without that.
+  one): `new_keystore` now feeds the file and a newline, and the test, whose file has none, fails at its 90-second
+  deadline (SIGKILL) without that. Feeding it only once the prompt is shown fixes a race with cast's terminal setup seen
+  under load; no test here makes that race fail on the old code.
 - **Second review of these fixes (29 November 2026), each with a test that fails without it.**
   - *The RPC URL* (its L-2). `MONITOR_RPC_URL`, which commonly carries a provider's key or credentials, is kept out
     of every node and alert command like the key, and each alert line replaces the RPC URL, its user information and a
