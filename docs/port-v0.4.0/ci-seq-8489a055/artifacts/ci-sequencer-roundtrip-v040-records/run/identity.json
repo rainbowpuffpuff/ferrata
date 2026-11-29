@@ -1,0 +1,8 @@
+{
+  "label": "CI: anvil forking Sepolia; DeployVault deploys RISC Zero Groth16 verifier, whose code is then replaced on the fork by the vault tests MockRiscZeroVerifier",
+  "chainId": 11155111,
+  "vault": "0x67aC447386F2ea14eF2Fbf55eF33Ce1d8F386516",
+  "configId": "0xe6a2020581dce2fc1a9665b19e5d6270bd62c69eb167420b40e5a42932146a4d",
+  "genesisState": "0xb4f0e4f1144c9a5c3e8043b4c25ac6c906082ec37e2b6032336f9ece292c836f",
+  "delta": 3600
+}
