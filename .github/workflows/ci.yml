@@ -271,10 +271,10 @@ jobs:
         run: e2e/ci/run.sh build
       - name: Round trip
         timeout-minutes: 30
-        run: e2e/ci/run.sh
+        run: scripts/ci/desktop.sh isolate e2e/ci/run.sh
       - name: The ferrata tool's own end-to-end test (cli/tests/e2e.sh)
         timeout-minutes: 20
-        run: RISC0_HOME="$HOME/risc0-home-lez" cli/tests/e2e.sh
+        run: RISC0_HOME="$HOME/risc0-home-lez" scripts/ci/desktop.sh isolate cli/tests/e2e.sh
       # cli/tests/relayer.sh's offline part: the relayer library's tests (journals, the burn watch, temporary
       # failures, imported roots) and the gas drop's checks on a real receipt, no dev mode (RFP-022 R.6, U.3). Its
       # third test, tests/relayer_fork.rs, reads public Sepolia state for its fork and runs on the build box.

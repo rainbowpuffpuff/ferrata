@@ -910,7 +910,8 @@ DESKTOP_COND = ("vars.FERRATA_DESKTOP_RUNNERS == '1' && github.repository_owner 
                 "contains(fromJSON('[\"push\",\"workflow_dispatch\",\"schedule\"]'), github.event_name) && !inputs.hosted")
 DESKTOP_RUNS_ON = ("${{ " + DESKTOP_COND + " && fromJSON('[\"self-hosted\",\"Linux\",\"X64\",\"pc\"]') || 'ubuntu-latest' }}")
 DESKTOP_CACHE = "${{ !(" + DESKTOP_COND + ") && 'sccache' || '' }}"
-DESKTOP_JOBS = {("ci.yml", "roundtrip"), ("sequencer.yml", "sequencer-attest-v040"), ("sequencer.yml", "sequencer-zone-v040"),
+DESKTOP_JOBS = {("ci.yml", "roundtrip"), ("sequencer.yml", "sequencer-attest"), ("sequencer.yml", "sequencer-roundtrip"),
+                ("sequencer.yml", "sequencer-attest-v040"), ("sequencer.yml", "sequencer-zone-v040"),
                 ("sequencer.yml", "sequencer-roundtrip-v040")}
 HOSTED_IF, DESKTOP_IF = "runner.environment == 'github-hosted'", "runner.environment == 'self-hosted'"
 on_desktop = {(j.workflow.name, n) for n, j in all_jobs.items() if "self-hosted" in str(j.spec.get("runs-on", ""))
