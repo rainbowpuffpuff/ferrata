@@ -209,7 +209,7 @@ pub fn require_success(command: Command, input: Option<&[u8]>, timeout: Duration
     Ok(out)
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Level {
     Info,
@@ -235,18 +235,20 @@ impl Default for Alerts {
     }
 }
 
-fn rank(l: Level) -> u8 {
-    match l {
-        Level::Info => 0,
-        Level::Warn => 1,
-        Level::Critical => 2,
+impl Level {
+    /// Info 0, warn 1, critical 2.
+    pub fn rank(self) -> u8 {
+        match self {
+            Level::Info => 0,
+            Level::Warn => 1,
+            Level::Critical => 2,
+        }
     }
 }
 
 impl Alerts {
-    /// Emits `{ts, level, kind, chainTime, ...fields}`. Failures to deliver are reported on standard
-    /// error and never stop the monitor.
-    pub fn emit(&self, level: Level, kind: &str, chain_time: u64, fields: Value) {
+    /// The alert's line, `{ts, level, kind, chainTime, ...fields}`, with [`Alerts::redact`]'s strings replaced.
+    pub fn line(&self, level: Level, kind: &str, chain_time: u64, fields: Value) -> String {
         let ts =
             std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or_default();
         let mut line = json!({ "ts": ts, "level": level, "kind": kind, "chainTime": chain_time });
@@ -260,22 +262,44 @@ impl Alerts {
         for r in redact {
             text = text.replace(r.as_str(), "<redacted>");
         }
+        text
+    }
+
+    /// Whether a line of `level` goes to the alert command.
+    pub fn wants_cmd(&self, level: Level) -> bool {
+        self.cmd.is_some() && level.rank() >= self.cmd_level.unwrap_or(Level::Warn).rank()
+    }
+
+    /// Appends `line` to the alert log and syncs it (nothing without a log).
+    pub fn write_log(&self, line: &str) -> Result<()> {
+        let Some(path) = &self.log else { return Ok(()) };
+        OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path)
+            .and_then(|mut f| writeln!(f, "{line}").and_then(|()| f.sync_data()))
+            .with_context(|| format!("the alert log {}", path.display()))
+    }
+
+    /// Passes `line` to the alert command on its standard input; an error unless it exits 0 within `timeout`
+    /// (nothing without a command).
+    pub fn run_cmd(&self, line: &str, timeout: Duration) -> Result<()> {
+        let Some(cmd) = &self.cmd else { return Ok(()) };
+        require_success(shell(cmd), Some(line.as_bytes()), timeout).map(drop).context("the alert command")
+    }
+
+    /// Emits `{ts, level, kind, chainTime, ...fields}` to every sink at once. Failures to deliver are reported on
+    /// standard error and never stop the monitor; nothing is retried (the daemon's own alerts go through its store,
+    /// which keeps and retries what was not delivered: `daemon`).
+    pub fn emit(&self, level: Level, kind: &str, chain_time: u64, fields: Value) {
+        let text = self.line(level, kind, chain_time, fields);
         eprintln!("{text}");
-        if let Some(path) = &self.log {
-            let written = OpenOptions::new()
-                .create(true)
-                .append(true)
-                .open(path)
-                .and_then(|mut f| writeln!(f, "{text}").and_then(|()| f.sync_data()));
-            if let Err(e) = written {
-                eprintln!("monitor: alert log {}: {e}", path.display());
-            }
+        if let Err(e) = self.write_log(&text) {
+            eprintln!("monitor: {e:#}");
         }
-        if let Some(cmd) = &self.cmd {
-            if rank(level) >= rank(self.cmd_level.unwrap_or(Level::Warn)) {
-                if let Err(e) = require_success(shell(cmd), Some(text.as_bytes()), self.cmd_timeout) {
-                    eprintln!("monitor: alert command failed: {e:#}");
-                }
+        if self.wants_cmd(level) {
+            if let Err(e) = self.run_cmd(&text, self.cmd_timeout) {
+                eprintln!("monitor: alert command failed: {e:#}");
             }
         }
     }

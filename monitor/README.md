@@ -122,7 +122,10 @@ target/release/monitor run --rpc http://127.0.0.1:8545 --vault 0x… --chain-id 
   `started`, `stopped`, `candidate-passed`, `candidate-waiting`, `cancelled`, `cancel-failed`, `late`,
   `would-cancel`, `blind`, `candidate-resubmitted`, `persistent-candidate`, `paused`, `would-pause`,
   `final-tier-stalled`, `finalized-wrong`, `revoked`, `revoke-failed`, `checkpoints-revoked`,
-  `attestation-finding`, `node-unreadable`, `rpc-read-disagreement`, `poll-failed`.
+  `attestation-finding`, `node-unreadable`, `rpc-read-disagreement`, `poll-failed`, `alert-undelivered`.
+  - An alert the log or the alert command did not take (a failed write, a command that failed or hung) stays in the
+    state file and is tried again after 15 s, 30 s, ... at most 10 minutes, until both took it once; after three
+    failed attempts `alert-undelivered` is written to standard error and the log.
   - `poll-failed` is rate-limited and becomes critical after 5 minutes of failures.
   - `cancelled` carries the transaction, `secondsAfterSubmission` and `secondsBeforeDeadline`.
 - **Restart safety.** The vault is the source of truth. The state file (`--state`) is rewritten

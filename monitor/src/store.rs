@@ -6,7 +6,8 @@
 //! file, and re-reads every pending candidate from the vault before it acts, so a lost or stale file
 //! costs a rescan, never a missed cancellation. The file adds what the chain cannot give back: the
 //! cancellations per state (a candidate cancelled twice brings the checkpoint pause), the finalised
-//! checkpoints already audited, consecutive pinned candidate reads, and the alerts already raised.
+//! checkpoints already audited, consecutive pinned candidate reads, the alerts already raised, and those not yet
+//! delivered.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File};
@@ -16,6 +17,7 @@ use std::path::Path;
 use anyhow::{ensure, Context, Result};
 use serde::{Deserialize, Serialize};
 
+use crate::alert::Level;
 use crate::chain::OnChain;
 use crate::check::{Candidate, Verdict};
 
@@ -66,6 +68,26 @@ pub struct Tracked {
     pub cancelled_at: Option<u64>,
 }
 
+/// An alert raised but not yet delivered to every sink it needs (a second reviewer's M-2 on the monitor): its line
+/// is kept with the sinks still owed, and tried again with a growing pause, so a pager that hung or failed once does
+/// not lose the fact for good. Kept in the state file, so a restart does not lose it either.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Undelivered {
+    pub line: String,
+    pub level: Level,
+    /// Raising order: critical alerts go first, then the oldest.
+    pub seq: u64,
+    /// Still to be appended to the alert log.
+    pub log: bool,
+    /// Still to be passed to the alert command.
+    pub cmd: bool,
+    pub attempts: u32,
+    /// Wall-clock second of the next attempt.
+    pub next_at: u64,
+    pub last_error: Option<String>,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Store {
@@ -84,6 +106,12 @@ pub struct Store {
     pub to_audit: BTreeMap<u64, Candidate>,
     /// Keys of alerts already raised (one alert per fact).
     pub alerted: BTreeSet<String>,
+    /// Raised alerts not yet delivered to every sink, by key ([`Undelivered`]).
+    #[serde(default)]
+    pub undelivered: BTreeMap<String, Undelivered>,
+    /// The last raised alert's [`Undelivered::seq`].
+    #[serde(default)]
+    pub alert_seq: u64,
     /// The lowest final height across the node views, and the chain time it last rose (stall watch).
     pub final_height: u64,
     pub final_height_since: u64,

@@ -12,7 +12,7 @@ use crate::alert::{Alerts, Level};
 use crate::chain::{Chain, Sent, VaultEvent};
 use crate::check::{attested_by, audit_attestations, audit_finalized, evaluate, Policy, Rule, Verdict};
 use crate::node::{NodeSource, NodeView, H32};
-use crate::store::{CandidateRead, Status, Store, TerminalRead, Tracked};
+use crate::store::{CandidateRead, Status, Store, TerminalRead, Tracked, Undelivered};
 
 fn wall_secs() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or_default()
@@ -23,6 +23,14 @@ pub const WATCHER_PAUSE: u64 = 12 * 3600;
 
 /// Consecutive pinned passes required before an absent or stale read becomes a terminal status.
 pub const CANDIDATE_STATE_PASSES: u8 = 3;
+
+/// Failed delivery attempts of one alert after which `alert-undelivered` is raised on standard error and in the log.
+pub const ESCALATE_AFTER: u32 = 3;
+
+/// Seconds before the next delivery attempt after `attempts` failed ones: 15, 30, 60 ... at most 10 minutes.
+pub fn redelivery_pause(attempts: u32) -> u64 {
+    (15u64 << attempts.clamp(1, 7).saturating_sub(1)).min(600)
+}
 
 #[derive(Clone, Debug)]
 pub struct Config {
@@ -76,8 +84,83 @@ impl Ctx {
     }
 
     fn alert_once(&mut self, dedup: String, level: Level, kind: &str, now: u64, fields: serde_json::Value) {
-        if self.store.first_time(dedup) {
-            self.alerts.emit(level, kind, now, fields);
+        if self.store.first_time(dedup.clone()) {
+            self.raise(Some(dedup), level, kind, now, fields);
+        }
+    }
+
+    /// Raises an alert: its line on standard error at once, then the alert log and (from `--alert-level`) the alert
+    /// command. What a sink did not take stays in the store's undelivered set and is tried again with a growing pause
+    /// ([`Ctx::deliver_due`]), so a fact is never counted as delivered before both sinks took it (a second reviewer's
+    /// M-2: a pager that hung once lost the alert for good). `key` is the fact's deduplication key; `None`: an event of
+    /// its own (a cancellation, a pause), keyed by its raising order.
+    fn raise(&mut self, key: Option<String>, level: Level, kind: &str, now: u64, fields: serde_json::Value) {
+        self.store.alert_seq += 1;
+        let seq = self.store.alert_seq;
+        let key = key.unwrap_or_else(|| format!("{kind}#{seq}"));
+        let line = self.alerts.line(level, kind, now, fields);
+        eprintln!("{line}");
+        let (log, cmd) = (self.alerts.log.is_some(), self.alerts.wants_cmd(level));
+        if !log && !cmd {
+            return;
+        }
+        let u = Undelivered { line, level, seq, log, cmd, attempts: 0, next_at: 0, last_error: None };
+        self.store.undelivered.insert(key.clone(), u);
+        self.deliver_one(&key, wall_secs(), self.alerts.cmd_timeout);
+    }
+
+    /// Tries the sinks `key` still owes; `true` once it owes none. A failure counts an attempt and sets the next one
+    /// [`redelivery_pause`] later; after [`ESCALATE_AFTER`] failed attempts an `alert-undelivered` line says so on
+    /// standard error (and in the log, if that sink works).
+    fn deliver_one(&mut self, key: &str, wall: u64, timeout: Duration) -> bool {
+        let Some(mut u) = self.store.undelivered.get(key).cloned() else { return true };
+        let mut errors = Vec::new();
+        if u.log {
+            match self.alerts.write_log(&u.line) {
+                Ok(()) => u.log = false,
+                Err(e) => errors.push(format!("{e:#}")),
+            }
+        }
+        if u.cmd {
+            match self.alerts.run_cmd(&u.line, timeout) {
+                Ok(()) => u.cmd = false,
+                Err(e) => errors.push(format!("{e:#}")),
+            }
+        }
+        if !u.log && !u.cmd {
+            self.store.undelivered.remove(key);
+            return true;
+        }
+        u.attempts += 1;
+        u.next_at = wall.saturating_add(redelivery_pause(u.attempts));
+        u.last_error = Some(errors.join("; "));
+        eprintln!("monitor: alert {key} not delivered (attempt {}): {}", u.attempts, errors.join("; "));
+        if u.attempts == ESCALATE_AFTER {
+            let note = self.alerts.line(
+                Level::Critical,
+                "alert-undelivered",
+                0,
+                json!({ "key": key, "attempts": u.attempts, "error": u.last_error, "alert": u.line }),
+            );
+            eprintln!("{note}");
+            let _ = self.alerts.write_log(&note);
+        }
+        self.store.undelivered.insert(key.to_owned(), u);
+        false
+    }
+
+    /// Delivers the undelivered alerts due at wall-clock second `wall`: critical ones first, then the oldest.
+    fn deliver_due(&mut self, wall: u64) {
+        let mut due: Vec<(std::cmp::Reverse<u8>, u64, String)> = self
+            .store
+            .undelivered
+            .iter()
+            .filter(|(_, u)| u.next_at <= wall)
+            .map(|(k, u)| (std::cmp::Reverse(u.level.rank()), u.seq, k.clone()))
+            .collect();
+        due.sort();
+        for (_, _, key) in due {
+            self.deliver_one(&key, wall, self.alerts.cmd_timeout);
         }
     }
 
@@ -162,14 +245,15 @@ impl Ctx {
         }
         let until = self.chain.checkpoints_frozen_until().await?;
         if until > now + 3600 {
-            self.alerts.emit(Level::Info, "already-paused", now, json!({ "why": why, "frozenUntil": until }));
+            self.raise(None, Level::Info, "already-paused", now, json!({ "why": why, "frozenUntil": until }));
             return Ok(());
         }
         match self.chain.pause().await {
             Ok(Sent::Mined { tx, block, time, via }) => {
                 self.store.paused_at = Some(time);
                 self.save()?;
-                self.alerts.emit(
+                self.raise(
+                    None,
                     Level::Critical,
                     "paused",
                     now,
@@ -180,7 +264,7 @@ impl Ctx {
             }
             Ok(Sent::Moot) => {}
             Err(e) => {
-                self.alerts.emit(Level::Critical, "pause-failed", now, json!({ "why": why, "error": e.to_string() }))
+                self.raise(None, Level::Critical, "pause-failed", now, json!({ "why": why, "error": e.to_string() }))
             }
         }
         Ok(())
@@ -415,9 +499,10 @@ impl Ctx {
                                 f["secondsAfterSubmission"] = json!(time.saturating_sub(c.submitted_at));
                                 f["secondsBeforeDeadline"] = json!(i128::from(deadline) - i128::from(time));
                                 f["via"] = via.to_json();
-                                self.alerts.emit(Level::Critical, "cancelled", now, f);
+                                self.raise(None, Level::Critical, "cancelled", now, f);
                                 if u32::try_from(earlier + 1).unwrap_or(u32::MAX) >= self.cfg.pause_after_cancels {
-                                    self.alerts.emit(
+                                    self.raise(
+                                        None,
                                         Level::Critical,
                                         "persistent-candidate",
                                         now,
@@ -494,7 +579,7 @@ impl Ctx {
                     g["block"] = json!(block);
                     g["revokedAt"] = json!(time);
                     g["via"] = via.to_json();
-                    self.alerts.emit(Level::Critical, "revoked", now, g);
+                    self.raise(None, Level::Critical, "revoked", now, g);
                 }
                 Ok(Sent::Moot) => {
                     self.store.to_audit.remove(&index);
@@ -612,6 +697,7 @@ pub async fn run_with(
                 );
             }
         }
+        ctx.deliver_due(wall_secs());
         ctx.store.polls += 1;
         ctx.save()?;
         polls += 1;

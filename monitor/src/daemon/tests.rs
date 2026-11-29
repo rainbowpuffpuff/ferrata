@@ -236,3 +236,75 @@ async fn a_truly_gone_candidate_is_confirmed_and_rechecked_until_the_deadline() 
     assert_eq!(status(&ctx), Status::Pending);
     assert_pinning(&rpc, &[BLOCK, BLOCK + 1, BLOCK + 2, BLOCK + 2]);
 }
+
+fn lines_in(path: &std::path::Path) -> usize {
+    std::fs::read_to_string(path).map_or(0, |s| s.lines().count())
+}
+
+/// A second reviewer's M-2: a pager that fails once must not lose the fact for good. The alert stays undelivered (in
+/// the state file too), is tried again only once its pause has passed, is delivered once when the pager recovers, and
+/// is never sent again after that, also when the same fact is raised again.
+#[tokio::test]
+async fn a_failed_alert_delivery_is_kept_retried_and_delivered_once() {
+    let (mut ctx, _rpc, log) = fixture("undelivered-cmd");
+    let dir = log.with_extension("cmd");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let (tries, ok, got) = (dir.join("tries"), dir.join("ok"), dir.join("got"));
+    ctx.alerts.cmd = Some(format!(
+        "echo try >> {}; [ -e {} ] && cat >> {}",
+        tries.display(),
+        ok.display(),
+        got.display()
+    ));
+    ctx.alerts.cmd_level = Some(Level::Warn);
+    ctx.alert_once("would-cancel:x".into(), Level::Critical, "would-cancel", T0, json!({ "newState": "x" }));
+    assert_eq!(lines_in(&tries), 1, "tried at once");
+    assert!(!got.exists());
+    let u = ctx.store.undelivered.get("would-cancel:x").expect("kept as undelivered").clone();
+    assert!(u.cmd && !u.log && u.attempts == 1, "{u:?}");
+    assert_eq!(lines_in(&log), 1, "the log took it at once");
+
+    ctx.alert_once("would-cancel:x".into(), Level::Critical, "would-cancel", T0, json!({ "newState": "x" }));
+    assert_eq!(lines_in(&tries), 1, "the same fact again is not a new alert");
+    ctx.deliver_due(u.next_at - 1);
+    assert_eq!(lines_in(&tries), 1, "not tried again before its pause has passed");
+
+    ctx.save().unwrap();
+    let (stored, _) = Store::load_or_new(&ctx.cfg.state, &ctx.store.vault, 0).unwrap();
+    assert_eq!(stored.undelivered.get("would-cancel:x"), Some(&u), "a restart keeps it");
+
+    std::fs::write(&ok, "").unwrap();
+    ctx.deliver_due(u.next_at);
+    assert_eq!(lines_in(&tries), 2);
+    assert!(std::fs::read_to_string(&got).unwrap().contains("\"kind\":\"would-cancel\""), "delivered on retry");
+    assert!(ctx.store.undelivered.is_empty());
+    ctx.deliver_due(u.next_at + 100_000);
+    ctx.alert_once("would-cancel:x".into(), Level::Critical, "would-cancel", T0, json!({ "newState": "x" }));
+    assert_eq!(lines_in(&tries), 2, "delivered once, never again");
+    assert_eq!(lines_in(&log), 1, "and logged once");
+}
+
+/// M-2: an alert-log write that fails is retried like a command that fails, and the line is written once.
+#[tokio::test]
+async fn a_failed_alert_log_write_is_retried() {
+    let (mut ctx, _rpc, log) = fixture("undelivered-log");
+    let missing = log.with_extension("missing");
+    let _ = std::fs::remove_dir_all(&missing);
+    let late_log = missing.join("alerts.jsonl");
+    ctx.alerts.log = Some(late_log.clone());
+    ctx.alert_once("blind:x".into(), Level::Critical, "blind", T0, json!({ "newState": "x" }));
+    let u = ctx.store.undelivered.get("blind:x").expect("kept as undelivered").clone();
+    assert!(u.log && !u.cmd && u.attempts == 1, "{u:?}");
+    std::fs::create_dir_all(&missing).unwrap();
+    ctx.deliver_due(u.next_at);
+    assert!(ctx.store.undelivered.is_empty());
+    ctx.deliver_due(u.next_at + 100_000);
+    assert_eq!(lines_in(&late_log), 1);
+    let _ = std::fs::remove_dir_all(&missing);
+}
+
+#[test]
+fn redelivery_pauses_grow_and_stop_at_ten_minutes() {
+    assert_eq!((1..=8).map(redelivery_pause).collect::<Vec<_>>(), vec![15, 30, 60, 120, 240, 480, 600, 600]);
+}
