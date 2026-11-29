@@ -157,7 +157,8 @@ def main():
             counter[0] += 1
             rid = f"r{counter[0]}-{tag}"
             requests[rid] = {"from": req["from"], "chainId": req["chainId"], "to": call["to"], "data": call["data"],
-                             "label": call.get("label", ""), "purpose": req.get("purpose", ""), "nonce": nonce,
+                             "label": call.get("label", ""), "gasLimit": call.get("gasLimit"),
+                             "purpose": req.get("purpose", ""), "nonce": nonce,
                              "status": "awaitingApproval", "hash": None}
         return rid, {"ok": True, "pending": True, "requestId": rid, "handle": f"h-{rid}"}
 
@@ -175,6 +176,8 @@ def main():
                     write_row(rid, r, None, "unknown")
                     return status_reply(rid, r)
                 tx = {"from": r["from"], "to": r["to"], "data": r["data"], "nonce": hex(r["nonce"])}
+                if r["gasLimit"] is not None:
+                    tx["gas"] = hex(int(r["gasLimit"]))
                 try:
                     if stuck != "unsent":
                         h = rpc("eth_sendTransaction", [tx])

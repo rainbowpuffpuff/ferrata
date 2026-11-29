@@ -39,7 +39,7 @@ guarantee away. The rest are documented below with the reason they were not fixe
 |---|---|---|---|---|
 | C-1 | Medium | monitor | One failed send leaves a nonce gap: every later cancel, pause or revoke waits behind it for good | **fixed** (`cb6f0120`) |
 | C-2 | Medium | monitor | A candidate read as gone or stale once, from one unpinned RPC read, is never checked again | **in part** (29 November 2026): pinned reads, Gone/Stale confirmed over three passes and rechecked; log discovery open |
-| C-3 | Medium | relayer | No gas ceiling or profitability check: a recipient that burns gas costs the relayer about ten times a release | open |
+| C-3 | Medium | relayer | No gas ceiling or profitability check: a recipient that burns gas costs the relayer about ten times a release | **in part** (29 November 2026): `--max-gas` and a profitability check before broadcast (`relayerd::tests`); token-denominated fees, the sent transaction's fee bound and recipient-code policy open |
 | S-1 | Low | vault | A token hook can retire the vault or finalise a sunset checkpoint inside `deposit`, which then lands anyway | **fixed** (`ad2e91d5`) |
 | S-2 | Low | deploy script | The default release floor is below the largest exit: an admin can set caps that refuse a 10,000-token release or a 0.1 ETH refund for good | **fixed** (`1da2fd28`) |
 | S-3 | Low | verifier check | `check-verifier.sh` trusted `SELECTOR()`: a fake verifier, a fake stop, an owned or tripped stop all passed | **fixed** (`68b3e124`) |
@@ -75,6 +75,25 @@ register a token of a given kind, or a deployer to misconfigure, is ranked by wh
   take nonce 0 and be mined; then the same key sends through another provider and the monitor's next send must follow
   it. On `50b396a8` the second send times out behind the gap (`TxWatcher(Timeout)`); now it passes, and the monitor's
   own suite (28 tests with C-4's) still does.
+
+### C-3 (Medium) — an unbounded release estimate is now refused, and an underpaid release is not sent
+
+- **Where.** `cli/src/relayerd.rs:567-572` at `50b396a8`: the estimate plus 30% and 20,000, with no ceiling and no comparison
+  of its network cost with the relay fee. A recipient could burn the padded limit during its ETH transfer and still
+  recover the payout through `owed` (V-6).
+- **Fix (29 November 2026).** `Daemon::with_gas` refuses the padded estimate above `--max-gas`; its default
+  is 600,000 gas, the largest current real-seal release in `vault/GAS.md` (426,340) plus 40% (596,876), rounded up. A
+  release pays only if `gas_limit * eth_gasPrice * (1 + --profit-margin-bps / 10,000)` is at most its relay fee (10%
+  cost margin by default); `--accept-unpaid` is the explicit exception for a zero-fee job. Both refusals are final
+  `job-refused` reasons, and `start` and `status` name both settings. The bounded limit is used by the plain sender and
+  tx_sender_module's decimal-string `gasLimit`, and is kept in `inflight.json` for a resend.
+- **Test.** `cli/src/relayerd.rs` `relayerd::tests`, over a stand-in JSON-RPC endpoint: an over-ceiling estimate and an
+  unprofitable release are refused before `eth_sendTransaction` with their measured cost and fee in the reason; a
+  profitable release is sent with the expected limit bounded by 600,000, its profitability check observed and its gas
+  limit recorded. `cd cli && cargo test -p ferrata-cli --lib relayerd`.
+- **Residual, not changed.** This targeted fix does not add a fee-per-gas ceiling independent of profitability or an
+  opt-in policy for recipients with code; those suggestions from the first review round remain operator-policy work,
+  separate from stopping an unbounded or knowingly loss-making send.
 
 ### S-1 (Low) — a token hook lands a deposit in a retired vault
 
@@ -268,11 +287,6 @@ candidate recorded (`FerrataRegistry.releaseFeesAndPayouts`).
   `candidates()` and `finalState()` share a pinned block, Gone/Stale needs three consecutive passes and is rechecked
   through the challenge window, and same-block contradictions alert; `monitor/src/daemon/tests.rs` tests all three.
   Still open here: the journal-digest comparison, a sliding log window and the anvil rehearsal.
-- **C-3 (Medium), relayer.** `cli/src/relayerd.rs:567-572`: gas limit the estimate plus 30% and 20,000, no ceiling, no
-  fee ceiling, no comparison of cost with the relay fee, no check of the recipient's code. A release whose recipient
-  (bound in the proof) burns all the gas it is sent costs about 3.9M gas instead of about 0.4M, and the burner
-  recovers its payout through `owed`. Fix: `--max-gas` and `--max-fee-per-gas`, a profitability check, refusing
-  recipients with code unless opted in. Not done tonight: the CLI's build.
 - **V-1 (Low), vault.** The release floor holds against the admin's caps, not its registrations: a token the admin
   registers with a large `unitWeight` and releases itself consumes the shared global bucket, the floor included
   (`FerrataRegistry.sol:68`, `:448`; `FerrataVault.sol:1486-1497`). Needs a malicious admin and its own token on LEZ.

@@ -125,14 +125,30 @@ impl Route {
         format!("{}: {label}, call {}", self.purpose, call_tag(input))
     }
 
-    /// The request `tx_sender_module.send` takes for one call of `to` with `input` (no value; the gas estimated by
-    /// `fee_module` as the chain will find it). `nonce` pins it onto that number: it then replaces a transaction that
-    /// may have left with the number, and at most one of the two can be mined.
+    /// The request `tx_sender_module.send` takes for one call of `to` with `input` (no value; with no gas limit, the
+    /// gas estimated by `fee_module` as the chain will find it). `nonce` pins it onto that number: it then replaces a
+    /// transaction that may have left with the number, and at most one of the two can be mined.
     pub fn request(&self, to: Address, input: &Bytes, label: &str, nonce: Option<u64>) -> Value {
+        self.request_with_gas(to, input, label, nonce, None)
+    }
+
+    /// The same request with a caller-supplied gas limit. tx_sender_module f1754c3 requires gasLimit as a decimal string.
+    pub fn request_with_gas(
+        &self,
+        to: Address,
+        input: &Bytes,
+        label: &str,
+        nonce: Option<u64>,
+        gas: Option<u64>,
+    ) -> Value {
+        let mut call = json!({ "to": to.to_checksum(None), "value": "0", "data": input.to_string(), "label": label });
+        if let Some(gas) = gas {
+            call["gasLimit"] = json!(gas.to_string());
+        }
         let mut r = json!({
             "chainId": self.chain_id,
             "from": self.from.to_checksum(None),
-            "calls": [{ "to": to.to_checksum(None), "value": "0", "data": input.to_string(), "label": label }],
+            "calls": [call],
             "purpose": self.purpose_of(label, input),
         });
         if let Some(n) = nonce {
@@ -153,8 +169,20 @@ impl Route {
     /// `send` alone (with `nonce` pinned, if given): the request made (its nonce reserved) and its id; nothing is
     /// signed or broadcast before [`Route::drive`]. `Err`: nothing was reserved ([`Outcome::NotSent`]). Blocking.
     pub fn open(&self, to: Address, input: &Bytes, label: &str, nonce: Option<u64>) -> Result<String, Outcome> {
+        self.open_with_gas(to, input, label, nonce, None)
+    }
+
+    /// [`Route::open`] with the call's gas limit supplied, or `None` to let fee_module estimate and pad it.
+    pub fn open_with_gas(
+        &self,
+        to: Address,
+        input: &Bytes,
+        label: &str,
+        nonce: Option<u64>,
+        gas: Option<u64>,
+    ) -> Result<String, Outcome> {
         let t0 = Instant::now();
-        let request = self.request(to, input, label, nonce).to_string();
+        let request = self.request_with_gas(to, input, label, nonce, gas).to_string();
         let v = loop {
             let v = match (self.call)(TX_SENDER, "send", &json!([request]), CALL_TIMEOUT) {
                 Ok(r) => parse(&r),
@@ -221,7 +249,10 @@ impl Route {
             } else if is_final && !ok {
                 // Final refusals come only for a request the module's ledger does not hold (logos-evm-tx-sender-module
                 // send.rs `refusal_is_final`): it restarted and its sends went with its memory. Not "nothing sent".
-                return unknown(format!("{TX_SENDER} holds no request {id} ({}): whether it left is unknown", why(&s)), true);
+                return unknown(
+                    format!("{TX_SENDER} holds no request {id} ({}): whether it left is unknown", why(&s)),
+                    true,
+                );
             } else if is_final {
                 if status == "stuck" || left {
                     return unknown(format!("{TX_SENDER}: request {id} {status}, no hash ({})", why(&s)), false);
@@ -241,7 +272,10 @@ impl Route {
                     }
                     let c = c.map_or_else(|e| e, |v| why(&v));
                     return unknown(
-                        format!("{TX_SENDER}: request {id} not settled within {:?} and not withdrawn ({c})", self.approval_timeout),
+                        format!(
+                            "{TX_SENDER}: request {id} not settled within {:?} and not withdrawn ({c})",
+                            self.approval_timeout
+                        ),
                         false,
                     );
                 }
@@ -267,7 +301,9 @@ impl Route {
             .into_iter()
             .flatten()
             .filter(|s| s.get("chainId").and_then(Value::as_u64) == Some(self.chain_id))
-            .filter(|s| s.get("from").and_then(Value::as_str).and_then(|f| f.parse::<Address>().ok()) == Some(self.from))
+            .filter(|s| {
+                s.get("from").and_then(Value::as_str).and_then(|f| f.parse::<Address>().ok()) == Some(self.from)
+            })
             .filter(|s| s.get("purpose").and_then(Value::as_str).is_some_and(|p| p.starts_with(&purpose)))
             .filter_map(|s| s.get("requestId").and_then(Value::as_str).map(str::to_string))
             .collect())
@@ -289,7 +325,8 @@ impl Route {
             .and_then(Value::as_array)
             .ok_or_else(|| format!("{TX_SENDER}.history answered no transactions: {v}"))?;
         let row = rows.iter().rev().find(|r| {
-            r.get("requestId").and_then(Value::as_str) == Some(id) && r.get("leg").and_then(Value::as_u64).unwrap_or(0) == 0
+            r.get("requestId").and_then(Value::as_str) == Some(id)
+                && r.get("leg").and_then(Value::as_u64).unwrap_or(0) == 0
         });
         let Some(r) = row else { return Ok(None) };
         let nonce = r
@@ -508,8 +545,12 @@ mod tests {
         assert!(req.get("nonce").is_none(), "not pinned");
         assert_eq!(seen[1].2, json!(["r1"]));
         drop(seen);
-        // Pinned: the request carries the nonce.
+        // Pinned: the request carries the nonce; a supplied gas limit uses tx_sender_module's string encoding.
         assert_eq!(route().request(to, &input, "cancelCandidate", Some(44))["nonce"], 44);
+        assert_eq!(
+            route().request_with_gas(to, &input, "release", None, Some(600_000))["calls"][0]["gasLimit"],
+            "600000"
+        );
     }
 
     #[test]
@@ -557,8 +598,11 @@ mod tests {
         // Failed after its leg began to leave, with no hash: it may be out; its nonce is the module's.
         script(&[
             ("send", json!({ "ok": true, "requestId": "r9" })),
-            ("send_status", json!({ "ok": true, "status": "failed", "final": true, "hashes": [],
-                                    "legs": [{ "nonce": 44, "left": true }], "reason": "no hash" })),
+            (
+                "send_status",
+                json!({ "ok": true, "status": "failed", "final": true, "hashes": [],
+                                    "legs": [{ "nonce": 44, "left": true }], "reason": "no hash" }),
+            ),
         ]);
         let o = route().send(Address::ZERO, &Bytes::new(), "x");
         assert!(matches!(o, Outcome::Unknown { forgotten: false, nonce: Some(44), .. }), "{o:?}");
@@ -569,32 +613,44 @@ mod tests {
     #[test]
     fn a_request_the_module_no_longer_holds_or_did_not_withdraw_is_unknown() {
         let _g = lock(&SERIAL);
-        script(&[(
-            "send_status",
-            json!({ "ok": false, "error": "no send with id 'snd_7'", "final": true }),
-        )]);
+        script(&[("send_status", json!({ "ok": false, "error": "no send with id 'snd_7'", "final": true }))]);
         let o = route().drive("snd_7", Instant::now());
-        assert!(matches!(&o, Outcome::Unknown { forgotten: true, nonce: None, reason } if reason.contains("holds no request")), "{o:?}");
+        assert!(
+            matches!(&o, Outcome::Unknown { forgotten: true, nonce: None, reason } if reason.contains("holds no request")),
+            "{o:?}"
+        );
         let waiting = json!({ "ok": true, "status": "awaitingApproval", "final": false, "hashes": [],
                               "legs": [{ "nonce": 45, "left": false }] });
         let mut replies: Vec<(&'static str, Value)> = std::iter::repeat_n(("send_status", waiting), 10).collect();
         replies.push(("cancel_send", json!({ "ok": false, "error": "snd_8 is broadcasting" })));
         script(&replies);
         let o = route().drive("snd_8", Instant::now());
-        assert!(matches!(&o, Outcome::Unknown { forgotten: false, nonce: Some(45), reason } if reason.contains("not withdrawn")), "{o:?}");
+        assert!(
+            matches!(&o, Outcome::Unknown { forgotten: false, nonce: Some(45), reason } if reason.contains("not withdrawn")),
+            "{o:?}"
+        );
     }
 
     #[test]
     fn the_history_row_of_a_request_gives_its_nonce_and_hash_and_no_row_means_never_broadcast() {
         let _g = lock(&SERIAL);
         script(&[
-            ("history", json!({ "ok": true, "transactions": [
+            (
+                "history",
+                json!({ "ok": true, "transactions": [
                 { "requestId": "snd_1", "leg": 0, "nonce": 40, "hash": H, "status": "confirmed" },
                 { "requestId": "snd_2", "leg": 0, "nonce": 41, "hash": "", "status": "unknown" },
-            ] })),
+            ] }),
+            ),
             ("history", json!({ "ok": true, "transactions": [] })),
-            ("history", json!({ "ok": false, "code": "unavailable", "error": "This account's history isn't open yet" })),
-            ("history", json!({ "ok": true, "transactions": [{ "requestId": "snd_2", "leg": 0, "nonce": 41, "hash": "" }] })),
+            (
+                "history",
+                json!({ "ok": false, "code": "unavailable", "error": "This account's history isn't open yet" }),
+            ),
+            (
+                "history",
+                json!({ "ok": true, "transactions": [{ "requestId": "snd_2", "leg": 0, "nonce": 41, "hash": "" }] }),
+            ),
         ]);
         assert_eq!(route().history_row("snd_1"), Ok(Some((40, Some(H.parse().unwrap())))));
         assert_eq!(route().history_row("snd_9"), Ok(None));
@@ -612,18 +668,23 @@ mod tests {
         let p = |input: &Bytes| format!("Ferrata monitor: cancelCandidate, call {}", call_tag(input));
         script(&[
             ("send", json!({ "ok": true, "pending": true, "requestId": "r7" })),
-            ("live_sends", json!({ "ok": true, "sends": [
+            (
+                "live_sends",
+                json!({ "ok": true, "sends": [
                 { "requestId": "r6", "chainId": 31337, "from": from, "status": "awaitingApproval", "purpose": "Ferrata monitor: other" },
                 { "requestId": "r7", "chainId": 31337, "from": from, "status": "awaitingApproval", "purpose": format!("{} (ferrata_monitor_module)", p(&mine)) },
                 { "requestId": "r8", "chainId": 1, "from": from, "status": "awaitingApproval", "purpose": p(&mine) },
                 // Another call of the same label (the second review's L7): not taken for this one.
                 { "requestId": "r9", "chainId": 31337, "from": from, "status": "awaitingApproval", "purpose": p(&other) },
-            ] })),
+            ] }),
+            ),
             ("send_status", json!({ "ok": true, "status": "broadcast", "final": true, "hashes": [H], "hash": H })),
         ]);
         let id = route().open(Address::ZERO, &mine, "cancelCandidate", None).unwrap();
         assert_eq!(route().live("cancelCandidate", &mine).unwrap(), vec![id.clone()]);
-        assert!(matches!(route().drive(&id, Instant::now()), Outcome::Broadcast { request_id, .. } if request_id == "r7"));
+        assert!(
+            matches!(route().drive(&id, Instant::now()), Outcome::Broadcast { request_id, .. } if request_id == "r7")
+        );
         assert_eq!(lock(&SEEN).iter().filter(|(_, m, _)| m == "send").count(), 1, "one request, driven");
     }
 
@@ -682,7 +743,13 @@ mod tests {
         std::fs::write(&k, "0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d\n").unwrap();
         std::fs::write(&p, "pw\n").unwrap();
         let a = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
-        let req = CustodyRequest { key_file: k, password_file: p, ttl_ms: 3_600_000, count: None, apps: CustodyRequest::apps() };
+        let req = CustodyRequest {
+            key_file: k,
+            password_file: p,
+            ttl_ms: 3_600_000,
+            count: None,
+            apps: CustodyRequest::apps(),
+        };
         let here = json!({ "ok": false, "error": "this key is here already, in a locked wallet (k_f5b0180a8ebeb6ac333788ab4c53b4ae): unlock it in the Signer app first" });
         script(&[("import_private_key", here.clone())]);
         let r = custody(fake, &req);
@@ -693,7 +760,10 @@ mod tests {
         // keystore.rs 383-397), the manager lists the account, and custody unlocks it for tx_sender_module.
         script(&[
             ("import_private_key", json!({ "ok": true, "address": a })),
-            ("accounts", json!({ "ok": true, "accounts": [{ "id": a.to_lowercase(), "address": a, "family": "evm", "signer": "keystore_module" }] })),
+            (
+                "accounts",
+                json!({ "ok": true, "accounts": [{ "id": a.to_lowercase(), "address": a, "family": "evm", "signer": "keystore_module" }] }),
+            ),
             ("unlock", json!({ "ok": true, "account": a, "expiresInMs": 3600000, "countLeft": null })),
             ("history", json!({ "ok": true, "address": a, "transactions": [] })),
         ]);
@@ -709,7 +779,11 @@ mod tests {
         ] {
             script(&[("import_private_key", json!({ "ok": false, "error": other }))]);
             let r = custody(fake, &req);
-            assert_eq!((r["verdict"].as_str(), r["step"].as_str()), (Some("refused"), Some("import_private_key")), "{r}");
+            assert_eq!(
+                (r["verdict"].as_str(), r["step"].as_str()),
+                (Some("refused"), Some("import_private_key")),
+                "{r}"
+            );
             assert!(r["reply"]["error"].as_str().unwrap().contains(reason), "{r}");
         }
         std::fs::remove_dir_all(&dir).ok();
