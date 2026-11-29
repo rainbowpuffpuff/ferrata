@@ -174,8 +174,11 @@ malformed "no --vault" \
   "$ADMIN" --rpc-url $DEAD --from 0x0000000000000000000000000000000000000002 status
 malformed "no sender for the dry run" \
   "$ADMIN" --rpc-url $DEAD --vault "$VAULT" status
+# malformed runs `bash COMMAND...`: the pin is unset in this shell around it (`env -u` there would be run as a script).
+unset FERRATA_CHAIN_ID
 malformed "no expected chain id (the endpoint must be pinned)" \
-  env -u FERRATA_CHAIN_ID "$ADMIN" --rpc-url $DEAD --vault "$VAULT" --from 0x0000000000000000000000000000000000000002 status
+  "$ADMIN" --rpc-url $DEAD --vault "$VAULT" --from 0x0000000000000000000000000000000000000002 status
+export FERRATA_CHAIN_ID=31337
 malformed "--password on argv is removed (use a file or /dev/stdin)" \
   "$ADMIN" --rpc-url $DEAD --vault "$VAULT" --from 0x0000000000000000000000000000000000000002 --password visible-to-ps status
 malformed "a raw private key on the command line" \
