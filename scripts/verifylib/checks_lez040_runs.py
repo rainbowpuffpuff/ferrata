@@ -1599,18 +1599,19 @@ BUILT_TREES = ("lez/", "crates/", "bridge/", "checkpoint/", "vault/", "scripts/p
 CODE_TREES = ("lez", "crates", "bridge", "checkpoint", "vault", "scripts/ci", "scripts/privacy", "bench")
 
 
-def _docs_named_by_code(git_dir) -> tuple:
+def _docs_named_by_code(git_dir, head: str | None = None) -> tuple:
     """The docs/ paths that code the v0.4.0 jobs build or run names in a string (a test or script may read them): every
     `docs/...` inside a quoted string on a line that is not a comment, in those trees' files other than Markdown, records
-    and NOT_READ_FILES (the CI checkers' own tests and map, which no v0.4.0 job runs)."""
+    and NOT_READ_FILES (the CI checkers' own tests and map, which no v0.4.0 job runs). In HEAD's tree, or `head`'s."""
     import subprocess
-    out = subprocess.run(["git", "grep", "-h", "-I", "-E", r"[\"'][^\"' ]*docs/[A-Za-z0-9_./-]+", "HEAD", "--", *CODE_TREES,
+    rev = head or "HEAD"
+    out = subprocess.run(["git", "grep", "-h", "-I", "-E", r"[\"'][^\"' ]*docs/[A-Za-z0-9_./-]+", rev, "--", *CODE_TREES,
                           ":!*.md", ":!*.json", ":!*.txt", ":!*.log", ":!*.tsv", ":!*.jsonl", ":!*.toml",
                           *(f":!{f}" for f in NOT_READ_FILES)],  # (files no job reads name no doc a job reads)
                          cwd=git_dir, capture_output=True, text=True).stdout
     found = set()
     for ln in out.splitlines():
-        text = ln.split(":", 1)[-1].strip() if ln.startswith("HEAD:") else ln.strip()
+        text = ln.split(":", 1)[-1].strip() if ln.startswith(rev + ":") else ln.strip()
         if text.startswith(("//", "#", "*", "--", ";")):
             continue
         found.update(m.rstrip("./") for m in re.findall(r"[\"'][^\"' ]*?(docs/[A-Za-z0-9_./-]+)", text))
@@ -1629,16 +1630,17 @@ def _read_by_jobs(path: str, docs_read: tuple = ()) -> bool:
     return not (path.endswith(".md") and not path.startswith(BUILT_TREES))
 
 
-def _changed_since(git_dir, commit: str) -> list | None:
-    """Paths a v0.4.0 job may read that differ between the run's commit and this tree (HEAD and what is uncommitted);
-    None: the commit is not in this clone."""
+def _changed_since(git_dir, commit: str, head: str | None = None) -> list | None:
+    """Paths a v0.4.0 job may read that differ between the run's commit and this tree (HEAD and what is uncommitted;
+    given `head`, that commit's tree alone); None: the commit is not in this clone."""
     import subprocess
     if subprocess.run(["git", "cat-file", "-e", f"{commit}^{{commit}}"], cwd=git_dir, capture_output=True).returncode:
         return None
-    committed = subprocess.run(["git", "diff", "--name-only", "-z", "--no-renames", commit, "HEAD"], cwd=git_dir,
-                               capture_output=True, text=True).stdout.split("\0")
-    fields = subprocess.run(["git", "status", "--porcelain=v1", "-z", "--untracked-files=all"], cwd=git_dir,
-                            capture_output=True, text=True).stdout.split("\0")  # untracked too (ignored ones not)
+    committed = subprocess.run(["git", "diff", "--name-only", "-z", "--no-renames", commit, head or "HEAD"],
+                               cwd=git_dir, capture_output=True, text=True).stdout.split("\0")
+    fields = [] if head else subprocess.run(["git", "status", "--porcelain=v1", "-z", "--untracked-files=all"],
+                                            cwd=git_dir, capture_output=True,
+                                            text=True).stdout.split("\0")  # untracked too (ignored ones not)
     pending, i = [], 0
     while i < len(fields):
         entry = fields[i]
@@ -1648,7 +1650,7 @@ def _changed_since(git_dir, commit: str) -> list | None:
                 i += 1
                 pending.append(fields[i] if i < len(fields) else "")
         i += 1
-    docs_read = _docs_named_by_code(git_dir)
+    docs_read = _docs_named_by_code(git_dir, head)
     pending = [f for f in pending if not (f.startswith(".") and f.split("/")[0] not in (".cargo", ".github"))]
     changed = {f for f in set(committed) | set(pending) if f and _read_by_jobs(f, docs_read)}
     # A run record added since in a directory of its own under e2e/runs/ (no job's code lists e2e/runs/, it only
@@ -1657,7 +1659,7 @@ def _changed_since(git_dir, commit: str) -> list | None:
     existed = set(subprocess.run(["git", "ls-tree", "--name-only", f"{commit}:e2e/runs"], cwd=git_dir,
                                  capture_output=True, text=True).stdout.split())
     fresh = {d for d in new_dirs if d not in existed}
-    if GUEST_RUSTC in changed and _guest_rustc_hook_only(git_dir, commit):
+    if GUEST_RUSTC in changed and _guest_rustc_hook_only(git_dir, commit, head):
         changed.discard(GUEST_RUSTC)
     return sorted(f for f in changed if not (f.startswith("e2e/runs/") and f.count("/") >= 3
                                              and f.split("/")[2] in fresh))
@@ -1669,16 +1671,24 @@ def _changed_since(git_dir, commit: str) -> list | None:
 from .checks_lez040_ids import GUEST_RUSTC, GUEST_RUSTC_CACHE_HOOK, GUEST_RUSTC_TAIL  # noqa: E402
 
 
-def _guest_rustc_hook_only(git_dir, commit: str) -> bool:
+def _guest_rustc_hook_only(git_dir, commit: str, head: str | None = None) -> bool:
     import os
     import subprocess
     then = subprocess.run(["git", "show", f"{commit}:{GUEST_RUSTC}"], cwd=git_dir, capture_output=True, text=True)
     mode = subprocess.run(["git", "ls-tree", commit, "--", GUEST_RUSTC], cwd=git_dir, capture_output=True, text=True)
-    try:
-        now = (Path(git_dir) / GUEST_RUSTC).read_text(encoding="utf-8")
-    except OSError:
-        return False
-    executable = os.access(Path(git_dir) / GUEST_RUSTC, os.X_OK)
+    if head:  # the file as `head`'s tree has it
+        blob = subprocess.run(["git", "show", f"{head}:{GUEST_RUSTC}"], cwd=git_dir, capture_output=True, text=True)
+        if blob.returncode:
+            return False
+        now = blob.stdout
+        executable = subprocess.run(["git", "ls-tree", head, "--", GUEST_RUSTC], cwd=git_dir, capture_output=True,
+                                    text=True).stdout.startswith("100755 ")
+    else:
+        try:
+            now = (Path(git_dir) / GUEST_RUSTC).read_text(encoding="utf-8")
+        except OSError:
+            return False
+        executable = os.access(Path(git_dir) / GUEST_RUSTC, os.X_OK)
     return (then.returncode == 0 and _hook_only(now, then.stdout)
             and mode.stdout.startswith("100755 ") == executable)
 
@@ -1727,30 +1737,75 @@ _CODE_SKIP = (".md", ".json", ".txt", ".log", ".tsv", ".jsonl", ".ssz", ".bin", 
 SCRIPT_KINDS = (".sh",)  # Python loads modules by name (importlib, sys.path): counted whole
 
 
+_BLOBS: dict = {}  # (git_dir, commit) -> {path: its text, or None when not UTF-8}: the files _named_by_code read there
+
+
+def _blobs_at(git_dir, commit: str, paths: list) -> dict:
+    """The text of each of `paths` in `commit`'s tree (None for a file that is not UTF-8 text), read with one
+    `git cat-file --batch` for those not read before (a commit's files do not change)."""
+    import subprocess
+    cache = _BLOBS.setdefault((str(git_dir), commit), {})
+    wanted = [p for p in paths if p not in cache]
+    if wanted:
+        out = subprocess.run(["git", "cat-file", "--batch"], cwd=git_dir, capture_output=True,
+                             input="".join(f"{commit}:{p}\n" for p in wanted).encode()).stdout
+        at = 0
+        for p in wanted:
+            end = out.index(b"\n", at)
+            header = out[at:end].split()
+            at = end + 1
+            if len(header) != 3:  # "<query> missing" (or ambiguous): no content follows
+                cache[p] = None
+                continue
+            size = int(header[2])
+            data = out[at:at + size]
+            at += size + 1  # every object --batch prints is followed by its content, a tree's or a commit's too
+            if header[1] != b"blob":  # not a file
+                cache[p] = None
+                continue
+            try:
+                cache[p] = data.decode("utf-8")
+            except UnicodeDecodeError:
+                cache[p] = None
+    return {p: cache[p] for p in paths}
+
+
 def _named_by_ci_yml_code(git_dir, wf_text: str, jobs: tuple, paths: list) -> list:
     return _named_by_code(git_dir, wf_text, jobs, paths, CI_YML_TREES)
 
 
-def _named_by_code(git_dir, wf_text: str, jobs: tuple, paths: list, trees: tuple = None) -> list:
+def _named_by_code(git_dir, wf_text: str, jobs: tuple, paths: list, trees: tuple = None,
+                   head: str | None = None) -> list:
     """Those of `paths` (outside `trees`, default CI_YML_TREES) that the jobs' code or steps name. The code is every
     file of those trees but scripts (shell, Python), and a script there only once the steps or code already counted
-    name it (a script nothing the jobs run names, such as a live run's hook or another job's test, is not run by them)."""
+    name it (a script nothing the jobs run names, such as a live run's hook or another job's test, is not run by them).
+    The code is the working tree's (git's index), or, given `head`, that commit's tree."""
     import subprocess
     if not paths:
         return []
+    trees = trees or CI_YML_TREES
+    roots = [t.rstrip("/") for t in trees]
+    if head:  # the tree at `head`: its paths under the trees (a pathspec's match: the path, or a path below it)
+        listed = [f for f in subprocess.run(["git", "ls-tree", "-r", "-z", "--name-only", head], cwd=git_dir,
+                                            capture_output=True, text=True).stdout.split("\0")
+                  if any(f == r or f.startswith(r + "/") for r in roots)]
+    else:
+        listed = subprocess.run(["git", "ls-files", "-z", "--", *roots], cwd=git_dir, capture_output=True,
+                                text=True).stdout.split("\0")
+    files = [f for f in listed
+             if f and not f.endswith(_CODE_SKIP) and f != "scripts/ci/row-tests.toml"
+             and not f.startswith("scripts/verifylib/") and not re.match(r"scripts/test_verify[^/]*\.py$", f)]
+    bodies = _blobs_at(git_dir, head, files) if head else {}
 
     def code_lines(rel):
         try:
-            body = (Path(git_dir) / rel).read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError):
+            body = bodies[rel] if head else (Path(git_dir) / rel).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError, KeyError):
+            return []
+        if body is None:
             return []
         return [ln for ln in body.splitlines() if not ln.strip().startswith(("#", "//", "*", "--", ";"))]
 
-    trees = trees or CI_YML_TREES
-    files = [f for f in subprocess.run(["git", "ls-files", "-z", "--", *[t.rstrip("/") for t in trees]],
-                                       cwd=git_dir, capture_output=True, text=True).stdout.split("\0")
-             if f and not f.endswith(_CODE_SKIP) and f != "scripts/ci/row-tests.toml"
-             and not f.startswith("scripts/verifylib/") and not re.match(r"scripts/test_verify[^/]*\.py$", f)]
     # (verify.py's checks and their tamper tests name records and sources to re-check them; no job runs them)
     lines = [ln for j in jobs for ln in _job_spec_steps(wf_text, j)]
     for rel in files:
@@ -1796,6 +1851,9 @@ def _named_by_code(git_dir, wf_text: str, jobs: tuple, paths: list, trees: tuple
 def ci_gates(ctx):
     import subprocess
     git_dir = getattr(ctx, "git_dir", None) or ctx.root
+    # Tests only (the command line never sets it): the commit whose tree is under check instead of HEAD and the working
+    # tree, with ctx.root holding that commit's workflows (a fixture pinned to the commit its runs of record stand for).
+    head = getattr(ctx, "git_head", None)
     problems, lines = [], []
     runs = _gate_runs(ctx)
     filtered = {}
@@ -1834,15 +1892,15 @@ def ci_gates(ctx):
                 if any(_job_spec_steps(then.stdout, j) != _job_spec_steps(text, j) for j in (job,) + PARSED_JOBS.get(job, ())):
                     why.append(f"{rel}: the job's steps (or a job its code parses) changed since {commit[:8]}")
                     continue
-                if subprocess.run(["git", "merge-base", "--is-ancestor", commit, "HEAD"], cwd=git_dir,
+                if subprocess.run(["git", "merge-base", "--is-ancestor", commit, head or "HEAD"], cwd=git_dir,
                                   capture_output=True).returncode:
                     why.append(f"{rel}: {commit[:8]} is not an ancestor of this tree")
                     continue
-                changed = _changed_since(git_dir, commit)
+                changed = _changed_since(git_dir, commit, head)
                 if changed:  # files outside the trees the workflow's v0.4.0 jobs build count only if their code names them
                     trees, jobs = (CI_YML_TREES, CI_YML_JOBS) if wf.endswith("ci.yml") else (_seq_trees(job), SEQ_JOBS)
                     outside = [f for f in changed if not f.startswith(trees)]
-                    named = set(_named_by_code(git_dir, text, (job,) + PARSED_JOBS.get(job, ()), outside, trees))
+                    named = set(_named_by_code(git_dir, text, (job,) + PARSED_JOBS.get(job, ()), outside, trees, head))
                     changed = [f for f in changed if (f.startswith(trees) or f in named)
                                and not f.startswith(SEQ_JOB_NOT_READ.get(job, ()))]
                 if changed:

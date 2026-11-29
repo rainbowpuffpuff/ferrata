@@ -973,10 +973,17 @@ class Lez040CiGatesTamperTests(unittest.TestCase):
     # The job's header as ci.yml writes it, the path filter's two lines included (the job runs on every push to main).
     GUESTS = ("  lez-040-guests:\n    needs: changes\n    if: needs.changes.outputs.heavy == 'true'\n    runs-on: ubuntu-latest\n    timeout-minutes: 90\n"
               "    continue-on-error: true\n")
-    # GitHub's runs of record at an ancestor whose read files equal this tree's (left out unless a test copies them)
+    # GitHub's runs of record (left out unless a test copies them)
     GITHUB_AT_TREE = ("docs/port-v0.4.0/ci-82594a81", "docs/port-v0.4.0/ci-seq-82594a81",
                       "docs/port-v0.4.0/ci-51a246c2",
                       "docs/port-v0.4.0/ci-seq-51a246c2")
+    # The positive fixtures are pinned to the commits whose runs of record stand for their trees, not to HEAD, so that an
+    # integration changing the jobs' inputs needs no edit here (HEAD's own verdict: test_this_trees_gates_...):
+    # lez-040-next at 51a246c2, where GitHub's runs of ci.yml and sequencer.yml passed every v0.4.0 job; and lez-040 at
+    # 2a141c65, whose cli/ and modules/ changed since GitHub's runs at 82594a81 while no other file their jobs read did.
+    PIN = "51a246c2bae26c712b35445946683bfdaef02ee8"
+    PIN_H1 = "2a141c65f9834cc644f4e36003fea8b49372d7e4"
+    _pinned = None
 
     @classmethod
     def setUpClass(cls):
@@ -985,7 +992,11 @@ class Lez040CiGatesTamperTests(unittest.TestCase):
         cls.HEAD = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True,
                                   check=True).stdout.strip()
 
-    def _result(self, edit=None):
+    def _result(self, edit=None, at=None):
+        """The check on a copy of its inputs, every job shown, then `edit`. `at`: an ancestor commit whose tree is under
+        check instead of this one (its workflows here; git's tree at it for the files the jobs read, the check's
+        git_head); the run records and the checkers that hold them stay this tree's."""
+        import subprocess
         with tempfile.TemporaryDirectory(prefix="ci-gates-", dir=SCRATCH) as temporary:
             root = Path(temporary)
             for rel in sorted(set(REGISTRY[self.CID].inputs)):
@@ -996,10 +1007,23 @@ class Lez040CiGatesTamperTests(unittest.TestCase):
                     continue  # this tree's runs of record: each test makes the runs it needs
                 target.parent.mkdir(parents=True, exist_ok=True)
                 (shutil.copytree if source.is_dir() else shutil.copy2)(source, target)
+            if at:
+                for wf in (".github/workflows/ci.yml", ".github/workflows/sequencer.yml"):
+                    (root / wf).write_bytes(subprocess.run(["git", "show", f"{at}:{wf}"], cwd=ROOT, capture_output=True,
+                                                           check=True).stdout)
             _shown(root)
             if edit:
                 edit(root)
-            return run_check(REGISTRY[self.CID], Ctx(root=root, git_dir=ROOT))
+            ctx = Ctx(root=root, git_dir=ROOT)
+            if at:
+                ctx.git_head = at
+            return run_check(REGISTRY[self.CID], ctx)
+
+    def _pinned_gating(self):
+        """As of PIN, every job gating, GitHub's runs copied in (computed once)."""
+        if Lez040CiGatesTamperTests._pinned is None:
+            Lez040CiGatesTamperTests._pinned = self._result(self._with_github_runs, at=self.PIN)
+        return Lez040CiGatesTamperTests._pinned
 
     def _box(self, root, line, gate_guests=True, step_edit=None, steps=None):
         if gate_guests:
@@ -1018,8 +1042,34 @@ class Lez040CiGatesTamperTests(unittest.TestCase):
             (box / f"{ln.split()[0]}.log").write_text("log\n")
 
     def test_01_passes(self):
-        self.assertEqual(run_check(REGISTRY[self.CID], Ctx(root=ROOT, git_dir=ROOT)).status, "PASS")
+        """Every job shown: PASS. As of PIN, every job gating on GitHub's runs of that tree: PASS."""
         self.assertEqual(self._result().status, "PASS")
+        r = self._pinned_gating()
+        self.assertEqual(r.status, "PASS", r.lines)
+
+    def test_this_trees_gates_pass_or_name_only_runs_whose_inputs_changed(self):
+        """This tree (HEAD and what is uncommitted): the check passes, or it fails only because a gating job has no run
+        of record on this tree's inputs, each such problem naming a run of record whose files the job reads changed
+        since (what an integration that changes those inputs shows until its own runs are recorded); no other kind of
+        problem (no job missing, no unreadable record, no gating job without any passing run)."""
+        import re
+        r = run_check(REGISTRY[self.CID], Ctx(root=ROOT, git_dir=ROOT))
+        if r.status == "PASS":
+            return
+        self.assertEqual(r.status, "FAIL", r.lines)
+        head = re.fullmatch(r"the v0\.4\.0 jobs' gating: (\d+) problem\(s\)", r.lines[0])
+        self.assertTrue(head, r.lines)
+        problems = [ln for ln in r.lines[1:] if not re.fullmatch(r"\.\.\. and \d+ more", ln)]
+        self.assertEqual(len(problems), min(int(head.group(1)), 20), r.lines)
+        shape = re.compile(r"\.github/workflows/(ci|sequencer)\.yml: ([a-z0-9-]+) gates, but no recorded run of '([^']+)' "
+                           r"passed on a tree with this tree's files and the job's steps: (.+)")
+        changed = re.compile(r"\S+: \d+ file\(s\) a job may read changed since [0-9a-f]{8} \(")
+        for ln in problems:
+            with self.subTest(problem=ln[:120]):
+                m = shape.fullmatch(ln)
+                self.assertTrue(m, ln)
+                self.assertIn(m.group(2), checks_lez040_runs.GATE_JOBS, ln)
+                self.assertTrue(any(changed.match(why) for why in m.group(4).split("; ")), ln)
 
     def test_a_gate_on_githubs_run_at_another_tree(self):
         def edit(root):
@@ -1038,15 +1088,24 @@ class Lez040CiGatesTamperTests(unittest.TestCase):
             change(root)
 
     def test_githubs_passing_runs_qualify_every_job(self):
-        """GitHub's runs at 82594a81 (ci and sequencer, every v0.4.0 job success) qualify the five jobs whose read files
-        this tree keeps, once no job keeps its continue-on-error; the round trip's run does not qualify it here: it
-        builds and runs the ferrata tool and its clients from cli/ (and modules/), which changed since 82594a81 (review
-        H1: the shared sequencer trees left cli/ out, and a change there passed)."""
+        """As of PIN, GitHub's runs of that tree (ci and sequencer, every v0.4.0 job success) qualify all six jobs, each
+        gating: the round trip too, whose cli/, vault/, monitor/ and modules/ are the run's. As of PIN_H1, GitHub's runs
+        at 82594a81 qualify the five jobs whose read files that tree keeps, but not the round trip: it builds and runs
+        the ferrata tool and its clients from cli/ (and modules/), which changed since 82594a81 (review H1: the shared
+        sequencer trees left cli/ out, and a change there passed)."""
         self.assertTrue(all(t in checks_lez040_runs._seq_trees("sequencer-roundtrip-v040")
                             for t in ("cli/", "vault/", "monitor/", "modules/")))
         self.assertNotIn("cli/", checks_lez040_runs._seq_trees("sequencer-zone-v040"))
-        # every job gating: the round trip's is the one problem, for files it reads under cli/
-        r = self._result(self._with_github_runs)
+        r = self._pinned_gating()
+        self.assertEqual(r.status, "PASS", r.lines)
+        for job, rec in (("lez-040", "ci-51a246c2"), ("lez-040-privacy", "ci-51a246c2"), ("lez-040-guests", "ci-51a246c2"),
+                         ("sequencer-zone-v040", "ci-seq-51a246c2"), ("sequencer-attest-v040", "ci-seq-51a246c2"),
+                         ("sequencer-roundtrip-v040", "ci-seq-51a246c2")):
+            with self.subTest(job=job, at="51a246c2"):
+                self.assertTrue(any(ln.startswith(f"{job}: gates;") and f"docs/port-v0.4.0/{rec} at 51a246c2" in ln
+                                    for ln in r.lines), r.lines)
+        # as of PIN_H1, every job gating: the round trip's is the one problem, for files it reads under cli/
+        r = self._result(self._with_github_runs, at=self.PIN_H1)
         self.assertEqual(r.status, "FAIL", r.lines)
         self.assertIn("the v0.4.0 jobs' gating: 1 problem(s)", r.lines)
         self.assertTrue(any("sequencer-roundtrip-v040 gates, but no recorded run" in ln and "changed since 82594a81 (cli/" in ln
@@ -1057,7 +1116,7 @@ class Lez040CiGatesTamperTests(unittest.TestCase):
             path = root / ".github/workflows/sequencer.yml"
             head = "  sequencer-roundtrip-v040:\n    runs-on: ubuntu-latest\n"
             _replace(path, head, head + "    continue-on-error: true\n")
-        r = self._result(round_trip_shown)
+        r = self._result(round_trip_shown, at=self.PIN_H1)
         self.assertEqual(r.status, "PASS", r.lines)
         for job, rec in (("lez-040", "ci-82594a81"), ("lez-040-privacy", "ci-82594a81"), ("lez-040-guests", "ci-82594a81"),
                          ("sequencer-zone-v040", "ci-seq-82594a81"), ("sequencer-attest-v040", "ci-seq-82594a81")):
@@ -1066,16 +1125,37 @@ class Lez040CiGatesTamperTests(unittest.TestCase):
                                     for ln in r.lines), r.lines)
 
     def test_a_github_run_whose_record_fails_does_not_qualify(self):
+        """As of PIN, where GitHub's runs qualify every job (test_githubs_...), the sequencer run's record with the round
+        trip's own step failed (pins renewed) is no record lez040-run-ci holds: it qualifies none of its three jobs, while
+        ci.yml's jobs still gate on their own run."""
+        base = "docs/port-v0.4.0/ci-seq-51a246c2"
+
         def change(root):
-            path = root / "docs/port-v0.4.0/ci-seq-82594a81/run.json"
+            path = root / base / "run.json"
             record = json.loads(path.read_text(encoding="utf-8"))
             job = next(j for j in record["jobs"] if j["name"] == "sequencer-roundtrip-v040")
-            job["steps"][15]["conclusion"] = "failure"   # the round trip's own step
+            step = next(s for s in job["steps"] if s["name"].startswith("The round trip ("))  # the round trip's own step
+            step["conclusion"] = "failure"
             path.write_text(json.dumps(record, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
-            Lez040CiRunTamperTests._repin(type("T", (), {"BASE": "docs/port-v0.4.0/ci-seq-82594a81"})(), root, "run.json")
-        r = self._result(lambda root: self._with_github_runs(root, change))
+            Lez040CiRunTamperTests._repin(type("T", (), {"BASE": base})(), root, "run.json")
+        r = self._result(lambda root: self._with_github_runs(root, change), at=self.PIN)
         self.assertEqual(r.status, "FAIL", r.lines)
-        self.assertTrue(any("no recorded run of 'sequencer-roundtrip-v040'" in ln for ln in r.lines), r.lines)
+        self.assertEqual(r.lines[0], "the v0.4.0 jobs' gating: 3 problem(s)", r.lines)
+        for job in checks_lez040_runs.SEQ_JOBS:
+            with self.subTest(job=job):
+                self.assertTrue(any(f"no recorded run of '{job}'" in ln and base not in ln for ln in r.lines[1:]), r.lines)
+
+    def test_blobs_at_reads_past_a_tree_and_a_missing_path(self):
+        """The pinned-commit reader (one git cat-file --batch): a directory's tree object printed between two files, and
+        a path the commit lacks, leave the files after them read whole."""
+        import subprocess
+        paths = ["README.md", "scripts", "no/such/file", ".github/workflows/ci.yml"]
+        got = checks_lez040_runs._blobs_at(ROOT, self.PIN, paths)
+        self.assertIsNone(got["scripts"])
+        self.assertIsNone(got["no/such/file"])
+        for rel in ("README.md", ".github/workflows/ci.yml"):
+            want = subprocess.run(["git", "show", f"{self.PIN}:{rel}"], cwd=ROOT, capture_output=True, text=True).stdout
+            self.assertEqual(got[rel], want, rel)
 
     def test_a_passing_box_run_at_this_tree_qualifies(self):
         r = self._result(lambda root: self._box(root, "lez-040-guests exit 0"))
