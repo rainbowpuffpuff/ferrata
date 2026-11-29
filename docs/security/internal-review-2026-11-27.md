@@ -110,7 +110,8 @@ register a token of a given kind, or a deployer to misconfigure, is ranked by wh
 - **Token fees (a second reviewer's M-1).** The check compared a release's relay fee, paid in `r.token`'s base
   units, with wei: the six-decimal ERC-20 run's fees (0.25 to 25 tokens, 250,000 to 25,000,000 base units) were all
   refused at 1 gwei, and a token with many worthless base units passed. A token fee is now valued at the operator's
-  `--token-wei-per-unit TOKEN=WEI[/UNITS]` (static operator policy, rounded down) before the comparison; a paid token
+  `--token-wei-per-unit TOKEN=WEI[/UNITS]` (static operator policy, rounded up to a whole wei, so a paid fee is never
+  worth zero and `--accept-unpaid`'s exception cannot take it in) before the comparison; a paid token
   release without a rate is refused with that reason, before a succinct release is wrapped
   (`token_relay_fees_are_valued_at_the_operators_rate_before_the_profit_check`).
 - **The fee actually sent (a second reviewer's M-2).** The check sampled `eth_gasPrice` once while the signer's

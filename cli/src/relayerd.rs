@@ -790,7 +790,7 @@ impl Daemon {
     }
 
     /// What a release's relay fee is worth in wei: an ETH fee as it is; a token's at its `--token-wei-per-unit` rate,
-    /// rounded down. A paid token release without a rate is refused (a second reviewer's M-1: its fee in base units was
+    /// rounded up. A paid token release without a rate is refused (a second reviewer's M-1: its fee in base units was
     /// compared with wei, refusing a 25-USDC fee and paying gas for a worthless token's large one). Zero is zero.
     fn fee_in_wei(&self, fee: U256, token: Address) -> Result<U256> {
         if token == eth::ETH || fee.is_zero() {
@@ -802,8 +802,10 @@ impl Daemon {
                  --token-wei-per-unit {token:#x}=WEI[/UNITS] to value it"
             );
         };
+        // Rounded up to a whole wei: a paid fee is never worth zero, so --accept-unpaid's exception for a release that
+        // pays nothing cannot take in one that pays a little (a second review of these fixes).
         fee.checked_mul(U256::from(wei))
-            .map(|v| v / U256::from(units))
+            .map(|v| v.div_ceil(U256::from(units)))
             .ok_or_else(|| anyhow!("refused: the relay fee's value in wei overflows ({fee} x {wei} / {units})"))
     }
 
@@ -2748,13 +2750,13 @@ mod tests {
         // A token worth 1/3,000 ETH: one base unit (1e-6 token) is 1e18 / 3e9 = 333,333,333 wei.
         d.token_rates.insert(usdc, (1_000_000_000_000_000_000, 3_000_000_000));
         let honest = d.fee_in_wei(U256::from(25_000_000u64), usdc)?;
-        assert_eq!(honest, U256::from(8_333_333_333_333_333u64), "25 tokens at 1/3,000 ETH");
+        assert_eq!(honest, U256::from(8_333_333_333_333_334u64), "25 tokens at 1/3,000 ETH, rounded up");
         d.send(Bytes::from_static(&[1]), "release", "release:honest-token", None, Some(honest)).await?;
         assert_eq!(rpc.broadcast_count(), 1, "an honestly paid token release is sent");
         Inflight::clear(&d.state)?;
-        let small = d.fee_in_wei(U256::from(250_000u64), usdc)?; // 0.25 tokens: 83,333,333,333,333 wei
+        let small = d.fee_in_wei(U256::from(250_000u64), usdc)?; // 0.25 tokens: 83,333,333,333,334 wei
         let error = d.send(Bytes::from_static(&[2]), "release", "release:small-token", None, Some(small)).await.unwrap_err();
-        assert!(format!("{error:#}").contains("83333333333333 wei"), "{error:#}");
+        assert!(format!("{error:#}").contains("83333333333334 wei"), "{error:#}");
         assert_eq!(rpc.broadcast_count(), 1, "an underpaid token release is not sent");
         // A token whose base units are many but worthless: a huge fee in base units is worth no wei at all.
         let dust = Address::repeat_byte(0x66);
@@ -2763,6 +2765,13 @@ mod tests {
         assert_eq!(worthless, U256::from(1u64));
         assert!(d.send(Bytes::from_static(&[3]), "release", "release:dust", None, Some(worthless)).await.is_err());
         assert_eq!(rpc.broadcast_count(), 1);
+        // A paid fee worth less than a wei is worth one, not zero: --accept-unpaid's exception does not apply to it.
+        d.r.accept_unpaid = true;
+        d.token_rates.insert(dust, (1, 10u128.pow(30)));
+        let tiny = d.fee_in_wei(U256::from(1u64), dust)?;
+        assert_eq!(tiny, U256::from(1u64));
+        assert!(d.send(Bytes::from_static(&[5]), "release", "release:tiny", None, Some(tiny)).await.is_err());
+        assert_eq!(rpc.broadcast_count(), 1, "a paid token release passed as unpaid");
         assert!(parse_token_rate("0x5555555555555555555555555555555555555555=333333333").is_ok());
         assert!(parse_token_rate("0x5555555555555555555555555555555555555555=1/0").is_err());
         assert!(parse_token_rate("0x0000000000000000000000000000000000000000=1").is_err(), "ETH takes no rate");
