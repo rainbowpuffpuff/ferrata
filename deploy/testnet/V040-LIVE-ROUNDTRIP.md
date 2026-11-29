@@ -128,8 +128,11 @@ ferrata burn --amount 0.001 --recipient 0xRECIPIENT --bridge-program bridge.bin 
 
 The prover proves `checkpoint_b_lez040` over the zone's blocks and wraps it to Groth16 (GPU time on the prover's
 account, no Sepolia ETH); the relayer sends `submitCandidate` and, Δ = 3,600 s later, `finalizeAttested`. Watch
-`/var/log/ferrata/bridge-prover.log` and `/var/log/ferrata/bridge-relayer.log`, and
-`cast call "$VAULT" 'finalState()(bytes32)'` change.
+`/var/log/ferrata/bridge-prover.log` and `/var/log/ferrata/bridge-relayer.log`, and check:
+
+```sh
+cast call "$VAULT" 'finalState()(bytes32)' --rpc-url "$SEPOLIA_RPC_URL"
+```
 
 ### 2.8 The release: **SENDS on Sepolia** (the relayer pays about 390,000-910,000 gas; the vault pays it the relay fee)
 
