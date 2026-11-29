@@ -775,6 +775,8 @@ class Gates(Temporary):
         head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True,
                               check=True).stdout.strip()
         info.write_text(f"commit {head}\n")
+        # and the line the record's build.sh writes for the archive it unpacked: HEAD's own (build_archive_problem)
+        info.write_text(info.read_text() + f"src.tar sha256 {archive_sha256(head)} (git get-tar-commit-id: {head})\n")
         _, g = self.gates(t, "--art", str(art))
         self.assertNotIn("logs/tests.log", g["host-binaries"][1])
         self.assertNotIn("logs/info.log", g["host-binaries"][1])
@@ -884,6 +886,55 @@ class Gates(Temporary):
         _, g = self.gates(t, "--only", "host-binaries", "--art", str(art))
         self.assertEqual(g["host-binaries"][0], "FAIL")
         self.assertIn("logs/steps.txt does not show the build's steps", g["host-binaries"][1])
+
+    def test_build_archive_record(self):
+        """The clients' build record binds its commit (logs/info.log's first line) to the archive its build unpacked: the
+        committed record passes; an edited first line, both commits edited, another digest, an unknown commit or no
+        archive line are refused, and so is build-2 in the record's place with only its first line changed to build-3's
+        commit (a second reviewer's case: the release-journal check alone accepts it)."""
+        gate = runpy.run_path(str(GATES))
+        check, line = gate["build_archive_problem"], gate["ARCHIVE_LINE"]
+        self.assertIsNone(check(str(ROOT)))
+        record = os.path.dirname(gate["FERRATA_BUILD_RECORD"])
+        t = self.d / "archive-record"
+        shutil.copytree(ROOT / record, t / record)
+        info = t / gate["FERRATA_BUILD_INFO"]
+        original = info.read_text()
+        first, rest = original.split("\n", 1)
+        commit = first.split()[1]
+        digest = next(m.group(1) for m in map(line.fullmatch, original.splitlines()) if m)
+        old = "9917e26c86e5600d5353e3a598217f6a9e376003"
+        for case, text, said in (
+                ("first line edited", f"commit {old}\n{rest}", "does not record the archive"),
+                ("both commits edited", original.replace(commit, old), f"`git archive {old[:8]}` here has sha256"),
+                ("another digest", original.replace(digest, "0" * 64), f"here has sha256 {digest}"),
+                ("an unknown commit", original.replace(commit, "0" * 40), "cannot be archived here"),
+                ("no archive line", "".join(l + "\n" for l in original.splitlines() if not line.fullmatch(l)),
+                 "does not record the archive")):
+            with self.subTest(case=case):
+                info.write_text(text)
+                self.assertIn(said, check(str(t)) or "")
+        shutil.rmtree(t / record)
+        shutil.copytree(ROOT / "cli/results/v040-box-builds-2", t / record)
+        info.write_text(f"commit {commit}\n" + info.read_text().split("\n", 1)[1])
+        old_sha = next(l for l in (t / gate["FERRATA_BUILD_RECORD"]).read_text().splitlines() if l.endswith("/ferrata"))
+        self.assertIsNone(gate["release_journal_problem"](str(t), old_sha.split()[0]))
+        self.assertIn("does not record the archive", check(str(t)) or "")
+        art = self.d / "archive-art"
+        art.mkdir()
+        _, g = self.gates(t, "--only", "host-binaries", "--art", str(art))
+        self.assertIn("does not record the archive", g["host-binaries"][1])
+
+
+def archive_sha256(commit):
+    """sha256 of this repository's `git archive --format=tar COMMIT`, git's user and system configuration left out."""
+    h = hashlib.sha256()
+    p = subprocess.Popen(["git", "archive", "--format=tar", commit], cwd=ROOT, stdout=subprocess.PIPE,
+                         env=dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1"))
+    for chunk in iter(lambda: p.stdout.read(1 << 20), b""):
+        h.update(chunk)
+    assert p.wait(timeout=300) == 0
+    return h.hexdigest()
 
 
 if __name__ == "__main__":

@@ -20,8 +20,9 @@ The exit status is 0 only when every gate passes; the network must not be moved 
                    lez/testnet04/day1.sh pin v0.4.0's programs on v0.4.0 (rc3's B1 bridge and its ids are not used)
   host-binaries    --art DIR: ferrata-day1, ferrata-updater, attest-monitor, ferrata, ferrata-relayer, ferrata-gasdrop and
                    seqnet-fund are regular ELF files whose sha256 a committed build record names, the clients' record's
-                   logs/steps.txt shows each of its build steps exiting 0, then ALL PASSED, gasdrop.bin is gasdrop_31,
-                   and `ferrata keys` of the recorded build prints v0.4.0's typed initial key (§3.8). Of these
+                   logs/steps.txt shows each of its build steps exiting 0, then ALL PASSED, its logs/info.log records the
+                   archive it built as `git archive` of its commit (the header's commit and the sha256), gasdrop.bin is
+                   gasdrop_31, and `ferrata keys` of the recorded build prints v0.4.0's typed initial key (§3.8). Of these
                    the host gets ferrata, ferrata-gasdrop, seqnet-fund and gasdrop.bin from them (deploy.sh bundle's
                    ART_DIR, provision.sh fetch); it builds its own ferrata-day1, ferrata-updater and attest-monitor from
                    the bundled source (build-ferrata: Rust builds embed their paths, so the host's are not compared with
@@ -414,6 +415,45 @@ def build_steps_problem(root):
             "ALL PASSED: the record's build failed or skipped a step, or it has no step log")
 
 
+# The archive the build unpacked, as the record's build.sh writes it in logs/info.log: its sha256 and the commit its own
+# header names (`git get-tar-commit-id`)
+ARCHIVE_LINE = re.compile(r"src\.tar sha256 ([0-9a-f]{64}) \(git get-tar-commit-id: ([0-9a-f]{40})\)")
+
+
+def build_archive_problem(root):
+    """Whether the clients' build record binds its build commit (logs/info.log's first line) to what it built: the
+    archive it unpacked names that commit in its header, and this repository's `git archive` of that commit (git's
+    configuration of the user and the system left out) has the sha256 recorded. A record whose first line was edited, or
+    one built from another or a changed tree, is refused; a record written whole by hand is not caught (plain text)."""
+    try:
+        lines = read(root, FERRATA_BUILD_INFO).splitlines()
+    except FileNotFoundError:
+        lines = []
+    built = re.fullmatch(r"commit ([0-9a-f]{40})", lines[0].strip()) if lines else None
+    archive = next((m for m in map(ARCHIVE_LINE.fullmatch, (line.strip() for line in lines)) if m), None)
+    if not (built and archive and archive.group(2) == built.group(1)):
+        return (f"{FERRATA_BUILD_INFO} does not record the archive its build unpacked as one of its first line's commit "
+                "(`src.tar sha256 <64 hex> (git get-tar-commit-id: <that commit>)`, as the record's build.sh writes it)")
+    commit, recorded = built.group(1), archive.group(1)
+    env = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+    h = hashlib.sha256()
+    try:
+        p = subprocess.Popen(["git", "archive", "--format=tar", commit], cwd=GATES_REPO, env=env, stdout=subprocess.PIPE,
+                             stderr=subprocess.DEVNULL)
+        for chunk in iter(lambda: p.stdout.read(1 << 20), b""):
+            h.update(chunk)
+        code = p.wait(timeout=300)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return f"{FERRATA_BUILD_INFO}'s archive cannot be checked here ({e})"
+    if code != 0:
+        return (f"{FERRATA_BUILD_INFO}'s commit {commit[:8]} cannot be archived here: it is not a commit of this repository "
+                "(or git failed)")
+    if h.hexdigest() != recorded:
+        return (f"`git archive {commit[:8]}` here has sha256 {h.hexdigest()}, not the {recorded} that {FERRATA_BUILD_INFO} "
+                "records: the record's build did not unpack that commit's tree (or this git writes tar archives otherwise)")
+    return None
+
+
 def host_records(root):
     """binary name -> set of recorded sha256 (from every HOST_RECORDS file the tree has)."""
     out = {}
@@ -446,9 +486,9 @@ def gate_host_binaries(root, a):
             problems.append(f"no committed build record names {b} ({', '.join(HOST_RECORDS)})")
         elif sha256(path) not in records[b]:
             problems.append(f"{b} is not a recorded v0.4.0 build (its sha256 is in no record)")
-    why = build_steps_problem(root)
-    if why:
-        problems.append(why)
+    for why in (build_steps_problem(root), build_archive_problem(root)):
+        if why:
+            problems.append(why)
     guest = os.path.join(a.art, "gasdrop.bin")
     if not os.path.isfile(guest) or sha256(guest) not in GASDROP_SHA256:
         problems.append("no gasdrop.bin with gasdrop_31's sha256 (docs/image-ids.md), the guest §3.8 installs")

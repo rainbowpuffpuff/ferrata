@@ -30,14 +30,15 @@
 #            the source built has that test's rc3-bytes assertion; ferrata holds the line `release_burn` prints after
 #            writing the journal; `ferrata keys` on Foundry's public test mnemonic prints v0.4.0's typed initial key
 # Then WORK/record gets SHA256SUMS and logs/ with WORK/src, TOOLS, WORK and the home written <src>, <toolchains>,
-# <work> and <home> (the committed record is that folder, this script and a README); if any of those paths is left, or
-# the tree's scripts/scrub_records.py --check-only finds a machine path, WORK/record is removed and the script exits 1.
+# <work> and <home> and trailing blank lines dropped (the committed record is that folder, this script and a README); if
+# any of those paths is left, or the tree's scripts/scrub_records.py --check-only finds a machine path, WORK/record is
+# removed and the script exits 1. A failed write of logs/steps.txt fails the run too.
 set -uo pipefail
 usage="usage: TOOLS=DIR bash $0 WORK COMMIT ARCHIVE_SHA256"
-WORK="$(cd "${1:?$usage}" && pwd)" || exit 2
+WORK="$(cd "${1:?$usage}" && pwd -P)" || exit 2
 COMMIT="${2:?$usage}"; WANT="${3:?$usage}"
 [[ $COMMIT =~ ^[0-9a-f]{40}$ && $WANT =~ ^[0-9a-f]{64}$ ]] || { echo "COMMIT: 40 hex digits, ARCHIVE_SHA256: 64" >&2; exit 2; }
-TOOLS="$(cd "${TOOLS:?TOOLS: the home whose .rustup and .cargo/bin hold the toolchains}" && pwd)" || exit 2
+TOOLS="$(cd "${TOOLS:?TOOLS: the home whose .rustup and .cargo/bin hold the toolchains}" && pwd -P)" || exit 2
 REAL_HOME="$(getent passwd "$(id -un)" | cut -d: -f6)"
 [ -n "$REAL_HOME" ] && [ -d "$REAL_HOME" ] || { echo "no home directory for $(id -un)" >&2; exit 2; }
 SELF="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
@@ -57,14 +58,16 @@ L="$WORK/logs"; T="$WORK/tools-v040"
 rm -rf "$L" "$WORK/record" "$T" "$WORK/SHA256SUMS" && mkdir -p "$L" && : > "$L/steps.txt" || exit 1
 failed=()
 
+# note LINE: appends LINE to logs/steps.txt; a failed write is a failure of the run (the record would lack it)
+note() { echo "$1" >> "$L/steps.txt" || { echo "cannot write $L/steps.txt" >&2; failed+=(steps.txt); }; }
 # step NAME: runs the function NAME in a subshell, its output in logs/NAME.log, and records its exit status
 step() {
   local t0 rc; t0=$(date +%s)
   ( "$1" ) > "$L/$1.log" 2>&1; rc=$?
-  echo "$1 exit $rc $(( $(date +%s) - t0 )) s $(date -u +%T)" >> "$L/steps.txt"
+  note "$1 exit $rc $(( $(date +%s) - t0 )) s $(date -u +%T)"
   [ "$rc" -eq 0 ] || failed+=("$1")
 }
-skip() { echo "$1 skipped ($2 failed or was skipped)" >> "$L/steps.txt"; failed+=("$1"); }
+skip() { note "$1 skipped ($2 failed or was skipped)"; failed+=("$1"); }
 passed() { local s; for s; do [[ " ${failed[*]} " != *" $s "* ]] || return 1; done; }
 
 archive() {
@@ -95,7 +98,7 @@ stage() {
   for b in "${BUILT[@]}"; do cp "$WORK/src/cli/target/release/$b" "$T/" || return 1; done
   cp "$WORK/src/monitor/attest/target/release/attest-monitor" "$T/" || return 1
   (cd "$WORK" && export LC_ALL=C && sha256sum ./tools-v040/*) > "$WORK/SHA256SUMS" || return 1
-  cat "$WORK/SHA256SUMS"
+  cat "$WORK/SHA256SUMS" || return 1
   [ "$(wc -l < "$WORK/SHA256SUMS")" -eq 7 ] || { echo "not seven binaries"; return 1; }
 }
 tests() { cd "$WORK" && NO_HARNESS=1 nice -n 19 src/cli/v040/build.sh src test --lib --test lez_version --test keys; }
@@ -111,7 +114,7 @@ info() {
   v=$(git -C "$WORK/upstream/lez-v0.4.0" rev-parse HEAD) && echo "LEZ v0.4.0 $v" || rc=1
   v=$(rpm -q clang-libs) && echo "libclang: $v (LIBCLANG_PATH $LIBCLANG_PATH)" || rc=1
   echo "variables set: $(compgen -e | grep -E '^(RUST|CARGO|BINDGEN|LIBCLANG|CC|CXX|CFLAGS|CXXFLAGS|CPPFLAGS|LDFLAGS)' |
-    LC_ALL=C sort | tr '\n' ' ')"
+    LC_ALL=C sort | paste -sd ' ')"
   echo "CARGO_BUILD_JOBS $CARGO_BUILD_JOBS, nice 19"
   uname -srm || rc=1
   v=$(ldd --version 2>&1 | sed -n 1p) && echo "$v" || rc=1
@@ -167,10 +170,13 @@ record() {
   python3 -I - "$WORK" "$TOOLS" "$REAL_HOME" "$L" "$WORK/record/logs" <<'PY' || return 1
 import os, re, sys
 work, tools, home, logs, out = sys.argv[1:6]
+if not all(p.strip("/") for p in (work, tools, home)):
+    sys.exit("record: an empty path")
 # The longest path first (one may hold another). A path counts where it stands alone: no part of a name before it, and
-# after it "/", the end of the line, a character no name goes on with, or a "." that ends a sentence.
-pairs = sorted(((work + "/src", "<src>"), (tools, "<toolchains>"), (work, "<work>"), (home, "<home>")),
-               key=lambda pair: -len(pair[0]))
+# after it "/", the end of the line, a character no name goes on with, or a "." that ends a sentence. The home also as
+# its real path (WORK and TOOLS are real paths already).
+pairs = sorted({(work + "/src", "<src>"), (tools, "<toolchains>"), (work, "<work>"), (home, "<home>"),
+                (os.path.realpath(home), "<home>")}, key=lambda pair: (-len(pair[0]), pair[1]))
 left = []
 for name in sorted(os.listdir(logs)):
     with open(os.path.join(logs, name), encoding="utf-8", errors="surrogateescape") as f:
@@ -178,6 +184,7 @@ for name in sorted(os.listdir(logs)):
     for path, tag in pairs:
         text = re.sub(r"(?<![\w.-])" + re.escape(path) + r"(?=/|$|[^\w.-]|\.(?![\w-]))", tag, text, flags=re.M)
     left += [f"{name}: {tag}'s path is still there" for path, tag in pairs if path in text]
+    text = text.rstrip("\n") + "\n" if text.strip() else text   # one newline at the end, no trailing blank lines
     with open(os.path.join(out, name), "w", encoding="utf-8", errors="surrogateescape") as f:
         f.write(text)
 if left:
@@ -194,6 +201,6 @@ if passed tools monitor; then step stage; else skip stage "tools or monitor"; fi
 if passed archive; then step tests; else skip tests archive; fi
 step info
 if passed stage tests; then step checks; else skip checks "stage or tests"; fi
-if [ ${#failed[@]} -eq 0 ]; then echo "ALL PASSED" >> "$L/steps.txt"; else echo "FAILED: ${failed[*]}" >> "$L/steps.txt"; fi
+if [ ${#failed[@]} -eq 0 ]; then note "ALL PASSED"; else note "FAILED: ${failed[*]}"; fi
 record || { rm -rf "$WORK/record"; echo "no record: $WORK/record could not be written clean" >&2; exit 1; }
-[ ${#failed[@]} -eq 0 ]
+[ ${#failed[@]} -eq 0 ] && [ "$(tail -n 1 "$L/steps.txt")" = "ALL PASSED" ]
