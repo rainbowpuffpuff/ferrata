@@ -251,6 +251,13 @@ class ImageIdRecord(unittest.TestCase):
                 self.assertStatus("FAIL", f"its {what} is")
                 (self.copy / M.DOC).write_text(original)
 
+    def test_the_other_machines_build_missing(self):
+        # A declared cross-check (the core piece's build on another machine) cannot drop out without a failure.
+        p = self.copy / M.OTHER_BUILD
+        self.assertTrue(p.is_file())
+        p.unlink()
+        self.assertStatus("FAIL", f"{M.OTHER_BUILD}: missing declared cross-check input")
+
     def test_the_other_machines_build_differs(self):
         rel = M.OTHER_BUILD
         if not (ROOT / rel).is_file():
@@ -396,6 +403,13 @@ class CheckpointRecord(unittest.TestCase):
                 p.write_text("# added after the record's build\n")
                 self.assertStatus("FAIL", f"{rel} is in this tree and was not in the build's source")
                 p.unlink()
+
+    def test_the_box_build_missing(self):
+        # The same for the checkpoint workspace's build on the box.
+        p = self.copy / M.OTHER_BUILD_CHECKPOINT
+        self.assertTrue(p.is_file())
+        p.unlink()
+        self.assertStatus("FAIL", f"{M.OTHER_BUILD_CHECKPOINT}: missing declared cross-check input")
 
     def test_the_box_build_differs(self):
         p = self.copy / M.OTHER_BUILD_CHECKPOINT

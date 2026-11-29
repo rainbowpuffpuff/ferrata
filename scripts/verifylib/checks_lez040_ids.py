@@ -13,8 +13,9 @@ command, where and when). `lez040-image-ids` checks every record:
   guest's source needs the build again before its id can be cited;
 - the table is well formed: each guest once, a 32-byte id, r0vm's cross-check "= id" or "?" (r0vm not installed);
 - the guests' ids that docs/image-ids.md's v0.4.0 section states, if it has one, are the record's;
-- the core piece's own build of the guests on another machine (lez/results/v0.4.0/ids-v0.4.0.tsv), if present, has
-  the same id, binary sha256 and size for every recorded guest.
+- the core piece's own build of the guests on another machine (lez/results/v0.4.0/ids-v0.4.0.tsv; for checkpoint
+  records the box's, checkpoint/results/lez-0-4-0/box1/ids.tsv) has the same id, binary sha256 and size for every
+  recorded guest; that table missing while records of its workspace exist is a failure, not a skipped cross-check.
 
 A record whose build.json says `"workspace": "checkpoint"` is a build of checkpoint/'s methods crates (the checkpoint
 guests for LEZ v0.4.0 zones, `methods-lez-0-4-0`): its inputs are those crates, the guests and every crate they reach by
@@ -322,7 +323,10 @@ def lez040_image_ids(ctx):
     for ws, other_rel in (("lez", OTHER_BUILD), ("checkpoint", OTHER_BUILD_CHECKPOINT)):
         other = ctx.root / other_rel
         mine_recs = [bj for bj in recs if json.loads(bj.read_text()).get("workspace", "lez") == ws]
-        if not other.is_file() or not mine_recs:
+        if not mine_recs:
+            continue
+        if not other.is_file():
+            problems.append(f"{other_rel}: missing declared cross-check input for the {ws} records")
             continue
         theirs = {}
         for ln in other.read_text().splitlines()[1:]:
