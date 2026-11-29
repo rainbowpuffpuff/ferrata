@@ -10,7 +10,9 @@
 #                   program loader (their image ids those of docs/image-ids.md), the stand-in light-client instance
 #                   initialised (a committee this run holds: anvil has no beacon chain)
 #   vault deployed on the fork
-#                   FerrataVault v5 under rule (B) by vault/script/deploy.sh (e2e/crown/sepolia.sh deploy: RISC Zero's
+#                   FerrataVault v5 under rule (B) (FerrataVaultV040 for the post-F-1 rule (B) guest checkpoint_b_lez040,
+#                   whose journal names the checkpoint-fee recipient: rt_tag_choices) by vault/script/deploy.sh
+#                   (e2e/crown/sepolia.sh deploy: RISC Zero's
 #                   Groth16 verifier 3.1.0, the emergency stop, the library, the vault) with the configuration's
 #                   configId (crown-driver config-id) and the genesis checkpoint state of ci_zone's test committee
 #                   (ci_zone genesis; the same configId); then, STAND-IN for the Groth16 proofs, the verifier's code
@@ -104,6 +106,10 @@ image_id() { "$B/ferrata-e2e" image-id "$1" 2>/dev/null | grep -o -E '0x[0-9a-f]
 # ferrata reads the network's LEZ before a deposit, which commits to an account of its key tree, and sends none without
 # one) and whether ci_zone finds its r0vm in the LEZ home (ci_zone is built on LEZ v0.4.0-rc1's crates, RISC Zero
 # 3.0.5, whatever the tag; a v0.4.0 run's r0vm is 3.1.0, RISC0_SERVER_PATH).
+# The post-F-1 rule (B) guest (checkpoint_b_lez040, internal review F-1) reads the checkpoint-fee recipient after the
+# rule's input and commits it as journal word 17: its input names a prover (ci_zone_040 --prover) and only
+# FerrataVaultV040 takes its 18-word journal (VAULT_CONTRACT, DeployVault's FERRATA_VAULT_CONTRACT); every other guest
+# keeps FerrataVault v5's 17 words.
 rt_tag_choices() {
   if [ "${LEZ_TAG:-}" = v0.4.0 ]; then
     ATTEST_ROW=ferrata_lez_040; BRIDGE_DEFAULT=ferrata_bridge_040; CPB_ROW="${FERRATA_CI_CHECKPOINT_ROW:-checkpoint_b_31}"
@@ -112,6 +118,8 @@ rt_tag_choices() {
     ATTEST_ROW=ferrata_lez; BRIDGE_DEFAULT=ferrata_bridge_lezfee; CPB_ROW=checkpoint_b_31
     DEPOSIT_NAMES_SEQUENCER=; CI_ZONE_IN_LEZ_HOME=
   fi
+  if [ "$CPB_ROW" = checkpoint_b_lez040 ]; then VAULT_CONTRACT=FerrataVaultV040; PROVER_IN_JOURNAL=1
+  else VAULT_CONTRACT=FerrataVault; PROVER_IN_JOURNAL=; fi
 }
 rt_tag_choices
 ci_zone() {
@@ -225,7 +233,8 @@ jq -n --arg v "$VAULT" --arg c "$CID" --arg g "$GS" --argjson ch "$CHAIN" \
   '{label: "CI: anvil forking Sepolia; DeployVault deploys RISC Zero Groth16 verifier, whose code is then replaced on the fork by the vault tests MockRiscZeroVerifier",
     chainId: $ch, vault: $v, configId: $c, genesisState: $g, delta: 3600}' > "$R/identity.json"
 jq -n --arg v "$VAULT" --argjson ch "$CHAIN" '{chainId: $ch, vault: $v, deposits: []}' > "$R/crown.json"
-SEPOLIA_RPC_URL="$RPC" ETH_FROM="$DEPLOYER" FERRATA_UNLOCKED=1 FERRATA_NONCE_GAP=0 bash "$REPO/e2e/crown/sepolia.sh" "$R" deploy \
+SEPOLIA_RPC_URL="$RPC" ETH_FROM="$DEPLOYER" FERRATA_UNLOCKED=1 FERRATA_NONCE_GAP=0 FERRATA_VAULT_CONTRACT="$VAULT_CONTRACT" \
+  bash "$REPO/e2e/crown/sepolia.sh" "$R" deploy \
   > "$W/deploy.log" 2>&1 || { tail -n 30 "$W/deploy.log"; die "the vault's deployment (e2e/crown/sepolia.sh deploy)"; }
 rm -f "$REPO/vault/deployments/crown-$(basename "$R").json"
 [ "$(call 'mode()(uint8)')" = 1 ] || die "the vault does not run rule (B)"
@@ -340,8 +349,11 @@ begin "checkpoint journal"
 "$B/seqnet-txs" --sequencer "$SEQ" --home "$W/txs-wallet-all" --bridge-account "$BRIDGE" --attest-account "$ATTEST" \
   --txs-json "$W/txs.json" > "$R/lez/transactions.tsv" 2> "$W/txs.err" || { tail -n 5 "$W/txs.err"; die "seqnet-txs"; }
 mkdir -p "$W/checkpoint"
-ci_zone checkpoint --identity "$W/ci-identity.json" --txs "$W/txs.json" --out-dir "$W/checkpoint" > "$W/ci-zone.log" 2>&1 \
-  || { tail -n 10 "$W/ci-zone.log"; die "ci_zone checkpoint"; }
+# The checkpoint's prover, for the post-F-1 guest: the relayer, which submits the candidate here as the operator's
+# prover would (on FerrataVault v5 the checkpoint fee went to the candidate's sender, the relayer; FerrataVaultV040
+# credits it to the prover the journal names, the same account).
+ci_zone checkpoint --identity "$W/ci-identity.json" --txs "$W/txs.json" --out-dir "$W/checkpoint" \
+  ${PROVER_IN_JOURNAL:+--prover "$RELAYER"} > "$W/ci-zone.log" 2>&1 || { tail -n 10 "$W/ci-zone.log"; die "ci_zone checkpoint"; }
 cp "$W/checkpoint/cp-ci-b.json" "$R/checkpoint/"
 # ferrata-e2e (bridge/) is on risc0-zkvm 3.1.0, whose executor is r0vm 3.1.0 (scripts/ci/install-risc0.sh puts it in
 # ~/.risc0); LEZ's crates, the sequencer and the `ferrata` tool are on 3.0.5 (RISC0_HOME, the LEZ home).
@@ -353,6 +365,13 @@ env -u RISC0_HOME RISC0_SERVER_PATH="$R0VM31" "$B/ferrata-e2e" exec --program "$
 CP="$W/checkpoint/cp-ci-b.json"
 [ "$(jq -r .burnCount "$CP")" = 1 ] || die "the checkpoint counts $(jq -r .burnCount "$CP") burns, not 1"
 [ "$(jq -r .parentState "$CP" | lower)" = "$(echo "$GS" | lower)" ] || die "the checkpoint does not start at the vault's genesis state"
+# 17 words, or for the post-F-1 guest 18 whose word 17 is the relayer (twelve zero bytes, then its address).
+WORD17="$(python3 -I -c 'import sys; j = bytes.fromhex(sys.argv[1].removeprefix("0x")); print(len(j) // 32, j[544:].hex())' "$(jq -r .journal "$CP")")"
+if [ -n "$PROVER_IN_JOURNAL" ]; then
+  [ "$WORD17" = "18 000000000000000000000000$(echo "${RELAYER#0x}" | lower)" ] || die "the checkpoint's journal is not 18 words naming the relayer as its prover ($WORD17)"
+else
+  [ "${WORD17%% *}" = 17 ] || die "the checkpoint's journal is not 17 words ($WORD17)"
+fi
 ok "$(jq '[.blocks[] | length] | add' "$W/txs.json") applied zone transactions in $(jq '.blocks | length' "$W/txs.json") blocks; the guest's journal equals the native one ($(tail -n 1 "$R/checkpoint/exec.txt" | cut -c1-120)); 1 burn, root $(jq -r .burnRoot "$CP")"
 
 begin "checkpoint accepted"
@@ -405,6 +424,10 @@ oc="$(cast keccak 'OwedCredited(address,address,uint256)')"
 CREDITED="$(cast receipt "$RELEASE_TX" --rpc-url "$RPC" --json | python3 -I -c 'import json, sys; r = json.load(sys.stdin); t = sys.argv[1].lower(); print(sum(int(l["data"], 16) for l in r["logs"] if l["topics"] and l["topics"][0].lower() == t))' "$oc")"
 [ "$(( FRESH_BAL + RELAY_FEE + CREDITED ))" = "$AMOUNT" ] || die "the fresh address holds $FRESH_BAL wei; with the relay fee $RELAY_FEE and the credited fees $CREDITED that is not the Release event's $AMOUNT"
 [ "$FRESH_BAL" -gt 0 ] || die "the fresh address received nothing"
+if [ -n "$PROVER_IN_JOURNAL" ]; then  # FerrataVaultV040 credits the checkpoint fee to the prover its journal names
+  PAYEES="$(cast receipt "$RELEASE_TX" --rpc-url "$RPC" --json | python3 -I -c 'import json, sys; r = json.load(sys.stdin); t = sys.argv[1].lower(); print(" ".join(sorted({"0x" + l["topics"][1][-40:].lower() for l in r["logs"] if l["topics"] and l["topics"][0].lower() == t})))' "$oc")"
+  [ "$PAYEES" = "$(echo "$RELAYER" | lower)" ] || die "the checkpoint fee is credited to $PAYEES, not to the checkpoint's prover $RELAYER"
+fi
 ok "Ethereum tx $RELEASE_TX: the Release event pays out the burnt $AMOUNT wei: $FRESH_BAL to the fresh address, $RELAY_FEE relay fee to the relayer, $CREDITED credited (OwedCredited: the checkpoint fee)"
 
 begin "release again refused"

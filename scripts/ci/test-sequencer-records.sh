@@ -224,6 +224,21 @@ check "round trip on v0.4.0: the *_040 rows, checkpoint_b_31 by default, the dep
   tag_choices_are v0.4.0 "" "ferrata_lez_040 ferrata_bridge_040 checkpoint_b_31 1 1"
 check "round trip on v0.4.0: FERRATA_CI_CHECKPOINT_ROW names the rule (B) guest" \
   tag_choices_are v0.4.0 checkpoint_b_040 "ferrata_lez_040 ferrata_bridge_040 checkpoint_b_040 1 1"
+# The vault and the checkpoint's prover follow the rule (B) guest (internal review F-1): FerrataVaultV040 and a prover in
+# the input only for the post-F-1 checkpoint_b_lez040, on v0.4.0; FerrataVault v5's 17 words everywhere else.
+vault_choices_are() {
+  ( if [ -n "$1" ]; then export LEZ_TAG=$1; else unset LEZ_TAG; fi
+    if [ -n "$2" ]; then export FERRATA_CI_CHECKPOINT_ROW=$2; else unset FERRATA_CI_CHECKPOINT_ROW; fi
+    rt_tag_choices
+    [ "$VAULT_CONTRACT ${PROVER_IN_JOURNAL:-0}" = "$3" ] )
+}
+for tag in "" v0.4.0-rc1 v0.4.0-rc3; do
+  check "round trip, LEZ_TAG '${tag:-unset}' with checkpoint_b_lez040 named: FerrataVault, no prover (rc ignores the row)" \
+    vault_choices_are "$tag" checkpoint_b_lez040 "FerrataVault 0"
+done
+check "round trip on v0.4.0 with checkpoint_b_31 (the default): FerrataVault, no prover" vault_choices_are v0.4.0 "" "FerrataVault 0"
+check "round trip on v0.4.0 with the post-F-1 checkpoint_b_lez040: FerrataVaultV040 and a prover in the checkpoint's input" \
+  vault_choices_are v0.4.0 checkpoint_b_lez040 "FerrataVaultV040 1"
 # Nothing else in the hook reads the tag, but the zone genesis note.
 check "the round trip hook reads LEZ_TAG only in rt_tag_choices and its genesis note" \
   test "$(sed '/^rt_tag_choices() {$/,/^}$/d' "$here/sequencer-roundtrip-hook.sh" | grep -v '^ *#' | grep -c 'LEZ_TAG')" = 1

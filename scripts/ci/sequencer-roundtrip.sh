@@ -29,8 +29,9 @@
 #   path, cli/, is built against); every LEZ transaction is built, signed and sent by LEZ's wallet library over the
 #   sequencer's RPC (crown-driver for the operator, the `ferrata` tool for the user, seqnet-fund for the fee stand-in).
 # - Ethereum: anvil forking Sepolia at a recent finalized block, read from a public Sepolia RPC; the vault (v5, rule
-#   (B)) deployed on the fork by vault/script/deploy.sh (DeployVault), as on Sepolia. Nothing is sent to Sepolia:
-#   anvil keeps every transaction local, and the deployer is impersonated (no key).
+#   (B); FerrataVaultV040 for LEZ v0.4.0's post-F-1 guest checkpoint_b_lez040, whose journal names the checkpoint's
+#   prover: the hook's rt_tag_choices) deployed on the fork by vault/script/deploy.sh (DeployVault), as on Sepolia.
+#   Nothing is sent to Sepolia: anvil keeps every transaction local, and the deployer is impersonated (no key).
 # - STAND-IN, Ethereum consensus: anvil has no beacon chain, so a 512-key committee the run holds finalizes the fork's
 #   blocks for LEZ's light client (crown-driver's stand-in chain, as e2e/seqnet/ and the crown rehearsals; its slots
 #   are recent ones, CROWN_STAND_IN_SLOT, so that the instance's Init is inside its weak-subjectivity window).
