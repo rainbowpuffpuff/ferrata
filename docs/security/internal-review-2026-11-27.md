@@ -363,7 +363,10 @@ candidate recorded (`FerrataRegistry.releaseFeesAndPayouts`).
   not replace its later one, and a cancellation or finalisation from before the tracked submission does not end it).
   Tests: `daemon::tests::a_submission_one_log_answer_left_out_is_found_at_the_next_poll` (`poll()` over a stand-in
   vault whose first `eth_getLogs` answer leaves the submission out) and
-  `an_event_read_again_does_not_reset_or_end_a_later_submission`; each fails with its part reverted. Still open here:
+  `an_event_read_again_does_not_reset_or_end_a_later_submission`; each fails with its part reverted. An entry from a
+  state file written before positions were kept, once cancelled or gone, is tracked again by a submission of the same
+  seal rather than taking it for its own (`a_resubmission_after_an_upgrade_is_tracked_again`; a second review of these
+  fixes). Still open here:
   the journal-digest comparison, agreement of several RPCs (one RPC that lies consistently is a trust assumption, not
   something more reads authenticate) and the anvil rehearsal.
 - **V-1 (Low), vault.** The release floor holds against the admin's caps, not its registrations: a token the admin

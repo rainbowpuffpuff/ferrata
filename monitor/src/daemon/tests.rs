@@ -389,6 +389,35 @@ async fn a_poll_waits_for_its_slowest_node_and_pages_after_its_decisions_within_
     assert_eq!(attempts("node-unreadable:"), vec![0, 0], "the rest wait for the next poll");
 }
 
+/// A second review of the fixes: an entry from a state file written before submissions' positions were kept, which this
+/// monitor cancelled, must not take a resubmission of the same seal (D11) for the submission it had: tracked again,
+/// with the resubmission alert; a pending entry without a position only gets its position from a read.
+#[tokio::test]
+async fn a_resubmission_after_an_upgrade_is_tracked_again() {
+    let (mut ctx, _rpc, log) = fixture("resubmitted-after-upgrade");
+    let k = h(5).to_string();
+    ctx.apply_all(vec![submission(h(5), 3, 95, 0)], T0);
+    {
+        let t = ctx.store.candidates.get_mut(&k).unwrap();
+        t.status = Status::CancelledByUs;
+        t.cancel_tx = Some(format!("{:#x}", B256::repeat_byte(96)));
+        t.submitted_log = None;
+    }
+    ctx.apply_all(vec![cancellation(h(5), 96, 0), submission(h(5), 3, 120, 0)], T0 + 12);
+    let t = &ctx.store.candidates[&k];
+    assert_eq!((t.status.clone(), t.submitted_log), (Status::Pending, Some((120, 0))), "the resubmission was ignored");
+    let alerts = std::fs::read_to_string(log).unwrap_or_default();
+    assert!(alerts.contains("candidate-resubmitted"), "no resubmission alert: {alerts}");
+
+    let k6 = h(6).to_string();
+    ctx.apply_all(vec![submission(h(6), 3, 130, 0)], T0 + 24);
+    ctx.store.candidates.get_mut(&k6).unwrap().submitted_log = None;
+    ctx.store.candidates.get_mut(&k6).unwrap().first_seen_at = T0;
+    ctx.apply_all(vec![submission(h(6), 3, 130, 0)], T0 + 36);
+    let t = &ctx.store.candidates[&k6];
+    assert_eq!((t.submitted_log, t.first_seen_at), (Some((130, 0)), T0), "a pending entry was reset by a read");
+}
+
 fn submission(new_state: H32, tip: u8, block: u64, log_index: u64) -> VaultEvent {
     VaultEvent::Submitted {
         candidate: crate::check::Candidate {

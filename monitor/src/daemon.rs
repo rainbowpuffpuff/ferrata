@@ -218,8 +218,12 @@ impl Ctx {
                     match t.submitted_log {
                         // Read again (the window, a restart): the submission applied already.
                         Some(seen) if seen == at && same => return,
-                        // A file from before positions were kept: the same submission gets its position.
-                        None if same => {
+                        // A file from before positions were kept, the candidate still pending: the same submission
+                        // gets its position. One this monitor cancelled, or saw gone, cannot tell a read of the
+                        // submission it had from a resubmission of the same seal (D11): it is tracked again below and
+                        // the pinned reads decide (an empty slot becomes Gone again; a resubmitted wrong one is
+                        // cancelled). Taking it for the old one ignored the resubmission (a second review of the fixes).
+                        None if same && t.status == Status::Pending => {
                             t.submitted_log = Some(at);
                             return;
                         }
