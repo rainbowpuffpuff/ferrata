@@ -600,10 +600,11 @@ fn endpoints_switch_through_their_owners_and_stay_on_failure() {
     // The same deployment opened again (the view opened again): its paths stay. `wallet lez` again while lez_core holds
     // a wallet (the copy for seq_a, from the switches above): that one saved and closed, the config given opened (before
     // the review of 29 November, lez_core's 99 was taken for success and the module recorded a config it did not hold).
+    let session_config = dir.join("config.json").to_string_lossy().into_owned();
     let (held, _) = lez_wallet();
-    assert_ne!(held, w("config.json"), "lez_core holds a copy, not the session's config, here");
+    assert_ne!(held, session_config, "lez_core holds a copy, not the session's config, here");
     ok("lez", lez.clone());
-    assert_eq!(lez_wallet(), (w("config.json"), seq_a.clone()), "lez_core opened the config `wallet lez` named");
+    assert_eq!(lez_wallet(), (session_config, seq_a.clone()), "lez_core opened the config `wallet lez` named");
     let o = ok("open", json!({ "chain": svc }));
     assert_eq!(o["paths_reset"], json!([]), "{o}");
     assert!(!ok("eth_report", json!({}))["path"].is_null(), "the same deployment keeps its Ethereum path");
