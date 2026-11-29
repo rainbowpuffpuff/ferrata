@@ -806,6 +806,11 @@ class Gates(Temporary):
         self.assertIn("needs a rerun with that test named", check(str(t), ferrata_sha))
         log.unlink()
         self.assertIn("logs/tests.log does not show", check(str(t), ferrata_sha))
+        # A build commit git does not know is refused as unchecked, not as one before f06af1af.
+        log.write_text(original)
+        info = copied.parent / "logs/info.log"
+        info.write_text("commit " + "0" * 40 + "\n" + info.read_text().split("\n", 1)[1])
+        self.assertIn("cannot be checked: it is not a commit of this repository", check(str(t), ferrata_sha) or "")
 
 
 if __name__ == "__main__":

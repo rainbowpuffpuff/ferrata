@@ -367,8 +367,14 @@ def release_journal_problem(root, ferrata_sha):
     if not built:
         return f"{FERRATA_BUILD_INFO} does not name the commit the record was built and tested at (its first line)"
     # The history is this file's repository's: the tree under check may be a copy without one.
-    has = subprocess.run(["git", "merge-base", "--is-ancestor", RELEASE_JOURNAL_TEST_SINCE, built.group(1)],
-                         cwd=GATES_REPO, capture_output=True)
+    try:
+        has = subprocess.run(["git", "merge-base", "--is-ancestor", RELEASE_JOURNAL_TEST_SINCE, built.group(1)],
+                             cwd=GATES_REPO, capture_output=True)
+    except OSError as e:  # no git
+        return f"{FERRATA_BUILD_INFO}'s commit cannot be checked here ({e})"
+    if has.returncode not in (0, 1):  # 1: not an ancestor; anything else: git could not answer
+        return (f"{FERRATA_BUILD_INFO}'s commit {built.group(1)[:8]} cannot be checked: it is not a commit of this "
+                "repository (or git failed)")
     if has.returncode:
         return (f"{os.path.dirname(FERRATA_BUILD_RECORD)} was built and tested at {built.group(1)[:8]}, which does not "
                 f"have {RELEASE_JOURNAL_TEST_SINCE[:8]} (since then {RELEASE_JOURNAL_TEST} compares the journal with "
