@@ -492,9 +492,14 @@ use refusal::REFUSED_RECEIPT;
 /// refusal) only if it refused, at submission and with `REFUSED_RECEIPT`, a transaction carrying LEZ's canonical fake
 /// receipt of exactly that transaction's message: LEZ's own check (`has_valid_proof`) accepts it here, in RISC Zero's
 /// development mode, so the refusal is the verification a development-mode verifier skips, not a receipt that does not
-/// decode or another message's (LEZ refuses those with the same words). Err: why the submission shows no verification.
+/// decode or another message's (LEZ refuses those with the same words). Before accepting it, this obtains the
+/// sequencer's program ids with `getProgramIds`; the privacy circuit id must be present and equal to this LEZ build's.
+/// Err: why the submission shows no verification, including an unavailable or mismatched circuit id.
 #[cfg(feature = "lez-040")]
-pub(crate) fn fake_receipt_refusal(sent: Option<(Vec<u8>, Option<String>)>) -> Result<String> {
+pub(crate) async fn fake_receipt_refusal(
+    wallet: &WalletCore<TapClient>,
+    sent: Option<(Vec<u8>, Option<String>)>,
+) -> Result<String> {
     let (bytes, error) = sent.ok_or_else(|| anyhow!("the wallet sent no transaction (it stopped before sending)"))?;
     let tx: LeeTransaction = borsh::from_slice(&bytes).map_err(|e| anyhow!("the transaction it sent does not decode: {e}"))?;
     let LeeTransaction::PrivacyPreserving(tx) = &tx else { bail!("the transaction it sent is not a privacy-preserving one") };
@@ -504,7 +509,17 @@ pub(crate) fn fake_receipt_refusal(sent: Option<(Vec<u8>, Option<String>)>) -> R
         Some(error) => refusal::Submission::Refused(error),
         None => refusal::Submission::Taken,
     };
-    refusal::fake_receipt_refused(submission, &receipt, tx.has_valid_proof()).map_err(|why| anyhow!(why))?;
+    let program_ids = wallet.get_program_ids().await.map_err(|e| {
+        anyhow!("could not obtain the sequencer's program ids with getProgramIds, so its refusal shows no verification: {e}")
+    })?;
+    refusal::fake_receipt_refused(
+        submission,
+        &receipt,
+        tx.has_valid_proof(),
+        &lee::PRIVACY_PRESERVING_CIRCUIT_ID,
+        program_ids.get(refusal::PRIVACY_CIRCUIT_KEY),
+    )
+    .map_err(|why| anyhow!(why))?;
     Ok(error.unwrap_or_default())
 }
 
@@ -551,7 +566,8 @@ pub(crate) async fn receive_native_credits(
             // one refuses a fake receipt at its RPC. The refusal counts only for LEZ's canonical fake receipt of this
             // transaction's message (`fake_receipt_refusal`): LEZ refuses a malformed receipt with the same words.
             Err(e) if fake && !sequencer_takes_fakes => {
-                let refusal = fake_receipt_refusal(wallet.client().take_last_send())
+                let refusal = fake_receipt_refusal(wallet, wallet.client().take_last_send())
+                    .await
                     .with_context(|| format!("{step}: not sent ({e:?}), and that shows no verification of receipts"))?;
                 live.rows.push(Row {
                     phase: live.phase.clone(),
@@ -592,7 +608,15 @@ pub(crate) async fn receive_native_credits(
             // Taken at the RPC: LEZ v0.4.0's admission did not refuse the fake receipt, so it was not verified there; a
             // later drop (an eviction, no producer, a timeout) is no refusal of it (a sequencer in LEZ's development mode
             // takes fake receipts: the fake sessions check a verifying sequencer).
-            let why = refusal::fake_receipt_refused(refusal::Submission::Taken, &[], true).err().unwrap_or_default();
+            let why = refusal::fake_receipt_refused(
+                refusal::Submission::Taken,
+                &[],
+                true,
+                &lee::PRIVACY_PRESERVING_CIRCUIT_ID,
+                Some(&lee::PRIVACY_PRESERVING_CIRCUIT_ID),
+            )
+            .err()
+            .unwrap_or_default();
             bail!("{step}: {why} (it was then {} by the sequencer)", outcome.row.status);
         }
         ensure!(outcome.applied(), "{step}: {} {} {}", outcome.row.status, outcome.row.exit, outcome.row.note);

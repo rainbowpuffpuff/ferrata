@@ -1804,7 +1804,8 @@ async fn receive_native_credits(
             // one refuses a fake receipt at its RPC. The refusal counts only for LEZ's canonical fake receipt of this
             // transaction's message (`fake_receipt_refusal`): LEZ refuses a malformed receipt with the same words.
             Err(e) if fake => {
-                let refusal = fake_receipt_refusal(wallet.client().take_last_send())
+                let refusal = fake_receipt_refusal(wallet, wallet.client().take_last_send())
+                    .await
                     .with_context(|| format!("{step}: not sent ({e:?}), and that shows no verification of receipts"))?;
                 live.rows.push(Row {
                     phase: live.phase.clone(),
@@ -1844,7 +1845,15 @@ async fn receive_native_credits(
             // Taken at the RPC: LEZ v0.4.0's admission did not refuse the fake receipt, so it was not verified there; a
             // later drop (an eviction, no producer, a timeout) is no refusal of it (a sequencer in LEZ's development mode
             // takes fake receipts: --private fake checks a verifying sequencer).
-            let why = refusal::fake_receipt_refused(refusal::Submission::Taken, &[], true).err().unwrap_or_default();
+            let why = refusal::fake_receipt_refused(
+                refusal::Submission::Taken,
+                &[],
+                true,
+                &lee::PRIVACY_PRESERVING_CIRCUIT_ID,
+                Some(&lee::PRIVACY_PRESERVING_CIRCUIT_ID),
+            )
+            .err()
+            .unwrap_or_default();
             bail!("{step}: {why} (it was then {} by the sequencer)", outcome.row.status);
         }
         ensure!(outcome.applied(), "{step}: {} {} {}", outcome.row.status, outcome.row.exit, outcome.row.note);
