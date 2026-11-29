@@ -25,6 +25,16 @@ use serde_json::{json, Value};
 use support::*;
 
 const BIN: &str = env!("CARGO_BIN_EXE_ferrata_attestor");
+
+/// attestor-refusals, built beside this test. Its name has a hyphen, and a shell between cargo and rustc (CI's
+/// compile-cache wrapper) drops such variables, so the compile-time path is optional (as in tests/real_refusals.rs).
+fn refusals_bin() -> PathBuf {
+    if let Some(p) = option_env!("CARGO_BIN_EXE_attestor-refusals") {
+        return PathBuf::from(p);
+    }
+    let exe = std::env::current_exe().unwrap();
+    exe.parent().and_then(Path::parent).unwrap().join("attestor-refusals")
+}
 const FORK_DIGEST: &str = "adcd39fbb80de06acd426a8adf0908d85eb9171140d7e6cb7e1fef9836db2411";
 const TIP_SIGNER: &str = "4d5a2a28cd75c1f2a9e96e9a2558c9fbd18041dee124325d8cab3042101c8479";
 const RECEIPT_LEN: usize = 65;
@@ -457,7 +467,7 @@ fn the_v040_cli_runs_the_zone_from_layout_to_an_accepted_rule_b_input() {
     let journal = hex::decode(meta["journal"].as_str().unwrap()).unwrap();
     assert_eq!(checkpoint_core::lez_0_4_0::prover::prover_of(&journal).unwrap(), prover);
 
-    let refusals = Command::new(env!("CARGO_BIN_EXE_attestor-refusals"))
+    let refusals = Command::new(refusals_bin())
         .current_dir(&d)
         .args([
             "--base",
