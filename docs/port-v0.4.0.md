@@ -20,9 +20,13 @@ proven and settled, 20 releases proven, wrapped to Groth16 and accepted by the v
 `check-results.py`'s checks 0-4 29 of 29 (its check 5 has no published real-proof copy to compare with; the same
 binary in dev mode passes 33 of 33)
 ([`port-v0.4.0/privacy-real-v0.4.0/`](port-v0.4.0/privacy-real-v0.4.0/README.md), `lez040-privacy-real`, EVIDENCE 316). One finding of that run
-is open: a fresh build of the release guest on another machine, with no source change, gave image id `0xfc50fbc3…`, not
-`release_31`'s `0xf279af41…`; whether the toolchain's build or a reproducibility gap of the guest build causes it was not
-found, and the run proved with `release_31`'s recorded binary after checking its id.
+is open: a fresh build of the release guest on another machine (a desktop), with no source change, gave image id
+`0xfc50fbc3…`, not `release_31`'s `0xf279af41…`. The build box's clean build of the same sources on 28 November
+(`d0b7b97c`, [`checkpoint/results/lez-0-4-0/`](../checkpoint/results/lez-0-4-0/README.md), `box1/ids.tsv`) gave
+`release_31` exactly, id and binary, with the same RISC Zero 3.1.0, risc0-build 3.0.7 and guest Rust 1.88.0: the
+sources map to `release_31` on that toolchain, and the desktop's id is a gap in reproducing the guest build on another
+machine whose cause was not found (the toolchains' version labels were the same). The run proved with `release_31`'s
+recorded binary after checking its id.
 
 The port was developed on unpublished branches and published as one commit, `6a539b7f` ("LEZ v0.4.0 port"), on
 `fb27c1e2`. Commit ids on this page and in the port's records name commits of that development history (where a
