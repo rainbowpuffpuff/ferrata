@@ -162,6 +162,7 @@ fn fixture(name: &str) -> (Ctx, StandInRpc, std::path::PathBuf) {
             p: provider,
             vault: Address::with_last_byte(1),
             me: None,
+            chain_id: 1,
             tx_timeout: Duration::ZERO,
             logos: None,
         },

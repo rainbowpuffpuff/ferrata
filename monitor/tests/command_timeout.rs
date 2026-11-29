@@ -20,6 +20,8 @@ fn parse(extra: &[&str]) -> Result<RunArgs, clap::Error> {
         "http://127.0.0.1:9",
         "--vault",
         "0x0000000000000000000000000000000000000001",
+        "--chain-id",
+        "31337",
         "--node",
         "file:unused.json",
         "--state",
