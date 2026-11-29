@@ -81,8 +81,8 @@ build() {
     || { grep -E -A7 '^error' "$L/driver.log" | head -60; die "crown-driver"; }
   cp "$TGT/release/seqnet-chain" "$TGT/release/crown-driver" "$T/bin/"
   say "vault: libraries and build"
-  ( cd "$REPO/vault" && { [ -d lib/risc0-ethereum ] || forge install --no-git foundry-rs/forge-std@v1.10.0 \
-      OpenZeppelin/openzeppelin-contracts@v5.4.0 risc0/risc0-ethereum@v3.0.0; } && forge build ) > "$L/vault.log" 2>&1 \
+  # vault/lib.lock's libraries (risc0-ethereum v3.1.0 since the RISC Zero 3.1 migration), each checked by its tree hash.
+  ( cd "$REPO" && python3 -I scripts/vault_libs.py install && cd vault && forge build ) > "$L/vault.log" 2>&1 \
     || { tail -n 20 "$L/vault.log"; die "vault build"; }
   say "the qmltest runner (Qt 6)"
   ( cmake -S "$REPO/modules/ferrata_bridge_ui/qmltest-logos" -B "$T/qmltest-build" -DCMAKE_BUILD_TYPE=Release \
@@ -103,9 +103,12 @@ build() {
   [ -d "$T/stack/lgx-eth_rpc_module" ] || die "no eth_rpc_module .lgx"
   ( cd "$T" && sha256sum logos/lgx-ferrata_bridge_module/*.lgx stack/lgx-eth_rpc_module/*.lgx bin/*; logos/logosctl --version 2>&1 | head -1 ) \
     | tee "$T/logos/VERSIONS"
-  say "caching /nix for the next container (/vol/nix/u9-endpoints.tar.zst; the setup script restores it)"
-  mkdir -p /vol/nix && tar -C / -cf - nix | zstd -q -T0 -3 -o /vol/nix/u9-endpoints.tar.zst.part -f \
-    && mv /vol/nix/u9-endpoints.tar.zst.part /vol/nix/u9-endpoints.tar.zst && ls -la /vol/nix/u9-endpoints.tar.zst
+  # On the build box only (its volume): a machine with a lasting /nix has nothing to save.
+  if [ -d /vol ]; then
+    say "caching /nix for the next container (/vol/nix/u9-endpoints.tar.zst; the setup script restores it)"
+    mkdir -p /vol/nix && tar -C / -cf - nix | zstd -q -T0 -3 -o /vol/nix/u9-endpoints.tar.zst.part -f \
+      && mv /vol/nix/u9-endpoints.tar.zst.part /vol/nix/u9-endpoints.tar.zst && ls -la /vol/nix/u9-endpoints.tar.zst
+  fi
 }
 
 # ---- the zone (checkpoint/attestor/zone-bridge.sh's set-up, without attestors or the user's claims) -------------------
@@ -266,7 +269,17 @@ zone() {
   ( while :; do echo "[$(date -u +%H:%M:%S)] heights $(heights)"; sleep 30; done ) > "$W/logs/poll.log" 2>&1 &
   LOOP_PID=$!
 
-  # Session A on the zone: the attestation program and the bridge program B1, the STAND-IN instance.
+  # Session A on the zone: the attestation program and the bridge program B1, the STAND-IN instance. LEZ stamps its
+  # blocks with this machine's clock, so the generated stand-in checkpoint must be recent or Init reverts ("Execution
+  # outside of the validity window"; the driver's fixed default slot's window ended on 25 November 2026): 64 slots into
+  # Sepolia's current sync-committee period (the previous one in its first 600 slots), as checkpoint/attestor/zone-bridge.sh
+  # and scripts/ci/sequencer-roundtrip-hook.sh choose it. A CROWN_STAND_IN_SLOT given by the caller is kept.
+  if [ -z "${CROWN_STAND_IN_SLOT:-}" ]; then
+    local now_slot period; now_slot=$(( ($(date +%s) - 1655733600) / 12 )); period=$(( now_slot / 8192 ))
+    if [ $(( now_slot - period * 8192 )) -ge 600 ]; then CROWN_STAND_IN_SLOT=$(( period * 8192 + 64 )); else CROWN_STAND_IN_SLOT=$(( (period - 1) * 8192 + 64 )); fi
+    export CROWN_STAND_IN_SLOT
+  fi
+  say "the stand-in beacon chain's bootstrap slot: $CROWN_STAND_IN_SLOT (CROWN_STAND_IN_SLOT)"
   D=(--rpc "http://127.0.0.1:19300" --run-dir "$W/driver" --program-bin "$B/program/ferrata_lez.bin"
      --bridge-bin "$B/program/ferrata_bridge.bin" --chain stand-in --fixture "$B/fixture" --sequencer-log "$W/logs/seq-0.log")
   curl -fsS -m 5 -o "$W/channel.json" "$API/channel/$CHANNEL"

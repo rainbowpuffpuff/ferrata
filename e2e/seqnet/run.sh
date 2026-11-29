@@ -143,6 +143,7 @@ LEZ_CORE_PATCH="$REPO/modules/patches/lez_core-cc73ebf-authorizes-public-pda.pat
 
 # Saves the box's /nix to the volume (the setup script restores it in the next container).
 save_nix() {
+  [ -d /vol ] || return 0   # the build box's volume; a machine with a lasting /nix has nothing to save
   say "caching /nix for the next container (/vol/nix/lez-core-v04.tar.zst)"
   mkdir -p /vol/nix && tar -C / -cf - nix | zstd -q -T0 -3 -o /vol/nix/lez-core-v04.tar.zst.part -f \
     && mv /vol/nix/lez-core-v04.tar.zst.part /vol/nix/lez-core-v04.tar.zst && ls -la /vol/nix/lez-core-v04.tar.zst
