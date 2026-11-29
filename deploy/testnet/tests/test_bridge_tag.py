@@ -253,11 +253,22 @@ class RunbookCommand(InstallerHarness):
         self.assertEqual(result.returncode, 93, result.stdout + result.stderr)   # as test_good_v040_pins_are_checked_before_install
 
     def test_runbook_ids_are_the_recorded_v040_builds(self):
-        # §3.7's commands name the v0.4.0 checkpoint guests of checkpoint/results/lez-0-4-0 and release_31, nothing else
+        # §3.7's commands name the current v0.4.0 checkpoint guests (since internal review F-1: the checkpoint record
+        # under docs/port-v0.4.0/image-ids/ that no superseded.json retires) and release_31, nothing else
         records = {}
         for line in (ROOT / "checkpoint/results/lez-0-4-0/box1/r0bf-ids.jsonl").read_text().splitlines():
             e = json.loads(line)
-            records[e["program"]] = e["image_id"]
+            if e["program"] == "release.bin":
+                records[e["program"]] = e["image_id"]
+        current = [d for d in sorted((ROOT / "docs/port-v0.4.0/image-ids").iterdir())
+                   if (d / "build.json").is_file() and not (d / "superseded.json").exists()
+                   and json.loads((d / "build.json").read_text()).get("workspace") == "checkpoint"]
+        self.assertEqual(len(current), 1, current)
+        for row in (current[0] / "ids.tsv").read_text().splitlines()[1:]:
+            c = row.split("\t")
+            records[c[1] + ".bin"] = c[2]
+        self.assertNotEqual(records["checkpoint_b_lez040.bin"],
+                            "0x04a6ba29daefeb1472969677699cbfa6fb8cf937ea34e4632bdd293e75b36e7f", "the pre-F-1 program")
         want = {"FERRATA_BRIDGE_CHECKPOINT_B": "checkpoint_b_lez040.bin",
                 "FERRATA_CHECKPOINT_IMAGE_B": records["checkpoint_b_lez040.bin"],
                 "FERRATA_CHECKPOINT_IMAGE_A": records["checkpoint_lez040.bin"],
