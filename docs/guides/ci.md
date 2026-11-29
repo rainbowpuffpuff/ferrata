@@ -123,8 +123,9 @@ guest. The steps, what is real and what stands in: [`e2e/ci/README.md`](../../e2
 GitHub keeps at most 10 GB of caches per repository and evicts the least recently used first. sccache's entries are one
 per compilation, so the release candidates' LEZ builds and v0.4.0's share what is identical and never replace each
 other; `ci.yml`'s per-job target caches (roundtrip 3.2 GB, monitor 0.5 GB, witness 0.4 GB) were dropped for it on
-29 November 2026. A cache sccache cannot reach falls back to rustc (`SCCACHE_IGNORE_SERVER_IO_ERROR`); each job's
-"Post" step of the sccache action prints its hits and misses.
+29 November 2026. A compile goes to rustc when the sccache server cannot be reached (`SCCACHE_IGNORE_SERVER_IO_ERROR`);
+a cache service failing sccache's start-up check (with anything but "not found" or "rate limited") fails the job's
+compiles instead: re-run the job. Each job's "Post" step of the sccache action prints its hits and misses.
 
 ## The path filter
 

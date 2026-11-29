@@ -2,8 +2,8 @@ name: lez-full
 
 # Daily (04:17 UTC) and manual backstop running scripts/ci/lez-harness.sh unsharded once, covering every target of
 # lez/harness and lez/updater and the privacy suite in one job. Kept in its own workflow file so .github/workflows/ci.yml
-# has no skipped job on push, pull_request or workflow_dispatch (RFP-021 R.12 / A4 gate: CI passes on main with none
-# skipped). GitHub runs `schedule` on the default branch only and disables scheduled workflows automatically after 60
+# has no skipped job on a push to main (RFP-021 R.12 / A4 gate: CI passes on main with none skipped; off main ci.yml's
+# heavy jobs run when a branch changed what they read). GitHub runs `schedule` on the default branch only and disables scheduled workflows automatically after 60
 # days without repository activity in a public repository. scripts/ci/check-row-tests.py counts this workflow as manual
 # (not push/PR CI), the same as sequencer.yml.
 on:

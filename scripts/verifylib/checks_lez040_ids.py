@@ -68,10 +68,15 @@ GUEST_RUSTC_CACHE_HOOK = (
     "esac\n")
 
 
+GUEST_RUSTC_TAIL = 'exec "$@"\n'
+
+
 def guest_rustc_with_hook_only(now: bytes, then_blob: str) -> bool:
-    """Whether `now` (scripts/guest-rustc's bytes) is the file whose git blob is `then_blob` with the hook added once."""
-    hook = GUEST_RUSTC_CACHE_HOOK.encode()
-    return now.count(hook) == 1 and _blob(now.replace(hook, b"", 1)) == then_blob
+    """Whether `now` (scripts/guest-rustc's bytes) is the file whose git blob is `then_blob` with the hook added once,
+    directly before its last line `exec "$@"` (after the zkVM case: no guest unit reaches the hook)."""
+    hook, tail = GUEST_RUSTC_CACHE_HOOK.encode(), GUEST_RUSTC_TAIL.encode()
+    return (now.count(hook) == 1 and now.endswith(hook + tail)
+            and _blob(now[:-len(hook + tail)] + tail) == then_blob)
 
 
 def _crate_dir(root: Path, p: Path) -> Path | None:

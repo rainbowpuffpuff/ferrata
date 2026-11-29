@@ -1243,36 +1243,49 @@ def _job_spec_steps(workflow_text: str, job: str) -> list:
 
 
 # The compile cache and the path filter of ci.yml's jobs (29 November 2026) decide neither the commands a job runs nor
-# the tree it runs them on, so they are left out of what must be equal: the sccache setup step (its `uses:` pinned by
-# commit, and `with:` naming the sccache version, nothing else), the three variables that send a host rustc call
-# through it (scripts/guest-rustc reads FERRATA_RUSTC_CACHE; a zkVM unit never goes through it, so no guest does; a
-# cache that cannot be reached falls back to rustc), an `env:` those alone filled, and the job's `needs: changes` with
-# its `if:` on one output of that job (true on every push to main without reading a filter: check-row-tests.py's
-# main_push_filter). Exactly these lines; any other line of the step, the env or the conditions still counts.
-_CACHE_STEP = re.compile(r"^      - uses: mozilla-actions/sccache-action@[0-9a-f]{40} # v[0-9.]+$")
-_CACHE_VERSION = re.compile(r"^          version: v[0-9]+\.[0-9]+\.[0-9]+$")
+# the tree it runs them on, so they are left out of what must be equal: the sccache setup step exactly as pinned (the
+# action's commit, sccache's version), the three variables that send a host rustc call through it (scripts/guest-rustc
+# reads FERRATA_RUSTC_CACHE; a zkVM unit never goes through it, so no guest does), an `env:` those alone filled, and the
+# pair `needs: changes` + `if: needs.changes.outputs.heavy == 'true'` (ci_gates also requires that this tree's job
+# `changes` makes it true on every push to main: check-row-tests.py's main_push_filter). Exactly these lines; any other
+# line of the step, the env or the conditions, another pin or another output still counts.
+_CACHE_STEP = ("      - uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11",
+               "        with:", "          version: v0.19.0")
 _CACHE_ENV = ("      FERRATA_RUSTC_CACHE: sccache", '      SCCACHE_GHA_ENABLED: "true"',
               '      SCCACHE_IGNORE_SERVER_IO_ERROR: "1"')
-_FILTER_LINES = (re.compile(r"^    needs: changes$"),
-                 re.compile(r"^    if: needs\.changes\.outputs\.[a-z0-9_-]+ == 'true'$"))
+_FILTER_PAIR = ("    needs: changes", "    if: needs.changes.outputs.heavy == 'true'")
+
+
+def _has_filter_pair(lines: list) -> bool:
+    return any(tuple(lines[i:i + 2]) == _FILTER_PAIR for i in range(len(lines)))
 
 
 def _without_cache_and_filter(lines: list) -> list:
     out, i = [], 0
     while i < len(lines):
-        ln = lines[i]
-        if (_CACHE_STEP.match(ln) and lines[i + 1:i + 2] == ["        with:"] and i + 2 < len(lines)
-                and _CACHE_VERSION.match(lines[i + 2])
+        if (tuple(lines[i:i + 3]) == _CACHE_STEP
                 and (i + 3 == len(lines) or not lines[i + 3].startswith("        ") or lines[i + 3].startswith("      - "))):
             i += 3
             continue
-        if ln in _CACHE_ENV or any(p.match(ln) for p in _FILTER_LINES):
+        if tuple(lines[i:i + 2]) == _FILTER_PAIR:
+            i += 2
+            continue
+        if lines[i] in _CACHE_ENV:
             i += 1
             continue
-        out.append(ln)
+        out.append(lines[i])
         i += 1
     return [ln for j, ln in enumerate(out)
             if not (ln == "    env:" and (j + 1 == len(out) or not out[j + 1].startswith("      ")))]
+
+
+def _main_push_filtered(root: Path, workflow: str) -> set:
+    """The jobs of `workflow` whose only condition is ci.yml's path filter and which so run on every push to main
+    (scripts/ci/check-row-tests.py's main_push_filter, on this tree's workflows)."""
+    from .checks_lez040 import _load_ci_model, _load_row_checker
+    model, rows = _load_ci_model(), _load_row_checker()
+    jobs = {n: j for n, j in model.jobs(root).items() if j.workflow.name == Path(workflow).name}
+    return {n for n in jobs if rows.main_push_filter(jobs, n)}
 
 
 # A box run of ci.yml's v0.4.0 jobs (the core piece's format): steps*.txt, one line per step '<step> exit <code> ...'
@@ -1384,10 +1397,12 @@ CODE_TREES = ("lez", "crates", "bridge", "checkpoint", "vault", "scripts/ci", "s
 
 def _docs_named_by_code(git_dir) -> tuple:
     """The docs/ paths that code the v0.4.0 jobs build or run names in a string (a test or script may read them): every
-    `docs/...` inside a quoted string on a line that is not a comment, in those trees' files other than Markdown and records."""
+    `docs/...` inside a quoted string on a line that is not a comment, in those trees' files other than Markdown, records
+    and NOT_READ_FILES (the CI checkers' own tests and map, which no v0.4.0 job runs)."""
     import subprocess
     out = subprocess.run(["git", "grep", "-h", "-I", "-E", r"[\"'][^\"' ]*docs/[A-Za-z0-9_./-]+", "HEAD", "--", *CODE_TREES,
-                          ":!*.md", ":!*.json", ":!*.txt", ":!*.log", ":!*.tsv", ":!*.jsonl", ":!*.toml"],
+                          ":!*.md", ":!*.json", ":!*.txt", ":!*.log", ":!*.tsv", ":!*.jsonl", ":!*.toml",
+                          *(f":!{f}" for f in NOT_READ_FILES)],  # (files no job reads name no doc a job reads)
                          cwd=git_dir, capture_output=True, text=True).stdout
     found = set()
     for ln in out.splitlines():
@@ -1447,7 +1462,7 @@ def _changed_since(git_dir, commit: str) -> list | None:
 # scripts/guest-rustc's compile-cache hook (checks_lez040_ids.GUEST_RUSTC_CACHE_HOOK, the cache's lines above): the file
 # counts as unchanged since a run when it is that run's copy with exactly this block added once (its mode unchanged);
 # any other change counts.
-from .checks_lez040_ids import GUEST_RUSTC, GUEST_RUSTC_CACHE_HOOK  # noqa: E402
+from .checks_lez040_ids import GUEST_RUSTC, GUEST_RUSTC_CACHE_HOOK, GUEST_RUSTC_TAIL  # noqa: E402
 
 
 def _guest_rustc_hook_only(git_dir, commit: str) -> bool:
@@ -1465,8 +1480,11 @@ def _guest_rustc_hook_only(git_dir, commit: str) -> bool:
 
 
 def _hook_only(now: str, then: str) -> bool:
-    """Whether `now` is `then` with GUEST_RUSTC_CACHE_HOOK added once, and nothing else changed."""
-    return now.count(GUEST_RUSTC_CACHE_HOOK) == 1 and now.replace(GUEST_RUSTC_CACHE_HOOK, "", 1) == then
+    """Whether `now` is `then` with GUEST_RUSTC_CACHE_HOOK added once, directly before its last line `exec "$@"` (after
+    the zkVM case, so no guest unit reaches it), and nothing else changed."""
+    tail = GUEST_RUSTC_TAIL
+    return (now.count(GUEST_RUSTC_CACHE_HOOK) == 1 and then.endswith(tail)
+            and now == then[:-len(tail)] + GUEST_RUSTC_CACHE_HOOK + tail)
 
 
 # sequencer.yml's v0.4.0 jobs build LEZ v0.4.0's sequencer, wallet, node and the live driver, and run the zone and
@@ -1560,12 +1578,21 @@ def ci_gates(ctx):
     git_dir = getattr(ctx, "git_dir", None) or ctx.root
     problems, lines = [], []
     runs = _gate_runs(ctx)
+    filtered = {}
     for job, (wf, display) in GATE_JOBS.items():
         text = (ctx.root / wf).read_text(encoding="utf-8")
         steps_now = _job_spec_steps(text, job)
         if not steps_now:
             problems.append(f"{wf}: no job {job}")
             continue
+        part = text.split(f"\n  {job}:\n", 1)[1]
+        if _has_filter_pair(_yaml_lines(re.split(r"\n  [A-Za-z0-9_-]+:\n", "\n" + part, maxsplit=1)[0])):
+            if wf not in filtered:
+                filtered[wf] = _main_push_filtered(ctx.root, wf)
+            if job not in filtered[wf]:
+                problems.append(f"{wf}: {job} runs under `needs.changes.outputs.heavy`, but that does not hold on every "
+                                "push to main (check-row-tests.py's main_push_filter)")
+                continue
         header = text.split(f"\n  {job}:\n", 1)[1].split("\n    steps:\n", 1)[0]
         flag = re.search(r"^    continue-on-error:\s*(.+?)\s*$", header, re.M)
         guarded = bool(flag) and flag.group(1).strip("'\"").lower() == "true"  # an expression needs a run like false

@@ -98,9 +98,9 @@ FILTER_IF = re.compile(r"^needs\.changes\.outputs\.([a-z0-9_-]+) == 'true'$")
 def main_push_filter(jobs, name):
     """The path filter's name if job `name` runs only under ci.yml's path filter, which holds on every push to main:
     its `needs` is the job `changes` alone, its `if:` is `needs.changes.outputs.F == 'true'`, and that job (in the same
-    workflow, itself unconditional and without continue-on-error) sets output F to `steps.all.outputs.run == 'true' ||
-    steps.filter.outputs.F == 'true'`, its step `all` writing run=true on a push to main (FILTER_ALL_RUN). None
-    otherwise."""
+    workflow, itself unconditional, without continue-on-error and with no shell of its own or its workflow's) sets output
+    F to `steps.all.outputs.run == 'true' || steps.filter.outputs.F == 'true'`, its step `all` writing run=true on a push
+    to main (FILTER_ALL_RUN, in the default shell). None otherwise."""
     job, gate = jobs.get(name), jobs.get(FILTER_JOB)
     if job is None or gate is None or name == FILTER_JOB or job.workflow != gate.workflow:
         return None
@@ -108,15 +108,18 @@ def main_push_filter(jobs, name):
     m = FILTER_IF.match(str(job.spec.get("if", "")).strip())
     if needs not in (FILTER_JOB, [FILTER_JOB]) or not m:
         return None
-    if any(k in gate.spec for k in ("if", "needs", "continue-on-error", "strategy")):
+    if any(k in gate.spec for k in ("if", "needs", "continue-on-error", "strategy", "defaults")):
+        return None
+    workflow_defaults = (ci_model.load_yaml(gate.workflow.read_text(encoding="utf-8")) or {}).get("defaults")
+    if workflow_defaults:  # a shell of the workflow's could keep the step `all` from writing its output
         return None
     f = m.group(1)
     want = f"${{{{ steps.all.outputs.run == 'true' || steps.filter.outputs.{f} == 'true' }}}}"
     if str((gate.spec.get("outputs") or {}).get(f, "")).strip() != want:
         return None
     steps = [s for s in gate.steps if isinstance(s, dict) and s.get("id") == "all"]
-    if len(steps) != 1 or str(steps[0].get("run", "")).strip() != FILTER_ALL_RUN or "if" in steps[0] \
-            or "continue-on-error" in steps[0]:
+    if len(steps) != 1 or str(steps[0].get("run", "")).strip() != FILTER_ALL_RUN \
+            or any(k in steps[0] for k in ("if", "continue-on-error", "shell", "working-directory", "env")):
         return None
     return f
 
