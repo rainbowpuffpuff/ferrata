@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<testsuite name="ferrata_miniapp_logos" timestamp="2026-11-29T20:06:05" hostname="pc" tests="5" failures="1" errors="0" skipped="1" time="3.827">
+<testsuite name="ferrata_miniapp_logos" timestamp="2026-11-29T20:06:05" hostname="host" tests="5" failures="1" errors="0" skipped="1" time="3.827">
   <properties>
     <property name="QTestVersion" value="6.12.0"/>
     <property name="QtVersion" value="6.12.0"/>

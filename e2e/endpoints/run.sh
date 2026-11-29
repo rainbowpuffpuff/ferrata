@@ -151,8 +151,9 @@ cleanup() {
 # network's host written public-lez.example, then refused if any of them, a home directory or an agent's folder remains.
 records_final() {
   local host="" deny="${FERRATA_SCRUB_DENY:-}" f
-  # QtTest's XML writes a path's hyphens as &#x002D;, which no path rule then matches: written plainly first.
-  [ -f "$RUN/qmltest.xml" ] && sed -i 's/&#x002D;/-/g' "$RUN/qmltest.xml"
+  # QtTest's XML writes a path's hyphens as &#x002D;, which no path rule then matches: written plainly first; and it
+  # names the machine (hostname="..."), which the records do not keep.
+  [ -f "$RUN/qmltest.xml" ] && sed -i -e 's/&#x002D;/-/g' -e 's/ hostname="[^"]*"/ hostname="host"/' "$RUN/qmltest.xml"
   if [ -n "$LIVE_LEZ" ]; then
     host="$(echo "$LIVE_LEZ" | sed -E 's#^https?://([^/:]+).*#\1#')"
     grep -rlI --null -F "$host" "$RUN" | while IFS= read -r -d '' f; do sed -i "s#$host#public-lez.example#g" "$f"; done
@@ -458,9 +459,17 @@ live() {
   for d in "$T/stack/lgx-eth_rpc_module" "$T/logos/lgx-ferrata_bridge_module"; do ctl install "$d"/*.lgx -y >> "$W/logs/logos-daemon.log" 2>&1 || die "install $d"; done
   for m in eth_rpc_module ferrata_bridge_module; do ctl module load "$m" >> "$W/logs/logos-daemon.log" 2>&1 || die "module load $m"; done
   ctl module list --json < /dev/null > "$RUN/modules-loaded.json" 2>&1 || true
-  ( cd "$T" && sha256sum stack/lgx-eth_rpc_module/*.lgx logos/lgx-ferrata_bridge_module/*.lgx bin/seqnet-chain bin/crown-driver ) | scrub > "$RUN/artefacts-sha256.txt"
-  # What the build made, logosctl's version with it (run.sh build's VERSIONS), in the records (review L-6).
-  scrub < "$T/logos/VERSIONS" > "$RUN/versions.txt" 2>/dev/null || true
+  # Every artefact this run uses, hashed now (not a build's manifest, which another build may have rewritten): the
+  # packages installed, the chain service and driver, the view's runner, the zone's bundle and the bridge program it runs.
+  ( cd "$T" && sha256sum stack/lgx-eth_rpc_module/*.lgx logos/lgx-ferrata_bridge_module/*.lgx bin/seqnet-chain bin/crown-driver \
+      bin/ferrata_miniapp_logos ) | scrub > "$RUN/artefacts-sha256.txt"
+  printf '%s  %s\n' "$(sha256sum "$BUNDLE" | cut -c1-64)" "bundle $(basename "$BUNDLE")" "$(sha256sum "$BRIDGE_IN" | cut -c1-64)" \
+    "program/ferrata_bridge.bin (U9_BRIDGE_BIN)" >> "$RUN/artefacts-sha256.txt"
+  if [ -n "${U9_LEZCORE:-}" ]; then ( cd "$U9_LEZCORE" && sha256sum ./*.lgx ) | sed 's#  ./#  lez_core/#' >> "$RUN/artefacts-sha256.txt"; fi
+  # What the build made, logosctl's version with it (run.sh build's VERSIONS), in the records (review L-6); and the
+  # versions of the tools this run started.
+  { scrub < "$T/logos/VERSIONS" 2>/dev/null || true; "$LOGOSCTL" --version 2>&1 | head -1 || true
+    anvil --version 2>&1 | head -1 || true; } > "$RUN/versions.txt"
   j eth_rpc_module init_defaults > "$RUN/eth-rpc-init.json"
   j eth_rpc_module set_chain_enabled "$CHAIN_ID" true > /dev/null
   j eth_rpc_module get_chain_config "$CHAIN_ID" > "$RUN/eth-rpc-chain-start.json"
