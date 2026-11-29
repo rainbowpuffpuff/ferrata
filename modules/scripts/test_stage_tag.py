@@ -47,7 +47,7 @@ class TestStageTag(unittest.TestCase):
         self.assertEqual(stage.LEZ, (REPO.parent / "upstream" / "lez-v0.4.0").resolve())
 
     def test_explicit_lez_source_still_wins(self):
-        source = REPO / ".worker-tmp" / "explicit-lez-source"
+        source = REPO / ".scratch" / "explicit-lez-source"
         stage = load_stage(tag="v0.4.0", lez=source)
         self.assertEqual(stage.LEZ, source.resolve())
         self.assertEqual(stage.LEZ_DIR, "upstream/lez-v0.4.0")
