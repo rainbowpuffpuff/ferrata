@@ -479,8 +479,9 @@ def lez040_image_ids(ctx):
                 theirs[c[0]] = (c[1], c[2], c[3])
             elif ws == "checkpoint" and len(c) == 7 and c[0] == "checkpoint":  # guest_ids.py's table
                 theirs[c[1]] = (c[2], c[3], c[4])
-        # Each record's rows against it: the build is held to the record it reproduces completely (a current one
-        # first); if none, every difference from the record it comes closest to is a problem.
+        # Each record's rows against the independent table. A complete table match is one way to reproduce a current
+        # record; the parsed second-machine checkpoint record below is the other. Never let one record's match stand
+        # for another's.
         per = []
         for bj in mine_recs:
             rows = {}
@@ -490,37 +491,52 @@ def lez040_image_ids(ctx):
                     rows[c[1]] = (c[2], c[3], c[4])
             same = [n for n, m in rows.items() if theirs.get(n) == m]
             per.append((bj.parent.name, rows, same, sup.get(bj.parent.name) is not None))
+        whole = [p for p in per if p[1] and len(p[2]) == len(p[1])]
+        second_machine = set()
         if ws == "checkpoint":
             p = next((p for p in per if p[0] == SECOND_MACHINE_CHECKPOINT_RECORD and not p[3]), None)
             if p is not None:
                 line = _second_machine_checkpoint(ctx.root, p[1], problems)
                 if line is not None:
+                    second_machine.add(p[0])
                     lines.append(line)
-        whole = [p for p in per if p[1] and len(p[2]) == len(p[1])]
-        current = [p[0] for p in per if not p[3]]
-        if any(not p[3] for p in whole):
-            p = next(p for p in whole if not p[3])
-            lines.append(f"{other_rel} (another machine's build, the core piece's): {len(p[1])} of {len(p[1])} "
-                         f"guests of {p[0]} with the same image id, binary sha256 and size")
-        elif whole:
-            p = whole[0]
-            if ws == "checkpoint":
-                lines.append(f"{other_rel} (another machine's build, the core piece's): {len(p[1])} of {len(p[1])} "
-                             f"guests of the superseded record {p[0]} with the same image id, binary sha256 and size")
-            else:
-                lines.append(f"{other_rel} (another machine's build, the core piece's): {len(p[1])} of {len(p[1])} "
-                             f"guests of the superseded record {p[0]} with the same image id, binary sha256 and size; "
-                             f"the current record(s) {', '.join(current) or '(none)'}: not built on a second machine "
-                             "yet, rebuilt at a second path on their own (rebuild-second-path.txt)")
-        else:
-            name, rows, same, _ = max(per, key=lambda p: (len(p[2]), not p[3]))
+
+        def differences(p):
+            name, rows, _, _ = p
             for n, mine in sorted(rows.items()):
                 if n not in theirs:
-                    problems.append(f"{other_rel}: {n} is not in the other machine's build")
+                    problems.append(f"{other_rel}: {n} is not in the other machine's build ({name})")
                 elif theirs[n] != mine:
                     problems.append(f"{other_rel}: {n} differs from the build record ({name}): {theirs[n][0][:18]}… "
                                     f"(binary {theirs[n][1][:12]}…, {theirs[n][2]} B) there, {mine[0][:18]}… "
                                     f"(binary {mine[1][:12]}…, {mine[2]} B) here")
+
+        table_current = False
+        for p in per:
+            name, rows, same, old = p
+            if old:
+                continue
+            complete = bool(rows) and len(same) == len(rows)
+            if complete:
+                table_current = True
+                lines.append(f"{other_rel} (another machine's build, the core piece's): {len(rows)} of {len(rows)} "
+                             f"guests of {name} with the same image id, binary sha256 and size")
+            elif name not in second_machine:
+                # This current record has no declared independent reproduction. Report its own missing and different
+                # rows, even when another current record was reproduced completely.
+                differences(p)
+        if not table_current:
+            old_whole = [p for p in whole if p[3]]
+            if old_whole:
+                p = old_whole[0]
+                lines.append(f"{other_rel} (another machine's build, the core piece's): {len(p[1])} of {len(p[1])} "
+                             f"guests of the superseded record {p[0]} with the same image id, binary sha256 and size")
+            else:
+                # The independent table must still account for a declared superseded record when it has one, even if a
+                # separate second-machine record reproduces all current records.
+                old_per = [p for p in per if p[3]]
+                if old_per:
+                    differences(max(old_per, key=lambda p: len(p[2])))
     for n, cells in sorted(doc_rows.items()):
         if n not in full:
             problems.append(f"{DOC}: {n}'s v0.4.0 id {cells[0][:18]}… is in no build record (no current one)")

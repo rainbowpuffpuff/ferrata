@@ -290,6 +290,34 @@ class ImageIdRecord(unittest.TestCase):
         p.write_text("\n".join(lines) + "\n")
         self.assertStatus("FAIL", "differs from the build record")
 
+    def _add_current_record(self, reproduced: bool) -> str:
+        """A second current LEZ record with one unique guest, optionally reproduced in the other-machine table."""
+        name = "extra-current"
+        dst = self.copy / M.RECORDS / name
+        shutil.copytree(self.copy / self.rel, dst)
+        p = dst / "ids.tsv"
+        lines = p.read_text().splitlines()
+        cells = lines[1].split("\t")
+        cells[1] = "extra_guest"
+        row = "\t".join(cells)
+        p.write_text("\n".join([lines[0], row]) + "\n")
+        if reproduced:
+            other = self.copy / M.OTHER_BUILD
+            other.write_text(other.read_text() + "\t".join(cells[1:6]) + "\n")
+        return name
+
+    def test_two_current_records_only_one_reproduced(self):
+        """The real record's complete independent build must not excuse a second current record's missing row."""
+        extra = self._add_current_record(reproduced=False)
+        r = self.assertStatus("FAIL", f"{M.OTHER_BUILD}: extra_guest is not in the other machine's build ({extra})")
+        self.assertEqual(len(r.lines), 2, r.lines)  # the extra row is the only problem; the real record still matches
+
+    def test_two_current_records_both_reproduced(self):
+        extra = self._add_current_record(reproduced=True)
+        r = self.assertStatus("PASS")
+        for name in (self.rec.name, extra):
+            self.assertTrue(any(f"guests of {name} with the same image id" in ln for ln in r.lines), r.lines)
+
     def _lacked_commit(self):
         b = self.copy / self.rel / "build.json"
         d = json.loads(b.read_text())
@@ -462,10 +490,11 @@ class CheckpointRecord(unittest.TestCase):
         (old / M.SOURCES).write_text("# no files\n")
         self.assertStatus("FAIL", "no input of its build at ffffffffffff")
 
-    def test_the_box_is_held_to_the_superseded_record(self):
-        # Without the pre-F-1 record the box reproduces no record: every difference from the current one fails.
+    def test_the_second_machine_record_reproduces_current_without_the_box_record(self):
+        # The box matches the pre-F-1 generation, but the parsed second-machine record independently reproduces
+        # the current generation. Removing the superseded record therefore does not make the current one unreproduced.
         shutil.rmtree(self._old())
-        self.assertStatus("FAIL", f"differs from the build record ({self.rec.name})")
+        self.assertStatus("PASS", M.SECOND_MACHINE_CHECKPOINT)
 
     def _doc_with_checkpoint_rows(self, alter=None) -> None:
         """docs/image-ids.md reduced to its v0.4.0 section's checkpoint/ rows (named `*_lez040`, as their record)."""
