@@ -31,6 +31,14 @@ abstract contract ZoneV040Fixture is RuleBMultiFixture {
     /// @dev checkpoint/results/lez-0-4-0/README.md: rule (A) for LEZ v0.4.0 zones, built with checkpoint_b_lez040.
     bytes32 internal constant CHECKPOINT_LEZ040_IMAGE_ID =
         0xfb78cb9317aa041ca732dc5c5c56073d80539bcac1f193cd0bfe05cfd3bc8b53;
+    /// @dev Since internal review F-1 (docs/port-v0.4.0/image-ids/desktop-checkpoint-e2bf4168/): the v0.4.0
+    ///      checkpoint programs commit the checkpoint-fee recipient as journal word 17, for FerrataVaultV040, and the
+    ///      deploy tool and the template name these. This suite's seal is the pre-F-1 program's
+    ///      (CHECKPOINT_B_LEZ040_IMAGE_ID above).
+    bytes32 internal constant CHECKPOINT_B_LEZ040_POST_F1_IMAGE_ID =
+        0x839ee9f3080e5061d351ad2abd60615fd362048254a603f0870f3cae809cc61b;
+    bytes32 internal constant CHECKPOINT_LEZ040_POST_F1_IMAGE_ID =
+        0x250c31cea8db607a4bb0f130603b3369fde3ffbf1259d59cb53157217e38f34f;
     /// @dev docs/image-ids.md `release_31`: the release program, the same for every LEZ layout (zone-bridge-rc3.json's).
     bytes32 internal constant RELEASE_31_IMAGE_ID = 0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd;
 
@@ -51,13 +59,22 @@ contract ZoneV040Test is ZoneV040Fixture {
     }
 
     /// The deployment parameters a v0.4.0 zone's vault is created with (script/params/sepolia-v040.template.json, read by
-    /// script/deploy_core.py and script/DeployVault.s.sol) pin the program this real seal verifies under, beside the
-    /// rule (A) program built with it and the release program the release candidates' real releases verify under.
-    function test_v040_theDeployParametersPinTheProvenProgram() public view {
+    /// script/deploy_core.py and script/DeployVault.s.sol) pin the post-F-1 programs (journal word 17,
+    /// FerrataVaultV040), not the pre-F-1 program this real seal verifies under, beside the release program the release
+    /// candidates' real releases verify under.
+    function test_v040_theDeployParametersPinThePostF1Programs() public view {
         string memory params = vm.readFile("script/params/sepolia-v040.template.json");
-        assertEq(vm.parseJsonBytes32(params, ".checkpointImageIdB"), imageId, "rule (B): the proven program");
-        assertEq(vm.parseJsonBytes32(params, ".checkpointImageIdB"), CHECKPOINT_B_LEZ040_IMAGE_ID);
-        assertEq(vm.parseJsonBytes32(params, ".checkpointImageIdA"), CHECKPOINT_LEZ040_IMAGE_ID, "rule (A): its pair");
+        assertEq(imageId, CHECKPOINT_B_LEZ040_IMAGE_ID, "this suite's seal: the pre-F-1 program");
+        assertEq(
+            vm.parseJsonBytes32(params, ".checkpointImageIdB"),
+            CHECKPOINT_B_LEZ040_POST_F1_IMAGE_ID,
+            "rule (B), post-F-1"
+        );
+        assertEq(
+            vm.parseJsonBytes32(params, ".checkpointImageIdA"), CHECKPOINT_LEZ040_POST_F1_IMAGE_ID, "rule (A): its pair"
+        );
+        assertTrue(vm.parseJsonBytes32(params, ".checkpointImageIdB") != imageId, "not the pre-F-1 program");
+        assertTrue(vm.parseJsonBytes32(params, ".checkpointImageIdA") != CHECKPOINT_LEZ040_IMAGE_ID);
         assertEq(vm.parseJsonBytes32(params, ".releaseImageId"), RELEASE_31_IMAGE_ID, "the release program, unchanged");
         string memory rc3 = vm.readFile("script/params/sepolia-31.template.json");
         assertEq(

@@ -503,7 +503,8 @@ PINS = dict(id="lez040-checkpoint-pins", family="hash", mode="offline", needs=("
             f"and fields), the proof's records in {CP_PROOF}/, {CP_DEPLOY_CORE}'s PRE_F1_LEZ040 (the pair it refuses); "
             f"since F-1: {CP_DEPLOY_CORE}'s v0.4.0 pair (its IDS_31 literals, read from the source, with a syntactic "
             f"hold over it and {CP_DEPLOY_TOOL}: plain and reflective changes to the table refused, not a guarantee of "
-            f"the value the running tool uses), {CP_TEMPLATE}, and where they exist the post-F-1 fixture {CP_F1_FIXTURE} "
+            f"the value the running tool uses), {CP_TEMPLATE}, {CP_SUITE}'s CHECKPOINT_B_LEZ040_POST_F1_IMAGE_ID and "
+            f"CHECKPOINT_LEZ040_POST_F1_IMAGE_ID, and where they exist the post-F-1 fixture {CP_F1_FIXTURE} "
             f"(imageId, journal, journalSha256, prover, seal) and {CP_F1_SUITE}'s CHECKPOINT_B_LEZ040_F1_IMAGE_ID",
        against=f"the checkpoint records' ids.tsv ({RECORDS}/, held to the source by lez040-image-ids): the superseded "
                f"record's (the pre-F-1 programs) and the build box's {OTHER_BUILD_CHECKPOINT} for the first group, the "
@@ -658,6 +659,11 @@ def lez040_checkpoint_pins(ctx):
     if not m or m.group(1).lower() != b0:
         problems.append(f"{CP_SUITE}: CHECKPOINT_B_LEZ040_IMAGE_ID is {m.group(1) if m else 'absent'}, not the pre-F-1 "
                         f"{b0}")
+    # The same suite holds the template to the post-F-1 pair (its test of the deployment parameters).
+    for const, want in (("CHECKPOINT_B_LEZ040_POST_F1_IMAGE_ID", b), ("CHECKPOINT_LEZ040_POST_F1_IMAGE_ID", a)):
+        m = re.search(const + r"\s*=\s*(0x[0-9a-fA-F]{64})", suite)
+        if not m or m.group(1).lower() != want:
+            problems.append(f"{CP_SUITE}: {const} is {m.group(1) if m else 'absent'}, not the current record's {want}")
     meta = json.loads((root / CP_FIXTURE_INPUT / "cp-lez040-b.json").read_text())
     for key in CP_SHARED:
         if fx.get(key) != meta.get(key):
@@ -727,7 +733,8 @@ def lez040_checkpoint_pins(ctx):
                  f"record, the box's build) are what {CP_SUITE}, the four-key fixture and its proof pin"
                  + (f", and what {CP_DEPLOY_CORE} refuses" if pre is not None else ""))
     lines.append(f"since F-1: checkpoint_b_lez040 {b[:18]}… and checkpoint_lez040 {a[:18]}… (the current record) are "
-                 f"what {CP_DEPLOY_CORE} and {CP_TEMPLATE} pin" + (f", and {' and '.join(f1)}" if f1 else
+                 f"what {CP_DEPLOY_CORE}, {CP_TEMPLATE} and {CP_SUITE}'s POST_F1 constants pin"
+                 + (f", and {' and '.join(f1)}" if f1 else
                                                                     f"; {CP_F1_FIXTURE} and {CP_F1_SUITE} not committed"))
     lines.append(f"the four-key fixture's {len(CP_SHARED)} shared fields are its input's meta's; the input's sha256 is "
                  "the meta's and the proof's; the seal and journal digest are the proof's")

@@ -573,6 +573,13 @@ class CheckpointPins(unittest.TestCase):
         self.alter("vault/test/real/fixtures/zone-v040-four-keys.json", f'"imageId": "{self.B0}"',
                    f'"imageId": "{self.B}"', "is not the pre-F-1 checkpoint_b_lez040's")
 
+    def test_the_suites_post_f1_constants_moved(self):
+        self.alter("vault/test/real/ZoneV040.t.sol", f"CHECKPOINT_LEZ040_POST_F1_IMAGE_ID =\n        {self.A}",
+                   f"CHECKPOINT_LEZ040_POST_F1_IMAGE_ID =\n        {self.A0}", "CHECKPOINT_LEZ040_POST_F1_IMAGE_ID is")
+        self.setUp()
+        self.alter("vault/test/real/ZoneV040.t.sol", f"CHECKPOINT_B_LEZ040_POST_F1_IMAGE_ID =\n        {self.B}",
+                   f"CHECKPOINT_B_LEZ040_POST_F1_IMAGE_ID =\n        {self.OTHER}", "CHECKPOINT_B_LEZ040_POST_F1_IMAGE_ID is")
+
     def test_the_deploy_tool_on_the_pre_f1_pair_fails(self):
         self.alter("vault/script/deploy_core.py", f'    "checkpoint_b_lez040": "{self.B}",',
                    f'    "checkpoint_b_lez040": "{self.B0}",', f"IDS_31['checkpoint_b_lez040'] is {self.B0}")
