@@ -15,7 +15,9 @@ writes it, CI's check run again here on the records each job uploaded
 ([`port-v0.4.0/ci-seq-82594a81/`](port-v0.4.0/ci-seq-82594a81/README.md)); `lez040-ci-gates` now finds these records
 first for the five gated jobs. `sequencer-roundtrip-v040` keeps `continue-on-error`: that run passed it as written, but
 it builds and runs the `ferrata` tool and its clients from `cli/` (and `modules/`, the vault, attest-monitor), and files
-there changed since `82594a81`, so the run does not stand for this tree. GitHub ran the v0.4.0 jobs for the first time on the published port commit
+there changed since `82594a81`, so the run does not stand for this tree. On `lez-040-next` (the fixes that change
+those jobs' inputs, and F-1's merge) every v0.4.0 job reads changed files, so `lez040-ci-gates` does not pass there
+until GitHub's run of that tree is recorded the same way. GitHub ran the v0.4.0 jobs for the first time on the published port commit
 ([`port-v0.4.0/ci-6a539b7f/`](port-v0.4.0/ci-6a539b7f/README.md)): the harness's five shards and the guests passed,
 the privacy suite's shard did not, at byte 5 of the private claims and burns. That was the gate's own parser, not a
 link between users: v0.4.0's actor entries carry an authority byte (65 bytes, the release candidates' 64), and cutting
