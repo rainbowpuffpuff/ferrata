@@ -1,5 +1,6 @@
 # lez/bridge-wire as `lez/scripts/lez-select.sh v0.4.0` builds it, for fuzz/programs-lez040 only: its source
-# (lez/bridge-wire/src, unchanged) on LEZ v0.4.0's lee_core (see ../wire/Cargo.toml); keep its dependencies the same.
+# (lez/bridge-wire/src, unchanged) on LEZ v0.4.0's lee_core (see ../wire/Cargo.toml); keep its dependencies the same
+# (check_manifests.py).
 [package]
 name = "ferrata-lez-bridge-wire"
 description = "lez/bridge-wire on LEZ v0.4.0, for fuzz/programs-lez040"

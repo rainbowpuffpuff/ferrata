@@ -1,6 +1,7 @@
 # lez/wire as `lez/scripts/lez-select.sh v0.4.0` builds it, for fuzz/programs-lez040 only: its source (lez/wire/src,
 # unchanged) on LEZ v0.4.0's lee_core. The selection changes nothing else in lez/wire/Cargo.toml, so this manifest is
-# that one with v0.4.0's path, wherever lez/ is selected (as committed: v0.4.0-rc1); keep its dependencies the same.
+# that one with v0.4.0's path, wherever lez/ is selected (as committed: v0.4.0-rc1); keep its dependencies the same
+# (check_manifests.py, in CI's deps job, fails on any difference).
 [package]
 name = "ferrata-lez-wire"
 description = "lez/wire on LEZ v0.4.0, for fuzz/programs-lez040"
