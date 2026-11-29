@@ -102,18 +102,23 @@ prepare() {
   free_gb="$(df -P -BG "$BESIDE" | awk 'NR == 2 {sub("G", "", $4); print $4}')"
   echo "disk: ${free_gb} GB free beside the checkout"
   [ "$free_gb" -ge 40 ] || die "under 40 GB free beside the checkout ($BESIDE): the owner frees space (the runners' tmp/*/target* hold the kept builds)"
-  # 4. The user's toolchains, shared by the three runners: installed one job at a time (rustup's and rzup's installs
-  #    are not safe to run at once on one home), each only when missing.
+  # 4. The toolchains. rustup's in a home of the runner's own (RUSTUP_HOME below the user's cache, for every later
+  #    step too): builds install the toolchains their rust-toolchain.toml names when they meet one (the Logos Blockchain
+  #    node's, for one), and two runners doing that at once in one home break each other's download (seen on 29
+  #    November 2026: "could not rename 'downloaded' file"). rustup itself and RISC Zero's two homes are the user's,
+  #    shared: installed one job at a time under a lock, each only when missing.
   mkdir -p "$HOME/.cache/ferrata-ci"
+  export RUSTUP_HOME="$HOME/.cache/ferrata-ci/rustup-${RUNNER_NAME//[^A-Za-z0-9_.-]/_}"
+  echo "RUSTUP_HOME=$RUSTUP_HOME" >> "$GITHUB_ENV"
+  export PATH="$HOME/.cargo/bin:$PATH"
   (
     flock 9
-    export PATH="$HOME/.cargo/bin:$PATH"
     if ! command -v rustup > /dev/null; then
       curl --proto '=https' --tlsv1.2 --retry 10 -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path --default-toolchain none --profile minimal
     fi
-    rustup toolchain install 1.93.0 1.98.1 --profile minimal --no-self-update
     "$REPO/scripts/ci/install-risc0.sh"
   ) 9> "$HOME/.cache/ferrata-ci/toolchains.lock"
+  rustup toolchain install 1.93.0 1.98.1 --profile minimal --no-self-update
   echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
   # 5. The runner's build parallelism (CARGO_BUILD_JOBS, its .env) for the live scripts' builds too, which otherwise
   #    use one job per CPU, up to 16 (FERRATA_LIVE_JOBS in scripts/ci/sequencer-attest.sh and sequencer-roundtrip.sh).
