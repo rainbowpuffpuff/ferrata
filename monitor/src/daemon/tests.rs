@@ -166,7 +166,7 @@ fn fixture(name: &str) -> (Ctx, StandInRpc, std::path::PathBuf) {
             tx_timeout: Duration::ZERO,
             logos: None,
         },
-        alerts: Alerts { log: Some(log.clone()), cmd: None, cmd_level: None, cmd_timeout: Duration::from_secs(30) },
+        alerts: Alerts { log: Some(log.clone()), ..Alerts::default() },
         store,
         policy: Policy { rule: Rule::B, turn_seconds: 0, b_lag_grace: 300, delta_g: 7_200, margin: 120 },
         revoke_window: 0,

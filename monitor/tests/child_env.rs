@@ -3,7 +3,8 @@
 //! and every alert command (`--alert-cmd`) and node command (`--node cmd:…`) ran under `sh -c` with the environment
 //! inherited, so any of them could read the key that cancels, pauses and revokes. A control variable still reaches
 //! them. (A command running as the monitor's user can still read the monitor's `/proc/<pid>/environ`; the README says
-//! to prefer `--key-file` or the keystore where that matters.)
+//! to prefer `--key-file` or the keystore where that matters.) Nor is `MONITOR_RPC_URL`, which commonly carries a
+//! provider's key (a second reviewer's L-2).
 
 use clap::Parser;
 use ferrata_monitor::alert::{Alerts, Level};
@@ -24,6 +25,8 @@ fn the_watcher_key_reaches_no_alert_or_node_command() {
     let key = "0x1111111111111111111111111111111111111111111111111111111111111111";
     std::env::set_var("FERRATA_TEST_WATCHER_KEY", key);
     std::env::set_var("FERRATA_TEST_CONTROL", "still-here");
+    // A second reviewer's L-2: the RPC URL commonly carries a provider's key or credentials.
+    std::env::set_var("MONITOR_RPC_URL", "https://watcher:rpc-secret@rpc.example.invalid/v3/rpc-key-0123");
     let a = Args::parse_from([
         "monitor",
         "--rpc",
@@ -59,6 +62,11 @@ fn the_watcher_key_reaches_no_alert_or_node_command() {
         assert!(
             !seen.contains(&key[2..]) && !seen.contains("FERRATA_TEST_WATCHER_KEY"),
             "{} saw the watcher key",
+            f.display()
+        );
+        assert!(
+            !seen.contains("rpc-secret") && !seen.contains("rpc-key-0123") && !seen.contains("MONITOR_RPC_URL"),
+            "{} saw the RPC URL",
             f.display()
         );
     }

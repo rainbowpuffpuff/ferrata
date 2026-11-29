@@ -106,6 +106,9 @@ target/release/monitor run --rpc http://127.0.0.1:8545 --vault 0x… --chain-id 
 
   The supplied `deploy/testnet` watcher and relayer units already use encrypted keystores and password files, not
   secret-bearing environment variables.
+- **RPC URL.** A URL with a provider's key or credentials goes in `MONITOR_RPC_URL`, not `--rpc` (a command line is
+  readable in `/proc/<pid>/cmdline`). The monitor keeps `MONITOR_RPC_URL` out of node and alert commands, and every
+  alert line shows the URL, its user information and its path as `<redacted>`.
 - **Chain.** `--chain-id N` (or `MONITOR_CHAIN_ID`) is required. The monitor compares it with `eth_chainId` at start
   and again before each send, and every transaction it signs names that id itself, so an endpoint that starts answering
   for another chain gets a refusal, never a transaction signed for that other chain.

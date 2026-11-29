@@ -167,6 +167,7 @@ pub async fn run(a: RunArgs, stop: Option<tokio::sync::watch::Receiver<bool>>) -
         cmd: a.alert_cmd.clone(),
         cmd_level: Some(a.alert_level),
         cmd_timeout: Duration::from_secs(a.command_timeout),
+        redact: crate::alert::url_secrets(&a.rpc),
     };
     let cfg = Config {
         vault: a.vault,

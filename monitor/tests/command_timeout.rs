@@ -65,6 +65,7 @@ fn an_alert_command_timeout_returns_and_kills_its_children() {
         cmd: Some(format!("cat >/dev/null; sleep 30; printf finished > {}", late.display())),
         cmd_level: Some(Level::Info),
         cmd_timeout: Duration::from_millis(100),
+        ..Alerts::default()
     };
     let started = Instant::now();
     alerts.emit(Level::Critical, "timeout-test", 0, serde_json::json!({}));

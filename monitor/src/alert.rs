@@ -28,14 +28,43 @@ pub fn hide_env(var: &str) {
     }
 }
 
+/// Variables no command gets whatever the arguments: the RPC URL commonly holds a provider's API key or credentials
+/// (a second reviewer's L-2 on C-4).
+const ALWAYS_HIDDEN: &[&str] = &["MONITOR_RPC_URL"];
+
 /// `sh -c command`, its environment the monitor's without the hidden variables.
 pub fn shell(command: &str) -> Command {
     let mut c = Command::new("sh");
     c.arg("-c").arg(command);
+    for var in ALWAYS_HIDDEN {
+        c.env_remove(var);
+    }
     for var in HIDDEN_ENV.lock().unwrap_or_else(|e| e.into_inner()).iter() {
         c.env_remove(var);
     }
     c
+}
+
+/// The parts of an RPC URL an alert must not repeat: the URL itself (as given and with a trailing slash, the form an
+/// HTTP client's error prints), its user information, and a path or query beyond `/` (where providers put API keys).
+pub fn url_secrets(url: &str) -> Vec<String> {
+    let url = url.trim();
+    let mut out = Vec::new();
+    let Some((_, rest)) = url.split_once("://") else { return out };
+    out.push(url.to_owned());
+    if !url.ends_with('/') {
+        out.push(format!("{url}/"));
+    }
+    let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+    let (authority, path) = rest.split_at(end);
+    if let Some((userinfo, _)) = authority.rsplit_once('@') {
+        out.push(userinfo.to_owned());
+    }
+    if path.len() > 1 {
+        out.push(path.to_owned());
+    }
+    out.retain(|s| !s.is_empty());
+    out
 }
 
 fn pipe_reader<R: std::io::Read + Send + 'static>(mut pipe: R) -> std::sync::mpsc::Receiver<std::io::Result<Vec<u8>>> {
@@ -142,11 +171,13 @@ pub struct Alerts {
     pub cmd_level: Option<Level>,
     /// The combined deadline for an alert command and its descendants.
     pub cmd_timeout: Duration,
+    /// Strings no alert line repeats (the RPC URL's secrets, [`url_secrets`]): replaced by `<redacted>`.
+    pub redact: Vec<String>,
 }
 
 impl Default for Alerts {
     fn default() -> Self {
-        Self { log: None, cmd: None, cmd_level: None, cmd_timeout: DEFAULT_COMMAND_TIMEOUT }
+        Self { log: None, cmd: None, cmd_level: None, cmd_timeout: DEFAULT_COMMAND_TIMEOUT, redact: Vec::new() }
     }
 }
 
@@ -168,7 +199,13 @@ impl Alerts {
         if let (Some(obj), Value::Object(extra)) = (line.as_object_mut(), fields) {
             obj.extend(extra);
         }
-        let text = line.to_string();
+        let mut text = line.to_string();
+        // Longest first, so a URL is replaced whole before its parts are looked for.
+        let mut redact: Vec<&String> = self.redact.iter().filter(|r| !r.is_empty()).collect();
+        redact.sort_by_key(|r| std::cmp::Reverse(r.len()));
+        for r in redact {
+            text = text.replace(r.as_str(), "<redacted>");
+        }
         eprintln!("{text}");
         if let Some(path) = &self.log {
             let written = OpenOptions::new()
@@ -187,5 +224,45 @@ impl Alerts {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_rpc_urls_credentials_and_key_path_are_secrets() {
+        let s = url_secrets("https://user:pw@rpc.example.invalid/v2/KEY123?x=1");
+        assert!(s.contains(&"https://user:pw@rpc.example.invalid/v2/KEY123?x=1".to_owned()));
+        assert!(s.contains(&"user:pw".to_owned()) && s.contains(&"/v2/KEY123?x=1".to_owned()), "{s:?}");
+        assert_eq!(url_secrets("http://127.0.0.1:8545"), vec!["http://127.0.0.1:8545", "http://127.0.0.1:8545/"]);
+        assert!(url_secrets("not a url").is_empty());
+    }
+
+    /// A second reviewer's L-2 on C-4: an RPC error carrying the endpoint's URL must not put its key in an alert line
+    /// (the log, and a pager that may be a third party's webhook).
+    #[test]
+    fn an_alert_line_never_repeats_the_rpc_urls_secrets() {
+        let dir = std::env::temp_dir().join(format!("ferrata-monitor-redact-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (log, piped) = (dir.join("alerts.jsonl"), dir.join("piped.jsonl"));
+        let _ = std::fs::remove_file(&log);
+        let url = "https://watcher:hunter2@rpc.example.invalid/v3/0123456789abcdef";
+        let alerts = Alerts {
+            log: Some(log.clone()),
+            cmd: Some(format!("cat > {}", piped.display())),
+            cmd_level: Some(Level::Info),
+            redact: url_secrets(url),
+            ..Alerts::default()
+        };
+        let error = format!("eth_getLogs 1..2: error sending request for url ({url}/)");
+        alerts.emit(Level::Critical, "poll-failed", 0, json!({ "error": error }));
+        for f in [&log, &piped] {
+            let line = std::fs::read_to_string(f).unwrap();
+            assert!(line.contains("<redacted>"), "{line}");
+            assert!(!line.contains("hunter2") && !line.contains("0123456789abcdef"), "{} repeats a secret: {line}", f.display());
+        }
+        std::fs::remove_dir_all(&dir).ok();
     }
 }
