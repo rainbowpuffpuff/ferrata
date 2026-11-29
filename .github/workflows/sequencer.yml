@@ -38,6 +38,20 @@ on:
   schedule:
     - cron: '43 5 * * *'
   workflow_dispatch:
+    inputs:
+      hosted:
+        description: "Every job on GitHub's runners, none on the desktop runners (a run of record)"
+        type: boolean
+        default: false
+
+# Where the jobs run: sequencer-attest-v040, sequencer-zone-v040 and sequencer-roundtrip-v040, the longest, run on the
+# owner's desktop runners (self-hosted, labels pc; scripts/ci/desktop.sh says what they keep between jobs and how a job's
+# servers stay apart from another's) when the repository variable FERRATA_DESKTOP_RUNNERS is 1, for a push, a scheduled
+# run or a manual one of the owner's repository: their builds carry over from run to run there. A pull request never
+# reaches them, and a manual run with `hosted` set runs every job on GitHub's runners (the run a gate records: the run
+# records say where each job ran, scripts/fetch-ci-run.py). The steps are the same in both places but four: GitHub's
+# runners free disk space and install the system libraries with apt-get, and restore and save the caches below; the
+# desktop runners run desktop.sh prepare after the checkout instead, and their run steps go through desktop.sh isolate.
 
 # On main every run finishes (a newer push waits as the one pending run; GitHub keeps one pending run per group, so two
 # 1.5-hour runs never pile up); on another ref a newer run cancels the one in progress. As ci.yml, runs on main are
@@ -163,10 +177,12 @@ jobs:
   # The sequencer-attest stages on LEZ v0.4.0 (scripts/ci/sequencer-attest.sh with FERRATA_CI_LEZ_TAG=v0.4.0: lez-select.sh
   # v0.4.0 for the sequencer, the live driver, the updater's backend and ferrata-day1; the guests from the committed tree).
   sequencer-attest-v040:
-    runs-on: ubuntu-latest
+    # The desktop runners or GitHub's (scripts/ci/desktop.sh; the header).
+    runs-on: ${{ vars.FERRATA_DESKTOP_RUNNERS == '1' && github.repository_owner == 'rainbowpuffpuff' && contains(fromJSON('["push","workflow_dispatch","schedule"]'), github.event_name) && !inputs.hosted && fromJSON('["self-hosted","Linux","X64","pc"]') || 'ubuntu-latest' }}
     env:
       FERRATA_CI_LEZ_TAG: v0.4.0
-      FERRATA_RUSTC_CACHE: sccache
+      # The compile cache on GitHub's runners; the desktop runners keep their target directories instead.
+      FERRATA_RUSTC_CACHE: ${{ !(vars.FERRATA_DESKTOP_RUNNERS == '1' && github.repository_owner == 'rainbowpuffpuff' && contains(fromJSON('["push","workflow_dispatch","schedule"]'), github.event_name) && !inputs.hosted) && 'sccache' || '' }}
       SCCACHE_GHA_ENABLED: "true"
       SCCACHE_IGNORE_SERVER_IO_ERROR: "1"
     timeout-minutes: 355
@@ -174,17 +190,27 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false # no step uses git's credentials
+          clean: ${{ runner.environment == 'github-hosted' }} # the desktop keeps its builds (desktop.sh prepare)
+      - name: The desktop runners (what an earlier job left removed but the builds; the system tools; the toolchains)
+        if: runner.environment == 'self-hosted'
+        env:
+          GITHUB_TOKEN: ${{ github.token }} # rzup's GitHub API calls, as in the RISC Zero step
+        run: scripts/ci/desktop.sh prepare
       - name: Free disk space (the LEZ builds need about 20 GB)
+        if: runner.environment == 'github-hosted'
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL && df -h .
       - name: System libraries (libpcsclite for LEZ's wallet crates, protoc)
+        if: runner.environment == 'github-hosted'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq libpcsclite-dev protobuf-compiler
       - uses: dtolnay/rust-toolchain@2b28c52cef68d77e9a4de0b428559db37728c04f # 1.93.0
       - uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+        if: runner.environment == 'github-hosted'
         with:
           version: v0.19.0
       - name: Rust 1.98.1 (LEZ's toolchain; lez/ builds with it)
         run: rustup toolchain install 1.98.1 --profile minimal
       - name: RISC Zero's toolchains (restored from ci.yml's cache, not saved here)
+        if: runner.environment == 'github-hosted'
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
@@ -201,11 +227,13 @@ jobs:
         timeout-minutes: 15
         run: scripts/ci/sequencer-attest.sh e2e/runs/ci-sequencer-attest-v040 checkpoint
       - name: The checked native archives (restored from ci.yml's cache, not saved here; scripts/native-deps.json)
+        if: runner.environment == 'github-hosted'
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ~/.cache/ferrata/native
           key: native-${{ hashFiles('scripts/native-deps.json') }}
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        if: runner.environment == 'github-hosted'
         with:
           workspaces: |
             lez/live/driver -> ../../../../tmp/sequencer-v0.4.0/target
@@ -224,7 +252,7 @@ jobs:
         # fresh-private proves twice on v0.4.0 (the pending credit, then AttestPrivately; its phase cap 8,400 s, one such
         # proof took 2,927 s on this runner class): 170 min, as the build step's
         timeout-minutes: 170
-        run: scripts/ci/sequencer-attest.sh e2e/runs/ci-sequencer-attest-v040 run
+        run: scripts/ci/desktop.sh isolate scripts/ci/sequencer-attest.sh e2e/runs/ci-sequencer-attest-v040 run
       - name: Check (every phase's outcomes, exact counts, the images, instance A at Sepolia's root, the data's age)
         timeout-minutes: 5
         run: scripts/ci/sequencer-attest.sh e2e/runs/ci-sequencer-attest-v040 check
@@ -244,27 +272,39 @@ jobs:
   # 0.4.0-rc.2 node with four sequencers (checkpoint/attestor/zone-v040.sh standalone, vote); the records checked
   # (facts.json) and uploaded. No Ferrata program yet: the programs on v0.4.0 come with the selector's guests.
   sequencer-zone-v040:
-    runs-on: ubuntu-latest
+    # The desktop runners or GitHub's (scripts/ci/desktop.sh; the header).
+    runs-on: ${{ vars.FERRATA_DESKTOP_RUNNERS == '1' && github.repository_owner == 'rainbowpuffpuff' && contains(fromJSON('["push","workflow_dispatch","schedule"]'), github.event_name) && !inputs.hosted && fromJSON('["self-hosted","Linux","X64","pc"]') || 'ubuntu-latest' }}
     timeout-minutes: 355
     env:
-      FERRATA_RUSTC_CACHE: sccache
+      # The compile cache on GitHub's runners; the desktop runners keep their target directories instead.
+      FERRATA_RUSTC_CACHE: ${{ !(vars.FERRATA_DESKTOP_RUNNERS == '1' && github.repository_owner == 'rainbowpuffpuff' && contains(fromJSON('["push","workflow_dispatch","schedule"]'), github.event_name) && !inputs.hosted) && 'sccache' || '' }}
       SCCACHE_GHA_ENABLED: "true"
       SCCACHE_IGNORE_SERVER_IO_ERROR: "1"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false # no step uses git's credentials
+          clean: ${{ runner.environment == 'github-hosted' }} # the desktop keeps its builds (desktop.sh prepare)
+      - name: The desktop runners (what an earlier job left removed but the builds; the system tools; the toolchains)
+        if: runner.environment == 'self-hosted'
+        env:
+          GITHUB_TOKEN: ${{ github.token }} # rzup's GitHub API calls, as in the RISC Zero step
+        run: scripts/ci/desktop.sh prepare
       - name: Free disk space (LEZ v0.4.0 and the node need about 20 GB)
+        if: runner.environment == 'github-hosted'
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL && df -h .
       - name: System libraries (libpcsclite for LEZ's wallet crates, protoc, zstd)
+        if: runner.environment == 'github-hosted'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq libpcsclite-dev protobuf-compiler zstd
       - uses: dtolnay/rust-toolchain@2b28c52cef68d77e9a4de0b428559db37728c04f # 1.93.0
       - uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+        if: runner.environment == 'github-hosted'
         with:
           version: v0.19.0
       - name: Rust 1.98.1 (LEZ v0.4.0's toolchain)
         run: rustup toolchain install 1.98.1 --profile minimal
       - name: RISC Zero's toolchains (restored from ci.yml's cache, not saved here)
+        if: runner.environment == 'github-hosted'
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
@@ -278,6 +318,7 @@ jobs:
       - name: Fetch the upstream sources (LEZ v0.4.0-rc1, rc2, rc3, v0.4.0; Logos Blockchain d480efc6)
         run: scripts/fetch-upstream.sh
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        if: runner.environment == 'github-hosted'
         with:
           workspaces: |
             ../upstream/lez-v0.4.0 -> ../../tmp/zone-v040/target
@@ -297,11 +338,11 @@ jobs:
       - name: The standalone sequencer, LEZ's sealed wallet, a public and a private transfer with receipts (zone-v040.sh standalone)
         timeout-minutes: 75
         working-directory: checkpoint
-        run: TMPDIR="$RUNNER_TEMP" attestor/zone-v040.sh standalone ../../tmp/zone-v040/bundle.tar.zst ../e2e/runs/ci-zone-v040/standalone 60
+        run: TMPDIR="$RUNNER_TEMP" ../scripts/ci/desktop.sh isolate attestor/zone-v040.sh standalone ../../tmp/zone-v040/bundle.tar.zst ../e2e/runs/ci-zone-v040/standalone 60
       - name: Four sequencers on a node 0.4.0-rc.2, their committee's parameter vote and an unstake under L1 finality (zone-v040.sh vote)
         timeout-minutes: 75
         working-directory: checkpoint
-        run: TMPDIR="$RUNNER_TEMP" attestor/zone-v040.sh vote ../../tmp/zone-v040/bundle.tar.zst ../e2e/runs/ci-zone-v040/vote
+        run: TMPDIR="$RUNNER_TEMP" ../scripts/ci/desktop.sh isolate attestor/zone-v040.sh vote ../../tmp/zone-v040/bundle.tar.zst ../e2e/runs/ci-zone-v040/vote
       - name: Check (the facts each run recorded)
         timeout-minutes: 5
         run: python3 -I checkpoint/attestor/check_zone_v040.py e2e/runs/ci-zone-v040
@@ -324,23 +365,34 @@ jobs:
   # sequencer-zone-v040's, the tools about 2 h uncached on this runner class (estimated, not yet run here), the round trip
   # itself 3 min on a laptop.
   sequencer-roundtrip-v040:
-    runs-on: ubuntu-latest
+    # The desktop runners or GitHub's (scripts/ci/desktop.sh; the header).
+    runs-on: ${{ vars.FERRATA_DESKTOP_RUNNERS == '1' && github.repository_owner == 'rainbowpuffpuff' && contains(fromJSON('["push","workflow_dispatch","schedule"]'), github.event_name) && !inputs.hosted && fromJSON('["self-hosted","Linux","X64","pc"]') || 'ubuntu-latest' }}
     continue-on-error: true
     timeout-minutes: 355
     env:
-      FERRATA_RUSTC_CACHE: sccache
+      # The compile cache on GitHub's runners; the desktop runners keep their target directories instead.
+      FERRATA_RUSTC_CACHE: ${{ !(vars.FERRATA_DESKTOP_RUNNERS == '1' && github.repository_owner == 'rainbowpuffpuff' && contains(fromJSON('["push","workflow_dispatch","schedule"]'), github.event_name) && !inputs.hosted) && 'sccache' || '' }}
       SCCACHE_GHA_ENABLED: "true"
       SCCACHE_IGNORE_SERVER_IO_ERROR: "1"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false # no step uses git's credentials
+          clean: ${{ runner.environment == 'github-hosted' }} # the desktop keeps its builds (desktop.sh prepare)
+      - name: The desktop runners (what an earlier job left removed but the builds; the system tools; the toolchains)
+        if: runner.environment == 'self-hosted'
+        env:
+          GITHUB_TOKEN: ${{ github.token }} # rzup's GitHub API calls, as in the RISC Zero step
+        run: scripts/ci/desktop.sh prepare
       - name: Free disk space (LEZ v0.4.0's bundle and the tools need about 30 GB)
+        if: runner.environment == 'github-hosted'
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL && df -h .
       - name: System libraries (libpcsclite for LEZ's wallet crates, protoc, zstd)
+        if: runner.environment == 'github-hosted'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq libpcsclite-dev protobuf-compiler zstd
       - uses: dtolnay/rust-toolchain@2b28c52cef68d77e9a4de0b428559db37728c04f # 1.93.0
       - uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+        if: runner.environment == 'github-hosted'
         with:
           version: v0.19.0
       - name: Rust 1.98.1 (LEZ v0.4.0's toolchain; cli/ and checkpoint/fidelity)
@@ -348,7 +400,9 @@ jobs:
       - uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1
         with:
           version: v1.3.6
+          cache: ${{ runner.environment == 'github-hosted' }} # ~/.foundry's RPC cache: one home for the desktop's runners
       - name: RISC Zero's toolchains (restored from ci.yml's cache, not saved here)
+        if: runner.environment == 'github-hosted'
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
@@ -367,11 +421,13 @@ jobs:
           path: vault/lib
           key: vault-lib-forge-std-1.10.0-oz-5.4.0-risc0-ethereum-3.1.0
       - name: The checked native archives (restored from ci.yml's cache, not saved here; scripts/native-deps.json)
+        if: runner.environment == 'github-hosted'
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ~/.cache/ferrata/native
           key: native-${{ hashFiles('scripts/native-deps.json') }}
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        if: runner.environment == 'github-hosted'
         with:
           workspaces: |
             ../upstream/lez-v0.4.0 -> ../../tmp/zone-v040/target
@@ -389,7 +445,7 @@ jobs:
         run: cli/v040/ci-roundtrip.sh tools ../tmp/v040-tools
       - name: The round trip (the standalone sequencer; anvil forking Sepolia; every step asserted)
         timeout-minutes: 45
-        run: cli/v040/ci-roundtrip.sh run ci-sequencer-roundtrip-v040 ../tmp/v040-tools ../tmp/zone-v040/bundle.tar.zst
+        run: scripts/ci/desktop.sh isolate cli/v040/ci-roundtrip.sh run ci-sequencer-roundtrip-v040 ../tmp/v040-tools ../tmp/zone-v040/bundle.tar.zst
       - name: Check (sequencer-roundtrip's check stage, the 14 steps in order, each ok, and the facts)
         timeout-minutes: 5
         run: cli/v040/ci-roundtrip.sh check ci-sequencer-roundtrip-v040

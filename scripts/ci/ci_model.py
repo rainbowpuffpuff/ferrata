@@ -399,6 +399,11 @@ _KEYWORDS_ALONE = {"fi", "done", "esac", "}"}
 _WRAPPERS = {"nice", "env", "timeout", "sudo", "command", "exec", "nohup", "stdbuf"}
 
 
+def _desktop_isolate(argv) -> bool:
+    """`scripts/ci/desktop.sh isolate CMD...` (from the root or a directory below it): CMD runs, wherever the job does."""
+    return len(argv) >= 2 and argv[1] == "isolate" and re.search(r"(^|/)scripts/ci/desktop\.sh$", argv[0]) is not None
+
+
 def _tokens(text: str):
     """Shell words and operators. Quotes are kept on the words (removed later); `$(...)`, `${...}` and
     backticks are kept whole inside their word; heredoc bodies are dropped; comments are dropped."""
@@ -874,11 +879,14 @@ def _run_text(text, cwd, vars_, origin, out, tracked, level, script=None, guard=
         last_test = _test_value(words, {**vars_, **env}) if op == "&&" else None
         argv = [_unquote(w, {**vars_, **env}) for w in words]
         argv = [a if a is not None else "\0?" for a in argv]
-        # wrappers: nice -n 19 X, env A=B X, timeout 60 X, sudo X
-        while argv and os.path.basename(argv[0]) in _WRAPPERS:
+        # wrappers: nice -n 19 X, env A=B X, timeout 60 X, sudo X; scripts/ci/desktop.sh isolate X (X in a network
+        # namespace of its own on the desktop runners, X as it is on GitHub's)
+        while argv and (os.path.basename(argv[0]) in _WRAPPERS or _desktop_isolate(argv)):
             head = os.path.basename(argv[0])
             argv = argv[1:]
-            if head == "nice" and argv[:1] == ["-n"]:
+            if head == "desktop.sh":  # only by _desktop_isolate: drop `isolate`
+                argv = argv[1:]
+            elif head == "nice" and argv[:1] == ["-n"]:
                 argv = argv[2:]
             elif head == "timeout":
                 while argv and argv[0].startswith("-"):

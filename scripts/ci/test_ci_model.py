@@ -903,6 +903,61 @@ check("filter: an output read from the filter alone is a condition",
       filter_case("needs.changes.outputs.heavy == 'true'",
                   lambda b: b.replace("steps.all.outputs.run == 'true' || ", "", 1)) is None)
 
+# The desktop runners (scripts/ci/desktop.sh; ci.yml's and sequencer.yml's headers). Exactly these jobs may run there,
+# each with the one condition: the variable FERRATA_DESKTOP_RUNNERS is 1, the owner's repository, a push, a scheduled or
+# a manual run (never a pull request), and not a manual run with `hosted` set; otherwise GitHub's runner.
+DESKTOP_COND = ("vars.FERRATA_DESKTOP_RUNNERS == '1' && github.repository_owner == 'rainbowpuffpuff' && "
+                "contains(fromJSON('[\"push\",\"workflow_dispatch\",\"schedule\"]'), github.event_name) && !inputs.hosted")
+DESKTOP_RUNS_ON = ("${{ " + DESKTOP_COND + " && fromJSON('[\"self-hosted\",\"Linux\",\"X64\",\"pc\"]') || 'ubuntu-latest' }}")
+DESKTOP_CACHE = "${{ !(" + DESKTOP_COND + ") && 'sccache' || '' }}"
+DESKTOP_JOBS = {("ci.yml", "roundtrip"), ("sequencer.yml", "sequencer-attest-v040"), ("sequencer.yml", "sequencer-zone-v040"),
+                ("sequencer.yml", "sequencer-roundtrip-v040")}
+HOSTED_IF, DESKTOP_IF = "runner.environment == 'github-hosted'", "runner.environment == 'self-hosted'"
+on_desktop = {(j.workflow.name, n) for n, j in all_jobs.items() if "self-hosted" in str(j.spec.get("runs-on", ""))
+              or "FERRATA_DESKTOP" in str(j.spec.get("runs-on", ""))}
+check("desktop: exactly the chosen jobs may run on the desktop runners", on_desktop == DESKTOP_JOBS)
+for wf in ("ci", "sequencer"):
+    doc = ci_model.load_yaml((ROOT / ".github" / "workflows" / (wf + ".yml")).read_text())
+    hosted_in = ((((doc.get("on") or {}).get("workflow_dispatch") or {}).get("inputs") or {}).get("hosted") or {})
+    check(f"desktop: {wf}.yml's manual run has the boolean input hosted, false by default",
+          hosted_in.get("type") == "boolean" and str(hosted_in.get("default")).lower() == "false")
+for n, j in sorted(all_jobs.items()):
+    if (j.workflow.name, n) not in DESKTOP_JOBS:
+        continue
+    steps = [s for s in j.steps if isinstance(s, dict)]
+    check(f"desktop: {j.workflow.name} {n}: the one condition, else ubuntu-latest",
+          str(j.spec.get("runs-on")) == DESKTOP_RUNS_ON)
+    co = steps[0]
+    check(f"desktop: {n}: the checkout keeps the files only on the desktop, then desktop.sh prepare there",
+          co.get("uses", "").startswith("actions/checkout@")
+          and str((co.get("with") or {}).get("clean")) == "${{ " + HOSTED_IF + " }}"
+          and steps[1].get("run") == "scripts/ci/desktop.sh prepare" and steps[1].get("if") == DESKTOP_IF)
+    for i, s in enumerate(steps):
+        run = str(s.get("run", ""))
+        uses = s.get("uses", "")
+        home_cache = uses.startswith(("actions/cache", "Swatinem/rust-cache")) and (
+            "~/" in str((s.get("with") or {}).get("path", "")) or "../upstream" in str((s.get("with") or {}).get("path", ""))
+            or uses.startswith("Swatinem/rust-cache"))
+        if "sudo " in run or home_cache or uses.startswith("mozilla-actions/sccache-action"):
+            check(f"desktop: {n} step {i} ({s.get('name') or uses}) runs on GitHub's runners only", s.get("if") == HOSTED_IF)
+        if uses.startswith("foundry-rs/foundry-toolchain"):
+            check(f"desktop: {n}: foundry's RPC cache (one home for the desktop's runners) on GitHub's runners only",
+                  str((s.get("with") or {}).get("cache")) == "${{ " + HOSTED_IF + " }}")
+        if s.get("if") in (HOSTED_IF, DESKTOP_IF):
+            check(f"desktop: {n} step {i}: a step only one kind of runner takes sets nothing up for the job's checks",
+                  "cargo " not in run and "test" not in (s.get("name") or "").lower())
+# The wrapper: what runs inside it is what the model traces (a command it runs is the command).
+iso = ci_model.load_yaml("name: x\non:\n  push:\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n"
+                         "      - run: scripts/ci/desktop.sh isolate cargo test --locked -p x\n"
+                         "      - run: ../scripts/ci/desktop.sh isolate scripts/ci/sequencer-attest.sh d run\n"
+                         "      - run: scripts/ci/desktop.sh prepare cargo test\n")
+iso_job = ci_model.Job(ROOT / ".github" / "workflows" / "x.yml", "a", iso["jobs"]["a"], iso)
+iso_cmds = [c.argv[:3] for c in ci_model.trace(iso_job, tracked)]
+check("desktop: desktop.sh isolate CMD traces as CMD", ["cargo", "test", "--locked"] in iso_cmds
+      and any(c[:1] == ["scripts/ci/sequencer-attest.sh"] for c in iso_cmds))
+check("desktop: no other desktop.sh command is a wrapper", not any(c[:1] == ["cargo"] and len(c) > 1 and c[1] == "test"
+                                                                   for c in iso_cmds[2:]))
+
 # The compile cache: every job that runs cargo starts sccache and routes host rustc calls through scripts/guest-rustc;
 # no workflow sets RUSTC_WRAPPER (it would replace scripts/guest-rustc, and the guests would embed their build paths).
 for n, j in sorted(all_jobs.items()):
@@ -913,10 +968,14 @@ for n, j in sorted(all_jobs.items()):
     first_cargo = min(int(re.search(r" step (\d+)", c.origin).group(1)) for c in ci_model.trace(j, tracked)
                       if c.argv and c.argv[0] == "cargo")
     cache = [s for s in j.steps if isinstance(s, dict) and s.get("uses", "").startswith("mozilla-actions/sccache-action@")]
+    # A job the desktop runners may take compiles through sccache on GitHub's runners only (DESKTOP_CACHE, below).
+    desktop = str(j.spec.get("runs-on", "")) == DESKTOP_RUNS_ON
     check(f"cache: {j.workflow.name} job {n} compiles through sccache (pinned, its version pinned) before any cargo",
           len(cache) == 1 and re.fullmatch(r"mozilla-actions/sccache-action@[0-9a-f]{40}", cache[0]["uses"]) is not None
           and re.fullmatch(r"v\d+\.\d+\.\d+", str((cache[0].get("with") or {}).get("version", ""))) is not None
-          and j.env.get("FERRATA_RUSTC_CACHE") == "sccache" and j.env.get("SCCACHE_GHA_ENABLED") == "true"
+          and j.env.get("FERRATA_RUSTC_CACHE") == (DESKTOP_CACHE if desktop else "sccache")
+          and cache[0].get("if", "") == ("runner.environment == 'github-hosted'" if desktop else "")
+          and j.env.get("SCCACHE_GHA_ENABLED") == "true"
           and uses.index(cache[0]["uses"]) + 1 < first_cargo)
 wrapper_set = subprocess.run(["git", "grep", "-n", "-E", r"^\s*RUSTC_WRAPPER\s*:", "--", ".github/workflows"], cwd=ROOT,
                              capture_output=True, text=True).stdout
