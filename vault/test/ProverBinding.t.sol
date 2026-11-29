@@ -208,7 +208,9 @@ contract ProverBindingTest is VaultTestBase {
         _proveV040(c, prover);
         vm.prank(relayer);
         va.submitCandidate(c, prover, SEAL);
+        assertEq(va.beaconCount(), 1, "rule (A): the submission records a beacon");
         (uint256 at, uint256 wait) = _waitOf(va, c.newState);
+        assertEq(wait, uint256(DELTA) + (T - 1) * TURN_SECONDS, "rule (A)'s wait from the stored t and delta");
         vm.warp(at + wait);
         vm.roll(block.number + 1);
         uint256 beaconIndex = va.recordBeacon();
@@ -222,6 +224,102 @@ contract ProverBindingTest is VaultTestBase {
         va.finalize(beaconIndex, c, SEAL);
         assertEq(_checkpointRecord(va, 0).prover, prover);
         vb = saved;
+    }
+
+    function _copy(FerrataVault.Checkpoint memory c) internal pure returns (FerrataVault.Checkpoint memory) {
+        return abi.decode(abi.encode(c), (FerrataVault.Checkpoint));
+    }
+
+    /// FerrataVaultV040's submission is FerrataVault's body with the prover: each of FerrataVault's other refusals holds
+    /// there too, each with a valid proof of the checkpoint it refuses.
+    function test_F1_v040SubmissionKeepsFerrataVaultsRefusals() public {
+        FerrataVault.Checkpoint memory c = _nextCheckpoint(vb, ROOT, 0, false);
+        FerrataVault.Checkpoint memory x = _copy(c);
+        x.parentState = keccak256("F-1: not the final state");
+        _proveV040(x, prover);
+        vm.expectRevert(FerrataVault.ParentNotFinal.selector);
+        vb.submitCandidate(x, prover, SEAL);
+        x = _copy(c);
+        x.echoNonce = bytes32(uint256(1));
+        _proveV040(x, prover);
+        vm.expectRevert(FerrataVault.EchoNonceNotZero.selector);
+        vb.submitCandidate(x, prover, SEAL);
+        x = _copy(c);
+        x.nMin = N_MIN + 1;
+        _proveV040(x, prover);
+        vm.expectRevert(FerrataVault.WrongCommitteeFloor.selector);
+        vb.submitCandidate(x, prover, SEAL);
+        x = _copy(c);
+        x.n = N_MIN - 1;
+        _proveV040(x, prover);
+        vm.expectRevert(FerrataVault.KeySetBelowFloor.selector);
+        vb.submitCandidate(x, prover, SEAL);
+        _proveV040(c, prover);
+        vm.prank(watcher);
+        vb.pauseCheckpoints();
+        vm.expectRevert(FerrataVault.CheckpointsAreFrozen.selector);
+        vb.submitCandidate(c, prover, SEAL);
+    }
+
+    /// @dev The candidate `c` names, as the getter returns it (one static tuple, decoded as FerrataVault's struct).
+    function _assertCandidate(FerrataVault.Checkpoint memory c) internal view {
+        (bool ok, bytes memory data) = address(vb).staticcall(abi.encodeCall(vb.candidates, (c.newState)));
+        require(ok, "candidates getter");
+        FerrataVault.Candidate memory got = abi.decode(data, (FerrataVault.Candidate));
+        bytes memory words = _checkpointJournalBytes(_checkpointJournal(vb, LEZ_CONFIG_ID, c));
+        assertEq(got.journalDigest, sha256(bytes.concat(words, bytes32(uint256(uint160(prover))))), "18 words' digest");
+        assertEq(got.tipHash, c.tipHash);
+        assertEq(got.tipId, c.tipId);
+        assertEq(got.t, c.t);
+        assertEq(got.submittedAt, block.timestamp);
+        assertEq(got.deltaAtSubmit, DELTA_B);
+        assertEq(got.epoch, 0);
+        assertEq(got.prover, prover);
+    }
+
+    /// The candidate a V040 submission stores and the events it emits are FerrataVault's: its digest over the 18 words,
+    /// tip, t, time, Δ at submission (the wait finalisation enforces), epoch and prover; the keyless clock restarts.
+    function test_F1_v040CandidateRecordsItsWaitAndEmitsFerrataVaultsEvents() public {
+        FerrataVault.Checkpoint memory c = _nextCheckpoint(vb, ROOT, 0, false);
+        _proveV040(c, prover);
+        vm.warp(block.timestamp + 17);
+        vm.expectEmit(true, true, false, true, address(vb));
+        emit FerrataVault.CandidateSubmitted(
+            c.newState,
+            c.parentState,
+            c.burnRoot,
+            c.burnCount,
+            c.importedLeafCount,
+            c.sunset,
+            DELTA_B,
+            c.tipId,
+            c.tipHash,
+            c.n,
+            c.t
+        );
+        vm.prank(relayer);
+        vb.submitCandidate(c, prover, SEAL);
+        _assertCandidate(c);
+        assertEq(vb.keylessFrom(), block.timestamp, "the keyless-retirement clock restarts");
+        vm.warp(block.timestamp + DELTA_B - 1);
+        vm.expectRevert(FerrataVault.WaitNotOver.selector);
+        vb.finalizeAttested(c);
+        vm.warp(block.timestamp + 1);
+        vm.expectEmit(true, true, false, true, address(vb));
+        emit FerrataVault.CheckpointFinalized(
+            0,
+            c.newState,
+            c.parentState,
+            c.burnRoot,
+            c.burnCount,
+            c.importedLeafCount,
+            c.sunset,
+            c.tipId,
+            c.tipHash,
+            c.n,
+            c.t
+        );
+        vb.finalizeAttested(c);
     }
 
     /// FerrataVault (v5), the vault of the release candidates' 17-word programs, is unchanged: the same steps pay the
