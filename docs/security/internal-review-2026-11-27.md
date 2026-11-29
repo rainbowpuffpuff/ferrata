@@ -275,6 +275,10 @@ register a token of a given kind, or a deployer to misconfigure, is ranked by wh
     A poll is bounded too: past one receipt wait, three command deadlines and a minute it fails and the loop goes on to
     its `poll-failed` alert and its retries (an RPC call that never answered held the loop for good: an independent
     review's M-1; `daemon::tests::a_poll_over_an_rpc_that_never_answers_fails_at_its_deadline`, which hangs without it).
+    Candidates are decided in the order their windows end, and the chain's time is read again after a cancellation's
+    receipt wait (its M-2, in part; `the_candidate_whose_window_ends_first_is_decided_first`). Still open: that wait
+    (up to `--tx-timeout`, 180 s) runs inline, so a second candidate due within it is decided only after it; no fee
+    replacement of a stuck cancellation.
 
 ### C-5 (Low) — only Sepolia uses the Sepolia proxy
 

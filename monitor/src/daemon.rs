@@ -455,7 +455,7 @@ impl Ctx {
         }
     }
 
-    async fn check_pending(&mut self, views: &[NodeView], now: u64, block: u64) -> Result<()> {
+    async fn check_pending(&mut self, views: &[NodeView], mut now: u64, block: u64) -> Result<()> {
         // Gone and stale remain falsifiable until the challenge window ends. With no submittedAt yet,
         // first_seen_at is a conservative lower bound for the submission time: it only extends the checks.
         let tracked: Vec<String> = self
@@ -487,6 +487,18 @@ impl Ctx {
         if tracked.is_empty() {
             return Ok(());
         }
+        // The most urgent first: a cancellation waits for its receipt inline (up to the tx timeout), and a candidate
+        // decided after another's wait must not be the one whose window was shorter (an independent review's M-2).
+        let mut tracked = tracked;
+        tracked.sort_by_key(|k| {
+            self.store.candidates.get(k).map_or(u64::MAX, |t| {
+                let submitted_at =
+                    if t.candidate.submitted_at == 0 { t.first_seen_at } else { t.candidate.submitted_at };
+                submitted_at.saturating_add(t.candidate.delta_at_submit).saturating_add(
+                    u64::from(t.candidate.t.saturating_sub(1)).saturating_mul(self.policy.turn_seconds),
+                )
+            })
+        });
         let final_state = self.chain.final_state_at(block).await?;
         for k in tracked {
             let Some(mut t) = self.store.candidates.get(&k).cloned() else { continue };
@@ -613,7 +625,12 @@ impl Ctx {
                         );
                     } else {
                         let earlier = self.store.cancels_before(&k, u64::MAX);
-                        match self.chain.cancel(c.new_state).await {
+                        let sent = self.chain.cancel(c.new_state).await;
+                        // The wait for its receipt took chain time: the next candidate is decided at the chain's time.
+                        if let Ok((_, t)) = self.chain.head().await {
+                            now = now.max(t);
+                        }
+                        match sent {
                             Ok(Sent::Mined { tx, block, time, via }) => {
                                 t.status = Status::CancelledByUs;
                                 t.cancel_tx = Some(format!("{tx:#x}"));

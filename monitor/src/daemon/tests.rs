@@ -419,6 +419,25 @@ async fn a_resubmission_after_an_upgrade_is_tracked_again() {
     assert_eq!((t.submitted_log, t.first_seen_at), (Some((130, 0)), T0), "a pending entry was reset by a read");
 }
 
+/// An independent review's M-2: of two tracked candidates the one whose challenge window ends first is read and
+/// decided first, whatever the order of their keys.
+#[tokio::test]
+async fn the_candidate_whose_window_ends_first_is_decided_first() {
+    let (mut ctx, rpc, _log) = fixture("deadline-order");
+    let late_key = h(2).to_string(); // the fixture's candidate, submitted at T0
+    let mut early = ctx.store.candidates[&late_key].clone();
+    early.candidate.new_state = h(9);
+    early.candidate.submitted_at = T0 - 3_000; // its window ends 3,000 s earlier
+    ctx.store.candidates.insert(h(9).to_string(), early);
+    rpc.reply(final_state(h(1)));
+    rpc.reply(candidate(None));
+    rpc.reply(candidate(None));
+    ctx.check_pending(&[], T0 + 1, BLOCK).await.unwrap();
+    let calls = rpc.calls();
+    let first_read = calls[1].params[0]["data"].as_str().or_else(|| calls[1].params[0]["input"].as_str()).unwrap().to_owned();
+    assert!(first_read.contains(&hex::encode([9u8; 32])), "the later window was read first: {first_read}");
+}
+
 /// An independent review's M-1: an RPC that accepts the request and never answers does not hold the poll for good; it
 /// fails at its deadline, so the loop goes on to its poll-failed alert and its alert retries.
 #[tokio::test]
