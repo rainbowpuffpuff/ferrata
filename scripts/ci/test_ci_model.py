@@ -906,7 +906,7 @@ check("filter: an output read from the filter alone is a condition",
 # The desktop runners (scripts/ci/desktop.sh; ci.yml's and sequencer.yml's headers). Exactly these jobs may run there,
 # each with the one condition: the variable FERRATA_DESKTOP_RUNNERS is 1, the owner's repository, a push, a scheduled or
 # a manual run (never a pull request), and not a manual run with `hosted` set; otherwise GitHub's runner.
-DESKTOP_COND = ("vars.FERRATA_DESKTOP_RUNNERS == '1' && github.repository_owner == 'rainbowpuffpuff' && "
+DESKTOP_COND = ("vars.FERRATA_DESKTOP_RUNNERS == '1' && github.repository_owner == 'rainbowpuffpuff' && github.actor == github.repository_owner && "
                 "contains(fromJSON('[\"push\",\"workflow_dispatch\",\"schedule\"]'), github.event_name) && !inputs.hosted")
 DESKTOP_RUNS_ON = ("${{ " + DESKTOP_COND + " && fromJSON('[\"self-hosted\",\"Linux\",\"X64\",\"pc\"]') || 'ubuntu-latest' }}")
 DESKTOP_CACHE = "${{ !(" + DESKTOP_COND + ") && 'sccache' || '' }}"
@@ -914,6 +914,12 @@ DESKTOP_JOBS = {("ci.yml", "roundtrip"), ("sequencer.yml", "sequencer-attest"), 
                 ("sequencer.yml", "sequencer-attest-v040"), ("sequencer.yml", "sequencer-zone-v040"),
                 ("sequencer.yml", "sequencer-roundtrip-v040")}
 HOSTED_IF, DESKTOP_IF = "runner.environment == 'github-hosted'", "runner.environment == 'self-hosted'"
+# The commands that start servers on fixed loopback ports (a sequencer on 3040, a node on 18080, anvil on 18545-18547):
+# the round trip of e2e/ci/run.sh (not its build stage), the tool's end-to-end test, the sequencer scripts' run stage,
+# the zone's runs, the v0.4.0 round trip's run stage.
+SERVER_STEP = re.compile(r"(^|\s)(e2e/ci/run\.sh\s*$|cli/tests/e2e\.sh|scripts/ci/sequencer-(attest|roundtrip)\.sh \S+ run\s*$"
+                         r"|attestor/zone-v040\.sh |cli/v040/ci-roundtrip\.sh run )")
+ISOLATED = re.compile(r"(^|\s)(\.\./)*scripts/ci/desktop\.sh isolate \S")
 on_desktop = {(j.workflow.name, n) for n, j in all_jobs.items() if "self-hosted" in str(j.spec.get("runs-on", ""))
               or "FERRATA_DESKTOP" in str(j.spec.get("runs-on", ""))}
 check("desktop: exactly the chosen jobs may run on the desktop runners", on_desktop == DESKTOP_JOBS)
@@ -944,9 +950,20 @@ for n, j in sorted(all_jobs.items()):
         if uses.startswith("foundry-rs/foundry-toolchain"):
             check(f"desktop: {n}: foundry's RPC cache (one home for the desktop's runners) on GitHub's runners only",
                   str((s.get("with") or {}).get("cache")) == "${{ " + HOSTED_IF + " }}")
-        if s.get("if") in (HOSTED_IF, DESKTOP_IF):
-            check(f"desktop: {n} step {i}: a step only one kind of runner takes sets nothing up for the job's checks",
-                  "cargo " not in run and "test" not in (s.get("name") or "").lower())
+        # A step only one kind of runner takes is set-up of that runner, from this list, nothing a check depends on.
+        if s.get("if") == HOSTED_IF:
+            check(f"desktop: {n} step {i}: only GitHub's runners take it, and it is their set-up",
+                  (s.get("name") or "").startswith(("Free disk space", "System libraries"))
+                  and run.startswith(("sudo rm -rf ", "sudo apt-get "))
+                  or uses.startswith(("actions/cache@", "actions/cache/restore@", "Swatinem/rust-cache@",
+                                      "mozilla-actions/sccache-action@")))
+        elif s.get("if") == DESKTOP_IF:
+            check(f"desktop: {n} step {i}: only the desktop runners take it, and it is desktop.sh prepare",
+                  run == "scripts/ci/desktop.sh prepare")
+        # A step that starts a sequencer, a node or anvil on a fixed loopback port runs in namespaces of its own there.
+        if SERVER_STEP.search(run):
+            check(f"desktop: {n} step {i} ({s.get('name')}) starts servers through desktop.sh isolate",
+                  ISOLATED.search(run) is not None)
 # The wrapper: what runs inside it is what the model traces (a command it runs is the command).
 iso = ci_model.load_yaml("name: x\non:\n  push:\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n"
                          "      - run: scripts/ci/desktop.sh isolate cargo test --locked -p x\n"

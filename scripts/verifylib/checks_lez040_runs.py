@@ -981,7 +981,7 @@ GH_SEQ_JOBS = {
                                  ("run/facts.json", "run/steps.tsv"),
                                  ("check: every step of the round trip as designed",)),
 }
-GH_SETUP_STEPS = ("Set up job", "Complete job")
+GH_SETUP_STEPS = ("Set up job", "Complete job", "Set up runner", "Complete runner")  # the last two: a runner's hooks
 # Where a recorded job ran: scripts/fetch-ci-run.py's `ran_on` ("hosted": GitHub's runners; "desktop": the owner's
 # self-hosted desktop runners, .github/workflows/ci.yml's header), held to the runner labels it recorded beside it. A
 # record without them was fetched before the script recorded them; it predates the desktop runners when its run was

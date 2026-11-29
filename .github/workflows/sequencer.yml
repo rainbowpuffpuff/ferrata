@@ -103,11 +103,11 @@ jobs:
   # check of every outcome (exact counts), the job summary.
   sequencer-attest:
     # The desktop runners or GitHub's (scripts/ci/desktop.sh; the header).
-    runs-on: ${{ vars.FERRATA_DESKTOP_RUNNERS == '1' && github.repository_owner == 'rainbowpuffpuff' && contains(fromJSON('["push","workflow_dispatch","schedule"]'), github.event_name) && !inputs.hosted && fromJSON('["self-hosted","Linux","X64","pc"]') || 'ubuntu-latest' }}
+    runs-on: ${{ vars.FERRATA_DESKTOP_RUNNERS == '1' && github.repository_owner == 'rainbowpuffpuff' && github.actor == github.repository_owner && contains(fromJSON('["push","workflow_dispatch","schedule"]'), github.event_name) && !inputs.hosted && fromJSON('["self-hosted","Linux","X64","pc"]') || 'ubuntu-latest' }}
     timeout-minutes: 340
     env:
       # The compile cache on GitHub's runners; the desktop runners keep their target directories instead.
-      FERRATA_RUSTC_CACHE: ${{ !(vars.FERRATA_DESKTOP_RUNNERS == '1' && github.repository_owner == 'rainbowpuffpuff' && contains(fromJSON('["push","workflow_dispatch","schedule"]'), github.event_name) && !inputs.hosted) && 'sccache' || '' }}
+      FERRATA_RUSTC_CACHE: ${{ !(vars.FERRATA_DESKTOP_RUNNERS == '1' && github.repository_owner == 'rainbowpuffpuff' && github.actor == github.repository_owner && contains(fromJSON('["push","workflow_dispatch","schedule"]'), github.event_name) && !inputs.hosted) && 'sccache' || '' }}
       SCCACHE_GHA_ENABLED: "true"
       SCCACHE_IGNORE_SERVER_IO_ERROR: "1"
     steps:
@@ -193,11 +193,11 @@ jobs:
   # v0.4.0 for the sequencer, the live driver, the updater's backend and ferrata-day1; the guests from the committed tree).
   sequencer-attest-v040:
     # The desktop runners or GitHub's (scripts/ci/desktop.sh; the header).
-    runs-on: ${{ vars.FERRATA_DESKTOP_RUNNERS == '1' && github.repository_owner == 'rainbowpuffpuff' && contains(fromJSON('["push","workflow_dispatch","schedule"]'), github.event_name) && !inputs.hosted && fromJSON('["self-hosted","Linux","X64","pc"]') || 'ubuntu-latest' }}
+    runs-on: ${{ vars.FERRATA_DESKTOP_RUNNERS == '1' && github.repository_owner == 'rainbowpuffpuff' && github.actor == github.repository_owner && contains(fromJSON('["push","workflow_dispatch","schedule"]'), github.event_name) && !inputs.hosted && fromJSON('["self-hosted","Linux","X64","pc"]') || 'ubuntu-latest' }}
     env:
       FERRATA_CI_LEZ_TAG: v0.4.0
       # The compile cache on GitHub's runners; the desktop runners keep their target directories instead.
-      FERRATA_RUSTC_CACHE: ${{ !(vars.FERRATA_DESKTOP_RUNNERS == '1' && github.repository_owner == 'rainbowpuffpuff' && contains(fromJSON('["push","workflow_dispatch","schedule"]'), github.event_name) && !inputs.hosted) && 'sccache' || '' }}
+      FERRATA_RUSTC_CACHE: ${{ !(vars.FERRATA_DESKTOP_RUNNERS == '1' && github.repository_owner == 'rainbowpuffpuff' && github.actor == github.repository_owner && contains(fromJSON('["push","workflow_dispatch","schedule"]'), github.event_name) && !inputs.hosted) && 'sccache' || '' }}
       SCCACHE_GHA_ENABLED: "true"
       SCCACHE_IGNORE_SERVER_IO_ERROR: "1"
     timeout-minutes: 355
@@ -288,11 +288,11 @@ jobs:
   # (facts.json) and uploaded. No Ferrata program yet: the programs on v0.4.0 come with the selector's guests.
   sequencer-zone-v040:
     # The desktop runners or GitHub's (scripts/ci/desktop.sh; the header).
-    runs-on: ${{ vars.FERRATA_DESKTOP_RUNNERS == '1' && github.repository_owner == 'rainbowpuffpuff' && contains(fromJSON('["push","workflow_dispatch","schedule"]'), github.event_name) && !inputs.hosted && fromJSON('["self-hosted","Linux","X64","pc"]') || 'ubuntu-latest' }}
+    runs-on: ${{ vars.FERRATA_DESKTOP_RUNNERS == '1' && github.repository_owner == 'rainbowpuffpuff' && github.actor == github.repository_owner && contains(fromJSON('["push","workflow_dispatch","schedule"]'), github.event_name) && !inputs.hosted && fromJSON('["self-hosted","Linux","X64","pc"]') || 'ubuntu-latest' }}
     timeout-minutes: 355
     env:
       # The compile cache on GitHub's runners; the desktop runners keep their target directories instead.
-      FERRATA_RUSTC_CACHE: ${{ !(vars.FERRATA_DESKTOP_RUNNERS == '1' && github.repository_owner == 'rainbowpuffpuff' && contains(fromJSON('["push","workflow_dispatch","schedule"]'), github.event_name) && !inputs.hosted) && 'sccache' || '' }}
+      FERRATA_RUSTC_CACHE: ${{ !(vars.FERRATA_DESKTOP_RUNNERS == '1' && github.repository_owner == 'rainbowpuffpuff' && github.actor == github.repository_owner && contains(fromJSON('["push","workflow_dispatch","schedule"]'), github.event_name) && !inputs.hosted) && 'sccache' || '' }}
       SCCACHE_GHA_ENABLED: "true"
       SCCACHE_IGNORE_SERVER_IO_ERROR: "1"
     steps:
@@ -381,12 +381,12 @@ jobs:
   # itself 3 min on a laptop.
   sequencer-roundtrip-v040:
     # The desktop runners or GitHub's (scripts/ci/desktop.sh; the header).
-    runs-on: ${{ vars.FERRATA_DESKTOP_RUNNERS == '1' && github.repository_owner == 'rainbowpuffpuff' && contains(fromJSON('["push","workflow_dispatch","schedule"]'), github.event_name) && !inputs.hosted && fromJSON('["self-hosted","Linux","X64","pc"]') || 'ubuntu-latest' }}
+    runs-on: ${{ vars.FERRATA_DESKTOP_RUNNERS == '1' && github.repository_owner == 'rainbowpuffpuff' && github.actor == github.repository_owner && contains(fromJSON('["push","workflow_dispatch","schedule"]'), github.event_name) && !inputs.hosted && fromJSON('["self-hosted","Linux","X64","pc"]') || 'ubuntu-latest' }}
     continue-on-error: true
     timeout-minutes: 355
     env:
       # The compile cache on GitHub's runners; the desktop runners keep their target directories instead.
-      FERRATA_RUSTC_CACHE: ${{ !(vars.FERRATA_DESKTOP_RUNNERS == '1' && github.repository_owner == 'rainbowpuffpuff' && contains(fromJSON('["push","workflow_dispatch","schedule"]'), github.event_name) && !inputs.hosted) && 'sccache' || '' }}
+      FERRATA_RUSTC_CACHE: ${{ !(vars.FERRATA_DESKTOP_RUNNERS == '1' && github.repository_owner == 'rainbowpuffpuff' && github.actor == github.repository_owner && contains(fromJSON('["push","workflow_dispatch","schedule"]'), github.event_name) && !inputs.hosted) && 'sccache' || '' }}
       SCCACHE_GHA_ENABLED: "true"
       SCCACHE_IGNORE_SERVER_IO_ERROR: "1"
     steps:
@@ -483,11 +483,11 @@ jobs:
   # transactions; the gas drop is seqnet-fund. The private claim and burn are not in this job yet.
   sequencer-roundtrip:
     # The desktop runners or GitHub's (scripts/ci/desktop.sh; the header).
-    runs-on: ${{ vars.FERRATA_DESKTOP_RUNNERS == '1' && github.repository_owner == 'rainbowpuffpuff' && contains(fromJSON('["push","workflow_dispatch","schedule"]'), github.event_name) && !inputs.hosted && fromJSON('["self-hosted","Linux","X64","pc"]') || 'ubuntu-latest' }}
+    runs-on: ${{ vars.FERRATA_DESKTOP_RUNNERS == '1' && github.repository_owner == 'rainbowpuffpuff' && github.actor == github.repository_owner && contains(fromJSON('["push","workflow_dispatch","schedule"]'), github.event_name) && !inputs.hosted && fromJSON('["self-hosted","Linux","X64","pc"]') || 'ubuntu-latest' }}
     timeout-minutes: 340
     env:
       # The compile cache on GitHub's runners; the desktop runners keep their target directories instead.
-      FERRATA_RUSTC_CACHE: ${{ !(vars.FERRATA_DESKTOP_RUNNERS == '1' && github.repository_owner == 'rainbowpuffpuff' && contains(fromJSON('["push","workflow_dispatch","schedule"]'), github.event_name) && !inputs.hosted) && 'sccache' || '' }}
+      FERRATA_RUSTC_CACHE: ${{ !(vars.FERRATA_DESKTOP_RUNNERS == '1' && github.repository_owner == 'rainbowpuffpuff' && github.actor == github.repository_owner && contains(fromJSON('["push","workflow_dispatch","schedule"]'), github.event_name) && !inputs.hosted) && 'sccache' || '' }}
       SCCACHE_GHA_ENABLED: "true"
       SCCACHE_IGNORE_SERVER_IO_ERROR: "1"
     steps:

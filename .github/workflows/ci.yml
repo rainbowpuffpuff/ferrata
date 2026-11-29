@@ -197,7 +197,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.heavy == 'true'
     # The desktop runners or GitHub's (scripts/ci/desktop.sh; the header).
-    runs-on: ${{ vars.FERRATA_DESKTOP_RUNNERS == '1' && github.repository_owner == 'rainbowpuffpuff' && contains(fromJSON('["push","workflow_dispatch","schedule"]'), github.event_name) && !inputs.hosted && fromJSON('["self-hosted","Linux","X64","pc"]') || 'ubuntu-latest' }}
+    runs-on: ${{ vars.FERRATA_DESKTOP_RUNNERS == '1' && github.repository_owner == 'rainbowpuffpuff' && github.actor == github.repository_owner && contains(fromJSON('["push","workflow_dispatch","schedule"]'), github.event_name) && !inputs.hosted && fromJSON('["self-hosted","Linux","X64","pc"]') || 'ubuntu-latest' }}
     timeout-minutes: 240
     env:
       # No debug info, no incremental artefacts: cli/target is 13 GB with them, over the 10 GB of caches GitHub keeps.
@@ -205,7 +205,7 @@ jobs:
       CARGO_PROFILE_TEST_DEBUG: "0"
       CARGO_INCREMENTAL: "0"
       # The compile cache on GitHub's runners; the desktop runners keep their target directories instead.
-      FERRATA_RUSTC_CACHE: ${{ !(vars.FERRATA_DESKTOP_RUNNERS == '1' && github.repository_owner == 'rainbowpuffpuff' && contains(fromJSON('["push","workflow_dispatch","schedule"]'), github.event_name) && !inputs.hosted) && 'sccache' || '' }}
+      FERRATA_RUSTC_CACHE: ${{ !(vars.FERRATA_DESKTOP_RUNNERS == '1' && github.repository_owner == 'rainbowpuffpuff' && github.actor == github.repository_owner && contains(fromJSON('["push","workflow_dispatch","schedule"]'), github.event_name) && !inputs.hosted) && 'sccache' || '' }}
       SCCACHE_GHA_ENABLED: "true"
       SCCACHE_IGNORE_SERVER_IO_ERROR: "1"
     steps:
@@ -1118,6 +1118,8 @@ jobs:
         run: python3 -I scripts/ci/check-row-tests.py
       - name: The checks' own tests (scripts/ci/test_ci_model.py)
         run: python3 -I scripts/ci/test_ci_model.py
+      - name: The desktop runners' job-started hook lets only the owner's push, scheduled and manual runs start (scripts/ci/test_desktop_hook.sh)
+        run: bash scripts/ci/test_desktop_hook.sh
       - name: Every LEZ harness and updater test binary is covered by exactly one shard (scripts/ci/check-lez-shards.py)
         run: python3 -I scripts/ci/check-lez-shards.py
       - name: The LEZ shard guard's own tests (scripts/ci/test_lez_shards.py)

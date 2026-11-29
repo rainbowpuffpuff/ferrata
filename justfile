@@ -147,6 +147,7 @@ links:
     python3 -I site/test_site.py --skip-freshness
     python3 -I scripts/ci/check-row-tests.py
     python3 -I scripts/ci/test_ci_model.py
+    bash scripts/ci/test_desktop_hook.sh
     python3 -I scripts/ci/check-lez-shards.py
     python3 -I scripts/ci/test_lez_shards.py
     if command -v yq > /dev/null; then python3 -I scripts/ci/ci_model.py --compare-yq; else echo "yq not on this runner; skipped"; fi

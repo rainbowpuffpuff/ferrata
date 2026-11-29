@@ -919,7 +919,7 @@ class Lez040CiRunWhereTests(unittest.TestCase):
         spec.loader.exec_module(mod)
         self.assertEqual(mod.where({"labels": ["ubuntu-latest"], "runner_name": "GitHub Actions 1000001"}),
                          (["ubuntu-latest"], "hosted"))
-        self.assertEqual(mod.where({"labels": self.DESKTOP_LABELS, "runner_name": "pc-2"}), (self.DESKTOP_LABELS, "desktop"))
+        self.assertEqual(mod.where({"labels": self.DESKTOP_LABELS, "runner_name": "runner-b"}), (self.DESKTOP_LABELS, "desktop"))
         self.assertEqual(mod.where({"labels": ["ubuntu-latest"], "runner_name": None}), (["ubuntu-latest"], None))
         self.assertEqual(mod.where({"labels": ["ubuntu-latest"], "runner_name": ""}), (["ubuntu-latest"], None))
 
