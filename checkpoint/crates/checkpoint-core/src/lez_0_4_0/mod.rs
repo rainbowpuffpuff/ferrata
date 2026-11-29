@@ -529,3 +529,7 @@ fn delivery<'a, V: Visitor<'a>>(r: &mut Reader<'a>, index: u32, v: &mut V, origi
 fn u128_le(r: &mut Reader<'_>) -> Result<u128, Error> {
     Ok(u128::from_le_bytes(*r.array()?))
 }
+
+/// The checkpoint-fee recipient the v0.4.0 checkpoint programs commit as journal word 17 (internal review F-1). Declared
+/// last so that no line above it moves.
+pub mod prover;
