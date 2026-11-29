@@ -15,16 +15,19 @@ writes it, CI's check run again here on the records each job uploaded
 ([`port-v0.4.0/ci-seq-82594a81/`](port-v0.4.0/ci-seq-82594a81/README.md)); `lez040-ci-gates` now finds these records
 first for the five gated jobs. `sequencer-roundtrip-v040` keeps `continue-on-error`: that run passed it as written, but
 it builds and runs the `ferrata` tool and its clients from `cli/` (and `modules/`, the vault, attest-monitor), and files
-there changed since `82594a81`, so the run does not stand for this tree. On `lez-040-next` (the fixes that change
-those jobs' inputs, and F-1's merge) every v0.4.0 job reads changed files, so `lez040-ci-gates` does not pass there
-until GitHub's run of that tree is recorded the same way. GitHub ran the v0.4.0 jobs for the first time on the published port commit
+there changed since `82594a81`, so the run does not stand for this tree. On `lez-040-next`, GitHub's runs at
+`51a246c2` passed every v0.4.0 job of both workflows, `updater-privacy` again with `33 of 33 checks hold`
+([`port-v0.4.0/ci-51a246c2/`](port-v0.4.0/ci-51a246c2/README.md),
+[`port-v0.4.0/ci-seq-51a246c2/`](port-v0.4.0/ci-seq-51a246c2/README.md)); F-1's merge after it changes files those
+jobs read, so `lez040-ci-gates` does not pass on that branch until GitHub's run of the merged tree is recorded the same
+way. GitHub ran the v0.4.0 jobs for the first time on the published port commit
 ([`port-v0.4.0/ci-6a539b7f/`](port-v0.4.0/ci-6a539b7f/README.md)): the harness's five shards and the guests passed,
 the privacy suite's shard did not, at byte 5 of the private claims and burns. That was the gate's own parser, not a
 link between users: v0.4.0's actor entries carry an authority byte (65 bytes, the release candidates' 64), and cutting
 a fresh actor's 64 bytes left that byte, `None` in all 40 transactions, at a position its public, fresh id gives
 ([`privacy/RESULTS.md`](privacy/RESULTS.md), [`privacy/v0.4.0-review.md`](privacy/v0.4.0-review.md)). With the
-collector and gate fixed, the shard passes 33 of 33 on the build box as `ci.yml` runs it (EVIDENCE 311); GitHub has
-not run it since. With real proofs in place of development mode, the suite ran once on v0.4.0, outside CI: 40 private LEZ transactions
+collector and gate fixed, the shard passes 33 of 33 on the build box as `ci.yml` runs it (EVIDENCE 311), and on
+GitHub's runners at `82594a81` and `51a246c2` (above). With real proofs in place of development mode, the suite ran once on v0.4.0, outside CI: 40 private LEZ transactions
 proven and settled, 20 releases proven, wrapped to Groth16 and accepted by the vault's verifier 3.1.0, and
 `check-results.py`'s checks 0-4 29 of 29 (its check 5 has no published real-proof copy to compare with; the same
 binary in dev mode passes 33 of 33)
