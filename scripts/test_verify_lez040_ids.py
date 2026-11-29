@@ -15,7 +15,9 @@ is published, with a list made from git's tree there. A superseded record (super
 guests before internal review F-1) is held to its own commit and to the record it names; the build box's build is held
 to it; the pins check holds the pre-F-1 pins to it and the deploy tool's and template's to the current record, and the
 post-F-1 proof (e2e/runs/zone-bridge-v040-f1/checkpoint/: its input, journal, receipts, fixture and suite) to the
-current record and to the pre-F-1 round trip's input and journal it extends.
+current record and to the pre-F-1 round trip's input and journal it extends, and the post-F-1 rule (A) proof
+(e2e/runs/zone-v040-rule-a-f1/checkpoint/: its receipts, fixture and suite) to the current record and to the input
+and meta checkpoint-core writes (vault/test/real/inputs/zone-v040-four-keys-1/cp-lez040-a-f1.*).
 """
 from __future__ import annotations
 
@@ -852,6 +854,196 @@ class CheckpointPins(unittest.TestCase):
                 self.setUp()
                 (self.copy / rel).unlink()
                 self.fails(rel)
+
+    # ---- the post-F-1 rule (A) proof (e2e/runs/zone-v040-rule-a-f1/checkpoint/, its fixture, input and suite) ------
+    A_FIXTURE = "vault/test/real/fixtures/zone-v040-rule-a-f1.json"
+    A_RUN = "e2e/runs/zone-v040-rule-a-f1/checkpoint"
+    A_META = "vault/test/real/inputs/zone-v040-four-keys-1/cp-lez040-a-f1.json"
+    A_INPUT = "vault/test/real/inputs/zone-v040-four-keys-1/cp-lez040-a-f1.input"
+
+    def test_the_rule_a_proof_is_held(self):
+        r = self.status()
+        self.assertEqual(r.status, "PASS", "\n".join(r.lines))
+        self.assertTrue(any(self.A_RUN in ln and self.A_FIXTURE in ln for ln in r.lines), r.lines)
+
+    def test_the_rule_a_fixtures_image_and_the_suites_constant(self):
+        self.alter(self.A_FIXTURE, f'"imageId": "{self.A}"', f'"imageId": "{self.A0}"', "imageId")
+        self.setUp()
+        self.alter(M.CP_A_F1_SUITE, f"CHECKPOINT_LEZ040_F1_IMAGE_ID =\n        {self.A}",
+                   f"CHECKPOINT_LEZ040_F1_IMAGE_ID =\n        {self.A0}", "CHECKPOINT_LEZ040_F1_IMAGE_ID is")
+
+    def test_the_rule_a_proofs_image_ids(self):
+        for rel in (f"{self.A_RUN}/prove.json", f"{self.A_RUN}/exec.json", f"{self.A_RUN}/receipts/groth16.json"):
+            with self.subTest(rel=rel):
+                self.setUp()
+                self.json_edit(rel, lambda d: d.update(image_id=self.A0))
+                self.fails(f"{rel}: image_id")
+
+    def test_the_rule_a_fixtures_journal_digest_and_seal_are_the_receipts(self):
+        def journal(d):
+            d["journal"] = self.flip(d["journal"], 100)
+            d["journalSha256"] = "0x" + __import__("hashlib").sha256(bytes.fromhex(d["journal"][2:])).hexdigest()
+        self.json_edit(self.A_FIXTURE, journal)
+        self.fails(f"its journal is not {self.A_RUN}/receipts/journal.hex")
+        self.setUp()
+        self.json_edit(f"{self.A_RUN}/receipts/groth16.json", lambda d: d.update(journal_sha256="00" * 32))
+        self.fails(f"journalSha256 is not {self.A_RUN}/receipts/groth16.json")
+        self.setUp()
+        p = self.copy / self.A_RUN / "receipts/seal.hex"
+        p.write_text(self.flip(p.read_text().strip()) + "\n")
+        self.fails(f"its seal is not {self.A_RUN}/receipts/seal.hex")
+        self.setUp()
+        self.json_edit(self.A_FIXTURE, lambda d: d.update(seal="0x" + "ab" * 260))
+        self.fails("its seal is not 260 bytes behind")
+        self.setUp()
+        self.json_edit(self.A_FIXTURE, lambda d: d.update(seal="0xzz"))
+        self.fails("its seal is not 260 bytes behind")
+        self.assertFalse(any("Error" in ln or "Traceback" in ln for ln in self.status().lines))
+
+    def test_the_rule_a_fixture_is_the_input_meta_plus_the_proof(self):
+        for change in (lambda d: d.update(tipId=25), lambda d: d.update(extra=1), lambda d: d.pop("keys"),
+                       lambda d: d.pop("_proof")):
+            with self.subTest(change=change):
+                self.setUp()
+                self.json_edit(self.A_FIXTURE, change)
+                self.fails("word for word plus")
+        self.setUp()
+        self.json_edit(self.A_META, lambda d: d.update(kind="checkpoint-b"))
+        self.fails("kind and guest are not checkpoint-a and checkpoint_lez040")
+
+    def test_the_rule_a_prover_is_journal_word_17_and_the_inputs_end(self):
+        self.json_edit(self.A_FIXTURE, lambda d: d.update(prover="0x" + "22" * 20))
+        self.fails("journal word 17 is not its prover")
+        self.setUp()
+        p = self.copy / self.A_INPUT
+        data = bytearray(p.read_bytes())
+        data[-1] ^= 1
+        p.write_bytes(data)
+        self.fails("does not end with the prover's 20 bytes")
+        self.assertTrue(any("is not the meta's inputSha256" in ln for ln in self.status().lines))
+
+    def test_the_rule_a_metas_digests_of_the_rule_input_and_journal(self):
+        for key, message in (("preF1InputSha256", "preF1InputSha256 is not"),
+                             ("preF1JournalSha256", "preF1JournalSha256 is not"),
+                             ("inputSha256", "is not the meta's inputSha256")):
+            with self.subTest(key=key):
+                self.setUp()
+                # The fixture moves with the meta, so only the digest's own check can fail.
+                for rel in (self.A_META, self.A_FIXTURE):
+                    self.json_edit(rel, lambda d, key=key: d.update({key: "0x" + "00" * 32}))
+                self.fails(message)
+
+    def test_the_rule_a_binary_receipts_refuse_corruption_and_truncation(self):
+        for name in ("receipt-succinct.bin", "receipt-groth16.bin"):
+            for how in ("corrupt", "truncate"):
+                with self.subTest(receipt=name, how=how):
+                    self.setUp()
+                    p = self.copy / self.A_RUN / "receipts" / name
+                    data = bytearray(p.read_bytes())
+                    if how == "corrupt":
+                        data[len(data) // 2] ^= 1
+                    else:
+                        data = data[:-1]
+                    p.write_bytes(data)
+                    self.fails(f"{name}: " + ("sha256" if how == "corrupt" else "byte length"))
+
+    def test_the_rule_a_execution_and_proof_records_are_checked(self):
+        cases = (
+            (f"{self.A_RUN}/prove.json", "verifies", False, "verifies"),
+            (f"{self.A_RUN}/prove.json", "program_sha256", "00" * 32, "program_sha256"),
+            (f"{self.A_RUN}/receipts/prove.json", "wall_s", 1.0, "is not e2e/runs/zone-v040-rule-a-f1/checkpoint/prove.json"),
+            (f"{self.A_RUN}/exec.json", "user_cycles", 1, "user_cycles"),
+            (f"{self.A_RUN}/exec.json", "po2", [20, 20, 20, 20, 20], "po2 is not"),
+            (f"{self.A_RUN}/exec.json", "journal_bytes", 544, "journal_bytes"),
+            (f"{self.A_RUN}/receipts/groth16.json", "selector", "0x73c457ba", "selector"),
+        )
+        for rel, key, value, message in cases:
+            with self.subTest(relative=rel, key=key):
+                self.setUp()
+                self.json_edit(rel, lambda d, key=key, value=value: d.update({key: value}))
+                self.fails(message)
+
+    def test_the_rule_a_proof_is_required_and_a_list_is_no_record(self):
+        for rel in (self.A_FIXTURE, M.CP_A_F1_SUITE, self.A_INPUT, f"{self.A_RUN}/receipts/receipt-groth16.bin",
+                    f"{self.A_RUN}/receipts/seal.hex", f"{self.A_RUN}/exec.json"):
+            with self.subTest(rel=rel):
+                self.setUp()
+                (self.copy / rel).unlink()
+                self.fails(rel)
+        self.setUp()
+        (self.copy / self.A_FIXTURE).write_text("[]")
+        self.fails(f"{self.A_FIXTURE}: is not a JSON object")
+
+    def test_a_json_null_is_no_record_in_either_proof(self):
+        # Before, a file holding JSON null ended the comparison early and the check reported nothing.
+        for rel in (self.A_FIXTURE, self.A_META, f"{self.A_RUN}/prove.json", f"{self.A_RUN}/receipts/prove.json",
+                    f"{self.A_RUN}/exec.json", f"{self.A_RUN}/receipts/groth16.json", self.F1_FIXTURE,
+                    f"{self.F1_RUN}/zone-25-114-f1.json", f"{self.F1_RUN}/prove.json",
+                    f"{self.F1_RUN}/receipts/prove.json", f"{self.F1_RUN}/exec.json",
+                    f"{self.F1_RUN}/receipts/groth16.json", M.CP_F1_PRE_META):
+            with self.subTest(rel=rel):
+                self.setUp()
+                (self.copy / rel).write_text("null")
+                self.fails(f"{rel}: is not a JSON object")
+
+    def test_a_program_digest_that_is_not_a_string_fails_without_an_error(self):
+        for rel in (f"{self.A_RUN}/prove.json", f"{self.F1_RUN}/prove.json"):
+            with self.subTest(rel=rel):
+                self.setUp()
+                self.json_edit(rel, lambda d: d.update(program_sha256=["00" * 32]))
+                self.fails(f"{rel}: program_sha256")
+                self.assertFalse(any("Error" in ln or "Traceback" in ln for ln in self.status().lines))
+
+    def test_the_rule_a_metas_fields_are_the_journals_words(self):
+        # The same change in the meta and the fixture (so the fixture is still the meta plus the proof): only the
+        # comparison with the journal's words can fail.
+        for key, value, word in (("tipId", 25, 13), ("n", 5, 15), ("t", 2, 16), ("burnCount", 1, 9),
+                                 ("tipHash", "0x" + "11" * 32, 14), ("parentState", "0x" + "22" * 32, 6),
+                                 ("newState", "0x" + "33" * 32, 7), ("lezConfigId", "0x" + "44" * 32, 3),
+                                 ("tipId", 1 << 300, 13), ("tipId", -1, 13), ("burnCount", False, 9),
+                                 ("n", True, 15), ("tipHash", None, 14), ("tipHash", "0x" + "AB" * 32, 14)):
+            with self.subTest(key=key, value=value):
+                self.setUp()
+                for rel in (self.A_META, self.A_FIXTURE):
+                    self.json_edit(rel, lambda d, key=key, value=value: d.update({key: value}))
+                self.fails(f"{key} {value!r} is not the journal's word {word}")
+                self.assertFalse(any("Error" in ln or "Traceback" in ln for ln in self.status().lines))
+
+    def test_the_rule_a_fixture_equals_the_meta_type_for_type(self):
+        # JSON false equals 0 in Python: the fixture must hold the meta's own values, not equal ones of another type.
+        self.json_edit(self.A_FIXTURE, lambda d: d.update(burnCount=False))
+        self.fails("word for word plus")
+
+    def test_the_rule_a_hex_is_as_the_writers_write_it(self):
+        # Foundry's parseJsonBytes reads "0x" and hex pairs; a seal or journal in another spelling is refused here too.
+        seal = json.loads((self.copy / self.A_FIXTURE).read_text())["seal"]
+        for bad in (seal[2:], "0x" + seal[2:].upper(), "0x" + " ".join(seal[i:i + 2] for i in range(2, len(seal), 2))):
+            with self.subTest(seal=bad[:12]):
+                self.setUp()
+                self.json_edit(self.A_FIXTURE, lambda d, bad=bad: d.update(seal=bad))
+                self.fails("its seal is not 260 bytes behind")
+        self.setUp()
+        for rel in (self.A_META, self.A_FIXTURE):  # the same spelling in both: only the hex check can fail
+            self.json_edit(rel, lambda d: d.update(journal="0x" + d["journal"][2:].upper()))
+        self.fails("its journal is not 18 words")
+
+    def test_malformed_records_are_problems_not_errors(self):
+        # A segment count that would size a huge list, and JSON nested past the recursion limit.
+        self.json_edit(f"{self.F1_RUN}/exec.json", lambda d: d.update(segments=1 << 64))
+        self.fails("po2 is not one power of 20 per recorded segment")
+        self.assertFalse(any("Error" in ln or "Traceback" in ln for ln in self.status().lines))
+        for rel in (f"{self.A_RUN}/exec.json", f"{self.F1_RUN}/exec.json"):
+            with self.subTest(rel=rel):
+                self.setUp()
+                (self.copy / rel).write_text("[" * 100_000 + "]" * 100_000)
+                self.fails(f"{rel}: RecursionError")
+
+    def test_the_rule_a_suites_other_programs_are_the_records(self):
+        self.alter(M.CP_A_F1_SUITE, f"CHECKPOINT_LEZ040_PRE_F1_IMAGE_ID =\n        {self.A0}",
+                   f"CHECKPOINT_LEZ040_PRE_F1_IMAGE_ID =\n        {self.OTHER}", "CHECKPOINT_LEZ040_PRE_F1_IMAGE_ID is")
+        self.setUp()
+        self.alter(M.CP_A_F1_SUITE, f"CHECKPOINT_B_LEZ040_F1_IMAGE_ID =\n        {self.B}",
+                   f"CHECKPOINT_B_LEZ040_F1_IMAGE_ID =\n        {self.B0}", "CHECKPOINT_B_LEZ040_F1_IMAGE_ID is")
 
     def test_the_deploy_tools_pair_moved(self):
         self.alter("vault/script/deploy_core.py", self.A, self.OTHER, "IDS_31['checkpoint_lez040'] is")

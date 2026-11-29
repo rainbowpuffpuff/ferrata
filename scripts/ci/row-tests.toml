@@ -1268,8 +1268,9 @@ tests = [
   { path = "e2e/ci/run.sh", kind = "test", ci = "roundtrip" },
   { path = "vault/test/real/ZoneBridgeRc3Multi.t.sol", kind = "test", ci = "vault" },
   { path = "vault/test/real/Rc3JournalWords.t.sol", kind = "test", ci = "vault" },
+  { path = "vault/test/real/ZoneV040RuleAF1.t.sol", kind = "test", ci = "vault" },
 ]
-note = "under RISC Zero's verifier 3.1.0 with real 3.1 seals (rule (B)): a flipped seal byte, another program's or another journal's seal, a swapped proof, a seal of risc0 3.0.5 and replays refused; altered requests refused; wrong inputs, state and tampering refused on LEZ (249, 110; a flipped receipt bit by LEZ's settlement, rows 75, 88; LEZ verifies with risc0 3.0.5). The same with the four-key rc3 run's real seals: a flipped seal byte and another image refused (ZoneBridgeRc3Multi.t.sol, row 266). Rule (A) has no real-seal test under 3.1 (vault/test/real/README.md)."
+note = "under RISC Zero's verifier 3.1.0 with real 3.1 seals (rule (B)): a flipped seal byte, another program's or another journal's seal, a swapped proof, a seal of risc0 3.0.5 and replays refused; altered requests refused; wrong inputs, state and tampering refused on LEZ (249, 110; a flipped receipt bit by LEZ's settlement, rows 75, 88; LEZ verifies with risc0 3.0.5). The same with the four-key rc3 run's real seals: a flipped seal byte and another image refused (ZoneBridgeRc3Multi.t.sol, row 266). Rule (A) under 3.1: one real seal, a candidate on LEZ v0.4.0 (ZoneV040RuleAF1.t.sol, row 323): accepted under its prover; its journal words, checkpoint fields, prover and seal changed refused; not rule (A) end to end (vault/test/real/README.md)."
 
 [[row]]
 id = "RFP-022 Sec.3"
