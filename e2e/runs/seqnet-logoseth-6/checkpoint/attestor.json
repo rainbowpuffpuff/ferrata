@@ -1,0 +1,26 @@
+{
+  "attestation_key": "0xa8a837639bdc7727d426fd2c5de276e2cd224ce79c634bb49f408f79f95823ca",
+  "certificate": "0x6844c769fdf755effea7e908631d2541704f3960e8e694b5b736d206270d6483c355a5181b4f71c22f9d423ba51220147d256484c92c5a5400cd5a009269aa08",
+  "certificate_message": "0x666572726174612f6174746573742d6b65792f76310000000000000000000000000000000000000000000000000000000000aa36a767ac447386f2ea14ef2fbf55ef33ce1d8f3865161ddf3350fee6cdce6e3df2208c7641167b06af1286858f6bfd0ad6b7ca8342a90101010101010101010101010101010101010101010101010101010101010101a8a837639bdc7727d426fd2c5de276e2cd224ce79c634bb49f408f79f95823ca",
+  "channel_key": "0x7eb3bd5bc760ce1d278d7f7b3b647a556297fcb1faa373e8b18cf714a5915c58",
+  "channel_tip_is_last_final_block": false,
+  "config_tip_hash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+  "deployment": {
+    "channel_id": "0x0101010101010101010101010101010101010101010101010101010101010101",
+    "evm_chain_id": 11155111,
+    "lez_config_id": "0x1ddf3350fee6cdce6e3df2208c7641167b06af1286858f6bfd0ad6b7ca8342a9",
+    "vault": "0x67ac447386f2ea14ef2fbf55ef33ce1d8f386516"
+  },
+  "final_msg_id": "0xc8bf734fa7d2c8a8c3b3a1e55d7548422d78d5ada7187a7629794b04a77893a1",
+  "key_set_hash": "0x6f6e3e2b3863852550082c6cfee0693e4d84b8bb94652a179e16d116e276e9dc",
+  "last_final_block": 33,
+  "lib_slot": 10495093,
+  "posting_timeframe": 0,
+  "signature": "0xcb2f1ab4206f07efd88e3ee9369131d4300e5d40bb18adf6362513d3a830fd5ccbe36baf216432a210d1840e6670636dab3977d55b35024f97969d2c1aab2604",
+  "tip_hash": "0x5ab8ba3ffbd34d686d47c7cd812b6523fd77f0cdd53ce69b8dac91cf0cd3ae47",
+  "tip_id": 32,
+  "tip_node_block": "26a7d53304a85c33be4fdadfe93fe8cd4bcd878e40bec075e93ed3250e517cef",
+  "tip_node_slot": 10495074,
+  "tip_status_inscribed": "Pending",
+  "what": "crown attestor: the devnet sequencer's channel key certifies an attestation key (secret = sha256(\"ferrata/crown/attestation-key/v1\" || channel secret), not written); the attestation key signs the final-tier message v2 for T1, final by the node's rule (inscription in an immutable node block, slot <= LIB)"
+}

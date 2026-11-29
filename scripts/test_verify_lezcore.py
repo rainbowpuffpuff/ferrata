@@ -220,5 +220,32 @@ class R7TamperTests(_Base):
         self.assert_fails("the fresh address holds 1")
 
 
+class U1TamperTests(_Base):
+    CID = "lezcore-u1-logoseth"
+
+    def test_passes_on_the_tree_and_on_the_copy(self):
+        self.assertEqual(self.run_on(ROOT).status, "PASS")
+        self.assertEqual(self.run_on(self.tmp).status, "PASS")
+
+    def test_the_release_test_failed(self):
+        _replace(self.tmp / f"{cl.U1}/miniapp/qmltest.txt", "PASS   : ferrata_miniapp_logos::FerrataMiniAppLogos::test_07_checkpoint_and_private_release()",
+                 "FAIL!  : ferrata_miniapp_logos::FerrataMiniAppLogos::test_07_checkpoint_and_private_release()")
+        self.assert_fails("test_07_checkpoint_and_private_release did not pass")
+
+    def test_no_release_on_ethereum(self):
+        _replace(self.tmp / f"{cl.U1}/eth/transactions.tsv", "\trelease\t", "\tclaimOwed\t")
+        self.assert_fails("release by release ok, not 1")
+
+    def test_the_sunset_approved(self):
+        _replace(self.tmp / f"{cl.U1}/approver/lez-sunset.decision.json", '"rejected"', '"approved"')
+        self.assert_fails("the Sunset was not rejected")
+
+    def test_another_module_package(self):
+        path = self.tmp / f"{cl.U1}/miniapp/lgx-sha256.txt"
+        lines = path.read_text().splitlines()
+        path.write_text("".join(("0" * 64 + ln[64:] if "lgx-ferrata_bridge_module" in ln else ln) + "\n" for ln in lines))
+        self.assert_fails("lgx-ferrata_bridge_module is not a package the build record made")
+
+
 if __name__ == "__main__":
     unittest.main()

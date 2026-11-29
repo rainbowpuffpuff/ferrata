@@ -328,3 +328,81 @@ def lezcore_r7(ctx):
             f"{chain['before']['lez']['head']}..{chain['after-kill']['lez']['head']}); the claim made again in LEZ block "
             f"{new[0]['block'] if new else '?'} (Read,Issue) through lez_core; one Release of {amount} wei, "
             f"{held} wei paid (dev-mode proofs; a run record, not repeated offline)"]
+
+
+U1 = "e2e/runs/seqnet-logoseth-6"
+
+
+@check(id="lezcore-u1-logoseth", family="record", mode="offline", rows=("RFP-022 U.1",), evidence=(322,),
+       title="U.1 on this tree: the mini-app's round trip and admin through Logos's send stack and lez_core (seqnet-logoseth-6)",
+       what=f"{U1}/README.md: the view's Qt Quick Test 13 of 13; LEZ through lez_core (every read beside the chain service's, "
+            "none failed; the private claim and burn its two sends, applied with Read,Issue and Burn); Ethereum through "
+            "tx_sender_module: three deposits, the release, the vault's admin calls, one setTokenCap reverting on purpose; "
+            "LEZ SetCap approved and applied, Sunset rejected; the packages the build record made",
+       against=f"{U1}/miniapp/qmltest.txt (QtTest's own output), miniapp/lez-report.json, lez/transactions.tsv and "
+               "eth/transactions.tsv (the chains' own transactions, read beside the module), approver/ (each decision), "
+               f"miniapp/lgx-sha256.txt and {BUILD}/build/lgx-and-logosctl.txt (a run record, not repeated offline; dev mode)",
+       inputs=(f"{U1}/README.md", f"{U1}/miniapp/qmltest.txt", f"{U1}/miniapp/lez-report.json", f"{U1}/lez/transactions.tsv",
+               f"{U1}/eth/transactions.tsv", f"{U1}/approver/lez-setcap.decision.json", f"{U1}/approver/lez-sunset.decision.json",
+               f"{U1}/miniapp/lgx-sha256.txt", HASHES))
+def lezcore_u1(ctx):
+    import json
+    problems = []
+    readme = " ".join(_text(ctx, f"{U1}/README.md").split())
+    qml = _text(ctx, f"{U1}/miniapp/qmltest.txt")
+    totals = re.search(r"(?m)^Totals: (\d+) passed, (\d+) failed, (\d+) skipped", qml)
+    for name in ("test_05_private_claim", "test_06_private_burn_on_defaults", "test_07_checkpoint_and_private_release",
+                 "test_07b_vault_admin_through_the_send_stack", "test_07c_admin_lez_and_every_vault_setting"):
+        if not re.search(rf"(?m)^PASS\s+: \S+::{name}\(\)$", qml):
+            problems.append(f"{U1}/miniapp/qmltest.txt: {name} did not pass")
+    if not totals or totals.group(2) != "0" or totals.group(3) != "0":
+        problems.append(f"{U1}/miniapp/qmltest.txt: not every test passed")
+    elif f"{totals.group(1)} of {totals.group(1)}" not in readme:
+        problems.append(f"{U1}/README.md: does not state {totals.group(1)} of {totals.group(1)}")
+    rep = json.loads(_text(ctx, f"{U1}/miniapp/lez-report.json"))
+    rep = rep.get("result", rep)
+    if rep.get("via") != "lez_core" or rep.get("reads_failed") != 0 or rep.get("sends") != 2 or rep.get("sends_sent") != 2 \
+            or not rep.get("private_reads") or rep.get("private_reads") != rep.get("private_reads_equal"):
+        problems.append(f"{U1}/miniapp/lez-report.json: not lez_core's reads none failed and its two sends sent: "
+                        f"{ {k: rep.get(k) for k in ('via', 'reads_failed', 'sends', 'sends_sent', 'private_reads', 'private_reads_equal')} }")
+    elif f"{rep.get('reads')} reads: {rep.get('reads_equal')} equal" not in readme:
+        problems.append(f"{U1}/README.md: does not state lez_core's {rep.get('reads')} reads: {rep.get('reads_equal')} equal")
+    lez = [ln.split("\t") for ln in _text(ctx, f"{U1}/lez/transactions.tsv").splitlines()[1:] if ln.strip()]
+    priv = [(r[0], r[6], r[9]) for r in lez if len(r) > 9 and r[5] == "private" and r[9] != "-"]
+    if [v for _, rv, v in priv if rv == "false"] != ["Read,Issue", "Burn"]:
+        problems.append(f"{U1}/lez/transactions.tsv: the private bridge transactions are {priv}, not a claim then a burn")
+    eth = [ln.split("\t") for ln in _text(ctx, f"{U1}/eth/transactions.tsv").splitlines()[1:] if ln.strip()]
+    calls = [(r[3].split(" ")[0] if " 0x" in r[3] else r[3], r[5], r[7]) for r in eth if len(r) > 7]
+    def count(who, call, status="ok"):
+        return sum(1 for w, c, s_ in calls if w.startswith(who) and c == call and s_ == status)
+    want = [("user", "depositETH", "ok", 3), ("release", "release", "ok", 1), ("admin", "acceptAdmin", "ok", 1),
+            ("admin", "setTokenCap", "ok", 1), ("admin", "setTokenCap", "REVERTED", 1), ("freeze", "setTokenDepositsFrozen", "ok", 2),
+            ("admin", "setDepositsEnabled", "ok", 2), ("admin", "announceFees", "ok", 1), ("admin", "setReleaseDelay", "ok", 1)]
+    for who, call, st, n in want:
+        if count(who, call, st) != n:
+            problems.append(f"{U1}/eth/transactions.tsv: {count(who, call, st)} {call} by {who} {st}, not {n}")
+    if f"{len(eth)} Ethereum transactions" not in readme:
+        problems.append(f"{U1}/README.md: does not state the {len(eth)} Ethereum transactions")
+    setcap = json.loads(_text(ctx, f"{U1}/approver/lez-setcap.decision.json")).get("result") or {}
+    sunset = json.loads(_text(ctx, f"{U1}/approver/lez-sunset.decision.json")).get("result") or {}
+    if setcap.get("settled") is not True or setcap.get("reverted") is not False:
+        problems.append(f"{U1}/approver/lez-setcap.decision.json: the approved SetCap is not settled")
+    elif f"LEZ block {setcap.get('block')}" not in readme:
+        problems.append(f"{U1}/README.md: does not state the SetCap's LEZ block")
+    if sunset.get("state") != "rejected":
+        problems.append(f"{U1}/approver/lez-sunset.decision.json: the Sunset was not rejected")
+    lgx = {}
+    for h, p in re.findall(r"(?m)^([0-9a-f]{64})  (\S+)$", _text(ctx, f"{U1}/miniapp/lgx-sha256.txt")):
+        m = re.search(r"(lgx-[a-z_-]+)/", p)
+        if m:
+            lgx[m.group(1)] = h
+    built = _text(ctx, HASHES)
+    for name in ("lgx-ferrata_bridge_module", "lgx-lez_core-patched"):
+        if name not in lgx or lgx[name] not in built:
+            problems.append(f"{U1}/miniapp/lgx-sha256.txt: {name} is not a package the build record made")
+    fail_if(problems, "U.1's logoseth record")
+    return [f"the view's Qt Quick Test {totals.group(1)} of {totals.group(1)}; lez_core {rep.get('reads')} reads "
+            f"({rep.get('reads_equal')} equal, 0 failed), its two sends the claim (Read,Issue) and the burn; Ethereum: three "
+            "deposits, the release and the admin calls through tx_sender_module, one setTokenCap reverting on purpose; "
+            "LEZ SetCap applied, Sunset rejected; the module and lez_core the build record's packages (dev mode; a run "
+            "record, not repeated offline)"]

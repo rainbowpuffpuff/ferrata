@@ -1,0 +1,9 @@
+5431b618bb8f031a854f2dd8b73eac52cb387aa530084e0c1c996bbcbbbdf21a  <tmp>/logoseth/stack/lgx-eth_rpc_module//logos-eth_rpc_module-module-lib.lgx
+8980e4f6d84312ba734aff340aae1b081faea49e52262b42b9d125d7b605fea4  <tmp>/logoseth/stack/lgx-evm_keystore_cli//logos-evm_keystore_cli-module-lib.lgx
+cbb09f83d0f45c0247a11023c4c7140defbba964e6a6dcc5d038eb50c567d302  <tmp>/logoseth/stack/lgx-evm_signer_cli//logos-evm_signer_cli-module-lib.lgx
+e23654c45f08c7593fc438f3673008447b3cb20a686ae266462875eb6644343f  <tmp>/logoseth/stack/lgx-fee_module//logos-fee_module-module-lib.lgx
+e55ea29cb671e7ad665b278123dbbee4de1f9c2f9c53605147885955dce1c66e  <tmp>/logoseth/stack/lgx-keystore_module//logos-keystore_module-module-lib.lgx
+7955cb2565c8eccc9d9961fc6b539f303d9b0c73e59932a6baf463a55d23c84a  <tmp>/logoseth/stack/lgx-signer_manager_module//logos-signer_manager_module-module-lib.lgx
+c3c6a36cea4e3033d714273eb035297c9b702700e6453d4c41711f6368420b04  <tmp>/logoseth/stack/lgx-tx_sender_module//logos-tx_sender_module-module-lib.lgx
+2a553f7f7f55d8f942de1e86200e16de8956c9dd650f31be39176659dbdaedb5  <tmp>/logos/lgx-ferrata_bridge_module//logos-ferrata_bridge_module-module-lib.lgx
+cd2c8199ab1f2be31bb1646ed120e0a173b1f588d6a82ffd2ea4f37fd805b5c8  <tmp>/logos/lgx-lez_core-patched//logos-lez_core-module-lib.lgx
