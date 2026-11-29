@@ -90,12 +90,14 @@ cannot follow) are untouched; option 4's direct release could serve the second o
 not built. So R.4 stays in part: removing the first exception needs option 2.
 
 Costs: V040's submission body now exists twice, inline in FerrataVaultV040 and in FerrataRegistry for this vault; the
-F-1 suite runs on both (`ProverBindingExitsTest`, `ZoneBridgeV040ExitsTest`). The library reads the vault's state through
-its own getters, which costs gas (with the mock verifier `submitCandidate` takes 126,810 gas against V040's 114,357; with
-RISC Zero's real verifier 387,675), and writes FerrataVault's private `_tokens` mapping at its fixed slot 53, pinned by a
-test. With the mock verifier `releaseAfterStop` takes 189,629 gas and `refundAfterStop` 104,301 (`forge test
---match-test test_exits_gas -vv`). A fresh deployment of FerrataVault or FerrataVaultV040 would link a library with a
-larger dispatcher; their runtime bytecode is unchanged apart from the metadata hash.
+F-1 suite runs on both (`ProverBindingExitsTest`, `ZoneBridgeV040ExitsTest`). The library reads the vault's state
+through its own getters, which costs gas: `submitCandidate` takes 416,943 gas with RISC Zero's real verifier against
+FerrataVaultV040's 411,355 on the same real seal (`forge test --isolate --match-test
+test_f1real_acceptedUnderItsProver_finalAndBothReleasesPayTheProver -vv`), and it writes FerrataVault's private
+`_tokens` mapping at its fixed slot 53, pinned by a test. `releaseAfterStop` takes 266,677 gas (an ETH release that
+credits a checkpoint fee) and `refundAfterStop` 159,869 (`forge test --isolate --match-test test_exits_gas -vv`; neither
+calls the verifier, only the stop's `paused`). A fresh deployment of FerrataVault or FerrataVaultV040 would link a
+library with a larger dispatcher; their runtime bytecode is unchanged apart from the metadata hash.
 
 ## Sources
 
