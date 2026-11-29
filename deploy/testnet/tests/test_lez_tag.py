@@ -5,6 +5,7 @@
 # (upstream/lez-<tag>, scripts/fetch-upstream.sh) or copies in .scratch/upstream-lez-<tag>. Tests that need one skip when
 # it is absent. Temporary files stay in this repository's ignored .scratch/ directory.
 import atexit
+import importlib.util
 import json
 import os
 import pathlib
@@ -327,11 +328,34 @@ class GasdropRelayerKey(TemporaryTest):
                 self.assertEqual(r.returncode, rc, r.stdout + r.stderr)
                 self.assertIn(said, r.stdout if rc == 0 else r.stderr)
 
+    def init(self, text, tag, line):
+        """`init` itself, run by v040-gates.py's harness (the host's roots under a throwaway root, stand-ins for the
+        system commands and binaries): (exit code, the gasdrop.env it wrote or None)."""
+        spec = importlib.util.spec_from_file_location("v040_gates", TESTNET / "v040-gates.py")
+        gates = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(gates)
+        code, written, out = gates.gasdrop_init(text, str(self.directory), tag, line)
+        self.assertIsNotNone(code, out)
+        return code, written
+
     def test_init_records_the_key_on_v040_only_and_refuses_a_malformed_one(self):
-        text = self.TOOL.read_text()
-        self.assertIn('  if [ "$LEZ_TAG" = v0.4.0 ]; then RLK="$(relayer_v040_key)" || exit 1; fi', text)
-        self.assertIn("printf 'FERRATA_RELAYER_LEZ_INITIAL_KEY=%s\\n' \"$RLK\" >> \"$ENVF\"", text)
-        self.assertIn('LEZ_TAG="$(lez_host_tag)" || exit 2', text)
+        text, key_line = self.TOOL.read_text(), f"  /0  {self.ID}  initial key {self.KEY}"
+        for tag, line, want in (("v0.4.0", key_line, self.KEY), ("v0.4.0-rc3", key_line, None),
+                                ("v0.4.0-rc3", f"  /0  {self.ID}", None)):
+            with self.subTest(tag=tag, line=line):
+                code, written = self.init(text, tag, line)
+                self.assertEqual(code, 0)
+                self.assertIn(f"FERRATA_RELAYER_LEZ_ACCOUNT={self.ID}", written.splitlines())
+                keys = [l for l in written.splitlines() if l.startswith("FERRATA_RELAYER_LEZ_INITIAL_KEY=")]
+                self.assertEqual(keys, [f"FERRATA_RELAYER_LEZ_INITIAL_KEY={want}"] if want else [])
+        for line in (f"  /0  {self.ID}", f"  /0  {self.ID}  initial key 01{self.KEY[2:]}"):
+            with self.subTest(refused=line):   # stopped before its configuration is written
+                self.assertEqual(self.init(text, "v0.4.0", line), (1, None))
+        branch = '  if [ "$LEZ_TAG" = v0.4.0 ]; then RLK="$(relayer_v040_key)" || exit 1; fi\n'
+        self.assertEqual(text.count(branch), 1)
+        disabled = text.replace(branch, "  if false; then\n" + branch + "  fi\n")   # a review's reproduction
+        code, written = self.init(disabled, "v0.4.0", key_line)
+        self.assertNotIn(f"FERRATA_RELAYER_LEZ_INITIAL_KEY={self.KEY}", (written or "").splitlines())
 
 
 class NodeConfig(TemporaryTest):

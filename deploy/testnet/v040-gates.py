@@ -47,11 +47,13 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
 import pathlib
 import tarfile
+import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 V040_COMMIT = "a255b42c0fc80d1cb219454a3a1f5ec3b5d92115"
@@ -554,6 +556,65 @@ def gate_private_attest(root, a):
                     "(a real proof, verified by the sequencer)")
 
 
+GASDROP_ROOTS = ("/var/lib/ferrata", "/opt/ferrata", "/etc/ferrata", "/var/log/ferrata")
+
+
+def gasdrop_init(setup, scratch, tag, line):
+    """ferrata-gasdrop-setup's `init` itself, run offline: the host's roots it writes (GASDROP_ROOTS) moved under a
+    throwaway root, the system commands it calls (id, useradd, usermod, chown, install's owner flags, systemd-run) and
+    the binaries it runs (cast, r0vm, ferrata-gasdrop, ferrata: `ferrata keys` printing `line` as the relayer's public
+    account /0) stand-ins, LEZ tag `tag`. Returns (exit code, /etc/ferrata/gasdrop.env's text or None, the output)."""
+    r = tempfile.mkdtemp(prefix="v040-gates-gasdrop-", dir=scratch)
+    try:
+        stub, binr, etc = os.path.join(r, "stub"), os.path.join(r, "opt/ferrata/bin"), os.path.join(r, "etc/ferrata")
+        for d in (stub, binr, etc):
+            os.makedirs(d)
+        text = setup
+        for old in GASDROP_ROOTS:
+            text = text.replace(old, r + old)
+        real_install = shutil.which("install") or "/usr/bin/install"
+        files = {
+            os.path.join(stub, "id"): "#!/bin/sh\nexit 0\n",
+            os.path.join(stub, "useradd"): "#!/bin/sh\nexit 0\n",
+            os.path.join(stub, "usermod"): "#!/bin/sh\nexit 0\n",
+            os.path.join(stub, "chown"): "#!/bin/sh\nexit 0\n",
+            # the host's owners dropped (here every file is the caller's); the rest as install does it
+            os.path.join(stub, "install"): ("#!/usr/bin/env bash\na=()\nwhile [ $# -gt 0 ]; do case \"$1\" in -o|-g) shift 2 ;; "
+                                            "*) a+=(\"$1\"); shift ;; esac; done\nexec " + shlex.quote(real_install)
+                                            + ' "${a[@]}"\n'),
+            # as_gasdrop's sandbox: the command after `--`, as the caller
+            os.path.join(stub, "systemd-run"): ('#!/usr/bin/env bash\nwhile [ $# -gt 0 ] && [ "$1" != -- ]; do shift; done\n'
+                                                'shift\nexec "$@"\n'),
+            os.path.join(binr, "cast"): "#!/bin/sh\nprintf '%s\\n' 'Successfully generated a new mnemonic.' 'Phrase:' "
+                                        "'test test test test test test test test test test test junk'\n",
+            os.path.join(binr, "r0vm"): "#!/bin/sh\necho 0x" + "5a" * 32 + "\n",
+            os.path.join(binr, "ferrata-gasdrop"): "#!/bin/sh\nexit 0\n",
+            os.path.join(binr, "ferrata"): ("#!/bin/sh\nprintf '%s\\n' 'LEZ public accounts (wallet key tree, /a):' "
+                                            + shlex.quote(line) + " 'LEZ private accounts (wallet key tree, /a):' '  /0  0x"
+                                            + "ef" * 32 + "'\n"),
+            os.path.join(etc, "bridge.env"): "FERRATA_CHAIN_ID=11155111\nFERRATA_VAULT=0x" + "77" * 20 + "\n",
+            os.path.join(r, "gasdrop.bin"): "a stand-in guest\n",
+            os.path.join(r, "ferrata-gasdrop-setup"): text,
+        }
+        for path, body in files.items():
+            with open(path, "w") as f:
+                f.write(body)
+            if not path.endswith((".env", ".bin")):
+                os.chmod(path, 0o755)
+        env = {k: v for k, v in os.environ.items() if not k.startswith("FERRATA_")}
+        env.update(PATH=stub + os.pathsep + env.get("PATH", "/usr/bin:/bin"), FERRATA_LEZ_TAG=tag)
+        try:
+            p = subprocess.run(["bash", os.path.join(r, "ferrata-gasdrop-setup"), "init", os.path.join(r, "gasdrop.bin"),
+                                "1000", "0x" + "12" * 32], env=env, capture_output=True, text=True, timeout=60)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            return None, None, str(e)
+        envf = os.path.join(etc, "gasdrop.env")
+        written = open(envf).read() if os.path.isfile(envf) else None
+        return p.returncode, written, p.stdout + p.stderr
+    finally:
+        shutil.rmtree(r, ignore_errors=True)
+
+
 def gate_gas_drop(root, a):
     setup = read(root, "deploy/testnet/host/bin/ferrata-gasdrop-setup")
     fns = []
@@ -586,13 +647,32 @@ def gate_gas_drop(root, a):
             if p.returncode == 0 else None
         if got != want:
             problems.append(f"from {line.strip()!r} the setup reads {got}, not {want}")
-    if '  if [ "$LEZ_TAG" = v0.4.0 ]; then RLK="$(relayer_v040_key)" || exit 1; fi' not in setup:
-        problems.append("init does not read the initial key on v0.4.0 with relayer_v040_key, stopping when it fails")
-    if "printf 'FERRATA_RELAYER_LEZ_INITIAL_KEY=%s\\n' \"$RLK\" >> \"$ENVF\"" not in setup:
-        problems.append("init does not record FERRATA_RELAYER_LEZ_INITIAL_KEY")
+    # init itself, with stand-ins: what it records from each line on each tag (the key, None: no key line, or a refusal
+    # before /etc/ferrata/gasdrop.env is written)
+    for tag, line, want in (("v0.4.0", f"  /0  {rid}  initial key {key}", key), ("v0.4.0", f"  /0  {rid}", "refused"),
+                            ("v0.4.0", f"  /0  {rid}  initial key 01{key[2:]}", "refused"),
+                            ("v0.4.0-rc3", f"  /0  {rid}", None), ("v0.4.0-rc3", f"  /0  {rid}  initial key {key}", None)):
+        code, written, out = gasdrop_init(setup, a.scratch, tag, line)
+        if code is None:
+            problems.append(f"init on {tag} did not run: {out}")
+            continue
+        lines = (written or "").splitlines()
+        keys = [ln.split("=", 1)[1] for ln in lines if ln.startswith("FERRATA_RELAYER_LEZ_INITIAL_KEY=")]
+        if want == "refused":
+            got = "refused" if code != 0 and written is None else (f"exit {code}, initial key {keys or None}"
+                                                                   if written is not None else f"exit {code}")
+        elif code != 0 or f"FERRATA_RELAYER_LEZ_ACCOUNT={rid}" not in lines:
+            got = f"exit {code}" + ("" if written is None else ", no FERRATA_RELAYER_LEZ_ACCOUNT=" + rid)
+        else:
+            got = keys[0] if len(keys) == 1 else None if not keys else f"{len(keys)} initial keys"
+        if got != want:
+            tail = [ln.strip() for ln in out.splitlines() if ln.strip()][-1:] if code else []
+            problems.append(f"init on {tag} from {line.strip()!r} records {got!r}, not {want!r}"
+                            + (f" ({tail[0]})" if tail else ""))
     if problems:
         return "FAIL", "; ".join(problems)
-    return "PASS", "init reads the relayer's typed initial key from ferrata keys on v0.4.0, checks it and records it (--to-pk)"
+    return "PASS", ("init itself (run with stand-ins) records the relayer's typed initial key on v0.4.0 (--to-pk), refuses "
+                    "a missing or malformed one before writing its configuration, and on rc3 records none")
 
 
 WEB_REQUIRED = ("build/index.html", "explorer/index.html", "explorer/config.json", "wallet/index.html", "wallet/config.json")

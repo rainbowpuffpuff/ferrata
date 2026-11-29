@@ -301,7 +301,37 @@ class Gates(Temporary):
         self.assertIn("the setup reads ('0x" + "ab" * 32 + "', 'key', 'refused')", g["gas-drop"][1])
         setup.write_text(text.replace("printf 'FERRATA_RELAYER_LEZ_INITIAL_KEY=%s\\n'", "printf 'X=%s\\n'"))
         _, g = self.gates(t)
-        self.assertEqual(g["gas-drop"], ("FAIL", "init does not record FERRATA_RELAYER_LEZ_INITIAL_KEY"))
+        self.assertEqual(g["gas-drop"][0], "FAIL")
+        self.assertIn(f"init on v0.4.0 from '/0  0x{'ab' * 32}  initial key 00{'cd' * 32}' records None, not '00{'cd' * 32}'",
+                      g["gas-drop"][1])
+
+    def test_gas_drop_runs_init_itself(self):
+        """The gas-drop gate runs init (with stand-ins), not a search for its lines: the key-reading branch disabled
+        with its lines left in place (a review's reproduction, `if false; then ... fi`), or the configuration written
+        before the key is read, each FAIL; the tree's init PASSes."""
+        t = self.tree()
+        setup = t / "deploy/testnet/host/bin/ferrata-gasdrop-setup"
+        text = setup.read_text()
+        branch = '  if [ "$LEZ_TAG" = v0.4.0 ]; then RLK="$(relayer_v040_key)" || exit 1; fi\n'
+        self.assertEqual(text.count(branch), 1)
+        _, g = self.gates(t)
+        self.assertEqual(g["gas-drop"][0], "PASS", g["gas-drop"])
+        setup.write_text(text.replace(branch, "  if false; then\n" + branch + "  fi\n"))
+        _, g = self.gates(t)
+        self.assertEqual(g["gas-drop"][0], "FAIL")
+        self.assertIn(f"init on v0.4.0 from '/0  0x{'ab' * 32}  initial key 00{'cd' * 32}' records None", g["gas-drop"][1])
+        self.assertIn(f"init on v0.4.0 from '/0  0x{'ab' * 32}' records 'exit 0, initial key None', not 'refused'",
+                      g["gas-drop"][1])
+        write = "  umask 022\n"
+        self.assertEqual(text.count(write), 1)
+        moved = text.replace(branch, "").replace(  # the key read after the configuration is installed
+            '  [ -f "$TERMS" ] || printf', branch + '  [ -f "$TERMS" ] || printf', 1)
+        self.assertNotEqual(moved, text)
+        setup.write_text(moved)
+        _, g = self.gates(t)
+        self.assertEqual(g["gas-drop"][0], "FAIL")
+        self.assertIn(f"init on v0.4.0 from '/0  0x{'ab' * 32}' records 'exit 1, initial key None', not 'refused'",
+                      g["gas-drop"][1])
 
     def test_review_round_3_refusals(self):
         """Review round 3: publish() as the script runs it, a crash-safe programs.json read, one definition per
