@@ -13,7 +13,9 @@ history is not in it), the check reads the record's sources.tsv instead; the tes
 list, and the one that compares a sources.tsv with git's tree at its commit runs on checkpoint/'s record, whose commit
 is published, with a list made from git's tree there. A superseded record (superseded.json: the v0.4.0 checkpoint
 guests before internal review F-1) is held to its own commit and to the record it names; the build box's build is held
-to it; the pins check holds the pre-F-1 pins to it and the deploy tool's and template's to the current record.
+to it; the pins check holds the pre-F-1 pins to it and the deploy tool's and template's to the current record, and the
+post-F-1 proof (e2e/runs/zone-bridge-v040-f1/checkpoint/: its input, journal, receipts, fixture and suite) to the
+current record and to the pre-F-1 round trip's input and journal it extends.
 """
 from __future__ import annotations
 
@@ -597,37 +599,106 @@ class CheckpointPins(unittest.TestCase):
         self.assertEqual(r.status, "FAIL", "\n".join(r.lines))
         self.assertTrue(any("no superseded checkpoint record" in ln for ln in r.lines), r.lines)
 
-    def _f1_fixture(self, **change) -> dict:
-        import hashlib
-        prover = "0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc"
-        journal = bytes(range(256)) * 2 + bytes(32) + bytes(12) + bytes.fromhex(prover[2:])
-        d = {"imageId": self.B, "journal": "0x" + journal.hex(),
-             "journalSha256": "0x" + hashlib.sha256(journal).hexdigest(), "prover": prover,
-             "seal": "0xe71e6620" + "ab" * 256}
-        d.update(change)
-        p = self.copy / M.CP_F1_FIXTURE
-        p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(json.dumps(d))
-        return d
+    # ---- the post-F-1 proof (e2e/runs/zone-bridge-v040-f1/checkpoint/, its fixture and suite) -------------------------
+    F1_FIXTURE = "vault/test/real/fixtures/zone-bridge-v040-f1.json"
+    F1_RUN = "e2e/runs/zone-bridge-v040-f1/checkpoint"
 
-    def test_the_post_f1_fixture_and_suite_are_held_where_they_exist(self):
-        self._f1_fixture()
-        (self.copy / M.CP_F1_SUITE).write_text(f"bytes32 constant CHECKPOINT_B_LEZ040_F1_IMAGE_ID = {self.B};\n")
+    def fails(self, contains: str):
+        r = self.status()
+        self.assertEqual(r.status, "FAIL", "\n".join(r.lines))
+        self.assertTrue(any(contains in ln for ln in r.lines), f"no line names {contains!r}:\n" + "\n".join(r.lines))
+
+    def json_edit(self, rel: str, change):
+        p = self.copy / rel
+        d = json.loads(p.read_text())
+        change(d)
+        p.write_text(json.dumps(d, indent=2))
+
+    @staticmethod
+    def flip(h: str, at: int = -1) -> str:
+        """`h` with the hex digit at `at` changed (the length kept)."""
+        i = at % len(h)
+        return h[:i] + ("0" if h[i] != "0" else "1") + h[i + 1:]
+
+    def test_the_post_f1_proof_is_held(self):
         r = self.status()
         self.assertEqual(r.status, "PASS", "\n".join(r.lines))
-        self.assertTrue(any(M.CP_F1_FIXTURE in ln and M.CP_F1_SUITE in ln for ln in r.lines), r.lines)
-        for change, contains in (({"imageId": self.B0}, "imageId"),
-                                 ({"prover": "0x" + "22" * 20}, "is not its prover"),
-                                 ({"journalSha256": "0x" + "00" * 32}, "journalSha256 is not"),
-                                 ({"seal": "0x" + "ab" * 260}, "its seal is not 260 bytes behind"),
-                                 ({"journal": "0x" + "00" * 544}, "not 18 words")):
-            with self.subTest(change=list(change)):
-                self._f1_fixture(**change)
-                r = self.status()
-                self.assertEqual(r.status, "FAIL", "\n".join(r.lines))
-                self.assertTrue(any(contains in ln for ln in r.lines), f"{contains!r}:\n" + "\n".join(r.lines))
-        self._f1_fixture()
+        self.assertTrue(any(self.F1_RUN in ln and self.F1_FIXTURE in ln for ln in r.lines), r.lines)
+
+    def test_the_post_f1_fixtures_image_and_the_suites_constant(self):
+        self.alter(self.F1_FIXTURE, f'"imageId": "{self.B}"', f'"imageId": "{self.B0}"', "imageId")
+        self.setUp()
         self.alter(M.CP_F1_SUITE, self.B, self.B0, "CHECKPOINT_B_LEZ040_F1_IMAGE_ID")
+
+    def test_the_post_f1_proofs_image_ids(self):
+        for rel in (f"{self.F1_RUN}/prove.json", f"{self.F1_RUN}/receipts/groth16.json"):
+            with self.subTest(rel=rel):
+                self.setUp()
+                self.json_edit(rel, lambda d: d.update(image_id=self.B0))
+                self.fails(f"{rel}: image_id")
+
+    def test_the_fixtures_journal_digest_and_seal_are_the_receipts(self):
+        # One word of the fixture's journal (its digest moved with it): not the receipts' journal.
+        def journal(d):
+            d["journal"] = self.flip(d["journal"], 100)
+            d["journalSha256"] = "0x" + __import__("hashlib").sha256(bytes.fromhex(d["journal"][2:])).hexdigest()
+        self.json_edit(self.F1_FIXTURE, journal)
+        self.fails("its journal is not e2e/runs/zone-bridge-v040-f1/checkpoint/receipts/journal.hex")
+        self.setUp()
+        self.json_edit(f"{self.F1_RUN}/receipts/groth16.json", lambda d: d.update(journal_sha256="00" * 32))
+        self.fails("journalSha256 is not e2e/runs/zone-bridge-v040-f1/checkpoint/receipts/groth16.json")
+        self.setUp()
+        p = self.copy / self.F1_RUN / "receipts/seal.hex"
+        p.write_text(self.flip(p.read_text().strip()) + "\n")
+        self.fails("its seal is not e2e/runs/zone-bridge-v040-f1/checkpoint/receipts/seal.hex")
+        self.setUp()
+        self.json_edit(self.F1_FIXTURE, lambda d: d.update(seal="0x" + "ab" * 260))
+        self.fails("its seal is not 260 bytes behind")
+
+    def test_the_fixtures_prover_is_its_journals_word_17_and_the_metas(self):
+        self.json_edit(self.F1_FIXTURE, lambda d: d.update(prover="0x" + "22" * 20))
+        self.fails("journal word 17 is not its prover")
+        self.setUp()
+        self.json_edit(f"{self.F1_RUN}/zone-25-114-f1.json", lambda d: d.update(prover="0x" + "22" * 20))
+        self.fails("zone-25-114-f1.json: prover 0x2222")
+
+    def test_the_metas_journal_is_the_pre_f1_journal_and_the_provers_word(self):
+        self.json_edit(f"{self.F1_RUN}/zone-25-114-f1.json", lambda d: d.update(journal=self.flip(d["journal"], 50)))
+        self.fails("its journal is not e2e/runs/zone-bridge-v040/checkpoint/zone-25-114.json's followed by")
+        self.setUp()
+        self.json_edit(f"{self.F1_RUN}/zone-25-114-f1.json", lambda d: d.update(journal_sha256="00" * 32))
+        self.fails("journal_sha256 is not the sha256 of its journal")
+        self.setUp()
+        self.json_edit(f"{self.F1_RUN}/zone-25-114-f1.json", lambda d: d.update(pre_f1_journal_sha256="00" * 32))
+        self.fails("pre_f1_journal_sha256 is not")
+        self.setUp()
+        # The pre-F-1 meta's journal changed: the post-F-1 one no longer extends it.
+        self.json_edit(M.CP_F1_PRE_META, lambda d: d.update(journal=self.flip(d["journal"], 60)))
+        self.fails("followed by the prover's word")
+
+    def test_the_proven_input_is_the_pre_f1_input_and_the_prover(self):
+        self.json_edit(f"{self.F1_RUN}/prove.json", lambda d: d.update(input_sha256="00" * 32))
+        self.fails("is not that of e2e/runs/zone-bridge-v040/checkpoint/zone-25-114.input followed by")
+        self.setUp()
+        self.json_edit(f"{self.F1_RUN}/zone-25-114-f1.json", lambda d: d.update(input_bytes=d["input_bytes"] + 1))
+        self.fails("input_bytes")
+        self.setUp()
+        self.json_edit(f"{self.F1_RUN}/zone-25-114-f1.json", lambda d: d.update(pre_f1_input_sha256="00" * 32))
+        self.fails("pre_f1_input_sha256 is not the sha256 of")
+        self.setUp()
+        p = self.copy / M.CP_F1_PRE_INPUT
+        p.write_bytes(p.read_bytes() + b"\0")  # the pre-F-1 input changed: neither digest holds
+        self.fails("pre_f1_input_sha256 is not the sha256 of")
+        self.setUp()
+        self.json_edit(f"{self.F1_RUN}/receipts/prove.json", lambda d: d.update(input_sha256="00" * 32))
+        self.fails("receipts/prove.json: its image id or input sha256 is not prove.json's")
+
+    def test_the_post_f1_proof_is_required(self):
+        for rel in (self.F1_FIXTURE, M.CP_F1_SUITE, f"{self.F1_RUN}/receipts/seal.hex", M.CP_F1_PRE_INPUT):
+            with self.subTest(rel=rel):
+                self.setUp()
+                (self.copy / rel).unlink()
+                self.fails(rel)
 
     def test_the_deploy_tools_pair_moved(self):
         self.alter("vault/script/deploy_core.py", self.A, self.OTHER, "IDS_31['checkpoint_lez040'] is")

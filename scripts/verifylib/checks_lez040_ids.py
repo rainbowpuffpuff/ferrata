@@ -463,12 +463,18 @@ CP_SUITE = "vault/test/real/ZoneV040.t.sol"
 CP_DEPLOY_CORE = "vault/script/deploy_core.py"
 CP_DEPLOY_TOOL = "vault/script/deploy_sepolia.py"  # what imports deploy_core.py to deploy
 CP_TEMPLATE = "vault/script/params/sepolia-v040.template.json"
-# The post-F-1 real proof (held only where the files exist): the fixture's "imageId" is the current checkpoint_b_lez040,
-# its "journal" 576 bytes whose word 17 is its "prover" (12 zero bytes, then a nonzero address), "journalSha256" the
-# journal's sha256 (0x-prefixed hex), "seal" 260 bytes behind RISC Zero 3.1's Groth16 selector 0xe71e6620; the suite's
-# CHECKPOINT_B_LEZ040_F1_IMAGE_ID is the current checkpoint_b_lez040.
+# The post-F-1 real proof: the v0.4.0 round trip's checkpoint input (CP_F1_PRE_INPUT, proven before F-1) followed by a
+# prover, proven by the post-F-1 checkpoint_b_lez040 (the record CP_F1_RUN/), and its vault fixture and suite. The
+# fixture's "imageId" is the current checkpoint_b_lez040, its "journal" (576 bytes, word 17 its "prover": 12 zero bytes,
+# then a nonzero address), "journalSha256" and "seal" (260 bytes behind RISC Zero 3.1's selector 0xe71e6620) are the
+# record's receipts'; the meta's journal is the pre-F-1 meta's followed by the prover's word, the proven input that input
+# followed by the prover's 20 bytes; the suite's CHECKPOINT_B_LEZ040_F1_IMAGE_ID is the current checkpoint_b_lez040.
 CP_F1_FIXTURE = "vault/test/real/fixtures/zone-bridge-v040-f1.json"
 CP_F1_SUITE = "vault/test/real/ZoneBridgeV040F1.t.sol"
+CP_F1_RUN = "e2e/runs/zone-bridge-v040-f1/checkpoint"
+CP_F1_META = f"{CP_F1_RUN}/zone-25-114-f1.json"
+CP_F1_PRE_INPUT = "e2e/runs/zone-bridge-v040/checkpoint/zone-25-114.input"
+CP_F1_PRE_META = "e2e/runs/zone-bridge-v040/checkpoint/zone-25-114.json"
 GROTH16_31_SELECTOR = "e71e6620"
 # The fixture's fields that are the input's (its meta), word for word.
 CP_SHARED = ("journal", "journalSha256", "keys", "postingTimeframe", "configTipHash", "parentTipId", "parentTipHash",
@@ -504,14 +510,16 @@ PINS = dict(id="lez040-checkpoint-pins", family="hash", mode="offline", needs=("
             f"since F-1: {CP_DEPLOY_CORE}'s v0.4.0 pair (its IDS_31 literals, read from the source, with a syntactic "
             f"hold over it and {CP_DEPLOY_TOOL}: plain and reflective changes to the table refused, not a guarantee of "
             f"the value the running tool uses), {CP_TEMPLATE}, {CP_SUITE}'s CHECKPOINT_B_LEZ040_POST_F1_IMAGE_ID and "
-            f"CHECKPOINT_LEZ040_POST_F1_IMAGE_ID, and where they exist the post-F-1 fixture {CP_F1_FIXTURE} "
-            f"(imageId, journal, journalSha256, prover, seal) and {CP_F1_SUITE}'s CHECKPOINT_B_LEZ040_F1_IMAGE_ID",
+            f"CHECKPOINT_LEZ040_POST_F1_IMAGE_ID, the post-F-1 proof's fixture {CP_F1_FIXTURE} (imageId, journal, "
+            f"journalSha256, prover, seal), {CP_F1_SUITE}'s CHECKPOINT_B_LEZ040_F1_IMAGE_ID and its record {CP_F1_RUN}/ "
+            "(the meta, prove.json, the receipts' groth16.json, journal.hex and seal.hex)",
        against=f"the checkpoint records' ids.tsv ({RECORDS}/, held to the source by lez040-image-ids): the superseded "
                f"record's (the pre-F-1 programs) and the build box's {OTHER_BUILD_CHECKPOINT} for the first group, the "
                f"current record's for the second; the fixture input's meta ({CP_FIXTURE_INPUT}/cp-lez040-b.json, held "
-               "to checkpoint-core by its test) and the input's sha256",
+               "to checkpoint-core by its test) and the input's sha256; for the post-F-1 proof, the pre-F-1 round "
+               f"trip's input and meta ({CP_F1_PRE_INPUT}, {CP_F1_PRE_META}) and the prover",
        inputs=(RECORDS, OTHER_BUILD_CHECKPOINT, CP_FIXTURE, CP_FIXTURE_INPUT, CP_PROOF, CP_SUITE, CP_DEPLOY_CORE,
-               CP_DEPLOY_TOOL, CP_TEMPLATE, CP_F1_FIXTURE, CP_F1_SUITE))
+               CP_DEPLOY_TOOL, CP_TEMPLATE, CP_F1_FIXTURE, CP_F1_SUITE, CP_F1_RUN, CP_F1_PRE_INPUT, CP_F1_PRE_META))
 
 
 _DYNAMIC = {"globals", "locals", "vars", "exec", "eval", "compile", "setattr", "delattr", "getattr", "__import__",
@@ -627,6 +635,90 @@ def _pre_f1_pins(root: Path, problems: list) -> dict | None:
     return {k.value: v.value for k, v in zip(d.keys, d.values)}
 
 
+def _f1_proof(root: Path, b: str, problems: list) -> None:
+    """The post-F-1 real proof's fixture, suite and record held to each other, to the current checkpoint_b_lez040 `b`,
+    and to the pre-F-1 round trip's input and journal they extend (see CP_F1_FIXTURE's comment)."""
+    def read(rel: str, how):
+        try:
+            return how((root / rel))
+        except (OSError, ValueError) as e:
+            problems.append(f"{rel}: {type(e).__name__}: {str(e)[:120]}")
+            return None
+
+    def unhex(text) -> bytes | None:
+        try:
+            return bytes.fromhex(str(text or "").strip().removeprefix("0x"))
+        except ValueError:
+            return None
+
+    fx = read(CP_F1_FIXTURE, lambda p: json.loads(p.read_text()))
+    suite = read(CP_F1_SUITE, lambda p: p.read_text())
+    meta = read(CP_F1_META, lambda p: json.loads(p.read_text()))
+    prove = read(f"{CP_F1_RUN}/prove.json", lambda p: json.loads(p.read_text()))
+    g = read(f"{CP_F1_RUN}/receipts/groth16.json", lambda p: json.loads(p.read_text()))
+    jhex = read(f"{CP_F1_RUN}/receipts/journal.hex", lambda p: p.read_text())
+    shex = read(f"{CP_F1_RUN}/receipts/seal.hex", lambda p: p.read_text())
+    old_input = read(CP_F1_PRE_INPUT, lambda p: p.read_bytes())
+    old_meta = read(CP_F1_PRE_META, lambda p: json.loads(p.read_text()))
+    if None in (fx, suite, meta, prove, g, jhex, shex, old_input, old_meta):
+        return
+    m = re.search(r"CHECKPOINT_B_LEZ040_F1_IMAGE_ID\s*=\s*(0x[0-9a-fA-F]{64})", suite)
+    if not m or m.group(1).lower() != b:
+        problems.append(f"{CP_F1_SUITE}: CHECKPOINT_B_LEZ040_F1_IMAGE_ID is {m.group(1) if m else 'absent'}, not {b}")
+    if fx.get("imageId") != b:
+        problems.append(f"{CP_F1_FIXTURE}: imageId {fx.get('imageId')} is not checkpoint_b_lez040's {b}")
+    for rel, d in ((f"{CP_F1_RUN}/prove.json", prove), (f"{CP_F1_RUN}/receipts/groth16.json", g)):
+        if d.get("image_id") != b:
+            problems.append(f"{rel}: image_id {d.get('image_id')} is not checkpoint_b_lez040's {b}")
+    # The fixture's journal: 18 words, word 17 its prover; the receipts' journal, digest and seal.
+    j1, seal1, prover = unhex(fx.get("journal")), unhex(fx.get("seal")), str(fx.get("prover", ""))
+    if j1 is None or len(j1) != 18 * 32:
+        problems.append(f"{CP_F1_FIXTURE}: its journal is not 18 words")
+        j1 = j1 or b""
+    elif j1[17 * 32:17 * 32 + 12] != bytes(12) or j1[-20:] == bytes(20) \
+            or not re.fullmatch(r"0x[0-9a-fA-F]{40}", prover) or j1[-20:].hex() != prover[2:].lower():
+        problems.append(f"{CP_F1_FIXTURE}: journal word 17 is not its prover {prover!r} (12 zero bytes, then a nonzero "
+                        "address)")
+    if "0x" + hashlib.sha256(j1).hexdigest() != fx.get("journalSha256"):
+        problems.append(f"{CP_F1_FIXTURE}: journalSha256 is not the sha256 of its journal")
+    if seal1 is None or len(seal1) != 260 or seal1[:4].hex() != GROTH16_31_SELECTOR:
+        problems.append(f"{CP_F1_FIXTURE}: its seal is not 260 bytes behind RISC Zero 3.1's selector "
+                        f"0x{GROTH16_31_SELECTOR}")
+    if unhex(jhex) != j1:
+        problems.append(f"{CP_F1_FIXTURE}: its journal is not {CP_F1_RUN}/receipts/journal.hex")
+    if "0x" + str(g.get("journal_sha256")) != fx.get("journalSha256"):
+        problems.append(f"{CP_F1_FIXTURE}: journalSha256 is not {CP_F1_RUN}/receipts/groth16.json's journal_sha256")
+    if unhex(shex) != seal1:
+        problems.append(f"{CP_F1_FIXTURE}: its seal is not {CP_F1_RUN}/receipts/seal.hex")
+    # The meta: the pre-F-1 round trip's journal followed by the prover's word; the proven input that input followed
+    # by the prover's 20 bytes.
+    if str(meta.get("prover", "")).lower() != prover.lower():
+        problems.append(f"{CP_F1_META}: prover {meta.get('prover')} is not the fixture's {prover}")
+    p20 = unhex(meta.get("prover"))
+    old_j = unhex(old_meta.get("journal"))
+    mj = unhex(meta.get("journal"))
+    if p20 is None or len(p20) != 20 or old_j is None or len(old_j) != 17 * 32 or mj != old_j + bytes(12) + p20:
+        problems.append(f"{CP_F1_META}: its journal is not {CP_F1_PRE_META}'s followed by the prover's word")
+    if mj != j1:
+        problems.append(f"{CP_F1_META}: its journal is not the fixture's (the receipts')")
+    if meta.get("journal_sha256") != hashlib.sha256(mj or b"").hexdigest():
+        problems.append(f"{CP_F1_META}: journal_sha256 is not the sha256 of its journal")
+    if meta.get("pre_f1_journal_sha256") != old_meta.get("journal_sha256"):
+        problems.append(f"{CP_F1_META}: pre_f1_journal_sha256 is not {CP_F1_PRE_META}'s journal_sha256")
+    if meta.get("pre_f1_input_sha256") != hashlib.sha256(old_input).hexdigest():
+        problems.append(f"{CP_F1_META}: pre_f1_input_sha256 is not the sha256 of {CP_F1_PRE_INPUT}")
+    new_input = old_input + (p20 or b"")
+    if prove.get("input_sha256") != hashlib.sha256(new_input).hexdigest() or meta.get("input_bytes") != len(new_input):
+        problems.append(f"{CP_F1_RUN}/prove.json: input_sha256 {str(prove.get('input_sha256'))[:16]}… (or the meta's "
+                        f"input_bytes {meta.get('input_bytes')}) is not that of {CP_F1_PRE_INPUT} followed by the "
+                        "prover's 20 bytes")
+    rp = root / CP_F1_RUN / "receipts" / "prove.json"
+    if rp.is_file():
+        d = json.loads(rp.read_text())
+        if (d.get("image_id"), d.get("input_sha256")) != (prove.get("image_id"), prove.get("input_sha256")):
+            problems.append(f"{CP_F1_RUN}/receipts/prove.json: its image id or input sha256 is not prove.json's")
+
+
 def lez040_checkpoint_pins(ctx):
     root = ctx.root
     problems, lines = [], []
@@ -699,43 +791,16 @@ def lez040_checkpoint_pins(ctx):
     for key, want in (("checkpointImageIdB", b), ("checkpointImageIdA", a)):
         if str(t.get(key, "")).lower() != want:
             problems.append(f"{CP_TEMPLATE}: {key} is {t.get(key)}, not {want}")
-    f1 = []
-    if (root / CP_F1_FIXTURE).is_file():
-        f1.append(CP_F1_FIXTURE)
-        fx1 = json.loads((root / CP_F1_FIXTURE).read_text())
-        if fx1.get("imageId") != b:
-            problems.append(f"{CP_F1_FIXTURE}: imageId {fx1.get('imageId')} is not checkpoint_b_lez040's {b}")
-        try:
-            j1 = bytes.fromhex(str(fx1.get("journal", "")).removeprefix("0x"))
-            seal1 = bytes.fromhex(str(fx1.get("seal", "")).removeprefix("0x"))
-        except ValueError:
-            j1, seal1 = b"", b""
-        prover = str(fx1.get("prover", ""))
-        if len(j1) != 18 * 32:
-            problems.append(f"{CP_F1_FIXTURE}: its journal is {len(j1)} bytes, not 18 words")
-        elif j1[17 * 32:17 * 32 + 12] != bytes(12) or j1[-20:] == bytes(20) \
-                or not re.fullmatch(r"0x[0-9a-fA-F]{40}", prover) or j1[-20:].hex() != prover[2:].lower():
-            problems.append(f"{CP_F1_FIXTURE}: journal word 17 is not its prover {prover!r} (12 zero bytes, then a "
-                            "nonzero address)")
-        if "0x" + hashlib.sha256(j1).hexdigest() != fx1.get("journalSha256"):
-            problems.append(f"{CP_F1_FIXTURE}: journalSha256 is not the sha256 of its journal")
-        if len(seal1) != 260 or seal1[:4].hex() != GROTH16_31_SELECTOR:
-            problems.append(f"{CP_F1_FIXTURE}: its seal is not 260 bytes behind RISC Zero 3.1's selector "
-                            f"0x{GROTH16_31_SELECTOR}")
-    if (root / CP_F1_SUITE).is_file():
-        f1.append(CP_F1_SUITE)
-        m = re.search(r"CHECKPOINT_B_LEZ040_F1_IMAGE_ID\s*=\s*(0x[0-9a-fA-F]{64})", (root / CP_F1_SUITE).read_text())
-        if not m or m.group(1).lower() != b:
-            problems.append(f"{CP_F1_SUITE}: CHECKPOINT_B_LEZ040_F1_IMAGE_ID is {m.group(1) if m else 'absent'}, not "
-                            f"{b}")
+    _f1_proof(root, b, problems)
     fail_if(problems, "the v0.4.0 checkpoint programs' pins")
     lines.append(f"before F-1: checkpoint_b_lez040 {b0[:18]}… and checkpoint_lez040 {a0[:18]}… (the superseded "
                  f"record, the box's build) are what {CP_SUITE}, the four-key fixture and its proof pin"
                  + (f", and what {CP_DEPLOY_CORE} refuses" if pre is not None else ""))
     lines.append(f"since F-1: checkpoint_b_lez040 {b[:18]}… and checkpoint_lez040 {a[:18]}… (the current record) are "
-                 f"what {CP_DEPLOY_CORE}, {CP_TEMPLATE} and {CP_SUITE}'s POST_F1 constants pin"
-                 + (f", and {' and '.join(f1)}" if f1 else
-                                                                    f"; {CP_F1_FIXTURE} and {CP_F1_SUITE} not committed"))
+                 f"what {CP_DEPLOY_CORE}, {CP_TEMPLATE}, {CP_SUITE}'s POST_F1 constants, {CP_F1_SUITE} and the "
+                 f"post-F-1 proof ({CP_F1_RUN}/, its fixture {CP_F1_FIXTURE}) pin")
+    lines.append(f"the post-F-1 proof: its input is {CP_F1_PRE_INPUT} followed by the prover's 20 bytes, its journal the "
+                 "pre-F-1 meta's followed by the prover's word; the fixture's journal, digest and seal are the receipts'")
     lines.append(f"the four-key fixture's {len(CP_SHARED)} shared fields are its input's meta's; the input's sha256 is "
                  "the meta's and the proof's; the seal and journal digest are the proof's")
     return lines
