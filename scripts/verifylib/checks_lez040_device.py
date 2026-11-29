@@ -21,9 +21,9 @@ build box's logs of the binaries it proved with (box/), summary.json (summarize.
 - each proven transaction in the record is the size and sha256 its run.json states and the size its prove.log states;
 - each run's memory figures are its raw logs': run.json's GNU time block is the one in prove.log, its sampled maxima the
   maxima of samples.csv;
-- summary.json is what the logs give (summarize.py's own computation, re-run here over this tree's files), and its
-  medians, receipt and transaction sizes are also recomputed here from the runs' proof lines, apart from summarize.py;
-- README.md holds summarize.py's tables of that summary, byte for byte (its prose figures are the summary's; they are
+- summary.json is independently recomputed here in full: the proof and session figures from prove.log, the run and
+  container metadata from their JSON, and the release candidates' comparison figures from the candidates' summary;
+- README.md holds the independently generated tables of that summary, byte for byte (its prose figures are the summary's; they are
   not compared word by word);
 - lez/harness/tests/device_workload.rs's v0.4.0 pins are the record's: `PROOF` the receipts' size, the padded pairs'
   transaction bytes the proven transactions' sizes, the transitions' (user cycles, segments, cycles with padding) the
@@ -34,11 +34,11 @@ build box's logs of the binaries it proved with (box/), summary.json (summarize.
 """
 from __future__ import annotations
 
+import datetime
 import hashlib
-import importlib.util
 import json
 import re
-import sys
+import statistics
 from pathlib import Path
 
 from .core import CheckFailed, check, fail_if
@@ -61,8 +61,6 @@ STAGE_LOG = "box/stage.log"
 # What a finished, unharmed run's logs never hold (a tampered transaction's refusal panics in tampered-*.log only).
 BAD_MARKS = ("panicked at", "fatal runtime error", "Killed", "SIGKILL", "out of memory")
 PINS_LOGS = ("pins/dev-mode-v040.log", "pins/dev-mode-rc1.log")
-PROOF_LINE = re.compile(r"(?:(private claim|private burn): )?REAL PROOF: execute_and_prove ([0-9.]+) s .*?receipt \(.*?\) "
-                        r"(\d+) bytes; transaction (\d+) bytes")
 REFUSAL = "Invalid privacy preserving execution circuit proof"
 # device_workload.rs's v040 names, per proof: the padded pair, the transitions.
 PINS = {"private attestation": ("ATTEST_PADDED", "ATTEST_TRANSITIONS", "ATTEST"),
@@ -75,21 +73,202 @@ def _range(xs: list) -> str:
     return f"{xs[0]:,}" if len(xs) == 1 else f"{xs[0]:,}-{xs[-1]:,}"
 
 
-def _summarizer(root: Path):
-    """lez/results/v0.4.0/p4-minimum/summarize.py of this tree, loaded under its own name (it reads its directory)."""
-    path = root / RECORD / "summarize.py"
-    spec = importlib.util.spec_from_file_location("lez040_device_summarize", path)
-    mod = importlib.util.module_from_spec(spec)
-    saved = sys.modules.pop("summarize", None), sys.modules.pop("summarize_scale", None)
-    try:
-        spec.loader.exec_module(mod)
-    finally:
-        for name, m in zip(("summarize", "summarize_scale"), saved):
-            if m is not None:
-                sys.modules[name] = m
-            else:
-                sys.modules.pop(name, None)
-    return mod
+GIB = 1 << 30
+ANSI = re.compile(r"\x1b\[[0-9;]*m")
+TIMESTAMP = re.compile(r"^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d+)Z\s+INFO\s+(\S+):\s+(.*)$")
+LOG_PROOF = re.compile(r"^(?:(private claim|private burn): )?REAL PROOF: execute_and_prove ([\d.]+) s"
+                       r"(?: \(prove \+ settle ([\d.]+) s\))?; receipt \(succinct InnerReceipt, borsh\) "
+                       r"(\d+) bytes; transaction (\d+) bytes")
+
+
+def _timestamp(value: str) -> float:
+    return datetime.datetime.fromisoformat(value).replace(tzinfo=datetime.timezone.utc).timestamp()
+
+
+def _raw_run(rd: Path) -> dict:
+    """One run's JSON plus its proof figures parsed directly from prove.log.
+
+    A session counts as proven when the next timestamped r0vm line is over three seconds later. Sessions are assigned
+    to the next REAL PROOF line. This parser is deliberately local to the check: the record's summarize.py and the
+    release candidates' parsers are not imported or executed as oracles.
+    """
+    text = (rd / "prove.log").read_text(errors="replace")
+    events, current = [], None
+    for raw in text.splitlines():
+        line = ANSI.sub("", raw)
+        ts = TIMESTAMP.match(line)
+        if ts:
+            t, module, message = _timestamp(ts.group(1)), ts.group(2), ts.group(3)
+            if module.endswith("executor") and message.startswith("execution time"):
+                current = {"t": t}
+            elif module.endswith("session") and current is not None:
+                if message.startswith("number of segments"):
+                    current["segments"] = int(message.split(": ")[1])
+                elif message.endswith("total cycles"):
+                    current["total_cycles"] = int(message.split()[0])
+                elif "user cycles" in message:
+                    current["user_cycles"] = int(message.split()[0])
+                    events.append(("session", current["t"], current))
+                    current = None
+            if not module.endswith("session"):
+                events.append(("ts", t, None))
+        else:
+            proof = LOG_PROOF.match(line.strip())
+            if proof:
+                events.append(("proof", None, proof))
+    stamps = [t for kind, t, _ in events if kind == "ts"]
+    proofs, pending = [], []
+    for kind, t, value in events:
+        if kind == "session":
+            gap = next((later - t for later in stamps if later > t + 1e-9), None)
+            session = {k: value[k] for k in ("segments", "total_cycles", "user_cycles")}
+            session["gap_s"] = round(gap, 1) if gap is not None else None
+            if session["gap_s"] is not None and session["gap_s"] > 3:
+                pending.append(session)
+        elif kind == "proof":
+            m = value
+            proofs.append({"label": m.group(1) or PROOF_OF["tx-attest.borsh"],
+                           "execute_and_prove_s": float(m.group(2)),
+                           "prove_and_settle_s": float(m.group(3)) if m.group(3) else None,
+                           "receipt_bytes": int(m.group(4)), "tx_bytes": int(m.group(5)),
+                           "proven_sessions": pending})
+            pending = []
+    # attestation is the only default-label proof; bridge proof lines name both claim and burn explicitly.
+    for p in proofs:
+        sessions = p["proven_sessions"]
+        p.update(user_cycles=sum(s["user_cycles"] for s in sessions),
+                 segments=sum(s["segments"] for s in sessions),
+                 total_cycles=sum(s["total_cycles"] for s in sessions))
+    r = json.loads((rd / "run.json").read_text())
+    return {"run": r["run"], "exit_code": r["exit_code"], "wall_s": r["wall_s"], "gnu_time": r["gnu_time"],
+            "sampled_max": r["sampled"]["max"], "settle_exit": r["settle_exit"],
+            "tamper": [t["settle_exit"] for t in r["tamper"]], "proofs": proofs}
+
+
+def _machine(c: dict) -> dict:
+    ids = {k: v for k, v in c.get("cpuinfo_ids", []) if k in ("vendor_id", "cpu family", "model", "bogomips")}
+    env = c.get("env", {})
+    return {"nproc": c.get("nproc"), "cfs_quota_us": c.get("cgroup", {}).get("cpu/cpu.cfs_quota_us"),
+            "memory_limit_bytes": c.get("cgroup", {}).get("memory/memory.limit_in_bytes"),
+            "vendor": ids.get("vendor_id"), "family": ids.get("cpu family"), "model": ids.get("model"),
+            "bogomips": ids.get("bogomips"), "flags": c.get("cpu_flags"),
+            "cloud": env.get("MODAL_CLOUD_PROVIDER", "").replace("CLOUD_PROVIDER_", ""), "region": env.get("MODAL_REGION")}
+
+
+def _independent_summary(root: Path, job_dirs: list) -> dict:
+    """Rebuild the complete committed JSON without executing either shipped summarizer."""
+    runs = []
+    record = root / RECORD
+    for job in JOBS:
+        for d in sorted(d for d in job_dirs if d.name == job):
+            c = json.loads((d / "container.json").read_text())
+            for rd in sorted(d.glob("run-*"), key=lambda p: int(p.name.split("-")[1])):
+                runs.append({"job": job, "container": str(d.relative_to(record)), "machine": _machine(c),
+                             "cpus": int(c.get("nproc")), "r0vm": c.get("r0vm_version"), "image_ids": c.get("image_ids"),
+                             "inputs_equal_manifest": c.get("input_hashes_equal_manifest"), **_raw_run(rd)})
+    rc = json.loads((root / RC / "summary-pad.json").read_text())["proofs"]
+    out = {"runs": runs, "proofs": {}}
+    for label in PROOF_OF.values():
+        got = [(r, p) for r in runs for p in r["proofs"] if p["label"] == label and r["cpus"] == 8]
+        if not got:
+            continue
+        times = [p["execute_and_prove_s"] for _, p in got]
+        circuit = [max(p["proven_sessions"], key=lambda s: s["user_cycles"]) for _, p in got]
+        transitions = [sorted((s for s in p["proven_sessions"] if s is not c), key=lambda s: s["user_cycles"])
+                       for (_, p), c in zip(got, circuit)]
+        med = round(statistics.median(times), 1)
+        med_rc = rc[label]["median_s"]["8"]
+        out["proofs"][label] = {
+            "execute_and_prove_s": times, "median_s": med,
+            "user_cycles": sorted({p["user_cycles"] for _, p in got}),
+            "segments": sorted({p["segments"] for _, p in got}),
+            "total_cycles": sorted({p["total_cycles"] for _, p in got}),
+            "circuit_user_cycles": sorted({s["user_cycles"] for s in circuit}),
+            "circuit_segments_total_cycles": sorted({(s["segments"], s["total_cycles"]) for s in circuit}),
+            "transitions": sorted({tuple((s["user_cycles"], s["segments"], s["total_cycles"]) for s in session)
+                                   for session in transitions}),
+            "peak_rss_gib": round(max(int(r["gnu_time"].get("max_rss_kib", 0)) * 1024 for r, _ in got) / GIB, 2),
+            "peak_container_gib": round(max(r["sampled_max"]["cgroup_current_bytes"] for r, _ in got) / GIB, 2),
+            "receipt_bytes": sorted({p["receipt_bytes"] for _, p in got}),
+            "tx_bytes": sorted({p["tx_bytes"] for _, p in got}),
+            "settled_with_receipt_verified": sum(1 for r, _ in got if r["settle_exit"] == 0), "of": len(got),
+            "tamper_settle_exits": [t for r, _ in got for t in r["tamper"]],
+            "release_candidates_padded_median_s_8cpu": med_rc,
+            "release_candidates_circuit_user_cycles": rc[label]["circuit_user_cycles"],
+            "over_release_candidates": round(med / med_rc, 2),
+        }
+    at16 = {}
+    for label in PROOF_OF.values():
+        got = [(r, p) for r in runs for p in r["proofs"] if p["label"] == label and r["cpus"] == 16]
+        if not got:
+            continue
+        times = [p["execute_and_prove_s"] for _, p in got]
+        med = round(statistics.median(times), 1)
+        med_rc = rc[label]["median_s"]["16"]
+        at16[label] = {
+            "execute_and_prove_s": times, "median_s": med,
+            "user_cycles": sorted({p["user_cycles"] for _, p in got}),
+            "circuit_user_cycles": sorted({max(p["proven_sessions"], key=lambda s: s["user_cycles"])["user_cycles"]
+                                           for _, p in got}),
+            "peak_rss_gib": round(max(int(r["gnu_time"].get("max_rss_kib", 0)) * 1024 for r, _ in got) / GIB, 2),
+            "peak_container_gib": round(max(r["sampled_max"]["cgroup_current_bytes"] for r, _ in got) / GIB, 2),
+            "receipt_bytes": sorted({p["receipt_bytes"] for _, p in got}),
+            "tx_bytes": sorted({p["tx_bytes"] for _, p in got}),
+            "settled_with_receipt_verified": sum(1 for r, _ in got if r["settle_exit"] == 0), "of": len(got),
+            "release_candidates_padded_median_s_16cpu": med_rc, "over_release_candidates": round(med / med_rc, 2),
+        }
+    if at16:
+        out["at_16_cpus"] = at16
+    return json.loads(json.dumps(out))
+
+
+def _short_machine(m: dict) -> str:
+    cpu = {("AuthenticAMD", "25", "1"): "AMD Zen 3", ("AuthenticAMD", "25", "17"): "AMD Zen 4",
+           ("GenuineIntel", "6", "85"): "Intel Xeon (Skylake/Cascade Lake)",
+           ("GenuineIntel", "6", "106"): "Intel Xeon (Ice Lake)",
+           ("GenuineIntel", "6", "143"): "Intel Xeon (Sapphire Rapids)"}.get(
+               (m["vendor"], m["family"], m["model"]), f"{m['vendor']} family {m['family']} model {m['model']}")
+    return f"{cpu}, {m['cloud']} {m['region']}"
+
+
+def _independent_table(s: dict) -> str:
+    def rng(xs):
+        return f"{xs[0]:,}" if len(xs) == 1 else f"{xs[0]:,}–{xs[-1]:,}"
+
+    def cell(xs):
+        return " / ".join(f"{x:.1f}" for x in xs)
+
+    rows = ["| proof (padded, LEZ v0.4.0) | 8 CPUs: `execute_and_prove` (s), each run | median | release candidates' "
+            "median (s) | user cycles proven (segments) | LEZ's circuit: user cycles | its segments (cycles with padding) "
+            "| peak GiB, r0vm RSS / container | receipt (B) | transaction (B) | settled, receipt verified |",
+            "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|"]
+    for label, p in s["proofs"].items():
+        rows.append(
+            f"| {label} | {cell(p['execute_and_prove_s'])} | {p['median_s']} | "
+            f"{p['release_candidates_padded_median_s_8cpu']} ({p['over_release_candidates']}×) | "
+            f"{rng(p['user_cycles'])} ({'/'.join(map(str, p['segments']))}) | {rng(p['circuit_user_cycles'])} | "
+            f"{', '.join(f'{a} ({b:,})' for a, b in p['circuit_segments_total_cycles'])} | "
+            f"{p['peak_rss_gib']:.2f} / {p['peak_container_gib']:.2f} | {rng(p['receipt_bytes'])} | "
+            f"{rng(p['tx_bytes'])} | {p['settled_with_receipt_verified']} of {p['of']} |")
+    if s.get("at_16_cpus"):
+        rows += ["", "| proof (padded, LEZ v0.4.0) | 16 CPUs: `execute_and_prove` (s), each run | median | release "
+                 "candidates' median (s) | LEZ's circuit: user cycles | peak GiB, r0vm RSS / container | receipt (B) | "
+                 "transaction (B) | settled, receipt verified |",
+                 "|---|---|---:|---:|---:|---:|---:|---:|---|"]
+        for label, p in s["at_16_cpus"].items():
+            rows.append(
+                f"| {label} | {cell(p['execute_and_prove_s'])} | {p['median_s']} | "
+                f"{p['release_candidates_padded_median_s_16cpu']} ({p['over_release_candidates']}×) | "
+                f"{rng(p['circuit_user_cycles'])} | "
+                f"{p['peak_rss_gib']:.2f} / {p['peak_container_gib']:.2f} | {rng(p['receipt_bytes'])} | "
+                f"{rng(p['tx_bytes'])} | {p['settled_with_receipt_verified']} of {p['of']} |")
+    rows += ["", "| container (job, run) | CPUs | CPU, cloud region | r0vm | `execute_and_prove` (s) | tamper: settle exit |",
+             "|---|---:|---|---|---|---|"]
+    for r in s["runs"]:
+        times = "; ".join(f"{p['label']} {p['execute_and_prove_s']:.1f}" for p in r["proofs"])
+        rows.append(f"| `{r['container']}` run {r['run']} | {r['machine']['nproc']} | {_short_machine(r['machine'])} | "
+                    f"{r['r0vm']} | {times} | {r['tamper'] or '–'} |")
+    return "\n".join(rows)
 
 
 def _ids(root: Path) -> dict:
@@ -136,8 +315,9 @@ def _stage(root: Path, problems: list) -> tuple[list, dict]:
        title="LEZ v0.4.0's device proofs at the declared minimum: real proofs, verified, summarized and pinned",
        what=f"{RECORD}/: each container's binaries, prover and limits; each run's exit, settlement and tamper refusal; "
             f"the proven transactions; summary.json and README.md's tables; {SUITE}'s v0.4.0 pins",
-       against=f"the containers' own records, the v0.4.0 guests' ids ({IDS}), summarize.py re-run over the logs",
-       inputs=(RECORD, f"{RC}/summarize.py", f"{RC}/summarize_scale.py", f"{RC}/summary-pad.json", IDS, SUITE))
+       against=f"the containers' own records, raw proof/session logs, the v0.4.0 guests' ids ({IDS}), and the release "
+               "candidates' independently recorded figures",
+       inputs=(RECORD, f"{RC}/summary-pad.json", IDS, SUITE))
 def lez040_run_device(ctx):
     root = ctx.root
     problems, lines = [], []
@@ -262,33 +442,13 @@ def lez040_run_device(ctx):
         elif minimum[job] == 0:
             problems.append(f"{RECORD}/runs/*/{job}: no container at the declared minimum (8 CPUs)")
     fail_if(problems, "the device proofs' runs")
-    mod = _summarizer(root)
-    summary = json.loads(json.dumps(mod.summary()))
+    summary = _independent_summary(root, job_dirs)
     committed = json.loads((root / RECORD / "summary.json").read_text())
     if committed != summary:
-        problems.append(f"{RECORD}/summary.json is not what the runs' logs give (summarize.py)")
-    # summarize.py's medians and sizes, recomputed from the runs' own proof lines (at 8 CPUs) without summarize.py
-    times, sizes = {}, {}
-    for d in job_dirs:
-        if json.loads((d / "container.json").read_text()).get("nproc") != "8":
-            continue
-        default = {"attest-pad": "private attestation", "bridge-pad": "private claim"}[d.name]
-        for rd in d.glob("run-*"):
-            for line in json.loads((rd / "run.json").read_text()).get("proof_lines") or []:
-                m = PROOF_LINE.search(line)
-                if m:
-                    label = m.group(1) or default
-                    times.setdefault(label, []).append(float(m.group(2)))
-                    sizes.setdefault(label, set()).add((int(m.group(3)), int(m.group(4))))
-    for label, p in summary["proofs"].items():
-        ts = sorted(times.get(label, []))
-        med = round((ts[len(ts) // 2] if len(ts) % 2 else (ts[len(ts) // 2 - 1] + ts[len(ts) // 2]) / 2), 1) if ts else None
-        if med != p["median_s"] or sizes.get(label) != {(p["receipt_bytes"][0], p["tx_bytes"][0])}:
-            problems.append(f"{RECORD}/summary.json: {label}'s median or sizes ({p['median_s']}, {p['receipt_bytes']}, "
-                            f"{p['tx_bytes']}) are not the runs' proof lines' ({med}, {sorted(sizes.get(label, []))})")
+        problems.append(f"{RECORD}/summary.json is not independently recomputed from the raw runs")
     readme = (root / RECORD / "README.md").read_text()
-    if mod.table(summary) not in readme:
-        problems.append(f"{RECORD}/README.md does not hold summarize.py's tables of summary.json")
+    if _independent_table(summary) not in readme:
+        problems.append(f"{RECORD}/README.md does not hold the independently recomputed summary's tables")
     block = _v040_block((root / SUITE).read_text())
     m = re.search(r"const PROOF: usize = ([0-9_]+);", block)
     receipts = {b for p in summary["proofs"].values() for b in p["receipt_bytes"]}

@@ -163,10 +163,20 @@ class Lez040DeviceTamperTests(unittest.TestCase):
         (self.bridge / "run-2" / "samples.csv").unlink()
         self.assert_fails("are not samples.csv's")
 
-    def test_13n_a_changed_summarizer_is_caught_by_the_recomputation(self):
+    def test_13n_an_oracle_summarizer_cannot_move_peak_memory_away_from_the_logs(self):
+        # Review M5: make the record's own summarizer and all of its products agree on a false figure, while leaving
+        # the raw logs alone. Passing its summarizer as the oracle used to accept this; raw recomputation must not.
         f = self.tmp / RECORD / "summarize.py"
-        f.write_text(f.read_text().replace("med = round(statistics.median(times), 1)", "med = round(max(times), 1)", 1))
+        old = '"peak_rss_gib": round(max(int(r["gnu_time"].get("max_rss_kib", 0)) * 1024 for r, _ in got) / GIB, 2),'
+        new = old[:-1] + " + 1,"
+        self.assertIn(old, f.read_text())
+        f.write_text(f.read_text().replace(old, new, 1))
         import subprocess
+        for name in ("summarize.py", "summarize_scale.py"):
+            source = ROOT / checks_lez040_device.RC / name
+            target = self.tmp / checks_lez040_device.RC / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, target)
         subprocess.run([sys.executable, "-I", str(f)], check=True, capture_output=True)
         out = subprocess.run([sys.executable, "-I", str(f)], check=True, capture_output=True, text=True).stdout
         readme = self.tmp / RECORD / "README.md"
@@ -174,7 +184,7 @@ class Lez040DeviceTamperTests(unittest.TestCase):
         start = text.index("## Result\n\n") + len("## Result\n\n")
         end = text.index("\n\n`execute_and_prove` is the binary's own timer")
         readme.write_text(text[:start] + out.rstrip("\n") + text[end:])
-        self.assert_fails("are not the runs' proof lines'")
+        self.assert_fails("summary.json is not independently recomputed from the raw runs")
 
     def test_13o_an_executor_count_unlike_the_pin_fails(self):
         _replace(self.attest / "run-1" / "prove.log", "| 38,835 |", "| 38,836 |")
@@ -244,13 +254,13 @@ class Lez040DeviceTamperTests(unittest.TestCase):
     def test_20_a_summary_figure_fails(self):
         _edit_json(self.tmp / RECORD / "summary.json",
                    lambda s: s["proofs"]["private burn"].update(median_s=s["proofs"]["private burn"]["median_s"] + 1))
-        self.assert_fails("summary.json is not what the runs' logs give")
+        self.assert_fails("summary.json is not independently recomputed from the raw runs")
 
     def test_21_a_readme_table_number_fails(self):
         s = json.loads((ROOT / RECORD / "summary.json").read_text())
         tx = s["proofs"]["private claim"]["tx_bytes"][0]
         _replace(self.tmp / RECORD / "README.md", f"| {tx:,} |", f"| {tx + 1:,} |")
-        self.assert_fails("README.md does not hold summarize.py's tables")
+        self.assert_fails("README.md does not hold the independently recomputed summary's tables")
 
     def test_30_a_padded_pin_fails(self):
         s = json.loads((ROOT / RECORD / "summary.json").read_text())
