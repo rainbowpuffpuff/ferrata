@@ -7,14 +7,14 @@
 ## Context
 
 RFP-022 R.4 asks that "A valid claim remains valid indefinitely; later chain activity must never invalidate a user's
-outstanding entitlement." Its row (`docs/requirements-status.md`) names three exceptions; this record is about the first.
-The vault verifies through RISC Zero's unmodified `RiscZeroVerifierEmergencyStop`, whose owner is renounced, so only a
-proof of exploit of the verifier trips it (ADR 0016). Once it is tripped every call that needs a proof reverts, and
-since D13 rule (B) finalisations and refunds do too: "After a stop nothing more is released or refunded" (ADR 0016,
+outstanding entitlement." Its row (`docs/requirements-status.md`) names three exceptions; this record is about the
+first. The vault verifies through RISC Zero's unmodified `RiscZeroVerifierEmergencyStop`, whose owner is renounced, so
+only a proof of exploit of the verifier trips it (ADR 0016). Once it is tripped every call that needs a proof reverts,
+and since D13 rule (B) finalisations and refunds do too: "After a stop nothing more is released or refunded" (ADR 0016,
 which also records that D8 had kept refunds open for a sunset checkpoint finalised first). Only `owed` balances stay
 payable. A burn already under an accepted burn root, and a deposit that LEZ never imported, above a sunset boundary
-finalised before the stop, stay in escrow for good, although the vault holds every fact that decides them: the root,
-the boundary, the deposit tree. Nothing about them needs a new proof, only the old one.
+finalised before the stop, stay in escrow for good, although the vault holds every fact that decides them: the root, the
+boundary, the deposit tree. Nothing about them needs a new proof: what decides them was proven before the stop.
 
 ## Options considered
 
@@ -22,8 +22,8 @@ the boundary, the deposit tree. Nothing about them needs a new proof, only the o
    (its stranded escrow is the accepted cost).
 2. Two proof systems committed at deployment, each with its own image ids and stop, so that a stop of one leaves the
    other proving new checkpoints, burns and sunsets. *Reconstructed for contrast* (it removes the exception only if the
-   second system is independent and sound; RISC Zero at another version is not independent; this repository has no
-   second proof system and real proofs of one)
+   second system is independent and sound; RISC Zero at another version is not independent; this repository has
+   neither a second proof system nor real proofs from one)
 3. An administrator's rescue after the stop: an allow-list of payees, or a successor vault that takes the escrow.
    *Ruled out:* RFP-022 Sec.9 (recovery "must still be claimed by the depositor or burner proving their own
    entitlement", "not by an admin authority or any other party identifying who owns what"; ADR 0033).
@@ -67,37 +67,51 @@ and rule (B)'s `finalizeAttested` checks the stop itself. So every root and the 
 the stop were finalised before it, and revocation, the one thing that still changes them, only takes facts away. The
 exits continue those positions and keep the stop's containment of anything new: no new root, no new boundary.
 
-The trust this adds: a root or sunset accepted before the stop, when the verifier was already
-unsound (the stop is tripped after an exploit is known, not when it begins), is now paid against once it can no longer
-be revoked, within the release caps and freezes; under D13 the stop froze it with the honest ones. The exits wait for
-irrevocability for that reason: the freeze authority, warned by the stop, gets each checkpoint's whole revocation
-window to revoke a root it doubts, even where a token's release delay is shorter; refunds already waited for it (D5).
-That wait only delays a payment, never refuses one for good. No new party or root source is added, and no role chooses
-a payee: the burner proves its burn by its own secret and the recipient COut binds, the depositor by the leaf that names
-it.
+The trust this adds: a root or sunset accepted before the stop, perhaps while the verifier was already unsound (the stop
+is tripped once an exploit is known, not when it begins), is now paid against once it can no longer be revoked, within
+the release caps and freezes; under D13 the stop froze it with the honest ones. The exits wait for irrevocability for
+that reason: they never pay against a root its checkpoint's revocation window still covers, even where a token's release
+delay is shorter, so whatever remains of that window after the stop is the freeze authority's to revoke a root it
+doubts; refunds already waited for it (D5). That wait only delays a payment, never refuses one for good. No new party or
+root source is added, and no role chooses a payee: the burner proves its burn by its own secret and the recipient COut
+binds, the depositor by the leaf that names it.
+
+The stop's timing is the exploit holder's to choose, and that sharpens the trade: a root forged before the stop and left
+unrevoked until its window has passed is paid by the exits at the release caps' rate once its holder trips the stop,
+where FerrataVaultV040 would halt, and honest exits race it for the same escrow. Revocation cannot reach that root any
+more; the one lever left is to keep renewing the release freeze, which holds the honest exits too, as ADR 0033's runbook
+does. A remedy would be a post-stop revocation window (a permissionless call records when the stop was first seen, and
+for one window after it the freeze authority may revoke any checkpoint for the exits): a new reject-only power of that
+key, which could also strand honest burns, so not built and left for the owner to decide.
 
 The witness is public once sent, so the exit takes no relay fee: a copy of a pending exit pays the same recipient the
 same amount and its sender nothing, while a copy naming a fee would have taken it from the recipient. The recipient pays
-its own gas or finds someone who does it for free. The release is no longer private: burnIndex, the path and r (the
-burn note's tag, published on LEZ) link it to its burn, which the proof keeps hidden; sOut reveals nothing about the
-wallet's key. The exits are a fallback for after a stop, not a second way to release.
+its own gas or finds someone who does it for free (a fee the recipient signs over would allow paid relaying; not built).
+A copy can also name another accepted, irrevocable root that holds the same leaf (every later burn root holds every
+earlier burn): it pays the same recipient the same amount, but credits the checkpoint fee to that root's prover, and the
+original transaction then fails as a replay; the proof binds its root in the journal, the witness does not. The release
+is no longer private: burnIndex, the path and r (the burn note's tag, published on LEZ) link it to its burn, which the
+proof keeps hidden; sOut reveals nothing about the wallet's key. The exits are a fallback for after a stop, not a second
+way to release.
 
 What it does not cover, which stays in escrow after a stop as in FerrataVaultV040: a burn under no accepted root (burnt
 after the last checkpoint finalised before the stop, in a pending candidate, or under a root revoked after it); a
 wrapped token not burnt; a never-imported deposit with no sunset checkpoint finalised before the stop. Exceptions two
 and three of the R.4 row (an unsound verifier with no proof of exploit, ADR 0033; a LEZ change the checkpoint program
 cannot follow) are untouched; option 4's direct release could serve the second only with a trigger other than the stop,
-not built. So R.4 stays in part: removing the first exception needs option 2.
+not built. So R.4 stays in part: removing the first exception needs option 2. As in FerrataVaultV040, the freeze
+authority should retire the vault at the stop: without a sunset finalised before it, deposits stay open, and a deposit
+made after the stop can never come back out: no root can carry its burn, and no boundary its refund.
 
 Costs: V040's submission body now exists twice, inline in FerrataVaultV040 and in FerrataRegistry for this vault; the
 F-1 suite runs on both (`ProverBindingExitsTest`, `ZoneBridgeV040ExitsTest`). The library reads the vault's state
 through its own getters, which costs gas: `submitCandidate` takes 416,943 gas with RISC Zero's real verifier against
 FerrataVaultV040's 411,355 on the same real seal (`forge test --isolate --match-test
-test_f1real_acceptedUnderItsProver_finalAndBothReleasesPayTheProver -vv`), and it writes FerrataVault's private
-`_tokens` mapping at its fixed slot 53, pinned by a test. `releaseAfterStop` takes 266,677 gas (an ETH release that
-credits a checkpoint fee) and `refundAfterStop` 159,869 (`forge test --isolate --match-test test_exits_gas -vv`; neither
-calls the verifier, only the stop's `paused`). A fresh deployment of FerrataVault or FerrataVaultV040 would link a
-library with a larger dispatcher; their runtime bytecode is unchanged apart from the metadata hash.
+test_f1real_acceptedUnderItsProver_finalAndBothReleasesPayTheProver -vv`), and it reads FerrataVault's private `_tokens`
+mapping at its fixed slot 53, pinned by a test. `releaseAfterStop` takes 266,677 gas (an ETH release that credits a
+checkpoint fee) and `refundAfterStop` 159,869 (`forge test --isolate --match-test test_exits_gas -vv`; neither calls the
+verifier, only the stop's `paused`). A fresh deployment of FerrataVault or FerrataVaultV040 would link a library with a
+larger dispatcher; their runtime bytecode is unchanged apart from the metadata hash.
 
 ## Sources
 

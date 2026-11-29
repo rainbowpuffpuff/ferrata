@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 pragma solidity ^0.8.26;
 
-import {Pausable} from "openzeppelin/contracts/utils/Pausable.sol";
 import {ReentrancyGuardTransient} from "@openzeppelin/contracts/utils/ReentrancyGuardTransient.sol";
+import {Pausable} from "openzeppelin/contracts/utils/Pausable.sol";
 
 import {FerrataRegistry} from "../src/FerrataRegistry.sol";
 import {FerrataVault} from "../src/FerrataVault.sol";
 import {FerrataVaultV040} from "../src/FerrataVaultV040.sol";
 import {FerrataVaultV040Exits} from "../src/FerrataVaultV040Exits.sol";
 import {IRiscZeroVerifier} from "../src/interfaces/IRiscZeroVerifier.sol";
-import {MockRiscZeroVerifier} from "./mocks/MockVerifiers.sol";
-import {ReentrantRecipient} from "./mocks/MockRecipients.sol";
 import {ProverBindingTest} from "./ProverBinding.t.sol";
+import {ReentrantRecipient} from "./mocks/MockRecipients.sol";
+import {MockRiscZeroVerifier} from "./mocks/MockVerifiers.sol";
 import {ReferenceMerkle} from "./utils/ReferenceMerkle.sol";
 import {VaultTestBase} from "./utils/VaultTestBase.sol";
 
@@ -163,7 +163,8 @@ contract StopExitsTest is VaultTestBase {
         verifier.accept(CHECKPOINT_IMAGE_ID, sha256(bytes.concat(words, bytes32(uint256(uint160(p))))));
     }
 
-    /// @dev Accepts `burnRoot` on `v` through FerrataVaultV040's submission and the deployment's rule; returns the index.
+    /// @dev Accepts `burnRoot` on `v` through FerrataVaultV040's submission and the deployment's rule; returns the
+    ///      index.
     function _acceptOn(FerrataVaultV040Exits v, bytes32 burnRoot, uint64 imported, bool sunset)
         internal
         returns (uint256)
@@ -250,7 +251,8 @@ contract StopExitsTest is VaultTestBase {
 
     /// The same exit under rule (A): the root was finalised with the candidate's beacon and a second proof.
     function test_exits_release_ruleA() public {
-        FerrataVaultV040Exits va = new FerrataVaultV040Exits(_deployment(IRiscZeroVerifier(address(estop)), LEZ_CONFIG_ID));
+        FerrataVaultV040Exits va =
+            new FerrataVaultV040Exits(_deployment(IRiscZeroVerifier(address(estop)), LEZ_CONFIG_ID));
         _registerDefaultTokens(va);
         _fund(va);
         bytes32 root = _root(va);
@@ -317,15 +319,11 @@ contract StopExitsTest is VaultTestBase {
         _accept(root);
         _stop();
         vm.warp(_irrevocableAt(xv, root));
-        hook.setHook(
-            address(xv), abi.encodeCall(xv.releaseAfterStop, (_requestFor(xv, 1), _witness(xv, 1)))
-        );
+        hook.setHook(address(xv), abi.encodeCall(xv.releaseAfterStop, (_requestFor(xv, 1), _witness(xv, 1))));
         _exitRelease(_requestFor(xv, 0), _witness(xv, 0));
         assertTrue(hook.hookCalled());
         assertFalse(hook.hookSucceeded());
-        assertEq(
-            bytes4(hook.hookReturnData()), ReentrancyGuardTransient.ReentrancyGuardReentrantCall.selector
-        );
+        assertEq(bytes4(hook.hookReturnData()), ReentrancyGuardTransient.ReentrancyGuardReentrantCall.selector);
         assertEq(address(hook).balance, 1 ether - checkpointFee);
         assertFalse(xv.nullifierUsed(_nOut(burns[1].sOut)));
     }
@@ -437,6 +435,8 @@ contract StopExitsTest is VaultTestBase {
         _expectExitRevert(r, abi.encode(index + 1, siblings, sOut, tag), badPath);
         _expectExitRevert(r, abi.encode(index ^ (1 << 20), siblings, sOut, tag), badPath);
         _expectExitRevert(r, abi.encode(index + (1 << 32), siblings, sOut, tag), badPath);
+        // index + 2**64: the same leaf (it takes 64 bits) and the same path bits, refused by the index bound only.
+        _expectExitRevert(r, abi.encode(index + (1 << 64), siblings, sOut, tag), badPath);
         _expectExitRevert(r, abi.encode(index, siblings, sOut, bytes32(uint256(tag) ^ 1)), badPath);
         bytes32[32] memory bent = siblings;
         bent[31] = bytes32(uint256(bent[31]) ^ 1);
@@ -490,9 +490,8 @@ contract StopExitsTest is VaultTestBase {
     function test_exits_release_aBurnForAnotherVaultOrChainIsRefused() public {
         Burn memory b = burns[0];
         bytes32[] memory leaves = _leaves(xv);
-        leaves[b.index] = _burnLeaf(
-            LEZ_CONFIG_ID, b.index, ETH, 1 ether, _cOut(b.sOut, block.chainid, address(vault), b.to), b.tag
-        );
+        leaves[b.index] =
+            _burnLeaf(LEZ_CONFIG_ID, b.index, ETH, 1 ether, _cOut(b.sOut, block.chainid, address(vault), b.to), b.tag);
         leaves[6] = _burnLeaf(LEZ_CONFIG_ID, 6, ETH, 1 ether, _cOut(b.sOut, 1, address(xv), b.to), b.tag);
         bytes32 root = ReferenceMerkle.root(leaves);
         _accept(root);
@@ -542,12 +541,9 @@ contract StopExitsTest is VaultTestBase {
 
     /// Any burn index below 2**32, every direction bit exercised: a tree whose only burn sits at `index` (the other
     /// leaves empty, so its siblings are the empty subtrees), built with the reference tree, not the vault's code.
-    function testFuzz_exits_release_anyIndexOfASparseTree(uint32 index, bytes32 sOut, bytes32 tag, address to)
-        public
-    {
+    function testFuzz_exits_release_anyIndexOfASparseTree(uint32 index, bytes32 sOut, bytes32 tag, address to) public {
         vm.assume(to != address(0) && to.code.length == 0 && uint160(to) > 0xffff);
-        bytes32 leaf =
-            _burnLeaf(LEZ_CONFIG_ID, index, ETH, 0.1 ether, _cOut(sOut, block.chainid, address(xv), to), tag);
+        bytes32 leaf = _burnLeaf(LEZ_CONFIG_ID, index, ETH, 0.1 ether, _cOut(sOut, block.chainid, address(xv), to), tag);
         bytes32[] memory zeros = ReferenceMerkle.zeroHashes();
         bytes32[] memory siblings = new bytes32[](32);
         bytes32[32] memory path;
@@ -586,6 +582,36 @@ contract StopExitsTest is VaultTestBase {
         assertFalse(xv.nullifierUsed(_nOut(burns[0].sOut)));
     }
 
+    /// The rest of `release`'s checks hold too: an unregistered token, escrow short of the denomination, the global
+    /// release bucket, and a release delay equal to the revocation window (whose last second is never a release
+    /// second).
+    function test_exits_release_theRestOfReleasesChecks() public {
+        vm.prank(admin);
+        xv.setReleaseDelay(ETH, REVOKE_WINDOW);
+        bytes32 root = _root(xv);
+        _accept(root);
+        _stop();
+        FerrataVault.ReleaseRequest memory r = _requestFor(xv, 0);
+        bytes memory w = _witness(xv, 0);
+        vm.warp(_irrevocableAt(xv, root) - 1);
+        _expectExitRevert(r, w, FerrataVault.ReleaseDelayNotElapsed.selector);
+        vm.warp(_irrevocableAt(xv, root));
+
+        FerrataVault.ReleaseRequest memory x = _copyRequest(r);
+        x.token = address(0xBEEF);
+        _expectExitRevert(x, w, FerrataVault.TokenNotRegistered.selector);
+        x = _copyRequest(r);
+        x.denomIndex = 2; // 10 ETH: more than the ETH escrow
+        _expectExitRevert(x, w, FerrataVault.InsufficientEscrow.selector);
+
+        vm.prank(admin);
+        xv.setGlobalCap(FerrataVault.Direction.Release, 1, 0);
+        _expectExitRevert(r, w, FerrataVault.GlobalReleaseCapExceeded.selector);
+        vm.prank(admin);
+        xv.setGlobalCap(FerrataVault.Direction.Release, UNLIMITED, 0);
+        _exitRelease(r, w);
+    }
+
     // ------------------------------------------------------------------------------------------------------------
     // refundAfterStop
     // ------------------------------------------------------------------------------------------------------------
@@ -598,9 +624,8 @@ contract StopExitsTest is VaultTestBase {
             leaves[3 * i] = _leafHash(uint64(3 * i), alice, ETH, 1 ether, keccak256(abi.encode("escrow ETH 1", i)));
             leaves[3 * i + 1] =
                 _leafHash(uint64(3 * i + 1), alice, ETH, 0.1 ether, keccak256(abi.encode("escrow ETH 0", i)));
-            leaves[3 * i + 2] = _leafHash(
-                uint64(3 * i + 2), alice, address(usdc), 1000e6, keccak256(abi.encode("escrow USDC 1", i))
-            );
+            leaves[3 * i + 2] =
+                _leafHash(uint64(3 * i + 2), alice, address(usdc), 1000e6, keccak256(abi.encode("escrow USDC 1", i)));
         }
         _depositInto(xv, bob, ETH, 0, keccak256("bob, never imported"));
         leaves[6] = _leafHash(6, bob, ETH, 0.1 ether, keccak256("bob, never imported"));
@@ -727,9 +752,8 @@ contract StopExitsTest is VaultTestBase {
             leaves[3 * i] = _leafHash(uint64(3 * i), alice, ETH, 1 ether, keccak256(abi.encode("escrow ETH 1", i)));
             leaves[3 * i + 1] =
                 _leafHash(uint64(3 * i + 1), alice, ETH, 0.1 ether, keccak256(abi.encode("escrow ETH 0", i)));
-            leaves[3 * i + 2] = _leafHash(
-                uint64(3 * i + 2), alice, address(usdc), 1000e6, keccak256(abi.encode("escrow USDC 1", i))
-            );
+            leaves[3 * i + 2] =
+                _leafHash(uint64(3 * i + 2), alice, address(usdc), 1000e6, keccak256(abi.encode("escrow USDC 1", i)));
         }
         uint256 total = _depositTotal(xv, ETH, 0);
         vm.deal(address(hook), 2 * total);

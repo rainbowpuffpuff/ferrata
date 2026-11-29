@@ -865,9 +865,9 @@ library FerrataRegistry {
         _releaseFeesAndPayouts(_tokens(), states, schedules, escrowed, owed, totalOwed, r, prover);
     }
 
-    /// @notice The refund of FerrataVaultV040Exits after the stop (`refundAfterStop`, which documents it): FerrataVault's
-    ///         `refund` checks and effects without its stop check, up to the payout; returns the amount, which the vault
-    ///         counts against the release caps and pays.
+    /// @notice The refund of FerrataVaultV040Exits after the stop (`refundAfterStop`, which documents it):
+    ///         FerrataVault's `refund` checks and effects without its stop check, up to the payout; returns the amount,
+    ///         which the vault counts against the release caps and pays.
     /// @dev Runs by DELEGATECALL; reads the vault's state through its own getters.
     function refundAfterStop(
         mapping(uint64 leafIndex => bool) storage refunded,
@@ -893,8 +893,8 @@ library FerrataRegistry {
     }
 
     /// @dev The release statement of the release guest (bridge-core `outbound::verify_release`), in Solidity: COut from
-    ///      sOut, the chain, this vault and the recipient; the burn leaf from the configuration, burnIndex, token, amount,
-    ///      COut and r; its depth-32 path, whose direction bits are burnIndex (< 2**32), to `r.burnRoot`; and
+    ///      sOut, the chain, this vault and the recipient; the burn leaf from the configuration, burnIndex, token,
+    ///      amount, COut and r; its depth-32 path, whose direction bits are burnIndex (< 2**32), to `r.burnRoot`; and
     ///      NOut = sha256("ferrata/nf-out/v2" || sOut) equal to `r.nullifier`.
     function _checkBurnWitness(
         FerrataVault.ReleaseRequest calldata r,

@@ -3,10 +3,10 @@ pragma solidity ^0.8.26;
 
 // RFP-022 R.4 option 1A (ADR 0064) with real data: FerrataVaultV040Exits under RISC Zero's real Groth16 verifier 3.1.0
 // and its emergency stop, at the address and chain id the LEZ v0.4.0 round trip's journals name. The suite of
-// ZoneBridgeV040F1.t.sol runs on it (the post-F-1 rule (B) checkpoint's real seal, its prover, both real release seals),
-// and then the stop: both burns of the round trip (one public, one private) are released from the release program's
-// recorded private inputs (e2e/runs/zone-bridge-v040/releases/release-*.input, the 1340-byte inputs their real proofs
-// were made from), with no proof, to the recipient their COut binds, for what the proofs paid on anvil.
+// ZoneBridgeV040F1.t.sol runs on it (the post-F-1 rule (B) checkpoint's real seal, its prover, both real release
+// seals), and then the stop: both burns of the round trip (one public, one private) are released from the release
+// program's recorded private inputs (e2e/runs/zone-bridge-v040/releases/release-*.input, the 1340-byte inputs their
+// real proofs were made from), with no proof, to the recipient their COut binds, for what the proofs paid on anvil.
 
 import {Pausable} from "openzeppelin/contracts/utils/Pausable.sol";
 import {RiscZeroVerifierEmergencyStop} from "risc0/RiscZeroVerifierEmergencyStop.sol";
@@ -138,9 +138,8 @@ contract ZoneBridgeV040ExitsTest is ZoneBridgeV040F1Test {
         vm.warp(block.timestamp + REVOKE_WINDOW + 1);
         ReleaseInput memory x = _input("public-0");
         vm.expectRevert(FerrataVault.NullifierAlreadyUsed.selector);
-        FerrataVaultV040Exits(payable(address(vault))).releaseAfterStop(
-            r, abi.encode(uint256(x.burnIndex), x.siblings, x.sOut, x.tag)
-        );
+        FerrataVaultV040Exits(payable(address(vault)))
+            .releaseAfterStop(r, abi.encode(uint256(x.burnIndex), x.siblings, x.sOut, x.tag));
     }
 
     /// @notice Before the stop the exit is closed, even with a real witness under the real root.
@@ -150,8 +149,7 @@ contract ZoneBridgeV040ExitsTest is ZoneBridgeV040F1Test {
         (FerrataVault.ReleaseRequest memory r,) = _releaseAt(1);
         ReleaseInput memory x = _input("private-1");
         vm.expectRevert(FerrataVaultV040Exits.VerifierNotStopped.selector);
-        FerrataVaultV040Exits(payable(address(vault))).releaseAfterStop(
-            r, abi.encode(uint256(x.burnIndex), x.siblings, x.sOut, x.tag)
-        );
+        FerrataVaultV040Exits(payable(address(vault)))
+            .releaseAfterStop(r, abi.encode(uint256(x.burnIndex), x.siblings, x.sOut, x.tag));
     }
 }
