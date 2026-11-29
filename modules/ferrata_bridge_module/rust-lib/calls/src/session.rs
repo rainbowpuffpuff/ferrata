@@ -1276,6 +1276,8 @@ impl Chain {
         }
         let lez = if present("token_state") || present("config_state") { w::registry_of(&req)? } else { json!({}) };
         token["lez"] = lez_token(&lez["token"]);
+        // On the lez_core path these states were read again through lez_core (`inputs`): said here as on the eth path.
+        token["lez_read_via"] = lez_read_via(&inputs);
         Ok(json!({ "tokens": [token], "vault": r["vault"], "lez_config": lez["config"], "imported_root": lez["root"] }))
     }
 
