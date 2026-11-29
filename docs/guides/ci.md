@@ -3,7 +3,9 @@
 Five workflows. [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml), on every push, pull request and manual
 dispatch (`workflow_dispatch`), runs the sixteen jobs below (the table also lists `lez-full.yml`'s `lez-harness-full`)
 on GitHub's `ubuntu-latest` runners with `lez-harness`
-split across a 6-shard matrix (20 runner jobs total, none skipped on any trigger; `concurrency` gives every run on
+split across a 6-shard matrix (20 runner jobs total, none skipped on a push to `main`, a tag or a manual run; on another
+branch or a pull request the heavy ones run when the branch changed what they read: [the path filter](#the-path-filter)
+below; `concurrency` gives every run on
 `main` its own `github.run_id` group with `cancel-in-progress: false` so runs on `main` never queue behind or
 cancel/replace one another, while cancelling superseded pending and in-progress runs on other refs).
 [`.github/workflows/lez-full.yml`](../../.github/workflows/lez-full.yml), daily at 04:17 UTC
@@ -115,9 +117,27 @@ guest. The steps, what is real and what stands in: [`e2e/ci/README.md`](../../e2
 | RISC Zero toolchains | the versions and `install-risc0.sh` | `~/.risc0` (r0vm, cargo-risczero 3.0.5, guest Rust 1.88.0, C++ 2024.1.5) and `~/risc0-home-lez` (the same with guest Rust 1.91.1) |
 | upstream sources | the pinned commits | `../upstream/` (LEZ v0.4.0-rc1 and -rc2, Logos Blockchain d480efc6) |
 | vault libraries | the library versions | `vault/lib` (forge-std 1.10.0, OpenZeppelin 5.4.0, risc0-ethereum 3.0.0) |
-| cargo (`Swatinem/rust-cache`) | lockfiles, toolchain | `~/.cargo` registry and git, and the dependency artefacts of `bridge/target`, `checkpoint/target`, `cli/target`: the LEZ and Logos Blockchain crates, compiled as path dependencies, and the guests built by risc0-build |
+| compiled crates (sccache, every job that compiles Rust, in all four Rust workflows) | per compilation: the compiler, its arguments, the sources, the `CARGO_` variables, the directory | each host rustc call's output for what is compiled inside this tree; never a guest: `scripts/guest-rustc` sends zkVM units to `guest-rustc.py`, uncached, and host calls through sccache only when `FERRATA_RUSTC_CACHE` is set (not `RUSTC_WRAPPER`, which would replace that wrapper) |
+| cargo (`Swatinem/rust-cache`, `sequencer.yml` only) | lockfiles, toolchain, the job | the target directories of LEZ's own trees those jobs build (outside this tree's cargo configuration), saved on `main` only |
 
-GitHub keeps at most 10 GB of caches per repository and evicts the oldest first.
+GitHub keeps at most 10 GB of caches per repository and evicts the least recently used first. sccache's entries are one
+per compilation, so the release candidates' LEZ builds and v0.4.0's share what is identical and never replace each
+other; `ci.yml`'s per-job target caches (roundtrip 3.2 GB, monitor 0.5 GB, witness 0.4 GB) were dropped for it on
+29 November 2026. A cache sccache cannot reach falls back to rustc (`SCCACHE_IGNORE_SERVER_IO_ERROR`); each job's
+"Post" step of the sccache action prints its hits and misses.
+
+## The path filter
+
+`ci.yml`'s job `changes` decides whether the heavy jobs (`lez-harness`, `lez-040`, `lez-040-privacy`, `lez-040-guests`,
+`names`, `msg`, `roundtrip`) run. On a push to `main`, a push of a tag and a manual run its output is true without
+reading a filter, so every job runs there, as before. On a push to another branch and on a pull request,
+`dorny/paths-filter` lists the files the branch changed since its merge-base with `main` (all of the branch's own
+changes, not only the last push), and the heavy jobs run unless every one of them is in the list of what no heavy job
+reads: `docs/requirements-status.md`, `site/`, `scripts/verifylib/` and `scripts/test_verify*.py`.
+`scripts/ci/test_ci_model.py` holds the rules (the filtered jobs, the `main` rule, and that no code a heavy job builds
+or runs names a listed path); `scripts/ci/check-row-tests.py` counts a filtered job's tests as CI, since it runs on
+every push to `main`. The light jobs, `verify` and `links` among them, run on every push and pull request. A full run
+of a branch: start `ci` by hand on it (Actions, "Run workflow").
 
 ## What the GitHub runner differs in from the box the job was proven on
 

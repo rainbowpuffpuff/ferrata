@@ -1239,7 +1239,40 @@ def _job_spec_steps(workflow_text: str, job: str) -> list:
     lines = [ln for ln in _yaml_lines(body) if not re.match(r"    continue-on-error:", ln)]
     if any(re.search(r"(^|[\s:\[,])\*[A-Za-z0-9_-]+\s*$|<<:", ln) for ln in lines):
         return []
-    return ["(workflow) " + ln for ln in globals_] + lines
+    return ["(workflow) " + ln for ln in globals_] + _without_cache_and_filter(lines)
+
+
+# The compile cache and the path filter of ci.yml's jobs (29 November 2026) decide neither the commands a job runs nor
+# the tree it runs them on, so they are left out of what must be equal: the sccache setup step (its `uses:` pinned by
+# commit, and `with:` naming the sccache version, nothing else), the three variables that send a host rustc call
+# through it (scripts/guest-rustc reads FERRATA_RUSTC_CACHE; a zkVM unit never goes through it, so no guest does; a
+# cache that cannot be reached falls back to rustc), an `env:` those alone filled, and the job's `needs: changes` with
+# its `if:` on one output of that job (true on every push to main without reading a filter: check-row-tests.py's
+# main_push_filter). Exactly these lines; any other line of the step, the env or the conditions still counts.
+_CACHE_STEP = re.compile(r"^      - uses: mozilla-actions/sccache-action@[0-9a-f]{40} # v[0-9.]+$")
+_CACHE_VERSION = re.compile(r"^          version: v[0-9]+\.[0-9]+\.[0-9]+$")
+_CACHE_ENV = ("      FERRATA_RUSTC_CACHE: sccache", '      SCCACHE_GHA_ENABLED: "true"',
+              '      SCCACHE_IGNORE_SERVER_IO_ERROR: "1"')
+_FILTER_LINES = (re.compile(r"^    needs: changes$"),
+                 re.compile(r"^    if: needs\.changes\.outputs\.[a-z0-9_-]+ == 'true'$"))
+
+
+def _without_cache_and_filter(lines: list) -> list:
+    out, i = [], 0
+    while i < len(lines):
+        ln = lines[i]
+        if (_CACHE_STEP.match(ln) and lines[i + 1:i + 2] == ["        with:"] and i + 2 < len(lines)
+                and _CACHE_VERSION.match(lines[i + 2])
+                and (i + 3 == len(lines) or not lines[i + 3].startswith("        ") or lines[i + 3].startswith("      - "))):
+            i += 3
+            continue
+        if ln in _CACHE_ENV or any(p.match(ln) for p in _FILTER_LINES):
+            i += 1
+            continue
+        out.append(ln)
+        i += 1
+    return [ln for j, ln in enumerate(out)
+            if not (ln == "    env:" and (j + 1 == len(out) or not out[j + 1].startswith("      ")))]
 
 
 # A box run of ci.yml's v0.4.0 jobs (the core piece's format): steps*.txt, one line per step '<step> exit <code> ...'
@@ -1405,8 +1438,35 @@ def _changed_since(git_dir, commit: str) -> list | None:
     existed = set(subprocess.run(["git", "ls-tree", "--name-only", f"{commit}:e2e/runs"], cwd=git_dir,
                                  capture_output=True, text=True).stdout.split())
     fresh = {d for d in new_dirs if d not in existed}
+    if GUEST_RUSTC in changed and _guest_rustc_hook_only(git_dir, commit):
+        changed.discard(GUEST_RUSTC)
     return sorted(f for f in changed if not (f.startswith("e2e/runs/") and f.count("/") >= 3
                                              and f.split("/")[2] in fresh))
+
+
+# scripts/guest-rustc's compile-cache hook (checks_lez040_ids.GUEST_RUSTC_CACHE_HOOK, the cache's lines above): the file
+# counts as unchanged since a run when it is that run's copy with exactly this block added once (its mode unchanged);
+# any other change counts.
+from .checks_lez040_ids import GUEST_RUSTC, GUEST_RUSTC_CACHE_HOOK  # noqa: E402
+
+
+def _guest_rustc_hook_only(git_dir, commit: str) -> bool:
+    import os
+    import subprocess
+    then = subprocess.run(["git", "show", f"{commit}:{GUEST_RUSTC}"], cwd=git_dir, capture_output=True, text=True)
+    mode = subprocess.run(["git", "ls-tree", commit, "--", GUEST_RUSTC], cwd=git_dir, capture_output=True, text=True)
+    try:
+        now = (Path(git_dir) / GUEST_RUSTC).read_text(encoding="utf-8")
+    except OSError:
+        return False
+    executable = os.access(Path(git_dir) / GUEST_RUSTC, os.X_OK)
+    return (then.returncode == 0 and _hook_only(now, then.stdout)
+            and mode.stdout.startswith("100755 ") == executable)
+
+
+def _hook_only(now: str, then: str) -> bool:
+    """Whether `now` is `then` with GUEST_RUSTC_CACHE_HOOK added once, and nothing else changed."""
+    return now.count(GUEST_RUSTC_CACHE_HOOK) == 1 and now.replace(GUEST_RUSTC_CACHE_HOOK, "", 1) == then
 
 
 # sequencer.yml's v0.4.0 jobs build LEZ v0.4.0's sequencer, wallet, node and the live driver, and run the zone and

@@ -1041,5 +1041,86 @@ class Lez040CiGatesTamperTests(unittest.TestCase):
         self.assertEqual(r.status, "FAIL", r.lines)
 
 
+class Lez040CiGatesCacheAndFilterTests(unittest.TestCase):
+    """lez040-ci-gates leaves out exactly the compile cache's and the path filter's lines (the sccache step, its three
+    variables, `needs: changes` and the `if:` on one of its outputs) and scripts/guest-rustc's cache hook; any other
+    change to those lines, or beside them, still counts."""
+    JOB = ("  lez-040-guests:\n    runs-on: ubuntu-latest\n    timeout-minutes: 90\n    steps:\n"
+           "      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4\n"
+           "      - name: Build\n        run: cargo build\n")
+    CACHED = ("  lez-040-guests:\n    needs: changes\n    if: needs.changes.outputs.lez == 'true'\n"
+              "    runs-on: ubuntu-latest\n    timeout-minutes: 90\n    env:\n      FERRATA_RUSTC_CACHE: sccache\n"
+              "      SCCACHE_GHA_ENABLED: \"true\"\n      SCCACHE_IGNORE_SERVER_IO_ERROR: \"1\"\n    steps:\n"
+              "      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4\n"
+              "      - uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11\n"
+              "        with:\n          version: v0.19.0\n"
+              "      - name: Build\n        run: cargo build\n")
+
+    @staticmethod
+    def _spec(job_text):
+        from verifylib import checks_lez040_runs as R
+        return R._job_spec_steps("name: ci\non:\n  push:\njobs:\n" + job_text + "  other:\n    runs-on: x\n",
+                                 "lez-040-guests")
+
+    def test_the_cache_and_filter_lines_are_left_out(self):
+        self.assertEqual(self._spec(self.CACHED), self._spec(self.JOB))
+
+    def test_this_trees_jobs_equal_the_runs_of_record(self):
+        """The v0.4.0 jobs of this ci.yml, cache and filter left out, as at the box run of record (992bdab0)."""
+        import subprocess
+        from verifylib import checks_lez040_runs as R
+        then = subprocess.run(["git", "show", "992bdab0:.github/workflows/ci.yml"], cwd=ROOT, capture_output=True,
+                              text=True)
+        if then.returncode:
+            self.skipTest("992bdab0 is not in this clone")
+        now = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        for job in ("lez-040", "lez-040-privacy", "lez-040-guests", "lez-harness"):
+            with self.subTest(job=job):
+                self.assertTrue(R._job_spec_steps(now, job))
+                self.assertEqual(R._job_spec_steps(now, job), R._job_spec_steps(then.stdout, job))
+
+    def test_any_other_change_still_counts(self):
+        cases = {
+            "another input of the cache step": ("          version: v0.19.0\n",
+                                                "          version: v0.19.0\n          token: x\n"),
+            "an unpinned cache step": ("sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba", "sccache-action@v0.0.11"),
+            "RUSTC_WRAPPER beside the cache variables": ("      FERRATA_RUSTC_CACHE: sccache\n",
+                                                         "      FERRATA_RUSTC_CACHE: sccache\n      RUSTC_WRAPPER: sccache\n"),
+            "another cache tool": ("FERRATA_RUSTC_CACHE: sccache", "FERRATA_RUSTC_CACHE: other"),
+            "a condition beside the filter": ("outputs.lez == 'true'\n", "outputs.lez == 'true' && false\n"),
+            "needs of another job": ("    needs: changes\n", "    needs: [changes, test]\n"),
+            "a changed run text": ("run: cargo build", "run: cargo build --release"),
+        }
+        for label, (old, new) in cases.items():
+            with self.subTest(case=label):
+                self.assertIn(old, self.CACHED)
+                self.assertNotEqual(self._spec(self.CACHED.replace(old, new, 1)), self._spec(self.JOB))
+
+    def test_guest_rustc_counts_unchanged_with_the_hook_alone(self):
+        from verifylib import checks_lez040_runs as R
+        now = (ROOT / R.GUEST_RUSTC).read_text(encoding="utf-8")
+        self.assertEqual(now.count(R.GUEST_RUSTC_CACHE_HOOK), 1, "this tree's scripts/guest-rustc carries the hook")
+        then = now.replace(R.GUEST_RUSTC_CACHE_HOOK, "", 1)
+        self.assertTrue(R._hook_only(now, then))
+        self.assertFalse(R._hook_only(now + now[-40:], then), "another change beside the hook")
+        self.assertFalse(R._hook_only(now.replace("exec \"$@\"\n", "exec nice \"$@\"\n"), then))
+        self.assertFalse(R._hook_only(now.replace("?*:rustc | ?*:*/rustc", "*:rustc | *:*/rustc"), then),
+                         "a changed hook")
+        self.assertFalse(R._hook_only(now + R.GUEST_RUSTC_CACHE_HOOK, then), "the hook twice")
+        self.assertFalse(R._hook_only(then, then), "no hook: an equal file is not this case")
+
+    def test_the_image_id_records_take_guest_rustc_with_the_hook_alone(self):
+        """lez040-image-ids holds the guests' recorded ids to their build's inputs, scripts/guest-rustc among them: the
+        build's copy with the hook added once counts as the build's; any other change does not."""
+        from verifylib import checks_lez040_ids as I
+        now = (ROOT / I.GUEST_RUSTC).read_bytes()
+        then = I._blob(now.replace(I.GUEST_RUSTC_CACHE_HOOK.encode(), b"", 1))
+        self.assertTrue(I.guest_rustc_with_hook_only(now, then))
+        self.assertFalse(I.guest_rustc_with_hook_only(now.replace(b'exec "$@"', b'exec nice "$@"'), then))
+        self.assertFalse(I.guest_rustc_with_hook_only(now + I.GUEST_RUSTC_CACHE_HOOK.encode(), then))
+        self.assertFalse(I.guest_rustc_with_hook_only(now.replace(b"guest-rustc.py", b"guest-rustc2.py"), then))
+        self.assertFalse(I.guest_rustc_with_hook_only(now, I._blob(now)), "a blob of another file")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

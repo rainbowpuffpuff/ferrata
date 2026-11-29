@@ -6,4 +6,8 @@ case " $* " in
   *" --target riscv32im-risc0-zkvm-elf "* | *" --target=riscv32im-risc0-zkvm-elf "*)
     exec python3 -I "$(dirname "$0")/guest-rustc.py" "$@" ;;
 esac
+# The compile cache (CI sets FERRATA_RUSTC_CACHE=sccache): a host rustc call, never a zkVM unit's, through the cache.
+case "${FERRATA_RUSTC_CACHE:-}:$1" in
+  ?*:rustc | ?*:*/rustc) exec "$FERRATA_RUSTC_CACHE" "$@" ;;
+esac
 exec "$@"

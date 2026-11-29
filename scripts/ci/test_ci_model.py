@@ -66,7 +66,16 @@ check("yaml: a folded block", steps[2]["run"] == "folded text\n")
 check("yaml: a single-quoted scalar", steps[3]["run"] == "single 'quoted' line")
 
 # ── The workflows as CI reads them ─────────────────────────────────────────────────────────────────
+import importlib.util  # noqa: E402
+
+_spec = importlib.util.spec_from_file_location("check_row_tests", HERE / "check-row-tests.py")
+crt = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(crt)
 jobs = ci_model.jobs()
+RAW_IF = {n: j.spec.get("if") for n, j in jobs.items() if "if" in j.spec}
+FILTERED = {n for n in jobs if crt.main_push_filter(jobs, n)}
+for _n in FILTERED:  # read as check-row-tests.py reads them: the path filter holds on every push to main
+    jobs[_n].spec = {k: v for k, v in jobs[_n].spec.items() if k != "if"}
 tracked = ci_model.tracked_paths()
 check("jobs: ci.yml's test job runs on push and pull requests", jobs["test"].on_change)
 check("jobs: sequencer.yml's two jobs run on pushes to main (on_change)",
@@ -389,8 +398,9 @@ check("guard: ... and counts once the text sets -e",
                                "run": "set -e\nRISC0_DEV_MODE=1 cargo test -p harness --locked\necho done"}]), PUBLIC))
 LH = jobs["lez-harness"]
 last = LH.steps[-1] if LH.steps else {}
-check("jobs: no job in ci.yml has a job-level if: (none skipped on push/PR/dispatch)",
-      all("if" not in j.spec for j in jobs.values() if j.workflow.name == "ci.yml"))
+check("jobs: no job in ci.yml has a job-level if: but the path filter, true on every push to main (none skipped there)",
+      all(n in FILTERED for n, j in jobs.items() if j.workflow.name == "ci.yml" and n in RAW_IF)
+      and all("if" not in j.spec for j in jobs.values() if j.workflow.name == "ci.yml"))
 
 
 def _eval_gha_expr(value, ctx):
@@ -463,7 +473,7 @@ check("jobs: ci.yml concurrency isolates each run on main (unique group, cancel-
       bool(g_m1) and bool(g_m2) and g_m1 != g_m2 and cip_m is False
       and bool(g_b1) and g_b1 == g_b2 and cip_b is True
       and bool(g_p1) and g_p1 == g_p2 and g_p1 != g_b1 and cip_p is True)
-check("jobs: lez-harness is an unconditional matrix job running scripts/ci/lez-harness.sh --shard \"$SHARD\" via env",
+check("jobs: lez-harness is a matrix job (its one condition the path filter) running scripts/ci/lez-harness.sh --shard \"$SHARD\" via env",
       last.get("run") == 'scripts/ci/lez-harness.sh --shard "$SHARD"'
       and (last.get("env") or {}).get("SHARD") == "${{ matrix.shard }}"
       and "if" not in last and "continue-on-error" not in last
@@ -788,6 +798,150 @@ for line in (ROOT / "docs" / "traceability.md").read_text(encoding="utf-8").spli
 rc, out = run_checker(real, traceability="".join(lines))
 check("checker: a matrix holding 67 hard rows for RFP-022 is refused",
       dropped and rc == 1 and "traceability.md holds 67 hard rows for RFP-022, expected 68" in out)
+
+# ── The path filter of ci.yml's heavy jobs, and the compile cache ───────────────────────────────────
+all_jobs = ci_model.jobs()
+ci_jobs = {n: j for n, j in all_jobs.items() if j.workflow.name == "ci.yml"}
+HEAVY = {"lez-harness", "lez-040", "lez-040-privacy", "lez-040-guests", "names", "msg", "roundtrip"}
+filtered = {n for n in ci_jobs if crt.main_push_filter(ci_jobs, n)}
+check("filter: exactly the heavy jobs run under the path filter, each on its output `heavy`",
+      filtered == HEAVY and all(crt.main_push_filter(ci_jobs, n) == "heavy" for n in HEAVY))
+check("filter: every other job of ci.yml runs on every push and pull request (no `if:`, no `needs:`)",
+      all("if" not in j.spec and "needs" not in j.spec for n, j in ci_jobs.items() if n not in HEAVY))
+check("filter: verify, links and the light jobs are not among the filtered",
+      not filtered & {"verify", "links", "test", "vault", "deps", "monitor", "witness-independence", "modules-resolve"})
+gate = ci_jobs["changes"]
+all_step = [s for s in gate.steps if s.get("id") == "all"]
+check("filter: the job `changes` writes run=true on a push to main, of a tag and on a manual run, without a condition",
+      len(all_step) == 1 and all_step[0]["run"].strip() == crt.FILTER_ALL_RUN and "if" not in all_step[0]
+      and "github.ref == 'refs/heads/main'" in crt.FILTER_ALL_RUN and "github.event_name == 'workflow_dispatch'"
+      in crt.FILTER_ALL_RUN and not any(k in gate.spec for k in ("if", "needs", "continue-on-error")))
+check("filter: ci.yml still runs on every push, pull request and manual dispatch",
+      gate.triggers == ["pull_request", "push", "workflow_dispatch"])
+filter_step = [s for s in gate.steps if s.get("id") == "filter"]
+check("filter: dorny/paths-filter pinned by commit, by git (no token), against the merge-base (no `base`)",
+      len(filter_step) == 1 and re.fullmatch(r"dorny/paths-filter@[0-9a-f]{40}", filter_step[0]["uses"]) is not None
+      and filter_step[0]["with"].get("token") == "" and "base" not in filter_step[0]["with"]
+      and filter_step[0]["with"].get("predicate-quantifier") == "some-with-excludes"
+      and filter_step[0].get("if") == "steps.all.outputs.run != 'true'")
+patterns = ci_model.load_yaml(filter_step[0]["with"]["filters"])["heavy"] if filter_step else []
+UNREAD = ["docs/requirements-status.md", "site/**", "scripts/verifylib/**", "scripts/test_verify*.py"]
+check("filter: every path but the unread list runs the heavy jobs (`**` and the dot paths, then only exclusions)",
+      patterns[:3] == ["**", ".*", ".*/**"] and patterns[3:] == ["!" + u for u in UNREAD])
+
+
+def _unread_literal(u):
+    """The fixed start of a pattern: `site/**` -> `site/`, `scripts/test_verify*.py` -> `scripts/test_verify`."""
+    return u.split("*", 1)[0] if "*" in u else u
+
+
+# What a heavy job may read: the code it builds or runs. Not: the documents and Markdown, the build page's sources,
+# run records and results, the built site bundle, verify.py and its checks and tests, the other checkers and the tests
+# the light jobs run (links, vault: scripts/test_*.py, scripts/check-*.py, deploy/testnet/tests/), the justfile (no job
+# runs it), the workflows (their jobs' steps are traced below), and this test and the row map; and four tools no heavy
+# job runs, each run by the light jobs' tests: scripts/lez-read.py (test_lez040_decode.py; it imports verifylib),
+# scripts/site-manifest.py (verify's site checks), deploy/testnet/site-delta.py (test_site_delta.py) and the wallet's
+# local server deploy/testnet/web/wallet/test/serve.py (test_serve_site.py; the msg job's node tests do not start it).
+NOT_HEAVY_CODE = [":!docs", ":!*.md", ":!site", ":!e2e/runs", ":!**/results/**", ":!bench/report",
+                  ":!deploy/testnet/web/build", ":!deploy/testnet/tests", ":!scripts/verifylib", ":!scripts/verify*",
+                  ":!scripts/lez-read.py", ":!scripts/site-manifest.py", ":!deploy/testnet/site-delta.py",
+                  ":!deploy/testnet/web/wallet/test/serve.py",
+                  ":!scripts/test_*.py", ":!scripts/check-*.py", ":!scripts/ci/check-row-tests.py",
+                  ":!scripts/ci/check-portable.py", ":!scripts/ci/check-actions-pinned.py", ":!scripts/ci/pin-actions.py",
+                  ":!scripts/ci/test_*.py", ":!scripts/ci/row-tests.toml", ":!justfile", ":!.github", ":!*.json",
+                  ":!*.txt", ":!*.log", ":!*.tsv", ":!*.jsonl"]
+for u in UNREAD:
+    lit = _unread_literal(u)
+    out = subprocess.run(["git", "grep", "-n", "-I", "-E", r"(^|[^A-Za-z0-9_.-])" + re.escape(lit), "--", ".",
+                          f":!{lit.rstrip('/')}", *NOT_HEAVY_CODE], cwd=ROOT, capture_output=True, text=True).stdout
+    code = [ln for ln in out.splitlines()
+            if not ln.split(":", 2)[-1].lstrip().startswith(("#", "//", "/*", "*", "--", ";", "<!--", "\""""))]
+    if u == "scripts/verifylib/**":  # Python reaches it by module name too
+        out = subprocess.run(["git", "grep", "-n", "-I", "-E", r"^\s*(from|import) verifylib", "--", ".", *NOT_HEAVY_CODE],
+                             cwd=ROOT, capture_output=True, text=True).stdout
+        code += out.splitlines()
+    check(f"filter: no code a heavy job builds or runs names {lit} (outside comments)", not code)
+    if code:
+        print("\n".join("     " + ln[:160] for ln in code[:5]))
+tracked = ci_model.tracked_paths()
+for n in sorted(HEAVY):
+    cmds = ci_model.trace(ci_jobs[n], tracked)
+    bad = [c for c in cmds if (c.cwd or ".") != "." and any(fnmatch_unread(c.cwd) for fnmatch_unread in
+                                                            [lambda d: any(d == _unread_literal(u) or d.startswith(_unread_literal(u) + "/") for u in UNREAD)])]
+    bad += [c for c in cmds if any(ci_model.invokes(c, p, tracked) for p in tracked
+                                   if any(p == _unread_literal(u) or p.startswith(_unread_literal(u).rstrip("/") + "/")
+                                          for u in UNREAD if not u.endswith(".py"))) ]
+    check(f"filter: job {n} runs nothing in, and no script of, the unread list", cmds and not bad)
+
+# main_push_filter refuses any other form: a synthetic workflow with the real `changes` job and one filtered job.
+wf_text = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+gate_block = wf_text.split("\n  changes:\n", 1)[1].split("\n  test:\n", 1)[0]
+
+
+def filter_case(job_if, gate_edit=None, needs="changes"):
+    block = gate_block if gate_edit is None else gate_edit(gate_block)
+    text = ("name: x\non:\n  push:\njobs:\n  changes:\n" + block + "\n  heavy:\n    needs: " + needs
+            + "\n    if: " + job_if + "\n    runs-on: ubuntu-latest\n    steps:\n      - run: cargo test\n")
+    doc = ci_model.load_yaml(text)
+    path = ROOT / ".github" / "workflows" / "ci.yml"
+    jobs_ = {k: ci_model.Job(path, k, v, doc) for k, v in doc["jobs"].items()}
+    return crt.main_push_filter(jobs_, "heavy")
+
+
+check("filter: the real form is the filter", filter_case("needs.changes.outputs.heavy == 'true'") == "heavy")
+check("filter: a condition beside it is a condition", filter_case("needs.changes.outputs.heavy == 'true' && false") is None)
+check("filter: an output the job does not set is a condition", filter_case("needs.changes.outputs.other == 'true'") is None)
+check("filter: needing another job too is a condition",
+      filter_case("needs.changes.outputs.heavy == 'true'", needs="[changes, test]") is None)
+check("filter: a `changes` whose step all does not hold on main is a condition",
+      filter_case("needs.changes.outputs.heavy == 'true'",
+                  lambda b: b.replace("github.ref == 'refs/heads/main' || ", "", 1)) is None)
+check("filter: a `changes` under a condition of its own is a condition",
+      filter_case("needs.changes.outputs.heavy == 'true'",
+                  lambda b: b.replace("    runs-on: ubuntu-latest\n", "    if: false\n    runs-on: ubuntu-latest\n", 1)) is None)
+check("filter: an output read from the filter alone is a condition",
+      filter_case("needs.changes.outputs.heavy == 'true'",
+                  lambda b: b.replace("steps.all.outputs.run == 'true' || ", "", 1)) is None)
+
+# The compile cache: every job that runs cargo starts sccache and routes host rustc calls through scripts/guest-rustc;
+# no workflow sets RUSTC_WRAPPER (it would replace scripts/guest-rustc, and the guests would embed their build paths).
+for n, j in sorted(all_jobs.items()):
+    runs_cargo = any(c.argv and c.argv[0] == "cargo" for c in ci_model.trace(j, tracked))
+    if not runs_cargo:
+        continue
+    uses = [s.get("uses", "") for s in j.steps if isinstance(s, dict)]
+    first_cargo = min(int(re.search(r" step (\d+)", c.origin).group(1)) for c in ci_model.trace(j, tracked)
+                      if c.argv and c.argv[0] == "cargo")
+    cache = [s for s in j.steps if isinstance(s, dict) and s.get("uses", "").startswith("mozilla-actions/sccache-action@")]
+    check(f"cache: {j.workflow.name} job {n} compiles through sccache (pinned, its version pinned) before any cargo",
+          len(cache) == 1 and re.fullmatch(r"mozilla-actions/sccache-action@[0-9a-f]{40}", cache[0]["uses"]) is not None
+          and re.fullmatch(r"v\d+\.\d+\.\d+", str((cache[0].get("with") or {}).get("version", ""))) is not None
+          and j.env.get("FERRATA_RUSTC_CACHE") == "sccache" and j.env.get("SCCACHE_GHA_ENABLED") == "true"
+          and uses.index(cache[0]["uses"]) + 1 < first_cargo)
+wrapper_set = subprocess.run(["git", "grep", "-n", "-E", r"^\s*RUSTC_WRAPPER\s*:", "--", ".github/workflows"], cwd=ROOT,
+                             capture_output=True, text=True).stdout
+check("cache: no workflow sets RUSTC_WRAPPER", wrapper_set == "")
+with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR") or None) as d:
+    fake = pathlib.Path(d) / "cache"
+    fake.write_text("#!/bin/sh\necho \"CACHED $*\"\n")
+    fake.chmod(0o755)
+    env = dict(os.environ, FERRATA_RUSTC_CACHE=str(fake))
+
+    def gr(*argv, env=env):
+        return subprocess.run(["sh", str(ROOT / "scripts" / "guest-rustc"), *argv], env=env, capture_output=True,
+                              text=True).stdout.strip()
+
+    check("cache: scripts/guest-rustc sends a host rustc call through the cache", gr("echo", "x") == "x"
+          and gr("rustc", "--crate-name", "y").startswith("CACHED rustc"))
+    check("cache: a full path to rustc too; clippy-driver (the workspace wrapper) never",
+          gr("/opt/bin/rustc", "-") == "CACHED /opt/bin/rustc -" and gr("echo", "clippy-driver") == "clippy-driver")
+    env_unset = {k: v for k, v in os.environ.items() if k != "FERRATA_RUSTC_CACHE"}
+    check("cache: unset, scripts/guest-rustc runs rustc unchanged", gr("echo", "rustc", env=env_unset) == "rustc")
+    guest = subprocess.run(["sh", "-c", 'sed "s|python3 -I .*guest-rustc.py\\"|echo GUEST|" "$1" > "$2"; sh "$2" rustc '
+                            '--target riscv32im-risc0-zkvm-elf --crate-name g', "sh", str(ROOT / "scripts" / "guest-rustc"),
+                            str(pathlib.Path(d) / "g")], env=env, capture_output=True, text=True).stdout.strip()
+    check("cache: a zkVM unit goes to guest-rustc.py, never through the cache", guest.startswith("GUEST")
+          and "CACHED" not in guest)
 
 print()
 print(f"test_ci_model.py: {npass} passed, {nfail} failed")

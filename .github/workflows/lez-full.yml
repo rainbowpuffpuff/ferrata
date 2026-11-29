@@ -11,6 +11,12 @@ on:
     - cron: '17 4 * * *'
   workflow_dispatch:
 
+# A manual run on a branch other than main is cancelled by a newer one on the same branch; runs on main (the daily run
+# and manual ones) are never cancelled, each its own concurrency group (as ci.yml).
+concurrency:
+  group: ${{ github.ref == 'refs/heads/main' && format('lez-full-main-{0}', github.run_id) || format('lez-full-{0}', github.ref) }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 # A read-only token: this job does not write to the repository or call GitHub's API. Third-party actions are pinned by
 # commit (same SHAs as .github/workflows/ci.yml).
 permissions:
@@ -32,6 +38,10 @@ jobs:
       CARGO_PROFILE_DEV_DEBUG: "0"
       CARGO_PROFILE_TEST_DEBUG: "0"
       CARGO_INCREMENTAL: "0"
+      # The compile cache, as ci.yml's (its header): host rustc calls through sccache, no guest.
+      FERRATA_RUSTC_CACHE: sccache
+      SCCACHE_GHA_ENABLED: "true"
+      SCCACHE_IGNORE_SERVER_IO_ERROR: "1"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Free disk space
@@ -39,6 +49,9 @@ jobs:
       - uses: dtolnay/rust-toolchain@2b28c52cef68d77e9a4de0b428559db37728c04f # 1.93.0
       - name: Rust 1.98.1 (LEZ v0.4.0-rc1's toolchain, lez/rust-toolchain.toml)
         run: rustup toolchain install 1.98.1 --profile minimal
+      - uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+        with:
+          version: v0.19.0
       - name: Cache RISC Zero's toolchains
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:

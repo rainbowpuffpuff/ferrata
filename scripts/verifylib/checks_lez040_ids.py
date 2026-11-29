@@ -55,6 +55,25 @@ def _blob(data: bytes) -> str:
     return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
 
 
+# scripts/guest-rustc's compile-cache hook (CI, 29 November 2026): a host rustc call through $FERRATA_RUSTC_CACHE when it
+# is set. The wrapper sends every zkVM unit to guest-rustc.py before it, and with the variable unset it runs as before,
+# so a build's guests are the same with the hook as without: the file counts as the build's when it is the build's copy
+# with exactly this block added once (lez040-image-ids here, lez040-ci-gates in checks_lez040_runs). Any other change to
+# the file counts.
+GUEST_RUSTC = "scripts/guest-rustc"
+GUEST_RUSTC_CACHE_HOOK = (
+    "# The compile cache (CI sets FERRATA_RUSTC_CACHE=sccache): a host rustc call, never a zkVM unit's, through the cache.\n"
+    'case "${FERRATA_RUSTC_CACHE:-}:$1" in\n'
+    '  ?*:rustc | ?*:*/rustc) exec "$FERRATA_RUSTC_CACHE" "$@" ;;\n'
+    "esac\n")
+
+
+def guest_rustc_with_hook_only(now: bytes, then_blob: str) -> bool:
+    """Whether `now` (scripts/guest-rustc's bytes) is the file whose git blob is `then_blob` with the hook added once."""
+    hook = GUEST_RUSTC_CACHE_HOOK.encode()
+    return now.count(hook) == 1 and _blob(now.replace(hook, b"", 1)) == then_blob
+
+
 def _crate_dir(root: Path, p: Path) -> Path | None:
     """The directory of the crate a path (a manifest's `path = ...`) points into: itself or the nearest parent with a
     Cargo.toml, within the repository."""
@@ -295,6 +314,8 @@ def lez040_image_ids(ctx):
             elif f not in then:
                 problems.append(f"{name}: {f} is in this tree and was not in the build's source ({commit[:12]})")
             elif then[f] != now[f]:
+                if f == GUEST_RUSTC and guest_rustc_with_hook_only((ctx.root / f).read_bytes(), then[f]):
+                    continue  # the build's wrapper with the compile cache's hook only (no zkVM unit reaches it)
                 problems.append(f"{name}: {f} differs from the build's source ({commit[:12]}): rebuild before citing "
                                 "the ids")
         tsv = (bj.parent / "ids.tsv").read_text().splitlines()
