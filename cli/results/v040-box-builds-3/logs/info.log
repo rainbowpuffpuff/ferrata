@@ -1,12 +1,13 @@
 commit e93fe010498b769e8a34c034115f54ae0114f47a
 src.tar sha256 e0d000764f3244684486f8a11f59d6dc936fbb6ab68da465ee944483dccc9730 (git get-tar-commit-id: e93fe010498b769e8a34c034115f54ae0114f47a)
-build.sh sha256 db0ce6a145e7e9f3e22d421419bcff3396056d9f609752d915c88019f110d87b
+build.sh sha256 025b95126941ed1af0d7bb624a5be85c14c5019f0dc9fb2d7c94784068110c5c
 cargo 1.98.1 (797e8a9bc 2026-08-05)
 rustc 1.98.1 (48a229cea 2026-09-01)
 1.98.1-x86_64-unknown-linux-gnu (overridden by '<src>/cli/rust-toolchain.toml')
 monitor/attest: rustc 1.98.1 (48a229cea 2026-09-01), 1.98.1-x86_64-unknown-linux-gnu (default)
 LEZ v0.4.0 a255b42c0fc80d1cb219454a3a1f5ec3b5d92115
 libclang: clang-libs-23.1.6-1.fc45.x86_64 (LIBCLANG_PATH /usr/lib64)
+variables set: CARGO_BUILD_JOBS CARGO_HOME CARGO_INCREMENTAL CARGO_TERM_COLOR LIBCLANG_PATH RUSTUP_HOME 
 CARGO_BUILD_JOBS 8, nice 19
 Linux 7.3.4-300.fc45.x86_64 x86_64
 ldd (GNU libc) 2.44

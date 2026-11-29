@@ -5,7 +5,7 @@ the host gate, `provision.sh fetch` and the runbooks name that record now; this 
 takes none of its builds (its `ferrata` was built and tested at `9917e26c`, before `f06af1af`).
 
 The builds the live round trip (`deploy/testnet/V040-LIVE-ROUNDTRIP.md`) and the host gate
-(`deploy/testnet/v040-gates.py`, `HOST_RECORDS`) name. They replace
+(`deploy/testnet/v040-gates.py`, `HOST_RECORDS`) named until then. They replaced
 [`v040-box-builds-1`](../v040-box-builds-1/README.md) there: that `ferrata` was built from the tree of `402af36e`'s
 parent, before `fce182ac` made `ferrata release --input-out FILE.input` write the release's journal `FILE.json` on
 LEZ v0.4.0, so the round trip stopped at step 2.8 (`ferrata-bridge-release` needs both files).

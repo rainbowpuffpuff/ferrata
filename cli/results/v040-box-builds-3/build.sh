@@ -3,7 +3,7 @@
 # recorded: the script exits non-zero, and logs/steps.txt ends in FAILED instead of ALL PASSED, when any step fails or
 # is skipped (review k29 L-2 against build-2's script, which went on past failures and exited 0).
 #
-#   TOOLS=DIR build.sh WORK COMMIT ARCHIVE_SHA256
+#   TOOLS=DIR bash build.sh WORK COMMIT ARCHIVE_SHA256
 #
 #   WORK            a new folder holding src.tar (`git archive COMMIT` of this repository) and upstream/lez-v0.4.0 (LEZ
 #                   v0.4.0 at a255b42c, as scripts/fetch-upstream.sh clones it); the build's own HOME and CARGO_HOME are
@@ -12,31 +12,36 @@
 #   ARCHIVE_SHA256  src.tar's sha256 where it was made
 #   TOOLS           a home whose .rustup and .cargo/bin hold the toolchains (Rust 1.98.1, cli/rust-toolchain.toml),
 #                   used read-only
+# The caller's Rust, Cargo and bindgen settings (RUSTFLAGS, RUSTC_WRAPPER, RUSTUP_TOOLCHAIN, CARGO_PROFILE_*, ...) are
+# cleared: the build has only the ones set below (info lists them, and any C compiler variables set, by name).
 #
 # Steps, each logged in logs/<step>.log; logs/steps.txt has "<step> exit <status> <seconds> s <UTC time>" for each
 # step run and "<step> skipped (...)" for a step whose inputs failed:
 #   archive  src.tar has the given sha256 and commit; unpacked into WORK/src (a copy, never a git working tree);
-#            LEZ v0.4.0 is a255b42c with nothing changed
+#            LEZ v0.4.0 is a255b42c with nothing changed, untracked or ignored
 #   tools    cli/v040/build.sh src build --features seqnet --bin seqnet-fund --bin seqnet-txs --bin seqnet-chain
 #            (the build mode's ferrata, ferrata-relayer and ferrata-gasdrop with them)
 #   monitor  cli/v040/build.sh src monitor-test (monitor/attest's tests on v0.4.0's lee_core), then its release build
 #   stage    the seven binaries into a fresh WORK/tools-v040, their sha256s into WORK/SHA256SUMS
 #   tests    NO_HARNESS=1 cli/v040/build.sh src test --lib --test lez_version --test keys
 #   info     the commit (the first line, which the host gate reads), the archive, this script, the toolchain, LEZ,
-#            libclang, the machine and the binaries' sha256s
+#            libclang, the build variables set (names), the machine and the binaries' sha256s (fails if any is missing)
 #   checks   tests.log: the release-journal test passed by name in the library session, and every session passed;
 #            the source built has that test's rc3-bytes assertion; ferrata holds the line `release_burn` prints after
 #            writing the journal; `ferrata keys` on Foundry's public test mnemonic prints v0.4.0's typed initial key
 # Then WORK/record gets SHA256SUMS and logs/ with WORK/src, TOOLS, WORK and the home written <src>, <toolchains>,
-# <work> and <home> (the committed record is that folder, this script and a README).
+# <work> and <home> (the committed record is that folder, this script and a README); if any of those paths is left, or
+# the tree's scripts/scrub_records.py --check-only finds a machine path, WORK/record is removed and the script exits 1.
 set -uo pipefail
-usage="usage: TOOLS=DIR $0 WORK COMMIT ARCHIVE_SHA256"
+usage="usage: TOOLS=DIR bash $0 WORK COMMIT ARCHIVE_SHA256"
 WORK="$(cd "${1:?$usage}" && pwd)" || exit 2
 COMMIT="${2:?$usage}"; WANT="${3:?$usage}"
 [[ $COMMIT =~ ^[0-9a-f]{40}$ && $WANT =~ ^[0-9a-f]{64}$ ]] || { echo "COMMIT: 40 hex digits, ARCHIVE_SHA256: 64" >&2; exit 2; }
 TOOLS="$(cd "${TOOLS:?TOOLS: the home whose .rustup and .cargo/bin hold the toolchains}" && pwd)" || exit 2
 REAL_HOME="$(getent passwd "$(id -un)" | cut -d: -f6)"
+[ -n "$REAL_HOME" ] && [ -d "$REAL_HOME" ] || { echo "no home directory for $(id -un)" >&2; exit 2; }
 SELF="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
+for v in $(compgen -e); do case $v in RUST*|CARGO*|BINDGEN*) unset "$v" ;; esac; done
 export HOME="$WORK/home" CARGO_HOME="$WORK/home/.cargo" RUSTUP_HOME="$TOOLS/.rustup"
 export PATH="$TOOLS/.cargo/bin:$PATH"
 export CARGO_BUILD_JOBS=8 RAYON_NUM_THREADS=8 CARGO_TERM_COLOR=never CARGO_INCREMENTAL=0
@@ -72,8 +77,8 @@ archive() {
   [ ! -e "$WORK/src/.git" ] || { echo "src is a git working tree"; return 1; }
   got=$(git -C "$WORK/upstream/lez-v0.4.0" rev-parse HEAD) || return 1
   echo "LEZ v0.4.0 $got"; [ "$got" = "$LEZ_V040" ] || { echo "not $LEZ_V040"; return 1; }
-  got=$(git -C "$WORK/upstream/lez-v0.4.0" status --porcelain --untracked-files=all) || return 1
-  [ -z "$got" ] || { echo "LEZ v0.4.0 has changes:"; echo "$got"; return 1; }
+  got=$(git -C "$WORK/upstream/lez-v0.4.0" status --porcelain --untracked-files=all --ignored) || return 1
+  [ -z "$got" ] || { echo "LEZ v0.4.0 has changed, untracked or ignored files:"; echo "$got"; return 1; }
   echo "unpacked into <src>/; LEZ v0.4.0 unchanged"
 }
 tools() {
@@ -89,22 +94,31 @@ stage() {
   rm -rf "$T" && mkdir "$T" || return 1
   for b in "${BUILT[@]}"; do cp "$WORK/src/cli/target/release/$b" "$T/" || return 1; done
   cp "$WORK/src/monitor/attest/target/release/attest-monitor" "$T/" || return 1
-  (cd "$WORK" && LC_ALL=C sha256sum ./tools-v040/*) > "$WORK/SHA256SUMS" || return 1
+  (cd "$WORK" && export LC_ALL=C && sha256sum ./tools-v040/*) > "$WORK/SHA256SUMS" || return 1
   cat "$WORK/SHA256SUMS"
   [ "$(wc -l < "$WORK/SHA256SUMS")" -eq 7 ] || { echo "not seven binaries"; return 1; }
 }
 tests() { cd "$WORK" && NO_HARNESS=1 nice -n 19 src/cli/v040/build.sh src test --lib --test lez_version --test keys; }
 info() {
+  local rc=0 v w
   echo "commit $COMMIT"
-  echo "src.tar sha256 $(sha256sum "$WORK/src.tar" | cut -c1-64) (git get-tar-commit-id: $(git get-tar-commit-id < "$WORK/src.tar"))"
-  echo "build.sh sha256 $(sha256sum "$SELF" | cut -c1-64)"
-  (cd "$WORK/src/cli" && cargo -V && rustc -V && rustup show active-toolchain)
-  (cd "$WORK/src/monitor/attest" && echo "monitor/attest: $(rustc -V), $(rustup show active-toolchain)")
-  echo "LEZ v0.4.0 $(git -C "$WORK/upstream/lez-v0.4.0" rev-parse HEAD)"
-  echo "libclang: $(rpm -q clang-libs 2>&1) (LIBCLANG_PATH $LIBCLANG_PATH)"
+  v=$(sha256sum "$WORK/src.tar" | cut -c1-64) && w=$(git get-tar-commit-id < "$WORK/src.tar") &&
+    echo "src.tar sha256 $v (git get-tar-commit-id: $w)" || rc=1
+  v=$(sha256sum "$SELF" | cut -c1-64) && echo "build.sh sha256 $v" || rc=1
+  (cd "$WORK/src/cli" && cargo -V && rustc -V && rustup show active-toolchain) || rc=1
+  (cd "$WORK/src/monitor/attest" && v=$(rustc -V) && w=$(rustup show active-toolchain) &&
+    echo "monitor/attest: $v, $w") || rc=1
+  v=$(git -C "$WORK/upstream/lez-v0.4.0" rev-parse HEAD) && echo "LEZ v0.4.0 $v" || rc=1
+  v=$(rpm -q clang-libs) && echo "libclang: $v (LIBCLANG_PATH $LIBCLANG_PATH)" || rc=1
+  echo "variables set: $(compgen -e | grep -E '^(RUST|CARGO|BINDGEN|LIBCLANG|CC|CXX|CFLAGS|CXXFLAGS|CPPFLAGS|LDFLAGS)' |
+    LC_ALL=C sort | tr '\n' ' ')"
   echo "CARGO_BUILD_JOBS $CARGO_BUILD_JOBS, nice 19"
-  uname -srm; ldd --version 2>&1 | sed -n 1p; echo "$(nproc) threads"; git --version
-  (cd "$T" && LC_ALL=C sha256sum ./*)
+  uname -srm || rc=1
+  v=$(ldd --version 2>&1 | sed -n 1p) && echo "$v" || rc=1
+  v=$(nproc) && echo "$v threads" || rc=1
+  git --version || rc=1
+  (cd "$T" && export LC_ALL=C && sha256sum ./*) || rc=1
+  return $rc
 }
 checks() {
   local rc=0 n out seed
@@ -150,18 +164,27 @@ PY
 record() {
   mkdir -p "$WORK/record/logs" || return 1
   [ ! -f "$WORK/SHA256SUMS" ] || cp "$WORK/SHA256SUMS" "$WORK/record/" || return 1
-  python3 -I - "$WORK" "$TOOLS" "$REAL_HOME" "$L" "$WORK/record/logs" <<'PY'
+  python3 -I - "$WORK" "$TOOLS" "$REAL_HOME" "$L" "$WORK/record/logs" <<'PY' || return 1
 import os, re, sys
 work, tools, home, logs, out = sys.argv[1:6]
-pairs = [(work + "/src", "<src>"), (tools, "<toolchains>"), (work, "<work>"), (home, "<home>")]
+# The longest path first (one may hold another). A path counts where it stands alone: no part of a name before it, and
+# after it "/", the end of the line, a character no name goes on with, or a "." that ends a sentence.
+pairs = sorted(((work + "/src", "<src>"), (tools, "<toolchains>"), (work, "<work>"), (home, "<home>")),
+               key=lambda pair: -len(pair[0]))
+left = []
 for name in sorted(os.listdir(logs)):
     with open(os.path.join(logs, name), encoding="utf-8", errors="surrogateescape") as f:
         text = f.read()
-    for path, tag in pairs:   # a path, then / or a character no path name of these continues with
-        text = re.sub(re.escape(path) + r"(?=/|[^\w.-]|$)", tag, text, flags=re.M)
+    for path, tag in pairs:
+        text = re.sub(r"(?<![\w.-])" + re.escape(path) + r"(?=/|$|[^\w.-]|\.(?![\w-]))", tag, text, flags=re.M)
+    left += [f"{name}: {tag}'s path is still there" for path, tag in pairs if path in text]
     with open(os.path.join(out, name), "w", encoding="utf-8", errors="surrogateescape") as f:
         f.write(text)
+if left:
+    print("\n".join(left), file=sys.stderr)
+sys.exit(1 if left else 0)
 PY
+  python3 -I "$WORK/src/scripts/scrub_records.py" --check-only "$WORK/record"
 }
 
 step archive
@@ -172,5 +195,5 @@ if passed archive; then step tests; else skip tests archive; fi
 step info
 if passed stage tests; then step checks; else skip checks "stage or tests"; fi
 if [ ${#failed[@]} -eq 0 ]; then echo "ALL PASSED" >> "$L/steps.txt"; else echo "FAILED: ${failed[*]}" >> "$L/steps.txt"; fi
-record || { echo "could not write $WORK/record" >&2; exit 1; }
+record || { rm -rf "$WORK/record"; echo "no record: $WORK/record could not be written clean" >&2; exit 1; }
 [ ${#failed[@]} -eq 0 ]

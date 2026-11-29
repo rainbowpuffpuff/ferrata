@@ -156,6 +156,15 @@ class HostArtifacts(Temporary):
         text = (TESTNET / "provision.sh").read_text()
         self.assertEqual(text.count("|| { refuse "), 6)   # each refusal returns by itself, not only through set -e
 
+    def test_reads_exactly_the_gates_records(self):
+        """provision.sh fetch takes a binary from the records the host gate names and no other (an older clients record,
+        whose builds the gate refuses, is not one)."""
+        fn = re.search(r"^install_host_art\(\) \{\n.*?^\}\n", (TESTNET / "provision.sh").read_text(), re.M | re.S).group(0)
+        lists = re.findall(r'^\s*for r in ((?:"\$SRC/ferrata/[^"]+"\s*)+); do$', fn, re.M)
+        self.assertEqual(len(lists), 1, fn)
+        read = tuple(re.findall(r'"\$SRC/ferrata/([^"]+)"', lists[0]))
+        self.assertEqual(read, runpy.run_path(str(GATES))["HOST_RECORDS"])
+
     def test_installs_the_checked_artifacts(self):
         r, installed = self.run_install()
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -834,6 +843,47 @@ class Gates(Temporary):
         info = copied.parent / "logs/info.log"
         info.write_text("commit " + "0" * 40 + "\n" + info.read_text().split("\n", 1)[1])
         self.assertIn("cannot be checked: it is not a commit of this repository", check(str(t), ferrata_sha) or "")
+
+    def test_build_steps_record(self):
+        """The clients' build record's logs/steps.txt shows every build step exiting 0, then ALL PASSED (k29 L-2); a
+        failed, skipped, missing or reordered step, a missing verdict or a missing log is refused, in the gate too."""
+        gate = runpy.run_path(str(GATES))
+        check = gate["build_steps_problem"]
+        self.assertIsNone(check(str(ROOT)))
+        t = self.d / "steps-record"
+        steps = t / gate["FERRATA_BUILD_STEPS"]
+        steps.parent.mkdir(parents=True)
+        original = (ROOT / gate["FERRATA_BUILD_STEPS"]).read_text()
+        lines = original.splitlines()
+        self.assertEqual(lines[-1], "ALL PASSED")
+        self.assertEqual([l.split()[0] for l in lines[:-1]], list(gate["BUILD_STEPS"]))
+        checks = next(l for l in lines if l.startswith("checks exit 0 "))
+        tools = next(l for l in lines if l.startswith("tools exit 0 "))
+        for case, text in (("as committed", original),
+                           ("a step failed", original.replace(checks, checks.replace("exit 0", "exit 1", 1))),
+                           ("failed, verdict kept", original.replace(checks, checks.replace("exit 0", "exit 1", 1))
+                            .replace("ALL PASSED", "FAILED: checks")),
+                           ("a step skipped", original.replace(tools, "tools skipped (archive failed or was skipped)")),
+                           ("a step missing", original.replace(checks + "\n", "")),
+                           ("steps reordered", original.replace(tools + "\n", "").replace("ALL PASSED", tools + "\nALL PASSED")),
+                           ("no verdict", original.replace("ALL PASSED\n", "")),
+                           ("an empty log", "")):
+            with self.subTest(case=case):
+                steps.write_text(text)
+                self.assertEqual(check(str(t)) is None, case == "as committed", check(str(t)))
+        steps.unlink()
+        self.assertIn("logs/steps.txt does not show the build's steps", check(str(t)))
+        # the gate itself: the committed record's steps pass; a failed step's log turns host-binaries into a FAIL
+        art = self.d / "steps-art"
+        art.mkdir()
+        _, g = self.gates(ROOT, "--only", "host-binaries", "--art", str(art))
+        self.assertNotIn("logs/steps.txt", g["host-binaries"][1])
+        shutil.copytree(ROOT / os.path.dirname(gate["FERRATA_BUILD_RECORD"]), t / os.path.dirname(gate["FERRATA_BUILD_RECORD"]),
+                        dirs_exist_ok=True)
+        steps.write_text(original.replace(checks, checks.replace("exit 0", "exit 1", 1)))
+        _, g = self.gates(t, "--only", "host-binaries", "--art", str(art))
+        self.assertEqual(g["host-binaries"][0], "FAIL")
+        self.assertIn("logs/steps.txt does not show the build's steps", g["host-binaries"][1])
 
 
 if __name__ == "__main__":

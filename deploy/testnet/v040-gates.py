@@ -19,8 +19,9 @@ The exit status is 0 only when every gate passes; the network must not be moved 
   publisher-pins   deploy.sh bundle, deploy-programs.sh (its programs_dir and its publish(), run on stand-in accounts) and
                    lez/testnet04/day1.sh pin v0.4.0's programs on v0.4.0 (rc3's B1 bridge and its ids are not used)
   host-binaries    --art DIR: ferrata-day1, ferrata-updater, attest-monitor, ferrata, ferrata-relayer, ferrata-gasdrop and
-                   seqnet-fund are regular ELF files whose sha256 a committed build record names, gasdrop.bin is
-                   gasdrop_31, and `ferrata keys` of the recorded build prints v0.4.0's typed initial key (§3.8). Of these
+                   seqnet-fund are regular ELF files whose sha256 a committed build record names, the clients' record's
+                   logs/steps.txt shows each of its build steps exiting 0, then ALL PASSED, gasdrop.bin is gasdrop_31,
+                   and `ferrata keys` of the recorded build prints v0.4.0's typed initial key (§3.8). Of these
                    the host gets ferrata, ferrata-gasdrop, seqnet-fund and gasdrop.bin from them (deploy.sh bundle's
                    ART_DIR, provision.sh fetch); it builds its own ferrata-day1, ferrata-updater and attest-monitor from
                    the bundled source (build-ferrata: Rust builds embed their paths, so the host's are not compared with
@@ -392,6 +393,27 @@ def release_journal_problem(root, ferrata_sha):
     return None
 
 
+# The clients' build record's own step log: its build.sh writes each step's exit status there and ends it in ALL PASSED
+# only when every step passed (review k29 L-2), so a record whose build failed or skipped a step is refused whatever its
+# other logs show.
+FERRATA_BUILD_STEPS = os.path.join(os.path.dirname(FERRATA_BUILD_RECORD), "logs/steps.txt")
+BUILD_STEPS = ("archive", "tools", "monitor", "stage", "tests", "info", "checks")
+
+
+def build_steps_problem(root):
+    """Whether the clients' build record's logs/steps.txt shows each build step, in order, exiting 0, then ALL PASSED."""
+    try:
+        lines = [line.strip() for line in read(root, FERRATA_BUILD_STEPS).splitlines() if line.strip()]
+    except FileNotFoundError:
+        lines = []
+    steps = [re.fullmatch(r"(\S+) exit (\d+) \d+ s \d\d:\d\d:\d\d", line) for line in lines[:-1]]
+    if lines[-1:] == ["ALL PASSED"] and all(steps) and tuple(m.group(1) for m in steps) == BUILD_STEPS \
+            and all(m.group(2) == "0" for m in steps):
+        return None
+    return (f"{FERRATA_BUILD_STEPS} does not show the build's steps ({', '.join(BUILD_STEPS)}) each exiting 0, then "
+            "ALL PASSED: the record's build failed or skipped a step, or it has no step log")
+
+
 def host_records(root):
     """binary name -> set of recorded sha256 (from every HOST_RECORDS file the tree has)."""
     out = {}
@@ -424,6 +446,9 @@ def gate_host_binaries(root, a):
             problems.append(f"no committed build record names {b} ({', '.join(HOST_RECORDS)})")
         elif sha256(path) not in records[b]:
             problems.append(f"{b} is not a recorded v0.4.0 build (its sha256 is in no record)")
+    why = build_steps_problem(root)
+    if why:
+        problems.append(why)
     guest = os.path.join(a.art, "gasdrop.bin")
     if not os.path.isfile(guest) or sha256(guest) not in GASDROP_SHA256:
         problems.append("no gasdrop.bin with gasdrop_31's sha256 (docs/image-ids.md), the guest §3.8 installs")
