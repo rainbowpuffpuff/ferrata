@@ -861,6 +861,119 @@ class Lez040CiSequencerRunTamperTests(unittest.TestCase):
         self._fails(edit, "CI's check here")
 
 
+class Lez040CiRunWhereTests(unittest.TestCase):
+    """Where each recorded job ran (scripts/fetch-ci-run.py's labels and ran_on; checks_lez040_runs._ran_on): printed by
+    lez040-run-ci; a record made after the desktop runners existed must say it, and as its labels say; a job on the
+    desktop runners is checked and shown like any other, its steps for the other runners skipped, and gates nothing."""
+    CID = "lez040-run-ci"
+    BASE = "docs/port-v0.4.0/ci-6a539b7f"
+    SEQ = "docs/port-v0.4.0/ci-seq-51a246c2"
+    DESKTOP_LABELS = ["self-hosted", "Linux", "X64", "pc"]
+
+    @classmethod
+    def setUpClass(cls):
+        SCRATCH.mkdir(parents=True, exist_ok=True)
+
+    _copy = Lez040CiRunTamperTests._copy
+    _result = Lez040CiRunTamperTests._result
+    _repin = Lez040CiRunTamperTests._repin
+    _fails = Lez040CiRunTamperTests._fails
+
+    def _edit(self, base, change):
+        def edit(root):
+            path = root / base / "run.json"
+            record = json.loads(path.read_text(encoding="utf-8"))
+            change(record)
+            path.write_text(json.dumps(record, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+            saved, self.BASE = self.BASE, base
+            try:
+                self._repin(root, "run.json")
+            finally:
+                self.BASE = saved
+        return edit
+
+    def test_each_job_says_where_it_ran(self):
+        r = run_check(REGISTRY[self.CID], Ctx(root=ROOT, git_dir=ROOT))
+        self.assertEqual(r.status, "PASS", r.lines)
+        listed = sum(len(jobs) for *_, jobs in checks_lez040_runs.CI_RUNS)
+        self.assertEqual(sum(ln.count(" on GitHub's runners") for ln in r.lines if ln.startswith("run ")), listed, r.lines)
+
+    def test_ran_on_from_the_record(self):
+        ran_on = checks_lez040_runs._ran_on
+        before, after = {"run": {"created_at": "2026-11-29T03:52:33Z"}}, {"run": {"created_at": "2026-11-29T09:00:00Z"}}
+        self.assertEqual(ran_on(before, {}), "hosted")  # fetched before labels were recorded, before the runners existed
+        self.assertIsNone(ran_on(after, {}))  # after: it must say
+        self.assertIsNone(ran_on({"run": {}}, {}))
+        self.assertIsNone(ran_on({"run": {"created_at": "yesterday"}}, {}))
+        self.assertEqual(ran_on(after, {"labels": ["ubuntu-latest"], "ran_on": "hosted"}), "hosted")
+        self.assertEqual(ran_on(after, {"labels": self.DESKTOP_LABELS, "ran_on": "desktop"}), "desktop")
+        self.assertIsNone(ran_on(after, {"labels": self.DESKTOP_LABELS, "ran_on": "hosted"}))  # against its labels
+        self.assertIsNone(ran_on(after, {"labels": ["ubuntu-latest"], "ran_on": "desktop"}))
+        self.assertIsNone(ran_on(before, {"labels": ["ubuntu-latest"], "ran_on": None}))  # no runner took it
+        self.assertIsNone(ran_on(before, {"ran_on": "hosted"}))  # labels missing beside it
+
+    def test_fetch_ci_run_records_where(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("fetch_ci_run", ROOT / "scripts" / "fetch-ci-run.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        self.assertEqual(mod.where({"labels": ["ubuntu-latest"], "runner_name": "GitHub Actions 1000001"}),
+                         (["ubuntu-latest"], "hosted"))
+        self.assertEqual(mod.where({"labels": self.DESKTOP_LABELS, "runner_name": "pc-2"}), (self.DESKTOP_LABELS, "desktop"))
+        self.assertEqual(mod.where({"labels": ["ubuntu-latest"], "runner_name": None}), (["ubuntu-latest"], None))
+        self.assertEqual(mod.where({"labels": ["ubuntu-latest"], "runner_name": ""}), (["ubuntu-latest"], None))
+
+    def test_a_record_after_the_desktop_runners_must_say_where(self):
+        def change(record):
+            record["run"]["created_at"] = "2026-11-29T09:00:00Z"
+        self._fails(self._edit(self.BASE, change), "where it ran is not recorded")
+
+    def test_ran_on_against_its_labels(self):
+        def change(record):
+            job = next(j for j in record["jobs"] if j["name"] == "lez-040 (harness-1)")
+            job["labels"], job["ran_on"] = self.DESKTOP_LABELS, "hosted"
+        self._fails(self._edit(self.BASE, change), "harness-1): where it ran is not recorded, or not as its labels say")
+
+    def test_a_job_on_the_desktop_runners_is_shown_so(self):
+        def change(record):
+            job = next(j for j in record["jobs"] if j["name"] == "lez-040 (harness-1)")
+            job["labels"], job["ran_on"] = self.DESKTOP_LABELS, "desktop"
+        r = self._result(self._edit(self.BASE, change))
+        self.assertEqual(r.status, "PASS", r.lines)
+        self.assertTrue(any("harness-1 success 45 passed on the desktop runners" in ln for ln in r.lines), r.lines)
+
+    def test_the_steps_each_kind_of_runner_skips(self):
+        # sequencer.yml as this tree writes it: on GitHub's runners the desktop's prepare step is skipped, on the desktop
+        # the steps only GitHub's runners take (disk, apt-get, sccache, the home's and the Rust caches)
+        text = (ROOT / ".github/workflows/sequencer.yml").read_text(encoding="utf-8")
+        for job, desktop_skips in (("sequencer-attest-v040", 6), ("sequencer-zone-v040", 5), ("sequencer-roundtrip-v040", 6)):
+            with self.subTest(job=job):
+                steps = checks_lez040_runs._workflow_steps(text, job)
+                self.assertNotIn(None, steps)
+                on = {w: [checks_lez040_runs._step_conclusion(s[2], w) for s in steps] for w in ("hosted", "desktop")}
+                self.assertEqual(on["hosted"].count("skipped"), 1)
+                self.assertEqual(steps[on["hosted"].index("skipped")][1], "scripts/ci/desktop.sh prepare")
+                self.assertEqual(on["desktop"].count("skipped"), desktop_skips)
+                self.assertTrue(all(steps[i][0].startswith(("Free disk space", "System libraries", "RISC Zero's toolchains (restored",
+                                                            "The checked native archives", "Run mozilla-actions/sccache-action",
+                                                            "Run Swatinem/rust-cache"))
+                                    for i, c in enumerate(on["desktop"]) if c == "skipped"), steps)
+                check = [s for s in steps if s[0].startswith("Check (")]
+                self.assertEqual([checks_lez040_runs._step_conclusion(s[2], w) for s in check for w in ("hosted", "desktop")],
+                                 ["success", "success"])
+        self.assertEqual(checks_lez040_runs._step_conclusion("always()", "desktop"), "success")
+
+    def test_a_skipped_step_is_held_to_the_runner(self):
+        # the run at 51a246c2 (no step guarded there): a step skipped fails on either kind of runner
+        def change(record, where):
+            job = next(j for j in record["jobs"] if j["name"] == "sequencer-zone-v040")
+            job["labels"], job["ran_on"] = (self.DESKTOP_LABELS, "desktop") if where == "desktop" else (["ubuntu-latest"], "hosted")
+            next(s for s in job["steps"] if s["name"].startswith("Free disk space"))["conclusion"] = "skipped"
+        for where in ("hosted", "desktop"):
+            with self.subTest(where=where):
+                self._fails(self._edit(self.SEQ, lambda r: change(r, where)), "concluded 'skipped'")
+
+
 class Lez040CiZoneTamperTests(unittest.TestCase):
     """lez040-run-ci-zone: the box run of sequencer.yml's sequencer-zone-v040. A copy of its inputs passes; a step that
     did not exit 0, a step missing, a job command the README lacks, or a fact the checker refuses must FAIL."""
@@ -1051,7 +1164,8 @@ class Lez040CiGatesTamperTests(unittest.TestCase):
         """This tree (HEAD and what is uncommitted): the check passes, or it fails only because a gating job has no run
         of record on this tree's inputs, each such problem naming a run of record whose files the job reads changed
         since (what an integration that changes those inputs shows until its own runs are recorded); no other kind of
-        problem (no job missing, no unreadable record, no gating job without any passing run)."""
+        problem (no job missing, no unreadable record, no gating job without any passing run). A job whose own steps
+        changed since its runs of record (the desktop runners' routing, 29 November 2026) names those runs so too."""
         import re
         r = run_check(REGISTRY[self.CID], Ctx(root=ROOT, git_dir=ROOT))
         if r.status == "PASS":
@@ -1063,7 +1177,8 @@ class Lez040CiGatesTamperTests(unittest.TestCase):
         self.assertEqual(len(problems), min(int(head.group(1)), 20), r.lines)
         shape = re.compile(r"\.github/workflows/(ci|sequencer)\.yml: ([a-z0-9-]+) gates, but no recorded run of '([^']+)' "
                            r"passed on a tree with this tree's files and the job's steps: (.+)")
-        changed = re.compile(r"\S+: \d+ file\(s\) a job may read changed since [0-9a-f]{8} \(")
+        changed = re.compile(r"\S+: (\d+ file\(s\) a job may read changed since [0-9a-f]{8} \(|the job's steps \(or a job "
+                             r"its code parses\) changed since [0-9a-f]{8}$)")
         for ln in problems:
             with self.subTest(problem=ln[:120]):
                 m = shape.fullmatch(ln)
@@ -1122,6 +1237,36 @@ class Lez040CiGatesTamperTests(unittest.TestCase):
                          ("sequencer-zone-v040", "ci-seq-82594a81"), ("sequencer-attest-v040", "ci-seq-82594a81")):
             with self.subTest(job=job):
                 self.assertTrue(any(ln.startswith(f"{job}: gates;") and f"docs/port-v0.4.0/{rec} at 82594a81" in ln
+                                    for ln in r.lines), r.lines)
+
+    def test_a_run_on_the_desktop_runners_does_not_gate(self):
+        """As of PIN, where GitHub's runs qualify every job: the same run with sequencer-zone-v040 recorded as run on the
+        desktop runners (its record otherwise as GitHub served it, pins renewed) qualifies that job no more, and the
+        problem says why (the only problem); unchanged, each job gates on its run on GitHub's runners."""
+        base = "docs/port-v0.4.0/ci-seq-51a246c2"
+
+        def change(root):
+            path = root / base / "run.json"
+            record = json.loads(path.read_text(encoding="utf-8"))
+            job = next(j for j in record["jobs"] if j["name"] == "sequencer-zone-v040")
+            job["labels"], job["ran_on"] = ["self-hosted", "Linux", "X64", "pc"], "desktop"
+            path.write_text(json.dumps(record, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+            import hashlib
+            sums = root / base / "SHA256SUMS"
+            sums.write_text("".join(
+                (f"{hashlib.sha256(path.read_bytes()).hexdigest()}  run.json\n" if ln.endswith("  run.json") else ln + "\n")
+                for ln in sums.read_text().splitlines()))
+        r = self._result(lambda root: self._with_github_runs(root, change), at=self.PIN)
+        self.assertEqual(r.status, "FAIL", r.lines)
+        self.assertIn("the v0.4.0 jobs' gating: 1 problem(s)", r.lines)
+        self.assertTrue(any("sequencer-zone-v040 gates, but no recorded run" in ln and f"{base}: ran on the desktop runners" in ln
+                            for ln in r.lines), r.lines)
+        # unchanged, every job gates on GitHub's runs, and says so
+        r = self._pinned_gating()
+        self.assertEqual(r.status, "PASS", r.lines)
+        for job in checks_lez040_runs.GATE_JOBS:
+            with self.subTest(job=job):
+                self.assertTrue(any(ln.startswith(f"{job}: gates;") and "at 51a246c2 on GitHub's runners" in ln
                                     for ln in r.lines), r.lines)
 
     def test_a_github_run_whose_record_fails_does_not_qualify(self):
@@ -1398,10 +1543,18 @@ class Lez040CiGatesCacheAndFilterTests(unittest.TestCase):
         if then.returncode:
             self.skipTest("992bdab0 is not in this clone")
         now = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        # Since then the workflow's manual run has the input `hosted` (the desktop runners, 29 November 2026): the
+        # workflow's own lines differ by exactly those five, which the comparison counts (so a run before it qualifies
+        # no job of ci.yml); the jobs' own lines are as then.
+        hosted = ["(workflow)     inputs:", "(workflow)       hosted:",
+                  "(workflow)         description: \"Every job on GitHub's runners, none on the desktop runners (a run of record)\"",
+                  "(workflow)         type: boolean", "(workflow)         default: false"]
         for job in ("lez-040", "lez-040-privacy", "lez-040-guests", "lez-harness"):
             with self.subTest(job=job):
-                self.assertTrue(R._job_spec_steps(now, job))
-                self.assertEqual(R._job_spec_steps(now, job), R._job_spec_steps(then.stdout, job))
+                steps_now, steps_then = R._job_spec_steps(now, job), R._job_spec_steps(then.stdout, job)
+                self.assertTrue(steps_now)
+                self.assertEqual([ln for ln in steps_now if ln not in hosted], steps_then)
+                self.assertEqual([ln for ln in steps_now if ln in hosted], hosted)
 
     def test_any_other_change_still_counts(self):
         cases = {

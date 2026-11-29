@@ -6,7 +6,10 @@
 Reads with the GitHub CLI (`gh api`, read-only calls of public data): the run, every job of it (name, conclusion,
 times, steps with their conclusions) and, for each job whose name starts with one of the prefixes given (all jobs
 when none is given), its log as GitHub serves it, stored gzip-compressed byte for byte (`logs/<job>.log.gz`, the
-job name's characters other than letters, digits, '.', '-' and '_' replaced by '_'). Writes OUT_DIR/run.json and
+job name's characters other than letters, digits, '.', '-' and '_' replaced by '_'). Each job also says where it ran:
+`labels` (the runner labels the jobs API lists for it) and `ran_on`, "desktop" when they include `self-hosted` (the
+owner's desktop runners, the repository's only self-hosted ones: .github/workflows/ci.yml's header), "hosted" (GitHub's
+runners) otherwise, null for a job no runner took (skipped, or cancelled before it started). Writes OUT_DIR/run.json and
 OUT_DIR/SHA256SUMS (every file written, SHA-256 of the bytes as stored; of each log also of its uncompressed bytes,
 as `<sha256>  logs/<job>.log`). Refuses a run that is not completed. Nothing is sent but these reads.
 """
@@ -30,6 +33,15 @@ def gh(path: str, raw: bool = False):
 
 def safe(name: str) -> str:
     return re.sub(r"[^A-Za-z0-9._-]", "_", name)
+
+
+def where(job: dict) -> tuple:
+    """(the job's runner labels, where it ran: "desktop" for the self-hosted desktop runners, "hosted" for GitHub's
+    runners, None when no runner took it: the jobs API gives such a job no runner name)."""
+    labels = list(job.get("labels") or [])
+    if not job.get("runner_name"):
+        return labels, None
+    return labels, ("desktop" if "self-hosted" in labels else "hosted")
 
 
 def main(argv: list[str]) -> int:
@@ -60,6 +72,7 @@ def main(argv: list[str]) -> int:
     sums = []
     for job in sorted(jobs, key=lambda j: j["name"]):
         entry = {k: job[k] for k in ("id", "name", "status", "conclusion", "started_at", "completed_at", "head_sha")}
+        entry["labels"], entry["ran_on"] = where(job)
         entry["steps"] = [{k: s[k] for k in ("number", "name", "status", "conclusion")} for s in job["steps"]]
         if not prefixes or any(job["name"].startswith(p) for p in prefixes):
             text = gh(f"repos/{REPO}/actions/jobs/{job['id']}/logs", raw=True)

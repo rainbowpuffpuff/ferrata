@@ -982,11 +982,41 @@ GH_SEQ_JOBS = {
                                  ("check: every step of the round trip as designed",)),
 }
 GH_SETUP_STEPS = ("Set up job", "Complete job")
+# Where a recorded job ran: scripts/fetch-ci-run.py's `ran_on` ("hosted": GitHub's runners; "desktop": the owner's
+# self-hosted desktop runners, .github/workflows/ci.yml's header), held to the runner labels it recorded beside it. A
+# record without them was fetched before the script recorded them; it predates the desktop runners when its run was
+# created before DESKTOP_SINCE, the moment of the first run that could reach them (sequencer.yml's dispatch 46243930155
+# and ci.yml's push 46243924995 of 29 November 2026, at 08:43:08Z and later): every job of this repository ran on
+# GitHub's runners until then. A gate counts only a job run on GitHub's runners (the run of record, a manual run with
+# `hosted` set); a desktop run is shown and checked like any other, and gates nothing (ci_gates).
+DESKTOP_SINCE = "2026-11-29T08:43:00Z"
+RAN_ON = {"hosted": "GitHub's runners", "desktop": "the desktop runners"}
+HOSTED_IF = "runner.environment == 'github-hosted'"
+DESKTOP_IF = "runner.environment == 'self-hosted'"
+
+
+def _ran_on(record: dict, job: dict):
+    """"hosted", "desktop", or None when the record does not say (or says it against its own labels)."""
+    if "ran_on" in job or "labels" in job:
+        where, labels = job.get("ran_on"), job.get("labels")
+        if where in RAN_ON and isinstance(labels, list) and ("self-hosted" in labels) == (where == "desktop"):
+            return where
+        return None
+    created = str((record.get("run") or {}).get("created_at") or "")
+    return "hosted" if re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", created) and created < DESKTOP_SINCE else None
+
+
+def _step_conclusion(step_if: str, where: str) -> str:
+    """What a step of a job run on `where` concludes when the job passes: `skipped` for a step only the other kind of
+    runner takes (its `if:` is exactly HOSTED_IF or DESKTOP_IF), `success` for every other step."""
+    if (step_if == HOSTED_IF and where == "desktop") or (step_if == DESKTOP_IF and where == "hosted"):
+        return "skipped"
+    return "success"
 
 
 def _workflow_steps(workflow: str, job: str) -> list:
-    """(display name, run text) of the job's steps as GitHub shows them: the step's `name:`, else `Run <uses>`; a step
-    with neither, or a job not found, gives None in its place (refused by the caller)."""
+    """(display name, run text, its `if:` or "") of the job's steps as GitHub shows them: the step's `name:`, else
+    `Run <uses>`; a step with neither, or a job not found, gives None in its place (refused by the caller)."""
     part = workflow.split(f"\n  {job}:\n", 1)
     if len(part) != 2:
         return [None]
@@ -1006,9 +1036,9 @@ def _workflow_steps(workflow: str, job: str) -> list:
                 k, v = (m.group(1), m.group(2)) if m.group(1) else (m.group(3), m.group(4))
                 keys.setdefault(k, v.split(" # ", 1)[0].strip())
         if keys.get("name"):
-            out.append((keys["name"], keys.get("run", "")))
+            out.append((keys["name"], keys.get("run", ""), keys.get("if", "")))
         elif keys.get("uses"):
-            out.append((f"Run {keys['uses']}", ""))
+            out.append((f"Run {keys['uses']}", "", keys.get("if", "")))
         else:
             out.append(None)
     return out
@@ -1030,10 +1060,12 @@ def _gh_step_output(raw: str, run_text: str) -> tuple:
     return None, []
 
 
-def _gh_sequencer_job(ctx, base: str, name: str, job: dict, raw: str, sha: str, problems: list) -> str:
+def _gh_sequencer_job(ctx, base: str, name: str, job: dict, raw: str, sha: str, problems: list,
+                      where: str = "hosted") -> str:
     """A sequencer.yml v0.4.0 job as GitHub ran it, held as the box rule holds a box run: every step of the job as
-    sequencer.yml writes it at the run's commit, in order, each `success` (GitHub's own set-up, post and completion
-    steps aside); CI's Check step's lines in the log; and CI's check run again here on the records the job uploaded
+    sequencer.yml writes it at the run's commit, in order, each `success` but a step only the other kind of runner
+    takes, `skipped` (_step_conclusion; GitHub's own set-up, post and completion steps aside); CI's Check step's lines
+    in the log; and CI's check run again here on the records the job uploaded
     (pinned by SHA256SUMS), with its clock at the moment GitHub's Check step began, those records being this run's (the
     files it writes differ from the checkout's copy at that commit)."""
     import datetime
@@ -1055,9 +1087,12 @@ def _gh_sequencer_job(ctx, base: str, name: str, job: dict, raw: str, sha: str, 
            and not str(s.get("name", "")).startswith("Post ")]
     _same(problems, f"{base}: {name}", "its steps in order (sequencer.yml at the run's commit)",
           [s.get("name") for s in got], [w[0] for w in want])
+    want_by_name = {w[0]: _step_conclusion(w[2], where) for w in want}
     for s in got:
-        if s.get("conclusion") != "success":
-            problems.append(f"{base}: {name}: step {s.get('name')!r} concluded {s.get('conclusion')!r}")
+        expected = want_by_name.get(s.get("name"), "success")
+        if s.get("conclusion") != expected:
+            problems.append(f"{base}: {name}: step {s.get('name')!r} concluded {s.get('conclusion')!r}"
+                            + (f" (on {RAN_ON.get(where, where)}: {expected})" if expected != "success" else ""))
     check = [w for w in want if w[0].startswith("Check (")]
     if len(check) != 1 or not check[0][1]:
         problems.append(f"{base}: {name}: sequencer.yml has not one Check step with a run text")
@@ -1109,12 +1144,17 @@ def _gh_sequencer_job(ctx, base: str, name: str, job: dict, raw: str, sha: str, 
                     problems.append(f"{rec}/guest-ids.tsv: {cells[0]} {cells[1][:16]}… is not docs/image-ids.md's "
                                     "v0.4.0 id")
     oks = sum(1 for ln in out if ln.startswith("ok:") or ln.endswith(": ok"))
-    return (f"{name} success: {len(got)} steps as sequencer.yml writes them, each success; CI's check again on its "
-            f"records, clock {began}Z: {oks} conditions hold" + (", the private attestation applied"
-                                                                  if name == "sequencer-attest-v040" else ""))
+    skipped = sum(1 for v in want_by_name.values() if v == "skipped")
+    return (f"{name} success on {RAN_ON.get(where, where)}: {len(got)} steps as sequencer.yml writes them, each success"
+            + (f" but the {skipped} only the other runners take, skipped" if skipped else "")
+            + f"; CI's check again on its records, clock {began}Z: {oks} conditions hold"
+            + (", the private attestation applied" if name == "sequencer-attest-v040" else ""))
 
 
-def _ci_record(ctx, base: str, run_id: int, sha: str, meta: dict, jobs: dict, problems: list) -> str:
+def _ci_record(ctx, base: str, run_id: int, sha: str, meta: dict, jobs: dict, problems: list,
+               where: dict | None = None) -> str:
+    """One record of CI_RUNS held to its entry (the docstring of CI_RUNS); `where`, when given, gets each listed job's
+    _ran_on."""
     import gzip
     sums = {}
     for line in _text(ctx, f"{base}/SHA256SUMS").splitlines():
@@ -1152,6 +1192,13 @@ def _ci_record(ctx, base: str, run_id: int, sha: str, meta: dict, jobs: dict, pr
             continue
         _same(problems, f"{base}/run.json", f"{name}: conclusion", job.get("conclusion"), conclusion)
         _same(problems, f"{base}/run.json", f"{name}: head_sha", job.get("head_sha"), sha)
+        ran_on = _ran_on(record, job)
+        if where is not None:
+            where[name] = ran_on
+        if ran_on is None:
+            problems.append(f"{base}/run.json: {name}: where it ran is not recorded, or not as its labels say "
+                            "(scripts/fetch-ci-run.py writes labels and ran_on)")
+        on = f" on {RAN_ON.get(ran_on, 'runners not recorded')}"
         text = logs.get(job.get("log", ""))
         if text is None:
             problems.append(f"{base}: no log of {name} pinned by SHA256SUMS")
@@ -1168,7 +1215,7 @@ def _ci_record(ctx, base: str, run_id: int, sha: str, meta: dict, jobs: dict, pr
             if name.endswith("(updater-privacy)"):
                 summary = _PRIVACY_SUMMARY.findall(body)
                 _same(problems, f"{base}: {name}", "the privacy suite's summary", summary, [meta.get("privacy")])
-            shown.append(f"{name.split('(')[1].rstrip(')')} {conclusion} {sums_[0]} passed")
+            shown.append(f"{name.split('(')[1].rstrip(')')} {conclusion} {sums_[0]} passed{on}")
         elif name == "lez-040-guests" and meta.get("workflow") == "ci":
             table = body.split("guest-ids: 15 guests -> ", 1)
             printed = table[1].split("\n", 1)[1].split("##[group]Run diff", 1)[0] if len(table) == 2 else ""
@@ -1178,12 +1225,12 @@ def _ci_record(ctx, base: str, run_id: int, sha: str, meta: dict, jobs: dict, pr
             steps = {s.get("name", ""): s.get("conclusion") for s in job.get("steps", [])}
             diff_step = [v for k, v in steps.items() if k.startswith("The image ids as recorded")]
             _same(problems, f"{base}: {name}", "the diff step against the recorded ids", diff_step, ["success"])
-            shown.append(f"guests {conclusion}: 15 ids equal {IDS_V040}")
+            shown.append(f"guests {conclusion}{on}: 15 ids equal {IDS_V040}")
         elif name in GH_SEQ_JOBS and meta.get("workflow") == "sequencer":
             if conclusion != "success":
                 problems.append(f"{base}: {name}: only a passing run of a sequencer job is recorded here")
                 continue
-            shown.append(_gh_sequencer_job(ctx, base, name, job, text, sha, problems))
+            shown.append(_gh_sequencer_job(ctx, base, name, job, text, sha, problems, ran_on or "hosted"))
         else:
             problems.append(f"{base}: {name}: not a v0.4.0 job of the {meta.get('workflow')} workflow this check knows")
     return f"run {run_id} ({meta.get('workflow')}, {meta.get('event')}) at {sha[:8]}: " + "; ".join(shown)
@@ -1543,13 +1590,14 @@ def _gate_runs(ctx) -> list:
     for rel, run_id, sha, meta, jobs in CI_RUNS:  # GitHub's runs: only those lez040-run-ci holds to their records
         if not (ctx.root / rel / "run.json").is_file():
             continue
-        problems = []
+        problems, where = [], {}
         try:
-            _ci_record(ctx, rel, run_id, sha, meta, jobs, problems)
+            _ci_record(ctx, rel, run_id, sha, meta, jobs, problems, where)
         except (CheckFailed, OSError, ValueError, KeyError):
             problems.append("unreadable")
-        if not problems:
-            runs.append((rel, sha, {name: want[0] == "success" for name, want in jobs.items()}))
+        if not problems:  # a job passed on the desktop runners: "desktop", shown by ci_gates, never a gate's run
+            runs.append((rel, sha, {name: (want[0] == "success" and ("desktop" if where.get(name) == "desktop" else True))
+                                    for name, want in jobs.items()}))
     boxes = [(str(d.relative_to(ctx.root)), None) for d in sorted(base.glob("ci-box-*"))] if base.is_dir() else []
     seq = [(str(d.relative_to(ctx.root)), job) for pattern, job in ((CI_ZONE + "*", "sequencer-zone-v040"),
                                                                    (SEQ_ATTEST + "*", "sequencer-attest-v040"))
@@ -1883,6 +1931,10 @@ def ci_gates(ctx):
         for name in names:
             ok, why = None, []
             for rel, commit, outcomes in runs:
+                if outcomes.get(name) == "desktop":
+                    why.append(f"{rel}: ran on the desktop runners (a gate's run of record runs on GitHub's runners: a "
+                               "manual run with `hosted`)")
+                    continue
                 if not outcomes.get(name):
                     continue
                 then = subprocess.run(["git", "show", f"{commit}:{wf}"], cwd=git_dir, capture_output=True, text=True)
@@ -1907,7 +1959,7 @@ def ci_gates(ctx):
                     why.append(f"{rel}: {len(changed)} file(s) a job may read changed since {commit[:8]} "
                                f"({', '.join(changed[:3])}{', ...' if len(changed) > 3 else ''})")
                     continue
-                ok = f"{rel} at {commit[:8]}"
+                ok = f"{rel} at {commit[:8]}" + (" on GitHub's runners" if any(rel == e[0] for e in CI_RUNS) else "")
                 break
             if ok is None:
                 problems.append(f"{wf}: {job} gates, but no recorded run of '{name}' passed on a tree with this tree's "
