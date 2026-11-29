@@ -130,10 +130,10 @@ def pre_f1_checkpoint_records(root):
     return out
 
 
-def run(cmd, timeout=60, env=None, both=False):
+def run(cmd, timeout=60, env=None, both=False, cwd=None):
     """(exit status or None, stdout; with both=True stdout and stderr), never raising."""
     try:
-        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=env)
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=env, cwd=cwd)
         return p.returncode, ((p.stdout + "\n" + p.stderr) if both else p.stdout).strip()
     except (OSError, subprocess.TimeoutExpired) as e:
         return None, str(e)
@@ -338,8 +338,11 @@ FERRATA_TEST_LOG = os.path.join(os.path.dirname(FERRATA_BUILD_RECORD), "logs/tes
 RELEASE_JOURNAL_TEST = "flow::tests::a_release_input_gets_its_journal_beside_it_as_the_rc3_build_writes_it"
 # Since this commit the test compares the journal with the rc3 build's bytes written out (before, with the same
 # serializer call the code makes, which a format change passes): a record built before it shows only that a journal
-# file was written (review k51 M-1). The record's build commit is the first line of its logs/info.log.
+# file was written (review k51 M-1). This is the exact assertion line at f06af1af and HEAD. Ancestry is reported for
+# provenance only: the behavioral predicate is this line in the named test's source at the record's own build commit.
 RELEASE_JOURNAL_TEST_SINCE = "f06af1af5029bae523fd99a3a4e858d93dcf91fa"
+RELEASE_JOURNAL_ASSERTION = (r'assert_eq!(std::fs::read(&meta).unwrap(), b"{\n  \"journal\": \"0001abff\",'
+                             r'\n  \"kind\": \"release\"\n}".to_vec());')
 FERRATA_BUILD_INFO = os.path.join(os.path.dirname(FERRATA_BUILD_RECORD), "logs/info.log")
 GATES_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # this file's repository
 # What `ferrata release --input-out` prints once it has written the journal beside the input (cli/src/flow.rs,
@@ -347,8 +350,12 @@ GATES_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__f
 RELEASE_META_LINE = b"its journal written to"
 
 
-def release_journal_problem(root, ferrata_sha):
-    """Whether this exact ferrata hash has release-journal behavior recorded in its own build session."""
+def release_journal_problem(root, ferrata_sha, notes=None):
+    """Whether this exact ferrata hash has release-journal behavior recorded in its own build session.
+
+    The source at the build commit must contain the fixed literal assertion in the named test. `notes`, when given,
+    receives ancestry as provenance only; ancestry never decides acceptance.
+    """
     try:
         lines = read(root, FERRATA_BUILD_RECORD).splitlines()
     except FileNotFoundError:
@@ -374,20 +381,32 @@ def release_journal_problem(root, ferrata_sha):
         built = None
     if not built:
         return f"{FERRATA_BUILD_INFO} does not name the commit the record was built and tested at (its first line)"
-    # The history is this file's repository's: the tree under check may be a copy without one.
-    try:
-        has = subprocess.run(["git", "merge-base", "--is-ancestor", RELEASE_JOURNAL_TEST_SINCE, built.group(1)],
-                             cwd=GATES_REPO, capture_output=True)
-    except OSError as e:  # no git
-        return f"{FERRATA_BUILD_INFO}'s commit cannot be checked here ({e})"
-    if has.returncode not in (0, 1):  # 1: not an ancestor; anything else: git could not answer
-        return (f"{FERRATA_BUILD_INFO}'s commit {built.group(1)[:8]} cannot be checked: it is not a commit of this "
-                "repository (or git failed)")
-    if has.returncode:
-        return (f"{os.path.dirname(FERRATA_BUILD_RECORD)} was built and tested at {built.group(1)[:8]}, which does not "
-                f"have {RELEASE_JOURNAL_TEST_SINCE[:8]} (since then {RELEASE_JOURNAL_TEST} compares the journal with "
-                "the rc3 build's bytes written out; before, with the code's own serializer call): its log shows only "
-                "that a journal file was written; rebuild and record the clients from a tree that has it")
+    commit = built.group(1)
+    # The objects are this file's repository's: the tree under check may be a copy without a .git directory. A missing
+    # commit (or missing/unreadable source) is unchecked rather than evidence of either old or fixed behavior.
+    code, source = run(["git", "show", f"{commit}:cli/src/flow.rs"], timeout=60, both=True, cwd=GATES_REPO)
+    if code != 0:
+        return (f"{FERRATA_BUILD_INFO}'s commit {commit[:8]} cannot be checked: it is not a commit of this repository "
+                "with readable cli/src/flow.rs (or git failed)")
+    # Restrict the source predicate to the named test, so an assertion copied into another function does not stand in
+    # for it. Its exact line is the one introduced by f06af1af and retained at HEAD (including the literal rc3 bytes).
+    function = re.search(rf"^    fn {re.escape(RELEASE_JOURNAL_TEST.rsplit('::', 1)[-1])}\(\) \{{(.*?)^    \}}$",
+                         source, re.M | re.S)
+    exact = function and any(line.strip() == RELEASE_JOURNAL_ASSERTION for line in function.group(1).splitlines())
+    # History remains useful provenance in the report, but neither a descendant's weakened test nor an independent
+    # fixed branch is accepted/refused merely because of it. Failure to answer this optional query cannot fail a gate
+    # whose required git show above succeeded.
+    has, _ = run(["git", "merge-base", "--is-ancestor", RELEASE_JOURNAL_TEST_SINCE, commit], cwd=GATES_REPO)
+    note = (f"ancestry note: {RELEASE_JOURNAL_TEST_SINCE[:8]} "
+            + ("is an ancestor of" if has == 0 else "is not an ancestor of" if has == 1
+               else "ancestry could not be determined for")
+            + f" {commit[:8]}; the exact source assertion is decisive")
+    if notes is not None:
+        notes.append(note)
+    if not exact:
+        return (f"cli/src/flow.rs at {commit[:8]} does not have {RELEASE_JOURNAL_TEST}'s exact rc3-bytes assertion "
+                f"({RELEASE_JOURNAL_ASSERTION}); rebuild and record the clients from a tree whose named test compares "
+                f"the literal expected bytes; {note}")
     return None
 
 
@@ -429,8 +448,9 @@ def gate_host_binaries(root, a):
     ferrata = os.path.join(a.art, "ferrata")
     ferrata_sha = sha256(ferrata) if os.path.isfile(ferrata) else None
     recorded = ferrata_sha in records.get("ferrata", set())
+    journal_notes = []
     if ferrata_sha is not None:
-        why = release_journal_problem(root, ferrata_sha)
+        why = release_journal_problem(root, ferrata_sha, journal_notes)
         if why:
             problems.append(why)
     if os.access(ferrata, os.X_OK) and recorded:   # run only a build a committed record names
@@ -452,8 +472,9 @@ def gate_host_binaries(root, a):
                 problems.append("ferrata writes no release journal beside --input-out (a build before fce182ac): the "
                                 "round trip's release, V040-LIVE-ROUNDTRIP.md step 2.8, would stop")
     return ("FAIL", "; ".join(problems)) if problems else ("PASS", "all present; ferrata's exact recorded build passed "
-                                                                   "the release-journal test (the rc3 build's bytes "
-                                                                   "written out) in its build record")
+                                                                   "the release-journal test in its build record and "
+                                                                   "its build source has the exact rc3-bytes assertion"
+                                                                   + ("; " + "; ".join(journal_notes) if journal_notes else ""))
 
 
 def gate_bridge_binaries(root, a):
