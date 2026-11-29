@@ -316,6 +316,11 @@ fn parse_token_rate(text: &str) -> std::result::Result<(Address, u128, u128), St
     }
     let (wei, units) = rate.split_once('/').unwrap_or((rate, "1"));
     let wei: u128 = wei.trim().parse().map_err(|e| format!("{wei:?} is not a whole number of wei: {e}"))?;
+    if wei == 0 {
+        // A zero rate would value every paid fee at nothing, which --accept-unpaid then relays unpriced (an independent
+        // review's L-1): a token worth nothing to this relayer is one it gives no rate.
+        return Err("WEI must be at least 1 (leave the token out to refuse its paid releases)".into());
+    }
     let units: u128 = units.trim().parse().map_err(|e| format!("{units:?} is not a whole number of units: {e}"))?;
     if units == 0 {
         return Err("UNITS must be at least 1".into());
@@ -2857,6 +2862,8 @@ mod tests {
         assert_eq!(rpc.broadcast_count(), 1, "a paid token release passed as unpaid");
         assert!(parse_token_rate("0x5555555555555555555555555555555555555555=333333333").is_ok());
         assert!(parse_token_rate("0x5555555555555555555555555555555555555555=1/0").is_err());
+        assert!(parse_token_rate("0x5555555555555555555555555555555555555555=0").is_err(), "a zero rate");
+        assert!(parse_token_rate("0x5555555555555555555555555555555555555555=0/7").is_err(), "a zero rate");
         assert!(parse_token_rate("0x0000000000000000000000000000000000000000=1").is_err(), "ETH takes no rate");
         Ok(())
     }
