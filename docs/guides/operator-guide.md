@@ -618,8 +618,8 @@ account needs gas money only; it is paid relay fees by the releases that name it
 
 Its spending limits (internal review C-3, C-7, C-8): `--chain-id` is required and read again before every send, and
 the transaction is signed for it; `--state` belongs to the chain, vault and account of its first start
-(`identity.json`); a new one of any needs a fresh directory. `--max-gas` (600,000) refuses a call whose padded
-estimate is above it. Each plain send is signed with the fee fields the relayer estimated, and waits while
+(`identity.json`); a new one of any needs a fresh directory. `--max-gas` (1,000,000) refuses a release whose padded
+estimate is above it (its recipient is called with the gas left; checkpoint and fee calls are not bounded). Each plain send is signed with the fee fields the relayer estimated, and waits while
 `maxFeePerGas` is above `--max-fee-per-gas` (100 gwei). With `--profit-margin-bps N` (off by default: the deployed
 relay fees, 0.2% of a denomination, do not cover a release's gas at ordinary prices) a release must pay at least its
 gas limit x that `maxFeePerGas`, plus N basis points; one that does not at the current price waits in the inbox,

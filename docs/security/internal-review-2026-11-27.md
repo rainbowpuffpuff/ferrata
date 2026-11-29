@@ -83,9 +83,15 @@ register a token of a given kind, or a deployer to misconfigure, is ranked by wh
 - **Where.** `cli/src/relayerd.rs:567-572` at `50b396a8`: the estimate plus 30% and 20,000, with no ceiling and no comparison
   of its network cost with the relay fee. A recipient could burn the padded limit during its ETH transfer and still
   recover the payout through `owed` (V-6).
-- **Fix (29 November 2026).** `Daemon::with_gas` refuses the padded estimate above `--max-gas`; its default
-  is 600,000 gas, the largest current real-seal release in `vault/GAS.md` (426,340) plus 40% (596,876), rounded up: the
-  burner's tenfold is gone whatever else is configured. The profitability check is the operator's opt-in
+- **Fix (29 November 2026).** `Daemon::with_gas` refuses a release whose padded estimate (x 1.3 + 20,000) is above
+  `--max-gas`, before anything is journaled or sent; its default is 1,000,000 gas, the largest release on Sepolia
+  (661,632, `vault/GAS.md` row 34: the vault's first release with its fee credits) padded to 880,122, rounded up: the
+  burner's tenfold is gone whatever else is configured. Only a release calls out to code the relayer did not choose,
+  so checkpoint and fee calls are not bounded (the first version bounded every call at 600,000 from a Foundry figure,
+  426,340, which a second review of these fixes found would refuse every Sepolia release, candidate (729,349) and
+  finalisation (844,349); `the_default_ceiling_admits_sepolia_sized_calls_and_bounds_only_releases`). A lost release
+  journaled before the ceiling whose estimate is above it is dropped (its nonce unspent) and its job refused, not
+  resent. The profitability check is the operator's opt-in
   (`--profit-margin-bps`, off when absent): the deployed fee schedule's relay fees, 0.2% of a 0.001, 0.01 or 0.1 ETH
   denomination (2 x 10^12 to 2 x 10^14 wei), do not cover a release's 200,000 to 574,000 gas at ordinary prices, so on
   by default it would stop the network's relayer relaying nearly every release. With it on, a release pays only if `gas_limit * maxFeePerGas * (1 + --profit-margin-bps / 10,000)` is at most its relay fee (10%
@@ -99,7 +105,7 @@ register a token of a given kind, or a deployer to misconfigure, is ranked by wh
   `a_lowered_max_gas_does_not_wedge_a_lost_transaction`).
 - **Test.** `cli/src/relayerd.rs` `relayerd::tests`, over a stand-in JSON-RPC endpoint: an over-ceiling estimate and an
   unprofitable release are refused before `eth_sendTransaction` with their measured cost and fee in the reason; a
-  profitable release is sent with the expected limit bounded by 600,000, its profitability check observed and its gas
+  profitable release is sent with the expected limit bounded by the ceiling, its profitability check observed and its gas
   limit recorded. `cd cli && cargo test -p ferrata-cli --lib relayerd`.
 - **Token fees (a second reviewer's M-1).** The check compared a release's relay fee, paid in `r.token`'s base
   units, with wei: the six-decimal ERC-20 run's fees (0.25 to 25 tokens, 250,000 to 25,000,000 base units) were all

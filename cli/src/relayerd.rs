@@ -94,9 +94,12 @@ pub struct Cli {
     /// Submit releases whose proof pays no relay fee (an explicit exemption from the profitability check).
     #[arg(long, global = true)]
     pub accept_unpaid: bool,
-    /// Highest gas limit a transaction may be sent with; its padded estimate is refused above this.
-    /// The default is the 426,340 gas real-seal release in vault/GAS.md plus 40% (596,876), rounded up.
-    #[arg(long, env = "FERRATA_MAX_GAS", default_value_t = 600_000, global = true)]
+    /// Highest gas limit a release may be sent with; its padded estimate (x 1.3 + 20,000) is refused above this. A
+    /// release's recipient (bound in the proof) is called with all the gas left, so this bounds what a recipient that
+    /// burns it can cost; checkpoint and fee calls run only the vault's own code and are not bounded. The default is
+    /// the largest release on Sepolia, 661,632 gas (vault/GAS.md row 34, the vault's first release and its fee
+    /// credits), padded to 880,122, rounded up to 1,000,000.
+    #[arg(long, env = "FERRATA_MAX_GAS", default_value_t = 1_000_000, global = true)]
     pub max_gas: u64,
     /// Relay a paid release only when its fee covers its worst-case gas cost (gas limit x maxFeePerGas) plus this margin,
     /// in basis points (1,000: cost x 1.10 must fit the fee); a release that does not wait in the inbox. Off when
@@ -549,7 +552,7 @@ impl Daemon {
             }
         }
         let at = self.at.map_or(alloy::eips::BlockId::latest(), alloy::eips::BlockId::number);
-        let tx = self.with_gas(tx, at).await?;
+        let tx = self.with_gas(tx, at, label).await?;
         // tx_sender_module sets the fee fields itself: the check prices the same estimate the plain path would send
         // with, but cannot bind the module's choice (the review's residual on this route).
         let (max_fee, _) = self.fees().await?;
@@ -701,7 +704,7 @@ impl Daemon {
                 None => bail!("the endpoint failed (eth_call before sending): {e}"),
             }
         }
-        let tx = self.with_gas(tx, at).await?;
+        let tx = self.with_gas(tx, at, label).await?;
         // The fee fields the transaction is signed with are the ones priced here: the check bounds what it can cost
         // (gas limit x maxFeePerGas), not one eth_gasPrice sample the filler may later exceed (a second reviewer's M-2).
         let (max_fee, priority) = self.fees().await?;
@@ -755,15 +758,18 @@ impl Daemon {
     /// `tx` with a gas limit of the node's estimate plus 30 % and 20,000: an estimate is the least that passed at
     /// the block it was made at, and a transaction mined later must not run out of gas for a few writes. The whole
     /// padded limit must fit `--max-gas`: clamping it would turn an expensive call into an out-of-gas transaction.
-    async fn with_gas(&self, tx: TransactionRequest, at: alloy::eips::BlockId) -> Result<TransactionRequest> {
+    async fn with_gas(&self, tx: TransactionRequest, at: alloy::eips::BlockId, label: &str) -> Result<TransactionRequest> {
         let est = self.p.estimate_gas(tx.clone()).block(at).await.map_err(|e| anyhow!("eth_estimateGas: {e}"))?;
         let limit = est
             .checked_mul(13)
             .and_then(|n| n.checked_div(10))
             .and_then(|n| n.checked_add(20_000))
             .ok_or_else(|| anyhow!("eth_estimateGas: estimate {est} overflows the gas-limit calculation"))?;
+        // Only a release calls out to code the relayer did not choose (its recipient): the ceiling is for it. Bounding
+        // the vault's own checkpoint calls at a release's size refused every Sepolia candidate and finalisation (729,349
+        // and 844,349 gas there; a second review of these fixes).
         ensure!(
-            limit <= self.max_gas,
+            label != "release" || limit <= self.max_gas,
             "refused: gas ceiling exceeded: estimate {est} needs padded limit {limit}, above --max-gas {}",
             self.max_gas
         );
@@ -1167,12 +1173,23 @@ impl Daemon {
             // one transaction of this nonce can be mined. A --max-gas lowered since then applies to new sends only;
             // refusing here kept the record, and with it every later duty, stuck (a second reviewer's L-1).
             Some(gas) => {
-                if gas > self.max_gas {
+                if f.label == "release" && gas > self.max_gas {
                     log(&s, "inflight-gas-above-ceiling", json!({ "key": f.key, "nonce": f.nonce, "gas": gas, "maxGas": self.max_gas }));
                 }
                 gas
             }
-            None => self.with_gas(tx.clone(), alloy::eips::BlockId::latest()).await?.gas.expect("with_gas sets it"),
+            // A record from before the ceiling: priced now. A release whose estimate is above it is dropped like a call
+            // that no longer passes (its nonce is unspent: nothing of it was mined), and its job's planning refuses it;
+            // an error here instead would stop every later duty at every round.
+            None => match self.with_gas(tx.clone(), alloy::eips::BlockId::latest(), &f.label).await {
+                Ok(t) => t.gas.expect("with_gas sets it"),
+                Err(e) if format!("{e:#}").contains("gas ceiling exceeded") => {
+                    log(&s, "inflight-dropped", json!({ "key": f.key, "reason": format!("{e:#}") }));
+                    Inflight::clear(&self.state)?;
+                    return Ok(true);
+                }
+                Err(e) => return Err(e),
+            },
         };
         f.gas = Some(gas);
         f.save(&self.state)?;
@@ -2595,6 +2612,38 @@ mod tests {
         Ok(())
     }
 
+    /// The default ceiling admits what the vault costs on Sepolia (vault/GAS.md rows 32-35: release 661,632, candidate
+    /// 729,349, finalisation 844,349 gas) and bounds only releases; a burner's estimate is still refused; a record from
+    /// before the ceiling whose release is now above it is dropped (its nonce unspent), not resent and not wedged.
+    #[tokio::test]
+    async fn the_default_ceiling_admits_sepolia_sized_calls_and_bounds_only_releases() -> Result<()> {
+        use clap::Parser as _;
+        let cli = Cli::try_parse_from(["ferrata-relayer", "status"]).unwrap();
+        assert_eq!(cli.max_gas, 1_000_000, "the documented default");
+        for (estimate, label, sent) in [
+            (661_632, "release", true),           // padded 880,122
+            (729_349, "submitCandidate", true),   // padded 968,153
+            (844_349, "finalizeAttested", true),  // padded 1,117,653: over the release ceiling, not bounded
+            (3_900_000, "release", false),        // a recipient burning what it is given
+        ] {
+            let rpc = Rpc::new(estimate, 1_000_000_000).await;
+            let mut d = daemon(&rpc, &format!("sepolia-{label}-{estimate}"), cli.max_gas);
+            let outcome = d.send(Bytes::from_static(&[1]), label, &format!("{label}:x"), None, None).await;
+            assert_eq!(outcome.is_ok(), sent, "{label} at {estimate}: {:?}", outcome.err());
+            assert_eq!(rpc.broadcast_count(), usize::from(sent));
+        }
+        let rpc = Rpc::new(3_900_000, 1_000_000_000).await;
+        let mut d = daemon(&rpc, "legacy-lost-release", cli.max_gas);
+        let inbox = d.state.join("inbox");
+        std::fs::create_dir_all(&inbox)?;
+        let legacy = br#"{"key":"release:0x02","label":"release","job":"job.json","input":"0x09","nonce":0,"hash":null,"at":1}"#;
+        std::fs::write(Inflight::path(&d.state), legacy)?;
+        assert!(d.resolve_inflight(&inbox).await?, "the old record must not stop the round");
+        assert!(Inflight::load(&d.state)?.is_none(), "dropped");
+        assert_eq!(rpc.broadcast_count(), 0, "not resent above the ceiling");
+        Ok(())
+    }
+
     /// A second reviewer's L-1: a lost transaction journaled with a gas limit above a --max-gas lowered since is resent
     /// at the limit it was accepted with, not left to stop every later duty.
     #[tokio::test]
@@ -2607,8 +2656,8 @@ mod tests {
         let inbox = d.state.join("inbox");
         std::fs::create_dir_all(&inbox)?;
         Inflight {
-            key: "finalizeAttested:0x01".into(),
-            label: "finalizeAttested".into(),
+            key: "release:0x01".into(),
+            label: "release".into(),
             job: None,
             input: Bytes::from_static(&[7]),
             gas: Some(574_242),
