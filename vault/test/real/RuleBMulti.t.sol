@@ -110,6 +110,12 @@ abstract contract RuleBMultiFixture is Test {
         return journalAt;
     }
 
+    /// @dev The contract `_deploy` creates: FerrataVault, or FerrataVaultV040 for LEZ v0.4.0's post-F-1 programs
+    ///      (ZoneBridgeV040F1.t.sol).
+    function _vaultCreationCode() internal view virtual returns (bytes memory) {
+        return type(FerrataVault).creationCode;
+    }
+
     function _deploy(FerrataVault.Mode mode, bytes32 id, bytes32 genesisState, uint32 nMin_, uint32 tMin_) internal {
         (, uint256 chainId, address journalAt, bytes32 lezConfigId,) =
             abi.decode(journal, (bytes32, uint256, address, bytes32, FerrataVault.Checkpoint));
@@ -141,7 +147,7 @@ abstract contract RuleBMultiFixture is Test {
             releaseCapFloor: FerrataVault.CapParams({capacity: 0, refillPerSecond: 0}),
             feeRecipient: address(0xFEE)
         });
-        bytes memory initcode = abi.encodePacked(type(FerrataVault).creationCode, abi.encode(d));
+        bytes memory initcode = abi.encodePacked(_vaultCreationCode(), abi.encode(d));
         vm.etch(at, initcode);
         (bool ok, bytes memory runtime) = at.call("");
         require(ok, "constructor reverted");

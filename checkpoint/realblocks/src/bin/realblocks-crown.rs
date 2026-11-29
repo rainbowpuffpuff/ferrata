@@ -44,6 +44,11 @@
 //! the cargo feature `lez-0-4-0` parses and re-hashes every block as v0.4.0's (`checkpoint_core::lez_0_4_0`) and runs
 //! that build's rule (B) (`checkpoint_core::lez_0_4_0::rule`, the code of the `checkpoint_b_lez040` guest); it refuses
 //! transactions without a fork digest. `realblocks-crown --layout` prints which build a binary is.
+//! That build also needs `--prover ADDRESS20`, the checkpoint-fee recipient (not zero): LEZ v0.4.0's checkpoint programs
+//! read it after the rule's input and commit it as journal word 17 (`checkpoint_core::lez_0_4_0::prover`, internal
+//! review 2026-11-27 F-1; FerrataVaultV040 credits it, whoever submits the proof), so the written input ends with it
+//! and the meta's journal is the 18 words, with a `prover` field. The other builds refuse `--prover`: the release
+//! candidates' programs take none.
 //!
 //! Every inscription the node holds for the channel is parsed strictly and re-hashed by
 //! `checkpoint-core` exactly as the guest does, framed, BLAKE2b-hashed and signature-checked, and the
@@ -67,6 +72,8 @@ use checkpoint_core::hash::{sha256_parts, threshold};
 use checkpoint_core::input::CheckpointInputB;
 #[cfg(not(feature = "lez-0-4-0"))]
 use checkpoint_core::lez::{hash_parsed_block, parse_block, Actor, NoVisitor, Origin, Visitor};
+#[cfg(feature = "lez-0-4-0")]
+use checkpoint_core::lez_0_4_0::prover;
 #[cfg(feature = "lez-0-4-0")]
 use checkpoint_core::lez_0_4_0::{hash_parsed_block, parse_block, Actor, NoVisitor, Origin, Visitor};
 use checkpoint_core::mantle::{
@@ -98,6 +105,15 @@ fn hexa<const N: usize>(v: &Value, what: &str) -> Result<[u8; N]> {
 
 fn hx(b: &[u8]) -> String {
     format!("0x{}", hex::encode(b))
+}
+
+/// `--prover`: 20 bytes in hex, not zero.
+#[cfg(feature = "lez-0-4-0")]
+fn prover_arg(s: &str) -> Result<Address> {
+    let b = hex::decode(s.strip_prefix("0x").unwrap_or(s)).context("--prover: not hex")?;
+    let p: Address = b.try_into().map_err(|_| anyhow!("--prover: not 20 bytes"))?;
+    ensure!(p != [0u8; 20], "--prover: the checkpoint-fee recipient cannot be zero");
+    Ok(p)
 }
 
 // ---- the node's transactions (as checkpoint/realblocks/src/main.rs reads them) ---------------------
@@ -445,6 +461,14 @@ fn main() -> Result<()> {
     }
     let a = args()?;
     let get = |k: &str| a.get(k).with_context(|| format!("--{k} is required"));
+    // The checkpoint-fee recipient LEZ v0.4.0's programs commit (internal review F-1); the other builds take none.
+    #[cfg(feature = "lez-0-4-0")]
+    let fee_recipient = prover_arg(get("prover")?)?;
+    #[cfg(not(feature = "lez-0-4-0"))]
+    ensure!(
+        !a.contains_key("prover"),
+        "--prover: the release candidates' checkpoint programs take no checkpoint-fee recipient (LEZ v0.4.0's build does)"
+    );
     let out_dir = PathBuf::from(get("out")?);
     fs::create_dir_all(&out_dir)?;
     let node = PathBuf::from(get("node")?);
@@ -850,6 +874,14 @@ fn main() -> Result<()> {
     ensure!(frontier.root(&zeros) == outcome.journal.burn_root, "burn root");
     let name = a.get("name").cloned().unwrap_or_else(|| format!("crown-{t0}-{t1}"));
     let bytes: usize = blocks.iter().map(|b| b.len()).sum();
+    // What LEZ v0.4.0's programs read and commit: the rule's input and journal, then the checkpoint-fee recipient (the
+    // input's last 20 bytes, journal word 17).
+    #[cfg(feature = "lez-0-4-0")]
+    let (encoded, journal) = {
+        let bound = prover::journal(&outcome.journal, &fee_recipient);
+        ensure!(bound[..journal.len()] == journal, "the 18-word journal does not begin with the rule's 17 words");
+        (prover::append(&encoded, &fee_recipient).map_err(|e| anyhow!("--prover: {e:?}"))?, bound)
+    };
     fs::write(out_dir.join(format!("{name}.input")), &encoded)?;
     let meta = json!({
         "kind": "checkpoint-b",
@@ -884,5 +916,14 @@ fn main() -> Result<()> {
         blocks.len(), encoded.len(), frontier.count, hx(&frontier.root(&zeros)), outcome.journal.imported_leaf_count,
         outcome.journal.sunset, hex::encode(sha256_parts(&[journal.as_slice()])), hx(&parent.digest()),
         hx(&outcome.journal.new_state), hx(&config_id));
+    // LEZ v0.4.0 (F-1): the meta names the checkpoint-fee recipient too (the input's last 20 bytes, journal word 17).
+    // Written again here, after the others, so that deploy/testnet/checkpoint-chain/realblocks-chain.patch still applies
+    // without fuzz.
+    #[cfg(feature = "lez-0-4-0")]
+    {
+        let mut meta = meta;
+        meta["prover"] = json!(hx(&fee_recipient));
+        fs::write(out_dir.join(format!("{name}.json")), serde_json::to_string_pretty(&meta)? + "\n")?;
+    }
     Ok(())
 }

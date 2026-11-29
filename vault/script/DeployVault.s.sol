@@ -23,7 +23,9 @@ import {TestToken} from "./TestToken.sol";
 ///         emergencyStop      RiscZeroVerifierEmergencyStop around it, owned by the deployer until renounceStopOwner
 ///         registry           the library FerrataRegistry
 ///         vault              FerrataVault, its bytecode linked to that library (never `new`: forge would deploy a
-///                            library of its own)
+///                            library of its own); FERRATA_VAULT_CONTRACT=FerrataVaultV040 deploys the vault for LEZ
+///                            v0.4.0's checkpoint programs, whose 18-word journals name the checkpoint-fee recipient
+///                            (internal review F-1; vault/script/deploy_core.py sets it for those programs)
 ///         token              a test ERC-20 (TestToken, open minting)
 ///         renounceStopOwner  the stop's owner renounced (proposal §B5: nobody holds the guardian key), before any
 ///                            token is registered: no deposit can reach a vault whose stop a key can still trip
@@ -96,7 +98,6 @@ contract DeployVault is Script {
     uint256 internal constant EIP8037_TX_TOTAL_GAS_CAP = (1 << 32) - 1;
     string internal constant LIBRARY_ID = "src/FerrataRegistry.sol:FerrataRegistry";
     string internal constant LIBRARY_ARTIFACT = "out/FerrataRegistry.sol/FerrataRegistry.json";
-    string internal constant VAULT_ARTIFACT = "out/FerrataVault.sol/FerrataVault.json";
 
     string internal modeName;
     FerrataVault.Mode internal mode;
@@ -509,10 +510,18 @@ contract DeployVault is Script {
         }
     }
 
+    /// @dev FERRATA_VAULT_CONTRACT: FerrataVault (the default, the release candidates' 17-word checkpoint programs) or
+    ///      FerrataVaultV040 (LEZ v0.4.0's post-F-1 programs, 18 words). Nothing else is deployed.
+    function _vaultArtifact() internal view returns (string memory) {
+        string memory name = vm.envOr("FERRATA_VAULT_CONTRACT", string("FerrataVault"));
+        require(_eq(name, "FerrataVault") || _eq(name, "FerrataVaultV040"), "DeployVault: FERRATA_VAULT_CONTRACT?");
+        return string.concat("out/", name, ".sol/", name, ".json");
+    }
+
     /// @dev The vault's creation code with every call site of the library linked to `registry`. The placeholder is
     ///      solc's: "__$" + the first 17 bytes of keccak256("<source path>:<library>") in hex + "$__".
     function _linkedVaultCode(address registry) internal view returns (bytes memory) {
-        string memory code = vm.parseJsonString(vm.readFile(VAULT_ARTIFACT), ".bytecode.object");
+        string memory code = vm.parseJsonString(vm.readFile(_vaultArtifact()), ".bytecode.object");
         string memory placeholder = _placeholder();
         require(vm.indexOf(code, placeholder) != type(uint256).max, "DeployVault: the vault does not link the library");
         code = vm.replace(code, placeholder, vm.replace(vm.toString(registry), "0x", ""));

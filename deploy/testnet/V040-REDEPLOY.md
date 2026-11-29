@@ -25,6 +25,19 @@ proved; the vault pinning `checkpoint_b_lez040` and `release_31` took the checkp
 burns (one private) on the zone, every private step proven for real. `python3 -I scripts/verify.py
 lez040-run-zone-bridge` re-checks the record offline. The Ethereum side was a local anvil, as in every rehearsal here.
 
+**After F-1 (29 Nov 2026, ADR 0063): new checkpoint programs and a new vault contract.** Internal review F-1: a
+cancelled, revoked or stale candidate's public seal could be submitted again by anyone, who then took its checkpoint
+fees. The v0.4.0 checkpoint programs now read a checkpoint-fee recipient after their input and commit it as journal
+word 17, and `FerrataVaultV040` credits that prover, whoever submits. The run above proved the pre-F-1 program
+(`0x04a6ba29…`); its checkpoint was proven again with the post-F-1 `checkpoint_b_lez040` and a prover, wrapped to Groth16
+and verified by RISC Zero's verifier 3.1.0 in `FerrataVaultV040` ([`e2e/runs/zone-bridge-v040-f1/`](../../e2e/runs/zone-bridge-v040-f1/README.md),
+`vault/test/real/ZoneBridgeV040F1.t.sol`). The ids below are the post-F-1 ones; the pre-F-1 pair must not be deployed.
+Choose the checkpoint-fee recipient (an address that can call the vault's `claimOwed`, e.g. the operator's) and set it
+on the bridge host as `FERRATA_CHECKPOINT_PROVER` in `/etc/ferrata/bridge.env` (`ferrata-bridge-start` does not write
+it; §3's command below adds it): the host's checkpoint job (`ferrata-bridge-checkpoint`) passes it to `realblocks-crown
+--prover` when that binary is the v0.4.0 build, and builds no v0.4.0 checkpoint without a nonzero address there. The
+relayer then submits each 18-word checkpoint job as `submitCandidate(c, prover, seal)`.
+
 The bridge's v0.4.0 programs and tools (all built from this tree; ids as RISC Zero 3.1.0 computes them):
 
 | Piece | v0.4.0 build | Image id | Record |
@@ -33,12 +46,12 @@ The bridge's v0.4.0 programs and tools (all built from this tree; ids as RISC Ze
 | bridge program | `ferrata_bridge.bin` (not rc3's B1) | `0x7e39359d8d447d6e98696a4a64266c0d12aaa2a2bdcfd0a3704545fbbfbc26e0` | same |
 | holdings, consumer | `ferrata_holdings.bin`, `ferrata_consumer.bin` | `0x79a7bab4b979842ed2032f8813fcf60208dea4a7a920c642c1b94be74b64f9fb`, `0x41a36bde4976fb08fafc8df730d0be5dac5520f8eb9081aa42a25c97f01029c2` | same |
 | names, messages | `ferrata_names.bin`, `ferrata_msg.bin`, `ferrata_msg_v2.bin` | `0x9339342a2c1251e00321740f8f4cea330a2f3632f99e5c58a555f17d031937a4`, `0xcefe356029b86d4efd67cd57738cc7010afa8842fd0c35ec12caf7f7eacbe553`, `0xe3c2b44875ad8c5d9bdc93629e991ec40b3960e2f0403ea625b3a65e9bbc7313` | same |
-| rule (B) checkpoint | `checkpoint_b_lez040.bin` | `0x04a6ba29daefeb1472969677699cbfa6fb8cf937ea34e4632bdd293e75b36e7f` | `checkpoint/results/lez-0-4-0/README.md` |
-| rule (A) checkpoint (recorded, unused under rule (B)) | `checkpoint_lez040.bin` | `0xfb78cb9317aa041ca732dc5c5c56073d80539bcac1f193cd0bfe05cfd3bc8b53` | same |
-| segment (verified inside both) | `segment_lez040.bin` | `0xaced869adae255d5595f0f6c4ae20fdb30d2aa9a69a9ca3250bba0df3aa9557d` | same |
+| rule (B) checkpoint, after F-1 (journal word 17: the checkpoint-fee recipient) | `checkpoint_b_lez040.bin` | `0x839ee9f3080e5061d351ad2abd60615fd362048254a603f0870f3cae809cc61b` | `docs/port-v0.4.0/image-ids/desktop-checkpoint-e2bf4168/` (ADR 0063) |
+| rule (A) checkpoint, after F-1 (recorded, unused under rule (B)) | `checkpoint_lez040.bin` | `0x250c31cea8db607a4bb0f130603b3369fde3ffbf1259d59cb53157217e38f34f` | same |
+| segment (verified inside both; unchanged by F-1) | `segment_lez040.bin` | `0xaced869adae255d5595f0f6c4ae20fdb30d2aa9a69a9ca3250bba0df3aa9557d` | same |
 | release (unchanged: it reads the burn tree, not LEZ blocks) | `release.bin` (`release_31`) | `0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd` | `docs/image-ids.md` |
 | attestor, input builder | `ferrata_attestor`: in `checkpoint/`, `cargo build --release --locked --features lez-0-4-0 -p ferrata-attestor`; `realblocks-crown`: the chain build `ferrata-bridge-checkpoint` needs (`--parent-state`), `FERRATA_LEZ_TAG=v0.4.0 deploy/testnet/checkpoint-chain/build.sh SRC` (the patch applies to this tree; the build with `lez-0-4-0` and its `tests/chained.rs` pass on the build box) (`ferrata_attestor layout` and `realblocks-crown --layout` print `v0.4.0`) | - | `checkpoint/attestor/tests/lez_0_4_0*.rs`, `checkpoint/realblocks/tests/zone_bridge_v040.rs` |
-| vault parameters | `vault/script/params/sepolia-v040.template.json` (rule (B) `checkpoint_b_lez040`, `release_31`; `deploy_core.py` refuses a v0.4.0 id beside an rc id) | - | `scripts/test_deploy_sepolia.py` |
+| vault parameters and contract | `vault/script/params/sepolia-v040.template.json` (rule (B) `checkpoint_b_lez040` after F-1, `release_31`; `deploy_core.py` refuses a v0.4.0 id beside an rc id, refuses the pre-F-1 v0.4.0 pair `0x04a6ba29…`/`0xfb78cb93…`, and deploys `FerrataVaultV040`, the vault that pays the prover the proof names, for the post-F-1 program) | - | `scripts/test_deploy_sepolia.py`, `vault/test/real/ZoneBridgeV040F1.t.sol` |
 
 An attestor of the release candidates' layout parses no v0.4.0 block (`NotStrictlyOrdered { what: "actors" }`, LEZ PR 1144) and signs nothing: that is how the first v0.4.0 bridge run stopped. `install-bridge.sh` and `zone-bridge.sh` refuse such a build before they start.
 
@@ -232,17 +245,19 @@ refuses to run without the table. install.sh records the host's tag in `/etc/fer
 `FERRATA_LEZ_TAG` then uses v0.4.0, and a variable that disagrees with the record is refused.
 
 ```sh
-"$D" sh 'FERRATA_LEZ_TAG=v0.4.0 FERRATA_BRIDGE_PINS=/opt/ferrata/bridge-v040-pins.sha256 FERRATA_BRIDGE_CHECKPOINT_B=checkpoint_b_lez040.bin FERRATA_CHECKPOINT_IMAGE_A=0xfb78cb9317aa041ca732dc5c5c56073d80539bcac1f193cd0bfe05cfd3bc8b53 FERRATA_CHECKPOINT_IMAGE_B=0x04a6ba29daefeb1472969677699cbfa6fb8cf937ea34e4632bdd293e75b36e7f FERRATA_RELEASE_IMAGE_ID=0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd /opt/ferrata/src/ferrata/deploy/testnet/install-bridge.sh /opt/ferrata/bridge-v040-bin /opt/ferrata/programs/31-v040 0xNEW_PREDICTED_VAULT'
-"$D" sh 'FERRATA_LEZ_TAG=v0.4.0 FERRATA_CHECKPOINT_IMAGE_A=0xfb78cb9317aa041ca732dc5c5c56073d80539bcac1f193cd0bfe05cfd3bc8b53 FERRATA_CHECKPOINT_IMAGE_B=0x04a6ba29daefeb1472969677699cbfa6fb8cf937ea34e4632bdd293e75b36e7f /opt/ferrata/bin/ferrata-bridge-configure --vault 0xNEW_PREDICTED_VAULT'
+"$D" sh 'FERRATA_LEZ_TAG=v0.4.0 FERRATA_BRIDGE_PINS=/opt/ferrata/bridge-v040-pins.sha256 FERRATA_BRIDGE_CHECKPOINT_B=checkpoint_b_lez040.bin FERRATA_CHECKPOINT_IMAGE_A=0x250c31cea8db607a4bb0f130603b3369fde3ffbf1259d59cb53157217e38f34f FERRATA_CHECKPOINT_IMAGE_B=0x839ee9f3080e5061d351ad2abd60615fd362048254a603f0870f3cae809cc61b FERRATA_RELEASE_IMAGE_ID=0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd /opt/ferrata/src/ferrata/deploy/testnet/install-bridge.sh /opt/ferrata/bridge-v040-bin /opt/ferrata/programs/31-v040 0xNEW_PREDICTED_VAULT'
+"$D" sh 'FERRATA_LEZ_TAG=v0.4.0 FERRATA_CHECKPOINT_IMAGE_A=0x250c31cea8db607a4bb0f130603b3369fde3ffbf1259d59cb53157217e38f34f FERRATA_CHECKPOINT_IMAGE_B=0x839ee9f3080e5061d351ad2abd60615fd362048254a603f0870f3cae809cc61b /opt/ferrata/bin/ferrata-bridge-configure --vault 0xNEW_PREDICTED_VAULT'
 MODAL_PROFILE=OWNER_PROFILE modal run vault/script/deploy_sepolia.py --params P.json --freeze-authority 0xOWNER --watchers 0xWATCHER --expect-vault 0xNEW_PREDICTED_VAULT --dry
 MODAL_PROFILE=OWNER_PROFILE modal run vault/script/deploy_sepolia.py --params P.json --freeze-authority 0xOWNER --watchers 0xWATCHER --expect-vault 0xNEW_PREDICTED_VAULT
+"$D" sh 'grep -q "^FERRATA_CHECKPOINT_PROVER=" /etc/ferrata/bridge.env || echo "FERRATA_CHECKPOINT_PROVER=0xYOUR_FEE_RECIPIENT" >> /etc/ferrata/bridge.env'
 "$D" sh '/opt/ferrata/bin/ferrata-bridge-start --vault 0xNEW_PREDICTED_VAULT --dry && /opt/ferrata/bin/ferrata-bridge-start --vault 0xNEW_PREDICTED_VAULT && /opt/ferrata/bin/ferrata-bridge-lez-init --send && /opt/ferrata/bin/ferrata-bridge-attestor setup && systemctl enable --now ferrata-bridge-attestor ferrata-bridge-import.timer'
 ```
 
 `/opt/ferrata/bridge-v040-pins.sha256` holds the sha256 each file must have, written on the build workstation from the builds you reviewed (not computed on the host from the staged copies, which would make the installer's check vacuous): `ferrata-relayer`, `monitor`,
 `crown-driver`, `realblocks-crown`, `ferrata_attestor` (the last two built with `lez-0-4-0`, `realblocks-crown` by
 `checkpoint-chain/build.sh` as §1 says), `release.bin` (sha256
-`d0fdcac9…`) and `checkpoint_b_lez040.bin` (sha256 `c6ce9c21ff3175dc5a90e17c207c58fa1de5599c6d65eee10b80da386e8dea9c`).
+`d0fdcac9…`) and `checkpoint_b_lez040.bin` (after F-1: sha256 `2f388bdef700b28b361e91285c78b6e05604d4ef30567eab36d7e21da9be777c`,
+453,500 bytes; the pre-F-1 binary `c6ce9c21…` must not be pinned).
 The vault's parameters file follows `vault/script/params/sepolia-v040.template.json` (its rule (B) and release ids are
 the ones above); `deploy_core.py` refuses a v0.4.0 id beside a release candidate's. The vault step with these programs
 was rehearsed on a fork of Sepolia (`vault/results/fork-rehearsal-v040/`, lez-040r-vault: `script/deploy.sh` as the owner

@@ -70,6 +70,14 @@
 # (ZB_RISC0_HOME: the RISC Zero home its guests build with, default risc0-home-lez beside the repository); the
 # sequencers' logs are tracing's (both formats are read). ZB_WALLET_PASSWORD: the password of crown-driver's wallet,
 # which `sequencer_service stake` needs when that wallet is sealed (LEZ PR 987, in rc3 already; crown-driver decides).
+# ZB_PROVER (v0.4.0 only; default identity.json's deployer): the checkpoint-fee recipient. Since internal review F-1
+# LEZ v0.4.0's checkpoint programs read it after the rule's input and commit it as journal word 17, so realblocks-crown's
+# v0.4.0 build takes it (`rc_args`: --prover); the release candidates' builds are never given it. Not yet done for a
+# post-F-1 v0.4.0 run (each reads or writes the pre-F-1 17-word form): stage input's collector, assembler and
+# attestor-refusals (`--base` decodes the input without the prover), stage deploy (DeployVault needs
+# FERRATA_VAULT_CONTRACT=FerrataVaultV040), stage vault's submission (vault/script/Crown.s.sol's 17-word decode and
+# two-argument submitCandidate), and stage verify of a run recorded before F-1 (e2e/runs/zone-bridge-v040: re-derived
+# now with the prover appended, it differs).
 # ZB_ETH=devnet (default anvil): the Ethereum side is a local network with its own consensus layer in place of anvil
 # (e2e/realcl/devnet.sh: reth, Lodestar's beacon node and validator client, 64 interop validators, Gloas from epoch 5;
 # e2e/runs/zone-bridge-v040-realcl): session A's instance starts from that layer's finalized checkpoint (its bootstrap,
@@ -711,10 +719,12 @@ node_dir() { # the node's answers, unpacked from the run's record
   local d="$T/node-$NAME"; rm -rf "$d"; mkdir -p "$d"; zstd -q -d -c "$RUN/zone/node-answers.tar.zst" | tar -C "$d" -xf -; echo "$d/node"
 }
 tip_of_attestors() { jq -r .tip_id "$RUN/zone/attestor-0/final.json"; }
-rc_args() { # realblocks-crown's arguments over the run's records (attestation files in $1, comma-separated)
+rc_args() { # realblocks-crown's arguments over the run's records (attestation files in $1, comma-separated); on LEZ v0.4.0
+  # also the checkpoint-fee recipient (internal review F-1: ZB_PROVER, the header)
   printf '%s\0' --node "$2" --genesis "$RUN/lez/session-a/deployment-settings.yaml" --session-a "$RUN/lez/session-a/session-a.json" \
     --vault "$(jq -r .vault "$RUN/identity.json")" --config-id "$(jq -r .configId "$RUN/identity.json")" \
     --genesis-state "$(jq -r .genesisState "$RUN/identity.json")" --tip "$(tip_of_attestors)" --n-min "${ZB_N_MIN:-4}" --t-min "${ZB_T_MIN:-3}" --att "$1"
+  if zl_is_v040 "$TAG"; then printf '%s\0' --prover "${ZB_PROVER:-$(jq -r .deployer "$RUN/identity.json")}"; fi
 }
 n_att() { find "$RUN/zone" -maxdepth 1 -name 'attestor-*' -type d | wc -l; }
 t_of() { python3 -I -c 'import sys; n = int(sys.argv[1]); print(max(1, min(-(-2 * n // 3), n - 1)))' "$1"; }

@@ -20,6 +20,9 @@
 #   FERRATA_GAS_MARGIN_PCT  the margin, 100..300 (default 125); FERRATA_TX_GAS_CAP  an own lower cap
 #   FERRATA_OUT         the record (default deployments/<chain id>-<mode>.json)
 #   FERRATA_PARAMS      programs, LEZ configuration and LEZ definitions (default script/params/sepolia.json)
+#   FERRATA_VAULT_CONTRACT  FerrataVault (default; the release candidates' 17-word checkpoint programs) or
+#                       FerrataVaultV040 (LEZ v0.4.0's post-F-1 programs: 18-word journals naming the checkpoint-fee
+#                       recipient); vault/script/deploy_core.py sets it from the rule (B) program
 #   FERRATA_GROTH16_VERIFIER  an existing Groth16 verifier to put behind the stop instead of deploying one (it must be
 #                       RISC Zero's 3.1.0: VERSION() "3.1.0", SELECTOR() 0xe71e6620; DeployVault.s.sol refuses another)
 #   FERRATA_EXPECT_VAULT  the vault address the LEZ configuration names (its configId commits to it): the vault's

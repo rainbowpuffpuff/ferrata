@@ -1,0 +1,9 @@
+Ran 1 test for test/F1Exploit.t.sol:F1ExploitTest
+[FAIL: the prover's checkpoint fee: 0 != 5000000000000000] test_F1_aWatcherWhoCancelsAndResubmitsIsNotPaid() (gas: 703237)
+Suite result: FAILED. 0 passed; 1 failed; 0 skipped; finished in 7.82ms (734.00µs CPU time)
+Ran 1 test suite in 9.21ms (7.82ms CPU time): 0 tests passed, 1 failed, 0 skipped (1 total tests)
+Failing tests:
+Encountered 1 failing test in test/F1Exploit.t.sol:F1ExploitTest
+[FAIL: the prover's checkpoint fee: 0 != 5000000000000000] test_F1_aWatcherWhoCancelsAndResubmitsIsNotPaid() (gas: 703237)
+Encountered a total of 1 failing tests, 0 tests succeeded
+Tip: Run `forge test --rerun` to retry only the 1 failed test

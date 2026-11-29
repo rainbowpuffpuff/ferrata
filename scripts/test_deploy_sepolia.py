@@ -2,7 +2,8 @@
 """vault/script/deploy_core.py (what vault/script/deploy_sepolia.py runs for the owner) end to end on a LOCAL anvil whose
 chain id is Sepolia's, with throwaway keys made here: every refusal of its docstring (nothing sent, the deployer's nonce
 unchanged; the configuration's hash checked against the recorded rc3 run's, which the bridge core computed), the --dry path, the signed path with its preflight, idempotence, a resume after a stop, a lost record, an
-underfunded deployer stopped by the preflight, and an inherited environment that changes nothing. Never Sepolia, never
+underfunded deployer stopped by the preflight, and an inherited environment that changes nothing; LEZ v0.4.0's post-F-1
+programs deploy FerrataVaultV040 (read back from its code) and its pre-F-1 programs are refused. Never Sepolia, never
 the Secret: the endpoint is 127.0.0.1, and scripts/pubnet.py lets no public endpoint answer for a loopback one.
 
     python3 -I scripts/test_deploy_sepolia.py        (anvil, cast and forge on PATH; vault/lib installed and built)
@@ -138,6 +139,28 @@ class ProgramPairsTest(unittest.TestCase):
         # Upper-case hex is the caller's to lower (Run.check does); programs() compares exactly.
         with self.assertRaises(core.Stop):
             core.programs(ids["checkpoint_b_lez040"].upper(), ids["checkpoint_lez040"], release)
+
+
+    def test_the_pre_f1_v040_programs_stop(self):
+        # LEZ v0.4.0's checkpoint programs before internal review F-1 (17-word journals, the fee to the sender): refused
+        # alone, together, and beside the post-F-1 ones; the message names the post-F-1 pair.
+        ids, old, release = core.IDS_31, core.PRE_F1_LEZ040, core.IDS_31["release"]
+        self.assertNotEqual(old["checkpoint_b_lez040"], ids["checkpoint_b_lez040"])
+        self.assertNotEqual(old["checkpoint_lez040"], ids["checkpoint_lez040"])
+        for b, a in ((old["checkpoint_b_lez040"], old["checkpoint_lez040"]),
+                     (old["checkpoint_b_lez040"], ids["checkpoint_lez040"]),
+                     (ids["checkpoint_b_lez040"], old["checkpoint_lez040"])):
+            with self.subTest(b=b, a=a):
+                with self.assertRaises(core.Stop) as ctx:
+                    core.programs(b, a, release)
+                self.assertIn("before internal review F-1", str(ctx.exception))
+                self.assertIn(ids["checkpoint_b_lez040"], str(ctx.exception))
+
+    def test_the_vault_is_the_one_for_the_programs_journal(self):
+        ids = core.IDS_31
+        self.assertEqual(core.vault_contract(ids["checkpoint_b_lez040"]), "FerrataVaultV040")
+        for b in ("checkpoint_b", "checkpoint_b_0_3_5"):
+            self.assertEqual(core.vault_contract(ids[b]), "FerrataVault", b)
 
 
 class ValidatedProgramsTest(unittest.TestCase):
@@ -304,6 +327,10 @@ class ValidatedParameterSetTest(unittest.TestCase):
         have written them."""
 
         def read_cast(*args, rpc=None):
+            if args[0] == "sig":  # FerrataVaultV040's submission selector, which read_back looks for in the vault's code
+                return "0x1234abcd"
+            if args[0] == "code":  # this run's rule (B) program is a release candidate's: a FerrataVault, no such selector
+                return "0x6080604052"
             self.assertEqual(args[0], "call")
             address, sig = args[1:3]
             answers = {
@@ -456,6 +483,10 @@ class DeployToolTest(unittest.TestCase):
             ({"params": params_for(vault, **V040_CONFIG)}, "are not the same LEZ version's"),
             ({"params": p(checkpointImageIdB=core.IDS_31["checkpoint_b_lez040"],
                           checkpointImageIdA=core.IDS_31["checkpoint_lez040"])}, "are not the same LEZ version's"),
+            # LEZ v0.4.0's programs before internal review F-1, beside a v0.4.0 zone's configuration: refused.
+            ({"params": {**params_for(vault, **V040_CONFIG),
+                         "checkpointImageIdB": core.PRE_F1_LEZ040["checkpoint_b_lez040"],
+                         "checkpointImageIdA": core.PRE_F1_LEZ040["checkpoint_lez040"]}}, "before internal review F-1"),
             ({"params": p(lezConfigId="0x" + "00" * 32)}, "lezConfigId must be the LEZ side's"),
             ({"params": p(nMin=0, tMin=0)}, "need 1 <= tMin <= nMin"),
             ({"params": p(nMin=1, tMin=2)}, "need 1 <= tMin <= nMin"),
@@ -493,6 +524,8 @@ class DeployToolTest(unittest.TestCase):
         out = self.run_tool("main", True, "fork-test-main")
         self.assertTrue(any("--dry: complete" in line for line in out))
         self.assertTrue(any("--dry: 9 of 9 checks hold" in line for line in out))
+        # The release candidates' programs: FerrataVault (v5), read back from its code.
+        self.assertTrue(any(re.fullmatch(r"\s*vault contract\s+FerrataVault", line) for line in out), out)
         self.assertEqual(self.nonce(frm), n0)
         self.assertEqual(sh("cast", "code", "--rpc-url", RPC, vault), "0x")
         self.assertFalse((VAULT / "deployments" / "fork-test-main.json").exists())
@@ -603,6 +636,9 @@ class DeployToolTest(unittest.TestCase):
         text = "\n".join(out)
         self.assertIn(f"checkpoint_b {ids['checkpointImageIdB']} (LEZ v0.4.0 (Logos Blockchain 0.4.0-rc.2))", text)
         self.assertIn("--dry: 9 of 9 checks hold", text)  # among them: the vault's checkpointImageId is v0.4.0's
+        # Internal review F-1: the vault for v0.4.0's 18-word journals, read back from its code (its
+        # submitCandidate(Checkpoint, address, bytes)).
+        self.assertTrue(any(re.fullmatch(r"\s*vault contract\s+FerrataVaultV040", line) for line in out), out)
         self.assertEqual(self.nonce(frm), n0)
 
 

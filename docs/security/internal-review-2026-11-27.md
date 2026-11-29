@@ -28,9 +28,10 @@ merge with ADR 0048's vault of 27 November 2026 moved them again.
 
 **Result.** No critical or high finding. Four findings fixed and two in part, each change with a test that fails on
 `50b396a8` and passes after it: one medium (the monitor's nonce), five low (the vault, the deployment default, the
-verifier check, and in part the monitor's command environment and `admin.sh`). Three
-fee-code findings go to the fee rewrite (ADR 0048, branch `f13-lez`) unchanged. The rest are documented below with
-the reason they were not fixed tonight.
+verifier check, and in part the monitor's command environment and `admin.sh`). Three fee-code findings went to the fee
+rewrite (ADR 0048, branch `f13-lez`) unchanged. On 29 November 2026 F-1 was fixed for LEZ v0.4.0's checkpoint programs
+and their vault only, with a test that fails on `d86b4eb0` (section 2); it stays open on rc3. The rest are documented
+below with the reason they were not fixed tonight.
 
 | ID | Severity | Where | Finding | Status |
 |---|---|---|---|---|
@@ -40,7 +41,7 @@ the reason they were not fixed tonight.
 | S-1 | Low | vault | A token hook can retire the vault or finalise a sunset checkpoint inside `deposit`, which then lands anyway | **fixed** (`ad2e91d5`) |
 | S-2 | Low | deploy script | The default release floor is below the largest exit: an admin can set caps that refuse a 10,000-token release or a 0.1 ETH refund for good | **fixed** (`1da2fd28`) |
 | S-3 | Low | verifier check | `check-verifier.sh` trusted `SELECTOR()`: a fake verifier, a fake stop, an owned or tripped stop all passed | **fixed** (`68b3e124`) |
-| F-1 | Low | vault, fee code | A cancelled or revoked candidate's public seal can be resubmitted by anyone, who then takes its checkpoint fees | **open** (still so under ADR 0048 at the merge of 27 Nov 2026; below) |
+| F-1 | Low | vault, fee code | A cancelled or revoked candidate's public seal can be resubmitted by anyone, who then takes its checkpoint fees | **fixed on the LEZ v0.4.0 path** (`e2bf4168`, `8b468ca6`, 29 Nov 2026: the v0.4.0 checkpoint programs name the fee recipient, `FerrataVaultV040` pays it; a watcher that also proves can still cancel and replace with its own proof, section 2); **open on rc3** (FerrataVault v5 and the release candidates' programs, unchanged) |
 | V-1 | Low | vault | A token the admin registers with a large `unitWeight` can use the shared global release bucket up, floor or not | documented |
 | C-4 | Low | monitor | The watcher key in `--key-env` is inherited by every `sh -c` child; node and alert commands have no timeout | **in part** (`b1be13ab`): not inherited; `/proc` and timeouts open |
 | C-5 | Low | `deploy.sh` | A Hoodi or Holesky RPC is routed through the Sepolia proxy | open |
@@ -150,6 +151,41 @@ register a token of a given kind, or a deployer to misconfigure, is ranked by wh
   the honest wiring passes; a fake verifier, a fake stop, an owned stop and a tripped stop fail, each for its own
   reason. The checker of `50b396a8` passed all five. `DeployVaultChecks.t.sol` `test_S3_theStopIsCheckedByItsCode`.
 
+### F-1 (Low), on the LEZ v0.4.0 path only — the checkpoint fee follows the proof, not its sender
+
+- **Where.** `vault/src/FerrataVault.sol` `submitCandidate` stores `prover: msg.sender`; the checkpoint journal (17
+  words) names no recipient, so a seal submitted again after `cancelCandidate`, `revokeFrom` or a stale candidate pays
+  whoever sends it (section 3).
+- **Fix (29 November 2026, [ADR 0063](../decisions/0063-v040-checkpoint-proofs-name-their-fee-recipient.md)).** LEZ
+  v0.4.0's checkpoint programs `checkpoint_lez040` and `checkpoint_b_lez040` read a 20-byte prover after the rule's
+  input and commit it as an 18th journal word (`checkpoint/crates/checkpoint-core/src/lez_0_4_0/prover.rs`, `e2bf4168`;
+  new image ids `0x250c31ce…f34f` and `0x839ee9f3…c61b`, `docs/port-v0.4.0/image-ids/desktop-checkpoint-e2bf4168/`).
+  `vault/src/FerrataVaultV040.sol` (`8b468ca6`) is FerrataVault with `submitCandidate(c, prover, seal)`: the seal is
+  verified over the 18 words and the candidate stores that prover; finalisation re-hashes the 13-field checkpoint with
+  the stored prover; the two-argument form reverts. Anyone may still submit (the sender pays the gas only), a copy of a
+  submission pays the same prover, and a seal cannot be moved to another (its digest changes). F-2's router case does
+  not arise there either: the proof, not the router, names the payee. FerrataVault (v5) changed by four `virtual`
+  keywords only, its runtime bytecode equal apart from the metadata hash; the release candidates' checkpoint programs
+  did not change, so rc3 keeps F-1 (the deployed vault cannot change anyway).
+- **Tests.** `vault/test/ProverBinding.t.sol` (mock verifier, 12 tests): the watcher's cancel-and-resubmit, a
+  revocation, a stale candidate, a front-runner naming itself, a zero prover, the two-argument form and 17-word journals
+  refused, a live candidate keeping its prover, rule (A)'s second proof, FerrataVault's other refusals, records and
+  events on V040's submission, the residual below, and the v5 vault still paying the watcher (rc3 open); 18 mutants of
+  V040 and the registry each fail one of them or the real suite.
+  `vault/test/real/ZoneBridgeV040F1.t.sol` (RISC Zero's verifier 3.1.0): the v0.4.0 round trip's checkpoint proven
+  again with the new `checkpoint_b_lez040` and a prover (`e2e/runs/zone-bridge-v040-f1/`), accepted under its prover,
+  final, both releases crediting it; refused under another prover; the watcher's copy pays the prover; the v5 vault
+  refuses it. On `d86b4eb0` the v0.4.0 path's vault is FerrataVault, where the same steps pay the watcher
+  (`test_F1_stillOpenOnTheV5Vault`, and the red run in `e2e/runs/zone-bridge-v040-f1/README.md`).
+- **What remains (Low, documented, not fixed).** Replaying a seal no longer moves the fee, but a watcher (or the freeze
+  authority) that also proves can still cancel the honest prover's live candidate and, in the same bundle, submit its
+  own proof naming itself, of the same checkpoint or of a neighbouring tip on the same parent; its candidate's wait
+  ends first and the checkpoint's fees go to it (`test_F1_residual_aWatcherThatProvesCanCancelAndReplace`). It costs
+  that party a proof of its own (the record's took 1,436 s on a desktop CPU) and the witness, which is public; only a
+  deployment's watchers and freeze authority can cancel, and the vault cannot tell such a cancellation from an honest
+  one. Two reviews of the fix found it; a rule keeping a cancelled candidate's prover for the same new state was tried
+  and reverted the same day, since a neighbouring tip gets around it and the entries it kept misled the relayer.
+
 ## 3. Not fixed, for the fee rewrite (ADR 0048, `f13-lez`)
 
 Read on `f13-lez` at `26cec72e`: none is changed there; the checkpoint fee is still credited to the prover the
@@ -169,8 +205,11 @@ candidate recorded (`FerrataRegistry.releaseFeesAndPayouts`).
   storage slot and code the vault has no room for (24,567 bytes after the merge, 9 under EIP-170; it would first move
   code into `FerrataRegistry`), and the real fix is a new checkpoint program. Severity stays Low: only checkpoint fees
   (each at most 1% of a release, set per token) move to the wrong party; no escrow, release or refund is affected.
+  **29 November 2026: fixed on the LEZ v0.4.0 path** (section 2: new checkpoint programs and `FerrataVaultV040`); open
+  on rc3, whose vault and programs are unchanged.
 - **F-2 (Info).** A prover that submits through a public router (Multicall3's `aggregate`) makes the router the prover;
-  anyone can then claim its fees through the router. Document: submit from one's own account.
+  anyone can then claim its fees through the router. Document: submit from one's own account. On the LEZ v0.4.0 path
+  (`FerrataVaultV040`) the proof names the payee, so a router is only the gas payer.
 - **F-3 (known).** Outbound fees are those in force at release (review L-2, not fixed by design).
 
 ## 4. Not fixed, documented

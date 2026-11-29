@@ -758,7 +758,7 @@ contract FerrataVault is ReentrancyGuardTransient {
     ///         W = delta + (t - 1) * turnSeconds (turnSeconds is 0 under rule (B)). The proof is of the deployment's
     ///         rule; under (A) the candidate also records a beacon. The sender is the candidate's prover, credited the
     ///         checkpoint fee if it is finalised; the submission restarts the keyless-retirement clock.
-    function submitCandidate(Checkpoint calldata c, bytes calldata seal) external {
+    function submitCandidate(Checkpoint calldata c, bytes calldata seal) external virtual {
         if (_frozen(checkpointsFrozenUntil)) revert CheckpointsAreFrozen();
         if (c.parentState != finalState) revert ParentNotFinal();
         if (c.echoNonce != bytes32(0)) revert EchoNonceNotZero();
@@ -1302,7 +1302,7 @@ contract FerrataVault is ReentrancyGuardTransient {
     ///      burnRoot, burnCount, importedLeafCount, sunset, echoNonce, tipId, tipHash, n, t)): 17 words (v3 D3), with
     ///      `echoNonce` given separately (0 for a candidate's journal). Encoded in three parts, which for static types
     ///      is the same byte string as one abi.encode.
-    function _checkpointDigest(Checkpoint calldata c, bytes32 echoNonce) internal view returns (bytes32) {
+    function _checkpointDigest(Checkpoint calldata c, bytes32 echoNonce) internal view virtual returns (bytes32) {
         bytes memory head = abi.encode(CHECKPOINT_DOMAIN, block.chainid, address(this), lezConfigId, c.nMin, c.tMin);
         bytes memory body =
             abi.encode(c.parentState, c.newState, c.burnRoot, c.burnCount, c.importedLeafCount, c.sunset, echoNonce);
@@ -1311,7 +1311,7 @@ contract FerrataVault is ReentrancyGuardTransient {
     }
 
     /// @dev Emitted from their own frames: eleven event fields do not fit next to the callers' locals on the stack.
-    function _emitCandidateSubmitted(Checkpoint calldata c) internal {
+    function _emitCandidateSubmitted(Checkpoint calldata c) internal virtual {
         emit CandidateSubmitted(
             c.newState,
             c.parentState,
@@ -1327,7 +1327,7 @@ contract FerrataVault is ReentrancyGuardTransient {
         );
     }
 
-    function _emitCheckpointFinalized(uint256 index, Checkpoint calldata c) internal {
+    function _emitCheckpointFinalized(uint256 index, Checkpoint calldata c) internal virtual {
         emit CheckpointFinalized(
             index,
             c.newState,

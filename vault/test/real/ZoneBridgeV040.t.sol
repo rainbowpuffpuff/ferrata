@@ -40,11 +40,11 @@ contract ZoneBridgeV040Test is ZoneBridgeRc3Fixture {
         return CHECKPOINT_B_LEZ040_IMAGE_ID;
     }
 
-    /// @notice The vault the deploy tool would create for a v0.4.0 zone pins exactly these programs: the run's own
-    ///         parameters (e2e/runs/zone-bridge-v040/params.json, what its vault was deployed with) and the Sepolia
-    ///         template (script/params/sepolia-v040.template.json) both name this checkpoint's and these releases'
-    ///         programs.
-    function test_v040bridge_theRunsAndTheTemplatesProgramsAreTheProvenOnes() public view {
+    /// @notice The run's own parameters (e2e/runs/zone-bridge-v040/params.json, what its vault was deployed with) name
+    ///         this checkpoint's and these releases' programs. The Sepolia template
+    ///         (script/params/sepolia-v040.template.json) names the same release program but, since internal review
+    ///         F-1, the post-F-1 checkpoint programs (journal word 17, FerrataVaultV040), not this run's pre-F-1 one.
+    function test_v040bridge_theRunsProgramsAreTheProvenOnes_theTemplatesArePostF1() public view {
         string memory json = vm.readFile(_path());
         bytes32 release = vm.parseJsonBytes32(json, ".releaseImageId");
         assertEq(release, RELEASE_IMAGE_ID, "release_31, the release candidates' release program");
@@ -52,9 +52,12 @@ contract ZoneBridgeV040Test is ZoneBridgeRc3Fixture {
             ["../e2e/runs/zone-bridge-v040/params.json", "script/params/sepolia-v040.template.json"];
         for (uint256 i = 0; i < 2; i++) {
             string memory p = vm.readFile(files[i]);
-            assertEq(vm.parseJsonBytes32(p, ".checkpointImageIdB"), imageId, files[i]);
             assertEq(vm.parseJsonBytes32(p, ".releaseImageId"), release, files[i]);
         }
+        assertEq(vm.parseJsonBytes32(vm.readFile(files[0]), ".checkpointImageIdB"), imageId, "the run's own program");
+        assertTrue(
+            vm.parseJsonBytes32(vm.readFile(files[1]), ".checkpointImageIdB") != imageId, "the template: post-F-1"
+        );
         string memory run = vm.readFile(files[0]);
         assertEq(vm.parseJsonUint(run, ".nMin"), 4, "the run's vault: the floors this suite deploys");
         assertEq(vm.parseJsonUint(run, ".tMin"), 3);

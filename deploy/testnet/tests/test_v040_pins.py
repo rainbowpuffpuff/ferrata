@@ -593,13 +593,20 @@ class Gates(Temporary):
         self.run_record(t)
         crown = bridge / "realblocks-crown"
         layout = '[ "$1" = --layout ] && { echo v0.4.0; exit 0; }\n'
-        out_arg = 'o=""; p=""; while [ $# -gt 0 ]; do case "$1" in --out) o="$2";; --parent-state) p="$2";; esac; shift; done\n'
-        proven = f'mkdir -p "$o" && cp "{t}/e2e/runs/zone-bridge-v040/checkpoint/zone-25-114.input" "$o/"\n'
+        out_arg = ('o=""; p=""; v=""; while [ $# -gt 0 ]; do case "$1" in --out) o="$2";; --parent-state) p="$2";;'
+                   ' --prover) v="$2";; esac; shift; done\n')
+        rec_input = f"{t}/e2e/runs/zone-bridge-v040/checkpoint/zone-25-114.input"
+        pre_f1 = f'mkdir -p "$o" && cp "{rec_input}" "$o/"\n'
+        # the post-F-1 v0.4.0 build: the proven input, then the 20 bytes of --prover (internal review F-1)
+        proven = (f'mkdir -p "$o" && cp "{rec_input}" "$o/" && python3 -I -c'
+                  ' "import sys; sys.stdout.buffer.write(bytes.fromhex(sys.argv[1][2:]))" "$v" >> "$o/zone-25-114.input"\n')
         new_state = json.loads((ROOT / "e2e/runs/zone-bridge-v040/checkpoint/zone-25-114.json").read_text())["new_state"]
         state = f"""printf '%s\\n' '{{"tip_id": 114, "digest": "{new_state}"}}' > "$o/state.json"\n"""
         refuse = '[ -n "$p" ] && { echo "--parent-state $p: not a state" >&2; exit 1; }\n'
         for name, body, said in (
                 ("the string only", "# --parent-state\nexit 0\n", "does not re-derive the round trip's proven input"),
+                ("a pre-F-1 build (no prover appended)", out_arg + refuse + pre_f1 + state,
+                 "followed by the --prover it was given"),
                 ("ignores --parent-state", out_arg + proven + state, "did not refuse a malformed --parent-state file"),
                 ("writes no state", out_arg + refuse + proven, "wrote no state.json whose digest is the proven journal's"),
                 ("the chain build's behaviour", out_arg + refuse + proven + state, None)):

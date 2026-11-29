@@ -7,7 +7,10 @@ realblocks-crown that records the attestations it is given:
   handed to realblocks-crown (attestation.json and attestation-<k>.json), none of another tip;
 - a tip signed by two of four is passed over for an older one signed by three;
 - no tip signed by t of them: no build;
-- the node's channel unreadable: no tip, no build (fails closed).
+- the node's channel unreadable: no tip, no build (fails closed);
+- internal review F-1: a v0.4.0 realblocks-crown (its --layout) is given --prover, the checkpoint-fee recipient, from
+  FERRATA_CHECKPOINT_PROVER (the environment first, else the bridge env file); unset, malformed or zero: no build; a
+  release candidate's build (rc3) is never given it, set or not.
 Run: python3 -I deploy/testnet/tests/test_checkpoint_attestors.py"""
 import http.server
 import json
@@ -78,8 +81,9 @@ with tempfile.TemporaryDirectory(dir=HERE) as d:
     stub = pathlib.Path(d) / "realblocks-crown"
     # The stand-in records the --att list and the files' contents, then writes the outputs a build summarizes.
     stub.write_text("""#!/usr/bin/env bash
-prev=""; for a in "$@"; do case "$prev" in --out) out="$a" ;; --name) name="$a" ;; --att) att="$a" ;; --tip) tip="$a" ;; esac; prev="$a"; done
-{ echo "tip $tip"; for f in ${att//,/ }; do echo "att $(basename "$f") $(cat "$f")"; done; } > "$RC_LOG"
+[ "$1" = --layout ] && { echo "$STUB_LAYOUT"; exit 0; }
+prev=""; for a in "$@"; do case "$prev" in --out) out="$a" ;; --name) name="$a" ;; --att) att="$a" ;; --tip) tip="$a" ;; --prover) prover="$a" ;; esac; prev="$a"; done
+{ echo "tip $tip"; for f in ${att//,/ }; do echo "att $(basename "$f") $(cat "$f")"; done; echo "prover ${prover:-none}"; } > "$RC_LOG"
 echo '{"journal": "aa", "tip": '"$tip"', "parent_state": "'"$GENESIS_STATE"'", "new_state": "0x01"}' > "$out/$name.json"
 echo '{"parent_tip": 100, "burns": []}' > "$out/burns.json"
 echo '{"tip_id": '"$tip"', "digest": "0x01"}' > "$out/state.json"
@@ -87,7 +91,8 @@ echo '{"tip_id": '"$tip"', "digest": "0x01"}' > "$out/state.json"
     stub.chmod(0o755)
     env = {**os.environ, "FERRATA_BRIDGE_DIR": str(b), "FERRATA_BRIDGE_ENV": str(env_file), "FERRATA_NODE_API": url,
            "FERRATA_REALBLOCKS_CROWN": str(stub), "RC_LOG": str(log), "GENESIS_STATE": GENESIS,
-           "PYTHONDONTWRITEBYTECODE": "1"}
+           "STUB_LAYOUT": "v0.4.0-rc1", "PYTHONDONTWRITEBYTECODE": "1"}
+    env.pop("FERRATA_CHECKPOINT_PROVER", None)
 
     def attestors(rounds):
         """rounds: {directory name: [tips]}; each tip file names its attestor and tip."""
@@ -139,6 +144,41 @@ echo '{"tip_id": '"$tip"', "digest": "0x01"}' > "$out/state.json"
     check("the node's channel unreadable: no tip, no build (fails closed)",
           rc != 0 and not given and "could not be read" in out and not list((b / "checkpoint").glob("zone-*")),
           out[-300:] + repr(given))
+
+    # Internal review F-1: the checkpoint-fee recipient, for a v0.4.0 realblocks-crown only.
+    NODE.update(keys=1, up=True)
+    attestors({"attestor": [120, 130]})
+    plain_env = env_file.read_text()
+    p1, p2 = "0x" + "3c" * 20, "0x" + "5A" * 20
+    check("rc3's realblocks-crown: no --prover (none set)", "prover none" in run()[2])
+    env["FERRATA_CHECKPOINT_PROVER"] = p1
+    rc, out, given = run()
+    check("rc3's realblocks-crown: never --prover, even with FERRATA_CHECKPOINT_PROVER set",
+          rc == 0 and "prover none" in given, out[-300:] + repr(given))
+    env["STUB_LAYOUT"] = "v0.4.0"
+    rc, out, given = run()
+    check("v0.4.0's realblocks-crown: --prover from the environment", rc == 0 and f"prover {p1}" in given,
+          out[-300:] + repr(given))
+    env.pop("FERRATA_CHECKPOINT_PROVER")
+    rc, out, given = run()
+    check("v0.4.0, no FERRATA_CHECKPOINT_PROVER anywhere: no build, realblocks-crown not run",
+          rc != 0 and not given and "FERRATA_CHECKPOINT_PROVER" in out and "'unset'" in out
+          and not list((b / "checkpoint").glob("zone-*/zone-*.json")), out[-300:] + repr(given))
+    env_file.write_text(plain_env + f"FERRATA_CHECKPOINT_PROVER={p2}\n")
+    rc, out, given = run()
+    check("v0.4.0: --prover from the bridge env file", rc == 0 and f"prover {p2}" in given, out[-300:] + repr(given))
+    env["FERRATA_CHECKPOINT_PROVER"] = p1
+    rc, out, given = run()
+    check("v0.4.0: the environment's FERRATA_CHECKPOINT_PROVER before the env file's",
+          rc == 0 and f"prover {p1}" in given, out[-300:] + repr(given))
+    for bad in ("0x" + "00" * 20, "0x1234", "3c" * 20, "0x" + "3c" * 20 + "00", "0x" + "zz" * 20):
+        env["FERRATA_CHECKPOINT_PROVER"] = bad
+        rc, out, given = run()
+        check(f"v0.4.0: FERRATA_CHECKPOINT_PROVER={bad}: no build", rc != 0 and not given and "not a nonzero address" in out,
+              out[-300:] + repr(given))
+    env.pop("FERRATA_CHECKPOINT_PROVER")
+    env["STUB_LAYOUT"] = "v0.4.0-rc1"
+    env_file.write_text(plain_env)
 srv.shutdown()
 print(f"{'FAILED ' + str(len(FAILED)) if FAILED else 'all passed'}")
 raise SystemExit(1 if FAILED else 0)
