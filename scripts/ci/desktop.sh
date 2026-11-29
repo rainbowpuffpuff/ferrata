@@ -4,9 +4,9 @@
 # there when the repository variable FERRATA_DESKTOP_RUNNERS is 1, on the owner's repository, for a push, a scheduled
 # run or a manual one by the owner; never for a pull request, and not for a manual run with the input `hosted` set (the
 # run of record). Elsewhere they run on GitHub's runners as before (.github/workflows/ci.yml's header says which jobs).
-# A pull request runs the workflows as its branch writes them, so the condition in them cannot stop a fork's own
-# runs-on: the repository's approval of outside contributors' runs does, and the runners' job-started hook
-# (scripts/ci/desktop-job-started.sh) refuses any job but those.
+# A pull request runs the workflows as its own branch writes them, so the condition in them cannot stop a fork's own
+# runs-on: the repository's approval of outside contributors' runs does (every one, today), and the runners' job-started
+# hook (scripts/ci/desktop-job-started.sh) ends any other job's worker before its first step.
 #
 #   scripts/ci/desktop.sh prepare      The desktop's first step after the checkout. actions/checkout keeps the tree's
 #                                      files there (clean: false) so that cargo's builds carry over from job to job;
@@ -15,13 +15,16 @@
 #                                      the job the runner's build parallelism.
 #   scripts/ci/desktop.sh isolate CMD  Runs CMD in namespaces of its own on the desktop: a network namespace (pasta: a
 #                                      loopback of its own, the internet through user-mode NAT, no port forwarded either
-#                                      way, the host's loopback not reachable through the gateway address), a process
-#                                      namespace (CMD sees and signals only its own processes; all of them end with it)
-#                                      and a user namespace mapping the runner's own user back. So the sequencers, nodes
-#                                      and anvil that the jobs start on fixed loopback ports (3040, 18080, 18545-18547,
-#                                      ...) never meet another job's or anything else the desktop runs, and no job
-#                                      reaches or kills another's. On a GitHub-hosted runner (one job per machine) CMD
-#                                      runs as it is.
+#                                      way, the host's loopback not reachable through the gateway address; a service of
+#                                      the host listening on every interface stays reachable, as from the network), a
+#                                      process namespace (CMD sees and signals only its own processes; all of them end
+#                                      with it or when the step is stopped) and a user namespace mapping the runner's own
+#                                      user back. So the sequencers, nodes and anvil that the jobs start on fixed loopback
+#                                      ports (3040, 18080, 18545-18547, ...) never meet another job's or anything else
+#                                      the desktop runs on its loopback, and no job reaches or kills another's. CMD is
+#                                      the namespace's first process (a signal it sends itself without a handler is
+#                                      ignored; none of the jobs' scripts does that). On a GitHub-hosted runner (one job
+#                                      per machine) CMD runs as it is.
 #
 # What `prepare` keeps between jobs, and only that: directories named `target` or `target-*` (cargo's target
 # directories, in the checkout, in tmp/ beside it and in the upstream clones) and, in tmp/, `xdg-cache` (what LEZ's and
@@ -90,6 +93,7 @@ EOF
 }
 
 free_gb() { df -P -BG "$BESIDE" | awk 'NR == 2 {sub("G", "", $4); print $4}'; }
+upgit() { GIT_CEILING_DIRECTORIES="$BESIDE/upstream" git -C "$@"; }
 
 prepare() {
   on_desktop || die "prepare is for the desktop runners (RUNNER_ENVIRONMENT=self-hosted)"
@@ -102,27 +106,34 @@ prepare() {
   for d in "$BESIDE"/upstream/*/; do
     [ -d "$d" ] || continue
     d="${d%/}"
-    # A clone a cancelled job left half made (no commit checked out): removed, scripts/fetch-upstream.sh clones it anew.
-    if ! git -C "$d" rev-parse -q --verify HEAD > /dev/null 2>&1; then rm -rf "$d"; continue; fi
-    git -C "$d" reset -q --hard HEAD
-    git -C "$d" clean -ffdxq "${keep[@]}"
+    # A clone a cancelled job left half made (no .git, or no commit checked out): removed, scripts/fetch-upstream.sh
+    # clones it anew. git never looks above upstream/ for a repository (upgit), and a lock a killed git left (one job
+    # at a time per runner, so no git is running there) goes.
+    if [ ! -e "$d/.git" ] || ! upgit "$d" rev-parse -q --verify HEAD > /dev/null 2>&1; then rm -rf "$d"; continue; fi
+    rm -f "$d/.git/index.lock"
+    upgit "$d" reset -q --hard HEAD
+    upgit "$d" clean -ffdxq "${keep[@]}"
   done
   if [ -d "$BESIDE/tmp" ]; then prune "$BESIDE/tmp"; fi
   for d in "$REPO" "$BESIDE/tmp" "$BESIDE/upstream"; do [ -d "$d" ] && roots+=("$d"); done
   find "${roots[@]}" -type f -path '*/riscv-guest/*/riscv32im-risc0-zkvm-elf/release/*' \
     ! -path '*/riscv32im-risc0-zkvm-elf/release/*/*' -delete
+  # A kept target directory's tmp/ (cargo's CARGO_TARGET_TMPDIR, where tests keep scratch state) starts empty.
+  find "${roots[@]}" -type d \( -path '*/target/tmp' -o -path '*/target-*/tmp' \) -prune -exec rm -rf {} +
   local left
-  left="$(git -C "$REPO" status --porcelain --ignored | grep -v -E '^!! (.*/)?(target|target-[^/]*)/$' || true)"
+  left="$(git -C "$REPO" status --porcelain; git -C "$REPO" clean -ffdxn "${keep[@]}")"
   [ -z "$left" ] || { echo "$left" >&2; die "the checkout still holds files no commit has"; }
   # 2. The system tools.
   check_tools || exit 1
+  # The jobs' scripts put ~/.foundry/bin before the PATH that holds the pinned Foundry (foundry-toolchain's).
+  [ ! -e "$HOME/.foundry/bin" ] || die "the runner user has ~/.foundry/bin, which would replace the pinned Foundry (v1.3.6): the owner removes it"
   # 3. Disk: a job's builds take 20 to 30 GB the first time on a runner. Short of 60 GB, this runner's kept builds go
   #    (the job then builds from nothing); short of 40 GB after that, the owner frees space.
   echo "disk: $(free_gb) GB free beside the checkout"
   if [ "$(free_gb)" -lt 60 ]; then
     echo "desktop.sh: under 60 GB free: this runner's kept builds are removed"
     git -C "$REPO" clean -ffdxq
-    for d in "$BESIDE"/upstream/*/; do [ -d "$d" ] && git -C "$d" clean -ffdxq; done
+    for d in "$BESIDE"/upstream/*/; do if [ -e "$d/.git" ]; then upgit "${d%/}" clean -ffdxq; fi; done
     if [ -d "$BESIDE/tmp" ]; then prune "$BESIDE/tmp" all; fi
     echo "disk: $(free_gb) GB free beside the checkout"
   fi
@@ -138,7 +149,7 @@ prepare() {
   echo "RUSTUP_HOME=$RUSTUP_HOME" >> "$GITHUB_ENV"
   export PATH="$HOME/.cargo/bin:$PATH"
   (
-    flock 9
+    flock -w 1800 9 || die "the toolchains' lock was held for 30 minutes (another runner's prepare stuck?)"
     if ! command -v rustup > /dev/null; then
       curl --proto '=https' --tlsv1.2 --retry 10 -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path --default-toolchain none --profile minimal
     fi
@@ -162,6 +173,6 @@ case "${1:-}" in
     [ "$#" -gt 0 ] || die "usage: scripts/ci/desktop.sh isolate CMD [ARG...]"
     on_desktop || exec "$@"
     exec pasta --config-net --quiet --no-map-gw -t none -u none -T none -U none -- \
-      unshare --user --map-user="$(id -u)" --map-group="$(id -g)" --pid --fork --mount-proc -- "$@" ;;
+      unshare --user --map-user="$(id -u)" --map-group="$(id -g)" --pid --fork --kill-child --mount-proc -- "$@" ;;
   *) die "usage: scripts/ci/desktop.sh prepare | isolate CMD [ARG...]" ;;
 esac

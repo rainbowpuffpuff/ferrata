@@ -915,55 +915,117 @@ DESKTOP_JOBS = {("ci.yml", "roundtrip"), ("sequencer.yml", "sequencer-attest"), 
                 ("sequencer.yml", "sequencer-roundtrip-v040")}
 HOSTED_IF, DESKTOP_IF = "runner.environment == 'github-hosted'", "runner.environment == 'self-hosted'"
 # The commands that start servers on fixed loopback ports (a sequencer on 3040, a node on 18080, anvil on 18545-18547):
-# the round trip of e2e/ci/run.sh (not its build stage), the tool's end-to-end test, the sequencer scripts' run stage,
-# the zone's runs, the v0.4.0 round trip's run stage.
-SERVER_STEP = re.compile(r"(^|\s)(e2e/ci/run\.sh\s*$|cli/tests/e2e\.sh|scripts/ci/sequencer-(attest|roundtrip)\.sh \S+ run\s*$"
-                         r"|attestor/zone-v040\.sh |cli/v040/ci-roundtrip\.sh run )")
-ISOLATED = re.compile(r"(^|\s)(\.\./)*scripts/ci/desktop\.sh isolate \S")
-on_desktop = {(j.workflow.name, n) for n, j in all_jobs.items() if "self-hosted" in str(j.spec.get("runs-on", ""))
-              or "FERRATA_DESKTOP" in str(j.spec.get("runs-on", ""))}
-check("desktop: exactly the chosen jobs may run on the desktop runners", on_desktop == DESKTOP_JOBS)
+# e2e/ci/run.sh but its build stage, the tool's end-to-end test, the sequencer scripts' run stage, the zone's runs, the
+# v0.4.0 round trip's run stage; from the root or a directory below it.
+_SERVER = (r"(?:\.\./)*(?:\./)?(?:e2e/ci/run\.sh(?:\s*$|\s+(?!build\b)\S)|cli/tests/e2e\.sh\b"
+           r"|scripts/ci/sequencer-(?:attest|roundtrip)\.sh \S+ run\b|attestor/zone-v040\.sh (?:standalone|vote)\b"
+           r"|cli/v040/ci-roundtrip\.sh run\b)")
+SERVER_ANYWHERE = re.compile(r"(?:^|[\s;&|(])" + _SERVER, re.M)
+_ASSIGNS = r"(?:[A-Z_][A-Z0-9_]*=\S+ )*"
+ISOLATED_SERVER = re.compile(_ASSIGNS + r"(?:\.\./)*scripts/ci/desktop\.sh isolate " + _ASSIGNS + _SERVER + r"[^;&|`\n]*")
+HOSTED_LABEL = re.compile(r"(?:ubuntu|macos|windows)-[a-z0-9.]+")
+CACHE_ACTIONS = ("actions/cache@", "actions/cache/restore@", "Swatinem/rust-cache@", "mozilla-actions/sccache-action@")
+
+
+def desktop_set_problems(jobs_: dict) -> list:
+    """Every job either runs on one of GitHub's images by name or is one of DESKTOP_JOBS with the one condition."""
+    out = []
+    for n, j in jobs_.items():
+        runs_on, key = j.spec.get("runs-on"), (j.workflow.name, n)
+        if isinstance(runs_on, str) and HOSTED_LABEL.fullmatch(runs_on):
+            if key in DESKTOP_JOBS:
+                out.append(f"{key}: on GitHub's runners only")
+        elif key not in DESKTOP_JOBS:
+            out.append(f"{key}: runs-on {runs_on!r} is neither one of GitHub's images nor the desktop condition")
+        elif str(runs_on) != DESKTOP_RUNS_ON:
+            out.append(f"{key}: runs-on is not the one desktop condition")
+    return out
+
+
+def desktop_job_problems(n: str, spec: dict) -> list:
+    """A desktop job's steps: the checkout keeping its files there, then desktop.sh prepare (the only step the desktop
+    alone takes); a step only GitHub's runners take is their set-up from a fixed list (disk, apt-get, the caches); a
+    runner condition is spelled one of the two ways; a step starting servers runs exactly `[VARS] desktop.sh isolate
+    [VARS] <the server command> [its arguments]`, nothing chained."""
+    out, steps = [], [s for s in (spec.get("steps") or []) if isinstance(s, dict)]
+    if len(steps) < 2 or not steps[0].get("uses", "").startswith("actions/checkout@") \
+            or str((steps[0].get("with") or {}).get("clean")) != "${{ " + HOSTED_IF + " }}" \
+            or steps[1].get("run") != "scripts/ci/desktop.sh prepare" or steps[1].get("if") != DESKTOP_IF:
+        out.append(f"{n}: not the checkout (clean only on GitHub's runners) then desktop.sh prepare on the desktop")
+    for i, s in enumerate(steps):
+        run, uses, cond = str(s.get("run", "")), s.get("uses", ""), str(s.get("if", ""))
+        with_ = s.get("with") or {}
+        if "runner.environment" in cond and cond not in (HOSTED_IF, DESKTOP_IF):
+            out.append(f"{n} step {i}: a runner condition spelled otherwise ({cond})")
+        if cond == DESKTOP_IF and i != 1:
+            out.append(f"{n} step {i}: a second step only the desktop takes")
+        home_cache = uses.startswith(CACHE_ACTIONS[:2]) and ("~/" in str(with_.get("path", ""))
+                                                             or "../upstream" in str(with_.get("path", "")))
+        if ("sudo " in run or home_cache or uses.startswith(CACHE_ACTIONS[2:])) and cond != HOSTED_IF:
+            out.append(f"{n} step {i}: GitHub's runners' set-up without {HOSTED_IF}")
+        if cond == HOSTED_IF:
+            parts = [x.strip() for x in run.split("&&")] if run else []
+            setup_run = (bool(parts) and not re.search(r"[;|`\n]|\$\(", run)
+                         and all(re.match(r"(sudo rm -rf |sudo apt-get |df -h\b)", x) for x in parts)
+                         and (s.get("name") or "").startswith(("Free disk space", "System libraries")))
+            if not (setup_run or (uses.startswith(CACHE_ACTIONS) and not run)):
+                out.append(f"{n} step {i}: only GitHub's runners take it, and it is not their set-up")
+        if uses.startswith("foundry-rs/foundry-toolchain") and str(with_.get("cache")) != "${{ " + HOSTED_IF + " }}":
+            out.append(f"{n} step {i}: foundry's RPC cache (one home for the desktop's runners) not GitHub's alone")
+        if SERVER_ANYWHERE.search(run) and not ISOLATED_SERVER.fullmatch(run.strip()):
+            out.append(f"{n} step {i} ({s.get('name')}): starts servers, not as the one command under desktop.sh isolate")
+    return out
+
+
+check("desktop: every job runs on one of GitHub's images by name or is a desktop job with the one condition",
+      desktop_set_problems(all_jobs) == [] and {(j.workflow.name, n) for n, j in all_jobs.items()
+                                                if (j.workflow.name, n) in DESKTOP_JOBS} == DESKTOP_JOBS)
 for wf in ("ci", "sequencer"):
     doc = ci_model.load_yaml((ROOT / ".github" / "workflows" / (wf + ".yml")).read_text())
     hosted_in = ((((doc.get("on") or {}).get("workflow_dispatch") or {}).get("inputs") or {}).get("hosted") or {})
     check(f"desktop: {wf}.yml's manual run has the boolean input hosted, false by default",
           hosted_in.get("type") == "boolean" and str(hosted_in.get("default")).lower() == "false")
 for n, j in sorted(all_jobs.items()):
-    if (j.workflow.name, n) not in DESKTOP_JOBS:
-        continue
-    steps = [s for s in j.steps if isinstance(s, dict)]
-    check(f"desktop: {j.workflow.name} {n}: the one condition, else ubuntu-latest",
-          str(j.spec.get("runs-on")) == DESKTOP_RUNS_ON)
-    co = steps[0]
-    check(f"desktop: {n}: the checkout keeps the files only on the desktop, then desktop.sh prepare there",
-          co.get("uses", "").startswith("actions/checkout@")
-          and str((co.get("with") or {}).get("clean")) == "${{ " + HOSTED_IF + " }}"
-          and steps[1].get("run") == "scripts/ci/desktop.sh prepare" and steps[1].get("if") == DESKTOP_IF)
-    for i, s in enumerate(steps):
-        run = str(s.get("run", ""))
-        uses = s.get("uses", "")
-        home_cache = uses.startswith(("actions/cache", "Swatinem/rust-cache")) and (
-            "~/" in str((s.get("with") or {}).get("path", "")) or "../upstream" in str((s.get("with") or {}).get("path", ""))
-            or uses.startswith("Swatinem/rust-cache"))
-        if "sudo " in run or home_cache or uses.startswith("mozilla-actions/sccache-action"):
-            check(f"desktop: {n} step {i} ({s.get('name') or uses}) runs on GitHub's runners only", s.get("if") == HOSTED_IF)
-        if uses.startswith("foundry-rs/foundry-toolchain"):
-            check(f"desktop: {n}: foundry's RPC cache (one home for the desktop's runners) on GitHub's runners only",
-                  str((s.get("with") or {}).get("cache")) == "${{ " + HOSTED_IF + " }}")
-        # A step only one kind of runner takes is set-up of that runner, from this list, nothing a check depends on.
-        if s.get("if") == HOSTED_IF:
-            check(f"desktop: {n} step {i}: only GitHub's runners take it, and it is their set-up",
-                  (s.get("name") or "").startswith(("Free disk space", "System libraries"))
-                  and run.startswith(("sudo rm -rf ", "sudo apt-get "))
-                  or uses.startswith(("actions/cache@", "actions/cache/restore@", "Swatinem/rust-cache@",
-                                      "mozilla-actions/sccache-action@")))
-        elif s.get("if") == DESKTOP_IF:
-            check(f"desktop: {n} step {i}: only the desktop runners take it, and it is desktop.sh prepare",
-                  run == "scripts/ci/desktop.sh prepare")
-        # A step that starts a sequencer, a node or anvil on a fixed loopback port runs in namespaces of its own there.
-        if SERVER_STEP.search(run):
-            check(f"desktop: {n} step {i} ({s.get('name')}) starts servers through desktop.sh isolate",
-                  ISOLATED.search(run) is not None)
+    if (j.workflow.name, n) in DESKTOP_JOBS:
+        check(f"desktop: {j.workflow.name} {n}: the checkout, prepare, the runners' set-up and isolate as required",
+              desktop_job_problems(n, j.spec) == [])
+# Each rule catches what it is for (a copy of a real desktop job, changed).
+import copy as _copy  # noqa: E402
+_base = all_jobs["sequencer-roundtrip-v040"]
+
+
+def _mutant(edit):
+    spec = _copy.deepcopy(_base.spec)
+    edit([s for s in spec["steps"] if isinstance(s, dict)], spec)
+    return desktop_job_problems("mutant", spec)
+
+
+def _set_step(pred, key, value):
+    def edit(steps, spec):
+        s = next(s for s in steps if pred(s))
+        s[key] = value
+    return edit
+
+
+_trip = lambda s: "ci-roundtrip.sh run" in str(s.get("run", ""))  # noqa: E731
+for what, edit in {
+    "a server command chained after isolate's": _set_step(_trip, "run", "scripts/ci/desktop.sh isolate true && e2e/ci/run.sh"),
+    "./e2e/ci/run.sh unwrapped": _set_step(_trip, "run", "./e2e/ci/run.sh"),
+    "e2e/ci/run.sh with an argument unwrapped": _set_step(_trip, "run", "e2e/ci/run.sh x"),
+    "a server command on a second line": _set_step(_trip, "run", "echo start\ncli/v040/ci-roundtrip.sh run a b c"),
+    "the round trip unwrapped": _set_step(_trip, "run", "cli/v040/ci-roundtrip.sh run a b c"),
+    "apt-get chained to a test": _set_step(lambda s: str(s.get("run", "")).startswith("sudo apt-get"), "run",
+                                           "sudo apt-get install -y x && cargo test"),
+    "a runner condition spelled otherwise": _set_step(lambda s: s.get("if") == HOSTED_IF, "if",
+                                                      "${{ runner.environment == 'github-hosted' }}"),
+    "a check only GitHub's runners take": _set_step(lambda s: str(s.get("name", "")).startswith("Check ("), "if", HOSTED_IF),
+    "a second desktop-only step": _set_step(lambda s: str(s.get("name", "")).startswith("Check ("), "if", DESKTOP_IF),
+    "sudo without the condition": _set_step(lambda s: str(s.get("run", "")).startswith("sudo rm"), "if", ""),
+    "prepare not second": lambda steps, spec: spec["steps"].insert(1, {"run": "true"}),
+}.items():
+    check(f"desktop: the rules refuse {what}", _mutant(edit) != [])
+_odd = {"x": ci_model.Job(_base.workflow, "x", {"runs-on": ["Linux", "pc"], "steps": []}, {})}
+check("desktop: a job naming the desktop's labels otherwise is refused", desktop_set_problems(_odd) != [])
 # The wrapper: what runs inside it is what the model traces (a command it runs is the command).
 iso = ci_model.load_yaml("name: x\non:\n  push:\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n"
                          "      - run: scripts/ci/desktop.sh isolate cargo test --locked -p x\n"

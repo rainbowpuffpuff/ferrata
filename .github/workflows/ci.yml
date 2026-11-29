@@ -31,10 +31,12 @@ on:
 # Where the jobs run: `roundtrip`, the longest, runs on the owner's desktop runners (self-hosted, labels pc;
 # scripts/ci/desktop.sh says what they keep between jobs) when the repository variable FERRATA_DESKTOP_RUNNERS is 1, for
 # a push or a manual run of the owner's repository: its builds carry over from run to run there. A pull request never
-# reaches them, and a manual run with `hosted` set runs every job on GitHub's runners (the run a gate records: the run
-# records say where each job ran, scripts/fetch-ci-run.py). On the desktop the job runs desktop.sh prepare after the
-# checkout instead of freeing disk space, installing the system libraries with apt-get and restoring the caches of
-# the home directory and the upstream sources; every other job runs on GitHub's runners.
+# reaches them through this file (a fork's pull request runs its own copy, which the repository's approval of outside
+# contributors' runs and the runners' job-started hook, scripts/ci/desktop-job-started.sh, stop), and a manual run with
+# `hosted` set runs every job on GitHub's runners (the run a gate records: the run records say where each job ran,
+# scripts/fetch-ci-run.py). On the desktop the job runs desktop.sh prepare after the checkout instead of freeing disk
+# space, installing the system libraries with apt-get and restoring the caches of the home directory and the upstream
+# sources; every other job runs on GitHub's runners.
 
 # Every run on main (push or workflow_dispatch) gets its own concurrency group keyed by github.run_id with
 # cancel-in-progress false, so runs on main never queue behind or cancel/replace each other (in a shared group with

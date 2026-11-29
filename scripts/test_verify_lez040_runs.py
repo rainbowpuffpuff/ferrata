@@ -905,10 +905,15 @@ class Lez040CiRunWhereTests(unittest.TestCase):
         self.assertIsNone(ran_on(after, {}))  # after: it must say
         self.assertIsNone(ran_on({"run": {}}, {}))
         self.assertIsNone(ran_on({"run": {"created_at": "yesterday"}}, {}))
-        self.assertEqual(ran_on(after, {"labels": ["ubuntu-latest"], "ran_on": "hosted"}), "hosted")
-        self.assertEqual(ran_on(after, {"labels": self.DESKTOP_LABELS, "ran_on": "desktop"}), "desktop")
-        self.assertIsNone(ran_on(after, {"labels": self.DESKTOP_LABELS, "ran_on": "hosted"}))  # against its labels
-        self.assertIsNone(ran_on(after, {"labels": ["ubuntu-latest"], "ran_on": "desktop"}))
+        gh = {"labels": ["ubuntu-latest"], "runner_group": "GitHub Actions"}
+        self.assertEqual(ran_on(after, dict(gh, ran_on="hosted")), "hosted")
+        self.assertEqual(ran_on(after, {"labels": self.DESKTOP_LABELS, "runner_group": "Default", "ran_on": "desktop"}),
+                         "desktop")
+        self.assertIsNone(ran_on(after, {"labels": self.DESKTOP_LABELS, "runner_group": "Default", "ran_on": "hosted"}))
+        self.assertIsNone(ran_on(after, dict(gh, ran_on="desktop")))  # against its labels and group
+        # a hosted label on a runner of another group (a self-hosted runner can carry any label) is no hosted run
+        self.assertIsNone(ran_on(after, {"labels": ["ubuntu-latest"], "runner_group": "Default", "ran_on": "hosted"}))
+        self.assertIsNone(ran_on(after, {"labels": ["ubuntu-latest"], "ran_on": "hosted"}))  # group not recorded
         self.assertIsNone(ran_on(before, {"labels": ["ubuntu-latest"], "ran_on": None}))  # no runner took it
         self.assertIsNone(ran_on(before, {"ran_on": "hosted"}))  # labels missing beside it
 
@@ -917,11 +922,15 @@ class Lez040CiRunWhereTests(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("fetch_ci_run", ROOT / "scripts" / "fetch-ci-run.py")
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
-        self.assertEqual(mod.where({"labels": ["ubuntu-latest"], "runner_name": "GitHub Actions 1000001"}),
-                         (["ubuntu-latest"], "hosted"))
-        self.assertEqual(mod.where({"labels": self.DESKTOP_LABELS, "runner_name": "runner-b"}), (self.DESKTOP_LABELS, "desktop"))
-        self.assertEqual(mod.where({"labels": ["ubuntu-latest"], "runner_name": None}), (["ubuntu-latest"], None))
-        self.assertEqual(mod.where({"labels": ["ubuntu-latest"], "runner_name": ""}), (["ubuntu-latest"], None))
+        gh = {"labels": ["ubuntu-latest"], "runner_group_name": "GitHub Actions"}
+        self.assertEqual(mod.where(dict(gh, runner_name="GitHub Actions 1000001")),
+                         (["ubuntu-latest"], "GitHub Actions", "hosted"))
+        self.assertEqual(mod.where({"labels": self.DESKTOP_LABELS, "runner_group_name": "Default", "runner_name": "runner-b"}),
+                         (self.DESKTOP_LABELS, "Default", "desktop"))
+        self.assertEqual(mod.where({"labels": ["ubuntu-latest"], "runner_group_name": "Default", "runner_name": "runner-b"}),
+                         (["ubuntu-latest"], "Default", "desktop"))  # a hosted label on another group's runner
+        self.assertEqual(mod.where(dict(gh, runner_name=None)), (["ubuntu-latest"], "GitHub Actions", None))
+        self.assertEqual(mod.where(dict(gh, runner_name="")), (["ubuntu-latest"], "GitHub Actions", None))
 
     def test_a_record_after_the_desktop_runners_must_say_where(self):
         def change(record):
@@ -978,6 +987,7 @@ class Lez040CiRunWhereTests(unittest.TestCase):
         def change(record, where):
             job = next(j for j in record["jobs"] if j["name"] == "sequencer-zone-v040")
             job["labels"], job["ran_on"] = (self.DESKTOP_LABELS, "desktop") if where == "desktop" else (["ubuntu-latest"], "hosted")
+            job["runner_group"] = "Default" if where == "desktop" else "GitHub Actions"
             next(s for s in job["steps"] if s["name"].startswith("Free disk space"))["conclusion"] = "skipped"
         for where in ("hosted", "desktop"):
             with self.subTest(where=where):

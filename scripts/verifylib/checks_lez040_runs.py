@@ -983,7 +983,8 @@ GH_SEQ_JOBS = {
 }
 GH_SETUP_STEPS = ("Set up job", "Complete job", "Set up runner", "Complete runner")  # the last two: a runner's hooks
 # Where a recorded job ran: scripts/fetch-ci-run.py's `ran_on` ("hosted": GitHub's runners; "desktop": the owner's
-# self-hosted desktop runners, .github/workflows/ci.yml's header), held to the runner labels it recorded beside it. A
+# self-hosted desktop runners, .github/workflows/ci.yml's header), held to the labels and runner group it recorded beside
+# it (GitHub's runners: their group, "GitHub Actions", and no self-hosted label). A
 # record without them was fetched before the script recorded them; it predates the desktop runners when its run was
 # created before DESKTOP_SINCE, the moment of the first run that could reach them (sequencer.yml's dispatch 46243930155
 # and ci.yml's push 46243924995 of 29 November 2026, at 08:43:08Z and later): every job of this repository ran on
@@ -999,7 +1000,8 @@ def _ran_on(record: dict, job: dict):
     """"hosted", "desktop", or None when the record does not say (or says it against its own labels)."""
     if "ran_on" in job or "labels" in job:
         where, labels = job.get("ran_on"), job.get("labels")
-        if where in RAN_ON and isinstance(labels, list) and ("self-hosted" in labels) == (where == "desktop"):
+        hosted = isinstance(labels, list) and "self-hosted" not in labels and job.get("runner_group") == "GitHub Actions"
+        if where in RAN_ON and isinstance(labels, list) and hosted == (where == "hosted"):
             return where
         return None
     created = str((record.get("run") or {}).get("created_at") or "")
@@ -1267,7 +1269,7 @@ CI_ZONE_STEPS = ("fetch", "risc0", "bundle", "standalone", "vote", "check")
 # fetch first (neither reads the other's output).
 CI_ZONE_STEPS_WORKFLOW = ("risc0", "fetch", "bundle", "standalone", "vote", "check")
 CI_ZONE_SETUP = ("sudo rm -rf ", "sudo apt-get ", "rustup toolchain install ")
-CI_ZONE_JOB_INPUTS = ("checkpoint/attestor/zone-bundle.sh", "checkpoint/attestor/zone-v040.sh",
+CI_ZONE_JOB_INPUTS = ("checkpoint/attestor/zone-bundle.sh", "checkpoint/attestor/zone-v040.sh", "scripts/ci/desktop.sh",
                       "checkpoint/attestor/zone-lib.sh", "checkpoint/attestor/check_zone_v040.py",
                       "scripts/fetch-upstream.sh", "scripts/ci/install-risc0.sh", ".github/workflows/sequencer.yml")
 
