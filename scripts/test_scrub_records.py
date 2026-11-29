@@ -23,6 +23,7 @@ and removes it.
 import bz2
 import gzip
 import io
+import json
 import lzma
 import os
 import re
@@ -259,7 +260,10 @@ def case_paths_let_through(tmp):
                  '{"r": "{\\"cwd\\": \\"/home/\\\\u00e9mile/ferrata\\"}"}\n', "b'/home/\\xc3\\xa9mile/x\\n'\n",
                  '"/home/\\303\\251mile/x"\n', '{"p": "/home/\\/alice/x"}\n',
                  # every JSON escape decoded before matching: slashes all escaped, and a path start after \b
-                 '{"p": "\\/home\\/alice"}\n', '{"p": "before\\b\\/home\\/alice"}\n'):
+                 '{"p": "\\/home\\/alice"}\n', '{"p": "before\\b\\/home\\/alice"}\n',
+                 # a JSON string inside a JSON string, its slashes escaped: decoded at each level (review round 1)
+                 json.dumps({"m": json.dumps({"p": "/home/alice/x"}).replace("/", "\\/")}) + "\n",
+                 json.dumps({"m": json.dumps({"p": "/home/alice"}).replace("/", "\\u002f")}) + "\n"):
         write(f"{run}/page/record.json", home)
         refused(run, f"a home directory after a JSON escape ({home.strip()!r})", "page/record.json:1: a home directory")
     os.remove(f"{run}/page/record.json")

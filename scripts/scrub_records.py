@@ -66,14 +66,30 @@ class _AtLine:  # a match found in a decoded line: report it at the original lin
         return self._start
 
 
+JSON_DEPTH = 3  # a JSON string inside a JSON string inside a JSON string: each level decoded in turn
+
+
+def decoded_levels(line):
+    """The line with JSON's string escapes decoded once, then again (a JSON string written inside another one), up to
+    JSON_DEPTH levels or until a level changes nothing."""
+    out = []
+    for _ in range(JSON_DEPTH):
+        nxt = decode_json_escapes(line)
+        if nxt == line:
+            break
+        out.append(nxt)
+        line = nxt
+    return out
+
+
 def finditer_with_json_escapes(rx, data):
-    """Match raw bytes, then each original line with all JSON string escapes decoded."""
+    """Match raw bytes, then each original line with all JSON string escapes decoded, at each level."""
     yield from rx.finditer(data)
     if b"\\" not in data:
         return
     offset = 0
     for line in data.split(b"\n"):
-        if b"\\" in line and rx.search(decode_json_escapes(line)) is not None:
+        if b"\\" in line and any(rx.search(d) is not None for d in decoded_levels(line)):
             yield _AtLine(offset)
         offset += len(line) + 1
 
@@ -112,10 +128,8 @@ class ProcPath:
         if b"\\" in data:
             offset = 0
             for line in data.split(b"\n"):
-                if b"\\" in line:
-                    decoded = decode_json_escapes(line)
-                    if next(self._raw(decoded), None) is not None:
-                        yield _AtLine(offset)
+                if b"\\" in line and any(next(self._raw(d), None) is not None for d in decoded_levels(line)):
+                    yield _AtLine(offset)
                 offset += len(line) + 1
 
     def _raw(self, data):
