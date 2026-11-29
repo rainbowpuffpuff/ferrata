@@ -1,0 +1,2 @@
+ferrata_bridge_module	2709007	/nix/store/m5arlmmxr3jz08wr09sic3jqzk3jadqf-logos-liblogos/bin/logos_host --name ferrata_bridge_module --path <work>/core/modules/ferrata_bridge_module/ferrata_bridge_module_plugin.so --instance-persistence-path <work>/core/data/ferrata_bridge_module/d9768bae2ed1 --token-source stdin 
+lez_core	2709004	/nix/store/m5arlmmxr3jz08wr09sic3jqzk3jadqf-logos-liblogos/bin/logos_host --name lez_core --path <work>/core/modules/lez_core/lez_core_plugin.so --instance-persistence-path <work>/core/data/lez_core/1575cca102a8 --token-source stdin 

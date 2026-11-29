@@ -1,0 +1,13 @@
+PASS lez_core opened the user's wallet, on sequencer 0
+FAIL registry read through lez_core on sequencer 0: reads answered and equal: expected [true lez_core yes], got [true none no]
+FAIL set_endpoints http://127.0.0.1:19301: the chain service's sequencer and lez_core's wallet switched: expected [true http://127.0.0.1:19301 http://127.0.0.1:19301/], got [false null null]
+FAIL set_endpoints http://127.0.0.1:19301: lez_core's wallet read a block through it: expected [yes], got [no]
+FAIL registry read through lez_core on http://127.0.0.1:19301: reads answered and equal: expected [true lez_core yes], got [true none no]
+FAIL set_endpoints http://127.0.0.1:19302: the chain service's sequencer and lez_core's wallet switched: expected [true http://127.0.0.1:19302 http://127.0.0.1:19302/], got [false null null]
+FAIL set_endpoints http://127.0.0.1:19302: lez_core's wallet read a block through it: expected [yes], got [no]
+FAIL registry read through lez_core on http://127.0.0.1:19302: reads answered and equal: expected [true lez_core yes], got [true none no]
+PASS set_endpoints http://127.0.0.1:19399 (a closed port): refused, both kept on http://127.0.0.1:19302
+FAIL info after the refusal: the chain service on http://127.0.0.1:19302, lez_core's wallet on http://127.0.0.1:19302/: expected [http://127.0.0.1:19302 http://127.0.0.1:19302/], got [http://127.0.0.1:19300 http://127.0.0.1:19300/]
+PASS set_endpoints http://127.0.0.1:19300: back, both
+FAIL lez_report: three switches, none failed; every read through lez_core answered or absent, none failed: expected [3 0 0], got [0 2 0]
+PASS lez_report: no read through lez_core differed from the chain service's

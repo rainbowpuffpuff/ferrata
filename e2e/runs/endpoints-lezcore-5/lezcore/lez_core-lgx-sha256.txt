@@ -1,0 +1,1 @@
+cd2c8199ab1f2be31bb1646ed120e0a173b1f588d6a82ffd2ea4f37fd805b5c8  ./logos-lez_core-module-lib.lgx

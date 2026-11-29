@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuite name="ferrata_miniapp_logos" timestamp="2026-11-29T22:33:15" hostname="host" tests="13" failures="0" errors="0" skipped="0" time="258.240">
+  <properties>
+    <property name="QTestVersion" value="6.12.0"/>
+    <property name="QtVersion" value="6.12.0"/>
+    <property name="QtBuild" value="Qt 6.12.0 (x86_64-little_endian-lp64 shared (dynamic) release build; by GCC 16.2.0)"/>
+  </properties>
+  <testcase name="FerrataMiniAppLogos::initTestCase" classname="ferrata_miniapp_logos" time="0.354">
+    <system-out>
+      <![CDATA[qml: SESSION {"chain":"http://127.0.0.1:18700/","chain_id":11155111,"config_id":"0x1ddf3350fee6cdce6e3df2208c7641167b06af1286858f6bfd0ad6b7ca8342a9","depositor":"0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc","module":"ferrata_bridge_module wallet session","paths_reset":[],"program":"0x8face982c2b7368a23541e8b00f94f163fafd3f47f7ab624db2899255144e68d","proofs":"dev","vault":"0x67ac447386f2ea14ef2fbf55ef33ce1d8f386516"}]]>
+      <![CDATA[qml: LEZ {"calls":[{"method":"get_sequencer_addr","ms":1,"reply":""},{"method":"open","ms":102,"reply":"0"},{"method":"get_sequencer_addr","ms":0,"reply":"http://127.0.0.1:3040/"},{"method":"get_current_block_height","ms":2,"reply":"21"},{"method":"list_accounts","ms":0}],"plain_path":"the zone's history and Ethereum: the chain service; a send lez_core refuses goes through the chain service","private_holdi]]>
+      <![CDATA[qml: ETH {"configured":{"admin":"0x90F79bf6EB2c4f870365E785982E1f101E93b906","chain_id":11155111,"eth":{"chain_id":11155111,"via":"eth_rpc_module"},"freeze_authority":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65","from_block":0,"release_sender":"0x9965507d1a55bcc2695c58ba16fb37d819b0a4dc","user":"0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc"},"reads":{"calls":3,"chain_id":11155111,"routes":["direct","direct","direct"],"via":"eth_rpc_module"},"seen":{"block":9,"chain_id":11155111,"deposits":0},"sends":"tx_sender_module (one approval per send in the Logos signer)"}]]>
+    </system-out>
+  </testcase>
+  <testcase name="FerrataMiniAppLogos::test_01_connect" classname="ferrata_miniapp_logos" time="1.208"/>
+  <testcase name="FerrataMiniAppLogos::test_02_registry" classname="ferrata_miniapp_logos" time="0.651"/>
+  <testcase name="FerrataMiniAppLogos::test_03_deposit_private_by_default" classname="ferrata_miniapp_logos" time="7.202">
+    <system-out>
+      <![CDATA[qml: DEPOSIT Deposited 0.001 ETH to a private account (/0): transaction 0xec2086…7a58b9 in block 10, position #0, sent through Logos Core's tx_sender_module after your approval (request snd_smh_9632ec381a4cab9197af39cc802060ca1). Public on Ethereum: the depositor address, the token, the denomination and fees, the time, the commitment C. Hidden: the LEZ destination (C commits to it).]]>
+    </system-out>
+  </testcase>
+  <testcase name="FerrataMiniAppLogos::test_04_positions_before_import" classname="ferrata_miniapp_logos" time="0.581"/>
+  <testcase name="FerrataMiniAppLogos::test_05_private_claim" classname="ferrata_miniapp_logos" time="89.755">
+    <system-out>
+      <![CDATA[qml: WAITED claim delay 179 min (the view's clock)]]>
+      <![CDATA[qml: CLAIM {"tx":"3ee94c11cd5c3dcb5d28753ec209ae23fd75f30d1f768ac212bbffb5ac6c12ff","block":31,"proof":{"by":"LEZ's wallet inside Logos Core (lez_core.send_generic_private_transaction_with_accounts): executed and proven there, verified by the sequencer","mode":"dev","prove_ms":524,"receipt_bytes":16495,"tx_bytes":33007},"variant":"ClaimPrivately"}]]>
+    </system-out>
+  </testcase>
+  <testcase name="FerrataMiniAppLogos::test_06_private_burn_on_defaults" classname="ferrata_miniapp_logos" time="10.341">
+    <system-out>
+      <![CDATA[qml: BURN {"tx":"b6d357078a5f8a1e113e1ce2d91bbf600db6be01ede16ced89873ad9f73e697e","block":32,"proof":{"by":"LEZ's wallet inside Logos Core (lez_core.send_generic_private_transaction_with_accounts): executed and proven there, verified by the sequencer","mode":"dev","prove_ms":340,"receipt_bytes":16033,"tx_bytes":32018}}]]>
+    </system-out>
+  </testcase>
+  <testcase name="FerrataMiniAppLogos::test_07_checkpoint_and_private_release" classname="ferrata_miniapp_logos" time="28.266">
+    <system-out>
+      <![CDATA[qml: WAITED release delay 540 min (the view's clock)]]>
+      <![CDATA[qml: RELEASE Released: 0.000997 ETH paid to 0xfbc3953f87bc3932e656309b9996e44ef08f07f6 in block 17 (transaction 0x1986cb…83f080), sent by 0x9965507d1a55bcc2695c58ba16fb37d819b0a4dc through Logos Core's tx_sender_module (one approval in the Logos signer).]]>
+    </system-out>
+  </testcase>
+  <testcase name="FerrataMiniAppLogos::test_07b_vault_admin_through_the_send_stack" classname="ferrata_miniapp_logos" time="33.659">
+    <system-out>
+      <![CDATA[qml: REVERTED Not done: not settled: reverted: call 1 of 1 (Ferrata vault: set the deposit cap of 0x0000000000000000000000000000000000000000), transaction 0xf043a8ba2c3aa351e7d0d8e0c3876610ff0611e71ef9483adcc91683365d4456, was mined in block 20 and reverted, using 29997 gas of its limit 30000: approved and paid for, but it did nothing]]>
+    </system-out>
+  </testcase>
+  <testcase name="FerrataMiniAppLogos::test_07c_admin_lez_and_every_vault_setting" classname="ferrata_miniapp_logos" time="51.843">
+    <system-out>
+      <![CDATA[qml: LEZ SETCAP LEZ cap set: SetCap: mint cap 12000000000 LEZ units, refill 10000000/s (transaction 00af1c83…7d8c38 in block 40, built by ferrata_bridge_module at the admin's own actor, signed by the admin's LEZ key). signer 0x10debe6ffb247286bd4c509e61204d54f926d169fb474b2490f30b001dbbd68f fee paid by 0x8a7162a5acc0f2c0beab5a9d07dfab129e7dc9b18cd9c14b3090fe2cc40154b0]]>
+      <![CDATA[qml: REGISTRY LEZ READS [{"equal":3,"reads":3,"unanswered":0,"via":"lez_core"},{"equal":2,"reads":3,"unanswered":1,"via":"lez_core"}]]]>
+      <![CDATA[qml: LEZ SETCAP REFUSED not settled: refused by the bridge program: the transaction f3797310534b8dff6685220e56d33b16942927cd21111e129b650766bdfbf3e0 was included in block 41 and reverted (signer 0xc0fe2bd986326ba82ec6cafdde255e0a7ea70054f7def10080914cb173acc9bc, the configuration's "admin": "0x10debe6ffb247286bd4c509e61204d54f926d169fb474b2490f30b001dbbd68f") signer 0xc0fe2bd986326ba82ec6cafdde255e0a7ea70054f7def10080914cb173acc9bc fee paid by 0x8a7162a5acc0f2c0beab5a9d07dfab129e7dc9b18cd9c14b3090fe2cc40154b0]]>
+      <![CDATA[qml: LEZ SUNSET REJECTED rejected at the role wallet (lra_2): the person declined; nothing was signed or sent]]>
+      <![CDATA[qml: VAULT SETTINGS {"token1":"0x7aa40900a493bcb2140f441ed52b94b26e5e0688","delisted_and_listed":true,"fee_pending_at":1796596732,"release_delay_next":7200}]]>
+    </system-out>
+  </testcase>
+  <testcase name="FerrataMiniAppLogos::test_08_jobs" classname="ferrata_miniapp_logos" time="7.089">
+    <system-out>
+      <![CDATA[qml: JOBS ["deposit:settled","claim:settled","burn:settled","release:settled","admin:settled","admin:settled","admin:failed","admin:settled","deposit:failed","admin:settled","admin_lez:settled","admin_lez:failed","admin_lez:failed","admin_lez:failed","admin:settled","admin:settled","admin:settled","admin:settled"]]]>
+      <![CDATA[qml: CALLS 77 longest 541 ms]]>
+    </system-out>
+  </testcase>
+  <testcase name="FerrataMiniAppLogos::test_09_unmined_deposit_refused_then_again" classname="ferrata_miniapp_logos" time="27.280">
+    <system-out>
+      <![CDATA[qml: UNMINED Sent, not confirmed yet (not a failure): broadcast, not yet mined: transaction 0x39ad15a15c829a6f207c16fdf5ca83cb869d249d3410bebd3a156a7593d66c86 was sent after your approval and no receipt was seen within 8 s. Do not send this deposit again: it may still be mined. Check that transaction (or refresh) before acting again]]>
+      <![CDATA[qml: REFUSED WHILE UNMINED Not deposited: refused: your earlier deposit, transaction 0x39ad15a15c829a6f207c16fdf5ca83cb869d249d3410bebd3a156a7593d66c86, was broadcast and is not mined yet; it may still be. Wait for it (refresh your positions), or deposit again anyway (again: true): if the earlier one is mined after all, only one of the two lands: the vault refuses the other (the same deposit index) after it costs its gas]]>
+      <![CDATA[qml: DEPOSITED AGAIN Deposited 0.001 ETH to a private account (/0): transaction 0x43dfce…489daf in block 28, position #2, sent through Logos Core's tx_sender_module after your approval (request snd_smh_cacc71d08e66db1f2c24566471f54a13d). Public on Ethereum: the depositor address, the token, the denomination and fees, the time, the commitment C. Hidden: the LEZ destination (C commits to it).]]>
+    </system-out>
+  </testcase>
+  <testcase name="FerrataMiniAppLogos::cleanupTestCase" classname="ferrata_miniapp_logos" time="0.000"/>
+</testsuite>

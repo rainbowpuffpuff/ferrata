@@ -1,0 +1,4 @@
+5431b618bb8f031a854f2dd8b73eac52cb387aa530084e0c1c996bbcbbbdf21a  stack/lgx-eth_rpc_module/logos-eth_rpc_module-module-lib.lgx
+34fde8966c790ca672bdd63d1d88f3acd4ac242b99a0a43908d8c0f387536f44  logos/lgx-ferrata_bridge_module/logos-ferrata_bridge_module-module-lib.lgx
+804c8d52533626c5bc1b38c8aa3eff3921ce7220e3c729062beba155808974a0  bin/seqnet-chain
+08f3a0bb7675d892ea794e2a60392fafc24ccc566b24207af2b77f4bbd7651e2  bin/crown-driver

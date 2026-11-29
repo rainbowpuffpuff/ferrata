@@ -1,0 +1,11 @@
+11e64b39a4cf471f1ef4a6bbefbfdcbe1353ca6d25171a0761179f51a3d801e3  lgx-ferrata_bridge_module/logos-ferrata_bridge_module-module-lib.lgx
+6b898abb062eaab1eb425ef7a5f6abbebe36174f222b97c85eb28a89f9c2c751  lgx-lez_core-patched/logos-lez_core-module-lib.lgx
+726426c2fbe63528a0778314670d94b8320f7cd5e16ab0171e60ec4621559719  lgx-lez_core-upstream/logos-lez_core-module-lib.lgx
+logosctl version pre-release-66d098d
+
+# attempt 4 (both patches: authorizes-public-pda, close) and the module at the U.9 runs' commits (e2e/runs/endpoints-lezcore-2, -3)
+cd2c8199ab1f2be31bb1646ed120e0a173b1f588d6a82ffd2ea4f37fd805b5c8  lgx-lez_core-patched-close/logos-lez_core-module-lib.lgx
+logosctl version pre-release-66d098d
+34fde8966c790ca672bdd63d1d88f3acd4ac242b99a0a43908d8c0f387536f44  lgx-ferrata_bridge_module/logos-ferrata_bridge_module-module-lib.lgx (at fbb92b08: endpoints-lezcore-2)
+33aa7463fe2581c92d471b79e780ce444c717b8a8abf7354ac2fb2eedd19bd50  lgx-ferrata_bridge_module/logos-ferrata_bridge_module-module-lib.lgx (at e3e1c38e: endpoints-lezcore-3)
+2a553f7f7f55d8f942de1e86200e16de8956c9dd650f31be39176659dbdaedb5  lgx-ferrata_bridge_module/logos-ferrata_bridge_module-module-lib.lgx (at 21f9edbd: endpoints-lezcore-5)

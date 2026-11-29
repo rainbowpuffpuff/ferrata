@@ -1,0 +1,12 @@
+lgx-lez_core-upstream	/nix/store/hpa8mvi19qww56gqzbcnjly4kp062ya4-logos-lez_core-module-lib-lgx-0.6.0
+lgx-lez_core-patched	/nix/store/9drmfb9g58brfmqbp7bhm6bbf8ifxqc4-logos-lez_core-module-lib-lgx-0.6.0
+lez_core-tests-upstream	/nix/store/cq6fiswj6qdbfslydspgdl3svpwmq126-logos-lez_core-tests-0.6.0
+lez_core-tests-patched	/nix/store/n451q00wkzk5536gr4k28ms9c5jk8kk3-logos-lez_core-tests-0.6.0
+logosctl	/nix/store/zp28gnqsqzv07jmd0jrqspv9zd7migwi-logos-logoscore-cli-logosctl-0.1.0-dev/bin/logosctl
+/nix/store/pkpz5z3myvjyvzp917l5njqjb9wpfvsj-logos-ferrata_bridge_module-module-lib-lgx-0.1.1
+744b999f0a35b3c86753311c7efb2a0054be21727095cf105af6ee7d3f4d8849  744b999f0a35b3c86753311c7efb2a0054be21727095cf105af6ee7d3f4d8849.zip
+
+# attempt 4: both patches (the endpoint harness's directory)
+lgx-lez_core-patched	/nix/store/mi4iybz7v5x5s8pjz1xfav2a8aj8q55q-logos-lez_core-module-lib-lgx-0.6.0
+lez_core-tests-patched	/nix/store/h10y4iwhr3rcy55h314a1g8ywcn1r0r6-logos-lez_core-tests-0.6.0
+/nix/store/w8lq69rj89fa3896ia1lm6w6x72i7hlm-logos-ferrata_bridge_module-module-lib-lgx-0.1.1

@@ -1,0 +1,30 @@
+{
+  "burn_count": 1,
+  "burn_root": "0x202dc134f65f0ddac735441831d33edb609548b29949568a500decaa6b875658",
+  "burns": [
+    {
+      "amount": "0x00000000000000000000000000000000000000000000000000038d7ea4c68000",
+      "block": 46,
+      "burn_index": 0,
+      "c_out": "0x75889a0f0e1a5a6eac2ae0ccc88799528ca01a35a93074bce53050852b696e77",
+      "leaf": "0x4836831cbdd729c962e3a6f42ffa2d61de585a972de060b1514e3837dce081ba",
+      "mac": "0x0967ce78c0dd9bd7c36699f47ff2b10b",
+      "memo": "0xa4e84959eb737cae04fd35e7221c052ab60ca241",
+      "origin": "PrivateToPublic",
+      "r": "0xdef48140384f484d45b0f4ce8b7d95f9e16eec3cfd5db82da5d51c6cfe4d94c0",
+      "token": "0x0000000000000000000000000000000000000000",
+      "tx": 0
+    }
+  ],
+  "config_id": "0x1ddf3350fee6cdce6e3df2208c7641167b06af1286858f6bfd0ad6b7ca8342a9",
+  "imports": [
+    {
+      "block": 26,
+      "leaf_count": 1,
+      "tx": 0
+    }
+  ],
+  "parent_tip": 20,
+  "sunset": false,
+  "tip": 46
+}

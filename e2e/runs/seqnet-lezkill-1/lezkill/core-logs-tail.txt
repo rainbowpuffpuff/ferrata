@@ -1,0 +1,193 @@
+==> <work>/core/logs/daemon_20261129_201531.log <==
+[2026-11-29 20:15:31.452] [info] Inter-module access enforcement is OFF (no access policy set): any loaded module may call any other
+[2026-11-29 20:15:31.453] [info] [logos] Granting host services to 'capability_module': token_registry,token_delivery
+[2026-11-29 20:15:31.461] [out] [capability_module] [2026-11-29 20:15:31.461] [info] Granting host services to capability_module: ["token_registry","token_delivery"]
+[2026-11-29 20:15:31.461] [info] [logos] Module loaded: capability_module
+[2026-11-29 20:15:31.469] [info] [logos] Module loaded: modules_state
+[2026-11-29 20:15:31.479] [info] [logos] Module loaded: package_manager
+[2026-11-29 20:15:31.480] [info] [logos] Pushed module snapshot to modules_state
+[2026-11-29 20:15:31.488] [info] [logos] [storage_module] StorageModuleImpl: Initializing...
+[2026-11-29 20:15:31.488] [info] [logos] Module loaded: storage_module
+[2026-11-29 20:15:31.497] [info] [logos] Module loaded: package_downloader
+[2026-11-29 20:15:31.498] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+Logosctl daemon started (pid 2708911, instance ea8bd2f0ab50)
+Daemon state: <work>/core/daemon/state.json
+Local client config: <work>/core/client/config.yaml
+[2026-11-29 20:15:31.499] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[2026-11-29 20:15:32.048] [warning] [logos] [package_manager] Warning: Package is unsigned: <tmp>/logos/lgx-ferrata_bridge_module/logos-ferrata_bridge_module-module-lib.lgx
+[2026-11-29 20:15:35.217] [warning] [logos] [package_manager] Warning: Package is unsigned: <tmp>/logos/lgx-lez_core-patched/logos-lez_core-module-lib.lgx
+[2026-11-29 20:15:36.424] [info] [logos] Module loaded: lez_core
+[2026-11-29 20:15:36.445] [info] [logos] Module loaded: ferrata_bridge_module
+[2026-11-29 20:15:36.524] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[2026-11-29 20:15:36.696] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:15:36.738] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:15:36.781] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:15:36.823] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:15:36.866] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:15:36.909] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:15:36.951] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:15:36.994] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:15:37.036] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:15:37.079] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:15:37.316] [out] [lez_core] Syncing to block 20. Blocks to sync: 20
+[2026-11-29 20:15:37.565] [out] [lez_core] Synced to block 20 in 249.362048ms
+[2026-11-29 20:16:52.583] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:16:52.627] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:16:52.670] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:16:52.714] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:16:52.757] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:16:52.801] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:16:52.845] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:16:52.888] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:16:53.008] [out] [lez_core] Syncing to block 28. Blocks to sync: 8
+[2026-11-29 20:16:53.143] [out] [lez_core] Synced to block 28 in 134.585885ms
+[2026-11-29 20:16:53.655] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:16:54.452] [warning] [logos] [lez_core] WARNING: proving in dev mode. This will not generate valid, secure proofs.
+[2026-11-29 20:16:54.513] [warning] [logos] [lez_core] WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+[2026-11-29 20:16:54.513] [warning] [logos] [lez_core] WARNING: proving in dev mode. This will not generate valid, secure proofs.
+[2026-11-29 20:16:54.574] [warning] [logos] [lez_core] WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+[2026-11-29 20:16:54.574] [warning] [logos] [lez_core] WARNING: proving in dev mode. This will not generate valid, secure proofs.
+[2026-11-29 20:16:54.686] [warning] [logos] [lez_core] WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+[2026-11-29 20:16:56.893] [critical] [logos] Module process crashed: ferrata_bridge_module
+[2026-11-29 20:16:57.033] [critical] [logos] Module process crashed: lez_core
+[2026-11-29 20:19:31.246] [info] [logos] Module loaded: lez_core
+[2026-11-29 20:19:31.267] [info] [logos] Module loaded: ferrata_bridge_module
+[2026-11-29 20:19:31.452] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[2026-11-29 20:19:31.730] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:19:31.773] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:19:31.814] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:19:31.857] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:19:31.900] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:19:31.943] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:19:31.986] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:19:32.029] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:19:32.229] [out] [lez_core] Syncing to block 44. Blocks to sync: 16
+[2026-11-29 20:19:32.455] [out] [lez_core] Synced to block 44 in 225.361813ms
+[2026-11-29 20:19:32.764] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:19:33.606] [warning] [logos] [lez_core] WARNING: proving in dev mode. This will not generate valid, secure proofs.
+[2026-11-29 20:19:33.659] [warning] [logos] [lez_core] WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+[2026-11-29 20:19:33.660] [warning] [logos] [lez_core] WARNING: proving in dev mode. This will not generate valid, secure proofs.
+[2026-11-29 20:19:33.715] [warning] [logos] [lez_core] WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+[2026-11-29 20:19:33.715] [warning] [logos] [lez_core] WARNING: proving in dev mode. This will not generate valid, secure proofs.
+[2026-11-29 20:19:33.806] [warning] [logos] [lez_core] WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+[2026-11-29 20:19:40.362] [out] [lez_core] Syncing to block 45. Blocks to sync: 1
+[2026-11-29 20:19:40.415] [out] [lez_core] Synced to block 45 in 53.560965ms
+[2026-11-29 20:19:40.589] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:19:40.632] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:19:40.675] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:19:40.718] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:19:40.761] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:19:40.803] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:19:40.845] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:19:40.889] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:19:41.827] [warning] [logos] [lez_core] WARNING: proving in dev mode. This will not generate valid, secure proofs.
+[2026-11-29 20:19:41.878] [warning] [logos] [lez_core] WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+[2026-11-29 20:19:41.879] [warning] [logos] [lez_core] WARNING: proving in dev mode. This will not generate valid, secure proofs.
+[2026-11-29 20:19:41.966] [warning] [logos] [lez_core] WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+[2026-11-29 20:19:50.137] [out] [lez_core] Syncing to block 46. Blocks to sync: 1
+[2026-11-29 20:19:50.192] [out] [lez_core] Synced to block 46 in 54.894263ms
+[2026-11-29 20:19:50.358] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:19:50.402] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:19:50.445] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:19:50.488] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:19:50.529] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:19:50.571] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:19:50.614] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:19:50.656] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+
+==> <work>/core/logs/daemon.log <==
+[2026-11-29 20:15:31.452] [info] Inter-module access enforcement is OFF (no access policy set): any loaded module may call any other
+[2026-11-29 20:15:31.453] [info] [logos] Granting host services to 'capability_module': token_registry,token_delivery
+[2026-11-29 20:15:31.461] [out] [capability_module] [2026-11-29 20:15:31.461] [info] Granting host services to capability_module: ["token_registry","token_delivery"]
+[2026-11-29 20:15:31.461] [info] [logos] Module loaded: capability_module
+[2026-11-29 20:15:31.469] [info] [logos] Module loaded: modules_state
+[2026-11-29 20:15:31.479] [info] [logos] Module loaded: package_manager
+[2026-11-29 20:15:31.480] [info] [logos] Pushed module snapshot to modules_state
+[2026-11-29 20:15:31.488] [info] [logos] [storage_module] StorageModuleImpl: Initializing...
+[2026-11-29 20:15:31.488] [info] [logos] Module loaded: storage_module
+[2026-11-29 20:15:31.497] [info] [logos] Module loaded: package_downloader
+[2026-11-29 20:15:31.498] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+Logosctl daemon started (pid 2708911, instance ea8bd2f0ab50)
+Daemon state: <work>/core/daemon/state.json
+Local client config: <work>/core/client/config.yaml
+[2026-11-29 20:15:31.499] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[2026-11-29 20:15:32.048] [warning] [logos] [package_manager] Warning: Package is unsigned: <tmp>/logos/lgx-ferrata_bridge_module/logos-ferrata_bridge_module-module-lib.lgx
+[2026-11-29 20:15:35.217] [warning] [logos] [package_manager] Warning: Package is unsigned: <tmp>/logos/lgx-lez_core-patched/logos-lez_core-module-lib.lgx
+[2026-11-29 20:15:36.424] [info] [logos] Module loaded: lez_core
+[2026-11-29 20:15:36.445] [info] [logos] Module loaded: ferrata_bridge_module
+[2026-11-29 20:15:36.524] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[2026-11-29 20:15:36.696] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:15:36.738] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:15:36.781] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:15:36.823] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:15:36.866] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:15:36.909] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:15:36.951] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:15:36.994] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:15:37.036] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:15:37.079] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:15:37.316] [out] [lez_core] Syncing to block 20. Blocks to sync: 20
+[2026-11-29 20:15:37.565] [out] [lez_core] Synced to block 20 in 249.362048ms
+[2026-11-29 20:16:52.583] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:16:52.627] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:16:52.670] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:16:52.714] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:16:52.757] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:16:52.801] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:16:52.845] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:16:52.888] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:16:53.008] [out] [lez_core] Syncing to block 28. Blocks to sync: 8
+[2026-11-29 20:16:53.143] [out] [lez_core] Synced to block 28 in 134.585885ms
+[2026-11-29 20:16:53.655] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:16:54.452] [warning] [logos] [lez_core] WARNING: proving in dev mode. This will not generate valid, secure proofs.
+[2026-11-29 20:16:54.513] [warning] [logos] [lez_core] WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+[2026-11-29 20:16:54.513] [warning] [logos] [lez_core] WARNING: proving in dev mode. This will not generate valid, secure proofs.
+[2026-11-29 20:16:54.574] [warning] [logos] [lez_core] WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+[2026-11-29 20:16:54.574] [warning] [logos] [lez_core] WARNING: proving in dev mode. This will not generate valid, secure proofs.
+[2026-11-29 20:16:54.686] [warning] [logos] [lez_core] WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+[2026-11-29 20:16:56.893] [critical] [logos] Module process crashed: ferrata_bridge_module
+[2026-11-29 20:16:57.033] [critical] [logos] Module process crashed: lez_core
+[2026-11-29 20:19:31.246] [info] [logos] Module loaded: lez_core
+[2026-11-29 20:19:31.267] [info] [logos] Module loaded: ferrata_bridge_module
+[2026-11-29 20:19:31.452] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[2026-11-29 20:19:31.730] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:19:31.773] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:19:31.814] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:19:31.857] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:19:31.900] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:19:31.943] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:19:31.986] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:19:32.029] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:19:32.229] [out] [lez_core] Syncing to block 44. Blocks to sync: 16
+[2026-11-29 20:19:32.455] [out] [lez_core] Synced to block 44 in 225.361813ms
+[2026-11-29 20:19:32.764] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:19:33.606] [warning] [logos] [lez_core] WARNING: proving in dev mode. This will not generate valid, secure proofs.
+[2026-11-29 20:19:33.659] [warning] [logos] [lez_core] WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+[2026-11-29 20:19:33.660] [warning] [logos] [lez_core] WARNING: proving in dev mode. This will not generate valid, secure proofs.
+[2026-11-29 20:19:33.715] [warning] [logos] [lez_core] WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+[2026-11-29 20:19:33.715] [warning] [logos] [lez_core] WARNING: proving in dev mode. This will not generate valid, secure proofs.
+[2026-11-29 20:19:33.806] [warning] [logos] [lez_core] WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+[2026-11-29 20:19:40.362] [out] [lez_core] Syncing to block 45. Blocks to sync: 1
+[2026-11-29 20:19:40.415] [out] [lez_core] Synced to block 45 in 53.560965ms
+[2026-11-29 20:19:40.589] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:19:40.632] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:19:40.675] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:19:40.718] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:19:40.761] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:19:40.803] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:19:40.845] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:19:40.889] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:19:41.827] [warning] [logos] [lez_core] WARNING: proving in dev mode. This will not generate valid, secure proofs.
+[2026-11-29 20:19:41.878] [warning] [logos] [lez_core] WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+[2026-11-29 20:19:41.879] [warning] [logos] [lez_core] WARNING: proving in dev mode. This will not generate valid, secure proofs.
+[2026-11-29 20:19:41.966] [warning] [logos] [lez_core] WARNING: Proving in dev mode does not generate a valid receipt. Receipts generated from this process are invalid and should never be used in production.
+[2026-11-29 20:19:50.137] [out] [lez_core] Syncing to block 46. Blocks to sync: 1
+[2026-11-29 20:19:50.192] [out] [lez_core] Synced to block 46 in 54.894263ms
+[2026-11-29 20:19:50.358] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:19:50.402] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:19:50.445] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:19:50.488] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:19:50.529] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:19:50.571] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:19:50.614] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 20:19:50.656] [info] [logos] [lez_core] get_account_public: wallet FFI error 10

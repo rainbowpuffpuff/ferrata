@@ -1,0 +1,18 @@
+{
+  "tip": {
+    "hash": "0x13800de325dbbc95855479c3eb4279bffd292ed4f3b38bf0320126eb0692036f",
+    "id": 20
+  },
+  "channel": "0x0101010101010101010101010101010101010101010101010101010101010101",
+  "bedrockGenesisId": "0x19383c41772ed9e87c929c6985a69b5c33894e347a89de255879acd37ff7d2ed",
+  "instance": "0x90537adbb23475af48308ca750543d9905a9e2ffdc0318ef6eee5f360f86197c",
+  "attestation": {
+    "account": "0x86ce4d7f54bd68b4c7356398cfda192f791c83f6fa3c3102a18ac20fefdfa04c",
+    "imageId": "0x816d1fef464d25493c5bacf6e97dea288419821bc6ab052f9dd7ed29ee4f03df"
+  },
+  "bridge": {
+    "header": "0x8face982c2b7368a23541e8b00f94f163fafd3f47f7ab624db2899255144e68d",
+    "imageId": "0x9d02d54d56b026079e94c8d9b12db69f3a96b7acccd11283f68e5bc343bfa321"
+  },
+  "evmChainId": 11155111
+}

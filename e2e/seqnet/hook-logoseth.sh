@@ -118,6 +118,8 @@ t0=$(date +%s)
     "$RUNNER" -input tst_miniapp_logos.qml -o "$M/qmltest.txt,txt" -o "$M/qmltest.xml,xunitxml" -maxwarnings 0 ) \
   > "$W/qmltest.log" 2>&1
 qrc=$?
+# QtTest's XML names the machine and escapes hyphens (so a path scrub would miss them): neither kept as written.
+[ -f "$M/qmltest.xml" ] && sed -i -e 's/&#x002D;/-/g' -e 's/ hostname="[^"]*"/ hostname="host"/' "$M/qmltest.xml"
 say "qmltest: exit $qrc in $(( $(date +%s) - t0 )) s: $(grep -E '^Totals' "$M/qmltest.txt" 2>/dev/null)"
 grep -E '^(FAIL|PASS|SKIP)|QDEBUG|QWARN' "$M/qmltest.txt" 2>/dev/null | cut -c1-300 | head -60 >> "$RUN/run.log"
 j ferrata_bridge_module wallet "@$(f="$W/req-eth-report.json"; echo '{"method":"eth_report","params":{}}' > "$f"; echo "$f")" > "$M/eth-report.json" || true

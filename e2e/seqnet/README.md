@@ -19,7 +19,14 @@ local anvil, four ways:
    configuration, the token, the imported root, the deposit's nullifier, the public holders), the wallet's private
    holding, and the private claim and burn (executed and proven by LEZ's wallet inside Logos Core), each beside the
    plain path's (`seqnet-chain`); the module's calls made with `logosctl` in the mini-app's order (no view):
-   `run.sh lezcore NAME` (`hook-lezcore.sh`, after `run.sh build-lezcore`);
+   `run.sh lezcore NAME` (`hook-lezcore.sh`, after `run.sh build-lezcore`); and the same Logos Core **killed between a
+   private claim's proof and its sending** (RFP-022 R.7): `lez_core`'s copy of the wallet names
+   [`e2e/netfault/holdproxy.py`](../netfault/holdproxy.py) in front of the sequencer, the proxy traps the claim's
+   `sendTransaction` (the transaction `lez_core`'s wallet has executed and proven), the hosts of `ferrata_bridge_module`
+   and then `lez_core` are SIGKILLed, the chains are read (no private transaction applied; the proxy forwarded nothing),
+   the modules are loaded again on the same wallet files and the claim is made again (applied once, sent by
+   `lez_core`), then the burn and the release: `run.sh lezkill NAME` (`hook-lezkill.sh`; every check in
+   `lezkill/checks.txt`);
 4. through the mini-app **inside Logos Basecamp** (`b642a9a`, built from source): Basecamp opens the view, its
    Module Inspector loads `ferrata_bridge_module` and `lez_core` (patched), the view calls the module through the
    `logos` object Basecamp injects, every user step is a click through Basecamp's QML inspector
@@ -93,6 +100,7 @@ cd <repo>                                        # a worktree; the inputs beside
 ../modal-build/mrun --profile <yours> --timeout 3600 -- 'bash e2e/seqnet/run.sh build-lezcore core'   # lez_core as merged (Nix)
 ../modal-build/mrun --profile <yours> --timeout 3600 -- 'bash e2e/seqnet/run.sh build-lezcore rest'   # patched; the module
 ../modal-build/mrun --profile <yours> --timeout 10800 -- 'bash e2e/seqnet/run.sh lezcore lezcore-N'
+../modal-build/mrun --profile <yours> --timeout 10800 -- 'bash e2e/seqnet/run.sh lezkill lezkill-N'      # R.7, after build-lezcore
 ../modal-build/mrun --profile <yours> --timeout 3600 -- 'bash modules/ferrata_bridge_ui/scripts/basecamp-build.sh OUT <module .lgx dir> <lez_core .lgx dir>'
 ../modal-build/mrun --profile <yours> --timeout 10800 -- 'BASECAMP_BUILD=OUT bash e2e/seqnet/run.sh basecamp basecamp-N'
 ../modal-build/mrun --profile <yours> --timeout 7200 -- 'bash e2e/seqnet/run.sh build-logoseth'                 # the send stack, logosctl, lez_core, the runner
@@ -106,9 +114,9 @@ are named by `SEQNET_BUNDLE` (`lez/crown/build.sh`'s `bundle.tar.zst`) and `SEQN
 
 | File | What |
 |---|---|
-| `run.sh` | `build`, `build-miniapp`, `cli NAME`, `miniapp NAME`, `build-lezcore [core\|rest]`, `lezcore NAME`, `basecamp NAME`, `deployer NAME`, `build-logoseth`, `logoseth NAME`, `robust NAME` |
+| `run.sh` | `build`, `build-miniapp`, `cli NAME`, `miniapp NAME`, `build-lezcore [core\|rest]`, `lezcore NAME`, `lezkill NAME`, `basecamp NAME`, `deployer NAME`, `build-logoseth`, `logoseth NAME`, `robust NAME` |
 | `drive.sh` | one run: session A, anvil and the vault, the user's keys, the deposit and capture (cli), the zone with the hook, Ethereum's transactions |
-| `hook-cli.sh`, `hook-miniapp.sh`, `hook-lezcore.sh` | what runs while the zone runs (`lez/crown/session.sh x`) |
+| `hook-cli.sh`, `hook-miniapp.sh`, `hook-lezcore.sh`, `hook-lezkill.sh` | what runs while the zone runs (`lez/crown/session.sh x`) |
 | `common.sh` | the steps the hooks share: the operator's import, the gas drop's stand-in, the checkpoint, the relayer, the records |
 | `ops.sh` | the same steps for the mini-app's test, run between the user's actions |
 | `hook-robust.sh`, `deposit-leg.sh`, `robust-r06.sh`, `standin-prove.sh` | the robust run (`run.sh robust NAME`): the user's commands, the relayer, the attestor, the prover client and its stand-in prover interrupted and their endpoints failed (RFP-022 R.06, R.07; the cases in `hook-robust.sh`'s header) |

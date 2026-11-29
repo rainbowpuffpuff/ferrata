@@ -81,8 +81,8 @@ build() {
     || { grep -E -A7 '^error' "$L/driver.log" | head -60; die "crown-driver"; }
   cp "$TGT/release/seqnet-chain" "$TGT/release/crown-driver" "$T/bin/"
   say "vault: libraries and build"
-  ( cd "$REPO/vault" && { [ -d lib/risc0-ethereum ] || forge install --no-git foundry-rs/forge-std@v1.10.0 \
-      OpenZeppelin/openzeppelin-contracts@v5.4.0 risc0/risc0-ethereum@v3.0.0; } && forge build ) > "$L/vault.log" 2>&1 \
+  # vault/lib.lock's libraries (risc0-ethereum v3.1.0 since the RISC Zero 3.1 migration), each checked by its tree hash.
+  ( cd "$REPO" && python3 -I scripts/vault_libs.py install && cd vault && forge build ) > "$L/vault.log" 2>&1 \
     || { tail -n 20 "$L/vault.log"; die "vault build"; }
   say "the qmltest runner (Qt 6)"
   ( cmake -S "$REPO/modules/ferrata_bridge_ui/qmltest-logos" -B "$T/qmltest-build" -DCMAKE_BUILD_TYPE=Release \
@@ -95,7 +95,7 @@ build() {
   MODULES=ferrata_bridge_module PORTABLE=0 E2E=0 LOGOS_TMPDIR="$LOGOS_SHORT" RISC0_DEV_MODE=1 \
     bash "$REPO/modules/scripts/check.sh" "$O" > "$L/check.log" 2>&1 || { tail -n 40 "$L/check.log"; die "check.sh"; }
   tail -n 12 "$O/report/summary.md" 2>/dev/null || true
-  rm -rf "$T/logos/lgx-ferrata_bridge_module"; cp -rL "$O/lgx-ferrata_bridge_module" "$T/logos/lgx-ferrata_bridge_module"
+  chmod -R u+w "$T/logos/lgx-ferrata_bridge_module" 2>/dev/null || true; rm -rf "$T/logos/lgx-ferrata_bridge_module"; cp -rL "$O/lgx-ferrata_bridge_module" "$T/logos/lgx-ferrata_bridge_module"
   ln -sfn "$(readlink -f "$O/logos/bin/logosctl")" "$T/logos/logosctl"
   say "eth_rpc_module (modules/scripts/send-stack.sh, ONLY=eth_rpc_module)"
   ONLY=eth_rpc_module bash "$REPO/modules/scripts/send-stack.sh" build "$T/stack" > "$L/send-stack.log" 2>&1 \
@@ -103,9 +103,12 @@ build() {
   [ -d "$T/stack/lgx-eth_rpc_module" ] || die "no eth_rpc_module .lgx"
   ( cd "$T" && sha256sum logos/lgx-ferrata_bridge_module/*.lgx stack/lgx-eth_rpc_module/*.lgx bin/*; logos/logosctl --version 2>&1 | head -1 ) \
     | tee "$T/logos/VERSIONS"
-  say "caching /nix for the next container (/vol/nix/u9-endpoints.tar.zst; the setup script restores it)"
-  mkdir -p /vol/nix && tar -C / -cf - nix | zstd -q -T0 -3 -o /vol/nix/u9-endpoints.tar.zst.part -f \
-    && mv /vol/nix/u9-endpoints.tar.zst.part /vol/nix/u9-endpoints.tar.zst && ls -la /vol/nix/u9-endpoints.tar.zst
+  # On the build box only (its volume): a machine with a lasting /nix has nothing to save.
+  if [ -d /vol ]; then
+    say "caching /nix for the next container (/vol/nix/u9-endpoints.tar.zst; the setup script restores it)"
+    mkdir -p /vol/nix && tar -C / -cf - nix | zstd -q -T0 -3 -o /vol/nix/u9-endpoints.tar.zst.part -f \
+      && mv /vol/nix/u9-endpoints.tar.zst.part /vol/nix/u9-endpoints.tar.zst && ls -la /vol/nix/u9-endpoints.tar.zst
+  fi
 }
 
 # ---- the zone (checkpoint/attestor/zone-bridge.sh's set-up, without attestors or the user's claims) -------------------
@@ -148,6 +151,9 @@ cleanup() {
 # network's host written public-lez.example, then refused if any of them, a home directory or an agent's folder remains.
 records_final() {
   local host="" deny="${FERRATA_SCRUB_DENY:-}" f
+  # QtTest's XML writes a path's hyphens as &#x002D;, which no path rule then matches: written plainly first; and it
+  # names the machine (hostname="..."), which the records do not keep.
+  [ -f "$RUN/qmltest.xml" ] && sed -i -e 's/&#x002D;/-/g' -e 's/ hostname="[^"]*"/ hostname="host"/' "$RUN/qmltest.xml"
   if [ -n "$LIVE_LEZ" ]; then
     host="$(echo "$LIVE_LEZ" | sed -E 's#^https?://([^/:]+).*#\1#')"
     grep -rlI --null -F "$host" "$RUN" | while IFS= read -r -d '' f; do sed -i "s#$host#public-lez.example#g" "$f"; done
@@ -267,13 +273,15 @@ zone() {
   LOOP_PID=$!
 
   # Session A on the zone: the attestation program and the bridge program B1, the STAND-IN instance. LEZ stamps blocks
-  # with the machine clock, so a newly generated fixture needs a recent checkpoint. Choose once for every driver
+  # with the machine clock, so a newly generated fixture needs a recent checkpoint (the driver's fixed default slot's
+  # window ended on 25 November 2026): 64 slots into Sepolia's current sync-committee period, the previous one in its
+  # first 600 slots, as checkpoint/attestor/zone-bridge.sh chooses it. Choose once for every driver
   # invocation (U9_CLOCK_SECONDS injects the clock for an offline check); an explicit slot still replays an old record.
   if [ -z "${CROWN_STAND_IN_SLOT:-}" ]; then
     CROWN_STAND_IN_SLOT="$("$DRV" stand-in-slot --now-ms "$(( ${U9_CLOCK_SECONDS:-$(date +%s)} * 1000 ))")"
     export CROWN_STAND_IN_SLOT
   fi
-  say "the stand-in checkpoint's bootstrap slot: $CROWN_STAND_IN_SLOT (CROWN_STAND_IN_SLOT)"
+  say "the stand-in beacon chain's bootstrap slot: $CROWN_STAND_IN_SLOT (CROWN_STAND_IN_SLOT)"
   D=(--rpc "http://127.0.0.1:19300" --run-dir "$W/driver" --program-bin "$B/program/ferrata_lez.bin"
      --bridge-bin "$B/program/ferrata_bridge.bin" --chain stand-in --fixture "$B/fixture" --sequencer-log "$W/logs/seq-0.log")
   curl -fsS -m 5 -o "$W/channel.json" "$API/channel/$CHANNEL"
@@ -450,9 +458,17 @@ live() {
   for d in "$T/stack/lgx-eth_rpc_module" "$T/logos/lgx-ferrata_bridge_module"; do ctl install "$d"/*.lgx -y >> "$W/logs/logos-daemon.log" 2>&1 || die "install $d"; done
   for m in eth_rpc_module ferrata_bridge_module; do ctl module load "$m" >> "$W/logs/logos-daemon.log" 2>&1 || die "module load $m"; done
   ctl module list --json < /dev/null > "$RUN/modules-loaded.json" 2>&1 || true
-  ( cd "$T" && sha256sum stack/lgx-eth_rpc_module/*.lgx logos/lgx-ferrata_bridge_module/*.lgx bin/seqnet-chain bin/crown-driver ) | scrub > "$RUN/artefacts-sha256.txt"
-  # What the build made, logosctl's version with it (run.sh build's VERSIONS), in the records (review L-6).
-  scrub < "$T/logos/VERSIONS" > "$RUN/versions.txt" 2>/dev/null || true
+  # Every artefact this run uses, hashed now (not a build's manifest, which another build may have rewritten): the
+  # packages installed, the chain service and driver, the view's runner, the zone's bundle and the bridge program it runs.
+  ( cd "$T" && sha256sum stack/lgx-eth_rpc_module/*.lgx logos/lgx-ferrata_bridge_module/*.lgx bin/seqnet-chain bin/crown-driver \
+      bin/ferrata_miniapp_logos ) | scrub > "$RUN/artefacts-sha256.txt"
+  printf '%s  %s\n' "$(sha256sum "$BUNDLE" | cut -c1-64)" "bundle $(basename "$BUNDLE")" "$(sha256sum "$BRIDGE_IN" | cut -c1-64)" \
+    "program/ferrata_bridge.bin (U9_BRIDGE_BIN)" >> "$RUN/artefacts-sha256.txt"
+  if [ -n "${U9_LEZCORE:-}" ]; then ( cd "$U9_LEZCORE" && sha256sum ./*.lgx ) | sed 's#  ./#  lez_core/#' >> "$RUN/artefacts-sha256.txt"; fi
+  # What the build made, logosctl's version with it (run.sh build's VERSIONS), in the records (review L-6); and the
+  # versions of the tools this run started.
+  { scrub < "$T/logos/VERSIONS" 2>/dev/null || true; "$LOGOSCTL" --version 2>&1 | head -1 || true
+    anvil --version 2>&1 | head -1 || true; } > "$RUN/versions.txt"
   j eth_rpc_module init_defaults > "$RUN/eth-rpc-init.json"
   j eth_rpc_module set_chain_enabled "$CHAIN_ID" true > /dev/null
   j eth_rpc_module get_chain_config "$CHAIN_ID" > "$RUN/eth-rpc-chain-start.json"

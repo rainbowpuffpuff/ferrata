@@ -1,0 +1,18 @@
+PASS lez_core's wallet names the proxy in front of the sequencer
+PASS before the claim: leaf 0 claimable (the module)
+PASS the hosts of ferrata_bridge_module, then lez_core, SIGKILLed while the proven claim was held
+PASS neither module's host left
+PASS the claim's call did not succeed
+PASS the proxy: one sendTransaction trapped and its client gone, none forwarded
+PASS the proxy is back to pass
+PASS LEZ: no private transaction applied since the kill (count before = after)
+PASS LEZ: no bridge Issue anywhere yet (no claim applied)
+PASS LEZ: the zone went on making blocks
+PASS after the kill: leaf 0 claimable (the module, its wallet files as the kill left them)
+PASS after the kill: no private holding yet
+PASS the claim made again was sent by lez_core (not the chain service's fallback)
+PASS the claim made again: leaf 0 claimed
+PASS the claim made again: the private holding is the deposit's 0.001 ETH
+PASS LEZ: exactly one private transaction applied since the kill, not reverted, the bridge's Read and Issue visible
+PASS the proxy forwarded the second claim's sendTransaction, and only it
+PASS Ethereum: one Release to the fresh address, of the 0.001 ETH burned; the fresh address holds 997000000000000 wei

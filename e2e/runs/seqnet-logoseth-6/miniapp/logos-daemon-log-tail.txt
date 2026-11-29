@@ -1,0 +1,60 @@
+[2026-11-29 22:36:59.290] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 22:36:59.290] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 22:36:59.290] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 22:37:06.409] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 22:37:06.409] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 22:37:06.409] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 22:37:06.409] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 22:37:06.410] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 22:37:06.410] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 22:37:06.410] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 22:37:06.410] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 22:37:06.425] [out] [lez_core] Syncing to block 44. Blocks to sync: 1
+[2026-11-29 22:37:06.446] [out] [lez_core] Synced to block 44 in 20.227553ms
+[2026-11-29 22:37:06.922] [warning] [logos] [evm_signer_cli] Warning: RemoteTransportConnection: no listener at "local:logos_token_list_module_4a953ddc17c8" -- request for "token_list_module" fails unless the module starts within 1000 ms. Is the module loaded?
+[2026-11-29 22:37:07.970] [warning] [logos] [evm_signer_cli] Warning: RemoteTransportConnection: Timeout waiting for replica: "token_list_module"
+[2026-11-29 22:37:09.924] [warning] [logos] [evm_signer_cli] Warning: RemoteTransportConnection: no listener at "local:logos_token_list_module_4a953ddc17c8" -- request for "token_list_module" fails unless the module starts within 1000 ms. Is the module loaded?
+[2026-11-29 22:37:10.970] [warning] [logos] [evm_signer_cli] Warning: RemoteTransportConnection: Timeout waiting for replica: "token_list_module"
+[2026-11-29 22:37:25.945] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 22:37:25.945] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 22:37:25.946] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 22:37:25.946] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 22:37:25.947] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 22:37:25.947] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 22:37:25.947] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 22:37:25.947] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 22:37:25.974] [out] [lez_core] Syncing to block 46. Blocks to sync: 2
+[2026-11-29 22:37:25.997] [out] [lez_core] Synced to block 46 in 22.413814ms
+[2026-11-29 22:37:26.681] [warning] [logos] [evm_signer_cli] Warning: RemoteTransportConnection: no listener at "local:logos_token_list_module_4a953ddc17c8" -- request for "token_list_module" fails unless the module starts within 1000 ms. Is the module loaded?
+[2026-11-29 22:37:27.771] [warning] [logos] [evm_signer_cli] Warning: RemoteTransportConnection: Timeout waiting for replica: "token_list_module"
+[2026-11-29 22:37:29.757] [warning] [logos] [evm_signer_cli] Warning: RemoteTransportConnection: no listener at "local:logos_token_list_module_4a953ddc17c8" -- request for "token_list_module" fails unless the module starts within 1000 ms. Is the module loaded?
+[2026-11-29 22:37:30.770] [warning] [logos] [evm_signer_cli] Warning: RemoteTransportConnection: Timeout waiting for replica: "token_list_module"
+[2026-11-29 22:37:32.724] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 22:37:32.725] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 22:37:32.725] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 22:37:32.725] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 22:37:32.725] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 22:37:32.726] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 22:37:32.726] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 22:37:32.726] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 22:37:32.741] [out] [lez_core] Syncing to block 47. Blocks to sync: 1
+[2026-11-29 22:37:32.753] [out] [lez_core] Synced to block 47 in 11.626771ms
+[2026-11-29 22:37:33.100] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 22:37:33.101] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 22:37:33.101] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 22:37:33.102] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 22:37:33.102] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 22:37:33.102] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 22:37:33.102] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-11-29 22:37:33.103] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+Shutting down logosctl daemon...
+[2026-11-29 22:37:33.800] [warning] [logos] [package_downloader] Warning: LogosAPIConsumer: '"modules_state"::"module_state_changed"' subscription LOST (generation 1) -- the provider became unreachable. Re-arming; events emitted before it returns are unrecoverable.
+[2026-11-29 22:37:33.951] [warning] [logos] [package_downloader] Warning: LogosAPIConsumer: '"storage_module"::"storageStart"' subscription LOST (generation 1) -- the provider became unreachable. Re-arming; events emitted before it returns are unrecoverable.
+[2026-11-29 22:37:33.951] [warning] [logos] [package_downloader] Warning: LogosAPIConsumer: '"storage_module"::"storageStop"' subscription LOST (generation 1) -- the provider became unreachable. Re-arming; events emitted before it returns are unrecoverable.
+[2026-11-29 22:37:33.951] [warning] [logos] [package_downloader] Warning: LogosAPIConsumer: '"storage_module"::"storageDownloadDone"' subscription LOST (generation 1) -- the provider became unreachable. Re-arming; events emitted before it returns are unrecoverable.
+[2026-11-29 22:37:33.951] [warning] [logos] [package_downloader] Warning: LogosAPIConsumer: '"storage_module"::"storageDownloadProgress"' subscription LOST (generation 1) -- the provider became unreachable. Re-arming; events emitted before it returns are unrecoverable.
+[2026-11-29 22:37:33.951] [warning] [logos] [package_downloader] Warning: LogosAPIConsumer: '"storage_module"::"storageDownloadManifestDone"' subscription LOST (generation 1) -- the provider became unreachable. Re-arming; events emitted before it returns are unrecoverable.
+[2026-11-29 22:37:34.051] [warning] [logos] [signer_manager_module] Warning: LogosAPIConsumer: '"keystore_module"::"signer_accounts_changed"' subscription LOST (generation 1) -- the provider became unreachable. Re-arming; events emitted before it returns are unrecoverable.
+[2026-11-29 22:37:34.051] [warning] [logos] [signer_manager_module] Warning: LogosAPIConsumer: '"keystore_module"::"sign_progress"' subscription LOST (generation 1) -- the provider became unreachable. Re-arming; events emitted before it returns are unrecoverable.
+[2026-11-29 22:37:34.051] [warning] [logos] [signer_manager_module] Warning: LogosAPIConsumer: '"keystore_module"::"signer_accounts_changed"' subscription LOST (generation 1) -- the provider became unreachable. Re-arming; events emitted before it returns are unrecoverable.
+[2026-11-29 22:37:34.051] [warning] [logos] [signer_manager_module] Warning: LogosAPIConsumer: '"keystore_module"::"sign_progress"' subscription LOST (generation 1) -- the provider became unreachable. Re-arming; events emitted before it returns are unrecoverable.
