@@ -28,8 +28,13 @@ contract ProverBindingTest is VaultTestBase {
 
     function setUp() public override {
         super.setUp();
-        vb = new FerrataVaultV040(_deploymentB(IRiscZeroVerifier(address(estop)), LEZ_CONFIG_ID));
+        vb = _newV040(_deploymentB(IRiscZeroVerifier(address(estop)), LEZ_CONFIG_ID));
         _setUpFees(vb);
+    }
+
+    /// @dev The vault under test: FerrataVaultV040, or FerrataVaultV040Exits, which has its surface (StopExits.t.sol).
+    function _newV040(FerrataVault.Deployment memory d) internal virtual returns (FerrataVaultV040) {
+        return new FerrataVaultV040(d);
     }
 
     function _setUpFees(FerrataVault v) internal {
@@ -270,7 +275,7 @@ contract ProverBindingTest is VaultTestBase {
     /// Finalisation re-presents the 13-field checkpoint; the vault hashes it with the stored prover. Under rule (A)
     /// the second proof must name that prover too.
     function test_F1_ruleAFinalisationNeedsTheSameProver() public {
-        FerrataVaultV040 va = new FerrataVaultV040(_deployment(IRiscZeroVerifier(address(estop)), LEZ_CONFIG_ID));
+        FerrataVaultV040 va = _newV040(_deployment(IRiscZeroVerifier(address(estop)), LEZ_CONFIG_ID));
         FerrataVaultV040 saved = vb;
         vb = va; // _proveV040 builds journals for `vb`
         _registerDefaultTokens(va);
