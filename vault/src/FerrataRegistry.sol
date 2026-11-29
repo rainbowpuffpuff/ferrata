@@ -672,4 +672,62 @@ library FerrataRegistry {
             count := and(sload(LEAF_COUNT_SLOT), 0xffffffffffffffff)
         }
     }
+
+    // ------------------------------------------------------------------------------------------------------------
+    // FerrataVaultV040 only (internal review 2026-11-27 F-1): the 18-word checkpoint journal of LEZ v0.4.0's checkpoint
+    // programs and the two checkpoint events, moved out of that vault for EIP-170. FerrataVault (v5) does not call them.
+    // ------------------------------------------------------------------------------------------------------------
+
+    /// @notice sha256(abi.encode(domain, chainid, vault, lezConfigId, nMin, tMin, parentState, newState, burnRoot,
+    ///         burnCount, importedLeafCount, sunset, echoNonce, tipId, tipHash, n, t, prover)): FerrataVault's 17 words
+    ///         and word 17, the checkpoint-fee recipient the proof commits (checkpoint-core `lez_0_4_0::prover`).
+    /// @dev Runs by DELEGATECALL, so `address(this)` is the vault. Encoded in three parts, which for static types is
+    ///      the same byte string as one abi.encode.
+    function checkpointDigestV040(
+        FerrataVault.Checkpoint calldata c,
+        bytes32 domain,
+        bytes32 lezConfigId,
+        bytes32 echoNonce,
+        address prover
+    ) external view returns (bytes32) {
+        bytes memory head = abi.encode(domain, block.chainid, address(this), lezConfigId, c.nMin, c.tMin);
+        bytes memory body =
+            abi.encode(c.parentState, c.newState, c.burnRoot, c.burnCount, c.importedLeafCount, c.sunset, echoNonce);
+        bytes memory tail = abi.encode(c.tipId, c.tipHash, c.n, c.t, prover);
+        return sha256(bytes.concat(head, body, tail));
+    }
+
+    /// @notice FerrataVault's `CandidateSubmitted`, emitted by DELEGATECALL (so by the vault), unchanged.
+    function emitCandidateSubmitted(FerrataVault.Checkpoint calldata c, uint256 deltaAtSubmit) external {
+        emit FerrataVault.CandidateSubmitted(
+            c.newState,
+            c.parentState,
+            c.burnRoot,
+            c.burnCount,
+            c.importedLeafCount,
+            c.sunset,
+            deltaAtSubmit,
+            c.tipId,
+            c.tipHash,
+            c.n,
+            c.t
+        );
+    }
+
+    /// @notice FerrataVault's `CheckpointFinalized`, emitted by DELEGATECALL (so by the vault), unchanged.
+    function emitCheckpointFinalized(uint256 index, FerrataVault.Checkpoint calldata c) external {
+        emit FerrataVault.CheckpointFinalized(
+            index,
+            c.newState,
+            c.parentState,
+            c.burnRoot,
+            c.burnCount,
+            c.importedLeafCount,
+            c.sunset,
+            c.tipId,
+            c.tipHash,
+            c.n,
+            c.t
+        );
+    }
 }
