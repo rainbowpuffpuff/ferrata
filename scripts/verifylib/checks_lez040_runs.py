@@ -1676,6 +1676,17 @@ def _hook_only(now: str, then: str) -> bool:
 SEQ_TREES = ("lez/", "crates/", "bridge/", "checkpoint/", "scripts/", ".cargo/", "Cargo.toml", "Cargo.lock",
              "rust-toolchain.toml", "rust-toolchain", "docs/privacy/generated")
 SEQ_JOBS = ("sequencer-zone-v040", "sequencer-attest-v040", "sequencer-roundtrip-v040")
+# sequencer-roundtrip-v040 builds and runs more than the other two: the `ferrata` tool and its clients from cli/
+# (cli/v040/ci-roundtrip.sh archives HEAD and builds them with cli/v040/build.sh; roundtrip.sh and roundtrip-clients.sh
+# run them, the release through cli/src/flow.rs), the vault with Foundry (vault/), attest-monitor (monitor/) and the
+# bridge module's calls example (modules/): those trees count whole for it, but cli/results/ (records it never reads).
+SEQ_JOB_TREES = {"sequencer-roundtrip-v040": ("cli/", "vault/", "monitor/", "modules/")}
+SEQ_JOB_NOT_READ = {"sequencer-roundtrip-v040": ("cli/results/",)}
+
+
+def _seq_trees(job: str) -> tuple:
+    """The trees whose every file sequencer.yml's job `job` counts as read (SEQ_TREES, and the job's own)."""
+    return SEQ_TREES + SEQ_JOB_TREES.get(job, ())
 # ci.yml's v0.4.0 jobs (lez-040, lez-040-privacy, lez-040-guests) build and run only these trees (the harness and
 # updater workspaces with their path dependencies, the guests, the privacy suite's two halves, the shard map, the
 # fetch and toolchain scripts they call). A changed file outside them counts as read by those jobs only if a
@@ -1808,10 +1819,11 @@ def ci_gates(ctx):
                     continue
                 changed = _changed_since(git_dir, commit)
                 if changed:  # files outside the trees the workflow's v0.4.0 jobs build count only if their code names them
-                    trees, jobs = (CI_YML_TREES, CI_YML_JOBS) if wf.endswith("ci.yml") else (SEQ_TREES, SEQ_JOBS)
+                    trees, jobs = (CI_YML_TREES, CI_YML_JOBS) if wf.endswith("ci.yml") else (_seq_trees(job), SEQ_JOBS)
                     outside = [f for f in changed if not f.startswith(trees)]
                     named = set(_named_by_code(git_dir, text, (job,) + PARSED_JOBS.get(job, ()), outside, trees))
-                    changed = [f for f in changed if f.startswith(trees) or f in named]
+                    changed = [f for f in changed if (f.startswith(trees) or f in named)
+                               and not f.startswith(SEQ_JOB_NOT_READ.get(job, ()))]
                 if changed:
                     why.append(f"{rel}: {len(changed)} file(s) a job may read changed since {commit[:8]} "
                                f"({', '.join(changed[:3])}{', ...' if len(changed) > 3 else ''})")

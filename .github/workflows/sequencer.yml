@@ -21,7 +21,8 @@ name: sequencer
 # sequencer-attest-v040 gate since the integration: every step of each passed on a build box at 61d40bde
 # (e2e/runs/ci-zone-v040-gate-2/, e2e/runs/ci-sequencer-attest-v040-gate-2/; `verify.py lez040-run-ci-zone-gate
 # lez040-run-sequencer-attest-gate`). sequencer-roundtrip-v040, the clients piece's, has had no such run and keeps it.
-# Neither of the two has run on GitHub; on its 4-core runner one real LEZ proof took 2,927 s (run 45333224944).
+# GitHub ran all three at 82594a81, every step passing (run 46193311538, docs/port-v0.4.0/ci-seq-82594a81/; verify.py
+# lez040-run-ci); on its 4-core runner one real LEZ proof took 2,927 s (run 45333224944).
 # Each job's data is fetched when it runs, so a run is never a replay that ages out of the attestation program's
 # weak-subjectivity window (the manual job's run of 21 November 2026 stopped on recorded data of 31 October,
 # e2e/runs/ci-sequencer-attest-2026-11-21/), and data older than a bound fails the run (the scripts' freshness checks).

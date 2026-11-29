@@ -1029,13 +1029,29 @@ class Lez040CiGatesTamperTests(unittest.TestCase):
             change(root)
 
     def test_githubs_passing_runs_qualify_every_job(self):
-        """GitHub's runs at 82594a81 (ci and sequencer, every v0.4.0 job success) qualify all six jobs, the round trip's
-        included, once no job keeps its continue-on-error."""
+        """GitHub's runs at 82594a81 (ci and sequencer, every v0.4.0 job success) qualify the five jobs whose read files
+        this tree keeps, once no job keeps its continue-on-error; the round trip's run does not qualify it here: it
+        builds and runs the ferrata tool and its clients from cli/ (and modules/), which changed since 82594a81 (review
+        H1: the shared sequencer trees left cli/ out, and a change there passed)."""
+        self.assertTrue(all(t in checks_lez040_runs._seq_trees("sequencer-roundtrip-v040")
+                            for t in ("cli/", "vault/", "monitor/", "modules/")))
+        self.assertNotIn("cli/", checks_lez040_runs._seq_trees("sequencer-zone-v040"))
+        # every job gating: the round trip's is the one problem, for files it reads under cli/
         r = self._result(self._with_github_runs)
+        self.assertEqual(r.status, "FAIL", r.lines)
+        self.assertIn("the v0.4.0 jobs' gating: 1 problem(s)", r.lines)
+        self.assertTrue(any("sequencer-roundtrip-v040 gates, but no recorded run" in ln and "changed since 82594a81 (cli/" in ln
+                            for ln in r.lines), r.lines)
+
+        def round_trip_shown(root):  # the round trip keeps its continue-on-error: the other five gate on the records
+            self._with_github_runs(root)
+            path = root / ".github/workflows/sequencer.yml"
+            head = "  sequencer-roundtrip-v040:\n    runs-on: ubuntu-latest\n"
+            _replace(path, head, head + "    continue-on-error: true\n")
+        r = self._result(round_trip_shown)
         self.assertEqual(r.status, "PASS", r.lines)
         for job, rec in (("lez-040", "ci-82594a81"), ("lez-040-privacy", "ci-82594a81"), ("lez-040-guests", "ci-82594a81"),
-                         ("sequencer-zone-v040", "ci-seq-82594a81"), ("sequencer-attest-v040", "ci-seq-82594a81"),
-                         ("sequencer-roundtrip-v040", "ci-seq-82594a81")):
+                         ("sequencer-zone-v040", "ci-seq-82594a81"), ("sequencer-attest-v040", "ci-seq-82594a81")):
             with self.subTest(job=job):
                 self.assertTrue(any(ln.startswith(f"{job}: gates;") and f"docs/port-v0.4.0/{rec} at 82594a81" in ln
                                     for ln in r.lines), r.lines)
