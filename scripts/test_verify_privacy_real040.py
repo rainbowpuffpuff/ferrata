@@ -3,7 +3,7 @@
 
 `lez040-privacy-real` passes on the repository and on a copy of just its declared inputs. Each later case alters
 exactly one recorded or stated value of that copy and requires FAIL with a diagnostic naming the difference. Copies
-stay under .worker-tmp/verify-privacy-real040-tests/.
+stay under .scratch/verify-privacy-real040-tests/.
 """
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from verifylib import checks_privacy_real040 as mod  # noqa: E402 - registers the check
 from verifylib.core import Ctx, REGISTRY, run_check  # noqa: E402
 
-SCRATCH = ROOT / ".worker-tmp" / "verify-privacy-real040-tests"
+SCRATCH = ROOT / ".scratch" / "verify-privacy-real040-tests"
 CID = "lez040-privacy-real"
 RECORD = Path(mod.RECORD)
 
