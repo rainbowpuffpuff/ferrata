@@ -38,6 +38,46 @@ import zipfile
 PATH_START = rb"(?:(?<![\w.-])|(?<=\\[nrtbf])|(?<=\\u[0-9a-fA-F]{4}))"
 
 
+# JSON's complete escape grammar. Decode a surrogate pair together; an unpaired surrogate still becomes its code unit's
+# bytes so matching cannot throw on a malformed string in a log. Invalid escapes are left as written.
+JSON_ESCAPE = re.compile(rb'\\u([dD][89aAbB][0-9a-fA-F]{2})\\u([dD][c-fC-F][0-9a-fA-F]{2})'
+                         rb'|\\u([0-9a-fA-F]{4})|\\(["/\\bfnrt])')
+JSON_SIMPLE_ESCAPES = {b'"': b'"', b"/": b"/", b"\\": b"\\", b"b": b"\b", b"f": b"\f", b"n": b"\n",
+                       b"r": b"\r", b"t": b"\t"}
+
+
+def decode_json_escapes(data):
+    def decoded(m):
+        if m.group(4):
+            return JSON_SIMPLE_ESCAPES[m.group(4)]
+        if m.group(3):
+            return chr(int(m.group(3), 16)).encode("utf-8", "surrogatepass")
+        high, low = int(m.group(1), 16), int(m.group(2), 16)
+        return chr(0x10000 + ((high - 0xd800) << 10) + low - 0xdc00).encode("utf-8")
+
+    return JSON_ESCAPE.sub(decoded, data)
+
+
+class _AtLine:  # a match found in a decoded line: report it at the original line's start
+    def __init__(self, start):
+        self._start = start
+
+    def start(self):
+        return self._start
+
+
+def finditer_with_json_escapes(rx, data):
+    """Match raw bytes, then each original line with all JSON string escapes decoded."""
+    yield from rx.finditer(data)
+    if b"\\" not in data:
+        return
+    offset = 0
+    for line in data.split(b"\n"):
+        if b"\\" in line and rx.search(decode_json_escapes(line)) is not None:
+            yield _AtLine(offset)
+        offset += len(line) + 1
+
+
 class ProcPath:
     """A process's path, as spelt (lexically): each absolute path token (it may start right after an escape such as \\n
     or \\u000a and ends at a backslash or NUL, as in an escaped or C string; a full stop or colon right after it, as in
@@ -50,9 +90,6 @@ class ProcPath:
     \\/: a match there is reported at the line). Matches as a compiled pattern does (search, finditer), on the bytes."""
     token = re.compile(PATH_START + rb"/[^\s\"'`<>,;)\]}\\\x00]*")
     pid = re.compile(r"[0-9]+(?![\w-]|\.\w)", re.ASCII)
-    # A line's JSON escapes decoded (\uXXXX, \/), the others made spaces: "/proc/self/\u002e\u002e/<pid>" (round 11).
-    escape = re.compile(rb"\\(?:u([0-9a-fA-F]{4})|(/)|[nrtbf\\\"])")
-
     @staticmethod
     def names_a_process(path):
         stack = []
@@ -70,29 +107,15 @@ class ProcPath:
                 stack = []
         return False
 
-    @staticmethod
-    def _unescaped(m):
-        if m.group(1):
-            c = int(m.group(1), 16)
-            return bytes([c]) if 32 <= c < 127 else b" "
-        return b"/" if m.group(2) else b" "
-
-    class _At:  # a match found in a decoded line: reported at that line's start
-        def __init__(self, start):
-            self._start = start
-
-        def start(self):
-            return self._start
-
     def finditer(self, data):
         yield from self._raw(data)
         if b"\\" in data:
             offset = 0
             for line in data.split(b"\n"):
                 if b"\\" in line:
-                    decoded = self.escape.sub(self._unescaped, line)
+                    decoded = decode_json_escapes(line)
                     if next(self._raw(decoded), None) is not None:
-                        yield ProcPath._At(offset)
+                        yield _AtLine(offset)
                 offset += len(line) + 1
 
     def _raw(self, data):
@@ -111,7 +134,9 @@ class ProcPath:
 
 GENERIC = [  # (what, pattern, text only)
     # /home/<name> with or without a slash after it (HOME=/home/<name> is a path too); not inside a longer path segment.
-    ("a home directory", re.compile(PATH_START + rb"(?:/home|/Users)/(?:\\[^nrtbf]|[^/\s\"'`:;,)\\])+|" + PATH_START + rb"/root(?![\w.-])"),
+    # A name may start with any escape but JSON's whitespace ones (review round 13); repeated separators spell the
+    # same path (/home//alice), as decoding \/ in /home/\/alice makes it (lines are also matched decoded, below).
+    ("a home directory", re.compile(PATH_START + rb"(?:/home|/Users)/+(?:\\[^nrtbf]|[^/\s\"'`:;,)\\])+|" + PATH_START + rb"/root(?![\w.-])"),
      False),
     ("an agent folder", re.compile(rb"spike/tmp/|ferrata-wt-|\.claude/"), False),
     # /proc/<pid> and /proc/<pid>/... (a browser's TMPDIR through /proc/PID/fd/N, say), however spelt (ProcPath);
@@ -231,7 +256,7 @@ def main():
     for path in links:  # never followed nor rewritten: their targets are checked
         target = os.readlink(path).encode()
         for label, rx, _text_only in deny:
-            if rx.search(target):
+            if next(finditer_with_json_escapes(rx, target), None) is not None:
                 found.append(f"{os.path.relpath(path, root)} (a symbolic link's target): {label}")
                 break
     for path in files:
@@ -252,7 +277,7 @@ def main():
                 for label, rx, text_only in deny:
                     if text_only and not text:
                         continue
-                    for m in rx.finditer(body):
+                    for m in finditer_with_json_escapes(rx, body):
                         line = body.count(b"\n", 0, m.start()) + 1
                         found.append(f"{name}:{line}: {label}")
                         break

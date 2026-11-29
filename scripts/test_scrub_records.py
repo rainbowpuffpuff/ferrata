@@ -257,7 +257,9 @@ def case_paths_let_through(tmp):
                  '{"p": "/home/\\u00e9mile/x"}\n', '{"p": "/Users/\\u5f20\\u4f1f/work"}\n', '{"p": "/home/\\u00e9mile"}\n',
                  # review round 13: a name starting with any other escape (JSON in JSON, a bytes repr, octal, \/)
                  '{"r": "{\\"cwd\\": \\"/home/\\\\u00e9mile/ferrata\\"}"}\n', "b'/home/\\xc3\\xa9mile/x\\n'\n",
-                 '"/home/\\303\\251mile/x"\n', '{"p": "/home/\\/alice/x"}\n'):
+                 '"/home/\\303\\251mile/x"\n', '{"p": "/home/\\/alice/x"}\n',
+                 # every JSON escape decoded before matching: slashes all escaped, and a path start after \b
+                 '{"p": "\\/home\\/alice"}\n', '{"p": "before\\b\\/home\\/alice"}\n'):
         write(f"{run}/page/record.json", home)
         refused(run, f"a home directory after a JSON escape ({home.strip()!r})", "page/record.json:1: a home directory")
     os.remove(f"{run}/page/record.json")
