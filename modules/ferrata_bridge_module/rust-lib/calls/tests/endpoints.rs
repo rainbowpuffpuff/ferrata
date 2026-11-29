@@ -232,6 +232,10 @@ const LEZ_DOWN: &str = "http://127.0.0.1:19302";
 static LEZ_WALLET: OnceLock<Mutex<(String, String)>> = OnceLock::new();
 /// A config `open` fails on (it answers 1 and opens nothing), when set.
 static OPEN_FAILS: OnceLock<Mutex<Option<String>>> = OnceLock::new();
+/// When set, `save` answers 1 (the wallet cannot be saved, so the module does not close it).
+static SAVE_FAILS: OnceLock<Mutex<bool>> = OnceLock::new();
+/// A config whose wallet holds no private account (`list_accounts` answers none while it is open), when set.
+static NO_PRIVATE0: OnceLock<Mutex<Option<String>>> = OnceLock::new();
 
 fn lez_wallet() -> (String, String) {
     LEZ_WALLET.get_or_init(Mutex::default).lock().unwrap().clone()
@@ -258,7 +262,7 @@ fn lez_core(method: &str, args: &str, _timeout_ms: u64) -> Result<String, String
             *LEZ_WALLET.get_or_init(Mutex::default).lock().unwrap() = (config, seq);
             "0".into()
         }
-        "save" => if open { "0".into() } else { "1".into() },
+        "save" => if open && !*SAVE_FAILS.get_or_init(Mutex::default).lock().unwrap() { "0".into() } else { "1".into() },
         "close" => {
             LEZ_WALLET.get_or_init(Mutex::default).lock().unwrap().1.clear();
             "0".into()
@@ -266,6 +270,7 @@ fn lez_core(method: &str, args: &str, _timeout_ms: u64) -> Result<String, String
         "get_sequencer_addr" if !open => String::new(),
         "get_sequencer_addr" => format!("{}/", lez_wallet().1),
         "get_current_block_height" => if !open || lez_wallet().1 == LEZ_DOWN { "0".into() } else { "7".into() },
+        "list_accounts" if open && NO_PRIVATE0.get_or_init(Mutex::default).lock().unwrap().as_deref() == Some(lez_wallet().0.as_str()) => "[]".into(),
         "list_accounts" => json!([{ "is_public": false, "account_id": PRIVATE0 }]).to_string(),
         m => return Err(format!("lez_core.{m}: not in this test")),
     })
@@ -591,6 +596,14 @@ fn endpoints_switch_through_their_owners_and_stay_on_failure() {
     assert_eq!((in_service(&state).1, lez_wallet().1), (LEZ_DOWN.to_string(), seq_a.clone()), "apart, as the refusal says");
     ok("set_endpoints", json!({ "sequencer": seq_a }));
     assert_eq!((in_service(&state).1, lez_wallet().1), (seq_a.clone(), seq_a.clone()), "and together again");
+    // lez_core cannot save its wallet: the module does not close it, refuses the switch, and lez_core is where it was
+    // (the chain service put back with it).
+    let held = lez_wallet();
+    *SAVE_FAILS.get_or_init(Mutex::default).lock().unwrap() = true;
+    refused("set_endpoints", json!({ "sequencer": seq_b }), &["not switched", "could not save", "where it was"]);
+    *SAVE_FAILS.get_or_init(Mutex::default).lock().unwrap() = false;
+    assert_eq!(lez_wallet(), held, "lez_core's wallet untouched");
+    assert_eq!(in_service(&state).1, seq_a, "the chain service put back");
     ok("set_endpoints", json!({ "eth_rpc": e_a }));
     assert_eq!(registry().endpoints.get(&CHAIN), Some(&e_a));
     ok("lez", json!({ "via": "plain" }));
@@ -616,6 +629,16 @@ fn endpoints_switch_through_their_owners_and_stay_on_failure() {
     *OPEN_FAILS.get_or_init(Mutex::default).lock().unwrap() = None;
     assert_eq!(lez_wallet(), (session_config.clone(), seq_a.clone()), "lez_core holds the session's previous wallet again");
     assert_eq!(ok("lez_report", json!({}))["wallet"]["config"], json!(session_config), "the session still names it");
+    // `wallet lez` on a config lez_core opens but whose wallet lacks the session's private account /0: that wallet is
+    // closed before the previous one opens again (lez_core opens nothing over an open wallet).
+    let bare = dir.join("config-without-private0.json").to_string_lossy().into_owned();
+    std::fs::write(&bare, config_a.to_string()).unwrap();
+    *NO_PRIVATE0.get_or_init(Mutex::default).lock().unwrap() = Some(bare.clone());
+    let mut lez_bare = lez.clone();
+    lez_bare["wallet"]["config"] = json!(bare);
+    refused("lez", lez_bare, &["private account /0", "opened again"]);
+    *NO_PRIVATE0.get_or_init(Mutex::default).lock().unwrap() = None;
+    assert_eq!(lez_wallet(), (session_config.clone(), seq_a.clone()), "lez_core holds the session's previous wallet again");
     let o = ok("open", json!({ "chain": svc }));
     assert_eq!(o["paths_reset"], json!([]), "{o}");
     assert!(!ok("eth_report", json!({}))["path"].is_null(), "the same deployment keeps its Ethereum path");
