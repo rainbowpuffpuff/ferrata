@@ -40,7 +40,7 @@ rule (B).
 The operator fills `lezConfig`, its `lezConfigId`, `genesisState`, `nMin` and `tMin` from the v0.4.0 zone. The deployer
 recomputes the configuration id and requires Sepolia's chain id and the predicted vault address in it. It accepts only
 one layout's rule (A)/(B) pair with the exact release id, requires a v0.4.0 bridge image exactly when rule (B) is the
-v0.4.0 guest, and gives Forge the same validated triple, refusing a later change to it. All six crossed pairs of the
+v0.4.0 guest (and a recorded bridge build at all), and gives Forge a frozen copy of the whole parameter set it validated, refusing a later change to it. All six crossed pairs of the
 three recognized layouts are rejected in tests before a send.
 
 ## Rationale and trade-offs
