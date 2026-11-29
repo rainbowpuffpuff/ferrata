@@ -7,6 +7,12 @@ instances of the light-client program on it, one following Sepolia (through its 
 one following mainnet, each fed the newest light-client updates over the program's public job
 path. Every transaction and every block is recorded, and the record replays offline.
 
+**Expired bootstrap:** a new instance cannot now `Init` from the lab's 10 November mainnet checkpoint (slot
+15,625,920): its weak-subjectivity window ended at slot 15,738,976 on 26 November 2026 at 11:15:35 UTC. That is a
+property of this real checkpoint and LEZ's wall-clock-stamped blocks, not a deterministic-clock bug to hide. A new
+lab instance needs a fresh checkpoint. `lab.sh verify` is still the supported recheck of the committed run: it replays
+the recorded blocks at their recorded times and makes no freshness assertion that a new live `Init` could not meet.
+
 `../live/` ran the program once on the same zone, for an afternoon; this is the same zone made
 to persist and to be driven on a schedule. Nothing of LEZ or of the node is modified.
 

@@ -81,8 +81,12 @@ every block; the storage base fee rose from 8 to 9 for block 48, block 47 being 
 
 The fixtures' checkpoints leave their weak-subjectivity periods at slots 15,727,008 (E, 24 November 2026, 19:21:59
 UTC) and 15,735,200 (S, 25 November 2026, 22:40:23 UTC) (derived: `weak_subjectivity_end_slot` with the mainnet
-configuration's `ws_period_epochs` of 3,532); after that, LEZ refuses `Init` from them on the validity window the program declares, and a rerun
-needs fresher fixtures.
+configuration's `ws_period_epochs` of 3,532). **A new live transaction-generating rerun from these fixtures is no
+longer possible:** LEZ stamps its blocks from the machine clock and refuses E's `Init` immediately (S followed on 25
+November). Faking that clock or expecting the expired `Init` to apply would remove exactly the check under test. A
+new live run needs freshly fetched fixtures. The committed record's offline `verify-run.sh` replay below is different:
+it applies the recorded blocks, including their recorded timestamps, so it remains deterministic after the windows;
+`mainnet_e2e` independently replays E's real light-client and execution data natively.
 
 ## Re-check
 

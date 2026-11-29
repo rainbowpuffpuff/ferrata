@@ -157,11 +157,31 @@ pub const DEFAULT_RECIPIENT: &str = "0x79A95aE9A3f9000eb41F7CBAB6a6F97826895C07"
 /// The stand-in's beacon slots: in Sepolia's period 1409 (Gloas).
 const STAND_IN_BOOTSTRAP_SLOT: u64 = 1409 * 8192 + 64;
 
+/// A recent stand-in bootstrap slot for a harness running at `now_ms`: 64 slots into Sepolia's current sync-committee
+/// period, or into the previous one during its first 600 slots so that two captures of 64 slots each still fit. The
+/// caller supplies the clock, which makes this choice reproducible in tests; an explicit `CROWN_STAND_IN_SLOT` remains
+/// authoritative and replays a recorded run's generated fixture exactly.
+pub fn stand_in_slot_at(now_ms: u64) -> Result<u64> {
+    let config = sepolia_config(ADOPTION_PARTS);
+    let now_slot = (now_ms / 1000)
+        .checked_sub(config.genesis_time)
+        .ok_or_else(|| anyhow!("the stand-in clock is before Sepolia's genesis"))?
+        / config.seconds_per_slot;
+    let period = now_slot / (config.slots_per_epoch * config.epochs_per_sync_committee_period);
+    ensure!(period > 0, "the stand-in clock is before Sepolia's first sync-committee period");
+    let period = if now_slot % (config.slots_per_epoch * config.epochs_per_sync_committee_period) >= 600 {
+        period
+    } else {
+        period - 1
+    };
+    Ok(period * config.slots_per_epoch * config.epochs_per_sync_committee_period + 64)
+}
+
 /// The stand-in's bootstrap slot: `CROWN_STAND_IN_SLOT` if set, else [`STAND_IN_BOOTSTRAP_SLOT`]. A zone that stamps its
 /// blocks with the wall clock takes an `Init` only inside the weak-subjectivity period of its checkpoint (3,532 epochs
-/// on Sepolia's configuration), so a run later than that after period 1409 names a recent slot (CI's
-/// `scripts/ci/sequencer-roundtrip.sh`: 64 slots into a period whose next 64 slots per capture have passed).
-/// A value that is not a slot number is an error, not the default (whose window ends about 26 November 2026).
+/// on Sepolia's configuration), so a harness using the old default must name a recent slot (the endpoint harness uses
+/// `crown-driver stand-in-slot`; CI computes the same slot in `scripts/ci/sequencer-roundtrip-hook.sh`). A value that is
+/// not a slot number is an error, not the default. Keeping the default fixed also keeps existing recorded runs replayable.
 fn stand_in_bootstrap_slot() -> Result<u64> {
     match std::env::var("CROWN_STAND_IN_SLOT") {
         Ok(text) => text.trim().parse().map_err(|_| anyhow!("CROWN_STAND_IN_SLOT={text:?} is not a slot number")),
@@ -2196,6 +2216,28 @@ mod tests {
         assert!(fs::symlink_metadata(&target).is_err(), "a key was written through the link");
 
         fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// A harness can replay an expired default stand-in only with an explicit recorded slot; a new run gets a recent
+    /// slot instead. The injected clock exercises both sides of the period boundary and the same exclusive validity
+    /// end as `check_for`, without changing a committee key, signature, block binding or any native check.
+    #[test]
+    fn recent_stand_in_slot_is_inside_init_window_at_the_injected_clock() {
+        let config = sepolia_config(ADOPTION_PARTS);
+        let period_slots = config.slots_per_epoch * config.epochs_per_sync_committee_period;
+        let current_period = 1_450;
+        for offset in [0, 599, 600, period_slots - 1] {
+            let now_slot = current_period * period_slots + offset;
+            let now_ms = config.slot_start_ms(now_slot);
+            let slot = stand_in_slot_at(now_ms).unwrap();
+            assert!(config.slot_start_ms(slot) <= now_ms, "the generated checkpoint is in the future at offset {offset}");
+            let (_, end_ms) = ws_end(&config, slot).unwrap();
+            assert!(now_ms < end_ms, "Init would be outside its validity window at offset {offset}");
+            let expected_period = if offset >= 600 { current_period } else { current_period - 1 };
+            assert_eq!(slot, expected_period * period_slots + 64);
+            // The default remains byte-for-byte stable for old records; this test does not mutate the process-wide env.
+            assert_eq!(STAND_IN_BOOTSTRAP_SLOT, 1409 * 8192 + 64);
+        }
     }
 
     /// The stand-in's fixed bootstrap slot (rehearsals) is bounded the same way.

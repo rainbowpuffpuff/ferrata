@@ -26,6 +26,8 @@
 //!               period by this machine's clock (without --identity: session A's); --operator-only yes: the deposits
 //!               are a user's, their openings are not checked
 //!   capture-slots  the vault slots a capture must prove
+//!   stand-in-slot  a recent generated stand-in's bootstrap slot as a decimal number; `--now-ms UNIX_MS` injects the
+//!                  harness clock (otherwise this machine's), for a live run to export once as CROWN_STAND_IN_SLOT
 //!
 //! Common options: --program-bin FILE (attestation program), --bridge-bin FILE (merged bridge),
 //! --chain sepolia|stand-in|devnet, --fixture DIR (a checkpoint fixture: crates/ferrata-spectests/fixtures/sepolia-2026-11-12;
@@ -321,6 +323,14 @@ async fn run(args: Args) -> Result<()> {
         }
         "capture-slots" => {
             println!("{}", serde_json::to_string_pretty(&crown::capture_slots_for(&token))?);
+            return Ok(());
+        }
+        "stand-in-slot" => {
+            let now_ms = match args.get("now-ms") {
+                Some(text) => text.parse::<u64>().map_err(|_| anyhow!("--now-ms={text:?} is not a time in milliseconds"))?,
+                None => std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_millis() as u64,
+            };
+            println!("{}", crown::stand_in_slot_at(now_ms)?);
             return Ok(());
         }
         "check" => {

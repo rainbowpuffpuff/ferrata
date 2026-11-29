@@ -27,3 +27,12 @@ On a copy of the tree selected on v0.4.0 (`lez/scripts/lez-select.sh v0.4.0`) wi
   phases built on them (replay, scenarios, private-fake, private-real) cannot run live any more, on any tag. So this
   run did not reach the private session; the dev-mode credit path is exercised only where a dev-mode sequencer and a
   live private session meet (crown-b `--private fake`, `inbound --private fake`), not recorded here.
+
+This is a property of the real chain data, not a test to repair by moving a live sequencer's clock. The pinned
+period-1899 checkpoint's `Init` window ended on 16 November 2026 at 20:13:11 UTC (weak-subjectivity end slot
+15,669,664), before this 28 November run; the `mainnet-attest-2026-11-10` and `mainnet-e2e-2026-11-09` windows ended
+on 25 and 24 November respectively. No fresh session can apply `Init` from them now. Offline replay remains
+deterministic because it evaluates the recorded slot/block times, not `SystemTime::now`: the native checks
+`cargo test -p ferrata-spectests --test mainnet_replay --test mainnet_e2e` and `verify-run.sh` of each recorded chain
+are the checks to rerun. A new live session requires newly fetched fixtures (`FERRATA_LIVE_FIXTURES`); changing the
+program's window, back-dating generated chain data, or asserting that an expired `Init` applies would fake the test.
