@@ -31,9 +31,11 @@ merge with ADR 0048's vault of 27 November 2026 moved them again.
 verifier check, and in part the monitor's command environment and `admin.sh`). Three fee-code findings went to the fee
 rewrite (ADR 0048, branch `f13-lez`) unchanged. On 29 November 2026 F-1 was fixed for LEZ v0.4.0's checkpoint programs
 and their vault only, with a test that fails on `d86b4eb0` (section 2); it stays open on rc3. Later on 29 November 2026
-C-4's remaining code paths (timeouts, inherited key material and host key setup) and C-5 were fixed as recorded below;
-C-4's parent-process `/proc` caveat remains an operator configuration requirement, not something `unsetenv` can
-guarantee away. The rest are documented below with the reason they were not fixed tonight.
+the open client findings were fixed, each with a test that fails without it, and a second review of those fixes
+(one reviewer per area) was folded in the same way: C-4, C-5, C-6 and C-8 fixed, C-3 fixed on the plain path, C-2 and
+C-7 in part (the rows below say what is left). C-4's parent-process `/proc` caveat remains an operator configuration
+requirement, not something `unsetenv` can guarantee away. The rest are documented below with the reason they were not
+fixed.
 
 | ID | Severity | Where | Finding | Status |
 |---|---|---|---|---|
@@ -49,7 +51,7 @@ guarantee away. The rest are documented below with the reason they were not fixe
 | C-5 | Low | `deploy.sh` | A Hoodi or Holesky RPC is routed through the Sepolia proxy | **fixed**: `pubnet_deployment_network` (loopback by host only), a reused proxy must serve the requested network; `test-deploy-network.sh`, `test_pubnet_reuse.sh` |
 | C-6 | Low | `admin.sh` | No chain or code check (an action on an empty address reports success); `--password` on argv; global caps shown as ETH | **fixed** (chain pin added; argv passwords removed and raw value units restored; `test-admin-security.sh`) |
 | C-7 | Low | relayer | No replacement of a stuck transaction; a job is booked at the first receipt | **in part**: a stuck plain-path transaction is replaced at its nonce, both fees 12.5% higher (rounded up) within `--max-fee-per-gas` (`relayerd::tests`); booking at the first receipt (reorgs) and a final mined revert unchanged |
-| C-8 | Low | monitor, relayer, `admin.sh` | The chain id is not pinned | **in part**: configuration pins required and `eth_chainId` re-read before sends (`test-admin-security.sh`, `chain_id.rs`); the id the local signer signs with is not yet the pinned one |
+| C-8 | Low | monitor, relayer, `admin.sh` | The chain id is not pinned | **fixed** (29 November 2026): the pin is required and `eth_chainId` read again before every send; every signed transaction names the pinned id (relayer, `ferrata`, monitor, `admin.sh`); the relayer's state directory belongs to one chain, vault and account (`test-admin-security.sh`, `chain_id.rs`, `relayerd::tests`, `chain::tests`) |
 | V-2 … V-6, F-2, F-3, I-* | Info | various | Section 4 | documented |
 
 Severity: by demonstrated impact and exploitability, as the audit skill ranks it. A finding that needs the admin to
@@ -378,11 +380,11 @@ candidate recorded (`FerrataRegistry.releaseFeesAndPayouts`).
   first-receipt/reorg and mined-revert concerns were not changed. A second reviewer's L-1: the bump was `old * 9 / 8`
   floored (9 became 10, 10 became 11), which a node requiring 12.5% refuses every round; it is now
   `old + ceil(old / 8)`, checked (`replacement_fees_never_round_below_twelve_and_a_half_percent`).
-- **C-8 (Low); in part.** The monitor and `admin.sh` took no chain id, the CLI and relayer optionally; state directories
+- **C-8 (Low); fixed.** The monitor and `admin.sh` took no chain id, the CLI and relayer optionally; state directories
   were not tied to a chain. Fixed now: every Ethereum-using CLI invocation and each daemon requires the expected id in
   configuration, verifies it at start, and immediately repeats `eth_chainId` before a signing/send route. The monitor's
   integration is `monitor/tests/chain_id.rs`; the relayer replacement and admin suites exercise their guards too. State
-  directory naming/migration was not changed. A second reviewer's M-1: the signing providers took the chain id they
+  directories were not tied to a chain by that change (L-2 below). A second reviewer's M-1: the signing providers took the chain id they
   sign with from the RPC (alloy's chain-id filler, which keeps its first answer), not from the pin. Fixed for the
   relayer (plain, replacement and lost-transaction sends) and `ferrata` (`eth::send`, the journaled deposit): each
   request carries the pinned id; `relayerd::tests::relayerd_signs_with_the_pinned_chain_id_not_a_later_answer` and
@@ -390,8 +392,10 @@ candidate recorded (`FerrataRegistry.releaseFeesAndPayouts`).
   another chain, and fail without the fix. A second reviewer's L-2: a state directory written under one pin could be
   reused under another, its in-flight record and nonce fence then resent there. The relayer now binds its `--state`
   to the chain id, vault and account in `identity.json` at the first start and refuses any other at start, before any
-  network read (`a_state_directory_of_another_chain_vault_or_relayer_is_refused_at_start`). A third: seqnet-chain's
-  stand-in prover sent two transactions outside `eth::send`; they now go through it.
+  network read (`a_state_directory_of_another_chain_vault_or_relayer_is_refused_at_start`; a gas-drop-only relayer,
+  which sends nothing on Ethereum, is not bound). A third: seqnet-chain's stand-in prover sent two transactions outside
+  `eth::send`; they now go through it. The monitor's sends name the pinned id too
+  (`chain::tests::every_signed_transaction_carries_the_pinned_chain_id`), and `admin.sh` gives `cast send` `--chain`.
 - **V-2 (Info).** The registered `decimals` is never compared with the token's `decimals()`; the test base registers
   6-decimal USDC and USDT as 18 and every suite accepts it. Amounts are unaffected (the CLI reads `decimals()`), but
   the write-once registry entry LEZ attests carries a wrong value. Not fixed: it changes every registration fixture
