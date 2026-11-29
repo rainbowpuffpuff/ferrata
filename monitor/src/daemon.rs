@@ -455,7 +455,7 @@ impl Ctx {
         }
     }
 
-    async fn check_pending(&mut self, views: &[NodeView], mut now: u64, block: u64) -> Result<()> {
+    async fn check_pending(&mut self, views: &[NodeView], now: u64, block: u64) -> Result<()> {
         // Gone and stale remain falsifiable until the challenge window ends. With no submittedAt yet,
         // first_seen_at is a conservative lower bound for the submission time: it only extends the checks.
         let tracked: Vec<String> = self
@@ -625,12 +625,7 @@ impl Ctx {
                         );
                     } else {
                         let earlier = self.store.cancels_before(&k, u64::MAX);
-                        let sent = self.chain.cancel(c.new_state).await;
-                        // The wait for its receipt took chain time: the next candidate is decided at the chain's time.
-                        if let Ok((_, t)) = self.chain.head().await {
-                            now = now.max(t);
-                        }
-                        match sent {
+                        match self.chain.cancel(c.new_state).await {
                             Ok(Sent::Mined { tx, block, time, via }) => {
                                 t.status = Status::CancelledByUs;
                                 t.cancel_tx = Some(format!("{tx:#x}"));
