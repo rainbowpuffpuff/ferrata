@@ -14,7 +14,9 @@ for pair in \
   '11155111 https://sepolia.example.invalid sepolia' \
   '11155111 http://127.0.0.1:8545 sepolia' \
   '17000 http://127.0.0.1:8545 local' \
+  '17000 http://127.0.0.1 local' \
   '560048 http://localhost:8545 local' \
+  '560048 http://localhost:8545/x local' \
   '31337 http://[::1]:8545 local'; do
   read -r chain rpc want <<<"$pair"
   got="$(pubnet_deployment_network "$chain" "$rpc")"
@@ -23,6 +25,18 @@ done
 for chain in 17000 560048 1234; do
   if pubnet_deployment_network "$chain" 'https://other.example.invalid' >"$W/refusal.out" 2>"$W/refusal.err"; then
     echo "FAIL public chain $chain was not refused" >&2
+    exit 1
+  fi
+  grep -q 'refusing to use Sepolia.*public proxy' "$W/refusal.err"
+done
+
+for rpc in \
+  'https://evil.example/?a=http://localhost:1' \
+  'http://user@127.0.0.1:8545' \
+  'ftp://127.0.0.1' \
+  'http://127.0.0.1.example.com'; do
+  if pubnet_deployment_network 17000 "$rpc" >"$W/refusal.out" 2>"$W/refusal.err"; then
+    echo "FAIL non-loopback host $rpc was accepted" >&2
     exit 1
   fi
   grep -q 'refusing to use Sepolia.*public proxy' "$W/refusal.err"
@@ -46,7 +60,7 @@ chmod +x "$W/bin/cast" "$W/bin/python3"
 run_deploy() {
   local chain="$1" rpc="$2" out="$3"
   TEST_CHAIN="$chain" TEST_PROXY_CALLS="$W/proxy-calls" \
-  env -i PATH="$W/bin:/usr/bin:/bin" HOME="$W" TEST_CHAIN="$chain" TEST_PROXY_CALLS="$W/proxy-calls" \
+  env -i PATH="$W/bin:/usr/bin:/bin" HOME="$W" TMPDIR="$W" TEST_CHAIN="$chain" TEST_PROXY_CALLS="$W/proxy-calls" \
     FERRATA_MODE=B ETH_FROM=0x0000000000000000000000000000000000000001 FERRATA_RPC_URL="$rpc" \
     FERRATA_OUT="$W/deployment.json" FERRATA_LOG_DIR="$W/logs" \
     bash "$VAULT/script/deploy.sh" >"$out.out" 2>"$out.err" && return 0 || return $?
