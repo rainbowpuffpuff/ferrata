@@ -151,6 +151,8 @@ cleanup() {
 # network's host written public-lez.example, then refused if any of them, a home directory or an agent's folder remains.
 records_final() {
   local host="" deny="${FERRATA_SCRUB_DENY:-}" f
+  # QtTest's XML writes a path's hyphens as &#x002D;, which no path rule then matches: written plainly first.
+  [ -f "$RUN/qmltest.xml" ] && sed -i 's/&#x002D;/-/g' "$RUN/qmltest.xml"
   if [ -n "$LIVE_LEZ" ]; then
     host="$(echo "$LIVE_LEZ" | sed -E 's#^https?://([^/:]+).*#\1#')"
     grep -rlI --null -F "$host" "$RUN" | while IFS= read -r -d '' f; do sed -i "s#$host#public-lez.example#g" "$f"; done
