@@ -579,11 +579,15 @@ built, and the test or recorded run that shows the mitigation.
 
 ## 5. The proof system
 
-- **RISC Zero zkVM, Groth16 via risc0-ethereum.** On the release candidates' path (the public test network today)
-  the guests are RISC Zero 3.0.5 builds with RISC Zero 3.0's Groth16 seals (verified by risc0-ethereum v3.0.0's
-  verifier, [`bridge/RESULTS.md`](../bridge/RESULTS.md)); on LEZ v0.4.0's path (the port,
-  [`port-v0.4.0.md`](port-v0.4.0.md)) they are 3.1.0 builds with RISC Zero 3.1's seals (verified by risc0-ethereum
-  v3.1.0's verifier, which the vault's libraries pin, `vault/lib.lock`); EVIDENCE row 273 verifies seals of both
+- **RISC Zero zkVM, Groth16 via risc0-ethereum.** The Ethereum side has been on RISC Zero 3.1 since 23 November 2026
+  (the migration's phase 1, [`risc0-3.1-migration.md`](design/risc0-3.1-migration.md)), whichever LEZ version the
+  zone runs: the checkpoint and release guests are RISC Zero 3.1.0 builds whose Groth16 seals risc0-ethereum v3.1.0's
+  verifier checks, the verifier the vault's libraries pin (`vault/lib.lock`) and the deployed Sepolia vault calls
+  ([`sepolia-31-B.verification.txt`](../vault/deployments/sepolia-31-B.verification.txt)); the release candidates'
+  earlier records are RISC Zero 3.0.5 builds with 3.0's seals (risc0-ethereum v3.0.0's verifier,
+  [`bridge/RESULTS.md`](../bridge/RESULTS.md)). The LEZ side follows LEZ: our LEZ programs and LEZ's own check of
+  private transactions' receipts are on RISC Zero 3.0.5 up to v0.4.0-rc3, which the public test network runs, and on
+  3.1.0 on LEZ v0.4.0 (the port, [`port-v0.4.0.md`](port-v0.4.0.md)). EVIDENCE row 273 verifies seals of both
   here. Either way the vault pins RISC Zero's base Groth16
   verifier behind its unmodified emergency-stop wrapper, never the router, whose admin can add verifiers
   ([`bridge.md`](design/bridge.md) §15, §18; [`vault/GAS.md`](../vault/GAS.md)). Upstream BLS (`blst`, NCC
