@@ -798,7 +798,10 @@ CITED_RECORDS = ("e2e/runs/zone-v040-vote-1", "e2e/runs/zone-v040-vote-2", "e2e/
                  "e2e/runs/zone-v040-standalone-1", "lez/results/v0.4.0/costs", "lez/results/v0.4.0/p4-minimum",
                  "docs/port-v0.4.0/ci-box-992bdab0", "cli/results/v040-standalone-1", "e2e/runs/v040-roundtrip-1",
                  "deploy/testnet/web/results/v040-live-1", "e2e/runs/zone-v040-four-keys-1",
-                 "e2e/runs/ci-zone-v040-gate-2", "e2e/runs/ci-sequencer-attest-v040-gate-2")
+                 "e2e/runs/ci-zone-v040-gate-2", "e2e/runs/ci-sequencer-attest-v040-gate-2",
+                 # GitHub's runs the table's statuses cite since the evidence wording was dated (k36 M2)
+                 "docs/port-v0.4.0/ci-82594a81", "docs/port-v0.4.0/ci-seq-82594a81", "docs/port-v0.4.0/ci-51a246c2",
+                 "docs/port-v0.4.0/ci-seq-51a246c2")
 
 # The port's unpublished development history: ids the catalogue and records name, published as one commit.
 UNPUBLISHED = "docs/port-v0.4.0/unpublished-commits.txt"
