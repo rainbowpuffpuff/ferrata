@@ -12,7 +12,11 @@ vault/script/deploy.sh and DeployVault.s.sol):
   - the signer is `deployer`, the endpoint is chain 11155111, nothing of the deployer's is pending;
   - the programs are RISC Zero 3.1's (docs/image-ids.md; LEZ v0.4.0's in checkpoint/results/lez-0-4-0/): a rule (B)
     program and the rule (A) program of the same block layout (LAYOUTS_31), and the release program; lezConfigId and
-    genesisState are set; 1 <= tMin <= nMin;
+    genesisState are set; 1 <= tMin <= nMin; LEZ v0.4.0's programs before internal review F-1 (PRE_F1_LEZ040, 17-word
+    journals) are refused: no vault deploys them;
+  - the vault deployed is the one the rule (B) program's journal is for: FerrataVaultV040 for LEZ v0.4.0's post-F-1
+    programs (journal word 17, the checkpoint-fee recipient), FerrataVault (v5) for the release candidates' programs
+    (`vault_contract`; DeployVault.s.sol's FERRATA_VAULT_CONTRACT), and read back from the vault's code;
   - lezConfigId is the hash of the LEZ bridge configuration the params carry (`lezConfig`), and that configuration
     names Sepolia and `expect_vault`: a vault deployed with another zone's configuration could never take a checkpoint;
     its bridge build is LEZ v0.4.0's (LEZ040_BRIDGES) exactly when the checkpoint program is v0.4.0's (among the
@@ -49,11 +53,23 @@ IDS_31 = {
     "checkpoint": "0x7c93425e9b6fedbd0d79092b3a0b6c164b9a6ee250b9e2e89b26a7fadc4497c1",
     "checkpoint_0_3_5": "0x9140ec7479debc9b40529b0805095d4cfdef93a1e0500c6687a1d7ec4d7c42de",
     "release": "0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd",
-    # checkpoint/results/lez-0-4-0/README.md: the checkpoint guests for LEZ v0.4.0 zones (checkpoint-core's lez-0-4-0
-    # build; the same RISC Zero 3.1 toolchain). A v0.4.0 zone's vault pins these two together, with the same release.
+    # The checkpoint guests for LEZ v0.4.0 zones (checkpoint-core's lez-0-4-0 build; the same RISC Zero 3.1 toolchain)
+    # since internal review F-1: journal word 17 is the checkpoint-fee recipient, which only FerrataVaultV040 reads
+    # (docs/port-v0.4.0/image-ids/desktop-checkpoint-e2bf4168/). A v0.4.0 zone's vault pins these two together, with
+    # the same release.
+    "checkpoint_b_lez040": "0x839ee9f3080e5061d351ad2abd60615fd362048254a603f0870f3cae809cc61b",
+    "checkpoint_lez040": "0x250c31cea8db607a4bb0f130603b3369fde3ffbf1259d59cb53157217e38f34f",
+}
+# LEZ v0.4.0's checkpoint guests before F-1 (17-word journals: FerrataVault credits a candidate's checkpoint fee to its
+# sender, so a cancelled or revoked candidate's seal could be submitted again by anyone; the record
+# docs/port-v0.4.0/image-ids/laptop-checkpoint-1337812b/, superseded): refused, never deployed.
+PRE_F1_LEZ040 = {
     "checkpoint_b_lez040": "0x04a6ba29daefeb1472969677699cbfa6fb8cf937ea34e4632bdd293e75b36e7f",
     "checkpoint_lez040": "0xfb78cb9317aa041ca732dc5c5c56073d80539bcac1f193cd0bfe05cfd3bc8b53",
 }
+# FerrataVaultV040's submission (the prover its proof names is an argument), whose selector only that vault's code has.
+SUBMIT_WITH_PROVER = ("submitCandidate((uint32,uint32,bytes32,bytes32,bytes32,uint64,uint64,bool,bytes32,uint64,bytes32,"
+                      "uint32,uint32),address,bytes)")
 # The rule (B) and rule (A) programs of each block layout, by rule (B)'s id: a vault records both (rule (A)'s is unused
 # under rule (B)), and a pair taken from two layouts records a vault no zone matches.
 LAYOUTS_31 = {
@@ -136,7 +152,14 @@ def _int(text: str) -> int:
 def programs(b: str, ca: str, r: str) -> str:
     """The block layout a deployment's programs read (`b` checkpointImageIdB, `ca` checkpointImageIdA, `r`
     releaseImageId; lower-case hex), or Stop: a RISC Zero 3.1 rule (B) program, the rule (A) program of the same layout
-    (LAYOUTS_31), and the release program."""
+    (LAYOUTS_31), and the release program; never LEZ v0.4.0's programs before F-1 (PRE_F1_LEZ040)."""
+    for key, given in (("checkpointImageIdB", b), ("checkpointImageIdA", ca)):
+        for name, old in PRE_F1_LEZ040.items():
+            if given == old:
+                raise Stop(f"{key} {given} is {name} before internal review F-1 (a 17-word journal: the checkpoint fee "
+                           "would go to whoever submits a candidate, and anyone could resubmit a cancelled one's seal); "
+                           f"LEZ v0.4.0's programs are checkpoint_b_lez040 {IDS_31['checkpoint_b_lez040']} and "
+                           f"checkpoint_lez040 {IDS_31['checkpoint_lez040']}, for FerrataVaultV040")
     if b not in LAYOUTS_31:
         raise Stop(f"checkpointImageIdB {b} is not a RISC Zero 3.1 checkpoint_b (docs/image-ids.md, "
                    "checkpoint/results/lez-0-4-0/README.md)")
@@ -151,6 +174,12 @@ def programs(b: str, ca: str, r: str) -> str:
                    f"program of {layout} is {want}" + ("; LEZ v0.4.0's programs go together (checkpoint_lez040 and "
                    "checkpoint_b_lez040, checkpoint/results/lez-0-4-0/README.md)" if v040 else ""))
     return layout
+
+
+def vault_contract(b: str) -> str:
+    """The vault for the rule (B) program `b` (lower-case hex): FerrataVaultV040 for LEZ v0.4.0's (18-word journals, the
+    prover word 17), FerrataVault for the release candidates' (17 words)."""
+    return "FerrataVaultV040" if b == IDS_31["checkpoint_b_lez040"] else "FerrataVault"
 
 
 class Run:
@@ -284,7 +313,8 @@ class Run:
             if self.cast("code", self.expect, rpc=rpc) not in ("0x", ""):
                 raise Stop(f"a contract is already at --expect-vault {self.expect} and there is no record {self.name}: "
                            "find the record (the Volume) before anything else is sent")
-            names = ["Groth16 verifier 3.1.0", "emergency stop", "library FerrataRegistry", "vault", "test token"]
+            names = ["Groth16 verifier 3.1.0", "emergency stop", "library FerrataRegistry",
+                     f"vault ({vault_contract(self.programs[0])})", "test token"]
             predicted = [self.cast("compute-address", frm, "--nonce", str(self.latest + i)).split()[-1] for i in range(5)]
             for i, (n_, x) in enumerate(zip(names, predicted)):
                 self.say(f"  nonce {self.latest + i}: {n_} at {x}")
@@ -309,7 +339,8 @@ class Run:
         env.update(FERRATA_MODE="B", FERRATA_GAS_RULE="eip8037", FERRATA_PARAMS=f"deployments/{rec_name}.params.json",
                    ETH_FROM=self.frm, FERRATA_FREEZE_AUTHORITY=self.freeze, FERRATA_WATCHERS=",".join(self.watchers),
                    FERRATA_EXPECT_VAULT=self.expect, FERRATA_OUT=f"deployments/{rec_name}.json",
-                   FERRATA_LOG_DIR=str(logs), FERRATA_GAS_MARGIN_PCT="125")
+                   FERRATA_LOG_DIR=str(logs), FERRATA_GAS_MARGIN_PCT="125",
+                   FERRATA_VAULT_CONTRACT=vault_contract(self.programs[0]))
         if self.delta:
             env["FERRATA_DELTA"] = str(self.delta)
         anvil, keydir, stop_commits, committer = None, None, threading.Event(), None
@@ -411,6 +442,9 @@ class Run:
             "stop verifier": c(s, "verifier()(address)"),
             "vault verifier": c(v, "verifier()(address)"),
             "checkpointImageId": c(v, "checkpointImageId()(bytes32)"),
+            # FerrataVaultV040's code alone holds PUSH4 <selector> of SUBMIT_WITH_PROVER in its dispatcher.
+            "vault contract": "FerrataVaultV040" if "63" + self.cast("sig", SUBMIT_WITH_PROVER)[2:].lower()
+                              in self.cast("code", v, rpc=rpc).lower() else "FerrataVault",
             "releaseImageId": c(v, "releaseImageId()(bytes32)"),
             "lezConfigId": c(v, "lezConfigId()(bytes32)"),
             "genesisState": c(v, "genesisState()(bytes32)"),
@@ -437,7 +471,9 @@ class Run:
             ("stop: owner renounced, not paused, wraps the verifier",
              got["stop owner"] == ZERO and got["stop paused"] == "false" and low(got["stop verifier"]) == low(g)),
             ("vault -> stop", low(got["vault verifier"]) == low(s)),
-            ("programs", low(got["checkpointImageId"]) == self.programs[0] and low(got["releaseImageId"]) == self.programs[2]),
+            ("programs, and the vault for their journal",
+             low(got["checkpointImageId"]) == self.programs[0] and low(got["releaseImageId"]) == self.programs[2]
+             and got["vault contract"] == vault_contract(self.programs[0])),
             ("configuration and genesis", low(got["lezConfigId"]) == low(p["lezConfigId"]) and low(got["genesisState"]) == low(p["genesisState"])),
             ("rule (B), nMin/tMin", got["mode"] == "1" and got["nMin, tMin"] == (p["nMin"], p["tMin"])),
             ("admin = deployer, freeze authority, watchers",
