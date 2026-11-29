@@ -738,7 +738,7 @@ impl Devnet {
         let input = eth::deposit_calldata(token, denomination, B256::from(commitment), j);
         let signer = eth::keystore_signer(&self.user_ks, &self.password)?;
         let sp = eth::signing_provider(&self.rpc, signer)?;
-        let receipt = eth::send(&sp, self.user_addr, self.vault, input, U256::from(price.total), 1).await?;
+        let receipt = eth::send(&sp, self.ctx.chain_id, self.user_addr, self.vault, input, U256::from(price.total), 1).await?;
         Ok(json!({
             "tx_hash": receipt.transaction_hash.to_string(),
             "block": receipt.block_number,
@@ -1115,6 +1115,7 @@ impl Devnet {
         let sp = eth::signing_provider(&self.rpc, signer)?;
         let receipt = eth::send(
             &sp,
+            self.ctx.chain_id,
             self.relayer_addr,
             self.vault,
             release::calldata(&plan, Bytes::from(SEAL.to_vec())),
@@ -1528,7 +1529,7 @@ impl Devnet {
         let signer = eth::keystore_signer(&self.relayer_ks, &self.password)?;
         let sp = eth::signing_provider(&self.rpc, signer)?;
         let calldata = eth::release_calldata(request, Bytes::from(SEAL.to_vec()));
-        let receipt = eth::send(&sp, self.relayer_addr, self.vault, calldata, U256::ZERO, 1).await?;
+        let receipt = eth::send(&sp, self.ctx.chain_id, self.relayer_addr, self.vault, calldata, U256::ZERO, 1).await?;
         let paid = self.p.get_balance(recipient).await? - before;
         Ok(json!({
             "tx_hash": receipt.transaction_hash.to_string(),

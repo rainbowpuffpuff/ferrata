@@ -1009,7 +1009,7 @@ async fn deposit_scan_claim_burn_release_and_recovery() -> Result<()> {
         let sp = eth::signing_provider(&rpc, signer)?;
         let price = eth::deposit_price(&p, vault, eth::ETH, 0).await?;
         let input = eth::deposit_calldata(eth::ETH, 0, B256::repeat_byte(7), 0);
-        eth::send(&sp, keystores[0].1, vault, input, U256::from(price.total), 1).await.expect_err("a stale j")
+        eth::send(&sp, 1, keystores[0].1, vault, input, U256::from(price.total), 1).await.expect_err("a stale j")
     };
     println!("stale j: {refused}");
     ensure!(refused.to_string().contains("WrongDepositIndex"), "the vault's error is named");
@@ -1699,7 +1699,7 @@ async fn deposit_scan_claim_burn_release_and_recovery() -> Result<()> {
     .await?;
     let before = p.get_balance(recipient).await?;
     let sp = eth::signing_provider(&rpc, eth::keystore_signer(other_ks, &password)?)?;
-    let sender = flow::Signer { p: sp.clone(), address: keystores[1].1 };
+    let sender = flow::Signer { p: sp.clone(), address: keystores[1].1, chain_id: 1 };
     // Freezes on Ethereum (U.08): the vault's releases, then ETH's, frozen by its freeze authority: the tool refuses
     // the release before signing with the vault's error, the freeze's end and what to do, naming no burn; lifted,
     // the same release is sent below.
@@ -1784,7 +1784,7 @@ async fn deposit_scan_claim_burn_release_and_recovery() -> Result<()> {
         "{again:#}"
     );
     let twice =
-        eth::send(&sp, keystores[1].1, vault, release::calldata(&rplan, Bytes::from(SEAL.to_vec())), U256::ZERO, 1)
+        eth::send(&sp, 1, keystores[1].1, vault, release::calldata(&rplan, Bytes::from(SEAL.to_vec())), U256::ZERO, 1)
             .await
             .expect_err("released");
     ensure!(twice.to_string().contains("NullifierAlreadyUsed"), "{twice}");
@@ -2225,7 +2225,7 @@ async fn deposit_scan_claim_burn_release_and_recovery() -> Result<()> {
     let view = relayer.view(&sp).await?;
     let (_, input) = relayer.plan_release(&sp, &view, &rl::unhex(&journal)?, Bytes::from(rl::unhex(&seal)?)).await?;
     let before = p.get_balance(fresh).await?;
-    let rc = relayer.submit(&sp, input).await?;
+    let rc = relayer.submit(&sp, 1, input).await?;
     let (_, paid) = rl::relay_fee_paid(&rc, relayer_eth).context("a Release paying the relayer")?;
     let relay_fee = flow::release_fees(&eth_side, eth::ETH, ETH_1).await?.3;
     let got = p.get_balance(fresh).await? - before;
@@ -2392,6 +2392,7 @@ async fn deposit_scan_claim_burn_release_and_recovery() -> Result<()> {
         redirected.recipient = relayer_eth;
         let refused = eth::send(
             &sp,
+            1,
             relayer_eth,
             vault,
             eth::release_calldata(redirected, Bytes::from(SEAL.to_vec())),
@@ -2406,7 +2407,7 @@ async fn deposit_scan_claim_burn_release_and_recovery() -> Result<()> {
             .await
             .expect_err("another relayer's");
         let before = p.get_balance(relayer_eth).await?;
-        let rc = r.submit(&sp, input).await?;
+        let rc = r.submit(&sp, 1, input).await?;
         let (_, paid) = rl::relay_fee_paid(&rc, relayer_eth).context("a Release paying the relayer")?;
         let gas = U256::from(rc.gas_used) * U256::from(rc.effective_gas_price);
         let gained = p.get_balance(relayer_eth).await? + gas - before;
