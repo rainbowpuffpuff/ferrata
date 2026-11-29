@@ -3,8 +3,9 @@
 #   watcher  the vault's watcher, used by `monitor` (ferrata-bridge-monitor.service), user ferrata-watcher
 #   relayer  sends checkpoints, finalisations and releases (ferrata-bridge-relayer.service), user ferrata-relayer
 # Each is an encrypted Web3 keystore (Foundry's `cast wallet new`) with a random password beside it, both mode 600 in a
-# mode-700 directory its own service user owns. The password reaches `cast` through its environment, never its command
-# line. Nothing here prints, logs or copies a key: only the addresses, also kept in /var/lib/ferrata/bridge/addresses.json.
+# mode-700 directory its own service user owns. The password reaches `cast` through a pseudo-terminal fed by that file,
+# never its command line or environment. `script` echoes the input before cast turns echo off, so its own output is
+# discarded. Nothing here prints, logs or copies a key: only the addresses, also kept in /var/lib/ferrata/bridge/addresses.json.
 # Idempotent: an existing keystore is kept and only checked. Run as root. No Sepolia transaction is sent.
 set -euo pipefail
 CAST="${FERRATA_CAST:-/opt/ferrata/bin/cast}"
@@ -27,8 +28,8 @@ for role in watcher relayer; do
     [ -f "$d/password" ] || ( umask 077; head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > "$d/password" )
     chown "$u:$u" "$d/password"; chmod 600 "$d/password"
     # The keystore's file is `key`; cast's output (the path and the address) stays in the directory, unprinted.
-    as_role "$role" /bin/bash -c \
-      'export CAST_PASSWORD; CAST_PASSWORD="$(cat "$HOME/password")"; exec "$CAST" wallet new "$HOME" key > "$HOME/new.out" 2>&1'
+    as_role "$role" /usr/bin/script -q -e -c \
+      '"$CAST" wallet new "$HOME" key > "$HOME/new.out" 2>&1' /dev/null <"$d/password" > /dev/null
   fi
   chmod 600 "$d/key" "$d/password"
   # The address the keystore decrypts to (also proves the password opens it).

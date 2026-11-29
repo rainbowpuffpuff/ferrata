@@ -39,9 +39,14 @@ fn the_watcher_key_reaches_no_alert_or_node_command() {
     ])
     .run;
     assert!(signer(&a).unwrap().is_some(), "the key is read");
+    assert!(std::env::var_os("FERRATA_TEST_WATCHER_KEY").is_none(), "the parent clears the key after reading it");
 
-    let alerts =
-        Alerts { log: None, cmd: Some(format!("env > {}", alert_env.display())), cmd_level: Some(Level::Info) };
+    let alerts = Alerts {
+        log: None,
+        cmd: Some(format!("env > {}", alert_env.display())),
+        cmd_level: Some(Level::Info),
+        ..Alerts::default()
+    };
     alerts.emit(Level::Critical, "test", 0, serde_json::json!({}));
     let node: NodeSource = format!("cmd:env > {}; exit 1", node_env.display()).parse().unwrap();
     assert!(node.read().is_err(), "the node command exits 1");

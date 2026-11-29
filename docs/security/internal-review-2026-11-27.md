@@ -30,8 +30,10 @@ merge with ADR 0048's vault of 27 November 2026 moved them again.
 `50b396a8` and passes after it: one medium (the monitor's nonce), five low (the vault, the deployment default, the
 verifier check, and in part the monitor's command environment and `admin.sh`). Three fee-code findings went to the fee
 rewrite (ADR 0048, branch `f13-lez`) unchanged. On 29 November 2026 F-1 was fixed for LEZ v0.4.0's checkpoint programs
-and their vault only, with a test that fails on `d86b4eb0` (section 2); it stays open on rc3. The rest are documented
-below with the reason they were not fixed tonight.
+and their vault only, with a test that fails on `d86b4eb0` (section 2); it stays open on rc3. Later on 29 November 2026
+C-4's remaining code paths (timeouts, inherited key material and host key setup) were fixed as recorded below;
+C-4's parent-process `/proc` caveat remains an operator configuration requirement, not something `unsetenv` can
+guarantee away. The rest are documented below with the reason they were not fixed tonight.
 
 | ID | Severity | Where | Finding | Status |
 |---|---|---|---|---|
@@ -43,7 +45,7 @@ below with the reason they were not fixed tonight.
 | S-3 | Low | verifier check | `check-verifier.sh` trusted `SELECTOR()`: a fake verifier, a fake stop, an owned or tripped stop all passed | **fixed** (`68b3e124`) |
 | F-1 | Low | vault, fee code | A cancelled or revoked candidate's public seal can be resubmitted by anyone, who then takes its checkpoint fees | **fixed on the LEZ v0.4.0 path** (`e2bf4168`, `8b468ca6`, 29 Nov 2026: the v0.4.0 checkpoint programs name the fee recipient, `FerrataVaultV040` pays it; a watcher that also proves can still cancel and replace with its own proof, section 2); **open on rc3** (FerrataVault v5 and the release candidates' programs, unchanged) |
 | V-1 | Low | vault | A token the admin registers with a large `unitWeight` can use the shared global release bucket up, floor or not | documented |
-| C-4 | Low | monitor | The watcher key in `--key-env` is inherited by every `sh -c` child; node and alert commands have no timeout | **in part** (`b1be13ab`): not inherited; `/proc` and timeouts open |
+| C-4 | Low | monitor | The watcher key in `--key-env` is inherited by every `sh -c` child; node and alert commands have no timeout | **fixed in code**: `--command-timeout` and environment/file-only key delivery, `command_timeout.rs`, `child_env.rs`, `test_bridge_keys.sh`; the parent's `/proc` needs the documented operator credential setup |
 | C-5 | Low | `deploy.sh` | A Hoodi or Holesky RPC is routed through the Sepolia proxy | open |
 | C-6 | Low | `admin.sh` | No chain or code check (an action on an empty address reports success); `--password` on argv; global caps shown as ETH | **code check fixed** (`17c95788`); the rest open |
 | C-7 | Low | relayer | No replacement of a stuck transaction; a job is booked at the first receipt | open |
@@ -151,6 +153,30 @@ register a token of a given kind, or a deployer to misconfigure, is ranked by wh
   the honest wiring passes; a fake verifier, a fake stop, an owned stop and a tripped stop fail, each for its own
   reason. The checker of `50b396a8` passed all five. `DeployVaultChecks.t.sol` `test_S3_theStopIsCheckedByItsCode`.
 
+### C-4 (Low) — commands are bounded; keys no longer go through a child's environment
+
+- **Where.** `monitor/src/cli.rs` read `--key-env` without clearing it; `alert.rs` and `node.rs` used unbounded blocking
+  waits. `deploy/testnet/host/bin/ferrata-bridge-keys` also gave `cast` a new keystore's password through
+  `CAST_PASSWORD`. The earlier `b1be13ab` change already removed the hidden key from the command's environment.
+- **Fix (29 November 2026, completing the code side).** `--command-timeout` (30 seconds by default, zero refused)
+  applies to every node and alert command in the daemon. `alert::run_with_timeout` drains both output pipes
+  concurrently, and on expiry kills the command's own process group, so a shell's `sleep` or other descendant cannot
+  survive holding a pipe. A node timeout is the ordinary node-read error, leading to `node-unreadable`; an alert
+  timeout is reported on standard error as `alert command failed`, never as success. `cli::signer` clears `--key-env`
+  after copying the key, as well as registering it for removal from later children. Host key setup now feeds the
+  password file through `script`'s pseudo-terminal (its own echo discarded), not through `CAST_PASSWORD` or argv.
+- **Parent process (operator requirement, still documented).** Linux may expose the original environment bytes in
+  `/proc/<pid>/environ` even after `unsetenv`; code cannot guarantee their erasure. Use `--key-file` or an encrypted
+  keystore and password file. `monitor/README.md` gives systemd's
+  `LoadCredential=watcher-key:/etc/ferrata/watcher-key` with
+  `--key-file ${CREDENTIALS_DIRECTORY}/watcher-key`; the supplied watcher and relayer units already use files.
+- **Tests.** `monitor/tests/command_timeout.rs`: a 30-second default, CLI override and zero refusal; hanging node and
+  alert commands each fail/return within their short test deadline and their descendants cannot write a late marker.
+  `monitor/tests/child_env.rs` additionally requires the parent's variable cleared and keeps the no-child-key and
+  control-variable checks. `deploy/testnet/tests/test_bridge_keys.sh` runs the real pinned `cast` with a stand-in
+  environment/argv capture: the password only reaches its prompt, launcher output is discarded, and the key/password
+  files are `0600`.
+
 ### F-1 (Low), on the LEZ v0.4.0 path only — the checkpoint fee follows the proof, not its sender
 
 - **Where.** `vault/src/FerrataVault.sol` `submitCandidate` stores `prover: msg.sender`; the checkpoint journal (17
@@ -241,14 +267,6 @@ candidate recorded (`FerrataRegistry.releaseFeesAndPayouts`).
   (`FerrataRegistry.sol:68`, `:448`; `FerrataVault.sol:1486-1497`). Needs a malicious admin and its own token on LEZ.
   Fix needs a design decision (per-token reservations of the floor, or a weight bound against it); written into
   `vault/README.md`'s note on the floor.
-- **C-4 (Low), monitor; in part.** `monitor/src/cli.rs:114-116` read `--key-env` and left the variable set;
-  `alert.rs` and `node.rs` ran `sh -c` with the environment inherited, so an alert or node command saw the watcher
-  key. Changed: every command runs through `alert::shell`, without the variables `cli::signer` hid, so the key is no
-  longer in a command's own environment; `monitor/tests/child_env.rs` fails on `50b396a8` (the alert command saw the
-  key) and passes now, a control variable still reaching the commands. Not changed (final review round): a command
-  running as the monitor's user can still read the monitor's `/proc/<pid>/environ`, which keeps the environment the
-  monitor started with; `monitor/README.md` now says to prefer `--key-file` or the keystore where those commands are
-  not fully trusted. Open too: neither command has a timeout, so a hung one stops the poll loop without an alert.
 - **C-5 (Low), `vault/script/deploy.sh:52-59`.** The chain id is read from the RPC but the network proxy is always
   `pubnet_up sepolia`, so a Hoodi or Holesky deployment would be routed to Sepolia's endpoints (by reading
   `scripts/pubnet.py`; not run). Fix: map the chain id to its network, refuse others.
@@ -335,6 +353,8 @@ cd vault && forge test --match-path 'test/{InternalReview,LezReceiptUnsound,Depl
 cd vault && forge test --match-path 'test/{real/Rc3JournalWords,invariant/EntitlementInvariants}.t.sol'
 bash vault/script/test-check-verifier-local.sh                    # anvil
 bash vault/script/test-admin.sh                                   # anvil; C-6
-cd monitor && cargo test --locked --test nonce --test child_env   # nonce: anvil
+cd monitor && cargo test --locked --test nonce --test child_env --test command_timeout   # nonce: anvil
+bash deploy/testnet/tests/test_bridge_keys.sh                        # C-4 host setup, throwaway key only
+python3 -I deploy/testnet/tests/test_units.py
 python3 -I scripts/verify.py r8-risc0-selectors r8-phase-split && python3 -I scripts/test_verify_sec.py
 ```

@@ -44,6 +44,9 @@ pub struct RunArgs {
     pub alert_cmd: Option<String>,
     #[arg(long, default_value = "warn", value_parser = parse_level)]
     pub alert_level: Level,
+    /// Seconds a node or alert command, including its descendants, may run (0 is refused).
+    #[arg(long, default_value_t = crate::alert::DEFAULT_COMMAND_TIMEOUT.as_secs(), value_parser = clap::value_parser!(u64).range(1..))]
+    pub command_timeout: u64,
     /// First block to scan when there is no state file (the vault's deployment block).
     #[arg(long, default_value_t = 0)]
     pub start_block: u64,
@@ -114,6 +117,7 @@ pub fn signer(a: &RunArgs) -> Result<Option<PrivateKeySigner>> {
     if let Some(var) = &a.key_env {
         let hexed = std::env::var(var).with_context(|| format!("{var} is not set"))?;
         crate::alert::hide_env(var);
+        std::env::remove_var(var);
         return Ok(Some(hexed.trim().parse().context("the watcher key does not parse")?));
     }
     if let Some(p) = &a.key_file {
@@ -158,13 +162,19 @@ pub async fn run(a: RunArgs, stop: Option<tokio::sync::watch::Receiver<bool>>) -
         });
         chain.me = Some(from);
     }
-    let alerts = Alerts { log: a.alert_log.clone(), cmd: a.alert_cmd.clone(), cmd_level: Some(a.alert_level) };
+    let alerts = Alerts {
+        log: a.alert_log.clone(),
+        cmd: a.alert_cmd.clone(),
+        cmd_level: Some(a.alert_level),
+        cmd_timeout: Duration::from_secs(a.command_timeout),
+    };
     let cfg = Config {
         vault: a.vault,
         nodes: a.nodes,
         state: a.state,
         start_block: a.start_block,
         poll: Duration::from_secs(a.poll),
+        command_timeout: Duration::from_secs(a.command_timeout),
         max_polls: a.max_polls,
         b_lag_grace: a.b_lag_grace,
         delta_g: a.delta_g,

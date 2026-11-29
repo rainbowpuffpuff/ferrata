@@ -31,6 +31,8 @@ pub struct Config {
     pub state: PathBuf,
     pub start_block: u64,
     pub poll: Duration,
+    /// A node or alert command may not run past this deadline.
+    pub command_timeout: Duration,
     /// Stop after this many polls (tests and one-shot runs); `None` runs until a signal.
     pub max_polls: Option<u64>,
     pub b_lag_grace: u64,
@@ -199,7 +201,7 @@ impl Ctx {
         let mut views: Vec<NodeView> = Vec::new();
         let mut unreadable = Vec::new();
         for src in &self.cfg.nodes {
-            match src.read() {
+            match src.read_with_timeout(self.cfg.command_timeout) {
                 Ok(v) => views.push(v),
                 Err(e) => unreadable.push((src.label(), format!("{e:#}"))),
             }

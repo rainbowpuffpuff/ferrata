@@ -82,18 +82,34 @@ reads the sequencer's RPC directly is not built.
 
 ```sh
 cargo build --release            # its own workspace, like cli/ (alloy 1.8.3, attestor-core by path)
-MONITOR_KEY=… target/release/monitor run --rpc http://127.0.0.1:8545 --vault 0x… \
+target/release/monitor run --rpc http://127.0.0.1:8545 --vault 0x… \
   --node file:/var/lib/ferrata/node-view.json --state /var/lib/ferrata/monitor-state.json \
-  --key-env MONITOR_KEY --alert-log /var/log/ferrata/alerts.jsonl --alert-cmd '/usr/local/bin/page-me' \
-  --start-block <the vault's deployment block>
+  --key-file /var/lib/ferrata/watcher-key --alert-log /var/log/ferrata/alerts.jsonl \
+  --alert-cmd '/usr/local/bin/page-me' --command-timeout 30 --start-block <the vault's deployment block>
 ```
 
-- **Key.** The watcher key is given through `--key-env VAR` (hex in the environment), `--key-file FILE`
-  (hex in a file only the monitor's user reads) or `--keystore FILE --password-file FILE`, never on the
-  command line. A monitor without a key, or with
-  `--dry-run`, decides and raises alerts but sends nothing. With `--key-env` the variable is kept out of the alert
-  and node commands' environment, but a command running as the monitor's user can still read the monitor's own
-  `/proc/<pid>/environ`: where those commands are not fully trusted, prefer `--key-file` or the keystore.
+- **Key.** Prefer `--key-file FILE` (hex in a file only the monitor's user reads) or
+  `--keystore FILE --password-file FILE`. `--key-env VAR` remains for compatibility: the monitor reads the key, clears
+  the variable, and keeps it out of alert and node commands. Never put a key on the command line. A monitor without a
+  key, or with `--dry-run`, decides and raises alerts but sends nothing.
+
+  Clearing an inherited variable does **not** guarantee erasure of the initial environment bytes exposed by Linux's
+  `/proc/<pid>/environ` to the same user (and root). Do not start the monitor with a secret in its parent environment
+  where commands or other same-UID processes are not fully trusted. For a systemd service, use a per-service credential
+  instead; the source is a `0600`, root-owned file outside the repository:
+
+  ```ini
+  [Service]
+  LoadCredential=watcher-key:/etc/ferrata/watcher-key
+  ExecStart=/opt/ferrata/bin/monitor run … --key-file ${CREDENTIALS_DIRECTORY}/watcher-key
+  ```
+
+  The supplied `deploy/testnet` watcher and relayer units already use encrypted keystores and password files, not
+  secret-bearing environment variables.
+- **Command deadlines.** `--command-timeout SECONDS` (default 30, zero refused) bounds each `--node cmd:…` and
+  `--alert-cmd` invocation, including descendants holding its pipes. A node timeout is a node-read failure (and the
+  usual `node-unreadable` alert); an alert timeout is reported on standard error as an alert-command failure. The shell
+  and its process group are killed at the deadline.
 - **Alerts.** Each alert is one JSON line on standard error and in `--alert-log`. Alerts of at least
   `--alert-level` (warn) also go to `--alert-cmd`, which gets the line on its standard input. Kinds:
   `started`, `stopped`, `candidate-passed`, `candidate-waiting`, `cancelled`, `cancel-failed`, `late`,

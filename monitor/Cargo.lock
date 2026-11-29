@@ -1916,6 +1916,7 @@ dependencies = [
  "clap",
  "ed25519-dalek",
  "hex",
+ "libc",
  "serde",
  "serde_json",
  "tokio",
