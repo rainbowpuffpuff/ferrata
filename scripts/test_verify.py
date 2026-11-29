@@ -282,7 +282,7 @@ class EvidenceRowsFinal(TamperCase):
             ("docs/requirements-status.md", "each released once for 99,900,000 base units",
              "each released once for 99,000,000 base units", "RFP-022 F.7"),
             ("docs/EVIDENCE.md", "(n = 5, t = 4)", "(n = 5, t = 3)", "EVIDENCE row 280"),
-            # Review r1 (Kimi) M2: the proving times and the replays the rows state are held too.
+            # Review r1 (a second reviewer) M2: the proving times and the replays the rows state are held too.
             ("docs/EVIDENCE.md", "the prover's own wall time 92.2 s for the checkpoint", "the prover's own wall time 1.0 s for the checkpoint",
              "EVIDENCE row 279"),
             ("docs/EVIDENCE.md", "the client's waits 193.8 s, 14.4 s, 18.9 s", "the client's waits 1 s, 2 s, 3 s", "EVIDENCE row 280"),

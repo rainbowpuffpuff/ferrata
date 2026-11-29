@@ -5,7 +5,7 @@
 explorer as `test/replay040.py` serves it, a loopback replay of a LEZ v0.4.0 sequencer over the blocks LEZ v0.4.0's
 own sequencer served in the recorded live run (`cli/results/v040-standalone-1/blocks/`, blocks 3-5) and their
 receipts. Expected values come from that record (`facts.json`, the block JSON), not from the page. Nothing left
-127.0.0.1. Written by a Kimi worker and re-run here.
+127.0.0.1. Written by a second reviewer and re-run here.
 
 **14 of 14 checks** ([`record.json`](record.json)): the home page's activity and block list show blocks 3-5 and the
 three transfers' amounts; block 3 lists its three transactions in order and its hash recomputes equal in the browser;

@@ -19,10 +19,10 @@ that says "in CI" is met by the workflow and shown by the same commands run on t
 first GitHub run is the owner's push. Box runs: the Modal build box (Linux x86-64), RISC Zero dev mode unless
 stated.
 
-**Attribution.** Five commits were drafted by GLM 5.3 workers and reviewed and finished by Claude Code
+**Attribution.** Five commits were drafted by a second reviewer and reviewed and finished by Claude Code
 (claude-opus-5-5): `053f3051` (row map, macOS CI), `509251e6` (catalog), `badb4775` (VS.3), `ddbbf24c`
-(migration), `3d4a86b0` (sequencer). Each carries `Assisted-by: Claude Code (glm-5.3)` before the Opus trailer
-(the owner's decision, 21 November 2026), and its message says what the worker drafted and what was done after.
+(migration), `3d4a86b0` (sequencer). Each carries the second reviewer's attribution trailer before the Opus trailer
+(the owner's decision, 21 November 2026), and its message says what the reviewer drafted and what was done after.
 Every other commit is Claude Code (claude-opus-5-5) alone. The history was rewritten by message only (trees
 unchanged) after each review; the commit ids here are the current ones.
 

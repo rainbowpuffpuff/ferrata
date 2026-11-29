@@ -304,7 +304,7 @@ class Lez040VerifyTamperTests(unittest.TestCase):
         self._altered("lez040-catalogue", edit, "is not a run's record")
 
     def test_53_catalogue_a_marker_in_a_comment_is_not_v040(self):
-        """review (Kimi 17): `# v0.4.0` after a CI test passed the v0.4.0 rule."""
+        """a second reviewer's review 17: `# v0.4.0` after a CI test passed the v0.4.0 rule."""
         def edit(root):
             target = root / "lez/scripts/test_lez_select.py"
             target.parent.mkdir(parents=True, exist_ok=True)

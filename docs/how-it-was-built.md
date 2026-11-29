@@ -36,17 +36,17 @@ trailer: 502 name `claude-opus-5-5` and 35 `claude-fable-5-2` (counted with
 `git rev-list --count b4ad05f` and `git log --format=%B b4ad05f | grep '^Assisted-by' | sort | uniq -c`).
 The two commits of 04:37 CET on 11 November are the last without it; every commit since carries one.
 
-Some drafts were written with GLM 5.3 through Claude Code and reviewed by Opus; their commits carry
-`Assisted-by: Claude Code (glm-5.3)`, beside the Opus trailer where Opus finished or rewrote them.
+Some drafts were written by a second reviewer through Claude Code and reviewed by Opus; their commits carry that
+reviewer's own `Assisted-by` trailer, beside the Opus trailer where Opus finished or rewrote them.
 
 Two pieces merged on 23 November 2026 were drafted outside Opus. The CI changes (the sharded `lez-harness`
 matrix and its coverage guard, the daily unsharded run in `lez-full.yml`, the concurrency groups, the step
 timeouts, the macOS runner and the round trip's bounded forge deploy) were drafted by Gemini 4 Neon through
 Antigravity; their commits carry `Assisted-by: Antigravity (gemini-4-neon-xhigh)`. The performance-records test
-(`scripts/test_perf_records.py`) and the operator guide's section on stall detection (§3.5) were drafted by
-GLM 5.3 through Claude Code (`Assisted-by: Claude Code (glm-5.3)`). Opus (`claude-opus-5-5`) reviewed each
-twice in a separate context, its drafter fixed the findings, and Opus merged both and folded the status
-changes they proposed into the status documents.
+(`scripts/test_perf_records.py`) and the operator guide's section on stall detection (§3.5) were drafted by a
+second reviewer through Claude Code (its `Assisted-by` trailer in those commits). Opus (`claude-opus-5-5`) reviewed
+each twice in a separate context, its drafter fixed the findings, and Opus merged both and folded the status changes
+they proposed into the status documents.
 
 The Helios step-path oracle (RFP-021 R.6: `crates/ferrata-spectests/tests/helios_step_oracle.rs`,
 `scripts/helios-oracle-full.sh`), merged on 25 November 2026, was drafted by Gemini 4 Neon through Antigravity and

@@ -5,7 +5,7 @@ UTC, on `lez-040-clients` after the final review's fixes (the commit that rewrot
 daa16c80 with the test's first version): headless Chromium (Playwright) on the
 wallet as `test/pwa_serve.py` serves it, its `/rpc` passed to `test/v040_stub.py`, a loopback stand-in answering as a
 LEZ v0.4.0 sequencer (`getSequencerStatus` with a `state`, receipts; it keeps balances and nonces and records each
-wire it receives). Nothing left 127.0.0.1. Written by a Kimi worker and re-run here.
+wire it receives). Nothing left 127.0.0.1. Written by a second reviewer and re-run here.
 
 **13 of 13 checks** ([`record.json`](record.json)): the page says LEZ v0.4.0; imported from BIP-39's all-`abandon`
 test phrase, its receive view shows a 66-hex admission key starting 00 and the receive code node computes with
