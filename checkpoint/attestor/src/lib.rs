@@ -1464,6 +1464,43 @@ pub fn attestation_from_json(v: &Value) -> Result<SignedAttestation> {
 
 // ---- the collector ---------------------------------------------------------------------------------
 
+/// The post-F-1 v0.4.0 input's trailing checkpoint-fee recipient. Release-candidate inputs have no such field.
+#[cfg(feature = "lez-0-4-0")]
+pub type InputProver = checkpoint_core::Address;
+#[cfg(not(feature = "lez-0-4-0"))]
+pub type InputProver = ();
+
+/// Decode a complete checkpoint input for this build. The v0.4.0 programs put the prover after the rule's strict
+/// encoding, so split that field before decoding and return it for the caller to restore after re-encoding.
+pub fn decode_input(bytes: &[u8]) -> Result<(CheckpointInputB<'_>, InputProver)> {
+    #[cfg(feature = "lez-0-4-0")]
+    {
+        let (rule, prover) = checkpoint_core::lez_0_4_0::prover::split(bytes)
+            .map_err(|e| anyhow!("v0.4.0 checkpoint input prover: {e:?}"))?;
+        let input = CheckpointInputB::decode(rule).map_err(|e| anyhow!("rule input: {e:?}"))?;
+        Ok((input, prover))
+    }
+    #[cfg(not(feature = "lez-0-4-0"))]
+    {
+        let input = CheckpointInputB::decode(bytes).map_err(|e| anyhow!("base input: {e:?}"))?;
+        Ok((input, ()))
+    }
+}
+
+/// Encode a rule input and restore the field that [`decode_input`] split off. This is the identity on rc3 inputs.
+pub fn encode_input(input: &CheckpointInputB<'_>, prover: InputProver) -> Result<Vec<u8>> {
+    #[cfg(feature = "lez-0-4-0")]
+    {
+        checkpoint_core::lez_0_4_0::prover::append(&input.encode(), &prover)
+            .map_err(|e| anyhow!("v0.4.0 checkpoint input prover: {e:?}"))
+    }
+    #[cfg(not(feature = "lez-0-4-0"))]
+    {
+        let () = prover;
+        Ok(input.encode())
+    }
+}
+
 /// Why the collector left an attestation out.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Dropped {
@@ -1490,7 +1527,7 @@ pub struct Collected {
 /// refuses when fewer than `t(n)` are valid. The pre-check uses the parent state's key set, so it
 /// needs an input that applies no key rotation.
 pub fn collect(base: &[u8], attestations: &[SignedAttestation]) -> Result<Collected> {
-    let mut input = CheckpointInputB::decode(base).map_err(|e| anyhow!("base input: {e:?}"))?;
+    let (mut input, prover) = decode_input(base).map_err(|e| anyhow!("base input: {e}"))?;
     let deployment = deployment_of(&input.config);
     // K: the parent's set, or the set of the input's last rotation (whose signatures and floors the
     // program checks; the collector only needs the set the attestations must be over).
@@ -1526,14 +1563,14 @@ pub fn collect(base: &[u8], attestations: &[SignedAttestation]) -> Result<Collec
     let have = u32::try_from(chosen.len())?;
     ensure!(have >= t, "too few attestations: {have} valid, t(n = {n}) = {t} needed; dropped {dropped:?}");
     input.attestations = chosen;
-    Ok(Collected { input: input.encode(), kept, dropped, n, t })
+    Ok(Collected { input: encode_input(&input, prover)?, kept, dropped, n, t })
 }
 
 /// `base` with exactly `attestations`, unchecked: for inputs the checkpoint program must refuse.
 pub fn assemble_unchecked(base: &[u8], attestations: &[SignedAttestation]) -> Result<Vec<u8>> {
-    let mut input = CheckpointInputB::decode(base).map_err(|e| anyhow!("base input: {e:?}"))?;
+    let (mut input, prover) = decode_input(base).map_err(|e| anyhow!("base input: {e}"))?;
     input.attestations = attestations.to_vec();
-    Ok(input.encode())
+    encode_input(&input, prover)
 }
 
 /// The real-blocks input `realblocks/out/real-lab-186-202.input` was written (31fc7ae) before rule (B)
@@ -1763,7 +1800,9 @@ fn config_op<'a>(input: &CheckpointInputB<'a>, change: &ConfigChange<'a>) -> Res
 /// The native run of the rule and the fixture meta the checkpoint host reads (`host bench`, `prove`):
 /// with `expect`, the run must refuse with an error whose name starts with it.
 pub fn fixture_meta(name: &str, bytes: &[u8], description: &str, expect: Option<&str>) -> Result<Value> {
-    let input = CheckpointInputB::decode(bytes).map_err(|e| anyhow!("input: {e:?}"))?;
+    let (input, prover) = decode_input(bytes)?;
+    #[cfg(not(feature = "lez-0-4-0"))]
+    let () = prover;
     let blocks = input.blocks.len();
     let block_bytes: usize = input.blocks.iter().map(|b| b.len()).sum();
     let txs: u32 = input
@@ -1792,9 +1831,16 @@ pub fn fixture_meta(name: &str, bytes: &[u8], description: &str, expect: Option<
     });
     match (run_b(&input), expect) {
         (Ok(outcome), None) => {
-            let journal = outcome.journal.encode();
+            #[cfg(not(feature = "lez-0-4-0"))]
+            let journal = outcome.journal.encode().to_vec();
+            #[cfg(feature = "lez-0-4-0")]
+            let journal = checkpoint_core::lez_0_4_0::prover::journal(&outcome.journal, &prover).to_vec();
             meta["journal"] = json!(hex::encode(journal.as_slice()));
             meta["journal_sha256"] = json!(hex::encode(sha256_parts(&[journal.as_slice()])));
+            #[cfg(feature = "lez-0-4-0")]
+            {
+                meta["prover"] = json!(format!("0x{}", hex::encode(prover)));
+            }
             meta["native"] = json!(format!(
                 "accepted: n = {}, t = {}, {} attestations counted, producer {}",
                 outcome.journal.n,

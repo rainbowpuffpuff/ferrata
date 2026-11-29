@@ -18,7 +18,7 @@ use checkpoint_core::hash::sha256_parts;
 use checkpoint_core::input::CheckpointInputB;
 use checkpoint_core::lez_0_4_0::{hash_parsed_block, parse_block, NoVisitor, BLOCK_HASH_PREFIX};
 use ferrata_attestor::{
-    attestation_from_json, devnet_lez_standin, final_tier, run_b, AttestorState, LastSigned, NodeAnswers,
+    attestation_from_json, decode_input, devnet_lez_standin, final_tier, run_b, AttestorState, LastSigned, NodeAnswers,
 };
 use serde_json::{json, Value};
 use support::*;
@@ -264,6 +264,12 @@ fn the_v040_cli_runs_the_zone_from_layout_to_an_accepted_rule_b_input() {
     assert_eq!(verified.matches("verifies (channel key").count(), 2, "{verified}");
     assert_eq!(verified.matches("tip 107)").count(), 2, "{verified}");
 
+    // realblocks-crown writes this post-F-1 form: the strict rule encoding followed by the fee recipient.
+    let prover = [0x42; 20];
+    let bound =
+        checkpoint_core::lez_0_4_0::prover::append(&fs::read(d.join("rekeyed.input")).unwrap(), &prover).unwrap();
+    fs::write(d.join("rekeyed.input"), bound).unwrap();
+
     let too_few = cli(
         &d,
         [
@@ -303,12 +309,40 @@ fn the_v040_cli_runs_the_zone_from_layout_to_an_accepted_rule_b_input() {
         ],
     );
     let collected = fs::read(d.join("collected.input")).unwrap();
-    assert_eq!(CheckpointInputB::decode(&collected).unwrap().attestations.len(), 2);
-    assert_eq!(run_b(&CheckpointInputB::decode(&collected).unwrap()).unwrap().attestors, 2);
+    let (rule, restored) = decode_input(&collected).unwrap();
+    assert_eq!(restored, prover);
+    assert_eq!(rule.attestations.len(), 2);
+    assert_eq!(run_b(&rule).unwrap().attestors, 2);
     let meta = read_json(d.join("collected.json"));
     assert!(meta["native"].as_str().unwrap().starts_with("accepted: n = 3, t = 2, 2 attestations counted"));
     assert_eq!(meta["tip"].as_u64(), Some(107));
     assert_eq!(meta["attestations"].as_array().unwrap().len(), 2);
+    let journal = hex::decode(meta["journal"].as_str().unwrap()).unwrap();
+    assert_eq!(checkpoint_core::lez_0_4_0::prover::prover_of(&journal).unwrap(), prover);
+
+    let refusals = Command::new(env!("CARGO_BIN_EXE_attestor-refusals"))
+        .current_dir(&d)
+        .args([
+            "--base",
+            "rekeyed.input",
+            "--real",
+            "attestation-1.json,attestation-2.json",
+            "--out-dir",
+            "real-refusals",
+            "--prefix",
+            "v040",
+        ])
+        .output()
+        .unwrap();
+    assert!(refusals.status.success(), "{}", String::from_utf8_lossy(&refusals.stderr));
+    for case in ["below-t", "outsider", "repeated"] {
+        let bytes = fs::read(d.join(format!("real-refusals/v040-{case}.input"))).unwrap();
+        let (rule, restored) = decode_input(&bytes).unwrap();
+        assert_eq!(restored, prover, "{case}: the refusal input dropped its prover");
+        let refusal = run_b(&rule).unwrap_err();
+        let meta = read_json(d.join(format!("real-refusals/v040-{case}.json")));
+        assert_eq!(meta["expect_refusal"].as_str(), Some(refusal.as_str()), "{case}");
+    }
 }
 
 #[test]

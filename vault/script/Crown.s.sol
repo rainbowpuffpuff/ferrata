@@ -4,6 +4,7 @@ pragma solidity ^0.8.26;
 import {Script} from "forge-std/Script.sol";
 
 import {FerrataVault} from "../src/FerrataVault.sol";
+import {FerrataVaultV040} from "../src/FerrataVaultV040.sol";
 import {TestToken} from "./TestToken.sol";
 
 /// @notice The Sepolia stages of the crown run (e2e/crown/README.md) after the deployment (script/deploy.sh,
@@ -13,7 +14,8 @@ import {TestToken} from "./TestToken.sol";
 ///         deposit(j)          deposit j of the run: absent deposits[j].token means ETH and msg.value is the
 ///                             denomination + mint fee + relay fee of schedule 0. For the test ERC-20, mint that total,
 ///                             approve it exactly, then deposit(token, ...). Skipped if done; ERC-20 takes three txs.
-///         submit()            submitCandidate with the rule (B) checkpoint journal and its Groth16 seal
+///         submit()            the release candidates' two-argument submitCandidate for a 17-word journal, or
+///                             FerrataVaultV040's three-argument form with the checked prover in journal word 17
 ///         finalizeAttested()  once the candidate's wait W = deltaAtSubmit is over (rule B: turnSeconds = 0)
 ///         release(i)          release i, once its burn root is final and the release delay is over; skipped if paid
 ///
@@ -26,7 +28,13 @@ contract Crown is Script {
     FerrataVault internal vault;
 
     function setUp() public {
-        json = vm.readFile(vm.envString("FERRATA_CROWN"));
+        setUpFrom(vm.envString("FERRATA_CROWN"));
+    }
+
+    /// @dev An explicit path also lets independent test cases avoid the process-global FERRATA_CROWN variable. Not an
+    ///      overload of setUp: forge script runs setUp() only when no other function has that name.
+    function setUpFrom(string memory path) public {
+        json = vm.readFile(path);
         require(block.chainid == vm.parseJsonUint(json, ".chainId"), "crown.json is for another chain id");
         vault = FerrataVault(payable(vm.parseJsonAddress(json, ".vault")));
         require(address(vault).code.length > 0, "the vault has no code");
@@ -81,10 +89,30 @@ contract Crown is Script {
         require(vault.nextLeafIndex() == leaf + 1, "no leaf appended");
     }
 
+    function _journal() internal view returns (bytes memory journal) {
+        journal = vm.parseJsonBytes(json, ".candidate.journal");
+        require(journal.length == 17 * 32 || journal.length == 18 * 32, "checkpoint journal must have 17 or 18 words");
+    }
+
     function _checkpoint() internal view returns (FerrataVault.Checkpoint memory c) {
-        (,,,, c) = abi.decode(
-            vm.parseJsonBytes(json, ".candidate.journal"), (bytes32, uint256, address, bytes32, FerrataVault.Checkpoint)
-        );
+        bytes memory journal = _journal();
+        // The rule's checkpoint is its first 17 words. V040's eighteenth word is read and checked by _prover().
+        assembly ("memory-safe") {
+            mstore(journal, 544)
+        }
+        (,,,, c) = abi.decode(journal, (bytes32, uint256, address, bytes32, FerrataVault.Checkpoint));
+    }
+
+    /// @notice LEZ v0.4.0's post-F-1 journal word 17: twelve zero bytes then a nonzero checkpoint-fee recipient.
+    function _prover(bytes memory journal) internal pure returns (address prover) {
+        require(journal.length == 18 * 32, "V040 checkpoint journal must have 18 words");
+        bytes32 word;
+        assembly ("memory-safe") {
+            word := mload(add(journal, 576))
+        }
+        require(uint256(word) >> 160 == 0, "V040 prover word has nonzero address padding");
+        prover = address(uint160(uint256(word)));
+        require(prover != address(0), "V040 prover is the zero address");
     }
 
     /// @notice When the candidate's wait is over (0 if it was not submitted).
@@ -95,11 +123,22 @@ contract Crown is Script {
     }
 
     function submit() external {
+        bytes memory journal = _journal();
         FerrataVault.Checkpoint memory c = _checkpoint();
+        bool v040 = journal.length == 18 * 32;
+        address prover;
+        if (v040) prover = _prover(journal);
         require(c.parentState == vault.finalState(), "the candidate does not build on the vault's final state");
         if (waitOver() != 0) return; // already submitted
-        vm.broadcast();
-        vault.submitCandidate(c, vm.parseJsonBytes(json, ".candidate.seal"));
+        bytes memory seal = vm.parseJsonBytes(json, ".candidate.seal");
+        if (v040) {
+            vm.broadcast();
+            FerrataVaultV040(payable(address(vault))).submitCandidate(c, prover, seal);
+        } else {
+            // rc3's 17-word journal and two-argument FerrataVault submission stay unchanged.
+            vm.broadcast();
+            vault.submitCandidate(c, seal);
+        }
     }
 
     function finalizeAttested() external {

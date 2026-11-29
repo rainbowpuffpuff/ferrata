@@ -56,8 +56,8 @@ mod v040 {
     use checkpoint_core::input::CheckpointInputB;
     use checkpoint_core::Hash;
     use ferrata_attestor::{
-        assemble_unchecked, base_from_answers, bedrock_tier, collect, deployment_of, run_b, Attestor, FinalTier,
-        Inscription,
+        assemble_unchecked, base_from_answers, bedrock_tier, collect, decode_input, deployment_of, fixture_meta, run_b,
+        Attestor, FinalTier, Inscription,
     };
     use serde_json::json;
 
@@ -65,6 +65,7 @@ mod v040 {
 
     /// The key that inscribed the zone's last block (107): upstream's devnet sequencer 0.
     const TIP_SIGNER: &str = "4d5a2a28cd75c1f2a9e96e9a2558c9fbd18041dee124325d8cab3042101c8479";
+    const PROVER: [u8; 20] = [0x42; 20];
 
     fn k3() -> Vec<Hash> {
         vec![h(TIP_SIGNER), pk(&key("channel-1")), pk(&key("channel-2"))]
@@ -94,7 +95,8 @@ mod v040 {
         let a = zone_k3();
         let digest =
             bedrock_tier(&a, &channel()).unwrap().fork_digest.expect("a 0.4.0-rc.2 node serves the fork digest");
-        base_from_answers(&a, &channel(), digest, 90, 107, 3, 2).unwrap()
+        let rule = base_from_answers(&a, &channel(), digest, 90, 107, 3, 2).unwrap();
+        checkpoint_core::lez_0_4_0::prover::append(&rule, &PROVER).unwrap()
     }
 
     fn read(a: &NodeAnswers, lez: &BTreeMap<u64, Option<Vec<u8>>>) -> anyhow::Result<FinalTier> {
@@ -159,23 +161,53 @@ mod v040 {
     #[test]
     fn t_attestations_of_the_zones_tip_are_accepted_by_rule_b_over_v040_blocks() {
         let base = base();
-        let d = deployment_of(&CheckpointInputB::decode(&base).unwrap().config);
+        let d = deployment_of(&decode_input(&base).unwrap().0.config);
         let a = zone_k3();
         let tier = read(&a, &honest_lez(&a)).unwrap();
         assert_eq!(tier.tip.tip_id, 107);
         let atts: Vec<_> = (1..=2).map(|i| attestor(i, &d).attest(&tier, None).unwrap()).collect();
         let c = collect(&base, &atts).unwrap();
         assert_eq!((c.n, c.t, c.kept.len()), (3, 2, 2));
-        let input = CheckpointInputB::decode(&c.input).unwrap();
+        let (input, restored) = decode_input(&c.input).unwrap();
+        assert_eq!(restored, PROVER, "collect restores the post-F-1 input's prover");
         let outcome = run_b(&input).expect("rule (B) over v0.4.0 blocks accepts t attestations");
         assert_eq!((outcome.threshold, outcome.attestors), (2, 2));
         assert_eq!(outcome.journal.n, 3);
+        let assembled = assemble_unchecked(&base, &atts).unwrap();
+        assert!(CheckpointInputB::decode(&assembled).is_err(), "the complete input is not a bare 17-word rule input");
+        let (assembled_rule, assembled_prover) = decode_input(&assembled).unwrap();
+        assert_eq!(assembled_prover, PROVER, "assemble restores the same prover");
+        assert_eq!(assembled_rule.attestations, atts);
+        let meta = fixture_meta("v040-collected", &assembled, "18-word round trip", None).unwrap();
+        let journal = hex::decode(meta["journal"].as_str().unwrap()).unwrap();
+        assert_eq!(journal.len(), 18 * 32);
+        assert_eq!(checkpoint_core::lez_0_4_0::prover::prover_of(&journal).unwrap(), PROVER);
+        assert_eq!(meta["prover"].as_str(), Some(format!("0x{}", hex::encode(PROVER)).as_str()));
+        assert_eq!(&journal[..544], outcome.journal.encode());
+
         // t - 1: the collector refuses, and the rule refuses the same input assembled without the check.
         let e = collect(&base, &atts[..1]).unwrap_err();
         assert!(e.to_string().contains("too few attestations"), "{e}");
         let one = assemble_unchecked(&base, &atts[..1]).unwrap();
-        let refused = run_b(&CheckpointInputB::decode(&one).unwrap()).unwrap_err();
+        let refused = run_b(&decode_input(&one).unwrap().0).unwrap_err();
         assert_eq!(refused, "Core(InsufficientAttestations { have: 1, need: 2 })");
+    }
+
+    #[test]
+    fn a_bare_rule_input_or_a_zero_prover_is_refused_on_the_v040_path() {
+        let base = base();
+        let (rule, prover) = decode_input(&base).unwrap();
+        assert_eq!(prover, PROVER);
+        let bare = rule.encode();
+        let zero = checkpoint_core::lez_0_4_0::prover::append(&bare, &[0; 20]).unwrap_err();
+        assert_eq!(zero, checkpoint_core::lez_0_4_0::prover::ProverError::Zero);
+        let mut with_zero = bare.clone();
+        with_zero.extend([0; 20]);
+        for bad in [bare, with_zero] {
+            assert!(collect(&bad, &[]).is_err(), "collect accepted an input without a usable prover");
+            assert!(assemble_unchecked(&bad, &[]).is_err(), "assemble accepted an input without a usable prover");
+            assert!(fixture_meta("bad-v040", &bad, "bad prover", Some("anything")).is_err());
+        }
     }
 
     #[test]
@@ -184,16 +216,17 @@ mod v040 {
         // keys for that deployment: the zone's transactions carry another digest, the rule's own refusal (as
         // checkpoint_b_lez040 prints it; checkpoint-core's tests/lez_0_4_0.rs makes the same input by hand).
         let a = zone_k3();
-        let other = base_from_answers(&a, &channel(), [0xd2; 32], 90, 107, 3, 2).unwrap();
-        let d = deployment_of(&CheckpointInputB::decode(&other).unwrap().config);
+        let other_rule = base_from_answers(&a, &channel(), [0xd2; 32], 90, 107, 3, 2).unwrap();
+        let other = checkpoint_core::lez_0_4_0::prover::append(&other_rule, &PROVER).unwrap();
+        let d = deployment_of(&decode_input(&other).unwrap().0.config);
         let tier = read(&a, &honest_lez(&a)).unwrap();
         let atts: Vec<_> = (1..=2).map(|i| attestor(i, &d).attest(&tier, None).unwrap()).collect();
         let input = assemble_unchecked(&other, &atts).unwrap();
-        assert_eq!(run_b(&CheckpointInputB::decode(&input).unwrap()).unwrap_err(), "WrongForkDigest");
+        assert_eq!(run_b(&decode_input(&input).unwrap().0).unwrap_err(), "WrongForkDigest");
         // the same attestors' input over the zone's own digest is accepted (the test above, with this deployment's keys)
-        let d = deployment_of(&CheckpointInputB::decode(&base()).unwrap().config);
+        let d = deployment_of(&decode_input(&base()).unwrap().0.config);
         let atts: Vec<_> = (1..=2).map(|i| attestor(i, &d).attest(&tier, None).unwrap()).collect();
-        assert!(run_b(&CheckpointInputB::decode(&assemble_unchecked(&base(), &atts).unwrap()).unwrap()).is_ok());
+        assert!(run_b(&decode_input(&assemble_unchecked(&base(), &atts).unwrap()).unwrap().0).is_ok());
     }
 
     #[test]

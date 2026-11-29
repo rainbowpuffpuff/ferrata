@@ -232,6 +232,20 @@ def offline_run(tmp: pathlib.Path, params: dict, vault: str, deployer: str) -> "
     return run
 
 
+class CrownScriptTest(unittest.TestCase):
+    """vault/script/Crown.s.sol as e2e/crown/sepolia.sh runs it (forge script, one stage per call)."""
+
+    def test_forge_script_runs_crowns_setUp(self):
+        # forge script calls a script's setUp() only when no other function has that name: with an overload it runs
+        # the stage on an empty crown.json. Pointed at a file that does not exist, setUp's read must be what fails.
+        env = {**os.environ, "FERRATA_CROWN": str(VAULT / "deployments" / "crown-no-such-run.json")}
+        r = subprocess.run(["forge", "script", "script/Crown.s.sol:Crown", "--sig", "waitOver()", "--offline"],
+                           cwd=VAULT, env=env, capture_output=True, text=True, timeout=600)
+        out = r.stdout + r.stderr
+        self.assertNotEqual(r.returncode, 0, out)
+        self.assertIn("vm.readFile", out, "Crown's setUp() did not run:\n" + out[-2000:])
+
+
 class RcBridgesTest(unittest.TestCase):
     """deploy_core.RC_BRIDGES is docs/image-ids.md's release-candidate builds of the bridge program, and a configuration
     naming a build in neither set stops at check() (no anvil)."""

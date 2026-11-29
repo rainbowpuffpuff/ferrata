@@ -72,12 +72,12 @@
 # which `sequencer_service stake` needs when that wallet is sealed (LEZ PR 987, in rc3 already; crown-driver decides).
 # ZB_PROVER (v0.4.0 only; default identity.json's deployer): the checkpoint-fee recipient. Since internal review F-1
 # LEZ v0.4.0's checkpoint programs read it after the rule's input and commit it as journal word 17, so realblocks-crown's
-# v0.4.0 build takes it (`rc_args`: --prover); the release candidates' builds are never given it. Not yet done for a
-# post-F-1 v0.4.0 run (each reads or writes the pre-F-1 17-word form): stage input's collector, assembler and
-# attestor-refusals (`--base` decodes the input without the prover), stage deploy (DeployVault needs
-# FERRATA_VAULT_CONTRACT=FerrataVaultV040), stage vault's submission (vault/script/Crown.s.sol's 17-word decode and
-# two-argument submitCandidate), and stage verify of a run recorded before F-1 (e2e/runs/zone-bridge-v040: re-derived
-# now with the prover appended, it differs).
+# v0.4.0 build takes it (`rc_args`: --prover); the release candidates' builds are never given it. Stage input's
+# collector, assembler and refusals split and restore that field, and stage vault's Crown submission checks its journal
+# word before calling FerrataVaultV040's three-argument form. Not yet done for a post-F-1 run: stage deploy
+# (e2e/crown/sepolia.sh runs vault/script/deploy.sh, which deploys FerrataVault unless
+# FERRATA_VAULT_CONTRACT=FerrataVaultV040; deploy_core.py sets that from the rule (B) program, this script does not).
+# The older e2e/runs/zone-bridge-v040 record is pre-F-1 and is not interchangeable with this path.
 # ZB_ETH=devnet (default anvil): the Ethereum side is a local network with its own consensus layer in place of anvil
 # (e2e/realcl/devnet.sh: reth, Lodestar's beacon node and validator client, 64 interop validators, Gloas from epoch 5;
 # e2e/runs/zone-bridge-v040-realcl): session A's instance starts from that layer's finalized checkpoint (its bootstrap,

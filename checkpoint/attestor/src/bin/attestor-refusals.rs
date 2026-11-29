@@ -23,9 +23,8 @@ use std::path::Path;
 use anyhow::{Context as _, Result};
 use attestor_core::{sign_certificate, Deployment, SignedAttestation};
 use checkpoint_core::hash::sha256_parts;
-use checkpoint_core::input::CheckpointInputB;
 use ed25519_dalek::SigningKey;
-use ferrata_attestor::{assemble_unchecked, bedrock_tier, deployment_of, fixture_meta, NodeAnswers};
+use ferrata_attestor::{assemble_unchecked, bedrock_tier, decode_input, deployment_of, fixture_meta, NodeAnswers};
 
 fn key(label: &str) -> SigningKey {
     SigningKey::from_bytes(&sha256_parts(&[b"ferrata/attestor/devnet-key/", label.as_bytes()]))
@@ -41,7 +40,7 @@ fn real_cases(
     key_set_hash: &[u8; 32],
     stale: Option<SignedAttestation>,
 ) -> Result<Vec<Case>> {
-    let input = CheckpointInputB::decode(base).map_err(|e| anyhow::anyhow!("{e:?}"))?;
+    let input = decode_input(base).map_err(|e| anyhow::anyhow!("{e}"))?.0;
     let d = deployment_of(&input.config);
     let n = u32::try_from(input.parent.keys.len())?;
     let t = usize::try_from(checkpoint_core::hash::threshold(n))?;
@@ -140,7 +139,7 @@ fn main() -> Result<()> {
         }
         return Ok(());
     }
-    let d = deployment_of(&CheckpointInputB::decode(&base).map_err(|e| anyhow::anyhow!("{e:?}"))?.config);
+    let d = deployment_of(&decode_input(&base).map_err(|e| anyhow::anyhow!("{e}"))?.0.config);
     let tier = bedrock_tier(&NodeAnswers::load(Path::new(&get("answers")?))?, &d.channel_id)?;
     let sign = |att: &SigningKey, channel: &SigningKey, cert_for: &Deployment, msg_for: &Deployment| {
         let cert = sign_certificate(channel, cert_for, &att.verifying_key().to_bytes());
