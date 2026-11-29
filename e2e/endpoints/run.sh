@@ -95,7 +95,7 @@ build() {
   MODULES=ferrata_bridge_module PORTABLE=0 E2E=0 LOGOS_TMPDIR="$LOGOS_SHORT" RISC0_DEV_MODE=1 \
     bash "$REPO/modules/scripts/check.sh" "$O" > "$L/check.log" 2>&1 || { tail -n 40 "$L/check.log"; die "check.sh"; }
   tail -n 12 "$O/report/summary.md" 2>/dev/null || true
-  rm -rf "$T/logos/lgx-ferrata_bridge_module"; cp -rL "$O/lgx-ferrata_bridge_module" "$T/logos/lgx-ferrata_bridge_module"
+  chmod -R u+w "$T/logos/lgx-ferrata_bridge_module" 2>/dev/null || true; rm -rf "$T/logos/lgx-ferrata_bridge_module"; cp -rL "$O/lgx-ferrata_bridge_module" "$T/logos/lgx-ferrata_bridge_module"
   ln -sfn "$(readlink -f "$O/logos/bin/logosctl")" "$T/logos/logosctl"
   say "eth_rpc_module (modules/scripts/send-stack.sh, ONLY=eth_rpc_module)"
   ONLY=eth_rpc_module bash "$REPO/modules/scripts/send-stack.sh" build "$T/stack" > "$L/send-stack.log" 2>&1 \

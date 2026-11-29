@@ -130,7 +130,7 @@ build_miniapp() {
   MODULES=ferrata_bridge_module PORTABLE=0 E2E=0 LOGOS_TMPDIR="${SEQNET_SHORT:-$(dirname "$T")/mseq}" RISC0_DEV_MODE=1 \
     bash "$REPO/modules/scripts/check.sh" "$O" > "$L/check.log" 2>&1 || { tail -n 40 "$L/check.log"; die "check.sh"; }
   tail -n 12 "$O/report/summary.md" 2>/dev/null
-  mkdir -p "$T/logos"; rm -rf "$T/logos/lgx-ferrata_bridge_module"
+  mkdir -p "$T/logos"; chmod -R u+w "$T/logos/lgx-ferrata_bridge_module" 2>/dev/null || true; rm -rf "$T/logos/lgx-ferrata_bridge_module"
   cp -rL "$O/lgx-ferrata_bridge_module" "$T/logos/lgx-ferrata_bridge_module"
   ln -sfn "$(readlink -f "$O/logos/bin/logosctl")" "$T/logos/logosctl"
   ( cd "$T/logos" && sha256sum lgx-ferrata_bridge_module/*.lgx; ./logosctl --version 2>&1 | head -1 ) | tee "$T/logos/VERSIONS"
@@ -199,7 +199,7 @@ build_lezcore() {
       bash "$REPO/modules/scripts/check.sh" "$O"
     tail -n 12 "$O/report/summary.md" 2>/dev/null
     if [ -d "$O/lgx-ferrata_bridge_module" ]; then
-      rm -rf "$T/logos/lgx-ferrata_bridge_module"; cp -rL "$O/lgx-ferrata_bridge_module" "$T/logos/lgx-ferrata_bridge_module"
+      chmod -R u+w "$T/logos/lgx-ferrata_bridge_module" 2>/dev/null || true; rm -rf "$T/logos/lgx-ferrata_bridge_module"; cp -rL "$O/lgx-ferrata_bridge_module" "$T/logos/lgx-ferrata_bridge_module"
       ln -sfn "$(readlink -f "$O/logos/bin/logosctl")" "$T/logos/logosctl"
     fi
     ( cd "$T/logos" && sha256sum lgx-*/*.lgx; ./logosctl --version 2>&1 | head -1 ) | tee "$T/logos/VERSIONS"
