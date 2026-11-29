@@ -144,6 +144,11 @@ class HostArtifacts(Temporary):
         names = {"swap": {"ferrata": "ferrata-day1"}, "unrecorded": {"seqnet-fund": None}}.get(case, {})
         clients_record.write_text("".join(
             f"{sums[n]}  ./tools-v040/{names.get(n, n)}\n" for n in self.NAMES[:3] if names.get(n, n)))
+        if case == "old-record":   # the staged binaries listed only in build-2's record, which provision.sh must not read
+            old_record = src / "ferrata/cli/results/v040-box-builds-2/SHA256SUMS"
+            old_record.parent.mkdir(parents=True, exist_ok=True)
+            old_record.write_text(clients_record.read_text())
+            clients_record.write_text("".join(f"{'44' * 32}  ./tools-v040/{n}\n" for n in self.NAMES[:3]))
         guest = "11" * 32 if case == "guest" else sums["gasdrop.bin"]
         (src / "ferrata/docs/image-ids.md").write_text(
             f"| gas-drop receipt (`bridge/guests`): `gasdrop_31` | `0x{'22' * 32}` | `{guest}` | 230,648 | `{'33' * 32}` |\n")
@@ -179,7 +184,8 @@ class HostArtifacts(Temporary):
                            ("guest", "gasdrop.bin"),
                            ("symlink", "a directory, link or special file"),
                            ("fifo", "a directory, link or special file"),
-                           ("extra", "other files than")):
+                           ("extra", "other files than"),
+                           ("old-record", "is not a committed v0.4.0 build of ferrata")):
             with self.subTest(case=case):
                 shutil.rmtree(self.d / "art", ignore_errors=True)
                 shutil.rmtree(self.d / "opt", ignore_errors=True)
@@ -910,6 +916,8 @@ class Gates(Temporary):
                 ("another digest", original.replace(digest, "0" * 64), f"here has sha256 {digest}"),
                 ("an unknown commit", original.replace(commit, "0" * 40), "cannot be archived here"),
                 ("no archive line", "".join(l + "\n" for l in original.splitlines() if not line.fullmatch(l)),
+                 "does not record the archive"),
+                ("a second archive line", original + f"src.tar sha256 {'0' * 64} (git get-tar-commit-id: {commit})\n",
                  "does not record the archive")):
             with self.subTest(case=case):
                 info.write_text(text)
@@ -924,16 +932,75 @@ class Gates(Temporary):
         art.mkdir()
         _, g = self.gates(t, "--only", "host-binaries", "--art", str(art))
         self.assertIn("does not record the archive", g["host-binaries"][1])
+        # git's variables and settings from the caller's environment (another GIT_DIR too) and the user's attributes do
+        # not change the archive checked
+        attrs = self.d / "xdg/git"
+        attrs.mkdir(parents=True)
+        (attrs / "attributes").write_text("*.md export-ignore\n* text eol=crlf\n")
+        with mock.patch.dict(os.environ, {"GIT_CONFIG_COUNT": "2", "GIT_CONFIG_KEY_0": "tar.umask", "GIT_CONFIG_VALUE_0": "0",
+                                          "GIT_CONFIG_KEY_1": "core.autocrlf", "GIT_CONFIG_VALUE_1": "true",
+                                          "GIT_CONFIG_PARAMETERS": "'tar.umask'='0'", "XDG_CONFIG_HOME": str(self.d / "xdg"),
+                                          "HOME": str(self.d / "xdg"), "GIT_DIR": str(self.d / "no-such-repository")}):
+            self.assertIsNone(check(str(ROOT)))
+
+    def test_build_archive_record_cannot_be_verified(self):
+        """The repository's own info/attributes would change the archive: not verified (and the record not blamed); a git
+        that does not finish is stopped at the deadline and the record is not checked."""
+        m = self.gates_module()
+        clone = self.d / "attributes-clone.git"
+        subprocess.run(["git", "clone", "--quiet", "--shared", "--bare", str(ROOT), str(clone)], check=True,
+                       capture_output=True, timeout=120, env=dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull,
+                                                                  GIT_CONFIG_NOSYSTEM="1"))
+        (clone / "info").mkdir(exist_ok=True)
+        (clone / "info/attributes").write_text("# comment only\n")
+        # the repository's own configuration of what an archive holds is overridden, not taken
+        for key, value in (("tar.umask", "0077"), ("core.autocrlf", "true")):
+            subprocess.run(["git", "-C", str(clone), "config", key, value], check=True, capture_output=True, timeout=30)
+        with mock.patch.object(m, "GATES_REPO", str(clone)):
+            self.assertIsNone(m.build_archive_problem(str(ROOT)))
+            (clone / "info/attributes").write_text("*.md export-ignore\n")
+            self.assertIn("cannot be verified here", m.build_archive_problem(str(ROOT)) or "")
+        fake = self.d / "fake-git-bin"
+        fake.mkdir()
+        (fake / "git").write_text("#!/bin/sh\ncase \"$*\" in *archive*) exec sleep 30 ;; *) exit 1 ;; esac\n")
+        (fake / "git").chmod(0o755)
+        with mock.patch.dict(os.environ, {"PATH": f"{fake}:{os.environ['PATH']}"}), \
+                mock.patch.object(m, "GIT_ARCHIVE_TIMEOUT", 1):
+            started = __import__("time").monotonic()
+            problem = m.build_archive_problem(str(ROOT))
+            self.assertLess(__import__("time").monotonic() - started, 20)
+        self.assertIn("did not finish within 1 s here", problem or "")
+
+    def test_build_script_record(self):
+        """logs/info.log names the committed build.sh's sha256 as the script that ran; another script or none is refused."""
+        gate = runpy.run_path(str(GATES))
+        check = gate["build_script_problem"]
+        self.assertIsNone(check(str(ROOT)))
+        record = os.path.dirname(gate["FERRATA_BUILD_RECORD"])
+        t = self.d / "script-record"
+        shutil.copytree(ROOT / record, t / record)
+        script = t / gate["FERRATA_BUILD_SCRIPT"]
+        script.write_text(script.read_text() + "# changed after the run\n")
+        self.assertIn("does not name the committed", check(str(t)) or "")
+        art = self.d / "script-art"
+        art.mkdir()
+        _, g = self.gates(t, "--only", "host-binaries", "--art", str(art))
+        self.assertIn("does not name the committed", g["host-binaries"][1])
+        shutil.copy(ROOT / gate["FERRATA_BUILD_SCRIPT"], script)
+        self.assertIsNone(check(str(t)))
+        info = t / gate["FERRATA_BUILD_INFO"]
+        info.write_text("".join(l + "\n" for l in info.read_text().splitlines() if not l.startswith("build.sh sha256 ")))
+        self.assertIn("no build.sh sha256 line", check(str(t)) or "")
 
 
 def archive_sha256(commit):
     """sha256 of this repository's `git archive --format=tar COMMIT`, git's user and system configuration left out."""
     h = hashlib.sha256()
-    p = subprocess.Popen(["git", "archive", "--format=tar", commit], cwd=ROOT, stdout=subprocess.PIPE,
-                         env=dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1"))
-    for chunk in iter(lambda: p.stdout.read(1 << 20), b""):
-        h.update(chunk)
-    assert p.wait(timeout=300) == 0
+    with subprocess.Popen(["git", "archive", "--format=tar", commit], cwd=ROOT, stdout=subprocess.PIPE,
+                          env=dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")) as p:
+        for chunk in iter(lambda: p.stdout.read(1 << 20), b""):
+            h.update(chunk)
+        assert p.wait(timeout=300) == 0
     return h.hexdigest()
 
 

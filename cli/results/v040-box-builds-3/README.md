@@ -7,7 +7,7 @@ replace [`v040-box-builds-2`](../v040-box-builds-2/README.md) there, which stays
 (before, it compared it with the same serializer call the code makes), so the host gate refuses its `ferrata` (review
 k51 M-1). The same seven tools, built from a tree that has `f06af1af`.
 
-Built on 29 November 2026, 19:26-19:36Z, on a 20-core desktop (Fedora 45, x86_64, glibc 2.44; 8 build jobs, nice 19)
+Built on 29 November 2026, 19:26-19:35Z, on a 20-core desktop (Fedora 45, x86_64, glibc 2.44; 8 build jobs, nice 19)
 from the tree of `lez-040-next` at `e93fe010` (`git archive e93fe010`, sha256
 `e0d000764f3244684486f8a11f59d6dc936fbb6ab68da465ee944483dccc9730` with git 2.56.1; the archive's own header names
 `e93fe010`, `git get-tar-commit-id`, which the script checks); LEZ v0.4.0 (`a255b42c`) beside it; host Rust 1.98.1
@@ -20,13 +20,14 @@ and a lint allowance) and `cli/src/relayer.rs` (`66d89a8d`: F-1's 18-word checkp
 The script is [`build.sh`](build.sh) (sha256 `efaad39c2857205e5e3b29b7523b70c0a79475958b7c900755bb41b34eb8b6ed`, as
 [`logs/info.log`](logs/info.log) records the copy that ran), run as
 `TOOLS=<toolchains> bash build.sh <work> e93fe010498b769e8a34c034115f54ae0114f47a e0d000764f3244684486f8a11f59d6dc936fbb6ab68da465ee944483dccc9730`
-with the caller's Rust, Cargo and bindgen variables cleared. Every step's exit status is in
+with the caller's `RUST*`, `CARGO*` and `BINDGEN*` variables cleared. Every step's exit status is in
 [`logs/steps.txt`](logs/steps.txt): all seven 0, then `ALL PASSED`. When a step fails or is skipped the script ends that
 file in `FAILED: <steps>` and exits non-zero (review k29 L-2: build-2's script went on past failures, wrote `ALL DONE`
 and exited 0, and its `steps.txt` was not committed; a failed write of that file fails the run too). The host gate
-refuses the record unless that file shows each step exiting 0, then `ALL PASSED`, and unless `logs/info.log` binds the
-record's commit to what it built: the archive line's header commit is the first line's, and this repository's
-`git archive` of that commit has the recorded sha256. The logs are complete (compile lines kept), with the paths
+refuses the record unless that file shows each step exiting 0, then `ALL PASSED`; unless `logs/info.log` binds the
+record's commit to what it built (the archive line's header commit is the first line's, and this repository's
+`git archive` of that commit has the recorded sha256); and unless the committed `build.sh` is the one whose sha256
+`logs/info.log` records. The logs are complete (compile lines kept), with the paths
 written `<src>/` (the tree's copy), `<work>/`, `<toolchains>/` and `<home>/` and trailing blank lines dropped; the
 script removes its record, and exits 1, if any of those paths is left or the tree's
 `scripts/scrub_records.py --check-only` finds a machine path.
@@ -35,7 +36,18 @@ This is the script's fourth run. Three earlier runs (18:12-18:22Z, 18:57-19:07Z,
 version of the script (two review rounds made `info` and `stage` fail on any missing value or failed command, cleared
 the caller's build variables, made the path scrubbing fail closed and the step log's writes checked), gave the same
 seven sha256s: each run unpacked the archive afresh and rebuilt everything in the same paths, and every binary came out
-byte for byte the same.
+byte for byte the same. The records of the first, second and fourth runs are in this branch's history (3e5b0fc2,
+09bf4114, 62e2e40e); the third run's sha256s were compared with the first's when it ended, and its logs were then
+replaced by the fourth's.
+
+Not covered by this script (found by a later review, for the next rebuild): it clears only the `RUST*`, `CARGO*` and
+`BINDGEN*` variables, so C compiler variables set by the caller would reach the build, and it does not refuse a Cargo
+configuration file in a folder above WORK, which Cargo reads whatever `CARGO_HOME` says. For this run, info's list
+shows none of `CC`, `CXX`, `CFLAGS`, `CXXFLAGS`, `CPPFLAGS`, `LDFLAGS` set (a name with a target suffix, such as
+`CC_x86_64-unknown-linux-gnu`, would not show there), and no such Cargo file existed above WORK (checked read-only
+after the build). A failing `date` (the step log's times), `paste` (info's list of variables) or `strings` (the journal
+line's count) is not counted as a failure either; the host gate refuses a malformed step line and searches `ferrata`'s
+bytes for the journal line itself.
 
 | What | Command (SRC: the tree's copy) | Result |
 |---|---|---|
