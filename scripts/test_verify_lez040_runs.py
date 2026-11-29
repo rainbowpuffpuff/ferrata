@@ -643,6 +643,13 @@ class Lez040CiRunTamperTests(unittest.TestCase):
             record["run"]["head_sha"] = "6a539b7fd486a34321bdc365600d48a17408f08e"
         self._fails(self._edit_run(change), "head_sha")
 
+    def test_one_job_at_another_commit(self):
+        # a job of another run's commit spliced into this record: each job's own head_sha is held to the run's
+        def change(record):
+            job = next(j for j in record["jobs"] if j["name"] == "lez-040 (harness-2)")
+            job["head_sha"] = job["head_sha"][:-1] + ("0" if job["head_sha"][-1] != "0" else "1")
+        self._fails(self._edit_run(change), "lez-040 (harness-2): head_sha")
+
     def test_a_shard_total(self):
         import gzip, re as re_
         def edit(root):
