@@ -195,7 +195,8 @@ pub struct Cli {
     /// raised by 12.5%. Logos Core owns replacement on --send-via logos.
     #[arg(long, default_value_t = 180, global = true)]
     pub replace_after: u64,
-    /// Highest maxFeePerGas, in wei, for a replacement (default 100 gwei). There is no separate C-3 fee ceiling.
+    /// Highest maxFeePerGas, in wei, a plain-path send or a replacement is signed with (default 100 gwei): a higher
+    /// estimate is lowered to it, and a send waits while the base fee and the priority fee alone are above it.
     #[arg(long, default_value_t = 100_000_000_000, global = true)]
     pub max_fee_per_gas: u128,
     /// Seconds a root import sent to LEZ may stay unapplied before it is planned again.
@@ -813,13 +814,19 @@ impl Daemon {
     /// above `--max-fee-per-gas` (a price above it waits: the error is a temporary one).
     async fn fees(&self) -> Result<(u128, u128)> {
         let est = self.p.estimate_eip1559_fees().await.map_err(|e| anyhow!("estimating the fees (eth_feeHistory): {e}"))?;
+        let priority = est.max_priority_fee_per_gas;
+        // The estimate is twice the base fee plus the priority fee. Above the ceiling it is lowered to it, which a block
+        // still takes while the base fee and the priority fee fit; only then does the send wait (refusing every estimate
+        // above the ceiling held sends that a capped fee would have got in: a second review of these fixes).
+        let now = est.max_fee_per_gas.saturating_sub(priority) / 2 + priority;
         ensure!(
-            est.max_fee_per_gas <= self.max_fee_per_gas,
-            "the fee estimate's maxFeePerGas {} wei is above --max-fee-per-gas {} wei: waiting for the price to fall",
-            est.max_fee_per_gas,
+            now <= self.max_fee_per_gas,
+            "the base fee and the priority fee, {now} wei, are above --max-fee-per-gas {} wei: waiting for the price \
+             to fall",
             self.max_fee_per_gas
         );
-        Ok((est.max_fee_per_gas, est.max_priority_fee_per_gas))
+        let max_fee = est.max_fee_per_gas.min(self.max_fee_per_gas);
+        Ok((max_fee, priority.min(max_fee)))
     }
 
     /// The fee a release is priced with: its value in wei ([`Daemon::fee_in_wei`]) when `--profit-margin-bps` is on;
@@ -2567,12 +2574,21 @@ mod tests {
     #[tokio::test]
     async fn sends_are_priced_at_their_signed_max_fee_and_a_lost_release_again() -> Result<()> {
         let rpc = Rpc::new(426_340, 1_000_000_000).await;
-        let mut d = daemon(&rpc, "priced", 600_000);
-        d.max_fee_per_gas = 2_000_000_000; // below the 2.001 gwei estimate
+        let mut d = daemon(&rpc, "priced", 1_000_000);
+        // The estimate is 2.001 gwei (twice the 1 gwei base fee, plus 0.001 gwei): a ceiling below the base fee and the
+        // priority fee (1.001 gwei) waits, sending nothing, and is not a final refusal.
+        d.max_fee_per_gas = 1_000_000_000;
         let error = release(&mut d, 10_000_000_000_000_000).await.unwrap_err();
         assert!(format!("{error:#}").contains("above --max-fee-per-gas"), "{error:#}");
         assert!(relayer::temporary(&format!("{error:#}")), "a price spike must not refuse the job for good");
         assert_eq!(rpc.broadcast_count(), 0);
+        // A ceiling between the two is the maxFeePerGas signed (a second review of these fixes: refusing it held a
+        // send a block would take).
+        d.max_fee_per_gas = 1_500_000_000;
+        release(&mut d, 10_000_000_000_000_000).await?;
+        assert_eq!(rpc.state.sent.lock().unwrap()[0]["maxFeePerGas"], "0x59682f00", "clamped to 1.5 gwei");
+        rpc.state.sent.lock().unwrap().clear();
+        Inflight::clear(&d.state)?;
         d.max_fee_per_gas = 100_000_000_000;
         let lost = |fee: u64| Inflight {
             key: "release:lost".into(),

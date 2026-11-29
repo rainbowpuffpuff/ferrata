@@ -117,7 +117,8 @@ register a token of a given kind, or a deployer to misconfigure, is ranked by wh
 - **The fee actually sent (a second reviewer's M-2).** The check sampled `eth_gasPrice` once while the signer's
   filler chose the EIP-1559 fields later, and a lost transaction was resent unpriced. Now every plain-path send is
   signed with the fee fields the relayer estimated (`eth_feeHistory`: twice the base fee plus the priority fee),
-  refused while `maxFeePerGas` is above `--max-fee-per-gas` (100 gwei by default, a wait rather than a refusal), and a
+  lowered to `--max-fee-per-gas` (100 gwei by default) when above it, waiting (not refused) only while the base fee and
+  the priority fee alone are above it, and a
   release must cover gas limit x that `maxFeePerGas`, its worst case. The release's fee in wei is journaled: a lost
   release is priced again before it is resent (dropped and planned again when it no longer pays), and a same-nonce
   bump of a release is not sent when it would cost more than the fee
@@ -391,7 +392,7 @@ candidate recorded (`FerrataRegistry.releaseFeesAndPayouts`).
   fee); a job is booked at its first receipt, so a reorg can leave a nonce gap; a mined revert is final even when
   transient. Fixed now: after `--replace-after` (180 s by default), a still-known plain transaction is broadcast again
   with its identical from, to, nonce and calldata and both EIP-1559 fees raised by 12.5%. `--max-fee-per-gas` bounds
-  replacement (100 gwei by default; C-3 supplies no ceiling). Logos Core owns fees on its route, which is unchanged.
+  replacement (100 gwei by default), and since C-3's second review every plain send too. Logos Core owns fees on its route, which is unchanged.
   `relayerd::tests::pending_transaction_is_replaced_only_after_its_timeout_and_below_the_cap` drives a held anvil
   transaction through the young, over-ceiling and replaced states and checks both fees, nonce and calldata. The separate
   first-receipt/reorg and mined-revert concerns were not changed. A second reviewer's L-1: the bump was `old * 9 / 8`
