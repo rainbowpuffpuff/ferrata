@@ -397,12 +397,17 @@ def gate_bridge_binaries(root, a):
 
 
 RUN_B = "e2e/runs/zone-bridge-v040"   # the round trip on a v0.4.0 zone of four (rule-b-accepted, the chain build)
+# Any nonzero checkpoint-fee recipient for the chain-build check (internal review F-1: LEZ v0.4.0's realblocks-crown needs
+# --prover and appends it to the input): an anvil development account.
+CHAIN_CHECK_PROVER = "0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc"
 
 
 def chain_build_problem(root, a, crown):
     """'' if `crown` behaves as checkpoint-chain/build.sh's v0.4.0 realblocks-crown on the round trip's record
-    (e2e/runs/zone-bridge-v040, zone-bridge.sh's arguments): without --parent-state it re-derives the input
-    checkpoint_b_lez040 proved, byte for byte, and it refuses a malformed --parent-state file; else why not."""
+    (e2e/runs/zone-bridge-v040, zone-bridge.sh's arguments, with --prover): without --parent-state it re-derives the
+    input checkpoint_b_lez040 proved, byte for byte, followed by the checkpoint-fee recipient it was given (internal
+    review F-1: the post-F-1 programs read it after the rule's input), and it refuses a malformed --parent-state file;
+    else why not."""
     run_dir = os.path.join(root, RUN_B)
     answers = os.path.join(run_dir, "zone/node-answers.tar.zst")
     if not os.path.isfile(answers):
@@ -423,12 +428,14 @@ def chain_build_problem(root, a, crown):
                 os.path.join(run_dir, "lez/session-a/deployment-settings.yaml"), "--session-a",
                 os.path.join(run_dir, "lez/session-a/session-a.json"), "--vault", identity["vault"], "--config-id",
                 identity["configId"], "--genesis-state", identity["genesisState"], "--tip", tip, "--n-min", "4",
-                "--t-min", "3", "--att", att, "--name", "zone-25-114"]
+                "--t-min", "3", "--att", att, "--name", "zone-25-114", "--prover", CHAIN_CHECK_PROVER]
         code, out = run(args + ["--out", os.path.join(d, "out")], timeout=300, both=True)
         got = os.path.join(d, "out", "zone-25-114.input")
-        if code != 0 or not os.path.isfile(got) or sha256(got) != sha256(os.path.join(run_dir, "checkpoint/zone-25-114.input")):
-            return ("realblocks-crown does not re-derive the round trip's proven input (zone-bridge-v040, byte for byte): "
-                    "not a v0.4.0 build of checkpoint/realblocks")
+        with open(os.path.join(run_dir, "checkpoint/zone-25-114.input"), "rb") as f:
+            want = hashlib.sha256(f.read() + bytes.fromhex(CHAIN_CHECK_PROVER[2:])).hexdigest()
+        if code != 0 or not os.path.isfile(got) or sha256(got) != want:
+            return ("realblocks-crown does not re-derive the round trip's proven input (zone-bridge-v040, byte for byte) "
+                    "followed by the --prover it was given: not a post-F-1 v0.4.0 build of checkpoint/realblocks")
         with open(os.path.join(run_dir, "checkpoint/zone-25-114.json")) as f:
             proved = json.load(f)
         try:   # the state the next checkpoint starts from (ferrata-bridge-checkpoint's --parent-state)

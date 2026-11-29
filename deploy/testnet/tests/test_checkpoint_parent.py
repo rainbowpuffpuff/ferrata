@@ -117,6 +117,7 @@ with tempfile.TemporaryDirectory(dir=HERE) as d:
     (w / "state.json").unlink()
     stub = pathlib.Path(d) / "realblocks-crown"
     stub.write_text("""#!/usr/bin/env bash
+[ "$1" = --layout ] && { echo v0.4.0-rc1; exit 0; }
 prev=""; for a in "$@"; do case "$prev" in --out) out="$a" ;; --name) name="$a" ;; esac; prev="$a"; done
 printf 'rebuilt' > "$out/$name.input"
 python3 -I - "$out" "$name" "$STUB_JOURNAL" <<'PY'
