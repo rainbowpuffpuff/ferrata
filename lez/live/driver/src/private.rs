@@ -127,6 +127,9 @@ struct Tape {
     /// Recording, but `sendTransaction` only writes the transaction and returns its hash: the
     /// wallet builds and proves it, and the caller sends it later (`TapClient::hold`).
     hold: bool,
+    /// The last transaction `sendTransaction` was given (borsh `LeeTransaction`) and the sequencer's refusal of it, if
+    /// it refused it (None: taken, held or replayed): what a fake session's check judges (`fake_receipt_refusal`).
+    last_send: Option<(Vec<u8>, Option<String>)>,
 }
 
 /// LEZ's wallet talks to the sequencer through this: every call goes to the sequencer and is
@@ -151,6 +154,7 @@ impl TapClient {
                 recorded: Vec::new(),
                 tx_out: tx_out.to_path_buf(),
                 hold: false,
+                last_send: None,
             })),
         })
     }
@@ -164,7 +168,13 @@ impl TapClient {
             .collect::<Result<Vec<_>>>()?;
         Ok(Self {
             inner: None,
-            tape: Arc::new(Mutex::new(Tape { path: transcript.to_path_buf(), recorded, tx_out: tx_out.to_path_buf(), hold: false })),
+            tape: Arc::new(Mutex::new(Tape {
+                path: transcript.to_path_buf(),
+                recorded,
+                tx_out: tx_out.to_path_buf(),
+                hold: false,
+                last_send: None,
+            })),
         })
     }
 
@@ -180,6 +190,13 @@ impl TapClient {
     #[allow(dead_code)]
     pub fn set_tx_out(&self, tx_out: &Path) {
         self.tape.lock().expect("tape").tx_out = tx_out.to_path_buf();
+    }
+
+    /// The last transaction `sendTransaction` was given and the sequencer's refusal of it (None: taken), cleared: taken
+    /// before a send, so that what it returns after is that send's, not an earlier one's. Every clone shares this.
+    #[allow(dead_code)]
+    pub fn take_last_send(&self) -> Option<(Vec<u8>, Option<String>)> {
+        self.tape.lock().expect("tape").last_send.take()
     }
 
     fn append(&self, entry: &Entry) {
@@ -252,6 +269,7 @@ impl WalletSequencerClient for TapClient {
             (tape.tx_out.clone(), tape.tx_out.file_name().and_then(|n| n.to_str()).unwrap_or("").to_string(), tape.hold)
         };
         fs::write(&tx_out, &bytes).map_err(|e| ClientError::Custom(format!("writing {}: {e}", tx_out.display())))?;
+        self.tape.lock().expect("tape").last_send = Some((bytes.clone(), None));
         let params = SentTransaction { hash: hash.to_string(), bytes: bytes.len(), file };
         match &self.inner {
             Some(_) if hold => {
@@ -270,6 +288,9 @@ impl WalletSequencerClient for TapClient {
                     Err(error) => Entry { method: "sendTransaction".into(), params: raw(&params), ok: None, err: Some(error.to_string()) },
                 };
                 self.append(&entry);
+                if let Err(error) = &result {
+                    self.tape.lock().expect("tape").last_send = Some((bytes, Some(error.to_string())));
+                }
                 result
             }
             // Replay: the transaction is written, not sent.
@@ -460,9 +481,29 @@ pub(crate) fn private_wallet(home: &Path, rpc: &str, client: TapClient) -> Resul
     private_wallet_at(home, rpc, client, 0)
 }
 
+#[cfg(any(feature = "lez-040", test))]
+#[path = "refusal.rs"]
+pub(crate) mod refusal;
 #[cfg(feature = "lez-040")]
-/// What LEZ v0.4.0's sequencer answers, at its RPC, to a privacy-preserving transaction whose receipt does not verify.
-const REFUSED_RECEIPT: &str = "Invalid privacy preserving execution circuit proof";
+use refusal::REFUSED_RECEIPT;
+
+/// LEZ v0.4.0: what a fake session's submission shows (`refusal::fake_receipt_refused`), from the transaction the wallet
+/// sent last through the session's client and the sequencer's answer (`TapClient::take_last_send`). Ok(the sequencer's
+/// refusal) only if it refused, at submission and with `REFUSED_RECEIPT`, a transaction carrying LEZ's canonical fake
+/// receipt of exactly that transaction's message: LEZ's own check (`has_valid_proof`) accepts it here, in RISC Zero's
+/// development mode, so the refusal is the verification a development-mode verifier skips, not a receipt that does not
+/// decode or another message's (LEZ refuses those with the same words). Err: why the submission shows no verification.
+#[cfg(feature = "lez-040")]
+pub(crate) fn fake_receipt_refusal(sent: Option<(Vec<u8>, Option<String>)>) -> Result<String> {
+    let (bytes, error) = sent.ok_or_else(|| anyhow!("the wallet sent no transaction (it stopped before sending)"))?;
+    let tx: LeeTransaction = borsh::from_slice(&bytes).map_err(|e| anyhow!("the transaction it sent does not decode: {e}"))?;
+    let LeeTransaction::PrivacyPreserving(tx) = &tx else { bail!("the transaction it sent is not a privacy-preserving one") };
+    ensure!(dev_mode(), "a fake session runs in RISC Zero's development mode (RISC0_DEV_MODE=1), which this check needs");
+    let receipt = tx.witness_set.proof().clone().into_inner();
+    let error = error.ok_or_else(|| anyhow!("the sequencer took the transaction it sent"))?;
+    refusal::fake_receipt_refused(&error, &receipt, tx.has_valid_proof()).map_err(|why| anyhow!(why))?;
+    Ok(error)
+}
 
 /// LEZ v0.4.0: genesis credits LEZ's private test accounts by publications (`supply_private_account`), not in their
 /// notes, and LEZ's wallet pays a private transaction whose public part can fail from the note alone (that keeps its
@@ -472,11 +513,13 @@ const REFUSED_RECEIPT: &str = "Invalid privacy preserving execution circuit proo
 ///
 /// With a fake receipt (`RISC0_DEV_MODE=1` here: phase private-fake, inbound `--private fake`) the session is what it
 /// is on the release candidates, a check that the sequencer verifies receipts, and on v0.4.0 the credit is the first
-/// fake receipt it sends: the credit must be refused (at the RPC, `REFUSED_RECEIPT`, or dropped after it was taken),
-/// and then the note stays unfunded, the session's own fake transaction cannot be built, and the session ends there
-/// (`Ok(false)`). A fake credit that applies (a sequencer in LEZ's development mode, which takes fake receipts) fails
-/// the check, unless `sequencer_takes_fakes` (the private update's session with FERRATA_LIVE_SEQUENCER_DEV_MODE=1):
-/// then each fake credit must apply and the session goes on. `Ok(true)`: the note holds the credits (or none was
+/// fake receipt it sends: the credit must be refused (at the RPC, `REFUSED_RECEIPT`, its transaction carrying LEZ's
+/// canonical fake receipt of its message: `fake_receipt_refusal`, LEZ refuses a malformed receipt with the same words;
+/// or dropped after it was taken), and then the note stays unfunded, the session's own fake transaction cannot be built,
+/// and the session ends there (`Ok(false)`). A fake credit that applies
+/// (a sequencer in LEZ's development mode, which takes fake receipts) fails the check, unless `sequencer_takes_fakes`
+/// (the private update's session with FERRATA_LIVE_SEQUENCER_DEV_MODE=1): then each fake credit must apply and the
+/// session goes on. `Ok(true)`: the note holds the credits (or none was
 /// pending), the session goes on. `stage` prefixes the printed lines. (The crown driver keeps its own copy.)
 #[cfg(feature = "lez-040")]
 #[allow(dead_code)]
@@ -497,22 +540,24 @@ pub(crate) async fn receive_native_credits(
         let amount = credit.native_credit().unwrap_or(0);
         let step = format!("receive a pending credit of {amount} into the private account {me} (#{round})");
         let started = Instant::now();
+        let _ = wallet.client().take_last_send(); // what this round sends, not an earlier round's
         let (hash, _) = match wallet.receive_pending_message(credit).await {
             Ok(sent) => sent,
             // LEZ v0.4.0's sequencer checks a privacy-preserving transaction's receipt when it is submitted: a verifying
-            // one refuses a fake receipt at its RPC (not only by dropping it after it was taken).
+            // one refuses a fake receipt at its RPC. The refusal counts only for LEZ's canonical fake receipt of this
+            // transaction's message (`fake_receipt_refusal`): LEZ refuses a malformed receipt with the same words.
             Err(e) if fake && !sequencer_takes_fakes => {
-                let error = format!("{e:?}");
-                ensure!(
-                    error.contains(REFUSED_RECEIPT),
-                    "{step}: not sent, and not for its fake receipt (a sequencer that verifies receipts refuses one with \
-                     \"{REFUSED_RECEIPT}\"): {error}"
-                );
+                let refusal = fake_receipt_refusal(wallet.client().take_last_send())
+                    .with_context(|| format!("{step}: not sent ({e:?}), and that shows no verification of receipts"))?;
                 live.rows.push(Row {
                     phase: live.phase.clone(),
                     step: step.clone(),
                     status: "rejected".into(),
-                    note: format!("refused at the sequencer's RPC, as a sequencer that verifies receipts must: {error}"),
+                    note: format!(
+                        "refused at the sequencer's RPC, as a sequencer that verifies receipts must, with LEZ's canonical \
+                         fake receipt of this transaction's message (LEZ's own check accepts it in development mode): \
+                         {refusal}"
+                    ),
                     ..Row::default()
                 });
                 println!(

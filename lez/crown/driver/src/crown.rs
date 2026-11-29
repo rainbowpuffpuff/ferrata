@@ -1768,8 +1768,7 @@ fn note_json(i: u64, kind: &str, cid: &Root, vault: &[u8; 20], note: &Note, s_ou
 }
 
 #[cfg(feature = "lez-040")]
-/// What LEZ v0.4.0's sequencer answers, at its RPC, to a privacy-preserving transaction whose receipt does not verify.
-const REFUSED_RECEIPT: &str = "Invalid privacy preserving execution circuit proof";
+use crate::private::{fake_receipt_refusal, refusal::REFUSED_RECEIPT};
 
 /// LEZ v0.4.0: genesis credits LEZ's private test accounts by publications (`supply_private_account`), not in their
 /// notes, and LEZ's wallet pays a private transaction whose public part can fail from the note alone (that keeps its
@@ -1777,9 +1776,11 @@ const REFUSED_RECEIPT: &str = "Invalid privacy preserving execution circuit proo
 /// receives the account's pending native credits into its note, one transaction each (a receipt pays its fee out of
 /// what it credits), each settled before the next, the wallet synced after each. With `--private fake` the session is
 /// a check that the sequencer verifies receipts (as on the release candidates), and the credit is its first fake
-/// receipt: it must be refused (at the RPC, `REFUSED_RECEIPT`, or dropped after it was taken), and then the note stays
-/// unfunded and the private claim cannot be built (`Ok(false)`: the session's caller stops before the claim). A fake credit that applies (a sequencer in LEZ's development mode)
-/// fails the check. `Ok(true)`: the note holds the credits, or none was pending.
+/// receipt: it must be refused (at the RPC, `REFUSED_RECEIPT`, its transaction carrying LEZ's canonical fake receipt of
+/// its message: `private::fake_receipt_refusal`, LEZ refuses a malformed receipt with the same words; or dropped after
+/// it was taken), and then the note stays unfunded and the private claim cannot be built (`Ok(false)`: the session's
+/// caller stops before the claim). A fake credit that applies (a sequencer in LEZ's
+/// development mode) fails the check. `Ok(true)`: the note holds the credits, or none was pending.
 #[cfg(feature = "lez-040")]
 async fn receive_native_credits(
     live: &mut Live,
@@ -1796,22 +1797,24 @@ async fn receive_native_credits(
         let amount = credit.native_credit().unwrap_or(0);
         let step = format!("receive a pending credit of {amount} into private test account 0 (#{round})");
         let started = Instant::now();
+        let _ = wallet.client().take_last_send(); // what this round sends, not an earlier round's
         let (hash, _) = match wallet.receive_pending_message(credit).await {
             Ok(sent) => sent,
             // LEZ v0.4.0's sequencer checks a privacy-preserving transaction's receipt when it is submitted: a verifying
-            // one refuses a fake receipt at its RPC (not only by dropping it after it was taken).
+            // one refuses a fake receipt at its RPC. The refusal counts only for LEZ's canonical fake receipt of this
+            // transaction's message (`fake_receipt_refusal`): LEZ refuses a malformed receipt with the same words.
             Err(e) if fake => {
-                let error = format!("{e:?}");
-                ensure!(
-                    error.contains(REFUSED_RECEIPT),
-                    "{step}: not sent, and not for its fake receipt (a sequencer that verifies receipts refuses one with \
-                     \"{REFUSED_RECEIPT}\"): {error}"
-                );
+                let refusal = fake_receipt_refusal(wallet.client().take_last_send())
+                    .with_context(|| format!("{step}: not sent ({e:?}), and that shows no verification of receipts"))?;
                 live.rows.push(Row {
                     phase: live.phase.clone(),
                     step: step.clone(),
                     status: "rejected".into(),
-                    note: format!("refused at the sequencer's RPC, as a sequencer that verifies receipts must: {error}"),
+                    note: format!(
+                        "refused at the sequencer's RPC, as a sequencer that verifies receipts must, with LEZ's canonical \
+                         fake receipt of this transaction's message (LEZ's own check accepts it in development mode): \
+                         {refusal}"
+                    ),
                     ..Row::default()
                 });
                 println!(
