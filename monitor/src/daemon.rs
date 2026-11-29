@@ -260,6 +260,7 @@ impl Ctx {
                         first_seen_at: now,
                         cancel_tx: None,
                         cancelled_at: None,
+                        cancelled_block: None,
                     },
                 );
             }
@@ -450,7 +451,13 @@ impl Ctx {
                 if t.status == Status::Pending {
                     return true;
                 }
-                if !matches!(t.status, Status::Gone | Status::Stale) {
+                if !matches!(t.status, Status::Gone | Status::Stale | Status::CancelledByUs) {
+                    return false;
+                }
+                // This monitor's own cancellation is falsifiable too (a reorganisation can take it away and bring the
+                // candidate back: a second review of these fixes): read again at blocks from its own on (before it,
+                // the candidate is still there by right).
+                if t.status == Status::CancelledByUs && t.cancelled_block.is_none_or(|b| block < b) {
                     return false;
                 }
                 let submitted_at =
@@ -495,6 +502,11 @@ impl Ctx {
             }
             t.read = Some(current);
             match onchain {
+                // Our cancellation holds.
+                None if t.status == Status::CancelledByUs => {
+                    self.store.candidates.insert(k, t);
+                    continue;
+                }
                 None => {
                     if passes < CANDIDATE_STATE_PASSES {
                         self.store.candidates.insert(k, t);
@@ -515,6 +527,16 @@ impl Ctx {
                         t.status = Status::Stale;
                         self.store.candidates.insert(k, t);
                         continue;
+                    }
+                    if t.status == Status::CancelledByUs {
+                        self.alert_once(
+                            format!("cancellation-undone:{k}:{}", t.cancel_tx.as_deref().unwrap_or("")),
+                            Level::Critical,
+                            "cancellation-undone",
+                            now,
+                            json!({ "newState": k, "cancelTx": t.cancel_tx, "cancelledBlock": t.cancelled_block,
+                                    "block": block, "next": "deciding again: cancelling again if it is wrong" }),
+                        );
                     }
                     // A terminal observation was wrong: resume deciding immediately, without waiting for
                     // another pass, so a recovered candidate cannot run out its cancellation window.
@@ -581,6 +603,7 @@ impl Ctx {
                                 t.status = Status::CancelledByUs;
                                 t.cancel_tx = Some(format!("{tx:#x}"));
                                 t.cancelled_at = Some(time);
+                                t.cancelled_block = Some(block);
                                 t.verdict = Some(verdict.clone());
                                 self.store.candidates.insert(k.clone(), t.clone());
                                 self.save()?;

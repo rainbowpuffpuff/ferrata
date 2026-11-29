@@ -136,6 +136,7 @@ fn ctx_over(name: &str, provider: alloy::providers::DynProvider) -> (Ctx, std::p
             first_seen_at: T0,
             cancel_tx: None,
             cancelled_at: None,
+            cancelled_block: None,
         },
     );
     let dir = std::env::temp_dir().join(format!("ferrata-monitor-daemon-{}", std::process::id()));
@@ -416,6 +417,32 @@ async fn a_resubmission_after_an_upgrade_is_tracked_again() {
     ctx.apply_all(vec![submission(h(6), 3, 130, 0)], T0 + 36);
     let t = &ctx.store.candidates[&k6];
     assert_eq!((t.submitted_log, t.first_seen_at), (Some((130, 0)), T0), "a pending entry was reset by a read");
+}
+
+/// A second review of the fixes (its H-1): a candidate this monitor cancelled is read again from its cancellation's
+/// block on; when the vault holds it again (a reorganisation took the cancellation away) it is decided again at once,
+/// with a critical alert; while the cancellation holds, it stays cancelled.
+#[tokio::test]
+async fn a_cancellation_taken_away_by_a_reorg_is_seen_and_the_candidate_decided_again() {
+    let (mut ctx, rpc, log) = fixture("cancellation-undone");
+    let k = h(2).to_string();
+    {
+        let t = ctx.store.candidates.get_mut(&k).unwrap();
+        t.status = Status::CancelledByUs;
+        t.cancel_tx = Some("0xc0ffee".into());
+        t.cancelled_block = Some(BLOCK);
+    }
+    ctx.check_pending(&[], T0 + 1, BLOCK - 1).await.unwrap();
+    assert!(rpc.calls().is_empty(), "read before its own cancellation's block");
+    pass_reply(&rpc, None);
+    ctx.check_pending(&[], T0 + 2, BLOCK).await.unwrap();
+    assert_eq!(status(&ctx), Status::CancelledByUs, "the cancellation holds");
+    pass_reply(&rpc, Some(onchain()));
+    ctx.check_pending(&[], T0 + 3, BLOCK + 1).await.unwrap();
+    assert_eq!(status(&ctx), Status::Pending, "the candidate is back and must be decided again");
+    assert_pinning(&rpc, &[BLOCK, BLOCK + 1]);
+    let alerts = std::fs::read_to_string(log).unwrap_or_default();
+    assert!(alerts.contains("cancellation-undone"), "{alerts}");
 }
 
 /// A second review of the fixes: a critical alert owed to the alert command is in the state file at once, not only at

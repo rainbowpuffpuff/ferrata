@@ -70,6 +70,10 @@ pub struct Tracked {
     /// The cancellation this monitor sent, once mined.
     pub cancel_tx: Option<String>,
     pub cancelled_at: Option<u64>,
+    /// The block that cancellation was mined in: from there on the vault is read again for the candidate, so a
+    /// reorganisation that takes the cancellation away is seen. `None` in a file written before.
+    #[serde(default)]
+    pub cancelled_block: Option<u64>,
 }
 
 /// An alert raised but not yet delivered to every sink it needs (a second reviewer's M-2 on the monitor): its line

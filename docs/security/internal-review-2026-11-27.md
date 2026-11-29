@@ -382,7 +382,11 @@ candidate recorded (`FerrataRegistry.releaseFeesAndPayouts`).
   `an_event_read_again_does_not_reset_or_end_a_later_submission`; each fails with its part reverted. An entry from a
   state file written before positions were kept, once cancelled or gone, is tracked again by a submission of the same
   seal rather than taking it for its own (`a_resubmission_after_an_upgrade_is_tracked_again`; a second review of these
-  fixes). Still open here:
+  fixes). A candidate this monitor cancelled is read again too, from its cancellation's block on, through the
+  challenge window: a reorganisation that takes the cancellation away brings it back to Pending at once, with a
+  critical `cancellation-undone`, and it is cancelled again (before, `CancelledByUs` was never read again and the
+  candidate could finalise; an independent review's H-1;
+  `a_cancellation_taken_away_by_a_reorg_is_seen_and_the_candidate_decided_again`). Still open here:
   the journal-digest comparison, agreement of several RPCs (one RPC that lies consistently is a trust assumption, not
   something more reads authenticate) and the anvil rehearsal.
 - **V-1 (Low), vault.** The release floor holds against the admin's caps, not its registrations: a token the admin

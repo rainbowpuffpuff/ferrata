@@ -308,6 +308,7 @@ fn state_file_round_trip_and_vault_guard() {
             first_seen_at: T0,
             cancel_tx: None,
             cancelled_at: None,
+            cancelled_block: None,
         },
     );
     s.cancel_events.entry("0x01".into()).or_default().insert("0xtx".into(), 9);
