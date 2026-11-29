@@ -6,7 +6,9 @@
 //! - a **release job** from a user who opts in: the release journal and its Groth16 seal, which the
 //!   vault call publishes anyway. Never `sOut`, `r`, the burn index, the seed or a key: the holder
 //!   proves; the relayer (or any wrapper) only wraps and submits;
-//! - a **checkpoint job** from the checkpoint prover: the checkpoint journal and its seal;
+//! - a **checkpoint job** from the checkpoint prover: the checkpoint journal and its seal (17 words for
+//!   FerrataVault; 18 for LEZ v0.4.0's checkpoint programs and FerrataVaultV040, the last word the
+//!   checkpoint-fee recipient the proof names, internal review F-1);
 //! - a **gas-drop request**: a receipt whose journal is `(root, chain, vault, N, oneTimeAddress,
 //!   relayer)` ([`ferrata_bridge_core::gasdrop`]). It learns `N` (the claim publishes it), a time and
 //!   the one-time address; never which deposit.
@@ -65,6 +67,13 @@ sol! {
         function claimOwed(address token) external;
         function releaseImageId() external view returns (bytes32);
     }
+
+    /// FerrataVaultV040 (vault/src/FerrataVaultV040.sol), the vault for LEZ v0.4.0's post-F-1 checkpoint programs: a
+    /// candidate names the checkpoint-fee recipient its proof's 18-word journal commits; the rest is IRelayVault's.
+    #[allow(missing_docs)]
+    interface IRelayVaultV040 {
+        function submitCandidate(IRelayVault.Checkpoint c, address prover, bytes seal) external;
+    }
 }
 
 /// `sha256("ferrata/vault/checkpoint/v3")`: the first word of the vault's 17-word checkpoint journal.
@@ -106,6 +115,28 @@ pub fn checkpoint_journal(chain_id: u64, vault: Address, cid: B256, c: &IRelayVa
     j
 }
 
+/// Word 17 of a LEZ v0.4.0 checkpoint journal (internal review F-1): 12 zero bytes, then the checkpoint-fee recipient.
+fn prover_word(prover: Address) -> [u8; 32] {
+    let mut w = [0u8; 32];
+    w[12..].copy_from_slice(prover.as_slice());
+    w
+}
+
+/// The 18-word journal of LEZ v0.4.0's checkpoint programs, which FerrataVaultV040 verifies a candidate's proof
+/// against: [`checkpoint_journal`]'s 17 words, then the checkpoint-fee recipient `prover` (checkpoint-core's
+/// `lez_0_4_0::prover`).
+pub fn checkpoint_journal_v040(
+    chain_id: u64,
+    vault: Address,
+    cid: B256,
+    c: &IRelayVault::Checkpoint,
+    prover: Address,
+) -> Vec<u8> {
+    let mut j = checkpoint_journal(chain_id, vault, cid, c);
+    j.extend_from_slice(&prover_word(prover));
+    j
+}
+
 /// A checkpoint journal: its chain, vault, configuration and the checkpoint it carries.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CheckpointJob {
@@ -113,15 +144,35 @@ pub struct CheckpointJob {
     pub vault: Address,
     pub cid: B256,
     pub checkpoint: IRelayVault::Checkpoint,
+    /// The checkpoint-fee recipient an 18-word journal names (LEZ v0.4.0's programs, for FerrataVaultV040); `None`
+    /// for a 17-word journal (FerrataVault, which credits the candidate's sender).
+    pub prover: Option<Address>,
 }
 
-/// Parses a 17-word checkpoint journal (the checkpoint prover's output, `journal.hex`).
+impl CheckpointJob {
+    /// The candidate's submission: `submitCandidate(c, seal)` for a 17-word journal, FerrataVaultV040's
+    /// `submitCandidate(c, prover, seal)` for an 18-word one.
+    pub fn submit_calldata(&self, seal: Bytes) -> Bytes {
+        let c = self.checkpoint.clone();
+        match self.prover {
+            None => IRelayVault::submitCandidateCall { c, seal }.abi_encode().into(),
+            Some(prover) => IRelayVaultV040::submitCandidateCall { c, prover, seal }.abi_encode().into(),
+        }
+    }
+}
+
+/// Parses a checkpoint journal (the checkpoint prover's output, `journal.hex`): 17 words, or 18 for LEZ v0.4.0's
+/// programs, whose word 17 must be an address (12 zero bytes) and not zero.
 pub fn checkpoint_from_journal(j: &[u8]) -> Result<CheckpointJob> {
     parse_checkpoint_journal(j).map_err(|e| anyhow!("not a checkpoint journal: {e:#}"))
 }
 
 fn parse_checkpoint_journal(j: &[u8]) -> Result<CheckpointJob> {
-    ensure!(j.len() == 17 * 32, "a checkpoint journal has 17 words, this one {} bytes", j.len());
+    ensure!(
+        j.len() == 17 * 32 || j.len() == 18 * 32,
+        "a checkpoint journal has 17 words (18 for LEZ v0.4.0's programs), this one {} bytes",
+        j.len()
+    );
     let w = |i: usize| &j[i * 32..(i + 1) * 32];
     ensure!(w(0) == checkpoint_domain(), "another domain");
     ensure!(w(2)[..12].iter().all(|b| *b == 0), "the vault word is not an address");
@@ -129,6 +180,15 @@ fn parse_checkpoint_journal(j: &[u8]) -> Result<CheckpointJob> {
     let u32w = |i: usize| -> Result<u32> { Ok(u32::try_from(word_u64(w(i))?)?) };
     let sunset = word_u64(w(11))?;
     ensure!(sunset <= 1, "sunset is not a bool");
+    let prover = match j.len() / 32 {
+        18 => {
+            ensure!(w(17)[..12].iter().all(|b| *b == 0), "word 17, the checkpoint-fee recipient, is not an address");
+            let p = Address::from_slice(&w(17)[12..]);
+            ensure!(p != Address::ZERO, "word 17, the checkpoint-fee recipient, is zero");
+            Some(p)
+        }
+        _ => None,
+    };
     Ok(CheckpointJob {
         chain_id: word_u64(w(1))?,
         vault: Address::from_slice(&w(2)[12..]),
@@ -148,6 +208,7 @@ fn parse_checkpoint_journal(j: &[u8]) -> Result<CheckpointJob> {
             n: u32w(15)?,
             t: u32w(16)?,
         },
+        prover,
     })
 }
 
@@ -284,7 +345,9 @@ impl Relayer {
     }
 
     /// Checks a checkpoint job against the vault: same chain, vault and configuration; built on the
-    /// vault's final state; not already a candidate. Returns the `submitCandidate` calldata.
+    /// vault's final state; not already a candidate. Returns the `submitCandidate` calldata
+    /// ([`CheckpointJob::submit_calldata`]: with the prover for an 18-word journal; a vault that is not
+    /// FerrataVaultV040 refuses that call at the `eth_call` before sending, and FerrataVaultV040 a 17-word one).
     pub async fn plan_candidate(&self, p: &DynProvider, v: &VaultView, journal: &[u8], seal: Bytes) -> Result<Bytes> {
         let job = checkpoint_from_journal(journal)?;
         ensure!(job.vault == self.vault, "refused: the checkpoint is for vault {}", job.vault);
@@ -299,7 +362,7 @@ impl Relayer {
         );
         let cand = eth::view(p, self.vault, IRelayVault::candidatesCall { newState: c.newState }, v.block).await?;
         ensure!(cand.submittedAt.is_zero(), "skipped: {} is already a candidate", c.newState);
-        Ok(IRelayVault::submitCandidateCall { c: c.clone(), seal }.abi_encode().into())
+        Ok(job.submit_calldata(seal))
     }
 
     /// Live candidates on the vault (any submitter's), rebuilt from their `CandidateSubmitted` events
@@ -366,8 +429,7 @@ impl Relayer {
             if cand.submittedAt.is_zero() {
                 continue; // finalised, cancelled or replaced
             }
-            let digest = B256::from(sha256(&checkpoint_journal(chain_id, self.vault, cid, &c)));
-            if digest != cand.journalDigest {
+            if !candidate_digest_matches(chain_id, self.vault, cid, &c, cand.prover, cand.journalDigest) {
                 continue; // a stale candidate's event; the live one is another submission
             }
             let ready_at = cand.submittedAt.to::<u64>() + u64::from(cand.deltaAtSubmit);
@@ -381,6 +443,23 @@ impl Relayer {
     pub async fn submit(&self, p: &DynProvider, input: Bytes) -> Result<TransactionReceipt> {
         eth::send(p, self.me, self.vault, input, U256::ZERO, 1).await
     }
+}
+
+/// Whether `stored`, the journal digest a vault stored for a candidate, is that of the checkpoint `c` rebuilt from its
+/// event: FerrataVault stores the digest of the 17 words, FerrataVaultV040 that of the 18 words with the prover it
+/// stored beside it (`prover`, internal review F-1). Either matches; the two preimages differ in length, so neither
+/// can stand for the other.
+pub fn candidate_digest_matches(
+    chain_id: u64,
+    vault: Address,
+    cid: B256,
+    c: &IRelayVault::Checkpoint,
+    prover: Address,
+    stored: B256,
+) -> bool {
+    let journal = checkpoint_journal(chain_id, vault, cid, c);
+    let v040 = [journal.as_slice(), &prover_word(prover)].concat();
+    B256::from(sha256(&journal)) == stored || B256::from(sha256(&v040)) == stored
 }
 
 /// The burn watch: whether the relayer should ask its checkpoint prover for a checkpoint. It should when
@@ -2034,6 +2113,87 @@ mod tests {
             j,
             "re-encodes byte for byte"
         );
+    }
+
+    /// FerrataVault's `submitCandidate(Checkpoint, bytes)` and FerrataVaultV040's `submitCandidate(Checkpoint, address,
+    /// bytes)`, by their signatures.
+    const CHECKPOINT_TUPLE: &str =
+        "(uint32,uint32,bytes32,bytes32,bytes32,uint64,uint64,bool,bytes32,uint64,bytes32,uint32,uint32)";
+
+    #[test]
+    fn an_eighteen_word_journal_names_its_prover_and_is_submitted_with_it() {
+        use alloy::sol_types::SolCall as _;
+        let (vault, cid, prover) = (Address::repeat_byte(9), B256::repeat_byte(7), Address::repeat_byte(0x5a));
+        let j17 = checkpoint_journal(11155111, vault, cid, &checkpoint());
+        let j = checkpoint_journal_v040(11155111, vault, cid, &checkpoint(), prover);
+        assert_eq!(j.len(), 18 * 32);
+        assert_eq!(&j[..17 * 32], j17.as_slice(), "the 17 words, then the prover's");
+        assert_eq!(&j[17 * 32..17 * 32 + 12], &[0u8; 12]);
+        assert_eq!(&j[17 * 32 + 12..], prover.as_slice());
+        let job = checkpoint_from_journal(&j).unwrap();
+        assert_eq!(
+            (job.chain_id, job.vault, job.cid, job.checkpoint.clone(), job.prover),
+            (11155111, vault, cid, checkpoint(), Some(prover))
+        );
+        let job17 = checkpoint_from_journal(&j17).unwrap();
+        assert_eq!(job17.prover, None);
+
+        let seal = Bytes::from(vec![0x5e, 0xa1, 0x5e, 0xa1]);
+        let v040 = job.submit_calldata(seal.clone());
+        let sel = |sig: String| alloy::primitives::keccak256(sig.as_bytes())[..4].to_vec();
+        assert_eq!(v040[..4], sel(format!("submitCandidate({CHECKPOINT_TUPLE},address,bytes)")));
+        let call = IRelayVaultV040::submitCandidateCall::abi_decode(&v040).unwrap();
+        assert_eq!((call.c, call.prover, call.seal), (checkpoint(), prover, seal.clone()));
+        // A 17-word journal keeps today's call, byte for byte.
+        let v5 = job17.submit_calldata(seal.clone());
+        assert_eq!(v5[..4], sel(format!("submitCandidate({CHECKPOINT_TUPLE},bytes)")));
+        assert_eq!(v5, Bytes::from(IRelayVault::submitCandidateCall { c: checkpoint(), seal }.abi_encode()));
+    }
+
+    #[test]
+    fn an_eighteen_word_journal_without_a_clean_prover_is_refused() {
+        let (vault, prover) = (Address::repeat_byte(9), Address::repeat_byte(0x5a));
+        let j = checkpoint_journal_v040(1, vault, B256::ZERO, &checkpoint(), prover);
+        let mut dirty = j.clone();
+        dirty[17 * 32] = 1;
+        let e = format!("{:#}", checkpoint_from_journal(&dirty).unwrap_err());
+        assert!(e.contains("not an address") && !temporary(&e), "{e}");
+        let zero = checkpoint_journal_v040(1, vault, B256::ZERO, &checkpoint(), Address::ZERO);
+        let e = format!("{:#}", checkpoint_from_journal(&zero).unwrap_err());
+        assert!(e.contains("is zero") && !temporary(&e), "{e}");
+        assert!(checkpoint_from_journal(&[j.as_slice(), &[0u8; 32]].concat()).is_err(), "19 words");
+        assert!(checkpoint_from_journal(&j[..17 * 32 + 20]).is_err(), "a partial word");
+    }
+
+    #[test]
+    fn a_candidates_stored_digest_is_matched_over_its_17_or_18_words() {
+        let (vault, cid, prover) = (Address::repeat_byte(9), B256::repeat_byte(7), Address::repeat_byte(0x5a));
+        let c = checkpoint();
+        let v5 = B256::from(sha256(&checkpoint_journal(1, vault, cid, &c)));
+        let v040 = B256::from(sha256(&checkpoint_journal_v040(1, vault, cid, &c, prover)));
+        assert!(candidate_digest_matches(1, vault, cid, &c, prover, v5), "FerrataVault: the 17 words");
+        assert!(candidate_digest_matches(1, vault, cid, &c, prover, v040), "FerrataVaultV040: the 18 words");
+        assert!(!candidate_digest_matches(1, vault, cid, &c, Address::repeat_byte(0xa5), v040), "another prover");
+        let mut other = c.clone();
+        other.burnCount += 1;
+        assert!(!candidate_digest_matches(1, vault, cid, &other, prover, v5));
+        assert!(!candidate_digest_matches(1, vault, cid, &other, prover, v040));
+    }
+
+    /// The v0.4.0 round trip's recorded checkpoint journal (`checkpoint_b_lez040` before F-1, 17 words) with a prover's
+    /// word appended is what the post-F-1 program commits over the same input: it decodes, names the prover, and
+    /// re-encodes byte for byte.
+    #[test]
+    fn the_v040_round_trips_journal_with_a_prover_decodes() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../e2e/runs/zone-bridge-v040/checkpoint/receipts/journal.hex");
+        let j17 = unhex(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let prover = Address::repeat_byte(0x3c);
+        let j = [j17.as_slice(), &prover_word(prover)].concat();
+        let job = checkpoint_from_journal(&j).unwrap();
+        assert_eq!((job.chain_id, job.checkpoint.tipId, job.checkpoint.n, job.checkpoint.t), (11155111, 114, 4, 3));
+        assert_eq!(job.prover, Some(prover));
+        assert_eq!(checkpoint_journal_v040(job.chain_id, job.vault, job.cid, &job.checkpoint, prover), j);
+        assert_eq!(checkpoint_from_journal(&j17).unwrap().checkpoint, job.checkpoint);
     }
 
     #[test]
