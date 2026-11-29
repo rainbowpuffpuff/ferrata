@@ -44,6 +44,22 @@ def _steps(text: str) -> dict:
     return out
 
 
+def _built(ctx) -> dict:
+    """The build record's packages by name: `lgx-…` as built (the first entry of a name), and the module by the commit
+    a line names it at (`module@<commit>`)."""
+    out = {}
+    for h, path, rest in re.findall(r"(?m)^([0-9a-f]{64})  (\S+)(.*)$", _text(ctx, HASHES)):
+        name = path.split("/")[0]
+        out.setdefault(name, h)
+        m = re.match(r" \(at ([0-9a-f]{8}):", rest)
+        if m:
+            out[f"module@{m.group(1)}"] = h
+    return out
+
+
+FINAL_MODULE = "21f9edbd"   # the module's commit the cited U.9 and U.1 runs installed
+
+
 def _tests(text: str):
     passed = len(re.findall(r"(?m)^logos-lez_core-tests>\s+PASS\s", text))
     failed = len(re.findall(r"(?m)^logos-lez_core-tests>\s+FAIL\s", text))
@@ -246,6 +262,9 @@ def lezcore_u9(ctx):
         problems.append(f"{U9}/artefacts-sha256.txt: the bridge program's sha256 is not one docs/image-ids.md records")
     if not close_lgx or arts.get("lez_core/logos-lez_core-module-lib.lgx") != close_lgx.group(1):
         problems.append(f"{U9}/artefacts-sha256.txt: lez_core's package is not the build record's with both patches")
+    module = [h for p, h in arts.items() if p.startswith("logos/lgx-ferrata_bridge_module/")]
+    if module != [_built(ctx).get(f"module@{FINAL_MODULE}")]:
+        problems.append(f"{U9}/artefacts-sha256.txt: the module installed is not the build record's at {FINAL_MODULE}")
     if "int64_t close();" not in _text(ctx, CLOSE_PATCH):
         problems.append(f"{CLOSE_PATCH}: no close() in lez_core's interface")
     fail_if(problems, "U.9's scenario Z record")
@@ -331,6 +350,8 @@ def lezcore_r7(ctx):
 
 
 U1 = "e2e/runs/seqnet-logoseth-6"
+U1_DECISIONS = ("deposit", "deposit-unmined", "deposit-again", "release", "accept-admin", "admin-setcap", "admin-setcap-reverts",
+                "admin-freeze", "admin-unfreeze", "admin-set-deposits-enabled-1", "admin-announce-fees-0", "admin-set-release-delay-0")
 
 
 @check(id="lezcore-u1-logoseth", family="record", mode="offline", rows=("RFP-022 U.1",), evidence=(322,),
@@ -344,7 +365,8 @@ U1 = "e2e/runs/seqnet-logoseth-6"
                f"miniapp/lgx-sha256.txt and {BUILD}/build/lgx-and-logosctl.txt (a run record, not repeated offline; dev mode)",
        inputs=(f"{U1}/README.md", f"{U1}/miniapp/qmltest.txt", f"{U1}/miniapp/lez-report.json", f"{U1}/lez/transactions.tsv",
                f"{U1}/eth/transactions.tsv", f"{U1}/approver/lez-setcap.decision.json", f"{U1}/approver/lez-sunset.decision.json",
-               f"{U1}/miniapp/lgx-sha256.txt", HASHES))
+               f"{U1}/miniapp/lgx-sha256.txt", f"{U1}/approver/prompts.jsonl", HASHES)
+       + tuple(f"{U1}/approver/{n}.decision.json" for n in U1_DECISIONS))
 def lezcore_u1(ctx):
     import json
     problems = []
@@ -396,10 +418,30 @@ def lezcore_u1(ctx):
         m = re.search(r"(lgx-[a-z_-]+)/", p)
         if m:
             lgx[m.group(1)] = h
-    built = _text(ctx, HASHES)
-    for name in ("lgx-ferrata_bridge_module", "lgx-lez_core-patched"):
-        if name not in lgx or lgx[name] not in built:
-            problems.append(f"{U1}/miniapp/lgx-sha256.txt: {name} is not a package the build record made")
+    built = _built(ctx)
+    for name, want_h in (("lgx-ferrata_bridge_module", built.get(f"module@{FINAL_MODULE}")),
+                         ("lgx-lez_core-patched", built.get("lgx-lez_core-patched-close"))):
+        if not want_h or lgx.get(name) != want_h:
+            problems.append(f"{U1}/miniapp/lgx-sha256.txt: {name} is not the build record's package (the module at "
+                            f"{FINAL_MODULE}, lez_core with both patches)")
+    # Every Ethereum send asked through tx_sender_module by the module and approved once at evm_signer_cli.
+    prompts = {}
+    for ln in _text(ctx, f"{U1}/approver/prompts.jsonl").splitlines():
+        d = json.loads(ln) if ln.strip() else {}
+        a = d.get("data") if isinstance(d.get("data"), dict) else {}
+        if a.get("arg0"):
+            t = a.get("arg1", "")
+            prompts[a["arg0"]] = "Requested by: tx_sender_module" in t and "[asked by ferrata_bridge_module]" in t
+    module_sends = sum(n for _, _, _, n in want)
+    if sum(prompts.values()) != module_sends or not all(prompts.values()):
+        problems.append(f"{U1}/approver/prompts.jsonl: {sum(prompts.values())} of {len(prompts)} signing requests from "
+                        f"tx_sender_module asked by the module, not the {module_sends} sends")
+    for name in U1_DECISIONS:
+        d = json.loads(_text(ctx, f"{U1}/approver/{name}.decision.json"))
+        r = json.loads(d.get("result") or "{}") if isinstance(d.get("result"), str) else {}
+        if (d.get("method"), d.get("module"), d.get("status"), r.get("ok"), r.get("signed_count")) != ("approve", "evm_signer_cli", "ok", True, 1) \
+                or not prompts.get(r.get("handle")):
+            problems.append(f"{U1}/approver/{name}.decision.json: not one approval at evm_signer_cli of a request the module asked through tx_sender_module")
     fail_if(problems, "U.1's logoseth record")
     return [f"the view's Qt Quick Test {totals.group(1)} of {totals.group(1)}; lez_core {rep.get('reads')} reads "
             f"({rep.get('reads_equal')} equal, 0 failed), its two sends the claim (Read,Issue) and the burn; Ethereum: three "

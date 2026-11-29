@@ -174,6 +174,12 @@ class U9TamperTests(_Base):
         _replace(self.tmp / f"{cl.U9}/artefacts-sha256.txt", cl.BUNDLE_SHA256, "1" * 64)
         self.assert_fails("not crown-live-3's")
 
+    def test_the_older_module_installed(self):
+        # The module of endpoints-lezcore-3 (e3e1c38e), a package the build record also made, in place of 21f9edbd's.
+        _replace(self.tmp / f"{cl.U9}/artefacts-sha256.txt", "2a553f7f7f55d8f942de1e86200e16de8956c9dd650f31be39176659dbdaedb5",
+                 "33aa7463fe2581c92d471b79e780ce444c717b8a8abf7354ac2fb2eedd19bd50")
+        self.assert_fails("the module installed is not the build record's at 21f9edbd")
+
     def test_another_lez_core_package(self):
         path = self.tmp / f"{cl.U9}/lezcore/lez_core-lgx-sha256.txt"
         path.write_text("0" * 64 + "  ./logos-lez_core-module-lib.lgx\n")
@@ -240,11 +246,25 @@ class U1TamperTests(_Base):
         _replace(self.tmp / f"{cl.U1}/approver/lez-sunset.decision.json", '"rejected"', '"approved"')
         self.assert_fails("the Sunset was not rejected")
 
+    def test_lez_core_without_close(self):
+        # lez_core with our first patch alone (attempt 2's package, a valid one) in place of both patches'.
+        _replace(self.tmp / f"{cl.U1}/miniapp/lgx-sha256.txt", "cd2c8199ab1f2be31bb1646ed120e0a173b1f588d6a82ffd2ea4f37fd805b5c8",
+                 "6b898abb062eaab1eb425ef7a5f6abbebe36174f222b97c85eb28a89f9c2c751")
+        self.assert_fails("lgx-lez_core-patched is not the build record's package")
+
+    def test_a_send_requested_by_another_module(self):
+        _replace(self.tmp / f"{cl.U1}/approver/prompts.jsonl", "Requested by: tx_sender_module", "Requested by: some_other_module")
+        self.assert_fails("signing requests from tx_sender_module")
+
+    def test_a_send_not_approved(self):
+        _replace(self.tmp / f"{cl.U1}/approver/release.decision.json", '"status":"ok"', '"status":"error"')
+        self.assert_fails("release.decision.json: not one approval")
+
     def test_another_module_package(self):
         path = self.tmp / f"{cl.U1}/miniapp/lgx-sha256.txt"
         lines = path.read_text().splitlines()
         path.write_text("".join(("0" * 64 + ln[64:] if "lgx-ferrata_bridge_module" in ln else ln) + "\n" for ln in lines))
-        self.assert_fails("lgx-ferrata_bridge_module is not a package the build record made")
+        self.assert_fails("lgx-ferrata_bridge_module is not the build record's package")
 
 
 if __name__ == "__main__":
