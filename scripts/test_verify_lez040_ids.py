@@ -422,6 +422,24 @@ class CheckpointRecord(unittest.TestCase):
         (self.copy / M.SECOND_MACHINE_CHECKPOINT).unlink()
         self.assertStatus("FAIL", f"{M.SECOND_MACHINE_CHECKPOINT}: missing declared cross-check input")
 
+    def test_the_second_machine_rebuild_must_have_exited_0_once(self):
+        # k51 L-1: the rebuild command's own status is part of the record, not a line to skip.
+        p = self.copy / M.SECOND_MACHINE_CHECKPOINT
+        text = p.read_text()
+        last = next(ln for ln in text.splitlines() if ln.startswith("exit "))
+        self.assertTrue(last.startswith("exit 0 "), last)
+        for case, changed, needle in (
+                ("nonzero", text.replace(last, "exit 1" + last[len("exit 0"):]), "the rebuild did not exit 0"),
+                ("missing", text.replace(last + "\n", ""), "0 exit lines"),
+                ("duplicate", text.replace(last, last + "\n" + last), "2 exit lines"),
+                ("malformed", text.replace(last, "exit zero"), "the rebuild did not exit 0")):
+            with self.subTest(case=case):
+                self.assertNotEqual(changed, text)
+                p.write_text(changed)
+                self.assertStatus("FAIL", needle)
+        p.write_text(text)
+        self.assertStatus("PASS")
+
     def test_the_second_machine_rebuild_binary_differs(self):
         p = self.copy / M.SECOND_MACHINE_CHECKPOINT
         text = p.read_text()
