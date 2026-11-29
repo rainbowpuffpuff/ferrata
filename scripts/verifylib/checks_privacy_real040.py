@@ -34,9 +34,11 @@ README.md. `lez040-privacy-real` checks, from those files and the tree alone:
   README.md names;
 - controls.json's receipts are in the tree with those sha256, and they are the analysis' unrelated receipts;
 - README.md states the counts, times, sizes and gas this gives;
-- dev/ passes checks 0-4 and equals docs/privacy/generated-v0.4.0/ byte for byte apart from proving times and F-1's
-  deposit gas (every deposit 44 lower since F-1 changed FerrataRegistry; dev/ is shifted by exactly that first)
-  (check-results.py's check 5).
+- dev/ is the pre-F-1 record and passes checks 0-4. It equals the pre-F-1 published dev-mode tables,
+  docs/privacy/generated-v0.4.0/ at 37769a33, byte for byte apart only from proving times (check-results.py's check 5).
+  The baseline is read from git and all four blobs' sha256 are pinned here, so neither the post-F-1 regeneration nor
+  rewritten history can silently change it. The current post-F-1 tables are separately evidenced by GitHub's privacy
+  jobs (docs/port-v0.4.0/ci-8489a055/).
 
 Not checked here: that the tables are what adversary.py makes of the run's raw public bytes (not committed apart from
 the 20 private release transactions; the README gives the raw archive's sha256), and the LEZ receipts themselves (not
@@ -50,6 +52,7 @@ import importlib.util
 import json
 import re
 import statistics
+import subprocess
 
 from . import groth16
 from .core import CheckFailed, check, fail_if
@@ -57,12 +60,15 @@ from .core import CheckFailed, check, fail_if
 RECORD = "docs/port-v0.4.0/privacy-real-v0.4.0"
 CHECK_RESULTS = "scripts/privacy/check-results.py"
 DEV_PUBLISHED = "docs/privacy/generated-v0.4.0"
-# The record was made before F-1 (ADR 0063). F-1 changed the vault's linked library FerrataRegistry, and every
-# deposit's Ethereum gas in the published tables is 44 lower since (both universes' lists in results.json, universe A's
-# list in summary.md). dev/ is compared with the published tables after exactly that shift and nothing else.
-F1_DEPOSIT_GAS_DELTA = 44
-_F1_GAS_JSON = re.compile(r'("deposit [AB] by leaf index": \[)([^\]]*)(\])')
-_F1_GAS_MD = re.compile(r"(- Ethereum gas used, deposits by leaf index \(universe A\): \[)([^\]]*)(\])")
+# d7d8cdec regenerated these tables for F-1; its parent is the publication contemporary with the pre-F-1 record.
+PRE_F1_DEV_COMMIT = "37769a33"
+PRE_F1_DEV_SHA256 = {
+    "b6.md": "e346dead6906887e33ee9c504bc482635a3d7d9a9742cf980574ad91a7038f5f",
+    "fields.md": "2a5089327779f34f46b713eb007489cdefd11bfbcafaf9841b6a5118f537ea70",
+    "results.json": "a95e30dc73a5fe3903ed714e6a40b7150673d8238c885d47894e6f57ed6ca6c0",
+    "summary.md": "ff7d955387d771717169967f0557ba5706053009ca76a0fe33743d40c8342775",
+}
+POST_F1_DEV_EVIDENCE = "docs/port-v0.4.0/ci-8489a055"
 IMAGE_IDS = "docs/image-ids.md"
 MACHINE = "a 20-core desktop (Intel Core Ultra 7 265KF, CPU proving)"
 MACHINE_RUN = "20-core desktop (Intel Core Ultra 7 265KF)"  # how the run's record (proofs.json gpu_container) names it
@@ -109,22 +115,22 @@ def _header(summary: str) -> dict:
     return dict(zip(("bridge", "vault", "chain", "config", "users", "proofs", "circuit"), m.groups()))
 
 
-def _f1_deposit_gas(files: dict) -> tuple[dict, int]:
-    """dev/'s files with every deposit gas figure lowered by F1_DEPOSIT_GAS_DELTA (see its comment); the count of the
-    files (results.json, summary.md) whose deposit gas lists were found and shifted."""
-    def shift(m):
-        nums = re.sub(r"\d+", lambda d: str(int(d.group()) - F1_DEPOSIT_GAS_DELTA), m.group(2))
-        return m.group(1) + nums + m.group(3)
-    out, found = dict(files), 0
-    for name, pattern, n_lists in (("results.json", _F1_GAS_JSON, 2), ("summary.md", _F1_GAS_MD, 1)):
-        raw = files.get(name)
-        if raw is None:
-            continue
-        text, n = pattern.subn(shift, raw.decode("utf-8", "replace"))
-        if n == n_lists:
-            found += 1
-            out[name] = text.encode("utf-8")
-    return out, found
+def _pre_f1_dev_files(ctx) -> dict:
+    """The four pre-F-1 published tables, from pinned git blobs rather than the regenerated working-tree files."""
+    git_dir = getattr(ctx, "git_dir", None) or ctx.root
+    out = {}
+    for name, pinned in PRE_F1_DEV_SHA256.items():
+        rel = f"{DEV_PUBLISHED}/{name}"
+        spec = f"{PRE_F1_DEV_COMMIT}:{rel}"
+        p = subprocess.run(["git", "show", spec], cwd=git_dir, capture_output=True)
+        if p.returncode:
+            detail = p.stderr.decode("utf-8", "replace").strip()
+            raise CheckFailed(f"dev: cannot read the pre-F-1 baseline {spec}: {detail}")
+        got = hashlib.sha256(p.stdout).hexdigest()
+        if got != pinned:
+            raise CheckFailed(f"dev: pre-F-1 baseline {rel} at {PRE_F1_DEV_COMMIT} has sha256 {got}, not pinned {pinned}")
+        out[name] = p.stdout
+    return out
 
 
 def _rules_0_to_4(cr, res) -> list:
@@ -240,9 +246,10 @@ def _bind_release(name: str, jb: bytes, row: dict, seal: bytes, problems: list) 
             "private LEZ transactions and the LEZ half's log; each release seal verified against release_31 and its "
             "journal, each journal of this run and decoded against its own public release transaction (request, Release "
             "event, vault, seal); the releases', finish and vault logs; controls.json; README.md's "
-            "figures; dev/ against the published dev-mode tables",
+            "figures; the pre-F-1 dev/ record against the pre-F-1 published dev-mode tables",
        against=f"{CHECK_RESULTS}'s own rules, {IMAGE_IDS} (ferrata_bridge_040, release_31), RiscZeroGroth16Verifier "
-               f"3.1.0's check in verifylib/groth16.py, {DEV_PUBLISHED}/, the control receipts in the tree",
+               f"3.1.0's check in verifylib/groth16.py, hash-pinned {DEV_PUBLISHED}/ blobs at {PRE_F1_DEV_COMMIT}, "
+               "the control receipts in the tree",
        inputs=(RECORD, CHECK_RESULTS, DEV_PUBLISHED, IMAGE_IDS,
                "gpu-prover/results/gpu-l4-bridge/lez-bridge", "gpu-prover/results/gpu-l4-attest-2/lez-attest",
                "lez/results/v0.4.0/p4-minimum/runs/cpu16"))
@@ -489,22 +496,20 @@ def lez040_privacy_real(ctx):
         if p not in readme:
             problems.append(f"README.md does not state {p!r}")
 
-    # 7. dev/: the same binary in dev mode, against the published dev-mode tables (check 5).
+    # 7. dev/: the pre-F-1 record, against the hash-pinned pre-F-1 tables (check 5), not the regenerated current ones.
     if not (rec / "dev").is_dir():
         problems.append("dev/ is missing: the dev-mode run of the same binary README.md compares with")
     else:
         dfiles = cr.load_files(rec / "dev")
         dres = cr.parse_results(dfiles.get("results.json") or b"")
-        pub = ctx.path(DEV_PUBLISHED)
-        pfiles = cr.load_files(pub)
+        pfiles = _pre_f1_dev_files(ctx)
+        pub = f"{DEV_PUBLISHED} at {PRE_F1_DEV_COMMIT} (pre-F-1)"
         drules = _rules_0_to_4(cr, dres) if isinstance(dres, dict) else [("results.json", False, "not parsed")]
-        shifted, n_shifted = _f1_deposit_gas(dfiles)
-        if n_shifted != 2:
-            problems.append(f"dev: F-1's deposit gas lists found in {n_shifted} of 2 files (results.json, summary.md)")
-        same = cr.file_checks(shifted, pfiles, dres, cr.parse_results(pfiles["results.json"]), pub)
+        same = cr.file_checks(dfiles, pfiles, dres, cr.parse_results(pfiles["results.json"]), pub)
         problems += [f"dev: check-results {name}: {detail}" for name, ok, detail in drules + same if not ok]
-        lines.append(f"dev/: checks 0-4 {sum(ok for _, ok, _ in drules)} of {len(drules)}; equal to {DEV_PUBLISHED}/ "
-                     f"apart from proving times and F-1's deposit gas (each deposit {F1_DEPOSIT_GAS_DELTA} lower "
-                     f"since): {sum(ok for _, ok, _ in same)} of {len(same)} files")
+        lines.append(f"dev/: the pre-F-1 record, checks 0-4 {sum(ok for _, ok, _ in drules)} of {len(drules)}; equal "
+                     f"to the pre-F-1 {DEV_PUBLISHED}/ at {PRE_F1_DEV_COMMIT} byte for byte apart only from proving "
+                     f"times ({sum(ok for _, ok, _ in same)} of {len(same)} files); the post-F-1 tables are evidenced "
+                     f"by GitHub's privacy jobs ({POST_F1_DEV_EVIDENCE}/)")
     fail_if(problems, "the real-proof privacy record on LEZ v0.4.0")
     return lines

@@ -3,15 +3,18 @@
 
 `lez040-privacy-real` passes on the repository and on a copy of just its declared inputs. Each later case alters
 exactly one recorded or stated value of that copy and requires FAIL with a diagnostic naming the difference. Copies
-stay under .scratch/verify-privacy-real040-tests/.
+stay under .worker-tmp/verify-privacy-real040-tests/.
 """
 from __future__ import annotations
 
 import json
+import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -20,7 +23,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from verifylib import checks_privacy_real040 as mod  # noqa: E402 - registers the check
 from verifylib.core import Ctx, REGISTRY, run_check  # noqa: E402
 
-SCRATCH = ROOT / ".scratch" / "verify-privacy-real040-tests"
+SCRATCH = ROOT / ".worker-tmp" / "verify-privacy-real040-tests"
 CID = "lez040-privacy-real"
 RECORD = Path(mod.RECORD)
 
@@ -311,20 +314,49 @@ class PrivacyReal040TamperTests(unittest.TestCase):
         core = (ROOT / "bridge/crates/ferrata-bridge-core/src/encoding.rs").read_text(encoding="utf-8")
         self.assertIn(f'pub const RELEASE_DOMAIN: Hash = hex32("{mod.RELEASE_DOMAIN.hex()}");', core)
 
-    def test_45_dev_deposit_gas_off_by_one_more_than_f1_fails(self):
-        # Only F-1's shift of every deposit (44 gas) is allowed between dev/ and the published tables.
-        _replace(self.rec / "dev" / "results.json", f"{140664},", f"{140665},")
+    def test_45_one_dev_deposit_gas_plus_one_fails(self):
+        # Start with the passing pre-F-1 comparison and alter one gas figure, not a pre-existing baseline mismatch.
+        _replace(self.rec / "dev" / "results.json", '"deposit A by leaf index": [\n   140664,',
+                 '"deposit A by leaf index": [\n   140665,')
         self.assert_fails("dev: check-results 5 published: results.json")
 
-    def test_46_published_deposit_gas_without_f1_fails(self):
-        # Published tables still carrying the pre-F-1 gas (dev/'s figures unshifted) no longer match.
-        _replace(self.tmp / mod.DEV_PUBLISHED / "summary.md", "[140620, ", "[140664, ")
-        self.assert_fails("dev: check-results 5 published: summary.md")
+    def test_46_dev_shifted_uniformly_to_post_f1_gas_fails(self):
+        # Exact post-F-1 gas in dev/ used to be hidden by subtracting 44 again. No arithmetic normalization is allowed.
+        def shift_match(m):
+            values = re.sub(r"\d+", lambda d: str(int(d.group()) - 44), m.group(2))
+            return m.group(1) + values + m.group(3)
 
-    def test_47_dev_without_deposit_gas_lists_fails(self):
-        # A dev/ whose summary has no deposit gas list cannot be compared under F-1's shift.
-        _replace(self.rec / "dev" / "summary.md", "deposits by leaf index (universe A)", "deposits (universe A)")
-        self.assert_fails("dev: F-1's deposit gas lists found in 1 of 2 files")
+        for name, pattern, expected in (
+                ("results.json", r'("deposit [AB] by leaf index": \[)([^\]]*)(\])', 2),
+                ("summary.md", r"(- Ethereum gas used, deposits by leaf index \(universe A\): \[)([^\]]*)(\])", 1)):
+            path = self.rec / "dev" / name
+            text, count = re.compile(pattern).subn(shift_match, path.read_text(encoding="utf-8"))
+            self.assertEqual(count, expected)
+            path.write_text(text, encoding="utf-8")
+        cr = mod._check_results(self.tmp)
+        for name in cr.FILES:
+            dev = (self.rec / "dev" / name).read_text(encoding="utf-8")
+            post_f1 = (self.tmp / mod.DEV_PUBLISHED / name).read_text(encoding="utf-8")
+            self.assertEqual(cr.normalise(dev), cr.normalise(post_f1), f"fixture is not the post-F-1 {name}")
+        self.assert_fails("dev: check-results 5 published: results.json")
+
+    def test_47_changed_pinned_baseline_blob_fails(self):
+        # Change only a proving time in a simulated git response: check 5 would ignore it, but the sha256 pin must not.
+        target = f"{mod.PRE_F1_DEV_COMMIT}:{mod.DEV_PUBLISHED}/results.json"
+        real_run = subprocess.run
+
+        def changed_git(*args, **kwargs):
+            result = real_run(*args, **kwargs)
+            argv = args[0] if args else kwargs.get("args", ())
+            if len(argv) >= 3 and argv[:2] == ["git", "show"] and argv[2] == target:
+                body = result.stdout.replace(b'"min": 0.976500172', b'"min": 0.976500173', 1)
+                self.assertNotEqual(body, result.stdout)
+                return subprocess.CompletedProcess(result.args, result.returncode, body, result.stderr)
+            return result
+
+        with mock.patch.object(mod.subprocess, "run", side_effect=changed_git):
+            self.assert_fails(f"dev: pre-F-1 baseline {mod.DEV_PUBLISHED}/results.json at "
+                              f"{mod.PRE_F1_DEV_COMMIT} has sha256")
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
