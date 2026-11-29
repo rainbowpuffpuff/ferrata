@@ -4,14 +4,16 @@ name: macos
 # modules/scripts/release-local.sh; this workflow runs the light crates a user's machine runs and builds
 # five of the six modules' .lgx for macOS (arm64) the way release-local.sh builds them for linux-amd64:
 # modules/scripts/export.sh, `nix build .#lgx-portable`, `lgx verify`; the .lgx files are uploaded as
-# artifacts. ferrata_updater_module is left out: it vendors the linux-x86_64 builds of
-# logos-blockchain-circuits and rapidsnark (modules/scripts/stage-updater.sh), so it builds for x86-64
-# Linux only. Groth16 wrapping still needs Linux x86 (docs/traceability.md, RFP-022 S.2), so the wrap is
+# artifacts, then installed into a headless Logos Core, loaded, and called by the modules-runtime job.
+# ferrata_updater_module is left out: it vendors the linux-x86_64 builds of logos-blockchain-circuits and
+# rapidsnark (modules/scripts/stage-updater.sh), so it builds for x86-64 Linux only. Groth16 wrapping still needs Linux x86 (docs/traceability.md, RFP-022 S.2), so the wrap is
 # not run here.
 #
 # GitHub's macOS runners have BSD tar, sed and find, no GNU coreutils, and bash 3.2: every script these
 # steps run is checked for GNU-only commands and bash-4 constructs by scripts/ci/check-portable.py (CI's
-# links job), and was run under a FreeBSD userland with bash 3.2 (scripts/ci/README.md). Its first run
+# links job). The pre-existing packaging/fetch scripts were run under a FreeBSD userland with bash 3.2
+# (scripts/ci/README.md); core-smoke.sh follows the same rules, with only macOS able to verify its runtime.
+# Its first run
 # (45110242235, at 907736e8) failed in Clippy (an unpinned stable toolchain) and in the relayer module's
 # risc0-sys (Metal kernels built through a cache under $HOME, read-only in the Nix build); both are fixed
 # below, and so is the relayer's macOS link, which a cross-build for aarch64-apple-darwin showed would stop
@@ -133,4 +135,46 @@ jobs:
         with:
           name: lgx-macos-arm64
           path: out/dist/**/*.lgx
+          if-no-files-found: error
+
+  # The same headless Logos Core load/call check as modules/scripts/check.sh's core() and
+  # basecamp-install-test.sh, against the portable packages built above rather than building them again.
+  # version is parameterless and read-only in every module. Any failed install, load or call fails the job.
+  # Shown, not gating, until a run of it on GitHub's macOS runner has passed (it has not run yet: no module
+  # has been loaded under Logos Core on macOS, RFP-022 S.2).
+  modules-runtime:
+    needs: modules
+    runs-on: macos-15
+    timeout-minutes: 180
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install Nix
+        uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
+      - name: Download the verified macOS packages
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: lgx-macos-arm64
+          path: out/dist
+      # The same pinned headless runtime and portable bundle as the Linux checks; this flake has both
+      # aarch64-darwin and x86_64-darwin outputs. Nix flakes need a larger stack than macOS's default.
+      - name: Build the headless Logos Core CLI
+        env:
+          LOGOS_CLI: github:logos-co/logos-logoscore-cli/66d098d3af1367cf831b69c13a5aa8345edeb682
+        run: |
+          set -euo pipefail
+          ulimit -s 65536 2>/dev/null || ulimit -s hard
+          nix build "$LOGOS_CLI#ctl-bundle-dir" -o out/logos-portable
+      - name: Install and load every module, then call its read-only version method
+        env:
+          MODULES: ferrata_attest_module ferrata_bridge_module ferrata_attestor_module ferrata_monitor_module ferrata_relayer_module
+        run: modules/scripts/core-smoke.sh out/logos-portable/bin/logosctl out/dist out/core-smoke
+      - name: Upload the Logos Core smoke-test logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: logos-core-smoke-macos-arm64
+          path: |
+            out/core-smoke/log
+            out/core-smoke/session/logs
           if-no-files-found: error
