@@ -272,6 +272,9 @@ register a token of a given kind, or a deployer to misconfigure, is ranked by wh
     `FERRATA_ETH_RPC`, the name the host's unit and `bridge.env` give the URL, is kept from every node and alert
     command too (`child_env.rs`); the unit still puts the URL on the monitor's command line (`--rpc`), which a
     deployment holding a keyed URL should replace by `MONITOR_RPC_URL`.
+    A poll is bounded too: past one receipt wait, three command deadlines and a minute it fails and the loop goes on to
+    its `poll-failed` alert and its retries (an RPC call that never answered held the loop for good: an independent
+    review's M-1; `daemon::tests::a_poll_over_an_rpc_that_never_answers_fails_at_its_deadline`, which hangs without it).
 
 ### C-5 (Low) — only Sepolia uses the Sepolia proxy
 

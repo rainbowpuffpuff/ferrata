@@ -343,6 +343,21 @@ impl Ctx {
         Ok(())
     }
 
+    /// The longest a poll may take before it counts as failed: one cancellation's receipt wait, the node commands and
+    /// the paging budget, and a minute. An RPC call that never answers held the loop for good before, and with it every
+    /// alert retry and the poll-failed alert itself (an independent review's M-1).
+    fn poll_deadline(&self) -> Duration {
+        self.chain.tx_timeout + 3 * self.cfg.command_timeout + Duration::from_secs(60)
+    }
+
+    /// [`Ctx::poll`] within `deadline`: past it, the poll is dropped and reported as failed.
+    async fn poll_within(&mut self, deadline: Duration) -> Result<()> {
+        match tokio::time::timeout(deadline, self.poll()).await {
+            Ok(done) => done,
+            Err(_) => bail!("the poll did not finish within {deadline:?}: an RPC call that does not answer?"),
+        }
+    }
+
     async fn poll(&mut self) -> Result<()> {
         let (head, now) = self.chain.head().await?;
         let to = head.saturating_sub(self.cfg.confirmations);
@@ -793,7 +808,8 @@ pub async fn run_with(
     let mut polls = 0u64;
     let mut failing_since: Option<u64> = None;
     loop {
-        match ctx.poll().await {
+        let deadline = ctx.poll_deadline();
+        match ctx.poll_within(deadline).await {
             Ok(()) => failing_since = None,
             Err(e) => {
                 // Wall clock here: the chain may be what fails. One alert per 10 minutes; critical once
@@ -801,7 +817,12 @@ pub async fn run_with(
                 let wall = wall_secs();
                 let since = *failing_since.get_or_insert(wall);
                 let level = if wall - since >= 300 { Level::Critical } else { Level::Warn };
-                let (_, now) = ctx.chain.head().await.unwrap_or((0, 0));
+                // The chain may be what does not answer: its head is waited for 10 s at most.
+                let (_, now) = tokio::time::timeout(Duration::from_secs(10), ctx.chain.head())
+                    .await
+                    .ok()
+                    .and_then(Result::ok)
+                    .unwrap_or((0, 0));
                 ctx.alert_once(
                     format!("poll-failed:{}:{level:?}", wall / 600),
                     level,
