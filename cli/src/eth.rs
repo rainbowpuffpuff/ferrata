@@ -251,7 +251,8 @@ pub async fn send(
         }
     }
     require_chain(p, expected_chain_id).await?;
-    let pending = p.send_transaction(tx).await.map_err(|e| match refusal_of(&e, "eth_sendTransaction") {
+    // Signed for the pinned chain, not for whatever a later eth_chainId answer says (a second reviewer's M-1).
+    let pending = p.send_transaction(tx.with_chain_id(expected_chain_id)).await.map_err(|e| match refusal_of(&e, "eth_sendTransaction") {
         Some(r) => anyhow!(r),
         None => anyhow!("sending: {e}"),
     })?;

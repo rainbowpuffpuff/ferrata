@@ -659,7 +659,9 @@ impl Daemon {
         };
         f.save(&self.state)?;
         self.require_chain().await?;
-        let pending = self.p.send_transaction(tx.with_nonce(nonce)).await.map_err(|e| {
+        // The pinned id goes into the signature itself: alloy's chain-id filler would otherwise ask the endpoint once
+        // more after this check and keep that answer for the provider's life (a second reviewer's M-1).
+        let pending = self.p.send_transaction(tx.with_nonce(nonce).with_chain_id(self.chain_id)).await.map_err(|e| {
             match eth::refusal_of(&e, "eth_sendTransaction") {
                 Some(r) => anyhow!(r),
                 None => anyhow!("sending (kept in flight, resolved next round): {e}"),
@@ -854,7 +856,9 @@ impl Daemon {
             .with_nonce(f.nonce)
             .with_gas_limit(old.gas_limit())
             .with_max_fee_per_gas(max_fee)
-            .with_max_priority_fee_per_gas(priority);
+            .with_max_priority_fee_per_gas(priority)
+            .with_chain_id(self.chain_id);
+        self.require_chain().await?;
         let sent =
             self.p.send_transaction(tx).await.map_err(|e| anyhow!("replacing {} (kept in flight): {e}", f.key))?;
         f.hash = Some(*sent.tx_hash());
@@ -1056,7 +1060,7 @@ impl Daemon {
         self.require_chain().await?;
         let sent = self
             .p
-            .send_transaction(tx.with_gas_limit(gas).with_nonce(f.nonce))
+            .send_transaction(tx.with_gas_limit(gas).with_nonce(f.nonce).with_chain_id(self.chain_id))
             .await
             .map_err(|e| anyhow!("sending {} again (kept in flight): {e}", f.key))?;
         f.hash = Some(*sent.tx_hash());
@@ -2049,6 +2053,11 @@ mod tests {
         gas_price: u128,
         sent: std::sync::Arc<Mutex<Vec<Value>>>,
         calls: std::sync::Arc<Mutex<Vec<String>>>,
+        /// `eth_chainId`'s answers in order; once used up, `chain_id`.
+        chain_ids: std::sync::Arc<Mutex<std::collections::VecDeque<u64>>>,
+        chain_id: std::sync::Arc<std::sync::atomic::AtomicU64>,
+        /// Every signed transaction `eth_sendRawTransaction` was given.
+        raw: std::sync::Arc<Mutex<Vec<alloy::consensus::TxEnvelope>>>,
     }
 
     struct Rpc {
@@ -2062,7 +2071,26 @@ mod tests {
             let method = request["method"].as_str().unwrap_or_default();
             self.calls.lock().unwrap().push(method.to_string());
             let result = match method {
-                "eth_chainId" => json!("0x7a69"),
+                "eth_chainId" => {
+                    let next = self.chain_ids.lock().unwrap().pop_front();
+                    json!(format!("0x{:x}", next.unwrap_or_else(|| self.chain_id.load(std::sync::atomic::Ordering::SeqCst))))
+                }
+                "eth_feeHistory" => json!({
+                    "oldestBlock": "0x1",
+                    "baseFeePerGas": [format!("0x{:x}", self.gas_price), format!("0x{:x}", self.gas_price)],
+                    "gasUsedRatio": [0.5],
+                    "reward": [[format!("0x{:x}", 1_000_000u64)]]
+                }),
+                "eth_blockNumber" => json!("0x1"),
+                "eth_getTransactionByHash" => Value::Null,
+                "eth_sendRawTransaction" => {
+                    use alloy::eips::eip2718::Decodable2718 as _;
+                    let hex = request["params"][0].as_str().unwrap_or_default();
+                    let bytes = alloy::primitives::hex::decode(hex).unwrap_or_default();
+                    let tx = alloy::consensus::TxEnvelope::decode_2718(&mut bytes.as_slice()).expect("a signed transaction");
+                    self.raw.lock().unwrap().push(tx);
+                    json!(HASH)
+                }
                 "eth_call" => json!("0x"),
                 "eth_estimateGas" => json!(format!("0x{:x}", self.estimate)),
                 "eth_gasPrice" => json!(format!("0x{:x}", self.gas_price)),
@@ -2104,6 +2132,9 @@ mod tests {
                 gas_price,
                 sent: std::sync::Arc::new(Mutex::new(Vec::new())),
                 calls: std::sync::Arc::new(Mutex::new(Vec::new())),
+                chain_ids: Default::default(),
+                chain_id: std::sync::Arc::new(std::sync::atomic::AtomicU64::new(31_337)),
+                raw: Default::default(),
             };
             let server = state.clone();
             let task = tokio::spawn(async move {
@@ -2250,6 +2281,57 @@ mod tests {
         let recorded_gas = u64::from_str_radix(sent[0]["gas"].as_str().unwrap().trim_start_matches("0x"), 16)?;
         assert!(recorded_gas <= d.max_gas);
         assert_eq!(Inflight::load(&d.state)?.and_then(|f| f.gas), Some(recorded_gas));
+        Ok(())
+    }
+
+    /// A second reviewer's M-1: a send is signed for the pinned chain, whatever an `eth_chainId` answer after the
+    /// guard says. alloy's chain-id filler asks once and keeps the answer for the provider's life, so without the pin in
+    /// the request the first send would be signed for the other chain and every later one too.
+    #[tokio::test]
+    async fn relayerd_signs_with_the_pinned_chain_id_not_a_later_answer() -> Result<()> {
+        use alloy::consensus::Transaction as _;
+        use alloy::signers::local::PrivateKeySigner;
+        let rpc = Rpc::new(400_000, 1_000_000_000).await;
+        // The two guards of the first send (Daemon::send and send_plain) see the pinned chain; every later answer is
+        // chain 1 until the endpoint is "back".
+        rpc.state.chain_ids.lock().unwrap().extend([31_337, 31_337]);
+        rpc.state.chain_id.store(1, std::sync::atomic::Ordering::SeqCst);
+        let signer = PrivateKeySigner::random();
+        let mut d = daemon(&rpc, "pinned-chain", 600_000);
+        d.r.me = signer.address();
+        d.p = eth::signing_provider(&rpc.url, signer)?;
+        release(&mut d, 1_000_000_000_000_000).await?;
+        // The endpoint answers the pinned chain again: a later send must carry it too (no cached chain 1).
+        rpc.state.chain_id.store(31_337, std::sync::atomic::Ordering::SeqCst);
+        Inflight::clear(&d.state)?;
+        d.send(Bytes::from_static(&[5, 6, 7, 8]), "release", "release:second", None, Some(U256::from(10u64.pow(15))))
+            .await?;
+        let raw = rpc.state.raw.lock().unwrap();
+        assert_eq!(raw.len(), 2, "both sends were signed here");
+        assert_eq!(raw[0].chain_id(), Some(31_337), "the first send was signed for another chain");
+        assert_eq!(raw[1].chain_id(), Some(31_337), "a later send kept another chain's id");
+        Ok(())
+    }
+
+    /// The same for `ferrata`'s own sends (`eth::send`: deposits, approvals, releases).
+    #[tokio::test]
+    async fn eth_send_signs_with_the_pinned_chain_id() -> Result<()> {
+        use alloy::consensus::Transaction as _;
+        use alloy::signers::local::PrivateKeySigner;
+        let rpc = Rpc::new(50_000, 1_000_000_000).await;
+        rpc.state.chain_ids.lock().unwrap().push_back(31_337); // eth::send's guard
+        rpc.state.chain_id.store(1, std::sync::atomic::Ordering::SeqCst);
+        let signer = PrivateKeySigner::random();
+        let p = eth::signing_provider(&rpc.url, signer.clone())?;
+        // Only the signed bytes matter here: the stand-in serves no confirmations, so the wait is cut short.
+        let _ = tokio::time::timeout(
+            Duration::from_secs(3),
+            eth::send(&p, 31_337, signer.address(), Address::repeat_byte(2), Bytes::new(), U256::ZERO, 1),
+        )
+        .await;
+        let raw = rpc.state.raw.lock().unwrap();
+        assert_eq!(raw.len(), 1, "the send was signed");
+        assert_eq!(raw[0].chain_id(), Some(31_337), "eth::send signed for the endpoint's later answer");
         Ok(())
     }
 }

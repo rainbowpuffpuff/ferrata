@@ -312,8 +312,12 @@ candidate recorded (`FerrataRegistry.releaseFeesAndPayouts`).
   were not tied to a chain. Fixed now: every Ethereum-using CLI invocation and each daemon requires the expected id in
   configuration, verifies it at start, and immediately repeats `eth_chainId` before a signing/send route. The monitor's
   integration is `monitor/tests/chain_id.rs`; the relayer replacement and admin suites exercise their guards too. State
-  directory naming/migration was not changed. Open in this change (a second reviewer's M-1): the signing providers
-  take the chain id they sign with from the RPC (alloy's chain-id filler), not from the pin.
+  directory naming/migration was not changed. A second reviewer's M-1: the signing providers took the chain id they
+  sign with from the RPC (alloy's chain-id filler, which keeps its first answer), not from the pin. Fixed for the
+  relayer (plain, replacement and lost-transaction sends) and `ferrata` (`eth::send`, the journaled deposit): each
+  request carries the pinned id; `relayerd::tests::relayerd_signs_with_the_pinned_chain_id_not_a_later_answer` and
+  `eth_send_signs_with_the_pinned_chain_id` decode the signed bytes of sends whose later `eth_chainId` answers name
+  another chain, and fail without the fix.
 - **V-2 (Info).** The registered `decimals` is never compared with the token's `decimals()`; the test base registers
   6-decimal USDC and USDT as 18 and every suite accepts it. Amounts are unaffected (the CLI reads `decimals()`), but
   the write-once registry entry LEZ attests carries a wrong value. Not fixed: it changes every registration fixture

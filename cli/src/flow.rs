@@ -467,7 +467,7 @@ pub async fn deposit(
             let entry = deposits::Entry { j, commitment: hx(&commitment), nonce, ..ask.clone() };
             l.record(&entry)?;
             eth::require_chain(&signer.p, signer.chain_id).await?;
-            let pending = signer.p.send_transaction(tx.with_nonce(nonce)).await.map_err(|e| {
+            let pending = signer.p.send_transaction(tx.with_nonce(nonce).with_chain_id(signer.chain_id)).await.map_err(|e| {
                 match eth::refusal_of(&e, "eth_sendTransaction") {
                     Some(r) => anyhow!(r),
                     None => anyhow!(
