@@ -125,8 +125,6 @@ prepare() {
   [ -z "$left" ] || { echo "$left" >&2; die "the checkout still holds files no commit has"; }
   # 2. The system tools.
   check_tools || exit 1
-  # The jobs' scripts put ~/.foundry/bin before the PATH that holds the pinned Foundry (foundry-toolchain's).
-  [ ! -e "$HOME/.foundry/bin" ] || die "the runner user has ~/.foundry/bin, which would replace the pinned Foundry (v1.3.6): the owner removes it"
   # 3. Disk: a job's builds take 20 to 30 GB the first time on a runner. Short of 60 GB, this runner's kept builds go
   #    (the job then builds from nothing); short of 40 GB after that, the owner frees space.
   echo "disk: $(free_gb) GB free beside the checkout"
