@@ -12,7 +12,7 @@ use crate::alert::{Alerts, Level};
 use crate::chain::{Chain, Sent, VaultEvent};
 use crate::check::{attested_by, audit_attestations, audit_finalized, evaluate, Policy, Rule, Verdict};
 use crate::node::{NodeSource, NodeView, H32};
-use crate::store::{Status, Store, Tracked};
+use crate::store::{CandidateRead, Status, Store, TerminalRead, Tracked};
 
 fn wall_secs() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or_default()
@@ -20,6 +20,9 @@ fn wall_secs() -> u64 {
 
 /// The watcher's 12-hour checkpoint pause (the vault's `WATCHER_PAUSE`).
 pub const WATCHER_PAUSE: u64 = 12 * 3600;
+
+/// Consecutive pinned passes required before an absent or stale read becomes a terminal status.
+pub const CANDIDATE_STATE_PASSES: u8 = 3;
 
 #[derive(Clone, Debug)]
 pub struct Config {
@@ -100,6 +103,7 @@ impl Ctx {
                         candidate,
                         status: Status::Pending,
                         verdict: None,
+                        read: None,
                         first_seen_at: now,
                         cancel_tx: None,
                         cancelled_at: None,
@@ -213,7 +217,7 @@ impl Ctx {
         }
         self.watch_stall(&views, now).await?;
         self.audit_attestations(&views, now);
-        self.check_pending(&views, now).await?;
+        self.check_pending(&views, now, to).await?;
         self.audit_finalized(&views, now).await?;
         Ok(())
     }
@@ -258,26 +262,87 @@ impl Ctx {
         }
     }
 
-    async fn check_pending(&mut self, views: &[NodeView], now: u64) -> Result<()> {
-        let pending: Vec<String> =
-            self.store.candidates.iter().filter(|(_, t)| t.status == Status::Pending).map(|(k, _)| k.clone()).collect();
-        if pending.is_empty() {
+    async fn check_pending(&mut self, views: &[NodeView], now: u64, block: u64) -> Result<()> {
+        // Gone and stale remain falsifiable until the challenge window ends. With no submittedAt yet,
+        // first_seen_at is a conservative lower bound for the submission time: it only extends the checks.
+        let tracked: Vec<String> = self
+            .store
+            .candidates
+            .iter()
+            .filter(|(_, t)| {
+                if t.status == Status::Pending {
+                    return true;
+                }
+                if !matches!(t.status, Status::Gone | Status::Stale) {
+                    return false;
+                }
+                let submitted_at =
+                    if t.candidate.submitted_at == 0 { t.first_seen_at } else { t.candidate.submitted_at };
+                let deadline = submitted_at.saturating_add(t.candidate.delta_at_submit).saturating_add(
+                    u64::from(t.candidate.t.saturating_sub(1)).saturating_mul(self.policy.turn_seconds),
+                );
+                now <= deadline
+            })
+            .map(|(k, _)| k.clone())
+            .collect();
+        if tracked.is_empty() {
             return Ok(());
         }
-        let final_state = self.chain.final_state().await?;
-        for k in pending {
+        let final_state = self.chain.final_state_at(block).await?;
+        for k in tracked {
             let Some(mut t) = self.store.candidates.get(&k).cloned() else { continue };
-            let Some(onchain) = self.chain.pending(t.candidate.new_state).await? else {
-                t.status = Status::Gone;
-                self.store.candidates.insert(k, t);
-                continue;
+            let onchain = self.chain.pending_at(t.candidate.new_state, block).await?;
+            let terminal = match onchain {
+                None => Some(TerminalRead::Gone),
+                Some(_) if t.candidate.parent_state != final_state => Some(TerminalRead::Stale),
+                Some(_) => None,
             };
-            t.candidate.submitted_at = onchain.submitted_at;
-            t.candidate.delta_at_submit = onchain.delta_at_submit;
-            if t.candidate.parent_state != final_state {
-                t.status = Status::Stale;
-                self.store.candidates.insert(k, t);
-                continue;
+            let previous = t.read.clone();
+            let disagrees = previous
+                .as_ref()
+                .is_some_and(|p| p.block == block && (p.onchain != onchain || p.final_state != final_state));
+            let passes = if !disagrees && previous.as_ref().is_some_and(|p| p.terminal == terminal) {
+                previous.as_ref().map_or(1, |p| p.passes.saturating_add(1))
+            } else {
+                1
+            };
+            let current = CandidateRead { block, onchain, final_state, terminal, passes };
+            if let Some(previous) = previous.filter(|_| disagrees) {
+                self.alert_once(
+                    format!("rpc-read-disagreement:{k}:{block}"),
+                    Level::Warn,
+                    "rpc-read-disagreement",
+                    now,
+                    json!({ "newState": k, "block": block, "previous": previous, "current": current }),
+                );
+            }
+            t.read = Some(current);
+            match onchain {
+                None => {
+                    if passes < CANDIDATE_STATE_PASSES {
+                        self.store.candidates.insert(k, t);
+                        continue;
+                    }
+                    t.status = Status::Gone;
+                    self.store.candidates.insert(k, t);
+                    continue;
+                }
+                Some(onchain) => {
+                    t.candidate.submitted_at = onchain.submitted_at;
+                    t.candidate.delta_at_submit = onchain.delta_at_submit;
+                    if terminal == Some(TerminalRead::Stale) {
+                        if passes < CANDIDATE_STATE_PASSES {
+                            self.store.candidates.insert(k, t);
+                            continue;
+                        }
+                        t.status = Status::Stale;
+                        self.store.candidates.insert(k, t);
+                        continue;
+                    }
+                    // A terminal observation was wrong: resume deciding immediately, without waiting for
+                    // another pass, so a recovered candidate cannot run out its cancellation window.
+                    t.status = Status::Pending;
+                }
             }
             let c = t.candidate.clone();
             let deadline = c.deadline(self.policy.turn_seconds);
@@ -570,3 +635,6 @@ pub async fn run_with(
     drop(lock);
     saved
 }
+
+#[cfg(test)]
+mod tests;

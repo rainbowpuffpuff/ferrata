@@ -117,7 +117,8 @@ pub enum VaultEvent {
 }
 
 /// A candidate as the vault stores it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct OnChain {
     pub submitted_at: u64,
     pub delta_at_submit: u64,
@@ -151,6 +152,19 @@ fn h(b: B256) -> H32 {
     H32(b.0)
 }
 
+fn decode_pending(r: IFerrataVault::candidatesReturn) -> Option<OnChain> {
+    if r.submittedAt.to::<u64>() == 0 {
+        return None;
+    }
+    Some(OnChain {
+        submitted_at: r.submittedAt.to::<u64>(),
+        delta_at_submit: u64::from(r.deltaAtSubmit),
+        tip_id: r.tipId,
+        tip_hash: h(r.tipHash),
+        t: r.t,
+    })
+}
+
 /// The provider the monitor sends with: gas estimation, the chain id and, at every send, the node's pending nonce
 /// (internal review of 27 November 2026, C-1). alloy's recommended fillers cache the nonce and count it up at every
 /// fill, failed sends included, without asking the node again: after one send that failed once its nonce was filled,
@@ -177,10 +191,19 @@ impl Chain {
         Ok(Self { p, vault, me, tx_timeout: std::time::Duration::from_secs(180), logos: None })
     }
 
-    pub async fn view<C: SolCall>(&self, call: C) -> Result<C::Return> {
+    async fn view_inner<C: SolCall>(&self, call: C, block: BlockId) -> Result<C::Return> {
         let tx = TransactionRequest::default().with_to(self.vault).with_input(call.abi_encode());
-        let out = self.p.call(tx).await.map_err(|e| anyhow!("eth_call {}: {e}", C::SIGNATURE))?;
+        let out = self.p.call(tx).block(block).await.map_err(|e| anyhow!("eth_call {}: {e}", C::SIGNATURE))?;
         C::abi_decode_returns(&out).map_err(|e| anyhow!("{} returned something else: {e}", C::SIGNATURE))
+    }
+
+    pub async fn view<C: SolCall>(&self, call: C) -> Result<C::Return> {
+        self.view_inner(call, BlockId::latest()).await
+    }
+
+    /// A vault read as it was at exactly `block`; never let a load balancer substitute its latest block.
+    pub async fn view_at<C: SolCall>(&self, call: C, block: u64) -> Result<C::Return> {
+        self.view_inner(call, BlockId::number(block)).await
     }
 
     /// The latest block's number and time (the monitor's clock is the chain's).
@@ -209,6 +232,10 @@ impl Chain {
         Ok(h(self.view(IFerrataVault::finalStateCall {}).await?))
     }
 
+    pub async fn final_state_at(&self, block: u64) -> Result<H32> {
+        Ok(h(self.view_at(IFerrataVault::finalStateCall {}, block).await?))
+    }
+
     pub async fn lez_config_id(&self) -> Result<H32> {
         Ok(h(self.view(IFerrataVault::lezConfigIdCall {}).await?))
     }
@@ -232,16 +259,13 @@ impl Chain {
     /// The pending candidate at `new_state`, if any.
     pub async fn pending(&self, new_state: H32) -> Result<Option<OnChain>> {
         let r = self.view(IFerrataVault::candidatesCall { newState: B256::from(new_state.0) }).await?;
-        if r.submittedAt.to::<u64>() == 0 {
-            return Ok(None);
-        }
-        Ok(Some(OnChain {
-            submitted_at: r.submittedAt.to::<u64>(),
-            delta_at_submit: u64::from(r.deltaAtSubmit),
-            tip_id: r.tipId,
-            tip_hash: h(r.tipHash),
-            t: r.t,
-        }))
+        Ok(decode_pending(r))
+    }
+
+    /// The candidate and [`Self::final_state_at`] in one daemon pass use the same explicit block.
+    pub async fn pending_at(&self, new_state: H32, block: u64) -> Result<Option<OnChain>> {
+        let r = self.view_at(IFerrataVault::candidatesCall { newState: B256::from(new_state.0) }, block).await?;
+        Ok(decode_pending(r))
     }
 
     /// Whether checkpoint `index` is revoked, and when it was finalised.

@@ -36,7 +36,7 @@ below with the reason they were not fixed tonight.
 | ID | Severity | Where | Finding | Status |
 |---|---|---|---|---|
 | C-1 | Medium | monitor | One failed send leaves a nonce gap: every later cancel, pause or revoke waits behind it for good | **fixed** (`cb6f0120`) |
-| C-2 | Medium | monitor | A candidate read as gone or stale once, from one unpinned RPC read, is never checked again | open |
+| C-2 | Medium | monitor | A candidate read as gone or stale once, from one unpinned RPC read, is never checked again | **in part** (29 November 2026): pinned reads, Gone/Stale confirmed over three passes and rechecked; log discovery open |
 | C-3 | Medium | relayer | No gas ceiling or profitability check: a recipient that burns gas costs the relayer about ten times a release | open |
 | S-1 | Low | vault | A token hook can retire the vault or finalise a sunset checkpoint inside `deposit`, which then lands anyway | **fixed** (`ad2e91d5`) |
 | S-2 | Low | deploy script | The default release floor is below the largest exit: an admin can set caps that refuse a 10,000-token release or a 0.1 ETH refund for good | **fixed** (`1da2fd28`) |
@@ -227,7 +227,10 @@ candidate recorded (`FerrataRegistry.releaseFeesAndPayouts`).
   `relayer.rs:365-372`); one `eth_getLogs` answer moves the cursor. Behind a load-balanced RPC with a lagging backend,
   or a node that answers logs short, a wrong candidate is missed with no alert. Fix: pin each poll's reads to its
   block, re-check Gone and Stale until the deadline, compare the journal digest, rescan a sliding window. Not done
-  tonight: a change of the daemon's state machine and its anvil rehearsal.
+  tonight: a change of the daemon's state machine and its anvil rehearsal. **29 November 2026: fixed for these reads:**
+  `candidates()` and `finalState()` share a pinned block, Gone/Stale needs three consecutive passes and is rechecked
+  through the challenge window, and same-block contradictions alert; `monitor/src/daemon/tests.rs` tests all three.
+  Still open here: the journal-digest comparison, a sliding log window and the anvil rehearsal.
 - **C-3 (Medium), relayer.** `cli/src/relayerd.rs:567-572`: gas limit the estimate plus 30% and 20,000, no ceiling, no
   fee ceiling, no comparison of cost with the relay fee, no check of the recipient's code. A release whose recipient
   (bound in the proof) burns all the gas it is sent costs about 3.9M gas instead of about 0.4M, and the burner

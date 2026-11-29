@@ -99,7 +99,7 @@ MONITOR_KEY=… target/release/monitor run --rpc http://127.0.0.1:8545 --vault 0
   `started`, `stopped`, `candidate-passed`, `candidate-waiting`, `cancelled`, `cancel-failed`, `late`,
   `would-cancel`, `blind`, `candidate-resubmitted`, `persistent-candidate`, `paused`, `would-pause`,
   `final-tier-stalled`, `finalized-wrong`, `revoked`, `revoke-failed`, `checkpoints-revoked`,
-  `attestation-finding`, `node-unreadable`, `poll-failed`.
+  `attestation-finding`, `node-unreadable`, `rpc-read-disagreement`, `poll-failed`.
   - `poll-failed` is rate-limited and becomes critical after 5 minutes of failures.
   - `cancelled` carries the transaction, `secondsAfterSubmission` and `secondsBeforeDeadline`.
 - **Restart safety.** The vault is the source of truth. The state file (`--state`) is rewritten

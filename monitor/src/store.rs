@@ -6,7 +6,7 @@
 //! file, and re-reads every pending candidate from the vault before it acts, so a lost or stale file
 //! costs a rescan, never a missed cancellation. The file adds what the chain cannot give back: the
 //! cancellations per state (a candidate cancelled twice brings the checkpoint pause), the finalised
-//! checkpoints already audited, and the alerts already raised.
+//! checkpoints already audited, consecutive pinned candidate reads, and the alerts already raised.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File};
@@ -16,6 +16,7 @@ use std::path::Path;
 use anyhow::{ensure, Context, Result};
 use serde::{Deserialize, Serialize};
 
+use crate::chain::OnChain;
 use crate::check::{Candidate, Verdict};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -31,12 +32,33 @@ pub enum Status {
     Stale,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TerminalRead {
+    Gone,
+    Stale,
+}
+
+/// The last pinned read, and how many consecutive passes saw the same terminal condition. Kept in the
+/// state file so a restart cannot turn a single old observation into the last required confirmation.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CandidateRead {
+    pub block: u64,
+    pub onchain: Option<OnChain>,
+    pub final_state: crate::node::H32,
+    pub terminal: Option<TerminalRead>,
+    pub passes: u8,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Tracked {
     pub candidate: Candidate,
     pub status: Status,
     pub verdict: Option<Verdict>,
+    #[serde(default)]
+    pub read: Option<CandidateRead>,
     /// Chain time the monitor first saw it.
     pub first_seen_at: u64,
     /// The cancellation this monitor sent, once mined.

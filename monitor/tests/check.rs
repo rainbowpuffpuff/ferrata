@@ -303,6 +303,7 @@ fn state_file_round_trip_and_vault_guard() {
             candidate: c.clone(),
             status: Status::Pending,
             verdict: Some(Verdict::Pass),
+            read: None,
             first_seen_at: T0,
             cancel_tx: None,
             cancelled_at: None,
