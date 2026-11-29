@@ -313,7 +313,8 @@ class Run:
             if self.cast("code", self.expect, rpc=rpc) not in ("0x", ""):
                 raise Stop(f"a contract is already at --expect-vault {self.expect} and there is no record {self.name}: "
                            "find the record (the Volume) before anything else is sent")
-            names = ["Groth16 verifier 3.1.0", "emergency stop", "library FerrataRegistry", "vault", "test token"]
+            names = ["Groth16 verifier 3.1.0", "emergency stop", "library FerrataRegistry",
+                     f"vault ({vault_contract(self.programs[0])})", "test token"]
             predicted = [self.cast("compute-address", frm, "--nonce", str(self.latest + i)).split()[-1] for i in range(5)]
             for i, (n_, x) in enumerate(zip(names, predicted)):
                 self.say(f"  nonce {self.latest + i}: {n_} at {x}")
