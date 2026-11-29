@@ -16,8 +16,8 @@ use checkpoint_core::bedrock_0_3_5::{self, mantle as mantle_0_3_5};
 use checkpoint_core::hash::sha256_parts;
 use checkpoint_core::input::{CheckpointInput, CheckpointInputB, SegmentInput, Support};
 use checkpoint_core::lez_0_4_0::{
-    hash_parsed_block, parse_block, rule, Actor, BlockSummary, NoVisitor, Origin, TxKind, Visitor, BLOCK_HASH_PREFIX,
-    HEADER_LEN,
+    hash_parsed_block, parse_block, prover, rule, Actor, BlockSummary, NoVisitor, Origin, TxKind, Visitor,
+    BLOCK_HASH_PREFIX, HEADER_LEN,
 };
 use checkpoint_core::mantle::{inscription_msg_id, ElidedInscription};
 use checkpoint_core::state::{key_set_hash, Config, State};
@@ -450,10 +450,7 @@ fn pk(k: &SigningKey) -> Hash {
     k.verifying_key().to_bytes()
 }
 
-#[test]
-fn rule_a_over_the_zone_with_its_own_keys_and_signatures() {
-    let z = zone();
-    let c = config(&z);
+fn rule_a_input<'a>(c: &Config, z: &'a Zone) -> CheckpointInput<'a> {
     let producer = z.inscriptions[T].signer();
     // Support: the first inscription after T by each of the three other keys (blocks 25, 48 and 71).
     let mut support_at: Vec<usize> = Vec::new();
@@ -465,9 +462,9 @@ fn rule_a_over_the_zone_with_its_own_keys_and_signatures() {
     }
     assert_eq!(support_at, [24, 47, 70]);
     let end = support_at[2];
-    let input = CheckpointInput {
+    CheckpointInput {
         config: c.clone(),
-        parent: genesis_state(&z, z.accredited.clone()),
+        parent: genesis_state(z, z.accredited.clone()),
         config_changes: Vec::new(),
         blocks: z.blocks[..=end].iter().map(Vec::as_slice).collect(),
         t_index: T as u32,
@@ -478,7 +475,15 @@ fn rule_a_over_the_zone_with_its_own_keys_and_signatures() {
             .map(|&k| Support { block_index: k as u32, inscription: z.inscriptions[k].elided() })
             .collect(),
         segments: Vec::new(),
-    };
+    }
+}
+
+#[test]
+fn rule_a_over_the_zone_with_its_own_keys_and_signatures() {
+    let z = zone();
+    let c = config(&z);
+    let producer = z.inscriptions[T].signer();
+    let input = rule_a_input(&c, &z);
     // As the guest receives it.
     let bytes = input.encode();
     let input = CheckpointInput::decode(&bytes).unwrap();
@@ -674,6 +679,136 @@ fn a_segment_of_v040_blocks_composes_with_rule_b() {
 
 fn hx(bytes: &[u8]) -> String {
     format!("0x{}", hex::encode(bytes))
+}
+
+/// The same nonzero fee recipient as the post-F-1 rule (B) round-trip proof: Foundry's third development account.
+const RULE_A_F1_PROVER: [u8; 20] = [
+    0x3c, 0x44, 0xcd, 0xdd, 0xb6, 0xa9, 0x00, 0xfa, 0x2b, 0x58, 0x5d, 0xd2, 0x99, 0xe0, 0x3d, 0x12, 0xfa, 0x42, 0x93,
+    0xbc,
+];
+
+/// Exactly the post-F-1 guest's native path: split the prover, decode rule (A), run it, then bind journal word 17.
+fn native_rule_a_f1(bytes: &[u8]) -> Result<[u8; prover::JOURNAL_LEN], String> {
+    let (rule_input, fee_recipient) = prover::split(bytes).map_err(|e| format!("checkpoint prover: {e:?}"))?;
+    let input = CheckpointInput::decode(rule_input).map_err(|e| format!("checkpoint input: {e:?}"))?;
+    let outcome = rule::run_checkpoint(&input).map_err(|e| format!("checkpoint refused: {e:?}"))?;
+    Ok(prover::journal(&outcome.journal, &fee_recipient))
+}
+
+/// `ferrata-e2e exec`/`prove` also hold the guest/receipt journal to the native metadata; this is that last check.
+fn native_rule_a_f1_against_expected(bytes: &[u8], expected: &[u8]) -> Result<(), String> {
+    let actual = native_rule_a_f1(bytes)?;
+    if actual.as_slice() == expected {
+        Ok(())
+    } else {
+        Err("the journal differs from the native one".to_string())
+    }
+}
+
+/// Rule (A)'s post-F-1 input and native journal over the recorded v0.4.0 zone. Unlike the rule (B) fixture below,
+/// this uses all four of the zone's own keys: T = 24's producer plus its first support inscription by every other key.
+fn v040_rule_a_f1_fixture() -> (Vec<u8>, Value) {
+    let z = zone();
+    let c = config(&z);
+    let parent = genesis_state(&z, z.accredited.clone());
+    let input = rule_a_input(&c, &z);
+    let rule_input = input.encode();
+    let journal = rule::run_checkpoint(&input).unwrap().journal;
+    let pre_f1_journal = journal.encode();
+    let bound = prover::journal(&journal, &RULE_A_F1_PROVER);
+    let bytes = prover::append(&rule_input, &RULE_A_F1_PROVER).unwrap();
+    assert_eq!(native_rule_a_f1(&bytes).unwrap(), bound);
+    assert_eq!((journal.tip_id, journal.n, journal.t, journal.burn_count), (24, 4, 3, 0));
+    let meta = serde_json::json!({
+        "_source": "checkpoint-core tests/lez_0_4_0.rs the_v040_rule_a_f1_fixture_is_this_checkpoint: the LEZ v0.4.0 \
+                    zone e2e/runs/zone-v040-four-keys-1 (four sequencer keys, Logos Blockchain 0.4.0-rc.2), real \
+                    blocks 1..=71, the real producer inscription of T = 24, and the first real support inscription \
+                    after T by each other key (blocks 25, 48 and 71); post-F-1 prover appended to the rule (A) input",
+        "kind": "checkpoint-a",
+        "guest": "checkpoint_lez040",
+        "inputSha256": hx(&sha2_256(&bytes)),
+        "preF1InputSha256": hx(&sha2_256(&rule_input)),
+        "journal": hx(&bound),
+        "journalSha256": hx(&sha2_256(&bound)),
+        "preF1JournalSha256": hx(&sha2_256(&pre_f1_journal)),
+        "prover": hx(&RULE_A_F1_PROVER),
+        "keys": z.accredited.iter().map(|k| hx(k)).collect::<Vec<_>>(),
+        "postingTimeframe": z.posting_timeframe,
+        "configTipHash": hx(&z.config_tip_hash),
+        "parentTipId": parent.tip_id,
+        "parentTipHash": hx(&parent.tip_hash),
+        "parentState": hx(&parent.digest()),
+        "newState": hx(&journal.new_state),
+        "lezConfigId": hx(&c.config_id()),
+        "tipId": journal.tip_id,
+        "tipHash": hx(&journal.tip_hash),
+        "n": journal.n,
+        "t": journal.t,
+        "burnCount": journal.burn_count,
+    });
+    (bytes, meta)
+}
+
+/// The committed rule (A) input/meta are the writer's output, and the native post-F-1 rule accepts that exact input
+/// and reproduces its 576-byte expected journal.
+#[test]
+fn the_v040_rule_a_f1_fixture_is_this_checkpoint() {
+    let (bytes, meta) = v040_rule_a_f1_fixture();
+    let dir = fixture_dir();
+    let committed = std::fs::read(dir.join("cp-lez040-a-f1.input"))
+        .expect("the committed rule (A) input (write_the_v040_rule_a_f1_fixture)");
+    assert_eq!(committed, bytes, "the committed rule (A) input is not this build's");
+    let committed: Value = serde_json::from_slice(&std::fs::read(dir.join("cp-lez040-a-f1.json")).unwrap()).unwrap();
+    assert_eq!(committed, meta, "the committed rule (A) meta is not this build's");
+    let expected = hex::decode(meta["journal"].as_str().unwrap().strip_prefix("0x").unwrap()).unwrap();
+    assert_eq!(expected.len(), prover::JOURNAL_LEN);
+    native_rule_a_f1_against_expected(&bytes, &expected).unwrap();
+    assert_eq!(prover::prover_of(&expected), Ok(RULE_A_F1_PROVER));
+}
+
+/// A changed block is rejected by rule (A). Another nonzero prover is a valid new witness, but cannot satisfy the
+/// committed expected journal: the executor/prover refuses its changed word 17, just as a real seal would not verify
+/// against that journal. A zero prover is rejected before the rule runs.
+#[test]
+fn the_v040_rule_a_f1_input_refuses_a_changed_block_or_prover() {
+    let (bytes, meta) = v040_rule_a_f1_fixture();
+    let expected = hex::decode(meta["journal"].as_str().unwrap().strip_prefix("0x").unwrap()).unwrap();
+    let z = zone();
+    let c = config(&z);
+    let mut blocks = z.blocks[..=70].to_vec();
+    blocks[1][HEADER_LEN - 1] ^= 1; // block 2's timestamp's top byte
+    let mut changed = rule_a_input(&c, &z);
+    changed.blocks = blocks.iter().map(Vec::as_slice).collect();
+    let changed = prover::append(&changed.encode(), &RULE_A_F1_PROVER).unwrap();
+    let error = native_rule_a_f1_against_expected(&changed, &expected).unwrap_err();
+    assert!(error.contains("HashMismatch { index: 1 }"), "{error}");
+
+    let mut changed = bytes.clone();
+    *changed.last_mut().unwrap() ^= 1;
+    let error = native_rule_a_f1_against_expected(&changed, &expected).unwrap_err();
+    assert_eq!(error, "the journal differs from the native one");
+    let actual = native_rule_a_f1(&changed).unwrap();
+    assert_eq!(&actual[..expected.len() - 32], &expected[..expected.len() - 32]);
+    assert_ne!(&actual[expected.len() - 32..], &expected[expected.len() - 32..]);
+
+    let mut zero = bytes;
+    let prover_at = zero.len() - prover::PROVER_LEN;
+    zero[prover_at..].fill(0);
+    assert_eq!(native_rule_a_f1(&zero).unwrap_err(), "checkpoint prover: Zero");
+}
+
+/// Writes rule (A)'s post-F-1 input/meta into `FERRATA_LEZ040_RULE_A_OUT` (run with `--ignored --nocapture
+/// write_the_v040_rule_a_f1_fixture`). Every value comes from the committed zone record and the fixed prover above;
+/// there are no signatures made at write time, clocks, random values or host-dependent paths in either output.
+#[test]
+#[ignore = "writes the v0.4.0 rule (A) post-F-1 fixture into FERRATA_LEZ040_RULE_A_OUT"]
+fn write_the_v040_rule_a_f1_fixture() {
+    let out = std::env::var("FERRATA_LEZ040_RULE_A_OUT").expect("FERRATA_LEZ040_RULE_A_OUT=DIR");
+    let (bytes, meta) = v040_rule_a_f1_fixture();
+    let out = std::path::Path::new(&out);
+    std::fs::create_dir_all(out).unwrap();
+    std::fs::write(out.join("cp-lez040-a-f1.input"), &bytes).unwrap();
+    std::fs::write(out.join("cp-lez040-a-f1.json"), serde_json::to_string_pretty(&meta).unwrap() + "\n").unwrap();
 }
 
 /// Where the v0.4.0 vault's real-proof suite keeps this input (`vault/test/real/inputs/zone-v040-four-keys-1/`).
