@@ -44,7 +44,7 @@ check_tools() {
   # Logos Blockchain crates), the Perl modules OpenSSL's own build reads.
   command -v pkg-config > /dev/null 2>&1 && ! pkg-config --exists libpcsclite && { miss+=(libpcsclite); pkgs+=(pcsc-lite-devel); }
   command -v pkg-config > /dev/null 2>&1 && ! pkg-config --exists openssl && { miss+=(openssl); pkgs+=(openssl-devel); }
-  if [ -z "${LIBCLANG_PATH:-}" ] && ! ls /usr/lib64/libclang.so /usr/lib/libclang.so > /dev/null 2>&1; then
+  if [ -z "${LIBCLANG_PATH:-}" ] && [ ! -e /usr/lib64/libclang.so ] && [ ! -e /usr/lib/libclang.so ]; then
     miss+=(libclang.so); pkgs+=(clang-devel)
   fi
   perl -MFindBin -MIPC::Cmd -MFile::Compare -MFile::Copy -MTime::Piece -e1 2> /dev/null || { miss+=("perl modules"); pkgs+=(perl-core); }
