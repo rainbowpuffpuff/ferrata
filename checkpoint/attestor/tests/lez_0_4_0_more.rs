@@ -18,7 +18,8 @@ use checkpoint_core::hash::sha256_parts;
 use checkpoint_core::input::CheckpointInputB;
 use checkpoint_core::lez_0_4_0::{hash_parsed_block, parse_block, NoVisitor, BLOCK_HASH_PREFIX};
 use ferrata_attestor::{
-    attestation_from_json, decode_input, devnet_lez_standin, final_tier, run_b, AttestorState, LastSigned, NodeAnswers,
+    attestation_from_json, base_from_answers, decode_input, devnet_lez_standin, final_tier, run_b, AttestorState,
+    LastSigned, NodeAnswers,
 };
 use serde_json::{json, Value};
 use support::*;
@@ -27,6 +28,7 @@ const BIN: &str = env!("CARGO_BIN_EXE_ferrata_attestor");
 const FORK_DIGEST: &str = "adcd39fbb80de06acd426a8adf0908d85eb9171140d7e6cb7e1fef9836db2411";
 const TIP_SIGNER: &str = "4d5a2a28cd75c1f2a9e96e9a2558c9fbd18041dee124325d8cab3042101c8479";
 const RECEIPT_LEN: usize = 65;
+const CLI_PROVER: [u8; 20] = [0x42; 20];
 
 fn zone_dir() -> PathBuf {
     dir().join("../../e2e/runs/zone-v040-four-keys-1/answers")
@@ -105,6 +107,141 @@ where
 fn read_json(path: impl AsRef<Path>) -> Value {
     serde_json::from_slice(&fs::read(path).unwrap()).unwrap()
 }
+
+// A second reviewer's CLI tests of the set-up commands on a complete post-F-1 input (review k51 M-2).
+/// A complete v0.4.0 input over the recorded zone. The bare rule is also saved to construct invalid inputs.
+fn bound_base(test_name: &str) -> (PathBuf, String) {
+    let d = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("lez-0-4-0-{test_name}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&d);
+    fs::create_dir_all(&d).unwrap();
+    let mut a = zone();
+    let keys = format!("{TIP_SIGNER},{},{}", hex::encode(pk(&key("channel-1"))), hex::encode(pk(&key("channel-2"))));
+    a.channel["accredited_keys"] = json!(keys.split(',').collect::<Vec<_>>());
+    let rule = base_from_answers(&a, &channel(), h(FORK_DIGEST), 90, 107, 3, 2).unwrap();
+    let bound = checkpoint_core::lez_0_4_0::prover::append(&rule, &CLI_PROVER).unwrap();
+    fs::write(d.join("rule.input"), rule).unwrap();
+    fs::write(d.join("bound.input"), bound).unwrap();
+    for i in 1..=2 {
+        fs::write(d.join(format!("channel-{i}.key")), key(&format!("channel-{i}")).to_bytes()).unwrap();
+    }
+    (d, keys)
+}
+
+/// Read a mutation's output, requiring success from its decoder and the original prover in its final 20 bytes.
+fn prover_preserving_output(d: &Path, path: &str) -> Vec<u8> {
+    let bytes = fs::read(d.join(path)).unwrap();
+    assert!(bytes.ends_with(&CLI_PROVER), "{path}: changed the trailing prover");
+    let (_, restored) = decode_input(&bytes).unwrap();
+    assert_eq!(restored, CLI_PROVER, "{path}: did not preserve the prover");
+    bytes
+}
+
+#[test]
+fn deployment_reads_a_prover_bound_input() {
+    let (d, _) = bound_base("deployment-prover");
+    ok(&d, ["deployment", "--input", "bound.input", "--out", "deployment.json"]);
+    assert_eq!(read_json(d.join("deployment.json"))["channel_id"], json!(CHANNEL));
+}
+
+#[test]
+fn retip_preserves_a_prover_bound_input_prover() {
+    let (d, _) = bound_base("retip-prover");
+    let answers = zone_dir().to_str().unwrap().to_string();
+    ok(&d, ["retip", "--base", "bound.input", "--answers", &answers, "--tip", "106", "--out", "retipped.input"]);
+    let bytes = prover_preserving_output(&d, "retipped.input");
+    let (rule, _) = decode_input(&bytes).unwrap();
+    assert_eq!((rule.t_index, rule.blocks.len()), (16, 18));
+}
+
+#[test]
+fn rekey_preserves_a_prover_bound_input_prover() {
+    let (d, keys) = bound_base("rekey-prover");
+    ok(
+        &d,
+        ["rekey", "--base", "bound.input", "--keys", &keys, "--n-min", "3", "--t-min", "2", "--out", "rekeyed.input"],
+    );
+    let bytes = prover_preserving_output(&d, "rekeyed.input");
+    let (rule, _) = decode_input(&bytes).unwrap();
+    assert_eq!(rule.parent.keys, keys.split(',').map(h).collect::<Vec<_>>());
+    assert_eq!((rule.config.n_min, rule.config.t_min), (3, 2));
+}
+
+#[test]
+fn rotate_preserves_a_prover_bound_input_prover() {
+    let (d, keys) = bound_base("rotate-prover");
+    ok(
+        &d,
+        [
+            "rotate",
+            "--base",
+            "bound.input",
+            "--keys",
+            &keys,
+            "--threshold",
+            "2",
+            "--signer",
+            "1:channel-1.key",
+            "--signer",
+            "2:channel-2.key",
+            "--out",
+            "rotated.input",
+        ],
+    );
+    let bytes = prover_preserving_output(&d, "rotated.input");
+    let (rule, _) = decode_input(&bytes).unwrap();
+    assert_eq!(rule.config_changes.len(), 1);
+    assert_eq!(rule.config_changes[0].signatures.len(), 2);
+}
+
+#[test]
+fn complete_input_commands_refuse_a_zero_prover() {
+    let (d, keys) = bound_base("zero-prover");
+    let rule = fs::read(d.join("rule.input")).unwrap();
+    fs::write(d.join("zero.input"), [rule, vec![0; 20]].concat()).unwrap();
+    let answers = zone_dir().to_str().unwrap().to_string();
+    let commands: Vec<Vec<&str>> = vec![
+        vec!["deployment", "--input", "zero.input", "--out", "zero-deployment.json"],
+        vec!["retip", "--base", "zero.input", "--answers", &answers, "--tip", "106", "--out", "zero-retip.input"],
+        vec![
+            "rekey",
+            "--base",
+            "zero.input",
+            "--keys",
+            &keys,
+            "--n-min",
+            "3",
+            "--t-min",
+            "2",
+            "--out",
+            "zero-rekey.input",
+        ],
+        vec![
+            "rotate",
+            "--base",
+            "zero.input",
+            "--keys",
+            &keys,
+            "--threshold",
+            "2",
+            "--signer",
+            "1:channel-1.key",
+            "--signer",
+            "2:channel-2.key",
+            "--out",
+            "zero-rotate.input",
+        ],
+    ];
+    for command in commands {
+        let out = cli(&d, &command);
+        assert!(!out.status.success(), "{command:?} accepted a zero prover");
+        assert!(
+            String::from_utf8_lossy(&out.stderr).contains("Zero"),
+            "{command:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+}
+
 
 #[test]
 fn the_v040_cli_runs_the_zone_from_layout_to_an_accepted_rule_b_input() {
