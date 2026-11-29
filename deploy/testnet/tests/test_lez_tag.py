@@ -403,6 +403,15 @@ class DevModeRefusal(TemporaryTest):
         self.assertLess(start, call, "the check runs once the sequencer is started")
         self.assertLess(call, text.index("systemctl enable --now ferrata-gateway.service"), "before the gateway opens")
         self.assertLess(call, text.index("systemctl enable caddy; systemctl restart caddy"), "before caddy opens")
+        # and it runs on every install: at the script's top level, not behind a condition, a loop or in a function
+        # (a fresh reviewer wrapped it in `if [ "${FERRATA_NEVER:-}" = yes ]; then ... fi` and this test still passed)
+        self.assertTrue(text[:call].endswith("\n"), "the call starts its own line, unindented")
+        depth = 0
+        for ln in text[:call].split("\n"):
+            code = re.sub(r"\$\{[^}]*\}", "", re.sub(r"(^|\s)#.*$", "", ln)).strip()  # comments and ${...} out
+            depth += len(re.findall(r"(?:^|[;&|]\s*)(?:if|case|while|until|for)\b", code)) + code.count("{")
+            depth -= len(re.findall(r"(?:^|[;&|]\s*)(?:fi|esac|done)\b", code)) + code.count("}")
+        self.assertEqual(depth, 0, "install.sh's ferrata-devmode-check call sits inside a block")
         # the call and its failure path, run as install.sh runs them (set -euo pipefail), with a stand-in systemctl
         lines = text[call:].split("\n")
         stmt = lines[0] + "\n" + lines[1] if lines[0].endswith("\\") else lines[0]
