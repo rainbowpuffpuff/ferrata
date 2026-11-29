@@ -319,7 +319,11 @@ candidate recorded (`FerrataRegistry.releaseFeesAndPayouts`).
   relayer (plain, replacement and lost-transaction sends) and `ferrata` (`eth::send`, the journaled deposit): each
   request carries the pinned id; `relayerd::tests::relayerd_signs_with_the_pinned_chain_id_not_a_later_answer` and
   `eth_send_signs_with_the_pinned_chain_id` decode the signed bytes of sends whose later `eth_chainId` answers name
-  another chain, and fail without the fix.
+  another chain, and fail without the fix. A second reviewer's L-2: a state directory written under one pin could be
+  reused under another, its in-flight record and nonce fence then resent there. The relayer now binds its `--state`
+  to the chain id, vault and account in `identity.json` at the first start and refuses any other at start, before any
+  network read (`a_state_directory_of_another_chain_vault_or_relayer_is_refused_at_start`). A third: seqnet-chain's
+  stand-in prover sent two transactions outside `eth::send`; they now go through it.
 - **V-2 (Info).** The registered `decimals` is never compared with the token's `decimals()`; the test base registers
   6-decimal USDC and USDT as 18 and every suite accepts it. Amounts are unaffected (the CLI reads `decimals()`), but
   the write-once registry entry LEZ attests carries a wrong value. Not fixed: it changes every registration fixture

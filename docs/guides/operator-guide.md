@@ -849,7 +849,7 @@ its own daemon fails:
 | Daemon | After a crash or a restart | After its endpoint fails |
 |---|---|---|
 | Updater | start it again: it keeps no store, reads the instance from the chain and sends the open job's next step, never a second `Open` (EVIDENCE rows 79, 99) | retried with backoff; a source that fails is flagged unavailable and the others are used (`/health` says which) |
-| Relayer | start it again with the same `--state`: done and refused jobs, the gas-drop book (`drops.json`: a drop is recorded before its credit is sent, so no second drop for one `N`) and the root-import period are kept | a job whose failure is temporary stays in the inbox and is retried each round until `--max-job-age` (§6.1) |
+| Relayer | start it again with the same `--state`: done and refused jobs, the gas-drop book (`drops.json`: a drop is recorded before its credit is sent, so no second drop for one `N`) and the root-import period are kept; the directory's `identity.json` (chain id, vault, relayer account, written at its first start) must match, so a new vault, chain or key needs a fresh `--state` | a job whose failure is temporary stays in the inbox and is retried each round until `--max-job-age` (§6.1) |
 | `monitor` | start it again on the same `--state`: it rescans the vault's events and re-reads every pending candidate before acting; a lost state file costs a rescan from `--start-block`, never a missed cancellation; one process per state file (an OS lock) | `poll-failed` alerts, critical after 5 minutes; a stuck transaction times out and the next poll retries (§7) |
 
 ### 10.1 Reading a deployed vault: the admin view

@@ -289,6 +289,44 @@ fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
     Ok(())
 }
 
+/// The chain, vault and relayer account a state directory belongs to (`<state>/identity.json`): written at its first
+/// start, compared at every later one before any record in it is read. Its in-flight transaction, nonce fence and job
+/// records are that chain's; resent under another pin they could spend a nonce or repeat a chain-independent call
+/// (`claimOwed`) on another deployment (a second reviewer's L-2).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct StateIdentity {
+    chain_id: u64,
+    vault: Address,
+    relayer: Address,
+}
+
+fn bind_state(state: &Path, id: &StateIdentity) -> Result<()> {
+    let path = state.join("identity.json");
+    match std::fs::read(&path) {
+        Ok(bytes) => {
+            let was: StateIdentity =
+                serde_json::from_slice(&bytes).with_context(|| format!("{} does not parse", path.display()))?;
+            ensure!(
+                was == *id,
+                "the state directory {} belongs to chain {}, vault {:#x}, relayer {:#x}; this run is chain {}, vault \
+                 {:#x}, relayer {:#x}: refusing to resend or book its records elsewhere (give this deployment a fresh \
+                 --state directory)",
+                state.display(),
+                was.chain_id,
+                was.vault,
+                was.relayer,
+                id.chain_id,
+                id.vault,
+                id.relayer
+            );
+            Ok(())
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => write_atomic(&path, &serde_json::to_vec_pretty(id)?),
+        Err(e) => Err(anyhow!("reading {}: {e}", path.display())),
+    }
+}
+
 /// The Ethereum transaction in flight (one at most): written before it is sent, removed once its effect is
 /// booked (module documentation).
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
@@ -1613,6 +1651,9 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
         _ => bail!("give --keystore and --password-file, or --unlocked on a local anvil, or --send-via logos --from"),
     };
     let r = Relayer { vault, me, accept_unpaid: cli.accept_unpaid };
+    // Before any network read or record: the state directory must be this chain's, vault's and account's.
+    std::fs::create_dir_all(&cli.state)?;
+    bind_state(&cli.state, &StateIdentity { chain_id: expected_chain_id, vault, relayer: me })?;
     // The start-up reads, retried while the endpoint fails (it may be down, rate-limited or behind when the daemon
     // starts: R.06), up to --startup-wait seconds; a wrong chain, a node that is not anvil for --unlocked, or a
     // vault that is not one stop it at once.
@@ -2347,6 +2388,45 @@ mod tests {
         let raw = rpc.state.raw.lock().unwrap();
         assert_eq!(raw.len(), 1, "the send was signed");
         assert_eq!(raw[0].chain_id(), Some(31_337), "eth::send signed for the endpoint's later answer");
+        Ok(())
+    }
+
+    /// A second reviewer's L-2: a state directory written under one chain is refused under another pin, before any
+    /// network read and with its in-flight record untouched; the same identity passes; a fresh directory is bound.
+    #[tokio::test]
+    async fn a_state_directory_of_another_chain_vault_or_relayer_is_refused_at_start() -> Result<()> {
+        let dir = std::env::temp_dir().join(format!("ferrata-relayerd-identity-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir)?;
+        let a = StateIdentity { chain_id: 11_155_111, vault: Address::repeat_byte(2), relayer: Address::repeat_byte(1) };
+        bind_state(&dir, &a)?;
+        bind_state(&dir, &a)?;
+        let inflight = br#"{"key":"claimOwed:0x0000000000000000000000000000000000000000","label":"claimOwed","job":null,"input":"0x01","nonce":7,"hash":null,"at":1}"#;
+        std::fs::write(Inflight::path(&dir), inflight)?;
+        let run_on = |chain: &str, vault: &str, me: &str| {
+            Cli::try_parse_from([
+                "ferrata-relayer", "--eth-rpc", "http://127.0.0.1:1", "--chain-id", chain, "--vault", vault,
+                "--unlocked", me, "--startup-wait", "0", "--state", dir.to_str().unwrap(), "status",
+            ])
+            .unwrap()
+        };
+        let (v, me) = ("0x0202020202020202020202020202020202020202", "0x0101010101010101010101010101010101010101");
+        for (cli, want) in [
+            (run_on("560048", v, me), "belongs to chain 11155111"),
+            (run_on("11155111", "0x0303030303030303030303030303030303030303", me), "vault 0x0202"),
+            (run_on("11155111", v, "0x0404040404040404040404040404040404040404"), "relayer 0x0101"),
+        ] {
+            let (_stop_tx, stop_rx) = tokio::sync::watch::channel(None);
+            let error = run(cli, Arc::new(|_| {}), stop_rx).await.unwrap_err();
+            assert!(format!("{error:#}").contains(want), "{error:#}");
+            assert!(format!("{error:#}").contains("refusing to resend or book"), "{error:#}");
+        }
+        assert_eq!(std::fs::read(Inflight::path(&dir))?, inflight, "the other chain's record is left as it was");
+        // The same identity gets past the check (and on to the endpoint, which is not there).
+        let (_stop_tx, stop_rx) = tokio::sync::watch::channel(None);
+        let error = run(run_on("11155111", v, me), Arc::new(|_| {}), stop_rx).await.unwrap_err();
+        assert!(!format!("{error:#}").contains("belongs to chain"), "{error:#}");
+        let _ = std::fs::remove_dir_all(&dir);
         Ok(())
     }
 
