@@ -1,0 +1,6 @@
+$ ferrata --seed <work>/user/seed.txt --eth-rpc http://127.0.0.1:18547 --chain-id 11155111 --vault 0x67aC447386F2ea14eF2Fbf55eF33Ce1d8F386516 --from-block 12233012 --sequencer http://127.0.0.1:3040 --lez-wallet <work>/user/lez-wallet --lez-password-file <work>/user/lez.pass --bridge-account 0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a --json recover
+
+Latest block is 35
+Syncing to block 35. Blocks to sync: 1
+Synced to block 35 in 1.767861ms
+{"command":"recover","report":["vault 0x67aC447386F2ea14eF2Fbf55eF33Ce1d8F386516: 1 deposits at block 12234522, root 0x748ef2a80b31217a0ca9fa70b3fec09d62c6c1161b8e1a2020927c1607afb6ca (equal to depositRoot: checked)","deposits of this seed: 1","  leaf      0  j    0  0.001 ETH (1000000000000000 base units, 18 decimals)  to public /0  N 0xbc36c5861e017464  claimed","burns of this seed: 1 (next burn counter 1)","  i    0  burn      0  0.001 ETH (1000000000000000 base units, 18 decimals)  to 0xDFa312A2Cf2fFEB9cBDA0F0414538a33F8b5109e  not released","recovered: 0 unclaimed deposits, 1 unreleased burns, 0 holdings"],"result":{"burns":1,"claimed":1,"deposits":1,"holdings":[],"next_burn_counter":1,"refunded":0,"released":0,"unclaimed":[]}}

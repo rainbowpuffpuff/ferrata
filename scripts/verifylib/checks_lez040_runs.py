@@ -925,6 +925,22 @@ CI_RUNS = (
          "lez-040 (updater-privacy)": ("failure", (115, 0, 0)),
          "lez-040-guests": ("success", None),
      }),
+    ("docs/port-v0.4.0/ci-82594a81", 46193290442, "82594a81414465e6c218d548cd7b37d7f6f9ab56",
+     {"workflow": "ci", "event": "push", "privacy": ("33", "33", "hold")}, {
+         "lez-040 (harness-1)": ("success", (45, 0, 0)),
+         "lez-040 (harness-2)": ("success", (37, 0, 0)),
+         "lez-040 (harness-3)": ("success", (47, 0, 0)),
+         "lez-040 (harness-4)": ("success", (36, 0, 0)),
+         "lez-040 (updater-gate)": ("success", (13, 0, 0)),
+         "lez-040 (updater-privacy)": ("success", (115, 0, 0)),
+         "lez-040-guests": ("success", None),
+     }),
+    ("docs/port-v0.4.0/ci-seq-82594a81", 46193311538, "82594a81414465e6c218d548cd7b37d7f6f9ab56",
+     {"workflow": "sequencer", "event": "workflow_dispatch"}, {
+         "sequencer-zone-v040": ("success", None),
+         "sequencer-attest-v040": ("success", None),
+         "sequencer-roundtrip-v040": ("success", None),
+     }),
 )
 IDS_V040 = "lez/results/v0.4.0/ids-v0.4.0.tsv"
 _GH_STAMP = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d+Z ", re.M)
@@ -1172,7 +1188,8 @@ def ci_runs(ctx):
     problems = []
     lines = [_ci_record(ctx, base, run_id, sha, meta, jobs, problems) for base, run_id, sha, meta, jobs in CI_RUNS]
     fail_if(problems, "the recorded GitHub runs of the v0.4.0 jobs")
-    return lines + ["GitHub's runners, dev mode; lez-040's jobs were continue-on-error in the run at 6a539b7f"]
+    return lines + ["GitHub's runners, dev mode; lez-040's jobs were continue-on-error in the run at 6a539b7f; at "
+                    "82594a81 every v0.4.0 job of both workflows passed"]
 
 
 # sequencer.yml's job sequencer-zone-v040, its run steps executed on the build box as GitHub runs them (the zone piece's
@@ -1738,6 +1755,7 @@ def _named_by_code(git_dir, wf_text: str, jobs: tuple, paths: list, trees: tuple
        # The run records it reads, by name (not docs/port-v0.4.0/ whole: lez040-catalogue counts a record as re-checked
        # when another lez040 check has it among its inputs).
        inputs=(".github/workflows/ci.yml", ".github/workflows/sequencer.yml", "docs/port-v0.4.0/ci-6a539b7f",
+               "docs/port-v0.4.0/ci-82594a81", "docs/port-v0.4.0/ci-seq-82594a81",
                "docs/port-v0.4.0/ci-box-992bdab0", CI_ZONE,
                SEQ_ATTEST, CI_ZONE + "-gate", SEQ_ATTEST + "-gate", CI_ZONE + "-gate-2", SEQ_ATTEST + "-gate-2",
                # what lez040-run-ci reads to hold GitHub's records (_ci_record, through _gate_runs)

@@ -1,0 +1,46 @@
+{
+  "block": 12232857,
+  "blockHash": "0x1d9184f86889a93e9e4dd28a82606735be392efdccab94338c07cd0f2035fb5d",
+  "bootstrapAgeS": 89168,
+  "bootstrapPeriod": 1425,
+  "bootstrapSlot": 11673600,
+  "bootstrapTime": "2026-11-27T22:00:00Z",
+  "chain": "sepolia",
+  "checkedAt": "2026-11-28T22:46:08Z",
+  "checkpoint": "0x065d112a62a2b7d5249762cdbce437c2155425a8dc232c9b9b7c289af1ac5bb1",
+  "finalizedAgeS": 860,
+  "finalizedRoot": "0xff14d8d9f45696ed4809f8c6c1660ef768c08faced6ade399abe24416db783b8",
+  "finalizedSlot": 11680959,
+  "finalizedTime": "2026-11-28T22:31:48Z",
+  "initValidUntil": "2026-12-13T14:51:12Z",
+  "layout": "Gloas",
+  "maxBootstrapAgeS": 115200,
+  "maxFinalizedAgeS": 7200,
+  "periods": [
+    {
+      "adopted": true,
+      "advanced": false,
+      "finalizedSlot": 11673600,
+      "period": 1425
+    }
+  ],
+  "signatureSlot": 11681025,
+  "signers": 474,
+  "statementIds": {
+    "log": "0x1ffb3bf61f4939c8fecbfb573a8813ec26e26d11cabc465edecc2ad85139a981",
+    "storage": "0x85f9d2e812ce8eca05e852b7537f46f1e78bb38814f502a0a6ba4bbd35a6578b"
+  },
+  "storage": {
+    "contract": "0x1c7d4b196cb0c7b01d743fbc6116a902379c7238",
+    "slot": "0x000000000000000000000000000000000000000000000000000000000000000b",
+    "value": "0x0000000000000000000000000000000000000000000000009512c90fb45d3d69"
+  },
+  "transfer": {
+    "amount": "8226171448",
+    "from": "0x0a9d310d6f39b9f17fd8337f898c7ff77efa6a62",
+    "logIndex": 0,
+    "to": "0x2020a21b3cfcbf076516b5499a34734c71f71598",
+    "token": "0xcb8a43c0f37bd468bf06fc9708f7957c8a52362d",
+    "txIndex": 13
+  }
+}

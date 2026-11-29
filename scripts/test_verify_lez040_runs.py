@@ -59,6 +59,21 @@ def _shown(root: Path) -> None:
         path.write_text(text, encoding="utf-8")
 
 
+def _gating(root: Path) -> None:
+    """Every v0.4.0 job without its job-level continue-on-error (each must then qualify on a run of record)."""
+    for wf, jobs in ((".github/workflows/ci.yml", ("lez-040", "lez-040-privacy", "lez-040-guests")),
+                     (".github/workflows/sequencer.yml", ("sequencer-zone-v040", "sequencer-attest-v040",
+                                                          "sequencer-roundtrip-v040"))):
+        path = root / wf
+        text = path.read_text(encoding="utf-8")
+        for job in jobs:
+            head, rest = text.split(f"\n  {job}:\n", 1)
+            body, tail = rest.split("\n    steps:\n", 1)
+            body = "\n".join(ln for ln in body.split("\n") if not ln.startswith("    continue-on-error:"))
+            text = head + f"\n  {job}:\n" + body + "\n    steps:\n" + tail
+        path.write_text(text, encoding="utf-8")
+
+
 
 class Lez040RunVerifyTamperTests(unittest.TestCase):
     maxDiff = 5000
@@ -690,6 +705,141 @@ class Lez040CiRunTamperTests(unittest.TestCase):
         self.assertTrue(any("not a v0.4.0 job of the sequencer workflow" in p for p in problems), problems)
 
 
+class Lez040CiRunAt82594a81TamperTests(Lez040CiRunTamperTests):
+    """lez040-run-ci on GitHub's run of ci.yml at 82594a81 (every v0.4.0 job success): the cases of the base class that
+    name this run's own lines, with its values."""
+    BASE = "docs/port-v0.4.0/ci-82594a81"
+
+    def test_another_commit(self):
+        def change(record):
+            record["run"]["head_sha"] = "82594a81414465e6c218d548cd7b37d7f6f9ab57"
+        self._fails(self._edit_run(change), "head_sha")
+
+    def test_the_privacy_summary(self):
+        self._fails(self._log_edit("lez-040__updater-privacy_", "summary: 33 of 33 checks hold", "summary: 32 of 33 checks hold"),
+                    "privacy suite's summary")
+
+    def test_the_privacy_summary_in_its_passing_form(self):
+        self._fails(self._log_edit("lez-040__updater-privacy_", "summary: 33 of 33 checks hold", "summary: 6 of 33 checks FAILED"),
+                    "privacy suite's summary")
+
+    def test_the_privacy_job_failed(self):
+        def change(record):
+            next(j for j in record["jobs"] if j["name"] == "lez-040 (updater-privacy)")["conclusion"] = "failure"
+        self._fails(self._edit_run(change), "updater-privacy): conclusion")
+
+
+class Lez040CiSequencerRunTamperTests(unittest.TestCase):
+    """lez040-run-ci on GitHub's run of sequencer.yml's v0.4.0 jobs at 82594a81: a copy of its inputs passes; a step's
+    conclusion, a step renamed or missing, CI's Check line gone from the log, a record byte changed (pinned or not), a
+    record the run did not write (the checkout's), a record file SHA256SUMS does not pin, the clock of the Check step,
+    a guest id, or a round-trip step must FAIL with a line naming it."""
+    CID = "lez040-run-ci"
+    BASE = "docs/port-v0.4.0/ci-seq-82594a81"
+    ZONE = "artifacts/ci-zone-v040-records"
+    ATTEST = "artifacts/ci-sequencer-attest-v040-records"
+    TRIP = "artifacts/ci-sequencer-roundtrip-v040-records"
+
+    @classmethod
+    def setUpClass(cls):
+        SCRATCH.mkdir(parents=True, exist_ok=True)
+
+    _copy = Lez040CiRunTamperTests._copy
+    _result = Lez040CiRunTamperTests._result
+    _repin = Lez040CiRunTamperTests._repin
+    _log_edit = Lez040CiRunTamperTests._log_edit
+    _edit_run = Lez040CiRunTamperTests._edit_run
+    _fails = Lez040CiRunTamperTests._fails
+
+    def _record_edit(self, rel: str, old: str, new: str, repin: bool = True):
+        def edit(root):
+            _replace(root / self.BASE / rel, old, new)
+            if repin:
+                self._repin(root, rel)
+        return edit
+
+    def _job(self, record, name):
+        return next(j for j in record["jobs"] if j["name"] == name)
+
+    def test_01_passes_on_the_tree_and_on_a_copy(self):
+        self.assertEqual(run_check(REGISTRY[self.CID], Ctx(root=ROOT, git_dir=ROOT)).status, "PASS")
+        r = self._result()
+        self.assertEqual(r.status, "PASS", r.lines)
+        self.assertTrue(any("the private attestation applied" in ln for ln in r.lines), r.lines)
+
+    def test_a_step_conclusion(self):
+        def change(record):
+            self._job(record, "sequencer-attest-v040")["steps"][14]["conclusion"] = "failure"
+        self._fails(self._edit_run(change), "sequencer-attest-v040: step")
+
+    def test_a_step_renamed_or_missing(self):
+        def renamed(record):
+            self._job(record, "sequencer-zone-v040")["steps"][11]["name"] += " (another)"
+        def missing(record):
+            del self._job(record, "sequencer-roundtrip-v040")["steps"][13]
+        self._fails(self._edit_run(renamed), "sequencer-zone-v040: its steps in order")
+        self._fails(self._edit_run(missing), "sequencer-roundtrip-v040: its steps in order")
+
+    def test_the_check_line_gone_from_the_log(self):
+        self._fails(self._log_edit("sequencer-zone-v040", "Z vote/facts.json: ok", "Z vote/facts.json: not ok"),
+                    "did not print 'vote/facts.json: ok'")
+
+    def test_a_record_byte_without_the_pin(self):
+        def edit(root):
+            path = root / self.BASE / self.TRIP / "run/steps.tsv"
+            data = path.read_bytes()
+            path.write_bytes(data[:-1] + (b" " if data[-1:] != b" " else b"\n"))
+        self._fails(edit, "differs from SHA256SUMS")
+
+    def test_a_zone_fact_ci_refuses(self):
+        import json as json_
+        def edit(root):
+            path = root / self.BASE / self.ZONE / "vote/facts.json"
+            facts = json_.loads(path.read_text())
+            facts["posting_timeframe_voted"] = facts["posting_timeframe_before"] + 31   # not the one in force + 30
+            path.write_text(json_.dumps(facts, indent=1) + "\n")
+            self._repin(root, f"{self.ZONE}/vote/facts.json")
+        self._fails(edit, "CI's check here")
+
+    def test_the_checkouts_record_instead_of_the_runs(self):
+        import subprocess
+        def edit(root):
+            old = subprocess.run(["git", "show", "82594a81:e2e/runs/ci-zone-v040/standalone/facts.json"], cwd=ROOT,
+                                 capture_output=True, check=True).stdout
+            (root / self.BASE / self.ZONE / "standalone/facts.json").write_bytes(old)
+            self._repin(root, f"{self.ZONE}/standalone/facts.json")
+        self._fails(edit, "not written by this run")
+
+    def test_a_record_file_not_pinned(self):
+        self._fails(lambda root: (root / self.BASE / self.TRIP / "extra.txt").write_text("x\n"), "does not pin")
+
+    def test_the_check_steps_clock(self):
+        # a day later than GitHub's Check step began: the data's age bounds no longer hold
+        self._fails(self._log_edit("sequencer-attest-v040", "2026-11-28T23:36:02.4221693Z ##[group]Run scripts/ci/sequencer-attest.sh",
+                                   "2026-11-29T23:36:02.4221693Z ##[group]Run scripts/ci/sequencer-attest.sh"),
+                    "CI's check here")
+
+    def test_a_guest_id(self):
+        import re as re_
+        def edit(root):
+            path = root / self.BASE / self.ATTEST / "guest-ids.tsv"
+            text = path.read_text()
+            line = next(ln for ln in text.splitlines() if ln.startswith("ferrata_consumer\t"))
+            cells = line.split("\t")
+            cells[1] = cells[1][:-1] + ("0" if cells[1][-1] != "0" else "1")
+            path.write_text(text.replace(line, "\t".join(cells)))
+            self._repin(root, f"{self.ATTEST}/guest-ids.tsv")
+        self._fails(edit, "guest-ids.tsv")
+
+    def test_a_round_trip_step(self):
+        def edit(root):
+            path = root / self.BASE / self.TRIP / "run/steps.tsv"
+            lines = path.read_text().splitlines(keepends=True)
+            path.write_text("".join(lines[:-1]))
+            self._repin(root, f"{self.TRIP}/run/steps.tsv")
+        self._fails(edit, "CI's check here")
+
+
 class Lez040CiZoneTamperTests(unittest.TestCase):
     """lez040-run-ci-zone: the box run of sequencer.yml's sequencer-zone-v040. A copy of its inputs passes; a step that
     did not exit 0, a step missing, a job command the README lacks, or a fact the checker refuses must FAIL."""
@@ -802,6 +952,8 @@ class Lez040CiGatesTamperTests(unittest.TestCase):
     # The job's header as ci.yml writes it, the path filter's two lines included (the job runs on every push to main).
     GUESTS = ("  lez-040-guests:\n    needs: changes\n    if: needs.changes.outputs.heavy == 'true'\n    runs-on: ubuntu-latest\n    timeout-minutes: 90\n"
               "    continue-on-error: true\n")
+    # GitHub's runs of record at an ancestor whose read files equal this tree's (left out unless a test copies them)
+    GITHUB_AT_TREE = ("docs/port-v0.4.0/ci-82594a81", "docs/port-v0.4.0/ci-seq-82594a81")
 
     @classmethod
     def setUpClass(cls):
@@ -817,7 +969,7 @@ class Lez040CiGatesTamperTests(unittest.TestCase):
                 source, target = ROOT / rel, root / rel
                 if not source.exists():  # a record not yet made (the -gate runs)
                     continue
-                if rel.startswith("docs/port-v0.4.0/ci-box-") or rel.endswith("-gate-2"):
+                if rel.startswith("docs/port-v0.4.0/ci-box-") or rel.endswith("-gate-2") or rel in self.GITHUB_AT_TREE:
                     continue  # this tree's runs of record: each test makes the runs it needs
                 target.parent.mkdir(parents=True, exist_ok=True)
                 (shutil.copytree if source.is_dir() else shutil.copy2)(source, target)
@@ -854,6 +1006,37 @@ class Lez040CiGatesTamperTests(unittest.TestCase):
         r = self._result(edit)
         self.assertEqual(r.status, "FAIL", r.lines)
         self.assertTrue(any("no recorded run of 'lez-040 (harness-1)'" in ln for ln in r.lines), r.lines)
+
+    def _with_github_runs(self, root, change=None):
+        for rel in self.GITHUB_AT_TREE:
+            shutil.copytree(ROOT / rel, root / rel)
+        _gating(root)
+        if change:
+            change(root)
+
+    def test_githubs_passing_runs_qualify_every_job(self):
+        """GitHub's runs at 82594a81 (ci and sequencer, every v0.4.0 job success) qualify all six jobs, the round trip's
+        included, once no job keeps its continue-on-error."""
+        r = self._result(self._with_github_runs)
+        self.assertEqual(r.status, "PASS", r.lines)
+        for job, rec in (("lez-040", "ci-82594a81"), ("lez-040-privacy", "ci-82594a81"), ("lez-040-guests", "ci-82594a81"),
+                         ("sequencer-zone-v040", "ci-seq-82594a81"), ("sequencer-attest-v040", "ci-seq-82594a81"),
+                         ("sequencer-roundtrip-v040", "ci-seq-82594a81")):
+            with self.subTest(job=job):
+                self.assertTrue(any(ln.startswith(f"{job}: gates;") and f"docs/port-v0.4.0/{rec} at 82594a81" in ln
+                                    for ln in r.lines), r.lines)
+
+    def test_a_github_run_whose_record_fails_does_not_qualify(self):
+        def change(root):
+            path = root / "docs/port-v0.4.0/ci-seq-82594a81/run.json"
+            record = json.loads(path.read_text(encoding="utf-8"))
+            job = next(j for j in record["jobs"] if j["name"] == "sequencer-roundtrip-v040")
+            job["steps"][15]["conclusion"] = "failure"   # the round trip's own step
+            path.write_text(json.dumps(record, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+            Lez040CiRunTamperTests._repin(type("T", (), {"BASE": "docs/port-v0.4.0/ci-seq-82594a81"})(), root, "run.json")
+        r = self._result(lambda root: self._with_github_runs(root, change))
+        self.assertEqual(r.status, "FAIL", r.lines)
+        self.assertTrue(any("no recorded run of 'sequencer-roundtrip-v040'" in ln for ln in r.lines), r.lines)
 
     def test_a_passing_box_run_at_this_tree_qualifies(self):
         r = self._result(lambda root: self._box(root, "lez-040-guests exit 0"))

@@ -1,0 +1,2 @@
+{"chainId":11155111,"configId":"0x9a8bf7bac78ecd66261a4eda84eef3f92545ae86190217c67bcc48eac6f592f7","event":"start","finalState":"0x3c10210564f11061587aac9f0ddea66a44ec017e1344bc3c19c431d2f06b293f","gasDrops":true,"importEvery":3600,"importRoots":false,"relayer":"0x70997970c51812dc3a010c7d01b50e0d17dc79c8","sendVia":"plain","t":1795908225,"vault":"0x67ac447386f2ea14ef2fbf55ef33ce1d8f386516","zone":"sequencer"}
+{"event":"stop","reason":"rounds","rounds":1,"t":1795908225}
