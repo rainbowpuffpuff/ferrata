@@ -106,6 +106,9 @@ target/release/monitor run --rpc http://127.0.0.1:8545 --vault 0x… --chain-id 
 
   The supplied `deploy/testnet` watcher and relayer units already use encrypted keystores and password files, not
   secret-bearing environment variables.
+- **Chain.** `--chain-id N` (or `MONITOR_CHAIN_ID`) is required. The monitor compares it with `eth_chainId` at start
+  and again before each send, and every transaction it signs names that id itself, so an endpoint that starts answering
+  for another chain gets a refusal, never a transaction signed for that other chain.
 - **Command deadlines.** `--command-timeout SECONDS` (default 30, zero refused) bounds each `--node cmd:…` and
   `--alert-cmd` invocation, including descendants holding its pipes. A node timeout is a node-read failure (and the
   usual `node-unreadable` alert); an alert timeout is reported on standard error as an alert-command failure. The shell

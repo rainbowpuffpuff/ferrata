@@ -173,14 +173,20 @@ fn decode_pending(r: IFerrataVault::candidatesReturn) -> Option<OnChain> {
 /// every later cancel, pause or revoke went out one number too high and waited behind a gap for good; and a
 /// transaction the same key sent elsewhere (the Logos module, an operator) made the next one reuse a number.
 pub fn signing_provider(url: &str, signer: PrivateKeySigner) -> Result<DynProvider> {
-    Ok(ProviderBuilder::new()
+    Ok(signing_provider_over(alloy::rpc::client::ClientBuilder::default().http(url.parse()?), signer))
+}
+
+/// [`signing_provider`]'s fillers over any RPC client (the tests' stand-in transport). The chain-id filler only fills
+/// a request that names no chain: [`Chain::send`] names the pinned one, so the id signed is never the RPC's answer.
+pub fn signing_provider_over(client: alloy::rpc::client::RpcClient, signer: PrivateKeySigner) -> DynProvider {
+    ProviderBuilder::new()
         .disable_recommended_fillers()
         .with_gas_estimation()
         .with_simple_nonce_management()
         .fetch_chain_id()
         .wallet(EthereumWallet::from(signer))
-        .connect_http(url.parse()?)
-        .erased())
+        .connect_client(client)
+        .erased()
 }
 
 impl Chain {
@@ -376,7 +382,13 @@ impl Chain {
     async fn send(&self, input: Bytes, label: &'static str) -> Result<Sent> {
         self.require_chain().await?;
         let from = self.me.context("the monitor holds no key")?;
-        let mut tx = TransactionRequest::default().with_from(from).with_to(self.vault).with_input(input.clone());
+        // The pinned chain id goes into the request itself (a second reviewer's M-1 on C-8): alloy's chain-id filler
+        // would otherwise ask the RPC once more after the guard and sign whatever chain answered, and keep that id.
+        let mut tx = TransactionRequest::default()
+            .with_from(from)
+            .with_to(self.vault)
+            .with_input(input.clone())
+            .with_chain_id(self.chain_id);
         self.p.call(tx.clone()).await.map_err(|e| anyhow!("the vault would revert: {e}"))?;
         let mut via = Via::Plain;
         if let Some(route) = self.logos.clone() {
@@ -485,6 +497,70 @@ pub fn gap_to_fill(tx_nonce: u64, pending: u64, key_held: bool) -> Option<u64> {
 #[cfg(test)]
 mod tests {
     use super::gap_to_fill;
+
+    /// A second reviewer's M-1 on C-8: the guard reads the pinned chain, then the RPC answers another one (a
+    /// load-balanced or reconfigured endpoint). Every transaction the monitor signs must still carry the pinned id,
+    /// also later, when the RPC is back on the pinned chain (alloy's filler would have cached the other id).
+    #[tokio::test]
+    async fn every_signed_transaction_carries_the_pinned_chain_id() {
+        use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
+        use std::sync::Arc;
+
+        use alloy::consensus::{Transaction as _, TxEnvelope};
+        use alloy::eips::eip2718::Decodable2718 as _;
+        use alloy::primitives::Address;
+        use alloy::signers::local::PrivateKeySigner;
+        use serde_json::json;
+
+        use super::{signing_provider_over, Chain};
+        use crate::stand_in::StandIn;
+
+        const PINNED: u64 = 31_337;
+        const OTHER: u64 = 1;
+        // send() reads eth_chainId twice before it hands the request to the fillers (the guard at its start and the
+        // guard just before the send): answers after those two are the other chain's.
+        let reads = Arc::new(AtomicUsize::new(0));
+        let pinned_reads = Arc::new(AtomicUsize::new(2));
+        let (r, p) = (reads.clone(), pinned_reads.clone());
+        let rpc = StandIn::new(move |method, _params| match method {
+            "eth_chainId" => {
+                let id = if r.fetch_add(1, SeqCst) < p.load(SeqCst) { PINNED } else { OTHER };
+                Ok(json!(format!("0x{id:x}")))
+            }
+            "eth_call" => Ok(json!("0x")),
+            "eth_estimateGas" => Ok(json!("0x5208")),
+            "eth_feeHistory" => Ok(json!({ "oldestBlock": "0x1", "baseFeePerGas": ["0x3b9aca00", "0x3b9aca00"],
+                                          "gasUsedRatio": [0.5], "reward": [["0x3b9aca00"]] })),
+            "eth_getTransactionCount" => Ok(json!("0x0")),
+            "eth_sendRawTransaction" => Err("the stand-in broadcasts nothing".into()),
+            other => Err(format!("the stand-in has no answer for {other}")),
+        });
+        let signer = PrivateKeySigner::random();
+        let chain = Chain {
+            p: signing_provider_over(rpc.client(), signer.clone()),
+            vault: Address::with_last_byte(9),
+            chain_id: PINNED,
+            me: Some(signer.address()),
+            tx_timeout: std::time::Duration::from_secs(1),
+            logos: None,
+        };
+        let signed_chain_ids = || -> Vec<Option<u64>> {
+            rpc.calls_of("eth_sendRawTransaction")
+                .iter()
+                .map(|params| {
+                    let raw = hex::decode(params[0].as_str().unwrap().trim_start_matches("0x")).unwrap();
+                    TxEnvelope::decode_2718(&mut raw.as_slice()).unwrap().chain_id()
+                })
+                .collect()
+        };
+        let e = chain.pause().await.expect_err("the stand-in refuses every broadcast");
+        assert!(format!("{e:#}").contains("broadcasts nothing"), "the send reached the broadcast: {e:#}");
+        assert_eq!(signed_chain_ids(), vec![Some(PINNED)], "signed for the chain the RPC answered after the guard");
+        // The RPC is back on the pinned chain for every read: the next transaction still carries the pinned id.
+        pinned_reads.store(usize::MAX, SeqCst);
+        chain.pause().await.expect_err("the stand-in refuses every broadcast");
+        assert_eq!(signed_chain_ids(), vec![Some(PINNED), Some(PINNED)], "a cached answer of the RPC was signed");
+    }
 
     #[test]
     fn a_queued_transaction_above_the_pending_nonce_is_behind_a_gap() {
