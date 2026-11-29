@@ -1,8 +1,9 @@
 //! The bridge program's own `handle` (the guest's source, compiled on the host) over a sequence of
 //! up to six deliveries to one actor, its state carried from one to the next as LEZ carries it.
 //!
-//! Input: `mode` (bits 0-2 and 4: which actor receives, named by the first message's fields,
-//! `fees(cid, token)` included; bit 3: an initial state follows as `u16 len ‖ bytes`), then steps
+//! Input: `mode` (bits 0-2 and 4: which actor receives, named by the first message's fields: actor
+//! `(bit 4 · 8 + bits 0-2) mod 9`, so bit 4 alone picks `fees(cid, token)`, and with bits 0-2 = k
+//! actor k - 1; bit 3: an initial state follows as `u16 len ‖ bytes`), then steps
 //! `flags ‖ u16 len ‖ message`, where flags bits 0-2 pick the sender (none, the actor the state
 //! waits for, an actor named by the message, the receiver itself), bit 3 sets `is_authorized`, and
 //! bit 5 makes the sender `fees(cid, token)`.

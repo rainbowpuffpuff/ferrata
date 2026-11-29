@@ -4,8 +4,9 @@ lez/bridge-wire's as `lez/scripts/lez-select.sh v0.4.0` leaves them. The selecto
 `upstream/lez-v0.4.0/` there and nothing else (neither is in its `sourced_040`), so each mirror must have the same
 package (but its description), the same top-level tables, the same dependencies with the same version, features,
 default-features and optional, each path dependency naming the same crate (the mirror, for a crate that has one),
-and a [lib] path to the real crate's source. Anything else is drift: the fuzz target would exercise another build
-than v0.4.0's.
+and a [lib] path to the real crate's source. Any difference there is drift: the fuzz target would build other
+declarations than v0.4.0's. Not compared: the resolved versions (the fuzz crate's Cargo.lock against lez/'s v0.4.0
+lockfile patch), which may differ within the declared requirements.
 
     python3 -I fuzz/programs-lez040/check_manifests.py      # exit 1 with the differences; 0 when they agree
 """
