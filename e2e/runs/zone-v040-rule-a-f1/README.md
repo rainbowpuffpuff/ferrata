@@ -110,7 +110,9 @@ jq --arg img "$(jq -r .image_id $R/checkpoint/receipts/groth16.json)" \
   - what this one proof cannot do: be finalised. A beacon before the wait W = delta + (t - 1) × 60 s is too early; after
     it the candidate's seal is not a proof echoing the beacon; rule (B)'s finalisation is the wrong mode;
   - the template pins this program as rule (A)'s.
-- `python3 -I scripts/verify.py seals-v3.1` verifies this seal offline against the image id and the
+- `python3 -I scripts/verify.py lez040-checkpoint-pins` holds the fixture, the input and meta (the meta's fields against
+  the journal's words), this record's metadata, both receipts' sizes and sha256s, `journal.hex`, `seal.hex` and the
+  suite's three program constants to each other and to the checkpoint records. `python3 -I scripts/verify.py seals-v3.1` verifies this seal offline against the image id and the
   journal (pure Python, RISC Zero 3.1.0's verifying key).
 - `cargo test --manifest-path checkpoint/Cargo.toml --locked -p checkpoint-core --features lez-0-4-0 --test lez_0_4_0`:
   the committed input and meta are the writer's output, and the native post-F-1 rule reproduces the journal and refuses
