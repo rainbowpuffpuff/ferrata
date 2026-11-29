@@ -114,7 +114,7 @@ ca713a85726ee5e9d8563cc7750641a26be3f962ff8080aa3623779b50857bea  artifacts/ci-s
 02bcb68b73b1f7e6395e01059d2789b2ed17e6ac61b48b03f23603924d0e86cf  artifacts/ci-sequencer-roundtrip-v040-records/zone/logs/hook.log
 647919f5b7eb6effe15b9904548a6e1dada94cc26e92abc6e99945be1144f0bb  artifacts/ci-sequencer-roundtrip-v040-records/zone/logs/sequencer-setup.log
 1f22befec633aa7f9a4c4ed00c6d04dd58023e67d500e7e1d484b6e6d9482cf8  artifacts/ci-sequencer-roundtrip-v040-records/zone/logs/sequencer.log
-9a4f888a65ff6ae41c3951636e371ab86fb14fda7d7607bcd3eed139b532622c  artifacts/ci-zone-v040-records/README.md
+5b7037fa083d98f07b595c5ead01bf52c599fcf2a301b0e5d7c33d8d5198885a  artifacts/ci-zone-v040-records/README.tar
 3f45d1371d1691d785891813c3428946237680021385cda18a5b298eb7f0820a  artifacts/ci-zone-v040-records/ci/bundle-tail.out
 3b0a373dd8b89b7986e4bbe69f35529a45e4837d20fec08f06c55e484f1e34d1  artifacts/ci-zone-v040-records/ci/check.out
 f5bb42b0797f6ad33df2c8482ff2a79c160cf1459ca9cd2f3796f30a6715dc65  artifacts/ci-zone-v040-records/ci/fetch.out

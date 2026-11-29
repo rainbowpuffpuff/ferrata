@@ -8,9 +8,12 @@ sequencer-zone-v040 sequencer-attest-v040 sequencer-roundtrip-v040` and
 `gh run download 46193311538 -n <name> -D docs/port-v0.4.0/ci-seq-82594a81/artifacts/<name>` for the three records the
 v0.4.0 jobs' `Records` step uploaded (read-only calls of GitHub's API): `run.json` holds the run and its five jobs with
 their steps' conclusions; `logs/` the three v0.4.0 jobs' logs as GitHub served them, gzipped; `artifacts/` their
-records as uploaded, except that the four `.ssz` files of the attestation job's record are kept, byte for byte, in
-`artifacts/ci-sequencer-attest-v040-records/beacon-data.tar` at their paths (the tree gains no `.ssz` file, as for the
-box record `e2e/runs/ci-sequencer-attest-v040-gate-2/`; its own `fresh/*/SHA256SUMS` hold for them once unpacked);
+records as uploaded, except that two kinds of file are kept byte for byte in a tar beside them, at their paths: the
+four `.ssz` files of the attestation job's record in `artifacts/ci-sequencer-attest-v040-records/beacon-data.tar` (the
+tree gains no `.ssz` file, as for the box record `e2e/runs/ci-sequencer-attest-v040-gate-2/`; the record's own
+`fresh/*/SHA256SUMS` hold for them once unpacked), and the zone record's `README.md`, the checkout's own copy of
+`e2e/runs/ci-zone-v040/README.md` at `82594a81` whose links are relative to `e2e/runs/`, in
+`artifacts/ci-zone-v040-records/README.tar`;
 `SHA256SUMS` pins every file. `python3 -I scripts/verify.py lez040-run-ci` re-checks them.
 
 | Job (`sequencer.yml`) | Conclusion | What the record shows, re-checked offline |
