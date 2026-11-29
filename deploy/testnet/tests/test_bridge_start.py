@@ -135,6 +135,18 @@ fi
             "ferrata-bridge-prover.service": "active",
         })
 
+    def test_a_prover_from_the_environment_is_saved_for_the_checkpoint_job(self):
+        # Review round 1: the start accepted a prover exported in the operator's shell and wrote none, so the
+        # checkpoint job (bridge.env only) found no recipient. The checked recipient is saved, once.
+        self.env_file.write_text("FERRATA_OPERATOR_SETTING=keep me\n")
+        self.env["FERRATA_CHECKPOINT_PROVER"] = PROVER
+        result = self.start()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        lines = self.env_file.read_text().splitlines()
+        self.assertEqual([ln for ln in lines if ln.startswith("FERRATA_CHECKPOINT_PROVER=")],
+                         [f"FERRATA_CHECKPOINT_PROVER={PROVER}"])
+        self.assertIn("FERRATA_OPERATOR_SETTING=keep me", lines)
+
     def test_dry_requires_a_nonzero_v040_prover(self):
         for label, value in (("missing", None), ("zero", "0x" + "00" * 20), ("malformed", "0x1234")):
             with self.subTest(case=label):

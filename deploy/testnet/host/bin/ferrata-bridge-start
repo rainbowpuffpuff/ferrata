@@ -115,6 +115,7 @@ def main():
     bal = {k: int(call(a.rpc, "eth_getBalance", [addrs[k], "latest"]), 16) for k in ("watcher", "relayer")}
     out = {"vault": a.vault, "deployed_at_block": lo, "head": head, "configId": p["lezConfigId"],
            "balances_wei": bal, "warnings": [f"the {k} {addrs[k]} holds no Sepolia ETH: fund it" for k, v in bal.items() if v == 0]}
+    prover = None
     if lez_host_tag() == "v0.4.0":
         prover = configured_prover()
         if not re.fullmatch(r"0x[0-9a-fA-F]{40}", prover) or int(prover, 16) == 0:
@@ -124,6 +125,8 @@ def main():
         print(json.dumps({"ok": True, "dry": True, **out}))
         return
     managed = ("FERRATA_ETH_RPC=", "FERRATA_VAULT=", "FERRATA_CHAIN_ID=", "FERRATA_FROM_BLOCK=")
+    if prover is not None:  # the recipient checked above, saved for the checkpoint job (it reads bridge.env, not this
+        managed += ("FERRATA_CHECKPOINT_PROVER=",)  # shell's environment)
     preserved = []
     try:
         with open(ENV) as f:
@@ -135,6 +138,8 @@ def main():
         if preserved and not preserved[-1].endswith("\n"):
             f.write("\n")
         f.write(f"FERRATA_ETH_RPC={a.rpc}\nFERRATA_VAULT={a.vault}\nFERRATA_CHAIN_ID=11155111\nFERRATA_FROM_BLOCK={lo}\n")
+        if prover is not None:
+            f.write(f"FERRATA_CHECKPOINT_PROVER={prover}\n")
     os.chmod(ENV + ".tmp", 0o644)
     os.replace(ENV + ".tmp", ENV)
     subprocess.run(["systemctl", "enable", "--now", *UNITS], check=True)
