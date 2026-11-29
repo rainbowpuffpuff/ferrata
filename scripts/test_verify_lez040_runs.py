@@ -975,7 +975,8 @@ class Lez040CiGatesTamperTests(unittest.TestCase):
               "    continue-on-error: true\n")
     # GitHub's runs of record at an ancestor whose read files equal this tree's (left out unless a test copies them)
     GITHUB_AT_TREE = ("docs/port-v0.4.0/ci-82594a81", "docs/port-v0.4.0/ci-seq-82594a81",
-                      "docs/port-v0.4.0/ci-51a246c2")
+                      "docs/port-v0.4.0/ci-51a246c2",
+                      "docs/port-v0.4.0/ci-seq-51a246c2")
 
     @classmethod
     def setUpClass(cls):

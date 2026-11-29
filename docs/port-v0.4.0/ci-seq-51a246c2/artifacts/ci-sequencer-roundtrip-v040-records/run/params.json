@@ -1,0 +1,13 @@
+{
+  "_source": "CI sequencer round trip (scripts/ci/sequencer-roundtrip.sh): rule (B); the checkpoint key set is ci_zone test committee (n = 4, nMin 3, tMin 2)",
+  "checkpointImageIdA": "0x7c93425e9b6fedbd0d79092b3a0b6c164b9a6ee250b9e2e89b26a7fadc4497c1",
+  "checkpointImageIdB": "0x04a6ba29daefeb1472969677699cbfa6fb8cf937ea34e4632bdd293e75b36e7f",
+  "releaseImageId": "0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd",
+  "lezConfigId": "0xe6a2020581dce2fc1a9665b19e5d6270bd62c69eb167420b40e5a42932146a4d",
+  "genesisState": "0xb4f0e4f1144c9a5c3e8043b4c25ac6c906082ec37e2b6032336f9ece292c836f",
+  "nMin": 3,
+  "tMin": 2,
+  "postingTimeframe": 0,
+  "ethLezDefinition": "0x0000000000000000000000000000000000000000000000000000000000000000",
+  "tokenLezDefinition": "0x0000000000000000000000000000000000000000000000000000000000000000"
+}

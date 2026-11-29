@@ -1,0 +1,18 @@
+[11:07:20] standalone sequencer up: block 2 after 16 s
+[11:07:21] published test account imported by --secret: Public/7VDm7YRPvimbZgCzuFqCGf6RwPsTV3XY5W9DzT71oain
+[11:07:51] public transfer Public/7VDm7YRPvimbZgCzuFqCGf6RwPsTV3XY5W9DzT71oain -> Public/7t5FzxCPAxJrDMEZc18ChEDLePnC4dHPNvBMxKadfCZb (1000): b702e413ab8ad9b2de7197c309f2274a03733bf04dd6c4356506d03fe5df1a36
+[11:07:52] receipt: {"success":true,"fee":{"gas_exec":0,"gas_stor":621,"fee_base":4968,"tip":0,"refund":0}}
+[11:10:05] private transfer Public/7VDm7YRPvimbZgCzuFqCGf6RwPsTV3XY5W9DzT71oain -> Private/3GRjB3ttJJAXQ2Jq3nnRGEcWLvHHMYb4LcxKRCu8rWfR (500), proven and sent in 133 s: 12ed26b05a8cd978016e859af61f0e7c4425ddc65a79b70968daed865c9538f1
+[11:10:05] private transfer's receipt: {"success":true,"fee":{"gas_exec":409764,"gas_stor":235661,"fee_base":5163400,"tip":0,"refund":0}}
+[11:10:05] the wallet's storage.json is sealed (version, kdf, nonce, ciphertext)
+[11:10:05] standalone sequencer at block 12 after 181 s
+[11:10:05] standalone done
+[04:41:05] standalone sequencer up: block 2 after 16 s
+[04:41:06] published test account imported by --secret: Public/7VDm7YRPvimbZgCzuFqCGf6RwPsTV3XY5W9DzT71oain
+[04:41:36] public transfer Public/7VDm7YRPvimbZgCzuFqCGf6RwPsTV3XY5W9DzT71oain -> Public/AfPTRdDrHfnw7u1DvekyYkmbbFXeLNUtAobDL244Q2D4 (1000): 4f9cd17730453bade67aed956efed925e663cccb719c3540e040843b4cf002fb
+[04:41:36] receipt: {"success":true,"fee":{"gas_exec":0,"gas_stor":621,"fee_base":4968,"tip":0,"refund":0}}
+[04:53:30] private transfer Public/7VDm7YRPvimbZgCzuFqCGf6RwPsTV3XY5W9DzT71oain -> Private/ASDsMnvj5zcsWJW2d765iwuAtgZo5g3LArm1Dk1kRHCQ (500), proven and sent in 714 s: f94be50e8fcfd3372943b46aac2d3badbd118fcec438cce3f8dad3d626ce5847
+[04:53:30] private transfer's receipt: {"success":true,"fee":{"gas_exec":409764,"gas_stor":235661,"fee_base":5163400,"tip":0,"refund":0}}
+[04:53:30] the wallet's storage.json is sealed (version, kdf, nonce, ciphertext)
+[04:53:30] standalone sequencer at block 51 after 761 s
+[04:53:30] standalone done

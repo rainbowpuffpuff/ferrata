@@ -953,6 +953,14 @@ CI_RUNS = (
          "lez-040 (updater-privacy)": ("success", (115, 0, 0)),
          "lez-040-guests": ("success", None),
      }),
+    # lez-040-next at 51a246c2: sequencer.yml dispatched there; its three v0.4.0 jobs passed, with the records they
+    # uploaded.
+    ("docs/port-v0.4.0/ci-seq-51a246c2", 46222303871, "51a246c2bae26c712b35445946683bfdaef02ee8",
+     {"workflow": "sequencer", "event": "workflow_dispatch", "branch": "lez-040-next"}, {
+         "sequencer-zone-v040": ("success", None),
+         "sequencer-attest-v040": ("success", None),
+         "sequencer-roundtrip-v040": ("success", None),
+     }),
 )
 IDS_V040 = "lez/results/v0.4.0/ids-v0.4.0.tsv"
 _GH_STAMP = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d+Z ", re.M)
@@ -1201,7 +1209,7 @@ def ci_runs(ctx):
     lines = [_ci_record(ctx, base, run_id, sha, meta, jobs, problems) for base, run_id, sha, meta, jobs in CI_RUNS]
     fail_if(problems, "the recorded GitHub runs of the v0.4.0 jobs")
     return lines + ["GitHub's runners, dev mode; lez-040's jobs were continue-on-error in the run at 6a539b7f; at "
-                    "82594a81 every v0.4.0 job of both workflows passed"]
+                    "82594a81, and on lez-040-next at 51a246c2, every v0.4.0 job of both workflows passed"]
 
 
 # sequencer.yml's job sequencer-zone-v040, its run steps executed on the build box as GitHub runs them (the zone piece's
@@ -1779,6 +1787,7 @@ def _named_by_code(git_dir, wf_text: str, jobs: tuple, paths: list, trees: tuple
        # when another lez040 check has it among its inputs).
        inputs=(".github/workflows/ci.yml", ".github/workflows/sequencer.yml", "docs/port-v0.4.0/ci-6a539b7f",
                "docs/port-v0.4.0/ci-82594a81", "docs/port-v0.4.0/ci-seq-82594a81", "docs/port-v0.4.0/ci-51a246c2",
+               "docs/port-v0.4.0/ci-seq-51a246c2",
                "docs/port-v0.4.0/ci-box-992bdab0", CI_ZONE,
                SEQ_ATTEST, CI_ZONE + "-gate", SEQ_ATTEST + "-gate", CI_ZONE + "-gate-2", SEQ_ATTEST + "-gate-2",
                # what lez040-run-ci reads to hold GitHub's records (_ci_record, through _gate_runs)
