@@ -1169,7 +1169,7 @@ def _ci_record(ctx, base: str, run_id: int, sha: str, meta: dict, jobs: dict, pr
     return f"run {run_id} ({meta.get('workflow')}, {meta.get('event')}) at {sha[:8]}: " + "; ".join(shown)
 
 
-@check(id="lez040-run-ci", family="record", mode="offline", rows=(), evidence=(306,), needs=("python3", "bash", "git"),
+@check(id="lez040-run-ci", family="record", mode="offline", rows=(), evidence=(306, 318), needs=("python3", "bash", "git"),
        title="GitHub's runs of the v0.4.0 CI jobs: the recorded runs, their jobs' conclusions, logs and records",
        what="each record under docs/port-v0.4.0/ci-*/ (the runs of CI_RUNS): run.json, the logs and the uploaded records "
             "against SHA256SUMS, the run's workflow, event and commit, each v0.4.0 job's conclusion; for ci.yml each "

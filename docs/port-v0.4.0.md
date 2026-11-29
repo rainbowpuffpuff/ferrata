@@ -7,8 +7,14 @@ C20 is not ported and 6 are building (C4, C5, C11, C14, C16, C18). ci.yml's thre
 `lez-040-guests`) gate since the integration on a run of every step as written on the build box at `992bdab0`
 ([`port-v0.4.0/ci-box-992bdab0/`](port-v0.4.0/ci-box-992bdab0/README.md), EVIDENCE 314); sequencer.yml's `sequencer-zone-v040`
 and `sequencer-attest-v040` gate on their runs as written at `61d40bde` ([`e2e/runs/ci-zone-v040-gate-2/`](../e2e/runs/ci-zone-v040-gate-2/README.md),
-[`e2e/runs/ci-sequencer-attest-v040-gate-2/`](../e2e/runs/ci-sequencer-attest-v040-gate-2/README.md), EVIDENCE 317); `sequencer-roundtrip-v040` keeps `continue-on-error`: no run of it as written
-has passed. GitHub ran the v0.4.0 jobs for the first time on the published port commit
+[`e2e/runs/ci-sequencer-attest-v040-gate-2/`](../e2e/runs/ci-sequencer-attest-v040-gate-2/README.md), EVIDENCE 317). GitHub then ran
+every v0.4.0 job of both workflows at the integrated tip `82594a81`, and each passed: ci.yml's seven (the harness's four
+shards, `updater-gate`, `updater-privacy` with the privacy suite's `summary: 33 of 33 checks hold`, the guests;
+[`port-v0.4.0/ci-82594a81/`](port-v0.4.0/ci-82594a81/README.md)) and sequencer.yml's three, each step as the workflow
+writes it, CI's check run again here on the records each job uploaded
+([`port-v0.4.0/ci-seq-82594a81/`](port-v0.4.0/ci-seq-82594a81/README.md)); `lez040-ci-gates` now finds these records
+first for the five gated jobs. `sequencer-roundtrip-v040` keeps `continue-on-error`, though that run passed it as written:
+on that record it would gate, once the line is dropped. GitHub ran the v0.4.0 jobs for the first time on the published port commit
 ([`port-v0.4.0/ci-6a539b7f/`](port-v0.4.0/ci-6a539b7f/README.md)): the harness's five shards and the guests passed,
 the privacy suite's shard did not, at byte 5 of the private claims and burns. That was the gate's own parser, not a
 link between users: v0.4.0's actor entries carry an authority byte (65 bytes, the release candidates' 64), and cutting
