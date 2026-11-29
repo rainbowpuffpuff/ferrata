@@ -65,8 +65,10 @@ every release candidate's image id unchanged, at the cost of a second vault cont
 `FerrataRegistry` grows to 16,120 bytes, so a fresh rc3 deployment would link a library whose dispatcher differs (the gas
 of calls through it moves by tens of gas, its behaviour does not). The recorded v0.4.0 runs before this decision prove
 the pre-F-1 programs and are kept as they were recorded; the post-F-1 rule (A) program is built and recorded, not
-proven. The v0.4.0 command-line round trip and a new zone round trip still build pre-F-1 inputs
-(`checkpoint/attestor/zone-bridge.sh`, its header).
+proven. The v0.4.0 command-line round trip and the new zone round trip initially built pre-F-1 inputs
+(`checkpoint/attestor/zone-bridge.sh`, its header); commits `483a7d63` and `37769a33` subsequently taught
+`ci_zone_040` to name the prover and made the sequencer round-trip hook deploy `FerrataVaultV040` for the post-F-1
+journal. Commit `37769a33` also added a receipt check that the checkpoint fee is credited to the journal's prover.
 
 ## Sources
 
@@ -77,3 +79,7 @@ proven. The v0.4.0 command-line round trip and a new zone round trip still build
 - vault/test/ProverBinding.t.sol and vault/test/real/ZoneBridgeV040F1.t.sol
 - e2e/runs/zone-bridge-v040-f1/README.md (the real proof of the post-F-1 rule (B) program)
 - vault/script/deploy_core.py (`vault_contract`, `PRE_F1_LEZ040`)
+- Commits `483a7d63` and `37769a33`; checkpoint/fidelity-lez-0-4-0/src/bin/ci_zone_040.rs and
+  scripts/ci/sequencer-roundtrip-hook.sh (the post-F-1 checkpoint and vault in the sequencer round trip)
+- scripts/ci/test-sequencer-records.sh (the hook's vault and prover for each guest, tested offline; the hook's own step
+  checks the journal's prover and the checkpoint fee credited to it)

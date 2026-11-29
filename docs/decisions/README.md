@@ -19,8 +19,11 @@ November and not recorded then; each names the commit that took it, and its date
 reading the whole history for decisions no record covered, each naming the commits that took it. Nor did records
 0057–0062: they were written on 28 and 29 November 2026 from the commits of the LEZ v0.4.0 port's decisions of 28
 November, each naming the commits that took it (the port's first part only through the commit it was published in:
-ADR 0058). At each milestone delivery
-the log is checked against the design notes and brought up to date in the same tagged commit.
+ADR 0058). Nor did records 0065 and 0066: they were reconstructed on 29 November 2026 from commits and run records of
+28–29 November after reviewing the port's subsequent history. They cover the current-input run-of-record rule for CI
+gates and the post-F-1 privacy-table regeneration with its original pre-F-1 comparison baseline. ADR 0063's stale pre-F-1 round-trip boundary was corrected at the same time.
+At each milestone delivery the log is checked against the design notes and brought up to date in the same tagged
+commit.
 
 **Options.** The chosen option is the last; the decision it records is in the record's sources. Every other option
 says where the repository records it (*Recorded:*), or which RFP clause rules it out (*Ruled out:*), or that it is
@@ -99,3 +102,5 @@ a later record, its text kept. A record describes only work in this tree.
 | [0062](0062-redeploy-refuses-dev-mode-sequencer.md) | Refuse a dev-mode sequencer in the v0.4.0 redeploy | 28 November 2026 | accepted; launcher, install and runbook guards written and tested offline; the v0.4.0 redeploy has not run | RFP-021 S.1; RFP-022 Sec.2, Sec.6, S.1 |
 | [0063](0063-v040-checkpoint-proofs-name-their-fee-recipient.md) | LEZ v0.4.0's checkpoint proofs name their fee recipient; a vault of their own pays it; rc3 unchanged | 29 November 2026 | accepted; built; a real proof verified by RISC Zero's verifier 3.1.0 in the new vault; not deployed; F-1 open on rc3 | RFP-022 F.7, F.13 |
 | [0064](0064-exits-after-the-stop-for-facts-the-vault-holds.md) | After RISC Zero's emergency stop, exits that need no proof for the positions whose facts the vault already holds; a vault of their own | 29 November 2026 | accepted; built and tested (mock verifier, and the LEZ v0.4.0 round trip's real checkpoint and recorded burn witnesses); not deployed; R.4 stays in part | RFP-022 R.4, Sec.9 |
+| [0065](0065-v040-ci-gates-require-current-runs-of-record.md) | Gate a v0.4.0 CI job only on a passing run of record matching its current steps and inputs | 28–29 November 2026 | accepted; built and checked in CI; the five job groups had GitHub runs of record at `9652f97c`; a tree whose job inputs changed since needs new ones; the round-trip job and two steps remain non-gating | RFP-021 R.12; RFP-022 R.11 |
+| [0066](0066-regenerate-privacy-tables-after-f1-and-pin-pre-f1-baseline.md) | Regenerate both privacy tables after F-1 and pin the pre-F-1 baseline for the historical real-proof record | 29 November 2026 | accepted; current tables regenerated and checked in GitHub CI; the historical dev-mode record matches four hash-pinned pre-F-1 blobs | RFP-022 Priv.1, Priv.2, R.11 |
