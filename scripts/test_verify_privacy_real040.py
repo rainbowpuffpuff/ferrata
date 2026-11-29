@@ -233,5 +233,83 @@ class PrivacyReal040TamperTests(unittest.TestCase):
         _edit_json(self.rec / "controls.json", lambda c: c[0].update(path="/" + c[0]["path"]))
         self.assert_fails("controls.json: /")
 
+    # Review k11 (High): each seal and journal bound to its own public release. Each of these passed before.
+    def _edit_release(self, i: int, change) -> None:
+        path = self.rec / mod.PUBLIC_RELEASES
+        rows = [json.loads(ln) for ln in path.read_text(encoding="utf-8").splitlines()]
+        change(rows[i])
+        path.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+
+    @staticmethod
+    def _set_word(calldata: str, k: int, word: str) -> str:
+        """calldata with the k-th 32-byte word after the selector replaced by `word` (64 hex digits)."""
+        at = 2 + 8 + 64 * k
+        return calldata[:at] + word + calldata[at + 64:]
+
+    def test_38_two_releases_proof_material_swapped_fails(self):
+        # The reviewer's reproduction: release-00's and release-01's seals, receipts and journals exchanged, each seal
+        # still with its own journal, the names kept in order.
+        def swap(p):
+            a, b = p["releases"][0], p["releases"][1]
+            p["releases"][0], p["releases"][1] = dict(b, name=a["name"]), dict(a, name=b["name"])
+        _edit_json(self.rec / "proofs.json", swap)
+        _edit_json(self.rec / "release-journals.json",
+                   lambda j: j.update({"release-00": j["release-01"], "release-01": j["release-00"]}))
+        self.assert_fails("release-00: its journal's NOut")
+
+    def test_39_a_public_release_unlike_its_journal_fails(self):
+        other = "00" * 12 + "11" * 20
+
+        def change(r):
+            r["calldata"] = self._set_word(r["calldata"], 2, other)   # ReleaseRequest.recipient
+            r["logs"][0]["topics"][3] = "0x" + other                    # Release's indexed recipient
+        self._edit_release(0, change)
+        self.assert_fails("release-00: its journal's recipient")
+
+    def test_40_a_reused_nout_fails(self):
+        rows = [json.loads(ln) for ln in (self.rec / mod.PUBLIC_RELEASES).read_text(encoding="utf-8").splitlines()]
+        first = rows[0]["calldata"][2 + 8 + 64 * 6:2 + 8 + 64 * 7]
+
+        def change(r):
+            r["calldata"] = self._set_word(r["calldata"], 6, first)    # ReleaseRequest.nullifier: release-00's
+            r["logs"][0]["topics"][1] = "0x" + first
+        self._edit_release(1, change)
+        self.assert_fails("release-01: its journal's NOut")
+        self.assert_fails("two public releases carry the same NOut")
+
+    def test_41_a_release_transaction_with_another_seal_fails(self):
+        rows = [json.loads(ln) for ln in (self.rec / mod.PUBLIC_RELEASES).read_text(encoding="utf-8").splitlines()]
+        seal1 = rows[1]["calldata"][2 + 8 + 64 * 9:]
+        self._edit_release(0, lambda r: r.update(calldata=r["calldata"][:2 + 8 + 64 * 9] + seal1))
+        self.assert_fails("release-00: the seal its release transaction carries is not proofs.json's")
+
+    def test_42_a_release_event_unlike_the_journal_fails(self):
+        def change(r):
+            data = r["logs"][0]["data"]
+            r["logs"][0]["data"] = data[:2] + f"{1:064x}" + data[2 + 64:]   # Release's amount
+        self._edit_release(0, change)
+        self.assert_fails("release-00: its Release event's amount")
+
+    def test_43_a_missing_public_release_fails(self):
+        path = self.rec / mod.PUBLIC_RELEASES
+        path.write_text("".join(path.read_text(encoding="utf-8").splitlines(keepends=True)[:-1]), encoding="utf-8")
+        self.assert_fails(f"{mod.PUBLIC_RELEASES}: ")
+
+    def test_44_the_release_abi_constants(self):
+        # The selector and event topic the check reads are keccak256 of the vault's signatures
+        # (vault/src/FerrataVault.sol: release(ReleaseRequest,bytes), event Release); the domain is bridge-core's.
+        import hashlib
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("fetch_mainnet_e2e", ROOT / "scripts/fetch-mainnet-e2e.py")
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        self.assertEqual(mod.RELEASE_SELECTOR, m.keccak256(
+            b"release((address,uint8,address,address,uint256,bytes32,bytes32),bytes)")[:4].hex())
+        self.assertEqual(mod.RELEASE_TOPIC, m.keccak256(
+            b"Release(bytes32,address,address,uint256,address,uint256,bytes32)").hex())
+        self.assertEqual(mod.RELEASE_DOMAIN, hashlib.sha256(b"ferrata/vault/release/v2").digest())
+        core = (ROOT / "bridge/crates/ferrata-bridge-core/src/encoding.rs").read_text(encoding="utf-8")
+        self.assertIn(f'pub const RELEASE_DOMAIN: Hash = hex32("{mod.RELEASE_DOMAIN.hex()}");', core)
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

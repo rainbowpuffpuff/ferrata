@@ -24,6 +24,11 @@ README.md. `lez040-privacy-real` checks, from those files and the tree alone:
   receipts both verified on the desktop (proofs.json, finish.txt, releases.txt), its seal 260 bytes for verifier
   3.1.0, and verified here in pure Python (verifylib/groth16.py) against `release_31` and the sha256 of its recorded
   journal; each journal names the run's chain, vault and configuration (summary.md's), and no two journals are equal;
+  each journal is its own public release's (eth-private-releases.jsonl, the same index): decoded word by word
+  (ReleaseJournal, bridge/crates/ferrata-bridge-core/src/encoding.rs:511-569), its NOut, burn root, token, recipient,
+  relayer and relay fee are the release request's the transaction sent, its amount and those fields the Release event's,
+  the vault the transaction called is the journal's, the seal it carried is proofs.json's, and no NOut occurs twice
+  (in the journals or the transactions);
   the vault half with the real verifier passed (vault-half.log), and so did the run's steps (steps.txt);
 - the run's record: the release id equal to the expected one, r0vm 3.1.0, the LEZ half's exit 0, no GPU, the machine
   README.md names;
@@ -32,9 +37,9 @@ README.md. `lez040-privacy-real` checks, from those files and the tree alone:
 - dev/ passes checks 0-4 and equals docs/privacy/generated-v0.4.0/ byte for byte apart from proving times
   (check-results.py's check 5).
 
-Not checked here: that the tables are what adversary.py makes of the run's raw public bytes (not committed; the README
-gives the raw archive's sha256), and the LEZ receipts themselves (not committed; their verification is the harness's
-settlement, recorded in the run's log).
+Not checked here: that the tables are what adversary.py makes of the run's raw public bytes (not committed apart from
+the 20 private release transactions; the README gives the raw archive's sha256), and the LEZ receipts themselves (not
+committed; their verification is the harness's settlement, recorded in the run's log).
 """
 from __future__ import annotations
 
@@ -58,6 +63,15 @@ KINDS = (("claim", "claim, private (default)"), ("burn", "burn, private holding"
 RELEASE_STEP = "release, NOut of the release statement"
 PUBLIC_CHECKS = ("claim_parsed", "journal_is_message_prefix", "claim_is_ok_of_journal", "seal_outputs_carry_claim_digest")
 USERS = 20
+# The 20 private releases as the run's Ethereum half sent them (the raw archive's privacy/eth.jsonl lines, unchanged).
+PUBLIC_RELEASES = "eth-private-releases.jsonl"
+# vault/src/FerrataVault.sol: release(ReleaseRequest r, bytes seal), ReleaseRequest (token, denomIndex, recipient,
+# relayer, relayFee, burnRoot, nullifier); event Release(nullifier, token, recipient indexed; amount, relayer, relayFee,
+# burnRoot). keccak256 of the signatures (scripts/test_verify_privacy_real040.py recomputes them).
+RELEASE_SELECTOR = "772e8c8f"
+RELEASE_TOPIC = "a4dac6aee972c8703de5d2c8d8f28c9c3b2305bb6ff4a040a9c6c6523ba4a7eb"
+# bridge/crates/ferrata-bridge-core/src/encoding.rs:72 (word 0 of the 352-byte ReleaseJournal, :511-569).
+RELEASE_DOMAIN = hashlib.sha256(b"ferrata/vault/release/v2").digest()
 
 # The pairing check costs about 0.5 s a seal: each (seal, image id, digest) is verified once per process, so the
 # tamper tests re-verify only what they alter (a changed seal, image or journal is a new key).
@@ -102,12 +116,105 @@ def _span(vals, unit="s") -> str:
     return f"{_fmt(min(vals))}–{_fmt(max(vals))} {unit}, median {_fmt(statistics.median(vals))} {unit}"
 
 
+def _words(b: bytes) -> list:
+    return [b[i:i + 32] for i in range(0, len(b), 32)]
+
+
+def _address(word: bytes) -> bytes:
+    """An ABI address word's 20 bytes; a word with anything in its top 12 bytes is not an address."""
+    if len(word) != 32 or any(word[:12]):
+        raise ValueError("not an address word")
+    return word[12:]
+
+
+def _journal_fields(jb: bytes) -> dict:
+    """The 352-byte ReleaseJournal, word by word (bridge/crates/ferrata-bridge-core/src/encoding.rs:511-569:
+    domain, chain id, vault, lezConfigId, burnRoot, NOut, token, amount, recipient, relayer, relayFee)."""
+    if len(jb) != 352:
+        raise ValueError(f"{len(jb)} bytes, not 352")
+    w = _words(jb)
+    if w[0] != RELEASE_DOMAIN:
+        raise ValueError("word 0 is not the release domain")
+    return {"chain": int.from_bytes(w[1], "big"), "vault": _address(w[2]), "config": w[3], "burn root": w[4],
+            "NOut": w[5], "token": _address(w[6]), "amount": int.from_bytes(w[7], "big"), "recipient": _address(w[8]),
+            "relayer": _address(w[9]), "relay fee": int.from_bytes(w[10], "big")}
+
+
+def _release_call(row: dict) -> tuple[dict, dict]:
+    """A public release transaction (a line of PUBLIC_RELEASES): its call of the vault's release(ReleaseRequest, bytes)
+    decoded (the request's fields and the seal), and its one Release event (emitted by the vault it called)."""
+    cd = bytes.fromhex(str(row.get("calldata", "")).removeprefix("0x"))
+    if cd[:4].hex() != RELEASE_SELECTOR or len(cd) < 4 + 9 * 32:
+        raise ValueError("not a call of release(ReleaseRequest, bytes)")
+    body = cd[4:]
+    w = _words(body[:9 * 32])
+    off = int.from_bytes(w[7], "big")
+    n = int.from_bytes(body[off:off + 32], "big") if off + 32 <= len(body) else -1
+    seal = body[off + 32:off + 32 + n]
+    if n < 0 or len(seal) != n or len(body) != off + 32 + -(-n // 32) * 32:
+        raise ValueError("its seal argument is not one ABI-encoded bytes value")
+    req = {"token": _address(w[0]), "denom index": int.from_bytes(w[1], "big"), "recipient": _address(w[2]),
+           "relayer": _address(w[3]), "relay fee": int.from_bytes(w[4], "big"), "burn root": w[5], "NOut": w[6],
+           "seal": seal}
+    events = [e for e in row.get("logs") or [] if [str(t).removeprefix("0x").lower() for t in e.get("topics", [])[:1]]
+              == [RELEASE_TOPIC]]
+    if len(events) != 1:
+        raise ValueError(f"{len(events)} Release events, not one")
+    e = events[0]
+    t = [bytes.fromhex(str(x).removeprefix("0x")) for x in e["topics"]]
+    d = _words(bytes.fromhex(str(e.get("data", "")).removeprefix("0x")))
+    if len(t) != 4 or len(d) != 4:
+        raise ValueError("its Release event is not (3 indexed, 4 data words)")
+    if str(e.get("emitter", "")).lower() != str(row.get("to", "")).lower():
+        raise ValueError("its Release event is not the called vault's")
+    ev = {"NOut": t[1], "token": _address(t[2]), "recipient": _address(t[3]), "amount": int.from_bytes(d[0], "big"),
+          "fee payee": _address(d[1]), "relay fee": int.from_bytes(d[2], "big"), "burn root": d[3]}
+    return req, ev
+
+
+def _hx(v) -> str:
+    return "0x" + v.hex() if isinstance(v, (bytes, bytearray)) else str(v)
+
+
+def _bind_release(name: str, jb: bytes, row: dict, seal: bytes, problems: list) -> bytes | None:
+    """The journal against its same-index public release: every field of the journal is the request's and the Release
+    event's, the vault the transaction called is the journal's, and the seal the transaction carried is proofs.json's.
+    Returns the release's NOut (None if a part could not be read)."""
+    rid = row.get("id")
+    try:
+        j = _journal_fields(jb)
+    except ValueError as e:
+        problems.append(f"{name}: its journal is not a ReleaseJournal: {e}")
+        return None
+    try:
+        req, ev = _release_call(row)
+    except (ValueError, KeyError, TypeError) as e:
+        problems.append(f"{name}: {PUBLIC_RELEASES} {rid}: {e}")
+        return None
+    for field in ("NOut", "burn root", "token", "recipient", "relayer", "relay fee"):
+        if j[field] != req[field]:
+            problems.append(f"{name}: its journal's {field} {_hx(j[field])} is not {rid}'s {_hx(req[field])}")
+    for field in ("NOut", "burn root", "token", "recipient", "amount", "relay fee"):
+        if j[field] != ev[field]:
+            problems.append(f"{name}: its Release event's {field} {_hx(ev[field])} is not its journal's {_hx(j[field])}")
+    payee = j["relayer"] if any(j["relayer"]) else bytes.fromhex(str(row.get("from", "")).removeprefix("0x"))
+    if ev["fee payee"] != payee:
+        problems.append(f"{name}: its Release event pays the relay fee to {_hx(ev['fee payee'])}, not {_hx(payee)} "
+                        "(the journal's relayer, or the sender when that is zero)")
+    if bytes.fromhex(str(row.get("to", "")).removeprefix("0x")) != j["vault"]:
+        problems.append(f"{name}: {rid} called {row.get('to')}, not its journal's vault {_hx(j['vault'])}")
+    if req["seal"] != seal:
+        problems.append(f"{name}: the seal its release transaction carries is not proofs.json's")
+    return j["NOut"]
+
+
 @check(id="lez040-privacy-real", family="record", mode="offline",
        title="The 20-user privacy suite with real proofs on LEZ v0.4.0 (a 20-core desktop, CPU proving): its tables, "
              "proofs, Groth16 seals and logs",
        what=f"{RECORD}/: generated/ under check-results.py's checks 0-4 and against proofs.json; the programs; the 40 "
             "private LEZ transactions and the LEZ half's log; each release seal verified against release_31 and its "
-            "journal, each journal of this run; the releases', finish and vault logs; controls.json; README.md's "
+            "journal, each journal of this run and decoded against its own public release transaction (request, Release "
+            "event, vault, seal); the releases', finish and vault logs; controls.json; README.md's "
             "figures; dev/ against the published dev-mode tables",
        against=f"{CHECK_RESULTS}'s own rules, {IMAGE_IDS} (ferrata_bridge_040, release_31), RiscZeroGroth16Verifier "
                f"3.1.0's check in verifylib/groth16.py, {DEV_PUBLISHED}/, the control receipts in the tree",
@@ -229,8 +336,28 @@ def lez040_privacy_real(ctx):
     selector = "0x" + groth16.PARAMS["3.1.0"]["selector"]
     chain_word = int(head["chain"]).to_bytes(32, "big")
     vault, config = bytes.fromhex(head["vault"][2:]), bytes.fromhex(head["config"][2:])
-    sealed, seals, seen_journals = [], [], set()
-    for r in releases:
+    public = []
+    if not (rec / PUBLIC_RELEASES).is_file():
+        problems.append(f"{PUBLIC_RELEASES}: missing (the run's {USERS} private release transactions)")
+    else:
+        for n, ln in enumerate((rec / PUBLIC_RELEASES).read_text(encoding="utf-8").splitlines(), 1):
+            try:
+                public.append(json.loads(ln))
+            except ValueError:
+                problems.append(f"{PUBLIC_RELEASES}:{n}: not a JSON line")
+        want_rows = [f"eth:release:private:{i:02d}" for i in range(USERS)]
+        if [r.get("id") for r in public] != want_rows:
+            problems.append(f"{PUBLIC_RELEASES}: {len(public)} records, not {want_rows[0]} to {want_rows[-1]} in order")
+    request_nouts = []
+    for row in public:
+        try:
+            request_nouts.append(_release_call(row)[0]["NOut"])
+        except (ValueError, KeyError, TypeError):
+            pass
+    if len(set(request_nouts)) != len(request_nouts):
+        problems.append(f"{PUBLIC_RELEASES}: two public releases carry the same NOut")
+    sealed, seals, seen_journals, nouts, bound = [], [], set(), [], 0
+    for i, r in enumerate(releases):
         name, succ = r.get("name"), r.get("succinct") or {}
         if succ.get("image_id") != rid:
             problems.append(f"{name}: proven with {succ.get('image_id')}, not release_31 {rid}")
@@ -257,6 +384,12 @@ def lez040_privacy_real(ctx):
         if jb in seen_journals:
             problems.append(f"{name}: its journal is another release's")
         seen_journals.add(jb)
+        if i < len(public):
+            before = len(problems)
+            nout = _bind_release(name, jb, public[i], seal, problems)
+            if nout is not None:
+                nouts.append(nout)
+                bound += len(problems) == before
         ok, rel, why = _verify_seal(seal, bytes.fromhex(rid[2:]), bytes.fromhex(digest))
         if not (ok and rel == "3.1.0"):
             problems.append(f"{name}: its seal does not verify for release_31 and its journal: {why or rel}")
@@ -264,6 +397,8 @@ def lez040_privacy_real(ctx):
             sealed.append(name)
     if len(set(seals)) != len(seals):
         problems.append("proofs.json: two releases carry the same seal")
+    if len(set(nouts)) != len(nouts):
+        problems.append("release-journals.json: two journals carry the same NOut")
     rel_lines = re.findall(r"^(release-\d\d) prove 0 \d+ s p254 0 \d+ s$", log("releases.txt"), re.M)
     fin_lines = re.findall(r"^(release-\d\d) groth16 0 verify-groth16 0 verify-succinct 0 \d+ s$", log("finish.txt"), re.M)
     if rel_lines != names or fin_lines != names:
@@ -296,6 +431,9 @@ def lez040_privacy_real(ctx):
     lines.append(f"{len(sealed)} of {len(releases)} releases' Groth16 seals verify here for release_31 ({rid[:10]}…) "
                  f"and their journals (verifier 3.1.0), {len(seen_journals)} distinct journals of chain {head['chain']}, "
                  f"vault {head['vault'][:10]}…; both receipts verified on the desktop; the vault half passed")
+    lines.append(f"{bound} of {len(releases)} journals are their own public release's ({PUBLIC_RELEASES}): NOut, burn root, "
+                 "token, recipient, relayer and relay fee the request's, amount and all those the Release event's, the "
+                 f"vault called the journal's, the seal sent proofs.json's; {len(set(nouts))} distinct NOuts")
 
     # 5. The control receipts.
     controls = json.loads((rec / "controls.json").read_text(encoding="utf-8"))

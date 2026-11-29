@@ -139,6 +139,9 @@ tie-breaking, and the shared-run lines.
 - `release-journals.json`: each release's journal as `ferrata-e2e groth16` wrote it, with the sha256 both
   verifications printed: with `proofs.json`'s seals, what `seals-v3.1` and `lez040-privacy-real` verify offline.
 - `controls.json`: the six unrelated receipts the analysis compared the seals with (paths in this tree, sha256).
+- `eth-private-releases.jsonl`: the 20 private releases as the Ethereum half sent them (`eth:release:private:00` to
+  `19`): each the raw archive's `privacy/eth.jsonl` line, unchanged (the call of the vault's `release` with its request
+  and seal, the Release event, the state writes and balances; public data of the suite's local chain).
 - `logs/`: the steps' log (one line per step; the setup is resumable and drops the lines of failed attempts: its
   first RISC Zero step stopped on a listing's broken pipe, and its first harness build lacked RISC Zero's C++
   toolchain, which LEZ v0.4.0's guest `blst` needs), the LEZ half's log (one line per proof), the releases' and the
@@ -156,10 +159,14 @@ public check 20 of 20, the sizes); the programs (`ferrata_bridge_040` of docs/im
 dev-mode tables); the 40 private LEZ transactions' proofs (succinct, the claim pruned to `ReceiptClaim::ok` of its
 exact journal and carried by the seal) against `results.json`'s summary and the LEZ half's log line by line; each
 release seal verified in pure Python (`scripts/verifylib/groth16.py`) against `release_31` and its journal, each
-journal naming this run's chain, vault and configuration and no two alike; the releases', finish and vault logs; the
+journal naming this run's chain, vault and configuration and no two alike; each journal decoded and held to its own
+public release in `eth-private-releases.jsonl` (the same index: NOut, burn root, token, recipient, relayer and relay fee
+those of the request the transaction sent, amount and the rest those of its Release event, the vault it called the
+journal's, the seal it carried `proofs.json`'s; no NOut twice); the releases', finish and vault logs; the
 run's record (release id, r0vm 3.1.0, the LEZ half's exit, CPU only on this machine); the control receipts' sha256;
-this README's counts, times and gas (the vault half's above the mock run's); `dev/` against `docs/privacy/generated-v0.4.0/`. Tamper tests (28 altered
-records, each refused, and 3 baselines): `python3 -I scripts/test_verify_privacy_real040.py`.
+this README's counts, times and gas (the vault half's above the mock run's); `dev/` against `docs/privacy/generated-v0.4.0/`. Tamper tests (34 altered
+records, each refused, among them two releases' proofs swapped; 3 baselines; the ABI constants recomputed):
+`python3 -I scripts/test_verify_privacy_real040.py`.
 
 ## Reproduce
 
@@ -198,4 +205,4 @@ python3 -I scripts/privacy/proofs.py RUN OUT/proofs.json   # RUN: data/ -> targe
 - Timing and amounts are uninformative by construction (one denomination, random orders); network metadata is out of
   scope; the claim-to-burn and round-trip games are informational, as on the release candidates.
 - The tables are what `adversary.py` made of the raw data (not committed); the check re-reads the committed tables,
-  proofs and seals, not the raw bytes.
+  proofs, seals and the 20 private release transactions, not the rest of the raw bytes (the LEZ transactions among them).
