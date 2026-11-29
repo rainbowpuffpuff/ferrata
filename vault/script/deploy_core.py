@@ -172,6 +172,7 @@ class Run:
         self.state_dir, self.commit, self.fork_port = state_dir, commit, fork_port
         self.out: list[str] = []
         self.validated_params: dict | None = None  # check() sets it, after its last check passed
+        self.validated_roles: tuple | None = None
 
     def _restore(self) -> None:
         """The record of this name from the Volume (the source of truth between containers), if it holds one."""
@@ -221,7 +222,13 @@ class Run:
                 raise Stop(f"params: {k} is {self.params.get(k)}, not the {want} that was validated: nothing is sent")
         if self.params != self.validated_params:
             raise Stop("params: parameters changed after validation: nothing is sent")
+        if self.validated_roles is not None and self.validated_roles != self._roles():  # check() sets both
+            raise Stop("the freeze authority, watchers, delta or expected vault changed after validation: nothing is sent")
         return p
+
+    def _roles(self) -> tuple:
+        """What check() validated beside the parameters, which attempt() hands deploy.sh and read_back compares."""
+        return (self.freeze, tuple(self.watchers), self.delta, self.expect)
 
     def check(self) -> None:
         a, frm, rpc = self.a, self.frm, self.rpc
@@ -311,6 +318,7 @@ class Run:
                 raise Stop(f"from nonce {self.latest} the vault would be at {predicted[3]}, not --expect-vault "
                            f"{self.expect}: the LEZ configuration must name the address the deployer's nonce gives")
         self.validated_params = copy.deepcopy(p)
+        self.validated_roles = self._roles()
 
     # ---- one attempt: on a fork (dry, or the preflight) or on the endpoint -----------------------------------------
     def attempt(self, dry: bool, label: str) -> dict:

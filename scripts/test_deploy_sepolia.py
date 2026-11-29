@@ -261,6 +261,21 @@ class ValidatedParameterSetTest(unittest.TestCase):
                           nMin=run.params["nMin"] + 8, tMin=run.params["tMin"] + 4)
         run.params["lezConfig"]["salt"] = "0x" + "56" * 32  # a nested mutation must not alter the frozen copy
 
+    def test_a_nested_configuration_change_alone_is_refused(self):
+        # only lezConfig's salt, a key one level down: a shallow copy at check() would share that dict and miss it
+        run = self.checked_run()
+        run.params["lezConfig"]["salt"] = "0x" + "56" * 32
+        with self.assertRaisesRegex(core.Stop, "changed after validation"):
+            run.forge_params()
+
+    def test_the_roles_validated_beside_the_parameters_are_frozen_too(self):
+        for change in (lambda r: setattr(r, "freeze", "0x" + "77" * 20), lambda r: r.watchers.append("0x" + "88" * 20),
+                       lambda r: setattr(r, "delta", 99_999), lambda r: setattr(r, "expect", "0x" + "99" * 20)):
+            run = self.checked_run()
+            change(run)
+            with self.assertRaisesRegex(core.Stop, "changed after validation"):
+                run.forge_params()
+
     def test_attempt_refuses_parameters_changed_after_check_before_running_the_shell(self):
         run = self.checked_run()
         self.mutate_after_check(run)
