@@ -6,28 +6,40 @@
 # install.sh runs it after the sequencer starts and before the gateway and caddy open ingress; it stops them and exits
 # when this refuses. Reads only.
 #
-# For its tests: FERRATA_DEVMODE_PID (set, even empty: the process to read instead of pgrep's), FERRATA_DEVMODE_PROC
-# (/proc), FERRATA_DEVMODE_UNITS (/etc/systemd/system), FERRATA_DEVMODE_ETC (/etc/ferrata).
+# For its tests: FERRATA_DEVMODE_PID (set, even empty: the processes to read instead of pgrep's, separated by
+# spaces), FERRATA_DEVMODE_PROC (/proc), FERRATA_DEVMODE_UNITS (/etc/systemd/system), FERRATA_DEVMODE_RUNUNITS
+# (/run/systemd/system), FERRATA_DEVMODE_ETC (/etc/ferrata). Every sequencer_service process is read, and the units
+# of the standalone sequencer and of the zone's further sequencers (ferrata-sequencer@*.service), with drop-ins.
 set -uo pipefail
 PROC="${FERRATA_DEVMODE_PROC:-/proc}"
 UNITS="${FERRATA_DEVMODE_UNITS:-/etc/systemd/system}"
+RUNUNITS="${FERRATA_DEVMODE_RUNUNITS:-/run/systemd/system}"
 ETC="${FERRATA_DEVMODE_ETC:-/etc/ferrata}"
 if [ "${FERRATA_DEVMODE_PID+set}" = set ]; then
-  pid="$FERRATA_DEVMODE_PID"
+  pids="$FERRATA_DEVMODE_PID"
 else   # the unit may have just started: its Python parent starts sequencer_service (up to a minute)
-  pid=""
+  pids=""
   for _ in $(seq 1 60); do
-    pid="$(pgrep -u ferrata -f /opt/ferrata/bin/sequencer_service | head -n 1)" && [ -n "$pid" ] && break
+    pids="$(pgrep -u ferrata -f /opt/ferrata/bin/sequencer_service | tr '\n' ' ')" && [ -n "${pids// /}" ] && break
     sleep 1
   done
 fi
-[ -n "$pid" ] || { echo "no sequencer_service process: nothing shows it verifies receipts" >&2; exit 1; }
-E="$(tr '\0' '\n' < "$PROC/$pid/environ")" || { echo "the environment of sequencer_service $pid could not be read" >&2; exit 1; }
-if printf '%s\n' "$E" | grep -q '^RISC0_DEV_MODE='; then
-  echo "the sequencer runs with RISC0_DEV_MODE (it would accept fake receipts)" >&2; exit 1
-fi
-if grep -rqsE '^[[:space:]]*Environment=.*RISC0_DEV_MODE' "$UNITS/ferrata-sequencer.service" "$UNITS/ferrata-sequencer.service.d" \
+[ -n "${pids// /}" ] || { echo "no sequencer_service process: nothing shows it verifies receipts" >&2; exit 1; }
+for pid in $pids; do   # every sequencer_service of this host (the standalone one, the zone's further ones)
+  E="$(tr '\0' '\n' < "$PROC/$pid/environ")" || { echo "the environment of sequencer_service $pid could not be read" >&2; exit 1; }
+  if printf '%s\n' "$E" | grep -q '^RISC0_DEV_MODE='; then
+    echo "the sequencer runs with RISC0_DEV_MODE (sequencer_service $pid; it would accept fake receipts)" >&2; exit 1
+  fi
+done
+units=()
+for d in "$UNITS" "$RUNUNITS"; do
+  for u in "$d"/ferrata-sequencer.service "$d"/ferrata-sequencer.service.d "$d"/ferrata-sequencer@*.service \
+           "$d"/ferrata-sequencer@*.service.d; do
+    [ -e "$u" ] && units+=("$u")
+  done
+done
+if { [ ${#units[@]} -gt 0 ] && grep -rqsE '^[[:space:]]*Environment=.*RISC0_DEV_MODE' "${units[@]}"; } \
     || grep -qsE '^[[:space:]]*(export[[:space:]]+)?RISC0_DEV_MODE=' "$ETC"/*.env; then
-  echo "RISC0_DEV_MODE set in the sequencer's unit or an env file under $ETC" >&2; exit 1
+  echo "RISC0_DEV_MODE set in a sequencer unit or an env file under $ETC" >&2; exit 1
 fi
-echo "the sequencer verifies receipts: no RISC0_DEV_MODE in sequencer_service $pid, its unit or $ETC/*.env"
+echo "the sequencer verifies receipts: no RISC0_DEV_MODE in sequencer_service ${pids% }, its units or $ETC/*.env"

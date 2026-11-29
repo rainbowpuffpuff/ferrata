@@ -366,18 +366,28 @@ class DevModeRefusal(TemporaryTest):
     CHECK = TESTNET / "host/bin/ferrata-devmode-check"
     INSTALL = TESTNET / "install.sh"
 
-    def check(self, environ=b"PATH=/usr/bin\0HOME=/var/lib/ferrata\0", unit="", dropin=None, envfile=None, pid="4242"):
-        proc, units, etc = self.directory / "proc", self.directory / "units", self.directory / "etc"
-        for d in (proc / "4242", units, etc):
+    def check(self, environ=b"PATH=/usr/bin\0HOME=/var/lib/ferrata\0", unit="", dropin=None, envfile=None, pid="4242",
+              second=None, template_dropin=None, run_dropin=None):
+        proc, units, etc, run = (self.directory / n for n in ("proc", "units", "etc", "run"))
+        for d in (proc / "4242", proc / "4343", units, etc, run):
             d.mkdir(parents=True, exist_ok=True)
         (proc / "4242/environ").write_bytes(environ)
+        (proc / "4343/environ").write_bytes(second or b"PATH=/usr/bin\0")
         (units / "ferrata-sequencer.service").write_text("[Service]\nUnsetEnvironment=RISC0_DEV_MODE\n" + unit)
         if dropin is not None:
             (units / "ferrata-sequencer.service.d").mkdir(exist_ok=True)
             (units / "ferrata-sequencer.service.d/x.conf").write_text(dropin)
+        if template_dropin is not None:  # a further sequencer of the zone (ferrata-sequencer@.service)
+            (units / "ferrata-sequencer@.service").write_text("[Service]\nUnsetEnvironment=RISC0_DEV_MODE\n")
+            (units / "ferrata-sequencer@2.service.d").mkdir(exist_ok=True)
+            (units / "ferrata-sequencer@2.service.d/x.conf").write_text(template_dropin)
+        if run_dropin is not None:  # a runtime drop-in (systemctl set-environment --runtime, a transient edit)
+            (run / "ferrata-sequencer.service.d").mkdir(exist_ok=True)
+            (run / "ferrata-sequencer.service.d/50-x.conf").write_text(run_dropin)
         if envfile is not None:
             (etc / "sequencer.env").write_text(envfile)
-        env = dict(os.environ, FERRATA_DEVMODE_PID=pid, FERRATA_DEVMODE_PROC=str(proc), FERRATA_DEVMODE_UNITS=str(units),
+        env = dict(os.environ, FERRATA_DEVMODE_PID=pid if second is None else pid + " 4343",
+                   FERRATA_DEVMODE_PROC=str(proc), FERRATA_DEVMODE_UNITS=str(units), FERRATA_DEVMODE_RUNUNITS=str(run),
                    FERRATA_DEVMODE_ETC=str(etc))
         r = subprocess.run(["bash", str(self.CHECK)], env=env, capture_output=True, text=True, timeout=20)
         return r.returncode, r.stdout + r.stderr
@@ -387,10 +397,15 @@ class DevModeRefusal(TemporaryTest):
         self.assertEqual(code, 0, out)
         for name, kw, said in (
                 ("process", {"environ": b"PATH=/usr/bin\0RISC0_DEV_MODE=1\0"}, "runs with RISC0_DEV_MODE"),
-                ("unit", {"unit": "Environment=RISC0_DEV_MODE=1\n"}, "set in the sequencer's unit or an env file"),
-                ("drop-in", {"dropin": "[Service]\n  Environment=\"RISC0_DEV_MODE=true\"\n"}, "set in the sequencer's unit"),
+                ("unit", {"unit": "Environment=RISC0_DEV_MODE=1\n"}, "set in a sequencer unit or an env file"),
+                ("drop-in", {"dropin": "[Service]\n  Environment=\"RISC0_DEV_MODE=true\"\n"}, "set in a sequencer unit"),
                 ("env file", {"envfile": "export RISC0_DEV_MODE=1\n"}, "an env file"),
-                ("no process", {"pid": ""}, "no sequencer_service process")):
+                ("no process", {"pid": ""}, "no sequencer_service process"),
+                # every process and every sequencer unit is read (a fresh reviewer: only the first match and the
+                # standalone unit were): a second sequencer_service, a further sequencer's drop-in, a runtime drop-in
+                ("second process", {"second": b"PATH=/usr/bin\0RISC0_DEV_MODE=1\0"}, "sequencer_service 4343"),
+                ("template unit", {"template_dropin": "[Service]\nEnvironment=RISC0_DEV_MODE=1\n"}, "set in a sequencer unit"),
+                ("runtime drop-in", {"run_dropin": "[Service]\nEnvironment=RISC0_DEV_MODE=1\n"}, "set in a sequencer unit")):
             with self.subTest(name=name):
                 code, out = self.check(**kw)
                 self.assertEqual(code, 1, out)
