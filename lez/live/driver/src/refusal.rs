@@ -10,6 +10,11 @@
 //! LEZ's canonical fake receipt of exactly its message (which LEZ's own check accepts in a process in RISC Zero's
 //! development mode, as the driver's fake sessions run) and the sequencer refused that transaction at submission. A
 //! sequencer that took it did not verify it there; a later drop (an eviction, no producer, a timeout) shows nothing.
+//!
+//! Assumed, not checked: the sequencer's privacy circuit is the driver's (the same LEZ build's
+//! `PRIVACY_PRESERVING_CIRCUIT_ID`). A sequencer in development mode built with another circuit would refuse the
+//! driver's canonical fake receipt with the same words, and this rule would count that as verification; the runs
+//! pin both sides to LEZ v0.4.0 `a255b42c` (the drivers do not read `getProgramIds` to compare).
 
 /// What LEZ v0.4.0's sequencer answers, at its RPC, to a privacy-preserving transaction whose proof it refuses.
 pub const REFUSED_RECEIPT: &str = "Invalid privacy preserving execution circuit proof";
@@ -30,7 +35,11 @@ pub enum Submission<'a> {
 /// transaction's proof bytes; `verifies_in_dev_mode`: LEZ's own `has_valid_proof` on that transaction in this process
 /// (RISC Zero's development mode: a fake receipt passes its integrity check, and its claim must still be the one of the
 /// transaction's message under the privacy circuit's id). Ok: the refusal shows it; Err: why it does not.
-pub fn fake_receipt_refused(submission: Submission<'_>, receipt: &[u8], verifies_in_dev_mode: bool) -> Result<(), String> {
+pub fn fake_receipt_refused(
+    submission: Submission<'_>,
+    receipt: &[u8],
+    verifies_in_dev_mode: bool,
+) -> Result<(), String> {
     let error = match submission {
         Submission::Taken => {
             return Err("the sequencer took the transaction of the fake receipt at its RPC: a sequencer that verifies \
@@ -71,7 +80,8 @@ mod tests {
 
     #[test]
     fn a_canonical_fake_receipt_of_its_message_refused_at_submission_shows_verification() {
-        let error = format!("SequencerClientError(Call(ErrorObject {{ code: -32000, message: \"{REFUSED_RECEIPT}\" }}))");
+        let error =
+            format!("SequencerClientError(Call(ErrorObject {{ code: -32000, message: \"{REFUSED_RECEIPT}\" }}))");
         assert_eq!(fake_receipt_refused(Submission::Refused(&error), &fake(), true), Ok(()));
     }
 
