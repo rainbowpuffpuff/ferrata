@@ -33,7 +33,7 @@ SH
 chmod +x "$W/capture-cast"
 
 # The runner stands in for as_role: the role's HOME and the cast to run, nothing else of the caller's environment.
-timeout 60 bash -c '
+timeout -s KILL 90 bash -c '
   . "$1"
   new_keystore "$2" env -i HOME="$2/home" PATH=/usr/bin:/bin CAST="$2/capture-cast"
 ' _ "$KEY_SCRIPT" "$W" || { echo "FAIL: new_keystore did not finish (cast waiting on its prompt?)" >&2; exit 1; }

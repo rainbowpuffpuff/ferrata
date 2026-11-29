@@ -11,12 +11,18 @@ set -euo pipefail
 CAST="${FERRATA_CAST:-/opt/ferrata/bin/cast}"
 SCRIPT="${FERRATA_SCRIPT:-/usr/bin/script}"   # util-linux script(1)
 BASE=/var/lib/ferrata/bridge
-# new_keystore DIR RUNNER...: `cast wallet new "$HOME" key` under `script`, run by RUNNER (as_role below), its prompt
-# fed DIR/password and a newline: the password file has none, and cast's prompt waits for one (it hung for good).
+# new_keystore DIR RUNNER...: `cast wallet new "$HOME" key` under `script`, run by RUNNER (as_role below). Its prompt
+# ("Enter secret: ") gets DIR/password and a newline (the file has none, and the prompt waits for one), written only
+# once the prompt is shown: written earlier, it raced cast's terminal setup and was lost under load, leaving cast
+# waiting for good. script's output (the prompt; echo is off by then) goes to a private file, removed after.
 # deploy/testnet/tests/test_bridge_keys.sh sources this file for this function alone.
-new_keystore() { local d="$1"; shift
-  "$@" "$SCRIPT" -q -e -c '"$CAST" wallet new "$HOME" key > "$HOME/new.out" 2>&1' /dev/null \
-    < <(cat "$d/password"; echo) > /dev/null; }
+new_keystore() { local d="$1" out rc=0; shift
+  out="$(mktemp)"
+  { for _ in $(seq 600); do grep -q 'Enter secret' "$out" && break; sleep 0.1; done
+    sleep 0.5; cat "$d/password"; echo; } \
+    | "$@" "$SCRIPT" -q -e -c '"$CAST" wallet new "$HOME" key > "$HOME/new.out" 2>&1' /dev/null > "$out" || rc=$?
+  rm -f "$out"
+  return "$rc"; }
 if [ "${BASH_SOURCE[0]}" != "$0" ]; then return 0; fi
 install -d -m 755 "$BASE"
 for u in ferrata-watcher ferrata-relayer ferrata-prover; do
