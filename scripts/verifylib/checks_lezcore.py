@@ -365,7 +365,7 @@ U1_DECISIONS = ("deposit", "deposit-unmined", "deposit-again", "release", "accep
                f"miniapp/lgx-sha256.txt and {BUILD}/build/lgx-and-logosctl.txt (a run record, not repeated offline; dev mode)",
        inputs=(f"{U1}/README.md", f"{U1}/miniapp/qmltest.txt", f"{U1}/miniapp/lez-report.json", f"{U1}/lez/transactions.tsv",
                f"{U1}/eth/transactions.tsv", f"{U1}/approver/lez-setcap.decision.json", f"{U1}/approver/lez-sunset.decision.json",
-               f"{U1}/miniapp/lgx-sha256.txt", f"{U1}/approver/prompts.jsonl", HASHES)
+               f"{U1}/miniapp/lgx-sha256.txt", f"{U1}/approver/prompts.jsonl", f"{U1}/run.log", HASHES)
        + tuple(f"{U1}/approver/{n}.decision.json" for n in U1_DECISIONS))
 def lezcore_u1(ctx):
     import json
@@ -387,12 +387,29 @@ def lezcore_u1(ctx):
             or not rep.get("private_reads") or rep.get("private_reads") != rep.get("private_reads_equal"):
         problems.append(f"{U1}/miniapp/lez-report.json: not lez_core's reads none failed and its two sends sent: "
                         f"{ {k: rep.get(k) for k in ('via', 'reads_failed', 'sends', 'sends_sent', 'private_reads', 'private_reads_equal')} }")
-    elif f"{rep.get('reads')} reads: {rep.get('reads_equal')} equal" not in readme:
-        problems.append(f"{U1}/README.md: does not state lez_core's {rep.get('reads')} reads: {rep.get('reads_equal')} equal")
-    # Every read is equal or unanswered (an account the zone does not hold), as the totals and each logged read say:
-    # none answered with another value.
-    reads_log = [e for e in rep.get("log", []) if isinstance(e, dict) and e.get("kind") == "read"]
+    elif f"{rep.get('reads')} reads: {rep.get('reads_equal')} equal, {rep.get('reads_unanswered')} unanswered" not in readme \
+            or f"0 failed; the private holding {rep.get('private_reads')} of {rep.get('private_reads')} equal" not in readme:
+        problems.append(f"{U1}/README.md: does not state lez_core's {rep.get('reads')} reads: {rep.get('reads_equal')} equal, "
+                        f"{rep.get('reads_unanswered')} unanswered, 0 failed, the private holding {rep.get('private_reads')} of "
+                        f"{rep.get('private_reads')} equal")
+    # Every read is equal or unanswered, as the totals and each logged read say: none answered with another value, and
+    # none unanswered where the chain service read a value (an account the zone does not hold: it read nothing either).
+    # Each private read equal and each send sent, by the log as by the totals.
+    log_ = [e for e in rep.get("log", []) if isinstance(e, dict)]
+    reads_log = [e for e in log_ if e.get("kind") == "read"]
     answered = [e for e in reads_log if e.get("answered") is not False]
+    held = [e for e in reads_log if e.get("answered") is False and (e.get("plain_bytes") != 0 or "bytes" in e)]
+    privates = [e for e in log_ if e.get("kind") == "private"]
+    sends = [e for e in log_ if e.get("kind") == "send"]
+    if held:
+        problems.append(f"{U1}/miniapp/lez-report.json: {len(held)} reads unanswered by lez_core where the chain service "
+                        f"read a value")
+    if len(privates) != rep.get("private_reads") or any(e.get("equal") is not True for e in privates):
+        problems.append(f"{U1}/miniapp/lez-report.json: {len(privates)} private reads logged, "
+                        f"{sum(e.get('equal') is not True for e in privates)} not equal (totals: {rep.get('private_reads')})")
+    if len(sends) != rep.get("sends") or not all(isinstance(e.get("reply"), dict) and e["reply"].get("success") is True
+                                                 for e in sends):
+        problems.append(f"{U1}/miniapp/lez-report.json: {len(sends)} sends logged, not each sent (totals: {rep.get('sends')})")
     if not isinstance(rep.get("reads"), int) or rep.get("reads", 0) <= 0 \
             or rep.get("reads_equal", 0) + rep.get("reads_unanswered", -1) != rep.get("reads") \
             or len(reads_log) != rep.get("reads") or len(reads_log) - len(answered) != rep.get("reads_unanswered") \
@@ -447,6 +464,13 @@ def lezcore_u1(ctx):
     if sum(prompts.values()) != module_sends or not all(prompts.values()):
         problems.append(f"{U1}/approver/prompts.jsonl: {sum(prompts.values())} of {len(prompts)} signing requests from "
                         f"tx_sender_module asked by the module, not the {module_sends} sends")
+    # The approver's own log: one approval per send, each of a request the module asked (12 decision files: the
+    # delisting's was replaced by the listing's, both named admin-set-deposits-enabled-1).
+    approvals = re.findall(r"(?m)approver: approve \S+ \(handle (\S+), requested by tx_sender_module\)$",
+                           _text(ctx, f"{U1}/run.log"))
+    if len(approvals) != module_sends or len(set(approvals)) != len(approvals) or not all(prompts.get(h) for h in approvals):
+        problems.append(f"{U1}/run.log: {len(approvals)} approvals ({len(set(approvals))} requests), not one for each "
+                        f"of the {module_sends} sends the module asked")
     for name in U1_DECISIONS:
         d = json.loads(_text(ctx, f"{U1}/approver/{name}.decision.json"))
         r = json.loads(d.get("result") or "{}") if isinstance(d.get("result"), str) else {}

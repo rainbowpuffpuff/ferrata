@@ -269,6 +269,36 @@ class U1TamperTests(_Base):
         _replace(self.tmp / f"{cl.U1}/miniapp/lez-report.json", '"reads_unanswered":156', '"reads_unanswered":155')
         self.assert_fails("not every read equal or unanswered", "'reads_unanswered': 155")
 
+    def test_a_read_unanswered_where_the_chain_service_read_a_value(self):
+        path = self.tmp / f"{cl.U1}/miniapp/lez-report.json"
+        _replace(path, '"answered":true,"bytes":580,"equal":true', '"answered":false,"equal":null')
+        _replace(path, '"reads_equal":190', '"reads_equal":189')
+        _replace(path, '"reads_unanswered":156', '"reads_unanswered":157')
+        _replace(self.tmp / f"{cl.U1}/README.md", "346 reads: 190 equal, 156 unanswered", "346 reads: 189 equal, 157 unanswered")
+        self.assert_fails("1 reads unanswered by lez_core where the chain service read a value")
+
+    def test_a_private_read_not_equal(self):
+        _replace(self.tmp / f"{cl.U1}/miniapp/lez-report.json", '"bytes":0,"equal":true,"head":21,"kind":"private"',
+                 '"bytes":0,"equal":false,"head":21,"kind":"private"')
+        self.assert_fails("19 private reads logged, 1 not equal")
+
+    def test_a_send_not_sent(self):
+        path = self.tmp / f"{cl.U1}/miniapp/lez-report.json"
+        text = path.read_text()
+        i = text.index('"kind":"send"')
+        j = text.rindex('"success":true', 0, text.index('"what":', i)) if '"success":true' in text[:text.index('"what":', i)] else None
+        self.assertIsNotNone(j)
+        path.write_text(text[:j] + '"success":false' + text[j + len('"success":true'):])
+        self.assert_fails("2 sends logged, not each sent")
+
+    def test_a_send_approved_twice(self):
+        _replace(self.tmp / f"{cl.U1}/run.log", "smh_eb6eeb18622ba84edb0a8b9a4bf697c29", "smh_8d22aae685c0ab8010a46859b5d1f1388")
+        self.assert_fails("13 approvals (12 requests)")
+
+    def test_the_readme_misstates_the_private_reads(self):
+        _replace(self.tmp / f"{cl.U1}/README.md", "the private holding 19 of 19 equal", "the private holding 20 of 20 equal")
+        self.assert_fails("does not state lez_core's 346 reads")
+
     def test_another_module_package(self):
         path = self.tmp / f"{cl.U1}/miniapp/lgx-sha256.txt"
         lines = path.read_text().splitlines()

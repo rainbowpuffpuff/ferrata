@@ -156,8 +156,14 @@ fn after_failed_open() -> String {
     if let Some((Some(c), Some(st), Some(pf))) = prev {
         let password = std::fs::read_to_string(&pf).map(|p| p.trim_end_matches(['\n', '\r']).to_string()).unwrap_or_default();
         if call("open", &json!([c, st, password, true]), READ_MS).is_ok_and(|(o, _)| o.trim() == "0") {
+            // The session's record follows what lez_core reads now (after a failed put-back it may have named none).
+            let addr = call("get_sequencer_addr", &json!([]), READ_MS).map(|(a, _)| a.trim().to_string()).unwrap_or_default();
             let head = call("get_current_block_height", &json!([]), READ_MS).map(|(h, _)| h.trim().parse::<u64>().unwrap_or(0)).unwrap_or(0);
-            log(json!({ "kind": "reopened", "config": c, "head": head }));
+            with(|l| {
+                l.wallet["sequencer"] = if addr.is_empty() { Value::Null } else { json!(addr) };
+                l.wallet["head"] = json!(head.to_string());
+            });
+            log(json!({ "kind": "reopened", "config": c, "sequencer": addr, "head": head }));
             return format!("lez_core's previous wallet ({c}) opened again{}; the session's LEZ goes through it as before",
                            if head == 0 { " (it reads no block now)" } else { "" });
         }
@@ -166,7 +172,8 @@ fn after_failed_open() -> String {
     // Said as lez_core says it: none open, or one the session does not hold (a close that failed above).
     match call("get_sequencer_addr", &json!([]), READ_MS).map(|(a, _)| a.trim().to_string()) {
         Ok(a) if !a.is_empty() => format!("lez_core's wallet names {a}, a wallet the session does not hold: the session's LEZ goes through the chain service (`wallet lez` again to use lez_core)"),
-        _ => "lez_core holds no wallet now: the session's LEZ goes through the chain service (`wallet lez` again to use lez_core)".into(),
+        Ok(_) => "lez_core holds no wallet now: the session's LEZ goes through the chain service (`wallet lez` again to use lez_core)".into(),
+        Err(e) => format!("lez_core did not say which wallet it holds ({e}): the session's LEZ goes through the chain service (`wallet lez` again to use lez_core)"),
     }
 }
 
@@ -504,18 +511,25 @@ fn close_open_wallet() -> Result<Vec<Value>, String> {
 /// wallet is saved and closed first (`save`, then `close`: `modules/patches/lez_core-cc73ebf-close.patch`); one that
 /// cannot be saved is not closed, and the switch is refused with the wallet still open where it was.
 fn open_on(config: &str, want: &str) -> Result<Value, String> {
+    let secret = session_secret()?;
     let calls = close_open_wallet()?;
-    open_read(config, want, calls)
+    open_read(config, want, &secret, calls)
 }
 
-/// [`open_on`] after its wallet was closed (`calls`: the calls that closed it).
-fn open_read(config: &str, want: &str, mut calls: Vec<Value>) -> Result<Value, String> {
+/// The session's wallet storage and password, read before lez_core closes anything: one that cannot be read refuses
+/// with lez_core's wallet still open where it was (review of 29 November).
+fn session_secret() -> Result<(String, String), String> {
     let (storage, password_file) = with(|l| (l.wallet["storage"].as_str().map(str::to_string), l.wallet["password_file"].as_str().map(str::to_string)))
         .ok_or("the session's LEZ does not go through lez_core")?;
     let storage = storage.ok_or("lez_core's wallet names no storage")?;
     let password_file = password_file.ok_or("lez_core's wallet names no password file")?;
     let password = std::fs::read_to_string(&password_file).map_err(|e| format!("{password_file}: {e}"))?;
-    let password = password.trim_end_matches(['\n', '\r']).to_string();
+    Ok((storage, password.trim_end_matches(['\n', '\r']).to_string()))
+}
+
+/// [`open_on`] after its wallet was closed (`calls`: the calls that closed it), with [`session_secret`]'s storage and
+/// password.
+fn open_read(config: &str, want: &str, (storage, password): &(String, String), mut calls: Vec<Value>) -> Result<Value, String> {
     let (opened, ms_open) = call("open", &json!([config, storage, password, true]), READ_MS)?;
     let (addr, ms_addr) = call("get_sequencer_addr", &json!([]), READ_MS)?;
     let (height, ms_height) = call("get_current_block_height", &json!([]), READ_MS)?;
@@ -553,18 +567,26 @@ pub(crate) fn switch_sequencer(sequencer: &str) -> Result<(Value, Switched), Str
     let own = cfg["sequencer"]["sequencer_addr"].as_str().map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
     let prev = Switched { config: config.clone(), sequencer: own.unwrap_or(prev_seq) };
     cfg["sequencer"]["sequencer_addr"] = json!(sequencer.trim());
+    let secret = session_secret()?;
     let copy = config_copy(&config, sequencer);
     write_private(&copy, &serde_json::to_vec_pretty(&cfg).map_err(|e| e.to_string())?)?;
-    // A wallet lez_core could not save or close is where it was: nothing switched on lez_core, nothing to put back.
+    // A wallet lez_core could not save or close: nothing switched on lez_core, nothing to put back; what it names now is
+    // recorded ([`resync`]: a `close` that failed after its `save` may have closed it all the same).
     let closed = match close_open_wallet() {
         Ok(c) => c,
         Err(e) => {
             let _ = std::fs::remove_file(&copy);
-            log(json!({ "kind": "switch", "from": prev.sequencer, "to": sequencer, "error": e, "after": "not closed: nothing switched" }));
-            return Err(format!("{e}; lez_core's wallet is where it was"));
+            let now = resync();
+            let at = if now.as_deref().is_some_and(|n| same_sequencer(n, &prev.sequencer)) {
+                "is where it was".to_string()
+            } else {
+                format!("now names {}", now.as_deref().unwrap_or("no sequencer"))
+            };
+            log(json!({ "kind": "switch", "from": prev.sequencer, "to": sequencer, "error": e, "after": format!("not closed: nothing switched; it {at}") }));
+            return Err(format!("{e}; lez_core's wallet {at}"));
         }
     };
-    match open_read(&copy, sequencer, closed) {
+    match open_read(&copy, sequencer, &secret, closed) {
         Ok(read) => {
             with(|l| {
                 l.wallet["config"] = json!(copy);

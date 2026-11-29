@@ -599,10 +599,30 @@ fn endpoints_switch_through_their_owners_and_stay_on_failure() {
     // lez_core cannot save its wallet: the module does not close it, refuses the switch, and lez_core is where it was
     // (the chain service put back with it).
     let held = lez_wallet();
+    // The copies earlier switches left (no config in use) go first, so that one the refused switch left would show.
+    for e in std::fs::read_dir(&dir).unwrap() {
+        let p = e.unwrap().path().to_string_lossy().into_owned();
+        if p.contains(".seq-") && p != held.0 {
+            std::fs::remove_file(&p).unwrap();
+        }
+    }
+    let files = || { let mut f: Vec<_> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name()).collect(); f.sort(); f };
+    let before = files();
     *SAVE_FAILS.get_or_init(Mutex::default).lock().unwrap() = true;
     refused("set_endpoints", json!({ "sequencer": seq_b }), &["not switched", "could not save", "where it was"]);
+    assert_eq!(files(), before, "the copy for seq_b removed");
+    // `wallet lez` while lez_core cannot save: refused before anything closes, the wallet where it was.
+    refused("lez", lez.clone(), &["could not save"]);
     *SAVE_FAILS.get_or_init(Mutex::default).lock().unwrap() = false;
     assert_eq!(lez_wallet(), held, "lez_core's wallet untouched");
+    assert_eq!(in_service(&state).1, seq_a, "the chain service put back");
+    // The session's password file cannot be read: refused before lez_core closes anything (review of 29 November: the
+    // close had moved ahead of the read, leaving lez_core with no wallet and the session claiming one).
+    std::fs::rename(dir.join("password"), dir.join("password.away")).unwrap();
+    refused("set_endpoints", json!({ "sequencer": seq_b }), &["not switched", "password"]);
+    std::fs::rename(dir.join("password.away"), dir.join("password")).unwrap();
+    assert_eq!(lez_wallet(), held, "lez_core's wallet still open where it was");
+    assert_eq!(files(), before, "no copy written");
     assert_eq!(in_service(&state).1, seq_a, "the chain service put back");
     ok("set_endpoints", json!({ "eth_rpc": e_a }));
     assert_eq!(registry().endpoints.get(&CHAIN), Some(&e_a));

@@ -104,7 +104,8 @@ at `21f9edbd`: `2a553f7f7f55d8f942de1e86200e16de8956c9dd650f31be39176659dbdaedb5
 `lez_core` with both patches and the module at `21f9edbd` are the packages of
 [`e2e/runs/endpoints-lezcore-5/`](../../../e2e/runs/endpoints-lezcore-5/README.md) and
 [`e2e/runs/seqnet-logoseth-6/`](../../../e2e/runs/seqnet-logoseth-6/README.md) (`endpoints-lezcore-3` had the module at
-`e3e1c38e`; `seqnet-lezkill-1` the packages of attempt 2).
+`e3e1c38e`; `seqnet-lezkill-1` the packages of attempts 2 and 3: `lez_core` with our first patch, the module at
+`d35c9c64`).
 
 ## What this shows, and what it does not
 
