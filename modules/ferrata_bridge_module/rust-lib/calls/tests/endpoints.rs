@@ -548,7 +548,7 @@ fn endpoints_switch_through_their_owners_and_stay_on_failure() {
     // open the copy, so it now holds none; the refusal says so, `info` too, and a later request opens it again.
     let (in_use, _) = lez_wallet();
     *OPEN_FAILS.get_or_init(Mutex::default).lock().unwrap() = Some(in_use.clone());
-    refused("set_endpoints", json!({ "sequencer": LEZ_DOWN }), &["not switched", "reads no block", "is kept", "not put back", "no sequencer"]);
+    refused("set_endpoints", json!({ "sequencer": LEZ_DOWN }), &["not switched", "reads no block", "is kept", "lez_core's wallet names no sequencer"]);
     *OPEN_FAILS.get_or_init(Mutex::default).lock().unwrap() = None;
     assert_eq!((in_service(&state).1, lez_wallet().1), (seq_a.clone(), String::new()), "the chain service put back; lez_core holds no wallet");
     let i = ok("info", json!({}));
