@@ -65,7 +65,7 @@ every release candidate's image id unchanged, at the cost of a second vault cont
 `FerrataRegistry` grows to 16,120 bytes, so a fresh rc3 deployment would link a library whose dispatcher differs (the gas
 of calls through it moves by tens of gas, its behaviour does not). The recorded v0.4.0 runs before this decision prove
 the pre-F-1 programs and are kept as they were recorded; the post-F-1 rule (A) program is built and recorded, not
-proven. The v0.4.0 command-line round trip and a new zone round trip still build pre-F-1 inputs
+proven (29 November 2026: proven since, a rule (A) candidate over the four-key zone, `e2e/runs/zone-v040-rule-a-f1/`). The v0.4.0 command-line round trip and a new zone round trip still build pre-F-1 inputs
 (`checkpoint/attestor/zone-bridge.sh`, its header).
 
 ## Sources
