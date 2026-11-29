@@ -2334,4 +2334,20 @@ mod tests {
         assert_eq!(raw[0].chain_id(), Some(31_337), "eth::send signed for the endpoint's later answer");
         Ok(())
     }
+
+    /// A second reviewer's L-3: seqnet-chain's stand-in prover sends go through `eth::send` now, whose guard refuses an
+    /// endpoint that has moved to another chain mid-run before anything is sent (here the node would sign: no key).
+    #[tokio::test]
+    async fn eth_send_refuses_an_endpoint_that_moved_to_another_chain() -> Result<()> {
+        let rpc = Rpc::new(50_000, 1_000_000_000).await;
+        rpc.state.chain_id.store(1, std::sync::atomic::Ordering::SeqCst);
+        let p = eth::provider(&rpc.url)?;
+        let error = eth::send(&p, 31_337, Address::repeat_byte(1), Address::repeat_byte(2), Bytes::new(), U256::ZERO, 1)
+            .await
+            .unwrap_err();
+        assert!(format!("{error:#}").contains("serves chain 1, not the configured chain 31337"), "{error:#}");
+        assert_eq!(rpc.broadcast_count(), 0, "nothing may be sent to the other chain");
+        assert!(rpc.state.raw.lock().unwrap().is_empty());
+        Ok(())
+    }
 }
