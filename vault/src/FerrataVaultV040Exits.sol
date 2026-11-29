@@ -20,9 +20,9 @@ import {FerrataVault} from "./FerrataVault.sol";
 ///         revoked one), a wrapped token not burnt, and a never-imported deposit with no sunset checkpoint finalised;
 ///         those stay in the vault, as they do in FerrataVaultV040. Trust added: after the stop, a root or sunset
 ///         accepted before it (perhaps while the verifier was already unsound) is paid against by these exits once it
-///         can no longer be revoked, within the release caps; the exploit's holder chooses when the stop trips (ADR
-///         0064). Privacy lost: a direct release publishes its burn's index, tag and secret, linking the release to the
-///         burn (the proof keeps them private).
+///         can no longer be revoked, within the release caps: a stop no longer halts payments against a forged root
+///         nobody revoked in time (ADR 0064). Privacy lost: a direct release publishes its burn's index, tag and
+///         secret, linking the release to the burn (the proof keeps them private).
 /// @dev FerrataVault (v5) with FerrataVaultV040's surface (the 18-word checkpoint journal that names the prover, ADR
 ///      0063) and the two exits. It derives from FerrataVault rather than FerrataVaultV040 so that V040's submission
 ///      body can run in FerrataRegistry (`submitCandidateV040`, the same checks in the same order): FerrataVaultV040 is

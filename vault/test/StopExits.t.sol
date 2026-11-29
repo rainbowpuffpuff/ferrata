@@ -310,6 +310,39 @@ contract StopExitsTest is VaultTestBase {
         _expectExitRevert(r, w, FerrataVault.NullifierAlreadyUsed.selector);
     }
 
+    /// Residual (ADR 0064): every later burn root holds every earlier burn and the burn tree is public, so a copy of a
+    /// pending exit can name a later accepted, irrevocable root with the leaf's path in it. The recipient is paid the
+    /// same amount; the checkpoint fee goes to that root's prover; the original transaction then fails as a replay.
+    function test_exits_release_residual_aCopyCanNameALaterRootHoldingTheLeaf() public {
+        bytes32 root1 = _root(xv);
+        _accept(root1);
+        bytes memory underRoot1 = _witness(xv, 0);
+        _addBurn(9, ETH, 0, bob, "a later burn");
+        bytes32 root2 = _root(xv);
+        bytes memory underRoot2 = _witness(xv, 0);
+        assertTrue(keccak256(underRoot1) != keccak256(underRoot2), "another path");
+        address laterProver = makeAddr("the later root's prover");
+        FerrataVault.Checkpoint memory c = _nextCheckpoint(xv, root2, xv.finalImportedLeafCount(), xv.finalSunset());
+        _proveV040(xv, c, laterProver);
+        xv.submitCandidate(c, laterProver, SEAL);
+        (uint256 at, uint256 wait) = _waitOf(xv, c.newState);
+        vm.warp(at + wait);
+        xv.finalizeAttested(c);
+        _stop();
+        vm.warp(_irrevocableAt(xv, root2));
+
+        FerrataVault.ReleaseRequest memory mine = _request(ETH, 1, recipient, root1, _nOut(burns[0].sOut));
+        FerrataVault.ReleaseRequest memory copy = _copyRequest(mine);
+        copy.burnRoot = root2;
+        uint256 before = recipient.balance;
+        vm.prank(makeAddr("copier"));
+        xv.releaseAfterStop(copy, underRoot2);
+        assertEq(recipient.balance - before, 1 ether - checkpointFee, "the recipient is paid the same");
+        assertEq(xv.owed(laterProver, ETH), checkpointFee, "the fee follows the root named");
+        assertEq(xv.owed(prover, ETH), 0);
+        _expectExitRevert(mine, underRoot1, FerrataVault.NullifierAlreadyUsed.selector);
+    }
+
     /// The payout goes through the vault's reentrancy guard: a recipient that re-enters an exit while it is paid
     /// is refused (and still receives its own payment).
     function test_exits_release_reentrancyIsRefused() public {
@@ -582,9 +615,9 @@ contract StopExitsTest is VaultTestBase {
         assertFalse(xv.nullifierUsed(_nOut(burns[0].sOut)));
     }
 
-    /// The rest of `release`'s checks hold too: an unregistered token, escrow short of the denomination, the global
-    /// release bucket, and a release delay equal to the revocation window (whose last second is never a release
-    /// second).
+    /// The rest of `release`'s checks hold too, each before the witness is looked at: a release delay equal to the
+    /// revocation window (whose last second is never a release second), an unregistered token, escrow short of the
+    /// denomination, an out-of-range denomination, a zero recipient, and the global release bucket.
     function test_exits_release_theRestOfReleasesChecks() public {
         vm.prank(admin);
         xv.setReleaseDelay(ETH, REVOKE_WINDOW);
@@ -712,9 +745,10 @@ contract StopExitsTest is VaultTestBase {
         xv.refundAfterStop(6, bob, ETH, 0, keccak256("bob, never imported"), path);
     }
 
-    /// The rest of `refund`'s refusals hold: before the sunset's revocation window has passed, an imported leaf, a wrong
-    /// depositor (the wrong owner), a wrong or out-of-range denomination, an unregistered token, an unknown leaf, the
-    /// global release freeze, escrow short of the refund, and both release buckets (the token's and the global one).
+    /// The rest of `refund`'s refusals hold: before the sunset's revocation window has passed, an imported leaf, a
+    /// wrong depositor (the wrong owner), a wrong or out-of-range denomination, an unregistered token, an unknown leaf,
+    /// the global release freeze, escrow short of the refund, and both release buckets (the token's and the global
+    /// one).
     function test_exits_refund_refusals() public {
         bytes32[32] memory path = _sunsetWithBobOutside();
         _stop();

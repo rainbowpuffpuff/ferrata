@@ -10,8 +10,8 @@ import {FerrataVault} from "./FerrataVault.sol";
 /// @notice Token registration, fee schedules, cap settings, role proposals and owed claims for FerrataVault, as a
 ///         linked library: with the v4 and v5 features the vault's runtime would exceed EIP-170's 24,576 bytes
 ///         (SPEC-v3-delta D11). Its external functions run by DELEGATECALL in the vault's storage and are reached only
-///         through the vault's functions of the same names (`applyFees` also from deposits and releases); the library
-///         has no state. The internal functions are compiled into whichever contract calls them.
+///         through the vaults' own functions, most of the same names (`applyFees` also from deposits and releases); the
+///         library has no state. The internal functions are compiled into whichever contract calls them.
 /// @dev The registry entry and every fee schedule in force are also published, hashed, at SHA-256 storage slots
 ///      the LEZ side attests (D13; layout of bridge-wire `registry_slot` and `fee_slot`): a slot address that does
 ///      not depend on the vault's Solidity layout, and a hash the LEZ guest can recompute without keccak.
@@ -701,8 +701,9 @@ library FerrataRegistry {
     }
 
     // ------------------------------------------------------------------------------------------------------------
-    // FerrataVaultV040 only (internal review 2026-11-27 F-1): the 18-word checkpoint journal of LEZ v0.4.0's checkpoint
-    // programs and the two checkpoint events, moved out of that vault for EIP-170. FerrataVault (v5) does not call them.
+    // FerrataVaultV040 and FerrataVaultV040Exits only (internal review 2026-11-27 F-1): the 18-word checkpoint journal
+    // of LEZ v0.4.0's checkpoint programs and the two checkpoint events, moved out of those vaults for EIP-170.
+    // FerrataVault (v5) does not call them.
     // ------------------------------------------------------------------------------------------------------------
 
     /// @notice sha256(abi.encode(domain, chainid, vault, lezConfigId, nMin, tMin, parentState, newState, burnRoot,

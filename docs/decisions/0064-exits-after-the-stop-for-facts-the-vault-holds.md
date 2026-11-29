@@ -76,23 +76,28 @@ doubts; refunds already waited for it (D5). That wait only delays a payment, nev
 root source is added, and no role chooses a payee: the burner proves its burn by its own secret and the recipient COut
 binds, the depositor by the leaf that names it.
 
-The stop's timing is the exploit holder's to choose, and that sharpens the trade: a root forged before the stop and left
-unrevoked until its window has passed is paid by the exits at the release caps' rate once its holder trips the stop,
-where FerrataVaultV040 would halt, and honest exits race it for the same escrow. Revocation cannot reach that root any
-more; the one lever left is to keep renewing the release freeze, which holds the honest exits too, as ADR 0033's runbook
-does. A remedy would be a post-stop revocation window (a permissionless call records when the stop was first seen, and
-for one window after it the freeze authority may revoke any checkpoint for the exits): a new reject-only power of that
-key, which could also strand honest burns, so not built and left for the owner to decide.
+What a stop does to a forged root changes too. A root forged before the stop and not revoked within its window is
+payable in either vault before any stop: the release program proves a burn under whatever accepted root it is given, so
+genuine release proofs of the forger's own leaves pay through `release` once the root's release delay has passed.
+FerrataVaultV040 halts those payments at the stop; this vault does not, since `releaseAfterStop` keeps paying against
+any irrevocable root, at the release caps' rate, and honest exits race it for the same escrow. Revocation cannot reach
+such a root any more. What still holds it is what ADR 0033's runbook uses: the freeze authority's global release freeze
+(which holds both exits; a token's release freeze holds `releaseAfterStop` but not `refundAfterStop`) and the admin's
+release caps, down to the deployment's floor; each holds the honest exits as well. A remedy would be a post-stop
+revocation window (a permissionless call records when the stop was first seen, and for one window after it the freeze
+authority may revoke any checkpoint for the exits): a new reject-only power of that key, which could also strand honest
+burns, so not built and left for the owner to decide.
 
 The witness is public once sent, so the exit takes no relay fee: a copy of a pending exit pays the same recipient the
 same amount and its sender nothing, while a copy naming a fee would have taken it from the recipient. The recipient pays
 its own gas or finds someone who does it for free (a fee the recipient signs over would allow paid relaying; not built).
-A copy can also name another accepted, irrevocable root that holds the same leaf (every later burn root holds every
-earlier burn): it pays the same recipient the same amount, but credits the checkpoint fee to that root's prover, and the
-original transaction then fails as a replay; the proof binds its root in the journal, the witness does not. The release
-is no longer private: burnIndex, the path and r (the burn note's tag, published on LEZ) link it to its burn, which the
-proof keeps hidden; sOut reveals nothing about the wallet's key. The exits are a fallback for after a stop, not a second
-way to release.
+A copy can also name another accepted, irrevocable root that holds the same leaf, with the leaf's path in that root
+(every later burn root holds every earlier burn, and the burn tree is public): it pays the same recipient the same
+amount, but credits the checkpoint fee to that root's prover, and the original transaction then fails as a replay
+(`test_exits_release_residual_aCopyCanNameALaterRootHoldingTheLeaf`); the proof binds its root in the journal, the
+witness does not. The release is no longer private: burnIndex, the path and r (the burn note's tag, published on LEZ)
+link it to its burn, which the proof keeps hidden; sOut reveals nothing about the wallet's key. The exits are a fallback
+for after a stop, not a second way to release.
 
 What it does not cover, which stays in escrow after a stop as in FerrataVaultV040: a burn under no accepted root (burnt
 after the last checkpoint finalised before the stop, in a pending candidate, or under a root revoked after it); a
@@ -107,11 +112,12 @@ Costs: V040's submission body now exists twice, inline in FerrataVaultV040 and i
 F-1 suite runs on both (`ProverBindingExitsTest`, `ZoneBridgeV040ExitsTest`). The library reads the vault's state
 through its own getters, which costs gas: `submitCandidate` takes 416,943 gas with RISC Zero's real verifier against
 FerrataVaultV040's 411,355 on the same real seal (`forge test --isolate --match-test
-test_f1real_acceptedUnderItsProver_finalAndBothReleasesPayTheProver -vv`), and it reads FerrataVault's private `_tokens`
-mapping at its fixed slot 53, pinned by a test. `releaseAfterStop` takes 266,677 gas (an ETH release that credits a
-checkpoint fee) and `refundAfterStop` 159,869 (`forge test --isolate --match-test test_exits_gas -vv`; neither calls the
-verifier, only the stop's `paused`). A fresh deployment of FerrataVault or FerrataVaultV040 would link a library with a
-larger dispatcher; their runtime bytecode is unchanged apart from the metadata hash.
+test_f1real_acceptedUnderItsProver_finalAndBothReleasesPayTheProver -vv`). The exits are the one exception to reading
+through getters: they read FerrataVault's private `_tokens` mapping at its fixed slot 53, pinned by a test.
+`releaseAfterStop` takes 266,677 gas (an ETH release that credits a checkpoint fee) and `refundAfterStop` 159,869
+(`forge test --isolate --match-test test_exits_gas -vv`; neither calls the verifier, only the stop's `paused`). A fresh
+deployment of FerrataVault or FerrataVaultV040 would link a library with a larger dispatcher; their runtime bytecode is
+unchanged apart from the metadata hash.
 
 ## Sources
 
