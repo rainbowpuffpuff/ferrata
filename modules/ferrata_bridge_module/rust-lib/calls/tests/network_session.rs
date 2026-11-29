@@ -501,9 +501,13 @@ fn network(f: Arc<Fixture>, state: Arc<Mutex<NetworkState>>) -> String {
         st.requests.push(NetworkRequest { method: method.clone(), sends_before });
         let burn_applied = st.burn_applied;
         let claim_applied = st.claim_applied;
+        // The version check at open, on every build: this stand-in is a sequencer of the build's LEZ, a v0.4.0 one (its
+        // status) or a release candidate's (method not found).
+        if method == "getSequencerStatus" && !cfg!(feature = "lez-040") {
+            return (200, json!({ "jsonrpc": "2.0", "id": req["id"], "error": { "code": -32601, "message": "Method not found" } }));
+        }
         let result = match method.as_str() {
             "getLastBlockId" => json!(5),
-            // Asked by a LEZ v0.4.0 build only (its version check at open): this stand-in is a v0.4.0 sequencer then.
             "getSequencerStatus" => json!({ "state": "online", "height": 5, "isOurTurn": true }),
             "getAccountsNonces" => {
                 let n = req["params"][0].as_array().map_or(0, Vec::len);
@@ -740,9 +744,11 @@ fn terminal_calls_file_drives_the_whole_network_session_offline() {
     assert_eq!(opened["result"]["public_accounts"].as_array().unwrap().len(), 8);
     assert_eq!(opened["result"]["lez_rpc"], format!("{base}/rpc"));
     assert_eq!(opened["result"]["eth_rpc"], eth);
-    // A LEZ v0.4.0 build checks the sequencer's LEZ version too.
+    // Every build checks the sequencer's LEZ version too: its own (v0.4.0, or a release candidate's).
     let checks = opened["result"]["checks"].as_array().unwrap();
-    assert_eq!(checks.len(), if cfg!(feature = "lez-040") { 4 } else { 3 }, "configuration, Ethereum and LEZ checks: {checks:?}");
+    assert_eq!(checks.len(), 4, "configuration, LEZ version, Ethereum and LEZ checks: {checks:?}");
+    let version = if cfg!(feature = "lez-040") { "runs LEZ v0.4.0" } else { "runs a LEZ before v0.4.0" };
+    assert!(checks.iter().any(|c| c.as_str().unwrap().contains(version)), "{checks:?}");
     assert_eq!(checks.iter().any(|c| c.as_str().unwrap().contains("runs LEZ v0.4.0")), cfg!(feature = "lez-040"));
     assert!(!replies[3].contains(PHRASE), "the phrase is never printed by the open reply");
     assert_error(&r[4], "belongs to the Ferrata Bridge view");

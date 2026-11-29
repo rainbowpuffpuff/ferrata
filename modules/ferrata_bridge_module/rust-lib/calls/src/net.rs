@@ -652,26 +652,42 @@ fn pda_evidence(program: [u8; 32], seed: [u8; 32]) -> Evidence040 {
     Evidence040::Pda { program, seed }
 }
 
-/// LEZ v0.4.0's sequencer answers `getSequencerStatus` (its state, or its not-online error -31902); an earlier one answers
-/// -32601, method not found (the test network's gateway too, with HTTP 403); any other answer names no version. A
-/// v0.4.0 build signs in v0.4.0's format only, so any other answer refuses the network before anything is signed (the
-/// rule of the ferrata CLI's cli/src/lezver.rs).
-#[cfg(feature = "lez-040")]
-fn network_runs_v040(lez: &Lez) -> Result<(), String> {
+/// Whether a sequencer runs LEZ v0.4.0, read from its answer to `getSequencerStatus` (the rule of the ferrata CLI's
+/// cli/src/lezver.rs): LEZ v0.4.0's answers it (its state, or its not-online error -31902); an earlier one answers
+/// -32601, method not found (the test network's gateway too, with HTTP 403); any other answer names no version, and the
+/// network is refused before anything is signed.
+fn network_runs_v040(lez: &Lez) -> Result<bool, String> {
     let rpc = &lez.url;
     let (status, text) = lez.exchange("getSequencerStatus", json!([]))?;
     let unknown = |what: String| format!("the LEZ sequencer {rpc} answered getSequencerStatus with {what}: its LEZ version is unknown; refused before anything was signed or sent");
     let reply: Value = serde_json::from_str(&text).map_err(|_| unknown(format!("HTTP {status} and no JSON-RPC reply")))?;
     match reply.pointer("/error/code").and_then(Value::as_i64) {
-        Some(-31902) => Ok(()),
-        Some(-32601) => Err(format!(
+        Some(-31902) => Ok(true),
+        Some(-32601) => Ok(false),
+        Some(code) => Err(unknown(format!("error {code}"))),
+        None if (200..300).contains(&status)
+            && matches!(reply.pointer("/result/state").and_then(Value::as_str), Some("online" | "bootstrapping")) => Ok(true),
+        None => Err(unknown(format!("HTTP {status} and neither a sequencer status nor an error"))),
+    }
+}
+
+/// The network's LEZ must be the one this module signs for, checked at open on every build: a v0.4.0 build signs in
+/// v0.4.0's format only, a release candidate's build (the test network's) in the earlier format only, and a sequencer
+/// refuses the other format only after the person has signed. The line for the open's checks, or the refusal.
+fn network_runs_our_lez(lez: &Lez) -> Result<&'static str, String> {
+    let rpc = &lez.url;
+    match (cfg!(feature = "lez-040"), network_runs_v040(lez)?) {
+        (true, true) => Ok("LEZ: the network's sequencer runs LEZ v0.4.0 (it serves getSequencerStatus), as this module is built for"),
+        (false, false) => Ok("LEZ: the network's sequencer runs a LEZ before v0.4.0 (it does not serve getSequencerStatus), as this module is built for"),
+        (true, false) => Err(format!(
             "refused before anything was signed or sent: this module is built for LEZ v0.4.0, but the sequencer at {rpc} runs a LEZ \
              before v0.4.0 (it does not serve getSequencerStatus, which v0.4.0 added); use the module built for that network's LEZ"
         )),
-        Some(code) => Err(unknown(format!("error {code}"))),
-        None if (200..300).contains(&status)
-            && matches!(reply.pointer("/result/state").and_then(Value::as_str), Some("online" | "bootstrapping")) => Ok(()),
-        None => Err(unknown(format!("HTTP {status} and neither a sequencer status nor an error"))),
+        (false, true) => Err(format!(
+            "refused before anything was signed or sent: this module is built for a LEZ before v0.4.0 (the test network's \
+             release candidates), but the sequencer at {rpc} runs LEZ v0.4.0 (it serves getSequencerStatus); use the module \
+             built for LEZ v0.4.0"
+        )),
     }
 }
 
@@ -711,11 +727,7 @@ fn check_network(base: &str, eth: &str) -> Result<Checked, String> {
     }
     checks.push(format!("the network's configuration names {} (program, configuration, vault, chain)", dep.name));
     let lez = Lez { url: same_origin(base, cfg["rpc"].as_str().unwrap_or("/rpc"), "its RPC")? };
-    #[cfg(feature = "lez-040")]
-    {
-        network_runs_v040(&lez)?;
-        checks.push("LEZ: the network's sequencer runs LEZ v0.4.0 (it serves getSequencerStatus), as this module is built for".into());
-    }
+    checks.push(network_runs_our_lez(&lez)?.into());
     let faucet = same_origin(base, cfg["faucet"].as_str().unwrap_or("/faucet"), "its faucet")?;
     let vault: [u8; 20] = fixed(&json!(dep.vault), "vault")?;
     let cid: Hash = fixed(&json!(dep.config_id), "config_id")?;
@@ -1729,8 +1741,17 @@ pub(crate) mod tests {
     /// A stand-in network on 127.0.0.1: its `/wallet/config.json`, and an Ethereum JSON-RPC (any other path) answering
     /// `chain` for eth_chainId and `held` for the vault's lezConfigId(). One request per connection.
     fn stand_in(config: Value, chain: &'static str, held: String) -> String {
-        // Asked by a LEZ v0.4.0 build only (its version check at open): the stand-in is a v0.4.0 sequencer then.
-        stand_in_status(config, chain, held, 200, json!({ "result": { "state": "online", "height": 16, "isOurTurn": true } }))
+        stand_in_status(config, chain, held, 200, own_lez_status())
+    }
+
+    /// The answer to getSequencerStatus (the version check at open, on every build) of a sequencer of this build's LEZ: a
+    /// v0.4.0 one's status, or a release candidate's method not found.
+    fn own_lez_status() -> Value {
+        if cfg!(feature = "lez-040") {
+            json!({ "result": { "state": "online", "height": 16, "isOurTurn": true } })
+        } else {
+            json!({ "error": { "code": -32601, "message": "Method not found" } })
+        }
     }
 
     /// The stand-in network, answering getSequencerStatus with `reply` (a `result` or an `error`) and HTTP `code`.
@@ -1838,6 +1859,34 @@ pub(crate) mod tests {
         let e = open_at(&stand_in_status(live_config(), "0xaa36a7", format!("0x{}", "11".repeat(32)), 200,
                                          json!({ "error": { "code": -31902, "message": "not online" } })));
         assert!(e.contains("wrong vault"), "{e}");
+    }
+
+    /// A release candidate's build (the test network's): a network whose sequencer runs LEZ v0.4.0 (it answers
+    /// getSequencerStatus with its state, or with v0.4.0's not-online error) is refused at open (check_network, before the
+    /// phrase is opened or any session exists, so nothing can be prepared or signed), as a v0.4.0 build refuses an earlier
+    /// LEZ; an answer that names no version is refused too. Method not found (an rc sequencer, or the test network's
+    /// gateway with HTTP 403) goes on to the next check.
+    #[cfg(not(feature = "lez-040"))]
+    #[test]
+    fn refuses_a_sequencer_of_lez_v040() {
+        let cid = format!("0x{}", KNOWN[0].config_id);
+        for reply in [json!({ "result": { "state": "online", "height": 16, "isOurTurn": true } }),
+                      json!({ "result": { "state": "bootstrapping", "targetSlot": 9, "replayedUpToSlot": null, "height": null } }),
+                      json!({ "error": { "code": -31902, "message": "not online" } })] {
+            let e = open_at(&stand_in_status(live_config(), "0xaa36a7", cid.clone(), 200, reply.clone()));
+            assert!(e.contains("runs LEZ v0.4.0") && e.contains("before anything was signed"), "{reply}: {e}");
+        }
+        for reply in [json!({ "result": null }), json!({ "result": { "state": "sleeping" } }), json!({ "error": { "code": -32000, "message": "x" } })] {
+            let e = open_at(&stand_in_status(live_config(), "0xaa36a7", cid.clone(), 200, reply.clone()));
+            assert!(e.contains("its LEZ version is unknown") && e.contains("before anything was signed"), "{reply}: {e}");
+        }
+        // Method not found, directly or behind the gateway's HTTP 403: an rc network, so the open goes on (here to the
+        // vault's configuration, which this stand-in does not hold).
+        for code in [200, 403] {
+            let e = open_at(&stand_in_status(live_config(), "0xaa36a7", format!("0x{}", "11".repeat(32)), code,
+                                             json!({ "error": { "code": -32601, "message": "Method not found" } })));
+            assert!(e.contains("wrong vault"), "{code}: {e}");
+        }
     }
 
     #[test]
