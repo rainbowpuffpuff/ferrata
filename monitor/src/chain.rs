@@ -177,7 +177,7 @@ fn decode_pending(r: IFerrataVault::candidatesReturn) -> Option<OnChain> {
 /// every later cancel, pause or revoke went out one number too high and waited behind a gap for good; and a
 /// transaction the same key sent elsewhere (the Logos module, an operator) made the next one reuse a number.
 pub fn signing_provider(url: &str, signer: PrivateKeySigner) -> Result<DynProvider> {
-    Ok(signing_provider_over(alloy::rpc::client::ClientBuilder::default().http(url.parse()?), signer))
+    Ok(signing_provider_over(http_client(url)?, signer))
 }
 
 /// [`signing_provider`]'s fillers over any RPC client (the tests' stand-in transport). The chain-id filler only fills
@@ -193,12 +193,32 @@ pub fn signing_provider_over(client: alloy::rpc::client::RpcClient, signer: Priv
         .erased()
 }
 
+/// The longest any one RPC request may take: a request the endpoint accepts and never answers then fails, as a failed
+/// poll (poll-failed, critical after five minutes), instead of holding the loop and its alert retries for good (an
+/// independent review's M-1). Long enough for an `eth_getLogs` over a log chunk; a send's receipt wait is bounded on
+/// its own (`--tx-timeout`).
+pub const RPC_REQUEST_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// An HTTP JSON-RPC client whose every request is bounded by `timeout`.
+pub fn http_client_with(url: &str, timeout: std::time::Duration) -> Result<alloy::rpc::client::RpcClient> {
+    let url: alloy::transports::http::reqwest::Url = url.parse().with_context(|| format!("not a URL: {url}"))?;
+    let client = alloy::transports::http::reqwest::Client::builder().timeout(timeout).build()?;
+    let http = alloy::transports::http::Http::with_client(client, url);
+    let is_local = http.guess_local();
+    Ok(alloy::rpc::client::ClientBuilder::default().transport(http, is_local))
+}
+
+/// [`http_client_with`] at [`RPC_REQUEST_TIMEOUT`]: the monitor's every provider.
+pub fn http_client(url: &str) -> Result<alloy::rpc::client::RpcClient> {
+    http_client_with(url, RPC_REQUEST_TIMEOUT)
+}
+
 impl Chain {
     pub fn connect(url: &str, vault: Address, chain_id: u64, signer: Option<PrivateKeySigner>) -> Result<Self> {
         let me = signer.as_ref().map(PrivateKeySigner::address);
         let p = match signer {
             Some(s) => signing_provider(url, s)?,
-            None => ProviderBuilder::new().connect_http(url.parse()?).erased(),
+            None => ProviderBuilder::new().connect_client(http_client(url)?).erased(),
         };
         Ok(Self { p, vault, chain_id, me, tx_timeout: std::time::Duration::from_secs(180), logos: None })
     }
@@ -513,6 +533,30 @@ pub fn gap_to_fill(tx_nonce: u64, pending: u64, key_held: bool) -> Option<u64> {
 #[cfg(test)]
 mod tests {
     use super::gap_to_fill;
+
+    /// An independent review's M-1: an endpoint that accepts a request and never answers fails it at the request
+    /// timeout instead of holding the poll (and the loop's alerts) for good.
+    #[tokio::test]
+    async fn a_request_the_endpoint_never_answers_fails_at_its_timeout() {
+        use alloy::providers::{Provider as _, ProviderBuilder};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        // Accepts every connection and reads nothing back: the request hangs unless the client gives up.
+        let _keep = std::thread::spawn(move || {
+            let mut held = Vec::new();
+            for s in listener.incoming().flatten() {
+                held.push(s);
+            }
+        });
+        let p = ProviderBuilder::new()
+            .connect_client(super::http_client_with(&url, std::time::Duration::from_millis(300)).unwrap())
+            .erased();
+        let started = std::time::Instant::now();
+        let outcome = tokio::time::timeout(std::time::Duration::from_secs(10), p.get_block_number()).await;
+        assert!(matches!(outcome, Ok(Err(_))), "the request did not fail at its timeout: {outcome:?}");
+        assert!(started.elapsed() < std::time::Duration::from_secs(3), "{:?}", started.elapsed());
+        assert!(super::RPC_REQUEST_TIMEOUT <= std::time::Duration::from_secs(120));
+    }
 
     /// A second reviewer's M-1 on C-8: the guard reads the pinned chain, then the RPC answers another one (a
     /// load-balanced or reconfigured endpoint). Every transaction the monitor signs must still carry the pinned id,

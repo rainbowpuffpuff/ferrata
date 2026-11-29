@@ -438,32 +438,6 @@ async fn the_candidate_whose_window_ends_first_is_decided_first() {
     assert!(first_read.contains(&hex::encode([9u8; 32])), "the later window was read first: {first_read}");
 }
 
-/// An independent review's M-1: an RPC that accepts the request and never answers does not hold the poll for good; it
-/// fails at its deadline, so the loop goes on to its poll-failed alert and its alert retries.
-#[tokio::test]
-async fn a_poll_over_an_rpc_that_never_answers_fails_at_its_deadline() {
-    #[derive(Clone)]
-    struct Silent;
-    impl tower::Service<RequestPacket> for Silent {
-        type Response = ResponsePacket;
-        type Error = TransportError;
-        type Future = TransportFut<'static>;
-        fn poll_ready(&mut self, _cx: &mut Context<'_>) -> Poll<Result<(), Self::Error>> {
-            Poll::Ready(Ok(()))
-        }
-        fn call(&mut self, _packet: RequestPacket) -> Self::Future {
-            Box::pin(std::future::pending())
-        }
-    }
-    let (mut ctx, _rpc, _log) = fixture("silent-rpc");
-    ctx.chain.p = ProviderBuilder::new().connect_client(RpcClient::new(Silent, true)).erased();
-    let started = std::time::Instant::now();
-    let error = ctx.poll_within(Duration::from_millis(300)).await.unwrap_err();
-    assert!(format!("{error:#}").contains("did not finish"), "{error:#}");
-    assert!(started.elapsed() < Duration::from_secs(3), "{:?}", started.elapsed());
-    assert!(ctx.poll_deadline() >= ctx.chain.tx_timeout + 3 * ctx.cfg.command_timeout, "covers a send and the commands");
-}
-
 /// A second review of the fixes (its H-1): a candidate this monitor cancelled is read again from its cancellation's
 /// block on; when the vault holds it again (a reorganisation took the cancellation away) it is decided again at once,
 /// with a critical alert; while the cancellation holds, it stays cancelled.

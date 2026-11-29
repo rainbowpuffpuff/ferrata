@@ -274,9 +274,11 @@ register a token of a given kind, or a deployer to misconfigure, is ranked by wh
     `FERRATA_ETH_RPC`, the name the host's unit and `bridge.env` give the URL, is kept from every node and alert
     command too (`child_env.rs`); the unit still puts the URL on the monitor's command line (`--rpc`), which a
     deployment holding a keyed URL should replace by `MONITOR_RPC_URL`.
-    A poll is bounded too: past one receipt wait, three command deadlines and a minute it fails and the loop goes on to
-    its `poll-failed` alert and its retries (an RPC call that never answered held the loop for good: an independent
-    review's M-1; `daemon::tests::a_poll_over_an_rpc_that_never_answers_fails_at_its_deadline`, which hangs without it).
+    Every RPC request the monitor makes is bounded (60 s): a request the endpoint accepts and never answers fails, as
+    a failed poll (`poll-failed`), and the loop goes on to its alerts and retries (an RPC call that never answered held
+    the loop for good: an independent review's M-1; `chain::tests::a_request_the_endpoint_never_answers_fails_at_its_timeout`,
+    which waits out its 10-second guard without it). A deadline on the whole poll was tried and dropped: it cut polls
+    that legitimately wait for two receipts or catch up a long log range, losing a mined cancellation's record.
     Candidates are decided in the order their windows end (its M-2, in part;
     `the_candidate_whose_window_ends_first_is_decided_first`; reading the chain's time again after a cancellation was
     tried and dropped: with the node views of the poll's start it could cancel an honest candidate whose tip turned
