@@ -160,8 +160,9 @@ python3 -I scripts/verify.py RFP-021:F.4 --tests --list    # the commands, witho
 python3 -I scripts/verify.py RFP-021:F.4 --tests
 ```
 
-They need their toolchains: Rust (`cargo`), Foundry (`forge`), RISC Zero 3.0.5 (`r0vm`, `scripts/ci/install-risc0.sh`),
-LEZ's sources beside the repository (`scripts/fetch-upstream.sh`), the consensus vectors (`scripts/fetch-vectors.sh`);
+They need their toolchains: Rust (`cargo`), Foundry (`forge`), RISC Zero (`r0vm` 3.1.0 for the bridge and checkpoint
+guests and LEZ v0.4.0's, 3.0.5 for LEZ's release candidates'; `scripts/ci/install-risc0.sh` installs both), LEZ's
+sources beside the repository (`scripts/fetch-upstream.sh`), the consensus vectors (`scripts/fetch-vectors.sh`);
 a missing tool is reported as a skip with the command to run once it is there. All of them take hours on one
 machine. CI's jobs run most of them (`scripts/ci/check-row-tests.py` shows which job runs which test); 40 run only on a
 build machine or by hand (their titles say "not in CI"); 14 are recipes `--tests` lists but never runs, because their
