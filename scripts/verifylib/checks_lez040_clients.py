@@ -25,6 +25,8 @@ HOOK = "scripts/ci/sequencer-roundtrip-hook.sh"  # its published test phrase: th
 MATRIX_1 = "cli/results/v040-version-matrix-1"
 MATRIX_2 = "cli/results/v040-version-matrix-2"
 IMAGE_IDS = "docs/image-ids.md"
+# The rule (B) guest of the recorded v0.4.0 round trips, built before internal review F-1: its docs/image-ids.md row.
+PRE_F1_ROW = "checkpoint_b_lez040_pre_f1"
 RECEIPT_FEE_KEYS = {"gas_exec", "gas_stor", "fee_base", "tip", "refund"}
 V040_BUILTINS = "native token, program loader, system upgrader, clock, fee, bridge, sequencer stake, signature"
 DECODER = ("scripts/verifylib/lez040.py", "scripts/verifylib/lez.py", "scripts/verifylib/__init__.py")
@@ -536,7 +538,8 @@ FULL_STEPS = ROUNDTRIP_STEPS + ("checkpoint journal", "checkpoint accepted", "re
             "journal equal to the native one), accepted by "
             "the vault (its final state the checkpoint's new state, the burn root accepted); the ferrata tool's release "
             "paying out the burnt amount less the relay fee and credited fees, and the same release refused "
-            "(NullifierAlreadyUsed); the programs and guests those of docs/image-ids.md's v0.4.0 rows; ci_zone the "
+            "(NullifierAlreadyUsed); the programs and guests those of docs/image-ids.md's v0.4.0 rows (the rule (B) guest "
+            "its pre-F-1 build's, checkpoint_b_lez040_pre_f1); ci_zone the "
             "committed adapter around ci_zone_040; every statement of the checkpoint (its record, the facts, the vault's "
             "parameters, the relayer's events, the exported chain's tip hash) the words of the journal the guest "
             "computed; the other clients' own outputs (the version match, the monitor's instance with its 2 updates, "
@@ -641,21 +644,23 @@ def run_roundtrip_release(ctx):
                         f"hashes, {cp.get('relinkedBlocks')} relinked blocks): not the sequencer's own")
     exec_line = [l for l in _text(ctx, f"{R}/checkpoint/exec.txt").splitlines() if l.startswith("{")]
     image_ids = _text(ctx, IMAGE_IDS)
-    lez040_id = re.search(r"`checkpoint_b_lez040` \| `(0x[0-9a-f]{64})`", image_ids)
+    # The run's rule (B) guest is checkpoint_b_lez040 before internal review F-1 (17-word journal): docs/image-ids.md
+    # keeps that build under Superseded as `checkpoint_b_lez040_pre_f1` (its v0.4.0 table holds the post-F-1 one).
+    lez040_id = re.search(r"`" + PRE_F1_ROW + r"` \| `(0x[0-9a-f]{64})`", image_ids)
     try:
         ex = json.loads(exec_line[-1])
     except (IndexError, ValueError):
         ex = {}
     if not lez040_id or ex.get("image_id") != lez040_id.group(1) or ex.get("journal_equals_native") is not True:
-        problems.append(f"{R}/checkpoint/exec.txt: the rule (B) guest that ran is not docs/image-ids.md's checkpoint_b_lez040, "
+        problems.append(f"{R}/checkpoint/exec.txt: the rule (B) guest that ran is not docs/image-ids.md's {PRE_F1_ROW}, "
                         "or its journal is not the native one")
     if (cp.get("guest") != "checkpoint_b_lez040" or ex.get("input_bytes") != cp.get("inputBytes")
             or ex.get("journal_bytes") != 17 * 32):
         problems.append(f"{R}/checkpoint/cp-ci-b.json, exec.txt: not checkpoint_b_lez040's checkpoint, or the guest ran on "
                         "another input or journal size")
-    if (str(params.get("checkpointImageIdB", "")).lower() != _docs_image_id(image_ids, "checkpoint_b_lez040")
+    if (str(params.get("checkpointImageIdB", "")).lower() != _docs_image_id(image_ids, PRE_F1_ROW)
             or str(params.get("releaseImageId", "")).lower() != _docs_image_id(image_ids, "release_31")):
-        problems.append(f"{R}/params.json: the vault does not pin docs/image-ids.md's checkpoint_b_lez040 and release_31")
+        problems.append(f"{R}/params.json: the vault does not pin docs/image-ids.md's {PRE_F1_ROW} and release_31")
     user = lambda name: _text(ctx, f"{R}/user/{name}")  # noqa: E731
     _user_outputs(ctx, R, problems, denomination)  # review round 11: not facts.json's summary alone
     # The relayer's own events of the release: its transaction, the relay fee it was paid, the fees it collected.
@@ -674,7 +679,7 @@ def run_roundtrip_release(ctx):
         if len(parts) == 2:
             tools[parts[1].removeprefix("./")] = parts[0]
     for binary, row in (("ferrata_lez.bin", "ferrata_lez_040"), ("ferrata_bridge.bin", "ferrata_bridge_040"),
-                        ("scripted.bin", "scripted_040"), ("checkpoint_b.bin", "checkpoint_b_lez040"),
+                        ("scripted.bin", "scripted_040"), ("checkpoint_b.bin", PRE_F1_ROW),
                         ("release.bin", "release_31")):
         if tools.get(binary) is None or tools.get(binary) != _docs_row(image_ids, row):
             problems.append(f"{ROUNDTRIP_2}/tools.sha256: {binary} is not docs/image-ids.md's {row}")
