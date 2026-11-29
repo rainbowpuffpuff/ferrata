@@ -98,9 +98,13 @@ pub struct Cli {
     /// The default is the 426,340 gas real-seal release in vault/GAS.md plus 40% (596,876), rounded up.
     #[arg(long, env = "FERRATA_MAX_GAS", default_value_t = 600_000, global = true)]
     pub max_gas: u64,
-    /// Required relay-fee margin over estimated gas cost in basis points (1,000: cost x 1.10 must fit the fee).
-    #[arg(long, env = "FERRATA_PROFIT_MARGIN_BPS", default_value_t = 1_000, global = true)]
-    pub profit_margin_bps: u64,
+    /// Relay a paid release only when its fee covers its worst-case gas cost (gas limit x maxFeePerGas) plus this margin,
+    /// in basis points (1,000: cost x 1.10 must fit the fee); a release that does not wait in the inbox. Off when
+    /// absent: the deployed fee schedule's relay fees (0.2% of a 0.001, 0.01 or 0.1 ETH denomination) do not cover a
+    /// release's gas at ordinary prices, so a relayer that must relay them leaves it off. `--max-gas` bounds every
+    /// send either way.
+    #[arg(long, env = "FERRATA_PROFIT_MARGIN_BPS", global = true)]
+    pub profit_margin_bps: Option<u64>,
     /// What one base unit of an ERC-20 is worth in wei, as TOKEN=WEI or TOKEN=WEI/UNITS (WEI per UNITS base units);
     /// repeat per token. A release paying its relay fee in a token without a rate is refused: its fee, in the token's
     /// base units, says nothing about the ETH its gas costs. The rate is the operator's own, static policy.
@@ -474,7 +478,7 @@ struct Daemon {
     import_wait: u64,
     /// `--max-gas`, `--profit-margin-bps`.
     max_gas: u64,
-    profit_margin_bps: u64,
+    profit_margin_bps: Option<u64>,
     /// `--token-wei-per-unit`: (wei, units) per token.
     token_rates: std::collections::BTreeMap<Address, (u128, u128)>,
     /// See [`Fence`]; and the block this round reads at.
@@ -797,23 +801,27 @@ impl Daemon {
         Ok((est.max_fee_per_gas, est.max_priority_fee_per_gas))
     }
 
+    /// The fee a release is priced with: its value in wei ([`Daemon::fee_in_wei`]) when `--profit-margin-bps` is on;
+    /// `None` (no pricing, no valuation) when it is off.
+    fn release_fee(&self, fee: U256, token: Address) -> Result<Option<U256>> {
+        self.profit_margin_bps.map(|_| self.fee_in_wei(fee, token)).transpose()
+    }
+
     /// A paid release must cover the most its transaction can cost, its gas limit at the maxFeePerGas it is signed with,
     /// with the configured margin. `--accept-unpaid` is the explicit opt-in for zero-fee releases. Not paying is a matter
     /// of the price, so the job waits ([`relayer::TEMPORARY`]) until `--max-job-age` rather than being refused at once.
     fn check_release_profit(&self, gas: Option<u64>, max_fee: u128, release_fee: Option<U256>) -> Result<()> {
-        let (Some(gas), Some(fee)) = (gas, release_fee) else { return Ok(()) };
+        let (Some(bps), Some(gas), Some(fee)) = (self.profit_margin_bps, gas, release_fee) else { return Ok(()) };
         if fee.is_zero() && self.r.accept_unpaid {
             return Ok(());
         }
         let cost = U256::from(gas) * U256::from(max_fee);
-        let multiplier =
-            10_000u64.checked_add(self.profit_margin_bps).ok_or_else(|| anyhow!("--profit-margin-bps is too large"))?;
+        let multiplier = 10_000u64.checked_add(bps).ok_or_else(|| anyhow!("--profit-margin-bps is too large"))?;
         let required = (cost * U256::from(multiplier)).div_ceil(U256::from(10_000u64));
         ensure!(
             fee >= required,
             "not profitable at the current gas price: worst-case cost {cost} wei ({gas} gas at maxFeePerGas {max_fee} wei) with \
-             --profit-margin-bps {} needs a relay fee of at least {required} wei; the release pays {fee} wei",
-            self.profit_margin_bps
+             --profit-margin-bps {bps} needs a relay fee of at least {required} wei; the release pays {fee} wei"
         );
         Ok(())
     }
@@ -1543,8 +1551,8 @@ impl Daemon {
                 let (req, input) =
                     self.r.plan_release(&self.p, v, &relayer::unhex(&journal)?, relayer::unhex(&seal)?.into()).await?;
                 let key = format!("release:{:#x}", req.nullifier);
-                let fee = self.fee_in_wei(req.relayFee, req.token)?;
-                let (rc, via) = self.send(input, "release", &key, name, Some(fee)).await?;
+                let fee = self.release_fee(req.relayFee, req.token)?;
+                let (rc, via) = self.send(input, "release", &key, name, fee).await?;
                 self.tokens.insert(req.token);
                 let paid = relayer::relay_fee_paid(&rc, self.r.me);
                 Ok(json!({
@@ -1562,7 +1570,7 @@ impl Daemon {
                 // The relayer's own checks first: nothing is wrapped for a release it would not send (a token fee it
                 // cannot value included).
                 let (req, _) = self.r.plan_release(&self.p, v, &journal, Bytes::new()).await?;
-                self.fee_in_wei(req.relayFee, req.token)?;
+                self.release_fee(req.relayFee, req.token)?;
                 let image = eth::view(&self.p, self.r.vault, IRelayVault::releaseImageIdCall {}, None).await?;
                 let work = self.state.join("wrap").join(hex::encode(&sha2::Sha256::digest(&journal)[..8]));
                 let started = std::time::Instant::now();
@@ -1570,8 +1578,8 @@ impl Daemon {
                 let wrap_s = started.elapsed().as_secs_f64();
                 let (req, input) = self.r.plan_release(&self.p, v, &journal, seal.into()).await?;
                 let key = format!("release:{:#x}", req.nullifier);
-                let fee = self.fee_in_wei(req.relayFee, req.token)?;
-                let (rc, via) = self.send(input, "release", &key, name, Some(fee)).await?;
+                let fee = self.release_fee(req.relayFee, req.token)?;
+                let (rc, via) = self.send(input, "release", &key, name, fee).await?;
                 self.tokens.insert(req.token);
                 let paid = relayer::relay_fee_paid(&rc, self.r.me);
                 Ok(json!({
@@ -2160,7 +2168,7 @@ mod tests {
             max_fee_per_gas: old_max,
             import_wait: 0,
             max_gas: 600_000,
-            profit_margin_bps: 1_000,
+            profit_margin_bps: Some(1_000),
             token_rates: Default::default(),
             fence: Fence::default(),
             at: None,
@@ -2381,7 +2389,7 @@ mod tests {
             max_fee_per_gas: 100_000_000_000,
             import_wait: 60,
             max_gas,
-            profit_margin_bps: 1_000,
+            profit_margin_bps: Some(1_000),
             token_rates: Default::default(),
             fence: Fence::default(),
             at: None,
@@ -2621,6 +2629,25 @@ mod tests {
         assert_eq!(sent.len(), 1, "the lost transaction was resent");
         assert_eq!(sent[0]["gas"], "0x8c322", "at the limit it was first accepted with");
         assert!(lines.lock().unwrap().iter().any(|v| v["event"] == "inflight-gas-above-ceiling"));
+        Ok(())
+    }
+
+    /// The profitability check is the operator's opt-in (`--profit-margin-bps`): without it a release whose fee does not
+    /// cover its gas is still relayed, within `--max-gas` and `--max-fee-per-gas`, and a token fee needs no rate (the
+    /// deployed fee schedule's relay fees never cover a release at ordinary gas prices).
+    #[tokio::test]
+    async fn without_a_profit_margin_releases_are_relayed_within_the_gas_and_fee_ceilings() -> Result<()> {
+        let rpc = Rpc::new(426_340, 1_000_000_000).await;
+        let mut d = daemon(&rpc, "no-margin", 600_000);
+        d.profit_margin_bps = None;
+        assert_eq!(d.release_fee(U256::from(25_000_000u64), Address::repeat_byte(0x55))?, None, "a token needs no rate");
+        let fee = d.release_fee(U256::from(2_000_000_000_000u64), eth::ETH)?; // 0.2% of 0.001 ETH
+        assert_eq!(fee, None);
+        d.send(Bytes::from_static(&[4]), "release", "release:no-margin", None, fee).await?;
+        assert_eq!(rpc.broadcast_count(), 1, "the release is relayed: no margin was asked for");
+        let sent = rpc.state.sent.lock().unwrap();
+        assert_eq!(sent[0]["maxFeePerGas"], "0x7744d640", "still signed with the priced fee fields");
+        assert_eq!(sent[0]["gas"], "0x8c322", "still within --max-gas");
         Ok(())
     }
 

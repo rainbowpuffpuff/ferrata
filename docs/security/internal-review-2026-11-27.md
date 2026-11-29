@@ -41,7 +41,7 @@ fixed.
 |---|---|---|---|---|
 | C-1 | Medium | monitor | One failed send leaves a nonce gap: every later cancel, pause or revoke waits behind it for good | **fixed** (`cb6f0120`) |
 | C-2 | Medium | monitor | A candidate read as gone or stale once, from one unpinned RPC read, is never checked again | **in part** (29 November 2026): pinned reads, Gone/Stale confirmed over three passes and rechecked, the last `--reorg-margin` blocks' logs read again at every poll; the journal-digest comparison open |
-| C-3 | Medium | relayer | No gas ceiling or profitability check: a recipient that burns gas costs the relayer about ten times a release | **fixed on the plain path** (29 November 2026): `--max-gas`; the signed fee fields priced against the fee (`--max-fee-per-gas`, `--profit-margin-bps`), token fees valued (`--token-wei-per-unit`), a price that does not pay waits, resends and bumps priced again (`relayerd::tests`); open: a policy for recipients with code, and on `--send-via logos` the module's own fee fields |
+| C-3 | Medium | relayer | No gas ceiling or profitability check: a recipient that burns gas costs the relayer about ten times a release | **fixed on the plain path** (29 November 2026): `--max-gas` (on by default) and the signed fee fields within `--max-fee-per-gas`; an opt-in profitability check (`--profit-margin-bps`: the signed worst case priced against the fee, token fees valued with `--token-wei-per-unit`, a price that does not pay waits, resends and bumps priced again; `relayerd::tests`); open: a policy for recipients with code, and on `--send-via logos` the module's own fee fields |
 | S-1 | Low | vault | A token hook can retire the vault or finalise a sunset checkpoint inside `deposit`, which then lands anyway | **fixed** (`ad2e91d5`) |
 | S-2 | Low | deploy script | The default release floor is below the largest exit: an admin can set caps that refuse a 10,000-token release or a 0.1 ETH refund for good | **fixed** (`1da2fd28`) |
 | S-3 | Low | verifier check | `check-verifier.sh` trusted `SELECTOR()`: a fake verifier, a fake stop, an owned or tripped stop all passed | **fixed** (`68b3e124`) |
@@ -84,8 +84,11 @@ register a token of a given kind, or a deployer to misconfigure, is ranked by wh
   of its network cost with the relay fee. A recipient could burn the padded limit during its ETH transfer and still
   recover the payout through `owed` (V-6).
 - **Fix (29 November 2026).** `Daemon::with_gas` refuses the padded estimate above `--max-gas`; its default
-  is 600,000 gas, the largest current real-seal release in `vault/GAS.md` (426,340) plus 40% (596,876), rounded up. A
-  release pays only if `gas_limit * maxFeePerGas * (1 + --profit-margin-bps / 10,000)` is at most its relay fee (10%
+  is 600,000 gas, the largest current real-seal release in `vault/GAS.md` (426,340) plus 40% (596,876), rounded up: the
+  burner's tenfold is gone whatever else is configured. The profitability check is the operator's opt-in
+  (`--profit-margin-bps`, off when absent): the deployed fee schedule's relay fees, 0.2% of a 0.001, 0.01 or 0.1 ETH
+  denomination (2 x 10^12 to 2 x 10^14 wei), do not cover a release's 200,000 to 574,000 gas at ordinary prices, so on
+  by default it would stop the network's relayer relaying nearly every release. With it on, a release pays only if `gas_limit * maxFeePerGas * (1 + --profit-margin-bps / 10,000)` is at most its relay fee (10%
   cost margin by default); `--accept-unpaid` is the explicit exception for a zero-fee job. An over-ceiling estimate is
   a final `job-refused` reason; a release that does not pay at the current price waits in the inbox and is tried each
   round until `--max-job-age` (a second reviewer's M-3: one gas spike refused a valid release for good;
