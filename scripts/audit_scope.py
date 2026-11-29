@@ -120,9 +120,14 @@ GROUPS = {
         "FerrataVault EVM bytecode",
         "constructor, receive, fallback and public/external functions",
     ),
+    "vault/src/FerrataVaultV040.sol": (
+        "FerrataVault for LEZ v0.4.0's post-F-1 checkpoint programs: the prover their journal names is paid",
+        "FerrataVaultV040 EVM bytecode (deployed nowhere)",
+        "FerrataVault's, with submitCandidate(Checkpoint, address, bytes)",
+    ),
     "vault/src/FerrataRegistry.sol": (
         "vault token, fee, cap, role and storage-proof library",
-        "FerrataRegistry library; linked into FerrataVault",
+        "FerrataRegistry library; linked into FerrataVault and FerrataVaultV040",
         "publishListing external; other functions called by the vault",
     ),
     "vault/src/interfaces/": (
