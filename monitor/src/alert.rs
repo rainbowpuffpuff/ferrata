@@ -204,6 +204,39 @@ pub fn run_with_limits(
     collected
 }
 
+/// Runs an alert command for its exit status alone: `input` on its standard input, its output discarded, its process
+/// group killed if it has not exited by the deadline. A pager that exits 0 has delivered, even if it leaves a child
+/// running (a background `curl`, say): waiting for that child to close captured pipes counted such a pager as failed
+/// and paged again at every retry (a second review of the fixes). Its children are not killed after a success.
+pub fn run_for_status(mut command: Command, input: &[u8], timeout: Duration) -> Result<ExitStatus> {
+    let deadline = Instant::now().checked_add(timeout).context("the command timeout is too large")?;
+    command.stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null());
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt as _;
+        command.process_group(0);
+    }
+    let mut child = command.spawn().context("starting the command")?;
+    let process_group = child.id();
+    if let Some(mut pipe) = child.stdin.take() {
+        let bytes = input.to_owned();
+        // A command that exits without reading its input only breaks this writer's pipe.
+        std::thread::spawn(move || {
+            let _ = pipe.write_all(&bytes);
+        });
+    }
+    loop {
+        if let Some(status) = child.try_wait().context("waiting for the command")? {
+            return Ok(status);
+        }
+        if Instant::now() >= deadline {
+            kill_command(&mut child, process_group);
+            bail!("the command timed out after {timeout:?}");
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
 /// A command's exit status, including timeout handling by [`run_with_timeout`].
 pub fn require_success(command: Command, input: Option<&[u8]>, timeout: Duration) -> Result<Output> {
     let out = run_with_timeout(command, input, timeout)?;
@@ -287,7 +320,9 @@ impl Alerts {
     /// (nothing without a command).
     pub fn run_cmd(&self, line: &str, timeout: Duration) -> Result<()> {
         let Some(cmd) = &self.cmd else { return Ok(()) };
-        require_success(shell(cmd), Some(line.as_bytes()), timeout).map(drop).context("the alert command")
+        let status = run_for_status(shell(cmd), line.as_bytes(), timeout).context("the alert command")?;
+        ensure!(status.success(), "the alert command exited with {status}");
+        Ok(())
     }
 
     /// Emits `{ts, level, kind, chainTime, ...fields}` to every sink at once. Failures to deliver are reported on
@@ -363,6 +398,28 @@ mod tests {
         assert_eq!(MAX_STDOUT, 16 << 20);
         let e = run_with_timeout(shell("head -c 17000000 /dev/zero"), None, Duration::from_secs(20)).unwrap_err();
         assert!(format!("{e:#}").contains("more than 16777216 bytes"), "{e:#}");
+    }
+
+    /// A second review of the fixes: a pager that exits 0 has delivered, even with a child of its own still running
+    /// on its output; one that fails or hangs has not.
+    #[test]
+    fn an_alert_command_is_judged_by_its_exit_status() {
+        let got = marker("pager-got");
+        let alerts = Alerts {
+            cmd: Some(format!("cat > {}; (sleep 5) & exit 0", got.display())),
+            cmd_level: Some(Level::Info),
+            ..Alerts::default()
+        };
+        let started = Instant::now();
+        alerts.run_cmd("the alert line", Duration::from_secs(3)).expect("a pager that exited 0 delivered");
+        assert!(started.elapsed() < Duration::from_secs(2), "waited for the pager's child: {:?}", started.elapsed());
+        assert_eq!(std::fs::read_to_string(&got).unwrap(), "the alert line");
+        let failing = Alerts { cmd: Some("cat > /dev/null; exit 3".into()), ..Alerts::default() };
+        assert!(failing.run_cmd("x", Duration::from_secs(3)).is_err(), "exit 3 is not a delivery");
+        let hanging = Alerts { cmd: Some("sleep 30".into()), ..Alerts::default() };
+        let started = Instant::now();
+        assert!(hanging.run_cmd("x", Duration::from_millis(200)).is_err());
+        assert!(started.elapsed() < Duration::from_secs(2));
     }
 
     #[test]

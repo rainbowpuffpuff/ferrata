@@ -264,6 +264,9 @@ register a token of a given kind, or a deployer to misconfigure, is ranked by wh
   - *A third reading of these fixes.* A critical alert (a cancellation, a pause, a revocation, `would-cancel`) owed
     to the alert command is written to the state file at once rather than at the poll's save, which a crash between
     them lost (`daemon::tests::a_critical_alert_is_saved_at_once`).
+    The alert command is judged by its exit status, its output discarded: a pager that exits 0 has delivered even if
+    a child of its own (a background `curl`) still runs, where waiting for that child's pipes counted it as failed and
+    paged again at every retry (`alert::tests::an_alert_command_is_judged_by_its_exit_status`).
 
 ### C-5 (Low) — only Sepolia uses the Sepolia proxy
 
