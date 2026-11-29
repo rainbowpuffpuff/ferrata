@@ -33,8 +33,10 @@ word 17, and `FerrataVaultV040` credits that prover, whoever submits. The run ab
 and verified by RISC Zero's verifier 3.1.0 in `FerrataVaultV040` ([`e2e/runs/zone-bridge-v040-f1/`](../../e2e/runs/zone-bridge-v040-f1/README.md),
 `vault/test/real/ZoneBridgeV040F1.t.sol`). The ids below are the post-F-1 ones; the pre-F-1 pair must not be deployed.
 Choose the checkpoint-fee recipient (an address that can call the vault's `claimOwed`, e.g. the operator's) and set it
-on the bridge host as `FERRATA_CHECKPOINT_PROVER` (the host's checkpoint job passes it to `realblocks-crown --prover`;
-it refuses to build a v0.4.0 checkpoint without it).
+on the bridge host as `FERRATA_CHECKPOINT_PROVER` in `/etc/ferrata/bridge.env` (`ferrata-bridge-start` does not write
+it; §3's command below adds it): the host's checkpoint job (`ferrata-bridge-checkpoint`) passes it to `realblocks-crown
+--prover` when that binary is the v0.4.0 build, and builds no v0.4.0 checkpoint without a nonzero address there. The
+relayer then submits each 18-word checkpoint job as `submitCandidate(c, prover, seal)`.
 
 The bridge's v0.4.0 programs and tools (all built from this tree; ids as RISC Zero 3.1.0 computes them):
 
@@ -247,6 +249,7 @@ refuses to run without the table. install.sh records the host's tag in `/etc/fer
 "$D" sh 'FERRATA_LEZ_TAG=v0.4.0 FERRATA_CHECKPOINT_IMAGE_A=0x250c31cea8db607a4bb0f130603b3369fde3ffbf1259d59cb53157217e38f34f FERRATA_CHECKPOINT_IMAGE_B=0x839ee9f3080e5061d351ad2abd60615fd362048254a603f0870f3cae809cc61b /opt/ferrata/bin/ferrata-bridge-configure --vault 0xNEW_PREDICTED_VAULT'
 MODAL_PROFILE=OWNER_PROFILE modal run vault/script/deploy_sepolia.py --params P.json --freeze-authority 0xOWNER --watchers 0xWATCHER --expect-vault 0xNEW_PREDICTED_VAULT --dry
 MODAL_PROFILE=OWNER_PROFILE modal run vault/script/deploy_sepolia.py --params P.json --freeze-authority 0xOWNER --watchers 0xWATCHER --expect-vault 0xNEW_PREDICTED_VAULT
+"$D" sh 'grep -q "^FERRATA_CHECKPOINT_PROVER=" /etc/ferrata/bridge.env || echo "FERRATA_CHECKPOINT_PROVER=0xYOUR_FEE_RECIPIENT" >> /etc/ferrata/bridge.env'
 "$D" sh '/opt/ferrata/bin/ferrata-bridge-start --vault 0xNEW_PREDICTED_VAULT --dry && /opt/ferrata/bin/ferrata-bridge-start --vault 0xNEW_PREDICTED_VAULT && /opt/ferrata/bin/ferrata-bridge-lez-init --send && /opt/ferrata/bin/ferrata-bridge-attestor setup && systemctl enable --now ferrata-bridge-attestor ferrata-bridge-import.timer'
 ```
 
