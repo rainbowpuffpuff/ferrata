@@ -46,7 +46,7 @@ guarantee away. The rest are documented below with the reason they were not fixe
 | F-1 | Low | vault, fee code | A cancelled or revoked candidate's public seal can be resubmitted by anyone, who then takes its checkpoint fees | **fixed on the LEZ v0.4.0 path** (`e2bf4168`, `8b468ca6`, 29 Nov 2026: the v0.4.0 checkpoint programs name the fee recipient, `FerrataVaultV040` pays it; a watcher that also proves can still cancel and replace with its own proof, section 2); **open on rc3** (FerrataVault v5 and the release candidates' programs, unchanged) |
 | V-1 | Low | vault | A token the admin registers with a large `unitWeight` can use the shared global release bucket up, floor or not | documented |
 | C-4 | Low | monitor | The watcher key in `--key-env` is inherited by every `sh -c` child; node and alert commands have no timeout | **fixed in code**: `--command-timeout` and environment/file-only key delivery, `command_timeout.rs`, `child_env.rs`, `test_bridge_keys.sh`; the parent's `/proc` needs the documented operator credential setup |
-| C-5 | Low | `deploy.sh` | A Hoodi or Holesky RPC is routed through the Sepolia proxy | **fixed**: `pubnet_deployment_network`, `test-deploy-network.sh` |
+| C-5 | Low | `deploy.sh` | A Hoodi or Holesky RPC is routed through the Sepolia proxy | **fixed**: `pubnet_deployment_network` (loopback by host only), a reused proxy must serve the requested network; `test-deploy-network.sh`, `test_pubnet_reuse.sh` |
 | C-6 | Low | `admin.sh` | No chain or code check (an action on an empty address reports success); `--password` on argv; global caps shown as ETH | **fixed** (chain pin added; argv passwords removed and raw value units restored; `test-admin-security.sh`) |
 | C-7 | Low | relayer | No replacement of a stuck transaction; a job is booked at the first receipt | **fixed in the plain send path** (same-nonce 12.5% fee-bump after a configurable wait, capped at 100 gwei by default; `relayerd::tests`) |
 | C-8 | Low | monitor, relayer, `admin.sh` | The chain id is not pinned | **in part**: configuration pins required and `eth_chainId` re-read before sends (`test-admin-security.sh`, `chain_id.rs`); the id the local signer signs with is not yet the pinned one |
@@ -226,6 +226,15 @@ register a token of a given kind, or a deployer to misconfigure, is ranked by wh
 - **Test.** `vault/script/test-deploy-network.sh`: direct routing cases plus the real `deploy.sh` with stand-in `cast`
   and proxy launcher. Sepolia records `--network sepolia`; Hoodi and Holesky name their chain id in a refusal and leave
   the proxy-call record empty. No network is used.
+- **Later the same day.** Loopback is decided by the URL's host alone (an `http`, `https`, `ws` or `wss` authority
+  without userinfo: `localhost`, `127.0.0.1` or `[::1]`, optional numeric port); the earlier pattern took
+  `https://evil.example/?a=http://localhost:1` for a loopback RPC. A second reviewer's L-3: `pubnet_up` reused any
+  answering proxy of the same journal, so a Sepolia proxy left running (or named by `PUBNET_URL`) served a later run
+  that asked for a local fork. `pubnet_status` now names the proxy's network and a proxy is reused only for the same
+  one; another network stops the run (`deploy.sh` exit 1) without a second proxy on the journal; one that names none
+  is not reused. `scripts/test_pubnet_reuse.sh` (stand-in proxies on loopback: a mismatch through `PUBNET_URL` and
+  through `<state>/port`, a match, an older status) and the host cases in `test-deploy-network.sh` fail on the
+  earlier `pubnet.sh`.
 
 ### F-1 (Low), on the LEZ v0.4.0 path only — the checkpoint fee follows the proof, not its sender
 
@@ -420,6 +429,7 @@ bash vault/script/test-check-verifier-local.sh                    # anvil
 bash vault/script/test-admin.sh                                   # anvil; C-6
 cd monitor && cargo test --locked --test nonce --test chain_id --test child_env --test command_timeout  # nonce/chain_id: anvil
 bash vault/script/test-deploy-network.sh                              # C-5, no network
+bash scripts/test_pubnet_reuse.sh                                     # C-5, loopback stand-ins only
 bash deploy/testnet/tests/test_bridge_keys.sh                        # C-4 host setup, throwaway key only
 python3 -I deploy/testnet/tests/test_units.py
 cd cli && cargo test --locked --lib relayerd::tests  # anvil; C-7

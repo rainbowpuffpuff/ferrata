@@ -85,6 +85,10 @@ security-review:
     bash vault/script/test-check-verifier-local.sh
     python3 -I scripts/verify.py r8-risc0-selectors r8-phase-split
     python3 -I scripts/test_verify_sec.py
+    bash vault/script/test-admin-security.sh
+    bash vault/script/test-deploy-network.sh
+    bash scripts/test_pubnet_reuse.sh
+    bash deploy/testnet/tests/test_bridge_keys.sh
 
 # Print the commands CI's jobs run, as scripts/ci/ci_model.py reads the workflows (one job, several, or all).
 ci-commands *jobs:

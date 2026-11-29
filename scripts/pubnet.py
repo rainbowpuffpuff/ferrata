@@ -1050,8 +1050,8 @@ class Proxy:
 
     def dispatch(self, method: str, params: list, stage: str):
         if method == "pubnet_status":  # answered here, without the network: is this the proxy of that journal?
-            return {"journal": os.path.abspath(self.journal.path), "sender": self.sender, "pid": os.getpid(),
-                    "endpoints": len(self.net.urls)}
+            return {"journal": os.path.abspath(self.journal.path), "network": self.net.network,
+                    "sender": self.sender, "pid": os.getpid(), "endpoints": len(self.net.urls)}
         if method == "eth_chainId":
             if self.chain is None:
                 self.chain = self.net.call("eth_chainId", [])

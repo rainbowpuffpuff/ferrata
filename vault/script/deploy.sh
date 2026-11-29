@@ -61,7 +61,13 @@ mkdir -p "$(dirname "$FERRATA_OUT")"
 logs="${FERRATA_LOG_DIR:-broadcast/deploy-logs/$(basename "$FERRATA_OUT" .json)}"
 mkdir -p "$logs"
 network="$(pubnet_deployment_network "$chain" "$rpc")" || exit 1
-pubnet_up "$network" "$logs/net" "$ETH_FROM" "$rpc" || { echo "deploy.sh: the network proxy did not start" >&2; exit 75; }
+proxy_rc=0
+pubnet_up "$network" "$logs/net" "$ETH_FROM" "$rpc" || proxy_rc=$?
+if [ "$proxy_rc" != 0 ]; then
+  echo "deploy.sh: the network proxy did not start" >&2
+  [ "$proxy_rc" != 2 ] || exit 1
+  exit 75
+fi
 case "$rpc" in "$PUBNET_URL"*) ;; *) rpc="$PUBNET_URL/deploy" ;; esac
 sign=()
 if [ "${FERRATA_UNLOCKED:-0}" = 1 ]; then
