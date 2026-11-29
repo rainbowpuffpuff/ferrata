@@ -377,7 +377,7 @@ class EvidenceRows(TamperCase):
             ("docs/EVIDENCE.md", "22 more of 3.0.0", "21 more of 3.0.0", "EVIDENCE row 273"),
             ("docs/requirements-status.md", "672 updates to 26 Nov 2026", "673 updates to 26 Nov 2026", "RFP-022 S.1"),
             ("docs/requirements-status.md", "14 of 14 steps (row 274", "15 of 15 steps (row 274", "RFP-022 R.10"),
-            ("docs/requirements-status.md", "66 of the 68 run in CI (56 of 59", "67 of the 68 run in CI (57 of 59",
+            ("docs/requirements-status.md", "67 of the 68 run in CI (56 of 59", "68 of the 68 run in CI (57 of 59",
              "RFP-022 R.11"),
             ("docs/VERIFY.md", f"{VERIFY_NO_CI} run only on a", f"{VERIFY_NO_CI + 100} run only on a", "docs/VERIFY.md"))
         for rel, old_, new_, where in cases:

@@ -1125,9 +1125,10 @@ tests = [
 id = "RFP-022 R.14"
 tests = [
   { path = "scripts/test-deploy-local.sh", kind = "test", ci = "box", run = "scripts/test-deploy-local.sh RELEASE_DIR WORK_DIR" },
+  { path = "scripts/test_deploy_sepolia.py", kind = "test", ci = "vault" },
   { path = "docs/guides/deployer-guide.md", kind = "document" },
 ]
-note = "the deployer guide (registering tokens, fees, admin and freeze authorities, the finality depth) is a first draft here; scripts/deploy-testnet.sh deploys from a verified release and was tested on anvil (EVIDENCE row 53) and four vaults were deployed on Sepolia by its script (rows 26, 41, 91); no second deployer has followed it in this tree. No CI test: the deployer journey is a second deployer following the guide from a fresh clone (branch rfp-docs-final: e2e/seqnet/run.sh deployer, a LEZ zone built from source and the vault on anvil, 702 s on the build box after the build); scripts/test-deploy-local.sh needs a built release directory; neither is wired into CI"
+note = "the deployer guide (registering tokens, fees, admin and freeze authorities, the finality depth) is a first draft here; scripts/deploy-testnet.sh deploys from a verified release and was tested on anvil (EVIDENCE row 53) and four vaults were deployed on Sepolia by its script (rows 26, 41, 91); no second deployer has followed it in this tree. The vault CI job runs scripts/test_deploy_sepolia.py on a local anvil: the deployment tool's configuration and program checks, dry and signed paths, preflight refusals, idempotence and resume. The full deployer journey is a second deployer following the guide from a fresh clone (branch rfp-docs-final: e2e/seqnet/run.sh deployer, a LEZ zone built from source and the vault on anvil, 702 s on the build box after the build); scripts/test-deploy-local.sh needs a built release directory; neither of those two is wired into CI"
 
 [[row]]
 id = "RFP-022 R.14"
