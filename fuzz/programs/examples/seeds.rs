@@ -166,6 +166,15 @@ fn main() {
         BridgeMessage::Echo { nonce: holder },
         BridgeMessage::Read,
         BridgeMessage::ExtendFees { config_id: cid, token, index: 0, schedule: None, count: 1 },
+        BridgeMessage::CollectFees {
+            config_id: cid,
+            token,
+            record_slot: 64,
+            limit: 100,
+            proof: ferrata_lez_bridge_wire::VaultProof::default(),
+        },
+        BridgeMessage::AccrueFees { config_id: cid, token, total: amount, limit: 100 },
+        BridgeMessage::MintFees { config_id: cid, token, amount: 100 },
     ];
     let encoded: Vec<Vec<u8>> = built.iter().map(|m| borsh::to_vec(m).unwrap()).collect();
     for m in &encoded {
@@ -185,8 +194,8 @@ fn main() {
         seeds.entry("bridge_wire").or_default().insert(with(&[0], m));
         let Ok(decoded) = borsh::from_slice::<BridgeMessage>(m) else { continue };
         let len = u16::try_from(m.len()).unwrap_or(u16::MAX).to_le_bytes();
-        for mode in 0u8..8 {
-            for flags in [8u8, 8 | 2] {
+        for mode in (0u8..8).chain([16]) {
+            for flags in [8u8, 8 | 2, 8 | 32] {
                 let seed = [&[mode, flags][..], &len, m].concat();
                 seeds.entry("bridge_handle").or_default().insert(seed);
             }

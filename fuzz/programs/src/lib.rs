@@ -128,6 +128,12 @@ pub fn names(m: &w::BridgeMessage) -> Names {
             n.config_id = *config_id;
             n.token = *token;
         }
+        M::CollectFees { config_id, token, .. }
+        | M::AccrueFees { config_id, token, .. }
+        | M::MintFees { config_id, token, .. } => {
+            n.config_id = *config_id;
+            n.token = *token;
+        }
         M::Transfer { config_id, token, to, .. } | M::Credit { config_id, token, to, .. } => {
             n.config_id = *config_id;
             n.token = *token;
@@ -137,10 +143,10 @@ pub fn names(m: &w::BridgeMessage) -> Names {
     n
 }
 
-/// One of the program's actors named by `n` (mode 0..=7).
+/// One of the program's actors named by `n` (mode 0..=8).
 pub fn actor(mode: u8, n: &Names) -> Actor {
     let p = program();
-    match mode % 8 {
+    match mode % 9 {
         0 => w::config_actor(p, &n.config_id),
         1 => w::token_actor(p, &n.config_id, &n.token),
         2 => w::root_actor(p, &n.config_id, n.leaf_count),
@@ -148,7 +154,8 @@ pub fn actor(mode: u8, n: &Names) -> Actor {
         4 => w::holder_actor(p, &n.config_id, AccountId::new(n.account)),
         5 => w::burn_actor(p, &n.config_id, &n.note),
         6 => w::own_actor(p, AccountId::new(n.account)),
-        _ => Actor::new(AccountId::new(n.account), p),
+        7 => Actor::new(AccountId::new(n.account), p),
+        _ => w::fees_actor(p, &n.config_id, &n.token),
     }
 }
 
@@ -187,3 +194,6 @@ pub fn recorded_rule_b_input() -> Vec<u8> {
     let at = recorded.len() - (4 + attestor_core::SIGNED_ATTESTATION_LEN + 4);
     [&recorded[..at], &producer[..], &recorded[at..]].concat()
 }
+
+#[cfg(test)]
+mod tests;

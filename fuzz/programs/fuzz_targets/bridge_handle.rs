@@ -1,10 +1,11 @@
 //! The bridge program's own `handle` (the guest's source, compiled on the host) over a sequence of
 //! up to six deliveries to one actor, its state carried from one to the next as LEZ carries it.
 //!
-//! Input: `mode` (bits 0-2: which actor receives, named by the first message's fields; bit 3: an
-//! initial state follows as `u16 len ‖ bytes`), then steps `flags ‖ u16 len ‖ message`, where
-//! flags bits 0-2 pick the sender (none, the actor the state waits for, an actor named by the
-//! message, the receiver itself) and bit 3 sets `is_authorized`.
+//! Input: `mode` (bits 0-2 and 4: which actor receives, named by the first message's fields,
+//! `fees(cid, token)` included; bit 3: an initial state follows as `u16 len ‖ bytes`), then steps
+//! `flags ‖ u16 len ‖ message`, where flags bits 0-2 pick the sender (none, the actor the state
+//! waits for, an actor named by the message, the receiver itself), bit 3 sets `is_authorized`, and
+//! bit 5 makes the sender `fees(cid, token)`.
 //!
 //! Properties, every delivery: no panic (overflow checks on); a refusal is a code of the
 //! program's block (240..=255), never 0, which would end the guest as a success with nothing
@@ -62,9 +63,10 @@ fuzz_target!(|data: &[u8]| {
         let Some(message) = chunk(&mut data) else { return };
         let decoded = borsh::from_slice::<BridgeMessage>(message).ok();
         let n = decoded.as_ref().map(names).unwrap_or(Names::default());
-        let to = *receiver.get_or_insert_with(|| actor(mode & 7, &n));
+        let to = *receiver.get_or_insert_with(|| actor((mode & 7) | ((mode >> 4) & 1) << 3, &n));
         let current = if state.is_empty() { None } else { borsh::from_slice::<BridgeState>(&state).ok() };
         let from = match flags & 7 {
+            _ if flags & 32 != 0 => Some(actor(8, &n)),
             0 => None,
             1 => current.as_ref().and_then(awaited),
             7 => Some(to),
