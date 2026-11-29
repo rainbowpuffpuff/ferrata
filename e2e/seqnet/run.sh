@@ -18,6 +18,10 @@
 #   run.sh lezcore NAME   ferrata_bridge_module in a headless Logos Core beside lez_core: the module's LEZ reads, the
 #                         private holding and the private claim and burn through lez_core, each beside the plain path
 #                         (seqnet-chain) (hook-lezcore.sh)
+#   run.sh lezkill NAME   the same Logos Core, lez_core's wallet behind e2e/netfault/holdproxy.py: the private claim's
+#                         proven transaction trapped at the proxy, the module and lez_core SIGKILLed before it is sent,
+#                         the chains read, the modules loaded again and the claim made again, then the burn and the
+#                         release (R.7; hook-lezkill.sh)
 #   run.sh deployer NAME  a second deployer's own configuration (docs/guides/deployer-guide.md §11): the vault by
 #                         vault/script/deploy.sh with its FERRATA_* settings and RISC Zero's own Groth16 verifier, the LEZ
 #                         configuration with its roles and caps (CROWN_ADMIN and CROWN_FREEZE_AUTHORITY, by default
@@ -214,7 +218,7 @@ case "${1:-}" in
   build-miniapp) build_miniapp ;;
   build-logoseth) build_logoseth ;;
   build-lezcore) build_lezcore "${2:-all}" ;;
-  cli|miniapp|lezcore|basecamp|deployer|logoseth|robust|gasdrop)
+  cli|miniapp|lezcore|lezkill|basecamp|deployer|logoseth|robust|gasdrop)
     NAME="${2:?run.sh $1 NAME}"
     # The tools are rebuilt first (incremental), so that a run uses this tree's (a restored box may hold older ones).
     build > "$T/logs/build-before-$NAME.log" 2>&1 || { tail -n 20 "$T/logs/build-before-$NAME.log"; die "build"; }

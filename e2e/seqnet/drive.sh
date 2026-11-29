@@ -57,6 +57,16 @@ done
 cp "$T/crown-lez/bundle.tar.zst" "$VOL/bundle.tar.zst"
 echo "bundle ($(basename "${SEQNET_BUNDLE:-bundle-crown-live-3.tar.zst}") repacked with this tree's crown-driver and session.sh) sha256 $(sha256sum "$VOL/bundle.tar.zst" | cut -c1-64)" >> "$RUN/programs.txt"
 export CROWN_LEZ_VOL="$VOL" CROWN_LEZ_WORK="$W/zone" CROWN_CHAIN=stand-in
+# The stand-in light client's bootstrap must be recent: LEZ stamps its blocks with this machine's clock, and the driver's
+# fixed default slot's Init window ended on 25 November 2026 ("Execution outside of the validity window"). 64 slots into
+# Sepolia's current sync-committee period (the previous one in its first 600 slots), as checkpoint/attestor/zone-bridge.sh
+# chooses it; one slot for sessions A and X. A CROWN_STAND_IN_SLOT given by the caller is kept.
+if [ -z "${CROWN_STAND_IN_SLOT:-}" ]; then
+  now_slot=$(( ($(date +%s) - 1655733600) / 12 )); period=$(( now_slot / 8192 ))
+  if [ $(( now_slot - period * 8192 )) -ge 600 ]; then CROWN_STAND_IN_SLOT=$(( period * 8192 + 64 )); else CROWN_STAND_IN_SLOT=$(( (period - 1) * 8192 + 64 )); fi
+  export CROWN_STAND_IN_SLOT
+fi
+say "the stand-in beacon chain's bootstrap slot: $CROWN_STAND_IN_SLOT (CROWN_STAND_IN_SLOT)"
 
 # ---- 1. LEZ session A -------------------------------------------------------------------------------
 say "LEZ session A: a new zone, the programs, the stand-in instance"

@@ -1,0 +1,211 @@
+#!/usr/bin/env bash
+# e2e/seqnet's hook for RFP-022 R.7 inside Logos Core: the module killed between a private claim's proof and its sending
+# (run.sh lezkill NAME). lez/crown/session.sh x runs it while the zone runs; drive.sh has made the vault on anvil.
+# ferrata_bridge_module in a headless Logos Core beside lez_core with our patch (run.sh build-lezcore), as hook-lezcore.sh:
+#   1. seqnet-chain (the plain path: the zone's history and Ethereum, the reads kept beside lez_core's) and a headless
+#      Logos Core with the module and lez_core; lez_core's copy of the user's LEZ wallet names e2e/netfault/holdproxy.py
+#      in front of the zone's sequencer (every request forwarded unless the proxy is told otherwise);
+#   2. the user's private deposit through the module, the operator's import and the gas drop's stand-in (ops.sh);
+#   3. the kill: the proxy told `trap sendTransaction`, the module's private claim made (lez_core's wallet executes and
+#      proves it inside Logos Core, then sends it): the proven transaction reaches the proxy, which holds it and never
+#      forwards it; then every module host of the session SIGKILLed (ferrata_bridge_module's and lez_core's: the claim's
+#      job and its proof were in their memory);
+#   4. read from the chains, not through the module (ops.sh chain: the sequencer's own blocks through seqnet-txs): no
+#      transaction applied on LEZ since the kill while the zone went on making blocks; the proxy's log: one
+#      sendTransaction trapped, none forwarded;
+#   5. the modules loaded again in the same Logos Core, the session opened again on the same wallet files (nothing the
+#      killed run left was removed): the deposit claimable and no private holding (the module's scan, which reads the
+#      deposit's nullifier account on LEZ), the claim made again and applied once (one private transaction, the bridge's
+#      Issue visible), then the private burn and the release to a fresh address as hook-lezcore.sh (the entitlement
+#      intact to Ethereum).
+# Every check in $RUN/lezkill/checks.txt (PASS or FAIL); every module call in calls.jsonl; the proxy's log, the killed
+# processes, each chain reading.
+set -uo pipefail
+. "$SEQNET_ENV"
+. "$REPO/e2e/seqnet/common.sh"
+M="$RUN/lezkill"; mkdir -p "$M"; : > "$M/checks.txt"
+CHAIN_PORT=18700
+LOGOSCTL="$T/logos/logosctl"; LGX_DIR="$T/logos/lgx-ferrata_bridge_module"; LEZ_PATCHED="$T/logos/lgx-lez_core-patched"
+for x in "$LOGOSCTL" "$LGX_DIR" "$LEZ_PATCHED"; do [ -e "$x" ] || die "run.sh build-lezcore first ($x missing)"; done
+fails=0
+check() { # NAME EXPECTED ACTUAL
+  local line; if [ "$2" = "$3" ]; then line="PASS $1"; else line="FAIL $1: expected [$2], got [$3]"; fails=$((fails + 1)); fi
+  echo "$line" >> "$M/checks.txt"; say "R.7: $line"
+}
+
+# 1. The chain service (the plain path), and the proxy in front of the sequencer for lez_core's wallet.
+mkdir -p "$W/relayer-inbox"
+"${PROVE[@]}" "$BIN/seqnet-chain" --listen "127.0.0.1:$CHAIN_PORT" --eth-rpc "$RPC" --chain-id 11155111 --vault "$VAULT" --from-block "$FROM" \
+  --keystore "$KEYSTORE" --password-file "$U/eth.pass" --sequencer "$SEQ" --seed "$U/seed.txt" --lez-wallet "$U/lez-wallet" \
+  --lez-password-file "$U/lez.pass" --bridge-account "$BRIDGE" --bridge-program "$BRIDGE_BIN" --relayer-bin "$BIN/ferrata-relayer" \
+  --relayer "$RELAYER" --relayer-state "$W/relayer" --relayer-inbox "$W/relayer-inbox" --mock "$MOCK" --prover "$DEPLOYER" \
+  --release-image-id "$RELEASE_ID" --log "$M/chain-calls.jsonl" --proofs "$PROOFS" > "$W/seqnet-chain.log" 2>&1 &
+CHAIN_PID=$!
+for _ in $(seq 120); do curl -fsS -m 2 -d '{"method":"module.info","params":{}}' "http://127.0.0.1:$CHAIN_PORT/" > /dev/null 2>&1 && break; sleep 1; done
+kill -0 $CHAIN_PID 2>/dev/null || { tail -n 20 "$W/seqnet-chain.log"; die "seqnet-chain did not start"; }
+HP="$W/holdproxy"; mkdir -p "$HP"; echo pass > "$HP/ctl"
+python3 -I "$REPO/e2e/netfault/holdproxy.py" --upstream "$SEQ" --port-file "$HP/port" --ctl "$HP/ctl" --log "$M/holdproxy.jsonl" \
+  > "$HP/proxy.log" 2>&1 &
+HP_PID=$!
+for _ in $(seq 50); do [ -s "$HP/port" ] && break; sleep 0.2; done
+[ -s "$HP/port" ] || die "holdproxy did not start"
+PROXY="http://127.0.0.1:$(cat "$HP/port")"
+say "seqnet-chain on 127.0.0.1:$CHAIN_PORT; holdproxy $PROXY in front of the sequencer $SEQ (lez_core's wallet only)"
+
+# Logos Core (sockets in a short TMPDIR: a Unix socket path holds 107 bytes).
+LT="$BESIDE_SHORT"; mkdir -p "$LT"
+dmode=(env RISC0_DEV_MODE=1); [ "$PROOFS" = real ] && dmode=(env -u RISC0_DEV_MODE)
+S="$W/core"
+ctl() { TMPDIR="$LT" "$LOGOSCTL" --config-dir "$S" "$@"; }
+core_start() {
+  mkdir -p "$S.home"
+  # lez_core proves private transactions inside its module process: the zone's r0vm on its PATH and as RISC0_SERVER_PATH.
+  "${dmode[@]}" RISC0_SERVER_PATH="${RISC0_SERVER_PATH:-}" PATH="${ZONE_BIN:-/nonexistent}:$PATH" TMPDIR="$LT" HOME="$S.home" \
+    "$LOGOSCTL" --config-dir "$S" daemon start --detach >> "$M/logos-daemon.txt" 2>&1
+}
+modules_up() { # load lez_core and the module (installed once)
+  ctl module load lez_core >> "$M/logos-daemon.txt" 2>&1 && ctl module load ferrata_bridge_module >> "$M/logos-daemon.txt" 2>&1
+}
+# The processes of this session: the daemon (--config-dir S) and every module host (logos_host ... S/...), as
+# modules/scripts/send-stack-kill.sh finds them.
+host_pids() {
+  local p a
+  for p in $(pgrep -f logos_host 2>/dev/null); do
+    a=$(tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null) || continue
+    case "$a" in *"$S/"*) echo "$p" ;; esac
+  done
+}
+kill_hosts() { # every module host of the session, SIGKILL; each command line in kills.log first
+  local p pids; pids="$(host_pids)"
+  for p in $pids; do printf '%s\t%s\n' "$p" "$(tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null | sed "s#$W/#<work>/#g; s#$T/#<tmp>/#g" | cut -c1-300)" >> "$M/kills.log"; done
+  for p in $pids; do kill -9 "$p" 2>/dev/null; done
+  for p in $pids; do for _ in $(seq 50); do kill -0 "$p" 2>/dev/null || break; sleep 0.1; done; done
+  echo "$pids" | wc -w
+}
+n=0
+call() { # METHOD JSON: one call of the module's wallet, as the mini-app's view makes it; the line in calls.jsonl
+  local method="$1" params="$2" req out rc t0 ms reply
+  n=$((n + 1)); req="$W/req-$n.json"
+  jq -c -n --arg m "$method" --argjson p "$params" '{method: $m, params: $p}' > "$req"
+  t0=$(date +%s%N)
+  out="$(ctl --timeout 3600000 call ferrata_bridge_module wallet "@$req" --json < /dev/null 2> "$W/call-$n.err")"; rc=$?
+  ms=$(( ($(date +%s%N) - t0) / 1000000 ))
+  reply="$(echo "$out" | jq -c '.result | if type == "string" then (fromjson? // .) else . end' 2>/dev/null)"
+  [ -n "$reply" ] || reply="$(jq -c -n --arg o "$out" --arg e "$(head -c 400 "$W/call-$n.err")" '{ok: false, error: ("logosctl: " + $o + " " + $e)}')"
+  jq -c -n --arg m "$method" --argjson p "$params" --argjson r "$reply" --argjson ms "$ms" --argjson rc "$rc" --arg t "$(date -u +%FT%TZ)" \
+    '{t: $t, method: $m, request: $p, reply: $r, ms: $ms, logosctl_exit: $rc}' | sed "s#$W/#<work>/#g; s#$T/#<tmp>/#g" >> "$M/calls.jsonl"
+  echo "$reply" > "$W/reply-$n.json"
+  say "wallet $method: $(echo "$reply" | jq -r 'if .ok then (.result | if type == "object" then del(.accounts, .lez, .detail, .calls) else . end | tostring | .[0:220]) else ("ERROR " + (.error | tostring | .[0:300])) end')"
+  echo "$reply" | jq -e '.ok == true' > /dev/null
+}
+finish() {
+  TMPDIR="$LT" "$LOGOSCTL" --config-dir "$S" daemon stop >> "$M/logos-daemon.txt" 2>&1 || true
+  ls "$S"/logs/ > /dev/null 2>&1 && tail -n 200 "$S"/logs/*.log 2>/dev/null | sed "s#$W/#<work>/#g; s#$T/#<tmp>/#g" > "$M/core-logs-tail.txt" || true
+  curl -fsS -m 5 -d '{"method":"module.stop","params":{}}' "http://127.0.0.1:$CHAIN_PORT/" > /dev/null 2>&1 || true
+  sleep 1; kill $CHAIN_PID $HP_PID 2>/dev/null || true
+}
+trap finish EXIT
+
+rm -rf "$S"; core_start || die "logosctl daemon start"
+ctl install "$LGX_DIR"/*.lgx -y >> "$M/logos-daemon.txt" 2>&1 && ctl install "$LEZ_PATCHED"/*.lgx -y >> "$M/logos-daemon.txt" 2>&1 \
+  && modules_up || die "Logos Core (install, load)"
+( cd "$T/logos" && sha256sum lgx-ferrata_bridge_module/*.lgx lgx-lez_core-patched/*.lgx ) > "$M/lgx-sha256.txt"
+say "Logos Core: ferrata_bridge_module and lez_core (patched) installed from their .lgx and loaded"
+
+# The user's LEZ wallet inside lez_core: the storage seqnet-chain made from the seed, its config naming the proxy.
+cp -r "$U/lez-wallet" "$W/lezcore-wallet"
+jq --arg p "$PROXY" '.sequencer.sequencer_addr = $p' "$W/lezcore-wallet/wallet_config.json" > "$W/wallet_config.json.new" \
+  && mv "$W/wallet_config.json.new" "$W/lezcore-wallet/wallet_config.json" && chmod 600 "$W/lezcore-wallet/wallet_config.json"
+LEZ_OPEN="$(jq -c -n --arg c "$W/lezcore-wallet/wallet_config.json" --arg s "$W/lezcore-wallet/storage.json" --arg p "$U/lez.pass" \
+  --arg b "$BRIDGE_BIN" '{via: "lez_core", wallet: {config: $c, storage: $s, password_file: $p}, program_bin: $b}')"
+OPEN="$(jq -c -n --arg c "http://127.0.0.1:$CHAIN_PORT/" '{chain: $c}')"
+call open "$OPEN" || die "open"
+call lez "$LEZ_OPEN" || die "lez_core did not open the user's wallet"
+check "lez_core's wallet names the proxy in front of the sequencer" "$PROXY/" "$(jq -r '.result.wallet.sequencer // "none"' "$W/reply-$n.json")"
+
+# 2. The private deposit, its import, the gas drop's stand-in.
+call scan '{}' || die "scan"
+call price '{"denomination": 0}' || die "price"
+call deposit '{"account": 0, "denomination": 0, "kind": "private"}' || die "deposit"
+bash "$REPO/e2e/seqnet/ops.sh" import || die "ops.sh import"
+bash "$REPO/e2e/seqnet/ops.sh" fund || die "ops.sh fund"
+call scan '{}' || die "scan"
+check "before the claim: leaf 0 claimable (the module)" "claimable" "$(jq -r '[.result.deposits[]? | select(.leaf_index == 0) | .state] | first // "none"' "$W/reply-$n.json")"
+bash "$REPO/e2e/seqnet/ops.sh" chain > "$M/chain-before.json" || die "ops.sh chain"
+
+# 3. The kill between the proof and its sending.
+echo "trap sendTransaction" > "$HP/ctl"; rm -f "$HP/ctl.hit"
+say "R.7: the proxy traps lez_core's next sendTransaction; the private claim started through the module"
+( call claim '{"leaf_index": 0, "private": true, "wait": true}' ) > "$W/claim-1.out" 2>&1 &
+CLAIM_PID=$!
+for _ in $(seq 1800); do [ -s "$HP/ctl.hit" ] && break; kill -0 $CLAIM_PID 2>/dev/null || break; sleep 0.5; done
+[ -s "$HP/ctl.hit" ] || { cat "$W/claim-1.out"; die "the claim ended before its sendTransaction reached the proxy"; }
+say "R.7: the claim's proven transaction reached the proxy and is held there: $(tail -n 1 "$HP/ctl.hit")"
+sleep 2
+kill_hosts > /dev/null
+check "the module hosts of ferrata_bridge_module and lez_core SIGKILLed while the proven claim was held" "yes yes" \
+  "$(for m in ferrata_bridge_module lez_core; do grep -q -- "--name $m " "$M/kills.log" && printf 'yes ' || printf 'no '; done | sed 's/ $//')"
+# The claim's logosctl call ends once Logos Core sees its module gone; if it has not within 120 s it is stopped here.
+for _ in $(seq 240); do kill -0 $CLAIM_PID 2>/dev/null || break; sleep 0.5; done
+if kill -0 $CLAIM_PID 2>/dev/null; then
+  say "R.7: the claim's logosctl call had not returned 120 s after the kill: stopped"
+  for p in $(pgrep -f -- "--config-dir $S" 2>/dev/null); do
+    tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null | grep -q 'call ferrata_bridge_module' && kill "$p" 2>/dev/null
+  done
+fi
+wait $CLAIM_PID 2>/dev/null
+check "no module host of the session left" "0" "$(host_pids | wc -w)"
+check "the claim's call did not succeed" "false" "$(sed -n '$p' "$M/calls.jsonl" | jq -r '.reply.ok')"
+sleep 3
+check "the proxy forwarded no sendTransaction (one trapped, none passed)" "1 0" \
+  "$(jq -s -r '[([.[] | select(.method == "sendTransaction" and .action == "trap")] | length), ([.[] | select(.method == "sendTransaction" and .action != "trap")] | length)] | map(tostring) | join(" ")' "$M/holdproxy.jsonl")"
+check "the proxy is back to pass" "pass" "$(cat "$HP/ctl")"
+
+# 4. From the chains, not through the module.
+for _ in 1 2 3; do sleep 10; done   # a few of the zone's blocks
+bash "$REPO/e2e/seqnet/ops.sh" chain > "$M/chain-after-kill.json" || die "ops.sh chain"
+check "LEZ: no transaction applied since the kill (count before = after)" \
+  "$(jq '.lez.txs | length' "$M/chain-before.json")" "$(jq '.lez.txs | length' "$M/chain-after-kill.json")"
+check "LEZ: the zone went on making blocks" "yes" \
+  "$(jq -n --slurpfile a "$M/chain-before.json" --slurpfile b "$M/chain-after-kill.json" -r 'if $b[0].lez.head > $a[0].lez.head then "yes" else "no" end')"
+
+# 5. The modules loaded again, the session opened again on the same wallet files, the claim made again.
+modules_up || die "module load (after the kill)"
+ctl module list --json < /dev/null > "$M/modules-after-kill.json" 2>&1 || true
+call open "$OPEN" || die "open (after the kill)"
+call lez "$LEZ_OPEN" || die "lez_core did not open the user's wallet again"
+call scan '{}' || die "scan (after the kill)"
+check "after the kill: leaf 0 claimable (the module, its wallet files as the kill left them)" "claimable" \
+  "$(jq -r '[.result.deposits[]? | select(.leaf_index == 0) | .state] | first // "none"' "$W/reply-$n.json")"
+check "after the kill: no private holding yet" "0" "$(jq -r '[.result.holdings[]? | select(.kind == "private")] | length' "$W/reply-$n.json")"
+call claim '{"leaf_index": 0, "private": true, "wait": true}' || die "the private claim, again"
+call scan '{}' || die "scan"
+check "the claim made again: leaf 0 claimed" "claimed" "$(jq -r '[.result.deposits[]? | select(.leaf_index == 0) | .state] | first // "none"' "$W/reply-$n.json")"
+check "the claim made again: the private holding is the deposit's 0.001 ETH" "1000000000000000" \
+  "$(jq -r '[.result.holdings[]? | select(.kind == "private") | .balance] | first // "0"' "$W/reply-$n.json")"
+bash "$REPO/e2e/seqnet/ops.sh" chain > "$M/chain-after-claim.json" || die "ops.sh chain"
+check "LEZ: exactly one transaction applied since the kill, a private one, not reverted, the bridge's Issue visible" "1 private false yes" \
+  "$(jq -n -r --slurpfile a "$M/chain-after-kill.json" --slurpfile b "$M/chain-after-claim.json" '($a[0].lez.txs | length) as $k
+    | ($b[0].lez.txs[$k:]) as $new | [($new | length), ($new[0].kind // "none"), ($new[0].reverted // "none"),
+      (if (($new[0].visible // "") | test("Issue")) then "yes" else "no" end)] | map(tostring) | join(" ")')"
+check "the proxy passed the second claim's sendTransaction" "1" \
+  "$(jq -s -r '[.[] | select(.method == "sendTransaction" and .action != "trap")] | length' "$M/holdproxy.jsonl")"
+
+# The rest of the round trip: the burn and the release (the entitlement intact to Ethereum).
+FRESH="$(cast wallet new --json | jq -r '.[0].address')"
+echo "FRESH=$FRESH" >> "$SEQNET_ENV"
+call burn "$(jq -c -n --arg r "$FRESH" '{account: 0, amount: "1000000000000000", private: true, recipient: $r, wait: true}')" || die "the private burn"
+call scan '{}' || die "scan"
+bash "$REPO/e2e/seqnet/ops.sh" checkpoint || die "ops.sh checkpoint"
+if ! call release '{"burn_index": 0}'; then
+  bash "$REPO/e2e/seqnet/ops.sh" pass-time 121 "the release delay (120 s after finalizeAttested)" || die "pass-time"
+  call release '{"burn_index": 0}' || die "release"
+fi
+check "the release paid the fresh address (wei, after the vault's fee)" "yes" \
+  "$(b="$(cast balance "$FRESH" --rpc-url "$RPC")"; [ "${b:-0}" -gt 0 ] 2>/dev/null && echo yes || echo "no ($b)")"
+call lez_report '{}'; jq '.result' "$W/reply-$n.json" > "$M/lez-report.json"
+bash "$REPO/e2e/seqnet/ops.sh" chain "$FRESH" > "$M/chain-end.json" || true
+records
+say "R.7: $(grep -c '^PASS' "$M/checks.txt") passed, $fails failed"
+[ "$fails" = 0 ] || die "R.7: $fails checks failed ($M/checks.txt)"
+say "hook-lezkill: done"
