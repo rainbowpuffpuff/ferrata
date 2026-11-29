@@ -47,18 +47,21 @@ The fourth.
   `0xfb78cb93…8b53`) and their record stay as history; no vault is to pin them, and `vault/script/deploy_core.py`
   refuses them.
 - **Vault.** [`vault/src/FerrataVaultV040.sol`](../../vault/src/FerrataVaultV040.sol) is FerrataVault (v5) with one
-  new function and four overrides. The new `submitCandidate(Checkpoint c, address prover, bytes seal)` verifies the seal
+  new function and five overrides. The new `submitCandidate(Checkpoint c, address prover, bytes seal)` verifies the seal
   over the 18 words and stores `prover` (nonzero) in the candidate (otherwise FerrataVault's submission, copied, so that
   FerrataVault's bytecode does not change). The overrides: the inherited two-argument `submitCandidate` reverts
   (`ProverRequired`); `_checkpointDigest` hashes a re-presented checkpoint with the stored prover, so
   `finalizeAttested(c)` and rule (A)'s `finalize` take the same 13-field `Checkpoint` as before (under rule (A) the
-  second proof must name the same prover); the two checkpoint events are emitted from `FerrataRegistry`, which also
-  computes the 18-word digest (three functions only this vault calls), for EIP-170: 24,490 bytes, 86 under the limit. The prover is public input, not a signature: whoever
+  second proof must name the same prover); `cancelCandidate` deletes the candidate but keeps its prover and epoch, and
+  while the epoch is the same only that prover can submit the same checkpoint again (so a watcher that also proves
+  cannot cancel an honest candidate and replace it with its own proof); the two checkpoint events are emitted from
+  `FerrataRegistry`, which also computes the 18-word digest and does the cancellation (four functions only this vault
+  calls), for EIP-170: 24,539 bytes, 37 under the limit. The prover is public input, not a signature: whoever
   holds the witness can prove the same checkpoint for itself, but nobody can move an existing seal to another recipient,
   and a live candidate cannot be replaced by the same checkpoint naming another prover. Submission stays
   permissionless: the sender pays the gas only, so a relayer or a router (F-2) is never the payee.
-- **rc3 unchanged.** FerrataVault gains four `virtual` keywords; its runtime bytecode is unchanged apart from the
-  metadata hash (24,567 bytes). `FerrataRegistry` grows by the three functions above (16,120 bytes), so a fresh rc3
+- **rc3 unchanged.** FerrataVault gains five `virtual` keywords; its runtime bytecode is unchanged apart from the
+  metadata hash (24,567 bytes). `FerrataRegistry` grows by the four functions above (16,451 bytes), so a fresh rc3
   deployment would link a library whose dispatcher differs: the gas of calls through it moves by tens of gas (a review
   measured `depositETH` -44, `refundETH` +80), its behaviour does not. The release candidates' programs, their ids and fixtures, and the deployed vault are
   untouched: F-1 stays open on rc3, documented in `docs/trust.md`.
@@ -77,12 +80,10 @@ The fourth.
   the fork rehearsal) are proofs of the pre-F-1 program, kept as they were recorded. The post-F-1 program's real proof is
   `e2e/runs/zone-bridge-v040-f1/`: the round trip's checkpoint input with a prover appended, proven on a CPU and wrapped
   to Groth16 (RISC Zero 3.1).
-- A watcher keeps the power to delay an honest prover by cancelling (one wait), as before. Replaying the cancelled
-  seal pays it nothing now, but a watcher (or the freeze authority) that proves the same checkpoint itself can still
-  cancel the honest candidate and submit its own proof naming itself in the same bundle, and take the fees: F-1's seal
-  replay is closed, the motive to cancel is not, for a watcher that proves (internal review, section 2, "What
-  remains"). Keeping a cancelled candidate's prover for the same 17-word checkpoint would close it, at a storage slot
-  and code beyond this vault's EIP-170 margin.
+- A watcher keeps the power to delay an honest prover by cancelling (one wait), as before, and gains nothing from it:
+  the cancelled seal sent again pays the same prover, and the same checkpoint naming another prover is refused while
+  the epoch is the same. Once the epoch moves (another state-changing checkpoint final, or the freeze authority's
+  revocation), a first submission of that checkpoint is open again to anyone who proves it, as any first submission is.
 - The post-F-1 rule (A) program `checkpoint_lez040` is built and recorded, not executed or proven (rule (B) is what a
   v0.4.0 deployment runs).
 

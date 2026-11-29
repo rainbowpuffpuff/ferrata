@@ -41,7 +41,7 @@ below with the reason they were not fixed tonight.
 | S-1 | Low | vault | A token hook can retire the vault or finalise a sunset checkpoint inside `deposit`, which then lands anyway | **fixed** (`ad2e91d5`) |
 | S-2 | Low | deploy script | The default release floor is below the largest exit: an admin can set caps that refuse a 10,000-token release or a 0.1 ETH refund for good | **fixed** (`1da2fd28`) |
 | S-3 | Low | verifier check | `check-verifier.sh` trusted `SELECTOR()`: a fake verifier, a fake stop, an owned or tripped stop all passed | **fixed** (`68b3e124`) |
-| F-1 | Low | vault, fee code | A cancelled or revoked candidate's public seal can be resubmitted by anyone, who then takes its checkpoint fees | **fixed on the LEZ v0.4.0 path** (`e2bf4168`, `8b468ca6`, 29 Nov 2026: the v0.4.0 checkpoint programs name the fee recipient, `FerrataVaultV040` pays it; a watcher that proves the checkpoint itself can still cancel and replace, section 2); **open on rc3** (FerrataVault v5 and the release candidates' programs, unchanged) |
+| F-1 | Low | vault, fee code | A cancelled or revoked candidate's public seal can be resubmitted by anyone, who then takes its checkpoint fees | **fixed on the LEZ v0.4.0 path** (`e2bf4168`, `8b468ca6`, 29 Nov 2026: the v0.4.0 checkpoint programs name the fee recipient, `FerrataVaultV040` pays it, and a cancelled candidate's prover keeps its checkpoint for the epoch; section 2); **open on rc3** (FerrataVault v5 and the release candidates' programs, unchanged) |
 | V-1 | Low | vault | A token the admin registers with a large `unitWeight` can use the shared global release bucket up, floor or not | documented |
 | C-4 | Low | monitor | The watcher key in `--key-env` is inherited by every `sh -c` child; node and alert commands have no timeout | **in part** (`b1be13ab`): not inherited; `/proc` and timeouts open |
 | C-5 | Low | `deploy.sh` | A Hoodi or Holesky RPC is routed through the Sepolia proxy | open |
@@ -164,25 +164,29 @@ register a token of a given kind, or a deployer to misconfigure, is ranked by wh
   verified over the 18 words and the candidate stores that prover; finalisation re-hashes the 13-field checkpoint with
   the stored prover; the two-argument form reverts. Anyone may still submit (the sender pays the gas only), a copy of a
   submission pays the same prover, and a seal cannot be moved to another (its digest changes). F-2's router case does
-  not arise there either: the proof, not the router, names the payee. FerrataVault (v5) changed by four `virtual`
+  not arise there either: the proof, not the router, names the payee. FerrataVault (v5) changed by five `virtual`
   keywords only, its runtime bytecode equal apart from the metadata hash; the release candidates' checkpoint programs
   did not change, so rc3 keeps F-1 (the deployed vault cannot change anyway).
-- **Tests.** `vault/test/ProverBinding.t.sol` (mock verifier, 9 tests): the watcher's cancel-and-resubmit, a revocation,
-  a stale candidate, a front-runner naming itself, a zero prover, the two-argument form and 17-word journals refused,
-  a live candidate keeping its prover, rule (A)'s second proof, and the v5 vault still paying the watcher (rc3 open).
+- **Tests.** `vault/test/ProverBinding.t.sol` (mock verifier, 13 tests): the watcher's cancel-and-resubmit, a
+  revocation, a stale candidate, a front-runner naming itself, a zero prover, the two-argument form and 17-word journals
+  refused, a live candidate keeping its prover, a watcher that proves cancelling and replacing (refused) and where that
+  ends, rule (A)'s second proof, FerrataVault's other refusals, records and events on V040's submission, and the v5
+  vault still paying the watcher (rc3 open); 20 mutants of V040 and the registry each fail one of them or the real
+  suite.
   `vault/test/real/ZoneBridgeV040F1.t.sol` (RISC Zero's verifier 3.1.0): the v0.4.0 round trip's checkpoint proven
   again with the new `checkpoint_b_lez040` and a prover (`e2e/runs/zone-bridge-v040-f1/`), accepted under its prover,
   final, both releases crediting it; refused under another prover; the watcher's copy pays the prover; the v5 vault
   refuses it. On `d86b4eb0` the v0.4.0 path's vault is FerrataVault, where the same steps pay the watcher
   (`test_F1_stillOpenOnTheV5Vault`, and the red run in `e2e/runs/zone-bridge-v040-f1/README.md`).
-- **What remains (Low, documented, not fixed).** Replaying a seal no longer moves the fee, but a watcher (or the freeze
-  authority) that also proves can still cancel the honest prover's live candidate and, in the same bundle, submit its
-  own proof of the same checkpoint naming itself: the honest seal then reverts `CandidateAlreadySubmitted` and the
-  checkpoint's fees go to the watcher. It costs that party a proof of its own (the record's took 1,436 s on a desktop
-  CPU) and the witness, which is public; only a deployment's watchers and freeze authority can cancel. A review
-  demonstrated it against `FerrataVaultV040`. Closing it needs the cancelled candidate's prover kept for the same
-  17-word checkpoint (storage and code `FerrataVaultV040`'s 86-byte EIP-170 margin does not hold); until then a
-  watcher's cancellation can still pay it, if it proves.
+- **Cancel and replace (found by a review of the fix, closed the same day, `4929798d`).** With the prover in the
+  journal alone, a watcher (or the freeze authority) that also proves could cancel the honest prover's live candidate
+  and, in the same bundle, submit its own proof of the same checkpoint naming itself; the honest seal would then revert
+  `CandidateAlreadySubmitted` and the fees go to the watcher. `FerrataVaultV040.cancelCandidate` now keeps the
+  cancelled candidate's prover and epoch, and while the epoch is the same only that prover can submit the same
+  checkpoint again (`test_F1_aWatcherWhoProvesCannotCancelAndReplace`; dropping either half fails it). What remains:
+  once the epoch moves (another state-changing checkpoint final, or a revocation, which only the freeze authority can
+  do) a first submission of that checkpoint is open to anyone who proves it, as every first submission is
+  (`test_F1_theCancelledProversClaimEndsWithTheEpoch`).
 
 ## 3. Not fixed, for the fee rewrite (ADR 0048, `f13-lez`)
 
