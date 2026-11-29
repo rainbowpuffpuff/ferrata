@@ -778,7 +778,9 @@ class Lez040CiGatesTamperTests(unittest.TestCase):
     at another tree, on a failed box run, or on a run before its steps changed must FAIL; a passing box run at this
     tree (HEAD) qualifies it."""
     CID = "lez040-ci-gates"
-    GUESTS = "  lez-040-guests:\n    runs-on: ubuntu-latest\n    timeout-minutes: 90\n    continue-on-error: true\n"
+    # The job's header as ci.yml writes it, the path filter's two lines included (the job runs on every push to main).
+    GUESTS = ("  lez-040-guests:\n    needs: changes\n    if: needs.changes.outputs.heavy == 'true'\n    runs-on: ubuntu-latest\n    timeout-minutes: 90\n"
+              "    continue-on-error: true\n")
 
     @classmethod
     def setUpClass(cls):
@@ -825,10 +827,9 @@ class Lez040CiGatesTamperTests(unittest.TestCase):
 
     def test_a_gate_on_githubs_run_at_another_tree(self):
         def edit(root):
-            path = root / ".github/workflows/ci.yml"
-            text = path.read_text()
-            head = "  lez-040:\n    name: lez-040 (${{ matrix.shard }})\n    runs-on: ubuntu-latest\n    timeout-minutes: 120\n"
-            path.write_text(text.replace(head + "    continue-on-error: true\n", head, 1))
+            head = ("  lez-040:\n    name: lez-040 (${{ matrix.shard }})\n    needs: changes\n    if: needs.changes.outputs.heavy == 'true'\n"
+                    "    runs-on: ubuntu-latest\n    timeout-minutes: 120\n")
+            _replace(root / ".github/workflows/ci.yml", head + "    continue-on-error: true\n", head)
         r = self._result(edit)
         self.assertEqual(r.status, "FAIL", r.lines)
         self.assertTrue(any("no recorded run of 'lez-040 (harness-1)'" in ln for ln in r.lines), r.lines)
@@ -1036,9 +1037,118 @@ class Lez040CiGatesTamperTests(unittest.TestCase):
 
     def test_a_step_changed_since_the_run(self):
         r = self._result(lambda root: self._box(root, "lez-040-guests exit 0", step_edit=(
-            "  lez-040-guests:\n    runs-on: ubuntu-latest\n    timeout-minutes: 90\n",
-            "  lez-040-guests:\n    runs-on: ubuntu-latest\n    timeout-minutes: 91\n")))
+            "  lez-040-guests:\n    needs: changes\n    if: needs.changes.outputs.heavy == 'true'\n    runs-on: ubuntu-latest\n    timeout-minutes: 90\n",
+            "  lez-040-guests:\n    needs: changes\n    if: needs.changes.outputs.heavy == 'true'\n    runs-on: ubuntu-latest\n    timeout-minutes: 91\n")))
         self.assertEqual(r.status, "FAIL", r.lines)
+
+
+class Lez040CiGatesCacheAndFilterTests(unittest.TestCase):
+    """lez040-ci-gates leaves out exactly the compile cache's and the path filter's lines (the sccache step, its three
+    variables, `needs: changes` and the `if:` on one of its outputs) and scripts/guest-rustc's cache hook; any other
+    change to those lines, or beside them, still counts."""
+    JOB = ("  lez-040-guests:\n    runs-on: ubuntu-latest\n    timeout-minutes: 90\n    steps:\n"
+           "      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4\n"
+           "      - name: Build\n        run: cargo build\n")
+    CACHED = ("  lez-040-guests:\n    needs: changes\n    if: needs.changes.outputs.heavy == 'true'\n"
+              "    runs-on: ubuntu-latest\n    timeout-minutes: 90\n    env:\n      FERRATA_RUSTC_CACHE: sccache\n"
+              "      SCCACHE_GHA_ENABLED: \"true\"\n      SCCACHE_IGNORE_SERVER_IO_ERROR: \"1\"\n    steps:\n"
+              "      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4\n"
+              "      - uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11\n"
+              "        with:\n          version: v0.19.0\n"
+              "      - name: Build\n        run: cargo build\n")
+
+    @staticmethod
+    def _spec(job_text):
+        from verifylib import checks_lez040_runs as R
+        return R._job_spec_steps("name: ci\non:\n  push:\njobs:\n" + job_text + "  other:\n    runs-on: x\n",
+                                 "lez-040-guests")
+
+    def test_the_cache_and_filter_lines_are_left_out(self):
+        self.assertEqual(self._spec(self.CACHED), self._spec(self.JOB))
+
+    def test_this_trees_jobs_equal_the_runs_of_record(self):
+        """The v0.4.0 jobs of this ci.yml, cache and filter left out, as at the box run of record (992bdab0)."""
+        import subprocess
+        from verifylib import checks_lez040_runs as R
+        then = subprocess.run(["git", "show", "992bdab0:.github/workflows/ci.yml"], cwd=ROOT, capture_output=True,
+                              text=True)
+        if then.returncode:
+            self.skipTest("992bdab0 is not in this clone")
+        now = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        for job in ("lez-040", "lez-040-privacy", "lez-040-guests", "lez-harness"):
+            with self.subTest(job=job):
+                self.assertTrue(R._job_spec_steps(now, job))
+                self.assertEqual(R._job_spec_steps(now, job), R._job_spec_steps(then.stdout, job))
+
+    def test_any_other_change_still_counts(self):
+        cases = {
+            "another input of the cache step": ("          version: v0.19.0\n",
+                                                "          version: v0.19.0\n          token: x\n"),
+            "an unpinned cache step": ("sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba", "sccache-action@v0.0.11"),
+            "RUSTC_WRAPPER beside the cache variables": ("      FERRATA_RUSTC_CACHE: sccache\n",
+                                                         "      FERRATA_RUSTC_CACHE: sccache\n      RUSTC_WRAPPER: sccache\n"),
+            "another cache tool": ("FERRATA_RUSTC_CACHE: sccache", "FERRATA_RUSTC_CACHE: other"),
+            "a condition beside the filter": ("outputs.heavy == 'true'\n", "outputs.heavy == 'true' && false\n"),
+            "another output of changes": ("outputs.heavy == 'true'", "outputs.lez == 'true'"),
+            "the condition without needs: changes": ("    needs: changes\n", ""),
+            "needs of another job": ("    needs: changes\n", "    needs: [changes, test]\n"),
+            "the cache action at another commit": ("fc920bf0ec8de6ee65d409111f7ec508035751ba",
+                                                   "0000000000000000000000000000000000000000"),
+            "another sccache version": ("version: v0.19.0", "version: v0.20.1"),
+            "a changed run text": ("run: cargo build", "run: cargo build --release"),
+        }
+        for label, (old, new) in cases.items():
+            with self.subTest(case=label):
+                self.assertIn(old, self.CACHED)
+                self.assertNotEqual(self._spec(self.CACHED.replace(old, new, 1)), self._spec(self.JOB))
+
+    def test_guest_rustc_counts_unchanged_with_the_hook_alone(self):
+        from verifylib import checks_lez040_runs as R
+        now = (ROOT / R.GUEST_RUSTC).read_text(encoding="utf-8")
+        self.assertEqual(now.count(R.GUEST_RUSTC_CACHE_HOOK), 1, "this tree's scripts/guest-rustc carries the hook")
+        then = now.replace(R.GUEST_RUSTC_CACHE_HOOK, "", 1)
+        self.assertTrue(R._hook_only(now, then))
+        self.assertFalse(R._hook_only(now + now[-40:], then), "another change beside the hook")
+        self.assertFalse(R._hook_only(now.replace("exec \"$@\"\n", "exec nice \"$@\"\n"), then))
+        self.assertFalse(R._hook_only(now.replace("?*:rustc | ?*:*/rustc", "*:rustc | *:*/rustc"), then),
+                         "a changed hook")
+        self.assertFalse(R._hook_only(now + R.GUEST_RUSTC_CACHE_HOOK, then), "the hook twice")
+        self.assertFalse(R._hook_only(then, then), "no hook: an equal file is not this case")
+        # The hook above the zkVM case would send guest units to the cache: refused.
+        first_case = now.index("case ")
+        moved = now[:first_case] + R.GUEST_RUSTC_CACHE_HOOK + now[first_case:].replace(R.GUEST_RUSTC_CACHE_HOOK, "", 1)
+        self.assertEqual(moved.count(R.GUEST_RUSTC_CACHE_HOOK), 1)
+        self.assertFalse(R._hook_only(moved, then), "the hook before the zkVM case")
+
+    def test_the_image_id_records_take_guest_rustc_with_the_hook_alone(self):
+        """lez040-image-ids holds the guests' recorded ids to their build's inputs, scripts/guest-rustc among them: the
+        build's copy with the hook added once counts as the build's; any other change does not."""
+        from verifylib import checks_lez040_ids as I
+        now = (ROOT / I.GUEST_RUSTC).read_bytes()
+        then = I._blob(now.replace(I.GUEST_RUSTC_CACHE_HOOK.encode(), b"", 1))
+        self.assertTrue(I.guest_rustc_with_hook_only(now, then))
+        self.assertFalse(I.guest_rustc_with_hook_only(now.replace(b'exec "$@"', b'exec nice "$@"'), then))
+        self.assertFalse(I.guest_rustc_with_hook_only(now + I.GUEST_RUSTC_CACHE_HOOK.encode(), then))
+        self.assertFalse(I.guest_rustc_with_hook_only(now.replace(b"guest-rustc.py", b"guest-rustc2.py"), then))
+        self.assertFalse(I.guest_rustc_with_hook_only(now, I._blob(now)), "a blob of another file")
+        hook = I.GUEST_RUSTC_CACHE_HOOK.encode()
+        first_case = now.index(b"case ")
+        moved = now[:first_case] + hook + now[first_case:].replace(hook, b"", 1)
+        self.assertFalse(I.guest_rustc_with_hook_only(moved, then), "the hook before the zkVM case")
+
+    def test_a_filter_that_does_not_hold_on_main_does_not_gate(self):
+        """A v0.4.0 job under the filter pair gates only while this tree's job `changes` runs it on every push to main."""
+        from verifylib import checks_lez040_runs as R
+        from verifylib.core import Ctx, REGISTRY, run_check
+        import tempfile as tf
+        with tf.TemporaryDirectory(prefix="ci-gates-filter-", dir=SCRATCH) as temporary:
+            root = Path(temporary)
+            for rel in (".github/workflows/ci.yml", ".github/workflows/sequencer.yml"):
+                (root / rel).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(ROOT / rel, root / rel)
+            self.assertTrue({"lez-040", "lez-040-privacy", "lez-040-guests"} <= R._main_push_filtered(root, "ci.yml"))
+            _replace(root / ".github/workflows/ci.yml", "github.ref == 'refs/heads/main' || ", "")
+            self.assertFalse(R._main_push_filtered(root, "ci.yml") & {"lez-040", "lez-040-privacy", "lez-040-guests"})
 
 
 if __name__ == "__main__":

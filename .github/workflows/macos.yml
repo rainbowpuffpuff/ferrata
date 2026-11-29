@@ -16,7 +16,9 @@ name: macos
 # risc0-sys (Metal kernels built through a cache under $HOME, read-only in the Nix build); both are fixed
 # below, and so is the relayer's macOS link, which a cross-build for aarch64-apple-darwin showed would stop
 # next (Metal and the Objective-C runtime; modules/results/macos-2026-11-23/). Until a first green run it
-# runs on pushes to main and when started by hand, one run per branch at a time, not on every pull request.
+# runs on pushes to main and when started by hand, not on every pull request; a run on main is never cancelled (each
+# its own concurrency group, as ci.yml's), a newer run on another branch cancels the one in progress. user-side
+# compiles through sccache as ci.yml's Rust jobs do (ci.yml's header: host rustc calls only, no guest).
 # Third-party actions are pinned by commit (the tag or branch they had on 23 November 2026 in the comment;
 # checkout, cache and rust-toolchain at the commits ci.yml uses).
 
@@ -26,8 +28,8 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: macos-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.ref == 'refs/heads/main' && format('macos-main-{0}', github.run_id) || format('macos-{0}', github.ref) }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
@@ -40,6 +42,11 @@ jobs:
   user-side:
     runs-on: macos-15
     timeout-minutes: 90
+    env:
+      CARGO_INCREMENTAL: "0" # sccache caches no incremental unit
+      FERRATA_RUSTC_CACHE: sccache
+      SCCACHE_GHA_ENABLED: "true"
+      SCCACHE_IGNORE_SERVER_IO_ERROR: "1"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       # Rust 1.93.0, the toolchain ci.yml's jobs pin (its `test` job takes stable and allows the lint): a new
@@ -50,6 +57,9 @@ jobs:
         with:
           components: clippy, rustfmt
           targets: riscv32im-unknown-none-elf
+      - uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+        with:
+          version: v0.19.0
       # Only the downloaded vectors: vectors/acc-leaf.json is committed and must come from git.
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:

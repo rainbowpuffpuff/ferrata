@@ -47,7 +47,8 @@ directories and environments, 12 of 12), the trace of the commands a job runs (e
 combinations and tracing `scripts/ci/lez-harness.sh --shard NAME` via `check-lez-shards.py:build_shard_plan` from
 [`lez-harness-shards.json`](lez-harness-shards.json)), and the cargo and forge selection rules (distinguishing
 `--lib`, `--bins`/`--bin`, `--test`, and `--doc`, and honouring `--exact` for filters and `--skip`). It reads
-statically. A command under a step's or job's `if:` (unless always true) or `continue-on-error`, in an
+statically. A command under a step's or job's `if:` (unless always true, or a job's `if:` that is exactly ci.yml's path
+filter, which holds on every push to main: check-row-tests.py's `main_push_filter`) or `continue-on-error`, in an
 `if`/`while`/`until` condition, run with `&`, whose failure `|| X` masks,
 piped without pipefail, or not last in a text without `set -e` counts for nothing; tracing stops at a top-level `exit` and at `[ A = B ] && exit` when A and B resolve (a
 script's arguments are `$1`, `$2` ...), so a step that runs `lez-harness.sh build` or `lez-harness.sh --shard NAME build` runs no test; `-- --skip P`

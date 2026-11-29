@@ -588,8 +588,26 @@ def _load_ci_model():
     return _CI_MODEL
 
 
+_ROW_CHECKER = None
+
+
+def _load_row_checker():
+    """scripts/ci/check-row-tests.py, for main_push_filter: the rule by which a job under ci.yml's path filter runs on
+    every push to main (the row checker and this catalogue read the jobs alike)."""
+    global _ROW_CHECKER
+    if _ROW_CHECKER is None:
+        path = Path(__file__).resolve().parents[1] / "ci" / "check-row-tests.py"
+        spec = importlib.util.spec_from_file_location("ferrata_verify_row_checker", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        _ROW_CHECKER = module
+    return _ROW_CHECKER
+
+
 class _CIRuns:
-    """The repository copy's CI jobs, with ci_model's root set only while its helpers read that copy."""
+    """The repository copy's CI jobs, with ci_model's root set only while its helpers read that copy. A job whose only
+    condition is ci.yml's path filter is read without it: that filter holds on every push to main (check-row-tests.py's
+    main_push_filter, which checks the job `changes` that sets it)."""
 
     def __init__(self, root: Path):
         self.root, self.model, self.traces = root, _load_ci_model(), {}
@@ -597,6 +615,10 @@ class _CIRuns:
         self.model.ROOT = root
         try:
             self.jobs = self.model.jobs(root)
+            row_checker = _load_row_checker()
+            for name, job in list(self.jobs.items()):
+                if row_checker.main_push_filter(self.jobs, name):
+                    job.spec = {k: v for k, v in job.spec.items() if k != "if"}
             if (root / ".git").exists():
                 self.tracked = self.model.tracked_paths()
             else:

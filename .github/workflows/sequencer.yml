@@ -65,7 +65,10 @@ permissions:
 #     checkpoint/target in run 45355193681; its build runs beside the attest job, whose run alone takes 42-55 min),
 #     the guests' lez/target.
 #   With ci.yml's on main (6,096 MB: roundtrip 3,182, RISC Zero 1,951, monitor 525, witness 374, native 54, vault 10)
-#   main holds about 7.7 GB.
+#   main held about 7.7 GB. Since 29 November 2026 every Rust job of both workflows compiles through one shared
+#   compile cache (sccache; ci.yml's header), which replaced ci.yml's roundtrip, monitor and witness target caches. It
+#   caches what is compiled inside this tree (or a copy of it: the host units of scripts/guest-rustc, never a guest);
+#   the target caches above stay, for LEZ's own trees, built outside this tree's cargo configuration.
 env:
   # vault/foundry.toml keeps forge offline; a fresh runner has no solc 0.8.26 yet, so forge may fetch that one compiler.
   FOUNDRY_OFFLINE: "false"
@@ -85,6 +88,10 @@ jobs:
   sequencer-attest:
     runs-on: ubuntu-latest
     timeout-minutes: 340
+    env:
+      FERRATA_RUSTC_CACHE: sccache
+      SCCACHE_GHA_ENABLED: "true"
+      SCCACHE_IGNORE_SERVER_IO_ERROR: "1"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -94,6 +101,9 @@ jobs:
       - name: System libraries (libpcsclite for LEZ's wallet crates, protoc)
         run: sudo apt-get update -qq && sudo apt-get install -y -qq libpcsclite-dev protobuf-compiler
       - uses: dtolnay/rust-toolchain@2b28c52cef68d77e9a4de0b428559db37728c04f # 1.93.0
+      - uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+        with:
+          version: v0.19.0
       - name: Rust 1.98.1 (LEZ's toolchain; lez/ builds with it)
         run: rustup toolchain install 1.98.1 --profile minimal
       - name: RISC Zero's toolchains (restored from ci.yml's cache, not saved here)
@@ -155,6 +165,9 @@ jobs:
     runs-on: ubuntu-latest
     env:
       FERRATA_CI_LEZ_TAG: v0.4.0
+      FERRATA_RUSTC_CACHE: sccache
+      SCCACHE_GHA_ENABLED: "true"
+      SCCACHE_IGNORE_SERVER_IO_ERROR: "1"
     timeout-minutes: 355
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -165,6 +178,9 @@ jobs:
       - name: System libraries (libpcsclite for LEZ's wallet crates, protoc)
         run: sudo apt-get update -qq && sudo apt-get install -y -qq libpcsclite-dev protobuf-compiler
       - uses: dtolnay/rust-toolchain@2b28c52cef68d77e9a4de0b428559db37728c04f # 1.93.0
+      - uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+        with:
+          version: v0.19.0
       - name: Rust 1.98.1 (LEZ's toolchain; lez/ builds with it)
         run: rustup toolchain install 1.98.1 --profile minimal
       - name: RISC Zero's toolchains (restored from ci.yml's cache, not saved here)
@@ -229,6 +245,10 @@ jobs:
   sequencer-zone-v040:
     runs-on: ubuntu-latest
     timeout-minutes: 355
+    env:
+      FERRATA_RUSTC_CACHE: sccache
+      SCCACHE_GHA_ENABLED: "true"
+      SCCACHE_IGNORE_SERVER_IO_ERROR: "1"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -238,6 +258,9 @@ jobs:
       - name: System libraries (libpcsclite for LEZ's wallet crates, protoc, zstd)
         run: sudo apt-get update -qq && sudo apt-get install -y -qq libpcsclite-dev protobuf-compiler zstd
       - uses: dtolnay/rust-toolchain@2b28c52cef68d77e9a4de0b428559db37728c04f # 1.93.0
+      - uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+        with:
+          version: v0.19.0
       - name: Rust 1.98.1 (LEZ v0.4.0's toolchain)
         run: rustup toolchain install 1.98.1 --profile minimal
       - name: RISC Zero's toolchains (restored from ci.yml's cache, not saved here)
@@ -303,6 +326,10 @@ jobs:
     runs-on: ubuntu-latest
     continue-on-error: true
     timeout-minutes: 355
+    env:
+      FERRATA_RUSTC_CACHE: sccache
+      SCCACHE_GHA_ENABLED: "true"
+      SCCACHE_IGNORE_SERVER_IO_ERROR: "1"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -312,6 +339,9 @@ jobs:
       - name: System libraries (libpcsclite for LEZ's wallet crates, protoc, zstd)
         run: sudo apt-get update -qq && sudo apt-get install -y -qq libpcsclite-dev protobuf-compiler zstd
       - uses: dtolnay/rust-toolchain@2b28c52cef68d77e9a4de0b428559db37728c04f # 1.93.0
+      - uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+        with:
+          version: v0.19.0
       - name: Rust 1.98.1 (LEZ v0.4.0's toolchain; cli/ and checkpoint/fidelity)
         run: rustup toolchain install 1.98.1 --profile minimal
       - uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1
@@ -382,6 +412,10 @@ jobs:
   sequencer-roundtrip:
     runs-on: ubuntu-latest
     timeout-minutes: 340
+    env:
+      FERRATA_RUSTC_CACHE: sccache
+      SCCACHE_GHA_ENABLED: "true"
+      SCCACHE_IGNORE_SERVER_IO_ERROR: "1"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -391,6 +425,9 @@ jobs:
       - name: System libraries (libpcsclite for LEZ's wallet crates, protoc)
         run: sudo apt-get update -qq && sudo apt-get install -y -qq libpcsclite-dev protobuf-compiler
       - uses: dtolnay/rust-toolchain@2b28c52cef68d77e9a4de0b428559db37728c04f # 1.93.0
+      - uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+        with:
+          version: v0.19.0
       - name: Rust 1.98.1 (LEZ v0.4.0-rc1's toolchain; cli/ and checkpoint/fidelity)
         run: rustup toolchain install 1.98.1 --profile minimal
       - uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1

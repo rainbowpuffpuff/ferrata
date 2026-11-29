@@ -415,7 +415,8 @@ class Lez040VerifyTamperTests(unittest.TestCase):
     def test_54_catalogue_shard_of_a_shown_job_does_not_gate(self):
         """A shard of a job with continue-on-error (lez-040-privacy as before it gated) tests nothing."""
         def edit(root):
-            head = "  lez-040-privacy:\n    name: lez-040 (${{ matrix.shard }})\n    runs-on: ubuntu-latest\n    timeout-minutes: 120\n"
+            head = ("  lez-040-privacy:\n    name: lez-040 (${{ matrix.shard }})\n    needs: changes\n    if: needs.changes.outputs.heavy == 'true'\n"
+                    "    runs-on: ubuntu-latest\n    timeout-minutes: 120\n")
             ci = root / ".github/workflows/ci.yml"
             if head + "    continue-on-error: true\n" not in ci.read_text(encoding="utf-8"):
                 _replace(ci, head, head + "    continue-on-error: true\n")
@@ -437,8 +438,8 @@ class Lez040VerifyTamperTests(unittest.TestCase):
 
     def test_56_catalogue_node_test_in_continue_on_error_job_fails(self):
         def edit(root):
-            _replace(root / ".github/workflows/ci.yml", "  msg:\n    runs-on: ubuntu-latest\n",
-                     "  msg:\n    continue-on-error: true\n    runs-on: ubuntu-latest\n")
+            _replace(root / ".github/workflows/ci.yml", "  msg:\n    needs: changes\n    if: needs.changes.outputs.heavy == 'true'\n    runs-on: ubuntu-latest\n",
+                     "  msg:\n    needs: changes\n    if: needs.changes.outputs.heavy == 'true'\n    continue-on-error: true\n    runs-on: ubuntu-latest\n")
             rel = "deploy/testnet/web/wallet/test/conformance040.test.mjs"
             target = root / rel
             target.parent.mkdir(parents=True, exist_ok=True)

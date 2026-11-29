@@ -21,8 +21,9 @@ select it (a test file that skips itself or fails unless an environment variable
 to set it), a `forge test` whose project and filters select it, an invocation of the script itself, or, for
 a workflow file, the job being defined in it. A command that cannot fail the job does not count: its step
 or job under an `if:` that is not always true or with `continue-on-error`, its failure masked by `|| X`,
-run with `&` or as a condition, or after the script has exited (ci_model.py). A job that runs only when
-started by hand counts as manual, not as CI. The model is static and does not catch every way of not running a
+run with `&` or as a condition, or after the script has exited (ci_model.py); a job's only condition being ci.yml's
+path filter is not one (main_push_filter: it holds on every push to main, the push counted here as CI). A job that
+runs only when started by hand counts as manual, not as CI. The model is static and does not catch every way of not running a
 test (a job needing a skipped job, triggers that match nothing, `--ignored` or `--list`, `exec`, an `exit` in a
 function or compound command, an `exit 0` trap, a masked subshell, other `cfg` forms): scripts/ci/README.md,
 "What it does not catch", lists them.
@@ -85,11 +86,53 @@ def hard_rows(traceability=TRACEABILITY):
     return rows
 
 
+# The path filter of ci.yml's heavy jobs: the job `changes` sets each output true on every push to main (and of a tag,
+# and on a manual run) without reading a filter, so a job whose only condition is one of those outputs runs on every
+# push to main, the push this checker counts as CI. Exactly these texts; any other condition stays a condition.
+FILTER_JOB = "changes"
+FILTER_ALL_RUN = ("echo \"run=${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && "
+                  "(github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/'))) }}\" >> \"$GITHUB_OUTPUT\"")
+FILTER_IF = re.compile(r"^needs\.changes\.outputs\.([a-z0-9_-]+) == 'true'$")
+
+
+def main_push_filter(jobs, name):
+    """The path filter's name if job `name` runs only under ci.yml's path filter, which holds on every push to main:
+    its `needs` is the job `changes` alone, its `if:` is `needs.changes.outputs.F == 'true'`, and that job (in the same
+    workflow, itself unconditional, without continue-on-error and with no shell of its own or its workflow's) sets output
+    F to `steps.all.outputs.run == 'true' || steps.filter.outputs.F == 'true'`, its step `all` writing run=true on a push
+    to main (FILTER_ALL_RUN, in the default shell). None otherwise."""
+    job, gate = jobs.get(name), jobs.get(FILTER_JOB)
+    if job is None or gate is None or name == FILTER_JOB or job.workflow != gate.workflow:
+        return None
+    needs = job.spec.get("needs")
+    m = FILTER_IF.match(str(job.spec.get("if", "")).strip())
+    if needs not in (FILTER_JOB, [FILTER_JOB]) or not m:
+        return None
+    if any(k in gate.spec for k in ("if", "needs", "continue-on-error", "strategy", "defaults")):
+        return None
+    workflow_defaults = (ci_model.load_yaml(gate.workflow.read_text(encoding="utf-8")) or {}).get("defaults")
+    if workflow_defaults:  # a shell of the workflow's could keep the step `all` from writing its output
+        return None
+    f = m.group(1)
+    want = f"${{{{ steps.all.outputs.run == 'true' || steps.filter.outputs.{f} == 'true' }}}}"
+    if str((gate.spec.get("outputs") or {}).get(f, "")).strip() != want:
+        return None
+    steps = [s for s in gate.steps if isinstance(s, dict) and s.get("id") == "all"]
+    if len(steps) != 1 or str(steps[0].get("run", "")).strip() != FILTER_ALL_RUN \
+            or any(k in steps[0] for k in ("if", "continue-on-error", "shell", "working-directory", "env")):
+        return None
+    return f
+
+
 class Runs:
-    """Whether a job runs a path, with the reasons the commands of the job gave when it does not."""
+    """Whether a job runs a path, with the reasons the commands of the job gave when it does not. A job under the
+    path filter (main_push_filter) is read without that condition: it runs on every push to main."""
 
     def __init__(self, tracked):
         self.jobs = ci_model.jobs()
+        for name, job in list(self.jobs.items()):
+            if main_push_filter(self.jobs, name):
+                job.spec = {k: v for k, v in job.spec.items() if k != "if"}
         self.tracked = tracked
         self.traces = {}
 
