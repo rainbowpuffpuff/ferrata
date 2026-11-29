@@ -12,7 +12,7 @@
 # a missing receipt or malformed receipt JSON is an error; CAST_ASYNC cannot bypass that check.
 #
 # Keys are never a raw private key on the command line: they come through cast's own options, passed
-# through verbatim (--keystore PATH [--password PW | --password-file F], --account NAME, --ledger), or, on
+# through verbatim (--keystore PATH --password-file F, --account NAME, --ledger), or, on
 # a local anvil, --unlocked --from ADDRESS with one of anvil's published accounts.
 #
 # Amounts (caps, fees) accept wei (a plain integer), a bare decimal (in the token's decimals, read from
@@ -29,11 +29,11 @@
 # Options:
 #   --rpc-url URL          (required) the Ethereum JSON-RPC endpoint; no default network
 #   --vault ADDRESS        (required) the deployed FerrataVault
+#   --chain-id N           (required, or FERRATA_CHAIN_ID) expected eth_chainId; checked before every send
 #   --from ADDRESS         the sender for the dry run; required for --unlocked, and with a signing wallet
 #                          it must equal the address derived from that wallet
 #   --keystore PATH        cast's keystore option, passed through to cast send / cast wallet address
 #   --account NAME         a keystore account in ~/.foundry/keystores (cast's option, passed through)
-#   --password PW          the keystore password (cast's option, passed through)
 #   --password-file PATH   the keystore password file (cast's option, passed through)
 #   --ledger               cast's Ledger option, passed through
 #   --unlocked             send with eth_sendTransaction (a local anvil; needs --from)
@@ -45,8 +45,7 @@
 #                                                state, delays, retirement, and one section per TOKEN named
 #   set-token-cap TOKEN DEPOSIT|RELEASE CAPACITY REFILL   (admin) a per-token bucket; AMOUNTs in the
 #                                                token's decimals
-#   set-global-cap DEPOSIT|RELEASE CAPACITY REFILL       (admin) a global bucket, in value units
-#                                                (shown here as ETH, 18 decimals)
+#   set-global-cap DEPOSIT|RELEASE CAPACITY REFILL       (admin) raw integer value units, not ETH or decimals
 #   set-release-delay TOKEN SECONDS              (admin) the delay for roots finalised later
 #   raise-delta SECONDS                          (admin) the finality wait; only up
 #   set-deposits-enabled TOKEN true|false        (admin) false delists the token (deposits stop)
@@ -69,11 +68,11 @@
 #   pause-checkpoints                            (a watcher) a 12-hour pause
 #
 # Examples (never a raw private key on the command line):
-#   admin.sh --rpc-url http://127.0.0.1:8545 --vault 0x... --from 0x... status
-#   admin.sh --rpc-url ... --vault ... --account ops --send set-global-cap deposit 1000ether 1ether
-#   admin.sh --rpc-url ... --vault ... --keystore ops.json --password-file pw set-token-cap \
+#   admin.sh --rpc-url http://127.0.0.1:8545 --chain-id 1 --vault 0x... --from 0x... status
+#   admin.sh --rpc-url ... --chain-id 11155111 --vault ... --account ops --send set-global-cap deposit 1000000000 1000
+#   admin.sh --rpc-url ... --chain-id 11155111 --vault ... --keystore ops.json --password-file pw set-token-cap \
 #       0xTOKEN deposit 500000 10
-#   admin.sh --rpc-url http://127.0.0.1:8545 --vault 0x... --unlocked --from 0xf39F... \
+#   admin.sh --rpc-url http://127.0.0.1:8545 --chain-id 1 --vault 0x... --unlocked --from 0xf39F... \
 #       --send set-deposits-frozen true
 #
 # registerToken is deliberately not here: its TokenParams (three fee arrays, the nested cap parameters,
@@ -272,6 +271,7 @@ token_decimals() {
 # ------------------------------------------------------------------------------------------------------------
 
 RPC=""
+CHAIN_ID=${FERRATA_CHAIN_ID:-}
 VAULT=""
 FROM=""
 SEND=0
@@ -287,12 +287,14 @@ while (($#)); do
   case $1 in
     --rpc-url) (($# >= 2)) || usage_error "--rpc-url needs a URL"; RPC=$2; shift 2 ;;
     --vault) (($# >= 2)) || usage_error "--vault needs an address"; VAULT=$2; shift 2 ;;
+    --chain-id) (($# >= 2)) || usage_error "--chain-id needs an integer"; CHAIN_ID=$2; shift 2 ;;
     --from) (($# >= 2)) || usage_error "--from needs an address"; FROM=$2; shift 2 ;;
-    --keystore|--account|--password|--password-file)
+    --keystore|--account|--password-file)
       (($# >= 2)) || usage_error "$1 needs a value"; WALLET_OPTS+=("$1" "$2"); shift 2 ;;
     --ledger|--trezor) WALLET_OPTS+=("$1"); shift ;;
     --unlocked) UNLOCKED=1; shift ;;
     --send) SEND=1; shift ;;
+    --password) usage_error "--password would expose the password on argv; use --password-file PATH (or PATH=/dev/stdin)" ;;
     --private-key) usage_error "a raw private key on the command line is not accepted; use --keystore, --account, --ledger or --unlocked" ;;
     -h|--help) awk 'NR == 1 {next} /^set -euo pipefail/ {exit} {sub(/^# ?/, ""); print}' "$0"; exit 0 ;;
     --) shift; while (($#)); do if [[ -z $ACTION ]]; then ACTION=$1; else ARGS+=("$1"); fi; shift; done ;;
@@ -302,6 +304,8 @@ while (($#)); do
 done
 
 [[ -n $RPC ]] || usage_error "--rpc-url is required (there is no default network)"
+[[ -n $CHAIN_ID ]] || usage_error "--chain-id (or FERRATA_CHAIN_ID) is required; refusing an unpinned endpoint"
+is_uint "$CHAIN_ID" || usage_error "--chain-id must be an integer: '$CHAIN_ID'"
 [[ -n $VAULT ]] || usage_error "--vault is required (the deployed FerrataVault's address)"
 VAULT=$(norm_address "$VAULT") || exit 2
 [[ -n $ACTION ]] || usage_error "no action given"
@@ -349,11 +353,19 @@ print_revert() {
   printf '            %s\n' "$text"
 }
 
+# A changed or load-balanced endpoint must never move a rehearsed action to another chain.
+check_chain() {
+  local actual
+  actual=$(cast chain-id --rpc-url "$RPC") || die "could not read eth_chainId; nothing was signed or sent"
+  [[ $actual == "$CHAIN_ID" ]] || die "the RPC serves chain $actual, not configured chain $CHAIN_ID; nothing was signed or sent"
+}
+
 # run_action ROLE SIGNATURE "decoded arguments" CAST-ARGS...
 run_action() {
   local role=$1 sig=$2 desc=$3
   shift 3
   local calldata out
+  check_chain
   calldata=$(cast calldata "$sig" ${@+"$@"} 2>&1) || die "cast calldata failed for $sig: $calldata"
   echo "vault:      $VAULT"
   echo "endpoint:   $RPC"
@@ -383,6 +395,7 @@ run_action() {
     echo "not sent:   dry run only (pass --send to send this transaction)"
     exit 0
   fi
+  check_chain
   echo "sending:    from $FROM"
   local -a send=(cast send "$VAULT" "$sig" ${@+"$@"} --rpc-url "$RPC" --json)
   if ((UNLOCKED)); then
@@ -467,6 +480,15 @@ fmt_cap() {
   fi
 }
 
+# Global buckets are denominated in the registry's value units, not in any token or its decimals.
+fmt_value_cap() {
+  if [[ $1 == 115792089237316195423570985008687907853269984665640564039457584007913129639935 ]]; then
+    echo "unlimited (value units)"
+  else
+    echo "$1 value units"
+  fi
+}
+
 do_status() {
   local tokens=("$@") block now chain line d t td registered enabled cap dep rel chk authority effective pending
   # The token arguments are validated before any network call, like every other action's arguments.
@@ -474,7 +496,8 @@ do_status() {
   for i in "${!tokens[@]}"; do
     tokens[$i]=$(norm_address "${tokens[$i]}") || exit 2
   done
-  chain=$(cast chain-id --rpc-url "$RPC") || die "could not read the chain id"
+  check_chain
+  chain=$CHAIN_ID
   block=$(cast block-number --rpc-url "$RPC") || die "could not read the block number"
   STATUS_BLOCK=$block
   now=$(cast block "$block" --field timestamp --rpc-url "$RPC") || die "could not read block $block's time"
@@ -507,7 +530,7 @@ do_status() {
   echo "global caps (value units; available is what could be consumed now):"
   for d in 0 1; do
     line=$(readget "globalCap(uint8)(uint256,uint256,uint256)" "$d")
-    echo "  $([[ $d == 0 ]] && echo deposit || echo release): capacity $(fmt_cap "$(field 0 "$line")" 18), refill $(field 1 "$line")/s, available $(fmt_cap "$(field 2 "$line")" 18)"
+    echo "  $([[ $d == 0 ]] && echo deposit || echo release): capacity $(fmt_value_cap "$(field 0 "$line")"), refill $(field 1 "$line") value units/s, available $(fmt_value_cap "$(field 2 "$line")")"
   done
   echo "freezes (the time each lapses; 0 = not frozen):"
   dep=$(field 0 "$(readget "depositsFrozenUntil()(uint256)")")
@@ -575,10 +598,12 @@ case $ACTION in
   set-global-cap)
     (($# == 3)) || usage_error "set-global-cap DEPOSIT|RELEASE CAPACITY REFILL"
     dir=$(norm_direction "$1")
-    capacity=$(parse_amount 18 "$2") || exit 2
-    refill=$(parse_amount 18 "$3") || exit 2
+    is_uint "$2" || usage_error "global cap capacity must be raw integer value units (not ETH or decimal token units)"
+    is_uint "$3" || usage_error "global cap refill must be raw integer value units per second"
+    capacity=$2
+    refill=$3
     run_action admin "setGlobalCap(uint8,uint256,uint256)" \
-      "direction $1, capacity $capacity value units ($(fmt_wei "$capacity" 18) shown as ETH), refill per second $refill ($(fmt_wei "$refill" 18))" \
+      "direction $1, capacity $capacity value units, refill per second $refill value units" \
       "$dir" "$capacity" "$refill"
     ;;
 

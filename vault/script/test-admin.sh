@@ -45,6 +45,8 @@ for tool in cast jq bash node; do
 done
 
 ADMIN=vault/script/admin.sh
+# Every test invocation gets the pin; the negative control below explicitly unsets it.
+export FERRATA_CHAIN_ID=31337
 SCENARIO=admin/tools/anvil-scenario.sh
 # An endpoint nothing listens on: any network call fails with a connection error (cast exits 1), so an
 # exit 2 proves the argument was refused before any request was made.
@@ -172,6 +174,10 @@ malformed "no --vault" \
   "$ADMIN" --rpc-url $DEAD --from 0x0000000000000000000000000000000000000002 status
 malformed "no sender for the dry run" \
   "$ADMIN" --rpc-url $DEAD --vault "$VAULT" status
+malformed "no expected chain id (the endpoint must be pinned)" \
+  env -u FERRATA_CHAIN_ID "$ADMIN" --rpc-url $DEAD --vault "$VAULT" --from 0x0000000000000000000000000000000000000002 status
+malformed "--password on argv is removed (use a file or /dev/stdin)" \
+  "$ADMIN" --rpc-url $DEAD --vault "$VAULT" --from 0x0000000000000000000000000000000000000002 --password visible-to-ps status
 malformed "a raw private key on the command line" \
   "$ADMIN" --rpc-url $DEAD --vault "$VAULT" --private-key 0x0000000000000000000000000000000000000000000000000000000000000001 --send retire
 malformed "--unlocked without --from" \
@@ -198,13 +204,14 @@ mkdir -p "$KEYSTORE_DIR"
 ANVIL_ADMIN=0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266
 ANVIL_FREEZE=0x70997970C51812dc3A010C7d01b50e0d17dc79C8
 ANVIL_FREEZE_KEY=0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d
+printf 'review\n' > "$OUT_DIR/review.pass"
 if cast wallet import freeze-signer --keystore-dir "$KEYSTORE_DIR" --unsafe-password review \
     --private-key "$ANVIL_FREEZE_KEY" > "$OUT_DIR/keystore-import.log" 2>&1; then
   ok "test keystore created below $OUT_DIR"
 else
   bad "could not create the mismatched-signer test keystore"
 fi
-SIGNER=$(cast wallet address --keystore "$KEYSTORE_DIR/freeze-signer" --password review 2>&1) || SIGNER=""
+SIGNER=$(cast wallet address --keystore "$KEYSTORE_DIR/freeze-signer" --password-file "$OUT_DIR/review.pass" 2>&1) || SIGNER=""
 if [[ $SIGNER == "$ANVIL_FREEZE" ]]; then
   ok "the keystore's independently derived signer is the freeze authority"
 else
@@ -212,7 +219,7 @@ else
 fi
 MISMATCH_RC=0
 MISMATCH_OUT=$(bash "$ADMIN" --rpc-url $DEAD --vault "$VAULT" --from "$ANVIL_ADMIN" \
-  --keystore "$KEYSTORE_DIR/freeze-signer" --password review \
+  --keystore "$KEYSTORE_DIR/freeze-signer" --password-file "$OUT_DIR/review.pass" \
   --send set-deposits-enabled eth false 2>&1) || MISMATCH_RC=$?
 expect_exit 2 "$MISMATCH_RC" "a mismatched --from and keystore are refused before the dry run"
 if [[ $MISMATCH_OUT == *"does not match the signing wallet's address"* && $MISMATCH_OUT != *"dry run:"* &&

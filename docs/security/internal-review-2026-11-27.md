@@ -47,9 +47,9 @@ guarantee away. The rest are documented below with the reason they were not fixe
 | V-1 | Low | vault | A token the admin registers with a large `unitWeight` can use the shared global release bucket up, floor or not | documented |
 | C-4 | Low | monitor | The watcher key in `--key-env` is inherited by every `sh -c` child; node and alert commands have no timeout | **fixed in code**: `--command-timeout` and environment/file-only key delivery, `command_timeout.rs`, `child_env.rs`, `test_bridge_keys.sh`; the parent's `/proc` needs the documented operator credential setup |
 | C-5 | Low | `deploy.sh` | A Hoodi or Holesky RPC is routed through the Sepolia proxy | **fixed**: `pubnet_deployment_network`, `test-deploy-network.sh` |
-| C-6 | Low | `admin.sh` | No chain or code check (an action on an empty address reports success); `--password` on argv; global caps shown as ETH | **code check fixed** (`17c95788`); the rest open |
+| C-6 | Low | `admin.sh` | No chain or code check (an action on an empty address reports success); `--password` on argv; global caps shown as ETH | **fixed** (chain pin added; argv passwords removed and raw value units restored; `test-admin-security.sh`) |
 | C-7 | Low | relayer | No replacement of a stuck transaction; a job is booked at the first receipt | open |
-| C-8 | Low | monitor, relayer, `admin.sh` | The chain id is not pinned | open |
+| C-8 | Low | monitor, relayer, `admin.sh` | The chain id is not pinned | **`admin.sh` fixed** (with C-6); monitor and relayer open |
 | V-2 … V-6, F-2, F-3, I-* | Info | various | Section 4 | documented |
 
 Severity: by demonstrated impact and exploitability, as the audit skill ranks it. A finding that needs the admin to
@@ -278,15 +278,18 @@ candidate recorded (`FerrataRegistry.releaseFeesAndPayouts`).
   (`FerrataRegistry.sol:68`, `:448`; `FerrataVault.sol:1486-1497`). Needs a malicious admin and its own token on LEZ.
   Fix needs a design decision (per-token reservations of the floor, or a weight bound against it); written into
   `vault/README.md`'s note on the floor.
-- **C-6 (Low), `vault/script/admin.sh`; the code check fixed, the rest open.** No code check before an action: the
+- **C-6 (Low), `vault/script/admin.sh`; fixed.** No code check before an action: the
   dry run is a `cast call`, which an address without code answers with nothing, printed "OK (no return value)", and
-  `--send` reported success. Fixed: `run_action` refuses an address without code before the dry run; the anvil
-  scenario's new case (run by `vault/script/test-admin.sh`, CI `vault`) exits 0 on `50b396a8` and 1 now. Open: no
-  chain id is pinned; `--password` is passed on cast's command line; global caps are parsed and shown as
-  18-decimal ETH although they are value units. Fix for the rest: a chain id, a password file, raw value units.
+  `--send` reported success. Fixed earlier: `run_action` refuses an address without code before the dry run; the anvil
+  scenario's case exits 0 on `50b396a8` and 1 on the first fix. Fixed now: `--chain-id` (or `FERRATA_CHAIN_ID`) is
+  required and checked both before the dry run and immediately before `cast send`; `--password` was removed (no runbook
+  used it), leaving `--password-file`, including `/dev/stdin`; global-cap arguments and status are raw integer value
+  units, with no ETH conversion. `vault/script/test-admin-security.sh` checks all four behaviours with a mocked `cast`,
+  including an endpoint changed between rehearsal and send.
 - **C-7 (Low), relayer.** A stuck transaction stalls every duty (no replacement by fee); a job is booked at its first
   receipt, so a reorg can leave a nonce gap; a mined revert is final even when transient. **C-8 (Low).** The monitor
-  and `admin.sh` take no chain id, the CLI and relayer optionally; state directories are not tied to a chain.
+  takes no chain id, the CLI and relayer optionally (`admin.sh` requires one since C-6's fix above); state directories
+  are not tied to a chain.
 - **V-2 (Info).** The registered `decimals` is never compared with the token's `decimals()`; the test base registers
   6-decimal USDC and USDT as 18 and every suite accepts it. Amounts are unaffected (the CLI reads `decimals()`), but
   the write-once registry entry LEZ attests carries a wrong value. Not fixed: it changes every registration fixture
@@ -365,5 +368,6 @@ cd monitor && cargo test --locked --test nonce --test child_env --test command_t
 bash vault/script/test-deploy-network.sh                              # C-5, no network
 bash deploy/testnet/tests/test_bridge_keys.sh                        # C-4 host setup, throwaway key only
 python3 -I deploy/testnet/tests/test_units.py
+bash vault/script/test-admin-security.sh                        # mocked cast; C-6 and C-8's admin.sh part
 python3 -I scripts/verify.py r8-risc0-selectors r8-phase-split && python3 -I scripts/test_verify_sec.py
 ```

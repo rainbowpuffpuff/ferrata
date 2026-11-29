@@ -28,6 +28,7 @@
 # 127.0.0.1 only and nothing else is contacted.
 
 set -euo pipefail
+export FERRATA_CHAIN_ID=31337
 
 PROG=$(basename "$0")
 
@@ -199,7 +200,7 @@ fi
 # checked on the chain right after. Every step's output is kept in $OUT_DIR/admin-actions.log.
 # ------------------------------------------------------------------------------------------------------------
 
-A=(bash vault/script/admin.sh --rpc-url "$RPC" --vault "$VAULT")
+A=(bash vault/script/admin.sh --rpc-url "$RPC" --chain-id 31337 --vault "$VAULT")
 LOG="$OUT_DIR/admin-actions.log"
 : > "$LOG"
 FAILURES=0
@@ -295,10 +296,18 @@ assert "status describes a pinned non-state-changing snapshot" \
   grep -q "non-state-changing snapshot at block $STATUS_READ_BLOCK" "$OUT_DIR/step.out"
 assert "status names the freeze authority" grep -q "freezeAuthority:  $FREEZE" "$OUT_DIR/step.out"
 assert "status shows the releases freeze in force" grep -q "releases:.*\[IN FORCE\]" "$OUT_DIR/step.out"
+assert "global caps are raw value units, not 18-decimal ETH" \
+  bash -c 'grep -q "deposit: capacity 100000000000000000000 value units" "$1" && ! grep -q "at 18 decimals" "$1"' _ "$OUT_DIR/step.out"
+
+# C-8: even a valid action and vault are refused before a dry run on the wrong chain.
+act "an action is refused when the RPC chain differs from the configured chain (internal review C-8)" 1 \
+  "${A[@]}" --chain-id 31338 --from "$ADMIN" set-deposits-frozen true
+assert "the wrong-chain refusal names both ids and precedes the dry run" \
+  bash -c 'grep -q "serves chain 31337, not configured chain 31338" "$1" && ! grep -q "dry run:" "$1"' _ "$OUT_DIR/step.out"
 
 # Wrong roles, refused in the dry run with the vault's error name (exit 1, nothing sent).
 act "a global cap change by the freeze authority is refused (NotAdmin)" 1 \
-  "${A[@]}" --from "$FREEZE" set-global-cap deposit 3000ether 1ether
+  "${A[@]}" --from "$FREEZE" set-global-cap deposit 3000000000000000000000 1000000000000000000
 assert "the vault's error name is decoded" grep -q "NotAdmin()" "$OUT_DIR/step.out"
 act "a deposit freeze by the admin is refused (NotFreezeAuthority)" 1 \
   "${A[@]}" --from "$ADMIN" set-deposits-frozen true
@@ -323,7 +332,7 @@ act "the same refusal with a cast that writes a warning to standard error" 1 \
 # A dry run sends nothing: the sender's nonce and the vault's state are unchanged.
 NONCE_BEFORE=$(cast nonce "$ADMIN" --rpc-url "$RPC")
 act "a global cap change as a dry run only (no --send)" 0 \
-  "${A[@]}" --from "$ADMIN" set-global-cap deposit 1234ether 0
+  "${A[@]}" --from "$ADMIN" set-global-cap deposit 1234000000000000000000 0
 NONCE_AFTER=$(cast nonce "$ADMIN" --rpc-url "$RPC")
 assert "the admin's nonce is unchanged ($NONCE_BEFORE)" test "$NONCE_BEFORE" = "$NONCE_AFTER"
 assert "the global deposit cap is unchanged (100 ETH)" \
@@ -338,7 +347,7 @@ assert "tokenCap(ETH, deposit) capacity is 500 ETH" \
 
 # A global cap change, sent.
 act "the admin sets the global deposit cap (set-global-cap, --send)" 0 \
-  "${A[@]}" --from "$ADMIN" --unlocked --send set-global-cap deposit 2000ether 5ether
+  "${A[@]}" --from "$ADMIN" --unlocked --send set-global-cap deposit 2000000000000000000000 5000000000000000000
 assert "globalCap(deposit) capacity is 2000 ETH" test "$(word 0 globalCap\(uint8\) 0)" = 2000000000000000000000
 
 # A deposit freeze by the freeze authority, then its lift.
