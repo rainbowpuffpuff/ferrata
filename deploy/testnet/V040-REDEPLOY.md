@@ -407,10 +407,10 @@ gates on staged artifacts need the owner's files, and these are still missing:
   blocks keep (`deploy/testnet/tests/test_host_blocks.py`); their live RPC behaviour is part of that rehearsal.
 - **The staged artifacts:** the four site programs, the five bridge binaries and the three rule programs, the gas-drop
   guest and the site archive (§2.0's `--programs`, `--art`, `--bridge-bin`, `--programs31`, `--web`).
-- **CI on GitHub.** Neither v0.4.0 sequencer job has run on GitHub. On the build box (above) the zone job's commands passed
-  every step; the attestation job's ran every phase as designed, but its own check step stopped on a count corrected
-  since (EVIDENCE 308); a run of each as written at the integrated tree decides whether it gates;
-  in this tree both keep `continue-on-error`, which the integration drops only for a job whose box run at the integrated
-  commit its `lez040-ci-gates` check accepts.
+- **CI on GitHub.** `sequencer-zone-v040` and `sequencer-attest-v040` gate (no `continue-on-error`): each job, as
+  `sequencer.yml` writes it, passed every step on the build box at `61d40bde`, a tree whose files the jobs read equal
+  this one's (`e2e/runs/ci-zone-v040-gate-2/`, `e2e/runs/ci-sequencer-attest-v040-gate-2/`, accepted by
+  `lez040-ci-gates`). `sequencer-roundtrip-v040` keeps `continue-on-error`: shown, not gating. A GitHub run of these
+  jobs would be a separate record (`docs/port-v0.4.0/ci-*/`); this tree holds none for the sequencer jobs.
 - The runbook itself has never been executed; only §3.7's installer command and the gates are tested
   (`deploy/testnet/tests/test_bridge_tag.py`, `test_v040_pins.py`).
