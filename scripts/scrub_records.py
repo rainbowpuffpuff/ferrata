@@ -306,13 +306,19 @@ def main():
         try:
             for name, body in members(rel, data):
                 text = is_text(body)
+                limited = False  # a line past the decoding bounds: refused once for this member, the rest still checked
                 for label, rx, text_only in deny:
                     if text_only and not text:
                         continue
-                    for m in finditer_with_json_escapes(rx, body):
-                        line = body.count(b"\n", 0, m.start()) + 1
-                        found.append(f"{name}:{line}: {label}")
-                        break
+                    try:
+                        for m in finditer_with_json_escapes(rx, body):
+                            line = body.count(b"\n", 0, m.start()) + 1
+                            found.append(f"{name}:{line}: {label}")
+                            break
+                    except JSONDecodeLimit as e:
+                        if not limited:
+                            found.append(f"{name}: {e}")
+                            limited = True
         except JSONDecodeLimit as e:
             found.append(f"{rel}: {e}")
         except (OSError, EOFError, tarfile.TarError, subprocess.CalledProcessError, gzip.BadGzipFile, lzma.LZMAError,

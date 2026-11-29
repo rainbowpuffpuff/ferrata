@@ -301,6 +301,15 @@ def case_paths_let_through(tmp):
     write(f"{run}/page/record.json", oversized)
     refused(run, "JSON escape decoding over its size bound", "size bound")
     os.remove(f"{run}/page/record.json")
+    # Review round 1: a member past the bounds is named, and the archive's other members are still checked.
+    with zipfile.ZipFile(f"{run}/page/two.zip", "w") as z:
+        z.writestr("deep.json", nested_json_string("/srv/empty", depth_bound + 1, r"\/"))
+        z.writestr("home.txt", "/home/alice/x\n")
+    r = tool("--check-only", run)
+    check("F: a member past the decoding bounds is named and the archive's other members still checked",
+          r.returncode == 1 and "two.zip!deep.json: JSON escape decoding exceeds" in r.stderr
+          and "two.zip!home.txt:1: a home directory" in r.stderr, r.stdout + r.stderr)
+    os.remove(f"{run}/page/two.zip")
     with open(f"{run}/page/profile.db", "wb") as f:
         f.write(b"SQLite format 3\x00\x00\x00/proc/3934125\x00\x00\x01\x02")
     refused(run, "a process path as a C string in a binary file", "page/profile.db:1: a process's path")
