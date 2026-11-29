@@ -1,0 +1,37 @@
+[21:21:51] endpoints-lezcore-5: commit 21f9edbd1350; U9_PUBLIC=0
+[21:21:51] bundle 0013bab125141c9d…; programs: ferrata_lez.bin ddfde69bea89a5b8…, ferrata_bridge.bin a17854ccdf405ab7… (B1)
+[21:21:57] seq-0 start 1: scheduler 2 s after the launch; its blocks fall 0 s after an epoch second
+[21:22:10] seq-0 start 2: scheduler 12 s after the launch; its blocks fall 3 s after an epoch second
+[21:22:22] seq-1 start 1: scheduler 12 s after the launch; its blocks fall 5 s after an epoch second
+[21:22:32] seq-2 start 1: scheduler 9 s after the launch; its blocks fall 4 s after an epoch second
+[21:22:42] seq-3 start 1: scheduler 9 s after the launch; its blocks fall 4 s after an epoch second
+[21:22:42] a zone of four sequencers: heights 4/4/4/4
+[21:22:42] the stand-in beacon chain's bootstrap slot: 11681856 (CROWN_STAND_IN_SLOT)
+[21:25:58] session A: bridge program 0x8face982c2b7368a23541e8b00f94f163fafd3f47f7ab624db2899255144e68d; T0 = 23; heights 23/23/23/23
+[21:26:16] vault 0x0012962bc1b196D230cB1a466f5d39409A6ec0a5 (anvil, chain 11155111), configId 0xe30ec69900663554500eec31982904f14dcedcd025cd57693490fc6b79ba01dc; one deposit; capture checked
+[21:27:17] operator: [["bridge Init (pairing: configId in the vault's slot 2)","applied","29"],["bridge Register ETH (registry entry, schedules 0 and 1, leaf count)","applied","30"],["bridge ImportRoot n=1 (stage 1, block 9)","applied","31"]]; heights 31/31/31/31
+[21:27:18] anvil fork on http://127.0.0.1:8546: chain 11155111, vault code 49137 hex chars
+[21:27:19] chain service local on 127.0.0.1:18700: {"chain_id":11155111,"config_id":"0xe30ec69900663554500eec31982904f14dcedcd025cd57693490fc6b79ba01dc","eth_rpc":"http://127.0.0.1:8545","program":"0x8face982c2b7368a23541e8b00f94f163fafd3f47f7ab624db2899255144e68d","sequencer":"http://127.0.0.1:19300","vault":"0x0012962bc1b196d230cb1a466f5d39409a6ec0a5"}
+[21:27:21] Logos Core: ferrata_bridge_module, eth_rpc_module, package_manager, storage_module, package_downloader, modules_state, capability_module; eth_rpc_module chain 11155111: "https://ethereum-sepolia-rpc.publicnode.com"
+[21:27:25] the view (Qt Quick Test, offscreen): scenario L and scenario Z (lez_core)
+[21:27:30] qmltest: exit 0 in 5 s: Totals: 4 passed, 0 failed, 1 skipped, 0 blacklisted, 5128ms
+PASS   : ferrata_miniapp_logos::FerrataEndpointsLogos::initTestCase()
+PASS   : ferrata_miniapp_logos::FerrataEndpointsLogos::test_1_local()
+SKIP   : ferrata_miniapp_logos::FerrataEndpointsLogos::test_2_live() U9_PUBLIC=1 runs the live deployment's endpoints (public Sepolia RPCs, our public LEZ network), read only
+PASS   : ferrata_miniapp_logos::FerrataEndpointsLogos::test_3_lezcore()
+PASS   : ferrata_miniapp_logos::FerrataEndpointsLogos::cleanupTestCase()
+[21:27:30] scenario Z: PASS lez_core opened the user's wallet, on sequencer 0
+[21:27:30] scenario Z: PASS registry read through lez_core on sequencer 0: reads answered and equal
+[21:27:31] scenario Z: PASS set_endpoints http://127.0.0.1:19301: the chain service's sequencer and lez_core's wallet switched
+[21:27:31] scenario Z: PASS set_endpoints http://127.0.0.1:19301: lez_core's wallet read a block through it
+[21:27:31] scenario Z: PASS registry read through lez_core on http://127.0.0.1:19301: reads answered and equal
+[21:27:31] scenario Z: PASS set_endpoints http://127.0.0.1:19302: the chain service's sequencer and lez_core's wallet switched
+[21:27:31] scenario Z: PASS set_endpoints http://127.0.0.1:19302: lez_core's wallet read a block through it
+[21:27:31] scenario Z: PASS registry read through lez_core on http://127.0.0.1:19302: reads answered and equal
+[21:27:31] scenario Z: PASS set_endpoints http://127.0.0.1:19399 (a closed port): refused, both kept on http://127.0.0.1:19302
+[21:27:31] scenario Z: PASS info after the refusal: the chain service on http://127.0.0.1:19302, lez_core's wallet on http://127.0.0.1:19302/
+[21:27:31] scenario Z: PASS set_endpoints http://127.0.0.1:19300: back, both
+[21:27:32] scenario Z: PASS lez_report: three switches, none failed; every read through lez_core answered or absent, none failed
+[21:27:32] scenario Z: PASS lez_report: no read through lez_core differed from the chain service's
+[21:27:32] scenario Z: 13 passed, 0 failed
+[21:27:32] endpoints-lezcore-5: done

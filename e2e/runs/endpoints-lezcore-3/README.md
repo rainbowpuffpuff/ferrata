@@ -1,5 +1,10 @@
 # endpoints-lezcore-3: the mini-app's view switches the LEZ sequencer through Logos Core's `lez_core` (RFP-022 U.9), 29 November 2026
 
+**Superseded by [`endpoints-lezcore-5`](../endpoints-lezcore-5/README.md)**, the record EVIDENCE row 320 cites: this
+run passed the same (4 of 4, 13 of 13), but its `versions.txt` came from a build manifest another build had rewritten,
+so it lacks the hashes of the view's runner and the services (an independent review's finding; the harness now hashes
+every artefact when a run starts). Its screenshots are not kept.
+
 `U9_COMMIT=e3e1c38e U9_LEZCORE=<lez_core with both patches> e2e/endpoints/run.sh live lezcore-3` (no `U9_PUBLIC`: no
 public network), on a 20-core desktop, after the packages of
 [`modules/results/lez-core-v04-2026-11-29/`](../../../modules/results/lez-core-v04-2026-11-29/README.md) ("Attempt 4"):
@@ -21,7 +26,7 @@ a fork of that anvil on port 8546.
 | What | Where | Result |
 |---|---|---|
 | Scenario L: the view's "Apply and test" through the chain service | `qmltest.txt` `test_1_local`, [`summary.md`](summary.md) calls 1-6 | both endpoints switched, then the sequencer alone; refused with both kept: a closed sequencer port, a closed Ethereum port, a pair of which one is bad |
-| Scenario Z, the view: the session's LEZ through `lez_core` (`wallet lez`), then "Apply and test" to sequencers 1 and 2, a closed port, back to 0 | `qmltest.txt` `test_3_lezcore`, calls 7-10, screenshots 10-13 | the chain service's sequencer and `lez_core`'s wallet switched together each time (the view reads both back: `info`'s `lez_core` field); the closed port refused, both kept on sequencer 2 |
+| Scenario Z, the view: the session's LEZ through `lez_core` (`wallet lez`), then "Apply and test" to sequencers 1 and 2, a closed port, back to 0 | `qmltest.txt` `test_3_lezcore`, calls 7-10, screenshots 10-13 (not kept) | the chain service's sequencer and `lez_core`'s wallet switched together each time (the view reads both back: `info`'s `lez_core` field); the closed port refused, both kept on sequencer 2 |
 | Scenario Z, the shell: the same calls, each switch followed by the registry read through `lez_core` | [`lezcore/checks.txt`](lezcore/checks.txt), [`lezcore/calls.jsonl`](lezcore/calls.jsonl) | 13 of 13: after each switch `lez_core`'s wallet names the new sequencer and reads a block through it; the registry's LEZ states read again through `lez_core` on each sequencer, all answered and equal to the chain service's |
 | `lez_core`'s own record of the switches | [`lezcore/lez-report.json`](lezcore/lez-report.json) | three switches (to 19301, 19302, back to 19300), each `get_sequencer_addr`, `save`, `close`, `open` (the copy naming the new sequencer), `get_sequencer_addr`, `get_current_block_height` (heads 33, 34, 33); 12 reads through `lez_core`, 12 equal, 0 failed |
 

@@ -124,7 +124,7 @@ class U9TamperTests(_Base):
                 e["read"]["calls"] = [c for c in e["read"]["calls"] if c.get("method") != "close"]
                 break
         path.write_text(json.dumps(data))
-        self.assert_fails("not save, close, open")
+        self.assert_fails("not an open wallet saved (0), closed (0), opened (0)")
 
     def test_a_registry_read_not_through_lez_core(self):
         path = self.tmp / f"{cl.U9}/lezcore/calls.jsonl"
@@ -133,6 +133,46 @@ class U9TamperTests(_Base):
         reg["reply"]["result"]["tokens"][0]["lez_read_via"]["via"] = "the chain service (seqnet-chain)"
         path.write_text("".join(json.dumps(r) + "\n" for r in rows))
         self.assert_fails("registry reads through lez_core")
+
+    def test_a_switch_whose_open_failed(self):
+        path = self.tmp / f"{cl.U9}/lezcore/lez-report.json"
+        data = json.loads(path.read_text())
+        for e in data["result"]["log"]:
+            if e.get("kind") == "switch":
+                for c in e["read"]["calls"]:
+                    if c.get("method") == "open":
+                        c["reply"] = "99"
+                break
+        path.write_text(json.dumps(data))
+        self.assert_fails("not an open wallet saved (0), closed (0), opened (0)")
+
+    def test_no_reads_through_lez_core(self):
+        path = self.tmp / f"{cl.U9}/lezcore/lez-report.json"
+        data = json.loads(path.read_text())
+        data["result"]["reads"] = data["result"]["reads_equal"] = 0
+        path.write_text(json.dumps(data))
+        self.assert_fails("reads 0, equal 0")
+
+    def test_the_readme_reads_otherwise(self):
+        path = self.tmp / f"{cl.U9}/README.md"
+        text = path.read_text()
+        import re as _re
+        m = _re.search(r"(\d+) reads, (\d+) equal", text)
+        path.write_text(text.replace(m.group(0), f"{int(m.group(1)) + 1} reads, {int(m.group(2)) + 1} equal", 1))
+        self.assert_fails("does not state lez_core's")
+
+    def test_an_operator_step_not_import(self):
+        _replace(self.tmp / f"{cl.U9}/operator-steps.json", "bridge ImportRoot", "bridge SetCap")
+        self.assert_fails("Init, Register ETH and ImportRoot")
+
+    def test_the_runner_unhashed(self):
+        path = self.tmp / f"{cl.U9}/artefacts-sha256.txt"
+        path.write_text("".join(ln + "\n" for ln in path.read_text().splitlines() if "ferrata_miniapp_logos" not in ln))
+        self.assert_fails("no hash of bin/ferrata_miniapp_logos")
+
+    def test_another_bundle(self):
+        _replace(self.tmp / f"{cl.U9}/artefacts-sha256.txt", cl.BUNDLE_SHA256, "1" * 64)
+        self.assert_fails("not crown-live-3's")
 
     def test_another_lez_core_package(self):
         path = self.tmp / f"{cl.U9}/lezcore/lez_core-lgx-sha256.txt"
@@ -163,6 +203,17 @@ class R7TamperTests(_Base):
         data["lez"]["txs"].append({"block": 40, "tx": "f" * 64, "kind": "private", "reverted": False, "program": "x", "variant": "-", "visible": "Read,Issue"})
         path.write_text(json.dumps(data))
         self.assert_fails("between the kill and the claim made again")
+
+    def test_no_burn_after_the_claim(self):
+        path = self.tmp / f"{cl.R7}/lezkill/chain-end.json"
+        data = json.loads(path.read_text())
+        data["lez"]["txs"] = [t for t in data["lez"]["txs"] if t.get("visible") != "Burn"]
+        path.write_text(json.dumps(data))
+        self.assert_fails("not one private Burn after the claim")
+
+    def test_the_readme_states_another_payment(self):
+        _replace(self.tmp / f"{cl.R7}/README.md", "**997000000000000 wei**", "**998000000000000 wei**")
+        self.assert_fails("does not state the 997000000000000 wei paid")
 
     def test_less_paid(self):
         _replace(self.tmp / f"{cl.R7}/lezkill/chain-end.json", '"balance_wei":"997000000000000"', '"balance_wei":"1"')

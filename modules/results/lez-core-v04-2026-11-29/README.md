@@ -86,7 +86,7 @@ the new sequencer) could never take. [`../../patches/lez_core-cc73ebf-close.patc
 adds `close()` (LEZ's `wallet_ffi_destroy`, as `lez_core`'s destructor does) and two unit tests;
 `build-lezcore` applies both patches in name order. Built by the harness itself
 (`SEQNET_TMP=<the endpoint harness's directory> e2e/seqnet/run.sh build-lezcore rest`, steps prefixed "attempt 4" to
-"attempt 6" in [`build/steps.txt`](build/steps.txt)):
+"attempt 7" in [`build/steps.txt`](build/steps.txt)):
 
 | step | result | seconds |
 |---|---|---:|
@@ -95,10 +95,10 @@ adds `close()` (LEZ's `wallet_ffi_destroy`, as `lez_core`'s destructor does) and
 | its unit tests | **66 passed** ([`build/lez_core-unit-tests-patched-close.txt`](build/lez_core-unit-tests-patched-close.txt)) | 9 |
 | the same tests with `close` leaving the wallet's handle set (a mutation, built once beside) | 65 passed, **1 failed**: the new test ([`build/lez_core-unit-tests-close-mutated.txt`](build/lez_core-unit-tests-close-mutated.txt)) | |
 | `check.sh` at `d1d1c5c4`: the module's native tests | **failed**: one expectation of the endpoint test, the wording of a refusal (fixed in `fbb92b08`) | 15 |
-| `check.sh` at `fbb92b08`, then at `e3e1c38e` | ok, 0 step and 0 check failures | 62, 55 |
+| `check.sh` at `fbb92b08`, `e3e1c38e`, then `21f9edbd` | ok, 0 step and 0 check failures | 62, 55, 75 |
 
 `lez_core` with both patches: sha256 **`cd2c8199ab1f2be31bb1646ed120e0a173b1f588d6a82ffd2ea4f37fd805b5c8`**; the module
-at `e3e1c38e`: `33aa7463fe2581c92d471b79e780ce444c717b8a8abf7354ac2fb2eedd19bd50`
+at `21f9edbd`: `2a553f7f7f55d8f942de1e86200e16de8956c9dd650f31be39176659dbdaedb5` (`check.sh`, 75 s)
 ([`build/lgx-and-logosctl.txt`](build/lgx-and-logosctl.txt); its full log
 [`build/logs/attempt-4-lez_core-patched-close.log.gz`](build/logs/attempt-4-lez_core-patched-close.log.gz)).
 These are the packages of [`e2e/runs/endpoints-lezcore-3/`](../../../e2e/runs/endpoints-lezcore-3/README.md).

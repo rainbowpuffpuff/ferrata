@@ -147,7 +147,9 @@ def lezcore_build(ctx):
             f"packages' sha256 as the README states; {HARNESS} pins the same hash (a log record: not rebuilt offline)"]
 
 
-U9 = "e2e/runs/endpoints-lezcore-3"
+U9 = "e2e/runs/endpoints-lezcore-5"
+BUNDLE_SHA256 = "0013bab125141c9daf2bb2e18c857e160e2235adc1e75c4f3ec34beda0593e67"   # crown-live-3 (e2e/seqnet/run.sh)
+IMAGE_IDS = "docs/image-ids.md"
 R7 = "e2e/runs/seqnet-lezkill-1"
 CLOSE_PATCH = "modules/patches/lez_core-cc73ebf-close.patch"
 
@@ -172,7 +174,7 @@ def _checks(ctx, rel: str):
                f"and {BUILD}/build/lgx-and-logosctl.txt (a run record: the run is not repeated offline)",
        inputs=(f"{U9}/README.md", f"{U9}/qmltest.txt", f"{U9}/lezcore/checks.txt", f"{U9}/lezcore/calls.jsonl",
                f"{U9}/lezcore/lez-report.json", f"{U9}/lezcore/lez_core-lgx-sha256.txt", f"{U9}/operator-steps.json",
-               HASHES, CLOSE_PATCH))
+               f"{U9}/artefacts-sha256.txt", HASHES, CLOSE_PATCH, IMAGE_IDS))
 def lezcore_u9(ctx):
     import json
     problems = []
@@ -198,13 +200,22 @@ def lezcore_u9(ctx):
     if len(ok) != 3 or len(switches) != 3:
         problems.append(f"{U9}/lezcore/lez-report.json: {len(switches)} switches, {len(ok)} taken; not three taken")
     for e in ok:
-        calls = [c.get("method") for c in e["read"].get("calls", [])]
-        if calls[:4] != ["get_sequencer_addr", "save", "close", "open"]:
-            problems.append(f"{U9}/lezcore/lez-report.json: the switch to {e.get('to')} called {calls[:4]}, not save, close, open")
-        if str(e["read"].get("sequencer", "")).rstrip("/") != str(e.get("to", "")).rstrip("/") or int(e["read"].get("head", 0)) <= 0:
-            problems.append(f"{U9}/lezcore/lez-report.json: the switch to {e.get('to')} does not name it or read a block")
-    if (report.get("reads_failed"), report.get("reads") == report.get("reads_equal")) != (0, True):
-        problems.append(f"{U9}/lezcore/lez-report.json: reads {report.get('reads')}, equal {report.get('reads_equal')}, failed {report.get('reads_failed')}")
+        calls = e["read"].get("calls", [])
+        names = [c.get("method") for c in calls]
+        replies = [str(c.get("reply", "")).strip() for c in calls]
+        want = ["get_sequencer_addr", "save", "close", "open", "get_sequencer_addr", "get_current_block_height"]
+        to = str(e.get("to", "")).rstrip("/")
+        if names != want or not replies[0] or replies[1:4] != ["0", "0", "0"] or replies[4].rstrip("/") != to \
+                or not replies[5].isdigit() or int(replies[5]) <= 0:
+            problems.append(f"{U9}/lezcore/lez-report.json: the switch to {to}: {list(zip(names, replies))}, not an open wallet "
+                            "saved (0), closed (0), opened (0), naming the new sequencer and reading a block")
+        if str(e["read"].get("sequencer", "")).rstrip("/") != to or int(e["read"].get("head", 0)) <= 0:
+            problems.append(f"{U9}/lezcore/lez-report.json: the switch to {to} does not name it or read a block")
+    reads, equal = report.get("reads"), report.get("reads_equal")
+    if not isinstance(reads, int) or reads <= 0 or equal != reads or report.get("reads_failed") != 0:
+        problems.append(f"{U9}/lezcore/lez-report.json: reads {reads}, equal {equal}, failed {report.get('reads_failed')}")
+    elif f"{reads} reads, {equal} equal" not in readme:
+        problems.append(f"{U9}/README.md: does not state lez_core's {reads} reads, {equal} equal")
     # Every registry reply of the scenario says its LEZ states were read through lez_core and all were equal.
     regs = [c for c in _jsonl(ctx, f"{U9}/lezcore/calls.jsonl") if c.get("method") == "registry"]
     vias = [((c.get("reply") or {}).get("result") or {}).get("tokens", [{}])[0].get("lez_read_via", {}) for c in regs]
@@ -216,8 +227,25 @@ def lezcore_u9(ctx):
     if not lgx or not close_lgx or lgx[0] != close_lgx.group(1):
         problems.append(f"{U9}: the lez_core package installed is not the build record's with both patches")
     steps = json.loads(_text(ctx, f"{U9}/operator-steps.json"))
-    if [s[1] for s in steps] != ["applied", "applied", "applied"] or "Init" not in steps[0][0]:
-        problems.append(f"{U9}/operator-steps.json: Init, Register and ImportRoot not all applied")
+    if [s[1] for s in steps] != ["applied", "applied", "applied"] or not all(
+            s[0].startswith(w) for s, w in zip(steps, ("bridge Init", "bridge Register ETH", "bridge ImportRoot"))):
+        problems.append(f"{U9}/operator-steps.json: Init, Register ETH and ImportRoot not all applied, in that order")
+    # Provenance, hashed by the run when it started: the view's runner, the packages, the services, the zone's bundle
+    # and program, lez_core's package; the bundle and program the ones the repository names.
+    arts = dict((p, h) for h, p in re.findall(r"(?m)^([0-9a-f]{64})  (.+)$", _text(ctx, f"{U9}/artefacts-sha256.txt")))
+    for name in ("bin/ferrata_miniapp_logos", "bin/seqnet-chain", "bin/crown-driver", "bundle bundle-crown-live-3.tar.zst",
+                 "program/ferrata_bridge.bin (U9_BRIDGE_BIN)"):
+        if name not in arts:
+            problems.append(f"{U9}/artefacts-sha256.txt: no hash of {name}")
+    if not any(p.startswith("stack/lgx-eth_rpc_module/") for p in arts) or not any(p.startswith("logos/lgx-ferrata_bridge_module/") for p in arts):
+        problems.append(f"{U9}/artefacts-sha256.txt: no hash of eth_rpc_module's or the module's package")
+    if arts.get("bundle bundle-crown-live-3.tar.zst") != BUNDLE_SHA256:
+        problems.append(f"{U9}/artefacts-sha256.txt: the bundle is not crown-live-3's ({BUNDLE_SHA256[:12]}...)")
+    program = arts.get("program/ferrata_bridge.bin (U9_BRIDGE_BIN)")
+    if not program or program not in _text(ctx, IMAGE_IDS):
+        problems.append(f"{U9}/artefacts-sha256.txt: the bridge program's sha256 is not one docs/image-ids.md records")
+    if not close_lgx or arts.get("lez_core/logos-lez_core-module-lib.lgx") != close_lgx.group(1):
+        problems.append(f"{U9}/artefacts-sha256.txt: lez_core's package is not the build record's with both patches")
     if "int64_t close();" not in _text(ctx, CLOSE_PATCH):
         problems.append(f"{CLOSE_PATCH}: no close() in lez_core's interface")
     fail_if(problems, "U.9's scenario Z record")
@@ -266,6 +294,14 @@ def lezcore_r7(ctx):
         problems.append(f"{R7}: the claim made again is not one private Read,Issue transaction: {new}")
     elif f"LEZ block {new[0]['block']}" not in readme:
         problems.append(f"{R7}/README.md: does not state the claim's LEZ block {new[0]['block']}")
+    # The burn: exactly one new private transaction after the claim, not reverted, the bridge's Burn visible.
+    claimed = {t["tx"] for t in priv["after-claim"]}
+    burns = [t for t in priv["end"] if t["tx"] not in claimed]
+    if len(burns) != 1 or burns[0].get("reverted") or burns[0].get("visible") != "Burn" \
+            or not new or int(burns[0]["block"]) <= int(new[0]["block"]):
+        problems.append(f"{R7}/lezkill/chain-end.json: not one private Burn after the claim: {burns}")
+    elif f"LEZ block {burns[0]['block']}" not in readme:
+        problems.append(f"{R7}/README.md: does not state the burn's LEZ block {burns[0]['block']}")
     # The transactions table holds that claim and the burn after it.
     tsv = [ln.split("\t") for ln in _text(ctx, f"{R7}/lez/transactions.tsv").splitlines()[1:] if ln.strip()]
     private_rows = [(int(r[0]), r[9]) for r in tsv if len(r) > 9 and r[5] == "private"]
@@ -279,6 +315,8 @@ def lezcore_r7(ctx):
     held = (end.get("fresh") or {}).get("balance_wei")
     if amount != 10**15 or held != "997000000000000":
         problems.append(f"{R7}/lezkill/chain-end.json: Release amount {amount}, the fresh address holds {held}")
+    elif f"**{held} wei**" not in readme:
+        problems.append(f"{R7}/README.md: does not state the {held} wei paid")
     # The calls: the first claim failed (its module killed), the one made again went through lez_core.
     claims = [c for c in _jsonl(ctx, f"{R7}/lezkill/calls.jsonl") if c.get("method") == "claim"]
     if len(claims) != 2 or claims[0]["reply"].get("ok") is not False or claims[1]["reply"].get("ok") is not True \

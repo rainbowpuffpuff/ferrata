@@ -15,6 +15,6 @@ The native test's stand-in `lez_core` had let a second `open` replace the wallet
 
 Fixed after this run: [`modules/patches/lez_core-cc73ebf-close.patch`](../../../modules/patches/lez_core-cc73ebf-close.patch)
 (`lez_core.close()`), the module saving and closing the wallet before opening the copy, the stand-in refusing as
-`lez_core` does. Next: [`endpoints-lezcore-2`](../endpoints-lezcore-2/README.md), [`endpoints-lezcore-3`](../endpoints-lezcore-3/README.md).
+`lez_core` does. Next: [`endpoints-lezcore-2`](../endpoints-lezcore-2/README.md), [`endpoints-lezcore-5`](../endpoints-lezcore-5/README.md).
 
-The view's screenshots of this run are not kept (those of [`endpoints-lezcore-3`](../endpoints-lezcore-3/README.md) are).
+The view's screenshots of this run are not kept (those of [`endpoints-lezcore-5`](../endpoints-lezcore-5/README.md) are).

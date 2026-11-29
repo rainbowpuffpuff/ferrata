@@ -1,0 +1,5 @@
+2a553f7f7f55d8f942de1e86200e16de8956c9dd650f31be39176659dbdaedb5  lgx-ferrata_bridge_module/logos-ferrata_bridge_module-module-lib.lgx
+cd2c8199ab1f2be31bb1646ed120e0a173b1f588d6a82ffd2ea4f37fd805b5c8  lgx-lez_core-patched/logos-lez_core-module-lib.lgx
+logosctl version pre-release-66d098d
+logosctl version pre-release-66d098d
+anvil Version: 1.3.6-v1.3.6

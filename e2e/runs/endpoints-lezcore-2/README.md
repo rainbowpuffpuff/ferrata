@@ -11,6 +11,6 @@ states had been read again through `lez_core` and compared (the same run's `lez_
 differing, [`lezcore/lez-report.json`](lezcore/lez-report.json)). Only the `eth_rpc_module` path's reply said so.
 
 Fixed after this run (`e3e1c38e`): the registry says where its LEZ states were read on both paths. Next:
-[`endpoints-lezcore-3`](../endpoints-lezcore-3/README.md) (13 of 13).
+[`endpoints-lezcore-5`](../endpoints-lezcore-5/README.md) (13 of 13).
 
-The view's screenshots of this run are not kept (those of [`endpoints-lezcore-3`](../endpoints-lezcore-3/README.md) are).
+The view's screenshots of this run are not kept (those of [`endpoints-lezcore-5`](../endpoints-lezcore-5/README.md) are).
