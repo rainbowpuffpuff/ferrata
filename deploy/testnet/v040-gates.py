@@ -302,9 +302,12 @@ def programs_dir_bridge(root, a, tag):
 
 
 # Committed records of the v0.4.0 host binaries' builds (sha256sum format, by file name): each staged binary must be one
-# of them. cli/results/v040-box-builds-1 is the clients' (lez-040r-clients); the updater's and the day-one tool's builds
-# have no committed record yet, so those two fail until one is added here.
-HOST_RECORDS = ("cli/results/v040-box-builds-1/SHA256SUMS", "lez/results/v0.4.0/host-binaries.sha256")
+# of them. cli/results/v040-box-builds-2 is the clients' (built from the integrated tree, after fce182ac); not -1, whose
+# ferrata writes no release journal; lez/results/v0.4.0/host-binaries.sha256 the updater's and the day-one tool's.
+HOST_RECORDS = ("cli/results/v040-box-builds-2/SHA256SUMS", "lez/results/v0.4.0/host-binaries.sha256")
+# What `ferrata release --input-out` prints once it has written the journal beside the input (cli/src/flow.rs,
+# release_burn, LEZ v0.4.0 builds only): a ferrata without it stops the live round trip at its step 2.8.
+RELEASE_META_LINE = b"its journal written to"
 
 
 def host_records(root):
@@ -358,7 +361,12 @@ def gate_host_binaries(root, a):
                 key = None
         if not (isinstance(key, str) and re.fullmatch(r"00[0-9a-f]{64}", key)):
             problems.append("ferrata keys prints no typed initial key: not a v0.4.0 build (cli/v040/build.sh)")
-    return ("FAIL", "; ".join(problems)) if problems else ("PASS", "all present; ferrata is a v0.4.0 build")
+        with open(ferrata, "rb") as f:
+            if RELEASE_META_LINE not in f.read():
+                problems.append("ferrata writes no release journal beside --input-out (a build before fce182ac): the "
+                                "round trip's release, V040-LIVE-ROUNDTRIP.md step 2.8, would stop")
+    return ("FAIL", "; ".join(problems)) if problems else ("PASS", "all present; ferrata is a v0.4.0 build that "
+                                                                   "writes the release journal")
 
 
 def gate_bridge_binaries(root, a):

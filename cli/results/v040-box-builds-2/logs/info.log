@@ -1,0 +1,15 @@
+commit 9917e26c86e5600d5353e3a598217f6a9e376003
+cargo 1.98.1 (797e8a9bc 2026-08-05)
+rustc 1.98.1 (48a229cea 2026-09-01)
+1.98.1-x86_64-unknown-linux-gnu (overridden by '<src>/cli/rust-toolchain.toml')
+LEZ v0.4.0 a255b42c0fc80d1cb219454a3a1f5ec3b5d92115
+Linux 7.3.4-300.fc45.x86_64 x86_64
+ldd (GNU libc) 2.44
+20
+ce98a2c64279c0950b34ac1b2b1d4f8b484458e536112fa1c13bde5e26261096  ./attest-monitor
+01db3896ff770e1da9cb4294ae4247dbe95f8bb623677e9c164485b5cceb6562  ./ferrata
+9cdb9ded28752914f606babe5d4efb1c7fab563db4475a664cf3be4f0aa5d20d  ./ferrata-gasdrop
+67b959804e27773f60babce90ca3e595e1221fe9f272d87ce9ab7ca85b83fe9c  ./ferrata-relayer
+3b67131f27481c504d3369f9b575b2aa40200c3850479a45ef707a06550c8706  ./seqnet-chain
+45b2decf39adc0770a28b2aafa8bce3d359d5b64eecf1326cba3255d8001575b  ./seqnet-fund
+253ea98649bb4a19432590a1f192ae2990b1fced53e7a267ad806ced580a5d66  ./seqnet-txs

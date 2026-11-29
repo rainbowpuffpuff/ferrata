@@ -1,0 +1,4 @@
+ferrata: "its journal written to" occurs 1 time(s)
+warning: the seed file <work>/public-test-seed.txt is readable by other users (chmod 600 it)
+{"command":"keys","report":["LEZ public accounts (wallet key tree, /a):","  /0  0x68a7b28814e1e789b17bb4bc9fad82cce247778e295409c4af7c734079f4ee10  initial key 002cb56b4e418b55ce411aeea2ec71030c751d559c0b28db6a06810862186fad07","LEZ private accounts (wallet key tree, /a):","  /0  0x8a5ba1b24cffe39ef8cb54898cf807d3021021f16f5368b0a8139afd1329a406","kAuth  fingerprint 0xb1c128d1ed16c731  (sha256 of the key; --show-secrets prints it)","kView  fingerprint 0x185020a8e9c50c10"],"result":{"lez":"v0.4.0","private":[{"id":"0x8a5ba1b24cffe39ef8cb54898cf807d3021021f16f5368b0a8139afd1329a406","index":0}],"public":[{"id":"0x68a7b28814e1e789b17bb4bc9fad82cce247778e295409c4af7c734079f4ee10","index":0,"initialKey":"002cb56b4e418b55ce411aeea2ec71030c751d559c0b28db6a06810862186fad07"}]}}
+keys exit 0

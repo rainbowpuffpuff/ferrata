@@ -165,7 +165,7 @@ bundle also carries §3.6's three other programs (`ferrata_names`, `ferrata_msg`
 `gasdrop.bin`; `deploy.sh bundle` refuses them unless `v040-gates.py --only host-binaries` passes on them); `fetch`
 installs the three binaries to `/opt/ferrata/bin` and the guest to `/opt/ferrata/programs/gasdrop.bin` only after the
 tarball's `SHA256SUMS` holds and each binary is one of this tree's committed v0.4.0 builds
-(`cli/results/v040-box-builds-1/SHA256SUMS`, `lez/results/v0.4.0/host-binaries.sha256`): `host-art.sha256` lists the
+(`cli/results/v040-box-builds-2/SHA256SUMS`, `lez/results/v0.4.0/host-binaries.sha256`): `host-art.sha256` lists the
 four, and `/opt/ferrata/programs` holds the seven programs and `gasdrop.bin`. The host builds its own
 `ferrata-day1`, `ferrata-updater` and `attest-monitor` from the bundled source (`build-ferrata`, sums in
 `ferrata.sha256`; a Rust build embeds its paths, so these are not compared with `$ART`'s, which the gate checks as the
@@ -396,9 +396,9 @@ gates on staged artifacts need the owner's files, and these are still missing:
   attestation program's Init, period and finality updates and the live driver's private attestation on v0.4.0,
   `e2e/runs/ci-sequencer-attest-v040/`). Their v0.4.0 builds are recorded in
   `lez/results/v0.4.0/host-binaries.sha256` (`host-binaries.md`: from `lez-040-core` `ab7d51c4`), the clients' tools in
-  `cli/results/v040-box-builds-1/SHA256SUMS` (lez-040-clients; the record comes with `lez-040r-clients` at the
-  integration, so on this branch alone the `host-binaries` gate reports it missing), `seqnet-fund` among them (`cli/v040/build.sh`'s release
-  target leaves it out: build it as that record says). The `host-binaries` gate takes exactly those builds; `attest-monitor`
+  `cli/results/v040-box-builds-2/SHA256SUMS` (built from the integrated tree, after `fce182ac`, so its `ferrata` writes
+  the release journal the live round trip needs; `v040-box-builds-1`'s does not, and the gate no longer takes it),
+  `seqnet-fund` among them (`cli/v040/build.sh`'s release target leaves it out: build it as that record says). The `host-binaries` gate takes exactly those builds; `attest-monitor`
   has a record there too but no test against a running v0.4.0 host.
 - **A rehearsal of the host itself.** The updater and monitor against a v0.4.0 sequencer as the host runs them, the
   published-account sweep, the gas drop (`ferrata-gasdrop-setup` records the relayer's typed initial key and §3.8 funds

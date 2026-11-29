@@ -19,9 +19,10 @@ local devnet with a real consensus layer: 64 interop validators, not Sepolia's).
   `programs run`, `programs handover`); the v0.4.0 vault deployed on Sepolia with the zone's configuration (§3.7); the
   bridge's units active (`ferrata-bridge-start`: relayer, importer timer, attestors, prover). Do not start before §2's
   gates pass there.
-- The `ferrata` CLI of the v0.4.0 build (`cli/results/v040-box-builds-1/SHA256SUMS`, which lands with the clients
-  piece's branch, `lez-040r-clients`; not in this tree yet) and a wallet made with it (v0.4.0 imports with `--secret`; an
-  rc3 key derives another, empty account).
+- The `ferrata` CLI of the v0.4.0 build in `cli/results/v040-box-builds-2/SHA256SUMS` (built from the integrated tree,
+  after `fce182ac`: it writes the release's journal at step 2.8; not `v040-box-builds-1`'s, which does not; the host gate
+  takes only -2's builds) and a wallet made with it (v0.4.0 imports with `--secret`; an rc3 key derives another, empty
+  account).
 - The CLI's settings (`cli/src/main.rs`; environment variables or the same flags): `FERRATA_ETH_RPC` (a Sepolia
   endpoint), `FERRATA_CHAIN_ID=11155111`, `FERRATA_VAULT`, `FERRATA_FROM_BLOCK` (the vault's deployment block: without
   it the CLI reads the vault's events from block 0), `FERRATA_SEQUENCER` (the test network's LEZ RPC),
@@ -33,7 +34,8 @@ local devnet with a real consensus layer: 64 interop validators, not Sepolia's).
   (`ferrata-bridge-keys` made it; `/var/lib/ferrata/bridge/addresses.json`) about **0.03 Sepolia ETH** (the checkpoint's two transactions and the release; the
   vault pays the relay fee back with the release); the LEZ operator's and the updater's accounts funded as §3.6 says
   (LEZ fees, not Sepolia ETH).
-- A v0.4.0 CLI that writes the release's journal file (step 2.8: a gap in the v0.4.0 build).
+- That CLI writes the release's journal file beside its input (step 2.8); `v040-gates.py --only host-binaries` refuses a
+  `ferrata` that does not.
 - On the workstation: `D=deploy/testnet/deploy.sh` (as in V040-REDEPLOY.md), `SEPOLIA_RPC_URL` (a public Sepolia
   endpoint), `VAULT` (the vault's address), the depositor's keystore and password files (read by the CLI; never on a
   command line).
@@ -131,14 +133,12 @@ account, no Sepolia ETH); the relayer sends `submitCandidate` and, Δ = 3,600 s 
 
 ### 2.8 The release: **SENDS on Sepolia** (the relayer pays about 390,000-910,000 gas; the vault pays it the relay fee)
 
-**A gap in the v0.4.0 build, to close before this step.** The host's prover takes a release as two files:
-`FILE.input` (the guest's input, private) and `FILE.json` beside it (`{"kind": "release", "journal": "<hex>"}`, the
-journal the proof must carry, public). `ferrata-bridge-release` refuses without the `.json`. Only the rc3 CLI writes it:
-`deploy/testnet/cli-rc3/cli-rc3.patch` adds five lines to `cli/src/flow.rs` after `--input-out`'s write. The v0.4.0
-CLI (`cli/src/flow.rs` here, and on `lez-040r-clients` too) writes the input only and prints just the journal's sha256:
-no v0.4.0 build has these lines yet. The clients piece has to add them to the v0.4.0 CLI, and you rebuild it, before you
-run step 2.8. Without them the round trip stops after
-the burn, with the checkpoint final.
+The host's prover takes a release as two files: `FILE.input` (the guest's input, private) and `FILE.json` beside it
+(`{"kind": "release", "journal": "<hex>"}`, the journal the proof must carry, public); `ferrata-bridge-release` refuses
+without the `.json`. The v0.4.0 CLI writes both since `fce182ac` (`cli/src/flow.rs`, `write_release_meta`, the bytes
+the rc3 patch's lines write) and prints "its journal written to FILE.json"; use the build in
+`cli/results/v040-box-builds-2/` (`v040-box-builds-1`'s `ferrata` predates it: with that one the round trip stops
+here, after the burn, with the checkpoint final).
 
 ```sh
 ferrata release --input-out release.input     # the holder, after the release delay: release.input and release.json (sends nothing)

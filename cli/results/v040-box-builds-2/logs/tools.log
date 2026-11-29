@@ -1,0 +1,6 @@
+lez-select: v0.4.0-rc1 -> v0.4.0 (a255b42c0fc80d1cb219454a3a1f5ec3b5d92115)
+warning: lee@0.1.0: Generated module at <src>/cli/target/release/build/lee-0f83577245eb61a5/out/lee/privacy_preserving_circuit/mod.rs
+warning: programs@0.1.0: Generated module at <src>/cli/target/release/build/programs-dc4f08b9d23afcec/out/lez/programs/mod.rs
+    Finished `release` profile [optimized] target(s) in 2m 15s
+warning: the following packages contain code that will be rejected by a future version of Rust: proc-macro-error2 v2.0.1
+note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`

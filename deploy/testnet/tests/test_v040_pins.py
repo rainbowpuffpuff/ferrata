@@ -112,7 +112,7 @@ class HostArtifacts(Temporary):
         self.assertIsNotNone(fn)
         self.assertIn('install_host_art "$BUILD/host-art.tar.gz"', text)
         art, opt, build, src = (self.d / n for n in ("art", "opt", "build", "src"))
-        for q in (art, opt / "bin", opt / "programs", build, src / "ferrata/cli/results/v040-box-builds-1", src / "ferrata/docs"):
+        for q in (art, opt / "bin", opt / "programs", build, src / "ferrata/cli/results/v040-box-builds-2", src / "ferrata/docs"):
             q.mkdir(parents=True, exist_ok=True)
         for n in self.NAMES:
             (art / n).write_bytes(b"\x7fELF " + n.encode())
@@ -136,7 +136,7 @@ class HostArtifacts(Temporary):
             members.append("README")
         subprocess.run(["tar", "-czf", str(self.d / "host-art.tar.gz"), "-C", str(art), *members], check=True)
         names = {"swap": {"ferrata": "ferrata-day1"}, "unrecorded": {"seqnet-fund": None}}.get(case, {})
-        (src / "ferrata/cli/results/v040-box-builds-1/SHA256SUMS").write_text("".join(
+        (src / "ferrata/cli/results/v040-box-builds-2/SHA256SUMS").write_text("".join(
             f"{sums[n]}  ./tools-v040/{names.get(n, n)}\n" for n in self.NAMES[:3] if names.get(n, n)))
         guest = "11" * 32 if case == "guest" else sums["gasdrop.bin"]
         (src / "ferrata/docs/image-ids.md").write_text(
@@ -598,12 +598,23 @@ class Gates(Temporary):
         _, g = self.gates(t, "--art", str(art))   # an unrecorded ferrata is not run (review round 4)
         self.assertFalse(ran.exists())
         self.assertNotIn("not a v0.4.0 build", g["host-binaries"][1])
-        rec = t / "cli/results/v040-box-builds-1/SHA256SUMS"   # recorded: run, and its missing typed key refused
+        rec = t / "cli/results/v040-box-builds-2/SHA256SUMS"   # recorded: run, and its missing typed key refused
         rec.parent.mkdir(parents=True, exist_ok=True)
         rec.write_text(hashlib.sha256((art / "ferrata").read_bytes()).hexdigest() + "  ./tools-v040/ferrata\n")
         _, g = self.gates(t, "--art", str(art))
         self.assertTrue(ran.exists())
         self.assertIn("not a v0.4.0 build", g["host-binaries"][1])
+        # review k10 H1: a recorded v0.4.0 ferrata (a typed key) that writes no release journal is refused; with the
+        # line release_burn prints after writing it (cli/src/flow.rs), it is not
+        key = "00" + "ab" * 32
+        for marker, refused in (("", True), ("# its journal written to\n", False)):
+            (art / "ferrata").write_text(f"#!/bin/sh\n{marker}echo '{{\"result\": {{\"public\": [{{\"initialKey\": \"{key}\"}}]}}}}'\n")
+            rec.write_text(hashlib.sha256((art / "ferrata").read_bytes()).hexdigest() + "  ./tools-v040/ferrata\n")
+            _, g = self.gates(t, "--art", str(art))
+            self.assertNotIn("not a v0.4.0 build", g["host-binaries"][1])
+            self.assertEqual("writes no release journal" in g["host-binaries"][1], refused, g["host-binaries"][1])
+        marker = re.search(r'^RELEASE_META_LINE = b"([^"]+)"$', GATES.read_text(), re.M).group(1)
+        self.assertIn(marker, (ROOT / "cli/src/flow.rs").read_text(), "the gate's marker is the line the CLI prints")
         rec.unlink()
         # ELF files that no committed build record names, or whose sha256 is not the recorded one
         for name in ("ferrata-day1", "ferrata-updater"):
