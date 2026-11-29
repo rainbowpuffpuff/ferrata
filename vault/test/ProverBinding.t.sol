@@ -125,6 +125,30 @@ contract ProverBindingTest is VaultTestBase {
         assertEq(vb.owed(watcher, ETH), 0);
     }
 
+    /// An honest revocation reopens submission, not the original prover's fee assignment. An unrelated witness holder
+    /// can make a distinct valid proof naming itself, win the fresh-submission race, and receive later checkpoint fees.
+    function test_F1_residual_anUnrelatedProverCanReplaceAfterAnHonestRevocation() public {
+        address independent = makeAddr("F-1 unrelated prover after revocation");
+        FerrataVault.Checkpoint memory c = _nextCheckpoint(vb, ROOT, 0, false);
+        _proveV040(c, prover);
+        _send(prover, _submission(c, prover));
+        _finaliseAfterWait(vb, c);
+        assertEq(_checkpointRecord(vb, 0).prover, prover);
+
+        vm.prank(freezer); // an honest revocation; the freezer and replacement prover do not collude
+        vb.revokeFrom(0);
+        _proveV040(c, independent); // a different accepted journal models the independent prover's own proof
+        _send(independent, _submission(c, independent));
+        assertEq(_candidateProver(c.newState), independent);
+        _finaliseAfterWait(vb, c);
+        assertEq(_checkpointRecord(vb, 1).prover, independent);
+
+        _releaseFrom(vb, keccak256("F-1 nullifier, unrelated prover after revocation"));
+        assertEq(vb.owed(independent, ETH), fee);
+        assertEq(vb.owed(prover, ETH), 0);
+        assertEq(vb.owed(freezer, ETH), 0);
+    }
+
     /// A competing candidate goes stale when another is finalised; after a revocation its parent is final again and
     /// anyone may send it again, but it still pays its own prover.
     function test_F1_aStaleCandidateResubmittedPaysItsOwnProver() public {
@@ -169,6 +193,32 @@ contract ProverBindingTest is VaultTestBase {
         _releaseFrom(vb, keccak256("F-1 nullifier, residual"));
         assertEq(vb.owed(watcher, ETH), fee);
         assertEq(vb.owed(prover, ETH), 0);
+    }
+
+    /// Cancelling and proving need not be the same party: a watcher can cancel an honest candidate, and an independent
+    /// prover can backrun that cancellation with its own valid proof naming itself and take the checkpoint fees.
+    function test_F1_residual_aWatcherCancelsAndAnIndependentProverBackruns() public {
+        address independent = makeAddr("F-1 independent backrunning prover");
+        assertNotEq(independent, watcher);
+        FerrataVault.Checkpoint memory c = _nextCheckpoint(vb, ROOT, 0, false);
+        _proveV040(c, prover);
+        _proveV040(c, independent); // only the independent prover, not the watcher, has the replacement proof
+        _send(relayer, _submission(c, prover));
+
+        vm.prank(watcher);
+        vb.cancelCandidate(c.newState);
+        vm.prank(independent);
+        vb.submitCandidate(c, independent, SEAL);
+        assertEq(_candidateProver(c.newState), independent);
+        vm.expectRevert(FerrataVault.CandidateAlreadySubmitted.selector);
+        vb.submitCandidate(c, prover, SEAL); // the honest seal, too late
+
+        _finaliseAfterWait(vb, c);
+        assertEq(_checkpointRecord(vb, 0).prover, independent);
+        _releaseFrom(vb, keccak256("F-1 nullifier, independent backrun"));
+        assertEq(vb.owed(independent, ETH), fee);
+        assertEq(vb.owed(prover, ETH), 0);
+        assertEq(vb.owed(watcher, ETH), 0);
     }
 
     /// A front-runner that copies the seal and names itself changes word 17: the verifier refuses. The unchanged

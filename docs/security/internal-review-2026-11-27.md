@@ -167,22 +167,29 @@ register a token of a given kind, or a deployer to misconfigure, is ranked by wh
   not arise there either: the proof, not the router, names the payee. FerrataVault (v5) changed by four `virtual`
   keywords only, its runtime bytecode equal apart from the metadata hash; the release candidates' checkpoint programs
   did not change, so rc3 keeps F-1 (the deployed vault cannot change anyway).
-- **Tests.** `vault/test/ProverBinding.t.sol` (mock verifier, 12 tests): the watcher's cancel-and-resubmit, a
+- **Tests.** `vault/test/ProverBinding.t.sol` (mock verifier, 14 tests): the watcher's cancel-and-resubmit, a
   revocation, a stale candidate, a front-runner naming itself, a zero prover, the two-argument form and 17-word journals
   refused, a live candidate keeping its prover, rule (A)'s second proof, FerrataVault's other refusals, records and
-  events on V040's submission, the residual below, and the v5 vault still paying the watcher (rc3 open); 18 mutants of
-  V040 and the registry each fail one of them or the real suite.
+  events on V040's submission, the three residuals below, and the v5 vault still paying the watcher (rc3 open); 18
+  mutants of V040 and the registry each fail one of them or the real suite.
   `vault/test/real/ZoneBridgeV040F1.t.sol` (RISC Zero's verifier 3.1.0): the v0.4.0 round trip's checkpoint proven
   again with the new `checkpoint_b_lez040` and a prover (`e2e/runs/zone-bridge-v040-f1/`), accepted under its prover,
   final, both releases crediting it; refused under another prover; the watcher's copy pays the prover; the v5 vault
   refuses it. On `d86b4eb0` the v0.4.0 path's vault is FerrataVault, where the same steps pay the watcher
   (`test_F1_stillOpenOnTheV5Vault`, and the red run in `e2e/runs/zone-bridge-v040-f1/README.md`).
-- **What remains (Low, documented, not fixed).** Replaying a seal no longer moves the fee, but a watcher (or the freeze
-  authority) that also proves can still cancel the honest prover's live candidate and, in the same bundle, submit its
-  own proof naming itself, of the same checkpoint or of a neighbouring tip on the same parent; its candidate's wait
-  ends first and the checkpoint's fees go to it (`test_F1_residual_aWatcherThatProvesCanCancelAndReplace`). It costs
-  that party a proof of its own (the record's took 1,436 s on a desktop CPU) and the witness, which is public; only a
-  deployment's watchers and freeze authority can cancel, and the vault cannot tell such a cancellation from an honest
+- **What remains (Low, documented, not fixed).** Replaying a seal no longer moves the fee, but replacement with a
+  distinct proof can reassign it. After the freeze authority revokes a checkpoint for an honest reason, an unrelated
+  witness holder can submit its own self-named proof first on the restored parent, finalise it, and receive fees from
+  later releases against the revoked burn root; it needs no privileged role and neither the original prover nor the
+  freeze authority need collude. Revocation therefore reopens fee assignment rather than preserving the original prover
+  (`test_F1_residual_anUnrelatedProverCanReplaceAfterAnHonestRevocation`). A watcher (or the freeze authority) can also
+  cancel the honest prover's live candidate, and an independent prover can backrun it with its own proof naming itself,
+  of the same checkpoint or of a neighbouring tip on the same parent; its candidate's wait ends first and the fees go
+  to it. The canceller and replacement prover need not be the same party: the original watcher-who-proves case
+  (`test_F1_residual_aWatcherThatProvesCanCancelAndReplace`) and separate watcher and prover
+  (`test_F1_residual_aWatcherCancelsAndAnIndependentProverBackruns`) are both pinned. Each replacement costs its prover
+  a proof of its own (the record's took 1,436 s on a desktop CPU) and the witness, which is public; only a deployment's
+  watchers and freeze authority can cancel, and the vault cannot tell such a cancellation or revocation from an honest
   one. Two reviews of the fix found it; a rule keeping a cancelled candidate's prover for the same new state was tried
   and reverted the same day, since a neighbouring tip gets around it and the entries it kept misled the relayer.
 

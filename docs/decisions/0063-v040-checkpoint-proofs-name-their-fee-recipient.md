@@ -47,12 +47,18 @@ prover (`cli/src/relayer.rs`); `realblocks-crown`'s v0.4.0 build takes `--prover
 
 The prover is public input, not a signature: whoever holds the witness can prove the same checkpoint for itself, but
 nobody can move an existing seal to another recipient, a copied submission pays the same prover, and a router or relayer
-that submits is only the gas payer. What it does not stop: a watcher (or the freeze authority) that also proves can
-cancel an honest candidate and submit its own proof naming itself, of the same checkpoint or of a neighbouring tip on
-the same parent, and take the fees, at the cost of a proof; the vault cannot tell such a cancellation from an honest
-one, so that rests on who the deployment makes a watcher (`vault/test/ProverBinding.t.sol` pins it). A rule keeping a
-cancelled candidate's prover for the same new state was tried and reverted: a neighbouring tip gets around it, and the
-entries it kept misled the relayer. Confining the change to v0.4.0's programs and a derived contract leaves
+that submits is only the gas payer. Replacement with a distinct proof can nevertheless reassign the fees. After the
+freeze authority revokes a checkpoint for an honest reason, an unrelated witness holder can submit a new self-named
+proof first on the restored parent, finalise it, and receive fees from later releases against the revoked burn root;
+neither the freeze authority nor the original prover need collude, and the replacement prover needs no privileged role.
+Revocation thus reopens fee assignment rather than preserving the original prover. A watcher (or the freeze authority)
+can also cancel an honest candidate and an independent prover can backrun it with its own proof of the same checkpoint
+or a neighbouring tip on the same parent, naming itself; the canceller need not prove and the prover need not be a
+watcher. Each replacement costs its prover a proof, and the vault cannot tell an honest cancellation or revocation from
+one exploited this way
+(`vault/test/ProverBinding.t.sol` pins all three cases). A rule keeping a cancelled candidate's prover for the same new
+state was tried and reverted: a neighbouring tip gets around it, and the entries it kept misled the relayer. Confining
+the change to v0.4.0's programs and a derived contract leaves
 FerrataVault's runtime bytecode equal to the earlier build's apart from the metadata hash (four `virtual` keywords) and
 every release candidate's image id unchanged, at the cost of a second vault contract and a copy of its submission body
 (tested on its own in the same file). F-1 stays open on rc3. `FerrataVaultV040` is 24,490 bytes, 86 under EIP-170;
