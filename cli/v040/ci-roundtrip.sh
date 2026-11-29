@@ -88,7 +88,10 @@ case "$stage" in
 
     say "a copy of the tree with LEZ v0.4.0 selected: the LEZ programs, crown-driver, the v0.4.0 CLI"
     SRC="$W/ferrata"; rm -rf "$SRC"; mkdir -p "$SRC"
-    git -C "$REPO" archive --format=tar HEAD | tar -x -C "$SRC"
+    # -m: each file gets the time it is written here, not its commit's, so that where W's target directories are kept
+    # from an earlier run (the desktop runners: scripts/ci/desktop.sh) cargo rebuilds every crate of this copy from
+    # these sources (it compares a source's time with its last build's) and reuses only what lies outside the copy.
+    git -C "$REPO" archive --format=tar HEAD | tar -x -m -C "$SRC"
     ln -sfn "$BESIDE/upstream" "$W/upstream"
     ( cd "$SRC/lez" && scripts/lez-select.sh v0.4.0 > /dev/null )
     RISC0_HOME_LEZ="$LH" bash "$SRC/lez/scripts/guest-ids.sh" --tag v0.4.0 --out "$W/guests"

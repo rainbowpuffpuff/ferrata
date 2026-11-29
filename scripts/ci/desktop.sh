@@ -118,6 +118,9 @@ prepare() {
   # 5. The runner's build parallelism (CARGO_BUILD_JOBS, its .env) for the live scripts' builds too, which otherwise
   #    use one job per CPU, up to 16 (FERRATA_LIVE_JOBS in scripts/ci/sequencer-attest.sh and sequencer-roundtrip.sh).
   echo "FERRATA_LIVE_JOBS=${CARGO_BUILD_JOBS:-6}" >> "$GITHUB_ENV"
+  # 6. The v0.4.0 round trip's copy of the tree and its builds (cli/v040/ci-roundtrip.sh tools) beside the checkout, not
+  #    in the job's temporary directory, so that their target directories are kept too (the copy itself is made anew).
+  echo "CI_ROUNDTRIP_WORK=$BESIDE/tmp/v040-ci" >> "$GITHUB_ENV"
 }
 
 case "${1:-}" in
