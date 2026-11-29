@@ -94,6 +94,11 @@ pub struct Cli {
     /// Submit releases whose proof pays no relay fee (an explicit exemption from the profitability check).
     #[arg(long, global = true)]
     pub accept_unpaid: bool,
+    /// Bind a state directory from before state directories were bound (no identity.json) that holds an in-flight
+    /// transaction to this chain, vault and account: only if they are the ones that wrote it (its record would be
+    /// resolved, and perhaps resent, here). Without it such a directory is refused.
+    #[arg(long, global = true)]
+    pub adopt_state: bool,
     /// Highest gas limit a release may be sent with; its padded estimate (x 1.3 + 20,000) is refused above this. A
     /// release's recipient (bound in the proof) is called with all the gas left, so this bounds what a recipient that
     /// burns it can cost; checkpoint and fee calls run only the vault's own code and are not bounded. The default is
@@ -1796,6 +1801,19 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
     let identity = StateIdentity { chain_id: expected_chain_id, vault, relayer: me };
     if !cli.gas_drops_only {
         check_state(&cli.state, &identity)?;
+        // A directory from before the binding knows no chain: its in-flight call, resolved or resent here, would be
+        // another chain's if this start is pointed elsewhere (a second worker's review). Adopted only on the operator's
+        // word; one with no record in flight is bound by its first successful start like a new one.
+        ensure!(
+            cli.adopt_state || cli.state.join("identity.json").exists() || !Inflight::path(&cli.state).exists(),
+            "the state directory {} is from before state directories were bound to a chain and holds a transaction in \
+             flight: start once with --adopt-state if chain {}, vault {:#x} and account {:#x} are the ones that wrote \
+             it; otherwise move the directory aside",
+            cli.state.display(),
+            identity.chain_id,
+            identity.vault,
+            identity.relayer
+        );
     }
     // The start-up reads, retried while the endpoint fails (it may be down, rate-limited or behind when the daemon
     // starts: R.06), up to --startup-wait seconds; a wrong chain, a node that is not anvil for --unlocked, or a
@@ -2853,6 +2871,10 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir)?;
         let a = StateIdentity { chain_id: 11_155_111, vault: Address::repeat_byte(2), relayer: Address::repeat_byte(1) };
+        // A directory from before the binding (no identity.json) holding a transaction in flight is refused unless the
+        // operator adopts it; with --adopt-state it passes the check (and goes on to the endpoint, which is not there).
+        let legacy = std::env::temp_dir().join(format!("ferrata-relayerd-legacy-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&legacy);
         std::fs::create_dir_all(&legacy)?;
         std::fs::write(Inflight::path(&legacy), br#"{"key":"claimOwed:0x00","label":"claimOwed","job":null,"input":"0x01","nonce":3,"hash":null,"at":1}"#)?;
         for (adopt, refused) in [(false, true), (true, false)] {
