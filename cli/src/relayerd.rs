@@ -2110,30 +2110,43 @@ mod tests {
     async fn pending_transaction_is_replaced_only_after_its_timeout_and_below_the_cap() {
         use alloy::{consensus::Transaction as _, signers::local::PrivateKeySigner};
         use std::process::{Command, Stdio};
-        let Ok(listener) = std::net::TcpListener::bind("127.0.0.1:0") else { return };
-        let port = listener.local_addr().unwrap().port();
-        drop(listener);
-        let Ok(child) = Command::new("anvil")
-            .args(["--port", &port.to_string(), "--silent"])
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-        else {
-            eprintln!("anvil is not on PATH: pending replacement test not run");
-            return;
-        };
-        let _anvil = Anvil(child);
-        let url = format!("http://127.0.0.1:{port}");
+        // The port is free when it is chosen, but another test's stand-in endpoint (bound to port 0 in this same
+        // process) can take it before anvil does: the endpoint must answer as anvil, or another port is tried.
+        let mut started = None;
+        for _ in 0..5 {
+            let Ok(listener) = std::net::TcpListener::bind("127.0.0.1:0") else { return };
+            let port = listener.local_addr().unwrap().port();
+            drop(listener);
+            let Ok(child) = Command::new("anvil")
+                .args(["--port", &port.to_string(), "--silent"])
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+            else {
+                eprintln!("anvil is not on PATH: pending replacement test not run");
+                return;
+            };
+            let guard = Anvil(child);
+            let url = format!("http://127.0.0.1:{port}");
+            let probe = eth::provider(&url).unwrap();
+            let mut version = None;
+            for _ in 0..100 {
+                if let Ok(v) = probe.get_client_version().await {
+                    version = Some(v);
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+            if version.is_some_and(|v| v.to_lowercase().contains("anvil")) {
+                started = Some((guard, url));
+                break;
+            }
+        }
+        let (_anvil, url) = started.expect("anvil did not start on a port of its own in five tries");
         let signer = PrivateKeySigner::random();
         let me = signer.address();
         let p = eth::signing_provider(&url, signer).unwrap();
         let plain = eth::provider(&url).unwrap();
-        for _ in 0..100 {
-            if plain.get_chain_id().await.is_ok() {
-                break;
-            }
-            tokio::time::sleep(Duration::from_millis(50)).await;
-        }
         let chain_id = plain.get_chain_id().await.unwrap();
         let _: () = plain
             .raw_request("anvil_setBalance".into(), (me, alloy::primitives::U256::from(10u128.pow(19))))
