@@ -908,28 +908,29 @@ def harness_run(ctx):
     return lines + ["log records: dev mode, not repeated offline"]
 
 
-# GitHub's own runs of the v0.4.0 CI jobs (ci.yml lez-040 and lez-040-guests), recorded by scripts/fetch-ci-run.py:
-# run.json (the run and every job with its steps, as GitHub's API listed them) and the v0.4.0 jobs' logs, gzipped byte
-# for byte, both pinned by SHA256SUMS. Each entry: the record's directory, the run, its commit, and per job its
-# conclusion and, for a shard, the passed/failed/ignored totals of cargo's `test result` lines in its log.
+# GitHub's own runs of the v0.4.0 CI jobs, recorded by scripts/fetch-ci-run.py: run.json (the run and every job with
+# its steps, as GitHub's API listed them) and the v0.4.0 jobs' logs, gzipped byte for byte, both pinned by SHA256SUMS
+# (with, for sequencer.yml's jobs, the records each job uploaded, under artifacts/). Each entry: the record's directory,
+# the run, its commit, what the run is (workflow, event; for ci.yml the privacy suite's summary line: its two numbers
+# and its last word), and per job its conclusion and, for a shard, the passed/failed/ignored totals of cargo's
+# `test result` lines in its log.
 CI_RUNS = (
-    ("docs/port-v0.4.0/ci-6a539b7f", 46129891225, "6a539b7fd486a34321bdc365600d48a17408f08f", {
-        "lez-040 (harness-1)": ("success", (45, 0, 0)),
-        "lez-040 (harness-2)": ("success", (37, 0, 0)),
-        "lez-040 (harness-3)": ("success", (45, 0, 0)),
-        "lez-040 (harness-4)": ("success", (36, 0, 0)),
-        "lez-040 (updater-gate)": ("success", (8, 0, 0)),
-        "lez-040 (updater-privacy)": ("failure", (115, 0, 0)),
-        "lez-040-guests": ("success", None),
-    }),
+    ("docs/port-v0.4.0/ci-6a539b7f", 46129891225, "6a539b7fd486a34321bdc365600d48a17408f08f",
+     {"workflow": "ci", "event": "push", "privacy": ("6", "33", "FAILED")}, {
+         "lez-040 (harness-1)": ("success", (45, 0, 0)),
+         "lez-040 (harness-2)": ("success", (37, 0, 0)),
+         "lez-040 (harness-3)": ("success", (45, 0, 0)),
+         "lez-040 (harness-4)": ("success", (36, 0, 0)),
+         "lez-040 (updater-gate)": ("success", (8, 0, 0)),
+         "lez-040 (updater-privacy)": ("failure", (115, 0, 0)),
+         "lez-040-guests": ("success", None),
+     }),
 )
 IDS_V040 = "lez/results/v0.4.0/ids-v0.4.0.tsv"
 _GH_STAMP = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d+Z ", re.M)
 _TEST_RESULT = re.compile(r"test result: (ok|FAILED)\. (\d+) passed; (\d+) failed; (\d+) ignored")
-_PRIVACY_SUMMARY = re.compile(r"^summary: (\d+) of (\d+) checks FAILED$", re.M)
-
-
-def _ci_record(ctx, base: str, run_id: int, sha: str, jobs: dict, problems: list) -> str:
+_PRIVACY_SUMMARY = re.compile(r"^summary: (\d+) of (\d+) checks (FAILED|hold)$", re.M)
+def _ci_record(ctx, base: str, run_id: int, sha: str, meta: dict, jobs: dict, problems: list) -> str:
     import gzip
     sums = {}
     for line in _text(ctx, f"{base}/SHA256SUMS").splitlines():
@@ -937,7 +938,7 @@ def _ci_record(ctx, base: str, run_id: int, sha: str, jobs: dict, problems: list
         sums[rel] = digest
     logs = {}
     for rel, digest in sorted(sums.items()):
-        if rel.endswith(".log"):
+        if rel.endswith(".log") and rel.startswith("logs/"):
             continue  # the uncompressed log's digest, checked below with its .gz
         data = ctx.path(f"{base}/{rel}").read_bytes()
         if hashlib.sha256(data).hexdigest() != digest:
@@ -950,8 +951,8 @@ def _ci_record(ctx, base: str, run_id: int, sha: str, jobs: dict, problems: list
     record = _json(ctx, f"{base}/run.json")
     run = record.get("run", {})
     _same(problems, f"{base}/run.json", "repository", record.get("repository"), "rainbowpuffpuff/ferrata")
-    for key, want in (("id", run_id), ("head_sha", sha), ("status", "completed"), ("event", "push"),
-                      ("head_branch", "lez-040")):
+    for key, want in (("id", run_id), ("head_sha", sha), ("status", "completed"), ("event", meta.get("event")),
+                      ("head_branch", "lez-040"), ("name", meta.get("workflow"))):
         _same(problems, f"{base}/run.json", key, run.get(key), want)
     by_name = {j.get("name"): j for j in record.get("jobs", [])}
     shown = []
@@ -967,7 +968,7 @@ def _ci_record(ctx, base: str, run_id: int, sha: str, jobs: dict, problems: list
             problems.append(f"{base}: no log of {name} pinned by SHA256SUMS")
             continue
         body = _GH_STAMP.sub("", text)
-        if name.startswith("lez-040 ("):
+        if re.fullmatch(r"lez-040 \([a-z0-9-]+\)", name) and meta.get("workflow") == "ci":
             if "LEZ v0.4.0 (lez/scripts/lez-select.sh)" not in body:
                 problems.append(f"{base}: {name}: the log does not select LEZ v0.4.0 first")
             found = _TEST_RESULT.findall(body)
@@ -977,9 +978,9 @@ def _ci_record(ctx, base: str, run_id: int, sha: str, jobs: dict, problems: list
                 problems.append(f"{base}: {name}: a test binary's result is FAILED")
             if name.endswith("(updater-privacy)"):
                 summary = _PRIVACY_SUMMARY.findall(body)
-                _same(problems, f"{base}: {name}", "the privacy suite's summary", summary, [("6", "33")])
+                _same(problems, f"{base}: {name}", "the privacy suite's summary", summary, [meta.get("privacy")])
             shown.append(f"{name.split('(')[1].rstrip(')')} {conclusion} {sums_[0]} passed")
-        else:
+        elif name == "lez-040-guests" and meta.get("workflow") == "ci":
             table = body.split("guest-ids: 15 guests -> ", 1)
             printed = table[1].split("\n", 1)[1].split("##[group]Run diff", 1)[0] if len(table) == 2 else ""
             want = _text(ctx, IDS_V040)
@@ -989,23 +990,30 @@ def _ci_record(ctx, base: str, run_id: int, sha: str, jobs: dict, problems: list
             diff_step = [v for k, v in steps.items() if k.startswith("The image ids as recorded")]
             _same(problems, f"{base}: {name}", "the diff step against the recorded ids", diff_step, ["success"])
             shown.append(f"guests {conclusion}: 15 ids equal {IDS_V040}")
-    return f"run {run_id} at {sha[:8]}: " + "; ".join(shown)
+        else:
+            problems.append(f"{base}: {name}: not a v0.4.0 job of the {meta.get('workflow')} workflow this check knows")
+    return f"run {run_id} ({meta.get('workflow')}, {meta.get('event')}) at {sha[:8]}: " + "; ".join(shown)
 
 
 @check(id="lez040-run-ci", family="record", mode="offline", rows=(), evidence=(306,),
-       title="GitHub's runs of the v0.4.0 CI jobs: the recorded run, its jobs' conclusions and their logs",
-       what="each record under docs/port-v0.4.0/ci-*/: run.json and the logs against SHA256SUMS, the run's commit, "
-            "each v0.4.0 job's conclusion, each shard's selection of v0.4.0 and the totals of its cargo test results, "
-            "the privacy suite's summary, the guests' printed ids against the recorded table",
-       against="run.json and the gzipped logs as GitHub served them (scripts/fetch-ci-run.py), "
-               "lez/results/v0.4.0/ids-v0.4.0.tsv",
+       title="GitHub's runs of the v0.4.0 CI jobs: the recorded runs, their jobs' conclusions, logs and records",
+       what="each record under docs/port-v0.4.0/ci-*/ (the runs of CI_RUNS): run.json, the logs and the uploaded records "
+            "against SHA256SUMS, the run's workflow, event and commit, each v0.4.0 job's conclusion; for ci.yml each "
+            "shard's selection of v0.4.0 and the totals of its cargo test results, the privacy suite's summary, the "
+            "guests' printed ids against the recorded table; for sequencer.yml's jobs every step as the workflow writes "
+            "it at the run's commit, each success, CI's Check step's lines, and CI's check run again on the job's own "
+            "records with its clock at that step",
+       against="run.json, the gzipped logs and the jobs' records as GitHub served them (scripts/fetch-ci-run.py, gh run "
+               "download), sequencer.yml at the run's commit (git), CI's own check scripts, "
+               "lez/results/v0.4.0/ids-v0.4.0.tsv, docs/image-ids.md",
        inputs=tuple(f"{base}/{name}" for base, *_ in CI_RUNS for name in ("run.json", "SHA256SUMS", "logs"))
+
        + (IDS_V040,))
 def ci_runs(ctx):
     problems = []
-    lines = [_ci_record(ctx, base, run_id, sha, jobs, problems) for base, run_id, sha, jobs in CI_RUNS]
+    lines = [_ci_record(ctx, base, run_id, sha, meta, jobs, problems) for base, run_id, sha, meta, jobs in CI_RUNS]
     fail_if(problems, "the recorded GitHub runs of the v0.4.0 jobs")
-    return lines + ["GitHub's runners, dev mode; lez-040's jobs were continue-on-error in this run"]
+    return lines + ["GitHub's runners, dev mode; lez-040's jobs were continue-on-error in the run at 6a539b7f"]
 
 
 # sequencer.yml's job sequencer-zone-v040, its run steps executed on the build box as GitHub runs them (the zone piece's
@@ -1336,12 +1344,12 @@ def _gate_runs(ctx) -> list:
     '<job's display name> exit <code>' per job; README.md naming the tree) and the sequencer jobs' box runs."""
     runs = []
     base = ctx.root / "docs/port-v0.4.0"
-    for rel, run_id, sha, jobs in CI_RUNS:  # GitHub's runs: only those lez040-run-ci holds to their logs and digests
+    for rel, run_id, sha, meta, jobs in CI_RUNS:  # GitHub's runs: only those lez040-run-ci holds to their records
         if not (ctx.root / rel / "run.json").is_file():
             continue
         problems = []
         try:
-            _ci_record(ctx, rel, run_id, sha, jobs, problems)
+            _ci_record(ctx, rel, run_id, sha, meta, jobs, problems)
         except (CheckFailed, OSError, ValueError, KeyError):
             problems.append("unreadable")
         if not problems:
@@ -1572,7 +1580,9 @@ def _named_by_code(git_dir, wf_text: str, jobs: tuple, paths: list, trees: tuple
        # when another lez040 check has it among its inputs).
        inputs=(".github/workflows/ci.yml", ".github/workflows/sequencer.yml", "docs/port-v0.4.0/ci-6a539b7f",
                "docs/port-v0.4.0/ci-box-992bdab0", CI_ZONE,
-               SEQ_ATTEST, CI_ZONE + "-gate", SEQ_ATTEST + "-gate", CI_ZONE + "-gate-2", SEQ_ATTEST + "-gate-2"))
+               SEQ_ATTEST, CI_ZONE + "-gate", SEQ_ATTEST + "-gate", CI_ZONE + "-gate-2", SEQ_ATTEST + "-gate-2",
+               # what lez040-run-ci reads to hold GitHub's records (_ci_record, through _gate_runs)
+               IDS_V040))
 def ci_gates(ctx):
     import subprocess
     git_dir = getattr(ctx, "git_dir", None) or ctx.root

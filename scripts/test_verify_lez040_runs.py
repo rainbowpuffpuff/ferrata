@@ -668,6 +668,27 @@ class Lez040CiRunTamperTests(unittest.TestCase):
         self._fails(lambda root: _replace(root / "lez/results/v0.4.0/ids-v0.4.0.tsv", "ferrata_msg\t0xcefe3560",
                                           "ferrata_msg\t0xcefe3561"), "ids the job printed differ")
 
+    def test_another_workflow_or_event(self):
+        for key, other in (("name", "sequencer"), ("event", "workflow_dispatch")):
+            with self.subTest(key=key):
+                def change(record, key=key, other=other):
+                    record["run"][key] = other
+                self._fails(self._edit_run(change), f"run.json: {key}")
+
+    def test_the_privacy_summary_in_its_passing_form(self):
+        # the summary is matched in both forms; the entry states which this run printed
+        self._fails(self._log_edit("lez-040__updater-privacy_", "summary: 6 of 33 checks FAILED", "summary: 33 of 33 checks hold"),
+                    "privacy suite's summary")
+
+    def test_a_job_the_check_does_not_know_is_refused(self):
+        # a v0.4.0 job's log read under another workflow's rules (or any job name the check has no rule for)
+        problems = []
+        base, run_id, sha, _, jobs = checks_lez040_runs.CI_RUNS[0]
+        checks_lez040_runs._ci_record(Ctx(root=ROOT, git_dir=ROOT), base, run_id, sha,
+                                      {"workflow": "sequencer", "event": "push"},
+                                      {"lez-040 (harness-1)": jobs["lez-040 (harness-1)"]}, problems)
+        self.assertTrue(any("not a v0.4.0 job of the sequencer workflow" in p for p in problems), problems)
+
 
 class Lez040CiZoneTamperTests(unittest.TestCase):
     """lez040-run-ci-zone: the box run of sequencer.yml's sequencer-zone-v040. A copy of its inputs passes; a step that
