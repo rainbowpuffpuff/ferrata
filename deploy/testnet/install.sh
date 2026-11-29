@@ -173,6 +173,11 @@ if [ ! -f "$DATA/sequencer/.published-swept" ]; then
   done
   if bash "$OPT/bin/ferrata-sweep-published" | tee -a "$LOG/sweep.log"; then touch "$DATA/sequencer/.published-swept"; fi
 fi
+# Before ingress opens: the sequencer verifies receipts, no RISC0_DEV_MODE (host/bin/ferrata-devmode-check; LEZ v0.4.0
+# is not built with RISC Zero's disable-dev-mode). If not, the gateway and caddy are stopped (an earlier install may
+# have left them running) and nothing opens.
+bash "$OPT/bin/ferrata-devmode-check" \
+  || { systemctl stop ferrata-gateway.service caddy 2>/dev/null || true; echo "install.sh: ingress stays closed" >&2; exit 1; }
 systemctl enable --now ferrata-gateway.service
 if [ -x "$OPT/bin/indexer_service" ]; then systemctl enable --now ferrata-indexer.service; fi
 if [ -x "$OPT/explorer/explorer_service" ]; then systemctl enable --now ferrata-explorer.service; fi

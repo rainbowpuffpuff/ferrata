@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Refuses (exit 1) when this host's sequencer could verify receipts in RISC Zero's dev mode: RISC0_DEV_MODE in the
+# environment of the running sequencer_service process (not its Python parent), in the sequencer's unit or its
+# drop-ins, or in an env file under /etc/ferrata. LEZ v0.4.0 is not built with RISC Zero's `disable-dev-mode`: a
+# sequencer verifying in dev mode accepts fake receipts, so a private transaction nobody proved (V040-REDEPLOY.md §3.5).
+# install.sh runs it after the sequencer starts and before the gateway and caddy open ingress; it stops them and exits
+# when this refuses. Reads only.
+#
+# For its tests: FERRATA_DEVMODE_PID (set, even empty: the process to read instead of pgrep's), FERRATA_DEVMODE_PROC
+# (/proc), FERRATA_DEVMODE_UNITS (/etc/systemd/system), FERRATA_DEVMODE_ETC (/etc/ferrata).
+set -uo pipefail
+PROC="${FERRATA_DEVMODE_PROC:-/proc}"
+UNITS="${FERRATA_DEVMODE_UNITS:-/etc/systemd/system}"
+ETC="${FERRATA_DEVMODE_ETC:-/etc/ferrata}"
+if [ "${FERRATA_DEVMODE_PID+set}" = set ]; then
+  pid="$FERRATA_DEVMODE_PID"
+else   # the unit may have just started: its Python parent starts sequencer_service (up to a minute)
+  pid=""
+  for _ in $(seq 1 60); do
+    pid="$(pgrep -u ferrata -f /opt/ferrata/bin/sequencer_service | head -n 1)" && [ -n "$pid" ] && break
+    sleep 1
+  done
+fi
+[ -n "$pid" ] || { echo "no sequencer_service process: nothing shows it verifies receipts" >&2; exit 1; }
+E="$(tr '\0' '\n' < "$PROC/$pid/environ")" || { echo "the environment of sequencer_service $pid could not be read" >&2; exit 1; }
+if printf '%s\n' "$E" | grep -q '^RISC0_DEV_MODE='; then
+  echo "the sequencer runs with RISC0_DEV_MODE (it would accept fake receipts)" >&2; exit 1
+fi
+if grep -rqsE '^[[:space:]]*Environment=.*RISC0_DEV_MODE' "$UNITS/ferrata-sequencer.service" "$UNITS/ferrata-sequencer.service.d" \
+    || grep -qsE '^[[:space:]]*(export[[:space:]]+)?RISC0_DEV_MODE=' "$ETC"/*.env; then
+  echo "RISC0_DEV_MODE set in the sequencer's unit or an env file under $ETC" >&2; exit 1
+fi
+echo "the sequencer verifies receipts: no RISC0_DEV_MODE in sequencer_service $pid, its unit or $ETC/*.env"

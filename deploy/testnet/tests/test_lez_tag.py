@@ -358,6 +358,70 @@ class GasdropRelayerKey(TemporaryTest):
         self.assertNotIn(f"FERRATA_RELAYER_LEZ_INITIAL_KEY={self.KEY}", (written or "").splitlines())
 
 
+class DevModeRefusal(TemporaryTest):
+    """host/bin/ferrata-devmode-check refuses a sequencer that could verify in RISC Zero's dev mode (RISC0_DEV_MODE in the
+    sequencer_service process's environment, its unit or drop-ins, or an /etc/ferrata env file), and install.sh runs it
+    before the gateway and caddy open ingress, stopping both when it refuses (V040-REDEPLOY §3.5: a failing check used to
+    run only after `run install` had opened ingress)."""
+    CHECK = TESTNET / "host/bin/ferrata-devmode-check"
+    INSTALL = TESTNET / "install.sh"
+
+    def check(self, environ=b"PATH=/usr/bin\0HOME=/var/lib/ferrata\0", unit="", dropin=None, envfile=None, pid="4242"):
+        proc, units, etc = self.directory / "proc", self.directory / "units", self.directory / "etc"
+        for d in (proc / "4242", units, etc):
+            d.mkdir(parents=True, exist_ok=True)
+        (proc / "4242/environ").write_bytes(environ)
+        (units / "ferrata-sequencer.service").write_text("[Service]\nUnsetEnvironment=RISC0_DEV_MODE\n" + unit)
+        if dropin is not None:
+            (units / "ferrata-sequencer.service.d").mkdir(exist_ok=True)
+            (units / "ferrata-sequencer.service.d/x.conf").write_text(dropin)
+        if envfile is not None:
+            (etc / "sequencer.env").write_text(envfile)
+        env = dict(os.environ, FERRATA_DEVMODE_PID=pid, FERRATA_DEVMODE_PROC=str(proc), FERRATA_DEVMODE_UNITS=str(units),
+                   FERRATA_DEVMODE_ETC=str(etc))
+        r = subprocess.run(["bash", str(self.CHECK)], env=env, capture_output=True, text=True, timeout=20)
+        return r.returncode, r.stdout + r.stderr
+
+    def test_the_check_passes_a_verifying_sequencer_and_refuses_dev_mode_wherever_it_is_set(self):
+        code, out = self.check()
+        self.assertEqual(code, 0, out)
+        for name, kw, said in (
+                ("process", {"environ": b"PATH=/usr/bin\0RISC0_DEV_MODE=1\0"}, "runs with RISC0_DEV_MODE"),
+                ("unit", {"unit": "Environment=RISC0_DEV_MODE=1\n"}, "set in the sequencer's unit or an env file"),
+                ("drop-in", {"dropin": "[Service]\n  Environment=\"RISC0_DEV_MODE=true\"\n"}, "set in the sequencer's unit"),
+                ("env file", {"envfile": "export RISC0_DEV_MODE=1\n"}, "an env file"),
+                ("no process", {"pid": ""}, "no sequencer_service process")):
+            with self.subTest(name=name):
+                code, out = self.check(**kw)
+                self.assertEqual(code, 1, out)
+                self.assertIn(said, out)
+
+    def test_install_checks_before_opening_ingress_and_closes_it_on_refusal(self):
+        text = self.INSTALL.read_text()
+        start = text.index("systemctl enable --now ferrata-sequencer.service")
+        call = text.index('bash "$OPT/bin/ferrata-devmode-check"')
+        self.assertLess(start, call, "the check runs once the sequencer is started")
+        self.assertLess(call, text.index("systemctl enable --now ferrata-gateway.service"), "before the gateway opens")
+        self.assertLess(call, text.index("systemctl enable caddy; systemctl restart caddy"), "before caddy opens")
+        # the call and its failure path, run as install.sh runs them (set -euo pipefail), with a stand-in systemctl
+        lines = text[call:].split("\n")
+        stmt = lines[0] + "\n" + lines[1] if lines[0].endswith("\\") else lines[0]
+        opt = self.directory / "opt"
+        (opt / "bin").mkdir(parents=True)
+        for refuses, want_code, want_calls in ((True, 1, ["stop ferrata-gateway.service caddy"]), (False, 0, [])):
+            with self.subTest(refuses=refuses):
+                (opt / "bin/ferrata-devmode-check").write_text("#!/bin/sh\nexit %d\n" % (1 if refuses else 0))
+                calls = self.directory / "calls"
+                calls.write_text("")
+                script = ('set -euo pipefail; OPT="$1"; C="$2"; systemctl() { echo "$*" >> "$C"; }; ' + stmt
+                          + '\necho "ingress would open"')
+                r = subprocess.run(["bash", "-c", script, "t", str(opt), str(calls)], capture_output=True, text=True,
+                                   timeout=20)
+                self.assertEqual(r.returncode, want_code, r.stdout + r.stderr)
+                self.assertEqual(calls.read_text().splitlines(), want_calls)
+                self.assertEqual("ingress would open" in r.stdout, not refuses)
+
+
 class NodeConfig(TemporaryTest):
     def test_real_configs_keep_allowed_hosts_untouched(self):
         for tag in TAGS:
