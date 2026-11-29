@@ -431,13 +431,13 @@ struct Daemon {
 /// their difference so the maximum covers the priority fee. Nodes commonly require 10% or 12.5%.
 fn replacement_fees(old_max: u128, old_priority: u128, ceiling: u128) -> Result<(u128, u128)> {
     ensure!(old_max >= old_priority, "recorded maxFeePerGas {old_max} is below maxPriorityFeePerGas {old_priority}");
+    // old + ceil(old / 8): at least 12.5% more, never rounded below it (old * 9 / 8 floored 9 to 10 and 10 to 11, which
+    // a node asking for 12.5% refuses every round: a second reviewer's L-1).
     let bump = |old: u128| -> Result<u128> {
         if old == 0 {
             return Ok(0);
         }
-        let scaled =
-            old.checked_mul(9).and_then(|v| v.checked_div(8)).ok_or_else(|| anyhow!("replacement fee overflow"))?;
-        Ok(scaled.max(old + 1))
+        old.checked_add(old.div_ceil(8)).ok_or_else(|| anyhow!("replacement fee overflow"))
     };
     let max = bump(old_max)?;
     let priority = bump(old_priority)?;
@@ -1879,6 +1879,21 @@ mod tests {
         assert!(replacement_fees(900_000_000, 90_000_000, 1_000_000_000).is_err());
         assert_eq!(replacement_fees(1, 0, 100).unwrap(), (2, 0));
         assert!(replacement_fees(1, 2, 100).is_err());
+    }
+
+    /// A second reviewer's L-1: every bump is at least 12.5% (8 x new >= 9 x old), for values that are not multiples
+    /// of eight too, and an overflow is an error, not a wrap.
+    #[test]
+    fn replacement_fees_never_round_below_twelve_and_a_half_percent() {
+        for old in [1u128, 2, 7, 8, 9, 10, 15, 16, 17, 1_000_000_007, 99_999_999_999, u128::MAX / 9] {
+            let (max, priority) = replacement_fees(old, old, u128::MAX).unwrap();
+            assert_eq!(max, priority);
+            assert!(U256::from(max) * U256::from(8u8) >= U256::from(old) * U256::from(9u8), "{old} -> {max}");
+            assert!(max > old);
+        }
+        assert_eq!(replacement_fees(9, 9, 100).unwrap(), (11, 11), "9 + ceil(9/8)");
+        assert_eq!(replacement_fees(10, 10, 100).unwrap(), (12, 12), "10 + ceil(10/8)");
+        assert!(replacement_fees(u128::MAX - 1, 0, u128::MAX).is_err(), "an overflow is refused");
     }
 
     /// C-8: a missing pin fails before transport or key use; it is not silently inferred from the RPC.

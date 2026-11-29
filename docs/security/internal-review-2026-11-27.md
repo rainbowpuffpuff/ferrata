@@ -307,7 +307,9 @@ candidate recorded (`FerrataRegistry.releaseFeesAndPayouts`).
   replacement (100 gwei by default; C-3 supplies no ceiling). Logos Core owns fees on its route, which is unchanged.
   `relayerd::tests::pending_transaction_is_replaced_only_after_its_timeout_and_below_the_cap` drives a held anvil
   transaction through the young, over-ceiling and replaced states and checks both fees, nonce and calldata. The separate
-  first-receipt/reorg and mined-revert concerns were not changed.
+  first-receipt/reorg and mined-revert concerns were not changed. A second reviewer's L-1: the bump was `old * 9 / 8`
+  floored (9 became 10, 10 became 11), which a node requiring 12.5% refuses every round; it is now
+  `old + ceil(old / 8)`, checked (`replacement_fees_never_round_below_twelve_and_a_half_percent`).
 - **C-8 (Low); in part.** The monitor and `admin.sh` took no chain id, the CLI and relayer optionally; state directories
   were not tied to a chain. Fixed now: every Ethereum-using CLI invocation and each daemon requires the expected id in
   configuration, verifies it at start, and immediately repeats `eth_chainId` before a signing/send route. The monitor's
