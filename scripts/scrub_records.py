@@ -66,19 +66,33 @@ class _AtLine:  # a match found in a decoded line: report it at the original lin
         return self._start
 
 
-JSON_DEPTH = 3  # a JSON string inside a JSON string inside a JSON string: each level decoded in turn
+JSON_DEPTH = 16  # nested JSON strings are decoded to a fixed point, but never without a work bound
+JSON_MAX_BYTES = 4 * 1024 * 1024  # bound both the input line and every intermediate decoding
+
+
+class JSONDecodeLimit(Exception):
+    """A line whose JSON strings could not be decoded to a fixed point within the scrubber's bounds."""
 
 
 def decoded_levels(line):
-    """The line with JSON's string escapes decoded once, then again (a JSON string written inside another one), up to
-    JSON_DEPTH levels or until a level changes nothing."""
+    """The line's successive JSON escape decodings, through its fixed point.
+
+    More work after JSON_DEPTH decodings, or a line/intermediate over JSON_MAX_BYTES, is not clean: refuse it rather
+    than silently checking only a prefix of the decoding chain.
+    """
+    if len(line) > JSON_MAX_BYTES:
+        raise JSONDecodeLimit(f"JSON escape decoding exceeds its {JSON_MAX_BYTES}-byte size bound")
     out = []
     for _ in range(JSON_DEPTH):
         nxt = decode_json_escapes(line)
+        if len(nxt) > JSON_MAX_BYTES:
+            raise JSONDecodeLimit(f"JSON escape decoding exceeds its {JSON_MAX_BYTES}-byte size bound")
         if nxt == line:
-            break
+            return out
         out.append(nxt)
         line = nxt
+    if decode_json_escapes(line) != line:
+        raise JSONDecodeLimit(f"JSON escape decoding exceeds its {JSON_DEPTH}-level depth bound")
     return out
 
 
@@ -269,10 +283,14 @@ def main():
     rewritten, found = 0, []
     for path in links:  # never followed nor rewritten: their targets are checked
         target = os.readlink(path).encode()
-        for label, rx, _text_only in deny:
-            if next(finditer_with_json_escapes(rx, target), None) is not None:
-                found.append(f"{os.path.relpath(path, root)} (a symbolic link's target): {label}")
-                break
+        rel = os.path.relpath(path, root)
+        try:
+            for label, rx, _text_only in deny:
+                if next(finditer_with_json_escapes(rx, target), None) is not None:
+                    found.append(f"{rel} (a symbolic link's target): {label}")
+                    break
+        except JSONDecodeLimit as e:
+            found.append(f"{rel} (a symbolic link's target): {e}")
     for path in files:
         with open(path, "rb") as f:
             data = f.read()
@@ -295,6 +313,8 @@ def main():
                         line = body.count(b"\n", 0, m.start()) + 1
                         found.append(f"{name}:{line}: {label}")
                         break
+        except JSONDecodeLimit as e:
+            found.append(f"{rel}: {e}")
         except (OSError, EOFError, tarfile.TarError, subprocess.CalledProcessError, gzip.BadGzipFile, lzma.LZMAError,
                 zipfile.BadZipFile) as e:
             found.append(f"{rel}: cannot be opened to check ({type(e).__name__})")

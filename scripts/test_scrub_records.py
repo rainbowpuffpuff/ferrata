@@ -27,6 +27,7 @@ import json
 import lzma
 import os
 import re
+import runpy
 import shutil
 import subprocess
 import sys
@@ -37,6 +38,7 @@ import zipfile
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOOL = os.path.join(REPO, "scripts", "scrub_records.py")
 STAGE = os.path.join(REPO, "checkpoint", "attestor", "zone-bridge.sh")
+SCRUB = runpy.run_path(TOOL)
 FAILED = []
 
 
@@ -61,6 +63,12 @@ def read(path):
 def tool(*args, env=None):
     return subprocess.run([sys.executable, "-I", TOOL, *args], capture_output=True, text=True,
                           env={**os.environ, **(env or {})})
+
+
+def nested_json_string(value, depth, slash_escape):
+    for _ in range(depth):
+        value = json.dumps(value).replace("/", slash_escape)
+    return value + "\n"
 
 
 def leftovers(root, needles):
@@ -266,6 +274,32 @@ def case_paths_let_through(tmp):
                  json.dumps({"m": json.dumps({"p": "/home/alice"}).replace("/", "\\u002f")}) + "\n"):
         write(f"{run}/page/record.json", home)
         refused(run, f"a home directory after a JSON escape ({home.strip()!r})", "page/record.json:1: a home directory")
+    depth_bound = SCRUB["JSON_DEPTH"]
+    for depth in (3, 4, 5, depth_bound + 1):
+        for spelling, escape in (("escaped slashes", r"\/"), ("Unicode-escaped slashes", r"\u002f")):
+            nested = nested_json_string("/home/alice/x", depth, escape)
+            write(f"{run}/page/record.json", nested)
+            needle = "page/record.json:" if depth > depth_bound else "page/record.json:1: a home directory"
+            refused(run, f"{spelling} inside {depth} nested JSON strings", needle)
+    # Each wrapper's escaped slashes take one decoding: depth_bound + 1 wrappers need one level more than the bound.
+    for spelling, escape, depth in (("escaped slashes", r"\/", depth_bound + 1),
+                                    ("Unicode-escaped slashes", r"\u002f", depth_bound + 1)):
+        nested = nested_json_string("/srv/empty", depth, escape)
+        write(f"{run}/page/record.json", nested)
+        refused(run, f"decoding past the depth bound with {spelling}", "depth bound")
+    for spelling, escape in (("escaped slashes", r"\/"), ("Unicode-escaped slashes", r"\u002f")):
+        nested = nested_json_string("/home/alice/x", 5, escape)
+        write(f"{run}/page/nested.json.gz", gzip.compress(nested.encode()))
+        refused(run, f"five nested JSON strings with {spelling} in a gzip archive", "nested.json:1: a home directory")
+    os.remove(f"{run}/page/nested.json.gz")
+    nested = nested_json_string("/srv/empty", depth_bound, r"\/")
+    write(f"{run}/page/record.json", nested)
+    r = tool("--check-only", run)
+    check("F: a fixed point exactly at the JSON depth bound is not refused", r.returncode == 0, r.stdout + r.stderr)
+    size_bound = SCRUB.get("JSON_MAX_BYTES", 4 * 1024 * 1024)  # the fallback also lets the old tool run this test
+    oversized = b'"' + b"\\/" * (size_bound // 2 + 1) + b'"\n'
+    write(f"{run}/page/record.json", oversized)
+    refused(run, "JSON escape decoding over its size bound", "size bound")
     os.remove(f"{run}/page/record.json")
     with open(f"{run}/page/profile.db", "wb") as f:
         f.write(b"SQLite format 3\x00\x00\x00/proc/3934125\x00\x00\x01\x02")
