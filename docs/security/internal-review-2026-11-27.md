@@ -120,7 +120,8 @@ register a token of a given kind, or a deployer to misconfigure, is ranked by wh
   lowered to `--max-fee-per-gas` (100 gwei by default) when above it, waiting (not refused) only while the base fee and
   the priority fee alone are above it, and a
   release must cover gas limit x that `maxFeePerGas`, its worst case. The release's fee in wei is journaled: a lost
-  release is priced again before it is resent (dropped and planned again when it no longer pays), and a same-nonce
+  release is priced again before it is resent, on either route (dropped and planned again when it no longer pays;
+  `a_lost_release_on_the_logos_route_is_priced_before_it_is_resent`), and a same-nonce
   bump of a release is not sent when it would cost more than the fee
   (`sends_are_priced_at_their_signed_max_fee_and_a_lost_release_again`;
   `relayerd_sends_a_profitable_release_with_the_bounded_limit` checks the sent fields and the journal). Residual: on

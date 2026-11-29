@@ -1215,16 +1215,17 @@ impl Daemon {
         };
         f.gas = Some(gas);
         f.save(&self.state)?;
-        if let Some(route) = self.logos.clone().filter(|r| logos && !r.fallback) {
-            return self.resend_pinned(inbox, f, route).await;
-        }
-        // Priced again, as a first send is (a second reviewer's M-2): above --max-fee-per-gas it stays in flight for a
-        // later round; a release that no longer pays for itself is dropped, its job planned again (and waiting).
+        // Priced again, as a first send is (a second reviewer's M-2), on either route (the module's own resend was
+        // not: a second worker's review): above --max-fee-per-gas it stays in flight for a later round; a release that
+        // no longer pays for itself is dropped, its job planned again (and waiting).
         let (max_fee, priority) = self.fees().await.map_err(|e| anyhow!("{e:#} (kept in flight)"))?;
         if let Err(e) = self.check_release_profit(Some(gas), max_fee, f.fee_wei) {
             log(&s, "inflight-dropped", json!({ "key": f.key, "reason": format!("{e:#}") }));
             Inflight::clear(&self.state)?;
             return Ok(true);
+        }
+        if let Some(route) = self.logos.clone().filter(|r| logos && !r.fallback) {
+            return self.resend_pinned(inbox, f, route).await;
         }
         self.require_chain().await?;
         let sent = self
@@ -2279,6 +2280,8 @@ mod tests {
         chain_id: std::sync::Arc<std::sync::atomic::AtomicU64>,
         /// Every signed transaction `eth_sendRawTransaction` was given.
         raw: std::sync::Arc<Mutex<Vec<alloy::consensus::TxEnvelope>>>,
+        /// `eth_getTransactionReceipt` answers null (a transaction the node lost).
+        no_receipt: std::sync::Arc<std::sync::atomic::AtomicBool>,
     }
 
     struct Rpc {
@@ -2320,6 +2323,7 @@ mod tests {
                     self.sent.lock().unwrap().push(request["params"][0].clone());
                     json!(HASH)
                 }
+                "eth_getTransactionReceipt" if self.no_receipt.load(std::sync::atomic::Ordering::SeqCst) => Value::Null,
                 "eth_getTransactionReceipt" => json!({
                     "transactionHash": HASH,
                     "transactionIndex": "0x0",
@@ -2356,6 +2360,7 @@ mod tests {
                 chain_ids: Default::default(),
                 chain_id: std::sync::Arc::new(std::sync::atomic::AtomicU64::new(31_337)),
                 raw: Default::default(),
+                no_receipt: Default::default(),
             };
             let server = state.clone();
             let task = tokio::spawn(async move {
@@ -2622,6 +2627,8 @@ mod tests {
 
     // A fake Logos Core for the route through tx_sender_module: every call it saw, and a broadcast for every request.
     static LOGOS_SEEN: Mutex<Vec<(String, Value)>> = Mutex::new(Vec::new());
+    // The tests that read LOGOS_SEEN run one at a time.
+    static LOGOS_SERIAL: Mutex<()> = Mutex::new(());
 
     fn logos_fake(_module: &str, method: &str, args: &Value, _t: Duration) -> std::result::Result<String, String> {
         LOGOS_SEEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push((method.to_string(), args.clone()));
@@ -2637,6 +2644,7 @@ mod tests {
     /// nothing) and its request carries the bounded gas limit, as the module's decimal string, and the pinned chain.
     #[tokio::test]
     async fn the_logos_route_is_priced_and_its_request_carries_the_bounded_gas_limit() -> Result<()> {
+        let _serial = LOGOS_SERIAL.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let rpc = Rpc::new(426_340, 1_000_000_000).await;
         let mut d = daemon(&rpc, "logos-route", 600_000);
         d.logos = Some(crate::logos_send::Route {
@@ -2691,6 +2699,49 @@ mod tests {
         assert!(d.resolve_inflight(&inbox).await?, "the old record must not stop the round");
         assert!(Inflight::load(&d.state)?.is_none(), "dropped");
         assert_eq!(rpc.broadcast_count(), 0, "not resent above the ceiling");
+        Ok(())
+    }
+
+    /// A second worker's review: a lost release on the route through tx_sender_module is priced again too before the
+    /// module is asked to resend it; one that no longer pays is dropped without a request.
+    #[tokio::test]
+    async fn a_lost_release_on_the_logos_route_is_priced_before_it_is_resent() -> Result<()> {
+        let _serial = LOGOS_SERIAL.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let rpc = Rpc::new(426_340, 1_000_000_000).await;
+        rpc.state.no_receipt.store(true, std::sync::atomic::Ordering::SeqCst);
+        let mut d = daemon(&rpc, "logos-lost", 1_000_000);
+        d.logos = Some(crate::logos_send::Route {
+            call: logos_fake,
+            chain_id: 31_337,
+            from: d.r.me,
+            purpose: "Ferrata relayer",
+            fallback: false,
+            approval_timeout: Duration::from_secs(5),
+        });
+        let inbox = d.state.join("inbox");
+        std::fs::create_dir_all(&inbox)?;
+        Inflight {
+            key: "release:0x03".into(),
+            label: "release".into(),
+            job: Some("job.json".into()),
+            input: Bytes::from_static(&[3]),
+            gas: Some(574_242),
+            nonce: 0,
+            hash: Some(B256::repeat_byte(0x33)),
+            at: unix_now(),
+            from_block: 0,
+            via: Some(VIA_LOGOS.into()),
+            request: Some("r1".into()),
+            max_fee_per_gas: None,
+            max_priority_fee_per_gas: None,
+            fee_wei: Some(U256::from(1_000_000_000_000u64)),
+        }
+        .save(&d.state)?;
+        LOGOS_SEEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clear();
+        assert!(d.resolve_inflight(&inbox).await?, "the unpaying lost release is dropped");
+        assert!(Inflight::load(&d.state)?.is_none());
+        let seen = LOGOS_SEEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
+        assert!(seen.is_empty(), "the module was asked to resend an unpaying release: {seen:?}");
         Ok(())
     }
 
@@ -2802,6 +2853,23 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir)?;
         let a = StateIdentity { chain_id: 11_155_111, vault: Address::repeat_byte(2), relayer: Address::repeat_byte(1) };
+        std::fs::create_dir_all(&legacy)?;
+        std::fs::write(Inflight::path(&legacy), br#"{"key":"claimOwed:0x00","label":"claimOwed","job":null,"input":"0x01","nonce":3,"hash":null,"at":1}"#)?;
+        for (adopt, refused) in [(false, true), (true, false)] {
+            let mut args = vec![
+                "ferrata-relayer", "--eth-rpc", "http://127.0.0.1:1", "--chain-id", "11155111", "--vault",
+                "0x0202020202020202020202020202020202020202", "--unlocked", "0x0101010101010101010101010101010101010101",
+                "--startup-wait", "0", "--state", legacy.to_str().unwrap(),
+            ];
+            if adopt {
+                args.push("--adopt-state");
+            }
+            args.push("status");
+            let (_stop_tx, stop_rx) = tokio::sync::watch::channel(None);
+            let error = run(Cli::try_parse_from(args).unwrap(), Arc::new(|_| {}), stop_rx).await.unwrap_err();
+            assert_eq!(format!("{error:#}").contains("--adopt-state"), refused, "{error:#}");
+        }
+        let _ = std::fs::remove_dir_all(&legacy);
         // A start that fails its start-up checks (here a status against no endpoint, with a mistyped chain) binds nothing.
         let (_stop_tx, stop_rx) = tokio::sync::watch::channel(None);
         let fresh = Cli::try_parse_from([
