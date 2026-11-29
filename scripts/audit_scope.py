@@ -125,9 +125,14 @@ GROUPS = {
         "FerrataVaultV040 EVM bytecode (deployed nowhere)",
         "FerrataVault's, with submitCandidate(Checkpoint, address, bytes)",
     ),
+    "vault/src/FerrataVaultV040Exits.sol": (
+        "FerrataVaultV040 with two exits that need no proof once RISC Zero's emergency stop is tripped (ADR 0064)",
+        "FerrataVaultV040Exits EVM bytecode (deployed nowhere)",
+        "FerrataVault's, with submitCandidate(Checkpoint, address, bytes), releaseAfterStop and refundAfterStop",
+    ),
     "vault/src/FerrataRegistry.sol": (
         "vault token, fee, cap, role and storage-proof library",
-        "FerrataRegistry library; linked into FerrataVault and FerrataVaultV040",
+        "FerrataRegistry library; linked into FerrataVault, FerrataVaultV040 and FerrataVaultV040Exits",
         "publishListing external; other functions called by the vault",
     ),
     "vault/src/interfaces/": (

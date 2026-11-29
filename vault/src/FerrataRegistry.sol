@@ -10,8 +10,8 @@ import {FerrataVault} from "./FerrataVault.sol";
 /// @notice Token registration, fee schedules, cap settings, role proposals and owed claims for FerrataVault, as a
 ///         linked library: with the v4 and v5 features the vault's runtime would exceed EIP-170's 24,576 bytes
 ///         (SPEC-v3-delta D11). Its external functions run by DELEGATECALL in the vault's storage and are reached only
-///         through the vault's functions of the same names (`applyFees` also from deposits and releases); the library
-///         has no state. The internal functions are compiled into whichever contract calls them.
+///         through the vaults' own functions, most of the same names (`applyFees` also from deposits and releases); the
+///         library has no state. The internal functions are compiled into whichever contract calls them.
 /// @dev The registry entry and every fee schedule in force are also published, hashed, at SHA-256 storage slots
 ///      the LEZ side attests (D13; layout of bridge-wire `registry_slot` and `fee_slot`): a slot address that does
 ///      not depend on the vault's Solidity layout, and a hash the LEZ guest can recompute without keccak.
@@ -165,6 +165,20 @@ library FerrataRegistry {
         FerrataVault.ReleaseRequest calldata r,
         address prover
     ) external {
+        _releaseFeesAndPayouts(tokens, states, schedules, escrowed, owed, totalOwed, r, prover);
+    }
+
+    /// @dev `releaseFeesAndPayouts`, shared with FerrataVaultV040Exits's direct release (`releaseAfterStop`).
+    function _releaseFeesAndPayouts(
+        mapping(address token => FerrataVault.TokenConfig) storage tokens,
+        mapping(address token => FerrataVault.FeeState) storage states,
+        mapping(address token => mapping(uint256 index => FerrataVault.FeeSchedule)) storage schedules,
+        mapping(address token => uint256) storage escrowed,
+        mapping(address payee => mapping(address token => uint256)) storage owed,
+        mapping(address token => uint256) storage totalOwed,
+        FerrataVault.ReleaseRequest calldata r,
+        address prover
+    ) private {
         uint256 amount = tokens[r.token].denominations[r.denomIndex];
         uint256 outbound = schedules[r.token][applyFees(tokens, states, schedules, r.token)].outbound[r.denomIndex];
         uint256 burnFee = outbound >> 128;
@@ -242,6 +256,19 @@ library FerrataRegistry {
         bytes32 commitment,
         bytes32[32] calldata path
     ) external view returns (uint256 amount) {
+        return _refundAmount(tokens, leafIndex, depositor, token, denomIndex, commitment, path);
+    }
+
+    /// @dev `refundAmount`, shared with FerrataVaultV040Exits's refund after the stop (`refundAfterStop`).
+    function _refundAmount(
+        mapping(address token => FerrataVault.TokenConfig) storage tokens,
+        uint64 leafIndex,
+        address depositor,
+        address token,
+        uint8 denomIndex,
+        bytes32 commitment,
+        bytes32[32] calldata path
+    ) private view returns (uint256 amount) {
         if (leafIndex >= _leafCount()) revert FerrataVault.UnknownLeaf();
         FerrataVault.TokenConfig storage cfg = tokens[token];
         if (!cfg.registered) revert FerrataVault.TokenNotRegistered();
@@ -674,8 +701,9 @@ library FerrataRegistry {
     }
 
     // ------------------------------------------------------------------------------------------------------------
-    // FerrataVaultV040 only (internal review 2026-11-27 F-1): the 18-word checkpoint journal of LEZ v0.4.0's checkpoint
-    // programs and the two checkpoint events, moved out of that vault for EIP-170. FerrataVault (v5) does not call them.
+    // FerrataVaultV040 and FerrataVaultV040Exits only (internal review 2026-11-27 F-1): the 18-word checkpoint journal
+    // of LEZ v0.4.0's checkpoint programs and the two checkpoint events, moved out of those vaults for EIP-170.
+    // FerrataVault (v5) does not call them.
     // ------------------------------------------------------------------------------------------------------------
 
     /// @notice sha256(abi.encode(domain, chainid, vault, lezConfigId, nMin, tMin, parentState, newState, burnRoot,
@@ -690,6 +718,17 @@ library FerrataRegistry {
         bytes32 echoNonce,
         address prover
     ) external view returns (bytes32) {
+        return _checkpointDigestV040(c, domain, lezConfigId, echoNonce, prover);
+    }
+
+    /// @dev `checkpointDigestV040`, shared with `submitCandidateV040`.
+    function _checkpointDigestV040(
+        FerrataVault.Checkpoint calldata c,
+        bytes32 domain,
+        bytes32 lezConfigId,
+        bytes32 echoNonce,
+        address prover
+    ) private view returns (bytes32) {
         bytes memory head = abi.encode(domain, block.chainid, address(this), lezConfigId, c.nMin, c.tMin);
         bytes memory body =
             abi.encode(c.parentState, c.newState, c.burnRoot, c.burnCount, c.importedLeafCount, c.sunset, echoNonce);
@@ -729,5 +768,174 @@ library FerrataRegistry {
             c.n,
             c.t
         );
+    }
+
+    /// @dev FerrataVault.CHECKPOINT_DOMAIN: sha256("ferrata/vault/checkpoint/v3").
+    bytes32 private constant CHECKPOINT_DOMAIN = 0xbdb3b52df781536a6bcce7088d156b3951a00a45ec8bcf2805ba8406fbeb5ec7;
+
+    /// @notice FerrataVaultV040's `submitCandidate(c, prover, seal)` for FerrataVaultV040Exits (ADR 0064), up to the
+    ///         writes that vault makes itself (the keyless clock, rule (A)'s beacon, the event): the same checks in
+    ///         the same order, the 18-word journal verified, the candidate stored with its prover.
+    /// @dev Runs by DELEGATECALL; reads the vault's state and immutables through its own getters (`address(this)` is
+    ///      the vault). `epoch` is the vault's `_epoch()`. Moved out of the vault for EIP-170.
+    function submitCandidateV040(
+        mapping(bytes32 newState => FerrataVault.Candidate) storage candidates,
+        FerrataVault.Checkpoint calldata c,
+        address prover,
+        bytes calldata seal,
+        uint256 epoch
+    ) external {
+        FerrataVault v = FerrataVault(payable(address(this)));
+        if (block.timestamp < v.checkpointsFrozenUntil()) revert FerrataVault.CheckpointsAreFrozen();
+        if (prover == address(0)) revert FerrataVault.ZeroAddress();
+        if (c.parentState != v.finalState()) revert FerrataVault.ParentNotFinal();
+        if (c.echoNonce != bytes32(0)) revert FerrataVault.EchoNonceNotZero();
+        uint32 nMin = v.nMin();
+        uint32 tMin = v.tMin();
+        if (c.nMin != nMin || c.tMin != tMin) revert FerrataVault.WrongCommitteeFloor();
+        if (c.n < nMin || c.t < tMin) revert FerrataVault.KeySetBelowFloor();
+        // Resubmitting a live candidate must not restart its wait, nor name another prover; a stale one (built on an
+        // earlier finalState) is replaced.
+        FerrataVault.Candidate storage existing = candidates[c.newState];
+        if (existing.submittedAt != 0 && existing.epoch == epoch) revert FerrataVault.CandidateAlreadySubmitted();
+        bytes32 digest = _checkpointDigestV040(c, CHECKPOINT_DOMAIN, v.lezConfigId(), bytes32(0), prover);
+        v.verifier().verify(seal, v.checkpointImageId(), digest);
+        candidates[c.newState] = FerrataVault.Candidate({
+            journalDigest: digest,
+            tipHash: c.tipHash,
+            tipId: c.tipId,
+            t: c.t,
+            submittedAt: uint48(block.timestamp),
+            deltaAtSubmit: uint32(v.delta()),
+            epoch: uint64(epoch),
+            prover: prover
+        });
+    }
+
+    // ------------------------------------------------------------------------------------------------------------
+    // FerrataVaultV040Exits only (RFP-022 R.4 option 1A, ADR 0064): two exits that need no RISC Zero proof and are open
+    // only once RISC Zero's emergency stop in front of the verifier has been tripped, for positions whose facts the
+    // vault already holds: a burn under an accepted burn root, and a never-imported deposit above a sunset boundary.
+    // FerrataVault (v5) and FerrataVaultV040 do not call them.
+    // ------------------------------------------------------------------------------------------------------------
+
+    /// @notice A direct release waits until its root's checkpoint can no longer be revoked (ADR 0064).
+    error RootStillRevocable();
+    /// @notice The request's nullifier is not NOut = sha256("ferrata/nf-out/v2" || sOut) of the witness's sOut.
+    error NullifierMismatch();
+
+    /// @dev sha256("ferrata/burn/leaf/v2"), the burn tree's leaf tag (bridge-core `encoding::BURN_TAG`).
+    bytes32 private constant BURN_TAG = 0x93474c5ad2f57f5fc610ad22e3f6d50e51b98a4c0eb611dde536a7317c0e8cf2;
+    /// @dev First byte of a burn-leaf preimage (bridge-core `encoding::BURN_LEAF_PREFIX`).
+    bytes1 private constant BURN_LEAF_PREFIX = 0x02;
+    /// @dev The witness of a direct release: burnIndex, the 32 siblings from the leaf level up, sOut and r, one 32-byte
+    ///      word each (abi.encode(uint256, bytes32[32], bytes32, bytes32)).
+    uint256 private constant WITNESS_LENGTH = 35 * 32;
+    /// @dev FerrataVault's storage slot of its private `_tokens` mapping (`forge inspect FerrataVault storageLayout`);
+    ///      FerrataVault's layout cannot change. Pinned by test/StopExits.t.sol.
+    uint256 private constant TOKENS_SLOT = 53;
+
+    /// @notice The direct release of FerrataVaultV040Exits (`releaseAfterStop`, which documents it) after the vault ran
+    ///         the stop check, `_checkRelease` and the release caps: no relay fee; the root's checkpoint past its
+    ///         revocation window; the witness opens a burn leaf under `r.burnRoot` whose COut binds `r.recipient` and
+    ///         whose sOut gives `r.nullifier`; then the release's effects as `release` has them.
+    /// @dev Runs by DELEGATECALL. Reads the vault's immutables and the root's finalisation time through the vault's
+    ///      own getters (`address(this)` is the vault).
+    function releaseAfterStop(
+        mapping(bytes32 nullifier => bool) storage nullifierUsed,
+        mapping(address token => FerrataVault.FeeState) storage states,
+        mapping(address token => mapping(uint256 index => FerrataVault.FeeSchedule)) storage schedules,
+        mapping(address token => uint256) storage escrowed,
+        mapping(address payee => mapping(address token => uint256)) storage owed,
+        mapping(address token => uint256) storage totalOwed,
+        FerrataVault.ReleaseRequest calldata r,
+        bytes calldata witness,
+        uint256 amount,
+        address prover
+    ) external {
+        // The witness is public once sent: a copy with a relay fee would take it from the recipient.
+        if (r.relayFee != 0) revert FerrataVault.InvalidRelayFee();
+        FerrataVault v = FerrataVault(payable(address(this)));
+        (, uint256 finalizedAt) = v.burnRootStatus(r.burnRoot);
+        if (block.timestamp <= finalizedAt + v.revokeWindow()) revert RootStillRevocable();
+        _checkBurnWitness(r, amount, v.lezConfigId(), witness);
+        nullifierUsed[r.nullifier] = true;
+        emit FerrataVault.Release(
+            r.nullifier, r.token, r.recipient, amount, r.relayer == address(0) ? msg.sender : r.relayer, 0, r.burnRoot
+        );
+        _releaseFeesAndPayouts(_tokens(), states, schedules, escrowed, owed, totalOwed, r, prover);
+    }
+
+    /// @notice The refund of FerrataVaultV040Exits after the stop (`refundAfterStop`, which documents it):
+    ///         FerrataVault's `refund` checks and effects without its stop check, up to the payout; returns the amount,
+    ///         which the vault counts against the release caps and pays.
+    /// @dev Runs by DELEGATECALL; reads the vault's state through its own getters.
+    function refundAfterStop(
+        mapping(uint64 leafIndex => bool) storage refunded,
+        mapping(address token => uint256) storage escrowed,
+        uint64 leafIndex,
+        address depositor,
+        address token,
+        uint8 denomIndex,
+        bytes32 commitment,
+        bytes32[32] calldata path
+    ) external returns (uint256 amount) {
+        FerrataVault v = FerrataVault(payable(address(this)));
+        if (!v.retired()) revert FerrataVault.NotRetired();
+        if (block.timestamp < v.releasesFrozenUntil()) revert FerrataVault.ReleasesAreFrozen();
+        if (!v.sunsetLeafCountSet() || leafIndex < v.sunsetLeafCount()) revert FerrataVault.NotRefundable();
+        if (block.timestamp < v.sunsetFinalizedAt() + v.revokeWindow() + 1) revert FerrataVault.RefundNotYetOpen();
+        if (refunded[leafIndex]) revert FerrataVault.AlreadyRefunded();
+        amount = _refundAmount(_tokens(), leafIndex, depositor, token, denomIndex, commitment, path);
+        if (amount > escrowed[token]) revert FerrataVault.InsufficientEscrow();
+        refunded[leafIndex] = true;
+        escrowed[token] -= amount;
+        emit FerrataVault.Refund(leafIndex, depositor, token, amount);
+    }
+
+    /// @dev The release statement of the release guest (bridge-core `outbound::verify_release`), in Solidity: COut from
+    ///      sOut, the chain, this vault and the recipient; the burn leaf from the configuration, burnIndex, token,
+    ///      amount, COut and r; its depth-32 path, whose direction bits are burnIndex (< 2**32), to `r.burnRoot`; and
+    ///      NOut = sha256("ferrata/nf-out/v2" || sOut) equal to `r.nullifier`.
+    function _checkBurnWitness(
+        FerrataVault.ReleaseRequest calldata r,
+        uint256 amount,
+        bytes32 lezConfigId,
+        bytes calldata witness
+    ) private view {
+        if (witness.length != WITNESS_LENGTH) revert FerrataVault.InvalidMerklePath();
+        uint256 burnIndex = uint256(bytes32(witness[0:32]));
+        if (burnIndex >> 32 != 0) revert FerrataVault.InvalidMerklePath();
+        bytes32 sOut = bytes32(witness[1056:1088]);
+        if (sha256(abi.encodePacked("ferrata/nf-out/v2", sOut)) != r.nullifier) revert NullifierMismatch();
+        bytes32 node = _burnLeaf(r, amount, lezConfigId, burnIndex, sOut, bytes32(witness[1088:1120]));
+        for (uint256 h = 0; h < 32; h++) {
+            bytes32 sibling = bytes32(witness[32 + 32 * h:64 + 32 * h]);
+            node = ((burnIndex >> h) & 1) == 1 ? _hashNode(sibling, node) : _hashNode(node, sibling);
+        }
+        if (node != r.burnRoot) revert FerrataVault.InvalidMerklePath();
+    }
+
+    /// @dev sha256(0x02 || BURN_TAG || configId || burnIndex:u64 || token:20 || amount:u256 || COut || r) with
+    ///      COut = sha256("ferrata/Cout/v1" || sOut || chainid:u256 || vault:20 || recipient:20).
+    function _burnLeaf(
+        FerrataVault.ReleaseRequest calldata r,
+        uint256 amount,
+        bytes32 lezConfigId,
+        uint256 burnIndex,
+        bytes32 sOut,
+        bytes32 tag
+    ) private view returns (bytes32) {
+        bytes32 cOut = sha256(abi.encodePacked("ferrata/Cout/v1", sOut, block.chainid, address(this), r.recipient));
+        return sha256(
+            abi.encodePacked(BURN_LEAF_PREFIX, BURN_TAG, lezConfigId, uint64(burnIndex), r.token, amount, cOut, tag)
+        );
+    }
+
+    /// @dev The vault's private `_tokens` mapping, at its fixed slot.
+    function _tokens() private pure returns (mapping(address token => FerrataVault.TokenConfig) storage tokens) {
+        assembly ("memory-safe") {
+            tokens.slot := TOKENS_SLOT
+        }
     }
 }

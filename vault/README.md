@@ -119,7 +119,7 @@ Toolchain and dependencies:
 The vault takes the vendored one-function `IRiscZeroVerifier`, whose selector is the same as RISC Zero's. Its
 runtime is 24,567 bytes, 9 below the EIP-170 limit (`forge build --sizes`, solc 0.8.26, 200 optimizer runs; 24,423 at
 the tree before ADR 0048's accrual, 24,554 with it, and 24,617 with the internal review's S-1 re-check before that check
-and the one before a deposit became one function), with the library (14,666 bytes) holding the cold admin code; further features need more of it moved to the library. `forge build
+and the one before a deposit became one function), with the library (21,597 bytes at this tree: 16,120 before ADR 0064's exits, 14,666 before ADR 0063) holding the cold admin code; further features need more of it moved to the library. `forge build
 --sizes` prints these and exits 1 with "some contracts exceed the runtime size limit": the ones over it are the
 invariant campaigns' test-only handlers `VaultHandler` (39,720 bytes) and `EntitlementHandler` (27,450 bytes), which
 are never deployed (forge does not apply EIP-170 to tests).
@@ -307,6 +307,18 @@ receipt for the zero claim digest) can trip it. The constructor refuses a verifi
 or is already stopped. A stop is one-way. After it, every call that needs a proof reverts (`submitCandidate`,
 `finalize`, `release`), and so do rule (B) finalisations and refunds (D13). Cancellation, `claimOwed`, revocation
 and role changes still work. Nothing can change what the vault accepts.
+
+`src/FerrataVaultV040Exits.sol` (ADR 0064, RFP-022 R.4; deployed nowhere) is FerrataVaultV040 with two exits that are
+open only while the stop is tripped and need no proof. `releaseAfterStop(r, witness)` pays a burn under a root accepted
+before the stop, once that root's checkpoint can no longer be revoked, from the release proof's private witness
+(burnIndex, path, sOut, r): Solidity recomputes COut, the burn leaf, its path and NOut, all of `release`'s checks apply,
+and the relay fee must be 0 (the witness is public once sent). The witness links the release to its burn. Its
+`refundAfterStop` is `refund` without the stop check: after a stop nothing is finalised, so the sunset boundary was
+fixed before it. Before the stop both revert (`VerifierNotStopped`). It derives from FerrataVault with V040's
+submission body in FerrataRegistry (`submitCandidateV040`): 24,133 bytes, 443 under EIP-170; the library is 21,597
+bytes. Tests: `test/StopExits.t.sol` (each exit and refusal on the mock verifier, and the F-1 suite on this vault) and
+`test/real/ZoneBridgeV040Exits.t.sol` (the v0.4.0 round trip's real checkpoint, then both real burns released from
+their recorded witnesses after the stop, each paying what its real proof paid).
 
 ### Under a broken verifier (measured, 18 November 2026)
 

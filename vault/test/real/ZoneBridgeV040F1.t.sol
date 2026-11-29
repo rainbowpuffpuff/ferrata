@@ -36,8 +36,9 @@ contract ZoneBridgeV040F1Test is RuleBMultiFixture {
         return "test/real/fixtures/zone-bridge-v040-f1.json";
     }
 
-    /// @dev FerrataVaultV040, or FerrataVault (v5) while `v5` is set (`_deployV5`).
-    function _vaultCreationCode() internal view override returns (bytes memory) {
+    /// @dev FerrataVaultV040, or FerrataVault (v5) while `v5` is set (`_deployV5`). ZoneBridgeV040Exits.t.sol runs this
+    ///      suite on FerrataVaultV040Exits.
+    function _vaultCreationCode() internal view virtual override returns (bytes memory) {
         return v5 ? type(FerrataVault).creationCode : type(FerrataVaultV040).creationCode;
     }
 

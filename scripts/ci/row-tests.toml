@@ -1005,13 +1005,15 @@ tests = [
   { path = "vault/test/Freeze.t.sol", kind = "test", ci = "vault" },
   { path = "vault/test/Refund.t.sol", kind = "test", ci = "vault" },
   { path = "vault/test/EmergencyStop.t.sol", kind = "test", ci = "vault" },
+  { path = "vault/test/StopExits.t.sol", kind = "test", ci = "vault" },
+  { path = "vault/test/real/ZoneBridgeV040Exits.t.sol", kind = "test", ci = "vault" },
   { path = "cli/tests/both_halves.rs", kind = "test", ci = "box", run = "e2e/both-halves/run.sh" },
   { path = "e2e/both-halves/results/migration.md", kind = "record" },
   { path = "lez/harness/tests/bridge_time.rs", kind = "test", ci = "lez-harness" },
   { path = "vault/test/FailsafeBrokenVerifier.t.sol", kind = "test", ci = "vault" },
   { path = "vault/test/invariant/EntitlementInvariants.t.sol", kind = "test", ci = "vault" },
 ]
-note = "freezes, caps and delisting only delay on both sides; a capped claim (255) or freeze (242) stays claimable and succeeds after the refill or once the freeze ends; the disclosed exceptions are the sunset, the emergency stop and a retirement (Refund.t.sol, EmergencyStop.t.sol, Sunset), and ADR 0033's freezes under a broken verifier with no proof of exploit, which hold releases and refunds while renewed (FailsafeBrokenVerifier.t.sol)"
+note = "freezes, caps and delisting only delay on both sides; a capped claim (255) or freeze (242) stays claimable and succeeds after the refill or once the freeze ends; the disclosed exceptions are the sunset, the emergency stop and a retirement (Refund.t.sol, EmergencyStop.t.sol, Sunset), and ADR 0033's freezes under a broken verifier with no proof of exploit, which hold releases and refunds while renewed (FailsafeBrokenVerifier.t.sol); the emergency stop's exception narrowed by FerrataVaultV040Exits (ADR 0064, not deployed): after the stop a burn under a root accepted before it is released from its witness once the root is irrevocable, and a deposit above a sunset boundary finalised before it is refunded (StopExits.t.sol; ZoneBridgeV040Exits.t.sol with the v0.4.0 round trip's real checkpoint and recorded burn witnesses)"
 
 [[row]]
 id = "RFP-022 R.5"
