@@ -12,7 +12,7 @@ use crate::alert::{Alerts, Level};
 use crate::chain::{Chain, Sent, VaultEvent};
 use crate::check::{attested_by, audit_attestations, audit_finalized, evaluate, Policy, Rule, Verdict};
 use crate::node::{NodeSource, NodeView, H32};
-use crate::store::{Status, Store, Tracked};
+use crate::store::{CandidateRead, Status, Store, TerminalRead, Tracked, Undelivered};
 
 fn wall_secs() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or_default()
@@ -21,6 +21,17 @@ fn wall_secs() -> u64 {
 /// The watcher's 12-hour checkpoint pause (the vault's `WATCHER_PAUSE`).
 pub const WATCHER_PAUSE: u64 = 12 * 3600;
 
+/// Consecutive pinned passes required before an absent or stale read becomes a terminal status.
+pub const CANDIDATE_STATE_PASSES: u8 = 3;
+
+/// Failed delivery attempts of one alert after which `alert-undelivered` is raised on standard error and in the log.
+pub const ESCALATE_AFTER: u32 = 3;
+
+/// Seconds before the next delivery attempt after `attempts` failed ones: 15, 30, 60 ... at most 10 minutes.
+pub fn redelivery_pause(attempts: u32) -> u64 {
+    (15u64 << attempts.clamp(1, 7).saturating_sub(1)).min(600)
+}
+
 #[derive(Clone, Debug)]
 pub struct Config {
     pub vault: Address,
@@ -28,6 +39,8 @@ pub struct Config {
     pub state: PathBuf,
     pub start_block: u64,
     pub poll: Duration,
+    /// A node or alert command may not run past this deadline.
+    pub command_timeout: Duration,
     /// Stop after this many polls (tests and one-shot runs); `None` runs until a signal.
     pub max_polls: Option<u64>,
     pub b_lag_grace: u64,
@@ -71,8 +84,105 @@ impl Ctx {
     }
 
     fn alert_once(&mut self, dedup: String, level: Level, kind: &str, now: u64, fields: serde_json::Value) {
-        if self.store.first_time(dedup) {
-            self.alerts.emit(level, kind, now, fields);
+        if self.store.first_time(dedup.clone()) {
+            self.raise(Some(dedup), level, kind, now, fields);
+        }
+    }
+
+    /// Raises an alert: its line on standard error at once, then the alert log and (from `--alert-level`) the alert
+    /// command. What a sink did not take stays in the store's undelivered set and is tried again with a growing pause
+    /// ([`Ctx::deliver_due`]), so a fact is never counted as delivered before both sinks took it (a second reviewer's
+    /// M-2: a pager that hung once lost the alert for good). `key` is the fact's deduplication key; `None`: an event of
+    /// its own (a cancellation, a pause), keyed by its raising order.
+    fn raise(&mut self, key: Option<String>, level: Level, kind: &str, now: u64, fields: serde_json::Value) {
+        self.store.alert_seq += 1;
+        let seq = self.store.alert_seq;
+        let key = key.unwrap_or_else(|| format!("{kind}#{seq}"));
+        let line = self.alerts.line(level, kind, now, fields);
+        eprintln!("{line}");
+        // The log at once (a local file). The alert command only after the poll's decisions, within a budget
+        // ([`Ctx::deliver_due`]): a hanging pager must not hold up a cancellation (a second reviewer's M-4).
+        let log = match self.alerts.write_log(&line) {
+            Ok(()) => false,
+            Err(e) => {
+                eprintln!("monitor: {e:#}");
+                true
+            }
+        };
+        let cmd = self.alerts.wants_cmd(level);
+        if log || cmd {
+            let u = Undelivered { line, level, seq, log, cmd, attempts: 0, next_at: 0, last_error: None };
+            self.store.undelivered.insert(key, u);
+            // A critical alert (a cancellation, a pause, a revocation, would-cancel) is on disk before the monitor
+            // sends anything else: a crash before the poll's save lost it (a second review of the fixes).
+            if level == Level::Critical {
+                if let Err(e) = self.save() {
+                    eprintln!("monitor: saving the state after a critical alert: {e:#}");
+                }
+            }
+        }
+    }
+
+    /// Tries the sinks `key` still owes; `true` once it owes none. A failure counts an attempt and sets the next one
+    /// [`redelivery_pause`] later; after [`ESCALATE_AFTER`] failed attempts an `alert-undelivered` line says so on
+    /// standard error (and in the log, if that sink works).
+    fn deliver_one(&mut self, key: &str, wall: u64, timeout: Duration) -> bool {
+        let Some(mut u) = self.store.undelivered.get(key).cloned() else { return true };
+        let mut errors = Vec::new();
+        if u.log {
+            match self.alerts.write_log(&u.line) {
+                Ok(()) => u.log = false,
+                Err(e) => errors.push(format!("{e:#}")),
+            }
+        }
+        if u.cmd {
+            match self.alerts.run_cmd(&u.line, timeout) {
+                Ok(()) => u.cmd = false,
+                Err(e) => errors.push(format!("{e:#}")),
+            }
+        }
+        if !u.log && !u.cmd {
+            self.store.undelivered.remove(key);
+            return true;
+        }
+        u.attempts += 1;
+        u.next_at = wall.saturating_add(redelivery_pause(u.attempts));
+        u.last_error = Some(errors.join("; "));
+        eprintln!("monitor: alert {key} not delivered (attempt {}): {}", u.attempts, errors.join("; "));
+        if u.attempts == ESCALATE_AFTER {
+            let note = self.alerts.line(
+                Level::Critical,
+                "alert-undelivered",
+                0,
+                json!({ "key": key, "attempts": u.attempts, "error": u.last_error, "alert": u.line }),
+            );
+            eprintln!("{note}");
+            let _ = self.alerts.write_log(&note);
+        }
+        self.store.undelivered.insert(key.to_owned(), u);
+        false
+    }
+
+    /// Delivers the undelivered alerts due at wall-clock second `wall`, critical ones first, then the oldest, for at
+    /// most `budget` in all: each command gets what is left of it (at most `--command-timeout`), and what the budget
+    /// does not reach waits for the next poll, first in line. The daemon calls this after each poll, with one
+    /// `--command-timeout` as the budget, so alerting adds at most that to a poll (a second reviewer's M-4).
+    fn deliver_due(&mut self, wall: u64, budget: Duration) {
+        let mut due: Vec<(std::cmp::Reverse<u8>, u64, String)> = self
+            .store
+            .undelivered
+            .iter()
+            .filter(|(_, u)| u.next_at <= wall)
+            .map(|(k, u)| (std::cmp::Reverse(u.level.rank()), u.seq, k.clone()))
+            .collect();
+        due.sort();
+        let end = std::time::Instant::now() + budget;
+        for (_, _, key) in due {
+            let left = end.saturating_duration_since(std::time::Instant::now());
+            if left < Duration::from_millis(100) {
+                break;
+            }
+            self.deliver_one(&key, wall, left.min(self.alerts.cmd_timeout));
         }
     }
 
@@ -80,10 +190,55 @@ impl Ctx {
         !self.cfg.dry_run && (self.is_watcher || self.is_freeze)
     }
 
+    /// Applies `events` (in log order), each once however often it is read: of a state submitted more than once in
+    /// them, only its last submission is the candidate (an earlier one, read again, was cancelled or replaced).
+    fn apply_all(&mut self, events: Vec<VaultEvent>, now: u64) {
+        let mut last: std::collections::BTreeMap<String, (u64, u64)> = std::collections::BTreeMap::new();
+        for ev in &events {
+            if let VaultEvent::Submitted { candidate, block, log_index } = ev {
+                let at = last.entry(key(&candidate.new_state)).or_default();
+                *at = (*at).max((*block, *log_index));
+            }
+        }
+        for ev in events {
+            if let VaultEvent::Submitted { candidate, block, log_index } = &ev {
+                if last.get(&key(&candidate.new_state)) != Some(&(*block, *log_index)) {
+                    continue;
+                }
+            }
+            self.apply(ev, now);
+        }
+    }
+
     fn apply(&mut self, ev: VaultEvent, now: u64) {
         match ev {
-            VaultEvent::Submitted { candidate, block } => {
+            VaultEvent::Submitted { candidate, block, log_index } => {
                 let k = key(&candidate.new_state);
+                let at = (block, log_index);
+                if let Some(t) = self.store.candidates.get_mut(&k) {
+                    let same = t.candidate.parent_state == candidate.parent_state
+                        && t.candidate.burn_root == candidate.burn_root
+                        && t.candidate.tip_id == candidate.tip_id
+                        && t.candidate.tip_hash == candidate.tip_hash
+                        && t.candidate.n == candidate.n
+                        && t.candidate.t == candidate.t;
+                    match t.submitted_log {
+                        // Read again (the window, a restart): the submission applied already.
+                        Some(seen) if seen == at && same => return,
+                        // A file from before positions were kept, the candidate still pending: the same submission
+                        // gets its position. One this monitor cancelled, or saw gone, cannot tell a read of the
+                        // submission it had from a resubmission of the same seal (D11): it is tracked again below and
+                        // the pinned reads decide (an empty slot becomes Gone again; a resubmitted wrong one is
+                        // cancelled). Taking it for the old one ignored the resubmission (a second review of the fixes).
+                        None if same && t.status == Status::Pending => {
+                            t.submitted_log = Some(at);
+                            return;
+                        }
+                        // A later submission of the state (after a cancellation), or the one a reorganised chain has
+                        // instead: the chain's candidate now (`apply_all` passes only a state's last submission).
+                        _ => {}
+                    }
+                }
                 let earlier = self.store.cancels_before(&k, block);
                 if earlier > 0 {
                     self.alert_once(
@@ -100,26 +255,33 @@ impl Ctx {
                         candidate,
                         status: Status::Pending,
                         verdict: None,
+                        read: None,
+                        submitted_log: Some(at),
                         first_seen_at: now,
                         cancel_tx: None,
                         cancelled_at: None,
+                        cancelled_block: None,
                     },
                 );
             }
-            VaultEvent::Cancelled { new_state, block, tx } => {
+            VaultEvent::Cancelled { new_state, block, tx, log_index } => {
                 let k = key(&new_state);
                 let id = tx.map_or_else(|| format!("block-{block}"), |t| format!("{t:#x}"));
                 self.store.cancel_events.entry(k.clone()).or_default().insert(id.clone(), block);
                 if let Some(t) = self.store.candidates.get_mut(&k) {
-                    if t.cancel_tx.as_deref() != Some(id.as_str()) && t.status == Status::Pending {
+                    // Only a cancellation after the tracked submission ends it: one read again from before a
+                    // resubmission cancelled the earlier submission.
+                    let after = t.submitted_log.is_none_or(|s| (block, log_index) > s);
+                    if after && t.cancel_tx.as_deref() != Some(id.as_str()) && t.status == Status::Pending {
                         t.status = Status::Gone;
                     }
                 }
             }
-            VaultEvent::Finalized { index, candidate, .. } => {
+            VaultEvent::Finalized { index, candidate, block, log_index } => {
                 let k = key(&candidate.new_state);
                 if let Some(t) = self.store.candidates.get_mut(&k) {
-                    if t.status == Status::Pending {
+                    let after = t.submitted_log.is_none_or(|s| (block, log_index) > s);
+                    if after && t.status == Status::Pending {
                         t.status = Status::Gone;
                     }
                 }
@@ -156,14 +318,15 @@ impl Ctx {
         }
         let until = self.chain.checkpoints_frozen_until().await?;
         if until > now + 3600 {
-            self.alerts.emit(Level::Info, "already-paused", now, json!({ "why": why, "frozenUntil": until }));
+            self.raise(None, Level::Info, "already-paused", now, json!({ "why": why, "frozenUntil": until }));
             return Ok(());
         }
         match self.chain.pause().await {
             Ok(Sent::Mined { tx, block, time, via }) => {
                 self.store.paused_at = Some(time);
                 self.save()?;
-                self.alerts.emit(
+                self.raise(
+                    None,
                     Level::Critical,
                     "paused",
                     now,
@@ -174,7 +337,7 @@ impl Ctx {
             }
             Ok(Sent::Moot) => {}
             Err(e) => {
-                self.alerts.emit(Level::Critical, "pause-failed", now, json!({ "why": why, "error": e.to_string() }))
+                self.raise(None, Level::Critical, "pause-failed", now, json!({ "why": why, "error": e.to_string() }))
             }
         }
         Ok(())
@@ -183,21 +346,40 @@ impl Ctx {
     async fn poll(&mut self) -> Result<()> {
         let (head, now) = self.chain.head().await?;
         let to = head.saturating_sub(self.cfg.confirmations);
-        if self.store.next_block <= to {
-            let events = self.chain.events(self.store.next_block, to, self.cfg.log_chunk).await?;
-            for ev in events {
-                self.apply(ev, now);
-            }
-            self.store.next_block = to + 1;
+        // Every poll reads the last --reorg-margin blocks before its cursor again, not only the new ones: a log one
+        // answer left out (a lagging or load-balanced RPC) or a block a reorganisation replaced is read at a later
+        // poll, not skipped for good (a second reviewer's M-1). Events read again are applied once (`apply`).
+        let from = self.store.next_block.saturating_sub(self.cfg.reorg_margin).max(self.cfg.start_block);
+        if from <= to {
+            let events = self.chain.events(from, to, self.cfg.log_chunk).await?;
+            self.apply_all(events, now);
+            self.store.next_block = self.store.next_block.max(to + 1);
             self.save()?;
         }
 
+        // All node sources at once, each within --command-timeout: a poll waits for the slowest, not for their sum
+        // (a second reviewer's M-4).
+        let timeout = self.cfg.command_timeout;
+        let reads: Vec<(String, Result<NodeView>)> = std::thread::scope(|scope| {
+            let readers: Vec<_> = self
+                .cfg
+                .nodes
+                .iter()
+                .map(|src| (src.label(), scope.spawn(move || src.read_with_timeout(timeout))))
+                .collect();
+            readers
+                .into_iter()
+                .map(|(label, r)| {
+                    (label, r.join().unwrap_or_else(|_| Err(anyhow::anyhow!("the node reader panicked"))))
+                })
+                .collect()
+        });
         let mut views: Vec<NodeView> = Vec::new();
         let mut unreadable = Vec::new();
-        for src in &self.cfg.nodes {
-            match src.read() {
+        for (label, read) in reads {
+            match read {
                 Ok(v) => views.push(v),
-                Err(e) => unreadable.push((src.label(), format!("{e:#}"))),
+                Err(e) => unreadable.push((label, format!("{e:#}"))),
             }
         }
         // One alert per node and hour of chain time; a candidate checked meanwhile uses the other nodes,
@@ -213,7 +395,7 @@ impl Ctx {
         }
         self.watch_stall(&views, now).await?;
         self.audit_attestations(&views, now);
-        self.check_pending(&views, now).await?;
+        self.check_pending(&views, now, to).await?;
         self.audit_finalized(&views, now).await?;
         Ok(())
     }
@@ -258,26 +440,120 @@ impl Ctx {
         }
     }
 
-    async fn check_pending(&mut self, views: &[NodeView], now: u64) -> Result<()> {
-        let pending: Vec<String> =
-            self.store.candidates.iter().filter(|(_, t)| t.status == Status::Pending).map(|(k, _)| k.clone()).collect();
-        if pending.is_empty() {
+    async fn check_pending(&mut self, views: &[NodeView], now: u64, block: u64) -> Result<()> {
+        // Gone and stale remain falsifiable until the challenge window ends. With no submittedAt yet,
+        // first_seen_at is a conservative lower bound for the submission time: it only extends the checks.
+        let tracked: Vec<String> = self
+            .store
+            .candidates
+            .iter()
+            .filter(|(_, t)| {
+                if t.status == Status::Pending {
+                    return true;
+                }
+                if !matches!(t.status, Status::Gone | Status::Stale | Status::CancelledByUs) {
+                    return false;
+                }
+                // This monitor's own cancellation is falsifiable too (a reorganisation can take it away and bring the
+                // candidate back: a second review of these fixes): read again at blocks from its own on (before it,
+                // the candidate is still there by right).
+                if t.status == Status::CancelledByUs && t.cancelled_block.is_none_or(|b| block < b) {
+                    return false;
+                }
+                let submitted_at =
+                    if t.candidate.submitted_at == 0 { t.first_seen_at } else { t.candidate.submitted_at };
+                let deadline = submitted_at.saturating_add(t.candidate.delta_at_submit).saturating_add(
+                    u64::from(t.candidate.t.saturating_sub(1)).saturating_mul(self.policy.turn_seconds),
+                );
+                now <= deadline
+            })
+            .map(|(k, _)| k.clone())
+            .collect();
+        if tracked.is_empty() {
             return Ok(());
         }
-        let final_state = self.chain.final_state().await?;
-        for k in pending {
+        // The most urgent first: a cancellation waits for its receipt inline (up to the tx timeout), and a candidate
+        // decided after another's wait must not be the one whose window was shorter (an independent review's M-2).
+        let mut tracked = tracked;
+        tracked.sort_by_key(|k| {
+            self.store.candidates.get(k).map_or(u64::MAX, |t| {
+                let submitted_at =
+                    if t.candidate.submitted_at == 0 { t.first_seen_at } else { t.candidate.submitted_at };
+                submitted_at.saturating_add(t.candidate.delta_at_submit).saturating_add(
+                    u64::from(t.candidate.t.saturating_sub(1)).saturating_mul(self.policy.turn_seconds),
+                )
+            })
+        });
+        let final_state = self.chain.final_state_at(block).await?;
+        for k in tracked {
             let Some(mut t) = self.store.candidates.get(&k).cloned() else { continue };
-            let Some(onchain) = self.chain.pending(t.candidate.new_state).await? else {
-                t.status = Status::Gone;
-                self.store.candidates.insert(k, t);
-                continue;
+            let onchain = self.chain.pending_at(t.candidate.new_state, block).await?;
+            let terminal = match onchain {
+                None => Some(TerminalRead::Gone),
+                Some(_) if t.candidate.parent_state != final_state => Some(TerminalRead::Stale),
+                Some(_) => None,
             };
-            t.candidate.submitted_at = onchain.submitted_at;
-            t.candidate.delta_at_submit = onchain.delta_at_submit;
-            if t.candidate.parent_state != final_state {
-                t.status = Status::Stale;
-                self.store.candidates.insert(k, t);
-                continue;
+            let previous = t.read.clone();
+            let disagrees = previous
+                .as_ref()
+                .is_some_and(|p| p.block == block && (p.onchain != onchain || p.final_state != final_state));
+            let passes = if !disagrees && previous.as_ref().is_some_and(|p| p.terminal == terminal) {
+                previous.as_ref().map_or(1, |p| p.passes.saturating_add(1))
+            } else {
+                1
+            };
+            let current = CandidateRead { block, onchain, final_state, terminal, passes };
+            if let Some(previous) = previous.filter(|_| disagrees) {
+                self.alert_once(
+                    format!("rpc-read-disagreement:{k}:{block}"),
+                    Level::Warn,
+                    "rpc-read-disagreement",
+                    now,
+                    json!({ "newState": k, "block": block, "previous": previous, "current": current }),
+                );
+            }
+            t.read = Some(current);
+            match onchain {
+                // Our cancellation holds.
+                None if t.status == Status::CancelledByUs => {
+                    self.store.candidates.insert(k, t);
+                    continue;
+                }
+                None => {
+                    if passes < CANDIDATE_STATE_PASSES {
+                        self.store.candidates.insert(k, t);
+                        continue;
+                    }
+                    t.status = Status::Gone;
+                    self.store.candidates.insert(k, t);
+                    continue;
+                }
+                Some(onchain) => {
+                    t.candidate.submitted_at = onchain.submitted_at;
+                    t.candidate.delta_at_submit = onchain.delta_at_submit;
+                    if terminal == Some(TerminalRead::Stale) {
+                        if passes < CANDIDATE_STATE_PASSES {
+                            self.store.candidates.insert(k, t);
+                            continue;
+                        }
+                        t.status = Status::Stale;
+                        self.store.candidates.insert(k, t);
+                        continue;
+                    }
+                    if t.status == Status::CancelledByUs {
+                        self.alert_once(
+                            format!("cancellation-undone:{k}:{}", t.cancel_tx.as_deref().unwrap_or("")),
+                            Level::Critical,
+                            "cancellation-undone",
+                            now,
+                            json!({ "newState": k, "cancelTx": t.cancel_tx, "cancelledBlock": t.cancelled_block,
+                                    "block": block, "next": "deciding again: cancelling again if it is wrong" }),
+                        );
+                    }
+                    // A terminal observation was wrong: resume deciding immediately, without waiting for
+                    // another pass, so a recovered candidate cannot run out its cancellation window.
+                    t.status = Status::Pending;
+                }
             }
             let c = t.candidate.clone();
             let deadline = c.deadline(self.policy.turn_seconds);
@@ -339,6 +615,7 @@ impl Ctx {
                                 t.status = Status::CancelledByUs;
                                 t.cancel_tx = Some(format!("{tx:#x}"));
                                 t.cancelled_at = Some(time);
+                                t.cancelled_block = Some(block);
                                 t.verdict = Some(verdict.clone());
                                 self.store.candidates.insert(k.clone(), t.clone());
                                 self.save()?;
@@ -348,9 +625,10 @@ impl Ctx {
                                 f["secondsAfterSubmission"] = json!(time.saturating_sub(c.submitted_at));
                                 f["secondsBeforeDeadline"] = json!(i128::from(deadline) - i128::from(time));
                                 f["via"] = via.to_json();
-                                self.alerts.emit(Level::Critical, "cancelled", now, f);
+                                self.raise(None, Level::Critical, "cancelled", now, f);
                                 if u32::try_from(earlier + 1).unwrap_or(u32::MAX) >= self.cfg.pause_after_cancels {
-                                    self.alerts.emit(
+                                    self.raise(
+                                        None,
                                         Level::Critical,
                                         "persistent-candidate",
                                         now,
@@ -427,7 +705,7 @@ impl Ctx {
                     g["block"] = json!(block);
                     g["revokedAt"] = json!(time);
                     g["via"] = via.to_json();
-                    self.alerts.emit(Level::Critical, "revoked", now, g);
+                    self.raise(None, Level::Critical, "revoked", now, g);
                 }
                 Ok(Sent::Moot) => {
                     self.store.to_audit.remove(&index);
@@ -535,7 +813,12 @@ pub async fn run_with(
                 let wall = wall_secs();
                 let since = *failing_since.get_or_insert(wall);
                 let level = if wall - since >= 300 { Level::Critical } else { Level::Warn };
-                let (_, now) = ctx.chain.head().await.unwrap_or((0, 0));
+                // The chain may be what does not answer: its head is waited for 10 s at most.
+                let (_, now) = tokio::time::timeout(Duration::from_secs(10), ctx.chain.head())
+                    .await
+                    .ok()
+                    .and_then(Result::ok)
+                    .unwrap_or((0, 0));
                 ctx.alert_once(
                     format!("poll-failed:{}:{level:?}", wall / 600),
                     level,
@@ -545,6 +828,8 @@ pub async fn run_with(
                 );
             }
         }
+        let budget = ctx.alerts.cmd_timeout;
+        ctx.deliver_due(wall_secs(), budget);
         ctx.store.polls += 1;
         ctx.save()?;
         polls += 1;
@@ -570,3 +855,6 @@ pub async fn run_with(
     drop(lock);
     saved
 }
+
+#[cfg(test)]
+mod tests;

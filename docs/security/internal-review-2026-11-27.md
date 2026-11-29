@@ -30,24 +30,30 @@ merge with ADR 0048's vault of 27 November 2026 moved them again.
 `50b396a8` and passes after it: one medium (the monitor's nonce), five low (the vault, the deployment default, the
 verifier check, and in part the monitor's command environment and `admin.sh`). Three fee-code findings went to the fee
 rewrite (ADR 0048, branch `f13-lez`) unchanged. On 29 November 2026 F-1 was fixed for LEZ v0.4.0's checkpoint programs
-and their vault only, with a test that fails on `d86b4eb0` (section 2); it stays open on rc3. The rest are documented
-below with the reason they were not fixed tonight.
+and their vault only, with a test that fails on `d86b4eb0` (section 2); it stays open on rc3. Later on 29 November 2026
+the open client findings were fixed, each with a test that fails without it, and the reviews of those fixes (one
+reviewer per area, then two rounds over the whole change and two independent reviews of the relayer and the monitor)
+were folded in the same way: C-4, C-5, C-6 and C-8 fixed, C-3 fixed on the plain path, C-2 and C-7 in part (the rows
+and paragraphs below say what is left, among it the route through `tx_sender_module`, whose module chooses the fee
+fields and replaces nothing here). C-4's parent-process `/proc` caveat remains an operator configuration
+requirement, not something `unsetenv` can guarantee away. The rest are documented below with the reason they were not
+fixed.
 
 | ID | Severity | Where | Finding | Status |
 |---|---|---|---|---|
 | C-1 | Medium | monitor | One failed send leaves a nonce gap: every later cancel, pause or revoke waits behind it for good | **fixed** (`cb6f0120`) |
-| C-2 | Medium | monitor | A candidate read as gone or stale once, from one unpinned RPC read, is never checked again | open |
-| C-3 | Medium | relayer | No gas ceiling or profitability check: a recipient that burns gas costs the relayer about ten times a release | open |
+| C-2 | Medium | monitor | A candidate read as gone or stale once, from one unpinned RPC read, is never checked again | **in part** (29 November 2026): pinned reads, Gone/Stale confirmed over three passes and rechecked, the last `--reorg-margin` blocks' logs read again at every poll; the journal-digest comparison open |
+| C-3 | Medium | relayer | No gas ceiling or profitability check: a recipient that burns gas costs the relayer about ten times a release | **fixed on the plain path** (29 November 2026): `--max-gas` (on by default) and the signed fee fields within `--max-fee-per-gas`; an opt-in profitability check (`--profit-margin-bps`: the signed worst case priced against the fee, token fees valued with `--token-wei-per-unit`, a price that does not pay waits, resends and bumps priced again; `relayerd::tests`); open: a policy for recipients with code, and on `--send-via logos` the module's own fee fields |
 | S-1 | Low | vault | A token hook can retire the vault or finalise a sunset checkpoint inside `deposit`, which then lands anyway | **fixed** (`ad2e91d5`) |
 | S-2 | Low | deploy script | The default release floor is below the largest exit: an admin can set caps that refuse a 10,000-token release or a 0.1 ETH refund for good | **fixed** (`1da2fd28`) |
 | S-3 | Low | verifier check | `check-verifier.sh` trusted `SELECTOR()`: a fake verifier, a fake stop, an owned or tripped stop all passed | **fixed** (`68b3e124`) |
 | F-1 | Low | vault, fee code | A cancelled or revoked candidate's public seal can be resubmitted by anyone, who then takes its checkpoint fees | **fixed on the LEZ v0.4.0 path** (`e2bf4168`, `8b468ca6`, 29 Nov 2026: the v0.4.0 checkpoint programs name the fee recipient, `FerrataVaultV040` pays it; a watcher that also proves can still cancel and replace with its own proof, section 2); **open on rc3** (FerrataVault v5 and the release candidates' programs, unchanged) |
 | V-1 | Low | vault | A token the admin registers with a large `unitWeight` can use the shared global release bucket up, floor or not | documented |
-| C-4 | Low | monitor | The watcher key in `--key-env` is inherited by every `sh -c` child; node and alert commands have no timeout | **in part** (`b1be13ab`): not inherited; `/proc` and timeouts open |
-| C-5 | Low | `deploy.sh` | A Hoodi or Holesky RPC is routed through the Sepolia proxy | open |
-| C-6 | Low | `admin.sh` | No chain or code check (an action on an empty address reports success); `--password` on argv; global caps shown as ETH | **code check fixed** (`17c95788`); the rest open |
-| C-7 | Low | relayer | No replacement of a stuck transaction; a job is booked at the first receipt | open |
-| C-8 | Low | monitor, relayer, `admin.sh` | The chain id is not pinned | open |
+| C-4 | Low | monitor | The watcher key in `--key-env` is inherited by every `sh -c` child; node and alert commands have no timeout | **fixed in code**: `--command-timeout` and environment/file-only key delivery, `command_timeout.rs`, `child_env.rs`, `test_bridge_keys.sh`; the RPC URL kept from commands and alerts, command output bounded, failed alerts kept and retried, nodes read at once and pages sent after the decisions (second review, section 2); the parent's `/proc` needs the documented operator credential setup |
+| C-5 | Low | `deploy.sh` | A Hoodi or Holesky RPC is routed through the Sepolia proxy | **fixed**: `pubnet_deployment_network` (loopback by host only), a reused proxy must serve the requested network; `test-deploy-network.sh`, `test_pubnet_reuse.sh` |
+| C-6 | Low | `admin.sh` | No chain or code check (an action on an empty address reports success); `--password` on argv; global caps shown as ETH | **fixed** (chain pin added; argv passwords removed and raw value units restored; `test-admin-security.sh`) |
+| C-7 | Low | relayer | No replacement of a stuck transaction; a job is booked at the first receipt | **in part**: a stuck plain-path transaction is replaced at its nonce, both fees 12.5% higher (rounded up) within `--max-fee-per-gas` (`relayerd::tests`); booking at the first receipt (reorgs) and a final mined revert unchanged |
+| C-8 | Low | monitor, relayer, `admin.sh` | The chain id is not pinned | **fixed** (29 November 2026): the pin is required and `eth_chainId` read again before every send; every signed transaction names the pinned id (relayer, `ferrata`, monitor, `admin.sh`); the relayer's state directory belongs to one chain, vault and account (`test-admin-security.sh`, `chain_id.rs`, `relayerd::tests`, `chain::tests`) |
 | V-2 … V-6, F-2, F-3, I-* | Info | various | Section 4 | documented |
 
 Severity: by demonstrated impact and exploitability, as the audit skill ranks it. A finding that needs the admin to
@@ -73,6 +79,58 @@ register a token of a given kind, or a deployer to misconfigure, is ranked by wh
   take nonce 0 and be mined; then the same key sends through another provider and the monitor's next send must follow
   it. On `50b396a8` the second send times out behind the gap (`TxWatcher(Timeout)`); now it passes, and the monitor's
   own suite (28 tests with C-4's) still does.
+
+### C-3 (Medium) — an unbounded release estimate is now refused, and an underpaid release is not sent
+
+- **Where.** `cli/src/relayerd.rs:567-572` at `50b396a8`: the estimate plus 30% and 20,000, with no ceiling and no comparison
+  of its network cost with the relay fee. A recipient could burn the padded limit during its ETH transfer and still
+  recover the payout through `owed` (V-6).
+- **Fix (29 November 2026).** `Daemon::with_gas` refuses a release whose padded estimate (x 1.3 + 20,000) is above
+  `--max-gas`, before anything is journaled or sent; its default is 1,000,000 gas, the largest release on Sepolia
+  (661,632, `vault/GAS.md` row 34: the vault's first release with its fee credits) padded to 880,122, rounded up: the
+  burner's tenfold is gone whatever else is configured. Only a release calls out to code the relayer did not choose,
+  so checkpoint and fee calls are not bounded (the first version bounded every call at 600,000 from a Foundry figure,
+  426,340, which a second review of these fixes found would refuse every Sepolia release, candidate (729,349) and
+  finalisation (844,349); `the_default_ceiling_admits_sepolia_sized_calls_and_bounds_only_releases`). A lost release
+  journaled before the ceiling whose estimate is above it is dropped (its nonce unspent) and its job refused, not
+  resent. The profitability check is the operator's opt-in
+  (`--profit-margin-bps`, off when absent): the deployed fee schedule's relay fees, 0.2% of a 0.001, 0.01 or 0.1 ETH
+  denomination (2 x 10^12 to 2 x 10^14 wei), do not cover a release's 200,000 to 574,000 gas at ordinary prices, so on
+  by default it would stop the network's relayer relaying nearly every release. With it on, a release pays only if `gas_limit * maxFeePerGas * (1 + --profit-margin-bps / 10,000)` is at most its relay fee (10%
+  cost margin by default); `--accept-unpaid` is the explicit exception for a zero-fee job. An over-ceiling estimate is
+  a final `job-refused` reason; a release that does not pay at the current price waits in the inbox and is tried each
+  round until `--max-job-age` (a second reviewer's M-3: one gas spike refused a valid release for good;
+  `relayerd_refuses_an_unprofitable_release_before_broadcast` checks the reason is temporary). `start` and `status`
+  name the settings. The bounded limit is used by the plain sender and
+  tx_sender_module's decimal-string `gasLimit`, and is kept in `inflight.json` for a resend, which keeps it even when
+  `--max-gas` was lowered since (a second reviewer's L-1: the resend refused it and the record stopped every later duty;
+  `a_lowered_max_gas_does_not_wedge_a_lost_transaction`).
+- **Test.** `cli/src/relayerd.rs` `relayerd::tests`, over a stand-in JSON-RPC endpoint: an over-ceiling estimate and an
+  unprofitable release are refused before `eth_sendTransaction` with their measured cost and fee in the reason; a
+  profitable release is sent with the expected limit bounded by the ceiling, its profitability check observed and its gas
+  limit recorded. `cd cli && cargo test -p ferrata-cli --lib relayerd`.
+- **Token fees (a second reviewer's M-1).** The check compared a release's relay fee, paid in `r.token`'s base
+  units, with wei: the six-decimal ERC-20 run's fees (0.25 to 25 tokens, 250,000 to 25,000,000 base units) were all
+  refused at 1 gwei, and a token with many worthless base units passed. A token fee is now valued at the operator's
+  `--token-wei-per-unit TOKEN=WEI[/UNITS]` (static operator policy, rounded up to a whole wei, so a paid fee is never
+  worth zero and `--accept-unpaid`'s exception cannot take it in) before the comparison; a paid token
+  release without a rate is refused with that reason, before a succinct release is wrapped
+  (`token_relay_fees_are_valued_at_the_operators_rate_before_the_profit_check`).
+- **The fee actually sent (a second reviewer's M-2).** The check sampled `eth_gasPrice` once while the signer's
+  filler chose the EIP-1559 fields later, and a lost transaction was resent unpriced. Now every plain-path send is
+  signed with the fee fields the relayer estimated (`eth_feeHistory`: twice the base fee plus the priority fee),
+  lowered to `--max-fee-per-gas` (100 gwei by default) when above it, waiting (not refused) only while the base fee and
+  the priority fee alone are above it, and a
+  release must cover gas limit x that `maxFeePerGas`, its worst case. The release's fee in wei is journaled: a lost
+  release is priced again before it is resent, on either route (dropped and planned again when it no longer pays;
+  `a_lost_release_on_the_logos_route_is_priced_before_it_is_resent`). A same-nonce bump of a release already
+  broadcast goes through up to `--max-fee-per-gas` even when its fee no longer covers it (logged `atALoss`): refusing it
+  left the same refusal at every round with every later duty behind the stuck nonce (an independent review's M-2)
+  (`sends_are_priced_at_their_signed_max_fee_and_a_lost_release_again`;
+  `relayerd_sends_a_profitable_release_with_the_bounded_limit` checks the sent fields and the journal). Residual: on
+  `--send-via logos`, `tx_sender_module` sets the fee fields; the relayer prices the same estimate but cannot bind them.
+- **Residual, not changed.** No opt-in policy for recipients with code; that suggestion from the first review round
+  remains operator-policy work, separate from stopping an unbounded or knowingly loss-making send.
 
 ### S-1 (Low) — a token hook lands a deposit in a retired vault
 
@@ -151,6 +209,105 @@ register a token of a given kind, or a deployer to misconfigure, is ranked by wh
   the honest wiring passes; a fake verifier, a fake stop, an owned stop and a tripped stop fail, each for its own
   reason. The checker of `50b396a8` passed all five. `DeployVaultChecks.t.sol` `test_S3_theStopIsCheckedByItsCode`.
 
+### C-4 (Low) — commands are bounded; keys no longer go through a child's environment
+
+- **Where.** `monitor/src/cli.rs` read `--key-env` without clearing it; `alert.rs` and `node.rs` used unbounded blocking
+  waits. `deploy/testnet/host/bin/ferrata-bridge-keys` also gave `cast` a new keystore's password through
+  `CAST_PASSWORD`. The earlier `b1be13ab` change already removed the hidden key from the command's environment.
+- **Fix (29 November 2026, completing the code side).** `--command-timeout` (30 seconds by default, zero refused)
+  applies to every node and alert command in the daemon. `alert::run_with_timeout` drains both output pipes
+  concurrently, and on expiry kills the command's own process group, so a shell's `sleep` or other descendant cannot
+  survive holding a pipe. A node timeout is the ordinary node-read error, leading to `node-unreadable`; an alert
+  timeout is reported on standard error as `alert command failed`, never as success. `cli::signer` clears `--key-env`
+  after copying the key, as well as registering it for removal from later children. Host key setup now feeds the
+  password file through `script`'s pseudo-terminal once cast's prompt is shown (`script`'s output read through a pipe and
+  discarded), not through `CAST_PASSWORD` or argv.
+- **Parent process (operator requirement, still documented).** Linux may expose the original environment bytes in
+  `/proc/<pid>/environ` even after `unsetenv`; code cannot guarantee their erasure. Use `--key-file` or an encrypted
+  keystore and password file. `monitor/README.md` gives systemd's
+  `LoadCredential=watcher-key:/etc/ferrata/watcher-key` with
+  `--key-file ${CREDENTIALS_DIRECTORY}/watcher-key`; the supplied watcher and relayer units already use files.
+- **Tests.** `monitor/tests/command_timeout.rs`: a 30-second default, CLI override and zero refusal; hanging node and
+  alert commands each fail/return within their short test deadline and their descendants cannot write a late marker.
+  `monitor/tests/child_env.rs` additionally requires the parent's variable cleared and keeps the no-child-key and
+  control-variable checks. `deploy/testnet/tests/test_bridge_keys.sh` runs `ferrata-bridge-keys`' own
+  `new_keystore` (the script sourced for it) with the `cast` on `PATH` behind an environment/argv recorder and a
+  password file made as the script makes it: the password only reaches its prompt, launcher output is discarded, and
+  the key/password files are `0600`. A second review of these fixes found the script's password file has no newline,
+  on which `cast`'s prompt waited for good (key setup hung on a fresh host; the earlier test wrote its own file with
+  one): `new_keystore` now feeds the file and a newline, and the test, whose file has none, fails at its 90-second
+  deadline (SIGKILL) without that. Feeding it only once the prompt is shown fixes a race with cast's terminal setup seen
+  under load; no test here makes that race fail on the old code.
+- **Second review of these fixes (29 November 2026), each with a test that fails without it.**
+  - *The RPC URL* (its L-2). `MONITOR_RPC_URL`, which commonly carries a provider's key or credentials, is kept out
+    of every node and alert command like the key, and each alert line replaces the RPC URL, its user information and a
+    key-bearing path with `<redacted>` before it reaches the log or the alert command (`child_env.rs`;
+    `alert::tests::an_alert_line_never_repeats_the_rpc_urls_secrets`). `--rpc` on the command line stays visible in
+    `/proc/<pid>/cmdline`: give a URL with credentials through `MONITOR_RPC_URL`.
+  - *Output, not only time* (its M-3). The deadline bounded a command's time, not what it wrote: a node adapter echoing
+    a huge answer, or a looping pager, could fill the monitor's memory within the 30 seconds. Standard output is now
+    bounded at 16 MiB and standard error at 1 MiB; one byte more kills the command's process group at once with its
+    own error (`alert::tests::output_over_the_bound_kills_the_command_and_its_group`,
+    `the_default_standard_output_bound_is_sixteen_mebibytes`, `noisy_output_under_the_bounds_is_read_whole`). The
+    timeout tests' late marker is now written by a background subshell a second later, so they fail if only the shell
+    is killed (before, a 30-second `sleep` could not have written it within the test either way).
+  - *A page that failed was counted as sent* (its M-2). `alert_once` recorded the fact before the alert command ran,
+    and a command that hung (killed at its deadline) or failed was only reported on standard error: a dry-run watcher's
+    one `would-cancel` page, or a `finalized-wrong` page before the revoke window, could be lost for good. Every daemon
+    alert now stays in the state file's undelivered set until both the alert log and the alert command have taken it,
+    and is tried again after 15 s, 30 s, ... at most 10 minutes; after three failed attempts an `alert-undelivered`
+    line says so on standard error and in the log. A fact raised again is not sent again
+    (`daemon::tests::a_failed_alert_delivery_is_kept_retried_and_delivered_once`,
+    `a_failed_alert_log_write_is_retried`).
+  - *Deadlines added up* (its M-4). Node commands ran one after the other, and each new alert's command ran inline,
+    before the candidate after it was looked at: three hung adapters and their three hung pages took 180 s, past the
+    default 120-second margin before a deadline. The node sources are now read at once (a poll waits for the slowest,
+    not for their sum); alerts reach the log at once but the alert command only after the poll's decisions, within one
+    `--command-timeout` in all, the most critical first, the rest first in line at the next poll. A poll's commands thus
+    add at most two command deadlines, whatever the number of nodes and alerts
+    (`daemon::tests::a_poll_waits_for_its_slowest_node_and_pages_after_its_decisions_within_one_deadline`: two hung
+    nodes and a hung pager; it fails with the nodes read in turn, with the pages sent inline, and without the budget).
+  - *A third reading of these fixes.* A critical alert (a cancellation, a pause, a revocation, `would-cancel`) owed
+    to the alert command is written to the state file at once rather than at the poll's save, which a crash between
+    them lost (`daemon::tests::a_critical_alert_is_saved_at_once`).
+    The alert command is judged by its exit status, its output discarded: a pager that exits 0 has delivered even if
+    a child of its own (a background `curl`) still runs, where waiting for that child's pipes counted it as failed and
+    paged again at every retry (`alert::tests::an_alert_command_is_judged_by_its_exit_status`).
+    `FERRATA_ETH_RPC`, the name the host's unit and `bridge.env` give the URL, is kept from every node and alert
+    command too (`child_env.rs`); the unit still puts the URL on the monitor's command line (`--rpc`), which a
+    deployment holding a keyed URL should replace by `MONITOR_RPC_URL`.
+    Every RPC request the monitor makes is bounded (60 s): a request the endpoint accepts and never answers fails, as
+    a failed poll (`poll-failed`), and the loop goes on to its alerts and retries (an RPC call that never answered held
+    the loop for good: an independent review's M-1; `chain::tests::a_request_the_endpoint_never_answers_fails_at_its_timeout`,
+    which waits out its 10-second guard without it). A deadline on the whole poll was tried and dropped: it cut polls
+    that legitimately wait for two receipts or catch up a long log range, losing a mined cancellation's record.
+    Candidates are decided in the order their windows end (its M-2, in part;
+    `the_candidate_whose_window_ends_first_is_decided_first`; reading the chain's time again after a cancellation was
+    tried and dropped: with the node views of the poll's start it could cancel an honest candidate whose tip turned
+    final meanwhile). Still open: that wait
+    (up to `--tx-timeout`, 180 s) runs inline, so a second candidate due within it is decided only after it; no fee
+    replacement of a stuck cancellation.
+
+### C-5 (Low) — only Sepolia uses the Sepolia proxy
+
+- **Fix (29 November 2026).** `scripts/pubnet.sh`'s `pubnet_deployment_network`, called by
+  `vault/script/deploy.sh`, selects `sepolia` only for chain id 11155111. A non-Sepolia loopback RPC selects `local`;
+  `pubnet.py` then uses only that loopback endpoint. Hoodi (560048), Holesky (17000), and every other non-loopback
+  chain are refused before proxy startup rather than being sent to Sepolia's endpoint list. The test deployments on
+  local chain id 31337 and Sepolia-id forks remain supported.
+- **Test.** `vault/script/test-deploy-network.sh`: direct routing cases plus the real `deploy.sh` with stand-in `cast`
+  and proxy launcher. Sepolia records `--network sepolia`; Hoodi and Holesky name their chain id in a refusal and leave
+  the proxy-call record empty. No network is used.
+- **Later the same day.** Loopback is decided by the URL's host alone (an `http`, `https`, `ws` or `wss` authority
+  without userinfo: `localhost`, `127.0.0.1` or `[::1]`, optional numeric port); the earlier pattern took
+  `https://evil.example/?a=http://localhost:1` for a loopback RPC. A second reviewer's L-3: `pubnet_up` reused any
+  answering proxy of the same journal, so a Sepolia proxy left running (or named by `PUBNET_URL`) served a later run
+  that asked for a local fork. `pubnet_status` now names the proxy's network and a proxy is reused only for the same
+  one; another network stops the run (`deploy.sh` exit 1) without a second proxy on the journal; one that names none
+  is not reused. `scripts/test_pubnet_reuse.sh` (stand-in proxies on loopback: a mismatch through `PUBNET_URL` and
+  through `<state>/port`, a match, an older status) and the host cases in `test-deploy-network.sh` fail on the
+  earlier `pubnet.sh`.
+
 ### F-1 (Low), on the LEZ v0.4.0 path only — the checkpoint fee follows the proof, not its sender
 
 - **Where.** `vault/src/FerrataVault.sol` `submitCandidate` stores `prover: msg.sender`; the checkpoint journal (17
@@ -227,37 +384,71 @@ candidate recorded (`FerrataRegistry.releaseFeesAndPayouts`).
   `relayer.rs:365-372`); one `eth_getLogs` answer moves the cursor. Behind a load-balanced RPC with a lagging backend,
   or a node that answers logs short, a wrong candidate is missed with no alert. Fix: pin each poll's reads to its
   block, re-check Gone and Stale until the deadline, compare the journal digest, rescan a sliding window. Not done
-  tonight: a change of the daemon's state machine and its anvil rehearsal.
-- **C-3 (Medium), relayer.** `cli/src/relayerd.rs:567-572`: gas limit the estimate plus 30% and 20,000, no ceiling, no
-  fee ceiling, no comparison of cost with the relay fee, no check of the recipient's code. A release whose recipient
-  (bound in the proof) burns all the gas it is sent costs about 3.9M gas instead of about 0.4M, and the burner
-  recovers its payout through `owed`. Fix: `--max-gas` and `--max-fee-per-gas`, a profitability check, refusing
-  recipients with code unless opted in. Not done tonight: the CLI's build.
+  tonight: a change of the daemon's state machine and its anvil rehearsal. **29 November 2026: fixed for these reads:**
+  `candidates()` and `finalState()` share a pinned block, Gone/Stale needs three consecutive passes and is rechecked
+  through the challenge window, and same-block contradictions alert; `monitor/src/daemon/tests.rs` tests all three.
+  **Then (a second reviewer's M-1 on that fix): a sliding log window.** Discovery still took one `eth_getLogs` answer
+  as complete and moved the cursor past it, and rewound only on a restart: a submission one answer left out (a lagging
+  or load-balanced RPC), or one in a block a reorganisation replaced, was never tracked, alerted or cancelled. Every
+  poll now reads the last `--reorg-margin` blocks (64) before its cursor again; what it reads again is applied once (a
+  submission keeps its log position: the same one is not applied twice, a state's earlier submission read again does
+  not replace its later one, and a cancellation or finalisation from before the tracked submission does not end it).
+  Tests: `daemon::tests::a_submission_one_log_answer_left_out_is_found_at_the_next_poll` (`poll()` over a stand-in
+  vault whose first `eth_getLogs` answer leaves the submission out) and
+  `an_event_read_again_does_not_reset_or_end_a_later_submission`; each fails with its part reverted. An entry from a
+  state file written before positions were kept, once cancelled or gone, is tracked again by a submission of the same
+  seal rather than taking it for its own (`a_resubmission_after_an_upgrade_is_tracked_again`; a second review of these
+  fixes). A candidate this monitor cancels is read again too, from its cancellation's block on, through the challenge
+  window: a reorganisation that takes the cancellation away brings it back to Pending at once, with a critical
+  `cancellation-undone`, and it is decided again (cancelled again if its verdict is still a cancel; one that reads stale
+  becomes Stale after three passes, without that alert). Cancellations recorded before this change carry no block and
+  are not read again (before, `CancelledByUs` was never read again and the candidate could finalise; an independent
+  review's H-1;
+  `a_cancellation_taken_away_by_a_reorg_is_seen_and_the_candidate_decided_again`). Still open here:
+  the journal-digest comparison, agreement of several RPCs (one RPC that lies consistently is a trust assumption, not
+  something more reads authenticate) and the anvil rehearsal.
 - **V-1 (Low), vault.** The release floor holds against the admin's caps, not its registrations: a token the admin
   registers with a large `unitWeight` and releases itself consumes the shared global bucket, the floor included
   (`FerrataRegistry.sol:68`, `:448`; `FerrataVault.sol:1486-1497`). Needs a malicious admin and its own token on LEZ.
   Fix needs a design decision (per-token reservations of the floor, or a weight bound against it); written into
   `vault/README.md`'s note on the floor.
-- **C-4 (Low), monitor; in part.** `monitor/src/cli.rs:114-116` read `--key-env` and left the variable set;
-  `alert.rs` and `node.rs` ran `sh -c` with the environment inherited, so an alert or node command saw the watcher
-  key. Changed: every command runs through `alert::shell`, without the variables `cli::signer` hid, so the key is no
-  longer in a command's own environment; `monitor/tests/child_env.rs` fails on `50b396a8` (the alert command saw the
-  key) and passes now, a control variable still reaching the commands. Not changed (final review round): a command
-  running as the monitor's user can still read the monitor's `/proc/<pid>/environ`, which keeps the environment the
-  monitor started with; `monitor/README.md` now says to prefer `--key-file` or the keystore where those commands are
-  not fully trusted. Open too: neither command has a timeout, so a hung one stops the poll loop without an alert.
-- **C-5 (Low), `vault/script/deploy.sh:52-59`.** The chain id is read from the RPC but the network proxy is always
-  `pubnet_up sepolia`, so a Hoodi or Holesky deployment would be routed to Sepolia's endpoints (by reading
-  `scripts/pubnet.py`; not run). Fix: map the chain id to its network, refuse others.
-- **C-6 (Low), `vault/script/admin.sh`; the code check fixed, the rest open.** No code check before an action: the
+- **C-6 (Low), `vault/script/admin.sh`; fixed.** No code check before an action: the
   dry run is a `cast call`, which an address without code answers with nothing, printed "OK (no return value)", and
-  `--send` reported success. Fixed: `run_action` refuses an address without code before the dry run; the anvil
-  scenario's new case (run by `vault/script/test-admin.sh`, CI `vault`) exits 0 on `50b396a8` and 1 now. Open: no
-  chain id is pinned; `--password` is passed on cast's command line; global caps are parsed and shown as
-  18-decimal ETH although they are value units. Fix for the rest: a chain id, a password file, raw value units.
-- **C-7 (Low), relayer.** A stuck transaction stalls every duty (no replacement by fee); a job is booked at its first
-  receipt, so a reorg can leave a nonce gap; a mined revert is final even when transient. **C-8 (Low).** The monitor
-  and `admin.sh` take no chain id, the CLI and relayer optionally; state directories are not tied to a chain.
+  `--send` reported success. Fixed earlier: `run_action` refuses an address without code before the dry run; the anvil
+  scenario's case exits 0 on `50b396a8` and 1 on the first fix. Fixed now: `--chain-id` (or `FERRATA_CHAIN_ID`) is
+  required and checked both before the dry run and immediately before `cast send`; `--password` was removed (no runbook
+  used it), leaving `--password-file`, including `/dev/stdin`; global-cap arguments and status are raw integer value
+  units, with no ETH conversion. `vault/script/test-admin-security.sh` checks all four behaviours with a mocked `cast`,
+  including an endpoint changed between rehearsal and send.
+- **C-7 (Low), relayer; plain-path replacement fixed.** A stuck transaction stalled every duty (no replacement by
+  fee); a job is booked at its first receipt, so a reorg can leave a nonce gap; a mined revert is final even when
+  transient. Fixed now: after `--replace-after` (180 s by default), a still-known plain transaction is broadcast again
+  with its identical from, to, nonce and calldata and both EIP-1559 fees raised by 12.5%. `--max-fee-per-gas` bounds
+  replacement (100 gwei by default), and since C-3's second review every plain send too. Logos Core owns fees on its route, which is unchanged.
+  `relayerd::tests::pending_transaction_is_replaced_only_after_its_timeout_and_below_the_cap` drives a held anvil
+  transaction through the young, over-ceiling and replaced states and checks both fees, nonce and calldata. The separate
+  first-receipt/reorg and mined-revert concerns were not changed. A second reviewer's L-1: the bump was `old * 9 / 8`
+  floored (9 became 10, 10 became 11), which a node requiring 12.5% refuses every round; it is now
+  `old + ceil(old / 8)`, checked (`replacement_fees_never_round_below_twelve_and_a_half_percent`).
+- **C-8 (Low); fixed.** The monitor and `admin.sh` took no chain id, the CLI and relayer optionally; state directories
+  were not tied to a chain. Fixed now: every Ethereum-using CLI invocation and each daemon requires the expected id in
+  configuration, verifies it at start, and immediately repeats `eth_chainId` before a signing/send route. The monitor's
+  integration is `monitor/tests/chain_id.rs`; the relayer replacement and admin suites exercise their guards too. State
+  directories were not tied to a chain by that change (L-2 below). A second reviewer's M-1: the signing providers took the chain id they
+  sign with from the RPC (alloy's chain-id filler, which keeps its first answer), not from the pin. Fixed for the
+  relayer (plain, replacement and lost-transaction sends) and `ferrata` (`eth::send`, the journaled deposit): each
+  request carries the pinned id; `relayerd::tests::relayerd_signs_with_the_pinned_chain_id_not_a_later_answer` and
+  `eth_send_signs_with_the_pinned_chain_id` decode the signed bytes of sends whose later `eth_chainId` answers name
+  another chain, and fail without the fix. A second reviewer's L-2: a state directory written under one pin could be
+  reused under another, its in-flight record and nonce fence then resent there. The relayer now binds its `--state`
+  to the chain id, vault and account in `identity.json` and refuses any other at start, before any Ethereum read
+  (`a_state_directory_of_another_chain_vault_or_relayer_is_refused_at_start`; a gas-drop-only relayer, which sends
+  nothing on Ethereum, is not bound). The binding is written only by a daemon that has passed its start-up reads of the
+  chain and the vault and holds the directory's lock, so a first start with a mistyped pin binds nothing (a second
+  review of these fixes). A directory from before the binding that holds a transaction in flight is refused until the
+  operator starts it once with `--adopt-state` (the record's chain is not known; a second worker's review). A third: seqnet-chain's stand-in prover sent two transactions outside
+  `eth::send`; they now go through it. The monitor's sends name the pinned id too
+  (`chain::tests::every_signed_transaction_carries_the_pinned_chain_id`), and `admin.sh` gives `cast send` `--chain`.
 - **V-2 (Info).** The registered `decimals` is never compared with the token's `decimals()`; the test base registers
   6-decimal USDC and USDT as 18 and every suite accepts it. Amounts are unaffected (the CLI reads `decimals()`), but
   the write-once registry entry LEZ attests carries a wrong value. Not fixed: it changes every registration fixture
@@ -332,6 +523,12 @@ cd vault && forge test --match-path 'test/{InternalReview,LezReceiptUnsound,Depl
 cd vault && forge test --match-path 'test/{real/Rc3JournalWords,invariant/EntitlementInvariants}.t.sol'
 bash vault/script/test-check-verifier-local.sh                    # anvil
 bash vault/script/test-admin.sh                                   # anvil; C-6
-cd monitor && cargo test --locked --test nonce --test child_env   # nonce: anvil
+cd monitor && cargo test --locked --test nonce --test chain_id --test child_env --test command_timeout  # nonce/chain_id: anvil
+bash vault/script/test-deploy-network.sh                              # C-5, no network
+bash scripts/test_pubnet_reuse.sh                                     # C-5, loopback stand-ins only
+bash deploy/testnet/tests/test_bridge_keys.sh                        # C-4 host setup, throwaway key only
+python3 -I deploy/testnet/tests/test_units.py
+cd cli && cargo test --locked --lib relayerd::tests  # anvil; C-7
+bash vault/script/test-admin-security.sh                        # mocked cast; C-6 and C-8
 python3 -I scripts/verify.py r8-risc0-selectors r8-phase-split && python3 -I scripts/test_verify_sec.py
 ```

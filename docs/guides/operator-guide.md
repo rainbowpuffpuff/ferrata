@@ -603,7 +603,7 @@ target/release/ferrata-relayer \
   --keystore relayer.json --password-file relayer.pass \
   --state /var/lib/ferrata-relayer \
   run --inbox /var/lib/ferrata-relayer/inbox
-target/release/ferrata-relayer --eth-rpc … --vault 0x… --keystore … --password-file … status
+target/release/ferrata-relayer --eth-rpc … --vault 0x… --chain-id 11155111 --keystore … --password-file … status
 ```
 
 For gas drops and the burn watch add the LEZ side: `--sequencer <url> --seed <the relayer's own seed file>
@@ -614,10 +614,25 @@ credits come from, `/0` by default, `--drop-wait <s>` before a credit not applie
 is sent again, 120 s, and `--drop-max-sends <n>` before a drop is given up, 5; under RISC Zero's dev mode gas drops run
 only with `--accept-dev-mode-receipts` and a sequencer at a loopback address, a local devnet). The Ethereum
 account needs gas money only; it is paid relay fees by the releases that name it and checkpoint fees through
-`owed`. `--accept-unpaid` also submits releases that pay no relay fee (off by default). `--wrap-command
-<prover>` makes it wrap succinct receipts (§6.5); jobs must be written atomically (write `x.json.tmp`, then
-rename it to `x.json`: the daemon reads only `*.json`). `--unlocked <address>`
-lets a local anvil sign (tests and rehearsals only; refused unless the endpoint answers `anvil_nodeInfo`).
+`owed`. `--accept-unpaid` also submits releases that pay no relay fee (off by default).
+
+Its spending limits (internal review C-3, C-7, C-8): `--chain-id` is required and read again before every send, and the
+transaction is signed for it; `--state` belongs to the chain, vault and account of its first start (`identity.json`); a
+new one of any needs a fresh directory, and a directory from before that binding with a transaction in flight is started
+once with `--adopt-state`, if this is the chain, vault and account that wrote it. `--max-gas` (1,000,000) refuses a
+release whose padded estimate is above it (its recipient is called with the gas left; checkpoint and fee calls are not
+bounded). Each plain send is signed with the fee fields the relayer estimated, its `maxFeePerGas` lowered to
+`--max-fee-per-gas` (100 gwei) when above it; it waits while the base fee and the priority fee alone are above it. With
+`--profit-margin-bps N` (off by default: the deployed relay fees, 0.2% of a denomination, do not cover a release's gas
+at ordinary prices) a release must pay at least its gas limit x that `maxFeePerGas`, plus N basis points; one that does
+not at the current price waits in the inbox, tried each round until `--max-job-age`, and a release paying its fee in an
+ERC-20 is relayed only with that token's value, `--token-wei-per-unit TOKEN=WEI[/UNITS]` (wei per UNITS base units, your
+own static rate; repeat per token). A plain-path transaction still pending after `--replace-after` (180 s) is sent again
+at its nonce with both fees 12.5% higher, within `--max-fee-per-gas`, even when a release's fee no longer covers it
+(logged `atALoss`; refusing it held every later duty). Through `--send-via logos`, `tx_sender_module` sets the fee
+fields and replaces nothing here. `--wrap-command <prover>` makes it wrap succinct receipts (§6.5); jobs must be written
+atomically (write `x.json.tmp`, then rename it to `x.json`: the daemon reads only `*.json`). `--unlocked <address>` lets
+a local anvil sign (tests and rehearsals only; refused unless the endpoint answers `anvil_nodeInfo`).
 
 Root imports: add `--import-roots` (with the LEZ side above; `--import-every <seconds>`, default 3600, 0 for every
 round). `--lez-devnet http://127.0.0.1:<port>/rpc` reaches the mini-app devnet's zone instead of a sequencer (tests
@@ -849,7 +864,7 @@ its own daemon fails:
 | Daemon | After a crash or a restart | After its endpoint fails |
 |---|---|---|
 | Updater | start it again: it keeps no store, reads the instance from the chain and sends the open job's next step, never a second `Open` (EVIDENCE rows 79, 99) | retried with backoff; a source that fails is flagged unavailable and the others are used (`/health` says which) |
-| Relayer | start it again with the same `--state`: done and refused jobs, the gas-drop book (`drops.json`: a drop is recorded before its credit is sent, so no second drop for one `N`) and the root-import period are kept | a job whose failure is temporary stays in the inbox and is retried each round until `--max-job-age` (§6.1) |
+| Relayer | start it again with the same `--state`: done and refused jobs, the gas-drop book (`drops.json`: a drop is recorded before its credit is sent, so no second drop for one `N`) and the root-import period are kept; the directory's `identity.json` (chain id, vault, relayer account, written at its first start) must match, so a new vault, chain or key needs a fresh `--state` | a job whose failure is temporary stays in the inbox and is retried each round until `--max-job-age` (§6.1) |
 | `monitor` | start it again on the same `--state`: it rescans the vault's events and re-reads every pending candidate before acting; a lost state file costs a rescan from `--start-block`, never a missed cancellation; one process per state file (an OS lock) | `poll-failed` alerts, critical after 5 minutes; a stuck transaction times out and the next poll retries (§7) |
 
 ### 10.1 Reading a deployed vault: the admin view

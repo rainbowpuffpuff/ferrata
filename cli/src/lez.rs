@@ -1779,7 +1779,9 @@ mod tests {
     }
 
     /// A burn reads the zone's program too (review r2 M-B1): B1's and this tree's programs read burns alike, so both
-    /// plan it; a program this tool does not know is refused before the burn is built, as a claim is.
+    /// plan it; a program this tool does not know is refused before the burn is built, as a claim is. Its keys come from
+    /// the seed, which only the `lez-wallet` build has.
+    #[cfg(feature = "lez-wallet")]
     #[tokio::test]
     async fn a_burn_is_refused_on_a_zone_whose_program_is_unknown() {
         let keys = crate::seed::Seed::from_phrase(

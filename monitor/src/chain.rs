@@ -91,23 +91,27 @@ sol! {
     }
 }
 
-/// A vault event the monitor follows, in log order.
+/// A vault event the monitor follows, in log order. `log_index` with `block` is the log's position: the daemon reads
+/// recent blocks again at every poll, and the position tells an event it has applied from a later one.
 #[derive(Clone, Debug)]
 pub enum VaultEvent {
     /// `submitted_at` is filled from the vault's `candidates` when the monitor first checks it.
     Submitted {
         candidate: Candidate,
         block: u64,
+        log_index: u64,
     },
     Finalized {
         index: u64,
         candidate: Candidate,
         block: u64,
+        log_index: u64,
     },
     Cancelled {
         new_state: H32,
         block: u64,
         tx: Option<B256>,
+        log_index: u64,
     },
     Revoked {
         from_index: u64,
@@ -117,7 +121,8 @@ pub enum VaultEvent {
 }
 
 /// A candidate as the vault stores it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct OnChain {
     pub submitted_at: u64,
     pub delta_at_submit: u64,
@@ -138,6 +143,8 @@ pub enum Sent {
 pub struct Chain {
     pub p: DynProvider,
     pub vault: Address,
+    /// The configured chain, re-read immediately before every signing or send route.
+    pub chain_id: u64,
     /// The monitor's own address, when it holds a key.
     pub me: Option<Address>,
     /// How long a sent transaction may stay unmined before the monitor gives up on it for this poll
@@ -151,36 +158,94 @@ fn h(b: B256) -> H32 {
     H32(b.0)
 }
 
+fn decode_pending(r: IFerrataVault::candidatesReturn) -> Option<OnChain> {
+    if r.submittedAt.to::<u64>() == 0 {
+        return None;
+    }
+    Some(OnChain {
+        submitted_at: r.submittedAt.to::<u64>(),
+        delta_at_submit: u64::from(r.deltaAtSubmit),
+        tip_id: r.tipId,
+        tip_hash: h(r.tipHash),
+        t: r.t,
+    })
+}
+
 /// The provider the monitor sends with: gas estimation, the chain id and, at every send, the node's pending nonce
 /// (internal review of 27 November 2026, C-1). alloy's recommended fillers cache the nonce and count it up at every
 /// fill, failed sends included, without asking the node again: after one send that failed once its nonce was filled,
 /// every later cancel, pause or revoke went out one number too high and waited behind a gap for good; and a
 /// transaction the same key sent elsewhere (the Logos module, an operator) made the next one reuse a number.
 pub fn signing_provider(url: &str, signer: PrivateKeySigner) -> Result<DynProvider> {
-    Ok(ProviderBuilder::new()
+    Ok(signing_provider_over(http_client(url)?, signer))
+}
+
+/// [`signing_provider`]'s fillers over any RPC client (the tests' stand-in transport). The chain-id filler only fills
+/// a request that names no chain: [`Chain::send`] names the pinned one, so the id signed is never the RPC's answer.
+pub fn signing_provider_over(client: alloy::rpc::client::RpcClient, signer: PrivateKeySigner) -> DynProvider {
+    ProviderBuilder::new()
         .disable_recommended_fillers()
         .with_gas_estimation()
         .with_simple_nonce_management()
         .fetch_chain_id()
         .wallet(EthereumWallet::from(signer))
-        .connect_http(url.parse()?)
-        .erased())
+        .connect_client(client)
+        .erased()
+}
+
+/// The longest any one RPC request may take: a request the endpoint accepts and never answers then fails, as a failed
+/// poll (poll-failed, critical after five minutes), instead of holding the loop and its alert retries for good (an
+/// independent review's M-1). Long enough for an `eth_getLogs` over a log chunk; a send's receipt wait is bounded on
+/// its own (`--tx-timeout`).
+pub const RPC_REQUEST_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// An HTTP JSON-RPC client whose every request is bounded by `timeout`.
+pub fn http_client_with(url: &str, timeout: std::time::Duration) -> Result<alloy::rpc::client::RpcClient> {
+    let url: alloy::transports::http::reqwest::Url = url.parse().with_context(|| format!("not a URL: {url}"))?;
+    let client = alloy::transports::http::reqwest::Client::builder().timeout(timeout).build()?;
+    let http = alloy::transports::http::Http::with_client(client, url);
+    let is_local = http.guess_local();
+    Ok(alloy::rpc::client::ClientBuilder::default().transport(http, is_local))
+}
+
+/// [`http_client_with`] at [`RPC_REQUEST_TIMEOUT`]: the monitor's every provider.
+pub fn http_client(url: &str) -> Result<alloy::rpc::client::RpcClient> {
+    http_client_with(url, RPC_REQUEST_TIMEOUT)
 }
 
 impl Chain {
-    pub fn connect(url: &str, vault: Address, signer: Option<PrivateKeySigner>) -> Result<Self> {
+    pub fn connect(url: &str, vault: Address, chain_id: u64, signer: Option<PrivateKeySigner>) -> Result<Self> {
         let me = signer.as_ref().map(PrivateKeySigner::address);
         let p = match signer {
             Some(s) => signing_provider(url, s)?,
-            None => ProviderBuilder::new().connect_http(url.parse()?).erased(),
+            None => ProviderBuilder::new().connect_client(http_client(url)?).erased(),
         };
-        Ok(Self { p, vault, me, tx_timeout: std::time::Duration::from_secs(180), logos: None })
+        Ok(Self { p, vault, chain_id, me, tx_timeout: std::time::Duration::from_secs(180), logos: None })
+    }
+
+    pub async fn require_chain(&self) -> Result<u64> {
+        let actual = self.p.get_chain_id().await?;
+        anyhow::ensure!(
+            actual == self.chain_id,
+            "the Ethereum RPC serves chain {actual}, not the configured chain {}: refusing to sign or send",
+            self.chain_id
+        );
+        Ok(actual)
+    }
+
+    async fn view_inner<C: SolCall>(&self, call: C, block: BlockId) -> Result<C::Return> {
+        let tx = TransactionRequest::default().with_to(self.vault).with_input(call.abi_encode());
+        let out = self.p.call(tx).block(block).await.map_err(|e| anyhow!("eth_call {}: {e}", C::SIGNATURE))?;
+        C::abi_decode_returns(&out).map_err(|e| anyhow!("{} returned something else: {e}", C::SIGNATURE))
     }
 
     pub async fn view<C: SolCall>(&self, call: C) -> Result<C::Return> {
-        let tx = TransactionRequest::default().with_to(self.vault).with_input(call.abi_encode());
-        let out = self.p.call(tx).await.map_err(|e| anyhow!("eth_call {}: {e}", C::SIGNATURE))?;
-        C::abi_decode_returns(&out).map_err(|e| anyhow!("{} returned something else: {e}", C::SIGNATURE))
+        self.view_inner(call, BlockId::latest()).await
+    }
+
+    /// A vault read as it was at exactly `block`; never let a load balancer substitute its latest block.
+    pub async fn view_at<C: SolCall>(&self, call: C, block: u64) -> Result<C::Return> {
+        self.view_inner(call, BlockId::number(block)).await
     }
 
     /// The latest block's number and time (the monitor's clock is the chain's).
@@ -209,6 +274,10 @@ impl Chain {
         Ok(h(self.view(IFerrataVault::finalStateCall {}).await?))
     }
 
+    pub async fn final_state_at(&self, block: u64) -> Result<H32> {
+        Ok(h(self.view_at(IFerrataVault::finalStateCall {}, block).await?))
+    }
+
     pub async fn lez_config_id(&self) -> Result<H32> {
         Ok(h(self.view(IFerrataVault::lezConfigIdCall {}).await?))
     }
@@ -232,16 +301,13 @@ impl Chain {
     /// The pending candidate at `new_state`, if any.
     pub async fn pending(&self, new_state: H32) -> Result<Option<OnChain>> {
         let r = self.view(IFerrataVault::candidatesCall { newState: B256::from(new_state.0) }).await?;
-        if r.submittedAt.to::<u64>() == 0 {
-            return Ok(None);
-        }
-        Ok(Some(OnChain {
-            submitted_at: r.submittedAt.to::<u64>(),
-            delta_at_submit: u64::from(r.deltaAtSubmit),
-            tip_id: r.tipId,
-            tip_hash: h(r.tipHash),
-            t: r.t,
-        }))
+        Ok(decode_pending(r))
+    }
+
+    /// The candidate and [`Self::final_state_at`] in one daemon pass use the same explicit block.
+    pub async fn pending_at(&self, new_state: H32, block: u64) -> Result<Option<OnChain>> {
+        let r = self.view_at(IFerrataVault::candidatesCall { newState: B256::from(new_state.0) }, block).await?;
+        Ok(decode_pending(r))
     }
 
     /// Whether checkpoint `index` is revoked, and when it was finalised.
@@ -270,6 +336,7 @@ impl Chain {
             logs.sort_by_key(|l| (l.block_number, l.log_index));
             for log in logs {
                 let block = log.block_number.unwrap_or(end);
+                let log_index = log.log_index.unwrap_or_default();
                 let topic = log.topic0().copied().unwrap_or_default();
                 if topic == IFerrataVault::CandidateSubmitted::SIGNATURE_HASH {
                     let e = log.log_decode::<IFerrataVault::CandidateSubmitted>()?.inner.data;
@@ -289,6 +356,7 @@ impl Chain {
                             submitted_at: 0,
                         },
                         block,
+                        log_index,
                     });
                 } else if topic == IFerrataVault::CheckpointFinalized::SIGNATURE_HASH {
                     let e = log.log_decode::<IFerrataVault::CheckpointFinalized>()?.inner.data;
@@ -309,10 +377,16 @@ impl Chain {
                             submitted_at: 0,
                         },
                         block,
+                        log_index,
                     });
                 } else if topic == IFerrataVault::CandidateCancelled::SIGNATURE_HASH {
                     let e = log.log_decode::<IFerrataVault::CandidateCancelled>()?.inner.data;
-                    out.push(VaultEvent::Cancelled { new_state: h(e.newState), block, tx: log.transaction_hash });
+                    out.push(VaultEvent::Cancelled {
+                        new_state: h(e.newState),
+                        block,
+                        tx: log.transaction_hash,
+                        log_index,
+                    });
                 } else if topic == IFerrataVault::CheckpointsRevoked::SIGNATURE_HASH {
                     let e = log.log_decode::<IFerrataVault::CheckpointsRevoked>()?.inner.data;
                     out.push(VaultEvent::Revoked {
@@ -342,11 +416,19 @@ impl Chain {
     /// `revokeFrom` reverts (usually already at the gas estimate, so nothing is sent), and a second
     /// `pauseCheckpoints` moves the pause's end by the seconds between the two blocks.
     async fn send(&self, input: Bytes, label: &'static str) -> Result<Sent> {
+        self.require_chain().await?;
         let from = self.me.context("the monitor holds no key")?;
-        let mut tx = TransactionRequest::default().with_from(from).with_to(self.vault).with_input(input.clone());
+        // The pinned chain id goes into the request itself (a second reviewer's M-1 on C-8): alloy's chain-id filler
+        // would otherwise ask the RPC once more after the guard and sign whatever chain answered, and keep that id.
+        let mut tx = TransactionRequest::default()
+            .with_from(from)
+            .with_to(self.vault)
+            .with_input(input.clone())
+            .with_chain_id(self.chain_id);
         self.p.call(tx.clone()).await.map_err(|e| anyhow!("the vault would revert: {e}"))?;
         let mut via = Via::Plain;
         if let Some(route) = self.logos.clone() {
+            self.require_chain().await?;
             let vault = self.vault;
             let outcome = tokio::task::spawn_blocking(move || route.send(vault, &input, label))
                 .await
@@ -379,6 +461,7 @@ impl Chain {
                 Outcome::NotSent(why) => bail!("not sent: {why}"),
             }
         }
+        self.require_chain().await?;
         let pending = self.p.send_transaction(tx).await.map_err(|e| anyhow!("sending: {e}"))?;
         let hash = *pending.tx_hash();
         let receipt = pending
@@ -450,6 +533,94 @@ pub fn gap_to_fill(tx_nonce: u64, pending: u64, key_held: bool) -> Option<u64> {
 #[cfg(test)]
 mod tests {
     use super::gap_to_fill;
+
+    /// An independent review's M-1: an endpoint that accepts a request and never answers fails it at the request
+    /// timeout instead of holding the poll (and the loop's alerts) for good.
+    #[tokio::test]
+    async fn a_request_the_endpoint_never_answers_fails_at_its_timeout() {
+        use alloy::providers::{Provider as _, ProviderBuilder};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        // Accepts every connection and reads nothing back: the request hangs unless the client gives up.
+        let _keep = std::thread::spawn(move || {
+            let mut held = Vec::new();
+            for s in listener.incoming().flatten() {
+                held.push(s);
+            }
+        });
+        let p = ProviderBuilder::new()
+            .connect_client(super::http_client_with(&url, std::time::Duration::from_millis(300)).unwrap())
+            .erased();
+        let started = std::time::Instant::now();
+        let outcome = tokio::time::timeout(std::time::Duration::from_secs(10), p.get_block_number()).await;
+        assert!(matches!(outcome, Ok(Err(_))), "the request did not fail at its timeout: {outcome:?}");
+        assert!(started.elapsed() < std::time::Duration::from_secs(3), "{:?}", started.elapsed());
+        assert!(super::RPC_REQUEST_TIMEOUT <= std::time::Duration::from_secs(120));
+    }
+
+    /// A second reviewer's M-1 on C-8: the guard reads the pinned chain, then the RPC answers another one (a
+    /// load-balanced or reconfigured endpoint). Every transaction the monitor signs must still carry the pinned id,
+    /// also later, when the RPC is back on the pinned chain (alloy's filler would have cached the other id).
+    #[tokio::test]
+    async fn every_signed_transaction_carries_the_pinned_chain_id() {
+        use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
+        use std::sync::Arc;
+
+        use alloy::consensus::{Transaction as _, TxEnvelope};
+        use alloy::eips::eip2718::Decodable2718 as _;
+        use alloy::primitives::Address;
+        use alloy::signers::local::PrivateKeySigner;
+        use serde_json::json;
+
+        use super::{signing_provider_over, Chain};
+        use crate::stand_in::StandIn;
+
+        const PINNED: u64 = 31_337;
+        const OTHER: u64 = 1;
+        // send() reads eth_chainId twice before it hands the request to the fillers (the guard at its start and the
+        // guard just before the send): answers after those two are the other chain's.
+        let reads = Arc::new(AtomicUsize::new(0));
+        let pinned_reads = Arc::new(AtomicUsize::new(2));
+        let (r, p) = (reads.clone(), pinned_reads.clone());
+        let rpc = StandIn::new(move |method, _params| match method {
+            "eth_chainId" => {
+                let id = if r.fetch_add(1, SeqCst) < p.load(SeqCst) { PINNED } else { OTHER };
+                Ok(json!(format!("0x{id:x}")))
+            }
+            "eth_call" => Ok(json!("0x")),
+            "eth_estimateGas" => Ok(json!("0x5208")),
+            "eth_feeHistory" => Ok(json!({ "oldestBlock": "0x1", "baseFeePerGas": ["0x3b9aca00", "0x3b9aca00"],
+                                          "gasUsedRatio": [0.5], "reward": [["0x3b9aca00"]] })),
+            "eth_getTransactionCount" => Ok(json!("0x0")),
+            "eth_sendRawTransaction" => Err("the stand-in broadcasts nothing".into()),
+            other => Err(format!("the stand-in has no answer for {other}")),
+        });
+        let signer = PrivateKeySigner::random();
+        let chain = Chain {
+            p: signing_provider_over(rpc.client(), signer.clone()),
+            vault: Address::with_last_byte(9),
+            chain_id: PINNED,
+            me: Some(signer.address()),
+            tx_timeout: std::time::Duration::from_secs(1),
+            logos: None,
+        };
+        let signed_chain_ids = || -> Vec<Option<u64>> {
+            rpc.calls_of("eth_sendRawTransaction")
+                .iter()
+                .map(|params| {
+                    let raw = hex::decode(params[0].as_str().unwrap().trim_start_matches("0x")).unwrap();
+                    TxEnvelope::decode_2718(&mut raw.as_slice()).unwrap().chain_id()
+                })
+                .collect()
+        };
+        let e = chain.pause().await.expect_err("the stand-in refuses every broadcast");
+        assert!(format!("{e:#}").contains("broadcasts nothing"), "the send reached the broadcast: {e:#}");
+        assert_eq!(signed_chain_ids(), vec![Some(PINNED)], "signed for the chain the RPC answered after the guard");
+        // The RPC is back on the pinned chain for every read: the next transaction still carries the pinned id.
+        pinned_reads.store(usize::MAX, SeqCst);
+        chain.pause().await.expect_err("the stand-in refuses every broadcast");
+        assert_eq!(signed_chain_ids(), vec![Some(PINNED), Some(PINNED)], "a cached answer of the RPC was signed");
+    }
 
     #[test]
     fn a_queued_transaction_above_the_pending_nonce_is_behind_a_gap() {

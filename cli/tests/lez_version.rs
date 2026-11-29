@@ -191,6 +191,8 @@ fn the_relayer_reads_the_network_before_ethereum() {
     let relayer = |sequencer: &str| {
         let o = Command::new(&bin)
             .args(["--eth-rpc", "http://127.0.0.1:9", "--vault", "0x0000000000000000000000000000000000000001"])
+            // The pin C-8 requires comes first in the daemon; without it the run stops before the LEZ check.
+            .args(["--chain-id", "31337"])
             .args(["--unlocked", "0x0000000000000000000000000000000000000002", "--startup-wait", "0"])
             .arg("--state")
             .arg(dir.join("state"))

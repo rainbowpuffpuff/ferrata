@@ -36,6 +36,9 @@ RC3 = {"ferrata_lez.bin": "ddfde69bea89a5b882f55266fcb4b7c887df7debc1c9d4972d8eb
        "ferrata_bridge_b1.bin": "537cbe7a4c6900419b54e556b9741a9e37d86adf53f5e65683aa2b22c8e9a036",
        "ferrata_holdings.bin": "504a67c071a103b5d99de10163ae97f925151b09b59c49048e50f3d315b710c5",
        "ferrata_consumer.bin": "d02e4aa394f73702fec3e9983f32e8c9743dbaa1a41d2d705fc06f1b63e94ca5"}
+# Kept independently of the gate constant so mutation tests against the old implementation do not depend on new names.
+RC3_BYTES_ASSERTION = (r'assert_eq!(std::fs::read(&meta).unwrap(), b"{\n  \"journal\": \"0001abff\",'
+                       r'\n  \"kind\": \"release\"\n}".to_vec());')
 
 
 def v040_records():
@@ -546,6 +549,77 @@ class Gates(Temporary):
             spec.loader.exec_module(module)
         return module
 
+    def release_journal_source_fixture(self):
+        """Synthetic weakened-descendant and fixed-non-descendant commits, only in a throwaway bare clone."""
+        m = self.gates_module()
+        work = self.d / "release-source"
+        work.mkdir()
+        repo = work / "clone.git"
+        env = os.environ.copy()
+        env.update({"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1",
+                    "GIT_AUTHOR_NAME": "v040 gate test", "GIT_AUTHOR_EMAIL": "v040-gate@example.invalid",
+                    "GIT_COMMITTER_NAME": "v040 gate test", "GIT_COMMITTER_EMAIL": "v040-gate@example.invalid"})
+        subprocess.run(["git", "clone", "--quiet", "--shared", "--bare", str(ROOT), str(repo)],
+                       env=env, capture_output=True, text=True, timeout=60, check=True)
+
+        def git(*args, input_text=None, check=True):
+            return subprocess.run(["git", "-C", str(repo), *args], env=env, input=input_text, capture_output=True,
+                                  text=True, timeout=30, check=check)
+
+        def commit_with_flow(parent, source, message):
+            blob = git("hash-object", "-w", "--stdin", input_text=source).stdout.strip()
+            git("read-tree", parent)
+            git("update-index", "--add", "--cacheinfo", "100644", blob, "cli/src/flow.rs")
+            tree = git("write-tree").stdout.strip()
+            return git("commit-tree", tree, "-p", parent, "-m", message).stdout.strip()
+
+        head = git("rev-parse", "HEAD").stdout.strip()
+        fixed_source = git("show", "HEAD:cli/src/flow.rs").stdout
+        self.assertEqual(fixed_source.count(RC3_BYTES_ASSERTION), 1)
+        weakened_source = fixed_source.replace(RC3_BYTES_ASSERTION,
+                                               'assert_eq!(std::fs::read(&meta).unwrap(), b"{}".to_vec());')
+        descendant = commit_with_flow(head, weakened_source, "test: weaken the rc3-bytes assertion")
+        # Putting the fixed file on the old build record's parent is an independent implementation, not a descendant
+        # of f06af1af. No checkout, branch or reset of the real repository is involved.
+        old_parent = "9917e26c86e5600d5353e3a598217f6a9e376003"
+        non_descendant = commit_with_flow(old_parent, fixed_source, "test: independently add the rc3-bytes assertion")
+        self.assertEqual(git("merge-base", "--is-ancestor", m.RELEASE_JOURNAL_TEST_SINCE, descendant,
+                             check=False).returncode, 0)
+        self.assertEqual(git("merge-base", "--is-ancestor", m.RELEASE_JOURNAL_TEST_SINCE, non_descendant,
+                             check=False).returncode, 1)
+
+        t = self.d / "release-source-tree"
+        copied = t / m.FERRATA_BUILD_RECORD
+        copied.parent.parent.mkdir(parents=True)
+        shutil.copytree(ROOT / os.path.dirname(m.FERRATA_BUILD_RECORD), copied.parent)
+        line = next(l for l in copied.read_text().splitlines() if l.endswith("/ferrata"))
+        return m, repo, t, line.split()[0], descendant, non_descendant
+
+    def test_release_journal_source_refuses_weakened_descendant(self):
+        """PRIOR Medium 1: ancestry cannot make a descendant's weakened rc3-bytes assertion pass."""
+        m, repo, t, ferrata_sha, descendant, _ = self.release_journal_source_fixture()
+        (t / m.FERRATA_BUILD_INFO).write_text(f"commit {descendant}\n")
+        with mock.patch.object(m, "GATES_REPO", str(repo)):
+            problem = m.release_journal_problem(str(t), ferrata_sha)
+        self.assertIsNotNone(problem, "the ancestry-only gate accepted the weakened descendant")
+        self.assertIn(f"cli/src/flow.rs at {descendant[:8]} does not have", problem or "")
+        self.assertIn("exact rc3-bytes assertion", problem or "")
+        self.assertIn("is an ancestor of", problem or "")   # provenance is still reported, not used to accept
+
+    def test_release_journal_source_accepts_fixed_non_descendant(self):
+        """PRIOR Medium 1: an independent branch with the exact assertion passes without f06af1af ancestry."""
+        m, repo, t, ferrata_sha, _, non_descendant = self.release_journal_source_fixture()
+        (t / m.FERRATA_BUILD_INFO).write_text(f"commit {non_descendant}\n")
+        with mock.patch.object(m, "GATES_REPO", str(repo)):
+            problem = m.release_journal_problem(str(t), ferrata_sha)
+        self.assertIsNone(problem, "the exact fixed assertion on a non-descendant must be accepted")
+        notes = []
+        with mock.patch.object(m, "GATES_REPO", str(repo)):
+            self.assertIsNone(m.release_journal_problem(str(t), ferrata_sha, notes))
+        self.assertEqual(len(notes), 1)
+        self.assertIn("is not an ancestor of", notes[0])
+        self.assertIn("exact source assertion is decisive", notes[0])
+
     def test_current_checkpoint_records_are_post_f1(self):
         records = self.gates_module().checkpoint_records(ROOT)
         self.assertEqual(records["checkpoint_b_lez040"],
@@ -753,14 +827,15 @@ class Gates(Temporary):
         log.write_text("     Running unittests src/lib.rs (target/debug/deps/ferrata_cli-test)\n\nrunning 1 tests\n"
                        "test flow::tests::a_release_input_gets_its_journal_beside_it_as_the_rc3_build_writes_it ... ok\n"
                        "\ntest result: ok. 1 passed; 0 failed;\n")
-        # k51 M-1: the record's build commit must have the test's rc3-bytes form (f06af1af): no logs/info.log, or a
-        # commit before it (the committed record's 9917e26c), is refused; a commit after it is not.
+        # k51 M-1 / PRIOR Medium 1: the record's own source must contain the named test's exact rc3-bytes assertion:
+        # no logs/info.log, or the pre-assertion committed record's 9917e26c source, is refused; HEAD's fixed source is not.
         _, g = self.gates(t, "--art", str(art))
         self.assertIn("logs/info.log does not name the commit", g["host-binaries"][1])
         info = rec.parent / "logs/info.log"
         info.write_text("commit 9917e26c86e5600d5353e3a598217f6a9e376003\n")
         _, g = self.gates(t, "--art", str(art))
-        self.assertIn("built and tested at 9917e26c, which does not have f06af1af", g["host-binaries"][1])
+        self.assertIn("cli/src/flow.rs at 9917e26c does not have", g["host-binaries"][1])
+        self.assertIn("exact rc3-bytes assertion", g["host-binaries"][1])
         head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True,
                               check=True).stdout.strip()
         info.write_text(f"commit {head}\n")
@@ -797,9 +872,11 @@ class Gates(Temporary):
         record = ROOT / gate["FERRATA_BUILD_RECORD"]
         line = next(l for l in record.read_text().splitlines() if l.endswith("/ferrata"))
         ferrata_sha = line.split()[0]
-        # Its hash and the named passing test are there, but the record was built and tested at 9917e26c, before the
-        # test compared the rc3 build's bytes written out (f06af1af): refused until the clients are rebuilt (k51 M-1).
-        self.assertIn("built and tested at 9917e26c, which does not have f06af1af", check(str(ROOT), ferrata_sha) or "")
+        # Its hash and the named passing test are there, but the source at 9917e26c predates the literal rc3-bytes
+        # assertion (f06af1af): the behavioral source check refuses it until the clients are rebuilt (k51 M-1).
+        old_source = check(str(ROOT), ferrata_sha) or ""
+        self.assertIn("cli/src/flow.rs at 9917e26c does not have", old_source)
+        self.assertIn("exact rc3-bytes assertion", old_source)
         unrecorded = ("0" if ferrata_sha[0] != "0" else "1") + ferrata_sha[1:]
         self.assertIn(f"staged ferrata sha256 {unrecorded} is not in", check(str(ROOT), unrecorded))
 

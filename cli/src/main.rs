@@ -275,12 +275,11 @@ async fn eth_side(c: &Common) -> Result<flow::Eth> {
     let chain_id = alloy::providers::Provider::get_chain_id(&p)
         .await
         .with_context(|| format!("the Ethereum RPC {url} does not answer"))?;
-    if let Some(want) = c.chain_id {
-        ensure!(
-            chain_id == want,
-            "the Ethereum RPC {url} serves chain {chain_id}, not {want} (--chain-id): refusing to go on"
-        );
-    }
+    let want = need(&c.chain_id, "--chain-id (or FERRATA_CHAIN_ID: the expected Ethereum chain)")?;
+    ensure!(
+        chain_id == want,
+        "the Ethereum RPC {url} serves chain {chain_id}, not {want} (--chain-id): refusing to go on"
+    );
     ensure!(
         !alloy::providers::Provider::get_code_at(&p, vault).await?.is_empty(),
         "no contract at {vault} on chain {chain_id}: check --vault and --eth-rpc"
@@ -326,7 +325,8 @@ fn signer_of(c: &Common, send: &Send) -> Result<Option<flow::Signer>> {
             let s = eth::keystore_signer(k, p)?;
             let address = s.address();
             let url = need(&c.eth_rpc, "--eth-rpc")?;
-            Ok(Some(flow::Signer { p: eth::signing_provider(&url, s)?, address }))
+            let chain_id = need(&c.chain_id, "--chain-id")?;
+            Ok(Some(flow::Signer { p: eth::signing_provider(&url, s)?, address, chain_id }))
         }
         (None, None) => Ok(None),
         _ => bail!("--keystore and --password-file go together"),

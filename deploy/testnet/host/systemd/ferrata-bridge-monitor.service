@@ -12,7 +12,7 @@ User=ferrata-watcher
 Group=ferrata-watcher
 EnvironmentFile=/etc/ferrata/bridge.env
 Environment=HOME=/var/lib/ferrata/bridge/watcher
-ExecStart=/opt/ferrata/bin/monitor run --rpc ${FERRATA_ETH_RPC} --vault ${FERRATA_VAULT} --node cmd:/opt/ferrata/bin/ferrata-bridge-nodeview --state /var/lib/ferrata/bridge/watcher/monitor-state.json --keystore /var/lib/ferrata/bridge/watcher/key --password-file /var/lib/ferrata/bridge/watcher/password --alert-log /var/lib/ferrata/bridge/watcher/alerts.jsonl --start-block ${FERRATA_FROM_BLOCK}
+ExecStart=/opt/ferrata/bin/monitor run --rpc ${FERRATA_ETH_RPC} --vault ${FERRATA_VAULT} --chain-id ${FERRATA_CHAIN_ID} --node cmd:/opt/ferrata/bin/ferrata-bridge-nodeview --state /var/lib/ferrata/bridge/watcher/monitor-state.json --keystore /var/lib/ferrata/bridge/watcher/key --password-file /var/lib/ferrata/bridge/watcher/password --alert-log /var/lib/ferrata/bridge/watcher/alerts.jsonl --start-block ${FERRATA_FROM_BLOCK}
 Restart=always
 RestartSec=30
 StandardOutput=append:/var/log/ferrata/bridge-monitor.log

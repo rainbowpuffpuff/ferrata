@@ -6,7 +6,8 @@
 //! file, and re-reads every pending candidate from the vault before it acts, so a lost or stale file
 //! costs a rescan, never a missed cancellation. The file adds what the chain cannot give back: the
 //! cancellations per state (a candidate cancelled twice brings the checkpoint pause), the finalised
-//! checkpoints already audited, and the alerts already raised.
+//! checkpoints already audited, consecutive pinned candidate reads, the alerts already raised, and those not yet
+//! delivered.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File};
@@ -16,6 +17,8 @@ use std::path::Path;
 use anyhow::{ensure, Context, Result};
 use serde::{Deserialize, Serialize};
 
+use crate::alert::Level;
+use crate::chain::OnChain;
 use crate::check::{Candidate, Verdict};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -31,17 +34,66 @@ pub enum Status {
     Stale,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TerminalRead {
+    Gone,
+    Stale,
+}
+
+/// The last pinned read, and how many consecutive passes saw the same terminal condition. Kept in the
+/// state file so a restart cannot turn a single old observation into the last required confirmation.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CandidateRead {
+    pub block: u64,
+    pub onchain: Option<OnChain>,
+    pub final_state: crate::node::H32,
+    pub terminal: Option<TerminalRead>,
+    pub passes: u8,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Tracked {
     pub candidate: Candidate,
     pub status: Status,
     pub verdict: Option<Verdict>,
+    #[serde(default)]
+    pub read: Option<CandidateRead>,
+    /// The submission's log position (block, log index): a submission read again is this one when its position is
+    /// the same, an earlier one when it is lower, a new one when it is higher. `None` in a file written before.
+    #[serde(default)]
+    pub submitted_log: Option<(u64, u64)>,
     /// Chain time the monitor first saw it.
     pub first_seen_at: u64,
     /// The cancellation this monitor sent, once mined.
     pub cancel_tx: Option<String>,
     pub cancelled_at: Option<u64>,
+    /// The block that cancellation was mined in: from there on the vault is read again for the candidate, so a
+    /// reorganisation that takes the cancellation away is seen. `None` in a file written before.
+    #[serde(default)]
+    pub cancelled_block: Option<u64>,
+}
+
+/// An alert raised but not yet delivered to every sink it needs (a second reviewer's M-2 on the monitor): its line
+/// is kept with the sinks still owed, and tried again with a growing pause, so a pager that hung or failed once does
+/// not lose the fact for good. Kept in the state file, so a restart does not lose it either.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Undelivered {
+    pub line: String,
+    pub level: Level,
+    /// Raising order: critical alerts go first, then the oldest.
+    pub seq: u64,
+    /// Still to be appended to the alert log.
+    pub log: bool,
+    /// Still to be passed to the alert command.
+    pub cmd: bool,
+    pub attempts: u32,
+    /// Wall-clock second of the next attempt.
+    pub next_at: u64,
+    pub last_error: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -62,6 +114,12 @@ pub struct Store {
     pub to_audit: BTreeMap<u64, Candidate>,
     /// Keys of alerts already raised (one alert per fact).
     pub alerted: BTreeSet<String>,
+    /// Raised alerts not yet delivered to every sink, by key ([`Undelivered`]).
+    #[serde(default)]
+    pub undelivered: BTreeMap<String, Undelivered>,
+    /// The last raised alert's [`Undelivered::seq`].
+    #[serde(default)]
+    pub alert_seq: u64,
     /// The lowest final height across the node views, and the chain time it last rose (stall watch).
     pub final_height: u64,
     pub final_height_since: u64,

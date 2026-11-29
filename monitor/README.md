@@ -82,31 +82,61 @@ reads the sequencer's RPC directly is not built.
 
 ```sh
 cargo build --release            # its own workspace, like cli/ (alloy 1.8.3, attestor-core by path)
-MONITOR_KEY=… target/release/monitor run --rpc http://127.0.0.1:8545 --vault 0x… \
+target/release/monitor run --rpc http://127.0.0.1:8545 --vault 0x… --chain-id 31337 \
   --node file:/var/lib/ferrata/node-view.json --state /var/lib/ferrata/monitor-state.json \
-  --key-env MONITOR_KEY --alert-log /var/log/ferrata/alerts.jsonl --alert-cmd '/usr/local/bin/page-me' \
-  --start-block <the vault's deployment block>
+  --key-file /var/lib/ferrata/watcher-key --alert-log /var/log/ferrata/alerts.jsonl \
+  --alert-cmd '/usr/local/bin/page-me' --command-timeout 30 --start-block <the vault's deployment block>
 ```
 
-- **Key.** The watcher key is given through `--key-env VAR` (hex in the environment), `--key-file FILE`
-  (hex in a file only the monitor's user reads) or `--keystore FILE --password-file FILE`, never on the
-  command line. A monitor without a key, or with
-  `--dry-run`, decides and raises alerts but sends nothing. With `--key-env` the variable is kept out of the alert
-  and node commands' environment, but a command running as the monitor's user can still read the monitor's own
-  `/proc/<pid>/environ`: where those commands are not fully trusted, prefer `--key-file` or the keystore.
+- **Key.** Prefer `--key-file FILE` (hex in a file only the monitor's user reads) or
+  `--keystore FILE --password-file FILE`. `--key-env VAR` remains for compatibility: the monitor reads the key, clears
+  the variable, and keeps it out of alert and node commands. Never put a key on the command line. A monitor without a
+  key, or with `--dry-run`, decides and raises alerts but sends nothing.
+
+  Clearing an inherited variable does **not** guarantee erasure of the initial environment bytes exposed by Linux's
+  `/proc/<pid>/environ` to the same user (and root). Do not start the monitor with a secret in its parent environment
+  where commands or other same-UID processes are not fully trusted. For a systemd service, use a per-service credential
+  instead; the source is a `0600`, root-owned file outside the repository:
+
+  ```ini
+  [Service]
+  LoadCredential=watcher-key:/etc/ferrata/watcher-key
+  ExecStart=/opt/ferrata/bin/monitor run … --key-file ${CREDENTIALS_DIRECTORY}/watcher-key
+  ```
+
+  The supplied `deploy/testnet` watcher and relayer units already use encrypted keystores and password files, not
+  secret-bearing environment variables.
+- **RPC URL.** A URL with a provider's key or credentials goes in `MONITOR_RPC_URL`, not `--rpc` (a command line is
+  readable in `/proc/<pid>/cmdline`). The monitor keeps `MONITOR_RPC_URL` out of node and alert commands, and every
+  alert line shows the URL, its user information and its path as `<redacted>`.
+- **Chain.** `--chain-id N` (or `MONITOR_CHAIN_ID`) is required. The monitor compares it with `eth_chainId` at start
+  and again before each send, and every transaction it signs names that id itself, so an endpoint that starts answering
+  for another chain gets a refusal, never a transaction signed for that other chain.
+- **Command deadlines.** `--command-timeout SECONDS` (default 30, zero refused) bounds each `--node cmd:…` and
+  `--alert-cmd` invocation, including descendants holding its pipes. All node sources are read at once, so a poll
+  waits for the slowest one, not for their sum. Alerts are written to standard error and the log at once; the alert
+  command gets them after the poll's decisions (a cancellation never waits for a pager), within one
+  `--command-timeout` per poll, critical alerts first; the rest go at the next poll. A node timeout is a node-read failure (and the
+  usual `node-unreadable` alert); an alert timeout is reported on standard error as an alert-command failure. The shell
+  and its process group are killed at the deadline, and at once when the command writes more than 16 MiB to its
+  standard output or 1 MiB to its standard error.
 - **Alerts.** Each alert is one JSON line on standard error and in `--alert-log`. Alerts of at least
   `--alert-level` (warn) also go to `--alert-cmd`, which gets the line on its standard input. Kinds:
   `started`, `stopped`, `candidate-passed`, `candidate-waiting`, `cancelled`, `cancel-failed`, `late`,
   `would-cancel`, `blind`, `candidate-resubmitted`, `persistent-candidate`, `paused`, `would-pause`,
   `final-tier-stalled`, `finalized-wrong`, `revoked`, `revoke-failed`, `checkpoints-revoked`,
-  `attestation-finding`, `node-unreadable`, `poll-failed`.
+  `attestation-finding`, `node-unreadable`, `rpc-read-disagreement`, `cancellation-undone`, `poll-failed`, `alert-undelivered`.
+  - An alert the log or the alert command did not take (a failed write, a command that failed or hung) stays in the
+    state file and is tried again after 15 s, 30 s, ... at most 10 minutes, until both took it once; after three
+    failed attempts `alert-undelivered` is written to standard error and the log.
   - `poll-failed` is rate-limited and becomes critical after 5 minutes of failures.
   - `cancelled` carries the transaction, `secondsAfterSubmission` and `secondsBeforeDeadline`.
 - **Restart safety.** The vault is the source of truth. The state file (`--state`) is rewritten
   atomically (temporary file, fsync, rename) after every poll and around every transaction.
-  - A restarted monitor rescans the vault's events from its last block, less `--reorg-margin`. Without a
-    state file it rescans from `--start-block`. Either way it re-reads every pending candidate from the
-    vault before it acts.
+  - Every poll reads the vault's events from its last block less `--reorg-margin` (64), so a log one answer
+    left out, or a block a reorganisation replaced, is read at a later poll; an event read again is applied
+    once (by its log position). Without a state file it scans from `--start-block`. Either way it re-reads
+    every pending candidate from the vault before it acts.
   - Each cancellation is counted once, keyed by its transaction. A replayed submission counts only
     the cancellations before it.
   - An OS lock on `<state>.lock` allows one monitor per state file. The lock is released when the

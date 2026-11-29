@@ -4,7 +4,7 @@
 #   pubnet_up <network> <state dir> [sender] [first endpoint]
 #        Starts the local JSON-RPC proxy (pubnet.py proxy) in front of the network's endpoint list, with its journal in
 #        <state dir>, and exports PUBNET_URL (forge and cast are given "$PUBNET_URL/<stage>"). A caller's proxy is
-#        reused: if PUBNET_URL is set and answers, nothing is started. FERRATA_UNLOCKED=1 allows eth_sendTransaction
+#        reused only when its journal and network match this run. FERRATA_UNLOCKED=1 allows eth_sendTransaction
 #        (a local fork only). PUBNET_LAG: how far behind the head reads at "latest" are pinned (default 3, 0 local).
 #   pubnet_down
 #   pubnet_stage <log> <command...>
@@ -22,14 +22,24 @@ PUBNET_PID=""
 
 _pubnet_say() { echo "[$(date -u +%FT%TZ)] pubnet: $*" >&2; }
 
-# pubnet_alive [url]: a proxy answers there (pubnet_status, answered without the network) and it is the proxy of
-# this run's journal ($PUBNET_DIR), not some other run's.
+# pubnet_alive [url] <network>: a proxy answers there (pubnet_status, answered without the network), it is the proxy
+# of this run's journal ($PUBNET_DIR), not some other run's, and it serves the requested network. An explicit network
+# mismatch is return 2; an older proxy that answers no network, or any other failure to match, is return 1.
 pubnet_alive() {
-  local url="${1:-${PUBNET_URL:-}}" j
-  [ -n "$url" ] || return 1
-  j="$(curl -s -m 5 -H 'Content-Type: application/json' \
-    --data '{"jsonrpc":"2.0","id":1,"method":"pubnet_status","params":[]}' "$url/alive" | jq -r '.result.journal // empty' 2>/dev/null)"
-  [ -n "$j" ] && { [ -z "${PUBNET_DIR:-}" ] || [ "$j" = "$(cd "$PUBNET_DIR" 2>/dev/null && pwd -P)/journal.jsonl" ] || [ "$j" = "$(cd "$PUBNET_DIR" 2>/dev/null && pwd)/journal.jsonl" ]; }
+  local url="${1:-${PUBNET_URL:-}}" network="${2:-}" j actual reply
+  [ -n "$url" ] && [ -n "$network" ] || return 1
+  reply="$(curl -s -m 5 -H 'Content-Type: application/json' \
+    --data '{"jsonrpc":"2.0","id":1,"method":"pubnet_status","params":[]}' "$url/alive" 2>/dev/null)"
+  j="$(printf '%s' "$reply" | jq -r '.result.journal // empty' 2>/dev/null)"
+  actual="$(printf '%s' "$reply" | jq -r '.result.network // empty' 2>/dev/null)"
+  [ -n "$j" ] || return 1
+  { [ -z "${PUBNET_DIR:-}" ] || [ "$j" = "$(cd "$PUBNET_DIR" 2>/dev/null && pwd -P)/journal.jsonl" ] || [ "$j" = "$(cd "$PUBNET_DIR" 2>/dev/null && pwd)/journal.jsonl" ]; } || return 1
+  [ "$actual" = "$network" ] && return 0
+  if [ -n "$actual" ]; then
+    _pubnet_say "proxy at $url serves network $actual, not requested network $network; stop that proxy before reusing this journal"
+    return 2
+  fi
+  return 1
 }
 
 # The number of transactions the journal holds (0 when there is no journal yet).
@@ -40,15 +50,23 @@ pubnet_sent() {
 }
 
 pubnet_up() {
-  local network="$1" dir="$2" sender="${3:-}" first="${4:-}" k
+  local network="$1" dir="$2" sender="${3:-}" first="${4:-}" k rc
   export PUBNET_NETWORK="$network" PUBNET_DIR="${PUBNET_DIR:-$dir}" PUBNET_SENDER="${PUBNET_SENDER:-$sender}"
   export PUBNET_FIRST="${PUBNET_FIRST:-$first}"
-  if [ -n "${PUBNET_URL:-}" ] && pubnet_alive; then return 0; fi
+  if [ -n "${PUBNET_URL:-}" ]; then
+    rc=0; pubnet_alive "$PUBNET_URL" "$network" || rc=$?
+    [ "$rc" = 0 ] && return 0
+    [ "$rc" != 2 ] || return 2
+  fi
   mkdir -p "$PUBNET_DIR"
   # A proxy of this journal already running (a caller's whose URL was not passed down): use it, never take its port.
-  if [ -s "$PUBNET_DIR/port" ] && pubnet_alive "http://127.0.0.1:$(cat "$PUBNET_DIR/port")"; then
-    export PUBNET_URL="http://127.0.0.1:$(cat "$PUBNET_DIR/port")"
-    return 0
+  if [ -s "$PUBNET_DIR/port" ]; then
+    rc=0; pubnet_alive "http://127.0.0.1:$(cat "$PUBNET_DIR/port")" "$network" || rc=$?
+    if [ "$rc" = 0 ]; then
+      export PUBNET_URL="http://127.0.0.1:$(cat "$PUBNET_DIR/port")"
+      return 0
+    fi
+    [ "$rc" != 2 ] || return 2
   fi
   rm -f "$PUBNET_DIR/port"
   local args=(proxy --network "$network" --journal "$PUBNET_DIR/journal.jsonl" --port-file "$PUBNET_DIR/port")
@@ -62,9 +80,13 @@ pubnet_up() {
     [ -s "$PUBNET_DIR/port" ] && break
     if ! kill -0 "$PUBNET_PID" 2>/dev/null; then
       tail -n 5 "$PUBNET_DIR/proxy.log" >&2
-      # another proxy holds the journal (it started meanwhile): use that one
-      if [ -s "$PUBNET_DIR/port" ] && pubnet_alive "http://127.0.0.1:$(cat "$PUBNET_DIR/port")"; then
-        PUBNET_PID=""; export PUBNET_URL="http://127.0.0.1:$(cat "$PUBNET_DIR/port")"; return 0
+      # another proxy holds the journal (it started meanwhile): use that one, only for the same network
+      if [ -s "$PUBNET_DIR/port" ]; then
+        rc=0; pubnet_alive "http://127.0.0.1:$(cat "$PUBNET_DIR/port")" "$network" || rc=$?
+        if [ "$rc" = 0 ]; then
+          PUBNET_PID=""; export PUBNET_URL="http://127.0.0.1:$(cat "$PUBNET_DIR/port")"; return 0
+        fi
+        [ "$rc" != 2 ] || { PUBNET_PID=""; return 2; }
       fi
       return 1
     fi
@@ -73,6 +95,42 @@ pubnet_up() {
   [ -s "$PUBNET_DIR/port" ] || { _pubnet_say "the proxy did not start"; return 1; }
   export PUBNET_URL="http://127.0.0.1:$(cat "$PUBNET_DIR/port")"
   trap pubnet_down EXIT
+}
+
+# deploy.sh's network, selected from the chain it read before proxy startup. Sepolia is the only public network with
+# configured endpoints here. A loopback RPC is a local chain or fork: pubnet.py uses only that endpoint and cannot fall
+# through to a public network's endpoints, whatever development chain id it has.
+pubnet_deployment_network() {
+  local chain="$1" rpc="$2" authority port=""
+  if [ "$chain" = 11155111 ]; then
+    printf 'sepolia\n'
+    return 0
+  fi
+  case "$rpc" in
+    http://*|https://*|ws://*|wss://*) authority="${rpc#*://}" ;;
+    *) authority="" ;;
+  esac
+  authority="${authority%%[/?#]*}"
+  case "$authority" in *@*) authority="" ;; esac
+  case "$authority" in
+    localhost|127.0.0.1|\[::1\]) ;;
+    localhost:*|127.0.0.1:*)
+      port="${authority#*:}"
+      case "$port" in ''|*[!0-9]*) authority="" ;; esac
+      ;;
+    \[::1\]:*)
+      port="${authority#\[::1\]:}"
+      case "$port" in ''|*[!0-9]*) authority="" ;; esac
+      ;;
+    *) authority="" ;;
+  esac
+  case "$port" in *[!0-9]*) authority="" ;; esac
+  if [ -n "$authority" ]; then
+    printf 'local\n'
+    return 0
+  fi
+  echo "deploy.sh: chain id $chain is not Sepolia (11155111); refusing to use Sepolia's public proxy" >&2
+  return 1
 }
 
 pubnet_down() {

@@ -1,0 +1,598 @@
+//! Candidate reads against a stand-in JSON-RPC transport (internal review C-2).
+
+use std::collections::VecDeque;
+use std::sync::{Arc, Mutex};
+use std::task::{Context, Poll};
+
+use alloy::primitives::{Address, Uint, B256};
+use alloy::providers::{Provider, ProviderBuilder};
+use alloy::rpc::client::RpcClient;
+use alloy::rpc::json_rpc::{RequestPacket, Response, ResponsePacket, ResponsePayload};
+use alloy::sol_types::SolCall;
+use alloy::transports::{TransportError, TransportErrorKind, TransportFut};
+use serde_json::{json, Value};
+
+use super::*;
+use crate::chain::{IFerrataVault, OnChain};
+
+const BLOCK: u64 = 42;
+const T0: u64 = 1_000_000;
+
+#[derive(Clone, Debug)]
+struct Call {
+    method: String,
+    params: Value,
+}
+
+/// A FIFO stand-in RPC which also records the block tag of every `eth_call`.
+#[derive(Clone, Default)]
+struct StandInRpc {
+    calls: Arc<Mutex<Vec<Call>>>,
+    replies: Arc<Mutex<VecDeque<Value>>>,
+}
+
+impl StandInRpc {
+    fn reply(&self, value: Value) {
+        self.replies.lock().unwrap().push_back(value);
+    }
+
+    fn calls(&self) -> Vec<Call> {
+        self.calls.lock().unwrap().clone()
+    }
+
+    fn empty(&self) -> bool {
+        self.replies.lock().unwrap().is_empty()
+    }
+}
+
+impl tower::Service<RequestPacket> for StandInRpc {
+    type Response = ResponsePacket;
+    type Error = TransportError;
+    type Future = TransportFut<'static>;
+
+    fn poll_ready(&mut self, _cx: &mut Context<'_>) -> Poll<Result<(), Self::Error>> {
+        Poll::Ready(Ok(()))
+    }
+
+    fn call(&mut self, packet: RequestPacket) -> Self::Future {
+        let this = self.clone();
+        Box::pin(async move {
+            let RequestPacket::Single(request) = packet else { panic!("the monitor does not batch these reads") };
+            let params = request.params().map_or(Value::Null, |p| serde_json::from_str(p.get()).unwrap());
+            this.calls.lock().unwrap().push(Call { method: request.method().to_owned(), params });
+            let reply = this
+                .replies
+                .lock()
+                .unwrap()
+                .pop_front()
+                .ok_or_else(|| TransportErrorKind::custom_str("no stand-in reply for the monitor's request"))?;
+            let raw = serde_json::value::RawValue::from_string(reply.to_string()).unwrap();
+            Ok(ResponsePacket::Single(Response { id: request.id().clone(), payload: ResponsePayload::Success(raw) }))
+        })
+    }
+}
+
+fn h(byte: u8) -> H32 {
+    H32([byte; 32])
+}
+
+fn final_state(state: H32) -> Value {
+    json!(format!("0x{}", hex::encode(IFerrataVault::finalStateCall::abi_encode_returns(&B256::from(state.0)))))
+}
+
+fn candidate(onchain: Option<OnChain>) -> Value {
+    let c = onchain.unwrap_or(OnChain { submitted_at: 0, delta_at_submit: 0, tip_id: 0, tip_hash: H32([0; 32]), t: 0 });
+    let r = IFerrataVault::candidatesReturn {
+        journalDigest: B256::ZERO,
+        tipHash: B256::from(c.tip_hash.0),
+        tipId: c.tip_id,
+        t: c.t,
+        submittedAt: Uint::<48, 1>::from(c.submitted_at),
+        deltaAtSubmit: c.delta_at_submit as u32,
+        epoch: 0,
+        prover: Address::ZERO,
+    };
+    json!(format!("0x{}", hex::encode(IFerrataVault::candidatesCall::abi_encode_returns(&r))))
+}
+
+fn onchain() -> OnChain {
+    OnChain { submitted_at: T0, delta_at_submit: 3_600, tip_id: 10, tip_hash: h(3), t: 3 }
+}
+
+fn fixture(name: &str) -> (Ctx, StandInRpc, std::path::PathBuf) {
+    let rpc = StandInRpc::default();
+    let client = RpcClient::new(rpc.clone(), true);
+    let (ctx, log) = ctx_over(name, ProviderBuilder::new().connect_client(client).erased());
+    (ctx, rpc, log)
+}
+
+/// The test daemon over `provider`: one pending candidate (h(2) on h(1)), no nodes, a dry run, alerts to a log.
+fn ctx_over(name: &str, provider: alloy::providers::DynProvider) -> (Ctx, std::path::PathBuf) {
+    let parent = h(1);
+    let new_state = h(2);
+    let c = crate::check::Candidate {
+        new_state,
+        parent_state: parent,
+        burn_root: h(4),
+        burn_count: 1,
+        imported_leaf_count: 1,
+        sunset: false,
+        delta_at_submit: 3_600,
+        tip_id: 10,
+        tip_hash: h(3),
+        n: 4,
+        t: 3,
+        submitted_at: T0,
+    };
+    let mut store = Store::default();
+    store.candidates.insert(
+        new_state.to_string(),
+        Tracked {
+            candidate: c,
+            status: Status::Pending,
+            verdict: None,
+            read: None,
+            submitted_log: None,
+            first_seen_at: T0,
+            cancel_tx: None,
+            cancelled_at: None,
+            cancelled_block: None,
+        },
+    );
+    let dir = std::env::temp_dir().join(format!("ferrata-monitor-daemon-{}", std::process::id()));
+    let log = dir.join(format!("{name}-alerts.jsonl"));
+    std::fs::create_dir_all(&dir).unwrap();
+    let _ = std::fs::remove_file(&log);
+    let cfg = Config {
+        vault: Address::with_last_byte(1),
+        nodes: Vec::new(),
+        state: log.with_extension("state.json"),
+        start_block: 0,
+        poll: Duration::ZERO,
+        command_timeout: Duration::from_secs(30),
+        max_polls: None,
+        b_lag_grace: 300,
+        delta_g: 7_200,
+        margin: 120,
+        confirmations: 0,
+        reorg_margin: 0,
+        log_chunk: 1,
+        pause_after_cancels: 2,
+        stall_pause_after: 0,
+        dry_run: true,
+        channel_id: None,
+        chain_id: 1,
+    };
+    let ctx = Ctx {
+        cfg,
+        chain: Chain {
+            p: provider,
+            vault: Address::with_last_byte(1),
+            me: None,
+            chain_id: 1,
+            tx_timeout: Duration::ZERO,
+            logos: None,
+        },
+        alerts: Alerts { log: Some(log.clone()), ..Alerts::default() },
+        store,
+        policy: Policy { rule: Rule::B, turn_seconds: 0, b_lag_grace: 300, delta_g: 7_200, margin: 120 },
+        revoke_window: 0,
+        is_watcher: false,
+        is_freeze: false,
+        deployment: None,
+    };
+    (ctx, log)
+}
+
+fn pass_reply(rpc: &StandInRpc, onchain: Option<OnChain>) {
+    rpc.reply(final_state(h(1)));
+    rpc.reply(candidate(onchain));
+}
+
+fn status(ctx: &Ctx) -> Status {
+    ctx.store.candidates[&h(2).to_string()].status.clone()
+}
+
+fn assert_pinning(rpc: &StandInRpc, blocks: &[u64]) {
+    let calls = rpc.calls();
+    assert_eq!(calls.len(), blocks.len() * 2, "one finalState and one candidates read per pass");
+    for (pair, block) in calls.chunks_exact(2).zip(blocks) {
+        assert!(pair.iter().all(|c| c.method == "eth_call"));
+        assert_eq!(pair[0].params[1], json!(format!("0x{block:x}")), "finalState must be pinned");
+        assert_eq!(pair[1].params[1], json!(format!("0x{block:x}")), "candidates must use finalState's block");
+    }
+}
+
+#[tokio::test]
+async fn a_single_lagging_read_does_not_mark_gone() {
+    let (mut ctx, rpc, _) = fixture("single-lag");
+    pass_reply(&rpc, None);
+    ctx.check_pending(&[], T0 + 1, BLOCK).await.unwrap();
+    assert_eq!(status(&ctx), Status::Pending, "one absent answer is not a final state");
+    assert_pinning(&rpc, &[BLOCK]);
+    assert!(rpc.empty());
+}
+
+#[tokio::test]
+async fn contradictory_reads_at_the_pinned_block_alert() {
+    let (mut ctx, rpc, log) = fixture("disagreement");
+    pass_reply(&rpc, None);
+    pass_reply(&rpc, Some(onchain()));
+    ctx.check_pending(&[], T0 + 1, BLOCK).await.unwrap();
+    ctx.check_pending(&[], T0 + 2, BLOCK).await.unwrap();
+    assert_eq!(status(&ctx), Status::Pending);
+    assert_pinning(&rpc, &[BLOCK, BLOCK]);
+    let alerts = std::fs::read_to_string(log).unwrap();
+    let finding = alerts.lines().find(|line| line.contains("rpc-read-disagreement")).expect("disagreement alert");
+    assert!(finding.contains("\"block\":42") && finding.contains("\"previous\"") && finding.contains("\"current\""));
+}
+
+#[tokio::test]
+async fn a_truly_gone_candidate_is_confirmed_and_rechecked_until_the_deadline() {
+    let (mut ctx, rpc, _) = fixture("confirmed-gone");
+    for (i, block) in [BLOCK, BLOCK + 1, BLOCK + 2].into_iter().enumerate() {
+        pass_reply(&rpc, None);
+        ctx.check_pending(&[], T0 + i as u64, block).await.unwrap();
+        assert_eq!(status(&ctx), if i == 2 { Status::Gone } else { Status::Pending }, "pass {}", i + 1);
+    }
+    assert_pinning(&rpc, &[BLOCK, BLOCK + 1, BLOCK + 2]);
+
+    // Gone is not the end of the checks: an RPC that recovers within the challenge window revives it at once.
+    pass_reply(&rpc, Some(onchain()));
+    ctx.check_pending(&[], T0 + 3, BLOCK + 2).await.unwrap();
+    assert_eq!(status(&ctx), Status::Pending);
+    assert_pinning(&rpc, &[BLOCK, BLOCK + 1, BLOCK + 2, BLOCK + 2]);
+}
+
+fn lines_in(path: &std::path::Path) -> usize {
+    std::fs::read_to_string(path).map_or(0, |s| s.lines().count())
+}
+
+/// A second reviewer's M-2: a pager that fails once must not lose the fact for good. The alert stays undelivered (in
+/// the state file too), is tried again only once its pause has passed, is delivered once when the pager recovers, and
+/// is never sent again after that, also when the same fact is raised again.
+#[tokio::test]
+async fn a_failed_alert_delivery_is_kept_retried_and_delivered_once() {
+    let (mut ctx, _rpc, log) = fixture("undelivered-cmd");
+    let dir = log.with_extension("cmd");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let (tries, ok, got) = (dir.join("tries"), dir.join("ok"), dir.join("got"));
+    ctx.alerts.cmd =
+        Some(format!("echo try >> {}; [ -e {} ] && cat >> {}", tries.display(), ok.display(), got.display()));
+    ctx.alerts.cmd_level = Some(Level::Warn);
+    ctx.alert_once("would-cancel:x".into(), Level::Critical, "would-cancel", T0, json!({ "newState": "x" }));
+    assert_eq!(lines_in(&log), 1, "the log took it at once");
+    assert_eq!(lines_in(&tries), 0, "the alert command runs after the poll's decisions");
+    const WALL: u64 = 2_000_000_000;
+    ctx.deliver_due(WALL, Duration::from_secs(30));
+    assert_eq!(lines_in(&tries), 1, "tried once the poll is done");
+    assert!(!got.exists());
+    let u = ctx.store.undelivered.get("would-cancel:x").expect("kept as undelivered").clone();
+    assert!(u.cmd && !u.log && u.attempts == 1 && u.next_at == WALL + 15, "{u:?}");
+
+    ctx.alert_once("would-cancel:x".into(), Level::Critical, "would-cancel", T0, json!({ "newState": "x" }));
+    assert_eq!(lines_in(&tries), 1, "the same fact again is not a new alert");
+    ctx.deliver_due(u.next_at - 1, Duration::from_secs(30));
+    assert_eq!(lines_in(&tries), 1, "not tried again before its pause has passed");
+
+    ctx.save().unwrap();
+    let (stored, _) = Store::load_or_new(&ctx.cfg.state, &ctx.store.vault, 0).unwrap();
+    assert_eq!(stored.undelivered.get("would-cancel:x"), Some(&u), "a restart keeps it");
+
+    std::fs::write(&ok, "").unwrap();
+    ctx.deliver_due(u.next_at, Duration::from_secs(30));
+    assert_eq!(lines_in(&tries), 2);
+    assert!(std::fs::read_to_string(&got).unwrap().contains("\"kind\":\"would-cancel\""), "delivered on retry");
+    assert!(ctx.store.undelivered.is_empty());
+    ctx.deliver_due(u.next_at + 100_000, Duration::from_secs(30));
+    ctx.alert_once("would-cancel:x".into(), Level::Critical, "would-cancel", T0, json!({ "newState": "x" }));
+    assert_eq!(lines_in(&tries), 2, "delivered once, never again");
+    assert_eq!(lines_in(&log), 1, "and logged once");
+}
+
+/// M-2: an alert-log write that fails is retried like a command that fails, and the line is written once.
+#[tokio::test]
+async fn a_failed_alert_log_write_is_retried() {
+    let (mut ctx, _rpc, log) = fixture("undelivered-log");
+    let missing = log.with_extension("missing");
+    let _ = std::fs::remove_dir_all(&missing);
+    let late_log = missing.join("alerts.jsonl");
+    ctx.alerts.log = Some(late_log.clone());
+    ctx.alert_once("blind:x".into(), Level::Critical, "blind", T0, json!({ "newState": "x" }));
+    assert!(ctx.store.undelivered.get("blind:x").expect("kept as undelivered").log);
+    ctx.deliver_due(2_000_000_000, Duration::from_secs(30));
+    let u = ctx.store.undelivered.get("blind:x").expect("still undelivered").clone();
+    assert!(u.log && !u.cmd && u.attempts == 1, "{u:?}");
+    std::fs::create_dir_all(&missing).unwrap();
+    ctx.deliver_due(u.next_at, Duration::from_secs(30));
+    assert!(ctx.store.undelivered.is_empty());
+    ctx.deliver_due(u.next_at + 100_000, Duration::from_secs(30));
+    assert_eq!(lines_in(&late_log), 1);
+    let _ = std::fs::remove_dir_all(&missing);
+}
+
+#[test]
+fn redelivery_pauses_grow_and_stop_at_ten_minutes() {
+    assert_eq!((1..=8).map(redelivery_pause).collect::<Vec<_>>(), vec![15, 30, 60, 120, 240, 480, 600, 600]);
+}
+
+/// A block as eth_getBlockByNumber answers it (the monitor reads the head's number and time).
+fn block(number: u64, timestamp: u64) -> Value {
+    let word = |n: u64| format!("0x{n:064x}");
+    json!({
+        "hash": word(number + 1), "parentHash": word(number), "sha3Uncles": word(0),
+        "miner": "0x0000000000000000000000000000000000000000", "stateRoot": word(0), "transactionsRoot": word(0),
+        "receiptsRoot": word(0), "logsBloom": format!("0x{}", "00".repeat(256)), "difficulty": "0x0",
+        "number": format!("0x{number:x}"), "gasLimit": "0x1c9c380", "gasUsed": "0x0",
+        "timestamp": format!("0x{timestamp:x}"), "extraData": "0x", "mixHash": word(0), "nonce": "0x0000000000000000",
+        "baseFeePerGas": "0x7", "uncles": [], "transactions": [], "size": "0x200"
+    })
+}
+
+fn hex_u64(v: &Value) -> u64 {
+    u64::from_str_radix(v.as_str().unwrap().trim_start_matches("0x"), 16).unwrap()
+}
+
+/// The vault behind a method-keyed stand-in at head `head`: `logs(from, to)` answers eth_getLogs, finalState is h(1)
+/// and the candidate at h(2) is pending on it.
+fn vault_rpc(head: u64, logs: impl Fn(u64, u64) -> Vec<Value> + Send + Sync + 'static) -> crate::stand_in::StandIn {
+    crate::stand_in::StandIn::new(move |method, params| match method {
+        "eth_getBlockByNumber" => Ok(block(head, T0 + 10)),
+        "eth_getLogs" => Ok(json!(logs(hex_u64(&params[0]["fromBlock"]), hex_u64(&params[0]["toBlock"])))),
+        "eth_call" => {
+            let input = params[0].get("input").or_else(|| params[0].get("data")).and_then(Value::as_str).unwrap_or("");
+            let selector = |s: [u8; 4]| format!("0x{}", hex::encode(s));
+            if input.starts_with(&selector(IFerrataVault::finalStateCall::SELECTOR)) {
+                Ok(final_state(h(1)))
+            } else if input.starts_with(&selector(IFerrataVault::candidatesCall::SELECTOR)) {
+                Ok(candidate(Some(onchain())))
+            } else {
+                Err(format!("the stand-in vault has no answer for {input}"))
+            }
+        }
+        other => Err(format!("the stand-in has no answer for {other}")),
+    })
+}
+
+/// A second reviewer's M-4: per-command deadlines added up inside a poll (each node read, then each new alert's
+/// command, one after the other), so hung adapters and a hung pager could push a cancellation past its deadline.
+/// Now the nodes are read at once (the poll waits for the slowest, not their sum), alerts are paged only after the
+/// poll's decisions, and paging gets one command deadline in all, the most critical alert first.
+#[tokio::test]
+async fn a_poll_waits_for_its_slowest_node_and_pages_after_its_decisions_within_one_deadline() {
+    let rpc = vault_rpc(100, |_, _| Vec::new());
+    let (mut ctx, _log) = ctx_over("poll-deadline", ProviderBuilder::new().connect_client(rpc.client()).erased());
+    let timeout = Duration::from_millis(1500);
+    ctx.cfg.command_timeout = timeout;
+    ctx.cfg.nodes = vec!["cmd:sleep 30".parse().unwrap(), "cmd:sleep 31".parse().unwrap()];
+    ctx.alerts.cmd = Some("cat > /dev/null; sleep 30".into());
+    ctx.alerts.cmd_level = Some(Level::Warn);
+    ctx.alerts.cmd_timeout = timeout;
+    ctx.store.next_block = 100;
+
+    let started = std::time::Instant::now();
+    ctx.poll().await.unwrap();
+    let polled = started.elapsed();
+    assert!(polled >= timeout && polled < Duration::from_millis(2600), "the poll took {polled:?}");
+    let raised: Vec<&String> = ctx.store.undelivered.keys().collect();
+    assert_eq!(raised.len(), 3, "two node-unreadable and the blind candidate, none paged yet: {raised:?}");
+    assert!(ctx.store.undelivered.values().all(|u| u.attempts == 0 && u.cmd));
+
+    let started = std::time::Instant::now();
+    ctx.deliver_due(2_000_000_000, ctx.alerts.cmd_timeout);
+    let paged = started.elapsed();
+    assert!(paged < Duration::from_millis(2600), "paging took {paged:?}, more than one command deadline");
+    let attempts = |prefix: &str| -> Vec<u32> {
+        ctx.store.undelivered.iter().filter(|(k, _)| k.starts_with(prefix)).map(|(_, u)| u.attempts).collect()
+    };
+    assert_eq!(attempts("blind:"), vec![1], "the critical alert is paged first");
+    assert_eq!(attempts("node-unreadable:"), vec![0, 0], "the rest wait for the next poll");
+}
+
+/// A second review of the fixes: an entry from a state file written before submissions' positions were kept, which this
+/// monitor cancelled, must not take a resubmission of the same seal (D11) for the submission it had: tracked again,
+/// with the resubmission alert; a pending entry without a position only gets its position from a read.
+#[tokio::test]
+async fn a_resubmission_after_an_upgrade_is_tracked_again() {
+    let (mut ctx, _rpc, log) = fixture("resubmitted-after-upgrade");
+    let k = h(5).to_string();
+    ctx.apply_all(vec![submission(h(5), 3, 95, 0)], T0);
+    {
+        let t = ctx.store.candidates.get_mut(&k).unwrap();
+        t.status = Status::CancelledByUs;
+        t.cancel_tx = Some(format!("{:#x}", B256::repeat_byte(96)));
+        t.submitted_log = None;
+    }
+    ctx.apply_all(vec![cancellation(h(5), 96, 0), submission(h(5), 3, 120, 0)], T0 + 12);
+    let t = &ctx.store.candidates[&k];
+    assert_eq!((t.status.clone(), t.submitted_log), (Status::Pending, Some((120, 0))), "the resubmission was ignored");
+    let alerts = std::fs::read_to_string(log).unwrap_or_default();
+    assert!(alerts.contains("candidate-resubmitted"), "no resubmission alert: {alerts}");
+
+    let k6 = h(6).to_string();
+    ctx.apply_all(vec![submission(h(6), 3, 130, 0)], T0 + 24);
+    ctx.store.candidates.get_mut(&k6).unwrap().submitted_log = None;
+    ctx.store.candidates.get_mut(&k6).unwrap().first_seen_at = T0;
+    ctx.apply_all(vec![submission(h(6), 3, 130, 0)], T0 + 36);
+    let t = &ctx.store.candidates[&k6];
+    assert_eq!((t.submitted_log, t.first_seen_at), (Some((130, 0)), T0), "a pending entry was reset by a read");
+}
+
+/// An independent review's M-2: of two tracked candidates the one whose challenge window ends first is read and
+/// decided first, whatever the order of their keys.
+#[tokio::test]
+async fn the_candidate_whose_window_ends_first_is_decided_first() {
+    let (mut ctx, rpc, _log) = fixture("deadline-order");
+    let late_key = h(2).to_string(); // the fixture's candidate, submitted at T0
+    let mut early = ctx.store.candidates[&late_key].clone();
+    early.candidate.new_state = h(9);
+    early.candidate.submitted_at = T0 - 3_000; // its window ends 3,000 s earlier
+    ctx.store.candidates.insert(h(9).to_string(), early);
+    rpc.reply(final_state(h(1)));
+    rpc.reply(candidate(None));
+    rpc.reply(candidate(None));
+    ctx.check_pending(&[], T0 + 1, BLOCK).await.unwrap();
+    let calls = rpc.calls();
+    let first_read = calls[1].params[0]["data"].as_str().or_else(|| calls[1].params[0]["input"].as_str()).unwrap().to_owned();
+    assert!(first_read.contains(&hex::encode([9u8; 32])), "the later window was read first: {first_read}");
+}
+
+/// A second review of the fixes (its H-1): a candidate this monitor cancelled is read again from its cancellation's
+/// block on; when the vault holds it again (a reorganisation took the cancellation away) it is decided again at once,
+/// with a critical alert; while the cancellation holds, it stays cancelled.
+#[tokio::test]
+async fn a_cancellation_taken_away_by_a_reorg_is_seen_and_the_candidate_decided_again() {
+    let (mut ctx, rpc, log) = fixture("cancellation-undone");
+    let k = h(2).to_string();
+    {
+        let t = ctx.store.candidates.get_mut(&k).unwrap();
+        t.status = Status::CancelledByUs;
+        t.cancel_tx = Some("0xc0ffee".into());
+        t.cancelled_block = Some(BLOCK);
+    }
+    ctx.check_pending(&[], T0 + 1, BLOCK - 1).await.unwrap();
+    assert!(rpc.calls().is_empty(), "read before its own cancellation's block");
+    pass_reply(&rpc, None);
+    ctx.check_pending(&[], T0 + 2, BLOCK).await.unwrap();
+    assert_eq!(status(&ctx), Status::CancelledByUs, "the cancellation holds");
+    pass_reply(&rpc, Some(onchain()));
+    ctx.check_pending(&[], T0 + 3, BLOCK + 1).await.unwrap();
+    assert_eq!(status(&ctx), Status::Pending, "the candidate is back and must be decided again");
+    assert_pinning(&rpc, &[BLOCK, BLOCK + 1]);
+    let alerts = std::fs::read_to_string(log).unwrap_or_default();
+    assert!(alerts.contains("cancellation-undone"), "{alerts}");
+}
+
+/// A second review of the fixes: a critical alert owed to the alert command is in the state file at once, not only at
+/// the poll's save (a crash in between lost it); a warning waits for that save.
+#[tokio::test]
+async fn a_critical_alert_is_saved_at_once() {
+    let (mut ctx, _rpc, _log) = fixture("critical-saved");
+    ctx.alerts.cmd = Some("true".into());
+    ctx.alerts.cmd_level = Some(Level::Info);
+    let _ = std::fs::remove_file(&ctx.cfg.state);
+    ctx.raise(None, Level::Warn, "node-unreadable", T0, json!({}));
+    assert!(!ctx.cfg.state.exists(), "a warning is saved with the poll");
+    ctx.raise(None, Level::Critical, "cancelled", T0, json!({ "newState": "x" }));
+    let saved = std::fs::read_to_string(&ctx.cfg.state).expect("the critical alert's save");
+    assert!(saved.contains("cancelled#") && saved.contains("node-unreadable#"), "{saved}");
+}
+
+fn submission(new_state: H32, tip: u8, block: u64, log_index: u64) -> VaultEvent {
+    VaultEvent::Submitted {
+        candidate: crate::check::Candidate {
+            new_state,
+            parent_state: h(1),
+            burn_root: h(4),
+            burn_count: 1,
+            imported_leaf_count: 1,
+            sunset: false,
+            delta_at_submit: 3_600,
+            tip_id: 10,
+            tip_hash: h(tip),
+            n: 4,
+            t: 3,
+            submitted_at: 0,
+        },
+        block,
+        log_index,
+    }
+}
+
+fn cancellation(new_state: H32, block: u64, log_index: u64) -> VaultEvent {
+    VaultEvent::Cancelled { new_state, block, tx: Some(B256::repeat_byte(block as u8)), log_index }
+}
+
+/// The CandidateSubmitted log of `submission(new_state, 3, block, log_index)`, as eth_getLogs answers it.
+fn submitted_log(new_state: H32, block: u64, log_index: u64) -> Value {
+    use alloy::sol_types::SolEvent as _;
+    let e = IFerrataVault::CandidateSubmitted {
+        newState: B256::from(new_state.0),
+        parentState: B256::from(h(1).0),
+        burnRoot: B256::from(h(4).0),
+        burnCount: 1,
+        importedLeafCount: 1,
+        sunset: false,
+        deltaAtSubmit: alloy::primitives::U256::from(3_600),
+        tipId: 10,
+        tipHash: B256::from(h(3).0),
+        n: 4,
+        t: 3,
+    };
+    let data = e.encode_log_data();
+    json!({
+        "address": Address::with_last_byte(1), "topics": data.topics(),
+        "data": format!("0x{}", hex::encode(&data.data)), "blockNumber": format!("0x{block:x}"),
+        "blockHash": B256::repeat_byte(0xbb), "transactionHash": B256::repeat_byte(0xcc), "transactionIndex": "0x0",
+        "logIndex": format!("0x{log_index:x}"), "removed": false
+    })
+}
+
+/// A second reviewer's M-1 on C-2: one eth_getLogs answer that left a submission out (a lagging or load-balanced RPC)
+/// moved the cursor past it for good, and the forged candidate was never looked at. Each poll now reads the last
+/// --reorg-margin blocks again, so the next poll finds it.
+#[tokio::test]
+async fn a_submission_one_log_answer_left_out_is_found_at_the_next_poll() {
+    use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
+    let answers = std::sync::Arc::new(AtomicUsize::new(0));
+    let n = answers.clone();
+    let rpc = vault_rpc(100, move |from, to| {
+        // The first answer leaves out the submission in block 95; later answers have it.
+        if n.fetch_add(1, SeqCst) == 0 || !(from..=to).contains(&95) {
+            Vec::new()
+        } else {
+            vec![submitted_log(h(5), 95, 0)]
+        }
+    });
+    let (mut ctx, _log) = ctx_over("log-window", ProviderBuilder::new().connect_client(rpc.client()).erased());
+    ctx.store.candidates.clear();
+    ctx.store.next_block = 90;
+    ctx.cfg.reorg_margin = 10;
+    ctx.cfg.log_chunk = 1_000;
+    ctx.poll().await.unwrap();
+    assert!(ctx.store.candidates.is_empty(), "the first answer had no submission");
+    assert_eq!(ctx.store.next_block, 101);
+    ctx.poll().await.unwrap();
+    let t = ctx.store.candidates.get(&h(5).to_string()).expect("the left-out submission is found at the next poll");
+    assert_eq!((t.status.clone(), t.submitted_log), (Status::Pending, Some((95, 0))));
+    let ranges: Vec<(u64, u64)> =
+        rpc.calls_of("eth_getLogs").iter().map(|p| (hex_u64(&p[0]["fromBlock"]), hex_u64(&p[0]["toBlock"]))).collect();
+    assert_eq!(ranges, vec![(80, 100), (91, 100)], "each poll reads the last --reorg-margin blocks again");
+}
+
+/// M-1: what the window reads again is applied once. A submission read again does not reset the candidate's state
+/// (here: cancelled by this monitor); a cancellation from before a resubmission, read again, does not end the later
+/// submission; an earlier submission of the state, read again with it, does not replace the tracked one.
+#[tokio::test]
+async fn an_event_read_again_does_not_reset_or_end_a_later_submission() {
+    let (mut ctx, _rpc, _log) = fixture("events-again");
+    let k = h(5).to_string();
+    ctx.apply_all(vec![submission(h(5), 3, 95, 0)], T0);
+    assert_eq!(ctx.store.candidates[&k].status, Status::Pending);
+    {
+        let t = ctx.store.candidates.get_mut(&k).unwrap();
+        t.status = Status::CancelledByUs;
+        t.cancel_tx = Some("0xabc".into());
+    }
+    // The window reads blocks 90..=100 again: an earlier submission of the state (another tip), its cancellation,
+    // and the tracked submission.
+    ctx.apply_all(vec![submission(h(5), 7, 90, 0), cancellation(h(5), 91, 0), submission(h(5), 3, 95, 0)], T0 + 12);
+    let t = &ctx.store.candidates[&k];
+    assert_eq!(
+        (t.status.clone(), t.cancel_tx.as_deref()),
+        (Status::CancelledByUs, Some("0xabc")),
+        "reset by a re-read"
+    );
+    assert_eq!(t.candidate.tip_hash, h(3), "replaced by the earlier submission read again");
+
+    ctx.store.candidates.get_mut(&k).unwrap().status = Status::Pending;
+    ctx.apply_all(vec![cancellation(h(5), 91, 0), cancellation(h(5), 95, 0)], T0 + 24);
+    assert_eq!(ctx.store.candidates[&k].status, Status::Pending, "ended by cancellations from before it");
+    ctx.apply_all(vec![cancellation(h(5), 96, 2)], T0 + 36);
+    assert_eq!(ctx.store.candidates[&k].status, Status::Gone, "a cancellation after it ends it");
+    // A later submission of the state (after that cancellation) is a new candidate.
+    ctx.apply_all(vec![submission(h(5), 8, 97, 0)], T0 + 48);
+    let t = &ctx.store.candidates[&k];
+    assert_eq!((t.status.clone(), t.candidate.tip_hash, t.submitted_log), (Status::Pending, h(8), Some((97, 0))));
+}

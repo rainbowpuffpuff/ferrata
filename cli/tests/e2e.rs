@@ -942,6 +942,8 @@ async fn deposit_scan_claim_burn_release_and_recovery() -> Result<()> {
             rpc.clone(),
             "--vault".into(),
             vault.to_string(),
+            "--chain-id".into(),
+            "1".into(),
         ]
     };
     let deposit = |seed: &Path, keystore: &Path, denom: u8, kind: &str, account: u32| -> Result<String> {
@@ -1096,7 +1098,9 @@ async fn deposit_scan_claim_burn_release_and_recovery() -> Result<()> {
     }
     let seed_arg = seed_user.display().to_string();
     let vault_arg = vault.to_string();
-    let no_rpc = ferrata(&["--seed", &seed_arg, "--eth-rpc", "http://127.0.0.1:9", "--vault", &vault_arg, "scan"])
+    let no_chain = ferrata(&["--seed", &seed_arg, "--eth-rpc", &rpc, "--vault", &vault_arg, "scan"])
+        .expect_err("no chain id");
+    let no_rpc = ferrata(&["--seed", &seed_arg, "--eth-rpc", "http://127.0.0.1:9", "--vault", &vault_arg, "--chain-id", "1", "scan"])
         .expect_err("no RPC");
     let other_chain =
         ferrata(&["--seed", &seed_arg, "--eth-rpc", &rpc, "--vault", &vault_arg, "--chain-id", "11155111", "scan"])
@@ -1108,12 +1112,15 @@ async fn deposit_scan_claim_burn_release_and_recovery() -> Result<()> {
         &rpc,
         "--vault",
         "0x000000000000000000000000000000000000dEaD",
+        "--chain-id",
+        "1",
         "scan",
     ])
     .expect_err("no vault");
     for (e, want) in [
         (&unsupported, "TokenNotRegistered"),
         (&invalid, "InvalidDenominationIndex"),
+        (&no_chain, "--chain-id (or FERRATA_CHAIN_ID)"),
         (&no_rpc, "does not answer"),
         (&other_chain, "serves chain 1, not 11155111"),
         (&no_vault, "no contract at"),
@@ -1156,6 +1163,8 @@ async fn deposit_scan_claim_burn_release_and_recovery() -> Result<()> {
         &rpc,
         "--vault",
         "0x000000000000000000000000000000000000dEaD",
+        "--chain-id",
+        "1",
         "scan",
     ])?;
     ensure!(

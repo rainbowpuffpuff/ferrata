@@ -266,7 +266,14 @@ zone() {
   ( while :; do echo "[$(date -u +%H:%M:%S)] heights $(heights)"; sleep 30; done ) > "$W/logs/poll.log" 2>&1 &
   LOOP_PID=$!
 
-  # Session A on the zone: the attestation program and the bridge program B1, the STAND-IN instance.
+  # Session A on the zone: the attestation program and the bridge program B1, the STAND-IN instance. LEZ stamps blocks
+  # with the machine clock, so a newly generated fixture needs a recent checkpoint. Choose once for every driver
+  # invocation (U9_CLOCK_SECONDS injects the clock for an offline check); an explicit slot still replays an old record.
+  if [ -z "${CROWN_STAND_IN_SLOT:-}" ]; then
+    CROWN_STAND_IN_SLOT="$("$DRV" stand-in-slot --now-ms "$(( ${U9_CLOCK_SECONDS:-$(date +%s)} * 1000 ))")"
+    export CROWN_STAND_IN_SLOT
+  fi
+  say "the stand-in checkpoint's bootstrap slot: $CROWN_STAND_IN_SLOT (CROWN_STAND_IN_SLOT)"
   D=(--rpc "http://127.0.0.1:19300" --run-dir "$W/driver" --program-bin "$B/program/ferrata_lez.bin"
      --bridge-bin "$B/program/ferrata_bridge.bin" --chain stand-in --fixture "$B/fixture" --sequencer-log "$W/logs/seq-0.log")
   curl -fsS -m 5 -o "$W/channel.json" "$API/channel/$CHANNEL"

@@ -77,6 +77,17 @@ sol! {
 /// The native token's address in the vault.
 pub const ETH: Address = Address::ZERO;
 
+/// Require the endpoint to be the configured chain. Call this at start-up and immediately before every
+/// transaction that may be signed: a load-balanced or reconfigured endpoint must not silently move a send.
+pub async fn require_chain(p: &DynProvider, expected: u64) -> Result<()> {
+    let actual = p.get_chain_id().await?;
+    ensure!(
+        actual == expected,
+        "the Ethereum RPC serves chain {actual}, not the configured chain {expected}: refusing to sign or send"
+    );
+    Ok(())
+}
+
 /// A read-only provider for `url`.
 pub fn provider(url: &str) -> Result<DynProvider> {
     let url = url.parse().with_context(|| format!("not a URL: {url}"))?;
@@ -225,6 +236,7 @@ pub fn deposit_calldata(token: Address, denom_index: u8, commitment: B256, j: u6
 /// same sender: a revert is reported with the vault's error before anything is signed.
 pub async fn send(
     p: &DynProvider,
+    expected_chain_id: u64,
     from: Address,
     to: Address,
     input: Bytes,
@@ -238,7 +250,9 @@ pub async fn send(
             None => bail!("the vault would revert: {e}"),
         }
     }
-    let pending = p.send_transaction(tx).await.map_err(|e| match refusal_of(&e, "eth_sendTransaction") {
+    require_chain(p, expected_chain_id).await?;
+    // Signed for the pinned chain, not for whatever a later eth_chainId answer says (a second reviewer's M-1).
+    let pending = p.send_transaction(tx.with_chain_id(expected_chain_id)).await.map_err(|e| match refusal_of(&e, "eth_sendTransaction") {
         Some(r) => anyhow!(r),
         None => anyhow!("sending: {e}"),
     })?;

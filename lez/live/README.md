@@ -142,6 +142,13 @@ from them first.
 
 ## Reproduce
 
+**Live versus offline, after the fixtures expired:** `run.sh run` now needs a fresh `FERRATA_LIVE_FIXTURES`; it cannot
+make a new live `Init` from the November period-1899 set, whose window ended on 16 November 2026 at 20:13:11 UTC. This is the
+program's timestamp validity check on the live sequencer's real clock, and no clock injection or weakened assertion
+is appropriate. The committed bytes still replay offline: native fixture tests and `verify-run.sh` use the recorded
+slot/block times. See `../results/v0.4.0/r1-drivers-dev/README.md` for the measured 28 November live refusal and the
+deterministic replay commands.
+
 Layout as in `../RESULTS.md` §8 (LEZ at `upstream/lez-v0.4.0-rc1` beside the repository, r0vm
 3.0.5 on `PATH`). System packages: LEZ's (`build-essential clang libclang-dev libssl-dev
 pkg-config`) and `libpcsclite-dev` (LEZ's wallet links keycard support). Everything the scripts

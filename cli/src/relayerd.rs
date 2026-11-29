@@ -52,7 +52,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use alloy::network::TransactionBuilder as _;
-use alloy::primitives::{Address, Bytes, B256};
+use alloy::primitives::{Address, Bytes, B256, U256};
 use alloy::providers::{DynProvider, Provider};
 use alloy::rpc::types::{TransactionReceipt, TransactionRequest};
 use alloy::sol_types::SolCall;
@@ -76,7 +76,7 @@ pub struct Cli {
     /// The vault's address.
     #[arg(long, env = "FERRATA_VAULT", global = true)]
     pub vault: Option<Address>,
-    /// Refuse to run unless the endpoint serves this chain id.
+    /// Refuse to start or send unless the endpoint serves this chain id.
     #[arg(long, env = "FERRATA_CHAIN_ID", global = true)]
     pub chain_id: Option<u64>,
     /// The relayer's state directory (drop book, candidates, done and refused jobs).
@@ -91,9 +91,33 @@ pub struct Cli {
     /// Local anvil only: send from this address and let the node sign (no key here).
     #[arg(long, global = true)]
     pub unlocked: Option<Address>,
-    /// Submit releases whose proof pays no relay fee.
+    /// Submit releases whose proof pays no relay fee (an explicit exemption from the profitability check).
     #[arg(long, global = true)]
     pub accept_unpaid: bool,
+    /// Bind a state directory from before state directories were bound (no identity.json) that holds an in-flight
+    /// transaction to this chain, vault and account: only if they are the ones that wrote it (its record would be
+    /// resolved, and perhaps resent, here). Without it such a directory is refused.
+    #[arg(long, global = true)]
+    pub adopt_state: bool,
+    /// Highest gas limit a release may be sent with; its padded estimate (x 1.3 + 20,000) is refused above this. A
+    /// release's recipient (bound in the proof) is called with all the gas left, so this bounds what a recipient that
+    /// burns it can cost; checkpoint and fee calls run only the vault's own code and are not bounded. The default is
+    /// the largest release on Sepolia, 661,632 gas (vault/GAS.md row 34, the vault's first release and its fee
+    /// credits), padded to 880,122, rounded up to 1,000,000.
+    #[arg(long, env = "FERRATA_MAX_GAS", default_value_t = 1_000_000, global = true)]
+    pub max_gas: u64,
+    /// Relay a paid release only when its fee covers its worst-case gas cost (gas limit x maxFeePerGas) plus this margin,
+    /// in basis points (1,000: cost x 1.10 must fit the fee); a release that does not wait in the inbox. Off when
+    /// absent: the deployed fee schedule's relay fees (0.2% of a 0.001, 0.01 or 0.1 ETH denomination) do not cover a
+    /// release's gas at ordinary prices, so a relayer that must relay them leaves it off. `--max-gas` bounds every
+    /// send either way.
+    #[arg(long, env = "FERRATA_PROFIT_MARGIN_BPS", global = true)]
+    pub profit_margin_bps: Option<u64>,
+    /// What one base unit of an ERC-20 is worth in wei, as TOKEN=WEI or TOKEN=WEI/UNITS (WEI per UNITS base units);
+    /// repeat per token. A release paying its relay fee in a token without a rate is refused: its fee, in the token's
+    /// base units, says nothing about the ETH its gas costs. The rate is the operator's own, static policy.
+    #[arg(long = "token-wei-per-unit", value_parser = parse_token_rate, global = true)]
+    pub token_wei_per_unit: Vec<(Address, u128, u128)>,
     /// First block of the vault's events (its deployment block).
     #[arg(long, env = "FERRATA_FROM_BLOCK", default_value_t = 0, global = true)]
     pub from_block: u64,
@@ -172,6 +196,14 @@ pub struct Cli {
     /// once the node has lost it.
     #[arg(long, default_value_t = 180, global = true)]
     pub receipt_timeout: u64,
+    /// Seconds a plain-path transaction may stay pending before it is replaced at the same nonce with fees
+    /// raised by 12.5%. Logos Core owns replacement on --send-via logos.
+    #[arg(long, default_value_t = 180, global = true)]
+    pub replace_after: u64,
+    /// Highest maxFeePerGas, in wei, a plain-path send or a replacement is signed with (default 100 gwei): a higher
+    /// estimate is lowered to it, and a send waits while the base fee and the priority fee alone are above it.
+    #[arg(long, default_value_t = 100_000_000_000, global = true)]
+    pub max_fee_per_gas: u128,
     /// Seconds a root import sent to LEZ may stay unapplied before it is planned again.
     #[arg(long, default_value_t = 600, global = true)]
     pub import_wait: u64,
@@ -275,6 +307,78 @@ fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
     Ok(())
 }
 
+/// `TOKEN=WEI` or `TOKEN=WEI/UNITS` of `--token-wei-per-unit`.
+fn parse_token_rate(text: &str) -> std::result::Result<(Address, u128, u128), String> {
+    let (token, rate) = text.split_once('=').ok_or_else(|| format!("{text:?}: give TOKEN=WEI or TOKEN=WEI/UNITS"))?;
+    let token: Address = token.trim().parse().map_err(|e| format!("{token:?} is not an address: {e}"))?;
+    if token == Address::ZERO {
+        return Err("ETH (address zero) pays its fee in wei and takes no rate".into());
+    }
+    let (wei, units) = rate.split_once('/').unwrap_or((rate, "1"));
+    let wei: u128 = wei.trim().parse().map_err(|e| format!("{wei:?} is not a whole number of wei: {e}"))?;
+    if wei == 0 {
+        // A zero rate would value every paid fee at nothing, which --accept-unpaid then relays unpriced (an independent
+        // review's L-1): a token worth nothing to this relayer is one it gives no rate.
+        return Err("WEI must be at least 1 (leave the token out to refuse its paid releases)".into());
+    }
+    let units: u128 = units.trim().parse().map_err(|e| format!("{units:?} is not a whole number of units: {e}"))?;
+    if units == 0 {
+        return Err("UNITS must be at least 1".into());
+    }
+    Ok((token, wei, units))
+}
+
+/// The chain, vault and relayer account a state directory belongs to (`<state>/identity.json`): written at its first
+/// start, compared at every later one before any record in it is read. Its in-flight transaction, nonce fence and job
+/// records are that chain's; resent under another pin they could spend a nonce or repeat a chain-independent call
+/// (`claimOwed`) on another deployment (a second reviewer's L-2).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct StateIdentity {
+    chain_id: u64,
+    vault: Address,
+    relayer: Address,
+}
+
+/// Refuses a state directory that [`record_state`] bound to another identity; a directory not bound yet passes.
+fn check_state(state: &Path, id: &StateIdentity) -> Result<()> {
+    let path = state.join("identity.json");
+    match std::fs::read(&path) {
+        Ok(bytes) => {
+            let was: StateIdentity =
+                serde_json::from_slice(&bytes).with_context(|| format!("{} does not parse", path.display()))?;
+            ensure!(
+                was == *id,
+                "the state directory {} belongs to chain {}, vault {:#x}, relayer {:#x}; this run is chain {}, vault \
+                 {:#x}, relayer {:#x}: refusing to resend or book its records elsewhere (give this deployment a fresh \
+                 --state directory)",
+                state.display(),
+                was.chain_id,
+                was.vault,
+                was.relayer,
+                id.chain_id,
+                id.vault,
+                id.relayer
+            );
+            Ok(())
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(anyhow!("reading {}: {e}", path.display())),
+    }
+}
+
+/// Binds a state directory to `id`, once: called by the daemon only after its start-up checks have read the pinned chain
+/// and the vault from the endpoint and it holds the directory's lock, so a first start with a mistyped pin or vault, which
+/// fails those checks, binds nothing (a second review of the fixes).
+fn record_state(state: &Path, id: &StateIdentity) -> Result<()> {
+    check_state(state, id)?;
+    let path = state.join("identity.json");
+    if path.exists() {
+        return Ok(());
+    }
+    write_atomic(&path, &serde_json::to_vec_pretty(id)?)
+}
+
 /// The Ethereum transaction in flight (one at most): written before it is sent, removed once its effect is
 /// booked (module documentation).
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
@@ -287,6 +391,10 @@ pub struct Inflight {
     pub job: Option<String>,
     /// Its calldata to the vault.
     pub input: Bytes,
+    /// The bounded gas limit, so a resend cannot acquire a different, unbounded limit. Old records have none and are
+    /// priced again under the current ceiling before they are sent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gas: Option<u64>,
     /// The nonce it takes; a lost transaction is sent again with it. Through `tx_sender_module`: the number its request
     /// took, once the module said it (`send_status`'s leg, or its history row); before that, the account's next.
     pub nonce: u64,
@@ -303,6 +411,14 @@ pub struct Inflight {
     /// `tx_sender_module`'s request id, once its `send` answered.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub request: Option<String>,
+    /// EIP-1559 fees of the last broadcast, needed for a node-acceptable same-nonce replacement.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_fee_per_gas: Option<u128>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_priority_fee_per_gas: Option<u128>,
+    /// A release's relay fee in wei, so a resend or a replacement is priced against it again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fee_wei: Option<U256>,
 }
 
 /// [`Inflight::via`] for the route through `tx_sender_module`.
@@ -381,7 +497,17 @@ struct Daemon {
     wrap_command: Option<PathBuf>,
     /// `--receipt-timeout`, `--import-wait`.
     receipt_timeout: u64,
+    /// `--chain-id`, checked again before every signing or send route.
+    chain_id: u64,
+    /// `--replace-after`, `--max-fee-per-gas`.
+    replace_after: u64,
+    max_fee_per_gas: u128,
     import_wait: u64,
+    /// `--max-gas`, `--profit-margin-bps`.
+    max_gas: u64,
+    profit_margin_bps: Option<u64>,
+    /// `--token-wei-per-unit`: (wei, units) per token.
+    token_rates: std::collections::BTreeMap<Address, (u128, u128)>,
     /// See [`Fence`]; and the block this round reads at.
     fence: Fence,
     at: Option<u64>,
@@ -396,7 +522,32 @@ struct Daemon {
     sink: Sink,
 }
 
+/// Fees for a same-nonce replacement: 12.5% above the previous attempt on both fields, preserving
+/// their difference so the maximum covers the priority fee. Nodes commonly require 10% or 12.5%.
+fn replacement_fees(old_max: u128, old_priority: u128, ceiling: u128) -> Result<(u128, u128)> {
+    ensure!(old_max >= old_priority, "recorded maxFeePerGas {old_max} is below maxPriorityFeePerGas {old_priority}");
+    // old + ceil(old / 8): at least 12.5% more, never rounded below it (old * 9 / 8 floored 9 to 10 and 10 to 11, which
+    // a node asking for 12.5% refuses every round: a second reviewer's L-1).
+    let bump = |old: u128| -> Result<u128> {
+        if old == 0 {
+            return Ok(0);
+        }
+        old.checked_add(old.div_ceil(8)).ok_or_else(|| anyhow!("replacement fee overflow"))
+    };
+    let max = bump(old_max)?;
+    let priority = bump(old_priority)?;
+    ensure!(
+        max <= ceiling && priority <= max,
+        "the replacement would exceed the configured fee ceiling (new maxFeePerGas {max} wei, ceiling {ceiling} wei)"
+    );
+    Ok((max, priority))
+}
+
 impl Daemon {
+    async fn require_chain(&self) -> Result<()> {
+        eth::require_chain(&self.p, self.chain_id).await
+    }
+
     /// One transaction to the vault: [`Relayer::submit`] (the plain path), or through `tx_sender_module` after the
     /// same `eth_call`, the receipt then read on the relayer's own node; what `tx_sender_module` did not broadcast
     /// goes the plain way when the relayer has a key here too (the fallback).
@@ -406,14 +557,16 @@ impl Daemon {
         label: &'static str,
         key: &str,
         job: Option<&str>,
+        release_fee: Option<U256>,
     ) -> Result<(TransactionReceipt, crate::logos_send::Via)> {
         use crate::logos_send::{Outcome, Via};
+        self.require_chain().await?;
         let Some(route) = self.logos.clone() else {
-            return Ok((self.send_plain(input, label, key, job).await?, Via::Plain));
+            return Ok((self.send_plain(input, label, key, job, release_fee).await?, Via::Plain));
         };
         let fallback = route.fallback;
         let tx = TransactionRequest::default().with_from(self.r.me).with_to(self.r.vault).with_input(input.clone());
-        if let Err(e) = self.p.call(tx).await {
+        if let Err(e) = self.p.call(tx.clone()).await {
             match eth::refusal_of(&e, "eth_call before sending") {
                 Some(r) => bail!(r),
                 None if e.as_error_resp().and_then(|p| p.as_revert_data()).is_some() => {
@@ -422,6 +575,13 @@ impl Daemon {
                 None => bail!("the endpoint failed (eth_call before sending): {e}"),
             }
         }
+        let at = self.at.map_or(alloy::eips::BlockId::latest(), alloy::eips::BlockId::number);
+        let tx = self.with_gas(tx, at, label).await?;
+        // tx_sender_module sets the fee fields itself: the check prices the same estimate the plain path would send
+        // with, but cannot bind the module's choice (the review's residual on this route).
+        let (max_fee, _) = self.fees().await?;
+        self.check_release_profit(tx.gas, max_fee, release_fee)?;
+        let gas = tx.gas;
         // Journaled as on the plain path (R.06): the record before the request, with the nonce the account takes next;
         // the request's id as soon as `send` answers it; the hash once `send_status` broadcast it. A daemon killed in
         // between finds its request again and drives it to its end (`tx_sender_module` broadcasts only when polled):
@@ -429,25 +589,33 @@ impl Daemon {
         // its nonce, and sent again only with that nonce pinned ([`Daemon::resolve_inflight`]).
         let nonce = match Inflight::load(&self.state)? {
             Some(f) if f.key == key => f.nonce,
-            Some(f) => bail!("{} is still in flight (nonce {}): nothing else is sent before it resolves", f.key, f.nonce),
-            None => eth::retry_rpc(|| self.p.get_transaction_count(self.r.me).pending()).await?.max(self.fence.next_nonce),
+            Some(f) => {
+                bail!("{} is still in flight (nonce {}): nothing else is sent before it resolves", f.key, f.nonce)
+            }
+            None => {
+                eth::retry_rpc(|| self.p.get_transaction_count(self.r.me).pending()).await?.max(self.fence.next_nonce)
+            }
         };
         let mut f = Inflight {
             key: key.to_string(),
             label: label.to_string(),
             job: job.map(str::to_string),
             input: input.clone(),
+            gas,
             nonce,
             hash: None,
             at: unix_now(),
             from_block: self.at.unwrap_or(self.fence.block),
             via: Some(VIA_LOGOS.into()),
             request: None,
+            max_fee_per_gas: None,
+            max_priority_fee_per_gas: None,
+            fee_wei: release_fee,
         };
         f.save(&self.state)?;
         let t0 = std::time::Instant::now();
         let (r2, vault, sent) = (route.clone(), self.r.vault, input.clone());
-        let opened = tokio::task::spawn_blocking(move || r2.open(vault, &sent, label, None))
+        let opened = tokio::task::spawn_blocking(move || r2.open_with_gas(vault, &sent, label, None, gas))
             .await
             .map_err(|e| anyhow!("the request to Logos Core did not finish (kept in flight): {e}"))?;
         let id = match opened {
@@ -456,7 +624,9 @@ impl Daemon {
             Err(Outcome::NotSent(reason)) if reason.contains("did not answer") => {
                 bail!("{reason} (kept in flight: the next round looks for the request)")
             }
-            Err(Outcome::NotSent(reason)) => return self.logos_not_sent(reason, fallback, input, label, key, job).await,
+            Err(Outcome::NotSent(reason)) => {
+                return self.logos_not_sent(reason, fallback, input, label, key, job, release_fee).await
+            }
             Err(o) => bail!("{o:?} (kept in flight, resolved next round)"),
         };
         f.request = Some(id.clone());
@@ -474,7 +644,9 @@ impl Daemon {
                 ensure!(rc.status(), "the transaction {} reverted", rc.transaction_hash);
                 Ok((rc, Via::Logos { request_id, polls, millis }))
             }
-            Outcome::NotSent(reason) => self.logos_not_sent(reason, fallback, input, label, key, job).await,
+            Outcome::NotSent(reason) => {
+                self.logos_not_sent(reason, fallback, input, label, key, job, release_fee).await
+            }
             Outcome::Unknown { reason, nonce, .. } => {
                 if let Some(n) = nonce.filter(|n| *n != f.nonce) {
                     // The module's own number for the request: the one the chain is checked at.
@@ -497,9 +669,10 @@ impl Daemon {
         label: &str,
         key: &str,
         job: Option<&str>,
+        release_fee: Option<U256>,
     ) -> Result<(TransactionReceipt, crate::logos_send::Via)> {
         if fallback {
-            let rc = self.send_plain(input, label, key, job).await?;
+            let rc = self.send_plain(input, label, key, job, release_fee).await?;
             return Ok((rc, crate::logos_send::Via::Fallback { reason }));
         }
         Inflight::clear(&self.state)?;
@@ -534,7 +707,14 @@ impl Daemon {
     /// The plain path, journaled: the vault's own checks (`eth_call`: a refusal is reported with the vault's
     /// error and nothing is signed), the in-flight record with the nonce, the send, the hash recorded, the
     /// receipt. The record is removed by the caller once the effect is booked ([`Inflight::clear`]).
-    async fn send_plain(&mut self, input: Bytes, label: &str, key: &str, job: Option<&str>) -> Result<TransactionReceipt> {
+    async fn send_plain(
+        &mut self,
+        input: Bytes,
+        label: &str,
+        key: &str,
+        job: Option<&str>,
+        release_fee: Option<U256>,
+    ) -> Result<TransactionReceipt> {
         let tx = TransactionRequest::default().with_from(self.r.me).with_to(self.r.vault).with_input(input.clone());
         let at = self.at.map_or(alloy::eips::BlockId::latest(), alloy::eips::BlockId::number);
         if let Err(e) = self.p.call(tx.clone()).block(at).await {
@@ -548,27 +728,44 @@ impl Daemon {
                 None => bail!("the endpoint failed (eth_call before sending): {e}"),
             }
         }
+        let tx = self.with_gas(tx, at, label).await?;
+        // The fee fields the transaction is signed with are the ones priced here: the check bounds what it can cost
+        // (gas limit x maxFeePerGas), not one eth_gasPrice sample the filler may later exceed (a second reviewer's M-2).
+        let (max_fee, priority) = self.fees().await?;
+        self.check_release_profit(tx.gas, max_fee, release_fee)?;
+        let tx = tx.with_max_fee_per_gas(max_fee).with_max_priority_fee_per_gas(priority);
+        let gas = tx.gas;
         let nonce = match Inflight::load(&self.state)? {
             // The same call, lost by the node, sent again: with its nonce, at most one of them can be mined.
             Some(f) if f.key == key => f.nonce,
-            Some(f) => bail!("{} is still in flight (nonce {}): nothing else is sent before it resolves", f.key, f.nonce),
-            None => eth::retry_rpc(|| self.p.get_transaction_count(self.r.me).pending()).await?.max(self.fence.next_nonce),
+            Some(f) => {
+                bail!("{} is still in flight (nonce {}): nothing else is sent before it resolves", f.key, f.nonce)
+            }
+            None => {
+                eth::retry_rpc(|| self.p.get_transaction_count(self.r.me).pending()).await?.max(self.fence.next_nonce)
+            }
         };
         let mut f = Inflight {
             key: key.to_string(),
             label: label.to_string(),
             job: job.map(str::to_string),
             input: input.clone(),
+            gas,
             nonce,
             hash: None,
             at: unix_now(),
             from_block: self.at.unwrap_or(self.fence.block),
             via: None,
             request: None,
+            max_fee_per_gas: Some(max_fee),
+            max_priority_fee_per_gas: Some(priority),
+            fee_wei: release_fee,
         };
         f.save(&self.state)?;
-        let tx = self.with_gas(tx, at).await?;
-        let pending = self.p.send_transaction(tx.with_nonce(nonce)).await.map_err(|e| {
+        self.require_chain().await?;
+        // The pinned id goes into the signature itself: alloy's chain-id filler would otherwise ask the endpoint once
+        // more after this check and keep that answer for the provider's life (a second reviewer's M-1).
+        let pending = self.p.send_transaction(tx.with_nonce(nonce).with_chain_id(self.chain_id)).await.map_err(|e| {
             match eth::refusal_of(&e, "eth_sendTransaction") {
                 Some(r) => anyhow!(r),
                 None => anyhow!("sending (kept in flight, resolved next round): {e}"),
@@ -583,10 +780,88 @@ impl Daemon {
     }
 
     /// `tx` with a gas limit of the node's estimate plus 30 % and 20,000: an estimate is the least that passed at
-    /// the block it was made at, and a transaction mined later must not run out of gas for a few writes.
-    async fn with_gas(&self, tx: TransactionRequest, at: alloy::eips::BlockId) -> Result<TransactionRequest> {
+    /// the block it was made at, and a transaction mined later must not run out of gas for a few writes. The whole
+    /// padded limit must fit `--max-gas`: clamping it would turn an expensive call into an out-of-gas transaction.
+    async fn with_gas(&self, tx: TransactionRequest, at: alloy::eips::BlockId, label: &str) -> Result<TransactionRequest> {
         let est = self.p.estimate_gas(tx.clone()).block(at).await.map_err(|e| anyhow!("eth_estimateGas: {e}"))?;
-        Ok(tx.with_gas_limit(est.saturating_mul(13) / 10 + 20_000))
+        let limit = est
+            .checked_mul(13)
+            .and_then(|n| n.checked_div(10))
+            .and_then(|n| n.checked_add(20_000))
+            .ok_or_else(|| anyhow!("eth_estimateGas: estimate {est} overflows the gas-limit calculation"))?;
+        // Only a release calls out to code the relayer did not choose (its recipient): the ceiling is for it. Bounding
+        // the vault's own checkpoint calls at a release's size refused every Sepolia candidate and finalisation (729,349
+        // and 844,349 gas there; a second review of these fixes).
+        ensure!(
+            label != "release" || limit <= self.max_gas,
+            "refused: gas ceiling exceeded: estimate {est} needs padded limit {limit}, above --max-gas {}",
+            self.max_gas
+        );
+        Ok(tx.with_gas_limit(limit))
+    }
+
+    /// What a release's relay fee is worth in wei: an ETH fee as it is; a token's at its `--token-wei-per-unit` rate,
+    /// rounded up. A paid token release without a rate is refused (a second reviewer's M-1: its fee in base units was
+    /// compared with wei, refusing a 25-USDC fee and paying gas for a worthless token's large one). Zero is zero.
+    fn fee_in_wei(&self, fee: U256, token: Address) -> Result<U256> {
+        if token == eth::ETH || fee.is_zero() {
+            return Ok(fee);
+        }
+        let Some(&(wei, units)) = self.token_rates.get(&token) else {
+            bail!(
+                "refused: the release pays its relay fee in token {token:#x} ({fee} base units) and this relayer has no \
+                 --token-wei-per-unit {token:#x}=WEI[/UNITS] to value it"
+            );
+        };
+        // Rounded up to a whole wei: a paid fee is never worth zero, so --accept-unpaid's exception for a release that
+        // pays nothing cannot take in one that pays a little (a second review of these fixes).
+        fee.checked_mul(U256::from(wei))
+            .map(|v| v.div_ceil(U256::from(units)))
+            .ok_or_else(|| anyhow!("refused: the relay fee's value in wei overflows ({fee} x {wei} / {units})"))
+    }
+
+    /// The EIP-1559 fees a send is signed with: the endpoint's estimate (twice the base fee plus the priority fee), not
+    /// above `--max-fee-per-gas` (a price above it waits: the error is a temporary one).
+    async fn fees(&self) -> Result<(u128, u128)> {
+        let est = self.p.estimate_eip1559_fees().await.map_err(|e| anyhow!("estimating the fees (eth_feeHistory): {e}"))?;
+        let priority = est.max_priority_fee_per_gas;
+        // The estimate is twice the base fee plus the priority fee. Above the ceiling it is lowered to it, which a block
+        // still takes while the base fee and the priority fee fit; only then does the send wait (refusing every estimate
+        // above the ceiling held sends that a capped fee would have got in: a second review of these fixes).
+        let now = est.max_fee_per_gas.saturating_sub(priority) / 2 + priority;
+        ensure!(
+            now <= self.max_fee_per_gas,
+            "the base fee and the priority fee, {now} wei, are above --max-fee-per-gas {} wei: waiting for the price \
+             to fall",
+            self.max_fee_per_gas
+        );
+        let max_fee = est.max_fee_per_gas.min(self.max_fee_per_gas);
+        Ok((max_fee, priority.min(max_fee)))
+    }
+
+    /// The fee a release is priced with: its value in wei ([`Daemon::fee_in_wei`]) when `--profit-margin-bps` is on;
+    /// `None` (no pricing, no valuation) when it is off.
+    fn release_fee(&self, fee: U256, token: Address) -> Result<Option<U256>> {
+        self.profit_margin_bps.map(|_| self.fee_in_wei(fee, token)).transpose()
+    }
+
+    /// A paid release must cover the most its transaction can cost, its gas limit at the maxFeePerGas it is signed with,
+    /// with the configured margin. `--accept-unpaid` is the explicit opt-in for zero-fee releases. Not paying is a matter
+    /// of the price, so the job waits ([`relayer::TEMPORARY`]) until `--max-job-age` rather than being refused at once.
+    fn check_release_profit(&self, gas: Option<u64>, max_fee: u128, release_fee: Option<U256>) -> Result<()> {
+        let (Some(bps), Some(gas), Some(fee)) = (self.profit_margin_bps, gas, release_fee) else { return Ok(()) };
+        if fee.is_zero() && self.r.accept_unpaid {
+            return Ok(());
+        }
+        let cost = U256::from(gas) * U256::from(max_fee);
+        let multiplier = 10_000u64.checked_add(bps).ok_or_else(|| anyhow!("--profit-margin-bps is too large"))?;
+        let required = (cost * U256::from(multiplier)).div_ceil(U256::from(10_000u64));
+        ensure!(
+            fee >= required,
+            "not profitable at the current gas price: worst-case cost {cost} wei ({gas} gas at maxFeePerGas {max_fee} wei) with \
+             --profit-margin-bps {bps} needs a relay fee of at least {required} wei; the release pays {fee} wei"
+        );
+        Ok(())
     }
 
     /// The receipt of `hash`, polled for `--receipt-timeout` seconds; transport errors meanwhile are waited out.
@@ -633,7 +908,10 @@ impl Daemon {
         Ok(match f.label.as_str() {
             "submitCandidate" => {
                 let new_state = word(&f.key)?;
-                !eth::view(p, vault, IRelayVault::candidatesCall { newState: new_state }, None).await?.submittedAt.is_zero()
+                !eth::view(p, vault, IRelayVault::candidatesCall { newState: new_state }, None)
+                    .await?
+                    .submittedAt
+                    .is_zero()
                     || eth::view(p, vault, IRelayVault::finalStateCall {}, None).await? == new_state
             }
             // Finalised, not merely gone: a watcher's cancellation also empties the candidate's slot.
@@ -676,7 +954,11 @@ impl Daemon {
                         json!({ "job": name, "recovered": true, "result": { "kind": f.label, "key": f.key, "tx": tx, "gasUsed": gas } }),
                     );
                 } else {
-                    log(s, "job-refused", json!({ "job": name, "recovered": true, "reason": format!("{} reverted", f.key), "tx": tx }));
+                    log(
+                        s,
+                        "job-refused",
+                        json!({ "job": name, "recovered": true, "reason": format!("{} reverted", f.key), "tx": tx }),
+                    );
                 }
             }
             None => {
@@ -692,11 +974,76 @@ impl Daemon {
         Ok(())
     }
 
+    /// Replace an aged plain-path pending transaction. The nonce, vault and calldata stay exactly the
+    /// recorded ones; only the EIP-1559 fees change. This is the node-accepted form of C-7's resend, not
+    /// a second nonce for the same duty.
+    async fn replace_pending(&mut self, inbox: &Path, mut f: Inflight) -> Result<bool> {
+        self.require_chain().await?;
+        let previous = f.hash.context("a pending replacement needs the previous hash")?;
+        let old = eth::retry_rpc(|| self.p.get_transaction_by_hash(previous))
+            .await?
+            .context("the pending transaction disappeared")?;
+        use alloy::{consensus::Transaction as _, network::TransactionResponse as _};
+        ensure!(
+            old.from() == self.r.me
+                && old.nonce() == f.nonce
+                && old.to() == Some(self.r.vault)
+                && old.input() == &f.input,
+            "the recorded pending transaction does not match its journal; refusing to replace it"
+        );
+        let (old_max, old_priority) =
+            (alloy::consensus::Transaction::max_fee_per_gas(&old), old.max_priority_fee_per_gas().unwrap_or(0));
+        let (max_fee, priority) = replacement_fees(old_max, old_priority, self.max_fee_per_gas)?;
+        // A transaction already broadcast is seen through to the hard ceiling (--max-fee-per-gas), whether its fee
+        // still pays for it or not: refusing the bump left the same refusal at every round, with every later duty
+        // behind the stuck nonce (an independent review's M-2). The loss is bounded by the ceiling, and it is said.
+        let pays = self.check_release_profit(Some(old.gas_limit()), max_fee, f.fee_wei).err().map(|e| format!("{e:#}"));
+        let tx = TransactionRequest::default()
+            .with_from(self.r.me)
+            .with_to(self.r.vault)
+            .with_input(f.input.clone())
+            .with_nonce(f.nonce)
+            .with_gas_limit(old.gas_limit())
+            .with_max_fee_per_gas(max_fee)
+            .with_max_priority_fee_per_gas(priority)
+            .with_chain_id(self.chain_id);
+        self.require_chain().await?;
+        let sent =
+            self.p.send_transaction(tx).await.map_err(|e| anyhow!("replacing {} (kept in flight): {e}", f.key))?;
+        f.hash = Some(*sent.tx_hash());
+        f.max_fee_per_gas = Some(max_fee);
+        f.max_priority_fee_per_gas = Some(priority);
+        f.at = unix_now();
+        f.save(&self.state)?;
+        log(
+            &self.sink,
+            "inflight-replaced",
+            json!({ "key": f.key, "nonce": f.nonce, "oldHash": previous, "hash": f.hash,
+                    "oldMaxFeePerGas": old_max, "maxFeePerGas": max_fee,
+                    "oldMaxPriorityFeePerGas": old_priority, "maxPriorityFeePerGas": priority,
+                    "bumpPercent": 12.5, "sameNonce": true, "atALoss": pays }),
+        );
+        let rc = self.wait_receipt(f.hash.expect("set")).await?;
+        self.mined(&rc, f.nonce)?;
+        self.book_recovered(inbox, &f, Some(&rc), rc.status())?;
+        Inflight::clear(&self.state)?;
+        Ok(true)
+    }
+
     /// Resolves the in-flight record a killed or cut-off daemon left (module documentation). `Ok(false)`: it
     /// is still pending, and nothing is sent this round.
     async fn resolve_inflight(&mut self, inbox: &Path) -> Result<bool> {
         let Some(mut f) = Inflight::load(&self.state)? else { return Ok(true) };
+        self.require_chain().await?;
         let s = self.sink.clone();
+        if let (Some(hash), None) = (f.hash, f.max_fee_per_gas) {
+            if let Some(tx) = eth::retry_rpc(|| self.p.get_transaction_by_hash(hash)).await? {
+                use alloy::consensus::Transaction as _;
+                f.max_fee_per_gas = Some(tx.max_fee_per_gas());
+                f.max_priority_fee_per_gas = tx.max_priority_fee_per_gas();
+                f.save(&self.state)?;
+            }
+        }
         // Through tx_sender_module without a hash yet: its request (by the recorded id, or the one it holds open for this
         // very call) driven to its end; it broadcasts only when polled, so an open request is never made twice. What the
         // module cannot account for (the second review's M2: a request it no longer holds after a restart, `stuck`, a
@@ -725,19 +1072,31 @@ impl Daemon {
                     Outcome::Broadcast { hash, request_id, polls, .. } => {
                         f.hash = Some(hash);
                         f.save(&self.state)?;
-                        log(&s, "inflight-request-driven", json!({ "key": f.key, "requestId": request_id, "hash": hash, "statusPolls": polls }));
+                        log(
+                            &s,
+                            "inflight-request-driven",
+                            json!({ "key": f.key, "requestId": request_id, "hash": hash, "statusPolls": polls }),
+                        );
                     }
                     Outcome::NotSent(reason) => {
                         // Rejected, cancelled, failed before it left, or withdrawn unapproved, on the module's word for
                         // a request it holds: nothing left.
-                        log(&s, "inflight-request-ended", json!({ "key": f.key, "requestId": f.request, "reason": reason }));
+                        log(
+                            &s,
+                            "inflight-request-ended",
+                            json!({ "key": f.key, "requestId": f.request, "reason": reason }),
+                        );
                         Inflight::clear(&self.state)?;
                         return Ok(true);
                     }
                     Outcome::Unknown { reason, forgotten: false, nonce } => {
                         f.nonce = nonce.unwrap_or(f.nonce);
                         f.save(&self.state)?;
-                        log(&s, "inflight-request-unknown", json!({ "key": f.key, "requestId": f.request, "nonce": f.nonce, "reason": reason }));
+                        log(
+                            &s,
+                            "inflight-request-unknown",
+                            json!({ "key": f.key, "requestId": f.request, "nonce": f.nonce, "reason": reason }),
+                        );
                     }
                     Outcome::Unknown { reason, forgotten: true, .. } => {
                         // The module's durable history: its row for the request is written before the call leaves.
@@ -747,17 +1106,29 @@ impl Daemon {
                             .map_err(|e| anyhow!("history did not finish: {e}"))?;
                         match row {
                             Ok(None) => {
-                                log(&s, "inflight-request-forgotten", json!({ "key": f.key, "requestId": f.request, "reason": reason, "history": "no row: never broadcast" }));
+                                log(
+                                    &s,
+                                    "inflight-request-forgotten",
+                                    json!({ "key": f.key, "requestId": f.request, "reason": reason, "history": "no row: never broadcast" }),
+                                );
                                 Inflight::clear(&self.state)?;
                                 return Ok(true);
                             }
                             Ok(Some((n, hash))) => {
                                 (f.nonce, f.hash) = (n, hash);
                                 f.save(&self.state)?;
-                                log(&s, "inflight-request-forgotten", json!({ "key": f.key, "requestId": f.request, "reason": reason, "history": { "nonce": n, "hash": hash } }));
+                                log(
+                                    &s,
+                                    "inflight-request-forgotten",
+                                    json!({ "key": f.key, "requestId": f.request, "reason": reason, "history": { "nonce": n, "hash": hash } }),
+                                );
                             }
                             Err(e) => {
-                                log(&s, "inflight-request-forgotten", json!({ "key": f.key, "requestId": f.request, "nonce": f.nonce, "reason": reason, "history": format!("not read: {e}") }));
+                                log(
+                                    &s,
+                                    "inflight-request-forgotten",
+                                    json!({ "key": f.key, "requestId": f.request, "nonce": f.nonce, "reason": reason, "history": format!("not read: {e}") }),
+                                );
                             }
                         }
                     }
@@ -801,7 +1172,11 @@ impl Daemon {
         };
         let pending = eth::retry_rpc(|| self.p.get_transaction_count(self.r.me).pending()).await?;
         if known || pending > f.nonce {
-            log(&s, "inflight-pending", json!({ "key": f.key, "nonce": f.nonce, "hash": f.hash, "ageSecs": unix_now().saturating_sub(f.at) }));
+            let age = unix_now().saturating_sub(f.at);
+            if known && !logos && age >= self.replace_after {
+                return self.replace_pending(inbox, f).await;
+            }
+            log(&s, "inflight-pending", json!({ "key": f.key, "nonce": f.nonce, "hash": f.hash, "ageSecs": age }));
             return Ok(false);
         }
         // Lost: neither mined nor known to the node, its nonce unspent. The same call again, with the same nonce.
@@ -813,22 +1188,65 @@ impl Daemon {
                 return Ok(false);
             }
             // The call no longer passes (another relayer did it, a freeze, ...): dropped; its job is planned again.
-            let reason = eth::refusal_of(&e, "eth_call before sending again").map_or_else(|| e.to_string(), |r| r.to_string());
+            let reason =
+                eth::refusal_of(&e, "eth_call before sending again").map_or_else(|| e.to_string(), |r| r.to_string());
             log(&s, "inflight-dropped", json!({ "key": f.key, "reason": reason }));
+            Inflight::clear(&self.state)?;
+            return Ok(true);
+        }
+        let gas = match f.gas {
+            // The limit this transaction was first sent with, accepted then: it may be out there with it, and at most
+            // one transaction of this nonce can be mined. A --max-gas lowered since then applies to new sends only;
+            // refusing here kept the record, and with it every later duty, stuck (a second reviewer's L-1).
+            Some(gas) => {
+                if f.label == "release" && gas > self.max_gas {
+                    log(&s, "inflight-gas-above-ceiling", json!({ "key": f.key, "nonce": f.nonce, "gas": gas, "maxGas": self.max_gas }));
+                }
+                gas
+            }
+            // A record from before the ceiling: priced now. A release whose estimate is above it is dropped like a call
+            // that no longer passes (its nonce is unspent: nothing of it was mined), and its job's planning refuses it;
+            // an error here instead would stop every later duty at every round.
+            None => match self.with_gas(tx.clone(), alloy::eips::BlockId::latest(), &f.label).await {
+                Ok(t) => t.gas.expect("with_gas sets it"),
+                Err(e) if format!("{e:#}").contains("gas ceiling exceeded") => {
+                    log(&s, "inflight-dropped", json!({ "key": f.key, "reason": format!("{e:#}") }));
+                    Inflight::clear(&self.state)?;
+                    return Ok(true);
+                }
+                Err(e) => return Err(e),
+            },
+        };
+        f.gas = Some(gas);
+        f.save(&self.state)?;
+        // Priced again, as a first send is (a second reviewer's M-2), on either route (the module's own resend was
+        // not: a second worker's review): above --max-fee-per-gas it stays in flight for a later round; a release that
+        // no longer pays for itself is dropped, its job planned again (and waiting).
+        let (max_fee, priority) = self.fees().await.map_err(|e| anyhow!("{e:#} (kept in flight)"))?;
+        if let Err(e) = self.check_release_profit(Some(gas), max_fee, f.fee_wei) {
+            log(&s, "inflight-dropped", json!({ "key": f.key, "reason": format!("{e:#}") }));
             Inflight::clear(&self.state)?;
             return Ok(true);
         }
         if let Some(route) = self.logos.clone().filter(|r| logos && !r.fallback) {
             return self.resend_pinned(inbox, f, route).await;
         }
-        let tx = self.with_gas(tx, alloy::eips::BlockId::latest()).await?;
+        self.require_chain().await?;
         let sent = self
             .p
-            .send_transaction(tx.with_nonce(f.nonce))
+            .send_transaction(
+                tx.with_gas_limit(gas)
+                    .with_nonce(f.nonce)
+                    .with_chain_id(self.chain_id)
+                    .with_max_fee_per_gas(max_fee)
+                    .with_max_priority_fee_per_gas(priority),
+            )
             .await
             .map_err(|e| anyhow!("sending {} again (kept in flight): {e}", f.key))?;
         f.hash = Some(*sent.tx_hash());
         f.at = unix_now();
+        f.max_fee_per_gas = Some(max_fee);
+        f.max_priority_fee_per_gas = Some(priority);
         f.save(&self.state)?;
         log(&s, "inflight-resent", json!({ "key": f.key, "nonce": f.nonce, "hash": f.hash }));
         let rc = self.wait_receipt(f.hash.expect("set")).await?;
@@ -845,21 +1263,30 @@ impl Daemon {
     async fn resend_pinned(&mut self, inbox: &Path, mut f: Inflight, route: crate::logos_send::Route) -> Result<bool> {
         use crate::logos_send::Outcome;
         let s = self.sink.clone();
-        let (r2, vault, input, label, nonce) = (route.clone(), self.r.vault, f.input.clone(), f.label.clone(), f.nonce);
-        let opened = tokio::task::spawn_blocking(move || r2.open(vault, &input, &label, Some(nonce)))
+        let (r2, vault, input, label, nonce, gas) =
+            (route.clone(), self.r.vault, f.input.clone(), f.label.clone(), f.nonce, f.gas);
+        let opened = tokio::task::spawn_blocking(move || r2.open_with_gas(vault, &input, &label, Some(nonce), gas))
             .await
             .map_err(|e| anyhow!("the request to Logos Core did not finish (kept in flight): {e}"))?;
         let id = match opened {
             Ok(id) => id,
             Err(o) => {
-                log(&s, "inflight-resend-refused", json!({ "key": f.key, "nonce": f.nonce, "reason": format!("{o:?}") }));
+                log(
+                    &s,
+                    "inflight-resend-refused",
+                    json!({ "key": f.key, "nonce": f.nonce, "reason": format!("{o:?}") }),
+                );
                 return Ok(false);
             }
         };
         let earlier = f.request.replace(id.clone());
         f.at = unix_now();
         f.save(&self.state)?;
-        log(&s, "inflight-resent", json!({ "key": f.key, "nonce": f.nonce, "requestId": id, "pinned": true, "earlierRequest": earlier }));
+        log(
+            &s,
+            "inflight-resent",
+            json!({ "key": f.key, "nonce": f.nonce, "requestId": id, "pinned": true, "earlierRequest": earlier }),
+        );
         let r3 = route.clone();
         let outcome = tokio::task::spawn_blocking(move || r3.drive(&id, std::time::Instant::now()))
             .await
@@ -878,11 +1305,19 @@ impl Daemon {
                 // This request ended with nothing sent; the earlier one stays what the record follows.
                 f.request = earlier;
                 f.save(&self.state)?;
-                log(&s, "inflight-pending", json!({ "key": f.key, "nonce": f.nonce, "requestId": f.request, "reason": reason }));
+                log(
+                    &s,
+                    "inflight-pending",
+                    json!({ "key": f.key, "nonce": f.nonce, "requestId": f.request, "reason": reason }),
+                );
                 Ok(false)
             }
             Outcome::Unknown { reason, .. } => {
-                log(&s, "inflight-pending", json!({ "key": f.key, "nonce": f.nonce, "requestId": f.request, "reason": reason }));
+                log(
+                    &s,
+                    "inflight-pending",
+                    json!({ "key": f.key, "nonce": f.nonce, "requestId": f.request, "reason": reason }),
+                );
                 Ok(false)
             }
         }
@@ -969,7 +1404,7 @@ impl Daemon {
             }
             let input: Bytes = IRelayVault::finalizeAttestedCall { c: c.clone() }.abi_encode().into();
             let key = format!("finalizeAttested:{:#x}", c.newState);
-            match self.send(input, "finalizeAttested", &key, None).await {
+            match self.send(input, "finalizeAttested", &key, None, None).await {
                 Ok((rc, via)) => {
                     log(
                         &s,
@@ -994,7 +1429,7 @@ impl Daemon {
             }
             let input: Bytes = IRelayVault::claimOwedCall { token }.abi_encode().into();
             let key = format!("claimOwed:{token:#x}");
-            match self.send(input, "claimOwed", &key, None).await {
+            match self.send(input, "claimOwed", &key, None, None).await {
                 Ok((rc, via)) => {
                     log(
                         &s,
@@ -1051,7 +1486,11 @@ impl Daemon {
             };
             let age = unix_now().saturating_sub(f.at);
             if applied {
-                log(&s, "root-imported", json!({ "leafCount": f.leaf_count, "tx": f.tx, "applied": true, "recovered": true }));
+                log(
+                    &s,
+                    "root-imported",
+                    json!({ "leafCount": f.leaf_count, "tx": f.tx, "applied": true, "recovered": true }),
+                );
                 std::fs::remove_file(&inflight)?;
                 return Ok(true);
             }
@@ -1156,7 +1595,8 @@ impl Daemon {
                 let (req, input) =
                     self.r.plan_release(&self.p, v, &relayer::unhex(&journal)?, relayer::unhex(&seal)?.into()).await?;
                 let key = format!("release:{:#x}", req.nullifier);
-                let (rc, via) = self.send(input, "release", &key, name).await?;
+                let fee = self.release_fee(req.relayFee, req.token)?;
+                let (rc, via) = self.send(input, "release", &key, name, fee).await?;
                 self.tokens.insert(req.token);
                 let paid = relayer::relay_fee_paid(&rc, self.r.me);
                 Ok(json!({
@@ -1171,8 +1611,10 @@ impl Daemon {
                 };
                 let receipt: risc0_zkvm::Receipt = serde_json::from_value(receipt).context("not a receipt")?;
                 let journal = receipt.journal.bytes.clone();
-                // The relayer's own checks first: nothing is wrapped for a release it would not send.
-                self.r.plan_release(&self.p, v, &journal, Bytes::new()).await?;
+                // The relayer's own checks first: nothing is wrapped for a release it would not send (a token fee it
+                // cannot value included).
+                let (req, _) = self.r.plan_release(&self.p, v, &journal, Bytes::new()).await?;
+                self.release_fee(req.relayFee, req.token)?;
                 let image = eth::view(&self.p, self.r.vault, IRelayVault::releaseImageIdCall {}, None).await?;
                 let work = self.state.join("wrap").join(hex::encode(&sha2::Sha256::digest(&journal)[..8]));
                 let started = std::time::Instant::now();
@@ -1180,7 +1622,8 @@ impl Daemon {
                 let wrap_s = started.elapsed().as_secs_f64();
                 let (req, input) = self.r.plan_release(&self.p, v, &journal, seal.into()).await?;
                 let key = format!("release:{:#x}", req.nullifier);
-                let (rc, via) = self.send(input, "release", &key, name).await?;
+                let fee = self.release_fee(req.relayFee, req.token)?;
+                let (rc, via) = self.send(input, "release", &key, name, fee).await?;
                 self.tokens.insert(req.token);
                 let paid = relayer::relay_fee_paid(&rc, self.r.me);
                 Ok(json!({
@@ -1195,7 +1638,7 @@ impl Daemon {
                 let input = self.r.plan_candidate(&self.p, v, &journal, relayer::unhex(&seal)?.into()).await?;
                 let c = relayer::checkpoint_from_journal(&journal)?.checkpoint;
                 let key = format!("submitCandidate:{:#x}", c.newState);
-                let (rc, via) = self.send(input, "submitCandidate", &key, name).await?;
+                let (rc, via) = self.send(input, "submitCandidate", &key, name, None).await?;
                 Ok(
                     json!({ "kind": "candidate", "newState": c.newState, "burnRoot": c.burnRoot, "burnCount": c.burnCount, "tx": rc.transaction_hash, "gasUsed": rc.gas_used, "via": via.to_json() }),
                 )
@@ -1298,12 +1741,15 @@ fn sequencer(_cli: &Cli, _rpc: &str) -> Result<Zone> {
 /// binary's SIGTERM or SIGINT, the module's `stop`), after the round in progress. Every line goes to `sink`.
 pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Option<String>>) -> Result<()> {
     let url = cli.eth_rpc.clone().ok_or_else(|| anyhow!("--eth-rpc is required"))?;
+    let expected_chain_id = cli.chain_id.ok_or_else(|| anyhow!("--chain-id (or FERRATA_CHAIN_ID) is required"))?;
     // RISC Zero's dev mode makes fake receipts verify: a relayer paying gas drops under it pays real drops for fake
     // receipts. Refused unless asked for, on a sequencer at a loopback address (a local devnet).
     if cli.gasdrop_image_id.is_some() && risc0_zkvm::VerifierContext::default().dev_mode() {
-        let local = cli.sequencer.as_deref().and_then(|u| url::Url::parse(u).ok()).is_some_and(|u| {
-            matches!(u.host_str(), Some("127.0.0.1" | "localhost" | "[::1]" | "::1"))
-        });
+        let local = cli
+            .sequencer
+            .as_deref()
+            .and_then(|u| url::Url::parse(u).ok())
+            .is_some_and(|u| matches!(u.host_str(), Some("127.0.0.1" | "localhost" | "[::1]" | "::1")));
         ensure!(
             cli.accept_dev_mode_receipts && local,
             "RISC0_DEV_MODE is set: gas-drop receipts would verify without a proof; unset it, or on a local devnet add --accept-dev-mode-receipts (with --sequencer at a loopback address)"
@@ -1319,7 +1765,10 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
         );
         ensure!(!cli.import_roots, "--gas-drops-only makes no root imports (--import-roots)");
         ensure!(
-            cli.sequencer.is_some() && cli.gasdrop_image_id.is_some() && cli.lez_account.is_some() && cli.drop_amount > 0,
+            cli.sequencer.is_some()
+                && cli.gasdrop_image_id.is_some()
+                && cli.lez_account.is_some()
+                && cli.drop_amount > 0,
             "--gas-drops-only needs --sequencer, --gasdrop-image-id, --lez-account and --drop-amount"
         );
     }
@@ -1345,6 +1794,26 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
         _ => bail!("give --keystore and --password-file, or --unlocked on a local anvil, or --send-via logos --from"),
     };
     let r = Relayer { vault, me, accept_unpaid: cli.accept_unpaid };
+    // Before any network read or record: the state directory must be this chain's, vault's and account's. A gas-drop
+    // relayer sends no Ethereum transaction (its records are the zone's drops), so a new vault does not orphan them.
+    std::fs::create_dir_all(&cli.state)?;
+    let identity = StateIdentity { chain_id: expected_chain_id, vault, relayer: me };
+    if !cli.gas_drops_only {
+        check_state(&cli.state, &identity)?;
+        // A directory from before the binding knows no chain: its in-flight call, resolved or resent here, would be
+        // another chain's if this start is pointed elsewhere (a second worker's review). Adopted only on the operator's
+        // word; one with no record in flight is bound by its first successful start like a new one.
+        ensure!(
+            cli.adopt_state || cli.state.join("identity.json").exists() || !Inflight::path(&cli.state).exists(),
+            "the state directory {} is from before state directories were bound to a chain and holds a transaction in \
+             flight: start once with --adopt-state if chain {}, vault {:#x} and account {:#x} are the ones that wrote \
+             it; otherwise move the directory aside",
+            cli.state.display(),
+            identity.chain_id,
+            identity.vault,
+            identity.relayer
+        );
+    }
     // The start-up reads, retried while the endpoint fails (it may be down, rate-limited or behind when the daemon
     // starts: R.06), up to --startup-wait seconds; a wrong chain, a node that is not anvil for --unlocked, or a
     // vault that is not one stop it at once.
@@ -1354,22 +1823,27 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
         let attempt: Result<std::result::Result<(relayer::VaultView, bool), String>> = async {
             if unlocked {
                 // anvil answers anvil_nodeInfo; a public node does not, and must never be asked to sign.
-                if let Err(e) = p.raw_request::<_, serde_json::Value>("anvil_nodeInfo".into(), Vec::<u64>::new()).await {
+                if let Err(e) = p.raw_request::<_, serde_json::Value>("anvil_nodeInfo".into(), Vec::<u64>::new()).await
+                {
                     if e.as_error_resp().is_some() {
                         let chain = p.get_chain_id().await?;
-                        return Ok(Err(format!("--unlocked needs a local anvil (chain {chain} answers no anvil_nodeInfo)")));
+                        return Ok(Err(format!(
+                            "--unlocked needs a local anvil (chain {chain} answers no anvil_nodeInfo)"
+                        )));
                     }
                     return Err(e.into());
                 }
             }
             let v = r.view(&p).await?;
-            if let Err(e) = relayer::require_chain(&v, cli.chain_id) {
+            if let Err(e) = relayer::require_chain(&v, Some(expected_chain_id)) {
                 return Ok(Err(format!("{e:#}")));
             }
             let mode = eth::view(&p, vault, IRelayVault::modeCall {}, None).await;
             match mode {
                 Ok(m) => Ok(Ok((v, m == 1))),
-                Err(e) if format!("{e:#}").contains("revert") => Ok(Err(format!("{vault} is not a FerrataVault: {e:#}"))),
+                Err(e) if format!("{e:#}").contains("revert") => {
+                    Ok(Err(format!("{vault} is not a FerrataVault: {e:#}")))
+                }
                 Err(e) => Err(e),
             }
         }
@@ -1378,11 +1852,17 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
             Ok(Ok(x)) => break x,
             Ok(Err(stop_now)) => bail!(stop_now),
             Err(e) if t0.elapsed().as_secs() < cli.startup_wait && stop.borrow().is_none() => {
-                log(&sink, "waiting-for-rpc", json!({ "reason": format!("{e:#}"), "waitedSecs": t0.elapsed().as_secs() }));
+                log(
+                    &sink,
+                    "waiting-for-rpc",
+                    json!({ "reason": format!("{e:#}"), "waitedSecs": t0.elapsed().as_secs() }),
+                );
                 tokio::time::sleep(Duration::from_secs(delay)).await;
                 delay = (delay * 2).min(30);
             }
-            Err(e) => return Err(e.context(format!("the Ethereum endpoint did not answer within {} s", cli.startup_wait))),
+            Err(e) => {
+                return Err(e.context(format!("the Ethereum endpoint did not answer within {} s", cli.startup_wait)))
+            }
         }
     };
     let logos = if logos {
@@ -1408,6 +1888,11 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
         let lock = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(cli.state.join("lock"))?;
         lock.try_lock()
             .map_err(|_| anyhow!("another ferrata-relayer runs on {} (its lock is held)", cli.state.display()))?;
+        // The endpoint has shown the pinned chain and the vault (the start-up reads above): the directory is now this
+        // chain's, vault's and account's.
+        if !cli.gas_drops_only {
+            record_state(&cli.state, &identity)?;
+        }
         Some(lock)
     } else {
         None
@@ -1449,7 +1934,13 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
         max_job_age: cli.max_job_age,
         wrap_command: cli.wrap_command.clone(),
         receipt_timeout: cli.receipt_timeout,
+        chain_id: expected_chain_id,
+        replace_after: cli.replace_after,
+        max_fee_per_gas: cli.max_fee_per_gas,
         import_wait: cli.import_wait,
+        max_gas: cli.max_gas,
+        token_rates: cli.token_wei_per_unit.iter().map(|&(t, wei, units)| (t, (wei, units))).collect(),
+        profit_margin_bps: cli.profit_margin_bps,
         fence: Fence::load(&cli.state),
         at: None,
         import_roots: cli.import_roots,
@@ -1468,7 +1959,9 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
         "start",
         json!({ "vault": vault, "relayer": me, "chainId": v.chain_id, "configId": v.cid, "finalState": v.final_state,
                 "gasDrops": zone_kind == Some("sequencer"), "zone": zone_kind, "importRoots": cli.import_roots,
-                "importEvery": cli.import_every,
+                "importEvery": cli.import_every, "maxGas": d.max_gas, "profitMarginBps": d.profit_margin_bps,
+                "tokenWeiPerUnit": d.token_rates.iter().map(|(t, (w, u))| (format!("{t:#x}"), format!("{w}/{u}")))
+                    .collect::<std::collections::BTreeMap<_, _>>(),
                 "sendVia": d.logos.as_ref().map_or_else(|| json!("plain"), |r| json!({ "path": "logos",
                     "module": crate::logos_send::TX_SENDER, "from": r.from, "fallback": r.fallback })) }),
     );
@@ -1487,6 +1980,7 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
                     "finalState": v.final_state, "checkpoints": finalized.to_string(),
                     "candidates": candidates.iter().map(|(c, at)| json!({ "newState": c.newState, "readyAt": at })).collect::<Vec<_>>(),
                     "balanceWei": balance.to_string(), "owedWei": owed.to_string(), "drops": book.drops.len(),
+                    "maxGas": d.max_gas, "profitMarginBps": d.profit_margin_bps,
                 }),
             );
         }
@@ -1495,7 +1989,9 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
                 bail!("collect-fees needs a zone: --sequencer, or --lez-devnet for the devnet")
             };
             let token = token.into_array();
-            match relayer::plan_fee_collection(&*zone, &d.p, ctx, token, limit.unwrap_or(u128::MAX), record_slot).await? {
+            match relayer::plan_fee_collection(&*zone, &d.p, ctx, token, limit.unwrap_or(u128::MAX), record_slot)
+                .await?
+            {
                 relayer::FeeCollection::Waiting { reason } => {
                     log(&sink, "lez-fee-collection-waiting", json!({ "token": hx(&token), "reason": reason }));
                 }
@@ -1522,7 +2018,8 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
                     let tx = zone.submit(&plan.call).await?;
                     // Applied when fees(cid, token) holds what the dry run said the collection writes.
                     let at = ferrata_lez_bridge_wire::fees_actor(ctx.program, &ctx.cid, &token);
-                    let applied = matches!(lez::read(&*zone, at).await?, Some(BridgeState::Fees(f)) if f == plan.writes);
+                    let applied =
+                        matches!(lez::read(&*zone, at).await?, Some(BridgeState::Fees(f)) if f == plan.writes);
                     let after = held(lez::read(&*zone, recipient).await?);
                     fields["tx"] = json!(tx);
                     fields["applied"] = json!(applied);
@@ -1575,4 +2072,896 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use alloy::providers::ProviderBuilder;
+    use std::sync::Mutex;
+    use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+
+    #[test]
+    fn replacement_bumps_both_fee_fields_and_obeys_the_ceiling() {
+        let (max, priority) = replacement_fees(800_000_000, 80_000_000, 1_000_000_000).unwrap();
+        assert_eq!((max, priority), (900_000_000, 90_000_000));
+        assert!(replacement_fees(900_000_000, 90_000_000, 1_000_000_000).is_err());
+        assert_eq!(replacement_fees(1, 0, 100).unwrap(), (2, 0));
+        assert!(replacement_fees(1, 2, 100).is_err());
+    }
+
+    /// A second reviewer's L-1: every bump is at least 12.5% (8 x new >= 9 x old), for values that are not multiples
+    /// of eight too, and an overflow is an error, not a wrap.
+    #[test]
+    fn replacement_fees_never_round_below_twelve_and_a_half_percent() {
+        for old in [1u128, 2, 7, 8, 9, 10, 15, 16, 17, 1_000_000_007, 99_999_999_999, u128::MAX / 9] {
+            let (max, priority) = replacement_fees(old, old, u128::MAX).unwrap();
+            assert_eq!(max, priority);
+            assert!(U256::from(max) * U256::from(8u8) >= U256::from(old) * U256::from(9u8), "{old} -> {max}");
+            assert!(max > old);
+        }
+        assert_eq!(replacement_fees(9, 9, 100).unwrap(), (11, 11), "9 + ceil(9/8)");
+        assert_eq!(replacement_fees(10, 10, 100).unwrap(), (12, 12), "10 + ceil(10/8)");
+        assert!(replacement_fees(u128::MAX - 1, 0, u128::MAX).is_err(), "an overflow is refused");
+    }
+
+    /// C-8: a missing pin fails before transport or key use; it is not silently inferred from the RPC.
+    #[tokio::test]
+    async fn chain_id_must_be_configured() {
+        let cli = Cli::try_parse_from([
+            "ferrata-relayer",
+            "--eth-rpc",
+            "http://127.0.0.1:1",
+            "--vault",
+            "0x0000000000000000000000000000000000000001",
+            "status",
+        ])
+        .unwrap();
+        let (_stop_tx, stop_rx) = tokio::sync::watch::channel(None);
+        let sink: Sink = Arc::new(|_| {});
+        let error = run(cli, sink, stop_rx).await.unwrap_err().to_string();
+        assert!(error.contains("--chain-id (or FERRATA_CHAIN_ID) is required"), "{error}");
+    }
+
+    struct Anvil(std::process::Child);
+    impl Drop for Anvil {
+        fn drop(&mut self) {
+            let _ = self.0.kill();
+            let _ = self.0.wait();
+        }
+    }
+
+    /// C-7 on an actual node: a pending transaction is left alone before --replace-after, an
+    /// insufficient ceiling refuses to move the hash, and an allowed replacement keeps nonce and input.
+    #[tokio::test]
+    async fn pending_transaction_is_replaced_only_after_its_timeout_and_below_the_cap() {
+        use alloy::{consensus::Transaction as _, signers::local::PrivateKeySigner};
+        use std::process::{Command, Stdio};
+        // The port is free when it is chosen, but another test's stand-in endpoint (bound to port 0 in this same
+        // process) can take it before anvil does: the endpoint must answer as anvil, or another port is tried.
+        let mut started = None;
+        for _ in 0..5 {
+            let Ok(listener) = std::net::TcpListener::bind("127.0.0.1:0") else { return };
+            let port = listener.local_addr().unwrap().port();
+            drop(listener);
+            let Ok(child) = Command::new("anvil")
+                .args(["--port", &port.to_string(), "--silent"])
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+            else {
+                eprintln!("anvil is not on PATH: pending replacement test not run");
+                return;
+            };
+            let guard = Anvil(child);
+            let url = format!("http://127.0.0.1:{port}");
+            let probe = eth::provider(&url).unwrap();
+            let mut version = None;
+            for _ in 0..100 {
+                if let Ok(v) = probe.get_client_version().await {
+                    version = Some(v);
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+            if version.is_some_and(|v| v.to_lowercase().contains("anvil")) {
+                started = Some((guard, url));
+                break;
+            }
+        }
+        let (_anvil, url) = started.expect("anvil did not start on a port of its own in five tries");
+        let signer = PrivateKeySigner::random();
+        let me = signer.address();
+        let p = eth::signing_provider(&url, signer).unwrap();
+        let plain = eth::provider(&url).unwrap();
+        let chain_id = plain.get_chain_id().await.unwrap();
+        let _: () = plain
+            .raw_request("anvil_setBalance".into(), (me, alloy::primitives::U256::from(10u128.pow(19))))
+            .await
+            .unwrap();
+        let _: serde_json::Value = plain.raw_request("evm_setAutomine".into(), (false,)).await.unwrap();
+        let vault = Address::with_last_byte(0x42);
+        let input = Bytes::from_static(&[1, 2, 3, 4]);
+        let old_max = 8_000_000_000u128;
+        let old_priority = 1_000_000_000u128;
+        let pending = p
+            .send_transaction(
+                TransactionRequest::default()
+                    .with_from(me)
+                    .with_to(vault)
+                    .with_input(input.clone())
+                    .with_nonce(0)
+                    .with_gas_limit(50_000)
+                    .with_max_fee_per_gas(old_max)
+                    .with_max_priority_fee_per_gas(old_priority),
+            )
+            .await
+            .unwrap();
+        let old_hash = *pending.tx_hash();
+        let dir = std::env::temp_dir().join(format!("ferrata-relayerd-replacement-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let inbox = dir.join("inbox");
+        std::fs::create_dir_all(&inbox).unwrap();
+        let f = Inflight {
+            key: "test:pending".into(),
+            label: "test".into(),
+            job: None,
+            input: input.clone(),
+            gas: Some(50_000),
+            nonce: 0,
+            hash: Some(old_hash),
+            at: unix_now(),
+            from_block: 0,
+            via: None,
+            request: None,
+            max_fee_per_gas: Some(old_max),
+            max_priority_fee_per_gas: Some(old_priority),
+            // A fee that does not pay for the bump (an independent review's M-2): the bump is sent all the same,
+            // within the ceiling, and said to be at a loss, rather than wedging the relayer.
+            fee_wei: Some(U256::from(1u64)),
+        };
+        f.save(&dir).unwrap();
+        let lines = Arc::new(std::sync::Mutex::new(Vec::<Value>::new()));
+        let captured = lines.clone();
+        let sink: Sink = Arc::new(move |v| captured.lock().unwrap().push(v));
+        let mut d = Daemon {
+            p: p.clone(),
+            r: Relayer { vault, me, accept_unpaid: false },
+            state: dir.clone(),
+            from_block: 0,
+            zone: None,
+            gasdrop_image_id: None,
+            lez_me: None,
+            drop_amount: 0,
+            drop_wait: 0,
+            drop_max_sends: 0,
+            tokens: Default::default(),
+            rule_b: false,
+            gas_drops_only: false,
+            max_job_age: 0,
+            wrap_command: None,
+            receipt_timeout: 5,
+            chain_id,
+            replace_after: 3600,
+            max_fee_per_gas: old_max,
+            import_wait: 0,
+            max_gas: 600_000,
+            profit_margin_bps: Some(1_000),
+            token_rates: Default::default(),
+            fence: Fence::default(),
+            at: None,
+            import_roots: false,
+            import_every: 0,
+            import_done: None,
+            logos: None,
+            sink,
+        };
+        assert!(!d.resolve_inflight(&inbox).await.unwrap(), "the configured wait has not elapsed");
+        assert_eq!(Inflight::load(&dir).unwrap().unwrap().hash, Some(old_hash));
+        d.replace_after = 0;
+        let refused = d.resolve_inflight(&inbox).await.expect_err("the fee ceiling must stop the replacement");
+        assert!(refused.to_string().contains("fee ceiling"), "{refused:#}");
+        assert_eq!(Inflight::load(&dir).unwrap().unwrap().hash, Some(old_hash));
+        d.max_fee_per_gas = 100_000_000_000;
+        let miner = plain.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            let _: serde_json::Value = miner.raw_request("evm_setAutomine".into(), (true,)).await.unwrap();
+            let _: serde_json::Value = miner.raw_request("evm_mine".into(), ()).await.unwrap();
+        });
+        assert!(d.resolve_inflight(&inbox).await.unwrap());
+        let new_hash = lines.lock().unwrap().iter().find(|v| v["event"] == "inflight-replaced").unwrap()["hash"]
+            .as_str()
+            .unwrap()
+            .parse::<B256>()
+            .unwrap();
+        assert_ne!(new_hash, old_hash);
+        let replacement = plain.get_transaction_by_hash(new_hash).await.unwrap().unwrap();
+        assert_eq!(replacement.nonce(), 0, "the duty kept its nonce");
+        assert_eq!(replacement.input(), &input, "the duty kept its calldata");
+        assert_eq!(replacement.to(), Some(vault));
+        assert_eq!(alloy::consensus::Transaction::max_fee_per_gas(&replacement), old_max * 9 / 8);
+        assert_eq!(replacement.max_priority_fee_per_gas(), Some(old_priority * 9 / 8));
+        assert!(Inflight::load(&dir).unwrap().is_none());
+        let replaced = lines.lock().unwrap().iter().find(|v| v["event"] == "inflight-replaced").cloned().unwrap();
+        assert!(replaced["atALoss"].as_str().is_some_and(|r| r.contains("not profitable")), "{replaced}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    const HASH: &str = "0x1111111111111111111111111111111111111111111111111111111111111111";
+
+    #[derive(Clone)]
+    struct RpcState {
+        estimate: u64,
+        gas_price: u128,
+        sent: std::sync::Arc<Mutex<Vec<Value>>>,
+        calls: std::sync::Arc<Mutex<Vec<String>>>,
+        /// `eth_chainId`'s answers in order; once used up, `chain_id`.
+        chain_ids: std::sync::Arc<Mutex<std::collections::VecDeque<u64>>>,
+        chain_id: std::sync::Arc<std::sync::atomic::AtomicU64>,
+        /// Every signed transaction `eth_sendRawTransaction` was given.
+        raw: std::sync::Arc<Mutex<Vec<alloy::consensus::TxEnvelope>>>,
+        /// `eth_getTransactionReceipt` answers null (a transaction the node lost).
+        no_receipt: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    }
+
+    struct Rpc {
+        url: String,
+        state: RpcState,
+        task: tokio::task::JoinHandle<()>,
+    }
+
+    impl RpcState {
+        fn answer(&self, request: &Value) -> Value {
+            let method = request["method"].as_str().unwrap_or_default();
+            self.calls.lock().unwrap().push(method.to_string());
+            let result = match method {
+                "eth_chainId" => {
+                    let next = self.chain_ids.lock().unwrap().pop_front();
+                    json!(format!("0x{:x}", next.unwrap_or_else(|| self.chain_id.load(std::sync::atomic::Ordering::SeqCst))))
+                }
+                "eth_feeHistory" => json!({
+                    "oldestBlock": "0x1",
+                    "baseFeePerGas": [format!("0x{:x}", self.gas_price), format!("0x{:x}", self.gas_price)],
+                    "gasUsedRatio": [0.5],
+                    "reward": [[format!("0x{:x}", 1_000_000u64)]]
+                }),
+                "eth_blockNumber" => json!("0x1"),
+                "eth_getTransactionByHash" => Value::Null,
+                "eth_sendRawTransaction" => {
+                    use alloy::eips::eip2718::Decodable2718 as _;
+                    let hex = request["params"][0].as_str().unwrap_or_default();
+                    let bytes = alloy::primitives::hex::decode(hex).unwrap_or_default();
+                    let tx = alloy::consensus::TxEnvelope::decode_2718(&mut bytes.as_slice()).expect("a signed transaction");
+                    self.raw.lock().unwrap().push(tx);
+                    json!(HASH)
+                }
+                "eth_call" => json!("0x"),
+                "eth_estimateGas" => json!(format!("0x{:x}", self.estimate)),
+                "eth_gasPrice" => json!(format!("0x{:x}", self.gas_price)),
+                "eth_getTransactionCount" => json!("0x0"),
+                "eth_sendTransaction" => {
+                    self.sent.lock().unwrap().push(request["params"][0].clone());
+                    json!(HASH)
+                }
+                "eth_getTransactionReceipt" if self.no_receipt.load(std::sync::atomic::Ordering::SeqCst) => Value::Null,
+                "eth_getTransactionReceipt" => json!({
+                    "transactionHash": HASH,
+                    "transactionIndex": "0x0",
+                    "blockHash": HASH,
+                    "blockNumber": "0x1",
+                    "from": Address::repeat_byte(1),
+                    "to": Address::repeat_byte(2),
+                    "cumulativeGasUsed": json!(format!("0x{:x}", self.estimate)),
+                    "gasUsed": json!(format!("0x{:x}", self.estimate)),
+                    "contractAddress": Value::Null,
+                    "logs": [],
+                    "logsBloom": format!("0x{}", "00".repeat(256)),
+                    "status": "0x1",
+                    "effectiveGasPrice": json!(format!("0x{:x}", self.gas_price)),
+                    "type": "0x0"
+                }),
+                _ => {
+                    return json!({ "jsonrpc": "2.0", "id": request["id"], "error": { "code": -32601, "message": method } })
+                }
+            };
+            json!({ "jsonrpc": "2.0", "id": request["id"], "result": result })
+        }
+    }
+
+    impl Rpc {
+        async fn new(estimate: u64, gas_price: u128) -> Self {
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let url = format!("http://{}", listener.local_addr().unwrap());
+            let state = RpcState {
+                estimate,
+                gas_price,
+                sent: std::sync::Arc::new(Mutex::new(Vec::new())),
+                calls: std::sync::Arc::new(Mutex::new(Vec::new())),
+                chain_ids: Default::default(),
+                chain_id: std::sync::Arc::new(std::sync::atomic::AtomicU64::new(31_337)),
+                raw: Default::default(),
+                no_receipt: Default::default(),
+            };
+            let server = state.clone();
+            let task = tokio::spawn(async move {
+                loop {
+                    let Ok((mut stream, _)) = listener.accept().await else { break };
+                    let state = server.clone();
+                    tokio::spawn(async move {
+                        let mut bytes = Vec::new();
+                        let mut chunk = [0u8; 4096];
+                        let body_start;
+                        loop {
+                            let Ok(n) = stream.read(&mut chunk).await else { return };
+                            if n == 0 {
+                                return;
+                            }
+                            bytes.extend_from_slice(&chunk[..n]);
+                            if let Some(at) = bytes.windows(4).position(|w| w == b"\r\n\r\n") {
+                                body_start = at + 4;
+                                break;
+                            }
+                        }
+                        let headers = String::from_utf8_lossy(&bytes[..body_start]);
+                        let length = headers
+                            .lines()
+                            .find_map(|l| {
+                                l.to_ascii_lowercase()
+                                    .strip_prefix("content-length:")
+                                    .map(str::trim)
+                                    .map(str::to_string)
+                            })
+                            .and_then(|n| n.parse::<usize>().ok())
+                            .unwrap_or(0);
+                        while bytes.len() < body_start + length {
+                            let Ok(n) = stream.read(&mut chunk).await else { return };
+                            if n == 0 {
+                                return;
+                            }
+                            bytes.extend_from_slice(&chunk[..n]);
+                        }
+                        let Ok(request) = serde_json::from_slice::<Value>(&bytes[body_start..body_start + length])
+                        else {
+                            return;
+                        };
+                        let answer = serde_json::to_vec(&state.answer(&request)).unwrap();
+                        let head = format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", answer.len());
+                        let _ = stream.write_all(head.as_bytes()).await;
+                        let _ = stream.write_all(&answer).await;
+                    });
+                }
+            });
+            Self { url, state, task }
+        }
+
+        fn broadcast_count(&self) -> usize {
+            self.state.sent.lock().unwrap().len()
+        }
+    }
+
+    impl Drop for Rpc {
+        fn drop(&mut self) {
+            self.task.abort();
+        }
+    }
+
+    fn daemon(rpc: &Rpc, name: &str, max_gas: u64) -> Daemon {
+        let state = std::env::temp_dir().join(format!("ferrata-relayerd-tests-{}", std::process::id())).join(name);
+        let _ = std::fs::remove_dir_all(&state);
+        std::fs::create_dir_all(&state).unwrap();
+        let p = ProviderBuilder::new().disable_recommended_fillers().connect_http(rpc.url.parse().unwrap()).erased();
+        Daemon {
+            p,
+            r: Relayer { vault: Address::repeat_byte(2), me: Address::repeat_byte(1), accept_unpaid: false },
+            state,
+            from_block: 0,
+            zone: None,
+            gasdrop_image_id: None,
+            lez_me: None,
+            drop_amount: 0,
+            drop_wait: 1,
+            drop_max_sends: 1,
+            tokens: Default::default(),
+            rule_b: true,
+            gas_drops_only: false,
+            max_job_age: 60,
+            wrap_command: None,
+            receipt_timeout: 2,
+            chain_id: 31_337,
+            replace_after: 180,
+            max_fee_per_gas: 100_000_000_000,
+            import_wait: 60,
+            max_gas,
+            profit_margin_bps: Some(1_000),
+            token_rates: Default::default(),
+            fence: Fence::default(),
+            at: None,
+            import_roots: false,
+            import_every: 3_600,
+            import_done: None,
+            logos: None,
+            sink: Arc::new(|_| {}),
+        }
+    }
+
+    async fn release(d: &mut Daemon, fee: u64) -> Result<(TransactionReceipt, crate::logos_send::Via)> {
+        d.send(Bytes::from_static(&[1, 2, 3, 4]), "release", "release:test", None, Some(U256::from(fee))).await
+    }
+
+    #[tokio::test]
+    async fn relayerd_refuses_an_over_ceiling_estimate_before_broadcast() -> Result<()> {
+        let rpc = Rpc::new(3_000_000, 1_000_000_000).await;
+        let mut d = daemon(&rpc, "over-ceiling", 600_000);
+        let error = release(&mut d, 1_000_000_000_000_000).await.unwrap_err();
+        let reason = format!("{error:#}");
+        assert!(reason.contains("gas ceiling exceeded"), "{reason}");
+        assert!(!relayer::temporary(&reason), "a call that needs more gas than the ceiling is refused, not retried");
+        assert!(reason.contains("estimate 3000000"), "{reason}");
+        assert_eq!(rpc.broadcast_count(), 0, "an over-ceiling release must never be broadcast");
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn relayerd_refuses_an_unprofitable_release_before_broadcast() -> Result<()> {
+        let rpc = Rpc::new(400_000, 1_000_000_000).await;
+        let mut d = daemon(&rpc, "unprofitable", 600_000);
+        let error = release(&mut d, 1_000_000_000_000).await.unwrap_err();
+        let reason = format!("{error:#}");
+        assert!(reason.contains("not profitable at the current gas price"), "{reason}");
+        // A second reviewer's M-3: a price is not a final refusal; the job waits in the inbox (until --max-job-age)
+        // while an over-ceiling gas estimate stays one.
+        assert!(relayer::temporary(&reason), "a temporary gas price must not refuse a valid release for good");
+        // 540,000 gas at maxFeePerGas 2 x 1 gwei + 0.001 gwei, plus 10%.
+        assert!(reason.contains("needs a relay fee of at least 1188594000000000 wei"), "{reason}");
+        assert!(reason.contains("release pays 1000000000000 wei"), "{reason}");
+        assert_eq!(rpc.broadcast_count(), 0, "an unprofitable release must never be broadcast");
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn relayerd_sends_a_profitable_release_with_the_bounded_limit() -> Result<()> {
+        let rpc = Rpc::new(426_340, 1_000_000_000).await;
+        let mut d = daemon(&rpc, "normal-release", 600_000);
+        let receipt = rpc.state.answer(&json!({ "id": 1, "method": "eth_getTransactionReceipt", "params": [HASH] }));
+        let _: TransactionReceipt = serde_json::from_value(receipt["result"].clone())?;
+        release(&mut d, 10_000_000_000_000_000).await?;
+        assert_eq!(rpc.broadcast_count(), 1);
+        assert!(rpc.state.calls.lock().unwrap().iter().any(|m| m == "eth_feeHistory"), "the fees were not estimated");
+        let sent = rpc.state.sent.lock().unwrap();
+        assert_eq!(sent[0]["gas"], "0x8c322"); // 426,340 x 1.30 + 20,000 = 574,242.
+        assert_eq!(sent[0]["nonce"], "0x0");
+        // A second reviewer's M-2: the transaction carries the fee fields the check priced (2 x 1 gwei + 0.001 gwei).
+        assert_eq!(sent[0]["maxFeePerGas"], "0x7744d640");
+        assert_eq!(sent[0]["maxPriorityFeePerGas"], "0xf4240");
+        let f = Inflight::load(&d.state)?.expect("journaled");
+        assert_eq!((f.max_fee_per_gas, f.max_priority_fee_per_gas), (Some(2_001_000_000), Some(1_000_000)));
+        assert_eq!(f.fee_wei, Some(U256::from(10_000_000_000_000_000u64)));
+        let recorded_gas = u64::from_str_radix(sent[0]["gas"].as_str().unwrap().trim_start_matches("0x"), 16)?;
+        assert!(recorded_gas <= d.max_gas);
+        assert_eq!(Inflight::load(&d.state)?.and_then(|f| f.gas), Some(recorded_gas));
+        Ok(())
+    }
+
+    /// A second reviewer's M-1: a send is signed for the pinned chain, whatever an `eth_chainId` answer after the
+    /// guard says. alloy's chain-id filler asks once and keeps the answer for the provider's life, so without the pin in
+    /// the request the first send would be signed for the other chain and every later one too.
+    #[tokio::test]
+    async fn relayerd_signs_with_the_pinned_chain_id_not_a_later_answer() -> Result<()> {
+        use alloy::consensus::Transaction as _;
+        use alloy::signers::local::PrivateKeySigner;
+        let rpc = Rpc::new(400_000, 1_000_000_000).await;
+        // The two guards of the first send (Daemon::send and send_plain) see the pinned chain; every later answer is
+        // chain 1 until the endpoint is "back".
+        rpc.state.chain_ids.lock().unwrap().extend([31_337, 31_337]);
+        rpc.state.chain_id.store(1, std::sync::atomic::Ordering::SeqCst);
+        let signer = PrivateKeySigner::random();
+        let mut d = daemon(&rpc, "pinned-chain", 600_000);
+        d.r.me = signer.address();
+        d.p = eth::signing_provider(&rpc.url, signer)?;
+        release(&mut d, 10_000_000_000_000_000).await?;
+        // The endpoint answers the pinned chain again: a later send must carry it too (no cached chain 1).
+        rpc.state.chain_id.store(31_337, std::sync::atomic::Ordering::SeqCst);
+        Inflight::clear(&d.state)?;
+        d.send(Bytes::from_static(&[5, 6, 7, 8]), "release", "release:second", None, Some(U256::from(10u64.pow(16))))
+            .await?;
+        let raw = rpc.state.raw.lock().unwrap();
+        assert_eq!(raw.len(), 2, "both sends were signed here");
+        assert_eq!(raw[0].chain_id(), Some(31_337), "the first send was signed for another chain");
+        assert_eq!(raw[1].chain_id(), Some(31_337), "a later send kept another chain's id");
+        Ok(())
+    }
+
+    /// The same for `ferrata`'s own sends (`eth::send`: deposits, approvals, releases).
+    #[tokio::test]
+    async fn eth_send_signs_with_the_pinned_chain_id() -> Result<()> {
+        use alloy::consensus::Transaction as _;
+        use alloy::signers::local::PrivateKeySigner;
+        let rpc = Rpc::new(50_000, 1_000_000_000).await;
+        rpc.state.chain_ids.lock().unwrap().push_back(31_337); // eth::send's guard
+        rpc.state.chain_id.store(1, std::sync::atomic::Ordering::SeqCst);
+        let signer = PrivateKeySigner::random();
+        let p = eth::signing_provider(&rpc.url, signer.clone())?;
+        // Only the signed bytes matter here: the stand-in serves no confirmations, so the wait is cut short.
+        let _ = tokio::time::timeout(
+            Duration::from_secs(3),
+            eth::send(&p, 31_337, signer.address(), Address::repeat_byte(2), Bytes::new(), U256::ZERO, 1),
+        )
+        .await;
+        let raw = rpc.state.raw.lock().unwrap();
+        assert_eq!(raw.len(), 1, "the send was signed");
+        assert_eq!(raw[0].chain_id(), Some(31_337), "eth::send signed for the endpoint's later answer");
+        Ok(())
+    }
+
+    /// A second reviewer's M-2: a price above --max-fee-per-gas sends nothing (and is not a final refusal), and a lost
+    /// release is priced again before it is resent: dropped when its fee no longer covers it, resent with the priced
+    /// fee fields when it does.
+    #[tokio::test]
+    async fn sends_are_priced_at_their_signed_max_fee_and_a_lost_release_again() -> Result<()> {
+        let rpc = Rpc::new(426_340, 1_000_000_000).await;
+        let mut d = daemon(&rpc, "priced", 1_000_000);
+        // The estimate is 2.001 gwei (twice the 1 gwei base fee, plus 0.001 gwei): a ceiling below the base fee and the
+        // priority fee (1.001 gwei) waits, sending nothing, and is not a final refusal.
+        d.max_fee_per_gas = 1_000_000_000;
+        let error = release(&mut d, 10_000_000_000_000_000).await.unwrap_err();
+        assert!(format!("{error:#}").contains("above --max-fee-per-gas"), "{error:#}");
+        assert!(relayer::temporary(&format!("{error:#}")), "a price spike must not refuse the job for good");
+        assert_eq!(rpc.broadcast_count(), 0);
+        // A ceiling between the two is the maxFeePerGas signed (a second review of these fixes: refusing it held a
+        // send a block would take).
+        d.max_fee_per_gas = 1_500_000_000;
+        release(&mut d, 10_000_000_000_000_000).await?;
+        assert_eq!(rpc.state.sent.lock().unwrap()[0]["maxFeePerGas"], "0x59682f00", "clamped to 1.5 gwei");
+        rpc.state.sent.lock().unwrap().clear();
+        Inflight::clear(&d.state)?;
+        d.max_fee_per_gas = 100_000_000_000;
+        let lost = |fee: u64| Inflight {
+            key: "release:lost".into(),
+            label: "release".into(),
+            job: Some("job.json".into()),
+            input: Bytes::from_static(&[9]),
+            gas: Some(574_242),
+            nonce: 0,
+            hash: None,
+            at: unix_now(),
+            from_block: 0,
+            via: None,
+            request: None,
+            max_fee_per_gas: None,
+            max_priority_fee_per_gas: None,
+            fee_wei: Some(U256::from(fee)),
+        };
+        let inbox = d.state.join("inbox");
+        std::fs::create_dir_all(&inbox)?;
+        lost(1_000_000_000_000).save(&d.state)?;
+        assert!(d.resolve_inflight(&inbox).await?, "an unpaying lost release is dropped, its job planned again");
+        assert!(Inflight::load(&d.state)?.is_none());
+        assert_eq!(rpc.broadcast_count(), 0, "a lost release that no longer pays is not resent");
+        lost(10_000_000_000_000_000).save(&d.state)?;
+        let _ = d.resolve_inflight(&inbox).await;
+        let sent = rpc.state.sent.lock().unwrap();
+        assert_eq!(sent.len(), 1, "a lost release that still pays is resent");
+        assert_eq!((sent[0]["maxFeePerGas"].as_str(), sent[0]["gas"].as_str()), (Some("0x7744d640"), Some("0x8c322")));
+        Ok(())
+    }
+
+    // A fake Logos Core for the route through tx_sender_module: every call it saw, and a broadcast for every request.
+    static LOGOS_SEEN: Mutex<Vec<(String, Value)>> = Mutex::new(Vec::new());
+    // The tests that read LOGOS_SEEN run one at a time.
+    static LOGOS_SERIAL: Mutex<()> = Mutex::new(());
+
+    fn logos_fake(_module: &str, method: &str, args: &Value, _t: Duration) -> std::result::Result<String, String> {
+        LOGOS_SEEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push((method.to_string(), args.clone()));
+        Ok(match method {
+            "send" => json!({ "ok": true, "pending": true, "requestId": "r1", "handle": "h1" }),
+            "send_status" => json!({ "ok": true, "status": "broadcast", "final": true, "hashes": [HASH], "hash": HASH }),
+            other => json!({ "ok": false, "error": format!("the fake answers no {other}") }),
+        }
+        .to_string())
+    }
+
+    /// A second reviewer's L-2: the route through `tx_sender_module` is priced too (an unpaying release asks the module
+    /// nothing) and its request carries the bounded gas limit, as the module's decimal string, and the pinned chain.
+    #[tokio::test]
+    async fn the_logos_route_is_priced_and_its_request_carries_the_bounded_gas_limit() -> Result<()> {
+        let _serial = LOGOS_SERIAL.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let rpc = Rpc::new(426_340, 1_000_000_000).await;
+        let mut d = daemon(&rpc, "logos-route", 600_000);
+        d.logos = Some(crate::logos_send::Route {
+            call: logos_fake,
+            chain_id: 31_337,
+            from: d.r.me,
+            purpose: "Ferrata relayer",
+            fallback: false,
+            approval_timeout: Duration::from_secs(5),
+        });
+        LOGOS_SEEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clear();
+        let error = release(&mut d, 1_000_000_000_000).await.unwrap_err();
+        assert!(format!("{error:#}").contains("not profitable at the current gas price"), "{error:#}");
+        assert!(LOGOS_SEEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).is_empty(), "the module was asked");
+        let (_, via) = release(&mut d, 10_000_000_000_000_000).await?;
+        assert!(matches!(via, crate::logos_send::Via::Logos { .. }), "{via:?}");
+        let seen = LOGOS_SEEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
+        let (_, args) = seen.iter().find(|(m, _)| m == "send").expect("a send request");
+        let request: Value = serde_json::from_str(args[0].as_str().expect("the request as a string"))?;
+        assert_eq!(request["calls"][0]["gasLimit"], "574242", "{request}");
+        assert_eq!(request["chainId"], 31_337, "{request}");
+        assert_eq!(rpc.broadcast_count(), 0, "the module broadcast it, not the relayer");
+        Ok(())
+    }
+
+    /// The default ceiling admits what the vault costs on Sepolia (vault/GAS.md rows 32-35: release 661,632, candidate
+    /// 729,349, finalisation 844,349 gas) and bounds only releases; a burner's estimate is still refused; a record from
+    /// before the ceiling whose release is now above it is dropped (its nonce unspent), not resent and not wedged.
+    #[tokio::test]
+    async fn the_default_ceiling_admits_sepolia_sized_calls_and_bounds_only_releases() -> Result<()> {
+        use clap::Parser as _;
+        let cli = Cli::try_parse_from(["ferrata-relayer", "status"]).unwrap();
+        assert_eq!(cli.max_gas, 1_000_000, "the documented default");
+        for (estimate, label, sent) in [
+            (661_632, "release", true),           // padded 880,122
+            (729_349, "submitCandidate", true),   // padded 968,153
+            (844_349, "finalizeAttested", true),  // padded 1,117,653: over the release ceiling, not bounded
+            (3_900_000, "release", false),        // a recipient burning what it is given
+        ] {
+            let rpc = Rpc::new(estimate, 1_000_000_000).await;
+            let mut d = daemon(&rpc, &format!("sepolia-{label}-{estimate}"), cli.max_gas);
+            let outcome = d.send(Bytes::from_static(&[1]), label, &format!("{label}:x"), None, None).await;
+            assert_eq!(outcome.is_ok(), sent, "{label} at {estimate}: {:?}", outcome.err());
+            assert_eq!(rpc.broadcast_count(), usize::from(sent));
+        }
+        let rpc = Rpc::new(3_900_000, 1_000_000_000).await;
+        let mut d = daemon(&rpc, "legacy-lost-release", cli.max_gas);
+        let inbox = d.state.join("inbox");
+        std::fs::create_dir_all(&inbox)?;
+        let legacy = br#"{"key":"release:0x02","label":"release","job":"job.json","input":"0x09","nonce":0,"hash":null,"at":1}"#;
+        std::fs::write(Inflight::path(&d.state), legacy)?;
+        assert!(d.resolve_inflight(&inbox).await?, "the old record must not stop the round");
+        assert!(Inflight::load(&d.state)?.is_none(), "dropped");
+        assert_eq!(rpc.broadcast_count(), 0, "not resent above the ceiling");
+        Ok(())
+    }
+
+    /// A second worker's review: a lost release on the route through tx_sender_module is priced again too before the
+    /// module is asked to resend it; one that no longer pays is dropped without a request.
+    #[tokio::test]
+    async fn a_lost_release_on_the_logos_route_is_priced_before_it_is_resent() -> Result<()> {
+        let _serial = LOGOS_SERIAL.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let rpc = Rpc::new(426_340, 1_000_000_000).await;
+        rpc.state.no_receipt.store(true, std::sync::atomic::Ordering::SeqCst);
+        let mut d = daemon(&rpc, "logos-lost", 1_000_000);
+        d.logos = Some(crate::logos_send::Route {
+            call: logos_fake,
+            chain_id: 31_337,
+            from: d.r.me,
+            purpose: "Ferrata relayer",
+            fallback: false,
+            approval_timeout: Duration::from_secs(5),
+        });
+        let inbox = d.state.join("inbox");
+        std::fs::create_dir_all(&inbox)?;
+        Inflight {
+            key: "release:0x03".into(),
+            label: "release".into(),
+            job: Some("job.json".into()),
+            input: Bytes::from_static(&[3]),
+            gas: Some(574_242),
+            nonce: 0,
+            hash: Some(B256::repeat_byte(0x33)),
+            at: unix_now(),
+            from_block: 0,
+            via: Some(VIA_LOGOS.into()),
+            request: Some("r1".into()),
+            max_fee_per_gas: None,
+            max_priority_fee_per_gas: None,
+            fee_wei: Some(U256::from(1_000_000_000_000u64)),
+        }
+        .save(&d.state)?;
+        LOGOS_SEEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clear();
+        assert!(d.resolve_inflight(&inbox).await?, "the unpaying lost release is dropped");
+        assert!(Inflight::load(&d.state)?.is_none());
+        let seen = LOGOS_SEEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
+        assert!(seen.is_empty(), "the module was asked to resend an unpaying release: {seen:?}");
+        Ok(())
+    }
+
+    /// A second reviewer's L-1: a lost transaction journaled with a gas limit above a --max-gas lowered since is resent
+    /// at the limit it was accepted with, not left to stop every later duty.
+    #[tokio::test]
+    async fn a_lowered_max_gas_does_not_wedge_a_lost_transaction() -> Result<()> {
+        let rpc = Rpc::new(426_340, 1_000_000_000).await;
+        let mut d = daemon(&rpc, "lowered-ceiling", 500_000);
+        let lines = Arc::new(Mutex::new(Vec::<Value>::new()));
+        let captured = lines.clone();
+        d.sink = Arc::new(move |v| captured.lock().unwrap().push(v));
+        let inbox = d.state.join("inbox");
+        std::fs::create_dir_all(&inbox)?;
+        Inflight {
+            key: "release:0x01".into(),
+            label: "release".into(),
+            job: None,
+            input: Bytes::from_static(&[7]),
+            gas: Some(574_242),
+            nonce: 0,
+            hash: None,
+            at: unix_now(),
+            from_block: 0,
+            via: None,
+            request: None,
+            max_fee_per_gas: None,
+            max_priority_fee_per_gas: None,
+            fee_wei: None,
+        }
+        .save(&d.state)?;
+        let outcome = d.resolve_inflight(&inbox).await;
+        assert!(outcome.is_ok(), "the lowered ceiling stopped recovery: {outcome:?}");
+        let sent = rpc.state.sent.lock().unwrap();
+        assert_eq!(sent.len(), 1, "the lost transaction was resent");
+        assert_eq!(sent[0]["gas"], "0x8c322", "at the limit it was first accepted with");
+        assert!(lines.lock().unwrap().iter().any(|v| v["event"] == "inflight-gas-above-ceiling"));
+        Ok(())
+    }
+
+    /// The profitability check is the operator's opt-in (`--profit-margin-bps`): without it a release whose fee does not
+    /// cover its gas is still relayed, within `--max-gas` and `--max-fee-per-gas`, and a token fee needs no rate (the
+    /// deployed fee schedule's relay fees never cover a release at ordinary gas prices).
+    #[tokio::test]
+    async fn without_a_profit_margin_releases_are_relayed_within_the_gas_and_fee_ceilings() -> Result<()> {
+        let rpc = Rpc::new(426_340, 1_000_000_000).await;
+        let mut d = daemon(&rpc, "no-margin", 600_000);
+        d.profit_margin_bps = None;
+        assert_eq!(d.release_fee(U256::from(25_000_000u64), Address::repeat_byte(0x55))?, None, "a token needs no rate");
+        let fee = d.release_fee(U256::from(2_000_000_000_000u64), eth::ETH)?; // 0.2% of 0.001 ETH
+        assert_eq!(fee, None);
+        d.send(Bytes::from_static(&[4]), "release", "release:no-margin", None, fee).await?;
+        assert_eq!(rpc.broadcast_count(), 1, "the release is relayed: no margin was asked for");
+        let sent = rpc.state.sent.lock().unwrap();
+        assert_eq!(sent[0]["maxFeePerGas"], "0x7744d640", "still signed with the priced fee fields");
+        assert_eq!(sent[0]["gas"], "0x8c322", "still within --max-gas");
+        Ok(())
+    }
+
+    /// A second reviewer's M-1: a token fee is valued at the operator's rate before it is compared with the gas cost,
+    /// and a paid token release without a rate is refused, not compared in base units with wei. The six-decimal case
+    /// is the repository's ERC-20 run (fees of 0.25, 2.5 and 25 tokens).
+    #[tokio::test]
+    async fn token_relay_fees_are_valued_at_the_operators_rate_before_the_profit_check() -> Result<()> {
+        let usdc = Address::repeat_byte(0x55);
+        let rpc = Rpc::new(426_340, 1_000_000_000).await;
+        let mut d = daemon(&rpc, "token-fees", 600_000);
+        // 25 tokens (25,000,000 base units) at 1 gwei: no longer compared with 631,666,200,000,000 wei as if it were wei.
+        let unvalued = d.fee_in_wei(U256::from(25_000_000u64), usdc).unwrap_err().to_string();
+        assert!(unvalued.starts_with("refused:") && unvalued.contains("--token-wei-per-unit"), "{unvalued}");
+        assert_eq!(d.fee_in_wei(U256::from(7u64), eth::ETH)?, U256::from(7u64), "ETH's fee is wei");
+        assert_eq!(d.fee_in_wei(U256::ZERO, usdc)?, U256::ZERO, "a zero fee needs no rate");
+        // A token worth 1/3,000 ETH: one base unit (1e-6 token) is 1e18 / 3e9 = 333,333,333 wei.
+        d.token_rates.insert(usdc, (1_000_000_000_000_000_000, 3_000_000_000));
+        let honest = d.fee_in_wei(U256::from(25_000_000u64), usdc)?;
+        assert_eq!(honest, U256::from(8_333_333_333_333_334u64), "25 tokens at 1/3,000 ETH, rounded up");
+        d.send(Bytes::from_static(&[1]), "release", "release:honest-token", None, Some(honest)).await?;
+        assert_eq!(rpc.broadcast_count(), 1, "an honestly paid token release is sent");
+        Inflight::clear(&d.state)?;
+        let small = d.fee_in_wei(U256::from(250_000u64), usdc)?; // 0.25 tokens: 83,333,333,333,334 wei
+        let error = d.send(Bytes::from_static(&[2]), "release", "release:small-token", None, Some(small)).await.unwrap_err();
+        assert!(format!("{error:#}").contains("83333333333334 wei"), "{error:#}");
+        assert_eq!(rpc.broadcast_count(), 1, "an underpaid token release is not sent");
+        // A token whose base units are many but worthless: a huge fee in base units is worth no wei at all.
+        let dust = Address::repeat_byte(0x66);
+        d.token_rates.insert(dust, (1, 1_000_000_000_000_000_000_000_000));
+        let worthless = d.fee_in_wei(U256::from(10u128.pow(24)), dust)?;
+        assert_eq!(worthless, U256::from(1u64));
+        assert!(d.send(Bytes::from_static(&[3]), "release", "release:dust", None, Some(worthless)).await.is_err());
+        assert_eq!(rpc.broadcast_count(), 1);
+        // A paid fee worth less than a wei is worth one, not zero: --accept-unpaid's exception does not apply to it.
+        d.r.accept_unpaid = true;
+        d.token_rates.insert(dust, (1, 10u128.pow(30)));
+        let tiny = d.fee_in_wei(U256::from(1u64), dust)?;
+        assert_eq!(tiny, U256::from(1u64));
+        assert!(d.send(Bytes::from_static(&[5]), "release", "release:tiny", None, Some(tiny)).await.is_err());
+        assert_eq!(rpc.broadcast_count(), 1, "a paid token release passed as unpaid");
+        assert!(parse_token_rate("0x5555555555555555555555555555555555555555=333333333").is_ok());
+        assert!(parse_token_rate("0x5555555555555555555555555555555555555555=1/0").is_err());
+        assert!(parse_token_rate("0x5555555555555555555555555555555555555555=0").is_err(), "a zero rate");
+        assert!(parse_token_rate("0x5555555555555555555555555555555555555555=0/7").is_err(), "a zero rate");
+        assert!(parse_token_rate("0x0000000000000000000000000000000000000000=1").is_err(), "ETH takes no rate");
+        Ok(())
+    }
+
+    /// A second reviewer's L-2: a state directory written under one chain is refused under another pin, before any
+    /// network read and with its in-flight record untouched; the same identity passes; a fresh directory is bound.
+    #[tokio::test]
+    async fn a_state_directory_of_another_chain_vault_or_relayer_is_refused_at_start() -> Result<()> {
+        let dir = std::env::temp_dir().join(format!("ferrata-relayerd-identity-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir)?;
+        let a = StateIdentity { chain_id: 11_155_111, vault: Address::repeat_byte(2), relayer: Address::repeat_byte(1) };
+        // A directory from before the binding (no identity.json) holding a transaction in flight is refused unless the
+        // operator adopts it; with --adopt-state it passes the check (and goes on to the endpoint, which is not there).
+        let legacy = std::env::temp_dir().join(format!("ferrata-relayerd-legacy-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&legacy);
+        std::fs::create_dir_all(&legacy)?;
+        std::fs::write(Inflight::path(&legacy), br#"{"key":"claimOwed:0x00","label":"claimOwed","job":null,"input":"0x01","nonce":3,"hash":null,"at":1}"#)?;
+        for (adopt, refused) in [(false, true), (true, false)] {
+            let mut args = vec![
+                "ferrata-relayer", "--eth-rpc", "http://127.0.0.1:1", "--chain-id", "11155111", "--vault",
+                "0x0202020202020202020202020202020202020202", "--unlocked", "0x0101010101010101010101010101010101010101",
+                "--startup-wait", "0", "--state", legacy.to_str().unwrap(),
+            ];
+            if adopt {
+                args.push("--adopt-state");
+            }
+            args.push("status");
+            let (_stop_tx, stop_rx) = tokio::sync::watch::channel(None);
+            let error = run(Cli::try_parse_from(args).unwrap(), Arc::new(|_| {}), stop_rx).await.unwrap_err();
+            assert_eq!(format!("{error:#}").contains("--adopt-state"), refused, "{error:#}");
+        }
+        let _ = std::fs::remove_dir_all(&legacy);
+        // A start that fails its start-up checks (here a status against no endpoint, with a mistyped chain) binds nothing.
+        let (_stop_tx, stop_rx) = tokio::sync::watch::channel(None);
+        let fresh = Cli::try_parse_from([
+            "ferrata-relayer", "--eth-rpc", "http://127.0.0.1:1", "--chain-id", "11155112", "--vault",
+            "0x0202020202020202020202020202020202020202", "--unlocked", "0x0101010101010101010101010101010101010101",
+            "--startup-wait", "0", "--state", dir.to_str().unwrap(), "status",
+        ])
+        .unwrap();
+        assert!(run(fresh, Arc::new(|_| {}), stop_rx).await.is_err());
+        assert!(!dir.join("identity.json").exists(), "a failed start bound the directory to its mistyped chain");
+        record_state(&dir, &a)?;
+        record_state(&dir, &a)?;
+        check_state(&dir, &a)?;
+        let inflight = br#"{"key":"claimOwed:0x0000000000000000000000000000000000000000","label":"claimOwed","job":null,"input":"0x01","nonce":7,"hash":null,"at":1}"#;
+        std::fs::write(Inflight::path(&dir), inflight)?;
+        let run_on = |chain: &str, vault: &str, me: &str| {
+            Cli::try_parse_from([
+                "ferrata-relayer", "--eth-rpc", "http://127.0.0.1:1", "--chain-id", chain, "--vault", vault,
+                "--unlocked", me, "--startup-wait", "0", "--state", dir.to_str().unwrap(), "status",
+            ])
+            .unwrap()
+        };
+        let (v, me) = ("0x0202020202020202020202020202020202020202", "0x0101010101010101010101010101010101010101");
+        for (cli, want) in [
+            (run_on("560048", v, me), "belongs to chain 11155111"),
+            (run_on("11155111", "0x0303030303030303030303030303030303030303", me), "vault 0x0202"),
+            (run_on("11155111", v, "0x0404040404040404040404040404040404040404"), "relayer 0x0101"),
+        ] {
+            let (_stop_tx, stop_rx) = tokio::sync::watch::channel(None);
+            let error = run(cli, Arc::new(|_| {}), stop_rx).await.unwrap_err();
+            assert!(format!("{error:#}").contains(want), "{error:#}");
+            assert!(format!("{error:#}").contains("refusing to resend or book"), "{error:#}");
+        }
+        assert_eq!(std::fs::read(Inflight::path(&dir))?, inflight, "the other chain's record is left as it was");
+        // The same identity gets past the check (and on to the endpoint, which is not there).
+        let (_stop_tx, stop_rx) = tokio::sync::watch::channel(None);
+        let error = run(run_on("11155111", v, me), Arc::new(|_| {}), stop_rx).await.unwrap_err();
+        assert!(!format!("{error:#}").contains("belongs to chain"), "{error:#}");
+        // A gas-drop relayer sends nothing on Ethereum: its directory is not bound (the host's gas-drop service keeps its
+        // drop book across a new vault in bridge.env).
+        let gas_drops = Cli::try_parse_from([
+            "ferrata-relayer", "--eth-rpc", "http://127.0.0.1:1", "--chain-id", "560048", "--vault", v,
+            "--gas-drops-only", "--startup-wait", "0", "--state", dir.to_str().unwrap(), "status",
+        ])
+        .unwrap();
+        let (_stop_tx, stop_rx) = tokio::sync::watch::channel(None);
+        let error = run(gas_drops, Arc::new(|_| {}), stop_rx).await.unwrap_err();
+        assert!(!format!("{error:#}").contains("belongs to chain"), "{error:#}");
+        let _ = std::fs::remove_dir_all(&dir);
+        Ok(())
+    }
+
+    /// A second reviewer's L-3: seqnet-chain's stand-in prover sends go through `eth::send` now, whose guard refuses an
+    /// endpoint that has moved to another chain mid-run before anything is sent (here the node would sign: no key).
+    #[tokio::test]
+    async fn eth_send_refuses_an_endpoint_that_moved_to_another_chain() -> Result<()> {
+        let rpc = Rpc::new(50_000, 1_000_000_000).await;
+        rpc.state.chain_id.store(1, std::sync::atomic::Ordering::SeqCst);
+        let p = eth::provider(&rpc.url)?;
+        let error = eth::send(&p, 31_337, Address::repeat_byte(1), Address::repeat_byte(2), Bytes::new(), U256::ZERO, 1)
+            .await
+            .unwrap_err();
+        assert!(format!("{error:#}").contains("serves chain 1, not the configured chain 31337"), "{error:#}");
+        assert_eq!(rpc.broadcast_count(), 0, "nothing may be sent to the other chain");
+        assert!(rpc.state.raw.lock().unwrap().is_empty());
+        Ok(())
+    }
 }

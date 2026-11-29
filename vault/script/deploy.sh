@@ -36,7 +36,9 @@
 #
 # The network (e2e/NETWORK.md): forge and cast talk to a local proxy (scripts/pubnet.sh) in front of FERRATA_RPC_URL
 # (and, for a public one, the free public endpoints of scripts/pubnet-endpoints.json); a caller's proxy (PUBNET_URL,
-# e2e/crown/sepolia.sh) is used as it is. Every signed transaction is journaled before it leaves (<log dir>/net/); a
+# e2e/crown/sepolia.sh) is used as it is. Only chain id 11155111 selects Sepolia's public endpoints. A loopback RPC of
+# another chain id uses a loopback-only proxy; another public chain (Hoodi and Holesky included) is refused before a
+# proxy starts instead of silently using Sepolia. Every signed transaction is journaled before it leaves (<log dir>/net/); a
 # failed run is run again only once the fate of what it may have sent is known, and only for a transient reason.
 # Exit status: 0 complete, 1 a permanent stop, 75 a transient stop with nothing in flight.
 set -euo pipefail
@@ -58,7 +60,14 @@ export FERRATA_OUT="${FERRATA_OUT:-deployments/$chain-$FERRATA_MODE.json}"
 mkdir -p "$(dirname "$FERRATA_OUT")"
 logs="${FERRATA_LOG_DIR:-broadcast/deploy-logs/$(basename "$FERRATA_OUT" .json)}"
 mkdir -p "$logs"
-pubnet_up sepolia "$logs/net" "$ETH_FROM" "$rpc" || { echo "deploy.sh: the network proxy did not start" >&2; exit 75; }
+network="$(pubnet_deployment_network "$chain" "$rpc")" || exit 1
+proxy_rc=0
+pubnet_up "$network" "$logs/net" "$ETH_FROM" "$rpc" || proxy_rc=$?
+if [ "$proxy_rc" != 0 ]; then
+  echo "deploy.sh: the network proxy did not start" >&2
+  [ "$proxy_rc" != 2 ] || exit 1
+  exit 75
+fi
 case "$rpc" in "$PUBNET_URL"*) ;; *) rpc="$PUBNET_URL/deploy" ;; esac
 sign=()
 if [ "${FERRATA_UNLOCKED:-0}" = 1 ]; then

@@ -9,6 +9,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 use std::path::PathBuf;
+use std::time::Duration;
 
 use anyhow::{anyhow, bail, ensure, Context, Result};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -238,11 +239,15 @@ impl std::str::FromStr for NodeSource {
 
 impl NodeSource {
     pub fn read(&self) -> Result<NodeView> {
+        self.read_with_timeout(crate::alert::DEFAULT_COMMAND_TIMEOUT)
+    }
+
+    pub fn read_with_timeout(&self, timeout: Duration) -> Result<NodeView> {
         let bytes = match self {
             Self::File(p) => std::fs::read(p).with_context(|| format!("reading {}", p.display()))?,
             Self::Cmd(c) => {
-                let out = crate::alert::shell(c).output().with_context(|| format!("running {c}"))?;
-                ensure!(out.status.success(), "{c} exited with {}", out.status);
+                let out = crate::alert::require_success(crate::alert::shell(c), None, timeout)
+                    .with_context(|| format!("running {c}"))?;
                 out.stdout
             }
         };

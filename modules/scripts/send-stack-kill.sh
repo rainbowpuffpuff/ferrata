@@ -393,7 +393,7 @@ view="$R/node-view.json" blocks='{}'
 for i in $(seq 1 40); do blocks=$(jq -c --arg k "$i" --arg h "$(label "block/$i")" '. + {($k): $h}' <<< "$blocks"); done
 jq -n --argjson b "$blocks" --arg k1 "$(label key/1)" --arg k2 "$(label key/2)" --arg k3 "$(label key/3)" --arg k4 "$(label key/4)" \
   '{node: "lez-honest", finalHeight: 40, finalBlocks: $b, keySets: [{fromBlock: 0, keys: [$k1, $k2, $k3, $k4], postingTimeframe: 900}]}' > "$view"
-MARGS=(--rpc "$rpc" --vault "$vault" --node "file:$view" --start-block "$deploy_block" --poll 1 --confirmations 0 --margin 120
+MARGS=(--rpc "$rpc" --vault "$vault" --chain-id "$(cast chain-id --rpc-url "$rpc")" --node "file:$view" --start-block "$deploy_block" --poll 1 --confirmations 0 --margin 120
        --alert-level critical --max-polls 2 --state "$R/monitor-state.json" --send-via logos --from "$watcher" --key-file "$R/keys/watcher.key")
 mon_start() { # STEP
   c ferrata_monitor_module start "$(jq -c -n --args '{args: $ARGS.positional}' -- "${MARGS[@]}" --alert-log "$R/$1-alerts.jsonl")"

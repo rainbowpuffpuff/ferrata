@@ -40,10 +40,8 @@ use std::{
 };
 
 use alloy::{
-    network::TransactionBuilder as _,
     primitives::{Address, Bytes, B256, U256},
     providers::{DynProvider, Provider as _},
-    rpc::types::TransactionRequest,
 };
 use anyhow::{anyhow, bail, ensure, Context as _, Result};
 use borsh::BorshDeserialize as _;
@@ -818,7 +816,7 @@ impl Chain {
         };
         let signer = eth::keystore_signer(keystore, password_file)?;
         let sp = eth::signing_provider(&self.a.eth_rpc, signer)?;
-        let receipt = eth::send(&sp, self.user, to, data, value, 1).await?;
+        let receipt = eth::send(&sp, self.eth.chain_id, self.user, to, data, value, 1).await?;
         let event = eth::deposit_of_receipt(&receipt).context("the receipt has no Deposit event")?;
         Ok(json!({
             "tx_hash": receipt.transaction_hash.to_string(),
@@ -959,10 +957,12 @@ impl Chain {
             use alloy::sol_types::SolCall as _;
             IMock::acceptCall { imageId: image, journalDigest: B256::from(sha256(&journal)) }.abi_encode()
         };
-        let tx =
-            TransactionRequest::default().with_from(self.a.prover).with_to(self.a.mock).with_input(Bytes::from(data));
-        let receipt = self.eth.p.send_transaction(tx).await?.get_receipt().await?;
-        ensure!(receipt.status(), "the stand-in prover's accept reverted");
+        // Through eth::send, as every other Ethereum send: simulated, the session's chain re-read just before it and
+        // named in the request (a second reviewer's L-3; the node signs for the unlocked prover account).
+        let receipt =
+            eth::send(&self.eth.p, self.eth.chain_id, self.a.prover, self.a.mock, Bytes::from(data), U256::ZERO, 1)
+                .await
+                .context("the stand-in prover's accept")?;
         Ok(json!({
             "seal": "0x5ea15ea1",
             "stand_in_prover": { "tx": receipt.transaction_hash.to_string(), "from": self.a.prover.to_string(),
@@ -1151,10 +1151,12 @@ impl Chain {
             use alloy::sol_types::SolCall as _;
             IMock::acceptCall { imageId: image, journalDigest: B256::from(sha256(&journal)) }.abi_encode()
         };
-        let tx =
-            TransactionRequest::default().with_from(self.a.prover).with_to(self.a.mock).with_input(Bytes::from(data));
-        let receipt = self.eth.p.send_transaction(tx).await?.get_receipt().await?;
-        ensure!(receipt.status(), "the stand-in prover's accept reverted");
+        // Through eth::send, as every other Ethereum send: simulated, the session's chain re-read just before it and
+        // named in the request (a second reviewer's L-3; the node signs for the unlocked prover account).
+        let receipt =
+            eth::send(&self.eth.p, self.eth.chain_id, self.a.prover, self.a.mock, Bytes::from(data), U256::ZERO, 1)
+                .await
+                .context("the stand-in prover's accept")?;
         std::fs::create_dir_all(&self.a.relayer_inbox)?;
         let job = self.a.relayer_inbox.join(format!("release-{}.json", &hx(&sha256(&journal))[2..18]));
         std::fs::write(&job, json!({ "kind": "release", "journal": hx(&journal), "seal": "0x5ea15ea1" }).to_string())?;
