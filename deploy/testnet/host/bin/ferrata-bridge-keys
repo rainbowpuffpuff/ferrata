@@ -9,7 +9,15 @@
 # Idempotent: an existing keystore is kept and only checked. Run as root. No Sepolia transaction is sent.
 set -euo pipefail
 CAST="${FERRATA_CAST:-/opt/ferrata/bin/cast}"
+SCRIPT="${FERRATA_SCRIPT:-/usr/bin/script}"   # util-linux script(1)
 BASE=/var/lib/ferrata/bridge
+# new_keystore DIR RUNNER...: `cast wallet new "$HOME" key` under `script`, run by RUNNER (as_role below), its prompt
+# fed DIR/password and a newline: the password file has none, and cast's prompt waits for one (it hung for good).
+# deploy/testnet/tests/test_bridge_keys.sh sources this file for this function alone.
+new_keystore() { local d="$1"; shift
+  "$@" "$SCRIPT" -q -e -c '"$CAST" wallet new "$HOME" key > "$HOME/new.out" 2>&1' /dev/null \
+    < <(cat "$d/password"; echo) > /dev/null; }
+if [ "${BASH_SOURCE[0]}" != "$0" ]; then return 0; fi
 install -d -m 755 "$BASE"
 for u in ferrata-watcher ferrata-relayer ferrata-prover; do
   id "$u" >/dev/null 2>&1 || useradd --system --home-dir /nonexistent --no-create-home --shell /usr/sbin/nologin "$u"
@@ -28,8 +36,7 @@ for role in watcher relayer; do
     [ -f "$d/password" ] || ( umask 077; head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > "$d/password" )
     chown "$u:$u" "$d/password"; chmod 600 "$d/password"
     # The keystore's file is `key`; cast's output (the path and the address) stays in the directory, unprinted.
-    as_role "$role" /usr/bin/script -q -e -c \
-      '"$CAST" wallet new "$HOME" key > "$HOME/new.out" 2>&1' /dev/null <"$d/password" > /dev/null
+    new_keystore "$d" as_role "$role"
   fi
   chmod 600 "$d/key" "$d/password"
   # The address the keystore decrypts to (also proves the password opens it).

@@ -223,9 +223,13 @@ register a token of a given kind, or a deployer to misconfigure, is ranked by wh
 - **Tests.** `monitor/tests/command_timeout.rs`: a 30-second default, CLI override and zero refusal; hanging node and
   alert commands each fail/return within their short test deadline and their descendants cannot write a late marker.
   `monitor/tests/child_env.rs` additionally requires the parent's variable cleared and keeps the no-child-key and
-  control-variable checks. `deploy/testnet/tests/test_bridge_keys.sh` runs the real pinned `cast` with a stand-in
-  environment/argv capture: the password only reaches its prompt, launcher output is discarded, and the key/password
-  files are `0600`.
+  control-variable checks. `deploy/testnet/tests/test_bridge_keys.sh` runs `ferrata-bridge-keys`' own
+  `new_keystore` (the script sourced for it) with the `cast` on `PATH` behind an environment/argv recorder and a
+  password file made as the script makes it: the password only reaches its prompt, launcher output is discarded, and
+  the key/password files are `0600`. A second review of these fixes found the script's password file has no newline,
+  on which `cast`'s prompt waited for good (key setup hung on a fresh host; the earlier test wrote its own file with
+  one): `new_keystore` now feeds the file and a newline, and the test, whose file has none, fails at its 60-second
+  deadline without that.
 - **Second review of these fixes (29 November 2026), each with a test that fails without it.**
   - *The RPC URL* (its L-2). `MONITOR_RPC_URL`, which commonly carries a provider's key or credentials, is kept out
     of every node and alert command like the key, and each alert line replaces the RPC URL, its user information and a
