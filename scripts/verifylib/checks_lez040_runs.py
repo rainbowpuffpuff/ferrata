@@ -930,6 +930,154 @@ IDS_V040 = "lez/results/v0.4.0/ids-v0.4.0.tsv"
 _GH_STAMP = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d+Z ", re.M)
 _TEST_RESULT = re.compile(r"test result: (ok|FAILED)\. (\d+) passed; (\d+) failed; (\d+) ignored")
 _PRIVACY_SUMMARY = re.compile(r"^summary: (\d+) of (\d+) checks (FAILED|hold)$", re.M)
+# sequencer.yml's v0.4.0 jobs as GitHub runs them: the record their Records step uploads (artifacts/<name>/), the
+# directory it was in on the runner (the checkout's copy of that path, which the run's stages overwrite in part), the
+# files the run must have written (not the checkout's), and what CI's own Check step printed when it passed.
+GH_SEQ_JOBS = {
+    "sequencer-zone-v040": ("ci-zone-v040-records", "e2e/runs/ci-zone-v040",
+                            ("standalone/facts.json", "vote/facts.json"),
+                            ("standalone/facts.json: ok", "vote/facts.json: ok")),
+    "sequencer-attest-v040": ("ci-sequencer-attest-v040-records", "e2e/runs/ci-sequencer-attest-v040",
+                              ("fresh/check.json", "records/run.tsv"),
+                              ("check: every phase as designed",
+                               '"fresh private attestation (consumer AttestPrivately), real proof" applied')),
+    "sequencer-roundtrip-v040": ("ci-sequencer-roundtrip-v040-records", "e2e/runs/ci-sequencer-roundtrip-v040",
+                                 ("run/facts.json", "run/steps.tsv"),
+                                 ("check: every step of the round trip as designed",)),
+}
+GH_SETUP_STEPS = ("Set up job", "Complete job")
+
+
+def _workflow_steps(workflow: str, job: str) -> list:
+    """(display name, run text) of the job's steps as GitHub shows them: the step's `name:`, else `Run <uses>`; a step
+    with neither, or a job not found, gives None in its place (refused by the caller)."""
+    part = workflow.split(f"\n  {job}:\n", 1)
+    if len(part) != 2:
+        return [None]
+    body = re.split(r"\n  [A-Za-z0-9_-]+:\n", "\n" + part[1], maxsplit=1)[0]
+    steps_part = body.split("\n    steps:\n", 1)
+    if len(steps_part) != 2:
+        return [None]
+    items = re.split(r"\n(?=      - )", "\n" + steps_part[1])
+    out = []
+    for item in items:
+        if not item.strip().startswith("- "):
+            continue
+        keys = {}
+        for ln in item.splitlines():
+            m = re.match(r"^      - ([a-z-]+): ?(.*)$|^        ([a-z-]+): ?(.*)$", ln)
+            if m:
+                k, v = (m.group(1), m.group(2)) if m.group(1) else (m.group(3), m.group(4))
+                keys.setdefault(k, v.split(" # ", 1)[0].strip())
+        if keys.get("name"):
+            out.append((keys["name"], keys.get("run", "")))
+        elif keys.get("uses"):
+            out.append((f"Run {keys['uses']}", ""))
+        else:
+            out.append(None)
+    return out
+
+
+def _gh_step_output(raw: str, run_text: str) -> tuple:
+    """(the timestamp of the log line opening the step that runs `run_text`, the lines the step printed, stamps cut)."""
+    lines = raw.splitlines()
+    for i, ln in enumerate(lines):
+        m = re.match(r"^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)\.\d+Z ##\[group\]Run (.*)$", ln)
+        if m and m.group(2).strip() == run_text:
+            out = []
+            for later in lines[i + 1:]:
+                text = _GH_STAMP.sub("", later)
+                if text.startswith("##[group]Run "):
+                    break
+                out.append(text)
+            return m.group(1), out
+    return None, []
+
+
+def _gh_sequencer_job(ctx, base: str, name: str, job: dict, raw: str, sha: str, problems: list) -> str:
+    """A sequencer.yml v0.4.0 job as GitHub ran it, held as the box rule holds a box run: every step of the job as
+    sequencer.yml writes it at the run's commit, in order, each `success` (GitHub's own set-up, post and completion
+    steps aside); CI's Check step's lines in the log; and CI's check run again here on the records the job uploaded
+    (pinned by SHA256SUMS), with its clock at the moment GitHub's Check step began, those records being this run's (the
+    files it writes differ from the checkout's copy at that commit)."""
+    import datetime
+    import os
+    import shutil
+    import subprocess
+    artifact, rundir, written, printed = GH_SEQ_JOBS[name]
+    git_dir = getattr(ctx, "git_dir", None) or ctx.root
+    then = subprocess.run(["git", "show", f"{sha}:.github/workflows/sequencer.yml"], cwd=git_dir, capture_output=True,
+                          text=True)
+    if then.returncode != 0:
+        problems.append(f"{base}: {name}: sequencer.yml at {sha[:8]} is not in this clone")
+        return f"{name}: not checked"
+    want = _workflow_steps(then.stdout, name)
+    if None in want:
+        problems.append(f"{base}: {name}: sequencer.yml at {sha[:8]} has a step with no name or uses (or no such job)")
+        return f"{name}: not checked"
+    got = [s for s in job.get("steps", []) if s.get("name") not in GH_SETUP_STEPS
+           and not str(s.get("name", "")).startswith("Post ")]
+    _same(problems, f"{base}: {name}", "its steps in order (sequencer.yml at the run's commit)",
+          [s.get("name") for s in got], [w[0] for w in want])
+    for s in got:
+        if s.get("conclusion") != "success":
+            problems.append(f"{base}: {name}: step {s.get('name')!r} concluded {s.get('conclusion')!r}")
+    check = [w for w in want if w[0].startswith("Check (")]
+    if len(check) != 1 or not check[0][1]:
+        problems.append(f"{base}: {name}: sequencer.yml has not one Check step with a run text")
+        return f"{name}: not checked"
+    began, lines = _gh_step_output(raw, check[0][1])
+    for line in printed:
+        if not any(line in ln for ln in lines):
+            problems.append(f"{base}: {name}: CI's Check step did not print {line!r}")
+    rec = f"{base}/artifacts/{artifact}"
+    if not ctx.path(rec).is_dir():
+        problems.append(f"{base}: {name}: no records of the job ({rec})")
+        return f"{name}: not checked"
+    for rel in written:
+        old = subprocess.run(["git", "show", f"{sha}:{rundir}/{rel}"], cwd=git_dir, capture_output=True)
+        mine = ctx.path(f"{rec}/{rel}")
+        if not mine.is_file():
+            problems.append(f"{rec}: no {rel}")
+        elif old.returncode == 0 and old.stdout == mine.read_bytes():
+            problems.append(f"{rec}/{rel}: the checkout's copy at {sha[:8]}, not written by this run")
+    if began is None:
+        problems.append(f"{base}: {name}: the log has no Check step to take the clock from")
+        return f"{name}: not checked"
+    now = int(datetime.datetime.strptime(began, "%Y-%m-%dT%H:%M:%S").replace(tzinfo=datetime.timezone.utc).timestamp())
+    env = dict(os.environ, FERRATA_CI_NOW=str(now), FERRATA_CI_LEZ_TAG="v0.4.0")
+    env.pop("GITHUB_ACTIONS", None)
+    work = ctx.root / ".scratch" / "verify-gh-seq"
+    work.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=work) as d:
+        copy = Path(d) / Path(rundir).name  # the stages log into the directory they check
+        shutil.copytree(ctx.path(rec), copy, symlinks=False)
+        relcopy = os.path.relpath(copy, ctx.root)
+        cmd = {"sequencer-zone-v040": ["python3", "-I", "checkpoint/attestor/check_zone_v040.py", relcopy],
+               "sequencer-attest-v040": ["bash", "scripts/ci/sequencer-attest.sh", relcopy, "check"],
+               "sequencer-roundtrip-v040": ["bash", "scripts/ci/sequencer-roundtrip.sh", relcopy, "check"]}[name]
+        p = subprocess.run(cmd, cwd=ctx.root, env=env, capture_output=True, text=True, timeout=300)
+    out = [ln.strip() for ln in (p.stdout + p.stderr).splitlines() if ln.strip()]
+    if p.returncode != 0:
+        problems += [f"{rec}: CI's check here: {ln}" for ln in out if "MISSING" in ln or "STOP" in ln or "FAIL" in ln
+                     or "not ok" in ln] or [f"{rec}: CI's check here exits {p.returncode}: {out[-2:]}"]
+    for line in printed:
+        if not any(line in ln for ln in out):
+            problems.append(f"{rec}: CI's check here does not print {line!r}")
+    if name == "sequencer-attest-v040":
+        doc = (ctx.root / "docs/image-ids.md").read_text(encoding="utf-8").split("## LEZ v0.4.0", 1)[-1].split("\n## ", 1)[0]
+        for ln in _text(ctx, f"{rec}/guest-ids.tsv").splitlines():
+            cells = ln.split("\t")
+            if len(cells) >= 2 and cells[0] in ("ferrata_lez", "ferrata_consumer", "scripted"):
+                if f"`{cells[0]}_040` | `0x{cells[1].removeprefix('0x')}`" not in doc:
+                    problems.append(f"{rec}/guest-ids.tsv: {cells[0]} {cells[1][:16]}… is not docs/image-ids.md's "
+                                    "v0.4.0 id")
+    oks = sum(1 for ln in out if ln.startswith("ok:") or ln.endswith(": ok"))
+    return (f"{name} success: {len(got)} steps as sequencer.yml writes them, each success; CI's check again on its "
+            f"records, clock {began}Z: {oks} conditions hold" + (", the private attestation applied"
+                                                                  if name == "sequencer-attest-v040" else ""))
+
+
 def _ci_record(ctx, base: str, run_id: int, sha: str, meta: dict, jobs: dict, problems: list) -> str:
     import gzip
     sums = {}
@@ -948,6 +1096,11 @@ def _ci_record(ctx, base: str, run_id: int, sha: str, meta: dict, jobs: dict, pr
             if hashlib.sha256(raw).hexdigest() != sums.get(rel[:-3]):
                 problems.append(f"{base}/{rel}: the uncompressed log's SHA-256 differs from SHA256SUMS")
             logs[rel] = raw.decode("utf-8", "replace")
+    pinned = {rel for rel in sums if rel.startswith("artifacts/")}
+    on_disk = {str(f.relative_to(ctx.path(base))) for f in ctx.path(f"{base}/artifacts").rglob("*") if f.is_file()} \
+        if ctx.path(f"{base}/artifacts").is_dir() else set()
+    for rel in sorted(on_disk - pinned):
+        problems.append(f"{base}/{rel}: a record file SHA256SUMS does not pin")
     record = _json(ctx, f"{base}/run.json")
     run = record.get("run", {})
     _same(problems, f"{base}/run.json", "repository", record.get("repository"), "rainbowpuffpuff/ferrata")
@@ -990,12 +1143,17 @@ def _ci_record(ctx, base: str, run_id: int, sha: str, meta: dict, jobs: dict, pr
             diff_step = [v for k, v in steps.items() if k.startswith("The image ids as recorded")]
             _same(problems, f"{base}: {name}", "the diff step against the recorded ids", diff_step, ["success"])
             shown.append(f"guests {conclusion}: 15 ids equal {IDS_V040}")
+        elif name in GH_SEQ_JOBS and meta.get("workflow") == "sequencer":
+            if conclusion != "success":
+                problems.append(f"{base}: {name}: only a passing run of a sequencer job is recorded here")
+                continue
+            shown.append(_gh_sequencer_job(ctx, base, name, job, text, sha, problems))
         else:
             problems.append(f"{base}: {name}: not a v0.4.0 job of the {meta.get('workflow')} workflow this check knows")
     return f"run {run_id} ({meta.get('workflow')}, {meta.get('event')}) at {sha[:8]}: " + "; ".join(shown)
 
 
-@check(id="lez040-run-ci", family="record", mode="offline", rows=(), evidence=(306,),
+@check(id="lez040-run-ci", family="record", mode="offline", rows=(), evidence=(306,), needs=("python3", "bash", "git"),
        title="GitHub's runs of the v0.4.0 CI jobs: the recorded runs, their jobs' conclusions, logs and records",
        what="each record under docs/port-v0.4.0/ci-*/ (the runs of CI_RUNS): run.json, the logs and the uploaded records "
             "against SHA256SUMS, the run's workflow, event and commit, each v0.4.0 job's conclusion; for ci.yml each "
@@ -1007,8 +1165,9 @@ def _ci_record(ctx, base: str, run_id: int, sha: str, meta: dict, jobs: dict, pr
                "download), sequencer.yml at the run's commit (git), CI's own check scripts, "
                "lez/results/v0.4.0/ids-v0.4.0.tsv, docs/image-ids.md",
        inputs=tuple(f"{base}/{name}" for base, *_ in CI_RUNS for name in ("run.json", "SHA256SUMS", "logs"))
-
-       + (IDS_V040,))
+       + tuple(f"{base}/artifacts" for base, _, _, meta, _ in CI_RUNS if meta.get("workflow") == "sequencer")
+       + (IDS_V040, "docs/image-ids.md", "checkpoint/attestor/check_zone_v040.py", "scripts/ci/sequencer-attest.sh",
+          "scripts/ci/sequencer-records.sh", "scripts/ci/sequencer-roundtrip.sh"))
 def ci_runs(ctx):
     problems = []
     lines = [_ci_record(ctx, base, run_id, sha, meta, jobs, problems) for base, run_id, sha, meta, jobs in CI_RUNS]
@@ -1582,7 +1741,8 @@ def _named_by_code(git_dir, wf_text: str, jobs: tuple, paths: list, trees: tuple
                "docs/port-v0.4.0/ci-box-992bdab0", CI_ZONE,
                SEQ_ATTEST, CI_ZONE + "-gate", SEQ_ATTEST + "-gate", CI_ZONE + "-gate-2", SEQ_ATTEST + "-gate-2",
                # what lez040-run-ci reads to hold GitHub's records (_ci_record, through _gate_runs)
-               IDS_V040))
+               IDS_V040, "docs/image-ids.md", "checkpoint/attestor/check_zone_v040.py", "scripts/ci/sequencer-attest.sh",
+               "scripts/ci/sequencer-records.sh", "scripts/ci/sequencer-roundtrip.sh"))
 def ci_gates(ctx):
     import subprocess
     git_dir = getattr(ctx, "git_dir", None) or ctx.root
