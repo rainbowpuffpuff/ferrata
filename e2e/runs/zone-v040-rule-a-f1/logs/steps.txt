@@ -1,0 +1,19 @@
+setup 21:14:03 e4c8da29e63675130a76db40659aee6f82982a96
+build start 21:14:14 e4c8da29e63675130a76db40659aee6f82982a96
+methods exit 0 63 s 21:15:17
+idcheck exit 0 0 s 21:15:17
+coretests exit 0 18 s 21:15:35
+e2e exit 0 24 s 21:15:41
+BUILD DONE 21:15:41 e2e=0 coretests=0
+prove start 21:16:18 e4c8da29e63675130a76db40659aee6f82982a96 bin checkpoint/target/riscv-guest/methods-lez-0-4-0/ferrata-checkpoint-lez040-guest/riscv32im-risc0-zkvm-elf/release/checkpoint_lez040.bin
+imageid exit 0 0 s 21:16:18
+image id 0x250c31cea8db607a4bb0f130603b3369fde3ffbf1259d59cb53157217e38f34f sha256 0fbc547ff9e6c9566670ed4d28ba15d496b44310c58a2a015d896ca0de80d23c
+exec exit 0 1 s 21:16:19
+prove exit 0 338 s 21:21:57
+verify exit 0 0 s 21:21:57
+p254 exit 0 25 s 21:22:22
+PROVE DONE 21:22:22
+groth16 start 21:23:06
+groth16 exit 0 0 s 21:23:06
+verify-groth16 exit 0 0 s 21:23:06
+GROTH16 DONE 21:23:06

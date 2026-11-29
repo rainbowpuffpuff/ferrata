@@ -1,0 +1,15 @@
+21:22:46 DBG constraint system loaded took=734.920317
+21:22:47 DBG proving key loaded took=1133.021625
+21:22:51 DBG WTNS header nInputs=6257165 nWitnesses=6257165
+21:22:51 DBG witness data loaded took=3918.186742
+21:22:52 DBG constraint system solver done nbConstraints=6299801 took=184.680328
+21:22:59 DBG prover done acceleration=none backend=groth16 curve=bn254 nbConstraints=6299801 took=7253.189717
++ WITNESS_FILE=/tmp/output.wtns
++ ulimit -s 16384
++ mkfifo /tmp/output.wtns
++ prover stark_verify.cs stark_verify_final.pk.dmp /tmp/output.wtns /mnt/proof.json
++ stark_verify /mnt/input.json /tmp/output.wtns
++ wait
++ rm /tmp/output.wtns
+
+[wrap] (the Modal workspace) ferrata-groth16 risczero/risc0-groth16-prover:v2026-10-20.1@sha256:e8c2068fb34bbc41447255aa980a89cbb7d6e5a80c0d66041264431f2a955e47: exit 0, 13 s, 86 CPU-s, about 0.01 USD

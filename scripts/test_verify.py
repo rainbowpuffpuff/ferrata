@@ -334,8 +334,8 @@ class EvidenceRows(TamperCase):
         self.assertFails("evidence-rows-integ", t, "672 updates applied")
 
     def test_row_273_wrong_count(self):
-        t = walkable(overlay({"docs/EVIDENCE.md": sub("50 of 50 of 3.1.0", "51 of 51 of 3.1.0")}))
-        self.assertFails("evidence-rows-integ", t, "does not state '79 of 79 seals of 3.0.0 and 50 of 50 of 3.1.0'")
+        t = walkable(overlay({"docs/EVIDENCE.md": sub("51 of 51 of 3.1.0", "52 of 52 of 3.1.0")}))
+        self.assertFails("evidence-rows-integ", t, "does not state '79 of 79 seals of 3.0.0 and 51 of 51 of 3.1.0'")
 
     def test_row_274_wrong_count(self):
         t = walkable(overlay({"docs/EVIDENCE.md": sub("14 of 14 steps ok; CI's check stage passes", "15 of 15 steps ok; CI's check stage passes")}))

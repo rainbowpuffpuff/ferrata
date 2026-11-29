@@ -1,0 +1,35 @@
+# forge test --match-path test/real/ZoneV040RuleAF1.t.sol -vv (Foundry 1.3.6-v1.3.6, vault/ tree 189223c2284db1be0ee551e519eefc057e27025a, 2026-11-29T22:49:43Z)
+Compiling 1 files with Solc 0.8.26
+Solc 0.8.26 finished in 3.02s
+Compiler run successful!
+
+Ran 1 test for test/real/ZoneV040RuleAF1.t.sol:ZoneV040RuleAF1AnotherVaultTest
+[PASS] test_ruleA_aVaultAtAnotherAddressRefusesIt() (gas: 339368)
+Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 3.94ms (2.14ms CPU time)
+
+Ran 4 tests for test/real/ZoneV040RuleAF1.t.sol:ZoneV040RuleAF1WrongProgramTest
+[PASS] test_ruleA_aV5VaultRefusesIt() (gas: 2200596)
+[PASS] test_ruleA_aVaultPinningRuleBsProgramRefusesIt() (gas: 2205186)
+[PASS] test_ruleA_aVaultPinningThePreF1RuleARefusesIt() (gas: 2205165)
+[PASS] test_ruleA_aVaultWithOtherFloorsOrKeysRefusesIt() (gas: 3534151)
+Suite result: ok. 4 passed; 0 failed; 0 skipped; finished in 3.85ms (8.44ms CPU time)
+
+Ran 12 tests for test/real/ZoneV040RuleAF1.t.sol:ZoneV040RuleAF1Test
+[PASS] test_ruleA_aForgedSealIsRefused() (gas: 17824952)
+[PASS] test_ruleA_aWatcherWhoCancelsAndResubmitsLeavesTheProver() (gas: 784528)
+[PASS] test_ruleA_acceptedUnderItsProver_aCandidateAndABeacon() (gas: 535538)
+Logs:
+  rule (A) submitCandidate(c, prover, seal) gas, real verifier: 466019
+
+[PASS] test_ruleA_afterTheStopTheRealSealIsRefused() (gas: 129970)
+[PASS] test_ruleA_everyCheckpointFieldChangedAloneIsRefused() (gas: 2969244)
+[PASS] test_ruleA_everyJournalWordIsBoundByTheRealSeal() (gas: 4526400)
+[PASS] test_ruleA_onAnotherChainItIsRefused() (gas: 781712)
+[PASS] test_ruleA_refusedUnderAnotherProver() (gas: 611138)
+[PASS] test_ruleA_theJournalIsTheZonesFourKeysAndItsProver() (gas: 87007)
+[PASS] test_ruleA_theRealSealVerifiesUnderTheRealVerifier() (gas: 307254)
+[PASS] test_ruleA_theTemplatePinsThisProgram() (gas: 6724)
+[PASS] test_ruleA_thisCandidateAloneCannotBeFinalised() (gas: 916261)
+Suite result: ok. 12 passed; 0 failed; 0 skipped; finished in 42.93ms (85.56ms CPU time)
+
+Ran 3 test suites in 43.93ms (50.71ms CPU time): 17 tests passed, 0 failed, 0 skipped (17 total tests)

@@ -1,0 +1,191 @@
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+   Compiling version_check v0.9.5
+   Compiling proc-macro2 v1.0.106
+   Compiling unicode-ident v1.0.24
+   Compiling typenum v1.20.1
+   Compiling quote v1.0.45
+   Compiling semver v1.0.28
+   Compiling subtle v2.6.1
+   Compiling rustc_version v0.4.1
+   Compiling generic-array v0.14.7
+   Compiling syn v2.0.117
+   Compiling block-buffer v0.10.4
+   Compiling crypto-common v0.1.7
+   Compiling digest v0.10.7
+   Compiling curve25519-dalek v4.1.3
+   Compiling cfg-if v1.0.4
+   Compiling equivalent v1.0.2
+   Compiling hashbrown v0.17.1
+   Compiling winnow v1.0.3
+   Compiling cpufeatures v0.2.17
+   Compiling indexmap v2.14.0
+   Compiling toml_datetime v1.1.1+spec-1.1.0
+   Compiling toml_parser v1.1.2+spec-1.1.0
+   Compiling signature v2.2.0
+   Compiling ed25519 v2.2.3
+   Compiling toml_edit v0.25.12+spec-1.1.0
+   Compiling sha2 v0.10.9
+   Compiling rand_core v0.6.4
+   Compiling serde_core v1.0.228
+   Compiling cfg_aliases v0.2.1
+   Compiling zmij v1.0.21
+   Compiling borsh v1.6.1
+   Compiling proc-macro-crate v3.5.0
+   Compiling serde_json v1.0.150
+   Compiling once_cell v1.21.4
+   Compiling blake2 v0.10.6
+   Compiling memchr v2.8.1
+   Compiling itoa v1.0.18
+   Compiling hex v0.4.3
+   Compiling curve25519-dalek-derive v0.1.1
+   Compiling borsh-derive v1.6.1
+   Compiling ed25519-dalek v2.2.0
+   Compiling attestor-core v0.1.0 (checkpoint/crates/attestor-core)
+   Compiling checkpoint-core v0.1.0 (checkpoint/crates/checkpoint-core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 17.60s
+     Running unittests src/lib.rs (target/debug/deps/checkpoint_core-a21b698fb9781242)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/bedrock_0_3_5.rs (target/debug/deps/bedrock_0_3_5-6feef7246e6d2554)
+
+running 8 tests
+test new_build::the_new_build_frames_the_0_3_5_rc1_transaction_and_finds_its_inscription ... ok
+test the_0_3_5_rc1_transaction_is_refused ... ok
+test new_build::the_new_build_refuses_another_fork_digest ... ok
+test new_build::upstream_channel_configurations_decode_as_each_revision_decodes_them ... ok
+test the_d480efc6_transaction_frames_and_its_inscription_is_found ... ok
+test new_build::the_new_build_hashes_what_a_0_3_5_rc1_signer_signs ... ok
+test without_its_digest_the_0_3_5_rc1_transaction_hashes_to_another_value_than_the_one_signed ... ok
+test new_build::the_new_build_refuses_the_d480efc6_layout ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/bedrock_0_3_5_rules.rs (target/debug/deps/bedrock_0_3_5_rules-f4425d919e8a9179)
+
+running 4 tests
+test the_new_rules_refuse_the_d480efc6_layout ... ok
+test both_rules_give_the_default_builds_journals_over_the_same_blocks ... ok
+test a_rotation_to_an_unreachable_threshold_is_refused_by_the_new_rules_and_applied_by_the_default ... ok
+test the_new_rules_refuse_another_fork_digest ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/cross_vectors.rs (target/debug/deps/cross_vectors-018b8faed2989cf4)
+
+running 3 tests
+test config_ids ... ok
+test key_sets_states_journals ... ok
+test burn_tree ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/lez_0_4_0.rs (target/debug/deps/lez_0_4_0-7cf5342dcba1845f)
+
+running 20 tests
+test write_the_v040_composition_inputs ... ignored, writes the composition run's inputs into FERRATA_LEZ040_COMPOSE_OUT
+test write_the_v040_rule_a_f1_fixture ... ignored, writes the v0.4.0 rule (A) post-F-1 fixture into FERRATA_LEZ040_RULE_A_OUT
+test write_the_v040_vault_fixture ... ignored, writes the v0.4.0 vault fixture into FERRATA_LEZ040_FIXTURE_OUT
+test a_privacy_preserving_transaction_reports_its_visible_calls ... ok
+test the_v040_vault_fixture_is_this_rule_b_checkpoint ... ok
+test the_pinned_layouts_are_upstreams ... ok
+test fees_evidence_and_witness_entries_of_a_public_transaction ... ok
+test rule_a_over_the_zone_with_its_own_keys_and_signatures ... ok
+test a_proven_fee_and_its_fallback_parse_and_the_fallback_delivery_is_reported ... ok
+test a_segment_of_v040_blocks_composes_with_rule_b ... ok
+test malformed_privacy_preserving_transactions_are_refused ... ok
+test every_inscription_checks_in_the_0_3_5_layout_with_the_zones_fork_digest ... ok
+test the_default_parser_refuses_the_v040_blocks ... ok
+test mutated_zone_blocks_are_refused_with_the_error_for_what_broke ... ok
+test the_v040_rule_a_f1_fixture_is_this_checkpoint ... ok
+test a_status_change_breaks_only_the_producers_inscription ... ok
+test every_inscribed_block_parses_rehashes_and_links ... ok
+test rule_b_over_the_zone_with_the_real_producer ... ok
+test the_v040_rule_a_f1_input_refuses_a_changed_block_or_prover ... ok
+test one_byte_changes_to_real_v040_blocks_are_refused_or_fail_the_link ... ok
+
+test result: ok. 17 passed; 0 failed; 3 ignored; 0 measured; 0 filtered out; finished in 0.15s
+
+     Running tests/lez_0_4_0_prover.rs (target/debug/deps/lez_0_4_0_prover-da40023cc311e599)
+
+running 5 tests
+test a_journal_without_a_clean_prover_word_is_refused ... ok
+test the_input_ends_with_the_prover_and_splits_back ... ok
+test a_zero_or_missing_prover_is_refused ... ok
+test the_journal_is_the_rules_seventeen_words_then_the_provers_word ... ok
+test the_round_trips_recorded_input_with_a_prover_gives_its_journal_and_the_provers_word ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/redteam.rs (target/debug/deps/redteam-a6ee5da1af6dad15)
+
+running 1 test
+test redteam_checkpoint ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/review_guests.rs (target/debug/deps/review_guests-984404961247ab2e)
+
+running 3 tests
+test a_parent_key_set_with_a_repeated_key_is_refused_when_no_rotation_replaces_it ... ok
+test a_rotation_to_a_key_list_with_a_repeated_key_is_refused ... ok
+test a_repeated_key_in_a_genesis_parent_fills_two_signature_indices_of_its_rotation ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/rule_b.rs (target/debug/deps/rule_b-220b3ce65f03b45c)
+
+running 14 tests
+test blocks_after_the_tip_are_linked ... ok
+test refuses_a_key_not_in_the_live_set ... ok
+test journal_is_rule_a_candidate_journal_over_the_same_blocks ... ok
+test single_key_only_where_the_floor_allows_it ... ok
+test refuses_a_wrong_key_set_hash ... ok
+test refuses_a_certificate_from_another_channel_or_configuration ... ok
+test refuses_a_duplicate_signer ... ok
+test a_key_removed_by_a_rotation_is_refused_and_a_key_added_counts ... ok
+test accepts_t_attestations_over_the_tip_and_its_descendants ... ok
+test refuses_too_few ... ok
+test refuses_an_uncertified_key ... ok
+test checks_the_producer_inscription_of_t ... ok
+test refuses_an_attestation_over_a_block_that_is_not_a_descendant ... ok
+test refuses_a_wrong_tip_chain_vault_configuration_or_domain ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/units.rs (target/debug/deps/units-cd4d2ccc6869742c)
+
+running 11 tests
+test block_parses_and_hashes ... ok
+test frontier_rejects_non_canonical_and_full ... ok
+test hashed_constants ... ok
+test journal_layout ... ok
+test threshold_matches_lez ... ok
+test block_parser_is_strict ... ok
+test wire_decode_is_exact ... ok
+test wire_codec_equals_borsh_derive ... ok
+test inscription_check ... ok
+test wire_import_root_skips_its_proof_strictly ... ok
+test frontier_root_equals_naive_root_and_stays_canonical ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+   Doc-tests checkpoint_core
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.08s
+     Running tests/lez_0_4_0.rs (target/debug/deps/lez_0_4_0-7cf5342dcba1845f)
+
+running 1 test
+test write_the_v040_rule_a_f1_fixture ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 19 filtered out; finished in 0.02s
+
+WRITER-EQUAL

@@ -116,6 +116,12 @@ abstract contract RuleBMultiFixture is Test {
         return type(FerrataVault).creationCode;
     }
 
+    /// @dev The deployment's turnSeconds: 0 under rule (B); under rule (A) 900 s unless a suite gives its channel's
+    ///      posting timeframe (ZoneV040RuleAF1.t.sol).
+    function _turnSeconds(FerrataVault.Mode mode) internal view virtual returns (uint256) {
+        return mode == FerrataVault.Mode.B ? 0 : 900;
+    }
+
     function _deploy(FerrataVault.Mode mode, bytes32 id, bytes32 genesisState, uint32 nMin_, uint32 tMin_) internal {
         (, uint256 chainId, address journalAt, bytes32 lezConfigId,) =
             abi.decode(journal, (bytes32, uint256, address, bytes32, FerrataVault.Checkpoint));
@@ -136,7 +142,7 @@ abstract contract RuleBMultiFixture is Test {
             initialDelta: WAIT,
             revokeWindow: 7 days,
             maxFreeze: 30 days,
-            turnSeconds: mode == FerrataVault.Mode.B ? 0 : 900,
+            turnSeconds: _turnSeconds(mode),
             minReleaseDelay: 0,
             admin: admin,
             freezeAuthority: freezer,
