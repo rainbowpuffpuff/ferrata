@@ -4,11 +4,16 @@
 //! ```text
 //! ci_zone_040 genesis --identity <identity.json>
 //!     the deployment the vault is built with: configId and genesisState (stdout, JSON)
-//! ci_zone_040 checkpoint --identity <identity.json> --blocks <blocks.borsh> --out-dir <dir> [--tip <block id>]
-//!     [--allow-no-burn yes]
-//!     <dir>/cp-ci-b.input   the rule (B) guest's input
-//!     <dir>/cp-ci-b.json    the journal the rule gives natively on those bytes, and its fields
+//! ci_zone_040 checkpoint --identity <identity.json> --blocks <blocks.borsh> --out-dir <dir> --prover <0x address>
+//!     [--tip <block id>] [--allow-no-burn yes]
+//!     <dir>/cp-ci-b.input   the rule (B) guest's input: the rule's input, then the prover (20 bytes)
+//!     <dir>/cp-ci-b.json    the journal the guest commits on those bytes (the rule's 17 words natively, then the
+//!                           prover's word: 18), and its fields
 //! ```
+//!
+//! `--prover`: the checkpoint-fee recipient. Since internal review F-1 `checkpoint_b_lez040` reads it after the rule's
+//! input and commits it as journal word 17 (checkpoint-core `lez_0_4_0::prover`), and FerrataVaultV040 credits the
+//! checkpoint's fees to it; a missing or zero prover is refused, as the guest refuses it.
 //!
 //! `identity.json`: `ci_zone`'s format (`fidelity_lez_0_4_0::ci_zone::config`). `blocks.borsh`: `borsh(Vec<Block>)` of
 //! LEZ v0.4.0, the sequencer's blocks from its first (id 1) on, byte for byte as it made them: the unabridged block log
@@ -22,6 +27,7 @@ use std::path::PathBuf;
 
 use anyhow::{bail, ensure, Context as _, Result};
 use checkpoint_core::hash::threshold;
+use checkpoint_core::lez_0_4_0::prover;
 use checkpoint_core::tree::zero_hashes;
 use fidelity_lez_0_4_0::ci_zone::{checkpoint, config, genesis_state, stale_blocks, N_MIN, T_MIN};
 use serde_json::{json, Value};
@@ -63,8 +69,24 @@ fn cmd_genesis(opts: &BTreeMap<String, String>) -> Result<()> {
     Ok(())
 }
 
+/// `--prover`: 0x and 40 hex digits, not zero.
+fn prover_of(opts: &BTreeMap<String, String>) -> Result<[u8; 20]> {
+    let text = opts.get("prover").context(
+        "--prover <0x address>: the checkpoint-fee recipient checkpoint_b_lez040 reads after the rule's input (F-1)",
+    )?;
+    let hex_digits = text
+        .strip_prefix("0x")
+        .filter(|h| h.len() == 40)
+        .with_context(|| format!("--prover {text}: 0x and 40 hex digits"))?;
+    let mut out = [0u8; 20];
+    hex::decode_to_slice(hex_digits, &mut out).with_context(|| format!("--prover {text}: not hex"))?;
+    ensure!(out != [0u8; 20], "--prover is the zero address: the guest refuses it and no fee could be claimed");
+    Ok(out)
+}
+
 fn cmd_checkpoint(opts: &BTreeMap<String, String>) -> Result<()> {
     let config = config(&read_json(opts.get("identity").context("--identity")?)?)?;
+    let prover_address = prover_of(opts)?;
     let path = opts.get("blocks").context("--blocks <blocks.borsh>")?;
     let data = fs::read(path).with_context(|| format!("reading {path}"))?;
     let served: Vec<common::block::Block> =
@@ -94,6 +116,9 @@ fn cmd_checkpoint(opts: &BTreeMap<String, String>) -> Result<()> {
     }
     let cp = checkpoint(&config, &parent, &blocks[..=t_index], t_index)?;
     let j = &cp.outcome.journal;
+    // The post-F-1 guest's input and journal: the rule's, each followed by the prover (checkpoint-core lez_0_4_0::prover).
+    let input = prover::append(&cp.input, &prover_address).map_err(|e| anyhow::anyhow!("--prover: {e:?}"))?;
+    let journal = prover::journal(j, &prover_address);
     if j.burn_count == 0 && opts.get("allow-no-burn").map(String::as_str) != Some("yes") {
         bail!("the checkpoint collected no burn from the given blocks");
     }
@@ -106,7 +131,8 @@ fn cmd_checkpoint(opts: &BTreeMap<String, String>) -> Result<()> {
              T inscribed by test sequencer key {}, n = {}, t = {}",
             served[0].header.block_id, served[t_index].header.block_id, cp.producer_key, j.n, j.t
         ),
-        "journal": hx(&j.encode()),
+        "journal": hx(&journal),
+        "prover": hx(&prover_address),
         "evmChainId": hx(&j.evm_chain_id),
         "vault": hx(&j.vault),
         "lezConfigId": hx(&j.lez_config_id),
@@ -129,9 +155,9 @@ fn cmd_checkpoint(opts: &BTreeMap<String, String>) -> Result<()> {
         // Always 0: a chain whose blocks do not carry their own hashes is refused above (8eb24941's `--relink` is gone).
         "staleHashes": 0,
         "relinkedBlocks": 0,
-        "inputBytes": cp.input.len(),
+        "inputBytes": input.len(),
     });
-    fs::write(dir.join("cp-ci-b.input"), &cp.input)?;
+    fs::write(dir.join("cp-ci-b.input"), &input)?;
     fs::write(dir.join("cp-ci-b.json"), serde_json::to_string_pretty(&meta)? + "\n")?;
     println!("{}", serde_json::to_string(&meta)?);
     Ok(())

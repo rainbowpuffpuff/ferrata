@@ -10,7 +10,7 @@
 
 use attestor_core::{verify_attestation, verify_certificate, Deployment};
 use checkpoint_core::input::CheckpointInputB;
-use checkpoint_core::lez_0_4_0::{parse_block, NoVisitor};
+use checkpoint_core::lez_0_4_0::{parse_block, prover, NoVisitor};
 use checkpoint_core::mantle::inscription_msg_id;
 use checkpoint_core::state::key_set_hash;
 use checkpoint_core::state::State;
@@ -156,8 +156,13 @@ fn ci_zone(args: &[&str]) -> (bool, String) {
     (out.status.success(), format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr)))
 }
 
+/// The checkpoint-fee recipient the binary is given in these tests (`--prover`): any nonzero address.
+const PROVER: &str = "0x70997970c51812dc3a010c7d01b50e0d17dc79c8";
+
 /// The binary on files: genesis; the four-key zone's exact chain refused for collecting no burn (no file written),
-/// accepted with `--allow-no-burn yes` (T the last block, or `--tip`); a published log refused, naming its cause.
+/// accepted with `--allow-no-burn yes` (T the last block, or `--tip`); a published log refused, naming its cause. Every
+/// checkpoint names its prover (F-1): the input is the rule's input then the prover, the journal 18 words whose word 17
+/// is the prover; without `--prover`, or with the zero address, nothing is written.
 #[test]
 fn the_binary_writes_the_checkpoint_only_for_an_exact_chain_and_a_burn_or_the_flag() {
     let dir = tmp("cli");
@@ -184,6 +189,8 @@ fn the_binary_writes_the_checkpoint_only_for_an_exact_chain_and_a_burn_or_the_fl
         exact.to_str().unwrap(),
         "--out-dir",
         refused.to_str().unwrap(),
+        "--prover",
+        PROVER,
     ]);
     assert!(!ok && out.contains("collected no burn"), "{out}");
     assert!(!refused.join("cp-ci-b.input").exists() && !refused.join("cp-ci-b.json").exists());
@@ -191,7 +198,19 @@ fn the_binary_writes_the_checkpoint_only_for_an_exact_chain_and_a_burn_or_the_fl
     let accepted = dir.join("accepted");
     let args =
         ["checkpoint", "--identity", id, "--blocks", exact.to_str().unwrap(), "--out-dir", accepted.to_str().unwrap()];
-    let (ok, out) = ci_zone(&[&args[..], &["--allow-no-burn", "yes"]].concat());
+    let zero = format!("0x{}", "00".repeat(20));
+    let cases: [(Option<&str>, &str); 3] =
+        [(None, "--prover <0x address>"), (Some(zero.as_str()), "zero address"), (Some("0x1234"), "40 hex digits")];
+    for (bad, why) in cases {
+        let mut extra = vec!["--allow-no-burn", "yes"];
+        if let Some(p) = bad {
+            extra.extend(["--prover", p]);
+        }
+        let (ok, out) = ci_zone(&[&args[..], &extra[..]].concat());
+        assert!(!ok && out.contains(why), "{bad:?}: {out}");
+        assert!(!accepted.join("cp-ci-b.input").exists(), "{bad:?}: an input was written");
+    }
+    let (ok, out) = ci_zone(&[&args[..], &["--allow-no-burn", "yes", "--prover", PROVER]].concat());
     assert!(ok, "{out}");
     let meta: serde_json::Value =
         serde_json::from_slice(&std::fs::read(accepted.join("cp-ci-b.json")).unwrap()).unwrap();
@@ -201,12 +220,21 @@ fn the_binary_writes_the_checkpoint_only_for_an_exact_chain_and_a_burn_or_the_fl
     );
     assert_eq!(meta["parentState"], genesis["genesisState"]);
     assert_eq!((meta["staleHashes"].as_u64(), meta["relinkedBlocks"].as_u64()), (Some(0), Some(0)));
-    assert!(CheckpointInputB::decode(&std::fs::read(accepted.join("cp-ci-b.input")).unwrap()).is_ok());
+    let input = std::fs::read(accepted.join("cp-ci-b.input")).unwrap();
+    let (rule, named) = prover::split(&input).unwrap();
+    assert_eq!(format!("0x{}", hex::encode(named)), PROVER, "the input's last 20 bytes are the prover");
+    assert!(CheckpointInputB::decode(rule).is_ok(), "the input before the prover is the rule's input");
+    assert!(CheckpointInputB::decode(&input).is_err(), "the whole input is not a bare rule input");
+    assert_eq!(meta["inputBytes"].as_u64(), Some(input.len() as u64));
+    let journal = hex::decode(meta["journal"].as_str().unwrap().trim_start_matches("0x")).unwrap();
+    assert_eq!(journal.len(), prover::JOURNAL_LEN, "18 words");
+    assert_eq!(format!("0x{}", hex::encode(prover::prover_of(&journal).unwrap())), PROVER, "journal word 17");
+    assert_eq!(meta["prover"].as_str(), Some(PROVER));
 
     let tip = dir.join("tip");
     let args =
         ["checkpoint", "--identity", id, "--blocks", exact.to_str().unwrap(), "--out-dir", tip.to_str().unwrap()];
-    let (ok, out) = ci_zone(&[&args[..], &["--allow-no-burn", "yes", "--tip", "50"]].concat());
+    let (ok, out) = ci_zone(&[&args[..], &["--allow-no-burn", "yes", "--tip", "50", "--prover", PROVER]].concat());
     assert!(ok, "{out}");
     let meta: serde_json::Value = serde_json::from_slice(&std::fs::read(tip.join("cp-ci-b.json")).unwrap()).unwrap();
     assert_eq!((meta["tipId"].as_u64(), meta["blocks"].as_u64()), (Some(50), Some(50)));
@@ -222,6 +250,8 @@ fn the_binary_writes_the_checkpoint_only_for_an_exact_chain_and_a_burn_or_the_fl
         stale.to_str().unwrap(),
         "--allow-no-burn",
         "yes",
+        "--prover",
+        PROVER,
     ];
     let (ok, out) = ci_zone(&args);
     assert!(!ok && out.contains("run directory") && out.contains("WriteSegment"), "{out}");
