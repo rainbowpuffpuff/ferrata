@@ -119,7 +119,9 @@ class HostArtifacts(Temporary):
         self.assertIsNotNone(fn)
         self.assertIn('install_host_art "$BUILD/host-art.tar.gz"', text)
         art, opt, build, src = (self.d / n for n in ("art", "opt", "build", "src"))
-        for q in (art, opt / "bin", opt / "programs", build, src / "ferrata/cli/results/v040-box-builds-2", src / "ferrata/docs"):
+        # the gate's clients record (HOST_RECORDS[0]): provision.sh must read the record the gate reads
+        clients_record = src / "ferrata" / runpy.run_path(str(GATES))["HOST_RECORDS"][0]
+        for q in (art, opt / "bin", opt / "programs", build, clients_record.parent, src / "ferrata/docs"):
             q.mkdir(parents=True, exist_ok=True)
         for n in self.NAMES:
             (art / n).write_bytes(b"\x7fELF " + n.encode())
@@ -143,8 +145,13 @@ class HostArtifacts(Temporary):
             members.append("README")
         subprocess.run(["tar", "-czf", str(self.d / "host-art.tar.gz"), "-C", str(art), *members], check=True)
         names = {"swap": {"ferrata": "ferrata-day1"}, "unrecorded": {"seqnet-fund": None}}.get(case, {})
-        (src / "ferrata/cli/results/v040-box-builds-2/SHA256SUMS").write_text("".join(
+        clients_record.write_text("".join(
             f"{sums[n]}  ./tools-v040/{names.get(n, n)}\n" for n in self.NAMES[:3] if names.get(n, n)))
+        if case == "old-record":   # the staged binaries listed only in build-2's record, which provision.sh must not read
+            old_record = src / "ferrata/cli/results/v040-box-builds-2/SHA256SUMS"
+            old_record.parent.mkdir(parents=True, exist_ok=True)
+            old_record.write_text(clients_record.read_text())
+            clients_record.write_text("".join(f"{'44' * 32}  ./tools-v040/{n}\n" for n in self.NAMES[:3]))
         guest = "11" * 32 if case == "guest" else sums["gasdrop.bin"]
         (src / "ferrata/docs/image-ids.md").write_text(
             f"| gas-drop receipt (`bridge/guests`): `gasdrop_31` | `0x{'22' * 32}` | `{guest}` | 230,648 | `{'33' * 32}` |\n")
@@ -156,6 +163,15 @@ class HostArtifacts(Temporary):
     def test_refusals_hold_without_errexit(self):
         text = (TESTNET / "provision.sh").read_text()
         self.assertEqual(text.count("|| { refuse "), 6)   # each refusal returns by itself, not only through set -e
+
+    def test_reads_exactly_the_gates_records(self):
+        """provision.sh fetch takes a binary from the records the host gate names and no other (an older clients record,
+        whose builds the gate refuses, is not one)."""
+        fn = re.search(r"^install_host_art\(\) \{\n.*?^\}\n", (TESTNET / "provision.sh").read_text(), re.M | re.S).group(0)
+        lists = re.findall(r'^\s*for r in ((?:"\$SRC/ferrata/[^"]+"\s*)+); do$', fn, re.M)
+        self.assertEqual(len(lists), 1, fn)
+        read = tuple(re.findall(r'"\$SRC/ferrata/([^"]+)"', lists[0]))
+        self.assertEqual(read, runpy.run_path(str(GATES))["HOST_RECORDS"])
 
     def test_installs_the_checked_artifacts(self):
         r, installed = self.run_install()
@@ -171,7 +187,8 @@ class HostArtifacts(Temporary):
                            ("guest", "gasdrop.bin"),
                            ("symlink", "a directory, link or special file"),
                            ("fifo", "a directory, link or special file"),
-                           ("extra", "other files than")):
+                           ("extra", "other files than"),
+                           ("old-record", "is not a committed v0.4.0 build of ferrata")):
             with self.subTest(case=case):
                 shutil.rmtree(self.d / "art", ignore_errors=True)
                 shutil.rmtree(self.d / "opt", ignore_errors=True)
@@ -799,7 +816,7 @@ class Gates(Temporary):
         _, g = self.gates(t, "--art", str(art))   # an unrecorded ferrata is not run (review round 4)
         self.assertFalse(ran.exists())
         self.assertNotIn("not a v0.4.0 build", g["host-binaries"][1])
-        rec = t / "cli/results/v040-box-builds-2/SHA256SUMS"
+        rec = t / self.gates_module().FERRATA_BUILD_RECORD
         rec.parent.mkdir(parents=True, exist_ok=True)
         rec.write_text(hashlib.sha256((art / "ferrata").read_bytes()).hexdigest() + "  ./tools-v040/ferrata\n")
         _, g = self.gates(t, "--art", str(art))
@@ -828,7 +845,7 @@ class Gates(Temporary):
                        "test flow::tests::a_release_input_gets_its_journal_beside_it_as_the_rc3_build_writes_it ... ok\n"
                        "\ntest result: ok. 1 passed; 0 failed;\n")
         # k51 M-1 / PRIOR Medium 1: the record's own source must contain the named test's exact rc3-bytes assertion:
-        # no logs/info.log, or the pre-assertion committed record's 9917e26c source, is refused; HEAD's fixed source is not.
+        # no logs/info.log, or v040-box-builds-2's 9917e26c source, is refused; HEAD's fixed source is not.
         _, g = self.gates(t, "--art", str(art))
         self.assertIn("logs/info.log does not name the commit", g["host-binaries"][1])
         info = rec.parent / "logs/info.log"
@@ -839,6 +856,11 @@ class Gates(Temporary):
         head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True,
                               check=True).stdout.strip()
         info.write_text(f"commit {head}\n")
+        # and the line the record's build.sh writes for the archive it unpacked: HEAD's own (build_archive_problem)
+        info.write_text(info.read_text() + f"src.tar sha256 {archive_sha256(head)} (git get-tar-commit-id: {head})\n")
+        # and the build.sh that ran, committed beside the record, with its sha256 in info.log (build_script_problem)
+        (rec.parent / "build.sh").write_text("#!/usr/bin/env bash\n# a stand-in for the record's script\n")
+        info.write_text(info.read_text() + f"build.sh sha256 {hashlib.sha256((rec.parent / 'build.sh').read_bytes()).hexdigest()}\n")
         _, g = self.gates(t, "--art", str(art))
         self.assertNotIn("logs/tests.log", g["host-binaries"][1])
         self.assertNotIn("logs/info.log", g["host-binaries"][1])
@@ -872,13 +894,23 @@ class Gates(Temporary):
         record = ROOT / gate["FERRATA_BUILD_RECORD"]
         line = next(l for l in record.read_text().splitlines() if l.endswith("/ferrata"))
         ferrata_sha = line.split()[0]
-        # Its hash and the named passing test are there, but the source at 9917e26c predates the literal rc3-bytes
-        # assertion (f06af1af): the behavioral source check refuses it until the clients are rebuilt (k51 M-1).
-        old_source = check(str(ROOT), ferrata_sha) or ""
-        self.assertIn("cli/src/flow.rs at 9917e26c does not have", old_source)
-        self.assertIn("exact rc3-bytes assertion", old_source)
+        # Its hash and the named passing test are there, and it was built and tested at a commit that has f06af1af (the
+        # test compares the rc3 build's bytes written out): accepted.
+        self.assertEqual(gate["FERRATA_BUILD_RECORD"], "cli/results/v040-box-builds-3/SHA256SUMS")
+        self.assertIsNone(check(str(ROOT), ferrata_sha))
         unrecorded = ("0" if ferrata_sha[0] != "0" else "1") + ferrata_sha[1:]
         self.assertIn(f"staged ferrata sha256 {unrecorded} is not in", check(str(ROOT), unrecorded))
+        # v040-box-builds-2, kept as history, in the gate's record place: its hash and passing test are there too, but
+        # its source at 9917e26c predates the literal rc3-bytes assertion (f06af1af), so it stays refused (k51 M-1).
+        old = self.d / "release-record-2"
+        old_record = old / gate["FERRATA_BUILD_RECORD"]
+        old_record.parent.parent.mkdir(parents=True)
+        shutil.copytree(ROOT / "cli/results/v040-box-builds-2", old_record.parent)
+        old_sha = next(l for l in old_record.read_text().splitlines() if l.endswith("/ferrata")).split()[0]
+        self.assertNotEqual(old_sha, ferrata_sha)
+        old_source = check(str(old), old_sha) or ""
+        self.assertIn("cli/src/flow.rs at 9917e26c does not have", old_source)
+        self.assertIn("exact rc3-bytes assertion", old_source)
 
         t = self.d / "release-record"
         copied = t / gate["FERRATA_BUILD_RECORD"]
@@ -899,6 +931,157 @@ class Gates(Temporary):
         info = copied.parent / "logs/info.log"
         info.write_text("commit " + "0" * 40 + "\n" + info.read_text().split("\n", 1)[1])
         self.assertIn("cannot be checked: it is not a commit of this repository", check(str(t), ferrata_sha) or "")
+
+    def test_build_steps_record(self):
+        """The clients' build record's logs/steps.txt shows every build step exiting 0, then ALL PASSED (k29 L-2); a
+        failed, skipped, missing or reordered step, a missing verdict or a missing log is refused, in the gate too."""
+        gate = runpy.run_path(str(GATES))
+        check = gate["build_steps_problem"]
+        self.assertIsNone(check(str(ROOT)))
+        t = self.d / "steps-record"
+        steps = t / gate["FERRATA_BUILD_STEPS"]
+        steps.parent.mkdir(parents=True)
+        original = (ROOT / gate["FERRATA_BUILD_STEPS"]).read_text()
+        lines = original.splitlines()
+        self.assertEqual(lines[-1], "ALL PASSED")
+        self.assertEqual([l.split()[0] for l in lines[:-1]], list(gate["BUILD_STEPS"]))
+        checks = next(l for l in lines if l.startswith("checks exit 0 "))
+        tools = next(l for l in lines if l.startswith("tools exit 0 "))
+        for case, text in (("as committed", original),
+                           ("a step failed", original.replace(checks, checks.replace("exit 0", "exit 1", 1))),
+                           ("failed, verdict kept", original.replace(checks, checks.replace("exit 0", "exit 1", 1))
+                            .replace("ALL PASSED", "FAILED: checks")),
+                           ("a step skipped", original.replace(tools, "tools skipped (archive failed or was skipped)")),
+                           ("a step missing", original.replace(checks + "\n", "")),
+                           ("steps reordered", original.replace(tools + "\n", "").replace("ALL PASSED", tools + "\nALL PASSED")),
+                           ("no verdict", original.replace("ALL PASSED\n", "")),
+                           ("an empty log", "")):
+            with self.subTest(case=case):
+                steps.write_text(text)
+                self.assertEqual(check(str(t)) is None, case == "as committed", check(str(t)))
+        steps.unlink()
+        self.assertIn("logs/steps.txt does not show the build's steps", check(str(t)))
+        # the gate itself: the committed record's steps pass; a failed step's log turns host-binaries into a FAIL
+        art = self.d / "steps-art"
+        art.mkdir()
+        _, g = self.gates(ROOT, "--only", "host-binaries", "--art", str(art))
+        self.assertNotIn("logs/steps.txt", g["host-binaries"][1])
+        shutil.copytree(ROOT / os.path.dirname(gate["FERRATA_BUILD_RECORD"]), t / os.path.dirname(gate["FERRATA_BUILD_RECORD"]),
+                        dirs_exist_ok=True)
+        steps.write_text(original.replace(checks, checks.replace("exit 0", "exit 1", 1)))
+        _, g = self.gates(t, "--only", "host-binaries", "--art", str(art))
+        self.assertEqual(g["host-binaries"][0], "FAIL")
+        self.assertIn("logs/steps.txt does not show the build's steps", g["host-binaries"][1])
+
+    def test_build_archive_record(self):
+        """The clients' build record binds its commit (logs/info.log's first line) to the archive its build unpacked: the
+        committed record passes; an edited first line, both commits edited, another digest, an unknown commit or no
+        archive line are refused, and so is build-2 in the record's place with only its first line changed to build-3's
+        commit (a second reviewer's case: the release-journal check alone accepts it)."""
+        gate = runpy.run_path(str(GATES))
+        check, line = gate["build_archive_problem"], gate["ARCHIVE_LINE"]
+        self.assertIsNone(check(str(ROOT)))
+        record = os.path.dirname(gate["FERRATA_BUILD_RECORD"])
+        t = self.d / "archive-record"
+        shutil.copytree(ROOT / record, t / record)
+        info = t / gate["FERRATA_BUILD_INFO"]
+        original = info.read_text()
+        first, rest = original.split("\n", 1)
+        commit = first.split()[1]
+        digest = next(m.group(1) for m in map(line.fullmatch, original.splitlines()) if m)
+        old = "9917e26c86e5600d5353e3a598217f6a9e376003"
+        for case, text, said in (
+                ("first line edited", f"commit {old}\n{rest}", "does not record the archive"),
+                ("both commits edited", original.replace(commit, old), f"`git archive {old[:8]}` here has sha256"),
+                ("another digest", original.replace(digest, "0" * 64), f"here has sha256 {digest}"),
+                ("an unknown commit", original.replace(commit, "0" * 40), "cannot be archived here"),
+                ("no archive line", "".join(l + "\n" for l in original.splitlines() if not line.fullmatch(l)),
+                 "does not record the archive"),
+                ("a second archive line", original + f"src.tar sha256 {'0' * 64} (git get-tar-commit-id: {commit})\n",
+                 "does not record the archive")):
+            with self.subTest(case=case):
+                info.write_text(text)
+                self.assertIn(said, check(str(t)) or "")
+        shutil.rmtree(t / record)
+        shutil.copytree(ROOT / "cli/results/v040-box-builds-2", t / record)
+        info.write_text(f"commit {commit}\n" + info.read_text().split("\n", 1)[1])
+        old_sha = next(l for l in (t / gate["FERRATA_BUILD_RECORD"]).read_text().splitlines() if l.endswith("/ferrata"))
+        self.assertIsNone(gate["release_journal_problem"](str(t), old_sha.split()[0]))
+        self.assertIn("does not record the archive", check(str(t)) or "")
+        art = self.d / "archive-art"
+        art.mkdir()
+        _, g = self.gates(t, "--only", "host-binaries", "--art", str(art))
+        self.assertIn("does not record the archive", g["host-binaries"][1])
+        # git's variables and settings from the caller's environment (another GIT_DIR too) and the user's attributes do
+        # not change the archive checked
+        attrs = self.d / "xdg/git"
+        attrs.mkdir(parents=True)
+        (attrs / "attributes").write_text("*.md export-ignore\n* text eol=crlf\n")
+        with mock.patch.dict(os.environ, {"GIT_CONFIG_COUNT": "2", "GIT_CONFIG_KEY_0": "tar.umask", "GIT_CONFIG_VALUE_0": "0",
+                                          "GIT_CONFIG_KEY_1": "core.autocrlf", "GIT_CONFIG_VALUE_1": "true",
+                                          "GIT_CONFIG_PARAMETERS": "'tar.umask'='0'", "XDG_CONFIG_HOME": str(self.d / "xdg"),
+                                          "HOME": str(self.d / "xdg"), "GIT_DIR": str(self.d / "no-such-repository")}):
+            self.assertIsNone(check(str(ROOT)))
+
+    def test_build_archive_record_cannot_be_verified(self):
+        """The repository's own info/attributes would change the archive: not verified (and the record not blamed); a git
+        that does not finish is stopped at the deadline and the record is not checked."""
+        m = self.gates_module()
+        clone = self.d / "attributes-clone.git"
+        subprocess.run(["git", "clone", "--quiet", "--shared", "--bare", str(ROOT), str(clone)], check=True,
+                       capture_output=True, timeout=120, env=dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull,
+                                                                  GIT_CONFIG_NOSYSTEM="1"))
+        (clone / "info").mkdir(exist_ok=True)
+        (clone / "info/attributes").write_text("# comment only\n")
+        # the repository's own configuration of what an archive holds is overridden, not taken
+        for key, value in (("tar.umask", "0077"), ("core.autocrlf", "true")):
+            subprocess.run(["git", "-C", str(clone), "config", key, value], check=True, capture_output=True, timeout=30)
+        with mock.patch.object(m, "GATES_REPO", str(clone)):
+            self.assertIsNone(m.build_archive_problem(str(ROOT)))
+            (clone / "info/attributes").write_text("*.md export-ignore\n")
+            self.assertIn("cannot be verified here", m.build_archive_problem(str(ROOT)) or "")
+        fake = self.d / "fake-git-bin"
+        fake.mkdir()
+        (fake / "git").write_text("#!/bin/sh\ncase \"$*\" in *archive*) exec sleep 30 ;; *) exit 1 ;; esac\n")
+        (fake / "git").chmod(0o755)
+        with mock.patch.dict(os.environ, {"PATH": f"{fake}:{os.environ['PATH']}"}), \
+                mock.patch.object(m, "GIT_ARCHIVE_TIMEOUT", 1):
+            started = __import__("time").monotonic()
+            problem = m.build_archive_problem(str(ROOT))
+            self.assertLess(__import__("time").monotonic() - started, 20)
+        self.assertIn("did not finish within 1 s here", problem or "")
+
+    def test_build_script_record(self):
+        """logs/info.log names the committed build.sh's sha256 as the script that ran; another script or none is refused."""
+        gate = runpy.run_path(str(GATES))
+        check = gate["build_script_problem"]
+        self.assertIsNone(check(str(ROOT)))
+        record = os.path.dirname(gate["FERRATA_BUILD_RECORD"])
+        t = self.d / "script-record"
+        shutil.copytree(ROOT / record, t / record)
+        script = t / gate["FERRATA_BUILD_SCRIPT"]
+        script.write_text(script.read_text() + "# changed after the run\n")
+        self.assertIn("does not name the committed", check(str(t)) or "")
+        art = self.d / "script-art"
+        art.mkdir()
+        _, g = self.gates(t, "--only", "host-binaries", "--art", str(art))
+        self.assertIn("does not name the committed", g["host-binaries"][1])
+        shutil.copy(ROOT / gate["FERRATA_BUILD_SCRIPT"], script)
+        self.assertIsNone(check(str(t)))
+        info = t / gate["FERRATA_BUILD_INFO"]
+        info.write_text("".join(l + "\n" for l in info.read_text().splitlines() if not l.startswith("build.sh sha256 ")))
+        self.assertIn("no build.sh sha256 line", check(str(t)) or "")
+
+
+def archive_sha256(commit):
+    """sha256 of this repository's `git archive --format=tar COMMIT`, git's user and system configuration left out."""
+    h = hashlib.sha256()
+    with subprocess.Popen(["git", "archive", "--format=tar", commit], cwd=ROOT, stdout=subprocess.PIPE,
+                          env=dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")) as p:
+        for chunk in iter(lambda: p.stdout.read(1 << 20), b""):
+            h.update(chunk)
+        assert p.wait(timeout=300) == 0
+    return h.hexdigest()
 
 
 if __name__ == "__main__":

@@ -19,8 +19,11 @@ The exit status is 0 only when every gate passes; the network must not be moved 
   publisher-pins   deploy.sh bundle, deploy-programs.sh (its programs_dir and its publish(), run on stand-in accounts) and
                    lez/testnet04/day1.sh pin v0.4.0's programs on v0.4.0 (rc3's B1 bridge and its ids are not used)
   host-binaries    --art DIR: ferrata-day1, ferrata-updater, attest-monitor, ferrata, ferrata-relayer, ferrata-gasdrop and
-                   seqnet-fund are regular ELF files whose sha256 a committed build record names, gasdrop.bin is
-                   gasdrop_31, and `ferrata keys` of the recorded build prints v0.4.0's typed initial key (§3.8). Of these
+                   seqnet-fund are regular ELF files whose sha256 a committed build record names, the clients' record's
+                   logs/steps.txt shows each of its build steps exiting 0, then ALL PASSED, its logs/info.log records the
+                   archive it built as `git archive` of its commit (the header's commit and the sha256) and the committed
+                   build.sh as the script that ran, gasdrop.bin is gasdrop_31, and `ferrata keys` of the recorded build
+                   prints v0.4.0's typed initial key (§3.8). Of these
                    the host gets ferrata, ferrata-gasdrop, seqnet-fund and gasdrop.bin from them (deploy.sh bundle's
                    ART_DIR, provision.sh fetch); it builds its own ferrata-day1, ferrata-updater and attest-monitor from
                    the bundled source (build-ferrata: Rust builds embed their paths, so the host's are not compared with
@@ -55,6 +58,7 @@ import sys
 import pathlib
 import tarfile
 import tempfile
+import threading
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 V040_COMMIT = "a255b42c0fc80d1cb219454a3a1f5ec3b5d92115"
@@ -330,9 +334,10 @@ def programs_dir_bridge(root, a, tag):
 
 
 # Committed records of the v0.4.0 host binaries' builds (sha256sum format, by file name): each staged binary must be one
-# of them. cli/results/v040-box-builds-2 is the clients' (built from the integrated tree, after fce182ac); not -1, whose
-# ferrata writes no release journal; lez/results/v0.4.0/host-binaries.sha256 the updater's and the day-one tool's.
-HOST_RECORDS = ("cli/results/v040-box-builds-2/SHA256SUMS", "lez/results/v0.4.0/host-binaries.sha256")
+# of them. cli/results/v040-box-builds-3 is the clients' (built at e93fe010, after f06af1af); not -2 (built at 9917e26c,
+# before the release-journal test compared the rc3 build's bytes) or -1 (its ferrata writes no release journal);
+# lez/results/v0.4.0/host-binaries.sha256 the updater's and the day-one tool's.
+HOST_RECORDS = ("cli/results/v040-box-builds-3/SHA256SUMS", "lez/results/v0.4.0/host-binaries.sha256")
 FERRATA_BUILD_RECORD = HOST_RECORDS[0]
 FERRATA_TEST_LOG = os.path.join(os.path.dirname(FERRATA_BUILD_RECORD), "logs/tests.log")
 RELEASE_JOURNAL_TEST = "flow::tests::a_release_input_gets_its_journal_beside_it_as_the_rc3_build_writes_it"
@@ -410,6 +415,132 @@ def release_journal_problem(root, ferrata_sha, notes=None):
     return None
 
 
+# The clients' build record's own step log: its build.sh writes each step's exit status there and ends it in ALL PASSED
+# only when every step passed (review k29 L-2), so a record whose build failed or skipped a step is refused whatever its
+# other logs show.
+FERRATA_BUILD_STEPS = os.path.join(os.path.dirname(FERRATA_BUILD_RECORD), "logs/steps.txt")
+BUILD_STEPS = ("archive", "tools", "monitor", "stage", "tests", "info", "checks")
+
+
+def build_steps_problem(root):
+    """Whether the clients' build record's logs/steps.txt shows each build step, in order, exiting 0, then ALL PASSED."""
+    try:
+        lines = [line.strip() for line in read(root, FERRATA_BUILD_STEPS).splitlines() if line.strip()]
+    except FileNotFoundError:
+        lines = []
+    steps = [re.fullmatch(r"(\S+) exit (\d+) \d+ s \d\d:\d\d:\d\d", line) for line in lines[:-1]]
+    if lines[-1:] == ["ALL PASSED"] and all(steps) and tuple(m.group(1) for m in steps) == BUILD_STEPS \
+            and all(m.group(2) == "0" for m in steps):
+        return None
+    return (f"{FERRATA_BUILD_STEPS} does not show the build's steps ({', '.join(BUILD_STEPS)}) each exiting 0, then "
+            "ALL PASSED: the record's build failed or skipped a step, or it has no step log")
+
+
+# The archive the build unpacked, as the record's build.sh writes it in logs/info.log: its sha256 and the commit its own
+# header names (`git get-tar-commit-id`)
+ARCHIVE_LINE = re.compile(r"src\.tar sha256 ([0-9a-f]{64}) \(git get-tar-commit-id: ([0-9a-f]{40})\)")
+GIT_ARCHIVE_TIMEOUT = 300   # seconds
+# git's settings that change what `git archive` writes, fixed; no transport (a partial clone's missing objects are not
+# fetched: the gate contacts no network)
+GIT_ARCHIVE_CONFIG = ("-c", "tar.umask=002", "-c", "core.autocrlf=false", "-c", "core.eol=lf",
+                      "-c", "core.attributesFile=" + os.devnull, "-c", "protocol.allow=never")
+
+
+def git_archive_env():
+    """This process's environment without git's own variables (GIT_DIR, GIT_CONFIG_PARAMETERS, GIT_CONFIG_COUNT, ...)
+    and the system's attributes; the user's configuration stays (safe.directory), the settings that change an archive
+    are fixed by GIT_ARCHIVE_CONFIG on the command line, which wins over every configuration file."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env.update(GIT_ATTR_NOSYSTEM="1", GIT_NO_LAZY_FETCH="1", GIT_TERMINAL_PROMPT="0")
+    return env
+
+
+def build_archive_problem(root):
+    """Whether the clients' build record binds its build commit (logs/info.log's first line) to what it built: the
+    archive it unpacked names that commit in its header (one such line, as build.sh writes it), and this repository's
+    `git archive` of that commit (git's variables and the system's and user's attributes left out, the settings that
+    change an archive fixed) has the sha256 recorded. A record whose first line was edited, or one built from another or
+    a changed tree, is refused; a record written whole by hand is not caught (plain text). The repository needs the
+    commit: a shallow clone without it is refused."""
+    try:
+        lines = read(root, FERRATA_BUILD_INFO).splitlines()
+    except FileNotFoundError:
+        lines = []
+    built = re.fullmatch(r"commit ([0-9a-f]{40})", lines[0].strip()) if lines else None
+    archives = [m for m in map(ARCHIVE_LINE.fullmatch, (line.strip() for line in lines)) if m]
+    archive = archives[0] if len(archives) == 1 else None
+    if not (built and archive and archive.group(2) == built.group(1)):
+        return (f"{FERRATA_BUILD_INFO} does not record the archive its build unpacked as one of its first line's commit "
+                "(one line `src.tar sha256 <64 hex> (git get-tar-commit-id: <that commit>)`, as the record's build.sh writes "
+                "it)")
+    commit, recorded, env = built.group(1), archive.group(1), git_archive_env()
+    # the repository's own attributes file applies to `git archive` whatever the configuration says
+    try:
+        q = subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-path", "info/attributes"], cwd=GATES_REPO,
+                           env=env, capture_output=True, text=True, timeout=60)
+        attributes = q.stdout.strip() if q.returncode == 0 else ""
+    except (OSError, subprocess.TimeoutExpired):
+        attributes = ""
+    if attributes and os.path.isfile(attributes):
+        with open(attributes, errors="replace") as f:
+            sets = any(line.strip() and not line.lstrip().startswith("#") for line in f)
+    else:
+        sets = False
+    if sets:
+        return (f"{FERRATA_BUILD_INFO}'s archive cannot be verified here: this repository's info/attributes sets "
+                "attributes that change what `git archive` writes (move it aside and run the gate again)")
+    h, fired = hashlib.sha256(), []
+    try:
+        with subprocess.Popen(["git", *GIT_ARCHIVE_CONFIG, "archive", "--format=tar", commit], cwd=GATES_REPO, env=env,
+                              stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as p:
+            timer = threading.Timer(GIT_ARCHIVE_TIMEOUT, lambda: (fired.append(True), p.kill()))
+            timer.start()
+            try:
+                for chunk in iter(lambda: p.stdout.read(1 << 20), b""):
+                    h.update(chunk)
+                error = p.stderr.read().decode(errors="replace").strip()
+                code = p.wait()
+            finally:
+                timer.cancel()
+                if p.poll() is None:
+                    p.kill()
+                    p.wait()
+    except OSError as e:   # no git
+        return f"{FERRATA_BUILD_INFO}'s archive cannot be checked here ({e})"
+    if fired:
+        return f"`git archive {commit[:8]}` did not finish within {GIT_ARCHIVE_TIMEOUT} s here: the record is not checked"
+    if code != 0:
+        return (f"{FERRATA_BUILD_INFO}'s commit {commit[:8]} cannot be archived here (git: "
+                f"{error.splitlines()[0] if error else 'exit ' + str(code)}): it is not a commit of this repository (run "
+                "the gate in a full clone, not a shallow one), or git failed")
+    if h.hexdigest() != recorded:
+        _, version = run(["git", "--version"], env=env)
+        return (f"`git archive {commit[:8]}` here has sha256 {h.hexdigest()}, not the {recorded} that {FERRATA_BUILD_INFO} "
+                f"records: the record's build did not unpack that commit's tree (or this git, {version}, writes tar "
+                "archives otherwise)")
+    return None
+
+
+# The record's own script: logs/info.log names the sha256 of the build.sh that ran, which must be the committed one
+FERRATA_BUILD_SCRIPT = os.path.join(os.path.dirname(FERRATA_BUILD_RECORD), "build.sh")
+
+
+def build_script_problem(root):
+    """Whether the build.sh committed with the clients' build record is the script that ran (logs/info.log's
+    `build.sh sha256 <hex>`), so that its logs mean what that script's steps check."""
+    try:
+        logged = [m.group(1) for m in (re.fullmatch(r"build\.sh sha256 ([0-9a-f]{64})", line.strip())
+                                       for line in read(root, FERRATA_BUILD_INFO).splitlines()) if m]
+    except FileNotFoundError:
+        logged = []
+    script = os.path.join(root, FERRATA_BUILD_SCRIPT)
+    have = sha256(script) if os.path.isfile(script) else None
+    if len(logged) != 1 or logged[0] != have:
+        return (f"{FERRATA_BUILD_INFO} does not name the committed {FERRATA_BUILD_SCRIPT} (sha256 {have or 'none'}) as "
+                f"the script that ran ({', '.join(logged) or 'no build.sh sha256 line'})")
+    return None
+
+
 def host_records(root):
     """binary name -> set of recorded sha256 (from every HOST_RECORDS file the tree has)."""
     out = {}
@@ -442,6 +573,9 @@ def gate_host_binaries(root, a):
             problems.append(f"no committed build record names {b} ({', '.join(HOST_RECORDS)})")
         elif sha256(path) not in records[b]:
             problems.append(f"{b} is not a recorded v0.4.0 build (its sha256 is in no record)")
+    for why in (build_steps_problem(root), build_archive_problem(root), build_script_problem(root)):
+        if why:
+            problems.append(why)
     guest = os.path.join(a.art, "gasdrop.bin")
     if not os.path.isfile(guest) or sha256(guest) not in GASDROP_SHA256:
         problems.append("no gasdrop.bin with gasdrop_31's sha256 (docs/image-ids.md), the guest §3.8 installs")

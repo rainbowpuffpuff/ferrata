@@ -114,7 +114,7 @@ install_host_art() {
     awk -v f="$f" -v s="$sum" '$2 == f && $1 == s {ok = 1} END {exit !ok}' "$d/SHA256SUMS" \
       || { refuse "$f does not match its SHA256SUMS line"; return 1; }
   done
-  for r in "$SRC/ferrata/cli/results/v040-box-builds-2/SHA256SUMS" "$SRC/ferrata/lez/results/v0.4.0/host-binaries.sha256"; do
+  for r in "$SRC/ferrata/cli/results/v040-box-builds-3/SHA256SUMS" "$SRC/ferrata/lez/results/v0.4.0/host-binaries.sha256"; do
     if [ -f "$r" ]; then recs+=("$r"); fi
   done
   [ "${#recs[@]}" -gt 0 ] || { refuse "no committed v0.4.0 build record in this tree"; return 1; }
