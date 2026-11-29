@@ -369,11 +369,37 @@ class CheckpointRecord(unittest.TestCase):
     def test_the_copy_passes(self):
         r = self.assertStatus("PASS")
         self.assertTrue(any(M.OTHER_BUILD_CHECKPOINT in ln and "3 of 3" in ln for ln in r.lines), r.lines)
+        self.assertTrue(any(M.SECOND_MACHINE_CHECKPOINT in ln and "3 of 3" in ln for ln in r.lines), r.lines)
         if self.old:
-            # The box built the pre-F-1 guests: held to the superseded record, the current one named as not rebuilt on a
-            # second machine.
+            # The box built the pre-F-1 guests: held to the superseded record. The separate second-machine record holds
+            # the current, post-F-1 guests.
             self.assertTrue(any(M.OTHER_BUILD_CHECKPOINT in ln and f"superseded record {self.old[0].name}" in ln
-                                and "not built on a second machine" in ln for ln in r.lines), r.lines)
+                                for ln in r.lines), r.lines)
+
+    def test_the_second_machine_rebuild_agrees(self):
+        self.assertStatus("PASS", "recorded and rebuilt image ids equal to the current record's")
+
+    def test_the_second_machine_rebuild_id_differs(self):
+        p = self.copy / M.SECOND_MACHINE_CHECKPOINT
+        row = next(ln.split("\t") for ln in (self.rec / "ids.tsv").read_text().splitlines()
+                   if "\tcheckpoint_b_lez040\t" in ln)
+        other = row[2][:-1] + ("0" if row[2][-1] != "0" else "1")
+        text = p.read_text()
+        needle = f"recorded {row[2]}, rebuilt {row[2]}"
+        self.assertIn(needle, text)
+        p.write_text(text.replace(needle, f"recorded {row[2]}, rebuilt {other}", 1))
+        self.assertStatus("FAIL", f"checkpoint_b_lez040: recorded id {row[2]}, rebuilt id {other}")
+
+    def test_the_second_machine_rebuild_missing(self):
+        (self.copy / M.SECOND_MACHINE_CHECKPOINT).unlink()
+        self.assertStatus("FAIL", f"{M.SECOND_MACHINE_CHECKPOINT}: missing declared cross-check input")
+
+    def test_the_second_machine_rebuild_binary_differs(self):
+        p = self.copy / M.SECOND_MACHINE_CHECKPOINT
+        text = p.read_text()
+        self.assertIn("binary sha256 equal: same", text)
+        p.write_text(text.replace("binary sha256 equal: same", "binary sha256 different: DIFFERENT", 1))
+        self.assertStatus("FAIL", "second-machine rebuild says binary sha256 different: DIFFERENT")
 
     # ---- a superseded record (superseded.json) -------------------------------------------------------------------
     def _old(self) -> Path:

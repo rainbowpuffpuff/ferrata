@@ -289,10 +289,13 @@ checkpoint guests read a 20-byte checkpoint-fee recipient after the rule's input
 (576 bytes; checkpoint-core `lez_0_4_0::prover`), so their ids are new; `FerrataVaultV040` is the vault that reads
 these journals. The segment guest's source did not change and its id is the same; its binary and user ELF are not
 byte for byte the earlier build's (they differ in ELF sections the image id does not cover). Built on a desktop at
-`e2bf4168` and rebuilt there at a second path and a third
-([`port-v0.4.0/image-ids/desktop-checkpoint-e2bf4168/`](port-v0.4.0/image-ids/desktop-checkpoint-e2bf4168/)): the
-same ids and binaries, 3 of 3, held to the source by `python3 -I scripts/verify.py lez040-image-ids`; not yet rebuilt
-on a second machine. A vault for a v0.4.0 zone pins `checkpoint_b_lez040` (rule (B)) with the unchanged `release_31`.
+`e2bf4168` and rebuilt there at a second path and a third, then rebuilt from a clean worktree on a second machine (an
+x86-64 laptop), all with the same ids and binaries, 3 of 3
+([`port-v0.4.0/image-ids/desktop-checkpoint-e2bf4168/`](port-v0.4.0/image-ids/desktop-checkpoint-e2bf4168/); the
+second-machine output: [`rebuild-other-machine.txt`](port-v0.4.0/image-ids/desktop-checkpoint-e2bf4168/rebuild-other-machine.txt)).
+`python3 -I scripts/verify.py lez040-image-ids` holds the build to its source and the second-machine record's recorded
+and rebuilt ids and binary-equality lines to the current ids table. A vault for a v0.4.0 zone pins `checkpoint_b_lez040`
+(rule (B)) with the unchanged `release_31`.
 The pre-F-1 builds of the two checkpoint guests (`checkpoint_b_lez040_pre_f1`, `checkpoint_lez040_pre_f1`; built on the
 build box at the core piece's `d0b7b97c`, [`checkpoint/results/lez-0-4-0/`](../checkpoint/results/lez-0-4-0/README.md),
 and on the laptop, [`port-v0.4.0/image-ids/laptop-checkpoint-1337812b/`](port-v0.4.0/image-ids/laptop-checkpoint-1337812b/),

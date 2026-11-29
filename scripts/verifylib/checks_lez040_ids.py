@@ -16,6 +16,8 @@ command, where and when). `lez040-image-ids` checks every record:
 - the core piece's own build of the guests on another machine (lez/results/v0.4.0/ids-v0.4.0.tsv; for checkpoint
   records the box's, checkpoint/results/lez-0-4-0/box1/ids.tsv) has the same id, binary sha256 and size for every
   recorded guest; that table missing while records of its workspace exist is a failure, not a skipped cross-check.
+  The current checkpoint record's rebuild-other-machine.txt is required too: its recorded and rebuilt ids are both the
+  current ids, and every line says the R0BF binary sha256 is equal and the result is the same.
 
 A record whose build.json says `"workspace": "checkpoint"` is a build of checkpoint/'s methods crates (the checkpoint
 guests for LEZ v0.4.0 zones, `methods-lez-0-4-0`): its inputs are those crates, the guests and every crate they reach by
@@ -52,6 +54,8 @@ OTHER_BUILD = "lez/results/v0.4.0/ids-v0.4.0.tsv"  # the core piece's build of e
 FIXED_INPUTS_CHECKPOINT = ("checkpoint/Cargo.toml", "checkpoint/Cargo.lock", ".cargo/config.toml", "scripts/guest-rustc",
                            "scripts/guest-rustc.py")
 OTHER_BUILD_CHECKPOINT = "checkpoint/results/lez-0-4-0/box1/ids.tsv"
+SECOND_MACHINE_CHECKPOINT_RECORD = "desktop-checkpoint-e2bf4168"
+SECOND_MACHINE_CHECKPOINT = f"{RECORDS}/{SECOND_MACHINE_CHECKPOINT_RECORD}/rebuild-other-machine.txt"
 WORKSPACES = ("lez", "checkpoint")
 DOC_SECTION = "## LEZ v0.4.0"
 
@@ -304,6 +308,55 @@ def _doc_rows(text: str, problems: list) -> dict:
     return out
 
 
+def _second_machine_checkpoint(root: Path, rows: dict, problems: list) -> str | None:
+    """Hold the post-F-1 checkpoint rebuild on a second machine to the current record: each guest's recorded and rebuilt
+    image ids must be the record's, and the rebuild must say the R0BF binary sha256 is equal and the result is the same."""
+    rel = SECOND_MACHINE_CHECKPOINT
+    f = root / rel
+    if not f.is_file():
+        problems.append(f"{rel}: missing declared cross-check input for the current checkpoint record")
+        return None
+    try:
+        text = f.read_text()
+    except (OSError, UnicodeError) as e:
+        problems.append(f"{rel}: cannot be read ({e})")
+        return None
+    before = len(problems)
+    rebuilt = {}
+    pattern = re.compile(re.escape(SECOND_MACHINE_CHECKPOINT_RECORD) +
+                         r": ([a-z0-9_]+): recorded (0x[0-9a-f]{64}), rebuilt (0x[0-9a-f]{64}), "
+                         r"binary sha256 (equal|different): (same|DIFFERENT)")
+    for lineno, ln in enumerate(text.splitlines(), 1):
+        if not ln.strip() or ln.startswith("#") or ln.startswith("exit "):
+            continue
+        m = pattern.fullmatch(ln)
+        if m is None:
+            problems.append(f"{rel}:{lineno}: does not parse as a recorded/rebuilt id and binary-equality line")
+            continue
+        name, recorded, got, binary, verdict = m.groups()
+        if name in rebuilt:
+            problems.append(f"{rel}:{lineno}: {name} is recorded twice")
+            continue
+        rebuilt[name] = (recorded, got, binary, verdict)
+    for name in sorted(set(rows) | set(rebuilt)):
+        if name not in rebuilt:
+            problems.append(f"{rel}: {name} of the current checkpoint record has no second-machine rebuild line")
+        elif name not in rows:
+            problems.append(f"{rel}: {name} is not in the current checkpoint record")
+        else:
+            recorded, got, binary, verdict = rebuilt[name]
+            if recorded != rows[name][0]:
+                problems.append(f"{rel}: {name}: recorded id {recorded}, current record {rows[name][0]}")
+            if got != recorded:
+                problems.append(f"{rel}: {name}: recorded id {recorded}, rebuilt id {got}")
+            if binary != "equal" or verdict != "same":
+                problems.append(f"{rel}: {name}: second-machine rebuild says binary sha256 {binary}: {verdict}")
+    if len(problems) != before:
+        return None
+    return (f"{rel} (the post-F-1 checkpoint guests rebuilt on a second machine): {len(rows)} of {len(rows)} guests "
+            "with recorded and rebuilt image ids equal to the current record's and equal R0BF binary sha256")
+
+
 @check(id="lez040-image-ids", family="hash", mode="offline", needs=("python3", "git"), evidence=(302,),
        title="The LEZ guests' image ids built on LEZ v0.4.0, held to this tree's source",
        what="each record of docs/port-v0.4.0/image-ids/: its ids.tsv (a build's image ids, binaries' sha256, r0vm's "
@@ -312,9 +365,10 @@ def _doc_rows(text: str, problems: list) -> dict:
        against="git's blobs at the recorded commit against this tree's files, for every input of those guests' build "
                "(the guests, the crates they reach by path, the methods crates, the selector, the v0.4.0 lockfile "
                "patch, the build wrapper; a superseded record: its own commit's, not this tree's); LEZ's v0.4.0 commit "
-               "in docs/port-v0.4.0/lez-tags.json; docs/image-ids.md; the other machines' builds",
-       inputs=(RECORDS, TAGS, DOC, "lez", "checkpoint", ".cargo/config.toml", "scripts/guest-rustc",
-               "scripts/guest-rustc.py", "crates"))
+               f"in {TAGS}; {DOC}; the other machines' builds, including {SECOND_MACHINE_CHECKPOINT} against the current "
+               "checkpoint record's ids.tsv (recorded and rebuilt ids and binary equality)",
+       inputs=(RECORDS, SECOND_MACHINE_CHECKPOINT, TAGS, DOC, "lez", "checkpoint", ".cargo/config.toml",
+               "scripts/guest-rustc", "scripts/guest-rustc.py", "crates"))
 def lez040_image_ids(ctx):
     base = ctx.root / RECORDS
     recs = sorted(base.glob("*/build.json")) if base.is_dir() else []
@@ -436,6 +490,12 @@ def lez040_image_ids(ctx):
                     rows[c[1]] = (c[2], c[3], c[4])
             same = [n for n, m in rows.items() if theirs.get(n) == m]
             per.append((bj.parent.name, rows, same, sup.get(bj.parent.name) is not None))
+        if ws == "checkpoint":
+            p = next((p for p in per if p[0] == SECOND_MACHINE_CHECKPOINT_RECORD and not p[3]), None)
+            if p is not None:
+                line = _second_machine_checkpoint(ctx.root, p[1], problems)
+                if line is not None:
+                    lines.append(line)
         whole = [p for p in per if p[1] and len(p[2]) == len(p[1])]
         current = [p[0] for p in per if not p[3]]
         if any(not p[3] for p in whole):
@@ -444,10 +504,14 @@ def lez040_image_ids(ctx):
                          f"guests of {p[0]} with the same image id, binary sha256 and size")
         elif whole:
             p = whole[0]
-            lines.append(f"{other_rel} (another machine's build, the core piece's): {len(p[1])} of {len(p[1])} "
-                         f"guests of the superseded record {p[0]} with the same image id, binary sha256 and size; the "
-                         f"current record(s) {', '.join(current) or '(none)'}: not built on a second machine yet, "
-                         "rebuilt at a second path on their own (rebuild-second-path.txt)")
+            if ws == "checkpoint":
+                lines.append(f"{other_rel} (another machine's build, the core piece's): {len(p[1])} of {len(p[1])} "
+                             f"guests of the superseded record {p[0]} with the same image id, binary sha256 and size")
+            else:
+                lines.append(f"{other_rel} (another machine's build, the core piece's): {len(p[1])} of {len(p[1])} "
+                             f"guests of the superseded record {p[0]} with the same image id, binary sha256 and size; "
+                             f"the current record(s) {', '.join(current) or '(none)'}: not built on a second machine "
+                             "yet, rebuilt at a second path on their own (rebuild-second-path.txt)")
         else:
             name, rows, same, _ = max(per, key=lambda p: (len(p[2]), not p[3]))
             for n, mine in sorted(rows.items()):
