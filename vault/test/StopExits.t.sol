@@ -463,6 +463,29 @@ contract StopExitsTest is VaultTestBase {
         _exitRelease(r, w); // and the unmodified exit still pays
     }
 
+    /// The release program takes 32 direction bits and requires them to equal the leaf's 64-bit index, so a leaf whose
+    /// index is 2**32 or more never verifies. Here such a leaf is put in a (forged) accepted root at position 5, whose
+    /// path folds with the index's low 32 bits: only the index bound refuses it.
+    function test_exits_release_anIndexOf2To32OrMoreIsRefusedEvenUnderARootThatHasIt() public {
+        Burn memory b = burns[0];
+        uint256 wide = b.index + (1 << 32);
+        bytes32[] memory leaves = _leaves(xv);
+        leaves[b.index] =
+            _burnLeaf(LEZ_CONFIG_ID, wide, ETH, 1 ether, _cOut(b.sOut, block.chainid, address(xv), b.to), b.tag);
+        bytes32 root = ReferenceMerkle.root(leaves);
+        _accept(root);
+        _stop();
+        vm.warp(_irrevocableAt(xv, root));
+        bytes32[] memory s = ReferenceMerkle.path(leaves, b.index);
+        bytes32[32] memory path;
+        for (uint256 h = 0; h < 32; h++) {
+            path[h] = s[h];
+        }
+        assertEq(ReferenceMerkle.rootFromPath(leaves[b.index], wide & 0xffffffff, s), root, "the path itself folds");
+        FerrataVault.ReleaseRequest memory r = _request(ETH, 1, b.to, root, _nOut(b.sOut));
+        _expectExitRevert(r, abi.encode(wide, path, b.sOut, b.tag), FerrataVault.InvalidMerklePath.selector);
+    }
+
     /// COut binds the chain and the vault: a burn made out to another vault (or chain) is not released here.
     function test_exits_release_aBurnForAnotherVaultOrChainIsRefused() public {
         Burn memory b = burns[0];
@@ -515,6 +538,52 @@ contract StopExitsTest is VaultTestBase {
         vm.prank(admin);
         xv.setTokenCap(ETH, FerrataVault.Direction.Release, UNLIMITED, 0);
         _exitRelease(r, w);
+    }
+
+    /// Any burn index below 2**32, every direction bit exercised: a tree whose only burn sits at `index` (the other
+    /// leaves empty, so its siblings are the empty subtrees), built with the reference tree, not the vault's code.
+    function testFuzz_exits_release_anyIndexOfASparseTree(uint32 index, bytes32 sOut, bytes32 tag, address to)
+        public
+    {
+        vm.assume(to != address(0) && to.code.length == 0 && uint160(to) > 0xffff);
+        bytes32 leaf =
+            _burnLeaf(LEZ_CONFIG_ID, index, ETH, 0.1 ether, _cOut(sOut, block.chainid, address(xv), to), tag);
+        bytes32[] memory zeros = ReferenceMerkle.zeroHashes();
+        bytes32[] memory siblings = new bytes32[](32);
+        bytes32[32] memory path;
+        for (uint256 h = 0; h < 32; h++) {
+            siblings[h] = zeros[h];
+            path[h] = zeros[h];
+        }
+        bytes32 root = ReferenceMerkle.rootFromPath(leaf, index, siblings);
+        _accept(root);
+        _stop();
+        vm.warp(_irrevocableAt(xv, root));
+        FerrataVault.ReleaseRequest memory r = _request(ETH, 0, to, root, _nOut(sOut));
+        // The same leaf claimed at another index (its lowest set direction bit cleared, or bit 0 set) is refused.
+        uint256 other = index == 0 ? 1 : uint256(index) & (uint256(index) - 1);
+        _expectExitRevert(r, abi.encode(other, path, sOut, tag), FerrataVault.InvalidMerklePath.selector);
+        uint256 before = to.balance;
+        _exitRelease(r, abi.encode(uint256(index), path, sOut, tag));
+        assertEq(to.balance - before, 0.1 ether);
+        _expectExitRevert(r, abi.encode(uint256(index), path, sOut, tag), FerrataVault.NullifierAlreadyUsed.selector);
+    }
+
+    /// Flipping any bit pattern of any byte of a valid witness makes the exit refuse it.
+    function testFuzz_exits_release_anyAlteredWitnessByteIsRefused(uint16 position, uint8 mask) public {
+        vm.assume(mask != 0);
+        bytes32 root = _root(xv);
+        _accept(root);
+        _stop();
+        vm.warp(_irrevocableAt(xv, root));
+        bytes memory w = _witness(xv, 0);
+        FerrataVault.ReleaseRequest memory r = _requestFor(xv, 0); // before the prank: it calls the vault
+        uint256 at = uint256(position) % w.length;
+        w[at] = w[at] ^ bytes1(mask);
+        vm.prank(relayer);
+        vm.expectRevert();
+        xv.releaseAfterStop(r, w);
+        assertFalse(xv.nullifierUsed(_nOut(burns[0].sOut)));
     }
 
     // ------------------------------------------------------------------------------------------------------------
@@ -647,6 +716,57 @@ contract StopExitsTest is VaultTestBase {
         vm.prank(admin);
         xv.setTokenCap(ETH, FerrataVault.Direction.Release, UNLIMITED, 0);
         xv.refundAfterStop(6, bob, ETH, 0, c6, path);
+    }
+
+    /// The refund's payout runs under the vault's reentrancy guard too: a depositor that re-enters `refundAfterStop`
+    /// for its second never-imported leaf while its first is paid is refused, and keeps its first refund.
+    function test_exits_refund_reentrancyIsRefused() public {
+        ReentrantRecipient hook = new ReentrantRecipient();
+        bytes32[] memory leaves = new bytes32[](8);
+        for (uint256 i = 0; i < 2; i++) {
+            leaves[3 * i] = _leafHash(uint64(3 * i), alice, ETH, 1 ether, keccak256(abi.encode("escrow ETH 1", i)));
+            leaves[3 * i + 1] =
+                _leafHash(uint64(3 * i + 1), alice, ETH, 0.1 ether, keccak256(abi.encode("escrow ETH 0", i)));
+            leaves[3 * i + 2] = _leafHash(
+                uint64(3 * i + 2), alice, address(usdc), 1000e6, keccak256(abi.encode("escrow USDC 1", i))
+            );
+        }
+        uint256 total = _depositTotal(xv, ETH, 0);
+        vm.deal(address(hook), 2 * total);
+        for (uint64 j = 0; j < 2; j++) {
+            bytes32 commitment = keccak256(abi.encode("hook, never imported", j));
+            vm.prank(address(hook));
+            xv.depositETH{value: total}(0, commitment, j);
+            leaves[6 + j] = _leafHash(6 + j, address(hook), ETH, 0.1 ether, commitment);
+        }
+        assertEq(ReferenceMerkle.root(leaves), xv.depositRoot());
+        vm.prank(freezer);
+        xv.retire();
+        _acceptOn(xv, keccak256("sunset root"), 6, true);
+        _stop();
+        vm.warp(xv.sunsetFinalizedAt() + REVOKE_WINDOW + 1);
+        bytes32[32][2] memory paths;
+        for (uint256 j = 0; j < 2; j++) {
+            bytes32[] memory s = ReferenceMerkle.path(leaves, 6 + j);
+            for (uint256 h = 0; h < 32; h++) {
+                paths[j][h] = s[h];
+            }
+        }
+        hook.setHook(
+            address(xv),
+            abi.encodeCall(
+                xv.refundAfterStop,
+                (7, address(hook), ETH, 0, keccak256(abi.encode("hook, never imported", uint64(1))), paths[1])
+            )
+        );
+        uint256 amount = 0.1 ether + _relayFee(ETH, 0);
+        xv.refundAfterStop(6, address(hook), ETH, 0, keccak256(abi.encode("hook, never imported", uint64(0))), paths[0]);
+        assertTrue(hook.hookCalled());
+        assertFalse(hook.hookSucceeded());
+        assertEq(bytes4(hook.hookReturnData()), ReentrancyGuardTransient.ReentrancyGuardReentrantCall.selector);
+        assertEq(address(hook).balance, amount);
+        assertTrue(xv.refunded(6));
+        assertFalse(xv.refunded(7));
     }
 
     /// A sunset checkpoint the freeze authority revokes after the stop (inside its window) clears the boundary, and
