@@ -606,7 +606,9 @@ class Matrix:
             return [str(path), "--sequencer", network.url, "--eth-rpc", "http://127.0.0.1:9",
                     "deposit", "--denomination", "1", "--kind", "public", "--i-accept-public-account", "--send", "--yes"]
         if executable == "ferrata-relayer":
-            return [str(path), "--eth-rpc", "http://127.0.0.1:9", "--vault", ZERO20,
+            # ferrata-relayer refuses to start without the chain it pins (internal review C-8), before it reads the LEZ
+            # version: without --chain-id this cell would stop before its probe.
+            return [str(path), "--eth-rpc", "http://127.0.0.1:9", "--vault", ZERO20, "--chain-id", "1",
                     "--unlocked", ZERO20, "--startup-wait", "0", "--state", str(state),
                     "--sequencer", network.url, *common_seed, "--bridge-account", ZERO32, "status"]
         if executable == "seqnet-fund":

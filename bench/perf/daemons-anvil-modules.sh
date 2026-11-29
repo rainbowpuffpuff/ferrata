@@ -79,10 +79,10 @@ python3 -I "$HERE/tree_sample.py" --out "$out/samples.csv" --every 5 \
   --find "core=logosctl --config-dir $SESSION daemon" & pids+=($!)
 sleep 1
 mkdir -p "$out/run/inbox"
-mon_args=(--rpc "http://127.0.0.1:18601" --vault "$vault" --node "file:$view" --state "$out/run/monitor-state.json"
+mon_args=(--rpc "http://127.0.0.1:18601" --vault "$vault" --chain-id 31337 --node "file:$view" --state "$out/run/monitor-state.json"
   --key-file "$SESSION/keys/watcher.key" --alert-log "$out/run/alerts.jsonl" --alert-level critical --start-block "$deploy_block"
   --poll 12 --confirmations 0 --b-lag-grace 300 --margin 120 --channel-id "$(label channel)")
-rel_args=(--eth-rpc "http://127.0.0.1:18602" --vault "$vault" --unlocked "$relayer" --state "$out/run/relayer-state"
+rel_args=(--eth-rpc "http://127.0.0.1:18602" --vault "$vault" --chain-id 31337 --unlocked "$relayer" --state "$out/run/relayer-state"
   --from-block "$deploy_block" run --inbox "$out/run/inbox" --poll-secs 12)
 mark() { echo -e "$(date +%s)\t$1" >> "$out/phases.tsv"; say "$1"; }
 call ferrata_monitor_module start monitor-start "$(jq -n -c '{args: $ARGS.positional}' --args -- "${mon_args[@]}")"

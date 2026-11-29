@@ -200,6 +200,17 @@ class MatrixIntegrationTests(unittest.TestCase):
         self.assertEqual(cell["status"], "fail")
         self.assertIn("lezver::require was not reached", cell["reason"])
 
+    def test_relayer_command_names_the_chain_it_pins(self):
+        # Since internal review C-8, ferrata-relayer stops at once without --chain-id (or FERRATA_CHAIN_ID), before it
+        # reads the LEZ version (cli/tests/lez_version.rs passes the pin for the same reason): the matrix's relayer cell
+        # must pass it, or a real relayer never reaches its probe.
+        matrix = vm.Matrix(OUT / "test-version-matrix-relayer-pin", bins={}, builds=["v0.4.0"], network_names=["rc3"],
+                           include_js=False, include_python=False)
+        network = vm.Network("rc3", "http://127.0.0.1:9", "rc3")
+        cmd = matrix.signing_command("ferrata-relayer", network, Path("ferrata-relayer"))
+        self.assertIn("--chain-id", cmd)
+        self.assertRegex(cmd[cmd.index("--chain-id") + 1], r"^[0-9]+$")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

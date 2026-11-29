@@ -64,12 +64,12 @@ jq -n --argjson b "$blocks" --argjson k "$(jq -c .keys <<< "$att")" --argjson a 
 python3 -I "$HERE/tcp_count.py" --listen 18601 --to "127.0.0.1:$port" --stats "$out/rpc-monitor.json" & pids+=($!)
 python3 -I "$HERE/tcp_count.py" --listen 18602 --to "127.0.0.1:$port" --stats "$out/rpc-relayer.json" & pids+=($!)
 sleep 1
-/usr/bin/time -v -o "$out/time-monitor.txt" "$mon" run --rpc "http://127.0.0.1:18601" --vault "$vault" --node "file:$view" \
+/usr/bin/time -v -o "$out/time-monitor.txt" "$mon" run --rpc "http://127.0.0.1:18601" --vault "$vault" --chain-id 31337 --node "file:$view" \
   --state "$out/run/monitor-state.json" --key-env WATCHER_KEY --alert-log "$out/run/alerts.jsonl" --alert-level critical \
   --start-block "$deploy_block" --poll 12 --confirmations 0 --b-lag-grace 300 --margin 120 --channel-id "$(label channel)" \
   > "$out/run/monitor.log" 2>&1 & mon_t=$!; pids+=($mon_t)
 mkdir -p "$out/run/inbox"
-/usr/bin/time -v -o "$out/time-relayer.txt" "$rel" --eth-rpc "http://127.0.0.1:18602" --vault "$vault" --unlocked "$relayer" \
+/usr/bin/time -v -o "$out/time-relayer.txt" "$rel" --eth-rpc "http://127.0.0.1:18602" --vault "$vault" --chain-id 31337 --unlocked "$relayer" \
   --state "$out/run/relayer-state" --from-block "$deploy_block" run --inbox "$out/run/inbox" --poll-secs 12 \
   > "$out/run/relayer.log" 2>&1 & rel_t=$!; pids+=($rel_t)
 sleep 3
