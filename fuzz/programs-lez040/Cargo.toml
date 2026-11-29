@@ -9,12 +9,13 @@ description = "fuzz/programs' bridge_handle on LEZ v0.4.0: the bridge program's 
 [package.metadata]
 cargo-fuzz = true
 
-# Build only after `lez/scripts/lez-select.sh v0.4.0`: the wire crates below point at LEZ v0.4.0 then (as committed,
-# at v0.4.0-rc1, and one graph cannot hold both). run.sh does it and selects v0.4.0-rc1 again afterwards.
+# The wire crates as `lez/scripts/lez-select.sh v0.4.0` builds them: their sources (lez/wire, lez/bridge-wire) through
+# manifests of their own (v040-wire/) naming LEZ v0.4.0's lee_core, so this graph holds one LEZ tree, v0.4.0, whatever
+# lez/ is selected on (as committed, lez/'s manifests name v0.4.0-rc1, and one graph cannot hold both).
 [dependencies]
 libfuzzer-sys = "0.4"
-ferrata-lez-bridge-wire = { path = "../../lez/bridge-wire" }
-ferrata-lez-wire = { path = "../../lez/wire" }
+ferrata-lez-bridge-wire = { path = "v040-wire/bridge-wire" }
+ferrata-lez-wire = { path = "v040-wire/wire" }
 # LEZ v0.4.0 (tag v0.4.0, a255b42c; the read-only clone beside the repository): the runtime types the program uses.
 lee_core = { path = "../../../upstream/lez-v0.4.0/lee/state_machine/core", features = ["host"] }
 borsh = { version = "=1.6.1", features = ["derive"] }

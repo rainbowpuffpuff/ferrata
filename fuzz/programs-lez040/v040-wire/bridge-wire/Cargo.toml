@@ -1,0 +1,20 @@
+# lez/bridge-wire as `lez/scripts/lez-select.sh v0.4.0` builds it, for fuzz/programs-lez040 only: its source
+# (lez/bridge-wire/src, unchanged) on LEZ v0.4.0's lee_core (see ../wire/Cargo.toml); keep its dependencies the same.
+[package]
+name = "ferrata-lez-bridge-wire"
+description = "lez/bridge-wire on LEZ v0.4.0, for fuzz/programs-lez040"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[lib]
+path = "../../../../lez/bridge-wire/src/lib.rs"
+
+[dependencies]
+ferrata-lez-wire = { path = "../wire" }
+ferrata-core = { path = "../../../../crates/ferrata-core", default-features = false }
+ferrata-bridge-core = { path = "../../../../bridge/crates/ferrata-bridge-core", default-features = false }
+lee_core = { path = "../../../../../upstream/lez-v0.4.0/lee/state_machine/core" }
+borsh = { version = "=1.6.1", features = ["derive"] }
+sha2 = { version = "0.10", default-features = false }

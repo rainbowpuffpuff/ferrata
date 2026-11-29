@@ -40,6 +40,20 @@ fn lez_version(url: &str) -> (i32, String, String) {
     )
 }
 
+/// The `ferrata-relayer` binary cargo built for this test (it has no required features, so every build of this test
+/// has it). `CARGO_BIN_EXE_ferrata-relayer` does not reach rustc where `/bin/sh` is dash (GitHub's Ubuntu runners):
+/// this tree's rustc wrapper `scripts/guest-rustc` is a `/bin/sh` script, and dash drops variables whose names hold a
+/// `-`. The binary is then found beside the test's own (`target/<profile>/deps/..`), as `relayer_fork.rs` finds it.
+fn relayer_bin() -> std::path::PathBuf {
+    if let Some(p) = option_env!("CARGO_BIN_EXE_ferrata-relayer") {
+        return p.into();
+    }
+    let exe = std::env::current_exe().expect("the test binary's path");
+    let bin = exe.parent().and_then(std::path::Path::parent).expect("target/<profile>").join("ferrata-relayer");
+    assert!(bin.is_file(), "cargo builds ferrata-relayer with this test, but it is not at {}", bin.display());
+    bin
+}
+
 const V040: &str = r#"{"jsonrpc":"2.0","id":1,"result":{"state":"online","height":12,"isOurTurn":true}}"#;
 const RC3: &str = r#"{"jsonrpc":"2.0","id":1,"error":{"code":-32601,"message":"Method not found"}}"#;
 const GATEWAY: &str = r#"{"jsonrpc":"2.0","id":1,"error":{"code":-32601,"message":"method getSequencerStatus is not served by this gateway"}}"#;
@@ -173,8 +187,9 @@ fn the_relayer_reads_the_network_before_ethereum() {
     };
     let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("relayer-lez-version");
     std::fs::create_dir_all(&dir).unwrap();
+    let bin = relayer_bin();
     let relayer = |sequencer: &str| {
-        let o = Command::new(env!("CARGO_BIN_EXE_ferrata-relayer"))
+        let o = Command::new(&bin)
             .args(["--eth-rpc", "http://127.0.0.1:9", "--vault", "0x0000000000000000000000000000000000000001"])
             .args(["--unlocked", "0x0000000000000000000000000000000000000002", "--startup-wait", "0"])
             .arg("--state")
