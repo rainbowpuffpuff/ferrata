@@ -217,7 +217,7 @@ pub const LOG_CHUNK: u64 = 10_000;
 
 /// Vault errors after which a job may succeed later (a root not final yet, a delay, a freeze, a cap), and
 /// transport failures: the daemon keeps such a job in its inbox and retries it next round.
-pub const TEMPORARY: [&str; 11] = [
+pub const TEMPORARY: [&str; 13] = [
     "BurnRootNotAccepted",
     "ReleaseDelayNotElapsed",
     "ReleasesAreFrozen",
@@ -230,6 +230,10 @@ pub const TEMPORARY: [&str; 11] = [
     "connection",
     // A transaction of the relayer's that may still be mined (relayerd's in-flight record).
     "in flight",
+    // A price, not the job: a release that does not pay at today's gas price may at tomorrow's, and a fee estimate
+    // above --max-fee-per-gas passes (relayerd's pricing; a second reviewer's M-3).
+    "not profitable at the current gas price",
+    "above --max-fee-per-gas",
 ];
 
 /// What makes a failure final for the job: a check of the relayer's or the vault's refusing it (anything else, a

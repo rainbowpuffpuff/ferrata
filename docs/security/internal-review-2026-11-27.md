@@ -84,8 +84,11 @@ register a token of a given kind, or a deployer to misconfigure, is ranked by wh
 - **Fix (29 November 2026).** `Daemon::with_gas` refuses the padded estimate above `--max-gas`; its default
   is 600,000 gas, the largest current real-seal release in `vault/GAS.md` (426,340) plus 40% (596,876), rounded up. A
   release pays only if `gas_limit * maxFeePerGas * (1 + --profit-margin-bps / 10,000)` is at most its relay fee (10%
-  cost margin by default); `--accept-unpaid` is the explicit exception for a zero-fee job. Both refusals are final
-  `job-refused` reasons, and `start` and `status` name both settings. The bounded limit is used by the plain sender and
+  cost margin by default); `--accept-unpaid` is the explicit exception for a zero-fee job. An over-ceiling estimate is
+  a final `job-refused` reason; a release that does not pay at the current price waits in the inbox and is tried each
+  round until `--max-job-age` (a second reviewer's M-3: one gas spike refused a valid release for good;
+  `relayerd_refuses_an_unprofitable_release_before_broadcast` checks the reason is temporary). `start` and `status`
+  name the settings. The bounded limit is used by the plain sender and
   tx_sender_module's decimal-string `gasLimit`, and is kept in `inflight.json` for a resend.
 - **Test.** `cli/src/relayerd.rs` `relayerd::tests`, over a stand-in JSON-RPC endpoint: an over-ceiling estimate and an
   unprofitable release are refused before `eth_sendTransaction` with their measured cost and fee in the reason; a

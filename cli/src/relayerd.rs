@@ -798,7 +798,8 @@ impl Daemon {
     }
 
     /// A paid release must cover the most its transaction can cost, its gas limit at the maxFeePerGas it is signed with,
-    /// with the configured margin. `--accept-unpaid` is the explicit opt-in for zero-fee releases.
+    /// with the configured margin. `--accept-unpaid` is the explicit opt-in for zero-fee releases. Not paying is a matter
+    /// of the price, so the job waits ([`relayer::TEMPORARY`]) until `--max-job-age` rather than being refused at once.
     fn check_release_profit(&self, gas: Option<u64>, max_fee: u128, release_fee: Option<U256>) -> Result<()> {
         let (Some(gas), Some(fee)) = (gas, release_fee) else { return Ok(()) };
         if fee.is_zero() && self.r.accept_unpaid {
@@ -810,7 +811,7 @@ impl Daemon {
         let required = (cost * U256::from(multiplier)).div_ceil(U256::from(10_000u64));
         ensure!(
             fee >= required,
-            "refused: unprofitable release: worst-case cost {cost} wei ({gas} gas at maxFeePerGas {max_fee} wei) with \
+            "not profitable at the current gas price: worst-case cost {cost} wei ({gas} gas at maxFeePerGas {max_fee} wei) with \
              --profit-margin-bps {} needs a relay fee of at least {required} wei; the release pays {fee} wei",
             self.profit_margin_bps
         );
@@ -2395,6 +2396,7 @@ mod tests {
         let error = release(&mut d, 1_000_000_000_000_000).await.unwrap_err();
         let reason = format!("{error:#}");
         assert!(reason.contains("gas ceiling exceeded"), "{reason}");
+        assert!(!relayer::temporary(&reason), "a call that needs more gas than the ceiling is refused, not retried");
         assert!(reason.contains("estimate 3000000"), "{reason}");
         assert_eq!(rpc.broadcast_count(), 0, "an over-ceiling release must never be broadcast");
         Ok(())
@@ -2406,7 +2408,10 @@ mod tests {
         let mut d = daemon(&rpc, "unprofitable", 600_000);
         let error = release(&mut d, 1_000_000_000_000).await.unwrap_err();
         let reason = format!("{error:#}");
-        assert!(reason.contains("unprofitable release"), "{reason}");
+        assert!(reason.contains("not profitable at the current gas price"), "{reason}");
+        // A second reviewer's M-3: a price is not a final refusal; the job waits in the inbox (until --max-job-age)
+        // while an over-ceiling gas estimate stays one.
+        assert!(relayer::temporary(&reason), "a temporary gas price must not refuse a valid release for good");
         // 540,000 gas at maxFeePerGas 2 x 1 gwei + 0.001 gwei, plus 10%.
         assert!(reason.contains("needs a relay fee of at least 1188594000000000 wei"), "{reason}");
         assert!(reason.contains("release pays 1000000000000 wei"), "{reason}");
