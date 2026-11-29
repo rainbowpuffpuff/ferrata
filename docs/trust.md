@@ -683,6 +683,14 @@ There is **no escrow-moving failsafe**: an escrow-moving recovery would need a p
 verification logic, which Security #8 forbids. The failsafe is stop-only
 ([`bridge.md`](design/bridge.md) §15).
 
+A vault contract built since, `FerrataVaultV040Exits` ([ADR 0064](decisions/0064-exits-after-the-stop-for-facts-the-vault-holds.md),
+deployed nowhere), keeps the stop but opens two exits after it that need no proof: a burn under a root accepted before
+the stop is released from its owner's witness once that root can no longer be revoked (no relay fee; the witness links
+the release to its burn), and a never-imported deposit above a sunset boundary finalised before the stop is refunded to
+the depositor its leaf names. No role chooses a payee. What it adds to the trust: a root or sunset accepted before the
+stop, when the verifier was already unsound, is paid against through these exits once irrevocable, within the caps and
+freezes; burns under no accepted root, unburnt tokens and deposits with no sunset still strand.
+
 **If the verifier accepted any seal** (the proof system unsound), the vault's own checks still bound the loss, as
 measured with a verifier that accepts everything behind RISC Zero's real emergency stop, its owner renounced
 ([`vault/README.md`](../vault/README.md) "Under a broken verifier": 8 invariants on both rules, a seven-step
