@@ -149,8 +149,10 @@ pub fn run_with_limits(
     let mut child = command.spawn().context("starting the command")?;
     let process_group = child.id();
     let (out_over, err_over) = (std::sync::Arc::default(), std::sync::Arc::default());
-    let stdout = pipe_reader(child.stdout.take().expect("piped stdout"), stdout_limit, std::sync::Arc::clone(&out_over));
-    let stderr = pipe_reader(child.stderr.take().expect("piped stderr"), stderr_limit, std::sync::Arc::clone(&err_over));
+    let stdout =
+        pipe_reader(child.stdout.take().expect("piped stdout"), stdout_limit, std::sync::Arc::clone(&out_over));
+    let stderr =
+        pipe_reader(child.stderr.take().expect("piped stderr"), stderr_limit, std::sync::Arc::clone(&err_over));
     let too_much = |out: &std::sync::atomic::AtomicBool, err: &std::sync::atomic::AtomicBool| {
         if out.load(std::sync::atomic::Ordering::SeqCst) {
             Some(format!("the command wrote more than {stdout_limit} bytes to its standard output; it was killed"))
@@ -349,8 +351,9 @@ mod tests {
         assert!(started.elapsed() < Duration::from_secs(3), "not killed at once: {:?}", started.elapsed());
         std::thread::sleep(Duration::from_millis(1500));
         assert!(!late.exists(), "a process of the command's group outlived it");
-        let e = run_with_limits(shell("head -c 3000000 /dev/zero >&2"), None, Duration::from_secs(20), 1 << 20, 1 << 20)
-            .expect_err("3 MB of standard error against a 1 MiB bound");
+        let e =
+            run_with_limits(shell("head -c 3000000 /dev/zero >&2"), None, Duration::from_secs(20), 1 << 20, 1 << 20)
+                .expect_err("3 MB of standard error against a 1 MiB bound");
         assert!(format!("{e:#}").contains("to its standard error"), "{e:#}");
     }
 
@@ -392,7 +395,11 @@ mod tests {
         for f in [&log, &piped] {
             let line = std::fs::read_to_string(f).unwrap();
             assert!(line.contains("<redacted>"), "{line}");
-            assert!(!line.contains("hunter2") && !line.contains("0123456789abcdef"), "{} repeats a secret: {line}", f.display());
+            assert!(
+                !line.contains("hunter2") && !line.contains("0123456789abcdef"),
+                "{} repeats a secret: {line}",
+                f.display()
+            );
         }
         std::fs::remove_dir_all(&dir).ok();
     }

@@ -349,11 +349,17 @@ impl Ctx {
         // (a second reviewer's M-4).
         let timeout = self.cfg.command_timeout;
         let reads: Vec<(String, Result<NodeView>)> = std::thread::scope(|scope| {
-            let readers: Vec<_> =
-                self.cfg.nodes.iter().map(|src| (src.label(), scope.spawn(move || src.read_with_timeout(timeout)))).collect();
+            let readers: Vec<_> = self
+                .cfg
+                .nodes
+                .iter()
+                .map(|src| (src.label(), scope.spawn(move || src.read_with_timeout(timeout))))
+                .collect();
             readers
                 .into_iter()
-                .map(|(label, r)| (label, r.join().unwrap_or_else(|_| Err(anyhow::anyhow!("the node reader panicked")))))
+                .map(|(label, r)| {
+                    (label, r.join().unwrap_or_else(|_| Err(anyhow::anyhow!("the node reader panicked"))))
+                })
                 .collect()
         });
         let mut views: Vec<NodeView> = Vec::new();

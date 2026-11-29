@@ -205,7 +205,11 @@ impl Chain {
 
     pub async fn require_chain(&self) -> Result<u64> {
         let actual = self.p.get_chain_id().await?;
-        anyhow::ensure!(actual == self.chain_id, "the Ethereum RPC serves chain {actual}, not the configured chain {}: refusing to sign or send", self.chain_id);
+        anyhow::ensure!(
+            actual == self.chain_id,
+            "the Ethereum RPC serves chain {actual}, not the configured chain {}: refusing to sign or send",
+            self.chain_id
+        );
         Ok(actual)
     }
 

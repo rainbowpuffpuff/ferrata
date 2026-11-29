@@ -47,8 +47,7 @@ fn a_node_command_timeout_is_an_error_and_kills_its_children() {
     let _ = std::fs::remove_file(&late);
     // The background subshell writes its marker a second after the start unless the command's whole process group
     // is killed at the deadline (killing the shell alone leaves it running).
-    let node: NodeSource =
-        format!("cmd:(sleep 1; printf finished > {}) & sleep 30", late.display()).parse().unwrap();
+    let node: NodeSource = format!("cmd:(sleep 1; printf finished > {}) & sleep 30", late.display()).parse().unwrap();
     let started = Instant::now();
     let error = node.read_with_timeout(Duration::from_millis(100)).unwrap_err();
     assert!(format!("{error:#}").contains("timed out"), "{error:#}");

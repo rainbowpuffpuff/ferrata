@@ -21,6 +21,6 @@ pub mod cli;
 pub mod daemon;
 pub mod logos_send;
 pub mod node;
-pub mod store;
 #[cfg(test)]
 mod stand_in;
+pub mod store;

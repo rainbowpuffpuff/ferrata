@@ -257,12 +257,8 @@ async fn a_failed_alert_delivery_is_kept_retried_and_delivered_once() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let (tries, ok, got) = (dir.join("tries"), dir.join("ok"), dir.join("got"));
-    ctx.alerts.cmd = Some(format!(
-        "echo try >> {}; [ -e {} ] && cat >> {}",
-        tries.display(),
-        ok.display(),
-        got.display()
-    ));
+    ctx.alerts.cmd =
+        Some(format!("echo try >> {}; [ -e {} ] && cat >> {}", tries.display(), ok.display(), got.display()));
     ctx.alerts.cmd_level = Some(Level::Warn);
     ctx.alert_once("would-cancel:x".into(), Level::Critical, "would-cancel", T0, json!({ "newState": "x" }));
     assert_eq!(lines_in(&log), 1, "the log took it at once");
@@ -470,11 +466,8 @@ async fn a_submission_one_log_answer_left_out_is_found_at_the_next_poll() {
     ctx.poll().await.unwrap();
     let t = ctx.store.candidates.get(&h(5).to_string()).expect("the left-out submission is found at the next poll");
     assert_eq!((t.status.clone(), t.submitted_log), (Status::Pending, Some((95, 0))));
-    let ranges: Vec<(u64, u64)> = rpc
-        .calls_of("eth_getLogs")
-        .iter()
-        .map(|p| (hex_u64(&p[0]["fromBlock"]), hex_u64(&p[0]["toBlock"])))
-        .collect();
+    let ranges: Vec<(u64, u64)> =
+        rpc.calls_of("eth_getLogs").iter().map(|p| (hex_u64(&p[0]["fromBlock"]), hex_u64(&p[0]["toBlock"]))).collect();
     assert_eq!(ranges, vec![(80, 100), (91, 100)], "each poll reads the last --reorg-margin blocks again");
 }
 
@@ -496,7 +489,11 @@ async fn an_event_read_again_does_not_reset_or_end_a_later_submission() {
     // and the tracked submission.
     ctx.apply_all(vec![submission(h(5), 7, 90, 0), cancellation(h(5), 91, 0), submission(h(5), 3, 95, 0)], T0 + 12);
     let t = &ctx.store.candidates[&k];
-    assert_eq!((t.status.clone(), t.cancel_tx.as_deref()), (Status::CancelledByUs, Some("0xabc")), "reset by a re-read");
+    assert_eq!(
+        (t.status.clone(), t.cancel_tx.as_deref()),
+        (Status::CancelledByUs, Some("0xabc")),
+        "reset by a re-read"
+    );
     assert_eq!(t.candidate.tip_hash, h(3), "replaced by the earlier submission read again");
 
     ctx.store.candidates.get_mut(&k).unwrap().status = Status::Pending;
