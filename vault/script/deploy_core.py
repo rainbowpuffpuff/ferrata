@@ -69,6 +69,16 @@ LAYOUTS_31 = {
 # bridge build does not tell the block layout (the rc1 builds ran on rc3 zones, e2e/runs/zone-bridge-rc3), so there the
 # rule (B) program is the deployer's to match to the zone's node.
 LEZ040_BRIDGES = {"0x7e39359d8d447d6e98696a4a64266c0d12aaa2a2bdcfd0a3704545fbbfbc26e0"}
+# The bridge program's recorded builds for the release candidates' zones (docs/image-ids.md: `ferrata_bridge_lezfee`, this
+# tree's; `ferrata_bridge_b1`, the test network's; `ferrata_bridge_f13`, never deployed; `ferrata_bridge`, the live
+# runs'). A configuration naming a build in neither set (a zero placeholder, a damaged digit) names a bridge no zone
+# runs: its hash is still lezConfigId, but no checkpoint could ever name this vault.
+RC_BRIDGES = {
+    "0x9d02d54d56b026079e94c8d9b12db69f3a96b7acccd11283f68e5bc343bfa321",  # ferrata_bridge_lezfee
+    "0x847a4336c202269dbc1f46f67e469186e258a185839ed3ce61425ef99ca17515",  # ferrata_bridge_b1
+    "0xffb47f6eaec6ef13f49505e5e80209f73d38ea53792e77656994f8069dde7675",  # ferrata_bridge_f13
+    "0xccde6171026cedff8e94fc20491b0d6e4fc825f127ce71f77016e2d96d3871dd",  # ferrata_bridge
+}
 RULE_B_DELTA = 3600  # DeployVault.s.sol RULE_B_DELTA: rule (B)'s design wait, the least this tool deploys
 ZERO = "0x" + "0" * 40
 ETH = ZERO
@@ -258,6 +268,10 @@ class Run:
             raise Stop(f"params: lezConfig names the vault {c['vault']}, not --expect-vault {self.expect}: no checkpoint "
                        "of that configuration could name this vault")
         bridge = str(c.get("bridgeImageId", "")).lower()
+        if bridge not in LEZ040_BRIDGES | RC_BRIDGES:
+            raise Stop(f"params: lezConfig.bridgeImageId {bridge} is no recorded build of the bridge program (docs/image-ids.md; "
+                       "LEZ v0.4.0's: lez/results/v0.4.0/ids-v0.4.0.tsv): no zone runs it, so no checkpoint could name this "
+                       "vault's lezConfigId")
         if (bridge in LEZ040_BRIDGES) != (b == IDS_31["checkpoint_b_lez040"]):
             raise Stop(f"params: lezConfig.bridgeImageId {bridge} and checkpointImageIdB {b} are not the same LEZ version's: "
                        f"a zone running LEZ v0.4.0's bridge build ({', '.join(sorted(LEZ040_BRIDGES))}) needs "

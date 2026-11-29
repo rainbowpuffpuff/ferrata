@@ -188,6 +188,56 @@ class ValidatedProgramsTest(unittest.TestCase):
             run.validate_programs(run.params)
 
 
+def offline_run(tmp: pathlib.Path, params: dict, vault: str, deployer: str) -> "core.Run":
+    """A Run whose `cast` is a stand-in answering what check() asks (Sepolia's chain id, a fresh deployer with nonce 0
+    whose fourth contract lands at `vault`): check() runs offline, and nothing is sent."""
+    run = core.Run({"params": params, "freeze_authority": "0x" + "11" * 20, "watchers": "0x" + "22" * 20,
+                    "expect_vault": vault, "name": "validated-params", "delta": 0}, "http://127.0.0.1:0", deployer,
+                   ("{}", "pw"), vault_dir=str(tmp), logs_root=str(tmp / "logs"), deployer=deployer)
+
+    def check_cast(*args, rpc=None):
+        command = args[0]
+        answers = {"chain-id": core.CHAIN, "keccak": "0x" + "ab" * 32, "balance": "1", "nonce": "0", "code": "0x"}
+        if command in answers:
+            return answers[command]
+        if command == "compute-address":
+            nonce = int(args[-1])
+            return vault if nonce == 3 else "0x" + f"{nonce + 100:040x}"
+        raise AssertionError(f"unexpected check cast call: {args}")
+
+    run.cast = check_cast
+    return run
+
+
+class RcBridgesTest(unittest.TestCase):
+    """deploy_core.RC_BRIDGES is docs/image-ids.md's release-candidate builds of the bridge program, and a configuration
+    naming a build in neither set stops at check() (no anvil)."""
+
+    def test_the_rc_bridges_are_the_records(self):
+        rows = re.findall(r"^\| bridge program [^|]*`(ferrata_bridge\w*)` \| `(0x[0-9a-f]{64})` \|",
+                          (ROOT / "docs/image-ids.md").read_text(), re.M)
+        recorded = {i for name, i in rows if name != "ferrata_bridge_040"}
+        self.assertEqual(len(recorded), 4, rows)
+        self.assertEqual(core.RC_BRIDGES, recorded)
+        self.assertIn(RC3_CONFIG["bridgeImageId"].lower(), core.RC_BRIDGES, "the recorded rc3 zone's Init took it")
+        self.assertFalse(core.RC_BRIDGES & core.LEZ040_BRIDGES)
+
+    def test_an_unrecorded_bridge_build_stops_at_check(self):
+        vault, deployer = "0x" + "44" * 20, "0x" + "33" * 20
+        rc3 = RC3_CONFIG["bridgeImageId"].lower()
+        damaged = rc3[:-1] + ("0" if rc3[-1] != "0" else "1")
+        for bridge in ("0x" + "00" * 32, damaged):
+            with self.subTest(bridge=bridge), tempfile.TemporaryDirectory(prefix="rc-bridges-") as tmp:
+                run = offline_run(pathlib.Path(tmp), params_for(vault, bridgeImageId=bridge), vault, deployer)
+                with self.assertRaisesRegex(core.Stop, "no recorded build of the bridge program"):
+                    run.check()
+                self.assertIsNone(run.validated_params, "nothing validated, so nothing could reach Forge")
+        with tempfile.TemporaryDirectory(prefix="rc-bridges-") as tmp:  # the recorded build itself passes
+            run = offline_run(pathlib.Path(tmp), params_for(vault), vault, deployer)
+            run.check()
+            self.assertIsNotNone(run.validated_params)
+
+
 class ValidatedParameterSetTest(unittest.TestCase):
     """Everything validated by check(), not only its program triple, remains authoritative at Forge and read-back.
     All offline: check and read-back use fake cast answers, and attempt's shell is a Python stub."""
@@ -201,23 +251,7 @@ class ValidatedParameterSetTest(unittest.TestCase):
         self.stop = "0x" + "66" * 20
 
     def checked_run(self) -> "core.Run":
-        run = core.Run({"params": params_for(self.vault), "freeze_authority": "0x" + "11" * 20,
-                        "watchers": "0x" + "22" * 20, "expect_vault": self.vault, "name": "validated-params",
-                        "delta": 0}, "http://127.0.0.1:0", self.deployer, ("{}", "pw"), vault_dir=str(self.tmp),
-                       logs_root=str(self.tmp / "logs"), deployer=self.deployer)
-
-        def check_cast(*args, rpc=None):
-            command = args[0]
-            answers = {"chain-id": core.CHAIN, "keccak": "0x" + "ab" * 32, "balance": "1", "nonce": "0",
-                       "code": "0x"}
-            if command in answers:
-                return answers[command]
-            if command == "compute-address":
-                nonce = int(args[-1])
-                return self.vault if nonce == 3 else "0x" + f"{nonce + 100:040x}"
-            raise AssertionError(f"unexpected check cast call: {args}")
-
-        run.cast = check_cast
+        run = offline_run(self.tmp, params_for(self.vault), self.vault, self.deployer)
         run.check()
         return run
 
