@@ -22,7 +22,9 @@ tests take from it. Nothing was sent to any network.
   `tests/lez_0_4_0_prover.rs` derives the same from the recorded input with the native rule).
 
 **Run** (29 November 2026, a desktop, Intel Core Ultra 7 265KF, 20 threads, 16 used, `nice -n 10`; RISC Zero 3.1.0,
-`ferrata-e2e` of `bridge/e2e` at this branch, `RISC0_DEV_MODE` unset):
+`ferrata-e2e` of `bridge/e2e` at this branch, `RISC0_DEV_MODE` unset). `receipt_sha256` in
+`checkpoint/receipts/groth16.json` was added afterwards, from the committed `receipt-groth16.bin` (1,649 bytes), so that
+both receipts are pinned by their metadata:
 
 | Step | Result | Record |
 |---|---|---|

@@ -762,8 +762,73 @@ class CheckpointPins(unittest.TestCase):
         self.json_edit(f"{self.F1_RUN}/receipts/prove.json", lambda d: d.update(input_sha256="00" * 32))
         self.fails("receipts/prove.json: its image id or input sha256 is not prove.json's")
 
+    def test_a_seal_that_is_not_hex_fails_without_an_error(self):
+        # The Groth16 metadata's seal_bytes is compared with the fixture's seal: an unreadable seal is a problem, not a
+        # TypeError in the check.
+        self.json_edit(self.F1_FIXTURE, lambda d: d.update(seal="0xzz"))
+        self.fails("its seal is not 260 bytes behind")
+        r = self.status()
+        self.assertFalse(any("Error" in ln or "Traceback" in ln for ln in r.lines), "\n".join(r.lines))
+
+    def test_the_binary_receipts_refuse_corruption(self):
+        for name in ("receipt-succinct.bin", "receipt-groth16.bin"):
+            with self.subTest(receipt=name):
+                self.setUp()
+                p = self.copy / self.F1_RUN / "receipts" / name
+                data = bytearray(p.read_bytes())
+                data[len(data) // 2] ^= 1
+                p.write_bytes(data)
+                self.fails(f"{name}: sha256")
+
+    def test_the_binary_receipts_refuse_truncation(self):
+        for name in ("receipt-succinct.bin", "receipt-groth16.bin"):
+            with self.subTest(receipt=name):
+                self.setUp()
+                p = self.copy / self.F1_RUN / "receipts" / name
+                p.write_bytes(p.read_bytes()[:-1])
+                self.fails(f"{name}: byte length")
+
+    def test_the_binary_receipts_cannot_be_swapped(self):
+        receipts = self.copy / self.F1_RUN / "receipts"
+        succinct = receipts / "receipt-succinct.bin"
+        groth16 = receipts / "receipt-groth16.bin"
+        succinct_data, groth16_data = succinct.read_bytes(), groth16.read_bytes()
+        succinct.write_bytes(groth16_data)
+        groth16.write_bytes(succinct_data)
+        self.fails("receipt-succinct.bin: byte length")
+
+    def test_the_receipt_and_program_metadata_fields_are_checked(self):
+        cases = (
+            (f"{self.F1_RUN}/prove.json", "program_sha256", "00" * 32, "program_sha256"),
+            (f"{self.F1_RUN}/prove.json", "receipt_sha256", "00" * 32, "receipt-succinct.bin: sha256"),
+            (f"{self.F1_RUN}/prove.json", "receipt_bytes", 224379, "receipt-succinct.bin: byte length"),
+            (f"{self.F1_RUN}/receipts/groth16.json", "receipt_sha256", "00" * 32,
+             "receipt-groth16.bin: sha256"),
+            (f"{self.F1_RUN}/receipts/groth16.json", "receipt_bytes", 1650, "receipt-groth16.bin: byte length"),
+        )
+        for rel, key, value, message in cases:
+            with self.subTest(relative=rel, key=key):
+                self.setUp()
+                self.json_edit(rel, lambda d, key=key, value=value: d.update({key: value}))
+                self.fails(message)
+
+    def test_the_execution_and_proof_outcomes_are_checked(self):
+        cases = (
+            (f"{self.F1_RUN}/prove.json", "verifies", False, "verifies"),
+            (f"{self.F1_RUN}/prove.json", "journal_equals_native", False, "journal_equals_native"),
+            (f"{self.F1_RUN}/exec.json", "user_cycles", 1, "user_cycles"),
+            (f"{self.F1_RUN}/receipts/groth16.json", "verifies", False, "verifies"),
+        )
+        for rel, key, value, message in cases:
+            with self.subTest(relative=rel, key=key):
+                self.setUp()
+                self.json_edit(rel, lambda d, key=key, value=value: d.update({key: value}))
+                self.fails(message)
+
     def test_the_post_f1_proof_is_required(self):
-        for rel in (self.F1_FIXTURE, M.CP_F1_SUITE, f"{self.F1_RUN}/receipts/seal.hex", M.CP_F1_PRE_INPUT):
+        for rel in (self.F1_FIXTURE, M.CP_F1_SUITE, f"{self.F1_RUN}/receipts/receipt-succinct.bin",
+                    f"{self.F1_RUN}/receipts/receipt-groth16.bin", f"{self.F1_RUN}/receipts/seal.hex",
+                    M.CP_F1_PRE_INPUT):
             with self.subTest(rel=rel):
                 self.setUp()
                 (self.copy / rel).unlink()
