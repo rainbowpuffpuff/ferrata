@@ -133,9 +133,10 @@ target/release/monitor run --rpc http://127.0.0.1:8545 --vault 0x… --chain-id 
   - `cancelled` carries the transaction, `secondsAfterSubmission` and `secondsBeforeDeadline`.
 - **Restart safety.** The vault is the source of truth. The state file (`--state`) is rewritten
   atomically (temporary file, fsync, rename) after every poll and around every transaction.
-  - A restarted monitor rescans the vault's events from its last block, less `--reorg-margin`. Without a
-    state file it rescans from `--start-block`. Either way it re-reads every pending candidate from the
-    vault before it acts.
+  - Every poll reads the vault's events from its last block less `--reorg-margin` (64), so a log one answer
+    left out, or a block a reorganisation replaced, is read at a later poll; an event read again is applied
+    once (by its log position). Without a state file it scans from `--start-block`. Either way it re-reads
+    every pending candidate from the vault before it acts.
   - Each cancellation is counted once, keyed by its transaction. A replayed submission counts only
     the cancellations before it.
   - An OS lock on `<state>.lock` allows one monitor per state file. The lock is released when the

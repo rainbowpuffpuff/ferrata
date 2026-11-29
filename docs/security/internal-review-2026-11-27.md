@@ -38,7 +38,7 @@ guarantee away. The rest are documented below with the reason they were not fixe
 | ID | Severity | Where | Finding | Status |
 |---|---|---|---|---|
 | C-1 | Medium | monitor | One failed send leaves a nonce gap: every later cancel, pause or revoke waits behind it for good | **fixed** (`cb6f0120`) |
-| C-2 | Medium | monitor | A candidate read as gone or stale once, from one unpinned RPC read, is never checked again | **in part** (29 November 2026): pinned reads, Gone/Stale confirmed over three passes and rechecked; log discovery open |
+| C-2 | Medium | monitor | A candidate read as gone or stale once, from one unpinned RPC read, is never checked again | **in part** (29 November 2026): pinned reads, Gone/Stale confirmed over three passes and rechecked, the last `--reorg-margin` blocks' logs read again at every poll; the journal-digest comparison open |
 | C-3 | Medium | relayer | No gas ceiling or profitability check: a recipient that burns gas costs the relayer about ten times a release | **fixed on the plain path** (29 November 2026): `--max-gas`; the signed fee fields priced against the fee (`--max-fee-per-gas`, `--profit-margin-bps`), token fees valued (`--token-wei-per-unit`), a price that does not pay waits, resends and bumps priced again (`relayerd::tests`); open: a policy for recipients with code, and on `--send-via logos` the module's own fee fields |
 | S-1 | Low | vault | A token hook can retire the vault or finalise a sunset checkpoint inside `deposit`, which then lands anyway | **fixed** (`ad2e91d5`) |
 | S-2 | Low | deploy script | The default release floor is below the largest exit: an admin can set caps that refuse a 10,000-token release or a 0.1 ETH refund for good | **fixed** (`1da2fd28`) |
@@ -344,7 +344,17 @@ candidate recorded (`FerrataRegistry.releaseFeesAndPayouts`).
   tonight: a change of the daemon's state machine and its anvil rehearsal. **29 November 2026: fixed for these reads:**
   `candidates()` and `finalState()` share a pinned block, Gone/Stale needs three consecutive passes and is rechecked
   through the challenge window, and same-block contradictions alert; `monitor/src/daemon/tests.rs` tests all three.
-  Still open here: the journal-digest comparison, a sliding log window and the anvil rehearsal.
+  **Then (a second reviewer's M-1 on that fix): a sliding log window.** Discovery still took one `eth_getLogs` answer
+  as complete and moved the cursor past it, and rewound only on a restart: a submission one answer left out (a lagging
+  or load-balanced RPC), or one in a block a reorganisation replaced, was never tracked, alerted or cancelled. Every
+  poll now reads the last `--reorg-margin` blocks (64) before its cursor again; what it reads again is applied once (a
+  submission keeps its log position: the same one is not applied twice, a state's earlier submission read again does
+  not replace its later one, and a cancellation or finalisation from before the tracked submission does not end it).
+  Tests: `daemon::tests::a_submission_one_log_answer_left_out_is_found_at_the_next_poll` (`poll()` over a stand-in
+  vault whose first `eth_getLogs` answer leaves the submission out) and
+  `an_event_read_again_does_not_reset_or_end_a_later_submission`; each fails with its part reverted. Still open here:
+  the journal-digest comparison, agreement of several RPCs (one RPC that lies consistently is a trust assumption, not
+  something more reads authenticate) and the anvil rehearsal.
 - **V-1 (Low), vault.** The release floor holds against the admin's caps, not its registrations: a token the admin
   registers with a large `unitWeight` and releases itself consumes the shared global bucket, the floor included
   (`FerrataRegistry.sol:68`, `:448`; `FerrataVault.sol:1486-1497`). Needs a malicious admin and its own token on LEZ.

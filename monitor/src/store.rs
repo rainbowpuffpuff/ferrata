@@ -61,6 +61,10 @@ pub struct Tracked {
     pub verdict: Option<Verdict>,
     #[serde(default)]
     pub read: Option<CandidateRead>,
+    /// The submission's log position (block, log index): a submission read again is this one when its position is
+    /// the same, an earlier one when it is lower, a new one when it is higher. `None` in a file written before.
+    #[serde(default)]
+    pub submitted_log: Option<(u64, u64)>,
     /// Chain time the monitor first saw it.
     pub first_seen_at: u64,
     /// The cancellation this monitor sent, once mined.

@@ -183,10 +183,51 @@ impl Ctx {
         !self.cfg.dry_run && (self.is_watcher || self.is_freeze)
     }
 
+    /// Applies `events` (in log order), each once however often it is read: of a state submitted more than once in
+    /// them, only its last submission is the candidate (an earlier one, read again, was cancelled or replaced).
+    fn apply_all(&mut self, events: Vec<VaultEvent>, now: u64) {
+        let mut last: std::collections::BTreeMap<String, (u64, u64)> = std::collections::BTreeMap::new();
+        for ev in &events {
+            if let VaultEvent::Submitted { candidate, block, log_index } = ev {
+                let at = last.entry(key(&candidate.new_state)).or_default();
+                *at = (*at).max((*block, *log_index));
+            }
+        }
+        for ev in events {
+            if let VaultEvent::Submitted { candidate, block, log_index } = &ev {
+                if last.get(&key(&candidate.new_state)) != Some(&(*block, *log_index)) {
+                    continue;
+                }
+            }
+            self.apply(ev, now);
+        }
+    }
+
     fn apply(&mut self, ev: VaultEvent, now: u64) {
         match ev {
-            VaultEvent::Submitted { candidate, block } => {
+            VaultEvent::Submitted { candidate, block, log_index } => {
                 let k = key(&candidate.new_state);
+                let at = (block, log_index);
+                if let Some(t) = self.store.candidates.get_mut(&k) {
+                    let same = t.candidate.parent_state == candidate.parent_state
+                        && t.candidate.burn_root == candidate.burn_root
+                        && t.candidate.tip_id == candidate.tip_id
+                        && t.candidate.tip_hash == candidate.tip_hash
+                        && t.candidate.n == candidate.n
+                        && t.candidate.t == candidate.t;
+                    match t.submitted_log {
+                        // Read again (the window, a restart): the submission applied already.
+                        Some(seen) if seen == at && same => return,
+                        // A file from before positions were kept: the same submission gets its position.
+                        None if same => {
+                            t.submitted_log = Some(at);
+                            return;
+                        }
+                        // A later submission of the state (after a cancellation), or the one a reorganised chain has
+                        // instead: the chain's candidate now (`apply_all` passes only a state's last submission).
+                        _ => {}
+                    }
+                }
                 let earlier = self.store.cancels_before(&k, block);
                 if earlier > 0 {
                     self.alert_once(
@@ -204,26 +245,31 @@ impl Ctx {
                         status: Status::Pending,
                         verdict: None,
                         read: None,
+                        submitted_log: Some(at),
                         first_seen_at: now,
                         cancel_tx: None,
                         cancelled_at: None,
                     },
                 );
             }
-            VaultEvent::Cancelled { new_state, block, tx } => {
+            VaultEvent::Cancelled { new_state, block, tx, log_index } => {
                 let k = key(&new_state);
                 let id = tx.map_or_else(|| format!("block-{block}"), |t| format!("{t:#x}"));
                 self.store.cancel_events.entry(k.clone()).or_default().insert(id.clone(), block);
                 if let Some(t) = self.store.candidates.get_mut(&k) {
-                    if t.cancel_tx.as_deref() != Some(id.as_str()) && t.status == Status::Pending {
+                    // Only a cancellation after the tracked submission ends it: one read again from before a
+                    // resubmission cancelled the earlier submission.
+                    let after = t.submitted_log.is_none_or(|s| (block, log_index) > s);
+                    if after && t.cancel_tx.as_deref() != Some(id.as_str()) && t.status == Status::Pending {
                         t.status = Status::Gone;
                     }
                 }
             }
-            VaultEvent::Finalized { index, candidate, .. } => {
+            VaultEvent::Finalized { index, candidate, block, log_index } => {
                 let k = key(&candidate.new_state);
                 if let Some(t) = self.store.candidates.get_mut(&k) {
-                    if t.status == Status::Pending {
+                    let after = t.submitted_log.is_none_or(|s| (block, log_index) > s);
+                    if after && t.status == Status::Pending {
                         t.status = Status::Gone;
                     }
                 }
@@ -288,12 +334,14 @@ impl Ctx {
     async fn poll(&mut self) -> Result<()> {
         let (head, now) = self.chain.head().await?;
         let to = head.saturating_sub(self.cfg.confirmations);
-        if self.store.next_block <= to {
-            let events = self.chain.events(self.store.next_block, to, self.cfg.log_chunk).await?;
-            for ev in events {
-                self.apply(ev, now);
-            }
-            self.store.next_block = to + 1;
+        // Every poll reads the last --reorg-margin blocks before its cursor again, not only the new ones: a log one
+        // answer left out (a lagging or load-balanced RPC) or a block a reorganisation replaced is read at a later
+        // poll, not skipped for good (a second reviewer's M-1). Events read again are applied once (`apply`).
+        let from = self.store.next_block.saturating_sub(self.cfg.reorg_margin).max(self.cfg.start_block);
+        if from <= to {
+            let events = self.chain.events(from, to, self.cfg.log_chunk).await?;
+            self.apply_all(events, now);
+            self.store.next_block = self.store.next_block.max(to + 1);
             self.save()?;
         }
 

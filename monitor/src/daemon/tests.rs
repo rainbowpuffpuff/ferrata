@@ -132,6 +132,7 @@ fn ctx_over(name: &str, provider: alloy::providers::DynProvider) -> (Ctx, std::p
             status: Status::Pending,
             verdict: None,
             read: None,
+            submitted_log: None,
             first_seen_at: T0,
             cancel_tx: None,
             cancelled_at: None,
@@ -390,4 +391,121 @@ async fn a_poll_waits_for_its_slowest_node_and_pages_after_its_decisions_within_
     };
     assert_eq!(attempts("blind:"), vec![1], "the critical alert is paged first");
     assert_eq!(attempts("node-unreadable:"), vec![0, 0], "the rest wait for the next poll");
+}
+
+fn submission(new_state: H32, tip: u8, block: u64, log_index: u64) -> VaultEvent {
+    VaultEvent::Submitted {
+        candidate: crate::check::Candidate {
+            new_state,
+            parent_state: h(1),
+            burn_root: h(4),
+            burn_count: 1,
+            imported_leaf_count: 1,
+            sunset: false,
+            delta_at_submit: 3_600,
+            tip_id: 10,
+            tip_hash: h(tip),
+            n: 4,
+            t: 3,
+            submitted_at: 0,
+        },
+        block,
+        log_index,
+    }
+}
+
+fn cancellation(new_state: H32, block: u64, log_index: u64) -> VaultEvent {
+    VaultEvent::Cancelled { new_state, block, tx: Some(B256::repeat_byte(block as u8)), log_index }
+}
+
+/// The CandidateSubmitted log of `submission(new_state, 3, block, log_index)`, as eth_getLogs answers it.
+fn submitted_log(new_state: H32, block: u64, log_index: u64) -> Value {
+    use alloy::sol_types::SolEvent as _;
+    let e = IFerrataVault::CandidateSubmitted {
+        newState: B256::from(new_state.0),
+        parentState: B256::from(h(1).0),
+        burnRoot: B256::from(h(4).0),
+        burnCount: 1,
+        importedLeafCount: 1,
+        sunset: false,
+        deltaAtSubmit: alloy::primitives::U256::from(3_600),
+        tipId: 10,
+        tipHash: B256::from(h(3).0),
+        n: 4,
+        t: 3,
+    };
+    let data = e.encode_log_data();
+    json!({
+        "address": Address::with_last_byte(1), "topics": data.topics(),
+        "data": format!("0x{}", hex::encode(&data.data)), "blockNumber": format!("0x{block:x}"),
+        "blockHash": B256::repeat_byte(0xbb), "transactionHash": B256::repeat_byte(0xcc), "transactionIndex": "0x0",
+        "logIndex": format!("0x{log_index:x}"), "removed": false
+    })
+}
+
+/// A second reviewer's M-1 on C-2: one eth_getLogs answer that left a submission out (a lagging or load-balanced RPC)
+/// moved the cursor past it for good, and the forged candidate was never looked at. Each poll now reads the last
+/// --reorg-margin blocks again, so the next poll finds it.
+#[tokio::test]
+async fn a_submission_one_log_answer_left_out_is_found_at_the_next_poll() {
+    use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
+    let answers = std::sync::Arc::new(AtomicUsize::new(0));
+    let n = answers.clone();
+    let rpc = vault_rpc(100, move |from, to| {
+        // The first answer leaves out the submission in block 95; later answers have it.
+        if n.fetch_add(1, SeqCst) == 0 || !(from..=to).contains(&95) {
+            Vec::new()
+        } else {
+            vec![submitted_log(h(5), 95, 0)]
+        }
+    });
+    let (mut ctx, _log) = ctx_over("log-window", ProviderBuilder::new().connect_client(rpc.client()).erased());
+    ctx.store.candidates.clear();
+    ctx.store.next_block = 90;
+    ctx.cfg.reorg_margin = 10;
+    ctx.cfg.log_chunk = 1_000;
+    ctx.poll().await.unwrap();
+    assert!(ctx.store.candidates.is_empty(), "the first answer had no submission");
+    assert_eq!(ctx.store.next_block, 101);
+    ctx.poll().await.unwrap();
+    let t = ctx.store.candidates.get(&h(5).to_string()).expect("the left-out submission is found at the next poll");
+    assert_eq!((t.status.clone(), t.submitted_log), (Status::Pending, Some((95, 0))));
+    let ranges: Vec<(u64, u64)> = rpc
+        .calls_of("eth_getLogs")
+        .iter()
+        .map(|p| (hex_u64(&p[0]["fromBlock"]), hex_u64(&p[0]["toBlock"])))
+        .collect();
+    assert_eq!(ranges, vec![(80, 100), (91, 100)], "each poll reads the last --reorg-margin blocks again");
+}
+
+/// M-1: what the window reads again is applied once. A submission read again does not reset the candidate's state
+/// (here: cancelled by this monitor); a cancellation from before a resubmission, read again, does not end the later
+/// submission; an earlier submission of the state, read again with it, does not replace the tracked one.
+#[tokio::test]
+async fn an_event_read_again_does_not_reset_or_end_a_later_submission() {
+    let (mut ctx, _rpc, _log) = fixture("events-again");
+    let k = h(5).to_string();
+    ctx.apply_all(vec![submission(h(5), 3, 95, 0)], T0);
+    assert_eq!(ctx.store.candidates[&k].status, Status::Pending);
+    {
+        let t = ctx.store.candidates.get_mut(&k).unwrap();
+        t.status = Status::CancelledByUs;
+        t.cancel_tx = Some("0xabc".into());
+    }
+    // The window reads blocks 90..=100 again: an earlier submission of the state (another tip), its cancellation,
+    // and the tracked submission.
+    ctx.apply_all(vec![submission(h(5), 7, 90, 0), cancellation(h(5), 91, 0), submission(h(5), 3, 95, 0)], T0 + 12);
+    let t = &ctx.store.candidates[&k];
+    assert_eq!((t.status.clone(), t.cancel_tx.as_deref()), (Status::CancelledByUs, Some("0xabc")), "reset by a re-read");
+    assert_eq!(t.candidate.tip_hash, h(3), "replaced by the earlier submission read again");
+
+    ctx.store.candidates.get_mut(&k).unwrap().status = Status::Pending;
+    ctx.apply_all(vec![cancellation(h(5), 91, 0), cancellation(h(5), 95, 0)], T0 + 24);
+    assert_eq!(ctx.store.candidates[&k].status, Status::Pending, "ended by cancellations from before it");
+    ctx.apply_all(vec![cancellation(h(5), 96, 2)], T0 + 36);
+    assert_eq!(ctx.store.candidates[&k].status, Status::Gone, "a cancellation after it ends it");
+    // A later submission of the state (after that cancellation) is a new candidate.
+    ctx.apply_all(vec![submission(h(5), 8, 97, 0)], T0 + 48);
+    let t = &ctx.store.candidates[&k];
+    assert_eq!((t.status.clone(), t.candidate.tip_hash, t.submitted_log), (Status::Pending, h(8), Some((97, 0))));
 }

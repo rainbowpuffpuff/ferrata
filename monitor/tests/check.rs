@@ -304,6 +304,7 @@ fn state_file_round_trip_and_vault_guard() {
             status: Status::Pending,
             verdict: Some(Verdict::Pass),
             read: None,
+            submitted_log: None,
             first_seen_at: T0,
             cancel_tx: None,
             cancelled_at: None,

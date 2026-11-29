@@ -91,23 +91,27 @@ sol! {
     }
 }
 
-/// A vault event the monitor follows, in log order.
+/// A vault event the monitor follows, in log order. `log_index` with `block` is the log's position: the daemon reads
+/// recent blocks again at every poll, and the position tells an event it has applied from a later one.
 #[derive(Clone, Debug)]
 pub enum VaultEvent {
     /// `submitted_at` is filled from the vault's `candidates` when the monitor first checks it.
     Submitted {
         candidate: Candidate,
         block: u64,
+        log_index: u64,
     },
     Finalized {
         index: u64,
         candidate: Candidate,
         block: u64,
+        log_index: u64,
     },
     Cancelled {
         new_state: H32,
         block: u64,
         tx: Option<B256>,
+        log_index: u64,
     },
     Revoked {
         from_index: u64,
@@ -308,6 +312,7 @@ impl Chain {
             logs.sort_by_key(|l| (l.block_number, l.log_index));
             for log in logs {
                 let block = log.block_number.unwrap_or(end);
+                let log_index = log.log_index.unwrap_or_default();
                 let topic = log.topic0().copied().unwrap_or_default();
                 if topic == IFerrataVault::CandidateSubmitted::SIGNATURE_HASH {
                     let e = log.log_decode::<IFerrataVault::CandidateSubmitted>()?.inner.data;
@@ -327,6 +332,7 @@ impl Chain {
                             submitted_at: 0,
                         },
                         block,
+                        log_index,
                     });
                 } else if topic == IFerrataVault::CheckpointFinalized::SIGNATURE_HASH {
                     let e = log.log_decode::<IFerrataVault::CheckpointFinalized>()?.inner.data;
@@ -347,10 +353,16 @@ impl Chain {
                             submitted_at: 0,
                         },
                         block,
+                        log_index,
                     });
                 } else if topic == IFerrataVault::CandidateCancelled::SIGNATURE_HASH {
                     let e = log.log_decode::<IFerrataVault::CandidateCancelled>()?.inner.data;
-                    out.push(VaultEvent::Cancelled { new_state: h(e.newState), block, tx: log.transaction_hash });
+                    out.push(VaultEvent::Cancelled {
+                        new_state: h(e.newState),
+                        block,
+                        tx: log.transaction_hash,
+                        log_index,
+                    });
                 } else if topic == IFerrataVault::CheckpointsRevoked::SIGNATURE_HASH {
                     let e = log.log_decode::<IFerrataVault::CheckpointsRevoked>()?.inner.data;
                     out.push(VaultEvent::Revoked {
