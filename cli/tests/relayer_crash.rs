@@ -200,6 +200,7 @@ impl World {
                 c
             }
         };
+        cmd.arg("--chain-id").arg(self.chain_id.to_string());
         let child = cmd
             .arg("--state")
             .arg(&self.state)

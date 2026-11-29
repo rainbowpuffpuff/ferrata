@@ -316,7 +316,7 @@ run() {
     cast send --unlocked --from "$prover" --rpc-url "$rpc" "$vault" \
       "submitCandidate((uint32,uint32,bytes32,bytes32,bytes32,uint64,uint64,bool,bytes32,uint64,bytes32,uint32,uint32),bytes)" "$1" 0x > /dev/null
   }
-  monargs() { echo "--rpc $rpc --vault $vault --node file:$view --start-block $deploy_block --poll 1 --confirmations 0 --margin 120 --alert-level critical --max-polls 2"; }
+  monargs() { echo "--rpc $rpc --vault $vault --chain-id 31337 --node file:$view --start-block $deploy_block --poll 1 --confirmations 0 --margin 120 --alert-level critical --max-polls 2"; }
   monitor_run() { # DIR STATE ARGS...: the monitor module's daemon until its --max-polls are done
     local dir=$1 state=$2; shift 2; mkdir -p "$dir"
     c ferrata_monitor_module start "$(jq -c -n --args '{args: $ARGS.positional}' -- "$@" --state "$state" --alert-log "$dir/alerts.jsonl")"

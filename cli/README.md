@@ -67,7 +67,7 @@ options: nothing is built in.
 |---|---|---|
 | `--seed FILE` | `FERRATA_SEED` | The seed file: the BIP-39 mnemonic of the LEZ wallet. Keep it `chmod 600` (the tool warns if others can read it). Everything is derived from it. |
 | `--eth-rpc URL` | `FERRATA_ETH_RPC` | Any Ethereum JSON-RPC endpoint. The tool checks what it downloads against the vault's own roots. |
-| `--chain-id N` | `FERRATA_CHAIN_ID` | Refuse to run unless the endpoint serves this chain (1 mainnet, 11155111 Sepolia). |
+| `--chain-id N` (required for Ethereum commands) | `FERRATA_CHAIN_ID` | Pin the expected chain (1 mainnet, 11155111 Sepolia); re-checked immediately before signing/sending. |
 | `--vault ADDR` | `FERRATA_VAULT` | The vault's address (the tool checks there is a contract there). |
 | `--from-block N` | `FERRATA_FROM_BLOCK` | The vault's deployment block (where its events start). |
 | `--chunk N` | | Blocks per `eth_getLogs` request (default 10,000). |

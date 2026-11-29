@@ -48,8 +48,8 @@ guarantee away. The rest are documented below with the reason they were not fixe
 | C-4 | Low | monitor | The watcher key in `--key-env` is inherited by every `sh -c` child; node and alert commands have no timeout | **fixed in code**: `--command-timeout` and environment/file-only key delivery, `command_timeout.rs`, `child_env.rs`, `test_bridge_keys.sh`; the parent's `/proc` needs the documented operator credential setup |
 | C-5 | Low | `deploy.sh` | A Hoodi or Holesky RPC is routed through the Sepolia proxy | **fixed**: `pubnet_deployment_network`, `test-deploy-network.sh` |
 | C-6 | Low | `admin.sh` | No chain or code check (an action on an empty address reports success); `--password` on argv; global caps shown as ETH | **fixed** (chain pin added; argv passwords removed and raw value units restored; `test-admin-security.sh`) |
-| C-7 | Low | relayer | No replacement of a stuck transaction; a job is booked at the first receipt | open |
-| C-8 | Low | monitor, relayer, `admin.sh` | The chain id is not pinned | **`admin.sh` fixed** (with C-6); monitor and relayer open |
+| C-7 | Low | relayer | No replacement of a stuck transaction; a job is booked at the first receipt | **fixed in the plain send path** (same-nonce 12.5% fee-bump after a configurable wait, capped at 100 gwei by default; `relayerd::tests`) |
+| C-8 | Low | monitor, relayer, `admin.sh` | The chain id is not pinned | **in part**: configuration pins required and `eth_chainId` re-read before sends (`test-admin-security.sh`, `chain_id.rs`); the id the local signer signs with is not yet the pinned one |
 | V-2 … V-6, F-2, F-3, I-* | Info | various | Section 4 | documented |
 
 Severity: by demonstrated impact and exploitability, as the audit skill ranks it. A finding that needs the admin to
@@ -286,10 +286,20 @@ candidate recorded (`FerrataRegistry.releaseFeesAndPayouts`).
   used it), leaving `--password-file`, including `/dev/stdin`; global-cap arguments and status are raw integer value
   units, with no ETH conversion. `vault/script/test-admin-security.sh` checks all four behaviours with a mocked `cast`,
   including an endpoint changed between rehearsal and send.
-- **C-7 (Low), relayer.** A stuck transaction stalls every duty (no replacement by fee); a job is booked at its first
-  receipt, so a reorg can leave a nonce gap; a mined revert is final even when transient. **C-8 (Low).** The monitor
-  takes no chain id, the CLI and relayer optionally (`admin.sh` requires one since C-6's fix above); state directories
-  are not tied to a chain.
+- **C-7 (Low), relayer; plain-path replacement fixed.** A stuck transaction stalled every duty (no replacement by
+  fee); a job is booked at its first receipt, so a reorg can leave a nonce gap; a mined revert is final even when
+  transient. Fixed now: after `--replace-after` (180 s by default), a still-known plain transaction is broadcast again
+  with its identical from, to, nonce and calldata and both EIP-1559 fees raised by 12.5%. `--max-fee-per-gas` bounds
+  replacement (100 gwei by default; C-3 supplies no ceiling). Logos Core owns fees on its route, which is unchanged.
+  `relayerd::tests::pending_transaction_is_replaced_only_after_its_timeout_and_below_the_cap` drives a held anvil
+  transaction through the young, over-ceiling and replaced states and checks both fees, nonce and calldata. The separate
+  first-receipt/reorg and mined-revert concerns were not changed.
+- **C-8 (Low); in part.** The monitor and `admin.sh` took no chain id, the CLI and relayer optionally; state directories
+  were not tied to a chain. Fixed now: every Ethereum-using CLI invocation and each daemon requires the expected id in
+  configuration, verifies it at start, and immediately repeats `eth_chainId` before a signing/send route. The monitor's
+  integration is `monitor/tests/chain_id.rs`; the relayer replacement and admin suites exercise their guards too. State
+  directory naming/migration was not changed. Open in this change (a second reviewer's M-1): the signing providers
+  take the chain id they sign with from the RPC (alloy's chain-id filler), not from the pin.
 - **V-2 (Info).** The registered `decimals` is never compared with the token's `decimals()`; the test base registers
   6-decimal USDC and USDT as 18 and every suite accepts it. Amounts are unaffected (the CLI reads `decimals()`), but
   the write-once registry entry LEZ attests carries a wrong value. Not fixed: it changes every registration fixture
@@ -364,10 +374,11 @@ cd vault && forge test --match-path 'test/{InternalReview,LezReceiptUnsound,Depl
 cd vault && forge test --match-path 'test/{real/Rc3JournalWords,invariant/EntitlementInvariants}.t.sol'
 bash vault/script/test-check-verifier-local.sh                    # anvil
 bash vault/script/test-admin.sh                                   # anvil; C-6
-cd monitor && cargo test --locked --test nonce --test child_env --test command_timeout   # nonce: anvil
+cd monitor && cargo test --locked --test nonce --test chain_id --test child_env --test command_timeout  # nonce/chain_id: anvil
 bash vault/script/test-deploy-network.sh                              # C-5, no network
 bash deploy/testnet/tests/test_bridge_keys.sh                        # C-4 host setup, throwaway key only
 python3 -I deploy/testnet/tests/test_units.py
-bash vault/script/test-admin-security.sh                        # mocked cast; C-6 and C-8's admin.sh part
+cd cli && cargo test --locked --lib relayerd::tests  # anvil; C-7
+bash vault/script/test-admin-security.sh                        # mocked cast; C-6 and C-8
 python3 -I scripts/verify.py r8-risc0-selectors r8-phase-split && python3 -I scripts/test_verify_sec.py
 ```

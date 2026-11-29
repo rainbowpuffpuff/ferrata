@@ -82,7 +82,7 @@ reads the sequencer's RPC directly is not built.
 
 ```sh
 cargo build --release            # its own workspace, like cli/ (alloy 1.8.3, attestor-core by path)
-target/release/monitor run --rpc http://127.0.0.1:8545 --vault 0x… \
+target/release/monitor run --rpc http://127.0.0.1:8545 --vault 0x… --chain-id 31337 \
   --node file:/var/lib/ferrata/node-view.json --state /var/lib/ferrata/monitor-state.json \
   --key-file /var/lib/ferrata/watcher-key --alert-log /var/log/ferrata/alerts.jsonl \
   --alert-cmd '/usr/local/bin/page-me' --command-timeout 30 --start-block <the vault's deployment block>

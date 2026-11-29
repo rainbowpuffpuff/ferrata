@@ -77,6 +77,8 @@ pub struct Eth {
 pub struct Signer {
     pub p: DynProvider,
     pub address: Address,
+    /// The chain id pinned by the command's configuration.
+    pub chain_id: u64,
 }
 
 /// Seconds per Ethereum slot: blocks × 12 s is a lower bound of the time passed (a missed slot only
@@ -440,11 +442,11 @@ pub async fn deposit(
     }
     let signer = signer.ok_or_else(|| anyhow!("--send needs --keystore and --password-file"))?;
     if let Some(data) = approve_call {
-        let rc = eth::send(&signer.p, depositor, o.token, data, U256::ZERO, o.confirmations).await?;
+        let rc = eth::send(&signer.p, signer.chain_id, depositor, o.token, data, U256::ZERO, o.confirmations).await?;
         out.line(format!("approved: {} in block {}", rc.transaction_hash, rc.block_number.unwrap_or_default()));
     }
     let receipt = match &locked {
-        None => eth::send(&signer.p, depositor, eth.vault, input, value, o.confirmations).await?,
+        None => eth::send(&signer.p, signer.chain_id, depositor, eth.vault, input, value, o.confirmations).await?,
         Some(l) => {
             // Recorded before it is signed, with the nonce it takes (an earlier run's that never left: the same one).
             let tx = TransactionRequest::default()
@@ -464,6 +466,7 @@ pub async fn deposit(
             };
             let entry = deposits::Entry { j, commitment: hx(&commitment), nonce, ..ask.clone() };
             l.record(&entry)?;
+            eth::require_chain(&signer.p, signer.chain_id).await?;
             let pending = signer.p.send_transaction(tx.with_nonce(nonce)).await.map_err(|e| {
                 match eth::refusal_of(&e, "eth_sendTransaction") {
                     Some(r) => anyhow!(r),
@@ -1395,7 +1398,7 @@ pub async fn release_burn<L: Ledger>(
     }
     ensure!(o.seal.is_some(), "the vault verifies a Groth16 seal: pass --seal");
     let signer = signer.ok_or_else(|| anyhow!("--send needs --keystore and --password-file"))?;
-    let receipt = eth::send(&signer.p, signer.address, eth.vault, input.clone(), U256::ZERO, o.confirmations).await?;
+    let receipt = eth::send(&signer.p, signer.chain_id, signer.address, eth.vault, input.clone(), U256::ZERO, o.confirmations).await?;
     out.line(format!("sent: {} in block {}", receipt.transaction_hash, receipt.block_number.unwrap_or_default()));
     Ok(Released { plan, root, input, job, sent: Some(receipt.transaction_hash) })
 }

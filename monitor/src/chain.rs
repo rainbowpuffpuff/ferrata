@@ -139,6 +139,8 @@ pub enum Sent {
 pub struct Chain {
     pub p: DynProvider,
     pub vault: Address,
+    /// The configured chain, re-read immediately before every signing or send route.
+    pub chain_id: u64,
     /// The monitor's own address, when it holds a key.
     pub me: Option<Address>,
     /// How long a sent transaction may stay unmined before the monitor gives up on it for this poll
@@ -182,13 +184,19 @@ pub fn signing_provider(url: &str, signer: PrivateKeySigner) -> Result<DynProvid
 }
 
 impl Chain {
-    pub fn connect(url: &str, vault: Address, signer: Option<PrivateKeySigner>) -> Result<Self> {
+    pub fn connect(url: &str, vault: Address, chain_id: u64, signer: Option<PrivateKeySigner>) -> Result<Self> {
         let me = signer.as_ref().map(PrivateKeySigner::address);
         let p = match signer {
             Some(s) => signing_provider(url, s)?,
             None => ProviderBuilder::new().connect_http(url.parse()?).erased(),
         };
-        Ok(Self { p, vault, me, tx_timeout: std::time::Duration::from_secs(180), logos: None })
+        Ok(Self { p, vault, chain_id, me, tx_timeout: std::time::Duration::from_secs(180), logos: None })
+    }
+
+    pub async fn require_chain(&self) -> Result<u64> {
+        let actual = self.p.get_chain_id().await?;
+        anyhow::ensure!(actual == self.chain_id, "the Ethereum RPC serves chain {actual}, not the configured chain {}: refusing to sign or send", self.chain_id);
+        Ok(actual)
     }
 
     async fn view_inner<C: SolCall>(&self, call: C, block: BlockId) -> Result<C::Return> {
@@ -366,11 +374,13 @@ impl Chain {
     /// `revokeFrom` reverts (usually already at the gas estimate, so nothing is sent), and a second
     /// `pauseCheckpoints` moves the pause's end by the seconds between the two blocks.
     async fn send(&self, input: Bytes, label: &'static str) -> Result<Sent> {
+        self.require_chain().await?;
         let from = self.me.context("the monitor holds no key")?;
         let mut tx = TransactionRequest::default().with_from(from).with_to(self.vault).with_input(input.clone());
         self.p.call(tx.clone()).await.map_err(|e| anyhow!("the vault would revert: {e}"))?;
         let mut via = Via::Plain;
         if let Some(route) = self.logos.clone() {
+            self.require_chain().await?;
             let vault = self.vault;
             let outcome = tokio::task::spawn_blocking(move || route.send(vault, &input, label))
                 .await
@@ -403,6 +413,7 @@ impl Chain {
                 Outcome::NotSent(why) => bail!("not sent: {why}"),
             }
         }
+        self.require_chain().await?;
         let pending = self.p.send_transaction(tx).await.map_err(|e| anyhow!("sending: {e}"))?;
         let hash = *pending.tx_hash();
         let receipt = pending

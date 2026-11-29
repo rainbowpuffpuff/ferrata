@@ -76,7 +76,7 @@ jq -n --argjson id "$tip_id" --arg h "$tip_hash" --arg k "$(j .channel_key)" --a
 channel=$(j .deployment.channel_id)
 
 monitor_polls() { # POLLS
-  "$mon" run --rpc "$rpc" --vault "$vault" --node "file:$view" --state "$state" --key-env WATCHER_KEY \
+  "$mon" run --rpc "$rpc" --vault "$vault" --chain-id "$(cast chain-id --rpc-url "$rpc")" --node "file:$view" --state "$state" --key-env WATCHER_KEY \
     --alert-log "$alerts" --start-block "$deploy_block" --poll 1 --confirmations 0 --log-chunk 2000 \
     --channel-id "$channel" --max-polls "$1" 2>> "$run/monitor-stderr.log"
 }

@@ -76,7 +76,7 @@ pub struct Cli {
     /// The vault's address.
     #[arg(long, env = "FERRATA_VAULT", global = true)]
     pub vault: Option<Address>,
-    /// Refuse to run unless the endpoint serves this chain id.
+    /// Refuse to start or send unless the endpoint serves this chain id.
     #[arg(long, env = "FERRATA_CHAIN_ID", global = true)]
     pub chain_id: Option<u64>,
     /// The relayer's state directory (drop book, candidates, done and refused jobs).
@@ -172,6 +172,13 @@ pub struct Cli {
     /// once the node has lost it.
     #[arg(long, default_value_t = 180, global = true)]
     pub receipt_timeout: u64,
+    /// Seconds a plain-path transaction may stay pending before it is replaced at the same nonce with fees
+    /// raised by 12.5%. Logos Core owns replacement on --send-via logos.
+    #[arg(long, default_value_t = 180, global = true)]
+    pub replace_after: u64,
+    /// Highest maxFeePerGas, in wei, for a replacement (default 100 gwei). There is no separate C-3 fee ceiling.
+    #[arg(long, default_value_t = 100_000_000_000, global = true)]
+    pub max_fee_per_gas: u128,
     /// Seconds a root import sent to LEZ may stay unapplied before it is planned again.
     #[arg(long, default_value_t = 600, global = true)]
     pub import_wait: u64,
@@ -303,6 +310,11 @@ pub struct Inflight {
     /// `tx_sender_module`'s request id, once its `send` answered.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub request: Option<String>,
+    /// EIP-1559 fees of the last broadcast, needed for a node-acceptable same-nonce replacement.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_fee_per_gas: Option<u128>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_priority_fee_per_gas: Option<u128>,
 }
 
 /// [`Inflight::via`] for the route through `tx_sender_module`.
@@ -381,6 +393,11 @@ struct Daemon {
     wrap_command: Option<PathBuf>,
     /// `--receipt-timeout`, `--import-wait`.
     receipt_timeout: u64,
+    /// `--chain-id`, checked again before every signing or send route.
+    chain_id: u64,
+    /// `--replace-after`, `--max-fee-per-gas`.
+    replace_after: u64,
+    max_fee_per_gas: u128,
     import_wait: u64,
     /// See [`Fence`]; and the block this round reads at.
     fence: Fence,
@@ -396,7 +413,32 @@ struct Daemon {
     sink: Sink,
 }
 
+/// Fees for a same-nonce replacement: 12.5% above the previous attempt on both fields, preserving
+/// their difference so the maximum covers the priority fee. Nodes commonly require 10% or 12.5%.
+fn replacement_fees(old_max: u128, old_priority: u128, ceiling: u128) -> Result<(u128, u128)> {
+    ensure!(old_max >= old_priority, "recorded maxFeePerGas {old_max} is below maxPriorityFeePerGas {old_priority}");
+    let bump = |old: u128| -> Result<u128> {
+        if old == 0 {
+            return Ok(0);
+        }
+        let scaled =
+            old.checked_mul(9).and_then(|v| v.checked_div(8)).ok_or_else(|| anyhow!("replacement fee overflow"))?;
+        Ok(scaled.max(old + 1))
+    };
+    let max = bump(old_max)?;
+    let priority = bump(old_priority)?;
+    ensure!(
+        max <= ceiling && priority <= max,
+        "the replacement would exceed the configured fee ceiling (new maxFeePerGas {max} wei, ceiling {ceiling} wei)"
+    );
+    Ok((max, priority))
+}
+
 impl Daemon {
+    async fn require_chain(&self) -> Result<()> {
+        eth::require_chain(&self.p, self.chain_id).await
+    }
+
     /// One transaction to the vault: [`Relayer::submit`] (the plain path), or through `tx_sender_module` after the
     /// same `eth_call`, the receipt then read on the relayer's own node; what `tx_sender_module` did not broadcast
     /// goes the plain way when the relayer has a key here too (the fallback).
@@ -408,6 +450,7 @@ impl Daemon {
         job: Option<&str>,
     ) -> Result<(TransactionReceipt, crate::logos_send::Via)> {
         use crate::logos_send::{Outcome, Via};
+        self.require_chain().await?;
         let Some(route) = self.logos.clone() else {
             return Ok((self.send_plain(input, label, key, job).await?, Via::Plain));
         };
@@ -429,8 +472,12 @@ impl Daemon {
         // its nonce, and sent again only with that nonce pinned ([`Daemon::resolve_inflight`]).
         let nonce = match Inflight::load(&self.state)? {
             Some(f) if f.key == key => f.nonce,
-            Some(f) => bail!("{} is still in flight (nonce {}): nothing else is sent before it resolves", f.key, f.nonce),
-            None => eth::retry_rpc(|| self.p.get_transaction_count(self.r.me).pending()).await?.max(self.fence.next_nonce),
+            Some(f) => {
+                bail!("{} is still in flight (nonce {}): nothing else is sent before it resolves", f.key, f.nonce)
+            }
+            None => {
+                eth::retry_rpc(|| self.p.get_transaction_count(self.r.me).pending()).await?.max(self.fence.next_nonce)
+            }
         };
         let mut f = Inflight {
             key: key.to_string(),
@@ -443,6 +490,8 @@ impl Daemon {
             from_block: self.at.unwrap_or(self.fence.block),
             via: Some(VIA_LOGOS.into()),
             request: None,
+            max_fee_per_gas: None,
+            max_priority_fee_per_gas: None,
         };
         f.save(&self.state)?;
         let t0 = std::time::Instant::now();
@@ -456,7 +505,9 @@ impl Daemon {
             Err(Outcome::NotSent(reason)) if reason.contains("did not answer") => {
                 bail!("{reason} (kept in flight: the next round looks for the request)")
             }
-            Err(Outcome::NotSent(reason)) => return self.logos_not_sent(reason, fallback, input, label, key, job).await,
+            Err(Outcome::NotSent(reason)) => {
+                return self.logos_not_sent(reason, fallback, input, label, key, job).await
+            }
             Err(o) => bail!("{o:?} (kept in flight, resolved next round)"),
         };
         f.request = Some(id.clone());
@@ -534,7 +585,13 @@ impl Daemon {
     /// The plain path, journaled: the vault's own checks (`eth_call`: a refusal is reported with the vault's
     /// error and nothing is signed), the in-flight record with the nonce, the send, the hash recorded, the
     /// receipt. The record is removed by the caller once the effect is booked ([`Inflight::clear`]).
-    async fn send_plain(&mut self, input: Bytes, label: &str, key: &str, job: Option<&str>) -> Result<TransactionReceipt> {
+    async fn send_plain(
+        &mut self,
+        input: Bytes,
+        label: &str,
+        key: &str,
+        job: Option<&str>,
+    ) -> Result<TransactionReceipt> {
         let tx = TransactionRequest::default().with_from(self.r.me).with_to(self.r.vault).with_input(input.clone());
         let at = self.at.map_or(alloy::eips::BlockId::latest(), alloy::eips::BlockId::number);
         if let Err(e) = self.p.call(tx.clone()).block(at).await {
@@ -551,8 +608,12 @@ impl Daemon {
         let nonce = match Inflight::load(&self.state)? {
             // The same call, lost by the node, sent again: with its nonce, at most one of them can be mined.
             Some(f) if f.key == key => f.nonce,
-            Some(f) => bail!("{} is still in flight (nonce {}): nothing else is sent before it resolves", f.key, f.nonce),
-            None => eth::retry_rpc(|| self.p.get_transaction_count(self.r.me).pending()).await?.max(self.fence.next_nonce),
+            Some(f) => {
+                bail!("{} is still in flight (nonce {}): nothing else is sent before it resolves", f.key, f.nonce)
+            }
+            None => {
+                eth::retry_rpc(|| self.p.get_transaction_count(self.r.me).pending()).await?.max(self.fence.next_nonce)
+            }
         };
         let mut f = Inflight {
             key: key.to_string(),
@@ -565,9 +626,12 @@ impl Daemon {
             from_block: self.at.unwrap_or(self.fence.block),
             via: None,
             request: None,
+            max_fee_per_gas: None,
+            max_priority_fee_per_gas: None,
         };
         f.save(&self.state)?;
         let tx = self.with_gas(tx, at).await?;
+        self.require_chain().await?;
         let pending = self.p.send_transaction(tx.with_nonce(nonce)).await.map_err(|e| {
             match eth::refusal_of(&e, "eth_sendTransaction") {
                 Some(r) => anyhow!(r),
@@ -575,6 +639,11 @@ impl Daemon {
             }
         })?;
         f.hash = Some(*pending.tx_hash());
+        if let Ok(Some(sent)) = self.p.get_transaction_by_hash(f.hash.expect("set")).await {
+            use alloy::consensus::Transaction as _;
+            f.max_fee_per_gas = Some(sent.max_fee_per_gas());
+            f.max_priority_fee_per_gas = sent.max_priority_fee_per_gas();
+        }
         f.save(&self.state)?;
         let rc = self.wait_receipt(f.hash.expect("set")).await?;
         self.mined(&rc, nonce)?;
@@ -633,7 +702,10 @@ impl Daemon {
         Ok(match f.label.as_str() {
             "submitCandidate" => {
                 let new_state = word(&f.key)?;
-                !eth::view(p, vault, IRelayVault::candidatesCall { newState: new_state }, None).await?.submittedAt.is_zero()
+                !eth::view(p, vault, IRelayVault::candidatesCall { newState: new_state }, None)
+                    .await?
+                    .submittedAt
+                    .is_zero()
                     || eth::view(p, vault, IRelayVault::finalStateCall {}, None).await? == new_state
             }
             // Finalised, not merely gone: a watcher's cancellation also empties the candidate's slot.
@@ -676,7 +748,11 @@ impl Daemon {
                         json!({ "job": name, "recovered": true, "result": { "kind": f.label, "key": f.key, "tx": tx, "gasUsed": gas } }),
                     );
                 } else {
-                    log(s, "job-refused", json!({ "job": name, "recovered": true, "reason": format!("{} reverted", f.key), "tx": tx }));
+                    log(
+                        s,
+                        "job-refused",
+                        json!({ "job": name, "recovered": true, "reason": format!("{} reverted", f.key), "tx": tx }),
+                    );
                 }
             }
             None => {
@@ -692,11 +768,70 @@ impl Daemon {
         Ok(())
     }
 
+    /// Replace an aged plain-path pending transaction. The nonce, vault and calldata stay exactly the
+    /// recorded ones; only the EIP-1559 fees change. This is the node-accepted form of C-7's resend, not
+    /// a second nonce for the same duty.
+    async fn replace_pending(&mut self, inbox: &Path, mut f: Inflight) -> Result<bool> {
+        self.require_chain().await?;
+        let previous = f.hash.context("a pending replacement needs the previous hash")?;
+        let old = eth::retry_rpc(|| self.p.get_transaction_by_hash(previous))
+            .await?
+            .context("the pending transaction disappeared")?;
+        use alloy::{consensus::Transaction as _, network::TransactionResponse as _};
+        ensure!(
+            old.from() == self.r.me
+                && old.nonce() == f.nonce
+                && old.to() == Some(self.r.vault)
+                && old.input() == &f.input,
+            "the recorded pending transaction does not match its journal; refusing to replace it"
+        );
+        let (old_max, old_priority) =
+            (alloy::consensus::Transaction::max_fee_per_gas(&old), old.max_priority_fee_per_gas().unwrap_or(0));
+        let (max_fee, priority) = replacement_fees(old_max, old_priority, self.max_fee_per_gas)?;
+        let tx = TransactionRequest::default()
+            .with_from(self.r.me)
+            .with_to(self.r.vault)
+            .with_input(f.input.clone())
+            .with_nonce(f.nonce)
+            .with_gas_limit(old.gas_limit())
+            .with_max_fee_per_gas(max_fee)
+            .with_max_priority_fee_per_gas(priority);
+        let sent =
+            self.p.send_transaction(tx).await.map_err(|e| anyhow!("replacing {} (kept in flight): {e}", f.key))?;
+        f.hash = Some(*sent.tx_hash());
+        f.max_fee_per_gas = Some(max_fee);
+        f.max_priority_fee_per_gas = Some(priority);
+        f.at = unix_now();
+        f.save(&self.state)?;
+        log(
+            &self.sink,
+            "inflight-replaced",
+            json!({ "key": f.key, "nonce": f.nonce, "oldHash": previous, "hash": f.hash,
+                    "oldMaxFeePerGas": old_max, "maxFeePerGas": max_fee,
+                    "oldMaxPriorityFeePerGas": old_priority, "maxPriorityFeePerGas": priority,
+                    "bumpPercent": 12.5, "sameNonce": true }),
+        );
+        let rc = self.wait_receipt(f.hash.expect("set")).await?;
+        self.mined(&rc, f.nonce)?;
+        self.book_recovered(inbox, &f, Some(&rc), rc.status())?;
+        Inflight::clear(&self.state)?;
+        Ok(true)
+    }
+
     /// Resolves the in-flight record a killed or cut-off daemon left (module documentation). `Ok(false)`: it
     /// is still pending, and nothing is sent this round.
     async fn resolve_inflight(&mut self, inbox: &Path) -> Result<bool> {
         let Some(mut f) = Inflight::load(&self.state)? else { return Ok(true) };
+        self.require_chain().await?;
         let s = self.sink.clone();
+        if let (Some(hash), None) = (f.hash, f.max_fee_per_gas) {
+            if let Some(tx) = eth::retry_rpc(|| self.p.get_transaction_by_hash(hash)).await? {
+                use alloy::consensus::Transaction as _;
+                f.max_fee_per_gas = Some(tx.max_fee_per_gas());
+                f.max_priority_fee_per_gas = tx.max_priority_fee_per_gas();
+                f.save(&self.state)?;
+            }
+        }
         // Through tx_sender_module without a hash yet: its request (by the recorded id, or the one it holds open for this
         // very call) driven to its end; it broadcasts only when polled, so an open request is never made twice. What the
         // module cannot account for (the second review's M2: a request it no longer holds after a restart, `stuck`, a
@@ -725,19 +860,31 @@ impl Daemon {
                     Outcome::Broadcast { hash, request_id, polls, .. } => {
                         f.hash = Some(hash);
                         f.save(&self.state)?;
-                        log(&s, "inflight-request-driven", json!({ "key": f.key, "requestId": request_id, "hash": hash, "statusPolls": polls }));
+                        log(
+                            &s,
+                            "inflight-request-driven",
+                            json!({ "key": f.key, "requestId": request_id, "hash": hash, "statusPolls": polls }),
+                        );
                     }
                     Outcome::NotSent(reason) => {
                         // Rejected, cancelled, failed before it left, or withdrawn unapproved, on the module's word for
                         // a request it holds: nothing left.
-                        log(&s, "inflight-request-ended", json!({ "key": f.key, "requestId": f.request, "reason": reason }));
+                        log(
+                            &s,
+                            "inflight-request-ended",
+                            json!({ "key": f.key, "requestId": f.request, "reason": reason }),
+                        );
                         Inflight::clear(&self.state)?;
                         return Ok(true);
                     }
                     Outcome::Unknown { reason, forgotten: false, nonce } => {
                         f.nonce = nonce.unwrap_or(f.nonce);
                         f.save(&self.state)?;
-                        log(&s, "inflight-request-unknown", json!({ "key": f.key, "requestId": f.request, "nonce": f.nonce, "reason": reason }));
+                        log(
+                            &s,
+                            "inflight-request-unknown",
+                            json!({ "key": f.key, "requestId": f.request, "nonce": f.nonce, "reason": reason }),
+                        );
                     }
                     Outcome::Unknown { reason, forgotten: true, .. } => {
                         // The module's durable history: its row for the request is written before the call leaves.
@@ -747,17 +894,29 @@ impl Daemon {
                             .map_err(|e| anyhow!("history did not finish: {e}"))?;
                         match row {
                             Ok(None) => {
-                                log(&s, "inflight-request-forgotten", json!({ "key": f.key, "requestId": f.request, "reason": reason, "history": "no row: never broadcast" }));
+                                log(
+                                    &s,
+                                    "inflight-request-forgotten",
+                                    json!({ "key": f.key, "requestId": f.request, "reason": reason, "history": "no row: never broadcast" }),
+                                );
                                 Inflight::clear(&self.state)?;
                                 return Ok(true);
                             }
                             Ok(Some((n, hash))) => {
                                 (f.nonce, f.hash) = (n, hash);
                                 f.save(&self.state)?;
-                                log(&s, "inflight-request-forgotten", json!({ "key": f.key, "requestId": f.request, "reason": reason, "history": { "nonce": n, "hash": hash } }));
+                                log(
+                                    &s,
+                                    "inflight-request-forgotten",
+                                    json!({ "key": f.key, "requestId": f.request, "reason": reason, "history": { "nonce": n, "hash": hash } }),
+                                );
                             }
                             Err(e) => {
-                                log(&s, "inflight-request-forgotten", json!({ "key": f.key, "requestId": f.request, "nonce": f.nonce, "reason": reason, "history": format!("not read: {e}") }));
+                                log(
+                                    &s,
+                                    "inflight-request-forgotten",
+                                    json!({ "key": f.key, "requestId": f.request, "nonce": f.nonce, "reason": reason, "history": format!("not read: {e}") }),
+                                );
                             }
                         }
                     }
@@ -801,7 +960,11 @@ impl Daemon {
         };
         let pending = eth::retry_rpc(|| self.p.get_transaction_count(self.r.me).pending()).await?;
         if known || pending > f.nonce {
-            log(&s, "inflight-pending", json!({ "key": f.key, "nonce": f.nonce, "hash": f.hash, "ageSecs": unix_now().saturating_sub(f.at) }));
+            let age = unix_now().saturating_sub(f.at);
+            if known && !logos && age >= self.replace_after {
+                return self.replace_pending(inbox, f).await;
+            }
+            log(&s, "inflight-pending", json!({ "key": f.key, "nonce": f.nonce, "hash": f.hash, "ageSecs": age }));
             return Ok(false);
         }
         // Lost: neither mined nor known to the node, its nonce unspent. The same call again, with the same nonce.
@@ -813,7 +976,8 @@ impl Daemon {
                 return Ok(false);
             }
             // The call no longer passes (another relayer did it, a freeze, ...): dropped; its job is planned again.
-            let reason = eth::refusal_of(&e, "eth_call before sending again").map_or_else(|| e.to_string(), |r| r.to_string());
+            let reason =
+                eth::refusal_of(&e, "eth_call before sending again").map_or_else(|| e.to_string(), |r| r.to_string());
             log(&s, "inflight-dropped", json!({ "key": f.key, "reason": reason }));
             Inflight::clear(&self.state)?;
             return Ok(true);
@@ -822,6 +986,7 @@ impl Daemon {
             return self.resend_pinned(inbox, f, route).await;
         }
         let tx = self.with_gas(tx, alloy::eips::BlockId::latest()).await?;
+        self.require_chain().await?;
         let sent = self
             .p
             .send_transaction(tx.with_nonce(f.nonce))
@@ -829,6 +994,11 @@ impl Daemon {
             .map_err(|e| anyhow!("sending {} again (kept in flight): {e}", f.key))?;
         f.hash = Some(*sent.tx_hash());
         f.at = unix_now();
+        if let Ok(Some(signed)) = self.p.get_transaction_by_hash(f.hash.expect("set")).await {
+            use alloy::consensus::Transaction as _;
+            f.max_fee_per_gas = Some(signed.max_fee_per_gas());
+            f.max_priority_fee_per_gas = signed.max_priority_fee_per_gas();
+        }
         f.save(&self.state)?;
         log(&s, "inflight-resent", json!({ "key": f.key, "nonce": f.nonce, "hash": f.hash }));
         let rc = self.wait_receipt(f.hash.expect("set")).await?;
@@ -852,14 +1022,22 @@ impl Daemon {
         let id = match opened {
             Ok(id) => id,
             Err(o) => {
-                log(&s, "inflight-resend-refused", json!({ "key": f.key, "nonce": f.nonce, "reason": format!("{o:?}") }));
+                log(
+                    &s,
+                    "inflight-resend-refused",
+                    json!({ "key": f.key, "nonce": f.nonce, "reason": format!("{o:?}") }),
+                );
                 return Ok(false);
             }
         };
         let earlier = f.request.replace(id.clone());
         f.at = unix_now();
         f.save(&self.state)?;
-        log(&s, "inflight-resent", json!({ "key": f.key, "nonce": f.nonce, "requestId": id, "pinned": true, "earlierRequest": earlier }));
+        log(
+            &s,
+            "inflight-resent",
+            json!({ "key": f.key, "nonce": f.nonce, "requestId": id, "pinned": true, "earlierRequest": earlier }),
+        );
         let r3 = route.clone();
         let outcome = tokio::task::spawn_blocking(move || r3.drive(&id, std::time::Instant::now()))
             .await
@@ -878,11 +1056,19 @@ impl Daemon {
                 // This request ended with nothing sent; the earlier one stays what the record follows.
                 f.request = earlier;
                 f.save(&self.state)?;
-                log(&s, "inflight-pending", json!({ "key": f.key, "nonce": f.nonce, "requestId": f.request, "reason": reason }));
+                log(
+                    &s,
+                    "inflight-pending",
+                    json!({ "key": f.key, "nonce": f.nonce, "requestId": f.request, "reason": reason }),
+                );
                 Ok(false)
             }
             Outcome::Unknown { reason, .. } => {
-                log(&s, "inflight-pending", json!({ "key": f.key, "nonce": f.nonce, "requestId": f.request, "reason": reason }));
+                log(
+                    &s,
+                    "inflight-pending",
+                    json!({ "key": f.key, "nonce": f.nonce, "requestId": f.request, "reason": reason }),
+                );
                 Ok(false)
             }
         }
@@ -1051,7 +1237,11 @@ impl Daemon {
             };
             let age = unix_now().saturating_sub(f.at);
             if applied {
-                log(&s, "root-imported", json!({ "leafCount": f.leaf_count, "tx": f.tx, "applied": true, "recovered": true }));
+                log(
+                    &s,
+                    "root-imported",
+                    json!({ "leafCount": f.leaf_count, "tx": f.tx, "applied": true, "recovered": true }),
+                );
                 std::fs::remove_file(&inflight)?;
                 return Ok(true);
             }
@@ -1298,12 +1488,15 @@ fn sequencer(_cli: &Cli, _rpc: &str) -> Result<Zone> {
 /// binary's SIGTERM or SIGINT, the module's `stop`), after the round in progress. Every line goes to `sink`.
 pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Option<String>>) -> Result<()> {
     let url = cli.eth_rpc.clone().ok_or_else(|| anyhow!("--eth-rpc is required"))?;
+    let expected_chain_id = cli.chain_id.ok_or_else(|| anyhow!("--chain-id (or FERRATA_CHAIN_ID) is required"))?;
     // RISC Zero's dev mode makes fake receipts verify: a relayer paying gas drops under it pays real drops for fake
     // receipts. Refused unless asked for, on a sequencer at a loopback address (a local devnet).
     if cli.gasdrop_image_id.is_some() && risc0_zkvm::VerifierContext::default().dev_mode() {
-        let local = cli.sequencer.as_deref().and_then(|u| url::Url::parse(u).ok()).is_some_and(|u| {
-            matches!(u.host_str(), Some("127.0.0.1" | "localhost" | "[::1]" | "::1"))
-        });
+        let local = cli
+            .sequencer
+            .as_deref()
+            .and_then(|u| url::Url::parse(u).ok())
+            .is_some_and(|u| matches!(u.host_str(), Some("127.0.0.1" | "localhost" | "[::1]" | "::1")));
         ensure!(
             cli.accept_dev_mode_receipts && local,
             "RISC0_DEV_MODE is set: gas-drop receipts would verify without a proof; unset it, or on a local devnet add --accept-dev-mode-receipts (with --sequencer at a loopback address)"
@@ -1319,7 +1512,10 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
         );
         ensure!(!cli.import_roots, "--gas-drops-only makes no root imports (--import-roots)");
         ensure!(
-            cli.sequencer.is_some() && cli.gasdrop_image_id.is_some() && cli.lez_account.is_some() && cli.drop_amount > 0,
+            cli.sequencer.is_some()
+                && cli.gasdrop_image_id.is_some()
+                && cli.lez_account.is_some()
+                && cli.drop_amount > 0,
             "--gas-drops-only needs --sequencer, --gasdrop-image-id, --lez-account and --drop-amount"
         );
     }
@@ -1354,22 +1550,27 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
         let attempt: Result<std::result::Result<(relayer::VaultView, bool), String>> = async {
             if unlocked {
                 // anvil answers anvil_nodeInfo; a public node does not, and must never be asked to sign.
-                if let Err(e) = p.raw_request::<_, serde_json::Value>("anvil_nodeInfo".into(), Vec::<u64>::new()).await {
+                if let Err(e) = p.raw_request::<_, serde_json::Value>("anvil_nodeInfo".into(), Vec::<u64>::new()).await
+                {
                     if e.as_error_resp().is_some() {
                         let chain = p.get_chain_id().await?;
-                        return Ok(Err(format!("--unlocked needs a local anvil (chain {chain} answers no anvil_nodeInfo)")));
+                        return Ok(Err(format!(
+                            "--unlocked needs a local anvil (chain {chain} answers no anvil_nodeInfo)"
+                        )));
                     }
                     return Err(e.into());
                 }
             }
             let v = r.view(&p).await?;
-            if let Err(e) = relayer::require_chain(&v, cli.chain_id) {
+            if let Err(e) = relayer::require_chain(&v, Some(expected_chain_id)) {
                 return Ok(Err(format!("{e:#}")));
             }
             let mode = eth::view(&p, vault, IRelayVault::modeCall {}, None).await;
             match mode {
                 Ok(m) => Ok(Ok((v, m == 1))),
-                Err(e) if format!("{e:#}").contains("revert") => Ok(Err(format!("{vault} is not a FerrataVault: {e:#}"))),
+                Err(e) if format!("{e:#}").contains("revert") => {
+                    Ok(Err(format!("{vault} is not a FerrataVault: {e:#}")))
+                }
                 Err(e) => Err(e),
             }
         }
@@ -1378,11 +1579,17 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
             Ok(Ok(x)) => break x,
             Ok(Err(stop_now)) => bail!(stop_now),
             Err(e) if t0.elapsed().as_secs() < cli.startup_wait && stop.borrow().is_none() => {
-                log(&sink, "waiting-for-rpc", json!({ "reason": format!("{e:#}"), "waitedSecs": t0.elapsed().as_secs() }));
+                log(
+                    &sink,
+                    "waiting-for-rpc",
+                    json!({ "reason": format!("{e:#}"), "waitedSecs": t0.elapsed().as_secs() }),
+                );
                 tokio::time::sleep(Duration::from_secs(delay)).await;
                 delay = (delay * 2).min(30);
             }
-            Err(e) => return Err(e.context(format!("the Ethereum endpoint did not answer within {} s", cli.startup_wait))),
+            Err(e) => {
+                return Err(e.context(format!("the Ethereum endpoint did not answer within {} s", cli.startup_wait)))
+            }
         }
     };
     let logos = if logos {
@@ -1449,6 +1656,9 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
         max_job_age: cli.max_job_age,
         wrap_command: cli.wrap_command.clone(),
         receipt_timeout: cli.receipt_timeout,
+        chain_id: expected_chain_id,
+        replace_after: cli.replace_after,
+        max_fee_per_gas: cli.max_fee_per_gas,
         import_wait: cli.import_wait,
         fence: Fence::load(&cli.state),
         at: None,
@@ -1495,7 +1705,9 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
                 bail!("collect-fees needs a zone: --sequencer, or --lez-devnet for the devnet")
             };
             let token = token.into_array();
-            match relayer::plan_fee_collection(&*zone, &d.p, ctx, token, limit.unwrap_or(u128::MAX), record_slot).await? {
+            match relayer::plan_fee_collection(&*zone, &d.p, ctx, token, limit.unwrap_or(u128::MAX), record_slot)
+                .await?
+            {
                 relayer::FeeCollection::Waiting { reason } => {
                     log(&sink, "lez-fee-collection-waiting", json!({ "token": hx(&token), "reason": reason }));
                 }
@@ -1522,7 +1734,8 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
                     let tx = zone.submit(&plan.call).await?;
                     // Applied when fees(cid, token) holds what the dry run said the collection writes.
                     let at = ferrata_lez_bridge_wire::fees_actor(ctx.program, &ctx.cid, &token);
-                    let applied = matches!(lez::read(&*zone, at).await?, Some(BridgeState::Fees(f)) if f == plan.writes);
+                    let applied =
+                        matches!(lez::read(&*zone, at).await?, Some(BridgeState::Fees(f)) if f == plan.writes);
                     let after = held(lez::read(&*zone, recipient).await?);
                     fields["tx"] = json!(tx);
                     fields["applied"] = json!(applied);
@@ -1575,4 +1788,179 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn replacement_bumps_both_fee_fields_and_obeys_the_ceiling() {
+        let (max, priority) = replacement_fees(800_000_000, 80_000_000, 1_000_000_000).unwrap();
+        assert_eq!((max, priority), (900_000_000, 90_000_000));
+        assert!(replacement_fees(900_000_000, 90_000_000, 1_000_000_000).is_err());
+        assert_eq!(replacement_fees(1, 0, 100).unwrap(), (2, 0));
+        assert!(replacement_fees(1, 2, 100).is_err());
+    }
+
+    /// C-8: a missing pin fails before transport or key use; it is not silently inferred from the RPC.
+    #[tokio::test]
+    async fn chain_id_must_be_configured() {
+        let cli = Cli::try_parse_from([
+            "ferrata-relayer",
+            "--eth-rpc",
+            "http://127.0.0.1:1",
+            "--vault",
+            "0x0000000000000000000000000000000000000001",
+            "status",
+        ])
+        .unwrap();
+        let (_stop_tx, stop_rx) = tokio::sync::watch::channel(None);
+        let sink: Sink = Arc::new(|_| {});
+        let error = run(cli, sink, stop_rx).await.unwrap_err().to_string();
+        assert!(error.contains("--chain-id (or FERRATA_CHAIN_ID) is required"), "{error}");
+    }
+
+    struct Anvil(std::process::Child);
+    impl Drop for Anvil {
+        fn drop(&mut self) {
+            let _ = self.0.kill();
+            let _ = self.0.wait();
+        }
+    }
+
+    /// C-7 on an actual node: a pending transaction is left alone before --replace-after, an
+    /// insufficient ceiling refuses to move the hash, and an allowed replacement keeps nonce and input.
+    #[tokio::test]
+    async fn pending_transaction_is_replaced_only_after_its_timeout_and_below_the_cap() {
+        use alloy::{consensus::Transaction as _, signers::local::PrivateKeySigner};
+        use std::process::{Command, Stdio};
+        let Ok(listener) = std::net::TcpListener::bind("127.0.0.1:0") else { return };
+        let port = listener.local_addr().unwrap().port();
+        drop(listener);
+        let Ok(child) = Command::new("anvil")
+            .args(["--port", &port.to_string(), "--silent"])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+        else {
+            eprintln!("anvil is not on PATH: pending replacement test not run");
+            return;
+        };
+        let _anvil = Anvil(child);
+        let url = format!("http://127.0.0.1:{port}");
+        let signer = PrivateKeySigner::random();
+        let me = signer.address();
+        let p = eth::signing_provider(&url, signer).unwrap();
+        let plain = eth::provider(&url).unwrap();
+        for _ in 0..100 {
+            if plain.get_chain_id().await.is_ok() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        let chain_id = plain.get_chain_id().await.unwrap();
+        let _: () = plain
+            .raw_request("anvil_setBalance".into(), (me, alloy::primitives::U256::from(10u128.pow(19))))
+            .await
+            .unwrap();
+        let _: serde_json::Value = plain.raw_request("evm_setAutomine".into(), (false,)).await.unwrap();
+        let vault = Address::with_last_byte(0x42);
+        let input = Bytes::from_static(&[1, 2, 3, 4]);
+        let old_max = 8_000_000_000u128;
+        let old_priority = 1_000_000_000u128;
+        let pending = p
+            .send_transaction(
+                TransactionRequest::default()
+                    .with_from(me)
+                    .with_to(vault)
+                    .with_input(input.clone())
+                    .with_nonce(0)
+                    .with_gas_limit(50_000)
+                    .with_max_fee_per_gas(old_max)
+                    .with_max_priority_fee_per_gas(old_priority),
+            )
+            .await
+            .unwrap();
+        let old_hash = *pending.tx_hash();
+        let dir = std::env::temp_dir().join(format!("ferrata-relayerd-replacement-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let inbox = dir.join("inbox");
+        std::fs::create_dir_all(&inbox).unwrap();
+        let f = Inflight {
+            key: "test:pending".into(),
+            label: "test".into(),
+            job: None,
+            input: input.clone(),
+            nonce: 0,
+            hash: Some(old_hash),
+            at: unix_now(),
+            from_block: 0,
+            via: None,
+            request: None,
+            max_fee_per_gas: Some(old_max),
+            max_priority_fee_per_gas: Some(old_priority),
+        };
+        f.save(&dir).unwrap();
+        let lines = Arc::new(std::sync::Mutex::new(Vec::<Value>::new()));
+        let captured = lines.clone();
+        let sink: Sink = Arc::new(move |v| captured.lock().unwrap().push(v));
+        let mut d = Daemon {
+            p: p.clone(),
+            r: Relayer { vault, me, accept_unpaid: false },
+            state: dir.clone(),
+            from_block: 0,
+            zone: None,
+            gasdrop_image_id: None,
+            lez_me: None,
+            drop_amount: 0,
+            drop_wait: 0,
+            drop_max_sends: 0,
+            tokens: Default::default(),
+            rule_b: false,
+            gas_drops_only: false,
+            max_job_age: 0,
+            wrap_command: None,
+            receipt_timeout: 5,
+            chain_id,
+            replace_after: 3600,
+            max_fee_per_gas: old_max,
+            import_wait: 0,
+            fence: Fence::default(),
+            at: None,
+            import_roots: false,
+            import_every: 0,
+            import_done: None,
+            logos: None,
+            sink,
+        };
+        assert!(!d.resolve_inflight(&inbox).await.unwrap(), "the configured wait has not elapsed");
+        assert_eq!(Inflight::load(&dir).unwrap().unwrap().hash, Some(old_hash));
+        d.replace_after = 0;
+        let refused = d.resolve_inflight(&inbox).await.expect_err("the fee ceiling must stop the replacement");
+        assert!(refused.to_string().contains("fee ceiling"), "{refused:#}");
+        assert_eq!(Inflight::load(&dir).unwrap().unwrap().hash, Some(old_hash));
+        d.max_fee_per_gas = 100_000_000_000;
+        let miner = plain.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            let _: serde_json::Value = miner.raw_request("evm_setAutomine".into(), (true,)).await.unwrap();
+            let _: serde_json::Value = miner.raw_request("evm_mine".into(), ()).await.unwrap();
+        });
+        assert!(d.resolve_inflight(&inbox).await.unwrap());
+        let new_hash = lines.lock().unwrap().iter().find(|v| v["event"] == "inflight-replaced").unwrap()["hash"]
+            .as_str()
+            .unwrap()
+            .parse::<B256>()
+            .unwrap();
+        assert_ne!(new_hash, old_hash);
+        let replacement = plain.get_transaction_by_hash(new_hash).await.unwrap().unwrap();
+        assert_eq!(replacement.nonce(), 0, "the duty kept its nonce");
+        assert_eq!(replacement.input(), &input, "the duty kept its calldata");
+        assert_eq!(replacement.to(), Some(vault));
+        assert_eq!(alloy::consensus::Transaction::max_fee_per_gas(&replacement), old_max * 9 / 8);
+        assert_eq!(replacement.max_priority_fee_per_gas(), Some(old_priority * 9 / 8));
+        assert!(Inflight::load(&dir).unwrap().is_none());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

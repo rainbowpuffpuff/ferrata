@@ -19,6 +19,9 @@ pub struct RunArgs {
     pub rpc: String,
     #[arg(long, env = "MONITOR_VAULT")]
     pub vault: Address,
+    /// Expected Ethereum chain id, checked at start-up and before every transaction.
+    #[arg(long, env = "MONITOR_CHAIN_ID")]
+    pub chain_id: u64,
     /// A node view source, file:PATH or cmd:COMMAND; repeat for several nodes (all must agree).
     #[arg(long = "node", required = true)]
     pub nodes: Vec<NodeSource>,
@@ -137,12 +140,9 @@ pub fn signer(a: &RunArgs) -> Result<Option<PrivateKeySigner>> {
 /// when `stop` is `None` (the binary), until `stop` turns true otherwise (the Logos module, whose
 /// process the signals belong to); `--max-polls` ends it in both.
 pub async fn run(a: RunArgs, stop: Option<tokio::sync::watch::Receiver<bool>>) -> Result<()> {
-    let mut chain = Chain::connect(&a.rpc, a.vault, signer(&a)?)?;
+    let mut chain = Chain::connect(&a.rpc, a.vault, a.chain_id, signer(&a)?)?;
     chain.tx_timeout = Duration::from_secs(a.tx_timeout);
-    let chain_id = {
-        use alloy::providers::Provider as _;
-        chain.p.get_chain_id().await?
-    };
+    let chain_id = chain.require_chain().await?;
     if a.send_via == "logos" {
         let call = crate::logos_send::installed()
             .context("--send-via logos needs Logos Core: run the monitor as ferrata_monitor_module")?;

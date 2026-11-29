@@ -818,7 +818,7 @@ impl Chain {
         };
         let signer = eth::keystore_signer(keystore, password_file)?;
         let sp = eth::signing_provider(&self.a.eth_rpc, signer)?;
-        let receipt = eth::send(&sp, self.user, to, data, value, 1).await?;
+        let receipt = eth::send(&sp, self.eth.chain_id, self.user, to, data, value, 1).await?;
         let event = eth::deposit_of_receipt(&receipt).context("the receipt has no Deposit event")?;
         Ok(json!({
             "tx_hash": receipt.transaction_hash.to_string(),

@@ -603,7 +603,7 @@ target/release/ferrata-relayer \
   --keystore relayer.json --password-file relayer.pass \
   --state /var/lib/ferrata-relayer \
   run --inbox /var/lib/ferrata-relayer/inbox
-target/release/ferrata-relayer --eth-rpc … --vault 0x… --keystore … --password-file … status
+target/release/ferrata-relayer --eth-rpc … --vault 0x… --chain-id 11155111 --keystore … --password-file … status
 ```
 
 For gas drops and the burn watch add the LEZ side: `--sequencer <url> --seed <the relayer's own seed file>

@@ -440,8 +440,8 @@ impl Relayer {
 
     /// Sends `input` to the vault from this relayer, after an `eth_call` (a refusal is reported with
     /// the vault's error, nothing signed).
-    pub async fn submit(&self, p: &DynProvider, input: Bytes) -> Result<TransactionReceipt> {
-        eth::send(p, self.me, self.vault, input, U256::ZERO, 1).await
+    pub async fn submit(&self, p: &DynProvider, expected_chain_id: u64, input: Bytes) -> Result<TransactionReceipt> {
+        eth::send(p, expected_chain_id, self.me, self.vault, input, U256::ZERO, 1).await
     }
 }
 

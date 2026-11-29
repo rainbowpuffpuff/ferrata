@@ -100,7 +100,7 @@ ts_pid=$!
 for _ in $(seq 1 50); do [ -s "$run/txsender.port" ] && break; sleep 0.2; done
 export FERRATA_LOGOS_STUB="127.0.0.1:$(cat "$run/txsender.port")"
 state="$out/watcher-state.json"
-margs=(run --rpc "$rpc" --vault "$vault" --node "file:$view" --state "$state" --key-env WATCHER_KEY --alert-log "$alerts"
+margs=(run --rpc "$rpc" --vault "$vault" --chain-id 31337 --node "file:$view" --state "$state" --key-env WATCHER_KEY --alert-log "$alerts"
   --start-block "$deploy_block" --poll 1 --confirmations 0 --b-lag-grace 300 --margin 120
   --send-via logos --approval-timeout 5 --tx-timeout 8)
 

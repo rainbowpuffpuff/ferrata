@@ -106,7 +106,7 @@ def main():
     lab.write_text("".join(f"{line}\n" for line in (REPO / "lez/lab/results/record/chain.tsv").read_text().splitlines()[:259]))
     add(Mo, "monitor_node_view_lab", "node_view", {"chain_tsv_file": str(lab), "label": "lab-devnet"},
         {"verdict": "ok", "view.finalHeight": 258})
-    add(Mo, "monitor_run_unbounded", "run", {"args": ["--rpc", "http://127.0.0.1:9", "--vault", "0x" + "00" * 19 + "01",
+    add(Mo, "monitor_run_unbounded", "run", {"args": ["--rpc", "http://127.0.0.1:9", "--vault", "0x" + "00" * 19 + "01", "--chain-id", "1",
         "--node", "file:/nonexistent", "--state", str(out / "monitor-state.json")]}, {"verdict": "invalid_request"})
     add(Mo, "monitor_invalid", "check", {"rule": "C"}, {"verdict": "invalid_request"})
 
@@ -126,10 +126,10 @@ def main():
     Re = "ferrata_relayer_module"
     add(Re, "relayer_version", "version", None, {"module": Re, "lez_wallet": False})
     add(Re, "relayer_run_unknown_option", "run", {"args": ["--frobnicate", "status"]}, {"verdict": "invalid_request"})
-    add(Re, "relayer_run_unbounded", "run", {"args": ["--eth-rpc", "http://127.0.0.1:9", "--vault", "0x" + "00" * 19 + "01",
+    add(Re, "relayer_run_unbounded", "run", {"args": ["--eth-rpc", "http://127.0.0.1:9", "--vault", "0x" + "00" * 19 + "01", "--chain-id", "1",
         "--unlocked", "0x" + "00" * 19 + "02", "run", "--inbox", str(out / "relayer-inbox")]}, {"verdict": "invalid_request"})
     add(Re, "relayer_run_no_endpoint", "run", {"args": ["status"]}, {"verdict": "error", "error": "--eth-rpc is required"})
-    add(Re, "relayer_run_no_vault", "run", {"args": ["--eth-rpc", "http://127.0.0.1:9", "status"]},
+    add(Re, "relayer_run_no_vault", "run", {"args": ["--eth-rpc", "http://127.0.0.1:9", "--chain-id", "1", "status"]},
         {"verdict": "error", "error": "--vault is required"})
 
     (out / "calls.json").write_text(json.dumps(calls, indent=1))

@@ -107,7 +107,7 @@ warp() { cast rpc --rpc-url "$rpc" evm_increaseTime "$1" > /dev/null; cast rpc -
 alerts="$out/alerts.jsonl"
 pager="$out/pager.jsonl"
 mon_cmd() { # STATE KEYENV: sets margs
-  margs=(run --rpc "$rpc" --vault "$vault" --node "file:$view" --state "$1" --key-env "$2" --alert-log "$alerts"
+  margs=(run --rpc "$rpc" --vault "$vault" --chain-id 31337 --node "file:$view" --state "$1" --key-env "$2" --alert-log "$alerts"
     --alert-cmd "cat >> $pager; echo >> $pager" --alert-level critical --start-block "$deploy_block" --poll 1
     --confirmations 0 --b-lag-grace 300 --margin 120 --channel-id "$(label channel)")
 }
