@@ -134,6 +134,9 @@ pub(crate) fn configure(params: &Value, private0: Option<String>) -> Result<Valu
     // force_rpc = true: the wallet is a client of the zone's sequencer (its config names it), not of a
     // sequencer lez_core would run itself.
     let mut calls = Vec::new();
+    // lez_core refuses `open` over an open wallet (InternalError, 99) and keeps that one: a wallet it holds (it names a
+    // sequencer) is saved and closed first, so that the wallet opened is the one given here (review of 29 November).
+    calls.extend(close_open_wallet()?);
     let (opened, ms) = call("open", &json!([config, storage, password, true]), READ_MS)?;
     calls.push(json!({ "method": "open", "reply": opened, "ms": ms }));
     let (addr, ms) = call("get_sequencer_addr", &json!([]), READ_MS)?;
@@ -151,8 +154,8 @@ pub(crate) fn configure(params: &Value, private0: Option<String>) -> Result<Valu
         .filter_map(|a| a["account_id"].as_str().map(norm))
         .collect();
     let has_private0 = private0.as_deref().map(|p| ids.contains(&norm(p)));
-    if opened.trim() != "0" && height.trim() == "0" {
-        return Err(format!("lez_core did not open the wallet (open answered {opened}; its current block height is {height})"));
+    if opened.trim() != "0" {
+        return Err(format!("lez_core did not open the wallet (open answered {}; its current block height is {})", opened.trim(), height.trim()));
     }
     if has_private0 == Some(false) {
         return Err("lez_core's wallet does not hold the session's private account /0".into());
@@ -426,6 +429,30 @@ pub(crate) fn same_sequencer(a: &str, b: &str) -> bool {
     norm(a) == norm(b)
 }
 
+/// The wallet `lez_core` holds, if any (it names a sequencer; an empty answer with none open), saved and then closed:
+/// the calls made. One that cannot be saved is not closed; a `lez_core` without `close` (our second patch) refuses here,
+/// its wallet still open where it was.
+fn close_open_wallet() -> Result<Vec<Value>, String> {
+    let mut calls = Vec::new();
+    let (before, ms_before) = call("get_sequencer_addr", &json!([]), READ_MS)?;
+    calls.push(json!({ "method": "get_sequencer_addr", "reply": before, "ms": ms_before }));
+    if before.trim().is_empty() {
+        return Ok(calls);
+    }
+    let (saved, ms_save) = call("save", &json!([]), READ_MS)?;
+    calls.push(json!({ "method": "save", "reply": saved, "ms": ms_save }));
+    if saved.trim() != "0" {
+        return Err(format!("lez_core could not save its open wallet (save answered {}), so it is not closed", saved.trim()));
+    }
+    let (closed, ms_close) = call("close", &json!([]), READ_MS)
+        .map_err(|e| format!("lez_core did not close its wallet ({e}; `close` is modules/patches/lez_core-cc73ebf-close.patch)"))?;
+    calls.push(json!({ "method": "close", "reply": closed, "ms": ms_close }));
+    if closed.trim() != "0" {
+        return Err(format!("lez_core did not close its wallet (close answered {})", closed.trim()));
+    }
+    Ok(calls)
+}
+
 /// `lez_core`'s wallet opened on `config` (with the session's storage and password), then read back: the sequencer it
 /// names and its current block height. `Err` unless it names `want` and reads a block (height above 0).
 ///
@@ -439,22 +466,7 @@ fn open_on(config: &str, want: &str) -> Result<Value, String> {
     let password_file = password_file.ok_or("lez_core's wallet names no password file")?;
     let password = std::fs::read_to_string(&password_file).map_err(|e| format!("{password_file}: {e}"))?;
     let password = password.trim_end_matches(['\n', '\r']).to_string();
-    let mut calls = Vec::new();
-    // A wallet is open when lez_core names a sequencer (it answers an empty string with none open).
-    let (before, ms_before) = call("get_sequencer_addr", &json!([]), READ_MS)?;
-    calls.push(json!({ "method": "get_sequencer_addr", "reply": before, "ms": ms_before }));
-    if !before.trim().is_empty() {
-        let (saved, ms_save) = call("save", &json!([]), READ_MS)?;
-        calls.push(json!({ "method": "save", "reply": saved, "ms": ms_save }));
-        if saved.trim() != "0" {
-            return Err(format!("lez_core could not save its open wallet (save answered {}), so it is not closed", saved.trim()));
-        }
-        let (closed, ms_close) = call("close", &json!([]), READ_MS)?;
-        calls.push(json!({ "method": "close", "reply": closed, "ms": ms_close }));
-        if closed.trim() != "0" {
-            return Err(format!("lez_core did not close its wallet (close answered {})", closed.trim()));
-        }
-    }
+    let mut calls = close_open_wallet()?;
     let (opened, ms_open) = call("open", &json!([config, storage, password, true]), READ_MS)?;
     let (addr, ms_addr) = call("get_sequencer_addr", &json!([]), READ_MS)?;
     let (height, ms_height) = call("get_current_block_height", &json!([]), READ_MS)?;
@@ -544,6 +556,21 @@ fn resync() -> Option<String> {
 /// `lez_core`'s wallet opened again on the config it had before [`switch_sequencer`], and read back. When that fails,
 /// what it names now is recorded ([`resync`]) and named in the error.
 pub(crate) fn put_back(prev: &Switched) -> Result<(), String> {
+    // A switch refused before lez_core closed its wallet (it could not be saved or closed) left it where it was, reading
+    // through the sequencer it had: nothing to open again.
+    let here = call("get_sequencer_addr", &json!([]), READ_MS).map(|(a, _)| a.trim().to_string()).unwrap_or_default();
+    if !here.is_empty() && same_sequencer(&here, &prev.sequencer) {
+        let head = call("get_current_block_height", &json!([]), READ_MS).map(|(h, _)| h.trim().parse::<u64>().unwrap_or(0)).unwrap_or(0);
+        if head > 0 {
+            with(|l| {
+                l.wallet["config"] = json!(prev.config);
+                l.wallet["sequencer"] = json!(here);
+                l.wallet["head"] = json!(head.to_string());
+                l.log.push(json!({ "kind": "put_back", "to": prev.sequencer, "kept": true, "head": head }));
+            });
+            return Ok(());
+        }
+    }
     let read = match open_on(&prev.config, &prev.sequencer) {
         Ok(read) => read,
         Err(e) => {
