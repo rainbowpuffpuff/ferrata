@@ -1,7 +1,7 @@
 # ADR 0065: Gate a v0.4.0 CI job only on a passing run of record matching its current steps and inputs
 
 - **Date:** 28–29 November 2026
-- **Status:** accepted; built and checked in CI; the five job groups had GitHub runs of record at `9652f97c`; a tree whose job inputs changed since needs new ones; the round-trip job and two steps remain non-gating
+- **Status:** accepted; built and checked in CI; at `9652f97c` the five job groups passed it on GitHub runs of record (of `8489a055` and `e7583f49`); a tree whose job inputs changed since needs new ones; the round-trip job and two steps remain non-gating
 - **Requirements:** RFP-021 R.12; RFP-022 R.11
 
 ## Context
