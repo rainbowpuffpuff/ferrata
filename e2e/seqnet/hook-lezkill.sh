@@ -164,8 +164,12 @@ check "the proxy is back to pass" "pass" "$(cat "$HP/ctl")"
 # 4. From the chains, not through the module.
 for _ in 1 2 3; do sleep 10; done   # a few of the zone's blocks
 bash "$REPO/e2e/seqnet/ops.sh" chain > "$M/chain-after-kill.json" || die "ops.sh chain"
-check "LEZ: no transaction applied since the kill (count before = after)" \
-  "$(jq '.lez.txs | length' "$M/chain-before.json")" "$(jq '.lez.txs | length' "$M/chain-after-kill.json")"
+# Every block carries LEZ's own per-block transactions: the user's are the private ones.
+check "LEZ: no private transaction applied since the kill (count before = after)" \
+  "$(jq '[.lez.txs[] | select(.kind == "private")] | length' "$M/chain-before.json")" \
+  "$(jq '[.lez.txs[] | select(.kind == "private")] | length' "$M/chain-after-kill.json")"
+check "LEZ: no bridge Issue anywhere yet (no claim applied)" "0" \
+  "$(jq '[.lez.txs[] | select((.visible // "") | test("Issue"))] | length' "$M/chain-after-kill.json")"
 check "LEZ: the zone went on making blocks" "yes" \
   "$(jq -n --slurpfile a "$M/chain-before.json" --slurpfile b "$M/chain-after-kill.json" -r 'if $b[0].lez.head > $a[0].lez.head then "yes" else "no" end')"
 
@@ -184,10 +188,12 @@ check "the claim made again: leaf 0 claimed" "claimed" "$(jq -r '[.result.deposi
 check "the claim made again: the private holding is the deposit's 0.001 ETH" "1000000000000000" \
   "$(jq -r '[.result.holdings[]? | select(.kind == "private") | .balance] | first // "0"' "$W/reply-$n.json")"
 bash "$REPO/e2e/seqnet/ops.sh" chain > "$M/chain-after-claim.json" || die "ops.sh chain"
-check "LEZ: exactly one transaction applied since the kill, a private one, not reverted, the bridge's Issue visible" "1 private false yes" \
-  "$(jq -n -r --slurpfile a "$M/chain-after-kill.json" --slurpfile b "$M/chain-after-claim.json" '($a[0].lez.txs | length) as $k
-    | ($b[0].lez.txs[$k:]) as $new | [($new | length), ($new[0].kind // "none"), ($new[0].reverted // "none"),
-      (if (($new[0].visible // "") | test("Issue")) then "yes" else "no" end)] | map(tostring) | join(" ")')"
+check "LEZ: exactly one private transaction applied since the kill, not reverted, the bridge's Read and Issue visible" "1 false Read,Issue" \
+  "$(jq -n -r --slurpfile a "$M/chain-after-kill.json" --slurpfile b "$M/chain-after-claim.json" '
+    ([$a[0].lez.txs[] | select(.kind == "private") | .tx]) as $old
+    | [$b[0].lez.txs[] | select(.kind == "private" and ((.tx as $t | $old | index($t)) == null))] as $new
+    | [($new | length), (if ($new | length) > 0 then ($new[0].reverted | tostring) else "none" end), ($new[0].visible // "none")]
+    | map(tostring) | join(" ")')"
 check "the proxy passed the second claim's sendTransaction" "1" \
   "$(jq -s -r '[.[] | select(.method == "sendTransaction" and .action != "trap")] | length' "$M/holdproxy.jsonl")"
 
