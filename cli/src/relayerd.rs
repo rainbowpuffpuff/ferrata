@@ -329,7 +329,8 @@ struct StateIdentity {
     relayer: Address,
 }
 
-fn bind_state(state: &Path, id: &StateIdentity) -> Result<()> {
+/// Refuses a state directory that [`record_state`] bound to another identity; a directory not bound yet passes.
+fn check_state(state: &Path, id: &StateIdentity) -> Result<()> {
     let path = state.join("identity.json");
     match std::fs::read(&path) {
         Ok(bytes) => {
@@ -350,9 +351,21 @@ fn bind_state(state: &Path, id: &StateIdentity) -> Result<()> {
             );
             Ok(())
         }
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => write_atomic(&path, &serde_json::to_vec_pretty(id)?),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
         Err(e) => Err(anyhow!("reading {}: {e}", path.display())),
     }
+}
+
+/// Binds a state directory to `id`, once: called by the daemon only after its start-up checks have read the pinned chain
+/// and the vault from the endpoint and it holds the directory's lock, so a first start with a mistyped pin or vault, which
+/// fails those checks, binds nothing (a second review of the fixes).
+fn record_state(state: &Path, id: &StateIdentity) -> Result<()> {
+    check_state(state, id)?;
+    let path = state.join("identity.json");
+    if path.exists() {
+        return Ok(());
+    }
+    write_atomic(&path, &serde_json::to_vec_pretty(id)?)
 }
 
 /// The Ethereum transaction in flight (one at most): written before it is sent, removed once its effect is
@@ -1770,8 +1783,9 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
     // Before any network read or record: the state directory must be this chain's, vault's and account's. A gas-drop
     // relayer sends no Ethereum transaction (its records are the zone's drops), so a new vault does not orphan them.
     std::fs::create_dir_all(&cli.state)?;
+    let identity = StateIdentity { chain_id: expected_chain_id, vault, relayer: me };
     if !cli.gas_drops_only {
-        bind_state(&cli.state, &StateIdentity { chain_id: expected_chain_id, vault, relayer: me })?;
+        check_state(&cli.state, &identity)?;
     }
     // The start-up reads, retried while the endpoint fails (it may be down, rate-limited or behind when the daemon
     // starts: R.06), up to --startup-wait seconds; a wrong chain, a node that is not anvil for --unlocked, or a
@@ -1847,6 +1861,11 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
         let lock = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(cli.state.join("lock"))?;
         lock.try_lock()
             .map_err(|_| anyhow!("another ferrata-relayer runs on {} (its lock is held)", cli.state.display()))?;
+        // The endpoint has shown the pinned chain and the vault (the start-up reads above): the directory is now this
+        // chain's, vault's and account's.
+        if !cli.gas_drops_only {
+            record_state(&cli.state, &identity)?;
+        }
         Some(lock)
     } else {
         None
@@ -2745,8 +2764,19 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir)?;
         let a = StateIdentity { chain_id: 11_155_111, vault: Address::repeat_byte(2), relayer: Address::repeat_byte(1) };
-        bind_state(&dir, &a)?;
-        bind_state(&dir, &a)?;
+        // A start that fails its start-up checks (here a status against no endpoint, with a mistyped chain) binds nothing.
+        let (_stop_tx, stop_rx) = tokio::sync::watch::channel(None);
+        let fresh = Cli::try_parse_from([
+            "ferrata-relayer", "--eth-rpc", "http://127.0.0.1:1", "--chain-id", "11155112", "--vault",
+            "0x0202020202020202020202020202020202020202", "--unlocked", "0x0101010101010101010101010101010101010101",
+            "--startup-wait", "0", "--state", dir.to_str().unwrap(), "status",
+        ])
+        .unwrap();
+        assert!(run(fresh, Arc::new(|_| {}), stop_rx).await.is_err());
+        assert!(!dir.join("identity.json").exists(), "a failed start bound the directory to its mistyped chain");
+        record_state(&dir, &a)?;
+        record_state(&dir, &a)?;
+        check_state(&dir, &a)?;
         let inflight = br#"{"key":"claimOwed:0x0000000000000000000000000000000000000000","label":"claimOwed","job":null,"input":"0x01","nonce":7,"hash":null,"at":1}"#;
         std::fs::write(Inflight::path(&dir), inflight)?;
         let run_on = |chain: &str, vault: &str, me: &str| {

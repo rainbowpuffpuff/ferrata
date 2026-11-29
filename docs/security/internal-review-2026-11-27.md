@@ -400,9 +400,11 @@ candidate recorded (`FerrataRegistry.releaseFeesAndPayouts`).
   `eth_send_signs_with_the_pinned_chain_id` decode the signed bytes of sends whose later `eth_chainId` answers name
   another chain, and fail without the fix. A second reviewer's L-2: a state directory written under one pin could be
   reused under another, its in-flight record and nonce fence then resent there. The relayer now binds its `--state`
-  to the chain id, vault and account in `identity.json` at the first start and refuses any other at start, before any
-  network read (`a_state_directory_of_another_chain_vault_or_relayer_is_refused_at_start`; a gas-drop-only relayer,
-  which sends nothing on Ethereum, is not bound). A third: seqnet-chain's stand-in prover sent two transactions outside
+  to the chain id, vault and account in `identity.json` and refuses any other at start, before any network read
+  (`a_state_directory_of_another_chain_vault_or_relayer_is_refused_at_start`; a gas-drop-only relayer, which sends
+  nothing on Ethereum, is not bound). The binding is written only by a daemon that has passed its start-up reads of the
+  chain and the vault and holds the directory's lock, so a first start with a mistyped pin binds nothing (a second
+  review of these fixes). A third: seqnet-chain's stand-in prover sent two transactions outside
   `eth::send`; they now go through it. The monitor's sends name the pinned id too
   (`chain::tests::every_signed_transaction_carries_the_pinned_chain_id`), and `admin.sh` gives `cast send` `--chain`.
 - **V-2 (Info).** The registered `decimals` is never compared with the token's `decimals()`; the test base registers
