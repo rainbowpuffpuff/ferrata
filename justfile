@@ -78,7 +78,8 @@ lez-read *args:
 # The internal security review of 27 November 2026 (docs/security/internal-review-2026-11-27.md): the vault suites of
 # its fixes, of RFP-022 Sec.9's LEZ case (docs/security/lez-receipt-unsound.md), of the real-seal journal words and of
 # R.4's entitlement invariant; the verifier check against fake wirings on anvil; the R.8 checks and their tamper
-# tests. Needs forge, anvil and vault/lib (scripts/vault_libs.py install).
+# tests; the script tests of C-4 to C-6 (no network: stand-ins on loopback; the key test needs cast and util-linux's
+# script, and says SKIP without them). Needs forge, anvil and vault/lib (scripts/vault_libs.py install).
 security-review:
     cd vault && forge test --match-path 'test/{InternalReview,LezReceiptUnsound,DeployDefaults,DeployVaultChecks,VerifierCode}.t.sol'
     cd vault && forge test --match-path 'test/{real/Rc3JournalWords,invariant/EntitlementInvariants}.t.sol'

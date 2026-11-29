@@ -614,7 +614,19 @@ credits come from, `/0` by default, `--drop-wait <s>` before a credit not applie
 is sent again, 120 s, and `--drop-max-sends <n>` before a drop is given up, 5; under RISC Zero's dev mode gas drops run
 only with `--accept-dev-mode-receipts` and a sequencer at a loopback address, a local devnet). The Ethereum
 account needs gas money only; it is paid relay fees by the releases that name it and checkpoint fees through
-`owed`. `--accept-unpaid` also submits releases that pay no relay fee (off by default). `--wrap-command
+`owed`. `--accept-unpaid` also submits releases that pay no relay fee (off by default).
+
+Its spending limits (internal review C-3, C-7, C-8): `--chain-id` is required and read again before every send, and
+the transaction is signed for it; `--state` belongs to the chain, vault and account of its first start
+(`identity.json`); a new one of any needs a fresh directory. `--max-gas` (600,000) refuses a call whose padded
+estimate is above it. Each plain send is signed with the fee fields the relayer estimated, and waits while
+`maxFeePerGas` is above `--max-fee-per-gas` (100 gwei). A release must pay at least its gas limit x that
+`maxFeePerGas`, plus `--profit-margin-bps` (1,000: 10%); one that does not at the current price waits in the inbox,
+tried each round until `--max-job-age`. A release paying its fee in an ERC-20 is relayed only with that token's
+value, `--token-wei-per-unit TOKEN=WEI[/UNITS]` (wei per UNITS base units, your own static rate; repeat per token).
+A plain-path transaction still pending after `--replace-after` (180 s) is sent again at its nonce with both fees
+12.5% higher, within `--max-fee-per-gas`, and, for a release, only while its fee still covers it. Through
+`--send-via logos`, `tx_sender_module` sets the fee fields and replaces nothing here. `--wrap-command
 <prover>` makes it wrap succinct receipts (§6.5); jobs must be written atomically (write `x.json.tmp`, then
 rename it to `x.json`: the daemon reads only `*.json`). `--unlocked <address>`
 lets a local anvil sign (tests and rehearsals only; refused unless the endpoint answers `anvil_nodeInfo`).
