@@ -1,0 +1,2 @@
+11e64b39a4cf471f1ef4a6bbefbfdcbe1353ca6d25171a0761179f51a3d801e3  lgx-ferrata_bridge_module/logos-ferrata_bridge_module-module-lib.lgx
+6b898abb062eaab1eb425ef7a5f6abbebe36174f222b97c85eb28a89f9c2c751  lgx-lez_core-patched/logos-lez_core-module-lib.lgx

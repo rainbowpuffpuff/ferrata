@@ -1,0 +1,60 @@
+[19:15:31] seqnet-chain on 127.0.0.1:18700; holdproxy http://127.0.0.1:41325 in front of the sequencer http://127.0.0.1:3040 (lez_core's wallet only)
+[19:15:36] Logos Core: ferrata_bridge_module and lez_core (patched) installed from their .lgx and loaded
+[19:15:36] wallet open: {"chain":"http://127.0.0.1:18700/","chain_id":11155111,"config_id":"0x1ddf3350fee6cdce6e3df2208c7641167b06af1286858f6bfd0ad6b7ca8342a9","depositor":"0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc","module":"ferrata_bridge_mo
+[19:15:36] wallet lez: {"plain_path":"the zone's history and Ethereum: the chain service; a send lez_core refuses goes through the chain service","private_holding":"lez_core.sync_to_block + get_account_private, beside the chain service's walle
+[19:15:36] R.7: PASS lez_core's wallet names the proxy in front of the sequencer
+[19:15:37] wallet scan: {"burns":[],"deposits":[],"holdings":[],"how":"ferrata_bridge_module recover over the whole deposit list (checked against depositRoot by the chain service) and the zone's applied calls: no per-item query","imported_roots
+[19:15:37] wallet price: {"denomination":"1000000000000000","mint_fee":"0","relay_fee":"2000000000000","schedule":0,"total":"1002000000000000"}
+[19:15:37] wallet deposit: {"account":0,"amount":"1000000000000000","block":9,"commitment":"0xa421c67a1128eca72fe990ac38e1cca441643b358e3740d204409386cb10ed32","hidden":["the LEZ destination (C commits to it)"],"j":0,"kind":"private","leaf_index":
+[19:15:37] capture-1: capture of block 9 0xa4d0231c79863273171228016e5592b75aee37395ccb7a4ae9a48b47704c0326 (state root patched: False): 1 deposit(s), 7 slot(s)
+[19:15:37] operator: crown-driver crown-b --operator-only over capture-1
+[crown-b] bridge Register ETH (registry entry, schedules 0 and 1, leaf count) applied        gas    453470 block   25 + 10.2s b5d6391a92ed14d0c9f3ff7ba1508579f8b539977d90da4f8e529bbd97c55e73
+[crown-b] token(cid, ETH): 1 schedule(s), known until leaf 1
+[crown-b] bridge ImportRoot n=1 (stage 1, block 9)                   applied        gas    302679 block   26 +  9.9s 32f7543a1fdd248f625980f350ddef20cd705866ede3178f7dc97a2e908ba108
+[crown-b] blocks 21..=26 (T1 0x6f6d7e67122e52dc4a57639f52281a67d04c37b7daf44111c71598c11711086d); 0 burn note(s) written to <work>/notes.json
+[19:16:36] gas drop stand-in: native LEZ to the user's private account /0 (seqnet-fund)
+{"step":"faucet public transfer (stand-in for the gas drop)","tx":"4d00bfb5755f0790509d83a31f005e798644ee62bc53b495e0cc981807600255","amount":"3000000000000","fee_paid_in_the_proof":null,"send_ms":6,"seen_ms":4019}
+{"step":"the user's private transfer public /0 -> private /0 (proven by LEZ's wallet)","tx":"6b18d4ee07622582cfce0e353307a5d36b721a752e9a51bf48928321bfbdf3ac","amount":"2000000000000","fee_paid_in_the_proof":"5070616","send_ms":87,"seen_ms":12027}
+[19:16:53] wallet scan: {"burns":[],"deposits":[{"account":0,"amount":"1000000000000000","depositor":"0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc","dest":"0xd0029aa57943164511b1565faea8a7b0f0df439cc613c9ee5fc64366ac66fe85","j":0,"kind":"private"
+[19:16:53] R.7: PASS before the claim: leaf 0 claimable (the module)
+[19:16:53] R.7: the proxy traps lez_core's next sendTransaction; the private claim started through the module
+[19:16:54] R.7: the claim's proven transaction reached the proxy and is held there: {"t": 1795979814.6872456, "fired": "trap sendTransaction"}
+[19:16:57] R.7: PASS the hosts of ferrata_bridge_module, then lez_core, SIGKILLed while the proven claim was held
+[19:18:57] R.7: the claim's logosctl call had not returned 120 s after the kill: stopped (TERM, then KILL)
+[19:18:58] R.7: PASS neither module's host left
+[19:18:58] R.7: PASS the claim's call did not succeed
+[19:19:01] R.7: PASS the proxy: one sendTransaction trapped and its client gone, none forwarded
+[19:19:01] R.7: PASS the proxy is back to pass
+[19:19:31] R.7: PASS LEZ: no private transaction applied since the kill (count before = after)
+[19:19:31] R.7: PASS LEZ: no bridge Issue anywhere yet (no claim applied)
+[19:19:31] R.7: PASS LEZ: the zone went on making blocks
+[19:19:31] wallet open: {"chain":"http://127.0.0.1:18700/","chain_id":11155111,"config_id":"0x1ddf3350fee6cdce6e3df2208c7641167b06af1286858f6bfd0ad6b7ca8342a9","depositor":"0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc","module":"ferrata_bridge_mo
+[19:19:31] wallet lez: {"plain_path":"the zone's history and Ethereum: the chain service; a send lez_core refuses goes through the chain service","private_holding":"lez_core.sync_to_block + get_account_private, beside the chain service's walle
+[19:19:32] wallet scan: {"burns":[],"deposits":[{"account":0,"amount":"1000000000000000","depositor":"0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc","dest":"0xd0029aa57943164511b1565faea8a7b0f0df439cc613c9ee5fc64366ac66fe85","j":0,"kind":"private"
+[19:19:32] R.7: PASS after the kill: leaf 0 claimable (the module, its wallet files as the kill left them)
+[19:19:32] R.7: PASS after the kill: no private holding yet
+[19:19:40] wallet claim: {"account":0,"balance":"1000000000000000","block":45,"hidden":["the destination account (an alias appears)","the leaf index","the depositor","the private balance"],"job":1,"made_by":"ferrata_bridge_module claim (the tool
+[19:19:40] R.7: PASS the claim made again was sent by lez_core (not the chain service's fallback)
+[19:19:40] wallet scan: {"burns":[],"deposits":[{"account":0,"amount":"1000000000000000","depositor":"0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc","dest":"0xd0029aa57943164511b1565faea8a7b0f0df439cc613c9ee5fc64366ac66fe85","j":0,"kind":"private"
+[19:19:40] R.7: PASS the claim made again: leaf 0 claimed
+[19:19:40] R.7: PASS the claim made again: the private holding is the deposit's 0.001 ETH
+[19:19:41] R.7: PASS LEZ: exactly one private transaction applied since the kill, not reverted, the bridge's Read and Issue visible
+[19:19:41] R.7: PASS the proxy forwarded the second claim's sendTransaction, and only it
+[19:19:50] wallet burn: {"account":0,"amount":"1000000000000000","balance":"0","block":46,"burn_index":0,"hidden":["the holder (a private account: an alias appears)","the Ethereum recipient (encrypted in the memo)"],"i":0,"job":2,"made_by":"fer
+[19:19:50] wallet scan: {"burns":[{"amount":"1000000000000000","burn_index":0,"i":0,"nullifier":"0xcfe3e004e3526c722cbec0815f5fad1e27e50ee5b43e2a18cc3f46f3ac503f3a","recipient":"0x4fd269c5be7525caf7f0349c2953d1980e5889bd","released":false}],"de
+[19:19:50] checkpoint: blocks 21..=46, once block 46 is final on Bedrock
+[19:20:10] realblocks-crown: node: 490 immutable blocks (0 other transactions), final inscriptions of LEZ blocks 1..=47: parse + re-hash + link + framing + BLAKE2b + verify_strict by the channel's 1 key(s) (1137c095… 47): all 47 accepted; channel tip message = block 47's: false seqnet-20-46: 26 blocks, 62 transactions, 130615 B
+[19:20:11] checkpoint_b executed (final program 0xf8116722ee692bcff038eed47d95f0de4b267704e45b1d11711ad84e860e626e): {"executor_wall_s":0.12124957,"image_id":"0xf8116722ee692bcff038eed47d95f0de4b267704e45b1d11711ad84e860e626e","input_bytes":132657,"journal_bytes":544,"journal_equals_native":true,"padded_cycles":5767168,"po2":[20,20,20,20,20,19],"segments":6,"user_cycles":4974732}
+[19:20:11] stand-in prover: the mock verifier accepts checkpoint_b's journal (sha256 0xc1a3f0118e4e153f0d0503d8406534129cfea31c82fed33f1f98c49d8d65f25b)
+[19:20:11] relayer: {"event":"job-done","tx":null,"why":null} {"event":"candidate-waiting","tx":null,"why":null} {"event":"stop","tx":null,"why":"rounds"} 
+[19:20:11] anvil's clock moved on 3601 s: the candidate's wait (Delta 3600 s) (Ethereum time now 1795983612)
+[19:20:11] relayer: {"event":"start","tx":null} {"event":"finalized","tx":"0x09eb2b4581fc43b898bd99a832fde2298128e1f5cb72bb96c7c097199738822e"} {"event":"stop","tx":null} 
+[19:20:11] vault: finalState 0x998b8fbb787b819b7d05362c2200eb8727657a0eb17376dd14e5853e94953876, checkpoints 1
+[19:20:11] wallet release: ERROR refused: vault error ReleaseDelayNotElapsed() (checked before sending: the roots that cover this burn open at Ethereum time 1795983732)
+[19:20:11] anvil's clock moved on 121 s: the release delay (120 s after finalizeAttested) (Ethereum time now 1795983733)
+[19:20:11] wallet release: {"block":16,"journal_sha256":"0x426c5c29982f9726ecef43676226271de0f637c06953595d5326ccce73ce8e6a","made_by":"ferrata_bridge_module release (the wallet's rule: the newest accepted root whose delay has passed; the journal)
+[19:20:11] wallet lez_report: {"log":[{"calls":[{"method":"open","ms":106,"reply":"0"},{"method":"get_sequencer_addr","ms":0,"reply":"http://127.0.0.1:41325/"},{"method":"get_current_block_height","ms":2,"reply":"44"},{"method":"list_accounts","ms":0
+[19:20:11] R.7: PASS Ethereum: one Release to the fresh address, of the 0.001 ETH burned; the fresh address holds 997000000000000 wei
+[19:20:11] the zone: 132 transactions in blocks 1..=48
+[19:20:11] R.7: 18 passed, 0 failed
+[19:20:11] hook-lezkill: done

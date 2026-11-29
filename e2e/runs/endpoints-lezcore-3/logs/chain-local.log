@@ -1,0 +1,2 @@
+seqnet-chain: no Ethereum key held (--user 0x521bF834A484762B014f5801F85A20a60816BF4B): the user's Ethereum sends go through Logos Core's send stack
+seqnet-chain: http://127.0.0.1:18700/ (vault 0x0012962bc1b196D230cB1a466f5d39409A6ec0a5, configId 0xe30ec69900663554500eec31982904f14dcedcd025cd57693490fc6b79ba01dc, user 0x521bF834A484762B014f5801F85A20a60816BF4B)

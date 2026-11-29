@@ -1,0 +1,9 @@
+{
+  "label": "STAND-IN Ethereum side: a local anvil (no fork, Sepolia chain id because crown-driver pins it); the zone, its sequencers and programs are real",
+  "chainId": 11155111,
+  "vault": "0x0012962bc1b196D230cB1a466f5d39409A6ec0a5",
+  "configId": "0xe30ec69900663554500eec31982904f14dcedcd025cd57693490fc6b79ba01dc",
+  "genesisState": "0x024981ffbc61b48817125826c11b7c001f0b8739dd8541881c1556be6f15022b",
+  "delta": 3600,
+  "deployer": "0x521bF834A484762B014f5801F85A20a60816BF4B"
+}

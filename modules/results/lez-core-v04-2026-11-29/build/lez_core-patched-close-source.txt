@@ -1,0 +1,5 @@
+ src/lez_core_ffi_marshalling.h |  3 ++
+ src/lez_core_module.cpp        | 83 ++++++++++++++++++++++++++++++++++++++---
+ src/lez_core_module.h          |  7 ++++
+ tests/test_lez_core.cpp        | 85 ++++++++++++++++++++++++++++++++++++++++++
+ 4 files changed, 173 insertions(+), 5 deletions(-)

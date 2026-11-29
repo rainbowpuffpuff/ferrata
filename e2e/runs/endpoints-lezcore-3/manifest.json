@@ -1,0 +1,15 @@
+{
+  "chainId": 11155111,
+  "stages": {
+    "deposit-0": [
+      {
+        "hash": "0x331d636221bfe5738e7318c9c18c93265ba02a8295f78b3233cf8ff7217724aa",
+        "blockNumber": "0x9",
+        "status": "0x1",
+        "gasUsed": "0x3815a",
+        "to": null,
+        "contractAddress": null
+      }
+    ]
+  }
+}

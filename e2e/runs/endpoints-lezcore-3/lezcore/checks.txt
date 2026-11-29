@@ -1,0 +1,13 @@
+PASS lez_core opened the user's wallet, on sequencer 0
+PASS registry read through lez_core on sequencer 0: reads answered and equal
+PASS set_endpoints http://127.0.0.1:19301: the chain service's sequencer and lez_core's wallet switched
+PASS set_endpoints http://127.0.0.1:19301: lez_core's wallet read a block through it
+PASS registry read through lez_core on http://127.0.0.1:19301: reads answered and equal
+PASS set_endpoints http://127.0.0.1:19302: the chain service's sequencer and lez_core's wallet switched
+PASS set_endpoints http://127.0.0.1:19302: lez_core's wallet read a block through it
+PASS registry read through lez_core on http://127.0.0.1:19302: reads answered and equal
+PASS set_endpoints http://127.0.0.1:19399 (a closed port): refused, both kept on http://127.0.0.1:19302
+PASS info after the refusal: the chain service on http://127.0.0.1:19302, lez_core's wallet on http://127.0.0.1:19302/
+PASS set_endpoints http://127.0.0.1:19300: back, both
+PASS lez_report: three switches, none failed; every read through lez_core answered or absent, none failed
+PASS lez_report: no read through lez_core differed from the chain service's

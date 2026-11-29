@@ -1,0 +1,292 @@
+"""Offline re-checks of the lez_core records of 29 November 2026: Logos Core's LEZ module built with Nix at its pins on
+a 20-core desktop (modules/results/lez-core-v04-2026-11-29/).
+
+Every figure is re-derived from the record's own files (the build's step lines, its full Nix logs, the unit tests'
+output) and then compared with what the README states; the README is never the source.
+"""
+from __future__ import annotations
+
+import gzip
+import re
+
+from .core import check, fail_if
+
+BUILD = "modules/results/lez-core-v04-2026-11-29"
+STEPS = f"{BUILD}/build/steps.txt"
+FAILURE = f"{BUILD}/build/attempt-1-failure.txt"
+LOG_1 = f"{BUILD}/build/logs/attempt-1-lez_core-upstream.log.gz"
+LOG_2 = f"{BUILD}/build/logs/attempt-2-lez_core-upstream.log.gz"
+LOG_2P = f"{BUILD}/build/logs/attempt-2-lez_core-patched.log.gz"
+TESTS_UP = f"{BUILD}/build/lez_core-unit-tests-upstream.txt"
+TESTS_PATCHED = f"{BUILD}/build/lez_core-unit-tests-patched.txt"
+TESTS_CLOSE = f"{BUILD}/build/lez_core-unit-tests-patched-close.txt"
+TESTS_MUTATED = f"{BUILD}/build/lez_core-unit-tests-close-mutated.txt"
+HASHES = f"{BUILD}/build/lgx-and-logosctl.txt"
+ZKR = f"{BUILD}/build/risc0-zkr.txt"
+HARNESS = "e2e/seqnet/run.sh"
+ZKR_SHA256 = "744b999f0a35b3c86753311c7efb2a0054be21727095cf105af6ee7d3f4d8849"
+
+
+def _text(ctx, rel: str) -> str:
+    return ctx.path(rel).read_text(encoding="utf-8")
+
+
+def _gz_lines(ctx, rel: str) -> list:
+    # Split on "\n" only, as grep numbers lines: the logs hold curl's carriage returns.
+    return gzip.decompress(ctx.path(rel).read_bytes()).decode("utf-8", "replace").split("\n")
+
+
+def _steps(text: str) -> dict:
+    """{(attempt, step): (result, seconds)} from build-lezcore's own step lines, prefixed with their attempt."""
+    out = {}
+    for m in re.finditer(r"(?m)^attempt (\d) \[[0-9:]+\] ([a-z0-9_-]+): (ok|FAILED) \((\d+) s\)$", text):
+        out[(int(m.group(1)), m.group(2))] = (m.group(3), int(m.group(4)))
+    return out
+
+
+def _tests(text: str):
+    passed = len(re.findall(r"(?m)^logos-lez_core-tests>\s+PASS\s", text))
+    failed = len(re.findall(r"(?m)^logos-lez_core-tests>\s+FAIL\s", text))
+    m = re.search(r"Results: (\d+) passed", text)
+    return passed, failed, int(m.group(1)) if m else None
+
+
+@check(id="lezcore-build-1129", family="record", mode="offline", rows=(), evidence=(319,),
+       title="lez_core built with Nix at its pins on a desktop (29 Nov 2026): the dead recursion-circuit URL, then the build",
+       what=f"{BUILD}/README.md: attempt 1's lez_core failed on HTTP 403 for the recursion circuit zip {ZKR_SHA256[:8]}..., "
+            "the unit tests passed 60 and 64; attempt 2, with that zip from RISC Zero's repository, built lez_core as "
+            "merged and patched; the packages' hashes; the harness's pinned hash and URL",
+       against=f"the build's step lines ({STEPS}), the full Nix logs of both attempts (build/logs/*.gz), the unit tests' "
+               f"output, {HASHES}, and {HARNESS}'s ZKR_SHA256 (a log record: the build is not repeated offline)",
+       inputs=(f"{BUILD}/README.md", STEPS, FAILURE, LOG_1, LOG_2, LOG_2P, TESTS_UP, TESTS_PATCHED, TESTS_CLOSE, TESTS_MUTATED,
+               HASHES, ZKR, HARNESS))
+def lezcore_build(ctx):
+    problems = []
+    readme = " ".join(_text(ctx, f"{BUILD}/README.md").split())
+    steps = _steps(_text(ctx, STEPS))
+    want = {(1, "lez_core-upstream"): "FAILED", (1, "lez_core-patched"): "FAILED", (1, "lez_core-tests-upstream"): "ok",
+            (1, "lez_core-tests-patched"): "ok", (1, "check"): "ok", (2, "risc0-zkr"): "ok",
+            (2, "lez_core-upstream"): "ok", (2, "lez_core-patched"): "ok", (2, "check"): "ok"}
+    for key, result in want.items():
+        got = steps.get(key)
+        if got is None or got[0] != result:
+            problems.append(f"{STEPS}: attempt {key[0]} {key[1]}: {got[0] if got else 'absent'}, the README's {result}")
+    for key, label in (((1, "lez_core-upstream"), "failed"), ((2, "lez_core-upstream"), "ok"),
+                       ((2, "lez_core-patched"), "ok"), ((1, "lez_core-tests-upstream"), "60 passed")):
+        if key in steps and f"| {steps[key][1]} |" not in readme:
+            problems.append(f"{BUILD}/README.md: does not state {key[1]}'s {steps[key][1]} s (attempt {key[0]})")
+    # Attempt 1: the failure is the recursion zip's download, answered 403, and nothing else failed before it.
+    log1 = _gz_lines(ctx, LOG_1)
+    forbidden = [i + 1 for i, ln in enumerate(log1) if f"{ZKR_SHA256}.zip> curl: (22) The requested URL returned error: 403" in ln]
+    if len(forbidden) < 4:
+        problems.append(f"{LOG_1}: {len(forbidden)} 403 answers for {ZKR_SHA256[:8]}....zip, not the four tries")
+    if not any(f"cannot download {ZKR_SHA256}.zip from any mirror" in ln for ln in log1):
+        problems.append(f"{LOG_1}: no 'cannot download ... from any mirror' for the recursion zip")
+    first_error = next((ln for ln in log1 if ln.startswith("error: Cannot build")), "")
+    if ZKR_SHA256 not in first_error:
+        problems.append(f"{LOG_1}: the first failed derivation is not the recursion zip: {first_error[:160]!r}")
+    if not any("logos-execution-zone-core-ffi" in ln and "Cannot build" in ln for ln in log1):
+        problems.append(f"{LOG_1}: core_ffi is not among the derivations that could not be built")
+    # The excerpt's numbered lines are the full log's lines.
+    for ln in _text(ctx, FAILURE).splitlines():
+        m = re.match(r"^(\d+):(.*)$", ln)
+        if m and (int(m.group(1)) > len(log1) or log1[int(m.group(1)) - 1][:len(m.group(2))] != m.group(2)):
+            problems.append(f"{FAILURE}: line {m.group(1)} is not the full log's")
+    # Attempt 2: core_ffi compiled and the package made, no failed derivation.
+    log2 = _gz_lines(ctx, LOG_2)
+    compiled = sum(1 for ln in log2 if re.search(r"^\S+>\s+Compiling \S+ v", ln))
+    if any(ln.startswith("error:") for ln in log2):
+        problems.append(f"{LOG_2}: an error line")
+    if not any(re.match(r"^logos-execution-zone-core-ffi>\s+Finished `release` profile", ln) for ln in log2):
+        problems.append(f"{LOG_2}: core_ffi's cargo build does not finish")
+    if not any("Done: logos-lez_core-module-lib.lgx" in ln for ln in log2):
+        problems.append(f"{LOG_2}: the package is not made")
+    if f"{compiled:,} crates compiled" not in readme:
+        problems.append(f"{BUILD}/README.md: does not state the {compiled:,} crates attempt 2 compiled")
+    if not any("Done: logos-lez_core-module-lib.lgx" in ln for ln in _gz_lines(ctx, LOG_2P)):
+        problems.append(f"{LOG_2P}: the patched package is not made")
+    # The unit tests.
+    for rel, n in ((TESTS_UP, 60), (TESTS_PATCHED, 64)):
+        passed, failed, stated = _tests(_text(ctx, rel))
+        if (passed, failed, stated) != (n, 0, n):
+            problems.append(f"{rel}: {passed} PASS, {failed} FAIL, Results {stated}; the README's {n} passed")
+        if f"**{n} passed**" not in readme:
+            problems.append(f"{BUILD}/README.md: does not state {n} passed")
+    # Attempt 4: with the close patch, 66 tests pass; with close leaving the handle set, exactly its new test fails.
+    passed, failed, stated = _tests(_text(ctx, TESTS_CLOSE))
+    if (passed, failed, stated) != (66, 0, 66) or "**66 passed**" not in readme:
+        problems.append(f"{TESTS_CLOSE}: {passed} PASS, {failed} FAIL, Results {stated}; the README's 66 passed")
+    mutated = _text(ctx, TESTS_MUTATED)
+    if not re.search(r"Results: 65 passed, 1 failed", mutated) or not re.search(
+            r"(?m)^logos-lez_core-tests>\s+FAIL\s+open_refuses_while_a_wallet_is_open_and_close_lets_it_open_again\s", mutated):
+        problems.append(f"{TESTS_MUTATED}: not 65 passed and the close test failed")
+    if (4, "lez_core-patched") not in steps or steps[(4, "lez_core-patched")][0] != "ok":
+        problems.append(f"{STEPS}: attempt 4's lez_core with both patches did not build")
+    # The packages' hashes, stated in the README as recorded.
+    hashes = dict((p.split("/")[0], h) for h, p in re.findall(r"(?m)^([0-9a-f]{64})  (\S+)$", _text(ctx, HASHES)))
+    for name in ("lgx-lez_core-upstream", "lgx-lez_core-patched", "lgx-lez_core-patched-close", "lgx-ferrata_bridge_module"):
+        if name not in hashes:
+            problems.append(f"{HASHES}: no {name}")
+        elif f"`{hashes[name]}`" not in readme:
+            problems.append(f"{BUILD}/README.md: does not state {name}'s sha256 {hashes[name][:12]}...")
+    # The harness pins the same hash the record names, and the URL it records.
+    harness = _text(ctx, HARNESS)
+    m = re.search(r"(?m)^ZKR_SHA256=([0-9a-f]{64})$", harness)
+    url = re.search(r"(?m)^ZKR_URL=(\S+)$", harness)
+    zkr = _text(ctx, ZKR)
+    if not m or m.group(1) != ZKR_SHA256:
+        problems.append(f"{HARNESS}: ZKR_SHA256 is not {ZKR_SHA256[:12]}...")
+    if not url or url.group(1) not in zkr:
+        problems.append(f"{ZKR}: does not name {HARNESS}'s ZKR_URL")
+    if f"sha256 {ZKR_SHA256}" not in zkr:
+        problems.append(f"{ZKR}: does not record the zip's sha256")
+    fail_if(problems, "lez_core's build record")
+    return [f"attempt 1: lez_core failed after {len(forbidden)} answers 403 for {ZKR_SHA256[:8]}....zip (first failed "
+            f"derivation: the zip; core_ffi among those not built), unit tests 60 and 64 passed; attempt 2: lez_core as "
+            f"merged ({steps[(2, 'lez_core-upstream')][1]} s, {compiled:,} crates compiled) and patched built; the "
+            f"packages' sha256 as the README states; {HARNESS} pins the same hash (a log record: not rebuilt offline)"]
+
+
+U9 = "e2e/runs/endpoints-lezcore-3"
+R7 = "e2e/runs/seqnet-lezkill-1"
+CLOSE_PATCH = "modules/patches/lez_core-cc73ebf-close.patch"
+
+
+def _jsonl(ctx, rel: str) -> list:
+    import json
+    return [json.loads(ln) for ln in _text(ctx, rel).splitlines() if ln.strip()]
+
+
+def _checks(ctx, rel: str):
+    lines = [ln for ln in _text(ctx, rel).splitlines() if ln.strip()]
+    return [ln for ln in lines if ln.startswith("PASS ")], [ln for ln in lines if not ln.startswith("PASS ")]
+
+
+@check(id="lezcore-u9-scenario-z", family="record", mode="offline", rows=("RFP-022 U.9",), evidence=(320,),
+       title="U.9 live: the view switches the LEZ sequencer through Logos Core's lez_core (scenario Z, endpoints-lezcore-3)",
+       what=f"{U9}/README.md: the view's Qt Quick Test 4 of 4 run with test_3_lezcore, scenario Z 13 of 13, three switches "
+            "of lez_core's wallet each saving, closing and opening it again on the copy naming the new sequencer and reading "
+            "a block through it, every registry read through lez_core equal; the lez_core package the build record made",
+       against=f"{U9}/qmltest.txt (QtTest's own output), lezcore/checks.txt, lezcore/calls.jsonl (every module call and "
+               f"its reply), lezcore/lez-report.json (the module's own log of lez_core's calls), lezcore/lez_core-lgx-sha256.txt "
+               f"and {BUILD}/build/lgx-and-logosctl.txt (a run record: the run is not repeated offline)",
+       inputs=(f"{U9}/README.md", f"{U9}/qmltest.txt", f"{U9}/lezcore/checks.txt", f"{U9}/lezcore/calls.jsonl",
+               f"{U9}/lezcore/lez-report.json", f"{U9}/lezcore/lez_core-lgx-sha256.txt", f"{U9}/operator-steps.json",
+               HASHES, CLOSE_PATCH))
+def lezcore_u9(ctx):
+    import json
+    problems = []
+    readme = " ".join(_text(ctx, f"{U9}/README.md").split())
+    qml = _text(ctx, f"{U9}/qmltest.txt")
+    for name in ("test_1_local", "test_3_lezcore"):
+        if not re.search(rf"(?m)^PASS\s+: \S+::{name}\(\)$", qml):
+            problems.append(f"{U9}/qmltest.txt: {name} did not pass")
+    totals = re.search(r"(?m)^Totals: (\d+) passed, (\d+) failed, (\d+) skipped", qml)
+    if not totals or totals.group(2) != "0":
+        problems.append(f"{U9}/qmltest.txt: no Totals with 0 failed")
+    elif f"{totals.group(1)} of {totals.group(1)} run" not in readme:
+        problems.append(f"{U9}/README.md: does not state the view's {totals.group(1)} of {totals.group(1)} run")
+    passed, other = _checks(ctx, f"{U9}/lezcore/checks.txt")
+    if other or len(passed) != 13:
+        problems.append(f"{U9}/lezcore/checks.txt: {len(passed)} PASS and {len(other)} other lines, not 13 PASS")
+    if "13 of 13" not in readme:
+        problems.append(f"{U9}/README.md: does not state scenario Z's 13 of 13")
+    # The switches, from the module's own record of lez_core's calls: each from an open wallet saved, closed, reopened.
+    report = json.loads(_text(ctx, f"{U9}/lezcore/lez-report.json"))["result"]
+    switches = [e for e in report.get("log", []) if e.get("kind") == "switch"]
+    ok = [e for e in switches if isinstance(e.get("read"), dict)]
+    if len(ok) != 3 or len(switches) != 3:
+        problems.append(f"{U9}/lezcore/lez-report.json: {len(switches)} switches, {len(ok)} taken; not three taken")
+    for e in ok:
+        calls = [c.get("method") for c in e["read"].get("calls", [])]
+        if calls[:4] != ["get_sequencer_addr", "save", "close", "open"]:
+            problems.append(f"{U9}/lezcore/lez-report.json: the switch to {e.get('to')} called {calls[:4]}, not save, close, open")
+        if str(e["read"].get("sequencer", "")).rstrip("/") != str(e.get("to", "")).rstrip("/") or int(e["read"].get("head", 0)) <= 0:
+            problems.append(f"{U9}/lezcore/lez-report.json: the switch to {e.get('to')} does not name it or read a block")
+    if (report.get("reads_failed"), report.get("reads") == report.get("reads_equal")) != (0, True):
+        problems.append(f"{U9}/lezcore/lez-report.json: reads {report.get('reads')}, equal {report.get('reads_equal')}, failed {report.get('reads_failed')}")
+    # Every registry reply of the scenario says its LEZ states were read through lez_core and all were equal.
+    regs = [c for c in _jsonl(ctx, f"{U9}/lezcore/calls.jsonl") if c.get("method") == "registry"]
+    vias = [((c.get("reply") or {}).get("result") or {}).get("tokens", [{}])[0].get("lez_read_via", {}) for c in regs]
+    if len(regs) != 4 or any(v.get("via") != "lez_core" or v.get("reads", 0) == 0 or v.get("equal") != v.get("reads") for v in vias):
+        problems.append(f"{U9}/lezcore/calls.jsonl: registry reads through lez_core {vias}")
+    # The lez_core package is the build record's, with both patches; the operator's steps applied.
+    lgx = re.findall(r"(?m)^([0-9a-f]{64}) ", _text(ctx, f"{U9}/lezcore/lez_core-lgx-sha256.txt"))
+    close_lgx = re.search(r"(?m)^([0-9a-f]{64})  lgx-lez_core-patched-close/", _text(ctx, HASHES))
+    if not lgx or not close_lgx or lgx[0] != close_lgx.group(1):
+        problems.append(f"{U9}: the lez_core package installed is not the build record's with both patches")
+    steps = json.loads(_text(ctx, f"{U9}/operator-steps.json"))
+    if [s[1] for s in steps] != ["applied", "applied", "applied"] or "Init" not in steps[0][0]:
+        problems.append(f"{U9}/operator-steps.json: Init, Register and ImportRoot not all applied")
+    if "int64_t close();" not in _text(ctx, CLOSE_PATCH):
+        problems.append(f"{CLOSE_PATCH}: no close() in lez_core's interface")
+    fail_if(problems, "U.9's scenario Z record")
+    return [f"the view's Qt Quick Test {totals.group(1)} passed, 0 failed (test_3_lezcore among them); scenario Z 13 of 13; "
+            f"three switches of lez_core's wallet, each save, close, open and a block read; {len(regs)} registry replies "
+            f"read through lez_core, all equal; the lez_core package {lgx[0][:12]}... = the build record's with both patches"]
+
+
+@check(id="lezcore-r7-kill", family="record", mode="offline", rows=("RFP-022 R.7",), evidence=(321,),
+       title="R.7: the module and lez_core killed between a private claim's proof and its sending (seqnet-lezkill-1)",
+       what=f"{R7}/README.md: the claim's proven sendTransaction trapped and never forwarded, the two module hosts killed "
+            "(the module first), no private transaction and no bridge Issue on LEZ until the claim was made again, then "
+            "one private claim with Read,Issue, the burn, and one Release of 0.001 ETH paying 997000000000000 wei",
+       against=f"{R7}/lezkill/holdproxy.jsonl (the proxy's own log), kills.log, the chain readings chain-*.json "
+               "(the sequencer's blocks and anvil, read beside the module), lez/transactions.tsv, lezkill/calls.jsonl and "
+               "checks.txt (a run record: the run is not repeated offline; dev-mode proofs)",
+       inputs=(f"{R7}/README.md", f"{R7}/lezkill/checks.txt", f"{R7}/lezkill/holdproxy.jsonl", f"{R7}/lezkill/kills.log",
+               f"{R7}/lezkill/chain-before.json", f"{R7}/lezkill/chain-after-kill.json", f"{R7}/lezkill/chain-after-claim.json",
+               f"{R7}/lezkill/chain-end.json", f"{R7}/lezkill/calls.jsonl", f"{R7}/lez/transactions.tsv"))
+def lezcore_r7(ctx):
+    import json
+    problems = []
+    readme = " ".join(_text(ctx, f"{R7}/README.md").split())
+    passed, other = _checks(ctx, f"{R7}/lezkill/checks.txt")
+    if other or len(passed) != 18:
+        problems.append(f"{R7}/lezkill/checks.txt: {len(passed)} PASS and {len(other)} other lines, not 18 PASS")
+    if "18 passed, 0 failed" not in readme:
+        problems.append(f"{R7}/README.md: does not state 18 passed, 0 failed")
+    # The proxy: the claim's send trapped, its client gone, nothing forwarded until after; then the claim and the burn.
+    sends = [e for e in _jsonl(ctx, f"{R7}/lezkill/holdproxy.jsonl") if e.get("method") == "sendTransaction"]
+    actions = [e.get("action") for e in sends]
+    if actions[:2] != ["trapped (not forwarded)", "trapped request's client gone"] or actions[2:] != ["forwarded", "forwarded"]:
+        problems.append(f"{R7}/lezkill/holdproxy.jsonl: sendTransaction actions {actions}")
+    kills = [ln.split("\t")[0] for ln in _text(ctx, f"{R7}/lezkill/kills.log").splitlines() if ln.strip()]
+    if kills != ["ferrata_bridge_module", "lez_core"]:
+        problems.append(f"{R7}/lezkill/kills.log: killed {kills}, not the module then lez_core")
+    chain = {k: json.loads(_text(ctx, f"{R7}/lezkill/chain-{k}.json")) for k in ("before", "after-kill", "after-claim", "end")}
+    priv = {k: [t for t in v["lez"]["txs"] if t.get("kind") == "private"] for k, v in chain.items()}
+    if len(priv["after-kill"]) != len(priv["before"]) or any("Issue" in (t.get("visible") or "") for t in chain["after-kill"]["lez"]["txs"]):
+        problems.append(f"{R7}: a private transaction or a bridge Issue applied between the kill and the claim made again")
+    if chain["after-kill"]["lez"]["head"] <= chain["before"]["lez"]["head"]:
+        problems.append(f"{R7}: the zone made no block while the claim was held")
+    old = {t["tx"] for t in priv["after-kill"]}
+    new = [t for t in priv["after-claim"] if t["tx"] not in old]
+    if len(new) != 1 or new[0].get("reverted") or new[0].get("visible") != "Read,Issue":
+        problems.append(f"{R7}: the claim made again is not one private Read,Issue transaction: {new}")
+    elif f"LEZ block {new[0]['block']}" not in readme:
+        problems.append(f"{R7}/README.md: does not state the claim's LEZ block {new[0]['block']}")
+    # The transactions table holds that claim and the burn after it.
+    tsv = [ln.split("\t") for ln in _text(ctx, f"{R7}/lez/transactions.tsv").splitlines()[1:] if ln.strip()]
+    private_rows = [(int(r[0]), r[9]) for r in tsv if len(r) > 9 and r[5] == "private"]
+    if new and (int(new[0]["block"]), "Read,Issue") not in private_rows or not any(v == "Burn" for _, v in private_rows):
+        problems.append(f"{R7}/lez/transactions.tsv: private rows {private_rows}")
+    # Ethereum: one Release to the fresh address of the whole denomination; what it holds.
+    end = chain["end"]["eth"]
+    fresh = (end.get("fresh") or {}).get("address", "").lower()[2:]
+    rel = [l for l in end["logs"].get("Release", []) if l["topics"][2][-40:].lower() == fresh]
+    amount = int(rel[0]["data"][2:66], 16) if len(rel) == 1 else None
+    held = (end.get("fresh") or {}).get("balance_wei")
+    if amount != 10**15 or held != "997000000000000":
+        problems.append(f"{R7}/lezkill/chain-end.json: Release amount {amount}, the fresh address holds {held}")
+    # The calls: the first claim failed (its module killed), the one made again went through lez_core.
+    claims = [c for c in _jsonl(ctx, f"{R7}/lezkill/calls.jsonl") if c.get("method") == "claim"]
+    if len(claims) != 2 or claims[0]["reply"].get("ok") is not False or claims[1]["reply"].get("ok") is not True \
+            or ((claims[1]["reply"].get("result") or {}).get("lez") or {}).get("via") != "lez_core":
+        problems.append(f"{R7}/lezkill/calls.jsonl: the two claims' replies are not a failure, then lez_core's success")
+    fail_if(problems, "R.7's kill record")
+    return [f"18 of 18 checks; the claim's sendTransaction trapped then its client gone, nothing forwarded until the claim "
+            f"made again and the burn; killed {kills}; no private transaction while held (heads "
+            f"{chain['before']['lez']['head']}..{chain['after-kill']['lez']['head']}); the claim made again in LEZ block "
+            f"{new[0]['block'] if new else '?'} (Read,Issue) through lez_core; one Release of {amount} wei, "
+            f"{held} wei paid (dev-mode proofs; a run record, not repeated offline)"]

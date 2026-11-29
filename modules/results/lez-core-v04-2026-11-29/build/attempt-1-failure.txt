@@ -1,0 +1,18 @@
+# attempt 1 (18:31-18:35Z), lez_core as merged: the lines of its full log (logs/attempt-1-lez_core-upstream.log.gz) that
+# name the failure, with their line numbers
+16507:building '/nix/store/j3mhlpbfpy9h5illaijxf9pvwdkmwacq-744b999f0a35b3c86753311c7efb2a0054be21727095cf105af6ee7d3f4d8849.zip.drv'...
+16609:744b999f0a35b3c86753311c7efb2a0054be21727095cf105af6ee7d3f4d8849.zip> curl: (22) The requested URL returned error: 403
+16822:744b999f0a35b3c86753311c7efb2a0054be21727095cf105af6ee7d3f4d8849.zip> curl: (22) The requested URL returned error: 403
+17446:744b999f0a35b3c86753311c7efb2a0054be21727095cf105af6ee7d3f4d8849.zip> curl: (22) The requested URL returned error: 403
+17876:744b999f0a35b3c86753311c7efb2a0054be21727095cf105af6ee7d3f4d8849.zip> curl: (22) The requested URL returned error: 403
+18000:744b999f0a35b3c86753311c7efb2a0054be21727095cf105af6ee7d3f4d8849.zip> error: cannot download 744b999f0a35b3c86753311c7efb2a0054be21727095cf105af6ee7d3f4d8849.zip from any mirror
+18001:error: Cannot build '/nix/store/j3mhlpbfpy9h5illaijxf9pvwdkmwacq-744b999f0a35b3c86753311c7efb2a0054be21727095cf105af6ee7d3f4d8849.zip.drv'.
+18022:       > error: cannot download 744b999f0a35b3c86753311c7efb2a0054be21727095cf105af6ee7d3f4d8849.zip from any mirror
+18024:         nix log /nix/store/j3mhlpbfpy9h5illaijxf9pvwdkmwacq-744b999f0a35b3c86753311c7efb2a0054be21727095cf105af6ee7d3f4d8849.zip.drv
+18027:error: Cannot build '/nix/store/dxjg3ib729x6x5v8ghcrfyhgxv8bnxv6-logos-execution-zone-core-ffi-0.1.0.drv'.
+18028:       Reason: 1 dependency failed.
+18034:error: Cannot build '/nix/store/rk7viabsg6a0q7nqkx816bmf9lk2kc16-logos-lez_core-module-lib-0.6.0.drv'.
+18035:       Reason: 1 dependency failed.
+18039:❌ github:logos-blockchain/logos-execution-zone-module/cc73ebfe0857705cfc1c3b29743fb6c8c6aebd82#lgx
+18040:error: Cannot build '/nix/store/bqaimj82lwfcp9aypy3nm12r1p7vqgzg-logos-lez_core-module-lib-lgx-0.6.0.drv'.
+18041:       Reason: 1 dependency failed.

@@ -1,0 +1,173 @@
+#!/usr/bin/env python3
+"""Tamper tests for verifylib.checks_lezcore (offline, standard library only).
+
+Each of `lezcore-build-1129`, `lezcore-u9-scenario-z` and `lezcore-r7-kill` passes on the repository and on a copy of
+just its declared inputs; each later case alters exactly one recorded or stated value of such a copy and requires FAIL
+naming what differs. Copies stay under .scratch/verify-lezcore-tests/.
+"""
+from __future__ import annotations
+
+import gzip
+import json
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from verifylib import checks_lezcore as cl  # noqa: E402 - registers the checks
+from verifylib.core import Ctx, REGISTRY, run_check  # noqa: E402
+
+SCRATCH = ROOT / ".scratch" / "verify-lezcore-tests"
+
+
+def _replace(path: Path, old: str, new: str) -> None:
+    text = path.read_text(encoding="utf-8")
+    if old not in text:
+        raise AssertionError(f"tamper target {path}: no {old!r}")
+    path.write_text(text.replace(old, new, 1), encoding="utf-8")
+
+
+class _Base(unittest.TestCase):
+    maxDiff = 5000
+    CID = ""
+
+    @classmethod
+    def setUpClass(cls):
+        SCRATCH.mkdir(parents=True, exist_ok=True)
+        cls.check = REGISTRY[cls.CID]
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(dir=SCRATCH))
+        for rel in sorted(set(self.check.inputs)):
+            target = self.tmp / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(ROOT / rel, target)
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def run_on(self, root: Path):
+        return run_check(self.check, Ctx(root=root))
+
+    def assert_fails(self, *needles: str):
+        r = self.run_on(self.tmp)
+        self.assertEqual(r.status, "FAIL", r.lines)
+        text = "\n".join(r.lines)
+        for n in needles:
+            self.assertIn(n, text)
+
+
+class BuildTamperTests(_Base):
+    CID = "lezcore-build-1129"
+
+    def test_passes_on_the_tree_and_on_the_copy(self):
+        self.assertEqual(self.run_on(ROOT).status, "PASS")
+        self.assertEqual(self.run_on(self.tmp).status, "PASS")
+
+    def test_a_failed_attempt_said_to_pass(self):
+        _replace(self.tmp / cl.STEPS, "attempt 1 [18:35:13] lez_core-upstream: FAILED", "attempt 1 [18:35:13] lez_core-upstream: ok")
+        self.assert_fails("attempt 1 lez_core-upstream")
+
+    def test_the_failure_excerpt_not_the_log(self):
+        _replace(self.tmp / cl.FAILURE, "returned error: 403", "returned error: 404")
+        self.assert_fails("is not the full log's")
+
+    def test_a_403_dropped_from_the_full_log(self):
+        path = self.tmp / cl.LOG_1
+        text = gzip.decompress(path.read_bytes()).decode("utf-8", "replace")
+        text = text.replace("returned error: 403", "returned error: 200", 1)
+        path.write_bytes(gzip.compress(text.encode("utf-8")))
+        self.assert_fails("not the four tries")
+
+    def test_a_unit_test_count(self):
+        _replace(self.tmp / cl.TESTS_PATCHED, "Results: 64 passed", "Results: 63 passed")
+        self.assert_fails(cl.TESTS_PATCHED)
+
+    def test_the_mutation_not_caught(self):
+        _replace(self.tmp / cl.TESTS_MUTATED, "65 passed, 1 failed", "66 passed")
+        self.assert_fails(cl.TESTS_MUTATED)
+
+    def test_a_package_hash_stated_otherwise(self):
+        _replace(self.tmp / f"{cl.BUILD}/README.md", "`726426c2fbe63528", "`726426c2fbe63529")
+        self.assert_fails("lgx-lez_core-upstream")
+
+    def test_the_harness_pins_another_zip(self):
+        _replace(self.tmp / cl.HARNESS, f"ZKR_SHA256={cl.ZKR_SHA256}", "ZKR_SHA256=" + "0" * 64)
+        self.assert_fails("ZKR_SHA256")
+
+
+class U9TamperTests(_Base):
+    CID = "lezcore-u9-scenario-z"
+
+    def test_passes_on_the_tree_and_on_the_copy(self):
+        self.assertEqual(self.run_on(ROOT).status, "PASS")
+        self.assertEqual(self.run_on(self.tmp).status, "PASS")
+
+    def test_a_scenario_check_failed(self):
+        _replace(self.tmp / f"{cl.U9}/lezcore/checks.txt", "PASS set_endpoints http://127.0.0.1:19301", "FAIL set_endpoints http://127.0.0.1:19301")
+        self.assert_fails("not 13 PASS")
+
+    def test_the_view_test_failed(self):
+        _replace(self.tmp / f"{cl.U9}/qmltest.txt", "PASS   : ferrata_miniapp_logos::FerrataEndpointsLogos::test_3_lezcore()",
+                 "FAIL!  : ferrata_miniapp_logos::FerrataEndpointsLogos::test_3_lezcore()")
+        self.assert_fails("test_3_lezcore did not pass")
+
+    def test_a_switch_without_close(self):
+        path = self.tmp / f"{cl.U9}/lezcore/lez-report.json"
+        data = json.loads(path.read_text())
+        for e in data["result"]["log"]:
+            if e.get("kind") == "switch":
+                e["read"]["calls"] = [c for c in e["read"]["calls"] if c.get("method") != "close"]
+                break
+        path.write_text(json.dumps(data))
+        self.assert_fails("not save, close, open")
+
+    def test_a_registry_read_not_through_lez_core(self):
+        path = self.tmp / f"{cl.U9}/lezcore/calls.jsonl"
+        rows = [json.loads(ln) for ln in path.read_text().splitlines() if ln.strip()]
+        reg = next(r for r in rows if r.get("method") == "registry")
+        reg["reply"]["result"]["tokens"][0]["lez_read_via"]["via"] = "the chain service (seqnet-chain)"
+        path.write_text("".join(json.dumps(r) + "\n" for r in rows))
+        self.assert_fails("registry reads through lez_core")
+
+    def test_another_lez_core_package(self):
+        path = self.tmp / f"{cl.U9}/lezcore/lez_core-lgx-sha256.txt"
+        path.write_text("0" * 64 + "  ./logos-lez_core-module-lib.lgx\n")
+        self.assert_fails("not the build record's with both patches")
+
+
+class R7TamperTests(_Base):
+    CID = "lezcore-r7-kill"
+
+    def test_passes_on_the_tree_and_on_the_copy(self):
+        self.assertEqual(self.run_on(ROOT).status, "PASS")
+        self.assertEqual(self.run_on(self.tmp).status, "PASS")
+
+    def test_the_trapped_send_forwarded(self):
+        _replace(self.tmp / f"{cl.R7}/lezkill/holdproxy.jsonl", '"action": "trapped (not forwarded)"', '"action": "forwarded"')
+        self.assert_fails("sendTransaction actions")
+
+    def test_lez_core_killed_first(self):
+        path = self.tmp / f"{cl.R7}/lezkill/kills.log"
+        lines = path.read_text().splitlines()
+        path.write_text("\n".join(reversed(lines)) + "\n")
+        self.assert_fails("not the module then lez_core")
+
+    def test_a_private_transaction_while_held(self):
+        path = self.tmp / f"{cl.R7}/lezkill/chain-after-kill.json"
+        data = json.loads(path.read_text())
+        data["lez"]["txs"].append({"block": 40, "tx": "f" * 64, "kind": "private", "reverted": False, "program": "x", "variant": "-", "visible": "Read,Issue"})
+        path.write_text(json.dumps(data))
+        self.assert_fails("between the kill and the claim made again")
+
+    def test_less_paid(self):
+        _replace(self.tmp / f"{cl.R7}/lezkill/chain-end.json", '"balance_wei":"997000000000000"', '"balance_wei":"1"')
+        self.assert_fails("the fresh address holds 1")
+
+
+if __name__ == "__main__":
+    unittest.main()
