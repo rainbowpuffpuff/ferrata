@@ -5,6 +5,7 @@ the real files and fail on a changed byte; the weak-subjectivity period and the 
 
   python3 -I scripts/test_verify_zone_v040_realcl.py
 """
+import hashlib
 import json
 import os
 import shutil
@@ -97,12 +98,27 @@ class Probe(unittest.TestCase):
 
 
 RUN = ROOT / m.RUN
-VECTORS = ROOT / "vectors/bls12-381-tests-v0.1.2"  # scripts/fetch-vectors.sh (CI's test job fetches them)
+# The two suites, unmodified and pinned by SHA256SUMS (their README.md: the release, its archive's digest, the licence).
+VECTORS = ROOT / "scripts/verifylib/testdata/bls12-381-tests-v0.1.2"
+SUITES = {"hash_to_G2": 4, "fast_aggregate_verify": 12}  # every file of each suite in the release's archive
 
 
-@unittest.skipUnless(VECTORS.is_dir(), "ethereum/bls12-381-tests v0.1.2 not fetched (scripts/fetch-vectors.sh)")
 class OfficialVectors(unittest.TestCase):
-    """scripts/verifylib/bls12381.py against ethereum/bls12-381-tests v0.1.2: hash_to_G2, fast_aggregate_verify."""
+    """scripts/verifylib/bls12381.py against ethereum/bls12-381-tests v0.1.2: hash_to_G2, fast_aggregate_verify. They run
+    on every run (CI's verify job fetches no vectors): a missing or changed file fails, it never skips."""
+
+    @classmethod
+    def setUpClass(cls):
+        sums = dict(reversed(ln.split("  ", 1)) for ln in (VECTORS / "SHA256SUMS").read_text().splitlines() if ln)
+        files = {str(f.relative_to(VECTORS)) for suite in SUITES for f in (VECTORS / suite).glob("*.yaml")}
+        if files != set(sums):
+            raise AssertionError(f"the vectors are not SHA256SUMS' files: {sorted(files ^ set(sums))}")
+        for suite, n in SUITES.items():
+            if sum(1 for f in files if f.startswith(suite + "/")) != n:
+                raise AssertionError(f"{suite}: not the release's {n} files")
+        for rel, want in sums.items():
+            if hashlib.sha256((VECTORS / rel).read_bytes()).hexdigest() != want:
+                raise AssertionError(f"{rel} is not the file SHA256SUMS pins")
 
     def test_hash_to_g2(self):
         import re
