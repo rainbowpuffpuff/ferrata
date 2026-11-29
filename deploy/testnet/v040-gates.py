@@ -330,9 +330,10 @@ def programs_dir_bridge(root, a, tag):
 
 
 # Committed records of the v0.4.0 host binaries' builds (sha256sum format, by file name): each staged binary must be one
-# of them. cli/results/v040-box-builds-2 is the clients' (built from the integrated tree, after fce182ac); not -1, whose
-# ferrata writes no release journal; lez/results/v0.4.0/host-binaries.sha256 the updater's and the day-one tool's.
-HOST_RECORDS = ("cli/results/v040-box-builds-2/SHA256SUMS", "lez/results/v0.4.0/host-binaries.sha256")
+# of them. cli/results/v040-box-builds-3 is the clients' (built at e93fe010, after f06af1af); not -2 (built at 9917e26c,
+# before the release-journal test compared the rc3 build's bytes) or -1 (its ferrata writes no release journal);
+# lez/results/v0.4.0/host-binaries.sha256 the updater's and the day-one tool's.
+HOST_RECORDS = ("cli/results/v040-box-builds-3/SHA256SUMS", "lez/results/v0.4.0/host-binaries.sha256")
 FERRATA_BUILD_RECORD = HOST_RECORDS[0]
 FERRATA_TEST_LOG = os.path.join(os.path.dirname(FERRATA_BUILD_RECORD), "logs/tests.log")
 RELEASE_JOURNAL_TEST = "flow::tests::a_release_input_gets_its_journal_beside_it_as_the_rc3_build_writes_it"

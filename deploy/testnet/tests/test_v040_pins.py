@@ -116,7 +116,9 @@ class HostArtifacts(Temporary):
         self.assertIsNotNone(fn)
         self.assertIn('install_host_art "$BUILD/host-art.tar.gz"', text)
         art, opt, build, src = (self.d / n for n in ("art", "opt", "build", "src"))
-        for q in (art, opt / "bin", opt / "programs", build, src / "ferrata/cli/results/v040-box-builds-2", src / "ferrata/docs"):
+        # the gate's clients record (HOST_RECORDS[0]): provision.sh must read the record the gate reads
+        clients_record = src / "ferrata" / runpy.run_path(str(GATES))["HOST_RECORDS"][0]
+        for q in (art, opt / "bin", opt / "programs", build, clients_record.parent, src / "ferrata/docs"):
             q.mkdir(parents=True, exist_ok=True)
         for n in self.NAMES:
             (art / n).write_bytes(b"\x7fELF " + n.encode())
@@ -140,7 +142,7 @@ class HostArtifacts(Temporary):
             members.append("README")
         subprocess.run(["tar", "-czf", str(self.d / "host-art.tar.gz"), "-C", str(art), *members], check=True)
         names = {"swap": {"ferrata": "ferrata-day1"}, "unrecorded": {"seqnet-fund": None}}.get(case, {})
-        (src / "ferrata/cli/results/v040-box-builds-2/SHA256SUMS").write_text("".join(
+        clients_record.write_text("".join(
             f"{sums[n]}  ./tools-v040/{names.get(n, n)}\n" for n in self.NAMES[:3] if names.get(n, n)))
         guest = "11" * 32 if case == "guest" else sums["gasdrop.bin"]
         (src / "ferrata/docs/image-ids.md").write_text(
@@ -725,7 +727,7 @@ class Gates(Temporary):
         _, g = self.gates(t, "--art", str(art))   # an unrecorded ferrata is not run (review round 4)
         self.assertFalse(ran.exists())
         self.assertNotIn("not a v0.4.0 build", g["host-binaries"][1])
-        rec = t / "cli/results/v040-box-builds-2/SHA256SUMS"
+        rec = t / self.gates_module().FERRATA_BUILD_RECORD
         rec.parent.mkdir(parents=True, exist_ok=True)
         rec.write_text(hashlib.sha256((art / "ferrata").read_bytes()).hexdigest() + "  ./tools-v040/ferrata\n")
         _, g = self.gates(t, "--art", str(art))
@@ -754,7 +756,7 @@ class Gates(Temporary):
                        "test flow::tests::a_release_input_gets_its_journal_beside_it_as_the_rc3_build_writes_it ... ok\n"
                        "\ntest result: ok. 1 passed; 0 failed;\n")
         # k51 M-1: the record's build commit must have the test's rc3-bytes form (f06af1af): no logs/info.log, or a
-        # commit before it (the committed record's 9917e26c), is refused; a commit after it is not.
+        # commit before it (v040-box-builds-2's 9917e26c), is refused; a commit after it is not.
         _, g = self.gates(t, "--art", str(art))
         self.assertIn("logs/info.log does not name the commit", g["host-binaries"][1])
         info = rec.parent / "logs/info.log"
@@ -797,11 +799,21 @@ class Gates(Temporary):
         record = ROOT / gate["FERRATA_BUILD_RECORD"]
         line = next(l for l in record.read_text().splitlines() if l.endswith("/ferrata"))
         ferrata_sha = line.split()[0]
-        # Its hash and the named passing test are there, but the record was built and tested at 9917e26c, before the
-        # test compared the rc3 build's bytes written out (f06af1af): refused until the clients are rebuilt (k51 M-1).
-        self.assertIn("built and tested at 9917e26c, which does not have f06af1af", check(str(ROOT), ferrata_sha) or "")
+        # Its hash and the named passing test are there, and it was built and tested at a commit that has f06af1af (the
+        # test compares the rc3 build's bytes written out): accepted.
+        self.assertEqual(gate["FERRATA_BUILD_RECORD"], "cli/results/v040-box-builds-3/SHA256SUMS")
+        self.assertIsNone(check(str(ROOT), ferrata_sha))
         unrecorded = ("0" if ferrata_sha[0] != "0" else "1") + ferrata_sha[1:]
         self.assertIn(f"staged ferrata sha256 {unrecorded} is not in", check(str(ROOT), unrecorded))
+        # v040-box-builds-2, kept as history, in the gate's record place: its hash and passing test are there too, but it
+        # was built and tested at 9917e26c, before f06af1af, so it stays refused (k51 M-1).
+        old = self.d / "release-record-2"
+        old_record = old / gate["FERRATA_BUILD_RECORD"]
+        old_record.parent.parent.mkdir(parents=True)
+        shutil.copytree(ROOT / "cli/results/v040-box-builds-2", old_record.parent)
+        old_sha = next(l for l in old_record.read_text().splitlines() if l.endswith("/ferrata")).split()[0]
+        self.assertNotEqual(old_sha, ferrata_sha)
+        self.assertIn("built and tested at 9917e26c, which does not have f06af1af", check(str(old), old_sha) or "")
 
         t = self.d / "release-record"
         copied = t / gate["FERRATA_BUILD_RECORD"]

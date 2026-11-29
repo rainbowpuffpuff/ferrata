@@ -1,0 +1,418 @@
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+   Compiling typenum v1.20.1
+   Compiling version_check v0.9.5
+   Compiling autocfg v1.5.1
+   Compiling cfg-if v1.0.5
+   Compiling once_cell v1.21.4
+   Compiling const-oid v0.9.6
+   Compiling paste v1.0.15
+   Compiling subtle v2.6.1
+   Compiling zerocopy v0.8.64
+   Compiling serde_core v1.0.229
+   Compiling generic-array v0.14.7
+   Compiling rand_core v0.6.4
+   Compiling num-traits v0.2.19
+   Compiling tracing-core v0.1.36
+   Compiling cmov v0.5.4
+   Compiling hashbrown v0.17.1
+   Compiling syn v2.0.119
+   Compiling syn v3.0.10
+   Compiling equivalent v1.0.3
+   Compiling winnow v1.0.5
+   Compiling num-integer v0.1.47
+   Compiling crypto-common v0.1.7
+   Compiling block-buffer v0.10.4
+   Compiling indexmap v2.14.2
+   Compiling digest v0.10.7
+   Compiling ctutils v0.4.8
+   Compiling pin-project-lite v0.2.18
+   Compiling rustversion v1.0.23
+   Compiling log v0.4.35
+   Compiling toml_datetime v1.1.3+spec-1.1.0
+   Compiling hybrid-array v0.4.15
+   Compiling num-bigint v0.4.8
+   Compiling toml_parser v1.1.6+spec-1.1.0
+   Compiling either v1.19.0
+   Compiling arrayvec v0.7.8
+   Compiling toml_edit v0.25.20+spec-1.1.0
+   Compiling cfg_aliases v0.2.2
+   Compiling cpufeatures v0.2.17
+   Compiling sha2 v0.10.9
+   Compiling borsh v1.6.1
+   Compiling itertools v0.13.0
+   Compiling proc-macro-crate v3.5.0
+   Compiling serde v1.0.229
+   Compiling rand_core v0.9.5
+   Compiling ppv-lite86 v0.2.21
+   Compiling blake2 v0.10.6
+   Compiling ahash v0.8.12
+   Compiling anyhow v1.0.104
+   Compiling thiserror v2.0.21
+   Compiling risc0-zkp v3.0.6
+   Compiling rand_core v0.10.1
+   Compiling rand_chacha v0.3.1
+   Compiling unicode-segmentation v1.13.3
+   Compiling allocator-api2 v0.2.21
+   Compiling crypto-common v0.2.2
+   Compiling rand v0.8.8
+   Compiling hashbrown v0.15.5
+   Compiling convert_case v0.10.0
+   Compiling unicode-xid v0.2.6
+   Compiling syn v1.0.109
+   Compiling ark-std v0.5.0
+   Compiling ruint v1.21.1
+   Compiling strsim v0.11.1
+   Compiling hex v0.4.3
+   Compiling hex-literal v0.4.1
+   Compiling rand v0.9.5
+   Compiling tracing-subscriber v0.2.25
+   Compiling spin v0.9.9
+   Compiling ruint-macro v1.2.1
+   Compiling lazy_static v1.5.1
+   Compiling semver v1.0.28
+   Compiling ident_case v1.0.1
+   Compiling elf v0.7.4
+   Compiling byteorder v1.5.0
+   Compiling keccak v0.1.6
+   Compiling enum-ordinalize-derive v4.4.2
+   Compiling serde_derive v1.0.229
+   Compiling bytemuck_derive v1.12.1
+   Compiling thiserror-impl v2.0.21
+   Compiling darling_core v0.24.1
+   Compiling digest v0.11.3
+   Compiling enum-ordinalize v4.4.2
+   Compiling keccak v0.2.0 (https://github.com/logos-blockchain/sponges?rev=3a56e99771beedf04946eab21a4a62adc2951377#3a56e997)
+   Compiling libc v0.2.191
+   Compiling crunchy v0.2.4
+   Compiling tracing-attributes v0.1.31
+   Compiling zeroize_derive v1.5.0
+   Compiling ark-serialize-derive v0.5.0
+   Compiling educe v0.6.0
+   Compiling ark-serialize v0.5.0
+   Compiling zeroize v1.9.2
+   Compiling num_enum_derive v0.7.6
+   Compiling ark-ff-macros v0.5.0
+   Compiling ark-ff-asm v0.5.0
+   Compiling tracing v0.1.44
+   Compiling stability v0.2.1
+   Compiling borsh-derive v1.6.1
+   Compiling num_enum v0.7.6
+   Compiling bytemuck v1.25.2
+   Compiling risc0-zkvm-platform v2.2.3
+   Compiling cobs v0.3.0
+   Compiling risc0-core v3.0.2
+   Compiling derive_more-impl v2.1.1
+   Compiling merlin v3.0.0
+   Compiling ark-crypto-primitives-macros v0.5.0
+   Compiling derivative v2.2.0
+   Compiling sponge-cursor v0.1.0
+   Compiling risc0-circuit-keccak v4.1.0
+   Compiling inout v0.2.6
+   Compiling block-buffer v0.12.1
+   Compiling include_bytes_aligned v0.1.4
+   Compiling bit-vec v0.8.0
+   Compiling utf8parse v0.2.2
+   Compiling tiny-keccak v2.0.2
+   Compiling no_std_strings v0.1.3
+   Compiling downcast-rs v1.2.1
+   Compiling rrs-lib v0.1.0
+   Compiling risc0-zkos-v1compat v2.2.3
+   Compiling anstyle-parse v1.0.0
+   Compiling cipher v0.5.2
+   Compiling darling_macro v0.24.1
+   Compiling ark-ff v0.5.0
+   Compiling postcard v1.2.0
+   Compiling darling v0.24.1
+   Compiling serde_with_macros v3.25.0
+   Compiling shake v0.1.0
+   Compiling sha3 v0.12.0
+   Compiling kem v0.3.0
+   Compiling module-lattice v0.2.4
+   Compiling anstyle v1.0.14
+   Compiling colorchoice v1.0.5
+   Compiling cpufeatures v0.3.1
+   Compiling anstyle-query v1.1.5
+   Compiling zmij v1.0.23
+   Compiling is_terminal_polyfill v1.70.2
+   Compiling chacha20 v0.10.2
+   Compiling anstream v1.0.0
+   Compiling errno v0.3.15
+   Compiling ml-kem v0.3.4
+   Compiling signal-hook v0.3.18
+   Compiling serde_with v3.25.0
+   Compiling risc0-circuit-recursion v4.1.0
+   Compiling base58 v0.2.0
+   Compiling clap_lex v1.1.2
+   Compiling heck v0.5.0
+   Compiling serde_json v1.0.154
+   Compiling clap_builder v4.6.7
+   Compiling ferrata-core v0.0.1 (<src>/crates/ferrata-core)
+   Compiling clap_derive v4.6.9
+warning: function `check_shape` is never used
+   --> <src>/crates/ferrata-core/src/bls/mod.rs:107:15
+    |
+107 | pub(crate) fn check_shape(committee: &SyncCommittee, bits: &[bool]) -> Result<usize, Error> {
+    |               ^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+   Compiling signal-hook-registry v1.4.8
+   Compiling memchr v2.8.3
+   Compiling derive_more v2.1.1
+   Compiling itoa v1.0.19
+   Compiling risc0-binfmt v3.0.6
+warning: `ferrata-core` (lib) generated 1 warning
+   Compiling risc0-circuit-rv32im v4.1.0
+   Compiling clap v4.6.9
+   Compiling ark-poly v0.5.0
+   Compiling ark-relations v0.5.1
+   Compiling ark-snark v0.5.1
+   Compiling ark-ec v0.5.0
+   Compiling ark-crypto-primitives v0.5.0
+   Compiling ark-bn254 v0.5.0
+   Compiling ark-groth16 v0.5.0
+   Compiling risc0-groth16 v3.0.6
+   Compiling risc0-zkvm v3.1.0
+   Compiling lee_core v0.1.0 (<work>/upstream/lez-v0.4.0/lee/state_machine/core)
+   Compiling ferrata-lez-wire v0.1.0 (<src>/lez/wire)
+   Compiling ferrata-attest-monitor v0.1.0 (<src>/monitor/attest)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 9.62s
+     Running unittests src/lib.rs (target/debug/deps/ferrata_attest_monitor-22a526258acc00ab)
+
+running 4 tests
+test watch::tests::only_a_settled_confirmation_replaces_diverged_or_clears_ahead ... ok
+test watch::tests::a_newly_judgeable_header_goes_before_older_undecidable_ones ... ok
+test watch::tests::every_due_header_is_judged_within_due_over_per_poll_polls ... ok
+test watch::tests::a_provider_back_makes_its_headers_newly_judgeable_and_settled_ones_are_not_due ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (target/debug/deps/attest_monitor-caf8e3060315d887)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/monitor.rs (target/debug/deps/monitor-f53c4f00d10d5216)
+
+running 28 tests
+test past_the_weak_subjectivity_period_the_instance_must_be_replaced ... ok
+test healthy_when_three_providers_confirm_the_finalized_header ... ok
+test a_forged_finalized_header_is_called_diverged_and_runs_the_consumers_freeze_hook ... ok
+test a_provider_behind_the_instance_is_not_counted ... ok
+test b2_forged_instance_ahead_of_every_providers_finality_raises_a_critical_alert ... ok
+test one_colluding_provider_cannot_hide_a_divergence_from_the_freeze_hook ... ok
+test a_header_younger_than_the_finality_delay_is_critical_whatever_the_providers_say ... ok
+test unreachable_and_wrong_chain_providers_are_not_counted ... ok
+test a_header_ahead_of_every_providers_finality_is_critical_after_the_grace ... ok
+test the_r7_stall_raises_the_stall_and_half_weak_subjectivity_alarms_and_the_resume_clears_them ... ok
+test the_stall_resists_one_lying_provider_with_three_providers_not_with_two ... ok
+test the_divergence_rule_one_liar_raises_it_by_default_and_not_with_diverge_at_2 ... ok
+test a_false_too_new_from_a_slow_clock_clears_once_every_provider_confirms_the_header ... ok
+test a_state_file_from_before_settled_judges_its_unconfirmed_headers_again_not_its_confirmed_ones ... ok
+test the_daemon_alerts_on_change_recovers_and_stops_on_sigterm ... ok
+test a_too_new_header_stays_raised_after_the_instance_moves_on ... ok
+test an_honest_providers_outage_while_colluders_confirm_is_not_a_recovery ... ok
+test with_diverge_at_2_an_honest_provider_dropping_out_is_not_a_recovery ... ok
+test huge_operator_values_do_not_overflow ... ok
+test b3_r3_colluders_confirming_while_the_honest_provider_is_down_do_not_settle_the_header ... ok
+test b3_r2_colluders_confirming_while_the_honest_provider_is_behind_do_not_settle_the_header ... ok
+test the_daemon_judges_an_earlier_header_again_once_the_providers_finalize_its_slot ... ok
+test an_ahead_of_providers_header_stays_raised_when_it_turns_contested_or_diverged ... ok
+test b2_daemon_keeps_a_forged_header_raised_once_the_instance_has_moved_ahead_again ... ok
+test the_daemon_holds_a_divergence_through_an_outage_and_retries_a_failed_freeze_hook ... ok
+test reads_the_instance_from_a_lez_sequencers_get_account ... ok
+test b3_r5_undecidable_older_headers_do_not_hold_the_recheck ... ok
+test b3_r4_a_slow_state_read_does_not_make_an_honest_header_too_new ... ok
+
+test result: ok. 28 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 31.15s
+
+   Doc-tests ferrata_attest_monitor
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+   Compiling typenum v1.20.1
+   Compiling version_check v0.9.5
+   Compiling autocfg v1.5.1
+   Compiling cfg-if v1.0.5
+   Compiling subtle v2.6.1
+   Compiling const-oid v0.9.6
+   Compiling paste v1.0.15
+   Compiling zerocopy v0.8.64
+   Compiling once_cell v1.21.4
+   Compiling generic-array v0.14.7
+   Compiling rand_core v0.6.4
+   Compiling num-traits v0.2.19
+   Compiling serde_core v1.0.229
+   Compiling tracing-core v0.1.36
+   Compiling cmov v0.5.4
+   Compiling hashbrown v0.17.1
+   Compiling syn v2.0.119
+   Compiling syn v3.0.10
+   Compiling equivalent v1.0.3
+   Compiling winnow v1.0.5
+   Compiling block-buffer v0.10.4
+   Compiling crypto-common v0.1.7
+   Compiling indexmap v2.14.2
+   Compiling digest v0.10.7
+   Compiling num-integer v0.1.47
+   Compiling ctutils v0.4.8
+   Compiling toml_datetime v1.1.3+spec-1.1.0
+   Compiling pin-project-lite v0.2.18
+   Compiling rustversion v1.0.23
+   Compiling log v0.4.35
+   Compiling hybrid-array v0.4.15
+   Compiling num-bigint v0.4.8
+   Compiling toml_parser v1.1.6+spec-1.1.0
+   Compiling cfg_aliases v0.2.2
+   Compiling toml_edit v0.25.20+spec-1.1.0
+   Compiling either v1.19.0
+   Compiling cpufeatures v0.2.17
+   Compiling arrayvec v0.7.8
+   Compiling itertools v0.13.0
+   Compiling sha2 v0.10.9
+   Compiling proc-macro-crate v3.5.0
+   Compiling borsh v1.6.1
+   Compiling ppv-lite86 v0.2.21
+   Compiling rand_core v0.9.5
+   Compiling rand_chacha v0.3.1
+   Compiling serde v1.0.229
+   Compiling blake2 v0.10.6
+   Compiling rand v0.8.8
+   Compiling ahash v0.8.12
+   Compiling anyhow v1.0.104
+   Compiling thiserror v2.0.21
+   Compiling risc0-zkp v3.0.6
+   Compiling unicode-segmentation v1.13.3
+   Compiling allocator-api2 v0.2.21
+   Compiling ark-std v0.5.0
+   Compiling rand_core v0.10.1
+   Compiling crypto-common v0.2.2
+   Compiling hex-literal v0.4.1
+   Compiling convert_case v0.10.0
+   Compiling hashbrown v0.15.5
+   Compiling ruint v1.21.1
+   Compiling enum-ordinalize-derive v4.4.2
+   Compiling serde_derive v1.0.229
+   Compiling bytemuck_derive v1.12.1
+   Compiling thiserror-impl v2.0.21
+   Compiling enum-ordinalize v4.4.2
+   Compiling syn v1.0.109
+   Compiling tracing-attributes v0.1.31
+   Compiling zeroize_derive v1.5.0
+   Compiling ark-serialize-derive v0.5.0
+   Compiling ark-serialize v0.5.0
+   Compiling zeroize v1.9.2
+   Compiling num_enum_derive v0.7.6
+   Compiling ark-ff-asm v0.5.0
+   Compiling educe v0.6.0
+   Compiling ark-ff-macros v0.5.0
+   Compiling stability v0.2.1
+   Compiling tracing v0.1.44
+   Compiling borsh-derive v1.6.1
+   Compiling bytemuck v1.25.2
+   Compiling num_enum v0.7.6
+   Compiling unicode-xid v0.2.6
+   Compiling risc0-zkvm-platform v2.2.3
+   Compiling hex v0.4.3
+   Compiling cobs v0.3.0
+   Compiling derive_more-impl v2.1.1
+   Compiling risc0-core v3.0.2
+   Compiling rand v0.9.5
+   Compiling tracing-subscriber v0.2.25
+   Compiling spin v0.9.9
+   Compiling ruint-macro v1.2.1
+   Compiling lazy_static v1.5.1
+   Compiling semver v1.0.28
+   Compiling byteorder v1.5.0
+   Compiling keccak v0.1.6
+   Compiling strsim v0.11.1
+   Compiling ident_case v1.0.1
+   Compiling elf v0.7.4
+   Compiling ark-ff v0.5.0
+   Compiling postcard v1.2.0
+   Compiling darling_core v0.24.1
+   Compiling merlin v3.0.0
+   Compiling ark-crypto-primitives-macros v0.5.0
+   Compiling digest v0.11.3
+   Compiling keccak v0.2.0 (https://github.com/logos-blockchain/sponges?rev=3a56e99771beedf04946eab21a4a62adc2951377#3a56e997)
+   Compiling risc0-circuit-keccak v4.1.0
+   Compiling libc v0.2.191
+   Compiling crunchy v0.2.4
+   Compiling sponge-cursor v0.1.0
+   Compiling inout v0.2.6
+   Compiling block-buffer v0.12.1
+   Compiling include_bytes_aligned v0.1.4
+   Compiling downcast-rs v1.2.1
+   Compiling utf8parse v0.2.2
+   Compiling no_std_strings v0.1.3
+   Compiling bit-vec v0.8.0
+   Compiling tiny-keccak v2.0.2
+   Compiling anstyle-parse v1.0.0
+   Compiling risc0-circuit-recursion v4.1.0
+   Compiling risc0-zkos-v1compat v2.2.3
+   Compiling rrs-lib v0.1.0
+   Compiling cipher v0.5.2
+   Compiling derivative v2.2.0
+   Compiling sha3 v0.12.0
+   Compiling derive_more v2.1.1
+   Compiling shake v0.1.0
+   Compiling kem v0.3.0
+   Compiling risc0-binfmt v3.0.6
+   Compiling module-lattice v0.2.4
+   Compiling is_terminal_polyfill v1.70.2
+   Compiling colorchoice v1.0.5
+   Compiling zmij v1.0.23
+   Compiling cpufeatures v0.3.1
+   Compiling anstyle v1.0.14
+   Compiling anstyle-query v1.1.5
+   Compiling chacha20 v0.10.2
+   Compiling ml-kem v0.3.4
+   Compiling anstream v1.0.0
+   Compiling errno v0.3.15
+   Compiling risc0-circuit-rv32im v4.1.0
+   Compiling signal-hook v0.3.18
+   Compiling clap_lex v1.1.2
+   Compiling serde_json v1.0.154
+   Compiling heck v0.5.0
+   Compiling darling_macro v0.24.1
+   Compiling base58 v0.2.0
+   Compiling darling v0.24.1
+   Compiling clap_builder v4.6.7
+   Compiling serde_with_macros v3.25.0
+   Compiling clap_derive v4.6.9
+   Compiling ferrata-core v0.0.1 (<src>/crates/ferrata-core)
+   Compiling signal-hook-registry v1.4.8
+   Compiling serde_with v3.25.0
+warning: function `check_shape` is never used
+   --> <src>/crates/ferrata-core/src/bls/mod.rs:107:15
+    |
+107 | pub(crate) fn check_shape(committee: &SyncCommittee, bits: &[bool]) -> Result<usize, Error> {
+    |               ^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+   Compiling itoa v1.0.19
+   Compiling memchr v2.8.3
+   Compiling clap v4.6.9
+warning: `ferrata-core` (lib) generated 1 warning
+   Compiling ark-poly v0.5.0
+   Compiling ark-relations v0.5.1
+   Compiling ark-snark v0.5.1
+   Compiling ark-ec v0.5.0
+   Compiling ark-crypto-primitives v0.5.0
+   Compiling ark-bn254 v0.5.0
+   Compiling ark-groth16 v0.5.0
+   Compiling risc0-groth16 v3.0.6
+   Compiling risc0-zkvm v3.1.0
+   Compiling lee_core v0.1.0 (<work>/upstream/lez-v0.4.0/lee/state_machine/core)
+   Compiling ferrata-lez-wire v0.1.0 (<src>/lez/wire)
+   Compiling ferrata-attest-monitor v0.1.0 (<src>/monitor/attest)
+    Finished `release` profile [optimized] target(s) in 12.28s
