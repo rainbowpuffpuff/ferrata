@@ -307,9 +307,36 @@ def programs_dir_bridge(root, a, tag):
 # of them. cli/results/v040-box-builds-2 is the clients' (built from the integrated tree, after fce182ac); not -1, whose
 # ferrata writes no release journal; lez/results/v0.4.0/host-binaries.sha256 the updater's and the day-one tool's.
 HOST_RECORDS = ("cli/results/v040-box-builds-2/SHA256SUMS", "lez/results/v0.4.0/host-binaries.sha256")
+FERRATA_BUILD_RECORD = HOST_RECORDS[0]
+FERRATA_TEST_LOG = os.path.join(os.path.dirname(FERRATA_BUILD_RECORD), "logs/tests.log")
+RELEASE_JOURNAL_TEST = "flow::tests::a_release_input_gets_its_journal_beside_it_as_the_rc3_build_writes_it"
 # What `ferrata release --input-out` prints once it has written the journal beside the input (cli/src/flow.rs,
 # release_burn, LEZ v0.4.0 builds only): a ferrata without it stops the live round trip at its step 2.8.
 RELEASE_META_LINE = b"its journal written to"
+
+
+def release_journal_problem(root, ferrata_sha):
+    """Whether this exact ferrata hash has release-journal behavior recorded in its own build session."""
+    try:
+        lines = read(root, FERRATA_BUILD_RECORD).splitlines()
+    except FileNotFoundError:
+        lines = []
+    listed = any(m and m.group(1) == ferrata_sha and os.path.basename(m.group(2)) == "ferrata"
+                 for m in (re.fullmatch(r"([0-9a-f]{64}) [ *](\S+)", line.strip()) for line in lines))
+    if not listed:
+        return (f"staged ferrata sha256 {ferrata_sha} is not in {FERRATA_BUILD_RECORD}; "
+                "the exact build must be listed there")
+    try:
+        log = read(root, FERRATA_TEST_LOG)
+    except FileNotFoundError:
+        log = None
+    session = re.search(r"^\s*Running unittests src/lib\.rs[^\n]*\n(.*?)(?=^\s*Running |\Z)", log or "", re.M | re.S)
+    passed = session and re.search(rf"^test {re.escape(RELEASE_JOURNAL_TEST)} \.\.\. ok\s*$", session.group(1), re.M) \
+        and re.search(r"^test result: ok\. [1-9][0-9]* passed; 0 failed;", session.group(1), re.M)
+    if not passed:
+        return (f"{FERRATA_TEST_LOG} does not show {RELEASE_JOURNAL_TEST} running and passing in a successful lib test "
+                "session; the build record needs a rerun with that test named")
+    return None
 
 
 def host_records(root):
@@ -348,7 +375,12 @@ def gate_host_binaries(root, a):
     if not os.path.isfile(guest) or sha256(guest) not in GASDROP_SHA256:
         problems.append("no gasdrop.bin with gasdrop_31's sha256 (docs/image-ids.md), the guest §3.8 installs")
     ferrata = os.path.join(a.art, "ferrata")
-    recorded = os.path.isfile(ferrata) and sha256(ferrata) in records.get("ferrata", set())
+    ferrata_sha = sha256(ferrata) if os.path.isfile(ferrata) else None
+    recorded = ferrata_sha in records.get("ferrata", set())
+    if ferrata_sha is not None:
+        why = release_journal_problem(root, ferrata_sha)
+        if why:
+            problems.append(why)
     if os.access(ferrata, os.X_OK) and recorded:   # run only a build a committed record names
         seed = os.path.join(a.scratch, "v040-gates-public-test-seed.txt")
         with open(seed, "w") as f:
@@ -367,8 +399,8 @@ def gate_host_binaries(root, a):
             if RELEASE_META_LINE not in f.read():
                 problems.append("ferrata writes no release journal beside --input-out (a build before fce182ac): the "
                                 "round trip's release, V040-LIVE-ROUNDTRIP.md step 2.8, would stop")
-    return ("FAIL", "; ".join(problems)) if problems else ("PASS", "all present; ferrata is a v0.4.0 build that "
-                                                                   "writes the release journal")
+    return ("FAIL", "; ".join(problems)) if problems else ("PASS", "all present; ferrata's exact recorded build has a "
+                                                                   "passing release-journal test in its build record")
 
 
 def gate_bridge_binaries(root, a):

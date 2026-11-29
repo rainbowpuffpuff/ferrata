@@ -15,6 +15,7 @@ import json
 import os
 import pathlib
 import re
+import runpy
 import shutil
 import subprocess
 import sys
@@ -635,21 +636,42 @@ class Gates(Temporary):
         _, g = self.gates(t, "--art", str(art))   # an unrecorded ferrata is not run (review round 4)
         self.assertFalse(ran.exists())
         self.assertNotIn("not a v0.4.0 build", g["host-binaries"][1])
-        rec = t / "cli/results/v040-box-builds-2/SHA256SUMS"   # recorded: run, and its missing typed key refused
+        rec = t / "cli/results/v040-box-builds-2/SHA256SUMS"
         rec.parent.mkdir(parents=True, exist_ok=True)
         rec.write_text(hashlib.sha256((art / "ferrata").read_bytes()).hexdigest() + "  ./tools-v040/ferrata\n")
         _, g = self.gates(t, "--art", str(art))
         self.assertTrue(ran.exists())
         self.assertIn("not a v0.4.0 build", g["host-binaries"][1])
-        # review k10 H1: a recorded v0.4.0 ferrata (a typed key) that writes no release journal is refused; with the
-        # line release_burn prints after writing it (cli/src/flow.rs), it is not
+        self.assertIn("logs/tests.log does not show", g["host-binaries"][1])
+        # k29 M-1: neither the printed line nor a comment containing it substitutes for this exact build's passing test.
         key = "00" + "ab" * 32
         for marker, refused in (("", True), ("# its journal written to\n", False)):
-            (art / "ferrata").write_text(f"#!/bin/sh\n{marker}echo '{{\"result\": {{\"public\": [{{\"initialKey\": \"{key}\"}}]}}}}'\n")
-            rec.write_text(hashlib.sha256((art / "ferrata").read_bytes()).hexdigest() + "  ./tools-v040/ferrata\n")
-            _, g = self.gates(t, "--art", str(art))
-            self.assertNotIn("not a v0.4.0 build", g["host-binaries"][1])
-            self.assertEqual("writes no release journal" in g["host-binaries"][1], refused, g["host-binaries"][1])
+            with self.subTest(release_marker=marker.strip() or "absent"):
+                (art / "ferrata").write_text(f"#!/bin/sh\n{marker}echo '{{\"result\": {{\"public\": [{{\"initialKey\": \"{key}\"}}]}}}}'\n")
+                rec.write_text(hashlib.sha256((art / "ferrata").read_bytes()).hexdigest() + "  ./tools-v040/ferrata\n")
+                _, g = self.gates(t, "--art", str(art))
+                self.assertEqual(g["host-binaries"][0], "FAIL", g["host-binaries"][1])
+                self.assertNotIn("not a v0.4.0 build", g["host-binaries"][1])
+                self.assertEqual("writes no release journal" in g["host-binaries"][1], refused, g["host-binaries"][1])
+                self.assertIn("logs/tests.log does not show", g["host-binaries"][1])
+        log = rec.parent / "logs/tests.log"
+        log.parent.mkdir()
+        log.write_text("     Running unittests src/lib.rs (target/debug/deps/ferrata_cli-test)\n\nrunning 1 tests\n"
+                       "test flow::tests::an_unrelated_test ... ok\n\ntest result: ok. 1 passed; 0 failed;\n")
+        _, g = self.gates(t, "--art", str(art))
+        self.assertIn("a_release_input_gets_its_journal_beside_it_as_the_rc3_build_writes_it", g["host-binaries"][1])
+        self.assertIn("needs a rerun with that test named", g["host-binaries"][1])
+        log.write_text("     Running unittests src/lib.rs (target/debug/deps/ferrata_cli-test)\n\nrunning 1 tests\n"
+                       "test flow::tests::a_release_input_gets_its_journal_beside_it_as_the_rc3_build_writes_it ... ok\n"
+                       "\ntest result: ok. 1 passed; 0 failed;\n")
+        _, g = self.gates(t, "--art", str(art))
+        self.assertNotIn("logs/tests.log", g["host-binaries"][1])
+        self.assertNotIn("writes no release journal", g["host-binaries"][1])
+        # Changing even a recorded stand-in without updating SHA256SUMS keeps the exact-hash evidence from applying.
+        (art / "ferrata").write_bytes((art / "ferrata").read_bytes() + b"# changed\n")
+        changed_sha = hashlib.sha256((art / "ferrata").read_bytes()).hexdigest()
+        _, g = self.gates(t, "--art", str(art))
+        self.assertIn(f"staged ferrata sha256 {changed_sha} is not in", g["host-binaries"][1])
         marker = re.search(r'^RELEASE_META_LINE = b"([^"]+)"$', GATES.read_text(), re.M).group(1)
         self.assertIn(marker, (ROOT / "cli/src/flow.rs").read_text(), "the gate's marker is the line the CLI prints")
         rec.unlink()
@@ -665,6 +687,32 @@ class Gates(Temporary):
         _, g = self.gates(t, "--art", str(art))
         self.assertNotIn("ferrata-updater", g["host-binaries"][1])
         self.assertTrue(rec)  # the record exists for the comparison above
+
+    def test_committed_release_journal_record(self):
+        """The exact hash and the named passing unit test are in one committed build record; omissions are refused."""
+        gate = runpy.run_path(str(GATES))
+        check = gate["release_journal_problem"]
+        record = ROOT / gate["FERRATA_BUILD_RECORD"]
+        line = next(l for l in record.read_text().splitlines() if l.endswith("/ferrata"))
+        ferrata_sha = line.split()[0]
+        self.assertIsNone(check(str(ROOT), ferrata_sha))
+        unrecorded = ("0" if ferrata_sha[0] != "0" else "1") + ferrata_sha[1:]
+        self.assertIn(f"staged ferrata sha256 {unrecorded} is not in", check(str(ROOT), unrecorded))
+
+        t = self.d / "release-record"
+        copied = t / gate["FERRATA_BUILD_RECORD"]
+        copied.parent.parent.mkdir(parents=True)
+        shutil.copytree(record.parent, copied.parent)
+        log = copied.parent / "logs/tests.log"
+        original = log.read_text()
+        test_name = gate["RELEASE_JOURNAL_TEST"]
+        self.assertIn(f"test {test_name} ... ok", original, "the committed log must name the test; do not invent it")
+        log.write_text(original.replace(f"test {test_name} ... ok", f"test {test_name} ... FAILED"))
+        self.assertIn("needs a rerun with that test named", check(str(t), ferrata_sha))
+        log.write_text(original.replace(f"test {test_name} ... ok\n", ""))
+        self.assertIn("needs a rerun with that test named", check(str(t), ferrata_sha))
+        log.unlink()
+        self.assertIn("logs/tests.log does not show", check(str(t), ferrata_sha))
 
 
 if __name__ == "__main__":
