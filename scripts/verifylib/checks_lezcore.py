@@ -181,7 +181,7 @@ def _checks(ctx, rel: str):
 
 
 @check(id="lezcore-u9-scenario-z", family="record", mode="offline", rows=("RFP-022 U.9",), evidence=(320,),
-       title="U.9 live: the view switches the LEZ sequencer through Logos Core's lez_core (scenario Z, endpoints-lezcore-3)",
+       title="U.9 live: the view switches the LEZ sequencer through Logos Core's lez_core (scenario Z, endpoints-lezcore-5)",
        what=f"{U9}/README.md: the view's Qt Quick Test 4 of 4 run with test_3_lezcore, scenario Z 13 of 13, three switches "
             "of lez_core's wallet each saving, closing and opening it again on the copy naming the new sequencer and reading "
             "a block through it, every registry read through lez_core equal; the lez_core package the build record made",
@@ -355,7 +355,7 @@ U1_DECISIONS = ("deposit", "deposit-unmined", "deposit-again", "release", "accep
 
 
 @check(id="lezcore-u1-logoseth", family="record", mode="offline", rows=("RFP-022 U.1",), evidence=(322,),
-       title="U.1 on this tree: the mini-app's round trip and admin through Logos's send stack and lez_core (seqnet-logoseth-6)",
+       title="U.1, the module at 21f9edbd: the mini-app's round trip and admin through Logos's send stack and lez_core (seqnet-logoseth-6)",
        what=f"{U1}/README.md: the view's Qt Quick Test 13 of 13; LEZ through lez_core (every read beside the chain service's, "
             "none failed; the private claim and burn its two sends, applied with Read,Issue and Burn); Ethereum through "
             "tx_sender_module: three deposits, the release, the vault's admin calls, one setTokenCap reverting on purpose; "
@@ -389,6 +389,17 @@ def lezcore_u1(ctx):
                         f"{ {k: rep.get(k) for k in ('via', 'reads_failed', 'sends', 'sends_sent', 'private_reads', 'private_reads_equal')} }")
     elif f"{rep.get('reads')} reads: {rep.get('reads_equal')} equal" not in readme:
         problems.append(f"{U1}/README.md: does not state lez_core's {rep.get('reads')} reads: {rep.get('reads_equal')} equal")
+    # Every read is equal or unanswered (an account the zone does not hold), as the totals and each logged read say:
+    # none answered with another value.
+    reads_log = [e for e in rep.get("log", []) if isinstance(e, dict) and e.get("kind") == "read"]
+    answered = [e for e in reads_log if e.get("answered") is not False]
+    if not isinstance(rep.get("reads"), int) or rep.get("reads", 0) <= 0 \
+            or rep.get("reads_equal", 0) + rep.get("reads_unanswered", -1) != rep.get("reads") \
+            or len(reads_log) != rep.get("reads") or len(reads_log) - len(answered) != rep.get("reads_unanswered") \
+            or any(e.get("equal") is not True for e in answered):
+        problems.append(f"{U1}/miniapp/lez-report.json: not every read equal or unanswered: "
+                        f"{ {k: rep.get(k) for k in ('reads', 'reads_equal', 'reads_unanswered')} }, {len(reads_log)} logged, "
+                        f"{sum(e.get('equal') is not True for e in answered)} answered and not equal")
     lez = [ln.split("\t") for ln in _text(ctx, f"{U1}/lez/transactions.tsv").splitlines()[1:] if ln.strip()]
     priv = [(r[0], r[6], r[9]) for r in lez if len(r) > 9 and r[5] == "private" and r[9] != "-"]
     if [v for _, rv, v in priv if rv == "false"] != ["Read,Issue", "Burn"]:
@@ -444,7 +455,7 @@ def lezcore_u1(ctx):
             problems.append(f"{U1}/approver/{name}.decision.json: not one approval at evm_signer_cli of a request the module asked through tx_sender_module")
     fail_if(problems, "U.1's logoseth record")
     return [f"the view's Qt Quick Test {totals.group(1)} of {totals.group(1)}; lez_core {rep.get('reads')} reads "
-            f"({rep.get('reads_equal')} equal, 0 failed), its two sends the claim (Read,Issue) and the burn; Ethereum: three "
+            f"({rep.get('reads_equal')} equal, {rep.get('reads_unanswered')} unanswered, 0 failed), its two sends the claim (Read,Issue) and the burn; Ethereum: three "
             "deposits, the release and the admin calls through tx_sender_module, one setTokenCap reverting on purpose; "
             "LEZ SetCap applied, Sunset rejected; the module and lez_core the build record's packages (dev mode; a run "
             "record, not repeated offline)"]

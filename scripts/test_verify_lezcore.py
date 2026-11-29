@@ -260,6 +260,15 @@ class U1TamperTests(_Base):
         _replace(self.tmp / f"{cl.U1}/approver/release.decision.json", '"status":"ok"', '"status":"error"')
         self.assert_fails("release.decision.json: not one approval")
 
+    def test_a_read_answered_with_another_value(self):
+        _replace(self.tmp / f"{cl.U1}/miniapp/lez-report.json", '"answered":true,"bytes":580,"equal":true',
+                 '"answered":true,"bytes":580,"equal":false')
+        self.assert_fails("not every read equal or unanswered", "1 answered and not equal")
+
+    def test_reads_that_do_not_sum(self):
+        _replace(self.tmp / f"{cl.U1}/miniapp/lez-report.json", '"reads_unanswered":156', '"reads_unanswered":155')
+        self.assert_fails("not every read equal or unanswered", "'reads_unanswered': 155")
+
     def test_another_module_package(self):
         path = self.tmp / f"{cl.U1}/miniapp/lgx-sha256.txt"
         lines = path.read_text().splitlines()

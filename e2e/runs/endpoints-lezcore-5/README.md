@@ -36,7 +36,7 @@ a fork of that anvil on port 8546.
   public Sepolia RPCs is row 234's record (`endpoints-2`'s scenario E needs `U9_PUBLIC=1`, not run here).
 - The view's line naming who holds each endpoint still says "the chain service" for the LEZ sequencer
   (screenshots 11-13); the switch itself moved `lez_core`'s wallet too, as `info` and the checks read.
-- The packages are this tree's; `lez_core` carries our two patches (neither is merged upstream).
+- The packages are of this branch at `21f9edbd`; `lez_core` carries our two patches (neither is merged upstream).
 
 ## The runs before this one
 

@@ -101,7 +101,10 @@ adds `close()` (LEZ's `wallet_ffi_destroy`, as `lez_core`'s destructor does) and
 at `21f9edbd`: `2a553f7f7f55d8f942de1e86200e16de8956c9dd650f31be39176659dbdaedb5` (`check.sh`, 75 s)
 ([`build/lgx-and-logosctl.txt`](build/lgx-and-logosctl.txt); its full log
 [`build/logs/attempt-4-lez_core-patched-close.log.gz`](build/logs/attempt-4-lez_core-patched-close.log.gz)).
-These are the packages of [`e2e/runs/endpoints-lezcore-3/`](../../../e2e/runs/endpoints-lezcore-3/README.md).
+`lez_core` with both patches and the module at `21f9edbd` are the packages of
+[`e2e/runs/endpoints-lezcore-5/`](../../../e2e/runs/endpoints-lezcore-5/README.md) and
+[`e2e/runs/seqnet-logoseth-6/`](../../../e2e/runs/seqnet-logoseth-6/README.md) (`endpoints-lezcore-3` had the module at
+`e3e1c38e`; `seqnet-lezkill-1` the packages of attempt 2).
 
 ## What this shows, and what it does not
 

@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<testsuite name="ferrata_miniapp_logos" timestamp="2026&#x002D;11&#x002D;29T22:33:15" hostname="pc" tests="13" failures="0" errors="0" skipped="0" time="258.240">
+<testsuite name="ferrata_miniapp_logos" timestamp="2026-11-29T22:33:15" hostname="host" tests="13" failures="0" errors="0" skipped="0" time="258.240">
   <properties>
     <property name="QTestVersion" value="6.12.0"/>
     <property name="QtVersion" value="6.12.0"/>
-    <property name="QtBuild" value="Qt 6.12.0 (x86_64&#x002D;little_endian&#x002D;lp64 shared (dynamic) release build; by GCC 16.2.0)"/>
+    <property name="QtBuild" value="Qt 6.12.0 (x86_64-little_endian-lp64 shared (dynamic) release build; by GCC 16.2.0)"/>
   </properties>
   <testcase name="FerrataMiniAppLogos::initTestCase" classname="ferrata_miniapp_logos" time="0.354">
     <system-out>
