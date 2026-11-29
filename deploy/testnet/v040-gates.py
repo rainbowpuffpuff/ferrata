@@ -10,9 +10,9 @@ The exit status is 0 only when every gate passes; the network must not be moved 
 
   selector         lez/scripts/lez-select.sh knows v0.4.0 (its commit), lez/lockfiles/v0.4.0.patch is a patch, and the
                    selector's own tests pass (lez/scripts/test_lez_select.py, run)
-  guest-records    the 15 LEZ program records (lez/results/v0.4.0/ids-v0.4.0.tsv), the v0.4.0 checkpoint guests'
-                   (checkpoint/results/lez-0-4-0/box1/r0bf-ids.jsonl: checkpoint_b_lez040, checkpoint_lez040,
-                   segment_lez040) and release_31's id in docs/image-ids.md
+  guest-records    the 15 LEZ program records (lez/results/v0.4.0/ids-v0.4.0.tsv), the post-F-1 v0.4.0 checkpoint
+                   guests' (docs/port-v0.4.0/image-ids/desktop-checkpoint-e2bf4168/ids.tsv: checkpoint_b_lez040,
+                   checkpoint_lez040, segment_lez040) and release_31's id in docs/image-ids.md
   programs         --programs DIR (the site's programs, V040-REDEPLOY §2.1): SHA256SUMS holds, and the seven programs the
                    redeploy installs (deploy.sh bundle's four and §3.6's ferrata_names, ferrata_msg, ferrata_msg_v2) and
                    any other recorded one listed are there with the recorded sha256 (so each image id is the recorded one)
@@ -29,8 +29,9 @@ The exit status is 0 only when every gate passes; the network must not be moved 
                    ferrata_attestor and realblocks-crown read v0.4.0's blocks (`layout`), realblocks-crown is the chain
                    build (--parent-state), and checkpoint_b_lez040.bin, checkpoint_lez040.bin and release.bin are the
                    recorded builds
-  rule-b-accepted  e2e/runs/zone-bridge-v040/: the round trip on a v0.4.0 zone reached the releases (finalizeAttested and
-                   both releases mined with status 1), and verify.py lez040-run-zone-bridge's re-check of the record passes
+  rule-b-accepted  e2e/runs/zone-bridge-v040/: the historical pre-F-1 round trip on a v0.4.0 zone reached the releases
+                   (finalizeAttested and both releases mined with status 1), and verify.py lez040-run-zone-bridge's
+                   re-check of that pre-F-1 record passes
   private-attest   e2e/runs/ci-sequencer-attest-v040/: CI's own check stage passes the record (the live driver's private
                    attestation applied on v0.4.0)
   gas-drop         ferrata-gasdrop-setup's functions, each defined once and run on stand-in `ferrata keys` output, read
@@ -97,10 +98,27 @@ def lez_records(root):
     return out
 
 
+CHECKPOINT_RECORD = "docs/port-v0.4.0/image-ids/desktop-checkpoint-e2bf4168/ids.tsv"
+PRE_F1_CHECKPOINT_RECORD = "checkpoint/results/lez-0-4-0/box1/r0bf-ids.jsonl"
+
+
 def checkpoint_records(root):
-    """program name (no .bin) -> (image id, sha256) of the v0.4.0 checkpoint guests' R0BF builds."""
+    """Current deployment pins: post-F-1 checkpoint guests from the desktop R0BF build's TSV.
+
+    The box1 JSONL is deliberately not used here: it records the superseded pre-F-1 programs.
+    """
     out = {}
-    for line in read(root, "checkpoint/results/lez-0-4-0/box1/r0bf-ids.jsonl").splitlines():
+    for line in read(root, CHECKPOINT_RECORD).splitlines():
+        cols = line.split("\t")
+        if len(cols) >= 4 and re.fullmatch(r"0x[0-9a-f]{64}", cols[2]) and re.fullmatch(r"[0-9a-f]{64}", cols[3]):
+            out[cols[1]] = (cols[2], cols[3])
+    return out
+
+
+def pre_f1_checkpoint_records(root):
+    """Historical pre-F-1 pins, only for rechecking the original box1 round trip."""
+    out = {}
+    for line in read(root, PRE_F1_CHECKPOINT_RECORD).splitlines():
         if line.strip():
             e = json.loads(line)
             out[e["program"].removesuffix(".bin")] = (e["image_id"], e["sha256"])
@@ -151,7 +169,7 @@ def gate_guest_records(root, a):
         ck = {}
     for p in CHECKPOINT_PROGRAMS:
         if p not in ck:
-            problems.append(f"no v0.4.0 record of {p} (checkpoint/results/lez-0-4-0/box1/r0bf-ids.jsonl)")
+            problems.append(f"no post-F-1 v0.4.0 record of {p} ({CHECKPOINT_RECORD})")
     if RELEASE_31 not in read(root, "docs/image-ids.md"):
         problems.append("docs/image-ids.md does not name release_31's id")
     if problems:
@@ -514,7 +532,9 @@ def gate_rule_b(root, a):
         journal = read(root, f"{run}/checkpoint/receipts/journal.hex").strip().removeprefix("0x")
     except (FileNotFoundError, ValueError, KeyError) as e:
         return "FAIL", f"the v0.4.0 bridge run's records are incomplete ({type(e).__name__}: {e})"
-    ck = checkpoint_records(root)
+    # This gate rechecks the original, explicitly historical pre-F-1 round trip. Current deployments use
+    # checkpoint_records() and must never take this record's image ids or binary hashes.
+    ck = pre_f1_checkpoint_records(root)
     problems = []
     stages = manifest.get("stages", {})
     missing = [s for s in ("submit", "finalizeAttested", "release-0", "release-1")
@@ -539,8 +559,8 @@ def gate_rule_b(root, a):
         if why:
             problems.append("verify.py lez040-run-zone-bridge refuses the record: " + why)
     if problems:
-        return "FAIL", "the v0.4.0 bridge run: " + "; ".join(problems)
-    return "PASS", (f"checkpoint_b_lez040's checkpoint of blocks {meta['first_block']}..={meta['tip']} accepted by the vault; "
+        return "FAIL", "the historical pre-F-1 v0.4.0 bridge run: " + "; ".join(problems)
+    return "PASS", (f"historical pre-F-1 checkpoint_b_lez040's checkpoint of blocks {meta['first_block']}..={meta['tip']} accepted by the vault; "
                     "both burns released (submit, finalizeAttested, two releases mined); the attestations, burns and "
                     "three Groth16 seals (RISC Zero 3.1.0) re-checked (scripts/verifylib/checks_zone_v040.py)")
 

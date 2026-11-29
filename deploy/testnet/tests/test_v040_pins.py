@@ -10,6 +10,7 @@
 Nothing runs `aws` (a stand-in records the calls), nothing leaves this machine, scratch stays in .scratch/.
 """
 import hashlib
+import importlib.util
 import io
 import json
 import os
@@ -22,6 +23,8 @@ import sys
 import tarfile
 import tempfile
 import unittest
+from types import SimpleNamespace
+from unittest import mock
 
 HERE = pathlib.Path(__file__).resolve().parent
 TESTNET = HERE.parent
@@ -251,7 +254,9 @@ class Gates(Temporary):
         (t / "scripts").mkdir(parents=True, exist_ok=True)
         shutil.copytree(ROOT / "scripts/verifylib", t / "scripts/verifylib")   # rule-b-accepted re-checks the record
         for rel in ("lez/results/v0.4.0/ids-v0.4.0.tsv",
-                    "checkpoint/results/lez-0-4-0/box1/r0bf-ids.jsonl", "docs/image-ids.md", "deploy/testnet/deploy.sh",
+                    "checkpoint/results/lez-0-4-0/box1/r0bf-ids.jsonl",
+                    "docs/port-v0.4.0/image-ids/desktop-checkpoint-e2bf4168/ids.tsv",
+                    "docs/image-ids.md", "deploy/testnet/deploy.sh",
                     "deploy/testnet/deploy-programs.sh", "lez/testnet04/day1.sh", "deploy/testnet/host/bin/ferrata-gasdrop-setup"):
             (t / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(ROOT / rel, t / rel)
@@ -532,6 +537,79 @@ class Gates(Temporary):
                                                     "ab", "692", "0", "applied"] + ["-"] * 15) + "\n")
         _, g = self.gates(t)
         self.assertEqual(g["private-attest"][0], "FAIL")
+
+    def gates_module(self):
+        """Import the gate itself for focused cases whose ELF/layout tools are local stand-ins."""
+        spec = importlib.util.spec_from_file_location("v040_gates_under_test", GATES)
+        module = importlib.util.module_from_spec(spec)
+        with mock.patch.object(sys, "dont_write_bytecode", True):
+            spec.loader.exec_module(module)
+        return module
+
+    def test_current_checkpoint_records_are_post_f1(self):
+        records = self.gates_module().checkpoint_records(ROOT)
+        self.assertEqual(records["checkpoint_b_lez040"],
+                         ("0x839ee9f3080e5061d351ad2abd60615fd362048254a603f0870f3cae809cc61b",
+                          "2f388bdef700b28b361e91285c78b6e05604d4ef30567eab36d7e21da9be777c"))
+        self.assertEqual(records["checkpoint_lez040"],
+                         ("0x250c31cea8db607a4bb0f130603b3369fde3ffbf1259d59cb53157217e38f34f",
+                          "0fbc547ff9e6c9566670ed4d28ba15d496b44310c58a2a015d896ca0de80d23c"))
+        self.assertEqual(records["segment_lez040"][0],
+                         "0xaced869adae255d5595f0f6c4ae20fdb30d2aa9a69a9ca3250bba0df3aa9557d")
+
+    def test_staged_checkpoint_binaries_are_post_f1_and_name_bound(self):
+        """Post-F-1 staged bytes pass; either pre-F-1 guest, or a post-F-1 guest under the other's name, fails.
+
+        The repository retains hashes, not these binaries. Stand-in paths therefore represent files with the actual
+        committed hashes below; sha256 is the test seam, while the gate reads the records without alteration.
+        """
+        m = self.gates_module()
+        t = self.tree()
+        post = {name: b"\x7fELF post-F-1 " + name.encode() for name in ("checkpoint_b_lez040", "checkpoint_lez040")}
+        pre = {name: b"\x7fELF pre-F-1 " + name.encode() for name in post}
+        fingerprints = {
+            post["checkpoint_b_lez040"]: "2f388bdef700b28b361e91285c78b6e05604d4ef30567eab36d7e21da9be777c",
+            post["checkpoint_lez040"]: "0fbc547ff9e6c9566670ed4d28ba15d496b44310c58a2a015d896ca0de80d23c",
+            pre["checkpoint_b_lez040"]: "c6ce9c21ff3175dc5a90e17c207c58fa1de5599c6d65eee10b80da386e8dea9c",
+            pre["checkpoint_lez040"]: "84f9f45da8e43a1edb3b373141c1123f4463604a63039238f98726b281da99ba",
+        }
+
+        bridge, p31 = self.d / "post-f1-bridge", self.d / "post-f1-p31"
+        bridge.mkdir()
+        p31.mkdir()
+        for name in m.BRIDGE_BINARIES:
+            body = b"\x7fELF host tool " + name.encode()
+            (bridge / name).write_bytes(body)
+            (bridge / name).chmod(0o755)
+        args = SimpleNamespace(bridge_bin=str(bridge), programs31=str(p31))
+        real_sha256 = m.sha256
+        release_sha = "d0fdcac9fa71ee87d22014ccfbb90f4ac543ae2559838d85a9dd0315c7cae2ac"
+
+        def staged_sha256(path):
+            if os.path.basename(path) == "release.bin":
+                return release_sha
+            body = pathlib.Path(path).read_bytes() if os.path.isfile(path) else b""
+            return fingerprints.get(body, real_sha256(path))
+
+        def check(bodies):
+            for name, body in bodies.items():
+                (p31 / (name + ".bin")).write_bytes(body)
+            (p31 / "release.bin").write_bytes(b"release stand-in")
+            return m.gate_bridge_binaries(str(t), args)
+
+        with mock.patch.object(m, "run", return_value=(0, "v0.4.0")), \
+                mock.patch.object(m, "chain_build_problem", return_value=""), \
+                mock.patch.object(m, "sha256", side_effect=staged_sha256):
+            self.assertEqual(check(post)[0], "PASS")
+            for label, name, bodies in (
+                    ("pre-F-1 rule B", "checkpoint_b_lez040", {**post, "checkpoint_b_lez040": pre["checkpoint_b_lez040"]}),
+                    ("pre-F-1 rule A", "checkpoint_lez040", {**post, "checkpoint_lez040": pre["checkpoint_lez040"]}),
+                    ("post-F-1 rule A under rule B's name", "checkpoint_b_lez040",
+                     {**post, "checkpoint_b_lez040": post["checkpoint_lez040"]})):
+                with self.subTest(case=label):
+                    status, detail = check(bodies)
+                    self.assertEqual(status, "FAIL")
+                    self.assertIn(f"{name}.bin is not the recorded build", detail)
 
     def test_staged_artifacts(self):
         t = self.tree()
