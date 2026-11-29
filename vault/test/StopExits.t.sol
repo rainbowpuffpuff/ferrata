@@ -603,6 +603,12 @@ contract StopExitsTest is VaultTestBase {
         x = _copyRequest(r);
         x.denomIndex = 2; // 10 ETH: more than the ETH escrow
         _expectExitRevert(x, w, FerrataVault.InsufficientEscrow.selector);
+        x = _copyRequest(r);
+        x.denomIndex = 3; // ETH has three denominations
+        _expectExitRevert(x, w, FerrataVault.InvalidDenominationIndex.selector);
+        x = _copyRequest(r);
+        x.recipient = address(0);
+        _expectExitRevert(x, w, FerrataVault.ZeroRecipient.selector);
 
         vm.prank(admin);
         xv.setGlobalCap(FerrataVault.Direction.Release, 1, 0);
@@ -706,9 +712,9 @@ contract StopExitsTest is VaultTestBase {
         xv.refundAfterStop(6, bob, ETH, 0, keccak256("bob, never imported"), path);
     }
 
-    /// Every other refusal of `refund` holds: an imported leaf, a wrong depositor (the wrong owner), an unknown leaf,
-    /// before the sunset's revocation window has passed, under the global release freeze, a sunset revoked after the
-    /// stop, and the release caps.
+    /// The rest of `refund`'s refusals hold: before the sunset's revocation window has passed, an imported leaf, a wrong
+    /// depositor (the wrong owner), a wrong or out-of-range denomination, an unregistered token, an unknown leaf, the
+    /// global release freeze, escrow short of the refund, and both release buckets (the token's and the global one).
     function test_exits_refund_refusals() public {
         bytes32[32] memory path = _sunsetWithBobOutside();
         _stop();
@@ -726,6 +732,10 @@ contract StopExitsTest is VaultTestBase {
         xv.refundAfterStop(6, bob, ETH, 1, c6, path);
         vm.expectRevert(FerrataVault.UnknownLeaf.selector);
         xv.refundAfterStop(7, bob, ETH, 0, c6, path);
+        vm.expectRevert(FerrataVault.InvalidDenominationIndex.selector);
+        xv.refundAfterStop(6, bob, ETH, 3, c6, path);
+        vm.expectRevert(FerrataVault.TokenNotRegistered.selector);
+        xv.refundAfterStop(6, bob, address(0xBEEF), 0, c6, path);
 
         vm.prank(freezer);
         xv.setReleasesFrozen(true);
@@ -740,6 +750,20 @@ contract StopExitsTest is VaultTestBase {
         xv.refundAfterStop(6, bob, ETH, 0, c6, path);
         vm.prank(admin);
         xv.setTokenCap(ETH, FerrataVault.Direction.Release, UNLIMITED, 0);
+        vm.prank(admin);
+        xv.setGlobalCap(FerrataVault.Direction.Release, 1, 0);
+        vm.expectRevert(FerrataVault.GlobalReleaseCapExceeded.selector);
+        xv.refundAfterStop(6, bob, ETH, 0, c6, path);
+        vm.prank(admin);
+        xv.setGlobalCap(FerrataVault.Direction.Release, UNLIMITED, 0);
+
+        // Escrow short of the refund, as forged burns released after the stop could leave it: escrowed[ETH] (slot 57).
+        bytes32 escrowSlot = keccak256(abi.encode(ETH, uint256(57)));
+        uint256 escrow = xv.escrowed(ETH);
+        vm.store(address(xv), escrowSlot, bytes32(uint256(0.1 ether)));
+        vm.expectRevert(FerrataVault.InsufficientEscrow.selector);
+        xv.refundAfterStop(6, bob, ETH, 0, c6, path);
+        vm.store(address(xv), escrowSlot, bytes32(escrow));
         xv.refundAfterStop(6, bob, ETH, 0, c6, path);
     }
 
