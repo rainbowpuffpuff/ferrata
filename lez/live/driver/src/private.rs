@@ -500,9 +500,12 @@ pub(crate) fn fake_receipt_refusal(sent: Option<(Vec<u8>, Option<String>)>) -> R
     let LeeTransaction::PrivacyPreserving(tx) = &tx else { bail!("the transaction it sent is not a privacy-preserving one") };
     ensure!(dev_mode(), "a fake session runs in RISC Zero's development mode (RISC0_DEV_MODE=1), which this check needs");
     let receipt = tx.witness_set.proof().clone().into_inner();
-    let error = error.ok_or_else(|| anyhow!("the sequencer took the transaction it sent"))?;
-    refusal::fake_receipt_refused(&error, &receipt, tx.has_valid_proof()).map_err(|why| anyhow!(why))?;
-    Ok(error)
+    let submission = match &error {
+        Some(error) => refusal::Submission::Refused(error),
+        None => refusal::Submission::Taken,
+    };
+    refusal::fake_receipt_refused(submission, &receipt, tx.has_valid_proof()).map_err(|why| anyhow!(why))?;
+    Ok(error.unwrap_or_default())
 }
 
 /// LEZ v0.4.0: genesis credits LEZ's private test accounts by publications (`supply_private_account`), not in their
@@ -513,10 +516,11 @@ pub(crate) fn fake_receipt_refusal(sent: Option<(Vec<u8>, Option<String>)>) -> R
 ///
 /// With a fake receipt (`RISC0_DEV_MODE=1` here: phase private-fake, inbound `--private fake`) the session is what it
 /// is on the release candidates, a check that the sequencer verifies receipts, and on v0.4.0 the credit is the first
-/// fake receipt it sends: the credit must be refused (at the RPC, `REFUSED_RECEIPT`, its transaction carrying LEZ's
-/// canonical fake receipt of its message: `fake_receipt_refusal`, LEZ refuses a malformed receipt with the same words;
-/// or dropped after it was taken), and then the note stays unfunded, the session's own fake transaction cannot be built,
-/// and the session ends there (`Ok(false)`). A fake credit that applies
+/// fake receipt it sends: the credit must be refused at the RPC (`REFUSED_RECEIPT`), and its transaction must carry LEZ's
+/// canonical fake receipt of its message (`fake_receipt_refusal`: LEZ refuses a malformed receipt with the same words);
+/// one the sequencer takes fails the check, whatever happens to it later (a verifying v0.4.0 sequencer refuses a fake
+/// receipt at admission; a drop after taking it may be an eviction or a timeout). Then the note stays unfunded, the
+/// session's own fake transaction cannot be built, and the session ends there (`Ok(false)`). A fake credit that applies
 /// (a sequencer in LEZ's development mode, which takes fake receipts) fails the check, unless `sequencer_takes_fakes`
 /// (the private update's session with FERRATA_LIVE_SEQUENCER_DEV_MODE=1): then each fake credit must apply and the
 /// session goes on. `Ok(true)`: the note holds the credits (or none was
@@ -585,17 +589,11 @@ pub(crate) async fn receive_native_credits(
             })
             .await?;
         if fake && !sequencer_takes_fakes {
-            ensure!(
-                outcome.row.status == "dropped",
-                "{step}: a sequencer that verifies receipts must drop a fake one; it {} it (a sequencer in LEZ's \
-                 development mode takes fake receipts: the fake sessions check a verifying sequencer)",
-                outcome.row.status
-            );
-            println!(
-                "{stage} {step}: dropped, as a sequencer that verifies receipts must; the note stays unfunded, so on v0.4.0 \
-                 the session's fake private transaction cannot be built: the fake session ends here"
-            );
-            return Ok(false);
+            // Taken at the RPC: LEZ v0.4.0's admission did not refuse the fake receipt, so it was not verified there; a
+            // later drop (an eviction, no producer, a timeout) is no refusal of it (a sequencer in LEZ's development mode
+            // takes fake receipts: the fake sessions check a verifying sequencer).
+            let why = refusal::fake_receipt_refused(refusal::Submission::Taken, &[], true).err().unwrap_or_default();
+            bail!("{step}: {why} (it was then {} by the sequencer)", outcome.row.status);
         }
         ensure!(outcome.applied(), "{step}: {} {} {}", outcome.row.status, outcome.row.exit, outcome.row.note);
         if fake {

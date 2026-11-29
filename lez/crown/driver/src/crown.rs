@@ -1768,7 +1768,7 @@ fn note_json(i: u64, kind: &str, cid: &Root, vault: &[u8; 20], note: &Note, s_ou
 }
 
 #[cfg(feature = "lez-040")]
-use crate::private::{fake_receipt_refusal, refusal::REFUSED_RECEIPT};
+use crate::private::{fake_receipt_refusal, refusal, refusal::REFUSED_RECEIPT};
 
 /// LEZ v0.4.0: genesis credits LEZ's private test accounts by publications (`supply_private_account`), not in their
 /// notes, and LEZ's wallet pays a private transaction whose public part can fail from the note alone (that keeps its
@@ -1776,10 +1776,10 @@ use crate::private::{fake_receipt_refusal, refusal::REFUSED_RECEIPT};
 /// receives the account's pending native credits into its note, one transaction each (a receipt pays its fee out of
 /// what it credits), each settled before the next, the wallet synced after each. With `--private fake` the session is
 /// a check that the sequencer verifies receipts (as on the release candidates), and the credit is its first fake
-/// receipt: it must be refused (at the RPC, `REFUSED_RECEIPT`, its transaction carrying LEZ's canonical fake receipt of
-/// its message: `private::fake_receipt_refusal`, LEZ refuses a malformed receipt with the same words; or dropped after
-/// it was taken), and then the note stays unfunded and the private claim cannot be built (`Ok(false)`: the session's
-/// caller stops before the claim). A fake credit that applies (a sequencer in LEZ's
+/// receipt: it must be refused at the RPC (`REFUSED_RECEIPT`), its transaction carrying LEZ's canonical fake receipt of
+/// its message (`private::fake_receipt_refusal`: LEZ refuses a malformed receipt with the same words); one the sequencer
+/// takes fails the check, whatever happens to it later. Then the note stays unfunded and the private claim cannot be
+/// built (`Ok(false)`: the session's caller stops before the claim). A fake credit that applies (a sequencer in LEZ's
 /// development mode) fails the check. `Ok(true)`: the note holds the credits, or none was pending.
 #[cfg(feature = "lez-040")]
 async fn receive_native_credits(
@@ -1841,17 +1841,11 @@ async fn receive_native_credits(
             })
             .await?;
         if fake {
-            ensure!(
-                outcome.row.status == "dropped",
-                "{step}: a sequencer that verifies receipts must drop a fake one; it {} it (a sequencer in LEZ's \
-                 development mode takes fake receipts: --private fake checks a verifying sequencer)",
-                outcome.row.status
-            );
-            println!(
-                "[crown-b] {step}: dropped, as a sequencer that verifies receipts must; the note stays unfunded, so on \
-                 v0.4.0 the fake private claim cannot be built"
-            );
-            return Ok(false);
+            // Taken at the RPC: LEZ v0.4.0's admission did not refuse the fake receipt, so it was not verified there; a
+            // later drop (an eviction, no producer, a timeout) is no refusal of it (a sequencer in LEZ's development mode
+            // takes fake receipts: --private fake checks a verifying sequencer).
+            let why = refusal::fake_receipt_refused(refusal::Submission::Taken, &[], true).err().unwrap_or_default();
+            bail!("{step}: {why} (it was then {} by the sequencer)", outcome.row.status);
         }
         ensure!(outcome.applied(), "{step}: {} {} {}", outcome.row.status, outcome.row.exit, outcome.row.note);
         live.sync().await?;
