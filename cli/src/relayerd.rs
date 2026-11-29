@@ -101,6 +101,11 @@ pub struct Cli {
     /// Required relay-fee margin over estimated gas cost in basis points (1,000: cost x 1.10 must fit the fee).
     #[arg(long, env = "FERRATA_PROFIT_MARGIN_BPS", default_value_t = 1_000, global = true)]
     pub profit_margin_bps: u64,
+    /// What one base unit of an ERC-20 is worth in wei, as TOKEN=WEI or TOKEN=WEI/UNITS (WEI per UNITS base units);
+    /// repeat per token. A release paying its relay fee in a token without a rate is refused: its fee, in the token's
+    /// base units, says nothing about the ETH its gas costs. The rate is the operator's own, static policy.
+    #[arg(long = "token-wei-per-unit", value_parser = parse_token_rate, global = true)]
+    pub token_wei_per_unit: Vec<(Address, u128, u128)>,
     /// First block of the vault's events (its deployment block).
     #[arg(long, env = "FERRATA_FROM_BLOCK", default_value_t = 0, global = true)]
     pub from_block: u64,
@@ -289,6 +294,22 @@ fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
     Ok(())
 }
 
+/// `TOKEN=WEI` or `TOKEN=WEI/UNITS` of `--token-wei-per-unit`.
+fn parse_token_rate(text: &str) -> std::result::Result<(Address, u128, u128), String> {
+    let (token, rate) = text.split_once('=').ok_or_else(|| format!("{text:?}: give TOKEN=WEI or TOKEN=WEI/UNITS"))?;
+    let token: Address = token.trim().parse().map_err(|e| format!("{token:?} is not an address: {e}"))?;
+    if token == Address::ZERO {
+        return Err("ETH (address zero) pays its fee in wei and takes no rate".into());
+    }
+    let (wei, units) = rate.split_once('/').unwrap_or((rate, "1"));
+    let wei: u128 = wei.trim().parse().map_err(|e| format!("{wei:?} is not a whole number of wei: {e}"))?;
+    let units: u128 = units.trim().parse().map_err(|e| format!("{units:?} is not a whole number of units: {e}"))?;
+    if units == 0 {
+        return Err("UNITS must be at least 1".into());
+    }
+    Ok((token, wei, units))
+}
+
 /// The chain, vault and relayer account a state directory belongs to (`<state>/identity.json`): written at its first
 /// start, compared at every later one before any record in it is read. Its in-flight transaction, nonce fence and job
 /// records are that chain's; resent under another pin they could spend a nonce or repeat a chain-independent call
@@ -451,6 +472,8 @@ struct Daemon {
     /// `--max-gas`, `--profit-margin-bps`.
     max_gas: u64,
     profit_margin_bps: u64,
+    /// `--token-wei-per-unit`: (wei, units) per token.
+    token_rates: std::collections::BTreeMap<Address, (u128, u128)>,
     /// See [`Fence`]; and the block this round reads at.
     fence: Fence,
     at: Option<u64>,
@@ -734,6 +757,24 @@ impl Daemon {
             self.max_gas
         );
         Ok(tx.with_gas_limit(limit))
+    }
+
+    /// What a release's relay fee is worth in wei: an ETH fee as it is; a token's at its `--token-wei-per-unit` rate,
+    /// rounded down. A paid token release without a rate is refused (a second reviewer's M-1: its fee in base units was
+    /// compared with wei, refusing a 25-USDC fee and paying gas for a worthless token's large one). Zero is zero.
+    fn fee_in_wei(&self, fee: U256, token: Address) -> Result<U256> {
+        if token == eth::ETH || fee.is_zero() {
+            return Ok(fee);
+        }
+        let Some(&(wei, units)) = self.token_rates.get(&token) else {
+            bail!(
+                "refused: the release pays its relay fee in token {token:#x} ({fee} base units) and this relayer has no \
+                 --token-wei-per-unit {token:#x}=WEI[/UNITS] to value it"
+            );
+        };
+        fee.checked_mul(U256::from(wei))
+            .map(|v| v / U256::from(units))
+            .ok_or_else(|| anyhow!("refused: the relay fee's value in wei overflows ({fee} x {wei} / {units})"))
     }
 
     /// A paid release must cover its maximum estimated network cost at the bounded gas limit, including the configured
@@ -1456,7 +1497,8 @@ impl Daemon {
                 let (req, input) =
                     self.r.plan_release(&self.p, v, &relayer::unhex(&journal)?, relayer::unhex(&seal)?.into()).await?;
                 let key = format!("release:{:#x}", req.nullifier);
-                let (rc, via) = self.send(input, "release", &key, name, Some(req.relayFee)).await?;
+                let fee = self.fee_in_wei(req.relayFee, req.token)?;
+                let (rc, via) = self.send(input, "release", &key, name, Some(fee)).await?;
                 self.tokens.insert(req.token);
                 let paid = relayer::relay_fee_paid(&rc, self.r.me);
                 Ok(json!({
@@ -1471,8 +1513,10 @@ impl Daemon {
                 };
                 let receipt: risc0_zkvm::Receipt = serde_json::from_value(receipt).context("not a receipt")?;
                 let journal = receipt.journal.bytes.clone();
-                // The relayer's own checks first: nothing is wrapped for a release it would not send.
-                self.r.plan_release(&self.p, v, &journal, Bytes::new()).await?;
+                // The relayer's own checks first: nothing is wrapped for a release it would not send (a token fee it
+                // cannot value included).
+                let (req, _) = self.r.plan_release(&self.p, v, &journal, Bytes::new()).await?;
+                self.fee_in_wei(req.relayFee, req.token)?;
                 let image = eth::view(&self.p, self.r.vault, IRelayVault::releaseImageIdCall {}, None).await?;
                 let work = self.state.join("wrap").join(hex::encode(&sha2::Sha256::digest(&journal)[..8]));
                 let started = std::time::Instant::now();
@@ -1480,7 +1524,8 @@ impl Daemon {
                 let wrap_s = started.elapsed().as_secs_f64();
                 let (req, input) = self.r.plan_release(&self.p, v, &journal, seal.into()).await?;
                 let key = format!("release:{:#x}", req.nullifier);
-                let (rc, via) = self.send(input, "release", &key, name, Some(req.relayFee)).await?;
+                let fee = self.fee_in_wei(req.relayFee, req.token)?;
+                let (rc, via) = self.send(input, "release", &key, name, Some(fee)).await?;
                 self.tokens.insert(req.token);
                 let paid = relayer::relay_fee_paid(&rc, self.r.me);
                 Ok(json!({
@@ -1774,6 +1819,7 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
         max_fee_per_gas: cli.max_fee_per_gas,
         import_wait: cli.import_wait,
         max_gas: cli.max_gas,
+        token_rates: cli.token_wei_per_unit.iter().map(|&(t, wei, units)| (t, (wei, units))).collect(),
         profit_margin_bps: cli.profit_margin_bps,
         fence: Fence::load(&cli.state),
         at: None,
@@ -1794,6 +1840,8 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
         json!({ "vault": vault, "relayer": me, "chainId": v.chain_id, "configId": v.cid, "finalState": v.final_state,
                 "gasDrops": zone_kind == Some("sequencer"), "zone": zone_kind, "importRoots": cli.import_roots,
                 "importEvery": cli.import_every, "maxGas": d.max_gas, "profitMarginBps": d.profit_margin_bps,
+                "tokenWeiPerUnit": d.token_rates.iter().map(|(t, (w, u))| (format!("{t:#x}"), format!("{w}/{u}")))
+                    .collect::<std::collections::BTreeMap<_, _>>(),
                 "sendVia": d.logos.as_ref().map_or_else(|| json!("plain"), |r| json!({ "path": "logos",
                     "module": crate::logos_send::TX_SENDER, "from": r.from, "fallback": r.fallback })) }),
     );
@@ -2063,6 +2111,7 @@ mod tests {
             import_wait: 0,
             max_gas: 600_000,
             profit_margin_bps: 1_000,
+            token_rates: Default::default(),
             fence: Fence::default(),
             at: None,
             import_roots: false,
@@ -2283,6 +2332,7 @@ mod tests {
             import_wait: 60,
             max_gas,
             profit_margin_bps: 1_000,
+            token_rates: Default::default(),
             fence: Fence::default(),
             at: None,
             import_roots: false,
@@ -2388,6 +2438,43 @@ mod tests {
         let raw = rpc.state.raw.lock().unwrap();
         assert_eq!(raw.len(), 1, "the send was signed");
         assert_eq!(raw[0].chain_id(), Some(31_337), "eth::send signed for the endpoint's later answer");
+        Ok(())
+    }
+
+    /// A second reviewer's M-1: a token fee is valued at the operator's rate before it is compared with the gas cost,
+    /// and a paid token release without a rate is refused, not compared in base units with wei. The six-decimal case
+    /// is the repository's ERC-20 run (fees of 0.25, 2.5 and 25 tokens).
+    #[tokio::test]
+    async fn token_relay_fees_are_valued_at_the_operators_rate_before_the_profit_check() -> Result<()> {
+        let usdc = Address::repeat_byte(0x55);
+        let rpc = Rpc::new(426_340, 1_000_000_000).await;
+        let mut d = daemon(&rpc, "token-fees", 600_000);
+        // 25 tokens (25,000,000 base units) at 1 gwei: no longer compared with 631,666,200,000,000 wei as if it were wei.
+        let unvalued = d.fee_in_wei(U256::from(25_000_000u64), usdc).unwrap_err().to_string();
+        assert!(unvalued.starts_with("refused:") && unvalued.contains("--token-wei-per-unit"), "{unvalued}");
+        assert_eq!(d.fee_in_wei(U256::from(7u64), eth::ETH)?, U256::from(7u64), "ETH's fee is wei");
+        assert_eq!(d.fee_in_wei(U256::ZERO, usdc)?, U256::ZERO, "a zero fee needs no rate");
+        // A token worth 1/3,000 ETH: one base unit (1e-6 token) is 1e18 / 3e9 = 333,333,333 wei.
+        d.token_rates.insert(usdc, (1_000_000_000_000_000_000, 3_000_000_000));
+        let honest = d.fee_in_wei(U256::from(25_000_000u64), usdc)?;
+        assert_eq!(honest, U256::from(8_333_333_333_333_333u64), "25 tokens at 1/3,000 ETH");
+        d.send(Bytes::from_static(&[1]), "release", "release:honest-token", None, Some(honest)).await?;
+        assert_eq!(rpc.broadcast_count(), 1, "an honestly paid token release is sent");
+        Inflight::clear(&d.state)?;
+        let small = d.fee_in_wei(U256::from(250_000u64), usdc)?; // 0.25 tokens: 83,333,333,333,333 wei
+        let error = d.send(Bytes::from_static(&[2]), "release", "release:small-token", None, Some(small)).await.unwrap_err();
+        assert!(format!("{error:#}").contains("83333333333333 wei"), "{error:#}");
+        assert_eq!(rpc.broadcast_count(), 1, "an underpaid token release is not sent");
+        // A token whose base units are many but worthless: a huge fee in base units is worth no wei at all.
+        let dust = Address::repeat_byte(0x66);
+        d.token_rates.insert(dust, (1, 1_000_000_000_000_000_000_000_000));
+        let worthless = d.fee_in_wei(U256::from(10u128.pow(24)), dust)?;
+        assert_eq!(worthless, U256::from(1u64));
+        assert!(d.send(Bytes::from_static(&[3]), "release", "release:dust", None, Some(worthless)).await.is_err());
+        assert_eq!(rpc.broadcast_count(), 1);
+        assert!(parse_token_rate("0x5555555555555555555555555555555555555555=333333333").is_ok());
+        assert!(parse_token_rate("0x5555555555555555555555555555555555555555=1/0").is_err());
+        assert!(parse_token_rate("0x0000000000000000000000000000000000000000=1").is_err(), "ETH takes no rate");
         Ok(())
     }
 

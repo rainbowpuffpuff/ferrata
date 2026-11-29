@@ -91,6 +91,12 @@ register a token of a given kind, or a deployer to misconfigure, is ranked by wh
   unprofitable release are refused before `eth_sendTransaction` with their measured cost and fee in the reason; a
   profitable release is sent with the expected limit bounded by 600,000, its profitability check observed and its gas
   limit recorded. `cd cli && cargo test -p ferrata-cli --lib relayerd`.
+- **Token fees (a second reviewer's M-1).** The check compared a release's relay fee, paid in `r.token`'s base
+  units, with wei: the six-decimal ERC-20 run's fees (0.25 to 25 tokens, 250,000 to 25,000,000 base units) were all
+  refused at 1 gwei, and a token with many worthless base units passed. A token fee is now valued at the operator's
+  `--token-wei-per-unit TOKEN=WEI[/UNITS]` (static operator policy, rounded down) before the comparison; a paid token
+  release without a rate is refused with that reason, before a succinct release is wrapped
+  (`token_relay_fees_are_valued_at_the_operators_rate_before_the_profit_check`).
 - **Residual, not changed.** This targeted fix does not add a fee-per-gas ceiling independent of profitability or an
   opt-in policy for recipients with code; those suggestions from the first review round remain operator-policy work,
   separate from stopping an unbounded or knowingly loss-making send.
