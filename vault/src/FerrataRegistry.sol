@@ -697,6 +697,24 @@ library FerrataRegistry {
         return sha256(bytes.concat(head, body, tail));
     }
 
+    /// @notice FerrataVaultV040's `cancelCandidate`: FerrataVault's (the candidate deleted, `CandidateCancelled`), except
+    ///         that the cancelled candidate's `prover` and `epoch` stay. While the epoch is the same, only that prover can
+    ///         submit the same checkpoint again (FerrataVaultV040.submitCandidate): a watcher that proves cannot cancel
+    ///         an honest candidate and replace it with its own proof (internal review F-1). `submittedAt` is 0, so the
+    ///         entry is no candidate.
+    function cancelCandidateV040(
+        mapping(bytes32 newState => FerrataVault.Candidate) storage candidates,
+        bytes32 newState
+    ) external {
+        FerrataVault.Candidate storage cand = candidates[newState];
+        if (cand.submittedAt == 0) revert FerrataVault.UnknownCandidate();
+        (uint64 tipId, bytes32 tipHash, address prover, uint64 epoch) =
+            (cand.tipId, cand.tipHash, cand.prover, cand.epoch);
+        delete candidates[newState];
+        (cand.prover, cand.epoch) = (prover, epoch);
+        emit FerrataVault.CandidateCancelled(newState, tipId, tipHash);
+    }
+
     /// @notice FerrataVault's `CandidateSubmitted`, emitted by DELEGATECALL (so by the vault), unchanged.
     function emitCandidateSubmitted(FerrataVault.Checkpoint calldata c, uint256 deltaAtSubmit) external {
         emit FerrataVault.CandidateSubmitted(

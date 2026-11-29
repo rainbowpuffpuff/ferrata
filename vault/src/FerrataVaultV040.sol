@@ -16,8 +16,10 @@ import {FerrataVault} from "./FerrataVault.sol";
 ///      `submitCandidate(c, prover, seal)`; the inherited two-argument form reverts. The prover is stored in the
 ///      candidate, and the journal a finalisation re-presents (`finalizeAttested(c)`, and rule (A)'s second proof in
 ///      `finalize`) is hashed with that stored prover, so the finalisation calls take the same `Checkpoint` as
-///      FerrataVault's. The release candidates' checkpoint programs (17-word journals) are for FerrataVault, never
-///      for this vault. The 18-word digest and the two checkpoint events run in FerrataRegistry (EIP-170).
+///      FerrataVault's. A cancellation keeps the candidate's prover for its checkpoint until the epoch moves, so only
+///      that prover can submit it again meanwhile. The release candidates' checkpoint programs (17-word journals) are
+///      for FerrataVault, never for this vault. The 18-word digest, the cancellation and the two checkpoint events run
+///      in FerrataRegistry (EIP-170).
 contract FerrataVaultV040 is FerrataVault {
     /// @notice A candidate for this vault names its checkpoint-fee recipient: `submitCandidate(c, prover, seal)`.
     error ProverRequired();
@@ -42,9 +44,13 @@ contract FerrataVaultV040 is FerrataVault {
         _checkCommittee(c);
         uint256 epoch = _epoch();
         // Resubmitting a live candidate must not restart its wait, nor name another prover; a stale one (built on an
-        // earlier finalState) is replaced.
+        // earlier finalState) is replaced. A candidate cancelled in this epoch keeps its prover (`cancelCandidate`):
+        // only that prover can submit the checkpoint again until the epoch moves.
         Candidate storage existing = candidates[c.newState];
-        if (existing.submittedAt != 0 && existing.epoch == epoch) revert CandidateAlreadySubmitted();
+        if (
+            existing.epoch == epoch
+                && (existing.submittedAt != 0 || (existing.prover != address(0) && existing.prover != prover))
+        ) revert CandidateAlreadySubmitted();
         bytes32 digest = _digestV040(c, bytes32(0), prover);
         verifier.verify(seal, checkpointImageId, digest);
 
@@ -61,6 +67,15 @@ contract FerrataVaultV040 is FerrataVault {
         keylessFrom = uint64(block.timestamp);
         if (mode == Mode.A) _recordBeacon();
         _emitCandidateSubmitted(c);
+    }
+
+    /// @notice FerrataVault's `cancelCandidate` (any watcher or the freeze authority), except that the cancelled
+    ///         candidate's prover stays with its checkpoint while the epoch is the same: a watcher that also proves
+    ///         cannot cancel an honest candidate and submit its own proof of the same checkpoint (F-1). The honest
+    ///         prover's seal can be submitted again by anyone.
+    function cancelCandidate(bytes32 newState) external override {
+        if (msg.sender != freezeAuthority && !_isWatcher(msg.sender)) revert NotWatcher();
+        FerrataRegistry.cancelCandidateV040(candidates, newState);
     }
 
     /// @dev The journal of the candidate `c` names, with `echoNonce` in place of c.echoNonce: hashed with the prover the

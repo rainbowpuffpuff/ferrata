@@ -151,6 +151,51 @@ contract ProverBindingTest is VaultTestBase {
         assertEq(vb.owed(other, ETH), 0);
     }
 
+    /// A watcher that also proves cannot cancel an honest candidate and replace it with its own proof naming itself: the
+    /// cancelled candidate's prover keeps its checkpoint for the epoch. The honest seal can be sent again, by anyone.
+    function test_F1_aWatcherWhoProvesCannotCancelAndReplace() public {
+        FerrataVault.Checkpoint memory c = _nextCheckpoint(vb, ROOT, 0, false);
+        _proveV040(c, prover);
+        _proveV040(c, watcher); // the watcher's own proof of the same checkpoint
+        bytes memory honest = _submission(c, prover);
+        _send(relayer, honest);
+        vm.startPrank(watcher);
+        vb.cancelCandidate(c.newState);
+        vm.expectRevert(FerrataVault.CandidateAlreadySubmitted.selector);
+        vb.submitCandidate(c, watcher, SEAL);
+        vm.expectRevert(FerrataVault.UnknownCandidate.selector);
+        vb.cancelCandidate(c.newState); // nothing live to cancel
+        vm.stopPrank();
+        vm.expectRevert(FerrataVault.UnknownCandidate.selector);
+        vb.finalizeAttested(c); // the kept prover is no candidate
+        _send(bob, honest);
+        assertEq(_candidateProver(c.newState), prover);
+        _finaliseAfterWait(vb, c);
+        _releaseFrom(vb, keccak256("F-1 nullifier, cancel and replace"));
+        assertEq(vb.owed(prover, ETH), fee);
+        assertEq(vb.owed(watcher, ETH), 0);
+    }
+
+    /// The kept prover holds the checkpoint only while the epoch is the same: after another checkpoint is final and
+    /// then revoked (the freeze authority), anyone who proves it may submit it naming itself, as at a first submission.
+    function test_F1_theCancelledProversClaimEndsWithTheEpoch() public {
+        address other = makeAddr("F-1 other prover");
+        FerrataVault.Checkpoint memory c = _nextCheckpoint(vb, ROOT, 0, false);
+        FerrataVault.Checkpoint memory x = _nextCheckpoint(vb, keccak256("F-1 other root"), 0, false);
+        _proveV040(c, prover);
+        _proveV040(c, other);
+        _proveV040(x, other);
+        _send(prover, _submission(c, prover));
+        vm.prank(watcher);
+        vb.cancelCandidate(c.newState);
+        _send(other, _submission(x, other));
+        _finaliseAfterWait(vb, x);
+        vm.prank(freezer);
+        vb.revokeFrom(0); // finalState is the parent again, in a new epoch
+        _send(other, _submission(c, other));
+        assertEq(_candidateProver(c.newState), other);
+    }
+
     /// A front-runner that copies the seal and names itself changes word 17: the verifier refuses. The unchanged
     /// submission is permissionless and pays the proof's prover, not its sender.
     function test_F1_anotherProverNeedsAnotherProof() public {

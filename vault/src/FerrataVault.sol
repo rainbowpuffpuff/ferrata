@@ -1035,7 +1035,7 @@ contract FerrataVault is ReentrancyGuardTransient {
     ///         new wait, so a cancellation costs an honest prover one wait. Any watcher or the freeze authority (D13).
     ///         Rule (A): when the tip is not in an honest node's final tier by submittedAt + Δ_g, or the key set is not
     ///         the live one; rule (B): when the tip is not already final at submission.
-    function cancelCandidate(bytes32 newState) external {
+    function cancelCandidate(bytes32 newState) external virtual {
         if (msg.sender != freezeAuthority && !_isWatcher(msg.sender)) revert NotWatcher();
         FerrataRegistry.cancelCandidate(candidates, newState);
     }
