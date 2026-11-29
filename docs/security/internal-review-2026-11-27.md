@@ -31,7 +31,7 @@ merge with ADR 0048's vault of 27 November 2026 moved them again.
 verifier check, and in part the monitor's command environment and `admin.sh`). Three fee-code findings went to the fee
 rewrite (ADR 0048, branch `f13-lez`) unchanged. On 29 November 2026 F-1 was fixed for LEZ v0.4.0's checkpoint programs
 and their vault only, with a test that fails on `d86b4eb0` (section 2); it stays open on rc3. Later on 29 November 2026
-C-4's remaining code paths (timeouts, inherited key material and host key setup) were fixed as recorded below;
+C-4's remaining code paths (timeouts, inherited key material and host key setup) and C-5 were fixed as recorded below;
 C-4's parent-process `/proc` caveat remains an operator configuration requirement, not something `unsetenv` can
 guarantee away. The rest are documented below with the reason they were not fixed tonight.
 
@@ -46,7 +46,7 @@ guarantee away. The rest are documented below with the reason they were not fixe
 | F-1 | Low | vault, fee code | A cancelled or revoked candidate's public seal can be resubmitted by anyone, who then takes its checkpoint fees | **fixed on the LEZ v0.4.0 path** (`e2bf4168`, `8b468ca6`, 29 Nov 2026: the v0.4.0 checkpoint programs name the fee recipient, `FerrataVaultV040` pays it; a watcher that also proves can still cancel and replace with its own proof, section 2); **open on rc3** (FerrataVault v5 and the release candidates' programs, unchanged) |
 | V-1 | Low | vault | A token the admin registers with a large `unitWeight` can use the shared global release bucket up, floor or not | documented |
 | C-4 | Low | monitor | The watcher key in `--key-env` is inherited by every `sh -c` child; node and alert commands have no timeout | **fixed in code**: `--command-timeout` and environment/file-only key delivery, `command_timeout.rs`, `child_env.rs`, `test_bridge_keys.sh`; the parent's `/proc` needs the documented operator credential setup |
-| C-5 | Low | `deploy.sh` | A Hoodi or Holesky RPC is routed through the Sepolia proxy | open |
+| C-5 | Low | `deploy.sh` | A Hoodi or Holesky RPC is routed through the Sepolia proxy | **fixed**: `pubnet_deployment_network`, `test-deploy-network.sh` |
 | C-6 | Low | `admin.sh` | No chain or code check (an action on an empty address reports success); `--password` on argv; global caps shown as ETH | **code check fixed** (`17c95788`); the rest open |
 | C-7 | Low | relayer | No replacement of a stuck transaction; a job is booked at the first receipt | open |
 | C-8 | Low | monitor, relayer, `admin.sh` | The chain id is not pinned | open |
@@ -177,6 +177,17 @@ register a token of a given kind, or a deployer to misconfigure, is ranked by wh
   environment/argv capture: the password only reaches its prompt, launcher output is discarded, and the key/password
   files are `0600`.
 
+### C-5 (Low) — only Sepolia uses the Sepolia proxy
+
+- **Fix (29 November 2026).** `scripts/pubnet.sh`'s `pubnet_deployment_network`, called by
+  `vault/script/deploy.sh`, selects `sepolia` only for chain id 11155111. A non-Sepolia loopback RPC selects `local`;
+  `pubnet.py` then uses only that loopback endpoint. Hoodi (560048), Holesky (17000), and every other non-loopback
+  chain are refused before proxy startup rather than being sent to Sepolia's endpoint list. The test deployments on
+  local chain id 31337 and Sepolia-id forks remain supported.
+- **Test.** `vault/script/test-deploy-network.sh`: direct routing cases plus the real `deploy.sh` with stand-in `cast`
+  and proxy launcher. Sepolia records `--network sepolia`; Hoodi and Holesky name their chain id in a refusal and leave
+  the proxy-call record empty. No network is used.
+
 ### F-1 (Low), on the LEZ v0.4.0 path only — the checkpoint fee follows the proof, not its sender
 
 - **Where.** `vault/src/FerrataVault.sol` `submitCandidate` stores `prover: msg.sender`; the checkpoint journal (17
@@ -267,9 +278,6 @@ candidate recorded (`FerrataRegistry.releaseFeesAndPayouts`).
   (`FerrataRegistry.sol:68`, `:448`; `FerrataVault.sol:1486-1497`). Needs a malicious admin and its own token on LEZ.
   Fix needs a design decision (per-token reservations of the floor, or a weight bound against it); written into
   `vault/README.md`'s note on the floor.
-- **C-5 (Low), `vault/script/deploy.sh:52-59`.** The chain id is read from the RPC but the network proxy is always
-  `pubnet_up sepolia`, so a Hoodi or Holesky deployment would be routed to Sepolia's endpoints (by reading
-  `scripts/pubnet.py`; not run). Fix: map the chain id to its network, refuse others.
 - **C-6 (Low), `vault/script/admin.sh`; the code check fixed, the rest open.** No code check before an action: the
   dry run is a `cast call`, which an address without code answers with nothing, printed "OK (no return value)", and
   `--send` reported success. Fixed: `run_action` refuses an address without code before the dry run; the anvil
@@ -354,6 +362,7 @@ cd vault && forge test --match-path 'test/{real/Rc3JournalWords,invariant/Entitl
 bash vault/script/test-check-verifier-local.sh                    # anvil
 bash vault/script/test-admin.sh                                   # anvil; C-6
 cd monitor && cargo test --locked --test nonce --test child_env --test command_timeout   # nonce: anvil
+bash vault/script/test-deploy-network.sh                              # C-5, no network
 bash deploy/testnet/tests/test_bridge_keys.sh                        # C-4 host setup, throwaway key only
 python3 -I deploy/testnet/tests/test_units.py
 python3 -I scripts/verify.py r8-risc0-selectors r8-phase-split && python3 -I scripts/test_verify_sec.py

@@ -75,6 +75,26 @@ pubnet_up() {
   trap pubnet_down EXIT
 }
 
+# deploy.sh's network, selected from the chain it read before proxy startup. Sepolia is the only public network with
+# configured endpoints here. A loopback RPC is a local chain or fork: pubnet.py uses only that endpoint and cannot fall
+# through to a public network's endpoints, whatever development chain id it has.
+pubnet_deployment_network() {
+  local chain="$1" rpc="$2"
+  if [ "$chain" = 11155111 ]; then
+    printf 'sepolia\n'
+    return 0
+  fi
+  case "$rpc" in
+    *://localhost|*://localhost:*|*://localhost/*|*://127.0.0.1|*://127.0.0.1:*|*://127.0.0.1/*|\
+    *://\[::1\]|*://\[::1\]:*|*://\[::1\]/*)
+      printf 'local\n'
+      return 0
+      ;;
+  esac
+  echo "deploy.sh: chain id $chain is not Sepolia (11155111); refusing to use Sepolia's public proxy" >&2
+  return 1
+}
+
 pubnet_down() {
   if [ -n "$PUBNET_PID" ]; then kill "$PUBNET_PID" 2>/dev/null || true; wait "$PUBNET_PID" 2>/dev/null || true; fi
   PUBNET_PID=""
