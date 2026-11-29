@@ -15,7 +15,7 @@ The runs, and the tree each tested:
   base, where the rc3 selection did not build. rc1: 68 binaries ran before the box's time limit, all passed.
 - **rerun1** (`suites/rerun1-v040.txt`): the 12 on 41614cfe plus the fixes of 04:04Z.
 - **rerun2** (`suites/rerun2-*.txt`): the 13 changed binaries on d0991d33's tree before the comment edits and
-  `#[ignore]`s of the outside worker's review 7 (lez040_guards then failed 4 of 5: see below); rc1 also its remaining updater binaries
+  `#[ignore]`s of a second reviewer's review 7 (lez040_guards then failed 4 of 5: see below); rc1 also its remaining updater binaries
   but `recorded` (still running when this was written).
 - **rerun3** (`suites/rerun3-v040.txt`): lez040_guards with its fixture fixed (the clock, bridge escrow and registry
   accounts put in the state; review round 2's finding): 5 of 5.
