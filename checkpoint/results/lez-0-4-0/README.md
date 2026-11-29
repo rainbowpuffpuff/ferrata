@@ -1,5 +1,11 @@
 # The checkpoint guests for LEZ v0.4.0 zones: their image ids
 
+**Superseded on 29 November 2026 (internal review F-1, ADR 0063):** the two checkpoint guests now commit the
+checkpoint-fee recipient as journal word 17 (input: the rule's input, then 20 bytes), with new ids, `checkpoint_lez040`
+`0x250c31ce…f34f` and `checkpoint_b_lez040` `0x839ee9f3…c61b`
+([`docs/port-v0.4.0/image-ids/desktop-checkpoint-e2bf4168/`](../../../docs/port-v0.4.0/image-ids/desktop-checkpoint-e2bf4168/));
+`segment_lez040` keeps its id. This record is of the pre-F-1 programs, kept as built; no vault is to pin them.
+
 The three guests of [`checkpoint/guests-lez-0-4-0/`](../../guests-lez-0-4-0/Cargo.toml), built by
 `checkpoint/methods-segment-lez-0-4-0` and `checkpoint/methods-lez-0-4-0` with checkpoint-core's feature `lez-0-4-0`
 (LEZ v0.4.0's block layout, `a255b42c`; Mantle transactions of Logos Blockchain 0.4.0-rc.2, which carry the zone's fork
