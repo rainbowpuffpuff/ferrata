@@ -2542,6 +2542,48 @@ mod tests {
         Ok(())
     }
 
+    // A fake Logos Core for the route through tx_sender_module: every call it saw, and a broadcast for every request.
+    static LOGOS_SEEN: Mutex<Vec<(String, Value)>> = Mutex::new(Vec::new());
+
+    fn logos_fake(_module: &str, method: &str, args: &Value, _t: Duration) -> std::result::Result<String, String> {
+        LOGOS_SEEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push((method.to_string(), args.clone()));
+        Ok(match method {
+            "send" => json!({ "ok": true, "pending": true, "requestId": "r1", "handle": "h1" }),
+            "send_status" => json!({ "ok": true, "status": "broadcast", "final": true, "hashes": [HASH], "hash": HASH }),
+            other => json!({ "ok": false, "error": format!("the fake answers no {other}") }),
+        }
+        .to_string())
+    }
+
+    /// A second reviewer's L-2: the route through `tx_sender_module` is priced too (an unpaying release asks the module
+    /// nothing) and its request carries the bounded gas limit, as the module's decimal string, and the pinned chain.
+    #[tokio::test]
+    async fn the_logos_route_is_priced_and_its_request_carries_the_bounded_gas_limit() -> Result<()> {
+        let rpc = Rpc::new(426_340, 1_000_000_000).await;
+        let mut d = daemon(&rpc, "logos-route", 600_000);
+        d.logos = Some(crate::logos_send::Route {
+            call: logos_fake,
+            chain_id: 31_337,
+            from: d.r.me,
+            purpose: "Ferrata relayer",
+            fallback: false,
+            approval_timeout: Duration::from_secs(5),
+        });
+        LOGOS_SEEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clear();
+        let error = release(&mut d, 1_000_000_000_000).await.unwrap_err();
+        assert!(format!("{error:#}").contains("not profitable at the current gas price"), "{error:#}");
+        assert!(LOGOS_SEEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).is_empty(), "the module was asked");
+        let (_, via) = release(&mut d, 10_000_000_000_000_000).await?;
+        assert!(matches!(via, crate::logos_send::Via::Logos { .. }), "{via:?}");
+        let seen = LOGOS_SEEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
+        let (_, args) = seen.iter().find(|(m, _)| m == "send").expect("a send request");
+        let request: Value = serde_json::from_str(args[0].as_str().expect("the request as a string"))?;
+        assert_eq!(request["calls"][0]["gasLimit"], "574242", "{request}");
+        assert_eq!(request["chainId"], 31_337, "{request}");
+        assert_eq!(rpc.broadcast_count(), 0, "the module broadcast it, not the relayer");
+        Ok(())
+    }
+
     /// A second reviewer's L-1: a lost transaction journaled with a gas limit above a --max-gas lowered since is resent
     /// at the limit it was accepted with, not left to stop every later duty.
     #[tokio::test]
