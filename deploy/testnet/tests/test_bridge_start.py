@@ -135,6 +135,38 @@ fi
             "ferrata-bridge-prover.service": "active",
         })
 
+    def test_a_new_vault_moves_the_old_vaults_relayer_and_watcher_state_aside(self):
+        # The relayer refuses a state directory bound to another vault (identity.json) and the monitor a state file of
+        # another vault: a redeploy must not leave both units restarting for good. Same vault: nothing moves.
+        bridge = self.d / "bridge"
+        state = bridge / "relayer/state"
+        state.mkdir(parents=True)
+        (state / "identity.json").write_text("{}")
+        watcher = bridge / "watcher/monitor-state.json"
+        watcher.parent.mkdir(parents=True)
+        watcher.write_text("{}")
+        self.env_file.write_text(f"FERRATA_CHECKPOINT_PROVER={PROVER}\nFERRATA_VAULT={VAULT.upper().replace('0X', '0x')}\n")
+        result = self.start()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(json.loads(result.stdout)["archived"], [])
+        self.assertTrue(state.is_dir() and watcher.is_file(), "the same vault's state was moved")
+        self.assertNotIn("stop ", self.systemctl_log.read_text())
+        old = "0x" + "99" * 20
+        self.env_file.write_text(f"FERRATA_CHECKPOINT_PROVER={PROVER}\nFERRATA_VAULT={old}\n")
+        self.systemctl_log.unlink()
+        result = self.start()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        archived = json.loads(result.stdout)["archived"]
+        self.assertEqual(len(archived), 2, archived)
+        self.assertFalse(state.exists() or watcher.exists(), "the old vault's state is still where the units read it")
+        for path in archived:
+            self.assertIn(f".vault-{old}-", path)
+            self.assertTrue(pathlib.Path(path).exists())
+        self.assertTrue((pathlib.Path(archived[0]) / "identity.json").exists(), "kept, not deleted")
+        log = self.systemctl_log.read_text().splitlines()
+        self.assertTrue(log[0].startswith("stop "), log)
+        self.assertTrue(any(line.startswith("enable --now") for line in log[1:]), log)
+
     def test_a_prover_from_the_environment_is_saved_for_the_checkpoint_job(self):
         # Review round 1: the start accepted a prover exported in the operator's shell and wrote none, so the
         # checkpoint job (bridge.env only) found no recipient. The checked recipient is saved, once.

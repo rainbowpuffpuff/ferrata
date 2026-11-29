@@ -97,7 +97,9 @@ Then, in order: the owner funds the watcher and the relayer (about 0.05 Sepolia 
 `deploy_sepolia.py --params params.json --watchers <watcher> --freeze-authority <their key> --expect-vault <VAULT>`
 (`--dry` first); and one command starts the services: `ferrata-bridge-start --vault <VAULT>` (it reads the chain id,
 the vault's code, its slot 2 against `lezConfigId`, the deployment block and both balances, writes
-`/etc/ferrata/bridge.env`, enables and starts the three units). The prover client calls `prove_bytes` of the Modal app
+`/etc/ferrata/bridge.env`, enables and starts the three units; for a vault other than the one `bridge.env` named, it
+first stops them and moves the relayer's `state/` and the watcher's `monitor-state.json` aside under the old vault's
+name, since both refuse another vault's). The prover client calls `prove_bytes` of the Modal app
 `ferrata-prover` deployed in a workspace that holds no secret, with that workspace's token in
 `/etc/ferrata/bridge-prover.env` (root, mode 600). The LEZ side follows the vault: `ferrata-bridge-lez-init --send`
 (the bridge program's `Init` pairing the configuration with the vault's slot 2, and ETH's `Register`, under a finalized

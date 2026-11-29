@@ -18,6 +18,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 import urllib.request
 
 BRIDGE_DIR = os.environ.get("FERRATA_BRIDGE_DIR", "/var/lib/ferrata/bridge")
@@ -124,6 +125,26 @@ def main():
     if a.dry:
         print(json.dumps({"ok": True, "dry": True, **out}))
         return
+    # Another vault than bridge.env's: the relayer's state directory and the watcher's state file are the old vault's,
+    # and both daemons refuse another vault's (the relayer's identity.json, the monitor's state file), so a redeploy
+    # would leave them restarting for good. The units are stopped (a running one would keep the old vault's settings),
+    # and both are moved aside, kept under the old vault's name.
+    old_vault = None
+    try:
+        with open(ENV) as f:
+            for line in f:
+                if line.startswith("FERRATA_VAULT="):
+                    old_vault = line.strip().split("=", 1)[1]
+    except FileNotFoundError:
+        pass
+    out["archived"] = []
+    if old_vault and old_vault.lower() != vault:
+        subprocess.run(["systemctl", "stop", *UNITS], check=True)
+        suffix = f".vault-{old_vault.lower()}-{int(time.time())}"
+        for path in (os.path.join(BRIDGE_DIR, "relayer", "state"), os.path.join(BRIDGE_DIR, "watcher", "monitor-state.json")):
+            if os.path.exists(path):
+                os.rename(path, path + suffix)
+                out["archived"].append(path + suffix)
     managed = ("FERRATA_ETH_RPC=", "FERRATA_VAULT=", "FERRATA_CHAIN_ID=", "FERRATA_FROM_BLOCK=")
     if prover is not None:  # the recipient checked above, saved for the checkpoint job (it reads bridge.env, not this
         managed += ("FERRATA_CHECKPOINT_PROVER=",)  # shell's environment)
