@@ -145,6 +145,24 @@ LEZ_CORE_REPO=logos-blockchain/logos-execution-zone-module
 LEZ_CORE_REV=cc73ebfe0857705cfc1c3b29743fb6c8c6aebd82
 LEZ_CORE_PATCH="$REPO/modules/patches/lez_core-cc73ebf-authorizes-public-pda.patch"
 
+# RISC Zero's recursion circuit for risc0-circuit-recursion 4.0.4 (RISC Zero 3.0.5, LEZ v0.4.0-rc1's), which LEZ's flake
+# fetches as a fixed-output derivation from risc0-artifacts' S3 bucket. That URL answers 403 since November 2026, and
+# with it lez_core's build fails in logos-execution-zone-core-ffi's inputs (modules/results/lez-core-v04-2026-11-29/).
+# The same bytes are in RISC Zero's own repository (Git LFS, tag v3.0.5, risc0/circuit/recursion/src/recursion_zkr.zip):
+# fetched from there, checked against the sha256 the crate and the flake pin, and added to the Nix store as that
+# derivation's output (nix-store --add-fixed: the path is the derivation's own), so that nothing is fetched from the
+# dead URL. No pin changes.
+ZKR_SHA256=744b999f0a35b3c86753311c7efb2a0054be21727095cf105af6ee7d3f4d8849
+ZKR_URL=https://media.githubusercontent.com/media/risc0/risc0/v3.0.5/risc0/circuit/recursion/src/recursion_zkr.zip
+seed_zkr() {
+  local f="$T/zkr/$ZKR_SHA256.zip"; mkdir -p "$T/zkr"
+  if [ ! -f "$f" ] || [ "$(sha256sum "$f" | cut -c1-64)" != "$ZKR_SHA256" ]; then
+    curl -fsSL --retry 3 -o "$f.part" "$ZKR_URL" && mv -f "$f.part" "$f"
+  fi
+  [ "$(sha256sum "$f" | cut -c1-64)" = "$ZKR_SHA256" ] || { echo "$ZKR_URL: not sha256 $ZKR_SHA256"; return 1; }
+  nix-store --add-fixed sha256 "$f"
+}
+
 # Saves the box's /nix to the volume (the setup script restores it in the next container).
 save_nix() {
   [ -d /vol ] || return 0   # the build box's volume; a machine with a lasting /nix has nothing to save
@@ -165,6 +183,7 @@ build_lezcore() {
           else say "$name: FAILED ($(( $(date +%s) - t0 )) s)"; grep -a -E -A5 '^error|error:|FAILED' "$L/$name.log" | tail -n 25; failed="$failed $name"; fi; }
   [ -x "$T/bin/seqnet-chain" ] && [ "$T/bin/seqnet-chain" -nt "$REPO/cli/src/bin/seqnet_chain.rs" ] \
     || try seqnet-chain bash -c "cd '$REPO/cli' && CARGO_TARGET_DIR='$TGT' cargo build --release --features seqnet --bin seqnet-chain && cp '$TGT/release/seqnet-chain' '$T/bin/'"
+  if [ "$stage" != rest ] || [ ! -e "$T/logos/lgx-lez_core-patched" ]; then try risc0-zkr seed_zkr; fi
   if [ "$stage" != rest ] && [ ! -e "$T/logos/lgx-lez_core-upstream" ]; then
     try lez_core-upstream "${NB[@]}" "github:$LEZ_CORE_REPO/$LEZ_CORE_REV#lgx" -o "$T/logos/lgx-lez_core-upstream"
     [ -e "$T/logos/lgx-lez_core-upstream" ] && save_nix
