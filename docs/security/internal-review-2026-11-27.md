@@ -261,6 +261,9 @@ register a token of a given kind, or a deployer to misconfigure, is ranked by wh
     add at most two command deadlines, whatever the number of nodes and alerts
     (`daemon::tests::a_poll_waits_for_its_slowest_node_and_pages_after_its_decisions_within_one_deadline`: two hung
     nodes and a hung pager; it fails with the nodes read in turn, with the pages sent inline, and without the budget).
+  - *A third reading of these fixes.* A critical alert (a cancellation, a pause, a revocation, `would-cancel`) owed
+    to the alert command is written to the state file at once rather than at the poll's save, which a crash between
+    them lost (`daemon::tests::a_critical_alert_is_saved_at_once`).
 
 ### C-5 (Low) — only Sepolia uses the Sepolia proxy
 

@@ -113,6 +113,13 @@ impl Ctx {
         if log || cmd {
             let u = Undelivered { line, level, seq, log, cmd, attempts: 0, next_at: 0, last_error: None };
             self.store.undelivered.insert(key, u);
+            // A critical alert (a cancellation, a pause, a revocation, would-cancel) is on disk before the monitor
+            // sends anything else: a crash before the poll's save lost it (a second review of the fixes).
+            if level == Level::Critical {
+                if let Err(e) = self.save() {
+                    eprintln!("monitor: saving the state after a critical alert: {e:#}");
+                }
+            }
         }
     }
 

@@ -418,6 +418,21 @@ async fn a_resubmission_after_an_upgrade_is_tracked_again() {
     assert_eq!((t.submitted_log, t.first_seen_at), (Some((130, 0)), T0), "a pending entry was reset by a read");
 }
 
+/// A second review of the fixes: a critical alert owed to the alert command is in the state file at once, not only at
+/// the poll's save (a crash in between lost it); a warning waits for that save.
+#[tokio::test]
+async fn a_critical_alert_is_saved_at_once() {
+    let (mut ctx, _rpc, _log) = fixture("critical-saved");
+    ctx.alerts.cmd = Some("true".into());
+    ctx.alerts.cmd_level = Some(Level::Info);
+    let _ = std::fs::remove_file(&ctx.cfg.state);
+    ctx.raise(None, Level::Warn, "node-unreadable", T0, json!({}));
+    assert!(!ctx.cfg.state.exists(), "a warning is saved with the poll");
+    ctx.raise(None, Level::Critical, "cancelled", T0, json!({ "newState": "x" }));
+    let saved = std::fs::read_to_string(&ctx.cfg.state).expect("the critical alert's save");
+    assert!(saved.contains("cancelled#") && saved.contains("node-unreadable#"), "{saved}");
+}
+
 fn submission(new_state: H32, tip: u8, block: u64, log_index: u64) -> VaultEvent {
     VaultEvent::Submitted {
         candidate: crate::check::Candidate {
