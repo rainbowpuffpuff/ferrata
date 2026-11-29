@@ -219,6 +219,9 @@ mod v040 {
         let bare = rule.encode();
         assert_eq!(decode_input_or_bare(&bare).unwrap().1, None);
         assert_eq!(decode_input_or_bare(&bound).unwrap().1, Some(PROVER));
+        let corrupt = &bare[..bare.len() / 2];
+        let e = decode_input_or_bare(corrupt).err().expect("half a rule input does not decode").to_string();
+        assert!(e.contains("neither a bare rule input ("), "both decodings' errors named: {e}");
         assert_eq!(deployment_of(&decode_input_or_bare(&bound).unwrap().0.config), deployment_of(&rule.config));
         let a = zone_k3();
         let steps: [(&str, Box<dyn Fn(&[u8]) -> Vec<u8>>); 3] = [

@@ -1506,11 +1506,21 @@ pub fn encode_input(input: &CheckpointInputB<'_>, prover: InputProver) -> Result
 /// carry one. A bare input is tried first: the rule's strict decoding refuses trailing bytes, so a complete input is
 /// never taken for a bare one.
 pub fn decode_input_or_bare(bytes: &[u8]) -> Result<(CheckpointInputB<'_>, Option<InputProver>)> {
-    if let Ok(input) = CheckpointInputB::decode(bytes) {
-        return Ok((input, None));
+    let bare = match CheckpointInputB::decode(bytes) {
+        Ok(input) => return Ok((input, None)),
+        Err(e) => e,
+    };
+    #[cfg(not(feature = "lez-0-4-0"))]
+    {
+        Err(anyhow!("base input: {bare:?}"))
     }
-    let (input, prover) = decode_input(bytes)?;
-    Ok((input, Some(prover)))
+    #[cfg(feature = "lez-0-4-0")]
+    {
+        // Both errors: a corrupt bare input would otherwise be reported as the prover split's failure.
+        let (input, prover) = decode_input(bytes)
+            .map_err(|e| anyhow!("neither a bare rule input ({bare:?}) nor a rule input followed by its prover ({e})"))?;
+        Ok((input, Some(prover)))
+    }
 }
 
 /// Encode what [`decode_input_or_bare`] decoded in the same form: with its prover restored, or bare.
