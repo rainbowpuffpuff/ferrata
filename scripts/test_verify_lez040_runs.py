@@ -963,6 +963,16 @@ class Lez040CiRunWhereTests(unittest.TestCase):
                                  ["success", "success"])
         self.assertEqual(checks_lez040_runs._step_conclusion("always()", "desktop"), "success")
 
+    def test_a_command_as_githubs_runners_run_it(self):
+        # desktop.sh isolate runs its command as it is off the desktop runners; nothing else is rewritten
+        h = checks_lez040_runs._hosted_command
+        self.assertEqual(h('TMPDIR="$RUNNER_TEMP" ../scripts/ci/desktop.sh isolate attestor/zone-v040.sh vote a b'),
+                         'TMPDIR="$RUNNER_TEMP" attestor/zone-v040.sh vote a b')
+        self.assertEqual(h("scripts/ci/desktop.sh isolate cli/v040/ci-roundtrip.sh run x"), "cli/v040/ci-roundtrip.sh run x")
+        for same in ("scripts/ci/desktop.sh prepare", "other/desktop.sh isolate x", "xscripts/ci/desktop.sh isolate x",
+                     "attestor/zone-v040.sh vote a b"):
+            self.assertEqual(h(same), same)
+
     def test_a_skipped_step_is_held_to_the_runner(self):
         # the run at 51a246c2 (no step guarded there): a step skipped fails on either kind of runner
         def change(record, where):

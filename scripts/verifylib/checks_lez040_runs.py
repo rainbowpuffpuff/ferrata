@@ -1272,6 +1272,12 @@ CI_ZONE_JOB_INPUTS = ("checkpoint/attestor/zone-bundle.sh", "checkpoint/attestor
                       "scripts/fetch-upstream.sh", "scripts/ci/install-risc0.sh", ".github/workflows/sequencer.yml")
 
 
+def _hosted_command(run: str) -> str:
+    """A step's run text as GitHub's runners run it: `[VAR=value ...] [../]scripts/ci/desktop.sh isolate CMD...` is
+    CMD with the same variables there (desktop.sh execs it unchanged off the desktop runners)."""
+    return re.sub(r"(^|\s)(?:\.\./)*scripts/ci/desktop\.sh isolate ", r"\1", run, count=1)
+
+
 def _zone_job_steps(workflow: str) -> list:
     """sequencer-zone-v040's steps as written (names, run texts, working directories, timeouts, env), its comments out."""
     job = workflow.split("\n  sequencer-zone-v040:\n", 1)[-1].split("\n\n  # ", 1)[0]
@@ -1299,6 +1305,11 @@ def _ci_zone_record(ctx, rel: str):
     workflow = _text(ctx, ".github/workflows/sequencer.yml")
     job = workflow.split("\n  sequencer-zone-v040:\n", 1)[-1].split("\n\n  # ", 1)[0]
     runs = [ln.split("run: ", 1)[1].strip() for ln in job.splitlines() if ln.strip().startswith("run: ")]
+    # The commands as GitHub's runners run them (and the box, which runs what they do): not the desktop runners' own
+    # step (its `if:` DESKTOP_IF), and a command under scripts/ci/desktop.sh isolate as it is, which is what isolate runs
+    # on GitHub's runners (a network namespace of its own only on the desktop runners).
+    desktop_only = {w[1] for w in _workflow_steps(workflow, "sequencer-zone-v040") if w and w[2] == DESKTOP_IF}
+    runs = [_hosted_command(r) for r in runs if r not in desktop_only]
     # The runner's own setup, which the box has already (the README says so): disk space, apt packages, toolchains.
     setup = [r for r in runs if r.startswith(CI_ZONE_SETUP)]
     runs = [r for r in runs if not r.startswith(CI_ZONE_SETUP)]
