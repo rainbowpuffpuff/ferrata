@@ -58,7 +58,7 @@ RISC Zero 3.0.x is under advisory: the [security note](security/risc0-groth16-ad
 | RISC Zero's proof system (and LEZ's privacy circuit) | that every accepted proof is true | anything a proof gates | caps and freezes; the emergency stop once a proof of unsoundness for the all-zero claim is published, which did not happen under RISC Zero's advisory of 11 November 2026 (§5) | §5 |
 | Ferrata's own code (core, programs, guests, vault) | everything | depends on the bug | caps, freezes, `revokeFrom`; immutability means no fix in place | §6 |
 | Admin and freeze authority (multisigs) | liveness only: they cannot move escrow or accept anything | denial of service | freezes lapse after `maxFreeze` (immutable: 30 days by default on the vault, a 30-day constant on LEZ); keyless retirement; 14-day public role changes | §4 |
-| Until milestone B1: nobody who knows a public-kind deposit's `s` creates a second configuration of the same vault and chain, and nobody fills a destination's `holder(dest)` | that every public-kind deposit can be claimed under the paired configuration, and that a public destination can receive | that deposit is frozen: the paired configuration's claim is refused (250) and, once it has imported the deposit, the leaf is below the refund boundary, so its escrow stays in the vault; a filled destination can no longer be credited | no theft and no double mint: the second configuration's mints and burns are under its own id, which no vault pays; only the depositor or whoever sees a plaintext claim before inclusion knows `s` (a private claim, the CLI's default path, does not publish it; a private-kind deposit cannot be taken); the fix is planned for B1 ([`lez/results/tenant.md`](../lez/results/tenant.md)) | [`bridge.md`](design/bridge.md) §3 |
+| On the pre-B1 bridge program: nobody who knows a public-kind deposit's `s` creates a second configuration of the same vault and chain, and nobody fills a destination's `holder(dest)` | that every public-kind deposit can be claimed under the paired configuration, and that a public destination can receive | that deposit is frozen: the paired configuration's claim is refused (250) and, once it has imported the deposit, the leaf is below the refund boundary, so its escrow stays in the vault; a filled destination can no longer be credited | no theft and no double mint: the second configuration's mints and burns are under its own id, which no vault pays; only the depositor or whoever sees a plaintext claim before inclusion knows `s` (a private claim, the CLI's default path, does not publish it; a private-kind deposit cannot be taken). Since B1 the nullifier and holder accounts are configuration-keyed, so neither attack blocks the paired configuration (EVIDENCE row 183); the public rc3 test network runs B1 image `0x847a4336…7515` ([deployment verification](../deploy/testnet/results/2026-11-23-day1-verify.txt)); the pre-B1 attack is measured in [`lez/results/tenant.md`](../lez/results/tenant.md) | [`bridge.md`](design/bridge.md) §3 |
 | Everyone else (submitters, importers, provers, relayers, wrappers, RPC providers) | liveness only | refused, or replaced by anyone else | — | §2.4, §4.2 |
 
 ## 2. The light client and its attestations (RFP-021)
@@ -514,12 +514,13 @@ passed, cancellable), an M-of-N freeze authority (`Cosigned`: one transaction al
 12-hour pauses and the keyless `Sunset` (anyone attests the vault's `retired` flag)
 ([`lez/BRIDGE.md`](../lez/BRIDGE.md) §2, §5; [`lez/BRIDGE-RESULTS.md`](../lez/BRIDGE-RESULTS.md) §14). The admin's own
 handover on LEZ is not built ([README](../README.md#specified-but-not-built), "Specified but not built").
-**One exception on the deployed LEZ program** (the red team's F1,
+**One exception on the pre-B1 LEZ program** (`0xccde6171…71dd`, the original November live runs; the red team's F1,
 [`reviews/redteam-2026-11-18.md`](reviews/redteam-2026-11-18.md)): its `Init` does not refuse controls whose freeze
 authority is the admin, so in such a configuration the admin holds both roles and can freeze and run `Sunset`, which the
 table says it cannot. `configId` commits to the controls, so this is visible before anyone deposits; the vault refuses
-the same pair at construction (`RolesMustDiffer`). The program's second build (not deployed) refuses such an `Init`
-(240; [`lez/results/bridge-next.md`](../lez/results/bridge-next.md), "F1"); milestone B1 deploys it.
+the same pair at construction (`RolesMustDiffer`). Since B1 the bridge program refuses such an `Init` (240;
+[`lez/results/bridge-next.md`](../lez/results/bridge-next.md), "F1"), and the public rc3 test network runs that B1
+program (`0x847a4336…7515`, EVIDENCE row 248). The original pre-B1 deployments keep the exception.
 
 ### 4.2 Off-chain participants of the bridge (RFP-022 Security #7)
 
@@ -528,7 +529,7 @@ the same pair at construction (`RolesMustDiffer`). The program's second build (n
 | Who | Provides | Can affect | If it lies | If it stops | Learns |
 |---|---|---|---|---|---|
 | Root importer | one attestation per record | liveness only | refused by the primitive | anyone else imports | public data |
-| Relayer | gas drops, submission | liveness only | cannot redirect or overcharge: proofs bind destination, recipient and fee; but a plaintext claim it is given carries `s`, with which it can freeze that deposit through a second configuration (the deployed program; fixed in the second build, not deployed: EVIDENCE rows 136, 143) | the user picks another or submits directly | §8.2 |
+| Relayer | gas drops, submission | liveness only | cannot redirect or overcharge: proofs bind destination, recipient and fee; on the pre-B1 program a plaintext claim it is given carries `s`, with which it can freeze that deposit through a second configuration (EVIDENCE row 136); B1's configuration-keyed nullifiers stop that second configuration blocking the paired claim (row 183), including on the public rc3 test network (row 248) | the user picks another or submits directly | §8.2 |
 | Checkpoint prover | candidate and finalisation proofs | liveness only | refused by the vault | anyone with a prover and an x86 machine; a backlog is proven in pieces | public data |
 | Release wrapper | the Groth16 wrap | liveness only | refused by the vault | another wrapper, or the user's own x86 machine | what the release publishes |
 | Watchers (`monitor`) | cancellations, 12-hour pauses | liveness under rule (B); **safety** under rule (A) outside its conditions F1–F4 (§3.4) | delay finalisation until the admin replaces them | rule (B): the release delay and revocation still catch a bad candidate | public data |
@@ -581,13 +582,16 @@ built, and the test or recorded run that shows the mitigation.
 
 - **RISC Zero zkVM, Groth16 via risc0-ethereum.** The Ethereum side has been on RISC Zero 3.1 since 23 November 2026
   (the migration's phase 1, [`risc0-3.1-migration.md`](design/risc0-3.1-migration.md)), whichever LEZ version the
-  zone runs: the checkpoint and release guests are RISC Zero 3.1.0 builds whose Groth16 seals risc0-ethereum v3.1.0's
-  verifier checks, the verifier the vault's libraries pin (`vault/lib.lock`) and the deployed Sepolia vault calls
-  ([`sepolia-31-B.verification.txt`](../vault/deployments/sepolia-31-B.verification.txt)); the release candidates'
-  earlier records are RISC Zero 3.0.5 builds with 3.0's seals (risc0-ethereum v3.0.0's verifier,
+  zone runs: the checkpoint and release guests are RISC Zero 3.1.0 builds (the `=3.1.0` pins in
+  `bridge/guests/Cargo.toml`, `checkpoint/guests/Cargo.toml` and `checkpoint/guests-lez-0-4-0/Cargo.toml`) whose
+  Groth16 seals risc0-ethereum v3.1.0's verifier checks, the verifier the vault's libraries pin (`vault/lib.lock`) and
+  the deployed Sepolia vault calls ([`sepolia-31-B.verification.txt`](../vault/deployments/sepolia-31-B.verification.txt));
+  the release candidates' earlier records are RISC Zero 3.0.5 builds with 3.0's seals (risc0-ethereum v3.0.0's verifier,
   [`bridge/RESULTS.md`](../bridge/RESULTS.md)). The LEZ side follows LEZ: our LEZ programs and LEZ's own check of
-  private transactions' receipts are on RISC Zero 3.0.5 up to v0.4.0-rc3, which the public test network runs, and on
-  3.1.0 on LEZ v0.4.0 (the port, [`port-v0.4.0.md`](port-v0.4.0.md)). EVIDENCE row 273 verifies seals of both
+  private transactions' receipts are on risc0-zkvm 3.0.5 up to v0.4.0-rc3, which the public test network runs (our
+  `lez/guests/program/Cargo.lock` and `lez/guests/bridge/Cargo.lock`; the deployed rc3 host graph's
+  `deploy/testnet/cli-rc3/Cargo.lock.v0.4.0-rc3`), and on 3.1.0 on LEZ v0.4.0 (the port,
+  [`port-v0.4.0.md`](port-v0.4.0.md); `checkpoint/fidelity-lez-0-4-0/Cargo.lock`). EVIDENCE row 273 verifies seals of both
   here. Either way the vault pins RISC Zero's base Groth16
   verifier behind its unmodified emergency-stop wrapper, never the router, whose admin can add verifiers
   ([`bridge.md`](design/bridge.md) §15, §18; [`vault/GAS.md`](../vault/GAS.md)). Upstream BLS (`blst`, NCC
@@ -687,8 +691,9 @@ verification logic, which Security #8 forbids. The failsafe is stop-only
 measured with a verifier that accepts everything behind RISC Zero's real emergency stop, its owner renounced
 ([`vault/README.md`](../vault/README.md) "Under a broken verifier": 8 invariants on both rules, a seven-step
 walkthrough, [EVIDENCE](EVIDENCE.md) row 138): a token pays only from its own escrow; releases and refunds in any
-window stay within the token's and the global release bucket (with caps UNLIMITED, as the deployment script's testnet
-defaults leave them, only the escrow bounds it); nothing pays before the candidate's wait and the token's release
+window stay within the token's and the global release bucket (with caps UNLIMITED, as in the earlier uncapped testnet
+runs, reproduced with `FERRATA_UNCAPPED=1` now that the script is capped by default, only the escrow bounds it); nothing
+pays before the candidate's wait and the token's release
 delay; a revoked root pays nothing, and with the release delay equal to the revocation window the revocation always
 comes first; freezes hold; and since the broken verifier also accepts a junk proof of exploit, anyone can trip the
 stop, after which nothing proven is accepted. Which depositors' escrow of a token goes is not bounded.
@@ -815,8 +820,10 @@ refunded to ([`privacy/generated/fields.md`](privacy/generated/fields.md)).
   except watchers and the multisigs is permissionless; freezes lapse; claims never expire. User escape:
   submit directly; pick another relayer per operation; refunds after retirement (which anyone can
   trigger 30 days plus one candidate wait after the last checkpoint progress) and a sunset checkpoint.
-- **Open.** Risk: the module catalog is the project's own ([ADR 0035](decisions/0035-own-module-catalog-index-on-main.md);
-  published and installed from, EVIDENCE rows 253, 254, 261 and 263), so an operator trusts its publisher's signatures
+- **Open.** Risk: the module catalog is the project's own, published as
+  [`landclimber/ferrata-modules`](https://github.com/landclimber/ferrata-modules)
+  ([ADR 0035](decisions/0035-own-module-catalog-index-on-main.md); published and installed from, EVIDENCE rows 253,
+  254, 261 and 263; requirement rows RFP-021 S.9 and RFP-022 U.10), so an operator trusts its publisher's signatures
   or builds from source. Mitigation: the whole
   stack is in this repository, every daemon also as a Logos module ([`modules/`](../modules/README.md)), guest image
   ids reproduce at any path (§5), the deployment is scripted and rehearsed. User escape: run your own updater,
