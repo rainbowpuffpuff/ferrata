@@ -150,7 +150,7 @@ echo "trap sendTransaction" > "$HP/ctl"; rm -f "$HP/ctl.hit"
 say "R.7: the proxy traps lez_core's next sendTransaction; the private claim started through the module"
 ( call claim '{"leaf_index": 0, "private": true, "wait": true}' ) > "$W/claim-1.out" 2>&1 &
 CLAIM_PID=$!; n=$((n + 1))   # the subshell's call used this index
-# Up to 45 min: the module gives lez_core's send (its proof first) 40 (calls/src/lez.rs, SEND_MS).
+# Up to 45 min: the module gives lez_core's send (its proof first) 40 min (calls/src/lez.rs, SEND_MS).
 for _ in $(seq 5400); do [ -s "$HP/ctl.hit" ] && break; kill -0 $CLAIM_PID 2>/dev/null || break; sleep 0.5; done
 [ -s "$HP/ctl.hit" ] || { cat "$W/claim-1.out"; die "the claim ended before its sendTransaction reached the proxy"; }
 say "R.7: the claim's proven transaction reached the proxy and is held there: $(tail -n 1 "$HP/ctl.hit")"
@@ -197,7 +197,8 @@ check "LEZ: the zone went on making blocks" "yes" \
 # 5. The modules loaded again, the session opened again on the same wallet files, the claim made again.
 modules_again || die "module reload (after the kill)"
 ctl module list --json < /dev/null > "$M/modules-after-kill.json" 2>&1 || true
-call open "$OPEN" || die "open (after the kill)"
+# A reload may answer before the module's host serves calls: the session is opened again up to five times, 3 s apart.
+for k in 1 2 3 4 5; do call open "$OPEN" && break; [ "$k" = 5 ] && die "open (after the kill)"; sleep 3; done
 call lez "$LEZ_OPEN" || die "lez_core did not open the user's wallet again"
 call scan '{}' || die "scan (after the kill)"
 check "after the kill: leaf 0 claimable (the module, its wallet files as the kill left them)" "claimable" \
