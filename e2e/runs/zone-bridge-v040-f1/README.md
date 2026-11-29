@@ -22,9 +22,12 @@ tests take from it. Nothing was sent to any network.
   `tests/lez_0_4_0_prover.rs` derives the same from the recorded input with the native rule).
 
 **Run** (29 November 2026, a desktop, Intel Core Ultra 7 265KF, 20 threads, 16 used, `nice -n 10`; RISC Zero 3.1.0,
-`ferrata-e2e` of `bridge/e2e` at this branch, `RISC0_DEV_MODE` unset). `receipt_sha256` in
-`checkpoint/receipts/groth16.json` was added afterwards, from the committed `receipt-groth16.bin` (1,649 bytes), so that
-both receipts are pinned by their metadata:
+`ferrata-e2e` of `bridge/e2e` and the Groth16 wrapper `e2e/crown/wrap.py` as committed in
+`9aff85af43f53d3bf7cf28d25104ed7e2a2c5b66` (the commit that adds this record; its parent
+`70b9e5eb95d0940bc4c0584103ee5e22801b449a` has the same `bridge/e2e`, `e2e/crown` and `vault/test/ProverBinding.t.sol`
+trees, byte for byte; whether the run's worktree held other uncommitted changes is not recorded), `RISC0_DEV_MODE`
+unset). `receipt_sha256` in `checkpoint/receipts/groth16.json` was added afterwards, from the committed
+`receipt-groth16.bin` (1,649 bytes), so that both receipts are pinned by their metadata:
 
 | Step | Result | Record |
 |---|---|---|
@@ -68,8 +71,9 @@ jq --arg j "0x$(tr -d '\n' < $R/checkpoint/receipts/journal.hex | sed 's/^0x//')
 **The exploit before and after** ([`red/`](red/)): [`red/F1Exploit.t.sol`](red/F1Exploit.t.sol) is the watcher's
 cancel-and-resubmit on the vault the v0.4.0 path deployed at `d86b4eb0` (FerrataVault v5, the pre-F-1 program): copied
 into `vault/test/` of a clean worktree of `d86b4eb0`, `forge test --match-path test/F1Exploit.t.sol` fails, the prover
-credited 0 and the watcher the 0.005 ETH fee ([`red/red.log`](red/red.log)). On this branch the same steps and
-assertions with the submission naming the prover, `vault/test/ProverBinding.t.sol`
-`test_F1_aWatcherWhoCancelsAndResubmitsIsNotPaid`, pass on `FerrataVaultV040` ([`red/green.log`](red/green.log)). The
-v5 vault is unchanged on this branch, so `red/F1Exploit.t.sol` still fails there (F-1 is open on rc3:
+credited 0 and the watcher the 0.005 ETH fee ([`red/red.log`](red/red.log)). At the same Ferrata tree
+`9aff85af43f53d3bf7cf28d25104ed7e2a2c5b66`, the same steps and assertions with the submission naming the prover,
+`vault/test/ProverBinding.t.sol` `test_F1_aWatcherWhoCancelsAndResubmitsIsNotPaid`, pass on `FerrataVaultV040`
+([`red/green.log`](red/green.log)). The v5 vault is unchanged at that commit, so `red/F1Exploit.t.sol` still fails there
+(F-1 is open on rc3:
 `test_F1_stillOpenOnTheV5Vault`).
