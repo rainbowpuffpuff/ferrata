@@ -486,7 +486,8 @@ pub async fn replay(live: &mut Live, program: AccountId, fixtures: &Fixtures, pa
         ensure!(on_chain.finalized.slot == slot, "{label}: finalized slot {}", on_chain.finalized.slot);
         ensure!(
             on_chain.finalized.hash_tree_root() == block_root,
-            "{label}: the finalized root is not the canonical root a second provider reports"
+            "{label}: the finalized root is not the canonical root the fixture set states (compiled in for period 1899, \
+             else its expected.json)"
         );
     }
     Ok(())

@@ -153,8 +153,9 @@ fn fixture(dir: &Path, sums: &str, name: &str) -> Result<Vec<u8>> {
 /// A bootstrap and the best updates of five consecutive periods (Fulu, 512-member committees). `pinned`: the
 /// period-1899 set, checked against the sums, trusted root and finalized roots compiled in. Otherwise (`--fixtures
 /// DIR`, for example a set inside today's weak-subjectivity period) the folder's own `SHA256SUMS` and `expected.json`
-/// (`{"trusted_block_root": "0x…", "finalized": [[slot, "0x…"], …]}`, one per update, the canonical roots a second
-/// provider reports); the program checks the updates themselves when they are applied.
+/// (`{"trusted_block_root": "0x…", "finalized": [[slot, "0x…"], …]}`, one per update: the canonical roots as the set's
+/// maker recorded them from a second provider, its SOURCE.md says how; read from the same folder as the updates, not
+/// fetched or authenticated here); the program checks the updates themselves when they are applied.
 pub fn load_fixtures(dir: &Path, pinned: bool) -> Result<Fixtures> {
     let sums = if pinned {
         FIXTURE_SUMS.to_string()
