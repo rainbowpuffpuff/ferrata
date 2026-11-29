@@ -13,7 +13,7 @@
 #   run.sh miniapp NAME   the same through the mini-app driving ferrata_bridge_module in a headless Logos Core
 #                         (hook-miniapp.sh)
 #   run.sh build-lezcore  also: lez_core (logos-execution-zone-module, LEZ v0.4.0-rc1's wallet as a Logos module) from
-#                         its source at the merged v0.4 state, as merged and with modules/patches/lez_core-*.patch, and
+#                         its source at the merged v0.4 state, as merged and with modules/patches/lez_core-cc73ebf-*.patch, and
 #                         both packages' unit tests (Nix, its own pins: logos-module-builder 5f74cdb, LEZ 1806e87)
 #   run.sh lezcore NAME   ferrata_bridge_module in a headless Logos Core beside lez_core: the module's LEZ reads, the
 #                         private holding and the private claim and burn through lez_core, each beside the plain path
@@ -143,7 +143,9 @@ build_miniapp() {
 # adaptation" and #74 "sequencer query API") were merged on 13 Nov 2026 (13:18 and 13:20 UTC).
 LEZ_CORE_REPO=logos-blockchain/logos-execution-zone-module
 LEZ_CORE_REV=cc73ebfe0857705cfc1c3b29743fb6c8c6aebd82
-LEZ_CORE_PATCH="$REPO/modules/patches/lez_core-cc73ebf-authorizes-public-pda.patch"
+# Our patches, applied in name order: authorizes-public-pda (13 November), then close (29 November: `open` refuses over an
+# open wallet, so U.9's sequencer switch saves, closes and opens again).
+LEZ_CORE_PATCHES=("$REPO"/modules/patches/lez_core-cc73ebf-*.patch)
 
 # RISC Zero's recursion circuit for risc0-circuit-recursion 4.0.4 (RISC Zero 3.0.5, LEZ v0.4.0-rc1's), which LEZ's flake
 # fetches as a fixed-output derivation from risc0-artifacts' S3 bucket. That URL answers 403 since November 2026, and
@@ -190,7 +192,8 @@ build_lezcore() {
   fi
   if [ "$stage" != core ]; then
     [ -e "$T/logos/lgx-lez_core-patched" ] || {
-      try lez_core-source bash -c "rm -rf '$P' && git clone -q 'https://github.com/$LEZ_CORE_REPO' '$P' && git -C '$P' checkout -q '$LEZ_CORE_REV' && git -C '$P' apply '$LEZ_CORE_PATCH' && git -C '$P' diff --stat"
+      local applies="" f; for f in "${LEZ_CORE_PATCHES[@]}"; do applies="$applies && git -C '$P' apply '$f'"; done
+      try lez_core-source bash -c "rm -rf '$P' && git clone -q 'https://github.com/$LEZ_CORE_REPO' '$P' && git -C '$P' checkout -q '$LEZ_CORE_REV'$applies && git -C '$P' diff --stat"
       try lez_core-patched "${NB[@]}" "path:$P#lgx" -o "$T/logos/lgx-lez_core-patched"; }
     [ -e "$T/logos/lez_core-tests-upstream" ] || try lez_core-tests-upstream "${NB[@]}" "github:$LEZ_CORE_REPO/$LEZ_CORE_REV#unit-tests" -o "$T/logos/lez_core-tests-upstream"
     [ -e "$T/logos/lez_core-tests-patched" ] || try lez_core-tests-patched "${NB[@]}" "path:$P#unit-tests" -o "$T/logos/lez_core-tests-patched"

@@ -428,6 +428,10 @@ pub(crate) fn same_sequencer(a: &str, b: &str) -> bool {
 
 /// `lez_core`'s wallet opened on `config` (with the session's storage and password), then read back: the sequencer it
 /// names and its current block height. `Err` unless it names `want` and reads a block (height above 0).
+///
+/// `lez_core` refuses `open` while a wallet is open (it answers InternalError, 99, and keeps that wallet), so an open
+/// wallet is saved and closed first (`save`, then `close`: `modules/patches/lez_core-cc73ebf-close.patch`); one that
+/// cannot be saved is not closed, and the switch is refused with the wallet still open where it was.
 fn open_on(config: &str, want: &str) -> Result<Value, String> {
     let (storage, password_file) = with(|l| (l.wallet["storage"].as_str().map(str::to_string), l.wallet["password_file"].as_str().map(str::to_string)))
         .ok_or("the session's LEZ does not go through lez_core")?;
@@ -435,11 +439,28 @@ fn open_on(config: &str, want: &str) -> Result<Value, String> {
     let password_file = password_file.ok_or("lez_core's wallet names no password file")?;
     let password = std::fs::read_to_string(&password_file).map_err(|e| format!("{password_file}: {e}"))?;
     let password = password.trim_end_matches(['\n', '\r']).to_string();
+    let mut calls = Vec::new();
+    // A wallet is open when lez_core names a sequencer (it answers an empty string with none open).
+    let (before, ms_before) = call("get_sequencer_addr", &json!([]), READ_MS)?;
+    calls.push(json!({ "method": "get_sequencer_addr", "reply": before, "ms": ms_before }));
+    if !before.trim().is_empty() {
+        let (saved, ms_save) = call("save", &json!([]), READ_MS)?;
+        calls.push(json!({ "method": "save", "reply": saved, "ms": ms_save }));
+        if saved.trim() != "0" {
+            return Err(format!("lez_core could not save its open wallet (save answered {}), so it is not closed", saved.trim()));
+        }
+        let (closed, ms_close) = call("close", &json!([]), READ_MS)?;
+        calls.push(json!({ "method": "close", "reply": closed, "ms": ms_close }));
+        if closed.trim() != "0" {
+            return Err(format!("lez_core did not close its wallet (close answered {})", closed.trim()));
+        }
+    }
     let (opened, ms_open) = call("open", &json!([config, storage, password, true]), READ_MS)?;
     let (addr, ms_addr) = call("get_sequencer_addr", &json!([]), READ_MS)?;
     let (height, ms_height) = call("get_current_block_height", &json!([]), READ_MS)?;
-    let calls = json!([{ "method": "open", "reply": opened, "ms": ms_open }, { "method": "get_sequencer_addr", "reply": addr, "ms": ms_addr },
-                       { "method": "get_current_block_height", "reply": height, "ms": ms_height }]);
+    calls.extend([json!({ "method": "open", "reply": opened, "ms": ms_open }), json!({ "method": "get_sequencer_addr", "reply": addr, "ms": ms_addr }),
+                  json!({ "method": "get_current_block_height", "reply": height, "ms": ms_height })]);
+    let calls = Value::Array(calls);
     let head = height.trim().parse::<u64>().unwrap_or(0);
     if !same_sequencer(&addr, want) {
         return Err(format!("lez_core's wallet names {:?} after opening {config}, not {want} (open answered {opened})", addr.trim()));

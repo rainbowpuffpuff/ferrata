@@ -1,0 +1,89 @@
+From c3ea79297b6dba613cc1f5bf69faed23095a0d77 Mon Sep 17 00:00:00 2001
+From: rainbowpuffpuff <rainbowpuffpuff@users.noreply.github.com>
+Date: Sun, 29 Nov 2026 20:11:09 +0100
+Subject: [PATCH] feat: close(), so that the wallet can be opened again on
+ another config
+
+open() refuses while a wallet is open (InternalError, "open: wallet is already open"), and
+the module had no way to close one short of being unloaded: a wallet could never be reopened
+on another config, such as a copy naming another sequencer (the only way to change the
+sequencer a wallet uses, which wallet_config.json holds). close() destroys the open wallet
+(wallet_ffi_destroy, as the destructor does) without saving it; it answers 0, also when
+none is open. A caller that wants the wallet's state kept calls save() first.
+
+Assisted-by: Claude Code (claude-opus-5-5)
+---
+ src/lez_core_module.cpp |  8 ++++++++
+ src/lez_core_module.h   |  4 ++++
+ tests/test_lez_core.cpp | 21 +++++++++++++++++++++
+ 3 files changed, 33 insertions(+)
+
+diff --git a/src/lez_core_module.cpp b/src/lez_core_module.cpp
+index facf286..8463277 100644
+--- a/src/lez_core_module.cpp
++++ b/src/lez_core_module.cpp
+@@ -1268,6 +1268,14 @@ int64_t LEZCoreModule::save() {
+     return wallet_ffi_save(walletHandle);
+ }
+ 
++int64_t LEZCoreModule::close() {
++    if (walletHandle) {
++        wallet_ffi_destroy(walletHandle);
++        walletHandle = nullptr;
++    }
++    return FfiOperationError_Success;
++}
++
+ // === Configuration ===
+ 
+ std::string LEZCoreModule::get_sequencer_addr() {
+diff --git a/src/lez_core_module.h b/src/lez_core_module.h
+index fd9a510..fea9990 100644
+--- a/src/lez_core_module.h
++++ b/src/lez_core_module.h
+@@ -47,6 +47,10 @@ public:
+     std::string create_new(const std::string& config_path, const std::string& storage_path, const std::string& password, bool force_rpc);
+     int64_t open(const std::string& config_path, const std::string& storage_path, const std::string& password, bool force_rpc);
+     int64_t save();
++    // Closes the open wallet without saving it (LEZ's wallet_ffi_destroy, as the destructor does); 0, also when none is
++    // open. `open` refuses while a wallet is open: a wallet is opened on another config (another sequencer) after `save`
++    // and `close`.
++    int64_t close();
+ 
+     int64_t restore_storage(const std::string& mnemonic, uint64_t depth);
+     int64_t reset_storage(const std::string& config_path, bool clean_wallet_data);
+diff --git a/tests/test_lez_core.cpp b/tests/test_lez_core.cpp
+index c8963f9..c88ebe9 100644
+--- a/tests/test_lez_core.cpp
++++ b/tests/test_lez_core.cpp
+@@ -802,6 +802,27 @@ LOGOS_TEST(save_forwards_return_code) {
+     LOGOS_ASSERT(t.cFunctionCalled("wallet_ffi_save"));
+ }
+ 
++LOGOS_TEST(open_refuses_while_a_wallet_is_open_and_close_lets_it_open_again) {
++    auto t = LogosTestContext("logos_execution_zone");
++    t.mockCFunction("wallet_ffi_open").returns(static_cast<int>(FfiOperationError_Success));
++    LEZCoreModule module;
++
++    LOGOS_ASSERT_EQ(module.open("/cfg", "/store", "password", true), static_cast<int64_t>(FfiOperationError_Success));
++    // While a wallet is open, open refuses and keeps it (another config, another sequencer, is not taken).
++    LOGOS_ASSERT_EQ(module.open("/cfg2", "/store", "password", true), static_cast<int64_t>(FfiOperationError_InternalError));
++    LOGOS_ASSERT_EQ(module.close(), static_cast<int64_t>(FfiOperationError_Success));
++    LOGOS_ASSERT(t.cFunctionCalled("wallet_ffi_destroy"));
++    LOGOS_ASSERT_EQ(module.open("/cfg2", "/store", "password", true), static_cast<int64_t>(FfiOperationError_Success));
++}
++
++LOGOS_TEST(close_without_a_wallet_does_nothing) {
++    auto t = LogosTestContext("logos_execution_zone");
++    LEZCoreModule module;
++
++    LOGOS_ASSERT_EQ(module.close(), static_cast<int64_t>(FfiOperationError_Success));
++    LOGOS_ASSERT_FALSE(t.cFunctionCalled("wallet_ffi_destroy"));
++}
++
+ // ============================================================================
+ // Configuration
+ // ============================================================================
+-- 
+2.56.1
+

@@ -227,20 +227,25 @@ fn raw_rpc(chain_id: i64, method: &str, params: &str, _timeout_ms: u64) -> Resul
 /// block: its switch must be undone.
 const LEZ_DOWN: &str = "http://127.0.0.1:19302";
 
-/// `lez_core`'s wallet as the fake holds it: the config it was opened on and the sequencer that config names.
+/// `lez_core`'s wallet as the fake holds it: the config it was last opened on and the sequencer that config names, the
+/// sequencer empty while no wallet is open (none yet, or after `close`).
 static LEZ_WALLET: OnceLock<Mutex<(String, String)>> = OnceLock::new();
-/// A config `open` fails on (it answers 1 and keeps the wallet it had), when set.
+/// A config `open` fails on (it answers 1 and opens nothing), when set.
 static OPEN_FAILS: OnceLock<Mutex<Option<String>>> = OnceLock::new();
 
 fn lez_wallet() -> (String, String) {
     LEZ_WALLET.get_or_init(Mutex::default).lock().unwrap().clone()
 }
 
-/// `lez_core` as LEZ's wallet behaves behind it: `open` reads the wallet config it is given (its
-/// `sequencer.sequencer_addr`), `get_sequencer_addr` answers it as `url::Url` prints it, and the block height is read
-/// through it (none through [`LEZ_DOWN`]).
+/// `lez_core` as LEZ's wallet behaves behind it (with `modules/patches/lez_core-cc73ebf-close.patch`): `open` refuses
+/// while a wallet is open (it answers InternalError, 99, and keeps that wallet, as `lez_core` `cc73ebf` does), and
+/// otherwise reads the wallet config it is given (its `sequencer.sequencer_addr`); `save` answers 0 for an open wallet;
+/// `close` closes it; `get_sequencer_addr` answers the sequencer as `url::Url` prints it, or nothing with no wallet open;
+/// and the block height is read through it (none through [`LEZ_DOWN`], none with no wallet open).
 fn lez_core(method: &str, args: &str, _timeout_ms: u64) -> Result<String, String> {
+    let open = !lez_wallet().1.is_empty();
     Ok(match method {
+        "open" if open => "99".into(),
         "open" => {
             let a: Value = serde_json::from_str(args).map_err(|e| e.to_string())?;
             let config = a[0].as_str().ok_or("open: config")?.to_string();
@@ -253,8 +258,14 @@ fn lez_core(method: &str, args: &str, _timeout_ms: u64) -> Result<String, String
             *LEZ_WALLET.get_or_init(Mutex::default).lock().unwrap() = (config, seq);
             "0".into()
         }
+        "save" => if open { "0".into() } else { "1".into() },
+        "close" => {
+            LEZ_WALLET.get_or_init(Mutex::default).lock().unwrap().1.clear();
+            "0".into()
+        }
+        "get_sequencer_addr" if !open => String::new(),
         "get_sequencer_addr" => format!("{}/", lez_wallet().1),
-        "get_current_block_height" => if lez_wallet().1 == LEZ_DOWN { "0".into() } else { "7".into() },
+        "get_current_block_height" => if !open || lez_wallet().1 == LEZ_DOWN { "0".into() } else { "7".into() },
         "list_accounts" => json!([{ "is_public": false, "account_id": PRIVATE0 }]).to_string(),
         m => return Err(format!("lez_core.{m}: not in this test")),
     })
@@ -533,28 +544,36 @@ fn endpoints_switch_through_their_owners_and_stay_on_failure() {
     assert_eq!((in_service(&state).1, lez_wallet().1), (seq_b.clone(), seq_b.clone()), "the chain service and lez_core put back");
     ok("set_endpoints", json!({ "sequencer": seq_a }));
     assert_eq!((in_service(&state).1, lez_wallet().1), (seq_a.clone(), seq_a.clone()));
-    // lez_core's put-back fails too (the config in use cannot be opened again; the wallet stays on the copy it took): the
-    // refusal says where lez_core's wallet is, `info` too, and the same request later moves it back.
+    // lez_core's put-back fails too (the config in use cannot be opened again): lez_core saved and closed that wallet to
+    // open the copy, so it now holds none; the refusal says so, `info` too, and a later request opens it again.
     let (in_use, _) = lez_wallet();
     *OPEN_FAILS.get_or_init(Mutex::default).lock().unwrap() = Some(in_use.clone());
-    refused("set_endpoints", json!({ "sequencer": LEZ_DOWN }), &["not switched", "reads no block", "is kept", "not put back", LEZ_DOWN]);
+    refused("set_endpoints", json!({ "sequencer": LEZ_DOWN }), &["not switched", "reads no block", "is kept", "not put back", "no sequencer"]);
     *OPEN_FAILS.get_or_init(Mutex::default).lock().unwrap() = None;
-    assert_eq!((in_service(&state).1, lez_wallet().1), (seq_a.clone(), LEZ_DOWN.to_string()), "the chain service put back, lez_core not");
+    assert_eq!((in_service(&state).1, lez_wallet().1), (seq_a.clone(), String::new()), "the chain service put back; lez_core holds no wallet");
     let i = ok("info", json!({}));
-    assert_eq!(i["endpoints"]["sequencer"]["lez_core"], json!(format!("{LEZ_DOWN}/")), "info says where lez_core is: {i}");
-    // An undo from there: lez_core takes seq_b, the Ethereum RPC's reading fails after its switch, and lez_core's
-    // put-back reopens the config it left but reads no block through it: the record names that config again, not the
-    // copy for seq_b, so a later put-back goes where lez_core is.
-    let (cfg_down, _) = lez_wallet();
+    assert_eq!(i["endpoints"]["sequencer"]["lez_core"], Value::Null, "info says lez_core names no sequencer: {i}");
+    // An undo from there: lez_core, holding no wallet, takes seq_b (nothing to save or close), the Ethereum RPC's reading
+    // fails after its switch, and lez_core is put back on the config the record still names, the one in use before.
     registry().required = true;
-    refused("set_endpoints", json!({ "eth_rpc": e_fork, "sequencer": seq_b }), &["not switched", "after the switch", "putting lez_core's wallet back failed", "reads no block"]);
+    refused("set_endpoints", json!({ "eth_rpc": e_fork, "sequencer": seq_b }), &["not switched", "after the switch", "Put back"]);
     registry().required = false;
-    assert_eq!(lez_wallet(), (cfg_down.clone(), LEZ_DOWN.to_string()), "lez_core reopened the config it left");
+    assert_eq!(lez_wallet(), (in_use.clone(), seq_a.clone()), "lez_core opened the config in use again");
     assert_eq!(in_service(&state).1, seq_a, "the chain service put back");
     let w = ok("lez_report", json!({}));
-    assert_eq!(w["wallet"]["config"], json!(cfg_down), "the record names the config lez_core has open: {w}");
+    assert_eq!(w["wallet"]["config"], json!(in_use), "the record names the config lez_core has open: {w}");
     let r = ok("set_endpoints", json!({ "sequencer": seq_a }));
-    assert_eq!((in_service(&state).1, lez_wallet().1), (seq_a.clone(), seq_a.clone()), "healed by the same request: {r}");
+    assert_eq!((in_service(&state).1, lez_wallet().1), (seq_a.clone(), seq_a.clone()), "both on it: {r}");
+    // Every switch closed the wallet it found open, after saving it (the real lez_core refuses to open over one).
+    let log = ok("lez_report", json!({}))["log"].clone();
+    let switches: Vec<&Value> = log.as_array().unwrap().iter().filter(|e| e["kind"] == "switch" && e["read"].is_object()).collect();
+    assert!(switches.len() >= 5, "{log}");
+    for e in switches {
+        let calls = e["read"]["calls"].as_array().unwrap();
+        let names: Vec<&str> = calls.iter().filter_map(|c| c["method"].as_str()).collect();
+        let was_open = calls.first().and_then(|c| c["reply"].as_str()).is_some_and(|a| !a.trim().is_empty());
+        assert_eq!(names.windows(3).any(|w| w == ["save", "close", "open"]), was_open, "{e}");
+    }
     // The endpoint in use given again with a bare `/` (the form `url::Url` prints): nothing new, nothing switched. (An
     // upper-case scheme is refused by the endpoint check before any comparison.)
     let r = ok("set_endpoints", json!({ "sequencer": format!("{seq_a}/") }));
