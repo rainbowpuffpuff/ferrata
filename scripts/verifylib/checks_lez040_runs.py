@@ -911,8 +911,8 @@ def harness_run(ctx):
 # GitHub's own runs of the v0.4.0 CI jobs, recorded by scripts/fetch-ci-run.py: run.json (the run and every job with
 # its steps, as GitHub's API listed them) and the v0.4.0 jobs' logs, gzipped byte for byte, both pinned by SHA256SUMS
 # (with, for sequencer.yml's jobs, the records each job uploaded, under artifacts/). Each entry: the record's directory,
-# the run, its commit, what the run is (workflow, event; for ci.yml the privacy suite's summary line: its two numbers
-# and its last word), and per job its conclusion and, for a shard, the passed/failed/ignored totals of cargo's
+# the run, its commit, what the run is (workflow, event, its branch when not lez-040, e.g. a side branch's run before the
+# fast-forward; for ci.yml the privacy suite's summary line: its two numbers and its last word), and per job its conclusion and, for a shard, the passed/failed/ignored totals of cargo's
 # `test result` lines in its log.
 CI_RUNS = (
     ("docs/port-v0.4.0/ci-6a539b7f", 46129891225, "6a539b7fd486a34321bdc365600d48a17408f08f",
@@ -1121,7 +1121,7 @@ def _ci_record(ctx, base: str, run_id: int, sha: str, meta: dict, jobs: dict, pr
     run = record.get("run", {})
     _same(problems, f"{base}/run.json", "repository", record.get("repository"), "rainbowpuffpuff/ferrata")
     for key, want in (("id", run_id), ("head_sha", sha), ("status", "completed"), ("event", meta.get("event")),
-                      ("head_branch", "lez-040"), ("name", meta.get("workflow"))):
+                      ("head_branch", meta.get("branch", "lez-040")), ("name", meta.get("workflow"))):
         _same(problems, f"{base}/run.json", key, run.get(key), want)
     by_name = {j.get("name"): j for j in record.get("jobs", [])}
     shown = []

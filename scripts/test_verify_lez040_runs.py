@@ -684,11 +684,25 @@ class Lez040CiRunTamperTests(unittest.TestCase):
                                           "ferrata_msg\t0xcefe3561"), "ids the job printed differ")
 
     def test_another_workflow_or_event(self):
-        for key, other in (("name", "sequencer"), ("event", "workflow_dispatch")):
+        for key, other in (("name", "sequencer"), ("event", "workflow_dispatch"), ("head_branch", "lez-040-next")):
             with self.subTest(key=key):
                 def change(record, key=key, other=other):
                     record["run"][key] = other
                 self._fails(self._edit_run(change), f"run.json: {key}")
+
+    def test_a_side_branch_run_is_held_to_the_branch_its_entry_names(self):
+        # a run of a side branch (lez-040-next, before lez-040 is fast-forwarded to it) passes only with its entry's
+        # branch: the default is lez-040
+        base, run_id, sha, meta, jobs = next(e for e in checks_lez040_runs.CI_RUNS if e[0] == self.BASE)
+        with tempfile.TemporaryDirectory(prefix="ci-run-", dir=SCRATCH) as temporary:
+            root = self._copy(Path(temporary))
+            def change(record):
+                record["run"]["head_branch"] = "lez-040-next"
+            self._edit_run(change)(root)
+            for entry, ok in ((dict(meta), False), (dict(meta, branch="lez-040-next"), True)):
+                problems = []
+                checks_lez040_runs._ci_record(Ctx(root=root, git_dir=ROOT), base, run_id, sha, entry, jobs, problems)
+                self.assertEqual(not any("head_branch" in p for p in problems), ok, problems)
 
     def test_the_privacy_summary_in_its_passing_form(self):
         # the summary is matched in both forms; the entry states which this run printed
