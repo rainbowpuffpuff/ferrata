@@ -30,7 +30,7 @@ pub fn hide_env(var: &str) {
 
 /// Variables no command gets whatever the arguments: the RPC URL commonly holds a provider's API key or credentials
 /// (a second reviewer's L-2 on C-4).
-const ALWAYS_HIDDEN: &[&str] = &["MONITOR_RPC_URL"];
+const ALWAYS_HIDDEN: &[&str] = &["MONITOR_RPC_URL", "FERRATA_ETH_RPC"];
 
 /// `sh -c command`, its environment the monitor's without the hidden variables.
 pub fn shell(command: &str) -> Command {

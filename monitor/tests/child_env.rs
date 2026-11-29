@@ -27,6 +27,8 @@ fn the_watcher_key_reaches_no_alert_or_node_command() {
     std::env::set_var("FERRATA_TEST_CONTROL", "still-here");
     // A second reviewer's L-2: the RPC URL commonly carries a provider's key or credentials.
     std::env::set_var("MONITOR_RPC_URL", "https://watcher:rpc-secret@rpc.example.invalid/v3/rpc-key-0123");
+    // The host's unit gives the URL as FERRATA_ETH_RPC (bridge.env): kept from the commands too (a second review).
+    std::env::set_var("FERRATA_ETH_RPC", "https://rpc.example.invalid/v3/eth-rpc-key-4567");
     let a = Args::parse_from([
         "monitor",
         "--rpc",
@@ -65,7 +67,10 @@ fn the_watcher_key_reaches_no_alert_or_node_command() {
             f.display()
         );
         assert!(
-            !seen.contains("rpc-secret") && !seen.contains("rpc-key-0123") && !seen.contains("MONITOR_RPC_URL"),
+            !seen.contains("rpc-secret")
+                && !seen.contains("rpc-key-0123")
+                && !seen.contains("MONITOR_RPC_URL")
+                && !seen.contains("eth-rpc-key-4567"),
             "{} saw the RPC URL",
             f.display()
         );

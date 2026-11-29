@@ -267,6 +267,9 @@ register a token of a given kind, or a deployer to misconfigure, is ranked by wh
     The alert command is judged by its exit status, its output discarded: a pager that exits 0 has delivered even if
     a child of its own (a background `curl`) still runs, where waiting for that child's pipes counted it as failed and
     paged again at every retry (`alert::tests::an_alert_command_is_judged_by_its_exit_status`).
+    `FERRATA_ETH_RPC`, the name the host's unit and `bridge.env` give the URL, is kept from every node and alert
+    command too (`child_env.rs`); the unit still puts the URL on the monitor's command line (`--rpc`), which a
+    deployment holding a keyed URL should replace by `MONITOR_RPC_URL`.
 
 ### C-5 (Low) — only Sepolia uses the Sepolia proxy
 
