@@ -113,7 +113,10 @@ target/release/monitor run --rpc http://127.0.0.1:8545 --vault 0x… --chain-id 
   and again before each send, and every transaction it signs names that id itself, so an endpoint that starts answering
   for another chain gets a refusal, never a transaction signed for that other chain.
 - **Command deadlines.** `--command-timeout SECONDS` (default 30, zero refused) bounds each `--node cmd:…` and
-  `--alert-cmd` invocation, including descendants holding its pipes. A node timeout is a node-read failure (and the
+  `--alert-cmd` invocation, including descendants holding its pipes. All node sources are read at once, so a poll
+  waits for the slowest one, not for their sum. Alerts are written to standard error and the log at once; the alert
+  command gets them after the poll's decisions (a cancellation never waits for a pager), within one
+  `--command-timeout` per poll, critical alerts first; the rest go at the next poll. A node timeout is a node-read failure (and the
   usual `node-unreadable` alert); an alert timeout is reported on standard error as an alert-command failure. The shell
   and its process group are killed at the deadline, and at once when the command writes more than 16 MiB to its
   standard output or 1 MiB to its standard error.

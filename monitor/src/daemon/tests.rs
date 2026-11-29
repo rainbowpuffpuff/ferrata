@@ -102,7 +102,12 @@ fn onchain() -> OnChain {
 fn fixture(name: &str) -> (Ctx, StandInRpc, std::path::PathBuf) {
     let rpc = StandInRpc::default();
     let client = RpcClient::new(rpc.clone(), true);
-    let provider = ProviderBuilder::new().connect_client(client).erased();
+    let (ctx, log) = ctx_over(name, ProviderBuilder::new().connect_client(client).erased());
+    (ctx, rpc, log)
+}
+
+/// The test daemon over `provider`: one pending candidate (h(2) on h(1)), no nodes, a dry run, alerts to a log.
+fn ctx_over(name: &str, provider: alloy::providers::DynProvider) -> (Ctx, std::path::PathBuf) {
     let parent = h(1);
     let new_state = h(2);
     let c = crate::check::Candidate {
@@ -174,7 +179,7 @@ fn fixture(name: &str) -> (Ctx, StandInRpc, std::path::PathBuf) {
         is_freeze: false,
         deployment: None,
     };
-    (ctx, rpc, log)
+    (ctx, log)
 }
 
 fn pass_reply(rpc: &StandInRpc, onchain: Option<OnChain>) {
@@ -259,15 +264,18 @@ async fn a_failed_alert_delivery_is_kept_retried_and_delivered_once() {
     ));
     ctx.alerts.cmd_level = Some(Level::Warn);
     ctx.alert_once("would-cancel:x".into(), Level::Critical, "would-cancel", T0, json!({ "newState": "x" }));
-    assert_eq!(lines_in(&tries), 1, "tried at once");
+    assert_eq!(lines_in(&log), 1, "the log took it at once");
+    assert_eq!(lines_in(&tries), 0, "the alert command runs after the poll's decisions");
+    const WALL: u64 = 2_000_000_000;
+    ctx.deliver_due(WALL, Duration::from_secs(30));
+    assert_eq!(lines_in(&tries), 1, "tried once the poll is done");
     assert!(!got.exists());
     let u = ctx.store.undelivered.get("would-cancel:x").expect("kept as undelivered").clone();
-    assert!(u.cmd && !u.log && u.attempts == 1, "{u:?}");
-    assert_eq!(lines_in(&log), 1, "the log took it at once");
+    assert!(u.cmd && !u.log && u.attempts == 1 && u.next_at == WALL + 15, "{u:?}");
 
     ctx.alert_once("would-cancel:x".into(), Level::Critical, "would-cancel", T0, json!({ "newState": "x" }));
     assert_eq!(lines_in(&tries), 1, "the same fact again is not a new alert");
-    ctx.deliver_due(u.next_at - 1);
+    ctx.deliver_due(u.next_at - 1, Duration::from_secs(30));
     assert_eq!(lines_in(&tries), 1, "not tried again before its pause has passed");
 
     ctx.save().unwrap();
@@ -275,11 +283,11 @@ async fn a_failed_alert_delivery_is_kept_retried_and_delivered_once() {
     assert_eq!(stored.undelivered.get("would-cancel:x"), Some(&u), "a restart keeps it");
 
     std::fs::write(&ok, "").unwrap();
-    ctx.deliver_due(u.next_at);
+    ctx.deliver_due(u.next_at, Duration::from_secs(30));
     assert_eq!(lines_in(&tries), 2);
     assert!(std::fs::read_to_string(&got).unwrap().contains("\"kind\":\"would-cancel\""), "delivered on retry");
     assert!(ctx.store.undelivered.is_empty());
-    ctx.deliver_due(u.next_at + 100_000);
+    ctx.deliver_due(u.next_at + 100_000, Duration::from_secs(30));
     ctx.alert_once("would-cancel:x".into(), Level::Critical, "would-cancel", T0, json!({ "newState": "x" }));
     assert_eq!(lines_in(&tries), 2, "delivered once, never again");
     assert_eq!(lines_in(&log), 1, "and logged once");
@@ -294,12 +302,14 @@ async fn a_failed_alert_log_write_is_retried() {
     let late_log = missing.join("alerts.jsonl");
     ctx.alerts.log = Some(late_log.clone());
     ctx.alert_once("blind:x".into(), Level::Critical, "blind", T0, json!({ "newState": "x" }));
-    let u = ctx.store.undelivered.get("blind:x").expect("kept as undelivered").clone();
+    assert!(ctx.store.undelivered.get("blind:x").expect("kept as undelivered").log);
+    ctx.deliver_due(2_000_000_000, Duration::from_secs(30));
+    let u = ctx.store.undelivered.get("blind:x").expect("still undelivered").clone();
     assert!(u.log && !u.cmd && u.attempts == 1, "{u:?}");
     std::fs::create_dir_all(&missing).unwrap();
-    ctx.deliver_due(u.next_at);
+    ctx.deliver_due(u.next_at, Duration::from_secs(30));
     assert!(ctx.store.undelivered.is_empty());
-    ctx.deliver_due(u.next_at + 100_000);
+    ctx.deliver_due(u.next_at + 100_000, Duration::from_secs(30));
     assert_eq!(lines_in(&late_log), 1);
     let _ = std::fs::remove_dir_all(&missing);
 }
@@ -307,4 +317,77 @@ async fn a_failed_alert_log_write_is_retried() {
 #[test]
 fn redelivery_pauses_grow_and_stop_at_ten_minutes() {
     assert_eq!((1..=8).map(redelivery_pause).collect::<Vec<_>>(), vec![15, 30, 60, 120, 240, 480, 600, 600]);
+}
+
+/// A block as eth_getBlockByNumber answers it (the monitor reads the head's number and time).
+fn block(number: u64, timestamp: u64) -> Value {
+    let word = |n: u64| format!("0x{n:064x}");
+    json!({
+        "hash": word(number + 1), "parentHash": word(number), "sha3Uncles": word(0),
+        "miner": "0x0000000000000000000000000000000000000000", "stateRoot": word(0), "transactionsRoot": word(0),
+        "receiptsRoot": word(0), "logsBloom": format!("0x{}", "00".repeat(256)), "difficulty": "0x0",
+        "number": format!("0x{number:x}"), "gasLimit": "0x1c9c380", "gasUsed": "0x0",
+        "timestamp": format!("0x{timestamp:x}"), "extraData": "0x", "mixHash": word(0), "nonce": "0x0000000000000000",
+        "baseFeePerGas": "0x7", "uncles": [], "transactions": [], "size": "0x200"
+    })
+}
+
+fn hex_u64(v: &Value) -> u64 {
+    u64::from_str_radix(v.as_str().unwrap().trim_start_matches("0x"), 16).unwrap()
+}
+
+/// The vault behind a method-keyed stand-in at head `head`: `logs(from, to)` answers eth_getLogs, finalState is h(1)
+/// and the candidate at h(2) is pending on it.
+fn vault_rpc(head: u64, logs: impl Fn(u64, u64) -> Vec<Value> + Send + Sync + 'static) -> crate::stand_in::StandIn {
+    crate::stand_in::StandIn::new(move |method, params| match method {
+        "eth_getBlockByNumber" => Ok(block(head, T0 + 10)),
+        "eth_getLogs" => Ok(json!(logs(hex_u64(&params[0]["fromBlock"]), hex_u64(&params[0]["toBlock"])))),
+        "eth_call" => {
+            let input = params[0].get("input").or_else(|| params[0].get("data")).and_then(Value::as_str).unwrap_or("");
+            let selector = |s: [u8; 4]| format!("0x{}", hex::encode(s));
+            if input.starts_with(&selector(IFerrataVault::finalStateCall::SELECTOR)) {
+                Ok(final_state(h(1)))
+            } else if input.starts_with(&selector(IFerrataVault::candidatesCall::SELECTOR)) {
+                Ok(candidate(Some(onchain())))
+            } else {
+                Err(format!("the stand-in vault has no answer for {input}"))
+            }
+        }
+        other => Err(format!("the stand-in has no answer for {other}")),
+    })
+}
+
+/// A second reviewer's M-4: per-command deadlines added up inside a poll (each node read, then each new alert's
+/// command, one after the other), so hung adapters and a hung pager could push a cancellation past its deadline.
+/// Now the nodes are read at once (the poll waits for the slowest, not their sum), alerts are paged only after the
+/// poll's decisions, and paging gets one command deadline in all, the most critical alert first.
+#[tokio::test]
+async fn a_poll_waits_for_its_slowest_node_and_pages_after_its_decisions_within_one_deadline() {
+    let rpc = vault_rpc(100, |_, _| Vec::new());
+    let (mut ctx, _log) = ctx_over("poll-deadline", ProviderBuilder::new().connect_client(rpc.client()).erased());
+    let timeout = Duration::from_millis(1500);
+    ctx.cfg.command_timeout = timeout;
+    ctx.cfg.nodes = vec!["cmd:sleep 30".parse().unwrap(), "cmd:sleep 31".parse().unwrap()];
+    ctx.alerts.cmd = Some("cat > /dev/null; sleep 30".into());
+    ctx.alerts.cmd_level = Some(Level::Warn);
+    ctx.alerts.cmd_timeout = timeout;
+    ctx.store.next_block = 100;
+
+    let started = std::time::Instant::now();
+    ctx.poll().await.unwrap();
+    let polled = started.elapsed();
+    assert!(polled >= timeout && polled < Duration::from_millis(2600), "the poll took {polled:?}");
+    let raised: Vec<&String> = ctx.store.undelivered.keys().collect();
+    assert_eq!(raised.len(), 3, "two node-unreadable and the blind candidate, none paged yet: {raised:?}");
+    assert!(ctx.store.undelivered.values().all(|u| u.attempts == 0 && u.cmd));
+
+    let started = std::time::Instant::now();
+    ctx.deliver_due(2_000_000_000, ctx.alerts.cmd_timeout);
+    let paged = started.elapsed();
+    assert!(paged < Duration::from_millis(2600), "paging took {paged:?}, more than one command deadline");
+    let attempts = |prefix: &str| -> Vec<u32> {
+        ctx.store.undelivered.iter().filter(|(k, _)| k.starts_with(prefix)).map(|(_, u)| u.attempts).collect()
+    };
+    assert_eq!(attempts("blind:"), vec![1], "the critical alert is paged first");
+    assert_eq!(attempts("node-unreadable:"), vec![0, 0], "the rest wait for the next poll");
 }

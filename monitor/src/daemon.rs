@@ -100,13 +100,20 @@ impl Ctx {
         let key = key.unwrap_or_else(|| format!("{kind}#{seq}"));
         let line = self.alerts.line(level, kind, now, fields);
         eprintln!("{line}");
-        let (log, cmd) = (self.alerts.log.is_some(), self.alerts.wants_cmd(level));
-        if !log && !cmd {
-            return;
+        // The log at once (a local file). The alert command only after the poll's decisions, within a budget
+        // ([`Ctx::deliver_due`]): a hanging pager must not hold up a cancellation (a second reviewer's M-4).
+        let log = match self.alerts.write_log(&line) {
+            Ok(()) => false,
+            Err(e) => {
+                eprintln!("monitor: {e:#}");
+                true
+            }
+        };
+        let cmd = self.alerts.wants_cmd(level);
+        if log || cmd {
+            let u = Undelivered { line, level, seq, log, cmd, attempts: 0, next_at: 0, last_error: None };
+            self.store.undelivered.insert(key, u);
         }
-        let u = Undelivered { line, level, seq, log, cmd, attempts: 0, next_at: 0, last_error: None };
-        self.store.undelivered.insert(key.clone(), u);
-        self.deliver_one(&key, wall_secs(), self.alerts.cmd_timeout);
     }
 
     /// Tries the sinks `key` still owes; `true` once it owes none. A failure counts an attempt and sets the next one
@@ -149,8 +156,11 @@ impl Ctx {
         false
     }
 
-    /// Delivers the undelivered alerts due at wall-clock second `wall`: critical ones first, then the oldest.
-    fn deliver_due(&mut self, wall: u64) {
+    /// Delivers the undelivered alerts due at wall-clock second `wall`, critical ones first, then the oldest, for at
+    /// most `budget` in all: each command gets what is left of it (at most `--command-timeout`), and what the budget
+    /// does not reach waits for the next poll, first in line. The daemon calls this after each poll, with one
+    /// `--command-timeout` as the budget, so alerting adds at most that to a poll (a second reviewer's M-4).
+    fn deliver_due(&mut self, wall: u64, budget: Duration) {
         let mut due: Vec<(std::cmp::Reverse<u8>, u64, String)> = self
             .store
             .undelivered
@@ -159,8 +169,13 @@ impl Ctx {
             .map(|(k, u)| (std::cmp::Reverse(u.level.rank()), u.seq, k.clone()))
             .collect();
         due.sort();
+        let end = std::time::Instant::now() + budget;
         for (_, _, key) in due {
-            self.deliver_one(&key, wall, self.alerts.cmd_timeout);
+            let left = end.saturating_duration_since(std::time::Instant::now());
+            if left < Duration::from_millis(100) {
+                break;
+            }
+            self.deliver_one(&key, wall, left.min(self.alerts.cmd_timeout));
         }
     }
 
@@ -282,12 +297,23 @@ impl Ctx {
             self.save()?;
         }
 
+        // All node sources at once, each within --command-timeout: a poll waits for the slowest, not for their sum
+        // (a second reviewer's M-4).
+        let timeout = self.cfg.command_timeout;
+        let reads: Vec<(String, Result<NodeView>)> = std::thread::scope(|scope| {
+            let readers: Vec<_> =
+                self.cfg.nodes.iter().map(|src| (src.label(), scope.spawn(move || src.read_with_timeout(timeout)))).collect();
+            readers
+                .into_iter()
+                .map(|(label, r)| (label, r.join().unwrap_or_else(|_| Err(anyhow::anyhow!("the node reader panicked")))))
+                .collect()
+        });
         let mut views: Vec<NodeView> = Vec::new();
         let mut unreadable = Vec::new();
-        for src in &self.cfg.nodes {
-            match src.read_with_timeout(self.cfg.command_timeout) {
+        for (label, read) in reads {
+            match read {
                 Ok(v) => views.push(v),
-                Err(e) => unreadable.push((src.label(), format!("{e:#}"))),
+                Err(e) => unreadable.push((label, format!("{e:#}"))),
             }
         }
         // One alert per node and hour of chain time; a candidate checked meanwhile uses the other nodes,
@@ -697,7 +723,8 @@ pub async fn run_with(
                 );
             }
         }
-        ctx.deliver_due(wall_secs());
+        let budget = ctx.alerts.cmd_timeout;
+        ctx.deliver_due(wall_secs(), budget);
         ctx.store.polls += 1;
         ctx.save()?;
         polls += 1;

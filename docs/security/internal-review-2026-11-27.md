@@ -45,7 +45,7 @@ guarantee away. The rest are documented below with the reason they were not fixe
 | S-3 | Low | verifier check | `check-verifier.sh` trusted `SELECTOR()`: a fake verifier, a fake stop, an owned or tripped stop all passed | **fixed** (`68b3e124`) |
 | F-1 | Low | vault, fee code | A cancelled or revoked candidate's public seal can be resubmitted by anyone, who then takes its checkpoint fees | **fixed on the LEZ v0.4.0 path** (`e2bf4168`, `8b468ca6`, 29 Nov 2026: the v0.4.0 checkpoint programs name the fee recipient, `FerrataVaultV040` pays it; a watcher that also proves can still cancel and replace with its own proof, section 2); **open on rc3** (FerrataVault v5 and the release candidates' programs, unchanged) |
 | V-1 | Low | vault | A token the admin registers with a large `unitWeight` can use the shared global release bucket up, floor or not | documented |
-| C-4 | Low | monitor | The watcher key in `--key-env` is inherited by every `sh -c` child; node and alert commands have no timeout | **fixed in code**: `--command-timeout` and environment/file-only key delivery, `command_timeout.rs`, `child_env.rs`, `test_bridge_keys.sh`; the RPC URL kept from commands and alerts, command output bounded, failed alerts kept and retried (second review, section 2); the parent's `/proc` needs the documented operator credential setup |
+| C-4 | Low | monitor | The watcher key in `--key-env` is inherited by every `sh -c` child; node and alert commands have no timeout | **fixed in code**: `--command-timeout` and environment/file-only key delivery, `command_timeout.rs`, `child_env.rs`, `test_bridge_keys.sh`; the RPC URL kept from commands and alerts, command output bounded, failed alerts kept and retried, nodes read at once and pages sent after the decisions (second review, section 2); the parent's `/proc` needs the documented operator credential setup |
 | C-5 | Low | `deploy.sh` | A Hoodi or Holesky RPC is routed through the Sepolia proxy | **fixed**: `pubnet_deployment_network` (loopback by host only), a reused proxy must serve the requested network; `test-deploy-network.sh`, `test_pubnet_reuse.sh` |
 | C-6 | Low | `admin.sh` | No chain or code check (an action on an empty address reports success); `--password` on argv; global caps shown as ETH | **fixed** (chain pin added; argv passwords removed and raw value units restored; `test-admin-security.sh`) |
 | C-7 | Low | relayer | No replacement of a stuck transaction; a job is booked at the first receipt | **in part**: a stuck plain-path transaction is replaced at its nonce, both fees 12.5% higher (rounded up) within `--max-fee-per-gas` (`relayerd::tests`); booking at the first receipt (reorgs) and a final mined revert unchanged |
@@ -236,6 +236,14 @@ register a token of a given kind, or a deployer to misconfigure, is ranked by wh
     line says so on standard error and in the log. A fact raised again is not sent again
     (`daemon::tests::a_failed_alert_delivery_is_kept_retried_and_delivered_once`,
     `a_failed_alert_log_write_is_retried`).
+  - *Deadlines added up* (its M-4). Node commands ran one after the other, and each new alert's command ran inline,
+    before the candidate after it was looked at: three hung adapters and their three hung pages took 180 s, past the
+    default 120-second margin before a deadline. The node sources are now read at once (a poll waits for the slowest,
+    not for their sum); alerts reach the log at once but the alert command only after the poll's decisions, within one
+    `--command-timeout` in all, the most critical first, the rest first in line at the next poll. A poll's commands thus
+    add at most two command deadlines, whatever the number of nodes and alerts
+    (`daemon::tests::a_poll_waits_for_its_slowest_node_and_pages_after_its_decisions_within_one_deadline`: two hung
+    nodes and a hung pager; it fails with the nodes read in turn, with the pages sent inline, and without the budget).
 
 ### C-5 (Low) — only Sepolia uses the Sepolia proxy
 
