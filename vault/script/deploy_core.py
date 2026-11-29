@@ -30,6 +30,7 @@ deploy.sh's environment is an allow-list (no inherited FERRATA_* or PUBNET_* var
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 import os
@@ -160,6 +161,7 @@ class Run:
         self.vault_dir, self.logs_root, self.deployer = vault_dir, logs_root, deployer
         self.state_dir, self.commit, self.fork_port = state_dir, commit, fork_port
         self.out: list[str] = []
+        self.validated_params: dict | None = None  # check() sets it, after its last check passed
 
     def _restore(self) -> None:
         """The record of this name from the Volume (the source of truth between containers), if it holds one."""
@@ -198,14 +200,17 @@ class Run:
         return self.programs
 
     def forge_params(self) -> dict:
-        """The parameters handed to Forge: `self.params` with the validated program triple, refused if anything changed
-        those three after `validate_programs` (an independent review: a later assignment would otherwise be deployed
-        unchecked, while every check and the pin check held)."""
-        p = dict(self.params)
+        """A copy of the whole parameter set `check` validated and froze, refused if anything in the working set
+        (`self.params`, whose nested lezConfig is mutable too) changed after that: Forge and the read-back take their
+        values from this copy only. Before `check` has passed nothing is validated and nothing is handed over."""
+        if self.validated_params is None:
+            raise Stop("params: not validated (check() has not passed): nothing is sent")
+        p = copy.deepcopy(self.validated_params)
         for k, want in zip(self.PROGRAM_KEYS, self.programs):
-            if str(p.get(k, "")).lower() != want:
-                raise Stop(f"params: {k} is {p.get(k)}, not the {want} that was validated: nothing is sent")
-            p[k] = want
+            if str(self.params.get(k, "")).lower() != want:
+                raise Stop(f"params: {k} is {self.params.get(k)}, not the {want} that was validated: nothing is sent")
+        if self.params != self.validated_params:
+            raise Stop("params: parameters changed after validation: nothing is sent")
         return p
 
     def check(self) -> None:
@@ -291,6 +296,7 @@ class Run:
             if predicted[3].lower() != self.expect.lower():
                 raise Stop(f"from nonce {self.latest} the vault would be at {predicted[3]}, not --expect-vault "
                            f"{self.expect}: the LEZ configuration must name the address the deployer's nonce gives")
+        self.validated_params = copy.deepcopy(p)
 
     # ---- one attempt: on a fork (dry, or the preflight) or on the endpoint -----------------------------------------
     def attempt(self, dry: bool, label: str) -> dict:
@@ -401,6 +407,7 @@ class Run:
 
     # ---- what the chain holds ----------------------------------------------------------------------------------
     def read_back(self, rec: dict, rpc: str, label: str) -> None:
+        p = self.forge_params()
         g, s, v = rec["groth16Verifier"], rec["emergencyStop"], rec["vault"]
         c = lambda addr, sig, *args: self.cast("call", addr, sig, *args, rpc=rpc)  # noqa: E731
         got = {
@@ -430,7 +437,7 @@ class Run:
             "ETH cap deposit": [_int(x) for x in c(v, "tokenCap(address,uint8)(uint256,uint256,uint256)", ETH, "0").splitlines()],
             "ETH cap release": [_int(x) for x in c(v, "tokenCap(address,uint8)(uint256,uint256,uint256)", ETH, "1").splitlines()],
         }
-        p, low = self.params, str.lower
+        low = str.lower
         want_watchers = [w.lower() for w in self.watchers] + [ZERO] * (3 - len(self.watchers))
         checks = [
             ("verifier 3.1.0, selector 0xe71e6620", got["verifier VERSION"] == "3.1.0" and got["verifier SELECTOR"] == "0xe71e6620"),

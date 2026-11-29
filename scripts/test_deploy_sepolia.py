@@ -10,6 +10,7 @@ the Secret: the endpoint is 127.0.0.1, and scripts/pubnet.py lets no public endp
 Records go to vault/deployments/fork-test-*.json (ignored by git), logs to a temporary directory.
 """
 
+import copy
 import json
 import os
 import pathlib
@@ -20,6 +21,8 @@ import sys
 import tempfile
 import time
 import unittest
+from types import SimpleNamespace
+from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 VAULT = ROOT / "vault"
@@ -154,6 +157,7 @@ class ValidatedProgramsTest(unittest.TestCase):
         ids = core.IDS_31
         run = self.run_for("checkpoint_b_lez040", "checkpoint_lez040")
         triple = run.validate_programs(run.params)
+        run.validated_params = copy.deepcopy(run.params)  # check() freezes here, after the rest of its validation
         self.assertEqual(triple, (ids["checkpoint_b_lez040"], ids["checkpoint_lez040"], ids["release"]))
         self.assertIn("LEZ v0.4.0", run.layout)
         forge = run.forge_params()
@@ -166,6 +170,7 @@ class ValidatedProgramsTest(unittest.TestCase):
             with self.subTest(key=key):
                 run = self.run_for("checkpoint_b_lez040", "checkpoint_lez040")
                 run.validate_programs(run.params)
+                run.validated_params = copy.deepcopy(run.params)
                 run.params[key] = other  # the review's reproduction: an assignment after the validation
                 with self.assertRaises(core.Stop) as ctx:
                     run.forge_params()
@@ -181,6 +186,125 @@ class ValidatedProgramsTest(unittest.TestCase):
         run = self.run_for("checkpoint_b_lez040", "checkpoint_0_3_5")
         with self.assertRaises(core.Stop):
             run.validate_programs(run.params)
+
+
+class ValidatedParameterSetTest(unittest.TestCase):
+    """Everything validated by check(), not only its program triple, remains authoritative at Forge and read-back.
+    All offline: check and read-back use fake cast answers, and attempt's shell is a Python stub."""
+
+    def setUp(self):
+        self.tmp = pathlib.Path(tempfile.mkdtemp(prefix="validated-params-"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.deployer = "0x" + "33" * 20
+        self.vault = "0x" + "44" * 20
+        self.verifier = "0x" + "55" * 20
+        self.stop = "0x" + "66" * 20
+
+    def checked_run(self) -> "core.Run":
+        run = core.Run({"params": params_for(self.vault), "freeze_authority": "0x" + "11" * 20,
+                        "watchers": "0x" + "22" * 20, "expect_vault": self.vault, "name": "validated-params",
+                        "delta": 0}, "http://127.0.0.1:0", self.deployer, ("{}", "pw"), vault_dir=str(self.tmp),
+                       logs_root=str(self.tmp / "logs"), deployer=self.deployer)
+
+        def check_cast(*args, rpc=None):
+            command = args[0]
+            answers = {"chain-id": core.CHAIN, "keccak": "0x" + "ab" * 32, "balance": "1", "nonce": "0",
+                       "code": "0x"}
+            if command in answers:
+                return answers[command]
+            if command == "compute-address":
+                nonce = int(args[-1])
+                return self.vault if nonce == 3 else "0x" + f"{nonce + 100:040x}"
+            raise AssertionError(f"unexpected check cast call: {args}")
+
+        run.cast = check_cast
+        run.check()
+        return run
+
+    @staticmethod
+    def mutate_after_check(run: "core.Run") -> None:
+        run.params.update(lezConfigId="0x" + "12" * 32, genesisState="0x" + "34" * 32,
+                          nMin=run.params["nMin"] + 8, tMin=run.params["tMin"] + 4)
+        run.params["lezConfig"]["salt"] = "0x" + "56" * 32  # a nested mutation must not alter the frozen copy
+
+    def test_attempt_refuses_parameters_changed_after_check_before_running_the_shell(self):
+        run = self.checked_run()
+        self.mutate_after_check(run)
+        shells = []
+
+        def fake_subprocess(args, **kwargs):
+            if args[:2] == ["cast", "nonce"]:
+                return SimpleNamespace(returncode=0, stdout="0\n", stderr="")
+            self.assertEqual(args[:2], ["bash", "script/deploy.sh"])
+            env = kwargs["env"]
+            deployed = json.loads((pathlib.Path(kwargs["cwd"]) / env["FERRATA_PARAMS"]).read_text())
+            shells.append(deployed)
+            (pathlib.Path(kwargs["cwd"]) / env["FERRATA_OUT"]).write_text(json.dumps({"uncapped": False,
+                                                                                       "complete": True}))
+            return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+        with mock.patch.object(core.subprocess, "run", side_effect=fake_subprocess), \
+                mock.patch.object(run, "read_back") as read_back:
+            with self.assertRaisesRegex(core.Stop, "changed after validation"):
+                run.attempt(False, "deployment")
+        read_back.assert_not_called()
+        self.assertEqual(shells, [], "an unvalidated parameter set never reaches the deployment shell")
+
+    def chain_holding(self, run: "core.Run", params: dict):
+        """A fake `cast call` for read_back: a deployed vault holding `params` (and the run's roles), as Forge would
+        have written them."""
+
+        def read_cast(*args, rpc=None):
+            self.assertEqual(args[0], "call")
+            address, sig = args[1:3]
+            answers = {
+                "VERSION()(string)": '"3.1.0"', "SELECTOR()(bytes4)": "0xe71e6620", "owner()(address)": ZERO,
+                "paused()(bool)": "false", "checkpointImageId()(bytes32)": params["checkpointImageIdB"],
+                "releaseImageId()(bytes32)": params["releaseImageId"],
+                "lezConfigId()(bytes32)": params["lezConfigId"],
+                "genesisState()(bytes32)": params["genesisState"], "mode()(uint8)": "1",
+                "admin()(address)": self.deployer, "freezeAuthority()(address)": run.freeze,
+                "nMin()(uint32)": str(params["nMin"]), "tMin()(uint32)": str(params["tMin"]),
+                "delta()(uint256)": str(core.RULE_B_DELTA), "deltaFloor()(uint256)": str(core.RULE_B_DELTA),
+                "revokeWindow()(uint256)": "0", "maxFreeze()(uint256)": "0", "minReleaseDelay()(uint256)": "0",
+                "releaseCapFloor()(uint256)": "1", "feeRecipient()(address)": ZERO,
+                "globalCap(uint8)(uint256,uint256,uint256)": "0\n0\n0",
+                "tokenCap(address,uint8)(uint256,uint256,uint256)": "0\n0\n0",
+            }
+            if sig == "verifier()(address)":
+                return self.verifier if address == self.stop else self.stop
+            if sig == "watchers(uint256)(address)":
+                return run.watchers[0] if args[3] == "0" else ZERO
+            if sig not in answers:
+                raise AssertionError(f"unexpected read-back cast call: {args}")
+            return answers[sig]
+
+        return read_cast
+
+    def record(self) -> dict:
+        return {"groth16Verifier": self.verifier, "emergencyStop": self.stop, "vault": self.vault}
+
+    def test_read_back_holds_on_a_chain_with_the_validated_values(self):
+        # The control for the next test: this fake chain, holding what check() validated, is one read_back accepts
+        # (before the change too), so the refusal there comes from the change, not from the stand-in.
+        run = self.checked_run()
+        run.cast = self.chain_holding(run, copy.deepcopy(run.params))
+        run.read_back(self.record(), "http://127.0.0.1:0", "read-back test")
+        self.assertIn("read-back test: 9 of 9 checks hold", run.out)
+
+    def test_read_back_refuses_a_chain_matching_parameters_changed_after_check(self):
+        run = self.checked_run()
+        self.mutate_after_check(run)
+        run.cast = self.chain_holding(run, run.params)  # what a Forge given the unvalidated values would have deployed
+        with self.assertRaisesRegex(core.Stop, "changed after validation"):
+            run.read_back(self.record(), "http://127.0.0.1:0", "read-back test")
+
+    def test_nothing_is_handed_to_forge_before_check(self):
+        run = core.Run({"params": params_for(self.vault)}, "http://127.0.0.1:0", self.deployer, None,
+                       vault_dir=str(self.tmp), logs_root=str(self.tmp / "logs"), deployer=self.deployer)
+        run.params = params_for(self.vault)
+        with self.assertRaisesRegex(core.Stop, "not validated"):
+            run.forge_params()
 
 
 class DeployToolTest(unittest.TestCase):
