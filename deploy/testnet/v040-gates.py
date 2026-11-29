@@ -100,6 +100,9 @@ def lez_records(root):
 
 CHECKPOINT_RECORD = "docs/port-v0.4.0/image-ids/desktop-checkpoint-e2bf4168/ids.tsv"
 PRE_F1_CHECKPOINT_RECORD = "checkpoint/results/lez-0-4-0/box1/r0bf-ids.jsonl"
+# The record's own superseded.json (scripts/verifylib/checks_lez040_ids.py's rule): once a later build supersedes it, its
+# ids pin nothing current and the gate must be pointed at the record that replaced it.
+CHECKPOINT_SUPERSEDED = os.path.join(os.path.dirname(CHECKPOINT_RECORD), "superseded.json")
 
 
 def checkpoint_records(root):
@@ -108,6 +111,8 @@ def checkpoint_records(root):
     The box1 JSONL is deliberately not used here: it records the superseded pre-F-1 programs.
     """
     out = {}
+    if os.path.lexists(os.path.join(root, CHECKPOINT_SUPERSEDED)):
+        return out  # superseded: no current pins (guest-records names it)
     for line in read(root, CHECKPOINT_RECORD).splitlines():
         cols = line.split("\t")
         if len(cols) >= 4 and re.fullmatch(r"0x[0-9a-f]{64}", cols[2]) and re.fullmatch(r"[0-9a-f]{64}", cols[3]):
@@ -167,6 +172,9 @@ def gate_guest_records(root, a):
         ck = checkpoint_records(root)
     except FileNotFoundError:
         ck = {}
+    if os.path.lexists(os.path.join(root, CHECKPOINT_SUPERSEDED)):
+        problems.append(f"{CHECKPOINT_RECORD}'s record is superseded ({CHECKPOINT_SUPERSEDED}): the gate must pin the "
+                        "record that replaced it")
     for p in CHECKPOINT_PROGRAMS:
         if p not in ck:
             problems.append(f"no post-F-1 v0.4.0 record of {p} ({CHECKPOINT_RECORD})")

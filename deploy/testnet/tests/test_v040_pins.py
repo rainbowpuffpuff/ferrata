@@ -557,6 +557,17 @@ class Gates(Temporary):
         self.assertEqual(records["segment_lez040"][0],
                          "0xaced869adae255d5595f0f6c4ae20fdb30d2aa9a69a9ca3250bba0df3aa9557d")
 
+    def test_a_superseded_checkpoint_record_pins_nothing(self):
+        # Review round 1: the record is named by path; once superseded, its ids must not keep passing the gates.
+        m = self.gates_module()
+        t = self.tree()
+        self.assertIn("checkpoint_b_lez040", m.checkpoint_records(str(t)))
+        (t / m.CHECKPOINT_SUPERSEDED).write_text("{}\n")
+        self.assertEqual(m.checkpoint_records(str(t)), {})
+        status, detail = m.gate_guest_records(str(t), SimpleNamespace())
+        self.assertEqual(status, "FAIL", detail)
+        self.assertIn("record is superseded", detail)
+
     def test_staged_checkpoint_binaries_are_post_f1_and_name_bound(self):
         """Post-F-1 staged bytes pass; either pre-F-1 guest, or a post-F-1 guest under the other's name, fails.
 
