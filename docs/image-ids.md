@@ -284,18 +284,26 @@ compares at another path than the record's: all 15 rebuilt there with the same i
 The release leg's guests for a zone running LEZ v0.4.0: the three guests of `checkpoint/guests-lez-0-4-0/`, built by
 `checkpoint/methods-segment-lez-0-4-0` and `checkpoint/methods-lez-0-4-0` with checkpoint-core's feature `lez-0-4-0`
 (LEZ v0.4.0's block layout), RISC Zero 3.1.0, guest Rust 1.88.0; the two checkpoint guests verify segment receipts
-under `segment_lez040`'s id. Built on the build box at the core piece's `d0b7b97c`
-([`checkpoint/results/lez-0-4-0/`](../checkpoint/results/lez-0-4-0/README.md)) and on the laptop, then rebuilt at a
-second path ([`port-v0.4.0/image-ids/laptop-checkpoint-1337812b/`](port-v0.4.0/image-ids/laptop-checkpoint-1337812b/)):
-the same ids and binaries, 3 of 3, held to the source by `python3 -I scripts/verify.py lez040-image-ids`. A vault for a
-v0.4.0 zone would pin `checkpoint_b_lez040` (rule (B)) with the unchanged `release_31`; the same box build gave the nine
-`_31` rows above unchanged.
+under `segment_lez040`'s id. **Since internal review F-1** (`docs/security/internal-review-2026-11-27.md`) the two
+checkpoint guests read a 20-byte checkpoint-fee recipient after the rule's input and commit it as journal word 17
+(576 bytes; checkpoint-core `lez_0_4_0::prover`), so their ids are new; `FerrataVaultV040` is the vault that reads
+these journals. The segment guest's source did not change and its id is the same; its binary and user ELF are not
+byte for byte the earlier build's (they differ in ELF sections the image id does not cover). Built on a desktop at
+`e2bf4168` and rebuilt there at a second path and a third
+([`port-v0.4.0/image-ids/desktop-checkpoint-e2bf4168/`](port-v0.4.0/image-ids/desktop-checkpoint-e2bf4168/)): the
+same ids and binaries, 3 of 3, held to the source by `python3 -I scripts/verify.py lez040-image-ids`; not yet rebuilt
+on a second machine. A vault for a v0.4.0 zone pins `checkpoint_b_lez040` (rule (B)) with the unchanged `release_31`.
+The pre-F-1 builds of the two checkpoint guests (`checkpoint_b_lez040_pre_f1`, `checkpoint_lez040_pre_f1`; built on the
+build box at the core piece's `d0b7b97c`, [`checkpoint/results/lez-0-4-0/`](../checkpoint/results/lez-0-4-0/README.md),
+and on the laptop, [`port-v0.4.0/image-ids/laptop-checkpoint-1337812b/`](port-v0.4.0/image-ids/laptop-checkpoint-1337812b/),
+now marked superseded) are in [Superseded](#superseded-the-ids-the-november-vaults-and-the-recorded-runs-pin): the
+recorded v0.4.0 runs and fixtures before F-1 pin them, and no vault deploys them.
 
 | Program | Image id | sha256 of the binary | Bytes | sha256 of the user ELF |
 |---|---|---|---:|---|
-| segment, LEZ v0.4.0 (`checkpoint/guests-lez-0-4-0/segment`): `segment_lez040` | `0xaced869adae255d5595f0f6c4ae20fdb30d2aa9a69a9ca3250bba0df3aa9557d` | `61a643aebfd89f05ec0cb63ed5921439a3567fedd4da36bcb49e3d5dea4e3816` | 272,744 | `327db2126dfba4fc61915463f075e04e20e44cf0a21e65b00330c0086f578cf5` |
-| checkpoint, rule (A), LEZ v0.4.0 (`checkpoint/guests-lez-0-4-0/checkpoint`): `checkpoint_lez040` | `0xfb78cb9317aa041ca732dc5c5c56073d80539bcac1f193cd0bfe05cfd3bc8b53` | `84f9f45da8e43a1edb3b373141c1123f4463604a63039238f98726b281da99ba` | 449,628 | `1f22b50046ec9d82ac06ee31431abc289bda3c6a2277f2e41fe121d268892234` |
-| checkpoint, rule (B), LEZ v0.4.0 (`checkpoint/guests-lez-0-4-0/checkpoint-b`): `checkpoint_b_lez040` | `0x04a6ba29daefeb1472969677699cbfa6fb8cf937ea34e4632bdd293e75b36e7f` | `c6ce9c21ff3175dc5a90e17c207c58fa1de5599c6d65eee10b80da386e8dea9c` | 451,072 | `2de46d0676d8bb4741aea380aac08428aeaccf0104be101e6c435fcdaf3c7799` |
+| segment, LEZ v0.4.0 (`checkpoint/guests-lez-0-4-0/segment`): `segment_lez040` | `0xaced869adae255d5595f0f6c4ae20fdb30d2aa9a69a9ca3250bba0df3aa9557d` | `9dc42f59d22ff937f071e47f570ecc8b0824c05e89fa31a37cf7e427f5eb42c4` | 272,744 | `26d75746d07a2ceb218a90ec03f9e12b0d73950f90de1d7205c3d4a565e364bc` |
+| checkpoint, rule (A), LEZ v0.4.0, journal word 17 the fee recipient (`checkpoint/guests-lez-0-4-0/checkpoint`): `checkpoint_lez040` | `0x250c31cea8db607a4bb0f130603b3369fde3ffbf1259d59cb53157217e38f34f` | `0fbc547ff9e6c9566670ed4d28ba15d496b44310c58a2a015d896ca0de80d23c` | 452,780 | `273697d56a5c3b74c534a1be8e0509a8586afa40babec79cffb6397ee4228c90` |
+| checkpoint, rule (B), LEZ v0.4.0, journal word 17 the fee recipient (`checkpoint/guests-lez-0-4-0/checkpoint-b`): `checkpoint_b_lez040` | `0x839ee9f3080e5061d351ad2abd60615fd362048254a603f0870f3cae809cc61b` | `2f388bdef700b28b361e91285c78b6e05604d4ef30567eab36d7e21da9be777c` | 453,500 | `8e5931a27548077679a689fc7efa29af1fbeeadbcbffab774032dbe3add227d0` |
 
 ## Superseded: the ids the November vaults and the recorded runs pin
 
@@ -305,14 +313,20 @@ guests under RISC Zero 3.0.5 (the build of 12 November 2026 described above; for
 note](security/risc0-groth16-advisory-2026-11-21/README.md)) and the recorded runs verify, and the bridge program
 before B1, which the live runs deployed on LEZ (`crown-live-3`, `crown-live-4`), and the bridge program since B1, which
 the test network deployed (`ferrata_bridge_b1`; its claim names a fee schedule range, ADR 0046), and ADR 0046's bridge
-program (`ferrata_bridge_f13`, never deployed; its records name it). Each rebuilds from the tree before its change:
-`3d984678` for the 3.0.5 rows (before RISC Zero 3.1), `f13faee2` for `ferrata_bridge` (before B1), `40e8d799` for
-`ferrata_bridge_b1` (before ADR 0046), `50b396a8` for `ferrata_bridge_f13` (before ADR 0048).
+program (`ferrata_bridge_f13`, never deployed; its records name it), and LEZ v0.4.0's two checkpoint guests before
+internal review F-1 (`checkpoint_lez040_pre_f1`, `checkpoint_b_lez040_pre_f1`: 17-word journals, never deployed; the
+v0.4.0 round trip `e2e/runs/zone-bridge-v040/`, the four-key proof `checkpoint/results/lez-0-4-0/proof-four-keys/` and
+their vault fixtures name them as `checkpoint_lez040` and `checkpoint_b_lez040`). Each rebuilds from the tree before
+its change: `3d984678` for the 3.0.5 rows (before RISC Zero 3.1), `f13faee2` for `ferrata_bridge` (before B1),
+`40e8d799` for `ferrata_bridge_b1` (before ADR 0046), `50b396a8` for `ferrata_bridge_f13` (before ADR 0048), `c61dabc2`
+for the two pre-F-1 checkpoint guests (their record, `port-v0.4.0/image-ids/laptop-checkpoint-1337812b/`).
 `scripts/verify-sepolia.py` holds a recorded run to these rows by name; `scripts/reproduce/compare_ids.py` compares
 this tree's build with the first table.
 
 | Program | Image id | sha256 of the binary | Bytes | sha256 of the user ELF |
 |---|---|---|---:|---|
+| checkpoint, rule (B), LEZ v0.4.0 before F-1 (`checkpoint/guests-lez-0-4-0/checkpoint-b` at `c61dabc2`; never deployed): `checkpoint_b_lez040_pre_f1` | `0x04a6ba29daefeb1472969677699cbfa6fb8cf937ea34e4632bdd293e75b36e7f` | `c6ce9c21ff3175dc5a90e17c207c58fa1de5599c6d65eee10b80da386e8dea9c` | 451,072 | `2de46d0676d8bb4741aea380aac08428aeaccf0104be101e6c435fcdaf3c7799` |
+| checkpoint, rule (A), LEZ v0.4.0 before F-1 (`checkpoint/guests-lez-0-4-0/checkpoint` at `c61dabc2`; never deployed): `checkpoint_lez040_pre_f1` | `0xfb78cb9317aa041ca732dc5c5c56073d80539bcac1f193cd0bfe05cfd3bc8b53` | `84f9f45da8e43a1edb3b373141c1123f4463604a63039238f98726b281da99ba` | 449,628 | `1f22b50046ec9d82ac06ee31431abc289bda3c6a2277f2e41fe121d268892234` |
 | bridge program of ADR 0046 (`lez/guests/bridge` before ADR 0048, at `50b396a8`; never deployed): `ferrata_bridge_f13` | `0xffb47f6eaec6ef13f49505e5e80209f73d38ea53792e77656994f8069dde7675` | `c84fe2dbbc008c1a94c096fb6c598eb1580da2996b6b1e54ae807d0041e08fdc` | 602,908 | `0031067774303f8f86182df9500d3ddd00c4946874a2565e641416cbd5fe5877` |
 | bridge program since B1 (`lez/guests/bridge` before ADR 0046, at `40e8d799`; the test network's): `ferrata_bridge_b1` | `0x847a4336c202269dbc1f46f67e469186e258a185839ed3ce61425ef99ca17515` | `537cbe7a4c6900419b54e556b9741a9e37d86adf53f5e65683aa2b22c8e9a036` | 607,448 | `6cbe0aa504ddec7d05189165a5bb6873896e99cc35f6677d91fb35220edbde9f` |
 | bridge program (`lez/guests/bridge` before B1, at `f13faee2`; the live runs'): `ferrata_bridge` | `0xccde6171026cedff8e94fc20491b0d6e4fc825f127ce71f77016e2d96d3871dd` | `11d832482ff0a26c8f283edda1a35b262274c066734895c62f696394dcab6070` | 592,840 | `6d038fd3628c9ba97f8d1ec2c35326696dcb92867eab7894f6f703e901d8604b` |

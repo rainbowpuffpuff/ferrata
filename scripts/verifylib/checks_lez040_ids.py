@@ -21,6 +21,14 @@ guests for LEZ v0.4.0 zones, `methods-lez-0-4-0`): its inputs are those crates, 
 path, each guest workspace's manifest and lockfile (and what that manifest reaches by path), checkpoint/'s workspace
 manifest and lockfile and the build wrapper; the other machine's build it is held to is
 checkpoint/results/lez-0-4-0/box1/ids.tsv (the core piece's build box).
+
+A record with a `superseded.json` ({"by": <record>, "why": <text>}) describes programs this tree no longer builds (the
+v0.4.0 checkpoint guests before internal review F-1 added journal word 17, which records and fixtures still pin): it is
+held to its own commit (git's tree there, or its sources.tsv where the clone lacks the commit), not to this tree; it
+must name another record, itself current, of the same workspace, that lists every guest it lists. "Each guest once"
+and docs/image-ids.md's v0.4.0 section count current records only. An other machine's build is held to the record it
+reproduces completely, current or superseded (the build box built the pre-F-1 checkpoint guests); if it reproduces
+none, every difference from the record it comes closest to fails.
 """
 from __future__ import annotations
 
@@ -165,6 +173,28 @@ def _built(root: Path, paths: list, f: str) -> bool:
 SOURCES = "sources.tsv"
 
 
+# A record this tree no longer builds names the record that replaces it (see the module's docstring).
+SUPERSEDED = "superseded.json"
+
+
+def _superseded(rec: Path, problems: list) -> dict | None:
+    """The record's superseded.json ({"by": <record>, "why": <text>}); None: the record is current. A malformed one is
+    a problem, and the record is then taken as superseded by nothing ({})."""
+    f = rec / SUPERSEDED
+    if not f.is_file():
+        return None
+    try:
+        d = json.loads(f.read_text())
+    except ValueError as e:
+        problems.append(f"{rec.name}: {SUPERSEDED} does not parse ({e})")
+        return {}
+    if not isinstance(d, dict) or not isinstance(d.get("by"), str) or not d["by"] \
+            or not isinstance(d.get("why"), str) or not d["why"].strip():
+        problems.append(f"{rec.name}: {SUPERSEDED} needs \"by\" (the record that replaces it) and \"why\"")
+        return {}
+    return d
+
+
 def _has_commit(ctx, commit: str) -> bool:
     p = subprocess.run(["git", "cat-file", "-e", f"{commit}^{{commit}}"], cwd=_git(ctx), capture_output=True)
     return p.returncode == 0
@@ -252,10 +282,12 @@ def _doc_rows(text: str, problems: list) -> dict:
 @check(id="lez040-image-ids", family="hash", mode="offline", needs=("python3", "git"), evidence=(302,),
        title="The LEZ guests' image ids built on LEZ v0.4.0, held to this tree's source",
        what="each record of docs/port-v0.4.0/image-ids/: its ids.tsv (a build's image ids, binaries' sha256, r0vm's "
-            "cross-check) and build.json (the commit built, LEZ's commit, the toolchains)",
+            "cross-check) and build.json (the commit built, LEZ's commit, the toolchains); a superseded record "
+            "(superseded.json) and the record it names",
        against="git's blobs at the recorded commit against this tree's files, for every input of those guests' build "
                "(the guests, the crates they reach by path, the methods crates, the selector, the v0.4.0 lockfile "
-               "patch, the build wrapper); LEZ's v0.4.0 commit in docs/port-v0.4.0/lez-tags.json; docs/image-ids.md",
+               "patch, the build wrapper; a superseded record: its own commit's, not this tree's); LEZ's v0.4.0 commit "
+               "in docs/port-v0.4.0/lez-tags.json; docs/image-ids.md; the other machines' builds",
        inputs=(RECORDS, TAGS, DOC, "lez", "checkpoint", ".cargo/config.toml", "scripts/guest-rustc",
                "scripts/guest-rustc.py", "crates"))
 def lez040_image_ids(ctx):
@@ -266,9 +298,13 @@ def lez040_image_ids(ctx):
     want_lez = json.loads((ctx.root / TAGS).read_text())["tags"]["v0.4.0"]["commit"]
     problems, lines, all_ids, full = [], [], {}, {}
     doc_rows = _doc_rows((ctx.root / DOC).read_text(), problems) if (ctx.root / DOC).is_file() else {}
+    sup = {bj.parent.name: _superseded(bj.parent, problems) for bj in recs}
+    ws_of, guests = {}, {}
     for bj in recs:
         name = bj.parent.name
         b = json.loads(bj.read_text())
+        ws_of[name] = str(b.get("workspace", "lez"))
+        old = sup[name] is not None
         if b.get("lez_tag") != "v0.4.0" or b.get("lez_commit") != want_lez:
             problems.append(f"{name}: built on LEZ {b.get('lez_tag')} {str(b.get('lez_commit'))[:12]}, not v0.4.0 "
                             f"{want_lez[:12]}")
@@ -276,7 +312,7 @@ def lez040_image_ids(ctx):
         if not re.fullmatch(r"[0-9a-f]{40}", commit):
             problems.append(f"{name}: build.json's ferrata_commit {commit!r} is not a 40-hex commit")
             continue
-        paths = _inputs(ctx.root, list(b.get("crates", [])), str(b.get("workspace", "lez")))
+        paths = _inputs(ctx.root, list(b.get("crates", [])), ws_of[name])
         listed = _listed_sources(bj.parent, paths)
         if listed is not None and not _has_commit(ctx, commit):
             then, source = listed, f"{SOURCES}'s list (this clone lacks {commit[:12]})"
@@ -286,23 +322,29 @@ def lez040_image_ids(ctx):
                 odd = sorted(f for f in set(listed) | set(then) if listed.get(f) != then.get(f))
                 problems.append(f"{name}: {SOURCES} differs from git's tree at {commit[:12]} ({len(odd)} file(s), "
                                 f"first {odd[0]})")
-        now = _tree_here(ctx.root, paths)
         then = {f: b for f, b in then.items() if _built(ctx.root, paths, f)}
-        now = {f: b for f, b in now.items() if _built(ctx.root, paths, f)}
-        for f in sorted(set(then) | set(now)):
-            if f not in now:
-                problems.append(f"{name}: {f} is in the build's source ({commit[:12]}) and not in this tree")
-            elif f not in then:
-                problems.append(f"{name}: {f} is in this tree and was not in the build's source ({commit[:12]})")
-            elif then[f] != now[f]:
-                problems.append(f"{name}: {f} differs from the build's source ({commit[:12]}): rebuild before citing "
-                                "the ids")
+        if old:
+            # A superseded record: held to its own commit, which must hold its build's inputs; this tree has moved on.
+            if not then:
+                problems.append(f"{name}: no input of its build at {commit[:12]}")
+        else:
+            now = _tree_here(ctx.root, paths)
+            now = {f: b for f, b in now.items() if _built(ctx.root, paths, f)}
+            for f in sorted(set(then) | set(now)):
+                if f not in now:
+                    problems.append(f"{name}: {f} is in the build's source ({commit[:12]}) and not in this tree")
+                elif f not in then:
+                    problems.append(f"{name}: {f} is in this tree and was not in the build's source ({commit[:12]})")
+                elif then[f] != now[f]:
+                    problems.append(f"{name}: {f} differs from the build's source ({commit[:12]}): rebuild before "
+                                    "citing the ids")
         tsv = (bj.parent / "ids.tsv").read_text().splitlines()
         if not tsv or tsv[0] != TSV_HEADER:
             problems.append(f"{name}: ids.tsv's header is not scripts/reproduce/guest_ids.py's")
         rows = [ln.split("\t") for ln in tsv[1:] if ln.strip()]
         if not rows:
             problems.append(f"{name}: ids.tsv lists no guest")
+        mine = set()
         for r in rows:
             if len(r) != 7 or not r[1] or not re.fullmatch(r"0x[0-9a-f]{64}", r[2]) \
                     or not re.fullmatch(r"[0-9a-f]{64}", r[3]) or not re.fullmatch(r"[1-9][0-9]*", r[4]) \
@@ -312,16 +354,38 @@ def lez040_image_ids(ctx):
             if r[6] not in ("= id", "?"):
                 problems.append(f"{name}: {r[1]}: r0vm computes {r[6]} from the binary, not the recorded {r[2]}")
             key = r[1]
-            if key in all_ids:
-                problems.append(f"{name}: {r[1]} is recorded twice (each guest once in all the records)")
-            all_ids[key] = r[2]
-            full[key] = (r[2], r[3], int(r[4]), r[5])
-        lines.append(f"{name}: {len(rows)} guest(s) built at {commit[:12]} on LEZ v0.4.0 {want_lez[:8]} "
-                     f"({', '.join(r[1] + ' ' + r[2][:12] + '…' for r in rows if len(r) == 7)}); {len(now)} input "
-                     f"files of the build equal to {source}")
+            if key in (mine if old else all_ids):
+                problems.append(f"{name}: {r[1]} is recorded twice (each guest once in all the current records)")
+            mine.add(key)
+            if not old:
+                all_ids[key] = r[2]
+                full[key] = (r[2], r[3], int(r[4]), r[5])
+        guests[name] = mine
+        listing = ", ".join(r[1] + " " + r[2][:12] + "…" for r in rows if len(r) == 7)
+        if old:
+            lines.append(f"{name}: superseded by {sup[name].get('by', '?')} ({sup[name].get('why', '?')}): "
+                         f"{len(rows)} guest(s) built at {commit[:12]} on LEZ v0.4.0 {want_lez[:8]} ({listing}), held "
+                         f"to {source} {len(then)} input files, not to this tree")
+        else:
+            lines.append(f"{name}: {len(rows)} guest(s) built at {commit[:12]} on LEZ v0.4.0 {want_lez[:8]} "
+                         f"({listing}); {len(now)} input files of the build equal to {source}")
+    for name, s in sup.items():
+        if not s:
+            continue
+        by = s["by"]
+        if by == name or by not in sup:
+            problems.append(f"{name}: superseded by {by!r}, which names no other record under {RECORDS}/")
+        elif sup[by] is not None:
+            problems.append(f"{name}: superseded by {by}, which is superseded itself (name the current record)")
+        elif ws_of.get(by) != ws_of.get(name):
+            problems.append(f"{name}: superseded by {by}, a record of the {ws_of.get(by)} workspace, not "
+                            f"{ws_of.get(name)}")
+        elif guests.get(name, set()) - guests.get(by, set()):
+            problems.append(f"{name}: superseded by {by}, which does not list "
+                            f"{', '.join(sorted(guests[name] - guests.get(by, set())))}")
     for ws, other_rel in (("lez", OTHER_BUILD), ("checkpoint", OTHER_BUILD_CHECKPOINT)):
         other = ctx.root / other_rel
-        mine_recs = [bj for bj in recs if json.loads(bj.read_text()).get("workspace", "lez") == ws]
+        mine_recs = [bj for bj in recs if ws_of.get(bj.parent.name, "lez") == ws]
         if not other.is_file() or not mine_recs:
             continue
         theirs = {}
@@ -331,25 +395,41 @@ def lez040_image_ids(ctx):
                 theirs[c[0]] = (c[1], c[2], c[3])
             elif ws == "checkpoint" and len(c) == 7 and c[0] == "checkpoint":  # guest_ids.py's table
                 theirs[c[1]] = (c[2], c[3], c[4])
-        rows = {}
+        # Each record's rows against it: the build is held to the record it reproduces completely (a current one
+        # first); if none, every difference from the record it comes closest to is a problem.
+        per = []
         for bj in mine_recs:
+            rows = {}
             for ln in (bj.parent / "ids.tsv").read_text().splitlines()[1:]:
                 c = ln.split("\t")
                 if len(c) == 7:
                     rows[c[1]] = (c[2], c[3], c[4])
-        for n, mine in sorted(rows.items()):
-            if n not in theirs:
-                problems.append(f"{other_rel}: {n} is not in the other machine's build")
-            elif theirs[n] != mine:
-                problems.append(f"{other_rel}: {n} differs from the build record: {theirs[n][0][:18]}… "
-                                f"(binary {theirs[n][1][:12]}…, {theirs[n][2]} B) there, {mine[0][:18]}… "
-                                f"(binary {mine[1][:12]}…, {mine[2]} B) here")
-        if rows and not any(p.startswith(other_rel) for p in problems):
-            lines.append(f"{other_rel} (another machine's build, the core piece's): {len(rows)} of {len(rows)} "
-                         "guests with the same image id, binary sha256 and size")
+            same = [n for n, m in rows.items() if theirs.get(n) == m]
+            per.append((bj.parent.name, rows, same, sup.get(bj.parent.name) is not None))
+        whole = [p for p in per if p[1] and len(p[2]) == len(p[1])]
+        current = [p[0] for p in per if not p[3]]
+        if any(not p[3] for p in whole):
+            p = next(p for p in whole if not p[3])
+            lines.append(f"{other_rel} (another machine's build, the core piece's): {len(p[1])} of {len(p[1])} "
+                         f"guests of {p[0]} with the same image id, binary sha256 and size")
+        elif whole:
+            p = whole[0]
+            lines.append(f"{other_rel} (another machine's build, the core piece's): {len(p[1])} of {len(p[1])} "
+                         f"guests of the superseded record {p[0]} with the same image id, binary sha256 and size; the "
+                         f"current record(s) {', '.join(current) or '(none)'}: not built on a second machine yet, "
+                         "rebuilt at a second path on their own (rebuild-second-path.txt)")
+        else:
+            name, rows, same, _ = max(per, key=lambda p: (len(p[2]), not p[3]))
+            for n, mine in sorted(rows.items()):
+                if n not in theirs:
+                    problems.append(f"{other_rel}: {n} is not in the other machine's build")
+                elif theirs[n] != mine:
+                    problems.append(f"{other_rel}: {n} differs from the build record ({name}): {theirs[n][0][:18]}… "
+                                    f"(binary {theirs[n][1][:12]}…, {theirs[n][2]} B) there, {mine[0][:18]}… "
+                                    f"(binary {mine[1][:12]}…, {mine[2]} B) here")
     for n, cells in sorted(doc_rows.items()):
         if n not in full:
-            problems.append(f"{DOC}: {n}'s v0.4.0 id {cells[0][:18]}… is in no build record")
+            problems.append(f"{DOC}: {n}'s v0.4.0 id {cells[0][:18]}… is in no build record (no current one)")
             continue
         for what, there, here in zip(("image id", "binary sha256", "bytes", "user ELF sha256"), cells, full[n]):
             if there != here:
@@ -357,7 +437,7 @@ def lez040_image_ids(ctx):
     fail_if(problems, "the v0.4.0 guests' image ids")
     if doc_rows:
         lines.append(f"{DOC}'s v0.4.0 section: {len(doc_rows)} row(s), each one's id, binary sha256, size and user ELF "
-                     "sha256 the record's")
+                     "sha256 the current record's")
     return lines
 
 
@@ -372,6 +452,10 @@ command(id="lez040-image-ids-rebuild", family="hash", mode="offline", tier="test
 
 # ---- the v0.4.0 checkpoint programs where the vault and its tools pin them -----------------------------------------
 
+# Two generations of the v0.4.0 checkpoint programs (internal review F-1 added journal word 17, the checkpoint-fee
+# recipient): the pre-F-1 programs are the superseded checkpoint record's, which the four-key proof, its fixture, its
+# suite and the build box's build pin; the post-F-1 programs are the current checkpoint record's, which the deploy tool,
+# the v0.4.0 template and (once committed) the post-F-1 proof's fixture and suite pin.
 CP_FIXTURE = "vault/test/real/fixtures/zone-v040-four-keys.json"
 CP_FIXTURE_INPUT = "vault/test/real/inputs/zone-v040-four-keys-1"
 CP_PROOF = "checkpoint/results/lez-0-4-0/proof-four-keys"
@@ -379,17 +463,26 @@ CP_SUITE = "vault/test/real/ZoneV040.t.sol"
 CP_DEPLOY_CORE = "vault/script/deploy_core.py"
 CP_DEPLOY_TOOL = "vault/script/deploy_sepolia.py"  # what imports deploy_core.py to deploy
 CP_TEMPLATE = "vault/script/params/sepolia-v040.template.json"
+# The post-F-1 real proof (held only where the files exist): the fixture's "imageId" is the current checkpoint_b_lez040,
+# its "journal" 576 bytes whose word 17 is its "prover" (12 zero bytes, then a nonzero address), "journalSha256" the
+# journal's sha256 (0x-prefixed hex), "seal" 260 bytes behind RISC Zero 3.1's Groth16 selector 0xe71e6620; the suite's
+# CHECKPOINT_B_LEZ040_F1_IMAGE_ID is the current checkpoint_b_lez040.
+CP_F1_FIXTURE = "vault/test/real/fixtures/zone-bridge-v040-f1.json"
+CP_F1_SUITE = "vault/test/real/ZoneBridgeV040F1.t.sol"
+GROTH16_31_SELECTOR = "e71e6620"
 # The fixture's fields that are the input's (its meta), word for word.
 CP_SHARED = ("journal", "journalSha256", "keys", "postingTimeframe", "configTipHash", "parentTipId", "parentTipHash",
              "tipId", "tipHash", "lezConfigId", "parentState", "newState")
 
 
-def _checkpoint_record_ids(root: Path, problems: list) -> dict:
-    """name -> image id over every checkpoint record (build.json "workspace": "checkpoint"); a disagreement is a
-    problem."""
+def _checkpoint_record_ids(root: Path, problems: list, superseded: bool = False) -> dict:
+    """name -> image id over the current checkpoint records (build.json "workspace": "checkpoint"), or with
+    `superseded` over the superseded ones (a superseded.json); a disagreement within either is a problem."""
     ids = {}
     for bj in sorted((root / RECORDS).glob("*/build.json")):
         if json.loads(bj.read_text()).get("workspace", "lez") != "checkpoint":
+            continue
+        if (bj.parent / SUPERSEDED).is_file() != superseded:
             continue
         for ln in (bj.parent / "ids.tsv").read_text().splitlines()[1:]:
             c = ln.split("\t")
@@ -406,15 +499,18 @@ def _checkpoint_record_ids(root: Path, problems: list) -> dict:
 PINS = dict(id="lez040-checkpoint-pins", family="hash", mode="offline", needs=("python3",),
        title="The v0.4.0 checkpoint programs' ids where the vault and its tools pin them; the real-proof fixture held "
              "to its input",
-       what=f"{CP_SUITE}'s CHECKPOINT_B_LEZ040_IMAGE_ID, the fixture {CP_FIXTURE} (its imageId, journal and fields), "
-            f"{CP_DEPLOY_CORE}'s v0.4.0 pair (its IDS_31 literals, read from the source, with a syntactic hold over it "
-            f"and {CP_DEPLOY_TOOL}: plain and reflective changes to the table refused, not a guarantee of the value the "
-            f"running tool uses), {CP_TEMPLATE}; the proof's records in {CP_PROOF}/",
-       against=f"the checkpoint records' ids.tsv ({RECORDS}/, held to the source by lez040-image-ids) and the build box's "
-               f"{OTHER_BUILD_CHECKPOINT}; the fixture input's meta ({CP_FIXTURE_INPUT}/cp-lez040-b.json, held to "
-               "checkpoint-core by its test) and the input's sha256",
+       what=f"before F-1: {CP_SUITE}'s CHECKPOINT_B_LEZ040_IMAGE_ID, the fixture {CP_FIXTURE} (its imageId, journal "
+            f"and fields), the proof's records in {CP_PROOF}/, {CP_DEPLOY_CORE}'s PRE_F1_LEZ040 (the pair it refuses); "
+            f"since F-1: {CP_DEPLOY_CORE}'s v0.4.0 pair (its IDS_31 literals, read from the source, with a syntactic "
+            f"hold over it and {CP_DEPLOY_TOOL}: plain and reflective changes to the table refused, not a guarantee of "
+            f"the value the running tool uses), {CP_TEMPLATE}, and where they exist the post-F-1 fixture {CP_F1_FIXTURE} "
+            f"(imageId, journal, journalSha256, prover, seal) and {CP_F1_SUITE}'s CHECKPOINT_B_LEZ040_F1_IMAGE_ID",
+       against=f"the checkpoint records' ids.tsv ({RECORDS}/, held to the source by lez040-image-ids): the superseded "
+               f"record's (the pre-F-1 programs) and the build box's {OTHER_BUILD_CHECKPOINT} for the first group, the "
+               f"current record's for the second; the fixture input's meta ({CP_FIXTURE_INPUT}/cp-lez040-b.json, held "
+               "to checkpoint-core by its test) and the input's sha256",
        inputs=(RECORDS, OTHER_BUILD_CHECKPOINT, CP_FIXTURE, CP_FIXTURE_INPUT, CP_PROOF, CP_SUITE, CP_DEPLOY_CORE,
-               CP_DEPLOY_TOOL, CP_TEMPLATE))
+               CP_DEPLOY_TOOL, CP_TEMPLATE, CP_F1_FIXTURE, CP_F1_SUITE))
 
 
 _DYNAMIC = {"globals", "locals", "vars", "exec", "eval", "compile", "setattr", "delattr", "getattr", "__import__",
@@ -510,37 +606,58 @@ def _deploy_pins(root: Path, problems: list) -> dict:
     return {} if bad else pins
 
 
+def _pre_f1_pins(root: Path, problems: list) -> dict | None:
+    """deploy_core.py's PRE_F1_LEZ040, the pre-F-1 v0.4.0 pair it refuses, read from the source: one top-level literal
+    dict of strings, or None (absent)."""
+    try:
+        tree = ast.parse((root / CP_DEPLOY_CORE).read_text(), filename=CP_DEPLOY_CORE)
+    except (SyntaxError, ValueError):
+        return None  # _deploy_pins reports it
+    found = [st for st in tree.body if isinstance(st, ast.Assign) and [type(t) for t in st.targets] == [ast.Name]
+             and st.targets[0].id == "PRE_F1_LEZ040"]
+    if not found:
+        return None
+    d = found[-1].value
+    if len(found) != 1 or not isinstance(d, ast.Dict) or not all(
+            isinstance(k, ast.Constant) and isinstance(k.value, str) and isinstance(v, ast.Constant)
+            and isinstance(v.value, str) for k, v in zip(d.keys, d.values)):
+        problems.append(f"{CP_DEPLOY_CORE}: PRE_F1_LEZ040 is not one top-level literal dict of strings")
+        return {}
+    return {k.value: v.value for k, v in zip(d.keys, d.values)}
+
+
 def lez040_checkpoint_pins(ctx):
     root = ctx.root
     problems, lines = [], []
     ids = _checkpoint_record_ids(root, problems)
+    old = _checkpoint_record_ids(root, problems, superseded=True)
     b, a = ids.get("checkpoint_b_lez040"), ids.get("checkpoint_lez040")
     if not (b and a):
-        raise CheckFailed(f"no checkpoint record under {RECORDS}/ lists checkpoint_b_lez040 and checkpoint_lez040")
+        raise CheckFailed(f"no current checkpoint record under {RECORDS}/ lists checkpoint_b_lez040 and checkpoint_lez040")
+    b0, a0 = old.get("checkpoint_b_lez040"), old.get("checkpoint_lez040")
+    if not (b0 and a0):
+        raise CheckFailed(f"no superseded checkpoint record under {RECORDS}/ lists checkpoint_b_lez040 and "
+                          "checkpoint_lez040 (the pre-F-1 programs the four-key proof, its fixture and suite pin)")
+    if b0 == b or a0 == a:
+        problems.append("the superseded checkpoint record lists the current record's checkpoint ids: nothing superseded")
+    # ---- before F-1: the four-key proof, its fixture and suite, the build box ----------------------------------------
     box = {}
     for ln in (root / OTHER_BUILD_CHECKPOINT).read_text().splitlines()[1:]:
         c = ln.split("\t")
         if len(c) == 7 and c[0] == "checkpoint":
             box[c[1]] = c[2]
     for name in ("segment_lez040", "checkpoint_lez040", "checkpoint_b_lez040"):
-        if ids.get(name) != box.get(name):
-            problems.append(f"{OTHER_BUILD_CHECKPOINT}: {name} is {box.get(name)}, the record says {ids.get(name)}")
+        if old.get(name) != box.get(name):
+            problems.append(f"{OTHER_BUILD_CHECKPOINT}: {name} is {box.get(name)}, the superseded record says "
+                            f"{old.get(name)}")
     fx = json.loads((root / CP_FIXTURE).read_text())
-    if fx.get("imageId") != b:
-        problems.append(f"{CP_FIXTURE}: imageId {fx.get('imageId')} is not checkpoint_b_lez040's {b}")
+    if fx.get("imageId") != b0:
+        problems.append(f"{CP_FIXTURE}: imageId {fx.get('imageId')} is not the pre-F-1 checkpoint_b_lez040's {b0}")
     suite = (root / CP_SUITE).read_text()
     m = re.search(r"CHECKPOINT_B_LEZ040_IMAGE_ID\s*=\s*(0x[0-9a-fA-F]{64})", suite)
-    if not m or m.group(1).lower() != b:
-        problems.append(f"{CP_SUITE}: CHECKPOINT_B_LEZ040_IMAGE_ID is {m.group(1) if m else 'absent'}, not {b}")
-    effective = _deploy_pins(root, problems)
-    for name, want in (("checkpoint_b_lez040", b), ("checkpoint_lez040", a)):
-        got = effective.get(name, "absent")
-        if got != want:
-            problems.append(f"{CP_DEPLOY_CORE}: IDS_31[{name!r}] is {got}, not {want}")
-    t = json.loads((root / CP_TEMPLATE).read_text())
-    for key, want in (("checkpointImageIdB", b), ("checkpointImageIdA", a)):
-        if str(t.get(key, "")).lower() != want:
-            problems.append(f"{CP_TEMPLATE}: {key} is {t.get(key)}, not {want}")
+    if not m or m.group(1).lower() != b0:
+        problems.append(f"{CP_SUITE}: CHECKPOINT_B_LEZ040_IMAGE_ID is {m.group(1) if m else 'absent'}, not the pre-F-1 "
+                        f"{b0}")
     meta = json.loads((root / CP_FIXTURE_INPUT / "cp-lez040-b.json").read_text())
     for key in CP_SHARED:
         if fx.get(key) != meta.get(key):
@@ -554,19 +671,66 @@ def lez040_checkpoint_pins(ctx):
     if "0x" + input_sha != meta.get("inputSha256") or input_sha != prove.get("input_sha256"):
         problems.append(f"{CP_FIXTURE_INPUT}/cp-lez040-b.input: sha256 {input_sha} is not the meta's inputSha256 and "
                         f"the proof's input_sha256 ({CP_PROOF}/prove.json)")
-    if prove.get("image_id") != b:
-        problems.append(f"{CP_PROOF}/prove.json: proven under {prove.get('image_id')}, not {b}")
+    if prove.get("image_id") != b0:
+        problems.append(f"{CP_PROOF}/prove.json: proven under {prove.get('image_id')}, not {b0}")
     g = json.loads((root / CP_PROOF / "groth16.json").read_text())
     seal = (root / CP_PROOF / "seal.hex").read_text().strip()
-    if g.get("image_id") != b or "0x" + str(g.get("journal_sha256")) != fx.get("journalSha256"):
+    if g.get("image_id") != b0 or "0x" + str(g.get("journal_sha256")) != fx.get("journalSha256"):
         problems.append(f"{CP_PROOF}/groth16.json: its image id or journal digest is not the fixture's")
     if seal != fx.get("seal"):
         problems.append(f"{CP_FIXTURE}: its seal is not {CP_PROOF}/seal.hex")
+    # ---- since F-1: what deploys the v0.4.0 vault, and the post-F-1 proof's fixture and suite --------------------
+    effective = _deploy_pins(root, problems)
+    for name, want in (("checkpoint_b_lez040", b), ("checkpoint_lez040", a)):
+        got = effective.get(name, "absent")
+        if got != want:
+            problems.append(f"{CP_DEPLOY_CORE}: IDS_31[{name!r}] is {got}, not {want}")
+    pre = _pre_f1_pins(root, problems)
+    if pre is not None and pre != {"checkpoint_b_lez040": b0, "checkpoint_lez040": a0}:
+        problems.append(f"{CP_DEPLOY_CORE}: PRE_F1_LEZ040 is {pre}, not the superseded record's pair "
+                        f"(checkpoint_b_lez040 {b0}, checkpoint_lez040 {a0})")
+    t = json.loads((root / CP_TEMPLATE).read_text())
+    for key, want in (("checkpointImageIdB", b), ("checkpointImageIdA", a)):
+        if str(t.get(key, "")).lower() != want:
+            problems.append(f"{CP_TEMPLATE}: {key} is {t.get(key)}, not {want}")
+    f1 = []
+    if (root / CP_F1_FIXTURE).is_file():
+        f1.append(CP_F1_FIXTURE)
+        fx1 = json.loads((root / CP_F1_FIXTURE).read_text())
+        if fx1.get("imageId") != b:
+            problems.append(f"{CP_F1_FIXTURE}: imageId {fx1.get('imageId')} is not checkpoint_b_lez040's {b}")
+        try:
+            j1 = bytes.fromhex(str(fx1.get("journal", "")).removeprefix("0x"))
+            seal1 = bytes.fromhex(str(fx1.get("seal", "")).removeprefix("0x"))
+        except ValueError:
+            j1, seal1 = b"", b""
+        prover = str(fx1.get("prover", ""))
+        if len(j1) != 18 * 32:
+            problems.append(f"{CP_F1_FIXTURE}: its journal is {len(j1)} bytes, not 18 words")
+        elif j1[17 * 32:17 * 32 + 12] != bytes(12) or j1[-20:] == bytes(20) \
+                or not re.fullmatch(r"0x[0-9a-fA-F]{40}", prover) or j1[-20:].hex() != prover[2:].lower():
+            problems.append(f"{CP_F1_FIXTURE}: journal word 17 is not its prover {prover!r} (12 zero bytes, then a "
+                            "nonzero address)")
+        if "0x" + hashlib.sha256(j1).hexdigest() != fx1.get("journalSha256"):
+            problems.append(f"{CP_F1_FIXTURE}: journalSha256 is not the sha256 of its journal")
+        if len(seal1) != 260 or seal1[:4].hex() != GROTH16_31_SELECTOR:
+            problems.append(f"{CP_F1_FIXTURE}: its seal is not 260 bytes behind RISC Zero 3.1's selector "
+                            f"0x{GROTH16_31_SELECTOR}")
+    if (root / CP_F1_SUITE).is_file():
+        f1.append(CP_F1_SUITE)
+        m = re.search(r"CHECKPOINT_B_LEZ040_F1_IMAGE_ID\s*=\s*(0x[0-9a-fA-F]{64})", (root / CP_F1_SUITE).read_text())
+        if not m or m.group(1).lower() != b:
+            problems.append(f"{CP_F1_SUITE}: CHECKPOINT_B_LEZ040_F1_IMAGE_ID is {m.group(1) if m else 'absent'}, not "
+                            f"{b}")
     fail_if(problems, "the v0.4.0 checkpoint programs' pins")
-    lines.append(f"checkpoint_b_lez040 {b[:18]}… and checkpoint_lez040 {a[:18]}… (the checkpoint records, the box's build) "
-                 f"are what {CP_SUITE}, the fixture, {CP_DEPLOY_CORE} and {CP_TEMPLATE} pin")
-    lines.append(f"the fixture's {len(CP_SHARED)} shared fields are its input's meta's; the input's sha256 is the meta's "
-                 "and the proof's; the seal and journal digest are the proof's")
+    lines.append(f"before F-1: checkpoint_b_lez040 {b0[:18]}… and checkpoint_lez040 {a0[:18]}… (the superseded "
+                 f"record, the box's build) are what {CP_SUITE}, the four-key fixture and its proof pin"
+                 + (f", and what {CP_DEPLOY_CORE} refuses" if pre is not None else ""))
+    lines.append(f"since F-1: checkpoint_b_lez040 {b[:18]}… and checkpoint_lez040 {a[:18]}… (the current record) are "
+                 f"what {CP_DEPLOY_CORE} and {CP_TEMPLATE} pin" + (f", and {' and '.join(f1)}" if f1 else
+                                                                    f"; {CP_F1_FIXTURE} and {CP_F1_SUITE} not committed"))
+    lines.append(f"the four-key fixture's {len(CP_SHARED)} shared fields are its input's meta's; the input's sha256 is "
+                 "the meta's and the proof's; the seal and journal digest are the proof's")
     return lines
 
 

@@ -11,7 +11,9 @@ a record naming a commit this clone lacks, with no sources.tsv, makes the check 
 with this clone's git objects. Where the clone lacks the commit a record names (GitHub's clone: the port's unpublished
 history is not in it), the check reads the record's sources.tsv instead; the tests then expect what it says from that
 list, and the one that compares a sources.tsv with git's tree at its commit runs on checkpoint/'s record, whose commit
-is published, with a list made from git's tree there.
+is published, with a list made from git's tree there. A superseded record (superseded.json: the v0.4.0 checkpoint
+guests before internal review F-1) is held to its own commit and to the record it names; the build box's build is held
+to it; the pins check holds the pre-F-1 pins to it and the deploy tool's and template's to the current record.
 """
 from __future__ import annotations
 
@@ -32,12 +34,18 @@ CID = "lez040-image-ids"
 
 
 def record(ws: str = "lez") -> Path:
-    """The first record of workspace `ws` (build.json's "workspace", absent: lez)."""
+    """The first current record of workspace `ws` (build.json's "workspace", absent: lez; no superseded.json)."""
     recs = [bj.parent for bj in sorted((ROOT / M.RECORDS).glob("*/build.json"))
-            if json.loads(bj.read_text()).get("workspace", "lez") == ws]
+            if json.loads(bj.read_text()).get("workspace", "lez") == ws and not (bj.parent / M.SUPERSEDED).is_file()]
     if not recs:
         raise unittest.SkipTest(f"no {ws} record under {M.RECORDS}")
     return recs[0]
+
+
+def superseded(ws: str) -> list:
+    """The superseded records of workspace `ws` (a superseded.json)."""
+    return [bj.parent for bj in sorted((ROOT / M.RECORDS).glob("*/build.json"))
+            if json.loads(bj.read_text()).get("workspace", "lez") == ws and (bj.parent / M.SUPERSEDED).is_file()]
 
 
 def copy_inputs(dest: Path, recs: list) -> None:
@@ -194,10 +202,20 @@ class ImageIdRecord(unittest.TestCase):
         self.assertStatus("FAIL", "is in no build record")
 
     def test_the_doc_table_agrees(self):
-        # every record's guests are in the section: lez/'s (`*_040`) and checkpoint/'s (`*_lez040`)
+        # every current record's guests are in the section: lez/'s (`*_040`) and checkpoint/'s (`*_lez040`)
         n = sum(len((bj.parent / "ids.tsv").read_text().splitlines()) - 1
-                for bj in (ROOT / M.RECORDS).glob("*/build.json"))
+                for bj in (ROOT / M.RECORDS).glob("*/build.json") if not (bj.parent / M.SUPERSEDED).is_file())
         self.assertStatus("PASS", f"v0.4.0 section: {n} row(s)")
+
+    def test_a_successor_of_another_workspace(self):
+        old = superseded("checkpoint")
+        if not old:
+            self.skipTest("no superseded checkpoint record")
+        p = self.copy / old[0].relative_to(ROOT) / M.SUPERSEDED
+        d = json.loads(p.read_text())
+        d["by"] = self.rec.name  # the lez record
+        p.write_text(json.dumps(d))
+        self.assertStatus("FAIL", "a record of the lez workspace, not checkpoint")
 
     def test_no_doc_section_passes_without_it(self):
         p = self.copy / M.DOC
@@ -322,9 +340,10 @@ class CheckpointRecord(unittest.TestCase):
     def setUp(self):
         self.rec = record("checkpoint")
         self.rel = self.rec.relative_to(ROOT)
+        self.old = superseded("checkpoint")  # the pre-F-1 record, which the build box reproduces
         self.copy = SCRATCH / ("cp-" + self._testMethodName)
         shutil.rmtree(self.copy, ignore_errors=True)
-        copy_inputs(self.copy, [self.rec])
+        copy_inputs(self.copy, [self.rec] + self.old)
         # docs/image-ids.md's v0.4.0 section names the LEZ record's guests, which this copy leaves out.
         (self.copy / M.DOC).unlink()
 
@@ -341,6 +360,77 @@ class CheckpointRecord(unittest.TestCase):
     def test_the_copy_passes(self):
         r = self.assertStatus("PASS")
         self.assertTrue(any(M.OTHER_BUILD_CHECKPOINT in ln and "3 of 3" in ln for ln in r.lines), r.lines)
+        if self.old:
+            # The box built the pre-F-1 guests: held to the superseded record, the current one named as not rebuilt on a
+            # second machine.
+            self.assertTrue(any(M.OTHER_BUILD_CHECKPOINT in ln and f"superseded record {self.old[0].name}" in ln
+                                and "not built on a second machine" in ln for ln in r.lines), r.lines)
+
+    # ---- a superseded record (superseded.json) -------------------------------------------------------------------
+    def _old(self) -> Path:
+        if not self.old:
+            self.skipTest("no superseded checkpoint record")
+        return self.copy / self.old[0].relative_to(ROOT)
+
+    def _set_superseded(self, rec: Path, **d):
+        (rec / M.SUPERSEDED).write_text(json.dumps(d))
+
+    def test_a_superseded_record_without_a_successor(self):
+        self._set_superseded(self._old(), by="no-such-record", why="a test")
+        self.assertStatus("FAIL", "superseded by 'no-such-record', which names no other record")
+
+    def test_a_superseded_record_naming_itself(self):
+        old = self._old()
+        self._set_superseded(old, by=old.name, why="a test")
+        self.assertStatus("FAIL", "which names no other record")
+
+    def test_a_successor_superseded_itself(self):
+        old = self._old()
+        self._set_superseded(self.copy / self.rel, by=old.name, why="a test")
+        self.assertStatus("FAIL", "which is superseded itself")
+
+    def test_a_malformed_superseded_json(self):
+        for text in ('{"by": "x"}', '{"by": "", "why": "w"}', "not json", '["x"]'):
+            with self.subTest(text=text):
+                (self._old() / M.SUPERSEDED).write_text(text)
+                self.assertStatus("FAIL", M.SUPERSEDED)
+
+    def test_a_successor_missing_a_guest(self):
+        p = self.copy / self.rel / "ids.tsv"
+        lines = p.read_text().splitlines()
+        p.write_text("\n".join(ln for ln in lines if "\tsegment_lez040\t" not in ln) + "\n")
+        self._old()
+        self.assertStatus("FAIL", f"superseded by {self.rec.name}, which does not list segment_lez040")
+
+    def test_without_its_superseded_json_the_old_record_counts_again(self):
+        (self._old() / M.SUPERSEDED).unlink()
+        r = self.assertStatus("FAIL", "is recorded twice")
+        self.assertTrue(any(f"{self.old[0].name}: checkpoint/guests-lez-0-4-0/checkpoint-b/src/main.rs differs" in ln
+                            for ln in r.lines), r.lines)
+
+    def test_a_superseded_record_is_held_to_its_commit_not_to_this_tree(self):
+        # A change to a guest's source: the current record fails, the superseded one is not compared with this tree.
+        self._old()
+        p = self.copy / "checkpoint/guests-lez-0-4-0/checkpoint/src/main.rs"
+        p.write_bytes(p.read_bytes() + b"\n")
+        r = self.assertStatus("FAIL", f"{self.rec.name}: checkpoint/guests-lez-0-4-0/checkpoint/src/main.rs differs")
+        self.assertFalse(any(ln.startswith(f"{self.old[0].name}: checkpoint/") for ln in r.lines), r.lines)
+
+    def test_a_superseded_record_naming_a_commit_without_its_inputs(self):
+        old = self._old()
+        b = old / "build.json"
+        d = json.loads(b.read_text())
+        d["ferrata_commit"] = "f" * 40  # this clone lacks it: read from its sources.tsv, which it has none of
+        b.write_text(json.dumps(d))
+        (old / M.SOURCES).unlink(missing_ok=True)
+        self.assertStatus("SKIP", "lacks commit")
+        (old / M.SOURCES).write_text("# no files\n")
+        self.assertStatus("FAIL", "no input of its build at ffffffffffff")
+
+    def test_the_box_is_held_to_the_superseded_record(self):
+        # Without the pre-F-1 record the box reproduces no record: every difference from the current one fails.
+        shutil.rmtree(self._old())
+        self.assertStatus("FAIL", f"differs from the build record ({self.rec.name})")
 
     def _doc_with_checkpoint_rows(self, alter=None) -> None:
         """docs/image-ids.md reduced to its v0.4.0 section's checkpoint/ rows (named `*_lez040`, as their record)."""
@@ -359,8 +449,22 @@ class CheckpointRecord(unittest.TestCase):
         self.assertTrue(any("3 row(s)" in ln for ln in r.lines), r.lines)
 
     def test_a_doc_row_of_a_checkpoint_guest_disagrees(self):
-        self._doc_with_checkpoint_rows(lambda ln: ln.replace("0x04a6ba29daefeb14", "0x04a6ba29daefeb15"))
-        self.assertStatus("FAIL", f"{M.DOC}: checkpoint_b_lez040: its image id is 0x04a6ba29daefeb15")
+        row = next(ln.split("\t") for ln in (self.rec / "ids.tsv").read_text().splitlines()
+                   if "\tcheckpoint_b_lez040\t" in ln)
+        other = row[2][:-1] + ("0" if row[2][-1] != "0" else "1")
+        self._doc_with_checkpoint_rows(lambda ln: ln.replace(row[2], other))
+        self.assertStatus("FAIL", f"{M.DOC}: checkpoint_b_lez040: its image id is {other}")
+
+    def test_a_doc_row_of_the_superseded_record_fails(self):
+        # The section lists the current record's guests: the pre-F-1 id there is in no current record.
+        if not self.old:
+            self.skipTest("no superseded checkpoint record")
+        new = next(ln.split("\t") for ln in (self.rec / "ids.tsv").read_text().splitlines()
+                   if "\tcheckpoint_b_lez040\t" in ln)
+        old = next(ln.split("\t") for ln in (self.old[0] / "ids.tsv").read_text().splitlines()
+                   if "\tcheckpoint_b_lez040\t" in ln)
+        self._doc_with_checkpoint_rows(lambda ln: ln.replace(new[2], old[2]))
+        self.assertStatus("FAIL", f"{M.DOC}: checkpoint_b_lez040: its image id is {old[2]} there")
 
     def test_its_inputs_are_the_guests_and_checkpoint_core(self):
         b = json.loads((self.rec / "build.json").read_text())
@@ -405,7 +509,9 @@ class CheckpointRecord(unittest.TestCase):
         cells[3] = "00" + cells[3][2:]
         lines[i] = "\t".join(cells)
         p.write_text("\n".join(lines) + "\n")
-        self.assertStatus("FAIL", "differs from the build record")
+        # held to the record it comes closest to: the superseded one (the other two guests still equal)
+        want = f"checkpoint_b_lez040 differs from the build record ({self.old[0].name if self.old else self.rec.name})"
+        self.assertStatus("FAIL", want)
 
     def test_a_crate_not_in_checkpoint_fails(self):
         b = self.copy / self.rel / "build.json"
@@ -445,8 +551,12 @@ class CheckpointPins(unittest.TestCase):
         self.assertEqual(r.status, "FAIL", "\n".join(r.lines))
         self.assertTrue(any(contains in ln for ln in r.lines), f"no line names {contains!r}:\n" + "\n".join(r.lines))
 
-    B = "0x04a6ba29daefeb1472969677699cbfa6fb8cf937ea34e4632bdd293e75b36e7f"
-    A = "0xfb78cb9317aa041ca732dc5c5c56073d80539bcac1f193cd0bfe05cfd3bc8b53"
+    # Before F-1 (the superseded record: the four-key proof, its fixture and suite, the box) and since (the current
+    # record: the deploy tool and the template).
+    B0 = "0x04a6ba29daefeb1472969677699cbfa6fb8cf937ea34e4632bdd293e75b36e7f"
+    A0 = "0xfb78cb9317aa041ca732dc5c5c56073d80539bcac1f193cd0bfe05cfd3bc8b53"
+    B = "0x839ee9f3080e5061d351ad2abd60615fd362048254a603f0870f3cae809cc61b"
+    A = "0x250c31cea8db607a4bb0f130603b3369fde3ffbf1259d59cb53157217e38f34f"
     OTHER = "0x" + "11" * 32
 
     def test_the_copy_passes(self):
@@ -454,7 +564,63 @@ class CheckpointPins(unittest.TestCase):
         self.assertEqual(r.status, "PASS", "\n".join(r.lines))
 
     def test_the_suites_constant_moved(self):
-        self.alter("vault/test/real/ZoneV040.t.sol", self.B, self.OTHER, "CHECKPOINT_B_LEZ040_IMAGE_ID")
+        self.alter("vault/test/real/ZoneV040.t.sol", self.B0, self.OTHER, "CHECKPOINT_B_LEZ040_IMAGE_ID")
+
+    def test_the_suite_or_fixture_on_the_post_f1_id_fails(self):
+        # The four-key proof was made by the pre-F-1 guest: its suite and fixture pin that one.
+        self.alter("vault/test/real/ZoneV040.t.sol", self.B0, self.B, "not the pre-F-1")
+        self.setUp()
+        self.alter("vault/test/real/fixtures/zone-v040-four-keys.json", f'"imageId": "{self.B0}"',
+                   f'"imageId": "{self.B}"', "is not the pre-F-1 checkpoint_b_lez040's")
+
+    def test_the_deploy_tool_on_the_pre_f1_pair_fails(self):
+        self.alter("vault/script/deploy_core.py", f'    "checkpoint_b_lez040": "{self.B}",',
+                   f'    "checkpoint_b_lez040": "{self.B0}",', f"IDS_31['checkpoint_b_lez040'] is {self.B0}")
+
+    def test_the_refused_pair_moved(self):
+        p = self.copy / "vault/script/deploy_core.py"
+        self.assertEqual(p.read_text().count(self.A0), 1, "PRE_F1_LEZ040 holds the pre-F-1 rule (A) id once")
+        self.alter("vault/script/deploy_core.py", self.A0, self.OTHER, "PRE_F1_LEZ040 is")
+
+    def test_the_superseded_record_is_needed(self):
+        for bj in (self.copy / M.RECORDS).glob("*/build.json"):
+            if (bj.parent / M.SUPERSEDED).is_file():
+                shutil.rmtree(bj.parent)
+        r = self.status()
+        self.assertEqual(r.status, "FAIL", "\n".join(r.lines))
+        self.assertTrue(any("no superseded checkpoint record" in ln for ln in r.lines), r.lines)
+
+    def _f1_fixture(self, **change) -> dict:
+        import hashlib
+        prover = "0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc"
+        journal = bytes(range(256)) * 2 + bytes(32) + bytes(12) + bytes.fromhex(prover[2:])
+        d = {"imageId": self.B, "journal": "0x" + journal.hex(),
+             "journalSha256": "0x" + hashlib.sha256(journal).hexdigest(), "prover": prover,
+             "seal": "0xe71e6620" + "ab" * 256}
+        d.update(change)
+        p = self.copy / M.CP_F1_FIXTURE
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps(d))
+        return d
+
+    def test_the_post_f1_fixture_and_suite_are_held_where_they_exist(self):
+        self._f1_fixture()
+        (self.copy / M.CP_F1_SUITE).write_text(f"bytes32 constant CHECKPOINT_B_LEZ040_F1_IMAGE_ID = {self.B};\n")
+        r = self.status()
+        self.assertEqual(r.status, "PASS", "\n".join(r.lines))
+        self.assertTrue(any(M.CP_F1_FIXTURE in ln and M.CP_F1_SUITE in ln for ln in r.lines), r.lines)
+        for change, contains in (({"imageId": self.B0}, "imageId"),
+                                 ({"prover": "0x" + "22" * 20}, "is not its prover"),
+                                 ({"journalSha256": "0x" + "00" * 32}, "journalSha256 is not"),
+                                 ({"seal": "0x" + "ab" * 260}, "its seal is not 260 bytes behind"),
+                                 ({"journal": "0x" + "00" * 544}, "not 18 words")):
+            with self.subTest(change=list(change)):
+                self._f1_fixture(**change)
+                r = self.status()
+                self.assertEqual(r.status, "FAIL", "\n".join(r.lines))
+                self.assertTrue(any(contains in ln for ln in r.lines), f"{contains!r}:\n" + "\n".join(r.lines))
+        self._f1_fixture()
+        self.alter(M.CP_F1_SUITE, self.B, self.B0, "CHECKPOINT_B_LEZ040_F1_IMAGE_ID")
 
     def test_the_deploy_tools_pair_moved(self):
         self.alter("vault/script/deploy_core.py", self.A, self.OTHER, "IDS_31['checkpoint_lez040'] is")
@@ -537,7 +703,7 @@ class CheckpointPins(unittest.TestCase):
         self.alter("vault/script/params/sepolia-v040.template.json", self.B, self.OTHER, "checkpointImageIdB")
 
     def test_the_fixtures_image_moved(self):
-        self.alter("vault/test/real/fixtures/zone-v040-four-keys.json", f'"imageId": "{self.B}"',
+        self.alter("vault/test/real/fixtures/zone-v040-four-keys.json", f'"imageId": "{self.B0}"',
                    f'"imageId": "{self.OTHER}"', "imageId")
 
     def test_a_fixture_field_moved(self):
