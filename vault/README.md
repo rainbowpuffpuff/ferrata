@@ -512,8 +512,10 @@ has to agree on each):
   v0.4.0 only** (ADR 0063, 29 November 2026): its checkpoint programs commit the fee recipient as journal word 17, and
   `src/FerrataVaultV040.sol` (this vault with `submitCandidate(c, prover, seal)`) verifies it as part of the journal
   and credits it, whoever submits; a copied submission pays the same prover (`test/ProverBinding.t.sol`,
-  `test/real/ZoneBridgeV040F1.t.sol`). This contract and the release candidates' programs are unchanged: F-1 stays
-  open for them.
+  `test/real/ZoneBridgeV040F1.t.sol`). A watcher that proves the same checkpoint itself can still cancel the honest
+  candidate and submit its own proof naming itself (internal review F-1, "What remains"). This contract (four
+  `virtual` keywords added, its bytecode unchanged apart from the metadata hash) and the release candidates' programs
+  are otherwise unchanged: F-1 stays open for them.
 - **Who receives the protocol fees**: the LEZ configuration's fee recipient receives their accrued deltas in the
   wrapped token on LEZ. The immutable Ethereum `feeRecipient` remains in the deployment ABI but is credited nothing;
   checkpoint fees are credited to the prover on Ethereum.
