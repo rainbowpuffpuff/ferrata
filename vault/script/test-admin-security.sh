@@ -55,3 +55,8 @@ rc=0; out=$(MOCK_CHAIN_SECOND=wrong bash "$ADMIN" --rpc-url http://mock --chain-
 [[ $rc == 1 && $out == *"serves chain 31338, not configured chain 31337"* ]] || fail "chain change before send was not refused: $out"
 ! grep -q '^send ' "$MOCK_LOG" || fail "cast send ran after the chain changed"
 pass "the second eth_chainId check immediately precedes and gates cast send"
+: > "$MOCK_LOG"; rm -f "$MOCK_LOG.chain-count"
+bash "$ADMIN" --rpc-url http://mock --chain-id 31337 --vault "$V" --from "$F" --unlocked --send retire >/dev/null 2>&1 \
+  || fail "a send on the pinned chain failed"
+grep -q '^send .* --chain 31337 ' "$MOCK_LOG" || fail "cast send was not given the pinned chain: $(grep '^send ' "$MOCK_LOG")"
+pass "cast send signs for the pinned chain (--chain), not for the endpoint's later answer"

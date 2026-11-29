@@ -397,7 +397,9 @@ run_action() {
   fi
   check_chain
   echo "sending:    from $FROM"
-  local -a send=(cast send "$VAULT" "$sig" ${@+"$@"} --rpc-url "$RPC" --json)
+  # --chain: the signature names the pinned chain itself, not one cast would read from the endpoint after the check
+  # above (the C-8 review's M-1, as for the relayer and the monitor).
+  local -a send=(cast send "$VAULT" "$sig" ${@+"$@"} --rpc-url "$RPC" --chain "$CHAIN_ID" --json)
   if ((UNLOCKED)); then
     send+=(--unlocked --from "$FROM")
   else
