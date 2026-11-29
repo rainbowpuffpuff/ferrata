@@ -182,7 +182,7 @@ build_lezcore() {
   local NB=(nix build --cores "${NIX_CORES:-30}" --max-jobs 2 -L)
   # Each step is tried (one failing does not stop the others); the failures are listed at the end.
   try() { local name="$1" t0=$(date +%s); shift; if "$@" > "$L/$name.log" 2>&1; then say "$name: ok ($(( $(date +%s) - t0 )) s)";
-          else say "$name: FAILED ($(( $(date +%s) - t0 )) s)"; grep -a -E -A5 '^error|error:|FAILED' "$L/$name.log" | tail -n 25; failed="$failed $name"; fi; }
+          else say "$name: FAILED ($(( $(date +%s) - t0 )) s)"; { grep -a -E -A5 '^error|error:|fatal:|FAILED' "$L/$name.log" || true; } | tail -n 25; failed="$failed $name"; fi; }
   [ -x "$T/bin/seqnet-chain" ] && [ "$T/bin/seqnet-chain" -nt "$REPO/cli/src/bin/seqnet_chain.rs" ] \
     || try seqnet-chain bash -c "cd '$REPO/cli' && CARGO_TARGET_DIR='$TGT' cargo build --release --features seqnet --bin seqnet-chain && cp '$TGT/release/seqnet-chain' '$T/bin/'"
   if [ "$stage" != rest ] || [ ! -e "$T/logos/lgx-lez_core-patched" ]; then try risc0-zkr seed_zkr; fi
