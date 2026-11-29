@@ -93,9 +93,17 @@ class Repo:
                 elif line and line not in first and line in head:
                     first[line] = cur
             queries = [f"{c}:{n}" for n, c in first.items()]
-            oids = subprocess.run(["git", "-C", str(ROOT), "cat-file", "--batch-check=%(objectname)"],
-                                  input="\n".join(queries) + "\n", capture_output=True, text=True, check=True).stdout.split()
-            self._pins = {q.split(":", 1)[1]: q.split(":", 1)[0] for q, oid in zip(queries, oids) if oid == head[q.split(":", 1)[1]]}
+            answers = subprocess.run(["git", "-C", str(ROOT), "cat-file", "--batch-check=%(objectname)"],
+                                     input="\n".join(queries) + "\n", capture_output=True, text=True,
+                                     check=True).stdout.splitlines()
+            # One answer per query, in order: the blob's id, or "<query> missing" where the newest commit naming the
+            # path deleted it (a file deleted, then added back under the same name by a merge): no pin for that path,
+            # and the others still line up (split() on the whole output shifted every later pin).
+            self._pins = {}
+            for q, answer in zip(queries, answers):
+                commit, name = q.split(":", 1)
+                if not answer.endswith(" missing") and answer.strip() == head[name]:
+                    self._pins[name] = commit
         return self._pins.get(path)
 
     def lines(self, path):
