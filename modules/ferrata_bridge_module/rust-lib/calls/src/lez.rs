@@ -136,7 +136,46 @@ pub(crate) fn configure(params: &Value, private0: Option<String>) -> Result<Valu
     let mut calls = Vec::new();
     // lez_core refuses `open` over an open wallet (InternalError, 99) and keeps that one: a wallet it holds (it names a
     // sequencer) is saved and closed first, so that the wallet opened is the one given here (review of 29 November).
-    calls.extend(close_open_wallet()?);
+    // Once it is closed, a failure below reopens the session's previous wallet, or else the session leaves the lez_core
+    // path, so that nothing claims a wallet lez_core does not hold.
+    let closed_any = {
+        let c = close_open_wallet()?;
+        let any = c.iter().any(|x| x["method"] == "close");
+        calls.extend(c);
+        any
+    };
+    match open_given(config, storage, &password, private0.as_deref(), &mut calls) {
+        Ok((addr, height, ids, has_private0)) => finish_configure(params, config, storage, password_file, program_elf, elf_sha256,
+                                                                   calls, addr, height, ids, has_private0),
+        Err(e) if closed_any => Err(format!("{e}; {}", after_failed_open())),
+        Err(e) => Err(e),
+    }
+}
+
+/// After a `wallet lez` whose wallet did not open, lez_core having closed the session's previous one: that one opened
+/// again (its config, storage and password as the session holds them), or else the session leaves the lez_core path.
+fn after_failed_open() -> String {
+    let prev = with(|l| (l.wallet["config"].as_str().map(str::to_string), l.wallet["storage"].as_str().map(str::to_string),
+                         l.wallet["password_file"].as_str().map(str::to_string)));
+    if let Some((Some(c), Some(st), Some(pf))) = prev {
+        // A wallet the failed open left open (it lacked /0) is closed first: lez_core opens nothing over it.
+        let _ = close_open_wallet();
+        let password = std::fs::read_to_string(&pf).map(|p| p.trim_end_matches(['\n', '\r']).to_string()).unwrap_or_default();
+        let back = call("open", &json!([c, st, password, true]), READ_MS).map(|(o, _)| o.trim().to_string());
+        let head = call("get_current_block_height", &json!([]), READ_MS).map(|(h, _)| h.trim().parse::<u64>().unwrap_or(0)).unwrap_or(0);
+        if back.as_deref() == Ok("0") && head > 0 {
+            log(json!({ "kind": "reopened", "config": c, "head": head }));
+            return format!("lez_core's previous wallet ({c}) opened again; the session's LEZ goes through it as before");
+        }
+    }
+    let _ = LEZ.lock().map(|mut l| l.take());
+    "lez_core holds no wallet now: the session's LEZ goes through the chain service (`wallet lez` again to use lez_core)".into()
+}
+
+/// `lez_core.open` on the wallet given, read back: (the sequencer it names, its height, its private accounts, whether
+/// the session's private account /0 is among them). `Err` unless `open` answered 0 and /0, when known, is there.
+fn open_given(config: &str, storage: &str, password: &str, private0: Option<&str>, calls: &mut Vec<Value>)
+              -> Result<(String, String, Vec<String>, Option<bool>), String> {
     let (opened, ms) = call("open", &json!([config, storage, password, true]), READ_MS)?;
     calls.push(json!({ "method": "open", "reply": opened, "ms": ms }));
     let (addr, ms) = call("get_sequencer_addr", &json!([]), READ_MS)?;
@@ -153,13 +192,20 @@ pub(crate) fn configure(params: &Value, private0: Option<String>) -> Result<Valu
         .filter(|a| a["is_public"] == false)
         .filter_map(|a| a["account_id"].as_str().map(norm))
         .collect();
-    let has_private0 = private0.as_deref().map(|p| ids.contains(&norm(p)));
+    let has_private0 = private0.map(|p| ids.contains(&norm(p)));
     if opened.trim() != "0" {
         return Err(format!("lez_core did not open the wallet (open answered {}; its current block height is {})", opened.trim(), height.trim()));
     }
     if has_private0 == Some(false) {
         return Err("lez_core's wallet does not hold the session's private account /0".into());
     }
+    Ok((addr, height, ids, has_private0))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn finish_configure(params: &Value, config: &str, storage: &str, password_file: &str, program_elf: Vec<u8>, elf_sha256: String,
+                    calls: Vec<Value>, addr: String, height: String, ids: Vec<String>, has_private0: Option<bool>)
+                    -> Result<Value, String> {
     let wallet = json!({ "config": config, "storage": storage, "password_file": password_file, "sequencer": addr,
                          "head": height.trim(), "private_accounts": ids.len(), "holds_private_0": has_private0 });
     let summary = json!({

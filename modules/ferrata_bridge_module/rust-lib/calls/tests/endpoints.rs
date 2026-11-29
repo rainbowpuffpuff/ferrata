@@ -604,7 +604,18 @@ fn endpoints_switch_through_their_owners_and_stay_on_failure() {
     let (held, _) = lez_wallet();
     assert_ne!(held, session_config, "lez_core holds a copy, not the session's config, here");
     ok("lez", lez.clone());
-    assert_eq!(lez_wallet(), (session_config, seq_a.clone()), "lez_core opened the config `wallet lez` named");
+    assert_eq!(lez_wallet(), (session_config.clone(), seq_a.clone()), "lez_core opened the config `wallet lez` named");
+    // `wallet lez` on a config lez_core cannot open: the wallet it held was closed for it, so the session's previous one is
+    // opened again and the session goes on through it (review of 29 November, a second model's High).
+    let bad = dir.join("config-unopenable.json").to_string_lossy().into_owned();
+    std::fs::write(&bad, config_a.to_string()).unwrap();
+    *OPEN_FAILS.get_or_init(Mutex::default).lock().unwrap() = Some(bad.clone());
+    let mut lez_bad = lez.clone();
+    lez_bad["wallet"]["config"] = json!(bad);
+    refused("lez", lez_bad, &["did not open the wallet", "opened again"]);
+    *OPEN_FAILS.get_or_init(Mutex::default).lock().unwrap() = None;
+    assert_eq!(lez_wallet(), (session_config.clone(), seq_a.clone()), "lez_core holds the session's previous wallet again");
+    assert_eq!(ok("lez_report", json!({}))["wallet"]["config"], json!(session_config), "the session still names it");
     let o = ok("open", json!({ "chain": svc }));
     assert_eq!(o["paths_reset"], json!([]), "{o}");
     assert!(!ok("eth_report", json!({}))["path"].is_null(), "the same deployment keeps its Ethereum path");
