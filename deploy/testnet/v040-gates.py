@@ -328,6 +328,12 @@ HOST_RECORDS = ("cli/results/v040-box-builds-2/SHA256SUMS", "lez/results/v0.4.0/
 FERRATA_BUILD_RECORD = HOST_RECORDS[0]
 FERRATA_TEST_LOG = os.path.join(os.path.dirname(FERRATA_BUILD_RECORD), "logs/tests.log")
 RELEASE_JOURNAL_TEST = "flow::tests::a_release_input_gets_its_journal_beside_it_as_the_rc3_build_writes_it"
+# Since this commit the test compares the journal with the rc3 build's bytes written out (before, with the same
+# serializer call the code makes, which a format change passes): a record built before it shows only that a journal
+# file was written (review k51 M-1). The record's build commit is the first line of its logs/info.log.
+RELEASE_JOURNAL_TEST_SINCE = "f06af1af5029bae523fd99a3a4e858d93dcf91fa"
+FERRATA_BUILD_INFO = os.path.join(os.path.dirname(FERRATA_BUILD_RECORD), "logs/info.log")
+GATES_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # this file's repository
 # What `ferrata release --input-out` prints once it has written the journal beside the input (cli/src/flow.rs,
 # release_burn, LEZ v0.4.0 builds only): a ferrata without it stops the live round trip at its step 2.8.
 RELEASE_META_LINE = b"its journal written to"
@@ -354,6 +360,20 @@ def release_journal_problem(root, ferrata_sha):
     if not passed:
         return (f"{FERRATA_TEST_LOG} does not show {RELEASE_JOURNAL_TEST} running and passing in a successful lib test "
                 "session; the build record needs a rerun with that test named")
+    try:
+        built = re.match(r"commit ([0-9a-f]{40})\s*$", read(root, FERRATA_BUILD_INFO).splitlines()[0])
+    except (FileNotFoundError, IndexError):
+        built = None
+    if not built:
+        return f"{FERRATA_BUILD_INFO} does not name the commit the record was built and tested at (its first line)"
+    # The history is this file's repository's: the tree under check may be a copy without one.
+    has = subprocess.run(["git", "merge-base", "--is-ancestor", RELEASE_JOURNAL_TEST_SINCE, built.group(1)],
+                         cwd=GATES_REPO, capture_output=True)
+    if has.returncode:
+        return (f"{os.path.dirname(FERRATA_BUILD_RECORD)} was built and tested at {built.group(1)[:8]}, which does not "
+                f"have {RELEASE_JOURNAL_TEST_SINCE[:8]} (since then {RELEASE_JOURNAL_TEST} compares the journal with "
+                "the rc3 build's bytes written out; before, with the code's own serializer call): its log shows only "
+                "that a journal file was written; rebuild and record the clients from a tree that has it")
     return None
 
 
@@ -417,8 +437,9 @@ def gate_host_binaries(root, a):
             if RELEASE_META_LINE not in f.read():
                 problems.append("ferrata writes no release journal beside --input-out (a build before fce182ac): the "
                                 "round trip's release, V040-LIVE-ROUNDTRIP.md step 2.8, would stop")
-    return ("FAIL", "; ".join(problems)) if problems else ("PASS", "all present; ferrata's exact recorded build has a "
-                                                                   "passing release-journal test in its build record")
+    return ("FAIL", "; ".join(problems)) if problems else ("PASS", "all present; ferrata's exact recorded build passed "
+                                                                   "the release-journal test (the rc3 build's bytes "
+                                                                   "written out) in its build record")
 
 
 def gate_bridge_binaries(root, a):

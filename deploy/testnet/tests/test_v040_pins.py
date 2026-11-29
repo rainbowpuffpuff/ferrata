@@ -742,8 +742,21 @@ class Gates(Temporary):
         log.write_text("     Running unittests src/lib.rs (target/debug/deps/ferrata_cli-test)\n\nrunning 1 tests\n"
                        "test flow::tests::a_release_input_gets_its_journal_beside_it_as_the_rc3_build_writes_it ... ok\n"
                        "\ntest result: ok. 1 passed; 0 failed;\n")
+        # k51 M-1: the record's build commit must have the test's rc3-bytes form (f06af1af): no logs/info.log, or a
+        # commit before it (the committed record's 9917e26c), is refused; a commit after it is not.
+        _, g = self.gates(t, "--art", str(art))
+        self.assertIn("logs/info.log does not name the commit", g["host-binaries"][1])
+        info = rec.parent / "logs/info.log"
+        info.write_text("commit 9917e26c86e5600d5353e3a598217f6a9e376003\n")
+        _, g = self.gates(t, "--art", str(art))
+        self.assertIn("built and tested at 9917e26c, which does not have f06af1af", g["host-binaries"][1])
+        head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True,
+                              check=True).stdout.strip()
+        info.write_text(f"commit {head}\n")
         _, g = self.gates(t, "--art", str(art))
         self.assertNotIn("logs/tests.log", g["host-binaries"][1])
+        self.assertNotIn("logs/info.log", g["host-binaries"][1])
+        self.assertNotIn("built and tested at", g["host-binaries"][1])
         self.assertNotIn("writes no release journal", g["host-binaries"][1])
         # Changing even a recorded stand-in without updating SHA256SUMS keeps the exact-hash evidence from applying.
         (art / "ferrata").write_bytes((art / "ferrata").read_bytes() + b"# changed\n")
@@ -773,7 +786,9 @@ class Gates(Temporary):
         record = ROOT / gate["FERRATA_BUILD_RECORD"]
         line = next(l for l in record.read_text().splitlines() if l.endswith("/ferrata"))
         ferrata_sha = line.split()[0]
-        self.assertIsNone(check(str(ROOT), ferrata_sha))
+        # Its hash and the named passing test are there, but the record was built and tested at 9917e26c, before the
+        # test compared the rc3 build's bytes written out (f06af1af): refused until the clients are rebuilt (k51 M-1).
+        self.assertIn("built and tested at 9917e26c, which does not have f06af1af", check(str(ROOT), ferrata_sha) or "")
         unrecorded = ("0" if ferrata_sha[0] != "0" else "1") + ferrata_sha[1:]
         self.assertIn(f"staged ferrata sha256 {unrecorded} is not in", check(str(ROOT), unrecorded))
 
