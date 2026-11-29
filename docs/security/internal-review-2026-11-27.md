@@ -89,7 +89,9 @@ register a token of a given kind, or a deployer to misconfigure, is ranked by wh
   round until `--max-job-age` (a second reviewer's M-3: one gas spike refused a valid release for good;
   `relayerd_refuses_an_unprofitable_release_before_broadcast` checks the reason is temporary). `start` and `status`
   name the settings. The bounded limit is used by the plain sender and
-  tx_sender_module's decimal-string `gasLimit`, and is kept in `inflight.json` for a resend.
+  tx_sender_module's decimal-string `gasLimit`, and is kept in `inflight.json` for a resend, which keeps it even when
+  `--max-gas` was lowered since (a second reviewer's L-1: the resend refused it and the record stopped every later duty;
+  `a_lowered_max_gas_does_not_wedge_a_lost_transaction`).
 - **Test.** `cli/src/relayerd.rs` `relayerd::tests`, over a stand-in JSON-RPC endpoint: an over-ceiling estimate and an
   unprofitable release are refused before `eth_sendTransaction` with their measured cost and fee in the reason; a
   profitable release is sent with the expected limit bounded by 600,000, its profitability check observed and its gas

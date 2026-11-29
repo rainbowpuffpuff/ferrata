@@ -1155,8 +1155,13 @@ impl Daemon {
             return Ok(true);
         }
         let gas = match f.gas {
+            // The limit this transaction was first sent with, accepted then: it may be out there with it, and at most
+            // one transaction of this nonce can be mined. A --max-gas lowered since then applies to new sends only;
+            // refusing here kept the record, and with it every later duty, stuck (a second reviewer's L-1).
             Some(gas) => {
-                ensure!(gas <= self.max_gas, "refused: recorded gas limit {gas} exceeds --max-gas {}", self.max_gas);
+                if gas > self.max_gas {
+                    log(&s, "inflight-gas-above-ceiling", json!({ "key": f.key, "nonce": f.nonce, "gas": gas, "maxGas": self.max_gas }));
+                }
                 gas
             }
             None => self.with_gas(tx.clone(), alloy::eips::BlockId::latest()).await?.gas.expect("with_gas sets it"),
@@ -2534,6 +2539,43 @@ mod tests {
         let sent = rpc.state.sent.lock().unwrap();
         assert_eq!(sent.len(), 1, "a lost release that still pays is resent");
         assert_eq!((sent[0]["maxFeePerGas"].as_str(), sent[0]["gas"].as_str()), (Some("0x7744d640"), Some("0x8c322")));
+        Ok(())
+    }
+
+    /// A second reviewer's L-1: a lost transaction journaled with a gas limit above a --max-gas lowered since is resent
+    /// at the limit it was accepted with, not left to stop every later duty.
+    #[tokio::test]
+    async fn a_lowered_max_gas_does_not_wedge_a_lost_transaction() -> Result<()> {
+        let rpc = Rpc::new(426_340, 1_000_000_000).await;
+        let mut d = daemon(&rpc, "lowered-ceiling", 500_000);
+        let lines = Arc::new(Mutex::new(Vec::<Value>::new()));
+        let captured = lines.clone();
+        d.sink = Arc::new(move |v| captured.lock().unwrap().push(v));
+        let inbox = d.state.join("inbox");
+        std::fs::create_dir_all(&inbox)?;
+        Inflight {
+            key: "finalizeAttested:0x01".into(),
+            label: "finalizeAttested".into(),
+            job: None,
+            input: Bytes::from_static(&[7]),
+            gas: Some(574_242),
+            nonce: 0,
+            hash: None,
+            at: unix_now(),
+            from_block: 0,
+            via: None,
+            request: None,
+            max_fee_per_gas: None,
+            max_priority_fee_per_gas: None,
+            fee_wei: None,
+        }
+        .save(&d.state)?;
+        let outcome = d.resolve_inflight(&inbox).await;
+        assert!(outcome.is_ok(), "the lowered ceiling stopped recovery: {outcome:?}");
+        let sent = rpc.state.sent.lock().unwrap();
+        assert_eq!(sent.len(), 1, "the lost transaction was resent");
+        assert_eq!(sent[0]["gas"], "0x8c322", "at the limit it was first accepted with");
+        assert!(lines.lock().unwrap().iter().any(|v| v["event"] == "inflight-gas-above-ceiling"));
         Ok(())
     }
 
