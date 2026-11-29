@@ -1,13 +1,14 @@
 name: macos
 
 # RFP-022 Supportability #2: "The modules work on both Linux and MacOS platforms." Linux is ci.yml and
-# modules/scripts/release-local.sh; this workflow runs the light crates a user's machine runs and builds
-# five of the six modules' .lgx for macOS (arm64) the way release-local.sh builds them for linux-amd64:
+# modules/scripts/release-local.sh; this workflow runs the light crates a user's machine runs and builds all six
+# modules' .lgx for darwin-arm64 the way release-local.sh builds them for linux-amd64:
 # modules/scripts/export.sh, `nix build .#lgx-portable`, `lgx verify`; the .lgx files are uploaded as
-# artifacts, then installed into a headless Logos Core, loaded, and called by the modules-runtime job.
-# ferrata_updater_module is left out: it vendors the linux-x86_64 builds of logos-blockchain-circuits and
-# rapidsnark (modules/scripts/stage-updater.sh), so it builds for x86-64 Linux only. Groth16 wrapping still needs Linux x86 (docs/traceability.md, RFP-022 S.2), so the wrap is
-# not run here.
+# artifacts, then the five non-updater modules are installed into a headless Logos Core, loaded, and called by the
+# gating modules-runtime job. stage-updater.sh selects the same macos-aarch64 circuits and iden3 macOS-arm64
+# rapidsnark archives as the pinned upstream build scripts, and rewrites the exported crate's LBC_ROOT_DIR to match.
+# Its architecture-independent RISC-V guests are built on the runner before export (no proving: RISC0_DEV_MODE=1).
+# Groth16 wrapping still needs Linux x86 (docs/traceability.md, RFP-022 S.2), so the wrap is not run here.
 #
 # GitHub's macOS runners have BSD tar, sed and find, no GNU coreutils, and bash 3.2: every script these
 # steps run is checked for GNU-only commands and bash-4 constructs by scripts/ci/check-portable.py (CI's
@@ -84,20 +85,34 @@ jobs:
       - name: no_std build for the RISC Zero guest ISA
         run: cargo build -p ferrata-core --no-default-features --features zkcrypto --target riscv32im-unknown-none-elf --release --locked
 
-  # Five modules as .lgx for macOS, the way modules/scripts/release-local.sh builds linux-amd64: export
-  # each module as its own repository (export.sh, which stages the crates: LEZ's lee_core and, for the
-  # relayer, the LEZ tree, from the upstream sources), `nix build .#lgx-portable` in it, then `lgx verify`
-  # with the lgx tool of the pinned logos-package. Nix builds the crates itself, so no Rust or RISC Zero
-  # toolchain is installed here. Nix flakes need a larger stack than a macOS runner's default. The relayer
-  # links risc0-zkp's prover code only for the Groth16 step's input.json (risc0-groth16's `prove`) and never
-  # proves in-process, so its flake skips RISC Zero's Metal kernels (RISC0_SKIP_BUILD_KERNELS), which
-  # risc0-sys would compile on macOS with Xcode's tools and a cache under $HOME, neither of which Nix offers;
-  # its CMakeLists.txt links Metal and the Objective-C runtime, which risc0-zkp's verifier objects reference.
+  # Six modules: export each as its own repository (export.sh, which stages the crates, LEZ's
+  # lee_core and, for the relayer and updater, the LEZ tree from the upstream sources), `nix build .#lgx-portable`
+  # in it, then `lgx verify` with the lgx tool of the pinned logos-package. Nix builds the host crates itself.
+  # Only the updater's export needs a host toolchain first: lez/methods supplies guest ELFs, not host code; its
+  # RISC-V output is the same on every host, and RISC0_DEV_MODE=1 builds it without proving.
+  # Nix flakes need a larger stack than a macOS runner's default. The relayer links risc0-zkp's prover code only
+  # for the Groth16 step's input.json (risc0-groth16's `prove`) and never proves in-process, so its flake skips RISC
+  # Zero's Metal kernels (RISC0_SKIP_BUILD_KERNELS), which risc0-sys would compile on macOS with Xcode's tools and a
+  # cache under $HOME, neither of which Nix offers; its CMakeLists.txt links Metal and the Objective-C runtime,
+  # which risc0-zkp's verifier objects reference. The updater uses pcsc-sys's built-in PCSC.framework link on macOS;
+  # its metadata overlay asks Nix for pcsclite on Linux only.
   modules:
     runs-on: macos-15
     timeout-minutes: 240
+    env:
+      CARGO_BUILD_JOBS: "2"
+      CARGO_INCREMENTAL: "0"
+      FERRATA_RUSTC_CACHE: sccache
+      SCCACHE_GHA_ENABLED: "true"
+      SCCACHE_IGNORE_SERVER_IO_ERROR: "1"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@2b28c52cef68d77e9a4de0b428559db37728c04f # 1.93.0 action revision
+        with:
+          toolchain: 1.98.1 # lez/rust-toolchain.toml, for lez/methods only
+      - uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+        with:
+          version: v0.19.0
       - name: Install Nix
         uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
       - name: Cache the upstream sources (LEZ v0.4.0-rc1 1806e87, Logos Blockchain d480efc6)
@@ -105,14 +120,30 @@ jobs:
         with:
           path: ${{ github.workspace }}/../upstream
           key: upstream-lez-1806e87-e3edf47-logos-blockchain-d480efc6
-      - name: Fetch the upstream sources (the LEZ tree the attestation, bridge and relayer modules vendor parts of)
+      # Do not share the Linux jobs' cache key: a restored directory of guest toolchains is host-specific.
+      - name: Cache RISC Zero's macOS guest-build toolchains
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.risc0
+            ~/risc0-home-lez
+          key: risc0-3.1.0-3.0.5-rust-1.88.0-1.91.1-cpp-2024.1.5-macos-arm64-${{ hashFiles('scripts/ci/install-risc0.sh') }}
+      - name: Fetch the upstream sources (the LEZ tree the attestation, bridge, relayer and updater modules vendor)
         run: scripts/fetch-upstream.sh
+      - name: RISC Zero toolchains for the updater's guest ELFs
+        env:
+          GITHUB_TOKEN: ${{ github.token }} # rzup's GitHub API calls: this job's read-only token
+        run: scripts/ci/install-risc0.sh
+      - name: Build the updater's architecture-independent guest ELFs (no proving)
+        working-directory: lez
+        run: RISC0_HOME="$HOME/risc0-home-lez" RISC0_DEV_MODE=1 cargo build --locked -p methods
       - name: jq (export.sh reads metadata.json with it)
         run: command -v jq > /dev/null || brew install jq
-      - name: Five modules as .lgx for macOS (export.sh, nix build .#lgx-portable, lgx verify)
+      - name: All six modules as .lgx for darwin-arm64 (export.sh, nix build .#lgx-portable, lgx verify)
         env:
           LGX_PACKAGE: github:logos-co/logos-package/4bdd9041ebfbd06c2b22134afdcd27fce8a43f3c
-          MODULES: ferrata_attest_module ferrata_bridge_module ferrata_attestor_module ferrata_monitor_module ferrata_relayer_module
+          UPDATER_PLATFORM: darwin-arm64
+          MODULES: ferrata_attest_module ferrata_bridge_module ferrata_attestor_module ferrata_monitor_module ferrata_updater_module ferrata_relayer_module
         run: |
           set -euo pipefail
           ulimit -s 65536 2>/dev/null || ulimit -s hard
@@ -139,14 +170,13 @@ jobs:
 
   # The same headless Logos Core load/call check as modules/scripts/check.sh's core() and
   # basecamp-install-test.sh, against the portable packages built above rather than building them again.
-  # version is parameterless and read-only in every module. Any failed install, load or call fails the job.
-  # Shown, not gating, until a run of it on GitHub's macOS runner has passed (it has not run yet: no module
-  # has been loaded under Logos Core on macOS, RFP-022 S.2).
+  # version is parameterless and read-only in every module. Any failed install, load or call fails this gating job.
+  # The updater is built and published above; this read-only smoke check covers the five modules that need no
+  # instance, sequencer or daemon configuration. Its full functional check remains Linux-only for now.
   modules-runtime:
     needs: modules
     runs-on: macos-15
     timeout-minutes: 180
-    continue-on-error: true
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Install Nix
