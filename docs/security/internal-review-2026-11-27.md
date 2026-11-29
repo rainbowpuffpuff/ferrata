@@ -45,7 +45,7 @@ guarantee away. The rest are documented below with the reason they were not fixe
 | S-3 | Low | verifier check | `check-verifier.sh` trusted `SELECTOR()`: a fake verifier, a fake stop, an owned or tripped stop all passed | **fixed** (`68b3e124`) |
 | F-1 | Low | vault, fee code | A cancelled or revoked candidate's public seal can be resubmitted by anyone, who then takes its checkpoint fees | **fixed on the LEZ v0.4.0 path** (`e2bf4168`, `8b468ca6`, 29 Nov 2026: the v0.4.0 checkpoint programs name the fee recipient, `FerrataVaultV040` pays it; a watcher that also proves can still cancel and replace with its own proof, section 2); **open on rc3** (FerrataVault v5 and the release candidates' programs, unchanged) |
 | V-1 | Low | vault | A token the admin registers with a large `unitWeight` can use the shared global release bucket up, floor or not | documented |
-| C-4 | Low | monitor | The watcher key in `--key-env` is inherited by every `sh -c` child; node and alert commands have no timeout | **fixed in code**: `--command-timeout` and environment/file-only key delivery, `command_timeout.rs`, `child_env.rs`, `test_bridge_keys.sh`; the RPC URL kept from commands and alerts (second review, section 2); the parent's `/proc` needs the documented operator credential setup |
+| C-4 | Low | monitor | The watcher key in `--key-env` is inherited by every `sh -c` child; node and alert commands have no timeout | **fixed in code**: `--command-timeout` and environment/file-only key delivery, `command_timeout.rs`, `child_env.rs`, `test_bridge_keys.sh`; the RPC URL kept from commands and alerts, command output bounded (second review, section 2); the parent's `/proc` needs the documented operator credential setup |
 | C-5 | Low | `deploy.sh` | A Hoodi or Holesky RPC is routed through the Sepolia proxy | **fixed**: `pubnet_deployment_network` (loopback by host only), a reused proxy must serve the requested network; `test-deploy-network.sh`, `test_pubnet_reuse.sh` |
 | C-6 | Low | `admin.sh` | No chain or code check (an action on an empty address reports success); `--password` on argv; global caps shown as ETH | **fixed** (chain pin added; argv passwords removed and raw value units restored; `test-admin-security.sh`) |
 | C-7 | Low | relayer | No replacement of a stuck transaction; a job is booked at the first receipt | **in part**: a stuck plain-path transaction is replaced at its nonce, both fees 12.5% higher (rounded up) within `--max-fee-per-gas` (`relayerd::tests`); booking at the first receipt (reorgs) and a final mined revert unchanged |
@@ -221,6 +221,13 @@ register a token of a given kind, or a deployer to misconfigure, is ranked by wh
     key-bearing path with `<redacted>` before it reaches the log or the alert command (`child_env.rs`;
     `alert::tests::an_alert_line_never_repeats_the_rpc_urls_secrets`). `--rpc` on the command line stays visible in
     `/proc/<pid>/cmdline`: give a URL with credentials through `MONITOR_RPC_URL`.
+  - *Output, not only time* (its M-3). The deadline bounded a command's time, not what it wrote: a node adapter echoing
+    a huge answer, or a looping pager, could fill the monitor's memory within the 30 seconds. Standard output is now
+    bounded at 16 MiB and standard error at 1 MiB; one byte more kills the command's process group at once with its
+    own error (`alert::tests::output_over_the_bound_kills_the_command_and_its_group`,
+    `the_default_standard_output_bound_is_sixteen_mebibytes`, `noisy_output_under_the_bounds_is_read_whole`). The
+    timeout tests' late marker is now written by a background subshell a second later, so they fail if only the shell
+    is killed (before, a 30-second `sleep` could not have written it within the test either way).
 
 ### C-5 (Low) — only Sepolia uses the Sepolia proxy
 

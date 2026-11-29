@@ -45,13 +45,16 @@ fn a_node_command_timeout_is_an_error_and_kills_its_children() {
     std::fs::create_dir_all(&dir).unwrap();
     let late = dir.join("finished");
     let _ = std::fs::remove_file(&late);
-    let node: NodeSource = format!("cmd:sleep 30; printf finished > {}", late.display()).parse().unwrap();
+    // The background subshell writes its marker a second after the start unless the command's whole process group
+    // is killed at the deadline (killing the shell alone leaves it running).
+    let node: NodeSource =
+        format!("cmd:(sleep 1; printf finished > {}) & sleep 30", late.display()).parse().unwrap();
     let started = Instant::now();
     let error = node.read_with_timeout(Duration::from_millis(100)).unwrap_err();
     assert!(format!("{error:#}").contains("timed out"), "{error:#}");
     assert!(started.elapsed() < Duration::from_secs(3));
-    std::thread::sleep(Duration::from_millis(150));
-    assert!(!late.exists(), "the shell's sleep child was killed too");
+    std::thread::sleep(Duration::from_millis(1500));
+    assert!(!late.exists(), "a process of the command's group outlived the deadline");
 }
 
 #[test]
@@ -62,7 +65,7 @@ fn an_alert_command_timeout_returns_and_kills_its_children() {
     let _ = std::fs::remove_file(&late);
     let alerts = Alerts {
         log: None,
-        cmd: Some(format!("cat >/dev/null; sleep 30; printf finished > {}", late.display())),
+        cmd: Some(format!("cat >/dev/null; (sleep 1; printf finished > {}) & sleep 30", late.display())),
         cmd_level: Some(Level::Info),
         cmd_timeout: Duration::from_millis(100),
         ..Alerts::default()
@@ -70,6 +73,6 @@ fn an_alert_command_timeout_returns_and_kills_its_children() {
     let started = Instant::now();
     alerts.emit(Level::Critical, "timeout-test", 0, serde_json::json!({}));
     assert!(started.elapsed() < Duration::from_secs(3));
-    std::thread::sleep(Duration::from_millis(150));
-    assert!(!late.exists(), "the shell's sleep child was killed too");
+    std::thread::sleep(Duration::from_millis(1500));
+    assert!(!late.exists(), "a process of the command's group outlived the deadline");
 }

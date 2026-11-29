@@ -115,7 +115,8 @@ target/release/monitor run --rpc http://127.0.0.1:8545 --vault 0x… --chain-id 
 - **Command deadlines.** `--command-timeout SECONDS` (default 30, zero refused) bounds each `--node cmd:…` and
   `--alert-cmd` invocation, including descendants holding its pipes. A node timeout is a node-read failure (and the
   usual `node-unreadable` alert); an alert timeout is reported on standard error as an alert-command failure. The shell
-  and its process group are killed at the deadline.
+  and its process group are killed at the deadline, and at once when the command writes more than 16 MiB to its
+  standard output or 1 MiB to its standard error.
 - **Alerts.** Each alert is one JSON line on standard error and in `--alert-log`. Alerts of at least
   `--alert-level` (warn) also go to `--alert-cmd`, which gets the line on its standard input. Kinds:
   `started`, `stopped`, `candidate-passed`, `candidate-waiting`, `cancelled`, `cancel-failed`, `late`,

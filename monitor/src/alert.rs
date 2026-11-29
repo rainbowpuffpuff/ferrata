@@ -67,11 +67,35 @@ pub fn url_secrets(url: &str) -> Vec<String> {
     out
 }
 
-fn pipe_reader<R: std::io::Read + Send + 'static>(mut pipe: R) -> std::sync::mpsc::Receiver<std::io::Result<Vec<u8>>> {
+/// Bytes a command may write to its standard output (a node view is far smaller) before it is killed: a deadline bounds
+/// a command's time, not what it writes meanwhile (a second reviewer's M-3 on C-4).
+pub const MAX_STDOUT: usize = 16 << 20;
+/// Bytes a command may write to its standard error (diagnostics only) before it is killed.
+pub const MAX_STDERR: usize = 1 << 20;
+
+/// Reads `pipe` to its end into memory, at most `limit` bytes: one byte more sets `overflow` and ends the read with an
+/// error (the caller then kills the command's process group).
+fn pipe_reader<R: std::io::Read + Send + 'static>(
+    mut pipe: R,
+    limit: usize,
+    overflow: std::sync::Arc<std::sync::atomic::AtomicBool>,
+) -> std::sync::mpsc::Receiver<std::io::Result<Vec<u8>>> {
     let (tx, rx) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
         let mut bytes = Vec::new();
-        let result = pipe.read_to_end(&mut bytes).map(|_| bytes);
+        let mut chunk = vec![0u8; 64 * 1024];
+        let result = loop {
+            match pipe.read(&mut chunk) {
+                Ok(0) => break Ok(bytes),
+                Ok(n) if bytes.len() + n > limit => {
+                    overflow.store(true, std::sync::atomic::Ordering::SeqCst);
+                    break Err(std::io::Error::other(format!("more than {limit} bytes")));
+                }
+                Ok(n) => bytes.extend_from_slice(&chunk[..n]),
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+                Err(e) => break Err(e),
+            }
+        };
         let _ = tx.send(result);
     });
     rx
@@ -98,10 +122,22 @@ fn receive_before<T>(
         .with_context(|| format!("the command failed after {timeout:?}"))
 }
 
-/// Runs a command with optional standard input, bounded standard output/error, and a deadline for the command and
-/// every descendant that inherits its pipes. A timeout is an error, including when the shell exits but a descendant
-/// keeps running. Output is drained concurrently, so a noisy command cannot deadlock on a full pipe.
-pub fn run_with_timeout(mut command: Command, input: Option<&[u8]>, timeout: Duration) -> Result<Output> {
+/// Runs a command with optional standard input, bounded standard output/error ([`MAX_STDOUT`], [`MAX_STDERR`]), and a
+/// deadline for the command and every descendant that inherits its pipes. A timeout is an error, including when the
+/// shell exits but a descendant keeps running; so is more output than the bounds, and the command's process group is
+/// then killed at once. Output is drained concurrently, so a noisy command cannot deadlock on a full pipe.
+pub fn run_with_timeout(command: Command, input: Option<&[u8]>, timeout: Duration) -> Result<Output> {
+    run_with_limits(command, input, timeout, MAX_STDOUT, MAX_STDERR)
+}
+
+/// [`run_with_timeout`] with the output bounds given.
+pub fn run_with_limits(
+    mut command: Command,
+    input: Option<&[u8]>,
+    timeout: Duration,
+    stdout_limit: usize,
+    stderr_limit: usize,
+) -> Result<Output> {
     let deadline = Instant::now().checked_add(timeout).context("the command timeout is too large")?;
     command.stdout(Stdio::piped()).stderr(Stdio::piped());
     command.stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() });
@@ -112,8 +148,18 @@ pub fn run_with_timeout(mut command: Command, input: Option<&[u8]>, timeout: Dur
     }
     let mut child = command.spawn().context("starting the command")?;
     let process_group = child.id();
-    let stdout = pipe_reader(child.stdout.take().expect("piped stdout"));
-    let stderr = pipe_reader(child.stderr.take().expect("piped stderr"));
+    let (out_over, err_over) = (std::sync::Arc::default(), std::sync::Arc::default());
+    let stdout = pipe_reader(child.stdout.take().expect("piped stdout"), stdout_limit, std::sync::Arc::clone(&out_over));
+    let stderr = pipe_reader(child.stderr.take().expect("piped stderr"), stderr_limit, std::sync::Arc::clone(&err_over));
+    let too_much = |out: &std::sync::atomic::AtomicBool, err: &std::sync::atomic::AtomicBool| {
+        if out.load(std::sync::atomic::Ordering::SeqCst) {
+            Some(format!("the command wrote more than {stdout_limit} bytes to its standard output; it was killed"))
+        } else if err.load(std::sync::atomic::Ordering::SeqCst) {
+            Some(format!("the command wrote more than {stderr_limit} bytes to its standard error; it was killed"))
+        } else {
+            None
+        }
+    };
     let stdin = child.stdin.take().map(|mut pipe| {
         let bytes = input.expect("piped stdin has input").to_owned();
         let (tx, rx) = std::sync::mpsc::channel();
@@ -124,6 +170,10 @@ pub fn run_with_timeout(mut command: Command, input: Option<&[u8]>, timeout: Dur
     });
     let status: ExitStatus;
     loop {
+        if let Some(why) = too_much(&out_over, &err_over) {
+            kill_command(&mut child, process_group);
+            bail!(why);
+        }
         if let Some(done) = child.try_wait().context("waiting for the command")? {
             status = done;
             break;
@@ -135,8 +185,12 @@ pub fn run_with_timeout(mut command: Command, input: Option<&[u8]>, timeout: Dur
         std::thread::sleep(Duration::from_millis(10));
     }
     let collected = (|| {
-        let stdout = receive_before(&stdout, deadline, timeout)?;
-        let stderr = receive_before(&stderr, deadline, timeout)?;
+        let stdout = receive_before(&stdout, deadline, timeout);
+        let stderr = receive_before(&stderr, deadline, timeout);
+        if let Some(why) = too_much(&out_over, &err_over) {
+            bail!(why);
+        }
+        let (stdout, stderr) = (stdout?, stderr?);
         if let Some(stdin) = &stdin {
             receive_before(stdin, deadline, timeout)?;
         }
@@ -230,6 +284,59 @@ impl Alerts {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn marker(name: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("ferrata-monitor-alert-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let f = dir.join(name);
+        let _ = std::fs::remove_file(&f);
+        f
+    }
+
+    /// A second reviewer's M-3 on C-4: output under the bounds is read whole, on both pipes at once.
+    #[test]
+    fn noisy_output_under_the_bounds_is_read_whole() {
+        let out = run_with_limits(
+            shell("head -c 300000 /dev/zero; head -c 200000 /dev/zero >&2"),
+            None,
+            Duration::from_secs(10),
+            1 << 20,
+            1 << 20,
+        )
+        .unwrap();
+        assert_eq!((out.stdout.len(), out.stderr.len()), (300_000, 200_000));
+    }
+
+    /// M-3: more output than the bound is an error at once, and the command's whole process group is killed (the
+    /// background subshell would write its marker a second later).
+    #[test]
+    fn output_over_the_bound_kills_the_command_and_its_group() {
+        let late = marker("over-bound");
+        let started = Instant::now();
+        let e = run_with_limits(
+            shell(&format!("(sleep 1; printf finished > {}) & head -c 50000000 /dev/zero; wait", late.display())),
+            None,
+            Duration::from_secs(20),
+            1 << 20,
+            1 << 20,
+        )
+        .expect_err("50 MB against a 1 MiB bound");
+        assert!(format!("{e:#}").contains("more than 1048576 bytes to its standard output"), "{e:#}");
+        assert!(started.elapsed() < Duration::from_secs(3), "not killed at once: {:?}", started.elapsed());
+        std::thread::sleep(Duration::from_millis(1500));
+        assert!(!late.exists(), "a process of the command's group outlived it");
+        let e = run_with_limits(shell("head -c 3000000 /dev/zero >&2"), None, Duration::from_secs(20), 1 << 20, 1 << 20)
+            .expect_err("3 MB of standard error against a 1 MiB bound");
+        assert!(format!("{e:#}").contains("to its standard error"), "{e:#}");
+    }
+
+    /// The default bound applies to every node and alert command.
+    #[test]
+    fn the_default_standard_output_bound_is_sixteen_mebibytes() {
+        assert_eq!(MAX_STDOUT, 16 << 20);
+        let e = run_with_timeout(shell("head -c 17000000 /dev/zero"), None, Duration::from_secs(20)).unwrap_err();
+        assert!(format!("{e:#}").contains("more than 16777216 bytes"), "{e:#}");
+    }
 
     #[test]
     fn an_rpc_urls_credentials_and_key_path_are_secrets() {
