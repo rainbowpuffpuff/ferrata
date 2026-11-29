@@ -178,7 +178,7 @@ register a token of a given kind, or a deployer to misconfigure, is ranked by wh
   final, both releases crediting it; refused under another prover; the watcher's copy pays the prover; the v5 vault
   refuses it. On `d86b4eb0` the v0.4.0 path's vault is FerrataVault, where the same steps pay the watcher
   (`test_F1_stillOpenOnTheV5Vault`, and the red run in `e2e/runs/zone-bridge-v040-f1/README.md`).
-- **Cancel and replace (found by a review of the fix, closed the same day, `4929798d`).** With the prover in the
+- **Cancel and replace (found by a review of the fix, closed the same day).** With the prover in the
   journal alone, a watcher (or the freeze authority) that also proves could cancel the honest prover's live candidate
   and, in the same bundle, submit its own proof of the same checkpoint naming itself; the honest seal would then revert
   `CandidateAlreadySubmitted` and the fees go to the watcher. `FerrataVaultV040.cancelCandidate` now keeps the
