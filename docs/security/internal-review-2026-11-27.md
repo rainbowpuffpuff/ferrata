@@ -31,9 +31,11 @@ merge with ADR 0048's vault of 27 November 2026 moved them again.
 verifier check, and in part the monitor's command environment and `admin.sh`). Three fee-code findings went to the fee
 rewrite (ADR 0048, branch `f13-lez`) unchanged. On 29 November 2026 F-1 was fixed for LEZ v0.4.0's checkpoint programs
 and their vault only, with a test that fails on `d86b4eb0` (section 2); it stays open on rc3. Later on 29 November 2026
-the open client findings were fixed, each with a test that fails without it, and a second review of those fixes
-(one reviewer per area) was folded in the same way: C-4, C-5, C-6 and C-8 fixed, C-3 fixed on the plain path, C-2 and
-C-7 in part (the rows below say what is left). C-4's parent-process `/proc` caveat remains an operator configuration
+the open client findings were fixed, each with a test that fails without it, and the reviews of those fixes (one
+reviewer per area, then two rounds over the whole change and two independent reviews of the relayer and the monitor)
+were folded in the same way: C-4, C-5, C-6 and C-8 fixed, C-3 fixed on the plain path, C-2 and C-7 in part (the rows
+and paragraphs below say what is left, among it the route through `tx_sender_module`, whose module chooses the fee
+fields and replaces nothing here). C-4's parent-process `/proc` caveat remains an operator configuration
 requirement, not something `unsetenv` can guarantee away. The rest are documented below with the reason they were not
 fixed.
 
