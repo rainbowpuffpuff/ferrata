@@ -1742,9 +1742,12 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
         _ => bail!("give --keystore and --password-file, or --unlocked on a local anvil, or --send-via logos --from"),
     };
     let r = Relayer { vault, me, accept_unpaid: cli.accept_unpaid };
-    // Before any network read or record: the state directory must be this chain's, vault's and account's.
+    // Before any network read or record: the state directory must be this chain's, vault's and account's. A gas-drop
+    // relayer sends no Ethereum transaction (its records are the zone's drops), so a new vault does not orphan them.
     std::fs::create_dir_all(&cli.state)?;
-    bind_state(&cli.state, &StateIdentity { chain_id: expected_chain_id, vault, relayer: me })?;
+    if !cli.gas_drops_only {
+        bind_state(&cli.state, &StateIdentity { chain_id: expected_chain_id, vault, relayer: me })?;
+    }
     // The start-up reads, retried while the endpoint fails (it may be down, rate-limited or behind when the daemon
     // starts: R.06), up to --startup-wait seconds; a wrong chain, a node that is not anvil for --unlocked, or a
     // vault that is not one stop it at once.
@@ -2692,6 +2695,16 @@ mod tests {
         // The same identity gets past the check (and on to the endpoint, which is not there).
         let (_stop_tx, stop_rx) = tokio::sync::watch::channel(None);
         let error = run(run_on("11155111", v, me), Arc::new(|_| {}), stop_rx).await.unwrap_err();
+        assert!(!format!("{error:#}").contains("belongs to chain"), "{error:#}");
+        // A gas-drop relayer sends nothing on Ethereum: its directory is not bound (the host's gas-drop service keeps its
+        // drop book across a new vault in bridge.env).
+        let gas_drops = Cli::try_parse_from([
+            "ferrata-relayer", "--eth-rpc", "http://127.0.0.1:1", "--chain-id", "560048", "--vault", v,
+            "--gas-drops-only", "--startup-wait", "0", "--state", dir.to_str().unwrap(), "status",
+        ])
+        .unwrap();
+        let (_stop_tx, stop_rx) = tokio::sync::watch::channel(None);
+        let error = run(gas_drops, Arc::new(|_| {}), stop_rx).await.unwrap_err();
         assert!(!format!("{error:#}").contains("belongs to chain"), "{error:#}");
         let _ = std::fs::remove_dir_all(&dir);
         Ok(())
