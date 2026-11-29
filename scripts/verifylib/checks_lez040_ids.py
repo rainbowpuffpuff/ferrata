@@ -326,10 +326,12 @@ def _second_machine_checkpoint(root: Path, rows: dict, problems: list) -> str | 
     pattern = re.compile(re.escape(SECOND_MACHINE_CHECKPOINT_RECORD) +
                          r": ([a-z0-9_]+): recorded (0x[0-9a-f]{64}), rebuilt (0x[0-9a-f]{64}), "
                          r"binary sha256 (equal|different): (same|DIFFERENT)")
+    last = 0  # the last line that is neither blank nor a comment: the rebuild's status line must be it
     for lineno, ln in enumerate(text.splitlines(), 1):
         if not ln.strip() or ln.startswith("#"):
             continue
-        if ln.startswith("exit "):  # the rebuild command's own status, as the script printed it at its end
+        last = lineno
+        if ln.startswith("exit "):  # the rebuild command's own status and the time it ended, recorded after its output
             e = re.fullmatch(r"exit (\d+) \d\d:\d\d:\d\dZ", ln)
             exits.append((lineno, int(e.group(1)) if e else None))
             continue
@@ -346,6 +348,9 @@ def _second_machine_checkpoint(root: Path, rows: dict, problems: list) -> str | 
         problems.append(f"{rel}: {len(exits)} exit lines; the rebuild's record ends with exactly one (exit 0 HH:MM:SSZ)")
     elif exits[0][1] != 0:
         problems.append(f"{rel}:{exits[0][0]}: the rebuild did not exit 0 ({text.splitlines()[exits[0][0] - 1]!r})")
+    elif exits[0][0] != last:
+        problems.append(f"{rel}:{exits[0][0]}: the exit line is not the record's last line (line {last} is): the "
+                        "status ends the rebuild's output")
     for name in sorted(set(rows) | set(rebuilt)):
         if name not in rebuilt:
             problems.append(f"{rel}: {name} of the current checkpoint record has no second-machine rebuild line")

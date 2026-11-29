@@ -432,7 +432,8 @@ class CheckpointRecord(unittest.TestCase):
                 ("nonzero", text.replace(last, "exit 1" + last[len("exit 0"):]), "the rebuild did not exit 0"),
                 ("missing", text.replace(last + "\n", ""), "0 exit lines"),
                 ("duplicate", text.replace(last, last + "\n" + last), "2 exit lines"),
-                ("malformed", text.replace(last, "exit zero"), "the rebuild did not exit 0")):
+                ("malformed", text.replace(last, "exit zero"), "the rebuild did not exit 0"),
+                ("not last", last + "\n" + text.replace(last + "\n", ""), "the exit line is not the record's last line")):
             with self.subTest(case=case):
                 self.assertNotEqual(changed, text)
                 p.write_text(changed)
