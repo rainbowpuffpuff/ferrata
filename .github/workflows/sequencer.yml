@@ -56,20 +56,25 @@ permissions:
 #   - RISC Zero's toolchains (~/.risc0, ~/risc0-home-lez), 1,951 MB; the vault's libraries (vault/lib), 10 MB; the
 #     checked native archives (~/.cache/ferrata/native), 54 MB: the same keys as ci.yml's, which saves them on main;
 #     restored here only (actions/cache/restore), never saved.
-#   - sequencer-attest's Rust build (rust-cache: LEZ v0.4.0-rc3's sequencer and the live driver in
-#     tmp/sequencer-v0.4.0-rc3/target, and the cargo registry), 1,651 MB: saved by passing runs on main only (save-if),
-#     restored on every ref.
-#   - sequencer-attest-v040's Rust build (tmp/sequencer-v0.4.0/target) and sequencer-zone-v040's (the zone bundle's three
-#     target directories in tmp/zone-v040/), each under its own key (shared-key per tag), saved on main only: not yet
-#     measured (no run yet).
+#   - The built artifacts (scripts/ci/artifact_cache.py, 30 November 2026): LEZ v0.4.0's bundle (zone-bundle.sh's
+#     bundle.tar.zst: sequencer-zone-v040 and sequencer-roundtrip-v040 build the same one), sequencer-roundtrip-v040's
+#     tools, and each attest job's build (the guests, LEZ's standalone sequencer, the live driver, the updater's backend
+#     and ferrata-day1, the circuits, cargo's messages). Each under a key that is the digest of every input of its build:
+#     the files of the trees it compiles and the scripts that build it, the upstream trees' commits, rustup's
+#     toolchains, RISC Zero's homes and r0vm, the system (OS release, compilers, protoc, the linked libraries' packages),
+#     the environment, and for the bundle the node LEZ's resolver picks (scripts/ci/test_artifact_cache.py derives the
+#     inputs from the build scripts and fails if a key leaves one out). Restored on every ref, saved by any run that
+#     built one (a branch's saves are its own and its pull requests'; main's every branch's); a build step uses a copy
+#     only when its stamp names the job's key and the file's SHA-256, otherwise builds, and says which it did, with every
+#     file's SHA-256, in its log and records. They replaced the target caches of LEZ's trees (rust-cache, saved on main
+#     only, 1.6 GB each).
 #   - Not cached: the upstream sources (cloned in about 5 s; 106 MB), sequencer-roundtrip's Rust builds (2,735 MB with
-#     checkpoint/target in run 45355193681; its build runs beside the attest job, whose run alone takes 42-55 min),
-#     the guests' lez/target.
+#     checkpoint/target in run 45355193681; its build runs beside the attest job, whose run alone takes 42-55 min).
 #   With ci.yml's on main (6,096 MB: roundtrip 3,182, RISC Zero 1,951, monitor 525, witness 374, native 54, vault 10)
 #   main held about 7.7 GB. Since 29 November 2026 every Rust job of both workflows compiles through one shared
 #   compile cache (sccache; ci.yml's header), which replaced ci.yml's roundtrip, monitor and witness target caches. It
 #   caches what is compiled inside this tree (or a copy of it: the host units of scripts/guest-rustc, never a guest);
-#   the target caches above stay, for LEZ's own trees, built outside this tree's cargo configuration.
+#   the built-artifact cache above holds what it cannot: the guests and LEZ's own trees' builds.
 env:
   # vault/foundry.toml keeps forge offline; a fresh runner has no solc 0.8.26 yet, so forge may fetch that one compiler.
   FOUNDRY_OFFLINE: "false"
@@ -128,17 +133,28 @@ jobs:
         with:
           path: ~/.cache/ferrata/native
           key: native-${{ hashFiles('scripts/native-deps.json') }}
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - name: The cache key of the build of LEZ rc3 (every input of its build, scripts/ci/artifact_cache.py)
+        id: build-key
+        run: python3 -I scripts/ci/artifact_cache.py key attest-v0.4.0-rc3-build >> "$GITHUB_OUTPUT"
+      - name: The build from GitHub's cache (a run's build for the same key; used only as its stamp says)
+        id: build-cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
-          workspaces: |
-            lez/live/driver -> ../../../../tmp/sequencer-v0.4.0-rc3/target
-          shared-key: sequencer-attest-2
-          # Saved by a passing run on main only, restored on every ref (the caches comment above).
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-          cache-on-failure: false
+          path: |
+            ${{ github.workspace }}/../tmp/artifact-attest-v0.4.0-rc3-build.tar
+            ${{ github.workspace }}/../tmp/artifact-attest-v0.4.0-rc3-build.tar.json
+          key: ${{ steps.build-key.outputs.key }}
       - name: Build (the guests; LEZ rc3's sequencer, live driver, updater backend and day-one CLI; native archives checked)
         timeout-minutes: 170
         run: scripts/ci/sequencer-attest.sh e2e/runs/ci-sequencer-attest build
+      - name: Save the build in GitHub's cache (built here, no copy restored)
+        if: steps.build-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ${{ github.workspace }}/../tmp/artifact-attest-v0.4.0-rc3-build.tar
+            ${{ github.workspace }}/../tmp/artifact-attest-v0.4.0-rc3-build.tar.json
+          key: ${{ steps.build-key.outputs.key }}
       - name: Sepolia finality update and the facts under its block (public endpoints, checked natively and for age)
         # The stage's own limit comes first: at most 12 fetches two minutes apart (about 42 min at worst).
         timeout-minutes: 50
@@ -205,17 +221,28 @@ jobs:
         with:
           path: ~/.cache/ferrata/native
           key: native-${{ hashFiles('scripts/native-deps.json') }}
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - name: The cache key of the build of LEZ v0.4.0 (every input of its build, scripts/ci/artifact_cache.py)
+        id: build-key
+        run: python3 -I scripts/ci/artifact_cache.py key attest-v0.4.0-build >> "$GITHUB_OUTPUT"
+      - name: The build from GitHub's cache (a run's build for the same key; used only as its stamp says)
+        id: build-cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
-          workspaces: |
-            lez/live/driver -> ../../../../tmp/sequencer-v0.4.0/target
-          shared-key: sequencer-attest-v040-1
-          # Saved by a passing run on main only, restored on every ref (the caches comment above).
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-          cache-on-failure: false
+          path: |
+            ${{ github.workspace }}/../tmp/artifact-attest-v0.4.0-build.tar
+            ${{ github.workspace }}/../tmp/artifact-attest-v0.4.0-build.tar.json
+          key: ${{ steps.build-key.outputs.key }}
       - name: Build (the guests; LEZ v0.4.0's sequencer, live driver, updater backend and day-one CLI; native archives checked)
         timeout-minutes: 170
         run: scripts/ci/sequencer-attest.sh e2e/runs/ci-sequencer-attest-v040 build
+      - name: Save the build in GitHub's cache (built here, no copy restored)
+        if: steps.build-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ${{ github.workspace }}/../tmp/artifact-attest-v0.4.0-build.tar
+            ${{ github.workspace }}/../tmp/artifact-attest-v0.4.0-build.tar.json
+          key: ${{ steps.build-key.outputs.key }}
       - name: Sepolia finality update and the facts under its block (public endpoints, checked natively and for age)
         # The stage's own limit comes first: at most 12 fetches two minutes apart (about 42 min at worst).
         timeout-minutes: 50
@@ -277,14 +304,19 @@ jobs:
         run: scripts/ci/install-risc0.sh
       - name: Fetch the upstream sources (LEZ v0.4.0-rc1, rc2, rc3, v0.4.0; Logos Blockchain d480efc6)
         run: scripts/fetch-upstream.sh
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - name: The cache key of LEZ v0.4.0's bundle (every input of its build, scripts/ci/artifact_cache.py)
+        id: bundle-key
+        env:
+          GITHUB_TOKEN: ${{ github.token }} # LEZ's resolver's release lookup, as the build step makes it
+        run: python3 -I scripts/ci/artifact_cache.py key lez-v0.4.0-bundle >> "$GITHUB_OUTPUT"
+      - name: LEZ v0.4.0's bundle from GitHub's cache (a run's build for the same key; used only as its stamp says)
+        id: bundle-cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
-          workspaces: |
-            ../upstream/lez-v0.4.0 -> ../../tmp/zone-v040/target
-          shared-key: sequencer-zone-v040-1
-          # Saved by a passing run on main only, restored on every ref (the caches comment above).
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-          cache-on-failure: false
+          path: |
+            ${{ github.workspace }}/../tmp/zone-v040/bundle.tar.zst
+            ${{ github.workspace }}/../tmp/zone-v040/bundle.tar.zst.json
+          key: ${{ steps.bundle-key.outputs.key }}
       - name: Build LEZ v0.4.0's sequencer, wallet and node, and r0vm 3.1.0 (checkpoint/attestor/zone-bundle.sh)
         timeout-minutes: 150
         env:
@@ -292,6 +324,14 @@ jobs:
           # GITHUB_TOKEN): the job's read-only token, not the 60-an-hour limit shared runners exhaust (as rzup's step)
           GITHUB_TOKEN: ${{ github.token }}
         run: ZONE_BUNDLE_JOBS=4 checkpoint/attestor/zone-bundle.sh v0.4.0 ../tmp/zone-v040
+      - name: Save LEZ v0.4.0's bundle in GitHub's cache (built here, no copy restored)
+        if: steps.bundle-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ${{ github.workspace }}/../tmp/zone-v040/bundle.tar.zst
+            ${{ github.workspace }}/../tmp/zone-v040/bundle.tar.zst.json
+          key: ${{ steps.bundle-key.outputs.key }}
       # A private transfer proven on the runner's CPU: 140 s on the build box (e2e/runs/zone-v040-standalone-1/); a private
       # LEZ proof took 2,927 s on this runner class (scripts/ci/sequencer-attest.sh's header, run 45333224944).
       - name: The standalone sequencer, LEZ's sealed wallet, a public and a private transfer with receipts (zone-v040.sh standalone)
@@ -371,22 +411,55 @@ jobs:
         with:
           path: ~/.cache/ferrata/native
           key: native-${{ hashFiles('scripts/native-deps.json') }}
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - name: The cache key of the tools (every input of its build, scripts/ci/artifact_cache.py)
+        id: tools-key
+        run: python3 -I scripts/ci/artifact_cache.py key v040-tools >> "$GITHUB_OUTPUT"
+      - name: The cache key of LEZ v0.4.0's bundle (every input of its build, scripts/ci/artifact_cache.py)
+        id: bundle-key
+        env:
+          GITHUB_TOKEN: ${{ github.token }} # LEZ's resolver's release lookup, as the build step makes it
+        run: python3 -I scripts/ci/artifact_cache.py key lez-v0.4.0-bundle >> "$GITHUB_OUTPUT"
+      - name: The tools from GitHub's cache (a run's build for the same key; used only as its stamp says)
+        id: tools-cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
-          workspaces: |
-            ../upstream/lez-v0.4.0 -> ../../tmp/zone-v040/target
-          shared-key: sequencer-zone-v040-1
-          # sequencer-zone-v040's cache, restored only: that job saves it.
-          save-if: false
-          cache-on-failure: false
+          path: |
+            ${{ github.workspace }}/../tmp/artifact-v040-tools.tar
+            ${{ github.workspace }}/../tmp/artifact-v040-tools.tar.json
+          key: ${{ steps.tools-key.outputs.key }}
+      - name: The tools (the tag-independent pieces; the v0.4.0 tool, crown-driver and LEZ programs in a copy of the tree)
+        timeout-minutes: 125
+        run: cli/v040/ci-roundtrip.sh tools ../tmp/v040-tools
+      - name: Save the tools in GitHub's cache (built here, no copy restored)
+        if: steps.tools-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ${{ github.workspace }}/../tmp/artifact-v040-tools.tar
+            ${{ github.workspace }}/../tmp/artifact-v040-tools.tar.json
+          key: ${{ steps.tools-key.outputs.key }}
+      # After the tools: in a run that builds both, sequencer-zone-v040 has usually saved the bundle by now.
+      - name: LEZ v0.4.0's bundle from GitHub's cache (a run's build for the same key; used only as its stamp says)
+        id: bundle-cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ${{ github.workspace }}/../tmp/zone-v040/bundle.tar.zst
+            ${{ github.workspace }}/../tmp/zone-v040/bundle.tar.zst.json
+          key: ${{ steps.bundle-key.outputs.key }}
       - name: LEZ v0.4.0's bundle (checkpoint/attestor/zone-bundle.sh, as sequencer-zone-v040 builds it)
         timeout-minutes: 150
         env:
           GITHUB_TOKEN: ${{ github.token }} # LEZ's node resolver lists the node's releases (as sequencer-zone-v040)
         run: cli/v040/ci-roundtrip.sh bundle ../tmp/zone-v040
-      - name: The tools (the tag-independent pieces; the v0.4.0 tool, crown-driver and LEZ programs in a copy of the tree)
-        timeout-minutes: 125
-        run: cli/v040/ci-roundtrip.sh tools ../tmp/v040-tools
+      - name: Save LEZ v0.4.0's bundle in GitHub's cache (built here, no copy restored)
+        if: steps.bundle-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ${{ github.workspace }}/../tmp/zone-v040/bundle.tar.zst
+            ${{ github.workspace }}/../tmp/zone-v040/bundle.tar.zst.json
+          key: ${{ steps.bundle-key.outputs.key }}
       - name: The round trip (the standalone sequencer; anvil forking Sepolia; every step asserted)
         timeout-minutes: 45
         run: cli/v040/ci-roundtrip.sh run ci-sequencer-roundtrip-v040 ../tmp/v040-tools ../tmp/zone-v040/bundle.tar.zst

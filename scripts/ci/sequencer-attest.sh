@@ -181,6 +181,17 @@ guest_bin() {
   echo "$b"
 }
 
+# The guests' sha256 and image ids (r0vm --id on each binary, built or restored): what stage check holds a v0.4.0 run's
+# deployment to.
+guest_ids() {
+  local b
+  : > "$OUT/guest-ids.tsv"
+  for b in ferrata_lez.bin scripted.bin ferrata_consumer.bin; do
+    say "guest $b: sha256 $(sha256sum "$(guest_bin "$b")" | cut -c1-16)"
+    printf '%s\t%s\n' "${b%.bin}" "$(r0vm --elf "$(guest_bin "$b")" --id 2>/dev/null | tail -n 1 | sed 's/^0x//')" >> "$OUT/guest-ids.tsv"
+  done
+}
+
 # ---- checkpoint ----------------------------------------------------------------------------------------------------
 stage_checkpoint() {
   say "== checkpoint: a recent finalized Sepolia checkpoint, from public endpoints"
@@ -220,6 +231,31 @@ stage_build() {
   vars="$(python3 -I "$REPO/scripts/fetch_native.py" env 2>> "$STEP_LOG")" || die "scripts/fetch_native.py env failed (build.log)"
   eval "$vars"
   local messages="$FERRATA_LIVE_TMP/cargo-messages.jsonl"
+  local b
+  # In GitHub's jobs: the build restored from GitHub's cache when the copy's stamp names this job's key
+  # (scripts/ci/artifact_cache.py attest-<tag>-build: every file of the trees built here, the upstream trees, the
+  # toolchains, RISC Zero's homes, the system, the environment) and its SHA-256; the native-code check then runs again
+  # on the restored build's own cargo messages. Otherwise built, then packed and stamped for the cache.
+  local art="attest-$LEZ_TAG-build" art_keys="${FERRATA_ARTIFACT_KEYS:-$BESIDE/tmp/artifact-keys}"
+  local art_file="$BESIDE/tmp/artifact-attest-$LEZ_TAG-build.tar"
+  if [ -f "$art_keys/$art.key" ] \
+       && python3 -I "$REPO/scripts/ci/artifact_cache.py" restore "$art" "$art_file" 2>&1 | tee -a "$STEP_LOG"; then
+    rm -rf "$FERRATA_LIVE_TMP/bin" "$FERRATA_LIVE_TMP/xdg-cache" "$messages" "$REPO/lez/target/riscv-guest"
+    tar -xf "$art_file" -C "$REPO" --strip-components=1 --wildcards 'repo/*'
+    tar -xf "$art_file" -C "$FERRATA_LIVE_TMP" --strip-components=1 --wildcards 'live/*'
+    ( cd "$BESIDE" && sha256sum -c --quiet "$FERRATA_LIVE_TMP/build-artifacts.sha256" ) >> "$STEP_LOG" 2>&1 \
+      || die "the restored build fails its build-artifacts.sha256 (build.log)"
+    say "build: restored, not built (key $(cat "$art_keys/$art.key")); its files:"
+    tee -a "$STEP_LOG" < "$FERRATA_LIVE_TMP/build-artifacts.sha256"
+    cp "$FERRATA_LIVE_TMP/build-artifacts.sha256" "$OUT/build-artifacts.sha256"
+    cp "$art_file.json" "$OUT/build-cache.json"
+    run_logged "build: the native code linked only from the checked archives, on the restored build's cargo messages (scripts/fetch_native.py check-build)" \
+      python3 -I "$REPO/scripts/fetch_native.py" check-build "$messages" --target-dir "$FERRATA_LIVE_TMP/target"
+    guest_ids
+    STEP_LOG="$LOG"
+    say "build took $(minutes)"
+    return 0
+  fi
   rm -f "$messages"
   # LEZ v0.4.0's runtime hands a program another input than rc1's (LEZ PR 1144's grants among others): there the guests
   # are built with v0.4.0 selected (lez-select.sh swaps in their v0.4.0 sources); on the release candidates they are the
@@ -234,13 +270,7 @@ stage_build() {
   fi
   run_logged "build: the guest programs (lez methods; $guests_of)" \
     bash -c 'cd "$1/lez" && RISC0_BUILD_LOCKED=1 RUSTC_WRAPPER="$1/scripts/guest-rustc" cargo build -p methods --locked' _ "$REPO"
-  local b
-  : > "$OUT/guest-ids.tsv"
-  for b in ferrata_lez.bin scripted.bin ferrata_consumer.bin; do
-    say "guest $b: sha256 $(sha256sum "$(guest_bin "$b")" | cut -c1-16)"
-    # the image id r0vm computes for the binary built here: what stage check holds a v0.4.0 run's deployment to
-    printf '%s\t%s\n' "${b%.bin}" "$(r0vm --elf "$(guest_bin "$b")" --id 2>/dev/null | tail -n 1 | sed 's/^0x//')" >> "$OUT/guest-ids.tsv"
-  done
+  guest_ids
   if [ "$LEZ_TAG" != v0.4.0-rc1 ] && [ -z "$SELECTED" ]; then   # (v0.4.0 is selected already, before its guests)
     touch "$SELECT_MARK"
     SELECTED=1
@@ -259,6 +289,23 @@ stage_build() {
   run_logged "build: the native code linked only from the checked archives (scripts/fetch_native.py check-build)" \
     python3 -I "$REPO/scripts/fetch_native.py" check-build "$messages" --target-dir "$FERRATA_LIVE_TMP/target"
   restore_selection
+  # What the later stages and a restoring job need, with every file's SHA-256 (also in the records); packed and
+  # stamped for the cache when the job has a key.
+  local guests=() live=(bin cargo-messages.jsonl target/release/ferrata-updater target/release/ferrata-day1) f
+  for b in ferrata_lez.bin scripted.bin ferrata_consumer.bin; do f="$(guest_bin "$b")"; guests+=("${f#"$REPO"/}"); done
+  [ -d "$FERRATA_LIVE_TMP/xdg-cache" ] && live+=(xdg-cache)
+  ( cd "$BESIDE" && { for f in "${guests[@]}"; do echo "$(basename "$REPO")/$f"; done
+                      for f in "${live[@]}"; do find "${FERRATA_LIVE_TMP#"$BESIDE"/}/$f" -type f; done; } \
+      | LC_ALL=C sort | tr '\n' '\0' | xargs -0 sha256sum ) > "$FERRATA_LIVE_TMP/build-artifacts.sha256"
+  cp "$FERRATA_LIVE_TMP/build-artifacts.sha256" "$OUT/build-artifacts.sha256"
+  if [ -f "$art_keys/$art.key" ]; then
+    rm -f "$art_file"
+    tar -C "$REPO" --sort=name --owner=0 --group=0 --numeric-owner --transform 's#^#repo/#' -cf "$art_file" "${guests[@]}"
+    tar -C "$FERRATA_LIVE_TMP" --sort=name --owner=0 --group=0 --numeric-owner --transform 's#^#live/#' -rf "$art_file" \
+      "${live[@]}" build-artifacts.sha256
+    python3 -I "$REPO/scripts/ci/artifact_cache.py" stamp "$art" "$art_file" | tee -a "$STEP_LOG"
+    cp "$art_file.json" "$OUT/build-cache.json"
+  fi
   STEP_LOG="$LOG"
   say "build took $(minutes)"
 }

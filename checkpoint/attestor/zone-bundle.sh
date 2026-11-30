@@ -55,9 +55,23 @@ LEZ="${ZONE_BUNDLE_LEZ:-$BESIDE/upstream/lez-$TAG}"
 [ -f "$LEZ/Cargo.toml" ] || { echo "zone-bundle: LEZ $TAG not found at $LEZ" >&2; exit 2; }
 [ "$(git -C "$LEZ" rev-parse HEAD)" = "$COMMIT" ] || { echo "zone-bundle: $LEZ is not at $COMMIT ($TAG)" >&2; exit 2; }
 [ -z "$(git -C "$LEZ" status --porcelain)" ] || { echo "zone-bundle: $LEZ is modified" >&2; exit 2; }
-mkdir -p "$OUT/logs"; B="$OUT/bundle"; rm -rf "$B"; mkdir -p "$B/bin" "$B/node" "$B/lez-config"
-export CARGO_TARGET_DIR="$OUT/target" XDG_CACHE_HOME="$OUT/xdg-cache" CARGO_BUILD_JOBS="${ZONE_BUNDLE_JOBS:-16}"
+mkdir -p "$OUT/logs"
 log() { echo "[$(date -u +%H:%M:%S)] $*" | tee -a "$OUT/logs/zone-bundle.log"; }
+# In GitHub's jobs (sequencer.yml): a bundle restored from GitHub's cache is used when its stamp names this job's key,
+# scripts/ci/artifact_cache.py's digest of every input of this build (this script, zone-lib.sh, LEZ's tree at its
+# commit, the toolchains, r0vm, the node LEZ's resolver picks, the system, the environment) and the bundle's SHA-256;
+# otherwise, and wherever there is no key (the build box, a laptop), it is built, and stamped for the cache.
+ART_KEYS="${FERRATA_ARTIFACT_KEYS:-$BESIDE/tmp/artifact-keys}"; ART="lez-$TAG-bundle"
+if [ -f "$ART_KEYS/$ART.key" ] \
+     && python3 -I "$REPO/scripts/ci/artifact_cache.py" restore "$ART" "$OUT/bundle.tar.zst" | tee -a "$OUT/logs/zone-bundle.log"; then
+  sums="$(zstd -q -d -c "$OUT/bundle.tar.zst" | tar -xOf - ./SHA256SUMS)" || { echo "zone-bundle: the restored bundle has no SHA256SUMS" >&2; exit 1; }
+  log "LEZ $TAG ($COMMIT): the bundle restored, not built (key $(cat "$ART_KEYS/$ART.key"))"
+  log "bundle: $OUT/bundle.tar.zst, $(stat -c %s "$OUT/bundle.tar.zst") bytes, sha256 $(sha256sum "$OUT/bundle.tar.zst" | cut -c1-64)"
+  grep -E ' \./(bin|node)/' <<< "$sums" | tee -a "$OUT/logs/zone-bundle.log"
+  exit 0
+fi
+B="$OUT/bundle"; rm -rf "$B"; mkdir -p "$B/bin" "$B/node" "$B/lez-config"
+export CARGO_TARGET_DIR="$OUT/target" XDG_CACHE_HOME="$OUT/xdg-cache" CARGO_BUILD_JOBS="${ZONE_BUNDLE_JOBS:-16}"
 
 log "LEZ $TAG ($COMMIT): the Logos Blockchain node by LEZ's resolver (host)"
 ( cd "$LEZ" && RUSTFLAGS="-A single-use-lifetimes" RISC0_DEV_MODE=1 python3 -I bedrock/tools/resolve_bedrock_node.py \
@@ -91,3 +105,7 @@ echo "$TAG $COMMIT" > "$B/lez-config/lez-tag.txt"
 tar -C "$B" --sort=name --owner=0 --group=0 --numeric-owner -cf - . | zstd -q -T0 -9 -o "$OUT/bundle.tar.zst" -f
 log "bundle: $OUT/bundle.tar.zst, $(stat -c %s "$OUT/bundle.tar.zst") bytes, sha256 $(sha256sum "$OUT/bundle.tar.zst" | cut -c1-64)"
 grep -E ' \./(bin|node)/' "$B/SHA256SUMS" | tee -a "$OUT/logs/zone-bundle.log"
+if [ -f "$ART_KEYS/$ART.key" ]; then
+  python3 -I "$REPO/scripts/ci/artifact_cache.py" stamp "$ART" "$OUT/bundle.tar.zst" --node-metadata "$OUT/node-resolved/metadata.json" \
+    | tee -a "$OUT/logs/zone-bundle.log"
+fi
