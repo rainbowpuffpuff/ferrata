@@ -501,9 +501,10 @@ The record: [`results/v040-live-roundtrip-dryrun/`](results/v040-live-roundtrip-
 
    This run used the old ids `0xfb78cb93…`/`0x04a6ba29…`, `FerrataVault`, and 17-word two-argument submission. It did
    not rehearse the post-F-1 deployment. Its recipe now fails at id resolution. `vault/test/real/ZoneBridgeV040F1.t.sol`
-   is the post-F-1 real-proof test, but it is not a fork rehearsal. A post-F-1 fork rehearsal with `FerrataVaultV040`,
-   the new pair `0x250c31ce…`/`0x839ee9f3…`, and three-argument `submitCandidate(c, prover, seal)` has not been run yet.
-   Run and record one before the live redeploy.
+   is the post-F-1 real-proof test, but it is not a fork rehearsal. The post-F-1 fork rehearsal with `FerrataVaultV040`,
+   the new pair `0x250c31ce…`/`0x839ee9f3…`, and three-argument `submitCandidate(c, prover, seal)` is
+   `vault/results/fork-rehearsal-v040-f1/` (30 November, `vault/script/fork-rehearsal-v040-f1.sh`: FORK REHEARSAL 31 OK;
+   a record the redeploy's `post-f1-rehearsal` gate checks, not a rerun).
 2. **The capture against Sepolia itself (reads only)**: `lez/scripts/fetch-attest-fixture.py --network sepolia` fetched
    Sepolia's newest finality update (Gloas layout), the execution block it finalizes, `eth_getProof` of an existing
    Sepolia vault's slots 0 and 1 there and its deposits, and the period update that gives the signing committee

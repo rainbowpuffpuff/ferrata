@@ -417,16 +417,17 @@ class Gates(Temporary):
         self.assertEqual(g["private-attest"][0], "FAIL")
 
     def test_post_f1_rehearsal(self):
-        """The post-F-1 fork rehearsal gate (V040-REDEPLOY.md M1, R2-M1): it fails without the record (this tree has none
-        yet), passes on a record holding what the gate requires, and fails on each thing missing or wrong: the params
+        """The post-F-1 fork rehearsal gate (V040-REDEPLOY.md M1, R2-M1): it passes on this tree's record
+        (vault/results/fork-rehearsal-v040-f1/), fails without a record, passes on a record holding what the gate requires, and fails on each thing missing or wrong: the params
         deploy_core.py refuses (a wrong release id, a pre-F-1 rule (A) id, a non-Sepolia or another layout's
         configuration, ...), a deployment elsewhere or of another contract, and each piece of the transcript's evidence."""
         _, g = self.gates(ROOT, "--only", "post-f1-rehearsal")
-        self.assertEqual(g["post-f1-rehearsal"][0], "FAIL", g)   # no post-F-1 rehearsal is recorded in this tree yet
-        self.assertIn("no post-F-1 fork rehearsal recorded", g["post-f1-rehearsal"][1])
+        self.assertEqual(g["post-f1-rehearsal"][0], "PASS", g)   # vault/results/fork-rehearsal-v040-f1/, 30 November
+        self.assertIn("vault/results/fork-rehearsal-v040-f1 (a record check, not a rerun)", g["post-f1-rehearsal"][1])
         t = self.tree()
         _, g = self.gates(t, "--only", "post-f1-rehearsal")
         self.assertEqual(g["post-f1-rehearsal"][0], "FAIL")
+        self.assertIn("no post-F-1 fork rehearsal recorded", g["post-f1-rehearsal"][1])
         (t / "vault/script").mkdir(parents=True)
         shutil.copy(ROOT / "vault/script/deploy_core.py", t / "vault/script/deploy_core.py")   # the gate runs its checks
         core = runpy.run_path(str(ROOT / "vault/script/deploy_core.py"))

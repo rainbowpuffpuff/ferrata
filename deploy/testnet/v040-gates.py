@@ -37,7 +37,7 @@ The exit status is 0 only when every gate passes; the network must not be moved 
                    (finalizeAttested and both releases mined with status 1), and verify.py lez040-run-zone-bridge's
                    re-check of that pre-F-1 record passes
   post-f1-rehearsal  vault/results/fork-rehearsal-v040-f1/: the deployment this runbook makes, rehearsed on a Sepolia fork
-                   after internal review F-1 (none is recorded yet: this gate fails until one is). A check of the record's
+                   after internal review F-1 (recorded 30 November by vault/script/fork-rehearsal-v040-f1.sh). A check of the record's
                    files, not a rerun: no fork, seal or receipt is re-run or re-verified. params.json passes
                    vault/script/deploy_core.py's own parameter checks (programs(), config_id(), the chain, the bridge
                    build paired with the rule (B) program, genesisState, nMin/tMin, as Run.check() makes them) and pins

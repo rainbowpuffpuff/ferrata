@@ -84,7 +84,7 @@ git status --short                         # no uncommitted source/dependency/de
    recorded builds), `rule-b-accepted` (the v0.4.0 zone's bridge run mined `submitCandidate`, `finalizeAttested` and both
    releases: a historical, pre-F-1 record, re-checked, not a rehearsal of this deployment), `post-f1-rehearsal` (this
    deployment rehearsed on a Sepolia fork after F-1: a check of the record `vault/results/fork-rehearsal-v040-f1/` with
-   `deploy_core.py`'s parameter checks, not a rerun, §3.7; it fails today, since no such record exists), `private-attest` (the live driver's private attestation applied on v0.4.0), `gas-drop` (the setup records
+   `deploy_core.py`'s parameter checks, not a rerun, §3.7; the record of 30 November passes it), `private-attest` (the live driver's private attestation applied on v0.4.0), `gas-drop` (the setup records
    the relayer's initial key) and `web` (the site archive is this tree's site byte for byte: every file it holds is this tree's, none outside `build/`, `explorer/`, `wallet/`, `msg/`, `names/js/`, none of the files `install-web.sh` serves missing; an archive packed from another tree fails where its site differs: an rc3 tree's in 9 served files against the integrated tree, none against this branch alone; plain files and directories only, no setuid, setgid, sticky or world-writable file). Tests: `deploy/testnet/tests/test_v040_pins.py`.
    The items below say how to make each gate pass.
 
@@ -348,11 +348,11 @@ the ones above); `deploy_core.py` refuses a v0.4.0 id beside a release candidate
 `vault/results/fork-rehearsal-v040/` is **pre-F-1**, not a rehearsal of this deployment: it used the old ids
 `0xfb78cb93…`/`0x04a6ba29…`, `FerrataVault`, and 17-word two-argument submission. Its recipe
 `vault/script/fork-rehearsal-31.sh` now fails at id resolution, and `vault/test/real/ZoneBridgeV040.t.sol` tests the
-same old real seals. `vault/test/real/ZoneBridgeV040F1.t.sol` is the post-F-1 real-proof test. A post-F-1 fork rehearsal
+same old real seals. `vault/test/real/ZoneBridgeV040F1.t.sol` is the post-F-1 real-proof test. The post-F-1 fork rehearsal
 with `FerrataVaultV040`, the new pair `0x250c31ce…`/`0x839ee9f3…`, and three-argument
-`submitCandidate(c, prover, seal)` has not been run yet, and this tree has no recipe for it (`fork-rehearsal-31.sh` stops
-at the old ids). It is a precondition, not advice: §2.0's `post-f1-rehearsal` gate fails until the rehearsal is recorded
-as `vault/results/fork-rehearsal-v040-f1/`. The gate checks the record's files; it does not rerun the fork or re-verify
+`submitCandidate(c, prover, seal)` was run on 30 November by its own recipe, `vault/script/fork-rehearsal-v040-f1.sh`
+(`fork-rehearsal-31.sh` stops at the old ids), and recorded as `vault/results/fork-rehearsal-v040-f1/` (FORK REHEARSAL 31
+OK). It is a precondition, not advice: §2.0's `post-f1-rehearsal` gate fails without that record. The gate checks the record's files; it does not rerun the fork or re-verify
 any seal or receipt, so the record is evidence only as far as the run that wrote it was the deployment tools' own. It
 requires:
 - `README.md`;
@@ -366,8 +366,8 @@ requires:
 - `deployment.json` (forge's record), complete, on Sepolia, its vault at `lezConfig.vault`, and `deploy.txt`, the deploy
   tool's output, whose read-back of the vault's code names its contract (`vault contract  FerrataVaultV040`): that line
   is `deploy_core.py`'s `read_back` (what `deploy_sepolia.py --dry` prints against a fork), which
-  `fork-rehearsal-31.sh`'s forge deployment does not print, so the post-F-1 recipe, still to be written, must deploy
-  with `deploy_sepolia.py` against its own fork or add that read-back; the gate does not tie the read-back's or the
+  `fork-rehearsal-31.sh`'s forge deployment does not print, so the post-F-1 recipe deploys with `deploy_core.py`'s
+  checks and its --dry deployment against its own fork (`vault/script/fork_deploy.py`), which prints that read-back; the gate does not tie the read-back's or the
   transcript's fork to `deployment.json`'s (a record pieced together from two forks passes);
 - in `transcript.txt`, each in one of the rehearsal's own `FERRATA_OK` messages (a line holding several is split at
   each `FERRATA_OK`, so a refusal beside a payment is not read as one): `submitCandidate(c, prover, seal)` naming its prover
