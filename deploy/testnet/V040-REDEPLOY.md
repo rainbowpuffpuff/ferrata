@@ -306,7 +306,9 @@ sent from the deployer between the prediction and the deployment. The watcher an
 their keys; `addresses.json`) must hold Sepolia ETH before the start: `ferrata-bridge-start` only warns about an empty
 one and starts it anyway, and then neither checkpoints nor the watcher's transactions can be sent. The command before
 the start is the gate: its `--dry` run (it reads the vault's code and slot 2 and both balances) must report `ok`, no
-warning and at least 0.05 Sepolia ETH each (README's amount), or nothing is started.
+warning and at least 0.05 Sepolia ETH each (README's amount), or nothing is started. On v0.4.0 the same run also
+refuses a `FERRATA_MAX_GAS` line in `bridge.env` below 1,201,645, the padded gas of the vault's first release under
+Amsterdam's rules (the relayer's unit sets 1,300,000; its report names `relayer_max_gas`; `V040-LIVE-ROUNDTRIP.md` §1).
 
 `ferrata-bridge-configure` writes `params.json` whole for `deploy_sepolia.py`: the ids, `lezConfigId`, and `lezConfig`,
 the configuration whose hash is `lezConfigId` (bedrock genesis, channel, bridge header and image, chain, vault,
