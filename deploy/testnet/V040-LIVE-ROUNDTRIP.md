@@ -49,7 +49,8 @@ local devnet with a real consensus layer: 64 interop validators, not Sepolia's).
   command line). A shell without `RISC0_DEV_MODE`: the rehearsals' harnesses set it (`e2e/seqnet/common.sh` unsets it
   for its real proofs), and a wallet under it makes fake receipts for the private claim and burn, which the test
   network's sequencer refuses (it runs without dev mode: `ferrata-devmode-check`, V040-REDEPLOY.md §3.5). The claim
-  and burn below run under `env -u RISC0_DEV_MODE` all the same.
+  and burn below run under `env -u RISC0_DEV_MODE` all the same. A working directory only the owner can read, under
+  `umask 077` (§2.0): every file the steps write goes there, and one of them, `release.input` (§2.8), is private.
 
 ## 2. The round trip
 
@@ -69,6 +70,7 @@ local devnet with a real consensus layer: 64 interop validators, not Sepolia's).
 ### 2.0 Pre-flight (reads only)
 
 ```sh
+umask 077; mkdir -p ~/ferrata-live-v040 && chmod 700 ~/ferrata-live-v040 && cd ~/ferrata-live-v040   # the run's files: the owner's only
 cast call "$VAULT" 'delta()(uint256)' --rpc-url "$SEPOLIA_RPC_URL"           # 3600: rule (B)'s wait, Δ
 LEAVES0="$(cast call "$VAULT" 'nextLeafIndex()(uint64)' --rpc-url "$SEPOLIA_RPC_URL" | awk '{print $1}')"; echo "$LEAVES0"   # the leaves so far
 cast call "$VAULT" 'finalState()(bytes32)' --rpc-url "$SEPOLIA_RPC_URL"       # the configuration's genesis state until a checkpoint is final
@@ -276,9 +278,18 @@ for i in $(seq 1 1500); do [ "$(cast block latest -f timestamp --rpc-url "$SEPOL
 ```sh
 ferrata release --burn "$BURN_I" --input-out release.input | tee release-plan.txt   # the holder, after the release delay: release.input and release.json (sends nothing)
 NOUT="$(sed -n 's/^  NOut *\(0x[0-9a-f]\{64\}\)$/\1/p' release-plan.txt)"; echo "$NOUT"   # the release's nullifier
-# copy both files to the host (any path root reads), then:
-"$D" sh '/opt/ferrata/bin/ferrata-bridge-release /PATH/ON/HOST/release.input --name release-v040-1'
+stat -c '%a %n' release.input release.json   # 600 both: the CLI writes them with the shell's umask (§2.0's 077)
+"$D" sh "umask 077; mkdir -p /root/release-v040; echo $(base64 -w0 release.input) | base64 -d > /root/release-v040/release.input; echo $(base64 -w0 release.json) | base64 -d > /root/release-v040/release.json; /opt/ferrata/bin/ferrata-bridge-release /root/release-v040/release.input --name release-v040-1 && rm -f /root/release-v040/release.input"
 ```
+
+`release.input` is private: it holds the burn's index, path, `sOut` and `r`, so whoever reads it learns which burn this
+release spends, the link the private claim and burn are there to hide (no key or seed is in it). The CLI writes it with
+`std::fs::write`, under the shell's umask: with an ordinary 022 it would be readable by every local user, hence §2.0's
+077. It goes to the host inside the host command, over the owner's authenticated session (the account's command
+history keeps the command for its retention period), into a root-only directory; `ferrata-bridge-release` installs the
+prover's copies mode 600 for `ferrata-prover`, and the temporary copy is removed. The prover client hands it to the GPU
+prover, which must read it to prove. Keep every copy at mode 600, delete the workstation's once the release is final,
+and never put it in a record (§2.10): the public `release.json` (the journal) and the seal suffice to verify the proof.
 
 `ferrata release` checks the root and the delay itself and refuses before writing anything (`BurnRootNotAccepted`,
 `ReleaseDelayNotElapsed` with the time it opens). The host's command only queues the proof; wait (at most 55 minutes,
