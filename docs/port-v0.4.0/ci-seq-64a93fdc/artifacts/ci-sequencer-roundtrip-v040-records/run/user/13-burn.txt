@@ -1,0 +1,19 @@
+$ ferrata --seed <work>/user/seed.txt --eth-rpc http://127.0.0.1:18547 --chain-id 11155111 --vault 0x67aC447386F2ea14eF2Fbf55eF33Ce1d8F386516 --from-block 12245376 --sequencer http://127.0.0.1:3040 --lez-wallet <work>/user/lez-wallet --lez-password-file <work>/user/lez.pass --bridge-account 0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a burn --from public --i-accept-public-account --account 0 --amount 0.001 --recipient 0x67B32d9758511ECbb9892d0F3b9e1f5871765a90 --payer 0xc2871cfce41a841463e12480dbad2d47ec653c5d98d766fb18296b1920501363 --send --yes
+
+burn on LEZ (configuration 0x9e45259b4c3b3f84c679825bab3182cb80d703e1c60c8163d094e1a00f191616):
+  amount       0.001 ETH (1000000000000000 base units, 18 decimals) from your public account /0 (0xc2871cfce41a841463e12480dbad2d47ec653c5d98d766fb18296b1920501363)
+  recipient    0x67B32d9758511ECbb9892d0F3b9e1f5871765a90 on Ethereum (bound into COut, encrypted in the memo)
+  would send   Burn to the bridge program 0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a, signed by the holder; note r 0x1423f6495f26377f6c401b1bc105084a0f8bb0596f35335ee287786b53d39d53  COut 0xe39e066f122bbc364a1f01c8d9cf5ed1e57ec4c33dc0d59db7f55cc90af758bc  burn counter 0
+  cost         at release, the burn fee 0 ETH (0 base units, 18 decimals) and the checkpoint fee 0.000001 ETH (1000000000000 base units, 18 decimals) in force now are deducted: the recipient receives 0.000997 ETH (997000000000000 base units, 18 decimals) through a relayer (relay fee 0.000002 ETH (2000000000000 base units, 18 decimals)), 0.000999 ETH (999000000000000 base units, 18 decimals) if you send the release yourself; the LEZ fee is paid by the holder, in public
+what becomes public (Burn (LEZ)):
+  public on Ethereum: nothing
+  public on LEZ:      the burn note: token, denomination, r, the recipient encrypted (c_out); the holder account, if it is public
+  stays private:      the Ethereum recipient (encrypted to you); a private holder and its balance
+privacy of these choices: High: a direct link is public
+  !! Burn from a public account: the holder, its balance and the burn are public on LEZ.
+  ok Fresh recipient address: nothing on Ethereum ties the release to your depositor address.
+  ok Released through a relayer: the recipient needs no ETH for gas.
+WARNING: these choices make a direct link public on a chain, for everyone and for good. The private path is the default; drop the option that chose this path to use it.
+public: burn: the holder's account (a public holding), the token, the denomination, the time and the note (r, memo, mac, COut); not the Ethereum recipient (encrypted in the memo)
+sent: c346a739a881b09533105bcc40c0147ea43a82596acf13bfc7c79619172a8b6f
+burn counter 0 stays reserved in <work>/user/lez-wallet/ferrata-burns.json until the burn is on the zone

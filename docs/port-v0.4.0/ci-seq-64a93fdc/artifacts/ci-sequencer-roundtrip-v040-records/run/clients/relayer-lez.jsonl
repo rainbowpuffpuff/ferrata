@@ -1,0 +1,2 @@
+{"chainId":11155111,"configId":"0x9e45259b4c3b3f84c679825bab3182cb80d703e1c60c8163d094e1a00f191616","confirmations":1,"event":"start","finalState":"0x9645a511b38e1d1c08ff5327a14aa42d331da979d783f87e57b2859c4a0b0dc9","gasDrops":true,"importEvery":3600,"importRoots":false,"maxGas":1000000,"profitMarginBps":null,"relayer":"0x70997970c51812dc3a010c7d01b50e0d17dc79c8","sendVia":"plain","t":1796067030,"tokenWeiPerUnit":{},"vault":"0x67ac447386f2ea14ef2fbf55ef33ce1d8f386516","zone":"sequencer"}
+{"event":"stop","reason":"rounds","rounds":1,"t":1796067030}
