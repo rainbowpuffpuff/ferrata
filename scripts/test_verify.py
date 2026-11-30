@@ -474,6 +474,41 @@ class CommandLine(TamperCase):
 
 # ---- tamper tests, family by family ---------------------------------------------------------------------------------
 
+CB = "cli/results/v040-box-builds-4"
+
+
+class ClientBuildRecord(TamperCase):
+    """v040-client-build-record: the host gate's record of the clients' build, through the gate's own predicates
+    (review of the integrated records, 30 November: no verify.py check read it)."""
+
+    def test_unaltered(self):
+        self.assertPasses("v040-client-build-record")
+
+    def test_a_step_failed(self):
+        self.assertFails("v040-client-build-record", overlay({f"{CB}/logs/steps.txt": sub("tests exit 0", "tests exit 1")}),
+                         "each exiting 0, then ALL PASSED")
+
+    def test_built_at_the_commit_before_c8(self):
+        t = overlay({f"{CB}/logs/info.log": sub("commit 9ee0aabdb84dcf615507a2d927fdd97ae9e74d67",
+                                                "commit e93fe010498b769e8a34c034115f54ae0114f47a")})
+        r = self.assertFails("v040-client-build-record", t, "internal review C-8")
+        self.assertTrue(any("does not record the archive" in ln for ln in r.lines), r.lines)
+
+    def test_another_script(self):
+        t = overlay({f"{CB}/build.sh": lambda b: b + b"# changed\n"})
+        self.assertFails("v040-client-build-record", t, "as the script that ran")
+
+    def test_a_sum_stated_otherwise(self):
+        t = overlay({f"{CB}/SHA256SUMS": sub("f02ff6d66941dc7c16d271bbe31556a94161bd8d1f5109bc379081b94d47cecb  ./tools-v040/ferrata",
+                                             "0" * 64 + "  ./tools-v040/ferrata")})
+        self.assertFails("v040-client-build-record", t, "differ from SHA256SUMS'")
+
+    def test_the_release_journal_test_not_run(self):
+        test = "a_release_input_gets_its_journal_beside_it_as_the_rc3_build_writes_it ... ok"
+        t = overlay({f"{CB}/logs/tests.log": sub(test, test.replace("... ok", "... FAILED"))})
+        self.assertFails("v040-client-build-record", t, "does not show flow::tests::")
+
+
 RR = runrecord.RECORD_DIR
 
 

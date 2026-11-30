@@ -75,6 +75,10 @@ The host gate on them: `python3 -I deploy/testnet/v040-gates.py --only host-bina
 seven, `ferrata-day1` and `ferrata-updater` of `lez/results/v0.4.0/host-binaries.sha256` and gasdrop_31's `gasdrop.bin`,
 prints `PASS host-binaries` (30 November, at the commit that adds this record).
 
+The record's own metadata without the binaries, through the gate's same predicates (steps, archive digest, script,
+C-8, the release-journal test; the three lists of sha256s equal): `python3 -I scripts/verify.py
+v040-client-build-record` (in `verify.py --all`, CI's `verify` job; its tamper tests in `scripts/test_verify.py`).
+
 Not shown here: `ferrata release --input-out` run end to end with this binary (that needs a zone holding a burn and a
 vault with an accepted checkpoint; the call is held in place by `scripts/test_verify_lez040_clients.py`'s
 `test_62_the_v040_release_writes_its_journal_beside_the_input_as_rc3_does` and the bytes by the unit test above), nor
