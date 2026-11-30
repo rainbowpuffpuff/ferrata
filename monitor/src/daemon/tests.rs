@@ -981,8 +981,12 @@ async fn a_send_whose_answer_is_lost_is_kept_and_its_nonce_driven() {
     ctx.check_pending(&views, T0 + 13, BLOCK + 1).await.unwrap();
     assert_eq!(ctx.store.inflight[&format!("cancel:{}", h(9))].nonce, 1, "a new duty took a kept nonce");
 
-    // A slot after its send, the node not knowing it: sent again as it is, the same transaction at nonce 0.
-    ctx.store.inflight.get_mut(&format!("cancel:{}", h(2))).unwrap().sent_at = 0;
+    // A slot after its send (not yet REPLACE_AFTER), the node not knowing it: sent again as it is, the same transaction
+    // at nonce 0.
+    {
+        let f = ctx.store.inflight.get_mut(&format!("cancel:{}", h(2))).unwrap();
+        (f.sent_at, f.tried_at) = (wall_secs() - 13, wall_secs() - 13);
+    }
     ctx.drive_in_flight(T0 + 25).await.unwrap();
     let attempts = pool.lock().unwrap().attempts.clone();
     assert_eq!(attempts.first(), Some(&(kept.hashes[0], 0)));
@@ -1015,8 +1019,11 @@ async fn a_transaction_the_node_never_keeps_is_priced_again() {
     let (mut ctx, _log) = sending_ctx("never-kept", &pool);
     ctx.check_pending(&[conflicting_view()], T0 + 1, BLOCK).await.unwrap();
     let kept = ctx.store.inflight[&format!("cancel:{}", h(2))].clone();
-    // A slot later: sent again as it is (refused again).
-    ctx.store.inflight.get_mut(&format!("cancel:{}", h(2))).unwrap().tried_at = 0;
+    // A slot later (not yet REPLACE_AFTER): sent again as it is (refused again).
+    {
+        let f = ctx.store.inflight.get_mut(&format!("cancel:{}", h(2))).unwrap();
+        (f.sent_at, f.tried_at) = (wall_secs() - 13, wall_secs() - 13);
+    }
     ctx.drive_in_flight(T0 + 13).await.unwrap();
     assert_eq!(pool.lock().unwrap().attempts.iter().filter(|a| a.0 == kept.hashes[0]).count(), 2);
     // REPLACE_AFTER at these fees, still unknown to the node: a new transaction at the same nonce, higher fees.
