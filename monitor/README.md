@@ -159,7 +159,8 @@ target/release/monitor run --rpc http://127.0.0.1:8545 --vault 0x… --chain-id 
     send at the next poll, otherwise 12 s after its last try); one the node holds unmined for 24 s, or refused for
     its price, is replaced at its own nonce, the same call with both fee fields 12.5% higher (or the node's estimate,
     if higher), up to `--max-fee-per-gas` (1,000 gwei; at the ceiling `transaction-at-fee-ceiling`, critical, every
-    hour, and it is still sent again as it is). One refused for anything else (no funds) keeps its fees. A reverted
+    hour, and it is still sent again as it is). One refused for anything else (no funds) keeps its fees and is sent
+    again as it is at the next poll, also while the node holds an older transaction of its nonce. A reverted
     transaction, one whose nonce another transaction of the key took, or one another key signed is dropped and the
     duty decided again; the checkpoint pause, once wanted, is asked for at every poll until it is mined or the vault
     is paused, and a mined pause (its transaction's receipt: a lift by the freeze authority stays lifted) or

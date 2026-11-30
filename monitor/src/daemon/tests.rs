@@ -1334,6 +1334,54 @@ async fn a_send_refused_for_no_funds_keeps_its_fees_and_is_sent_again_at_the_cei
     assert!(std::fs::read_to_string(&log).unwrap_or_default().contains("\"transaction-at-fee-ceiling\""));
 }
 
+/// A review of the last fixes (its Medium): a transaction the node holds below the base fee whose replacement was
+/// refused for no funds was priced again from the refused one every REPLACE_AFTER, the node still holding the first, up
+/// to the ceiling, where nothing was sent again: after a top-up no transaction the account could pay was ever sent. A
+/// replacement refused for anything but its price now keeps its fees and is sent again as it is at the next poll.
+#[tokio::test]
+async fn a_held_transaction_whose_replacement_is_refused_for_no_funds_is_sent_again_not_priced_up() {
+    let pool = Arc::new(Mutex::new(Mempool::default()));
+    let (mut ctx, _log) = sending_ctx("held-no-funds", &pool);
+    ctx.check_pending(&[conflicting_view()], T0 + 1, BLOCK).await.unwrap();
+    let duty = format!("cancel:{}", h(2));
+    assert!(!ctx.store.inflight[&duty].send_failed);
+    // Held unmined for REPLACE_AFTER: priced again, and the replacement is refused for no funds.
+    {
+        let mut p = pool.lock().unwrap();
+        p.fail = 100;
+        p.fail_with = Some("insufficient funds for gas * price + value".into());
+    }
+    ctx.store.inflight.get_mut(&duty).unwrap().sent_at = 0;
+    ctx.drive_in_flight(T0 + 30).await.unwrap();
+    let refused = ctx.store.inflight[&duty].clone();
+    assert_eq!(refused.hashes.len(), 2);
+    assert!(refused.send_failed && !refused.price_refused);
+    // The next polls, long past REPLACE_AFTER, the node still holding the first: the refused replacement is sent again
+    // as it is, never priced again.
+    for step in 1..4 {
+        ctx.store.polls += 1;
+        {
+            let f = ctx.store.inflight.get_mut(&duty).unwrap();
+            (f.sent_at, f.tried_at) = (0, 0);
+        }
+        ctx.drive_in_flight(T0 + 30 + step).await.unwrap();
+        let f = &ctx.store.inflight[&duty];
+        assert_eq!(
+            (f.hashes.len(), f.max_fee_per_gas),
+            (2, refused.max_fee_per_gas),
+            "a replacement refused for no funds was priced again"
+        );
+    }
+    let attempts = pool.lock().unwrap().attempts.clone();
+    assert_eq!(attempts.iter().filter(|a| a.0 == refused.hashes[1]).count(), 4, "not sent again: {attempts:?}");
+    // Funded: it goes out at the next poll.
+    pool.lock().unwrap().fail = 0;
+    ctx.store.polls += 1;
+    ctx.drive_in_flight(T0 + 40).await.unwrap();
+    assert!(!ctx.store.inflight[&duty].send_failed);
+    assert!(pool.lock().unwrap().sent.iter().any(|s| s.0 == refused.hashes[1]), "the funded replacement was not sent");
+}
+
 /// A fresh review of these fixes: the cancellation's booking, made at the next look, went onto a resubmission of the
 /// state read in the same poll after it, so the new candidate was marked cancelled and then raised a false
 /// cancellation-undone. Only a submission from before the cancellation's block is marked cancelled by it.

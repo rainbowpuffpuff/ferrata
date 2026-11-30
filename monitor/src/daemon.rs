@@ -569,8 +569,14 @@ impl Ctx {
                     // Priced again: a transaction the node holds, unmined at its fees for REPLACE_AFTER, or one it
                     // refused for its price (never kept, it would hold its nonce for good as it is). One refused for
                     // anything else (no funds) keeps its fees: raised at every refusal they reached the ceiling, where
-                    // nothing was sent again, and a top-up met a raised price (a fresh review of these fixes).
-                    if wall >= sent_at.saturating_add(REPLACE_AFTER) && (known == Some(true) || f.price_refused) {
+                    // nothing was sent again, and a top-up met a raised price (a fresh review of these fixes). So does
+                    // a replacement refused so while the node holds an older transaction of its nonce: priced again
+                    // from the refused one every REPLACE_AFTER, it climbed to the ceiling and was never sent (a review
+                    // of the last fixes, its Medium); it is sent again as it is below.
+                    let refused_otherwise = f.send_failed && !f.price_refused;
+                    if wall >= sent_at.saturating_add(REPLACE_AFTER)
+                        && ((known == Some(true) && !refused_otherwise) || f.price_refused)
+                    {
                         match self.chain.replacement(&f, wall).await {
                             Ok(Some(next)) => {
                                 // Kept before it is sent, as a first send: a lost answer must not lose the higher fees.
@@ -624,9 +630,10 @@ impl Ctx {
                     // try.
                     let resend = (f.send_failed && self.store.polls > f.tried_poll)
                         || wall >= tried_at.saturating_add(RESEND_AFTER);
-                    // Sent again also when the look failed: the same signed bytes, which a node holding them answers
-                    // "already known".
-                    if known != Some(true) && resend {
+                    // Sent again also when the look failed, and when its own last send failed though the node holds an
+                    // older transaction of its nonce (a replacement refused for no funds): the same signed bytes, which
+                    // a node holding them answers "already known".
+                    if (known != Some(true) || f.send_failed) && resend {
                         let mut g = f.clone();
                         g.tried_at = wall;
                         self.store.inflight.insert(duty.clone(), g.clone());
