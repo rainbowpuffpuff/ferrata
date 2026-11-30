@@ -19,12 +19,11 @@ local devnet with a real consensus layer: 64 interop validators, not Sepolia's).
   `programs run`, `programs handover`); the v0.4.0 vault deployed on Sepolia with the zone's configuration (§3.7); the
   bridge's units active (`ferrata-bridge-start`: relayer, importer timer, attestors, prover). Do not start before §2's
   gates pass there.
-- The `ferrata` CLI of the v0.4.0 build in `cli/results/v040-box-builds-3/SHA256SUMS` (built and tested at `e93fe010`,
-  after `fce182ac`: it writes the release's journal at step 2.8; and after `f06af1af`: the release-journal test it passed
-  compares the rc3 build's bytes; the host gate takes only -3's builds, not -2's, built before `f06af1af`, or -1's, whose
-  `ferrata` writes no journal; -3 itself predates internal review C-8, the chain pin, so the gate now refuses it too until
-  the clients are rebuilt from a tree that has it and that record is used here: V040-REDEPLOY.md §2) and a wallet made with it (v0.4.0 imports with `--secret`; an rc3 key derives another,
-  empty account).
+- The `ferrata` CLI of the v0.4.0 build in `cli/results/v040-box-builds-4/SHA256SUMS` (built and tested at `9ee0aabd`,
+  after `fce182ac`: it writes the release's journal at step 2.8; after `f06af1af`: the release-journal test it passed
+  compares the rc3 build's bytes; and with internal review C-8, the chain pin; the host gate takes only -4's builds, not
+  -3's, built before C-8, -2's, built before `f06af1af`, or -1's, whose `ferrata` writes no journal: V040-REDEPLOY.md §2)
+  and a wallet made with it (v0.4.0 imports with `--secret`; an rc3 key derives another, empty account).
 - The CLI's settings (`cli/src/main.rs`; environment variables or the same flags): `FERRATA_ETH_RPC` (a Sepolia
   endpoint), `FERRATA_CHAIN_ID=11155111`, `FERRATA_VAULT`, `FERRATA_FROM_BLOCK` (the vault's deployment block: without
   it the CLI reads the vault's events from block 0), `FERRATA_SEQUENCER` (the test network's LEZ RPC),
@@ -142,7 +141,7 @@ The host's prover takes a release as two files: `FILE.input` (the guest's input,
 (`{"kind": "release", "journal": "<hex>"}`, the journal the proof must carry, public); `ferrata-bridge-release` refuses
 without the `.json`. The v0.4.0 CLI writes both since `fce182ac` (`cli/src/flow.rs`, `write_release_meta`, the bytes
 the rc3 patch's lines write) and prints "its journal written to FILE.json"; use the build in
-`cli/results/v040-box-builds-3/` (`v040-box-builds-1`'s `ferrata` predates it: with that one the round trip stops
+`cli/results/v040-box-builds-4/` (`v040-box-builds-1`'s `ferrata` predates it: with that one the round trip stops
 here, after the burn, with the checkpoint final).
 
 ```sh

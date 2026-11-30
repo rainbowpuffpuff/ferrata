@@ -147,8 +147,8 @@ class HostArtifacts(Temporary):
         names = {"swap": {"ferrata": "ferrata-day1"}, "unrecorded": {"seqnet-fund": None}}.get(case, {})
         clients_record.write_text("".join(
             f"{sums[n]}  ./tools-v040/{names.get(n, n)}\n" for n in self.NAMES[:3] if names.get(n, n)))
-        if case == "old-record":   # the staged binaries listed only in build-2's record, which provision.sh must not read
-            old_record = src / "ferrata/cli/results/v040-box-builds-2/SHA256SUMS"
+        if case == "old-record":   # the staged binaries listed only in build-3's record, which provision.sh must not read
+            old_record = src / "ferrata/cli/results/v040-box-builds-3/SHA256SUMS"
             old_record.parent.mkdir(parents=True, exist_ok=True)
             old_record.write_text(clients_record.read_text())
             clients_record.write_text("".join(f"{'44' * 32}  ./tools-v040/{n}\n" for n in self.NAMES[:3]))
@@ -896,7 +896,7 @@ class Gates(Temporary):
         ferrata_sha = line.split()[0]
         # Its hash and the named passing test are there, and it was built and tested at a commit that has f06af1af (the
         # test compares the rc3 build's bytes written out): accepted.
-        self.assertEqual(gate["FERRATA_BUILD_RECORD"], "cli/results/v040-box-builds-3/SHA256SUMS")
+        self.assertEqual(gate["FERRATA_BUILD_RECORD"], "cli/results/v040-box-builds-4/SHA256SUMS")
         self.assertIsNone(check(str(ROOT), ferrata_sha))
         unrecorded = ("0" if ferrata_sha[0] != "0" else "1") + ferrata_sha[1:]
         self.assertIn(f"staged ferrata sha256 {unrecorded} is not in", check(str(ROOT), unrecorded))
@@ -934,16 +934,23 @@ class Gates(Temporary):
 
     def test_clients_record_needs_internal_review_c8(self):
         """The clients' build record's commit must have internal review C-8 in ferrata's source (the chain id required,
-        checked before each send and signed into it; lez-040-sec): the committed v040-box-builds-3, built at e93fe010
-        before it, is refused, also by the gate itself; a record built at this tree's HEAD passes; a commit unknown here
-        or no info.log is refused; a line missing from its function, or present only in another function, is refused."""
+        checked before each send and signed into it; lez-040-sec): the committed v040-box-builds-4, built at 9ee0aabd,
+        passes; v040-box-builds-3, built at e93fe010 before it and kept as history, is refused in the record's place,
+        also by the gate itself; a record built at this tree's HEAD passes; a commit unknown here or no info.log is
+        refused; a line missing from its function, or present only in another function, is refused."""
         m = self.gates_module()
-        committed = m.chain_pin_problem(str(ROOT)) or ""
-        self.assertIn("was built at e93fe010", committed)
-        self.assertIn("does not have internal review C-8", committed)
+        self.assertIsNone(m.chain_pin_problem(str(ROOT)))
         empty = self.d / "c8-no-art"
         empty.mkdir()
         status, detail = m.gate_host_binaries(str(ROOT), SimpleNamespace(art=str(empty), scratch=str(self.d)))
+        self.assertEqual(status, "FAIL")   # no binaries staged, but nothing about the record
+        self.assertNotIn("internal review C-8", detail)
+        old = self.d / "c8-record-3"
+        shutil.copytree(ROOT / "cli/results/v040-box-builds-3", old / os.path.dirname(m.FERRATA_BUILD_RECORD))
+        refused = m.chain_pin_problem(str(old)) or ""
+        self.assertIn("was built at e93fe010", refused)
+        self.assertIn("does not have internal review C-8", refused)
+        status, detail = m.gate_host_binaries(str(old), SimpleNamespace(art=str(empty), scratch=str(self.d)))
         self.assertEqual(status, "FAIL")
         self.assertIn("does not have internal review C-8", detail)
         t = self.d / "c8-record"

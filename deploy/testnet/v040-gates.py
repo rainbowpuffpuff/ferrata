@@ -335,11 +335,11 @@ def programs_dir_bridge(root, a, tag):
 
 
 # Committed records of the v0.4.0 host binaries' builds (sha256sum format, by file name): each staged binary must be one
-# of them. cli/results/v040-box-builds-3 is the clients' (built at e93fe010, after f06af1af but before internal review
-# C-8, so chain_pin_problem refuses it until a rebuild); not -2 (built at 9917e26c,
-# before the release-journal test compared the rc3 build's bytes) or -1 (its ferrata writes no release journal);
+# of them. cli/results/v040-box-builds-4 is the clients' (built at 9ee0aabd, which has f06af1af and internal review
+# C-8); not -3 (built at e93fe010, before C-8, so chain_pin_problem refuses it), -2 (built at 9917e26c, before the
+# release-journal test compared the rc3 build's bytes) or -1 (its ferrata writes no release journal);
 # lez/results/v0.4.0/host-binaries.sha256 the updater's and the day-one tool's.
-HOST_RECORDS = ("cli/results/v040-box-builds-3/SHA256SUMS", "lez/results/v0.4.0/host-binaries.sha256")
+HOST_RECORDS = ("cli/results/v040-box-builds-4/SHA256SUMS", "lez/results/v0.4.0/host-binaries.sha256")
 FERRATA_BUILD_RECORD = HOST_RECORDS[0]
 FERRATA_TEST_LOG = os.path.join(os.path.dirname(FERRATA_BUILD_RECORD), "logs/tests.log")
 RELEASE_JOURNAL_TEST = "flow::tests::a_release_input_gets_its_journal_beside_it_as_the_rc3_build_writes_it"
@@ -421,11 +421,11 @@ def release_journal_problem(root, ferrata_sha, notes=None):
 # immediately before each send and signs the transaction for that pinned chain. A clients record built from a tree
 # without it ships a ferrata that signs for whatever chain its endpoint answers. Its build commit's source (logs/info.log's
 # first line) must have these statements in these functions; like the release-journal check, the source decides, not
-# ancestry. v040-box-builds-3 was built at e93fe010, before C-8: refused until the clients are rebuilt. Comments are left
+# ancestry. v040-box-builds-3 was built at e93fe010, before C-8 (refused); v040-box-builds-4 at 9ee0aabd. Comments are left
 # out and whitespace is normalised before matching (a commented-out statement is refused, a rewrapped one accepted), and a
 # function under a #[cfg(...)] attribute is not taken. It is a guard against a stale record, not a Rust parser: code made
 # inert on purpose (a raw string, an unreachable statement, a nested function) is beyond it, as a record written whole by
-# hand is beyond this gate's other record checks (cli/results/v040-box-builds-3/README.md).
+# hand is beyond this gate's other record checks (cli/results/v040-box-builds-4/README.md).
 CHAIN_PIN_SOURCE = (
     ("cli/src/eth.rs", "send", ("require_chain(p, expected_chain_id).await?;",
                                 "let pending = p.send_transaction(tx.with_chain_id(expected_chain_id))")),
