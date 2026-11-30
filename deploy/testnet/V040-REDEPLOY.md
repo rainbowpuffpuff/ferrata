@@ -155,10 +155,17 @@ Expected state `completed`, progress `100%`. The old volume and snapshot are nev
 ### 3.3 Keep rc3 state aside
 
 ```sh
-"$D" sh "set -eu; A=/var/lib/ferrata/rc3-$STAMP; for d in node sequencer indexer day1 keys faucet updater monitor status gasdrop bridge web-served; do test ! -e \"/var/lib/ferrata/\$d\" || mv \"/var/lib/ferrata/\$d\" \"\$A/\"; done; test -f \"\$A/keys/operator/payer.key\"; test -f \"\$A/opt/bin/sequencer_service\"; test ! -e /var/lib/ferrata/keys"
+"$D" sh "set -eu; A=/var/lib/ferrata/rc3-$STAMP; for d in node sequencer indexer day1 keys faucet updater monitor status gasdrop bridge web-served; do test ! -e \"/var/lib/ferrata/\$d\" || mv \"/var/lib/ferrata/\$d\" \"\$A/\"; done; test -f \"\$A/keys/operator/payer.key\"; test -f \"\$A/opt/bin/sequencer_service\"; test ! -e /var/lib/ferrata/keys; test -d \"\$A/srv/www\"; test ! -e /srv/ferrata/www || mv /srv/ferrata/www \"\$A/srv/www-live\"; test ! -e /srv/ferrata/www; test ! -e /var/lib/ferrata/web-served"
 ```
 
-Expected: all checks silent/successful; no old key or chain directory remains at its live path. Never delete this archive. The snapshot contains the root-artifact archive made above and the rc3 live directories before they were moved.
+Expected: all checks silent/successful; no old key or chain directory remains at its live path, and no rc3 web root:
+`/srv/ferrata/www` (copied into the archive in §3.2, moved there as `srv/www-live` now) and the copies `install-web.sh`
+served last (`web-served`) hold the rc3 wallet's bridge settings, the rc3 vault and its configId among them, which the
+next `install-web.sh` would otherwise carry into the new site (it keeps a served config's values where the new bundle
+leaves them empty). On v0.4.0 `web-config.py` refuses such values anyway (the install stops before Caddy is restarted;
+`deploy/testnet/tests/test_install_web.py`, `test_web_config.py`); §3.9 checks the served values field by field. Never
+delete this archive. The snapshot contains the root-artifact archive made above and the rc3 live directories before
+they were moved.
 
 ### 3.4 Fetch and build v0.4.0
 
@@ -325,10 +332,14 @@ Expected: both units active, terms without `paused`, and a funded drop account. 
 **Sends:** nothing itself; it opens ingress (caddy and the gateway, whose faucet then sends LEZ to whoever asks) and reads (`programs verify`, the `curl` checks; the receipt check reads a send you made yourself).
 
 
-`handover` already reruns `install-web.sh`; repeat it after all ids are final, then open ingress and check locally and publicly:
+`handover` already reruns `install-web.sh`; repeat it after all ids are final (it restarts Caddy at its end: the same
+command stops it again), check the bridge settings the site now serves against the host's records, then open ingress
+and check locally and publicly:
 
 ```sh
-"$D" sh 'FERRATA_LEZ_TAG=v0.4.0 /opt/ferrata/src/ferrata/deploy/testnet/install-web.sh /opt/ferrata/web.tar.gz; systemctl start caddy ferrata-gateway; systemctl is-active caddy ferrata-gateway ferrata-updater ferrata-monitor'
+"$D" sh 'set -e; FERRATA_LEZ_TAG=v0.4.0 /opt/ferrata/src/ferrata/deploy/testnet/install-web.sh /opt/ferrata/web.tar.gz; systemctl stop caddy ferrata-gateway'
+"$D" sh "FERRATA_LEZ_TAG=v0.4.0 python3 -I /opt/ferrata/src/ferrata/deploy/testnet/web-config.py --check /srv/ferrata/www /var/lib/ferrata/rc3-$STAMP"
+"$D" sh 'systemctl start caddy ferrata-gateway; systemctl is-active caddy ferrata-gateway ferrata-updater ferrata-monitor'
 FERRATA_LEZ_TAG=v0.4.0 "$D" programs verify
 HOST="$(aws cloudformation describe-stacks --stack-name "$STACK" --query 'Stacks[0].Outputs[?OutputKey==`Hostname`].OutputValue' --output text)"
 curl -fsS "https://$HOST/programs.json" | jq -e '.lez == "v0.4.0" and (.programs | length >= 2)'
@@ -338,6 +349,15 @@ curl -fsS "https://$HOST/rpc" -H 'content-type: application/json' -d '{"jsonrpc"
 curl -fsS "https://$HOST/rpc" -H 'content-type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"getTransactionReceipt","params":["<a test send hash>"]}' | jq -e '.result.success'
 "$D" sh 'tail -n 80 /var/log/ferrata/deploy-programs.log; tail -n 50 /var/log/ferrata/updater.log; tail -n 50 /var/log/ferrata/monitor.log'
 ```
+
+The check (`web-config.py --check`, reads only) prints one line per field and stops unless each holds: the wallet's
+`bridge.program` is `programs.json`'s `ferrata_bridge`; its `configId` is `config.json`'s (and `params.json`'s
+`lezConfigId`); its `vault` is `bridge.env`'s `FERRATA_VAULT` in lower case (the vault `ferrata-bridge-start` started the
+relayer and monitor with); `evmChainId` is 11155111; `fromBlock` is the vault's deployment block (`FERRATA_FROM_BLOCK`);
+the explorer's `/config.json` names the same vault; and, given the rc3 archive, the vault and configId are none of the
+rc3 network's (its `bridge.env` and its served wallet). Do not start Caddy or the gateway after a `FAIL`. `install-web.sh`
+fills those wallet fields from the same records on v0.4.0 and refuses a vault, chain or configId that differs from them
+(`deploy/testnet/tests/test_web_config.py`, `test_install_web.py`).
 
 Expected: `programs verify` succeeds; published program/instance ids match the new deployment; public `programs.json` says `v0.4.0`; all required services are `active`; head advances and there are no critical alarms; updater/monitor follow the new Sepolia instance. Test a newly generated wallet/account and a faucet claim to a never-used v0.4.0 account, with `public_key` in v0.4.0's form (the account's typed initial key: 66 hex, `00` and its public key, as the v0.4.0 web wallet sends it; the gateway refuses rc3's 64-hex form on v0.4.0), before announcing completion. `getSequencerStatus` must identify v0.4.0 (the wallet refuses to sign when it cannot read it), and the test send's receipt must report its success and fee. Keep LEZ’s own explorer on its documented SSM port forward; the public `/explorer/` bundle contains only the new chain.
 
