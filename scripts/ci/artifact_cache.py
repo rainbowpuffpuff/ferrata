@@ -341,18 +341,20 @@ def system_fact() -> str:
     return "\n".join(lines)
 
 
-# The instruction-set extensions a build script may detect on the build machine and compile for (blst's build script
-# turns ADX on when the CPU has it, for one): the restoring runner's CPU must have what the building one had.
-CPU_FLAGS = ("adx", "aes", "avx", "avx2", "avx512bw", "avx512dq", "avx512f", "avx512ifma", "avx512vl", "bmi1", "bmi2",
-             "f16c", "fma", "lzcnt", "abm", "movbe", "pclmulqdq", "popcnt", "rdrand", "rdseed", "sha_ni", "sse4_1",
-             "sse4_2", "ssse3", "vaes", "vpclmulqdq")
+# The instruction-set extensions a build script detects on the build machine and compiles for: of every build script in
+# the cargo registry and git checkouts these trees are built from (searched 30 November 2026 for is_x86_feature_detected,
+# cpuid, -march=native, target-cpu=native), only blst's does, turning ADX on (__ADX__) when the build machine has it;
+# httparse reads the target's features (CARGO_CFG_TARGET_FEATURE), ring chooses at run time. So the key holds ADX, not
+# every flag: GitHub's runners differ in others (AVX-512 among them), which split the keys of one run's jobs before.
+CPU_FLAGS = ("adx",)
 
 
-def cpu_fact() -> str:
-    try:
-        text = Path("/proc/cpuinfo").read_text(encoding="utf-8")
-    except OSError:
-        return f"{platform.machine()} (no /proc/cpuinfo)"
+def cpu_fact(text: str | None = None) -> str:
+    if text is None:
+        try:
+            text = Path("/proc/cpuinfo").read_text(encoding="utf-8")
+        except OSError:
+            return f"{platform.machine()} (no /proc/cpuinfo)"
     m = re.search(r"^flags\s*:\s*(.*)$", text, re.M)
     have = set(m.group(1).split()) if m else set()
     return f"{platform.machine()} " + " ".join(f for f in CPU_FLAGS if f in have)

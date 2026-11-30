@@ -687,6 +687,16 @@ class Tool(unittest.TestCase):
         finally:
             AC.risc0_homes = saved
 
+    def test_the_cpu_fact_is_what_build_scripts_detect(self):
+        """ADX (blst's build script compiles for it when the build machine has it) splits keys; AVX-512 and the other
+        flags GitHub's runners differ in do not (two jobs of one run on different runners share a key)."""
+        amd = "flags\t\t: fpu sse2 avx avx2 adx bmi2 sha_ni\n"
+        intel = "flags\t\t: fpu sse2 avx avx2 adx bmi2 avx512f avx512bw avx512vl sha_ni\n"
+        old = "flags\t\t: fpu sse2 avx avx2 bmi2\n"
+        self.assertEqual(AC.cpu_fact(amd), AC.cpu_fact(intel))
+        self.assertNotEqual(AC.cpu_fact(amd), AC.cpu_fact(old))
+        self.assertIn("adx", AC.cpu_fact(amd))
+
     def test_what_no_key_counts_is_only_the_run_records(self):
         """The module's exemptions are the test's, not the other way round (widening them would drop files from every
         key while the coverage test, which asks the module, still passed)."""
