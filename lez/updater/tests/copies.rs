@@ -13,7 +13,10 @@ use ferrata_updater::lez::PayerKey;
 
 use sha2::Digest as _;
 
-use ferrata_core::{witness::CompactUpdate, Root};
+use ferrata_core::{
+    witness::{CommitteeSummary, CompactUpdate},
+    Root,
+};
 use ferrata_lez_wire::{Config, Message};
 use ferrata_updater::{
     chain::{
@@ -413,6 +416,85 @@ fn more_than_one_round_of_applied_opens_holds_sends_for_one_round() {
     println!("65 applied decoy Opens cost their sender {paid}; b sent no duplicate Open");
     assert!(paid > 0);
     assert!(b.metrics.tx.keys().all(|(step, _)| step != "Open"), "b paid no Open: {:?}", b.metrics.tx);
+}
+
+/// `Open`s of `updates` (compact encodings) the chain is made to show applied to the instance, in a block of their own:
+/// `Ledger::messages_to` gives them, but no transaction was settled and no job opened.
+fn inject(l: &mut HarnessLedger, b: &Updater, updates: Vec<Vec<u8>>) {
+    for update in updates {
+        let message = Message::Open { update, signers: vec![] };
+        l.applied.push((l.block_id, b.inst.actor(), borsh::to_vec(&message).unwrap()));
+    }
+    l.block_id += 1;
+}
+
+/// The compact encoding of entry `c` (a finality update past the store) made a period update naming a next committee
+/// nobody holds (its keys root `tag` repeated): an `Open` of it is judged and deferred, round after round, for that
+/// committee.
+fn withheld(fx: &Fx, c: usize, tag: u8) -> Vec<u8> {
+    let (u, layout) = decode_finality_update(&fx.entries[c].bytes, &fx.config).unwrap();
+    let mut compact = CompactUpdate::of(&u);
+    compact.next_sync_committee = Some(CommitteeSummary { pubkeys_root: [tag; 32], aggregate_pubkey: [tag; 48] });
+    compact.encode(layout)
+}
+
+/// An `Open` deferred for its committee is judged at most once a round (an independent review's M3): the counts are
+/// taken before the round judges any, so the `Open` deferred in the round it is read is not judged again in it, and in
+/// the next round it is judged once, not again and again until the round's 64 judgments are spent.
+#[test]
+fn a_deferred_open_is_judged_once_a_round() {
+    let fx = Fx::load();
+    let c = fx.new_finality_update();
+    let kb = key(0x8e);
+    let mut l = HarnessLedger::new(std::slice::from_ref(&kb));
+    let mut b = fx.updater("b", kb, false);
+    catch_up(&fx, &mut b, &mut l, c);
+    fx.clock.set(c + 1);
+    inject(&mut l, &b, vec![withheld(&fx, c, 0x51)]);
+    let judged = b.metrics.opens_judged;
+    let first = b.tick(&mut l).unwrap();
+    assert!(matches!(&first, Plan::Send(x) if x.step == Step::Open), "b opens its job: {}", show(&first));
+    assert_eq!(b.metrics.opens_judged - judged, 1, "the deferred Open judged once in the round it was read");
+    let second = b.tick(&mut l).unwrap();
+    assert!(matches!(&second, Plan::Send(x) if x.step == Step::Miller), "b's Miller: {}", show(&second));
+    assert_eq!(b.metrics.opens_judged - judged, 3, "next round: b's own Open read back, and the deferred one once");
+    assert_eq!(b.metrics.updates_from_chain, 0, "nothing learned");
+}
+
+/// Unread `Open`s are judged before deferred ones, and every deferred one once a round in what the unread ones leave of
+/// the round's 64 judgments (an independent review's M3): two deferred `Open`s, then 64 unread ones (b's own `Open` read
+/// back, 62 that name no update, and last a copy of U to learn): that round judges the 64 unread ones, the copy among
+/// them, and neither deferred one; the next judges the two deferred ones once each.
+#[test]
+fn unread_opens_come_first_and_each_deferred_one_is_judged_once() {
+    let fx = Fx::load();
+    let c = fx.new_finality_update();
+    let kb = key(0x8f);
+    let mut l = HarnessLedger::new(std::slice::from_ref(&kb));
+    let mut b = fx.updater("b", kb, false);
+    catch_up(&fx, &mut b, &mut l, c);
+    fx.clock.set(c + 1);
+    inject(&mut l, &b, vec![withheld(&fx, c, 0x52), withheld(&fx, c, 0x53)]);
+    let judged = b.metrics.opens_judged;
+    let first = b.tick(&mut l).unwrap();
+    assert!(matches!(&first, Plan::Send(x) if x.step == Step::Open), "b opens its job: {}", show(&first));
+    assert_eq!(b.metrics.opens_judged - judged, 2, "the two read and deferred, each judged once");
+
+    let (raw, _) = copy_by(&fx.entries[c].bytes, &fx.config, 1);
+    let (u, layout) = decode_finality_update(&raw, &fx.config).unwrap();
+    let mut unread = vec![vec![0xff]; MAX_LEARN_PER_ROUND - 2];
+    unread.push(CompactUpdate::of(&u).encode(layout));
+    inject(&mut l, &b, unread);
+    let judged = b.metrics.opens_judged;
+    let second = b.tick(&mut l).unwrap();
+    assert!(matches!(&second, Plan::Send(x) if x.step == Step::Miller), "b's Miller: {}", show(&second));
+    assert_eq!(b.metrics.opens_judged - judged, MAX_LEARN_PER_ROUND as u64, "the 64 unread ones, no deferred one");
+    assert_eq!(b.metrics.updates_from_chain, 1, "the copy, the last unread one, learned before any deferred one");
+
+    let judged = b.metrics.opens_judged;
+    let third = b.tick(&mut l).unwrap();
+    assert!(matches!(&third, Plan::Send(_)), "b's next step: {}", show(&third));
+    assert_eq!(b.metrics.opens_judged - judged, 2, "then each deferred one once");
 }
 
 /// The in-process chain whose transactions cannot be read (`Ledger::messages_to` fails, as a backend whose block history

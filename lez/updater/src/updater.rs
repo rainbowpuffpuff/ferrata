@@ -534,6 +534,9 @@ pub struct Metrics {
     pub updates_from_chain: u64,
     /// ... `Open`s read from the chain and dropped unjudged, the queue full ([`MAX_PENDING_OPENS`]).
     pub opens_dropped: u64,
+    /// ... judgments of `Open`s read from the chain ([`MAX_LEARN_PER_ROUND`] a round at most): one deferred for its
+    /// committee is judged again at most once a round.
+    pub opens_judged: u64,
     /// ... rounds in a row in which the instance's transactions could not be read ([`LEARN_FAILURES_DEGRADED`]).
     pub learn_failures: u32,
     /// `policy.min_distinct_clients`: this round waits for clients, and the furthest update the sources serve that the
@@ -1883,12 +1886,17 @@ impl Updater {
         }
         // New, never-examined Opens come first; only an unexamined one can hide a leading job from the send check.
         // Deferred ones use any judging capacity left. One whose committee is still unavailable goes to the back of
-        // the deferred queue, without becoming unread (and holding sends) again.
-        for _ in 0..MAX_LEARN_PER_ROUND {
-            let update = match self.unread_opens.pop_front().or_else(|| self.deferred_opens.pop_front()) {
-                Some(update) => update,
-                None => break,
-            };
+        // the deferred queue, without becoming unread (and holding sends) again. Both counts are taken before any is
+        // judged, so each `Open` is judged at most once a round: one deferred in this round, or deferred again, waits
+        // behind the deferred ones not judged yet, and is not judged again until the next round (an independent
+        // review's M3: a deferred `Open` used to be taken again from the back of the queue until the round's 64
+        // judgments were spent, one `Open` whose committee is withheld judged 64 times a round, each time searching
+        // the known updates for its committee).
+        let unread = self.unread_opens.len().min(MAX_LEARN_PER_ROUND);
+        let deferred = self.deferred_opens.len().min(MAX_LEARN_PER_ROUND - unread);
+        for i in 0..unread + deferred {
+            let queue = if i < unread { &mut self.unread_opens } else { &mut self.deferred_opens };
+            let Some(update) = queue.pop_front() else { break };
             if !self.learn_open(ledger, store, &update) {
                 self.deferred_opens.push_back(update);
             }
@@ -1899,6 +1907,7 @@ impl Updater {
     /// period update that still moves the store and whose next committee this updater holds nowhere yet (judged again
     /// later); `true` otherwise (learned, known already, moot, or not an update a source serves).
     fn learn_open(&mut self, ledger: &dyn Ledger, store: &CompactStore, update: &[u8]) -> bool {
+        self.metrics.opens_judged += 1;
         let config = &self.inst.config;
         let Some(c) = CompactUpdate::layout_of(update)
             .ok()
@@ -3014,6 +3023,7 @@ impl Updater {
         let _ = writeln!(o, "ferrata_updater_waits_for_unreadable_jobs_total{{{l}}} {}", m.unreadable_waits);
         let _ = writeln!(o, "ferrata_updater_updates_from_chain_total{{{l}}} {}", m.updates_from_chain);
         let _ = writeln!(o, "ferrata_updater_opens_dropped_total{{{l}}} {}", m.opens_dropped);
+        let _ = writeln!(o, "ferrata_updater_opens_judged_total{{{l}}} {}", m.opens_judged);
         let _ = writeln!(o, "ferrata_updater_transactions_unread_rounds{{{l}}} {}", m.learn_failures);
         let _ = writeln!(o, "ferrata_updater_turn_clock{{{l}}} {}", m.turn_clock);
         let _ = writeln!(o, "ferrata_updater_turn_clock_is_height{{{l}}} {}", u8::from(m.turn_clock_height));
