@@ -97,7 +97,8 @@ relayer="$(addr 'ferrata fork rehearsal v0.4.0 F-1: relayer')"
 recipient="$(jq -r '.releases[0].recipient' "$fixture")"
 
 # 2. The deployment: deploy_core.py's checks and its --dry deployment on its fork of the endpoint, kept running
-forge build > "$logs/forge-build.txt" 2>&1 || { tail -n 20 "$logs/forge-build.txt"; die "forge build failed"; }
+# The contracts (DeployVault.s.sol reads the vault's and the library's artifacts); each forge script adds its own file.
+forge build --skip test --skip script > "$logs/forge-build.txt" 2>&1 || { tail -n 20 "$logs/forge-build.txt"; die "forge build failed"; }
 [ -s out/FerrataVaultV040.sol/FerrataVaultV040.json ] || die "no FerrataVaultV040 artifact after forge build"
 rm -f "deployments/$name-fork.json"
 s=$(date +%s)
