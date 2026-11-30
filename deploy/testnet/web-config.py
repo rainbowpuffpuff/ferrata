@@ -40,6 +40,12 @@ written. --check WWW [RC3_ARCHIVE] compares the served wallet's and explorer's b
 host's records (the bridge program with programs.json's ferrata_bridge, configId with config.json's and params.json's,
 the vault with bridge.env's, fromBlock with the deployment block) and, given the rc3 archive of V040-REDEPLOY.md §3.2,
 refuses a vault or configId rc3 served; it writes nothing and exits 1 on any difference.
+
+The explorer bundle's catalogue names the release candidates' builds (rc3's image ids and hashes, B1's bridge crate). On
+LEZ v0.4.0 (V040-REDEPLOY.md M3) its `lez`, each row's crate, image id, binary sha256 and size, and its known images
+are those of lez/results/v0.4.0/ids-v0.4.0.tsv (read beside this file, in the repository), no release candidate's image
+left; programs.json publishing a program with another image than that record's, or a row with no v0.4.0 build, is
+refused before any file is written.
 """
 import json
 import os
@@ -200,10 +206,66 @@ def lez_host_tag():
     return tag
 
 
-def explorer(www, site, progs, range_limit):
+# The explorer's catalogue on LEZ v0.4.0 (V040-REDEPLOY.md M3): the bundle's rows and known images name the release
+# candidates' builds (rc3's image ids and hashes, B1's bridge crate); a v0.4.0 network runs the builds this record lists.
+V040_IDS = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+                        "lez", "results", "v0.4.0", "ids-v0.4.0.tsv")
+CATALOGUE_V040 = {"attestation": "ferrata_lez", "bridge": "ferrata_bridge", "consumer": "ferrata_consumer",
+                  "holdings": "ferrata_holdings", "names": "ferrata_names", "msg": "ferrata_msg",
+                  "statements": "ferrata_statements", "statements-reader": "ferrata_statements_reader",
+                  "rebate": "ferrata_rebate"}
+PUBLISHED_AS = {"ferrata_attestation": "ferrata_lez"}   # programs.json's name of a guest, where it differs
+
+
+def v040_records():
+    """lez/results/v0.4.0/ids-v0.4.0.tsv: {guest: {image_id (64 hex, no 0x), binary_sha256, binary_bytes}}."""
+    try:
+        with open(V040_IDS, encoding="utf-8") as f:
+            rows = [line.rstrip("\n").split("\t") for line in f if line.strip()]
+    except OSError as e:
+        sys.exit(f"LEZ v0.4.0's program record cannot be read ({e}): the explorer's catalogue would name the release "
+                 "candidates' builds; nothing written")
+    if not rows or rows[0][:4] != ["guest", "image_id", "binary_sha256", "binary_bytes"]:
+        sys.exit(f"{V040_IDS}: not the v0.4.0 program record (guest, image_id, binary_sha256, binary_bytes); nothing written")
+    out = {}
+    for r in rows[1:]:
+        if len(r) < 4 or not re.fullmatch(r"0x[0-9a-f]{64}", r[1]) or not re.fullmatch(r"[0-9a-f]{64}", r[2]) or not r[3].isdigit():
+            sys.exit(f"{V040_IDS}: a malformed row {r!r}; nothing written")
+        out[r[0]] = {"image_id": r[1][2:], "binary_sha256": r[2], "binary_bytes": int(r[3])}
+    return out
+
+
+def catalogue_v040(c, progs):
+    """The explorer config C's catalogue for LEZ v0.4.0: `lez`, and each row's crate, image id, binary sha256 and size
+    from the v0.4.0 record, and known_images rebuilt from those rows (no release candidate's image left). Refused
+    (sys.exit, nothing written) when programs.json publishes a program with another image than the record's, or a row
+    has no v0.4.0 build."""
+    rec = v040_records()
+    for name, entry in (progs.get("programs") or {}).items():
+        guest = PUBLISHED_AS.get(name, name)
+        img = str((entry or {}).get("image_id") or "").lower().removeprefix("0x")
+        if img and guest in rec and img != rec[guest]["image_id"]:
+            sys.exit(f"programs.json publishes {name} with the image {img}, not LEZ v0.4.0's recorded build "
+                     f"{rec[guest]['image_id']} ({V040_IDS}); nothing written")
+    known = {}
+    for prog in c.get("programs", []):
+        guest = CATALOGUE_V040.get(prog.get("key"))
+        if guest not in rec:
+            sys.exit(f"the explorer's catalogue row {prog.get('key')!r} has no LEZ v0.4.0 build in {V040_IDS}; nothing written")
+        r = rec[guest]
+        prog.update({"crate": guest, "image_id": r["image_id"], "binary_sha256": r["binary_sha256"],
+                     "binary_bytes": r["binary_bytes"]})
+        known[r["image_id"]] = {"key": prog.get("key"), "name": prog.get("name", guest), "idl": prog.get("idl", "")}
+    c["lez"] = "v0.4.0"
+    c["known_images"] = known
+    return c
+
+
+def explorer_config(www, site, progs, range_limit):
+    """The explorer's config.json as it is to be written, or None without one (nothing written here)."""
     p = os.path.join(www, "config.json")
     if not os.path.exists(p):
-        return
+        return None
     c = load(p)
     c.update({"public_rpc": f"{site}/rpc", "site": site, "wallet": "/wallet/", "faucet": "/faucet",
               "faucet_api": "POST /faucet {\"account\": \"<base58 public account id>\", \"public_key\": \""
@@ -229,7 +291,9 @@ def explorer(www, site, progs, range_limit):
     host = host_bridge() if lez_host_tag() == "v0.4.0" else None
     if host:   # the explorer names the vault this host's bridge runs with
         c.setdefault("bridge", {}).update({"chain_id": SEPOLIA, "vault": host["vault"]})
-    save(p, c)
+    if lez_host_tag() == "v0.4.0":
+        catalogue_v040(c, progs)
+    return c
 
 
 def messaging(www, site, progs, stage, served):
@@ -347,8 +411,12 @@ def main(argv):
     served = argv[6] if len(argv) > 6 else ""
     site = f"https://{primary}"
     progs = load(os.path.join(www, "programs.json"))
-    wallet(www, progs, stage, served)   # first: its refusal of another network's bridge settings stops the run before any write
-    explorer(www, site, progs, range_limit)
+    # The explorer's config computed and the wallet's checked before anything is written: a refusal of either (another
+    # network's bridge settings, a catalogue the v0.4.0 record does not hold) stops the run with no file written.
+    e = explorer_config(www, site, progs, range_limit)
+    wallet(www, progs, stage, served)
+    if e is not None:
+        save(os.path.join(www, "config.json"), e)
     messaging(www, site, progs, stage, served)
     agents(www, primary, here, range_limit, stage)
     return 0

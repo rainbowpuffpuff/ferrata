@@ -12,7 +12,9 @@ whole (a new file renamed over the old); the program streams' AGENTS sections an
 once, also after a second run. On LEZ v0.4.0 (V040-REDEPLOY.md H3) the wallet's bridge settings are the host's own:
 filled from the bridge ferrata-bridge-start started, rc3's served vault and configId refused (before and after that
 start, nothing written), the same vault's hand edits kept; the explorer names the vault; --check compares the served
-settings field by field with the host's records and the rc3 archive.
+settings field by field with the host's records and the rc3 archive. The explorer's catalogue on v0.4.0 (M3): `lez`,
+each row's crate, image id, binary sha256 and size and the known images from lez/results/v0.4.0/ids-v0.4.0.tsv, no
+release candidate's image left; programs.json publishing another image, or a row with no v0.4.0 build, refused.
 Run: python3 -I deploy/testnet/tests/test_web_config.py"""
 import json
 import os
@@ -277,5 +279,52 @@ with tempfile.TemporaryDirectory(dir=SCRATCH) as d:   # an rc3 host: unchanged, 
     r = run(www, stage, here, served, "v0.4.0-rc3")
     check("rc3: the served bridge settings kept, nothing checked against bridge records",
           r.returncode == 0 and wallet_bridge(www).get("vault") == "0x1949")
+
+# LEZ v0.4.0 (V040-REDEPLOY.md M3): the explorer bundle's catalogue (this tree's deploy/testnet/web/explorer/config.json,
+# which names rc3's builds) is rewritten from lez/results/v0.4.0/ids-v0.4.0.tsv; on rc3 it is left as bundled.
+EXPLORER = HERE.parent / "web" / "explorer" / "config.json"
+REC = {r.split("\t")[0]: r.split("\t")[1:4] for r in (HERE.parents[2] / "lez/results/v0.4.0/ids-v0.4.0.tsv").read_text().splitlines()[1:]}
+GUEST = {"attestation": "ferrata_lez", "bridge": "ferrata_bridge", "consumer": "ferrata_consumer", "holdings": "ferrata_holdings",
+         "names": "ferrata_names", "msg": "ferrata_msg", "statements": "ferrata_statements",
+         "statements-reader": "ferrata_statements_reader", "rebate": "ferrata_rebate"}
+bundled = json.loads(EXPLORER.read_text())
+rc_images = {row["image_id"] for row in bundled["programs"]} | set(bundled["known_images"])
+for tag in ("v0.4.0", "v0.4.0-rc3"):
+    with tempfile.TemporaryDirectory(dir=SCRATCH) as d:
+        www, stage, here, served, bridge = v040_site(pathlib.Path(d), started=False)
+        shutil.copyfile(EXPLORER, www / "config.json")
+        r = run(www, stage, here, served, tag, bridge)
+        text = (www / "config.json").read_text()
+        e = json.loads(text)
+    if tag == "v0.4.0-rc3":
+        check("rc3: the explorer's catalogue as bundled (rc3's builds)", r.returncode == 0 and e["lez"] == "v0.4.0-rc3"
+              and [row["image_id"] for row in e["programs"]] == [row["image_id"] for row in bundled["programs"]], r.stderr)
+        continue
+    rows = {row["key"]: row for row in e.get("programs", [])}
+    check("v0.4.0: the explorer says LEZ v0.4.0", r.returncode == 0 and e.get("lez") == "v0.4.0", r.stderr)
+    check("v0.4.0: every catalogue row is its v0.4.0 build (crate, image id, binary sha256 and size), the bridge "
+          "ferrata_bridge, not B1",
+          set(rows) == set(GUEST) and all((row["crate"], "0x" + row["image_id"], row["binary_sha256"], str(row["binary_bytes"]))
+                                          == (GUEST[k], *REC[GUEST[k]]) for k, row in rows.items())
+          and rows["bridge"]["crate"] == "ferrata_bridge")
+    check("v0.4.0: known_images are the rows' v0.4.0 images, with their keys and IDLs",
+          e["known_images"] == {row["image_id"]: {"key": k, "name": row["name"], "idl": row["idl"]} for k, row in rows.items()})
+    check("v0.4.0: no release candidate's image id left in the explorer's config", not [i for i in rc_images if i in text])
+with tempfile.TemporaryDirectory(dir=SCRATCH) as d:
+    www, stage, here, served, bridge = v040_site(pathlib.Path(d))
+    progs = json.loads((www / "programs.json").read_text())
+    progs["programs"]["ferrata_bridge"]["image_id"] = "0x" + "ee" * 32
+    (www / "programs.json").write_text(json.dumps(progs))
+    before = {f: (www / f).read_bytes() for f in ("wallet/config.json", "config.json", "msg/config.json")}
+    r = run(www, stage, here, served, "v0.4.0", bridge)
+    check("v0.4.0: programs.json publishing another bridge image than the record's: refused, no file written",
+          r.returncode != 0 and "not LEZ v0.4.0's recorded build" in r.stderr
+          and all((www / f).read_bytes() == b for f, b in before.items()), r.stderr)
+    progs["programs"]["ferrata_bridge"]["image_id"] = "0x" + REC["ferrata_bridge"][0][2:].upper()
+    (www / "programs.json").write_text(json.dumps(progs))
+    (www / "config.json").write_text(json.dumps({"programs": [{"key": "unknown-program", "account": ""}]}))
+    r = run(www, stage, here, served, "v0.4.0", bridge)
+    check("v0.4.0: a catalogue row with no v0.4.0 build refused (the recorded image in another case accepted)",
+          r.returncode != 0 and "has no LEZ v0.4.0 build" in r.stderr, r.stderr)
 print("all passed" if not FAILED else f"FAILED {len(FAILED)}")
 sys.exit(1 if FAILED else 0)

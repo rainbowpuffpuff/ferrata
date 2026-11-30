@@ -60,6 +60,8 @@ def tree(t):
         raise SystemExit(f"install-web.sh names paths outside the scratch tree: {left}")
     (d / "install-web.sh").write_text(text)
     shutil.copy(SRC / "web-config.py", d / "web-config.py")
+    (t / "lez" / "results" / "v0.4.0").mkdir(parents=True)   # web-config.py reads it beside itself on v0.4.0
+    shutil.copy(REPO / "lez" / "results" / "v0.4.0" / "ids-v0.4.0.tsv", t / "lez" / "results" / "v0.4.0" / "ids-v0.4.0.tsv")
     shutil.copy(SRC / "lez-tag.sh", d / "lez-tag.sh")   # install-web.sh sources it (the tag's bridge interface)
     for f in ("status.html", "health.js", "style.css", "robots.txt", "AGENTS-limits.md"):
         shutil.copy(SRC / "host" / "www" / f, d / "host" / "www" / f)

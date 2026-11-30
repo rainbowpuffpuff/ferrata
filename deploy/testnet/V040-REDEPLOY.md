@@ -343,6 +343,25 @@ and check locally and publicly:
 FERRATA_LEZ_TAG=v0.4.0 "$D" programs verify
 HOST="$(aws cloudformation describe-stacks --stack-name "$STACK" --query 'Stacks[0].Outputs[?OutputKey==`Hostname`].OutputValue' --output text)"
 curl -fsS "https://$HOST/programs.json" | jq -e '.lez == "v0.4.0" and (.programs | length >= 2)'
+curl -fsS "https://$HOST/config.json" > .scratch/v040-config.json && curl -fsS "https://$HOST/programs.json" > .scratch/v040-programs.json
+python3 -I - .scratch/v040-config.json .scratch/v040-programs.json <<'EOF'
+import json, sys   # the explorer's catalogue: LEZ v0.4.0's builds (lez/results/v0.4.0/ids-v0.4.0.tsv), the deployed accounts
+c, p = (json.load(open(f)) for f in sys.argv[1:3])
+rec = {r.split("\t")[0]: r.split("\t")[1:4] for r in open("lez/results/v0.4.0/ids-v0.4.0.tsv").read().splitlines()[1:]}
+rows = {r["key"]: r for r in c["programs"]}
+bad = [] if c.get("lez") == "v0.4.0" else [f"lez is {c.get('lez')}"]
+bad += [f"{k}: {r.get('crate')} 0x{r.get('image_id')}" for k, r in rows.items()
+        if ["0x" + str(r.get("image_id")), r.get("binary_sha256"), str(r.get("binary_bytes"))] != rec.get(r.get("crate"))]
+bad += [f"known image {i}" for i in c.get("known_images", {}) if i not in {r.get("image_id") for r in rows.values()}]
+for name, key in (("ferrata_attestation", "attestation"), ("ferrata_bridge", "bridge"), ("ferrata_consumer", "consumer"),
+                  ("ferrata_holdings", "holdings"), ("ferrata_msg", "msg")):
+    acct = ((p.get("programs") or {}).get(name) or {}).get("program_account")
+    if acct and rows.get(key, {}).get("account") != acct:
+        bad.append(f"{key}'s account is not programs.json's {name}")
+print("config.json: " + ("OK" if not bad else "; ".join(bad)))
+sys.exit(1 if bad else 0)
+EOF
+test "$(curl -fsS "https://$HOST/idl/ferrata_bridge.idl.json" | sha256sum)" = "$(sha256sum < idl/ferrata_bridge.idl.json)" && echo "bridge IDL: this tree's"
 curl -fsS "https://$HOST/status/status.json" | jq '{lez,bedrock,attestation,alarms}'
 # the two reads the v0.4.0 clients depend on: the version probe before any send, and a send's receipt
 curl -fsS "https://$HOST/rpc" -H 'content-type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"getSequencerStatus","params":[]}' | jq -e '.result'
@@ -359,7 +378,7 @@ rc3 network's (its `bridge.env` and its served wallet). Do not start Caddy or th
 fills those wallet fields from the same records on v0.4.0 and refuses a vault, chain or configId that differs from them
 (`deploy/testnet/tests/test_web_config.py`, `test_install_web.py`).
 
-Expected: `programs verify` succeeds; published program/instance ids match the new deployment; public `programs.json` says `v0.4.0`; all required services are `active`; head advances and there are no critical alarms; updater/monitor follow the new Sepolia instance. Test a newly generated wallet/account and a faucet claim to a never-used v0.4.0 account, with `public_key` in v0.4.0's form (the account's typed initial key: 66 hex, `00` and its public key, as the v0.4.0 web wallet sends it; the gateway refuses rc3's 64-hex form on v0.4.0), before announcing completion. `getSequencerStatus` must identify v0.4.0 (the wallet refuses to sign when it cannot read it), and the test send's receipt must report its success and fee. Keep LEZ’s own explorer on its documented SSM port forward; the public `/explorer/` bundle contains only the new chain.
+Expected: `programs verify` succeeds; published program/instance ids match the new deployment; public `programs.json` says `v0.4.0`; the explorer's `/config.json` says `v0.4.0` and its catalogue names each program's v0.4.0 build (crate, image id, binary sha256 and size of `lez/results/v0.4.0/ids-v0.4.0.tsv`, the bridge `ferrata_bridge`, not B1's `0x847a4336…`), only those images as known, and the deployed accounts (`install-web.sh`'s `web-config.py` writes them so on v0.4.0 and refuses a `programs.json` image the record does not hold: `deploy/testnet/tests/test_web_config.py`); `/idl/ferrata_bridge.idl.json` is this tree's `idl/ferrata_bridge.idl.json`; all required services are `active`; head advances and there are no critical alarms; updater/monitor follow the new Sepolia instance. Test a newly generated wallet/account and a faucet claim to a never-used v0.4.0 account, with `public_key` in v0.4.0's form (the account's typed initial key: 66 hex, `00` and its public key, as the v0.4.0 web wallet sends it; the gateway refuses rc3's 64-hex form on v0.4.0), before announcing completion. `getSequencerStatus` must identify v0.4.0 (the wallet refuses to sign when it cannot read it), and the test send's receipt must report its success and fee. Keep LEZ’s own explorer on its documented SSM port forward; the public `/explorer/` bundle contains only the new chain.
 
 What this tree has run on LEZ v0.4.0 (local, on a build box; none of it on the test network): the standalone
 sequencer with LEZ's wallet, a public and a private transfer with receipts and a program deployed by `program-loader`
