@@ -63,9 +63,11 @@ permissions:
 #     ferrata-day1, the circuits, cargo's messages). Each under a key that is the digest of every input of its build:
 #     the files of the trees it compiles and the scripts that build it, the upstream trees' commits, rustup's
 #     toolchains, RISC Zero's homes and r0vm, the system (OS release, compilers, protoc, the linked libraries' packages),
-#     the environment, and for the bundle the node LEZ's resolver picks (scripts/ci/test_artifact_cache.py derives the
+#     the environment, how this workflow builds it (the workflow's and the job's env, the build steps' run lines and
+#     env: the two jobs that build the bundle do it with the same step), and for the bundle the node LEZ's resolver
+#     picks and what its unchecked downloads serve (scripts/ci/test_artifact_cache.py derives the
 #     inputs from the build scripts and fails if a key leaves one out). Restored on every ref, saved by any run that
-#     built one (a branch's saves are its own and its pull requests'; main's every branch's); a build step uses a copy
+#     built one (a run dispatched on a branch saves for that branch alone; main's runs for every branch); a build step uses a copy
 #     only when its stamp names the job's key and the file's SHA-256, otherwise builds, and says which it did, with every
 #     file's SHA-256, in its log and records. They replaced the target caches of LEZ's trees (rust-cache, saved on main
 #     only, 1.6 GB each).
@@ -447,11 +449,12 @@ jobs:
             ${{ github.workspace }}/../tmp/zone-v040/bundle.tar.zst
             ${{ github.workspace }}/../tmp/zone-v040/bundle.tar.zst.json
           key: ${{ steps.bundle-key.outputs.key }}
+      # The same command and env as sequencer-zone-v040's build step: the bundle's key holds them (one key, one build).
       - name: LEZ v0.4.0's bundle (checkpoint/attestor/zone-bundle.sh, as sequencer-zone-v040 builds it)
         timeout-minutes: 150
         env:
           GITHUB_TOKEN: ${{ github.token }} # LEZ's node resolver lists the node's releases (as sequencer-zone-v040)
-        run: cli/v040/ci-roundtrip.sh bundle ../tmp/zone-v040
+        run: ZONE_BUNDLE_JOBS=4 checkpoint/attestor/zone-bundle.sh v0.4.0 ../tmp/zone-v040
       - name: Save LEZ v0.4.0's bundle in GitHub's cache (built here, no copy restored)
         if: steps.bundle-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4

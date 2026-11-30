@@ -7,8 +7,10 @@ repository paths the scripts name, the cargo workspaces they build with every pa
 through the manifests, the selected LEZ tag's included), the upstream trees those manifests and scripts name, the r0vm
 versions, whether RISC Zero's guest toolchains build something, whether LEZ's node resolver runs. Each must be in the
 artifact's key (artifact_cache.ARTIFACTS, plus the facts every key holds: rustup's toolchains, the system, the
-environment); the test fails naming the input a key leaves out. Mutations (an input dropped from a key's list) show
-that it does. The workflow's wiring is held too: the same key, paths and file in the restore and save steps as the
+environment, the workflow's build steps); the test fails naming the input a key leaves out. Mutations (an input
+dropped from a key's list) show that it does. Every kind of fact is in every key and a change of any one changes it;
+the facts that read the machine (RISC Zero's homes, r0vm, upstream trees, the environment, the workflow's build steps)
+are tested on fixtures of their own. The workflow's wiring is held too: the same key, paths and file in the restore and save steps as the
 build script restores and stamps, the save only when nothing was restored. And the cache tool itself: a changed
 input changes the key, a record does not; a copy is used only under its stamp.
 
@@ -633,7 +635,8 @@ class Tool(unittest.TestCase):
         facts that read the machine or the network)."""
         stubs = {"tracked": lambda paths: [("f", "100644", "x")], "upstream_fact": lambda d: "u", "rust_fact": lambda: "r",
                  "r0vm_fact": lambda v: "v", "risc0_fact": lambda: "z", "node_fact": lambda t: "n",
-                 "downloads_fact": lambda: "d", "system_fact": lambda: "s", "cpu_fact": lambda: "c", "env_fact": lambda: "e"}
+                 "downloads_fact": lambda: "d", "system_fact": lambda: "s", "cpu_fact": lambda: "c", "env_fact": lambda: "e",
+                 "workflow_fact": lambda n: "w"}
         saved = {k: getattr(AC, k) for k in stubs}
         try:
             for k, f in stubs.items():
@@ -641,7 +644,8 @@ class Tool(unittest.TestCase):
             for name, spec in AC.ARTIFACTS.items():
                 with self.subTest(artifact=name):
                     kinds = {k.split(" ", 1)[0] for k, _ in AC.inputs(name)}
-                    want = {"format", "artifact", "file", "upstream", "rust", "r0vm", "system", "cpu", "environment"}
+                    want = {"format", "artifact", "file", "upstream", "rust", "r0vm", "system", "cpu", "environment",
+                            "workflow"}
                     want |= {"risc0"} if spec["risc0"] else set()
                     want |= {"node"} if spec["node"] else set()
                     want |= {"downloads"} if spec["downloads"] else set()
@@ -654,11 +658,59 @@ class Tool(unittest.TestCase):
                         setattr(AC, k, f)
                         used = {"tracked": "file", "upstream_fact": "upstream", "rust_fact": "rust", "r0vm_fact": "r0vm",
                                 "risc0_fact": "risc0", "node_fact": "node", "downloads_fact": "downloads",
-                                "system_fact": "system", "cpu_fact": "cpu", "env_fact": "environment"}[k] in want
+                                "system_fact": "system", "cpu_fact": "cpu", "env_fact": "environment",
+                                "workflow_fact": "workflow"}[k] in want
                         self.assertEqual(changed != base, used, f"{name}: {k}")
         finally:
             for k, f in saved.items():
                 setattr(AC, k, f)
+
+    def test_risc0_homes_and_r0vm_are_hashed_by_content(self):
+        home = Path(self.tmp.name) / "risc0-home-lez"
+        ext = home / "extensions" / "v3.1.0-cargo-risczero-x86_64"
+        ext.mkdir(parents=True)
+        (home / "toolchains").mkdir()
+        r0vm = ext / "r0vm"
+        r0vm.write_bytes(b"one")
+        r0vm.chmod(0o755)
+        saved = AC.risc0_homes
+        AC.risc0_homes = lambda: [home]
+        try:
+            import hashlib
+            self.assertEqual(AC.r0vm_fact("3.1.0"), hashlib.sha256(b"one").hexdigest())
+            self.assertEqual(AC.r0vm_fact("3.0.5"), "not installed")
+            before = AC.risc0_fact()
+            self.assertIn("extensions/v3.1.0-cargo-risczero-x86_64", before)
+            r0vm.write_bytes(b"two")
+            self.assertNotEqual(before, AC.risc0_fact())
+            self.assertEqual(AC.r0vm_fact("3.1.0"), hashlib.sha256(b"two").hexdigest())
+        finally:
+            AC.risc0_homes = saved
+
+    def test_what_no_key_counts_is_only_the_run_records(self):
+        """The module's exemptions are the test's, not the other way round (widening them would drop files from every
+        key while the coverage test, which asks the module, still passed)."""
+        self.assertEqual(AC.NOT_BUILT, ("cli/results/", "lez/results/"))
+        self.assertEqual(AC.NOT_BUILT_RE, ())
+
+    def test_the_workflows_build_steps_are_in_the_key(self):
+        wf = (ROOT / AC.WORKFLOW).read_text(encoding="utf-8")
+        base = AC.workflow_fact("lez-v0.4.0-bundle", wf)
+        zone = "        run: ZONE_BUNDLE_JOBS=4 checkpoint/attestor/zone-bundle.sh v0.4.0 ../tmp/zone-v040\n"
+        self.assertEqual(wf.count(zone), 2)  # both jobs build it alike
+        both = wf.replace(zone, zone.replace("ZONE_BUNDLE_JOBS=4 ", "RUSTFLAGS=-Ctarget-cpu=native ZONE_BUNDLE_JOBS=4 "))
+        self.assertNotEqual(AC.workflow_fact("lez-v0.4.0-bundle", both), base)
+        one = wf.replace(zone, zone.replace("ZONE_BUNDLE_JOBS=4 ", "ZONE_BUNDLE_JOBS=8 "), 1)
+        with self.assertRaises(SystemExit):  # one key, one build: two jobs building it otherwise are refused
+            AC.workflow_fact("lez-v0.4.0-bundle", one)
+        env = "        env:\n          GITHUB_TOKEN: ${{ github.token }} # LEZ's resolver's release lookup, as the build step makes it\n"
+        self.assertIn(env, wf)
+        for job_env in ('      FERRATA_CI_LEZ_TAG: v0.4.0\n',):
+            self.assertNotEqual(AC.workflow_fact("attest-v0.4.0-build", wf.replace(job_env, '      FERRATA_CI_LEZ_TAG: v0.4.0\n      CC: clang\n')),
+                                AC.workflow_fact("attest-v0.4.0-build", wf))
+        for name in AC.ARTIFACTS:
+            with self.subTest(artifact=name):
+                self.assertIn('"build"', AC.workflow_fact(name, wf))
 
     def test_a_modified_upstream_tree_matches_no_key(self):
         up = Path(self.tmp.name) / "upstream" / "lez-x"

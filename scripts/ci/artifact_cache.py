@@ -10,8 +10,11 @@ artifact is in the key: the files and trees of this repository it is built from 
 beside the repository (their commit, and that they are unmodified), the toolchains (rustc and cargo as each build
 resolves them, RISC Zero's installed toolchains and r0vm), the system (the OS release, the C/C++ compilers, protoc,
 the libraries the builds link), the CPU's instruction-set extensions (a build script may compile for what the build
-machine has), the environment variables cargo and the build scripts read, and for LEZ's bundle the node release LEZ's
-own resolver would pick. scripts/ci/test_artifact_cache.py derives each artifact's inputs from the
+machine has), the environment as the key step sees it (the families of variables cargo, rustc, RISC Zero and the C
+toolchain read; what the build scripts export themselves, such as the checked archives' directories or RISC0_HOME,
+follows from their content and the facts above), how the workflow builds it (the workflow's and the job's `env:`, the
+build steps' run lines and `env:`), and for LEZ's bundle the node release LEZ's own resolver would pick and what the
+URLs of the release assets its crates download unchecked serve. scripts/ci/test_artifact_cache.py derives each artifact's inputs from the
 build scripts and fails when the key leaves one out.
 
   python3 -I scripts/ci/artifact_cache.py key NAME             key=<NAME>-<digest> on stdout (for $GITHUB_OUTPUT); the
@@ -355,6 +358,48 @@ def cpu_fact() -> str:
     return f"{platform.machine()} " + " ".join(f for f in CPU_FLAGS if f in have)
 
 
+WORKFLOW = ".github/workflows/sequencer.yml"
+
+
+def workflow_fact(name: str, text: str | None = None) -> str:
+    """How the workflow builds the artifact: the workflow's and the job's `env:` and the build steps between its
+    restore and its save (each step's run text, `env:`, working directory and shell), as sequencer.yml writes them.
+    Every job that builds it must build it alike (two jobs share one key); a workflow that does not, or that has no
+    such steps, is refused. The key step's environment (env_fact) cannot see a step's own `env:` or its run line."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("ferrata_ci_model", Path(__file__).resolve().parent / "ci_model.py")
+    model = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(model)
+    doc = model.load_yaml(text if text is not None else (REPO / WORKFLOW).read_text(encoding="utf-8"))
+    found = {}
+    for job, jspec in (doc.get("jobs") or {}).items():
+        steps = jspec.get("steps") or []
+        for i, st in enumerate(steps):
+            m = re.fullmatch(r'python3 -I scripts/ci/artifact_cache\.py key (\S+) >> "\$GITHUB_OUTPUT"',
+                             str(st.get("run", "")).strip())
+            if not m or m.group(1) != name:
+                continue
+            ident = str(st.get("id", "")).removesuffix("-key")
+            restore = [j for j, t in enumerate(steps) if t.get("id") == f"{ident}-cache"]
+            save = [j for j, t in enumerate(steps) if str(t.get("uses", "")).startswith("actions/cache/save@")
+                    and f"steps.{ident}-key.outputs.key" in str((t.get("with") or {}).get("key", ""))]
+            if len(restore) != 1 or len(save) != 1 or not restore[0] < save[0]:
+                raise SystemExit(f"artifact_cache: {WORKFLOW}: job {job}: no restore and save around {name}'s build")
+            build = [{k: t.get(k) for k in ("run", "env", "working-directory", "shell")}
+                     for t in steps[restore[0] + 1:save[0]]]
+            if not build or any(b["run"] is None for b in build):
+                raise SystemExit(f"artifact_cache: {WORKFLOW}: job {job}: {name}'s build is not run steps alone")
+            found[job] = {"workflow env": doc.get("env") or {}, "job env": jspec.get("env") or {},
+                          "runs-on": jspec.get("runs-on"), "build": build}
+    if not found:
+        raise SystemExit(f"artifact_cache: {WORKFLOW} builds no {name}")
+    shapes = {json.dumps(v, sort_keys=True) for v in found.values()}
+    if len(shapes) != 1:
+        raise SystemExit(f"artifact_cache: {WORKFLOW}: jobs {', '.join(sorted(found))} build {name} differently "
+                         "(one key needs one build)")
+    return shapes.pop()
+
+
 def env_fact() -> str:
     return "\n".join(f"{k}={v}" for k, v in sorted(os.environ.items())
                      if k.startswith(ENV_PREFIXES) and k not in ENV_IGNORED)
@@ -374,7 +419,8 @@ def inputs(name: str) -> list:
         out.append((f"node lez-{spec['node']}", node_fact(spec["node"])))
     if spec["downloads"]:
         out.append(("downloads", downloads_fact()))
-    out += [("system", system_fact()), ("cpu", cpu_fact()), ("environment", env_fact())]
+    out += [("system", system_fact()), ("cpu", cpu_fact()), ("environment", env_fact()),
+            ("workflow", workflow_fact(name))]
     return out
 
 

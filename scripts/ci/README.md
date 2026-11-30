@@ -169,7 +169,9 @@ working tree's bytes and git's mode; run records left out), the upstream trees' 
 unmodified, rustup's default and every installed toolchain (`rustc -vV`, `cargo -V`), RISC Zero's homes (each
 toolchain and extension, with its executables' SHA-256) and r0vm, the system (`/etc/os-release`, the compilers, protoc,
 cmake, the Debian packages of the libraries the builds link), the CPU's instruction-set extensions, the environment
-cargo and the build scripts read (`CARGO_*`, `RUSTFLAGS`, `RISC0_*`, `FERRATA_*`, the C toolchain's), and for the
+cargo and the build scripts read as the key step sees it (`CARGO_*`, `RUSTFLAGS`, `RISC0_*`, `FERRATA_*`, the C
+toolchain's), how `sequencer.yml` builds it (the workflow's and the job's `env:`, the build steps' run lines and `env:`,
+which must be the same in every job that builds it), and for the
 bundle the node LEZ's own resolver picks (its functions, on GitHub's release list; a lookup that fails gives a key no
 run shares, and the bundle is stamped only when the node it holds is the one its key names) and what the URLs of the
 release assets LEZ's crates download unchecked serve now (`scripts/native-deps.json`'s archives: circuits v0.5.7 and

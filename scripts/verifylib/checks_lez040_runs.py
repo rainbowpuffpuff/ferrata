@@ -1390,7 +1390,8 @@ def _ci_zone_record(ctx, rel: str):
     return [f"{rel}: CI's check step on the record: standalone and vote facts ok; steps "
             f"{', '.join(names)} each exit 0 at {commit.group(1) if commit else '?'}; the job's {len(runs)} run steps "
             f"among the README's commands ({len(setup)} setup steps of the runner not run: the box has what they install"
-            + (f"; {len(cache)} cache key step not run: a box run builds" if cache else "") + ")",
+            + (f"; {len(cache)} cache key step{'s' if len(cache) != 1 else ''} not run: a box run builds" if cache else "")
+            + ")",
             "LIMIT: the job's inputs changed since that run: " + (", ".join(changed) if changed else "none")
             + " (a change needs the run again before the record stands for this tree)"]
 
