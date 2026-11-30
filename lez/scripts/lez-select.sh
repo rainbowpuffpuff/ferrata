@@ -65,7 +65,8 @@ risc0_of() { if [ "$1" = v0.4.0 ]; then echo "3.1.0 3.0.7 2.2.3"; else echo "3.0
 selected() {
   local found
   found="$(sed -n 's#.*upstream/lez-\([A-Za-z0-9.+-]*\)/.*#\1#p' "${manifests[@]/%//Cargo.toml}" | sort -u)"
-  [ "$(echo "$found" | wc -l)" = 1 ] || die "the manifests point at several LEZ trees: $(echo $found)"
+  # BSD wc pads its count with spaces; an integer comparison is portable to macOS and GNU.
+  [ "$(echo "$found" | wc -l)" -eq 1 ] || die "the manifests point at several LEZ trees: $(echo $found)"
   echo "$found"
 }
 retarget() { # manifest tag: the LEZ tree, and the paths of the crates that moved
