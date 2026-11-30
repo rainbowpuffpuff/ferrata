@@ -420,14 +420,38 @@ def release_journal_problem(root, ferrata_sha, notes=None):
 # Internal review C-8 (lez-040-sec): ferrata requires the chain id for its Ethereum commands, checks the endpoint's chain
 # immediately before each send and signs the transaction for that pinned chain. A clients record built from a tree
 # without it ships a ferrata that signs for whatever chain its endpoint answers. Its build commit's source (logs/info.log's
-# first line) must have these exact lines in these functions; like the release-journal check, the source decides, not
-# ancestry. v040-box-builds-3 was built at e93fe010, before C-8: refused until the clients are rebuilt.
+# first line) must have these statements in these functions; like the release-journal check, the source decides, not
+# ancestry. v040-box-builds-3 was built at e93fe010, before C-8: refused until the clients are rebuilt. Comments are left
+# out and whitespace is normalised before matching (a commented-out statement is refused, a rewrapped one accepted), and a
+# function under a #[cfg(...)] attribute is not taken. It is a guard against a stale record, not a Rust parser: code made
+# inert on purpose (a raw string, an unreachable statement, a nested function) is beyond it, as a record written whole by
+# hand is beyond this gate's other record checks (cli/results/v040-box-builds-3/README.md).
 CHAIN_PIN_SOURCE = (
     ("cli/src/eth.rs", "send", ("require_chain(p, expected_chain_id).await?;",
                                 "let pending = p.send_transaction(tx.with_chain_id(expected_chain_id))")),
     ("cli/src/main.rs", "eth_side",
      ('let want = need(&c.chain_id, "--chain-id (or FERRATA_CHAIN_ID: the expected Ethereum chain)")?;',)),
 )
+
+
+def rust_code(text):
+    """`text` without Rust comments (block comments, nested ones included, and line comments), whitespace collapsed."""
+    out, i, depth = [], 0, 0
+    while i < len(text):
+        two = text[i:i + 2]
+        if two == "/*":
+            depth, i = depth + 1, i + 2
+        elif two == "*/" and depth:
+            depth, i = depth - 1, i + 2
+        elif depth:
+            i += 1
+        elif two == "//":
+            end = text.find("\n", i)
+            i = len(text) if end < 0 else end
+        else:
+            out.append(text[i])
+            i += 1
+    return " ".join("".join(out).split())
 
 
 def chain_pin_problem(root):
@@ -446,8 +470,10 @@ def chain_pin_problem(root):
             return (f"{FERRATA_BUILD_INFO}'s commit {commit[:8]} cannot be checked for internal review C-8: it is not a "
                     f"commit of this repository with readable {rel} (or git failed)")
         body = re.search(rf"^(?:pub )?async fn {re.escape(function)}\(.*?^\}}$", source, re.M | re.S)
-        have = [line.strip() for line in body.group(0).splitlines()] if body else []
-        missing += [f"{rel} `{function}`: `{w}`" for w in wanted if not any(line.startswith(w) for line in have)]
+        attributes = source[:body.start()].rstrip().splitlines()[-1:] if body else []
+        code = rust_code(body.group(0)) if body and not any(a.lstrip().startswith("#[cfg") for a in attributes) else ""
+        missing += [f"{rel} `{function}`: `{w}`" for w in wanted
+                    if not re.search(r"(?<![\w.])" + re.escape(" ".join(w.split())), code)]
     if missing:
         return (f"{os.path.dirname(FERRATA_BUILD_RECORD)} was built at {commit[:8]}, whose ferrata does not have "
                 f"internal review C-8 (the chain id required, checked before each send and signed into it; lez-040-sec): "

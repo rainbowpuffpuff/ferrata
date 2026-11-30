@@ -958,6 +958,25 @@ class Gates(Temporary):
                               ("the lines in another function", ((rel, "require_chain", wanted),) + rest)):
             with self.subTest(case=label), mock.patch.object(m, "CHAIN_PIN_SOURCE", source):
                 self.assertIn("does not have internal review C-8", m.chain_pin_problem(str(t)) or "")
+        # Comments and wrapping (a second reviewer): HEAD's eth.rs edited; a commented-out or cfg-disabled statement is
+        # refused, a rewrapped one is accepted.
+        sources = {r: subprocess.run(["git", "show", f"HEAD:{r}"], cwd=ROOT, capture_output=True, text=True,
+                                     check=True).stdout for r in ("cli/src/eth.rs", "cli/src/main.rs")}
+        check = "    require_chain(p, expected_chain_id).await?;\n"
+        for label, edit, accepted in (
+                ("the chain check in a block comment", lambda e: e.replace(check, "    /* " + check.strip() + " */\n"), False),
+                ("the chain check in a nested block comment", lambda e: e.replace(check, "    /* /* x */\n" + check).replace(
+                    "    // Signed for the pinned chain", "    */\n    // Signed for the pinned chain"), False),
+                ("send under #[cfg(any())]", lambda e: e.replace("pub async fn send(", "#[cfg(any())]\npub async fn send("),
+                 False),
+                ("the send statement rewrapped", lambda e: e.replace("let pending = p.send_transaction(",
+                                                                     "let pending =\n        p.send_transaction("), True)):
+            edited = edit(sources["cli/src/eth.rs"])
+            self.assertNotEqual(edited, sources["cli/src/eth.rs"], label)
+            fake = {"cli/src/eth.rs": edited, "cli/src/main.rs": sources["cli/src/main.rs"]}
+            with self.subTest(case=label), \
+                    mock.patch.object(m, "run", side_effect=lambda cmd, **kw: (0, fake[cmd[-1].split(":", 1)[1]])):
+                self.assertEqual(m.chain_pin_problem(str(t)) is None, accepted, m.chain_pin_problem(str(t)))
         info.write_text("commit " + "0" * 40 + "\n")
         self.assertIn("cannot be checked for internal review C-8", m.chain_pin_problem(str(t)) or "")
         info.unlink()
