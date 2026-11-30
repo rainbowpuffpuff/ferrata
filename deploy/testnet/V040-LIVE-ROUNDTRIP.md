@@ -43,7 +43,8 @@ local devnet with a real consensus layer: 64 interop validators, not Sepolia's).
   (`vault/GAS.md`, rows 13-14; put at 5%). That is an estimate of up to 985,906 gas, so a ceiling of at least 1,301,677;
   the relayer's own default, 1,000,000, is below it. The relayer's unit sets 1,400,000
   (`host/systemd/ferrata-bridge-relayer.service`), a `FERRATA_MAX_GAS` line in `/etc/ferrata/bridge.env` replaces that,
-  and `ferrata-bridge-start` refuses one below 1,301,677 (its report names the ceiling as `relayer_max_gas`). If the
+  and `ferrata-bridge-start` refuses one below 1,301,677, or no setting at all (an older unit: the relayer's built-in
+  1,000,000); its report names the ceiling as `relayer_max_gas` and where it comes from as `relayer_max_gas_from`. If the
   release's real estimate is higher still, §2.8 says how to raise the ceiling and put the refused job back. §2.0 reads
   the ceiling the running relayer took.
 - That CLI writes the release's journal file beside its input (step 2.8); `v040-gates.py --only host-binaries` refuses a
@@ -80,14 +81,16 @@ cast call "$VAULT" 'delta()(uint256)' --rpc-url "$SEPOLIA_RPC_URL"           # 3
 LEAVES0="$(cast call "$VAULT" 'nextLeafIndex()(uint64)' --rpc-url "$SEPOLIA_RPC_URL" | awk '{print $1}')"; echo "$LEAVES0"   # the leaves so far
 cast call "$VAULT" 'finalState()(bytes32)' --rpc-url "$SEPOLIA_RPC_URL"       # the configuration's genesis state until a checkpoint is final
 "$D" status                                                               # the network's status.json: the LEZ head and the Sepolia instance's records advancing
-"$D" sh 'grep -o "\"maxGas\":[0-9]*" /var/log/ferrata/bridge-relayer.log | tail -n 1'   # the running relayer's ceiling: at least 1301677 (1400000: the unit's)
+"$D" sh 'P=$(systemctl show -p MainPID --value ferrata-bridge-relayer); if [ "${P:-0}" -gt 0 ]; then tr "\0" "\n" < /proc/$P/environ | grep "^FERRATA_MAX_GAS=" || echo "no FERRATA_MAX_GAS: the built-in 1000000"; else echo "the relayer is not running"; fi' | tee relayer-max-gas.txt   # at least 1301677 (1400000: the unit's)
 ferrata deposit --denomination N --from 0xDEPOSITOR                         # a dry run: the denomination, the fees, the call and its gas
 [ -z "${RISC0_DEV_MODE:-}" ] && echo "proving: real (RISC0_DEV_MODE unset)" || echo "STOP: unset RISC0_DEV_MODE"
 ```
 
-The relayer writes its settings, `maxGas` among them, in the first line of every start. A ceiling below 1,301,677
-can refuse the release at step 2.8: fix it before the deposit (§1; then `systemctl restart ferrata-bridge-relayer` and read
-it again).
+That reads the running relayer's own environment (`/proc/<pid>/environ`), where its ceiling comes from (systemd puts
+the unit's `Environment=` and `bridge.env` there; no `FERRATA_MAX_GAS` means the relayer's built-in 1,000,000), not a
+log line: the host's logs rotate daily and keep five days. A ceiling below 1,301,677 can refuse the release at step
+2.8: fix it before the deposit (§1; then `systemctl restart ferrata-bridge-relayer` and read it again). Keep
+`relayer-max-gas.txt`.
 
 `N` is the index of the smallest denomination the vault registered for ETH (the dry run prints its amount; 0.001 ETH in
 the rehearsals).
@@ -334,12 +337,12 @@ prover's `requests/failed/`: the proof could not be made; nothing was sent.
 If the relayer refuses the release with `gas ceiling exceeded` (its `job-refused` line names the estimate and the
 padded limit it needed, and the job's file moves to `state/refused/`), nothing was sent and the proof is still good.
 Raise the ceiling to that padded limit rounded up to the next 100,000 (keep it a bound: the recipient the proof names is
-called with all the gas the transaction has), restart the relayer, read its new `maxGas`, and put the job back in the
+called with all the gas the transaction has), restart the relayer, read its new ceiling, and put the job back in the
 inbox only while no transaction of the relayer is in flight (`state/inflight.json` absent):
 
 ```sh
 "$D" sh 'grep -F "gas ceiling exceeded" /var/log/ferrata/bridge-relayer.log | tail -n 1'   # the job's NAME, the estimate and the padded limit L
-"$D" sh 'sed -i "/^FERRATA_MAX_GAS=/d" /etc/ferrata/bridge.env && echo FERRATA_MAX_GAS=NEW >> /etc/ferrata/bridge.env && systemctl restart ferrata-bridge-relayer && sleep 30 && grep -o "\"maxGas\":[0-9]*" /var/log/ferrata/bridge-relayer.log | tail -n 1'
+"$D" sh 'sed -i "/^FERRATA_MAX_GAS=/d" /etc/ferrata/bridge.env && echo FERRATA_MAX_GAS=NEW >> /etc/ferrata/bridge.env && systemctl restart ferrata-bridge-relayer && sleep 5 && P=$(systemctl show -p MainPID --value ferrata-bridge-relayer) && tr "\0" "\n" < /proc/$P/environ | grep "^FERRATA_MAX_GAS="'
 "$D" sh 'S=/var/lib/ferrata/bridge/relayer; test ! -e $S/state/inflight.json && mv $S/state/refused/NAME $S/inbox/NAME && echo requeued'
 ```
 
@@ -411,8 +414,9 @@ all of it, as files, with a `SHA256SUMS` of them beside them:
    `realblocks-crown.txt`), `requested.json`, the attestors' `rounds/tip-<tip>.json`, and the prover's result
    (`/var/lib/ferrata/bridge/prover/requests/done/zone-<parent>-<tip>.json`: the journal and the seal).
 7. **The release:** `release.json`, the prover's result for `release-v040-1` (its journal and seal), the relayer's
-   `state/done/` job files and its log's `start` (its settings: `maxGas`), `job-done`, `finalized` and
-   `fees-collected` lines, and `release-plan.txt`.
+   `state/done/` job files and its log's `job-done`, `finalized` and `fees-collected` lines, the ceiling it ran with
+   (`relayer-max-gas.txt`, §2.0), and `release-plan.txt`. The host's logs rotate daily and keep five (compressed after
+   the first): copy them, and every file above, within days of the run.
 8. **The holder's side:** `deposit.txt`, `deposit-receipt.json`, `claim-plan.txt`, `claim-plan-2.txt`, `claim.txt`,
    `burn-plan.txt`, `burn.txt`, the `recover-*.txt` files, `checkpoint-request.txt`, `finalized.json`,
    `release-relayer.txt`, `release-receipt.json` and `replay.txt`. Never `release.input`, a seed, a keystore, a password

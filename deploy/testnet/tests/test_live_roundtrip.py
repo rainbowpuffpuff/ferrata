@@ -5,7 +5,9 @@
   e2e/runs/seqnet-gasdrop-5/user/10-burn-dry-run.txt): passes with their recipient and bridge program, and stops on
   another recipient, another amount, a public holder, another program or a recipient that is not an address;
 - §2.4's wait for a timer run under way (the host command as the runbook writes it, with a stand-in systemctl): it waits
-  while the oneshot service is `activating` and goes on at `inactive` or `failed`.
+  while the oneshot service is `activating` and goes on at `inactive` or `failed`;
+- §2.0's read of the running relayer's ceiling from its process environment (a stand-in relayer process): the value
+  set, the built-in default when none is, and a relayer that is not running.
 Run: python3 -I deploy/testnet/tests/test_live_roundtrip.py"""
 import os
 import pathlib
@@ -44,10 +46,12 @@ def function(name):
 
 
 def remote(prefix):
-    """The host command of the runbook's line `"$D" sh '<prefix>...'` (the single-quoted argument, as the host gets it)."""
+    """The host command of the runbook's line `"$D" sh '<prefix>...'`: its third word as the shell reads the line (a
+    workstation variable spliced in, '"$X"', stays as the text $X)."""
+    import shlex
     for line in RUNBOOK.splitlines():
         if line.startswith(f'"$D" sh \'{prefix}'):
-            return line[len('"$D" sh \''):line.rindex("'")]
+            return shlex.split(line, comments=True)[2]
     return ""
 
 
@@ -136,6 +140,32 @@ with tempfile.TemporaryDirectory(prefix="test-live-roundtrip-", dir=HERE) as d:
         queries = sum(1 for x in (d / "log").read_text().splitlines() if x.startswith(("show", "is-active")))
         check(f"a run under way for {busy} queries then {after}: the wait ends at {want} after {min(busy + 1, 70)} queries",
               f"import service: {want}" in out and queries == min(busy + 1, 70), f"{out.strip()} ({queries} queries)")
+
+# §2.0: the running relayer's ceiling, read from its process's environment (a second reviewer, round 2 L-2: not from a
+# log that rotates). A stand-in relayer is a sleeping process with or without FERRATA_MAX_GAS; systemctl names its pid.
+cmd = remote("P=$(systemctl show -p MainPID --value ferrata-bridge-relayer);")
+check("§2.0's host command that reads the relayer's ceiling from its process is in the runbook",
+      bool(cmd) and "/proc/$P/environ" in cmd)
+with tempfile.TemporaryDirectory(prefix="test-live-roundtrip-", dir=HERE) as d:
+    d = pathlib.Path(d)
+    (d / "bin").mkdir()
+    (d / "bin" / "systemctl").write_text('#!/bin/sh\n[ "$1 $2 $3 $4" = "show -p MainPID --value" ] && echo "$FAKE_PID"\n')
+    (d / "bin" / "systemctl").chmod(0o755)
+    path = f"{d / 'bin'}:{os.environ.get('PATH', '/usr/bin:/bin')}"
+    for label, extra, want in (("set by the unit", {"FERRATA_MAX_GAS": "1400000"}, "FERRATA_MAX_GAS=1400000"),
+                               ("set by bridge.env over it", {"FERRATA_MAX_GAS": "1350000", "FERRATA_VAULT": "0x19"},
+                                "FERRATA_MAX_GAS=1350000"),
+                               ("not set", {}, "no FERRATA_MAX_GAS: the built-in 1000000")):
+        env = {k: v for k, v in os.environ.items() if k != "FERRATA_MAX_GAS"}
+        relayer = subprocess.Popen(["sleep", "30"], env={**env, **extra})
+        try:
+            rc, out = bash(cmd, {"PATH": path, "FAKE_PID": str(relayer.pid)})
+        finally:
+            relayer.kill()
+            relayer.wait()
+        check(f"the relayer's ceiling {label}: {want}", out.strip() == want, out)
+    rc, out = bash(cmd, {"PATH": path, "FAKE_PID": "0"})
+    check("no relayer running (MainPID 0): says so", out.strip() == "the relayer is not running", out)
 
 print(f"{'FAILED ' + str(len(FAILED)) if FAILED else 'all passed'}")
 sys.exit(1 if FAILED else 0)

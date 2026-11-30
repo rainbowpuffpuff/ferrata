@@ -98,6 +98,8 @@ fi
             "FERRATA_BRIDGE_ENV": str(self.env_file),
             "FERRATA_LEZ_TAG": "v0.4.0",
             "FERRATA_LEZ_TAG_FILE": str(self.d / "no-lez-tag"),
+            # The relayer's unit as this tree installs it (its Environment= line sets the ceiling).
+            "FERRATA_RELAYER_UNIT": str(HERE.parent / "host/systemd/ferrata-bridge-relayer.service"),
             "SYSTEMCTL_LOG": str(self.systemctl_log),
             "PYTHONDONTWRITEBYTECODE": "1",
         }
@@ -263,6 +265,50 @@ fi
                 result = self.start("--dry")
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assertEqual(json.loads(result.stdout)["relayer_max_gas"], effective)
+
+    def test_without_a_bridge_env_line_the_ceiling_is_the_installed_units(self):
+        # A second reviewer, round 2 L-2: with no bridge.env line the start reported 1,300,000 whatever unit was
+        # installed; a unit from before this tree's sets none, and the relayer then runs at its built-in 1,000,000.
+        unit_src = (HERE.parent / "host/systemd/ferrata-bridge-relayer.service").read_text()
+        unit = self.d / "ferrata-bridge-relayer.service"
+        self.env["FERRATA_RELAYER_UNIT"] = str(unit)
+        self.env_file.write_text(f"FERRATA_CHECKPOINT_PROVER={PROVER}\n")
+        for label, text, dropin, effective in (
+            ("this tree's unit", unit_src, None, 1_400_000),
+            ("a drop-in raising it", unit_src, "[Service]\nEnvironment=FERRATA_MAX_GAS=1500000\n", 1_500_000),
+            ("a drop-in in another section", unit_src, "[Unit]\nEnvironment=FERRATA_MAX_GAS=1\n", 1_400_000),
+            ("an old unit (no line)", unit_src.replace("Environment=FERRATA_MAX_GAS=1400000\n", ""), None, None),
+            ("an old unit's 1,000,000", unit_src.replace("FERRATA_MAX_GAS=1400000", "FERRATA_MAX_GAS=1000000"), None, None),
+            ("a drop-in clearing Environment=", unit_src, "[Service]\nEnvironment=\n", None),
+            ("no unit installed", None, None, None),
+        ):
+            with self.subTest(case=label):
+                self.assertIn("Environment=FERRATA_MAX_GAS=1400000\n", unit_src)
+                unit.unlink(missing_ok=True)
+                drop = pathlib.Path(str(unit) + ".d")
+                if drop.exists():
+                    for f in drop.iterdir():
+                        f.unlink()
+                    drop.rmdir()
+                if text is not None:
+                    unit.write_text(text)
+                if dropin is not None:
+                    drop.mkdir()
+                    (drop / "override.conf").write_text(dropin)
+                result = self.start("--dry")
+                report = json.loads(result.stdout)
+                if effective is None:
+                    self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+                    self.assertIn("FERRATA_MAX_GAS", report["stop"])
+                else:
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    self.assertEqual((report["relayer_max_gas"], report["relayer_max_gas_from"]), (effective, str(unit)))
+        # bridge.env's line wins over the unit (EnvironmentFile= overrides Environment=), even with no unit at all.
+        self.env_file.write_text(f"FERRATA_CHECKPOINT_PROVER={PROVER}\nFERRATA_MAX_GAS=1350000\n")
+        result = self.start("--dry")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        report = json.loads(result.stdout)
+        self.assertEqual((report["relayer_max_gas"], report["relayer_max_gas_from"]), (1_350_000, str(self.env_file)))
 
     def test_an_rc3_host_is_not_held_to_the_v040_ceiling(self):
         # The check is the v0.4.0 vault's: an rc3 host starts as before, whatever bridge.env says.

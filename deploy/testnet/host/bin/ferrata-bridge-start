@@ -29,6 +29,9 @@ PARAMS = os.path.join(BRIDGE_DIR, "params.json")
 CONFIG = os.path.join(BRIDGE_DIR, "config.json")  # crown-driver config-id: the vault, configId, preimage, controls
 ADDRESSES = os.path.join(BRIDGE_DIR, "addresses.json")
 ENV = os.environ.get("FERRATA_BRIDGE_ENV", "/etc/ferrata/bridge.env")
+# The relayer's unit as installed (install-bridge.sh), and its drop-ins beside it (<unit>.d/*.conf): their Environment=
+# lines are where FERRATA_MAX_GAS comes from when bridge.env has none.
+RELAYER_UNIT = os.environ.get("FERRATA_RELAYER_UNIT", "/etc/systemd/system/ferrata-bridge-relayer.service")
 UNITS = ["ferrata-bridge-relayer.service", "ferrata-bridge-monitor.service", "ferrata-bridge-prover.service"]
 # The relayer's gas ceiling for a release (ferrata-relayer --max-gas, FERRATA_MAX_GAS): the node's eth_estimateGas x 1.3
 # + 20,000 must fit it, or the release is refused for good. What the ceiling must admit for the v0.4.0 vault's first
@@ -47,6 +50,7 @@ FIRST_RELEASE_GAS = 908_958
 RELAY_FEE_PAYMENT_GAS = 30_000
 ESTIMATE_MARGIN_PERCENT = 5
 UNIT_MAX_GAS = 1_400_000
+RELAYER_BUILT_IN_MAX_GAS = 1_000_000  # cli/src/relayerd.rs: --max-gas's default, when nothing sets FERRATA_MAX_GAS
 
 
 def padded(gas):
@@ -125,6 +129,43 @@ def env_max_gas():
     return value
 
 
+def unit_max_gas():
+    """The FERRATA_MAX_GAS the installed relayer unit and its drop-ins set (Environment=, the last assignment counting
+    and an empty Environment= clearing the list, as systemd reads them), or None when they set none (a unit from before
+    this tree's, for one: a second reviewer, round 2 L-2)."""
+    import glob
+    import shlex
+    value = None
+    files = [RELAYER_UNIT] + sorted(glob.glob(RELAYER_UNIT + ".d/*.conf"))
+    for path in files:
+        if not os.path.isfile(path):
+            continue
+        section = None
+        with open(path) as f:
+            for raw in f:
+                line = raw.strip()
+                if not line or line[0] in "#;":
+                    continue
+                if line.startswith("["):
+                    section = line
+                    continue
+                key, eq, val = line.partition("=")
+                if section != "[Service]" or not eq or key.strip() != "Environment":
+                    continue
+                if not val.strip():
+                    value = None
+                    continue
+                try:
+                    words = shlex.split(val)
+                except ValueError:
+                    words = []
+                for w in words:
+                    name, eq2, v = w.partition("=")
+                    if eq2 and name == "FERRATA_MAX_GAS":
+                        value = v
+    return value
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--vault", required=True)
@@ -176,16 +217,27 @@ def main():
         if not re.fullmatch(r"0x[0-9a-fA-F]{40}", prover) or int(prover, 16) == 0:
             stop("LEZ v0.4.0 requires FERRATA_CHECKPOINT_PROVER in the environment or bridge.env to be a nonzero "
                  f"20-byte address (0x and 40 hex digits), not {prover or 'unset'!r}")
-        estimate, max_gas = release_estimate(), env_max_gas()
+        estimate = release_estimate()
         need = padded(estimate)
-        if max_gas is not None and (not re.fullmatch(r"[0-9]+", max_gas) or int(max_gas) < need):
-            stop(f"{ENV} gives the relayer FERRATA_MAX_GAS {max_gas!r} (as systemd reads the file): the relayer could "
-                 f"refuse the vault's first release, whose "
-                 f"node estimate is put at up to {estimate} gas ({FIRST_RELEASE_GAS} used on the Amsterdam devnet, "
-                 f"{RELAY_FEE_PAYMENT_GAS} for the relay fee's payment, {ESTIMATE_MARGIN_PERCENT}% for the estimate over "
-                 f"the gas used), sent with a limit of up to {need}; remove the line (the relayer's unit sets "
-                 f"{UNIT_MAX_GAS}) or set a whole number of at least {need}")
-        out["relayer_max_gas"] = int(max_gas) if max_gas is not None else UNIT_MAX_GAS
+        why = (f"the relayer could refuse the vault's first release, whose node estimate is put at up to {estimate} gas "
+               f"({FIRST_RELEASE_GAS} used on the Amsterdam devnet, {RELAY_FEE_PAYMENT_GAS} for the relay fee's payment, "
+               f"{ESTIMATE_MARGIN_PERCENT}% for the estimate over the gas used), sent with a limit of up to {need}")
+        # Where the relayer will take its ceiling from, as systemd builds its environment: bridge.env (EnvironmentFile=)
+        # over the unit's and its drop-ins' Environment=, over the relayer's built-in default.
+        max_gas, source = env_max_gas(), ENV
+        if max_gas is None:
+            max_gas, source = unit_max_gas(), RELAYER_UNIT
+        if max_gas is None:
+            stop(f"neither {ENV} nor the relayer's unit {RELAYER_UNIT} (with its drop-ins) sets FERRATA_MAX_GAS, so the "
+                 f"relayer would run at its built-in {RELAYER_BUILT_IN_MAX_GAS}: {why}; install this tree's unit "
+                 f"(install-bridge.sh: {UNIT_MAX_GAS}) or set a whole number of at least {need} in {ENV}")
+        if not re.fullmatch(r"[0-9]+", max_gas) or int(max_gas) < need:
+            stop(f"{source} gives the relayer FERRATA_MAX_GAS {max_gas!r} (as systemd reads the file): {why}; "
+                 + (f"remove the line (the relayer's unit sets {UNIT_MAX_GAS}) or set" if source == ENV else
+                    f"install this tree's unit (install-bridge.sh: {UNIT_MAX_GAS}), or set in {ENV}")
+                 + f" a whole number of at least {need}")
+        out["relayer_max_gas"] = int(max_gas)
+        out["relayer_max_gas_from"] = source
     if a.dry:
         print(json.dumps({"ok": True, "dry": True, **out}))
         return
