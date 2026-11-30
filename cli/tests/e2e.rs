@@ -1120,7 +1120,7 @@ async fn deposit_scan_claim_burn_release_and_recovery() -> Result<()> {
     for (e, want) in [
         (&unsupported, "TokenNotRegistered"),
         (&invalid, "InvalidDenominationIndex"),
-        (&no_chain, "--chain-id (or FERRATA_CHAIN_ID)"),
+        (&no_chain, "--chain-id (or FERRATA_CHAIN_ID: the expected Ethereum chain) is needed"),
         (&no_rpc, "does not answer"),
         (&other_chain, "serves chain 1, not 11155111"),
         (&no_vault, "no contract at"),
