@@ -73,7 +73,10 @@ ARTIFACTS = {
     # sequencer.yml's sequencer-zone-v040 and sequencer-roundtrip-v040 (cli/v040/ci-roundtrip.sh bundle) build it.
     "lez-v0.4.0-bundle": {
         "paths": ("checkpoint/attestor/zone-bundle.sh", "checkpoint/attestor/zone-lib.sh", "scripts/fetch-upstream.sh",
-                  "scripts/ci/install-risc0.sh"),
+                  "scripts/ci/install-risc0.sh", "scripts/native-deps.json"),
+        # LEZ's crates download these release assets with no checksum while the bundle builds (it does not use the
+        # checked archives): what each URL serves now is an input (DOWNLOADS below).
+        "downloads": True,
         "upstream": UPSTREAM,
         "r0vm": ("3.1.0",),
         "risc0": True,  # LEZ ships its programs' ELFs (artifacts/); RISC Zero's homes count all the same
@@ -90,6 +93,7 @@ ARTIFACTS = {
         "r0vm": ("3.0.5", "3.1.0"),
         "risc0": True,
         "node": None,
+        "downloads": False,
     },
 }
 # scripts/ci/sequencer-roundtrip.sh's build stage (sequencer-roundtrip, LEZ v0.4.0-rc1): the tools (the release and rule
@@ -103,6 +107,7 @@ ARTIFACTS["roundtrip-v0.4.0-rc1-build"] = {
     "r0vm": ("3.0.5", "3.1.0"),
     "risc0": True,
     "node": None,
+    "downloads": False,  # its LEZ builds take the checked archives (fetch_native.py env; check-build)
 }
 # scripts/ci/sequencer-attest.sh's build stage (sequencer-attest and sequencer-attest-v040): the guests (lez methods),
 # LEZ TAG's standalone sequencer_service, the live driver, the updater's sequencer backend and ferrata-day1, the circuits
@@ -115,12 +120,13 @@ for _tag in ("v0.4.0-rc3", "v0.4.0"):
         "r0vm": ("3.0.5", "3.1.0"),
         "risc0": True,
         "node": None,
+        "downloads": False,  # the checked archives (fetch_native.py env; check-build)
     }
 
 # The environment the builds read: cargo's and rustc's variables, RISC Zero's, this tree's, the C toolchain's.
 ENV_PREFIXES = ("CARGO_", "RUSTC", "RUSTFLAGS", "RUSTDOC", "RUSTUP_TOOLCHAIN", "RISC0_", "FERRATA_", "CC", "CXX", "CFLAGS",
                 "CXXFLAGS", "LDFLAGS", "CPPFLAGS", "PKG_CONFIG", "LIBRARY_PATH", "LD_LIBRARY_PATH", "SCCACHE_",
-                "ZONE_BUNDLE_", "PROTOC", "BINDGEN_", "LIBCLANG_PATH")
+                "ZONE_BUNDLE_", "PROTOC", "BINDGEN_", "LIBCLANG_PATH", "LBC_", "RAPIDSNARK_")
 ENV_IGNORED = ("FERRATA_ARTIFACT_KEYS",)
 # The system: compilers and tools the builds call, the libraries they link (Debian packages on GitHub's runners).
 TOOLS = (("cc", "--version"), ("c++", "--version"), ("clang", "--version"), ("ld", "--version"), ("cmake", "--version"),
@@ -196,7 +202,9 @@ def upstream_fact(name: str) -> str:
     head = subprocess.run(["git", "-C", str(tree), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
     status = subprocess.run(["git", "-C", str(tree), "status", "--porcelain", "--untracked-files=all"],
                             capture_output=True, text=True).stdout
-    return f"{head} " + ("clean" if not status else "modified " + sha256_bytes(status.encode()))
+    # A modified tree (the builds refuse a modified LEZ tree; none other is checked) is not described by its status:
+    # its key is one no other run has, so nothing is restored for it.
+    return f"{head} " + ("clean" if not status else f"modified {os.urandom(16).hex()}")
 
 
 def rust_fact() -> str:
@@ -290,6 +298,32 @@ def node_fact(tag: str) -> str:
     return f"{revision} {platform_} release {release['tag']} {release['asset']} {release['sha256']}"
 
 
+def downloads_fact() -> str:
+    """What the release assets LEZ's crates download at build time (no checksum of theirs) are now: for each archive of
+    scripts/native-deps.json (the same URLs: circuits-build v0.5.7 and rust-rapidsnark e91187f8, which LEZ v0.4.0's
+    lockfile pins; scripts/ci/test_artifact_cache.py holds that), the SHA-256 and size of what its URL serves. A failed
+    download gives a key no other run has (nothing is restored)."""
+    import urllib.request
+    pins = json.loads((REPO / "scripts/native-deps.json").read_text(encoding="utf-8"))
+    lines = []
+    for a in pins["archives"]:
+        got = None
+        for attempt in range(3):
+            try:
+                h, n = hashlib.sha256(), 0
+                req = urllib.request.Request(a["url"], headers={"User-Agent": "ferrata-ci-artifact-cache"})
+                with urllib.request.urlopen(req, timeout=120) as r:
+                    for chunk in iter(lambda: r.read(1 << 20), b""):
+                        h.update(chunk)
+                        n += len(chunk)
+                got = f"{h.hexdigest()} {n}"
+                break
+            except OSError:
+                time.sleep(10 * (attempt + 1))
+        lines.append(f"{a['url']} " + (got or f"unknown {os.urandom(16).hex()}"))
+    return "\n".join(lines)
+
+
 def system_fact() -> str:
     lines = []
     try:
@@ -338,6 +372,8 @@ def inputs(name: str) -> list:
         out.append(("risc0 homes", risc0_fact()))
     if spec["node"]:
         out.append((f"node lez-{spec['node']}", node_fact(spec["node"])))
+    if spec["downloads"]:
+        out.append(("downloads", downloads_fact()))
     out += [("system", system_fact()), ("cpu", cpu_fact()), ("environment", env_fact())]
     return out
 
@@ -386,15 +422,23 @@ def cmd_restore(name: str, file: Path) -> int:
         return 1
     try:
         meta = json.loads(stamp.read_text(encoding="utf-8"))
-    except ValueError:
-        meta = {}
+    except (ValueError, UnicodeDecodeError):
+        meta = None
     why = None
-    if meta.get("key") != key:
-        why = f"its stamp names key {meta.get('key')!r}, this job's is {key}"
-    elif sha256_file(file) != meta.get("sha256") or file.stat().st_size != meta.get("bytes"):
+    if not isinstance(meta, dict) or not isinstance(meta.get("key"), str) or not isinstance(meta.get("sha256"), str) \
+            or not isinstance(meta.get("bytes"), int) or not isinstance(meta.get("built", {}), dict):
+        why = "its stamp is not a stamp this tool writes"
+    elif meta["key"] != key:
+        why = f"its stamp names key {meta['key']!r}, this job's is {key}"
+    elif file.stat().st_size != meta["bytes"] or sha256_file(file) != meta["sha256"]:
         why = "its SHA-256 or size is not the one its stamp names"
     if why:
         print(f"artifact_cache: {name}: the restored copy is not used ({why}): build")
+        if os.environ.get("GITHUB_ACTIONS"):
+            # GitHub's entry for this key is bad and stays so (entries are immutable, and the save step is skipped
+            # after a restore): every run builds until it is deleted (gh cache delete KEY) or the key changes.
+            print(f"::warning title=artifact cache::{name}: the cache entry {key} is not a copy this job can use; "
+                  f"delete it (gh cache delete {key}) so that a run can save a good one")
         file.unlink()
         stamp.unlink()
         return 1

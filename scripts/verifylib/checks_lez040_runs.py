@@ -1205,7 +1205,10 @@ def _gh_sequencer_job(ctx, base: str, name: str, job: dict, raw: str, sha: str, 
                     problems.append(f"{rec}/guest-ids.tsv: {cells[0]} {cells[1][:16]}… is not docs/image-ids.md's "
                                     "v0.4.0 id")
     oks = sum(1 for ln in out if ln.startswith("ok:") or ln.endswith(": ok"))
-    return (f"{name} success: {len(got)} steps as sequencer.yml writes them, each success; CI's check again on its "
+    skipped = [s.get("name") for s in got if s.get("conclusion") == "skipped"]
+    return (f"{name} success: {len(got)} steps as sequencer.yml writes them, each success"
+            + (f" but {len(skipped)} cache save(s) skipped, the artifact restored ({', '.join(skipped)})" if skipped else "")
+            + "; CI's check again on its "
             f"records, clock {began}Z: {oks} conditions hold" + (", the private attestation applied"
                                                                   if name == "sequencer-attest-v040" else ""))
 
@@ -1291,7 +1294,8 @@ def _ci_record(ctx, base: str, run_id: int, sha: str, meta: dict, jobs: dict, pr
             "against SHA256SUMS, the run's workflow, event and commit, each v0.4.0 job's conclusion; for ci.yml each "
             "shard's selection of v0.4.0 and the totals of its cargo test results, the privacy suite's summary, the "
             "guests' printed ids against the recorded table; for sequencer.yml's jobs every step as the workflow writes "
-            "it at the run's commit, each success, CI's Check step's lines, and CI's check run again on the job's own "
+            "it at the run's commit, each success (a cache save step may be skipped: its artifact was restored), "
+            "CI's Check step's lines, and CI's check run again on the job's own "
             "records with its clock at that step",
        against="run.json, the gzipped logs and the jobs' records as GitHub served them (scripts/fetch-ci-run.py, gh run "
                "download), sequencer.yml at the run's commit (git), CI's own check scripts, "

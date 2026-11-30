@@ -195,16 +195,16 @@ def cargo_closure(roots: set) -> tuple:
     todo = [(ROOT / r, True) for r in roots]
     while todo:
         d, is_root = todo.pop()
-        d = d.resolve()
-        if not (d / "Cargo.toml").is_file() or (d, is_root) in seen:
-            continue
-        seen.add((d, is_root))
+        d = Path(os.path.normpath(d))
         rel = os.path.relpath(d, ROOT)
-        if rel.startswith(".."):
+        if rel.startswith(".."):  # beside the repository: an upstream tree, named whether it is fetched here or not
             top = os.path.relpath(d, ROOT.parent / "upstream").split("/")[0]
             if not top.startswith(".."):
                 ups.add(top)
             continue
+        if not (d / "Cargo.toml").is_file() or (d, is_root) in seen:
+            continue
+        seen.add((d, is_root))
         dirs.add(rel)
         ws_dir, ws, members, _ = CM._workspace_of(d)
         if ws_dir is not None:
@@ -452,6 +452,23 @@ class Coverage(unittest.TestCase):
                 need, tag = found[art]
                 self.assertTrue(missing(dict(AC.ARTIFACTS[art], **{field: value}), need, tag))
 
+    def test_the_bundles_downloads_are_the_pinned_archives_urls(self):
+        """LEZ v0.4.0's crates download, unchecked, the release assets of circuits-build v0.5.7 (ebf7ddf5) and
+        rust-rapidsnark e91187f8: the same as scripts/native-deps.json's archives (whose URLs the bundle's key reads).
+        Its lockfile is read when the tree is fetched (the job that builds the bundle has it)."""
+        pins = json.loads((ROOT / "scripts/native-deps.json").read_text(encoding="utf-8"))
+        used = " ".join(a["used_by"] for a in pins["archives"])
+        self.assertIn("logos-blockchain-circuits-build v0.5.7 (ebf7ddf5", used)
+        self.assertIn("logos-blockchain-rust-rapidsnark e91187f8", used)
+        self.assertTrue(AC.ARTIFACTS["lez-v0.4.0-bundle"]["downloads"])
+        lock = ROOT.parent / "upstream/lez-v0.4.0/Cargo.lock"
+        if not lock.is_file():
+            self.skipTest("LEZ v0.4.0 is not beside the repository (scripts/fetch-upstream.sh)")
+        text = lock.read_text(encoding="utf-8")
+        self.assertIn('name = "logos-blockchain-circuits-build"\nversion = "0.5.7"\nsource = "git+https://github.com/'
+                      'logos-blockchain/logos-blockchain-circuits.git?tag=v0.5.7#ebf7ddf5', text)
+        self.assertIn("logos-blockchain-rust-rapidsnark.git?rev=e91187f8", text)
+
     def test_toolchain_files_pin_exact_versions(self):
         """A build takes the toolchain its tree's rust-toolchain.toml names: an exact version (the key holds rustup's
         installed toolchains, so a channel that moves, like `stable`, would not be pinned by it)."""
@@ -610,6 +627,87 @@ class Tool(unittest.TestCase):
                 Path(str(f) + ".json").unlink(missing_ok=True)
                 AC.cmd_stamp(name, f, meta)
                 self.assertEqual(Path(str(f) + ".json").exists(), stamped)
+
+    def test_every_kind_of_input_is_in_every_key(self):
+        """Each fact of an artifact's spec is among its inputs, and a change of any one changes its key (stubs for the
+        facts that read the machine or the network)."""
+        stubs = {"tracked": lambda paths: [("f", "100644", "x")], "upstream_fact": lambda d: "u", "rust_fact": lambda: "r",
+                 "r0vm_fact": lambda v: "v", "risc0_fact": lambda: "z", "node_fact": lambda t: "n",
+                 "downloads_fact": lambda: "d", "system_fact": lambda: "s", "cpu_fact": lambda: "c", "env_fact": lambda: "e"}
+        saved = {k: getattr(AC, k) for k in stubs}
+        try:
+            for k, f in stubs.items():
+                setattr(AC, k, f)
+            for name, spec in AC.ARTIFACTS.items():
+                with self.subTest(artifact=name):
+                    kinds = {k.split(" ", 1)[0] for k, _ in AC.inputs(name)}
+                    want = {"format", "artifact", "file", "upstream", "rust", "r0vm", "system", "cpu", "environment"}
+                    want |= {"risc0"} if spec["risc0"] else set()
+                    want |= {"node"} if spec["node"] else set()
+                    want |= {"downloads"} if spec["downloads"] else set()
+                    self.assertEqual(kinds, want)
+                    base = AC.digest(AC.inputs(name))
+                    for k, f in stubs.items():
+                        setattr(AC, k, (lambda *a, _f=f: [("f", "100644", "y")]) if k == "tracked"
+                                else (lambda *a, _f=f: _f(*a) + "!"))
+                        changed = AC.digest(AC.inputs(name))
+                        setattr(AC, k, f)
+                        used = {"tracked": "file", "upstream_fact": "upstream", "rust_fact": "rust", "r0vm_fact": "r0vm",
+                                "risc0_fact": "risc0", "node_fact": "node", "downloads_fact": "downloads",
+                                "system_fact": "system", "cpu_fact": "cpu", "env_fact": "environment"}[k] in want
+                        self.assertEqual(changed != base, used, f"{name}: {k}")
+        finally:
+            for k, f in saved.items():
+                setattr(AC, k, f)
+
+    def test_a_modified_upstream_tree_matches_no_key(self):
+        up = Path(self.tmp.name) / "upstream" / "lez-x"
+        up.mkdir(parents=True)
+        (up / "a").write_text("1\n")
+        subprocess.run(["git", "init", "-q", str(up)], check=True)
+        subprocess.run(["git", "-C", str(up), "add", "a"], check=True)
+        subprocess.run(["git", "-C", str(up), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "x"],
+                       check=True)
+        clean = AC.upstream_fact("lez-x")
+        self.assertTrue(clean.endswith(" clean"), clean)
+        self.assertEqual(clean, AC.upstream_fact("lez-x"))
+        (up / "a").write_text("2\n")
+        one, two = AC.upstream_fact("lez-x"), AC.upstream_fact("lez-x")
+        self.assertIn(" modified ", one)
+        self.assertNotEqual(one, two)  # the same modified paths, other contents: never the same key
+
+    def test_each_family_of_variables_is_in_the_key(self):
+        names = ("CARGO_BUILD_TARGET", "RUSTFLAGS", "RUSTC_WRAPPER", "RUSTDOCFLAGS", "RUSTUP_TOOLCHAIN", "RISC0_DEV_MODE",
+                 "FERRATA_CI_LEZ_TAG", "CC", "CXX", "CFLAGS", "CXXFLAGS", "LDFLAGS", "CPPFLAGS", "PKG_CONFIG_PATH",
+                 "LIBRARY_PATH", "LD_LIBRARY_PATH", "SCCACHE_GHA_ENABLED", "ZONE_BUNDLE_LEZ", "PROTOC", "BINDGEN_EXTRA",
+                 "LIBCLANG_PATH", "LBC_ROOT_DIR", "RAPIDSNARK_LIB_DIR")
+        old = {n: os.environ.get(n) for n in names}
+        try:
+            for n in names:
+                os.environ[n] = "x"
+            env = AC.env_fact()
+            for n in names:
+                self.assertIn(f"{n}=x", env, n)
+        finally:
+            for n, v in old.items():
+                if v is None:
+                    os.environ.pop(n, None)
+                else:
+                    os.environ[n] = v
+
+    def test_a_malformed_stamp_is_refused_not_a_crash(self):
+        keys = Path(os.environ["FERRATA_ARTIFACT_KEYS"])
+        keys.mkdir()
+        (keys / "v040-tools.key").write_text("k\n")
+        f = Path(self.tmp.name) / "a.tar"
+        for stamp in ("null", "[]", '"x"', "3", "{}", '{"key": "k"}', '{"key": 1, "sha256": "s", "bytes": 1}',
+                      '{"key": "k", "sha256": "s", "bytes": "1"}', '{"key": "k", "sha256": "s", "bytes": 1, "built": []}',
+                      "\xff\xfe"):
+            with self.subTest(stamp=stamp):
+                f.write_bytes(b"x")
+                Path(str(f) + ".json").write_bytes(stamp.encode("latin-1"))
+                self.assertEqual(AC.cmd_restore("v040-tools", f), 1)
+                self.assertFalse(f.exists())
 
     def test_the_key_of_an_artifact_is_its_inputs_digest(self):
         entries = [("format", AC.FORMAT), ("artifact", "x"), ("file a", "1")]

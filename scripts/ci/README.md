@@ -171,7 +171,11 @@ toolchain and extension, with its executables' SHA-256) and r0vm, the system (`/
 cmake, the Debian packages of the libraries the builds link), the CPU's instruction-set extensions, the environment
 cargo and the build scripts read (`CARGO_*`, `RUSTFLAGS`, `RISC0_*`, `FERRATA_*`, the C toolchain's), and for the
 bundle the node LEZ's own resolver picks (its functions, on GitHub's release list; a lookup that fails gives a key no
-run shares, and the bundle is stamped only when the node it holds is the one its key names).
+run shares, and the bundle is stamped only when the node it holds is the one its key names) and what the URLs of the
+release assets LEZ's crates download unchecked serve now (`scripts/native-deps.json`'s archives: circuits v0.5.7 and
+rapidsnark v0.0.8, the versions LEZ v0.4.0's lockfile pins). A modified upstream tree, a failed download or lookup
+give a key no run shares (nothing restored); a stamp the tool did not write is refused (the job builds, and on GitHub
+warns that the entry must be deleted: entries are immutable).
 
 ```bash
 python3 -I scripts/ci/artifact_cache.py key NAME            # key=... for $GITHUB_OUTPUT; ../tmp/artifact-keys/NAME.{key,inputs}
