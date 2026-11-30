@@ -447,6 +447,18 @@ const VIA_LOGOS: &str = "logos";
 /// `--confirmations` on a live network when it is not given.
 const DEFAULT_CONFIRMATIONS: u64 = 3;
 
+/// `--confirmations` when it is not given: 1 on a local anvil (its default chain id, 31337, or a client version that
+/// says so, read with retries), [`DEFAULT_CONFIRMATIONS`] otherwise.
+async fn default_confirmations(p: &DynProvider, chain_id: u64) -> u64 {
+    if chain_id == 31_337 {
+        return 1;
+    }
+    match eth::retry_rpc(|| p.get_client_version()).await {
+        Ok(v) if v.to_ascii_lowercase().starts_with("anvil") => 1,
+        _ => DEFAULT_CONFIRMATIONS,
+    }
+}
+
 impl Inflight {
     pub fn path(state: &Path) -> PathBuf {
         state.join("inflight.json")
@@ -634,8 +646,9 @@ impl Daemon {
             from_block: self.at.unwrap_or(self.fence.block),
             via: Some(VIA_LOGOS.into()),
             request: None,
-            max_fee_per_gas: None,
-            max_priority_fee_per_gas: None,
+            // The fields the request names: a pinned resend must name more than them (below).
+            max_fee_per_gas: Some(max_fee),
+            max_priority_fee_per_gas: Some(priority),
             fee_wei: release_fee,
         };
         f.save(&self.state)?;
@@ -981,17 +994,30 @@ impl Daemon {
                     || eth::view(p, vault, IRelayVault::finalStateCall {}, at).await? == new_state
             }
             // Finalised, not merely gone: a watcher's cancellation also empties the candidate's slot.
+            // In ranges of LOG_CHUNK blocks, as the candidates' scan: one query from the record's block to the head
+            // after a long outage could exceed an endpoint's range limit or --rpc-timeout at every attempt, and the
+            // recovery, with every duty behind it, failed at every round (an independent review of the relayer's fixes).
             "finalizeAttested" => {
                 use alloy::sol_types::SolEvent as _;
-                let mut filter = alloy::rpc::types::Filter::new()
-                    .address(vault)
-                    .event_signature(IVault::CheckpointFinalized::SIGNATURE_HASH)
-                    .topic2(word(&f.key)?)
-                    .from_block(f.from_block);
-                if let Some(at) = at {
-                    filter = filter.to_block(at);
+                let new_state = word(&f.key)?;
+                let end = match at {
+                    Some(at) => at,
+                    None => eth::retry_rpc(|| p.get_block_number()).await?,
+                };
+                let mut start = f.from_block;
+                let mut found = false;
+                while start <= end && !found {
+                    let stop = (start + relayer::LOG_CHUNK - 1).min(end);
+                    let filter = alloy::rpc::types::Filter::new()
+                        .address(vault)
+                        .event_signature(IVault::CheckpointFinalized::SIGNATURE_HASH)
+                        .topic2(new_state)
+                        .from_block(start)
+                        .to_block(stop);
+                    found = !eth::retry_rpc(|| p.get_logs(&filter)).await?.is_empty();
+                    start = stop + 1;
                 }
-                !eth::retry_rpc(|| p.get_logs(&filter)).await?.is_empty()
+                found
             }
             "release" => eth::view(p, vault, IVault::nullifierUsedCall { nullifier: word(&f.key)? }, at).await?,
             "claimOwed" => {
@@ -1338,7 +1364,19 @@ impl Daemon {
             return Ok(true);
         }
         if let Some(route) = self.logos.clone().filter(|r| logos && !r.fallback) {
-            return self.resend_pinned(inbox, f, route, (max_fee, priority)).await;
+            // tx_sender_module refuses a pinned send whose named fields are not more than 10% above those of its own
+            // request still pending at that nonce: priced only again, a release lost while fees were flat was refused
+            // at every round, with every later duty behind it (a fresh review of these fixes). Named at least 12.5%
+            // above the last fields it was asked for, within --max-fee-per-gas (as the plain path's replacement).
+            let fees = match (f.max_fee_per_gas, f.max_priority_fee_per_gas) {
+                (Some(old_max), Some(old_tip)) => {
+                    let (b_max, b_tip) = replacement_fees(old_max, old_tip, u128::MAX)?;
+                    let m = max_fee.max(b_max).min(self.max_fee_per_gas);
+                    (m, priority.max(b_tip).min(m))
+                }
+                _ => (max_fee, priority),
+            };
+            return self.resend_pinned(inbox, f, route, fees).await;
         }
         self.require_chain().await?;
         let sent = self
@@ -1398,6 +1436,7 @@ impl Daemon {
         };
         let earlier = f.request.replace(id.clone());
         f.at = unix_now();
+        (f.max_fee_per_gas, f.max_priority_fee_per_gas) = (Some(fees.0), Some(fees.1));
         f.save(&self.state)?;
         log(
             &s,
@@ -1440,6 +1479,47 @@ impl Daemon {
         }
     }
 
+    /// What a round does with an inbox job it tried: done, deferred, or refused. A job whose transaction is out and not
+    /// yet resolved (mined but not `--confirmations` deep, a receipt not come within `--receipt-timeout`, a lost answer)
+    /// stays in the inbox with its record, however old it is: refusing it cleared the record, so a release that then
+    /// became deep stayed in `refused/` unbooked, and one a reorganisation removed was never sent again (an independent
+    /// review of the relayer's fixes, 30 November 2026). The record's resolution books it, as any recovery does.
+    fn settle_job(&self, file: &Path, outcome: Result<serde_json::Value>) -> Result<()> {
+        let s = &self.sink;
+        let name = file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let age = file_age(file);
+        let dir = match &outcome {
+            Ok(_) => "done",
+            Err(e) if Inflight::load(&self.state)?.is_some_and(|f| f.job.as_deref() == Some(name.as_str())) => {
+                log(
+                    s,
+                    "job-deferred",
+                    json!({ "job": name, "reason": format!("{e:#}"), "ageSecs": age, "inFlight": true }),
+                );
+                return Ok(());
+            }
+            // A root not final yet, a delay, a freeze, a cap, a transport failure: retried next round,
+            // until the job is older than --max-job-age.
+            Err(e) if relayer::temporary(&format!("{e:#}")) && age < self.max_job_age => {
+                log(s, "job-deferred", json!({ "job": name, "reason": format!("{e:#}"), "ageSecs": age }));
+                return Ok(());
+            }
+            Err(_) => "refused",
+        };
+        std::fs::create_dir_all(self.state.join(dir))?;
+        std::fs::rename(file, self.state.join(dir).join(&name))?;
+        // The line before the record goes: a daemon killed in between books the job again on restart
+        // (`"recovered": true`), so a booked job always has its line.
+        match outcome {
+            Ok(fields) => log(s, "job-done", json!({ "job": name, "result": fields })),
+            Err(e) => log(s, "job-refused", json!({ "job": name, "reason": format!("{e:#}") })),
+        }
+        if Inflight::load(&self.state)?.is_some_and(|f| f.job.as_deref() == Some(name.as_str())) {
+            Inflight::clear(&self.state)?;
+        }
+        Ok(())
+    }
+
     async fn round(&mut self, inbox: &Path) -> Result<()> {
         let s = self.sink.clone();
         // A transaction a killed or cut-off daemon left in flight comes first; while it is pending nothing is sent.
@@ -1475,30 +1555,8 @@ impl Daemon {
         };
         files.sort();
         for file in files {
-            let name = file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
             let outcome = self.job(&file, &v).await;
-            let age = file_age(&file);
-            let dir = match &outcome {
-                Ok(_) => "done",
-                // A root not final yet, a delay, a freeze, a cap, a transport failure: retried next round,
-                // until the job is older than --max-job-age.
-                Err(e) if relayer::temporary(&format!("{e:#}")) && age < self.max_job_age => {
-                    log(&s, "job-deferred", json!({ "job": name, "reason": format!("{e:#}"), "ageSecs": age }));
-                    continue;
-                }
-                Err(_) => "refused",
-            };
-            std::fs::create_dir_all(self.state.join(dir))?;
-            std::fs::rename(&file, self.state.join(dir).join(&name))?;
-            // The line before the record goes: a daemon killed in between books the job again on restart
-            // (`"recovered": true`), so a booked job always has its line.
-            match outcome {
-                Ok(fields) => log(&s, "job-done", json!({ "job": name, "result": fields })),
-                Err(e) => log(&s, "job-refused", json!({ "job": name, "reason": format!("{e:#}") })),
-            }
-            if Inflight::load(&self.state)?.is_some_and(|f| f.job.as_deref() == Some(name.as_str())) {
-                Inflight::clear(&self.state)?;
-            }
+            self.settle_job(&file, outcome)?;
         }
         if self.gas_drops_only {
             return Ok(());
@@ -2020,11 +2078,13 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
         None
     };
     // --confirmations' default: 3 on a live network; 1 on a local anvil, whose automine mines no block without a
-    // transaction, so a deeper wait would never end there. An endpoint that does not say what it is counts as live.
+    // transaction, so a deeper wait would never end there. Anvil is known by its pinned chain id (31337, its default)
+    // or by its client version, read with retries (one transient failure of that probe chose 3 on anvil, where the
+    // first release then waited for good: an independent review of the relayer's fixes). An endpoint that does not
+    // say what it is counts as live.
     let confirmations = match cli.confirmations {
         Some(n) => n,
-        None if p.get_client_version().await.is_ok_and(|v| v.to_ascii_lowercase().starts_with("anvil")) => 1,
-        None => DEFAULT_CONFIRMATIONS,
+        None => default_confirmations(&p, expected_chain_id).await,
     };
     std::fs::create_dir_all(&cli.state)?;
     // One daemon per state directory: two would each think the in-flight record theirs.
@@ -2555,6 +2615,8 @@ mod tests {
         no_receipt: std::sync::Arc<std::sync::atomic::AtomicBool>,
         /// Methods whose requests are accepted and never answered (the connection held open).
         held: std::sync::Arc<Mutex<std::collections::BTreeSet<String>>>,
+        /// Every eth_getLogs range asked (fromBlock, toBlock); one over 10,000 blocks is refused, as many endpoints do.
+        log_ranges: std::sync::Arc<Mutex<Vec<(u64, u64)>>>,
     }
 
     struct Rpc {
@@ -2579,6 +2641,19 @@ mod tests {
                     "reward": [[format!("0x{:x}", 1_000_000u64)]]
                 }),
                 "eth_blockNumber" => json!("0x1"),
+                "eth_getLogs" => {
+                    let block = |k: &str| {
+                        u64::from_str_radix(request["params"][0][k].as_str().unwrap_or("0x0").trim_start_matches("0x"), 16)
+                            .unwrap_or_default()
+                    };
+                    let (from, to) = (block("fromBlock"), block("toBlock"));
+                    self.log_ranges.lock().unwrap().push((from, to));
+                    if to.saturating_sub(from) >= 10_000 {
+                        return json!({ "jsonrpc": "2.0", "id": request["id"],
+                                       "error": { "code": -32005, "message": "query exceeds max block range 10000" } });
+                    }
+                    json!([])
+                }
                 "eth_getTransactionByHash" => Value::Null,
                 "eth_sendRawTransaction" => {
                     use alloy::eips::eip2718::Decodable2718 as _;
@@ -2635,6 +2710,7 @@ mod tests {
                 raw: Default::default(),
                 no_receipt: Default::default(),
                 held: Default::default(),
+                log_ranges: Default::default(),
             };
             let server = state.clone();
             let task = tokio::spawn(async move {
@@ -2743,6 +2819,93 @@ mod tests {
             logos: None,
             sink: Arc::new(|_| {}),
         }
+    }
+
+    /// An independent review of the relayer's fixes: a job older than --max-job-age whose release went out and is not
+    /// yet resolved (here: mined but not --confirmations deep within --receipt-timeout) was moved to refused/ and its
+    /// record cleared, so the release was booked nowhere (and, reorganised away, never sent again). It now stays in the
+    /// inbox with its record; a job with no transaction out is still refused at that age.
+    #[tokio::test]
+    async fn an_aged_job_whose_transaction_is_out_keeps_its_record_and_its_place() -> Result<()> {
+        let rpc = Rpc::new(426_340, 1_000_000_000).await;
+        let d = daemon(&rpc, "aged-in-flight", 600_000);
+        let inbox = d.state.join("inbox");
+        std::fs::create_dir_all(&inbox)?;
+        let job = inbox.join("0001-release.json");
+        std::fs::write(&job, b"{}")?;
+        let old = std::time::SystemTime::now() - Duration::from_secs(d.max_job_age + 3_600);
+        std::fs::File::options().write(true).open(&job)?.set_modified(old)?;
+        let record = Inflight {
+            key: "release:aged".into(),
+            label: "release".into(),
+            job: Some("0001-release.json".into()),
+            input: Bytes::from_static(&[1, 2, 3, 4]),
+            gas: Some(574_242),
+            nonce: 0,
+            hash: Some(B256::repeat_byte(0x11)),
+            at: 0,
+            from_block: 0,
+            via: None,
+            request: None,
+            max_fee_per_gas: None,
+            max_priority_fee_per_gas: None,
+            fee_wei: None,
+        };
+        record.save(&d.state)?;
+        let waiting = anyhow!("0x11.. mined (block 5) but 1 of --confirmations 3 deep after 2 s: kept in flight");
+        d.settle_job(&job, Err(waiting))?;
+        assert!(job.exists(), "an aged job whose transaction is out left the inbox");
+        assert!(Inflight::load(&d.state)?.is_some(), "its record was cleared before it was resolved");
+
+        // With no transaction of its own out, an aged job is refused as before.
+        Inflight::clear(&d.state)?;
+        d.settle_job(&job, Err(anyhow!("a root not final yet")))?;
+        assert!(!job.exists() && d.state.join("refused/0001-release.json").exists());
+        Ok(())
+    }
+
+    /// An independent review of the relayer's fixes: the recovery's look for a finalisation event was one eth_getLogs from
+    /// the record's block to the head; after a long outage that range exceeds an endpoint's limit (or --rpc-timeout) at
+    /// every attempt, and every duty behind the record stopped. It now reads LOG_CHUNK blocks at a time.
+    #[tokio::test]
+    async fn a_finalisation_is_looked_for_in_bounded_ranges() -> Result<()> {
+        let rpc = Rpc::new(426_340, 1_000_000_000).await;
+        let d = daemon(&rpc, "chunked-logs", 600_000);
+        let f = Inflight {
+            key: format!("finalizeAttested:{}", B256::repeat_byte(7)),
+            label: "finalizeAttested".into(),
+            job: None,
+            input: Bytes::new(),
+            gas: None,
+            nonce: 0,
+            hash: None,
+            at: 0,
+            from_block: 0,
+            via: None,
+            request: None,
+            max_fee_per_gas: None,
+            max_priority_fee_per_gas: None,
+            fee_wei: None,
+        };
+        assert!(!d.effect_done(&f, Some(25_000)).await?, "no finalisation event was served");
+        let ranges = rpc.state.log_ranges.lock().unwrap().clone();
+        assert_eq!(ranges, vec![(0, 9_999), (10_000, 19_999), (20_000, 25_000)]);
+        Ok(())
+    }
+
+    /// The same review: --confirmations' default read one client-version answer, and one transient failure of it chose
+    /// 3 on anvil, whose automine makes no block without a transaction: the first release waited for good. Anvil's own
+    /// chain id now decides without a request; elsewhere the probe is retried, and an endpoint that does not answer it
+    /// counts as live.
+    #[tokio::test]
+    async fn the_confirmations_default_is_one_on_anvil_whatever_its_probe_does() -> Result<()> {
+        let (url, _silent) = silent_endpoint().await;
+        let p = eth::provider_with_timeout(&url, Duration::from_millis(300))?;
+        let t0 = std::time::Instant::now();
+        assert_eq!(default_confirmations(&p, 31_337).await, 1, "anvil's chain id with a probe that never answers");
+        assert!(t0.elapsed() < Duration::from_millis(200), "anvil's chain id needs no request");
+        assert_eq!(default_confirmations(&p, 11_155_111).await, DEFAULT_CONFIRMATIONS, "a live chain, no answer");
+        Ok(())
     }
 
     async fn release(d: &mut Daemon, fee: u64) -> Result<(TransactionReceipt, crate::logos_send::Via)> {
@@ -3018,6 +3181,21 @@ mod tests {
         assert_eq!(
             (request["maxFeePerGas"].as_str(), request["maxPriorityFeePerGas"].as_str()),
             (Some("2001000000"), Some("1000000"))
+        );
+        // A fresh review of these fixes: the module refuses a pinned resend that names no more than its pending
+        // request's fields; with fees flat, priced again only, the release was refused at every round. The resend now
+        // names at least 12.5% above the fields the record says were last asked for, within the ceiling.
+        let mut f = Inflight::load(&d.state)?.expect("kept in flight");
+        assert_eq!((f.max_fee_per_gas, f.max_priority_fee_per_gas), (Some(2_001_000_000), Some(1_000_000)));
+        f.request = Some("r1".into());
+        f.save(&d.state)?;
+        LOGOS_SEEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clear();
+        let _ = d.resolve_inflight(&inbox).await;
+        let request = last_send();
+        assert_eq!(
+            (request["maxFeePerGas"].as_str(), request["maxPriorityFeePerGas"].as_str()),
+            (Some("2251125000"), Some("1125000")),
+            "a pinned resend named no more than the module's pending request"
         );
         Ok(())
     }
