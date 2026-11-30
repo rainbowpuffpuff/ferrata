@@ -45,6 +45,7 @@ use ferrata_lez_wire::{Config, InstanceState};
 use serde::{Deserialize, Serialize};
 
 pub mod alert;
+pub mod child;
 pub mod source;
 pub mod watch;
 

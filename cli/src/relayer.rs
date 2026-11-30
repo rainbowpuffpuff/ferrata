@@ -573,6 +573,32 @@ pub struct DropRecord {
     /// When the last credit was sent (Unix seconds).
     #[serde(default)]
     pub sent_at: u64,
+    /// Every credit transaction LEZ's wallet answered for this drop on its recorded state, in order: what tells this
+    /// drop's credit from another's when the drop account moves ([`drop_step`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub txs: Vec<String>,
+}
+
+impl DropRecord {
+    /// This drop's credit transactions LEZ's wallet answered (a book written before `txs`: its last one, `tx`, when it
+    /// names one).
+    fn credit_txs(&self) -> Vec<String> {
+        if !self.txs.is_empty() {
+            return self.txs.clone();
+        }
+        let last = self.tx.rsplit_once("last: ").map_or(self.tx.as_str(), |(_, t)| t);
+        if last.is_empty() || last == "pending" || last.contains(char::is_whitespace) {
+            Vec::new()
+        } else {
+            vec![last.to_string()]
+        }
+    }
+
+    /// Whether a credit of this drop may be out with its transaction never learnt: a send that did not answer, a kill
+    /// inside it, a send that failed after it may have left.
+    fn unanswered_sends(&self) -> bool {
+        self.sends as usize > self.credit_txs().len()
+    }
 }
 
 impl DropBook {
@@ -818,6 +844,14 @@ pub trait Credit {
         let _ = (to, keys, amount, on);
         bail!("refused: this zone builds no journaled gas drop (no drop account)")
     }
+    /// Where the credit transaction `tx` (as [`Credit::credit_on`] answered it) stands on LEZ: `Some(true)` in a block
+    /// and applied, `Some(false)` in a block and reverted, `None` in no block (not yet, or never: a credit built on a
+    /// state another credit spent is not taken). What a journaled drop is settled from ([`drop_step`]); a zone that
+    /// cannot tell answers an error, and no drop is booked applied on it.
+    async fn credit_fate(&mut self, tx: &str) -> Result<Option<bool>> {
+        let _ = tx;
+        bail!("this zone cannot tell which credit transaction applied")
+    }
 }
 
 /// A sequencer endpoint through LEZ's wallet: one native transfer from the relayer's private account,
@@ -849,6 +883,28 @@ impl Credit for crate::lez::Sequencer {
 
     async fn credit_on(&mut self, to: Hash, keys: &OneTimeKeys, amount: u128, on: u128) -> Result<Built> {
         self.sealed_credit(to, Some(keys), amount, Some(on)).await
+    }
+
+    async fn credit_fate(&mut self, tx: &str) -> Result<Option<bool>> {
+        use wallet::WalletSequencerClient as _;
+        let hash: common::HashType = tx.parse().map_err(|e| anyhow!("{tx:?} is no LEZ transaction hash: {e}"))?;
+        let client = self.wallet.client();
+        let Some((_, block_id)) =
+            client.get_transaction(hash).await.map_err(|e| anyhow!("getTransaction {tx}: {e}"))?
+        else {
+            return Ok(None);
+        };
+        let block =
+            client.get_block(block_id).await.map_err(|e| anyhow!("getBlock {block_id}: {e}"))?.ok_or_else(|| {
+                anyhow!("getBlock {block_id}: no such block, though getTransaction places {tx} in it")
+            })?;
+        let at = block
+            .body
+            .transactions
+            .iter()
+            .position(|t| t.hash() == hash)
+            .ok_or_else(|| anyhow!("block {block_id} does not hold {tx}, though getTransaction places it there"))?;
+        Ok(Some(!block.body.is_reverted(at)))
     }
 }
 
@@ -955,6 +1011,17 @@ impl Credit for crate::lez::Zone {
             }
         }
     }
+
+    async fn credit_fate(&mut self, tx: &str) -> Result<Option<bool>> {
+        match self {
+            #[cfg(feature = "lez-wallet")]
+            crate::lez::Zone::Sequencer(s) => s.credit_fate(tx).await,
+            crate::lez::Zone::Devnet(_) => {
+                let _ = tx;
+                bail!("the devnet's zone sends no native credit (gas drops need a sequencer)")
+            }
+        }
+    }
 }
 
 /// Checks a gas-drop request and, if it passes, sends the credit and records it (one per `N`). `keys`,
@@ -990,6 +1057,7 @@ pub async fn gas_drop<C: Credit>(
         settled: true,
         sends: 1,
         sent_at: now,
+        txs: Vec::new(),
     };
     book.record(&j.nullifier, record("pending".into()));
     book.save(book_path)?;
@@ -1038,6 +1106,10 @@ pub enum DropStep {
     /// Given up with nothing applied (the deposit claimed without it, `--drop-max-sends` credits sent, or the job
     /// past `--max-job-age`): settled, nothing more is sent for this `N`, and the job is refused.
     GivenUp { why: String, sends: u32 },
+    /// The drop account moved off this drop's recorded state and no transaction says whose credit moved it (this
+    /// drop's or a late one of a drop given up on the same state): not booked, the job kept (an alert), until a later
+    /// step can tell or the job passes `--max-job-age`.
+    Unattributed { reason: String },
 }
 
 /// One step of a gas drop with its journal (RFP-022 R.06: resumed after a failed or interrupted credit, never sent
@@ -1075,6 +1147,111 @@ fn give_up_drop(n: &Hash, mut r: DropRecord, why: String, book: &mut DropBook, b
     Ok(DropStep::GivenUp { why, sends })
 }
 
+/// Whose credit moved the drop account off the state a drop's credits are built on ([`mover`]).
+enum Mover {
+    /// One of this drop's credits (its transaction).
+    This(String),
+    /// A late credit of the drop for `n` (hex), given up on the same state (its transaction).
+    Earlier { n: String, tx: String },
+    /// No transaction says: why.
+    Unknown(String),
+}
+
+/// Whose credit moved the drop account off the state `r`'s credits are built on, from the credits' own transactions
+/// ([`Credit::credit_fate`]): the nonce alone does not say, as a late credit of a drop given up on that same state moves
+/// it just as this drop's own would (an independent review's M3: the next drop was then booked applied, its claimant
+/// paid nothing). Only a credit built on that state could have moved the account off it: this drop's, or one of the
+/// drops given up on it. When no known transaction applied, the credit that did is one whose transaction was never
+/// learnt, told apart only when a single drop can have such a credit out.
+async fn mover<C: Credit>(credit: &mut C, book: &DropBook, key: &str, r: &DropRecord) -> Result<Mover> {
+    for tx in r.credit_txs() {
+        if credit.credit_fate(&tx).await? == Some(true) {
+            return Ok(Mover::This(tx));
+        }
+    }
+    let earlier: Vec<(String, DropRecord)> = book
+        .drops
+        .iter()
+        .filter(|(k, e)| k.as_str() != key && e.settled && e.from_nonce.is_some() && e.from_nonce == r.from_nonce)
+        .map(|(k, e)| (k.clone(), e.clone()))
+        .collect();
+    for (n, e) in &earlier {
+        for tx in e.credit_txs() {
+            if credit.credit_fate(&tx).await? == Some(true) {
+                return Ok(Mover::Earlier { n: n.clone(), tx });
+            }
+        }
+    }
+    let mut unanswered = earlier.iter().filter(|(_, e)| e.unanswered_sends()).map(|(n, _)| n.clone());
+    Ok(match (r.unanswered_sends(), unanswered.next(), unanswered.next()) {
+        (true, None, _) => Mover::This(r.tx.clone()),
+        (false, Some(n), None) => Mover::Earlier { n, tx: "a credit whose transaction was never learnt".into() },
+        _ => Mover::Unknown(
+            "no credit of this drop, or of a drop given up on the same state, is known to have applied".into(),
+        ),
+    })
+}
+
+/// The drop account moved off the state `r`'s credits are built on (its nonce now `now`): settled from whose credit
+/// moved it ([`mover`]). This drop's: applied. A late one of a drop given up on that state: booked to that drop (its
+/// claimant got the gas), and this drop, every credit of which was built on the state that credit spent (none can apply
+/// now), recorded again on the new state and sent there. Nobody's known: not booked ([`DropStep::Unattributed`]), and
+/// given up only past `--max-job-age`. `resolved`: found in a later step than the one that sent the credit.
+#[allow(clippy::too_many_arguments)]
+async fn settle_moved<C: Credit>(
+    n: &Hash,
+    key: &str,
+    mut r: DropRecord,
+    now: u128,
+    book: &mut DropBook,
+    book_path: &Path,
+    credit: &mut C,
+    resolved: bool,
+    t: &DropTerms,
+) -> Result<DropStep> {
+    let short = &key[..18.min(key.len())];
+    match mover(credit, book, key, &r).await? {
+        Mover::This(tx) => {
+            r.settled = true;
+            r.tx = tx.clone();
+            let sends = r.sends;
+            book.record(n, r);
+            book.save(book_path)?;
+            Ok(DropStep::Applied { tx, sends, resolved })
+        }
+        Mover::Earlier { n: earlier, tx } => {
+            let e_short = earlier[..18.min(earlier.len())].to_string();
+            if let Some(e) = book.drops.get_mut(&earlier) {
+                e.tx = format!("applied late, after it was given up ({tx}); was: {}", e.tx);
+            }
+            r.from_nonce = Some(now.to_string());
+            (r.sends, r.sent_at, r.txs) = (0, 0, Vec::new());
+            r.tx = format!("not applied: the drop account moved on a late credit ({tx}) of the drop for N {e_short}…");
+            book.record(n, r);
+            book.save(book_path)?;
+            Ok(DropStep::InFlight {
+                reason: format!(
+                    "the gas drop for N {short}… was not applied: the drop account moved on a late credit ({tx}) of the \
+                     drop for N {e_short}…, given up earlier and now booked to it; sent on the new state (nonce {now}) \
+                     next round"
+                ),
+            })
+        }
+        Mover::Unknown(why) if t.job_age >= t.max_job_age => {
+            give_up_drop(n, r, format!("not attributable within --max-job-age: {why}"), book, book_path)
+        }
+        Mover::Unknown(why) => {
+            book.record(n, r);
+            book.save(book_path)?;
+            Ok(DropStep::Unattributed {
+                reason: format!(
+                    "the gas drop for N {short}… is not booked: the drop account moved (nonce {now}) and {why}"
+                ),
+            })
+        }
+    }
+}
+
 /// The drop for `j` with its journal (the book, saved before every send):
 /// - a new `N`: refused if claimed; waits while another drop is in flight (one at a time: the drop account's nonce
 ///   then speaks for this drop alone; a drop left in flight longer than `--max-job-age` and `--drop-wait` after its
@@ -1087,10 +1264,12 @@ fn give_up_drop(n: &Hash, mut r: DropRecord, why: String, book: &mut DropBook, b
 ///   (each `--drop-wait` after the last send), or the job past `--max-job-age`, with nothing applied → given up;
 /// - a settled `N`: refused (`AlreadyDropped`).
 ///
-/// Not told apart: a credit of a drop given up that a sequencer still holds and applies after the give-up moves the
-/// drop account as the next drop's own credit would (which LEZ then refuses: the same state), so that next drop is
-/// booked applied, its `N` settled: its claimant gets nothing more from this relayer and must name another or pay its
-/// fee itself. A give-up waits `--drop-wait` after the last send for that reason (past `--max-job-age`, not).
+/// The drop account's nonce says that a credit applied, not whose: a credit of a drop given up that a sequencer still
+/// holds and applies after the give-up moves the account as the next drop's own credit would (which LEZ then refuses:
+/// the same state). Every move is therefore settled from the credits' own transactions ([`settle_moved`], an
+/// independent review's M3): that late credit is booked to the drop given up, and the next drop is recorded again on
+/// the new state and sent there; a move no transaction explains is not booked ([`DropStep::Unattributed`]). A give-up
+/// still waits `--drop-wait` after the last send (past `--max-job-age`, not), so that a late credit is rarer.
 ///
 /// Errors are refusals (final for the job) or the zone's failures (the job is retried; nothing is lost: the record
 /// stays and the next step resolves it).
@@ -1115,10 +1294,7 @@ pub async fn drop_step<C: Credit>(
             let from = recorded_state(&r, short)?;
             let nonce = credit.drop_nonce().await?.ok_or_else(|| anyhow!("refused: this zone sends no gas drops"))?;
             if nonce != from {
-                r.settled = true;
-                book.record(&j.nullifier, r.clone());
-                book.save(book_path)?;
-                return Ok(DropStep::Applied { tx: r.tx, sends: r.sends, resolved: true });
+                return settle_moved(&j.nullifier, &key, r, nonce, book, book_path, credit, true, t).await;
             }
             let since = t.now.saturating_sub(r.sent_at);
             let give_up = if t.job_age >= t.max_job_age {
@@ -1185,6 +1361,7 @@ pub async fn drop_step<C: Credit>(
                 settled: false,
                 sends: 1,
                 sent_at: t.now,
+                txs: Vec::new(),
             };
             (r, (String::new(), 0))
         }
@@ -1195,32 +1372,37 @@ pub async fn drop_step<C: Credit>(
     match credit.credit_on(j.one_time_address, keys, t.amount, on).await {
         Ok(Built::Sent(tx)) => {
             r.tx = tx.clone();
+            r.txs.push(tx.clone());
             book.record(&j.nullifier, r.clone());
             book.save(book_path)?;
-            // Applied already (a block may have come meanwhile)? Otherwise the next rounds see it.
+            // Applied already (a block may have come meanwhile)? Settled from the transactions, as in a later step;
+            // otherwise the next rounds see it.
             if let Ok(Some(n)) = credit.drop_nonce().await {
                 if n != on {
-                    r.settled = true;
-                    book.record(&j.nullifier, r.clone());
-                    book.save(book_path)?;
-                    return Ok(DropStep::Applied { tx, sends: r.sends, resolved: false });
+                    return settle_moved(&j.nullifier, &key, r, n, book, book_path, credit, false, t).await;
                 }
             }
             Ok(DropStep::InFlight {
                 reason: format!("the gas drop for N {short}… sent ({tx}, send {}); waiting for LEZ to apply it", r.sends),
             })
         }
-        // A credit of this drop sent before (built on the same state) was applied while this one was being built:
-        // nothing was sent now (the second review's M1).
-        Ok(Built::Moved(_)) if before.1 > 0 => {
-            (r.tx, r.sends, r.settled) = (before.0, before.1, true);
-            book.record(&j.nullifier, r.clone());
-            book.save(book_path)?;
-            Ok(DropStep::Applied { tx: r.tx, sends: r.sends, resolved: true })
+        // The drop account moved while this credit was being built, and nothing was sent now (the second review's M1):
+        // by a credit of this drop sent before, or by a late one of a drop given up on the same state (M3).
+        Ok(Built::Moved(n)) if before.1 > 0 => {
+            (r.tx, r.sends) = (before.0, before.1);
+            settle_moved(&j.nullifier, &key, r, n, book, book_path, credit, true, t).await
         }
         // Nothing of this drop was ever sent, and the drop account moved before its first credit: recorded again on
-        // the new state, sent in the next round.
+        // the new state, sent in the next round (a late credit of a drop given up on the old state, if that is what
+        // moved it, booked to that drop).
         Ok(Built::Moved(n)) => {
+            let mut unsent = r.clone();
+            unsent.sends = 0;
+            if let Ok(Mover::Earlier { n: earlier, tx }) = mover(credit, book, &key, &unsent).await {
+                if let Some(e) = book.drops.get_mut(&earlier) {
+                    e.tx = format!("applied late, after it was given up ({tx}); was: {}", e.tx);
+                }
+            }
             r.from_nonce = Some(n.to_string());
             (r.sends, r.sent_at) = (0, 0);
             r.tx = format!("not sent: the drop account moved to nonce {n} before this drop's first credit");
@@ -2269,6 +2451,8 @@ mod tests {
         nonce: u128,
         built_on: Vec<(u128, Hash)>,
         applied: Vec<Hash>,
+        /// Which credits applied (their index in `built_on`; credit `i` is transaction `tx{i + 1}`).
+        applied_credits: Vec<usize>,
         fail_sends: u32,
         down: bool,
     }
@@ -2281,6 +2465,7 @@ mod tests {
             }
             self.nonce = state.wrapping_mul(31).wrapping_add(7);
             self.applied.push(to);
+            self.applied_credits.push(i);
             true
         }
     }
@@ -2307,6 +2492,15 @@ mod tests {
             }
             self.credit(to, Some(keys), amount).await.map(Built::Sent)
         }
+        /// Applied or in no block: a credit refused (built on a spent state) is never in one.
+        async fn credit_fate(&mut self, tx: &str) -> Result<Option<bool>> {
+            ensure!(!self.down, "getTransaction: connection refused");
+            let i: usize = tx
+                .strip_prefix("tx")
+                .and_then(|i| i.parse().ok())
+                .ok_or_else(|| anyhow!("{tx}: no credit of this zone"))?;
+            Ok(self.applied_credits.contains(&(i - 1)).then_some(true))
+        }
     }
 
     /// A zone in which a credit sent before lands at the start of the next `credit_on`, while its sync runs: the
@@ -2330,6 +2524,9 @@ mod tests {
                 assert!(self.z.apply(i), "the earlier credit applies");
             }
             self.z.credit_on(to, keys, amount, on).await
+        }
+        async fn credit_fate(&mut self, tx: &str) -> Result<Option<bool>> {
+            self.z.credit_fate(tx).await
         }
     }
 
@@ -2405,6 +2602,7 @@ mod tests {
                 settled: false,
                 sends: 1,
                 sent_at: 100,
+                txs: Vec::new(),
             },
         );
         left.save(&path).unwrap();
@@ -2445,7 +2643,8 @@ mod tests {
         assert!(zone.apply(1));
         assert!(!zone.apply(2), "the second credit spends a state the first spent: refused");
         let s = drop_step(&j2, &keys2, none, &mut book, &path, &mut zone, &terms(662)).await.unwrap();
-        assert_eq!(s, DropStep::Applied { tx: "tx3".into(), sends: 2, resolved: true });
+        // The line names the credit that applied (the first of the two), as LEZ has it.
+        assert_eq!(s, DropStep::Applied { tx: "tx2".into(), sends: 2, resolved: true });
         assert_eq!(zone.applied, vec![j.one_time_address, j2.one_time_address], "one credit per N");
     }
 
@@ -2594,6 +2793,79 @@ mod tests {
         )
         .unwrap();
         assert!(old.drops["0xaa"].settled && old.in_flight().is_none());
+    }
+
+    /// An independent review's M3: a credit of a drop given up, landing after the next drop's credit was sent on the same
+    /// state, moved the drop account as that drop's own credit would, and the next drop was booked applied (its job in
+    /// done/) though its own credit, on the state the late one spent, could never apply. The move is now settled from the
+    /// credits' transactions: the late credit is booked to the drop given up; the next drop stays in flight, is recorded
+    /// again on the new state and sent there, and is booked applied only from its own credit. With no transaction to
+    /// tell whose credit applied, nothing is booked.
+    #[tokio::test]
+    async fn a_late_credit_of_a_drop_given_up_is_not_booked_to_the_next_drop() {
+        let (k1, j1) = one_time(29);
+        let (k2, j2) = one_time(30);
+        let path = book_path("late-credit");
+        let (mut book, mut zone) = (DropBook::default(), DropZone::default());
+        let none = |_: &Hash| false;
+        // A's credit sent and not applied; A given up (its deposit claimed without it), its credit still held.
+        assert!(in_flight(&drop_step(&j1, &k1, none, &mut book, &path, &mut zone, &terms(100)).await.unwrap()));
+        let n1 = j1.nullifier;
+        let claimed = move |n: &Hash| *n == n1;
+        let s = drop_step(&j1, &k1, claimed, &mut book, &path, &mut zone, &terms(161)).await.unwrap();
+        assert!(matches!(&s, DropStep::GivenUp { .. }), "{s:?}");
+        // B's credit, built on the same state as A's (nothing has applied since).
+        assert!(in_flight(&drop_step(&j2, &k2, none, &mut book, &path, &mut zone, &terms(200)).await.unwrap()));
+        assert_eq!(zone.built_on.len(), 2);
+        assert_eq!(zone.built_on[0].0, zone.built_on[1].0, "both credits on one state");
+        // A's held credit lands; B's, on the state A's spent, never can.
+        assert!(zone.apply(0));
+        assert!(!zone.apply(1));
+        let s = drop_step(&j2, &k2, none, &mut book, &path, &mut zone, &terms(201)).await.unwrap();
+        assert!(!matches!(s, DropStep::Applied { .. }), "B was booked applied on A's late credit: {s:?}");
+        assert!(in_flight(&s), "B stays in flight: {s:?}");
+        let b = DropBook::load(&path).unwrap().drops[&hx(&j2.nullifier)].clone();
+        assert!(!b.settled && b.sends == 0 && b.from_nonce == Some(zone.nonce.to_string()), "{b:?}");
+        let a = DropBook::load(&path).unwrap().drops[&hx(&j1.nullifier)].clone();
+        assert!(a.settled && a.tx.starts_with("applied late") && a.tx.contains("tx1"), "A's late credit is A's: {a:?}");
+        // B is sent on the new state and booked from its own credit: one credit applied per N.
+        assert!(in_flight(&drop_step(&j2, &k2, none, &mut book, &path, &mut zone, &terms(202)).await.unwrap()));
+        assert_eq!(zone.built_on.len(), 3);
+        assert_eq!(zone.built_on[2].0, zone.nonce);
+        assert!(zone.apply(2));
+        let s = drop_step(&j2, &k2, none, &mut book, &path, &mut zone, &terms(203)).await.unwrap();
+        assert_eq!(s, DropStep::Applied { tx: "tx3".into(), sends: 1, resolved: true });
+        assert_eq!(zone.applied, vec![j1.one_time_address, j2.one_time_address]);
+        // C, whose send's answer was lost, and D, given up on the same state with a send that failed: the account moves
+        // and no known transaction applied. Either may have moved it: neither is booked.
+        let (k3, j3) = one_time(31);
+        let (k4, j4) = one_time(32);
+        let state = zone.nonce.to_string();
+        let lost = |sends, settled, tx: &str| DropRecord {
+            one_time_address: String::new(),
+            amount: 50_000_000,
+            at: 300,
+            tx: tx.into(),
+            from_nonce: Some(state.clone()),
+            settled,
+            sends,
+            sent_at: 300,
+            txs: Vec::new(),
+        };
+        book.record(
+            &j4.nullifier,
+            lost(1, true, "given up, nothing applied (x); last: send failed: connection closed"),
+        );
+        book.record(
+            &j3.nullifier,
+            DropRecord { one_time_address: hx(&j3.one_time_address), ..lost(1, false, "pending") },
+        );
+        book.save(&path).unwrap();
+        zone.nonce += 1;
+        let s = drop_step(&j3, &k3, none, &mut book, &path, &mut zone, &terms(310)).await.unwrap();
+        assert!(matches!(&s, DropStep::Unattributed { reason } if reason.contains("not booked")), "{s:?}");
+        assert!(!DropBook::load(&path).unwrap().drops[&hx(&j3.nullifier)].settled, "nothing booked");
+        let _ = k4;
     }
 
     /// The second review's L6: a viewing key in hex that is not a key is the job's fault: refused, not retried.

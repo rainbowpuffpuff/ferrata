@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# ferrata-bridge-env-migrate: brings an existing /etc/ferrata/bridge.env (FERRATA_BRIDGE_ENV) to what the current units
+# read. Run by install-bridge.sh before it installs them; prints nothing of the file.
+#   - MONITOR_RPC_URL: the watcher's unit no longer passes --rpc (the URL, often with a provider's key, was on its
+#     command line for every local user to read); its monitor takes the URL from this variable, which
+#     ferrata-bridge-start writes beside FERRATA_ETH_RPC. A file written before that has no such line, and the new
+#     unit's monitor would refuse to start, again every 30 s: the line is added from FERRATA_ETH_RPC.
+#   - the file is root's, mode 600, as ferrata-bridge-start writes it (systemd reads it as root).
+# A missing file is left missing (ferrata-bridge-start writes it).
+set -euo pipefail
+ENV_FILE="${FERRATA_BRIDGE_ENV:-/etc/ferrata/bridge.env}"
+[ -f "$ENV_FILE" ] || exit 0
+umask 077
+chmod 600 "$ENV_FILE"
+if [ "$(id -u)" = 0 ]; then chown root:root "$ENV_FILE"; fi
+if ! grep -q '^MONITOR_RPC_URL=' "$ENV_FILE"; then
+  url=$(sed -n 's/^FERRATA_ETH_RPC=//p' "$ENV_FILE" | tail -n 1)
+  if [ -n "$url" ]; then
+    # On a line of its own, whether or not the file ends with a newline.
+    if [ -n "$(tail -c 1 "$ENV_FILE")" ]; then printf '\n' >> "$ENV_FILE"; fi
+    printf 'MONITOR_RPC_URL=%s\n' "$url" >> "$ENV_FILE"
+  fi
+fi

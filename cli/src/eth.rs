@@ -88,10 +88,27 @@ pub async fn require_chain(p: &DynProvider, expected: u64) -> Result<()> {
     Ok(())
 }
 
-/// A read-only provider for `url`.
+/// How long one JSON-RPC request may take before it fails as the endpoint's (a transport error: retried wherever a
+/// failure of the endpoint's is). Without a bound, an endpoint that accepts a request and never answers it held the
+/// caller for good, every timeout of the caller's own read only after the request came back (an independent review's
+/// M4). The relayer daemon sets its own (`--rpc-timeout`).
+pub const RPC_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// The HTTP client of the providers below: every request bounded by `timeout`, from its connection to the end of the
+/// answer's body.
+pub fn http_client(timeout: std::time::Duration) -> Result<alloy::transports::http::reqwest::Client> {
+    alloy::transports::http::reqwest::Client::builder().timeout(timeout).build().context("the HTTP client")
+}
+
+/// A read-only provider for `url`, each request bounded by [`RPC_TIMEOUT`].
 pub fn provider(url: &str) -> Result<DynProvider> {
+    provider_with_timeout(url, RPC_TIMEOUT)
+}
+
+/// A read-only provider for `url`, each request bounded by `timeout`.
+pub fn provider_with_timeout(url: &str, timeout: std::time::Duration) -> Result<DynProvider> {
     let url = url.parse().with_context(|| format!("not a URL: {url}"))?;
-    Ok(ProviderBuilder::new().connect_http(url).erased())
+    Ok(ProviderBuilder::new().connect_reqwest(http_client(timeout)?, url).erased())
 }
 
 /// The keystore at `keystore` (a Web3 Secret Storage file), decrypted with the password in
@@ -104,10 +121,19 @@ pub fn keystore_signer(keystore: &Path, password_file: &Path) -> Result<PrivateK
         .map_err(|e| anyhow!("the keystore {} does not open with that password: {e}", keystore.display()))
 }
 
-/// A provider that signs with `signer`.
+/// A provider that signs with `signer`, each request bounded by [`RPC_TIMEOUT`].
 pub fn signing_provider(url: &str, signer: PrivateKeySigner) -> Result<DynProvider> {
+    signing_provider_with_timeout(url, signer, RPC_TIMEOUT)
+}
+
+/// A provider that signs with `signer`, each request bounded by `timeout`.
+pub fn signing_provider_with_timeout(
+    url: &str,
+    signer: PrivateKeySigner,
+    timeout: std::time::Duration,
+) -> Result<DynProvider> {
     let url = url.parse().with_context(|| format!("not a URL: {url}"))?;
-    Ok(ProviderBuilder::new().wallet(EthereumWallet::from(signer)).connect_http(url).erased())
+    Ok(ProviderBuilder::new().wallet(EthereumWallet::from(signer)).connect_reqwest(http_client(timeout)?, url).erased())
 }
 
 /// Whether an RPC failure is the endpoint's and may pass on a retry: a transport failure (a closed connection, a

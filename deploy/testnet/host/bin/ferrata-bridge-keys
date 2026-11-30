@@ -40,9 +40,12 @@ as_role() { local role="$1"; shift
     -p TemporaryFileSystem=/var/lib/ferrata:ro -p BindPaths="$BASE/$role" -p UMask=0077 \
     -E HOME="$BASE/$role" -E PATH=/usr/bin:/bin -E CAST="$CAST" -- "$@"; }
 declare -A ADDR
+# The watcher's directory is 711, not 700: ferrata-status (user ferrata, the one other user that can enter
+# /var/lib/ferrata, mode 750 ferrata:ferrata) stats monitor-state.json in it by name, the watcher's heartbeat (an
+# independent review of the monitor, 30 November 2026, H2). That lists nothing and opens nothing: every file there is 600.
 for role in watcher relayer; do
   u="ferrata-$role"; d="$BASE/$role"
-  install -d -o "$u" -g "$u" -m 700 "$d"
+  install -d -o "$u" -g "$u" -m "$([ "$role" = watcher ] && echo 711 || echo 700)" "$d"
   if [ ! -f "$d/key" ]; then
     [ -f "$d/password" ] || ( umask 077; head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > "$d/password" )
     chown "$u:$u" "$d/password"; chmod 600 "$d/password"

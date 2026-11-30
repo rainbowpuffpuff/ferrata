@@ -141,6 +141,22 @@ impl Route {
         nonce: Option<u64>,
         gas: Option<u64>,
     ) -> Value {
+        self.request_with_fees(to, input, label, nonce, gas, None)
+    }
+
+    /// The same request with the EIP-1559 fee fields named, `(maxFeePerGas, maxPriorityFeePerGas)` in wei: tx_sender_module
+    /// f1754c3 hands them to `fee_module` as the caller's own (glue.rs 958-959, its `custom` source), signs the transaction
+    /// at them, and with a pinned nonce refuses rather than raises them past a pending transaction's (glue.rs 1031-1033,
+    /// replace.rs `raise`). Without them the module prices the call itself, above any ceiling of the caller's.
+    pub fn request_with_fees(
+        &self,
+        to: Address,
+        input: &Bytes,
+        label: &str,
+        nonce: Option<u64>,
+        gas: Option<u64>,
+        fees: Option<(u128, u128)>,
+    ) -> Value {
         let mut call = json!({ "to": to.to_checksum(None), "value": "0", "data": input.to_string(), "label": label });
         if let Some(gas) = gas {
             call["gasLimit"] = json!(gas.to_string());
@@ -153,6 +169,10 @@ impl Route {
         });
         if let Some(n) = nonce {
             r["nonce"] = json!(n);
+        }
+        if let Some((max_fee, priority)) = fees {
+            r["maxFeePerGas"] = json!(max_fee.to_string());
+            r["maxPriorityFeePerGas"] = json!(priority.to_string());
         }
         r
     }
@@ -181,8 +201,21 @@ impl Route {
         nonce: Option<u64>,
         gas: Option<u64>,
     ) -> Result<String, Outcome> {
+        self.open_with_fees(to, input, label, nonce, gas, None)
+    }
+
+    /// [`Route::open_with_gas`] with the fee fields the transaction is to be signed at ([`Route::request_with_fees`]).
+    pub fn open_with_fees(
+        &self,
+        to: Address,
+        input: &Bytes,
+        label: &str,
+        nonce: Option<u64>,
+        gas: Option<u64>,
+        fees: Option<(u128, u128)>,
+    ) -> Result<String, Outcome> {
         let t0 = Instant::now();
-        let request = self.request_with_gas(to, input, label, nonce, gas).to_string();
+        let request = self.request_with_fees(to, input, label, nonce, gas, fees).to_string();
         let v = loop {
             let v = match (self.call)(TX_SENDER, "send", &json!([request]), CALL_TIMEOUT) {
                 Ok(r) => parse(&r),

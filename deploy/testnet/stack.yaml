@@ -33,6 +33,16 @@ Parameters:
   SnapshotRetainCount:
     Type: Number
     Default: 7
+  BridgeWatcherAlarm:
+    Type: String
+    Default: "on"
+    AllowedValues: ["on", "off"]
+    Description: >-
+      The Sepolia bridge demo's watcher heartbeat alarm (BridgeWatcherHeartbeatAlarm; missing data is breaching). "off"
+      only for a host that never runs the bridge demo (ferrata-bridge-start never ran there), where nothing publishes it.
+
+Conditions:
+  BridgeWatcherAlarmOn: !Equals [!Ref BridgeWatcherAlarm, "on"]
 
 Resources:
   ArtifactBucket:
@@ -86,6 +96,15 @@ Resources:
       ManagedPolicyArns:
         - !Sub "arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore"
       Policies:
+        # The bridge demo's watcher pages the operator itself: ferrata-bridge-pager publishes each critical alert of the
+        # watcher to the alert topic (an independent review of the monitor, 30 November 2026, H2). This topic only.
+        - PolicyName: alerts-publish
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: sns:Publish
+                Resource: !Ref AlertTopic
         # AmazonSSMManagedInstanceCore allows ssm:GetParameter(s) on every parameter of the account, other projects'
         # SecureStrings included (decryptable through alias/aws/ssm). Nothing on this host reads parameters.
         - PolicyName: no-parameters
@@ -365,6 +384,31 @@ Resources:
       AlarmActions: [!Ref AlertTopic]
       OKActions: [!Ref AlertTopic]
 
+  # The bridge demo's watcher (ferrata-bridge-monitor): the seconds since it last wrote its state file, which it does
+  # after every poll and around every transaction, published every minute by ferrata-status while the bridge runs on the
+  # host. A stopped, crash-looping or stuck watcher, or nothing published (the state file not visible, the status job or
+  # the host down), pages within 10 to 15 minutes; a candidate's challenge window on the Sepolia vault is an hour. The
+  # watcher's own alerts page at once through ferrata-bridge-pager (an independent review of the monitor, 30 November
+  # 2026, H2).
+  BridgeWatcherHeartbeatAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: BridgeWatcherAlarmOn
+    Properties:
+      AlarmName: ferrata-testnet-bridge-watcher-heartbeat
+      AlarmDescription: >-
+        The bridge demo's watcher has not written its state for 10 minutes, or nothing reports it: a wrong candidate
+        checkpoint would not be cancelled (journalctl -u ferrata-bridge-monitor, /var/log/ferrata/bridge-monitor.log).
+      Namespace: Ferrata/Testnet
+      MetricName: BridgeWatcherHeartbeatAgeSeconds
+      Statistic: Maximum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 600
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: breaching
+      AlarmActions: [!Ref AlertTopic]
+      OKActions: [!Ref AlertTopic]
+
   DiskAlarm:
     Type: AWS::CloudWatch::Alarm
     Properties:
@@ -398,7 +442,8 @@ Resources:
       OKActions: [!Ref AlertTopic]
 
   # The status page's critical alarms (status.json "alarms"): the leader without aged stake, attest-monitor's
-  # critical alerts, the node down. Warnings (a funded published test account, a disk) after 15 minutes.
+  # critical alerts, the bridge watcher's critical alerts and heartbeat, the node down. Warnings (a funded published test
+  # account, a disk) after 15 minutes.
   StatusCriticalAlarm:
     Type: AWS::CloudWatch::Alarm
     Properties:

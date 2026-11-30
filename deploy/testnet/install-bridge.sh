@@ -157,6 +157,9 @@ if [ ! -x "$OPT/venv-modal/bin/python3" ]; then python3 -m venv "$OPT/venv-modal
 # modal 1.5.1 and its dependencies, each wheel's sha256 pinned (host/modal-requirements.txt).
 "$OPT/venv-modal/bin/pip" install --quiet --disable-pip-version-check --require-hashes --only-binary=:all: \
   -r "$HERE/host/modal-requirements.txt"
+# An existing bridge.env brought to what the units below read (MONITOR_RPC_URL for the watcher, root's mode 600):
+# installed over one written before, the watcher's new unit would not start.
+bash "$OPT/bin/ferrata-bridge-env-migrate"
 install -m 644 "$HERE"/host/systemd/ferrata-bridge-*.service /etc/systemd/system/
 systemctl daemon-reload
 # The watcher's user exists now: let it read the node's API (its node view), with the other allowed users.

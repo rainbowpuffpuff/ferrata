@@ -5,7 +5,8 @@ root disk use, the counts of its critical and warning alarms) for the stack's al
 
 Reads only this host: the sequencer's JSON-RPC (head; the newest block final on Bedrock, from the block's own
 Bedrock status), the Logos Blockchain node's /cryptarchia/info, the updater's /health, attest-monitor's status file,
-the top-up log and the sequencer's start phase. Nothing secret is read or written.
+the top-up log, the sequencer's start phase, and the bridge watcher's log and its state file's age (bridge_watcher).
+Nothing secret is read or written.
 """
 import base64
 import json
@@ -63,6 +64,58 @@ def save(path, obj):
     os.replace(tmp, path)
 
 
+# The Sepolia bridge demo's watcher (ferrata-bridge-monitor.service, user ferrata-watcher). Its critical alerts reached
+# no one (an independent review of the monitor, 30 November 2026, H2). Its pager now publishes each to the alert topic at
+# once (ferrata-bridge-pager); this is the second route, through the stack's alarms, which also covers a pager that is
+# refused or not configured, and the watcher's heartbeat. While the bridge runs here (ferrata-bridge-start wrote
+# bridge.env): the seconds since the watcher last wrote its state file (it does after every poll and around every
+# transaction), BridgeWatcherHeartbeatAgeSeconds, not sent when the file cannot be seen (the alarm counts missing data as
+# breaching), and a critical alarm past BRIDGE_STALE_S; and each kind of critical line its log holds from the last
+# BRIDGE_RECENT_S (alerts are JSON lines with a wall-clock `ts`; `alert-undelivered` among them) as a critical alarm.
+BRIDGE_ENV = os.environ.get("FERRATA_BRIDGE_ENV", "/etc/ferrata/bridge.env")
+BRIDGE_STATE = os.environ.get("FERRATA_BRIDGE_WATCHER_STATE", "/var/lib/ferrata/bridge/watcher/monitor-state.json")
+BRIDGE_LOG = os.environ.get("FERRATA_BRIDGE_WATCHER_LOG", "/var/log/ferrata/bridge-monitor.log")
+BRIDGE_STALE_S = 600  # stack.yaml BridgeWatcherHeartbeatAlarm's threshold
+BRIDGE_RECENT_S = 900
+BRIDGE_LOG_TAIL = 256 * 1024
+
+
+def bridge_watcher(alarms):
+    """The bridge watcher's status for status.json (None when the bridge does not run here), with its alarms appended
+    to `alarms`."""
+    if not os.path.exists(BRIDGE_ENV):
+        return None
+    out = {"heartbeat_age_s": None, "critical": {}}
+    try:
+        out["heartbeat_age_s"] = max(0, round(NOW - os.stat(BRIDGE_STATE).st_mtime))
+    except OSError as e:
+        alarms.append({"level": "critical", "what": "bridge-watcher-no-heartbeat",
+                       "detail": f"the watcher's state file cannot be seen: {e.strerror}"})
+    else:
+        if out["heartbeat_age_s"] > BRIDGE_STALE_S:
+            alarms.append({"level": "critical", "what": "bridge-watcher-stale",
+                           "detail": f"the watcher last wrote its state {out['heartbeat_age_s']} s ago"})
+    for path in (BRIDGE_LOG + ".1", BRIDGE_LOG):  # logrotate's copytruncate: the newest lines may be in .1
+        try:
+            with open(path, "rb") as f:
+                f.seek(max(0, os.fstat(f.fileno()).st_size - BRIDGE_LOG_TAIL))
+                lines = f.read().decode("utf-8", "replace").splitlines()
+        except OSError:
+            continue
+        for line in lines:
+            try:
+                a = json.loads(line) if line.startswith("{") else None
+            except ValueError:
+                continue
+            if (isinstance(a, dict) and a.get("level") == "critical" and isinstance(a.get("ts"), (int, float))
+                    and NOW - a["ts"] <= BRIDGE_RECENT_S):
+                out["critical"][str(a.get("kind"))] = {k: (v[:160] if isinstance(v, str) else v) for k, v in a.items()
+                                                       if k in ("ts", "newState", "index", "tipId", "deadline", "error")}
+    for kind, a in sorted(out["critical"].items()):
+        alarms.append({"level": "critical", "what": f"bridge-monitor:{kind}", "detail": a})
+    return out
+
+
 ATTEST_DIR = os.environ.get("FERRATA_ATTEST_DIR", "/var/lib/ferrata/day1/keys/tx/attest")
 
 
@@ -94,6 +147,41 @@ def attestations():
             out.append({k: x for k, x in e.items() if x is not None})
         i += 1
     return out[::-1]
+
+
+# attest-monitor rewrites its status file at every poll, whether it read the instance or not. Older than this it says
+# nothing about the instance any more: three polls of the deployed unit (--interval 300).
+MONITOR_MAX_AGE_S = int(os.environ.get("FERRATA_MONITOR_MAX_AGE_S", "900"))
+
+
+def monitor_freshness(mon, mtime, now, max_age):
+    """attest-monitor's status judged by its age: (alarms, lag). Critical: a status that is missing or does not parse;
+    one the monitor has not rewritten for more than max_age seconds (its written_s, else the file's time: a monitor of
+    before wrote none), as when it stopped or hangs; one saying the instance could not be read (status unreadable) once
+    the last poll that read it (last_success_s) is older than max_age or unknown (within that, the monitor's own
+    instance-unreadable warning is listed). The lag is returned only from a fresh status that read the instance: an old
+    one must not hold AttestationLagAlarm off, which treats the metric's absence as breaching (an independent review of
+    the integrated monitor, 30 November 2026, M5: an unreadable instance left the last healthy status and its low lag)."""
+    def num(x):
+        return isinstance(x, (int, float)) and not isinstance(x, bool)
+
+    if not isinstance(mon, dict):
+        return [{"level": "critical", "what": "attest-monitor-status-unreadable",
+                 "detail": "attest-monitor's status file is missing or does not parse"}], None
+    written = mon.get("written_s") if num(mon.get("written_s")) else mtime
+    if not num(written) or now - written > max_age:
+        age = f"{round(now - written)} s ago" if num(written) else "at an unknown time"
+        return [{"level": "critical", "what": "attest-monitor-stale",
+                 "detail": f"attest-monitor last wrote its status {age} (limit {max_age} s): it stopped or hangs"}], None
+    if mon.get("status", "ok") != "ok":
+        last = mon.get("last_success_s")
+        if not num(last) or now - last > max_age:
+            since = f"for {round(now - last)} s" if num(last) else "since it started"
+            return [{"level": "critical", "what": "attest-monitor-unreadable",
+                     "detail": f"attest-monitor has not read the instance {since} (limit {max_age} s): "
+                               f"{mon.get('error_class')}: {str(mon.get('error'))[:160]}"}], None
+        return [], None
+    return [], next((mon[k] for k in ("lag_s", "lag_seconds") if num(mon.get(k))), None)
 
 
 def newest_final(head, known):
@@ -197,9 +285,13 @@ def main():
         for a in mon.get("alerts", []) or []:
             if isinstance(a, dict) and a.get("level") in ("warn", "critical"):
                 alarms.append({"level": a["level"], "what": f"attest-monitor:{a.get('alert') or a.get('kind')}", "detail": a.get("detail") or a})
-    lag = None
-    if isinstance(mon, dict):  # attest-monitor's status file: lag_s (the instance's finalized header behind the chain's)
-        lag = next((mon[k] for k in ("lag_s", "lag_seconds") if isinstance(mon.get(k), (int, float))), None)
+    try:
+        mon_mtime = os.path.getmtime(MONITOR)
+    except OSError:
+        mon_mtime = None
+    # The lag (the instance's finalized header behind the chain's) only from a fresh status that read the instance.
+    mon_alarms, lag = monitor_freshness(mon, mon_mtime, NOW, MONITOR_MAX_AGE_S)
+    alarms.extend(mon_alarms)
     st["attestation"]["programs"] = load("/srv/ferrata/www/programs.json", None)
     try:
         st["attestations"] = attestations()
@@ -225,6 +317,7 @@ def main():
         alarms.append({"level": "warn", "what": "data-disk", "detail": f"{st['host']['data_used_pct']} % used"})
     if st["host"]["root_used_pct"] > 80:  # the logs and the system live there
         alarms.append({"level": "warn", "what": "root-disk", "detail": f"{st['host']['root_used_pct']} % used"})
+    st["bridge_watcher"] = bridge_watcher(alarms)
     save(os.path.join(STATE, "status-memory.json"), mem)
     save(os.path.join(WWW, "status.json"), st)
     hist = load(os.path.join(WWW, "history.json"), [])
@@ -243,6 +336,8 @@ def main():
         data.append(f"MetricName=BedrockTipAgeSeconds,Value={st['bedrock']['tip_age_s']},Unit=Seconds")
     data.append(f"MetricName=DataDiskUsedPercent,Value={st['host']['data_used_pct']},Unit=Percent")
     data.append(f"MetricName=RootDiskUsedPercent,Value={st['host']['root_used_pct']},Unit=Percent")
+    if (st.get("bridge_watcher") or {}).get("heartbeat_age_s") is not None:
+        data.append(f"MetricName=BridgeWatcherHeartbeatAgeSeconds,Value={st['bridge_watcher']['heartbeat_age_s']},Unit=Seconds")
     # The status page's own alarms (a leader without stake, an attest-monitor alert, a funded published account...):
     # counted, so that CloudWatch can alarm on them too.
     data.append(f"MetricName=AlarmsCritical,Value={sum(1 for a in alarms if a.get('level') == 'critical')},Unit=Count")

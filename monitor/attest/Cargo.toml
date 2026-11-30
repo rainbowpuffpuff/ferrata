@@ -34,6 +34,8 @@ hex = "0.4"
 anyhow = "1"
 clap = { version = "4.5", features = ["derive"] }
 signal-hook = "0.3"
+# kill(2) of a command's process group at its deadline (child.rs), as the watchers' monitor does.
+libc = "0.2"
 
 [patch.crates-io]
 keccak = { git = "https://github.com/logos-blockchain/sponges", rev = "3a56e99771beedf04946eab21a4a62adc2951377" }

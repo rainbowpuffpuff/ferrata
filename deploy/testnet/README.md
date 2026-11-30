@@ -38,12 +38,13 @@ EC2 instance (Ubuntu 24.04, IMDSv2 only, encrypted gp3 root), encrypted gp3 data
 (`DeletionPolicy: Snapshot`) with daily Data Lifecycle Manager snapshots (7 kept), Elastic IP, security group with
 **80 and 443 only** (no port 22: SSH is disabled; administration through SSM Session Manager and Run Command), an
 instance role with `AmazonSSMManagedInstanceCore`, an explicit deny on every SSM parameter, writes to its own log
-groups and metric namespaces only and read-only access to `bundle/` and `hotfix/` of its artifact bucket, a private,
-encrypted, TLS-only S3 bucket for the source bundle, three log groups (30-day retention), EC2 auto-recover and
-auto-reboot alarms on the status checks, alarms on the network's own metrics (head stale, Bedrock halted, Bedrock
-finality lag, attestation lag (also when its monitor reports nothing), data and root disk, the status page's critical
-and warning alarms) and on egress (over 5 GB in an hour, 10 GB in a day), all notifying the SNS topic
-`ferrata-testnet-alerts` (output `AlertTopicArn`).
+groups and metric namespaces only, `sns:Publish` on its own alert topic only (the bridge watcher's pager) and read-only
+access to `bundle/` and `hotfix/` of its artifact bucket, a private, encrypted, TLS-only S3 bucket for the source bundle,
+three log groups (30-day retention), EC2 auto-recover and auto-reboot alarms on the status checks, alarms on the
+network's own metrics (head stale, Bedrock halted, Bedrock finality lag, attestation lag (also when its monitor reports
+nothing), the bridge watcher's heartbeat (also when nothing reports it; parameter `BridgeWatcherAlarm`, `off` only on a
+host without the bridge demo), data and root disk, the status page's critical and warning alarms) and on egress (over
+5 GB in an hour, 10 GB in a day), all notifying the SNS topic `ferrata-testnet-alerts` (output `AlertTopicArn`).
 
 ## Deploy from a clean account
 
@@ -72,6 +73,10 @@ it; nothing here prints one.
 
 - **Alerts:** the topic has no subscriber. Subscribe an address and confirm the e-mail it receives:
   `aws sns subscribe --region us-east-1 --topic-arn <AlertTopicArn> --protocol email --notification-endpoint <address>`.
+  The bridge watcher publishes to the same topic (below, "The Sepolia bridge demo"); it needs the topic's ARN on the host:
+  `deploy.sh sh 'echo FERRATA_ALERT_TOPIC_ARN=<AlertTopicArn> >> /etc/ferrata/bridge.env && systemctl restart
+  ferrata-bridge-monitor'`, after `install-bridge.sh` (which brings a `bridge.env` written before to what the
+  watcher's unit reads: `MONITOR_RPC_URL`, root's, mode 600; `ferrata-bridge-env-migrate`).
 - **Operate as a scoped role, not the account root:** an IAM role (or IAM Identity Center permission set) limited to
   this stack, its `Project=ferrata-testnet` resources and `ssm:SendCommand`/`ssm:StartSession` on the tagged instance.
 - **Account-wide guards:** `aws s3control put-public-access-block --account-id <account> --public-access-block-configuration
@@ -85,7 +90,7 @@ it; nothing here prints one.
 
 `install-bridge.sh BIN PROGRAMS_31 VAULT` puts in place, without starting anything: two throwaway Sepolia keys made on
 the host (`host/bin/ferrata-bridge-keys`: a watcher for `monitor`, a relayer; encrypted keystores, each user's own
-mode-700 directory, only the addresses printed), the binaries of "Artifacts" (each checked against a sha256 pinned in
+directory, mode 700 (the watcher's 711: searchable, not listable), only the addresses printed), the binaries of "Artifacts" (each checked against a sha256 pinned in
 the script), the RISC Zero 3.1 `release` and `checkpoint_b_0_3_5` programs (sha256 checked), the Modal SDK for the
 prover client (hash-locked, `host/modal-requirements.txt`), the units `ferrata-bridge-relayer`, `-monitor`, `-prover`
 (own users, each sandboxed to its own directory; the relayer's inbox is inside the relayer's directory and the prover
@@ -97,11 +102,19 @@ Then, in order: the owner funds the watcher and the relayer (about 0.05 Sepolia 
 `deploy_sepolia.py --params params.json --watchers <watcher> --freeze-authority <their key> --expect-vault <VAULT>`
 (`--dry` first); and one command starts the services: `ferrata-bridge-start --vault <VAULT>` (it reads the chain id,
 the vault's code, its slot 2 against `lezConfigId`, the deployment block and both balances, writes
-`/etc/ferrata/bridge.env`, enables and starts the three units; for a vault other than the one `bridge.env` named, it
+`/etc/ferrata/bridge.env` (root's, mode 600: it holds the RPC URL, which the watcher takes as `MONITOR_RPC_URL`, never on
+its command line), enables and starts the three units; for a vault other than the one `bridge.env` named, it
 first stops them and moves the relayer's `state/` and the watcher's `monitor-state.json` aside under the old vault's
 name, since both refuse another vault's). The prover client calls `prove_bytes` of the Modal app
 `ferrata-prover` deployed in a workspace that holds no secret, with that workspace's token in
-`/etc/ferrata/bridge-prover.env` (root, mode 600). The LEZ side follows the vault: `ferrata-bridge-lez-init --send`
+`/etc/ferrata/bridge-prover.env` (root, mode 600). The watcher's critical alerts (`cancel-failed`, `blind`,
+`would-cancel`, `late`, `finalized-wrong`, `poll-failed` after 5 minutes, ...) page the operator: its `--alert-cmd`,
+`host/bin/ferrata-bridge-pager`, publishes each to the alert topic named by `FERRATA_ALERT_TOPIC_ARN` in `bridge.env`
+(Owner steps, "Alerts"), and one the pager could not deliver is kept and retried by the monitor. Independently,
+`ferrata-status` turns each critical line of `bridge-monitor.log` from the last 15 minutes (`alert-undelivered` among
+them) into a critical alarm of the status page, and the age of the watcher's state file into
+`BridgeWatcherHeartbeatAgeSeconds` (the watcher's directory is mode 711 for that `stat`; it lists and opens nothing), which
+alarms past 10 minutes or when nothing is published. The LEZ side follows the vault: `ferrata-bridge-lez-init --send`
 (the bridge program's `Init` pairing the configuration with the vault's slot 2, and ETH's `Register`, under a finalized
 Sepolia header the zone's instance holds), and `ferrata-bridge-import.timer` imports the vault's deposit roots.
 
@@ -210,6 +223,13 @@ the claim's own `sendTransaction` through `/rpc` is in the access log with its a
 - `python3 -I deploy/testnet/tests/test_gateway_gasdrop.py`: the gateway's gas-drop routes (terms 404/200/503, the guest,
   a job into the inbox as 0640 named by its N, the same N again 409, malformed jobs 400, 413, the inbox cap and the
   per-IP, per-/24 and hourly caps 429), 26 checks.
+- `python3 -I deploy/testnet/tests/test_status_attest.py`: `ferrata-status` on attest-monitor's status file, which
+  the monitor rewrites at every poll (`status` ok or unreadable, `written_s`, `last_success_s`): a status missing,
+  not rewritten for more than `FERRATA_MONITOR_MAX_AGE_S` (900 s, three polls), or unreadable for longer is the
+  critical alarm `attest-monitor-status-unreadable`, `attest-monitor-stale` or `attest-monitor-unreadable` (counted
+  in `AlarmsCritical`), and `AttestationLagSeconds` is sent only from a fresh status that read the instance, so an
+  old healthy one cannot hold `AttestationLagAlarm` off; the script's `main()` run on a scratch tree with the
+  CloudWatch call recorded, not run.
 - `python3 -I deploy/testnet/tests/test_units.py`: the units read as files (the relayer's inbox and state on one
   mount, every bridge unit sandboxed, every unit's log created for logrotate, the node API guard) and, where
   `unshare -rm` is allowed, the EXDEV mechanism itself.

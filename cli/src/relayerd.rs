@@ -26,8 +26,11 @@
 //! **Exactly once across kills and lost connections** (RFP-022 R.06). The daemon sends one Ethereum transaction
 //! at a time. Before it is sent, `<state>/inflight.json` names it (what it does, the inbox job it books, its
 //! calldata and the nonce it takes), and its hash once the node has it; the record goes only once the effect is
-//! booked (the job moved to `done/`, the line written). Every round first resolves a record left by a killed or
-//! cut-off daemon: mined, it books what the transaction did (`"recovered": true`); still pending, the round waits;
+//! booked (the job moved to `done/`, the line written), and an effect is booked only once its transaction is
+//! `--confirmations` deep on the node's chain (a receipt a reorganisation removes meanwhile is not booked: the record
+//! stays and is resolved as below). Every round first resolves a record left by a killed or
+//! cut-off daemon: mined and deep enough, it books what the transaction did (`"recovered": true`); mined and not yet
+//! deep enough, or still pending, the round waits;
 //! lost (not mined and unknown to the node, its nonce unspent), the same call is sent again **with the same
 //! nonce**, so at most one of the two can ever be mined. Through `tx_sender_module` (`--send-via logos`) the record
 //! carries the request's id; a killed daemon drives its open request to its end, and what the module cannot account
@@ -196,21 +199,38 @@ pub struct Cli {
     /// once the node has lost it.
     #[arg(long, default_value_t = 180, global = true)]
     pub receipt_timeout: u64,
+    /// Blocks a transaction must be deep on the node's chain, its own block counted, before what it did is booked (its
+    /// job moved to done/, its record cleared, its line written); 1 books at the first receipt. Until then the record
+    /// stays in flight and nothing else is sent; a receipt a reorganisation removed or moved is not booked, and the record
+    /// is resolved as any other (still pending, lost and sent again with its nonce, or its effect found on the vault),
+    /// its job still in the inbox (an independent review's M1: a release booked at its first receipt and then reorganised
+    /// away stayed unpaid with its job in done/). Default: 3; 1 on a local anvil (an endpoint whose client version is
+    /// anvil's), whose automine makes no block without a transaction, so a deeper wait there never ends. A reorganisation
+    /// deeper than this is not covered.
+    #[arg(long, env = "FERRATA_CONFIRMATIONS", value_parser = clap::value_parser!(u64).range(1..), global = true)]
+    pub confirmations: Option<u64>,
     /// Seconds a plain-path transaction may stay pending before it is replaced at the same nonce with fees
     /// raised by 12.5%. Logos Core owns replacement on --send-via logos.
     #[arg(long, default_value_t = 180, global = true)]
     pub replace_after: u64,
-    /// Highest maxFeePerGas, in wei, a plain-path send or a replacement is signed with (default 100 gwei): a higher
-    /// estimate is lowered to it, and a send waits while the base fee and the priority fee alone are above it.
+    /// Highest maxFeePerGas, in wei, a send or a replacement is signed with (default 100 gwei): a higher estimate is
+    /// lowered to it, and a send waits while the base fee and the priority fee alone are above it. On --send-via logos
+    /// the request to tx_sender_module names the fee fields, which it signs at.
     #[arg(long, default_value_t = 100_000_000_000, global = true)]
     pub max_fee_per_gas: u128,
     /// Seconds a root import sent to LEZ may stay unapplied before it is planned again.
     #[arg(long, default_value_t = 600, global = true)]
     pub import_wait: u64,
     /// Seconds the daemon waits at start for its Ethereum endpoint to answer (an endpoint down at start is
-    /// waited for, not a reason to stop).
+    /// waited for, not a reason to stop). The whole start-up is bounded by it, a request that never comes back included
+    /// (at least one --rpc-timeout: with 0, one attempt).
     #[arg(long, default_value_t = 600, global = true)]
     pub startup_wait: u64,
+    /// Seconds one request to the Ethereum endpoint may take before it fails as the endpoint's (and is retried as any
+    /// such failure is): an endpoint that accepts a request and never answers it holds no round, receipt wait or start-up
+    /// for good (an independent review's M4). --receipt-timeout and --startup-wait bound their whole waits besides.
+    #[arg(long, env = "FERRATA_RPC_TIMEOUT", default_value_t = 30, value_parser = clap::value_parser!(u64).range(1..), global = true)]
+    pub rpc_timeout: u64,
     /// Where the relayer's Ethereum transactions go: `plain` (signed here, or by a local anvil with --unlocked, and
     /// sent over --eth-rpc; the default) or `logos` (Logos Core's `tx_sender_module`, signed by `keystore_module`
     /// through `signer_manager_module`; only when the relayer runs as `ferrata_relayer_module`). With `logos` and a
@@ -424,6 +444,22 @@ pub struct Inflight {
 /// [`Inflight::via`] for the route through `tx_sender_module`.
 const VIA_LOGOS: &str = "logos";
 
+/// `--confirmations` on a live network when it is not given.
+const DEFAULT_CONFIRMATIONS: u64 = 3;
+
+/// `--confirmations` when it is not given: 1 on a local anvil (its default chain id, 31337, or a client version that
+/// says so, read with retries), [`DEFAULT_CONFIRMATIONS`] otherwise.
+async fn default_confirmations(p: &DynProvider, chain_id: u64) -> u64 {
+    // A client that says it is not anvil gets the live default whatever its chain id (31337 is no proof of anvil: a
+    // review of this default); chain id 31337 decides only when the probe gets no answer.
+    match eth::retry_rpc(|| p.get_client_version()).await {
+        Ok(v) if v.to_ascii_lowercase().starts_with("anvil") => 1,
+        Ok(_) => DEFAULT_CONFIRMATIONS,
+        Err(_) if chain_id == 31_337 => 1,
+        Err(_) => DEFAULT_CONFIRMATIONS,
+    }
+}
+
 impl Inflight {
     pub fn path(state: &Path) -> PathBuf {
         state.join("inflight.json")
@@ -497,6 +533,8 @@ struct Daemon {
     wrap_command: Option<PathBuf>,
     /// `--receipt-timeout`, `--import-wait`.
     receipt_timeout: u64,
+    /// `--confirmations` (resolved: 1 on a local anvil when not given).
+    confirmations: u64,
     /// `--chain-id`, checked again before every signing or send route.
     chain_id: u64,
     /// `--replace-after`, `--max-fee-per-gas`.
@@ -577,9 +615,10 @@ impl Daemon {
         }
         let at = self.at.map_or(alloy::eips::BlockId::latest(), alloy::eips::BlockId::number);
         let tx = self.with_gas(tx, at, label).await?;
-        // tx_sender_module sets the fee fields itself: the check prices the same estimate the plain path would send
-        // with, but cannot bind the module's choice (the review's residual on this route).
-        let (max_fee, _) = self.fees().await?;
+        // The fee fields the check prices are the ones the request names, and tx_sender_module signs at them (as the
+        // caller's own, `Route::request_with_fees`). It chose them itself before, so neither --max-fee-per-gas nor the
+        // profitability check bound what it signed (an independent review's M2; C-3's residual on this route).
+        let (max_fee, priority) = self.fees().await?;
         self.check_release_profit(tx.gas, max_fee, release_fee)?;
         let gas = tx.gas;
         // Journaled as on the plain path (R.06): the record before the request, with the nonce the account takes next;
@@ -608,14 +647,16 @@ impl Daemon {
             from_block: self.at.unwrap_or(self.fence.block),
             via: Some(VIA_LOGOS.into()),
             request: None,
-            max_fee_per_gas: None,
-            max_priority_fee_per_gas: None,
+            // The fields the request names: a pinned resend must name more than them (below).
+            max_fee_per_gas: Some(max_fee),
+            max_priority_fee_per_gas: Some(priority),
             fee_wei: release_fee,
         };
         f.save(&self.state)?;
         let t0 = std::time::Instant::now();
         let (r2, vault, sent) = (route.clone(), self.r.vault, input.clone());
-        let opened = tokio::task::spawn_blocking(move || r2.open_with_gas(vault, &sent, label, None, gas))
+        let fees = Some((max_fee, priority));
+        let opened = tokio::task::spawn_blocking(move || r2.open_with_fees(vault, &sent, label, None, gas, fees))
             .await
             .map_err(|e| anyhow!("the request to Logos Core did not finish (kept in flight): {e}"))?;
         let id = match opened {
@@ -864,18 +905,56 @@ impl Daemon {
         Ok(())
     }
 
-    /// The receipt of `hash`, polled for `--receipt-timeout` seconds; transport errors meanwhile are waited out.
-    async fn wait_receipt(&self, hash: B256) -> Result<TransactionReceipt> {
-        let t0 = std::time::Instant::now();
-        loop {
-            if let Ok(Some(rc)) = self.p.get_transaction_receipt(hash).await {
-                return Ok(rc);
-            }
-            if t0.elapsed() > Duration::from_secs(self.receipt_timeout) {
-                bail!("{hash:#x} not mined within {} s: kept in flight, resolved next round", self.receipt_timeout);
-            }
-            tokio::time::sleep(Duration::from_millis(500)).await;
+    /// How deep `rc`'s block is on the node's chain, its own block counted: 0 when the node's block at that height is
+    /// not `rc`'s (a reorganisation moved or removed it) or is above its head. With `--confirmations 1` the receipt is
+    /// taken as it comes, and nothing more is read.
+    async fn depth(&self, rc: &TransactionReceipt) -> Result<u64> {
+        if self.confirmations <= 1 {
+            return Ok(1);
         }
+        let (Some(number), Some(hash)) = (rc.block_number, rc.block_hash) else { return Ok(0) };
+        let head = eth::retry_rpc(|| self.p.get_block_number()).await?;
+        let canonical = eth::retry_rpc(|| self.p.get_block_by_number(number.into())).await?.map(|b| b.header.hash);
+        Ok(if canonical == Some(hash) && head >= number { head - number + 1 } else { 0 })
+    }
+
+    /// The receipt of `hash` once it may be booked: `--confirmations` deep ([`Daemon::depth`]), the receipt and its
+    /// block read again at every poll, so one a reorganisation removed or moved meanwhile is not taken (an independent
+    /// review's M1: the first receipt was booked, and a release it no longer held stayed unpaid, its job in done/).
+    /// Polled for `--receipt-timeout` seconds; transport errors meanwhile are waited out. The timeout bounds the whole
+    /// wait, a request in progress included: the clock was read only after each request came back, so an endpoint that
+    /// accepted one and never answered held the round, and every duty behind it, for good (an independent review's
+    /// M4). Past it the record stays in flight and the next rounds resolve it.
+    async fn wait_receipt(&self, hash: B256) -> Result<TransactionReceipt> {
+        let mut seen = None;
+        let polls = async {
+            loop {
+                if let Ok(Some(rc)) = self.p.get_transaction_receipt(hash).await {
+                    match self.depth(&rc).await {
+                        Ok(depth) if depth >= self.confirmations => return rc,
+                        Ok(depth) => seen = Some((rc.block_number, depth)),
+                        Err(_) => {}
+                    }
+                    // Mined: the blocks above it come every few seconds.
+                    tokio::time::sleep(Duration::from_secs(2)).await;
+                    continue;
+                }
+                tokio::time::sleep(Duration::from_millis(500)).await;
+            }
+        };
+        let waited = tokio::time::timeout(Duration::from_secs(self.receipt_timeout), polls).await;
+        waited.map_err(|_| match seen {
+            Some((block, depth)) => anyhow!(
+                "{hash:#x} mined (block {}) but {depth} of --confirmations {} deep after {} s: kept in flight, booked \
+                 once deep enough",
+                block.map_or_else(|| "?".to_string(), |b| b.to_string()),
+                self.confirmations,
+                self.receipt_timeout
+            ),
+            None => {
+                anyhow!("{hash:#x} not mined within {} s: kept in flight, resolved next round", self.receipt_timeout)
+            }
+        })
     }
 
     /// The relayer's transaction with `f`'s nonce in the blocks since `f` was written (at most 2,000), and its
@@ -899,8 +978,9 @@ impl Daemon {
         Ok(None)
     }
 
-    /// Whether the effect of `f` is on the vault: for a nonce spent without a receipt for the recorded hash.
-    async fn effect_done(&self, f: &Inflight) -> Result<bool> {
+    /// Whether the effect of `f` is on the vault, as of block `at` (the latest if `None`): for a nonce spent without a
+    /// receipt for the recorded hash.
+    async fn effect_done(&self, f: &Inflight, at: Option<u64>) -> Result<bool> {
         let word = |k: &str| -> Result<B256> {
             k.split_once(':').map(|(_, w)| w).ok_or_else(|| anyhow!("key {k}"))?.parse().map_err(|e| anyhow!("{e}"))
         };
@@ -908,26 +988,45 @@ impl Daemon {
         Ok(match f.label.as_str() {
             "submitCandidate" => {
                 let new_state = word(&f.key)?;
-                !eth::view(p, vault, IRelayVault::candidatesCall { newState: new_state }, None)
+                !eth::view(p, vault, IRelayVault::candidatesCall { newState: new_state }, at)
                     .await?
                     .submittedAt
                     .is_zero()
-                    || eth::view(p, vault, IRelayVault::finalStateCall {}, None).await? == new_state
+                    || eth::view(p, vault, IRelayVault::finalStateCall {}, at).await? == new_state
             }
             // Finalised, not merely gone: a watcher's cancellation also empties the candidate's slot.
+            // In ranges of LOG_CHUNK blocks, as the candidates' scan: one query from the record's block to the head
+            // after a long outage could exceed an endpoint's range limit or --rpc-timeout at every attempt, and the
+            // recovery, with every duty behind it, failed at every round (an independent review of the relayer's fixes).
             "finalizeAttested" => {
                 use alloy::sol_types::SolEvent as _;
-                let filter = alloy::rpc::types::Filter::new()
-                    .address(vault)
-                    .event_signature(IVault::CheckpointFinalized::SIGNATURE_HASH)
-                    .topic2(word(&f.key)?)
-                    .from_block(f.from_block);
-                !eth::retry_rpc(|| p.get_logs(&filter)).await?.is_empty()
+                let new_state = word(&f.key)?;
+                let end = match at {
+                    Some(at) => at,
+                    None => eth::retry_rpc(|| p.get_block_number()).await?,
+                };
+                let mut start = f.from_block;
+                let mut found = false;
+                while start <= end && !found {
+                    let stop = start.saturating_add(relayer::LOG_CHUNK - 1).min(end);
+                    let filter = alloy::rpc::types::Filter::new()
+                        .address(vault)
+                        .event_signature(IVault::CheckpointFinalized::SIGNATURE_HASH)
+                        .topic2(new_state)
+                        .from_block(start)
+                        .to_block(stop);
+                    found = !eth::retry_rpc(|| p.get_logs(&filter)).await?.is_empty();
+                    if stop == end {
+                        break;
+                    }
+                    start = stop + 1;
+                }
+                found
             }
-            "release" => eth::view(p, vault, IVault::nullifierUsedCall { nullifier: word(&f.key)? }, None).await?,
+            "release" => eth::view(p, vault, IVault::nullifierUsedCall { nullifier: word(&f.key)? }, at).await?,
             "claimOwed" => {
                 let token: Address = f.key.split_once(':').map(|(_, t)| t).unwrap_or_default().parse()?;
-                eth::view(p, vault, IRelayVault::owedCall { payee: self.r.me, token }, None).await?.is_zero()
+                eth::view(p, vault, IRelayVault::owedCall { payee: self.r.me, token }, at).await?.is_zero()
             }
             _ => false,
         })
@@ -1137,6 +1236,17 @@ impl Daemon {
         }
         if let Some(hash) = f.hash {
             if let Some(rc) = eth::retry_rpc(|| self.p.get_transaction_receipt(hash)).await? {
+                // Booked only once deep enough (an independent review's M1); until then nothing else is sent.
+                let depth = self.depth(&rc).await?;
+                if depth < self.confirmations {
+                    log(
+                        &s,
+                        "inflight-confirming",
+                        json!({ "key": f.key, "nonce": f.nonce, "hash": hash, "block": rc.block_number, "depth": depth,
+                                "confirmations": self.confirmations }),
+                    );
+                    return Ok(false);
+                }
                 self.mined(&rc, f.nonce)?;
                 self.book_recovered(inbox, &f, Some(&rc), rc.status())?;
                 Inflight::clear(&self.state)?;
@@ -1145,17 +1255,46 @@ impl Daemon {
         }
         let latest = eth::retry_rpc(|| self.p.get_transaction_count(self.r.me).latest()).await?;
         if latest > f.nonce {
+            // Spent, but settled only once spent --confirmations deep: a reorganisation that removes the transaction
+            // that spent it unspends it (an independent review's M1). The vault is then read at that depth too.
+            let at = if self.confirmations > 1 {
+                let head = eth::retry_rpc(|| self.p.get_block_number()).await?;
+                let at = head.saturating_sub(self.confirmations - 1);
+                let deep = eth::retry_rpc(|| self.p.get_transaction_count(self.r.me).number(at)).await?;
+                if deep <= f.nonce {
+                    log(
+                        &s,
+                        "inflight-confirming",
+                        json!({ "key": f.key, "nonce": f.nonce, "hash": f.hash, "spentAbove": at,
+                                "confirmations": self.confirmations }),
+                    );
+                    return Ok(false);
+                }
+                Some(at)
+            } else {
+                None
+            };
             // The nonce is spent and no receipt names the recorded hash (the daemon was killed before it had the
             // hash, or sent the call again): the transaction mined under the nonce, found in the blocks since the
             // record, is this call when its calldata is; otherwise this call was never mined.
             match self.find_mined(&f).await? {
                 Some(rc) => {
+                    let depth = self.depth(&rc).await?;
+                    if depth < self.confirmations {
+                        log(
+                            &s,
+                            "inflight-confirming",
+                            json!({ "key": f.key, "nonce": f.nonce, "hash": rc.transaction_hash, "depth": depth,
+                                    "confirmations": self.confirmations }),
+                        );
+                        return Ok(false);
+                    }
                     self.mined(&rc, f.nonce)?;
                     log(&s, "inflight-found", json!({ "key": f.key, "nonce": f.nonce, "tx": rc.transaction_hash }));
                     self.book_recovered(inbox, &f, Some(&rc), rc.status())?;
                 }
                 None => {
-                    let done = self.effect_done(&f).await?;
+                    let done = self.effect_done(&f, at).await?;
                     log(&s, "inflight-nonce-spent", json!({ "key": f.key, "nonce": f.nonce, "effectOnVault": done }));
                     if done {
                         self.book_recovered(inbox, &f, None, true)?;
@@ -1229,7 +1368,35 @@ impl Daemon {
             return Ok(true);
         }
         if let Some(route) = self.logos.clone().filter(|r| logos && !r.fallback) {
-            return self.resend_pinned(inbox, f, route).await;
+            // tx_sender_module refuses a pinned send whose named fields are not more than 10% above those of its own
+            // request still pending at that nonce: priced only again, a release lost while fees were flat was refused
+            // at every round, with every later duty behind it (a fresh review of these fixes). Named at least 12.5%
+            // above the last fields it was asked for, within --max-fee-per-gas (as the plain path's replacement).
+            let fees = match (f.max_fee_per_gas, f.max_priority_fee_per_gas) {
+                (Some(old_max), Some(old_tip)) => {
+                    let (b_max, b_tip) = replacement_fees(old_max, old_tip, u128::MAX)?;
+                    let m = max_fee.max(b_max).min(self.max_fee_per_gas);
+                    let t = priority.max(b_tip).min(m);
+                    if m < b_max || t < b_tip {
+                        // The ceiling leaves no room for a request the module accepts: sending one it must refuse at
+                        // every round helps nothing (a review of this bump). It waits, said, for a higher ceiling.
+                        log(
+                            &s,
+                            "inflight-resend-at-ceiling",
+                            json!({ "key": f.key, "nonce": f.nonce, "needsMaxFeePerGas": b_max.to_string(),
+                                    "maxFeePerGas": self.max_fee_per_gas.to_string() }),
+                        );
+                        return Ok(false);
+                    }
+                    if m > max_fee && self.check_release_profit(Some(gas), m, f.fee_wei).is_err() {
+                        // Sent at a loss, as the plain path's replacement is: refusing it held every later duty.
+                        log(&s, "inflight-resend-at-a-loss", json!({ "key": f.key, "nonce": f.nonce, "maxFeePerGas": m.to_string() }));
+                    }
+                    (m, t)
+                }
+                _ => (max_fee, priority),
+            };
+            return self.resend_pinned(inbox, f, route, fees).await;
         }
         self.require_chain().await?;
         let sent = self
@@ -1259,18 +1426,36 @@ impl Daemon {
     /// A lost call of the route through `tx_sender_module`, with no key here: the same call again through the module,
     /// its nonce pinned to the record's, so that at most one of the two can ever be mined (the module takes a number
     /// nothing holds, or one whose transaction began to leave; it refuses one an unbroadcast request holds, and the
-    /// record then waits). `Ok(false)`: not settled this round.
-    async fn resend_pinned(&mut self, inbox: &Path, mut f: Inflight, route: crate::logos_send::Route) -> Result<bool> {
+    /// record then waits), at the fee fields `fees` priced now (`Route::request_with_fees`). `Ok(false)`: not settled
+    /// this round.
+    async fn resend_pinned(
+        &mut self,
+        inbox: &Path,
+        mut f: Inflight,
+        route: crate::logos_send::Route,
+        fees: (u128, u128),
+    ) -> Result<bool> {
         use crate::logos_send::Outcome;
         let s = self.sink.clone();
         let (r2, vault, input, label, nonce, gas) =
             (route.clone(), self.r.vault, f.input.clone(), f.label.clone(), f.nonce, f.gas);
-        let opened = tokio::task::spawn_blocking(move || r2.open_with_gas(vault, &input, &label, Some(nonce), gas))
-            .await
-            .map_err(|e| anyhow!("the request to Logos Core did not finish (kept in flight): {e}"))?;
+        // Kept before the module is asked: a crash after it accepted the request, before its id was saved, left the old
+        // fields, and every later resend asked for no more than the module's pending request (a review of this bump).
+        // Over-bumping after a crash before the request is the safe side. A request the module did not take (refused, or
+        // ended with nothing sent) puts the earlier fields back: kept raised, every refusal raised them 12.5% more, up to
+        // the ceiling, where the resend then waited for good (a review of this bump).
+        let asked_before = (f.max_fee_per_gas, f.max_priority_fee_per_gas);
+        (f.max_fee_per_gas, f.max_priority_fee_per_gas) = (Some(fees.0), Some(fees.1));
+        f.save(&self.state)?;
+        let opened =
+            tokio::task::spawn_blocking(move || r2.open_with_fees(vault, &input, &label, Some(nonce), gas, Some(fees)))
+                .await
+                .map_err(|e| anyhow!("the request to Logos Core did not finish (kept in flight): {e}"))?;
         let id = match opened {
             Ok(id) => id,
             Err(o) => {
+                (f.max_fee_per_gas, f.max_priority_fee_per_gas) = asked_before;
+                f.save(&self.state)?;
                 log(
                     &s,
                     "inflight-resend-refused",
@@ -1302,8 +1487,9 @@ impl Daemon {
                 Ok(true)
             }
             Outcome::NotSent(reason) => {
-                // This request ended with nothing sent; the earlier one stays what the record follows.
+                // This request ended with nothing sent; the earlier one stays what the record follows, with its fields.
                 f.request = earlier;
+                (f.max_fee_per_gas, f.max_priority_fee_per_gas) = asked_before;
                 f.save(&self.state)?;
                 log(
                     &s,
@@ -1321,6 +1507,47 @@ impl Daemon {
                 Ok(false)
             }
         }
+    }
+
+    /// What a round does with an inbox job it tried: done, deferred, or refused. A job whose transaction is out and not
+    /// yet resolved (mined but not `--confirmations` deep, a receipt not come within `--receipt-timeout`, a lost answer)
+    /// stays in the inbox with its record, however old it is: refusing it cleared the record, so a release that then
+    /// became deep stayed in `refused/` unbooked, and one a reorganisation removed was never sent again (an independent
+    /// review of the relayer's fixes, 30 November 2026). The record's resolution books it, as any recovery does.
+    fn settle_job(&self, file: &Path, outcome: Result<serde_json::Value>) -> Result<()> {
+        let s = &self.sink;
+        let name = file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let age = file_age(file);
+        let dir = match &outcome {
+            Ok(_) => "done",
+            Err(e) if Inflight::load(&self.state)?.is_some_and(|f| f.job.as_deref() == Some(name.as_str())) => {
+                log(
+                    s,
+                    "job-deferred",
+                    json!({ "job": name, "reason": format!("{e:#}"), "ageSecs": age, "inFlight": true }),
+                );
+                return Ok(());
+            }
+            // A root not final yet, a delay, a freeze, a cap, a transport failure: retried next round,
+            // until the job is older than --max-job-age.
+            Err(e) if relayer::temporary(&format!("{e:#}")) && age < self.max_job_age => {
+                log(s, "job-deferred", json!({ "job": name, "reason": format!("{e:#}"), "ageSecs": age }));
+                return Ok(());
+            }
+            Err(_) => "refused",
+        };
+        std::fs::create_dir_all(self.state.join(dir))?;
+        std::fs::rename(file, self.state.join(dir).join(&name))?;
+        // The line before the record goes: a daemon killed in between books the job again on restart
+        // (`"recovered": true`), so a booked job always has its line.
+        match outcome {
+            Ok(fields) => log(s, "job-done", json!({ "job": name, "result": fields })),
+            Err(e) => log(s, "job-refused", json!({ "job": name, "reason": format!("{e:#}") })),
+        }
+        if Inflight::load(&self.state)?.is_some_and(|f| f.job.as_deref() == Some(name.as_str())) {
+            Inflight::clear(&self.state)?;
+        }
+        Ok(())
     }
 
     async fn round(&mut self, inbox: &Path) -> Result<()> {
@@ -1358,30 +1585,8 @@ impl Daemon {
         };
         files.sort();
         for file in files {
-            let name = file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
             let outcome = self.job(&file, &v).await;
-            let age = file_age(&file);
-            let dir = match &outcome {
-                Ok(_) => "done",
-                // A root not final yet, a delay, a freeze, a cap, a transport failure: retried next round,
-                // until the job is older than --max-job-age.
-                Err(e) if relayer::temporary(&format!("{e:#}")) && age < self.max_job_age => {
-                    log(&s, "job-deferred", json!({ "job": name, "reason": format!("{e:#}"), "ageSecs": age }));
-                    continue;
-                }
-                Err(_) => "refused",
-            };
-            std::fs::create_dir_all(self.state.join(dir))?;
-            std::fs::rename(&file, self.state.join(dir).join(&name))?;
-            // The line before the record goes: a daemon killed in between books the job again on restart
-            // (`"recovered": true`), so a booked job always has its line.
-            match outcome {
-                Ok(fields) => log(&s, "job-done", json!({ "job": name, "result": fields })),
-                Err(e) => log(&s, "job-refused", json!({ "job": name, "reason": format!("{e:#}") })),
-            }
-            if Inflight::load(&self.state)?.is_some_and(|f| f.job.as_deref() == Some(name.as_str())) {
-                Inflight::clear(&self.state)?;
-            }
+            self.settle_job(&file, outcome)?;
         }
         if self.gas_drops_only {
             return Ok(());
@@ -1692,6 +1897,16 @@ impl Daemon {
                         "applied": true, "resolvedLater": resolved,
                     })),
                     DropStep::InFlight { reason } => bail!("in flight: {reason}"),
+                    // The drop account moved and no transaction says whose credit moved it: nothing is booked, and
+                    // the operator is told (an independent review's M3).
+                    DropStep::Unattributed { reason } => {
+                        log(
+                            &self.sink,
+                            "gas-drop-unattributed",
+                            json!({ "job": name, "nullifier": hx(&j.nullifier), "reason": reason }),
+                        );
+                        bail!("in flight (not attributed): {reason}")
+                    }
                     DropStep::GivenUp { why, sends } => {
                         log(
                             &self.sink,
@@ -1779,18 +1994,22 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
     if let (Some(rpc), None) = (&cli.sequencer, &cli.lez_devnet) {
         crate::lezver::require(rpc).await?;
     }
+    // Every request to the endpoint is bounded (--rpc-timeout), on the signing provider as on the plain one.
+    let rpc_timeout = Duration::from_secs(cli.rpc_timeout);
     let (p, me, unlocked) = match (&cli.keystore, &cli.password_file, cli.unlocked) {
-        (None, None, None) if cli.gas_drops_only => (eth::provider(&url)?, Address::ZERO, false),
+        (None, None, None) if cli.gas_drops_only => {
+            (eth::provider_with_timeout(&url, rpc_timeout)?, Address::ZERO, false)
+        }
         (None, None, None) if logos => {
             let me = cli.from.ok_or_else(|| anyhow!("--send-via logos needs --from (the keystore account)"))?;
-            (eth::provider(&url)?, me, false)
+            (eth::provider_with_timeout(&url, rpc_timeout)?, me, false)
         }
         (Some(ks), Some(pw), None) => {
             let signer = eth::keystore_signer(ks, pw)?;
             let me = signer.address();
-            (eth::signing_provider(&url, signer)?, me, false)
+            (eth::signing_provider_with_timeout(&url, signer, rpc_timeout)?, me, false)
         }
-        (None, None, Some(me)) => (eth::provider(&url)?, me, true),
+        (None, None, Some(me)) => (eth::provider_with_timeout(&url, rpc_timeout)?, me, true),
         _ => bail!("give --keystore and --password-file, or --unlocked on a local anvil, or --send-via logos --from"),
     };
     let r = Relayer { vault, me, accept_unpaid: cli.accept_unpaid };
@@ -1816,11 +2035,14 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
     }
     // The start-up reads, retried while the endpoint fails (it may be down, rate-limited or behind when the daemon
     // starts: R.06), up to --startup-wait seconds; a wrong chain, a node that is not anvil for --unlocked, or a
-    // vault that is not one stop it at once.
+    // vault that is not one stop it at once. The deadline holds for an attempt in progress too, not only between
+    // attempts: an endpoint that accepted a request and never answered held the loop before it read its clock (an
+    // independent review's M4). An attempt has at least one --rpc-timeout, so --startup-wait 0 still makes one.
     let t0 = std::time::Instant::now();
+    let deadline = tokio::time::Instant::from_std(t0 + Duration::from_secs(cli.startup_wait).max(rpc_timeout));
     let mut delay = 1u64;
     let (v, rule_b) = loop {
-        let attempt: Result<std::result::Result<(relayer::VaultView, bool), String>> = async {
+        let attempt = async {
             if unlocked {
                 // anvil answers anvil_nodeInfo; a public node does not, and must never be asked to sign.
                 if let Err(e) = p.raw_request::<_, serde_json::Value>("anvil_nodeInfo".into(), Vec::<u64>::new()).await
@@ -1846,8 +2068,11 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
                 }
                 Err(e) => Err(e),
             }
-        }
-        .await;
+        };
+        let attempt: Result<std::result::Result<(relayer::VaultView, bool), String>> =
+            tokio::time::timeout_at(deadline, attempt)
+                .await
+                .unwrap_or_else(|_| Err(anyhow!("no answer within {} s of the start", t0.elapsed().as_secs())));
         match attempt {
             Ok(Ok(x)) => break x,
             Ok(Err(stop_now)) => bail!(stop_now),
@@ -1857,7 +2082,7 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
                     "waiting-for-rpc",
                     json!({ "reason": format!("{e:#}"), "waitedSecs": t0.elapsed().as_secs() }),
                 );
-                tokio::time::sleep(Duration::from_secs(delay)).await;
+                tokio::time::sleep_until(deadline.min(tokio::time::Instant::now() + Duration::from_secs(delay))).await;
                 delay = (delay * 2).min(30);
             }
             Err(e) => {
@@ -1881,6 +2106,15 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
         })
     } else {
         None
+    };
+    // --confirmations' default: 3 on a live network; 1 on a local anvil, whose automine mines no block without a
+    // transaction, so a deeper wait would never end there. Anvil is known by its pinned chain id (31337, its default)
+    // or by its client version, read with retries (one transient failure of that probe chose 3 on anvil, where the
+    // first release then waited for good: an independent review of the relayer's fixes). An endpoint that does not
+    // say what it is counts as live.
+    let confirmations = match cli.confirmations {
+        Some(n) => n,
+        None => default_confirmations(&p, expected_chain_id).await,
     };
     std::fs::create_dir_all(&cli.state)?;
     // One daemon per state directory: two would each think the in-flight record theirs.
@@ -1934,6 +2168,7 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
         max_job_age: cli.max_job_age,
         wrap_command: cli.wrap_command.clone(),
         receipt_timeout: cli.receipt_timeout,
+        confirmations,
         chain_id: expected_chain_id,
         replace_after: cli.replace_after,
         max_fee_per_gas: cli.max_fee_per_gas,
@@ -1960,6 +2195,7 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
         json!({ "vault": vault, "relayer": me, "chainId": v.chain_id, "configId": v.cid, "finalState": v.final_state,
                 "gasDrops": zone_kind == Some("sequencer"), "zone": zone_kind, "importRoots": cli.import_roots,
                 "importEvery": cli.import_every, "maxGas": d.max_gas, "profitMarginBps": d.profit_margin_bps,
+                "confirmations": d.confirmations,
                 "tokenWeiPerUnit": d.token_rates.iter().map(|(t, (w, u))| (format!("{t:#x}"), format!("{w}/{u}")))
                     .collect::<std::collections::BTreeMap<_, _>>(),
                 "sendVia": d.logos.as_ref().map_or_else(|| json!("plain"), |r| json!({ "path": "logos",
@@ -2131,27 +2367,47 @@ mod tests {
         }
     }
 
-    /// C-7 on an actual node: a pending transaction is left alone before --replace-after, an
-    /// insufficient ceiling refuses to move the hash, and an allowed replacement keeps nonce and input.
-    #[tokio::test]
-    async fn pending_transaction_is_replaced_only_after_its_timeout_and_below_the_cap() {
-        use alloy::{consensus::Transaction as _, signers::local::PrivateKeySigner};
+    /// What a real-node test does when its anvil cannot be started: it fails, saying what to do, unless the run opted
+    /// out of the real-node tests explicitly (`FERRATA_SKIP_ANVIL_TESTS=1`, said on standard error). An unavailable
+    /// dependency is never a pass (an independent review's L1: the replacement test returned green without anvil, so a
+    /// host without it could break the replacement unnoticed).
+    fn anvil_unavailable(what: &str, why: &str, opted_out: bool) -> std::result::Result<(), String> {
+        if opted_out {
+            eprintln!("SKIPPED (FERRATA_SKIP_ANVIL_TESTS=1): {what}: {why}");
+            return Ok(());
+        }
+        Err(format!(
+            "{what} needs a local anvil, which did not start ({why}): install Foundry's anvil (foundryup; in CI the \
+             foundry-rs/foundry-toolchain step), or set FERRATA_SKIP_ANVIL_TESTS=1 to skip the real-node tests explicitly"
+        ))
+    }
+
+    /// A local anvil on a port of its own, and its URL; `None` only when the run opted out of the real-node tests
+    /// ([`anvil_unavailable`]).
+    async fn start_anvil(what: &str) -> Option<(Anvil, String)> {
         use std::process::{Command, Stdio};
+        let opted_out = std::env::var("FERRATA_SKIP_ANVIL_TESTS").as_deref() == Ok("1");
+        let unavailable = |why: String| match anvil_unavailable(what, &why, opted_out) {
+            Ok(()) => None,
+            Err(e) => panic!("{e}"),
+        };
         // The port is free when it is chosen, but another test's stand-in endpoint (bound to port 0 in this same
         // process) can take it before anvil does: the endpoint must answer as anvil, or another port is tried.
-        let mut started = None;
         for _ in 0..5 {
-            let Ok(listener) = std::net::TcpListener::bind("127.0.0.1:0") else { return };
+            let listener = match std::net::TcpListener::bind("127.0.0.1:0") {
+                Ok(l) => l,
+                Err(e) => return unavailable(format!("no loopback port: {e}")),
+            };
             let port = listener.local_addr().unwrap().port();
             drop(listener);
-            let Ok(child) = Command::new("anvil")
+            let child = match Command::new("anvil")
                 .args(["--port", &port.to_string(), "--silent"])
                 .stdout(Stdio::null())
                 .stderr(Stdio::null())
                 .spawn()
-            else {
-                eprintln!("anvil is not on PATH: pending replacement test not run");
-                return;
+            {
+                Ok(child) => child,
+                Err(e) => return unavailable(format!("anvil: {e}")),
             };
             let guard = Anvil(child);
             let url = format!("http://127.0.0.1:{port}");
@@ -2165,11 +2421,30 @@ mod tests {
                 tokio::time::sleep(Duration::from_millis(50)).await;
             }
             if version.is_some_and(|v| v.to_lowercase().contains("anvil")) {
-                started = Some((guard, url));
-                break;
+                return Some((guard, url));
             }
         }
-        let (_anvil, url) = started.expect("anvil did not start on a port of its own in five tries");
+        panic!("anvil did not start on a port of its own in five tries");
+    }
+
+    /// An independent review's L1: a real-node test whose anvil does not start fails with what to do; it is skipped only
+    /// on the explicit opt-out.
+    #[test]
+    fn a_missing_anvil_fails_the_real_node_tests_unless_they_are_skipped_explicitly() {
+        let missing = anvil_unavailable("the replacement test", "anvil: No such file or directory", false);
+        assert!(
+            missing.as_ref().is_err_and(|e| e.contains("FERRATA_SKIP_ANVIL_TESTS=1") && e.contains("foundry")),
+            "a missing anvil passed the test: {missing:?}"
+        );
+        assert_eq!(anvil_unavailable("the replacement test", "anvil: No such file or directory", true), Ok(()));
+    }
+
+    /// C-7 on an actual node: a pending transaction is left alone before --replace-after, an
+    /// insufficient ceiling refuses to move the hash, and an allowed replacement keeps nonce and input.
+    #[tokio::test]
+    async fn pending_transaction_is_replaced_only_after_its_timeout_and_below_the_cap() {
+        use alloy::{consensus::Transaction as _, signers::local::PrivateKeySigner};
+        let Some((_anvil, url)) = start_anvil("the pending replacement test").await else { return };
         let signer = PrivateKeySigner::random();
         let me = signer.address();
         let p = eth::signing_provider(&url, signer).unwrap();
@@ -2241,6 +2516,7 @@ mod tests {
             max_job_age: 0,
             wrap_command: None,
             receipt_timeout: 5,
+            confirmations: 1,
             chain_id,
             replace_after: 3600,
             max_fee_per_gas: old_max,
@@ -2288,6 +2564,70 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// An independent review's M1 on an actual node: a release mined but not --confirmations deep is not booked (the
+    /// send ends with its record in flight and its job in the inbox, and the next round waits); a reorganisation that
+    /// removes it keeps the record, which the next round finds lost and sends again with its nonce; the job is booked
+    /// once that transaction is deep enough: one transaction of the relayer's on the chain, the job in done/.
+    #[tokio::test]
+    async fn a_release_is_booked_only_once_deep_and_one_reorganised_away_is_sent_again() {
+        use alloy::signers::local::PrivateKeySigner;
+        let Some((_anvil, url)) = start_anvil("the reorganisation test").await else { return };
+        let signer = PrivateKeySigner::random();
+        let me = signer.address();
+        let plain = eth::provider(&url).unwrap();
+        let chain_id = plain.get_chain_id().await.unwrap();
+        let _: () = plain.raw_request("anvil_setBalance".into(), (me, U256::from(10u128.pow(19)))).await.unwrap();
+        let dir = std::env::temp_dir().join(format!("ferrata-relayerd-reorg-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let inbox = dir.join("inbox");
+        std::fs::create_dir_all(&inbox).unwrap();
+        std::fs::write(inbox.join("job-1.json"), b"{}").unwrap();
+        let lines = Arc::new(Mutex::new(Vec::<Value>::new()));
+        let captured = lines.clone();
+        let rpc = Rpc::new(0, 0).await; // only for daemon()'s fields; the provider is anvil's
+        let mut d = daemon(&rpc, "reorg", 1_000_000);
+        d.p = eth::signing_provider(&url, signer).unwrap();
+        d.r = Relayer { vault: Address::with_last_byte(0x42), me, accept_unpaid: false };
+        d.state = dir.clone();
+        d.chain_id = chain_id;
+        d.profit_margin_bps = None;
+        d.receipt_timeout = 3;
+        d.confirmations = 3;
+        d.sink = Arc::new(move |v| captured.lock().unwrap().push(v));
+        // Mined at once (automine), one block deep; no later block comes.
+        let input = Bytes::from_static(&[0xfe, 0x01]);
+        let first = d.send(input.clone(), "release", "release:0x01", Some("job-1.json"), None).await;
+        let error = first.expect_err("a release one block deep was booked (its job would go to done/)");
+        let reason = format!("{error:#}");
+        assert!(reason.contains("of --confirmations 3 deep") && relayer::temporary(&reason), "{reason}");
+        let hash = Inflight::load(&dir).unwrap().and_then(|f| f.hash).expect("kept in flight with its hash");
+        assert!(plain.get_transaction_receipt(hash).await.unwrap().is_some(), "it was mined");
+        assert!(!d.resolve_inflight(&inbox).await.unwrap(), "the next round waits for it to be deep enough");
+        assert!(lines.lock().unwrap().iter().any(|v| v["event"] == "inflight-confirming"));
+        assert!(inbox.join("job-1.json").exists() && !dir.join("done").join("job-1.json").exists());
+        // A reorganisation replaces its block with one without it (the chain as high as before).
+        let _: Value = plain.raw_request("anvil_reorg".into(), (1u64, Vec::<Value>::new())).await.unwrap();
+        assert!(plain.get_transaction_receipt(hash).await.unwrap().is_none(), "reorganised away");
+        // The next round: not mined, unknown, its nonce unspent: lost, sent again with its nonce, booked once deep.
+        d.receipt_timeout = 8;
+        let miner = plain.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(1_000)).await;
+            for _ in 0..2 {
+                let _: serde_json::Value = miner.raw_request("evm_mine".into(), ()).await.unwrap();
+            }
+        });
+        assert!(d.resolve_inflight(&inbox).await.unwrap(), "the record is resolved");
+        assert!(Inflight::load(&dir).unwrap().is_none());
+        assert!(dir.join("done").join("job-1.json").exists() && !inbox.join("job-1.json").exists(), "booked once");
+        let seen = lines.lock().unwrap().clone();
+        for event in ["inflight-lost", "inflight-resent", "job-done"] {
+            assert!(seen.iter().any(|v| v["event"] == event), "no {event} line: {seen:?}");
+        }
+        assert_eq!(plain.get_transaction_count(me).await.unwrap(), 1, "one transaction of the relayer's on the chain");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     const HASH: &str = "0x1111111111111111111111111111111111111111111111111111111111111111";
 
     #[derive(Clone)]
@@ -2303,6 +2643,10 @@ mod tests {
         raw: std::sync::Arc<Mutex<Vec<alloy::consensus::TxEnvelope>>>,
         /// `eth_getTransactionReceipt` answers null (a transaction the node lost).
         no_receipt: std::sync::Arc<std::sync::atomic::AtomicBool>,
+        /// Methods whose requests are accepted and never answered (the connection held open).
+        held: std::sync::Arc<Mutex<std::collections::BTreeSet<String>>>,
+        /// Every eth_getLogs range asked (fromBlock, toBlock); one over 10,000 blocks is refused, as many endpoints do.
+        log_ranges: std::sync::Arc<Mutex<Vec<(u64, u64)>>>,
     }
 
     struct Rpc {
@@ -2327,6 +2671,20 @@ mod tests {
                     "reward": [[format!("0x{:x}", 1_000_000u64)]]
                 }),
                 "eth_blockNumber" => json!("0x1"),
+                "web3_clientVersion" => json!("Geth/v1.15.0-stand-in"),
+                "eth_getLogs" => {
+                    let block = |k: &str| {
+                        u64::from_str_radix(request["params"][0][k].as_str().unwrap_or("0x0").trim_start_matches("0x"), 16)
+                            .unwrap_or_default()
+                    };
+                    let (from, to) = (block("fromBlock"), block("toBlock"));
+                    self.log_ranges.lock().unwrap().push((from, to));
+                    if to.saturating_sub(from) >= 10_000 {
+                        return json!({ "jsonrpc": "2.0", "id": request["id"],
+                                       "error": { "code": -32005, "message": "query exceeds max block range 10000" } });
+                    }
+                    json!([])
+                }
                 "eth_getTransactionByHash" => Value::Null,
                 "eth_sendRawTransaction" => {
                     use alloy::eips::eip2718::Decodable2718 as _;
@@ -2382,6 +2740,8 @@ mod tests {
                 chain_id: std::sync::Arc::new(std::sync::atomic::AtomicU64::new(31_337)),
                 raw: Default::default(),
                 no_receipt: Default::default(),
+                held: Default::default(),
+                log_ranges: Default::default(),
             };
             let server = state.clone();
             let task = tokio::spawn(async move {
@@ -2425,6 +2785,12 @@ mod tests {
                         else {
                             return;
                         };
+                        let method = request["method"].as_str().unwrap_or_default().to_string();
+                        if state.held.lock().unwrap().contains(&method) {
+                            state.calls.lock().unwrap().push(method);
+                            // Accepted, never answered: the connection stays open with nothing coming back.
+                            std::future::pending::<()>().await;
+                        }
                         let answer = serde_json::to_vec(&state.answer(&request)).unwrap();
                         let head = format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", answer.len());
                         let _ = stream.write_all(head.as_bytes()).await;
@@ -2468,6 +2834,7 @@ mod tests {
             max_job_age: 60,
             wrap_command: None,
             receipt_timeout: 2,
+            confirmations: 1,
             chain_id: 31_337,
             replace_after: 180,
             max_fee_per_gas: 100_000_000_000,
@@ -2483,6 +2850,95 @@ mod tests {
             logos: None,
             sink: Arc::new(|_| {}),
         }
+    }
+
+    /// An independent review of the relayer's fixes: a job older than --max-job-age whose release went out and is not
+    /// yet resolved (here: mined but not --confirmations deep within --receipt-timeout) was moved to refused/ and its
+    /// record cleared, so the release was booked nowhere (and, reorganised away, never sent again). It now stays in the
+    /// inbox with its record; a job with no transaction out is still refused at that age.
+    #[tokio::test]
+    async fn an_aged_job_whose_transaction_is_out_keeps_its_record_and_its_place() -> Result<()> {
+        let rpc = Rpc::new(426_340, 1_000_000_000).await;
+        let d = daemon(&rpc, "aged-in-flight", 600_000);
+        let inbox = d.state.join("inbox");
+        std::fs::create_dir_all(&inbox)?;
+        let job = inbox.join("0001-release.json");
+        std::fs::write(&job, b"{}")?;
+        let old = std::time::SystemTime::now() - Duration::from_secs(d.max_job_age + 3_600);
+        std::fs::File::options().write(true).open(&job)?.set_modified(old)?;
+        let record = Inflight {
+            key: "release:aged".into(),
+            label: "release".into(),
+            job: Some("0001-release.json".into()),
+            input: Bytes::from_static(&[1, 2, 3, 4]),
+            gas: Some(574_242),
+            nonce: 0,
+            hash: Some(B256::repeat_byte(0x11)),
+            at: 0,
+            from_block: 0,
+            via: None,
+            request: None,
+            max_fee_per_gas: None,
+            max_priority_fee_per_gas: None,
+            fee_wei: None,
+        };
+        record.save(&d.state)?;
+        let waiting = anyhow!("0x11.. mined (block 5) but 1 of --confirmations 3 deep after 2 s: kept in flight");
+        d.settle_job(&job, Err(waiting))?;
+        assert!(job.exists(), "an aged job whose transaction is out left the inbox");
+        assert!(Inflight::load(&d.state)?.is_some(), "its record was cleared before it was resolved");
+
+        // With no transaction of its own out, an aged job is refused as before.
+        Inflight::clear(&d.state)?;
+        d.settle_job(&job, Err(anyhow!("a root not final yet")))?;
+        assert!(!job.exists() && d.state.join("refused/0001-release.json").exists());
+        Ok(())
+    }
+
+    /// An independent review of the relayer's fixes: the recovery's look for a finalisation event was one eth_getLogs from
+    /// the record's block to the head; after a long outage that range exceeds an endpoint's limit (or --rpc-timeout) at
+    /// every attempt, and every duty behind the record stopped. It now reads LOG_CHUNK blocks at a time.
+    #[tokio::test]
+    async fn a_finalisation_is_looked_for_in_bounded_ranges() -> Result<()> {
+        let rpc = Rpc::new(426_340, 1_000_000_000).await;
+        let d = daemon(&rpc, "chunked-logs", 600_000);
+        let f = Inflight {
+            key: format!("finalizeAttested:{}", B256::repeat_byte(7)),
+            label: "finalizeAttested".into(),
+            job: None,
+            input: Bytes::new(),
+            gas: None,
+            nonce: 0,
+            hash: None,
+            at: 0,
+            from_block: 0,
+            via: None,
+            request: None,
+            max_fee_per_gas: None,
+            max_priority_fee_per_gas: None,
+            fee_wei: None,
+        };
+        assert!(!d.effect_done(&f, Some(25_000)).await?, "no finalisation event was served");
+        let ranges = rpc.state.log_ranges.lock().unwrap().clone();
+        assert_eq!(ranges, vec![(0, 9_999), (10_000, 19_999), (20_000, 25_000)]);
+        Ok(())
+    }
+
+    /// The same review: --confirmations' default read one client-version answer, and one transient failure of it chose
+    /// 3 on anvil, whose automine makes no block without a transaction: the first release waited for good. The probe is
+    /// retried; with no answer, anvil's chain id (31337) means 1 and any other chain 3; a client that answers it is not
+    /// anvil gets 3 whatever its chain id.
+    #[tokio::test]
+    async fn the_confirmations_default_is_one_on_anvil_whatever_its_probe_does() -> Result<()> {
+        let (url, _silent) = silent_endpoint().await;
+        let p = eth::provider_with_timeout(&url, Duration::from_millis(300))?;
+        assert_eq!(default_confirmations(&p, 31_337).await, 1, "anvil's chain id with a probe that never answers");
+        assert_eq!(default_confirmations(&p, 11_155_111).await, DEFAULT_CONFIRMATIONS, "a live chain, no answer");
+        // A client that answers it is not anvil gets the live default, even on chain id 31337 (a review of this default).
+        let rpc = Rpc::new(426_340, 1_000_000_000).await;
+        let q = eth::provider_with_timeout(&rpc.url, Duration::from_secs(5))?;
+        assert_eq!(default_confirmations(&q, 31_337).await, DEFAULT_CONFIRMATIONS, "a non-anvil client on 31337");
+        Ok(())
     }
 
     async fn release(d: &mut Daemon, fee: u64) -> Result<(TransactionReceipt, crate::logos_send::Via)> {
@@ -2688,6 +3144,92 @@ mod tests {
         assert_eq!(request["calls"][0]["gasLimit"], "574242", "{request}");
         assert_eq!(request["chainId"], 31_337, "{request}");
         assert_eq!(rpc.broadcast_count(), 0, "the module broadcast it, not the relayer");
+        Ok(())
+    }
+
+    /// An independent review's M2: on the route through tx_sender_module the module priced and signed the fee fields
+    /// itself, so neither --max-fee-per-gas nor the profitability check bound what a release cost. The request now names
+    /// the fee fields the check priced (maxFeePerGas within the ceiling), which the module signs at; a lost release sent
+    /// again through the module at its nonce names its fields priced again.
+    #[tokio::test]
+    async fn the_logos_route_asks_the_module_to_sign_the_priced_fee_fields() -> Result<()> {
+        let _serial = LOGOS_SERIAL.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let rpc = Rpc::new(426_340, 1_000_000_000).await;
+        let mut d = daemon(&rpc, "logos-fees", 1_000_000);
+        d.logos = Some(crate::logos_send::Route {
+            call: logos_fake,
+            chain_id: 31_337,
+            from: d.r.me,
+            purpose: "Ferrata relayer",
+            fallback: false,
+            approval_timeout: Duration::from_secs(5),
+        });
+        let last_send = || -> Value {
+            let seen = LOGOS_SEEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
+            let (_, args) = seen.iter().rev().find(|(m, _)| m == "send").expect("a send request").clone();
+            serde_json::from_str(args[0].as_str().expect("the request as a string")).unwrap()
+        };
+        LOGOS_SEEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clear();
+        release(&mut d, 10_000_000_000_000_000).await?;
+        // 2 x 1 gwei + 0.001 gwei, and 0.001 gwei: what the profitability check priced.
+        let request = last_send();
+        assert_eq!(request["maxFeePerGas"], "2001000000", "the module was left to choose the fees: {request}");
+        assert_eq!(request["maxPriorityFeePerGas"], "1000000", "{request}");
+        // Under a ceiling below the estimate the request names the ceiling.
+        Inflight::clear(&d.state)?;
+        d.max_fee_per_gas = 1_500_000_000;
+        d.send(Bytes::from_static(&[6]), "release", "release:capped", None, Some(U256::from(10u64.pow(16)))).await?;
+        let request = last_send();
+        assert_eq!(
+            (request["maxFeePerGas"].as_str(), request["maxPriorityFeePerGas"].as_str()),
+            (Some("1500000000"), Some("1000000"))
+        );
+        // A lost release sent again through the module, its nonce pinned: its fee fields priced again.
+        Inflight::clear(&d.state)?;
+        d.max_fee_per_gas = 100_000_000_000;
+        rpc.state.no_receipt.store(true, std::sync::atomic::Ordering::SeqCst);
+        let inbox = d.state.join("inbox");
+        std::fs::create_dir_all(&inbox)?;
+        Inflight {
+            key: "release:0x04".into(),
+            label: "release".into(),
+            job: None,
+            input: Bytes::from_static(&[4]),
+            gas: Some(574_242),
+            nonce: 7,
+            hash: Some(B256::repeat_byte(0x44)),
+            at: unix_now(),
+            from_block: 0,
+            via: Some(VIA_LOGOS.into()),
+            request: Some("r0".into()),
+            max_fee_per_gas: None,
+            max_priority_fee_per_gas: None,
+            fee_wei: Some(U256::from(10_000_000_000_000_000u64)),
+        }
+        .save(&d.state)?;
+        LOGOS_SEEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clear();
+        let _ = d.resolve_inflight(&inbox).await;
+        let request = last_send();
+        assert_eq!(request["nonce"], 7, "{request}");
+        assert_eq!(
+            (request["maxFeePerGas"].as_str(), request["maxPriorityFeePerGas"].as_str()),
+            (Some("2001000000"), Some("1000000"))
+        );
+        // A fresh review of these fixes: the module refuses a pinned resend that names no more than its pending
+        // request's fields; with fees flat, priced again only, the release was refused at every round. The resend now
+        // names at least 12.5% above the fields the record says were last asked for, within the ceiling.
+        let mut f = Inflight::load(&d.state)?.expect("kept in flight");
+        assert_eq!((f.max_fee_per_gas, f.max_priority_fee_per_gas), (Some(2_001_000_000), Some(1_000_000)));
+        f.request = Some("r1".into());
+        f.save(&d.state)?;
+        LOGOS_SEEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clear();
+        let _ = d.resolve_inflight(&inbox).await;
+        let request = last_send();
+        assert_eq!(
+            (request["maxFeePerGas"].as_str(), request["maxPriorityFeePerGas"].as_str()),
+            (Some("2251125000"), Some("1125000")),
+            "a pinned resend named no more than the module's pending request"
+        );
         Ok(())
     }
 
@@ -2962,6 +3504,101 @@ mod tests {
         assert!(format!("{error:#}").contains("serves chain 1, not the configured chain 31337"), "{error:#}");
         assert_eq!(rpc.broadcast_count(), 0, "nothing may be sent to the other chain");
         assert!(rpc.state.raw.lock().unwrap().is_empty());
+        Ok(())
+    }
+
+    /// An endpoint that accepts connections and requests and never answers any (an independent review's M4).
+    async fn silent_endpoint() -> (String, tokio::task::JoinHandle<()>) {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let task = tokio::spawn(async move {
+            // Held, not dropped: a closed connection would be an error at once, not a request left unanswered.
+            let mut held = Vec::new();
+            while let Ok((stream, _)) = listener.accept().await {
+                held.push(stream);
+            }
+        });
+        (url, task)
+    }
+
+    /// An independent review's M4: the providers had no request timeout, so a request to an endpoint that accepts it and
+    /// never answers never came back. Each now fails by its timeout, as a transport failure (retried as one).
+    #[tokio::test]
+    async fn a_request_to_a_silent_endpoint_fails_by_the_rpc_timeout() -> Result<()> {
+        use alloy::signers::local::PrivateKeySigner;
+        let (url, _silent) = silent_endpoint().await;
+        let second = Duration::from_secs(1);
+        for p in [
+            eth::provider_with_timeout(&url, second)?,
+            eth::signing_provider_with_timeout(&url, PrivateKeySigner::random(), second)?,
+        ] {
+            let t0 = std::time::Instant::now();
+            let read = tokio::time::timeout(Duration::from_secs(10), p.get_block_number()).await;
+            let error = read.expect("a request to a silent endpoint never came back").unwrap_err();
+            assert!(eth::transient(&error), "a timed-out request is the endpoint's failure, retried: {error}");
+            assert!(t0.elapsed() < Duration::from_secs(5), "{:?}", t0.elapsed());
+        }
+        Ok(())
+    }
+
+    /// An independent review's M4: the receipt wait read its clock only after each request came back, so a receipt
+    /// request never answered held the round, and every duty behind it, for good. The wait now ends by --receipt-timeout
+    /// whatever its requests do (the provider here has no request timeout at all), the record kept in flight; the next
+    /// round's reads fail by --rpc-timeout, the record still kept; once the endpoint answers, the record is resolved.
+    #[tokio::test]
+    async fn a_receipt_request_never_answered_holds_no_round_and_keeps_the_record() -> Result<()> {
+        let rpc = Rpc::new(426_340, 1_000_000_000).await;
+        rpc.state.held.lock().unwrap().insert("eth_getTransactionReceipt".into());
+        let mut d = daemon(&rpc, "silent-receipt", 600_000);
+        assert_eq!(d.receipt_timeout, 2);
+        let t0 = std::time::Instant::now();
+        let sent = tokio::time::timeout(Duration::from_secs(20), release(&mut d, 10_000_000_000_000_000)).await;
+        let error = sent.expect("the send was held by a receipt request that never came back").unwrap_err();
+        assert!(t0.elapsed() < Duration::from_secs(10), "the wait outlived --receipt-timeout: {:?}", t0.elapsed());
+        let reason = format!("{error:#}");
+        assert!(reason.contains("not mined within 2 s") && relayer::temporary(&reason), "{reason}");
+        assert_eq!(rpc.broadcast_count(), 1);
+        assert!(rpc.state.calls.lock().unwrap().iter().any(|m| m == "eth_getTransactionReceipt"));
+        let kept = Inflight::load(&d.state)?.expect("the transaction is kept in flight");
+        assert_eq!(kept.hash, Some(HASH.parse()?));
+        // The next round, on the daemon's own provider (--rpc-timeout 1): its read of the receipt fails, retried, and the
+        // round ends; nothing is booked or dropped.
+        d.p = eth::provider_with_timeout(&rpc.url, Duration::from_secs(1))?;
+        let inbox = d.state.join("inbox");
+        std::fs::create_dir_all(&inbox)?;
+        let t1 = std::time::Instant::now();
+        let next = tokio::time::timeout(Duration::from_secs(40), d.resolve_inflight(&inbox)).await;
+        assert!(next.expect("the next round was held by the silent endpoint").is_err());
+        assert!(t1.elapsed() < Duration::from_secs(20), "{:?}", t1.elapsed());
+        assert_eq!(Inflight::load(&d.state)?.and_then(|f| f.hash), Some(HASH.parse()?), "the record is kept");
+        // The endpoint answers again: the transaction is found mined, booked, and the record goes.
+        rpc.state.held.lock().unwrap().clear();
+        assert!(tokio::time::timeout(Duration::from_secs(20), d.resolve_inflight(&inbox)).await??);
+        assert!(Inflight::load(&d.state)?.is_none());
+        assert_eq!(rpc.broadcast_count(), 1, "nothing was sent again");
+        Ok(())
+    }
+
+    /// An independent review's M4: --startup-wait was checked only after an attempt's reads came back, so a silent
+    /// endpoint held the start for good. The start now ends by its wait, an attempt in progress included.
+    #[tokio::test]
+    async fn a_silent_endpoint_does_not_hold_the_start_past_the_startup_wait() -> Result<()> {
+        let (url, _silent) = silent_endpoint().await;
+        let dir = std::env::temp_dir().join(format!("ferrata-relayerd-silent-start-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let cli = Cli::try_parse_from([
+            "ferrata-relayer", "--eth-rpc", &url, "--chain-id", "31337", "--vault",
+            "0x0202020202020202020202020202020202020202", "--unlocked", "0x0101010101010101010101010101010101010101",
+            "--startup-wait", "1", "--rpc-timeout", "1", "--state", dir.to_str().unwrap(), "status",
+        ])
+        .unwrap();
+        let (_stop_tx, stop_rx) = tokio::sync::watch::channel(None);
+        let t0 = std::time::Instant::now();
+        let started = tokio::time::timeout(Duration::from_secs(20), run(cli, Arc::new(|_| {}), stop_rx)).await;
+        let error = started.expect("the start was held by a silent endpoint").unwrap_err();
+        assert!(t0.elapsed() < Duration::from_secs(10), "{:?}", t0.elapsed());
+        assert!(format!("{error:#}").contains("did not answer within 1 s"), "{error:#}");
+        let _ = std::fs::remove_dir_all(&dir);
         Ok(())
     }
 }

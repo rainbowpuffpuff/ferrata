@@ -131,10 +131,12 @@ fn job(inbox: &Path, name: &str, v: Value) -> Result<()> {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+#[ignore = "reads public Sepolia state for its fork: cli/tests/relayer.sh runs it (--ignored, FERRATA_RELAYER_FORK=1)"]
 async fn relayer_on_a_sepolia_fork_with_crown_live_1_proofs() -> Result<()> {
+    // Ignored by a plain `cargo test` (listed as ignored, not passed); run without its setting it fails, saying so (an
+    // independent review's L1: it returned green unless asked for).
     if std::env::var("FERRATA_RELAYER_FORK").as_deref() != Ok("1") {
-        eprintln!("skipped: set FERRATA_RELAYER_FORK=1 (cli/tests/relayer.sh)");
-        return Ok(());
+        bail!("FERRATA_RELAYER_FORK is not 1: run cli/tests/relayer.sh (it reads public Sepolia state for the fork)");
     }
     let run = repo().join("e2e/runs/crown-live-1");
     let work = PathBuf::from(std::env::var("FERRATA_RELAYER_WORK").unwrap_or_else(|_| "target/relayer-fork".into()));

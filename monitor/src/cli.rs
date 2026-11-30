@@ -83,9 +83,15 @@ pub struct RunArgs {
     /// Rule (B): the channel id, to audit the attestors' published final-tier messages and certificates.
     #[arg(long)]
     pub channel_id: Option<H32>,
-    /// Seconds a sent transaction may stay unmined before the poll gives up on it (alerted; retried).
+    /// With --send-via logos: seconds a transaction may stay unmined before the poll gives up on it (alerted;
+    /// retried). A plain transaction is never waited for inside a poll: it is looked at again at every poll and
+    /// replaced at its nonce (both fees 12.5% higher, or the node's estimate) once unmined for 24 s.
     #[arg(long, default_value_t = 180)]
     pub tx_timeout: u64,
+    /// The highest maxFeePerGas, in gwei, a plain transaction is signed with, first send or replacement.
+    #[arg(long, default_value_t = (crate::chain::DEFAULT_MAX_FEE_PER_GAS / 1_000_000_000) as u64,
+          value_parser = clap::value_parser!(u64).range(1..))]
+    pub max_fee_per_gas: u64,
     /// Decide and alert; send no transaction.
     #[arg(long)]
     pub dry_run: bool,
@@ -142,6 +148,7 @@ pub fn signer(a: &RunArgs) -> Result<Option<PrivateKeySigner>> {
 pub async fn run(a: RunArgs, stop: Option<tokio::sync::watch::Receiver<bool>>) -> Result<()> {
     let mut chain = Chain::connect(&a.rpc, a.vault, a.chain_id, signer(&a)?)?;
     chain.tx_timeout = Duration::from_secs(a.tx_timeout);
+    chain.max_fee_per_gas = u128::from(a.max_fee_per_gas) * 1_000_000_000;
     let chain_id = chain.require_chain().await?;
     if a.send_via == "logos" {
         let call = crate::logos_send::installed()

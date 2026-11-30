@@ -125,7 +125,12 @@ target/release/monitor run --rpc http://127.0.0.1:8545 --vault 0x… --chain-id 
   `started`, `stopped`, `candidate-passed`, `candidate-waiting`, `cancelled`, `cancel-failed`, `late`,
   `would-cancel`, `blind`, `candidate-resubmitted`, `persistent-candidate`, `paused`, `would-pause`,
   `final-tier-stalled`, `finalized-wrong`, `revoked`, `revoke-failed`, `checkpoints-revoked`,
-  `attestation-finding`, `node-unreadable`, `rpc-read-disagreement`, `cancellation-undone`, `poll-failed`, `alert-undelivered`.
+  `attestation-finding`, `node-unreadable`, `rpc-read-disagreement`, `cancellation-undone`, `poll-failed`, `alert-undelivered`;
+  for the plain path's transactions `transaction-sent` (info), `transaction-replaced`, `transaction-reverted` and
+  `transaction-nonce-taken` (warnings), `transaction-at-fee-ceiling`, `transaction-drive-failed` and `pause-failed`
+  (critical); for revocations, the pause and finalisations `revocation-undone`, `revocation-recheck-failed`,
+  `pause-undone` and `pause-recheck-failed` (critical) and `finalization-replaced` (warning); `journal-mismatch` and
+  `journal-digest-unchecked` (critical: below).
   - An alert the log or the alert command did not take (a failed write, a command that failed or hung) stays in the
     state file and is tried again after 15 s, 30 s, ... at most 10 minutes, until both took it once; after three
     failed attempts `alert-undelivered` is written to standard error and the log.
@@ -139,10 +144,31 @@ target/release/monitor run --rpc http://127.0.0.1:8545 --vault 0x… --chain-id 
     every pending candidate from the vault before it acts.
   - Each cancellation is counted once, keyed by its transaction. A replayed submission counts only
     the cancellations before it.
+  - A submission read again at the same log position is the same one only when every journal field is. A candidate
+    is decided only when its event's journal (FerrataVault's 17 words, or FerrataVaultV040's 18 with the prover the
+    vault stored) hashes to the `journalDigest` the vault stored for it (`lezConfigId`, `nMin` and `tMin` are read
+    once, and again at every poll until they are read); otherwise `journal-mismatch` (critical), no verdict, and the
+    logs from its submission are read again at the next poll. While those getters cannot be read, candidates are judged
+    unchecked and `journal-digest-unchecked` (critical) is raised every 5 minutes.
   - An OS lock on `<state>.lock` allows one monitor per state file. The lock is released when the
     process ends, even by SIGKILL.
-  - A sent transaction that is not mined within `--tx-timeout` (180 s) does not stop the loop. The
-    next poll looks at the vault again.
+  - A plain transaction (a cancellation, the pause, a revocation) is signed by the monitor and kept in the state
+    file before it is sent, so a send whose answer is lost, or a crash, leaves it known; the poll does not wait
+    for its receipt, so the next candidate is decided at once, and a new transaction never takes the nonce of one
+    still kept. Every poll looks for the receipt: one the node does not know is sent again as it is (after a failed
+    send at the next poll, otherwise 12 s after its last try); one the node holds unmined for 24 s, or refused for
+    its price, is replaced at its own nonce, the same call with both fee fields 12.5% higher (or the node's estimate,
+    if higher), up to `--max-fee-per-gas` (1,000 gwei; at the ceiling `transaction-at-fee-ceiling`, critical, every
+    hour, and it is still sent again as it is). One refused for anything else (no funds) keeps its fees and is sent
+    again as it is at the next poll, also while the node holds an older transaction of its nonce. A reverted
+    transaction, one whose nonce another transaction of the key took, or one another key signed is dropped and the
+    duty decided again; the checkpoint pause, once wanted, is asked for at every poll until it is mined or the vault
+    is paused, and a mined pause (its transaction's receipt: a lift by the freeze authority stays lifted) or
+    revocation is read again at every poll until it is `--reorg-margin` blocks deep (one a reorganisation took away
+    is sent, or audited, again). A look, resend or replacement that
+    fails is `transaction-drive-failed` (critical, at most once per duty, step and 5 minutes). Through Logos Core
+    (`--send-via logos`) the module chooses the fees and the poll still waits for its receipt, at most
+    `--tx-timeout` (180 s).
 - **Offline verdict.** `monitor check --rule B --candidate c.json --node file:view.json --now T`
   prints the verdict.
 
@@ -239,7 +265,8 @@ behind it; with the code before each fix, none was).
   - It is not built because no recorded `getBlock` response exists to test a decoder against. The lab
     driver's `chain.tsv` is the tested path.
 - The computation of `states` from the node's own blocks (the checkpoint program's state at a tip).
-- Fee bumping of a stuck transaction (today: the receipt timeout and an alert).
+- Fee bumping on the Logos route (`--send-via logos`: the module's receipt timeout and an alert; the plain path
+  replaces a stuck transaction at its nonce, above).
 - The attestation side's `monitor` duties (comparing records with several providers; the
   weak-subjectivity alarm, `docs/design/attestation.md` §3.6): another program, [`attest/`](attest/README.md).
 - A run against a public network (the fork reads Sepolia, but the monitor's transactions stay on the fork).

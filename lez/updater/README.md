@@ -166,17 +166,29 @@ needs nothing saved: a transaction is either on chain or not, and the next start
    is found by its id, which hashes the update, `signature_slot` included; so a job opened for a copy of an update the
    updater's sources never served (another beacon node's, or a re-dated one) is found too, recognized as the same update
    for the store by where it leaves it, and joined (`tests/copies.rs`). The `Open`s read are queued and at most
-   `MAX_LEARN_PER_ROUND` (64) judged a round (the queue holds `MAX_PENDING_OPENS`, 256; the first read after a start
-   goes back to the follower's start); a learned update whose job is open is marked open before it is remembered, so a
-   batch of copies cannot push the leading one out of `known` (at most twice `MAX_KNOWN` entries in all); a period
-   update's `Open` whose full committee the updater holds nowhere yet stays queued until it does or the update no
-   longer moves the store; an `Open` encoded in a layout above the one served is not learned. Limits (a review's, not
-   fixed): a send is not held for `Open`s still queued, which are judged oldest first, moot ones included, and dropped
-   unjudged beyond 256: after a restart over a long history, or under a flood of `Open`s, a step can go out before a
-   leading job queued behind them is learned; past twice `MAX_KNOWN` entries an open job's update can be pushed out
-   before its job is read; a learned job is joined only in a round in which the sources serve a useful update. `/health` says
-   `degraded` after five rounds in a row in which the instance's transactions could not be read
-   (`_transactions_unread_rounds`, `_opens_dropped_total`). On the sequencer backend a read is checked against the follower of the final blocks, so the
+   `MAX_LEARN_PER_ROUND` (64) judged a round, the unread ones first and each at most once a round
+   (`_opens_judged_total`); the unread queue holds `MAX_PENDING_OPENS` (256): a read queues no more `Open`s than it has
+   room for and leaves the rest to be taken in later rounds, from the same block, so none is dropped unread (the first
+   read after a start goes back to the follower's start; an `Open` whose update no longer moves the store is set aside
+   at intake, not queued or counted as judged, since no job of it can be open on the store). No step is sent while a
+   queued `Open` is not judged yet, or more are left to read: a leading job's `Open` queued behind others cannot be missed by the check just before
+   sending. A learned update whose job is open is marked open before it is remembered, so a batch of copies cannot push
+   the leading one out of `known` (at most twice `MAX_KNOWN` entries in all). A period update's `Open` whose full
+   committee the updater holds nowhere yet is deferred: judged again once a round until the committee is found (the
+   store's committees, a period update its sources serve that the program accepts) or the update no longer moves the
+   store; meanwhile its job, read from the `Open`'s compact encoding, is waited for as any other job open on the store,
+   and joined only once its update is learned. The deferred queue holds 256 too, the oldest dropped first
+   (`_opens_dropped_total`). An `Open` encoded in a layout above the one served is not learned. Limits: once one is
+   left unread, `Open`s arriving at 64 or more a round hold every send for as long as they keep coming (65 applied
+   `Open`s in one reading held it one round in the tests; each costs its sender an `Open`'s fee), and so, after a
+   restart, do the history's `Open`s whose updates still move the store; a read is paged by the updater, not by the
+   backend, which returns every message after the cursor each time, so a large backlog is read again (and its set-aside
+   `Open`s decoded again) at every round until it is taken; a deferred job that does not move (a forged update's, or an honest one whose opener stopped) is
+   passed after `join_wait_rounds`, so a valid one passed so, or dropped past 256 deferred `Open`s, can still have a job
+   opened beside it; past twice `MAX_KNOWN` entries an open job's update can be pushed out before its job is read; a
+   learned job is joined only in a round in which the sources serve a useful update. `/health` says `degraded` after
+   five rounds in a row in which the instance's transactions could not be read (`_transactions_unread_rounds`,
+   `_opens_dropped_total`). On the sequencer backend a read is checked against the follower of the final blocks, so the
    account of a job a block not yet final changed fails to read ("the sequencer and the follower disagree"): such a job
    is waited for as one that just moved (`_waits_for_unreadable_jobs_total`); any other failed read ends the round in
    an error, as before. Another job *leads* this one when the chain holds more of its steps, or as many and its update

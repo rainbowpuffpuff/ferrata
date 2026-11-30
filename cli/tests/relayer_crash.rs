@@ -44,8 +44,9 @@
 //! transaction; the relayer's nonce equal to the number of its effects; none of its transactions reverted.
 //! Results: `FERRATA_CRASH_RESULTS` (JSON).
 //!
-//! Runs only with `FERRATA_RELAYER_CRASH=1` (`cli/tests/relayer-crash.sh`), Foundry's anvil and forge, and
-//! `vault/lib` installed.
+//! Ignored by a plain `cargo test` (listed as ignored, not passed); `cli/tests/relayer-crash.sh` runs it with `--ignored`
+//! and `FERRATA_RELAYER_CRASH=1`, Foundry's anvil and forge, and `vault/lib` installed. Run without that setting it
+//! fails, saying so: an unavailable dependency is never a pass (an independent review's L1).
 
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -479,10 +480,12 @@ async fn kill_at(w: &mut World, case: char, want: [u8; 4], what: &str) -> Result
 }
 
 #[tokio::test(flavor = "multi_thread")]
+#[ignore = "the crash suite: cli/tests/relayer-crash.sh runs it (--ignored, FERRATA_RELAYER_CRASH=1, anvil, forge)"]
 async fn relayer_killed_and_cut_off_does_each_job_once() -> Result<()> {
     if std::env::var("FERRATA_RELAYER_CRASH").is_err() {
-        eprintln!("skipped: FERRATA_RELAYER_CRASH is not set (cli/tests/relayer-crash.sh runs it)");
-        return Ok(());
+        bail!(
+            "FERRATA_RELAYER_CRASH is not set: run cli/tests/relayer-crash.sh (it builds the stand-ins and the vault)"
+        );
     }
     let dir = scratch();
     let port = 18645u16;

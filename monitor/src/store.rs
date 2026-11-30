@@ -18,7 +18,7 @@ use anyhow::{ensure, Context, Result};
 use serde::{Deserialize, Serialize};
 
 use crate::alert::Level;
-use crate::chain::OnChain;
+use crate::chain::{InFlight, OnChain};
 use crate::check::{Candidate, Verdict};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -112,6 +112,14 @@ pub struct Store {
     pub finalized: BTreeMap<u64, String>,
     /// Finalised checkpoints waiting for their audit: index -> the candidate (journal fields).
     pub to_audit: BTreeMap<u64, Candidate>,
+    /// The `CheckpointFinalized` event last read at each index: an outcome in `finalized` is that event's, and an event
+    /// read with other fields at the index (a reorganisation replaced it) is audited again (an independent review's H3).
+    #[serde(default)]
+    pub finalized_by: BTreeMap<u64, Candidate>,
+    /// Revoked checkpoints whose revocation is not yet `--reorg-margin` blocks deep: index -> the block it was mined in
+    /// (or read in). Read again at every poll; one a reorganisation took away goes back to its audit (H3).
+    #[serde(default)]
+    pub revoked_at: BTreeMap<u64, u64>,
     /// Keys of alerts already raised (one alert per fact).
     pub alerted: BTreeSet<String>,
     /// Raised alerts not yet delivered to every sink, by key ([`Undelivered`]).
@@ -120,6 +128,19 @@ pub struct Store {
     /// The last raised alert's [`Undelivered::seq`].
     #[serde(default)]
     pub alert_seq: u64,
+    /// Plain transactions broadcast and not yet seen mined, by duty (`cancel:<newState>`, `pause`,
+    /// `revoke:<index>`): looked at every poll, replaced at their nonce while unmined (an independent review's H1).
+    #[serde(default)]
+    pub inflight: BTreeMap<String, InFlight>,
+    /// Why the checkpoint pause is wanted and not yet seen on the vault (a state cancelled `--pause-after-cancels`
+    /// times): asked for at every poll until it is mined or the vault is paused already.
+    #[serde(default)]
+    pub pause_wanted: Option<String>,
+    /// This monitor's last pause, mined: its block, why, and its transaction, whose receipt is read again until it is
+    /// `--reorg-margin` blocks deep (a pause the freeze authority lifts stays lifted: only a pause a reorganisation
+    /// took away is sent again).
+    #[serde(default)]
+    pub pause_landed: Option<(u64, String, String)>,
     /// The lowest final height across the node views, and the chain time it last rose (stall watch).
     pub final_height: u64,
     pub final_height_since: u64,
