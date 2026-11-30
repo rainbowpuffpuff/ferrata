@@ -169,7 +169,7 @@ def v040_host(t):
     (t / "etc-ferrata").mkdir()
     return {**os.environ, "PATH": f"{t / 'bin'}:{os.environ['PATH']}", "FERRATA_LEZ_TAG": "v0.4.0",
             "FERRATA_LEZ_TAG_FILE": str(t / "no-host-record"), "FERRATA_BRIDGE_DIR": str(t / "bridge"),
-            "FERRATA_BRIDGE_ENV": str(t / "etc-ferrata" / "bridge.env")}
+            "FERRATA_BRIDGE_ENV": str(t / "etc-ferrata" / "bridge.env"), "FERRATA_FAUCET_ACCOUNTS": str(t / "no-faucet-accounts.json")}
 
 
 def install(t, env):

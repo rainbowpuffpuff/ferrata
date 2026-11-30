@@ -81,7 +81,7 @@ def site(root, v2, clients="bundle", served_bridge=True):
     return www, stage, here, served
 
 
-def run(www, stage, here, served, tag=None, bridge=None, args=None):
+def run(www, stage, here, served, tag=None, bridge=None, args=None, faucet=None):
     """web-config.py on the stand-in site; the host's bridge records (bridge.env, config.json) are BRIDGE's, a directory
     (none there by default: no bridge started), never this machine's /etc or /var."""
     env = os.environ.copy()
@@ -90,7 +90,8 @@ def run(www, stage, here, served, tag=None, bridge=None, args=None):
         env["FERRATA_LEZ_TAG"] = tag
     bridge = bridge or (www.parent / "no-bridge")
     env.update(FERRATA_BRIDGE_DIR=str(bridge), FERRATA_BRIDGE_ENV=str(bridge / "bridge.env"),
-               FERRATA_LEZ_TAG_FILE=str(www.parent / "no-host-record"))
+               FERRATA_LEZ_TAG_FILE=str(www.parent / "no-host-record"),
+               FERRATA_FAUCET_ACCOUNTS=str(faucet or (www.parent / "no-faucet-accounts.json")))
     argv = args or [str(www), "net.example", str(here), "50", str(stage), str(served)]
     return subprocess.run([sys.executable, "-I", str(SCRIPT), *argv], capture_output=True, text=True, timeout=60, env=env)
 
@@ -386,17 +387,27 @@ GUEST = {"attestation": "ferrata_lez", "bridge": "ferrata_bridge", "consumer": "
          "statements-reader": "ferrata_statements_reader", "rebate": "ferrata_rebate"}
 bundled = json.loads(EXPLORER.read_text())
 rc_images = {row["image_id"] for row in bundled["programs"]} | set(bundled["known_images"])
+FAUCET = "Fauc" + "7" * 40
 for tag in ("v0.4.0", "v0.4.0-rc3"):
     with tempfile.TemporaryDirectory(dir=SCRATCH) as d:
         www, stage, here, served, bridge = v040_site(pathlib.Path(d), started=False)
         shutil.copyfile(EXPLORER, www / "config.json")
-        r = run(www, stage, here, served, tag, bridge)
+        (pathlib.Path(d) / "faucet-accounts.json").write_text(json.dumps({"payer": FAUCET, "payer_public_key": "00" + "ab" * 32}))
+        r = run(www, stage, here, served, tag, bridge, faucet=pathlib.Path(d) / "faucet-accounts.json")
         text = (www / "config.json").read_text()
         e = json.loads(text)
+        shutil.copyfile(EXPLORER, www / "config.json")
+        r2 = run(www, stage, here, served, tag, bridge)   # no faucet accounts file
+        e2 = json.loads((www / "config.json").read_text())
     if tag == "v0.4.0-rc3":
         check("rc3: the explorer's catalogue as bundled (rc3's builds)", r.returncode == 0 and e["lez"] == "v0.4.0-rc3"
               and [row["image_id"] for row in e["programs"]] == [row["image_id"] for row in bundled["programs"]], r.stderr)
+        check("rc3: the explorer's account labels as bundled (rc3's faucet)", e["accounts"] == bundled["accounts"])
         continue
+    check("v0.4.0: the explorer labels this network's faucet account, not rc3's (R2-L5)",
+          r.returncode == 0 and e.get("accounts") == {FAUCET: "faucet"}, str(e.get("accounts")))
+    check("v0.4.0 with no faucet accounts file: no account label at all (rc3's gone)", r2.returncode == 0 and e2.get("accounts") == {},
+          str(e2.get("accounts")))
     rows = {row["key"]: row for row in e.get("programs", [])}
     check("v0.4.0: the explorer says LEZ v0.4.0", r.returncode == 0 and e.get("lez") == "v0.4.0", r.stderr)
     check("v0.4.0: every catalogue row is its v0.4.0 build (crate, image id, binary sha256 and size), the bridge "

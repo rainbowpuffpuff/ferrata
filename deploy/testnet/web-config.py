@@ -47,7 +47,8 @@ The explorer bundle's catalogue names the release candidates' builds (rc3's imag
 LEZ v0.4.0 (V040-REDEPLOY.md M3) its `lez`, each row's crate, image id, binary sha256 and size, and its known images
 are those of lez/results/v0.4.0/ids-v0.4.0.tsv (read beside this file, in the repository), no release candidate's image
 left; programs.json publishing a program with another image than that record's, or a row with no v0.4.0 build, is
-refused before any file is written.
+refused before any file is written. Its account labels name this network's faucet (the gateway's accounts file), not
+the bundle's rc3 one, or nothing.
 """
 import json
 import os
@@ -261,6 +262,17 @@ def v040_records():
     return out
 
 
+def faucet_account():
+    """This network's faucet account id (the gateway's FAUCET_ACCOUNTS, install.sh's keys/faucet/accounts.json "payer"),
+    or None when it cannot be read (FERRATA_FAUCET_ACCOUNTS overrides the path)."""
+    path = os.environ.get("FERRATA_FAUCET_ACCOUNTS") or "/var/lib/ferrata/keys/faucet/accounts.json"
+    try:
+        payer = load(path).get("payer")
+    except (OSError, ValueError, AttributeError):
+        return None
+    return payer if isinstance(payer, str) and re.fullmatch(r"[A-Za-z0-9]{20,100}", payer) else None
+
+
 def catalogue_v040(c, progs):
     """The explorer config C's catalogue for LEZ v0.4.0: `lez`, and each row's crate, image id, binary sha256 and size
     from the v0.4.0 record, and known_images rebuilt from those rows (no release candidate's image left). Refused
@@ -284,6 +296,9 @@ def catalogue_v040(c, progs):
         known[r["image_id"]] = {"key": prog.get("key"), "name": prog.get("name", guest), "idl": prog.get("idl", "")}
     c["lez"] = "v0.4.0"
     c["known_images"] = known
+    # The bundle labels rc3's faucet account; a regenesis has another (R2-L5): this network's, or no label at all.
+    faucet = faucet_account()
+    c["accounts"] = {faucet: "faucet"} if faucet else {}
     return c
 
 
