@@ -1153,6 +1153,197 @@ fn an_unreadable_instance_rewrites_the_status_file_as_unhealthy_and_keeps_its_fr
     println!("m5: account gone {gone}\nundecodable: error {}", undecodable["error"]);
 }
 
+// ---- M3 of an independent review of the integrated monitor (30 November 2026): the commands the monitor runs and the
+// providers it asks, bounded.
+
+fn wait_until(what: &str, secs: u64, done: &dyn Fn() -> bool, state: &dyn Fn() -> String) {
+    let until = std::time::Instant::now() + Duration::from_secs(secs);
+    while std::time::Instant::now() < until {
+        if done() {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    panic!("timed out waiting for {what}: {}", state());
+}
+
+/// A hanging child: the consumer's freeze hook never exits. Before, `watch` waited for it for good: no later poll,
+/// status or alert. Now each run is killed with its process group at --alert-cmd-timeout (the process it left behind
+/// would write a marker 3 s later), the alert counts as not delivered and is emitted again at the next poll, and the
+/// daemon stops on SIGTERM. When the hook first runs, the forged header's verdict is already in the state file (written
+/// before any hook; before, after them).
+#[test]
+fn a_hanging_freeze_hook_is_killed_at_its_deadline_and_finds_the_finding_on_disk() {
+    let f = fx();
+    let d = scratch("m3-hanging-hook");
+    let slot = f.stalled["finalized_slot"].as_u64().unwrap();
+    let g = sepolia_genesis();
+    let honest: Vec<Server> = (0..3).map(|_| provider(&g, slot, Some(header_11549664()), slot + 64)).collect();
+    let state = write_state(&d, "forged.hex", &forged(&state_of(&f.stalled)));
+    let (log, seen, runs, late) = (d.join("alerts.jsonl"), d.join("seen.json"), d.join("hook-runs.txt"), d.join("late"));
+    let hook = format!(
+        "if grep -q '\"diverged\"' {} 2>/dev/null; then echo persisted; else echo missing; fi >> {}; (sleep 3; touch {}) & sleep 617",
+        seen.display(),
+        runs.display(),
+        late.display()
+    );
+    let mut cmd = Command::new(bin());
+    cmd.arg("watch").args(args(&state, &honest.iter().collect::<Vec<_>>(), secs(&f.stalled["time_ms"]) + 60));
+    cmd.args(["--interval", "1", "--repeat", "3600", "--alert-log", &log.display().to_string(), "--state-file", &seen.display().to_string()]);
+    cmd.args(["--alert-cmd", &hook, "--alert-cmd-level", "critical", "--alert-cmd-timeout", "1"]);
+    let daemon = Daemon(Some(cmd.stdout(Stdio::null()).stderr(Stdio::null()).spawn().unwrap()));
+    let hook_runs = || std::fs::read_to_string(&runs).unwrap_or_default();
+    wait_until("the hook's second run (the first killed at its deadline)", 30, &|| hook_runs().lines().count() >= 2, &|| format!("hook runs so far: {:?}", hook_runs()));
+    let started = std::time::Instant::now();
+    let (st, _) = daemon.stop();
+    assert!(st.success() && started.elapsed() < Duration::from_secs(5), "{st}, {:?}", started.elapsed());
+    assert_eq!(hook_runs().lines().next(), Some("persisted"), "the record was on disk before the hook ran");
+    let emitted = read_lines(&log).iter().filter(|x| x["kind"] == "instance-diverged").count();
+    assert!(emitted >= 2, "not delivered, so emitted again at the next poll: {emitted}");
+    std::thread::sleep(Duration::from_millis(3500));
+    assert!(!late.exists(), "a process of the hook's group outlived its deadline");
+    println!("m3 hanging hook: runs {:?}, instance-diverged emitted {emitted} times", hook_runs());
+}
+
+/// A noisy child: a `cmd:` state source that writes 50 MB. Before, it was read whole into memory (one that writes
+/// without end could fill it). Now it is killed with its process group past 16 MiB: the instance is unreadable
+/// (`source`) for that poll, at once, and the daemon goes on to its next poll.
+#[test]
+fn a_noisy_state_command_is_killed_past_its_output_bound() {
+    let f = fx();
+    let d = scratch("m3-noisy-source");
+    let slot = f.stalled["finalized_slot"].as_u64().unwrap();
+    let g = sepolia_genesis();
+    let honest: Vec<Server> = (0..3).map(|_| provider(&g, slot, Some(header_11549664()), slot + 64)).collect();
+    let (log, status) = (d.join("alerts.jsonl"), d.join("status.json"));
+    let mut cmd = Command::new(bin());
+    cmd.arg("watch").args(["--state", "cmd:head -c 50000000 /dev/zero", "--now", &(secs(&f.stalled["time_ms"]) + 60).to_string()]);
+    for (i, p) in honest.iter().enumerate() {
+        cmd.args(["--provider", &format!("p{i}={}", p.url)]);
+    }
+    cmd.args(["--interval", "1", "--max-polls", "2", "--alert-log", &log.display().to_string(), "--status-file", &status.display().to_string()]);
+    let started = std::time::Instant::now();
+    let st = cmd.stdout(Stdio::null()).stderr(Stdio::null()).status().unwrap();
+    let took = started.elapsed();
+    assert!(st.success(), "{st}");
+    let s: Value = serde_json::from_str(&std::fs::read_to_string(&status).unwrap()).unwrap();
+    let error = s["error"].as_str().unwrap_or("").to_string();
+    assert!(error.contains("more than 16777216 bytes to its standard output"), "{s}");
+    assert_eq!((s["status"].as_str(), s["error_class"].as_str()), (Some("unreadable"), Some("source")));
+    assert!(took < Duration::from_secs(20), "two polls: {took:?}");
+    assert!(read_lines(&log).iter().any(|x| x["kind"] == "stopped"), "the daemon went on and stopped");
+    println!("m3 noisy source: {error} ({took:?} for two polls)");
+}
+
+/// A child that would see an inherited secret: the monitor's environment holds a variable (a sentinel name and value,
+/// set for this test's runs only) that neither the alert command nor a `cmd:` source may see. Before, both inherited
+/// the whole environment. Now they get PATH and the like, and what --pass-env names.
+#[test]
+fn the_alert_command_and_the_state_command_get_no_inherited_variable() {
+    let f = fx();
+    let d = scratch("m3-env");
+    let slot = f.stalled["finalized_slot"].as_u64().unwrap();
+    let g = sepolia_genesis();
+    let honest: Vec<Server> = (0..3).map(|_| provider(&g, slot, Some(header_11549664()), slot + 64)).collect();
+    let state = write_state(&d, "forged.hex", &forged(&state_of(&f.stalled)));
+    let seen_by = d.join("seen-by-hook.txt");
+    let hook = format!(
+        "cat > /dev/null; printf '%s %s\\n' \"${{FERRATA_ATTEST_TEST_SENTINEL-hidden}}\" \"${{FERRATA_ATTEST_TEST_PASSED-missing}}\" >> {}",
+        seen_by.display()
+    );
+    let run = |source: &str, extra: &[&str]| -> i32 {
+        let mut a = args(&state, &honest.iter().collect::<Vec<_>>(), secs(&f.stalled["time_ms"]) + 60);
+        a[1] = source.to_string();
+        a.extend(["--alert-cmd".to_string(), hook.clone(), "--alert-cmd-level".into(), "critical".into()]);
+        a.extend(extra.iter().map(|s| s.to_string()));
+        let out = Command::new(bin())
+            .arg("check")
+            .args(&a)
+            .env("FERRATA_ATTEST_TEST_SENTINEL", "sentinel-value-not-a-secret")
+            .env("FERRATA_ATTEST_TEST_PASSED", "passed-value")
+            .output()
+            .unwrap();
+        out.status.code().unwrap_or(-1)
+    };
+    let hook_saw = || std::fs::read_to_string(&seen_by).unwrap_or_default().lines().last().unwrap_or("").to_string();
+    assert_eq!(run(&format!("file:{}", state.display()), &[]), 20, "the forged header: critical, the hook runs");
+    assert_eq!(hook_saw(), "hidden missing", "the alert command saw only what it may");
+    let probe = format!("cmd:test -z \"${{FERRATA_ATTEST_TEST_SENTINEL+set}}\" && cat {}", state.display());
+    assert_eq!(run(&probe, &[]), 20, "the state command did not see the variable, so it read the state");
+    assert_eq!(run(&format!("file:{}", state.display()), &["--pass-env", "FERRATA_ATTEST_TEST_PASSED"]), 20);
+    assert_eq!(hook_saw(), "hidden passed-value", "--pass-env passes the variable it names");
+}
+
+/// A server that accepts connections and never answers.
+fn hanging_provider() -> String {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    std::thread::spawn(move || {
+        let mut held = Vec::new();
+        for s in listener.incoming() {
+            held.push(s);
+        }
+    });
+    url
+}
+
+/// A provider set exceeding the poll's budget: three providers that accept a connection and never answer. Before, they
+/// were asked one after another, each request with the whole --timeout (3 s here: 9 s for the three genesis requests;
+/// with the default 15 s, 45 s), and a daemon's poll added eight earlier headers' requests per provider. Now they are
+/// asked at once within one budget: `check` with --timeout 3 takes about 3 s; with --timeout 30 and --poll-budget 2,
+/// about 2 s, each provider unavailable with the budget named; one `watch` poll with eight earlier headers due, two
+/// honest providers and a hanging one, about its budget.
+#[test]
+fn hanging_providers_cost_a_poll_at_most_its_budget() {
+    let f = fx();
+    let d = scratch("m3-budget");
+    let slot = f.stalled["finalized_slot"].as_u64().unwrap();
+    let state = write_state(&d, "s.hex", &state_of(&f.stalled));
+    let now = (secs(&f.stalled["time_ms"]) + 60).to_string();
+    let hang: Vec<String> = (0..3).map(|_| hanging_provider()).collect();
+    let check_with = |extra: &[&str]| -> (Duration, Out) {
+        let mut a = vec!["--state".to_string(), format!("file:{}", state.display()), "--now".into(), now.clone()];
+        for (i, u) in hang.iter().enumerate() {
+            a.extend(["--provider".to_string(), format!("h{i}={u}")]);
+        }
+        a.extend(extra.iter().map(|s| s.to_string()));
+        let started = std::time::Instant::now();
+        let o = check(&a);
+        (started.elapsed(), o)
+    };
+    let (took, o) = check_with(&["--timeout", "3"]);
+    assert!(took < Duration::from_secs(7), "asked at once: {took:?}");
+    assert_eq!(kinds(&o.report).iter().filter(|k| *k == "provider-unavailable").count(), 3, "{}", o.report);
+    let (took, o) = check_with(&["--timeout", "30", "--poll-budget", "2"]);
+    assert!(took < Duration::from_secs(6), "within the budget: {took:?}");
+    let errors: Vec<String> = o.report["providers"].as_array().unwrap().iter().map(|p| p["note"].as_str().unwrap_or("").to_string()).collect();
+    assert!(errors.iter().all(|e| e.contains("budget")), "{errors:?}");
+    // One daemon poll: two honest providers, one hanging, eight earlier headers due on record.
+    let g = sepolia_genesis();
+    let honest: Vec<Server> = (0..2).map(|_| provider(&g, slot, Some(header_11549664()), slot + 64)).collect();
+    let mut record = serde_json::Map::new();
+    for k in 1..=8u64 {
+        record.insert((slot - k).to_string(), json!({"root": format!("0x{}", "cd".repeat(32)), "first_seen_s": 1, "divergence": "unconfirmed", "settled": false}));
+    }
+    let (seen, status) = (d.join("seen.json"), d.join("status.json"));
+    std::fs::write(&seen, Value::Object(record).to_string()).unwrap();
+    let mut cmd = Command::new(bin());
+    cmd.arg("watch").args(["--state", &format!("file:{}", state.display()), "--now", &now]);
+    cmd.args(["--provider", &format!("a={}", honest[0].url), "--provider", &format!("b={}", honest[1].url), "--provider", &format!("h={}", hang[0])]);
+    cmd.args(["--max-polls", "1", "--timeout", "30", "--poll-budget", "3"]);
+    cmd.args(["--state-file", &seen.display().to_string(), "--status-file", &status.display().to_string()]);
+    let started = std::time::Instant::now();
+    let st = cmd.stdout(Stdio::null()).stderr(Stdio::null()).status().unwrap();
+    let took = started.elapsed();
+    assert!(st.success() && took < Duration::from_secs(9), "{st}, {took:?}");
+    let s: Value = serde_json::from_str(&std::fs::read_to_string(&status).unwrap()).unwrap();
+    assert_eq!(s["status"].as_str(), Some("ok"), "{s}");
+    let rec: Value = serde_json::from_str(&std::fs::read_to_string(&seen).unwrap()).unwrap();
+    let judged = (1..=8u64).filter(|k| rec[(slot - k).to_string()]["divergence"] == "diverged").count();
+    assert_eq!(judged, 8, "the honest providers' answers for every earlier header counted: {rec}");
+    println!("m3 budget: check with three hanging providers {took:?}; the daemon's poll within its 3 s budget");
+}
+
 #[test]
 fn with_diverge_at_2_an_honest_provider_dropping_out_is_not_a_recovery() {
     let f = fx();

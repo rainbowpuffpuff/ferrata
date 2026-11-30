@@ -31,7 +31,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::alert::{Alert, Level, Sink};
-use crate::source::{classify, query_provider, read_state, view_at, Provider, StateSource, Target, Unreadable};
+use crate::source::{classify, query_providers, read_state, view_at, Bounds, Provider, StateSource, Target, Unreadable, OUT_OF_BUDGET};
 use crate::{assess, finalizers, judge, parse_root, Ahead, Assessment, Divergence, Policy, ProviderView};
 use ferrata_lez_wire::InstanceState;
 
@@ -68,7 +68,12 @@ pub struct Watch {
     pub interval_s: u64,
     pub repeat_s: u64,
     pub max_polls: Option<u64>,
+    /// Each HTTP request's timeout, within the poll's budget.
     pub timeout_s: u64,
+    /// One poll's budget: its reads (a `cmd:` source included) and every provider's answers ([`Bounds`]).
+    pub poll_budget_s: u64,
+    /// Variables of the monitor's environment a `cmd:` source gets besides [`crate::child::KEPT_ENV`].
+    pub pass_env: Vec<String>,
     pub clock: Clock,
     pub sink: Sink,
     pub status_file: Option<PathBuf>,
@@ -248,9 +253,10 @@ pub struct Summary {
 }
 
 /// One poll: the instance's state, the chain's clock read once the state is in (a slow read must not make the header
-/// look younger than it is: review B3, L3), then each provider at the instance's finalized slot, then the decision.
-pub fn poll(state: &StateSource, target: Option<&Target>, providers: &[Provider], policy: &Policy, clock: &Clock, timeout_s: u64) -> Result<Assessment> {
-    poll_views(state, target, providers, policy, clock, timeout_s).map(|(_, _, _, a)| a)
+/// look younger than it is: review B3, L3), then the providers at the instance's finalized slot (at once, within `b`),
+/// then the decision.
+pub fn poll(state: &StateSource, target: Option<&Target>, providers: &[Provider], policy: &Policy, clock: &Clock, b: &Bounds) -> Result<Assessment> {
+    poll_views(state, target, providers, policy, clock, b).map(|(_, _, _, a)| a)
 }
 
 /// `poll`, with the clock's reading, the state and the providers' views.
@@ -260,16 +266,18 @@ fn poll_views(
     providers: &[Provider],
     policy: &Policy,
     clock: &Clock,
-    timeout_s: u64,
+    b: &Bounds,
 ) -> Result<(u64, InstanceState, Vec<ProviderView>, Assessment)> {
-    let s = read_state(state, target, timeout_s)?;
+    let s = read_state(state, target, b)?;
     let now_s = clock.now();
     let slot = ferrata_core::witness::CompactStore::decode(&s.store)
         .map_err(|e| anyhow::anyhow!("the instance's store does not decode: {e:?}"))
         .context(Unreadable::Decode)?
         .finalized
         .slot;
-    let views: Vec<_> = providers.iter().map(|p| query_provider(p, slot, timeout_s)).collect();
+    // The current header's answers within half of what is left: a provider that does not answer (with a --timeout as
+    // long as the budget) cannot take the whole budget from the earlier headers judged again after them.
+    let views = query_providers(providers, slot, &b.half());
     let a = assess(&s, &views, now_s, policy).context(Unreadable::Decode)?;
     Ok((now_s, s, views, a))
 }
@@ -302,8 +310,12 @@ fn due_order(
     (due.into_iter().take(per_poll).map(|d| (d.2, d.3.to_string())).collect(), n, newly)
 }
 
-/// Judges again the earlier headers `due_order` picks. Returns the number due and newly judgeable, or `None` when no
-/// provider gave a finalized slot (nothing can be judged).
+/// Judges again the earlier headers `due_order` picks: each provider is asked for their slots in turn, the providers
+/// at once, within the poll's budget `b` (a slow provider holds up only its own answers). A header whose judgement the
+/// budget cut short (a provider not heard from for it) counts its verdict, which cannot settle or clear anything with
+/// a provider uncounted, but is not stamped as judged: it keeps its place in the order. Returns the number due and
+/// newly judgeable, or `None` when no provider gave a finalized slot (nothing can be judged).
+#[allow(clippy::too_many_arguments)]
 fn recheck(
     seen: &mut Record,
     current: (u64, &str),
@@ -311,21 +323,41 @@ fn recheck(
     providers: &[Provider],
     views: &[ProviderView],
     w: &Watch,
+    b: &Bounds,
     now: u64,
 ) -> Option<(usize, usize)> {
     let highest = views.iter().filter(|v| v.error.is_none()).filter_map(|v| v.finalized_slot).max()?;
     let final_now = |slot: u64| finalizers(&s.config, slot, views);
     let (headers, due, newly) = due_order(seen, current, highest, &final_now, RECHECK_PER_POLL);
-    for (slot, root) in headers {
-        let j = parse_root(&root).ok().map(|r| {
-            let at: Vec<ProviderView> = providers.iter().zip(views).map(|(p, v)| view_at(p, v, slot, w.timeout_s)).collect();
-            judge(&s.config, slot, &r, &at, &w.policy)
-        });
+    let slots: Vec<u64> = headers.iter().map(|h| h.0).collect();
+    let answers: Vec<Vec<ProviderView>> = std::thread::scope(|sc| {
+        let asked: Vec<_> = providers
+            .iter()
+            .zip(views)
+            .map(|(p, v)| {
+                let slots = &slots;
+                sc.spawn(move || slots.iter().map(|slot| view_at(p, v, *slot, b)).collect::<Vec<_>>())
+            })
+            .collect();
+        asked
+            .into_iter()
+            .zip(views)
+            .map(|(h, v)| h.join().unwrap_or_else(|_| slots.iter().map(|_| ProviderView { error: Some("the query panicked".into()), ..v.clone() }).collect()))
+            .collect()
+    });
+    for (i, (slot, root)) in headers.into_iter().enumerate() {
+        let at: Vec<ProviderView> = answers.iter().map(|a| a[i].clone()).collect();
+        // Cut short: a provider usable this poll that the budget stopped before it answered for this header (one that
+        // failed for the current header is not asked, and does not count, as before).
+        let cut = at.iter().zip(views).any(|(v, cur)| cur.error.is_none() && v.error.as_deref().is_some_and(|e| e.contains(OUT_OF_BUDGET)));
+        let j = parse_root(&root).ok().map(|r| judge(&s.config, slot, &r, &at, &w.policy));
         if let Some(e) = seen.get_mut(slot, &root) {
             if let Some(j) = j {
                 e.record(j.divergence, j.uncounted);
             }
-            e.judged(now, final_now(slot));
+            if !cut {
+                e.judged(now, final_now(slot));
+            }
         }
     }
     Some((due, newly))
@@ -476,7 +508,9 @@ pub fn run(w: &Watch, stop: Arc<AtomicBool>) -> Summary {
     w.sink.emit(&start);
     summary.emitted.push(start);
     loop {
-        let (now, alerts, unjudged, failure) = match poll_views(&w.state, w.target.as_ref(), &w.providers, &w.policy, &w.clock, w.timeout_s) {
+        // The poll's bounds: its reads and the providers' answers within --poll-budget from now (M3).
+        let b = Bounds::new(w.poll_budget_s, w.timeout_s, w.pass_env.clone());
+        let (now, alerts, unjudged, failure) = match poll_views(&w.state, w.target.as_ref(), &w.providers, &w.policy, &w.clock, &b) {
             Ok((now, s, views, a)) => {
                 // Another header at a slot on record (the program never replaces a finalized header at its slot: the
                 // source now shows another history) is entered beside the earlier one, which keeps its verdict.
@@ -485,7 +519,7 @@ pub fn run(w: &Watch, stop: Arc<AtomicBool>) -> Summary {
                 entry.record(a.divergence, crate::uncounted(&a.providers));
                 entry.note_ahead(a.ahead);
                 entry.judged(now, finalizers(&s.config, a.finalized_slot, &views));
-                let backlog = recheck(&mut summary.seen, current, &s, &w.providers, &views, w, now);
+                let backlog = recheck(&mut summary.seen, current, &s, &w.providers, &views, w, &b, now);
                 let mut alerts = a.alerts.clone();
                 if let Some((due, newly)) = backlog.filter(|(due, _)| *due > RECHECK_PER_POLL) {
                     alerts.push(
@@ -537,8 +571,12 @@ pub fn run(w: &Watch, stop: Arc<AtomicBool>) -> Summary {
                 current.insert(k.clone(), r.alert.clone());
             }
         }
-        // The status file, at every poll, before any alert command runs (a poll that read the instance always leaves
-        // its assessment in `summary.last`).
+        // The record and the status file, before any alert command runs: a critical finding is on disk before its hook
+        // (which may hang until its deadline) runs (an independent review of the integrated monitor, 30 November 2026,
+        // M3). A poll that read the instance always leaves its assessment in `summary.last`.
+        if let Some(p) = &w.state_file {
+            write_atomic(p, &serde_json::to_string_pretty(&summary.seen).unwrap_or_default());
+        }
         let poll = match &failure {
             Some(f) => Some(Err(f)),
             None => summary.last.as_ref().map(Ok),
@@ -566,9 +604,6 @@ pub fn run(w: &Watch, stop: Arc<AtomicBool>) -> Summary {
             let a = Alert::new(Level::Info, "recovered", "an alert cleared").with("cleared", &was.kind).with("was", &was);
             w.sink.emit(&a);
             summary.emitted.push(a);
-        }
-        if let Some(p) = &w.state_file {
-            write_atomic(p, &serde_json::to_string_pretty(&summary.seen).unwrap_or_default());
         }
         summary.polls += 1;
         if w.max_polls.is_some_and(|m| summary.polls >= m) || stop.load(Ordering::SeqCst) {

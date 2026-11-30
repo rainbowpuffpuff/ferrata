@@ -38,8 +38,20 @@ attest-monitor watch --state lez:http://127.0.0.1:3040 --program 0x... --instanc
   reads LEZ: the `ferrata` tool, `ferrata_attest_module` through Logos Core's `lez_core`).
 - `--provider NAME=URL`: a beacon node's REST API: `/eth/v1/beacon/genesis`, `/eth/v1/beacon/headers/{slot}`,
   `/eth/v1/beacon/headers/finalized`. `--views FILE` instead: the providers' answers as JSON (offline).
+- A poll is bounded: the providers are asked at once, and everything the poll reads (the instance, a `cmd:` source's
+  run included, and every provider's answers, for the current header and the earlier ones judged again) fits in
+  `--poll-budget` (120 s; keep it below `--interval`): each HTTP request has `--timeout` (15 s) at most, each answer at
+  most 4 MiB, a `cmd:` source's output at most 16 MiB. The current header's answers get at most half of what is left,
+  so that a provider that does not answer cannot take the whole budget from the earlier headers judged again. A
+  provider not heard from by then counts as unavailable for that poll; an earlier header the budget cut short keeps its
+  place in the order of re-judgement.
 - Alerts go, one JSON line each, to standard error, `--alert-log` and `--alert-cmd` (`sh -c`, the JSON on standard
-  input, at or above `--alert-cmd-level`), as the watchers' `monitor`'s do. Nothing else is sent anywhere. In `watch`,
+  input, at or above `--alert-cmd-level`), as the watchers' `monitor`'s do. Nothing else is sent anywhere. Each run of
+  `--alert-cmd` has `--alert-cmd-timeout` (30 s) for itself and its descendants; then its process group is killed and
+  the alert counts as not taken. Its output is discarded. It gets an explicit environment, as a `cmd:` source does:
+  `PATH`, `HOME`, `USER`, `LOGNAME`, `LANG`, `LC_ALL`, `LC_CTYPE`, `TZ` and `TMPDIR` from the monitor's, the variables
+  `--pass-env NAME` names, and nothing else. In `watch` the state file and the status file are written before a poll's
+  first alert command runs, so a finding is on disk before its hook. In `watch`,
   an alert the command did not take (it exited non-zero) is emitted again at the next poll, not only after `--repeat`;
   and an outage is not a recovery: a poll that cannot read the instance, has too few providers for a verdict, or has
   no provider's finalized slot holds what was raised (no `recovered`) until a poll can judge it.
@@ -106,7 +118,7 @@ every configured provider confirms).
 
 ## Tested
 
-`cargo test --locked` (`tests/monitor.rs`): 30 tests, all pass, and 6 unit tests (30 November 2026). They run the binary
+`cargo test --locked` (`tests/monitor.rs`): 34 tests, all pass, and 9 unit tests (30 November 2026). They run the binary
 against providers on loopback that serve what Sepolia's public providers served (publicnode's header at slot
 11,549,664 from the attestation fixture, Lodestar's genesis from `verify_checkpoint`'s recorded run, publicnode's root at
 11,608,192 from the lab's session of 18 November), on the instance states the R.7 test wrote with LEZ's state machine
@@ -129,6 +141,10 @@ stalled state's time plus 60 s) the header at 11,549,664 is 852 s old.
 | `the_daemon_judges_an_earlier_header_again_once_the_providers_finalize_its_slot` | a forged header vouched for by one colluder (finality claimed, forged root), 2 honest providers behind it with no block there: one `check` gives a warning (exit 10, the stated limit); `watch`: the forger moves on to a second forged header; the honest providers finalize the first slot: `instance-diverged` for the first (`current: false`), then for the second when they finalize its slot; the freeze tool ran once for each; both `diverged` in the state file |
 | `a_state_file_from_before_settled_judges_its_unconfirmed_headers_again_not_its_confirmed_ones` | a state file written before this version: its unconfirmed (forged) header is judged again and raised; its header confirmed long ago, where the providers now have no block, is not judged again |
 | `an_unreadable_instance_rewrites_the_status_file_as_unhealthy_and_keeps_its_fraud_records` | an independent review's M5: `watch` on `lez:` with the forged header raised; the sequencer then serves no account: the status file is rewritten with `status: unreadable`, `error_class: absent`, no `lag_s`, `last_success_s` and `status_age_s`, and still lists `instance-diverged` (before: the healthy assessment stayed, its lag with it); a state that does not decode: `decode`; a daemon restarted into the outage keeps `last_success_s` and raises the divergence from the state file; readable again: `status: ok` |
+| `a_hanging_freeze_hook_is_killed_at_its_deadline_and_finds_the_finding_on_disk` | an independent review's M3, a hanging child: a freeze hook that never exits, `--alert-cmd-timeout 1`: killed at 1 s with its process group (its background process never wrote its marker), the alert not taken and emitted again at the next poll, SIGTERM stops the daemon; the hook found the forged header's `diverged` in the state file at its first run (before: the daemon waited for the hook for good, and the record was written after the hooks) |
+| `a_noisy_state_command_is_killed_past_its_output_bound` | M3, a noisy child: `cmd:` writing 50 MB: killed past 16 MiB, the status `unreadable`, `error_class: source`, two polls in a few seconds (before: read whole, then `decode`) |
+| `the_alert_command_and_the_state_command_get_no_inherited_variable` | M3: a sentinel variable in the monitor's environment: the freeze hook does not see it, a `cmd:` source that refuses to run when it sees it reads the state; `--pass-env` passes the one it names (before: both inherited the whole environment) |
+| `hanging_providers_cost_a_poll_at_most_its_budget` | M3: three providers that never answer: `check --timeout 3` in about 3 s (before: about 9 s, one after another); `--timeout 30 --poll-budget 2`: about 2 s, each provider unavailable with the budget named; one `watch` poll with two honest providers, a hanging one and eight earlier headers due: within its 3 s budget, each earlier header's verdict (`diverged`) recorded from the honest providers' answers |
 | `with_diverge_at_2_an_honest_provider_dropping_out_is_not_a_recovery` | `--diverge-at 2`, the forged header, 2 honest + 1 colluder: `instance-diverged`; one honest provider down (`contested`, `providers-disagree`): held, no `recovered`, not emitted again |
 | `the_stall_resists_one_lying_provider_with_three_providers_not_with_two` | the R.7 stall with 2 honest providers + 1 claiming the instance's own slot as finalized: `instance-stalled`; with 1 honest + that one: no stall (the lower of two counts), the stated limit |
 | `unreachable_and_wrong_chain_providers_are_not_counted` | a closed port and an HTTP 503: `provider-unavailable` ×2; mainnet's genesis: `provider-wrong-chain`; one honest left: `instance-unconfirmed` |
