@@ -2,7 +2,8 @@
 """vault/script/fork_deploy.py's two departures from deploy_core.py's --dry path, each held (vault/script/
 fork-rehearsal-v040-f1.sh deploys with it): the one anvil a dry attempt starts is kept running past deploy_core.py's
 kill() and wait() (its pid written for the rehearsal to stop it), and the deployer is funded on it; every other process
-deploy_core.py starts goes through unchanged; a second fork, a fork on another port and a leftover record are refused.
+deploy_core.py starts goes through unchanged; a second fork, a fork on another port and a leftover record are refused,
+and a failure after the fork started stops it.
 
     python3 -I scripts/test_fork_deploy.py      (anvil and cast on PATH; a local anvil, no fork, no network)
 """
@@ -76,6 +77,40 @@ class KeptForkTest(unittest.TestCase):
         self.assertIs(self.shim.run, subprocess.run)
         self.assertIs(self.shim.DEVNULL, subprocess.DEVNULL)
         self.assertIsNone(self.shim.started)
+
+
+@unittest.skipUnless(shutil.which("anvil") and shutil.which("cast"), "anvil and cast are needed")
+class FailureStopsTheForkTest(unittest.TestCase):
+    def test_a_stop_after_the_fork_started_stops_it(self):
+        tmp = pathlib.Path(tempfile.mkdtemp(prefix="fork-deploy-"))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        self.addCleanup(setattr, core, "subprocess", subprocess)   # main() installs its shim in deploy_core
+        (tmp / "params.json").write_text("{}")
+        pid_file = tmp / "anvil.pid"
+
+        class StoppingRun:   # deploy_core.Run whose attempt starts its fork, then stops as a failed deploy.sh would
+            def __init__(self, *a, **k):
+                pass
+
+            def check(self):
+                pass
+
+            def attempt(self, dry, label):
+                core.subprocess.Popen(["anvil", "--chain-id", core.CHAIN, "--port", str(PORT), "--silent"],
+                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=core.base_env())
+                raise core.Stop("deploy.sh stopped (a stand-in)")
+
+        argv = ["fork_deploy.py", "--params", str(tmp / "params.json"), "--freeze-authority", "0x" + "11" * 20,
+                "--watchers", "0x" + "22" * 20, "--expect-vault", "0x" + "33" * 20, "--deployer", DEPLOYER, "--rpc",
+                "http://127.0.0.1:1", "--name", f"fork-test-fork-deploy-stop-{os.getpid()}", "--logs", str(tmp),
+                "--record", str(tmp / "record.json"), "--pid-file", str(pid_file), "--port", str(PORT),
+                "--fund-wei", "1"]
+        with mock.patch.object(sys, "argv", argv), mock.patch.object(core, "Run", StoppingRun):
+            self.assertEqual(fd.main(), 1)
+        self.assertFalse(pid_file.exists(), "the pid file of a stopped fork is left")
+        self.assertFalse((tmp / "record.json").exists())
+        p = subprocess.run(["cast", "chain-id", "--rpc-url", f"http://127.0.0.1:{PORT}"], capture_output=True)
+        self.assertNotEqual(p.returncode, 0, "the fork still answers after the failure")
 
 
 class LeftoverRecordTest(unittest.TestCase):

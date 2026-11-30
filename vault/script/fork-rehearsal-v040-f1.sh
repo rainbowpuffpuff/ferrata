@@ -24,12 +24,17 @@
 #      the round trip's checkpoint proven again with the post-F-1 checkpoint_b_lez040 and its prover,
 #      e2e/runs/zone-bridge-v040-f1): the binding checked (an 18-word journal naming the prover); the run's two deposits;
 #      the two-argument form and another prover refused; submitCandidate(c, prover, seal) sent by a relayer that is not
-#      the prover; final after Δ = 1 h (finalizeAttested); releases frozen by the freeze authority and a release refused;
-#      unfrozen; both releases paid with their release_31 seals, each fee owed to the prover and nothing to the relayer;
+#      the prover; internal review F-1's sequence: a watcher cancels it and sends the same seal again, naming itself
+#      (refused) and the proof's prover (accepted); final after Δ = 1 h (finalizeAttested); releases frozen by the
+#      freeze authority and a release refused;
+#      unfrozen; both releases paid with their release_31 seals (the fixture's amounts), each fee owed to the prover and
+#      nothing to the relayer or the watcher;
 #      a replay refused (NullifierAlreadyUsed); the prover's claimOwed, its balance checked on the fork.
 #   4. Decision D1 (a) against a forgery (the verifier's code replaced on the fork by STOP, which accepts every seal):
 #      a watcher's pause refuses a forged checkpoint; a freeze refuses a forged release; lifted, the forgery is paid.
-# Prints FORK REHEARSAL 31 OK at the end; <log directory>/transcript.txt has every step with its gas and time.
+# Prints FORK REHEARSAL 31 OK at the end; <log directory>/transcript.txt has every step with its gas, transactions and
+# time. The record vault/results/fork-rehearsal-v040-f1/ is params.json, deploy.txt, deployment.json and transcript.txt
+# of a run, the deploy tool's network journal (deploy-logs/*/*/net/), and a README.md written from that run.
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$here"
@@ -49,7 +54,12 @@ mkdir -p deployments
 say() { echo "$(date -u +%H:%M:%S) $*" | tee -a "$T"; }
 die() { say "STOP: $*"; exit 1; }
 pidfile="$logs/anvil.pid"; rm -f "$pidfile"
-cleanup() { [ -s "$pidfile" ] && kill "$(cat "$pidfile")" 2>/dev/null || true; }
+cleanup() {
+  local pid; [ -s "$pidfile" ] || return 0; pid="$(cat "$pidfile")"
+  kill "$pid" 2>/dev/null || return 0
+  for _ in $(seq 1 20); do kill -0 "$pid" 2>/dev/null || return 0; sleep 0.5; done
+  kill -9 "$pid" 2>/dev/null || true
+}
 trap cleanup EXIT
 ! cast chain-id --rpc-url "$rpc" > /dev/null 2>&1 || die "something already answers on $rpc"
 for t in jq cast forge anvil python3; do command -v "$t" > /dev/null || die "no $t"; done
@@ -136,21 +146,25 @@ say "deployer $deployer (the zone run's; nonce 0 on Sepolia), vault $vault (Ferr
 
 # 3. The round trip
 step() { # <signature> <sender> <send: 1|0> [args...]
-  local sig="$1" from="$2" send="$3" fn log b s; shift 3
+  local sig="$1" from="$2" send="$3" fn log b s bj msgs extra=""; shift 3
   fn="$(echo "$sig" | cut -d'(' -f1)"; log="$logs/$fn-$(date +%s%N).log"
+  bj="broadcast/RehearsalV040F1.s.sol/$chain/$fn-latest.json"; rm -f "$bj"
   b=(); [ "$send" = 1 ] && b=(--broadcast)
   s=$(date +%s.%N)
   if ! env -u ETH_FROM forge script script/RehearsalV040F1.s.sol:RehearsalV040F1 --sig "$sig" "$@" --rpc-url "$rpc" \
       --unlocked --sender "$from" --skip-simulation --slow ${b[@]+"${b[@]}"} -vv > "$log" 2>&1; then
     tail -n 25 "$log"; die "$sig failed (log $log)"
   fi
-  local gas=""
+  msgs="$(grep -h -o 'FERRATA_OK.*' "$log" | tr '\n' ' ' || true)"
+  [ -n "$msgs" ] || die "$sig printed no FERRATA_OK line (log $log)"
   if [ "$send" = 1 ]; then
-    gas="$(jq -r '[.receipts[] | (.gasUsed | tostring)] | join(",")' "broadcast/RehearsalV040F1.s.sol/$chain/$fn-latest.json" \
-      | py -c 'import sys; print(",".join(str(int(x, 16) if x.startswith("0x") else int(x)) for x in sys.stdin.read().strip().split(",") if x))')"
-    gas=", gas $gas"
+    [ -s "$bj" ] && [ "$(jq '.receipts | length' "$bj")" -ge 1 ] || die "$sig sent no transaction (log $log)"
+    jq -e '[.receipts[] | .status | tostring | ascii_downcase] | all(. == "0x1" or . == "1")' "$bj" > /dev/null ||
+      die "$sig: a transaction it sent failed ($bj)"
+    extra=", gas $(jq -r '[.receipts[] | (.gasUsed | tostring)] | join(",")' "$bj" \
+      | py -c 'import sys; print(",".join(str(int(x, 16) if x.startswith("0x") else int(x)) for x in sys.stdin.read().strip().split(",") if x))'), tx $(jq -r '[.receipts[] | .transactionHash] | join(",")' "$bj")"
   fi
-  say "$(grep -h -o 'FERRATA_OK.*' "$log" | tr '\n' ' ')($(py -c "print(round($(date +%s.%N) - $s, 1))") s$gas)"
+  say "$msgs($(py -c "print(round($(date +%s.%N) - $s, 1))") s$extra)"
 }
 warp() { cast rpc --rpc-url "$rpc" evm_increaseTime "$1" > /dev/null && cast rpc --rpc-url "$rpc" evm_mine > /dev/null; say "fork clock +$1 s"; }
 owed() { c "$vault" 'owed(address,address)(uint256)' "$1" 0x0000000000000000000000000000000000000000 | awk '{print $1}'; }
@@ -160,6 +174,8 @@ step "checkBinding()" "$relayer" 0
 step "deposits()" "$deployer" 1
 step "refusedSubmissions()" "$relayer" 0
 step "submit()" "$relayer" 1
+step "cancel()" "$watcher" 1
+step "resubmit()" "$watcher" 1
 warp 3601
 step "finalize()" "$relayer" 1
 warp 121
@@ -171,10 +187,13 @@ step "release(uint256)" "$relayer" 1 0
 step "release(uint256)" "$relayer" 1 1
 step "refused(uint256,bytes4,string)" "$relayer" 0 0 "$(cast sig 'NullifierAlreadyUsed()')" NullifierAlreadyUsed
 after="$(cast balance "$recipient" --rpc-url "$rpc")"
-owed_prover="$(owed "$prover")"; owed_relayer="$(owed "$relayer")"
+owed_prover="$(owed "$prover")"; owed_relayer="$(owed "$relayer")"; owed_watcher="$(owed "$watcher")"
 [ "$owed_relayer" = 0 ] || die "the relayer that submitted and finalised is owed $owed_relayer wei"
+[ "$owed_watcher" = 0 ] || die "the watcher that cancelled and resubmitted is owed $owed_watcher wei"
+want="$(jq '[.releases[0].paidOnAnvil, .releases[1].paidOnAnvil] | add' "$fixture")"
+[ "$(py -c "print($after - $before)")" = "$want" ] || die "the recipient received $(py -c "print($after - $before)") wei, not the fixture's $want"
 [ "$owed_prover" != 0 ] || die "nothing is owed to the prover"
-say "recipient $recipient received $(py -c "print($after - $before)") wei for the two releases; owed to the prover $owed_prover wei, to the relayer that submitted and finalised 0"
+say "recipient $recipient received $(py -c "print($after - $before)") wei for the two releases (the fixture's amounts); owed to the prover $owed_prover wei, to the relayer that submitted and finalised 0, to the watcher that cancelled and resubmitted 0"
 # The fixture's prover is the third account of Foundry's public test mnemonic (its key is public); on Sepolia such an
 # account may hold code (an EIP-7702 delegation to a contract that forwards whatever it receives), which would take the
 # payout on. The operator's fee recipient is an account only it holds the key of: the prover's code, if any, is removed

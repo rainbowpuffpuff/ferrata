@@ -12,7 +12,8 @@ of the endpoint with its own arguments, five blocks behind the head; the deploye
 FERRATA_VAULT_CONTRACT from the rule (B) program and FERRATA_UNLOCKED=1; its nonce and record checks), Run.read_back()
 and Run.verify_list(). Two things differ, both made here and printed:
   - deploy_core.py stops its fork when the attempt ends; here that anvil runs in a session of its own and is left
-    running (its pid in --pid-file), and the rehearsal stops it;
+    running (its pid in --pid-file) when the deployment completed, and the rehearsal stops it (on any failure this
+    tool stops it itself);
   - the deployer's balance on the fork is set to --fund-wei before deploy.sh runs (--dry keeps the deployer's real
     balance; the rehearsal's deployer, the recorded zone's keyless deployer, holds no Sepolia ETH).
 The record DeployVault wrote (the attempt deletes its own copy) is written to --record. deploy_core.py deploys on
@@ -25,6 +26,7 @@ import argparse
 import json
 import os
 import pathlib
+import signal
 import subprocess
 import sys
 import time
@@ -48,6 +50,21 @@ class _KeptFork:
 
     def poll(self) -> int | None:
         return self.proc.poll()
+
+
+def _stop_fork(proc: subprocess.Popen | None, pid_file: pathlib.Path) -> None:
+    """The kept fork's process group stopped (TERM, then KILL after 10 s) and its pid file removed: on any failure."""
+    if proc is not None and proc.poll() is None:
+        try:
+            os.killpg(proc.pid, signal.SIGTERM)
+            proc.wait(timeout=10)
+        except (ProcessLookupError, subprocess.TimeoutExpired):
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            proc.wait(timeout=10)
+    pid_file.unlink(missing_ok=True)
 
 
 class _Subprocess:
@@ -104,20 +121,24 @@ def main() -> int:
             "watchers": a.watchers, "expect_vault": a.expect_vault, "name": a.name, "delta": a.delta,
             "deployer": a.deployer, "rpc": a.rpc}
     print("DRY RUN: checks, then the deployment on an anvil fork of Sepolia; nothing is sent", flush=True)
+    ok = False
     try:
         r = core.Run(args, a.rpc, a.deployer, None, vault_dir=vault_dir, logs_root=a.logs, deployer=a.deployer,
                      fork_port=a.port)
         r.check()
         rec = r.attempt(True, "--dry")
         r.verify_list(rec)
+        if shim.started is None or shim.started.poll() is not None:
+            raise core.Stop("the fork deploy_core.py deployed on is not running")
+        pathlib.Path(a.record).write_text(json.dumps(rec, indent=2) + "\n")
+        ok = True
+        return 0
     except core.Stop as e:
         print(f"STOP: {e}", flush=True)
         return 1
-    if shim.started is None or shim.started.poll() is not None:
-        print("STOP: the fork deploy_core.py deployed on is not running", flush=True)
-        return 1
-    pathlib.Path(a.record).write_text(json.dumps(rec, indent=2) + "\n")
-    return 0
+    finally:
+        if not ok:   # only a deployment that completed keeps its fork
+            _stop_fork(shim.started, shim.pid_file)
 
 
 if __name__ == "__main__":

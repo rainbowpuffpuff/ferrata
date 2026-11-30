@@ -21,6 +21,8 @@ import {FerrataVaultV040} from "../src/FerrataVaultV040.sol";
 contract RehearsalV040F1 is Script {
     /// @dev A call the vault must refuse is given this much gas (a refused seal under the real verifier stays far below).
     uint256 internal constant REFUSED_CALL_GAS = 2_000_000;
+    /// @dev ETH's denomination 0, as DeployVault registers it (the deposits below send it plus the relay fee).
+    uint256 internal constant DENOMINATION_0 = 0.001 ether;
     /// @dev submitCandidate's two forms (overloaded, so named by signature): the inherited one FerrataVaultV040 refuses
     ///      and the post-F-1 one with the prover (deploy_core.py SUBMIT_WITH_PROVER).
     string internal constant SUBMIT_TWO =
@@ -80,6 +82,11 @@ contract RehearsalV040F1 is Script {
             nullifier: vm.parseJsonBytes32(json, string.concat(at, ".nullifier"))
         });
         seal = vm.parseJsonBytes(json, string.concat(at, ".seal"));
+    }
+
+    /// @dev What the recipient of release `i` is paid, as the fixture records it (the denomination less the fees).
+    function _expectedPaid(uint256 i) internal view returns (uint256) {
+        return vm.parseJsonUint(_fixture(), string.concat(".releases[", vm.toString(i), "].paidOnAnvil"));
     }
 
     function _refusedWith(bool ok, bytes memory ret, bytes4 selector, string memory what) internal pure {
@@ -160,6 +167,42 @@ contract RehearsalV040F1 is Script {
         );
     }
 
+    /// @notice Internal review F-1's sequence on the deployed vault: a watcher cancels the live candidate (run as a
+    ///         watcher).
+    function cancel() external {
+        FerrataVaultV040 v = _vault();
+        FerrataVault.Checkpoint memory c = _checkpoint();
+        require(_candidateProver(c.newState) == _prover(), "no candidate of the prover to cancel");
+        vm.broadcast();
+        v.cancelCandidate(c.newState);
+        (,,,, uint48 submittedAt,,,) = v.candidates(c.newState);
+        require(submittedAt == 0, "the candidate is still there");
+        console2.log(string.concat("FERRATA_OK cancelCandidate by the watcher ", vm.toString(msg.sender), ": the candidate is gone"));
+    }
+
+    /// @notice F-1 continued: the watcher sends the public seal again. Naming itself as the fee recipient is refused by
+    ///         the verifier; the only submission that goes in names the proof's prover, so the fees stay the prover's.
+    function resubmit() external {
+        FerrataVaultV040 v = _vault();
+        FerrataVault.Checkpoint memory c = _checkpoint();
+        address prover = _prover();
+        bytes memory seal = _seal();
+        require(msg.sender != prover, "run this step as the watcher");
+        (bool ok, bytes memory ret) =
+            address(v).call{gas: REFUSED_CALL_GAS}(abi.encodeWithSignature(SUBMIT_WITH_PROVER, c, msg.sender, seal));
+        _refusedWith(ok, ret, VerificationFailed.selector, "the watcher naming itself");
+        vm.broadcast();
+        v.submitCandidate(c, prover, seal);
+        require(_candidateProver(c.newState) == prover, "the resubmitted candidate names another prover");
+        console2.log(
+            string.concat(
+                "FERRATA_OK the watcher's resubmission of the same seal: naming itself refused with VerificationFailed; ",
+                "accepted only naming the proof's prover ",
+                vm.toString(prover)
+            )
+        );
+    }
+
     function finalize() external {
         FerrataVaultV040 v = _vault();
         FerrataVault.Checkpoint memory c = _checkpoint();
@@ -198,6 +241,8 @@ contract RehearsalV040F1 is Script {
         uint256 paid = r.recipient.balance - before;
         uint256 fee = v.owed(prover, address(0)) - owedBefore;
         require(fee > 0, "no checkpoint fee owed to the prover");
+        require(paid > 0 && paid == _expectedPaid(i), "the recipient was not paid the amount the fixture records");
+        require(paid + fee + r.relayFee == DENOMINATION_0, "payout, checkpoint fee and relay fee are not the denomination");
         console2.log(
             string.concat(
                 "FERRATA_OK release ",
@@ -252,7 +297,9 @@ contract RehearsalV040F1 is Script {
         uint256 before = r.recipient.balance;
         vm.broadcast();
         _vault().release(r, seal);
-        console2.log(string.concat("FERRATA_OK the forged release paid (wei) ", vm.toString(r.recipient.balance - before)));
+        uint256 paid = r.recipient.balance - before;
+        require(paid > 0 && paid == _expectedPaid(0), "the forged release did not pay what release 0 pays");
+        console2.log(string.concat("FERRATA_OK the forged release paid (wei) ", vm.toString(paid)));
     }
 
     /// @notice A forged checkpoint (a new state and burn root nobody attested, on the final state), sent with a prover
