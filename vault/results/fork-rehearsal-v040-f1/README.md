@@ -12,7 +12,7 @@ again by the post-F-1 `checkpoint_b_lez040` and a checkpoint-fee recipient
 
 anvil forked from a public Sepolia endpoint (publicnode), five blocks behind its head, at block 12,242,541
 (2026-11-30 09:01:00 UTC); the whole run took 23 s ([`run.json`](run.json): the tools, the block, and the sha256 of
-every input the run read or ran, each equal to this commit's file). No key was used and nothing was sent to Sepolia:
+every input the run read or ran, each equal to that file in the commit that adds this record). No key was used and nothing was sent to Sepolia:
 every transaction stayed on the fork, from impersonated accounts; the deploy tool's network journal
 ([`deploy/net/journal.jsonl`](deploy/net/journal.jsonl)) names the fork, `http://127.0.0.1:18546`, as the only
 endpoint that took each of its eight transactions. Result: **FORK REHEARSAL 31 OK** ([`transcript.txt`](transcript.txt),
