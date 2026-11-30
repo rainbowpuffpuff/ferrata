@@ -351,16 +351,61 @@ Expected: both units active, terms without `paused`, and a funded drop account. 
 
 ### 3.9 Site configuration and verification
 
-**Sends:** nothing itself; it opens ingress (caddy and the gateway, whose faucet then sends LEZ to whoever asks) and reads (`programs verify`, the `curl` checks; the receipt check reads a send you made yourself).
+**Sends:** the bridge's live round trip, run from [`V040-LIVE-ROUNDTRIP.md`](V040-LIVE-ROUNDTRIP.md) before ingress opens, sends what that runbook marks **SENDS** (a Sepolia deposit, LEZ imports, claim and burn, the relayer's checkpoint and release) and the prover's `claimOwed` below (Sepolia, the prover's key); the rest sends nothing itself: it opens ingress (caddy and the gateway, whose faucet then sends LEZ to whoever asks) and reads (`programs verify`, the `curl` checks; the receipt check reads a send you made yourself).
 
 
 `handover` already reruns `install-web.sh`; repeat it after all ids are final (it restarts Caddy at its end: the same
-command stops it again), check the bridge settings the site now serves against the host's records, then open ingress
-and check locally and publicly:
+command stops it again) and check the bridge settings the site now serves against the host's records:
 
 ```sh
 "$D" sh 'set -e; FERRATA_LEZ_TAG=v0.4.0 /opt/ferrata/src/ferrata/deploy/testnet/install-web.sh /opt/ferrata/web.tar.gz; systemctl stop caddy ferrata-gateway'
 "$D" sh "FERRATA_LEZ_TAG=v0.4.0 python3 -I /opt/ferrata/src/ferrata/deploy/testnet/web-config.py --check /srv/ferrata/www /var/lib/ferrata/rc3-$STAMP"
+```
+
+The check (`web-config.py --check`, reads only) prints one line per field and stops unless each holds: the wallet's
+`bridge.program` is `programs.json`'s `ferrata_bridge`; its `configId` is `config.json`'s (and `params.json`'s
+`lezConfigId`); its `vault` is `bridge.env`'s `FERRATA_VAULT` in lower case (the vault `ferrata-bridge-start` started the
+relayer and monitor with); `evmChainId` is 11155111; `fromBlock` is the vault's deployment block (`FERRATA_FROM_BLOCK`);
+the explorer's `/config.json` names the same vault; and, given the rc3 archive, the vault and configId are none of the
+rc3 network's (its `bridge.env` and its served wallet). Do not start Caddy or the gateway after a `FAIL`. `install-web.sh`
+fills those wallet fields from the same records on v0.4.0 and refuses a vault, chain or configId that differs from them
+(`deploy/testnet/tests/test_web_config.py`, `test_install_web.py`).
+
+**Before Caddy starts: the bridge's live round trip, mandatory, with public ingress closed.** The checks of this
+section cover programs, a client receipt and the faucet, not the bridge: no deposit, claim, checkpoint, release or
+prover fee. Run [`V040-LIVE-ROUNDTRIP.md`](V040-LIVE-ROUNDTRIP.md) §2 (2.0 to 2.9) against the new network now, and
+do not open ingress or announce completion until it ends with every check passing. Caddy stays stopped; the
+workstation reaches the gateway (its `/rpc`, `/faucet` and `/relayer/gas-drop`, as the public site will serve them)
+through an SSM port forward to its loopback port, which the security group does not expose (it admits 80 and 443 only,
+served by Caddy):
+
+```sh
+"$D" sh 'systemctl start ferrata-gateway; systemctl is-active ferrata-gateway; ! systemctl is-active --quiet caddy'
+aws ssm start-session --target "$IID" --document-name AWS-StartPortForwardingSession --parameters '{"portNumber":["8090"],"localPortNumber":["18090"]}'   # its own terminal, open throughout
+export FERRATA_SEQUENCER=http://127.0.0.1:18090/rpc   # V040-LIVE-ROUNDTRIP.md §1's LEZ RPC; the CLI's gas drop is <its origin>/relayer/gas-drop
+```
+
+Besides that runbook's §2.9 checks, record these, all on Sepolia (`$VAULT` the new vault, `$PROVER` the
+`FERRATA_CHECKPOINT_PROVER` of §1/§3.7, `$SUBMIT_TX` the relayer's `submitCandidate` of the round trip's checkpoint):
+
+```sh
+cast decode-calldata 'submitCandidate((uint32,uint32,bytes32,bytes32,bytes32,uint64,uint64,bool,bytes32,uint64,bytes32,uint32,uint32),address,bytes)' "$(cast tx "$SUBMIT_TX" input --rpc-url "$SEPOLIA_RPC_URL")" | sed -n 2p   # = $PROVER: the three-argument post-F-1 submission
+cast receipt "$SUBMIT_TX" status --rpc-url "$SEPOLIA_RPC_URL"                                                        # 1
+cast call "$VAULT" 'owed(address,address)(uint256)' "$PROVER" 0x0000000000000000000000000000000000000000 --rpc-url "$SEPOLIA_RPC_URL"   # after finalizeAttested: the checkpoint fee, > 0
+cast send "$VAULT" 'claimOwed(address)' 0x0000000000000000000000000000000000000000 --keystore PROVER_KEYSTORE --password-file PROVER_PASSWORD_FILE --rpc-url "$SEPOLIA_RPC_URL"   # SENDS: the prover's key, ~60,000 gas
+cast call "$VAULT" 'owed(address,address)(uint256)' "$PROVER" 0x0000000000000000000000000000000000000000 --rpc-url "$SEPOLIA_RPC_URL"   # 0 after the claim
+```
+
+Required before ingress: the checkpoint accepted (`submitCandidate` and `finalizeAttested` with status 1, the vault's
+`finalState` the checkpoint's new state) under the post-F-1 program, naming `$PROVER`; the fee credited to `$PROVER` and
+paid out by its `claimOwed` (status 1, an `OwedClaimed` event); the release paid (status 1, `nullifierUsed` true for its
+nullifier) and its replay refused with `NullifierAlreadyUsed`. Keep every transaction hash and the round trip's record
+as V040-LIVE-ROUNDTRIP.md says. If any step fails, ingress stays closed: fix the network or roll back (§5) before any
+user can deposit to the new vault.
+
+Then, the round trip passed, open ingress and check locally and publicly:
+
+```sh
 "$D" sh 'systemctl start caddy ferrata-gateway; systemctl is-active caddy ferrata-gateway ferrata-updater ferrata-monitor'
 FERRATA_LEZ_TAG=v0.4.0 "$D" programs verify
 HOST="$(aws cloudformation describe-stacks --stack-name "$STACK" --query 'Stacks[0].Outputs[?OutputKey==`Hostname`].OutputValue' --output text)"
@@ -390,15 +435,6 @@ curl -fsS "https://$HOST/rpc" -H 'content-type: application/json' -d '{"jsonrpc"
 curl -fsS "https://$HOST/rpc" -H 'content-type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"getTransactionReceipt","params":["<a test send hash>"]}' | jq -e '.result.success'
 "$D" sh 'tail -n 80 /var/log/ferrata/deploy-programs.log; tail -n 50 /var/log/ferrata/updater.log; tail -n 50 /var/log/ferrata/monitor.log'
 ```
-
-The check (`web-config.py --check`, reads only) prints one line per field and stops unless each holds: the wallet's
-`bridge.program` is `programs.json`'s `ferrata_bridge`; its `configId` is `config.json`'s (and `params.json`'s
-`lezConfigId`); its `vault` is `bridge.env`'s `FERRATA_VAULT` in lower case (the vault `ferrata-bridge-start` started the
-relayer and monitor with); `evmChainId` is 11155111; `fromBlock` is the vault's deployment block (`FERRATA_FROM_BLOCK`);
-the explorer's `/config.json` names the same vault; and, given the rc3 archive, the vault and configId are none of the
-rc3 network's (its `bridge.env` and its served wallet). Do not start Caddy or the gateway after a `FAIL`. `install-web.sh`
-fills those wallet fields from the same records on v0.4.0 and refuses a vault, chain or configId that differs from them
-(`deploy/testnet/tests/test_web_config.py`, `test_install_web.py`).
 
 Expected: `programs verify` succeeds; published program/instance ids match the new deployment; public `programs.json` says `v0.4.0`; the explorer's `/config.json` says `v0.4.0` and its catalogue names each program's v0.4.0 build (crate, image id, binary sha256 and size of `lez/results/v0.4.0/ids-v0.4.0.tsv`, the bridge `ferrata_bridge`, not B1's `0x847a4336…`), only those images as known, and the deployed accounts (`install-web.sh`'s `web-config.py` writes them so on v0.4.0 and refuses a `programs.json` image the record does not hold: `deploy/testnet/tests/test_web_config.py`); `/idl/ferrata_bridge.idl.json` is this tree's `idl/ferrata_bridge.idl.json`; all required services are `active`; head advances and there are no critical alarms; updater/monitor follow the new Sepolia instance. Test a newly generated wallet/account and a faucet claim to a never-used v0.4.0 account, with `public_key` in v0.4.0's form (the account's typed initial key: 66 hex, `00` and its public key, as the v0.4.0 web wallet sends it; the gateway refuses rc3's 64-hex form on v0.4.0), before announcing completion. `getSequencerStatus` must identify v0.4.0 (the wallet refuses to sign when it cannot read it), and the test send's receipt must report its success and fee. Keep LEZ’s own explorer on its documented SSM port forward; the public `/explorer/` bundle contains only the new chain.
 
