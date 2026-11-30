@@ -612,7 +612,10 @@ account: pays its root imports' fees, is named in gas-drop receipts and paid the
 0x… --drop-amount <native LEZ per drop>` (and, as needed, `--drop-from-private <n>` for the private account the drops'
 credits come from, `/0` by default, `--drop-wait <s>` before a credit not applied
 is sent again, 120 s, and `--drop-max-sends <n>` before a drop is given up, 5; under RISC Zero's dev mode gas drops run
-only with `--accept-dev-mode-receipts` and a sequencer at a loopback address, a local devnet). The Ethereum
+only with `--accept-dev-mode-receipts` and a sequencer at a loopback address, a local devnet). A drop is booked applied
+only from its own credit's transaction on LEZ (`getTransaction`), not from the drop account's nonce alone: a late credit
+of a drop given up is booked to that drop and the next drop is sent again on the new state, and a move no transaction
+explains is logged `gas-drop-unattributed` and not booked. The Ethereum
 account needs gas money only; it is paid relay fees by the releases that name it and checkpoint fees through
 `owed`. `--accept-unpaid` also submits releases that pay no relay fee (off by default).
 

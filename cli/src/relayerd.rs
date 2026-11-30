@@ -1798,6 +1798,16 @@ impl Daemon {
                         "applied": true, "resolvedLater": resolved,
                     })),
                     DropStep::InFlight { reason } => bail!("in flight: {reason}"),
+                    // The drop account moved and no transaction says whose credit moved it: nothing is booked, and
+                    // the operator is told (an independent review's M3).
+                    DropStep::Unattributed { reason } => {
+                        log(
+                            &self.sink,
+                            "gas-drop-unattributed",
+                            json!({ "job": name, "nullifier": hx(&j.nullifier), "reason": reason }),
+                        );
+                        bail!("in flight (not attributed): {reason}")
+                    }
                     DropStep::GivenUp { why, sends } => {
                         log(
                             &self.sink,
