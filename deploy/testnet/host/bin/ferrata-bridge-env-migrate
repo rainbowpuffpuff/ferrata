@@ -16,6 +16,8 @@ if [ "$(id -u)" = 0 ]; then chown root:root "$ENV_FILE"; fi
 if ! grep -q '^MONITOR_RPC_URL=' "$ENV_FILE"; then
   url=$(sed -n 's/^FERRATA_ETH_RPC=//p' "$ENV_FILE" | tail -n 1)
   if [ -n "$url" ]; then
+    # On a line of its own, whether or not the file ends with a newline.
+    if [ -n "$(tail -c 1 "$ENV_FILE")" ]; then printf '\n' >> "$ENV_FILE"; fi
     printf 'MONITOR_RPC_URL=%s\n' "$url" >> "$ENV_FILE"
   fi
 fi

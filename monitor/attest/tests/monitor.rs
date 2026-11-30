@@ -1762,12 +1762,31 @@ fn a_state_file_that_does_not_parse_is_kept_and_said() {
     let ps: Vec<Server> = (0..3).map(|_| provider(&g, slot, Some(header_11549664()), slot)).collect();
     let current = write_state(&d, "stalled.hex", &state_of(&f.stalled));
     let seen = d.join("seen.json");
-    let text = "{ \"15625000\": [ {\"root\": \"0xab\" , this is not json";
-    std::fs::write(&seen, text).unwrap();
-    let (log, freeze) = (d.join("alerts.jsonl"), d.join("freeze.jsonl"));
-    let child = spawn_watch(&current, &ps.iter().collect::<Vec<_>>(), secs(&f.stalled["time_ms"]), &log, &freeze, &["--state-file", &seen.display().to_string()]);
+    // Not JSON, and not UTF-8 either (a review of the fix: such a file failed the text read and was taken for none).
+    let text: Vec<u8> = [b"{ \"15625000\": [ {\"root\": \"0xab\" , ".as_slice(), &[0xff, 0xfe], b" not json"].concat();
+    std::fs::write(&seen, &text).unwrap();
+    let (log, freeze, status) = (d.join("alerts.jsonl"), d.join("freeze.jsonl"), d.join("status.json"));
+    let child = spawn_watch(
+        &current,
+        &ps.iter().collect::<Vec<_>>(),
+        secs(&f.stalled["time_ms"]),
+        &log,
+        &freeze,
+        &["--state-file", &seen.display().to_string(), "--status-file", &status.display().to_string()],
+    );
     let l = wait_for_lines(&log, "the unreadable state file said", &|l| l.iter().any(|x| x["kind"] == "state-unreadable"));
+    // In the status file too (the host's alarms read it), not only once in the log (a review of the fix).
+    let deadline = std::time::Instant::now() + Duration::from_secs(30);
+    let in_status = loop {
+        let st: Value = std::fs::read_to_string(&status).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+        let listed = st["alerts"].as_array().is_some_and(|a| a.iter().any(|x| x["kind"] == "state-unreadable"));
+        if listed || std::time::Instant::now() > deadline {
+            break listed;
+        }
+        std::thread::sleep(Duration::from_millis(200));
+    };
     assert!(child.stop().0.success());
+    assert!(in_status, "state-unreadable is not in the status file's alerts");
     let said = l.iter().find(|x| x["kind"] == "state-unreadable").unwrap();
     assert_eq!(said["level"], "critical", "{said}");
     let aside: Vec<_> = std::fs::read_dir(&d)
@@ -1776,5 +1795,5 @@ fn a_state_file_that_does_not_parse_is_kept_and_said() {
         .filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("seen.unreadable-")))
         .collect();
     assert_eq!(aside.len(), 1, "the unreadable state file was not kept aside");
-    assert_eq!(std::fs::read_to_string(&aside[0]).unwrap(), text);
+    assert_eq!(std::fs::read(&aside[0]).unwrap(), text);
 }

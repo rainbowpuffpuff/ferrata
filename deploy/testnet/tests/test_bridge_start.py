@@ -72,6 +72,17 @@ class EnvMigrate(unittest.TestCase):
             argv = unit_command(env)
             self.assertNotIn("--rpc", argv)
             self.assertFalse(any(secret in w for w in argv), "the URL is on the unit's command line")
+        # A file whose last line has no newline (a review of the migration): the URL line on a line of its own.
+        with tempfile.TemporaryDirectory(dir=SCRATCH if SCRATCH.is_dir() else None) as d:
+            path = pathlib.Path(d) / "bridge.env"
+            url = f"https://sepolia.example/v2/{secret}"
+            path.write_text(f"FERRATA_ETH_RPC={url}\nFERRATA_FROM_BLOCK=5")
+            r = subprocess.run(["bash", str(HERE.parent / "host/bin/ferrata-bridge-env-migrate")],
+                               env={**os.environ, "FERRATA_BRIDGE_ENV": str(path)}, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0)
+            env = env_file(path)
+            self.assertEqual(env.get("FERRATA_FROM_BLOCK"), "5", "the last line was run into the new one")
+            self.assertTrue(env.get("MONITOR_RPC_URL") == url, "the watcher's URL line is missing or wrong")
         install = (HERE.parent / "install-bridge.sh").read_text()
         self.assertLess(install.index("ferrata-bridge-env-migrate"), install.index("host/systemd/ferrata-bridge-*.service"),
                         "install-bridge.sh installs the units before it brings bridge.env to them")

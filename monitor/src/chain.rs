@@ -285,9 +285,21 @@ pub const DEFAULT_MAX_FEE_PER_GAS: u128 = 1_000_000_000_000;
 /// fee answers.
 pub fn price_refusal(e: &anyhow::Error) -> bool {
     let m = format!("{e:#}").to_lowercase();
-    ["underpriced", "base fee", "fee cap", "feecap", "price too low", "tip too low", "fee too low"]
-        .iter()
-        .any(|w| m.contains(w))
+    [
+        "underpriced",
+        "base fee",
+        "basefee",
+        "fee cap",
+        "feecap",
+        "price too low",
+        "tip too low",
+        "fee too low",
+        "fee per gas less than",
+        "gasprice is less than",
+        "gas price is less than",
+    ]
+    .iter()
+    .any(|w| m.contains(w))
 }
 
 /// The block a transaction is in on the node's chain now, if any (its receipt's).

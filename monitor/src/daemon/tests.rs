@@ -649,6 +649,8 @@ struct Mempool {
     attempts: Vec<(B256, u64)>,
     /// eth_getTransactionReceipt answers with an error.
     receipts_fail: bool,
+    /// eth_getTransactionByHash answers with an error.
+    lookups_fail: bool,
     /// The monitor's account (the signer of every raw transaction here).
     from: Address,
     /// The monitor's state file: at every eth_sendRawTransaction, whether it already holds the transaction's hash.
@@ -723,6 +725,7 @@ fn sending_rpc(pool: Arc<Mutex<Mempool>>) -> crate::stand_in::StandIn {
                 Ok(json!(hash))
             }
             "eth_getLogs" => Ok(json!([])),
+            "eth_getTransactionByHash" if pool.lookups_fail => Err("transaction lookups are not served here".into()),
             "eth_getTransactionByHash" => {
                 let hash: B256 = params[0].as_str().unwrap().parse().unwrap();
                 Ok(pool.known.get(&hash).cloned().unwrap_or(Value::Null))
@@ -1303,6 +1306,17 @@ async fn a_send_refused_for_no_funds_keeps_its_fees_and_is_sent_again_at_the_cei
     let attempts = pool.lock().unwrap().attempts.clone();
     assert_eq!(attempts.len(), 4);
     assert!(attempts.iter().all(|a| *a == (kept.hashes[0], 0)), "{attempts:?}");
+    // A node that cannot be asked about the transaction (its lookups fail) is no evidence that it holds it: not priced
+    // again, and still sent again as it is (a review of this fix).
+    pool.lock().unwrap().lookups_fail = true;
+    {
+        let f = ctx.store.inflight.get_mut(&duty).unwrap();
+        (f.sent_at, f.tried_at) = (0, 0);
+    }
+    ctx.drive_in_flight(T0 + 35).await.unwrap();
+    assert_eq!(ctx.store.inflight[&duty].hashes.len(), 1, "priced again on a failed look");
+    assert_eq!(pool.lock().unwrap().attempts.len(), 5, "not sent again on a failed look");
+    pool.lock().unwrap().lookups_fail = false;
     // At the ceiling, a transaction the node dropped (here: one refused for its price, so priced again were there
     // room): the ceiling is paged, and it is still sent again as it is.
     ctx.chain.max_fee_per_gas = kept.max_fee_per_gas;
@@ -1311,7 +1325,7 @@ async fn a_send_refused_for_no_funds_keeps_its_fees_and_is_sent_again_at_the_cei
         (f.sent_at, f.tried_at, f.price_refused) = (0, 0, true);
     }
     ctx.drive_in_flight(T0 + 40).await.unwrap();
-    assert_eq!(pool.lock().unwrap().attempts.len(), 5, "at the ceiling nothing was sent again");
+    assert_eq!(pool.lock().unwrap().attempts.len(), 6, "at the ceiling nothing was sent again");
     assert_eq!(ctx.store.inflight[&duty].hashes.len(), 1);
     assert!(std::fs::read_to_string(&log).unwrap_or_default().contains("\"transaction-at-fee-ceiling\""));
 }

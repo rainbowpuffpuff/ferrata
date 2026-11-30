@@ -493,16 +493,22 @@ pub fn run(w: &Watch, stop: Arc<AtomicBool>) -> Summary {
     // gone, said nowhere (a fresh review of these fixes). It is moved aside, kept for the operator, and said, critical.
     let mut unreadable_state: Option<String> = None;
     if let Some(p) = &w.state_file {
-        if let Ok(text) = std::fs::read_to_string(p) {
-            match serde_json::from_str(&text) {
-                Ok(seen) => summary.seen = seen,
-                Err(e) => {
-                    let aside = p.with_extension(format!("unreadable-{}", wall_s()));
-                    let moved = std::fs::rename(p, &aside).map_or_else(|m| format!("not moved: {m}"), |()| {
-                        format!("moved to {}", aside.display())
-                    });
-                    unreadable_state = Some(format!("{}: {e}; {moved}", p.display()));
-                }
+        // Bytes, not text: a file that is not UTF-8 failed the text read and was skipped as if absent (a review of
+        // this fix). Only a missing file is no record.
+        let read = match std::fs::read(p) {
+            Ok(bytes) => Some(serde_json::from_slice::<Record>(&bytes).map_err(|e| e.to_string())),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+            Err(e) => Some(Err(e.to_string())),
+        };
+        match read {
+            None => {}
+            Some(Ok(seen)) => summary.seen = seen,
+            Some(Err(e)) => {
+                let aside = p.with_extension(format!("unreadable-{}", wall_s()));
+                let moved = std::fs::rename(p, &aside).map_or_else(|m| format!("not moved: {m}"), |()| {
+                    format!("moved to {}", aside.display())
+                });
+                unreadable_state = Some(format!("{}: {e}; {moved}", p.display()));
             }
         }
     }
@@ -520,12 +526,13 @@ pub fn run(w: &Watch, stop: Arc<AtomicBool>) -> Summary {
         .with("interval_s", w.interval_s);
     w.sink.emit(&start);
     summary.emitted.push(start);
-    if let Some(detail) = unreadable_state {
-        let a = Alert::new(Level::Critical, "state-unreadable", "the record of the headers the instance showed did not parse: its fraud records are in the file moved aside, not in this run; check it before trusting this run's view")
-            .with("detail", detail);
-        w.sink.emit(&a);
-        summary.emitted.push(a);
-    }
+    // Raised with every poll's alerts for the life of the process (so in the status file, which the host's alarms read,
+    // and delivered as any other alert is), not once at start: a healthy first poll cleared it from view (a review of
+    // this fix).
+    let unreadable_alert = unreadable_state.map(|detail| {
+        Alert::new(Level::Critical, "state-unreadable", "the record of the headers the instance showed did not parse: its fraud records are in the file moved aside, not in this run; check it before trusting this run's view")
+            .with("detail", detail)
+    });
     loop {
         // The poll's bounds: its reads and the providers' answers within --poll-budget from now (M3).
         let b = Bounds::new(w.poll_budget_s, w.timeout_s, w.pass_env.clone());
@@ -583,6 +590,7 @@ pub fn run(w: &Watch, stop: Arc<AtomicBool>) -> Summary {
             let at = last.map_or((0, ""), |a| (a.finalized_slot, a.finalized_root.as_str()));
             alerts.extend(on_record(&summary.seen, instance.as_deref().unwrap_or_default(), at));
         }
+        alerts.extend(unreadable_alert.clone());
         let mut current: BTreeMap<String, Alert> = alerts.into_iter().map(|a| (key(&a), a)).collect();
         // Held: raised before, and not judged by this poll.
         for (k, r) in &active {

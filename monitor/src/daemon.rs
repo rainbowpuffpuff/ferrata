@@ -552,12 +552,15 @@ impl Ctx {
                     // the H1 fix).
                     let due = |t: u64| if t > wall.saturating_add(60) { 0 } else { t };
                     let (sent_at, tried_at) = (due(f.sent_at), due(f.tried_at.max(f.sent_at)));
-                    let known = self.chain.known(&f).await.unwrap_or(true);
+                    // Some(true) only when the node says it holds one of its transactions: a failed look is no such
+                    // evidence (taken for it, a refusal for no funds was priced up to the ceiling and then never sent
+                    // again: a review of the fresh review's fix).
+                    let known = self.chain.known(&f).await.ok();
                     // Priced again: a transaction the node holds, unmined at its fees for REPLACE_AFTER, or one it
                     // refused for its price (never kept, it would hold its nonce for good as it is). One refused for
                     // anything else (no funds) keeps its fees: raised at every refusal they reached the ceiling, where
                     // nothing was sent again, and a top-up met a raised price (a fresh review of these fixes).
-                    if wall >= sent_at.saturating_add(REPLACE_AFTER) && (known || f.price_refused) {
+                    if wall >= sent_at.saturating_add(REPLACE_AFTER) && (known == Some(true) || f.price_refused) {
                         match self.chain.replacement(&f, wall).await {
                             Ok(Some(next)) => {
                                 // Kept before it is sent, as a first send: a lost answer must not lose the higher fees.
@@ -606,7 +609,9 @@ impl Ctx {
                     // as it is (same nonce, fees and hash), at the next look after a failed send (not in the second it
                     // failed: the poll that failed it paged that once), otherwise a slot after its last try.
                     let resend = (f.send_failed && wall > f.tried_at) || wall >= tried_at.saturating_add(RESEND_AFTER);
-                    if !known && resend {
+                    // Sent again also when the look failed: the same signed bytes, which a node holding them answers
+                    // "already known".
+                    if known != Some(true) && resend {
                         let mut g = f.clone();
                         g.tried_at = wall;
                         self.store.inflight.insert(duty.clone(), g.clone());
