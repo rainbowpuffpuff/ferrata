@@ -530,7 +530,9 @@ impl Ctx {
                     if wall < sent_at.saturating_add(REPLACE_AFTER) {
                         // Not one of its transactions reached the node, or the node dropped them: the latest is sent
                         // again as it is (same nonce, fees and hash), a slot after the last try.
-                        let due = f.send_failed || wall >= tried_at.saturating_add(RESEND_AFTER);
+                        // A failed send at the next look (not in the second it failed: the poll that failed it pages
+                        // that once), any other a slot after its last try.
+                        let due = (f.send_failed && wall > f.tried_at) || wall >= tried_at.saturating_add(RESEND_AFTER);
                         if due && !self.chain.known(&f).await.unwrap_or(true) {
                             let mut g = f.clone();
                             g.tried_at = wall;
