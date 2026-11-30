@@ -557,7 +557,15 @@ impl Ctx {
                     // Some(true) only when the node says it holds one of its transactions: a failed look is no such
                     // evidence (taken for it, a refusal for no funds was priced up to the ceiling and then never sent
                     // again: a review of the fresh review's fix).
-                    let known = self.chain.known(&f).await.ok();
+                    let known = match self.chain.known(&f).await {
+                        Ok(k) => Some(k),
+                        Err(e) => {
+                            // Paged (once per duty and 5 minutes): a look that keeps failing could otherwise hide a
+                            // transaction the node holds below the base fee, sent again as it is, never priced again.
+                            self.drive_failed(&duty, &f, "look", &e, now);
+                            None
+                        }
+                    };
                     // Priced again: a transaction the node holds, unmined at its fees for REPLACE_AFTER, or one it
                     // refused for its price (never kept, it would hold its nonce for good as it is). One refused for
                     // anything else (no funds) keeps its fees: raised at every refusal they reached the ceiling, where
