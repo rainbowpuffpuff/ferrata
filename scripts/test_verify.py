@@ -465,6 +465,28 @@ class CommandLine(TamperCase):
         self.assertNotEqual(rc, 0, out)
         self.assertIn("selects no check", out)
 
+    def test_a_requirement_row_no_check_names_is_refused(self):
+        """verify.py's row selector exits non-zero on a row no check names, as evidence:N does (a second reviewer's
+        review, 30 November: no row lacks a check today, so the branch is exercised with one row's checks hidden)."""
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("verify_cli_under_test", ROOT / "scripts/verify.py")
+        vmod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(vmod)
+        row = "RFP-021 S.8"
+        saved = dict(vmod.REGISTRY)
+        try:
+            for cid in [c for c, chk in vmod.REGISTRY.items() if row in chk.rows]:
+                del vmod.REGISTRY[cid]
+            args = type("A", (), {"selectors": ["RFP-021:S.8"], "all": False})()
+            with self.assertRaises(SystemExit) as e:
+                vmod.select(args, ROWS)
+            self.assertIn("selects no check", str(e.exception))
+        finally:
+            vmod.REGISTRY.clear()
+            vmod.REGISTRY.update(saved)
+        rc, out = cli("RFP-021:S.8", "--list")  # the real registry: the row has its checks
+        self.assertEqual(rc, 0, out)
+
     def test_ambiguous_and_unknown(self):
         rc, out = cli("F.4")
         self.assertNotEqual(rc, 0)
