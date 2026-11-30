@@ -1,0 +1,749 @@
+{
+ "repository": "rainbowpuffpuff/ferrata",
+ "run": {
+  "id": 46353329421,
+  "name": "sequencer",
+  "event": "workflow_dispatch",
+  "head_branch": "lez-040-next",
+  "head_sha": "e267e2c7dbf338cda356d3bbae48302189e850be",
+  "status": "completed",
+  "conclusion": "success",
+  "run_attempt": 1,
+  "created_at": "2026-11-30T04:27:05Z",
+  "run_started_at": "2026-11-30T04:27:05Z",
+  "updated_at": "2026-11-30T06:05:38Z",
+  "html_url": "https://github.com/rainbowpuffpuff/ferrata/actions/runs/46353329421"
+ },
+ "jobs": [
+  {
+   "id": 141631611326,
+   "name": "sequencer-attest",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-11-30T04:27:08Z",
+   "completed_at": "2026-11-30T05:30:06Z",
+   "head_sha": "e267e2c7dbf338cda356d3bbae48302189e850be",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 3,
+     "name": "Free disk space (the LEZ builds need about 20 GB)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 4,
+     "name": "System libraries (libpcsclite for LEZ's wallet crates, protoc)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 5,
+     "name": "Run dtolnay/rust-toolchain@2b28c52cef68d77e9a4de0b428559db37728c04f",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 6,
+     "name": "Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 7,
+     "name": "Rust 1.98.1 (LEZ's toolchain; lez/ builds with it)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 8,
+     "name": "RISC Zero's toolchains (restored from ci.yml's cache, not saved here)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 9,
+     "name": "RISC Zero toolchains (rzup)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 10,
+     "name": "Fetch the upstream sources (LEZ v0.4.0-rc1, rc2, rc3, v0.4.0; Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 11,
+     "name": "Sepolia checkpoint (public beacon endpoints; fails if none answers)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 12,
+     "name": "The checked native archives (restored from ci.yml's cache, not saved here; scripts/native-deps.json)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 13,
+     "name": "Run Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 14,
+     "name": "Build (the guests; LEZ rc3's sequencer, live driver, updater backend and day-one CLI; native archives checked)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 15,
+     "name": "Sepolia finality update and the facts under its block (public endpoints, checked natively and for age)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 16,
+     "name": "Run (the standalone sequencer and the driver's phases)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 17,
+     "name": "Check (every phase's outcomes, exact counts, the images, instance A at Sepolia's root, the data's age)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 18,
+     "name": "Job summary (the checkpoint and block used, every phase's counts)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 19,
+     "name": "Records",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 36,
+     "name": "Post Run Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 37,
+     "name": "Post Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 38,
+     "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 39,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success"
+    }
+   ]
+  },
+  {
+   "id": 141631611081,
+   "name": "sequencer-attest-v040",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-11-30T04:27:08Z",
+   "completed_at": "2026-11-30T06:05:37Z",
+   "head_sha": "e267e2c7dbf338cda356d3bbae48302189e850be",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 3,
+     "name": "Free disk space (the LEZ builds need about 20 GB)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 4,
+     "name": "System libraries (libpcsclite for LEZ's wallet crates, protoc)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 5,
+     "name": "Run dtolnay/rust-toolchain@2b28c52cef68d77e9a4de0b428559db37728c04f",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 6,
+     "name": "Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 7,
+     "name": "Rust 1.98.1 (LEZ's toolchain; lez/ builds with it)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 8,
+     "name": "RISC Zero's toolchains (restored from ci.yml's cache, not saved here)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 9,
+     "name": "RISC Zero toolchains (rzup)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 10,
+     "name": "Fetch the upstream sources (LEZ v0.4.0-rc1, rc2, rc3, v0.4.0; Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 11,
+     "name": "Sepolia checkpoint (public beacon endpoints; fails if none answers)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 12,
+     "name": "The checked native archives (restored from ci.yml's cache, not saved here; scripts/native-deps.json)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 13,
+     "name": "Run Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 14,
+     "name": "Build (the guests; LEZ v0.4.0's sequencer, live driver, updater backend and day-one CLI; native archives checked)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 15,
+     "name": "Sepolia finality update and the facts under its block (public endpoints, checked natively and for age)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 16,
+     "name": "Run (the standalone sequencer and the driver's phases)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 17,
+     "name": "Check (every phase's outcomes, exact counts, the images, instance A at Sepolia's root, the data's age)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 18,
+     "name": "Job summary (the checkpoint and block used, every phase's counts)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 19,
+     "name": "Records",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 36,
+     "name": "Post Run Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 37,
+     "name": "Post Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 38,
+     "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 39,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success"
+    }
+   ],
+   "log": "logs/sequencer-attest-v040.log.gz"
+  },
+  {
+   "id": 141631611413,
+   "name": "sequencer-roundtrip",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-11-30T04:27:08Z",
+   "completed_at": "2026-11-30T05:38:21Z",
+   "head_sha": "e267e2c7dbf338cda356d3bbae48302189e850be",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 3,
+     "name": "Free disk space (the LEZ and Logos Blockchain builds need about 25 GB)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 4,
+     "name": "System libraries (libpcsclite for LEZ's wallet crates, protoc)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 5,
+     "name": "Run dtolnay/rust-toolchain@2b28c52cef68d77e9a4de0b428559db37728c04f",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 6,
+     "name": "Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 7,
+     "name": "Rust 1.98.1 (LEZ v0.4.0-rc1's toolchain; cli/ and checkpoint/fidelity)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 8,
+     "name": "Run foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 9,
+     "name": "RISC Zero's toolchains (restored from ci.yml's cache, not saved here)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 10,
+     "name": "RISC Zero toolchains (rzup)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 11,
+     "name": "Fetch the upstream sources (LEZ v0.4.0-rc1, rc2, rc3, v0.4.0; Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 12,
+     "name": "The vault's libraries (restored from ci.yml's cache, not saved here)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 13,
+     "name": "The checked native archives (restored from ci.yml's cache, not saved here; scripts/native-deps.json)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 14,
+     "name": "Build (the vault, the guests, ci_zone, LEZ v0.4.0-rc1's standalone sequencer, crown-driver, the tool)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 15,
+     "name": "Run (the standalone sequencer; anvil forking Sepolia; the round trip, every step asserted)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 16,
+     "name": "Check (every step's record, no failed step, the facts asserted)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 17,
+     "name": "Job summary (the fork point, every step)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 18,
+     "name": "Records",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 34,
+     "name": "Post Run foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 35,
+     "name": "Post Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 36,
+     "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 37,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success"
+    }
+   ]
+  },
+  {
+   "id": 141631611289,
+   "name": "sequencer-roundtrip-v040",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-11-30T04:27:08Z",
+   "completed_at": "2026-11-30T05:56:39Z",
+   "head_sha": "e267e2c7dbf338cda356d3bbae48302189e850be",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 3,
+     "name": "Free disk space (LEZ v0.4.0's bundle and the tools need about 30 GB)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 4,
+     "name": "System libraries (libpcsclite for LEZ's wallet crates, protoc, zstd)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 5,
+     "name": "Run dtolnay/rust-toolchain@2b28c52cef68d77e9a4de0b428559db37728c04f",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 6,
+     "name": "Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 7,
+     "name": "Rust 1.98.1 (LEZ v0.4.0's toolchain; cli/ and checkpoint/fidelity)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 8,
+     "name": "Run foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 9,
+     "name": "RISC Zero's toolchains (restored from ci.yml's cache, not saved here)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 10,
+     "name": "RISC Zero toolchains (rzup; r0vm 3.1.0 is LEZ v0.4.0's)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 11,
+     "name": "Fetch the upstream sources (LEZ v0.4.0-rc1, rc2, rc3, v0.4.0; Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 12,
+     "name": "The vault's libraries (restored from ci.yml's cache, not saved here)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 13,
+     "name": "The checked native archives (restored from ci.yml's cache, not saved here; scripts/native-deps.json)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 14,
+     "name": "Run Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 15,
+     "name": "LEZ v0.4.0's bundle (checkpoint/attestor/zone-bundle.sh, as sequencer-zone-v040 builds it)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 16,
+     "name": "The tools (the tag-independent pieces; the v0.4.0 tool, crown-driver and LEZ programs in a copy of the tree)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 17,
+     "name": "The round trip (the standalone sequencer; anvil forking Sepolia; every step asserted)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 18,
+     "name": "Check (sequencer-roundtrip's check stage, the 14 steps in order, each ok, and the facts)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 19,
+     "name": "Records",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 35,
+     "name": "Post Run Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 36,
+     "name": "Post Run foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 37,
+     "name": "Post Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 38,
+     "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 39,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success"
+    }
+   ],
+   "log": "logs/sequencer-roundtrip-v040.log.gz"
+  },
+  {
+   "id": 141631611268,
+   "name": "sequencer-zone-v040",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-11-30T04:27:08Z",
+   "completed_at": "2026-11-30T05:55:51Z",
+   "head_sha": "e267e2c7dbf338cda356d3bbae48302189e850be",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 3,
+     "name": "Free disk space (LEZ v0.4.0 and the node need about 20 GB)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 4,
+     "name": "System libraries (libpcsclite for LEZ's wallet crates, protoc, zstd)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 5,
+     "name": "Run dtolnay/rust-toolchain@2b28c52cef68d77e9a4de0b428559db37728c04f",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 6,
+     "name": "Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 7,
+     "name": "Rust 1.98.1 (LEZ v0.4.0's toolchain)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 8,
+     "name": "RISC Zero's toolchains (restored from ci.yml's cache, not saved here)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 9,
+     "name": "RISC Zero toolchains (rzup; r0vm 3.1.0 is LEZ v0.4.0's)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 10,
+     "name": "Fetch the upstream sources (LEZ v0.4.0-rc1, rc2, rc3, v0.4.0; Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 11,
+     "name": "Run Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 12,
+     "name": "Build LEZ v0.4.0's sequencer, wallet and node, and r0vm 3.1.0 (checkpoint/attestor/zone-bundle.sh)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 13,
+     "name": "The standalone sequencer, LEZ's sealed wallet, a public and a private transfer with receipts (zone-v040.sh standalone)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 14,
+     "name": "Four sequencers on a node 0.4.0-rc.2, their committee's parameter vote and an unstake under L1 finality (zone-v040.sh vote)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 15,
+     "name": "Check (the facts each run recorded)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 16,
+     "name": "Records",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 30,
+     "name": "Post Run Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 31,
+     "name": "Post Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 32,
+     "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 33,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success"
+    }
+   ],
+   "log": "logs/sequencer-zone-v040.log.gz"
+  }
+ ]
+}
