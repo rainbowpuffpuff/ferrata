@@ -59,7 +59,7 @@ MONITOR_BIN = os.environ.get("FERRATA_MONITOR_BIN") or next(
 # `cast sig` and `cast keccak` (Python's standard library has no keccak-256).
 SELECTORS = {"295a5212": "mode", "b70fe9ab": "turnSeconds", "22f3099c": "finalState", "19394e9b": "freezeAuthority",
              "cabe05f2": "watchers", "1a0478d5": "candidates", "87a99d2c": "revokeWindow", "c22f89e9": "cancelCandidate",
-             "1dbf7fe5": "checkpointsFrozenUntil"}
+             "1dbf7fe5": "checkpointsFrozenUntil", "42fbcfe9": "lezConfigId", "0985d984": "nMin", "15432475": "tMin"}
 SUBMITTED = "0x58b1868fbc2fcdacde98160ba462d0bf29441c0a88a2f3c717df5a2dd12b1cee"
 # The private key 1, a textbook test vector (nothing holds funds with it), and its address: the vault's watcher here.
 WATCHER_KEY, WATCHER = "0x" + "00" * 31 + "01", "0x7e5f4552091a69125d5dfcb7b8c2659029395bdf"
@@ -280,6 +280,18 @@ def word(x):
     return f"{x:064x}" if isinstance(x, int) else x[2:].rjust(64, "0")
 
 
+# The stand-in vault's immutables (lezConfigId, nMin, tMin) and its candidate's stored journal digest: the sha256 of the
+# 17-word checkpoint journal of the CandidateSubmitted event below, which the monitor compares before it decides.
+CONFIG_ID, N_MIN, T_MIN = "0x" + "c1" * 32, 1, 1
+
+
+def journal_digest(tip_id):
+    words = [hashlib.sha256(b"ferrata/vault/checkpoint/v3").hexdigest(), word(11155111), word(VAULT), word(CONFIG_ID),
+             word(N_MIN), word(T_MIN), word(PARENT), word(NEW_STATE), word("0x" + "c3" * 32), word(0), word(0), word(0),
+             word(0), word(tip_id), word(WRONG_TIP), word(1), word(1)]
+    return "0x" + hashlib.sha256(bytes.fromhex("".join(words))).hexdigest()
+
+
 class Sepolia(http.server.BaseHTTPRequestHandler):
     """The watcher's Ethereum endpoint and vault, as far as one poll reads them: chain id 11155111, head HEAD at time
     NOW, one CandidateSubmitted in SUBMIT_BLOCK (tip TIP_ID with WRONG_TIP, n = t = 1), pending in the vault on
@@ -319,9 +331,13 @@ class Sepolia(http.server.BaseHTTPRequestHandler):
                 return "0x" + word(WATCHER if int(arg, 16) == 0 else "0x" + "00" * 20)
             if name == "finalState":
                 return "0x" + word(PARENT)
+            if name == "lezConfigId":
+                return "0x" + word(CONFIG_ID)
+            if name in ("nMin", "tMin"):
+                return "0x" + word(N_MIN if name == "nMin" else T_MIN)
             if name == "candidates":
                 pending = "0x" + arg == NEW_STATE
-                fields = ("0x" + "11" * 32, WRONG_TIP, self.tip_id, 1, NOW - 60, 3600, 1, "0x" + "00" * 20)
+                fields = (journal_digest(self.tip_id), WRONG_TIP, self.tip_id, 1, NOW - 60, 3600, 1, "0x" + "00" * 20)
                 return "0x" + "".join(word(x) if pending else word(0) for x in fields)
             if name == "cancelCandidate":
                 return "0x"  # the simulation passes; the send is what fails

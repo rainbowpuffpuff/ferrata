@@ -116,7 +116,7 @@ def bridge_watcher(alarms):
     return out
 
 
-ATTEST_DIR =os.environ.get("FERRATA_ATTEST_DIR", "/var/lib/ferrata/day1/keys/tx/attest")
+ATTEST_DIR = os.environ.get("FERRATA_ATTEST_DIR", "/var/lib/ferrata/day1/keys/tx/attest")
 
 
 def attestations():
