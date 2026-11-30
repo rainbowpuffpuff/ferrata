@@ -208,9 +208,15 @@ pub struct Cli {
     #[arg(long, default_value_t = 600, global = true)]
     pub import_wait: u64,
     /// Seconds the daemon waits at start for its Ethereum endpoint to answer (an endpoint down at start is
-    /// waited for, not a reason to stop).
+    /// waited for, not a reason to stop). The whole start-up is bounded by it, a request that never comes back included
+    /// (at least one --rpc-timeout: with 0, one attempt).
     #[arg(long, default_value_t = 600, global = true)]
     pub startup_wait: u64,
+    /// Seconds one request to the Ethereum endpoint may take before it fails as the endpoint's (and is retried as any
+    /// such failure is): an endpoint that accepts a request and never answers it holds no round, receipt wait or start-up
+    /// for good (an independent review's M4). --receipt-timeout and --startup-wait bound their whole waits besides.
+    #[arg(long, env = "FERRATA_RPC_TIMEOUT", default_value_t = 30, value_parser = clap::value_parser!(u64).range(1..), global = true)]
+    pub rpc_timeout: u64,
     /// Where the relayer's Ethereum transactions go: `plain` (signed here, or by a local anvil with --unlocked, and
     /// sent over --eth-rpc; the default) or `logos` (Logos Core's `tx_sender_module`, signed by `keystore_module`
     /// through `signer_manager_module`; only when the relayer runs as `ferrata_relayer_module`). With `logos` and a
@@ -864,18 +870,22 @@ impl Daemon {
         Ok(())
     }
 
-    /// The receipt of `hash`, polled for `--receipt-timeout` seconds; transport errors meanwhile are waited out.
+    /// The receipt of `hash`, polled for `--receipt-timeout` seconds; transport errors meanwhile are waited out. The
+    /// timeout bounds the whole wait, a request in progress included: the clock was read only after each request came
+    /// back, so an endpoint that accepted one and never answered held the round, and every duty behind it, for good
+    /// (an independent review's M4). Past it the record stays in flight.
     async fn wait_receipt(&self, hash: B256) -> Result<TransactionReceipt> {
-        let t0 = std::time::Instant::now();
-        loop {
-            if let Ok(Some(rc)) = self.p.get_transaction_receipt(hash).await {
-                return Ok(rc);
+        let polls = async {
+            loop {
+                if let Ok(Some(rc)) = self.p.get_transaction_receipt(hash).await {
+                    return rc;
+                }
+                tokio::time::sleep(Duration::from_millis(500)).await;
             }
-            if t0.elapsed() > Duration::from_secs(self.receipt_timeout) {
-                bail!("{hash:#x} not mined within {} s: kept in flight, resolved next round", self.receipt_timeout);
-            }
-            tokio::time::sleep(Duration::from_millis(500)).await;
-        }
+        };
+        tokio::time::timeout(Duration::from_secs(self.receipt_timeout), polls).await.map_err(|_| {
+            anyhow!("{hash:#x} not mined within {} s: kept in flight, resolved next round", self.receipt_timeout)
+        })
     }
 
     /// The relayer's transaction with `f`'s nonce in the blocks since `f` was written (at most 2,000), and its
@@ -1779,18 +1789,22 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
     if let (Some(rpc), None) = (&cli.sequencer, &cli.lez_devnet) {
         crate::lezver::require(rpc).await?;
     }
+    // Every request to the endpoint is bounded (--rpc-timeout), on the signing provider as on the plain one.
+    let rpc_timeout = Duration::from_secs(cli.rpc_timeout);
     let (p, me, unlocked) = match (&cli.keystore, &cli.password_file, cli.unlocked) {
-        (None, None, None) if cli.gas_drops_only => (eth::provider(&url)?, Address::ZERO, false),
+        (None, None, None) if cli.gas_drops_only => {
+            (eth::provider_with_timeout(&url, rpc_timeout)?, Address::ZERO, false)
+        }
         (None, None, None) if logos => {
             let me = cli.from.ok_or_else(|| anyhow!("--send-via logos needs --from (the keystore account)"))?;
-            (eth::provider(&url)?, me, false)
+            (eth::provider_with_timeout(&url, rpc_timeout)?, me, false)
         }
         (Some(ks), Some(pw), None) => {
             let signer = eth::keystore_signer(ks, pw)?;
             let me = signer.address();
-            (eth::signing_provider(&url, signer)?, me, false)
+            (eth::signing_provider_with_timeout(&url, signer, rpc_timeout)?, me, false)
         }
-        (None, None, Some(me)) => (eth::provider(&url)?, me, true),
+        (None, None, Some(me)) => (eth::provider_with_timeout(&url, rpc_timeout)?, me, true),
         _ => bail!("give --keystore and --password-file, or --unlocked on a local anvil, or --send-via logos --from"),
     };
     let r = Relayer { vault, me, accept_unpaid: cli.accept_unpaid };
@@ -1816,11 +1830,14 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
     }
     // The start-up reads, retried while the endpoint fails (it may be down, rate-limited or behind when the daemon
     // starts: R.06), up to --startup-wait seconds; a wrong chain, a node that is not anvil for --unlocked, or a
-    // vault that is not one stop it at once.
+    // vault that is not one stop it at once. The deadline holds for an attempt in progress too, not only between
+    // attempts: an endpoint that accepted a request and never answered held the loop before it read its clock (an
+    // independent review's M4). An attempt has at least one --rpc-timeout, so --startup-wait 0 still makes one.
     let t0 = std::time::Instant::now();
+    let deadline = tokio::time::Instant::from_std(t0 + Duration::from_secs(cli.startup_wait).max(rpc_timeout));
     let mut delay = 1u64;
     let (v, rule_b) = loop {
-        let attempt: Result<std::result::Result<(relayer::VaultView, bool), String>> = async {
+        let attempt = async {
             if unlocked {
                 // anvil answers anvil_nodeInfo; a public node does not, and must never be asked to sign.
                 if let Err(e) = p.raw_request::<_, serde_json::Value>("anvil_nodeInfo".into(), Vec::<u64>::new()).await
@@ -1846,8 +1863,11 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
                 }
                 Err(e) => Err(e),
             }
-        }
-        .await;
+        };
+        let attempt: Result<std::result::Result<(relayer::VaultView, bool), String>> =
+            tokio::time::timeout_at(deadline, attempt)
+                .await
+                .unwrap_or_else(|_| Err(anyhow!("no answer within {} s of the start", t0.elapsed().as_secs())));
         match attempt {
             Ok(Ok(x)) => break x,
             Ok(Err(stop_now)) => bail!(stop_now),
@@ -1857,7 +1877,7 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
                     "waiting-for-rpc",
                     json!({ "reason": format!("{e:#}"), "waitedSecs": t0.elapsed().as_secs() }),
                 );
-                tokio::time::sleep(Duration::from_secs(delay)).await;
+                tokio::time::sleep_until(deadline.min(tokio::time::Instant::now() + Duration::from_secs(delay))).await;
                 delay = (delay * 2).min(30);
             }
             Err(e) => {
@@ -2303,6 +2323,8 @@ mod tests {
         raw: std::sync::Arc<Mutex<Vec<alloy::consensus::TxEnvelope>>>,
         /// `eth_getTransactionReceipt` answers null (a transaction the node lost).
         no_receipt: std::sync::Arc<std::sync::atomic::AtomicBool>,
+        /// Methods whose requests are accepted and never answered (the connection held open).
+        held: std::sync::Arc<Mutex<std::collections::BTreeSet<String>>>,
     }
 
     struct Rpc {
@@ -2382,6 +2404,7 @@ mod tests {
                 chain_id: std::sync::Arc::new(std::sync::atomic::AtomicU64::new(31_337)),
                 raw: Default::default(),
                 no_receipt: Default::default(),
+                held: Default::default(),
             };
             let server = state.clone();
             let task = tokio::spawn(async move {
@@ -2425,6 +2448,12 @@ mod tests {
                         else {
                             return;
                         };
+                        let method = request["method"].as_str().unwrap_or_default().to_string();
+                        if state.held.lock().unwrap().contains(&method) {
+                            state.calls.lock().unwrap().push(method);
+                            // Accepted, never answered: the connection stays open with nothing coming back.
+                            std::future::pending::<()>().await;
+                        }
                         let answer = serde_json::to_vec(&state.answer(&request)).unwrap();
                         let head = format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", answer.len());
                         let _ = stream.write_all(head.as_bytes()).await;
@@ -2962,6 +2991,101 @@ mod tests {
         assert!(format!("{error:#}").contains("serves chain 1, not the configured chain 31337"), "{error:#}");
         assert_eq!(rpc.broadcast_count(), 0, "nothing may be sent to the other chain");
         assert!(rpc.state.raw.lock().unwrap().is_empty());
+        Ok(())
+    }
+
+    /// An endpoint that accepts connections and requests and never answers any (an independent review's M4).
+    async fn silent_endpoint() -> (String, tokio::task::JoinHandle<()>) {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let task = tokio::spawn(async move {
+            // Held, not dropped: a closed connection would be an error at once, not a request left unanswered.
+            let mut held = Vec::new();
+            while let Ok((stream, _)) = listener.accept().await {
+                held.push(stream);
+            }
+        });
+        (url, task)
+    }
+
+    /// An independent review's M4: the providers had no request timeout, so a request to an endpoint that accepts it and
+    /// never answers never came back. Each now fails by its timeout, as a transport failure (retried as one).
+    #[tokio::test]
+    async fn a_request_to_a_silent_endpoint_fails_by_the_rpc_timeout() -> Result<()> {
+        use alloy::signers::local::PrivateKeySigner;
+        let (url, _silent) = silent_endpoint().await;
+        let second = Duration::from_secs(1);
+        for p in [
+            eth::provider_with_timeout(&url, second)?,
+            eth::signing_provider_with_timeout(&url, PrivateKeySigner::random(), second)?,
+        ] {
+            let t0 = std::time::Instant::now();
+            let read = tokio::time::timeout(Duration::from_secs(10), p.get_block_number()).await;
+            let error = read.expect("a request to a silent endpoint never came back").unwrap_err();
+            assert!(eth::transient(&error), "a timed-out request is the endpoint's failure, retried: {error}");
+            assert!(t0.elapsed() < Duration::from_secs(5), "{:?}", t0.elapsed());
+        }
+        Ok(())
+    }
+
+    /// An independent review's M4: the receipt wait read its clock only after each request came back, so a receipt
+    /// request never answered held the round, and every duty behind it, for good. The wait now ends by --receipt-timeout
+    /// whatever its requests do (the provider here has no request timeout at all), the record kept in flight; the next
+    /// round's reads fail by --rpc-timeout, the record still kept; once the endpoint answers, the record is resolved.
+    #[tokio::test]
+    async fn a_receipt_request_never_answered_holds_no_round_and_keeps_the_record() -> Result<()> {
+        let rpc = Rpc::new(426_340, 1_000_000_000).await;
+        rpc.state.held.lock().unwrap().insert("eth_getTransactionReceipt".into());
+        let mut d = daemon(&rpc, "silent-receipt", 600_000);
+        assert_eq!(d.receipt_timeout, 2);
+        let t0 = std::time::Instant::now();
+        let sent = tokio::time::timeout(Duration::from_secs(20), release(&mut d, 10_000_000_000_000_000)).await;
+        let error = sent.expect("the send was held by a receipt request that never came back").unwrap_err();
+        assert!(t0.elapsed() < Duration::from_secs(10), "the wait outlived --receipt-timeout: {:?}", t0.elapsed());
+        let reason = format!("{error:#}");
+        assert!(reason.contains("not mined within 2 s") && relayer::temporary(&reason), "{reason}");
+        assert_eq!(rpc.broadcast_count(), 1);
+        assert!(rpc.state.calls.lock().unwrap().iter().any(|m| m == "eth_getTransactionReceipt"));
+        let kept = Inflight::load(&d.state)?.expect("the transaction is kept in flight");
+        assert_eq!(kept.hash, Some(HASH.parse()?));
+        // The next round, on the daemon's own provider (--rpc-timeout 1): its read of the receipt fails, retried, and the
+        // round ends; nothing is booked or dropped.
+        d.p = eth::provider_with_timeout(&rpc.url, Duration::from_secs(1))?;
+        let inbox = d.state.join("inbox");
+        std::fs::create_dir_all(&inbox)?;
+        let t1 = std::time::Instant::now();
+        let next = tokio::time::timeout(Duration::from_secs(40), d.resolve_inflight(&inbox)).await;
+        assert!(next.expect("the next round was held by the silent endpoint").is_err());
+        assert!(t1.elapsed() < Duration::from_secs(20), "{:?}", t1.elapsed());
+        assert_eq!(Inflight::load(&d.state)?.and_then(|f| f.hash), Some(HASH.parse()?), "the record is kept");
+        // The endpoint answers again: the transaction is found mined, booked, and the record goes.
+        rpc.state.held.lock().unwrap().clear();
+        assert!(tokio::time::timeout(Duration::from_secs(20), d.resolve_inflight(&inbox)).await??);
+        assert!(Inflight::load(&d.state)?.is_none());
+        assert_eq!(rpc.broadcast_count(), 1, "nothing was sent again");
+        Ok(())
+    }
+
+    /// An independent review's M4: --startup-wait was checked only after an attempt's reads came back, so a silent
+    /// endpoint held the start for good. The start now ends by its wait, an attempt in progress included.
+    #[tokio::test]
+    async fn a_silent_endpoint_does_not_hold_the_start_past_the_startup_wait() -> Result<()> {
+        let (url, _silent) = silent_endpoint().await;
+        let dir = std::env::temp_dir().join(format!("ferrata-relayerd-silent-start-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let cli = Cli::try_parse_from([
+            "ferrata-relayer", "--eth-rpc", &url, "--chain-id", "31337", "--vault",
+            "0x0202020202020202020202020202020202020202", "--unlocked", "0x0101010101010101010101010101010101010101",
+            "--startup-wait", "1", "--rpc-timeout", "1", "--state", dir.to_str().unwrap(), "status",
+        ])
+        .unwrap();
+        let (_stop_tx, stop_rx) = tokio::sync::watch::channel(None);
+        let t0 = std::time::Instant::now();
+        let started = tokio::time::timeout(Duration::from_secs(20), run(cli, Arc::new(|_| {}), stop_rx)).await;
+        let error = started.expect("the start was held by a silent endpoint").unwrap_err();
+        assert!(t0.elapsed() < Duration::from_secs(10), "{:?}", t0.elapsed());
+        assert!(format!("{error:#}").contains("did not answer within 1 s"), "{error:#}");
+        let _ = std::fs::remove_dir_all(&dir);
         Ok(())
     }
 }
