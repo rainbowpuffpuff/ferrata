@@ -44,12 +44,15 @@ local devnet with a real consensus layer: 64 interop validators, not Sepolia's).
   the relayer's own default, 1,000,000, is below it. The relayer's unit sets 1,400,000
   (`host/systemd/ferrata-bridge-relayer.service`), a `FERRATA_MAX_GAS` line in `/etc/ferrata/bridge.env` replaces that,
   and `ferrata-bridge-start` refuses one below 1,301,677, or no setting at all (an older unit: the relayer's built-in
-  1,000,000); its report names the ceiling as `relayer_max_gas` and where it comes from as `relayer_max_gas_from`. If the
-  release's real estimate is higher still, §2.8 says how to raise the ceiling and put the refused job back. §2.0 reads
-  the ceiling the running relayer took.
+  1,000,000); its report names the ceiling as `relayer_max_gas` and where it comes from as `relayer_max_gas_from`, read
+  from `bridge.env` and the unit's own files only (an `EnvironmentFile=` in a drop-in, or a drop-in outside
+  `/etc/systemd/system/<unit>.d/`, is not read there). If the release's real estimate is higher still, §2.8 says how to
+  raise the ceiling and put the refused job back. §2.0 reads the ceiling the running relayer took: that reading, not
+  the start's report, is the one to trust.
 - That CLI writes the release's journal file beside its input (step 2.8); `v040-gates.py --only host-binaries` refuses a
   `ferrata` that does not.
-- On the workstation: `D=deploy/testnet/deploy.sh` (as in V040-REDEPLOY.md), `SEPOLIA_RPC_URL` (a public Sepolia
+- On the workstation: `D="$(git rev-parse --show-toplevel)/deploy/testnet/deploy.sh"`, set in the repository's clone
+  (an absolute path: §2.0 then moves into the run's own directory), `SEPOLIA_RPC_URL` (a public Sepolia
   endpoint), `VAULT` (the vault's address), the depositor's keystore and password files (read by the CLI; never on a
   command line). A shell without `RISC0_DEV_MODE`: the rehearsals' harnesses set it (`e2e/seqnet/common.sh` unsets it
   for its real proofs), and a wallet under it makes fake receipts for the private claim and burn, which the test
@@ -121,8 +124,10 @@ B="$(sed -n 's/^sent: 0x[0-9a-f]\{64\} in block \([0-9]*\)$/\1/p' deposit.txt)"
 cast receipt "$DEPOSIT_TX" --json --rpc-url "$SEPOLIA_RPC_URL" > deposit-receipt.json
 LEAF="$(jq -r --arg v "$(echo "$VAULT" | tr A-F a-f)" --arg t "$(cast keccak 'Deposit(address,uint64,uint64,address,uint256,bytes32)')" \
   '.logs[] | select(.address == $v and .topics[0] == $t) | .data' deposit-receipt.json \
-  | xargs cast abi-decode 'f()(uint64,uint64,uint256,bytes32)' | sed -n 2p)"
+  | xargs cast abi-decode 'f()(uint64,uint64,uint256,bytes32)' | sed -n 2p | cut -d' ' -f1)"   # without cast's [1.2e4] gloss
 echo "deposit $DEPOSIT_TX, block $B, leaf $LEAF, status $(jq -r .status deposit-receipt.json)"   # status 0x1; LEAF at or above LEAVES0
+for v in "$B" "$LEAF"; do case "$v" in ''|*[!0-9]*) echo "STOP: B ($B) and LEAF ($LEAF) must both be numbers";; esac; done
+printf 'DEPOSIT_TX=%s\nB=%s\nLEAF=%s\n' "$DEPOSIT_TX" "$B" "$LEAF" > vars.env   # a later shell: cd ~/ferrata-live-v040 && . ./vars.env
 ```
 
 One transaction, the vault's `depositETH(denomIndex, commitment, index)` with the denomination and its fees as value.
@@ -158,6 +163,7 @@ known up to the vault's leaf count, which the claim needs too. The importer time
 command's hour) until both cover the deposit's leaf `LEAF` (§2.1):
 
 ```sh
+case "$LEAF" in ''|*[!0-9]*) echo "STOP: LEAF ($LEAF) is not a number: . ./vars.env (§2.1) first";; esac
 "$D" sh 'S=/var/lib/ferrata/bridge/lez-import; n() { for d in $S/$1-n*; do [ -s $d/tx/$1/00.result.json ] && echo "${d##*-n}"; done | grep -E "^[0-9]+$" | sort -n | tail -n 1; }; for i in $(seq 1 55); do r=$(n bridge-import); f=$(n bridge-fees); [ "${r:-0}" -gt '"$LEAF"' ] && [ "${f:-0}" -gt '"$LEAF"' ] && break; sleep 60; done; [ "${r:-0}" -gt '"$LEAF"' ] && [ "${f:-0}" -gt '"$LEAF"' ] && echo "imported: root to leaf count $r, fees to $f" && cat $S/bridge-import-n$r/tx/bridge-import/00.result.json $S/bridge-fees-n$f/tx/bridge-fees/00.result.json || echo "STOP: no import past leaf '"$LEAF"' within 55 minutes (root: ${r:-none}, fees: ${f:-none})"' | tee import-results.txt
 [ "$(grep -c '"status": "applied"' import-results.txt)" = 2 ] || echo "STOP: not both results applied (import-results.txt)"
 for h in $(grep -o '"hash": *"[0-9a-fx]*"' import-results.txt | grep -o '[0-9a-f]\{64\}'); do wait_lez "$h" import; done
@@ -227,7 +233,7 @@ burn_plan_ok() {   # PLAN RECIPIENT: exactly 0.001 ETH from a private account, t
   printf '%s' "$2" | grep -qiE '^0x[0-9a-f]{40}$' \
     && grep -qE '^  amount       0\.001 ETH \(1000000000000000 base units, 18 decimals\) from your private account /[0-9]+$' "$1" \
     && grep -qiE "^  recipient    $2 on Ethereum \(" "$1" \
-    && grep -qiF "  would send   Burn to the bridge program $FERRATA_BRIDGE_ACCOUNT, proven locally by LEZ's wallet; " "$1" \
+    && grep -qiF "  would send   Burn to the bridge program 0x${FERRATA_BRIDGE_ACCOUNT#0x}, proven locally by LEZ's wallet; " "$1" \
     && echo "the plan is the burn meant" || { echo "STOP: $1 is not the burn meant (amount, recipient, private holder or program)"; return 1; }
 }
 RECIPIENT=0x...   # the Ethereum address the release pays, written down before this step
@@ -273,10 +279,11 @@ proof, and its exit status says nothing of the chain: wait for each transaction 
 TC="$(cast keccak 'CandidateSubmitted(bytes32,bytes32,bytes32,uint64,uint64,bool,uint256,uint64,bytes32,uint32,uint32)')"
 TF="$(cast keccak 'CheckpointFinalized(uint256,bytes32,bytes32,bytes32,uint64,uint64,bool,uint64,bytes32,uint32,uint32)')"
 printf '%s' "$NEW_STATE" | grep -qE '^0x[0-9a-f]{64}$' && OK_STATE=1 || { OK_STATE=; echo "STOP: checkpoint-request.txt names no state_digest"; }
+case "$B" in ''|*[!0-9]*) OK_STATE=; echo "STOP: B ($B) is not the deposit's block: . ./vars.env (§2.1) first";; esac
 for i in $(seq 1 150); do [ -n "$OK_STATE" ] || break; SUBMIT_TX="$(cast logs --json --from-block "$B" --address "$VAULT" "$TC" "$NEW_STATE" --rpc-url "$SEPOLIA_RPC_URL" | jq -r '.[0].transactionHash // empty')"; [ -n "$SUBMIT_TX" ] && break; sleep 60; done
 [ -n "$SUBMIT_TX" ] && echo "submitCandidate $SUBMIT_TX, status $(cast receipt "$SUBMIT_TX" --json --rpc-url "$SEPOLIA_RPC_URL" | jq -r .status)" || echo "STOP: no candidate for $NEW_STATE within 150 minutes"
 for i in $(seq 1 90); do [ -n "$OK_STATE" ] && [ -n "$SUBMIT_TX" ] || break; [ "$(cast call "$VAULT" 'finalState()(bytes32)' --rpc-url "$SEPOLIA_RPC_URL")" = "$NEW_STATE" ] && break; sleep 60; done
-cast logs --json --from-block "$B" --address "$VAULT" "$TF" --rpc-url "$SEPOLIA_RPC_URL" | jq -c --arg s "$NEW_STATE" '.[] | select(.topics[2] == $s) | {tx: .transactionHash, index: .topics[1], data}' > finalized.json; cat finalized.json
+[ -n "$OK_STATE" ] && cast logs --json --from-block "$B" --address "$VAULT" "$TF" --rpc-url "$SEPOLIA_RPC_URL" | jq -c --arg s "$NEW_STATE" '.[] | select(.topics[2] == $s) | {tx: .transactionHash, index: .topics[1], data}' > finalized.json; cat finalized.json
 FINALIZE_TX="$(jq -r .tx finalized.json)"; IDX="$(jq -r .index finalized.json)"
 [ -n "$FINALIZE_TX" ] && IDX=$((IDX)) && echo "finalizeAttested $FINALIZE_TX, checkpoint $IDX, status $(cast receipt "$FINALIZE_TX" --json --rpc-url "$SEPOLIA_RPC_URL" | jq -r .status)" || echo "STOP: $NEW_STATE not final within 90 minutes"
 BURN_ROOT="$(jq -r .data finalized.json | xargs cast abi-decode 'f()(bytes32,bytes32,uint64,uint64,bool,uint64,bytes32,uint32,uint32)' | sed -n 2p)"; echo "burn root $BURN_ROOT"
@@ -313,9 +320,9 @@ case "$FIN_AT.$DELAY.$WINDOW" in *[!0-9.]*|.*|*..*|*.|0.*) echo "STOP: a read fa
 ferrata release --burn "$BURN_I" --input-out release.input | tee release-plan.txt   # the holder, after the release delay: release.input and release.json (sends nothing)
 NOUT="$(sed -n 's/^  NOut *\(0x[0-9a-f]\{64\}\)$/\1/p' release-plan.txt)"; echo "$NOUT"   # the release's nullifier
 stat -c '%a %n' release.input release.json   # 600 both: the CLI writes them with the shell's umask (§2.0's 077)
-BUCKET="$(aws cloudformation describe-stacks --stack-name "${STACK:-ferrata-testnet}" --query "Stacks[0].Outputs[?OutputKey=='ArtifactBucketName'].OutputValue" --output text)"; K=hotfix/release-v040-1
+BUCKET="$(aws cloudformation describe-stacks --stack-name "${STACK:-ferrata-testnet}" --query "Stacks[0].Outputs[?OutputKey=='ArtifactBucketName'].OutputValue" --output text)"; K="hotfix/release-v040-1-$(openssl rand -hex 16)"   # a key no host process can guess (the role cannot list)
 aws s3 cp --only-show-errors release.input "s3://$BUCKET/$K/release.input" && aws s3 cp --only-show-errors release.json "s3://$BUCKET/$K/release.json"
-"$D" sh "set -e; umask 077; d=/root/release-v040; mkdir -p \$d; aws s3 cp --only-show-errors s3://$BUCKET/$K/release.input \$d/; aws s3 cp --only-show-errors s3://$BUCKET/$K/release.json \$d/; echo '$(sha256sum < release.input | cut -c1-64)  '\$d/release.input | sha256sum -c --quiet; /opt/ferrata/bin/ferrata-bridge-release \$d/release.input --name release-v040-1; rm -f \$d/release.input"
+"$D" sh "set -e; umask 077; d=/root/release-v040; mkdir -p \$d; trap 'rm -f \$d/release.input' EXIT; aws s3 cp --only-show-errors s3://$BUCKET/$K/release.input \$d/; aws s3 cp --only-show-errors s3://$BUCKET/$K/release.json \$d/; echo '$(sha256sum < release.input | cut -c1-64)  '\$d/release.input | sha256sum -c --quiet; /opt/ferrata/bin/ferrata-bridge-release \$d/release.input --name release-v040-1; rm -f \$d/release.input"
 for q in Versions DeleteMarkers; do aws s3api list-object-versions --bucket "$BUCKET" --prefix "$K/" --query "$q[].[Key,VersionId]" --output text; done \
   | while read -r k v; do [ "$k" = None ] || aws s3api delete-object --bucket "$BUCKET" --key "$k" --version-id "$v" > /dev/null; done
 aws s3api list-object-versions --bucket "$BUCKET" --prefix "$K/" --query '[length(Versions || `[]`), length(DeleteMarkers || `[]`)]' --output text   # 0 0: no copy left in the bucket
@@ -329,8 +336,11 @@ release spends, the link the private claim and burn are there to hide (no key or
 reads it into the stack's artifact bucket (private, encrypted at rest, TLS only; the host may read its `bundle/` and
 `hotfix/` only: `stack.yaml`, as `SITE-DEPLOY-1127.md` uses it), the host fetches it into a root-only directory and
 checks its SHA-256, `ferrata-bridge-release` installs the prover's copies mode 600 for `ferrata-prover`, the temporary
-copy goes, and every version of both objects is deleted (the bucket keeps versions; the last command must print
-`0 0`). The host command names only the object and the digest. The prover client hands the input to the GPU prover,
+copy goes on every exit of the host command (a trap: a refused digest or request leaves none behind), and every
+version of both objects is deleted (the bucket keeps versions; the last command must print `0 0`). The object's key
+ends in 16 random bytes: while it exists any process on the host could read it through the instance role, but the
+role cannot list the bucket, so only a process that knows the key can. The host command names only the object and
+the digest. The prover client hands the input to the GPU prover,
 which must read it to prove. Keep every copy at mode 600, delete the workstation's once the release is final, and never
 put it in a record (§2.10): the public `release.json` (the journal) and the seal suffice to verify the proof.
 

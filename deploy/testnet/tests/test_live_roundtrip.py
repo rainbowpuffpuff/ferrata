@@ -120,6 +120,8 @@ with tempfile.TemporaryDirectory(prefix="test-live-roundtrip-", dir=HERE) as d:
         check(f"{rel}: another recipient stops", rc == 1 and "STOP" in out, out)
         rc, out = plan_ok(plan, recipient, "0x" + "cd" * 32)
         check(f"{rel}: another bridge program stops", rc == 1 and "STOP" in out, out)
+        rc, out = plan_ok(plan, recipient, program[2:])
+        check(f"{rel}: the program without 0x (as the CLI takes it) passes", rc == 0 and "burn meant" in out, out)
         for label, bad_recipient in (("empty", ""), ("the runbook's placeholder", "0x..."), ("too short", recipient[:-2])):
             rc, out = plan_ok(plan, bad_recipient, program)
             check(f"{rel}: a recipient that is not an address ({label}) stops", rc == 1 and "STOP" in out, out)
@@ -226,7 +228,7 @@ with tempfile.TemporaryDirectory(prefix="test-live-roundtrip-", dir=HERE) as d:
 
 # §2.8: the private input moves as a file through the bucket (a second reviewer, round 2 L-5: as base64 inside the host
 # command it sat in three workstation processes' arguments and in the account's command history).
-block = next((b for b in blocks if "K=hotfix/release-v040-1" in b), "")
+block = next((b for b in blocks if 'K="hotfix/release-v040-1-' in b), "")
 check("§2.8's block that hands the release input to the host is in the runbook", bool(block))
 with tempfile.TemporaryDirectory(prefix="test-live-roundtrip-", dir=HERE) as d:
     d = pathlib.Path(d)
@@ -239,7 +241,9 @@ with tempfile.TemporaryDirectory(prefix="test-live-roundtrip-", dir=HERE) as d:
                    "echo '  NOut         0x" + "11" * 32 + "'",
         "aws": f'echo "aws $*" >> {d / "argv.log"}; case "$1 $2" in "cloudformation describe-stacks") echo test-bucket ;; '
                f'"s3 cp") mkdir -p {d / "bucket"} && cp "$4" {d / "bucket"}/"$(basename "$5")" ;; '
-               '"s3api list-object-versions") case "$*" in *length*) printf "0\\t0\\n" ;; *) echo None ;; esac ;; esac',
+               '"s3api list-object-versions") case "$*" in *length*) printf "0\\t0\\n" ;; '
+               '*Versions*) printf "k/release.input\\tv1\\nk/release.json\\tv2\\n" ;; '
+               '*DeleteMarkers*) printf "k/release.input\\tm1\\n" ;; *) echo None ;; esac ;; esac',
         "deploy-sh": f'echo "deploy.sh $*" >> {d / "argv.log"}; printf "%s" "$2" > {d / "host-command.sh"}',
     }
     for name, body in stubs.items():
@@ -259,11 +263,17 @@ with tempfile.TemporaryDirectory(prefix="test-live-roundtrip-", dir=HERE) as d:
           (d / "bucket" / "release.input").exists() and (d / "bucket" / "release.input").read_bytes() == secret, r.stdout + r.stderr)
     check("§2.8: no command line carries the input's bytes (base64 or hex), the host command included",
           bool(host) and not any(f in host or f in argv for f in forms), host[:200])
-    check("§2.8: the host command names the object and the input's SHA-256, and parses",
-          "s3://test-bucket/hotfix/release-v040-1/release.input" in host and hashlib.sha256(secret).hexdigest() in host
+    check("§2.8: the host command names the object under a random key and the input's SHA-256, and parses",
+          re.search(r"s3://test-bucket/hotfix/release-v040-1-[0-9a-f]{32}/release\.input", host) is not None
+          and hashlib.sha256(secret).hexdigest() in host
           and subprocess.run(["bash", "-n"], input=host, capture_output=True, text=True).returncode == 0, host[:300])
-    check("§2.8: every version of both objects is listed for deletion and the last read says 0 0",
-          argv.count("s3api list-object-versions") == 3 and "0\t0" in r.stdout, argv[-300:] + r.stdout[-200:])
+    check("§2.8: the host copy is removed on every exit (a trap set before the first fetch)",
+          "trap 'rm -f $d/release.input' EXIT" in host
+          and host.index("trap 'rm -f $d/release.input' EXIT") < host.index("aws s3 cp"), host[:300])
+    deletes = re.findall(r"s3api delete-object --bucket test-bucket --key (\S+) --version-id (\S+)", argv)
+    check("§2.8: one delete per version and delete marker listed, and the last read says 0 0",
+          sorted(deletes) == [("k/release.input", "m1"), ("k/release.input", "v1"), ("k/release.json", "v2")]
+          and argv.count("s3api list-object-versions") == 3 and "0\t0" in r.stdout, argv[-400:] + r.stdout[-200:])
 
 # The bounded waits on empty or failed input stop at once instead of polling to their bound.
 CAST_STUB = """#!/usr/bin/env bash
@@ -329,6 +339,11 @@ with tempfile.TemporaryDirectory(prefix="test-live-roundtrip-", dir=HERE) as d:
     polls = [x for x in log if x.startswith(("cast call", "cast logs"))]
     check("§2.7 with no state: STOP, no candidate or finality poll", "STOP: checkpoint-request.txt names no state_digest" in out
           and len(polls) <= 1, f"{out[:300]} {polls[:5]}")
+
+    rc, out, log = run_with(b27, B="", NEW_STATE="0x" + "22" * 32, VAULT="0x" + "19" * 20)
+    polls = [x for x in log if x.startswith(("cast call", "cast logs"))]
+    check("§2.7 with no B (a new shell): STOP, no candidate or finality poll", "STOP: B () is not the deposit's block" in out
+          and not polls, f"{out[:300]} {polls[:5]}")
 
     b28 = section_block("### 2.8 ", "FIN_AT=")
     rc, out, log = run_with(b28, IDX="0", VAULT="0x" + "19" * 20, CAST_DELAY="120", CAST_WINDOW="86400")
@@ -405,6 +420,22 @@ esac
     check("§2.8: RELEASE_TX from the vault's Release event for NOUT", "release 0xabc1" in out, out)
     rc, out = bash(tail, {**env, "NOUT": ""})
     check("§2.8: no NOUT, no poll: STOP", "STOP: no Release event" in out, out)
+
+
+
+# Both runbooks set D to an absolute path in the clone: §2.0 moves into the run's own directory before any "$D" (a final
+# review, Low-3: with D relative every host command failed there).
+for name, text in (("V040-LIVE-ROUNDTRIP.md", RUNBOOK), ("V040-REDEPLOY.md", (HERE.parent / "V040-REDEPLOY.md").read_text())):
+    check(f"{name}: D is the clone's absolute path to deploy.sh",
+          'D="$(git rev-parse --show-toplevel)/deploy/testnet/deploy.sh"' in text and "D=deploy/testnet/deploy.sh" not in text)
+part = RUNBOOK.split("### 2.4 ", 1)[1]
+b24 = next((b for b in re.findall(r"^```sh\n(.*?)^```$", part, re.M | re.S) if "lez-import" in b), "")
+first = b24.splitlines()[0] if b24 else ""
+for label, leaf in (("empty", ""), ("with cast's gloss", "12345 [1.234e4]")):
+    rc, out = bash(first, {"LEAF": leaf})
+    check(f"§2.4 with LEAF {label}: STOP before the host wait", "STOP: LEAF" in out, out)
+rc, out = bash(first, {"LEAF": "7"})
+check("§2.4 with a numeric LEAF: no STOP", "STOP" not in out, out)
 
 print(f"{'FAILED ' + str(len(FAILED)) if FAILED else 'all passed'}")
 sys.exit(1 if FAILED else 0)

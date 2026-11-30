@@ -64,7 +64,7 @@ Work from a reviewed, committed tree containing the external v0.4.0 ports; `depl
 ```sh
 export ART=/path/to/v040-host-binaries PROGRAMS_DIR=/path/to/v040-programs WEB_TGZ=/path/to/v040-web.tar.gz
 export BRIDGE_BIN=/path/to/v040-bridge-binaries P31=/path/to/v040-rule-programs   # §2.3: the five bridge binaries; release.bin, checkpoint_b_lez040.bin, checkpoint_lez040.bin
-export FERRATA_LEZ_TAG=v0.4.0 D=deploy/testnet/deploy.sh STACK="${STACK:-ferrata-testnet}"
+export FERRATA_LEZ_TAG=v0.4.0 D="$(git rev-parse --show-toplevel)/deploy/testnet/deploy.sh" STACK="${STACK:-ferrata-testnet}"
 git status --short                         # no uncommitted source/dependency/deployment changes
 ```
 
