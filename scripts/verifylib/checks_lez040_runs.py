@@ -1739,6 +1739,10 @@ SEQ_JOBS = ("sequencer-zone-v040", "sequencer-attest-v040", "sequencer-roundtrip
 # bridge module's calls example (modules/): those trees count whole for it, but cli/results/ (records it never reads).
 SEQ_JOB_TREES = {"sequencer-roundtrip-v040": ("cli/", "vault/", "monitor/", "modules/")}
 SEQ_JOB_NOT_READ = {"sequencer-roundtrip-v040": ("cli/results/",)}
+# RFP-021 P.4's standalone Mac recorder and its collected-record directory (30 Nov 2026) run only in the manual macOS
+# p4-hops-apple job. Nothing in the v0.4.0 jobs invokes them, and their raw records are not v0.4.0 program inputs.
+# Name these narrowly: the rest of bench/ and lez/results/ keeps the normal fresh-tree rule.
+P4_APPLE_NOT_V040_INPUT = ("bench/perf/p4_apple_hops.py", "lez/results/p4-apple-hops/")
 
 
 def _seq_trees(job: str) -> tuple:
@@ -1932,7 +1936,7 @@ def ci_gates(ctx):
                     outside = [f for f in changed if not f.startswith(trees)]
                     named = set(_named_by_code(git_dir, text, (job,) + PARSED_JOBS.get(job, ()), outside, trees, head))
                     changed = [f for f in changed if (f.startswith(trees) or f in named)
-                               and not f.startswith(SEQ_JOB_NOT_READ.get(job, ()))]
+                               and not f.startswith(SEQ_JOB_NOT_READ.get(job, ()) + P4_APPLE_NOT_V040_INPUT)]
                 if changed:
                     why.append(f"{rel}: {len(changed)} file(s) a job may read changed since {commit[:8]} "
                                f"({', '.join(changed[:3])}{', ...' if len(changed) > 3 else ''})")

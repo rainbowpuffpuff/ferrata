@@ -80,6 +80,12 @@ tracked = ci_model.tracked_paths()
 check("jobs: ci.yml's test job runs on push and pull requests", jobs["test"].on_change)
 check("jobs: sequencer.yml's two jobs run on pushes to main (on_change)",
       jobs["sequencer-attest"].on_change and jobs["sequencer-roundtrip"].on_change)
+p4_apple = jobs.get("p4-hops-apple")
+check("jobs: macos p4-hops-apple is manual-only on Apple Silicon macos-15",
+      p4_apple is not None and p4_apple.spec.get("runs-on") == "macos-15"
+      and p4_apple.spec.get("if") == "github.event_name == 'workflow_dispatch'"
+      and any(isinstance(s, dict) and (s.get("with") or {}).get("name") == "p4-apple-hops-macos-15"
+              and s.get("with", {}).get("path") == "out/p4-apple-hops" for s in p4_apple.steps))
 
 
 def runs(job, path):
@@ -95,6 +101,11 @@ def runs(job, path):
     return False
 
 
+check("trace: p4-hops-apple runs the two-case recorder and the registered raw-record verifier",
+      p4_apple is not None and any(isinstance(s, dict) and "run" in s and
+      "python3 -I bench/perf/p4_apple_hops.py out/p4-apple-hops --machine-kind github-hosted" in s["run"]
+      for s in p4_apple.steps) and any(isinstance(s, dict) and "run" in s and
+      "python3 -I scripts/verify.py p4-apple-hops --strict" in s["run"] for s in p4_apple.steps))
 check("trace: test runs crates/ferrata-spectests/tests/steps.rs (cargo test --workspace at the root)",
       runs("test", "crates/ferrata-spectests/tests/steps.rs"))
 check("trace: test runs crates/ferrata-spectests/tests/helios_step_oracle.rs (fast step-path oracle subset)",

@@ -23,7 +23,7 @@ from .rows import status_rows
 CHECK_MODULES = ("checks_hashes", "checks_lez040_ids", "checks_seals", "checks_sigs", "checks_lc", "checks_f13", "checks_f13_lez",
                  "checks_f7", "checks_bridge",
                  "checks_bridge_rows", "checks_online", "runrecord", "checks_zone", "checks_evidence", "checks_sec",
-                 "checks_lez040", "checks_lez040_runs", "checks_lez040_clients", "checks_lez040_device", "checks_zone_v040", "checks_zone_v040_realcl",
+                 "checks_p4_apple", "checks_lez040", "checks_lez040_runs", "checks_lez040_clients", "checks_lez040_device", "checks_zone_v040", "checks_zone_v040_realcl",
                  "checks_privacy_real040")
 
 
@@ -166,6 +166,10 @@ def _register_wrappers() -> None:
         what="idl/*.idl.json and the recorded messages they decode",
         against="lez/wire and lez/bridge-wire's types (the programs' own encodings)")
     # ---- unit: the repository's own tools under test (Python and Node, no toolchain) -----------------------------
+    _py("unit-p4-apple-hops", "scripts/test_verify_p4_apple.py", family="unit", mode="offline",
+        title="The Apple Silicon/laptop P.4 workflow and its independent raw-record verifier",
+        what="parser inputs in the actual BSD time/prove_vault_claim formats, workflow assertions and record tamper cases",
+        against="synthetic records under .scratch; every changed figure, shape and command must be refused")
     for cid, script, ev, rows, title in (
             ("unit-image-ids", "scripts/test_image_ids.py", (37, 82), (), "The image-id tools"),
             ("unit-image-id-tools", "scripts/reproduce/test_image_id_tools.py", (37, 82, 201), (),

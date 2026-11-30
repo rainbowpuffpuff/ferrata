@@ -84,6 +84,58 @@ jobs:
       - name: no_std build for the RISC Zero guest ISA
         run: cargo build -p ferrata-core --no-default-features --features zkcrypto --target riscv32im-unknown-none-elf --release --locked
 
+  # RFP-021 P.4 / PRIOR-gaps A7: exactly prove_vault_claim --hops 1 (its default bare shape) and --hops 2 --shape
+  # wallet. This job is manual only, so an ordinary main run keeps its original scope and cost. The runner's chip,
+  # model and RAM are recorded rather than assumed: macos-15 is Apple Silicon, but the record does not call it M1
+  # before reading the machine. Do not constrain CPUs or niceness here: this is a hardware measurement, not a local
+  # light build. The same runner has --machine-kind laptop, which requires a MacBook; that separate run is still owed.
+  p4-hops-apple:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: macos-15
+    timeout-minutes: 360
+    env:
+      CARGO_INCREMENTAL: "0"
+      FERRATA_RUSTC_CACHE: sccache
+      SCCACHE_GHA_ENABLED: "true"
+      SCCACHE_IGNORE_SERVER_IO_ERROR: "1"
+      RISC0_HOME: /Users/runner/risc0-home-lez
+      RISC0_HOME_LEZ: /Users/runner/risc0-home-lez
+      RISC0_BUILD_LOCKED: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@2b28c52cef68d77e9a4de0b428559db37728c04f # 1.98.1
+        with:
+          toolchain: 1.98.1
+      - uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+        with:
+          version: v0.19.0
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/risc0-home-lez
+            ${{ github.workspace }}/../upstream
+          key: p4-apple-risc0-3.0.5-rust-1.91.1-cpp-2024.1.5-uplez-${{ hashFiles('scripts/ci/install-risc0.sh', 'scripts/fetch-upstream.sh') }}
+      - name: RISC Zero toolchains (rzup; LEZ's r0vm 3.0.5)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: scripts/ci/install-risc0.sh
+      - name: Fetch LEZ's pinned upstream sources
+        run: scripts/fetch-upstream.sh
+      - name: Build and measure the two real hop proofs, with commands, machine, times and memory
+        run: python3 -I bench/perf/p4_apple_hops.py out/p4-apple-hops --machine-kind github-hosted
+      - name: Re-read the raw record with the repository verifier
+        run: |
+          mkdir -p lez/results/p4-apple-hops/github-macos-15
+          cp -R out/p4-apple-hops/ lez/results/p4-apple-hops/github-macos-15/
+          python3 -I scripts/verify.py p4-apple-hops --strict
+      - name: Upload the raw P.4 Apple Silicon record
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: p4-apple-hops-macos-15
+          path: out/p4-apple-hops
+          if-no-files-found: error
+          retention-days: 30
+
   # Five modules as .lgx for macOS, the way modules/scripts/release-local.sh builds linux-amd64: export
   # each module as its own repository (export.sh, which stages the crates: LEZ's lee_core and, for the
   # relayer, the LEZ tree, from the upstream sources), `nix build .#lgx-portable` in it, then `lgx verify`
