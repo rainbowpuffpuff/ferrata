@@ -382,8 +382,9 @@ folded in under the finding they concern). Nothing was rejected; what is left is
   same call took the next nonce and queued behind the stuck one; nothing replaced it; pages waited for the poll.
 - **Fix.** On the plain path a cancellation, the pause and a revocation are signed by the monitor, kept in the state
   file, then sent (`chain::InFlight`: call, nonce, gas, both fee fields, every hash at that nonce); the poll goes on to
-  the next candidate at once. Every poll looks for the receipts; a transaction the node does not know is sent again as
-  it is a slot later; one unmined for 24 s at its fees is replaced at its own nonce, both fee fields 12.5% higher
+  the next candidate at once. Every poll looks for the receipts; a transaction whose send failed is sent again as it is
+  at the next poll, one the node dropped a slot later; one unmined for 24 s at its fees is replaced at its own nonce,
+  both fee fields 12.5% higher
   (rounded up) or the node's estimate if higher, within `--max-fee-per-gas` (1,000 gwei; critical
   `transaction-at-fee-ceiling` at the ceiling), whether or not the node keeps it. A new transaction takes a nonce above
   every one kept; a reverted one, or one whose nonce another transaction of the key took, is dropped and its duty
@@ -393,13 +394,15 @@ folded in under the finding they concern). Nothing was rejected; what is left is
 - **Review rounds.** The first found the record kept only after the node answered (a lost answer or a crash left the
   nonce stuck unseen), nonces handed twice, the pause asked for once, drive failures printed only; the second found an
   unknown transaction never priced again, a pause taken for good at its receipt, and a future send time (a clock set
-  back) holding a duty. All fixed as above.
+  back) holding a duty. All fixed as above. The anvil rehearsal (`monitor/tests/anvil-e2e.sh`, S9: a watcher without
+  gas money cancels at the poll after it is funded) then found a failed send waited a slot for its resend; fixed (a
+  failed send goes again at the next poll). The rehearsal passes 50 of 50 checks at the tip.
 - **Tests** (`monitor/src/daemon/tests.rs`): `a_stuck_cancellation_does_not_hold_up_the_next_and_is_replaced_at_its_nonce`
   (with the old waiting send its pass does not end within its 10-second guard),
   `a_send_whose_answer_is_lost_is_kept_and_its_nonce_driven` (the stand-in checks the state file holds each
   transaction before it is sent), `a_transaction_the_node_never_keeps_is_priced_again`,
   `a_pause_that_does_not_land_is_asked_for_again` (through `poll()`, and a pause a reorganisation took away),
-  `a_transaction_that_cannot_be_driven_is_alerted`.
+  `a_transaction_that_cannot_be_driven_is_alerted`, `a_failed_send_is_sent_again_at_the_next_look`.
 - **Left.** Through Logos Core (`--send-via logos`) the module chooses the fees and the poll still waits for its
   receipt, at most `--tx-timeout`; no replacement there.
 
