@@ -14,6 +14,7 @@ lez/live/env.sh. Nothing is built or fetched; scratch goes under the repository'
 """
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import tempfile
@@ -72,9 +73,9 @@ class LezSelect(unittest.TestCase):
     def tearDownClass(cls):
         shutil.rmtree(cls.tmp)
 
-    def run_select(self, *args, ok=True):
+    def run_select(self, *args, ok=True, path=None):
         p = subprocess.run(["bash", str(self.lez / "scripts" / "lez-select.sh"), *args], capture_output=True,
-                           text=True, env={"PATH": os.environ["PATH"]})
+                           text=True, env={"PATH": path or os.environ["PATH"]})
         if ok:
             self.assertEqual(p.returncode, 0, p.stderr)
         return p
@@ -144,6 +145,37 @@ class LezSelect(unittest.TestCase):
         self.assertIn("guests/program/Cargo.lock", changed)  # risc0-zkvm 3.1.0 in the guests' own lockfiles
         if start != "v0.4.0-rc1":
             self.run_select(start)
+
+    def test_bsd_wc_padding_preserves_single_tree_rule(self):
+        # macOS's BSD wc prints leading spaces. Its one-tag result must not look like several trees,
+        # while a real mixture must still be refused.
+        real_wc = shlex.quote(shutil.which("wc"))
+        bindir = self.tmp / "bsd-wc" / "bin"
+        bindir.mkdir(parents=True)
+        wc = bindir / "wc"
+        wc.write_text(f"""#!/bin/sh
+if [ "${{1:-}}" = -l ]; then
+  n=$({real_wc} -l)
+  printf '       %s\\n' "$n"
+else
+  exec {real_wc} "$@"
+fi
+""")
+        wc.chmod(0o755)
+        path = f"{bindir}{os.pathsep}{os.environ['PATH']}"
+        self.assertEqual(self.run_select("--show", path=path).stdout.strip(), "v0.4.0-rc1")
+
+        manifest = self.lez / "updater" / "Cargo.toml"
+        before = manifest.read_text()
+        try:
+            manifest.write_text(before.replace("upstream/lez-v0.4.0-rc1/", "upstream/lez-v0.4.0-rc2/", 1))
+            p = self.run_select("--show", ok=False, path=path)
+            self.assertNotEqual(p.returncode, 0)
+            self.assertIn("the manifests point at several LEZ trees", p.stderr)
+            self.assertIn("v0.4.0-rc1", p.stderr)
+            self.assertIn("v0.4.0-rc2", p.stderr)
+        finally:
+            manifest.write_text(before)
 
     def test_refusals(self):
         p = self.run_select("v0.3.9", ok=False)

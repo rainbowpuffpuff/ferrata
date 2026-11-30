@@ -124,8 +124,8 @@ class ZoneV040RoundtripTests(unittest.TestCase):
         cls.image_b = params["checkpointImageIdB"]
         cls.release_id = params["releaseImageId"]
         registered = REGISTRY["lez040-run-zone-bridge"]
-        if registered.id != "lez040-run-zone-bridge" or registered.evidence != ():
-            raise ValueError("the v0.4.0 registration must be standalone and have no invented EVIDENCE row")
+        if registered.id != "lez040-run-zone-bridge" or registered.evidence != (310,):
+            raise ValueError("the v0.4.0 registration must name EVIDENCE row 310, whose re-check names it, and no other")
 
     def _roundtrip(self, root: Path):
         return checks_zone_v040.roundtrip(Ctx(root=root), RUN, self.image_b, self.release_id)

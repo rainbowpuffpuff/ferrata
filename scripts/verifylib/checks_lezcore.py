@@ -280,10 +280,13 @@ def lezcore_u9(ctx):
             "one private claim with Read,Issue, the burn, and one Release of 0.001 ETH paying 997000000000000 wei",
        against=f"{R7}/lezkill/holdproxy.jsonl (the proxy's own log), kills.log, the chain readings chain-*.json "
                "(the sequencer's blocks and anvil, read beside the module), lez/transactions.tsv, lezkill/calls.jsonl and "
-               "checks.txt (a run record: the run is not repeated offline; dev-mode proofs)",
+               "checks.txt; the two packages it names (lezkill/lgx-sha256.txt) against the build record's first-patch "
+               f"lez_core and the module built with it ({HASHES}) (a run record: the run is not repeated offline; "
+               "dev-mode proofs)",
        inputs=(f"{R7}/README.md", f"{R7}/lezkill/checks.txt", f"{R7}/lezkill/holdproxy.jsonl", f"{R7}/lezkill/kills.log",
                f"{R7}/lezkill/chain-before.json", f"{R7}/lezkill/chain-after-kill.json", f"{R7}/lezkill/chain-after-claim.json",
-               f"{R7}/lezkill/chain-end.json", f"{R7}/lezkill/calls.jsonl", f"{R7}/lez/transactions.tsv"))
+               f"{R7}/lezkill/chain-end.json", f"{R7}/lezkill/calls.jsonl", f"{R7}/lez/transactions.tsv",
+               f"{R7}/lezkill/lgx-sha256.txt", HASHES))
 def lezcore_r7(ctx):
     import json
     problems = []
@@ -341,12 +344,28 @@ def lezcore_r7(ctx):
     if len(claims) != 2 or claims[0]["reply"].get("ok") is not False or claims[1]["reply"].get("ok") is not True \
             or ((claims[1]["reply"].get("result") or {}).get("lez") or {}).get("via") != "lez_core":
         problems.append(f"{R7}/lezkill/calls.jsonl: the two claims' replies are not a failure, then lez_core's success")
+    # The packages the run installed are the build record's first-patch lez_core and the module built beside it (the
+    # first entries of their names there), not U.9's two-patch lez_core (lgx-lez_core-patched-close) or a later module.
+    built = _built(ctx)
+    want = {"lgx-ferrata_bridge_module": built.get("lgx-ferrata_bridge_module"),
+            "lgx-lez_core-patched": built.get("lgx-lez_core-patched")}
+    listed = re.findall(r"(?m)^([0-9a-f]{64})  (\S+)$", _text(ctx, f"{R7}/lezkill/lgx-sha256.txt"))
+    installed = {path.split("/")[0]: h for h, path in listed}
+    if None in want.values() or len(listed) != 2 or installed != want:
+        problems.append(f"{R7}/lezkill/lgx-sha256.txt: the packages {installed} are not the build record's first-patch "
+                        f"lez_core and module {want}")
+    else:
+        for name, h in want.items():
+            if f"`{h[:8]}" not in readme:
+                problems.append(f"{R7}/README.md: does not name {name}'s package {h[:8]}...")
     fail_if(problems, "R.7's kill record")
     return [f"18 of 18 checks; the claim's sendTransaction trapped then its client gone, nothing forwarded until the claim "
             f"made again and the burn; killed {kills}; no private transaction while held (heads "
             f"{chain['before']['lez']['head']}..{chain['after-kill']['lez']['head']}); the claim made again in LEZ block "
             f"{new[0]['block'] if new else '?'} (Read,Issue) through lez_core; one Release of {amount} wei, "
-            f"{held} wei paid (dev-mode proofs; a run record, not repeated offline)"]
+            f"{held} wei paid; lez_core {want['lgx-lez_core-patched'][:12]}... and the module "
+            f"{want['lgx-ferrata_bridge_module'][:12]}..., the build record's (dev-mode proofs; a run record, not repeated "
+            "offline)"]
 
 
 U1 = "e2e/runs/seqnet-logoseth-6"

@@ -1,0 +1,307 @@
+{
+ "repository": "rainbowpuffpuff/ferrata",
+ "run": {
+  "id": 46339947926,
+  "name": "macos",
+  "event": "workflow_dispatch",
+  "head_branch": "lez-040-macos",
+  "head_sha": "3dd17af768ed089e7acd6c6d16c4e4870af48de9",
+  "status": "completed",
+  "conclusion": "success",
+  "run_attempt": 1,
+  "created_at": "2026-11-30T02:17:26Z",
+  "run_started_at": "2026-11-30T02:17:26Z",
+  "updated_at": "2026-11-30T04:15:44Z",
+  "html_url": "https://github.com/rainbowpuffpuff/ferrata/actions/runs/46339947926"
+ },
+ "jobs": [
+  {
+   "id": 141588993401,
+   "name": "modules",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-11-30T02:21:49Z",
+   "completed_at": "2026-11-30T03:19:15Z",
+   "head_sha": "3dd17af768ed089e7acd6c6d16c4e4870af48de9",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 3,
+     "name": "Run dtolnay/rust-toolchain@2b28c52cef68d77e9a4de0b428559db37728c04f",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 4,
+     "name": "Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 5,
+     "name": "Install Nix",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 6,
+     "name": "Cache the upstream sources (LEZ v0.4.0-rc1 1806e87, Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 7,
+     "name": "Cache RISC Zero's macOS guest-build toolchains",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 8,
+     "name": "Fetch the upstream sources (the LEZ tree the attestation, bridge, relayer and updater modules vendor)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 9,
+     "name": "RISC Zero toolchains for the updater's guest ELFs",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 10,
+     "name": "Build the updater's architecture-independent guest ELFs (no proving)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 11,
+     "name": "jq (export.sh reads metadata.json with it)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 12,
+     "name": "All six modules as .lgx for darwin-arm64 (export.sh, nix build .#lgx-portable, lgx verify)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 13,
+     "name": "Upload the .lgx files",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 23,
+     "name": "Post Cache RISC Zero's macOS guest-build toolchains",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 24,
+     "name": "Post Cache the upstream sources (LEZ v0.4.0-rc1 1806e87, Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 25,
+     "name": "Post Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 26,
+     "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 27,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success"
+    }
+   ],
+   "log": "logs/modules.log.gz"
+  },
+  {
+   "id": 141609320774,
+   "name": "modules-runtime",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-11-30T03:30:37Z",
+   "completed_at": "2026-11-30T04:15:43Z",
+   "head_sha": "3dd17af768ed089e7acd6c6d16c4e4870af48de9",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 3,
+     "name": "Install Nix",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 4,
+     "name": "Download the verified macOS packages",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 5,
+     "name": "Build the headless Logos Core CLI",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 6,
+     "name": "Install and load every module, then call its read-only version method",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 7,
+     "name": "Upload the Logos Core smoke-test logs",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 14,
+     "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 15,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success"
+    }
+   ],
+   "log": "logs/modules-runtime.log.gz"
+  },
+  {
+   "id": 141588993722,
+   "name": "user-side",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-11-30T02:30:10Z",
+   "completed_at": "2026-11-30T02:37:06Z",
+   "head_sha": "3dd17af768ed089e7acd6c6d16c4e4870af48de9",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 3,
+     "name": "Run dtolnay/rust-toolchain@2b28c52cef68d77e9a4de0b428559db37728c04f",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 4,
+     "name": "Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 5,
+     "name": "Run actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 6,
+     "name": "Fetch pinned spec vectors",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 7,
+     "name": "Vectors, Helios oracle, adversarial suites, mainnet and Sepolia replays, nullifier demo",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 8,
+     "name": "The bridge core the user side runs",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 9,
+     "name": "Format",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 10,
+     "name": "Clippy",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 11,
+     "name": "no_std build for the RISC Zero guest ISA",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 20,
+     "name": "Post Run actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 21,
+     "name": "Post Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 22,
+     "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 23,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success"
+    }
+   ],
+   "log": "logs/user-side.log.gz"
+  }
+ ]
+}

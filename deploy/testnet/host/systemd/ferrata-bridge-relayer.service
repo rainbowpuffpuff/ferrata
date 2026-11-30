@@ -12,6 +12,15 @@ ConditionPathExists=/etc/ferrata/bridge.env
 User=ferrata-relayer
 Group=ferrata-relayer
 SupplementaryGroups=ferrata-bridge
+# The highest gas limit a release is sent with (ferrata-relayer --max-gas: the node's eth_estimateGas x 1.3 + 20,000
+# must fit it, else the release is refused). The relayer's own default, 1,000,000, was sized from a release before
+# Amsterdam's rules; Sepolia runs them now. The v0.4.0 vault's first release used 908,958 gas under them
+# (e2e/runs/zone-bridge-v040-realcl/manifest.json, release-0, no relay fee); with 30,000 for the relay fee's payment
+# and 5% for the node's estimate over the gas used (vault/GAS.md rows 13-14: 2.9% and 4.2%), its estimate is put at up
+# to 985,906, padded 1,301,677: rounded up, 1,400,000 (estimates up to 1,061,539). A FERRATA_MAX_GAS line in bridge.env
+# replaces this one (EnvironmentFile= overrides Environment=); ferrata-bridge-start refuses one below 1,301,677 on a
+# v0.4.0 host.
+Environment=FERRATA_MAX_GAS=1400000
 EnvironmentFile=/etc/ferrata/bridge.env
 ExecStart=/opt/ferrata/bin/ferrata-relayer --keystore /var/lib/ferrata/bridge/relayer/key --password-file /var/lib/ferrata/bridge/relayer/password --state /var/lib/ferrata/bridge/relayer/state run --inbox /var/lib/ferrata/bridge/relayer/inbox --poll-secs 30
 Restart=always

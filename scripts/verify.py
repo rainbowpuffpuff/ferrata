@@ -20,7 +20,9 @@ runs in minutes; --tests adds the named tests of scripts/ci/row-tests.toml, whic
 forge, RISC Zero, LEZ's sources) and can take hours: CI runs them in its jobs.
 
 Each check prints PASS, FAIL or SKIP, what it re-checked and against what. Exit status: 1 if a check failed, 0
-otherwise (a SKIP names what it needs; --strict makes it a failure), 2 on a usage error.
+otherwise (a SKIP names what it needs; --strict makes it a failure), 2 on a usage error. A selector that selects
+no check (an unknown id, or a requirement row or EVIDENCE row that no check declares) is refused with exit 1,
+never run as an empty pass.
 """
 from __future__ import annotations
 
@@ -57,7 +59,11 @@ def select(args, rows) -> list:
             continue
         if s.lower().startswith(("evidence:", "e:")):
             n = int(s.split(":", 1)[1])
-            chosen.extend(c for c in REGISTRY.values() if n in c.evidence)
+            hit = [c for c in REGISTRY.values() if n in c.evidence]
+            if not hit:  # never a zero-check pass for a row asked for by name (a row whose checks lost their number)
+                raise SystemExit(f"verify.py: {s} selects no check: none declares EVIDENCE row {n} (its own "
+                                 "Re-check cell says how it is re-checked)")
+            chosen.extend(hit)
             continue
         t = s
         if "@" in t:  # F.4@021
@@ -68,7 +74,10 @@ def select(args, rows) -> list:
             raise SystemExit(f"verify.py: {s} names {', '.join(h.key for h in hits)}: give the RFP (RFP-021:{s})")
         if hits:
             key = hits[0].key
-            chosen.extend(c for c in REGISTRY.values() if key in c.rows)
+            hit = [c for c in REGISTRY.values() if key in c.rows]
+            if not hit:
+                raise SystemExit(f"verify.py: {s} selects no check: none names {key} (--coverage lists each row's)")
+            chosen.extend(hit)
             continue
         raise SystemExit(f"verify.py: {s!r} is not a check id, a requirement row, evidence:N or family:NAME "
                          "(--list shows the checks)")

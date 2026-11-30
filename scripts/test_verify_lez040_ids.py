@@ -114,6 +114,21 @@ class ImageIdRecord(unittest.TestCase):
         p.write_bytes(p.read_bytes() + b"\n// one more line\n")
         self.assertStatus("FAIL", "lez/guests/rebate/src/main.rs differs")
 
+    def test_the_selectors_bsd_wc_fix_alone_is_the_builds_selector(self):
+        """lez-select.sh with only the BSD wc comparison fix (macOS, 30 November) still counts as the build's input; one
+        more change, the fix applied twice, or the fix's comparison changed back with the comment kept, does not."""
+        sel = "lez/scripts/lez-select.sh"
+        self.assertIn(M.LEZ_SELECT_AFTER, (self.copy / sel).read_text(), "the tree's selector no longer has the fix")
+        self.assertStatus("PASS")
+        p = self.copy / sel
+        fixed = p.read_text()
+        p.write_text(fixed + "# one more line\n")
+        self.assertStatus("FAIL", f"{sel} differs")
+        p.write_text(fixed.replace(M.LEZ_SELECT_AFTER, M.LEZ_SELECT_AFTER * 2, 1))
+        self.assertStatus("FAIL", f"{sel} differs")
+        p.write_text(fixed.replace('wc -l)" -eq 1 ]', 'wc -l)" -ge 1 ]', 1))
+        self.assertStatus("FAIL", f"{sel} differs")
+
     def test_a_shared_source_changed(self):
         p = self.copy / "crates/ferrata-core/Cargo.toml"
         p.write_bytes(p.read_bytes().replace(b"\n", b"\n\n", 1))

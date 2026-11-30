@@ -8,7 +8,7 @@ non-zero on a failure.
 
 Nothing here is audited. The test network is ours, not a network Logos runs (LEZ testnet 0.4 does not exist).
 
-## 1. Ten minutes: clone, then every offline check
+## 1. Clone, then every offline check
 
 You need git and Python 3.11 or later; Node 20 or later for seven of the checks, OpenSSH's `ssh-keygen` and
 `sha256sum` for the Basecamp release check, Foundry (anvil, cast, forge) for four,
@@ -19,8 +19,8 @@ without them those checks are skipped, and say so. Nothing else is built or inst
 ```sh
 git clone https://github.com/rainbowpuffpuff/ferrata && cd ferrata
 python3 -I scripts/verify.py --list            # every check: its family, mode, requirement rows and EVIDENCE rows
-python3 -I scripts/verify.py --all             # the 155 quick offline checks: about 6 minutes
-python3 -I scripts/test_verify.py              # the tamper tests: a few minutes (201 s on a laptop)
+python3 -I scripts/verify.py --all             # the 156 quick offline checks: 19 min on an 8-core laptop (30 Nov)
+python3 -I scripts/test_verify.py              # the tamper tests: a few minutes (320 s on that laptop)
 python3 -I scripts/test_verify_lc.py           # the light-client records' tamper tests: seconds
 python3 -I scripts/test_verify_zone.py         # the four-key rc3 run's tamper tests: seconds
 python3 -I scripts/test_verify_lez040.py       # the LEZ v0.4.0 port's checks' tamper tests: seconds
@@ -33,7 +33,18 @@ python3 -I scripts/test_verify_f13.py          # the F.13 fee records' tamper te
 python3 -I scripts/test_verify_f7.py           # the F.7 runs' records' tamper tests: seconds
 python3 -I scripts/test_verify_bridge.py       # the bridge records' tamper tests: seconds
 python3 -I scripts/test_verify_bridge_rows.py  # the remaining bridge-row records' tamper tests: seconds
+python3 -I scripts/test_verify_zone_v040.py   # the LEZ v0.4.0 four-sequencer round trip's tamper tests: seconds
+python3 -I scripts/test_verify_lez040_device.py  # the v0.4.0 device proofs' tamper tests: seconds
+python3 -I scripts/test_verify_privacy_real040.py  # the v0.4.0 real-proof privacy record's tamper tests
+python3 -I scripts/test_verify_f13_lez.py      # ADR 0048's LEZ-side fee records' tamper tests: seconds
+python3 -I scripts/test_verify_sec.py          # the security rows' checks (RISC Zero selectors, phase split)
+python3 -I scripts/test_verify_lezcore.py      # the lez_core build, U.9, R.7 and U.1 records' tamper tests: seconds
+python3 -I scripts/privacy/check-results.py --self-test  # the privacy gate's planted leaks and weakened detectors
+python3 -I scripts/privacy/test_v040.py        # the privacy suite on v0.4.0's wallet shape
+python3 -I scripts/privacy/test_lez040_layout.py  # v0.4.0's account layout as the privacy suite reads it
 ```
+
+The same list as CI's `verify` job runs it (`scripts/test_verify.py` holds the two lists equal).
 
 Each check prints one block, for example:
 
@@ -71,11 +82,11 @@ The tamper tests run each family's checks on a copy of the repository with one p
 seal, a transaction hash, a recorded number, a manifest hash, a signature) and require a failure, so a check that
 passes whatever its input is caught.
 
-The port to LEZ v0.4.0 ([port-v0.4.0.md](port-v0.4.0.md)) has checks of its own, `lez040-*`, most of them selected by
-EVIDENCE rows 301 to 305 (`verify.py evidence:302`; `lez040-selector`, `lez040-catalogue` and `lez040-run-harness` by
-their ids). They change no requirement's status: the test network still runs LEZ
-v0.4.0-rc3, and the port is in progress. One adds to a row's evidence: `lez040-spel` backs RFP-021 U.4 and RFP-022 U.4
-with SPEL's run on v0.4.0 (row 301).
+The port to LEZ v0.4.0 ([port-v0.4.0.md](port-v0.4.0.md)) has checks of its own, `lez040-*`, selected by their ids or by
+EVIDENCE rows 301-323 (`python3 -I scripts/verify.py evidence:302`, for example; each check a row's re-check names declares that row). They do not claim a deployment: the
+test network still runs LEZ v0.4.0-rc3, and the port is in progress. `lez040-spel` adds SPEL's v0.4.0 run to RFP-021 U.4
+and RFP-022 U.4 (row 301). The related `lezcore-*` checks below cover `lez_core` at its unchanged **v0.4.0-rc1** pin;
+they are the records of the U.1, U.9 and R.7 runs, each at the module tree its requirement row names, not evidence that `lez_core` was ported to v0.4.0.
 
 | Check | Re-checks | Against |
 |---|---|---|
@@ -93,10 +104,52 @@ with SPEL's run on v0.4.0 (row 301).
 | `lez040-run-sequencer-attest-gate` | the same on the job's gating run, every step as `sequencer.yml` writes it at an earlier tree and at `61d40bde`, whose files the job reads equal the integrated tree's (`e2e/runs/ci-sequencer-attest-v040-gate/`, `e2e/runs/ci-sequencer-attest-v040-gate-2/`, its check step exit 0) | as above |
 | `lez040-run-zone-bridge-realcl` | the bridge's round trip on a LEZ v0.4.0 zone of four with a real consensus layer (a local devnet: reth and Lodestar, interop validators): the attestations, the burn root, the Groth16 checkpoint and release seals and the vault's records, as `lez040-run-zone-bridge` holds the stand-in run's (`e2e/runs/zone-bridge-v040-realcl/`) | the record's zone, checkpoint, release, manifest and vault files |
 | `lez040-run-web`, `lez040-run-roundtrip`, `lez040-run-matrix` | the clients' runs on LEZ v0.4.0's own sequencer (`deploy/testnet/web/results/v040-live-1/` and `-2/`: the wallet page's send applied and the explorer on the live chain; `e2e/runs/v040-roundtrip-1/`: the `ferrata` tool's bridge path deposit to burn and the clients on that zone; `cli/results/v040-version-matrix-*/`: every client's version check) | the records' blocks, wires, steps and matrices, recomputed (`scripts/verifylib/checks_lez040_clients.py`) |
-| `lez040-checkpoint-pins` | the v0.4.0 checkpoint programs' ids where the vault and its tools pin them (`vault/test/real/ZoneV040.t.sol`, its real-proof fixture, `vault/script/deploy_core.py`, the deploy template), and the fixture held to its input and proof | the checkpoint records (`checkpoint/results/lez-0-4-0/`, the image-id records), the real proof's input and seal |
+| `lez040-run-roundtrip-release` | [`e2e/runs/v040-roundtrip-2/`](../e2e/runs/v040-roundtrip-2/README.md): all 14 steps from deposit through release and replay refusal on v0.4.0, the balance changes, the checkpoint's per-block hashes, journal and accepted vault state, and the release payout | the recorded blocks, wires, checkpoint, vault calls and events, guest ids and the checker's independently recomputed statements. This is CI's dev-mode round trip with its named stand-ins and the pre-F-1 rule (B) guest, not a public deployment |
+| `lez040-run-device` | [`lez/results/v0.4.0/p4-minimum/`](../lez/results/v0.4.0/p4-minimum/README.md): the three private transitions really proven on v0.4.0 at the declared minimum device (8 CPUs, 16 GiB, r0vm 3.1.0), their cycles, sizes, times, memory and receipt verification, plus the pins used by `device_workload` | the receipts, session and summary records and `scripts/verifylib/checks_lez040_device.py`; a recorded run, not a fresh proof made by this check |
+| `lez040-run-zone-bridge` | [`e2e/runs/zone-bridge-v040/`](../e2e/runs/zone-bridge-v040/README.md): the four-key v0.4.0 round trip's attestations, real pre-F-1 rule (B) checkpoint, two real releases, replay refusals and vault calls | its zone and proof records, journals and seals. The current post-F-1 proof over that checkpoint is held separately by `lez040-checkpoint-pins` |
+| `lez040-privacy-real` | [`port-v0.4.0/privacy-real-v0.4.0/`](port-v0.4.0/privacy-real-v0.4.0/README.md): 40 real private v0.4.0 transactions, 20 real releases, every release journal against its public transaction and event, checks 0-4 (29 of 29), and the dev-mode companion against hash-pinned **pre-F-1** published tables | the raw LEZ/vault records, `proofs.json`, RISC Zero 3.1 verification and pinned blobs at `37769a33`. The pre-exits post-F-1 tables were checked by the recorded privacy job at `8489a055`; ADR 0066 records that the later post-exits tables await a run at their inputs. Neither comparison turns this into a fresh post-F-1 real-proof run |
+| `lezcore-build-1129` | [`modules/results/lez-core-v04-2026-11-29/`](../modules/results/lez-core-v04-2026-11-29/README.md): attempt 1's HTTP 403 on the recursion-circuit archive, 60 and 64 unit tests; attempt 2's builds after fetching the same SHA-256 archive from RISC Zero; the later close patch's build and 66 tests; package hashes | both attempts' full Nix logs, step statuses, test outputs, archive hash/URL and package hashes. `lez_core` remains at its v0.4.0-rc1 pin; this check does not rebuild it |
+| `lezcore-u9-scenario-z` | [`e2e/runs/endpoints-lezcore-5/`](../e2e/runs/endpoints-lezcore-5/README.md): Qt Quick Test 4 of 4 and scenario Z 13 of 13, three save/close/open wallet switches, a block read through each and equal registry reads, with the build record's package | the Qt output, every module call/reply, `lez_core`'s own report and the package hashes; a recorded run |
+| `lezcore-r7-kill` | [`e2e/runs/seqnet-lezkill-1/`](../e2e/runs/seqnet-lezkill-1/README.md): both module hosts killed between the private claim's proof and send, nothing forwarded while held, the claim made again and one release paid; 18 of 18 checks | the proxy and kill logs, independently read LEZ/Ethereum chains and transaction lists; dev-mode proofs and a recorded run |
+| `lezcore-u1-logoseth` | [`e2e/runs/seqnet-logoseth-6/`](../e2e/runs/seqnet-logoseth-6/README.md): the mini-app's round trip and admin through Logos's own send stack and `lez_core`, including every read, both LEZ sends, each approval, the intentional cap refusal and the sunset refusal | Qt output, the LEZ/Ethereum transaction lists, module reports, approval records and package hashes; dev mode and a recorded run |
+| `lez040-checkpoint-pins` | before F-1, the superseded 17-word rule (B) fixture and proof and the pair the deploy tool refuses; since F-1, the current 18-word rule (A)/(B) ids in `vault/script/deploy_core.py` and the v0.4.0 template, both real-proof fixtures and their suites. For rule (B), [`e2e/runs/zone-bridge-v040-f1/`](../e2e/runs/zone-bridge-v040-f1/README.md)'s input, expected journal, receipts and seal; for rule (A), [`e2e/runs/zone-v040-rule-a-f1/`](../e2e/runs/zone-v040-rule-a-f1/README.md)'s candidate proof, input, meta, receipts and seal | the current and superseded image-id records, the recorded pre-F-1 inputs, the prover word appended by ADR 0063, checkpoint-core's fixture tests and the vault's real-proof fixtures. It checks pins and proof records, not rule (A)'s unmade second proof or a deployment |
 | `lez040-ci-gates` | each v0.4.0 CI job (`ci.yml`'s `lez-040`, `lez-040-privacy`, `lez-040-guests`; `sequencer.yml`'s `sequencer-zone-v040`, `sequencer-attest-v040`, `sequencer-roundtrip-v040`) runs without `continue-on-error` only if a recorded run of it (every shard; each step shown with its log) passed at a commit that is an ancestor of this tree, with the job's own lines (and the workflow's settings, and a job its code parses) as here, and where no file the job reads differs: every file of the trees it builds and runs, and outside them any file its steps or code name (scripts count once something it runs names them); records in new `e2e/runs/` directories and docs no code names may differ | GitHub's run records (`docs/port-v0.4.0/ci-*/run.json`, through `lez040-run-ci`), the box runs' records (`docs/port-v0.4.0/ci-box-*/`, `e2e/runs/ci-zone-v040*/`, `e2e/runs/ci-sequencer-attest-v040*/`); git's trees at the runs' commits |
 | `lez040-run-clients` | the clients on LEZ v0.4.0's standalone sequencer (`cli/results/v040-standalone-1/`): two transfers the web wallet's v0.4.0 codec signed, the second on a rotated key, and a third through the page's network layer | the blocks as served (hashes recomputed), the receipts, lez-read's output (`scripts/test_lez040_decode.py`'s `LiveRun`) |
 | `lez040-catalogue` | the catalogue's statuses (rows C1-C20 and S1-S3 present) | the commits, commands and records each status names; a tested row needs a test that a CI job runs on v0.4.0 on every push without `continue-on-error` (read from the workflows with `scripts/ci/ci_model.py`; a `verify.py` re-check alone does not count); a recorded run must be a run's record that another `lez040-*` check reads; a not-ported row links LEZ's pull requests and a record another check reads (`lez040-rc5`) |
+
+**F-1, rule (A), security fixes and the exits vault.** `lez040-checkpoint-pins` and `seals-v3.1` check the committed
+post-F-1 proof records independently of their prose. Their executable consumers are named tests too:
+
+```sh
+(cd checkpoint && cargo test --locked -p checkpoint-core --features lez-0-4-0)
+
+(cd vault && forge test --match-path test/real/ZoneBridgeV040F1.t.sol)  # post-F-1 rule (B), real verifier 3.1.0
+(cd vault && forge test --match-path test/real/ZoneV040RuleAF1.t.sol)   # 17 cases: a rule (A) candidate, not finalisation
+(cd vault && forge test --match-path test/StopExits.t.sol)
+(cd vault && forge test --match-path test/real/ZoneBridgeV040Exits.t.sol)  # real checkpoint, both recorded burn witnesses
+```
+
+The first two real-proof suites exercise `FerrataVaultV040` and its journal-word-17 prover binding. F-1 remains open on
+rc3, replacement with a distinct proof can still reassign the fee, and no new whole-zone post-F-1 round trip is claimed.
+The rule (A) record has no second beacon-echoing proof, finalisation or release. ADR 0064's exits variant is tested with
+both the mock and real verifiers, but is deployed nowhere and is not the deploy tool's selected contract; after the stop
+it covers only irrevocable roots and sunset facts the vault already holds, not every stranded position.
+
+The other current security changes have their own tests and documented residuals in
+[`security/internal-review-2026-11-27.md`](security/internal-review-2026-11-27.md) §§1-4. Its reproduction commands
+include `relayerd::tests`, the monitor's nonce/chain/environment/timeout suites, `test-admin-security.sh`,
+`test-deploy-network.sh` and `test_bridge_keys.sh`. They cover the C-2 through C-8 fixes and their negative cases;
+C-2 and C-7 remain in part, and C-3's residual fee-field handling on the Logos send route is not represented as fixed.
+The clients' build record the host gate takes, `cli/results/v040-box-builds-4/` (at `9ee0aabd`, with C-8), ran 104
+library tests, two key and four version tests on v0.4.0 (`v040-client-build-record` re-checks its metadata);
+`v040-box-builds-3` (at `e93fe010`, before C-8) is kept as history and refused by the gate.
+
+`lez040-ci-gates` applied ADR 0065 at `9652f97c` by selecting ci.yml's `8489a055` run and sequencer.yml's `e7583f49`
+run; the newest runs of record are GitHub's at `e267e2c7` (`port-v0.4.0/ci-e267e2c7/`, `ci-seq-e267e2c7/`). A later
+change to a file those jobs read leaves the tree unqualified until a run of it is recorded; run `python3 -I
+scripts/verify.py lez040-ci-gates` to re-evaluate the working tree rather than inferring a current pass from the
+recorded runs' success. It is the slowest quick check (it reads the jobs' trees at each run's commit): 558 s of
+section 1's 19 minutes on the laptop of 30 November.
 
 `lez040-selector-online` re-reads the tags and v0.4.0's pins from GitHub (section 2); `lez040-image-ids-rebuild`
 rebuilds each recorded guest at its commit in a clean worktree beside the repository and compares the ids and the
@@ -113,6 +166,9 @@ python3 -I scripts/verify.py evidence:151
 python3 -I scripts/verify.py family:seal
 python3 -I scripts/verify.py --coverage        # every row of docs/requirements-status.md with its checks
 ```
+
+A requirement row or EVIDENCE row that no check declares is refused (exit 1), not passed on zero checks; each
+check an EVIDENCE row's own re-check command names declares that row (`scripts/test_verify.py`).
 
 ## 2. The online checks (read-only)
 

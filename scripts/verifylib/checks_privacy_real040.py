@@ -240,7 +240,7 @@ def _bind_release(name: str, jb: bytes, row: dict, seal: bytes, problems: list) 
     return j["NOut"]
 
 
-@check(id="lez040-privacy-real", family="record", mode="offline",
+@check(id="lez040-privacy-real", family="record", mode="offline", evidence=(316,),
        title="The 20-user privacy suite with real proofs on LEZ v0.4.0 (a 20-core desktop, CPU proving): its tables, "
              "proofs, Groth16 seals and logs",
        what=f"{RECORD}/: generated/ under check-results.py's checks 0-4 and against proofs.json; the programs; the 40 "

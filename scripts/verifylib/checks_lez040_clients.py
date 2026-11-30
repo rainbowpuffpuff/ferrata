@@ -56,7 +56,7 @@ def _transfer(tx: dict):
     return m[1:33], int.from_bytes(m[33:49], "little")
 
 
-@check(id="lez040-run-web", family="record", mode="offline", rows=(), evidence=(),
+@check(id="lez040-run-web", family="record", mode="offline", rows=(), evidence=(309,),
        title="The web wallet and the explorer in a browser against LEZ v0.4.0's own sequencer",
        what=f"{WEB}: three transfers by the wallet's codec and network layer, each applied with its receipt's fee, in "
             "blocks whose hashes recompute; the wallet page's own send (one recorded wire: a native transfer of 2.5 LGO "
@@ -427,7 +427,7 @@ def _int(value) -> int | None:
         return None
 
 
-@check(id="lez040-run-roundtrip", family="record", mode="offline", rows=(), evidence=(),
+@check(id="lez040-run-roundtrip", family="record", mode="offline", rows=(), evidence=(309,),
        title="The ferrata tool's bridge path on LEZ v0.4.0's own sequencer, deposit through burn, and the other clients",
        what=f"{ROUNDTRIP}: CI's round trip on v0.4.0: its nine steps from the fork to the burn ok in order and the "
             "checkpoint journal the one failed step after them; the deposit, claim and burn sent by the ferrata tool "
@@ -791,7 +791,7 @@ def _matrix(ctx, run: str, problems: list, want: dict) -> dict:
     return m
 
 
-@check(id="lez040-run-matrix", family="record", mode="offline", rows=(), evidence=(),
+@check(id="lez040-run-matrix", family="record", mode="offline", rows=(), evidence=(309,),
        title="The clients' LEZ-version check on both generations' real sequencers and on unknown answers",
        what=f"{MATRIX_1} and {MATRIX_2}: every cell's status counted (111/0/175 and 120/0/166), no failed cell, no "
             "audit finding; a refusing cell received the version probe and nothing else (lez-read: and the head), no "

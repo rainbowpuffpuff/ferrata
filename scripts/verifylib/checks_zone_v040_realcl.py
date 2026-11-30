@@ -726,7 +726,7 @@ def replays(ctx, run: str) -> list[str]:
 
 
 @check(id="lez040-run-zone-bridge-realcl", family="record", mode="offline", tier="quick", rows=("RFP-022 F.7",),
-       evidence=(), title="LEZ v0.4.0 bridge round trip on a devnet with a real consensus layer, rebuilt from its record",
+       evidence=(315,), title="LEZ v0.4.0 bridge round trip on a devnet with a real consensus layer, rebuilt from its record",
        what="the devnet's configuration against its node's answers; the sync committee's BLS signatures of every recorded "
             "update (FastAggregateVerify, standard library); the bootstrap's, period update's and finality "
             "updates' roots and branches; each capture's block bound to its finality update; the LEZ instance's id over "

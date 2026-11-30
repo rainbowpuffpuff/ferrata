@@ -311,7 +311,7 @@ def _stage(root: Path, problems: list) -> tuple[list, dict]:
     return objs, sums
 
 
-@check(id="lez040-run-device", family="record", mode="offline", needs=("python3",),
+@check(id="lez040-run-device", family="record", mode="offline", needs=("python3",), evidence=(312,),
        title="LEZ v0.4.0's device proofs at the declared minimum: real proofs, verified, summarized and pinned",
        what=f"{RECORD}/: each container's binaries, prover and limits; each run's exit, settlement and tamper refusal; "
             f"the proven transactions; summary.json and README.md's tables; {SUITE}'s v0.4.0 pins",

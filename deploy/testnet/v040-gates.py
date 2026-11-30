@@ -36,6 +36,17 @@ The exit status is 0 only when every gate passes; the network must not be moved 
   rule-b-accepted  e2e/runs/zone-bridge-v040/: the historical pre-F-1 round trip on a v0.4.0 zone reached the releases
                    (finalizeAttested and both releases mined with status 1), and verify.py lez040-run-zone-bridge's
                    re-check of that pre-F-1 record passes
+  post-f1-rehearsal  vault/results/fork-rehearsal-v040-f1/: the deployment this runbook makes, rehearsed on a Sepolia fork
+                   after internal review F-1 (none is recorded yet: this gate fails until one is). A check of the record's
+                   files, not a rerun: no fork, seal or receipt is re-run or re-verified. params.json passes
+                   vault/script/deploy_core.py's own parameter checks (programs(), config_id(), the chain, the bridge
+                   build paired with the rule (B) program, genesisState, nMin/tMin, as Run.check() makes them) and pins
+                   the current post-F-1 checkpoint_b_lez040 and checkpoint_lez040 and release_31; deployment.json
+                   (complete, Sepolia) puts the vault at lezConfig.vault and deploy.txt's read-back names its contract
+                   FerrataVaultV040; transcript.txt's FERRATA_OK lines show submitCandidate(c, prover, seal) naming a
+                   prover, finalizeAttested, a release paid, claimOwed by that prover paid, a replay refused with
+                   NullifierAlreadyUsed, no STOP line, and FORK REHEARSAL 31 OK as its last line. The pre-F-1 record
+                   vault/results/fork-rehearsal-v040/ (FerrataVault, 17-word journals) is history and does not count
   private-attest   e2e/runs/ci-sequencer-attest-v040/: CI's own check stage passes the record (the live driver's private
                    attestation applied on v0.4.0)
   gas-drop         ferrata-gasdrop-setup's functions, each defined once and run on stand-in `ferrata keys` output, read
@@ -335,11 +346,11 @@ def programs_dir_bridge(root, a, tag):
 
 
 # Committed records of the v0.4.0 host binaries' builds (sha256sum format, by file name): each staged binary must be one
-# of them. cli/results/v040-box-builds-3 is the clients' (built at e93fe010, after f06af1af but before internal review
-# C-8, so chain_pin_problem refuses it until a rebuild); not -2 (built at 9917e26c,
-# before the release-journal test compared the rc3 build's bytes) or -1 (its ferrata writes no release journal);
+# of them. cli/results/v040-box-builds-4 is the clients' (built at 9ee0aabd, which has f06af1af and internal review
+# C-8); not -3 (built at e93fe010, before C-8, so chain_pin_problem refuses it), -2 (built at 9917e26c, before the
+# release-journal test compared the rc3 build's bytes) or -1 (its ferrata writes no release journal);
 # lez/results/v0.4.0/host-binaries.sha256 the updater's and the day-one tool's.
-HOST_RECORDS = ("cli/results/v040-box-builds-3/SHA256SUMS", "lez/results/v0.4.0/host-binaries.sha256")
+HOST_RECORDS = ("cli/results/v040-box-builds-4/SHA256SUMS", "lez/results/v0.4.0/host-binaries.sha256")
 FERRATA_BUILD_RECORD = HOST_RECORDS[0]
 FERRATA_TEST_LOG = os.path.join(os.path.dirname(FERRATA_BUILD_RECORD), "logs/tests.log")
 RELEASE_JOURNAL_TEST = "flow::tests::a_release_input_gets_its_journal_beside_it_as_the_rc3_build_writes_it"
@@ -421,11 +432,11 @@ def release_journal_problem(root, ferrata_sha, notes=None):
 # immediately before each send and signs the transaction for that pinned chain. A clients record built from a tree
 # without it ships a ferrata that signs for whatever chain its endpoint answers. Its build commit's source (logs/info.log's
 # first line) must have these statements in these functions; like the release-journal check, the source decides, not
-# ancestry. v040-box-builds-3 was built at e93fe010, before C-8: refused until the clients are rebuilt. Comments are left
+# ancestry. v040-box-builds-3 was built at e93fe010, before C-8 (refused); v040-box-builds-4 at 9ee0aabd. Comments are left
 # out and whitespace is normalised before matching (a commented-out statement is refused, a rewrapped one accepted), and a
 # function under a #[cfg(...)] attribute is not taken. It is a guard against a stale record, not a Rust parser: code made
 # inert on purpose (a raw string, an unreachable statement, a nested function) is beyond it, as a record written whole by
-# hand is beyond this gate's other record checks (cli/results/v040-box-builds-3/README.md).
+# hand is beyond this gate's other record checks (cli/results/v040-box-builds-4/README.md).
 CHAIN_PIN_SOURCE = (
     ("cli/src/eth.rs", "send", ("require_chain(p, expected_chain_id).await?;",
                                 "let pending = p.send_transaction(tx.with_chain_id(expected_chain_id))")),
@@ -841,6 +852,109 @@ def roundtrip_problems(root, record, image_b):
     return "" if rc == 0 else (out or "it did not run")
 
 
+POST_F1_REHEARSAL = "vault/results/fork-rehearsal-v040-f1"
+DEPLOY_CORE = "vault/script/deploy_core.py"
+# The evidence a post-F-1 rehearsal's transcript holds, each on a FERRATA_OK line (the rehearsal's own success marker,
+# as fork-rehearsal-31.sh prints them): what the gate requires, and why.
+REHEARSAL_EVIDENCE = (
+    (re.compile(r"FERRATA_OK .*submitCandidate\(c, prover, seal\).*\bprover (0x[0-9a-fA-F]{40})\b"),
+     "submitCandidate(c, prover, seal) naming its prover (the three-argument post-F-1 submission)"),
+    (re.compile(r"FERRATA_OK .*\bfinalizeAttested\b"), "finalizeAttested (the checkpoint final)"),
+    (re.compile(r"FERRATA_OK .*\brelease \d+ paid\b"), "a release paid"),
+    (re.compile(r"FERRATA_OK .*\bclaimOwed\b.*\bpaid \(wei\) [1-9][0-9]*"), "claimOwed paid a positive amount"),
+    (re.compile(r"FERRATA_OK .*\bNullifierAlreadyUsed\b"), "a replay refused with NullifierAlreadyUsed"),
+)
+
+
+def gate_post_f1_rehearsal(root, a):
+    """V040-REDEPLOY.md §3.7: the post-F-1 deployment (FerrataVaultV040, the current checkpoint programs, the
+    three-argument submitCandidate(c, prover, seal), the prover's claimOwed) rehearsed on a Sepolia fork and recorded.
+    The record's files are read and checked; nothing is rerun or re-verified."""
+    rec = os.path.join(root, POST_F1_REHEARSAL)
+    if not os.path.isdir(rec):
+        return "FAIL", (f"no post-F-1 fork rehearsal recorded ({POST_F1_REHEARSAL}/): FerrataVaultV040 with the post-F-1 "
+                        "checkpoint programs, submitCandidate(c, prover, seal) and the prover's claimOwed have not been "
+                        "rehearsed (the pre-F-1 vault/results/fork-rehearsal-v040/ is history)")
+    try:
+        params = json.loads(read(root, f"{POST_F1_REHEARSAL}/params.json"))
+        deployment = json.loads(read(root, f"{POST_F1_REHEARSAL}/deployment.json"))
+        deploy_txt = read(root, f"{POST_F1_REHEARSAL}/deploy.txt")
+        transcript = read(root, f"{POST_F1_REHEARSAL}/transcript.txt")
+        read(root, f"{POST_F1_REHEARSAL}/README.md")
+        import runpy
+        core = runpy.run_path(os.path.join(root, DEPLOY_CORE))
+    except (FileNotFoundError, ValueError) as e:
+        return "FAIL", f"{POST_F1_REHEARSAL}: incomplete ({type(e).__name__}: {e})"
+    if not isinstance(params, dict) or not isinstance(deployment, dict):
+        return "FAIL", f"{POST_F1_REHEARSAL}: params.json and deployment.json must be JSON objects"
+    stop, problems = core["Stop"], []
+    # params.json, as deploy_core.py's Run.check() checks parameters before anything is sent
+    b, ca, r = (str(params.get(k, "")).lower() for k in ("checkpointImageIdB", "checkpointImageIdA", "releaseImageId"))
+    try:
+        core["programs"](b, ca, r)
+    except stop as e:
+        problems.append(f"params.json: deploy_core.py refuses its programs ({e})")
+    ck = checkpoint_records(root)
+    want = (ck.get("checkpoint_b_lez040", ("",))[0], ck.get("checkpoint_lez040", ("",))[0], RELEASE_31)
+    if not want[0] or (b, ca, r) != want:
+        problems.append(f"params.json pins {(b, ca, r)}, not the post-F-1 checkpoint_b_lez040, checkpoint_lez040 and "
+                        f"release_31 {want}")
+    if core["vault_contract"](b) != "FerrataVaultV040":
+        problems.append("params.json: deploy_core.py would not deploy FerrataVaultV040 for its rule (B) program")
+    for k in ("lezConfigId", "genesisState"):
+        if not re.fullmatch(r"0x[0-9a-fA-F]{64}", str(params.get(k, ""))) or int(params[k], 16) == 0:
+            problems.append(f"params.json: {k} is not 32 nonzero bytes")
+    n, tm = params.get("nMin"), params.get("tMin")
+    if not (isinstance(n, int) and isinstance(tm, int) and not isinstance(n, bool) and 1 <= tm <= n):
+        problems.append(f"params.json: nMin {n!r}, tMin {tm!r}: not 1 <= tMin <= nMin")
+    c, vault = params.get("lezConfig"), ""
+    try:
+        cid = core["config_id"](c)
+    except (stop, KeyError, TypeError, ValueError) as e:
+        cid = None
+        problems.append(f"params.json: deploy_core.py refuses its lezConfig ({type(e).__name__}: {e})")
+    if cid is not None:
+        vault = str(c["vault"]).lower()
+        if cid != str(params.get("lezConfigId", "")).lower():
+            problems.append(f"params.json: lezConfigId is not the hash of lezConfig ({cid})")
+        if int(c["evmChainId"]) != int(core["CHAIN"]):
+            problems.append(f"params.json: lezConfig names chain {c['evmChainId']}, not Sepolia ({core['CHAIN']})")
+        if str(c.get("bridgeImageId", "")).lower() not in core["LEZ040_BRIDGES"]:
+            problems.append(f"params.json: lezConfig.bridgeImageId {c.get('bridgeImageId')} is not a recorded LEZ v0.4.0 "
+                            "bridge build, the only kind deploy_core.py pairs with checkpoint_b_lez040")
+    # deployment.json (forge's record of the deployment) and deploy.txt (the deploy tool's read-back of the vault's code)
+    if (str(deployment.get("chainId")) != str(core["CHAIN"]) or deployment.get("complete") is not True
+            or not vault or str(deployment.get("vault", "")).lower() != vault):
+        problems.append(f"deployment.json: not a complete Sepolia deployment with its vault at lezConfig.vault "
+                        f"({deployment.get('vault')}, chain {deployment.get('chainId')}, complete {deployment.get('complete')})")
+    if not re.search(r"^\s*vault contract\s+FerrataVaultV040\s*$", deploy_txt, re.MULTILINE):
+        problems.append("deploy.txt: the read-back does not name the vault's contract FerrataVaultV040")
+    # transcript.txt: the round trip on that vault, from the rehearsal's own success lines
+    lines = [line.strip() for line in transcript.splitlines() if line.strip()]
+    if not lines or not lines[-1].endswith("FORK REHEARSAL 31 OK"):
+        problems.append("transcript.txt does not end with FORK REHEARSAL 31 OK")
+    if any("STOP:" in line for line in lines):
+        problems.append("transcript.txt has a STOP line")
+    # One FERRATA_OK message at a time: fork-rehearsal-31.sh joins a forge step's messages on one line, and the script
+    # logs expected refusals as FERRATA_OK too ("... refused as expected"), so a pattern may not reach across them.
+    messages = ["FERRATA_OK " + part.strip() for line in lines for part in line.split("FERRATA_OK ")[1:]]
+    found = {}
+    for pattern, what in REHEARSAL_EVIDENCE:
+        hit = next((m for m in map(pattern.match, messages) if m), None)
+        if hit is None:
+            problems.append(f"transcript.txt shows no {what}")
+        found[what] = hit
+    submit = found[REHEARSAL_EVIDENCE[0][1]]
+    claim = found[REHEARSAL_EVIDENCE[3][1]]
+    if submit and claim and submit.group(1).lower() not in claim.group(0).lower():
+        problems.append(f"transcript.txt: claimOwed is not the submission's prover's ({submit.group(1)})")
+    if problems:
+        return "FAIL", f"{POST_F1_REHEARSAL}: " + "; ".join(problems)
+    return "PASS", (f"{POST_F1_REHEARSAL} (a record check, not a rerun): params.json passes deploy_core.py's checks with the "
+                    "post-F-1 programs and release_31; FerrataVaultV040 deployed at lezConfig.vault; submission with its "
+                    "prover, finalisation, a release, the prover's claimOwed and a refused replay in the transcript")
+
+
 ATTEST_RUN = "e2e/runs/ci-sequencer-attest-v040"
 
 
@@ -1105,7 +1219,8 @@ def gate_web(root, a):
 
 GATES = (("selector", gate_selector), ("guest-records", gate_guest_records), ("programs", gate_programs),
          ("publisher-pins", gate_publisher_pins), ("host-binaries", gate_host_binaries),
-         ("bridge-binaries", gate_bridge_binaries), ("rule-b-accepted", gate_rule_b), ("private-attest", gate_private_attest),
+         ("bridge-binaries", gate_bridge_binaries), ("rule-b-accepted", gate_rule_b),
+         ("post-f1-rehearsal", gate_post_f1_rehearsal), ("private-attest", gate_private_attest),
          ("gas-drop", gate_gas_drop), ("web", gate_web))
 
 

@@ -430,7 +430,7 @@ VERIFY_DOC = "docs/VERIFY.md"
 NETWORK_DOC = "scripts/reproduce/deployed-programs.json"
 REVIEWER_HEADING = "## For reviewers: four links"
 # The four links, in order: (bold title, target); "{network}" is the test network's address NETWORK_DOC names.
-REVIEWER_TARGETS = (("The status, with counts:", STATUS_DOC), ("Verify it in ten minutes:", VERIFY_DOC),
+REVIEWER_TARGETS = (("The status, with counts:", STATUS_DOC), ("Verify it from a clone:", VERIFY_DOC),
                     ("Try it on our test network:", "{network}/testers/"), ("The run records:", "docs/EVIDENCE.md"))
 
 

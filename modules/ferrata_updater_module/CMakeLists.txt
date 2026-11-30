@@ -15,8 +15,13 @@ endif()
 file(READ "${CMAKE_CURRENT_SOURCE_DIR}/metadata.json" METADATA_JSON)
 string(JSON MODULE_NAME GET ${METADATA_JSON} name)
 
-# The sequencer backend links LEZ's wallet, whose keycard support calls PC/SC (pcsc-sys: libpcsclite, a shared
-# library the Rust static library leaves undefined). logos_module's LINK_LIBRARIES come after the Rust archive on the
-# link line; metadata.json's nix.packages.runtime puts pcsclite in the build. (The builder at the pinned revision reads
-# nix.cmake.extra_link_libraries but does not pass it on.)
-logos_module(NAME ${MODULE_NAME} LINK_LIBRARIES pcsclite)
+# The sequencer backend links LEZ's wallet, whose keycard support calls PC/SC. On Linux pcsc-sys leaves libpcsclite
+# undefined in the Rust static library: logos_module's LINK_LIBRARIES come after that archive, and metadata.json's
+# Linux nix platform overlay puts pcsclite in the build. On macOS pcsc-sys emits `framework=PCSC` itself, so pcsclite
+# must not be requested from nixpkgs and no extra CMake library is needed. (The pinned builder reads but does not
+# pass on nix.cmake.extra_link_libraries.)
+if(APPLE)
+    logos_module(NAME ${MODULE_NAME})
+else()
+    logos_module(NAME ${MODULE_NAME} LINK_LIBRARIES pcsclite)
+endif()

@@ -112,7 +112,7 @@ def _num(value):
 
 
 @check(id="f13-lez-both-halves", family="record", mode="offline", tier="quick", rows=("RFP-022 F.13",),
-       evidence=(),
+       evidence=(282,),
        title="ADR 0048 both halves: the fees escrowed on Ethereum, minted on LEZ in totals",
        what="the schedule's notice and per-denomination fees, six claim rows over an unsplit set, the first collection "
             "(the mint fees), three releases, the second collection (the burn fees), the refused older record, "
@@ -225,7 +225,7 @@ def f13_lez_both_halves(ctx):
 
 
 @check(id="f13-lez-roundtrip", family="record", mode="offline", tier="quick", rows=("RFP-022 F.13",),
-       evidence=(),
+       evidence=(283,),
        title="ADR 0048 rc3 round trip: the fees minted on LEZ end to end, against the CLI and ledger records",
        what="23 ordered ok steps; the bridge program's image; two deposits' prices and escrow/lezFees deltas; two "
             "claims from the recoveries' JSON; two CollectFees that minted (the mint fee, then the burn fee) and two "
@@ -521,7 +521,7 @@ def f13_lez_roundtrip(ctx):
 
 
 @check(id="f13-lez-prove", family="record", mode="offline", tier="quick", rows=("RFP-022 F.13",),
-       evidence=(),
+       evidence=(284,),
        title="ADR 0048's bridge program: a private claim and a private burn proven for real",
        what="the record's bridge image id against docs/image-ids.md's ferrata_bridge_lezfee row (and the ELF size), "
             "RISC0_DEV_MODE off, and the claim's and the burn's REAL PROOF, written and settled lines with their "

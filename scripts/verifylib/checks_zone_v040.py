@@ -439,7 +439,7 @@ def roundtrip(ctx, run, image_b, release_id, require_release=None):
     return lines
 
 
-@check(id="lez040-run-zone-bridge", family="record", mode="offline", tier="quick", rows=("RFP-022 F.7",), evidence=(),
+@check(id="lez040-run-zone-bridge", family="record", mode="offline", tier="quick", rows=("RFP-022 F.7",), evidence=(310,),
        title="LEZ v0.4.0 four-sequencer bridge round trip rebuilt from its record",
        what="every final attestation certificate/signature and t-of-n selection, burn leaves/frontier, expected-image "
             "Groth16 checkpoint/release proofs, checkpoint/vault bindings and mined releases; F.7's generic record when "

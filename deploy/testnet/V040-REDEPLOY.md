@@ -64,7 +64,7 @@ Work from a reviewed, committed tree containing the external v0.4.0 ports; `depl
 ```sh
 export ART=/path/to/v040-host-binaries PROGRAMS_DIR=/path/to/v040-programs WEB_TGZ=/path/to/v040-web.tar.gz
 export BRIDGE_BIN=/path/to/v040-bridge-binaries P31=/path/to/v040-rule-programs   # §2.3: the five bridge binaries; release.bin, checkpoint_b_lez040.bin, checkpoint_lez040.bin
-export FERRATA_LEZ_TAG=v0.4.0 D=deploy/testnet/deploy.sh STACK="${STACK:-ferrata-testnet}"
+export FERRATA_LEZ_TAG=v0.4.0 D="$(git rev-parse --show-toplevel)/deploy/testnet/deploy.sh" STACK="${STACK:-ferrata-testnet}"
 git status --short                         # no uncommitted source/dependency/deployment changes
 ```
 
@@ -82,7 +82,9 @@ git status --short                         # no uncommitted source/dependency/de
    `host-binaries` (the host's tools, `seqnet-fund` included, and a `ferrata` that prints v0.4.0's typed initial key),
    `bridge-binaries` (the attestor and `realblocks-crown` read v0.4.0's blocks; the rule programs and `release.bin` are the
    recorded builds), `rule-b-accepted` (the v0.4.0 zone's bridge run mined `submitCandidate`, `finalizeAttested` and both
-   releases), `private-attest` (the live driver's private attestation applied on v0.4.0), `gas-drop` (the setup records
+   releases: a historical, pre-F-1 record, re-checked, not a rehearsal of this deployment), `post-f1-rehearsal` (this
+   deployment rehearsed on a Sepolia fork after F-1: a check of the record `vault/results/fork-rehearsal-v040-f1/` with
+   `deploy_core.py`'s parameter checks, not a rerun, §3.7; it fails today, since no such record exists), `private-attest` (the live driver's private attestation applied on v0.4.0), `gas-drop` (the setup records
    the relayer's initial key) and `web` (the site archive is this tree's site byte for byte: every file it holds is this tree's, none outside `build/`, `explorer/`, `wallet/`, `msg/`, `names/js/`, none of the files `install-web.sh` serves missing; an archive packed from another tree fails where its site differs: an rc3 tree's in 9 served files against the integrated tree, none against this branch alone; plain files and directories only, no setuid, setgid, sticky or world-writable file). Tests: `deploy/testnet/tests/test_v040_pins.py`.
    The items below say how to make each gate pass.
 
@@ -101,7 +103,7 @@ git status --short                         # no uncommitted source/dependency/de
    Record each output beside the updated `docs/image-ids.md`; each id must be its v0.4.0 value. Redeploy every additional site program too (holdings, consumer, names, messages, and any others in the current `/programs.json`).
 
 2. **Ferrata services and users’ clients.** `ferrata-day1`, `ferrata-updater`, and `attest-monitor` must be built and exercised against v0.4.0 elsewhere in this project, with their sha256 recorded. The updater must use the final RISC Zero dependencies; day1 must create typed 33-byte genesis keys. The gateway/faucet, published-account sweep, gas-drop tools, status block reader, and Bedrock funding/top-up helpers must pass the same rehearsal. Ship only v0.4.0 web-wallet and `ferrata` CLI builds plus the gas-drop guest. The `ferrata` build must print each public account's typed initial key (`ferrata keys`: `  /0  <id>  initial key 00<64 hex>`; `ferrata --json keys`: `result.public[0].initialKey`), which §3.8's funding needs, and `seqnet-fund` must be built for v0.4.0 too (§3.8's `fund`).
-   The `host-binaries` gate accepts `ferrata` only when its staged sha256 is in `cli/results/v040-box-builds-3/SHA256SUMS`, that same record's committed `logs/tests.log` names `flow::tests::a_release_input_gets_its_journal_beside_it_as_the_rc3_build_writes_it` as passed in a successful library-test session, `git show <logs/info.log commit>:cli/src/flow.rs` shows that test's exact literal rc3-bytes assertion from `f06af1af` (ancestry is only a reported provenance note), that record's `logs/steps.txt` shows each of its build steps exiting 0, then `ALL PASSED` (its `build.sh` writes that only when no step failed or was skipped), its `logs/info.log` records the archive the build unpacked as `git archive` of that commit (the archive's header names the commit, and this repository's archive of it has the recorded sha256), and the committed `build.sh` is the one whose sha256 `logs/info.log` records (the gate reads `e93fe010` and `f06af1af` from the repository it is in: run it in a full clone, not a shallow one). `v040-box-builds-3` was built and tested at `e93fe010`, whose source has it; `v040-box-builds-2` (built at `9917e26c`, before it) stays as history, and the gate no longer takes its builds. The gate also requires internal review C-8 in that commit's source (`ferrata` requires the chain id, checks the endpoint's chain immediately before each send and signs the transaction for it: the exact lines `CHAIN_PIN_SOURCE` names in `cli/src/eth.rs`'s `send` and `cli/src/main.rs`'s `eth_side`). `e93fe010` predates C-8 (merged from `lez-040-sec`), so the gate refuses `v040-box-builds-3`'s `ferrata` until the clients are rebuilt from a tree that has it and recorded as a new build record (the steps of `v040-box-builds-3`'s README and `build.sh`), which `HOST_RECORDS` then names. The binary's journal-output string stays an additional guard.
+   The `host-binaries` gate accepts `ferrata` only when its staged sha256 is in `cli/results/v040-box-builds-4/SHA256SUMS`, that same record's committed `logs/tests.log` names `flow::tests::a_release_input_gets_its_journal_beside_it_as_the_rc3_build_writes_it` as passed in a successful library-test session, `git show <logs/info.log commit>:cli/src/flow.rs` shows that test's exact literal rc3-bytes assertion from `f06af1af` (ancestry is only a reported provenance note), that record's `logs/steps.txt` shows each of its build steps exiting 0, then `ALL PASSED` (its `build.sh` writes that only when no step failed or was skipped), its `logs/info.log` records the archive the build unpacked as `git archive` of that commit (the archive's header names the commit, and this repository's archive of it has the recorded sha256), and the committed `build.sh` is the one whose sha256 `logs/info.log` records (the gate reads the record's commit and `f06af1af` from the repository it is in: run it in a full clone, not a shallow one). `v040-box-builds-4` was built and tested at `9ee0aabd`, whose source has it; `v040-box-builds-3` (built at `e93fe010`) and `v040-box-builds-2` (built at `9917e26c`, before `f06af1af`) stay as history, and the gate no longer takes their builds (but for build-3's `attest-monitor`, byte for byte build-4's). The gate also requires internal review C-8 in that commit's source (`ferrata` requires the chain id, checks the endpoint's chain immediately before each send and signs the transaction for it: the exact lines `CHAIN_PIN_SOURCE` names in `cli/src/eth.rs`'s `send` and `cli/src/main.rs`'s `eth_side`). `e93fe010` predates C-8 (merged from `lez-040-sec`), so the gate refuses `v040-box-builds-3`'s `ferrata`; `v040-box-builds-4`, rebuilt at `9ee0aabd` with the same steps (its README and `build.sh`), has it, and `HOST_RECORDS` names it: the gate accepts build-4's binaries (`v040-gates.py --only host-binaries --art ART` with them printed `PASS host-binaries`, its README says; build-3's `ferrata` in the record's place is refused for C-8, `deploy/testnet/tests/test_v040_pins.py`). Stage build-4's binaries as `$ART`, not build-3's. The binary's journal-output string stays an additional guard.
 
    ```sh
    for f in ferrata-day1 ferrata-updater attest-monitor ferrata ferrata-relayer ferrata-gasdrop seqnet-fund; do test -x "$ART/$f"; done
@@ -130,11 +132,24 @@ Announce a full reset: balances and accounts will not migrate, the bridge will c
 
 ```sh
 mkdir -p .scratch; STAMP="$(date -u +%Y%m%dT%H%M%SZ)"; "$D" status > ".scratch/rc3-status-$STAMP.txt"
-"$D" sh 'systemctl disable --now caddy ferrata-gasdrop ferrata-updater ferrata-monitor ferrata-bridge-relayer ferrata-bridge-monitor ferrata-bridge-prover ferrata-bridge-attestor ferrata-bridge-import.timer ferrata-topup.timer ferrata-status.timer ferrata-gateway ferrata-explorer ferrata-indexer ferrata-sequencer ferrata-node'
-"$D" sh 'systemctl is-active ferrata-node ferrata-sequencer ferrata-gateway || true'
+HOST="$(aws cloudformation describe-stacks --stack-name "$STACK" --query 'Stacks[0].Outputs[?OutputKey==`Hostname`].OutputValue' --output text)"
+"$D" sh 'set -eu; systemctl disable --now ferrata-bridge-import.timer ferrata-topup.timer ferrata-status.timer; left=x; for i in $(seq 1 90); do left="$(systemctl list-units --plain --no-legend --state=active,activating,deactivating,reloading ferrata-bridge-import.service ferrata-topup.service ferrata-status.service | awk "{print \$1}")"; [ -z "$left" ] && break; sleep 10; done; [ -z "$left" ] || { echo "still running after 15 minutes: $left" >&2; exit 1; }; echo "the three timers stopped, the runs they had started finished"'
+"$D" sh 'set -eu; systemctl disable --now caddy ferrata-gasdrop ferrata-updater ferrata-monitor ferrata-bridge-relayer ferrata-bridge-monitor ferrata-bridge-prover ferrata-bridge-attestor ferrata-gateway ferrata-explorer ferrata-indexer ferrata-sequencer ferrata-node; for u in $(systemctl list-units --plain --no-legend --all "ferrata-sequencer@*" "ferrata-bridge-attestor@*" | awk "{print \$1}"); do systemctl disable --now "$u"; done; left=x; for i in $(seq 1 12); do left="$(systemctl list-units --plain --no-legend --state=active,activating,deactivating,reloading "ferrata-*" caddy.service | awk "{print \$1}" | grep -vx ferrata-node-api-guard.service || true)"; [ -z "$left" ] && break; sleep 10; done; [ -z "$left" ] || { echo "still running: $left" >&2; exit 1; }; echo "no ferrata unit and no caddy runs (ferrata-node-api-guard aside)"'
+"$D" sh 'set -eu; listing() { find /var/lib/ferrata -xdev -printf "%P %s %T@\n" | sort | sha256sum; }; a="$(listing)"; sleep 60; b="$(listing)"; [ "$a" = "$b" ] || { echo "/var/lib/ferrata changed within 60 s: something still writes" >&2; exit 1; }; ! curl -s --max-time 5 -o /dev/null http://127.0.0.1:3040 || { echo "the sequencer still answers on 127.0.0.1:3040" >&2; exit 1; }; echo "state stable, sequencer closed"'
+! curl -fsS --max-time 15 -o /dev/null "https://$HOST/rpc" || { echo "the public RPC still answers" >&2; false; }
 ```
 
-Expected: no unit remains `active`; public RPC is unavailable. `ferrata-node-api-guard` may stay active. Keep `$STAMP` for rollback.
+Each command stops (exit status not 0) on what it finds; do not go on past one. The first stops the three timers
+first and waits, up to 15 minutes, until the runs they had already started are over: an import
+(`ferrata-bridge-import.service`, which sends LEZ imports through the sequencer, `TimeoutStartSec=600`), a top-up
+(`ferrata-topup.service`, Bedrock funding transfers through the node) or a status run then finishes against a running
+sequencer and node rather than failing half way, and the command fails if one is still running (find out why before
+stopping it by hand). Only then does the second disable every other writer and public entry point, the node and the
+sequencer last in its list, and the zone's templated units (`ferrata-sequencer@*`, `ferrata-bridge-attestor@*`), and
+check, for up to 2 minutes, that no `ferrata-*` unit and no `caddy` is active, activating, deactivating or reloading
+(`ferrata-node-api-guard`, firewall rules that write no state, stays). The third compares a listing of
+`/var/lib/ferrata` (names, sizes, times) taken 60 s apart: the archive and snapshot below must see one write epoch. The
+last checks from the workstation that the public RPC no longer answers. Keep `$STAMP` for rollback.
 
 ### 3.2 Archive rc3, then snapshot the stopped data volume
 
@@ -155,10 +170,29 @@ Expected state `completed`, progress `100%`. The old volume and snapshot are nev
 ### 3.3 Keep rc3 state aside
 
 ```sh
-"$D" sh "set -eu; A=/var/lib/ferrata/rc3-$STAMP; for d in node sequencer indexer day1 keys faucet updater monitor status gasdrop bridge web-served; do test ! -e \"/var/lib/ferrata/\$d\" || mv \"/var/lib/ferrata/\$d\" \"\$A/\"; done; test -f \"\$A/keys/operator/payer.key\"; test -f \"\$A/opt/bin/sequencer_service\"; test ! -e /var/lib/ferrata/keys"
+"$D" sh "set -eu; A=/var/lib/ferrata/rc3-$STAMP; for d in node sequencer indexer day1 keys faucet updater monitor status gasdrop bridge web-served; do test ! -e \"/var/lib/ferrata/\$d\" || mv \"/var/lib/ferrata/\$d\" \"\$A/\"; done; test -f \"\$A/keys/operator/payer.key\"; test -f \"\$A/opt/bin/sequencer_service\"; test ! -e /var/lib/ferrata/keys; test -d \"\$A/srv/www\"; test ! -e /srv/ferrata/www || mv /srv/ferrata/www \"\$A/srv/www-live\"; test ! -e /srv/ferrata/www; test ! -e /var/lib/ferrata/web-served; for f in bridge.env gasdrop.env gasdrop-terms.json; do if [ -e \"/etc/ferrata/\$f\" ]; then cmp -s \"/etc/ferrata/\$f\" \"\$A/etc/ferrata/\$f\"; mv \"/etc/ferrata/\$f\" \"\$A/etc/\$f-live\"; fi; test ! -e \"/etc/ferrata/\$f\"; done"
 ```
 
-Expected: all checks silent/successful; no old key or chain directory remains at its live path. Never delete this archive. The snapshot contains the root-artifact archive made above and the rc3 live directories before they were moved.
+Expected: all checks silent/successful; no old key or chain directory remains at its live path, no rc3 web root and
+no rc3 bridge or gas-drop settings in `/etc/ferrata`:
+- `/srv/ferrata/www` (copied into the archive in §3.2, moved there as `srv/www-live` now) and the copies `install-web.sh`
+  served last (`web-served`) hold the rc3 wallet's bridge settings, the rc3 vault and its configId among them, which the
+  next `install-web.sh` would otherwise carry into the new site (it keeps a served config's values where the new bundle
+  leaves them empty).
+- `/etc/ferrata/bridge.env` names the rc3 vault and its deployment block (`ferrata-bridge-start` wrote them), and
+  nothing rewrites it before §3.7's `ferrata-bridge-start`, which would also keep its other lines;
+  `gasdrop.env` and `gasdrop-terms.json` are the rc3 gas-drop relayer's account and terms (the rc3 vault among them),
+  which the gateway would serve at `/relayer/gas-drop` from §3.5 until §3.8 writes new ones (without them it answers
+  503 there, and the clients then send no gas-drop job). Each is checked equal to the §3.2 copy, which the rollback (§5)
+  restores with the rest of `/etc/ferrata`, then moved into the archive (`etc/bridge.env-live` and so on).
+
+`web-config.py` (run by every `install-web.sh`) takes the wallet's bridge settings on v0.4.0 only from a started bridge:
+`bridge.env` naming the vault that `/var/lib/ferrata/bridge/config.json` describes, whose configId is `params.json`'s
+`lezConfigId`, all three written in §3.7. A `bridge.env` alone (rc3's, had it stayed) fills nothing; until §3.7 the site
+names no vault, and a carried vault or configId stops the install before Caddy is restarted (`deploy/testnet/tests/
+test_install_web.py` runs §3.5, §3.6, §3.7 and §3.9 with rc3's `bridge.env` in place until §3.7; `test_web_config.py`).
+§3.9 checks the served values field by field. Never delete this archive. The snapshot contains the root-artifact archive
+made above and the rc3 live directories before they were moved.
 
 ### 3.4 Fetch and build v0.4.0
 
@@ -179,7 +213,7 @@ bundle also carries §3.6's three other programs (`ferrata_names`, `ferrata_msg`
 `gasdrop.bin`; `deploy.sh bundle` refuses them unless `v040-gates.py --only host-binaries` passes on them); `fetch`
 installs the three binaries to `/opt/ferrata/bin` and the guest to `/opt/ferrata/programs/gasdrop.bin` only after the
 tarball's `SHA256SUMS` holds and each binary is one of this tree's committed v0.4.0 builds
-(`cli/results/v040-box-builds-3/SHA256SUMS`, `lez/results/v0.4.0/host-binaries.sha256`): `host-art.sha256` lists the
+(`cli/results/v040-box-builds-4/SHA256SUMS`, `lez/results/v0.4.0/host-binaries.sha256`): `host-art.sha256` lists the
 four, and `/opt/ferrata/programs` holds the seven programs and `gasdrop.bin`. The host builds its own
 `ferrata-day1`, `ferrata-updater` and `attest-monitor` from the bundled source (`build-ferrata`, sums in
 `ferrata.sha256`; a Rust build embeds its paths, so these are not compared with `$ART`'s, which the gate checks as the
@@ -230,7 +264,7 @@ every other program the current `/programs.json` lists (their v0.4.0 ids are in 
 **Sends:** the vault's deployment sends Sepolia transactions from the deployer's key (after its dry run, which sends nothing); `ferrata-bridge-start` sends nothing itself and starts the relayer, the monitor and the prover, which from then on send LEZ and Sepolia transactions on their own; `ferrata-bridge-lez-init --send` sends the bridge's LEZ initialisation, paid by the operator; the same command then enables the attestor (it signs, sending nothing) and the import timer, which from then on sends LEZ imports on its own.
 
 
-Only after §2’s bridge gates pass, use the **ported** installer and a newly predicted vault address. `install-bridge.sh` makes fresh host roles/keystores and LEZ configuration; then follow the dry-then-live owner deployment of `F13-REDEPLOY.md` §3 with the host’s `/var/lib/ferrata/bridge/params.json` copied to local `P.json`:
+Only after §2’s bridge gates pass, use the **ported** installer and a newly predicted vault address. `install-bridge.sh` makes fresh host roles/keystores and LEZ configuration; then follow the dry-then-live owner deployment of `F13-REDEPLOY.md` §3 with the host’s `/var/lib/ferrata/bridge/params.json` copied to local `P.json` (the three commands after `ferrata-bridge-configure` below copy it and check it):
 
 The installer refuses to start without these inputs, and `deploy.sh sh` passes on no variable from the workstation, so
 each one is written into the remote command itself:
@@ -246,13 +280,63 @@ refuses to run without the table. install.sh records the host's tag in `/etc/fer
 `FERRATA_LEZ_TAG` then uses v0.4.0, and a variable that disagrees with the record is refused.
 
 ```sh
-"$D" sh 'FERRATA_LEZ_TAG=v0.4.0 FERRATA_BRIDGE_PINS=/opt/ferrata/bridge-v040-pins.sha256 FERRATA_BRIDGE_CHECKPOINT_B=checkpoint_b_lez040.bin FERRATA_CHECKPOINT_IMAGE_A=0x250c31cea8db607a4bb0f130603b3369fde3ffbf1259d59cb53157217e38f34f FERRATA_CHECKPOINT_IMAGE_B=0x839ee9f3080e5061d351ad2abd60615fd362048254a603f0870f3cae809cc61b FERRATA_RELEASE_IMAGE_ID=0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd /opt/ferrata/src/ferrata/deploy/testnet/install-bridge.sh /opt/ferrata/bridge-v040-bin /opt/ferrata/programs/31-v040 0xNEW_PREDICTED_VAULT'
-"$D" sh 'FERRATA_LEZ_TAG=v0.4.0 FERRATA_CHECKPOINT_IMAGE_A=0x250c31cea8db607a4bb0f130603b3369fde3ffbf1259d59cb53157217e38f34f FERRATA_CHECKPOINT_IMAGE_B=0x839ee9f3080e5061d351ad2abd60615fd362048254a603f0870f3cae809cc61b /opt/ferrata/bin/ferrata-bridge-configure --vault 0xNEW_PREDICTED_VAULT'
-MODAL_PROFILE=OWNER_PROFILE modal run vault/script/deploy_sepolia.py --params P.json --freeze-authority 0xOWNER --watchers 0xWATCHER --expect-vault 0xNEW_PREDICTED_VAULT --dry
-MODAL_PROFILE=OWNER_PROFILE modal run vault/script/deploy_sepolia.py --params P.json --freeze-authority 0xOWNER --watchers 0xWATCHER --expect-vault 0xNEW_PREDICTED_VAULT
+DEPLOYER=0x79A95aE9A3f9000eb41F7CBAB6a6F97826895C07   # deploy_sepolia.py's DEPLOYER (it refuses another ETH_FROM); SEPOLIA_RPC_URL: a public endpoint
+grep -Fq "DEPLOYER = \"$DEPLOYER\"" vault/script/deploy_sepolia.py || { echo "deploy_sepolia.py names another deployer" >&2; false; }
+N="$(cast nonce --block latest "$DEPLOYER" --rpc-url "$SEPOLIA_RPC_URL")"
+test "$N" = "$(cast nonce --block pending "$DEPLOYER" --rpc-url "$SEPOLIA_RPC_URL")" || { echo "the deployer has a pending transaction: wait" >&2; false; }
+VAULT="$(cast compute-address "$DEPLOYER" --nonce "$((N + 3))" | awk '{print $NF}')"; echo "the vault will be $VAULT (the deployer's nonce $N + 3)"
+"$D" sh 'FERRATA_LEZ_TAG=v0.4.0 FERRATA_BRIDGE_PINS=/opt/ferrata/bridge-v040-pins.sha256 FERRATA_BRIDGE_CHECKPOINT_B=checkpoint_b_lez040.bin FERRATA_CHECKPOINT_IMAGE_A=0x250c31cea8db607a4bb0f130603b3369fde3ffbf1259d59cb53157217e38f34f FERRATA_CHECKPOINT_IMAGE_B=0x839ee9f3080e5061d351ad2abd60615fd362048254a603f0870f3cae809cc61b FERRATA_RELEASE_IMAGE_ID=0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd /opt/ferrata/src/ferrata/deploy/testnet/install-bridge.sh /opt/ferrata/bridge-v040-bin /opt/ferrata/programs/31-v040 '"$VAULT"
+"$D" sh 'FERRATA_LEZ_TAG=v0.4.0 FERRATA_CHECKPOINT_IMAGE_A=0x250c31cea8db607a4bb0f130603b3369fde3ffbf1259d59cb53157217e38f34f FERRATA_CHECKPOINT_IMAGE_B=0x839ee9f3080e5061d351ad2abd60615fd362048254a603f0870f3cae809cc61b /opt/ferrata/bin/ferrata-bridge-configure --vault '"$VAULT"
+"$D" sh 'base64 -w0 /var/lib/ferrata/bridge/params.json' | head -n 1 | cut -f 2 | base64 -d > P.json
+test "$(sha256sum < P.json | cut -d' ' -f1)" = "$("$D" sh 'sha256sum < /var/lib/ferrata/bridge/params.json' | head -n 1 | cut -f 2 | cut -d' ' -f1)" || { echo "P.json is not the host's params.json" >&2; false; }
+python3 -I - P.json "$VAULT" <<'EOF'
+import json, runpy, sys   # deploy_core.py's own lezConfig checks (those deploy_sepolia.py makes first), offline
+core = runpy.run_path("vault/script/deploy_core.py")
+p, vault = json.load(open(sys.argv[1])), sys.argv[2].lower()
+c = p.get("lezConfig") or sys.exit("P.json: no lezConfig (this tree's ferrata-bridge-configure writes it)")
+checks = {"lezConfigId is lezConfig's hash": core["config_id"](c) == str(p["lezConfigId"]).lower(),
+          "lezConfig names Sepolia": int(c["evmChainId"]) == int(core["CHAIN"]),
+          "lezConfig names the predicted vault": str(c["vault"]).lower() == vault,
+          "lezConfig names v0.4.0's bridge build": str(c["bridgeImageId"]).lower() in core["LEZ040_BRIDGES"],
+          "the post-F-1 programs and release_31": (p["checkpointImageIdB"], p["checkpointImageIdA"], p["releaseImageId"])
+              == (core["IDS_31"]["checkpoint_b_lez040"], core["IDS_31"]["checkpoint_lez040"], core["IDS_31"]["release"])}
+bad = [k for k, ok in checks.items() if not ok]
+print("P.json: " + ("OK" if not bad else "REFUSED: " + "; ".join(bad)))
+sys.exit(1 if bad else 0)
+EOF
+MODAL_PROFILE=OWNER_PROFILE modal run vault/script/deploy_sepolia.py --params P.json --freeze-authority 0xOWNER --watchers 0xWATCHER --expect-vault "$VAULT" --dry
+MODAL_PROFILE=OWNER_PROFILE modal run vault/script/deploy_sepolia.py --params P.json --freeze-authority 0xOWNER --watchers 0xWATCHER --expect-vault "$VAULT"
 "$D" sh 'grep -q "^FERRATA_CHECKPOINT_PROVER=" /etc/ferrata/bridge.env || echo "FERRATA_CHECKPOINT_PROVER=0xYOUR_FEE_RECIPIENT" >> /etc/ferrata/bridge.env'
-"$D" sh '/opt/ferrata/bin/ferrata-bridge-start --vault 0xNEW_PREDICTED_VAULT --dry && /opt/ferrata/bin/ferrata-bridge-start --vault 0xNEW_PREDICTED_VAULT && /opt/ferrata/bin/ferrata-bridge-lez-init --send && /opt/ferrata/bin/ferrata-bridge-attestor setup && systemctl enable --now ferrata-bridge-attestor ferrata-bridge-import.timer'
+"$D" sh 'cat /var/lib/ferrata/bridge/addresses.json'   # the watcher and the relayer: fund each with 0.05 Sepolia ETH now
+"$D" sh "/opt/ferrata/bin/ferrata-bridge-start --vault $VAULT --dry" | tee .scratch/bridge-start-dry.txt | grep -o '{"ok".*}' | tail -n 1 > .scratch/bridge-start-dry.json; [ -s .scratch/bridge-start-dry.json ] || cat .scratch/bridge-start-dry.txt; jq '{ok, stop, warnings, balances_wei, relayer_max_gas}' .scratch/bridge-start-dry.json   # the report, a refusal's reason included
+jq -e '.ok == true and .dry == true and (.warnings | length) == 0 and .balances_wei.watcher >= 50000000000000000 and .balances_wei.relayer >= 50000000000000000' .scratch/bridge-start-dry.json > /dev/null || { echo "not ready: see the report above (its stop, a warning, or a balance under 0.05 Sepolia ETH)" >&2; false; }
+"$D" sh "/opt/ferrata/bin/ferrata-bridge-start --vault $VAULT && /opt/ferrata/bin/ferrata-bridge-lez-init --send && /opt/ferrata/bin/ferrata-bridge-attestor setup && systemctl enable --now ferrata-bridge-attestor ferrata-bridge-import.timer"
 ```
+
+The vault's address comes first, from the deployer's nonce, and that one value (`$VAULT`) is given to every command
+after it: `deploy_core.py` creates, from the deployer's current nonce N, the verifier (N), the emergency stop (N+1), the
+registry library (N+2), the vault (**N+3**) and the test token (N+4), and refuses to deploy unless the vault lands on
+`--expect-vault` (`deploy_sepolia.py`'s docstring; its dry run prints the five predicted addresses). Nothing may be
+sent from the deployer between the prediction and the deployment. The watcher and the relayer (`install-bridge.sh` made
+their keys; `addresses.json`) must hold Sepolia ETH before the start: `ferrata-bridge-start` only warns about an empty
+one and starts it anyway, and then neither checkpoints nor the watcher's transactions can be sent. The command before
+the start is the gate: its `--dry` run (it reads the vault's code and slot 2 and both balances) must report `ok`, no
+warning and at least 0.05 Sepolia ETH each (README's amount), or nothing is started; its report is kept in
+`.scratch/bridge-start-dry.json` and shown (`stop`, `warnings`, `balances_wei`, `relayer_max_gas`), so a refusal says why. On v0.4.0 the same run also
+refuses a relayer gas ceiling below 1,301,677, the padded node estimate allowed for the vault's first release under
+Amsterdam's rules: a `FERRATA_MAX_GAS` line in `bridge.env` (read as systemd reads it) below that or, with none, an
+installed relayer unit that sets less or nothing (the relayer's built-in 1,000,000); this tree's unit sets 1,400,000.
+Its report names the ceiling as `relayer_max_gas` and its source as `relayer_max_gas_from` (`V040-LIVE-ROUNDTRIP.md` §1).
+
+`ferrata-bridge-configure` writes `params.json` whole for `deploy_sepolia.py`: the ids, `lezConfigId`, and `lezConfig`,
+the configuration whose hash is `lezConfigId` (bedrock genesis, channel, bridge header and image, chain, vault,
+attestation root, salt), decoded from the 261-byte preimage `crown-driver config-id` wrote into `config.json` beside it;
+it stops, leaving no `lezConfig`, unless that preimage hashes to the configId and names `--vault` and Sepolia
+(`deploy/testnet/tests/test_v040_pins.py`'s `BridgeParams`: `deploy_core.py`'s own `config_id()` of the result is its
+`lezConfigId`; an earlier tree's tool wrote no `lezConfig`, and `deploy_core.py` refuses such a file with `params: no
+lezConfig`). `P.json` holds only public values (ids, the configuration, the zone's genesis state and thresholds); the
+copy is compared by sha256 with the host's file, and the offline check above runs `deploy_core.py`'s functions on it before
+either Modal command. Stop at any refusal.
 
 `/opt/ferrata/bridge-v040-pins.sha256` holds the sha256 each file must have, written on the build workstation from the builds you reviewed (not computed on the host from the staged copies, which would make the installer's check vacuous): `ferrata-relayer`, `monitor`,
 `crown-driver`, `realblocks-crown`, `ferrata_attestor` (the last two built with `lez-0-4-0`, `realblocks-crown` by
@@ -266,9 +350,37 @@ the ones above); `deploy_core.py` refuses a v0.4.0 id beside a release candidate
 `vault/script/fork-rehearsal-31.sh` now fails at id resolution, and `vault/test/real/ZoneBridgeV040.t.sol` tests the
 same old real seals. `vault/test/real/ZoneBridgeV040F1.t.sol` is the post-F-1 real-proof test. A post-F-1 fork rehearsal
 with `FerrataVaultV040`, the new pair `0x250c31ce…`/`0x839ee9f3…`, and three-argument
-`submitCandidate(c, prover, seal)` has not been run yet. Run one before the live redeploy and record it separately.
+`submitCandidate(c, prover, seal)` has not been run yet, and this tree has no recipe for it (`fork-rehearsal-31.sh` stops
+at the old ids). It is a precondition, not advice: §2.0's `post-f1-rehearsal` gate fails until the rehearsal is recorded
+as `vault/results/fork-rehearsal-v040-f1/`. The gate checks the record's files; it does not rerun the fork or re-verify
+any seal or receipt, so the record is evidence only as far as the run that wrote it was the deployment tools' own. It
+requires:
+- `README.md`;
+- `params.json` passing `vault/script/deploy_core.py`'s `programs()`, `config_id()` and `vault_contract()`, run by the
+  gate, and the gate's own copies of `Run.check()`'s other parameter checks (they do not follow a later change there)
+  (`programs()`:
+  `checkpoint_b_lez040` with its own rule (A) program and `release_31`, no pre-F-1 id; `config_id()` of `lezConfig` equal
+  to `lezConfigId`; `lezConfig` naming Sepolia and a recorded v0.4.0 bridge build, the only kind `deploy_core.py` pairs
+  with `checkpoint_b_lez040`; `genesisState` and `lezConfigId` nonzero; 1 <= `tMin` <= `nMin`), with the ids this tree's
+  post-F-1 record holds, for which `deploy_core.py` deploys `FerrataVaultV040`;
+- `deployment.json` (forge's record), complete, on Sepolia, its vault at `lezConfig.vault`, and `deploy.txt`, the deploy
+  tool's output, whose read-back of the vault's code names its contract (`vault contract  FerrataVaultV040`): that line
+  is `deploy_core.py`'s `read_back` (what `deploy_sepolia.py --dry` prints against a fork), which
+  `fork-rehearsal-31.sh`'s forge deployment does not print, so the post-F-1 recipe, still to be written, must deploy
+  with `deploy_sepolia.py` against its own fork or add that read-back; the gate does not tie the read-back's or the
+  transcript's fork to `deployment.json`'s (a record pieced together from two forks passes);
+- in `transcript.txt`, each in one of the rehearsal's own `FERRATA_OK` messages (a line holding several is split at
+  each `FERRATA_OK`, so a refusal beside a payment is not read as one): `submitCandidate(c, prover, seal)` naming its prover
+  (`prover 0x…`), `finalizeAttested`, a release paid (`release N paid`), `claimOwed` by that prover paid a positive amount
+  (`paid (wei) N`), a replay refused with `NullifierAlreadyUsed`; no `STOP:` line; `FORK REHEARSAL 31 OK` the last line.
 
-Expected: dry and live vault deployments bind slot 2 to the new config id; `bridge-start --dry` prints `"ok": true`; pairing/attestor setup creates fresh state, and the three bridge units become active. Fund the new watcher/relayer addresses before live start as the existing installer instructs. The old vault remains on Sepolia but is not part of this zone.
+(`deploy/testnet/tests/test_v040_pins.py`'s `test_post_f1_rehearsal`: a record with all of this passes; a wrong release
+id, a pre-F-1 id, a non-Sepolia or B1-bridge configuration, rc3's programs, a vault elsewhere or of another contract, an
+OK line followed by a STOP, and each missing piece of evidence fail.) The rehearsal itself must submit the checkpoint with
+the configured `FERRATA_CHECKPOINT_PROVER`, finalise it, pay the releases and refuse a replay, as the pre-F-1 one did
+for its vault.
+
+Expected: dry and live vault deployments bind slot 2 to the new config id at `$VAULT`; the funding gate passes (`bridge-start --dry` prints `"ok": true`, no warning, both balances at least 0.05 Sepolia ETH); pairing/attestor setup creates fresh state, and the three bridge units become active. The old vault remains on Sepolia but is not part of this zone.
 
 ### 3.8 Gas-drop relayer: new seed, guest, account, and funding
 
@@ -295,16 +407,116 @@ Expected: both units active, terms without `paused`, and a funded drop account. 
 
 ### 3.9 Site configuration and verification
 
-**Sends:** nothing itself; it opens ingress (caddy and the gateway, whose faucet then sends LEZ to whoever asks) and reads (`programs verify`, the `curl` checks; the receipt check reads a send you made yourself).
+**Sends:** the bridge's live round trip, run from [`V040-LIVE-ROUNDTRIP.md`](V040-LIVE-ROUNDTRIP.md) before ingress opens, sends what that runbook marks **SENDS** (a Sepolia deposit, LEZ imports, claim and burn, the relayer's checkpoint and release) and the prover's `claimOwed` below (Sepolia, the prover's key); the rest sends nothing itself: it opens ingress (caddy and the gateway, whose faucet then sends LEZ to whoever asks) and reads (`programs verify`, the `curl` checks; the receipt check reads a send you made yourself).
 
 
-`handover` already reruns `install-web.sh`; repeat it after all ids are final, then open ingress and check locally and publicly:
+`handover` already reruns `install-web.sh`; repeat it after all ids are final (it restarts Caddy at its end: the same
+command stops it again) and check the bridge settings the site now serves against the host's records:
 
 ```sh
-"$D" sh 'FERRATA_LEZ_TAG=v0.4.0 /opt/ferrata/src/ferrata/deploy/testnet/install-web.sh /opt/ferrata/web.tar.gz; systemctl start caddy ferrata-gateway; systemctl is-active caddy ferrata-gateway ferrata-updater ferrata-monitor'
+"$D" sh 'set -e; FERRATA_LEZ_TAG=v0.4.0 /opt/ferrata/src/ferrata/deploy/testnet/install-web.sh /opt/ferrata/web.tar.gz; systemctl stop caddy ferrata-gateway'
+"$D" sh "FERRATA_LEZ_TAG=v0.4.0 python3 -I /opt/ferrata/src/ferrata/deploy/testnet/web-config.py --check /srv/ferrata/www /var/lib/ferrata/rc3-$STAMP"
+```
+
+If `install-web.sh` stops at its config step ("a value carried from another network or vault"), it names the field,
+the value and the host's own; Caddy is not restarted, and the live `wallet/config.json` is then the bundle's (empty
+bridge settings). The value comes from the copy served after the last good run,
+`/var/lib/ferrata/web-served/wallet-config.json`, which every later run fills back in. Read it beside the host's records,
+and when its vault, configId, chain or `fromBlock` is not this network's, move that copy into the archive and run the
+first command again (hand edits it held, such as deposits closed with `lezReady` false, are then made again on the
+live file):
+
+```sh
+"$D" sh 'jq -c .bridge /var/lib/ferrata/web-served/wallet-config.json; grep -E "^FERRATA_(VAULT|FROM_BLOCK|CHAIN_ID)=" /etc/ferrata/bridge.env; jq -c "{vault, configId}" /var/lib/ferrata/bridge/config.json'
+"$D" sh "mv /var/lib/ferrata/web-served/wallet-config.json /var/lib/ferrata/rc3-$STAMP/web-served-wallet-config.json.refused"
+```
+
+A stop that names the host's records instead ("no started bridge", or records that "contradict each other") means §3.7
+is not complete: finish it; do not edit `bridge.env`, `config.json` or `params.json` by hand. (`test_install_web.py`:
+a served copy naming rc3's vault is refused on every run until it is moved aside, then the run completes.)
+
+The check (`web-config.py --check`, reads only) prints one line per field and stops unless each holds: the wallet's
+`bridge.program` is `programs.json`'s `ferrata_bridge`; its `configId` is `config.json`'s (and `params.json`'s
+`lezConfigId`); its `vault` is `bridge.env`'s `FERRATA_VAULT` in lower case (the vault `ferrata-bridge-start` started the
+relayer and monitor with); `evmChainId` is 11155111; `fromBlock` is the vault's deployment block (`FERRATA_FROM_BLOCK`);
+the explorer's `/config.json` names the same vault; and, given the rc3 archive, the vault and configId are none of the
+rc3 network's (its `bridge.env` and its served wallet). Do not start Caddy or the gateway after a `FAIL`. `install-web.sh`
+fills those wallet fields from the same records on v0.4.0, writes them in the same form (the vault in lower case) and
+refuses a vault, chain, configId or `fromBlock` that differs from them, so a site it installed passes this check
+(`deploy/testnet/tests/test_web_config.py`, `test_install_web.py`).
+
+**Before Caddy starts: the bridge's live round trip, mandatory, with public ingress closed.** The checks of this
+section cover programs, a client receipt and the faucet, not the bridge: no deposit, claim, checkpoint, release or
+prover fee. Run [`V040-LIVE-ROUNDTRIP.md`](V040-LIVE-ROUNDTRIP.md) §2 (2.0 to 2.9) against the new network now, and
+do not open ingress or announce completion until it ends with every check passing. Caddy stays stopped; the
+workstation reaches the gateway (its `/rpc`, `/faucet` and `/relayer/gas-drop`, as the public site will serve them)
+through an SSM port forward to its loopback port, which the security group does not expose (it admits 80 and 443 only,
+served by Caddy):
+
+```sh
+"$D" sh 'systemctl start ferrata-gateway; systemctl is-active ferrata-gateway; ! systemctl is-active --quiet caddy'
+aws ssm start-session --target "$IID" --document-name AWS-StartPortForwardingSession --parameters '{"portNumber":["8090"],"localPortNumber":["18090"]}'   # its own terminal, open throughout
+export FERRATA_SEQUENCER=http://127.0.0.1:18090/rpc   # V040-LIVE-ROUNDTRIP.md §1's LEZ RPC; the CLI's gas drop is <its origin>/relayer/gas-drop
+```
+
+Two of that runbook's reads go through Caddy and fail while it is stopped: `"$D" status` (§2.0's pre-flight and §2.3's
+first way to see the finality update: it fetches `https://$HOST/status/status.json`) and the site's `/programs.json`
+(§2.10's record). Read the host's own files instead; do not start Caddy to read them. `ferrata-status` writes
+`status.json` there every minute (its timer runs since §3.5), and `deploy-programs.sh publish` writes `programs.json`:
+
+```sh
+"$D" sh 'cat /srv/ferrata/www/status/status.json'   # in place of "$D" status
+"$D" sh 'cat /srv/ferrata/www/programs.json'         # in place of https://$HOST/programs.json
+```
+
+Besides that runbook's §2.9 checks, record these, all on Sepolia (`$VAULT` the new vault, `$PROVER` the
+`FERRATA_CHECKPOINT_PROVER` of §1/§3.7, `$SUBMIT_TX` the relayer's `submitCandidate` of the round trip's checkpoint).
+The vault credits the checkpoint fee to the root's prover at each release (`FerrataRegistry`'s release payout, an
+`OwedCredited` event), not at `finalizeAttested`: between the two `owed` is 0 and `claimOwed` would revert with
+`NothingOwed`, so run the last three after §2.8's release:
+
+```sh
+cast decode-calldata 'submitCandidate((uint32,uint32,bytes32,bytes32,bytes32,uint64,uint64,bool,bytes32,uint64,bytes32,uint32,uint32),address,bytes)' "$(cast tx "$SUBMIT_TX" input --rpc-url "$SEPOLIA_RPC_URL")" | sed -n 2p   # = $PROVER: the three-argument post-F-1 submission
+cast receipt "$SUBMIT_TX" status --rpc-url "$SEPOLIA_RPC_URL"                                                        # 1
+cast call "$VAULT" 'owed(address,address)(uint256)' "$PROVER" 0x0000000000000000000000000000000000000000 --rpc-url "$SEPOLIA_RPC_URL"   # after the release (§2.8): the checkpoint fee, > 0 (0 before it)
+cast send "$VAULT" 'claimOwed(address)' 0x0000000000000000000000000000000000000000 --keystore PROVER_KEYSTORE --password-file PROVER_PASSWORD_FILE --rpc-url "$SEPOLIA_RPC_URL"   # SENDS: the prover's key, ~60,000 gas
+cast call "$VAULT" 'owed(address,address)(uint256)' "$PROVER" 0x0000000000000000000000000000000000000000 --rpc-url "$SEPOLIA_RPC_URL"   # 0 after the claim
+```
+
+Required before ingress: the checkpoint accepted (`submitCandidate` and `finalizeAttested` with status 1, the vault's
+`finalState` the checkpoint's new state) under the post-F-1 program, naming `$PROVER`; the fee credited to `$PROVER` at
+the release (`OwedCredited`) and paid out by its `claimOwed` (status 1, an `OwedClaimed` event); the release paid (status 1, `nullifierUsed` true for its
+nullifier) and its replay refused with `NullifierAlreadyUsed`. Keep every transaction hash and the round trip's record
+as V040-LIVE-ROUNDTRIP.md says. If any step fails, ingress stays closed: fix the network or roll back (§5) before any
+user can deposit to the new vault.
+
+Then, the round trip passed, open ingress and check locally and publicly:
+
+```sh
+"$D" sh 'systemctl start caddy ferrata-gateway; systemctl is-active caddy ferrata-gateway ferrata-updater ferrata-monitor'
 FERRATA_LEZ_TAG=v0.4.0 "$D" programs verify
 HOST="$(aws cloudformation describe-stacks --stack-name "$STACK" --query 'Stacks[0].Outputs[?OutputKey==`Hostname`].OutputValue' --output text)"
 curl -fsS "https://$HOST/programs.json" | jq -e '.lez == "v0.4.0" and (.programs | length >= 2)'
+curl -fsS "https://$HOST/config.json" > .scratch/v040-config.json && curl -fsS "https://$HOST/programs.json" > .scratch/v040-programs.json
+python3 -I - .scratch/v040-config.json .scratch/v040-programs.json <<'EOF'
+import json, sys   # the explorer's catalogue: LEZ v0.4.0's builds (lez/results/v0.4.0/ids-v0.4.0.tsv), the deployed accounts
+c, p = (json.load(open(f)) for f in sys.argv[1:3])
+rec = {r.split("\t")[0]: r.split("\t")[1:4] for r in open("lez/results/v0.4.0/ids-v0.4.0.tsv").read().splitlines()[1:]}
+rows = {r["key"]: r for r in c["programs"]}
+bad = [] if c.get("lez") == "v0.4.0" else [f"lez is {c.get('lez')}"]
+bad += [f"{k}: {r.get('crate')} 0x{r.get('image_id')}" for k, r in rows.items()
+        if ["0x" + str(r.get("image_id")), r.get("binary_sha256"), str(r.get("binary_bytes"))] != rec.get(r.get("crate"))]
+bad += [f"known image {i}" for i in c.get("known_images", {}) if i not in {r.get("image_id") for r in rows.values()}]
+bad += ["rc3's faucet account labelled"] if "ob15kRVNHFC2VxygSRqk55tLDeQ5bwTrvrbSYWkN1Gs" in c.get("accounts", {}) else []
+for name, key in (("ferrata_attestation", "attestation"), ("ferrata_bridge", "bridge"), ("ferrata_consumer", "consumer"),
+                  ("ferrata_holdings", "holdings"), ("ferrata_msg", "msg")):
+    acct = ((p.get("programs") or {}).get(name) or {}).get("program_account")
+    if acct and rows.get(key, {}).get("account") != acct:
+        bad.append(f"{key}'s account is not programs.json's {name}")
+print("config.json: " + ("OK" if not bad else "; ".join(bad)))
+sys.exit(1 if bad else 0)
+EOF
+test "$(curl -fsS "https://$HOST/idl/ferrata_bridge.idl.json" | sha256sum)" = "$(sha256sum < idl/ferrata_bridge.idl.json)" && echo "bridge IDL: this tree's"
 curl -fsS "https://$HOST/status/status.json" | jq '{lez,bedrock,attestation,alarms}'
 # the two reads the v0.4.0 clients depend on: the version probe before any send, and a send's receipt
 curl -fsS "https://$HOST/rpc" -H 'content-type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"getSequencerStatus","params":[]}' | jq -e '.result'
@@ -312,7 +524,7 @@ curl -fsS "https://$HOST/rpc" -H 'content-type: application/json' -d '{"jsonrpc"
 "$D" sh 'tail -n 80 /var/log/ferrata/deploy-programs.log; tail -n 50 /var/log/ferrata/updater.log; tail -n 50 /var/log/ferrata/monitor.log'
 ```
 
-Expected: `programs verify` succeeds; published program/instance ids match the new deployment; public `programs.json` says `v0.4.0`; all required services are `active`; head advances and there are no critical alarms; updater/monitor follow the new Sepolia instance. Test a newly generated wallet/account and a faucet claim to a never-used v0.4.0 account, with `public_key` in v0.4.0's form (the account's typed initial key: 66 hex, `00` and its public key, as the v0.4.0 web wallet sends it; the gateway refuses rc3's 64-hex form on v0.4.0), before announcing completion. `getSequencerStatus` must identify v0.4.0 (the wallet refuses to sign when it cannot read it), and the test send's receipt must report its success and fee. Keep LEZ’s own explorer on its documented SSM port forward; the public `/explorer/` bundle contains only the new chain.
+Expected: `programs verify` succeeds; published program/instance ids match the new deployment; public `programs.json` says `v0.4.0`; the explorer's `/config.json` says `v0.4.0` and its catalogue names each program's v0.4.0 build (crate, image id, binary sha256 and size of `lez/results/v0.4.0/ids-v0.4.0.tsv`, the bridge `ferrata_bridge`, not B1's `0x847a4336…`), only those images as known, the deployed accounts, and no label on rc3's faucet account (it labels this network's faucet; `install-web.sh`'s `web-config.py` writes them so on v0.4.0 and refuses a `programs.json` image the record does not hold: `deploy/testnet/tests/test_web_config.py`); `/idl/ferrata_bridge.idl.json` is this tree's `idl/ferrata_bridge.idl.json`; all required services are `active`; head advances and there are no critical alarms; updater/monitor follow the new Sepolia instance. Test a newly generated wallet/account and a faucet claim to a never-used v0.4.0 account, with `public_key` in v0.4.0's form (the account's typed initial key: 66 hex, `00` and its public key, as the v0.4.0 web wallet sends it; the gateway refuses rc3's 64-hex form on v0.4.0), before announcing completion. `getSequencerStatus` must identify v0.4.0 (the wallet refuses to sign when it cannot read it), and the test send's receipt must report its success and fee. Keep LEZ’s own explorer on its documented SSM port forward; the public `/explorer/` bundle contains only the new chain.
 
 What this tree has run on LEZ v0.4.0 (local, on a build box; none of it on the test network): the standalone
 sequencer with LEZ's wallet, a public and a private transfer with receipts and a program deployed by `program-loader`
@@ -375,7 +587,7 @@ test deposit and a burn, each applied.
 
 Use the recorded `$SNAP` and `$STAMP`. First announce rollback and disable v0.4.0 units **before stopping the instance**, so they cannot mutate restored rc3 data at boot. Restore creates a replacement EBS volume (in-place snapshot restoration is not an EBS operation):
 
-**Sends:** the AWS commands and the restore command send nothing to any chain (the restore starts only the node, the sequencer, the indexer and the explorer); the command after it reads only. The last command starts rc3's writers, which from then on send on their own: the bridge relayer Sepolia transactions for any checkpoint or release job left in its restored queue (`submitCandidate`, `finalizeAttested`, `release`, paid by the relayer key's ETH), the updater LEZ transactions (the Sepolia instance's updates), the import timer LEZ imports, the topup timer Bedrock funding transfers, the gas-drop relayer LEZ drops and the gateway's faucet LEZ transfers to whoever asks; the bridge watcher (`ferrata-bridge-monitor`, the watcher key's ETH) `cancelCandidate` and `pauseCheckpoints`, and `revokeFrom` if its key is the freeze authority, on Sepolia whenever it judges the vault's pending candidate against the restored rc3 zone wrong (one the v0.4.0 relayer submitted among them); the prover client sends proof jobs to the remote prover, and caddy reopens ingress. Start them only after the read-only command shows the restored queues and the relayer's balance are what you expect. If the v0.4.0 relayer may have left a candidate open on the vault, leave `ferrata-bridge-monitor` out of the last command and start it on its own once you have read the vault's open candidates (its `CandidateSubmitted` events since the snapshot, then `candidates(bytes32)` for each new state): it would cancel any it judges wrong.
+**Sends:** the AWS commands (the volume and its tags, which move the daily snapshots to the restored volume) and the restore command send nothing to any chain (the restore starts only the node, the sequencer, the indexer and the explorer); the command after it reads only. The last command starts rc3's writers, which from then on send on their own: the bridge relayer Sepolia transactions for any checkpoint or release job left in its restored queue (`submitCandidate`, `finalizeAttested`, `release`, paid by the relayer key's ETH), the updater LEZ transactions (the Sepolia instance's updates), the import timer LEZ imports, the topup timer Bedrock funding transfers, the gas-drop relayer LEZ drops and the gateway's faucet LEZ transfers to whoever asks; the bridge watcher (`ferrata-bridge-monitor`, the watcher key's ETH) `cancelCandidate` and `pauseCheckpoints`, and `revokeFrom` if its key is the freeze authority, on Sepolia whenever it judges the vault's pending candidate against the restored rc3 zone wrong (one the v0.4.0 relayer submitted among them); the prover client sends proof jobs to the remote prover, and caddy reopens ingress. Start them only after the read-only command shows the restored queues and the relayer's balance are what you expect. If the v0.4.0 relayer may have left a candidate open on the vault, leave `ferrata-bridge-monitor` out of the last command and start it on its own once you have read the vault's open candidates (its `CandidateSubmitted` events since the snapshot, then `candidates(bytes32)` for each new state): it would cancel any it judges wrong.
 
 ```sh
 FERRATA_LEZ_TAG=v0.4.0 "$D" sh 'systemctl disable caddy ferrata-gasdrop ferrata-updater ferrata-monitor ferrata-bridge-relayer ferrata-bridge-monitor ferrata-bridge-prover ferrata-bridge-attestor ferrata-bridge-import.timer ferrata-topup.timer ferrata-status.timer ferrata-gateway ferrata-explorer ferrata-indexer ferrata-sequencer ferrata-node'
@@ -386,7 +598,19 @@ aws ec2 stop-instances --instance-ids "$IID" && aws ec2 wait instance-stopped --
 aws ec2 detach-volume --volume-id "$VOL" && aws ec2 wait volume-available --volume-ids "$VOL"
 aws ec2 attach-volume --instance-id "$IID" --volume-id "$NEWVOL" --device /dev/sdf && aws ec2 wait volume-in-use --volume-ids "$NEWVOL"
 aws ec2 start-instances --instance-ids "$IID" && aws ec2 wait instance-running --instance-ids "$IID"
+aws ec2 create-tags --resources "$NEWVOL" --tags Key=Snapshot,Value=ferrata-testnet-daily   # the daily snapshots follow the attached volume
+aws ec2 delete-tags --resources "$VOL" --tags Key=Snapshot                                  # the detached one is kept, not snapshotted daily
+aws ec2 describe-volumes --volume-ids "$VOL" "$NEWVOL" --query 'Volumes[].[VolumeId,Attachments[0].State,Tags[?Key==`Snapshot`]|[0].Value]' --output text
+POLICY="$(aws dlm get-lifecycle-policies --target-tags Snapshot=ferrata-testnet-daily --query 'Policies[0].PolicyId' --output text)"; echo "$POLICY"
 ```
+
+Expected from the last two: `$NEWVOL` `attached` with `ferrata-testnet-daily`, `$VOL` with none (`None`), and the stack's
+policy id. `stack.yaml`'s Data Lifecycle Manager policy snapshots every volume tagged `Snapshot=ferrata-testnet-daily`
+(`DailySnapshots`); `NEWVOL` is created without that tag, so without these two commands the daily snapshots would keep
+capturing the detached `$VOL` while users write to `$NEWVOL`. After the next run (daily at 03:15 UTC), confirm its source
+is the restored volume:
+`aws ec2 describe-snapshots --owner-ids self --filters Name=tag:aws:dlm:lifecycle-policy-id,Values="$POLICY" --query 'sort_by(Snapshots,&StartTime)[-1].[SnapshotId,VolumeId,StartTime]' --output text`
+must name `$NEWVOL`.
 
 Wait for SSM, restore root-volume artifacts from the archived copy, install rc3 unit files, and start the chain's own services (node, sequencer, indexer, explorer), no writer yet. Restoring `/etc/ferrata` from the archive also drops v0.4.0's host tag record (`/etc/ferrata/lez-tag`), the gateway's `FERRATA_LEZ_TAG` line and the prover's program table. The prover's v0.4.0 drop-in sits outside `/etc/ferrata`, so the command removes it by name; left behind, it would point the rc3 prover at a table that no longer exists. An rc3 host has no `/opt/ferrata/lez-tag.sh` (its `provision.sh` predates it), so the archive copies it only if present:
 
@@ -401,25 +625,29 @@ The read-only command lists the jobs the relayer, the prover and the gas-drop re
 "$D" sh 'systemctl enable --now ferrata-updater ferrata-monitor ferrata-topup.timer ferrata-status.timer ferrata-bridge-attestor ferrata-bridge-import.timer ferrata-bridge-relayer ferrata-bridge-monitor ferrata-bridge-prover ferrata-gasdrop ferrata-gateway caddy; systemctl is-active ferrata-gateway caddy ferrata-bridge-relayer'
 ```
 
-Expected: old chain height/state resumes and rc3 accounts, faucet, programs, explorer history, bridge, and old Sepolia vault work again. v0.4.0-only accounts and links disappear; users must use rc3 clients/accounts and not cross-import keys. Keep `$VOL` and `$NEWVOL` (the attached restored volume). CloudFormation still records the old `DataVolumeId`: record this drift and reconcile the stack deliberately before any stack update or later snapshot procedure.
+Expected: old chain height/state resumes and rc3 accounts, faucet, programs, explorer history, bridge, and old Sepolia vault work again. v0.4.0-only accounts and links disappear; users must use rc3 clients/accounts and not cross-import keys. Keep `$VOL` and `$NEWVOL` (the attached restored volume). CloudFormation still records the old `DataVolumeId`, and its `DataVolume` resource (`$VOL`) still carries the `Snapshot` tag in the template: record both drifts (the attachment and output, and the snapshot tag moved to `$NEWVOL` above) and reconcile the stack deliberately before any stack update (an update would put the tag back on `$VOL`) or later snapshot procedure.
 
 ## 6. What this tree does not yet provide for v0.4.0
 
 The network **must not be moved** until `deploy/testnet/v040-gates.py` passes every gate (§2.0). On this tree, its
-static gates pass (`selector`, `guest-records`, `publisher-pins`, `rule-b-accepted`, `private-attest`, `gas-drop`); the
-gates on staged artifacts need the owner's files, and these are still missing:
+static gates pass (`selector`, `guest-records`, `publisher-pins`, `rule-b-accepted`, `private-attest`, `gas-drop`) but
+for `post-f1-rehearsal`, which fails: no post-F-1 fork rehearsal is recorded (§3.7); the gates on staged artifacts need
+the owner's files, and these are still missing:
+
+- **The post-F-1 fork rehearsal** (`vault/results/fork-rehearsal-v040-f1/`, §3.7): `FerrataVaultV040` with the post-F-1
+  checkpoint programs, `submitCandidate(c, prover, seal)` and the prover's `claimOwed` on a Sepolia fork. The only fork
+  record, `vault/results/fork-rehearsal-v040/`, is pre-F-1.
 
 - **Host binaries and their records.** `ferrata-day1` and `ferrata-updater` have v0.4.0 code (built with v0.4.0
   selected; the updater's recorded-data tests and demo at the integration, `docs/port-v0.4.0/harness-a7a45cb6/`; the
   attestation program's Init, period and finality updates and the live driver's private attestation on v0.4.0,
   `e2e/runs/ci-sequencer-attest-v040/`). Their v0.4.0 builds are recorded in
   `lez/results/v0.4.0/host-binaries.sha256` (`host-binaries.md`: from `lez-040-core` `ab7d51c4`), the clients' tools in
-  `cli/results/v040-box-builds-3/SHA256SUMS` (built and tested at `e93fe010`, after `fce182ac`, so its `ferrata` writes
-  the release journal the live round trip needs, and after `f06af1af`, so the release-journal test it passed compares
-  the rc3 build's bytes; the gate takes neither `v040-box-builds-2`'s, built before `f06af1af`, nor
-  `v040-box-builds-1`'s, whose `ferrata` writes no journal; `v040-box-builds-3` predates internal review C-8, so the gate
-  refuses it too until the clients are rebuilt from a tree with C-8 and recorded, §2),
-  `seqnet-fund` among them (`cli/v040/build.sh`'s release target leaves it out: build it as that record says). The `host-binaries` gate takes exactly the builds of the records `HOST_RECORDS` names, and of a clients' record only one built from a tree with internal review C-8 (`v040-box-builds-3`'s fail that check); `attest-monitor`
+  `cli/results/v040-box-builds-4/SHA256SUMS` (built and tested at `9ee0aabd`, after `fce182ac`, so its `ferrata` writes
+  the release journal the live round trip needs, after `f06af1af`, so the release-journal test it passed compares the
+  rc3 build's bytes, and with internal review C-8; the gate takes none of `v040-box-builds-3`'s CLI tools, built before C-8,
+  `v040-box-builds-2`'s, built before `f06af1af`, or `v040-box-builds-1`'s, whose `ferrata` writes no journal, §2),
+  `seqnet-fund` among them (`cli/v040/build.sh`'s release target leaves it out: build it as that record says). The `host-binaries` gate takes exactly the builds of the records `HOST_RECORDS` names, and of a clients' record only one built from a tree with internal review C-8 (`v040-box-builds-4`'s pass it, `v040-box-builds-3`'s fail it); `attest-monitor`
   has a record there too but no test against a running v0.4.0 host.
 - **A rehearsal of the host itself.** The updater and monitor against a v0.4.0 sequencer as the host runs them, the
   published-account sweep, the gas drop (`ferrata-gasdrop-setup` records the relayer's typed initial key and §3.8 funds

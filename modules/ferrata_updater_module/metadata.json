@@ -16,13 +16,20 @@
   "nix": {
     "packages": {
       "build": [],
-      "runtime": ["pcsclite"]
+      "runtime": []
     },
+    "platforms": [
+      {
+        "when": { "os": "linux" },
+        "packages": { "runtime": ["pcsclite"] },
+        "rust": { "packages": { "runtime": ["pcsclite"] } }
+      }
+    ],
     "rust": {
       "toolchain": "1.98.0",
       "packages": {
         "build": ["pkg-config", "rustPlatform.bindgenHook"],
-        "runtime": ["pcsclite", "zlib"]
+        "runtime": ["zlib"]
       }
     },
     "external_libraries": [],

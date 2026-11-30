@@ -5,6 +5,9 @@
 
 - deploy.sh bundle, deploy-programs.sh publish and lez/testnet04/day1.sh pin, on v0.4.0, the programs built with v0.4.0
   selected, as lez/results/v0.4.0/ids-v0.4.0.tsv records them (sha256 and image id), and rc3's on rc3, unchanged.
+- ferrata-bridge-configure's params.json (V040-REDEPLOY.md §3.7's P.json) carries lezConfig, the configuration whose
+  hash deploy_core.py checks against lezConfigId, decoded from crown-driver's preimage; a preimage that does not match is
+  refused.
 - deploy/testnet/v040-gates.py over synthetic trees: each gate passes on what it requires and fails, with its reason, on
   what it refuses; a gate whose input was not given is NOT CHECKED, and the exit status is 0 only when all pass.
 Nothing runs `aws` (a stand-in records the calls), nothing leaves this machine, scratch stays in .scratch/.
@@ -147,8 +150,8 @@ class HostArtifacts(Temporary):
         names = {"swap": {"ferrata": "ferrata-day1"}, "unrecorded": {"seqnet-fund": None}}.get(case, {})
         clients_record.write_text("".join(
             f"{sums[n]}  ./tools-v040/{names.get(n, n)}\n" for n in self.NAMES[:3] if names.get(n, n)))
-        if case == "old-record":   # the staged binaries listed only in build-2's record, which provision.sh must not read
-            old_record = src / "ferrata/cli/results/v040-box-builds-2/SHA256SUMS"
+        if case == "old-record":   # the staged binaries listed only in build-3's record, which provision.sh must not read
+            old_record = src / "ferrata/cli/results/v040-box-builds-3/SHA256SUMS"
             old_record.parent.mkdir(parents=True, exist_ok=True)
             old_record.write_text(clients_record.read_text())
             clients_record.write_text("".join(f"{'44' * 32}  ./tools-v040/{n}\n" for n in self.NAMES[:3]))
@@ -259,6 +262,121 @@ class DayOneKit(unittest.TestCase):
                                                        "816d1fef464d25493c5bacf6e97dea288419821bc6ab052f9dd7ed29ee4f03df"])
 
 
+class BridgeParams(Temporary):
+    """ferrata-bridge-configure's params.json, the file V040-REDEPLOY.md §3.7 copies to P.json for deploy_sepolia.py:
+    its two steps (the parameters, then the configuration's preimage decoded into lezConfig) run on a configuration as
+    crown-driver writes it. The result carries every key of vault/script/params/sepolia-v040.template.json, and
+    vault/script/deploy_core.py's own config_id() of its lezConfig is its lezConfigId (the check deploy_sepolia.py makes
+    before anything is sent); a preimage that does not hash to the configId, or names another vault or chain, is refused
+    and lezConfig is not written."""
+
+    CONFIGURE = TESTNET / "host" / "bin" / "ferrata-bridge-configure"
+    VAULT = "0x" + "5a" * 20
+    BRIDGE_040 = "0x7e39359d8d447d6e98696a4a64266c0d12aaa2a2bdcfd0a3704545fbbfbc26e0"
+
+    def step(self, signature):
+        """The body of the configure heredoc whose `python3 -I -` line ends with SIGNATURE."""
+        m = re.search(r"^python3 -I - " + re.escape(signature) + r"\n(.*?)\nEOF\n", self.CONFIGURE.read_text(),
+                      re.MULTILINE | re.DOTALL)
+        self.assertIsNotNone(m, signature)
+        return m.group(1)
+
+    @staticmethod
+    def preimage(vault, chain=11155111, bridge=BRIDGE_040):
+        words = [bytes([i]) * 32 for i in (0x11, 0x22, 0x33)]   # bedrockGenesisId, channelId, bridgeHeader
+        return (b"ferrata/config/v1" + b"".join(words) + bytes.fromhex(bridge[2:]) + chain.to_bytes(32, "big")
+                + bytes.fromhex(vault[2:]) + b"\x44" * 32 + b"\x55" * 32)
+
+    def configure(self, pre, vault=None, config_vault=None, config_id=None, params_config_id=None, umask=None):
+        """Both steps on a configuration whose preimage is PRE (config.json as crown-driver writes it); (exit status,
+        stderr, params.json, identity.json) after them. PARAMS_CONFIG_ID: params.json's lezConfigId replaced between the
+        steps (a params.json of another configuration)."""
+        vault = vault or self.VAULT
+        config = {"vault": config_vault or self.VAULT, "configId": config_id or "0x" + hashlib.sha256(pre).hexdigest(),
+                  "preimage": "0x" + pre.hex(), "controls": {}}
+        ident, cfg, params = self.d / "identity.json", self.d / "config.json", self.d / "params.json"
+        ident.write_text(json.dumps({"tip": {"id": 7}, "vaultParams": {"genesisState": "0x" + "9a" * 32, "nMin": 4,
+                                                                         "tMin": 3, "postingTimeframe": 0}}))
+        cfg.write_text(json.dumps(config))
+        ids = ("0x" + "aa" * 32, "0x" + "bb" * 32, "0x" + "cc" * 32)
+        first = subprocess.run([sys.executable, "-I", "-", str(ident), str(cfg), vault, "v0.4.0", *ids],
+                               input=self.step('"$B/identity.json" "$B/config.json" "$VAULT" "$TAG" "$IMG_A" "$IMG_B" "$REL_ID" <<\'EOF\' > "$B/params.json"'),
+                               capture_output=True, text=True, timeout=20)
+        self.assertEqual(first.returncode, 0, first.stderr)
+        params.write_text(first.stdout)
+        if params_config_id:
+            params.write_text(json.dumps(dict(json.loads(first.stdout), lezConfigId=params_config_id)))
+        second = subprocess.run([sys.executable, "-I", "-", str(ident), str(cfg), str(params), vault],
+                                input=self.step('"$B/identity.json" "$B/config.json" "$B/params.json" "$VAULT" <<\'EOF\''),
+                                capture_output=True, text=True, timeout=20,
+                                preexec_fn=(lambda: os.umask(umask)) if umask is not None else None)
+        return second.returncode, second.stderr, json.loads(params.read_text()), json.loads(ident.read_text())
+
+    def test_params_carry_the_configuration_deploy_core_checks(self):
+        core = runpy.run_path(str(ROOT / "vault/script/deploy_core.py"))
+        pre = self.preimage(self.VAULT)
+        rc, err, params, ident = self.configure(pre)
+        self.assertEqual(rc, 0, err)
+        template = json.loads((ROOT / "vault/script/params/sepolia-v040.template.json").read_text())
+        self.assertEqual(set(params) - {"_source"}, set(template) - {"_source"})
+        self.assertIn("sepolia-v040.template.json", params["_source"])
+        c = params["lezConfig"]
+        self.assertEqual(sorted(c), sorted(core["CONFIG_KEYS"]))
+        self.assertEqual(core["config_id"](c), params["lezConfigId"])
+        self.assertEqual(c["vault"], self.VAULT)
+        self.assertEqual(c["evmChainId"], int(core["CHAIN"]))
+        self.assertIn(c["bridgeImageId"], core["LEZ040_BRIDGES"])
+        self.assertEqual((ident["attestationRootId"], ident["salt"]), ("0x" + "44" * 32, "0x" + "55" * 32))
+        self.assertEqual((c["attestationRootId"], c["salt"]), (ident["attestationRootId"], ident["salt"]))
+
+    def test_files_readable_and_vault_case(self):
+        # R2-L1: both files the step writes are 0644 under any umask (the importer and the monitor read them as other
+        # users); R2-L7: the checksummed --vault §3.7 passes (cast compute-address prints one) is taken, lezConfig's in
+        # lower case
+        rc, err, params, _ = self.configure(self.preimage(self.VAULT), umask=0o077)
+        self.assertEqual(rc, 0, err)
+        for name in ("params.json", "identity.json"):
+            self.assertEqual((self.d / name).stat().st_mode & 0o777, 0o644, name)
+        mixed = "0x" + self.VAULT[2:].upper()
+        rc, err, params, _ = self.configure(self.preimage(self.VAULT), vault=mixed, config_vault=mixed)
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(params["lezConfig"]["vault"], self.VAULT)
+
+    def test_a_recorded_crown_driver_configuration(self):
+        # crown-driver's own output on a recorded run (an rc zone's bridge build): the decoded words hash to its configId
+        # under deploy_core's encoding, so the offsets are the bridge core's
+        core = runpy.run_path(str(ROOT / "vault/script/deploy_core.py"))
+        rec = json.loads((ROOT / "e2e/runs/seqnet-second-deployer-2/lez/config.json").read_text())
+        pre = bytes.fromhex(rec["preimage"][2:])
+        rc, err, params, _ = self.configure(pre, vault=rec["vault"], config_vault=rec["vault"], config_id=rec["configId"])
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(params["lezConfigId"], rec["configId"])
+        self.assertEqual(core["config_id"](params["lezConfig"]), rec["configId"])
+
+    def test_refusals_write_no_lez_config(self):
+        pre = self.preimage(self.VAULT)
+        cases = (
+            ("a preimage byte changed", dict(pre=pre[:100] + bytes([pre[100] ^ 1]) + pre[101:],
+                                             config_id="0x" + hashlib.sha256(pre).hexdigest()), "the preimage hashes to"),
+            ("another vault in the preimage", dict(pre=self.preimage("0x" + "66" * 20)), "names the vault"),
+            ("config.json naming another vault", dict(pre=pre, config_vault="0x" + "66" * 20), "names the vault"),
+            ("mainnet's chain", dict(pre=self.preimage(self.VAULT, chain=1)), "not Sepolia"),
+            ("no preimage", dict(pre=b""), "no 261-byte ferrata/config/v1 preimage"),
+            ("params.json of another configuration", dict(pre=pre, params_config_id="0x" + "77" * 32), "the preimage hashes to"),
+            ("config.json's configId not the preimage's hash (params.json's right)",
+             dict(pre=pre, config_id="0x" + "78" * 32, params_config_id="0x" + hashlib.sha256(pre).hexdigest()), "the preimage hashes to"),
+            ("another tag, the right length and hash", dict(pre=b"ferrata/config/v2" + pre[17:]), "no 261-byte ferrata/config/v1 preimage"),
+        )
+        for label, kw, said in cases:
+            with self.subTest(case=label):
+                rc, err, params, ident = self.configure(**kw)
+                self.assertNotEqual(rc, 0, label)
+                self.assertIn(said, err, label)
+                self.assertNotIn("Traceback", err, label)
+                self.assertNotIn("lezConfig", params, label)
+                self.assertNotIn("salt", ident, label)
+
+
 class Gates(Temporary):
     """v040-gates.py over a synthetic tree (--root) and staged artifacts."""
 
@@ -295,7 +413,131 @@ class Gates(Temporary):
         for name in ("programs", "host-binaries", "bridge-binaries", "web"):
             self.assertEqual(g[name][0], "NOT CHECKED", (name, g[name]))
         self.assertEqual(g["rule-b-accepted"][0], "FAIL")   # the synthetic tree has no run records
+        self.assertEqual(g["post-f1-rehearsal"][0], "FAIL")
         self.assertEqual(g["private-attest"][0], "FAIL")
+
+    def test_post_f1_rehearsal(self):
+        """The post-F-1 fork rehearsal gate (V040-REDEPLOY.md M1, R2-M1): it fails without the record (this tree has none
+        yet), passes on a record holding what the gate requires, and fails on each thing missing or wrong: the params
+        deploy_core.py refuses (a wrong release id, a pre-F-1 rule (A) id, a non-Sepolia or another layout's
+        configuration, ...), a deployment elsewhere or of another contract, and each piece of the transcript's evidence."""
+        _, g = self.gates(ROOT, "--only", "post-f1-rehearsal")
+        self.assertEqual(g["post-f1-rehearsal"][0], "FAIL", g)   # no post-F-1 rehearsal is recorded in this tree yet
+        self.assertIn("no post-F-1 fork rehearsal recorded", g["post-f1-rehearsal"][1])
+        t = self.tree()
+        _, g = self.gates(t, "--only", "post-f1-rehearsal")
+        self.assertEqual(g["post-f1-rehearsal"][0], "FAIL")
+        (t / "vault/script").mkdir(parents=True)
+        shutil.copy(ROOT / "vault/script/deploy_core.py", t / "vault/script/deploy_core.py")   # the gate runs its checks
+        core = runpy.run_path(str(ROOT / "vault/script/deploy_core.py"))
+        vault, prover = "0x5A" + "5a" * 19, "0x" + "c3" * 20
+        config = {"bedrockGenesisId": "0x" + "11" * 32, "channelId": "0x" + "22" * 32, "bridgeHeader": "0x" + "33" * 32,
+                  "bridgeImageId": "0x7e39359d8d447d6e98696a4a64266c0d12aaa2a2bdcfd0a3704545fbbfbc26e0",
+                  "evmChainId": 11155111, "vault": vault.lower(), "attestationRootId": "0x" + "44" * 32,
+                  "salt": "0x" + "55" * 32}
+        ck = {row.split("\t")[1]: row.split("\t")[2] for row in
+              (ROOT / "docs/port-v0.4.0/image-ids/desktop-checkpoint-e2bf4168/ids.tsv").read_text().splitlines()[1:]}
+        rec = t / "vault/results/fork-rehearsal-v040-f1"
+        rec.mkdir(parents=True)
+        good = {
+            "params.json": {"checkpointImageIdB": ck["checkpoint_b_lez040"], "checkpointImageIdA": ck["checkpoint_lez040"],
+                            "releaseImageId": "0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd",
+                            "lezConfigId": core["config_id"](config), "lezConfig": config,
+                            "genesisState": "0x" + "9a" * 32, "nMin": 4, "tMin": 3},
+            "deployment.json": {"chainId": 11155111, "complete": True, "vault": vault},
+            "deploy.txt": "fork-dry-x: read back from the chain:\n  vault contract         FerrataVaultV040\n",
+            "README.md": "the post-F-1 rehearsal\n",
+            "transcript.txt": (f"13:00:00 FERRATA_OK candidate submitted: submitCandidate(c, prover, seal), prover {prover} (gas 380000)\n"
+                               "13:00:01 fork clock +3601 s\n13:00:01 FERRATA_OK finalizeAttested: final, burn root accepted\n"
+                               "13:00:02 FERRATA_OK release 0 paid (wei) 999000000000000\n"
+                               f"13:00:03 FERRATA_OK claimOwed by {prover.upper().replace('0X', '0x')} paid (wei) 2000000000000\n"
+                               "13:00:03 FERRATA_OK release 0 replayed: refused with NullifierAlreadyUsed\n13:00:04 FORK REHEARSAL 31 OK\n")}
+
+        def write(**changes):
+            files = {**good, **changes}
+            for name in good:
+                (rec / name).unlink(missing_ok=True)
+            for name, body in files.items():
+                if body is not None:
+                    (rec / name).write_text(body if isinstance(body, str) else json.dumps(body))
+            return self.gates(t, "--only", "post-f1-rehearsal")[1]["post-f1-rehearsal"]
+
+        self.assertEqual(write()[0], "PASS", write())
+        params = good["params.json"]
+
+        def with_config(**kw):
+            c = dict(config, **kw)
+            return dict(params, lezConfig=c, lezConfigId=core["config_id"](c))
+
+        transcript = good["transcript.txt"]
+        cases = (
+            # deploy_core.py's own programs() and the comparison with this tree's post-F-1 record, each said
+            ("a wrong release id", {"params.json": dict(params, releaseImageId="0x" + "ab" * 32)},
+             ("refuses its programs", "not the post-F-1")),
+            ("a pre-F-1 rule (A) id", {"params.json": dict(params, checkpointImageIdA="0xfb78cb9317aa041ca732dc5c5c56073d80539bcac1f193cd0bfe05cfd3bc8b53")},
+             ("refuses its programs", "not the post-F-1")),
+            ("the pre-F-1 rule (B) id", {"params.json": dict(params, checkpointImageIdB="0x04a6ba29daefeb1472969677699cbfa6fb8cf937ea34e4632bdd293e75b36e7f")},
+             ("refuses its programs", "not the post-F-1")),
+            ("rc3's programs, a layout deploy_core.py accepts for FerrataVault", {"params.json": dict(params,
+                checkpointImageIdB="0x8917f58e76aa805dedc04fc5e2b70404f5078b66b271ec44aaa0c78d9f5eaf04",
+                checkpointImageIdA="0x9140ec7479debc9b40529b0805095d4cfdef93a1e0500c6687a1d7ec4d7c42de")},
+             ("not the post-F-1", "would not deploy FerrataVaultV040")),
+            ("a non-Sepolia configuration (its hash consistent)", {"params.json": with_config(evmChainId=1)}, "not Sepolia"),
+            ("rc3's B1 bridge build beside checkpoint_b_lez040", {"params.json": with_config(bridgeImageId="0x847a4336c202269dbc1f46f67e469186e258a185839ed3ce61425ef99ca17515")},
+             "not a recorded LEZ v0.4.0 bridge build"),
+            ("no lezConfig", {"params.json": {k: v for k, v in params.items() if k != "lezConfig"}}, "refuses its lezConfig"),
+            ("another lezConfigId", {"params.json": dict(params, lezConfigId="0x" + "66" * 32)}, "lezConfigId is not the hash"),
+            ("a zero genesis state", {"params.json": dict(params, genesisState="0x" + "00" * 32)}, "genesisState is not 32 nonzero"),
+            ("tMin above nMin", {"params.json": dict(params, tMin=5)}, "not 1 <= tMin <= nMin"),
+            ("the vault deployed elsewhere", {"deployment.json": dict(good["deployment.json"], vault="0x" + "66" * 20)},
+             "vault at lezConfig.vault"),
+            ("an incomplete deployment", {"deployment.json": dict(good["deployment.json"], complete=False)}, "vault at lezConfig.vault"),
+            ("another contract read back", {"deploy.txt": "  vault contract         FerrataVault\n"}, "contract FerrataVaultV040"),
+            ("the OK line followed by a STOP", {"transcript.txt": transcript + "13:00:05 STOP: release 1 refused\n"},
+             "does not end with FORK REHEARSAL 31 OK"),
+            ("a STOP before the OK line", {"transcript.txt": transcript.replace("13:00:04 FORK", "13:00:03 STOP: x\n13:00:04 FORK")},
+             "has a STOP line"),
+            ("no three-argument submission", {"transcript.txt": transcript.replace("submitCandidate(c, prover, seal)", "submitCandidate(c, seal)")},
+             "submitCandidate(c, prover, seal) naming its prover"),
+            ("no finalisation", {"transcript.txt": transcript.replace("finalizeAttested", "final")}, "finalizeAttested"),
+            ("no release paid", {"transcript.txt": transcript.replace("release 0 paid", "release 0 queued")}, "a release paid"),
+            ("claimOwed paying nothing", {"transcript.txt": transcript.replace("paid (wei) 2000000000000", "paid (wei) 0")},
+             "claimOwed paid a positive amount"),
+            ("claimOwed by another than the prover", {"transcript.txt": transcript.replace(f"claimOwed by {prover.upper().replace('0X', '0x')}", "claimOwed by 0x" + "d4" * 20)},
+             "not the submission's prover"),
+            ("no replay refused", {"transcript.txt": transcript.replace("NullifierAlreadyUsed", "a revert")}, "NullifierAlreadyUsed"),
+            ("the evidence only outside FERRATA_OK lines", {"transcript.txt": "TODO: submitCandidate(c, prover, seal) prover " + prover
+                                                             + " finalizeAttested release 0 paid claimOwed paid (wei) 5 NullifierAlreadyUsed\nFORK REHEARSAL 31 OK\n"},
+             "submitCandidate(c, prover, seal) naming its prover"),
+            ("claimOwed refused, beside a release paid on one line (the rehearsal joins a step's messages)",
+             {"transcript.txt": transcript.replace(f"13:00:03 FERRATA_OK claimOwed by {prover.upper().replace('0X', '0x')} paid (wei) 2000000000000\n",
+                                                   f"13:00:03 FERRATA_OK claimOwed by {prover} refused as expected (NothingOwed) "
+                                                   "FERRATA_OK release 0 paid (wei) 999000000000000 (fee)\n")},
+             "claimOwed paid a positive amount"),
+            ("finalizeAttested and NullifierAlreadyUsed only on lines that are no FERRATA_OK message",
+             {"transcript.txt": transcript.replace("13:00:01 FERRATA_OK finalizeAttested: final, burn root accepted",
+                                                   "13:00:01 finalizeAttested: final, burn root accepted")
+                                          .replace("13:00:03 FERRATA_OK release 0 replayed: refused with NullifierAlreadyUsed",
+                                                   "13:00:03 release 0 replayed: refused with NullifierAlreadyUsed")},
+             ("finalizeAttested", "NullifierAlreadyUsed")),
+            ("a deployment on another chain", {"deployment.json": {"chainId": 1, "complete": True, "vault": vault}},
+             "not a complete Sepolia deployment"),
+            ("no deployment.json", {"deployment.json": None}, "incomplete"),
+            ("no deploy.txt", {"deploy.txt": None}, "incomplete"),
+            ("no README", {"README.md": None}, "incomplete"),
+            ("no transcript", {"transcript.txt": None}, "incomplete"))
+        for label, changes, said in cases:
+            with self.subTest(case=label):
+                status, detail = write(**changes)
+                self.assertEqual(status, "FAIL", label)
+                for s in (said,) if isinstance(said, str) else said:
+                    self.assertIn(s, detail, label)
+        # the round-2 review's hand-written record (.scratch/sim/sim_gate_weak.py): mainnet, the zero vault, B1's build
+        zero = dict(config, evmChainId=1, vault="0x" + "00" * 20,
+                    bridgeImageId="0x847a4336c202269dbc1f46f67e469186e258a185839ed3ce61425ef99ca17515")
+        status, detail = write(**{"params.json": dict(params, lezConfig=zero, lezConfigId=core["config_id"](zero)),
+                                  "transcript.txt": "TODO: FerrataVaultV040, claimOwed\nFORK REHEARSAL 31 OK\n"})
+        self.assertEqual(status, "FAIL", detail)
 
     def test_static_gates_refuse(self):
         t = self.tree()
@@ -372,7 +614,7 @@ class Gates(Temporary):
         self.assertIn("deploy-programs.sh publish writes", g["publisher-pins"][1])
         programs.write_text(text.replace("json.dump(d, open(out, \"w\"), indent=1)", "json.dump([d], open(out, \"w\"), indent=1)"))
         rc, g = self.gates(t)   # programs.json not an object: that gate FAILs, every gate still reports
-        self.assertEqual(len(g), 10)
+        self.assertEqual(len(g), 11)   # every gate, post-f1-rehearsal among them
         self.assertIn("deploy-programs.sh publish writes None", g["publisher-pins"][1])
         self.assertFalse((t / ".scratch/v040-gates-publish").exists())
         programs.write_text(text)
@@ -896,7 +1138,7 @@ class Gates(Temporary):
         ferrata_sha = line.split()[0]
         # Its hash and the named passing test are there, and it was built and tested at a commit that has f06af1af (the
         # test compares the rc3 build's bytes written out): accepted.
-        self.assertEqual(gate["FERRATA_BUILD_RECORD"], "cli/results/v040-box-builds-3/SHA256SUMS")
+        self.assertEqual(gate["FERRATA_BUILD_RECORD"], "cli/results/v040-box-builds-4/SHA256SUMS")
         self.assertIsNone(check(str(ROOT), ferrata_sha))
         unrecorded = ("0" if ferrata_sha[0] != "0" else "1") + ferrata_sha[1:]
         self.assertIn(f"staged ferrata sha256 {unrecorded} is not in", check(str(ROOT), unrecorded))
@@ -934,16 +1176,23 @@ class Gates(Temporary):
 
     def test_clients_record_needs_internal_review_c8(self):
         """The clients' build record's commit must have internal review C-8 in ferrata's source (the chain id required,
-        checked before each send and signed into it; lez-040-sec): the committed v040-box-builds-3, built at e93fe010
-        before it, is refused, also by the gate itself; a record built at this tree's HEAD passes; a commit unknown here
-        or no info.log is refused; a line missing from its function, or present only in another function, is refused."""
+        checked before each send and signed into it; lez-040-sec): the committed v040-box-builds-4, built at 9ee0aabd,
+        passes; v040-box-builds-3, built at e93fe010 before it and kept as history, is refused in the record's place,
+        also by the gate itself; a record built at this tree's HEAD passes; a commit unknown here or no info.log is
+        refused; a line missing from its function, or present only in another function, is refused."""
         m = self.gates_module()
-        committed = m.chain_pin_problem(str(ROOT)) or ""
-        self.assertIn("was built at e93fe010", committed)
-        self.assertIn("does not have internal review C-8", committed)
+        self.assertIsNone(m.chain_pin_problem(str(ROOT)))
         empty = self.d / "c8-no-art"
         empty.mkdir()
         status, detail = m.gate_host_binaries(str(ROOT), SimpleNamespace(art=str(empty), scratch=str(self.d)))
+        self.assertEqual(status, "FAIL")   # no binaries staged, but nothing about the record
+        self.assertNotIn("internal review C-8", detail)
+        old = self.d / "c8-record-3"
+        shutil.copytree(ROOT / "cli/results/v040-box-builds-3", old / os.path.dirname(m.FERRATA_BUILD_RECORD))
+        refused = m.chain_pin_problem(str(old)) or ""
+        self.assertIn("was built at e93fe010", refused)
+        self.assertIn("does not have internal review C-8", refused)
+        status, detail = m.gate_host_binaries(str(old), SimpleNamespace(art=str(empty), scratch=str(self.d)))
         self.assertEqual(status, "FAIL")
         self.assertIn("does not have internal review C-8", detail)
         t = self.d / "c8-record"
@@ -1033,8 +1282,8 @@ class Gates(Temporary):
     def test_build_archive_record(self):
         """The clients' build record binds its commit (logs/info.log's first line) to the archive its build unpacked: the
         committed record passes; an edited first line, both commits edited, another digest, an unknown commit or no
-        archive line are refused, and so is build-2 in the record's place with only its first line changed to build-3's
-        commit (a second reviewer's case: the release-journal check alone accepts it)."""
+        archive line are refused, and so is build-2 in the record's place with only its first line changed to the
+        committed record's commit (a second reviewer's case: the release-journal check alone accepts it)."""
         gate = runpy.run_path(str(GATES))
         check, line = gate["build_archive_problem"], gate["ARCHIVE_LINE"]
         self.assertIsNone(check(str(ROOT)))

@@ -219,7 +219,8 @@ def deployment(root: str) -> dict:
     def line_of(value: str) -> int:
         return next(i + 1 for i, s in enumerate(lines) if value in s)
 
-    src = open(os.path.join(root, CONTROL_ID_SOL)).read()
+    with open(os.path.join(root, CONTROL_ID_SOL)) as fh:
+        src = fh.read()
     cr = re.search(r'CONTROL_ROOT = hex"([0-9a-f]{64})"', src).group(1)
     bn = re.search(r'BN254_CONTROL_ID = hex"([0-9a-f]{64})"', src).group(1)
     return {"sha256": hashlib.sha256(raw).hexdigest(), "chain": chain, "groth16": groth, "v3": mine[0],
@@ -256,7 +257,10 @@ def load_json(root: str, rel: str):
 
 def read_hex(root: str, rel: str) -> bytes | None:
     p = os.path.join(root, rel)
-    return unhex(open(p).read()) if os.path.isfile(p) else None
+    if not os.path.isfile(p):
+        return None
+    with open(p) as fh:
+        return unhex(fh.read())
 
 
 class Catalog:
@@ -324,7 +328,8 @@ class Catalog:
                 image, isrc = scen["release_image_id"], p + "/scenario.json release_image_id (case " + base + ")"
             readme = os.path.join(root, p, "README.md")
             if image is None and os.path.isfile(readme):
-                m = re.search(r"checkpoint image\s*`(0x[0-9a-f]{64})`", open(readme).read())
+                with open(readme) as fh:
+                    m = re.search(r"checkpoint image\s*`(0x[0-9a-f]{64})`", fh.read())
                 if m:
                     image, isrc = m.group(1), p + "/README.md (\"checkpoint image\")"
             proofs = load_json(root, os.path.dirname(p) + "/proofs.json")
@@ -381,7 +386,8 @@ class Catalog:
             try:
                 if os.path.getsize(p) > 20_000_000:
                     continue
-                t = open(p, encoding="utf-8").read()
+                with open(p, encoding="utf-8") as fh:
+                    t = fh.read()
             except (OSError, UnicodeDecodeError):
                 continue
             for m in self.scan_re.finditer(t):

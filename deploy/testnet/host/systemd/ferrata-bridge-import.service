@@ -2,6 +2,8 @@
 # Sepolia instance's newest record when it covers deposits the zone has not imported) and of its --fees (ETH's known
 # leaves up to the vault's count, which a claim needs). Each skips when there is nothing to do; the operator pays.
 # A deposit is imported within one period after Sepolia's finality and the updater (about 15 min plus the period).
+# Both lines run with --wait 0: while a run by hand holds the importer's lock (ferrata-bridge-lez-import), each skips
+# and exits 0, nothing done (V040-LIVE-ROUNDTRIP.md §2.4).
 [Unit]
 Description=Ferrata bridge demo: import the vault's deposit roots on the zone
 After=ferrata-sequencer.service

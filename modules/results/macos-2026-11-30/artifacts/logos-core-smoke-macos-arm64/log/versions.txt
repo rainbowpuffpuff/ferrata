@@ -1,0 +1,2 @@
+logosctl logosctl version pre-release-66d098d
+Darwin 24.6.0 arm64

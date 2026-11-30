@@ -3,6 +3,7 @@
 URLs and the programs and instances it deployed (programs.json), and /AGENTS.md assembled. Standard library only.
 
     web-config.py WWW PRIMARY HERE RANGE_LIMIT [STAGE [SERVED]]
+    web-config.py --check WWW [RC3_ARCHIVE]     (LEZ v0.4.0, V040-REDEPLOY.md §3.9: reads only)
 
   WWW          the web root (/srv/ferrata/www), its bundles already installed from STAGE
   PRIMARY      the site's name (the domain, else the sslip.io name)
@@ -27,6 +28,27 @@ empty (null, or a key it does not have): the wallet's bridge settings, hand edit
 lezReady false stay closed). The live file's values win; the copy last served fills only what the live file lacks or
 leaves null. The module's rpc is the site's own, written each run (absolute: its command-line tool reads the file
 outside a browser). Each file, /AGENTS.md included, is written whole (a new file renamed over the old).
+
+On LEZ v0.4.0 the wallet's bridge settings must be this host's own (V040-REDEPLOY.md H3, R2-H1: a regenesis must not
+serve the network before's vault). The host has a started bridge only when its three records agree: bridge.env
+(FERRATA_BRIDGE_ENV, default /etc/ferrata/bridge.env, which ferrata-bridge-start writes: FERRATA_VAULT,
+FERRATA_FROM_BLOCK, FERRATA_CHAIN_ID) names the vault that config.json describes (FERRATA_BRIDGE_DIR, default
+/var/lib/ferrata/bridge: ferrata-bridge-configure's configuration), whose configId is params.json's lezConfigId. A
+bridge.env alone (rc3's, left in place) is no started bridge. With one, the wallet's vault (lower case), evmChainId,
+configId and fromBlock (the deployment block) are filled or written in the host's form, and the explorer's bridge names
+the vault; a value that differs is refused, and so is any vault or configId while there is none. Records that name the
+same vault and contradict each other stop the run. A refusal stops the run before any file is written.
+--check WWW [RC3_ARCHIVE] compares the served wallet's and explorer's bridge settings field by field with the started
+bridge (the bridge program with programs.json's ferrata_bridge) and, given the rc3 archive of V040-REDEPLOY.md §3.2,
+refuses a vault or configId rc3 served; it writes nothing and exits 1 on any difference, and stops when there is no
+started bridge.
+
+The explorer bundle's catalogue names the release candidates' builds (rc3's image ids and hashes, B1's bridge crate). On
+LEZ v0.4.0 (V040-REDEPLOY.md M3) its `lez`, each row's crate, image id, binary sha256 and size, and its known images
+are those of lez/results/v0.4.0/ids-v0.4.0.tsv (read beside this file, in the repository), no release candidate's image
+left; programs.json publishing a program with another image than that record's, or a row with no v0.4.0 build, is
+refused before any file is written. Its account labels name this network's faucet (the gateway's accounts file), not
+the bundle's rc3 one, or nothing.
 """
 import json
 import os
@@ -97,6 +119,96 @@ def host_values(stage, served, name):
 
 # The bridge program's entry in programs.json (deploy-programs.sh publish): rc3's B1 build, or v0.4.0's ferrata_bridge
 BRIDGE_KEY = {"v0.4.0-rc3": "ferrata_bridge_b1", "v0.4.0": "ferrata_bridge"}
+SEPOLIA = 11155111
+
+
+def bridge_dir():
+    return os.environ.get("FERRATA_BRIDGE_DIR") or "/var/lib/ferrata/bridge"
+
+
+def bridge_env():
+    return os.environ.get("FERRATA_BRIDGE_ENV") or "/etc/ferrata/bridge.env"
+
+
+def env_file(path):
+    """An env file's KEY=VALUE settings (the last one of a key wins, as systemd reads it); {} when it is missing."""
+    out = {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if line and not line.startswith("#") and "=" in line:
+                    k, v = line.split("=", 1)
+                    out[k.strip()] = v.strip()
+    except FileNotFoundError:
+        pass
+    return out
+
+
+def load_record(path):
+    """A host record (JSON), or a stop naming it when it cannot be read: nothing is written."""
+    try:
+        return load(path)
+    except (OSError, ValueError) as e:
+        sys.exit(f"{path} cannot be read ({type(e).__name__}: {e}); nothing written")
+
+
+def host_bridge():
+    """This host's started bridge, only when its three records agree: bridge.env (ferrata-bridge-start: FERRATA_VAULT,
+    FERRATA_FROM_BLOCK, FERRATA_CHAIN_ID), config.json (ferrata-bridge-configure's configuration for that vault) and
+    params.json (the same configuration's lezConfigId, which the vault was deployed with). Returns (bridge, None), bridge
+    = {vault (lower case), fromBlock, evmChainId, configId}, or (None, why) when they describe no started bridge:
+    bridge.env without FERRATA_VAULT; no config.json (bridge.env alone is what a regenesis can leave from the network
+    before, rc3's above all: V040-REDEPLOY.md R2-H1); config.json naming another vault than bridge.env (a configuration
+    made and not started yet, or a bridge.env of another vault). Stops (sys.exit, nothing written) when records that
+    name the same vault contradict each other (config.json's configId not params.json's lezConfigId, or no params.json)
+    or bridge.env is not a Sepolia bridge's: no tool writes those states in order, and either value could send deposits
+    to a configuration the vault does not hold."""
+    env = env_file(bridge_env())
+    vault = env.get("FERRATA_VAULT", "").lower()
+    if not vault:
+        return None, f"{bridge_env()} has no FERRATA_VAULT"
+    if (not re.fullmatch(r"0x[0-9a-f]{40}", vault) or not env.get("FERRATA_FROM_BLOCK", "").isdigit()
+            or env.get("FERRATA_CHAIN_ID") != str(SEPOLIA)):
+        sys.exit(f"{bridge_env()}: FERRATA_VAULT, FERRATA_FROM_BLOCK and FERRATA_CHAIN_ID are not a started Sepolia "
+                 "bridge's (ferrata-bridge-start writes them): nothing written")
+    config_path, params_path = os.path.join(bridge_dir(), "config.json"), os.path.join(bridge_dir(), "params.json")
+    if not os.path.exists(config_path):
+        return None, (f"{bridge_env()} names the vault {vault} but there is no {config_path} (a bridge.env left from "
+                      "another network, V040-REDEPLOY.md §3.3)")
+    cfg = load_record(config_path)
+    if str(cfg.get("vault", "")).lower() != vault:
+        return None, (f"{bridge_env()} names the vault {vault}, {config_path} the vault {cfg.get('vault')} (a configuration "
+                      "not started yet, or a bridge.env of another vault)")
+    params = load_record(params_path) if os.path.exists(params_path) else {}
+    config_id = str(cfg.get("configId", "")).lower()
+    if not re.fullmatch(r"0x[0-9a-f]{64}", config_id) or str(params.get("lezConfigId", "")).lower() != config_id:
+        sys.exit(f"{config_path}'s configId {cfg.get('configId')} is not {params_path}'s lezConfigId "
+                 f"{params.get('lezConfigId')}: this host's bridge records contradict each other; nothing written")
+    return {"vault": vault, "fromBlock": int(env["FERRATA_FROM_BLOCK"]), "evmChainId": SEPOLIA, "configId": config_id}, None
+
+
+def bridge_settings(b, host, why, where):
+    """The wallet's bridge settings B (after the host's served values were kept) on LEZ v0.4.0, from this host's started
+    bridge HOST (host_bridge()): each of vault, evmChainId, configId and fromBlock filled where B leaves it empty and
+    written in the host's form (the vault in lower case) where B already has the same value; a value that differs, or
+    any vault or configId while there is no started bridge (WHY says why), refused (sys.exit, nothing written). The
+    deployment block is the only fromBlock: a later one would hide earlier deposits from the wallet."""
+    b = dict(b)
+    if host is None:
+        named = {k: b[k] for k in ("vault", "configId") if b.get(k) is not None}
+        if named:
+            sys.exit(f"{where}: the wallet's bridge names {named}, but this host has no started bridge ({why}): a value "
+                     "carried from another network or vault (V040-REDEPLOY.md §3.9 says what to do); nothing written")
+        return b
+    for key in ("vault", "evmChainId", "configId", "fromBlock"):
+        want, have = host[key], b.get(key)
+        if have is not None and str(have).lower() != str(want).lower():
+            sys.exit(f"{where}: the wallet's bridge {key} is {have}, but this host's started bridge has {want} "
+                     f"({bridge_env()}, {os.path.join(bridge_dir(), 'config.json')}): a value carried from another "
+                     "network or vault (V040-REDEPLOY.md §3.9 says what to do); nothing written")
+        b[key] = want
+    return b
 
 
 def lez_host_tag():
@@ -121,10 +233,80 @@ def lez_host_tag():
     return tag
 
 
-def explorer(www, site, progs, range_limit):
+# The explorer's catalogue on LEZ v0.4.0 (V040-REDEPLOY.md M3): the bundle's rows and known images name the release
+# candidates' builds (rc3's image ids and hashes, B1's bridge crate); a v0.4.0 network runs the builds this record lists.
+V040_IDS = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+                        "lez", "results", "v0.4.0", "ids-v0.4.0.tsv")
+CATALOGUE_V040 = {"attestation": "ferrata_lez", "bridge": "ferrata_bridge", "consumer": "ferrata_consumer",
+                  "holdings": "ferrata_holdings", "names": "ferrata_names", "msg": "ferrata_msg",
+                  "statements": "ferrata_statements", "statements-reader": "ferrata_statements_reader",
+                  "rebate": "ferrata_rebate"}
+PUBLISHED_AS = {"ferrata_attestation": "ferrata_lez"}   # programs.json's name of a guest, where it differs
+
+
+def v040_records():
+    """lez/results/v0.4.0/ids-v0.4.0.tsv: {guest: {image_id (64 hex, no 0x), binary_sha256, binary_bytes}}."""
+    try:
+        with open(V040_IDS, encoding="utf-8") as f:
+            rows = [line.rstrip("\n").split("\t") for line in f if line.strip()]
+    except OSError as e:
+        sys.exit(f"LEZ v0.4.0's program record cannot be read ({e}): the explorer's catalogue would name the release "
+                 "candidates' builds; nothing written")
+    if not rows or rows[0][:4] != ["guest", "image_id", "binary_sha256", "binary_bytes"]:
+        sys.exit(f"{V040_IDS}: not the v0.4.0 program record (guest, image_id, binary_sha256, binary_bytes); nothing written")
+    out = {}
+    for r in rows[1:]:
+        if len(r) < 4 or not re.fullmatch(r"0x[0-9a-f]{64}", r[1]) or not re.fullmatch(r"[0-9a-f]{64}", r[2]) or not r[3].isdigit():
+            sys.exit(f"{V040_IDS}: a malformed row {r!r}; nothing written")
+        out[r[0]] = {"image_id": r[1][2:], "binary_sha256": r[2], "binary_bytes": int(r[3])}
+    return out
+
+
+def faucet_account():
+    """This network's faucet account id (the gateway's FAUCET_ACCOUNTS, install.sh's keys/faucet/accounts.json "payer"),
+    or None when it cannot be read (FERRATA_FAUCET_ACCOUNTS overrides the path)."""
+    path = os.environ.get("FERRATA_FAUCET_ACCOUNTS") or "/var/lib/ferrata/keys/faucet/accounts.json"
+    try:
+        payer = load(path).get("payer")
+    except (OSError, ValueError, AttributeError):
+        return None
+    return payer if isinstance(payer, str) and re.fullmatch(r"[A-Za-z0-9]{20,100}", payer) else None
+
+
+def catalogue_v040(c, progs):
+    """The explorer config C's catalogue for LEZ v0.4.0: `lez`, and each row's crate, image id, binary sha256 and size
+    from the v0.4.0 record, and known_images rebuilt from those rows (no release candidate's image left). Refused
+    (sys.exit, nothing written) when programs.json publishes a program with another image than the record's, or a row
+    has no v0.4.0 build."""
+    rec = v040_records()
+    for name, entry in (progs.get("programs") or {}).items():
+        guest = PUBLISHED_AS.get(name, name)
+        img = str((entry or {}).get("image_id") or "").lower().removeprefix("0x")
+        if img and guest in rec and img != rec[guest]["image_id"]:
+            sys.exit(f"programs.json publishes {name} with the image {img}, not LEZ v0.4.0's recorded build "
+                     f"{rec[guest]['image_id']} ({V040_IDS}); nothing written")
+    known = {}
+    for prog in c.get("programs", []):
+        guest = CATALOGUE_V040.get(prog.get("key"))
+        if guest not in rec:
+            sys.exit(f"the explorer's catalogue row {prog.get('key')!r} has no LEZ v0.4.0 build in {V040_IDS}; nothing written")
+        r = rec[guest]
+        prog.update({"crate": guest, "image_id": r["image_id"], "binary_sha256": r["binary_sha256"],
+                     "binary_bytes": r["binary_bytes"]})
+        known[r["image_id"]] = {"key": prog.get("key"), "name": prog.get("name", guest), "idl": prog.get("idl", "")}
+    c["lez"] = "v0.4.0"
+    c["known_images"] = known
+    # The bundle labels rc3's faucet account; a regenesis has another (R2-L5): this network's, or no label at all.
+    faucet = faucet_account()
+    c["accounts"] = {faucet: "faucet"} if faucet else {}
+    return c
+
+
+def explorer_config(www, site, progs, range_limit):
+    """The explorer's config.json as it is to be written, or None without one (nothing written here)."""
     p = os.path.join(www, "config.json")
     if not os.path.exists(p):
-        return
+        return None
     c = load(p)
     c.update({"public_rpc": f"{site}/rpc", "site": site, "wallet": "/wallet/", "faucet": "/faucet",
               "faucet_api": "POST /faucet {\"account\": \"<base58 public account id>\", \"public_key\": \""
@@ -147,7 +329,12 @@ def explorer(www, site, progs, range_limit):
     if inst and inst.get("instance_id"):
         c["instances"] = [{"label": "Sepolia", "program": accounts.get("ferrata_attestation"), "instance_id": inst.get("instance_id"),
                            "account": inst.get("instance_account"), "chain_id": 11155111}]
-    save(p, c)
+    host = host_bridge()[0] if lez_host_tag() == "v0.4.0" else None
+    if host:   # the explorer names the vault this host's bridge runs with
+        c.setdefault("bridge", {}).update({"chain_id": SEPOLIA, "vault": host["vault"]})
+    if lez_host_tag() == "v0.4.0":
+        catalogue_v040(c, progs)
+    return c
 
 
 def messaging(www, site, progs, stage, served):
@@ -199,6 +386,8 @@ def wallet(www, progs, stage, served):
     b = account(progs, BRIDGE_KEY[lez_host_tag()])
     if b:
         c.setdefault("bridge", {})["program"] = b
+    if lez_host_tag() == "v0.4.0":
+        c["bridge"] = bridge_settings(c.get("bridge") or {}, *host_bridge(), w)
     # The encrypted inbox and names panels turn on when their program is set: the one their bundled client is written
     # for, never another version, whose accounts and messages the client would misread.
     for key, client, markers in WALLET_CLIENTS:
@@ -213,17 +402,66 @@ def wallet(www, progs, stage, served):
     save(w, c)
 
 
+def check(www, rc3):
+    """--check: the served wallet's and explorer's bridge settings against this host's records, field by field; with
+    RC3 (the rc3 archive, V040-REDEPLOY.md §3.2) also that none is the rc3 network's. Reads only; 1 on a difference."""
+    if lez_host_tag() != "v0.4.0":
+        sys.exit("--check is the v0.4.0 redeploy's (V040-REDEPLOY.md §3.9): this host is not on LEZ v0.4.0")
+    host, why = host_bridge()
+    if host is None:
+        sys.exit(f"no started bridge to check against: {why}")
+    print(f"the host's started bridge (bridge.env, config.json and params.json agree): vault {host['vault']}, configId "
+          f"{host['configId']}, deployment block {host['fromBlock']}")
+    progs = load(os.path.join(www, "programs.json"))
+    w = load(os.path.join(www, "wallet", "config.json")).get("bridge") or {}
+    e = load(os.path.join(www, "config.json")).get("bridge") or {}
+    rows = [("wallet bridge.program = programs.json's ferrata_bridge", w.get("program"), account(progs, "ferrata_bridge")),
+            ("wallet bridge.configId = config.json's configId (params.json's lezConfigId)", str(w.get("configId")).lower(),
+             host["configId"]),
+            ("wallet bridge.vault = bridge.env's FERRATA_VAULT (lower case)", w.get("vault"), host["vault"]),
+            ("wallet bridge.evmChainId = Sepolia", w.get("evmChainId"), SEPOLIA),
+            ("wallet bridge.fromBlock = the vault's deployment block (FERRATA_FROM_BLOCK)", w.get("fromBlock"), host["fromBlock"]),
+            ("explorer bridge.vault = bridge.env's FERRATA_VAULT", str(e.get("vault")).lower(), host["vault"]),
+            ("explorer bridge.chain_id = Sepolia", e.get("chain_id"), SEPOLIA)]
+    bad = 0
+    for name, have, want in rows:
+        ok = have == want and want not in (None, "", "none")
+        bad += not ok
+        print(("ok   " if ok else "FAIL ") + name + ("" if ok else f": {have!r}, not {want!r}"))
+    if rc3:
+        if not os.path.isdir(os.path.join(rc3, "etc", "ferrata")):
+            sys.exit(f"{rc3}: not the rc3 archive V040-REDEPLOY.md §3.2 makes (no etc/ferrata in it)")
+        old = {str(env_file(os.path.join(rc3, "etc", "ferrata", "bridge.env")).get("FERRATA_VAULT", "")).lower()}
+        p = os.path.join(rc3, "srv", "www", "wallet", "config.json")
+        old_wallet = (load(p).get("bridge") or {}) if os.path.exists(p) else {}
+        old |= {str(old_wallet.get("vault") or "").lower()}
+        old_ids = {str(old_wallet.get("configId") or "").lower()}
+        for name, ok in (("the vault is none of the rc3 network's " + str(sorted(v for v in old if v)), host["vault"] not in old),
+                         ("the configId is not the rc3 wallet's", host["configId"] not in old_ids)):
+            bad += not ok
+            print(("ok   " if ok else "FAIL ") + name)
+    print("the served bridge settings are this host's" if not bad else f"{bad} difference(s): do not open ingress")
+    return 1 if bad else 0
+
+
 def main(argv):
+    if len(argv) > 1 and argv[1] == "--check":
+        return check(argv[2], argv[3] if len(argv) > 3 else "")
     www, primary, here, range_limit = argv[1], argv[2], argv[3], int(argv[4])
     stage = argv[5] if len(argv) > 5 else ""
     served = argv[6] if len(argv) > 6 else ""
     site = f"https://{primary}"
     progs = load(os.path.join(www, "programs.json"))
-    explorer(www, site, progs, range_limit)
+    # The explorer's config computed and the wallet's checked before anything is written: a refusal of either (another
+    # network's bridge settings, a catalogue the v0.4.0 record does not hold) stops the run with no file written.
+    e = explorer_config(www, site, progs, range_limit)
+    wallet(www, progs, stage, served)
+    if e is not None:
+        save(os.path.join(www, "config.json"), e)
     messaging(www, site, progs, stage, served)
     agents(www, primary, here, range_limit, stage)
-    wallet(www, progs, stage, served)
+    return 0
 
 
 if __name__ == "__main__":
-    main(sys.argv)
+    sys.exit(main(sys.argv))

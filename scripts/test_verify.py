@@ -164,6 +164,37 @@ class Registry(unittest.TestCase):
                     bad.append(f"{c.id} -> {row} (check evidence {c.evidence}, row cites {r.evidence})")
         self.assertEqual(bad, [], "checks naming rows that do not cite them:\n" + "\n".join(bad))
 
+    def test_evidence_rows_select_the_checks_they_name(self):
+        """Each check an EVIDENCE row's own `scripts/verify.py ...` re-check names declares that row, so `verify.py
+        evidence:N` runs it (review of 30 November: rows 282-284, 288, 307, 309-310, 312, 314-317 and 323 named checks
+        that did not declare them, and `evidence:323` passed on zero checks)."""
+        ids = set(REGISTRY)
+        bad = []
+        for line in (ROOT / "docs/EVIDENCE.md").read_text().splitlines():
+            m = re.match(r"^\| (\d+) \|", line)
+            if not m:
+                continue
+            n = int(m.group(1))
+            for command in re.findall(r"scripts/verify\.py ([^`]*)`", line):
+                for cid in (tok for tok in command.split() if tok in ids):
+                    if n not in REGISTRY[cid].evidence:
+                        bad.append(f"EVIDENCE row {n} names {cid}, which declares {REGISTRY[cid].evidence}")
+        self.assertEqual(bad, [], "\n".join(bad))
+
+    def test_verify_md_lists_the_tamper_tests_ci_runs(self):
+        """docs/VERIFY.md's reviewer checklist runs the same test scripts as CI's `verify` job (an evaluator's read, 30
+        November: six test_verify_*.py files and the three privacy self-tests were missing from the document)."""
+        ci = (ROOT / ".github/workflows/ci.yml").read_text()
+        step = ci.split("- name: The tamper tests of every check family", 1)[1].split("\n      - name:", 1)[0]
+        want = set(re.findall(r"python3 -I (scripts/\S+\.py(?: --self-test)?)", step))
+        doc = (ROOT / "docs/VERIFY.md").read_text().split("## 1. ", 1)[1].split("\n## ", 1)[0]
+        block = doc.split("```sh", 1)[1].split("```", 1)[0]
+        have = {m.strip() for m in re.findall(r"python3 -I (scripts/\S+\.py(?: --self-test)?)", block)}
+        have -= {"scripts/verify.py"}
+        self.assertGreater(len(want), 15, "the CI step was not found")
+        self.assertEqual(sorted(want - have), [], "CI runs these, docs/VERIFY.md section 1 does not list them")
+        self.assertEqual(sorted(have - want), [], "docs/VERIFY.md section 1 lists these, CI's verify job does not run them")
+
     def test_every_check_is_described(self):
         for c in REGISTRY.values():
             self.assertTrue(c.title and c.what and c.against, f"{c.id}: title, what and against")
@@ -424,6 +455,38 @@ class CommandLine(TamperCase):
             self.assertEqual(rc, 0, out)
             self.assertIn("lab-roots", out, sel)
 
+    def test_a_selector_that_selects_nothing_is_refused(self):
+        """`evidence:N` and a requirement row select at least one check or exit non-zero (review of 30 November)."""
+        rc, out = cli("evidence:323", "--list")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("lez040-checkpoint-pins", out)
+        self.assertIn("seals-v3.1", out)
+        rc, out = cli("evidence:225", "--list")  # 225 is the numbering's one gap: no row, so no check
+        self.assertNotEqual(rc, 0, out)
+        self.assertIn("selects no check", out)
+
+    def test_a_requirement_row_no_check_names_is_refused(self):
+        """verify.py's row selector exits non-zero on a row no check names, as evidence:N does (a second reviewer's
+        review, 30 November: no row lacks a check today, so the branch is exercised with one row's checks hidden)."""
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("verify_cli_under_test", ROOT / "scripts/verify.py")
+        vmod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(vmod)
+        row = "RFP-021 S.8"
+        saved = dict(vmod.REGISTRY)
+        try:
+            for cid in [c for c, chk in vmod.REGISTRY.items() if row in chk.rows]:
+                del vmod.REGISTRY[cid]
+            args = type("A", (), {"selectors": ["RFP-021:S.8"], "all": False})()
+            with self.assertRaises(SystemExit) as e:
+                vmod.select(args, ROWS)
+            self.assertIn("selects no check", str(e.exception))
+        finally:
+            vmod.REGISTRY.clear()
+            vmod.REGISTRY.update(saved)
+        rc, out = cli("RFP-021:S.8", "--list")  # the real registry: the row has its checks
+        self.assertEqual(rc, 0, out)
+
     def test_ambiguous_and_unknown(self):
         rc, out = cli("F.4")
         self.assertNotEqual(rc, 0)
@@ -443,9 +506,81 @@ class CommandLine(TamperCase):
         rc, out = cli("--coverage")
         self.assertEqual(rc, 0)
         self.assertIn("RFP-021 hard rows", out)
+        # one detail line per row of docs/requirements-status.md, every status (an evaluator's read, 30 November: the
+        # not-yet and waits-on-Logos rows were left out)
+        detail = [ln for ln in out.splitlines() if re.match(r"RFP-02[12] \S+ +(shown|in part|not yet|waits on Logos) ", ln)]
+        self.assertEqual(len(detail), len(ROWS), "--coverage prints every requirement row once")
+        for row in ROWS:
+            self.assertEqual(sum(1 for ln in detail if ln.startswith(row.key + " ")), 1, row.key)
 
 
 # ---- tamper tests, family by family ---------------------------------------------------------------------------------
+
+CB = "cli/results/v040-box-builds-4"
+
+
+class ClientBuildRecord(TamperCase):
+    """v040-client-build-record: the host gate's record of the clients' build, through the gate's own predicates
+    (review of the integrated records, 30 November: no verify.py check read it)."""
+
+    def test_unaltered(self):
+        self.assertPasses("v040-client-build-record")
+
+    def test_a_step_failed(self):
+        self.assertFails("v040-client-build-record", overlay({f"{CB}/logs/steps.txt": sub("tests exit 0", "tests exit 1")}),
+                         "each exiting 0, then ALL PASSED")
+
+    def test_built_at_the_commit_before_c8(self):
+        t = overlay({f"{CB}/logs/info.log": sub("commit 9ee0aabdb84dcf615507a2d927fdd97ae9e74d67",
+                                                "commit e93fe010498b769e8a34c034115f54ae0114f47a")})
+        r = self.assertFails("v040-client-build-record", t, "internal review C-8")
+        self.assertTrue(any("does not record the archive" in ln for ln in r.lines), r.lines)
+
+    def test_another_script(self):
+        t = overlay({f"{CB}/build.sh": lambda b: b + b"# changed\n"})
+        self.assertFails("v040-client-build-record", t, "as the script that ran")
+
+    def test_a_sum_stated_otherwise(self):
+        t = overlay({f"{CB}/SHA256SUMS": sub("f02ff6d66941dc7c16d271bbe31556a94161bd8d1f5109bc379081b94d47cecb  ./tools-v040/ferrata",
+                                             "0" * 64 + "  ./tools-v040/ferrata")})
+        self.assertFails("v040-client-build-record", t, "differ from SHA256SUMS'")
+
+    def test_a_tool_replaced_in_all_three_lists(self):
+        # a coherent rename across SHA256SUMS, stage.log and info.log (a second reviewer's review, 30 November)
+        t = overlay({f"{CB}/SHA256SUMS": sub("./tools-v040/attest-monitor", "./tools-v040/not-a-client"),
+                     f"{CB}/logs/stage.log": sub("./tools-v040/attest-monitor", "./tools-v040/not-a-client"),
+                     f"{CB}/logs/info.log": sub("./attest-monitor", "./not-a-client")})
+        self.assertFails("v040-client-build-record", t, "not the seven")
+
+    def test_a_sha256_line_of_another_form(self):
+        t = overlay({f"{CB}/SHA256SUMS": lambda b: b + b"0" * 64 + b"  ../elsewhere/ferrata\n"})
+        self.assertFails("v040-client-build-record", t, "a sha256 line of another form")
+
+    def test_all_seven_sums_rewritten_in_all_three_lists(self):
+        # a coherent rewrite of every value (a second reviewer's review, 30 November): the pins refuse it
+        import hashlib as h
+        edits = {}
+        for rel in ("SHA256SUMS", "logs/stage.log", "logs/info.log"):
+            def fn(b, _rel=rel):
+                s = b.decode()
+                for old in re.findall(r"(?m)^([0-9a-f]{64})  \./", s):
+                    s = s.replace(old, h.sha256(old.encode()).hexdigest())
+                return s.encode()
+            edits[f"{CB}/{rel}"] = fn
+        self.assertFails("v040-client-build-record", overlay(edits), "this check pins")
+
+    def test_an_uppercase_sha256_line_in_all_three_lists(self):
+        line = "ABCD" * 16
+        t = overlay({f"{CB}/SHA256SUMS": lambda b: b + f"{line}  ./tools-v040/ferrata\n".encode(),
+                     f"{CB}/logs/stage.log": lambda b: b + f"{line}  ./tools-v040/ferrata\n".encode(),
+                     f"{CB}/logs/info.log": lambda b: b + f"{line}  ./ferrata\n".encode()})
+        self.assertFails("v040-client-build-record", t, "a sha256 line of another form")
+
+    def test_the_release_journal_test_not_run(self):
+        test = "a_release_input_gets_its_journal_beside_it_as_the_rc3_build_writes_it ... ok"
+        t = overlay({f"{CB}/logs/tests.log": sub(test, test.replace("... ok", "... FAILED"))})
+        self.assertFails("v040-client-build-record", t, "does not show flow::tests::")
+
 
 RR = runrecord.RECORD_DIR
 

@@ -24,7 +24,7 @@ CHECK_MODULES = ("checks_hashes", "checks_lez040_ids", "checks_seals", "checks_s
                  "checks_f7", "checks_bridge",
                  "checks_bridge_rows", "checks_online", "runrecord", "checks_zone", "checks_evidence", "checks_sec",
                  "checks_lez040", "checks_lez040_runs", "checks_lez040_clients", "checks_lez040_device", "checks_zone_v040", "checks_zone_v040_realcl",
-                 "checks_privacy_real040", "checks_lezcore")
+                 "checks_privacy_real040", "checks_lezcore", "checks_client_build")
 
 
 def _py(id, script, *args, **kw):
@@ -254,7 +254,7 @@ def _register_wrappers() -> None:
              (242,), ("RFP-021 S.7",), "The explorer's decoders (blocks, IDLs, Ethereum proofs) and the status page's "
              "alarm rules"),
             ("unit-basecamp-release", "rm -rf .scratch/basecamp-release-test && bash "
-             "modules/scripts/test-basecamp-release.sh .scratch/basecamp-release-test", (241, 256),
+             "modules/scripts/test-basecamp-release.sh .scratch/basecamp-release-test", (241, 256, 324),
              ("RFP-021 S.9", "RFP-021 S.10", "RFP-022 S.2"),
              "The Basecamp release verifier's synthetic signed releases and refusal cases"),
             ("unit-explorer-replay", "set -e; node deploy/testnet/web/explorer/test/fixtures.mjs; "
@@ -533,9 +533,8 @@ def print_coverage(root: Path, rows: list, as_json: str | None = None) -> int:
     lines.append("any: at least one check; quick: an offline check of the quick tier (Python or Node, no toolchain);")
     lines.append("online: a read-only check against public endpoints; tests: a named test run with its toolchain.")
     lines.append("")
-    for key, v in cov.items():
-        if v["status"] in ("shown", "in part"):
-            lines.append(f"{key:14} {v['status']:8} quick: {', '.join(v['quick_offline']) or '-'}"
-                         f" | online: {', '.join(v['online']) or '-'} | tests: {len(v['tests'])}")
+    for key, v in cov.items():  # every row, whatever its status (not yet and waits on Logos rows have checks too)
+        lines.append(f"{key:14} {v['status']:8} quick: {', '.join(v['quick_offline']) or '-'}"
+                     f" | online: {', '.join(v['online']) or '-'} | tests: {len(v['tests'])}")
     print("\n".join(lines))
     return 0

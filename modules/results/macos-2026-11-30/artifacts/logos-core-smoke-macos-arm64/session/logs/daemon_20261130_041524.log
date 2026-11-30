@@ -1,0 +1,26 @@
+[2026-11-30 04:15:24.526] [info] Inter-module access enforcement is OFF (no access policy set): any loaded module may call any other
+[2026-11-30 04:15:24.530] [info] [logos] Granting host services to 'capability_module': token_registry,token_delivery
+[2026-11-30 04:15:24.571] [out] [capability_module] [2026-11-30 04:15:24.570] [info] Granting host services to capability_module: ["token_registry","token_delivery"]
+[2026-11-30 04:15:24.573] [info] [logos] Module loaded: capability_module
+[2026-11-30 04:15:24.616] [info] [logos] Module loaded: modules_state
+[2026-11-30 04:15:24.662] [info] [logos] Module loaded: package_manager
+[2026-11-30 04:15:24.664] [info] [logos] Pushed module snapshot to modules_state
+[2026-11-30 04:15:24.710] [info] [logos] [storage_module] StorageModuleImpl: Initializing...
+[2026-11-30 04:15:24.710] [info] [logos] Module loaded: storage_module
+[2026-11-30 04:15:24.771] [info] [logos] Module loaded: package_downloader
+[2026-11-30 04:15:24.776] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[2026-11-30 04:15:24.777] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+Logosctl daemon started (pid 86617, instance a8ed14fd44f3)
+Daemon state: /Users/runner/work/ferrata/ferrata/out/core-smoke/session/daemon/state.json
+Local client config: /Users/runner/work/ferrata/ferrata/out/core-smoke/session/client/config.yaml
+[2026-11-30 04:15:25.448] [warning] [logos] [package_manager] Warning: Package is unsigned: /Users/runner/work/ferrata/ferrata/out/dist/ferrata_attest_module-v0.1.0/ferrata_attest_module-0.1.0.lgx
+[2026-11-30 04:15:25.825] [info] [logos] Module loaded: ferrata_attest_module
+[2026-11-30 04:15:26.850] [warning] [logos] [package_manager] Warning: Package is unsigned: /Users/runner/work/ferrata/ferrata/out/dist/ferrata_bridge_module-v0.1.1/ferrata_bridge_module-0.1.1.lgx
+[2026-11-30 04:15:27.431] [info] [logos] Module loaded: ferrata_bridge_module
+[2026-11-30 04:15:27.890] [warning] [logos] [package_manager] Warning: Package is unsigned: /Users/runner/work/ferrata/ferrata/out/dist/ferrata_attestor_module-v0.1.0/ferrata_attestor_module-0.1.0.lgx
+[2026-11-30 04:15:28.191] [info] [logos] Module loaded: ferrata_attestor_module
+[2026-11-30 04:15:29.072] [warning] [logos] [package_manager] Warning: Package is unsigned: /Users/runner/work/ferrata/ferrata/out/dist/ferrata_monitor_module-v0.1.0/ferrata_monitor_module-0.1.0.lgx
+[2026-11-30 04:15:29.605] [info] [logos] Module loaded: ferrata_monitor_module
+[2026-11-30 04:15:31.151] [warning] [logos] [package_manager] Warning: Package is unsigned: /Users/runner/work/ferrata/ferrata/out/dist/ferrata_relayer_module-v0.1.0/ferrata_relayer_module-0.1.0.lgx
+[2026-11-30 04:15:31.866] [info] [logos] Module loaded: ferrata_relayer_module
+Shutting down logosctl daemon...
