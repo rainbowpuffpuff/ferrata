@@ -130,11 +130,22 @@ Announce a full reset: balances and accounts will not migrate, the bridge will c
 
 ```sh
 mkdir -p .scratch; STAMP="$(date -u +%Y%m%dT%H%M%SZ)"; "$D" status > ".scratch/rc3-status-$STAMP.txt"
+HOST="$(aws cloudformation describe-stacks --stack-name "$STACK" --query 'Stacks[0].Outputs[?OutputKey==`Hostname`].OutputValue' --output text)"
 "$D" sh 'systemctl disable --now caddy ferrata-gasdrop ferrata-updater ferrata-monitor ferrata-bridge-relayer ferrata-bridge-monitor ferrata-bridge-prover ferrata-bridge-attestor ferrata-bridge-import.timer ferrata-topup.timer ferrata-status.timer ferrata-gateway ferrata-explorer ferrata-indexer ferrata-sequencer ferrata-node'
-"$D" sh 'systemctl is-active ferrata-node ferrata-sequencer ferrata-gateway || true'
+"$D" sh 'set -eu; for u in $(systemctl list-units --plain --no-legend --all "ferrata-sequencer@*" "ferrata-bridge-attestor@*" | awk "{print \$1}"); do systemctl disable --now "$u"; done; left=x; for i in $(seq 1 90); do left="$(systemctl list-units --plain --no-legend --state=active,activating,deactivating,reloading "ferrata-*" caddy.service | awk "{print \$1}" | grep -vx ferrata-node-api-guard.service || true)"; [ -z "$left" ] && break; sleep 10; done; [ -z "$left" ] || { echo "still running after 15 minutes: $left" >&2; exit 1; }; echo "no ferrata unit and no caddy runs (ferrata-node-api-guard aside)"'
+"$D" sh 'set -eu; listing() { find /var/lib/ferrata -xdev -printf "%P %s %T@\n" | sort | sha256sum; }; a="$(listing)"; sleep 60; b="$(listing)"; [ "$a" = "$b" ] || { echo "/var/lib/ferrata changed within 60 s: something still writes" >&2; exit 1; }; ! curl -s --max-time 5 -o /dev/null http://127.0.0.1:3040 || { echo "the sequencer still answers on 127.0.0.1:3040" >&2; exit 1; }; echo "state stable, sequencer closed"'
+! curl -fsS --max-time 15 -o /dev/null "https://$HOST/rpc" || { echo "the public RPC still answers" >&2; false; }
 ```
 
-Expected: no unit remains `active`; public RPC is unavailable. `ferrata-node-api-guard` may stay active. Keep `$STAMP` for rollback.
+Each command stops (exit status not 0) on what it finds; do not go on past one. The first disables every writer and
+public entry point; a timer's `disable --now` stops only the timer, so the second also stops the zone's templated units
+(`ferrata-sequencer@*`, `ferrata-bridge-attestor@*`) and then waits, up to 15 minutes, until no `ferrata-*` unit and no
+`caddy` is active, activating, deactivating or reloading: an import (`ferrata-bridge-import.service`, which sends LEZ
+imports, `TimeoutStartSec=600`), a top-up (`ferrata-topup.service`, Bedrock funding transfers) or a status run already
+started by its timer finishes rather than being killed half way, and the command fails if any is still running then
+(find out why before stopping it by hand). `ferrata-node-api-guard` (firewall rules, writes no state) stays. The third
+compares a listing of `/var/lib/ferrata` (names, sizes, times) taken 60 s apart: the archive and snapshot below must see
+one write epoch. The last checks from the workstation that the public RPC no longer answers. Keep `$STAMP` for rollback.
 
 ### 3.2 Archive rc3, then snapshot the stopped data volume
 
