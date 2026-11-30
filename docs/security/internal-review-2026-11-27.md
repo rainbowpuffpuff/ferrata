@@ -400,9 +400,14 @@ folded in under the finding they concern). Nothing was rejected; what is left is
   ceiling, where nothing was sent again (a missed cancellation once the watcher was funded), a freeze authority's lift
   taken for a reorganisation, a late booking put on a later resubmission, and records not bound to their key; a review
   of those fixes found a failed lookup still taken for "the node holds it" (priced again to the ceiling, then never sent
-  again) and more wordings of a price refusal. All fixed as above (a failed look is sent again as it is, never priced). The anvil rehearsal (`monitor/tests/anvil-e2e.sh`, S9: a watcher without
-  gas money cancels at the poll after it is funded) then found a failed send waited a slot for its resend; fixed (a
-  failed send goes again at the next poll). The rehearsal passes 50 of 50 checks at the tip.
+  again) and more wordings of a price refusal. All fixed as above (a failed look is sent again as it is, never priced);
+  a last review of those fixes found the failed look itself unpaged, now `transaction-drive-failed` with step `look`
+  (critical, once per duty and 5 minutes; `a_send_refused_for_no_funds_keeps_its_fees_and_is_sent_again_at_the_ceiling`
+  fails without it). The anvil rehearsal (`monitor/tests/anvil-e2e.sh`, S9: a watcher without gas money cancels at the
+  poll after it is funded) then found a failed send waited a slot for its resend; after that fix it passed 50 of 50
+  once, then missed the poll after funding when both fell in the same second (49 of 50, S9 failing); fixed by counting
+  polls, not seconds (a failed send goes again at the next poll; `a_failed_send_is_sent_again_at_the_next_look` fails without
+  it). The rehearsal at 85951614 had not run when this was written.
 - **Tests** (`monitor/src/daemon/tests.rs`): `a_stuck_cancellation_does_not_hold_up_the_next_and_is_replaced_at_its_nonce`
   (with the old waiting send its pass does not end within its 10-second guard),
   `a_send_whose_answer_is_lost_is_kept_and_its_nonce_driven` (the stand-in checks the state file holds each
