@@ -136,6 +136,11 @@ fn catch_up(fx: &Fx, a: &mut Updater, l: &mut HarnessLedger, c: usize) {
     panic!("no catch-up to clock {c}");
 }
 
+/// The `Open`s `u` sent, whatever became of them (the metric's key is the step's name, `open`).
+fn opens_sent(u: &Updater) -> u64 {
+    u.metrics.tx.iter().filter(|((step, _), _)| step == "open").map(|(_, n)| n).sum()
+}
+
 fn show(p: &Plan) -> String {
     match p {
         Plan::Send(x) => format!("send {} of 0x{}", x.step.name(), &hex::encode(x.job_id)[..8]),
@@ -179,7 +184,7 @@ fn a_job_opened_for_a_copy_never_served_is_found_and_joined() {
             }
             assert_eq!(a.inst.store(&l).unwrap().unwrap().finalized.slot, fx.entries[c].finalized_slot, "U applied");
             assert_eq!(b.metrics.count("refused"), 0);
-            assert!(b.metrics.tx.keys().all(|(step, _)| step != "Open"), "b paid no Open: {:?}", b.metrics.tx);
+            assert_eq!(opens_sent(&b), 0, "b paid no Open: {:?}", b.metrics.tx);
         } else {
             assert!(matches!(&first, Plan::Send(x) if x.step == Step::Open && x.job_id != ja), "{}", show(&first));
             assert_eq!(b.metrics.updates_from_chain, 0);
@@ -311,6 +316,7 @@ fn a_send_waits_until_every_unread_open_is_judged() {
     let mut b = fx.updater("b", kb, false);
     catch_up(&fx, &mut b, &mut l, c);
     fx.clock.set(c + 1);
+    let opened = opens_sent(&b);
 
     for _ in 0..MAX_LEARN_PER_ROUND {
         let message = Message::Open { update: vec![0xff], signers: vec![] };
@@ -333,18 +339,17 @@ fn a_send_waits_until_every_unread_open_is_judged() {
         show(&joined)
     );
     assert_eq!(b.metrics.updates_from_chain, 1);
-    assert!(
-        b.metrics.tx.keys().all(|(step, _)| step != "Open"),
-        "the duplicate Open was never sent: {:?}",
-        b.metrics.tx
-    );
+    assert_eq!(opens_sent(&b), opened, "the duplicate Open was never sent: {:?}", b.metrics.tx);
 }
 
-/// An applied Open whose period update moves the store but names a committee this updater has nowhere is examined,
-/// then deferred. It must not become a permanent send lock: this updater still sends its own, unrelated finality
-/// update in that same round and in later rounds while the committee remains unavailable.
+/// An applied `Open` whose period update moves the store but names a committee this updater has nowhere is examined,
+/// then deferred. Here the update is forged (a real one's fields, another update's well-formed signature: the program
+/// checks the signature at its later steps, so the `Open` is applied), so its job never moves. It is waited for as any
+/// other job open on the store, so passed once it has not moved for `join_wait_rounds` (12 rounds here): `b` sends
+/// nothing for those rounds, then its own `Open`, and finishes its job while the committee stays unavailable; the
+/// deferred `Open` holds no send for good. Before an independent review's M1 its job was not waited for at all.
 #[test]
-fn a_deferred_open_does_not_hold_sends() {
+fn a_deferred_open_holds_sends_only_to_the_wait_bound() {
     let fx = Fx::load();
     let c = fx.new_finality_update();
     let (kb, opener) = (key(0x8a), key(0x8b));
@@ -356,7 +361,8 @@ fn a_deferred_open_does_not_hold_sends() {
     // This structurally valid update is beyond what b's sources have served; its next committee is therefore unknown.
     // A well-formed signature for another update does not prevent Open being applied: BLS verification is Miller's
     // later step. (Flipping an arbitrary signature byte can make the point malformed, which Open itself rejects.)
-    let p = (c + 1..fx.entries.len()).find(|&i| fx.entries[i].period_update).expect("a later period update");
+    let store = b.inst.store(&l).unwrap().unwrap();
+    let p = unheld_period_update(&fx, &store, c);
     let (mut forged, _) = decode_update(&fx.entries[p].bytes, &fx.config).unwrap();
     let (other, _) = decode_finality_update(&fx.entries[c].bytes, &fx.config).unwrap();
     forged.sync_aggregate.signature = other.sync_aggregate.signature;
@@ -364,13 +370,22 @@ fn a_deferred_open_does_not_hold_sends() {
     let outcome = l.submit(&opener, &open, 4_800_000, 1_000_000_000).unwrap();
     assert!(outcome.applied, "the forged Open was not applied: {}", outcome.note);
 
+    let wait = b.policy.join_wait();
+    for round in 0..wait {
+        let before = l.log.len();
+        let held = b.tick(&mut l).unwrap();
+        assert!(matches!(held, Plan::Deferred(Step::Open)), "round {round}: b waits for the job: {}", show(&held));
+        assert_eq!(l.log.len(), before, "round {round}: nothing paid");
+        assert!(b.metrics.last_plan.contains("its Open deferred"), "{}", b.metrics.last_plan);
+    }
     let sent = b.tick(&mut l).unwrap();
     assert!(
         matches!(&sent, Plan::Send(x) if x.step == Step::Open && x.tx.actors[1] != open.actors[1]),
-        "an examined, deferred Open held b's own send: {}",
+        "at the bound b sends its own Open: {}",
         show(&sent)
     );
     assert!(l.log.last().is_some_and(|(_, _, out)| out.applied), "b's own Open was not applied");
+    assert_eq!(b.metrics.stalled_jobs_passed, 1, "the forged job passed once");
     assert_eq!(b.metrics.updates_from_chain, 0, "the forged update was not learned");
     // The unavailable committee stays unavailable while b finishes its own job and reaches UpToDate.
     for _ in 0..20 {
@@ -397,6 +412,7 @@ fn more_than_one_round_of_applied_opens_holds_sends_for_one_round() {
     fx.clock.set(c + 1);
 
     let before = l.log.len();
+    let opened = opens_sent(&b);
     let mut paid = 0;
     for k in 1..=(MAX_LEARN_PER_ROUND as u64 + 1) {
         let (_, update) = copy_by(&fx.entries[c].bytes, &fx.config, k);
@@ -415,7 +431,7 @@ fn more_than_one_round_of_applied_opens_holds_sends_for_one_round() {
     assert_eq!(b.metrics.updates_from_chain, (MAX_LEARN_PER_ROUND + 1) as u64);
     println!("65 applied decoy Opens cost their sender {paid}; b sent no duplicate Open");
     assert!(paid > 0);
-    assert!(b.metrics.tx.keys().all(|(step, _)| step != "Open"), "b paid no Open: {:?}", b.metrics.tx);
+    assert_eq!(opens_sent(&b), opened, "b paid no Open: {:?}", b.metrics.tx);
 }
 
 /// `Open`s of `updates` (compact encodings) the chain is made to show applied to the instance, in a block of their own:
@@ -495,6 +511,128 @@ fn unread_opens_come_first_and_each_deferred_one_is_judged_once() {
     let third = b.tick(&mut l).unwrap();
     assert!(matches!(&third, Plan::Send(_)), "b's next step: {}", show(&third));
     assert_eq!(b.metrics.opens_judged - judged, 2, "then each deferred one once");
+}
+
+/// The first period update after entry `c` whose next committee is neither of `store`'s and is carried by no period
+/// update up to entry `c`: an updater served the record up to entry `c` holds it nowhere.
+fn unheld_period_update(fx: &Fx, store: &ferrata_core::witness::CompactStore, c: usize) -> usize {
+    let next = |e: &Entry| committee_key(&decode_update(&e.bytes, &fx.config).unwrap().0.next_sync_committee);
+    let mut held: Vec<Root> = fx.entries[..=c].iter().filter(|e| e.period_update).map(next).collect();
+    held.push(store.current.pubkeys_root);
+    held.extend(store.next.map(|n| n.pubkeys_root));
+    (c + 1..fx.entries.len())
+        .find(|&i| fx.entries[i].period_update && !held.contains(&next(&fx.entries[i])))
+        .expect("a later period update whose next committee is not held")
+}
+
+impl Fx {
+    /// An updater as [`Fx::updater`] whose one source serves `entries`, in that order, on a clock of its own (entry `i`
+    /// served from clock `i + 1`), set to serve them all.
+    fn updater_serving(&self, label: &str, payer: PayerKey, entries: Vec<Entry>) -> (Updater, Clock) {
+        let clock = Clock::new(entries.len());
+        let mut source = Recorded::open("a", &self.dir, &self.config, clock.clone()).unwrap();
+        source.entries = entries;
+        let inst = Instance::new("mainnet", HarnessLedger::program(), self.config.clone(), self.checkpoint);
+        let policy = Policy { defer_window: 1, retry_base_ms: 0, ..Policy::default() };
+        let sources: Vec<Box<dyn Source>> = vec![Box::new(source)];
+        let mut u = Updater::new(label, inst, payer, Fees::default(), policy, sources, None).unwrap();
+        u.sleep = no_sleep;
+        (u, clock)
+    }
+}
+
+/// An honest party opens the job of a real period update P that `b`'s sources have not served, so `b` holds P's next
+/// committee nowhere: `b` defers P's `Open`. Before an independent review's M1 the deferred `Open` was left out of join
+/// or wait, and `b` opened a job of its own finality update beside P's, on the same store, in the same round. Now P's
+/// job, read from the `Open`'s compact encoding, is waited for as any other job open on the store: while the honest
+/// party moves it to its `Finish`, `b` sends nothing; P applied, `b`'s update is superseded or opened on the new store,
+/// and no job of `b`'s was ever open beside P's.
+#[test]
+fn a_job_whose_open_is_deferred_is_waited_for() {
+    let fx = Fx::load();
+    let c = fx.new_finality_update();
+    let (ka, kb) = (key(0x90), key(0x91));
+    let mut l = HarnessLedger::new(&[ka.clone(), kb.clone()]);
+    let mut b = fx.updater("b", kb, false);
+    catch_up(&fx, &mut b, &mut l, c);
+    fx.clock.set(c + 1);
+    let paid = b.metrics.tx.clone();
+    let store = b.inst.store(&l).unwrap().unwrap();
+    let p = unheld_period_update(&fx, &store, c);
+    let mut served: Vec<Entry> = fx.entries[..c].to_vec();
+    served.push(fx.entries[p].clone());
+    let (mut a, _) = fx.updater_serving("a", ka, served);
+    let jp = match a.tick(&mut l).unwrap() {
+        Plan::Send(x) if x.step == Step::Open && l.log.last().unwrap().2.applied => x.job_id,
+        other => panic!("a opens P's job: {}", show(&other)),
+    };
+    let mut waits = 0;
+    for _ in 0..20 {
+        if b.inst.store(&l).unwrap().unwrap() != store {
+            break;
+        }
+        let before = l.log.len();
+        let plan = b.tick(&mut l).unwrap();
+        assert_eq!(l.log.len(), before, "b paid nothing while P's job was open on its store: {}", show(&plan));
+        assert!(matches!(plan, Plan::Deferred(Step::Open)), "b waits: {}", show(&plan));
+        assert!(b.metrics.last_plan.contains(&hex::encode(jp)[..16]), "for P's job: {}", b.metrics.last_plan);
+        assert!(b.metrics.last_plan.contains("its Open deferred"), "{}", b.metrics.last_plan);
+        waits += 1;
+        a.tick(&mut l).unwrap();
+    }
+    let after = b.inst.store(&l).unwrap().unwrap();
+    assert_ne!(after, store, "P applied by the honest party");
+    assert_eq!(after.finalized.slot, fx.entries[p].finalized_slot);
+    println!("b waited {waits} round(s) for P's job (its Open deferred), then P was applied");
+    assert!(waits >= 2 && b.metrics.updates_from_chain == 0);
+    assert_eq!(b.metrics.tx, paid, "b paid no step on P's store");
+}
+
+/// An honest party opens the job of P', a copy of P (another signature slot); `b` holds P''s next committee nowhere, so
+/// it defers the `Open` and waits for the job. Then `b`'s source serves P itself, whose next committee is P''s: the
+/// deferred `Open` is judged again, learned, and its job recognized as the same update for the store as `b`'s own
+/// choice, P: `b` joins it (its `Miller`), and never opens P's job beside it. Before an independent review's M1, `b`
+/// opened its finality update's job in the first round.
+#[test]
+fn a_deferred_open_is_joined_once_its_committee_arrives() {
+    let fx = Fx::load();
+    let c = fx.new_finality_update();
+    let (kb, opener) = (key(0x92), key(0x93));
+    let mut l = HarnessLedger::new(&[kb.clone(), opener.clone()]);
+    let mut b0 = fx.updater("b0", kb.clone(), false);
+    catch_up(&fx, &mut b0, &mut l, c);
+    let store = b0.inst.store(&l).unwrap().unwrap();
+    let p = unheld_period_update(&fx, &store, c);
+    // b: the record up to entry c, then P (served from its clock c + 2).
+    let mut served: Vec<Entry> = fx.entries[..=c].to_vec();
+    served.push(fx.entries[p].clone());
+    let (mut b, clock) = fx.updater_serving("b", kb, served);
+    clock.set(c + 1);
+    let copy = copy_of(&fx.entries[p].bytes, true, &fx.config);
+    let (update, _) = decode_update(&copy, &fx.config).unwrap();
+    let open = b0.open_unchecked(&l, &update).unwrap();
+    let job = open.actors[1];
+    let outcome = l.submit(&opener, &open, 4_800_000, 1_000_000_000).unwrap();
+    assert!(outcome.applied, "the honest party's Open of P': {}", outcome.note);
+    for round in 0..3 {
+        let before = l.log.len();
+        let plan = b.tick(&mut l).unwrap();
+        assert!(matches!(plan, Plan::Deferred(Step::Open)), "round {round}: b waits: {}", show(&plan));
+        assert_eq!(l.log.len(), before, "round {round}: nothing paid");
+        assert!(b.metrics.last_plan.contains("its Open deferred"), "{}", b.metrics.last_plan);
+    }
+    assert_eq!(b.metrics.updates_from_chain, 0, "P' not learned without its committee");
+    clock.set(c + 2);
+    let joined = b.tick(&mut l).unwrap();
+    assert!(
+        matches!(&joined, Plan::Send(x) if x.step == Step::Miller && x.tx.root == job),
+        "b joins P''s job once P's committee arrives: {}",
+        show(&joined)
+    );
+    assert!(l.log.last().unwrap().2.applied, "b's Miller of P''s job applied");
+    assert_eq!(b.metrics.updates_from_chain, 1, "P' learned from its Open");
+    assert_eq!(b.metrics.jobs_joined, 1);
+    assert_eq!(opens_sent(&b), 0, "b opened no job: {:?}", b.metrics.tx);
 }
 
 /// The in-process chain whose transactions cannot be read (`Ledger::messages_to` fails, as a backend whose block history

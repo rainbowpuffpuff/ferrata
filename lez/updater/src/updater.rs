@@ -172,7 +172,9 @@ pub const MAX_KNOWN: usize = 64;
 /// oldest unread one, counted), so a long history read once (the first read after a start goes back to the follower's
 /// start) or many `Open`s in a few blocks cost a bounded amount of native checking per round. An `Open` of a period
 /// update whose next committee this updater holds nowhere yet is deferred and judged again in later rounds, until its
-/// update no longer moves the store. Only never-examined `Open`s hold a send: a deferred one cannot hold it forever.
+/// update no longer moves the store. Only never-examined `Open`s hold every send; the job a deferred one opened is
+/// waited for as any other job open on the store (passed once it has not moved for `join_wait_rounds`, at most
+/// [`JOIN_WAIT_CAP`] times that on one state), so it cannot hold a send for good.
 pub const MAX_LEARN_PER_ROUND: usize = 64;
 /// See [`MAX_LEARN_PER_ROUND`].
 pub const MAX_PENDING_OPENS: usize = 256;
@@ -663,8 +665,15 @@ pub struct Updater {
     /// send until judged, so that a queued leading job cannot lose the pre-submit join-or-wait check.
     unread_opens: VecDeque<Vec<u8>>,
     /// `Open`s examined but not learned, deferred until their next committee is available or their update is moot.
-    /// These never hold a send: an applied Open with an unavailable committee must not stop the updater.
+    /// They do not hold a send as unread ones do (an applied Open with an unavailable committee must not stop the
+    /// updater), but the job each opened is waited for as any other job open on the store, within the same bounds
+    /// (`unresolved_jobs`).
     deferred_opens: VecDeque<Vec<u8>>,
+    /// What each deferred `Open`'s update gives on the instance's state (`.0`, [`state_turn`]), by the SHA-256 of its
+    /// compact encoding: its job, rank and landing, read from the compact encoding alone ([`Updater::compact_job`]: the
+    /// full next committee only rebuilds the bytes a source serves), or `None` when it would not move that store.
+    /// Computed once per state.
+    unresolved_jobs: (Root, BTreeMap<Root, Option<KnownJob>>),
     /// Per job, the steps the chain held once this updater's last applied step of it landed: a job whose count is still
     /// that, and which this updater does not carry, last moved by this updater's own step (it opened the job and left
     /// it, `finish_own_jobs = false`): it holds this updater back no longer. At most [`MAX_HELD`].
@@ -741,6 +750,7 @@ impl Updater {
             chain_read: 0,
             unread_opens: VecDeque::new(),
             deferred_opens: VecDeque::new(),
+            unresolved_jobs: ([0u8; 32], BTreeMap::new()),
             own_moves: BTreeMap::new(),
             waiting_for: None,
             breaker: Breaker::default(),
@@ -1852,9 +1862,13 @@ impl Updater {
     /// (`ferrata_advance::served_update_of_open`; a period update's next committee from the full committee this updater
     /// holds for its summary, from the store's committees or a period update its sources served). The `Open`s read are
     /// queued and at most [`MAX_LEARN_PER_ROUND`] judged a round; a learned update whose job is open on chain is marked
-    /// open before it is remembered, so a batch of copies cannot push it out of `known` first. A backend that gives no
-    /// messages (`None`) leaves the updater with the jobs of the updates its sources served, as before; one whose read
-    /// fails is read again next round from the same block (`/health` says so after [`LEARN_FAILURES_DEGRADED`] rounds).
+    /// open before it is remembered, so a batch of copies cannot push it out of `known` first; one whose next committee
+    /// this updater holds nowhere yet is deferred, and its job, read from the compact encoding, waited for as any other
+    /// ([`Updater::open_jobs`]) until the committee is found (among the store's committees and the period updates the
+    /// sources serve that the program's checks accept, looked at again at each judgment) or the update is moot. A
+    /// backend that gives no messages (`None`) leaves the updater with the jobs of the updates its sources served, as
+    /// before; one whose read fails is read again next round from the same block (`/health` says so after
+    /// [`LEARN_FAILURES_DEGRADED`] rounds).
     fn learn_from_chain(&mut self, ledger: &dyn Ledger, store: &CompactStore) {
         if self.policy.join_wait() == 0 || self.chain_read == self.round {
             return;
@@ -2001,21 +2015,62 @@ impl Updater {
         self.carried.values().find(|(_, raw)| Sha256::digest(raw).as_slice() == digest).cloned()
     }
 
+    /// The job a deferred `Open`'s update (`update`, its compact encoding) gives on `store`, read from the compact
+    /// encoding alone, as the program derives it when it applies the `Open`: the job id hashes the store the update
+    /// moves (upgraded to its layout) and the compact encoding, and where the job leaves the store and how it ranks
+    /// need only the next committee's summary, which the encoding carries. `None` when it does not decode or would not
+    /// move the store. Its signature is not checked here (the program's later steps check it): the job of a forged
+    /// update is waited for as any other job that does not move, within the same bounds.
+    fn compact_job(&self, store: &CompactStore, update: &[u8]) -> Option<KnownJob> {
+        let config = &self.inst.config;
+        let spec = config.spec();
+        let layout = CompactUpdate::layout_of(update).ok()?;
+        let c = CompactUpdate::decode(update, layout, config.sync_committee_size as usize).ok()?;
+        let store_u = steps::store_for_update(store, layout, c.attested_header.beacon.slot, &spec).ok()?;
+        if !steps::update_advances(&store_u, &c, &spec) {
+            return None;
+        }
+        let (_, outcome) =
+            steps::apply_core_compact(&store_u, &c.finalized_header.beacon, c.next_sync_committee, &spec).ok()?;
+        if !(outcome.advanced || outcome.adopted || outcome.rotated) {
+            return None;
+        }
+        Some(KnownJob {
+            jid: job_id(&self.inst.id, &store_u.digest(), &c.digest(layout)),
+            rank: (
+                store.next.is_none() && outcome.adopted,
+                c.finalized_header.beacon.slot,
+                Reverse(c.signature_slot),
+                c.sync_aggregate.bits.iter().filter(|b| **b).count(),
+            ),
+            lands: (outcome.adopted, c.finalized_header.beacon.hash_tree_root()),
+            digest: Sha256::digest(update).into(),
+        })
+    }
+
     /// The jobs open on the instance's store other than `own`, among those of the known updates and of the jobs this
     /// updater carries, each with the steps the chain holds of it and its next step, read now (`None`: not readable now:
     /// on the sequencer backend, the read of an account a block not yet final changed fails, "the sequencer and the
-    /// follower disagree"). Any other failed read is an error, as any read of the chain.
+    /// follower disagree"). Any other failed read is an error, as any read of the chain. Then the jobs of the deferred
+    /// `Open`s ([`Updater::compact_job`]): their updates are not known (no full next committee to rebuild the bytes a
+    /// source serves, so not joined), but a job open on the store is waited for as any other, within the same bounds
+    /// (an independent review's M1: a deferred `Open` used to be left out, so this updater opened a job behind an
+    /// already applied one whose next committee its sources did not serve). The second value: the ids of those jobs.
+    #[allow(clippy::type_complexity)]
     fn open_jobs(
         &mut self,
         ledger: &dyn Ledger,
         store: &CompactStore,
         state: &InstanceState,
         own: &Root,
-    ) -> Result<Vec<(KnownJob, Option<(u32, Step)>)>> {
+    ) -> Result<(Vec<(KnownJob, Option<(u32, Step)>)>, BTreeSet<Root>)> {
         let seen = state_turn(state);
         if self.known_jobs.0 != seen {
             self.known_jobs = (seen, BTreeMap::new());
             self.open_digests.clear();
+        }
+        if self.unresolved_jobs.0 != seen {
+            self.unresolved_jobs = (seen, BTreeMap::new());
         }
         self.learn_from_chain(ledger, store);
         let mut wanted: BTreeMap<Root, (bool, &Vec<u8>)> =
@@ -2039,13 +2094,34 @@ impl Updater {
         let wanted: BTreeSet<Root> = wanted.into_keys().collect();
         self.known_jobs.1.extend(missing);
         self.known_jobs.1.retain(|d, _| wanted.contains(d));
-        let jobs: BTreeMap<Root, KnownJob> =
+        let mut jobs: BTreeMap<Root, KnownJob> =
             self.known_jobs.1.values().flatten().filter(|k| k.jid != *own).map(|k| (k.jid, *k)).collect();
+        // The deferred `Open`s' jobs, computed once per state; those whose update is known (another copy learned since,
+        // or carried) keep the known update's entry.
+        let deferred: BTreeMap<Root, &Vec<u8>> =
+            self.deferred_opens.iter().map(|u| (Sha256::digest(u).into(), u)).collect();
+        let missing: Vec<(Root, Option<KnownJob>)> = deferred
+            .iter()
+            .filter(|(d, _)| !self.unresolved_jobs.1.contains_key(*d))
+            .map(|(d, u)| (*d, self.compact_job(store, u)))
+            .collect();
+        let deferred: BTreeSet<Root> = deferred.into_keys().collect();
+        self.unresolved_jobs.1.extend(missing);
+        self.unresolved_jobs.1.retain(|d, _| deferred.contains(d));
+        let mut unresolved = BTreeSet::new();
+        for k in self.unresolved_jobs.1.values().flatten().filter(|k| k.jid != *own) {
+            if !jobs.contains_key(&k.jid) {
+                jobs.insert(k.jid, *k);
+                unresolved.insert(k.jid);
+            }
+        }
         let mut out = Vec::new();
         for (jid, k) in jobs {
             match self.job_on_chain(ledger, &jid) {
                 Ok(Some(job)) => {
-                    self.open_digests.insert(k.digest);
+                    if !unresolved.contains(&jid) {
+                        self.open_digests.insert(k.digest);
+                    }
                     out.push((k, Some((steps_applied(&job), ferrata_advance::next_step(Some(&job))))));
                 }
                 Ok(None) => {}
@@ -2053,7 +2129,7 @@ impl Updater {
                 Err(e) => return Err(e),
             }
         }
-        Ok(out)
+        Ok((out, unresolved))
     }
 
     /// Join or wait, for the next step of `chosen`'s job (`job`: as the chain holds it, `None` before its `Open`), read
@@ -2068,7 +2144,9 @@ impl Updater {
     /// is waited for as one that just moved. On one state of the instance, waiting ends [`JOIN_WAIT_CAP`] times
     /// `join_wait_rounds` rounds after this updater first waited there, however the jobs move, and it does not wait again
     /// on that state. In the first check after a wait in which nothing is waited for (the job finished, fell behind or
-    /// was passed), and when the cap ends a wait, the step's turn starts again, once ([`JoinOrWait::Released`]).
+    /// was passed), and when the cap ends a wait, the step's turn starts again, once ([`JoinOrWait::Released`]). The jobs
+    /// of the deferred `Open`s (their next committees held nowhere yet, [`Updater::open_jobs`]) are among those waited
+    /// for, within the same bounds, and never joined.
     #[allow(clippy::too_many_arguments)]
     fn join_or_wait(
         &mut self,
@@ -2088,11 +2166,12 @@ impl Updater {
         }
         let own = (job.map_or(0, steps_applied), Self::rank_of(store, chosen), chosen.jid);
         let own_lands = Self::lands_of(chosen);
-        let others = self.open_jobs(ledger, store, state, &chosen.jid)?;
+        let (others, unresolved) = self.open_jobs(ledger, store, state, &chosen.jid)?;
         // `open_jobs` judged at most MAX_LEARN_PER_ROUND Opens, unread ones first. A still-unread Open may name a job
         // that leads this one, so no step is chosen or paid until every unread Open has been examined. An examined
-        // Open deferred for want of its committee is deliberately not included: it can remain deferred indefinitely
-        // and must not stop unrelated sends (RFP-021 R.9).
+        // Open deferred for want of its committee does not hold every send so (it can stay deferred for good, and must
+        // not stop the updater): the job it opened is among `others`, waited for as any other job open on the store,
+        // so passed once it has not moved for `join_wait_rounds` and released at the cap (RFP-021 R.9).
         if !self.unread_opens.is_empty() {
             return Ok(Some(JoinOrWait::Wait(
                 format!("{} unread Open(s) from the chain are queued to be judged", self.unread_opens.len()),
@@ -2140,8 +2219,14 @@ impl Updater {
                 continue;
             }
             // A copy whose next step this updater holds after a refusal is not joined (it would be planned every round
-            // and never sent): it is waited for as any other job, within the bounds.
-            if joinable && k.lands == own_lands && !self.joining && self.held_back(&k.jid, next).is_none() {
+            // and never sent), nor one of a deferred `Open` (its update cannot be rebuilt without the next committee):
+            // each is waited for as any other job, within the bounds.
+            if joinable
+                && k.lands == own_lands
+                && !unresolved.contains(&k.jid)
+                && !self.joining
+                && self.held_back(&k.jid, next).is_none()
+            {
                 if join.as_ref().is_none_or(|j| leads(&me, &(j.1, j.0.rank, j.0.jid))) {
                     join = Some((k, steps));
                 }
@@ -2224,10 +2309,12 @@ impl Updater {
                 "its account not readable now (a transaction of it not final yet)".into()
             }
         };
+        let deferred =
+            if unresolved.contains(&k.jid) { "; its Open deferred, its next committee held nowhere yet" } else { "" };
         Ok(Some(JoinOrWait::Wait(
             format!(
-                "job 0x{} (finalized slot {}, {what}), open on this store, leads job 0x{} (finalized slot {}, {} step(s) \
-                 applied): waiting for it (at most {wait} {unit} after it last moves)",
+                "job 0x{} (finalized slot {}, {what}{deferred}), open on this store, leads job 0x{} (finalized \
+                 slot {}, {} step(s) applied): waiting for it (at most {wait} {unit} after it last moves)",
                 &hex::encode(k.jid)[..16],
                 k.rank.1,
                 &hex::encode(chosen.jid)[..16],
