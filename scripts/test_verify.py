@@ -523,6 +523,17 @@ class ClientBuildRecord(TamperCase):
                                              "0" * 64 + "  ./tools-v040/ferrata")})
         self.assertFails("v040-client-build-record", t, "differ from SHA256SUMS'")
 
+    def test_a_tool_replaced_in_all_three_lists(self):
+        # a coherent rename across SHA256SUMS, stage.log and info.log (a second reviewer's review, 30 November)
+        t = overlay({f"{CB}/SHA256SUMS": sub("./tools-v040/attest-monitor", "./tools-v040/not-a-client"),
+                     f"{CB}/logs/stage.log": sub("./tools-v040/attest-monitor", "./tools-v040/not-a-client"),
+                     f"{CB}/logs/info.log": sub("./attest-monitor", "./not-a-client")})
+        self.assertFails("v040-client-build-record", t, "not the seven")
+
+    def test_a_sha256_line_of_another_form(self):
+        t = overlay({f"{CB}/SHA256SUMS": lambda b: b + b"0" * 64 + b"  ../elsewhere/ferrata\n"})
+        self.assertFails("v040-client-build-record", t, "a sha256 line of another form")
+
     def test_the_release_journal_test_not_run(self):
         test = "a_release_input_gets_its_journal_beside_it_as_the_rc3_build_writes_it ... ok"
         t = overlay({f"{CB}/logs/tests.log": sub(test, test.replace("... ok", "... FAILED"))})

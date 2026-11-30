@@ -17,6 +17,10 @@ GATES = "deploy/testnet/v040-gates.py"
 RECORD = "cli/results/v040-box-builds-4"
 _REPO = Path(__file__).resolve().parent.parent.parent
 _SUMS_LINE = re.compile(r"([0-9a-f]{64})  \./(?:tools-v040/)?([A-Za-z0-9._-]+)")
+_HASH_LINE = re.compile(r"[0-9a-f]{64}\s.*")
+# The seven client tools the record builds (its build.sh stages them; the host gate takes five of them, the round
+# trip the two seqnet ones): a record naming another set is not this record.
+TOOLS = ("attest-monitor", "ferrata", "ferrata-gasdrop", "ferrata-relayer", "seqnet-chain", "seqnet-fund", "seqnet-txs")
 
 
 def _gates():
@@ -26,21 +30,25 @@ def _gates():
     return module
 
 
-def _sums(text: str) -> dict:
-    out = {}
+def _sums(text: str) -> tuple:
+    """({tool: {sha256}}, [hash lines of another form]) of a record file."""
+    out, odd = {}, []
     for line in text.splitlines():
         m = _SUMS_LINE.fullmatch(line.strip())
         if m:
             out.setdefault(m.group(2), set()).add(m.group(1))
-    return out
+        elif _HASH_LINE.fullmatch(line.strip()):
+            odd.append(line.strip())
+    return out, odd
 
 
 @check(id="v040-client-build-record", family="record", mode="offline", needs=("python3", "git"), rows=(), evidence=(),
        title="The clients' v0.4.0 build record the host gate takes: its steps, its archive's commit, its script, C-8 and "
              "the release-journal test",
        what=f"{RECORD}/: logs/steps.txt (each build step exit 0, then ALL PASSED), logs/info.log's commit, archive digest "
-            "and build.sh digest, the seven sha256s in SHA256SUMS, logs/stage.log and logs/info.log (one value each, the "
-            "same in all three), the release-journal test passing in its lib session, and that the gate's HOST_RECORDS "
+            "and build.sh digest, the seven tools' sha256s (exactly attest-monitor, ferrata, ferrata-gasdrop, ferrata-relayer, "
+            "the three seqnet tools) in SHA256SUMS, logs/stage.log and logs/info.log (one value each, the same in all three, "
+            "no sha256 line of another form), the release-journal test passing in its lib session, and that the gate's HOST_RECORDS "
             "names this record",
        against=f"{GATES}'s own predicates (build_steps_problem, build_archive_problem: this repository's `git archive` of "
                "the commit; build_script_problem: the committed build.sh; chain_pin_problem: internal review C-8 in that "
@@ -59,12 +67,14 @@ def client_build_record(ctx):
                 g.chain_pin_problem(root)):
         if why:
             problems.append(why)
-    sums = _sums(ctx.path(f"{RECORD}/SHA256SUMS").read_text())
-    stage = _sums(ctx.path(f"{RECORD}/logs/stage.log").read_text())
-    info = _sums(ctx.path(f"{RECORD}/logs/info.log").read_text())
+    (sums, odd_sums), (stage, odd_stage), (info, odd_info) = (
+        _sums(ctx.path(f"{RECORD}/{rel}").read_text()) for rel in ("SHA256SUMS", "logs/stage.log", "logs/info.log"))
     tools = sorted(sums)
-    if len(tools) != 7 or any(len(v) != 1 for v in sums.values()):
-        problems.append(f"{RECORD}/SHA256SUMS: {len(tools)} tools {tools}, not seven with one sha256 each")
+    if tools != sorted(TOOLS) or any(len(v) != 1 for v in sums.values()):
+        problems.append(f"{RECORD}/SHA256SUMS: the tools {tools}, not the seven {list(TOOLS)} with one sha256 each")
+    for name, odd in (("SHA256SUMS", odd_sums), ("logs/stage.log", odd_stage), ("logs/info.log", odd_info)):
+        if odd:
+            problems.append(f"{RECORD}/{name}: a sha256 line of another form: {odd[0]!r}")
     for name, other in (("logs/stage.log", stage), ("logs/info.log", info)):
         if other != sums:
             problems.append(f"{RECORD}/{name}: its sha256s differ from SHA256SUMS'")
