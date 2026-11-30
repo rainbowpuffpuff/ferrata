@@ -301,7 +301,7 @@ class ReviewerLinks(unittest.TestCase):
               "1. **The status, with counts:** [docs/requirements-status.md](docs/requirements-status.md). Of the 59 hard\n"
               "   requirements of RFP-021 and the 68 of RFP-022, **49 and 47 are shown** under our strict rule; 6 and 18 in part,\n"
               "   1 and 1 not yet, 3 and 2 wait on Logos (27 November 2026).\n"
-              "2. **Verify it in ten minutes:** [docs/VERIFY.md](docs/VERIFY.md). Clone, then `verify.py --all`\n"
+              "2. **Verify it from a clone:** [docs/VERIFY.md](docs/VERIFY.md). `verify.py --all`\n"
               "   runs the 119 quick offline checks; then `--online` runs the 22 online checks, read-only.\n"
               "3. **Try it on our test network:** [the testers' page](https://1-2-3-4.sslip.io/testers/): the faucet.\n"
               "4. **The run records:** [docs/EVIDENCE.md](docs/EVIDENCE.md): every run.\n\n## What it is\n")
