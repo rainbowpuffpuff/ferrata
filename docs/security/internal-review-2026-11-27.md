@@ -383,18 +383,23 @@ folded in under the finding they concern). Nothing was rejected; what is left is
 - **Fix.** On the plain path a cancellation, the pause and a revocation are signed by the monitor, kept in the state
   file, then sent (`chain::InFlight`: call, nonce, gas, both fee fields, every hash at that nonce); the poll goes on to
   the next candidate at once. Every poll looks for the receipts; a transaction whose send failed is sent again as it is
-  at the next poll, one the node dropped a slot later; one unmined for 24 s at its fees is replaced at its own nonce,
-  both fee fields 12.5% higher
-  (rounded up) or the node's estimate if higher, within `--max-fee-per-gas` (1,000 gwei; critical
-  `transaction-at-fee-ceiling` at the ceiling), whether or not the node keeps it. A new transaction takes a nonce above
-  every one kept; a reverted one, or one whose nonce another transaction of the key took, is dropped and its duty
+  at the next poll, one the node dropped a slot later; one the node holds unmined for 24 s at its fees, or refused for
+  its price, is replaced at its own nonce (one refused for anything else, such as no funds, keeps its fees), both fee
+  fields 12.5% higher
+  (rounded up) or the node's estimate if higher, within `--max-fee-per-gas` (1,000 gwei; at the ceiling a critical
+  `transaction-at-fee-ceiling` every hour, and one the node does not hold still sent again as it is). A new transaction
+  takes a nonce above every one kept, and a record another key signed is dropped; a reverted one, or one whose nonce another transaction of the key took, is dropped and its duty
   decided again; the checkpoint pause, once wanted, is asked for at every poll until it is mined or the vault is
-  paused, and a mined pause is read again until `--reorg-margin` blocks deep. A failed look, resend or replacement is a
+  paused, and a mined pause's own transaction is read again until `--reorg-margin` blocks deep (a lift by the freeze
+  authority stays lifted). A failed look, resend or replacement is a
   critical `transaction-drive-failed`.
 - **Review rounds.** The first found the record kept only after the node answered (a lost answer or a crash left the
   nonce stuck unseen), nonces handed twice, the pause asked for once, drive failures printed only; the second found an
   unknown transaction never priced again, a pause taken for good at its receipt, and a future send time (a clock set
-  back) holding a duty. All fixed as above. The anvil rehearsal (`monitor/tests/anvil-e2e.sh`, S9: a watcher without
+  back) holding a duty. A fresh review then found the price raised at every refusal, even one for no funds, up to the
+  ceiling, where nothing was sent again (a missed cancellation once the watcher was funded), a freeze authority's lift
+  taken for a reorganisation, a late booking put on a later resubmission, and records not bound to their key. All fixed
+  as above. The anvil rehearsal (`monitor/tests/anvil-e2e.sh`, S9: a watcher without
   gas money cancels at the poll after it is funded) then found a failed send waited a slot for its resend; fixed (a
   failed send goes again at the next poll). The rehearsal passes 50 of 50 checks at the tip.
 - **Tests** (`monitor/src/daemon/tests.rs`): `a_stuck_cancellation_does_not_hold_up_the_next_and_is_replaced_at_its_nonce`
@@ -402,7 +407,9 @@ folded in under the finding they concern). Nothing was rejected; what is left is
   `a_send_whose_answer_is_lost_is_kept_and_its_nonce_driven` (the stand-in checks the state file holds each
   transaction before it is sent), `a_transaction_the_node_never_keeps_is_priced_again`,
   `a_pause_that_does_not_land_is_asked_for_again` (through `poll()`, and a pause a reorganisation took away),
-  `a_transaction_that_cannot_be_driven_is_alerted`, `a_failed_send_is_sent_again_at_the_next_look`.
+  `a_transaction_that_cannot_be_driven_is_alerted`, `a_failed_send_is_sent_again_at_the_next_look`,
+  `a_send_refused_for_no_funds_keeps_its_fees_and_is_sent_again_at_the_ceiling`,
+  `a_cancellation_booked_late_is_not_put_on_a_later_resubmission`, `a_kept_transaction_of_another_key_is_dropped`.
 - **Left.** Through Logos Core (`--send-via logos`) the module chooses the fees and the poll still waits for its
   receipt, at most `--tx-timeout`; no replacement there.
 
@@ -425,6 +432,7 @@ folded in under the finding they concern). Nothing was rejected; what is left is
   delivery; a stopped watcher's heartbeat breaches the alarm.
 - **Left (owner).** The stack update, the topic's ARN on the host, a live test page and the alarm's transitions; warnings
   are not paged. These tests run only where the monitor binary is given (`FERRATA_MONITOR_BIN`); no CI job runs them yet.
+  The stand-in refuses the cancellation at its send, as a node without the account's gas money does.
 
 ### C-11 (High), monitor — a reorganisation that took a revocation away ended the fraud audit
 
@@ -455,7 +463,8 @@ folded in under the finding they concern). Nothing was rejected; what is left is
 - **Fix.** The monitor reads the vault's `lezConfigId`, `nMin` and `tMin` (at every poll until read) and decides a
   candidate only when its event's journal hashes to the stored digest: FerrataVault's 17 words or FerrataVaultV040's 18
   with the stored prover, as the relayer's `candidate_digest_matches`. Otherwise a critical `journal-mismatch`, no
-  verdict, and the logs from the submission are read again. While the binding cannot be read, candidates are judged
+  verdict, and the logs from the submission are read again (once per stored digest; a candidate that reads stale becomes
+  Stale first). While the binding cannot be read, candidates are judged
   unchecked and a critical `journal-digest-unchecked` is raised every 5 minutes. Deduplication compares every journal
   field (only the timing the vault's own read refreshes is left out).
 - **Tests.** `a_stored_digest_that_is_not_the_events_journal_is_never_passed`,
@@ -506,8 +515,10 @@ folded in under the finding they concern). Nothing was rejected; what is left is
   its own settled confirmation; the later one raises `instance-conflict` (critical) for as long as both are on record; a
   state file written before reads unchanged.
 - **Test.** `another_header_at_a_diverged_slot_keeps_its_divergence_and_raises_a_conflict_across_a_restart`.
-- **Left.** These alarms clear only when the operator removes the entry from the state file; a state file that does not
-  parse is still read as empty.
+- **Left.** These alarms clear only when the operator removes the entry from the state file (with the daemon stopped).
+  A fresh review found a state file that does not parse (a rollback to a binary before this record, a hand edit) was read
+  as empty and its fraud records lost unsaid: it is now moved aside and a critical `state-unreadable` names where
+  (`a_state_file_that_does_not_parse_is_kept_and_said`).
 
 ### C-16 (Medium), attestation monitor — an unreadable instance left a healthy, stale status and lag
 
@@ -529,7 +540,10 @@ folded in under the finding they concern). Nothing was rejected; what is left is
   with a provider's key in its path), mode 644, and the watcher's unit passed the URL as `--rpc`, visible in
   `/proc/<pid>/cmdline`.
 - **Fix.** The file is written new, root's, mode 600 (every reader is systemd or runs as root), and carries the URL as
-  `MONITOR_RPC_URL` too; the unit no longer passes `--rpc`.
+  `MONITOR_RPC_URL` too; the unit no longer passes `--rpc`. A fresh review found the new unit would not start over a
+  `bridge.env` written before (no `MONITOR_RPC_URL`): `install-bridge.sh` now runs `ferrata-bridge-env-migrate` before it
+  installs the units (the line added from `FERRATA_ETH_RPC`, the file made root's 600; `test_bridge_start.py`
+  `EnvMigrate`).
 - **Tests.** `deploy/testnet/tests/test_bridge_start.py` (+2): the file's mode after a run that found it 644, the unit's
   expanded command line, and the real monitor's `/proc` command line hold no part of a sentinel URL.
 
@@ -546,6 +560,11 @@ folded in under the finding they concern). Nothing was rejected; what is left is
 - **Test.** `relayerd::tests::a_release_is_booked_only_once_deep_and_one_reorganised_away_is_sent_again` (real anvil,
   `anvil_reorg`).
 - **Left.** A reorganisation deeper than `--confirmations` after the booking.
+- **Reviews of the fix.** A job older than `--max-job-age` whose transaction was out and not yet deep was moved to
+  `refused/` and its record cleared (never booked, or never sent again after a reorganisation): such a job now stays in
+  the inbox while its record stands (`an_aged_job_whose_transaction_is_out_keeps_its_record_and_its_place`). One failed
+  client-version probe chose 3 confirmations on anvil, where the first release then waited for good: anvil's chain id
+  decides (`the_confirmations_default_is_one_on_anvil_whatever_its_probe_does`).
 
 ### C-19 (Medium), relayer — the fee ceiling and profitability did not bind Logos-signed transactions
 
@@ -556,6 +575,9 @@ folded in under the finding they concern). Nothing was rejected; what is left is
   at them, and with a pinned nonce refuses rather than raises them past a pending transaction's; a release sent again
   through the module at its nonce names its fields priced again.
 - **Test.** `relayerd::tests::the_logos_route_asks_the_module_to_sign_the_priced_fee_fields`.
+- **Review of the fix.** The module refuses a pinned resend that names no more than 10% above its own pending request at
+  that nonce: priced again only, a release lost while fees were flat was refused at every round, every later duty behind
+  it. The record keeps the fields last named, and a pinned resend names at least 12.5% above them, within the ceiling.
 - **Left.** The binding rests on `fee_module` taking the caller's fields as its `custom` source; the relayer does not read
   the signed fields back after the broadcast; no deployed unit uses `--send-via logos`.
 
@@ -584,6 +606,9 @@ folded in under the finding they concern). Nothing was rejected; what is left is
 - **Tests.** `a_request_to_a_silent_endpoint_fails_by_the_rpc_timeout`,
   `a_receipt_request_never_answered_holds_no_round_and_keeps_the_record`,
   `a_silent_endpoint_does_not_hold_the_start_past_the_startup_wait`.
+- **Review of the fix.** The recovery's look for a finalisation event was one `eth_getLogs` from the record's block to
+  the head, which after a long outage exceeded an endpoint's range limit or `--rpc-timeout` at every round: it reads
+  10,000 blocks at a time (`a_finalisation_is_looked_for_in_bounded_ranges`).
 - **Left.** A sequencer that never answers is bounded by its client's own 60 s; a `--wrap-command` prover that never
   ends is not bounded.
 

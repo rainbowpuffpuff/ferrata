@@ -636,10 +636,11 @@ at its nonce with both fees 12.5% higher, within `--max-fee-per-gas`, even when 
 and is retried as any failure of the endpoint's is; the receipt wait and the start-up are bounded in all by
 `--receipt-timeout` and `--startup-wait`, so an endpoint that takes a request and never answers holds no round. A job
 is booked (moved to `done/`) once its transaction is `--confirmations` deep (3 blocks, its own counted; 1 on a local
-anvil): until then its record stays in flight and nothing else is sent, and a transaction a reorganisation removes is
-sent again at its nonce, or found done on the vault. Through
-`--send-via logos` the request names the fee fields priced as above (`maxFeePerGas` within `--max-fee-per-gas`, the one
-the profitability check uses), which `tx_sender_module` signs at, and it replaces nothing here. `--wrap-command <prover>` makes it wrap succinct receipts (§6.5); jobs must be written
+anvil, known by chain id 31337 or its client version): until then its record stays in flight and nothing else is sent,
+its job stays in the inbox however old it is, and a transaction a reorganisation removes is sent again at its nonce, or
+found done on the vault. Through `--send-via logos` the request names the fee fields priced as above (`maxFeePerGas`
+within `--max-fee-per-gas`, the one the profitability check uses), which `tx_sender_module` signs at; a lost release
+sent again there, its nonce pinned, names at least 12.5% above the fields last asked for (the module refuses less). `--wrap-command <prover>` makes it wrap succinct receipts (§6.5); jobs must be written
 atomically (write `x.json.tmp`, then rename it to `x.json`: the daemon reads only `*.json`). `--unlocked <address>` lets
 a local anvil sign (tests and rehearsals only; refused unless the endpoint answers `anvil_nodeInfo`).
 

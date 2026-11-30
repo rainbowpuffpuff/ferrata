@@ -155,14 +155,16 @@ target/release/monitor run --rpc http://127.0.0.1:8545 --vault 0x… --chain-id 
   - A plain transaction (a cancellation, the pause, a revocation) is signed by the monitor and kept in the state
     file before it is sent, so a send whose answer is lost, or a crash, leaves it known; the poll does not wait
     for its receipt, so the next candidate is decided at once, and a new transaction never takes the nonce of one
-    still kept. Every poll looks for the receipt: one the node does not know (a failed send, a dropped
-    transaction) is sent again as it is after 12 s; one unmined for 24 s is replaced at its own nonce, the same call
-    with both fee fields 12.5% higher (or the node's estimate, if higher), up to `--max-fee-per-gas` (1,000 gwei;
-    `transaction-at-fee-ceiling`, critical, when no room is left). A reverted transaction, or one whose nonce
-    another transaction of the key took, is dropped and the duty decided again; the checkpoint pause, once
-    wanted, is asked for at every poll until it is mined or the vault is paused, and a mined pause or revocation is
-    read again at every poll until it is `--reorg-margin` blocks deep (one a reorganisation took away is sent, or
-    audited, again). A look, resend or replacement that
+    still kept. Every poll looks for the receipt: one the node does not know is sent again as it is (after a failed
+    send at the next poll, otherwise 12 s after its last try); one the node holds unmined for 24 s, or refused for
+    its price, is replaced at its own nonce, the same call with both fee fields 12.5% higher (or the node's estimate,
+    if higher), up to `--max-fee-per-gas` (1,000 gwei; at the ceiling `transaction-at-fee-ceiling`, critical, every
+    hour, and it is still sent again as it is). One refused for anything else (no funds) keeps its fees. A reverted
+    transaction, one whose nonce another transaction of the key took, or one another key signed is dropped and the
+    duty decided again; the checkpoint pause, once wanted, is asked for at every poll until it is mined or the vault
+    is paused, and a mined pause (its transaction's receipt: a lift by the freeze authority stays lifted) or
+    revocation is read again at every poll until it is `--reorg-margin` blocks deep (one a reorganisation took away
+    is sent, or audited, again). A look, resend or replacement that
     fails is `transaction-drive-failed` (critical, at most once per duty and 5 minutes). Through Logos Core
     (`--send-via logos`) the module chooses the fees and the poll still waits for its receipt, at most
     `--tx-timeout` (180 s).
