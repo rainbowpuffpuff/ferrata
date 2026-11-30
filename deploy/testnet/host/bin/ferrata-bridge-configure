@@ -8,9 +8,12 @@
 #    the programs, the Sepolia instance) unless one exists (FERRATA_REFRESH=1 makes a new one);
 # 2. the configuration's LEZ admin and freeze authority (ferrata-bridge-roles: two keys made here);
 # 3. its configId for that vault: `crown-driver config-id` (lez/crown/driver; the caps are its defaults);
-# 4. /var/lib/ferrata/bridge/params.json: vault/script/params/sepolia-31.template.json filled (lezConfigId,
-#    genesisState, nMin, tMin, postingTimeframe) for `deploy_sepolia.py --params`, nothing else in it (the vault, the
-#    configId's preimage and the controls are in config.json beside it).
+# 4. /var/lib/ferrata/bridge/params.json: the vault's parameters template filled (vault/script/params/
+#    sepolia-31.template.json, on LEZ v0.4.0 sepolia-v040.template.json: lezConfigId, lezConfig, genesisState, nMin,
+#    tMin, postingTimeframe) for `deploy_sepolia.py --params`. lezConfig is the configuration whose hash is lezConfigId,
+#    decoded from crown-driver's preimage (config.json beside it, with the controls): deploy_core.py refuses parameters
+#    without it. The script stops (params.json without lezConfig) unless that preimage hashes to the configId and names
+#    this vault and Sepolia (11155111).
 set -euo pipefail
 VAULT=""
 while [ $# -gt 0 ]; do case "$1" in --vault) VAULT="$2"; shift 2 ;; *) echo "usage: $0 --vault 0x.." >&2; exit 2 ;; esac; done
@@ -96,7 +99,8 @@ img_a, img_b, rel_id = sys.argv[5], sys.argv[6], sys.argv[7]
 vp = idn["vaultParams"]
 print(json.dumps({
     "_source": "ferrata-testnet (AWS, LEZ " + tag + "): ferrata-bridge-configure for the vault " + vault
-               + "; T0 block " + str(idn["tip"]["id"]) + "; vault/script/params/sepolia-31.template.json filled",
+               + "; T0 block " + str(idn["tip"]["id"]) + "; vault/script/params/"
+               + ("sepolia-v040" if tag == "v0.4.0" else "sepolia-31") + ".template.json filled",
     "checkpointImageIdA": img_a,
     "checkpointImageIdB": img_b,
     "releaseImageId": rel_id,
@@ -106,15 +110,51 @@ print(json.dumps({
     "ethLezDefinition": "0x" + "00" * 32, "tokenLezDefinition": "0x" + "00" * 32,
 }, indent=2))
 EOF
-# realblocks-crown reads the configuration's attestationRootId and salt from the identity: the preimage's own words.
-python3 -I - "$B/identity.json" "$B/config.json" <<'EOF'
-import json, sys
-idn, cfg = json.load(open(sys.argv[1])), json.load(open(sys.argv[2]))
-pre = bytes.fromhex(cfg["preimage"].removeprefix("0x"))
-assert len(pre) == 261 and pre[:17] == b"ferrata/config/v1"
-idn["attestationRootId"] = "0x" + pre[197:229].hex()
-idn["salt"] = "0x" + pre[229:261].hex()
-json.dump(idn, open(sys.argv[1], "w"), indent=2)
+# The configuration's preimage (crown-driver's, the bridge core's 261 bytes: "ferrata/config/v1" | bedrockGenesisId |
+# channelId | bridgeHeader | bridgeImageId | evmChainId (uint256) | vault (20 bytes) | attestationRootId | salt), decoded
+# once: params.json gets it whole as lezConfig (deploy_sepolia.py checks that lezConfigId is its hash and that it names
+# Sepolia and --expect-vault), and the identity its attestationRootId and salt (realblocks-crown reads them there).
+# Unless the preimage hashes to config.json's configId (params.json's lezConfigId) and names --vault and Sepolia, this
+# step stops the script and changes neither file (params.json then has no lezConfig, which deploy_sepolia.py refuses).
+python3 -I - "$B/identity.json" "$B/config.json" "$B/params.json" "$VAULT" <<'EOF'
+import hashlib, json, os, sys
+identity_path, config_path, params_path, vault = sys.argv[1:5]
+def load(path):
+    with open(path) as f:
+        return json.load(f)
+idn, cfg, params = load(identity_path), load(config_path), load(params_path)
+try:
+    pre = bytes.fromhex(str(cfg.get("preimage", "")).removeprefix("0x"))
+except ValueError:
+    pre = b""
+if len(pre) != 261 or pre[:17] != b"ferrata/config/v1":
+    sys.exit(f"{config_path}: no 261-byte ferrata/config/v1 preimage (crown-driver config-id): {str(cfg.get('preimage'))[:80]!r}")
+config_id = "0x" + hashlib.sha256(pre).hexdigest()
+if config_id != str(cfg.get("configId", "")).lower() or config_id != str(params.get("lezConfigId", "")).lower():
+    sys.exit(f"{config_path}: the preimage hashes to {config_id}, not configId {cfg.get('configId')} "
+             f"(params.json's lezConfigId {params.get('lezConfigId')})")
+word = lambda a, b: "0x" + pre[a:b].hex()
+lez_config = {"bedrockGenesisId": word(17, 49), "channelId": word(49, 81), "bridgeHeader": word(81, 113),
+              "bridgeImageId": word(113, 145), "evmChainId": int.from_bytes(pre[145:177], "big"),
+              "vault": word(177, 197), "attestationRootId": word(197, 229), "salt": word(229, 261)}
+if lez_config["vault"] != vault.lower() or str(cfg.get("vault", "")).lower() != vault.lower():
+    sys.exit(f"{config_path}: the configuration names the vault {lez_config['vault']} (config.json: {cfg.get('vault')}), "
+             f"not --vault {vault}")
+if lez_config["evmChainId"] != 11155111:
+    sys.exit(f"{config_path}: the configuration names chain {lez_config['evmChainId']}, not Sepolia (11155111)")
+ordered = {}
+for key, value in params.items():   # lezConfig beside lezConfigId, as the template has it
+    if key != "lezConfig":
+        ordered[key] = value
+    if key == "lezConfigId":
+        ordered["lezConfig"] = lez_config
+params = ordered
+idn["attestationRootId"], idn["salt"] = lez_config["attestationRootId"], lez_config["salt"]
+for path, value in ((params_path, params), (identity_path, idn)):   # each written whole: a new file renamed over the old
+    with open(path + ".tmp", "w") as f:
+        json.dump(value, f, indent=2)
+        f.write("\n")
+    os.replace(path + ".tmp", path)
 EOF
 chmod 644 "$B/config.json" "$B/params.json"
 cat "$B/params.json"

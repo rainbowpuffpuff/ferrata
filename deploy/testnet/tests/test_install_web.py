@@ -7,6 +7,8 @@ touched. The host's values in the wallet's served config survive both orders:
 - a run stopped after step 3 (the bundle's raw config, bridge settings null, in place), then a good run: the host's
   values come back from the copy served after the last good run, the hand edits included.
 The messaging module's hand-set values are kept too; the bundle's and web-config.py's own values are written as before.
+On LEZ v0.4.0 the rc3 web root's bridge settings stop the install before Caddy is restarted, and a regenesis's wallet
+takes the started bridge's vault, configId and deployment block (V040-REDEPLOY.md H3).
 Run: python3 -I deploy/testnet/tests/test_install_web.py"""
 import io
 import json
@@ -58,6 +60,8 @@ def tree(t):
         raise SystemExit(f"install-web.sh names paths outside the scratch tree: {left}")
     (d / "install-web.sh").write_text(text)
     shutil.copy(SRC / "web-config.py", d / "web-config.py")
+    (t / "lez" / "results" / "v0.4.0").mkdir(parents=True)   # web-config.py reads it beside itself on v0.4.0
+    shutil.copy(REPO / "lez" / "results" / "v0.4.0" / "ids-v0.4.0.tsv", t / "lez" / "results" / "v0.4.0" / "ids-v0.4.0.tsv")
     shutil.copy(SRC / "lez-tag.sh", d / "lez-tag.sh")   # install-web.sh sources it (the tag's bridge interface)
     for f in ("status.html", "health.js", "style.css", "robots.txt", "AGENTS-limits.md"):
         shutil.copy(SRC / "host" / "www" / f, d / "host" / "www" / f)
@@ -145,22 +149,45 @@ with tempfile.TemporaryDirectory(dir=HERE) as d:
           (w3["msg"], w3["names"]) == ({"program": MSG1}, {"program": NAMES1}))
 # A host on LEZ v0.4.0 (FERRATA_LEZ_TAG; on a host its record): its bridge is this tree's ferrata_bridge, published as
 # programs.json's "ferrata_bridge" (deploy-programs.sh), and the explorer decodes it with idl/ferrata_bridge.idl.json, not
-# rc3's frozen B1 interface.
-with tempfile.TemporaryDirectory(dir=HERE) as d:
-    t = pathlib.Path(d)
-    tree(t)
-    progs = json.loads((t / "status" / "programs.json").read_text())
-    progs["programs"]["ferrata_bridge"] = {"program_account": "B" * 44}
-    (t / "status" / "programs.json").write_text(json.dumps(progs))
-    env = {**os.environ, "PATH": f"{t / 'bin'}:{os.environ['PATH']}", "FERRATA_LEZ_TAG": "v0.4.0",
-           "FERRATA_LEZ_TAG_FILE": str(t / "no-host-record")}
-    r = subprocess.run(["bash", str(t / "deploy" / "testnet" / "install-web.sh"), str(t / "web.tgz")], env=env,
-                       capture_output=True, text=True, timeout=120)
-    check("v0.4.0: completes", r.returncode == 0, (r.stdout + r.stderr)[-400:])
-    check("v0.4.0: the explorer's bridge interface is idl/ferrata_bridge.idl.json",
-          (t / "www" / "idl" / "ferrata_bridge.idl.json").read_bytes() == (REPO / "idl" / "ferrata_bridge.idl.json").read_bytes()
-          and (REPO / "idl" / "ferrata_bridge.idl.json").read_bytes() != (REPO / "idl" / "deployed" / "ferrata_bridge_b1.idl.json").read_bytes())
-    check("v0.4.0: the wallet's bridge program is programs.json's ferrata_bridge",
-          json.loads((t / "www" / "wallet" / "config.json").read_text())["bridge"]["program"] == "B" * 44)
+# rc3's frozen B1 interface. Its wallet's bridge settings are its own (V040-REDEPLOY.md H3): with the rc3 network's web
+# root left in place (its served vault and configId) the install stops at the config step, before Caddy is restarted;
+# with the web root moved aside as §3.3 does, the wallet takes the vault, configId and deployment block of the bridge
+# ferrata-bridge-start started (its records in a scratch directory here, never this machine's /etc or /var).
+for regenesis in (False, True):
+    with tempfile.TemporaryDirectory(dir=HERE) as d:
+        t = pathlib.Path(d)
+        tree(t)
+        progs = json.loads((t / "status" / "programs.json").read_text())
+        progs["programs"]["ferrata_bridge"] = {"program_account": "B" * 44}
+        (t / "status" / "programs.json").write_text(json.dumps(progs))
+        (t / "bin" / "systemctl").write_text(f'#!/bin/sh\necho "$*" >> {t}/systemctl.log\n')
+        bridge = t / "bridge"
+        bridge.mkdir()
+        if regenesis:
+            for f in ("wallet", "msg"):   # §3.3: the rc3 web root is in the archive, not at /srv/ferrata/www
+                (t / "www" / f / "config.json").unlink()
+            (bridge / "config.json").write_text(json.dumps({"vault": "0x" + "ab" * 20, "configId": "0x" + "c4" * 32}))
+            (bridge / "bridge.env").write_text("FERRATA_VAULT=0x" + "ab" * 20 + "\nFERRATA_CHAIN_ID=11155111\nFERRATA_FROM_BLOCK=9876543\n")
+        env = {**os.environ, "PATH": f"{t / 'bin'}:{os.environ['PATH']}", "FERRATA_LEZ_TAG": "v0.4.0",
+               "FERRATA_LEZ_TAG_FILE": str(t / "no-host-record"), "FERRATA_BRIDGE_DIR": str(bridge),
+               "FERRATA_BRIDGE_ENV": str(bridge / "bridge.env")}
+        r = subprocess.run(["bash", str(t / "deploy" / "testnet" / "install-web.sh"), str(t / "web.tgz")], env=env,
+                           capture_output=True, text=True, timeout=120)
+        restarted = "restart caddy" in ((t / "systemctl.log").read_text() if (t / "systemctl.log").exists() else "")
+        if not regenesis:
+            check("v0.4.0 with the rc3 web root in place: stops at the config step (rc3's vault and configId refused), "
+                  "Caddy not restarted, the wallet's raw config served with no vault",
+                  r.returncode != 0 and "has started no bridge" in r.stderr and not restarted
+                  and json.loads((t / "www" / "wallet" / "config.json").read_text())["bridge"].get("vault") is None,
+                  (r.stdout + r.stderr)[-400:])
+            continue
+        check("v0.4.0: completes", r.returncode == 0 and restarted, (r.stdout + r.stderr)[-400:])
+        check("v0.4.0: the explorer's bridge interface is idl/ferrata_bridge.idl.json",
+              (t / "www" / "idl" / "ferrata_bridge.idl.json").read_bytes() == (REPO / "idl" / "ferrata_bridge.idl.json").read_bytes()
+              and (REPO / "idl" / "ferrata_bridge.idl.json").read_bytes() != (REPO / "idl" / "deployed" / "ferrata_bridge_b1.idl.json").read_bytes())
+        b = json.loads((t / "www" / "wallet" / "config.json").read_text())["bridge"]
+        check("v0.4.0: the wallet's bridge is the host's: programs.json's ferrata_bridge, the started vault, its configId "
+              "and deployment block",
+              (b["program"], b.get("vault"), b.get("configId"), b.get("fromBlock")) == ("B" * 44, "0x" + "ab" * 20, "0x" + "c4" * 32, 9876543))
 print("all passed" if not FAILED else f"FAILED {len(FAILED)}")
 sys.exit(1 if FAILED else 0)
