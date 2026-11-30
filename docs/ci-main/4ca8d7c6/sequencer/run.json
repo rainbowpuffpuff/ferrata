@@ -1,0 +1,287 @@
+{
+ "repository": "rainbowpuffpuff/ferrata",
+ "run": {
+  "id": 46141961734,
+  "name": "sequencer",
+  "event": "push",
+  "head_branch": "main",
+  "head_sha": "4ca8d7c6438694912d4057760a02fa31e5148487",
+  "status": "completed",
+  "conclusion": "success",
+  "run_attempt": 1,
+  "created_at": "2026-11-28T11:53:05Z",
+  "run_started_at": "2026-11-28T11:53:05Z",
+  "updated_at": "2026-11-28T12:51:34Z",
+  "html_url": "https://github.com/rainbowpuffpuff/ferrata/actions/runs/46141961734"
+ },
+ "jobs": [
+  {
+   "id": 140969638840,
+   "name": "sequencer-attest",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-11-28T11:53:08Z",
+   "completed_at": "2026-11-28T12:41:44Z",
+   "head_sha": "4ca8d7c6438694912d4057760a02fa31e5148487",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 3,
+     "name": "Free disk space (the LEZ builds need about 20 GB)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 4,
+     "name": "System libraries (libpcsclite for LEZ's wallet crates, protoc)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 5,
+     "name": "Run dtolnay/rust-toolchain@2b28c52cef68d77e9a4de0b428559db37728c04f",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 6,
+     "name": "Rust 1.98.1 (LEZ's toolchain; lez/ builds with it)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 7,
+     "name": "RISC Zero's toolchains (restored from ci.yml's cache, not saved here)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 8,
+     "name": "RISC Zero toolchains (rzup)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 9,
+     "name": "Fetch the upstream sources (LEZ v0.4.0-rc1, rc2, rc3; Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 10,
+     "name": "Sepolia checkpoint (public beacon endpoints; fails if none answers)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 11,
+     "name": "The checked native archives (restored from ci.yml's cache, not saved here; scripts/native-deps.json)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 12,
+     "name": "Run Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 13,
+     "name": "Build (the guests; LEZ rc3's sequencer, live driver, updater backend and day-one CLI; native archives checked)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 14,
+     "name": "Sepolia finality update and the facts under its block (public endpoints, checked natively and for age)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 15,
+     "name": "Run (the standalone sequencer and the driver's phases)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 16,
+     "name": "Check (every phase's outcomes, exact counts, the images, instance A at Sepolia's root, the data's age)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 17,
+     "name": "Job summary (the checkpoint and block used, every phase's counts)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 18,
+     "name": "Records",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 35,
+     "name": "Post Run Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 36,
+     "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 37,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success"
+    }
+   ]
+  },
+  {
+   "id": 140969638596,
+   "name": "sequencer-roundtrip",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-11-28T11:53:08Z",
+   "completed_at": "2026-11-28T12:51:34Z",
+   "head_sha": "4ca8d7c6438694912d4057760a02fa31e5148487",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 3,
+     "name": "Free disk space (the LEZ and Logos Blockchain builds need about 25 GB)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 4,
+     "name": "System libraries (libpcsclite for LEZ's wallet crates, protoc)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 5,
+     "name": "Run dtolnay/rust-toolchain@2b28c52cef68d77e9a4de0b428559db37728c04f",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 6,
+     "name": "Rust 1.98.1 (LEZ v0.4.0-rc1's toolchain; cli/ and checkpoint/fidelity)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 7,
+     "name": "Run foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 8,
+     "name": "RISC Zero's toolchains (restored from ci.yml's cache, not saved here)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 9,
+     "name": "RISC Zero toolchains (rzup)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 10,
+     "name": "Fetch the upstream sources (LEZ v0.4.0-rc1, rc2, rc3; Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 11,
+     "name": "The vault's libraries (restored from ci.yml's cache, not saved here)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 12,
+     "name": "The checked native archives (restored from ci.yml's cache, not saved here; scripts/native-deps.json)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 13,
+     "name": "Build (the vault, the guests, ci_zone, LEZ v0.4.0-rc1's standalone sequencer, crown-driver, the tool)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 14,
+     "name": "Run (the standalone sequencer; anvil forking Sepolia; the round trip, every step asserted)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 15,
+     "name": "Check (every step's record, no failed step, the facts asserted)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 16,
+     "name": "Job summary (the fork point, every step)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 17,
+     "name": "Records",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 33,
+     "name": "Post Run foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 34,
+     "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 35,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success"
+    }
+   ]
+  }
+ ]
+}
