@@ -1236,7 +1236,9 @@ async fn a_failed_send_is_sent_again_at_the_next_look() {
     ctx.check_pending(&[conflicting_view()], T0 + 1, BLOCK).await.unwrap();
     let kept = ctx.store.inflight[&format!("cancel:{}", h(2))].clone();
     assert!(pool.lock().unwrap().sent.is_empty(), "the failed send was taken");
-    // In the second the send failed (the end of the same poll): not again, that poll paged it.
+    // In the second the send failed (the end of the same poll): not again, that poll paged it. (The try is dated a little
+    // ahead, within the clock-skew allowance, so that a second boundary cannot fall between the try and this look.)
+    ctx.store.inflight.get_mut(&format!("cancel:{}", h(2))).unwrap().tried_at = wall_secs() + 30;
     ctx.drive_in_flight(T0 + 1).await.unwrap();
     assert_eq!(pool.lock().unwrap().attempts.len(), 1, "sent again in the second it failed");
     // At the next look (a second later, well within RESEND_AFTER of the try): sent again, the same transaction, taken.
