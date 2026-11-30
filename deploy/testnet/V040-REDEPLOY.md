@@ -457,19 +457,22 @@ first way to see the finality update: it fetches `https://$HOST/status/status.js
 ```
 
 Besides that runbook's §2.9 checks, record these, all on Sepolia (`$VAULT` the new vault, `$PROVER` the
-`FERRATA_CHECKPOINT_PROVER` of §1/§3.7, `$SUBMIT_TX` the relayer's `submitCandidate` of the round trip's checkpoint):
+`FERRATA_CHECKPOINT_PROVER` of §1/§3.7, `$SUBMIT_TX` the relayer's `submitCandidate` of the round trip's checkpoint).
+The vault credits the checkpoint fee to the root's prover at each release (`FerrataRegistry`'s release payout, an
+`OwedCredited` event), not at `finalizeAttested`: between the two `owed` is 0 and `claimOwed` would revert with
+`NothingOwed`, so run the last three after §2.8's release:
 
 ```sh
 cast decode-calldata 'submitCandidate((uint32,uint32,bytes32,bytes32,bytes32,uint64,uint64,bool,bytes32,uint64,bytes32,uint32,uint32),address,bytes)' "$(cast tx "$SUBMIT_TX" input --rpc-url "$SEPOLIA_RPC_URL")" | sed -n 2p   # = $PROVER: the three-argument post-F-1 submission
 cast receipt "$SUBMIT_TX" status --rpc-url "$SEPOLIA_RPC_URL"                                                        # 1
-cast call "$VAULT" 'owed(address,address)(uint256)' "$PROVER" 0x0000000000000000000000000000000000000000 --rpc-url "$SEPOLIA_RPC_URL"   # after finalizeAttested: the checkpoint fee, > 0
+cast call "$VAULT" 'owed(address,address)(uint256)' "$PROVER" 0x0000000000000000000000000000000000000000 --rpc-url "$SEPOLIA_RPC_URL"   # after the release (§2.8): the checkpoint fee, > 0 (0 before it)
 cast send "$VAULT" 'claimOwed(address)' 0x0000000000000000000000000000000000000000 --keystore PROVER_KEYSTORE --password-file PROVER_PASSWORD_FILE --rpc-url "$SEPOLIA_RPC_URL"   # SENDS: the prover's key, ~60,000 gas
 cast call "$VAULT" 'owed(address,address)(uint256)' "$PROVER" 0x0000000000000000000000000000000000000000 --rpc-url "$SEPOLIA_RPC_URL"   # 0 after the claim
 ```
 
 Required before ingress: the checkpoint accepted (`submitCandidate` and `finalizeAttested` with status 1, the vault's
-`finalState` the checkpoint's new state) under the post-F-1 program, naming `$PROVER`; the fee credited to `$PROVER` and
-paid out by its `claimOwed` (status 1, an `OwedClaimed` event); the release paid (status 1, `nullifierUsed` true for its
+`finalState` the checkpoint's new state) under the post-F-1 program, naming `$PROVER`; the fee credited to `$PROVER` at
+the release (`OwedCredited`) and paid out by its `claimOwed` (status 1, an `OwedClaimed` event); the release paid (status 1, `nullifierUsed` true for its
 nullifier) and its replay refused with `NullifierAlreadyUsed`. Keep every transaction hash and the round trip's record
 as V040-LIVE-ROUNDTRIP.md says. If any step fails, ingress stays closed: fix the network or roll back (§5) before any
 user can deposit to the new vault.
