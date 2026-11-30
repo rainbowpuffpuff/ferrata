@@ -26,12 +26,13 @@ came out byte for byte build-3's.
 The script is [`build.sh`](build.sh) (sha256 `ebfcbb76176d478d0600e65cc1084eaebae61f936e167c88ea9df03ac780f70a`, as
 [`logs/info.log`](logs/info.log) records the copy that ran), run as
 `TOOLS=<toolchains> bash build.sh <work> 9ee0aabdb84dcf615507a2d927fdd97ae9e74d67 9dafb1a416ecfa698af616a9b97cee5f0400b0086b719372a0ba762dc3d079cc`.
-It is build-3's script with the fixes that record's README listed for the next rebuild: the build starts again under
-`env -i`, keeping only PATH, TOOLS and LIBCLANG_PATH, so no caller variable (RUSTFLAGS, RUSTC_WRAPPER, CC_<target>,
+It is build-3's script with fixes for the gaps that record's README listed and for more found by this rebuild's
+reviews: the build starts again under `env -i`, keeping only PATH, TOOLS, LIBCLANG_PATH and FERRATA_SCRUB_DENY (the
+last for the final scrub only), so no caller variable (RUSTFLAGS, RUSTC_WRAPPER, CC_<target>,
 CFLAGS, ...) reaches it (the restart is marked by an argument, and the restarted script refuses any other variable it
-sees; info lists the environment's names); the caller's FERRATA_SCRUB_DENY, if set, is kept for the final scrub only; it refuses a Cargo configuration file in WORK, any folder
+sees; info lists the environment's names); it refuses a Cargo configuration file in WORK, any folder
 above it, or CARGO_HOME; its temporary files stay in WORK; it checks that src.tar is there before it cleans anything;
-and a failing `date`, `paste`, `strings`, seed write or removal, or log write inside a step fails the run. Every step's exit status is in
+and a failing `date`, `paste`, `strings`, seed write or removal, or log write in `info` or `checks` fails the run. Every step's exit status is in
 [`logs/steps.txt`](logs/steps.txt): all seven 0, then `ALL PASSED`. When a step fails or is skipped the script ends that
 file in `FAILED: <steps>` and exits non-zero (a failed write of that file fails the run too). The host gate refuses the
 record unless that file shows each step exiting 0, then `ALL PASSED`; unless `logs/info.log` binds the record's commit
@@ -40,14 +41,23 @@ commit has the recorded sha256); unless the committed `build.sh` is the one whos
 unless that commit's source has the release-journal test's rc3-bytes assertion and C-8's statements. The logs are
 complete (compile lines kept), with the paths written `<src>/` (the tree's copy), `<work>/`, `<toolchains>/` and
 `<home>/` and trailing blank lines dropped; the script removes its record, and exits 1, if any of those paths is left
-or the tree's `scripts/scrub_records.py --check-only` finds a machine path.
+or the tree's `scripts/scrub_records.py --check-only` finds a machine path (or a name the caller's deny rule matches).
 
 This is the script's third run. Two earlier runs (02:18-02:28Z and 02:55-03:04Z), each with an earlier version of the
 script (two reviews made its `env -i` restart independent of the caller's variables, kept the caller's scrub deny rule
-for the final scrub and checked every log write), gave the same seven sha256s: each run unpacked the archive afresh and
+for the final scrub and checked the log writes of `info` and `checks`), gave the same seven sha256s: each run unpacked the archive afresh and
 rebuilt everything in the same paths, and every binary came out byte for byte the same. Their records are in this
 branch's history (08d1c041, ead327bd). No deny rule was set for this run: the desktop's host name is too short to be
 one (the built-in checks for home directories and process paths applied).
+
+Not covered by this script (found by the last review, for the next rebuild; none of it applies to this run): a caller
+who deliberately runs it as `bash build.sh --clean-env ...` under an `env -i` of their own skips the restart, and the
+restarted script's check of its environment sees only variables with shell names (`compgen -e`), so a `CC_<target>`
+variable or an exported function would get through (an ordinary call, as this one, always restarts under `env -i`,
+which drops both), and the check's `|| true` would also hide a failing `grep`; the script's sha256 is taken at the info
+step, not at the start, so an edit during a run would be recorded as the script that ran (this one was not edited);
+and the deny rule's value, while not in the steps' environment, stays readable in the restarted shell's `/proc`
+environment to processes of the same user.
 
 | What | Command (SRC: the tree's copy) | Result |
 |---|---|---|
