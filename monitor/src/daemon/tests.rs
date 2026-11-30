@@ -640,8 +640,10 @@ struct Mempool {
     mined: Vec<B256>,
     /// Transactions of the same key mined elsewhere (they take nonces, none of the monitor's).
     foreign: u64,
-    /// The next `fail` sends answer with an error; `accept_failed`: the node took them all the same (a lost answer).
+    /// The next `fail` sends answer with an error (`fail_with`, else a reset connection); `accept_failed`: the node took
+    /// them all the same (a lost answer).
     fail: usize,
+    fail_with: Option<String>,
     accept_failed: bool,
     /// Every eth_sendRawTransaction, accepted or not: (hash, nonce).
     attempts: Vec<(B256, u64)>,
@@ -716,7 +718,7 @@ fn sending_rpc(pool: Arc<Mutex<Mempool>>) -> crate::stand_in::StandIn {
                     pool.known.insert(hash, serde_json::to_value(rpc_tx).unwrap());
                 }
                 if failing {
-                    return Err("the connection was reset".into());
+                    return Err(pool.fail_with.clone().unwrap_or_else(|| "the connection was reset".into()));
                 }
                 Ok(json!(hash))
             }
@@ -1016,7 +1018,12 @@ async fn a_send_whose_answer_is_lost_is_kept_and_its_nonce_driven() {
 /// it is replaced at its nonce whether or not the node knows it.
 #[tokio::test]
 async fn a_transaction_the_node_never_keeps_is_priced_again() {
-    let pool = Arc::new(Mutex::new(Mempool { fail: 3, accept_failed: false, ..Mempool::default() }));
+    let pool = Arc::new(Mutex::new(Mempool {
+        fail: 3,
+        fail_with: Some("transaction underpriced".into()),
+        accept_failed: false,
+        ..Mempool::default()
+    }));
     let (mut ctx, _log) = sending_ctx("never-kept", &pool);
     ctx.check_pending(&[conflicting_view()], T0 + 1, BLOCK).await.unwrap();
     let kept = ctx.store.inflight[&format!("cancel:{}", h(2))].clone();
@@ -1078,13 +1085,19 @@ async fn a_pause_that_does_not_land_is_asked_for_again() {
     assert!(ctx.store.paused_at.is_some());
     let landed = ctx.store.pause_landed.clone().expect("the landed pause is not kept for its recheck");
 
-    // A second review of the H1 fix: a reorganisation took the pause away (the vault is not frozen at a block after
-    // it): wanted again, sent again by the same poll, with a critical pause-undone.
+    // The freeze authority lifts the pause (the vault no longer frozen), its transaction still in the chain: a lift,
+    // not a reorganisation; nothing is sent again (a fresh review of these fixes).
     pool.lock().unwrap().frozen_until = 0;
     ctx.cfg.confirmations = 0;
     let before = ctx.store.inflight.len();
     ctx.poll().await.unwrap();
     assert!(landed.0 <= 100, "the stand-in's head is block 100");
+    assert!(!std::fs::read_to_string(&log).unwrap_or_default().contains("\"pause-undone\""), "a lift was undone");
+    assert_eq!(ctx.store.inflight.len(), before, "a lifted pause was sent again");
+    // A second review of the H1 fix: a reorganisation took the pause away (its transaction no longer in the chain):
+    // wanted again, sent again by the same poll, with a critical pause-undone.
+    pool.lock().unwrap().mined.clear();
+    ctx.poll().await.unwrap();
     assert!(std::fs::read_to_string(&log).unwrap_or_default().contains("\"pause-undone\""));
     assert_eq!(ctx.store.inflight.len(), before + 1, "the pause was not sent again");
 }
@@ -1190,6 +1203,11 @@ async fn a_stored_digest_that_is_not_the_events_journal_is_never_passed() {
     assert_eq!(ctx.store.next_block, 95, "the logs from the submission are not read again");
     let alerts = std::fs::read_to_string(&log).unwrap_or_default();
     assert!(alerts.contains("\"journal-mismatch\""), "{alerts}");
+    // The same mismatch at the next pass: the logs are not rewound again (a fresh review: every poll rewound them).
+    ctx.store.next_block = 200;
+    pass_reply(&rpc, Some(stored(digest_of(&crate::chain::checkpoint_journal(&binding(), &other)), Address::ZERO)));
+    ctx.check_pending(&[conflicting_view()], T0 + 4, BLOCK + 3).await.unwrap();
+    assert_eq!(ctx.store.next_block, 200, "the logs were rewound again for the same mismatch");
 }
 
 /// A second review of the H3 fix: the revocation recheck runs in every poll (not only when called by a test), and a
@@ -1250,4 +1268,82 @@ async fn a_failed_send_is_sent_again_at_the_next_look() {
     // Taken: not sent again before RESEND_AFTER.
     ctx.drive_in_flight(T0 + 3).await.unwrap();
     assert_eq!(pool.lock().unwrap().attempts.len(), 2);
+}
+
+/// A fresh review of these fixes (its High): a send the node refused for anything but its price (no funds) was priced
+/// again every 24 s up to the ceiling, where nothing was sent again: the top-up met a raised price, then a nonce no
+/// transaction filled. A non-price refusal now keeps the fees and the transaction is sent again as it is; at the
+/// ceiling, one the node does not hold is still sent again as it is, and the ceiling is paged every hour.
+#[tokio::test]
+async fn a_send_refused_for_no_funds_keeps_its_fees_and_is_sent_again_at_the_ceiling() {
+    let pool = Arc::new(Mutex::new(Mempool {
+        fail: 100,
+        fail_with: Some("insufficient funds for gas * price + value".into()),
+        ..Mempool::default()
+    }));
+    let (mut ctx, log) = sending_ctx("no-funds", &pool);
+    ctx.check_pending(&[conflicting_view()], T0 + 1, BLOCK).await.unwrap();
+    let duty = format!("cancel:{}", h(2));
+    let kept = ctx.store.inflight[&duty].clone();
+    assert!(kept.send_failed && !kept.price_refused);
+    // Long past REPLACE_AFTER, the node never holding it: sent again as it is, the same transaction and fees.
+    for step in 0..3 {
+        {
+            let f = ctx.store.inflight.get_mut(&duty).unwrap();
+            (f.sent_at, f.tried_at) = (0, 0);
+        }
+        ctx.drive_in_flight(T0 + 30 + step).await.unwrap();
+        let f = &ctx.store.inflight[&duty];
+        assert_eq!(
+            (f.hashes.len(), f.max_fee_per_gas),
+            (1, kept.max_fee_per_gas),
+            "priced again after a no-funds refusal"
+        );
+    }
+    let attempts = pool.lock().unwrap().attempts.clone();
+    assert_eq!(attempts.len(), 4);
+    assert!(attempts.iter().all(|a| *a == (kept.hashes[0], 0)), "{attempts:?}");
+    // At the ceiling, a transaction the node dropped (here: one refused for its price, so priced again were there
+    // room): the ceiling is paged, and it is still sent again as it is.
+    ctx.chain.max_fee_per_gas = kept.max_fee_per_gas;
+    {
+        let f = ctx.store.inflight.get_mut(&duty).unwrap();
+        (f.sent_at, f.tried_at, f.price_refused) = (0, 0, true);
+    }
+    ctx.drive_in_flight(T0 + 40).await.unwrap();
+    assert_eq!(pool.lock().unwrap().attempts.len(), 5, "at the ceiling nothing was sent again");
+    assert_eq!(ctx.store.inflight[&duty].hashes.len(), 1);
+    assert!(std::fs::read_to_string(&log).unwrap_or_default().contains("\"transaction-at-fee-ceiling\""));
+}
+
+/// A fresh review of these fixes: the cancellation's booking, made at the next look, went onto a resubmission of the
+/// state read in the same poll after it, so the new candidate was marked cancelled and then raised a false
+/// cancellation-undone. Only a submission from before the cancellation's block is marked cancelled by it.
+#[tokio::test]
+async fn a_cancellation_booked_late_is_not_put_on_a_later_resubmission() {
+    let (mut ctx, _rpc, _log) = fixture("late-booking");
+    let k = h(2).to_string();
+    let via = crate::logos_send::Via::Plain;
+    ctx.store.candidates.get_mut(&k).unwrap().submitted_log = Some((106, 0));
+    ctx.cancelled(&k, json!({}), B256::repeat_byte(0x55), 105, T0, &via, T0).await.unwrap();
+    assert_eq!(ctx.store.candidates[&k].status, Status::Pending, "a resubmission after it was marked cancelled");
+    ctx.store.candidates.get_mut(&k).unwrap().submitted_log = Some((95, 0));
+    ctx.cancelled(&k, json!({}), B256::repeat_byte(0x55), 105, T0, &via, T0).await.unwrap();
+    assert_eq!(ctx.store.candidates[&k].status, Status::CancelledByUs);
+}
+
+/// A fresh review of these fixes: a kept transaction of another key (the monitor restarted on this state file with
+/// another watcher key) is dropped and said, and holds no nonce of this key's.
+#[tokio::test]
+async fn a_kept_transaction_of_another_key_is_dropped() {
+    let pool = Arc::new(Mutex::new(Mempool::default()));
+    let (mut ctx, log) = sending_ctx("another-key", &pool);
+    ctx.check_pending(&[conflicting_view()], T0 + 1, BLOCK).await.unwrap();
+    let duty = format!("cancel:{}", h(2));
+    ctx.store.inflight.get_mut(&duty).unwrap().from = Some(Address::with_last_byte(0x77));
+    ctx.store.inflight.get_mut(&duty).unwrap().nonce = 5;
+    assert_eq!(ctx.min_nonce(), 0, "another key's record holds this key's nonces");
+    ctx.drive_in_flight(T0 + 2).await.unwrap();
+    assert!(ctx.store.inflight.is_empty());
+    assert!(std::fs::read_to_string(&log).unwrap_or_default().contains("\"transaction-of-another-key\""));
 }

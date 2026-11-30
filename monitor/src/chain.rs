@@ -234,6 +234,16 @@ pub struct InFlight {
     /// again at the next look, not a slot later, if the node does not know it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub send_failed: bool,
+    /// The node refused its last send for its price (underpriced, below the base fee): priced again REPLACE_AFTER after
+    /// its fees were first sent, though the node does not hold it. A refusal for anything else (no funds) keeps the
+    /// fees: raising them at every refusal took them to the ceiling, where nothing was sent again (a fresh review of
+    /// these fixes).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub price_refused: bool,
+    /// The account that signed it: a record of another key (the monitor restarted on this state file with another
+    /// watcher key) holds no nonce of this one's and is dropped, alerted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<Address>,
     /// The alert fields the daemon raises with the outcome (the candidate and the reason, the pause's cause).
     #[serde(default)]
     pub alert: serde_json::Value,
@@ -270,6 +280,20 @@ pub const RESEND_AFTER: u64 = 12;
 
 /// The default ceiling of `maxFeePerGas`, for a first send and for every replacement (`--max-fee-per-gas`): 1,000 gwei.
 pub const DEFAULT_MAX_FEE_PER_GAS: u128 = 1_000_000_000_000;
+
+/// Whether a send's error is a refusal for its price (geth's, anvil's and providers' wordings): the one kind a higher
+/// fee answers.
+pub fn price_refusal(e: &anyhow::Error) -> bool {
+    let m = format!("{e:#}").to_lowercase();
+    ["underpriced", "base fee", "fee cap", "feecap", "price too low", "tip too low", "fee too low"]
+        .iter()
+        .any(|w| m.contains(w))
+}
+
+/// The block a transaction is in on the node's chain now, if any (its receipt's).
+pub async fn receipt_block(p: &DynProvider, hash: B256) -> Result<Option<u64>> {
+    Ok(p.get_transaction_receipt(hash).await?.and_then(|r| r.block_number))
+}
 
 /// A fee field raised for a replacement: 12.5% more, rounded up (nodes refuse a replacement below 10% more on both).
 pub fn bumped(fee: u128) -> u128 {
@@ -725,6 +749,8 @@ impl Chain {
             sent_at: wall,
             tried_at: wall,
             send_failed: false,
+            price_refused: false,
+            from: Some(from),
             alert: serde_json::Value::Null,
         };
         f.hashes.push(self.sign(&f).await?.0);
@@ -796,6 +822,7 @@ impl Chain {
         next.sent_at = wall;
         next.tried_at = wall;
         next.send_failed = false;
+        next.price_refused = false;
         Ok(Some(next))
     }
 

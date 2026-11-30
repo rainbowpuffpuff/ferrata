@@ -410,8 +410,11 @@ impl Ctx {
         self.store.paused_at = Some(time);
         // Read again until it is --reorg-margin blocks deep: a reorganisation that takes it away makes it wanted again
         // (a review of the H1 fix).
-        self.store.pause_landed =
-            Some((block, f.get("why").and_then(serde_json::Value::as_str).unwrap_or("").to_owned()));
+        self.store.pause_landed = Some((
+            block,
+            f.get("why").and_then(serde_json::Value::as_str).unwrap_or("").to_owned(),
+            format!("{tx:#x}"),
+        ));
         self.store.pause_wanted = None;
         self.save()?;
         f["tx"] = json!(format!("{tx:#x}"));
@@ -426,7 +429,14 @@ impl Ctx {
     /// The nonce a new plain transaction may take at the lowest: above every one this monitor holds in flight (a review
     /// of the H1 fix: one the node dropped, or a stale backend's answer, must not hand its number to another duty).
     fn min_nonce(&self) -> u64 {
-        self.store.inflight.values().map(|f| f.nonce.saturating_add(1)).max().unwrap_or(0)
+        let me = self.chain.me;
+        self.store
+            .inflight
+            .values()
+            .filter(|f| f.from.is_none_or(|a| Some(a) == me))
+            .map(|f| f.nonce.saturating_add(1))
+            .max()
+            .unwrap_or(0)
     }
 
     /// Keeps the plain transaction made ready for `duty` (with the fields its outcome is alerted with) on disk, then
@@ -444,6 +454,7 @@ impl Ctx {
             // Kept, and sent again at the next look (a watcher without gas money cancels at the poll after it is funded).
             if let Some(kept) = self.store.inflight.get_mut(duty) {
                 kept.send_failed = true;
+                kept.price_refused = crate::chain::price_refusal(&e);
             }
             self.save()?;
             return Err(e);
@@ -488,6 +499,20 @@ impl Ctx {
         duties.sort();
         for (_, duty) in duties {
             let Some(f) = self.store.inflight.get(&duty).cloned() else { continue };
+            if f.from.is_some_and(|a| Some(a) != self.chain.me) {
+                // Signed by another key than this monitor's (a restart with another watcher key on this state file):
+                // it holds none of this key's nonces. Dropped, said; its duty is decided again.
+                self.store.inflight.remove(&duty);
+                self.save()?;
+                self.raise(
+                    None,
+                    Level::Warn,
+                    "transaction-of-another-key",
+                    now,
+                    json!({ "duty": duty, "nonce": f.nonce, "from": f.from, "me": self.chain.me }),
+                );
+                continue;
+            }
             let landing = match self.chain.landing(&f).await {
                 Ok(l) => l,
                 Err(e) => {
@@ -527,64 +552,73 @@ impl Ctx {
                     // the H1 fix).
                     let due = |t: u64| if t > wall.saturating_add(60) { 0 } else { t };
                     let (sent_at, tried_at) = (due(f.sent_at), due(f.tried_at.max(f.sent_at)));
-                    if wall < sent_at.saturating_add(REPLACE_AFTER) {
-                        // Not one of its transactions reached the node, or the node dropped them: the latest is sent
-                        // again as it is (same nonce, fees and hash), a slot after the last try.
-                        // A failed send at the next look (not in the second it failed: the poll that failed it pages
-                        // that once), any other a slot after its last try.
-                        let due = (f.send_failed && wall > f.tried_at) || wall >= tried_at.saturating_add(RESEND_AFTER);
-                        if due && !self.chain.known(&f).await.unwrap_or(true) {
-                            let mut g = f.clone();
-                            g.tried_at = wall;
-                            self.store.inflight.insert(duty.clone(), g.clone());
-                            self.save()?;
-                            let sent = self.chain.transmit(&f).await;
-                            if let Err(e) = &sent {
-                                self.drive_failed(&duty, &f, "send again", e, now);
-                            }
-                            g.send_failed = sent.is_err();
-                            self.store.inflight.insert(duty.clone(), g);
-                            self.save()?;
-                        }
-                        continue;
-                    }
-                    // Unmined for REPLACE_AFTER at these fees, whether or not the node keeps it: priced again (one the
-                    // node refuses as underpriced is never kept, and sending it as it is would hold its nonce for good).
-                    match self.chain.replacement(&f, wall).await {
-                        Ok(Some(next)) => {
-                            // Kept before it is sent, as a first send: a lost answer must not lose the higher fees.
-                            let fields = json!({ "duty": duty, "nonce": next.nonce,
-                                                 "tx": next.hashes.last().map(|h| format!("{h:#x}")),
-                                                 "maxFeePerGas": next.max_fee_per_gas.to_string(),
-                                                 "maxPriorityFeePerGas": next.max_priority_fee_per_gas.to_string() });
-                            self.store.inflight.insert(duty.clone(), next.clone());
-                            self.save()?;
-                            match self.chain.transmit(&next).await {
-                                Ok(()) => self.raise(None, Level::Warn, "transaction-replaced", now, fields),
-                                Err(e) => {
-                                    self.drive_failed(&duty, &next, "replace", &e, now);
-                                    if let Some(kept) = self.store.inflight.get_mut(&duty) {
-                                        kept.send_failed = true;
+                    let known = self.chain.known(&f).await.unwrap_or(true);
+                    // Priced again: a transaction the node holds, unmined at its fees for REPLACE_AFTER, or one it
+                    // refused for its price (never kept, it would hold its nonce for good as it is). One refused for
+                    // anything else (no funds) keeps its fees: raised at every refusal they reached the ceiling, where
+                    // nothing was sent again, and a top-up met a raised price (a fresh review of these fixes).
+                    if wall >= sent_at.saturating_add(REPLACE_AFTER) && (known || f.price_refused) {
+                        match self.chain.replacement(&f, wall).await {
+                            Ok(Some(next)) => {
+                                // Kept before it is sent, as a first send: a lost answer must not lose the higher fees.
+                                let fields = json!({ "duty": duty, "nonce": next.nonce,
+                                                     "tx": next.hashes.last().map(|h| format!("{h:#x}")),
+                                                     "maxFeePerGas": next.max_fee_per_gas.to_string(),
+                                                     "maxPriorityFeePerGas": next.max_priority_fee_per_gas.to_string() });
+                                self.store.inflight.insert(duty.clone(), next.clone());
+                                self.save()?;
+                                match self.chain.transmit(&next).await {
+                                    Ok(()) => self.raise(None, Level::Warn, "transaction-replaced", now, fields),
+                                    Err(e) => {
+                                        self.drive_failed(&duty, &next, "replace", &e, now);
+                                        if let Some(kept) = self.store.inflight.get_mut(&duty) {
+                                            kept.send_failed = true;
+                                            kept.price_refused = crate::chain::price_refusal(&e);
+                                        }
+                                        self.save()?;
                                     }
-                                    self.save()?;
                                 }
+                                continue;
+                            }
+                            Ok(None) => {
+                                // At the ceiling: paged every hour while it lasts; and still sent as it is below when
+                                // the node does not hold it.
+                                let mut g = f.alert.clone();
+                                g["duty"] = json!(duty);
+                                g["nonce"] = json!(f.nonce);
+                                g["maxFeePerGas"] = json!(f.max_fee_per_gas.to_string());
+                                g["next"] = json!("raise --max-fee-per-gas, or send the call by hand at this nonce");
+                                self.alert_once(
+                                    format!("fee-ceiling:{duty}:{}:{}", f.nonce, now / 3_600),
+                                    Level::Critical,
+                                    "transaction-at-fee-ceiling",
+                                    now,
+                                    g,
+                                );
+                            }
+                            Err(e) => {
+                                self.drive_failed(&duty, &f, "replace", &e, now);
+                                continue;
                             }
                         }
-                        Ok(None) => {
-                            let mut g = f.alert.clone();
-                            g["duty"] = json!(duty);
-                            g["nonce"] = json!(f.nonce);
-                            g["maxFeePerGas"] = json!(f.max_fee_per_gas.to_string());
-                            g["next"] = json!("raise --max-fee-per-gas, or send the call by hand at this nonce");
-                            self.alert_once(
-                                format!("fee-ceiling:{duty}:{}:{}", f.nonce, f.max_fee_per_gas),
-                                Level::Critical,
-                                "transaction-at-fee-ceiling",
-                                now,
-                                g,
-                            );
+                    }
+                    // Not one of its transactions reached the node, or the node dropped them: the latest is sent again
+                    // as it is (same nonce, fees and hash), at the next look after a failed send (not in the second it
+                    // failed: the poll that failed it paged that once), otherwise a slot after its last try.
+                    let resend = (f.send_failed && wall > f.tried_at) || wall >= tried_at.saturating_add(RESEND_AFTER);
+                    if !known && resend {
+                        let mut g = f.clone();
+                        g.tried_at = wall;
+                        self.store.inflight.insert(duty.clone(), g.clone());
+                        self.save()?;
+                        let sent = self.chain.transmit(&f).await;
+                        if let Err(e) = &sent {
+                            self.drive_failed(&duty, &f, "send again", e, now);
+                            g.price_refused = crate::chain::price_refusal(e);
                         }
-                        Err(e) => self.drive_failed(&duty, &f, "replace", &e, now),
+                        g.send_failed = sent.is_err();
+                        self.store.inflight.insert(duty.clone(), g);
+                        self.save()?;
                     }
                 }
             }
@@ -631,7 +665,10 @@ impl Ctx {
     ) -> Result<()> {
         // Cancellations by anyone in blocks before this one (this one is in the store's events once read).
         let earlier = self.store.cancels_before(k, block);
-        if let Some(t) = self.store.candidates.get_mut(k) {
+        // The tracked entry is the submission this cancellation ended only if that submission came before it: a
+        // resubmission read in the same poll is another candidate, decided on its own (marking it cancelled raised a
+        // false cancellation-undone: a fresh review of these fixes).
+        if let Some(t) = self.store.candidates.get_mut(k).filter(|t| t.submitted_log.is_none_or(|(b, _)| b <= block)) {
             t.status = Status::CancelledByUs;
             t.cancel_tx = Some(format!("{tx:#x}"));
             t.cancelled_at = Some(time);
@@ -787,12 +824,9 @@ impl Ctx {
             now,
             json!({ "finalHeight": height, "since": since, "seconds": now - since }),
         );
-        let mut recently = self.store.paused_at.is_some_and(|t| now < t + WATCHER_PAUSE);
-        // A pause this monitor sent that a reorganisation took away is no pause: the vault is asked (a review of the H1
-        // fix).
-        if recently && self.policy.rule == Rule::A && self.chain.checkpoints_frozen_until().await? <= now {
-            recently = false;
-        }
+        // A pause a reorganisation took away is sent again by `recheck_pause`; one the freeze authority lifted stays
+        // lifted for the rest of the pause's 12 hours.
+        let recently = self.store.paused_at.is_some_and(|t| now < t + WATCHER_PAUSE);
         if self.policy.rule == Rule::A && !recently {
             self.pause(now, "final tier stalled").await?;
         }
@@ -902,31 +936,6 @@ impl Ctx {
                     self.store.candidates.insert(k, t);
                     continue;
                 }
-                Some(onchain)
-                    if matches!(self.journal,
-                        Journal::Known(b) if !crate::chain::journal_digest_matches(&b, &t.candidate, &onchain)) =>
-                {
-                    // The vault's candidate at this state is not the submission whose fields this monitor would judge
-                    // (an independent review's M1): a log left out, a replacement, or an inconsistent read. Never a
-                    // pass on another candidate's fields: critical, no decision, and the logs from the submission on
-                    // are read again at the next poll.
-                    self.alert_once(
-                        format!("journal-mismatch:{k}:{}", hex::encode(onchain.journal_digest.0)),
-                        Level::Critical,
-                        "journal-mismatch",
-                        now,
-                        json!({ "newState": k, "block": block, "storedDigest": onchain.journal_digest,
-                                "tipId": onchain.tip_id, "tipHash": onchain.tip_hash,
-                                "eventTipId": t.candidate.tip_id, "eventTipHash": t.candidate.tip_hash,
-                                "next": "the logs are read again from the submission; nothing is passed meanwhile" }),
-                    );
-                    if let Some((at, _)) = t.submitted_log {
-                        self.store.next_block = self.store.next_block.min(at);
-                    }
-                    t.verdict = None;
-                    self.store.candidates.insert(k, t);
-                    continue;
-                }
                 Some(onchain) => {
                     t.candidate.submitted_at = onchain.submitted_at;
                     t.candidate.delta_at_submit = onchain.delta_at_submit;
@@ -938,6 +947,34 @@ impl Ctx {
                         t.status = Status::Stale;
                         self.store.candidates.insert(k, t);
                         continue;
+                    }
+                    if let Journal::Known(b) = self.journal {
+                        if !crate::chain::journal_digest_matches(&b, &t.candidate, &onchain) {
+                            // The vault's candidate at this state is not the submission whose fields this monitor would
+                            // judge (an independent review's M1): a log left out, a replacement, or an inconsistent
+                            // read. Never a pass on another candidate's fields: critical, no decision, and the logs from
+                            // the submission on read again once per stored digest (rewound at every poll, the scan
+                            // grew without bound: a fresh review of these fixes).
+                            let fact = format!("journal-mismatch:{k}:{}", hex::encode(onchain.journal_digest.0));
+                            if !self.store.alerted.contains(&fact) {
+                                if let Some((at, _)) = t.submitted_log {
+                                    self.store.next_block = self.store.next_block.min(at);
+                                }
+                            }
+                            self.alert_once(
+                                fact,
+                                Level::Critical,
+                                "journal-mismatch",
+                                now,
+                                json!({ "newState": k, "block": block, "storedDigest": onchain.journal_digest,
+                                        "tipId": onchain.tip_id, "tipHash": onchain.tip_hash,
+                                        "eventTipId": t.candidate.tip_id, "eventTipHash": t.candidate.tip_hash,
+                                        "next": "the logs are read again from the submission; nothing is passed meanwhile" }),
+                            );
+                            t.verdict = None;
+                            self.store.candidates.insert(k, t);
+                            continue;
+                        }
                     }
                     if t.status == Status::CancelledByUs {
                         self.alert_once(
@@ -1121,17 +1158,20 @@ impl Ctx {
     /// Reads this monitor's last pause again at `block` until it is `--reorg-margin` blocks deep: one a reorganisation
     /// took away is wanted again ([`Store::pause_wanted`], sent at this poll), with a critical `pause-undone`.
     async fn recheck_pause(&mut self, block: u64, now: u64) {
-        let Some((at, why)) = self.store.pause_landed.clone() else { return };
+        let Some((at, why, tx)) = self.store.pause_landed.clone() else { return };
         if block < at {
             return;
         }
-        match self.chain.checkpoints_frozen_until_at(block).await {
-            Ok(until) if until > now => {
+        // Its own transaction, not the vault's frozen-until: a freeze authority that lifts the pause sets that too, and
+        // a lift is not a reorganisation (a fresh review of these fixes: the lift was undone by a new pause).
+        let Ok(hash) = tx.parse::<alloy::primitives::B256>() else { return };
+        match crate::chain::receipt_block(&self.chain.p, hash).await {
+            Ok(Some(_)) => {
                 if block > at.saturating_add(self.cfg.reorg_margin) {
                     self.store.pause_landed = None;
                 }
             }
-            Ok(until) => {
+            Ok(None) => {
                 self.store.pause_landed = None;
                 self.store.pause_wanted = Some(why.clone());
                 self.alert_once(
@@ -1139,8 +1179,8 @@ impl Ctx {
                     Level::Critical,
                     "pause-undone",
                     now,
-                    json!({ "pausedAt": at, "block": block, "frozenUntil": until, "why": why,
-                            "next": "the pause is sent again" }),
+                    json!({ "pausedAt": at, "block": block, "tx": tx, "why": why,
+                            "next": "its transaction is no longer in the chain: the pause is sent again" }),
                 );
             }
             Err(e) => self.alert_once(
