@@ -8,8 +8,9 @@ Reads only, then starts (nothing is sent to Sepolia by this command; the service
      configuration gives for that vault (/var/lib/ferrata/bridge/params.json, ferrata-bridge-configure);
   2. the vault's deployment block (a binary search on eth_getCode), the events' first block for relayer and monitor;
   3. the watcher's and the relayer's Sepolia balances (a warning if one holds nothing: it could not send);
-     on LEZ v0.4.0, the checkpoint-fee recipient, and the relayer's gas ceiling for a release: a FERRATA_MAX_GAS line in
-     bridge.env below the padded gas of the vault's first release under Amsterdam's rules is refused (below);
+     on LEZ v0.4.0, the checkpoint-fee recipient, and the relayer's gas ceiling for a release, taken where systemd takes
+     it (bridge.env's FERRATA_MAX_GAS, else the installed unit's and its drop-ins'): one below the padded node estimate
+     allowed for the vault's first release under Amsterdam's rules, or none at all, is refused (below);
   4. /etc/ferrata/bridge.env, then `systemctl enable --now` ferrata-bridge-relayer, -monitor and -prover.
 --dry: the checks only. The LEZ side's Init (pairing: the bridge program reads the vault's slot 2 under a finalized
 Sepolia header the zone's light-client instance holds) can only follow the vault (ferrata-bridge-lez-init).
@@ -28,19 +29,38 @@ PARAMS = os.path.join(BRIDGE_DIR, "params.json")
 CONFIG = os.path.join(BRIDGE_DIR, "config.json")  # crown-driver config-id: the vault, configId, preimage, controls
 ADDRESSES = os.path.join(BRIDGE_DIR, "addresses.json")
 ENV = os.environ.get("FERRATA_BRIDGE_ENV", "/etc/ferrata/bridge.env")
+# The relayer's unit as installed (install-bridge.sh), and its drop-ins beside it (<unit>.d/*.conf): their Environment=
+# lines are where FERRATA_MAX_GAS comes from when bridge.env has none.
+RELAYER_UNIT = os.environ.get("FERRATA_RELAYER_UNIT", "/etc/systemd/system/ferrata-bridge-relayer.service")
 UNITS = ["ferrata-bridge-relayer.service", "ferrata-bridge-monitor.service", "ferrata-bridge-prover.service"]
-# The relayer's gas ceiling for a release (ferrata-relayer --max-gas, FERRATA_MAX_GAS): the node's estimate x 1.3 +
-# 20,000 must fit it, or the release is refused for good. The v0.4.0 vault's first release used 908,958 gas under
-# Amsterdam's rules, which Sepolia runs (e2e/runs/zone-bridge-v040-realcl/manifest.json, release-0); the relayer's own
-# default, 1,000,000, refuses it. Its unit sets 1,300,000 (ferrata-bridge-relayer.service); a FERRATA_MAX_GAS line in
-# bridge.env replaces that.
+# The relayer's gas ceiling for a release (ferrata-relayer --max-gas, FERRATA_MAX_GAS): the node's eth_estimateGas x 1.3
+# + 20,000 must fit it, or the release is refused for good. What the ceiling must admit for the v0.4.0 vault's first
+# release on Sepolia, which runs Amsterdam's rules, rests on three figures:
+# - 908,958 gas used by that release on the real-consensus-layer devnet under Amsterdam's rules (reth v2.11.0;
+#   e2e/runs/zone-bridge-v040-realcl/manifest.json, release-0): a fresh recipient, the checkpoint fee's first credits,
+#   and no relay fee (its forge script sent it);
+# - 30,000 for what the live release adds, the relay fee paid to the relayer: one value call to an existing account
+#   (EIP-8038's cold account access 3,000 and account write 9,000, and the 9,000 of a value call, rounded up);
+# - 5% for the node's estimate above the gas used: Sepolia's node estimated the two releases it priced 2.9% and 4.2%
+#   above their gas used (vault/GAS.md, rows 13 and 14).
+# So an estimate of up to 985,906 gas, padded 1,301,677: the least ceiling allowed here. The relayer's own default,
+# 1,000,000, is below it; its unit sets 1,400,000 (ferrata-bridge-relayer.service); a FERRATA_MAX_GAS line in bridge.env
+# replaces that.
 FIRST_RELEASE_GAS = 908_958
-UNIT_MAX_GAS = 1_300_000
+RELAY_FEE_PAYMENT_GAS = 30_000
+ESTIMATE_MARGIN_PERCENT = 5
+UNIT_MAX_GAS = 1_400_000
+RELAYER_BUILT_IN_MAX_GAS = 1_000_000  # cli/src/relayerd.rs: --max-gas's default, when nothing sets FERRATA_MAX_GAS
 
 
 def padded(gas):
     """The gas limit ferrata-relayer sends a call with: the estimate x 1.3 + 20,000 (cli/src/relayerd.rs, with_gas)."""
     return gas * 13 // 10 + 20_000
+
+
+def release_estimate():
+    """The largest node estimate allowed for the vault's first live release (above): 985,906."""
+    return -(-(FIRST_RELEASE_GAS + RELAY_FEE_PAYMENT_GAS) * (100 + ESTIMATE_MARGIN_PERCENT) // 100)
 
 
 def call(rpc, method, params):
@@ -86,14 +106,63 @@ def configured_prover():
 
 
 def env_max_gas():
-    """The FERRATA_MAX_GAS of bridge.env (its last setting, as systemd reads the file), or None. The relayer's unit takes
-    it from that file only, never from this shell's environment."""
+    """The FERRATA_MAX_GAS of bridge.env as systemd's EnvironmentFile= reads it (the relayer's unit takes it from that
+    file, never from this shell's environment), or None: the last assignment counts; blanks around a line and around
+    its "=" and one pair of quotes around the value go; empty lines and those starting with # or ; are comments. A line
+    that names FERRATA_MAX_GAS some other way (`export FERRATA_MAX_GAS=...`, `FERRATA_MAX_GAS` alone) is returned
+    whole, so the caller refuses it rather than guess what systemd made of it (a second reviewer, round 2 L-3)."""
     value = None
     if os.path.isfile(ENV):
         with open(ENV) as f:
-            for line in f:
-                if line.startswith("FERRATA_MAX_GAS="):
-                    value = line.split("=", 1)[1].strip()
+            for raw in f:
+                line = raw.strip()
+                if not line or line[0] in "#;" or "FERRATA_MAX_GAS" not in line:
+                    continue
+                key, eq, val = line.partition("=")
+                if not eq or key.strip() != "FERRATA_MAX_GAS":
+                    value = line
+                    continue
+                val = val.strip()
+                if len(val) >= 2 and val[0] == val[-1] and val[0] in "\"'":
+                    val = val[1:-1]
+                value = val
+    return value
+
+
+def unit_max_gas():
+    """The FERRATA_MAX_GAS the installed relayer unit and its drop-ins set (Environment=, the last assignment counting
+    and an empty Environment= clearing the list, as systemd reads them), or None when they set none (a unit from before
+    this tree's, for one: a second reviewer, round 2 L-2)."""
+    import glob
+    import shlex
+    value = None
+    files = [RELAYER_UNIT] + sorted(glob.glob(RELAYER_UNIT + ".d/*.conf"))
+    for path in files:
+        if not os.path.isfile(path):
+            continue
+        section = None
+        with open(path) as f:
+            for raw in f:
+                line = raw.strip()
+                if not line or line[0] in "#;":
+                    continue
+                if line.startswith("["):
+                    section = line
+                    continue
+                key, eq, val = line.partition("=")
+                if section != "[Service]" or not eq or key.strip() != "Environment":
+                    continue
+                if not val.strip():
+                    value = None
+                    continue
+                try:
+                    words = shlex.split(val)
+                except ValueError:
+                    words = []
+                for w in words:
+                    name, eq2, v = w.partition("=")
+                    if eq2 and name == "FERRATA_MAX_GAS":
+                        value = v
     return value
 
 
@@ -148,12 +217,27 @@ def main():
         if not re.fullmatch(r"0x[0-9a-fA-F]{40}", prover) or int(prover, 16) == 0:
             stop("LEZ v0.4.0 requires FERRATA_CHECKPOINT_PROVER in the environment or bridge.env to be a nonzero "
                  f"20-byte address (0x and 40 hex digits), not {prover or 'unset'!r}")
-        need, max_gas = padded(FIRST_RELEASE_GAS), env_max_gas()
-        if max_gas is not None and (not re.fullmatch(r"[0-9]+", max_gas) or int(max_gas) < need):
-            stop(f"{ENV} sets FERRATA_MAX_GAS={max_gas!r}: the relayer would refuse the vault's first release (908,958 "
-                 f"gas under Amsterdam's rules, sent with a limit of up to {need}); remove the line (the relayer's unit "
-                 f"sets {UNIT_MAX_GAS}) or set a whole number of at least {need}")
-        out["relayer_max_gas"] = int(max_gas) if max_gas is not None else UNIT_MAX_GAS
+        estimate = release_estimate()
+        need = padded(estimate)
+        why = (f"the relayer could refuse the vault's first release, whose node estimate is put at up to {estimate} gas "
+               f"({FIRST_RELEASE_GAS} used on the Amsterdam devnet, {RELAY_FEE_PAYMENT_GAS} for the relay fee's payment, "
+               f"{ESTIMATE_MARGIN_PERCENT}% for the estimate over the gas used), sent with a limit of up to {need}")
+        # Where the relayer will take its ceiling from, as systemd builds its environment: bridge.env (EnvironmentFile=)
+        # over the unit's and its drop-ins' Environment=, over the relayer's built-in default.
+        max_gas, source = env_max_gas(), ENV
+        if max_gas is None:
+            max_gas, source = unit_max_gas(), RELAYER_UNIT
+        if max_gas is None:
+            stop(f"neither {ENV} nor the relayer's unit {RELAYER_UNIT} (with its drop-ins) sets FERRATA_MAX_GAS, so the "
+                 f"relayer would run at its built-in {RELAYER_BUILT_IN_MAX_GAS}: {why}; install this tree's unit "
+                 f"(install-bridge.sh: {UNIT_MAX_GAS}) or set a whole number of at least {need} in {ENV}")
+        if not re.fullmatch(r"[0-9]+", max_gas) or int(max_gas) < need:
+            stop(f"{source} gives the relayer FERRATA_MAX_GAS {max_gas!r} (as systemd reads the file): {why}; "
+                 + (f"remove the line (the relayer's unit sets {UNIT_MAX_GAS}) or set" if source == ENV else
+                    f"install this tree's unit (install-bridge.sh: {UNIT_MAX_GAS}), or set in {ENV}")
+                 + f" a whole number of at least {need}")
+        out["relayer_max_gas"] = int(max_gas)
+        out["relayer_max_gas_from"] = source
     if a.dry:
         print(json.dumps({"ok": True, "dry": True, **out}))
         return

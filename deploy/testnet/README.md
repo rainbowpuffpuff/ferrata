@@ -240,6 +240,9 @@ the claim's own `sendTransaction` through `/rpc` is in the access log with its a
 - `python3 -I deploy/testnet/tests/test_lez_import.py`: `ferrata-bridge-lez-import`'s lock with a stand-in day-one tool:
   the timer's run (`--wait 0`) does nothing while another run holds it, a run by hand waits for it, and a second run
   leaves the first one's signed-transaction directory alone.
+- `python3 -I deploy/testnet/tests/test_live_roundtrip.py`: [`V040-LIVE-ROUNDTRIP.md`](V040-LIVE-ROUNDTRIP.md)'s own
+  shell, taken from its text: every block parses, and its checks run on recorded CLI output (the burn plan's check on
+  two recorded private burn plans: passes on them, stops on another recipient, amount, token, holder or program).
 - `deploy/testnet/checkpoint-chain/build.sh SRC`: realblocks' `tests/chained.rs` (two chained checkpoints end at the
   state of one over the same blocks); with `FERRATA_LEZ_TAG=v0.4.0`, the test and the build with checkpoint/'s feature
   `lez-0-4-0` (`deploy/testnet/tests/test_bridge_tag.py`'s `ChainBuildTag`; the tool prints its layout).
