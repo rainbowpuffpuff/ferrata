@@ -106,15 +106,38 @@ instance: `Open` with the update, `Miller`, `Finish`. This is the step that uses
 checks the update's aggregate signature by the committee the instance holds. Wait until the instance's newest record
 is at or above `B` (`"$D" status`, or the updater's journal).
 
-### 2.4 The deposit root on LEZ: **SENDS on LEZ** (the operator; LEZ fees)
+### 2.4 The deposit root on LEZ: **SENDS on LEZ** (the operator's key; LEZ fees)
+
+`ferrata-bridge-lez-import` reads the vault's slots 0 and 1 with `eth_getProof` at the instance's newest record (public
+endpoints), checks them natively as the program will, and sends `ImportRoot` to root(cid, n); with `--fees`, ETH's fees
+known up to the vault's leaf count, which the claim needs too. The importer timer (`ferrata-bridge-import.timer`, every
+10 minutes, enabled with the bridge's units) runs both on its own. Let it, and wait (at most 55 minutes, inside the host
+command's hour) until both cover the deposit's leaf `LEAF` (§2.1):
 
 ```sh
-"$D" sh '/opt/ferrata/bin/ferrata-bridge-lez-import --wait 1800'          # a dry run: every check, nothing sent
-"$D" sh '/opt/ferrata/bin/ferrata-bridge-lez-import --send --wait 1800'   # SENDS: the bridge program's ImportRoot to root(cid, n)
+"$D" sh 'L=/var/log/ferrata/bridge-import.log; for i in $(seq 1 55); do r=$(sed -n "s/^done: bridge-import at leaf count \([0-9]*\) .*/\1/p" $L | tail -n 1); f=$(sed -n "s/^done: bridge-fees at leaf count \([0-9]*\) .*/\1/p" $L | tail -n 1); [ "${r:-0}" -gt '"$LEAF"' ] && [ "${f:-0}" -gt '"$LEAF"' ] && break; sleep 60; done; echo "root to leaf count ${r:-none}, fees to ${f:-none}"; cat /var/lib/ferrata/bridge/lez-import/bridge-import-n$r/tx/bridge-import/*.result.json /var/lib/ferrata/bridge/lez-import/bridge-fees-n$f/tx/bridge-fees/*.result.json'
 ```
 
-It reads the vault's slots 0 and 1 with `eth_getProof` at the instance's newest record (public endpoints), checks them
-natively as the program will, and sends `ImportRoot`. The importer timer does the same on its own.
+Both leaf counts above `LEAF` and both results `"status": "applied"` (each result names its LEZ transaction's hash and
+block; keep them): the deposit is importable. Neither within the 55 minutes: check that Sepolia finalized `B` (§2.2) and
+the instance's newest record (§2.3) before running it again.
+
+To import by hand instead (a demonstration of the step), stop the timer first and let a run of it that is under way end
+(it is not killed: a run cut between its send and its record leaves the next one to find out what applied), keep it
+stopped through the sends and their results, and start it again after:
+
+```sh
+"$D" sh 'systemctl stop ferrata-bridge-import.timer; for i in $(seq 1 70); do systemctl is-active --quiet ferrata-bridge-import.service || break; sleep 10; done; systemctl is-active ferrata-bridge-import.service || true'   # must print inactive
+"$D" sh '/opt/ferrata/bin/ferrata-bridge-lez-import --wait 1800'                 # a dry run: every check, nothing sent
+"$D" sh '/opt/ferrata/bin/ferrata-bridge-lez-import --send --wait 1800'          # SENDS: the bridge program's ImportRoot to root(cid, n)
+"$D" sh '/opt/ferrata/bin/ferrata-bridge-lez-import --fees --send --wait 1800'   # SENDS: ETH's fees known to the leaf count
+"$D" sh 'systemctl start ferrata-bridge-import.timer'
+```
+
+Each send ends with `done: ... at leaf count n (store ...)` and the store's `tx/*/00.result.json`, as above. The script
+holds one lock per host for each run (`/var/lib/ferrata/bridge/lez-import`): a timer run that comes while a run by hand
+holds it does nothing, and a run by hand that comes during a timer run waits for it, so two runs never share the
+signed-transaction directory or send one root twice under the operator's key.
 
 ### 2.5 Claim: **SENDS on LEZ** (the holder)
 

@@ -10,6 +10,12 @@
 # which checks everything natively (the proofs under the record as the attestation program checks them; config(cid)
 # on the zone; root(cid, n) not yet) and refuses otherwise; retried every 60 s for --wait seconds (default 1800, 0:
 # once). With --send the transaction is sent (the operator pays) and settled. "nothing to import" ends it with 0.
+#
+# One run at a time: ferrata-bridge-import.service (the timer's, --wait 0) and a run by hand share $ST/try-<slot>,
+# $ST/fetch and the day-one state, and two sends of one root under one key collide. Each run holds a lock on $ST
+# (flock on the directory) from before its first step to its end; a run with --wait 0 skips (exit 0, nothing done) while
+# another holds it, a longer one waits for it within its --wait. FERRATA_BRIDGE_DIR, FERRATA_FETCH_PY and
+# FERRATA_IMPORT_TEST_USER move the paths and the service user for tests (deploy/testnet/tests/test_lez_import.py).
 set -euo pipefail
 SEND=0; WAIT=1800; STAGE=bridge-import; SLOTS="0,1"
 while [ $# -gt 0 ]; do
@@ -21,16 +27,16 @@ while [ $# -gt 0 ]; do
     *) echo "usage: $0 [--fees] [--send] [--wait S]" >&2; exit 2 ;;
   esac
 done
-RPC=http://127.0.0.1:3040; B=/var/lib/ferrata/bridge; DAY1=/var/lib/ferrata/day1; OP=/var/lib/ferrata/keys/operator
-ST="$B/lez-import"; FETCH_PY=/opt/ferrata/src/ferrata/lez-v03/scripts/fetch.py
-VAULT="$(python3 -I -c 'import json; print(json.load(open("/var/lib/ferrata/bridge/config.json"))["vault"])')"
+RPC=http://127.0.0.1:3040; B="${FERRATA_BRIDGE_DIR:-/var/lib/ferrata/bridge}"; DAY1=/var/lib/ferrata/day1; OP=/var/lib/ferrata/keys/operator
+ST="$B/lez-import"; FETCH_PY="${FERRATA_FETCH_PY:-/opt/ferrata/src/ferrata/lez-v03/scripts/fetch.py}"
+VAULT="$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1]))["vault"])' "$B/config.json")"
 # As root (by hand) or as ferrata (ferrata-bridge-import.service): everything that writes runs as ferrata.
 if [ "$(id -u)" = 0 ]; then
   install -d -o ferrata -g ferrata -m 700 "$ST" "$ST/fetch"
   as_ferrata() { runuser -u ferrata -- env XDG_CACHE_HOME=/opt/ferrata/cache RISC0_SERVER_PATH=/opt/ferrata/bin/r0vm "$@"; }
   mkdirf() { install -d -o ferrata -g ferrata -m 700 "$@"; }
 else
-  [ "$(id -un)" = ferrata ] || { echo "run as root or as ferrata" >&2; exit 2; }
+  [ "$(id -un)" = "${FERRATA_IMPORT_TEST_USER:-ferrata}" ] || { echo "run as root or as ferrata" >&2; exit 2; }
   install -d -m 700 "$ST" "$ST/fetch"
   as_ferrata() { env XDG_CACHE_HOME=/opt/ferrata/cache RISC0_SERVER_PATH=/opt/ferrata/bin/r0vm "$@"; }
   mkdirf() { install -d -m 700 "$@"; }
@@ -38,6 +44,13 @@ fi
 day1() { as_ferrata "${FERRATA_DAY1:-/opt/ferrata/bin/ferrata-day1}" "$@"; }
 sync_follower() { day1 send --rpc "$RPC" --state "$DAY1/state" --keys "$DAY1/keys" --stage attest > /dev/null; }
 deadline=$(( $(date +%s) + WAIT ))
+# The lock (above): on the directory itself, which root and ferrata both open and which is never replaced.
+exec 9< "$ST"
+if ! flock -n 9; then
+  if [ "$WAIT" -le 0 ]; then echo "another ferrata-bridge-lez-import holds $ST: nothing done"; exit 0; fi
+  echo "another ferrata-bridge-lez-import holds $ST: waiting for it (at most $WAIT s)"
+  flock -w "$WAIT" 9 || { echo "$ST still held by another run after $WAIT s: nothing done" >&2; exit 1; }
+fi
 while :; do
   sync_follower
   target="$(day1 target --rpc "$RPC" --keys "$DAY1/keys" --state "$DAY1/state")"
