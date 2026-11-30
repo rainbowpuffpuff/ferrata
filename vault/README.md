@@ -76,7 +76,13 @@ program refusing it, and the run's and the template's programs the proven ones; 
 (GAS.md). The same run on a Sepolia fork, the vault deployed by `script/deploy.sh` (the step `deploy_sepolia.py` runs
 after `deploy_core.py`'s checks, which did not run here: the run's parameters carry no `lezConfig`) with the v0.4.0
 programs: checkpoint final, both releases paid, the freeze and watcher controls holding against a stood-in forgery
-([`results/fork-rehearsal-v040/`](results/fork-rehearsal-v040/README.md)).
+([`results/fork-rehearsal-v040/`](results/fork-rehearsal-v040/README.md)). That run is from before internal review F-1.
+The deployment after it, rehearsed the same way on a Sepolia fork (`script/fork-rehearsal-v040-f1.sh`):
+`FerrataVaultV040` with the post-F-1 programs, deployed by `script/deploy_core.py` (its checks against the endpoint,
+then its `--dry` deployment and read-back, through `script/fork_deploy.py`), the round trip's real post-F-1 seal
+submitted with its prover by another account, the two-argument form and another prover refused, the checkpoint final,
+both releases paid with each fee owed to the prover, the prover's `claimOwed`, a replay refused, and the same controls
+against the stood-in forgery ([`results/fork-rehearsal-v040-f1/`](results/fork-rehearsal-v040-f1/README.md)).
 
 ## Running it
 
