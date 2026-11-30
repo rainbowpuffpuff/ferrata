@@ -15,7 +15,10 @@
   the object and its SHA-256 and parses;
 - the bounded waits on empty input (a second reviewer, round 2 L-7), with stand-in cast, curl, date and sleep:
   wait_lez with no hash stops at once and otherwise ends by the clock; §2.2 with no B, §2.7 with no state and §2.8
-  with a failed read stop without polling.
+  with a failed read stop without polling;
+- §2.8's wait for the release job after a requeue (round 2 L-8), the host command on a scratch relayer tree: an old
+  refusal in the log is not taken for the outcome; it waits for the job's file and prints the new line (from the log
+  or the one rotated before it); the transaction is read from the Release event for NOUT.
 Run: python3 -I deploy/testnet/tests/test_live_roundtrip.py"""
 import os
 import pathlib
@@ -328,6 +331,73 @@ with tempfile.TemporaryDirectory(prefix="test-live-roundtrip-", dir=HERE) as d:
                             CAST_WINDOW="86400", CAST_TS="99999999")
     check("§2.8 with the three reads: opens at finalizedAt + delay + 1 (delay = window), read once",
           "open at Ethereum time 87401" in out and sum(x.startswith("cast block latest") for x in log) == 1, f"{out} {log}")
+
+# §2.8: after a requeue the old job-refused line is still in the log; the wait must look for the job's file instead.
+cmd = remote("J=release-v040-1;")
+check("§2.8's host command that waits for the release job is in the runbook", bool(cmd))
+with tempfile.TemporaryDirectory(prefix="test-live-roundtrip-", dir=HERE) as d:
+    d = pathlib.Path(d)
+    rel, prov, logf = d / "relayer-state", d / "prover-requests", d / "bridge-relayer.log"
+    moved = (cmd.replace("R=/var/lib/ferrata/bridge/relayer/state;", f"R={rel};", 1)
+                .replace("P=/var/lib/ferrata/bridge/prover/requests;", f"P={prov};", 1)
+                .replace("L=/var/log/ferrata/bridge-relayer.log;", f"L={logf};", 1))
+    (d / "bin").mkdir()
+    # The relayer, as seen from the wait: on the second sleep of 60 s it settles the job (OUTCOME), file then line.
+    (d / "bin" / "sleep").write_text("""#!/usr/bin/env bash
+[ "$1" = 60 ] || exit 0
+n=$(( $(cat "$COUNT" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$COUNT"
+if [ "$n" = 2 ] && [ -n "$OUTCOME" ]; then
+  mkdir -p "$REL/$OUTCOME"; echo '{}' > "$REL/$OUTCOME/release-v040-1.json"
+  if [ "$OUTCOME" = done ]; then
+    echo "{\\"event\\":\\"job-done\\",\\"job\\":\\"release-v040-1.json\\",\\"result\\":{\\"tx\\":\\"0x$(printf '77%.0s' $(seq 32))\\"},\\"t\\":9}" >> "$LOGF"
+  else
+    echo "{\\"event\\":\\"job-refused\\",\\"job\\":\\"release-v040-1.json\\",\\"reason\\":\\"refused: the second time\\",\\"t\\":9}" >> "$LOGF"
+  fi
+fi
+""")
+    (d / "bin" / "sleep").chmod(0o755)
+    old_refusal = '{"event":"job-refused","job":"release-v040-1.json","reason":"refused: gas ceiling exceeded: estimate 990000 needs padded limit 1307000, above --max-gas 1300000","t":1}\n'
+    for label, outcome, event, rotated, want in (
+        ("after a requeue, done", "done", "done", False, '"event":"job-done"'),
+        ("after a requeue, refused again", "refused", "refused", False, '"reason":"refused: the second time"'),
+        ("the old line rotated away, done", "done", "done", True, '"event":"job-done"'),
+    ):
+        import shutil
+        for x in (rel, prov):
+            shutil.rmtree(x, ignore_errors=True)
+            x.mkdir()
+        (rel / "inbox").mkdir()
+        (rel / "inbox" / "release-v040-1.json").write_text("{}")   # the requeued job
+        (d / "count").unlink(missing_ok=True)
+        if rotated:
+            pathlib.Path(str(logf) + ".1").write_text(old_refusal)
+            logf.write_text("")
+        else:
+            pathlib.Path(str(logf) + ".1").unlink(missing_ok=True)
+            logf.write_text(old_refusal)
+        rc, out = bash(moved, {"PATH": f"{d / 'bin'}:{os.environ.get('PATH', '/usr/bin:/bin')}", "COUNT": str(d / "count"),
+                               "OUTCOME": outcome, "OUTCOME_EVENT": event, "REL": str(rel), "LOGF": str(logf)})
+        waited = int((d / "count").read_text()) if (d / "count").exists() else 0
+        last = out.strip().splitlines()[-1] if out.strip() else ""
+        found = out.strip().splitlines()[0] if out.strip() else ""
+        check(f"§2.8 wait, {label}: waits for the job's file ({waited} sleeps), names it, prints the new line",
+              waited == 2 and found.endswith(f"{outcome}/release-v040-1.json") and want in last and "gas ceiling" not in last,
+              out[-400:])
+    # The transaction from the chain: the Release event for NOUT (a stand-in cast answers the topic query).
+    block = next((b for b in blocks if 'TR="$(cast keccak' in b), "")
+    tail = "\n".join(x for x in block.splitlines() if not x.startswith('"$D"'))
+    (d / "bin" / "cast").write_text("""#!/usr/bin/env bash
+case "$1" in
+  keccak) echo 0xtopic ;;
+  logs) case "$*" in *"0xtopic $NOUT_WANT"*) echo '[{"transactionHash": "0xabc1"}]' ;; *) echo '[]' ;; esac ;;
+esac
+""")
+    (d / "bin" / "cast").chmod(0o755)
+    env = {"PATH": f"{d / 'bin'}:{os.environ.get('PATH', '/usr/bin:/bin')}", "NOUT_WANT": "0x11", "B": "1", "VAULT": "0x19"}
+    rc, out = bash(tail, {**env, "NOUT": "0x11"})
+    check("§2.8: RELEASE_TX from the vault's Release event for NOUT", "release 0xabc1" in out, out)
+    rc, out = bash(tail, {**env, "NOUT": ""})
+    check("§2.8: no NOUT, no poll: STOP", "STOP: no Release event" in out, out)
 
 print(f"{'FAILED ' + str(len(FAILED)) if FAILED else 'all passed'}")
 sys.exit(1 if FAILED else 0)

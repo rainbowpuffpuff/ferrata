@@ -338,18 +338,23 @@ with `eth_call` and sends `release`. The recipient gets the denomination less th
 fee.
 
 `ferrata release` checks the root and the delay itself and refuses before writing anything (`BurnRootNotAccepted`,
-`ReleaseDelayNotElapsed` with the time it opens). The host's command only queues the proof; wait (at most 55 minutes,
-inside the host command's hour; again if it ends without a line) for the relayer's last word on the job, and take the
-transaction from it:
+`ReleaseDelayNotElapsed` with the time it opens). The host's command only queues the proof. Wait (at most 55 minutes,
+inside the host command's hour; again if it ends with none) for the job's file to reach the relayer's `state/done/` or
+`state/refused/`, or the prover's `requests/failed/`, then print the relayer's line for it (from the log and the one
+rotated before it); the transaction itself is read from the chain, the vault's `Release` event for `NOUT`:
 
 ```sh
-"$D" sh 'J=release-v040-1; for i in $(seq 1 55); do l=$(grep -F "\"job\":\"$J.json\"" /var/log/ferrata/bridge-relayer.log | grep -E "\"event\":\"job-(done|refused)\"" | tail -n 1); [ -n "$l" ] && break; [ -e /var/lib/ferrata/bridge/prover/requests/failed/$J.json ] && break; sleep 60; done; echo "$l"; cat /var/lib/ferrata/bridge/prover/requests/failed/$J.json 2>/dev/null' | tee release-relayer.txt
-RELEASE_TX="$(grep -o '"tx":"0x[0-9a-f]\{64\}"' release-relayer.txt | head -n 1 | cut -d'"' -f4)"; echo "release ${RELEASE_TX:-STOP: no job-done line}"
+"$D" sh 'J=release-v040-1; R=/var/lib/ferrata/bridge/relayer/state; P=/var/lib/ferrata/bridge/prover/requests; L=/var/log/ferrata/bridge-relayer.log; for i in $(seq 1 55); do for f in $R/done/$J.json $R/refused/$J.json $P/failed/$J.json; do [ -e $f ] && break 2; done; sleep 60; done; found=; for f in $R/done/$J.json $R/refused/$J.json $P/failed/$J.json; do [ -e $f ] && found=$f; done; echo "${found:-none yet}"; sleep 5; cat $L.1 $L 2>/dev/null | grep -F "\"job\":\"$J.json\"" | grep -E "\"event\":\"job-(done|refused)\"" | tail -n 1; cat $P/failed/$J.json 2>/dev/null' | tee release-relayer.txt
+TR="$(cast keccak 'Release(bytes32,address,address,uint256,address,uint256,bytes32)')"
+for i in $(seq 1 30); do [ -n "$NOUT" ] || break; RELEASE_TX="$(cast logs --json --from-block "$B" --address "$VAULT" "$TR" "$NOUT" --rpc-url "$SEPOLIA_RPC_URL" | jq -r '.[0].transactionHash // empty')"; [ -n "$RELEASE_TX" ] && break; sleep 20; done
+echo "release ${RELEASE_TX:-STOP: no Release event for NOUT on the vault}"
 ```
 
-`job-done` with `"kind":"release"`, the nullifier `NOUT` and a `tx`: §2.9 reads that transaction's receipt (status 1)
-and `nullifierUsed(NOUT)`. `job-refused`: its reason says why (for `gas ceiling exceeded`, below). A file in the
-prover's `requests/failed/`: the proof could not be made; nothing was sent.
+`state/done/` with a `job-done` line (`"kind":"release"`, the nullifier `NOUT`), and the vault's `Release` event for
+`NOUT`: §2.9 reads that transaction's receipt (status 1) and `nullifierUsed(NOUT)`. `state/refused/`: the `job-refused`
+line's reason says why (for `gas ceiling exceeded`, below). A file in the prover's `requests/failed/`: the proof could
+not be made; nothing was sent. Waiting on the job's file rather than on a log line means a refusal from before a
+requeue (below) is not taken for the new outcome: the requeue moves that file back to the inbox.
 
 If the relayer refuses the release with `gas ceiling exceeded` (its `job-refused` line names the estimate and the
 padded limit it needed, and the job's file moves to `state/refused/`), nothing was sent and the proof is still good.
@@ -363,6 +368,8 @@ inbox only while no transaction of the relayer is in flight (`state/inflight.jso
 "$D" sh 'S=/var/lib/ferrata/bridge/relayer; test ! -e $S/state/inflight.json && mv $S/state/refused/NAME $S/inbox/NAME && echo requeued'
 ```
 
+Then wait for it again with the two commands above (the job's file, then the `Release` event).
+
 Without the host's relayer, the holder sends it. The journal must then name no relayer and a relay fee of 0, and
 the vault holds the seal to exactly that journal. The files above name the registered relay fee (0.2 % of each
 denomination in `vault/script/DeployVault.s.sol`'s defaults), so make them with `--self-send` instead:
@@ -374,8 +381,8 @@ stages `releases` and `wraps`: `ferrata-e2e prove` with the `.json` as `--meta`,
 
 ### 2.9 Check (reads only)
 
-`RELEASE_TX` is the release's Ethereum transaction (the `tx` of the relayer's `job-done` line for it, §2.8; with
-`--self-send`, the hash `ferrata release ... --send` printed).
+`RELEASE_TX` is the release's Ethereum transaction (the vault's `Release` event for `NOUT`, §2.8; with `--self-send`,
+the hash `ferrata release ... --send` printed).
 
 ```sh
 cast call "$VAULT" 'nextLeafIndex()(uint64)' --rpc-url "$SEPOLIA_RPC_URL"         # above LEAF (by more only if others deposited since)
