@@ -308,7 +308,7 @@ MODAL_PROFILE=OWNER_PROFILE modal run vault/script/deploy_sepolia.py --params P.
 MODAL_PROFILE=OWNER_PROFILE modal run vault/script/deploy_sepolia.py --params P.json --freeze-authority 0xOWNER --watchers 0xWATCHER --expect-vault "$VAULT"
 "$D" sh 'grep -q "^FERRATA_CHECKPOINT_PROVER=" /etc/ferrata/bridge.env || echo "FERRATA_CHECKPOINT_PROVER=0xYOUR_FEE_RECIPIENT" >> /etc/ferrata/bridge.env'
 "$D" sh 'cat /var/lib/ferrata/bridge/addresses.json'   # the watcher and the relayer: fund each with 0.05 Sepolia ETH now
-"$D" sh "/opt/ferrata/bin/ferrata-bridge-start --vault $VAULT --dry" | grep -o '{"ok".*}' | tail -n 1 > .scratch/bridge-start-dry.json; jq '{ok, stop, warnings, balances_wei, relayer_max_gas}' .scratch/bridge-start-dry.json   # the report, a refusal's reason included
+"$D" sh "/opt/ferrata/bin/ferrata-bridge-start --vault $VAULT --dry" | tee .scratch/bridge-start-dry.txt | grep -o '{"ok".*}' | tail -n 1 > .scratch/bridge-start-dry.json; [ -s .scratch/bridge-start-dry.json ] || cat .scratch/bridge-start-dry.txt; jq '{ok, stop, warnings, balances_wei, relayer_max_gas}' .scratch/bridge-start-dry.json   # the report, a refusal's reason included
 jq -e '.ok == true and .dry == true and (.warnings | length) == 0 and .balances_wei.watcher >= 50000000000000000 and .balances_wei.relayer >= 50000000000000000' .scratch/bridge-start-dry.json > /dev/null || { echo "not ready: see the report above (its stop, a warning, or a balance under 0.05 Sepolia ETH)" >&2; false; }
 "$D" sh "/opt/ferrata/bin/ferrata-bridge-start --vault $VAULT && /opt/ferrata/bin/ferrata-bridge-lez-init --send && /opt/ferrata/bin/ferrata-bridge-attestor setup && systemctl enable --now ferrata-bridge-attestor ferrata-bridge-import.timer"
 ```
@@ -356,14 +356,21 @@ as `vault/results/fork-rehearsal-v040-f1/`. The gate checks the record's files; 
 any seal or receipt, so the record is evidence only as far as the run that wrote it was the deployment tools' own. It
 requires:
 - `README.md`;
-- `params.json` passing `vault/script/deploy_core.py`'s own parameter checks, run by the gate (`programs()`:
+- `params.json` passing `vault/script/deploy_core.py`'s `programs()`, `config_id()` and `vault_contract()`, run by the
+  gate, and the gate's own copies of `Run.check()`'s other parameter checks (they do not follow a later change there)
+  (`programs()`:
   `checkpoint_b_lez040` with its own rule (A) program and `release_31`, no pre-F-1 id; `config_id()` of `lezConfig` equal
   to `lezConfigId`; `lezConfig` naming Sepolia and a recorded v0.4.0 bridge build, the only kind `deploy_core.py` pairs
   with `checkpoint_b_lez040`; `genesisState` and `lezConfigId` nonzero; 1 <= `tMin` <= `nMin`), with the ids this tree's
   post-F-1 record holds, for which `deploy_core.py` deploys `FerrataVaultV040`;
 - `deployment.json` (forge's record), complete, on Sepolia, its vault at `lezConfig.vault`, and `deploy.txt`, the deploy
-  tool's output, whose read-back of the vault's code names its contract (`vault contract  FerrataVaultV040`);
-- in `transcript.txt`, on the rehearsal's own `FERRATA_OK` lines: `submitCandidate(c, prover, seal)` naming its prover
+  tool's output, whose read-back of the vault's code names its contract (`vault contract  FerrataVaultV040`): that line
+  is `deploy_core.py`'s `read_back` (what `deploy_sepolia.py --dry` prints against a fork), which
+  `fork-rehearsal-31.sh`'s forge deployment does not print, so the post-F-1 recipe, still to be written, must deploy
+  with `deploy_sepolia.py` against its own fork or add that read-back; the gate does not tie the read-back's or the
+  transcript's fork to `deployment.json`'s (a record pieced together from two forks passes);
+- in `transcript.txt`, each in one of the rehearsal's own `FERRATA_OK` messages (a line holding several is split at
+  each `FERRATA_OK`, so a refusal beside a payment is not read as one): `submitCandidate(c, prover, seal)` naming its prover
   (`prover 0x…`), `finalizeAttested`, a release paid (`release N paid`), `claimOwed` by that prover paid a positive amount
   (`paid (wei) N`), a replay refused with `NullifierAlreadyUsed`; no `STOP:` line; `FORK REHEARSAL 31 OK` the last line.
 

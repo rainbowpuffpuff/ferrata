@@ -935,9 +935,12 @@ def gate_post_f1_rehearsal(root, a):
         problems.append("transcript.txt does not end with FORK REHEARSAL 31 OK")
     if any("STOP:" in line for line in lines):
         problems.append("transcript.txt has a STOP line")
+    # One FERRATA_OK message at a time: fork-rehearsal-31.sh joins a forge step's messages on one line, and the script
+    # logs expected refusals as FERRATA_OK too ("... refused as expected"), so a pattern may not reach across them.
+    messages = ["FERRATA_OK " + part.strip() for line in lines for part in line.split("FERRATA_OK ")[1:]]
     found = {}
     for pattern, what in REHEARSAL_EVIDENCE:
-        hit = next((m for m in map(pattern.search, lines) if m), None)
+        hit = next((m for m in map(pattern.match, messages) if m), None)
         if hit is None:
             problems.append(f"transcript.txt shows no {what}")
         found[what] = hit

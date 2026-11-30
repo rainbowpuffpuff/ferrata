@@ -509,6 +509,19 @@ class Gates(Temporary):
             ("the evidence only outside FERRATA_OK lines", {"transcript.txt": "TODO: submitCandidate(c, prover, seal) prover " + prover
                                                              + " finalizeAttested release 0 paid claimOwed paid (wei) 5 NullifierAlreadyUsed\nFORK REHEARSAL 31 OK\n"},
              "submitCandidate(c, prover, seal) naming its prover"),
+            ("claimOwed refused, beside a release paid on one line (the rehearsal joins a step's messages)",
+             {"transcript.txt": transcript.replace(f"13:00:03 FERRATA_OK claimOwed by {prover.upper().replace('0X', '0x')} paid (wei) 2000000000000\n",
+                                                   f"13:00:03 FERRATA_OK claimOwed by {prover} refused as expected (NothingOwed) "
+                                                   "FERRATA_OK release 0 paid (wei) 999000000000000 (fee)\n")},
+             "claimOwed paid a positive amount"),
+            ("finalizeAttested and NullifierAlreadyUsed only on lines that are no FERRATA_OK message",
+             {"transcript.txt": transcript.replace("13:00:01 FERRATA_OK finalizeAttested: final, burn root accepted",
+                                                   "13:00:01 finalizeAttested: final, burn root accepted")
+                                          .replace("13:00:03 FERRATA_OK release 0 replayed: refused with NullifierAlreadyUsed",
+                                                   "13:00:03 release 0 replayed: refused with NullifierAlreadyUsed")},
+             ("finalizeAttested", "NullifierAlreadyUsed")),
+            ("a deployment on another chain", {"deployment.json": {"chainId": 1, "complete": True, "vault": vault}},
+             "not a complete Sepolia deployment"),
             ("no deployment.json", {"deployment.json": None}, "incomplete"),
             ("no deploy.txt", {"deploy.txt": None}, "incomplete"),
             ("no README", {"README.md": None}, "incomplete"),
