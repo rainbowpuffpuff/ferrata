@@ -1075,7 +1075,10 @@ class Lez040CiGatesTamperTests(unittest.TestCase):
         self.assertEqual(len(problems), min(int(head.group(1)), 20), r.lines)
         shape = re.compile(r"\.github/workflows/(ci|sequencer)\.yml: ([a-z0-9-]+) gates, but no recorded run of '([^']+)' "
                            r"passed on a tree with this tree's files and the job's steps: (.+)")
-        changed = re.compile(r"\S+: \d+ file\(s\) a job may read changed since [0-9a-f]{8} \(")
+        # (the files the job reads changed since the run, or the job's own steps did: either way the tree changed what
+        # the job does, and its runs of record are older than that change)
+        changed = re.compile(r"\S+: (?:\d+ file\(s\) a job may read changed since [0-9a-f]{8} \(|the job's steps \(or a "
+                             r"job its code parses\) changed since [0-9a-f]{8}$)")
         for ln in problems:
             with self.subTest(problem=ln[:120]):
                 m = shape.fullmatch(ln)

@@ -154,6 +154,7 @@ links:
     python3 -I scripts/ci/test_ci_model.py
     python3 -I scripts/ci/check-lez-shards.py
     python3 -I scripts/ci/test_lez_shards.py
+    python3 -I scripts/ci/test_artifact_cache.py
     if command -v yq > /dev/null; then python3 -I scripts/ci/ci_model.py --compare-yq; else echo "yq not on this runner; skipped"; fi
     python3 -I scripts/ci/check-portable.py
     bash scripts/ci/test-sequencer-records.sh "$RUNNER_TEMP/test-sequencer-records"

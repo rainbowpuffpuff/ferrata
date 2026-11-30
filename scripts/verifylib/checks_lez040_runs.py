@@ -1361,11 +1361,15 @@ def _ci_zone_record(ctx, rel: str):
     changed = []
     if commit:
         git_dir = getattr(ctx, "git_dir", None) or ctx.root
+        at = resolve(git_dir, commit.group(1))
+        known = subprocess.run(["git", "cat-file", "-e", f"{at}^{{commit}}"], cwd=git_dir,
+                               capture_output=True).returncode == 0
         for inp in CI_ZONE_JOB_INPUTS:
-            then = subprocess.run(["git", "show", f"{resolve(git_dir, commit.group(1))}:{inp}"], cwd=git_dir,
-                                  capture_output=True, text=True)
+            then = subprocess.run(["git", "show", f"{at}:{inp}"], cwd=git_dir, capture_output=True, text=True)
             now = ctx.root / inp
-            if then.returncode != 0 or not now.is_file():
+            if then.returncode != 0 and known and now.is_file():
+                changed.append(f"{inp} (new since that run)")
+            elif then.returncode != 0 or not now.is_file():
                 changed.append(f"{inp} (not comparable here)")
             elif inp.endswith(".yml"):  # the job's own steps, not the workflow's comments or other jobs
                 if _zone_job_steps(then.stdout) != _zone_job_steps(now.read_text(encoding="utf-8")):

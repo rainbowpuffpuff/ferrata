@@ -9,8 +9,9 @@ stamp (FILE.json beside it) names this job's key and the file's SHA-256, and oth
 artifact is in the key: the files and trees of this repository it is built from (their content), the upstream trees
 beside the repository (their commit, and that they are unmodified), the toolchains (rustc and cargo as each build
 resolves them, RISC Zero's installed toolchains and r0vm), the system (the OS release, the C/C++ compilers, protoc,
-the libraries the builds link), the environment variables cargo and the build scripts read, and for LEZ's bundle the
-node release LEZ's own resolver would pick. scripts/ci/test_artifact_cache.py derives each artifact's inputs from the
+the libraries the builds link), the CPU's instruction-set extensions (a build script may compile for what the build
+machine has), the environment variables cargo and the build scripts read, and for LEZ's bundle the node release LEZ's
+own resolver would pick. scripts/ci/test_artifact_cache.py derives each artifact's inputs from the
 build scripts and fails when the key leaves one out.
 
   python3 -I scripts/ci/artifact_cache.py key NAME             key=<NAME>-<digest> on stdout (for $GITHUB_OUTPUT); the
@@ -75,7 +76,7 @@ ARTIFACTS = {
                   "scripts/ci/install-risc0.sh"),
         "upstream": UPSTREAM,
         "r0vm": ("3.1.0",),
-        "risc0": False,
+        "risc0": True,  # LEZ ships its programs' ELFs (artifacts/); RISC Zero's homes count all the same
         "node": "v0.4.0",
     },
     # cli/v040/ci-roundtrip.sh tools TOOLS (sequencer-roundtrip-v040): the release and rule (B) guests, ferrata-e2e,
@@ -291,6 +292,23 @@ def system_fact() -> str:
     return "\n".join(lines)
 
 
+# The instruction-set extensions a build script may detect on the build machine and compile for (blst's build script
+# turns ADX on when the CPU has it, for one): the restoring runner's CPU must have what the building one had.
+CPU_FLAGS = ("adx", "aes", "avx", "avx2", "avx512bw", "avx512dq", "avx512f", "avx512ifma", "avx512vl", "bmi1", "bmi2",
+             "f16c", "fma", "lzcnt", "abm", "movbe", "pclmulqdq", "popcnt", "rdrand", "rdseed", "sha_ni", "sse4_1",
+             "sse4_2", "ssse3", "vaes", "vpclmulqdq")
+
+
+def cpu_fact() -> str:
+    try:
+        text = Path("/proc/cpuinfo").read_text(encoding="utf-8")
+    except OSError:
+        return f"{platform.machine()} (no /proc/cpuinfo)"
+    m = re.search(r"^flags\s*:\s*(.*)$", text, re.M)
+    have = set(m.group(1).split()) if m else set()
+    return f"{platform.machine()} " + " ".join(f for f in CPU_FLAGS if f in have)
+
+
 def env_fact() -> str:
     return "\n".join(f"{k}={v}" for k, v in sorted(os.environ.items())
                      if k.startswith(ENV_PREFIXES) and k not in ENV_IGNORED)
@@ -308,7 +326,7 @@ def inputs(name: str) -> list:
         out.append(("risc0 homes", risc0_fact()))
     if spec["node"]:
         out.append((f"node lez-{spec['node']}", node_fact(spec["node"])))
-    out += [("system", system_fact()), ("environment", env_fact())]
+    out += [("system", system_fact()), ("cpu", cpu_fact()), ("environment", env_fact())]
     return out
 
 

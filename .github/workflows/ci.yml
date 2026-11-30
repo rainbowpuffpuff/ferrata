@@ -1093,6 +1093,11 @@ jobs:
         run: python3 -I scripts/ci/check-lez-shards.py
       - name: The LEZ shard guard's own tests (scripts/ci/test_lez_shards.py)
         run: python3 -I scripts/ci/test_lez_shards.py
+      # sequencer.yml's built-artifact cache: each key covers every input its build's scripts show (the files, cargo's
+      # path dependencies and guests, the upstream trees, r0vm, RISC Zero's homes, the node resolver), the restore and
+      # save steps agree with the build scripts, a copy is used only under its stamp.
+      - name: Each cached artifact's key covers every input of its build (scripts/ci/test_artifact_cache.py)
+        run: python3 -I scripts/ci/test_artifact_cache.py
       - name: The workflows read as yq reads them
         run: if command -v yq > /dev/null; then python3 -I scripts/ci/ci_model.py --compare-yq; else echo "yq not on this runner; skipped"; fi
       - name: The shell that runs on macOS is portable (scripts/ci/check-portable.py)

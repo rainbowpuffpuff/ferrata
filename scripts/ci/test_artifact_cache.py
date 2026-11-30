@@ -1,0 +1,548 @@
+#!/usr/bin/env python3
+"""scripts/ci/artifact_cache.py: every cached artifact's key covers every input of its build.
+
+For each artifact the workflow caches (sequencer.yml: a key step, actions/cache/restore, the build step, actions/cache/
+save), the test reads the build step's script and, through the scripts it calls, everything that build reads: the
+repository paths the scripts name, the cargo workspaces they build with every path dependency and guest (followed
+through the manifests, the selected LEZ tag's included), the upstream trees those manifests and scripts name, the r0vm
+versions, whether RISC Zero's guest toolchains build something, whether LEZ's node resolver runs. Each must be in the
+artifact's key (artifact_cache.ARTIFACTS, plus the facts every key holds: rustup's toolchains, the system, the
+environment); the test fails naming the input a key leaves out. Mutations (an input dropped from a key's list) show
+that it does. The workflow's wiring is held too: the same key, paths and file in the restore and save steps as the
+build script restores and stamps, the save only when nothing was restored. And the cache tool itself: a changed
+input changes the key, a record does not; a copy is used only under its stamp.
+
+    python3 -I scripts/ci/test_artifact_cache.py
+"""
+from __future__ import annotations
+
+import importlib.util
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import tomllib
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+
+
+def _load(name: str, path: Path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+AC = _load("artifact_cache", HERE / "artifact_cache.py")
+CM = _load("ci_model", HERE / "ci_model.py")
+WORKFLOW = ROOT / ".github/workflows/sequencer.yml"
+TRACKED = set(subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, check=True)
+              .stdout.decode("utf-8", "surrogateescape").split("\0")) - {""}
+TOPS = sorted({p.split("/", 1)[0] for p in TRACKED if "/" in p})
+
+# The shell variables the build scripts name repository directories by (each script's own definitions: zone-bundle.sh
+# HERE/REPO, ci-roundtrip.sh REPO and SRC, a copy of HEAD; sequencer-attest.sh REPO; lez/live/env.sh LIVE_DIR and REPO;
+# lez-select.sh and guest-ids.sh lez and repo; cli/v040/build.sh SRC; bash -c '... "$1/lez"' with REPO as $1).
+VARS = {"REPO": "", "SRC": "", "repo": "", "1": "", "lez": "lez", "LIVE_DIR": "lez/live"}
+# Paths the scripts name that are outputs or the cache's own tool, not inputs of what is built.
+NOT_INPUTS = {
+    "scripts/ci/artifact_cache.py": "the cache's tool: it computes the key and checks the stamp, it builds nothing",
+}
+OUTPUT_DIRS = ("e2e/runs/", "lez/target", "bridge/target", "checkpoint/target", "cli/target", ".scratch")
+
+
+def steps(job: str) -> list:
+    doc = CM.load_yaml(WORKFLOW.read_text(encoding="utf-8"))
+    return doc["jobs"][job]["steps"]
+
+
+def cached_builds() -> list:
+    """(job, artifact, key step, restore step, build steps, save step) for every artifact the workflow caches."""
+    doc = CM.load_yaml(WORKFLOW.read_text(encoding="utf-8"))
+    out = []
+    for job, spec in doc["jobs"].items():
+        st = spec.get("steps") or []
+        for i, s in enumerate(st):
+            m = re.fullmatch(r'python3 -I scripts/ci/artifact_cache\.py key (\S+) >> "\$GITHUB_OUTPUT"',
+                             str(s.get("run", "")).strip())
+            if not m:
+                continue
+            ident = s.get("id", "").removesuffix("-key")
+            restore = next(j for j, t in enumerate(st) if t.get("id") == f"{ident}-cache")
+            save = next(j for j, t in enumerate(st) if str(t.get("uses", "")).startswith("actions/cache/save@")
+                        and f"steps.{ident}-key.outputs.key" in str((t.get("with") or {}).get("key", "")))
+            out.append((job, m.group(1), s, st[restore], st[restore + 1:save], st[save]))
+    return out
+
+
+# ---- what a build reads, from its scripts ------------------------------------------------------------------------------
+
+def _code(text: str) -> str:
+    """The text without comment lines (shell and Python) and Python's docstrings (prose, not code)."""
+    text = re.sub(r'(?s)"""(.*?)"""', '""', text)
+    return "\n".join(ln for ln in text.splitlines() if not ln.lstrip().startswith("#"))
+
+
+def _function(text: str, name: str) -> str:
+    m = re.search(rf"(?ms)^{re.escape(name)}\(\) \{{(?: #[^\n]*)?\n(.*?)^\}}\n", text)
+    if not m:
+        raise AssertionError(f"no function {name}")
+    return m.group(1)
+
+
+def _case(text: str, stage: str) -> str:
+    m = re.search(rf"(?ms)^  {re.escape(stage)}\)\n(.*?)^    ;;\n", text)
+    if not m:
+        raise AssertionError(f"no stage {stage}")
+    return m.group(1)
+
+
+def entry_text(script: str, stage: str | None) -> str:
+    """The part of a build step's script that the step runs: a stage of ci-roundtrip.sh, sequencer-attest.sh's build
+    stage with the functions it calls and the script's top level, zone-bundle.sh but its add-programs form."""
+    text = (ROOT / script).read_text(encoding="utf-8")
+    if script == "cli/v040/ci-roundtrip.sh":
+        top = text.split('case "$stage" in', 1)[0]
+        return top + _case(text, stage)
+    if script == "scripts/ci/sequencer-attest.sh":
+        assert stage == "build"
+        top = re.sub(r"(?ms)^[a-z_]+\(\) \{\n.*?^\}\n", "", text)
+        return top + "".join(_function(text, f) for f in ("stage_build", "toolchains", "guest_bin", "guest_ids",
+                                                          "run_logged", "restore_selection"))
+    if script == "checkpoint/attestor/zone-bundle.sh":
+        return text.split('if [ "${1:-}" = add-programs ]; then', 1)[0] + text.split("\nfi\n", 1)[1]
+    raise AssertionError(f"no reader for {script}")
+
+
+def _named(text: str, script: str) -> set:
+    """Repository paths a script's code names: through the variables above, its own directory (HERE, dirname of the
+    script), and literal paths under the repository's top-level directories."""
+    code = _code(text)
+    found = set()
+    here = os.path.dirname(script)
+    for var, base in list(VARS.items()) + [("HERE", here)]:
+        for m in re.finditer(r"\$\{?" + re.escape(var) + r"\}?/([A-Za-z0-9_.][A-Za-z0-9_./-]*)", code):
+            found.add(os.path.normpath(os.path.join(base, m.group(1))))
+    for m in re.finditer(r"(?<![A-Za-z0-9_./$-])((?:" + "|".join(re.escape(t) for t in TOPS) +
+                         r")/[A-Za-z0-9_.][A-Za-z0-9_./-]*)", code):
+        found.add(os.path.normpath(m.group(1)))
+    for m in re.finditer(r'\$\(dirname "\$(?:\{BASH_SOURCE\[0\]\}|0)"\)/([A-Za-z0-9_.-]+)', code):
+        found.add(os.path.normpath(os.path.join(here, m.group(1))))
+    out = set()
+    for f in found:
+        f = f.rstrip(".").rstrip("/")
+        while f and f not in TRACKED and not any(t.startswith(f + "/") for t in TRACKED):
+            if "/" not in f:  # names nothing tracked (an output, a pattern): its tracked parent counts below
+                f = ""
+                break
+            f = f.rsplit("/", 1)[0]
+        if f and f not in TOPS:
+            out.add(f)
+    return out
+
+
+def _upstreams(text: str) -> set:
+    return {m.group(1) for m in re.finditer(r"upstream/((?:lez|logos-blockchain)-[A-Za-z0-9.-]+?)(?=[/\"'\s:})]|$)",
+                                            _code(text), re.M)
+            if "$" not in m.group(1) and not m.group(1).endswith("-")}
+
+
+def _manifest_paths(manifest: Path) -> set:
+    """Every `path = ...` a manifest names (dependencies of every kind and target, the workspace's, [patch]), and its
+    RISC Zero guests (package.metadata.risc0.methods), as paths relative to the manifest's directory."""
+    data = tomllib.loads(manifest.read_text(encoding="utf-8"))
+    out = set()
+
+    def walk(v):
+        if isinstance(v, dict):
+            if isinstance(v.get("path"), str):
+                out.add(v["path"])
+            for x in v.values():
+                walk(x)
+        elif isinstance(v, list):
+            for x in v:
+                walk(x)
+    for key in ("dependencies", "dev-dependencies", "build-dependencies", "target", "workspace", "patch",
+                "replace"):
+        walk(data.get(key, {}))
+    for m in (((data.get("package") or {}).get("metadata") or {}).get("risc0") or {}).get("methods", []):
+        out.add(m)
+    return out
+
+
+def cargo_closure(roots: set) -> tuple:
+    """(repository paths, upstream tree names) a cargo build at each root reads: the root's workspace (its manifest,
+    lockfile and members), and every path dependency and guest, recursively, each with the manifest of the workspace
+    it inherits from."""
+    dirs, ups, seen = set(), set(), set()
+    todo = [(ROOT / r, True) for r in roots]
+    while todo:
+        d, is_root = todo.pop()
+        d = d.resolve()
+        if not (d / "Cargo.toml").is_file() or (d, is_root) in seen:
+            continue
+        seen.add((d, is_root))
+        rel = os.path.relpath(d, ROOT)
+        if rel.startswith(".."):
+            top = os.path.relpath(d, ROOT.parent / "upstream").split("/")[0]
+            if not top.startswith(".."):
+                ups.add(top)
+            continue
+        dirs.add(rel)
+        ws_dir, ws, members, _ = CM._workspace_of(d)
+        if ws_dir is not None:
+            ws_rel = os.path.relpath(ws_dir, ROOT)
+            dirs.add(os.path.normpath(os.path.join(ws_rel, "Cargo.toml")))
+            if (ws_dir / "Cargo.lock").is_file():
+                dirs.add(os.path.normpath(os.path.join(ws_rel, "Cargo.lock")))
+            if is_root:
+                todo += [(m, False) for m in members] + [(ws_dir, False)]
+        for p in _manifest_paths(d / "Cargo.toml"):
+            todo.append((d / p, False))
+    return dirs, ups
+
+
+# ci-roundtrip.sh's bundle stage, exactly: zone-bundle.sh v0.4.0 into DIR, with a number of cargo jobs (which changes
+# no output), and the bundle's presence checked. Its build's inputs are zone-bundle.sh's.
+BUNDLE_STAGE = ('    DIR="$(realpath -m "${1:?DIR}")"\n'
+                '    ZONE_BUNDLE_JOBS="${ZONE_BUNDLE_JOBS:-4}" bash "$REPO/checkpoint/attestor/zone-bundle.sh" v0.4.0 "$DIR"\n'
+                '    [ -f "$DIR/bundle.tar.zst" ] || die "no $DIR/bundle.tar.zst"\n')
+
+
+# lez/live/run.sh's stages a build runs, and the functions each calls (the rest of run.sh, build-bedrock's node
+# resolver and the run, is not built here): sequencer-attest.sh's build stage runs build-standalone and build-driver.
+RUN_SH_STAGES = {"build-standalone": ("build_sequencer", "cargo_in"), "build-driver": ("build_driver", "cargo_in")}
+
+
+def script_text(path: str, caller: str) -> str:
+    """The part of a script the build runs: lez/live/run.sh's stages that the caller names (and its top level), any
+    other script whole."""
+    text = (ROOT / path).read_text(encoding="utf-8")
+    if path != "lez/live/run.sh":
+        return text
+    stages = set(re.findall(r'lez/live/run\.sh"? (build-[a-z]+)', _code(caller)))
+    assert stages and stages <= set(RUN_SH_STAGES), f"run.sh stages {stages}: not read by this test"
+    top = re.sub(r"(?ms)^[a-z_]+\(\) \{(?: #[^\n]*)?\n.*?^\}\n", "", text).split('case "${1:-}" in', 1)[0]
+    return top + "".join(_function(text, f) for st in sorted(stages) for f in RUN_SH_STAGES[st])
+
+
+def build_inputs(script: str, stage: str | None, tag: str) -> dict:
+    """What the build a step runs reads: repository paths, cargo roots, upstream trees, r0vm versions, guests built
+    (RISC Zero's homes), the node resolver; read from the scripts, followed into the scripts they run, with the
+    build's LEZ tag in place of the variables that hold it."""
+    if (script, stage) == ("cli/v040/ci-roundtrip.sh", "bundle"):
+        assert _case((ROOT / script).read_text(encoding="utf-8"), "bundle") == BUNDLE_STAGE, "the bundle stage changed"
+        return build_inputs("checkpoint/attestor/zone-bundle.sh", None, tag)
+    text = entry_text(script, stage)
+    seen, texts, paths = {script}, [(script, text)], set()
+    i = 0
+    while i < len(texts):
+        name, body = texts[i]
+        i += 1
+        for p in _named(body, name):
+            paths.add(p)
+            if p.endswith((".sh", ".py")) and p not in seen and p in TRACKED and p not in NOT_INPUTS:
+                seen.add(p)
+                texts.append((p, script_text(p, text)))
+            if p == "lez/live/run.sh" and "lez/live/env.sh" not in seen:  # it sources env.sh by LIVE_DIR
+                seen.add("lez/live/env.sh")
+                texts.append(("lez/live/env.sh", (ROOT / "lez/live/env.sh").read_text(encoding="utf-8")))
+    allcode = "\n".join(_code(b) for _, b in texts)
+    roots = {p for p in paths if (ROOT / p / "Cargo.toml").is_file()}
+    # a cargo call in a directory the scripts reach by `cd`: lez/ for the guests (guest-ids.sh, sequencer-attest.sh)
+    for m in re.finditer(r'cd "\$(?:\{?(?:REPO|SRC|1|repo)\}?)/([A-Za-z0-9_./-]+)"', allcode):
+        if (ROOT / m.group(1) / "Cargo.toml").is_file():
+            roots.add(m.group(1))
+    if re.search(r'cd "\$lez"|\(cd lez &&|cd "\$1/lez"', allcode):
+        roots.add("lez")
+    dirs, ups = cargo_closure(roots)
+    # Every cargo build inside this tree reads .cargo/config.toml, whose rustc wrapper runs scripts/guest-rustc (and it
+    # guest-rustc.py, by its own directory). LEZ's own trees, beside the repository, are outside that configuration.
+    if roots:
+        paths.add(".cargo/config.toml")
+        wrapper = tomllib.loads((ROOT / ".cargo/config.toml").read_text(encoding="utf-8"))["build"]["rustc-wrapper"]
+        paths.add(wrapper)
+        paths |= _named((ROOT / wrapper).read_text(encoding="utf-8"), wrapper)
+    ups |= {u for _, b in texts for u in _upstreams(re.sub(r"\$\{?(?:LEZ_)?TAG\}?\b", tag, b))}
+    # lez-select.sh points lez/'s manifests at the selected tag's tree; its patches name the trees they swap in
+    for _, b in texts:
+        if "lez-select.sh" in b:
+            for f in [ROOT / "lez/scripts/lez-select.sh", *sorted((ROOT / "lez/lockfiles").glob("*.patch"))]:
+                ups |= _upstreams(f.read_text(encoding="utf-8"))
+    for tag in re.findall(r"lez-select\.sh\"? (v0\.4\.0(?:-rc\d)?)\b", allcode):
+        ups.add(f"lez-{tag}")
+    r0vm = set(re.findall(r"r0vm[^\n]{0,40}?\b(3\.\d+\.\d+)\b", allcode))
+    if "zl_r0vm_version" in allcode:  # zone-bundle.sh: the r0vm of its tag (v0.4.0 here)
+        r0vm.add(subprocess.run(["bash", "-c", '. checkpoint/attestor/zone-lib.sh; zl_r0vm_version v0.4.0'], cwd=ROOT,
+                                capture_output=True, text=True, check=True).stdout.strip())
+    guests = bool(re.search(r"-p methods\b|guest-ids\.sh|methods-lez-0-4-0|RISC0_HOME", allcode))
+    node = "resolve_bedrock_node.py" in allcode
+    return {"paths": paths | dirs, "upstream": ups, "r0vm": r0vm, "risc0": guests, "node": node, "scripts": seen}
+
+
+def covered(spec: dict, path: str) -> bool:
+    if path in NOT_INPUTS or path.startswith(OUTPUT_DIRS):
+        return True
+    return any(path == p or path.startswith(p.rstrip("/") + "/") for p in spec["paths"]) or AC.not_built(path)
+
+
+def missing(spec: dict, need: dict, tag: str | None) -> list:
+    """What `need` (build_inputs) holds that the key of `spec` does not."""
+    out = [f"path {p}" for p in sorted(need["paths"]) if not covered(spec, p)]
+    out += [f"upstream {u}" for u in sorted(need["upstream"]) if u not in spec["upstream"]]
+    out += [f"r0vm {v}" for v in sorted(need["r0vm"]) if v not in spec["r0vm"]]
+    if need["risc0"] and not spec["risc0"]:
+        out.append("RISC Zero's homes (the build compiles guests)")
+    if need["node"] and spec["node"] != tag:
+        out.append(f"the node LEZ {tag}'s resolver picks")
+    return out
+
+
+def step_script(run: str) -> tuple:
+    """(script, stage, LEZ tag) of a build step's run text."""
+    m = re.search(r"(checkpoint/attestor/zone-bundle\.sh) (v[0-9.a-z-]+)", run)
+    if m:
+        return m.group(1), None, m.group(2)
+    m = re.search(r"(cli/v040/ci-roundtrip\.sh) (tools|bundle)", run)
+    if m:
+        return m.group(1), m.group(2), "v0.4.0"
+    m = re.search(r"(scripts/ci/sequencer-attest\.sh) \S+ (build)", run)
+    if m:
+        return m.group(1), m.group(2), None
+    raise AssertionError(f"no build script in {run!r}")
+
+
+class Coverage(unittest.TestCase):
+    """Every input the build scripts show is in the key of the artifact they build."""
+
+    def test_every_cached_build_is_found(self):
+        got = sorted((j, a) for j, a, *_ in cached_builds())
+        self.assertEqual(got, sorted([
+            ("sequencer-attest", "attest-v0.4.0-rc3-build"), ("sequencer-attest-v040", "attest-v0.4.0-build"),
+            ("sequencer-zone-v040", "lez-v0.4.0-bundle"), ("sequencer-roundtrip-v040", "v040-tools"),
+            ("sequencer-roundtrip-v040", "lez-v0.4.0-bundle")]))
+        self.assertEqual(set(AC.ARTIFACTS), {a for _, a, *_ in cached_builds()})
+
+    def _need(self, job, art, build):
+        runs = [s["run"] for s in build if "run" in s]
+        self.assertEqual(len(runs), 1, f"{job} {art}: one build step between the restore and the save")
+        script, stage, tag = step_script(runs[0])
+        if tag is None:  # the attest jobs: the tag is the job's FERRATA_CI_LEZ_TAG (sequencer-attest.sh's default rc3)
+            env = CM.jobs(ROOT)[job].env
+            tag = env.get("FERRATA_CI_LEZ_TAG", "v0.4.0-rc3")
+            self.assertEqual(art, f"attest-{tag}-build")
+        return build_inputs(script, stage, tag), tag
+
+    def test_each_key_covers_its_builds_inputs(self):
+        for job, art, *_rest in cached_builds():
+            build = _rest[2]
+            with self.subTest(job=job, artifact=art):
+                need, tag = self._need(job, art, build)
+                self.assertEqual(missing(AC.ARTIFACTS[art], need, tag), [], f"{job}: the key of {art} leaves out")
+
+    def test_the_inputs_found_are_the_expected_ones(self):
+        """The reader finds what is known to be read (so a reader that finds nothing cannot pass): ci_zone's Logos
+        Blockchain tree, the image ids' table, the guests' msg crates' rc3 tree, the CLI's lockfile, LEZ's resolver."""
+        found = {a: self._need(j, a, r[2])[0] for j, a, *r in cached_builds()}
+        tools, bundle, attest = found["v040-tools"], found["lez-v0.4.0-bundle"], found["attest-v0.4.0-build"]
+        for p in ("docs/image-ids.md", "checkpoint/fidelity", "checkpoint/fidelity-lez-0-4-0", "lez/crown/driver",
+                  "cli/v040/build.sh", "monitor/attest", "lez/scripts/guest-ids.sh", "scripts/fetch_native.py",
+                  "bench", "crates", "bridge"):
+            self.assertTrue(any(x == p or x.startswith(p + "/") for x in tools["paths"]), p)
+        self.assertTrue({"logos-blockchain-d480efc6", "lez-v0.4.0-rc3", "lez-v0.4.0", "lez-v0.4.0-rc1"}
+                        <= tools["upstream"], tools["upstream"])
+        self.assertTrue(tools["risc0"] and attest["risc0"] and bundle["node"])
+        self.assertIn("checkpoint/attestor/zone-lib.sh", bundle["paths"])
+        self.assertEqual(bundle["r0vm"], {"3.1.0"})
+        for p in ("lez/live/run.sh", "lez/live/env.sh", "lez/updater/sequencer", "lez/live/driver",
+                  "lez/scripts/lez-select.sh", "scripts/ci/sequencer-records.sh"):
+            self.assertTrue(any(x == p or x.startswith(p + "/") for x in attest["paths"]), p)
+
+    def test_a_key_without_an_input_fails(self):
+        """Mutations: each input taken out of a key's list is reported."""
+        found = {a: self._need(j, a, r[2]) for j, a, *r in cached_builds()}
+        cases = [("v040-tools", "paths", "docs/image-ids.md"), ("v040-tools", "paths", "monitor"),
+                 ("v040-tools", "paths", "scripts/guest-rustc.py"), ("v040-tools", "upstream", "logos-blockchain-d480efc6"),
+                 ("lez-v0.4.0-bundle", "paths", "checkpoint/attestor/zone-lib.sh"),
+                 ("lez-v0.4.0-bundle", "upstream", "lez-v0.4.0"), ("lez-v0.4.0-bundle", "r0vm", "3.1.0"),
+                 ("attest-v0.4.0-build", "paths", "bench"), ("attest-v0.4.0-build", "paths", "scripts/ci/sequencer-records.sh"),
+                 ("attest-v0.4.0-rc3-build", "upstream", "lez-v0.4.0-rc3"), ("attest-v0.4.0-rc3-build", "paths", "lez")]
+        for art, field, value in cases:
+            with self.subTest(artifact=art, drop=value):
+                spec = dict(AC.ARTIFACTS[art])
+                spec[field] = tuple(v for v in spec[field] if v != value)
+                need, tag = found[art]
+                self.assertTrue(missing(spec, need, tag), f"{art} without {value} still passes")
+        for art, field, value in (("v040-tools", "risc0", False), ("lez-v0.4.0-bundle", "node", None)):
+            with self.subTest(artifact=art, field=field):
+                need, tag = found[art]
+                self.assertTrue(missing(dict(AC.ARTIFACTS[art], **{field: value}), need, tag))
+
+    def test_toolchain_files_pin_exact_versions(self):
+        """A build takes the toolchain its tree's rust-toolchain.toml names: an exact version (the key holds rustup's
+        installed toolchains, so a channel that moves, like `stable`, would not be pinned by it)."""
+        spec_paths = {p for s in AC.ARTIFACTS.values() for p in s["paths"]}
+        for f in sorted(TRACKED):
+            if os.path.basename(f) in ("rust-toolchain", "rust-toolchain.toml") and any(
+                    f == p or f.startswith(p + "/") for p in spec_paths):
+                with self.subTest(file=f):
+                    text = (ROOT / f).read_text(encoding="utf-8")
+                    ch = re.search(r'channel\s*=\s*"([^"]+)"', text)
+                    self.assertTrue(ch and re.fullmatch(r"\d+\.\d+\.\d+|nightly-\d{4}-\d\d-\d\d", ch.group(1)), text)
+        for f in ("cli/v040/ci-roundtrip.sh", "scripts/ci/sequencer-attest.sh"):
+            for tc in re.findall(r"cargo \+(\S+)", _code((ROOT / f).read_text(encoding="utf-8"))):
+                self.assertRegex(tc, r"^\d+\.\d+\.\d+$", f)
+
+
+class Wiring(unittest.TestCase):
+    """The workflow's steps around each cached build."""
+
+    def test_restore_and_save_agree_with_the_build_script(self):
+        files = {"lez-v0.4.0-bundle": "zone-v040/bundle.tar.zst", "v040-tools": "artifact-v040-tools.tar",
+                 "attest-v0.4.0-build": "artifact-attest-v0.4.0-build.tar",
+                 "attest-v0.4.0-rc3-build": "artifact-attest-v0.4.0-rc3-build.tar"}
+        for job, art, key, restore, build, save in cached_builds():
+            with self.subTest(job=job, artifact=art):
+                ident = key["id"].removesuffix("-key")
+                self.assertTrue(restore["uses"].startswith("actions/cache/restore@"))
+                self.assertEqual(restore["with"]["key"], f"${{{{ steps.{ident}-key.outputs.key }}}}")
+                self.assertEqual(save["with"]["key"], restore["with"]["key"])
+                self.assertEqual(save["with"]["path"], restore["with"]["path"])
+                self.assertEqual(str(save.get("if")), f"steps.{ident}-cache.outputs.cache-hit != 'true'")
+                f = files[art]
+                self.assertEqual([ln.strip() for ln in restore["with"]["path"].strip().splitlines()],
+                                 [f"${{{{ github.workspace }}}}/../tmp/{f}", f"${{{{ github.workspace }}}}/../tmp/{f}.json"])
+                self.assertNotIn("restore-keys", restore["with"])  # an exact key only
+                self.assertEqual(restore["uses"].split("@")[1], save["uses"].split("@")[1])
+                if art == "lez-v0.4.0-bundle":
+                    self.assertIn("GITHUB_TOKEN", key.get("env") or {})  # the resolver's lookup, as the build's
+
+    def test_the_build_scripts_restore_and_stamp_that_file(self):
+        z = (ROOT / "checkpoint/attestor/zone-bundle.sh").read_text(encoding="utf-8")
+        self.assertIn('restore "$ART" "$OUT/bundle.tar.zst"', z)
+        self.assertIn('stamp "$ART" "$OUT/bundle.tar.zst" --node-metadata "$OUT/node-resolved/metadata.json"', z)
+        self.assertIn('ART="lez-$TAG-bundle"', z)
+        r = (ROOT / "cli/v040/ci-roundtrip.sh").read_text(encoding="utf-8")
+        self.assertIn('ART_FILE="$(dirname "$TOOLS")/artifact-$ART.tar"', r)
+        self.assertIn("ART=v040-tools", r)
+        a = (ROOT / "scripts/ci/sequencer-attest.sh").read_text(encoding="utf-8")
+        self.assertIn('art_file="$BESIDE/tmp/artifact-attest-$LEZ_TAG-build.tar"', a)
+        # the native-code check runs on a restored build too
+        restored = a.split('restore "$art" "$art_file"', 1)[1].split("return 0", 1)[0]
+        self.assertIn("fetch_native.py\" check-build \"$messages\"", restored)
+        self.assertIn("guest_ids", restored)
+
+    def test_the_roundtrip_job_keys_the_bundle_before_its_tools(self):
+        """Its bundle key is taken before the tools' build changes anything on the runner, as sequencer-zone-v040's is
+        before its build: both jobs then hold the same inputs and share the bundle."""
+        ids = [s.get("id") or s.get("name") for s in steps("sequencer-roundtrip-v040")]
+        self.assertLess(ids.index("bundle-key"), ids.index("tools-cache"))
+        self.assertLess(ids.index("tools-key"), ids.index("tools-cache"))
+
+
+class Tool(unittest.TestCase):
+    """artifact_cache.py on a small repository of its own."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(dir=ROOT / ".scratch" if (ROOT / ".scratch").is_dir() else None)
+        d = Path(self.tmp.name)
+        self.repo = d / "repo"
+        (self.repo / "src").mkdir(parents=True)
+        (self.repo / "src/a.rs").write_text("fn a() {}\n")
+        (self.repo / "src/b.rs").write_text("fn b() {}\n")
+        (self.repo / "lez/results").mkdir(parents=True)
+        (self.repo / "lez/results/run.txt").write_text("a record\n")
+        (self.repo / "lez/lib.rs").write_text("x\n")
+        subprocess.run(["git", "init", "-q", str(self.repo)], check=True)
+        subprocess.run(["git", "-C", str(self.repo), "add", "-A"], check=True)
+        self.old = (AC.REPO, AC.BESIDE)
+        AC.REPO, AC.BESIDE = self.repo, d
+        os.environ["FERRATA_ARTIFACT_KEYS"] = str(d / "keys")
+
+    def tearDown(self):
+        AC.REPO, AC.BESIDE = self.old
+        os.environ.pop("FERRATA_ARTIFACT_KEYS", None)
+        self.tmp.cleanup()
+
+    def test_a_changed_file_changes_the_key_a_record_or_untracked_file_does_not(self):
+        base = AC.digest([("f", e) for e in AC.tracked(("src", "lez"))])
+        (self.repo / "src/a.rs").write_text("fn a() { 1 }\n")
+        changed = AC.digest([("f", e) for e in AC.tracked(("src", "lez"))])
+        self.assertNotEqual(base, changed)
+        (self.repo / "lez/results/run.txt").write_text("another record\n")
+        (self.repo / "src/untracked.rs").write_text("not in git\n")
+        self.assertEqual(changed, AC.digest([("f", e) for e in AC.tracked(("src", "lez"))]))
+        os.chmod(self.repo / "src/b.rs", 0o755)  # the mode git records is in the key
+        subprocess.run(["git", "-C", str(self.repo), "add", "src/b.rs"], check=True)
+        self.assertNotEqual(changed, AC.digest([("f", e) for e in AC.tracked(("src", "lez"))]))
+        with self.assertRaises(SystemExit):
+            AC.tracked(("nothing-here",))
+
+    def test_the_environment_counts_what_builds_read(self):
+        os.environ["CARGO_PROFILE_RELEASE_LTO"] = "true"
+        os.environ["GITHUB_TOKEN"] = "x"
+        try:
+            env = AC.env_fact()
+            self.assertIn("CARGO_PROFILE_RELEASE_LTO=true", env)
+            self.assertNotIn("GITHUB_TOKEN", env)
+            self.assertNotIn("FERRATA_ARTIFACT_KEYS", env)
+        finally:
+            os.environ.pop("CARGO_PROFILE_RELEASE_LTO")
+            os.environ.pop("GITHUB_TOKEN")
+
+    def test_a_copy_is_used_only_under_its_stamp(self):
+        keys = Path(os.environ["FERRATA_ARTIFACT_KEYS"])
+        keys.mkdir()
+        f = Path(self.tmp.name) / "a.tar"
+        f.write_bytes(b"built")
+        name = "v040-tools"
+        self.assertEqual(AC.cmd_restore(name, f), 3)  # no key: build
+        (keys / f"{name}.key").write_text("v040-tools-1\n")
+        self.assertEqual(AC.cmd_restore(name, f), 1)  # no stamp
+        f.write_bytes(b"built")
+        AC.cmd_stamp(name, f)
+        self.assertEqual(AC.cmd_restore(name, f), 0)
+        f.write_bytes(b"other")
+        self.assertEqual(AC.cmd_restore(name, f), 1)  # its SHA-256 is not the stamp's
+        self.assertFalse(f.exists())
+        f.write_bytes(b"built")
+        AC.cmd_stamp(name, f)
+        (keys / f"{name}.key").write_text("v040-tools-2\n")
+        self.assertEqual(AC.cmd_restore(name, f), 1)  # another key
+
+    def test_the_bundle_is_stamped_only_with_the_node_its_key_names(self):
+        keys = Path(os.environ["FERRATA_ARTIFACT_KEYS"])
+        keys.mkdir()
+        name = "lez-v0.4.0-bundle"
+        (keys / f"{name}.key").write_text("k\n")
+        meta = Path(self.tmp.name) / "metadata.json"
+        f = Path(self.tmp.name) / "bundle.tar.zst"
+        f.write_bytes(b"b")
+        rev = "32eda982664b717d786d002bd301ee0dc7282454"
+        for fact, resolved, stamped in (
+                (f"{rev} linux-x86_64 source-build", {"resolution": "source-build"}, True),
+                (f"{rev} linux-x86_64 release 0.4.0-rc.2 node.tar.gz {'0' * 64}",
+                 {"resolution": "release", "release_tag": "0.4.0-rc.2", "release_asset": "node.tar.gz"}, True),
+                (f"{rev} linux-x86_64 release 0.4.0-rc.2 node.tar.gz {'0' * 64}", {"resolution": "source-build"}, False),
+                (f"{rev} linux-x86_64 unknown (1 lookups failed) ab", {"resolution": "source-build"}, False)):
+            with self.subTest(fact=fact[41:80], resolved=resolved):
+                (keys / f"{name}.inputs").write_text(f"node lez-v0.4.0\t{json.dumps(fact)}\n")
+                meta.write_text(json.dumps({"resolved_sha": rev, "target_platform": "linux-x86_64", **resolved}))
+                Path(str(f) + ".json").unlink(missing_ok=True)
+                AC.cmd_stamp(name, f, meta)
+                self.assertEqual(Path(str(f) + ".json").exists(), stamped)
+
+    def test_the_key_of_an_artifact_is_its_inputs_digest(self):
+        entries = [("format", AC.FORMAT), ("artifact", "x"), ("file a", "1")]
+        self.assertNotEqual(AC.digest(entries), AC.digest(entries[:2] + [("file a", "2")]))
+        self.assertNotEqual(AC.digest(entries), AC.digest([("format", "2")] + entries[1:]))
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
