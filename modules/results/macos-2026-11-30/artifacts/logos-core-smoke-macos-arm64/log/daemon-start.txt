@@ -1,0 +1,2 @@
+Daemon started (pid 86617)
+Logs: /Users/runner/work/ferrata/ferrata/out/core-smoke/session/logs/daemon.log

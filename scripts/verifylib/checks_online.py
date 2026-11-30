@@ -518,6 +518,10 @@ GITHUB_RUNS = (
     ("rainbowpuffpuff/ferrata", 46141961708, "macos.yml", "success", "4ca8d7c6", "R.12, RFP-022 S.2: macos at main's head"),
     ("rainbowpuffpuff/ferrata", 45110242235, "macos.yml", "failure", "907736e8", "RFP-022 S.2: macos's first run failed"),
     ("rainbowpuffpuff/ferrata", 45149028056, "macos.yml", "success", "", "RFP-022 S.2: macos green after the fix"),
+    ("rainbowpuffpuff/ferrata", 46312159068, "macos.yml", "failure", "733085cb",
+     "RFP-022 S.2: the six-module run failed in the updater's export (BSD wc)"),
+    ("rainbowpuffpuff/ferrata", 46339947926, "macos.yml", "success", "3dd17af7",
+     "RFP-022 S.2: six modules built, five loaded and called in Logos Core on macOS"),
     ("rainbowpuffpuff/ferrata", 45333224944, "sequencer.yml", "success", "", "S.2, RFP-022 R.10: sequencer jobs"),
     ("rainbowpuffpuff/ferrata", 45355193681, "sequencer.yml", "success", "", "S.2, RFP-022 R.10: sequencer jobs"),
     ("rainbowpuffpuff/ferrata", 45426641262, "sequencer.yml", "success", "", "S.2, RFP-022 R.10: sequencer jobs"),
@@ -531,7 +535,7 @@ GITHUB_RUNS = (
 )
 
 
-@check(id="github-ci-runs", family="github", mode="online", evidence=(165, 207, 230, 251, 252, 253, 262),
+@check(id="github-ci-runs", family="github", mode="online", evidence=(165, 207, 230, 251, 252, 253, 262, 326),
        rows=("RFP-021 R.12", "RFP-021 S.2", "RFP-022 R.10", "RFP-022 S.2", "RFP-021 S.9", "RFP-021 S.10",
              "RFP-022 U.10", "RFP-022 S.3"),
        title="The GitHub Actions runs the documents cite concluded as they say",
