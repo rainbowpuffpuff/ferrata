@@ -267,6 +267,8 @@ with tempfile.TemporaryDirectory(dir=SCRATCH) as d:
         (www / "wallet" / "config.json").write_text(json.dumps(w))
     c = run(www, stage, here, served, None, bridge, ["--check", str(www)])
     check("--check on an rc3 host: refused (the v0.4.0 redeploy's check)", c.returncode != 0 and "not on LEZ v0.4.0" in c.stderr)
+    c = run(www, stage, here, served, "v0.4.0", bridge, ["--check", str(www), str(pathlib.Path(d) / "rc3-typo")])
+    check("--check with a path that is not the rc3 archive: refused, not passed", c.returncode != 0 and "not the rc3 archive" in c.stderr)
 with tempfile.TemporaryDirectory(dir=SCRATCH) as d:   # the same bridge's hand edits after a good run are kept
     www, stage, here, served, bridge = v040_site(pathlib.Path(d), {"vault": VAULT.upper().replace("0X", "0x"), "configId": CONFIG_ID,
                                                                    "lezReady": False, "fromBlock": FROM + 100})

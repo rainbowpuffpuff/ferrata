@@ -390,6 +390,8 @@ def check(www, rc3):
         bad += not ok
         print(("ok   " if ok else "FAIL ") + name + ("" if ok else f": {have!r}, not {want!r}"))
     if rc3:
+        if not os.path.isdir(os.path.join(rc3, "etc", "ferrata")):
+            sys.exit(f"{rc3}: not the rc3 archive V040-REDEPLOY.md §3.2 makes (no etc/ferrata in it)")
         old = {str(env_file(os.path.join(rc3, "etc", "ferrata", "bridge.env")).get("FERRATA_VAULT", "")).lower()}
         p = os.path.join(rc3, "srv", "www", "wallet", "config.json")
         old_wallet = (load(p).get("bridge") or {}) if os.path.exists(p) else {}
