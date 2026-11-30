@@ -630,13 +630,9 @@ Expected: old chain height/state resumes and rc3 accounts, faucet, programs, exp
 ## 6. What this tree does not yet provide for v0.4.0
 
 The network **must not be moved** until `deploy/testnet/v040-gates.py` passes every gate (§2.0). On this tree, its
-static gates pass (`selector`, `guest-records`, `publisher-pins`, `rule-b-accepted`, `private-attest`, `gas-drop`) but
-for `post-f1-rehearsal`, which fails: no post-F-1 fork rehearsal is recorded (§3.7); the gates on staged artifacts need
-the owner's files, and these are still missing:
-
-- **The post-F-1 fork rehearsal** (`vault/results/fork-rehearsal-v040-f1/`, §3.7): `FerrataVaultV040` with the post-F-1
-  checkpoint programs, `submitCandidate(c, prover, seal)` and the prover's `claimOwed` on a Sepolia fork. The only fork
-  record, `vault/results/fork-rehearsal-v040/`, is pre-F-1.
+static gates pass (`selector`, `guest-records`, `publisher-pins`, `rule-b-accepted`, `private-attest`, `gas-drop`, and
+`post-f1-rehearsal` on the record of 30 November, `vault/results/fork-rehearsal-v040-f1/`, §3.7: a check of its files,
+not a rerun); the gates on staged artifacts need the owner's files, and these are still missing:
 
 - **Host binaries and their records.** `ferrata-day1` and `ferrata-updater` have v0.4.0 code (built with v0.4.0
   selected; the updater's recorded-data tests and demo at the integration, `docs/port-v0.4.0/harness-a7a45cb6/`; the
@@ -647,7 +643,11 @@ the owner's files, and these are still missing:
   the release journal the live round trip needs, after `f06af1af`, so the release-journal test it passed compares the
   rc3 build's bytes, and with internal review C-8; the gate takes none of `v040-box-builds-3`'s CLI tools, built before C-8,
   `v040-box-builds-2`'s, built before `f06af1af`, or `v040-box-builds-1`'s, whose `ferrata` writes no journal, §2),
-  `seqnet-fund` among them (`cli/v040/build.sh`'s release target leaves it out: build it as that record says). The `host-binaries` gate takes exactly the builds of the records `HOST_RECORDS` names, and of a clients' record only one built from a tree with internal review C-8 (`v040-box-builds-4`'s pass it, `v040-box-builds-3`'s fail it); `attest-monitor`
+  `seqnet-fund` among them (`cli/v040/build.sh`'s release target leaves it out: build it as that record says). The `host-binaries` gate takes exactly the builds of the records `HOST_RECORDS` names, and of a clients' record only one built from a tree with internal review C-8 (`v040-box-builds-4`'s pass it, `v040-box-builds-3`'s fail it). `v040-box-builds-4` was built at `9ee0aabd`, before
+  the relayer's fixes of internal review C-18 to C-22 and the monitors' C-9 to C-17 came into this tree (30 November,
+  `docs/security/internal-review-2026-11-27.md`): the gate checks for C-8 only, so it passes build-4's tools, whose
+  `ferrata-relayer` lacks C-18 to C-22. Rebuild the clients at this tree, record the build as build-4's README says, and
+  install the watcher and the attestation monitor from the same tree before the redeploy; `attest-monitor`
   has a record there too but no test against a running v0.4.0 host.
 - **A rehearsal of the host itself.** The updater and monitor against a v0.4.0 sequencer as the host runs them, the
   published-account sweep, the gas drop (`ferrata-gasdrop-setup` records the relayer's typed initial key and §3.8 funds

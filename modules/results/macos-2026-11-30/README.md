@@ -22,9 +22,9 @@ hold each step's output; `version-ferrata_bridge_module.txt` names the commit it
 What this run shows and what it does not:
 
 - Shown: all six modules build and package for macOS on arm64; five of them install, load and answer a call in a headless
-  Logos Core on macOS. These are the modules of `3dd17af7`: this tree has changed three of them since (the bridge
-  module's `lez_core` path, the monitor module's calls, and the relayer's code from `cli/` with internal review
-  C-2..C-8), so their macOS run at this tree is still to be made.
+  Logos Core on macOS. These are the modules of `3dd17af7`: this tree has changed four of them since (the bridge
+  module's `lez_core` path, the monitor module's calls, the relayer's code from `cli/` with internal review C-2..C-8
+  and C-18..C-22, and the updater's code from `lez/updater` with RFP-021 R.9's fix), so their macOS run at this tree is still to be made.
 - Not shown: the updater loaded or called on macOS (it is built and its package verified only); any call but the
   read-only `version` on macOS (no attestation, bridge or daemon flow); the catalog installed on macOS; Groth16
   wrapping on macOS (it needs Linux x86, as RFP-022 S.2's row says). The run is on a side branch, not `main`.

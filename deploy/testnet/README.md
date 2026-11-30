@@ -255,8 +255,9 @@ the claim's own `sendTransaction` through `/rpc` is in the access log with its a
   `--rebuild` with a stand-in `realblocks-crown` (its copy kept where no parent is chosen from).
 - `python3 -I deploy/testnet/tests/test_bridge_start.py`: `ferrata-bridge-start` against a stand-in Sepolia endpoint and
   a stubbed systemctl: the operator's bridge.env lines kept, the v0.4.0 checkpoint-fee recipient required and saved, an
-  old vault's relayer and watcher state moved aside, and a relayer gas ceiling below the padded gas of the v0.4.0
-  vault's first release refused.
+  old vault's relayer and watcher state moved aside, a relayer gas ceiling below the padded gas of the v0.4.0
+  vault's first release refused, bridge.env root's with mode 600 (an older one migrated by `ferrata-bridge-env-migrate`)
+  and the watcher's RPC URL taken from it, never from its command line.
 - `python3 -I deploy/testnet/tests/test_lez_import.py`: `ferrata-bridge-lez-import`'s lock with a stand-in day-one tool:
   the timer's run (`--wait 0`) does nothing while another run holds it, a run by hand waits for it, and a second run
   leaves the first one's signed-transaction directory alone.

@@ -1,6 +1,8 @@
 # GitHub's push runs of `ci.yml` and `sequencer.yml` on `main` at `4ca8d7c6` (28 November 2026)
 
-`main`'s head as of 30 November 2026 is `4ca8d7c6`. Its push of 28 November 11:53 UTC started the three workflows that
+`4ca8d7c6` was `main`'s head until the history rewrite of 30 November 2026 gave it the id `93b980d7` (the same tree but
+for one comment line in `vault/test/invariant/EntitlementInvariants.t.sol`; `docs/history-map.tsv`); the runs of
+`93b980d7` are not recorded here. Its push of 28 November 11:53 UTC started the three workflows that
 run on a push to `main`, and each passed:
 
 | Workflow | Run | Jobs | Record |

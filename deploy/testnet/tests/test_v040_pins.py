@@ -1325,9 +1325,17 @@ class Gates(Temporary):
         self.assertIn("cannot be re-derived after the history rewrite", problem)
         self.assertIn(f"{built[:8]} is now {gate['rewritten'](built)[:8]}", problem)
         self.assertIn("the rewrite changed this commit's tree, or the record's build did not unpack it", problem)
-        # without the map the old id is no commit here (a clone of the rewritten history has none of the old objects)
+        # without the map the old id is read as it is: a clone of the rewritten history (CI's checkout) has none of the
+        # old objects, so the record cannot be archived; a clone that still holds them (fetched before the rewrite)
+        # archives the old commit itself, as the build box did
+        old_here = subprocess.run(["git", "cat-file", "-e", f"{commit}^{{commit}}"], cwd=gate["GATES_REPO"],
+                                  capture_output=True, timeout=60).returncode == 0
         with mock.patch.dict(gate["build_archive_problem"].__globals__, {"HISTORY_MAP_FILE": os.devnull}):
-            self.assertIn("cannot be archived here", check(str(self.archive_fixture(gate, "archive-no-map"))) or "")
+            problem = check(str(self.archive_fixture(gate, "archive-no-map")))
+        if old_here:
+            self.assertIsNone(problem)
+        else:
+            self.assertIn("cannot be archived here", problem or "")
 
     def test_history_map_read_as_verify_reads_it(self):
         """The gate's reader of docs/history-map.tsv takes CRLF lines and refuses what verify.py's refuses: a row not
@@ -1370,9 +1378,16 @@ class Gates(Temporary):
         commit = first.split()[1]
         digest = next(m.group(1) for m in map(line.fullmatch, original.splitlines()) if m)
         old = "9917e26c86e5600d5353e3a598217f6a9e376003"
+        head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, timeout=60,
+                              check=True).stdout.strip()
+        self.assertEqual(gate["rewritten"](head), head)
         for case, text, said in (
                 ("first line edited", f"commit {old}\n{rest}", "does not record the archive"),
-                ("both commits edited", original.replace(commit, old), f"{old[:8]} is now {gate['rewritten'](old)[:8]}"),
+                ("both commits edited", original.replace(commit, old),
+                 f"cannot be re-derived after the history rewrite of 30 November 2026: {old[:8]} is now "
+                 f"{gate['rewritten'](old)[:8]}"),
+                ("both commits a commit the rewrite did not replace", original.replace(commit, head),
+                 f"`git archive {head[:8]}` here has sha256"),
                 ("another digest", original.replace(digest, "0" * 64), f"here has sha256 {digest}"),
                 ("an unknown commit", original.replace(commit, "0" * 40), "cannot be archived here"),
                 ("no archive line", "".join(l + "\n" for l in original.splitlines() if not line.fullmatch(l)),
