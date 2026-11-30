@@ -35,6 +35,13 @@ local devnet with a real consensus layer: 64 interop validators, not Sepolia's).
   (`ferrata-bridge-keys` made it; `/var/lib/ferrata/bridge/addresses.json`) about **0.03 Sepolia ETH** (the checkpoint's two transactions and the release; the
   vault pays the relay fee back with the release); the LEZ operator's and the updater's accounts funded as §3.6 says
   (LEZ fees, not Sepolia ETH).
+- The relayer's gas ceiling for a release: the relayer sends a release with the node's estimate × 1.3 + 20,000 as its
+  gas limit and refuses it, for good, when that is above `FERRATA_MAX_GAS` (`cli/src/relayerd.rs`, `with_gas`). The
+  vault's first release under Amsterdam's rules used 908,958 gas (§3), so it needs a ceiling of at least 1,201,645; the
+  relayer's own default, 1,000,000, refuses it. The relayer's unit sets 1,300,000
+  (`host/systemd/ferrata-bridge-relayer.service`), a `FERRATA_MAX_GAS` line in `/etc/ferrata/bridge.env` replaces that,
+  and `ferrata-bridge-start` refuses one below 1,201,645 (its report names the ceiling as `relayer_max_gas`). §2.0 reads
+  the ceiling the running relayer took.
 - That CLI writes the release's journal file beside its input (step 2.8); `v040-gates.py --only host-binaries` refuses a
   `ferrata` that does not.
 - On the workstation: `D=deploy/testnet/deploy.sh` (as in V040-REDEPLOY.md), `SEPOLIA_RPC_URL` (a public Sepolia
@@ -63,8 +70,13 @@ cast call "$VAULT" 'delta()(uint256)' --rpc-url "$SEPOLIA_RPC_URL"           # 3
 cast call "$VAULT" 'nextLeafIndex()(uint64)' --rpc-url "$SEPOLIA_RPC_URL"     # the leaves so far
 cast call "$VAULT" 'finalState()(bytes32)' --rpc-url "$SEPOLIA_RPC_URL"       # the configuration's genesis state until a checkpoint is final
 "$D" status                                                               # the network's status.json: the LEZ head and the Sepolia instance's records advancing
+"$D" sh 'grep -o "\"maxGas\":[0-9]*" /var/log/ferrata/bridge-relayer.log | tail -n 1'   # the running relayer's ceiling: at least 1201645 (1300000: the unit's)
 ferrata deposit --denomination N --from 0xDEPOSITOR                         # a dry run: the denomination, the fees, the call and its gas
 ```
+
+The relayer writes its settings, `maxGas` among them, in the first line of every start. A ceiling below 1,201,645
+refuses the release at step 2.8: fix it before the deposit (§1; then `systemctl restart ferrata-bridge-relayer` and read
+it again).
 
 `N` is the index of the smallest denomination the vault registered for ETH (the dry run prints its amount; 0.001 ETH in
 the rehearsals).
@@ -152,7 +164,21 @@ ferrata release --input-out release.input     # the holder, after the release de
 
 The prover proves `release_31` and wraps it to Groth16 (GPU time on the prover's account); the relayer checks the call
 with `eth_call` and sends `release`. The recipient gets the denomination less the checkpoint fee (0.1 %) and the relay
-fee. Without the host's relayer, the holder sends it. The journal must then name no relayer and a relay fee of 0, and
+fee.
+
+If the relayer refuses the release with `gas ceiling exceeded` (its `job-refused` line names the estimate and the
+padded limit it needed, and the job's file moves to `state/refused/`), nothing was sent and the proof is still good.
+Raise the ceiling to that padded limit rounded up to the next 100,000 (keep it a bound: the recipient the proof names is
+called with all the gas the transaction has), restart the relayer, read its new `maxGas`, and put the job back in the
+inbox only while no transaction of the relayer is in flight (`state/inflight.json` absent):
+
+```sh
+"$D" sh 'grep -F "gas ceiling exceeded" /var/log/ferrata/bridge-relayer.log | tail -n 1'   # the job's NAME, the estimate and the padded limit L
+"$D" sh 'sed -i "/^FERRATA_MAX_GAS=/d" /etc/ferrata/bridge.env && echo FERRATA_MAX_GAS=NEW >> /etc/ferrata/bridge.env && systemctl restart ferrata-bridge-relayer && sleep 30 && grep -o "\"maxGas\":[0-9]*" /var/log/ferrata/bridge-relayer.log | tail -n 1'
+"$D" sh 'S=/var/lib/ferrata/bridge/relayer; test ! -e $S/state/inflight.json && mv $S/state/refused/NAME $S/inbox/NAME && echo requeued'
+```
+
+Without the host's relayer, the holder sends it. The journal must then name no relayer and a relay fee of 0, and
 the vault holds the seal to exactly that journal. The files above name the registered relay fee (0.2 % of each
 denomination in `vault/script/DeployVault.s.sol`'s defaults), so make them with `--self-send` instead:
 `ferrata release --self-send --input-out release.input` (with the same five lines, the `.json` beside it). Prove and
