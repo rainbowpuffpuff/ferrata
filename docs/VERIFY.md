@@ -33,7 +33,18 @@ python3 -I scripts/test_verify_f13.py          # the F.13 fee records' tamper te
 python3 -I scripts/test_verify_f7.py           # the F.7 runs' records' tamper tests: seconds
 python3 -I scripts/test_verify_bridge.py       # the bridge records' tamper tests: seconds
 python3 -I scripts/test_verify_bridge_rows.py  # the remaining bridge-row records' tamper tests: seconds
+python3 -I scripts/test_verify_zone_v040.py   # the LEZ v0.4.0 four-sequencer round trip's tamper tests: seconds
+python3 -I scripts/test_verify_lez040_device.py  # the v0.4.0 device proofs' tamper tests: seconds
+python3 -I scripts/test_verify_privacy_real040.py  # the v0.4.0 real-proof privacy record's tamper tests
+python3 -I scripts/test_verify_f13_lez.py      # ADR 0048's LEZ-side fee records' tamper tests: seconds
+python3 -I scripts/test_verify_sec.py          # the security rows' checks (RISC Zero selectors, phase split)
+python3 -I scripts/test_verify_lezcore.py      # the lez_core build, U.9, R.7 and U.1 records' tamper tests: seconds
+python3 -I scripts/privacy/check-results.py --self-test  # the privacy gate's planted leaks and weakened detectors
+python3 -I scripts/privacy/test_v040.py        # the privacy suite on v0.4.0's wallet shape
+python3 -I scripts/privacy/test_lez040_layout.py  # v0.4.0's account layout as the privacy suite reads it
 ```
+
+The same list as CI's `verify` job runs it (`scripts/test_verify.py` holds the two lists equal).
 
 Each check prints one block, for example:
 

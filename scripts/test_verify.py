@@ -181,6 +181,20 @@ class Registry(unittest.TestCase):
                         bad.append(f"EVIDENCE row {n} names {cid}, which declares {REGISTRY[cid].evidence}")
         self.assertEqual(bad, [], "\n".join(bad))
 
+    def test_verify_md_lists_the_tamper_tests_ci_runs(self):
+        """docs/VERIFY.md's reviewer checklist runs the same test scripts as CI's `verify` job (an evaluator's read, 30
+        November: six test_verify_*.py files and the three privacy self-tests were missing from the document)."""
+        ci = (ROOT / ".github/workflows/ci.yml").read_text()
+        step = ci.split("- name: The tamper tests of every check family", 1)[1].split("\n      - name:", 1)[0]
+        want = set(re.findall(r"python3 -I (scripts/\S+\.py(?: --self-test)?)", step))
+        doc = (ROOT / "docs/VERIFY.md").read_text().split("## 1. ", 1)[1].split("\n## ", 1)[0]
+        block = doc.split("```sh", 1)[1].split("```", 1)[0]
+        have = {m.strip() for m in re.findall(r"python3 -I (scripts/\S+\.py(?: --self-test)?)", block)}
+        have -= {"scripts/verify.py"}
+        self.assertGreater(len(want), 15, "the CI step was not found")
+        self.assertEqual(sorted(want - have), [], "CI runs these, docs/VERIFY.md section 1 does not list them")
+        self.assertEqual(sorted(have - want), [], "docs/VERIFY.md section 1 lists these, CI's verify job does not run them")
+
     def test_every_check_is_described(self):
         for c in REGISTRY.values():
             self.assertTrue(c.title and c.what and c.against, f"{c.id}: title, what and against")
