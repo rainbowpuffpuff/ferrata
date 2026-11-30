@@ -674,14 +674,17 @@ fn the_daemon_holds_a_divergence_through_an_outage_and_retries_a_failed_freeze_h
     assert!(!recovered(&l, "instance-diverged"), "an outage is not a recovery: {l:?}");
     assert_eq!(count(&l, "instance-diverged"), emitted, "held, and not emitted again within --repeat once delivered");
     assert_eq!(freeze_lines(), 1, "the freeze tool ran once after it came up");
-    // 4. Providers back and the forged header replaced by the honest one: now it has cleared.
+    // 4. Providers back and the honest header in the forged one's place at its slot: the providers' alarms clear, but
+    //    the forged header stays raised (only its own settled confirmation clears it; before the record was kept by
+    //    slot and root, the honest header's confirmation did) and the honest one raises `instance-conflict`.
     for p in &ps {
         p.set("/eth/v1/beacon/genesis", 200, g.clone());
     }
     std::fs::copy(&healthy, &current).unwrap();
-    let l = wait_for("the divergence recovered", &|l| recovered(l, "instance-diverged"));
+    let l = wait_for("the conflict", &|l| count(l, "instance-conflict") >= 1 && recovered(l, "provider-unavailable"));
     assert!(child.stop().0.success());
-    println!("outage: {} alerts, instance-diverged emitted {emitted} times (failed tool retried), freeze tool ran once", l.len());
+    assert!(!recovered(&l, "instance-diverged"), "another header at its slot is not a recovery: {l:?}");
+    println!("outage: {} alerts, instance-diverged emitted {emitted} times (failed tool retried), freeze tool ran once for it", l.len());
 }
 
 /// The time (UNIX seconds) at which `slot` starts on the instance's chain.
@@ -979,6 +982,366 @@ fn the_daemon_judges_an_earlier_header_again_once_the_providers_finalize_its_slo
     let seen: Value = serde_json::from_str(&std::fs::read_to_string(d.join("seen.json")).unwrap()).unwrap();
     assert_eq!((seen[slot.to_string()]["divergence"].as_str(), seen[(slot + 32).to_string()]["divergence"].as_str()), (Some("diverged"), Some("diverged")));
     println!("recheck: freeze tool ran for slots {ran:?}; seen {seen}");
+}
+
+/// M4 of an independent review of the integrated monitor (30 November 2026): header A, forged, at slot S raised
+/// `instance-diverged` and ran the freeze tool; the instance then shows header B, the real one, at the same S (a LEZ
+/// reorg, a sequencer restored onto another history). Before, B's entry replaced A's in the record and B's confirmation
+/// cleared A's alarm (`recovered`) with no confirmation of A. Now A stays raised, B is confirmed beside it and raises
+/// `instance-conflict` (critical: the freeze tool runs for it too), and both survive a restart: the daemon started again
+/// on the same state file raises A's divergence and the conflict from the record at its first poll.
+#[test]
+fn another_header_at_a_diverged_slot_keeps_its_divergence_and_raises_a_conflict_across_a_restart() {
+    let f = fx();
+    let d = scratch("m4-same-slot");
+    let slot = f.stalled["finalized_slot"].as_u64().unwrap();
+    let g = sepolia_genesis();
+    let honest: Vec<Server> = (0..3).map(|_| provider(&g, slot, Some(header_11549664()), slot + 64)).collect();
+    let ps: Vec<&Server> = honest.iter().collect();
+    let s = state_of(&f.stalled);
+    let a = forged(&s);
+    let (root_a, root_b) = (forged_root(&a), forged_root(&s));
+    let (fa, fb) = (write_state(&d, "a.hex", &a), write_state(&d, "b.hex", &s));
+    let current = d.join("current.hex");
+    std::fs::copy(&fa, &current).unwrap();
+    let (log, freeze, seen) = (d.join("alerts.jsonl"), d.join("freeze.jsonl"), d.join("seen.json"));
+    let seen_arg = seen.display().to_string();
+    let now = secs(&f.stalled["time_ms"]) + 60;
+    let diverged_a = |l: &[Value]| l.iter().any(|x| x["kind"] == "instance-diverged" && x["instance_root"] == root_a.as_str());
+    let conflict_b = |l: &[Value]| l.iter().any(|x| x["kind"] == "instance-conflict" && x["instance_root"] == root_b.as_str());
+    let recovered = |l: &[Value]| -> Vec<String> {
+        l.iter().filter(|x| x["kind"] == "recovered").map(|x| x["cleared"].as_str().unwrap_or("").to_string()).collect()
+    };
+    let daemon = spawn_watch(&current, &ps, now, &log, &freeze, &["--state-file", &seen_arg]);
+    wait_for_lines(&log, "A diverged", &diverged_a);
+    std::fs::copy(&fb, &current).unwrap();
+    wait_for_lines(&log, "B judged", &|l| conflict_b(l) || !recovered(l).is_empty());
+    std::thread::sleep(Duration::from_millis(2500)); // more polls on B
+    let l = read_lines(&log);
+    assert!(daemon.stop().0.success());
+    assert!(recovered(&l).is_empty(), "B's confirmation is not A's: {:?}", recovered(&l));
+    let conflict = l.iter().find(|x| x["kind"] == "instance-conflict").expect("instance-conflict");
+    assert_eq!(
+        (conflict["level"].as_str(), conflict["slot"].as_u64(), conflict["earlier_roots"].clone(), conflict["current"].as_bool()),
+        (Some("critical"), Some(slot), json!([root_a]), Some(true))
+    );
+    let ran = |n: usize| -> Vec<(String, String)> {
+        read_lines(&freeze).iter().take(n).map(|x| (x["kind"].as_str().unwrap().to_string(), x["instance_root"].as_str().unwrap().to_string())).collect()
+    };
+    let both = vec![("instance-diverged".to_string(), root_a.clone()), ("instance-conflict".to_string(), root_b.clone())];
+    assert_eq!((ran(4), read_lines(&freeze).len()), (both.clone(), 2), "the freeze tool ran once for each");
+    let st: Value = serde_json::from_str(&std::fs::read_to_string(&seen).unwrap()).unwrap();
+    let at: Vec<(String, String)> = st[slot.to_string()]
+        .as_array()
+        .unwrap_or_else(|| panic!("both headers at the slot: {st}"))
+        .iter()
+        .map(|e| (e["root"].as_str().unwrap().to_string(), e["divergence"].as_str().unwrap().to_string()))
+        .collect();
+    assert_eq!(at, vec![(root_a.clone(), "diverged".to_string()), (root_b.clone(), "confirmed".to_string())]);
+    // A restart on the same state file, the instance still showing B: A's divergence and the conflict are raised from
+    // the record at the first poll (the freeze tool runs for each again); nothing recovers.
+    let log2 = d.join("alerts-2.jsonl");
+    let daemon = spawn_watch(&current, &ps, now + 10, &log2, &freeze, &["--state-file", &seen_arg]);
+    wait_for_lines(&log2, "A and the conflict raised after the restart", &|l| diverged_a(l) && conflict_b(l));
+    std::thread::sleep(Duration::from_millis(2500));
+    let l = read_lines(&log2);
+    assert!(daemon.stop().0.success());
+    assert!(recovered(&l).is_empty(), "{:?}", recovered(&l));
+    let raised = l.iter().find(|x| x["kind"] == "instance-diverged").unwrap();
+    assert_eq!((raised["instance_root"].as_str(), raised["current"].as_bool()), (Some(root_a.as_str()), Some(false)));
+    assert_eq!(read_lines(&freeze).len(), 4, "the restarted daemon ran the freeze tool for both again");
+    println!("m4: A diverged, then B at its slot: {} alerts, no recovered; after the restart {} alerts; state file {}", l.len(), read_lines(&log2).len(), st[slot.to_string()]);
+}
+
+/// M5 of an independent review of the integrated monitor (30 November 2026): the status file was written only after a
+/// poll that read the instance, so an instance that could no longer be read (its account gone, its state no longer
+/// decoding) left the last healthy assessment, with its low lag, for the host's status and alarms to read. Now every poll
+/// rewrites it: `status: unreadable`, the error class, no lag, the last successful poll and the status's age, the fraud
+/// record (the forged header's `instance-diverged`) still listed, also by a daemon restarted into the outage.
+#[test]
+fn an_unreadable_instance_rewrites_the_status_file_as_unhealthy_and_keeps_its_fraud_records() {
+    let f = fx();
+    let d = scratch("m5-unreadable");
+    let program = AccountId::new(hex::decode(f.program.trim_start_matches("0x")).unwrap().try_into().unwrap());
+    let id: [u8; 32] = hex::decode(f.instance_id.trim_start_matches("0x")).unwrap().try_into().unwrap();
+    let actor = instance_actor(program, &id);
+    let forged_state = borsh::to_vec(&forged(&state_of(&f.stalled))).unwrap();
+    let forged_account = Account::default().with_actor_state(actor.program_account_id, ActorState::from(forged_state));
+    let garbage = Account::default().with_actor_state(actor.program_account_id, ActorState::from(vec![7u8; 40]));
+    // What the sequencer serves at the instance's account: 0 the forged instance, 1 nothing (the account gone), 2 a
+    // state of the program that does not decode.
+    let mode = Arc::new(Mutex::new(0u8));
+    let m = mode.clone();
+    let want = serde_json::to_value(actor.account_id).unwrap();
+    let seq = Server::start(
+        vec![],
+        Some(Arc::new(move |body: &str| {
+            let req: Value = serde_json::from_str(body).unwrap();
+            let result = match (*m.lock().unwrap(), req["params"][0] == want) {
+                (0, true) => serde_json::to_value(Some(&forged_account)).unwrap(),
+                (2, true) => serde_json::to_value(Some(&garbage)).unwrap(),
+                _ => Value::Null,
+            };
+            json!({"jsonrpc": "2.0", "id": req["id"], "result": result}).to_string()
+        })),
+    );
+    let slot = f.stalled["finalized_slot"].as_u64().unwrap();
+    let g = sepolia_genesis();
+    let honest: Vec<Server> = (0..3).map(|_| provider(&g, slot, Some(header_11549664()), slot + 64)).collect();
+    let (status, seen) = (d.join("status.json"), d.join("seen.json"));
+    let watch = |log: &Path| -> Daemon {
+        let mut cmd = Command::new(bin());
+        cmd.arg("watch")
+            .args(["--state", &format!("lez:{}", seq.url), "--program", &f.program, "--instance", &f.instance_id])
+            .args(["--now", &(secs(&f.stalled["time_ms"]) + 60).to_string(), "--interval", "1", "--repeat", "3600", "--timeout", "3"])
+            .args(["--alert-log", &log.display().to_string(), "--status-file", &status.display().to_string()])
+            .args(["--state-file", &seen.display().to_string()]);
+        for (i, p) in honest.iter().enumerate() {
+            cmd.args(["--provider", &format!("p{i}={}", p.url)]);
+        }
+        Daemon(Some(cmd.stdout(Stdio::null()).stderr(Stdio::null()).spawn().unwrap()))
+    };
+    let read_status = || -> Value { serde_json::from_str(&std::fs::read_to_string(&status).unwrap_or_default()).unwrap_or(Value::Null) };
+    let wait_status = |what: &str, pred: &dyn Fn(&Value) -> bool| -> Value {
+        for _ in 0..100 {
+            let st = read_status();
+            if pred(&st) {
+                return st;
+            }
+            std::thread::sleep(Duration::from_millis(200));
+        }
+        panic!("timed out waiting for {what}; the status file: {}", read_status());
+    };
+    let kinds_of = |st: &Value| -> Vec<String> {
+        st["alerts"].as_array().map(|a| a.iter().map(|x| x["kind"].as_str().unwrap_or("").to_string()).collect()).unwrap_or_default()
+    };
+    let daemon = watch(&d.join("alerts.jsonl"));
+    let healthy = wait_status("the divergence", &|st| kinds_of(st).contains(&"instance-diverged".to_string()));
+    assert!(healthy["lag_s"].is_u64(), "{healthy}");
+    // The account is gone: the status no longer shows the last assessment.
+    *mode.lock().unwrap() = 1;
+    let gone = wait_status("the status rewritten with the account gone", &|st| st.get("lag_s").is_none());
+    assert_eq!(
+        (gone["status"].as_str(), gone["error_class"].as_str(), gone["instance_id"].as_str()),
+        (Some("unreadable"), Some("absent"), Some(f.instance_id.as_str())),
+        "{gone}"
+    );
+    let (written, last) = (gone["written_s"].as_u64().unwrap(), gone["last_success_s"].as_u64().unwrap());
+    assert!(last >= healthy["last_success_s"].as_u64().unwrap() && last <= written, "{gone}");
+    assert_eq!(gone["status_age_s"].as_u64(), Some(written - last));
+    let k = kinds_of(&gone);
+    assert!(k.contains(&"instance-unreadable".to_string()) && k.contains(&"instance-diverged".to_string()), "the fraud record stays listed: {k:?}");
+    // A state that does not decode.
+    *mode.lock().unwrap() = 2;
+    let undecodable = wait_status("the decode class", &|st| st["error_class"] == "decode");
+    assert_eq!((undecodable.get("lag_s"), undecodable["last_success_s"].as_u64()), (None, Some(last)), "{undecodable}");
+    assert!(daemon.stop().0.success());
+    // A restart into the outage: the last successful poll is the one before the restart, and the forged header's alarm
+    // is raised from the state file and listed although the instance cannot be read.
+    let log2 = d.join("alerts-2.jsonl");
+    let daemon = watch(&log2);
+    let l = wait_for_lines(&log2, "the first poll after the restart", &|l| l.iter().any(|x| x["kind"] == "instance-unreadable"));
+    let after = read_status();
+    assert!(l.iter().any(|x| x["kind"] == "instance-diverged"), "raised from the record: {l:?}");
+    assert_eq!((after["status"].as_str(), after["last_success_s"].as_u64()), (Some("unreadable"), Some(last)), "{after}");
+    assert!(kinds_of(&after).contains(&"instance-diverged".to_string()), "{after}");
+    // Readable again: an assessment, `status: ok`.
+    *mode.lock().unwrap() = 0;
+    let back = wait_status("readable again", &|st| st["status"] == "ok");
+    assert!(back["lag_s"].is_u64() && back["last_success_s"].as_u64() > Some(last), "{back}");
+    assert!(daemon.stop().0.success());
+    println!("m5: account gone {gone}\nundecodable: error {}", undecodable["error"]);
+}
+
+// ---- M3 of an independent review of the integrated monitor (30 November 2026): the commands the monitor runs and the
+// providers it asks, bounded.
+
+fn wait_until(what: &str, secs: u64, done: &dyn Fn() -> bool, state: &dyn Fn() -> String) {
+    let until = std::time::Instant::now() + Duration::from_secs(secs);
+    while std::time::Instant::now() < until {
+        if done() {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    panic!("timed out waiting for {what}: {}", state());
+}
+
+/// A hanging child: the consumer's freeze hook never exits. Before, `watch` waited for it for good: no later poll,
+/// status or alert. Now each run is killed with its process group at --alert-cmd-timeout (the process it left behind
+/// would write a marker 3 s later), the alert counts as not delivered and is emitted again at the next poll, and the
+/// daemon stops on SIGTERM. When the hook first runs, the forged header's verdict is already in the state file (written
+/// before any hook; before, after them).
+#[test]
+fn a_hanging_freeze_hook_is_killed_at_its_deadline_and_finds_the_finding_on_disk() {
+    let f = fx();
+    let d = scratch("m3-hanging-hook");
+    let slot = f.stalled["finalized_slot"].as_u64().unwrap();
+    let g = sepolia_genesis();
+    let honest: Vec<Server> = (0..3).map(|_| provider(&g, slot, Some(header_11549664()), slot + 64)).collect();
+    let state = write_state(&d, "forged.hex", &forged(&state_of(&f.stalled)));
+    let (log, seen, runs, late) = (d.join("alerts.jsonl"), d.join("seen.json"), d.join("hook-runs.txt"), d.join("late"));
+    let hook = format!(
+        "if grep -q '\"diverged\"' {} 2>/dev/null; then echo persisted; else echo missing; fi >> {}; (sleep 3; touch {}) & sleep 617",
+        seen.display(),
+        runs.display(),
+        late.display()
+    );
+    let mut cmd = Command::new(bin());
+    cmd.arg("watch").args(args(&state, &honest.iter().collect::<Vec<_>>(), secs(&f.stalled["time_ms"]) + 60));
+    cmd.args(["--interval", "1", "--repeat", "3600", "--alert-log", &log.display().to_string(), "--state-file", &seen.display().to_string()]);
+    cmd.args(["--alert-cmd", &hook, "--alert-cmd-level", "critical", "--alert-cmd-timeout", "1"]);
+    let daemon = Daemon(Some(cmd.stdout(Stdio::null()).stderr(Stdio::null()).spawn().unwrap()));
+    let hook_runs = || std::fs::read_to_string(&runs).unwrap_or_default();
+    wait_until("the hook's second run (the first killed at its deadline)", 30, &|| hook_runs().lines().count() >= 2, &|| format!("hook runs so far: {:?}", hook_runs()));
+    let started = std::time::Instant::now();
+    let (st, _) = daemon.stop();
+    assert!(st.success() && started.elapsed() < Duration::from_secs(5), "{st}, {:?}", started.elapsed());
+    assert_eq!(hook_runs().lines().next(), Some("persisted"), "the record was on disk before the hook ran");
+    let emitted = read_lines(&log).iter().filter(|x| x["kind"] == "instance-diverged").count();
+    assert!(emitted >= 2, "not delivered, so emitted again at the next poll: {emitted}");
+    std::thread::sleep(Duration::from_millis(3500));
+    assert!(!late.exists(), "a process of the hook's group outlived its deadline");
+    println!("m3 hanging hook: runs {:?}, instance-diverged emitted {emitted} times", hook_runs());
+}
+
+/// A noisy child: a `cmd:` state source that writes 50 MB. Before, it was read whole into memory (one that writes
+/// without end could fill it). Now it is killed with its process group past 16 MiB: the instance is unreadable
+/// (`source`) for that poll, at once, and the daemon goes on to its next poll.
+#[test]
+fn a_noisy_state_command_is_killed_past_its_output_bound() {
+    let f = fx();
+    let d = scratch("m3-noisy-source");
+    let slot = f.stalled["finalized_slot"].as_u64().unwrap();
+    let g = sepolia_genesis();
+    let honest: Vec<Server> = (0..3).map(|_| provider(&g, slot, Some(header_11549664()), slot + 64)).collect();
+    let (log, status) = (d.join("alerts.jsonl"), d.join("status.json"));
+    let mut cmd = Command::new(bin());
+    cmd.arg("watch").args(["--state", "cmd:head -c 50000000 /dev/zero", "--now", &(secs(&f.stalled["time_ms"]) + 60).to_string()]);
+    for (i, p) in honest.iter().enumerate() {
+        cmd.args(["--provider", &format!("p{i}={}", p.url)]);
+    }
+    cmd.args(["--interval", "1", "--max-polls", "2", "--alert-log", &log.display().to_string(), "--status-file", &status.display().to_string()]);
+    let started = std::time::Instant::now();
+    let st = cmd.stdout(Stdio::null()).stderr(Stdio::null()).status().unwrap();
+    let took = started.elapsed();
+    assert!(st.success(), "{st}");
+    let s: Value = serde_json::from_str(&std::fs::read_to_string(&status).unwrap()).unwrap();
+    let error = s["error"].as_str().unwrap_or("").to_string();
+    assert!(error.contains("more than 16777216 bytes to its standard output"), "{s}");
+    assert_eq!((s["status"].as_str(), s["error_class"].as_str()), (Some("unreadable"), Some("source")));
+    assert!(took < Duration::from_secs(20), "two polls: {took:?}");
+    assert!(read_lines(&log).iter().any(|x| x["kind"] == "stopped"), "the daemon went on and stopped");
+    println!("m3 noisy source: {error} ({took:?} for two polls)");
+}
+
+/// A child that would see an inherited secret: the monitor's environment holds a variable (a sentinel name and value,
+/// set for this test's runs only) that neither the alert command nor a `cmd:` source may see. Before, both inherited
+/// the whole environment. Now they get PATH and the like, and what --pass-env names.
+#[test]
+fn the_alert_command_and_the_state_command_get_no_inherited_variable() {
+    let f = fx();
+    let d = scratch("m3-env");
+    let slot = f.stalled["finalized_slot"].as_u64().unwrap();
+    let g = sepolia_genesis();
+    let honest: Vec<Server> = (0..3).map(|_| provider(&g, slot, Some(header_11549664()), slot + 64)).collect();
+    let state = write_state(&d, "forged.hex", &forged(&state_of(&f.stalled)));
+    let seen_by = d.join("seen-by-hook.txt");
+    let hook = format!(
+        "cat > /dev/null; printf '%s %s\\n' \"${{FERRATA_ATTEST_TEST_SENTINEL-hidden}}\" \"${{FERRATA_ATTEST_TEST_PASSED-missing}}\" >> {}",
+        seen_by.display()
+    );
+    let run = |source: &str, extra: &[&str]| -> i32 {
+        let mut a = args(&state, &honest.iter().collect::<Vec<_>>(), secs(&f.stalled["time_ms"]) + 60);
+        a[1] = source.to_string();
+        a.extend(["--alert-cmd".to_string(), hook.clone(), "--alert-cmd-level".into(), "critical".into()]);
+        a.extend(extra.iter().map(|s| s.to_string()));
+        let out = Command::new(bin())
+            .arg("check")
+            .args(&a)
+            .env("FERRATA_ATTEST_TEST_SENTINEL", "sentinel-value-not-a-secret")
+            .env("FERRATA_ATTEST_TEST_PASSED", "passed-value")
+            .output()
+            .unwrap();
+        out.status.code().unwrap_or(-1)
+    };
+    let hook_saw = || std::fs::read_to_string(&seen_by).unwrap_or_default().lines().last().unwrap_or("").to_string();
+    assert_eq!(run(&format!("file:{}", state.display()), &[]), 20, "the forged header: critical, the hook runs");
+    assert_eq!(hook_saw(), "hidden missing", "the alert command saw only what it may");
+    let probe = format!("cmd:test -z \"${{FERRATA_ATTEST_TEST_SENTINEL+set}}\" && cat {}", state.display());
+    assert_eq!(run(&probe, &[]), 20, "the state command did not see the variable, so it read the state");
+    assert_eq!(run(&format!("file:{}", state.display()), &["--pass-env", "FERRATA_ATTEST_TEST_PASSED"]), 20);
+    assert_eq!(hook_saw(), "hidden passed-value", "--pass-env passes the variable it names");
+}
+
+/// A server that accepts connections and never answers.
+fn hanging_provider() -> String {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    std::thread::spawn(move || {
+        let mut held = Vec::new();
+        for s in listener.incoming() {
+            held.push(s);
+        }
+    });
+    url
+}
+
+/// A provider set exceeding the poll's budget: three providers that accept a connection and never answer. Before, they
+/// were asked one after another, each request with the whole --timeout (3 s here: 9 s for the three genesis requests;
+/// with the default 15 s, 45 s), and a daemon's poll added eight earlier headers' requests per provider. Now they are
+/// asked at once within one budget: `check` with --timeout 3 takes about 3 s; with --timeout 30 and --poll-budget 2,
+/// about 2 s, each provider unavailable with the budget named; one `watch` poll with eight earlier headers due, two
+/// honest providers and a hanging one, about its budget.
+#[test]
+fn hanging_providers_cost_a_poll_at_most_its_budget() {
+    let f = fx();
+    let d = scratch("m3-budget");
+    let slot = f.stalled["finalized_slot"].as_u64().unwrap();
+    let state = write_state(&d, "s.hex", &state_of(&f.stalled));
+    let now = (secs(&f.stalled["time_ms"]) + 60).to_string();
+    let hang: Vec<String> = (0..3).map(|_| hanging_provider()).collect();
+    let check_with = |extra: &[&str]| -> (Duration, Out) {
+        let mut a = vec!["--state".to_string(), format!("file:{}", state.display()), "--now".into(), now.clone()];
+        for (i, u) in hang.iter().enumerate() {
+            a.extend(["--provider".to_string(), format!("h{i}={u}")]);
+        }
+        a.extend(extra.iter().map(|s| s.to_string()));
+        let started = std::time::Instant::now();
+        let o = check(&a);
+        (started.elapsed(), o)
+    };
+    let (took, o) = check_with(&["--timeout", "3"]);
+    assert!(took < Duration::from_secs(7), "asked at once: {took:?}");
+    assert_eq!(kinds(&o.report).iter().filter(|k| *k == "provider-unavailable").count(), 3, "{}", o.report);
+    let (took, o) = check_with(&["--timeout", "30", "--poll-budget", "2"]);
+    assert!(took < Duration::from_secs(6), "within the budget: {took:?}");
+    let errors: Vec<String> = o.report["providers"].as_array().unwrap().iter().map(|p| p["note"].as_str().unwrap_or("").to_string()).collect();
+    assert!(errors.iter().all(|e| e.contains("budget")), "{errors:?}");
+    // One daemon poll: two honest providers, one hanging, eight earlier headers due on record.
+    let g = sepolia_genesis();
+    let honest: Vec<Server> = (0..2).map(|_| provider(&g, slot, Some(header_11549664()), slot + 64)).collect();
+    let mut record = serde_json::Map::new();
+    for k in 1..=8u64 {
+        record.insert((slot - k).to_string(), json!({"root": format!("0x{}", "cd".repeat(32)), "first_seen_s": 1, "divergence": "unconfirmed", "settled": false}));
+    }
+    let (seen, status) = (d.join("seen.json"), d.join("status.json"));
+    std::fs::write(&seen, Value::Object(record).to_string()).unwrap();
+    let mut cmd = Command::new(bin());
+    cmd.arg("watch").args(["--state", &format!("file:{}", state.display()), "--now", &now]);
+    cmd.args(["--provider", &format!("a={}", honest[0].url), "--provider", &format!("b={}", honest[1].url), "--provider", &format!("h={}", hang[0])]);
+    cmd.args(["--max-polls", "1", "--timeout", "30", "--poll-budget", "3"]);
+    cmd.args(["--state-file", &seen.display().to_string(), "--status-file", &status.display().to_string()]);
+    let started = std::time::Instant::now();
+    let st = cmd.stdout(Stdio::null()).stderr(Stdio::null()).status().unwrap();
+    let took = started.elapsed();
+    assert!(st.success() && took < Duration::from_secs(9), "{st}, {took:?}");
+    let s: Value = serde_json::from_str(&std::fs::read_to_string(&status).unwrap()).unwrap();
+    assert_eq!(s["status"].as_str(), Some("ok"), "{s}");
+    let rec: Value = serde_json::from_str(&std::fs::read_to_string(&seen).unwrap()).unwrap();
+    let judged = (1..=8u64).filter(|k| rec[(slot - k).to_string()]["divergence"] == "diverged").count();
+    assert_eq!(judged, 8, "the honest providers' answers for every earlier header counted: {rec}");
+    println!("m3 budget: check with three hanging providers {took:?}; the daemon's poll within its 3 s budget");
 }
 
 #[test]

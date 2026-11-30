@@ -879,6 +879,7 @@ dependencies = [
  "ferrata-lez-wire",
  "hex",
  "lee_core",
+ "libc",
  "serde",
  "serde_json",
  "signal-hook",

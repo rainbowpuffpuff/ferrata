@@ -6,12 +6,13 @@
 use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
+use std::time::Duration;
 
 use anyhow::{Context, Result};
 use clap::{Args, Parser, Subcommand};
 
 use ferrata_attest_monitor::alert::{Level, Sink};
-use ferrata_attest_monitor::source::{query_provider, read_state, Provider, StateSource, Target};
+use ferrata_attest_monitor::source::{query_providers, read_state, Bounds, Provider, StateSource, Target};
 use ferrata_attest_monitor::watch::{self, Clock, Watch};
 use ferrata_attest_monitor::{assess, hex0x, parse_root, Policy, ProviderView};
 use lee_core::account::AccountId;
@@ -57,8 +58,22 @@ struct Common {
     /// The chain's clock at the start, UNIX seconds (default: the system clock).
     #[arg(long)]
     now: Option<u64>,
+    /// Seconds per HTTP request (the sequencer's, each provider's), within --poll-budget.
     #[arg(long, default_value_t = 15)]
     timeout: u64,
+    /// Seconds one poll may take in all: the instance's read (a cmd: source's run included) and every provider's
+    /// answers, the providers asked at once. What has not answered by then counts as unavailable. Keep it below
+    /// --interval.
+    #[arg(long, default_value_t = 120, value_parser = clap::value_parser!(u64).range(1..))]
+    poll_budget: u64,
+    /// Seconds one run of --alert-cmd may take, its descendants included, before its process group is killed (the alert
+    /// is then not delivered, and is emitted again at the next poll).
+    #[arg(long, default_value_t = 30, value_parser = clap::value_parser!(u64).range(1..))]
+    alert_cmd_timeout: u64,
+    /// A variable of the monitor's environment that --alert-cmd and a cmd: source get; repeat for each. They get PATH,
+    /// HOME, USER, LOGNAME, LANG, LC_ALL, LC_CTYPE, TZ and TMPDIR, and nothing else of it otherwise.
+    #[arg(long = "pass-env", value_name = "NAME")]
+    pass_env: Vec<String>,
     /// Append every alert to this file (JSON lines).
     #[arg(long)]
     alert_log: Option<PathBuf>,
@@ -86,7 +101,17 @@ impl Common {
         }
     }
     fn sink(&self) -> Sink {
-        Sink { log: self.alert_log.clone(), cmd: self.alert_cmd.clone(), cmd_level: Some(self.alert_cmd_level) }
+        Sink {
+            log: self.alert_log.clone(),
+            cmd: self.alert_cmd.clone(),
+            cmd_level: Some(self.alert_cmd_level),
+            cmd_timeout: Duration::from_secs(self.alert_cmd_timeout),
+            pass_env: self.pass_env.clone(),
+        }
+    }
+    /// One poll's bounds, from now.
+    fn bounds(&self) -> Bounds {
+        Bounds::new(self.poll_budget, self.timeout, self.pass_env.clone())
     }
     fn clock(&self) -> Clock {
         self.now.map(Clock::at).unwrap_or_else(Clock::system)
@@ -134,7 +159,8 @@ fn run() -> Result<i32> {
     match Cli::parse().cmd {
         Cmd::Check(c) => {
             let target = c.target()?;
-            let state = read_state(&c.state, target.as_ref(), c.timeout)?;
+            let b = c.bounds();
+            let state = read_state(&c.state, target.as_ref(), &b)?;
             let slot = ferrata_core::witness::CompactStore::decode(&state.store)
                 .map_err(|e| anyhow::anyhow!("the instance's store does not decode: {e:?}"))?
                 .finalized
@@ -142,7 +168,7 @@ fn run() -> Result<i32> {
             let views: Vec<ProviderView> = match &c.views {
                 Some(p) => serde_json::from_slice(&std::fs::read(p).with_context(|| format!("reading {}", p.display()))?)
                     .context("the views do not parse")?,
-                None => c.providers.iter().map(|p| query_provider(p, slot, c.timeout)).collect(),
+                None => query_providers(&c.providers, slot, &b),
             };
             let a = assess(&state, &views, c.clock().now(), &c.policy())?;
             let sink = c.sink();
@@ -166,6 +192,8 @@ fn run() -> Result<i32> {
                 repeat_s: repeat,
                 max_polls,
                 timeout_s: c.timeout,
+                poll_budget_s: c.poll_budget,
+                pass_env: c.pass_env.clone(),
                 clock: c.clock(),
                 sink: c.sink(),
                 status_file,
@@ -179,7 +207,7 @@ fn run() -> Result<i32> {
             Ok(0)
         }
         Cmd::State(c) => {
-            let state = read_state(&c.state, c.target()?.as_ref(), c.timeout)?;
+            let state = read_state(&c.state, c.target()?.as_ref(), &c.bounds())?;
             let store = ferrata_core::witness::CompactStore::decode(&state.store)
                 .map_err(|e| anyhow::anyhow!("the instance's store does not decode: {e:?}"))?;
             println!(

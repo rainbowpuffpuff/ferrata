@@ -149,6 +149,41 @@ def attestations():
     return out[::-1]
 
 
+# attest-monitor rewrites its status file at every poll, whether it read the instance or not. Older than this it says
+# nothing about the instance any more: three polls of the deployed unit (--interval 300).
+MONITOR_MAX_AGE_S = int(os.environ.get("FERRATA_MONITOR_MAX_AGE_S", "900"))
+
+
+def monitor_freshness(mon, mtime, now, max_age):
+    """attest-monitor's status judged by its age: (alarms, lag). Critical: a status that is missing or does not parse;
+    one the monitor has not rewritten for more than max_age seconds (its written_s, else the file's time: a monitor of
+    before wrote none), as when it stopped or hangs; one saying the instance could not be read (status unreadable) once
+    the last poll that read it (last_success_s) is older than max_age or unknown (within that, the monitor's own
+    instance-unreadable warning is listed). The lag is returned only from a fresh status that read the instance: an old
+    one must not hold AttestationLagAlarm off, which treats the metric's absence as breaching (an independent review of
+    the integrated monitor, 30 November 2026, M5: an unreadable instance left the last healthy status and its low lag)."""
+    def num(x):
+        return isinstance(x, (int, float)) and not isinstance(x, bool)
+
+    if not isinstance(mon, dict):
+        return [{"level": "critical", "what": "attest-monitor-status-unreadable",
+                 "detail": "attest-monitor's status file is missing or does not parse"}], None
+    written = mon.get("written_s") if num(mon.get("written_s")) else mtime
+    if not num(written) or now - written > max_age:
+        age = f"{round(now - written)} s ago" if num(written) else "at an unknown time"
+        return [{"level": "critical", "what": "attest-monitor-stale",
+                 "detail": f"attest-monitor last wrote its status {age} (limit {max_age} s): it stopped or hangs"}], None
+    if mon.get("status", "ok") != "ok":
+        last = mon.get("last_success_s")
+        if not num(last) or now - last > max_age:
+            since = f"for {round(now - last)} s" if num(last) else "since it started"
+            return [{"level": "critical", "what": "attest-monitor-unreadable",
+                     "detail": f"attest-monitor has not read the instance {since} (limit {max_age} s): "
+                               f"{mon.get('error_class')}: {str(mon.get('error'))[:160]}"}], None
+        return [], None
+    return [], next((mon[k] for k in ("lag_s", "lag_seconds") if num(mon.get(k))), None)
+
+
 def newest_final(head, known):
     """The newest block whose Bedrock status is Finalized, searching down from the head (blocks are final in order)."""
     lo = max(1, min(known or 1, head))
@@ -250,9 +285,13 @@ def main():
         for a in mon.get("alerts", []) or []:
             if isinstance(a, dict) and a.get("level") in ("warn", "critical"):
                 alarms.append({"level": a["level"], "what": f"attest-monitor:{a.get('alert') or a.get('kind')}", "detail": a.get("detail") or a})
-    lag = None
-    if isinstance(mon, dict):  # attest-monitor's status file: lag_s (the instance's finalized header behind the chain's)
-        lag = next((mon[k] for k in ("lag_s", "lag_seconds") if isinstance(mon.get(k), (int, float))), None)
+    try:
+        mon_mtime = os.path.getmtime(MONITOR)
+    except OSError:
+        mon_mtime = None
+    # The lag (the instance's finalized header behind the chain's) only from a fresh status that read the instance.
+    mon_alarms, lag = monitor_freshness(mon, mon_mtime, NOW, MONITOR_MAX_AGE_S)
+    alarms.extend(mon_alarms)
     st["attestation"]["programs"] = load("/srv/ferrata/www/programs.json", None)
     try:
         st["attestations"] = attestations()

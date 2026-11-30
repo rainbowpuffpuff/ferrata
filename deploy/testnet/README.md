@@ -222,6 +222,13 @@ the claim's own `sendTransaction` through `/rpc` is in the access log with its a
 - `python3 -I deploy/testnet/tests/test_gateway_gasdrop.py`: the gateway's gas-drop routes (terms 404/200/503, the guest,
   a job into the inbox as 0640 named by its N, the same N again 409, malformed jobs 400, 413, the inbox cap and the
   per-IP, per-/24 and hourly caps 429), 26 checks.
+- `python3 -I deploy/testnet/tests/test_status_attest.py`: `ferrata-status` on attest-monitor's status file, which
+  the monitor rewrites at every poll (`status` ok or unreadable, `written_s`, `last_success_s`): a status missing,
+  not rewritten for more than `FERRATA_MONITOR_MAX_AGE_S` (900 s, three polls), or unreadable for longer is the
+  critical alarm `attest-monitor-status-unreadable`, `attest-monitor-stale` or `attest-monitor-unreadable` (counted
+  in `AlarmsCritical`), and `AttestationLagSeconds` is sent only from a fresh status that read the instance, so an
+  old healthy one cannot hold `AttestationLagAlarm` off; the script's `main()` run on a scratch tree with the
+  CloudWatch call recorded, not run.
 - `python3 -I deploy/testnet/tests/test_units.py`: the units read as files (the relayer's inbox and state on one
   mount, every bridge unit sandboxed, every unit's log created for logrotate, the node API guard) and, where
   `unshare -rm` is allowed, the EXDEV mechanism itself.

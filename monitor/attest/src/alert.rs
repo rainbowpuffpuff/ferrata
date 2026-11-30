@@ -1,11 +1,14 @@
 //! Alerts, with the same contract as the watchers' `monitor` (`monitor/src/alert.rs`): one JSON line per event to
 //! standard error, to an append-only log file, and to an operator's command (a pager, a webhook, or the consumer's
 //! freeze tool, run with `sh -c`, the JSON line on its standard input) at or above a level. Nothing else is sent anywhere.
+//! The command runs under a deadline, in a process group of its own, with an explicit environment ([`crate::child`]).
 
 use std::fs::OpenOptions;
 use std::io::Write as _;
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
+
+use crate::child::{run_for_status, shell};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -50,19 +53,34 @@ impl Alert {
     }
 }
 
+/// An alert command's deadline unless set (`--alert-cmd-timeout`), as the watchers' `monitor`'s.
+pub const DEFAULT_CMD_TIMEOUT: Duration = Duration::from_secs(30);
+
 /// Where alerts go.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct Sink {
     pub log: Option<PathBuf>,
     pub cmd: Option<String>,
     /// The lowest level passed to `cmd` (everything goes to the log and to standard error). Default: warn.
     pub cmd_level: Option<Level>,
+    /// The deadline of one run of `cmd` and its descendants; its process group is killed then. Never zero: read as
+    /// [`DEFAULT_CMD_TIMEOUT`] when zero.
+    pub cmd_timeout: Duration,
+    /// Variables of the monitor's environment `cmd` gets besides [`crate::child::KEPT_ENV`] (`--pass-env`).
+    pub pass_env: Vec<String>,
+}
+
+impl Default for Sink {
+    fn default() -> Self {
+        Self { log: None, cmd: None, cmd_level: None, cmd_timeout: DEFAULT_CMD_TIMEOUT, pass_env: Vec::new() }
+    }
 }
 
 impl Sink {
     /// Emits `{ts, level, kind, message, ...fields}`. A failure to deliver is reported on standard error and never
     /// stops the monitor. Returns false when the alert command was due and did not take the alert (it failed to start,
-    /// or exited non-zero), so that the daemon can emit the alert again at its next poll.
+    /// exited non-zero, or did not exit by its deadline and was killed with its process group), so that the daemon can
+    /// emit the alert again at its next poll.
     pub fn emit(&self, alert: &Alert) -> bool {
         let ts = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or_default();
         let mut line = serde_json::json!({ "ts": ts });
@@ -84,15 +102,11 @@ impl Sink {
         let mut delivered = true;
         if let Some(cmd) = &self.cmd {
             if alert.level >= self.cmd_level.unwrap_or(Level::Warn) {
-                let sent = Command::new("sh").arg("-c").arg(cmd).stdin(Stdio::piped()).spawn().and_then(|mut child| {
-                    if let Some(mut stdin) = child.stdin.take() {
-                        // One line, newline-terminated: a tool that appends its input to a journal keeps one alert per
-                        // line. A command that exits without reading its input closes the pipe: its exit status
-                        // decides, and the child is always waited for.
-                        let _ = stdin.write_all(text.as_bytes()).and_then(|()| stdin.write_all(b"\n"));
-                    }
-                    child.wait()
-                });
+                // One line, newline-terminated: a tool that appends its input to a journal keeps one alert per line. A
+                // command that exits without reading its input closes the pipe: its exit status decides.
+                let timeout = if self.cmd_timeout.is_zero() { DEFAULT_CMD_TIMEOUT } else { self.cmd_timeout };
+                let deadline = Instant::now().checked_add(timeout).unwrap_or_else(|| Instant::now() + DEFAULT_CMD_TIMEOUT);
+                let sent = run_for_status(shell(cmd, &self.pass_env), format!("{text}\n").as_bytes(), deadline);
                 match sent {
                     Ok(s) if s.success() => {}
                     Ok(s) => {
@@ -100,7 +114,7 @@ impl Sink {
                         delivered = false;
                     }
                     Err(e) => {
-                        eprintln!("attest-monitor: alert command: {e}");
+                        eprintln!("attest-monitor: alert command: {e:#}");
                         delivered = false;
                     }
                 }
