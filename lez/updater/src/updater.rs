@@ -540,7 +540,8 @@ pub struct Metrics {
     /// ([`MAX_PENDING_OPENS`]; an unread one is never dropped).
     pub opens_dropped: u64,
     /// ... judgments of `Open`s read from the chain ([`MAX_LEARN_PER_ROUND`] a round at most): one deferred for its
-    /// committee is judged again at most once a round.
+    /// committee is judged again at most once a round. An `Open` whose update no longer moves the store is set aside at
+    /// intake, unqueued and not counted here.
     pub opens_judged: u64,
     /// ... rounds in a row in which the instance's transactions could not be read ([`LEARN_FAILURES_DEGRADED`]).
     pub learn_failures: u32,
