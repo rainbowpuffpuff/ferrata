@@ -85,7 +85,7 @@ ARTIFACTS = {
     # lez/ and monitor/ into bridge/, checkpoint/, crates/ and bench/; docs/image-ids.md names checkpoint_b_lez040.
     "v040-tools": {
         "paths": ("bench", "bridge", "checkpoint", "cli", "crates", "lez", "monitor", *BUILD_SCRIPTS,
-                  "docs/image-ids.md"),
+                  "docs/image-ids.md", "idl/ferrata_attestation.idl.json"),
         "upstream": UPSTREAM,
         "r0vm": ("3.0.5", "3.1.0"),
         "risc0": True,
@@ -98,7 +98,7 @@ ARTIFACTS = {
 # which the run deploys from vault/out, is built by the same stage either way, so it is no input here.
 ARTIFACTS["roundtrip-v0.4.0-rc1-build"] = {
     "paths": ("bench", "bridge", "checkpoint", "cli", "crates", "lez", *BUILD_SCRIPTS, "scripts/ci/sequencer-roundtrip.sh",
-              "scripts/ci/sequencer-records.sh"),
+              "scripts/ci/sequencer-records.sh", "idl/ferrata_attestation.idl.json"),
     "upstream": UPSTREAM,
     "r0vm": ("3.0.5", "3.1.0"),
     "risc0": True,

@@ -243,6 +243,47 @@ def script_text(path: str, caller: str) -> str:
     return top + "".join(_function(text, f) for st in sorted(stages) for f in RUN_SH_STAGES[st])
 
 
+_INCLUDE = re.compile(r'(?:include_str|include_bytes|include)!\s*\(\s*(concat!\s*\(\s*env!\s*\(\s*"CARGO_MANIFEST_DIR"\s*\)'
+                      r'\s*,\s*)?"([^"]+)"|#\[path\s*=\s*"([^"]+)"\]', re.S)
+
+
+def compiled_in(crate_dirs: set) -> set:
+    """Files the crates' sources pull in at compile time (include_str!, include_bytes!, include!, #[path]), outside the
+    crate's own tree: every .rs file of each crate but its tests/, benches/ and examples/ (what `cargo build` compiles)."""
+    out = set()
+    for d in sorted(crate_dirs):
+        if not (ROOT / d / "Cargo.toml").is_file():
+            continue
+        for f in sorted(TRACKED):
+            if not f.startswith(d + "/") or not f.endswith(".rs"):
+                continue
+            rest = f[len(d) + 1:]
+            if rest.split("/", 1)[0] in ("tests", "benches", "examples") or "/tests/" in "/" + rest:
+                continue
+            owner = os.path.dirname(f)
+            while owner != d and not (ROOT / owner / "Cargo.toml").is_file():
+                owner = os.path.dirname(owner)
+            if owner != d:  # another crate's file below this one: its own entry covers it
+                continue
+            for m in _INCLUDE.finditer((ROOT / f).read_text(encoding="utf-8", errors="replace")):
+                if m.group(2) is not None:
+                    base = d if m.group(1) else os.path.dirname(f)
+                    target = os.path.normpath(os.path.join(base, m.group(2).lstrip("/") if m.group(1) else m.group(2)))
+                else:
+                    target = os.path.normpath(os.path.join(os.path.dirname(f), m.group(3)))
+                if not target.startswith(d + "/"):
+                    out.add(target)
+    return out
+
+
+def _expand(text: str, values: dict) -> set:
+    """`text` with each $var or ${var} replaced by every value the scripts assign to it (none: left out)."""
+    m = re.search(r"\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?", text)
+    if not m:
+        return {text}
+    return {x for v in values.get(m.group(1), ()) for x in _expand(text[:m.start()] + v + text[m.end():], values)}
+
+
 def build_inputs(script: str, stage: str | None, tag: str) -> dict:
     """What the build a step runs reads: repository paths, cargo roots, upstream trees, r0vm versions, guests built
     (RISC Zero's homes), the node resolver; read from the scripts, followed into the scripts they run, with the
@@ -266,13 +307,20 @@ def build_inputs(script: str, stage: str | None, tag: str) -> dict:
                 texts.append(("lez/live/env.sh", (ROOT / "lez/live/env.sh").read_text(encoding="utf-8")))
     allcode = "\n".join(_code(b) for _, b in texts)
     roots = {p for p in paths if (ROOT / p / "Cargo.toml").is_file()}
-    # a cargo call in a directory the scripts reach by `cd`: lez/ for the guests (guest-ids.sh, sequencer-attest.sh)
-    for m in re.finditer(r'cd "\$(?:\{?(?:REPO|SRC|1|repo)\}?)/([A-Za-z0-9_./-]+)"', allcode):
-        if (ROOT / m.group(1) / "Cargo.toml").is_file():
-            roots.add(m.group(1))
+    roots |= {os.path.dirname(p) for p in paths if p.endswith("/Cargo.toml")}  # a manifest a script names or edits
+    # a cargo call in a directory the scripts reach by `cd`, with the values the scripts assign to a variable in it
+    # (cli/v040/build.sh: dir=cli, or dir=monitor/attest; then cd "$SRC/$dir"): lez/ for the guests, and the like
+    values: dict = {}
+    for m in re.finditer(r"(?:^|[\s;(])([A-Za-z_][A-Za-z0-9_]*)=([A-Za-z0-9_][A-Za-z0-9_./-]*)(?=[\s;)]|$)", allcode, re.M):
+        values.setdefault(m.group(1), set()).add(m.group(2))
+    for m in re.finditer(r'cd "\$(?:\{?(?:REPO|SRC|1|repo)\}?)/([A-Za-z0-9_./${}-]+)"', allcode):
+        for target in _expand(m.group(1), values):
+            if (ROOT / target / "Cargo.toml").is_file():
+                roots.add(target)
     if re.search(r'cd "\$lez"|\(cd lez &&|cd "\$1/lez"', allcode):
         roots.add("lez")
     dirs, ups = cargo_closure(roots)
+    dirs |= compiled_in({p for p in dirs if not p.endswith(("Cargo.toml", "Cargo.lock"))})
     # Every cargo build inside this tree reads .cargo/config.toml, whose rustc wrapper runs scripts/guest-rustc (and it
     # guest-rustc.py, by its own directory). LEZ's own trees, beside the repository, are outside that configuration.
     if roots:
@@ -366,7 +414,8 @@ class Coverage(unittest.TestCase):
         Blockchain tree, the image ids' table, the guests' msg crates' rc3 tree, the CLI's lockfile, LEZ's resolver."""
         found = {a: self._need(j, a, r[2])[0] for j, a, *r in cached_builds()}
         tools, bundle, attest = found["v040-tools"], found["lez-v0.4.0-bundle"], found["attest-v0.4.0-build"]
-        for p in ("docs/image-ids.md", "checkpoint/fidelity", "checkpoint/fidelity-lez-0-4-0", "lez/crown/driver",
+        for p in ("docs/image-ids.md", "idl/ferrata_attestation.idl.json", "checkpoint/fidelity",
+                  "checkpoint/fidelity-lez-0-4-0", "lez/crown/driver",
                   "cli/v040/build.sh", "monitor/attest", "lez/scripts/guest-ids.sh", "scripts/fetch_native.py",
                   "bench", "crates", "bridge"):
             self.assertTrue(any(x == p or x.startswith(p + "/") for x in tools["paths"]), p)
@@ -389,7 +438,9 @@ class Coverage(unittest.TestCase):
                  ("attest-v0.4.0-build", "paths", "bench"), ("attest-v0.4.0-build", "paths", "scripts/ci/sequencer-records.sh"),
                  ("attest-v0.4.0-rc3-build", "upstream", "lez-v0.4.0-rc3"), ("attest-v0.4.0-rc3-build", "paths", "lez"),
                  ("roundtrip-v0.4.0-rc1-build", "paths", "cli"), ("roundtrip-v0.4.0-rc1-build", "upstream", "logos-blockchain-d480efc6"),
-                 ("roundtrip-v0.4.0-rc1-build", "paths", "scripts/ci/sequencer-roundtrip.sh")]
+                 ("roundtrip-v0.4.0-rc1-build", "paths", "scripts/ci/sequencer-roundtrip.sh"),
+                 ("v040-tools", "paths", "idl/ferrata_attestation.idl.json"),
+                 ("roundtrip-v0.4.0-rc1-build", "paths", "idl/ferrata_attestation.idl.json")]
         for art, field, value in cases:
             with self.subTest(artifact=art, drop=value):
                 spec = dict(AC.ARTIFACTS[art])
