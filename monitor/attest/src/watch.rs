@@ -488,9 +488,22 @@ fn status_document(
 
 pub fn run(w: &Watch, stop: Arc<AtomicBool>) -> Summary {
     let mut summary = Summary::default();
+    // A state file that does not parse (written by a later version, edited by hand, a rollback to a binary that
+    // predates the record by slot and root) was read as empty and rewritten at the first poll: its fraud records were
+    // gone, said nowhere (a fresh review of these fixes). It is moved aside, kept for the operator, and said, critical.
+    let mut unreadable_state: Option<String> = None;
     if let Some(p) = &w.state_file {
         if let Ok(text) = std::fs::read_to_string(p) {
-            summary.seen = serde_json::from_str(&text).unwrap_or_default();
+            match serde_json::from_str(&text) {
+                Ok(seen) => summary.seen = seen,
+                Err(e) => {
+                    let aside = p.with_extension(format!("unreadable-{}", wall_s()));
+                    let moved = std::fs::rename(p, &aside).map_or_else(|m| format!("not moved: {m}"), |()| {
+                        format!("moved to {}", aside.display())
+                    });
+                    unreadable_state = Some(format!("{}: {e}; {moved}", p.display()));
+                }
+            }
         }
     }
     // The last poll that read the instance (wall clock): from the status file an earlier run wrote, so that a restart
@@ -507,6 +520,12 @@ pub fn run(w: &Watch, stop: Arc<AtomicBool>) -> Summary {
         .with("interval_s", w.interval_s);
     w.sink.emit(&start);
     summary.emitted.push(start);
+    if let Some(detail) = unreadable_state {
+        let a = Alert::new(Level::Critical, "state-unreadable", "the record of the headers the instance showed did not parse: its fraud records are in the file moved aside, not in this run; check it before trusting this run's view")
+            .with("detail", detail);
+        w.sink.emit(&a);
+        summary.emitted.push(a);
+    }
     loop {
         // The poll's bounds: its reads and the providers' answers within --poll-budget from now (M3).
         let b = Bounds::new(w.poll_budget_s, w.timeout_s, w.pass_env.clone());

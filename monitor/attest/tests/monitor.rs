@@ -1748,3 +1748,33 @@ fn an_ahead_of_providers_header_stays_raised_when_it_turns_contested_or_diverged
     let ran: Vec<String> = read_lines(&freeze).iter().map(|x| x["kind"].as_str().unwrap_or("").to_string()).collect();
     assert_eq!(ran, vec!["instance-ahead", "instance-diverged"], "the freeze tool ran for each");
 }
+
+/// A fresh review of the attestation monitor's fixes: a state file that did not parse (one a later version wrote, a
+/// hand edit, or a rollback to a binary before the record by slot and root) was read as empty and rewritten at the
+/// first poll, so its fraud records were gone with nothing said. It is now moved aside, kept, and a critical
+/// `state-unreadable` names where.
+#[test]
+fn a_state_file_that_does_not_parse_is_kept_and_said() {
+    let f = fx();
+    let d = scratch("unreadable-state");
+    let slot = f.stalled["finalized_slot"].as_u64().unwrap();
+    let g = sepolia_genesis();
+    let ps: Vec<Server> = (0..3).map(|_| provider(&g, slot, Some(header_11549664()), slot)).collect();
+    let current = write_state(&d, "stalled.hex", &state_of(&f.stalled));
+    let seen = d.join("seen.json");
+    let text = "{ \"15625000\": [ {\"root\": \"0xab\" , this is not json";
+    std::fs::write(&seen, text).unwrap();
+    let (log, freeze) = (d.join("alerts.jsonl"), d.join("freeze.jsonl"));
+    let child = spawn_watch(&current, &ps.iter().collect::<Vec<_>>(), secs(&f.stalled["time_ms"]), &log, &freeze, &["--state-file", &seen.display().to_string()]);
+    let l = wait_for_lines(&log, "the unreadable state file said", &|l| l.iter().any(|x| x["kind"] == "state-unreadable"));
+    assert!(child.stop().0.success());
+    let said = l.iter().find(|x| x["kind"] == "state-unreadable").unwrap();
+    assert_eq!(said["level"], "critical", "{said}");
+    let aside: Vec<_> = std::fs::read_dir(&d)
+        .unwrap()
+        .filter_map(|e| e.ok().map(|e| e.path()))
+        .filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("seen.unreadable-")))
+        .collect();
+    assert_eq!(aside.len(), 1, "the unreadable state file was not kept aside");
+    assert_eq!(std::fs::read_to_string(&aside[0]).unwrap(), text);
+}
