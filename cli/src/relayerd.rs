@@ -2277,23 +2277,47 @@ mod tests {
         }
     }
 
-    /// A local anvil on a port of its own, and its URL; `None` when anvil is not on PATH (the test is then not run).
+    /// What a real-node test does when its anvil cannot be started: it fails, saying what to do, unless the run opted
+    /// out of the real-node tests explicitly (`FERRATA_SKIP_ANVIL_TESTS=1`, said on standard error). An unavailable
+    /// dependency is never a pass (an independent review's L1: the replacement test returned green without anvil, so a
+    /// host without it could break the replacement unnoticed).
+    fn anvil_unavailable(what: &str, why: &str, opted_out: bool) -> std::result::Result<(), String> {
+        if opted_out {
+            eprintln!("SKIPPED (FERRATA_SKIP_ANVIL_TESTS=1): {what}: {why}");
+            return Ok(());
+        }
+        Err(format!(
+            "{what} needs a local anvil, which did not start ({why}): install Foundry's anvil (foundryup; in CI the \
+             foundry-rs/foundry-toolchain step), or set FERRATA_SKIP_ANVIL_TESTS=1 to skip the real-node tests explicitly"
+        ))
+    }
+
+    /// A local anvil on a port of its own, and its URL; `None` only when the run opted out of the real-node tests
+    /// ([`anvil_unavailable`]).
     async fn start_anvil(what: &str) -> Option<(Anvil, String)> {
         use std::process::{Command, Stdio};
+        let opted_out = std::env::var("FERRATA_SKIP_ANVIL_TESTS").as_deref() == Ok("1");
+        let unavailable = |why: String| match anvil_unavailable(what, &why, opted_out) {
+            Ok(()) => None,
+            Err(e) => panic!("{e}"),
+        };
         // The port is free when it is chosen, but another test's stand-in endpoint (bound to port 0 in this same
         // process) can take it before anvil does: the endpoint must answer as anvil, or another port is tried.
         for _ in 0..5 {
-            let Ok(listener) = std::net::TcpListener::bind("127.0.0.1:0") else { return None };
+            let listener = match std::net::TcpListener::bind("127.0.0.1:0") {
+                Ok(l) => l,
+                Err(e) => return unavailable(format!("no loopback port: {e}")),
+            };
             let port = listener.local_addr().unwrap().port();
             drop(listener);
-            let Ok(child) = Command::new("anvil")
+            let child = match Command::new("anvil")
                 .args(["--port", &port.to_string(), "--silent"])
                 .stdout(Stdio::null())
                 .stderr(Stdio::null())
                 .spawn()
-            else {
-                eprintln!("anvil is not on PATH: {what} not run");
-                return None;
+            {
+                Ok(child) => child,
+                Err(e) => return unavailable(format!("anvil: {e}")),
             };
             let guard = Anvil(child);
             let url = format!("http://127.0.0.1:{port}");
@@ -2311,6 +2335,18 @@ mod tests {
             }
         }
         panic!("anvil did not start on a port of its own in five tries");
+    }
+
+    /// An independent review's L1: a real-node test whose anvil does not start fails with what to do; it is skipped only
+    /// on the explicit opt-out.
+    #[test]
+    fn a_missing_anvil_fails_the_real_node_tests_unless_they_are_skipped_explicitly() {
+        let missing = anvil_unavailable("the replacement test", "anvil: No such file or directory", false);
+        assert!(
+            missing.as_ref().is_err_and(|e| e.contains("FERRATA_SKIP_ANVIL_TESTS=1") && e.contains("foundry")),
+            "a missing anvil passed the test: {missing:?}"
+        );
+        assert_eq!(anvil_unavailable("the replacement test", "anvil: No such file or directory", true), Ok(()));
     }
 
     /// C-7 on an actual node: a pending transaction is left alone before --replace-after, an

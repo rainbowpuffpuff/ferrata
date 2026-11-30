@@ -97,7 +97,7 @@ if case " $PARTS " in *" fork "*) true ;; *) false ;; esac; then
   t0=$(date +%s)
   fenv=(FERRATA_RELAYER_FORK=1 FERRATA_RELAYER_WORK="$out/fork-work" FERRATA_RELAYER_RESULTS="$out/fork-results.json")
   if [ "$CALL" = logosctl ]; then fenv+=(FERRATA_RELAYER_CMD="$R"); fi
-  if (cd "$repo/cli" && env -u RISC0_DEV_MODE "${fenv[@]}" cargo test --test relayer_fork -- --nocapture) > "$out/fork.log" 2>&1; then
+  if (cd "$repo/cli" && env -u RISC0_DEV_MODE "${fenv[@]}" cargo test --test relayer_fork -- --ignored --nocapture) > "$out/fork.log" 2>&1; then
     ok "fork: relayer_fork.rs on an anvil fork of Sepolia with crown-live-1's proofs ($(( $(date +%s) - t0 )) s): $(grep -c '^daemon {' "$out/fork.log") daemon lines; $(jq -r '[.status.checkpoints, .cleanStop.reason] | join(" checkpoint(s), stop: ")' "$out/fork-results.json" 2>/dev/null)"
   else
     bad "fork: relayer_fork.rs ($(( $(date +%s) - t0 )) s): $(grep -E 'Error|panicked|FAILED' "$out/fork.log" | head -n 3 | tr '\n' ' ')"
