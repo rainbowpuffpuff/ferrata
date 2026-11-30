@@ -37,13 +37,16 @@ were folded in the same way: C-4, C-5, C-6 and C-8 fixed, C-3 fixed on the plain
 and paragraphs below say what is left, among it the route through `tx_sender_module`, whose module chooses the fee
 fields and replaces nothing here). C-4's parent-process `/proc` caveat remains an operator configuration
 requirement, not something `unsetenv` can guarantee away. The rest are documented below with the reason they were not
-fixed.
+fixed. On 30 November 2026 two independent reviews of the integrated tree (`9ee0aabd`), one of the monitor and the
+testnet watcher, one of the relayer, found three high, nine medium and two low findings (C-9 to C-22, section 2a); all
+were fixed, each with a test that fails without it, and two further review rounds of the monitor's fixes were folded in.
+They close C-2's journal-digest comparison, C-3's Logos-route fee fields and C-7's booking at the first receipt.
 
 | ID | Severity | Where | Finding | Status |
 |---|---|---|---|---|
 | C-1 | Medium | monitor | One failed send leaves a nonce gap: every later cancel, pause or revoke waits behind it for good | **fixed** (`cb6f0120`) |
-| C-2 | Medium | monitor | A candidate read as gone or stale once, from one unpinned RPC read, is never checked again | **in part** (29 November 2026): pinned reads, Gone/Stale confirmed over three passes and rechecked, the last `--reorg-margin` blocks' logs read again at every poll; the journal-digest comparison open |
-| C-3 | Medium | relayer | No gas ceiling or profitability check: a recipient that burns gas costs the relayer about ten times a release | **fixed on the plain path** (29 November 2026): `--max-gas` (on by default) and the signed fee fields within `--max-fee-per-gas`; an opt-in profitability check (`--profit-margin-bps`: the signed worst case priced against the fee, token fees valued with `--token-wei-per-unit`, a price that does not pay waits, resends and bumps priced again; `relayerd::tests`); open: a policy for recipients with code, and on `--send-via logos` the module's own fee fields |
+| C-2 | Medium | monitor | A candidate read as gone or stale once, from one unpinned RPC read, is never checked again | **in part** (29 November 2026): pinned reads, Gone/Stale confirmed over three passes and rechecked, the last `--reorg-margin` blocks' logs read again at every poll; **fixed** (30 November 2026, C-12): the stored journal digest compared before a decision |
+| C-3 | Medium | relayer | No gas ceiling or profitability check: a recipient that burns gas costs the relayer about ten times a release | **fixed on the plain path** (29 November 2026): `--max-gas` (on by default) and the signed fee fields within `--max-fee-per-gas`; an opt-in profitability check (`--profit-margin-bps`: the signed worst case priced against the fee, token fees valued with `--token-wei-per-unit`, a price that does not pay waits, resends and bumps priced again; `relayerd::tests`); on `--send-via logos` the request names the priced fee fields (30 November 2026, C-19); open: a policy for recipients with code |
 | S-1 | Low | vault | A token hook can retire the vault or finalise a sunset checkpoint inside `deposit`, which then lands anyway | **fixed** (`ad2e91d5`) |
 | S-2 | Low | deploy script | The default release floor is below the largest exit: an admin can set caps that refuse a 10,000-token release or a 0.1 ETH refund for good | **fixed** (`1da2fd28`) |
 | S-3 | Low | verifier check | `check-verifier.sh` trusted `SELECTOR()`: a fake verifier, a fake stop, an owned or tripped stop all passed | **fixed** (`68b3e124`) |
@@ -52,9 +55,23 @@ fixed.
 | C-4 | Low | monitor | The watcher key in `--key-env` is inherited by every `sh -c` child; node and alert commands have no timeout | **fixed in code**: `--command-timeout` and environment/file-only key delivery, `command_timeout.rs`, `child_env.rs`, `test_bridge_keys.sh`; the RPC URL kept from commands and alerts, command output bounded, failed alerts kept and retried, nodes read at once and pages sent after the decisions (second review, section 2); the parent's `/proc` needs the documented operator credential setup |
 | C-5 | Low | `deploy.sh` | A Hoodi or Holesky RPC is routed through the Sepolia proxy | **fixed**: `pubnet_deployment_network` (loopback by host only), a reused proxy must serve the requested network; `test-deploy-network.sh`, `test_pubnet_reuse.sh` |
 | C-6 | Low | `admin.sh` | No chain or code check (an action on an empty address reports success); `--password` on argv; global caps shown as ETH | **fixed** (chain pin added; argv passwords removed and raw value units restored; `test-admin-security.sh`) |
-| C-7 | Low | relayer | No replacement of a stuck transaction; a job is booked at the first receipt | **in part**: a stuck plain-path transaction is replaced at its nonce, both fees 12.5% higher (rounded up) within `--max-fee-per-gas` (`relayerd::tests`); booking at the first receipt (reorgs) and a final mined revert unchanged |
+| C-7 | Low | relayer | No replacement of a stuck transaction; a job is booked at the first receipt | **in part**: a stuck plain-path transaction is replaced at its nonce, both fees 12.5% higher (rounded up) within `--max-fee-per-gas` (`relayerd::tests`); booking at `--confirmations` depth (30 November 2026, C-18); a final mined revert unchanged |
 | C-8 | Low | monitor, relayer, `admin.sh` | The chain id is not pinned | **fixed** (29 November 2026): the pin is required and `eth_chainId` read again before every send; every signed transaction names the pinned id (relayer, `ferrata`, monitor, `admin.sh`); the relayer's state directory belongs to one chain, vault and account (`test-admin-security.sh`, `chain_id.rs`, `relayerd::tests`, `chain::tests`) |
 | V-2 … V-6, F-2, F-3, I-* | Info | various | Section 4 | documented |
+| C-9 | High | monitor | One stuck cancellation held up the next candidate's decision, and later sends queued behind it | **fixed** (30 November 2026): kept before sent, never waited for, replaced at its nonce; section 2a |
+| C-10 | High | testnet watcher | A critical alert of the deployed watcher reached no operator | **fixed in the repository** (30 November 2026): pager, heartbeat alarm; the stack update is the owner's |
+| C-11 | High | monitor | A reorganisation that took a revocation away ended the fraud audit | **fixed** (30 November 2026): revocations read again until deep |
+| C-12 | Medium | monitor | The stored journal digest was not compared; a same-position replacement was taken for the old submission | **fixed** (30 November 2026) |
+| C-13 | Medium | testnet watcher | The node view could serve an orphaned or guessed final tier | **fixed** (30 November 2026); its output-size limit open |
+| C-14 | Medium | attestation monitor | Commands unbounded and given the whole environment; providers asked serially, unbounded | **fixed** (30 November 2026) |
+| C-15 | Medium | attestation monitor | Another root at a recorded slot erased an unresolved divergence | **fixed** (30 November 2026) |
+| C-16 | Medium | attestation monitor | An unreadable instance left a healthy, stale status and lag | **fixed** (30 November 2026) |
+| C-17 | Low | testnet watcher | The keyed RPC URL world-readable and on the watcher's command line | **fixed** (30 November 2026) |
+| C-18 | Medium | relayer | A reorganisation stranded a release booked at its first receipt | **fixed** (30 November 2026): booked at `--confirmations` depth |
+| C-19 | Medium | relayer | `--max-fee-per-gas` and profitability did not bind Logos-signed transactions | **fixed** (30 November 2026): the request names the priced fee fields |
+| C-20 | Medium | relayer | A late credit of an abandoned gas drop marked the next drop paid | **fixed** (30 November 2026) |
+| C-21 | Medium | relayer | An endpoint that never answers defeated every timeout and halted all duties | **fixed** (30 November 2026) |
+| C-22 | Low | relayer | Real-node test suites passed as no-ops without their dependency | **fixed** (30 November 2026) |
 
 Severity: by demonstrated impact and exploitability, as the audit skill ranks it. A finding that needs the admin to
 register a token of a given kind, or a deployer to misconfigure, is ranked by what follows if it does.
@@ -350,6 +367,233 @@ register a token of a given kind, or a deployer to misconfigure, is ranked by wh
   one. Two reviews of the fix found it; a rule keeping a cancelled candidate's prover for the same new state was tried
   and reverted the same day, since a neighbouring tip gets around it and the entries it kept misled the relayer.
 
+## 2a. The reviews of the integrated tree, 30 November 2026
+
+Two independent reviews read the integrated tree (`9ee0aabd`): one of the monitor and the testnet watcher, one of the
+relayer. Each finding below was checked against the code before it was fixed, each fix carries a test that fails with
+the fix reverted (named in its commit), and two further review rounds read the monitor's fixes (their findings are
+folded in under the finding they concern). Nothing was rejected; what is left is said under each.
+
+### C-9 (High), monitor — one stuck cancellation held up the next candidate's
+
+- **Finding (its H1).** A send waited for its receipt inside the poll (`--tx-timeout`, 180 s), candidate after
+  candidate: with two wrong candidates due at the same deadline and the first cancellation underpriced or otherwise
+  stuck, the second was decided only after that wait, past its deadline, and could finalise. A later poll's send of the
+  same call took the next nonce and queued behind the stuck one; nothing replaced it; pages waited for the poll.
+- **Fix.** On the plain path a cancellation, the pause and a revocation are signed by the monitor, kept in the state
+  file, then sent (`chain::InFlight`: call, nonce, gas, both fee fields, every hash at that nonce); the poll goes on to
+  the next candidate at once. Every poll looks for the receipts; a transaction the node does not know is sent again as
+  it is a slot later; one unmined for 24 s at its fees is replaced at its own nonce, both fee fields 12.5% higher
+  (rounded up) or the node's estimate if higher, within `--max-fee-per-gas` (1,000 gwei; critical
+  `transaction-at-fee-ceiling` at the ceiling), whether or not the node keeps it. A new transaction takes a nonce above
+  every one kept; a reverted one, or one whose nonce another transaction of the key took, is dropped and its duty
+  decided again; the checkpoint pause, once wanted, is asked for at every poll until it is mined or the vault is
+  paused, and a mined pause is read again until `--reorg-margin` blocks deep. A failed look, resend or replacement is a
+  critical `transaction-drive-failed`.
+- **Review rounds.** The first found the record kept only after the node answered (a lost answer or a crash left the
+  nonce stuck unseen), nonces handed twice, the pause asked for once, drive failures printed only; the second found an
+  unknown transaction never priced again, a pause taken for good at its receipt, and a future send time (a clock set
+  back) holding a duty. All fixed as above.
+- **Tests** (`monitor/src/daemon/tests.rs`): `a_stuck_cancellation_does_not_hold_up_the_next_and_is_replaced_at_its_nonce`
+  (with the old waiting send its pass does not end within its 10-second guard),
+  `a_send_whose_answer_is_lost_is_kept_and_its_nonce_driven` (the stand-in checks the state file holds each
+  transaction before it is sent), `a_transaction_the_node_never_keeps_is_priced_again`,
+  `a_pause_that_does_not_land_is_asked_for_again` (through `poll()`, and a pause a reorganisation took away),
+  `a_transaction_that_cannot_be_driven_is_alerted`.
+- **Left.** Through Logos Core (`--send-via logos`) the module chooses the fees and the poll still waits for its
+  receipt, at most `--tx-timeout`; no replacement there.
+
+### C-10 (High), testnet watcher — a critical alert reached no operator
+
+- **Finding (its H2).** The deployed bridge watcher ran without `--alert-cmd`; its log and JSONL stayed on the host (the
+  CloudWatch agent ships only the attestation monitor's log), `ferrata-status` read only the attestation monitor's
+  status, and nothing alarmed on a dead watcher: a `cancel-failed` (a watcher out of gas money) or a stopped watcher
+  could let a candidate's one-hour window run out unseen.
+- **Fix.** `deploy/testnet/host/bin/ferrata-bridge-pager` is the unit's `--alert-cmd` for critical alerts: it publishes
+  each line to the stack's alert topic (`aws sns publish`, bounded at 20 s under `--command-timeout` 30; anything but a
+  delivered publish is kept and retried by the monitor); the host role may publish to that topic only. `ferrata-status`
+  turns each critical line of the watcher's log from the last 15 minutes (`alert-undelivered` among them) into a
+  critical status alarm, and the age of the watcher's state file into `BridgeWatcherHeartbeatAgeSeconds`, alarmed past
+  10 minutes with missing data breaching (`BridgeWatcherHeartbeatAlarm`); the watcher's directory is 711 for that
+  `stat`, its files stay 600.
+- **Tests.** `deploy/testnet/tests/test_bridge_alerts.py` (11): the real monitor binary, on the unit's own command line
+  against a stand-in vault (which answers the journal binding of C-12) and the deployed node view, raises
+  `cancel-failed`, and the deployed pager publishes it and nothing else; a refused, hung or unconfigured publish is no
+  delivery; a stopped watcher's heartbeat breaches the alarm.
+- **Left (owner).** The stack update, the topic's ARN on the host, a live test page and the alarm's transitions; warnings
+  are not paged. These tests run only where the monitor binary is given (`FERRATA_MONITOR_BIN`); no CI job runs them yet.
+
+### C-11 (High), monitor — a reorganisation that took a revocation away ended the fraud audit
+
+- **Finding (its H3).** A wrong checkpoint finalised while the monitor was away; the freeze authority's monitor revoked
+  it, marked the index `revoked` and took it out of the audit. A shallow reorganisation that dropped the revocation
+  restored the wrong checkpoint, and the finalisation read again was skipped because the index had an outcome: no alert,
+  no second revocation. The same append-only outcome survived a reorganisation that replaced the `CheckpointFinalized`
+  event at an index.
+- **Fix.** Every revocation (this monitor's, one in the logs, one read from the vault, dated after the poll's head) is
+  read again at every poll's pinned block until it is `--reorg-margin` blocks deep (`Store::revoked_at`); one no
+  longer there sends the checkpoint back to its audit (`finalized-wrong` raised again, a freeze authority revokes again)
+  with a critical `revocation-undone`; a failed re-read is a critical `revocation-recheck-failed`. An outcome belongs to
+  the event it was reached for (`Store::finalized_by`): another `CheckpointFinalized` at the index is audited afresh,
+  with a warning `finalization-replaced`.
+- **Tests.** `a_revocation_a_reorganisation_takes_away_sends_the_checkpoint_back_to_its_audit`,
+  `a_poll_reads_a_revocation_again_and_pages_a_failed_read`, `a_finalization_replaced_at_its_index_is_audited_again`.
+- **Left.** A reorganisation deeper than `--reorg-margin` (64 blocks) is not followed. A state file written before this
+  change holds no finalisation events: a revocation undone there is alerted with that said, and cannot be audited again
+  by the monitor (the freeze authority checks it by hand).
+
+### C-12 (Medium), monitor — the stored journal digest is compared; a replacement at the same log position is new
+
+- **Finding (its M1; the residual of C-2).** `candidates(newState)` returns the journal digest the vault stored and the
+  monitor dropped it: a candidate was judged on its event's fields whether or not they were the stored candidate's (the
+  deployed node adapter gives no `states`, so nothing else bound them). Deduplication compared six hand-picked fields, so
+  a replacement at the same block and log index that changed only `burnCount`, `importedLeafCount` or `sunset` was
+  taken for the submission already applied.
+- **Fix.** The monitor reads the vault's `lezConfigId`, `nMin` and `tMin` (at every poll until read) and decides a
+  candidate only when its event's journal hashes to the stored digest: FerrataVault's 17 words or FerrataVaultV040's 18
+  with the stored prover, as the relayer's `candidate_digest_matches`. Otherwise a critical `journal-mismatch`, no
+  verdict, and the logs from the submission are read again. While the binding cannot be read, candidates are judged
+  unchecked and a critical `journal-digest-unchecked` is raised every 5 minutes. Deduplication compares every journal
+  field (only the timing the vault's own read refreshes is left out).
+- **Tests.** `a_stored_digest_that_is_not_the_events_journal_is_never_passed`,
+  `a_replacement_at_the_same_log_position_with_other_journal_fields_is_tracked_anew`.
+- **Left.** A mismatch is not a cancellation: as with `blind`, the operator acts on the critical alert if the logs read
+  again do not explain it.
+
+### C-13 (Medium), testnet watcher — the node view could serve an orphaned or guessed final tier
+
+- **Finding (its M2).** `ferrata-bridge-nodeview` cached final blocks' hashes and never read them again: a cached height
+  ended its search with its old hash, and with no final block among the 300 below the head the cache's top was taken as
+  final, even above the head. After a reorganised final tier, or a sequencer restored onto another history, a forged
+  candidate naming the orphaned tip could pass.
+- **Fix.** The cache is bound to T0 as `identity.json` names it (id and hash, checked on the chain at every call) and
+  holds a hash chain from T0; the newest final block is found on the chain (by bisection in a finality outage), cached
+  blocks above it are dropped, the newest cached block is read again and the cache cut where hashes changed. What cannot
+  be established exits 1: the monitor counts the node unreadable and a pending candidate's verdict is `blind`.
+- **Tests.** `deploy/testnet/tests/test_bridge_nodeview.py` (6): forked final blocks under the cache, a head below
+  cached heights, a 350-block finality outage, another history at T0, a rebuild past the call's budget.
+- **Left.** The view lists every final block since T0 (about 80 bytes each) and the monitor kills a node command past
+  16 MiB of output, which a chain reaches about 24 days of blocks after T0; from then on the watcher would be blind
+  (not new; it needs a design decision, as dropping old blocks would raise false `finalized-wrong` alerts).
+
+### C-14 (Medium), attestation monitor — commands unbounded and given the whole environment
+
+- **Finding (the monitor review's M3).** `attest-monitor` waited for its alert command with no deadline (a freeze hook
+  that never exited stopped every later poll, status write and alert), ran a `cmd:` state source with no deadline or
+  output bound, gave both its whole environment, and asked its beacon providers one after another with each request's
+  full timeout and unbounded answers.
+- **Fix.** A copy of the watchers' monitor's bounded runner (`monitor/attest/src/child.rs`: own process group,
+  whole-command deadline, both pipes drained and capped, the group killed) with an explicit environment (PATH and the
+  like, plus `--pass-env NAME`); `--alert-cmd-timeout` (30 s); `--poll-budget` (120 s) over the instance's read and
+  every provider request, the providers asked at once, answers capped at 4 MiB; the record and the status file written
+  before a poll's first hook.
+- **Tests.** `a_hanging_freeze_hook_is_killed_at_its_deadline_and_finds_the_finding_on_disk`,
+  `a_noisy_state_command_is_killed_past_its_output_bound`,
+  `the_alert_command_and_the_state_command_get_no_inherited_variable`, `hanging_providers_cost_a_poll_at_most_its_budget`.
+- **Left.** A poll's alert commands still run one after another, each within its own deadline; a hook that needs a
+  variable must now be given it with `--pass-env`.
+
+### C-15 (Medium), attestation monitor — another root at a recorded slot erased an unresolved divergence
+
+- **Finding (its M4).** The record of the headers an instance had shown was kept by slot alone: when the instance showed
+  another finalized header at a slot on record (a LEZ reorganisation, a restored sequencer, a forger's doing), the new
+  entry replaced the old one, and a healthy later header cleared the earlier header's `instance-diverged` (a `recovered`
+  alert) with no confirmation of that header, after consumers may have acted on it.
+- **Fix.** The record is kept by slot and root; the earlier header keeps its verdict, is judged again and clears only by
+  its own settled confirmation; the later one raises `instance-conflict` (critical) for as long as both are on record; a
+  state file written before reads unchanged.
+- **Test.** `another_header_at_a_diverged_slot_keeps_its_divergence_and_raises_a_conflict_across_a_restart`.
+- **Left.** These alarms clear only when the operator removes the entry from the state file; a state file that does not
+  parse is still read as empty.
+
+### C-16 (Medium), attestation monitor — an unreadable instance left a healthy, stale status and lag
+
+- **Finding (its M5).** The status file was written only after a poll that read the instance, so an instance whose
+  account disappeared or whose state stopped decoding left the last healthy assessment in place, and the host's
+  `ferrata-status` kept sending its low lag (holding `AttestationLagAlarm` off) with no alarm for a stale or unreadable
+  status.
+- **Fix.** Every poll rewrites the status file before any alert command (`status: unreadable` with an error class, no
+  lag, `last_success_s` carried across restarts, the record's fraud alarms still listed); `ferrata-status` raises a
+  critical alarm, counted in `AlarmsCritical`, for a status that is missing, older than `FERRATA_MONITOR_MAX_AGE_S`
+  (900 s) or unreadable for longer, and sends the lag only from a fresh healthy status.
+- **Tests.** `an_unreadable_instance_rewrites_the_status_file_as_unhealthy_and_keeps_its_fraud_records`;
+  `deploy/testnet/tests/test_status_attest.py` (8, now in CI).
+- **Left.** The host needs the new `attest-monitor` and `ferrata-status`; a missing status file is now critical.
+
+### C-17 (Low), testnet watcher — the keyed RPC URL was world-readable and on the watcher's command line
+
+- **Finding (its L1).** `ferrata-bridge-start` wrote `/etc/ferrata/bridge.env`, which holds the Ethereum RPC URL (often
+  with a provider's key in its path), mode 644, and the watcher's unit passed the URL as `--rpc`, visible in
+  `/proc/<pid>/cmdline`.
+- **Fix.** The file is written new, root's, mode 600 (every reader is systemd or runs as root), and carries the URL as
+  `MONITOR_RPC_URL` too; the unit no longer passes `--rpc`.
+- **Tests.** `deploy/testnet/tests/test_bridge_start.py` (+2): the file's mode after a run that found it 644, the unit's
+  expanded command line, and the real monitor's `/proc` command line hold no part of a sentinel URL.
+
+### C-18 (Medium), relayer — a reorganisation stranded a release booked at its first receipt
+
+- **Finding (the relayer review's M1; C-7's open part).** A job was booked at its transaction's first receipt (plain and
+  Logos sends, replacements, resends, recoveries), so a reorganisation that removed a release left `nullifierUsed`
+  false with its job in `done/` and its record gone.
+- **Fix.** `--confirmations` (3 blocks, its own counted; 1 on a local anvil, whose automine mines no block without a
+  transaction): a receipt is taken only that deep, the receipt and its block's hash read again each poll; a mined
+  record is booked, a nonce counted as spent and the vault's effect read only at that depth (`inflight-confirming` until
+  then, nothing else sent); a receipt that disappears keeps the record, which is then resolved as before (pending, lost
+  and sent again at its nonce, or its effect found).
+- **Test.** `relayerd::tests::a_release_is_booked_only_once_deep_and_one_reorganised_away_is_sent_again` (real anvil,
+  `anvil_reorg`).
+- **Left.** A reorganisation deeper than `--confirmations` after the booking.
+
+### C-19 (Medium), relayer — the fee ceiling and profitability did not bind Logos-signed transactions
+
+- **Finding (its M2; C-3's open part).** On `--send-via logos` the request to `tx_sender_module` carried no fee fields:
+  the module priced and signed them itself, past `--max-fee-per-gas` and the profitability check.
+- **Fix.** The request names `maxFeePerGas` and `maxPriorityFeePerGas`, the values the profitability check priced (the
+  former within `--max-fee-per-gas`); `tx_sender_module` f1754c3 hands them to `fee_module` as the caller's own, signs
+  at them, and with a pinned nonce refuses rather than raises them past a pending transaction's; a release sent again
+  through the module at its nonce names its fields priced again.
+- **Test.** `relayerd::tests::the_logos_route_asks_the_module_to_sign_the_priced_fee_fields`.
+- **Left.** The binding rests on `fee_module` taking the caller's fields as its `custom` source; the relayer does not read
+  the signed fields back after the broadcast; no deployed unit uses `--send-via logos`.
+
+### C-20 (Medium), relayer — a late credit of an abandoned gas drop marked the next drop paid
+
+- **Finding (its M3).** A credit of a gas drop given up, landing after the next drop's credit was sent on the same
+  recorded state of the drop account, moved the account's nonce as the next drop's own credit would: the next drop was
+  booked applied, though its own credit never applied.
+- **Fix.** A drop records every credit transaction it sends, and a move of the drop account is settled from the
+  credits' own transactions (the sequencer's `getTransaction` and the block's reverted list): this drop's credit,
+  booked applied; a late credit of a drop given up on the same state, booked to that drop, and the next drop sent again
+  on the new state; no transaction explains it, nothing booked (`gas-drop-unattributed`, given up only past
+  `--max-job-age`).
+- **Test.** `relayer::tests::a_late_credit_of_a_drop_given_up_is_not_booked_to_the_next_drop`.
+- **Left.** A credit whose send's answer was lost is attributed by elimination only; not run against a live sequencer.
+
+### C-21 (Medium), relayer — an endpoint that never answers halted every duty
+
+- **Finding (its M4).** The providers had no request timeout, and the receipt wait and the start-up read their clocks
+  only after each request came back: an endpoint that accepted a request and never answered held the single-flight
+  daemon for good, `--receipt-timeout` and `--startup-wait` notwithstanding.
+- **Fix.** Every request of the plain and signing providers fails after `--rpc-timeout` (30 s; 30 s for the other
+  tools' providers), as a transport failure retried as any other; the receipt wait is bounded as a whole by
+  `--receipt-timeout` and the start-up, an attempt in progress included, by `--startup-wait`; the record stays in
+  flight.
+- **Tests.** `a_request_to_a_silent_endpoint_fails_by_the_rpc_timeout`,
+  `a_receipt_request_never_answered_holds_no_round_and_keeps_the_record`,
+  `a_silent_endpoint_does_not_hold_the_start_past_the_startup_wait`.
+- **Left.** A sequencer that never answers is bounded by its client's own 60 s; a `--wrap-command` prover that never
+  ends is not bounded.
+
+### C-22 (Low), relayer — real-node suites passed as no-ops
+
+- **Finding (its L1).** The replacement test returned green without anvil, and the crash and Sepolia-fork suites
+  returned green unless their variables were set.
+- **Fix.** A real-node unit test whose anvil does not start fails with what to do, unless `FERRATA_SKIP_ANVIL_TESTS=1`
+  asks for the skip (said on standard error); the crash and fork suites are `#[ignore]`d with a reason, their wrappers
+  run them with `--ignored`, and run without their variable they fail. CI installs Foundry before `--lib relayer`.
+- **Test.** `relayerd::tests::a_missing_anvil_fails_the_real_node_tests_unless_they_are_skipped_explicitly`.
+- **Left.** The crash and fork suites run only on the build box.
+
 ## 3. Not fixed, for the fee rewrite (ADR 0048, `f13-lez`)
 
 Read on `f13-lez` at `26cec72e`: none is changed there; the checkpoint fee is still credited to the prover the
@@ -404,9 +648,9 @@ candidate recorded (`FerrataRegistry.releaseFeesAndPayouts`).
   becomes Stale after three passes, without that alert). Cancellations recorded before this change carry no block and
   are not read again (before, `CancelledByUs` was never read again and the candidate could finalise; an independent
   review's H-1;
-  `a_cancellation_taken_away_by_a_reorg_is_seen_and_the_candidate_decided_again`). Still open here:
-  the journal-digest comparison, agreement of several RPCs (one RPC that lies consistently is a trust assumption, not
-  something more reads authenticate) and the anvil rehearsal.
+  `a_cancellation_taken_away_by_a_reorg_is_seen_and_the_candidate_decided_again`). The journal-digest comparison was
+  added on 30 November 2026 (C-12, section 2a). Still open here: agreement of several RPCs (one RPC that lies
+  consistently is a trust assumption, not something more reads authenticate) and the anvil rehearsal.
 - **V-1 (Low), vault.** The release floor holds against the admin's caps, not its registrations: a token the admin
   registers with a large `unitWeight` and releases itself consumes the shared global bucket, the floor included
   (`FerrataRegistry.sol:68`, `:448`; `FerrataVault.sol:1486-1497`). Needs a malicious admin and its own token on LEZ.
@@ -426,8 +670,9 @@ candidate recorded (`FerrataRegistry.releaseFeesAndPayouts`).
   with its identical from, to, nonce and calldata and both EIP-1559 fees raised by 12.5%. `--max-fee-per-gas` bounds
   replacement (100 gwei by default), and since C-3's second review every plain send too. Logos Core owns fees on its route, which is unchanged.
   `relayerd::tests::pending_transaction_is_replaced_only_after_its_timeout_and_below_the_cap` drives a held anvil
-  transaction through the young, over-ceiling and replaced states and checks both fees, nonce and calldata. The separate
-  first-receipt/reorg and mined-revert concerns were not changed. A second reviewer's L-1: the bump was `old * 9 / 8`
+  transaction through the young, over-ceiling and replaced states and checks both fees, nonce and calldata. The
+  first-receipt/reorg concern was fixed on 30 November 2026 (C-18: booked at `--confirmations` depth); a mined revert
+  is still final. A second reviewer's L-1: the bump was `old * 9 / 8`
   floored (9 became 10, 10 became 11), which a node requiring 12.5% refuses every round; it is now
   `old + ceil(old / 8)`, checked (`replacement_fees_never_round_below_twelve_and_a_half_percent`).
 - **C-8 (Low); fixed.** The monitor and `admin.sh` took no chain id, the CLI and relayer optionally; state directories
