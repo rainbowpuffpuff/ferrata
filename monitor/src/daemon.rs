@@ -452,8 +452,10 @@ impl Ctx {
         self.save()?;
         if let Err(e) = self.chain.transmit(&f).await {
             // Kept, and sent again at the next look (a watcher without gas money cancels at the poll after it is funded).
+            let poll = self.store.polls;
             if let Some(kept) = self.store.inflight.get_mut(duty) {
                 kept.send_failed = true;
+                kept.tried_poll = poll;
                 kept.price_refused = crate::chain::price_refusal(&e);
             }
             self.save()?;
@@ -574,8 +576,10 @@ impl Ctx {
                                     Ok(()) => self.raise(None, Level::Warn, "transaction-replaced", now, fields),
                                     Err(e) => {
                                         self.drive_failed(&duty, &next, "replace", &e, now);
+                                        let poll = self.store.polls;
                                         if let Some(kept) = self.store.inflight.get_mut(&duty) {
                                             kept.send_failed = true;
+                                            kept.tried_poll = poll;
                                             kept.price_refused = crate::chain::price_refusal(&e);
                                         }
                                         self.save()?;
@@ -606,9 +610,12 @@ impl Ctx {
                         }
                     }
                     // Not one of its transactions reached the node, or the node dropped them: the latest is sent again
-                    // as it is (same nonce, fees and hash), at the next look after a failed send (not in the second it
-                    // failed: the poll that failed it paged that once), otherwise a slot after its last try.
-                    let resend = (f.send_failed && wall > f.tried_at) || wall >= tried_at.saturating_add(RESEND_AFTER);
+                    // as it is (same nonce, fees and hash), at the next poll after a failed send (not in the poll that
+                    // failed it, which paged that once; by poll, not by second: a monitor started again at once after
+                    // a top-up must send at its first poll, the anvil rehearsal's S9), otherwise a slot after its last
+                    // try.
+                    let resend = (f.send_failed && self.store.polls > f.tried_poll)
+                        || wall >= tried_at.saturating_add(RESEND_AFTER);
                     // Sent again also when the look failed: the same signed bytes, which a node holding them answers
                     // "already known".
                     if known != Some(true) && resend {
@@ -620,6 +627,7 @@ impl Ctx {
                         if let Err(e) = &sent {
                             self.drive_failed(&duty, &f, "send again", e, now);
                             g.price_refused = crate::chain::price_refusal(e);
+                            g.tried_poll = self.store.polls;
                         }
                         g.send_failed = sent.is_err();
                         self.store.inflight.insert(duty.clone(), g);
