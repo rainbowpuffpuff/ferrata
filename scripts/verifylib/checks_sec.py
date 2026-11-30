@@ -117,7 +117,7 @@ def _expected_constants(p: dict) -> dict:
 
 
 @check(id="r8-risc0-selectors", family="hash", mode="offline", tier="quick", rows=("RFP-022 R.8",),
-       evidence=(231, 232),
+       evidence=(231, 232, 288),
        title="RISC Zero's Groth16 selectors re-derived from the verifying keys and control ids (3.0.0 and 3.1.0)",
        what="each release's selector, computed as RiscZeroGroth16Verifier's constructor computes it (the digest of the "
             "control root, the BN254 control id and the verifying key's digest), and, where vault/lib holds "
@@ -174,7 +174,7 @@ def _row_text(text: str, rfp: str, row: str) -> str:
 
 
 @check(id="r8-phase-split", family="hash", mode="offline", tier="quick", rows=("RFP-022 R.8",),
-       evidence=(231,),
+       evidence=(231, 288),
        title="RISC Zero 3.1 phase 1 complete in every Ethereum-side prover; what phase 2 leaves, as R.8's row says",
        what="risc0-zkvm, risc0-groth16 and risc0-circuit-recursion in the lockfiles of every workspace that makes a "
             "proof the vault takes, and risc0-zkvm in the LEZ-linked ones",

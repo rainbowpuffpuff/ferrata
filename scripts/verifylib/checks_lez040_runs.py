@@ -1341,7 +1341,7 @@ def ci_zone_run(ctx):
     return _ci_zone_record(ctx, CI_ZONE)
 
 
-@check(id="lez040-run-ci-zone-gate", family="record", mode="offline", rows=(), evidence=(), needs=("python3", "git"),
+@check(id="lez040-run-ci-zone-gate", family="record", mode="offline", rows=(), evidence=(317,), needs=("python3", "git"),
        title="sequencer.yml's job sequencer-zone-v040 run as written at the integrated tree: its record (the run that lets "
              "the job gate)",
        what=f"{CI_ZONE}-gate/: the same as lez040-run-ci-zone (CI's check step on the record's facts, the steps in the "
@@ -1426,7 +1426,7 @@ def seq_attest_run(ctx):
     return _seq_attest_record(ctx, SEQ_ATTEST)
 
 
-@check(id="lez040-run-sequencer-attest-gate", family="record", mode="offline", rows=(), evidence=(), needs=("bash", "python3"),
+@check(id="lez040-run-sequencer-attest-gate", family="record", mode="offline", rows=(), evidence=(317,), needs=("bash", "python3"),
        title="sequencer.yml's job sequencer-attest-v040 run as written at the integrated tree: CI's check stage on its "
              "record (the run that lets the job gate)",
        what=f"{SEQ_ATTEST}-gate/: the same as lez040-run-sequencer-attest (CI's check stage with its clock at the run's "
@@ -1874,7 +1874,7 @@ def _named_by_code(git_dir, wf_text: str, jobs: tuple, paths: list, trees: tuple
     return [f for f in paths if named(f)]
 
 
-@check(id="lez040-ci-gates", family="docs", mode="offline", rows=(), evidence=(), needs=("python3", "git"),
+@check(id="lez040-ci-gates", family="docs", mode="offline", rows=(), evidence=(314, 317), needs=("python3", "git"),
        title="The v0.4.0 CI jobs gate only on a run that passed as written, on a tree with this tree's inputs",
        what="each v0.4.0 job of ci.yml and sequencer.yml (lez-040, lez-040-privacy, lez-040-guests, sequencer-zone-v040, "
             "sequencer-attest-v040, sequencer-roundtrip-v040): without continue-on-error only if a recorded run of it (every matrix shard) passed "

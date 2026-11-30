@@ -164,6 +164,23 @@ class Registry(unittest.TestCase):
                     bad.append(f"{c.id} -> {row} (check evidence {c.evidence}, row cites {r.evidence})")
         self.assertEqual(bad, [], "checks naming rows that do not cite them:\n" + "\n".join(bad))
 
+    def test_evidence_rows_select_the_checks_they_name(self):
+        """Each check an EVIDENCE row's own `scripts/verify.py ...` re-check names declares that row, so `verify.py
+        evidence:N` runs it (review of 30 November: rows 282-284, 288, 307, 309-310, 312, 314-317 and 323 named checks
+        that did not declare them, and `evidence:323` passed on zero checks)."""
+        ids = set(REGISTRY)
+        bad = []
+        for line in (ROOT / "docs/EVIDENCE.md").read_text().splitlines():
+            m = re.match(r"^\| (\d+) \|", line)
+            if not m:
+                continue
+            n = int(m.group(1))
+            for command in re.findall(r"scripts/verify\.py ([^`]*)`", line):
+                for cid in (tok for tok in command.split() if tok in ids):
+                    if n not in REGISTRY[cid].evidence:
+                        bad.append(f"EVIDENCE row {n} names {cid}, which declares {REGISTRY[cid].evidence}")
+        self.assertEqual(bad, [], "\n".join(bad))
+
     def test_every_check_is_described(self):
         for c in REGISTRY.values():
             self.assertTrue(c.title and c.what and c.against, f"{c.id}: title, what and against")
@@ -423,6 +440,16 @@ class CommandLine(TamperCase):
             rc, out = cli(sel, "--list")
             self.assertEqual(rc, 0, out)
             self.assertIn("lab-roots", out, sel)
+
+    def test_a_selector_that_selects_nothing_is_refused(self):
+        """`evidence:N` and a requirement row select at least one check or exit non-zero (review of 30 November)."""
+        rc, out = cli("evidence:323", "--list")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("lez040-checkpoint-pins", out)
+        self.assertIn("seals-v3.1", out)
+        rc, out = cli("evidence:225", "--list")  # 225 is the numbering's one gap: no row, so no check
+        self.assertNotEqual(rc, 0, out)
+        self.assertIn("selects no check", out)
 
     def test_ambiguous_and_unknown(self):
         rc, out = cli("F.4")

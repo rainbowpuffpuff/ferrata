@@ -114,6 +114,9 @@ python3 -I scripts/verify.py family:seal
 python3 -I scripts/verify.py --coverage        # every row of docs/requirements-status.md with its checks
 ```
 
+A requirement row or EVIDENCE row that no check declares is refused (exit 1), not passed on zero checks; each
+check an EVIDENCE row's own re-check command names declares that row (`scripts/test_verify.py`).
+
 ## 2. The online checks (read-only)
 
 ```sh

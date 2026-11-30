@@ -370,7 +370,7 @@ def _second_machine_checkpoint(root: Path, rows: dict, problems: list) -> str | 
             "with recorded and rebuilt image ids equal to the current record's and equal R0BF binary sha256")
 
 
-@check(id="lez040-image-ids", family="hash", mode="offline", needs=("python3", "git"), evidence=(302,),
+@check(id="lez040-image-ids", family="hash", mode="offline", needs=("python3", "git"), evidence=(302, 307),
        title="The LEZ guests' image ids built on LEZ v0.4.0, held to this tree's source",
        what="each record of docs/port-v0.4.0/image-ids/: its ids.tsv (a build's image ids, binaries' sha256, r0vm's "
             "cross-check) and build.json (the commit built, LEZ's commit, the toolchains); a superseded record "
@@ -640,7 +640,8 @@ def _checkpoint_record_ids(root: Path, problems: list, superseded: bool = False)
 
 # Registered in verify.py's catalogue (CI's verify job runs it with every quick check); `scripts/check-lez040-pins.py`
 # and its tamper tests run the same object, `PINS_CHECK` (at the end of this file).
-PINS = dict(id="lez040-checkpoint-pins", family="hash", mode="offline", needs=("python3",),
+PINS = dict(id="lez040-checkpoint-pins", family="hash", mode="offline", needs=("python3",), rows=("RFP-022 Sec.2",),
+            evidence=(323,),
        title="The v0.4.0 checkpoint programs' ids where the vault and its tools pin them; the real-proof fixture held "
              "to its input",
        what=f"before F-1: {CP_SUITE}'s CHECKPOINT_B_LEZ040_IMAGE_ID, the fixture {CP_FIXTURE} (its imageId, journal "
