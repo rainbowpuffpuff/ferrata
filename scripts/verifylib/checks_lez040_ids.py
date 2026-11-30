@@ -92,6 +92,24 @@ def guest_rustc_with_hook_only(now: bytes, then_blob: str) -> bool:
             and _blob(now[:-len(hook + tail)] + tail) == then_blob)
 
 
+# lez/scripts/lez-select.sh's BSD wc fix (macOS, 30 November 2026): selected()'s count of LEZ trees compared as an
+# integer (`-eq 1`, with a comment line before it) instead of as a string (`= 1`). GNU wc prints the count unpadded, so on
+# the Linux builds both comparisons give the same answer for every count (a non-number fails both), and the selector
+# selects what it selected: the file counts as the build's when it is the build's copy with exactly this edit, once (here
+# only: lez040-ci-gates counts it, since CI runs the selector). Any other change counts.
+LEZ_SELECT = "lez/scripts/lez-select.sh"
+LEZ_SELECT_BEFORE = ('  [ "$(echo "$found" | wc -l)" = 1 ] || die "the manifests point at several LEZ trees: $(echo $found)"\n')
+LEZ_SELECT_AFTER = ("  # BSD wc pads its count with spaces; an integer comparison is portable to macOS and GNU.\n"
+                    '  [ "$(echo "$found" | wc -l)" -eq 1 ] || die "the manifests point at several LEZ trees: $(echo $found)"\n')
+
+
+def lez_select_with_wc_fix_only(now: bytes, then_blob: str) -> bool:
+    """Whether `now` (lez/scripts/lez-select.sh's bytes) is the file whose git blob is `then_blob` with the BSD wc
+    comparison fix applied once (the build's line replaced by the two of LEZ_SELECT_AFTER)."""
+    before, after = LEZ_SELECT_BEFORE.encode(), LEZ_SELECT_AFTER.encode()
+    return now.count(after) == 1 and before not in now and _blob(now.replace(after, before, 1)) == then_blob
+
+
 def _crate_dir(root: Path, p: Path) -> Path | None:
     """The directory of the crate a path (a manifest's `path = ...`) points into: itself or the nearest parent with a
     Cargo.toml, within the repository."""
@@ -430,6 +448,8 @@ def lez040_image_ids(ctx):
                 elif then[f] != now[f]:
                     if f == GUEST_RUSTC and guest_rustc_with_hook_only((ctx.root / f).read_bytes(), then[f]):
                         continue  # the build's wrapper with the compile cache's hook only (no zkVM unit reaches it)
+                    if f == LEZ_SELECT and lez_select_with_wc_fix_only((ctx.root / f).read_bytes(), then[f]):
+                        continue  # the build's selector with the BSD wc comparison fix only (same answer on GNU wc)
                     problems.append(f"{name}: {f} differs from the build's source ({commit[:12]}): rebuild before "
                                     "citing the ids")
         tsv = (bj.parent / "ids.tsv").read_text().splitlines()
