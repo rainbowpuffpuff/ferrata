@@ -398,8 +398,9 @@ folded in under the finding they concern). Nothing was rejected; what is left is
   unknown transaction never priced again, a pause taken for good at its receipt, and a future send time (a clock set
   back) holding a duty. A fresh review then found the price raised at every refusal, even one for no funds, up to the
   ceiling, where nothing was sent again (a missed cancellation once the watcher was funded), a freeze authority's lift
-  taken for a reorganisation, a late booking put on a later resubmission, and records not bound to their key. All fixed
-  as above. The anvil rehearsal (`monitor/tests/anvil-e2e.sh`, S9: a watcher without
+  taken for a reorganisation, a late booking put on a later resubmission, and records not bound to their key; a review
+  of those fixes found a failed lookup still taken for "the node holds it" (priced again to the ceiling, then never sent
+  again) and more wordings of a price refusal. All fixed as above (a failed look is sent again as it is, never priced). The anvil rehearsal (`monitor/tests/anvil-e2e.sh`, S9: a watcher without
   gas money cancels at the poll after it is funded) then found a failed send waited a slot for its resend; fixed (a
   failed send goes again at the next poll). The rehearsal passes 50 of 50 checks at the tip.
 - **Tests** (`monitor/src/daemon/tests.rs`): `a_stuck_cancellation_does_not_hold_up_the_next_and_is_replaced_at_its_nonce`
@@ -411,7 +412,9 @@ folded in under the finding they concern). Nothing was rejected; what is left is
   `a_send_refused_for_no_funds_keeps_its_fees_and_is_sent_again_at_the_ceiling`,
   `a_cancellation_booked_late_is_not_put_on_a_later_resubmission`, `a_kept_transaction_of_another_key_is_dropped`.
 - **Left.** Through Logos Core (`--send-via logos`) the module chooses the fees and the poll still waits for its
-  receipt, at most `--tx-timeout`; no replacement there.
+  receipt, at most `--tx-timeout`; no replacement there. A price refusal is recognised by its wording (the common
+  clients'); one worded otherwise is sent again as it is, not priced again. A cancellation booked late and a
+  resubmission in the same block are told apart by block only.
 
 ### C-10 (High), testnet watcher — a critical alert reached no operator
 
@@ -519,7 +522,8 @@ folded in under the finding they concern). Nothing was rejected; what is left is
 - **Test.** `another_header_at_a_diverged_slot_keeps_its_divergence_and_raises_a_conflict_across_a_restart`.
 - **Left.** These alarms clear only when the operator removes the entry from the state file (with the daemon stopped).
   A fresh review found a state file that does not parse (a rollback to a binary before this record, a hand edit) was read
-  as empty and its fraud records lost unsaid: it is now moved aside and a critical `state-unreadable` names where
+  as empty and its fraud records lost unsaid: it is now moved aside (bytes that are not UTF-8 included) and a critical
+  `state-unreadable` names where, raised with every poll's alerts and so in the status file
   (`a_state_file_that_does_not_parse_is_kept_and_said`).
 
 ### C-16 (Medium), attestation monitor — an unreadable instance left a healthy, stale status and lag
@@ -568,8 +572,10 @@ folded in under the finding they concern). Nothing was rejected; what is left is
 - **Reviews of the fix.** A job older than `--max-job-age` whose transaction was out and not yet deep was moved to
   `refused/` and its record cleared (never booked, or never sent again after a reorganisation): such a job now stays in
   the inbox while its record stands (`an_aged_job_whose_transaction_is_out_keeps_its_record_and_its_place`). One failed
-  client-version probe chose 3 confirmations on anvil, where the first release then waited for good: anvil's chain id
-  decides (`the_confirmations_default_is_one_on_anvil_whatever_its_probe_does`).
+  client-version probe chose 3 confirmations on anvil, where the first release then waited for good: the client's answer
+  decides, retried, and chain id 31337 only when none comes; a non-anvil client gets 3 whatever its chain id
+  (`the_confirmations_default_is_one_on_anvil_whatever_its_probe_does`). An aged job whose send was refused outright (no
+  funds) now waits with its record, as a younger one does, rather than being refused at once.
 
 ### C-19 (Medium), relayer — the fee ceiling and profitability did not bind Logos-signed transactions
 
@@ -582,7 +588,10 @@ folded in under the finding they concern). Nothing was rejected; what is left is
 - **Test.** `relayerd::tests::the_logos_route_asks_the_module_to_sign_the_priced_fee_fields`.
 - **Review of the fix.** The module refuses a pinned resend that names no more than 10% above its own pending request at
   that nonce: priced again only, a release lost while fees were flat was refused at every round, every later duty behind
-  it. The record keeps the fields last named, and a pinned resend names at least 12.5% above them, within the ceiling.
+  it. The record keeps the fields last named (saved before the module is asked), and a pinned resend names at least
+  12.5% above them; where the ceiling leaves less, it waits, said (`inflight-resend-at-ceiling`), and a bump above the
+  price the profitability check used is said as a loss (`inflight-resend-at-a-loss`). A record from before the fields
+  were kept is sent again at the price only.
 - **Left.** The binding rests on `fee_module` taking the caller's fields as its `custom` source; the relayer does not read
   the signed fields back after the broadcast; no deployed unit uses `--send-via logos`.
 
