@@ -40,8 +40,8 @@ Private actions proven against the newest commitment-set root: 80 of 80.
 
 ## Receipts
 
-- Ethereum gas used, deposits by leaf index (universe A): [140620, 100942, 81042, 101064, 81042, 81164, 81164, 101186, 81042, 81164, 81164, 81286, 81164, 81286, 81286, 101308, 81042, 81164, 81164, 81286]; the same in universe B (other commitments, public destinations): True
-- Ethereum gas used, releases: distinct values [83597, 108597] (NOut of the release statement), [83597, 108597] (naive)
+- Ethereum gas used, deposits by leaf index (universe A): [140614, 100936, 81036, 101058, 81036, 81158, 81158, 101180, 81036, 81158, 81158, 81280, 81158, 81280, 81280, 101302, 81036, 81158, 81158, 81280]; the same in universe B (other commitments, public destinations): True
+- Ethereum gas used, releases: distinct values [83623, 108623] (NOut of the release statement), [83623, 108623] (naive)
 - execution gas by position, minus the first: private claims [0, 4360, 4360, 4360, 4360, 4360, 4360, 4360, 4360, 4360, 4360, 4360, 4360, 4360, 4360, 4360, 4360, 4360, 4360, 4360]; plaintext claims [0, 4360, 4360, 4360, 4360, 4360, 4360, 4360, 4360, 4360, 4360, 4360, 4360, 4360, 4360, 4360, 4360, 4360, 4360, 4360]; burns [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; releases (Ethereum) [0, -25000, -25000, -25000, -25000, -25000, -25000, -25000, -25000, -25000, -25000, -25000, -25000, -25000, -25000, -25000, -25000, -25000, -25000, -25000]
 - LEZ claims: the same gas steps by position in both universes (users in different orders): yes
 - LEZ burns: only the first differs: yes
@@ -56,7 +56,7 @@ What the collectors recorded about each proof (not public: proving time, the che
 
 | step | receipt kind | proof bytes | transaction bytes | seal words | proving time, s (min / median / max; sum) | journal = the message's frame | claim = ok(circuit, journal) | seal outputs = claim digest |
 |---|---|---|---|---|---|---|---|---|
-| claim, private (default) | fake | 4,501 | 8,889 | - | 0.5 / 0.5 / 0.5; 11 | 20 of 20 | 20 of 20 | - |
+| claim, private (default) | fake | 4,501 | 8,889 | - | 0.5 / 0.5 / 0.6; 11 | 20 of 20 | 20 of 20 | - |
 | burn, private holding | fake | 3,985 | 7,857 | - | 0.3 / 0.3 / 0.3; 7 | 20 of 20 | 20 of 20 | - |
 | release, NOut of the release statement | - | - | - | - | - | - | - | - |
 | release, naive NOut = burnId | - | - | - | - | - | - | - | - |
