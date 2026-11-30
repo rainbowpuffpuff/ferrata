@@ -9,7 +9,7 @@ use attestor_core::Deployment;
 use serde_json::json;
 
 use crate::alert::{Alerts, Level};
-use crate::chain::{Chain, Sent, VaultEvent};
+use crate::chain::{Chain, InFlight, Landing, Sent, Start, VaultEvent, REPLACE_AFTER};
 use crate::check::{attested_by, audit_attestations, audit_finalized, evaluate, Policy, Rule, Verdict};
 use crate::node::{NodeSource, NodeView, H32};
 use crate::store::{CandidateRead, Status, Store, TerminalRead, Tracked, Undelivered};
@@ -23,6 +23,11 @@ pub const WATCHER_PAUSE: u64 = 12 * 3600;
 
 /// Consecutive pinned passes required before an absent or stale read becomes a terminal status.
 pub const CANDIDATE_STATE_PASSES: u8 = 3;
+
+/// Keys of [`Store::inflight`]: a cancellation (`cancel:<newState>`), the pause, a revocation (`revoke:<index>`).
+const CANCEL: &str = "cancel:";
+const PAUSE: &str = "pause";
+const REVOKE: &str = "revoke:";
 
 /// Failed delivery attempts of one alert after which `alert-undelivered` is raised on standard error and in the log.
 pub const ESCALATE_AFTER: u32 = 3;
@@ -268,11 +273,15 @@ impl Ctx {
                 let k = key(&new_state);
                 let id = tx.map_or_else(|| format!("block-{block}"), |t| format!("{t:#x}"));
                 self.store.cancel_events.entry(k.clone()).or_default().insert(id.clone(), block);
+                // This monitor's own cancellation, mined and read before its receipt was looked at: not another's.
+                let ours = tx.is_some_and(|tx| {
+                    self.store.inflight.get(&format!("{CANCEL}{k}")).is_some_and(|f| f.hashes.contains(&tx))
+                });
                 if let Some(t) = self.store.candidates.get_mut(&k) {
                     // Only a cancellation after the tracked submission ends it: one read again from before a
                     // resubmission cancelled the earlier submission.
                     let after = t.submitted_log.is_none_or(|s| (block, log_index) > s);
-                    if after && t.cancel_tx.as_deref() != Some(id.as_str()) && t.status == Status::Pending {
+                    if after && !ours && t.cancel_tx.as_deref() != Some(id.as_str()) && t.status == Status::Pending {
                         t.status = Status::Gone;
                     }
                 }
@@ -316,30 +325,235 @@ impl Ctx {
             );
             return Ok(());
         }
+        if self.store.inflight.contains_key(PAUSE) {
+            return Ok(()); // sent already, not yet mined: `drive_in_flight` looks after it
+        }
         let until = self.chain.checkpoints_frozen_until().await?;
         if until > now + 3600 {
             self.raise(None, Level::Info, "already-paused", now, json!({ "why": why, "frozenUntil": until }));
             return Ok(());
         }
-        match self.chain.pause().await {
-            Ok(Sent::Mined { tx, block, time, via }) => {
-                self.store.paused_at = Some(time);
-                self.save()?;
-                self.raise(
-                    None,
-                    Level::Critical,
-                    "paused",
-                    now,
-                    json!({ "why": why, "tx": format!("{tx:#x}"), "block": block, "until": time + WATCHER_PAUSE,
-                            "via": via.to_json(),
-                            "next": "the freeze authority decides: setCheckpointsFrozen, or let the pause lapse" }),
-                );
+        match self.chain.start_pause(wall_secs()).await {
+            Ok(Start::Done(Sent::Mined { tx, block, time, via })) => {
+                self.paused(json!({ "why": why }), tx, block, time, &via, now)?
             }
-            Ok(Sent::Moot) => {}
+            Ok(Start::Done(Sent::Moot)) => {}
+            Ok(Start::InFlight(f)) => self.sent(PAUSE, f, json!({ "why": why }), now)?,
             Err(e) => {
                 self.raise(None, Level::Critical, "pause-failed", now, json!({ "why": why, "error": e.to_string() }))
             }
         }
+        Ok(())
+    }
+
+    fn paused(
+        &mut self,
+        mut f: serde_json::Value,
+        tx: alloy::primitives::B256,
+        block: u64,
+        time: u64,
+        via: &crate::logos_send::Via,
+        now: u64,
+    ) -> Result<()> {
+        self.store.paused_at = Some(time);
+        self.save()?;
+        f["tx"] = json!(format!("{tx:#x}"));
+        f["block"] = json!(block);
+        f["until"] = json!(time + WATCHER_PAUSE);
+        f["via"] = via.to_json();
+        f["next"] = json!("the freeze authority decides: setCheckpointsFrozen, or let the pause lapse");
+        self.raise(None, Level::Critical, "paused", now, f);
+        Ok(())
+    }
+
+    /// Keeps a plain transaction just broadcast for `duty`, with the fields its outcome is alerted with, on disk before
+    /// anything else is sent, and says so (info: the outcome is the critical alert).
+    fn sent(&mut self, duty: &str, mut f: InFlight, alert: serde_json::Value, now: u64) -> Result<()> {
+        f.alert = alert;
+        let fields = json!({ "duty": duty, "call": f.label, "tx": f.hashes.last().map(|h| format!("{h:#x}")),
+                             "nonce": f.nonce, "maxFeePerGas": f.max_fee_per_gas.to_string(),
+                             "maxPriorityFeePerGas": f.max_priority_fee_per_gas.to_string() });
+        self.store.inflight.insert(duty.to_owned(), f);
+        self.save()?;
+        self.raise(None, Level::Info, "transaction-sent", now, fields);
+        Ok(())
+    }
+
+    /// Looks at every plain transaction in flight (an independent review's H1), the most urgent duty first: a mined one
+    /// completes its duty; a reverted one, or one whose nonce another transaction took, is dropped and its duty decided
+    /// again at the next pass; one not mined for [`REPLACE_AFTER`] seconds is replaced at its nonce with higher fees,
+    /// within `--max-fee-per-gas` (critical once the ceiling leaves no room). Nothing here waits for a receipt.
+    async fn drive_in_flight(&mut self, now: u64) -> Result<()> {
+        let mut duties: Vec<(u64, String)> = self
+            .store
+            .inflight
+            .iter()
+            .map(|(duty, f)| {
+                (f.alert.get("deadline").and_then(serde_json::Value::as_u64).unwrap_or(u64::MAX), duty.clone())
+            })
+            .collect();
+        duties.sort();
+        for (_, duty) in duties {
+            let Some(mut f) = self.store.inflight.get(&duty).cloned() else { continue };
+            let landing = match self.chain.landing(&f).await {
+                Ok(l) => l,
+                Err(e) => {
+                    eprintln!("monitor: looking at {duty}'s transaction: {e:#}");
+                    continue;
+                }
+            };
+            match landing {
+                Landing::Mined(Sent::Mined { tx, block, time, via }) => {
+                    self.store.inflight.remove(&duty);
+                    self.landed(&duty, f.alert, tx, block, time, &via, now).await?;
+                }
+                Landing::Mined(Sent::Moot) => {
+                    self.store.inflight.remove(&duty);
+                }
+                Landing::Reverted(tx) => {
+                    self.store.inflight.remove(&duty);
+                    self.save()?;
+                    let mut g = f.alert;
+                    g["duty"] = json!(duty);
+                    g["tx"] = json!(format!("{tx:#x}"));
+                    // A cancellation or revocation someone else made first reverts ours: the next pass reads the vault.
+                    self.raise(None, Level::Warn, "transaction-reverted", now, g);
+                }
+                Landing::NonceTaken => {
+                    self.store.inflight.remove(&duty);
+                    self.save()?;
+                    let mut g = f.alert;
+                    g["duty"] = json!(duty);
+                    g["nonce"] = json!(f.nonce);
+                    g["note"] = json!("another transaction of this key took the nonce: decided again at the next poll");
+                    self.raise(None, Level::Warn, "transaction-nonce-taken", now, g);
+                }
+                Landing::Pending => {
+                    let wall = wall_secs();
+                    if wall < f.sent_at.saturating_add(REPLACE_AFTER) {
+                        continue;
+                    }
+                    match self.chain.replace(&mut f, wall).await {
+                        Ok(true) => {
+                            let fields = json!({ "duty": duty, "nonce": f.nonce,
+                                                 "tx": f.hashes.last().map(|h| format!("{h:#x}")),
+                                                 "maxFeePerGas": f.max_fee_per_gas.to_string(),
+                                                 "maxPriorityFeePerGas": f.max_priority_fee_per_gas.to_string() });
+                            self.store.inflight.insert(duty.clone(), f);
+                            self.save()?;
+                            self.raise(None, Level::Warn, "transaction-replaced", now, fields);
+                        }
+                        Ok(false) => {
+                            let mut g = f.alert.clone();
+                            g["duty"] = json!(duty);
+                            g["nonce"] = json!(f.nonce);
+                            g["maxFeePerGas"] = json!(f.max_fee_per_gas.to_string());
+                            g["next"] = json!("raise --max-fee-per-gas, or send the call by hand at this nonce");
+                            self.alert_once(
+                                format!("fee-ceiling:{duty}:{}:{}", f.nonce, f.max_fee_per_gas),
+                                Level::Critical,
+                                "transaction-at-fee-ceiling",
+                                now,
+                                g,
+                            );
+                        }
+                        Err(e) => eprintln!("monitor: replacing {duty}'s transaction: {e:#}"),
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// A duty's transaction mined: the cancellation, pause or revocation is made.
+    #[allow(clippy::too_many_arguments)]
+    async fn landed(
+        &mut self,
+        duty: &str,
+        alert: serde_json::Value,
+        tx: alloy::primitives::B256,
+        block: u64,
+        time: u64,
+        via: &crate::logos_send::Via,
+        now: u64,
+    ) -> Result<()> {
+        if duty == PAUSE {
+            return self.paused(alert, tx, block, time, via, now);
+        }
+        if let Some(k) = duty.strip_prefix(CANCEL) {
+            return self.cancelled(k, alert, tx, block, time, via, now).await;
+        }
+        if let Some(index) = duty.strip_prefix(REVOKE).and_then(|i| i.parse::<u64>().ok()) {
+            return self.revoked(index, alert, tx, block, time, via, now);
+        }
+        Ok(())
+    }
+
+    /// This monitor's cancellation of `k` mined: the candidate is cancelled by it, read again from that block on; a
+    /// state cancelled `--pause-after-cancels` times brings the pause.
+    #[allow(clippy::too_many_arguments)]
+    async fn cancelled(
+        &mut self,
+        k: &str,
+        mut f: serde_json::Value,
+        tx: alloy::primitives::B256,
+        block: u64,
+        time: u64,
+        via: &crate::logos_send::Via,
+        now: u64,
+    ) -> Result<()> {
+        // Cancellations by anyone in blocks before this one (this one is in the store's events once read).
+        let earlier = self.store.cancels_before(k, block);
+        if let Some(t) = self.store.candidates.get_mut(k) {
+            t.status = Status::CancelledByUs;
+            t.cancel_tx = Some(format!("{tx:#x}"));
+            t.cancelled_at = Some(time);
+            t.cancelled_block = Some(block);
+        }
+        self.save()?;
+        let submitted_at = f.get("submittedAt").and_then(serde_json::Value::as_u64).unwrap_or_default();
+        let deadline = f.get("deadline").and_then(serde_json::Value::as_u64).unwrap_or_default();
+        f["tx"] = json!(format!("{tx:#x}"));
+        f["block"] = json!(block);
+        f["cancelledAt"] = json!(time);
+        f["secondsAfterSubmission"] = json!(time.saturating_sub(submitted_at));
+        f["secondsBeforeDeadline"] = json!(i128::from(deadline) - i128::from(time));
+        f["via"] = via.to_json();
+        self.raise(None, Level::Critical, "cancelled", now, f);
+        if u32::try_from(earlier + 1).unwrap_or(u32::MAX) >= self.cfg.pause_after_cancels {
+            self.raise(
+                None,
+                Level::Critical,
+                "persistent-candidate",
+                now,
+                json!({ "newState": k, "cancellations": earlier + 1,
+                        "next": "freeze authority: setCheckpointsFrozen(true)" }),
+            );
+            self.pause(now, "a cancelled state was submitted again").await?;
+        }
+        Ok(())
+    }
+
+    /// This monitor's revocation from `index` mined.
+    #[allow(clippy::too_many_arguments)]
+    fn revoked(
+        &mut self,
+        index: u64,
+        mut g: serde_json::Value,
+        tx: alloy::primitives::B256,
+        block: u64,
+        time: u64,
+        via: &crate::logos_send::Via,
+        now: u64,
+    ) -> Result<()> {
+        self.store.to_audit.remove(&index);
+        self.store.finalized.insert(index, "revoked".into());
+        self.save()?;
+        g["tx"] = json!(format!("{tx:#x}"));
+        g["block"] = json!(block);
+        g["revokedAt"] = json!(time);
+        g["via"] = via.to_json();
+        self.raise(None, Level::Critical, "revoked", now, g);
         Ok(())
     }
 
@@ -393,10 +607,14 @@ impl Ctx {
                 json!({ "node": node, "error": error }),
             );
         }
+        // Transactions sent at earlier polls first (mined, replaced), so the reads below see their outcome; and again at
+        // the end, for what this poll sent (a chain that mines at once, a restart).
+        self.drive_in_flight(now).await?;
         self.watch_stall(&views, now).await?;
         self.audit_attestations(&views, now);
         self.check_pending(&views, now, to).await?;
         self.audit_finalized(&views, now).await?;
+        self.drive_in_flight(now).await?;
         Ok(())
     }
 
@@ -608,38 +826,26 @@ impl Ctx {
                             now,
                             f,
                         );
+                    } else if self.store.inflight.contains_key(&format!("{CANCEL}{k}")) {
+                        // Sent already and not yet mined: `drive_in_flight` looks for its receipt and replaces it at
+                        // its nonce; a second send would only queue behind it.
                     } else {
-                        let earlier = self.store.cancels_before(&k, u64::MAX);
-                        match self.chain.cancel(c.new_state).await {
-                            Ok(Sent::Mined { tx, block, time, via }) => {
-                                t.status = Status::CancelledByUs;
-                                t.cancel_tx = Some(format!("{tx:#x}"));
-                                t.cancelled_at = Some(time);
-                                t.cancelled_block = Some(block);
+                        // Broadcast and kept in flight: the next candidate is decided without waiting for this one's
+                        // receipt (an independent review's H1). Through Logos Core the module still waits for it.
+                        match self.chain.start_cancel(c.new_state, wall_secs()).await {
+                            Ok(Start::Done(Sent::Mined { tx, block, time, via })) => {
                                 t.verdict = Some(verdict.clone());
                                 self.store.candidates.insert(k.clone(), t.clone());
-                                self.save()?;
-                                f["tx"] = json!(format!("{tx:#x}"));
-                                f["block"] = json!(block);
-                                f["cancelledAt"] = json!(time);
-                                f["secondsAfterSubmission"] = json!(time.saturating_sub(c.submitted_at));
-                                f["secondsBeforeDeadline"] = json!(i128::from(deadline) - i128::from(time));
-                                f["via"] = via.to_json();
-                                self.raise(None, Level::Critical, "cancelled", now, f);
-                                if u32::try_from(earlier + 1).unwrap_or(u32::MAX) >= self.cfg.pause_after_cancels {
-                                    self.raise(
-                                        None,
-                                        Level::Critical,
-                                        "persistent-candidate",
-                                        now,
-                                        json!({ "newState": k, "cancellations": earlier + 1,
-                                                "next": "freeze authority: setCheckpointsFrozen(true)" }),
-                                    );
-                                    self.pause(now, "a cancelled state was submitted again").await?;
-                                }
+                                self.cancelled(&k, f, tx, block, time, &via, now).await?;
                                 continue;
                             }
-                            Ok(Sent::Moot) => {
+                            Ok(Start::InFlight(sent)) => {
+                                t.verdict = Some(verdict.clone());
+                                self.store.candidates.insert(k.clone(), t.clone());
+                                self.sent(&format!("{CANCEL}{k}"), sent, f, now)?;
+                                continue;
+                            }
+                            Ok(Start::Done(Sent::Moot)) => {
                                 t.status = Status::Gone;
                             }
                             Err(e) => {
@@ -695,19 +901,16 @@ impl Ctx {
             if !self.is_freeze || self.cfg.dry_run {
                 continue; // the multisig acts on the alert; audited again next poll until revoked
             }
-            match self.chain.revoke_from(index).await {
-                Ok(Sent::Mined { tx, block, time, via }) => {
-                    self.store.to_audit.remove(&index);
-                    self.store.finalized.insert(index, "revoked".into());
-                    self.save()?;
-                    let mut g = f;
-                    g["tx"] = json!(format!("{tx:#x}"));
-                    g["block"] = json!(block);
-                    g["revokedAt"] = json!(time);
-                    g["via"] = via.to_json();
-                    self.raise(None, Level::Critical, "revoked", now, g);
+            let duty = format!("{REVOKE}{index}");
+            if self.store.inflight.contains_key(&duty) {
+                continue; // sent, not yet mined: `drive_in_flight` looks after it
+            }
+            match self.chain.start_revoke(index, wall_secs()).await {
+                Ok(Start::Done(Sent::Mined { tx, block, time, via })) => {
+                    self.revoked(index, f, tx, block, time, &via, now)?;
                 }
-                Ok(Sent::Moot) => {
+                Ok(Start::InFlight(sent)) => self.sent(&duty, sent, f, now)?,
+                Ok(Start::Done(Sent::Moot)) => {
                     self.store.to_audit.remove(&index);
                     self.store.finalized.insert(index, "revoked".into());
                 }

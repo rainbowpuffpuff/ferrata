@@ -172,6 +172,7 @@ fn ctx_over(name: &str, provider: alloy::providers::DynProvider) -> (Ctx, std::p
             chain_id: 1,
             tx_timeout: Duration::ZERO,
             logos: None,
+            max_fee_per_gas: crate::chain::DEFAULT_MAX_FEE_PER_GAS,
         },
         alerts: Alerts { log: Some(log.clone()), ..Alerts::default() },
         store,
@@ -595,4 +596,164 @@ async fn an_event_read_again_does_not_reset_or_end_a_later_submission() {
     ctx.apply_all(vec![submission(h(5), 8, 97, 0)], T0 + 48);
     let t = &ctx.store.candidates[&k];
     assert_eq!((t.status.clone(), t.candidate.tip_hash, t.submitted_log), (Status::Pending, h(8), Some((97, 0))));
+}
+
+/// A node view whose final block at the fixture's tip id (10) has another hash: every candidate on that tip is wrong.
+fn conflicting_view() -> NodeView {
+    NodeView {
+        node: "own".into(),
+        final_height: 20,
+        final_blocks: std::iter::once((10, h(0xee))).collect(),
+        key_sets: Vec::new(),
+        states: Default::default(),
+        attestations: Vec::new(),
+    }
+}
+
+/// What the stand-in chain below holds: every raw transaction broadcast, and whether its blocks are mined.
+#[derive(Default)]
+struct Mempool {
+    /// (hash, nonce, maxFeePerGas, maxPriorityFeePerGas, input) of every eth_sendRawTransaction, in order.
+    sent: Vec<(B256, u64, u128, u128, String)>,
+    /// Hashes mined, each in its own block from 50 on, and the account's mined transaction count.
+    mined: Vec<B256>,
+}
+
+fn receipt_json(hash: B256, block: u64, status: bool) -> Value {
+    json!({
+        "transactionHash": hash, "transactionIndex": "0x0", "blockHash": B256::repeat_byte(block as u8),
+        "blockNumber": format!("0x{block:x}"), "from": Address::with_last_byte(0xaa), "to": Address::with_last_byte(1),
+        "cumulativeGasUsed": "0x5208", "gasUsed": "0x5208", "effectiveGasPrice": "0x3b9aca00",
+        "contractAddress": null, "logs": [], "logsBloom": format!("0x{}", "00".repeat(256)),
+        "status": if status { "0x1" } else { "0x0" }, "type": "0x2"
+    })
+}
+
+/// A vault and a chain behind a method-keyed stand-in: candidates h(2) and h(9) pending on h(1), every vault call
+/// simulates, and raw transactions go into `pool`, mined only when the test says so.
+fn sending_rpc(pool: Arc<Mutex<Mempool>>) -> crate::stand_in::StandIn {
+    use alloy::consensus::{Transaction as _, TxEnvelope};
+    use alloy::eips::eip2718::Decodable2718 as _;
+    crate::stand_in::StandIn::new(move |method, params| {
+        let mut pool = pool.lock().unwrap();
+        match method {
+            "eth_chainId" => Ok(json!("0x1")),
+            "eth_blockNumber" => Ok(json!("0x64")),
+            "eth_getBlockByNumber" => Ok(block(100, T0 + 10)),
+            "eth_estimateGas" => Ok(json!("0x186a0")),
+            "eth_feeHistory" => Ok(json!({ "oldestBlock": "0x1", "baseFeePerGas": ["0x3b9aca00", "0x3b9aca00"],
+                                           "gasUsedRatio": [0.5], "reward": [["0x3b9aca00"]] })),
+            "eth_maxPriorityFeePerGas" => Ok(json!("0x3b9aca00")),
+            "eth_getTransactionCount" => {
+                let mined = pool.mined.len() as u64;
+                let nonces: std::collections::BTreeSet<u64> = pool.sent.iter().map(|s| s.1).collect();
+                let count = if params[1] == json!("pending") { nonces.len() as u64 } else { mined };
+                Ok(json!(format!("0x{count:x}")))
+            }
+            "eth_sendRawTransaction" => {
+                let raw = hex::decode(params[0].as_str().unwrap().trim_start_matches("0x")).unwrap();
+                let tx = TxEnvelope::decode_2718(&mut raw.as_slice()).unwrap();
+                let hash = *tx.tx_hash();
+                let input = hex::encode(tx.input());
+                pool.sent.push((
+                    hash,
+                    tx.nonce(),
+                    tx.max_fee_per_gas(),
+                    tx.max_priority_fee_per_gas().unwrap_or(0),
+                    input,
+                ));
+                Ok(json!(hash))
+            }
+            "eth_getTransactionReceipt" => {
+                let hash: B256 = params[0].as_str().unwrap().parse().unwrap();
+                Ok(match pool.mined.iter().position(|m| *m == hash) {
+                    Some(i) => receipt_json(hash, 50 + i as u64, true),
+                    None => Value::Null,
+                })
+            }
+            "eth_call" => {
+                let input =
+                    params[0].get("input").or_else(|| params[0].get("data")).and_then(Value::as_str).unwrap_or("");
+                let selector = |s: [u8; 4]| format!("0x{}", hex::encode(s));
+                if input.starts_with(&selector(IFerrataVault::finalStateCall::SELECTOR)) {
+                    Ok(final_state(h(1)))
+                } else if input.starts_with(&selector(IFerrataVault::candidatesCall::SELECTOR)) {
+                    Ok(candidate(Some(onchain())))
+                } else if input.starts_with(&selector(IFerrataVault::cancelCandidateCall::SELECTOR)) {
+                    Ok(json!("0x"))
+                } else {
+                    Err(format!("the stand-in vault has no answer for {input}"))
+                }
+            }
+            other => Err(format!("the stand-in has no answer for {other}")),
+        }
+    })
+}
+
+/// An independent review of the integrated monitor (30 November 2026), H1: two wrong candidates due at the same
+/// deadline; the first cancellation is not mined (underpriced, stuck). The send used to wait for its receipt inside the
+/// poll (up to `--tx-timeout`, 180 s here), so the second candidate was decided only after it, past its deadline; and a
+/// later poll's send went out at the next nonce, behind the stuck one. Now both are broadcast in the same pass without
+/// waiting; the stuck one is replaced at its own nonce with both fees at least 12.5% higher; once mined, both are
+/// cancelled by this monitor.
+#[tokio::test]
+async fn a_stuck_cancellation_does_not_hold_up_the_next_and_is_replaced_at_its_nonce() {
+    let pool = Arc::new(Mutex::new(Mempool::default()));
+    let rpc = sending_rpc(pool.clone());
+    let signer = alloy::signers::local::PrivateKeySigner::random();
+    let provider = crate::chain::signing_provider_over(rpc.client(), signer.clone());
+    let (mut ctx, log) = ctx_over("stuck-cancellation", provider);
+    ctx.chain.me = Some(signer.address());
+    ctx.chain.tx_timeout = Duration::from_secs(180);
+    ctx.cfg.dry_run = false;
+    ctx.is_watcher = true;
+    let mut second = ctx.store.candidates[&h(2).to_string()].clone();
+    second.candidate.new_state = h(9);
+    ctx.store.candidates.insert(h(9).to_string(), second);
+    let views = [conflicting_view()];
+
+    let started = std::time::Instant::now();
+    let decided = tokio::time::timeout(Duration::from_secs(10), async {
+        ctx.check_pending(&views, T0 + 1, BLOCK).await.unwrap();
+        ctx.drive_in_flight(T0 + 1).await.unwrap();
+    })
+    .await;
+    assert!(decided.is_ok(), "the pass waited for a receipt: {:?}", started.elapsed());
+    let sent = pool.lock().unwrap().sent.clone();
+    assert_eq!(sent.iter().map(|s| s.1).collect::<Vec<_>>(), vec![0, 1], "both cancellations broadcast at once");
+    let duties: Vec<&String> = ctx.store.inflight.keys().collect();
+    assert_eq!(duties, vec![&format!("cancel:{}", h(2)), &format!("cancel:{}", h(9))], "both kept in flight");
+
+    // The next pass, nothing mined and less than REPLACE_AFTER gone: nothing new is sent (no second nonce).
+    ctx.check_pending(&views, T0 + 13, BLOCK + 1).await.unwrap();
+    ctx.drive_in_flight(T0 + 13).await.unwrap();
+    assert_eq!(pool.lock().unwrap().sent.len(), 2, "a cancellation in flight was sent again");
+
+    // Unmined for REPLACE_AFTER: each is replaced at its own nonce, both fee fields at least 12.5% higher.
+    for f in ctx.store.inflight.values_mut() {
+        f.sent_at = 0;
+    }
+    ctx.drive_in_flight(T0 + 40).await.unwrap();
+    let sent = pool.lock().unwrap().sent.clone();
+    assert_eq!(sent.len(), 4, "{sent:?}");
+    for (old, new) in [(&sent[0], &sent[2]), (&sent[1], &sent[3])] {
+        assert_eq!((new.1, &new.4), (old.1, &old.4), "a replacement is the same call at the same nonce");
+        assert!(new.2 >= crate::chain::bumped(old.2) && new.3 >= crate::chain::bumped(old.3), "{old:?} -> {new:?}");
+    }
+
+    // The replacements are mined: both candidates are cancelled by this monitor, alerted, nothing left in flight.
+    {
+        let mut p = pool.lock().unwrap();
+        let (a, b) = (p.sent[2].0, p.sent[3].0);
+        p.mined = vec![a, b];
+    }
+    ctx.drive_in_flight(T0 + 60).await.unwrap();
+    assert!(ctx.store.inflight.is_empty(), "{:?}", ctx.store.inflight.keys());
+    for k in [h(2), h(9)] {
+        let t = &ctx.store.candidates[&k.to_string()];
+        assert_eq!(t.status, Status::CancelledByUs, "{k}");
+        assert_eq!(t.cancelled_block, Some(50 + u64::from(k == h(9))), "{k}");
+    }
+    let alerts = std::fs::read_to_string(log).unwrap_or_default();
+    assert_eq!(alerts.matches("\"cancelled\"").count(), 2, "{alerts}");
 }

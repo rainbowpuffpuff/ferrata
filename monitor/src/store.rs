@@ -18,7 +18,7 @@ use anyhow::{ensure, Context, Result};
 use serde::{Deserialize, Serialize};
 
 use crate::alert::Level;
-use crate::chain::OnChain;
+use crate::chain::{InFlight, OnChain};
 use crate::check::{Candidate, Verdict};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -120,6 +120,10 @@ pub struct Store {
     /// The last raised alert's [`Undelivered::seq`].
     #[serde(default)]
     pub alert_seq: u64,
+    /// Plain transactions broadcast and not yet seen mined, by duty (`cancel:<newState>`, `pause`,
+    /// `revoke:<index>`): looked at every poll, replaced at their nonce while unmined (an independent review's H1).
+    #[serde(default)]
+    pub inflight: BTreeMap<String, InFlight>,
     /// The lowest final height across the node views, and the chain time it last rose (stall watch).
     pub final_height: u64,
     pub final_height_since: u64,

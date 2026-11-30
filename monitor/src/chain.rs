@@ -140,6 +140,65 @@ pub enum Sent {
     Moot,
 }
 
+/// A transaction this monitor signed and broadcast on the plain path and has not yet seen mined. An independent
+/// review of the integrated monitor (30 November 2026), H1: a send waited for its receipt inside the poll (up to
+/// `--tx-timeout`, 180 s), so one cancellation that was underpriced or otherwise stuck held up the decision on every
+/// candidate after it, and a later poll's send of the same call took the next nonce and waited behind the stuck one.
+/// Now the send returns once broadcast; the daemon keeps this record (in the state file, so a restart drives it on),
+/// looks for its receipt at every poll ([`Chain::landing`]) and replaces it at the same nonce with higher fees while it
+/// is not mined ([`Chain::replace`]).
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InFlight {
+    /// The vault function (`cancelCandidate`, `pauseCheckpoints`, `revokeFrom`).
+    pub label: String,
+    pub input: Bytes,
+    pub nonce: u64,
+    pub gas: u64,
+    pub max_fee_per_gas: u128,
+    pub max_priority_fee_per_gas: u128,
+    /// Every transaction broadcast at `nonce` for this call, the first one first: any of them mined does it.
+    pub hashes: Vec<B256>,
+    /// Wall-clock second of the last broadcast (the first one or a replacement).
+    pub sent_at: u64,
+    /// The alert fields the daemon raises with the outcome (the candidate and the reason, the pause's cause).
+    #[serde(default)]
+    pub alert: serde_json::Value,
+}
+
+/// Where an [`InFlight`] transaction stands at one look.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Landing {
+    /// One of its transactions is mined and succeeded ([`Sent::Mined`]).
+    Mined(Sent),
+    /// One of its transactions is mined and reverted.
+    Reverted(B256),
+    /// Its nonce was taken by a transaction that is none of its own (the same key used elsewhere): the call was not
+    /// made, and the daemon decides again.
+    NonceTaken,
+    /// None of its transactions is mined yet.
+    Pending,
+}
+
+/// How a duty began: done already (the Logos route waits for its receipt; nothing was needed), or broadcast and in
+/// flight on the plain path.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Start {
+    Done(Sent),
+    InFlight(InFlight),
+}
+
+/// Seconds a plain transaction may stay unmined before it is replaced at its nonce: two Ethereum slots.
+pub const REPLACE_AFTER: u64 = 24;
+
+/// The default ceiling of `maxFeePerGas`, for a first send and for every replacement (`--max-fee-per-gas`): 1,000 gwei.
+pub const DEFAULT_MAX_FEE_PER_GAS: u128 = 1_000_000_000_000;
+
+/// A fee field raised for a replacement: 12.5% more, rounded up (nodes refuse a replacement below 10% more on both).
+pub fn bumped(fee: u128) -> u128 {
+    fee.saturating_add(fee.div_ceil(8))
+}
+
 pub struct Chain {
     pub p: DynProvider,
     pub vault: Address,
@@ -152,6 +211,8 @@ pub struct Chain {
     pub tx_timeout: std::time::Duration,
     /// `--send-via logos`: the transactions go through Logos Core's `tx_sender_module` from this account.
     pub logos: Option<Route>,
+    /// The highest `maxFeePerGas` a plain transaction is signed with, first send or replacement (wei).
+    pub max_fee_per_gas: u128,
 }
 
 fn h(b: B256) -> H32 {
@@ -220,7 +281,15 @@ impl Chain {
             Some(s) => signing_provider(url, s)?,
             None => ProviderBuilder::new().connect_client(http_client(url)?).erased(),
         };
-        Ok(Self { p, vault, chain_id, me, tx_timeout: std::time::Duration::from_secs(180), logos: None })
+        Ok(Self {
+            p,
+            vault,
+            chain_id,
+            me,
+            tx_timeout: std::time::Duration::from_secs(180),
+            logos: None,
+            max_fee_per_gas: DEFAULT_MAX_FEE_PER_GAS,
+        })
     }
 
     pub async fn require_chain(&self) -> Result<u64> {
@@ -495,6 +564,144 @@ impl Chain {
         Ok(Sent::Mined { tx: receipt.transaction_hash, block, time, via })
     }
 
+    /// The node's EIP-1559 estimate now, within [`Chain::max_fee_per_gas`]: (`maxFeePerGas`, `maxPriorityFeePerGas`).
+    async fn fees_now(&self) -> Result<(u128, u128)> {
+        let est = self.p.estimate_eip1559_fees().await.map_err(|e| anyhow!("estimating the fees: {e}"))?;
+        let max_fee = est.max_fee_per_gas.min(self.max_fee_per_gas);
+        Ok((max_fee, est.max_priority_fee_per_gas.min(max_fee)))
+    }
+
+    /// Signs `f`'s call at its nonce, gas and fee fields for the pinned chain, and broadcasts it; its hash.
+    async fn sign_and_broadcast(&self, f: &InFlight) -> Result<B256> {
+        self.require_chain().await?;
+        let from = self.me.context("the monitor holds no key")?;
+        let tx = TransactionRequest::default()
+            .with_from(from)
+            .with_to(self.vault)
+            .with_input(f.input.clone())
+            .with_chain_id(self.chain_id)
+            .with_nonce(f.nonce)
+            .with_gas_limit(f.gas)
+            .with_max_fee_per_gas(f.max_fee_per_gas)
+            .with_max_priority_fee_per_gas(f.max_priority_fee_per_gas);
+        let pending = self.p.send_transaction(tx).await.map_err(|e| anyhow!("sending: {e}"))?;
+        Ok(*pending.tx_hash())
+    }
+
+    /// The plain path's send ([`InFlight`]): simulates the call (a revert is an error), signs it at the account's
+    /// pending nonce with the node's fee estimate (within the ceiling) and broadcasts it; returns without waiting for
+    /// a receipt. `wall` is the wall-clock second, kept as the broadcast's time.
+    pub async fn broadcast(&self, input: Bytes, label: &str, wall: u64) -> Result<InFlight> {
+        self.require_chain().await?;
+        let from = self.me.context("the monitor holds no key")?;
+        let call = TransactionRequest::default()
+            .with_from(from)
+            .with_to(self.vault)
+            .with_input(input.clone())
+            .with_chain_id(self.chain_id);
+        self.p.call(call.clone()).await.map_err(|e| anyhow!("the vault would revert: {e}"))?;
+        let gas = self.p.estimate_gas(call).await.map_err(|e| anyhow!("estimating the gas: {e}"))?;
+        let (max_fee_per_gas, max_priority_fee_per_gas) = self.fees_now().await?;
+        let nonce = self.p.get_transaction_count(from).pending().await?;
+        let mut f = InFlight {
+            label: label.to_owned(),
+            input,
+            nonce,
+            gas,
+            max_fee_per_gas,
+            max_priority_fee_per_gas,
+            hashes: Vec::new(),
+            sent_at: wall,
+            alert: serde_json::Value::Null,
+        };
+        f.hashes.push(self.sign_and_broadcast(&f).await?);
+        Ok(f)
+    }
+
+    /// Where `f` stands now: a receipt of any of its transactions, or its nonce taken by another transaction.
+    pub async fn landing(&self, f: &InFlight) -> Result<Landing> {
+        if let Some(found) = self.receipt_of_any(f).await? {
+            return Ok(found);
+        }
+        let from = self.me.context("the monitor holds no key")?;
+        if self.p.get_transaction_count(from).await? > f.nonce {
+            // Mined at its nonce between the two reads, or another transaction took the nonce: look once more.
+            return Ok(self.receipt_of_any(f).await?.unwrap_or(Landing::NonceTaken));
+        }
+        Ok(Landing::Pending)
+    }
+
+    async fn receipt_of_any(&self, f: &InFlight) -> Result<Option<Landing>> {
+        for hash in f.hashes.iter().rev() {
+            if let Some(r) = self.p.get_transaction_receipt(*hash).await? {
+                if !r.status() {
+                    return Ok(Some(Landing::Reverted(*hash)));
+                }
+                return Ok(Some(Landing::Mined(self.mined(r, Via::Plain).await?)));
+            }
+        }
+        Ok(None)
+    }
+
+    /// Replaces `f` at its nonce, same call and gas: each fee field 12.5% higher (rounded up), or the node's estimate
+    /// now when that is higher, within the ceiling. `Ok(false)`: the ceiling leaves no room for a replacement a node
+    /// accepts (nothing sent). A failed broadcast is an error and leaves `f` as it was.
+    pub async fn replace(&self, f: &mut InFlight, wall: u64) -> Result<bool> {
+        let (est_fee, est_tip) = self.fees_now().await?;
+        let max_fee = bumped(f.max_fee_per_gas).max(est_fee).min(self.max_fee_per_gas);
+        let tip = bumped(f.max_priority_fee_per_gas).max(est_tip).min(max_fee);
+        if max_fee < bumped(f.max_fee_per_gas) || tip < bumped(f.max_priority_fee_per_gas) {
+            return Ok(false);
+        }
+        let mut next = f.clone();
+        next.max_fee_per_gas = max_fee;
+        next.max_priority_fee_per_gas = tip;
+        let hash = self.sign_and_broadcast(&next).await?;
+        next.hashes.push(hash);
+        next.sent_at = wall;
+        *f = next;
+        Ok(true)
+    }
+
+    /// `cancelCandidate(newState)` begun ([`Start`]): `Moot` if nothing is pending there any more; through Logos Core
+    /// sent and waited for as [`Chain::cancel`]; on the plain path broadcast and in flight.
+    pub async fn start_cancel(&self, new_state: H32, wall: u64) -> Result<Start> {
+        if self.logos.is_some() {
+            return self.cancel(new_state).await.map(Start::Done);
+        }
+        if self.pending(new_state).await?.is_none() {
+            return Ok(Start::Done(Sent::Moot));
+        }
+        let input = IFerrataVault::cancelCandidateCall { newState: B256::from(new_state.0) }.abi_encode().into();
+        match self.broadcast(input, "cancelCandidate", wall).await {
+            Ok(f) => Ok(Start::InFlight(f)),
+            // Finalised or cancelled by someone else between the check and the transaction.
+            Err(_) if self.pending(new_state).await?.is_none() => Ok(Start::Done(Sent::Moot)),
+            Err(e) => Err(e),
+        }
+    }
+
+    /// `pauseCheckpoints()` begun ([`Start`]).
+    pub async fn start_pause(&self, wall: u64) -> Result<Start> {
+        if self.logos.is_some() {
+            return self.pause().await.map(Start::Done);
+        }
+        let input = IFerrataVault::pauseCheckpointsCall {}.abi_encode().into();
+        self.broadcast(input, "pauseCheckpoints", wall).await.map(Start::InFlight)
+    }
+
+    /// `revokeFrom(index)` begun ([`Start`]): `Moot` if already revoked.
+    pub async fn start_revoke(&self, index: u64, wall: u64) -> Result<Start> {
+        if self.logos.is_some() {
+            return self.revoke_from(index).await.map(Start::Done);
+        }
+        if self.checkpoint(index).await?.0 {
+            return Ok(Start::Done(Sent::Moot));
+        }
+        let input = IFerrataVault::revokeFromCall { index: U256::from(index) }.abi_encode().into();
+        self.broadcast(input, "revokeFrom", wall).await.map(Start::InFlight)
+    }
+
     /// `cancelCandidate(newState)`; `Moot` if nothing is pending there any more.
     pub async fn cancel(&self, new_state: H32) -> Result<Sent> {
         if self.pending(new_state).await?.is_none() {
@@ -603,6 +810,7 @@ mod tests {
             me: Some(signer.address()),
             tx_timeout: std::time::Duration::from_secs(1),
             logos: None,
+            max_fee_per_gas: super::DEFAULT_MAX_FEE_PER_GAS,
         };
         let signed_chain_ids = || -> Vec<Option<u64>> {
             rpc.calls_of("eth_sendRawTransaction")

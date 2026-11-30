@@ -141,8 +141,13 @@ target/release/monitor run --rpc http://127.0.0.1:8545 --vault 0x… --chain-id 
     the cancellations before it.
   - An OS lock on `<state>.lock` allows one monitor per state file. The lock is released when the
     process ends, even by SIGKILL.
-  - A sent transaction that is not mined within `--tx-timeout` (180 s) does not stop the loop. The
-    next poll looks at the vault again.
+  - A plain transaction (a cancellation, the pause, a revocation) is broadcast and kept in the state file; the
+    poll does not wait for its receipt, so the next candidate is decided at once. Every poll looks for the
+    receipt; one unmined for 24 s is replaced at its own nonce, the same call with both fee fields 12.5% higher
+    (or the node's estimate, if higher), up to `--max-fee-per-gas` (1,000 gwei; `transaction-at-fee-ceiling`,
+    critical, when no room is left). A reverted transaction, or one whose nonce another transaction of the key
+    took, is dropped and the duty decided again. Through Logos Core (`--send-via logos`) the module chooses the
+    fees and the poll still waits for its receipt, at most `--tx-timeout` (180 s).
 - **Offline verdict.** `monitor check --rule B --candidate c.json --node file:view.json --now T`
   prints the verdict.
 
