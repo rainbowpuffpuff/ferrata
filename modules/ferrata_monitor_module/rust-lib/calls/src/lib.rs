@@ -336,7 +336,8 @@ mod tests {
         // The binary's own parser: a missing --state is its error.
         let e = call(
             run,
-            json!({"args": ["--rpc", "http://127.0.0.1:1", "--vault", "0x0000000000000000000000000000000000000001", "--node", "file:x"]}),
+            json!({"args": ["--rpc", "http://127.0.0.1:1", "--vault", "0x0000000000000000000000000000000000000001", "--chain-id", "1",
+            "--node", "file:x"]}),
         );
         assert_eq!(e["verdict"], "invalid_request");
         assert!(e["error"].as_str().unwrap().contains("--state"), "{e}");
@@ -344,7 +345,7 @@ mod tests {
         let e = call(
             run,
             json!({"args": ["--rpc", "http://127.0.0.1:1", "--vault", "0x0000000000000000000000000000000000000001",
-            "--node", "file:x", "--state", "s.json"]}),
+            "--chain-id", "1", "--node", "file:x", "--state", "s.json"]}),
         );
         assert!(e["error"].as_str().unwrap().contains("--max-polls"), "{e}");
     }
@@ -354,8 +355,10 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("ferrata-monitor-calls-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
+        // --chain-id: required since internal review C-8 (the monitor checks it against the endpoint before anything).
         let args = json!({"args": ["--rpc", "http://127.0.0.1:9", "--vault", "0x0000000000000000000000000000000000000001",
-            "--node", format!("file:{}", dir.join("view.json").display()), "--state", dir.join("s.json"), "--max-polls", "1"]});
+            "--chain-id", "1", "--node", format!("file:{}", dir.join("view.json").display()), "--state", dir.join("s.json"),
+            "--max-polls", "1"]});
         let r = call(run, args.clone());
         assert_eq!(r["verdict"], "error", "{r}");
         let mut d = Daemon::start(&args.to_string()).unwrap();
