@@ -674,14 +674,17 @@ fn the_daemon_holds_a_divergence_through_an_outage_and_retries_a_failed_freeze_h
     assert!(!recovered(&l, "instance-diverged"), "an outage is not a recovery: {l:?}");
     assert_eq!(count(&l, "instance-diverged"), emitted, "held, and not emitted again within --repeat once delivered");
     assert_eq!(freeze_lines(), 1, "the freeze tool ran once after it came up");
-    // 4. Providers back and the forged header replaced by the honest one: now it has cleared.
+    // 4. Providers back and the honest header in the forged one's place at its slot: the providers' alarms clear, but
+    //    the forged header stays raised (only its own settled confirmation clears it; before the record was kept by
+    //    slot and root, the honest header's confirmation did) and the honest one raises `instance-conflict`.
     for p in &ps {
         p.set("/eth/v1/beacon/genesis", 200, g.clone());
     }
     std::fs::copy(&healthy, &current).unwrap();
-    let l = wait_for("the divergence recovered", &|l| recovered(l, "instance-diverged"));
+    let l = wait_for("the conflict", &|l| count(l, "instance-conflict") >= 1 && recovered(l, "provider-unavailable"));
     assert!(child.stop().0.success());
-    println!("outage: {} alerts, instance-diverged emitted {emitted} times (failed tool retried), freeze tool ran once", l.len());
+    assert!(!recovered(&l, "instance-diverged"), "another header at its slot is not a recovery: {l:?}");
+    println!("outage: {} alerts, instance-diverged emitted {emitted} times (failed tool retried), freeze tool ran once for it", l.len());
 }
 
 /// The time (UNIX seconds) at which `slot` starts on the instance's chain.
@@ -979,6 +982,75 @@ fn the_daemon_judges_an_earlier_header_again_once_the_providers_finalize_its_slo
     let seen: Value = serde_json::from_str(&std::fs::read_to_string(d.join("seen.json")).unwrap()).unwrap();
     assert_eq!((seen[slot.to_string()]["divergence"].as_str(), seen[(slot + 32).to_string()]["divergence"].as_str()), (Some("diverged"), Some("diverged")));
     println!("recheck: freeze tool ran for slots {ran:?}; seen {seen}");
+}
+
+/// M4 of an independent review of the integrated monitor (30 November 2026): header A, forged, at slot S raised
+/// `instance-diverged` and ran the freeze tool; the instance then shows header B, the real one, at the same S (a LEZ
+/// reorg, a sequencer restored onto another history). Before, B's entry replaced A's in the record and B's confirmation
+/// cleared A's alarm (`recovered`) with no confirmation of A. Now A stays raised, B is confirmed beside it and raises
+/// `instance-conflict` (critical: the freeze tool runs for it too), and both survive a restart: the daemon started again
+/// on the same state file raises A's divergence and the conflict from the record at its first poll.
+#[test]
+fn another_header_at_a_diverged_slot_keeps_its_divergence_and_raises_a_conflict_across_a_restart() {
+    let f = fx();
+    let d = scratch("m4-same-slot");
+    let slot = f.stalled["finalized_slot"].as_u64().unwrap();
+    let g = sepolia_genesis();
+    let honest: Vec<Server> = (0..3).map(|_| provider(&g, slot, Some(header_11549664()), slot + 64)).collect();
+    let ps: Vec<&Server> = honest.iter().collect();
+    let s = state_of(&f.stalled);
+    let a = forged(&s);
+    let (root_a, root_b) = (forged_root(&a), forged_root(&s));
+    let (fa, fb) = (write_state(&d, "a.hex", &a), write_state(&d, "b.hex", &s));
+    let current = d.join("current.hex");
+    std::fs::copy(&fa, &current).unwrap();
+    let (log, freeze, seen) = (d.join("alerts.jsonl"), d.join("freeze.jsonl"), d.join("seen.json"));
+    let seen_arg = seen.display().to_string();
+    let now = secs(&f.stalled["time_ms"]) + 60;
+    let diverged_a = |l: &[Value]| l.iter().any(|x| x["kind"] == "instance-diverged" && x["instance_root"] == root_a.as_str());
+    let conflict_b = |l: &[Value]| l.iter().any(|x| x["kind"] == "instance-conflict" && x["instance_root"] == root_b.as_str());
+    let recovered = |l: &[Value]| -> Vec<String> {
+        l.iter().filter(|x| x["kind"] == "recovered").map(|x| x["cleared"].as_str().unwrap_or("").to_string()).collect()
+    };
+    let daemon = spawn_watch(&current, &ps, now, &log, &freeze, &["--state-file", &seen_arg]);
+    wait_for_lines(&log, "A diverged", &diverged_a);
+    std::fs::copy(&fb, &current).unwrap();
+    wait_for_lines(&log, "B judged", &|l| conflict_b(l) || !recovered(l).is_empty());
+    std::thread::sleep(Duration::from_millis(2500)); // more polls on B
+    let l = read_lines(&log);
+    assert!(daemon.stop().0.success());
+    assert!(recovered(&l).is_empty(), "B's confirmation is not A's: {:?}", recovered(&l));
+    let conflict = l.iter().find(|x| x["kind"] == "instance-conflict").expect("instance-conflict");
+    assert_eq!(
+        (conflict["level"].as_str(), conflict["slot"].as_u64(), conflict["earlier_roots"].clone(), conflict["current"].as_bool()),
+        (Some("critical"), Some(slot), json!([root_a]), Some(true))
+    );
+    let ran = |n: usize| -> Vec<(String, String)> {
+        read_lines(&freeze).iter().take(n).map(|x| (x["kind"].as_str().unwrap().to_string(), x["instance_root"].as_str().unwrap().to_string())).collect()
+    };
+    let both = vec![("instance-diverged".to_string(), root_a.clone()), ("instance-conflict".to_string(), root_b.clone())];
+    assert_eq!((ran(4), read_lines(&freeze).len()), (both.clone(), 2), "the freeze tool ran once for each");
+    let st: Value = serde_json::from_str(&std::fs::read_to_string(&seen).unwrap()).unwrap();
+    let at: Vec<(String, String)> = st[slot.to_string()]
+        .as_array()
+        .unwrap_or_else(|| panic!("both headers at the slot: {st}"))
+        .iter()
+        .map(|e| (e["root"].as_str().unwrap().to_string(), e["divergence"].as_str().unwrap().to_string()))
+        .collect();
+    assert_eq!(at, vec![(root_a.clone(), "diverged".to_string()), (root_b.clone(), "confirmed".to_string())]);
+    // A restart on the same state file, the instance still showing B: A's divergence and the conflict are raised from
+    // the record at the first poll (the freeze tool runs for each again); nothing recovers.
+    let log2 = d.join("alerts-2.jsonl");
+    let daemon = spawn_watch(&current, &ps, now + 10, &log2, &freeze, &["--state-file", &seen_arg]);
+    wait_for_lines(&log2, "A and the conflict raised after the restart", &|l| diverged_a(l) && conflict_b(l));
+    std::thread::sleep(Duration::from_millis(2500));
+    let l = read_lines(&log2);
+    assert!(daemon.stop().0.success());
+    assert!(recovered(&l).is_empty(), "{:?}", recovered(&l));
+    let raised = l.iter().find(|x| x["kind"] == "instance-diverged").unwrap();
+    assert_eq!((raised["instance_root"].as_str(), raised["current"].as_bool()), (Some(root_a.as_str()), Some(false)));
+    assert_eq!(read_lines(&freeze).len(), 4, "the restarted daemon ran the freeze tool for both again");
+    println!("m4: A diverged, then B at its slot: {} alerts, no recovered; after the restart {} alerts; state file {}", l.len(), read_lines(&log2).len(), st[slot.to_string()]);
 }
 
 #[test]

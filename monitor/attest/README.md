@@ -11,6 +11,7 @@ beacon providers report. The program cannot see any of this; the monitor is how 
 |---|---|---|
 | `instance-diverged` | critical | The instance's finalized header is not the canonical block at its slot by the account of at least `--diverge-at` providers (default 1: any provider), whatever the others report: they hold another canonical block at the slot (final for them or not yet), or no block at a slot they have finalized. This is what a captured or colluding sync committee leaves (a forged handoff or finality the program accepts on the signature alone, `docs/trust.md` §2). **Wire it to the consumer's freeze authority** (`--alert-cmd`, `--alert-cmd-level critical`), and size caps to what passes before the freeze. A provider that reports the instance's root does not cancel the alarm: it may collude with the forger (the alert names it under `agreeing`). So by default one provider can raise it (a false freeze costs a pause; a missed one, what the caps let through); with `--diverge-at 2` and three or more providers, one provider can neither raise it nor hide it. The exact rule, with the next alarm: [below](#the-rule). |
 | `instance-ahead` | critical | The instance claims a finality the chain cannot have, or that no provider has: `why: too-new`, its finalized header is younger, by the chain's clock, than the chain's finality delay (two epochs, 768 s on Ethereum), which no honest instance can hold, whatever the providers say; `why: ahead-of-providers`, no provider that answers has finalized the header's slot or holds the header there although it is older than the finality delay plus `--ahead-grace` (default 60 s): the instance is not on their chain, or every provider lags. **Wire it to the freeze authority too.** |
+| `instance-conflict` | critical | The instance showed another finalized header at a slot where it had shown one. The program never replaces a finalized header at its slot, so its history changed under the monitor (a LEZ reorg, a sequencer restored onto another history, or a forger's doing): at most one of the two is the canonical block there, and what consumed the earlier one may have acted on it. Both stay on record, each judged and raised on its own: a healthy later header does not clear the earlier one's `instance-diverged`. Raised (one alert per later header, naming the earlier ones under `earlier_roots`) for as long as both are on record. **Wire it to the freeze authority too.** |
 | `providers-disagree` | warn | Fewer than `--diverge-at` providers disagree while others agree (only with `--diverge-at` 2 or more): no verdict yet; page on it. |
 | `instance-unconfirmed` | warn | Too few usable answers to confirm the header. |
 | `instance-stalled` | warn | The instance's finalized header lags the providers' finalized header (their median: with three or more providers one provider can neither raise nor hide it; with two the lower counts, so either can hide a stall) by more than `--stall-after` (default 15,300 s: two missed sessions of a two-hour cadence, plus finality). Updates are outstanding; anyone may submit them, and the instance resumes (R.7). Nobody is obliged to. |
@@ -42,13 +43,17 @@ attest-monitor watch --state lez:http://127.0.0.1:3040 --program 0x... --instanc
   an alert the command did not take (it exited non-zero) is emitted again at the next poll, not only after `--repeat`;
   and an outage is not a recovery: a poll that cannot read the instance, has too few providers for a verdict, or has
   no provider's finalized slot holds what was raised (no `recovered`) until a poll can judge it.
-- `--state-file` keeps every finalized header the instance has shown with the providers' verdict, across restarts;
+- `--state-file` keeps every finalized header the instance has shown with the providers' verdict, across restarts,
+  by slot and root: a slot with one header as `{"<slot>": {...}}`, as before, and a slot where the instance showed
+  another header as the list of them, in the order shown. The later header does not replace the earlier one: each
+  is judged and raised on its own, and the later one raises `instance-conflict`. An operator who has dealt with
+  such a slot clears its alarms by removing the header's entry from the state file.
   `--status-file` is the latest assessment. `watch` judges each header on record again, whether or not the instance
   has moved on, until its verdict settles, and it settles only when every configured provider was counted (agreeing
   or disagreeing): one behind the slot, down or on another chain leaves it unsettled. At most 8 earlier headers are
   judged a poll, the newly judgeable first, then the least recently judged, so every due header is judged within
   ⌈due / 8⌉ polls (`recheck-backlog` says when more are due); the state file keeps, per header, `last_judged_s` and
-  `finalized_by`. `instance-diverged` and `instance-ahead` are one alert per header (its slot), raised for either why,
+  `finalized_by`. `instance-diverged` and `instance-ahead` are one alert per header (its slot and root), raised for either why,
   and stay raised (repeated every `--repeat`) when the instance moves on or providers drop out, until a settled
   confirmation of that header: every configured provider has finalized its slot and holds the header there. A
   contested or unconfirmed verdict, or a confirmation without every provider, does not clear them. A false alarm from a
@@ -94,7 +99,7 @@ every configured provider confirms).
 
 ## Tested
 
-`cargo test --locked` (`tests/monitor.rs`): 28 tests, all pass, and 4 unit tests (Modal build box, 22 November 2026). They run the binary
+`cargo test --locked` (`tests/monitor.rs`): 29 tests, all pass, and 6 unit tests (30 November 2026). They run the binary
 against providers on loopback that serve what Sepolia's public providers served (publicnode's header at slot
 11,549,664 from the attestation fixture, Lodestar's genesis from `verify_checkpoint`'s recorded run, publicnode's root at
 11,608,192 from the lab's session of 18 November), on the instance states the R.7 test wrote with LEZ's state machine
@@ -120,7 +125,8 @@ stalled state's time plus 60 s) the header at 11,549,664 is 852 s old.
 | `the_stall_resists_one_lying_provider_with_three_providers_not_with_two` | the R.7 stall with 2 honest providers + 1 claiming the instance's own slot as finalized: `instance-stalled`; with 1 honest + that one: no stall (the lower of two counts), the stated limit |
 | `unreachable_and_wrong_chain_providers_are_not_counted` | a closed port and an HTTP 503: `provider-unavailable` ×2; mainnet's genesis: `provider-wrong-chain`; one honest left: `instance-unconfirmed` |
 | `reads_the_instance_from_a_lez_sequencers_get_account` | `lez:`: one `getAccount`, the account built with LEZ's own types as the sequencer serves it; an instance the account does not hold: exit 1 |
-| `the_daemon_holds_a_divergence_through_an_outage_and_retries_a_failed_freeze_hook` | `watch` on the forged header with a freeze tool that fails until it is "up": `instance-diverged` emitted again at each poll while the tool fails, taken once the tool is up; then the instance unreadable (`instance-unreadable`) and every provider down (`provider-unavailable` ×3): the divergence held, no `recovered`, not emitted again; providers back and the honest header: `recovered` |
+| `the_daemon_holds_a_divergence_through_an_outage_and_retries_a_failed_freeze_hook` | `watch` on the forged header with a freeze tool that fails until it is "up": `instance-diverged` emitted again at each poll while the tool fails, taken once the tool is up; then the instance unreadable (`instance-unreadable`) and every provider down (`provider-unavailable` ×3): the divergence held, no `recovered`, not emitted again; providers back and the honest header in the forged one's place at its slot: the providers' alarms recover, the divergence stays raised (before the record was kept by slot and root: `recovered`) and `instance-conflict` is raised |
+| `another_header_at_a_diverged_slot_keeps_its_divergence_and_raises_a_conflict_across_a_restart` | an independent review's M4: the forged header A at slot S raised `instance-diverged`; the instance then shows the real header B at S: no `recovered` (before: A's entry was replaced by B's and its alarm cleared), `instance-conflict` (critical, `earlier_roots` A) and the freeze tool ran for both; the state file holds both at S (A `diverged`, B `confirmed`); a daemon restarted on that state file raises A's divergence (`current: false`) and the conflict at its first poll |
 | `b3_r2_colluders_confirming_while_the_honest_provider_is_behind_do_not_settle_the_header` | colluders confirm a forged header while the honest provider has not reached its slot: the header stays unsettled and is judged again |
 | `b3_r3_colluders_confirming_while_the_honest_provider_is_down_do_not_settle_the_header` | the same with the honest provider down: unsettled, judged when it returns |
 | `an_honest_providers_outage_while_colluders_confirm_is_not_a_recovery` | a raised divergence, then the honest provider down while the colluders confirm: no `recovered` |

@@ -15,6 +15,10 @@
 //! (`instance-diverged`, `instance-ahead`, one alert per header) whether the instance moves on or the providers drop
 //! out, until a settled confirmation: every configured provider has finalized its slot and holds the header. The loop ends after `max_polls`, or on
 //! the stop flag (SIGTERM or SIGINT in the binary) after the poll in hand.
+//!
+//! The record is kept by slot and root ([`Record`]): another header at a slot on record (the program never replaces a
+//! finalized header at its slot, so the instance's history changed under the monitor) is kept beside the earlier one,
+//! which stays judged and raised on its own, and raises `instance-conflict` (critical) for as long as both are on record.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -150,11 +154,95 @@ impl Seen {
     }
 }
 
+/// Every finalized header the instance has shown, by slot, each with the providers' verdict: one a slot, unless the
+/// instance's history changed under the monitor (a LEZ reorg, a sequencer restored onto another history, a source that
+/// shows another instance state, or a forger's doing). Another header at a slot on record is kept beside the earlier
+/// one, in the order shown, and each is judged and raised on its own: a healthy later header no longer replaces a
+/// diverged earlier one and clears its alarm, which only that header's own settled confirmation does (an independent
+/// review of the integrated monitor, 30 November 2026, M4). The state file keeps a slot with one header as it always
+/// did, `{"<slot>": {...}}`, and a slot with more as the list of them, `{"<slot>": [{...}, {...}]}`.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Record(pub BTreeMap<u64, Vec<Seen>>);
+
+impl Record {
+    /// Every header on record, with its slot.
+    pub fn headers(&self) -> impl Iterator<Item = (u64, &Seen)> {
+        self.0.iter().flat_map(|(slot, at)| at.iter().map(move |e| (*slot, e)))
+    }
+
+    /// The header `root` at `slot`, if on record.
+    pub fn get(&self, slot: u64, root: &str) -> Option<&Seen> {
+        self.0.get(&slot)?.iter().find(|e| e.root == root)
+    }
+
+    fn get_mut(&mut self, slot: u64, root: &str) -> Option<&mut Seen> {
+        self.0.get_mut(&slot)?.iter_mut().find(|e| e.root == root)
+    }
+
+    /// The header `root` at `slot`, entered at `now` when the instance shows it there for the first time (after any
+    /// other header the slot holds).
+    fn show(&mut self, slot: u64, root: &str, now: u64) -> &mut Seen {
+        let at = self.0.entry(slot).or_default();
+        let i = match at.iter().position(|e| e.root == root) {
+            Some(i) => i,
+            None => {
+                at.push(Seen::new(root.to_string(), now));
+                at.len() - 1
+            }
+        };
+        &mut at[i]
+    }
+}
+
+#[derive(Serialize)]
+#[serde(untagged)]
+enum AtSlotRef<'a> {
+    One(&'a Seen),
+    Many(&'a [Seen]),
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum AtSlot {
+    One(Seen),
+    Many(Vec<Seen>),
+}
+
+impl Serialize for Record {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> std::result::Result<S::Ok, S::Error> {
+        use serde::ser::SerializeMap as _;
+        let mut m = s.serialize_map(Some(self.0.len()))?;
+        for (slot, at) in &self.0 {
+            match at.as_slice() {
+                [one] => m.serialize_entry(slot, &AtSlotRef::One(one))?,
+                many => m.serialize_entry(slot, &AtSlotRef::Many(many))?,
+            }
+        }
+        m.end()
+    }
+}
+
+impl<'de> Deserialize<'de> for Record {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> std::result::Result<Self, D::Error> {
+        let slots = BTreeMap::<u64, AtSlot>::deserialize(d)?;
+        Ok(Self(
+            slots
+                .into_iter()
+                .map(|(slot, at)| (slot, match at {
+                    AtSlot::One(e) => vec![e],
+                    AtSlot::Many(v) => v,
+                }))
+                .filter(|(_, at)| !at.is_empty())
+                .collect(),
+        ))
+    }
+}
+
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct Summary {
     pub polls: u64,
     pub emitted: Vec<Alert>,
-    pub seen: BTreeMap<u64, Seen>,
+    pub seen: Record,
     pub last: Option<Assessment>,
 }
 
@@ -184,38 +272,39 @@ fn poll_views(
     Ok((now_s, s, views, a))
 }
 
-/// The earlier headers to judge again this poll, at most `per_poll`: the due ones (not settled, not `current`, at a
-/// slot some provider has finalized: `highest`), first the newly judgeable (a provider on the instance's chain has
-/// finalized the slot since the header was last judged, so it may count now: `final_now(slot)` against the header's
-/// `finalized_by`), then the least recently judged, then the oldest. So a header that becomes judgeable is judged at the
-/// next poll unless more than `per_poll` do at once, and every due header within ⌈due / per_poll⌉ polls: undecidable
-/// headers cannot hold the budget (review B3, L2). Returns them, the number due and the number newly judgeable.
+/// The earlier headers to judge again this poll, at most `per_poll`: the due ones (not settled, not the `current` slot
+/// and root, at a slot some provider has finalized: `highest`), first the newly judgeable (a provider on the instance's
+/// chain has finalized the slot since the header was last judged, so it may count now: `final_now(slot)` against the
+/// header's `finalized_by`), then the least recently judged, then the oldest. So a header that becomes judgeable is
+/// judged at the next poll unless more than `per_poll` do at once, and every due header within ⌈due / per_poll⌉ polls:
+/// undecidable headers cannot hold the budget (review B3, L2). An earlier header at the current slot (another root) is
+/// due like any other. Returns their slots and roots, the number due and the number newly judgeable.
 fn due_order(
-    seen: &BTreeMap<u64, Seen>,
-    current: u64,
+    seen: &Record,
+    current: (u64, &str),
     highest: u64,
     final_now: &dyn Fn(u64) -> Vec<String>,
     per_poll: usize,
-) -> (Vec<u64>, usize, usize) {
-    let mut due: Vec<(bool, u64, u64)> = seen
-        .iter()
-        .filter(|(slot, e)| **slot != current && **slot <= highest && !e.is_settled())
+) -> (Vec<(u64, String)>, usize, usize) {
+    let mut due: Vec<(bool, u64, u64, &str)> = seen
+        .headers()
+        .filter(|(slot, e)| (*slot, e.root.as_str()) != current && *slot <= highest && !e.is_settled())
         .map(|(slot, e)| {
             let then = e.finalized_by.as_deref().unwrap_or(&[]);
-            let newly = final_now(*slot).iter().any(|n| !then.contains(n));
-            (!newly, e.last_judged_s.unwrap_or(0), *slot)
+            let newly = final_now(slot).iter().any(|n| !then.contains(n));
+            (!newly, e.last_judged_s.unwrap_or(0), slot, e.root.as_str())
         })
         .collect();
     let (n, newly) = (due.len(), due.iter().filter(|d| !d.0).count());
     due.sort_unstable();
-    (due.into_iter().take(per_poll).map(|d| d.2).collect(), n, newly)
+    (due.into_iter().take(per_poll).map(|d| (d.2, d.3.to_string())).collect(), n, newly)
 }
 
 /// Judges again the earlier headers `due_order` picks. Returns the number due and newly judgeable, or `None` when no
 /// provider gave a finalized slot (nothing can be judged).
 fn recheck(
-    seen: &mut BTreeMap<u64, Seen>,
-    current: u64,
+    seen: &mut Record,
+    current: (u64, &str),
     s: &InstanceState,
     providers: &[Provider],
     views: &[ProviderView],
@@ -224,13 +313,13 @@ fn recheck(
 ) -> Option<(usize, usize)> {
     let highest = views.iter().filter(|v| v.error.is_none()).filter_map(|v| v.finalized_slot).max()?;
     let final_now = |slot: u64| finalizers(&s.config, slot, views);
-    let (slots, due, newly) = due_order(seen, current, highest, &final_now, RECHECK_PER_POLL);
-    for slot in slots {
-        let j = parse_root(&seen[&slot].root).ok().map(|root| {
+    let (headers, due, newly) = due_order(seen, current, highest, &final_now, RECHECK_PER_POLL);
+    for (slot, root) in headers {
+        let j = parse_root(&root).ok().map(|r| {
             let at: Vec<ProviderView> = providers.iter().zip(views).map(|(p, v)| view_at(p, v, slot, w.timeout_s)).collect();
-            judge(&s.config, slot, &root, &at, &w.policy)
+            judge(&s.config, slot, &r, &at, &w.policy)
         });
-        if let Some(e) = seen.get_mut(&slot) {
+        if let Some(e) = seen.get_mut(slot, &root) {
             if let Some(j) = j {
                 e.record(j.divergence, j.uncounted);
             }
@@ -240,30 +329,47 @@ fn recheck(
     Some((due, newly))
 }
 
-/// The alerts every header on record keeps raised: diverged (until confirmed), too new, ahead of every provider.
-fn on_record(seen: &BTreeMap<u64, Seen>, instance: &str, current: u64) -> Vec<Alert> {
+/// The alerts every header on record keeps raised: diverged (until a settled confirmation), too new, ahead of every
+/// provider; and, for a header the instance showed at a slot where it had shown another, `instance-conflict`, for as
+/// long as both are on record (the program never replaces a finalized header at its slot: at most one of them is the
+/// canonical block there, and what consumed the earlier one may have acted on it).
+fn on_record(seen: &Record, instance: &str, current: (u64, &str)) -> Vec<Alert> {
     let mut out = Vec::new();
-    for (slot, e) in seen {
-        if e.divergence == Divergence::Diverged {
-            out.push(
-                Alert::new(Level::Critical, "instance-diverged", "a finalized header the instance showed is not the canonical block at its slot: freeze what consumes this instance")
-                    .with("instance", instance)
-                    .with("slot", *slot)
-                    .with("instance_root", &e.root)
-                    .with("current", *slot == current)
-                    .with("first_seen_s", e.first_seen_s),
-            );
-        }
-        if let Some(why) = e.ahead {
-            out.push(
-                Alert::new(Level::Critical, "instance-ahead", "a finalized header the instance showed is ahead of the chain's finality: freeze what consumes this instance")
-                    .with("instance", instance)
-                    .with("why", why)
-                    .with("slot", *slot)
-                    .with("instance_root", &e.root)
-                    .with("current", *slot == current)
-                    .with("first_seen_s", e.first_seen_s),
-            );
+    for (slot, at) in &seen.0 {
+        for (i, e) in at.iter().enumerate() {
+            let is_current = (*slot, e.root.as_str()) == current;
+            if e.divergence == Divergence::Diverged {
+                out.push(
+                    Alert::new(Level::Critical, "instance-diverged", "a finalized header the instance showed is not the canonical block at its slot: freeze what consumes this instance")
+                        .with("instance", instance)
+                        .with("slot", *slot)
+                        .with("instance_root", &e.root)
+                        .with("current", is_current)
+                        .with("first_seen_s", e.first_seen_s),
+                );
+            }
+            if let Some(why) = e.ahead {
+                out.push(
+                    Alert::new(Level::Critical, "instance-ahead", "a finalized header the instance showed is ahead of the chain's finality: freeze what consumes this instance")
+                        .with("instance", instance)
+                        .with("why", why)
+                        .with("slot", *slot)
+                        .with("instance_root", &e.root)
+                        .with("current", is_current)
+                        .with("first_seen_s", e.first_seen_s),
+                );
+            }
+            if i > 0 {
+                out.push(
+                    Alert::new(Level::Critical, "instance-conflict", "the instance showed another finalized header at a slot where it had shown one: its history changed, at most one of them is the canonical block, and what consumed the earlier one may have acted on it: freeze what consumes this instance")
+                        .with("instance", instance)
+                        .with("slot", *slot)
+                        .with("instance_root", &e.root)
+                        .with("earlier_roots", at[..i].iter().map(|x| x.root.as_str()).collect::<Vec<_>>())
+                        .with("current", is_current)
+                        .with("first_seen_s", e.first_seen_s),
+                );
+            }
         }
     }
     out
@@ -291,10 +397,15 @@ impl Unjudged {
     }
 }
 
-/// An alert's identity: its kind and provider; a header's alarms, its kind and slot (one alert per header).
+/// An alert's identity: its kind and provider; a header's alarms, its kind, slot and root (one alert per header).
 fn key(a: &Alert) -> String {
     match a.kind.as_str() {
-        "instance-diverged" | "instance-ahead" => format!("{}@{}", a.kind, a.fields.get("slot").and_then(|v| v.as_u64()).unwrap_or_default()),
+        "instance-diverged" | "instance-ahead" | "instance-conflict" => format!(
+            "{}@{}:{}",
+            a.kind,
+            a.fields.get("slot").and_then(|v| v.as_u64()).unwrap_or_default(),
+            a.fields.get("instance_root").and_then(|v| v.as_str()).unwrap_or("")
+        ),
         _ => format!("{}:{}", a.kind, a.fields.get("provider").and_then(|v| v.as_str()).unwrap_or("")),
     }
 }
@@ -322,16 +433,14 @@ pub fn run(w: &Watch, stop: Arc<AtomicBool>) -> Summary {
     loop {
         let (now, alerts, unjudged) = match poll_views(&w.state, w.target.as_ref(), &w.providers, &w.policy, &w.clock, w.timeout_s) {
             Ok((now, s, views, a)) => {
-                let entry = summary.seen.entry(a.finalized_slot).or_insert_with(|| Seen::new(a.finalized_root.clone(), now));
-                if entry.root != a.finalized_root {
-                    // Another header at a slot on record (the program never replaces a finalized header at its slot: the
-                    // source now shows another instance state): a new entry.
-                    *entry = Seen::new(a.finalized_root.clone(), now);
-                }
+                // Another header at a slot on record (the program never replaces a finalized header at its slot: the
+                // source now shows another history) is entered beside the earlier one, which keeps its verdict.
+                let current = (a.finalized_slot, a.finalized_root.as_str());
+                let entry = summary.seen.show(a.finalized_slot, &a.finalized_root, now);
                 entry.record(a.divergence, crate::uncounted(&a.providers));
                 entry.note_ahead(a.ahead);
                 entry.judged(now, finalizers(&s.config, a.finalized_slot, &views));
-                let backlog = recheck(&mut summary.seen, a.finalized_slot, &s, &w.providers, &views, w, now);
+                let backlog = recheck(&mut summary.seen, current, &s, &w.providers, &views, w, now);
                 let mut alerts = a.alerts.clone();
                 if let Some((due, newly)) = backlog.filter(|(due, _)| *due > RECHECK_PER_POLL) {
                     alerts.push(
@@ -343,7 +452,7 @@ pub fn run(w: &Watch, stop: Arc<AtomicBool>) -> Summary {
                     );
                 }
                 let raised: Vec<String> = alerts.iter().map(key).collect();
-                alerts.extend(on_record(&summary.seen, &a.instance_id, a.finalized_slot).into_iter().filter(|r| !raised.contains(&key(r))));
+                alerts.extend(on_record(&summary.seen, &a.instance_id, current).into_iter().filter(|r| !raised.contains(&key(r))));
                 let mut unjudged = Vec::new();
                 if a.divergence == Divergence::Unconfirmed {
                     unjudged.push("providers-disagree");
@@ -423,8 +532,14 @@ mod tests {
         n.iter().map(|s| s.to_string()).collect()
     }
 
+    const CD: &str = "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd";
+
     fn entry(last: Option<u64>, by: Option<&[&str]>) -> Seen {
-        Seen { last_judged_s: last, finalized_by: by.map(names), ..Seen::new(format!("0x{}", "cd".repeat(32)), 1) }
+        Seen { last_judged_s: last, finalized_by: by.map(names), ..Seen::new(CD.to_string(), 1) }
+    }
+
+    fn slots(due: &[(u64, String)]) -> Vec<u64> {
+        due.iter().map(|d| d.0).collect()
     }
 
     /// Review B3's R5 at the level of the order: twenty older undecidable headers, judged at the last poll with every
@@ -432,30 +547,31 @@ mod tests {
     /// The providers now have: S1 goes first (before: the oldest undecided first, so eight of them held the budget).
     #[test]
     fn a_newly_judgeable_header_goes_before_older_undecidable_ones() {
-        let mut seen = BTreeMap::new();
+        let mut seen = Record::default();
         for k in 1..=20 {
-            seen.insert(1000 - k, entry(Some(50), Some(&["a", "b", "c"])));
+            seen.0.insert(1000 - k, vec![entry(Some(50), Some(&["a", "b", "c"]))]);
         }
-        seen.insert(1000, entry(Some(40), Some(&[])));
+        seen.0.insert(1000, vec![entry(Some(40), Some(&[]))]);
         let all = |_: u64| names(&["a", "b", "c"]);
-        let (slots, due, newly) = due_order(&seen, 1001, 1000, &all, RECHECK_PER_POLL);
-        assert_eq!((slots[0], slots.len(), due, newly), (1000, 8, 21, 1));
+        let (due_now, due, newly) = due_order(&seen, (1001, CD), 1000, &all, RECHECK_PER_POLL);
+        assert_eq!((due_now[0].0, due_now.len(), due, newly), (1000, 8, 21, 1));
     }
 
     /// A provider back from an outage (absent from `finalized_by` when the header was judged) makes the header newly
     /// judgeable (L1's case); the current header, a settled one and one past every provider's finality are not due.
     #[test]
     fn a_provider_back_makes_its_headers_newly_judgeable_and_settled_ones_are_not_due() {
-        let mut seen = BTreeMap::new();
-        seen.insert(10, entry(Some(5), Some(&["c1", "c2"])));
-        seen.insert(11, entry(Some(1), Some(&["c1", "c2", "h"])));
+        let mut seen = Record::default();
+        seen.0.insert(10, vec![entry(Some(5), Some(&["c1", "c2"]))]);
+        seen.0.insert(11, vec![entry(Some(1), Some(&["c1", "c2", "h"]))]);
         let mut settled = entry(Some(0), Some(&[]));
         (settled.divergence, settled.settled) = (Divergence::Confirmed, Some(true));
-        seen.insert(12, settled);
-        seen.insert(13, entry(Some(0), None));
-        seen.insert(20, entry(Some(0), None));
+        seen.0.insert(12, vec![settled]);
+        seen.0.insert(13, vec![entry(Some(0), None)]);
+        seen.0.insert(20, vec![entry(Some(0), None)]);
         let back = |_: u64| names(&["c1", "c2", "h"]);
-        assert_eq!(due_order(&seen, 13, 15, &back, RECHECK_PER_POLL), (vec![10, 11], 2, 1));
+        let (due_now, due, newly) = due_order(&seen, (13, CD), 15, &back, RECHECK_PER_POLL);
+        assert_eq!((slots(&due_now), due, newly), (vec![10, 11], 2, 1));
     }
 
     /// The record's rules (`Seen::record`): `unconfirmed` never replaces a verdict; a verdict reached with a provider
@@ -487,20 +603,64 @@ mod tests {
     /// eight, the oldest undecided, at every poll).
     #[test]
     fn every_due_header_is_judged_within_due_over_per_poll_polls() {
-        let mut seen = BTreeMap::new();
+        let mut seen = Record::default();
         for slot in 0..21u64 {
-            seen.insert(slot, entry(Some(100 - slot), Some(&["a"])));
+            seen.0.insert(slot, vec![entry(Some(100 - slot), Some(&["a"]))]);
         }
         let a = |_: u64| names(&["a"]);
         let mut judged = std::collections::BTreeSet::new();
         for poll in 0..21u64.div_ceil(RECHECK_PER_POLL as u64) {
-            let (slots, due, newly) = due_order(&seen, 99, 50, &a, RECHECK_PER_POLL);
+            let (due_now, due, newly) = due_order(&seen, (99, CD), 50, &a, RECHECK_PER_POLL);
             assert_eq!((due, newly), (21, 0));
-            for s in slots {
+            for (s, root) in due_now {
                 judged.insert(s);
-                seen.get_mut(&s).unwrap().judged(1000 + poll, names(&["a"]));
+                seen.get_mut(s, &root).unwrap().judged(1000 + poll, names(&["a"]));
             }
         }
         assert_eq!(judged.len(), 21);
+    }
+
+    /// M4 of an independent review of the integrated monitor (30 November 2026), at the level of the record: header A
+    /// diverged at slot S, then the instance shows header B at S. A is kept beside B with its verdict (before: B's entry
+    /// replaced A's), is due for judgement although S is the current slot, and stays raised (`current` false); B, shown
+    /// at a slot where A was, raises `instance-conflict` naming A.
+    #[test]
+    fn another_header_at_a_slot_on_record_is_kept_beside_it_and_raises_a_conflict() {
+        let (a, b) = (CD.to_string(), format!("0x{}", "ab".repeat(32)));
+        let mut seen = Record::default();
+        seen.show(7, &a, 1).record(Divergence::Diverged, 0);
+        let shown = seen.show(7, &b, 2);
+        shown.record(Divergence::Confirmed, 0);
+        assert_eq!((shown.root.as_str(), shown.first_seen_s), (b.as_str(), 2));
+        assert_eq!(seen.0[&7].iter().map(|e| (e.root.as_str(), e.divergence)).collect::<Vec<_>>(), vec![(a.as_str(), Divergence::Diverged), (b.as_str(), Divergence::Confirmed)]);
+        assert_eq!(seen.show(7, &a, 3).first_seen_s, 1, "shown again: the same entry");
+        let all = |_: u64| names(&["p"]);
+        let (due_now, due, _) = due_order(&seen, (7, b.as_str()), 9, &all, RECHECK_PER_POLL);
+        assert_eq!((due_now, due), (vec![(7, a.clone())], 1), "A is judged again; B, current, is not");
+        let alerts = on_record(&seen, "0x01", (7, b.as_str()));
+        let got: Vec<(&str, &str, bool)> = alerts
+            .iter()
+            .map(|x| (x.kind.as_str(), x.fields["instance_root"].as_str().unwrap(), x.fields["current"].as_bool().unwrap()))
+            .collect();
+        assert_eq!(got, vec![("instance-diverged", a.as_str(), false), ("instance-conflict", b.as_str(), true)]);
+        assert_eq!((alerts[1].level, alerts[1].fields["earlier_roots"].clone()), (Level::Critical, serde_json::json!([a])));
+        let mut at_b = alerts[0].clone();
+        at_b.fields.insert("instance_root".into(), serde_json::json!(b));
+        assert_ne!(key(&alerts[0]), key(&at_b), "one alert per header: its slot and root");
+    }
+
+    /// The state file: a slot with one header is written as before (an object) and a state file of before reads as it
+    /// did; a slot with two is written as the list of both, in the order shown, and reads back the same.
+    #[test]
+    fn a_slot_with_two_headers_is_written_as_a_list_and_reads_back() {
+        let old = serde_json::json!({ "5": {"root": CD, "first_seen_s": 1, "divergence": "diverged"} }).to_string();
+        let mut seen: Record = serde_json::from_str(&old).unwrap();
+        assert_eq!((seen.0[&5].len(), seen.0[&5][0].divergence), (1, Divergence::Diverged));
+        assert!(serde_json::to_value(&seen).unwrap()["5"].is_object());
+        seen.show(5, &format!("0x{}", "ab".repeat(32)), 2);
+        let text = serde_json::to_string(&seen).unwrap();
+        let v: serde_json::Value = serde_json::from_str(&text).unwrap();
+        assert_eq!((v["5"][0]["root"].as_str(), v["5"][0]["divergence"].as_str(), v["5"][1]["divergence"].as_str()), (Some(CD), Some("diverged"), Some("unconfirmed")));
+        assert_eq!(serde_json::from_str::<Record>(&text).unwrap(), seen);
     }
 }
