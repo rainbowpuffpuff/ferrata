@@ -12,8 +12,8 @@
 #   ARCHIVE_SHA256  src.tar's sha256 where it was made
 #   TOOLS           a home whose .rustup and .cargo/bin hold the toolchains (Rust 1.98.1, cli/rust-toolchain.toml),
 #                   used read-only
-# The build sees only the environment this script sets: it starts again under `env -i`, keeping PATH, TOOLS and
-# LIBCLANG_PATH (if set), so no caller variable (RUSTFLAGS, RUSTC_WRAPPER, RUSTUP_TOOLCHAIN, CC_<target>, CFLAGS, ...)
+# The build sees only the environment this script sets: it starts again under `env -i`, keeping PATH, TOOLS,
+# LIBCLANG_PATH and FERRATA_SCRUB_DENY (if set; the last only for the final scrub), so no caller variable (RUSTFLAGS, RUSTC_WRAPPER, RUSTUP_TOOLCHAIN, CC_<target>, CFLAGS, ...)
 # reaches it (the restart is marked by an argument, not a variable a caller could set, and the restarted script refuses
 # any other variable it can see), and it refuses a Cargo configuration file in WORK, any folder above it, or CARGO_HOME
 # (Cargo reads those whatever CARGO_HOME says); info lists the environment's names.
@@ -34,18 +34,21 @@
 #            writing the journal; `ferrata keys` on Foundry's public test mnemonic prints v0.4.0's typed initial key
 # Then WORK/record gets SHA256SUMS and logs/ with WORK/src, TOOLS, WORK and the home written <src>, <toolchains>,
 # <work> and <home> and trailing blank lines dropped (the committed record is that folder, this script and a README); if
-# any of those paths is left, or the tree's scripts/scrub_records.py --check-only finds a machine path, WORK/record is
+# any of those paths is left, or the tree's scripts/scrub_records.py --check-only (with the caller's FERRATA_SCRUB_DENY,
+# if set) finds a machine path or a denied name, WORK/record is
 # removed and the script exits 1. A failed write of logs/steps.txt fails the run too.
 set -uo pipefail
 if [ "${1:-}" != --clean-env ]; then
   keep=("PATH=$PATH")
   [ -z "${TOOLS+x}" ] || keep+=("TOOLS=$TOOLS")
   [ -z "${LIBCLANG_PATH+x}" ] || keep+=("LIBCLANG_PATH=$LIBCLANG_PATH")
+  [ -z "${FERRATA_SCRUB_DENY+x}" ] || keep+=("FERRATA_SCRUB_DENY=$FERRATA_SCRUB_DENY")
   exec env -i "${keep[@]}" bash "$0" --clean-env "$@"
 fi
 shift
-extra="$(compgen -e | grep -vxE 'PATH|TOOLS|LIBCLANG_PATH|PWD|OLDPWD|SHLVL|_' | paste -sd ' ')" || true
-[ -z "$extra" ] || { echo "the environment holds more than PATH, TOOLS and LIBCLANG_PATH: $extra" >&2; exit 2; }
+extra="$(compgen -e | grep -vxE 'PATH|TOOLS|LIBCLANG_PATH|FERRATA_SCRUB_DENY|PWD|OLDPWD|SHLVL|_' | paste -sd ' ')" || true
+[ -z "$extra" ] || { echo "the environment holds more than PATH, TOOLS, LIBCLANG_PATH, FERRATA_SCRUB_DENY: $extra" >&2; exit 2; }
+SCRUB_DENY="${FERRATA_SCRUB_DENY-}"; HAVE_SCRUB_DENY="${FERRATA_SCRUB_DENY+x}"; unset FERRATA_SCRUB_DENY   # the scrub's only
 usage="usage: TOOLS=DIR bash $0 WORK COMMIT ARCHIVE_SHA256"
 WORK="$(cd "${1:?$usage}" && pwd -P)" || exit 2
 COMMIT="${2:?$usage}"; WANT="${3:?$usage}"
@@ -129,7 +132,7 @@ stage() {
 tests() { cd "$WORK" && NO_HARNESS=1 nice -n 19 src/cli/v040/build.sh src test --lib --test lez_version --test keys; }
 info() {
   local rc=0 v w
-  echo "commit $COMMIT"
+  echo "commit $COMMIT" || rc=1
   v=$(sha256sum "$WORK/src.tar" | cut -c1-64) && w=$(git get-tar-commit-id < "$WORK/src.tar") &&
     echo "src.tar sha256 $v (git get-tar-commit-id: $w)" || rc=1
   v=$(sha256sum "$SELF" | cut -c1-64) && echo "build.sh sha256 $v" || rc=1
@@ -139,7 +142,7 @@ info() {
   v=$(git -C "$WORK/upstream/lez-v0.4.0" rev-parse HEAD) && echo "LEZ v0.4.0 $v" || rc=1
   v=$(rpm -q clang-libs) && echo "libclang: $v (LIBCLANG_PATH $LIBCLANG_PATH)" || rc=1
   v=$(compgen -e | LC_ALL=C sort | paste -sd ' ') && echo "environment (names): $v" || rc=1
-  echo "CARGO_BUILD_JOBS $CARGO_BUILD_JOBS, nice 19"
+  echo "CARGO_BUILD_JOBS $CARGO_BUILD_JOBS, nice 19" || rc=1
   uname -srm || rc=1
   v=$(ldd --version 2>&1 | sed -n 1p) && echo "$v" || rc=1
   v=$(nproc) && echo "$v threads" || rc=1
@@ -173,12 +176,12 @@ sys.exit(0 if ok else 1)
 PY
   out=$(strings -a "$T/ferrata") || { echo "strings failed"; rc=1; }
   n=$(printf '%s\n' "$out" | grep -c 'its journal written to')
-  echo "ferrata: \"its journal written to\" occurs $n time(s)"; [ "$n" -ge 1 ] || rc=1
+  echo "ferrata: \"its journal written to\" occurs $n time(s)" || rc=1; [ "$n" -ge 1 ] || rc=1
   seed=$(umask 077 && mktemp "$WORK/public-test-seed.XXXXXX") || return 1
-  printf '%s\n' "$PUBLIC_TEST_SEED" > "$seed"
+  printf '%s\n' "$PUBLIC_TEST_SEED" > "$seed" || rc=1
   out=$("$T/ferrata" --json --seed "$seed" keys --accounts 1); n=$?
   rm -f "$seed" || rc=1
-  printf '%s\n' "$out"; echo "keys exit $n"; [ "$n" -eq 0 ] || rc=1
+  printf '%s\n' "$out" || rc=1; echo "keys exit $n" || rc=1; [ "$n" -eq 0 ] || rc=1
   python3 -I - "$out" <<'PY' || rc=1
 import json, re, sys
 r = json.loads(sys.argv[1])["result"]
@@ -216,7 +219,11 @@ if left:
     print("\n".join(left), file=sys.stderr)
 sys.exit(1 if left else 0)
 PY
-  python3 -I "$WORK/src/scripts/scrub_records.py" --check-only "$WORK/record"
+  if [ -n "$HAVE_SCRUB_DENY" ]; then   # the caller's deny rule (names kept outside the repository), for this scrub only
+    FERRATA_SCRUB_DENY="$SCRUB_DENY" python3 -I "$WORK/src/scripts/scrub_records.py" --check-only "$WORK/record"
+  else
+    python3 -I "$WORK/src/scripts/scrub_records.py" --check-only "$WORK/record"
+  fi
 }
 
 step archive
