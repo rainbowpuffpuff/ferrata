@@ -384,15 +384,16 @@ folded in under the finding they concern). Nothing was rejected; what is left is
   file, then sent (`chain::InFlight`: call, nonce, gas, both fee fields, every hash at that nonce); the poll goes on to
   the next candidate at once. Every poll looks for the receipts; a transaction whose send failed is sent again as it is
   at the next poll, one the node dropped a slot later; one the node holds unmined for 24 s at its fees, or refused for
-  its price, is replaced at its own nonce (one refused for anything else, such as no funds, keeps its fees), both fee
-  fields 12.5% higher
+  its price, is replaced at its own nonce (one refused for anything else, such as no funds, keeps its fees and is sent
+  again as it is at the next poll, also while the node holds an older transaction of its nonce), both fee fields 12.5%
+  higher
   (rounded up) or the node's estimate if higher, within `--max-fee-per-gas` (1,000 gwei; at the ceiling a critical
   `transaction-at-fee-ceiling` every hour, and one the node does not hold still sent again as it is). A new transaction
   takes a nonce above every one kept, and a record another key signed is dropped; a reverted one, or one whose nonce another transaction of the key took, is dropped and its duty
   decided again; the checkpoint pause, once wanted, is asked for at every poll until it is mined or the vault is
   paused, and a mined pause's own transaction is read again until `--reorg-margin` blocks deep (a lift by the freeze
   authority stays lifted). A failed look, resend or replacement is a
-  critical `transaction-drive-failed`.
+  critical `transaction-drive-failed` (once per duty, step and 5 minutes).
 - **Review rounds.** The first found the record kept only after the node answered (a lost answer or a crash left the
   nonce stuck unseen), nonces handed twice, the pause asked for once, drive failures printed only; the second found an
   unknown transaction never priced again, a pause taken for good at its receipt, and a future send time (a clock set
@@ -400,14 +401,20 @@ folded in under the finding they concern). Nothing was rejected; what is left is
   ceiling, where nothing was sent again (a missed cancellation once the watcher was funded), a freeze authority's lift
   taken for a reorganisation, a late booking put on a later resubmission, and records not bound to their key; a review
   of those fixes found a failed lookup still taken for "the node holds it" (priced again to the ceiling, then never sent
-  again) and more wordings of a price refusal. All fixed as above (a failed look is sent again as it is, never priced);
-  a last review of those fixes found the failed look itself unpaged, now `transaction-drive-failed` with step `look`
-  (critical, once per duty and 5 minutes; `a_send_refused_for_no_funds_keeps_its_fees_and_is_sent_again_at_the_ceiling`
-  fails without it). The anvil rehearsal (`monitor/tests/anvil-e2e.sh`, S9: a watcher without gas money cancels at the
+  again) and more wordings of a price refusal. All fixed as above (a failed look is sent again as it is, never priced).
+  A last review of those fixes found (Medium) a replacement refused for no funds while the node held the first priced
+  again from the refused one every 24 s up to the ceiling and never sent (the earlier fix covered only a transaction the
+  node does not hold): fixed, it keeps its fees and is sent again at the next poll
+  (`a_held_transaction_whose_replacement_is_refused_for_no_funds_is_sent_again_not_priced_up` fails without it); and
+  (Low) the failed look unpaged, then, once paged, sharing one page key with the sends, so that a failing look hid a
+  send refused for no funds: fixed, step `look` of `transaction-drive-failed`, once per duty, step and 5 minutes
+  (`a_send_refused_for_no_funds_keeps_its_fees_and_is_sent_again_at_the_ceiling` fails without either); its other Lows
+  are left (below). The anvil rehearsal (`monitor/tests/anvil-e2e.sh`, S9: a watcher without gas money cancels at the
   poll after it is funded) then found a failed send waited a slot for its resend; after that fix it passed 50 of 50
   once, then missed the poll after funding when both fell in the same second (49 of 50, S9 failing); fixed by counting
-  polls, not seconds (a failed send goes again at the next poll; `a_failed_send_is_sent_again_at_the_next_look` fails without
-  it). The rehearsal at 85951614 had not run when this was written.
+  polls, not seconds (a failed send goes again at the next poll; `a_failed_send_is_sent_again_at_the_next_look` fails
+  without it). The rehearsal passes 50 of 50 at 1b89e6c3, with the last review's fixes (and at a9e136f2 before
+  them).
 - **Tests** (`monitor/src/daemon/tests.rs`): `a_stuck_cancellation_does_not_hold_up_the_next_and_is_replaced_at_its_nonce`
   (with the old waiting send its pass does not end within its 10-second guard),
   `a_send_whose_answer_is_lost_is_kept_and_its_nonce_driven` (the stand-in checks the state file holds each
@@ -415,11 +422,17 @@ folded in under the finding they concern). Nothing was rejected; what is left is
   `a_pause_that_does_not_land_is_asked_for_again` (through `poll()`, and a pause a reorganisation took away),
   `a_transaction_that_cannot_be_driven_is_alerted`, `a_failed_send_is_sent_again_at_the_next_look`,
   `a_send_refused_for_no_funds_keeps_its_fees_and_is_sent_again_at_the_ceiling`,
+  `a_held_transaction_whose_replacement_is_refused_for_no_funds_is_sent_again_not_priced_up`,
   `a_cancellation_booked_late_is_not_put_on_a_later_resubmission`, `a_kept_transaction_of_another_key_is_dropped`.
 - **Left.** Through Logos Core (`--send-via logos`) the module chooses the fees and the poll still waits for its
   receipt, at most `--tx-timeout`; no replacement there. A price refusal is recognised by its wording (the common
   clients'); one worded otherwise is sent again as it is, not priced again. A cancellation booked late and a
-  resubmission in the same block are told apart by block only.
+  resubmission in the same block are told apart by block only. From the last review's Lows: a monitor stopped
+  uncleanly (killed, out of memory) in the poll of a failed send and started again at once sends it at its second poll,
+  not its first (at most 12 s later); the look asks for the oldest hash first and fails at the first failed lookup,
+  even when the node holds the newest, and while the look fails a held transaction below the base fee is sent again as
+  it is ("already known") and not priced again, paged as step `look` every 5 minutes; a poll of 12 s or more can send a
+  failed send again within that poll (the same bytes, paged twice).
 
 ### C-10 (High), testnet watcher — a critical alert reached no operator
 
