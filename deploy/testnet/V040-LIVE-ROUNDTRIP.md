@@ -195,11 +195,26 @@ state before the claim fails.
 
 ### 2.6 Burn: **SENDS on LEZ** (the holder)
 
+The recipient and the amount are bound into the burn's note: once it is applied, the checkpoint and the release pay
+exactly that address, and nothing redirects them. So the burn, alone among the holder's sends here, is planned first
+with the same arguments and checked against what was meant before it is sent:
+
 ```sh
-RECIPIENT=0x...   # the Ethereum address the release pays (bound into the burn: the release cannot redirect it)
+RECIPIENT=0x...   # the Ethereum address the release pays, written down before this step
+env -u RISC0_DEV_MODE ferrata burn --amount 0.001 --recipient "$RECIPIENT" --bridge-program bridge.bin | tee burn-plan.txt   # a dry run: nothing proven or sent
+grep -iF "recipient    $RECIPIENT on Ethereum" burn-plan.txt && grep -F "amount       0.001 ETH from your private" burn-plan.txt   # both found
+BURN_I="$(sed -n 's/.* burn counter \([0-9]*\)$/\1/p' burn-plan.txt)"; echo "burn counter $BURN_I"
+```
+
+Read the rest of the plan too: the bridge program is `FERRATA_BRIDGE_ACCOUNT`, the burn proven locally (private), the
+fee payer as meant, and what the recipient receives through a relayer (§2.8 checks that figure). Then the same command
+with `--send --yes`, and the sent burn must be the planned one:
+
+```sh
 env -u RISC0_DEV_MODE ferrata burn --amount 0.001 --recipient "$RECIPIENT" --bridge-program bridge.bin --send --yes | tee burn.txt
+diff <(sed -n '/^burn on LEZ/,/^public:/p' burn-plan.txt) <(sed -n '/^burn on LEZ/,/^public:/p' burn.txt) && echo "sent as planned"
 wait_lez "$(lez_sent burn.txt)" burn
-ferrata recover | tee recover-burn.txt     # burns of this seed: the new one, to RECIPIENT, not released
+ferrata recover | tee recover-burn.txt     # burns of this seed: "i BURN_I ... to RECIPIENT  not released"
 ```
 
 Do not start §2.7 before `burn applied` and the burn in `recover`'s list: a burn included as reverted still puts the
@@ -231,7 +246,7 @@ the rc3 patch's lines write) and prints "its journal written to FILE.json"; use 
 here, after the burn, with the checkpoint final).
 
 ```sh
-ferrata release --input-out release.input | tee release-plan.txt   # the holder, after the release delay: release.input and release.json (sends nothing)
+ferrata release --burn "$BURN_I" --input-out release.input | tee release-plan.txt   # the holder, after the release delay: release.input and release.json (sends nothing)
 NOUT="$(sed -n 's/^  NOut *\(0x[0-9a-f]\{64\}\)$/\1/p' release-plan.txt)"; echo "$NOUT"   # the release's nullifier
 # copy both files to the host (any path root reads), then:
 "$D" sh '/opt/ferrata/bin/ferrata-bridge-release /PATH/ON/HOST/release.input'
