@@ -3,28 +3,31 @@
 The builds the host gate (`deploy/testnet/v040-gates.py`, `HOST_RECORDS`), `provision.sh fetch`, the redeploy runbook
 (`deploy/testnet/V040-REDEPLOY.md`) and the live round trip (`deploy/testnet/V040-LIVE-ROUNDTRIP.md`) name. They
 replace [`v040-box-builds-3`](../v040-box-builds-3/README.md) there, which stays as history: it was built at
-`e93fe010`, before the relayer's and `ferrata`'s fixes of internal review C-2 to C-8 (merged from `lez-040-sec`), among
-them C-8, `ferrata`'s chain pin (the chain id required, checked before each send and signed into it), so the host gate
-refuses its `ferrata` (`chain_pin_problem`). The same seven tools, built from a tree that has those fixes.
+`e93fe010`, before the relayer's and `ferrata`'s fixes of internal review C-3, C-7 and C-8 (merged from
+`lez-040-sec`), among them C-8, `ferrata`'s chain pin (the chain id required, checked before each send and signed into
+it), so the host gate refuses its `ferrata` (`chain_pin_problem`). The same seven tools, built from a tree that has
+those fixes.
 
-Built on 30 November 2026, 02:18-02:28Z, on a 20-core desktop (Fedora 45, x86_64, glibc 2.44; 8 build jobs, nice 19)
+Built on 30 November 2026, 02:55-03:04Z, on a 20-core desktop (Fedora 45, x86_64, glibc 2.44; 8 build jobs, nice 19)
 from the tree of `lez-040-next` at `9ee0aabd` (`git archive 9ee0aabd`, sha256
 `9dafb1a416ecfa698af616a9b97cee5f0400b0086b719372a0ba762dc3d079cc` with git 2.56.1; the archive's own header names
 `9ee0aabd`, `git get-tar-commit-id`, which the script checks); LEZ v0.4.0 (`a255b42c`) beside it; host Rust 1.98.1
 (`cli/rust-toolchain.toml`; `monitor/attest` has no toolchain file and built with the same 1.98.1, the toolchain
 home's default); bindgen's libclang the machine's clang-libs 23.1.6. Between `e93fe010` and `9ee0aabd` the manifests,
 lockfiles, toolchain file and `cli/v040/build.sh` are unchanged; the built sources differ in `cli/src` (`eth.rs`,
-`main.rs`, `flow.rs`, `lez.rs`, `logos_send.rs`, `relayer.rs`, `relayerd.rs`, `bin/seqnet_chain.rs`: C-2 to C-8, the
-relayer's fee and gas bounds, replacement of stuck transactions and its state directory bound to one chain, vault and
-account, and the chain pin of every signed send) and `cli/tests` (`e2e.rs`, `lez_version.rs`, `relayer_crash.rs`);
-`monitor/attest` is unchanged, and its `attest-monitor` came out byte for byte build-3's.
+`main.rs`, `flow.rs`, `lez.rs`, `logos_send.rs`, `relayer.rs`, `relayerd.rs`, `bin/seqnet_chain.rs`: C-3, C-7 and
+C-8, the relayer's fee and gas bounds, replacement of stuck transactions and its state directory bound to one chain,
+vault and account, and the chain pin of every signed send) and `cli/tests` (`lez_version.rs`, which the tests step runs;
+`e2e.rs` and `relayer_crash.rs`, which no step here builds); `monitor/attest` is unchanged, and its `attest-monitor`
+came out byte for byte build-3's.
 
-The script is [`build.sh`](build.sh) (sha256 `096978fd75a36e6e653e4fd00546b263608947ee3ff5a6bef7581ddac3220d9a`, as
+The script is [`build.sh`](build.sh) (sha256 `d898ee5b4446f579ad70c8d64416e98c7d49a681ddf997d7823dc0c20ad45688`, as
 [`logs/info.log`](logs/info.log) records the copy that ran), run as
 `TOOLS=<toolchains> bash build.sh <work> 9ee0aabdb84dcf615507a2d927fdd97ae9e74d67 9dafb1a416ecfa698af616a9b97cee5f0400b0086b719372a0ba762dc3d079cc`.
 It is build-3's script with the fixes that record's README listed for the next rebuild: the build starts again under
 `env -i`, keeping only PATH, TOOLS and LIBCLANG_PATH, so no caller variable (RUSTFLAGS, RUSTC_WRAPPER, CC_<target>,
-CFLAGS, ...) reaches it (info lists the environment's names); it refuses a Cargo configuration file in WORK, any folder
+CFLAGS, ...) reaches it (the restart is marked by an argument, and the restarted script refuses any other variable it
+sees; info lists the environment's names); it refuses a Cargo configuration file in WORK, any folder
 above it, or CARGO_HOME; its temporary files stay in WORK; it checks that src.tar is there before it cleans anything;
 and a failing `date`, `paste`, `strings` or seed removal inside a step fails the run. Every step's exit status is in
 [`logs/steps.txt`](logs/steps.txt): all seven 0, then `ALL PASSED`. When a step fails or is skipped the script ends that
@@ -36,6 +39,11 @@ unless that commit's source has the release-journal test's rc3-bytes assertion a
 complete (compile lines kept), with the paths written `<src>/` (the tree's copy), `<work>/`, `<toolchains>/` and
 `<home>/` and trailing blank lines dropped; the script removes its record, and exits 1, if any of those paths is left
 or the tree's `scripts/scrub_records.py --check-only` finds a machine path.
+
+This is the script's second run. The first (02:18-02:28Z, with the script before a review made its `env -i` restart
+independent of the caller's variables) gave the same seven sha256s: the second unpacked the archive afresh and rebuilt
+everything in the same paths, and every binary came out byte for byte the same. The first run's record is in this
+branch's history (08d1c041).
 
 | What | Command (SRC: the tree's copy) | Result |
 |---|---|---|
@@ -56,7 +64,9 @@ prints `PASS host-binaries` (30 November, at the commit that adds this record).
 Not shown here: `ferrata release --input-out` run end to end with this binary (that needs a zone holding a burn and a
 vault with an accepted checkpoint; the call is held in place by `scripts/test_verify_lez040_clients.py`'s
 `test_62_the_v040_release_writes_its_journal_beside_the_input_as_rc3_does` and the bytes by the unit test above), nor
-C-8's chain pin exercised by this binary against a live endpoint (its source is checked by the gate; its behaviour by
-the library tests above, against stand-in endpoints). The binaries are not committed. A release build records its
+C-8's chain pin exercised by this binary against a live endpoint: its source is checked by the gate; `eth::send`'s
+chain check and signing for the pinned chain by the library tests above (`relayerd::tests::eth_send_*`, against
+stand-in endpoints); the `--chain-id` requirement of the CLI's Ethereum commands only by `cli/tests/e2e.rs`, which this
+record does not run. The binaries are not committed. A release build records its
 build paths, so a rebuild on another machine gives other sha256s: the operator stages these binaries, from the desktop
 that built them, or records its own build of this tree the same way and names that record in `HOST_RECORDS`.

@@ -1040,8 +1040,8 @@ class Gates(Temporary):
     def test_build_archive_record(self):
         """The clients' build record binds its commit (logs/info.log's first line) to the archive its build unpacked: the
         committed record passes; an edited first line, both commits edited, another digest, an unknown commit or no
-        archive line are refused, and so is build-2 in the record's place with only its first line changed to build-3's
-        commit (a second reviewer's case: the release-journal check alone accepts it)."""
+        archive line are refused, and so is build-2 in the record's place with only its first line changed to the
+        committed record's commit (a second reviewer's case: the release-journal check alone accepts it)."""
         gate = runpy.run_path(str(GATES))
         check, line = gate["build_archive_problem"], gate["ARCHIVE_LINE"]
         self.assertIsNone(check(str(ROOT)))

@@ -16,53 +16,53 @@
    Compiling memchr v2.8.1
    Compiling log v0.4.31
    Compiling const-oid v0.9.6
+   Compiling generic-array v0.14.7
    Compiling syn v2.0.117
    Compiling once_cell v1.21.4
    Compiling getrandom v0.2.17
-   Compiling generic-array v0.14.7
    Compiling equivalent v1.0.2
-   Compiling rand_core v0.6.4
    Compiling tracing-core v0.1.36
+   Compiling rand_core v0.6.4
    Compiling thiserror v2.0.18
-   Compiling foldhash v0.2.0
    Compiling find-msvc-tools v0.1.9
+   Compiling foldhash v0.2.0
    Compiling shlex v2.0.1
    Compiling cpufeatures v0.2.17
    Compiling parking_lot_core v0.9.12
    Compiling scopeguard v1.2.0
-   Compiling lock_api v0.4.14
    Compiling zerocopy v0.8.50
    Compiling paste v1.0.15
+   Compiling lock_api v0.4.14
    Compiling hashbrown v0.17.1
-   Compiling getrandom v0.4.2
    Compiling rand_core v0.10.1
-   Compiling cmov v0.5.4
-   Compiling jobserver v0.1.34
+   Compiling getrandom v0.4.2
    Compiling byteorder v1.5.0
+   Compiling jobserver v0.1.34
+   Compiling cmov v0.5.4
    Compiling num-traits v0.2.19
-   Compiling ctutils v0.4.2
    Compiling futures-core v0.3.32
    Compiling cc v1.2.63
+   Compiling ctutils v0.4.2
    Compiling hybrid-array v0.4.12
-   Compiling num-integer v0.1.46
    Compiling futures-sink v0.3.32
    Compiling zmij v1.0.21
+   Compiling num-integer v0.1.46
    Compiling arrayvec v0.7.6
+   Compiling futures-io v0.3.32
+   Compiling unicode-segmentation v1.13.3
    Compiling crypto-common v0.2.2
    Compiling block-buffer v0.12.0
    Compiling either v1.16.0
-   Compiling unicode-segmentation v1.13.3
-   Compiling futures-io v0.3.32
    Compiling libm v0.2.16
    Compiling slab v0.4.12
    Compiling syn v1.0.109
    Compiling const-oid v0.10.2
-   Compiling digest v0.11.3
    Compiling futures-channel v0.3.32
    Compiling anyhow v1.0.103
+   Compiling digest v0.11.3
    Compiling syn v3.0.5
-   Compiling rustversion v1.0.22
    Compiling percent-encoding v2.3.2
+   Compiling rustversion v1.0.22
    Compiling bitflags v2.12.1
    Compiling errno v0.3.14
    Compiling socket2 v0.6.4
@@ -82,28 +82,28 @@
    Compiling lazy_static v1.5.0
    Compiling fnv v1.0.7
    Compiling itertools v0.14.0
-   Compiling writeable v0.6.3
    Compiling litemap v0.8.2
+   Compiling writeable v0.6.3
    Compiling winnow v1.0.3
    Compiling icu_normalizer_data v2.2.0
    Compiling utf8_iter v1.0.4
-   Compiling icu_properties_data v2.2.0
    Compiling ident_case v1.0.1
+   Compiling icu_properties_data v2.2.0
    Compiling ring v0.17.14
    Compiling toml_datetime v1.1.1+spec-1.1.0
    Compiling toml_parser v1.1.2+spec-1.1.0
    Compiling form_urlencoded v1.2.3
-   Compiling toml_edit v0.25.12+spec-1.1.0
    Compiling base64 v0.22.1
-   Compiling proc-macro-crate v3.5.0
+   Compiling toml_edit v0.25.12+spec-1.1.0
    Compiling rustix v1.1.4
-   Compiling linux-raw-sys v0.12.1
+   Compiling proc-macro-crate v3.5.0
    Compiling cpufeatures v0.3.0
    Compiling untrusted v0.9.0
+   Compiling linux-raw-sys v0.12.1
    Compiling num-bigint v0.4.6
    Compiling inout v0.2.2
-   Compiling option-ext v0.2.0
    Compiling heck v0.5.0
+   Compiling option-ext v0.2.0
    Compiling cipher v0.5.2
    Compiling semver v1.0.28
    Compiling chacha20 v0.10.2
@@ -112,18 +112,18 @@
    Compiling num-bigint v0.3.3
    Compiling crossbeam-deque v0.8.8
    Compiling convert_case v0.10.0
+   Compiling ruint-macro v1.2.1
    Compiling radium v0.7.0
    Compiling unicode-xid v0.2.6
-   Compiling ruint-macro v1.2.1
    Compiling rayon-core v1.13.0
    Compiling tap v1.0.1
    Compiling wyz v0.5.1
-   Compiling foldhash v0.1.5
    Compiling funty v2.0.0
    Compiling crossbeam-epoch v0.9.20
-   Compiling addchain v0.2.2
+   Compiling foldhash v0.1.5
    Compiling bitvec v1.1.1
    Compiling hashbrown v0.15.5
+   Compiling addchain v0.2.2
    Compiling rustc_version v0.4.1
    Compiling const-hex v1.19.1
    Compiling base64ct v1.8.3
@@ -144,6 +144,7 @@
    Compiling ed25519 v3.0.0
    Compiling sha2 v0.11.0
    Compiling hmac v0.13.0
+   Compiling static_assertions v1.1.0
    Compiling const-str v0.4.3
    Compiling serde_derive v1.0.228
    Compiling zeroize_derive v1.4.3
@@ -163,8 +164,8 @@
    Compiling tracing v0.1.44
    Compiling yoke-derive v0.8.2
    Compiling zerovec-derive v0.11.3
-   Compiling futures-executor v0.3.32
    Compiling signature v2.2.0
+   Compiling futures-executor v0.3.32
    Compiling borsh-derive v1.6.1
    Compiling futures v0.3.32
    Compiling enum-ordinalize-derive v4.4.2
@@ -185,26 +186,26 @@
    Compiling ff_derive v0.13.1
    Compiling zerofrom v0.1.8
    Compiling educe v0.6.0
-   Compiling ark-serialize v0.5.0
    Compiling tokio-util v0.7.18
    Compiling yoke v0.8.2
    Compiling zerovec v0.11.6
-   Compiling tinystr v0.8.3
-   Compiling icu_locale_core v2.2.0
-   Compiling potential_utf v0.1.5
    Compiling zerotrie v0.2.4
+   Compiling tinystr v0.8.3
+   Compiling potential_utf v0.1.5
+   Compiling icu_locale_core v2.2.0
    Compiling icu_collections v2.2.0
+   Compiling ark-serialize v0.5.0
    Compiling ff v0.13.1
    Compiling icu_provider v2.2.0
-   Compiling icu_properties v2.2.0
    Compiling icu_normalizer v2.2.0
+   Compiling icu_properties v2.2.0
    Compiling itertools v0.13.0
    Compiling idna_adapter v1.2.2
-   Compiling idna v1.1.0
    Compiling ark-ff-asm v0.5.0
+   Compiling idna v1.1.0
    Compiling ark-ff-macros v0.5.0
-   Compiling url v2.5.9
    Compiling async-trait v0.1.89
+   Compiling url v2.5.9
    Compiling der v0.7.10
    Compiling curve25519-dalek-derive v0.1.1
    Compiling spki v0.7.3
@@ -213,21 +214,20 @@
    Compiling pkcs8 v0.10.2
    Compiling rayon v1.12.0
    Compiling alloy-rlp-derive v0.3.17
-   Compiling tokio-stream v0.1.18
    Compiling darling_macro v0.23.0
+   Compiling tokio-stream v0.1.18
    Compiling http v1.4.1
-   Compiling darling v0.23.0
-   Compiling serde_with_macros v3.20.0
    Compiling merlin v3.0.0
    Compiling derivative v2.2.0
+   Compiling darling v0.23.0
+   Compiling serde_with_macros v3.20.0
    Compiling data-encoding-macro-internal v0.1.18
    Compiling ark-ff v0.5.0
    Compiling derive_more v2.1.1
-   Compiling ark-crypto-primitives-macros v0.5.0
    Compiling match-lookup v0.1.2
+   Compiling ark-crypto-primitives-macros v0.5.0
    Compiling alloy-rlp v0.3.17
    Compiling ruint v1.20.0
-   Compiling static_assertions v1.1.0
    Compiling data-encoding-macro v0.1.20
    Compiling ed25519-dalek v3.0.0
    Compiling itertools v0.10.5
@@ -238,43 +238,43 @@
    Compiling pin-project-internal v1.1.13
    Compiling sha3 v0.11.0
    Compiling cmake v0.1.58
-   Compiling pkg-config v0.3.33
    Compiling base256emoji v1.0.2
+   Compiling pkg-config v0.3.33
    Compiling multibase v0.9.2
    Compiling fs_extra v1.3.0
    Compiling group v0.13.0
-   Compiling prost v0.14.3
    Compiling ipnet v2.12.0
+   Compiling prost v0.14.3
    Compiling libp2p-identity v0.3.1
    Compiling num_enum_derive v0.7.6
+   Compiling multiaddr v0.19.1
    Compiling aws-lc-sys v0.47.0
    Compiling ark-poly v0.5.0
    Compiling ark-relations v0.5.1
-   Compiling multiaddr v0.19.1
-   Compiling ark-snark v0.5.1
-   Compiling time-core v0.1.8
-   Compiling num-conv v0.2.2
    Compiling ark-ec v0.5.0
-   Compiling powerfmt v0.2.0
+   Compiling ark-snark v0.5.1
+   Compiling num-conv v0.2.2
    Compiling crc32fast v1.5.0
+   Compiling powerfmt v0.2.0
+   Compiling time-core v0.1.8
    Compiling deranged v0.5.8
+   Compiling time-macros v0.2.27
    Compiling ark-bn254 v0.5.0
    Compiling serde_with v3.20.0
-   Compiling time-macros v0.2.27
    Compiling aho-corasick v1.1.4
-   Compiling adler2 v2.0.1
    Compiling simd-adler32 v0.3.9
-   Compiling miniz_oxide v0.8.9
+   Compiling adler2 v2.0.1
    Compiling regex-automata v0.4.19
-   Compiling rustls-pki-types v1.14.1
-   Compiling aws-lc-rs v1.19.0
-   Compiling num_enum v0.7.6
-   Compiling pin-project v1.1.13
+   Compiling miniz_oxide v0.8.9
    Compiling time v0.3.47
+   Compiling ark-crypto-primitives v0.5.0
+   Compiling rustls-pki-types v1.14.1
+   Compiling ark-groth16 v0.5.0
+   Compiling num_enum v0.7.6
+   Compiling aws-lc-rs v1.19.0
+   Compiling pin-project v1.1.13
    Compiling hmac v0.12.1
    Compiling httparse v1.10.1
-   Compiling ark-crypto-primitives v0.5.0
-   Compiling ark-groth16 v0.5.0
    Compiling http-body v1.0.1
    Compiling rustls v0.23.46
    Compiling tower-service v0.3.3
@@ -284,10 +284,10 @@
    Compiling flate2 v1.1.9
    Compiling xattr v1.6.1
    Compiling filetime v0.2.29
-   Compiling base16ct v0.2.0
+   Compiling utf8-zero v0.8.1
    Compiling fastrand v2.4.1
    Compiling ryu v1.0.23
-   Compiling utf8-zero v0.8.1
+   Compiling base16ct v0.2.0
    Compiling serdect v0.2.0
    Compiling tar v0.4.46
    Compiling bincode v1.3.3
@@ -305,20 +305,20 @@
    Compiling strum_macros v0.27.2
    Compiling sync_wrapper v1.0.2
    Compiling try-lock v0.2.5
-   Compiling atomic-waker v1.1.2
    Compiling tower-layer v0.3.3
+   Compiling atomic-waker v1.1.2
    Compiling h2 v0.4.18
    Compiling ecdsa v0.16.9
    Compiling want v0.3.1
    Compiling manyhow v0.11.4
    Compiling http-body-util v0.1.3
-   Compiling bytemuck_derive v1.10.2
    Compiling logos-blockchain-log-targets-macros v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
+   Compiling bytemuck_derive v1.10.2
    Compiling convert_case v0.8.0
-   Compiling bumpalo v3.20.3
    Compiling httpdate v1.0.3
-   Compiling hyper v1.10.1
+   Compiling bumpalo v3.20.3
    Compiling wasm-bindgen-macro-support v0.2.108
+   Compiling hyper v1.10.1
    Compiling overwatch-derive v0.2.0 (https://github.com/logos-co/Overwatch.git?rev=f25266fb32b3c0651fdc7c368db8d66a544dcf68#f25266fb)
    Compiling logos-blockchain-log-targets v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
    Compiling k256 v0.13.4
@@ -326,13 +326,13 @@
    Compiling utoipa-gen v6.0.1
    Compiling stability v0.2.1
    Compiling wasm-bindgen v0.2.108
-   Compiling unsafe-libyaml v0.2.11
    Compiling strum v0.27.2
-   Compiling serde_yaml v0.9.34+deprecated
+   Compiling unsafe-libyaml v0.2.11
    Compiling hyper-util v0.1.20
-   Compiling humantime v2.3.0
+   Compiling serde_yaml v0.9.34+deprecated
    Compiling overwatch v0.2.0 (https://github.com/logos-co/Overwatch.git?rev=f25266fb32b3c0651fdc7c368db8d66a544dcf68#f25266fb)
    Compiling thiserror v1.0.69
+   Compiling humantime v2.3.0
    Compiling thiserror-impl v1.0.69
    Compiling serde_ignored v0.1.14
    Compiling crunchy v0.2.4
@@ -342,32 +342,32 @@
    Compiling hex-literal v0.4.1
    Compiling sha3 v0.10.9
    Compiling send_wrapper v0.4.0
-   Compiling regex v1.13.2
-   Compiling tempfile v3.27.0
    Compiling wasm-bindgen-macro v0.2.108
+   Compiling tempfile v3.27.0
    Compiling js-sys v0.3.85
+   Compiling regex v1.13.2
+   Compiling gloo-timers v0.2.6
+   Compiling futures-timer v3.0.3
    Compiling logos-blockchain-circuits-common v0.5.7 (https://github.com/logos-blockchain/logos-blockchain-circuits.git?tag=v0.5.7#ebf7ddf5)
    Compiling directories v6.0.0
    Compiling chkstk_stub v0.1.0
    Compiling tinyvec_macros v0.1.1
+   Compiling rust-rapidsnark v0.1.3 (https://github.com/logos-blockchain/logos-blockchain-rust-rapidsnark.git?rev=e91187f8ccb5bbfc7bb00dac88169112428da78f#e91187f8)
    Compiling tinyvec v1.11.0
    Compiling risc0-build-kernel v2.0.1
-   Compiling gloo-timers v0.2.6
-   Compiling futures-timer v3.0.3
-   Compiling rust-rapidsnark v0.1.3 (https://github.com/logos-blockchain/logos-blockchain-rust-rapidsnark.git?rev=e91187f8ccb5bbfc7bb00dac88169112428da78f#e91187f8)
-   Compiling prost v0.13.5
    Compiling darling_core v0.20.11
-   Compiling elf v0.7.4
    Compiling tiny-keccak v2.0.2
+   Compiling elf v0.7.4
+   Compiling prost v0.13.5
    Compiling curve25519-dalek v4.1.3
-   Compiling risc0-sys v1.5.1
    Compiling nvtx v1.3.0
    Compiling matrixmultiply v0.3.11
+   Compiling risc0-sys v1.5.1
    Compiling openssl-probe v0.2.1
    Compiling rustls-native-certs v0.8.4
    Compiling minimal-lexical v0.2.1
-   Compiling rawpointer v0.2.1
    Compiling triomphe v0.1.15
+   Compiling rawpointer v0.2.1
    Compiling archery v1.2.2
    Compiling logos-blockchain-circuits-prover v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
    Compiling spongefish v0.2.0 (https://github.com/arkworks-rs/spongefish.git?rev=3ded547f7f56d7f8a1fc4c9a5c0ce965310bba5f#3ded547f)
@@ -388,8 +388,8 @@
    Compiling ed25519-dalek v2.2.0
    Compiling logos-blockchain-poseidon2 v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
    Compiling alloy-primitives v1.7.3
-   Compiling rw-stream-sink v0.5.0
    Compiling multistream-select v0.14.0
+   Compiling rw-stream-sink v0.5.0
    Compiling cobs v0.3.0
    Compiling logos-blockchain-binary-codec-macros v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
    Compiling num-bigint-dig v0.8.6
@@ -398,9 +398,9 @@
    Compiling postcard v1.1.3
    Compiling logos-blockchain-circuits-poq-sys v0.5.7 (https://github.com/logos-blockchain/logos-blockchain-circuits.git?tag=v0.5.7#ebf7ddf5)
    Compiling tower-http v0.6.11
-   Compiling serde_spanned v0.6.9
-   Compiling astro-float-macro v0.4.5
    Compiling toml_datetime v0.6.11
+   Compiling astro-float-macro v0.4.5
+   Compiling serde_spanned v0.6.9
    Compiling num-iter v0.1.45
    Compiling winnow v0.7.15
    Compiling toml_write v0.1.2
@@ -414,68 +414,68 @@
    Compiling encoding_rs v0.8.35
    Compiling camino v1.2.2
    Compiling arraydeque v0.5.1
-   Compiling toml v0.8.23
-   Compiling utoipa v6.0.0
    Compiling yaml-rust2 v0.10.4
    Compiling darling v0.20.11
    Compiling derive_builder_core v0.20.2
+   Compiling toml v0.8.23
+   Compiling utoipa v6.0.0
    Compiling rsa v0.9.10
    Compiling logos-blockchain-utils v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
+   Compiling light-poseidon v0.4.0
    Compiling logos-blockchain-groth16 v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
+   Compiling logos-blockchain-circuits-poc-sys v0.5.7 (https://github.com/logos-blockchain/logos-blockchain-circuits.git?tag=v0.5.7#ebf7ddf5)
    Compiling logos-blockchain-proofs-error v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
    Compiling logos-blockchain-binary-codec v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
    Compiling logos-blockchain-pol v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
-   Compiling light-poseidon v0.4.0
-   Compiling logos-blockchain-circuits-poc-sys v0.5.7 (https://github.com/logos-blockchain/logos-blockchain-circuits.git?tag=v0.5.7#ebf7ddf5)
    Compiling matchers v0.2.0
    Compiling tracing-serde v0.2.0
    Compiling sharded-slab v0.1.7
    Compiling hex-conservative v0.2.2
    Compiling tracing-log v0.2.0
    Compiling thread_local v1.1.9
-   Compiling siphasher v1.0.3
    Compiling nu-ansi-term v0.50.3
-   Compiling bitcoin_hashes v0.14.2
+   Compiling siphasher v1.0.3
    Compiling tracing-subscriber v0.3.23
-   Compiling rs-merkle-tree v0.1.0
+   Compiling bitcoin_hashes v0.14.2
+   Compiling logos-blockchain-poq v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
    Compiling derive_builder_macro v0.20.2
    Compiling rzup v0.5.2
-   Compiling logos-blockchain-poq v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
+   Compiling rs-merkle-tree v0.1.0
    Compiling logos-blockchain-time v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
    Compiling unicode-normalization v0.1.25
-   Compiling serde-big-array v0.5.1
-   Compiling logos-blockchain-dynamic-merkle v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
    Compiling cargo-platform v0.1.9
+   Compiling logos-blockchain-dynamic-merkle v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
+   Compiling serde-big-array v0.5.1
    Compiling opentelemetry v0.32.0
    Compiling libp2p-swarm-derive v0.36.0
    Compiling crossbeam-channel v0.5.15
    Compiling hashlink v0.12.2
-   Compiling include_bytes_aligned v0.1.4
-   Compiling no_std_strings v0.1.3
    Compiling risc0-circuit-keccak v4.1.0
+   Compiling no_std_strings v0.1.3
+   Compiling include_bytes_aligned v0.1.4
    Compiling risc0-zkos-v1compat v2.2.3
-   Compiling cargo_metadata v0.19.2
-   Compiling logos-blockchain-merkle-tree v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
    Compiling logos-blockchain-zksign v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
+   Compiling logos-blockchain-merkle-tree v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
+   Compiling cargo_metadata v0.19.2
    Compiling bip39 v2.2.2
-   Compiling libp2p-swarm v0.48.0
    Compiling logos-blockchain-blend-crypto v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
    Compiling derive_builder v0.20.2
    Compiling risc0-circuit-recursion v4.1.0
-   Compiling x25519-dalek v2.0.1
+   Compiling libp2p-swarm v0.48.0
    Compiling lazy-regex-proc_macros v3.6.0
+   Compiling x25519-dalek v2.0.1
    Compiling logos-blockchain-key-management-system-macros v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
-   Compiling docker-generate v0.1.3
-   Compiling downcast-rs v1.2.1
-   Compiling arbitrary-int v2.2.0
    Compiling bit-vec v0.8.0
+   Compiling docker-generate v0.1.3
+   Compiling arbitrary-int v2.2.0
+   Compiling downcast-rs v1.2.1
    Compiling rrs-lib v0.1.0
-   Compiling risc0-circuit-rv32im v4.1.0
-   Compiling risc0-build v3.0.7
-   Compiling logos-blockchain-poc v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
    Compiling lazy-regex v3.6.0
-   Compiling logos-blockchain-key-management-system-keys v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
+   Compiling risc0-build v3.0.7
+   Compiling risc0-circuit-rv32im v4.1.0
    Compiling logos-blockchain-blend-proofs v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
+   Compiling logos-blockchain-poc v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
+   Compiling logos-blockchain-key-management-system-keys v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
    Compiling logos-blockchain-utxotree v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
    Compiling logos-blockchain-cryptarchia-engine v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
    Compiling risc0-groth16 v3.0.6
@@ -484,16 +484,16 @@
    Compiling hyper-timeout v0.5.2
    Compiling module-lattice v0.2.3
    Compiling kem v0.3.0
-   Compiling tonic v0.14.6
    Compiling ml-kem v0.3.2
-   Compiling rusticata-macros v4.1.0
-   Compiling risc0-zkvm v3.1.0
    Compiling logos-blockchain-core v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
-   Compiling asn1-rs-impl v0.2.0
+   Compiling rusticata-macros v4.1.0
+   Compiling tonic v0.14.6
+   Compiling risc0-zkvm v3.1.0
    Compiling asn1-rs-derive v0.6.0
+   Compiling asn1-rs-impl v0.2.0
+   Compiling base58 v0.2.0
    Compiling snap v1.1.1
    Compiling glob v0.3.4
-   Compiling base58 v0.2.0
    Compiling lee_core v0.1.0 (<work>/upstream/lez-v0.4.0/lee/state_machine/core)
    Compiling clang-sys v1.8.1
    Compiling opentelemetry_sdk v0.32.1
@@ -503,9 +503,9 @@
    Compiling nix v0.30.1
    Compiling netlink-packet-core v0.8.1
    Compiling uuid v1.23.2
+   Compiling array-const-fn-init v0.1.1
    Compiling oid-registry v0.8.1
    Compiling prometheus v0.14.0
-   Compiling array-const-fn-init v0.1.1
    Compiling prefix-trie v0.10.2
    Compiling prost-codec v0.4.0
    Compiling tonic-prost v0.14.6
@@ -522,58 +522,58 @@
    Compiling hostname v0.3.1
    Compiling alloy-json-abi v1.7.3
    Compiling tonic-types v0.14.6
-   Compiling loki-api v0.1.3
    Compiling netlink-proto v0.12.0
+   Compiling loki-api v0.1.3
    Compiling opentelemetry-proto v0.32.0
    Compiling hickory-proto v0.26.4
    Compiling netlink-packet-route v0.28.0
    Compiling der-parser v10.0.0
    Compiling fastbloom v0.17.0
-   Compiling tokio-rustls v0.26.4
-   Compiling hyper-rustls v0.27.9
-   Compiling rustls-platform-verifier v0.7.1
-   Compiling reqwest v0.13.4
-   Compiling reqwest v0.12.28
    Compiling yasna v0.5.2
    Compiling tracing-futures v0.2.5
    Compiling pem v3.0.6
    Compiling quinn v0.11.9
-   Compiling opentelemetry-http v0.32.0
    Compiling syn-solidity v1.7.3
    Compiling macro-string v0.2.0
    Compiling rand_pcg v0.10.2
    Compiling proc-macro-error-attr3 v3.0.1
    Compiling libloading v0.8.9
-   Compiling lru-slab v0.1.2
    Compiling tagptr v0.2.0
+   Compiling lru-slab v0.1.2
    Compiling bindgen v0.72.1
    Compiling symlink v0.1.0
-   Compiling proc-macro-error3 v3.0.1
    Compiling tracing-appender v0.2.5
+   Compiling proc-macro-error3 v3.0.1
    Compiling moka v0.12.15
-   Compiling quinn-proto v0.11.19
+   Compiling tokio-rustls v0.26.4
+   Compiling hyper-rustls v0.27.9
+   Compiling rustls-platform-verifier v0.7.1
+   Compiling reqwest v0.13.4
+   Compiling reqwest v0.12.28
    Compiling alloy-sol-macro-input v1.7.3
+   Compiling opentelemetry-http v0.32.0
    Compiling opentelemetry-otlp v0.32.0
    Compiling tracing-loki v0.2.7
+   Compiling futures-rustls v0.26.0
+   Compiling quinn-proto v0.11.19
+   Compiling cexpr v0.6.0
    Compiling rtnetlink v0.20.0
    Compiling rcgen v0.13.2
    Compiling tracing-gelf v0.7.1
-   Compiling cexpr v0.6.0
-   Compiling futures-rustls v0.26.0
    Compiling x509-parser v0.18.1
-   Compiling opentelemetry-prometheus v0.32.0
    Compiling hickory-net v0.26.4
+   Compiling opentelemetry-prometheus v0.32.0
    Compiling event-listener-strategy v0.5.4
    Compiling opentelemetry-appender-tracing v0.32.0
    Compiling tracing-opentelemetry v0.33.0
    Compiling educe v0.7.6
-   Compiling yasna v0.6.0
    Compiling shlex v1.3.0
    Compiling resolv-conf v0.7.6
+   Compiling yasna v0.6.0
    Compiling opentelemetry-semantic-conventions v0.32.1
    Compiling logos-blockchain-tracing v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
-   Compiling hickory-resolver v0.26.4
    Compiling libp2p-tls v0.7.0
+   Compiling hickory-resolver v0.26.4
    Compiling async-channel v2.5.0
    Compiling if-watch v3.2.2
    Compiling alloy-sol-macro-expander v1.7.3
@@ -583,27 +583,27 @@
    Compiling base64 v0.23.1
    Compiling hex_fmt v0.3.0
    Compiling libp2p-gossipsub v0.50.1
-   Compiling libp2p-autonat v0.16.0
    Compiling libp2p-kad v0.49.0
+   Compiling libp2p-autonat v0.16.0
    Compiling libp2p-quic v0.14.0
    Compiling libp2p-dns v0.45.0
    Compiling libp2p-identify v0.48.0
-   Compiling libp2p-connection-limits v0.7.0
    Compiling libp2p-allow-block-list v0.7.0
+   Compiling libp2p-connection-limits v0.7.0
    Compiling xml-rs v0.8.28
-   Compiling libp2p v0.57.1
    Compiling xmltree v0.10.3
+   Compiling libp2p v0.57.1
    Compiling build_utils v0.1.0 (<work>/upstream/lez-v0.4.0/build_utils)
    Compiling libp2p-stream v0.5.0-alpha
    Compiling netdev v0.31.0
    Compiling attohttpc v0.30.1
    Compiling crc-catalog v2.5.0
    Compiling crc v3.4.0
-   Compiling natpmp v0.5.0
    Compiling igd-next v0.16.2
+   Compiling natpmp v0.5.0
    Compiling logos-blockchain-cryptarchia-sync v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
-   Compiling logos-blockchain-services-utils v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
    Compiling alloy-sol-macro v1.7.3
+   Compiling logos-blockchain-services-utils v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
    Compiling backon v1.6.0
    Compiling sntpc v0.5.2
    Compiling proc-macro-error-attr2 v2.0.0
@@ -614,44 +614,44 @@
    Compiling alloy-eip2124 v0.2.0
    Compiling logos-blockchain-blend-message v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
    Compiling alloy-eip2930 v0.2.4
-   Compiling alloy-serde v1.8.3
-   Compiling alloy-sol-types v1.7.3
-   Compiling alloy-eip7928 v0.3.7
    Compiling alloy-eip7702 v0.6.4
+   Compiling alloy-sol-types v1.7.3
+   Compiling alloy-serde v1.8.3
+   Compiling alloy-eip7928 v0.3.7
    Compiling nybbles v0.4.9
    Compiling serde_arrays v0.2.0
    Compiling inout v0.1.4
-   Compiling librocksdb-sys v0.17.3+10.4.2
    Compiling mime v0.3.17
    Compiling cipher v0.4.4
    Compiling axum-core v0.5.6
-   Compiling alloy-trie v0.9.9
    Compiling logos-blockchain-ledger v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
+   Compiling librocksdb-sys v0.17.3+10.4.2
    Compiling alloy-eips v1.8.3
+   Compiling alloy-trie v0.9.9
    Compiling logos-blockchain-network-service v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
    Compiling validator_derive v0.20.0
    Compiling lee v0.1.0 (<work>/upstream/lez-v0.4.0/lee/state_machine)
    Compiling logos-blockchain-chain-broadcast-service v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
    Compiling alloy-tx-macros v1.8.3
    Compiling serde_path_to_error v0.1.20
-   Compiling matchit v0.8.4
    Compiling logos-blockchain-version v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
+   Compiling matchit v0.8.4
    Compiling axum v0.8.9
 warning: lee@0.1.0: Generated module at <src>/cli/target/debug/build/lee-318b48892d9625a3/out/lee/privacy_preserving_circuit/mod.rs
    Compiling programs v0.1.0 (<work>/upstream/lez-v0.4.0/lez/programs)
-   Compiling program_loader_core v0.1.0 (<work>/upstream/lez-v0.4.0/lee/program_loader)
    Compiling sequencer_stake_core v0.1.0 (<work>/upstream/lez-v0.4.0/lez/programs/sequencer_stake/core)
+   Compiling program_loader_core v0.1.0 (<work>/upstream/lez-v0.4.0/lee/program_loader)
    Compiling system_upgrader_core v0.1.0 (<work>/upstream/lez-v0.4.0/lez/programs/system_upgrader/core)
-warning: programs@0.1.0: Generated module at <src>/cli/target/debug/build/programs-ee0c27a8a6ca2882/out/lez/programs/mod.rs
    Compiling alloy-consensus v1.8.3
+warning: programs@0.1.0: Generated module at <src>/cli/target/debug/build/programs-ee0c27a8a6ca2882/out/lez/programs/mod.rs
    Compiling logos-blockchain-key-management-system-operators v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
-   Compiling fee_core v0.1.0 (<work>/upstream/lez-v0.4.0/lez/programs/fee/core)
-   Compiling bridge_core v0.1.0 (<work>/upstream/lez-v0.4.0/lez/programs/bridge/core)
    Compiling validator v0.20.0
    Compiling clock_core v0.1.0 (<work>/upstream/lez-v0.4.0/lez/programs/clock/core)
-   Compiling alloy-consensus-any v1.8.3
    Compiling logos-blockchain-http-api-common v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
+   Compiling bridge_core v0.1.0 (<work>/upstream/lez-v0.4.0/lez/programs/bridge/core)
+   Compiling fee_core v0.1.0 (<work>/upstream/lez-v0.4.0/lez/programs/fee/core)
    Compiling alloy-network-primitives v1.8.3
+   Compiling alloy-consensus-any v1.8.3
    Compiling logos-blockchain-key-management-system-service v0.4.0-rc.2 (https://github.com/logos-blockchain/logos-blockchain.git?tag=0.4.0-rc.2#32eda982)
    Compiling alloy-json-rpc v1.8.3
    Compiling digest v0.9.0
@@ -681,8 +681,8 @@ warning: programs@0.1.0: Generated module at <src>/cli/target/debug/build/progra
    Compiling phf_shared v0.14.0
    Compiling async-stream-impl v0.3.6
    Compiling utf8parse v0.2.2
-   Compiling phf v0.14.0
    Compiling anstyle-parse v1.0.0
+   Compiling phf v0.14.0
    Compiling alloy-network v1.8.3
    Compiling alloy-transport-http v1.8.3
    Compiling jsonrpsee-client-transport v0.26.0
@@ -691,16 +691,16 @@ warning: programs@0.1.0: Generated module at <src>/cli/target/debug/build/progra
    Compiling pbkdf2 v0.11.0
    Compiling aead v0.5.2
    Compiling hashbrown v0.16.1
-   Compiling anstyle v1.0.14
-   Compiling colorchoice v1.0.5
-   Compiling anstyle-query v1.1.5
    Compiling is_terminal_polyfill v1.70.2
+   Compiling anstyle v1.0.14
+   Compiling anstyle-query v1.1.5
+   Compiling colorchoice v1.0.5
    Compiling hashbrown v0.14.5
    Compiling lru v0.16.4
    Compiling anstream v1.0.0
    Compiling aes-gcm v0.10.3
-   Compiling scrypt v0.10.0
    Compiling dashmap v6.2.1
+   Compiling scrypt v0.10.0
    Compiling jsonrpsee-ws-client v0.26.0
    Compiling alloy-rpc-client v1.8.3
    Compiling alloy-chains v0.2.39
@@ -710,9 +710,9 @@ warning: programs@0.1.0: Generated module at <src>/cli/target/debug/build/progra
    Compiling alloy-dyn-abi v1.7.3
    Compiling uuid v0.8.2
    Compiling jsonrpsee-proc-macros v0.26.0
+   Compiling hmac-sha512 v1.1.12
    Compiling clap_lex v1.1.0
    Compiling jsonrpsee-wasm-client v0.26.0
-   Compiling hmac-sha512 v1.1.12
    Compiling unicode-width v0.2.2
    Compiling clap_builder v4.6.0
    Compiling console v0.16.3
@@ -725,9 +725,9 @@ warning: programs@0.1.0: Generated module at <src>/cli/target/debug/build/progra
    Compiling rtoolbox v0.0.5
    Compiling unit-prefix v0.5.2
    Compiling indicatif v0.18.4
-   Compiling rpassword v7.5.4
-   Compiling argon2 v0.5.3
    Compiling alloy-contract v1.8.3
+   Compiling argon2 v0.5.3
+   Compiling rpassword v7.5.4
    Compiling ferrata-lez-bridge-wire v0.1.0 (<src>/lez/bridge-wire)
    Compiling logging v0.1.0 (<work>/upstream/lez-v0.4.0/lez/logging)
    Compiling alloy-signer-local v1.8.3
@@ -750,9 +750,9 @@ warning: programs@0.1.0: Generated module at <src>/cli/target/debug/build/progra
    Compiling common v0.1.0 (<work>/upstream/lez-v0.4.0/lez/common)
    Compiling key_protocol v0.1.0 (<work>/upstream/lez-v0.4.0/lee/key_protocol)
    Compiling sequencer_service_protocol v0.1.0 (<work>/upstream/lez-v0.4.0/lez/sequencer/service/protocol)
+   Compiling sequencer_service_rpc v0.1.0 (<work>/upstream/lez-v0.4.0/lez/sequencer/service/rpc)
    Compiling testnet_initial_state v0.1.0 (<work>/upstream/lez-v0.4.0/lez/testnet_initial_state)
    Compiling chain_state v0.1.0 (<work>/upstream/lez-v0.4.0/lez/chain_state)
-   Compiling sequencer_service_rpc v0.1.0 (<work>/upstream/lez-v0.4.0/lez/sequencer/service/rpc)
    Compiling wallet v0.1.0 (<work>/upstream/lez-v0.4.0/lez/wallet)
    Compiling ferrata-cli v0.1.0 (<src>/cli)
 warning: constant `RUN` is never used
@@ -770,113 +770,113 @@ warning: function `init_note` is never used
      |        ^^^^^^^^^
 
 warning: `ferrata-cli` (lib test) generated 2 warnings
-    Finished `test` profile [optimized + debuginfo] target(s) in 5m 01s
+    Finished `test` profile [optimized + debuginfo] target(s) in 4m 59s
 warning: the following packages contain code that will be rejected by a future version of Rust: proc-macro-error2 v2.0.1
 note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`
      Running unittests src/lib.rs (target/debug/deps/ferrata_cli-55fca00d458b6b03)
 
 running 104 tests
 test attest::tests::redacted_drops_path_and_query ... ok
-test burns::tests::a_second_burn_in_flight_takes_the_next_counter ... ok
-test burns::tests::the_counter_only_moves_on ... ok
-test burns::tests::the_same_burn_resumes_or_is_done ... ok
-test burns::tests::at_most_max_ahead_unseen_counters ... ok
-test codes::tests::program_codes_are_the_wire_crates ... ok
 test attest::tests::utc_dates ... ok
-test codes::tests::the_verifiers_rejection_is_named ... ok
-test burns::tests::an_interrupted_burn_keeps_its_counter_from_another_burn ... ok
+test burns::tests::a_second_burn_in_flight_takes_the_next_counter ... ok
 test burns::tests::refused_and_taken_tags_resolve_and_stay_used ... ok
+test burns::tests::an_interrupted_burn_keeps_its_counter_from_another_burn ... ok
+test burns::tests::the_counter_only_moves_on ... ok
 test attest::tests::lez_text_is_the_constant ... ok
-test deposits::tests::the_same_ask_is_the_same_token_denomination_and_destination ... ok
+test codes::tests::program_codes_are_the_wire_crates ... ok
+test codes::tests::the_verifiers_rejection_is_named ... ok
 test codes::tests::vault_errors_decode_from_their_selector ... ok
+test deposits::tests::the_same_ask_is_the_same_token_denomination_and_destination ... ok
+test burns::tests::the_same_burn_resumes_or_is_done ... ok
 test deposits::tests::the_chain_decides_each_open_deposit ... ok
 test flow::tests::the_anonymity_line_names_each_case ... ok
-test flow::tests::a_release_input_gets_its_journal_beside_it_as_the_rc3_build_writes_it ... ok
+test burns::tests::at_most_max_ahead_unseen_counters ... ok
 test gasdrop_net::tests::a_burn_without_a_drop_left ... ok
-test lez::tests::a_binary_of_another_program_is_refused_before_proving ... ok
-test attest::tests::the_journal_key_is_the_command_as_parsed ... ok
-test lez::tests::plaintext_claims_open_their_leaves_under_every_configuration ... ok
-test lez::tests::history_of_counts_refused_plaintext_claims ... ok
-test gasdrop_net::tests::refuses_malformed_documents ... ok
-test lez::tests::the_history_reads_plaintext_claims_of_both_layouts ... ok
-test lezver::tests::built_for_follows_the_features ... ok
-test lezver::tests::answers_classify ... ok
-test lez::tests::the_claim_takes_the_layout_of_the_program_the_zone_runs ... ok
-test lezver::tests::refusals_are_exact ... ok
-test gasdrop_net::tests::parses_a_published_relayer ... ok
+test flow::tests::a_release_input_gets_its_journal_beside_it_as_the_rc3_build_writes_it ... ok
 test gasdrop_net::tests::only_https_or_this_machine_is_read ... ok
-test lez::tests::the_wallet_configuration_names_the_tools_own_gas_limit ... ok
-test gasdrop_net::tests::info_url_is_the_sequencers_origin ... ok
-test gasdrop_net::tests::pins_the_recorded_guests_only ... ok
+test gasdrop_net::tests::parses_a_published_relayer ... ok
 test gasdrop_net::tests::plain_http_elsewhere_stops_before_any_request ... ok
+test lez::tests::a_binary_of_another_program_is_refused_before_proving ... ok
 test gasdrop_net::tests::inbox_kinds ... ok
-test lez::tests::a_burn_is_refused_on_a_zone_whose_program_is_unknown ... ok
+test gasdrop_net::tests::refuses_malformed_documents ... ok
+test lez::tests::plaintext_claims_open_their_leaves_under_every_configuration ... ok
+test gasdrop_net::tests::info_url_is_the_sequencers_origin ... ok
+test lezver::tests::answers_classify ... ok
+test lez::tests::the_wallet_configuration_names_the_tools_own_gas_limit ... ok
+test lezver::tests::built_for_follows_the_features ... ok
+test lezver::tests::refusals_are_exact ... ok
+test lez::tests::history_of_counts_refused_plaintext_claims ... ok
+test gasdrop_net::tests::pins_the_recorded_guests_only ... ok
+test lez::tests::the_history_reads_plaintext_claims_of_both_layouts ... ok
+test lez::tests::the_claim_takes_the_layout_of_the_program_the_zone_runs ... ok
+test logos_send::tests::a_request_left_open_is_found_and_driven_to_its_end ... ok
+test attest::tests::the_journal_key_is_the_command_as_parsed ... ok
 test privacy::tests::defaults_are_minimal_and_public_paths_warn ... ok
 test relayer::tests::a_candidates_stored_digest_is_matched_over_its_17_or_18_words ... ok
-test gasdrop_net::tests::only_404_and_410_mean_no_relayer ... ok
+test lez::tests::a_burn_is_refused_on_a_zone_whose_program_is_unknown ... ok
 test gasdrop_net::tests::post_job_outcomes ... ok
 test lezver::tests::probe_reads_a_sequencer_and_the_gateway ... ok
+test gasdrop_net::tests::only_404_and_410_mean_no_relayer ... ok
 test flow::tests::burns_search_refuses_a_damaged_journal_at_once ... ok
+test relayer::tests::a_fake_receipt_passes_only_a_dev_mode_verifier ... ok
 test gasdrop_net::tests::every_other_answer_stops_the_claim_and_the_burn ... ok
 test burns::tests::the_store_reserves_once_and_imports_the_old_record ... ok
-test burns::tests::burns_sent_after_another_run_resolved_the_counter ... ok
-test relayer::tests::a_fake_receipt_passes_only_a_dev_mode_verifier ... ok
 test relayer::tests::a_fee_collection_is_refused_or_waits_before_ethereum_is_read ... ok
 test relayer::tests::a_credit_landing_while_it_is_sent_again_is_found_and_nothing_more_is_built ... ok
+test burns::tests::burns_sent_after_another_run_resolved_the_counter ... ok
 test relayer::tests::a_viewing_key_that_does_not_decode_is_refused ... ok
-test relayer::tests::a_receipt_of_risc0_3_0_is_refused_by_the_3_1_verifier ... ok
 test relayer::tests::an_eighteen_word_journal_names_its_prover_and_is_submitted_with_it ... ok
 test relayer::tests::an_eighteen_word_journal_without_a_clean_prover_is_refused ... ok
 test relayer::tests::checkpoint_journal_round_trips_and_refuses_others ... ok
 test relayer::tests::header_rlp_rebuilds_the_block_hash ... ok
 test relayer::tests::import_proofs_read_an_eth_get_proof_answer ... ok
 test relayer::tests::imported_roots_are_the_tree_roots_at_the_imported_counts ... ok
-test relayer::tests::a_drop_left_in_flight_past_the_job_age_does_not_hold_later_drops_back ... ok
+test relayer::tests::a_receipt_of_risc0_3_0_is_refused_by_the_3_1_verifier ... ok
 test relayer::tests::temporary_failures_are_retried_and_refusals_are_not ... ok
 test relayer::tests::the_burn_watch_asks_for_a_checkpoint_only_when_needed ... ok
 test relayer::tests::the_fee_total_proof_is_read_by_its_key ... ok
 test relayer::tests::the_recorded_crown_checkpoint_decodes ... ok
 test relayer::tests::the_v040_round_trips_journal_with_a_prover_decodes ... ok
 test relayer::tests::a_failed_credit_is_sent_again_on_the_same_state_and_applied_once ... ok
+test relayer::tests::a_drop_left_in_flight_past_the_job_age_does_not_hold_later_drops_back ... ok
 test relayer::tests::a_zone_that_fails_while_a_drop_is_resolved_loses_nothing ... ok
-test relayer::tests::a_kill_between_the_record_and_the_send_resends_after_the_wait_and_applies_once ... ok
 test relayerd::tests::chain_id_must_be_configured ... ok
 test relayerd::tests::eth_send_refuses_an_endpoint_that_moved_to_another_chain ... ok
-test relayer::tests::a_drop_account_moved_before_the_first_credit_is_recorded_again_and_sent_on_the_new_state ... ok
+test relayer::tests::a_kill_between_the_record_and_the_send_resends_after_the_wait_and_applies_once ... ok
 test relayerd::tests::pending_transaction_is_replaced_only_after_its_timeout_and_below_the_cap ... ok
 test relayerd::tests::eth_send_signs_with_the_pinned_chain_id ... ok
 test relayerd::tests::relayerd_refuses_an_over_ceiling_estimate_before_broadcast ... ok
 test relayerd::tests::relayerd_refuses_an_unprofitable_release_before_broadcast ... ok
-test deposits::tests::the_store_records_sends_and_resolves ... ok
+test relayer::tests::a_drop_account_moved_before_the_first_credit_is_recorded_again_and_sent_on_the_new_state ... ok
 test relayerd::tests::replacement_bumps_both_fee_fields_and_obeys_the_ceiling ... ok
 test relayerd::tests::replacement_fees_never_round_below_twelve_and_a_half_percent ... ok
 test relayerd::tests::a_lost_release_on_the_logos_route_is_priced_before_it_is_resent ... ok
 test relayerd::tests::a_state_directory_of_another_chain_vault_or_relayer_is_refused_at_start ... ok
 test relayer::tests::one_drop_in_flight_at_a_time_and_a_drop_not_needed_is_given_up ... ok
+test deposits::tests::the_store_records_sends_and_resolves ... ok
 test relayer::tests::a_kill_after_the_send_books_the_credit_and_two_sends_apply_once ... ok
-test relayerd::tests::a_lowered_max_gas_does_not_wedge_a_lost_transaction ... ok
-test relayer::tests::a_drop_failing_every_send_is_given_up_after_its_last_send_and_the_next_drop_goes ... ok
-test scan::tests::burns_found_past_counters_the_journal_reserved ... ok
 test scan::tests::burns_found_past_a_run_of_refused_counters ... ok
+test scan::tests::burns_found_past_counters_the_journal_reserved ... ok
+test seed::tests::derivations_are_deterministic_and_disjoint ... ok
 test seed::tests::public_accounts_have_their_initial_key_on_v040_only ... ok
-test relayerd::tests::relayerd_sends_a_profitable_release_with_the_bounded_limit ... ok
 test units::tests::shows_and_parses_exactly ... ok
 test units::tests::utc_dates ... ok
-test seed::tests::derivations_are_deterministic_and_disjoint ... ok
+test relayerd::tests::relayerd_sends_a_profitable_release_with_the_bounded_limit ... ok
+test relayer::tests::a_drop_failing_every_send_is_given_up_after_its_last_send_and_the_next_drop_goes ... ok
+test relayerd::tests::a_lowered_max_gas_does_not_wedge_a_lost_transaction ... ok
 test relayerd::tests::without_a_profit_margin_releases_are_relayed_within_the_gas_and_fee_ceilings ... ok
 test relayerd::tests::token_relay_fees_are_valued_at_the_operators_rate_before_the_profit_check ... ok
 test relayerd::tests::the_logos_route_is_priced_and_its_request_carries_the_bounded_gas_limit ... ok
-test logos_send::tests::a_send_refused_while_the_history_opens_is_asked_again ... ok
-test logos_send::tests::a_stuck_send_is_never_reported_as_not_sent ... ok
 test relayerd::tests::relayerd_signs_with_the_pinned_chain_id_not_a_later_answer ... ok
 test relayerd::tests::sends_are_priced_at_their_signed_max_fee_and_a_lost_release_again ... ok
 test relayerd::tests::the_default_ceiling_admits_sepolia_sized_calls_and_bounds_only_releases ... ok
-test logos_send::tests::a_broadcast_send_answers_its_hash_and_the_request_carries_the_calldata ... ok
 test flow::tests::burns_searched_past_the_journal_counters ... ok
-test logos_send::tests::a_refused_or_unapproved_send_is_not_sent_and_an_unapproved_one_is_withdrawn ... ok
-test logos_send::tests::a_request_left_open_is_found_and_driven_to_its_end ... ok
-test gasdrop_net::tests::a_timeout_or_no_listener_stops_the_claim ... ok
 test logos_send::tests::a_request_the_module_no_longer_holds_or_did_not_withdraw_is_unknown ... ok
+test gasdrop_net::tests::a_timeout_or_no_listener_stops_the_claim ... ok
+test logos_send::tests::a_refused_or_unapproved_send_is_not_sent_and_an_unapproved_one_is_withdrawn ... ok
+test logos_send::tests::a_broadcast_send_answers_its_hash_and_the_request_carries_the_calldata ... ok
+test logos_send::tests::a_send_refused_while_the_history_opens_is_asked_again ... ok
+test logos_send::tests::a_stuck_send_is_never_reported_as_not_sent ... ok
 test logos_send::tests::custody_after_a_restart_names_the_approvers_unlock_then_goes_on_once_it_is_done ... ok
 test logos_send::tests::custody_imports_waits_for_the_manager_and_unlocks_for_tx_sender_without_confirmation ... ok
 test logos_send::tests::the_history_row_of_a_request_gives_its_nonce_and_hash_and_no_row_means_never_broadcast ... ok
@@ -886,8 +886,8 @@ test result: ok. 104 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fi
      Running tests/keys.rs (target/debug/deps/keys-86e95a384f9785da)
 
 running 2 tests
-test the_report_names_each_public_account_and_on_v040_its_initial_key ... ok
 test the_json_result_lists_the_accounts_and_their_initial_keys ... ok
+test the_report_names_each_public_account_and_on_v040_its_initial_key ... ok
 
 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 

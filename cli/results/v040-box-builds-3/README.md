@@ -2,7 +2,8 @@
 
 Superseded by [`v040-box-builds-4`](../v040-box-builds-4/README.md) (built and tested at `9ee0aabd`, which has internal
 review C-8): the host gate, `provision.sh fetch` and the runbooks name that record now; this one stays as history, and
-the gate takes none of its builds (they were built at `e93fe010`, before C-8, the chain pin of `ferrata`).
+the gate takes none of its CLI tools (built at `e93fe010`, before C-8, the chain pin of `ferrata`); its `attest-monitor`
+is byte for byte build-4's.
 
 The builds the host gate (`deploy/testnet/v040-gates.py`, `HOST_RECORDS`), `provision.sh fetch`, the redeploy runbook
 (`deploy/testnet/V040-REDEPLOY.md`) and the live round trip (`deploy/testnet/V040-LIVE-ROUNDTRIP.md`) named until then.

@@ -21,8 +21,8 @@ local devnet with a real consensus layer: 64 interop validators, not Sepolia's).
   gates pass there.
 - The `ferrata` CLI of the v0.4.0 build in `cli/results/v040-box-builds-4/SHA256SUMS` (built and tested at `9ee0aabd`,
   after `fce182ac`: it writes the release's journal at step 2.8; after `f06af1af`: the release-journal test it passed
-  compares the rc3 build's bytes; and with internal review C-8, the chain pin; the host gate takes only -4's builds, not
-  -3's, built before C-8, -2's, built before `f06af1af`, or -1's, whose `ferrata` writes no journal: V040-REDEPLOY.md §2)
+  compares the rc3 build's bytes; and with internal review C-8, the chain pin; the host gate takes only -4's `ferrata`,
+  not -3's, built before C-8, -2's, built before `f06af1af`, or -1's, which writes no journal: V040-REDEPLOY.md §2)
   and a wallet made with it (v0.4.0 imports with `--secret`; an rc3 key derives another, empty account).
 - The CLI's settings (`cli/src/main.rs`; environment variables or the same flags): `FERRATA_ETH_RPC` (a Sepolia
   endpoint), `FERRATA_CHAIN_ID=11155111`, `FERRATA_VAULT`, `FERRATA_FROM_BLOCK` (the vault's deployment block: without

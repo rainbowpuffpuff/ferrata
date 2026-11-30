@@ -14,8 +14,9 @@
 #                   used read-only
 # The build sees only the environment this script sets: it starts again under `env -i`, keeping PATH, TOOLS and
 # LIBCLANG_PATH (if set), so no caller variable (RUSTFLAGS, RUSTC_WRAPPER, RUSTUP_TOOLCHAIN, CC_<target>, CFLAGS, ...)
-# reaches it, and it refuses a Cargo configuration file in WORK, any folder above it, or CARGO_HOME (Cargo reads those
-# whatever CARGO_HOME says); info lists the environment's names.
+# reaches it (the restart is marked by an argument, not a variable a caller could set, and the restarted script refuses
+# any other variable it can see), and it refuses a Cargo configuration file in WORK, any folder above it, or CARGO_HOME
+# (Cargo reads those whatever CARGO_HOME says); info lists the environment's names.
 #
 # Steps, each logged in logs/<step>.log; logs/steps.txt has "<step> exit <status> <seconds> s <UTC time>" for each
 # step run and "<step> skipped (...)" for a step whose inputs failed:
@@ -36,12 +37,15 @@
 # any of those paths is left, or the tree's scripts/scrub_records.py --check-only finds a machine path, WORK/record is
 # removed and the script exits 1. A failed write of logs/steps.txt fails the run too.
 set -uo pipefail
-if [ "${BUILD_SH_CLEAN_ENV:-}" != 1 ]; then
-  keep=(BUILD_SH_CLEAN_ENV=1 "PATH=$PATH")
+if [ "${1:-}" != --clean-env ]; then
+  keep=("PATH=$PATH")
   [ -z "${TOOLS+x}" ] || keep+=("TOOLS=$TOOLS")
   [ -z "${LIBCLANG_PATH+x}" ] || keep+=("LIBCLANG_PATH=$LIBCLANG_PATH")
-  exec env -i "${keep[@]}" bash "$0" "$@"
+  exec env -i "${keep[@]}" bash "$0" --clean-env "$@"
 fi
+shift
+extra="$(compgen -e | grep -vxE 'PATH|TOOLS|LIBCLANG_PATH|PWD|OLDPWD|SHLVL|_' | paste -sd ' ')" || true
+[ -z "$extra" ] || { echo "the environment holds more than PATH, TOOLS and LIBCLANG_PATH: $extra" >&2; exit 2; }
 usage="usage: TOOLS=DIR bash $0 WORK COMMIT ARCHIVE_SHA256"
 WORK="$(cd "${1:?$usage}" && pwd -P)" || exit 2
 COMMIT="${2:?$usage}"; WANT="${3:?$usage}"
