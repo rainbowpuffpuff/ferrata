@@ -598,11 +598,11 @@ class Gates(Temporary):
         descendant = commit_with_flow(head, weakened_source, "test: weaken the rc3-bytes assertion")
         # Putting the fixed file on the old build record's parent is an independent implementation, not a descendant
         # of f06af1af. No checkout, branch or reset of the real repository is involved.
-        old_parent = "9917e26c86e5600d5353e3a598217f6a9e376003"
+        old_parent = m.rewritten("9917e26c86e5600d5353e3a598217f6a9e376003")  # its id since the history rewrite
         non_descendant = commit_with_flow(old_parent, fixed_source, "test: independently add the rc3-bytes assertion")
-        self.assertEqual(git("merge-base", "--is-ancestor", m.RELEASE_JOURNAL_TEST_SINCE, descendant,
+        self.assertEqual(git("merge-base", "--is-ancestor", m.rewritten(m.RELEASE_JOURNAL_TEST_SINCE), descendant,
                              check=False).returncode, 0)
-        self.assertEqual(git("merge-base", "--is-ancestor", m.RELEASE_JOURNAL_TEST_SINCE, non_descendant,
+        self.assertEqual(git("merge-base", "--is-ancestor", m.rewritten(m.RELEASE_JOURNAL_TEST_SINCE), non_descendant,
                              check=False).returncode, 1)
 
         t = self.d / "release-source-tree"
@@ -898,6 +898,10 @@ class Gates(Temporary):
         # test compares the rc3 build's bytes written out): accepted.
         self.assertEqual(gate["FERRATA_BUILD_RECORD"], "cli/results/v040-box-builds-3/SHA256SUMS")
         self.assertIsNone(check(str(ROOT), ferrata_sha))
+        notes = []  # the ancestry, read at the commits that replaced both recorded ids in the history rewrite
+        self.assertIsNone(check(str(ROOT), ferrata_sha, notes))
+        built = (ROOT / gate["FERRATA_BUILD_INFO"]).read_text().split()[1]
+        self.assertIn(f"{gate['RELEASE_JOURNAL_TEST_SINCE'][:8]} is an ancestor of {built[:8]}", notes[0])
         unrecorded = ("0" if ferrata_sha[0] != "0" else "1") + ferrata_sha[1:]
         self.assertIn(f"staged ferrata sha256 {unrecorded} is not in", check(str(ROOT), unrecorded))
         # v040-box-builds-2, kept as history, in the gate's record place: its hash and passing test are there too, but
@@ -1030,17 +1034,77 @@ class Gates(Temporary):
         self.assertEqual(g["host-binaries"][0], "FAIL")
         self.assertIn("logs/steps.txt does not show the build's steps", g["host-binaries"][1])
 
+    # `git archive 9ee0aabd` as the build box recorded it before the history rewrite of 30 November 2026 (lez-040-clients4's
+    # cli/results/v040-box-builds-4): a commit whose id the rewrite changed but not its tree. The committed record's
+    # e93fe010 had a tree the rewrite changed (a test's scratch folder name), so its archive cannot be re-derived here.
+    ARCHIVED_BEFORE_REWRITE = ("9ee0aabdb84dcf615507a2d927fdd97ae9e74d67",
+                               "9dafb1a416ecfa698af616a9b97cee5f0400b0086b719372a0ba762dc3d079cc")
+
+    def archive_fixture(self, gate, name):
+        """A copy of the committed clients' record whose info.log names ARCHIVED_BEFORE_REWRITE's commit and archive."""
+        record = os.path.dirname(gate["FERRATA_BUILD_RECORD"])
+        t = self.d / name
+        shutil.copytree(ROOT / record, t / record)
+        info = t / gate["FERRATA_BUILD_INFO"]
+        lines = info.read_text().split("\n")
+        commit, digest = self.ARCHIVED_BEFORE_REWRITE
+        lines[0] = f"commit {commit}"
+        lines = [f"src.tar sha256 {digest} (git get-tar-commit-id: {commit})" if gate["ARCHIVE_LINE"].fullmatch(l.strip())
+                 else l for l in lines]
+        info.write_text("\n".join(lines))
+        return t
+
+    def test_build_archive_record_after_the_rewrite(self):
+        """A commit the history rewrite replaced is archived at its new id with the recorded id written back: an archive
+        recorded before the rewrite matches when the rewrite left the tree whole (9ee0aabd), and the committed record,
+        whose tree the rewrite changed (e93fe010), is refused and says why."""
+        gate = runpy.run_path(str(GATES))
+        check = gate["build_archive_problem"]
+        commit, _ = self.ARCHIVED_BEFORE_REWRITE
+        self.assertNotEqual(gate["rewritten"](commit), commit, "9ee0aabd is listed in docs/history-map.tsv")
+        self.assertIsNone(check(str(self.archive_fixture(gate, "archive-before-rewrite"))))
+        problem = check(str(ROOT)) or ""
+        built = (ROOT / gate["FERRATA_BUILD_INFO"]).read_text().split()[1]
+        self.assertIn("cannot be re-derived after the history rewrite", problem)
+        self.assertIn(f"{built[:8]} is now {gate['rewritten'](built)[:8]}", problem)
+        self.assertIn("the rewrite changed this commit's tree, or the record's build did not unpack it", problem)
+        # without the map the old id is no commit here (a clone of the rewritten history has none of the old objects)
+        with mock.patch.dict(gate["build_archive_problem"].__globals__, {"HISTORY_MAP_FILE": os.devnull}):
+            self.assertIn("cannot be archived here", check(str(self.archive_fixture(gate, "archive-no-map"))) or "")
+
+    def test_history_map_read_as_verify_reads_it(self):
+        """The gate's reader of docs/history-map.tsv takes CRLF lines and refuses what verify.py's refuses: a row not
+        two full ids, an old id twice, an id mapped to itself, a chain."""
+        gate = runpy.run_path(str(GATES))
+        rows, env = gate["history_rows"], gate["history_rows"].__globals__
+        a, b, c = "a" * 40, "b" * 40, "c" * 40
+        path = self.d / "history-map.tsv"
+        with mock.patch.dict(env, {"HISTORY_MAP_FILE": str(path)}):
+            path.write_text(f"# why\r\n{a}\t{b}\r\n")
+            self.assertEqual(rows(), {a: b})
+            self.assertEqual(gate["rewritten"](a), b)
+            self.assertEqual(gate["rewritten"](c), c)
+            for text in (f"{a} {b}\n", f"{a[:12]}\t{b}\n", f"{a}\t{a}\n", f"{a}\t{b}\n{a}\t{c}\n",
+                         f"{a}\t{b}\n{b}\t{c}\n", f"{a.upper()}\t{b}\n"):
+                with self.subTest(text=text):
+                    path.write_text(text)
+                    with self.assertRaises(ValueError):
+                        rows()
+        with mock.patch.dict(env, {"HISTORY_MAP_FILE": str(self.d / "no-such-map.tsv")}):
+            self.assertEqual(rows(), {})
+        self.assertGreater(len(rows()), 0, "the committed map")
+
     def test_build_archive_record(self):
-        """The clients' build record binds its commit (logs/info.log's first line) to the archive its build unpacked: the
-        committed record passes; an edited first line, both commits edited, another digest, an unknown commit or no
+        """The clients' build record binds its commit (logs/info.log's first line) to the archive its build unpacked: a
+        record of a commit the history rewrite left whole passes (ARCHIVED_BEFORE_REWRITE); an edited first line, both commits edited, another digest, an unknown commit or no
         archive line are refused, and so is build-2 in the record's place with only its first line changed to build-3's
         commit (a second reviewer's case: the release-journal check alone accepts it)."""
         gate = runpy.run_path(str(GATES))
         check, line = gate["build_archive_problem"], gate["ARCHIVE_LINE"]
-        self.assertIsNone(check(str(ROOT)))
+        base = self.archive_fixture(gate, "archive-base")  # the committed record's tree was changed by the rewrite
+        self.assertIsNone(check(str(base)))
         record = os.path.dirname(gate["FERRATA_BUILD_RECORD"])
-        t = self.d / "archive-record"
-        shutil.copytree(ROOT / record, t / record)
+        t = self.archive_fixture(gate, "archive-record")
         info = t / gate["FERRATA_BUILD_INFO"]
         original = info.read_text()
         first, rest = original.split("\n", 1)
@@ -1049,7 +1113,7 @@ class Gates(Temporary):
         old = "9917e26c86e5600d5353e3a598217f6a9e376003"
         for case, text, said in (
                 ("first line edited", f"commit {old}\n{rest}", "does not record the archive"),
-                ("both commits edited", original.replace(commit, old), f"`git archive {old[:8]}` here has sha256"),
+                ("both commits edited", original.replace(commit, old), f"{old[:8]} is now {gate['rewritten'](old)[:8]}"),
                 ("another digest", original.replace(digest, "0" * 64), f"here has sha256 {digest}"),
                 ("an unknown commit", original.replace(commit, "0" * 40), "cannot be archived here"),
                 ("no archive line", "".join(l + "\n" for l in original.splitlines() if not line.fullmatch(l)),
@@ -1078,7 +1142,7 @@ class Gates(Temporary):
                                           "GIT_CONFIG_KEY_1": "core.autocrlf", "GIT_CONFIG_VALUE_1": "true",
                                           "GIT_CONFIG_PARAMETERS": "'tar.umask'='0'", "XDG_CONFIG_HOME": str(self.d / "xdg"),
                                           "HOME": str(self.d / "xdg"), "GIT_DIR": str(self.d / "no-such-repository")}):
-            self.assertIsNone(check(str(ROOT)))
+            self.assertIsNone(check(str(base)))
 
     def test_build_archive_record_cannot_be_verified(self):
         """The repository's own info/attributes would change the archive: not verified (and the record not blamed); a git
@@ -1093,8 +1157,10 @@ class Gates(Temporary):
         # the repository's own configuration of what an archive holds is overridden, not taken
         for key, value in (("tar.umask", "0077"), ("core.autocrlf", "true")):
             subprocess.run(["git", "-C", str(clone), "config", key, value], check=True, capture_output=True, timeout=30)
+        base = self.archive_fixture({k: getattr(m, k) for k in ("FERRATA_BUILD_RECORD", "FERRATA_BUILD_INFO",
+                                                                 "ARCHIVE_LINE")}, "archive-attributes")
         with mock.patch.object(m, "GATES_REPO", str(clone)):
-            self.assertIsNone(m.build_archive_problem(str(ROOT)))
+            self.assertIsNone(m.build_archive_problem(str(base)))
             (clone / "info/attributes").write_text("*.md export-ignore\n")
             self.assertIn("cannot be verified here", m.build_archive_problem(str(ROOT)) or "")
         fake = self.d / "fake-git-bin"

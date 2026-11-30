@@ -352,6 +352,39 @@ RELEASE_JOURNAL_ASSERTION = (r'assert_eq!(std::fs::read(&meta).unwrap(), b"{\n  
                              r'\n  \"kind\": \"release\"\n}".to_vec());')
 FERRATA_BUILD_INFO = os.path.join(os.path.dirname(FERRATA_BUILD_RECORD), "logs/info.log")
 GATES_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # this file's repository
+# The history rewrite of 30 November 2026 gave every commit from 27 November on a new id (docs/history-map.tsv: the old
+# full id, a tab, the new one); the records keep the ids that were built. Git objects at a recorded id are read at the
+# commit that replaced it.
+HISTORY_MAP = "docs/history-map.tsv"
+HISTORY_MAP_FILE = os.path.join(GATES_REPO, HISTORY_MAP)  # this checkout's: the same in every clone of the history
+
+
+def history_rows():
+    """{old full id: new full id} from the map ({} without one); a map scripts/verifylib/history.py refuses (a row not two
+    full ids, an id twice, an id mapped to itself, a chain) raises ValueError here too."""
+    rows = {}
+    try:
+        f = open(HISTORY_MAP_FILE, encoding="utf-8")
+    except OSError:
+        return rows
+    with f:
+        for n, line in enumerate(f, 1):
+            line = line.rstrip("\r\n")
+            if not line.strip() or line.startswith("#"):
+                continue
+            fields = line.split("\t")
+            if (len(fields) != 2 or not all(re.fullmatch(r"[0-9a-f]{40}", x) for x in fields) or fields[0] == fields[1]
+                    or fields[0] in rows):
+                raise ValueError(f"{HISTORY_MAP}:{n}: not an old and a new full commit id, tab-separated, each old id once")
+            rows[fields[0]] = fields[1]
+    if set(rows) & set(rows.values()):
+        raise ValueError(f"{HISTORY_MAP}: an id is both a new one and an old one (a chain)")
+    return rows
+
+
+def rewritten(commit):
+    """The full id that replaced `commit` (a full id) in the history rewrite; `commit` itself when the map has no row."""
+    return history_rows().get(commit, commit)
 # What `ferrata release --input-out` prints once it has written the journal beside the input (cli/src/flow.rs,
 # release_burn, LEZ v0.4.0 builds only): a ferrata without it stops the live round trip at its step 2.8.
 RELEASE_META_LINE = b"its journal written to"
@@ -391,7 +424,7 @@ def release_journal_problem(root, ferrata_sha, notes=None):
     commit = built.group(1)
     # The objects are this file's repository's: the tree under check may be a copy without a .git directory. A missing
     # commit (or missing/unreadable source) is unchecked rather than evidence of either old or fixed behavior.
-    code, source = run(["git", "show", f"{commit}:cli/src/flow.rs"], timeout=60, both=True, cwd=GATES_REPO)
+    code, source = run(["git", "show", f"{rewritten(commit)}:cli/src/flow.rs"], timeout=60, both=True, cwd=GATES_REPO)
     if code != 0:
         return (f"{FERRATA_BUILD_INFO}'s commit {commit[:8]} cannot be checked: it is not a commit of this repository "
                 "with readable cli/src/flow.rs (or git failed)")
@@ -403,7 +436,8 @@ def release_journal_problem(root, ferrata_sha, notes=None):
     # History remains useful provenance in the report, but neither a descendant's weakened test nor an independent
     # fixed branch is accepted/refused merely because of it. Failure to answer this optional query cannot fail a gate
     # whose required git show above succeeded.
-    has, _ = run(["git", "merge-base", "--is-ancestor", RELEASE_JOURNAL_TEST_SINCE, commit], cwd=GATES_REPO)
+    has, _ = run(["git", "merge-base", "--is-ancestor", rewritten(RELEASE_JOURNAL_TEST_SINCE), rewritten(commit)],
+                 cwd=GATES_REPO)
     note = (f"ancestry note: {RELEASE_JOURNAL_TEST_SINCE[:8]} "
             + ("is an ancestor of" if has == 0 else "is not an ancestor of" if has == 1
                else "ancestry could not be determined for")
@@ -465,7 +499,7 @@ def chain_pin_problem(root):
         return f"{FERRATA_BUILD_INFO} does not name the commit the record was built at (its first line)"
     commit, missing = built.group(1), []
     for rel, function, wanted in CHAIN_PIN_SOURCE:
-        code, source = run(["git", "show", f"{commit}:{rel}"], timeout=60, cwd=GATES_REPO)
+        code, source = run(["git", "show", f"{rewritten(commit)}:{rel}"], timeout=60, cwd=GATES_REPO)
         if code != 0:
             return (f"{FERRATA_BUILD_INFO}'s commit {commit[:8]} cannot be checked for internal review C-8: it is not a "
                     f"commit of this repository with readable {rel} (or git failed)")
@@ -561,13 +595,25 @@ def build_archive_problem(root):
         return (f"{FERRATA_BUILD_INFO}'s archive cannot be verified here: this repository's info/attributes sets "
                 "attributes that change what `git archive` writes (move it aside and run the gate again)")
     h, fired = hashlib.sha256(), []
+    # A commit the history rewrite replaced: the archive of the new commit names the new id in its pax header (what git
+    # get-tar-commit-id reads), the recorded one the old id. With the old id written back, every byte is the archive the
+    # build unpacked exactly when the rewrite left that commit's tree as it was (its dates it always kept); a commit whose
+    # tree the rewrite changed cannot match and is refused below.
+    at = rewritten(commit)
+    swap = [b"comment=" + at.encode(), b"comment=" + commit.encode()] if at != commit else None
     try:
-        with subprocess.Popen(["git", *GIT_ARCHIVE_CONFIG, "archive", "--format=tar", commit], cwd=GATES_REPO, env=env,
+        with subprocess.Popen(["git", *GIT_ARCHIVE_CONFIG, "archive", "--format=tar", at], cwd=GATES_REPO, env=env,
                               stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as p:
             timer = threading.Timer(GIT_ARCHIVE_TIMEOUT, lambda: (fired.append(True), p.kill()))
             timer.start()
             try:
+                swapped = False
                 for chunk in iter(lambda: p.stdout.read(1 << 20), b""):
+                    if swap:  # the first chunk holds the 1024-byte pax global header (read() fills it, or ends the tar)
+                        if chunk[:1024].count(swap[0]) == 1:
+                            chunk = chunk[:1024].replace(swap[0], swap[1]) + chunk[1024:]
+                            swapped = True
+                        swap = None
                     h.update(chunk)
                 error = p.stderr.read().decode(errors="replace").strip()
                 code = p.wait()
@@ -586,6 +632,16 @@ def build_archive_problem(root):
                 "the gate in a full clone, not a shallow one), or git failed")
     if h.hexdigest() != recorded:
         _, version = run(["git", "--version"], env=env)
+        if at != commit and not swapped:
+            return (f"{FERRATA_BUILD_INFO}'s archive cannot be checked here: {commit[:8]} is now {at[:8]} (the history "
+                    f"rewrite of 30 November 2026, {HISTORY_MAP}), and `git archive {at[:8]}` does not name {at[:8]} once "
+                    "in its pax header")
+        if at != commit:
+            return (f"{FERRATA_BUILD_INFO}'s archive cannot be re-derived after the history rewrite of 30 November 2026: "
+                    f"{commit[:8]} is now {at[:8]} ({HISTORY_MAP}), and its `git archive` with {commit[:8]} written back "
+                    f"into the header here has sha256 {h.hexdigest()}, not the recorded {recorded}: the rewrite changed "
+                    f"this commit's tree, or the record's build did not unpack it (or this git, {version}, writes tar "
+                    "archives otherwise)")
         return (f"`git archive {commit[:8]}` here has sha256 {h.hexdigest()}, not the {recorded} that {FERRATA_BUILD_INFO} "
                 f"records: the record's build did not unpack that commit's tree (or this git, {version}, writes tar "
                 "archives otherwise)")
