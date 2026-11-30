@@ -169,7 +169,7 @@ options are `--keystore`, `--password-file`, `--send`, `--yes` and `--confirmati
 | `monitor run`, `check`, `node-view`: checks each candidate, cancels in time, pauses, alerts, audits the attestors | `cd monitor && cargo build --release`; `target/release/monitor run --rpc URL --vault 0x… --chain-id N --node file:PATH or cmd:CMD --key-file FILE …` | `cargo test --locked` and `bash tests/anvil-e2e.sh` (CI `monitor`) | Offline | — |
 | The monitor on a fork of the live vault | `bash monitor/tests/fork-live-vault.sh` (`FERRATA_FORK_URL`) | map: box | Online (forks Sepolia) | — |
 | The `--send-via logos` fallback, and the gap a burnt nonce leaves filled after the fallback's own send failed (L5) | `cd monitor && bash tests/logos-fallback.sh` | `monitor/tests/logos-fallback.sh` (CI `monitor`) | Offline (local anvil, a stand-in `tx_sender_module`) | — |
-| The node view on the test network | `deploy/testnet/host/bin/ferrata-bridge-nodeview` | none | Host | — |
+| The node view on the test network | `deploy/testnet/host/bin/ferrata-bridge-nodeview` | `deploy/testnet/tests/test_bridge_nodeview.py` (a stand-in sequencer: final blocks forked under the cache, a head below it, a finality outage past the search, another history at T0) | Host | — |
 | Rule (B) attestations read by the monitor | not built (README, "Specified but not built") | — | — | — |
 
 ## 11. The checkpoint program, the rule (B) attestor, the checkpoint prover (`checkpoint/`, `gpu-prover/`, the host's prover client)
