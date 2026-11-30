@@ -204,8 +204,12 @@ def upstream_fact(name: str) -> str:
     if not (tree / ".git").exists():
         raise SystemExit(f"artifact_cache: no {name} at {tree} (scripts/fetch-upstream.sh first)")
     head = subprocess.run(["git", "-C", str(tree), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
-    status = subprocess.run(["git", "-C", str(tree), "status", "--porcelain", "--untracked-files=all"],
+    status = subprocess.run(["git", "-C", str(tree), "status", "--porcelain", "--untracked-files=all", "--ignored"],
                             capture_output=True, text=True).stdout
+    # an index flag that hides a tracked file's edits from status (assume-unchanged: a lowercase tag; skip-worktree: S)
+    flags = [ln for ln in subprocess.run(["git", "-C", str(tree), "ls-files", "-v"], capture_output=True,
+                                          text=True).stdout.splitlines() if ln[:1].islower() or ln[:1] == "S"]
+    status += "".join(f"flag {ln}\n" for ln in flags)
     # A modified tree (the builds refuse a modified LEZ tree; none other is checked) is not described by its status:
     # its key is one no other run has, so nothing is restored for it.
     return f"{head} " + ("clean" if not status else f"modified {os.urandom(16).hex()}")
@@ -234,8 +238,9 @@ def risc0_homes() -> list:
 
 
 def risc0_fact() -> str:
-    """RISC Zero's homes: every installed toolchain and extension (rzup's versioned directories), and the SHA-256 of
-    each executable at their top level (rustc, cargo, r0vm, cargo-risczero, the C compiler)."""
+    """RISC Zero's homes: every file and symlink under each installed toolchain and extension (rzup's versioned
+    directories), recursively, by its relative path, its mode and the SHA-256 of its content (a symlink's target): the
+    guest sysroots' rlibs, the C toolchain's nested compilers and every executable among them."""
     lines = []
     for i, home in enumerate(risc0_homes()):
         for sub in ("toolchains", "extensions"):
@@ -245,9 +250,18 @@ def risc0_fact() -> str:
                 continue
             for entry in sorted(d.iterdir()):
                 lines.append(f"home{i}/{sub}/{entry.name}")
-                for exe in sorted(entry.glob("*")) + sorted(entry.glob("bin/*")):
-                    if exe.is_file() and os.access(exe, os.X_OK):
-                        lines.append(f"  {exe.relative_to(entry)} {sha256_file(exe)}")
+                h = hashlib.sha256()
+                for root, dirs, files in os.walk(entry):
+                    dirs.sort()
+                    for name in sorted(files + [x for x in dirs if os.path.islink(os.path.join(root, x))]):
+                        f = Path(root) / name
+                        rel = f.relative_to(entry)
+                        if f.is_symlink():
+                            h.update(f"{rel} -> {os.readlink(f)}\n".encode())
+                        elif f.is_file():
+                            mode = "x" if os.access(f, os.X_OK) else "-"
+                            h.update(f"{rel} {mode} {sha256_file(f)}\n".encode())
+                lines.append(f"  {h.hexdigest()}")
     return "\n".join(lines)
 
 
@@ -519,6 +533,27 @@ def node_agrees(name: str, metadata: Path) -> str | None:
     return None if got == have else f"the key names {' '.join(have)}, the build resolved {' '.join(map(str, got))}"
 
 
+def recorded(name: str, kind: str) -> str | None:
+    """The value the key step recorded for an input of this kind (KEYS/NAME.inputs), or None."""
+    for ln in (keys_dir() / f"{name}.inputs").read_text(encoding="utf-8").splitlines():
+        k, _, v = ln.partition("\t")
+        if k == kind or k.startswith(kind + " "):
+            return json.loads(v)
+    return None
+
+
+def changed_since_key(name: str) -> str | None:
+    """Why the inputs read from the network at key time are not what they are now, after the build (the release
+    assets LEZ's crates download, the node LEZ's resolver picks), or None. A build that ran between two answers is not
+    known to have had the key's: it is not stamped."""
+    spec = ARTIFACTS[name]
+    if spec.get("downloads") and recorded(name, "downloads") != downloads_fact():
+        return "the release assets' URLs serve other bytes now than at the key step"
+    if spec.get("node") and recorded(name, "node") != node_fact(spec["node"]):
+        return "LEZ's resolver picks another node now than at the key step"
+    return None
+
+
 def cmd_stamp(name: str, file: Path, node_metadata: Path | None = None) -> int:
     key = this_key(name)
     if key is None:
@@ -528,6 +563,10 @@ def cmd_stamp(name: str, file: Path, node_metadata: Path | None = None) -> int:
         if why:  # unstamped, the copy is never used (cmd_restore wants the stamp)
             print(f"artifact_cache: {name}: not stamped: {why}")
             return 0
+    why = changed_since_key(name)
+    if why:
+        print(f"artifact_cache: {name}: not stamped: {why}")
+        return 0
     meta = {"artifact": name, "key": key, "sha256": sha256_file(file), "bytes": file.stat().st_size,
             "built": {"run": os.environ.get("GITHUB_RUN_ID"), "attempt": os.environ.get("GITHUB_RUN_ATTEMPT"),
                       "job": os.environ.get("GITHUB_JOB"), "commit": os.environ.get("GITHUB_SHA"),
@@ -535,6 +574,9 @@ def cmd_stamp(name: str, file: Path, node_metadata: Path | None = None) -> int:
                       "time": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}}
     Path(str(file) + ".json").write_text(json.dumps(meta, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     print(f"artifact_cache: {name}: built for key {key}: {file.name} sha256 {meta['sha256']} ({meta['bytes']} bytes)")
+    if os.environ.get("GITHUB_OUTPUT"):  # the build step's output: its save step saves only a stamped copy
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+            out.write("stamped=true\n")
     return 0
 
 

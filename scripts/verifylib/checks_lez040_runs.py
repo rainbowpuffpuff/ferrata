@@ -1087,7 +1087,9 @@ _CACHE_SAVE_USES = "actions/cache/save@"
 
 
 def _cache_save_steps(workflow: str, job: str) -> set:
-    """The display names of the job's steps that save to GitHub's cache (actions/cache/save, named)."""
+    """The positions (0-based, among the job's steps as written) of the steps that save to GitHub's cache
+    (actions/cache/save): GitHub's step names need not be unique, so the allowance goes by position, the run's steps
+    being held to the workflow's in order."""
     part = workflow.split(f"\n  {job}:\n", 1)
     if len(part) != 2:
         return set()
@@ -1095,20 +1097,22 @@ def _cache_save_steps(workflow: str, job: str) -> set:
     steps_part = body.split("\n    steps:\n", 1)
     if len(steps_part) != 2:
         return set()
-    out = set()
+    out, n = set(), 0
     for item in re.split(r"\n(?=      - )", "\n" + steps_part[1]):
-        name = re.search(r"^      - name: (.*)$|^        name: (.*)$", item, re.M)
+        if not item.strip().startswith("- "):
+            continue
         uses = re.search(r"^      - uses: (\S+)|^        uses: (\S+)", item, re.M)
-        if name and uses and (uses.group(1) or uses.group(2)).startswith(_CACHE_SAVE_USES):
-            out.add((name.group(1) or name.group(2)).split(" # ", 1)[0].strip())
+        if uses and (uses.group(1) or uses.group(2)).startswith(_CACHE_SAVE_USES):
+            out.add(n)
+        n += 1
     return out
 
 
 def _step_conclusions(steps: list, saves: set) -> list:
-    """Problems with a job's steps as GitHub ran them: every step `success`, but a cache save step (`saves`), which may
-    be `skipped` (the artifact was restored)."""
-    return [f"step {s.get('name')!r} concluded {s.get('conclusion')!r}" for s in steps
-            if s.get("conclusion") != "success" and not (s.get("conclusion") == "skipped" and s.get("name") in saves)]
+    """Problems with a job's steps as GitHub ran them (in the workflow's order): every step `success`, but a cache save
+    step (its position in `saves`), which may be `skipped` (an exact entry was there)."""
+    return [f"step {s.get('name')!r} concluded {s.get('conclusion')!r}" for i, s in enumerate(steps)
+            if s.get("conclusion") != "success" and not (s.get("conclusion") == "skipped" and i in saves)]
 
 
 def _gh_step_output(raw: str, run_text: str) -> tuple:
@@ -1207,7 +1211,7 @@ def _gh_sequencer_job(ctx, base: str, name: str, job: dict, raw: str, sha: str, 
     oks = sum(1 for ln in out if ln.startswith("ok:") or ln.endswith(": ok"))
     skipped = [s.get("name") for s in got if s.get("conclusion") == "skipped"]
     return (f"{name} success: {len(got)} steps as sequencer.yml writes them, each success"
-            + (f" but {len(skipped)} cache save(s) skipped, the artifact restored ({', '.join(skipped)})" if skipped else "")
+            + (f" but {len(skipped)} cache save(s) skipped, an exact entry present ({', '.join(skipped)})" if skipped else "")
             + "; CI's check again on its "
             f"records, clock {began}Z: {oks} conditions hold" + (", the private attestation applied"
                                                                   if name == "sequencer-attest-v040" else ""))

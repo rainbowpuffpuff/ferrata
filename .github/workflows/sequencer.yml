@@ -147,10 +147,11 @@ jobs:
             ${{ steps.build-key.outputs.dir }}/artifact-attest-v0.4.0-rc3-build.tar.json
           key: ${{ steps.build-key.outputs.key }}
       - name: Build (the guests; LEZ rc3's sequencer, live driver, updater backend and day-one CLI; native archives checked)
+        id: build-build
         timeout-minutes: 170
         run: scripts/ci/sequencer-attest.sh e2e/runs/ci-sequencer-attest build
       - name: Save the build in GitHub's cache (built here, no copy restored)
-        if: steps.build-cache.outputs.cache-hit != 'true'
+        if: steps.build-cache.outputs.cache-hit != 'true' && steps.build-build.outputs.stamped == 'true'
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
@@ -235,10 +236,11 @@ jobs:
             ${{ steps.build-key.outputs.dir }}/artifact-attest-v0.4.0-build.tar.json
           key: ${{ steps.build-key.outputs.key }}
       - name: Build (the guests; LEZ v0.4.0's sequencer, live driver, updater backend and day-one CLI; native archives checked)
+        id: build-build
         timeout-minutes: 170
         run: scripts/ci/sequencer-attest.sh e2e/runs/ci-sequencer-attest-v040 build
       - name: Save the build in GitHub's cache (built here, no copy restored)
-        if: steps.build-cache.outputs.cache-hit != 'true'
+        if: steps.build-cache.outputs.cache-hit != 'true' && steps.build-build.outputs.stamped == 'true'
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
@@ -320,6 +322,7 @@ jobs:
             ${{ steps.bundle-key.outputs.dir }}/zone-v040/bundle.tar.zst.json
           key: ${{ steps.bundle-key.outputs.key }}
       - name: Build LEZ v0.4.0's sequencer, wallet and node, and r0vm 3.1.0 (checkpoint/attestor/zone-bundle.sh)
+        id: bundle-build
         timeout-minutes: 150
         env:
           # LEZ's node resolver lists the node's GitHub releases (bedrock/tools/resolve_bedrock_node.py reads
@@ -327,7 +330,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: ZONE_BUNDLE_JOBS=4 checkpoint/attestor/zone-bundle.sh v0.4.0 ../tmp/zone-v040
       - name: Save LEZ v0.4.0's bundle in GitHub's cache (built here, no copy restored)
-        if: steps.bundle-cache.outputs.cache-hit != 'true'
+        if: steps.bundle-cache.outputs.cache-hit != 'true' && steps.bundle-build.outputs.stamped == 'true'
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
@@ -430,10 +433,11 @@ jobs:
             ${{ steps.tools-key.outputs.dir }}/artifact-v040-tools.tar.json
           key: ${{ steps.tools-key.outputs.key }}
       - name: The tools (the tag-independent pieces; the v0.4.0 tool, crown-driver and LEZ programs in a copy of the tree)
+        id: tools-build
         timeout-minutes: 125
         run: cli/v040/ci-roundtrip.sh tools ../tmp/v040-tools
       - name: Save the tools in GitHub's cache (built here, no copy restored)
-        if: steps.tools-cache.outputs.cache-hit != 'true'
+        if: steps.tools-cache.outputs.cache-hit != 'true' && steps.tools-build.outputs.stamped == 'true'
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
@@ -451,12 +455,13 @@ jobs:
           key: ${{ steps.bundle-key.outputs.key }}
       # The same command and env as sequencer-zone-v040's build step: the bundle's key holds them (one key, one build).
       - name: LEZ v0.4.0's bundle (checkpoint/attestor/zone-bundle.sh, as sequencer-zone-v040 builds it)
+        id: bundle-build
         timeout-minutes: 150
         env:
           GITHUB_TOKEN: ${{ github.token }} # LEZ's node resolver lists the node's releases (as sequencer-zone-v040)
         run: ZONE_BUNDLE_JOBS=4 checkpoint/attestor/zone-bundle.sh v0.4.0 ../tmp/zone-v040
       - name: Save LEZ v0.4.0's bundle in GitHub's cache (built here, no copy restored)
-        if: steps.bundle-cache.outputs.cache-hit != 'true'
+        if: steps.bundle-cache.outputs.cache-hit != 'true' && steps.bundle-build.outputs.stamped == 'true'
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
@@ -545,10 +550,11 @@ jobs:
             ${{ steps.build-key.outputs.dir }}/artifact-roundtrip-v0.4.0-rc1-build.tar.json
           key: ${{ steps.build-key.outputs.key }}
       - name: Build (the vault, the guests, ci_zone, LEZ v0.4.0-rc1's standalone sequencer, crown-driver, the tool)
+        id: build-build
         timeout-minutes: 200
         run: scripts/ci/sequencer-roundtrip.sh e2e/runs/ci-sequencer-roundtrip build
       - name: Save the build in GitHub's cache (built here, no copy restored)
-        if: steps.build-cache.outputs.cache-hit != 'true'
+        if: steps.build-cache.outputs.cache-hit != 'true' && steps.build-build.outputs.stamped == 'true'
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |

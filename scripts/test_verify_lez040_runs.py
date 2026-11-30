@@ -979,31 +979,31 @@ class CacheSaveStepTests(unittest.TestCase):
         for job in ("sequencer-zone-v040", "sequencer-attest-v040", "sequencer-roundtrip-v040"):
             with self.subTest(job=job):
                 saves = R._cache_save_steps(wf, job)
-                named = [w[0] for w in R._workflow_steps(wf, job) if w[0].startswith("Save ")]
+                steps = R._workflow_steps(wf, job)
                 self.assertTrue(saves, job)
-                self.assertEqual(saves, set(named))
+                self.assertEqual({i for i, w in enumerate(steps) if w and w[0].startswith("Save ")}, saves)
         self.assertEqual(len(R._cache_save_steps(wf, "sequencer-roundtrip-v040")), 2)  # the tools and the bundle
 
     def test_only_a_save_step_may_be_skipped(self):
         from verifylib import checks_lez040_runs as R
+        save = "        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4\n"
         wf = ("jobs:\n  j:\n    runs-on: x\n    steps:\n"
-              "      - name: Save it\n        if: steps.a-cache.outputs.cache-hit != 'true'\n"
-              "        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4\n"
+              "      - name: Save it\n        run: make  # a step named like a save that runs a command\n"
+              "      - name: Save it\n        if: steps.a-cache.outputs.cache-hit != 'true'\n" + save +
               "      - name: Restore it\n        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4\n"
-              "      - name: Build\n        run: make\n"
+              "      - name: Save the build\n        run: make again\n"
               "      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4\n")
         saves = R._cache_save_steps(wf, "j")
-        self.assertEqual(saves, {"Save it"})
-        steps = [{"name": "Save it", "conclusion": "skipped"}, {"name": "Restore it", "conclusion": "success"},
-                 {"name": "Build", "conclusion": "success"}]
+        self.assertEqual(saves, {1, 4})  # by position: the second "Save it" and the unnamed save
+        steps = [{"name": "Save it", "conclusion": "success"}, {"name": "Save it", "conclusion": "skipped"},
+                 {"name": "Restore it", "conclusion": "success"}, {"name": "Save the build", "conclusion": "success"},
+                 {"name": "Run actions/cache/save@0057852b", "conclusion": "skipped"}]
         self.assertEqual(R._step_conclusions(steps, saves), [])
-        for name, conclusion in (("Build", "skipped"), ("Restore it", "skipped"), ("Save it", "failure"),
-                                 ("Save it", "cancelled"), ("Build", "failure")):
-            with self.subTest(step=name, conclusion=conclusion):
-                bad = [dict(s, conclusion=conclusion) if s["name"] == name else s for s in steps]
+        for i, conclusion in ((0, "skipped"), (2, "skipped"), (3, "skipped"), (1, "failure"), (1, "cancelled"),
+                              (4, "failure")):
+            with self.subTest(step=i, conclusion=conclusion):
+                bad = [dict(s, conclusion=conclusion) if j == i else s for j, s in enumerate(steps)]
                 self.assertTrue(R._step_conclusions(bad, saves), bad)
-        # an unnamed save step (GitHub shows it as "Run actions/cache/save@...") is not among the names: refused
-        self.assertTrue(R._step_conclusions([{"name": "Run actions/cache/save@0057852b", "conclusion": "skipped"}], saves))
 
 
 class Lez040CiGatesTamperTests(unittest.TestCase):

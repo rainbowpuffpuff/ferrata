@@ -166,14 +166,16 @@ trip's tools (`cli/v040/ci-roundtrip.sh tools`), the rc1 round trip's build (`se
 the vault aside) and each attest job's build (`sequencer-attest.sh`'s build stage). The
 key is the SHA-256 of every input: the content of each tracked file under the artifact's paths (`git ls-files`, the
 working tree's bytes and git's mode; run records left out), the upstream trees' commits and whether they are
-unmodified, rustup's default and every installed toolchain (`rustc -vV`, `cargo -V`), RISC Zero's homes (each
-toolchain and extension, with its executables' SHA-256) and r0vm, the system (`/etc/os-release`, the compilers, protoc,
+unmodified (an index flag that hides an edit, or an ignored file, counts as modified), rustup's default and every
+installed toolchain (`rustc -vV`, `cargo -V`), RISC Zero's homes (every file of each toolchain and extension, by
+content: the guest sysroots, the nested C compilers) and r0vm, the system (`/etc/os-release`, the compilers, protoc,
 cmake, the Debian packages of the libraries the builds link), the CPU's instruction-set extensions, the environment
 cargo and the build scripts read as the key step sees it (`CARGO_*`, `RUSTFLAGS`, `RISC0_*`, `FERRATA_*`, the C
 toolchain's), how `sequencer.yml` builds it (the workflow's and the job's `env:`, the build steps' run lines and `env:`,
 which must be the same in every job that builds it), and for the
 bundle the node LEZ's own resolver picks (its functions, on GitHub's release list; a lookup that fails gives a key no
-run shares, and the bundle is stamped only when the node it holds is the one its key names) and what the URLs of the
+run shares; the bundle is stamped only when the node it holds is the one its key names and, after the build, the
+node lookup and the downloads still give what the key holds; a save step saves only a copy its build stamped) and what the URLs of the
 release assets LEZ's crates download unchecked serve now (`scripts/native-deps.json`'s archives: circuits v0.5.7 and
 rapidsnark v0.0.8, the versions LEZ v0.4.0's lockfile pins). A modified upstream tree, a failed download or lookup
 give a key no run shares (nothing restored); a stamp the tool did not write is refused (the job builds, and on GitHub

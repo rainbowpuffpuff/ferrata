@@ -502,7 +502,10 @@ class Wiring(unittest.TestCase):
                 self.assertEqual(restore["with"]["key"], f"${{{{ steps.{ident}-key.outputs.key }}}}")
                 self.assertEqual(save["with"]["key"], restore["with"]["key"])
                 self.assertEqual(save["with"]["path"], restore["with"]["path"])
-                self.assertEqual(str(save.get("if")), f"steps.{ident}-cache.outputs.cache-hit != 'true'")
+                # saved only when nothing was restored and the build stamped what it built
+                self.assertEqual(str(save.get("if")), f"steps.{ident}-cache.outputs.cache-hit != 'true' && "
+                                                      f"steps.{ident}-build.outputs.stamped == 'true'")
+                self.assertEqual([b.get("id") for b in build], [f"{ident}-build"])
                 f = files[art]
                 # an absolute directory from the key step: actions/cache refuses a path with `.` or `..` (it warns,
                 # "Cache save failed.", and the step still succeeds: run 46443596165 saved nothing that way)
@@ -527,6 +530,11 @@ class Wiring(unittest.TestCase):
         self.assertIn('art_file="$BESIDE/tmp/artifact-roundtrip-$LEZ_TAG-build.tar"', rt)
         restored = rt.split('restore "$art" "$art_file"', 1)[1].split("return 0", 1)[0]
         self.assertEqual(restored.count('fetch_native.py" check-build'), 2)  # both checks run on a restored build
+        for script, art in (("checkpoint/attestor/zone-bundle.sh", '"$ART"'), ("cli/v040/ci-roundtrip.sh", '"$ART"'),
+                            ("scripts/ci/sequencer-attest.sh", '"$art"'), ("scripts/ci/sequencer-roundtrip.sh", '"$art"')):
+            with self.subTest(script=script):  # each build path stamps what it built (an unstamped copy is never used)
+                self.assertRegex(_code((ROOT / script).read_text(encoding="utf-8")),
+                                 r'artifact_cache\.py" stamp ' + re.escape(art))
         a = (ROOT / "scripts/ci/sequencer-attest.sh").read_text(encoding="utf-8")
         self.assertIn('art_file="$BESIDE/tmp/artifact-attest-$LEZ_TAG-build.tar"', a)
         # the native-code check runs on a restored build too
@@ -628,10 +636,16 @@ class Tool(unittest.TestCase):
                 (f"{rev} linux-x86_64 release 0.4.0-rc.2 node.tar.gz {'0' * 64}", {"resolution": "source-build"}, False),
                 (f"{rev} linux-x86_64 unknown (1 lookups failed) ab", {"resolution": "source-build"}, False)):
             with self.subTest(fact=fact[41:80], resolved=resolved):
-                (keys / f"{name}.inputs").write_text(f"node lez-v0.4.0\t{json.dumps(fact)}\n")
+                (keys / f"{name}.inputs").write_text(f"node lez-v0.4.0\t{json.dumps(fact)}\n"
+                                                     f"downloads\t{json.dumps('d')}\n")
                 meta.write_text(json.dumps({"resolved_sha": rev, "target_platform": "linux-x86_64", **resolved}))
                 Path(str(f) + ".json").unlink(missing_ok=True)
-                AC.cmd_stamp(name, f, meta)
+                saved = (AC.downloads_fact, AC.node_fact)
+                AC.downloads_fact, AC.node_fact = (lambda: "d"), (lambda t, fact=fact: fact)  # unchanged since the key
+                try:
+                    AC.cmd_stamp(name, f, meta)
+                finally:
+                    AC.downloads_fact, AC.node_fact = saved
                 self.assertEqual(Path(str(f) + ".json").exists(), stamped)
 
     def test_every_kind_of_input_is_in_every_key(self):
@@ -792,6 +806,124 @@ class Tool(unittest.TestCase):
         self.assertTrue(lines["dir"].startswith("/") and ".." not in lines["dir"].split("/"), lines["dir"])
         self.assertEqual(Path(lines["dir"]), (AC.BESIDE / "tmp").resolve())
         self.assertTrue((keys / "v040-tools.key").is_file())
+
+    def test_risc0_homes_are_hashed_whole(self):
+        """Not only the executables at a toolchain's top: a guest sysroot's rlib, a nested compiler, a symlink."""
+        home = Path(self.tmp.name) / "home-x"
+        tc = home / "toolchains" / "v1.91.1-rust-x86_64-unknown-linux-gnu"
+        rlib = tc / "lib/rustlib/riscv32im-risc0-zkvm-elf/lib/libcore-x.rlib"
+        gcc = home / "toolchains" / "v2024.1.5-cpp-x86_64" / "riscv32im-linux-x86_64/bin/riscv32-unknown-elf-gcc"
+        for f in (rlib, gcc):
+            f.parent.mkdir(parents=True)
+            f.write_bytes(b"a")
+        (home / "extensions").mkdir()
+        saved = AC.risc0_homes
+        AC.risc0_homes = lambda: [home]
+        try:
+            facts = [AC.risc0_fact()]
+            rlib.write_bytes(b"b")
+            facts.append(AC.risc0_fact())
+            gcc.write_bytes(b"b")
+            facts.append(AC.risc0_fact())
+            gcc.chmod(0o755)
+            facts.append(AC.risc0_fact())
+            (tc / "lib/link").symlink_to("rustlib")
+            facts.append(AC.risc0_fact())
+            self.assertEqual(len(set(facts)), len(facts), facts)
+        finally:
+            AC.risc0_homes = saved
+
+    def test_index_flags_and_ignored_files_count_as_modified(self):
+        up = Path(self.tmp.name) / "upstream" / "lez-y"
+        up.mkdir(parents=True)
+        (up / "Cargo.toml").write_text("[package]\nname = \"a\"\n")
+        (up / ".gitignore").write_text("target/\n")
+        subprocess.run(["git", "init", "-q", str(up)], check=True)
+        subprocess.run(["git", "-C", str(up), "add", "-A"], check=True)
+        subprocess.run(["git", "-C", str(up), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "x"],
+                       check=True)
+        self.assertTrue(AC.upstream_fact("lez-y").endswith(" clean"))
+        for flag in ("--skip-worktree", "--assume-unchanged"):
+            with self.subTest(flag=flag):
+                subprocess.run(["git", "-C", str(up), "update-index", flag, "Cargo.toml"], check=True)
+                (up / "Cargo.toml").write_text("[package]\nname = \"b\"\n")
+                self.assertIn(" modified ", AC.upstream_fact("lez-y"))
+                subprocess.run(["git", "-C", str(up), "update-index", flag.replace("--", "--no-"), "Cargo.toml"], check=True)
+                subprocess.run(["git", "-C", str(up), "checkout", "-q", "--", "Cargo.toml"], check=True)
+        self.assertTrue(AC.upstream_fact("lez-y").endswith(" clean"))
+        (up / "target").mkdir()
+        (up / "target" / "x").write_text("ignored\n")
+        self.assertIn(" modified ", AC.upstream_fact("lez-y"))
+
+    def test_a_build_whose_downloads_or_node_changed_is_not_stamped(self):
+        keys = Path(os.environ["FERRATA_ARTIFACT_KEYS"])
+        keys.mkdir()
+        name = "lez-v0.4.0-bundle"
+        (keys / f"{name}.key").write_text("k\n")
+        (keys / f"{name}.inputs").write_text(f"downloads\t{json.dumps('d1')}\nnode lez-v0.4.0\t{json.dumps('n1')}\n")
+        f = Path(self.tmp.name) / "bundle.tar.zst"
+        f.write_bytes(b"b")
+        out = Path(self.tmp.name) / "github_output"
+        saved = (AC.downloads_fact, AC.node_fact)
+        os.environ["GITHUB_OUTPUT"] = str(out)
+        try:
+            for d, n, stamped in (("d1", "n1", True), ("d2", "n1", False), ("d1", "n2", False)):
+                with self.subTest(downloads=d, node=n):
+                    AC.downloads_fact, AC.node_fact = (lambda d=d: d), (lambda t, n=n: n)
+                    Path(str(f) + ".json").unlink(missing_ok=True)
+                    out.write_text("")
+                    AC.cmd_stamp(name, f)
+                    self.assertEqual(Path(str(f) + ".json").exists(), stamped)
+                    self.assertEqual("stamped=true" in out.read_text(), stamped)
+        finally:
+            AC.downloads_fact, AC.node_fact = saved
+            os.environ.pop("GITHUB_OUTPUT", None)
+
+    def test_the_downloads_fact_is_what_each_url_serves(self):
+        import io
+        import urllib.request
+        served = {}
+
+        class Answer(io.BytesIO):
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+        def urlopen(req, timeout=None):
+            return Answer(served[req.full_url])
+        saved = urllib.request.urlopen
+        urllib.request.urlopen = urlopen
+        try:
+            pins = json.loads((ROOT / "scripts/native-deps.json").read_text(encoding="utf-8"))
+            urls = [a["url"] for a in pins["archives"]]
+            AC.REPO = ROOT  # the pins are the tree's
+            for u in urls:
+                served[u] = b"one"
+            first = AC.downloads_fact()
+            self.assertEqual(len(first.splitlines()), len(urls))
+            served[urls[-1]] = b"two"
+            self.assertNotEqual(first, AC.downloads_fact())
+        finally:
+            urllib.request.urlopen = saved
+
+    def test_the_key_step_prints_each_kind_of_input(self):
+        import contextlib
+        import io
+        saved = AC.inputs
+        AC.inputs = lambda name: [("format", AC.FORMAT), ("artifact", name), ("file a 100644", "1"), ("cpu", "x86_64 adx")]
+        try:
+            err = io.StringIO()
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+                AC.cmd_key("v040-tools")
+        finally:
+            AC.inputs = saved
+        lines = err.getvalue().splitlines()
+        for kind in ("format", "artifact", "file"):
+            self.assertTrue(any(re.fullmatch(rf"artifact_cache: v040-tools: {kind}: 1 input\(s\), [0-9a-f]{{16}}", ln)
+                                for ln in lines), (kind, lines))
+        self.assertIn("artifact_cache: v040-tools: cpu: 1 input(s), x86_64 adx", lines)
 
     def test_the_key_of_an_artifact_is_its_inputs_digest(self):
         entries = [("format", AC.FORMAT), ("artifact", "x"), ("file a", "1")]
