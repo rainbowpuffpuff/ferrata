@@ -446,6 +446,16 @@ aws ssm start-session --target "$IID" --document-name AWS-StartPortForwardingSes
 export FERRATA_SEQUENCER=http://127.0.0.1:18090/rpc   # V040-LIVE-ROUNDTRIP.md §1's LEZ RPC; the CLI's gas drop is <its origin>/relayer/gas-drop
 ```
 
+Two of that runbook's reads go through Caddy and fail while it is stopped: `"$D" status` (§2.0's pre-flight and §2.3's
+first way to see the finality update: it fetches `https://$HOST/status/status.json`) and the site's `/programs.json`
+(§2.10's record). Read the host's own files instead; do not start Caddy to read them. `ferrata-status` writes
+`status.json` there every minute (its timer runs since §3.5), and `deploy-programs.sh publish` writes `programs.json`:
+
+```sh
+"$D" sh 'cat /srv/ferrata/www/status/status.json'   # in place of "$D" status
+"$D" sh 'cat /srv/ferrata/www/programs.json'         # in place of https://$HOST/programs.json
+```
+
 Besides that runbook's §2.9 checks, record these, all on Sepolia (`$VAULT` the new vault, `$PROVER` the
 `FERRATA_CHECKPOINT_PROVER` of §1/§3.7, `$SUBMIT_TX` the relayer's `submitCandidate` of the round trip's checkpoint):
 
