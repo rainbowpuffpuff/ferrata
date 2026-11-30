@@ -321,23 +321,44 @@ class PrivacyReal040TamperTests(unittest.TestCase):
         self.assert_fails("dev: check-results 5 published: results.json")
 
     def test_46_dev_shifted_uniformly_to_post_f1_gas_fails(self):
-        # Exact post-F-1 gas in dev/ used to be hidden by subtracting 44 again. No arithmetic normalization is allowed.
-        def shift_match(m):
-            values = re.sub(r"\d+", lambda d: str(int(d.group()) - 44), m.group(2))
-            return m.group(1) + values + m.group(3)
+        # Exact current gas in dev/ used to be hidden by subtracting 44 again. No arithmetic normalization is allowed.
+        # The shifts are read from the published tables (each list's figures must move by one constant), so the
+        # fixture keeps matching them when a vault-library change moves them again (F-1's -44; R.4's exits -6 on
+        # deposits and +26 on releases, ADR 0066).
+        dev_path = self.rec / "dev" / "results.json"
+        published = json.loads((self.tmp / mod.DEV_PUBLISHED / "results.json").read_text(encoding="utf-8"))["gas"]
+        dev_gas = json.loads(dev_path.read_text(encoding="utf-8"))["gas"]
+        shifts = {}
+        for key in ("deposit A by leaf index", "deposit B by leaf index", "release distinct values",
+                    "release naive distinct values"):
+            deltas = {p - d for p, d in zip(published[key], dev_gas[key])}
+            self.assertEqual((len(deltas), len(published[key])), (1, len(dev_gas[key])), key)
+            shifts[key] = deltas.pop()
+        self.assertEqual(shifts["deposit A by leaf index"], shifts["deposit B by leaf index"])
+        self.assertEqual(shifts["release distinct values"], shifts["release naive distinct values"])
+        deposit, release = shifts["deposit A by leaf index"], shifts["release distinct values"]
+        self.assertNotEqual(deposit, 0, "the published deposits are the pre-F-1 record's: nothing to hide")
 
-        for name, pattern, expected in (
-                ("results.json", r'("deposit [AB] by leaf index": \[)([^\]]*)(\])', 2),
-                ("summary.md", r"(- Ethereum gas used, deposits by leaf index \(universe A\): \[)([^\]]*)(\])", 1)):
+        def shift_by(delta):
+            def shift_match(m):
+                return m.group(1) + re.sub(r"\d+", lambda d: str(int(d.group()) + delta), m.group(2)) + m.group(3)
+            return shift_match
+
+        for name, pattern, delta, expected in (
+                ("results.json", r'("deposit [AB] by leaf index": \[)([^\]]*)(\])', deposit, 2),
+                ("results.json", r'("release (?:naive )?distinct values": \[)([^\]]*)(\])', release, 2),
+                ("summary.md", r"(- Ethereum gas used, deposits by leaf index \(universe A\): \[)([^\]]*)(\])", deposit, 1),
+                ("summary.md", r"(- Ethereum gas used, releases: distinct values \[)([^\]]*)(\])", release, 1),
+                ("summary.md", r"(\(NOut of the release statement\), \[)([^\]]*)(\] \(naive\))", release, 1)):
             path = self.rec / "dev" / name
-            text, count = re.compile(pattern).subn(shift_match, path.read_text(encoding="utf-8"))
-            self.assertEqual(count, expected)
+            text, count = re.compile(pattern).subn(shift_by(delta), path.read_text(encoding="utf-8"))
+            self.assertEqual(count, expected, (name, pattern))
             path.write_text(text, encoding="utf-8")
         cr = mod._check_results(self.tmp)
         for name in cr.FILES:
             dev = (self.rec / "dev" / name).read_text(encoding="utf-8")
-            post_f1 = (self.tmp / mod.DEV_PUBLISHED / name).read_text(encoding="utf-8")
-            self.assertEqual(cr.normalise(dev), cr.normalise(post_f1), f"fixture is not the post-F-1 {name}")
+            current = (self.tmp / mod.DEV_PUBLISHED / name).read_text(encoding="utf-8")
+            self.assertEqual(cr.normalise(dev), cr.normalise(current), f"fixture is not the current {name}")
         self.assert_fails("dev: check-results 5 published: results.json")
 
     def test_47_changed_pinned_baseline_blob_fails(self):

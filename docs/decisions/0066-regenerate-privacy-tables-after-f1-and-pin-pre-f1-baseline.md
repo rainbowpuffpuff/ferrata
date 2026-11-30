@@ -42,7 +42,7 @@ files from commit `37769a33` through git, requires their SHA-256 values to equal
 the historical record with those bytes using check 5's established proving-time normalization. The post-F-1
 publication of `d7d8cdec` was checked by GitHub's `ci-8489a055` privacy run; the one after ADR 0064 awaits a GitHub
 run at its inputs (ADR 0065). Mutation tests cover a one-unit deposit
-change, an old record shifted to post-F-1 gas, and a changed pinned baseline.
+change, an old record shifted uniformly to the current tables' gas, and a changed pinned baseline.
 
 ## Rationale and trade-offs
 
