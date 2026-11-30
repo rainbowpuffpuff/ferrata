@@ -168,10 +168,11 @@ pub const MAX_UNJUDGED: usize = 64;
 /// hashes the store and the update); the least recently served is dropped first.
 pub const MAX_KNOWN: usize = 64;
 /// `policy.join_wait_rounds`: the `Open`s read from the chain ([`Ledger::messages_to`]) judged in one round at most; the
-/// rest wait in a queue of at most [`MAX_PENDING_OPENS`] (the oldest dropped first, counted), so a long history read
-/// once (the first read after a start goes back to the follower's start) or many `Open`s in a few blocks cost a bounded
-/// amount of native checking per round. An `Open` of a period update whose next committee this updater holds nowhere
-/// yet stays queued, judged again in later rounds, until its update no longer moves the store.
+/// rest wait in queues holding at most [`MAX_PENDING_OPENS`] in total (the oldest deferred one dropped first, then the
+/// oldest unread one, counted), so a long history read once (the first read after a start goes back to the follower's
+/// start) or many `Open`s in a few blocks cost a bounded amount of native checking per round. An `Open` of a period
+/// update whose next committee this updater holds nowhere yet is deferred and judged again in later rounds, until its
+/// update no longer moves the store. Only never-examined `Open`s hold a send: a deferred one cannot hold it forever.
 pub const MAX_LEARN_PER_ROUND: usize = 64;
 /// See [`MAX_LEARN_PER_ROUND`].
 pub const MAX_PENDING_OPENS: usize = 256;
@@ -655,8 +656,12 @@ pub struct Updater {
     /// round they were read in.
     chain_seen: u64,
     chain_read: u64,
-    /// The compact updates of `Open`s read from the chain and not judged yet ([`MAX_LEARN_PER_ROUND`]).
-    pending_opens: VecDeque<Vec<u8>>,
+    /// The compact updates of `Open`s read from the chain and never examined ([`MAX_LEARN_PER_ROUND`]). These hold a
+    /// send until judged, so that a queued leading job cannot lose the pre-submit join-or-wait check.
+    unread_opens: VecDeque<Vec<u8>>,
+    /// `Open`s examined but not learned, deferred until their next committee is available or their update is moot.
+    /// These never hold a send: an applied Open with an unavailable committee must not stop the updater.
+    deferred_opens: VecDeque<Vec<u8>>,
     /// Per job, the steps the chain held once this updater's last applied step of it landed: a job whose count is still
     /// that, and which this updater does not carry, last moved by this updater's own step (it opened the job and left
     /// it, `finish_own_jobs = false`): it holds this updater back no longer. At most [`MAX_HELD`].
@@ -731,7 +736,8 @@ impl Updater {
             clock_moved_round: 0,
             chain_seen: 0,
             chain_read: 0,
-            pending_opens: VecDeque::new(),
+            unread_opens: VecDeque::new(),
+            deferred_opens: VecDeque::new(),
             own_moves: BTreeMap::new(),
             waiting_for: None,
             breaker: Breaker::default(),
@@ -1857,11 +1863,15 @@ impl Updater {
                 self.chain_seen = self.chain_seen.max(newest);
                 for m in messages {
                     if let Ok(Message::Open { update, .. }) = borsh::from_slice::<Message>(&m) {
-                        self.pending_opens.push_back(update);
+                        self.unread_opens.push_back(update);
                     }
                 }
-                while self.pending_opens.len() > MAX_PENDING_OPENS {
-                    self.pending_opens.pop_front();
+                // The cap covers both queues. Deferred entries have already been examined, so preserve the unread
+                // entries whose leading jobs have not yet had a chance to affect a send decision.
+                while self.unread_opens.len() + self.deferred_opens.len() > MAX_PENDING_OPENS {
+                    if self.deferred_opens.pop_front().is_none() {
+                        self.unread_opens.pop_front();
+                    }
                     self.metrics.opens_dropped += 1;
                 }
             }
@@ -1871,16 +1881,18 @@ impl Updater {
                 self.log(&format!("the instance's transactions could not be read: {e:#}"));
             }
         }
-        // Those still waiting for a committee go to the back, behind the `Open`s read since: however many wait, every new
-        // `Open` is judged within a few rounds.
-        let mut waiting = VecDeque::new();
+        // New, never-examined Opens come first; only an unexamined one can hide a leading job from the send check.
+        // Deferred ones use any judging capacity left. One whose committee is still unavailable goes to the back of
+        // the deferred queue, without becoming unread (and holding sends) again.
         for _ in 0..MAX_LEARN_PER_ROUND {
-            let Some(update) = self.pending_opens.pop_front() else { break };
+            let update = match self.unread_opens.pop_front().or_else(|| self.deferred_opens.pop_front()) {
+                Some(update) => update,
+                None => break,
+            };
             if !self.learn_open(ledger, store, &update) {
-                waiting.push_back(update);
+                self.deferred_opens.push_back(update);
             }
         }
-        self.pending_opens.extend(waiting);
     }
 
     /// One `Open`'s update (its compact encoding), judged on `store` ([`Updater::learn_from_chain`]): `false` when it is a
@@ -2068,6 +2080,16 @@ impl Updater {
         let own = (job.map_or(0, steps_applied), Self::rank_of(store, chosen), chosen.jid);
         let own_lands = Self::lands_of(chosen);
         let others = self.open_jobs(ledger, store, state, &chosen.jid)?;
+        // `open_jobs` judged at most MAX_LEARN_PER_ROUND Opens, unread ones first. A still-unread Open may name a job
+        // that leads this one, so no step is chosen or paid until every unread Open has been examined. An examined
+        // Open deferred for want of its committee is deliberately not included: it can remain deferred indefinitely
+        // and must not stop unrelated sends (RFP-021 R.9).
+        if !self.unread_opens.is_empty() {
+            return Ok(Some(JoinOrWait::Wait(
+                format!("{} unread Open(s) from the chain are queued to be judged", self.unread_opens.len()),
+                chosen.jid,
+            )));
+        }
         let seen = state_turn(state);
         if self.rivals.0 != seen {
             self.rivals = (seen, BTreeMap::new());

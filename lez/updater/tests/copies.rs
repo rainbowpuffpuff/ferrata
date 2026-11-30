@@ -23,9 +23,8 @@ use ferrata_updater::{
     config::{Fees, Policy},
     ledger::{HarnessLedger, Ledger, Tx},
     source::{lab_record, load_entries, Clock, Entry, Recorded, Source},
-    updater::{Instance, Plan, Step, Updater},
+    updater::{Instance, Plan, Step, Updater, MAX_LEARN_PER_ROUND},
 };
-
 
 fn key(b: u8) -> PayerKey {
     ferrata_updater::lez::payer_key([b; 32])
@@ -295,6 +294,125 @@ fn a_batch_of_copies_read_at_once_keeps_the_job_that_leads() {
         "b joins the leading job: {}",
         show(&first)
     );
+}
+
+/// More Open messages arrive in one reading than the learning bound can judge in a round. The real competing Open
+/// follows 64 decoys, so it is still queued when this updater chooses its own Open. Sending now would spend on a job
+/// that the queued Open already leads. Instead the updater holds, judges the queued Open next round and joins its job.
+#[test]
+fn a_send_waits_until_every_unread_open_is_judged() {
+    let fx = Fx::load();
+    let c = fx.new_finality_update();
+    let (kb, opener) = (key(0x88), key(0x89));
+    let mut l = HarnessLedger::new(&[kb.clone(), opener.clone()]);
+    let mut b = fx.updater("b", kb, false);
+    catch_up(&fx, &mut b, &mut l, c);
+    fx.clock.set(c + 1);
+
+    for _ in 0..MAX_LEARN_PER_ROUND {
+        let message = Message::Open { update: vec![0xff], signers: vec![] };
+        l.applied.push((l.block_id, b.inst.actor(), borsh::to_vec(&message).unwrap()));
+    }
+    let copy = copy_of(&fx.entries[c].bytes, false, &fx.config);
+    let (update, _) = decode_finality_update(&copy, &fx.config).unwrap();
+    let open = b.open_unchecked(&l, &update).unwrap();
+    let job = open.actors[1];
+    assert!(l.submit(&opener, &open, 4_800_000, 1_000_000_000).unwrap().applied);
+
+    let before = l.log.len();
+    let held = b.tick(&mut l).unwrap();
+    assert!(matches!(held, Plan::Deferred(Step::Open)), "the queued competitor was not judged: {}", show(&held));
+    assert_eq!(l.log.len(), before, "no transaction paid while an Open is unread");
+    let joined = b.tick(&mut l).unwrap();
+    assert!(
+        matches!(&joined, Plan::Send(x) if x.step == Step::Miller && x.tx.root == job),
+        "join the queued competitor: {}",
+        show(&joined)
+    );
+    assert_eq!(b.metrics.updates_from_chain, 1);
+    assert!(
+        b.metrics.tx.keys().all(|(step, _)| step != "Open"),
+        "the duplicate Open was never sent: {:?}",
+        b.metrics.tx
+    );
+}
+
+/// An applied Open whose period update moves the store but names a committee this updater has nowhere is examined,
+/// then deferred. It must not become a permanent send lock: this updater still sends its own, unrelated finality
+/// update in that same round and in later rounds while the committee remains unavailable.
+#[test]
+fn a_deferred_open_does_not_hold_sends() {
+    let fx = Fx::load();
+    let c = fx.new_finality_update();
+    let (kb, opener) = (key(0x8a), key(0x8b));
+    let mut l = HarnessLedger::new(&[kb.clone(), opener.clone()]);
+    let mut b = fx.updater("b", kb, false);
+    catch_up(&fx, &mut b, &mut l, c);
+    fx.clock.set(c + 1);
+
+    // This structurally valid update is beyond what b's sources have served; its next committee is therefore unknown.
+    // A well-formed signature for another update does not prevent Open being applied: BLS verification is Miller's
+    // later step. (Flipping an arbitrary signature byte can make the point malformed, which Open itself rejects.)
+    let p = (c + 1..fx.entries.len()).find(|&i| fx.entries[i].period_update).expect("a later period update");
+    let (mut forged, _) = decode_update(&fx.entries[p].bytes, &fx.config).unwrap();
+    let (other, _) = decode_finality_update(&fx.entries[c].bytes, &fx.config).unwrap();
+    forged.sync_aggregate.signature = other.sync_aggregate.signature;
+    let open = b.open_unchecked(&l, &forged).unwrap();
+    let outcome = l.submit(&opener, &open, 4_800_000, 1_000_000_000).unwrap();
+    assert!(outcome.applied, "the forged Open was not applied: {}", outcome.note);
+
+    let sent = b.tick(&mut l).unwrap();
+    assert!(
+        matches!(&sent, Plan::Send(x) if x.step == Step::Open && x.tx.actors[1] != open.actors[1]),
+        "an examined, deferred Open held b's own send: {}",
+        show(&sent)
+    );
+    assert!(l.log.last().is_some_and(|(_, _, out)| out.applied), "b's own Open was not applied");
+    assert_eq!(b.metrics.updates_from_chain, 0, "the forged update was not learned");
+    // The unavailable committee stays unavailable while b finishes its own job and reaches UpToDate.
+    for _ in 0..20 {
+        let before = l.log.len();
+        let next = b.tick(&mut l).unwrap();
+        if matches!(next, Plan::UpToDate) {
+            break;
+        }
+        assert!(l.log.len() > before, "deferred Open blocked b's next job step: {}", show(&next));
+    }
+    assert_eq!(b.inst.store(&l).unwrap().unwrap().finalized.slot, fx.entries[c].finalized_slot);
+}
+
+/// Residual bound: 65 distinct, genuinely applied Opens in one reading exceed the 64 judged in a round. The updater
+/// holds its own send for that round; the next examines the last one and proceeds. Every decoy was a charged Open.
+#[test]
+fn more_than_one_round_of_applied_opens_holds_sends_for_one_round() {
+    let fx = Fx::load();
+    let c = fx.new_finality_update();
+    let (kb, opener) = (key(0x8c), key(0x8d));
+    let mut l = HarnessLedger::new(&[kb.clone(), opener.clone()]);
+    let mut b = fx.updater("b", kb.clone(), false);
+    catch_up(&fx, &mut b, &mut l, c);
+    fx.clock.set(c + 1);
+
+    let before = l.log.len();
+    let mut paid = 0;
+    for k in 1..=(MAX_LEARN_PER_ROUND as u64 + 1) {
+        let (_, update) = copy_by(&fx.entries[c].bytes, &fx.config, k);
+        let open = b.open_unchecked(&l, &update).unwrap();
+        let outcome = l.submit(&opener, &open, 4_800_000, 1_000_000_000).unwrap();
+        assert!(outcome.applied, "copy {k} was not applied: {}", outcome.note);
+        assert!(outcome.fee > 0, "copy {k}'s Open cost no fee");
+        paid += outcome.fee;
+    }
+    assert_eq!(l.log.len(), before + MAX_LEARN_PER_ROUND + 1);
+    let held = b.tick(&mut l).unwrap();
+    assert!(matches!(held, Plan::Deferred(Step::Open)), "the 65th Open was not left unread: {}", show(&held));
+    assert_eq!(l.log.len(), before + MAX_LEARN_PER_ROUND + 1, "no updater send while its queue is nonempty");
+    let next = b.tick(&mut l).unwrap();
+    assert!(matches!(next, Plan::Send(_)), "the updater did not resume after judging all 65: {}", show(&next));
+    assert_eq!(b.metrics.updates_from_chain, (MAX_LEARN_PER_ROUND + 1) as u64);
+    println!("65 applied decoy Opens cost their sender {paid}; b sent no duplicate Open");
+    assert!(paid > 0);
+    assert!(b.metrics.tx.keys().all(|(step, _)| step != "Open"), "b paid no Open: {:?}", b.metrics.tx);
 }
 
 /// The in-process chain whose transactions cannot be read (`Ledger::messages_to` fails, as a backend whose block history
