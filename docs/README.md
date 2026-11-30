@@ -83,3 +83,8 @@ on, and each says what is not built.
 - [security/](security/): dated security notes; 21 November 2026: RISC Zero's Groth16 advisories and the Sepolia vaults; 27 November 2026: the [internal review of the Ethereum half](security/internal-review-2026-11-27.md) (not an audit) and [what happens if LEZ's receipt check is unsound](security/lez-receipt-unsound.md) (Security #9).
 - [history-rewrite.md](history-rewrite.md): why commit ids changed on 15 November 2026, with the table from old to
   new.
+- [history-map.tsv](history-map.tsv): why commit ids changed again on 30 November 2026 (an outside service's name
+  taken out of three commit messages and of eight files as earlier commits had them; every commit descending from the
+  first one changed, of 27 November, has a new id), with every old id and its new one. The records keep the ids that
+  were built and run, and `scripts/verify.py` reads git objects at a recorded id through this map;
+  [history-map-blobs.tsv](history-map-blobs.tsv) lets a test recompute every old id from its new commit.

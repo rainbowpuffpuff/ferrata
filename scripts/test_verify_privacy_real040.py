@@ -22,6 +22,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from verifylib import checks_privacy_real040 as mod  # noqa: E402 - registers the check
 from verifylib.core import Ctx, REGISTRY, run_check  # noqa: E402
+from verifylib.history import resolve_spec  # noqa: E402 - the pinned commit as recorded before the history rewrite
 
 SCRATCH = ROOT / ".scratch" / "verify-privacy-real040-tests"
 CID = "lez040-privacy-real"
@@ -363,7 +364,7 @@ class PrivacyReal040TamperTests(unittest.TestCase):
 
     def test_47_changed_pinned_baseline_blob_fails(self):
         # Change only a proving time in a simulated git response: check 5 would ignore it, but the sha256 pin must not.
-        target = f"{mod.PRE_F1_DEV_COMMIT}:{mod.DEV_PUBLISHED}/results.json"
+        target = resolve_spec(ROOT, f"{mod.PRE_F1_DEV_COMMIT}:{mod.DEV_PUBLISHED}/results.json")
         real_run = subprocess.run
 
         def changed_git(*args, **kwargs):

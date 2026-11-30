@@ -117,12 +117,13 @@ def _header(summary: str) -> dict:
 
 def _pre_f1_dev_files(ctx) -> dict:
     """The four pre-F-1 published tables, from pinned git blobs rather than the regenerated working-tree files."""
+    from .history import resolve_spec  # the pinned commit as recorded, read at the commit that replaced it
     git_dir = getattr(ctx, "git_dir", None) or ctx.root
     out = {}
     for name, pinned in PRE_F1_DEV_SHA256.items():
         rel = f"{DEV_PUBLISHED}/{name}"
         spec = f"{PRE_F1_DEV_COMMIT}:{rel}"
-        p = subprocess.run(["git", "show", spec], cwd=git_dir, capture_output=True)
+        p = subprocess.run(["git", "show", resolve_spec(git_dir, spec)], cwd=git_dir, capture_output=True)
         if p.returncode:
             detail = p.stderr.decode("utf-8", "replace").strip()
             raise CheckFailed(f"dev: cannot read the pre-F-1 baseline {spec}: {detail}")

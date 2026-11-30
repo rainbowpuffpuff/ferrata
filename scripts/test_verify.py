@@ -1882,5 +1882,181 @@ class Hashes(TamperCase):
         self.assertFails("acc-leaf-vectors", t)
 
 
+class HistoryMap(unittest.TestCase):
+    """docs/history-map.tsv: the ids recorded before the history rewrite of 30 November 2026 are read at the commits
+    that replaced them, by every check that reads git objects at a recorded commit (verifylib/history.py)."""
+
+    FAKE = "f0e1d2c3b4a5968778695a4b3c2d1e0f00112233"  # an old id no clone has
+
+    @classmethod
+    def setUpClass(cls):
+        cls.head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True,
+                                  check=True).stdout.strip()
+        cls.git = subprocess.run(["git", "rev-parse", "--absolute-git-dir"], cwd=ROOT, capture_output=True,
+                                 text=True, check=True).stdout.strip()
+        cls.shallow = subprocess.run(["git", "rev-parse", "--is-shallow-repository"], cwd=ROOT, capture_output=True,
+                                     text=True).stdout.strip() == "true"
+
+    def _clone_dir(self, map_text):
+        """A directory whose git objects are this clone's and whose docs/history-map.tsv is `map_text` (None: none)."""
+        SCRATCH.mkdir(parents=True, exist_ok=True)
+        d = Path(tempfile.mkdtemp(prefix="history-map-", dir=SCRATCH))
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
+        (d / ".git").write_text(f"gitdir: {self.git}\n")
+        if map_text is not None:
+            (d / "docs").mkdir()
+            (d / "docs/history-map.tsv").write_text(map_text)
+        return d
+
+    def test_the_committed_map(self):
+        from verifylib import history
+        text = (ROOT / history.HISTORY_MAP).read_text(encoding="utf-8")
+        self.assertTrue(text.startswith("# "), "the map begins with why it exists")
+        pairs = history.history_map(ROOT)
+        self.assertGreater(len(pairs), 0)
+        rows = [ln.split("\t")[0] for ln in text.splitlines() if ln and not ln.startswith("#")]
+        self.assertEqual(rows, sorted(rows), "sorted by old id")
+        self.assertFalse(set(pairs) & set(pairs.values()), "no new id is also an old one (no chains)")
+        if self.shallow:
+            self.skipTest("a shallow clone lacks the rewritten commits")
+        # A clone without every branch lacks some new commits (the side branches'); those it has are commits, and HEAD's
+        # own history is among them (its rewritten commits are rows of the map).
+        p = subprocess.run(["git", "cat-file", "--batch-check=%(objecttype)"], cwd=ROOT, capture_output=True,
+                           text=True, input="".join(f"{n}\n" for n in pairs.values()))
+        kinds = [ln.split()[-1] for ln in p.stdout.splitlines()]
+        self.assertEqual(len(kinds), len(pairs))
+        self.assertEqual({k for k in kinds if k != "missing"}, {"commit"})
+        mine = set(subprocess.run(["git", "rev-list", "HEAD"], cwd=ROOT, capture_output=True, text=True,
+                                  check=True).stdout.split())
+        self.assertTrue(mine & set(pairs.values()), "HEAD's history holds rewritten commits")
+        self.assertFalse(mine & set(pairs), "HEAD's history holds no old id")
+
+    def test_the_runs_of_record_resolve_to_commits_here(self):
+        from verifylib import history
+        if self.shallow:
+            self.skipTest("a shallow clone lacks the rewritten commits")
+        records = sorted((ROOT / "docs/port-v0.4.0").glob("ci-*/run.json"))
+        self.assertTrue(records)
+        mapped = 0
+        for rec in records:
+            sha = json.loads(rec.read_text())["run"]["head_sha"]
+            at = history.resolve(ROOT, sha)
+            mapped += at != sha
+            with self.subTest(record=str(rec.relative_to(ROOT))):
+                self.assertEqual(subprocess.run(["git", "cat-file", "-e", f"{at}^{{commit}}"], cwd=ROOT).returncode, 0)
+        self.assertGreater(mapped, 0, "the runs of record name ids from before the rewrite")
+
+    def test_a_recorded_id_is_read_at_its_new_commit(self):
+        from verifylib import checks_lez040, checks_lez040_ids, checks_lez040_runs, history
+        d = self._clone_dir(f"# test\n{self.FAKE}\t{self.head}\n")
+        bare = self._clone_dir(None)
+        for recorded in (self.FAKE, self.FAKE[:8], self.FAKE[:12].upper()):
+            with self.subTest(recorded=recorded):
+                self.assertEqual(history.resolve(d, recorded), self.head)
+                self.assertEqual(history.resolve_spec(d, recorded + ":a:b"), self.head + ":a:b")
+                self.assertTrue(checks_lez040._commit_exists(d, recorded))
+                self.assertFalse(checks_lez040._commit_exists(bare, recorded), "without the map: no such commit")
+                self.assertTrue(checks_lez040_ids._has_commit(Ctx(root=d, git_dir=d), recorded))
+                self.assertEqual(checks_lez040_ids._tree_at(Ctx(root=d, git_dir=d), recorded, ["README.md"]),
+                                 checks_lez040_ids._tree_at(Ctx(root=d, git_dir=d), self.head, ["README.md"]))
+                self.assertEqual(checks_lez040_runs._blobs_at(d, recorded, ["README.md"])["README.md"],
+                                 subprocess.run(["git", "show", "HEAD:README.md"], cwd=ROOT, capture_output=True,
+                                                text=True).stdout)
+                self.assertEqual(checks_lez040_runs._changed_since(d, recorded, self.head), [])
+        self.assertIsNone(checks_lez040_runs._changed_since(bare, self.FAKE, self.head))
+
+    def test_ids_outside_the_map_are_left_alone(self):
+        from verifylib import history
+        d = self._clone_dir(f"{self.FAKE}\t{self.head}\n")
+        for other in ("HEAD", "HEAD~1", self.head, self.head[:8], "f0e1d2c", "f0e1d2", "f0e1d2c3b4a5968778695a4b3c2d1e0f001122330",
+                      "zzzzzzzz", "lez-040-next"):
+            with self.subTest(other=other):
+                want = self.head if other == "f0e1d2c" else other  # seven digits: the shortest prefix taken
+                self.assertEqual(history.resolve(d, other), want)
+        self.assertEqual(history.resolve(self._clone_dir(None), self.FAKE), self.FAKE)
+
+    def test_every_old_id_is_its_new_commit_with_the_old_blobs_put_back(self):
+        """docs/history-map-blobs.tsv's blob ids put back into each new commit's tree (and the parents mapped back)
+        give exactly the old id the map names; the commits whose message changed are bound by their children."""
+        from verifylib import history
+        if self.shallow:
+            self.skipTest("a shallow clone lacks the rewritten commits")
+        got = history.check_map(ROOT)
+        self.assertEqual(got["problems"], [])
+        self.assertGreater(got["verified"], 0)
+        blobs, messages = history._blob_rows(ROOT)
+        self.assertEqual((len(blobs), len(messages)), (10, 3))
+        if got["absent"] == 0:
+            self.assertEqual(got["verified"] + got["by_child"], len(history.history_map(ROOT)))
+
+    def test_a_wrong_row_is_found(self):
+        """A row redirected to another commit, or a rewritten file version missing from the blob list, is reported."""
+        from verifylib import history
+        if self.shallow:
+            self.skipTest("a shallow clone lacks the rewritten commits")
+        rows = (ROOT / history.HISTORY_MAP).read_text(encoding="utf-8").splitlines()
+        blobs = (ROOT / history.HISTORY_BLOBS).read_text(encoding="utf-8")
+        _, messages = history._blob_rows(ROOT)
+        at = next(i for i, ln in enumerate(rows) if ln and not ln.startswith("#") and ln.split("\t")[0] not in messages
+                  and subprocess.run(["git", "cat-file", "-e", ln.split("\t")[1]], cwd=ROOT).returncode == 0)
+        old, new = rows[at].split("\t")
+        other = next(ln.split("\t")[1] for ln in rows[at + 1:] if ln and not ln.startswith("#")
+                     and ln.split("\t")[1] != new
+                     and subprocess.run(["git", "cat-file", "-e", ln.split("\t")[1]], cwd=ROOT).returncode == 0)
+        redirected = rows[:at] + [f"{old}\t{other}"] + rows[at + 1:]
+        d = self._clone_dir(None)
+        (d / "docs").mkdir()
+        (d / history.HISTORY_MAP).write_text("\n".join(redirected) + "\n")
+        (d / history.HISTORY_BLOBS).write_text(blobs)
+        self.assertTrue(any(p.startswith(old[:12]) for p in history.check_map(d)["problems"]))
+        d = self._clone_dir("\n".join(rows) + "\n")
+        first = next(ln for ln in blobs.splitlines() if ln and not ln.startswith(("#", "message")))
+        (d / history.HISTORY_BLOBS).write_text(blobs.replace(first + "\n", ""))
+        self.assertTrue(history.check_map(d)["problems"])
+
+    def test_the_site_manifest_reads_a_recorded_commit_through_the_map(self):
+        from verifylib import checks_hashes
+        manifest = json.loads((ROOT / checks_hashes.MANIFEST).read_text())
+        commits = {f["commit"] for f in manifest["files"] if f.get("commit")}
+        self.assertEqual(len(commits), 1, commits)
+        full = subprocess.run(["git", "rev-parse", commits.pop() + "^{commit}"], cwd=ROOT, capture_output=True,
+                              text=True, check=True).stdout.strip()
+        for f in manifest["files"]:
+            if f.get("commit"):
+                f["commit"] = self.FAKE[:8]
+        for map_text in (f"{self.FAKE}\t{full}\n", None):
+            d = self._clone_dir(map_text)
+            (d / checks_hashes.MANIFEST).parent.mkdir(parents=True)
+            (d / checks_hashes.MANIFEST).write_text(json.dumps(manifest))
+            r = run_check(REGISTRY["site-manifest-git"], Ctx(root=d, git_dir=d))
+            if map_text:
+                self.assertEqual(r.status, "PASS", r.lines)
+                self.assertIn(f"(commits {self.FAKE[:8]})", r.lines[0])
+            else:
+                self.assertEqual(r.status, "SKIP", r.lines)
+                self.assertIn(f"lacks 1 commit(s) the manifest names ({self.FAKE[:8]}", r.lines[0])
+
+    def test_a_malformed_or_ambiguous_map_is_refused(self):
+        from verifylib import history
+        from verifylib.core import CheckFailed
+        twin = self.FAKE[:7] + "0" * 33
+        cases = {
+            "not two ids": (f"{self.FAKE}\n", "not an old and a new full commit id"),
+            "spaces": (f"{self.FAKE} {self.head}\n", "not an old and a new full commit id"),
+            "short": (f"{self.FAKE[:12]}\t{self.head}\n", "not an old and a new full commit id"),
+            "upper case": (f"{self.FAKE.upper()}\t{self.head}\n", "not an old and a new full commit id"),
+            "to itself": (f"{self.FAKE}\t{self.FAKE}\n", "maps to itself"),
+            "twice": (f"{self.FAKE}\t{self.head}\n{self.FAKE}\t{self.head}\n", "twice"),
+            "a chain": (f"{self.FAKE}\t{'e' * 40}\n{'e' * 40}\t{self.head}\n", "a chain"),
+        }
+        for name, (text, why) in cases.items():
+            with self.subTest(name), self.assertRaisesRegex(CheckFailed, why):
+                history.resolve(self._clone_dir(text), self.FAKE)
+        d = self._clone_dir(f"{self.FAKE}\t{self.head}\n{twin}\t{self.head}\n")
+        with self.assertRaisesRegex(CheckFailed, "begins 2 old ids"):
+            history.resolve(d, self.FAKE[:7])
+        self.assertEqual(history.resolve(d, self.FAKE[:8]), self.head)  # one digit more names one
+
+
 if __name__ == "__main__":
     unittest.main()

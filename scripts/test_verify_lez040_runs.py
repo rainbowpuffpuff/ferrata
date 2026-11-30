@@ -20,6 +20,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from verifylib import checks_lez040_runs  # noqa: E402 - registers the checks
 from verifylib.core import Ctx, REGISTRY, run_check  # noqa: E402
+from verifylib.history import resolve, resolve_spec  # noqa: E402 - pinned ids recorded before the history rewrite
 
 SCRATCH = ROOT / ".scratch" / "verify-lez040-runs-tests"
 STANDALONE = "lez040-run-standalone"
@@ -825,7 +826,7 @@ class Lez040CiSequencerRunTamperTests(unittest.TestCase):
     def test_the_checkouts_record_instead_of_the_runs(self):
         import subprocess
         def edit(root):
-            old = subprocess.run(["git", "show", "82594a81:e2e/runs/ci-zone-v040/standalone/facts.json"], cwd=ROOT,
+            old = subprocess.run(["git", "show", resolve_spec(ROOT, "82594a81:e2e/runs/ci-zone-v040/standalone/facts.json")], cwd=ROOT,
                                  capture_output=True, check=True).stdout
             (root / self.BASE / self.ZONE / "standalone/facts.json").write_bytes(old)
             self._repin(root, f"{self.ZONE}/standalone/facts.json")
@@ -888,7 +889,11 @@ class Lez040CiZoneTamperTests(unittest.TestCase):
         self.assertTrue(any(contains.casefold() in ln.casefold() for ln in r.lines), r.lines)
 
     def test_01_passes(self):
-        self.assertEqual(run_check(REGISTRY[self.CID], Ctx(root=ROOT, git_dir=ROOT)).status, "PASS")
+        r = run_check(REGISTRY[self.CID], Ctx(root=ROOT, git_dir=ROOT))
+        self.assertEqual(r.status, "PASS", r.lines)
+        # the run's commit, recorded before the history rewrite, is read at the commit that replaced it: every input
+        # of the job is compared there, none "not comparable here"
+        self.assertFalse([ln for ln in r.lines if "not comparable here" in ln], r.lines)
         self.assertEqual(self._result().status, "PASS")
 
     def test_a_step_failed(self):
@@ -1016,7 +1021,7 @@ class Lez040CiGatesTamperTests(unittest.TestCase):
                 (shutil.copytree if source.is_dir() else shutil.copy2)(source, target)
             if at:
                 for wf in (".github/workflows/ci.yml", ".github/workflows/sequencer.yml"):
-                    (root / wf).write_bytes(subprocess.run(["git", "show", f"{at}:{wf}"], cwd=ROOT, capture_output=True,
+                    (root / wf).write_bytes(subprocess.run(["git", "show", f"{resolve(ROOT, at)}:{wf}"], cwd=ROOT, capture_output=True,
                                                            check=True).stdout)
             _shown(root)
             if edit:
@@ -1161,7 +1166,7 @@ class Lez040CiGatesTamperTests(unittest.TestCase):
         self.assertIsNone(got["scripts"])
         self.assertIsNone(got["no/such/file"])
         for rel in ("README.md", ".github/workflows/ci.yml"):
-            want = subprocess.run(["git", "show", f"{self.PIN}:{rel}"], cwd=ROOT, capture_output=True, text=True).stdout
+            want = subprocess.run(["git", "show", f"{resolve(ROOT, self.PIN)}:{rel}"], cwd=ROOT, capture_output=True, text=True).stdout
             self.assertEqual(got[rel], want, rel)
 
     def test_a_passing_box_run_at_this_tree_qualifies(self):
@@ -1400,7 +1405,7 @@ class Lez040CiGatesCacheAndFilterTests(unittest.TestCase):
         """The v0.4.0 jobs of this ci.yml, cache and filter left out, as at the box run of record (992bdab0)."""
         import subprocess
         from verifylib import checks_lez040_runs as R
-        then = subprocess.run(["git", "show", "992bdab0:.github/workflows/ci.yml"], cwd=ROOT, capture_output=True,
+        then = subprocess.run(["git", "show", resolve_spec(ROOT, "992bdab0:.github/workflows/ci.yml")], cwd=ROOT, capture_output=True,
                               text=True)
         if then.returncode:
             self.skipTest("992bdab0 is not in this clone")

@@ -34,14 +34,16 @@ def site_manifest_git(ctx):
     files = m["files"]
     want = [f for f in files if f.get("commit") and f.get("repo_path")]
     cwd = _git(ctx)
+    from .history import resolve  # a commit named before the history rewrite, read at the commit that replaced it
+    at = {f["commit"]: resolve(cwd, f["commit"]) for f in want}
     have = subprocess.run(["git", "cat-file", "--batch-check"], cwd=cwd, capture_output=True, text=True,
-                          input="".join(f"{f['commit']}\n" for f in want)).stdout.splitlines()
-    missing = sorted({ln.split()[0] for ln in have if ln.endswith(" missing")})
+                          input="".join(f"{at[f['commit']]}\n" for f in want)).stdout.splitlines()
+    missing = sorted({f["commit"] for f, ln in zip(want, have) if ln.endswith(" missing")})  # one line per query
     if missing:
         raise Skipped(f"this clone lacks {len(missing)} commit(s) the manifest names ({missing[0][:12]}…): a shallow "
                       "clone? `git fetch --unshallow` and run again")
     p = subprocess.run(["git", "cat-file", "--batch"], cwd=cwd, capture_output=True,
-                       input="".join(f"{f['commit']}:{f['repo_path']}\n" for f in want).encode())
+                       input="".join(f"{at[f['commit']]}:{f['repo_path']}\n" for f in want).encode())
     out = p.stdout
     pos = 0
     problems = []

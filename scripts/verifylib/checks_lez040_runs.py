@@ -19,6 +19,7 @@ from pathlib import Path
 
 from . import lez040
 from .core import CheckFailed, Skipped, check, command, fail_if, run_script
+from .history import resolve  # ids recorded before the history rewrite, read at the commits that replaced them
 
 STANDALONE = "e2e/runs/zone-v040-standalone-1"
 FOUR_KEYS = "e2e/runs/zone-v040-four-keys-1"
@@ -1107,7 +1108,8 @@ def _gh_sequencer_job(ctx, base: str, name: str, job: dict, raw: str, sha: str, 
     import subprocess
     artifact, rundir, written, printed = GH_SEQ_JOBS[name]
     git_dir = getattr(ctx, "git_dir", None) or ctx.root
-    then = subprocess.run(["git", "show", f"{sha}:.github/workflows/sequencer.yml"], cwd=git_dir, capture_output=True,
+    at = resolve(git_dir, sha)
+    then = subprocess.run(["git", "show", f"{at}:.github/workflows/sequencer.yml"], cwd=git_dir, capture_output=True,
                           text=True)
     if then.returncode != 0:
         problems.append(f"{base}: {name}: sequencer.yml at {sha[:8]} is not in this clone")
@@ -1136,7 +1138,7 @@ def _gh_sequencer_job(ctx, base: str, name: str, job: dict, raw: str, sha: str, 
         problems.append(f"{base}: {name}: no records of the job ({rec})")
         return f"{name}: not checked"
     for rel in written:
-        old = subprocess.run(["git", "show", f"{sha}:{rundir}/{rel}"], cwd=git_dir, capture_output=True)
+        old = subprocess.run(["git", "show", f"{at}:{rundir}/{rel}"], cwd=git_dir, capture_output=True)
         mine = ctx.path(f"{rec}/{rel}")
         if not mine.is_file():
             problems.append(f"{rec}: no {rel}")
@@ -1330,7 +1332,8 @@ def _ci_zone_record(ctx, rel: str):
     if commit:
         git_dir = getattr(ctx, "git_dir", None) or ctx.root
         for inp in CI_ZONE_JOB_INPUTS:
-            then = subprocess.run(["git", "show", f"{commit.group(1)}:{inp}"], cwd=git_dir, capture_output=True, text=True)
+            then = subprocess.run(["git", "show", f"{resolve(git_dir, commit.group(1))}:{inp}"], cwd=git_dir,
+                                  capture_output=True, text=True)
             now = ctx.root / inp
             if then.returncode != 0 or not now.is_file():
                 changed.append(f"{inp} (not comparable here)")
@@ -1669,7 +1672,7 @@ def _docs_named_by_code(git_dir, head: str | None = None) -> tuple:
     `docs/...` inside a quoted string on a line that is not a comment, in those trees' files other than Markdown, records
     and NOT_READ_FILES (the CI checkers' own tests and map, which no v0.4.0 job runs). In HEAD's tree, or `head`'s."""
     import subprocess
-    rev = head or "HEAD"
+    rev = resolve(git_dir, head) if head else "HEAD"
     out = subprocess.run(["git", "grep", "-h", "-I", "-E", r"[\"'][^\"' ]*docs/[A-Za-z0-9_./-]+", rev, "--", *CODE_TREES,
                           ":!*.md", ":!*.json", ":!*.txt", ":!*.log", ":!*.tsv", ":!*.jsonl", ":!*.toml",
                           *(f":!{f}" for f in NOT_READ_FILES)],  # (files no job reads name no doc a job reads)
@@ -1699,6 +1702,7 @@ def _changed_since(git_dir, commit: str, head: str | None = None) -> list | None
     """Paths a v0.4.0 job may read that differ between the run's commit and this tree (HEAD and what is uncommitted;
     given `head`, that commit's tree alone); None: the commit is not in this clone."""
     import subprocess
+    commit, head = resolve(git_dir, commit), (resolve(git_dir, head) if head else head)
     if subprocess.run(["git", "cat-file", "-e", f"{commit}^{{commit}}"], cwd=git_dir, capture_output=True).returncode:
         return None
     committed = subprocess.run(["git", "diff", "--name-only", "-z", "--no-renames", commit, head or "HEAD"],
@@ -1739,6 +1743,7 @@ from .checks_lez040_ids import GUEST_RUSTC, GUEST_RUSTC_CACHE_HOOK, GUEST_RUSTC_
 def _guest_rustc_hook_only(git_dir, commit: str, head: str | None = None) -> bool:
     import os
     import subprocess
+    commit, head = resolve(git_dir, commit), (resolve(git_dir, head) if head else head)
     then = subprocess.run(["git", "show", f"{commit}:{GUEST_RUSTC}"], cwd=git_dir, capture_output=True, text=True)
     mode = subprocess.run(["git", "ls-tree", commit, "--", GUEST_RUSTC], cwd=git_dir, capture_output=True, text=True)
     if head:  # the file as `head`'s tree has it
@@ -1809,6 +1814,7 @@ def _blobs_at(git_dir, commit: str, paths: list) -> dict:
     """The text of each of `paths` in `commit`'s tree (None for a file that is not UTF-8 text), read with one
     `git cat-file --batch` for those not read before (a commit's files do not change)."""
     import subprocess
+    commit = resolve(git_dir, commit)
     cache = _BLOBS.setdefault((str(git_dir), commit), {})
     wanted = [p for p in paths if p not in cache]
     if wanted:
@@ -1851,6 +1857,7 @@ def _named_by_code(git_dir, wf_text: str, jobs: tuple, paths: list, trees: tuple
     trees = trees or CI_YML_TREES
     roots = [t.rstrip("/") for t in trees]
     if head:  # the tree at `head`: its paths under the trees (a pathspec's match: the path, or a path below it)
+        head = resolve(git_dir, head)
         listed = [f for f in subprocess.run(["git", "ls-tree", "-r", "-z", "--name-only", head], cwd=git_dir,
                                             capture_output=True, text=True).stdout.split("\0")
                   if any(f == r or f.startswith(r + "/") for r in roots)]
@@ -1926,6 +1933,7 @@ def ci_gates(ctx):
     # Tests only (the command line never sets it): the commit whose tree is under check instead of HEAD and the working
     # tree, with ctx.root holding that commit's workflows (a fixture pinned to the commit its runs of record stand for).
     head = getattr(ctx, "git_head", None)
+    head = resolve(git_dir, head) if head else head
     problems, lines = [], []
     runs = _gate_runs(ctx)
     filtered = {}
@@ -1957,18 +1965,19 @@ def ci_gates(ctx):
             for rel, commit, outcomes in runs:
                 if not outcomes.get(name):
                     continue
-                then = subprocess.run(["git", "show", f"{commit}:{wf}"], cwd=git_dir, capture_output=True, text=True)
+                at = resolve(git_dir, commit)  # the run's commit as GitHub ran it, read at the commit that replaced it
+                then = subprocess.run(["git", "show", f"{at}:{wf}"], cwd=git_dir, capture_output=True, text=True)
                 if then.returncode != 0:
                     why.append(f"{rel}: commit {commit[:8]} not in this clone")
                     continue
                 if any(_job_spec_steps(then.stdout, j) != _job_spec_steps(text, j) for j in (job,) + PARSED_JOBS.get(job, ())):
                     why.append(f"{rel}: the job's steps (or a job its code parses) changed since {commit[:8]}")
                     continue
-                if subprocess.run(["git", "merge-base", "--is-ancestor", commit, head or "HEAD"], cwd=git_dir,
+                if subprocess.run(["git", "merge-base", "--is-ancestor", at, head or "HEAD"], cwd=git_dir,
                                   capture_output=True).returncode:
                     why.append(f"{rel}: {commit[:8]} is not an ancestor of this tree")
                     continue
-                changed = _changed_since(git_dir, commit, head)
+                changed = _changed_since(git_dir, at, head)
                 if changed:  # files outside the trees the workflow's v0.4.0 jobs build count only if their code names them
                     trees, jobs = (CI_YML_TREES, CI_YML_JOBS) if wf.endswith("ci.yml") else (_seq_trees(job), SEQ_JOBS)
                     outside = [f for f in changed if not f.startswith(trees)]

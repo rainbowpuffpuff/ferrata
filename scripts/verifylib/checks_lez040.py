@@ -785,7 +785,8 @@ def _command_runs_somewhere(ctx, command: str) -> bool:
 
 
 def _commit_exists(git_dir: Path, commit: str) -> bool:
-    p = subprocess.run(["git", "cat-file", "-e", f"{commit}^{{commit}}"], cwd=git_dir,
+    from .history import resolve  # an id recorded before the history rewrite, read at the commit that replaced it
+    p = subprocess.run(["git", "cat-file", "-e", f"{resolve(git_dir, commit)}^{{commit}}"], cwd=git_dir,
                        capture_output=True, text=True)
     return p.returncode == 0
 

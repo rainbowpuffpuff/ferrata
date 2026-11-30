@@ -1,0 +1,17 @@
+# The file versions the history rewrite of 30 November 2026 changed: the old blob id, a tab, the new blob id; and
+# `message`, a tab, the old id of each commit whose message it changed. Trees hold blob ids, not text: with these and
+# docs/history-map.tsv, scripts/verifylib/history.py check_map recomputes every rewritten commit's old id from its new
+# commit (test_verify.py HistoryMap). A changed message cannot be recomputed; its commit's old id is bound by a child's.
+1829a642bfb6fce8c7a3b206c7e1a2721a866148	279eab7f24f40f5c1910124e4d7b43d6baf541f9
+18745ae5122e7c02486930c3752115abff0904b0	d339fc874689486b7664d2745e18b88331c1ec3a
+2694f09884ef2263e34902a35f30ff6f4cfbfac0	bdb5ce11238e3c8b005cef8b6e701d8ac1132d4c
+58816bce0da699db4b04378760607444206a3600	9165a041cac62cad6132a62d0e0630212fe54fa5
+614eddb8ff6672cd5da1b2d892c9b941859d518e	7a53f0b56e46fdca321734f444277310b2404c57
+709777820f2cfd9038eb056af1c257b937ad9e59	d979f1cf3b6962895e30c3af53e3f7e46e1eb4b8
+7d8b5e87d7445c5c5d997c08934a6f17e71bc668	12c02bb7cfbab2544a07cade0aa02b17612311ba
+a404bab42fb6751c22b0486578ec9ab6debe0350	cedd94a8c5889155f144e3c059dfe02922bc1cc9
+e2a0a9fd4df52f2bba46e03467bdedc39b3b8fa8	dacfe19ebbff221c570c1d1122408740fc9427bb
+fd0651a3a2777f45029fb25898922b87db413030	6348ff2c774b6fe2bb786f5eb08d98886ee6a20d
+message	34a6c41c61a8bb6effc194d3128d54a484a0f984
+message	7014fa51937ea055edcd2bb5b70011ed411fc09d
+message	ab9737824b3e3d57a4cd88c2ad153e65fbd60d97

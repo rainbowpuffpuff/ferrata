@@ -225,7 +225,9 @@ def _superseded(rec: Path, problems: list) -> dict | None:
 
 
 def _has_commit(ctx, commit: str) -> bool:
-    p = subprocess.run(["git", "cat-file", "-e", f"{commit}^{{commit}}"], cwd=_git(ctx), capture_output=True)
+    from .history import resolve  # an id recorded before the history rewrite, read at the commit that replaced it
+    p = subprocess.run(["git", "cat-file", "-e", f"{resolve(_git(ctx), commit)}^{{commit}}"], cwd=_git(ctx),
+                       capture_output=True)
     return p.returncode == 0
 
 
@@ -248,7 +250,9 @@ def _tree_at(ctx, commit: str, paths: list) -> dict:
     """{path: blob} of the files under `paths` at `commit`, from the repository's git objects."""
     if not _has_commit(ctx, commit):
         raise Skipped(f"this clone lacks commit {commit[:12]} the record names (`git fetch` and run again)")
-    p = subprocess.run(["git", "ls-tree", "-r", "-z", commit, "--"] + paths, cwd=_git(ctx), capture_output=True)
+    from .history import resolve
+    p = subprocess.run(["git", "ls-tree", "-r", "-z", resolve(_git(ctx), commit), "--"] + paths, cwd=_git(ctx),
+                       capture_output=True)
     if p.returncode != 0:
         raise CheckFailed(f"git ls-tree {commit[:12]} failed: {p.stderr.decode().strip()[-200:]}")
     out = {}
@@ -564,6 +568,10 @@ def lez040_image_ids(ctx):
     return lines
 
 
+# Known gap since the history rewrite of 30 November 2026: scripts/verify-lez040-ids.sh checks out each record's
+# ferrata_commit as recorded, and both records name rewritten commits (docs/history-map.tsv), so this rebuild stops
+# with "this clone lacks commit". The script needs to check out history.resolve(ferrata_commit) instead; it is left as
+# it is until sequencer.yml's jobs are run again, because their gate (lez040-ci-gates) counts every scripts/ file.
 command(id="lez040-image-ids-rebuild", family="hash", mode="offline", tier="tests", timeout=3600, evidence=(302,),
         needs=("bash", "git", "cargo", "python3"), argv=("bash", "scripts/verify-lez040-ids.sh"),
         title="The v0.4.0 image-id records rebuilt from source: each recorded guest's id and binary equal",
