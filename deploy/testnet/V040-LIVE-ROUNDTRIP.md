@@ -157,13 +157,18 @@ known up to the vault's leaf count, which the claim needs too. The importer time
 command's hour) until both cover the deposit's leaf `LEAF` (§2.1):
 
 ```sh
-"$D" sh 'L=/var/log/ferrata/bridge-import.log; for i in $(seq 1 55); do r=$(sed -n "s/^done: bridge-import at leaf count \([0-9]*\) .*/\1/p" $L | tail -n 1); f=$(sed -n "s/^done: bridge-fees at leaf count \([0-9]*\) .*/\1/p" $L | tail -n 1); [ "${r:-0}" -gt '"$LEAF"' ] && [ "${f:-0}" -gt '"$LEAF"' ] && break; sleep 60; done; echo "root to leaf count ${r:-none}, fees to ${f:-none}"; cat /var/lib/ferrata/bridge/lez-import/bridge-import-n$r/tx/bridge-import/*.result.json /var/lib/ferrata/bridge/lez-import/bridge-fees-n$f/tx/bridge-fees/*.result.json'
+"$D" sh 'S=/var/lib/ferrata/bridge/lez-import; n() { for d in $S/$1-n*; do [ -s $d/tx/$1/00.result.json ] && echo "${d##*-n}"; done | grep -E "^[0-9]+$" | sort -n | tail -n 1; }; for i in $(seq 1 55); do r=$(n bridge-import); f=$(n bridge-fees); [ "${r:-0}" -gt '"$LEAF"' ] && [ "${f:-0}" -gt '"$LEAF"' ] && break; sleep 60; done; [ "${r:-0}" -gt '"$LEAF"' ] && [ "${f:-0}" -gt '"$LEAF"' ] && echo "imported: root to leaf count $r, fees to $f" && cat $S/bridge-import-n$r/tx/bridge-import/00.result.json $S/bridge-fees-n$f/tx/bridge-fees/00.result.json || echo "STOP: no import past leaf '"$LEAF"' within 55 minutes (root: ${r:-none}, fees: ${f:-none})"' | tee import-results.txt
+for h in $(grep -o '"hash": *"[0-9a-fx]*"' import-results.txt | grep -o '[0-9a-f]\{64\}'); do wait_lez "$h" import; done
 ```
 
-Both leaf counts above `LEAF` and both results `"status": "applied"` (each result names its LEZ transaction's hash and
-block; keep them), and the sequencer agrees (`wait_lez <hash> import-root`, `wait_lez <hash> import-fees`, each
-printing `applied`): the deposit is importable. Neither within the 55 minutes: check that Sepolia finalized `B` (§2.2) and
-the instance's newest record (§2.3) before running it again.
+The gate reads what the importer keeps for each import it sent and settled, not its log: a store per stage and leaf
+count (`bridge-import-n<N>/`, `bridge-fees-n<N>/`) with the transaction's settled result (`tx/<stage>/00.result.json`),
+under this zone's `/var/lib/ferrata/bridge` (V040-REDEPLOY.md moves rc3's aside; the log stays, with rc3's `done:` lines
+in it until it rotates). `imported:` with both leaf counts above `LEAF`, both results `"status": "applied"` (each names
+its LEZ transaction's hash and block; keep `import-results.txt`), and the sequencer's own receipt for both (`wait_lez`,
+`import applied` twice): the deposit is importable; §2.5's claim plan then shows it under root(cid, n) with n above
+`LEAF`, read from the zone. `STOP`: check that Sepolia finalized `B` (§2.2) and the instance's newest record (§2.3)
+before running it again.
 
 To import by hand instead (a demonstration of the step), stop the timer first and let a run of it that is under way end
 (it is not killed: a run cut between its send and its record leaves the next one to find out what applied), keep it

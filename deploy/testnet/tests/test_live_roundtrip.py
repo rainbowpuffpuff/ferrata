@@ -7,7 +7,9 @@
 - §2.4's wait for a timer run under way (the host command as the runbook writes it, with a stand-in systemctl): it waits
   while the oneshot service is `activating` and goes on at `inactive` or `failed`;
 - §2.0's read of the running relayer's ceiling from its process environment (a stand-in relayer process): the value
-  set, the built-in default when none is, and a relayer that is not running.
+  set, the built-in default when none is, and a relayer that is not running;
+- §2.4's gate on the importer's stores (a stand-in lez-import directory): stores past the deposit's leaf with results
+  pass; stores at or below it, a store without its result, one stage only, or `done:` lines in a log do not.
 Run: python3 -I deploy/testnet/tests/test_live_roundtrip.py"""
 import os
 import pathlib
@@ -166,6 +168,45 @@ with tempfile.TemporaryDirectory(prefix="test-live-roundtrip-", dir=HERE) as d:
         check(f"the relayer's ceiling {label}: {want}", out.strip() == want, out)
     rc, out = bash(cmd, {"PATH": path, "FAKE_PID": "0"})
     check("no relayer running (MainPID 0): says so", out.strip() == "the relayer is not running", out)
+
+# §2.4: the gate reads the importer's stores (a second reviewer, round 2 L-4: not the log, which keeps rc3's `done:`
+# lines after the redeploy and rotates). The host command as written, its store directory moved into a scratch tree.
+cmd = remote("S=/var/lib/ferrata/bridge/lez-import;")
+check("§2.4's host command that waits for the importer's stores is in the runbook", bool(cmd) and "$LEAF" in cmd)
+with tempfile.TemporaryDirectory(prefix="test-live-roundtrip-", dir=HERE) as d:
+    d = pathlib.Path(d)
+    (d / "bin").mkdir()
+    (d / "bin" / "sleep").write_text("#!/bin/sh\nexit 0\n")
+    (d / "bin" / "sleep").chmod(0o755)
+    st = d / "lez-import"
+    moved = cmd.replace("S=/var/lib/ferrata/bridge/lez-import;", f"S={st};", 1)
+
+    def store(stage, n, result=True):
+        t = st / f"{stage}-n{n}" / "tx" / stage
+        t.mkdir(parents=True, exist_ok=True)
+        if result:
+            (t / "00.result.json").write_text('{\n  "hash": "' + f"{n:02x}" * 32 + '",\n  "status": "applied"\n}\n')
+
+    for label, stores, log, want in (
+        ("both stages past the leaf", [("bridge-import", 4), ("bridge-fees", 4)], "", "imported: root to leaf count 4, fees to 4"),
+        ("the newest of several", [("bridge-import", 1), ("bridge-import", 5), ("bridge-fees", 2), ("bridge-fees", 5)], "",
+         "imported: root to leaf count 5, fees to 5"),
+        ("stores at or below the leaf (an older deposit's)", [("bridge-import", 3), ("bridge-fees", 3)], "", "STOP"),
+        ("the root only", [("bridge-import", 4)], "", "STOP"),
+        ("a store without its result", [("bridge-import", 4), ("bridge-fees", 4, False)], "", "STOP"),
+        ("no store, rc3's done: lines in a log", [], "done: bridge-import at leaf count 9 (store x)\ndone: bridge-fees at leaf count 9 (store y)\n", "STOP"),
+    ):
+        import shutil
+        shutil.rmtree(st, ignore_errors=True)
+        st.mkdir()
+        for args in stores:
+            store(*args)
+        (d / "bridge-import.log").write_text(log)
+        rc, out = bash(moved, {"PATH": f"{d / 'bin'}:{os.environ.get('PATH', '/usr/bin:/bin')}", "LEAF": "3"})
+        ok = out.startswith(want) if want != "STOP" else out.startswith("STOP: no import past leaf 3")
+        if want.startswith("imported"):
+            ok = ok and out.count('"status": "applied"') == 2
+        check(f"§2.4 gate, {label}: {want}", ok, out[:300])
 
 print(f"{'FAILED ' + str(len(FAILED)) if FAILED else 'all passed'}")
 sys.exit(1 if FAILED else 0)
