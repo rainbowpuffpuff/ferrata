@@ -132,6 +132,10 @@ pub struct Store {
     /// `revoke:<index>`): looked at every poll, replaced at their nonce while unmined (an independent review's H1).
     #[serde(default)]
     pub inflight: BTreeMap<String, InFlight>,
+    /// Why the checkpoint pause is wanted and not yet seen on the vault (a state cancelled `--pause-after-cancels`
+    /// times): asked for at every poll until it is mined or the vault is paused already.
+    #[serde(default)]
+    pub pause_wanted: Option<String>,
     /// The lowest final height across the node views, and the chain time it last rose (stall watch).
     pub final_height: u64,
     pub final_height_since: u64,

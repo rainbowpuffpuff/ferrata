@@ -125,7 +125,10 @@ target/release/monitor run --rpc http://127.0.0.1:8545 --vault 0x… --chain-id 
   `started`, `stopped`, `candidate-passed`, `candidate-waiting`, `cancelled`, `cancel-failed`, `late`,
   `would-cancel`, `blind`, `candidate-resubmitted`, `persistent-candidate`, `paused`, `would-pause`,
   `final-tier-stalled`, `finalized-wrong`, `revoked`, `revoke-failed`, `checkpoints-revoked`,
-  `attestation-finding`, `node-unreadable`, `rpc-read-disagreement`, `cancellation-undone`, `poll-failed`, `alert-undelivered`.
+  `attestation-finding`, `node-unreadable`, `rpc-read-disagreement`, `cancellation-undone`, `poll-failed`, `alert-undelivered`;
+  for the plain path's transactions `transaction-sent` (info), `transaction-replaced`, `transaction-reverted` and
+  `transaction-nonce-taken` (warnings), `transaction-at-fee-ceiling`, `transaction-drive-failed` and `pause-failed`
+  (critical); for revocations and finalisations `revocation-undone` (critical) and `finalization-replaced` (warning).
   - An alert the log or the alert command did not take (a failed write, a command that failed or hung) stays in the
     state file and is tried again after 15 s, 30 s, ... at most 10 minutes, until both took it once; after three
     failed attempts `alert-undelivered` is written to standard error and the log.
@@ -141,13 +144,18 @@ target/release/monitor run --rpc http://127.0.0.1:8545 --vault 0x… --chain-id 
     the cancellations before it.
   - An OS lock on `<state>.lock` allows one monitor per state file. The lock is released when the
     process ends, even by SIGKILL.
-  - A plain transaction (a cancellation, the pause, a revocation) is broadcast and kept in the state file; the
-    poll does not wait for its receipt, so the next candidate is decided at once. Every poll looks for the
-    receipt; one unmined for 24 s is replaced at its own nonce, the same call with both fee fields 12.5% higher
-    (or the node's estimate, if higher), up to `--max-fee-per-gas` (1,000 gwei; `transaction-at-fee-ceiling`,
-    critical, when no room is left). A reverted transaction, or one whose nonce another transaction of the key
-    took, is dropped and the duty decided again. Through Logos Core (`--send-via logos`) the module chooses the
-    fees and the poll still waits for its receipt, at most `--tx-timeout` (180 s).
+  - A plain transaction (a cancellation, the pause, a revocation) is signed by the monitor and kept in the state
+    file before it is sent, so a send whose answer is lost, or a crash, leaves it known; the poll does not wait
+    for its receipt, so the next candidate is decided at once, and a new transaction never takes the nonce of one
+    still kept. Every poll looks for the receipt: one the node does not know (a failed send, a dropped
+    transaction) is sent again as it is after 12 s; one unmined for 24 s is replaced at its own nonce, the same call
+    with both fee fields 12.5% higher (or the node's estimate, if higher), up to `--max-fee-per-gas` (1,000 gwei;
+    `transaction-at-fee-ceiling`, critical, when no room is left). A reverted transaction, or one whose nonce
+    another transaction of the key took, is dropped and the duty decided again; the checkpoint pause, once
+    wanted, is asked for at every poll until it is mined or the vault is paused. A look, resend or replacement that
+    fails is `transaction-drive-failed` (critical, at most once per duty and 5 minutes). Through Logos Core
+    (`--send-via logos`) the module chooses the fees and the poll still waits for its receipt, at most
+    `--tx-timeout` (180 s).
 - **Offline verdict.** `monitor check --rule B --candidate c.json --node file:view.json --now T`
   prints the verdict.
 

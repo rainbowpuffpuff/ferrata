@@ -173,6 +173,7 @@ fn ctx_over(name: &str, provider: alloy::providers::DynProvider) -> (Ctx, std::p
             tx_timeout: Duration::ZERO,
             logos: None,
             max_fee_per_gas: crate::chain::DEFAULT_MAX_FEE_PER_GAS,
+            wallet: None,
         },
         alerts: Alerts { log: Some(log.clone()), ..Alerts::default() },
         store,
@@ -613,10 +614,21 @@ fn conflicting_view() -> NodeView {
 /// What the stand-in chain below holds: every raw transaction broadcast, and whether its blocks are mined.
 #[derive(Default)]
 struct Mempool {
-    /// (hash, nonce, maxFeePerGas, maxPriorityFeePerGas, input) of every eth_sendRawTransaction, in order.
+    /// (hash, nonce, maxFeePerGas, maxPriorityFeePerGas, input) of every eth_sendRawTransaction the node accepted.
     sent: Vec<(B256, u64, u128, u128, String)>,
+    /// The node's answer to eth_getTransactionByHash for each accepted transaction.
+    known: std::collections::BTreeMap<B256, Value>,
     /// Hashes mined, each in its own block from 50 on, and the account's mined transaction count.
     mined: Vec<B256>,
+    /// Transactions of the same key mined elsewhere (they take nonces, none of the monitor's).
+    foreign: u64,
+    /// The next `fail` sends answer with an error; `accept_failed`: the node took them all the same (a lost answer).
+    fail: usize,
+    accept_failed: bool,
+    /// Every eth_sendRawTransaction, accepted or not: (hash, nonce).
+    attempts: Vec<(B256, u64)>,
+    /// eth_getTransactionReceipt answers with an error.
+    receipts_fail: bool,
 }
 
 fn receipt_json(hash: B256, block: u64, status: bool) -> Value {
@@ -645,25 +657,46 @@ fn sending_rpc(pool: Arc<Mutex<Mempool>>) -> crate::stand_in::StandIn {
                                            "gasUsedRatio": [0.5], "reward": [["0x3b9aca00"]] })),
             "eth_maxPriorityFeePerGas" => Ok(json!("0x3b9aca00")),
             "eth_getTransactionCount" => {
-                let mined = pool.mined.len() as u64;
+                let mined = pool.mined.len() as u64 + pool.foreign;
                 let nonces: std::collections::BTreeSet<u64> = pool.sent.iter().map(|s| s.1).collect();
-                let count = if params[1] == json!("pending") { nonces.len() as u64 } else { mined };
+                let count = if params[1] == json!("pending") { (nonces.len() as u64).max(mined) } else { mined };
                 Ok(json!(format!("0x{count:x}")))
             }
             "eth_sendRawTransaction" => {
+                use alloy::consensus::transaction::SignerRecoverable as _;
                 let raw = hex::decode(params[0].as_str().unwrap().trim_start_matches("0x")).unwrap();
                 let tx = TxEnvelope::decode_2718(&mut raw.as_slice()).unwrap();
                 let hash = *tx.tx_hash();
-                let input = hex::encode(tx.input());
-                pool.sent.push((
-                    hash,
-                    tx.nonce(),
-                    tx.max_fee_per_gas(),
-                    tx.max_priority_fee_per_gas().unwrap_or(0),
-                    input,
-                ));
+                pool.attempts.push((hash, tx.nonce()));
+                let failing = pool.fail > 0;
+                if failing {
+                    pool.fail -= 1;
+                }
+                if !failing || pool.accept_failed {
+                    let input = hex::encode(tx.input());
+                    let entry =
+                        (hash, tx.nonce(), tx.max_fee_per_gas(), tx.max_priority_fee_per_gas().unwrap_or(0), input);
+                    pool.sent.push(entry);
+                    let from = tx.recover_signer().unwrap();
+                    let rpc_tx = alloy::rpc::types::Transaction {
+                        inner: alloy::consensus::transaction::Recovered::new_unchecked(tx, from),
+                        block_hash: None,
+                        block_number: None,
+                        transaction_index: None,
+                        effective_gas_price: None,
+                    };
+                    pool.known.insert(hash, serde_json::to_value(rpc_tx).unwrap());
+                }
+                if failing {
+                    return Err("the connection was reset".into());
+                }
                 Ok(json!(hash))
             }
+            "eth_getTransactionByHash" => {
+                let hash: B256 = params[0].as_str().unwrap().parse().unwrap();
+                Ok(pool.known.get(&hash).cloned().unwrap_or(Value::Null))
+            }
+            "eth_getTransactionReceipt" if pool.receipts_fail => Err("the receipt store is unavailable".into()),
             "eth_getTransactionReceipt" => {
                 let hash: B256 = params[0].as_str().unwrap().parse().unwrap();
                 Ok(match pool.mined.iter().position(|m| *m == hash) {
@@ -679,8 +712,12 @@ fn sending_rpc(pool: Arc<Mutex<Mempool>>) -> crate::stand_in::StandIn {
                     Ok(final_state(h(1)))
                 } else if input.starts_with(&selector(IFerrataVault::candidatesCall::SELECTOR)) {
                     Ok(candidate(Some(onchain())))
-                } else if input.starts_with(&selector(IFerrataVault::cancelCandidateCall::SELECTOR)) {
+                } else if input.starts_with(&selector(IFerrataVault::cancelCandidateCall::SELECTOR))
+                    || input.starts_with(&selector(IFerrataVault::pauseCheckpointsCall::SELECTOR))
+                {
                     Ok(json!("0x"))
+                } else if input.starts_with(&selector(IFerrataVault::checkpointsFrozenUntilCall::SELECTOR)) {
+                    Ok(json!(format!("0x{:064x}", 0)))
                 } else {
                     Err(format!("the stand-in vault has no answer for {input}"))
                 }
@@ -704,6 +741,7 @@ async fn a_stuck_cancellation_does_not_hold_up_the_next_and_is_replaced_at_its_n
     let provider = crate::chain::signing_provider_over(rpc.client(), signer.clone());
     let (mut ctx, log) = ctx_over("stuck-cancellation", provider);
     ctx.chain.me = Some(signer.address());
+    ctx.chain.wallet = Some(signer.clone().into());
     ctx.chain.tx_timeout = Duration::from_secs(180);
     ctx.cfg.dry_run = false;
     ctx.is_watcher = true;
@@ -861,4 +899,116 @@ async fn a_finalization_replaced_at_its_index_is_audited_again() {
 
     ctx.apply_all(vec![VaultEvent::Revoked { from_index: 7, to_index: 7, block: 96 }], T0 + 36);
     assert_eq!(ctx.store.revoked_at.get(&7), Some(&96), "a revocation in the logs is not read again");
+}
+
+/// The daemon of the stuck-cancellation test over `pool`: a watcher with a key, sending, `--tx-timeout` 180 s.
+fn sending_ctx(name: &str, pool: &Arc<Mutex<Mempool>>) -> (Ctx, std::path::PathBuf) {
+    let rpc = sending_rpc(pool.clone());
+    let signer = alloy::signers::local::PrivateKeySigner::random();
+    let provider = crate::chain::signing_provider_over(rpc.client(), signer.clone());
+    let (mut ctx, log) = ctx_over(name, provider);
+    ctx.chain.me = Some(signer.address());
+    ctx.chain.wallet = Some(signer.into());
+    ctx.chain.tx_timeout = Duration::from_secs(180);
+    ctx.cfg.dry_run = false;
+    ctx.is_watcher = true;
+    (ctx, log)
+}
+
+/// A review of the H1 fix (its first High): a cancellation was kept only after the node answered its send. A node that
+/// took the transaction while its answer was lost (or a crash in between) left nonce 0 stuck and unrecorded: the next
+/// sends took 1 and 2 and queued behind it for good, and nothing replaced 0. Now the transaction is signed here and
+/// kept before it is sent; a failed send leaves it kept, it is sent again as it is (same hash) when the node does not
+/// know it, replaced at its own nonce when it does, survives a restart, and a new duty never takes its nonce.
+#[tokio::test]
+async fn a_send_whose_answer_is_lost_is_kept_and_its_nonce_driven() {
+    let pool = Arc::new(Mutex::new(Mempool { fail: 1, accept_failed: false, ..Mempool::default() }));
+    let (mut ctx, log) = sending_ctx("lost-send", &pool);
+    let views = [conflicting_view()];
+
+    // The send fails and the node did not take it: kept at nonce 0, cancel-failed alerted.
+    ctx.check_pending(&views, T0 + 1, BLOCK).await.unwrap();
+    let kept = ctx.store.inflight.get(&format!("cancel:{}", h(2))).cloned().expect("the cancellation was not kept");
+    assert_eq!(kept.nonce, 0);
+    assert!(pool.lock().unwrap().sent.is_empty());
+    assert!(std::fs::read_to_string(&log).unwrap_or_default().contains("\"cancel-failed\""));
+
+    // A restart: the record is in the state file.
+    ctx.save().unwrap();
+    let (store, _) = Store::load_or_new(&ctx.cfg.state, &ctx.store.vault, 0).unwrap();
+    assert_eq!(store.inflight.get(&format!("cancel:{}", h(2))), Some(&kept), "not in the state file");
+
+    // A second wrong candidate meanwhile: the node's pending nonce is still 0, the kept one holds it: nonce 1.
+    let mut second = ctx.store.candidates[&h(2).to_string()].clone();
+    second.candidate.new_state = h(9);
+    ctx.store.candidates.insert(h(9).to_string(), second);
+    ctx.check_pending(&views, T0 + 13, BLOCK + 1).await.unwrap();
+    assert_eq!(ctx.store.inflight[&format!("cancel:{}", h(9))].nonce, 1, "a new duty took a kept nonce");
+
+    // A slot after its send, the node not knowing it: sent again as it is, the same transaction at nonce 0.
+    ctx.store.inflight.get_mut(&format!("cancel:{}", h(2))).unwrap().sent_at = 0;
+    ctx.drive_in_flight(T0 + 25).await.unwrap();
+    let attempts = pool.lock().unwrap().attempts.clone();
+    assert_eq!(attempts.first(), Some(&(kept.hashes[0], 0)));
+    assert!(attempts[1..].contains(&(kept.hashes[0], 0)), "not sent again as it was: {attempts:?}");
+
+    // Now known and unmined for REPLACE_AFTER: replaced at nonce 0, the replacement kept before it is sent.
+    {
+        let mut p = pool.lock().unwrap();
+        p.fail = 1;
+        p.accept_failed = true; // the replacement's answer is lost, the node took it
+    }
+    ctx.store.inflight.get_mut(&format!("cancel:{}", h(2))).unwrap().sent_at = 0;
+    ctx.drive_in_flight(T0 + 50).await.unwrap();
+    let replaced = &ctx.store.inflight[&format!("cancel:{}", h(2))];
+    assert_eq!((replaced.nonce, replaced.hashes.len()), (0, 2), "the replacement was not kept");
+    assert!(replaced.max_fee_per_gas >= crate::chain::bumped(kept.max_fee_per_gas));
+    let sent = pool.lock().unwrap().sent.clone();
+    assert!(sent.iter().any(|t| t.0 == replaced.hashes[1] && t.1 == 0), "{sent:?}");
+}
+
+/// The review's Medium 3: the persistent candidate's pause was asked for once, when the cancellation landed: a pause
+/// whose send failed, or whose nonce another transaction of the key took, was dropped and never sent again. Now the
+/// pause is wanted until it is mined or the vault is seen paused, and asked for at every poll.
+#[tokio::test]
+async fn a_pause_that_does_not_land_is_asked_for_again() {
+    let pool = Arc::new(Mutex::new(Mempool { fail: 1, ..Mempool::default() }));
+    let (mut ctx, log) = sending_ctx("pause-wanted", &pool);
+    ctx.pause(T0, "a cancelled state was submitted again").await.unwrap();
+    assert_eq!(ctx.store.pause_wanted.as_deref(), Some("a cancelled state was submitted again"));
+    assert!(std::fs::read_to_string(&log).unwrap_or_default().contains("\"pause-failed\""));
+    let first = ctx.store.inflight["pause"].clone();
+
+    // Another transaction of the key takes the pause's nonce: dropped, and the next ask sends a new pause.
+    pool.lock().unwrap().foreign = 1;
+    ctx.drive_in_flight(T0 + 12).await.unwrap();
+    assert!(!ctx.store.inflight.contains_key("pause"), "a displaced pause is still in flight");
+    let wanted = ctx.store.pause_wanted.clone().expect("the pause is no longer wanted");
+    ctx.pause(T0 + 12, &wanted).await.unwrap();
+    let second = &ctx.store.inflight["pause"];
+    assert_eq!(second.nonce, 1, "the new pause is at the next nonce");
+    assert_ne!(second.hashes[0], first.hashes[0]);
+
+    // Mined: no longer wanted.
+    let hash = second.hashes[0];
+    pool.lock().unwrap().mined.push(hash);
+    ctx.drive_in_flight(T0 + 24).await.unwrap();
+    assert_eq!(ctx.store.pause_wanted, None);
+    assert!(ctx.store.paused_at.is_some());
+}
+
+/// The review's Medium 5: a receipt or replacement that failed was printed on standard error only, while the duty in
+/// flight kept `cancel-failed` quiet. Now it is a critical `transaction-drive-failed`, once per duty and 5 minutes.
+#[tokio::test]
+async fn a_transaction_that_cannot_be_driven_is_alerted() {
+    let pool = Arc::new(Mutex::new(Mempool::default()));
+    let (mut ctx, log) = sending_ctx("drive-failed", &pool);
+    ctx.check_pending(&[conflicting_view()], T0 + 1, BLOCK).await.unwrap();
+    assert_eq!(ctx.store.inflight.len(), 1);
+    pool.lock().unwrap().receipts_fail = true;
+    ctx.drive_in_flight(T0 + 13).await.unwrap();
+    ctx.drive_in_flight(T0 + 25).await.unwrap();
+    let alerts = std::fs::read_to_string(&log).unwrap_or_default();
+    assert_eq!(alerts.matches("\"transaction-drive-failed\"").count(), 1, "{alerts}");
+    assert_eq!(ctx.store.inflight.len(), 1, "a failed look dropped the duty");
 }

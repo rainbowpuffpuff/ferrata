@@ -17,7 +17,7 @@ use alloy::{
     sol,
     sol_types::{SolCall, SolEvent},
 };
-use anyhow::{anyhow, bail, Context, Result};
+use anyhow::{anyhow, bail, ensure, Context, Result};
 
 use crate::check::{Candidate, Rule};
 use crate::logos_send::{Outcome, Route, Via};
@@ -180,8 +180,8 @@ pub enum Landing {
     Pending,
 }
 
-/// How a duty began: done already (the Logos route waits for its receipt; nothing was needed), or broadcast and in
-/// flight on the plain path.
+/// How a duty began: done already (the Logos route waits for its receipt; nothing was needed), or, on the plain path,
+/// signed and made ready: the daemon keeps it, then transmits it ([`Chain::prepare`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Start {
     Done(Sent),
@@ -190,6 +190,10 @@ pub enum Start {
 
 /// Seconds a plain transaction may stay unmined before it is replaced at its nonce: two Ethereum slots.
 pub const REPLACE_AFTER: u64 = 24;
+
+/// Seconds after its last send that a kept transaction the node does not know (a send that failed or whose answer was
+/// lost, a crash before the send, a transaction the node dropped) is sent again as it is: one slot.
+pub const RESEND_AFTER: u64 = 12;
 
 /// The default ceiling of `maxFeePerGas`, for a first send and for every replacement (`--max-fee-per-gas`): 1,000 gwei.
 pub const DEFAULT_MAX_FEE_PER_GAS: u128 = 1_000_000_000_000;
@@ -206,13 +210,16 @@ pub struct Chain {
     pub chain_id: u64,
     /// The monitor's own address, when it holds a key.
     pub me: Option<Address>,
-    /// How long a sent transaction may stay unmined before the monitor gives up on it for this poll
-    /// (alerted; the next poll looks at the vault again), so a stuck transaction never stops the loop.
+    /// Through Logos Core (`logos`): how long a transaction the module broadcast may stay unmined before the poll gives
+    /// up on it (alerted; the next poll looks at the vault again). The plain path never waits for a receipt
+    /// ([`InFlight`]).
     pub tx_timeout: std::time::Duration,
     /// `--send-via logos`: the transactions go through Logos Core's `tx_sender_module` from this account.
     pub logos: Option<Route>,
     /// The highest `maxFeePerGas` a plain transaction is signed with, first send or replacement (wei).
     pub max_fee_per_gas: u128,
+    /// The watcher key, for the plain path's transactions signed here before they are kept and sent ([`InFlight`]).
+    pub wallet: Option<EthereumWallet>,
 }
 
 fn h(b: B256) -> H32 {
@@ -277,6 +284,7 @@ pub fn http_client(url: &str) -> Result<alloy::rpc::client::RpcClient> {
 impl Chain {
     pub fn connect(url: &str, vault: Address, chain_id: u64, signer: Option<PrivateKeySigner>) -> Result<Self> {
         let me = signer.as_ref().map(PrivateKeySigner::address);
+        let wallet = signer.clone().map(EthereumWallet::from);
         let p = match signer {
             Some(s) => signing_provider(url, s)?,
             None => ProviderBuilder::new().connect_client(http_client(url)?).erased(),
@@ -289,6 +297,7 @@ impl Chain {
             tx_timeout: std::time::Duration::from_secs(180),
             logos: None,
             max_fee_per_gas: DEFAULT_MAX_FEE_PER_GAS,
+            wallet,
         })
     }
 
@@ -577,10 +586,12 @@ impl Chain {
         Ok((max_fee, est.max_priority_fee_per_gas.min(max_fee)))
     }
 
-    /// Signs `f`'s call at its nonce, gas and fee fields for the pinned chain, and broadcasts it; its hash.
-    async fn sign_and_broadcast(&self, f: &InFlight) -> Result<B256> {
-        self.require_chain().await?;
+    /// `f`'s call signed here, at its nonce, gas and fee fields, for the pinned chain: its hash and raw bytes. Signing is
+    /// deterministic, so the same fields give the same transaction every time.
+    async fn sign(&self, f: &InFlight) -> Result<(B256, Bytes)> {
+        use alloy::eips::eip2718::Encodable2718 as _;
         let from = self.me.context("the monitor holds no key")?;
+        let wallet = self.wallet.as_ref().context("the monitor holds no key")?;
         let tx = TransactionRequest::default()
             .with_from(from)
             .with_to(self.vault)
@@ -590,14 +601,17 @@ impl Chain {
             .with_gas_limit(f.gas)
             .with_max_fee_per_gas(f.max_fee_per_gas)
             .with_max_priority_fee_per_gas(f.max_priority_fee_per_gas);
-        let pending = self.p.send_transaction(tx).await.map_err(|e| anyhow!("sending: {e}"))?;
-        Ok(*pending.tx_hash())
+        let envelope = tx.build(wallet).await.map_err(|e| anyhow!("signing: {e}"))?;
+        Ok((*envelope.tx_hash(), envelope.encoded_2718().into()))
     }
 
-    /// The plain path's send ([`InFlight`]): simulates the call (a revert is an error), signs it at the account's
-    /// pending nonce with the node's fee estimate (within the ceiling) and broadcasts it; returns without waiting for
-    /// a receipt. `wall` is the wall-clock second, kept as the broadcast's time.
-    pub async fn broadcast(&self, input: Bytes, label: &str, wall: u64) -> Result<InFlight> {
+    /// A plain transaction made ready, not sent ([`InFlight`]): simulates the call (a revert is an error), and signs it
+    /// at the account's pending nonce, or at `min_nonce` when that is higher (the nonces this monitor's own transactions
+    /// in flight hold: a dropped one keeps its number), with the node's fee estimate within the ceiling. The daemon keeps
+    /// the record before [`Chain::transmit`] sends it: a send whose answer is lost, or a crash in between, still leaves
+    /// the transaction known and driven, never a nonce that a later send queues behind unseen. `wall` is the
+    /// wall-clock second, kept as its send time.
+    pub async fn prepare(&self, input: Bytes, label: &str, wall: u64, min_nonce: u64) -> Result<InFlight> {
         self.require_chain().await?;
         let from = self.me.context("the monitor holds no key")?;
         let call = TransactionRequest::default()
@@ -608,7 +622,7 @@ impl Chain {
         self.p.call(call.clone()).await.map_err(|e| anyhow!("the vault would revert: {e}"))?;
         let gas = self.p.estimate_gas(call).await.map_err(|e| anyhow!("estimating the gas: {e}"))?;
         let (max_fee_per_gas, max_priority_fee_per_gas) = self.fees_now().await?;
-        let nonce = self.p.get_transaction_count(from).pending().await?;
+        let nonce = self.p.get_transaction_count(from).pending().await?.max(min_nonce);
         let mut f = InFlight {
             label: label.to_owned(),
             input,
@@ -620,8 +634,31 @@ impl Chain {
             sent_at: wall,
             alert: serde_json::Value::Null,
         };
-        f.hashes.push(self.sign_and_broadcast(&f).await?);
+        f.hashes.push(self.sign(&f).await?.0);
         Ok(f)
+    }
+
+    /// Sends `f`'s latest signed transaction (its last hash). A node that holds it already answers so: that is a send.
+    pub async fn transmit(&self, f: &InFlight) -> Result<()> {
+        self.require_chain().await?;
+        let (hash, raw) = self.sign(f).await?;
+        ensure!(f.hashes.last() == Some(&hash), "the record's last hash is not its fields' transaction");
+        match self.p.send_raw_transaction(&raw).await {
+            Ok(_) => Ok(()),
+            Err(e) if e.to_string().to_lowercase().contains("already known") => Ok(()),
+            Err(e) => Err(anyhow!("sending {hash:#x}: {e}")),
+        }
+    }
+
+    /// Whether the node knows any of `f`'s transactions (pending or mined). `false`: none reached it, or it dropped
+    /// them; the daemon sends the latest again as it is.
+    pub async fn known(&self, f: &InFlight) -> Result<bool> {
+        for hash in &f.hashes {
+            if self.p.get_transaction_by_hash(*hash).await?.is_some() {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     /// Where `f` stands now: a receipt of any of its transactions, or its nonce taken by another transaction.
@@ -649,29 +686,27 @@ impl Chain {
         Ok(None)
     }
 
-    /// Replaces `f` at its nonce, same call and gas: each fee field 12.5% higher (rounded up), or the node's estimate
-    /// now when that is higher, within the ceiling. `Ok(false)`: the ceiling leaves no room for a replacement a node
-    /// accepts (nothing sent). A failed broadcast is an error and leaves `f` as it was.
-    pub async fn replace(&self, f: &mut InFlight, wall: u64) -> Result<bool> {
+    /// `f`'s replacement made ready, not sent: the same call, nonce and gas, each fee field 12.5% higher (rounded up), or
+    /// the node's estimate now when that is higher, within the ceiling; its hash appended, its send time `wall`. `None`:
+    /// the ceiling leaves no room for a replacement a node accepts. The daemon keeps it, then transmits it.
+    pub async fn replacement(&self, f: &InFlight, wall: u64) -> Result<Option<InFlight>> {
         let (est_fee, est_tip) = self.fees_now().await?;
         let max_fee = bumped(f.max_fee_per_gas).max(est_fee).min(self.max_fee_per_gas);
         let tip = bumped(f.max_priority_fee_per_gas).max(est_tip).min(max_fee);
         if max_fee < bumped(f.max_fee_per_gas) || tip < bumped(f.max_priority_fee_per_gas) {
-            return Ok(false);
+            return Ok(None);
         }
         let mut next = f.clone();
         next.max_fee_per_gas = max_fee;
         next.max_priority_fee_per_gas = tip;
-        let hash = self.sign_and_broadcast(&next).await?;
-        next.hashes.push(hash);
+        next.hashes.push(self.sign(&next).await?.0);
         next.sent_at = wall;
-        *f = next;
-        Ok(true)
+        Ok(Some(next))
     }
 
     /// `cancelCandidate(newState)` begun ([`Start`]): `Moot` if nothing is pending there any more; through Logos Core
-    /// sent and waited for as [`Chain::cancel`]; on the plain path broadcast and in flight.
-    pub async fn start_cancel(&self, new_state: H32, wall: u64) -> Result<Start> {
+    /// sent and waited for as [`Chain::cancel`]; on the plain path made ready ([`Chain::prepare`]).
+    pub async fn start_cancel(&self, new_state: H32, wall: u64, min_nonce: u64) -> Result<Start> {
         if self.logos.is_some() {
             return self.cancel(new_state).await.map(Start::Done);
         }
@@ -679,25 +714,25 @@ impl Chain {
             return Ok(Start::Done(Sent::Moot));
         }
         let input = IFerrataVault::cancelCandidateCall { newState: B256::from(new_state.0) }.abi_encode().into();
-        match self.broadcast(input, "cancelCandidate", wall).await {
+        match self.prepare(input, "cancelCandidate", wall, min_nonce).await {
             Ok(f) => Ok(Start::InFlight(f)),
-            // Finalised or cancelled by someone else between the check and the transaction.
+            // Finalised or cancelled by someone else between the check and the simulation.
             Err(_) if self.pending(new_state).await?.is_none() => Ok(Start::Done(Sent::Moot)),
             Err(e) => Err(e),
         }
     }
 
     /// `pauseCheckpoints()` begun ([`Start`]).
-    pub async fn start_pause(&self, wall: u64) -> Result<Start> {
+    pub async fn start_pause(&self, wall: u64, min_nonce: u64) -> Result<Start> {
         if self.logos.is_some() {
             return self.pause().await.map(Start::Done);
         }
         let input = IFerrataVault::pauseCheckpointsCall {}.abi_encode().into();
-        self.broadcast(input, "pauseCheckpoints", wall).await.map(Start::InFlight)
+        self.prepare(input, "pauseCheckpoints", wall, min_nonce).await.map(Start::InFlight)
     }
 
     /// `revokeFrom(index)` begun ([`Start`]): `Moot` if already revoked.
-    pub async fn start_revoke(&self, index: u64, wall: u64) -> Result<Start> {
+    pub async fn start_revoke(&self, index: u64, wall: u64, min_nonce: u64) -> Result<Start> {
         if self.logos.is_some() {
             return self.revoke_from(index).await.map(Start::Done);
         }
@@ -705,7 +740,7 @@ impl Chain {
             return Ok(Start::Done(Sent::Moot));
         }
         let input = IFerrataVault::revokeFromCall { index: U256::from(index) }.abi_encode().into();
-        self.broadcast(input, "revokeFrom", wall).await.map(Start::InFlight)
+        self.prepare(input, "revokeFrom", wall, min_nonce).await.map(Start::InFlight)
     }
 
     /// `cancelCandidate(newState)`; `Moot` if nothing is pending there any more.
@@ -817,6 +852,7 @@ mod tests {
             tx_timeout: std::time::Duration::from_secs(1),
             logos: None,
             max_fee_per_gas: super::DEFAULT_MAX_FEE_PER_GAS,
+            wallet: Some(signer.clone().into()),
         };
         let signed_chain_ids = || -> Vec<Option<u64>> {
             rpc.calls_of("eth_sendRawTransaction")

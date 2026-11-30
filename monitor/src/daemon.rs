@@ -9,7 +9,7 @@ use attestor_core::Deployment;
 use serde_json::json;
 
 use crate::alert::{Alerts, Level};
-use crate::chain::{Chain, InFlight, Landing, Sent, Start, VaultEvent, REPLACE_AFTER};
+use crate::chain::{Chain, InFlight, Landing, Sent, Start, VaultEvent, REPLACE_AFTER, RESEND_AFTER};
 use crate::check::{attested_by, audit_attestations, audit_finalized, evaluate, Policy, Rule, Verdict};
 use crate::node::{NodeSource, NodeView, H32};
 use crate::store::{CandidateRead, Status, Store, TerminalRead, Tracked, Undelivered};
@@ -350,22 +350,34 @@ impl Ctx {
             return Ok(());
         }
         if self.store.inflight.contains_key(PAUSE) {
-            return Ok(()); // sent already, not yet mined: `drive_in_flight` looks after it
+            return Ok(()); // made ready already, not yet mined: `drive_in_flight` looks after it
         }
+        // Wanted until the vault is seen paused: a failed, reverted or displaced pause is sent again at the next poll
+        // (a review of the H1 fix: the persistent candidate's pause was asked for once, at its cancellation).
+        self.store.pause_wanted = Some(why.to_owned());
         let until = self.chain.checkpoints_frozen_until().await?;
         if until > now + 3600 {
+            self.store.pause_wanted = None;
             self.raise(None, Level::Info, "already-paused", now, json!({ "why": why, "frozenUntil": until }));
             return Ok(());
         }
-        match self.chain.start_pause(wall_secs()).await {
+        let failed = match self.chain.start_pause(wall_secs(), self.min_nonce()).await {
             Ok(Start::Done(Sent::Mined { tx, block, time, via })) => {
-                self.paused(json!({ "why": why }), tx, block, time, &via, now)?
+                self.paused(json!({ "why": why }), tx, block, time, &via, now)?;
+                None
             }
-            Ok(Start::Done(Sent::Moot)) => {}
-            Ok(Start::InFlight(f)) => self.sent(PAUSE, f, json!({ "why": why }), now)?,
-            Err(e) => {
-                self.raise(None, Level::Critical, "pause-failed", now, json!({ "why": why, "error": e.to_string() }))
-            }
+            Ok(Start::Done(Sent::Moot)) => None,
+            Ok(Start::InFlight(f)) => self.keep_and_send(PAUSE, f, json!({ "why": why }), now).await.err(),
+            Err(e) => Some(e),
+        };
+        if let Some(e) = failed {
+            self.alert_once(
+                format!("pause-failed:{}", now / 300),
+                Level::Critical,
+                "pause-failed",
+                now,
+                json!({ "why": why, "error": format!("{e:#}") }),
+            );
         }
         Ok(())
     }
@@ -380,6 +392,7 @@ impl Ctx {
         now: u64,
     ) -> Result<()> {
         self.store.paused_at = Some(time);
+        self.store.pause_wanted = None;
         self.save()?;
         f["tx"] = json!(format!("{tx:#x}"));
         f["block"] = json!(block);
@@ -390,17 +403,46 @@ impl Ctx {
         Ok(())
     }
 
-    /// Keeps a plain transaction just broadcast for `duty`, with the fields its outcome is alerted with, on disk before
-    /// anything else is sent, and says so (info: the outcome is the critical alert).
-    fn sent(&mut self, duty: &str, mut f: InFlight, alert: serde_json::Value, now: u64) -> Result<()> {
+    /// The nonce a new plain transaction may take at the lowest: above every one this monitor holds in flight (a review
+    /// of the H1 fix: one the node dropped, or a stale backend's answer, must not hand its number to another duty).
+    fn min_nonce(&self) -> u64 {
+        self.store.inflight.values().map(|f| f.nonce.saturating_add(1)).max().unwrap_or(0)
+    }
+
+    /// Keeps the plain transaction made ready for `duty` (with the fields its outcome is alerted with) on disk, then
+    /// sends it (a review of the H1 fix: kept only after a send that answered, a lost answer or a crash in between left
+    /// a nonce that later sends queued behind, unseen). A send that fails leaves it kept: it is sent again, as it is,
+    /// at a later poll, never at a new nonce. `Err` is that send's error, for the duty's own `*-failed` alert.
+    async fn keep_and_send(&mut self, duty: &str, mut f: InFlight, alert: serde_json::Value, now: u64) -> Result<()> {
         f.alert = alert;
         let fields = json!({ "duty": duty, "call": f.label, "tx": f.hashes.last().map(|h| format!("{h:#x}")),
                              "nonce": f.nonce, "maxFeePerGas": f.max_fee_per_gas.to_string(),
                              "maxPriorityFeePerGas": f.max_priority_fee_per_gas.to_string() });
-        self.store.inflight.insert(duty.to_owned(), f);
+        self.store.inflight.insert(duty.to_owned(), f.clone());
         self.save()?;
+        self.chain.transmit(&f).await?;
         self.raise(None, Level::Info, "transaction-sent", now, fields);
         Ok(())
+    }
+
+    /// A transaction in flight that could not be looked at, sent again or replaced: critical, at most once per duty and
+    /// 5 minutes of chain time (as `cancel-failed`), so a failing drive is paged, not only printed.
+    fn drive_failed(&mut self, duty: &str, f: &InFlight, what: &str, e: &anyhow::Error, now: u64) {
+        let mut g = f.alert.clone();
+        if !g.is_object() {
+            g = json!({});
+        }
+        g["duty"] = json!(duty);
+        g["nonce"] = json!(f.nonce);
+        g["step"] = json!(what);
+        g["error"] = json!(format!("{e:#}"));
+        self.alert_once(
+            format!("drive-failed:{duty}:{}", now / 300),
+            Level::Critical,
+            "transaction-drive-failed",
+            now,
+            g,
+        );
     }
 
     /// Looks at every plain transaction in flight (an independent review's H1), the most urgent duty first: a mined one
@@ -418,11 +460,11 @@ impl Ctx {
             .collect();
         duties.sort();
         for (_, duty) in duties {
-            let Some(mut f) = self.store.inflight.get(&duty).cloned() else { continue };
+            let Some(f) = self.store.inflight.get(&duty).cloned() else { continue };
             let landing = match self.chain.landing(&f).await {
                 Ok(l) => l,
                 Err(e) => {
-                    eprintln!("monitor: looking at {duty}'s transaction: {e:#}");
+                    self.drive_failed(&duty, &f, "receipt", &e, now);
                     continue;
                 }
             };
@@ -454,20 +496,38 @@ impl Ctx {
                 }
                 Landing::Pending => {
                     let wall = wall_secs();
+                    // Not one of its transactions reached the node, or the node dropped them: the latest is sent again
+                    // as it is (same nonce, fees and hash), a slot after its last send.
+                    if !self.chain.known(&f).await.unwrap_or(true) {
+                        if wall >= f.sent_at.saturating_add(RESEND_AFTER) {
+                            let mut g = f.clone();
+                            g.sent_at = wall;
+                            self.store.inflight.insert(duty.clone(), g);
+                            self.save()?;
+                            if let Err(e) = self.chain.transmit(&f).await {
+                                self.drive_failed(&duty, &f, "send again", &e, now);
+                            }
+                        }
+                        continue;
+                    }
                     if wall < f.sent_at.saturating_add(REPLACE_AFTER) {
                         continue;
                     }
-                    match self.chain.replace(&mut f, wall).await {
-                        Ok(true) => {
-                            let fields = json!({ "duty": duty, "nonce": f.nonce,
-                                                 "tx": f.hashes.last().map(|h| format!("{h:#x}")),
-                                                 "maxFeePerGas": f.max_fee_per_gas.to_string(),
-                                                 "maxPriorityFeePerGas": f.max_priority_fee_per_gas.to_string() });
-                            self.store.inflight.insert(duty.clone(), f);
+                    match self.chain.replacement(&f, wall).await {
+                        Ok(Some(next)) => {
+                            // Kept before it is sent, as a first send: a lost answer must not lose the higher fees.
+                            let fields = json!({ "duty": duty, "nonce": next.nonce,
+                                                 "tx": next.hashes.last().map(|h| format!("{h:#x}")),
+                                                 "maxFeePerGas": next.max_fee_per_gas.to_string(),
+                                                 "maxPriorityFeePerGas": next.max_priority_fee_per_gas.to_string() });
+                            self.store.inflight.insert(duty.clone(), next.clone());
                             self.save()?;
-                            self.raise(None, Level::Warn, "transaction-replaced", now, fields);
+                            match self.chain.transmit(&next).await {
+                                Ok(()) => self.raise(None, Level::Warn, "transaction-replaced", now, fields),
+                                Err(e) => self.drive_failed(&duty, &next, "replace", &e, now),
+                            }
                         }
-                        Ok(false) => {
+                        Ok(None) => {
                             let mut g = f.alert.clone();
                             g["duty"] = json!(duty);
                             g["nonce"] = json!(f.nonce);
@@ -481,7 +541,7 @@ impl Ctx {
                                 g,
                             );
                         }
-                        Err(e) => eprintln!("monitor: replacing {duty}'s transaction: {e:#}"),
+                        Err(e) => self.drive_failed(&duty, &f, "replace", &e, now),
                     }
                 }
             }
@@ -636,6 +696,9 @@ impl Ctx {
         // the end, for what this poll sent (a chain that mines at once, a restart).
         self.drive_in_flight(now).await?;
         self.recheck_revocations(to, now).await;
+        if let Some(why) = self.store.pause_wanted.clone() {
+            self.pause(now, &why).await?;
+        }
         self.watch_stall(&views, now).await?;
         self.audit_attestations(&views, now);
         self.check_pending(&views, now, to).await?;
@@ -663,7 +726,12 @@ impl Ctx {
             now,
             json!({ "finalHeight": height, "since": since, "seconds": now - since }),
         );
-        let recently = self.store.paused_at.is_some_and(|t| now < t + WATCHER_PAUSE);
+        let mut recently = self.store.paused_at.is_some_and(|t| now < t + WATCHER_PAUSE);
+        // A pause this monitor sent that a reorganisation took away is no pause: the vault is asked (a review of the H1
+        // fix).
+        if recently && self.policy.rule == Rule::A && self.chain.checkpoints_frozen_until().await? <= now {
+            recently = false;
+        }
         if self.policy.rule == Rule::A && !recently {
             self.pause(now, "final tier stalled").await?;
         }
@@ -716,7 +784,8 @@ impl Ctx {
         if tracked.is_empty() {
             return Ok(());
         }
-        // The most urgent first: a cancellation waits for its receipt inline (up to the tx timeout), and a candidate
+        // The most urgent first: through Logos Core a cancellation waits for its receipt inline (up to the tx timeout;
+        // the plain path does not wait), and a candidate
         // decided after another's wait must not be the one whose window was shorter (an independent review's M-2).
         let mut tracked = tracked;
         tracked.sort_by_key(|k| {
@@ -858,19 +927,27 @@ impl Ctx {
                     } else {
                         // Broadcast and kept in flight: the next candidate is decided without waiting for this one's
                         // receipt (an independent review's H1). Through Logos Core the module still waits for it.
-                        match self.chain.start_cancel(c.new_state, wall_secs()).await {
+                        let started = self.chain.start_cancel(c.new_state, wall_secs(), self.min_nonce()).await;
+                        let started = match started {
+                            Ok(Start::InFlight(ready)) => {
+                                t.verdict = Some(verdict.clone());
+                                self.store.candidates.insert(k.clone(), t.clone());
+                                // Kept even when the send fails: sent again at a later poll at its own nonce.
+                                match self.keep_and_send(&format!("{CANCEL}{k}"), ready, f.clone(), now).await {
+                                    Ok(()) => continue,
+                                    Err(e) => Err(e),
+                                }
+                            }
+                            other => other,
+                        };
+                        match started {
                             Ok(Start::Done(Sent::Mined { tx, block, time, via })) => {
                                 t.verdict = Some(verdict.clone());
                                 self.store.candidates.insert(k.clone(), t.clone());
                                 self.cancelled(&k, f, tx, block, time, &via, now).await?;
                                 continue;
                             }
-                            Ok(Start::InFlight(sent)) => {
-                                t.verdict = Some(verdict.clone());
-                                self.store.candidates.insert(k.clone(), t.clone());
-                                self.sent(&format!("{CANCEL}{k}"), sent, f, now)?;
-                                continue;
-                            }
+                            Ok(Start::InFlight(_)) => unreachable!("made ready and kept above"),
                             Ok(Start::Done(Sent::Moot)) => {
                                 t.status = Status::Gone;
                             }
@@ -974,11 +1051,18 @@ impl Ctx {
             if self.store.inflight.contains_key(&duty) {
                 continue; // sent, not yet mined: `drive_in_flight` looks after it
             }
-            match self.chain.start_revoke(index, wall_secs()).await {
+            let started = match self.chain.start_revoke(index, wall_secs(), self.min_nonce()).await {
+                Ok(Start::InFlight(ready)) => match self.keep_and_send(&duty, ready, f.clone(), now).await {
+                    Ok(()) => continue,
+                    Err(e) => Err(e), // kept: sent again at a later poll
+                },
+                other => other,
+            };
+            match started {
                 Ok(Start::Done(Sent::Mined { tx, block, time, via })) => {
                     self.revoked(index, f, tx, block, time, &via, now)?;
                 }
-                Ok(Start::InFlight(sent)) => self.sent(&duty, sent, f, now)?,
+                Ok(Start::InFlight(_)) => unreachable!("made ready and kept above"),
                 Ok(Start::Done(Sent::Moot)) => {
                     self.store.to_audit.remove(&index);
                     self.store.finalized.insert(index, "revoked".into());
