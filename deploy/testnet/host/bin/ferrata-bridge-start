@@ -8,9 +8,9 @@ Reads only, then starts (nothing is sent to Sepolia by this command; the service
      configuration gives for that vault (/var/lib/ferrata/bridge/params.json, ferrata-bridge-configure);
   2. the vault's deployment block (a binary search on eth_getCode), the events' first block for relayer and monitor;
   3. the watcher's and the relayer's Sepolia balances (a warning if one holds nothing: it could not send);
-     on LEZ v0.4.0, the checkpoint-fee recipient, and the relayer's gas ceiling for a release: a FERRATA_MAX_GAS line in
-     bridge.env below the padded node estimate allowed for the vault's first release under Amsterdam's rules is
-     refused (below);
+     on LEZ v0.4.0, the checkpoint-fee recipient, and the relayer's gas ceiling for a release, taken where systemd takes
+     it (bridge.env's FERRATA_MAX_GAS, else the installed unit's and its drop-ins'): one below the padded node estimate
+     allowed for the vault's first release under Amsterdam's rules, or none at all, is refused (below);
   4. /etc/ferrata/bridge.env, then `systemctl enable --now` ferrata-bridge-relayer, -monitor and -prover.
 --dry: the checks only. The LEZ side's Init (pairing: the bridge program reads the vault's slot 2 under a finalized
 Sepolia header the zone's light-client instance holds) can only follow the vault (ferrata-bridge-lez-init).

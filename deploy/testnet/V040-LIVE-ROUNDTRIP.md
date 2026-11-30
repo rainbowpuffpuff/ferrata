@@ -159,6 +159,7 @@ command's hour) until both cover the deposit's leaf `LEAF` (§2.1):
 
 ```sh
 "$D" sh 'S=/var/lib/ferrata/bridge/lez-import; n() { for d in $S/$1-n*; do [ -s $d/tx/$1/00.result.json ] && echo "${d##*-n}"; done | grep -E "^[0-9]+$" | sort -n | tail -n 1; }; for i in $(seq 1 55); do r=$(n bridge-import); f=$(n bridge-fees); [ "${r:-0}" -gt '"$LEAF"' ] && [ "${f:-0}" -gt '"$LEAF"' ] && break; sleep 60; done; [ "${r:-0}" -gt '"$LEAF"' ] && [ "${f:-0}" -gt '"$LEAF"' ] && echo "imported: root to leaf count $r, fees to $f" && cat $S/bridge-import-n$r/tx/bridge-import/00.result.json $S/bridge-fees-n$f/tx/bridge-fees/00.result.json || echo "STOP: no import past leaf '"$LEAF"' within 55 minutes (root: ${r:-none}, fees: ${f:-none})"' | tee import-results.txt
+[ "$(grep -c '"status": "applied"' import-results.txt)" = 2 ] || echo "STOP: not both results applied (import-results.txt)"
 for h in $(grep -o '"hash": *"[0-9a-fx]*"' import-results.txt | grep -o '[0-9a-f]\{64\}'); do wait_lez "$h" import; done
 ```
 
