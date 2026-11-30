@@ -45,6 +45,38 @@ def env_file(path):
     return dict(ln.split("=", 1) for ln in pathlib.Path(path).read_text().splitlines() if "=" in ln and not ln.startswith("#"))
 
 
+class EnvMigrate(unittest.TestCase):
+    """A fresh review of the L1 fix: the watcher's unit no longer passes --rpc and its monitor reads MONITOR_RPC_URL,
+    which only ferrata-bridge-start wrote; installed over a bridge.env written before, the new unit's monitor would not
+    start (no --rpc, no MONITOR_RPC_URL), again every 30 s. install-bridge.sh now runs ferrata-bridge-env-migrate first."""
+
+    def test_an_old_env_file_gets_the_watchers_url_and_mode_600(self):
+        secret = os.urandom(8).hex()
+        with tempfile.TemporaryDirectory(dir=SCRATCH if SCRATCH.is_dir() else None) as d:
+            path = pathlib.Path(d) / "bridge.env"
+            url = f"https://sepolia.example/v2/{secret}"
+            path.write_text(f"FERRATA_ETH_RPC={url}\nFERRATA_VAULT=0x{'19' * 20}\nFERRATA_CHAIN_ID=11155111\n"
+                            "FERRATA_FROM_BLOCK=5\nFERRATA_ALERT_TOPIC_ARN=arn:aws:sns:us-east-1:123456789012:t\n")
+            path.chmod(0o644)
+            migrate = [ "bash", str(HERE.parent / "host/bin/ferrata-bridge-env-migrate")]
+            for _ in range(2):  # twice: the second run changes nothing
+                r = subprocess.run(migrate, env={**os.environ, "FERRATA_BRIDGE_ENV": str(path)}, capture_output=True,
+                                   text=True)
+                self.assertEqual(r.returncode, 0, r.stderr.replace(secret, "<sentinel>"))
+                self.assertNotIn(secret, r.stdout + r.stderr, "the migration printed the URL")
+            env = env_file(path)
+            self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600, "bridge.env is readable by others")
+            self.assertTrue(env.get("MONITOR_RPC_URL") == url, "the watcher's URL line is missing or wrong")
+            self.assertEqual(path.read_text().count("MONITOR_RPC_URL="), 1)
+            self.assertTrue(env.get("FERRATA_ALERT_TOPIC_ARN"), "an operator line was lost")
+            argv = unit_command(env)
+            self.assertNotIn("--rpc", argv)
+            self.assertFalse(any(secret in w for w in argv), "the URL is on the unit's command line")
+        install = (HERE.parent / "install-bridge.sh").read_text()
+        self.assertLess(install.index("ferrata-bridge-env-migrate"), install.index("host/systemd/ferrata-bridge-*.service"),
+                        "install-bridge.sh installs the units before it brings bridge.env to them")
+
+
 class Rpc(http.server.BaseHTTPRequestHandler):
     seen = []  # (path, method) of every request
     hold = threading.Event()  # eth_call (only the monitor's) waits for it: the monitor stays up to be looked at

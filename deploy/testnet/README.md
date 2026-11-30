@@ -75,7 +75,8 @@ it; nothing here prints one.
   `aws sns subscribe --region us-east-1 --topic-arn <AlertTopicArn> --protocol email --notification-endpoint <address>`.
   The bridge watcher publishes to the same topic (below, "The Sepolia bridge demo"); it needs the topic's ARN on the host:
   `deploy.sh sh 'echo FERRATA_ALERT_TOPIC_ARN=<AlertTopicArn> >> /etc/ferrata/bridge.env && systemctl restart
-  ferrata-bridge-monitor'`.
+  ferrata-bridge-monitor'`, after `install-bridge.sh` (which brings a `bridge.env` written before to what the
+  watcher's unit reads: `MONITOR_RPC_URL`, root's, mode 600; `ferrata-bridge-env-migrate`).
 - **Operate as a scoped role, not the account root:** an IAM role (or IAM Identity Center permission set) limited to
   this stack, its `Project=ferrata-testnet` resources and `ssm:SendCommand`/`ssm:StartSession` on the tagged instance.
 - **Account-wide guards:** `aws s3control put-public-access-block --account-id <account> --public-access-block-configuration

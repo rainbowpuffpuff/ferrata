@@ -295,7 +295,8 @@ def journal_digest(tip_id):
 class Sepolia(http.server.BaseHTTPRequestHandler):
     """The watcher's Ethereum endpoint and vault, as far as one poll reads them: chain id 11155111, head HEAD at time
     NOW, one CandidateSubmitted in SUBMIT_BLOCK (tip TIP_ID with WRONG_TIP, n = t = 1), pending in the vault on
-    finalState, WATCHER the vault's watcher, and a watcher account with no gas money: gas estimates and sends fail."""
+    finalState, WATCHER the vault's watcher, and a watcher account with no gas money: a node estimates the call and
+    refuses its send (the monitor keeps it; the stand-in failed the estimate before, a path a real node does not take)."""
     tip_id = 50
 
     def answer(self, method, params):
@@ -349,8 +350,12 @@ class Sepolia(http.server.BaseHTTPRequestHandler):
         if method == "eth_feeHistory":
             return {"oldestBlock": hex(HEAD - 1), "baseFeePerGas": ["0x3b9aca00", "0x3b9aca00"], "gasUsedRatio": [0.5],
                     "reward": [["0x3b9aca00"]]}
-        if method in ("eth_estimateGas", "eth_sendRawTransaction", "eth_sendTransaction"):
-            raise PermissionError("Insufficient funds for gas * price + value")
+        if method == "eth_estimateGas":
+            return hex(60_000)  # a node estimates a call without fee fields, funds or not
+        if method in ("eth_getTransactionReceipt", "eth_getTransactionByHash"):
+            return None
+        if method in ("eth_sendRawTransaction", "eth_sendTransaction"):
+            raise PermissionError("Insufficient funds for gas * price + value")  # refused at the send, as a node does
         raise LookupError(method)
 
     def do_POST(self):
