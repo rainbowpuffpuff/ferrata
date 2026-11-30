@@ -1,0 +1,23 @@
+{
+  "_source": "fork-rehearsal-v040-f1.sh: script/params/sepolia-v040.template.json filled from e2e/runs/zone-bridge-v040 (lezConfig from lez/session-a/session-a.json, the vault from identity.json; genesisState, nMin, tMin, postingTimeframe and the LEZ definitions from params.json)",
+  "checkpointImageIdA": "0x250c31cea8db607a4bb0f130603b3369fde3ffbf1259d59cb53157217e38f34f",
+  "checkpointImageIdB": "0x839ee9f3080e5061d351ad2abd60615fd362048254a603f0870f3cae809cc61b",
+  "releaseImageId": "0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd",
+  "lezConfigId": "0xbaa5af860825ad539fcf627dba90f1872bfa8f6d3e651dac81bfc067ccbd7b54",
+  "lezConfig": {
+    "bedrockGenesisId": "0xadcd39fbb80de06acd426a8adf0908d85eb9171140d7e6cb7e1fef9836db2411",
+    "channelId": "0x0101010101010101010101010101010101010101010101010101010101010101",
+    "bridgeHeader": "0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a",
+    "bridgeImageId": "0x7e39359d8d447d6e98696a4a64266c0d12aaa2a2bdcfd0a3704545fbbfbc26e0",
+    "evmChainId": 11155111,
+    "vault": "0x78C360569Aa61A70d8f45D2d940211C863B8d672",
+    "attestationRootId": "0x1c64858de2d9c626c1030f9f716283b3e5563fb56107f75d98891cc28f02a204",
+    "salt": "0x7db8f8f3174f878452a30658bfdf0d82f24478c0c5959d5c723c1faa86c78b73"
+  },
+  "genesisState": "0x7bf7084fe497239a5f3ea0d8b3c3778b56de8aec94706cd6dddd5fb0bb313c6e",
+  "nMin": 4,
+  "tMin": 3,
+  "postingTimeframe": 0,
+  "ethLezDefinition": "0x0000000000000000000000000000000000000000000000000000000000000000",
+  "tokenLezDefinition": "0x0000000000000000000000000000000000000000000000000000000000000000"
+}

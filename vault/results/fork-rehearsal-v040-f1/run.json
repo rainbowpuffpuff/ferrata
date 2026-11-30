@@ -1,0 +1,26 @@
+{
+  "started": "2026-11-30T09:02:18Z",
+  "ended": "2026-11-30T09:02:40Z",
+  "forkOf": "https://ethereum-sepolia-rpc.publicnode.com",
+  "forkBlock": 12242541,
+  "forge": "forge Version: 1.3.6-v1.3.6",
+  "anvil": "anvil Version: 1.3.6-v1.3.6",
+  "inputs": {
+    "vault/script/fork-rehearsal-v040-f1.sh": "4cf79041b2ad36e6a33c9a769a018429fb9f2dcb6d348095ef6d4eac428e8f65",
+    "vault/script/fork_deploy.py": "83e8ec6cb53f0d0b666c5634871a1e1bfb540bedc5932c5cc4c151e74898b0cc",
+    "vault/script/RehearsalV040F1.s.sol": "5f85511c1beb2ad3672e20611d3417ecaf547641a824d4d89f8d30226898f897",
+    "vault/script/deploy_core.py": "4a88cbb4e05bfecc05ff8ea862c0fade306bacb08ee54f023c1878fc74bb8744",
+    "vault/script/deploy.sh": "931bcfd40f5c3b2317f2e1c473e02acd546cdad9617c77c10797cb24de3632a9",
+    "vault/script/DeployVault.s.sol": "54b6190eb322389ece8bb4a9c5ee48e175e0d4a87590d15f5935fd948cc78ce6",
+    "vault/src/FerrataVaultV040.sol": "a12cf16dac7e9d0598d50b483e4fcf9183dd77d04f8007b81420fad04719769c",
+    "vault/src/FerrataVault.sol": "be20b91100be3bafe30a9158f8229201c2f96da967e1312d28641e45189f03d5",
+    "vault/src/FerrataRegistry.sol": "5e96b499895cd1df6ccd2a38856c5c808f2c2b55f148d069185059175d4d96d7",
+    "vault/script/params/sepolia-v040.template.json": "5d8a1135ecfeeaa3e5ae38ce91714c343e20a2773c78b4d4ece3e5050674f507",
+    "vault/test/real/fixtures/zone-bridge-v040-f1.json": "a8863ef0b448a8f42ee33186075556c9672aea3ece31fc29ecf47baa8543553c",
+    "scripts/pubnet.sh": "c2aaa4ae20f66f5d262142f1359689b19d0fe3e735db73b4261ce471ca7ad6df",
+    "scripts/pubnet.py": "edf6c720d7df6a9fa7133b16c27442da88f4ad4a77fce48c945a33ffab5b66de",
+    "e2e/runs/zone-bridge-v040/identity.json": "3e46a3493ba48b5e355c36e8e60c9382da5bb654256312bd2be4553c48a38ba0",
+    "e2e/runs/zone-bridge-v040/params.json": "89305ab8685313082830a2a3a291ec92d7c7ebf2e170e26b38c48958dc1ca8c8",
+    "e2e/runs/zone-bridge-v040/lez/session-a/session-a.json": "23403c1bdf3c1589969810554f44b8e1a6ff44844d5cb949879b7074cc89bd13"
+  }
+}
