@@ -79,9 +79,16 @@ esac
 """
 
 
+SCRATCH = ROOT / ".scratch"
+
+
 def bash(script, env=None, timeout=60):
-    r = subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=timeout,
-                       env={**os.environ, **(env or {})})
+    """The script in a scratch directory of its own (blocks write files such as finalized.json into the directory they
+    run in), with the environment given."""
+    SCRATCH.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="test-live-roundtrip-cwd-", dir=SCRATCH) as cwd:
+        r = subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=timeout, cwd=cwd,
+                           env={**os.environ, **(env or {})})
     return r.returncode, r.stdout + r.stderr
 
 
