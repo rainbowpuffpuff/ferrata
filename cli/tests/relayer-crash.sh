@@ -15,4 +15,4 @@ mkdir -p "$here/../e2e/runs/relayer-crash"
 # Part 5's daemon: the relayer with a stand-in for Logos Core's tx_sender_module (examples/relayer_logos_stub.rs).
 cargo build --example relayer_logos_stub
 FERRATA_RELAYER_CRASH=1 FERRATA_CRASH_RESULTS="${FERRATA_CRASH_RESULTS:-$here/../e2e/runs/relayer-crash/results.json}" \
-  cargo test --test relayer_crash -- --nocapture
+  cargo test --test relayer_crash -- --ignored --nocapture

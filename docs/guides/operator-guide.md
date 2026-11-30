@@ -612,7 +612,10 @@ account: pays its root imports' fees, is named in gas-drop receipts and paid the
 0x… --drop-amount <native LEZ per drop>` (and, as needed, `--drop-from-private <n>` for the private account the drops'
 credits come from, `/0` by default, `--drop-wait <s>` before a credit not applied
 is sent again, 120 s, and `--drop-max-sends <n>` before a drop is given up, 5; under RISC Zero's dev mode gas drops run
-only with `--accept-dev-mode-receipts` and a sequencer at a loopback address, a local devnet). The Ethereum
+only with `--accept-dev-mode-receipts` and a sequencer at a loopback address, a local devnet). A drop is booked applied
+only from its own credit's transaction on LEZ (`getTransaction`), not from the drop account's nonce alone: a late credit
+of a drop given up is booked to that drop and the next drop is sent again on the new state, and a move no transaction
+explains is logged `gas-drop-unattributed` and not booked. The Ethereum
 account needs gas money only; it is paid relay fees by the releases that name it and checkpoint fees through
 `owed`. `--accept-unpaid` also submits releases that pay no relay fee (off by default).
 
@@ -629,8 +632,14 @@ not at the current price waits in the inbox, tried each round until `--max-job-a
 ERC-20 is relayed only with that token's value, `--token-wei-per-unit TOKEN=WEI[/UNITS]` (wei per UNITS base units, your
 own static rate; repeat per token). A plain-path transaction still pending after `--replace-after` (180 s) is sent again
 at its nonce with both fees 12.5% higher, within `--max-fee-per-gas`, even when a release's fee no longer covers it
-(logged `atALoss`; refusing it held every later duty). Through `--send-via logos`, `tx_sender_module` sets the fee
-fields and replaces nothing here. `--wrap-command <prover>` makes it wrap succinct receipts (§6.5); jobs must be written
+(logged `atALoss`; refusing it held every later duty). Every request to the endpoint fails after `--rpc-timeout` (30 s)
+and is retried as any failure of the endpoint's is; the receipt wait and the start-up are bounded in all by
+`--receipt-timeout` and `--startup-wait`, so an endpoint that takes a request and never answers holds no round. A job
+is booked (moved to `done/`) once its transaction is `--confirmations` deep (3 blocks, its own counted; 1 on a local
+anvil): until then its record stays in flight and nothing else is sent, and a transaction a reorganisation removes is
+sent again at its nonce, or found done on the vault. Through
+`--send-via logos` the request names the fee fields priced as above (`maxFeePerGas` within `--max-fee-per-gas`, the one
+the profitability check uses), which `tx_sender_module` signs at, and it replaces nothing here. `--wrap-command <prover>` makes it wrap succinct receipts (§6.5); jobs must be written
 atomically (write `x.json.tmp`, then rename it to `x.json`: the daemon reads only `*.json`). `--unlocked <address>` lets
 a local anvil sign (tests and rehearsals only; refused unless the endpoint answers `anvil_nodeInfo`).
 
