@@ -52,24 +52,61 @@ pub struct Target {
     pub instance_id: Root,
 }
 
+/// Why a poll could not use the instance's state: the status file's `error_class` (an independent review of the
+/// integrated monitor, 30 November 2026, M5). Attached to the error as its outermost context where it is known
+/// ([`classify`]); its text is the class's name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Unreadable {
+    /// The source gave no state: the sequencer, the command or the file failed or could not be reached.
+    Source,
+    /// The sequencer holds no instance at the instance's account: the account is gone, or holds no state of the
+    /// program.
+    Absent,
+    /// What the source gave does not decode as the instance's state or its store, or is another instance.
+    Decode,
+}
+
+impl std::fmt::Display for Unreadable {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Unreadable::Source => "source",
+            Unreadable::Absent => "absent",
+            Unreadable::Decode => "decode",
+        })
+    }
+}
+
+/// The class of a failed read of the instance: the [`Unreadable`] attached to `e`, else `Source`.
+pub fn classify(e: &anyhow::Error) -> Unreadable {
+    e.downcast_ref::<Unreadable>().copied().unwrap_or(Unreadable::Source)
+}
+
 /// The instance's state from `src`. `lez:` needs `target`.
 pub fn read_state(src: &StateSource, target: Option<&Target>, timeout_s: u64) -> Result<InstanceState> {
     match src {
         StateSource::File(p) => {
-            parse_state_text(&std::fs::read_to_string(p).with_context(|| format!("reading {}", p.display()))?)
+            let text = std::fs::read_to_string(p).with_context(|| format!("reading {}", p.display()))?;
+            parse_state_text(&text).context(Unreadable::Decode)
         }
         StateSource::Cmd(c) => {
             let out = Command::new("sh").arg("-c").arg(c).stderr(Stdio::inherit()).output().with_context(|| format!("running {c:?}"))?;
             ensure!(out.status.success(), "{c:?} exited with {}", out.status);
-            parse_state_text(&String::from_utf8_lossy(&out.stdout))
+            parse_state_text(&String::from_utf8_lossy(&out.stdout)).context(Unreadable::Decode)
         }
         StateSource::Lez(url) => {
             let t = target.ok_or_else(|| anyhow!("lez: needs --program and --instance"))?;
             let actor = instance_actor(t.program, &t.instance_id);
             let bytes = actor_state(url, actor.account_id, actor.program_account_id, timeout_s)?;
-            ensure!(!bytes.is_empty(), "no instance {} at {} on {url}", crate::hex0x(&t.instance_id), actor.account_id);
-            let state = decode_state(&bytes)?;
-            ensure!(state.id == t.instance_id, "the account holds instance {}, not the one asked", crate::hex0x(&state.id));
+            if bytes.is_empty() {
+                let e = anyhow!("no instance {} at {} on {url}", crate::hex0x(&t.instance_id), actor.account_id);
+                return Err(e.context(Unreadable::Absent));
+            }
+            let state = decode_state(&bytes).context(Unreadable::Decode)?;
+            if state.id != t.instance_id {
+                let e = anyhow!("the account holds instance {}, not the one asked", crate::hex0x(&state.id));
+                return Err(e.context(Unreadable::Decode));
+            }
             Ok(state)
         }
     }

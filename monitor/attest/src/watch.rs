@@ -26,11 +26,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use anyhow::Result;
+use anyhow::{Context as _, Result};
 use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
 
 use crate::alert::{Alert, Level, Sink};
-use crate::source::{query_provider, read_state, view_at, Provider, StateSource, Target};
+use crate::source::{classify, query_provider, read_state, view_at, Provider, StateSource, Target, Unreadable};
 use crate::{assess, finalizers, judge, parse_root, Ahead, Assessment, Divergence, Policy, ProviderView};
 use ferrata_lez_wire::InstanceState;
 
@@ -264,11 +265,12 @@ fn poll_views(
     let s = read_state(state, target, timeout_s)?;
     let now_s = clock.now();
     let slot = ferrata_core::witness::CompactStore::decode(&s.store)
-        .map_err(|e| anyhow::anyhow!("the instance's store does not decode: {e:?}"))?
+        .map_err(|e| anyhow::anyhow!("the instance's store does not decode: {e:?}"))
+        .context(Unreadable::Decode)?
         .finalized
         .slot;
     let views: Vec<_> = providers.iter().map(|p| query_provider(p, slot, timeout_s)).collect();
-    let a = assess(&s, &views, now_s, policy)?;
+    let a = assess(&s, &views, now_s, policy).context(Unreadable::Decode)?;
     Ok((now_s, s, views, a))
 }
 
@@ -417,6 +419,41 @@ fn write_atomic(path: &PathBuf, text: &str) {
     }
 }
 
+/// The wall clock, UNIX seconds (the status file's times: what reads the file compares them with its own clock).
+fn wall_s() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or_default()
+}
+
+/// The status file's document after a poll. It was written only after a poll that read the instance, so an instance
+/// that could not be read (its account gone, its state no longer decoding) left the last healthy assessment, and its
+/// low lag, as what the host's status and alarms read (an independent review of the integrated monitor, 30 November
+/// 2026, M5). Now: after a poll that read the instance, its assessment with `status: ok`; after one that could not,
+/// `status: unreadable`, why (`error_class`: source, absent or decode; `error`) and no assessment of its own (the last
+/// one's lag and verdict would read as current). Either way `alerts` is every alert raised or held after the poll (a
+/// fraud record stays listed while the instance cannot be read), `written_s` the wall clock at the write,
+/// `last_success_s` that of the last poll that read the instance (kept across restarts, null when none is known) and
+/// `status_age_s` the difference.
+fn status_document(
+    poll: std::result::Result<&Assessment, &(Unreadable, String)>,
+    instance: Option<String>,
+    alerts: &BTreeMap<String, Alert>,
+    last_success_s: Option<u64>,
+    written_s: u64,
+) -> Value {
+    let (mut doc, status) = match poll {
+        Ok(a) => (serde_json::to_value(a).unwrap_or_else(|_| json!({})), "ok"),
+        Err((class, error)) => (json!({ "instance_id": instance, "error_class": class, "error": error }), "unreadable"),
+    };
+    if let Some(o) = doc.as_object_mut() {
+        o.insert("status".into(), json!(status));
+        o.insert("alerts".into(), json!(alerts.values().collect::<Vec<_>>()));
+        o.insert("written_s".into(), json!(written_s));
+        o.insert("last_success_s".into(), json!(last_success_s));
+        o.insert("status_age_s".into(), json!(last_success_s.map(|l| written_s.saturating_sub(l))));
+    }
+    doc
+}
+
 pub fn run(w: &Watch, stop: Arc<AtomicBool>) -> Summary {
     let mut summary = Summary::default();
     if let Some(p) = &w.state_file {
@@ -424,6 +461,14 @@ pub fn run(w: &Watch, stop: Arc<AtomicBool>) -> Summary {
             summary.seen = serde_json::from_str(&text).unwrap_or_default();
         }
     }
+    // The last poll that read the instance (wall clock): from the status file an earlier run wrote, so that a restart
+    // into an outage does not make it look new; none known, null.
+    let mut last_success_s: Option<u64> = w
+        .status_file
+        .as_ref()
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .and_then(|t| serde_json::from_str::<Value>(&t).ok())
+        .and_then(|v| v.get("last_success_s").and_then(Value::as_u64));
     let mut active: BTreeMap<String, Raised> = BTreeMap::new();
     let start = Alert::new(Level::Info, "started", "the attestation monitor started")
         .with("providers", w.providers.iter().map(|p| p.name.clone()).collect::<Vec<_>>())
@@ -431,7 +476,7 @@ pub fn run(w: &Watch, stop: Arc<AtomicBool>) -> Summary {
     w.sink.emit(&start);
     summary.emitted.push(start);
     loop {
-        let (now, alerts, unjudged) = match poll_views(&w.state, w.target.as_ref(), &w.providers, &w.policy, &w.clock, w.timeout_s) {
+        let (now, alerts, unjudged, failure) = match poll_views(&w.state, w.target.as_ref(), &w.providers, &w.policy, &w.clock, w.timeout_s) {
             Ok((now, s, views, a)) => {
                 // Another header at a slot on record (the program never replaces a finalized header at its slot: the
                 // source now shows another history) is entered beside the earlier one, which keeps its verdict.
@@ -463,24 +508,44 @@ pub fn run(w: &Watch, stop: Arc<AtomicBool>) -> Summary {
                 if backlog.is_none() {
                     unjudged.push("recheck-backlog");
                 }
-                if let Some(p) = &w.status_file {
-                    write_atomic(p, &serde_json::to_string_pretty(&a).unwrap_or_default());
-                }
+                last_success_s = Some(wall_s());
                 summary.last = Some(a);
-                (now, alerts, Unjudged::Kinds(unjudged))
+                (now, alerts, Unjudged::Kinds(unjudged), None)
             }
-            Err(e) => (
-                w.clock.now(),
-                vec![Alert::new(Level::Warn, "instance-unreadable", "the instance's state could not be read").with("error", format!("{e:#}"))],
-                Unjudged::All,
-            ),
+            Err(e) => {
+                let (class, error) = (classify(&e), format!("{e:#}"));
+                let alerts = vec![Alert::new(Level::Warn, "instance-unreadable", "the instance's state could not be read")
+                    .with("error", &error)
+                    .with("error_class", class)
+                    .with("last_success_s", last_success_s)];
+                (w.clock.now(), alerts, Unjudged::All, Some((class, error)))
+            }
         };
+        // While the instance cannot be read, the headers on record keep their alarms raised, also at the first poll of
+        // a run (a restart into the outage), when nothing raised in this run is there to hold.
+        let mut alerts = alerts;
+        let last = summary.last.as_ref();
+        let instance = w.target.map(|t| crate::hex0x(&t.instance_id)).or_else(|| last.map(|a| a.instance_id.clone()));
+        if failure.is_some() {
+            let at = last.map_or((0, ""), |a| (a.finalized_slot, a.finalized_root.as_str()));
+            alerts.extend(on_record(&summary.seen, instance.as_deref().unwrap_or_default(), at));
+        }
         let mut current: BTreeMap<String, Alert> = alerts.into_iter().map(|a| (key(&a), a)).collect();
         // Held: raised before, and not judged by this poll.
         for (k, r) in &active {
             if !current.contains_key(k) && unjudged.holds(&r.alert.kind) {
                 current.insert(k.clone(), r.alert.clone());
             }
+        }
+        // The status file, at every poll, before any alert command runs (a poll that read the instance always leaves
+        // its assessment in `summary.last`).
+        let poll = match &failure {
+            Some(f) => Some(Err(f)),
+            None => summary.last.as_ref().map(Ok),
+        };
+        if let (Some(p), Some(poll)) = (&w.status_file, poll) {
+            let doc = status_document(poll, instance, &current, last_success_s, wall_s());
+            write_atomic(p, &serde_json::to_string_pretty(&doc).unwrap_or_default());
         }
         for (k, a) in &current {
             let due = match active.get(k) {

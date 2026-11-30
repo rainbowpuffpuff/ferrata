@@ -1053,6 +1053,106 @@ fn another_header_at_a_diverged_slot_keeps_its_divergence_and_raises_a_conflict_
     println!("m4: A diverged, then B at its slot: {} alerts, no recovered; after the restart {} alerts; state file {}", l.len(), read_lines(&log2).len(), st[slot.to_string()]);
 }
 
+/// M5 of an independent review of the integrated monitor (30 November 2026): the status file was written only after a
+/// poll that read the instance, so an instance that could no longer be read (its account gone, its state no longer
+/// decoding) left the last healthy assessment, with its low lag, for the host's status and alarms to read. Now every poll
+/// rewrites it: `status: unreadable`, the error class, no lag, the last successful poll and the status's age, the fraud
+/// record (the forged header's `instance-diverged`) still listed, also by a daemon restarted into the outage.
+#[test]
+fn an_unreadable_instance_rewrites_the_status_file_as_unhealthy_and_keeps_its_fraud_records() {
+    let f = fx();
+    let d = scratch("m5-unreadable");
+    let program = AccountId::new(hex::decode(f.program.trim_start_matches("0x")).unwrap().try_into().unwrap());
+    let id: [u8; 32] = hex::decode(f.instance_id.trim_start_matches("0x")).unwrap().try_into().unwrap();
+    let actor = instance_actor(program, &id);
+    let forged_state = borsh::to_vec(&forged(&state_of(&f.stalled))).unwrap();
+    let forged_account = Account::default().with_actor_state(actor.program_account_id, ActorState::from(forged_state));
+    let garbage = Account::default().with_actor_state(actor.program_account_id, ActorState::from(vec![7u8; 40]));
+    // What the sequencer serves at the instance's account: 0 the forged instance, 1 nothing (the account gone), 2 a
+    // state of the program that does not decode.
+    let mode = Arc::new(Mutex::new(0u8));
+    let m = mode.clone();
+    let want = serde_json::to_value(actor.account_id).unwrap();
+    let seq = Server::start(
+        vec![],
+        Some(Arc::new(move |body: &str| {
+            let req: Value = serde_json::from_str(body).unwrap();
+            let result = match (*m.lock().unwrap(), req["params"][0] == want) {
+                (0, true) => serde_json::to_value(Some(&forged_account)).unwrap(),
+                (2, true) => serde_json::to_value(Some(&garbage)).unwrap(),
+                _ => Value::Null,
+            };
+            json!({"jsonrpc": "2.0", "id": req["id"], "result": result}).to_string()
+        })),
+    );
+    let slot = f.stalled["finalized_slot"].as_u64().unwrap();
+    let g = sepolia_genesis();
+    let honest: Vec<Server> = (0..3).map(|_| provider(&g, slot, Some(header_11549664()), slot + 64)).collect();
+    let (status, seen) = (d.join("status.json"), d.join("seen.json"));
+    let watch = |log: &Path| -> Daemon {
+        let mut cmd = Command::new(bin());
+        cmd.arg("watch")
+            .args(["--state", &format!("lez:{}", seq.url), "--program", &f.program, "--instance", &f.instance_id])
+            .args(["--now", &(secs(&f.stalled["time_ms"]) + 60).to_string(), "--interval", "1", "--repeat", "3600", "--timeout", "3"])
+            .args(["--alert-log", &log.display().to_string(), "--status-file", &status.display().to_string()])
+            .args(["--state-file", &seen.display().to_string()]);
+        for (i, p) in honest.iter().enumerate() {
+            cmd.args(["--provider", &format!("p{i}={}", p.url)]);
+        }
+        Daemon(Some(cmd.stdout(Stdio::null()).stderr(Stdio::null()).spawn().unwrap()))
+    };
+    let read_status = || -> Value { serde_json::from_str(&std::fs::read_to_string(&status).unwrap_or_default()).unwrap_or(Value::Null) };
+    let wait_status = |what: &str, pred: &dyn Fn(&Value) -> bool| -> Value {
+        for _ in 0..100 {
+            let st = read_status();
+            if pred(&st) {
+                return st;
+            }
+            std::thread::sleep(Duration::from_millis(200));
+        }
+        panic!("timed out waiting for {what}; the status file: {}", read_status());
+    };
+    let kinds_of = |st: &Value| -> Vec<String> {
+        st["alerts"].as_array().map(|a| a.iter().map(|x| x["kind"].as_str().unwrap_or("").to_string()).collect()).unwrap_or_default()
+    };
+    let daemon = watch(&d.join("alerts.jsonl"));
+    let healthy = wait_status("the divergence", &|st| kinds_of(st).contains(&"instance-diverged".to_string()));
+    assert!(healthy["lag_s"].is_u64(), "{healthy}");
+    // The account is gone: the status no longer shows the last assessment.
+    *mode.lock().unwrap() = 1;
+    let gone = wait_status("the status rewritten with the account gone", &|st| st.get("lag_s").is_none());
+    assert_eq!(
+        (gone["status"].as_str(), gone["error_class"].as_str(), gone["instance_id"].as_str()),
+        (Some("unreadable"), Some("absent"), Some(f.instance_id.as_str())),
+        "{gone}"
+    );
+    let (written, last) = (gone["written_s"].as_u64().unwrap(), gone["last_success_s"].as_u64().unwrap());
+    assert!(last >= healthy["last_success_s"].as_u64().unwrap() && last <= written, "{gone}");
+    assert_eq!(gone["status_age_s"].as_u64(), Some(written - last));
+    let k = kinds_of(&gone);
+    assert!(k.contains(&"instance-unreadable".to_string()) && k.contains(&"instance-diverged".to_string()), "the fraud record stays listed: {k:?}");
+    // A state that does not decode.
+    *mode.lock().unwrap() = 2;
+    let undecodable = wait_status("the decode class", &|st| st["error_class"] == "decode");
+    assert_eq!((undecodable.get("lag_s"), undecodable["last_success_s"].as_u64()), (None, Some(last)), "{undecodable}");
+    assert!(daemon.stop().0.success());
+    // A restart into the outage: the last successful poll is the one before the restart, and the forged header's alarm
+    // is raised from the state file and listed although the instance cannot be read.
+    let log2 = d.join("alerts-2.jsonl");
+    let daemon = watch(&log2);
+    let l = wait_for_lines(&log2, "the first poll after the restart", &|l| l.iter().any(|x| x["kind"] == "instance-unreadable"));
+    let after = read_status();
+    assert!(l.iter().any(|x| x["kind"] == "instance-diverged"), "raised from the record: {l:?}");
+    assert_eq!((after["status"].as_str(), after["last_success_s"].as_u64()), (Some("unreadable"), Some(last)), "{after}");
+    assert!(kinds_of(&after).contains(&"instance-diverged".to_string()), "{after}");
+    // Readable again: an assessment, `status: ok`.
+    *mode.lock().unwrap() = 0;
+    let back = wait_status("readable again", &|st| st["status"] == "ok");
+    assert!(back["lag_s"].is_u64() && back["last_success_s"].as_u64() > Some(last), "{back}");
+    assert!(daemon.stop().0.success());
+    println!("m5: account gone {gone}\nundecodable: error {}", undecodable["error"]);
+}
+
 #[test]
 fn with_diverge_at_2_an_honest_provider_dropping_out_is_not_a_recovery() {
     let f = fx();

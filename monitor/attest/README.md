@@ -19,7 +19,7 @@ beacon providers report. The program cannot see any of this; the monitor is how 
 | `ws-expired` | critical | Past the period: the program refuses every update; the instance must be replaced by a fresh one (F.10) and consumers must migrate. |
 | `provider-unavailable`, `provider-wrong-chain`, `provider-behind` | warn | A provider gave no usable answer (its finalized slot included), answers for another chain (its genesis is not the instance's), or has not finalized the instance's slot (behind or syncing). The first two are never counted. One behind the slot is counted only when it already holds another canonical block there (a disagreement): its 404 there may be a block it has not seen, and its agreement is not final, so neither counts. A provider past the slot that no longer serves it (pruned history, or a node checkpoint-synced after the slot that has not backfilled) answers 404 like an empty slot and counts as disagreeing; the alert names it. |
 | `recheck-backlog` | warn | More earlier headers are due to be judged again than the 8 a poll judges (`due`, `newly_judgeable`, `per_poll`, `polls`): every one is judged within ⌈due / 8⌉ polls, the newly judgeable first. |
-| `instance-inactive`, `instance-unreadable` | warn | The instance's committee is not adopted yet; its state could not be read. |
+| `instance-inactive`, `instance-unreadable` | warn | The instance's committee is not adopted yet; its state could not be read (`error_class`: `source`, the sequencer, command or file gave nothing; `absent`, no instance at its account; `decode`, the state or its store does not decode, or is another instance). The status file then says so. |
 | `recovered`, `started`, `stopped` | info | An alert cleared; the daemon's start and clean stop. |
 
 ```sh
@@ -48,7 +48,14 @@ attest-monitor watch --state lez:http://127.0.0.1:3040 --program 0x... --instanc
   another header as the list of them, in the order shown. The later header does not replace the earlier one: each
   is judged and raised on its own, and the later one raises `instance-conflict`. An operator who has dealt with
   such a slot clears its alarms by removing the header's entry from the state file.
-  `--status-file` is the latest assessment. `watch` judges each header on record again, whether or not the instance
+  `--status-file` is rewritten at every poll, before any alert command runs: after a poll that read the instance,
+  its assessment with `status: ok`; after one that could not, `status: unreadable` with `error_class` and `error`,
+  and no assessment of its own (the last one's lag and verdict would read as current). Either way `alerts` lists
+  every alert raised or held (a diverged header stays listed while the instance cannot be read, also after a
+  restart), `written_s` is the wall clock at the write, `last_success_s` that of the last poll that read the
+  instance (carried across restarts) and `status_age_s` the difference. The test network's `ferrata-status` raises
+  a critical alarm on a status that is missing, older than 900 s, or unreadable for longer
+  ([`deploy/testnet`](../../deploy/testnet/README.md)). `watch` judges each header on record again, whether or not the instance
   has moved on, until its verdict settles, and it settles only when every configured provider was counted (agreeing
   or disagreeing): one behind the slot, down or on another chain leaves it unsettled. At most 8 earlier headers are
   judged a poll, the newly judgeable first, then the least recently judged, so every due header is judged within
@@ -99,7 +106,7 @@ every configured provider confirms).
 
 ## Tested
 
-`cargo test --locked` (`tests/monitor.rs`): 29 tests, all pass, and 6 unit tests (30 November 2026). They run the binary
+`cargo test --locked` (`tests/monitor.rs`): 30 tests, all pass, and 6 unit tests (30 November 2026). They run the binary
 against providers on loopback that serve what Sepolia's public providers served (publicnode's header at slot
 11,549,664 from the attestation fixture, Lodestar's genesis from `verify_checkpoint`'s recorded run, publicnode's root at
 11,608,192 from the lab's session of 18 November), on the instance states the R.7 test wrote with LEZ's state machine
@@ -121,6 +128,7 @@ stalled state's time plus 60 s) the header at 11,549,664 is 852 s old.
 | `a_header_ahead_of_every_providers_finality_is_critical_after_the_grace` | a forged header at a slot where 3 honest providers, finalized 32 slots before it, have no block: at 829 s `instance-ahead` (`ahead-of-providers`, exit 20); at 828 s (within the grace) warnings only (exit 10); `--ahead-grace 0` at 769 s: critical; the real header with all 3 behind but holding it there: warnings only, no `instance-ahead` |
 | `the_daemon_judges_an_earlier_header_again_once_the_providers_finalize_its_slot` | a forged header vouched for by one colluder (finality claimed, forged root), 2 honest providers behind it with no block there: one `check` gives a warning (exit 10, the stated limit); `watch`: the forger moves on to a second forged header; the honest providers finalize the first slot: `instance-diverged` for the first (`current: false`), then for the second when they finalize its slot; the freeze tool ran once for each; both `diverged` in the state file |
 | `a_state_file_from_before_settled_judges_its_unconfirmed_headers_again_not_its_confirmed_ones` | a state file written before this version: its unconfirmed (forged) header is judged again and raised; its header confirmed long ago, where the providers now have no block, is not judged again |
+| `an_unreadable_instance_rewrites_the_status_file_as_unhealthy_and_keeps_its_fraud_records` | an independent review's M5: `watch` on `lez:` with the forged header raised; the sequencer then serves no account: the status file is rewritten with `status: unreadable`, `error_class: absent`, no `lag_s`, `last_success_s` and `status_age_s`, and still lists `instance-diverged` (before: the healthy assessment stayed, its lag with it); a state that does not decode: `decode`; a daemon restarted into the outage keeps `last_success_s` and raises the divergence from the state file; readable again: `status: ok` |
 | `with_diverge_at_2_an_honest_provider_dropping_out_is_not_a_recovery` | `--diverge-at 2`, the forged header, 2 honest + 1 colluder: `instance-diverged`; one honest provider down (`contested`, `providers-disagree`): held, no `recovered`, not emitted again |
 | `the_stall_resists_one_lying_provider_with_three_providers_not_with_two` | the R.7 stall with 2 honest providers + 1 claiming the instance's own slot as finalized: `instance-stalled`; with 1 honest + that one: no stall (the lower of two counts), the stated limit |
 | `unreachable_and_wrong_chain_providers_are_not_counted` | a closed port and an HTTP 503: `provider-unavailable` ×2; mainnet's genesis: `provider-wrong-chain`; one honest left: `instance-unconfirmed` |

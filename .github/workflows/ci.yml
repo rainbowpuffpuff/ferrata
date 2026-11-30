@@ -1075,6 +1075,10 @@ jobs:
       # recorded run (e2e/runs/zone-v040-standalone-*/blocks/).
       - name: The test network's LEZ tag selection, its block readers on v0.4.0 blocks, the bridge installer's pins, the gateway's methods, the site's config per tag, the v0.4.0 publisher pins and redeploy gates, the web installer (deploy/testnet/tests/test_lez_tag.py, test_host_blocks.py, test_bridge_tag.py, test_gateway_tag.py, test_web_config.py, test_v040_pins.py, test_install_web.py)
         run: python3 -I deploy/testnet/tests/test_lez_tag.py && python3 -I deploy/testnet/tests/test_host_blocks.py && python3 -I deploy/testnet/tests/test_bridge_tag.py && python3 -I deploy/testnet/tests/test_gateway_tag.py && python3 -I deploy/testnet/tests/test_web_config.py && python3 -I deploy/testnet/tests/test_v040_pins.py && python3 -I deploy/testnet/tests/test_install_web.py
+      # attest-monitor's status file as the host's ferrata-status judges it: missing, stale or unreadable for too long is
+      # a critical alarm, and the attestation lag is sent only from a fresh status that read the instance.
+      - name: The host's status script on attest-monitor's status file (deploy/testnet/tests/test_status_attest.py)
+        run: python3 -I deploy/testnet/tests/test_status_attest.py
       # The build page (site/README.md): a fresh build's counts equal the status document's and every link it emits
       # resolves; the committed bundle's freshness is left to its rebuild (--skip-freshness).
       - name: The build page, built fresh and checked (site/test_site.py --skip-freshness)
