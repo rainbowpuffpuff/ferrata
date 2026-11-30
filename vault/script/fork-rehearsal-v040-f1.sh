@@ -178,7 +178,7 @@ say "recipient $recipient received $(py -c "print($after - $before)") wei for th
 bal0="$(cast balance "$prover" --rpc-url "$rpc")"
 step "claimOwed()" "$prover" 1
 tx="$(jq -r '.receipts[0].transactionHash' "broadcast/RehearsalV040F1.s.sol/$chain/claimOwed-latest.json")"
-fee="$(py -c 'import sys; print(int(sys.argv[1], 0) * int(sys.argv[2], 0))' "$(cast receipt "$tx" gasUsed --rpc-url "$rpc")" "$(cast receipt "$tx" effectiveGasPrice --rpc-url "$rpc")")"
+fee="$(py -c 'import sys; print(int(sys.argv[1], 0) * int(sys.argv[2], 0))' "$(cast receipt "$tx" gasUsed --rpc-url "$rpc" | awk '{print $1}')" "$(cast receipt "$tx" effectiveGasPrice --rpc-url "$rpc" | awk '{print $1}')")"
 bal1="$(cast balance "$prover" --rpc-url "$rpc")"
 [ "$(owed "$prover")" = 0 ] || die "the prover is still owed after claimOwed"
 [ "$(py -c 'import sys; print(int(sys.argv[2]) - int(sys.argv[1]) + int(sys.argv[3]))' "$bal0" "$bal1" "$fee")" = "$owed_prover" ] ||
