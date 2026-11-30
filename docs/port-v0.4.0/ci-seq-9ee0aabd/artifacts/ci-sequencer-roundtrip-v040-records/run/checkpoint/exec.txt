@@ -1,0 +1,1 @@
+{"executor_wall_s":0.372896086,"image_id":"0x839ee9f3080e5061d351ad2abd60615fd362048254a603f0870f3cae809cc61b","input_bytes":1341943,"journal_bytes":576,"journal_equals_native":true,"padded_cycles":12582912,"po2":[20,20,20,20,20,20,20,20,20,20,20,20],"segments":12,"user_cycles":9491320}
