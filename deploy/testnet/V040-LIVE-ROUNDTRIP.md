@@ -206,15 +206,25 @@ exactly that address, and nothing redirects them. So the burn, alone among the h
 with the same arguments and checked against what was meant before it is sent:
 
 ```sh
+burn_plan_ok() {   # PLAN RECIPIENT: exactly 0.001 ETH from a private account, to RECIPIENT, at FERRATA_BRIDGE_ACCOUNT, proven locally
+  printf '%s' "$2" | grep -qiE '^0x[0-9a-f]{40}$' \
+    && grep -qE '^  amount       0\.001 ETH \(1000000000000000 base units, 18 decimals\) from your private account /[0-9]+$' "$1" \
+    && grep -qiE "^  recipient    $2 on Ethereum \(" "$1" \
+    && grep -qiF "  would send   Burn to the bridge program $FERRATA_BRIDGE_ACCOUNT, proven locally by LEZ's wallet; " "$1" \
+    && echo "the plan is the burn meant" || { echo "STOP: $1 is not the burn meant (amount, recipient, private holder or program)"; return 1; }
+}
 RECIPIENT=0x...   # the Ethereum address the release pays, written down before this step
 env -u RISC0_DEV_MODE ferrata burn --amount 0.001 --recipient "$RECIPIENT" --bridge-program bridge.bin | tee burn-plan.txt   # a dry run: nothing proven or sent
-grep -iF "recipient    $RECIPIENT on Ethereum" burn-plan.txt && grep -F "amount       0.001 ETH from your private" burn-plan.txt   # both found
+burn_plan_ok burn-plan.txt "$RECIPIENT"
 BURN_I="$(sed -n 's/.* burn counter \([0-9]*\)$/\1/p' burn-plan.txt)"; echo "burn counter $BURN_I"
 ```
 
-Read the rest of the plan too: the bridge program is `FERRATA_BRIDGE_ACCOUNT`, the burn proven locally (private), the
-fee payer as meant, and what the recipient receives through a relayer (§2.8 checks that figure). Then the same command
-with `--send --yes`, and the sent burn must be the planned one:
+`burn_plan_ok` reads the plan's lines as the CLI prints them (`cli/src/flow.rs`; amounts through `units::show`, which
+adds the base units): `  amount       0.001 ETH (1000000000000000 base units, 18 decimals) from your private account /0`,
+`  recipient    <the address, checksummed> on Ethereum (...)` and `  would send   Burn to the bridge program <id>, proven
+locally by LEZ's wallet; ...`. A public holder, another amount or token, another recipient or another program is a
+STOP. Read the rest of the plan too: the fee payer as meant, and what the recipient receives through a relayer (§2.8
+checks that figure). Then the same command with `--send --yes`, and the sent burn must be the planned one:
 
 ```sh
 env -u RISC0_DEV_MODE ferrata burn --amount 0.001 --recipient "$RECIPIENT" --bridge-program bridge.bin --send --yes | tee burn.txt

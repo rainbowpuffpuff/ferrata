@@ -1,0 +1,96 @@
+#!/usr/bin/env python3
+"""deploy/testnet/V040-LIVE-ROUNDTRIP.md's own shell, taken from the runbook's text and run here (nothing is sent):
+- every `sh` block parses (bash -n);
+- burn_plan_ok (§2.6) on recorded private burn plans (e2e/runs/seqnet-cli-1/user/12-burn-dry-run.txt,
+  e2e/runs/seqnet-gasdrop-5/user/10-burn-dry-run.txt): passes with their recipient and bridge program, and stops on
+  another recipient, another amount, a public holder, another program or a recipient that is not an address.
+Run: python3 -I deploy/testnet/tests/test_live_roundtrip.py"""
+import os
+import pathlib
+import re
+import subprocess
+import sys
+import tempfile
+
+HERE = pathlib.Path(__file__).resolve().parent
+ROOT = HERE.parents[2]
+RUNBOOK = (HERE.parent / "V040-LIVE-ROUNDTRIP.md").read_text()
+FAILED = []
+# Two recorded private burn plans: the file, its recipient, the bridge program it names.
+PLANS = [
+    ("e2e/runs/seqnet-cli-1/user/12-burn-dry-run.txt", "0xa0151f0C0b1785fE1687d168a6E824eEb2591dAf",
+     "0x8face982c2b7368a23541e8b00f94f163fafd3f47f7ab624db2899255144e68d"),
+    ("e2e/runs/seqnet-gasdrop-5/user/10-burn-dry-run.txt", "0x2229441f35243c59534C01514Cb9288De7bcFafd",
+     "0x8face982c2b7368a23541e8b00f94f163fafd3f47f7ab624db2899255144e68d"),
+]
+
+
+def check(name, ok, detail=""):
+    print(("ok   " if ok else "FAIL ") + name + (f": {detail}" if detail and not ok else ""))
+    if not ok:
+        FAILED.append(name)
+
+
+def function(name):
+    """The runbook's shell function `name`: from its `name() {` line to the first line that is `}`."""
+    lines = RUNBOOK.splitlines()
+    start = next((i for i, x in enumerate(lines) if x.startswith(f"{name}() {{")), None)
+    if start is None:
+        return ""
+    end = next(i for i in range(start, len(lines)) if lines[i] == "}")
+    return "\n".join(lines[start:end + 1]) + "\n"
+
+
+def bash(script, env=None, timeout=60):
+    r = subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=timeout,
+                       env={**os.environ, **(env or {})})
+    return r.returncode, r.stdout + r.stderr
+
+
+blocks = re.findall(r"^```sh\n(.*?)^```$", RUNBOOK, re.M | re.S)
+bad = []
+for i, b in enumerate(blocks):
+    r = subprocess.run(["bash", "-n"], input=b, capture_output=True, text=True)
+    if r.returncode:
+        bad.append(f"block {i}: {r.stderr.strip()[:200]}")
+check(f"every sh block of the runbook parses ({len(blocks)} blocks)", blocks and not bad, "; ".join(bad))
+
+ok_fn = function("burn_plan_ok")
+check("the runbook defines burn_plan_ok and §2.6 calls it on the plan",
+      bool(ok_fn) and 'burn_plan_ok burn-plan.txt "$RECIPIENT"' in RUNBOOK)
+with tempfile.TemporaryDirectory(prefix="test-live-roundtrip-", dir=HERE) as d:
+    d = pathlib.Path(d)
+
+    def plan_ok(plan, recipient, program):
+        return bash(ok_fn + 'burn_plan_ok "$PLAN" "$RCPT"',
+                    {"FERRATA_BRIDGE_ACCOUNT": program, "PLAN": str(plan), "RCPT": recipient})
+
+    for rel, recipient, program in PLANS:
+        plan = ROOT / rel
+        rc, out = plan_ok(plan, recipient, program)
+        check(f"{rel}: the recorded plan passes with its recipient and program", rc == 0 and "burn meant" in out, out)
+        rc, out = plan_ok(plan, recipient.lower(), program.upper().replace("0X", "0x"))
+        check(f"{rel}: also with the recipient in lower case and the program in upper case", rc == 0, out)
+        rc, out = plan_ok(plan, "0x" + "ab" * 20, program)
+        check(f"{rel}: another recipient stops", rc == 1 and "STOP" in out, out)
+        rc, out = plan_ok(plan, recipient, "0x" + "cd" * 32)
+        check(f"{rel}: another bridge program stops", rc == 1 and "STOP" in out, out)
+        for label, bad_recipient in (("empty", ""), ("the runbook's placeholder", "0x..."), ("too short", recipient[:-2])):
+            rc, out = plan_ok(plan, bad_recipient, program)
+            check(f"{rel}: a recipient that is not an address ({label}) stops", rc == 1 and "STOP" in out, out)
+        text = plan.read_text()
+        amount = "0.001 ETH (1000000000000000 base units, 18 decimals)"
+        check(f"{rel}: the recorded plan prints the amount with its base units", f"  amount       {amount} from your private account /0" in text)
+        for label, old, new in (
+            ("another amount", amount, "0.01 ETH (10000000000000000 base units, 18 decimals)"),
+            ("another token", "0.001 ETH (1000000000000000 base units, 18 decimals)", "0.001 TST (1000000000000000 base units, 18 decimals)"),
+            ("a public holder", "from your private account /0", "from your public account /0 (0x" + "8a" * 32 + ")"),
+            ("signed in public, not proven", "proven locally by LEZ's wallet", "signed by the holder"),
+        ):
+            mutated = d / "plan.txt"
+            mutated.write_text(text.replace(old, new))
+            rc, out = plan_ok(mutated, recipient, program)
+            check(f"{rel}: {label} stops", text.count(old) >= 1 and rc == 1 and "STOP" in out, out)
+
+print(f"{'FAILED ' + str(len(FAILED)) if FAILED else 'all passed'}")
+sys.exit(1 if FAILED else 0)
