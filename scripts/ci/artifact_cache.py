@@ -359,6 +359,14 @@ def cmd_key(name: str) -> int:
     files = sum(1 for k, _ in entries if k.startswith("file "))
     print(f"key={key}")
     print(f"artifact_cache: {name}: {files} files and {len(entries) - files} other inputs -> {key}", file=sys.stderr)
+    # Each kind of input's own digest (and the CPU's extensions in full): two runs whose keys differ show here which
+    # kind of input differed. Printing only; the key is the digest above.
+    kinds: dict = {}
+    for k, v in entries:
+        kinds.setdefault(k.split(" ", 1)[0], []).append((k, v))
+    for kind, part in kinds.items():
+        shown = part[0][1] if kind == "cpu" else digest(part)[:16]
+        print(f"artifact_cache: {name}: {kind}: {len(part)} input(s), {shown}", file=sys.stderr)
     return 0
 
 

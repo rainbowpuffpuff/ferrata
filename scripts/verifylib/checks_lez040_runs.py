@@ -1104,6 +1104,13 @@ def _cache_save_steps(workflow: str, job: str) -> set:
     return out
 
 
+def _step_conclusions(steps: list, saves: set) -> list:
+    """Problems with a job's steps as GitHub ran them: every step `success`, but a cache save step (`saves`), which may
+    be `skipped` (the artifact was restored)."""
+    return [f"step {s.get('name')!r} concluded {s.get('conclusion')!r}" for s in steps
+            if s.get("conclusion") != "success" and not (s.get("conclusion") == "skipped" and s.get("name") in saves)]
+
+
 def _gh_step_output(raw: str, run_text: str) -> tuple:
     """(the timestamp of the log line opening the step that runs `run_text`, the lines the step printed, stamps cut)."""
     lines = raw.splitlines()
@@ -1146,10 +1153,7 @@ def _gh_sequencer_job(ctx, base: str, name: str, job: dict, raw: str, sha: str, 
            and not str(s.get("name", "")).startswith("Post ")]
     _same(problems, f"{base}: {name}", "its steps in order (sequencer.yml at the run's commit)",
           [s.get("name") for s in got], [w[0] for w in want])
-    saves = _cache_save_steps(then.stdout, name)
-    for s in got:
-        if s.get("conclusion") != "success" and not (s.get("conclusion") == "skipped" and s.get("name") in saves):
-            problems.append(f"{base}: {name}: step {s.get('name')!r} concluded {s.get('conclusion')!r}")
+    problems += [f"{base}: {name}: {p}" for p in _step_conclusions(got, _cache_save_steps(then.stdout, name))]
     check = [w for w in want if w[0].startswith("Check (")]
     if len(check) != 1 or not check[0][1]:
         problems.append(f"{base}: {name}: sequencer.yml has not one Check step with a run text")
