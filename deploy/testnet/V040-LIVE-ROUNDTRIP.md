@@ -226,15 +226,31 @@ for a burn that never comes.
 ```sh
 "$D" sh '/opt/ferrata/bin/ferrata-bridge-checkpoint --wait-burn'           # a dry run: the input built at each new attested tip, nothing proven
 "$D" sh '/opt/ferrata/bin/ferrata-bridge-checkpoint --wait-burn --prove'   # the input to the prover; the relayer SENDS submitCandidate, then finalizeAttested
+"$D" sh 'cat /var/lib/ferrata/bridge/checkpoint/requested.json' | tee checkpoint-request.txt   # the request: its name, its new state, the burns it counts
+NEW_STATE="$(grep -o '"state_digest": "0x[0-9a-f]\{64\}"' checkpoint-request.txt | grep -o '0x[0-9a-f]\{64\}')"; echo "$NEW_STATE"
 ```
 
-The prover proves `checkpoint_b_lez040` over the zone's blocks and wraps it to Groth16 (GPU time on the prover's
-account, no Sepolia ETH); the relayer sends `submitCandidate` and, Δ = 3,600 s later, `finalizeAttested`. Watch
-`/var/log/ferrata/bridge-prover.log` and `/var/log/ferrata/bridge-relayer.log`, and check:
+The request's summary must count the burn of §2.6 (`new_burns` at least 1, the burn among its `burns`); its
+`state_digest` is the state the vault's `finalState` takes when this checkpoint is final. The prover proves
+`checkpoint_b_lez040` over the zone's blocks and wraps it to Groth16 (GPU time on the prover's account, no Sepolia ETH);
+the relayer sends `submitCandidate` and, Δ = 3,600 s later, `finalizeAttested`. The host's command only queues the
+proof, and its exit status says nothing of the chain: wait for each transaction on Sepolia, bounded, and keep both.
 
 ```sh
-cast call "$VAULT" 'finalState()(bytes32)' --rpc-url "$SEPOLIA_RPC_URL"
+TC="$(cast keccak 'CandidateSubmitted(bytes32,bytes32,bytes32,uint64,uint64,bool,uint256,uint64,bytes32,uint32,uint32)')"
+TF="$(cast keccak 'CheckpointFinalized(uint256,bytes32,bytes32,bytes32,uint64,uint64,bool,uint64,bytes32,uint32,uint32)')"
+for i in $(seq 1 150); do SUBMIT_TX="$(cast logs --json --from-block "$B" --address "$VAULT" "$TC" "$NEW_STATE" --rpc-url "$SEPOLIA_RPC_URL" | jq -r '.[0].transactionHash // empty')"; [ -n "$SUBMIT_TX" ] && break; sleep 60; done
+[ -n "$SUBMIT_TX" ] && echo "submitCandidate $SUBMIT_TX, status $(cast receipt "$SUBMIT_TX" --json --rpc-url "$SEPOLIA_RPC_URL" | jq -r .status)" || echo "STOP: no candidate for $NEW_STATE within 150 minutes"
+for i in $(seq 1 90); do [ "$(cast call "$VAULT" 'finalState()(bytes32)' --rpc-url "$SEPOLIA_RPC_URL")" = "$NEW_STATE" ] && break; sleep 60; done
+cast logs --json --from-block "$B" --address "$VAULT" "$TF" --rpc-url "$SEPOLIA_RPC_URL" | jq -c --arg s "$NEW_STATE" '.[] | select(.topics[2] == $s) | {tx: .transactionHash, index: .topics[1], data}' > finalized.json; cat finalized.json
+FINALIZE_TX="$(jq -r .tx finalized.json)"; IDX="$(jq -r .index finalized.json)"
+[ -n "$FINALIZE_TX" ] && IDX=$((IDX)) && echo "finalizeAttested $FINALIZE_TX, checkpoint $IDX, status $(cast receipt "$FINALIZE_TX" --json --rpc-url "$SEPOLIA_RPC_URL" | jq -r .status)" || echo "STOP: $NEW_STATE not final within 90 minutes"
 ```
+
+Go on only with both statuses `0x1` and `finalState` equal to `NEW_STATE`: a `finalState` that moved to another state
+is another checkpoint's, not this one's. No candidate within 150 minutes: read `/var/log/ferrata/bridge-prover.log` (a
+proof that cannot succeed leaves `requests/failed/NAME.json`) and the relayer's `job-refused` lines first. A candidate
+but no finalisation within 90 minutes of it: the relayer's `finalize-refused` lines.
 
 ### 2.8 The release: **SENDS on Sepolia** (the relayer pays about 390,000-910,000 gas; the vault pays it the relay fee)
 
@@ -245,12 +261,38 @@ the rc3 patch's lines write) and prints "its journal written to FILE.json"; use 
 `cli/results/v040-box-builds-4/` (`v040-box-builds-1`'s `ferrata` predates it: with that one the round trip stops
 here, after the burn, with the checkpoint final).
 
+The release delay runs from the checkpoint's finalisation: the vault opens its releases at `finalizedAt` +
+`releaseDelayFor(ETH, IDX)`, one second later when that delay equals the revoke window (D11). Read those and wait for
+Sepolia's time to pass it (at most a day and an hour: the delay is never above the revoke window, a day by default):
+
+```sh
+FIN_AT="$(cast call "$VAULT" 'checkpoints(uint256)(bytes32,bytes32,bytes32,uint64,uint64,bool,bool,uint64,bool,uint64,address)' "$IDX" --rpc-url "$SEPOLIA_RPC_URL" | sed -n 10p | awk '{print $1}')"
+DELAY="$(cast call "$VAULT" 'releaseDelayFor(address,uint256)(uint256)' 0x0000000000000000000000000000000000000000 "$IDX" --rpc-url "$SEPOLIA_RPC_URL" | awk '{print $1}')"
+WINDOW="$(cast call "$VAULT" 'revokeWindow()(uint256)' --rpc-url "$SEPOLIA_RPC_URL" | awk '{print $1}')"
+OPENS=$(( FIN_AT + DELAY + (DELAY == WINDOW ? 1 : 0) )); echo "releases against checkpoint $IDX open at Ethereum time $OPENS"
+for i in $(seq 1 1500); do [ "$(cast block latest -f timestamp --rpc-url "$SEPOLIA_RPC_URL")" -ge "$OPENS" ] 2>/dev/null && break; sleep 60; done
+```
+
 ```sh
 ferrata release --burn "$BURN_I" --input-out release.input | tee release-plan.txt   # the holder, after the release delay: release.input and release.json (sends nothing)
 NOUT="$(sed -n 's/^  NOut *\(0x[0-9a-f]\{64\}\)$/\1/p' release-plan.txt)"; echo "$NOUT"   # the release's nullifier
 # copy both files to the host (any path root reads), then:
-"$D" sh '/opt/ferrata/bin/ferrata-bridge-release /PATH/ON/HOST/release.input'
+"$D" sh '/opt/ferrata/bin/ferrata-bridge-release /PATH/ON/HOST/release.input --name release-v040-1'
 ```
+
+`ferrata release` checks the root and the delay itself and refuses before writing anything (`BurnRootNotAccepted`,
+`ReleaseDelayNotElapsed` with the time it opens). The host's command only queues the proof; wait (at most 55 minutes,
+inside the host command's hour; again if it ends without a line) for the relayer's last word on the job, and take the
+transaction from it:
+
+```sh
+"$D" sh 'J=release-v040-1; for i in $(seq 1 55); do l=$(grep -F "\"job\":\"$J.json\"" /var/log/ferrata/bridge-relayer.log | grep -E "\"event\":\"job-(done|refused)\"" | tail -n 1); [ -n "$l" ] && break; [ -e /var/lib/ferrata/bridge/prover/requests/failed/$J.json ] && break; sleep 60; done; echo "$l"; cat /var/lib/ferrata/bridge/prover/requests/failed/$J.json 2>/dev/null' | tee release-relayer.txt
+RELEASE_TX="$(grep -o '"tx":"0x[0-9a-f]\{64\}"' release-relayer.txt | head -n 1 | cut -d'"' -f4)"; echo "release ${RELEASE_TX:-STOP: no job-done line}"
+```
+
+`job-done` with `"kind":"release"`, the nullifier `NOUT` and a `tx`: §2.9 reads that transaction's receipt (status 1)
+and `nullifierUsed(NOUT)`. `job-refused`: its reason says why (for `gas ceiling exceeded`, below). A file in the
+prover's `requests/failed/`: the proof could not be made; nothing was sent.
 
 The prover proves `release_31` and wraps it to Groth16 (GPU time on the prover's account); the relayer checks the call
 with `eth_call` and sends `release`. The recipient gets the denomination less the checkpoint fee (0.1 %) and the relay
