@@ -118,7 +118,7 @@ guest. The steps, what is real and what stands in: [`e2e/ci/README.md`](../../e2
 | upstream sources | the pinned commits | `../upstream/` (LEZ v0.4.0-rc1 and -rc2, Logos Blockchain d480efc6) |
 | vault libraries | the library versions | `vault/lib` (forge-std 1.10.0, OpenZeppelin 5.4.0, risc0-ethereum 3.0.0) |
 | compiled crates (sccache, every job that compiles Rust, in all four Rust workflows) | per compilation: the compiler, its arguments, the sources, the `CARGO_` variables, the directory | each host rustc call's output for what is compiled inside this tree; never a guest: `scripts/guest-rustc` sends zkVM units to `guest-rustc.py`, uncached, and host calls through sccache only when `FERRATA_RUSTC_CACHE` is set (not `RUSTC_WRAPPER`, which would replace that wrapper) |
-| cargo (`Swatinem/rust-cache`, `sequencer.yml` only) | lockfiles, toolchain, the job | the target directories of LEZ's own trees those jobs build (outside this tree's cargo configuration), saved on `main` only |
+| built artifacts (`sequencer.yml` only; [`scripts/ci/artifact_cache.py`](../../scripts/ci/artifact_cache.py)) | the digest of every input of the build: the content of each tracked file of the trees it compiles and of the scripts that build it, the upstream trees' commits, rustup's toolchains, RISC Zero's homes and r0vm, the OS release, compilers, protoc and the linked libraries' packages, the CPU's instruction-set extensions, the environment cargo reads, and for LEZ's bundle the node LEZ's resolver picks | LEZ v0.4.0's bundle (`zone-bundle.sh`; `sequencer-zone-v040` and `sequencer-roundtrip-v040` share it), `sequencer-roundtrip-v040`'s tools, each attest job's build (the guests, LEZ's standalone sequencer, the live driver, the updater's backend, `ferrata-day1`, the circuits, cargo's messages); saved by any run that built one, restored on every ref |
 
 GitHub keeps at most 10 GB of caches per repository and evicts the least recently used first. sccache's entries are one
 per compilation, so the release candidates' LEZ builds and v0.4.0's share what is identical and never replace each
@@ -126,6 +126,17 @@ other; `ci.yml`'s per-job target caches (roundtrip 3.2 GB, monitor 0.5 GB, witne
 29 November 2026. A compile goes to rustc when the sccache server cannot be reached (`SCCACHE_IGNORE_SERVER_IO_ERROR`);
 a cache service failing sccache's start-up check (with anything but "not found" or "rate limited") fails the job's
 compiles instead: re-run the job. Each job's "Post" step of the sccache action prints its hits and misses.
+
+The built artifacts are what sccache cannot hold: the guests (never compiled through it) and LEZ's own trees (built
+outside this tree's cargo configuration). Each cached build step runs as before; the script uses a restored copy only
+when the copy's stamp (`FILE.json`) names the job's key and the file's SHA-256, otherwise builds and stamps it, and says
+which it did, with every file's SHA-256, in its log and records (the attest jobs' `build-artifacts.sha256` and
+`build-cache.json`, the round trip's `tools.sha256` and `cache/`, the zone's `facts.json` hashes). The attest jobs run
+`fetch_native.py check-build` again on a restored build's own cargo messages. Without a key (the build box, a laptop)
+the scripts build as before. A branch's saves are its own (and its pull requests'), `main`'s every branch's.
+[`scripts/ci/test_artifact_cache.py`](../../scripts/ci/test_artifact_cache.py) (the `links` job) derives each
+artifact's inputs from its build scripts and fails if a key leaves one out. They replaced the target caches of LEZ's
+trees (`Swatinem/rust-cache`, saved on `main` only) on 30 November 2026.
 
 ## The path filter
 

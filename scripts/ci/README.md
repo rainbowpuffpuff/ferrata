@@ -157,6 +157,37 @@ python3 scripts/ci/pin-actions.py            # what it would pin
 python3 scripts/ci/pin-actions.py --write    # pin; then add check-actions-pinned.py to the links job
 ```
 
+## artifact_cache.py and test_artifact_cache.py
+
+[`artifact_cache.py`](artifact_cache.py) is the built-artifact cache of `sequencer.yml`: what each cached artifact is
+built from, its key, and the stamp that ties a restored copy to the job's inputs. The artifacts: LEZ v0.4.0's bundle
+(`checkpoint/attestor/zone-bundle.sh`, shared by `sequencer-zone-v040` and `sequencer-roundtrip-v040`), the v0.4.0 round
+trip's tools (`cli/v040/ci-roundtrip.sh tools`) and each attest job's build (`sequencer-attest.sh`'s build stage). The
+key is the SHA-256 of every input: the content of each tracked file under the artifact's paths (`git ls-files`, the
+working tree's bytes and git's mode; run records left out), the upstream trees' commits and whether they are
+unmodified, rustup's default and every installed toolchain (`rustc -vV`, `cargo -V`), RISC Zero's homes (each
+toolchain and extension, with its executables' SHA-256) and r0vm, the system (`/etc/os-release`, the compilers, protoc,
+cmake, the Debian packages of the libraries the builds link), the CPU's instruction-set extensions, the environment
+cargo and the build scripts read (`CARGO_*`, `RUSTFLAGS`, `RISC0_*`, `FERRATA_*`, the C toolchain's), and for the
+bundle the node LEZ's own resolver picks (its functions, on GitHub's release list; a lookup that fails gives a key no
+run shares, and the bundle is stamped only when the node it holds is the one its key names).
+
+```bash
+python3 -I scripts/ci/artifact_cache.py key NAME            # key=... for $GITHUB_OUTPUT; ../tmp/artifact-keys/NAME.{key,inputs}
+python3 -I scripts/ci/artifact_cache.py inputs NAME         # what the key hashes, one line each
+python3 -I scripts/ci/artifact_cache.py restore NAME FILE   # exit 0: FILE is this key's copy; 1: build; 3: no key (build)
+python3 -I scripts/ci/artifact_cache.py stamp NAME FILE     # after a build: FILE.json
+python3 -I scripts/ci/test_artifact_cache.py
+```
+
+[`test_artifact_cache.py`](test_artifact_cache.py) reads each cached build step's script and the scripts it runs, and
+collects what the build reads: the repository paths they name, the cargo roots they build with every path dependency,
+workspace and guest, the upstream trees named by the scripts, the manifests and lez-select.sh's patches, the r0vm
+versions, whether guests are built and whether LEZ's resolver runs. Each must be in the artifact's key; taking any of a
+dozen inputs out of a key makes it fail. It also holds the workflow's wiring (one key for the restore and the save, the
+same paths, the file the script restores and stamps, no `restore-keys`, the save only when nothing was restored), the
+toolchain files' exact versions, and the tool itself on a repository of its own.
+
 ## install-risc0.sh
 
 RISC Zero's toolchains for CI, installed with rzup only when missing: in `~/.risc0` cargo-risczero,
