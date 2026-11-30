@@ -10,9 +10,11 @@ again by the post-F-1 `checkpoint_b_lez040` and a checkpoint-fee recipient
 
     cd vault && FERRATA_FORK_PORT=18546 script/fork-rehearsal-v040-f1.sh <log directory>
 
-anvil forked from a public Sepolia endpoint (publicnode), five blocks behind its head, at block 12,242,541
-(2026-11-30 09:01:00 UTC); the whole run took 23 s ([`run.json`](run.json): the tools, the block, and the sha256 of
-every input the run read or ran, each equal to that file in the commit that adds this record). No key was used and nothing was sent to Sepolia:
+anvil forked from a public Sepolia endpoint (publicnode) at block 12,242,670 (2026-11-30 09:28:36 UTC), five blocks
+behind its head as `deploy_core.py` chooses; the whole run took 23 s ([`run.json`](run.json): the tools, the block, the
+duration, the deployed vault's code hash, and the sha256 of the recipe's files, the records it read, `foundry.toml`,
+`lib.lock` and every source under `vault/src`, each equal to that file in the commit that adds this record; the
+libraries were checked against `lib.lock` before the build). No key was used and nothing was sent to Sepolia:
 every transaction stayed on the fork, from impersonated accounts; the deploy tool's network journal
 ([`deploy/net/journal.jsonl`](deploy/net/journal.jsonl)) names the fork, `http://127.0.0.1:18546`, as the only
 endpoint that took each of its eight transactions. Result: **FORK REHEARSAL 31 OK** ([`transcript.txt`](transcript.txt),
@@ -50,25 +52,26 @@ each sent step with its transaction hashes).
 | the inherited two-argument `submitCandidate(c, seal)`; the same seal naming the sender as prover | relayer | refused: `ProverRequired`; `VerificationFailed` | (calls) |
 | **`submitCandidate(c, prover, seal)`** with the post-F-1 seal | relayer (not the prover) | candidate, naming the prover | 384,206 |
 | internal review F-1's sequence: the watcher cancels the candidate | watcher | cancelled | 41,451 |
-| the watcher sends the same seal again: naming itself; naming the proof's prover | watcher | refused: `VerificationFailed`; accepted, the candidate names the prover | 381,406 |
+| the watcher sends the same seal again: naming itself; naming the proof's prover | watcher | refused: `VerificationFailed`; accepted, the candidate names the prover | 384,206 |
 | after Δ = 3,600 s: `finalizeAttested` | relayer | final, burn root accepted | 225,485 |
 | D1 (a): the freeze authority freezes releases; a release | freeze authority; relayer | refused: `ReleasesAreFrozen` | 47,347 |
 | releases unfrozen | freeze authority | | 25,374 |
-| both releases with their `release_31` seals (after the 120 s release delay) | relayer | paid 0.000999 ETH each (the fixture's amounts); each 0.000001 ETH checkpoint fee owed to the prover | 427,085; 387,837 |
+| both releases with their `release_31` seals (after the 120 s release delay) | relayer | paid 0.000999 ETH each (the fixture's amounts); each 0.000001 ETH checkpoint fee owed to the prover | 427,085; 390,349 |
 | the first release again | relayer | refused: `NullifierAlreadyUsed` | (a call) |
 | owed after both releases | | the prover 2,000,000,000,000 wei; the relayer that submitted and finalised 0; the watcher that cancelled and resubmitted 0 | |
 | **`claimOwed(ETH)`** | prover | paid 2,000,000,000,000 wei: `OwedClaimed(prover, ETH, 2e12)`, the vault's balance down by it, the prover's up by it less the gas | 35,664 |
 | **the advisory's forgery stood in for**: one more deposit, then the verifier's code replaced on the fork by one `STOP` opcode, which accepts every seal | depositor | | 160,135 |
 | D1 (a): a watcher pauses checkpoints; a forged checkpoint (a state and burn root nobody attested), with the prover | watcher; relayer | refused: `CheckpointsAreFrozen` | 47,260; (a call) |
 | D1 (a): the freeze authority freezes releases; a forged release (a burn nobody made) | freeze authority; relayer | refused: `ReleasesAreFrozen` | 47,347; (a call) |
-| the freeze lifted: the same forged release | freeze authority; relayer | **paid** 0.000999 ETH: what the controls are for | 25,374; 203,053 |
+| the freeze lifted: the same forged release | freeze authority; relayer | **paid** 0.000999 ETH: what the controls are for | 25,374; 200,253 |
 
 **The fee recipient must be an account only the operator holds.** The fixture's prover is the third account of
 Foundry's public test mnemonic. On Sepolia that account holds code: an EIP-7702 delegation (`0xef0100` followed by
-`0xff0bdcd00357eacf612ddc449aa590b90215a013`). In a first run of this recipe, with that code in place, the claim went
+`0xff0bdcd00357eacf612ddc449aa590b90215a013`). In a first run, by an earlier version of this recipe that left the code
+in place ([`first-run-transcript.txt`](first-run-transcript.txt), which ends at the STOP it caused), the claim went
 through (the prover's `owed` back to 0, so the vault's payment to the account succeeded) and yet the account's balance
-fell by exactly the claim's gas (434,115 wei; 48,235 gas against 35,664 without the code): the 2,000,000,000,000 wei
-went on, run by the delegated code. The recipe now says so in the transcript and removes that code on the fork
+fell by exactly the claim's gas (from 1000 ETH to 434,115 wei less; 48,235 gas against 35,664 without the code): the
+2,000,000,000,000 wei went on, run by the delegated code. The recipe now says so in the transcript and removes that code on the fork
 (`anvil_setCode`) before the claim, which then stays in the account, as it would with a fee recipient whose key only
 the operator holds. For the test network's `FERRATA_CHECKPOINT_PROVER` (V040-REDEPLOY.md §1, §3.7): an address the
 operator holds the key of, with no code (`cast code` prints `0x`), never a published development account.
@@ -91,9 +94,13 @@ operator holds the key of, with no code (`cast code` prints `0x`), never a publi
   (`e2e/runs/zone-bridge-v040-f1/` proved the checkpoint over the round trip's input followed by the prover).
 - **A real forgery.** The verifier's code replaced by `STOP` stands in for one; it shows what the controls do, not an
   attack on RISC Zero's verifier.
-- **A rerun.** `deploy/testnet/v040-gates.py`'s `post-f1-rehearsal` gate checks this record's files (deploy_core.py's
-  parameter checks on `params.json`, `deployment.json`, `deploy.txt`'s read-back, the transcript's lines); it does not
-  rerun the fork. The transaction hashes here and in the journal are of a fork that no longer exists: they make the
+- **A rerun, or a check of all of this.** `deploy/testnet/v040-gates.py`'s `post-f1-rehearsal` gate checks this
+  record's files and does not rerun the fork: deploy_core.py's parameter checks on `params.json`, `deployment.json`
+  (complete, Sepolia, the vault at `lezConfig.vault`), one line of `deploy.txt` (`vault contract  FerrataVaultV040`),
+  and in `transcript.txt` the submission with its prover, `finalizeAttested`, a release paid, the prover's
+  `claimOwed`, the refused replay, no STOP and the last line. It does not read the rest of the read-back (the
+  `9 of 9 checks hold` line among it), the second release, F-1's cancel-and-resubmit, the owed split, the forgery
+  controls, `run.json` or the journal: those rest on this record as written. The transaction hashes here and in the journal are of a fork that no longer exists: they make the
   record harder to edit unnoticed, not a proof that it ran. To check it, run the recipe again (about half a minute;
   the fork's block, the hashes and the times will differ, the results and the gas should not).
 
@@ -101,5 +108,7 @@ operator holds the key of, with no code (`cast code` prints `0x`), never a publi
 
 [`params.json`](params.json), [`deploy.txt`](deploy.txt), [`deployment.json`](deployment.json),
 [`transcript.txt`](transcript.txt), [`run.json`](run.json) and [`deploy/net/`](deploy/net/) (the journal and events of
-`scripts/pubnet.sh` under `deploy.sh`) as the run wrote them. The forge logs of each step and `deploy.sh`'s own logs are
-not committed (they name the machine's paths).
+`scripts/pubnet.sh` under `deploy.sh`) as the run wrote them; [`first-run-transcript.txt`](first-run-transcript.txt)
+from the first run (above). `deploy.txt` ends with `deploy_core.py`'s instructions for verifying a live deployment (its
+Modal Volume record, Sourcify, Etherscan): on a fork there is nothing to fetch or verify there. The forge logs of each
+step and `deploy.sh`'s own logs are not committed (they name the machine's paths).
