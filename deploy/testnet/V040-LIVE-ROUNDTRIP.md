@@ -66,6 +66,7 @@ local devnet with a real consensus layer: 64 interop validators, not Sepolia's).
 | 2.7 the checkpoint | the host (prover, relayer) | **Sepolia: `submitCandidate`, then `finalizeAttested` after Δ** | ≤ 0.0016 at 1 gwei (the relayer) |
 | 2.8 the release | the holder's input, the host's prover and relayer | **Sepolia: `release`** | ≤ 0.00091 at 1 gwei (the relayer; the vault pays it the relay fee) |
 | 2.9 check | workstation | nothing | 0 |
+| 2.10 keep the record | workstation, host | nothing | 0 |
 
 ### 2.0 Pre-flight (reads only)
 
@@ -358,9 +359,45 @@ less only if something else paid it in the same block: then say so in the record
 transaction's own calldata again (`cast tx ... input`; not `release.input`, which is the guest's input, not Ethereum
 calldata): only a `NullifierAlreadyUsed` revert (selector `0xcad2ae02`) is the expected result, any other error is not.
 
-Keep the transactions, the LEZ transactions and the relayer's and updater's logs as the zone runs keep theirs; a record
-of the run can follow `e2e/runs/zone-bridge-v040-realcl/` (its check holds the light-client files byte for byte to the
-LEZ transactions that applied them).
+### 2.10 What to keep: no check reads this run yet
+
+No checker for this run exists in this repository. `scripts/verify.py lez040-run-zone-bridge-realcl` reads only the
+devnet record `e2e/runs/zone-bridge-v040-realcl/` (its directory is fixed in the check, which holds the pre-F-1 image,
+a 17-word journal and exactly two releases), and `scripts/verify-live-roundtrip.py` reads only the rc3 run of 24
+November (its vault, `ferrata_bridge_b1`'s interface and its transactions are fixed in the script). Neither checks a
+v0.4.0 run, and a record laid out like theirs is not checked by them. Until a checker for this run is written (for one
+release, the post-F-1 journal of 18 words with the prover in word 17), what the run shows rests on what is kept, so keep
+all of it, as files, with a `SHA256SUMS` of them beside them:
+
+1. **What ran:** the build record of the tools used (`cli/results/v040-box-builds-4/`) and the SHA-256 of each host tool
+   used (`/opt/ferrata/bin`); the vault's address, deployment block and `lezConfigId`; the zone's
+   `/var/lib/ferrata/bridge/config.json`, `identity.json` and `params.json`; the site's `/programs.json`; every endpoint
+   used, without credentials.
+2. **Sepolia:** for the deposit, `submitCandidate`, `finalizeAttested` and the release (and the relayer's `claimOwed`,
+   if it ran): `cast tx --json` (the full calldata), `cast receipt --json` and `cast block --json` of its block; the
+   vault's events from its deployment block (`cast logs --json`); the reads of §2.0, §2.7 and §2.9 (`finalState`,
+   `nextLeafIndex`, `checkpoints(IDX)`, `nullifierUsed(NOUT)`, the recipient's balances).
+3. **The light client on LEZ:** the day-one kit's state (`/var/lib/ferrata/day1/state/`: the instance's Init and the
+   updater's directory) and `/var/log/ferrata/updater.log`, with the updater's transactions and their receipts up to
+   the record that covers `B`.
+4. **The root import:** the stores `/var/lib/ferrata/bridge/lez-import/bridge-import-n<N>/` and `bridge-fees-n<N>/` whole
+   (fetch and sign logs, the signed transactions, `tx/*/00.result.json`), `lez-import/fetch/` (the `eth_getProof`
+   answers at the record's block) and `/var/log/ferrata/bridge-import.log`.
+5. **LEZ:** for the imports, the claim and the burn, `getTransaction` and `getTransactionReceipt` (`lez-receipts.txt`
+   holds the receipts), and the raw blocks (`getBlock`) from the instance's Init to the checkpoint's tip.
+6. **The checkpoint:** its directory `/var/lib/ferrata/bridge/checkpoint/zone-<parent>-<tip>/` whole (the node's
+   answers, the attestations, the input's meta and journal, `burns.json`, `state.json`, `summary.json`,
+   `realblocks-crown.txt`), `requested.json`, the attestors' `rounds/tip-<tip>.json`, and the prover's result
+   (`/var/lib/ferrata/bridge/prover/requests/done/zone-<parent>-<tip>.json`: the journal and the seal).
+7. **The release:** `release.json`, the prover's result for `release-v040-1` (its journal and seal), the relayer's
+   `state/done/` job files and its log's `job-done`, `finalized` and `fees-collected` lines, and `release-plan.txt`.
+8. **The holder's side:** `deposit.txt`, `deposit-receipt.json`, `claim-plan.txt`, `claim.txt`, `burn-plan.txt`,
+   `burn.txt`, the `recover-*.txt` files, `checkpoint-request.txt`, `finalized.json`, `release-relayer.txt`,
+   `release-receipt.json` and `replay.txt`. Never `release.input`, a seed, a keystore, a password or a wallet's home.
+
+Public data cannot show which deposit a private claim consumed: the record shows the deposit, the claim applied, and
+the burn and the release that followed, not the link between the deposit and the claim, which is what the private path
+hides.
 
 ## 3. What it costs in Sepolia ETH
 
