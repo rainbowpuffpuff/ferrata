@@ -419,7 +419,7 @@ gates on staged artifacts need the owner's files, and these are still missing:
   the rc3 build's bytes; the gate takes neither `v040-box-builds-2`'s, built before `f06af1af`, nor
   `v040-box-builds-1`'s, whose `ferrata` writes no journal; `v040-box-builds-3` predates internal review C-8, so the gate
   refuses it too until the clients are rebuilt from a tree with C-8 and recorded, §2),
-  `seqnet-fund` among them (`cli/v040/build.sh`'s release target leaves it out: build it as that record says). The `host-binaries` gate takes exactly those builds; `attest-monitor`
+  `seqnet-fund` among them (`cli/v040/build.sh`'s release target leaves it out: build it as that record says). The `host-binaries` gate takes exactly the builds of the records `HOST_RECORDS` names, and of a clients' record only one built from a tree with internal review C-8 (`v040-box-builds-3`'s fail that check); `attest-monitor`
   has a record there too but no test against a running v0.4.0 host.
 - **A rehearsal of the host itself.** The updater and monitor against a v0.4.0 sequencer as the host runs them, the
   published-account sweep, the gas drop (`ferrata-gasdrop-setup` records the relayer's typed initial key and §3.8 funds
