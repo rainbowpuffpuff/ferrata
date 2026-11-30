@@ -584,7 +584,9 @@ real input, the Mantle inscription parsers, the release and claim inputs and jou
 fault found ([`fuzz/RESULTS.md`](../fuzz/RESULTS.md), "The programs"); and an independent review of the
 core against the specifications, with 24 more mutants, all killed ([`docs/REVIEW-core.md`](REVIEW-core.md)).
 
-## Suites at this commit
+## Historical suite runs, 11 to 22 November (not this tree's totals)
+
+This section records the integration passes of 11 to 22 November as they were run; it is not re-run at later commits, so its counts are those passes' (for example the vault's 433 tests in 38 suites with 43 real-proof cases; the real-proof subtree alone now lists 182 cases in 38 suites, [`vault/test/real/README.md`](../vault/test/real/README.md)). The current results are in the numbered rows above and the records they cite.
 
 Re-run in the fifth integration pass (11 Nov 2026) on the build box of branch `integration5`, after the merges of
 `lez-time-fix`, `crown-rehearsal`, `secfix-lez` and `secfix-vault`: code as of commit 8041590 plus the run's own
