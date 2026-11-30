@@ -1,7 +1,7 @@
 # ADR 0066: Regenerate both privacy tables after F-1 and pin the pre-F-1 baseline for the historical real-proof record
 
 - **Date:** 29 November 2026
-- **Status:** accepted; current tables regenerated and checked in GitHub CI; the historical dev-mode record matches four hash-pinned pre-F-1 blobs
+- **Status:** accepted; the tables regenerated after F-1 (checked in GitHub CI at `8489a055`) and again after ADR 0064's library change (`b6c43b08`, not yet checked on GitHub at its inputs); the historical dev-mode record matches four hash-pinned pre-F-1 blobs
 - **Requirements:** RFP-022 Priv.1, Priv.2, R.11
 
 ## Context
@@ -32,12 +32,16 @@ and `docs/privacy/generated-v0.4.0/` for v0.4.0 on the same desktop setup; `d7d8
 deposit figures in the two `results.json` files and the corresponding universe-A list in both summaries, each 44 gas
 lower. Regeneration did not intentionally change `b6.md`, `fields.md`, or anything else except proving-time fields
 that comparison check 5 normalizes. Both regenerated passes reported 33 of 33 checks, and GitHub's later privacy job
-checked the current v0.4.0 publication.
+checked that v0.4.0 publication. ADR 0064's exits changed the same library again (three more external functions, three
+bodies split into an external wrapper and a private part): every deposit 6 gas lower, every release 26 higher. Both
+tables were regenerated the same way at `1c8408d2` and published by `b6c43b08` (exactly 44 integers changed in each
+`results.json`, the rest proving times).
 
 The pre-F-1 dev-mode record is not rewritten to look current. `lez040-privacy-real` reads its original four published
 files from commit `37769a33` through git, requires their SHA-256 values to equal constants in the checker, and compares
-the historical record with those bytes using check 5's established proving-time normalization. The current post-F-1
-publication is evidenced separately by GitHub's `ci-8489a055` privacy run. Mutation tests cover a one-unit deposit
+the historical record with those bytes using check 5's established proving-time normalization. The post-F-1
+publication of `d7d8cdec` was checked by GitHub's `ci-8489a055` privacy run; the one after ADR 0064 awaits a GitHub
+run at its inputs (ADR 0065). Mutation tests cover a one-unit deposit
 change, an old record shifted to post-F-1 gas, and a changed pinned baseline.
 
 ## Rationale and trade-offs

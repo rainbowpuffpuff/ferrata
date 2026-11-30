@@ -67,9 +67,12 @@ of calls through it moves by tens of gas, its behaviour does not). The recorded 
 the pre-F-1 programs and are kept as they were recorded; the post-F-1 rule (A) program is built and recorded, not
 proven (29 November 2026: proven since, a rule (A) candidate over the four-key zone,
 `e2e/runs/zone-v040-rule-a-f1/`). The v0.4.0 command-line round trip and the new zone round trip initially built pre-F-1 inputs
-(`checkpoint/attestor/zone-bridge.sh`, its header); commits `483a7d63` and `37769a33` subsequently taught
-`ci_zone_040` to name the prover and made the sequencer round-trip hook deploy `FerrataVaultV040` for the post-F-1
-journal. Commit `37769a33` also added a receipt check that the checkpoint fee is credited to the journal's prover.
+(`checkpoint/attestor/zone-bridge.sh`, its header). For the sequencer round trip, commits `483a7d63` and `37769a33`
+then taught `ci_zone_040` to name the prover and made its hook deploy `FerrataVaultV040` for the post-F-1 journal, with
+a receipt check that the checkpoint fee is credited to the journal's prover. The zone round trip carries the prover
+through its input and vault stages, but its deploy stage still deploys FerrataVault unless told otherwise (its header);
+no whole zone round trip has run post-F-1 (the post-F-1 programs were proven over recorded zones' blocks instead:
+`e2e/runs/zone-bridge-v040-f1/`, `e2e/runs/zone-v040-rule-a-f1/`).
 
 ## Sources
 

@@ -166,7 +166,7 @@ options are `--keystore`, `--password-file`, `--send`, `--yes` and `--confirmati
 
 | Feature | CLI command(s) | Test that runs it (file; CI job) | Offline/online | Gap |
 |---|---|---|---|---|
-| `monitor run`, `check`, `node-view`: checks each candidate, cancels in time, pauses, alerts, audits the attestors | `cd monitor && cargo build --release`; `MONITOR_KEY=… target/release/monitor run --rpc URL --vault 0x… --node file:PATH or cmd:CMD …` | `cargo test --locked` and `bash tests/anvil-e2e.sh` (CI `monitor`) | Offline | — |
+| `monitor run`, `check`, `node-view`: checks each candidate, cancels in time, pauses, alerts, audits the attestors | `cd monitor && cargo build --release`; `target/release/monitor run --rpc URL --vault 0x… --chain-id N --node file:PATH or cmd:CMD --key-file FILE …` | `cargo test --locked` and `bash tests/anvil-e2e.sh` (CI `monitor`) | Offline | — |
 | The monitor on a fork of the live vault | `bash monitor/tests/fork-live-vault.sh` (`FERRATA_FORK_URL`) | map: box | Online (forks Sepolia) | — |
 | The `--send-via logos` fallback, and the gap a burnt nonce leaves filled after the fallback's own send failed (L5) | `cd monitor && bash tests/logos-fallback.sh` | `monitor/tests/logos-fallback.sh` (CI `monitor`) | Offline (local anvil, a stand-in `tx_sender_module`) | — |
 | The node view on the test network | `deploy/testnet/host/bin/ferrata-bridge-nodeview` | none | Host | — |

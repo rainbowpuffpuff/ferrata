@@ -117,7 +117,9 @@ through getters: they read FerrataVault's private `_tokens` mapping at its fixed
 `releaseAfterStop` takes 266,677 gas (an ETH release that credits a checkpoint fee) and `refundAfterStop` 159,869
 (`forge test --isolate --match-test test_exits_gas -vv`; neither calls the verifier, only the stop's `paused`). A fresh
 deployment of FerrataVault or FerrataVaultV040 would link a library with a larger dispatcher; their runtime bytecode is
-unchanged apart from the metadata hash.
+unchanged apart from the metadata hash, but the gas of their calls through the library moves: the privacy suite's
+deposits cost 6 gas less and its releases 26 more, so both published privacy tables were regenerated (`b6c43b08`,
+ADR 0066).
 
 ## Sources
 

@@ -259,12 +259,14 @@ Gas is public, and it varies; every variation follows the operation's position, 
   shared public part (Issue, Admit, Spend, the mints) that varies, with the state the claims before it left.
   Storage gas is constant (224,063 private, 2,029 plaintext).
 - **LEZ burns.** Every burn costs the same.
-- **Ethereum releases.** The first costs 108,597 gas, the 19 others 83,597: 25,000 more, the EVM's charge
+- **Ethereum releases.** The first costs 108,623 gas, the 19 others 83,623: 25,000 more, the EVM's charge
   for a value transfer that creates an account, here the relayer's (a fresh address) on its first relay
   fee. The naive releases show the same.
-- **Ethereum deposits.** Gas follows the leaf index: 139,740 for leaf 0; 100,062 to 100,428 for leaves 1, 3,
-  7 and 15, which write a level of the tree's frontier for the first time; 80,162 to 80,406 otherwise. The
-  sequence is the same in both universes, whose commitments and destinations differ.
+- **Ethereum deposits.** Gas follows the leaf index: 140,614 for leaf 0; 100,936 to 101,302 for leaves 1, 3,
+  7 and 15, which write a level of the tree's frontier for the first time; 81,036 to 81,280 otherwise. The
+  sequence is the same in both universes, whose commitments and destinations differ. (These figures are the
+  current tables', regenerated after each change of the vault's linked library: F-1 lowered every deposit by
+  44 gas; ADR 0064's exits lowered them by 6 more and raised every release by 26.)
 
 So the receipts carry order, as the base fee does (it moves with the chain's history), and nothing that
 tells one user from another; a client that pays for the first use of a relayer, or that is the first to
