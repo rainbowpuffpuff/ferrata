@@ -576,6 +576,11 @@ class ClientBuildRecord(TamperCase):
                      f"{CB}/logs/info.log": lambda b: b + f"{line}  ./ferrata\n".encode()})
         self.assertFails("v040-client-build-record", t, "a sha256 line of another form")
 
+    def test_a_relayer_fix_test_not_run(self):
+        test = "a_late_credit_of_a_drop_given_up_is_not_booked_to_the_next_drop ... ok"
+        t = overlay({f"{CB}/logs/tests.log": sub(test, test.replace("... ok", "... FAILED"))})
+        self.assertFails("v040-client-build-record", t, "C-18 to C-22")
+
     def test_the_release_journal_test_not_run(self):
         test = "a_release_input_gets_its_journal_beside_it_as_the_rc3_build_writes_it ... ok"
         t = overlay({f"{CB}/logs/tests.log": sub(test, test.replace("... ok", "... FAILED"))})

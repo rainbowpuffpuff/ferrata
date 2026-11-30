@@ -1179,6 +1179,44 @@ class Gates(Temporary):
         info.write_text("commit " + "0" * 40 + "\n" + info.read_text().split("\n", 1)[1])
         self.assertIn("cannot be checked: it is not a commit of this repository", check(str(t), ferrata_sha) or "")
 
+    def test_clients_record_needs_relayer_fixes_c18_to_c22(self):
+        """The clients' build record's library session must show the tests internal review names for the relayer's
+        C-18 to C-22 passing: the committed record (build-5) does; build-4, built before them, is refused in the record's
+        place, also by the gate itself; one test missing, failed, or a session that did not pass is refused."""
+        m = self.gates_module()
+        self.assertIsNone(m.relayer_fixes_problem(str(ROOT)))
+        empty = self.d / "c18-no-art"
+        empty.mkdir()
+        status, detail = m.gate_host_binaries(str(ROOT), SimpleNamespace(art=str(empty), scratch=str(self.d)))
+        self.assertNotIn("C-18 to C-22", detail)
+        record = os.path.dirname(m.FERRATA_BUILD_RECORD)
+        old = self.d / "c18-record-4"
+        shutil.copytree(ROOT / "cli/results/v040-box-builds-4", old / record)
+        refused = m.relayer_fixes_problem(str(old)) or ""
+        self.assertIn("C-18 to C-22", refused)
+        for fix, name in m.RELAYER_FIX_TESTS:
+            self.assertIn(f"{fix} {name}", refused)
+        status, detail = m.gate_host_binaries(str(old), SimpleNamespace(art=str(empty), scratch=str(self.d)))
+        self.assertEqual(status, "FAIL")
+        self.assertIn("C-18 to C-22", detail)
+        t = self.d / "c18-record-5"
+        shutil.copytree(ROOT / record, t / record)
+        log = t / m.FERRATA_TEST_LOG
+        original = log.read_text()
+        fix, name = m.RELAYER_FIX_TESTS[2]
+        line = f"test {name} ... ok"
+        self.assertIn(line, original)
+        result = re.search(r"(?m)^test result: ok\. (\d+) passed; 0 failed;", original).group(0)
+        for case, text in (("missing", original.replace(line + "\n", "")),
+                           ("failed", original.replace(line, f"test {name} ... FAILED")),
+                           ("session not passed", original.replace(result, result.replace("ok.", "FAILED.", 1))),
+                           ("no library session", original.replace("Running unittests src/lib.rs", "Running something else"))):
+            with self.subTest(case=case):
+                log.write_text(text)
+                self.assertIn("C-18 to C-22", m.relayer_fixes_problem(str(t)) or "")
+        log.write_text(original)
+        self.assertIsNone(m.relayer_fixes_problem(str(t)))
+
     def test_clients_record_needs_internal_review_c8(self):
         """The clients' build record's commit must have internal review C-8 in ferrata's source (the chain id required,
         checked before each send and signed into it; lez-040-sec): the committed v040-box-builds-5, built at 64a93fdc,

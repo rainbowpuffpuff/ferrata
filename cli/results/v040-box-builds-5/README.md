@@ -7,9 +7,9 @@ replace [`v040-box-builds-4`](../v040-box-builds-4/README.md) there, which stays
 fixes of internal review C-18 to C-22 (`docs/security/internal-review-2026-11-27.md`: a release booked only once its
 transaction is `--confirmations` deep, the fee fields the relayer priced sent to the Logos route, a gas drop settled
 from its own credit, every Ethereum request bounded, real-node tests that fail without their node) and the attestation
-monitor's C-14 to C-16 (its commands bounded, a divergence kept, an unreadable instance reported as unhealthy). The gate checks for C-8,
-which build-4 has, so it would take build-4's `ferrata-relayer` without those fixes: `HOST_RECORDS` names this record
-alone. The same seven tools, built from a tree that has them.
+monitor's C-14 to C-16 (its commands bounded, a divergence kept, an unreadable instance reported as unhealthy). Build-4
+has C-8, which the gate checks in the record's source; the gate now also requires the tests internal review names for
+C-18 to C-22 passing in the record's library session (`relayer_fixes_problem`), which refuses build-4's record. The same seven tools, built from a tree that has them.
 
 Built on 30 November 2026, 18:18-18:27Z, on a 20-core desktop (Fedora 45, x86_64, glibc 2.44; 8 build jobs, nice 19)
 from the tree of `lez-040-next` at `64a93fdc` (`git archive 64a93fdc`, sha256
@@ -27,20 +27,25 @@ All seven binaries differ from build-4's.
 The script is [`build.sh`](build.sh) (sha256 `db49b35bac87322e2157ecd0fde486a89e7d8cddbb3a7941142698c41bfd84da`, as
 [`logs/info.log`](logs/info.log) records the copy that ran), run as
 `TOOLS=<toolchains> bash build.sh <work> 64a93fdcf5b66576643487ddbba1da5568ddacc2 5f310602cbd7068bb4990728f4943b1768ddfce33c73b1e68236549a5fce8277`.
-It is build-4's script with the three gaps that record's README named closed: the restarted script reads its whole
-environment's names (`env -0`), so a `CC_<target>` variable or an exported function is refused too, and a failing
-`grep` there stops it; the caller's FERRATA_SCRUB_DENY comes through on file descriptor 3, never in the environment,
-and only the final scrub gets it (info says whether one was set, not its value); and the script's sha256 is taken when
-it starts and must be the same at the info step. Foundry's anvil comes from the toolchain home as the Rust toolchain
-does (TOOLS/.foundry/bin, read-only), and info records its version. As before: the build starts again under `env -i`
+It is build-4's script with the three gaps that record's README named closed as far as a script can: the restarted
+script reads its whole environment's names (`env -0`), so a leaked `CC_<target>` variable or exported function is
+refused too, and a failing `grep` there stops it (the restart under `env -i` is the protection; a caller who passes
+`--clean-env` themselves and crafts the shell's startup, such as an exported function named after one of the check's
+own tools, can still defeat the check); the caller's FERRATA_SCRUB_DENY comes through on file descriptor 3, never in
+the environment, and only the final scrub gets it (info says whether one was set, not its value; an empty one counts as
+set, and the scrubber ignores it); and the script's sha256 is taken when it starts and must be the same at the info
+step. TOOLS/.foundry/bin comes first on the script's PATH, so Foundry's anvil comes from the toolchain home, read-only,
+as the Rust toolchain does (the script does not refuse another anvil if that one is missing; for this run the
+desktop's PATH had no other), and info records its version. As before: the build starts again under `env -i`
 (PATH, TOOLS and LIBCLANG_PATH kept; the restart marked by an argument), refuses a Cargo configuration file in WORK,
 above it or in CARGO_HOME, keeps its temporary files in WORK, and every step's exit status is in
 [`logs/steps.txt`](logs/steps.txt): all seven 0, then `ALL PASSED`. When a step fails or is skipped the script ends that
 file in `FAILED: <steps>` and exits non-zero. The host gate refuses the record unless that file shows each step exiting
 0, then `ALL PASSED`; unless `logs/info.log` binds the record's commit to what it built (the archive line's header
 commit is the first line's, and this repository's `git archive` of that commit has the recorded sha256); unless the
-committed `build.sh` is the one whose sha256 `logs/info.log` records; and unless that commit's source has the
-release-journal test's rc3-bytes assertion and C-8's statements. The logs are complete (compile lines kept), with the
+committed `build.sh` is the one whose sha256 `logs/info.log` records; unless that commit's source has the
+release-journal test's rc3-bytes assertion and C-8's statements; and unless the library session shows the tests internal
+review names for the relayer's C-18 to C-22 passing. The logs are complete (compile lines kept), with the
 paths written `<src>/` (the tree's copy), `<work>/`, `<toolchains>/` and `<home>/` and trailing blank lines dropped;
 the script removes its record, and exits 1, if any of those paths is left or the tree's
 `scripts/scrub_records.py --check-only` finds a machine path (or a name the caller's deny rule matches).

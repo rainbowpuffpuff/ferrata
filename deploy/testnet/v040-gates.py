@@ -23,7 +23,7 @@ The exit status is 0 only when every gate passes; the network must not be moved 
                    logs/steps.txt shows each of its build steps exiting 0, then ALL PASSED, its logs/info.log records the
                    archive it built as `git archive` of its commit (the header's commit and the sha256) and the committed
                    build.sh as the script that ran, its build commit's source has internal review C-8 (ferrata's chain
-                   pin), gasdrop.bin is gasdrop_31, and `ferrata keys` of the recorded build prints v0.4.0's typed
+                   pin), its library test session shows the relayer's C-18 to C-22 tests passing, gasdrop.bin is gasdrop_31, and `ferrata keys` of the recorded build prints v0.4.0's typed
                    initial key (§3.8). Of these
                    the host gets ferrata, ferrata-gasdrop, seqnet-fund and gasdrop.bin from them (deploy.sh bundle's
                    ART_DIR, provision.sh fetch); it builds its own ferrata-day1, ferrata-updater and attest-monitor from
@@ -532,6 +532,40 @@ def chain_pin_problem(root):
     return None
 
 
+# Internal review C-18 to C-22 (the relayer's fixes of 30 November 2026, docs/security/internal-review-2026-11-27.md):
+# the clients' record must show, in its own library test session, the test the review names for each fix passing (C-21
+# names three). The gate's other checks would pass a record built before them (v040-box-builds-4, at 9ee0aabd, has C-8):
+# this one refuses it. Like the release-journal check, it reads the record's log, which a record written whole by hand
+# could fake; it is a guard against a stale record.
+RELAYER_FIX_TESTS = (
+    ("C-18", "relayerd::tests::a_release_is_booked_only_once_deep_and_one_reorganised_away_is_sent_again"),
+    ("C-19", "relayerd::tests::the_logos_route_asks_the_module_to_sign_the_priced_fee_fields"),
+    ("C-20", "relayer::tests::a_late_credit_of_a_drop_given_up_is_not_booked_to_the_next_drop"),
+    ("C-21", "relayerd::tests::a_request_to_a_silent_endpoint_fails_by_the_rpc_timeout"),
+    ("C-21", "relayerd::tests::a_receipt_request_never_answered_holds_no_round_and_keeps_the_record"),
+    ("C-21", "relayerd::tests::a_silent_endpoint_does_not_hold_the_start_past_the_startup_wait"),
+    ("C-22", "relayerd::tests::a_missing_anvil_fails_the_real_node_tests_unless_they_are_skipped_explicitly"),
+)
+
+
+def relayer_fixes_problem(root):
+    """Whether the clients' build record's library test session shows the relayer's C-18 to C-22 tests passing."""
+    try:
+        log = read(root, FERRATA_TEST_LOG)
+    except FileNotFoundError:
+        log = ""
+    session = re.search(r"^\s*Running unittests src/lib\.rs[^\n]*\n(.*?)(?=^\s*Running |\Z)", log, re.M | re.S)
+    body = session.group(1) if session else ""
+    passed = re.search(r"^test result: ok\. [1-9][0-9]* passed; 0 failed;", body, re.M)
+    missing = [f"{fix} {name}" for fix, name in RELAYER_FIX_TESTS
+               if not re.search(rf"^test {re.escape(name)} \.\.\. ok\s*$", body, re.M)]
+    if missing or not passed:
+        return (f"{FERRATA_TEST_LOG} does not show the relayer's fixes of internal review C-18 to C-22 tested and "
+                f"passing in its library session ({'; '.join(missing) or 'the session did not pass'}): rebuild and record "
+                "the clients from a tree that has them")
+    return None
+
+
 # The clients' build record's own step log: its build.sh writes each step's exit status there and ends it in ALL PASSED
 # only when every step passed (review k29 L-2), so a record whose build failed or skipped a step is refused whatever its
 # other logs show.
@@ -712,7 +746,8 @@ def gate_host_binaries(root, a):
             problems.append(f"no committed build record names {b} ({', '.join(HOST_RECORDS)})")
         elif sha256(path) not in records[b]:
             problems.append(f"{b} is not a recorded v0.4.0 build (its sha256 is in no record)")
-    for why in (build_steps_problem(root), build_archive_problem(root), build_script_problem(root), chain_pin_problem(root)):
+    for why in (build_steps_problem(root), build_archive_problem(root), build_script_problem(root), chain_pin_problem(root),
+                relayer_fixes_problem(root)):
         if why:
             problems.append(why)
     guest = os.path.join(a.art, "gasdrop.bin")

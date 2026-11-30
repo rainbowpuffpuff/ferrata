@@ -139,7 +139,8 @@ The other current security changes have their own tests and documented residuals
 [`security/internal-review-2026-11-27.md`](security/internal-review-2026-11-27.md) §§1-4. Its reproduction commands
 include `relayerd::tests`, the monitor's nonce/chain/environment/timeout suites, `test-admin-security.sh`,
 `test-deploy-network.sh` and `test_bridge_keys.sh`. They cover the C-2 through C-8 fixes and their negative cases;
-C-2 and C-7 remain in part, and C-3's residual fee-field handling on the Logos send route is not represented as fixed.
+C-2 and C-7 remain in part, and C-3's residual fee-field handling on the Logos send route was left open there (fixed
+since as C-19, with the relayer's C-18 to C-22 below).
 The clients' build record the host gate takes, `cli/results/v040-box-builds-5/` (at `64a93fdc`, with C-8 and the
 relayer's C-18 to C-22), ran 114 library tests (the relayer's real-node ones against a local anvil), two key and four
 version tests on v0.4.0, and the attestation monitor's 9 + 35 (`v040-client-build-record` re-checks its metadata);

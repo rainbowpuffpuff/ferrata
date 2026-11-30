@@ -1,8 +1,9 @@
 # The clients' v0.4.0 builds from the integrated tree (29 Nov 2026), for the live round trip
 
-Superseded by [`v040-box-builds-3`](../v040-box-builds-3/README.md) (built and tested at `e93fe010`, after `f06af1af`):
-the host gate, `provision.sh fetch` and the runbooks name that record now; this one stays as history, and the gate
-takes none of its builds (its `ferrata` was built and tested at `9917e26c`, before `f06af1af`).
+Superseded by [`v040-box-builds-3`](../v040-box-builds-3/README.md) (built and tested at `e93fe010`, after `f06af1af`),
+and later by builds 4 and 5; the host gate, `provision.sh fetch` and the runbooks name
+[`v040-box-builds-5`](../v040-box-builds-5/README.md) now. This one stays as history, and the gate takes none of its
+builds (its `ferrata` was built and tested at `9917e26c`, before `f06af1af`).
 
 The builds the live round trip (`deploy/testnet/V040-LIVE-ROUNDTRIP.md`) and the host gate
 (`deploy/testnet/v040-gates.py`, `HOST_RECORDS`) named until then. They replaced

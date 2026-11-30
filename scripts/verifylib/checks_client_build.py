@@ -59,11 +59,12 @@ def _sums(text: str) -> tuple:
        what=f"{RECORD}/: logs/steps.txt (each build step exit 0, then ALL PASSED), logs/info.log's commit, archive digest "
             "and build.sh digest, the seven tools' sha256s (exactly attest-monitor, ferrata, ferrata-gasdrop, ferrata-relayer, "
             "the three seqnet tools) in SHA256SUMS, logs/stage.log and logs/info.log (one value each, the same in all three and "
-            "equal to the values this check pins, no sha256 line of another form), the release-journal test passing in its lib session, and that the gate's HOST_RECORDS "
-            "names this record",
+            "equal to the values this check pins, no sha256 line of another form), the release-journal test and the relayer's C-18 to C-22 tests passing in its lib session, and that the gate's "
+            "HOST_RECORDS names this record",
        against=f"{GATES}'s own predicates (build_steps_problem, build_archive_problem: this repository's `git archive` of "
                "the commit; build_script_problem: the committed build.sh; chain_pin_problem: internal review C-8 in that "
-               "commit's source; release_journal_problem: the named test's literal assertion at that commit). The "
+               "commit's source; release_journal_problem: the named test's literal assertion at that commit; relayer_fixes_problem: the "
+               "tests internal review names for C-18 to C-22). The "
                "binaries are not committed, so their sha256s are not recomputed here; deploy/testnet/tests/test_v040_pins.py "
                "runs the same predicates on altered records",
        inputs=(GATES, f"{RECORD}/SHA256SUMS", f"{RECORD}/build.sh", f"{RECORD}/logs/info.log", f"{RECORD}/logs/steps.txt",
@@ -75,7 +76,7 @@ def client_build_record(ctx):
     if g.FERRATA_BUILD_RECORD != f"{RECORD}/SHA256SUMS":
         problems.append(f"{GATES}: HOST_RECORDS names {g.FERRATA_BUILD_RECORD}, not {RECORD}/SHA256SUMS (this check's record)")
     for why in (g.build_steps_problem(root), g.build_archive_problem(root), g.build_script_problem(root),
-                g.chain_pin_problem(root)):
+                g.chain_pin_problem(root), g.relayer_fixes_problem(root)):
         if why:
             problems.append(why)
     (sums, odd_sums), (stage, odd_stage), (info, odd_info) = (
@@ -102,5 +103,5 @@ def client_build_record(ctx):
     commit = ctx.path(f"{RECORD}/logs/info.log").read_text().splitlines()[0].split()[1]
     return [f"{RECORD}: built at {commit[:8]}, every step exit 0 then ALL PASSED; `git archive {commit[:8]}` here has the "
             f"recorded digest; the committed build.sh is the one that ran; C-8 in that commit's ferrata; the release-"
-            f"journal test passed in the record's lib session ({'; '.join(notes)}); seven tools, one sha256 each, the same "
+            f"journal test and the relayer's C-18 to C-22 tests passed in the record's lib session ({'; '.join(notes)}); seven tools, one sha256 each, the same "
             "in SHA256SUMS, stage.log and info.log (the binaries are not committed: not recomputed)"]
