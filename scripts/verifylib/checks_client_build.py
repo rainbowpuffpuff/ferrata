@@ -14,22 +14,22 @@ from pathlib import Path
 from .core import check, fail_if
 
 GATES = "deploy/testnet/v040-gates.py"
-RECORD = "cli/results/v040-box-builds-4"
+RECORD = "cli/results/v040-box-builds-5"
 _REPO = Path(__file__).resolve().parent.parent.parent
 _SUMS_LINE = re.compile(r"([0-9a-f]{64})  \./(?:tools-v040/)?([A-Za-z0-9._-]+)")
 _HASH_LINE = re.compile(r"[0-9A-Fa-f]{64}\s.*")
 # The seven client tools the record builds (its build.sh stages them; the host gate takes five of them, the round
-# trip the two seqnet ones) and their sha256s as the record was committed (30 November 2026, three runs on the desktop
-# giving the same seven; attest-monitor byte for byte build-3's), pinned here so that a coherent rewrite of the record's
-# three lists is refused; a new build record needs its own pins.
+# trip the two seqnet ones) and their sha256s as the record was committed (30 November 2026, at 64a93fdc, with the
+# relayer's fixes C-18 to C-22: all seven differ from v040-box-builds-4's), pinned here so that a coherent rewrite of the
+# record's three lists is refused; a new build record needs its own pins.
 PINNED = {
-    "attest-monitor": "105baad74b3619f94a6b3b0712c60d519c11a135392ca247250ee3064a36374c",
-    "ferrata": "f02ff6d66941dc7c16d271bbe31556a94161bd8d1f5109bc379081b94d47cecb",
-    "ferrata-gasdrop": "1400c074795c9172e3a9a1ea30d908ca542f675153b1bfb8e6f1c64854b245dc",
-    "ferrata-relayer": "dc327d2d8e5aa41352e84042075af8c091777c49791d8315828e062c06908e21",
-    "seqnet-chain": "8cb38c6206f015f3647523aa2678ed76dfad23ce730f0a0e39a810fd556858bc",
-    "seqnet-fund": "299b0d91ffdae96003ed111bacdb3bcd65c204f1c332d72a21d0e6c04159db98",
-    "seqnet-txs": "16c82a995750bfc9afcb45efa45a20b833633e0d0c2f64ecf6256996b87595e9",
+    "attest-monitor": "b495a45bb4dcb4192ff656b36d236411f7a0886149df49129ae3997d55b777b2",
+    "ferrata": "da862b030f9dbc62c90b119fb5ba756cf0438b27dbc1f999f23e044ea915d2ee",
+    "ferrata-gasdrop": "62e902b4522e68bdd0b7cded42a80cd415f0fdd724b0e62442f09d2c06004812",
+    "ferrata-relayer": "b21ba0b7b6be9eed04fee84fa1435bac401400fbf1980fb89d90828e44cce082",
+    "seqnet-chain": "644ec442fdbc0c465b40a91884c33bac7e884daa50f8d3eeea64c29942219b5b",
+    "seqnet-fund": "c2c3ead85b2766e7ea31988b21a35383d4e6dd614298bf966cd7c2730c0cc9d4",
+    "seqnet-txs": "f71346fa94afafb76545755759cf1babaf703a6be0f15ee0d3164964591f86c2",
 }
 TOOLS = tuple(PINNED)
 

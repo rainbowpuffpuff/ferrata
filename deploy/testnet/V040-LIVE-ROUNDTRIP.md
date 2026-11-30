@@ -19,10 +19,11 @@ local devnet with a real consensus layer: 64 interop validators, not Sepolia's).
   `programs run`, `programs handover`); the v0.4.0 vault deployed on Sepolia with the zone's configuration (§3.7); the
   bridge's units active (`ferrata-bridge-start`: relayer, importer timer, attestors, prover). Do not start before §2's
   gates pass there.
-- The `ferrata` CLI of the v0.4.0 build in `cli/results/v040-box-builds-4/SHA256SUMS` (built and tested at `9ee0aabd`,
+- The `ferrata` CLI of the v0.4.0 build in `cli/results/v040-box-builds-5/SHA256SUMS` (built and tested at `64a93fdc`,
   after `fce182ac`: it writes the release's journal at step 2.8; after `f06af1af`: the release-journal test it passed
-  compares the rc3 build's bytes; and with internal review C-8, the chain pin; the host gate takes only -4's `ferrata`,
-  not -3's, built before C-8, -2's, built before `f06af1af`, or -1's, which writes no journal: V040-REDEPLOY.md §2)
+  compares the rc3 build's bytes; with internal review C-8, the chain pin, and the relayer's C-18 to C-22; the host gate
+  takes only -5's `ferrata`, not -4's, built before C-18 to C-22, -3's, built before C-8, -2's, built before
+  `f06af1af`, or -1's, which writes no journal: V040-REDEPLOY.md §2)
   and a wallet made with it (v0.4.0 imports with `--secret`; an rc3 key derives another, empty account).
 - The CLI's settings (`cli/src/main.rs`; environment variables or the same flags): `FERRATA_ETH_RPC` (a Sepolia
   endpoint), `FERRATA_CHAIN_ID=11155111`, `FERRATA_VAULT`, `FERRATA_FROM_BLOCK` (the vault's deployment block: without
@@ -300,7 +301,7 @@ The host's prover takes a release as two files: `FILE.input` (the guest's input,
 (`{"kind": "release", "journal": "<hex>"}`, the journal the proof must carry, public); `ferrata-bridge-release` refuses
 without the `.json`. The v0.4.0 CLI writes both since `fce182ac` (`cli/src/flow.rs`, `write_release_meta`, the bytes
 the rc3 patch's lines write) and prints "its journal written to FILE.json"; use the build in
-`cli/results/v040-box-builds-4/` (`v040-box-builds-1`'s `ferrata` predates it: with that one the round trip stops
+`cli/results/v040-box-builds-5/` (`v040-box-builds-1`'s `ferrata` predates it: with that one the round trip stops
 here, after the burn, with the checkpoint final).
 
 The release delay runs from the checkpoint's finalisation: the vault opens its releases at `finalizedAt` +
@@ -428,7 +429,7 @@ v0.4.0 run, and a record laid out like theirs is not checked by them. Until a ch
 release, the post-F-1 journal of 18 words with the prover in word 17), what the run shows rests on what is kept, so keep
 all of it, as files, with a `SHA256SUMS` of them beside them:
 
-1. **What ran:** the build record of the tools used (`cli/results/v040-box-builds-4/`) and the SHA-256 of each host tool
+1. **What ran:** the build record of the tools used (`cli/results/v040-box-builds-5/`) and the SHA-256 of each host tool
    used (`/opt/ferrata/bin`); the vault's address, deployment block and `lezConfigId`; the zone's
    `/var/lib/ferrata/bridge/config.json`, `identity.json` and `params.json`; the site's `/programs.json`; every endpoint
    used, without credentials.

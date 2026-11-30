@@ -516,7 +516,7 @@ class CommandLine(TamperCase):
 
 # ---- tamper tests, family by family ---------------------------------------------------------------------------------
 
-CB = "cli/results/v040-box-builds-4"
+CB = "cli/results/v040-box-builds-5"
 
 
 class ClientBuildRecord(TamperCase):
@@ -531,7 +531,7 @@ class ClientBuildRecord(TamperCase):
                          "each exiting 0, then ALL PASSED")
 
     def test_built_at_the_commit_before_c8(self):
-        t = overlay({f"{CB}/logs/info.log": sub("commit 9ee0aabdb84dcf615507a2d927fdd97ae9e74d67",
+        t = overlay({f"{CB}/logs/info.log": sub("commit 64a93fdcf5b66576643487ddbba1da5568ddacc2",
                                                 "commit e93fe010498b769e8a34c034115f54ae0114f47a")})
         r = self.assertFails("v040-client-build-record", t, "internal review C-8")
         self.assertTrue(any("does not record the archive" in ln for ln in r.lines), r.lines)
@@ -541,7 +541,7 @@ class ClientBuildRecord(TamperCase):
         self.assertFails("v040-client-build-record", t, "as the script that ran")
 
     def test_a_sum_stated_otherwise(self):
-        t = overlay({f"{CB}/SHA256SUMS": sub("f02ff6d66941dc7c16d271bbe31556a94161bd8d1f5109bc379081b94d47cecb  ./tools-v040/ferrata",
+        t = overlay({f"{CB}/SHA256SUMS": sub("da862b030f9dbc62c90b119fb5ba756cf0438b27dbc1f999f23e044ea915d2ee  ./tools-v040/ferrata",
                                              "0" * 64 + "  ./tools-v040/ferrata")})
         self.assertFails("v040-client-build-record", t, "differ from SHA256SUMS'")
 

@@ -1139,7 +1139,7 @@ class Gates(Temporary):
         ferrata_sha = line.split()[0]
         # Its hash and the named passing test are there, and it was built and tested at a commit that has f06af1af (the
         # test compares the rc3 build's bytes written out): accepted.
-        self.assertEqual(gate["FERRATA_BUILD_RECORD"], "cli/results/v040-box-builds-4/SHA256SUMS")
+        self.assertEqual(gate["FERRATA_BUILD_RECORD"], "cli/results/v040-box-builds-5/SHA256SUMS")
         self.assertIsNone(check(str(ROOT), ferrata_sha))
         notes = []  # the ancestry, read at the commits that replaced both recorded ids in the history rewrite
         self.assertIsNone(check(str(ROOT), ferrata_sha, notes))
@@ -1181,7 +1181,7 @@ class Gates(Temporary):
 
     def test_clients_record_needs_internal_review_c8(self):
         """The clients' build record's commit must have internal review C-8 in ferrata's source (the chain id required,
-        checked before each send and signed into it; lez-040-sec): the committed v040-box-builds-4, built at 9ee0aabd,
+        checked before each send and signed into it; lez-040-sec): the committed v040-box-builds-5, built at 64a93fdc,
         passes; v040-box-builds-3, built at e93fe010 before it and kept as history, is refused in the record's place,
         also by the gate itself; a record built at this tree's HEAD passes; a commit unknown here or no info.log is
         refused; a line missing from its function, or present only in another function, is refused."""
@@ -1284,8 +1284,8 @@ class Gates(Temporary):
         self.assertEqual(g["host-binaries"][0], "FAIL")
         self.assertIn("logs/steps.txt does not show the build's steps", g["host-binaries"][1])
 
-    # `git archive 9ee0aabd` as the build box recorded it before the history rewrite of 30 November 2026 (lez-040-clients4's
-    # cli/results/v040-box-builds-4, the committed record): a commit whose id the rewrite changed but not its tree.
+    # `git archive 9ee0aabd` as the build box recorded it before the history rewrite of 30 November 2026
+    # (cli/results/v040-box-builds-4, kept as history): a commit whose id the rewrite changed but not its tree.
     # v040-box-builds-3's e93fe010 (kept as history) had a tree the rewrite changed (a test's scratch folder name), so its
     # archive cannot be re-derived here.
     ARCHIVED_BEFORE_REWRITE = ("9ee0aabdb84dcf615507a2d927fdd97ae9e74d67",
@@ -1307,14 +1307,19 @@ class Gates(Temporary):
 
     def test_build_archive_record_after_the_rewrite(self):
         """A commit the history rewrite replaced is archived at its new id with the recorded id written back: an archive
-        recorded before the rewrite matches when the rewrite left the tree whole (9ee0aabd: the committed record,
-        build-4), and build-3's record in the record's place, whose tree the rewrite changed (e93fe010), is refused and
-        says why."""
+        recorded before the rewrite matches when the rewrite left the tree whole (9ee0aabd: build-4's record, kept as
+        history, in the record's place), and build-3's record in the record's place, whose tree the rewrite changed
+        (e93fe010), is refused and says why; the committed record (build-5) names a commit of the rewritten history."""
         gate = runpy.run_path(str(GATES))
         check = gate["build_archive_problem"]
         commit, _ = self.ARCHIVED_BEFORE_REWRITE
         self.assertNotEqual(gate["rewritten"](commit), commit, "9ee0aabd is listed in docs/history-map.tsv")
-        self.assertEqual((ROOT / gate["FERRATA_BUILD_INFO"]).read_text().split()[1], commit)
+        built4 = self.d / "archive-build-4"
+        shutil.copytree(ROOT / "cli/results/v040-box-builds-4", built4 / os.path.dirname(gate["FERRATA_BUILD_RECORD"]))
+        self.assertEqual((built4 / gate["FERRATA_BUILD_INFO"]).read_text().split()[1], commit)
+        self.assertIsNone(check(str(built4)))
+        committed = (ROOT / gate["FERRATA_BUILD_INFO"]).read_text().split()[1]
+        self.assertEqual(gate["rewritten"](committed), committed)
         self.assertIsNone(check(str(ROOT)))
         self.assertIsNone(check(str(self.archive_fixture(gate, "archive-before-rewrite"))))
         t = self.d / "archive-build-3"
@@ -1361,7 +1366,8 @@ class Gates(Temporary):
 
     def test_build_archive_record(self):
         """The clients' build record binds its commit (logs/info.log's first line) to the archive its build unpacked: the
-        committed record (build-4, a commit the history rewrite left whole: ARCHIVED_BEFORE_REWRITE) passes; an edited
+        committed record (build-5) passes, and so does it with build-4's commit and archive, a commit the history
+        rewrite left whole (ARCHIVED_BEFORE_REWRITE); an edited
         first line, both commits edited, another digest, an unknown commit or no archive line are refused, and so is
         build-2 in the record's place with only its first line changed to the committed record's commit (a second
         reviewer's case: the release-journal check alone accepts it)."""

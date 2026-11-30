@@ -63,8 +63,9 @@ lez040-ci-gates` re-evaluates the working tree. The old passes remain valid at t
 `sequencer-roundtrip-v040` keeps job-level `continue-on-error`; the updater's day1 step and the guests' fidelity step also
 keep their own step-level flags. This is missing current-tree qualification, not a retroactive failure of the
 recorded jobs. The clients' build record the host gate takes is now
-[`cli/results/v040-box-builds-4/`](../cli/results/v040-box-builds-4/README.md) (built and tested at `9ee0aabd`, with
-C-8); `v040-box-builds-3` predates C-8 and is kept as history.
+[`cli/results/v040-box-builds-5/`](../cli/results/v040-box-builds-5/README.md) (built and tested at `64a93fdc`, with
+C-8 and the relayer's C-18 to C-22); `v040-box-builds-4` (at `9ee0aabd`, before C-18 to C-22) and `v040-box-builds-3`
+(before C-8) are kept as history.
 
 **F-1 and the review work after the first runs of record.** ADR 0063 fixed F-1 only on the v0.4.0 path: both v0.4.0
 checkpoint programs commit a 20-byte fee recipient as journal word 17, and `FerrataVaultV040` verifies and stores it;
