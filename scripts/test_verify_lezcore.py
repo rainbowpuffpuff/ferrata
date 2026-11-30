@@ -226,6 +226,33 @@ class R7TamperTests(_Base):
         self.assert_fails("the fresh address holds 1")
 
 
+    def test_the_package_list_deleted(self):
+        (self.tmp / f"{cl.R7}/lezkill/lgx-sha256.txt").unlink()
+        r = self.run_on(self.tmp)
+        self.assertEqual(r.status, "FAIL", r.lines)
+
+    def test_u9s_two_patch_lez_core_in_its_place(self):
+        # a package the build record also made, but the U.9 one (both patches), not the first-patch one R.7 installed
+        _replace(self.tmp / f"{cl.R7}/lezkill/lgx-sha256.txt",
+                 "6b898abb062eaab1eb425ef7a5f6abbebe36174f222b97c85eb28a89f9c2c751  lgx-lez_core-patched/",
+                 "cd2c8199ab1f2be31bb1646ed120e0a173b1f588d6a82ffd2ea4f37fd805b5c8  lgx-lez_core-patched/")
+        self.assert_fails("are not the build record's first-patch lez_core and module")
+
+    def test_a_later_module_in_its_place(self):
+        _replace(self.tmp / f"{cl.R7}/lezkill/lgx-sha256.txt", "11e64b39a4cf471f1ef4a6bbefbfdcbe1353ca6d25171a0761179f51a3d801e3",
+                 "2a553f7f7f55d8f942de1e86200e16de8956c9dd650f31be39176659dbdaedb5")
+        self.assert_fails("are not the build record's first-patch lez_core and module")
+
+    def test_the_build_record_states_another_package(self):
+        _replace(self.tmp / f"{cl.HASHES}", "6b898abb062eaab1eb425ef7a5f6abbebe36174f222b97c85eb28a89f9c2c751  lgx-lez_core-patched/",
+                 "0" * 64 + "  lgx-lez_core-patched/")
+        self.assert_fails("are not the build record's first-patch lez_core and module")
+
+    def test_the_readme_names_another_package(self):
+        _replace(self.tmp / f"{cl.R7}/README.md", "`6b898abb…`", "`cd2c8199…`")
+        self.assert_fails("does not name lgx-lez_core-patched's package 6b898abb")
+
+
 class U1TamperTests(_Base):
     CID = "lezcore-u1-logoseth"
 
