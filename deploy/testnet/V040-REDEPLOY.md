@@ -250,7 +250,7 @@ every other program the current `/programs.json` lists (their v0.4.0 ids are in 
 **Sends:** the vault's deployment sends Sepolia transactions from the deployer's key (after its dry run, which sends nothing); `ferrata-bridge-start` sends nothing itself and starts the relayer, the monitor and the prover, which from then on send LEZ and Sepolia transactions on their own; `ferrata-bridge-lez-init --send` sends the bridge's LEZ initialisation, paid by the operator; the same command then enables the attestor (it signs, sending nothing) and the import timer, which from then on sends LEZ imports on its own.
 
 
-Only after §2’s bridge gates pass, use the **ported** installer and a newly predicted vault address. `install-bridge.sh` makes fresh host roles/keystores and LEZ configuration; then follow the dry-then-live owner deployment of `F13-REDEPLOY.md` §3 with the host’s `/var/lib/ferrata/bridge/params.json` copied to local `P.json` (the third and fourth commands below copy it and check it):
+Only after §2’s bridge gates pass, use the **ported** installer and a newly predicted vault address. `install-bridge.sh` makes fresh host roles/keystores and LEZ configuration; then follow the dry-then-live owner deployment of `F13-REDEPLOY.md` §3 with the host’s `/var/lib/ferrata/bridge/params.json` copied to local `P.json` (the three commands after `ferrata-bridge-configure` below copy it and check it):
 
 The installer refuses to start without these inputs, and `deploy.sh sh` passes on no variable from the workstation, so
 each one is written into the remote command itself:
@@ -266,11 +266,16 @@ refuses to run without the table. install.sh records the host's tag in `/etc/fer
 `FERRATA_LEZ_TAG` then uses v0.4.0, and a variable that disagrees with the record is refused.
 
 ```sh
-"$D" sh 'FERRATA_LEZ_TAG=v0.4.0 FERRATA_BRIDGE_PINS=/opt/ferrata/bridge-v040-pins.sha256 FERRATA_BRIDGE_CHECKPOINT_B=checkpoint_b_lez040.bin FERRATA_CHECKPOINT_IMAGE_A=0x250c31cea8db607a4bb0f130603b3369fde3ffbf1259d59cb53157217e38f34f FERRATA_CHECKPOINT_IMAGE_B=0x839ee9f3080e5061d351ad2abd60615fd362048254a603f0870f3cae809cc61b FERRATA_RELEASE_IMAGE_ID=0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd /opt/ferrata/src/ferrata/deploy/testnet/install-bridge.sh /opt/ferrata/bridge-v040-bin /opt/ferrata/programs/31-v040 0xNEW_PREDICTED_VAULT'
-"$D" sh 'FERRATA_LEZ_TAG=v0.4.0 FERRATA_CHECKPOINT_IMAGE_A=0x250c31cea8db607a4bb0f130603b3369fde3ffbf1259d59cb53157217e38f34f FERRATA_CHECKPOINT_IMAGE_B=0x839ee9f3080e5061d351ad2abd60615fd362048254a603f0870f3cae809cc61b /opt/ferrata/bin/ferrata-bridge-configure --vault 0xNEW_PREDICTED_VAULT'
+DEPLOYER=0x79A95aE9A3f9000eb41F7CBAB6a6F97826895C07   # deploy_sepolia.py's DEPLOYER (it refuses another ETH_FROM); SEPOLIA_RPC_URL: a public endpoint
+grep -Fq "DEPLOYER = \"$DEPLOYER\"" vault/script/deploy_sepolia.py || { echo "deploy_sepolia.py names another deployer" >&2; false; }
+N="$(cast nonce --block latest "$DEPLOYER" --rpc-url "$SEPOLIA_RPC_URL")"
+test "$N" = "$(cast nonce --block pending "$DEPLOYER" --rpc-url "$SEPOLIA_RPC_URL")" || { echo "the deployer has a pending transaction: wait" >&2; false; }
+VAULT="$(cast compute-address "$DEPLOYER" --nonce "$((N + 3))" | awk '{print $NF}')"; echo "the vault will be $VAULT (the deployer's nonce $N + 3)"
+"$D" sh 'FERRATA_LEZ_TAG=v0.4.0 FERRATA_BRIDGE_PINS=/opt/ferrata/bridge-v040-pins.sha256 FERRATA_BRIDGE_CHECKPOINT_B=checkpoint_b_lez040.bin FERRATA_CHECKPOINT_IMAGE_A=0x250c31cea8db607a4bb0f130603b3369fde3ffbf1259d59cb53157217e38f34f FERRATA_CHECKPOINT_IMAGE_B=0x839ee9f3080e5061d351ad2abd60615fd362048254a603f0870f3cae809cc61b FERRATA_RELEASE_IMAGE_ID=0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd /opt/ferrata/src/ferrata/deploy/testnet/install-bridge.sh /opt/ferrata/bridge-v040-bin /opt/ferrata/programs/31-v040 '"$VAULT"
+"$D" sh 'FERRATA_LEZ_TAG=v0.4.0 FERRATA_CHECKPOINT_IMAGE_A=0x250c31cea8db607a4bb0f130603b3369fde3ffbf1259d59cb53157217e38f34f FERRATA_CHECKPOINT_IMAGE_B=0x839ee9f3080e5061d351ad2abd60615fd362048254a603f0870f3cae809cc61b /opt/ferrata/bin/ferrata-bridge-configure --vault '"$VAULT"
 "$D" sh 'base64 -w0 /var/lib/ferrata/bridge/params.json' | head -n 1 | cut -f 2 | base64 -d > P.json
 test "$(sha256sum < P.json | cut -d' ' -f1)" = "$("$D" sh 'sha256sum < /var/lib/ferrata/bridge/params.json' | head -n 1 | cut -f 2 | cut -d' ' -f1)" || { echo "P.json is not the host's params.json" >&2; false; }
-python3 -I - P.json 0xNEW_PREDICTED_VAULT <<'EOF'
+python3 -I - P.json "$VAULT" <<'EOF'
 import json, runpy, sys   # deploy_core.py's own lezConfig checks (those deploy_sepolia.py makes first), offline
 core = runpy.run_path("vault/script/deploy_core.py")
 p, vault = json.load(open(sys.argv[1])), sys.argv[2].lower()
@@ -285,11 +290,23 @@ bad = [k for k, ok in checks.items() if not ok]
 print("P.json: " + ("OK" if not bad else "REFUSED: " + "; ".join(bad)))
 sys.exit(1 if bad else 0)
 EOF
-MODAL_PROFILE=OWNER_PROFILE modal run vault/script/deploy_sepolia.py --params P.json --freeze-authority 0xOWNER --watchers 0xWATCHER --expect-vault 0xNEW_PREDICTED_VAULT --dry
-MODAL_PROFILE=OWNER_PROFILE modal run vault/script/deploy_sepolia.py --params P.json --freeze-authority 0xOWNER --watchers 0xWATCHER --expect-vault 0xNEW_PREDICTED_VAULT
+MODAL_PROFILE=OWNER_PROFILE modal run vault/script/deploy_sepolia.py --params P.json --freeze-authority 0xOWNER --watchers 0xWATCHER --expect-vault "$VAULT" --dry
+MODAL_PROFILE=OWNER_PROFILE modal run vault/script/deploy_sepolia.py --params P.json --freeze-authority 0xOWNER --watchers 0xWATCHER --expect-vault "$VAULT"
 "$D" sh 'grep -q "^FERRATA_CHECKPOINT_PROVER=" /etc/ferrata/bridge.env || echo "FERRATA_CHECKPOINT_PROVER=0xYOUR_FEE_RECIPIENT" >> /etc/ferrata/bridge.env'
-"$D" sh '/opt/ferrata/bin/ferrata-bridge-start --vault 0xNEW_PREDICTED_VAULT --dry && /opt/ferrata/bin/ferrata-bridge-start --vault 0xNEW_PREDICTED_VAULT && /opt/ferrata/bin/ferrata-bridge-lez-init --send && /opt/ferrata/bin/ferrata-bridge-attestor setup && systemctl enable --now ferrata-bridge-attestor ferrata-bridge-import.timer'
+"$D" sh 'cat /var/lib/ferrata/bridge/addresses.json'   # the watcher and the relayer: fund each with 0.05 Sepolia ETH now
+"$D" sh "/opt/ferrata/bin/ferrata-bridge-start --vault $VAULT --dry" | grep -o '{"ok".*}' | tail -n 1 | jq -e '.ok == true and .dry == true and (.warnings | length) == 0 and .balances_wei.watcher >= 50000000000000000 and .balances_wei.relayer >= 50000000000000000' || { echo "not ready: the vault check failed, or the watcher or the relayer holds under 0.05 Sepolia ETH" >&2; false; }
+"$D" sh "/opt/ferrata/bin/ferrata-bridge-start --vault $VAULT && /opt/ferrata/bin/ferrata-bridge-lez-init --send && /opt/ferrata/bin/ferrata-bridge-attestor setup && systemctl enable --now ferrata-bridge-attestor ferrata-bridge-import.timer"
 ```
+
+The vault's address comes first, from the deployer's nonce, and that one value (`$VAULT`) is given to every command
+after it: `deploy_core.py` creates, from the deployer's current nonce N, the verifier (N), the emergency stop (N+1), the
+registry library (N+2), the vault (**N+3**) and the test token (N+4), and refuses to deploy unless the vault lands on
+`--expect-vault` (`deploy_sepolia.py`'s docstring; its dry run prints the five predicted addresses). Nothing may be
+sent from the deployer between the prediction and the deployment. The watcher and the relayer (`install-bridge.sh` made
+their keys; `addresses.json`) must hold Sepolia ETH before the start: `ferrata-bridge-start` only warns about an empty
+one and starts it anyway, and then neither checkpoints nor the watcher's transactions can be sent. The command before
+the start is the gate: its `--dry` run (it reads the vault's code and slot 2 and both balances) must report `ok`, no
+warning and at least 0.05 Sepolia ETH each (README's amount), or nothing is started.
 
 `ferrata-bridge-configure` writes `params.json` whole for `deploy_sepolia.py`: the ids, `lezConfigId`, and `lezConfig`,
 the configuration whose hash is `lezConfigId` (bedrock genesis, channel, bridge header and image, chain, vault,
@@ -324,7 +341,7 @@ the pre-F-1 run's parameters did not allow), and `transcript.txt` naming `Ferrat
 `submitCandidate(c, prover, seal)` with the configured `FERRATA_CHECKPOINT_PROVER`, finalise it, pay both releases and
 refuse a replay, as the pre-F-1 one did for its vault.
 
-Expected: dry and live vault deployments bind slot 2 to the new config id; `bridge-start --dry` prints `"ok": true`; pairing/attestor setup creates fresh state, and the three bridge units become active. Fund the new watcher/relayer addresses before live start as the existing installer instructs. The old vault remains on Sepolia but is not part of this zone.
+Expected: dry and live vault deployments bind slot 2 to the new config id at `$VAULT`; the funding gate passes (`bridge-start --dry` prints `"ok": true`, no warning, both balances at least 0.05 Sepolia ETH); pairing/attestor setup creates fresh state, and the three bridge units become active. The old vault remains on Sepolia but is not part of this zone.
 
 ### 3.8 Gas-drop relayer: new seed, guest, account, and funding
 
