@@ -916,6 +916,24 @@ pub fn gap_to_fill(tx_nonce: u64, pending: u64, key_held: bool) -> Option<u64> {
 mod tests {
     use super::gap_to_fill;
 
+    /// The refusals a higher fee answers, in the wordings of the common clients, and not the ones it does not.
+    #[test]
+    fn a_price_refusal_is_told_from_a_refusal_for_no_funds() {
+        for price in [
+            "transaction underpriced",
+            "replacement transaction underpriced",
+            "max fee per gas less than block base fee: address 0x.., maxFeePerGas: 1, baseFee: 7",
+            "fee cap less than block base fee",
+            "gasPrice is less than the current BaseFee",
+            "transaction gas price is less than the minimum",
+        ] {
+            assert!(super::price_refusal(&anyhow::anyhow!("{price}")), "{price}");
+        }
+        for other in ["insufficient funds for gas * price + value", "nonce too low", "the connection was reset"] {
+            assert!(!super::price_refusal(&anyhow::anyhow!("{other}")), "{other}");
+        }
+    }
+
     /// An independent review's M-1: an endpoint that accepts a request and never answers fails it at the request
     /// timeout instead of holding the poll (and the loop's alerts) for good.
     #[tokio::test]

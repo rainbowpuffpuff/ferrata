@@ -526,12 +526,23 @@ pub fn run(w: &Watch, stop: Arc<AtomicBool>) -> Summary {
         .with("interval_s", w.interval_s);
     w.sink.emit(&start);
     summary.emitted.push(start);
-    // Raised with every poll's alerts for the life of the process (so in the status file, which the host's alarms read,
-    // and delivered as any other alert is), not once at start: a healthy first poll cleared it from view (a review of
-    // this fix).
-    let unreadable_alert = unreadable_state.map(|detail| {
-        Alert::new(Level::Critical, "state-unreadable", "the record of the headers the instance showed did not parse: its fraud records are in the file moved aside, not in this run; check it before trusting this run's view")
-            .with("detail", detail)
+    // Raised with every poll's alerts (so in the status file, which the host's alarms read, and delivered as any other
+    // alert is), not once at start, and at every start while a state file moved aside is there: a healthy first poll,
+    // or a restart, cleared it from view (reviews of this fix). The operator clears it by removing those files.
+    let aside: Vec<String> = w
+        .state_file
+        .as_ref()
+        .and_then(|p| {
+            let stem = p.file_stem()?.to_str()?.to_owned();
+            let dir = p.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or(std::path::Path::new("."));
+            let names = std::fs::read_dir(dir).ok()?.filter_map(|e| e.ok()?.file_name().into_string().ok());
+            Some(names.filter(|n| n.starts_with(&format!("{stem}.unreadable-"))).collect())
+        })
+        .unwrap_or_default();
+    let unreadable_alert = (unreadable_state.is_some() || !aside.is_empty()).then(|| {
+        Alert::new(Level::Critical, "state-unreadable", "the record of the headers the instance showed did not parse: its fraud records are in the file moved aside, not in this run; check it before trusting this run's view, then remove it")
+            .with("detail", unreadable_state.clone().unwrap_or_default())
+            .with("moved_aside", aside.clone())
     });
     loop {
         // The poll's bounds: its reads and the providers' answers within --poll-budget from now (M3).

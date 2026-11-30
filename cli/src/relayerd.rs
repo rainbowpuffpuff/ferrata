@@ -1441,7 +1441,10 @@ impl Daemon {
             (route.clone(), self.r.vault, f.input.clone(), f.label.clone(), f.nonce, f.gas);
         // Kept before the module is asked: a crash after it accepted the request, before its id was saved, left the old
         // fields, and every later resend asked for no more than the module's pending request (a review of this bump).
-        // Over-bumping after a crash before the request is the safe side.
+        // Over-bumping after a crash before the request is the safe side. A request the module did not take (refused, or
+        // ended with nothing sent) puts the earlier fields back: kept raised, every refusal raised them 12.5% more, up to
+        // the ceiling, where the resend then waited for good (a review of this bump).
+        let asked_before = (f.max_fee_per_gas, f.max_priority_fee_per_gas);
         (f.max_fee_per_gas, f.max_priority_fee_per_gas) = (Some(fees.0), Some(fees.1));
         f.save(&self.state)?;
         let opened =
@@ -1451,6 +1454,8 @@ impl Daemon {
         let id = match opened {
             Ok(id) => id,
             Err(o) => {
+                (f.max_fee_per_gas, f.max_priority_fee_per_gas) = asked_before;
+                f.save(&self.state)?;
                 log(
                     &s,
                     "inflight-resend-refused",
@@ -1482,8 +1487,9 @@ impl Daemon {
                 Ok(true)
             }
             Outcome::NotSent(reason) => {
-                // This request ended with nothing sent; the earlier one stays what the record follows.
+                // This request ended with nothing sent; the earlier one stays what the record follows, with its fields.
                 f.request = earlier;
+                (f.max_fee_per_gas, f.max_priority_fee_per_gas) = asked_before;
                 f.save(&self.state)?;
                 log(
                     &s,
@@ -2919,16 +2925,14 @@ mod tests {
     }
 
     /// The same review: --confirmations' default read one client-version answer, and one transient failure of it chose
-    /// 3 on anvil, whose automine makes no block without a transaction: the first release waited for good. Anvil's own
-    /// chain id now decides without a request; elsewhere the probe is retried, and an endpoint that does not answer it
-    /// counts as live.
+    /// 3 on anvil, whose automine makes no block without a transaction: the first release waited for good. The probe is
+    /// retried; with no answer, anvil's chain id (31337) means 1 and any other chain 3; a client that answers it is not
+    /// anvil gets 3 whatever its chain id.
     #[tokio::test]
     async fn the_confirmations_default_is_one_on_anvil_whatever_its_probe_does() -> Result<()> {
         let (url, _silent) = silent_endpoint().await;
         let p = eth::provider_with_timeout(&url, Duration::from_millis(300))?;
-        let t0 = std::time::Instant::now();
         assert_eq!(default_confirmations(&p, 31_337).await, 1, "anvil's chain id with a probe that never answers");
-        assert!(t0.elapsed() < Duration::from_millis(200), "anvil's chain id needs no request");
         assert_eq!(default_confirmations(&p, 11_155_111).await, DEFAULT_CONFIRMATIONS, "a live chain, no answer");
         // A client that answers it is not anvil gets the live default, even on chain id 31337 (a review of this default).
         let rpc = Rpc::new(426_340, 1_000_000_000).await;

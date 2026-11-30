@@ -1796,4 +1796,16 @@ fn a_state_file_that_does_not_parse_is_kept_and_said() {
         .collect();
     assert_eq!(aside.len(), 1, "the unreadable state file was not kept aside");
     assert_eq!(std::fs::read(&aside[0]).unwrap(), text);
+    // A restart (the state file rewritten healthy by the run above): still said while the file moved aside is there.
+    let log2 = d.join("alerts-2.jsonl");
+    let child = spawn_watch(
+        &current,
+        &ps.iter().collect::<Vec<_>>(),
+        secs(&f.stalled["time_ms"]),
+        &log2,
+        &freeze,
+        &["--state-file", &seen.display().to_string()],
+    );
+    wait_for_lines(&log2, "the file kept aside said again after a restart", &|l| l.iter().any(|x| x["kind"] == "state-unreadable"));
+    assert!(child.stop().0.success());
 }
