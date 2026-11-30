@@ -523,8 +523,8 @@ folded in under the finding they concern). Nothing was rejected; what is left is
 - **Left.** These alarms clear only when the operator removes the entry from the state file (with the daemon stopped).
   A fresh review found a state file that does not parse (a rollback to a binary before this record, a hand edit) was read
   as empty and its fraud records lost unsaid: it is now moved aside (bytes that are not UTF-8 included) and a critical
-  `state-unreadable` names where, raised with every poll's alerts and so in the status file
-  (`a_state_file_that_does_not_parse_is_kept_and_said`).
+  `state-unreadable` names where, raised with every poll's alerts and so in the status file, and at every start while a
+  file moved aside is there, until the operator removes it (`a_state_file_that_does_not_parse_is_kept_and_said`).
 
 ### C-16 (Medium), attestation monitor — an unreadable instance left a healthy, stale status and lag
 
@@ -588,7 +588,8 @@ folded in under the finding they concern). Nothing was rejected; what is left is
 - **Test.** `relayerd::tests::the_logos_route_asks_the_module_to_sign_the_priced_fee_fields`.
 - **Review of the fix.** The module refuses a pinned resend that names no more than 10% above its own pending request at
   that nonce: priced again only, a release lost while fees were flat was refused at every round, every later duty behind
-  it. The record keeps the fields last named (saved before the module is asked), and a pinned resend names at least
+  it. The record keeps the fields last named (saved before the module is asked, put back when it did not take the
+  request), and a pinned resend names at least
   12.5% above them; where the ceiling leaves less, it waits, said (`inflight-resend-at-ceiling`), and a bump above the
   price the profitability check used is said as a loss (`inflight-resend-at-a-loss`). A record from before the fields
   were kept is sent again at the price only.
