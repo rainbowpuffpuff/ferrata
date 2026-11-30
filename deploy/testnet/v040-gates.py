@@ -37,10 +37,15 @@ The exit status is 0 only when every gate passes; the network must not be moved 
                    (finalizeAttested and both releases mined with status 1), and verify.py lez040-run-zone-bridge's
                    re-check of that pre-F-1 record passes
   post-f1-rehearsal  vault/results/fork-rehearsal-v040-f1/: the deployment this runbook makes, rehearsed on a Sepolia fork
-                   after internal review F-1 (none is recorded yet: this gate fails until one is): its params.json pins
-                   the current post-F-1 checkpoint_b_lez040 and checkpoint_lez040 and release_31 and carries the
-                   lezConfig whose hash is its lezConfigId (so deploy_core.py's checks ran), and its transcript.txt names
-                   FerrataVaultV040 and the prover's claimOwed and ends with FORK REHEARSAL 31 OK. The pre-F-1 record
+                   after internal review F-1 (none is recorded yet: this gate fails until one is). A check of the record's
+                   files, not a rerun: no fork, seal or receipt is re-run or re-verified. params.json passes
+                   vault/script/deploy_core.py's own parameter checks (programs(), config_id(), the chain, the bridge
+                   build paired with the rule (B) program, genesisState, nMin/tMin, as Run.check() makes them) and pins
+                   the current post-F-1 checkpoint_b_lez040 and checkpoint_lez040 and release_31; deployment.json
+                   (complete, Sepolia) puts the vault at lezConfig.vault and deploy.txt's read-back names its contract
+                   FerrataVaultV040; transcript.txt's FERRATA_OK lines show submitCandidate(c, prover, seal) naming a
+                   prover, finalizeAttested, a release paid, claimOwed by that prover paid, a replay refused with
+                   NullifierAlreadyUsed, no STOP line, and FORK REHEARSAL 31 OK as its last line. The pre-F-1 record
                    vault/results/fork-rehearsal-v040/ (FerrataVault, 17-word journals) is history and does not count
   private-attest   e2e/runs/ci-sequencer-attest-v040/: CI's own check stage passes the record (the live driver's private
                    attestation applied on v0.4.0)
@@ -848,29 +853,23 @@ def roundtrip_problems(root, record, image_b):
 
 
 POST_F1_REHEARSAL = "vault/results/fork-rehearsal-v040-f1"
-
-
-def lez_config_id(c):
-    """lezConfigId of a lezConfig as vault/script/deploy_core.py's config_id() computes it (sha256 of "ferrata/config/v1"
-    | bedrockGenesisId | channelId | bridgeHeader | bridgeImageId | evmChainId (uint256) | vault | attestationRootId |
-    salt), or None when C is not such a configuration."""
-    keys = ("bedrockGenesisId", "channelId", "bridgeHeader", "bridgeImageId", "evmChainId", "vault", "attestationRootId", "salt")
-    if not isinstance(c, dict) or sorted(c) != sorted(keys):
-        return None
-    words = [str(c[k]) for k in keys if k not in ("evmChainId", "vault")]
-    chain, vault = c["evmChainId"], str(c["vault"])
-    if (not all(re.fullmatch(r"0x[0-9a-fA-F]{64}", w) for w in words) or not re.fullmatch(r"0x[0-9a-fA-F]{40}", vault)
-            or not isinstance(chain, int) or isinstance(chain, bool) or not 0 < chain < 2 ** 64):
-        return None
-    h = lambda k: bytes.fromhex(str(c[k])[2:])
-    pre = (b"ferrata/config/v1" + h("bedrockGenesisId") + h("channelId") + h("bridgeHeader") + h("bridgeImageId")
-           + chain.to_bytes(32, "big") + bytes.fromhex(vault[2:]) + h("attestationRootId") + h("salt"))
-    return "0x" + hashlib.sha256(pre).hexdigest()
+DEPLOY_CORE = "vault/script/deploy_core.py"
+# The evidence a post-F-1 rehearsal's transcript holds, each on a FERRATA_OK line (the rehearsal's own success marker,
+# as fork-rehearsal-31.sh prints them): what the gate requires, and why.
+REHEARSAL_EVIDENCE = (
+    (re.compile(r"FERRATA_OK .*submitCandidate\(c, prover, seal\).*\bprover (0x[0-9a-fA-F]{40})\b"),
+     "submitCandidate(c, prover, seal) naming its prover (the three-argument post-F-1 submission)"),
+    (re.compile(r"FERRATA_OK .*\bfinalizeAttested\b"), "finalizeAttested (the checkpoint final)"),
+    (re.compile(r"FERRATA_OK .*\brelease \d+ paid\b"), "a release paid"),
+    (re.compile(r"FERRATA_OK .*\bclaimOwed\b.*\bpaid \(wei\) [1-9][0-9]*"), "claimOwed paid a positive amount"),
+    (re.compile(r"FERRATA_OK .*\bNullifierAlreadyUsed\b"), "a replay refused with NullifierAlreadyUsed"),
+)
 
 
 def gate_post_f1_rehearsal(root, a):
     """V040-REDEPLOY.md §3.7: the post-F-1 deployment (FerrataVaultV040, the current checkpoint programs, the
-    three-argument submitCandidate(c, prover, seal), the prover's claimOwed) rehearsed on a Sepolia fork and recorded."""
+    three-argument submitCandidate(c, prover, seal), the prover's claimOwed) rehearsed on a Sepolia fork and recorded.
+    The record's files are read and checked; nothing is rerun or re-verified."""
     rec = os.path.join(root, POST_F1_REHEARSAL)
     if not os.path.isdir(rec):
         return "FAIL", (f"no post-F-1 fork rehearsal recorded ({POST_F1_REHEARSAL}/): FerrataVaultV040 with the post-F-1 "
@@ -878,28 +877,79 @@ def gate_post_f1_rehearsal(root, a):
                         "rehearsed (the pre-F-1 vault/results/fork-rehearsal-v040/ is history)")
     try:
         params = json.loads(read(root, f"{POST_F1_REHEARSAL}/params.json"))
+        deployment = json.loads(read(root, f"{POST_F1_REHEARSAL}/deployment.json"))
+        deploy_txt = read(root, f"{POST_F1_REHEARSAL}/deploy.txt")
         transcript = read(root, f"{POST_F1_REHEARSAL}/transcript.txt")
+        read(root, f"{POST_F1_REHEARSAL}/README.md")
+        import runpy
+        core = runpy.run_path(os.path.join(root, DEPLOY_CORE))
     except (FileNotFoundError, ValueError) as e:
         return "FAIL", f"{POST_F1_REHEARSAL}: incomplete ({type(e).__name__}: {e})"
-    problems = []
+    if not isinstance(params, dict) or not isinstance(deployment, dict):
+        return "FAIL", f"{POST_F1_REHEARSAL}: params.json and deployment.json must be JSON objects"
+    stop, problems = core["Stop"], []
+    # params.json, as deploy_core.py's Run.check() checks parameters before anything is sent
+    b, ca, r = (str(params.get(k, "")).lower() for k in ("checkpointImageIdB", "checkpointImageIdA", "releaseImageId"))
+    try:
+        core["programs"](b, ca, r)
+    except stop as e:
+        problems.append(f"params.json: deploy_core.py refuses its programs ({e})")
     ck = checkpoint_records(root)
     want = (ck.get("checkpoint_b_lez040", ("",))[0], ck.get("checkpoint_lez040", ("",))[0], RELEASE_31)
-    got = tuple(str(params.get(k, "")).lower() for k in ("checkpointImageIdB", "checkpointImageIdA", "releaseImageId"))
-    if not want[0] or got != want:
-        problems.append(f"params.json pins {got}, not the post-F-1 checkpoint_b_lez040, checkpoint_lez040 and release_31 {want}")
-    cid = lez_config_id(params.get("lezConfig"))
-    if cid is None or cid != str(params.get("lezConfigId", "")).lower():
-        problems.append("params.json has no lezConfig whose hash is its lezConfigId (deploy_core.py's checks did not run on it)")
+    if not want[0] or (b, ca, r) != want:
+        problems.append(f"params.json pins {(b, ca, r)}, not the post-F-1 checkpoint_b_lez040, checkpoint_lez040 and "
+                        f"release_31 {want}")
+    if core["vault_contract"](b) != "FerrataVaultV040":
+        problems.append("params.json: deploy_core.py would not deploy FerrataVaultV040 for its rule (B) program")
+    for k in ("lezConfigId", "genesisState"):
+        if not re.fullmatch(r"0x[0-9a-fA-F]{64}", str(params.get(k, ""))) or int(params[k], 16) == 0:
+            problems.append(f"params.json: {k} is not 32 nonzero bytes")
+    n, tm = params.get("nMin"), params.get("tMin")
+    if not (isinstance(n, int) and isinstance(tm, int) and not isinstance(n, bool) and 1 <= tm <= n):
+        problems.append(f"params.json: nMin {n!r}, tMin {tm!r}: not 1 <= tMin <= nMin")
+    c, vault = params.get("lezConfig"), ""
+    try:
+        cid = core["config_id"](c)
+    except (stop, KeyError, TypeError, ValueError) as e:
+        cid = None
+        problems.append(f"params.json: deploy_core.py refuses its lezConfig ({type(e).__name__}: {e})")
+    if cid is not None:
+        vault = str(c["vault"]).lower()
+        if cid != str(params.get("lezConfigId", "")).lower():
+            problems.append(f"params.json: lezConfigId is not the hash of lezConfig ({cid})")
+        if int(c["evmChainId"]) != int(core["CHAIN"]):
+            problems.append(f"params.json: lezConfig names chain {c['evmChainId']}, not Sepolia ({core['CHAIN']})")
+        if str(c.get("bridgeImageId", "")).lower() not in core["LEZ040_BRIDGES"]:
+            problems.append(f"params.json: lezConfig.bridgeImageId {c.get('bridgeImageId')} is not a recorded LEZ v0.4.0 "
+                            "bridge build, the only kind deploy_core.py pairs with checkpoint_b_lez040")
+    # deployment.json (forge's record of the deployment) and deploy.txt (the deploy tool's read-back of the vault's code)
+    if (str(deployment.get("chainId")) != str(core["CHAIN"]) or deployment.get("complete") is not True
+            or not vault or str(deployment.get("vault", "")).lower() != vault):
+        problems.append(f"deployment.json: not a complete Sepolia deployment with its vault at lezConfig.vault "
+                        f"({deployment.get('vault')}, chain {deployment.get('chainId')}, complete {deployment.get('complete')})")
+    if not re.search(r"^\s*vault contract\s+FerrataVaultV040\s*$", deploy_txt, re.MULTILINE):
+        problems.append("deploy.txt: the read-back does not name the vault's contract FerrataVaultV040")
+    # transcript.txt: the round trip on that vault, from the rehearsal's own success lines
     lines = [line.strip() for line in transcript.splitlines() if line.strip()]
     if not lines or not lines[-1].endswith("FORK REHEARSAL 31 OK"):
         problems.append("transcript.txt does not end with FORK REHEARSAL 31 OK")
-    for needle, what in (("FerrataVaultV040", "the post-F-1 vault"), ("claimOwed", "the prover's checkpoint fee claimed")):
-        if needle not in transcript:
-            problems.append(f"transcript.txt never names {needle} ({what})")
+    if any("STOP:" in line for line in lines):
+        problems.append("transcript.txt has a STOP line")
+    found = {}
+    for pattern, what in REHEARSAL_EVIDENCE:
+        hit = next((m for m in map(pattern.search, lines) if m), None)
+        if hit is None:
+            problems.append(f"transcript.txt shows no {what}")
+        found[what] = hit
+    submit = found[REHEARSAL_EVIDENCE[0][1]]
+    claim = found[REHEARSAL_EVIDENCE[3][1]]
+    if submit and claim and submit.group(1).lower() not in claim.group(0).lower():
+        problems.append(f"transcript.txt: claimOwed is not the submission's prover's ({submit.group(1)})")
     if problems:
         return "FAIL", f"{POST_F1_REHEARSAL}: " + "; ".join(problems)
-    return "PASS", (f"{POST_F1_REHEARSAL}: the post-F-1 programs and release_31 with a lezConfig hashing to lezConfigId; "
-                    "FerrataVaultV040 and claimOwed in a transcript ending FORK REHEARSAL 31 OK")
+    return "PASS", (f"{POST_F1_REHEARSAL} (a record check, not a rerun): params.json passes deploy_core.py's checks with the "
+                    "post-F-1 programs and release_31; FerrataVaultV040 deployed at lezConfig.vault; submission with its "
+                    "prover, finalisation, a release, the prover's claimOwed and a refused replay in the transcript")
 
 
 ATTEST_RUN = "e2e/runs/ci-sequencer-attest-v040"

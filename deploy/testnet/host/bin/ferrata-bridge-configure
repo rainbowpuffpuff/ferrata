@@ -154,6 +154,7 @@ for path, value in ((params_path, params), (identity_path, idn)):   # each writt
     with open(path + ".tmp", "w") as f:
         json.dump(value, f, indent=2)
         f.write("\n")
+    os.chmod(path + ".tmp", 0o644)   # read by ferrata (the importer) and ferrata-watcher (the monitor), whatever the umask
     os.replace(path + ".tmp", path)
 EOF
 chmod 644 "$B/config.json" "$B/params.json"

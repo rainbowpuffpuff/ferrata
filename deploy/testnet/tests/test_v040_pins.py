@@ -287,7 +287,7 @@ class BridgeParams(Temporary):
         return (b"ferrata/config/v1" + b"".join(words) + bytes.fromhex(bridge[2:]) + chain.to_bytes(32, "big")
                 + bytes.fromhex(vault[2:]) + b"\x44" * 32 + b"\x55" * 32)
 
-    def configure(self, pre, vault=None, config_vault=None, config_id=None, params_config_id=None):
+    def configure(self, pre, vault=None, config_vault=None, config_id=None, params_config_id=None, umask=None):
         """Both steps on a configuration whose preimage is PRE (config.json as crown-driver writes it); (exit status,
         stderr, params.json, identity.json) after them. PARAMS_CONFIG_ID: params.json's lezConfigId replaced between the
         steps (a params.json of another configuration)."""
@@ -308,7 +308,8 @@ class BridgeParams(Temporary):
             params.write_text(json.dumps(dict(json.loads(first.stdout), lezConfigId=params_config_id)))
         second = subprocess.run([sys.executable, "-I", "-", str(ident), str(cfg), str(params), vault],
                                 input=self.step('"$B/identity.json" "$B/config.json" "$B/params.json" "$VAULT" <<\'EOF\''),
-                                capture_output=True, text=True, timeout=20)
+                                capture_output=True, text=True, timeout=20,
+                                preexec_fn=(lambda: os.umask(umask)) if umask is not None else None)
         return second.returncode, second.stderr, json.loads(params.read_text()), json.loads(ident.read_text())
 
     def test_params_carry_the_configuration_deploy_core_checks(self):
@@ -327,6 +328,19 @@ class BridgeParams(Temporary):
         self.assertIn(c["bridgeImageId"], core["LEZ040_BRIDGES"])
         self.assertEqual((ident["attestationRootId"], ident["salt"]), ("0x" + "44" * 32, "0x" + "55" * 32))
         self.assertEqual((c["attestationRootId"], c["salt"]), (ident["attestationRootId"], ident["salt"]))
+
+    def test_files_readable_and_vault_case(self):
+        # R2-L1: both files the step writes are 0644 under any umask (the importer and the monitor read them as other
+        # users); R2-L7: the checksummed --vault §3.7 passes (cast compute-address prints one) is taken, lezConfig's in
+        # lower case
+        rc, err, params, _ = self.configure(self.preimage(self.VAULT), umask=0o077)
+        self.assertEqual(rc, 0, err)
+        for name in ("params.json", "identity.json"):
+            self.assertEqual((self.d / name).stat().st_mode & 0o777, 0o644, name)
+        mixed = "0x" + self.VAULT[2:].upper()
+        rc, err, params, _ = self.configure(self.preimage(self.VAULT), vault=mixed, config_vault=mixed)
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(params["lezConfig"]["vault"], self.VAULT)
 
     def test_a_recorded_crown_driver_configuration(self):
         # crown-driver's own output on a recorded run (an rc zone's bridge build): the decoded words hash to its configId
@@ -349,6 +363,9 @@ class BridgeParams(Temporary):
             ("mainnet's chain", dict(pre=self.preimage(self.VAULT, chain=1)), "not Sepolia"),
             ("no preimage", dict(pre=b""), "no 261-byte ferrata/config/v1 preimage"),
             ("params.json of another configuration", dict(pre=pre, params_config_id="0x" + "77" * 32), "the preimage hashes to"),
+            ("config.json's configId not the preimage's hash (params.json's right)",
+             dict(pre=pre, config_id="0x" + "78" * 32, params_config_id="0x" + hashlib.sha256(pre).hexdigest()), "the preimage hashes to"),
+            ("another tag, the right length and hash", dict(pre=b"ferrata/config/v2" + pre[17:]), "no 261-byte ferrata/config/v1 preimage"),
         )
         for label, kw, said in cases:
             with self.subTest(case=label):
@@ -400,56 +417,114 @@ class Gates(Temporary):
         self.assertEqual(g["private-attest"][0], "FAIL")
 
     def test_post_f1_rehearsal(self):
-        """The post-F-1 fork rehearsal gate (V040-REDEPLOY.md M1): it fails without the record (this tree has none yet),
-        passes on a record holding what the gate requires, and fails on each thing missing or wrong."""
+        """The post-F-1 fork rehearsal gate (V040-REDEPLOY.md M1, R2-M1): it fails without the record (this tree has none
+        yet), passes on a record holding what the gate requires, and fails on each thing missing or wrong: the params
+        deploy_core.py refuses (a wrong release id, a pre-F-1 rule (A) id, a non-Sepolia or another layout's
+        configuration, ...), a deployment elsewhere or of another contract, and each piece of the transcript's evidence."""
         _, g = self.gates(ROOT, "--only", "post-f1-rehearsal")
         self.assertEqual(g["post-f1-rehearsal"][0], "FAIL", g)   # no post-F-1 rehearsal is recorded in this tree yet
         self.assertIn("no post-F-1 fork rehearsal recorded", g["post-f1-rehearsal"][1])
         t = self.tree()
         _, g = self.gates(t, "--only", "post-f1-rehearsal")
         self.assertEqual(g["post-f1-rehearsal"][0], "FAIL")
+        (t / "vault/script").mkdir(parents=True)
+        shutil.copy(ROOT / "vault/script/deploy_core.py", t / "vault/script/deploy_core.py")   # the gate runs its checks
         core = runpy.run_path(str(ROOT / "vault/script/deploy_core.py"))
-        gates = runpy.run_path(str(GATES))
+        vault, prover = "0x5A" + "5a" * 19, "0x" + "c3" * 20
         config = {"bedrockGenesisId": "0x" + "11" * 32, "channelId": "0x" + "22" * 32, "bridgeHeader": "0x" + "33" * 32,
                   "bridgeImageId": "0x7e39359d8d447d6e98696a4a64266c0d12aaa2a2bdcfd0a3704545fbbfbc26e0",
-                  "evmChainId": 11155111, "vault": "0x" + "5a" * 20, "attestationRootId": "0x" + "44" * 32,
+                  "evmChainId": 11155111, "vault": vault.lower(), "attestationRootId": "0x" + "44" * 32,
                   "salt": "0x" + "55" * 32}
-        self.assertEqual(gates["lez_config_id"](config), core["config_id"](config))   # the gate's encoding is deploy_core's
         ck = {row.split("\t")[1]: row.split("\t")[2] for row in
               (ROOT / "docs/port-v0.4.0/image-ids/desktop-checkpoint-e2bf4168/ids.tsv").read_text().splitlines()[1:]}
         rec = t / "vault/results/fork-rehearsal-v040-f1"
         rec.mkdir(parents=True)
-        good_params = {"checkpointImageIdB": ck["checkpoint_b_lez040"], "checkpointImageIdA": ck["checkpoint_lez040"],
-                       "releaseImageId": "0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd",
-                       "lezConfigId": core["config_id"](config), "lezConfig": config}
-        good_transcript = ("13:00:00 deploy: FerrataVaultV040 at 0x" + "5a" * 20 + "\n13:01:00 FERRATA_OK checkpoint submitted "
-                           "with its prover\n13:02:00 FERRATA_OK the prover's claimOwed paid\n13:02:01 FORK REHEARSAL 31 OK\n")
+        good = {
+            "params.json": {"checkpointImageIdB": ck["checkpoint_b_lez040"], "checkpointImageIdA": ck["checkpoint_lez040"],
+                            "releaseImageId": "0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd",
+                            "lezConfigId": core["config_id"](config), "lezConfig": config,
+                            "genesisState": "0x" + "9a" * 32, "nMin": 4, "tMin": 3},
+            "deployment.json": {"chainId": 11155111, "complete": True, "vault": vault},
+            "deploy.txt": "fork-dry-x: read back from the chain:\n  vault contract         FerrataVaultV040\n",
+            "README.md": "the post-F-1 rehearsal\n",
+            "transcript.txt": (f"13:00:00 FERRATA_OK candidate submitted: submitCandidate(c, prover, seal), prover {prover} (gas 380000)\n"
+                               "13:00:01 fork clock +3601 s\n13:00:01 FERRATA_OK finalizeAttested: final, burn root accepted\n"
+                               "13:00:02 FERRATA_OK release 0 paid (wei) 999000000000000\n"
+                               f"13:00:03 FERRATA_OK claimOwed by {prover.upper().replace('0X', '0x')} paid (wei) 2000000000000\n"
+                               "13:00:03 FERRATA_OK release 0 replayed: refused with NullifierAlreadyUsed\n13:00:04 FORK REHEARSAL 31 OK\n")}
 
-        def write(params=good_params, transcript=good_transcript):
-            (rec / "params.json").write_text(json.dumps(params))
-            (rec / "transcript.txt").write_text(transcript)
+        def write(**changes):
+            files = {**good, **changes}
+            for name in good:
+                (rec / name).unlink(missing_ok=True)
+            for name, body in files.items():
+                if body is not None:
+                    (rec / name).write_text(body if isinstance(body, str) else json.dumps(body))
             return self.gates(t, "--only", "post-f1-rehearsal")[1]["post-f1-rehearsal"]
 
         self.assertEqual(write()[0], "PASS", write())
-        pre_f1 = dict(good_params, checkpointImageIdB="0x04a6ba29daefeb1472969677699cbfa6fb8cf937ea34e4632bdd293e75b36e7f",
-                      checkpointImageIdA="0xfb78cb9317aa041ca732dc5c5c56073d80539bcac1f193cd0bfe05cfd3bc8b53")
-        no_config = {k: v for k, v in good_params.items() if k != "lezConfig"}
-        cases = (("the pre-F-1 programs", dict(params=pre_f1), "not the post-F-1"),
-                 ("no lezConfig", dict(params=no_config), "no lezConfig whose hash"),
-                 ("another lezConfigId", dict(params=dict(good_params, lezConfigId="0x" + "66" * 32)), "no lezConfig whose hash"),
-                 ("no OK line", dict(transcript=good_transcript.replace("FORK REHEARSAL 31 OK", "STOP: release refused")),
-                  "does not end with FORK REHEARSAL 31 OK"),
-                 ("no FerrataVaultV040", dict(transcript=good_transcript.replace("FerrataVaultV040", "FerrataVault")),
-                  "never names FerrataVaultV040"),
-                 ("no claimOwed", dict(transcript=good_transcript.replace("claimOwed", "fee")), "never names claimOwed"))
-        for label, kw, said in cases:
+        params = good["params.json"]
+
+        def with_config(**kw):
+            c = dict(config, **kw)
+            return dict(params, lezConfig=c, lezConfigId=core["config_id"](c))
+
+        transcript = good["transcript.txt"]
+        cases = (
+            # deploy_core.py's own programs() and the comparison with this tree's post-F-1 record, each said
+            ("a wrong release id", {"params.json": dict(params, releaseImageId="0x" + "ab" * 32)},
+             ("refuses its programs", "not the post-F-1")),
+            ("a pre-F-1 rule (A) id", {"params.json": dict(params, checkpointImageIdA="0xfb78cb9317aa041ca732dc5c5c56073d80539bcac1f193cd0bfe05cfd3bc8b53")},
+             ("refuses its programs", "not the post-F-1")),
+            ("the pre-F-1 rule (B) id", {"params.json": dict(params, checkpointImageIdB="0x04a6ba29daefeb1472969677699cbfa6fb8cf937ea34e4632bdd293e75b36e7f")},
+             ("refuses its programs", "not the post-F-1")),
+            ("rc3's programs, a layout deploy_core.py accepts for FerrataVault", {"params.json": dict(params,
+                checkpointImageIdB="0x8917f58e76aa805dedc04fc5e2b70404f5078b66b271ec44aaa0c78d9f5eaf04",
+                checkpointImageIdA="0x9140ec7479debc9b40529b0805095d4cfdef93a1e0500c6687a1d7ec4d7c42de")},
+             ("not the post-F-1", "would not deploy FerrataVaultV040")),
+            ("a non-Sepolia configuration (its hash consistent)", {"params.json": with_config(evmChainId=1)}, "not Sepolia"),
+            ("rc3's B1 bridge build beside checkpoint_b_lez040", {"params.json": with_config(bridgeImageId="0x847a4336c202269dbc1f46f67e469186e258a185839ed3ce61425ef99ca17515")},
+             "not a recorded LEZ v0.4.0 bridge build"),
+            ("no lezConfig", {"params.json": {k: v for k, v in params.items() if k != "lezConfig"}}, "refuses its lezConfig"),
+            ("another lezConfigId", {"params.json": dict(params, lezConfigId="0x" + "66" * 32)}, "lezConfigId is not the hash"),
+            ("a zero genesis state", {"params.json": dict(params, genesisState="0x" + "00" * 32)}, "genesisState is not 32 nonzero"),
+            ("tMin above nMin", {"params.json": dict(params, tMin=5)}, "not 1 <= tMin <= nMin"),
+            ("the vault deployed elsewhere", {"deployment.json": dict(good["deployment.json"], vault="0x" + "66" * 20)},
+             "vault at lezConfig.vault"),
+            ("an incomplete deployment", {"deployment.json": dict(good["deployment.json"], complete=False)}, "vault at lezConfig.vault"),
+            ("another contract read back", {"deploy.txt": "  vault contract         FerrataVault\n"}, "contract FerrataVaultV040"),
+            ("the OK line followed by a STOP", {"transcript.txt": transcript + "13:00:05 STOP: release 1 refused\n"},
+             "does not end with FORK REHEARSAL 31 OK"),
+            ("a STOP before the OK line", {"transcript.txt": transcript.replace("13:00:04 FORK", "13:00:03 STOP: x\n13:00:04 FORK")},
+             "has a STOP line"),
+            ("no three-argument submission", {"transcript.txt": transcript.replace("submitCandidate(c, prover, seal)", "submitCandidate(c, seal)")},
+             "submitCandidate(c, prover, seal) naming its prover"),
+            ("no finalisation", {"transcript.txt": transcript.replace("finalizeAttested", "final")}, "finalizeAttested"),
+            ("no release paid", {"transcript.txt": transcript.replace("release 0 paid", "release 0 queued")}, "a release paid"),
+            ("claimOwed paying nothing", {"transcript.txt": transcript.replace("paid (wei) 2000000000000", "paid (wei) 0")},
+             "claimOwed paid a positive amount"),
+            ("claimOwed by another than the prover", {"transcript.txt": transcript.replace(f"claimOwed by {prover.upper().replace('0X', '0x')}", "claimOwed by 0x" + "d4" * 20)},
+             "not the submission's prover"),
+            ("no replay refused", {"transcript.txt": transcript.replace("NullifierAlreadyUsed", "a revert")}, "NullifierAlreadyUsed"),
+            ("the evidence only outside FERRATA_OK lines", {"transcript.txt": "TODO: submitCandidate(c, prover, seal) prover " + prover
+                                                             + " finalizeAttested release 0 paid claimOwed paid (wei) 5 NullifierAlreadyUsed\nFORK REHEARSAL 31 OK\n"},
+             "submitCandidate(c, prover, seal) naming its prover"),
+            ("no deployment.json", {"deployment.json": None}, "incomplete"),
+            ("no deploy.txt", {"deploy.txt": None}, "incomplete"),
+            ("no README", {"README.md": None}, "incomplete"),
+            ("no transcript", {"transcript.txt": None}, "incomplete"))
+        for label, changes, said in cases:
             with self.subTest(case=label):
-                status, detail = write(**kw)
+                status, detail = write(**changes)
                 self.assertEqual(status, "FAIL", label)
-                self.assertIn(said, detail, label)
-        (rec / "transcript.txt").unlink()
-        status, detail = self.gates(t, "--only", "post-f1-rehearsal")[1]["post-f1-rehearsal"]
-        self.assertEqual((status, "incomplete" in detail), ("FAIL", True), detail)
+                for s in (said,) if isinstance(said, str) else said:
+                    self.assertIn(s, detail, label)
+        # the round-2 review's hand-written record (.scratch/sim/sim_gate_weak.py): mainnet, the zero vault, B1's build
+        zero = dict(config, evmChainId=1, vault="0x" + "00" * 20,
+                    bridgeImageId="0x847a4336c202269dbc1f46f67e469186e258a185839ed3ce61425ef99ca17515")
+        status, detail = write(**{"params.json": dict(params, lezConfig=zero, lezConfigId=core["config_id"](zero)),
+                                  "transcript.txt": "TODO: FerrataVaultV040, claimOwed\nFORK REHEARSAL 31 OK\n"})
+        self.assertEqual(status, "FAIL", detail)
 
     def test_static_gates_refuse(self):
         t = self.tree()
