@@ -1,6 +1,11 @@
 # The Sepolia bridge demo's watcher (monitor/README.md): monitor run against the vault named in
 # /etc/ferrata/bridge.env, with this zone's final tier and key set (ferrata-bridge-nodeview) as its node view. It
 # cancels a wrong candidate checkpoint with the watcher key made by ferrata-bridge-keys. Started by ferrata-bridge-start.
+# Its critical alerts page the operator (an independent review of the monitor, 30 November 2026, H2: they stayed in files
+# on the host): ferrata-bridge-pager publishes each to the alert topic named by FERRATA_ALERT_TOPIC_ARN in bridge.env
+# (the stack's AlertTopicArn), within its own 20 s, under --command-timeout; one not delivered is kept and retried by the
+# monitor. ferrata-status reads this unit's log for critical lines and the state file's age as its heartbeat
+# (BridgeWatcherHeartbeatAgeSeconds, stack.yaml's BridgeWatcherHeartbeatAlarm): the second route.
 [Unit]
 Description=Ferrata bridge demo: watcher (monitor)
 After=network-online.target ferrata-sequencer.service
@@ -12,7 +17,7 @@ User=ferrata-watcher
 Group=ferrata-watcher
 EnvironmentFile=/etc/ferrata/bridge.env
 Environment=HOME=/var/lib/ferrata/bridge/watcher
-ExecStart=/opt/ferrata/bin/monitor run --rpc ${FERRATA_ETH_RPC} --vault ${FERRATA_VAULT} --chain-id ${FERRATA_CHAIN_ID} --node cmd:/opt/ferrata/bin/ferrata-bridge-nodeview --state /var/lib/ferrata/bridge/watcher/monitor-state.json --keystore /var/lib/ferrata/bridge/watcher/key --password-file /var/lib/ferrata/bridge/watcher/password --alert-log /var/lib/ferrata/bridge/watcher/alerts.jsonl --start-block ${FERRATA_FROM_BLOCK}
+ExecStart=/opt/ferrata/bin/monitor run --rpc ${FERRATA_ETH_RPC} --vault ${FERRATA_VAULT} --chain-id ${FERRATA_CHAIN_ID} --node cmd:/opt/ferrata/bin/ferrata-bridge-nodeview --state /var/lib/ferrata/bridge/watcher/monitor-state.json --keystore /var/lib/ferrata/bridge/watcher/key --password-file /var/lib/ferrata/bridge/watcher/password --alert-log /var/lib/ferrata/bridge/watcher/alerts.jsonl --alert-cmd "/usr/bin/python3 -I /opt/ferrata/bin/ferrata-bridge-pager" --alert-level critical --command-timeout 30 --start-block ${FERRATA_FROM_BLOCK}
 Restart=always
 RestartSec=30
 StandardOutput=append:/var/log/ferrata/bridge-monitor.log
