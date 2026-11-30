@@ -1,6 +1,6 @@
 commit 64a93fdcf5b66576643487ddbba1da5568ddacc2
 src.tar sha256 5f310602cbd7068bb4990728f4943b1768ddfce33c73b1e68236549a5fce8277 (git get-tar-commit-id: 64a93fdcf5b66576643487ddbba1da5568ddacc2)
-build.sh sha256 db49b35bac87322e2157ecd0fde486a89e7d8cddbb3a7941142698c41bfd84da
+build.sh sha256 9cddff0188bbf7522b5b2fc0fa4fd774d33176a2bb15515ad9b143699d6962df
 scrub deny rule: not set
 cargo 1.98.1 (797e8a9bc 2026-08-05)
 rustc 1.98.1 (48a229cea 2026-09-01)

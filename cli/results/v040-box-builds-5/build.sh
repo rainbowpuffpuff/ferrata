@@ -15,8 +15,8 @@
 # The build sees only the environment this script sets: it starts again under `env -i`, keeping PATH, TOOLS and
 # LIBCLANG_PATH (if set), so no caller variable (RUSTFLAGS, RUSTC_WRAPPER, RUSTUP_TOOLCHAIN, CC_<target>, CFLAGS, ...)
 # reaches it (the restart is marked by an argument, not a variable a caller could set, and the restarted script refuses
-# any other name in its environment, read with `env -0`: names that are no shell identifiers and exported functions
-# too). The caller's FERRATA_SCRUB_DENY, if set, comes through on file descriptor 3, never in the environment, and only
+# any other name in its environment, read exactly: names that are no shell identifiers or hold a newline, and exported
+# functions, too). The caller's FERRATA_SCRUB_DENY, if set, comes through on file descriptor 3, never in the environment, and only
 # the final scrub gets it. The script's own sha256 is taken when it starts and must be the same at the info step. It
 # refuses a Cargo configuration file in WORK, any folder above it, or CARGO_HOME
 # (Cargo reads those whatever CARGO_HOME says); info lists the environment's names.
@@ -56,10 +56,16 @@ case "${1:-}" in
   *) echo "after --clean-env: --deny-on-fd3 or --no-deny" >&2; exit 2 ;;
 esac
 shift
-names="$(env -0 | sed -z 's/=.*//' | tr '\0' '\n')" || { echo "cannot list the environment" >&2; exit 2; }
-extra="$(printf '%s\n' "$names" | grep -vxE 'PATH|TOOLS|LIBCLANG_PATH|PWD|OLDPWD|SHLVL|_')"; status=$?
-[ "$status" -le 1 ] || { echo "cannot check the environment (grep exit $status)" >&2; exit 2; }
-[ -z "$extra" ] || { echo "the environment holds more than PATH, TOOLS and LIBCLANG_PATH: $(echo $extra)" >&2; exit 2; }
+# every name exactly as the environment holds it (a name may hold a newline), read by a program called by its full
+# path (bash imports no function whose name holds a slash); any failure refuses
+/usr/bin/python3 -I -c '
+import sys
+allowed = {b"PATH", b"TOOLS", b"LIBCLANG_PATH", b"PWD", b"OLDPWD", b"SHLVL", b"_"}
+with open("/proc/self/environ", "rb") as f:   # as started: python adds LC_CTYPE to its own os.environ (PEP 538)
+    names = [entry.split(b"=", 1)[0] for entry in f.read().split(b"\0") if entry]
+extra = sorted(name for name in names if name not in allowed)
+if extra:
+    sys.exit("the environment holds more than PATH, TOOLS and LIBCLANG_PATH: " + " ".join(map(repr, extra)))' || exit 2
 SELF_AT_START="$(sha256sum "$0" | cut -c1-64)" && [ ${#SELF_AT_START} -eq 64 ] || { echo "cannot hash $0" >&2; exit 2; }
 usage="usage: TOOLS=DIR bash $0 WORK COMMIT ARCHIVE_SHA256"
 WORK="$(cd "${1:?$usage}" && pwd -P)" || exit 2
@@ -149,7 +155,9 @@ info() {
     echo "src.tar sha256 $v (git get-tar-commit-id: $w)" || rc=1
   v=$(sha256sum "$SELF" | cut -c1-64) && [ "$v" = "$SELF_AT_START" ] && echo "build.sh sha256 $v" ||
     { echo "build.sh changed during the run (at the start $SELF_AT_START, now ${v:-unreadable})"; rc=1; }
-  if [ -n "$HAVE_SCRUB_DENY" ]; then echo "scrub deny rule: set" || rc=1; else echo "scrub deny rule: not set" || rc=1; fi
+  if [ -z "$HAVE_SCRUB_DENY" ]; then echo "scrub deny rule: not set"
+  elif [ -z "$SCRUB_DENY" ]; then echo "scrub deny rule: set, empty (the scrubber ignores it)"
+  else echo "scrub deny rule: set"; fi || rc=1
   (cd "$WORK/src/cli" && cargo -V && rustc -V && rustup show active-toolchain) || rc=1
   (cd "$WORK/src/monitor/attest" && v=$(rustc -V) && w=$(rustup show active-toolchain) &&
     echo "monitor/attest: $v, $w") || rc=1
@@ -250,4 +258,5 @@ step info
 if passed stage tests; then step checks; else skip checks "stage or tests"; fi
 if [ ${#failed[@]} -eq 0 ]; then note "ALL PASSED"; else note "FAILED: ${failed[*]}"; fi
 record || { rm -rf "$WORK/record"; echo "no record: $WORK/record could not be written clean" >&2; exit 1; }
-[ ${#failed[@]} -eq 0 ] && [ "$(tail -n 1 "$L/steps.txt")" = "ALL PASSED" ]
+last="$(tail -n 1 "$L/steps.txt")" || exit 1
+[ ${#failed[@]} -eq 0 ] && [ "$last" = "ALL PASSED" ]

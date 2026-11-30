@@ -11,7 +11,7 @@ monitor's C-14 to C-16 (its commands bounded, a divergence kept, an unreadable i
 has C-8, which the gate checks in the record's source; the gate now also requires the tests internal review names for
 C-18 to C-22 passing in the record's library session (`relayer_fixes_problem`), which refuses build-4's record. The same seven tools, built from a tree that has them.
 
-Built on 30 November 2026, 18:18-18:27Z, on a 20-core desktop (Fedora 45, x86_64, glibc 2.44; 8 build jobs, nice 19)
+Built on 30 November 2026, 19:15-19:24Z, on a 20-core desktop (Fedora 45, x86_64, glibc 2.44; 8 build jobs, nice 19)
 from the tree of `lez-040-next` at `64a93fdc` (`git archive 64a93fdc`, sha256
 `5f310602cbd7068bb4990728f4943b1768ddfce33c73b1e68236549a5fce8277` with git 2.56.1; the archive's own header names
 `64a93fdc`, `git get-tar-commit-id`, which the script checks); LEZ v0.4.0 (`a255b42c`) beside it; host Rust 1.98.1
@@ -24,17 +24,19 @@ portably; the built sources differ in `cli/src` (`eth.rs`, `logos_send.rs`, `rel
 `monitor/attest/src` (`alert.rs`, `child.rs`, new, `lib.rs`, `main.rs`, `source.rs`, `watch.rs`), with their tests.
 All seven binaries differ from build-4's.
 
-The script is [`build.sh`](build.sh) (sha256 `db49b35bac87322e2157ecd0fde486a89e7d8cddbb3a7941142698c41bfd84da`, as
+The script is [`build.sh`](build.sh) (sha256 `9cddff0188bbf7522b5b2fc0fa4fd774d33176a2bb15515ad9b143699d6962df`, as
 [`logs/info.log`](logs/info.log) records the copy that ran), run as
 `TOOLS=<toolchains> bash build.sh <work> 64a93fdcf5b66576643487ddbba1da5568ddacc2 5f310602cbd7068bb4990728f4943b1768ddfce33c73b1e68236549a5fce8277`.
 It is build-4's script with the three gaps that record's README named closed as far as a script can: the restarted
-script reads its whole environment's names (`env -0`), so a leaked `CC_<target>` variable or exported function is
-refused too, and a failing `grep` there stops it (the restart under `env -i` is the protection; a caller who passes
-`--clean-env` themselves and crafts the shell's startup, such as an exported function named after one of the check's
-own tools, can still defeat the check); the caller's FERRATA_SCRUB_DENY comes through on file descriptor 3, never in
-the environment, and only the final scrub gets it (info says whether one was set, not its value; an empty one counts as
-set, and the scrubber ignores it); and the script's sha256 is taken when it starts and must be the same at the info
-step. TOOLS/.foundry/bin comes first on the script's PATH, so Foundry's anvil comes from the toolchain home, read-only,
+script reads its environment exactly as it was started (`/proc/self/environ`, by a `python3 -I` called by its full
+path, which no function imported from the environment can replace: bash imports none whose name holds a slash), so a
+leaked `CC_<target>` variable, a name holding a newline or an exported function is refused, and any failure of that
+check stops the script (the restart under `env -i` is the protection; a caller who passes `--clean-env` themselves and
+crafts the shell's startup, such as `BASH_ENV` code that runs before the check, can still defeat it); the caller's
+FERRATA_SCRUB_DENY comes through on file descriptor 3, never in the environment, and only the final scrub gets it (info
+says whether one was set, not its value, and an empty one as ignored, as the scrubber ignores it); and the script's
+sha256 is taken when it starts and must be the same at the info step. The final verdict's read of the step log is
+checked too. TOOLS/.foundry/bin comes first on the script's PATH, so Foundry's anvil comes from the toolchain home, read-only,
 as the Rust toolchain does (the script does not refuse another anvil if that one is missing; for this run the
 desktop's PATH had no other), and info records its version. As before: the build starts again under `env -i`
 (PATH, TOOLS and LIBCLANG_PATH kept; the restart marked by an argument), refuses a Cargo configuration file in WORK,
@@ -50,15 +52,17 @@ paths written `<src>/` (the tree's copy), `<work>/`, `<toolchains>/` and `<home>
 the script removes its record, and exits 1, if any of those paths is left or the tree's
 `scripts/scrub_records.py --check-only` finds a machine path (or a name the caller's deny rule matches).
 
-This is the script's second run at `64a93fdc`. The first (18:07-18:17Z), before Foundry's anvil was on the script's
+This is the script's third run at `64a93fdc`. The first (18:07-18:17Z), before Foundry's anvil was on the script's
 PATH, ended `FAILED: tests checks`: the relayer's two real-node tests refused to run without their node (as C-22 has
-them do, instead of passing as no-ops), and the script stopped there and recorded it, as it should. No deny rule was
-set (the desktop's host name is too short to be one).
+them do, instead of passing as no-ops), and the script stopped there and recorded it, as it should (its logs were
+replaced by the next run's). The second (18:18-18:27Z, the script before two reviews made its environment check read
+the environment exactly and checked the verdict's read) passed and gave the same seven sha256s; its record is in this
+branch's history (31756011b). No deny rule was set (the desktop's host name is too short to be one).
 
 | What | Command (SRC: the tree's copy) | Result |
 |---|---|---|
 | the archive | `sha256sum`, `git get-tar-commit-id`, unpacked into SRC; no Cargo configuration outside the tree; LEZ v0.4.0's HEAD and `git status` | the given sha256 and commit; none; LEZ `a255b42c`, unchanged ([`logs/archive.log`](logs/archive.log)) |
-| the v0.4.0 tools | `cli/v040/build.sh SRC build --features seqnet --bin seqnet-fund --bin seqnet-txs --bin seqnet-chain` (the build mode's `ferrata`, `ferrata-relayer`, `ferrata-gasdrop` with them) | built in 195 s ([`logs/tools.log`](logs/tools.log)) |
+| the v0.4.0 tools | `cli/v040/build.sh SRC build --features seqnet --bin seqnet-fund --bin seqnet-txs --bin seqnet-chain` (the build mode's `ferrata`, `ferrata-relayer`, `ferrata-gasdrop` with them) | built in 196 s ([`logs/tools.log`](logs/tools.log)) |
 | monitor/attest on v0.4.0's `lee_core` | `cli/v040/build.sh SRC monitor-test`, then `cargo build --release --locked` in `monitor/attest` | 9 + 35 tests passed; `attest-monitor` built ([`logs/monitor.log`](logs/monitor.log)) |
 | the CLI's library and version tests on v0.4.0 | `NO_HARNESS=1 cli/v040/build.sh SRC test --lib --test lez_version --test keys` | lib 114 passed, among them `flow::tests::a_release_input_gets_its_journal_beside_it_as_the_rc3_build_writes_it`, whose source at this commit asserts the rc3 build's bytes written out, and the relayer's real-node tests `relayerd::tests::a_release_is_booked_only_once_deep_and_one_reorganised_away_is_sent_again` (C-18) and `pending_transaction_is_replaced_only_after_its_timeout_and_below_the_cap` against a local anvil; `keys` 2/2; `lez_version` 4/4 ([`logs/tests.log`](logs/tests.log)) |
 | the record's checks | `build.sh`'s `checks`: that test by name in the library session as the host gate reads it, and all three sessions passed; its assertion `b"{\n  \"journal\": \"0001abff\",\n  \"kind\": \"release\"\n}"` in the source built; the `ferrata` binary's bytes searched for the line `release_burn` prints after writing `FILE.json` ("its journal written to"); `ferrata --json --seed <Foundry's public test mnemonic> keys --accounts 1` | all passed: the line is there, once; `keys` prints a typed initial key and `"lez": "v0.4.0"` ([`logs/checks.log`](logs/checks.log)) |

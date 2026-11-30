@@ -1086,7 +1086,9 @@ class Gates(Temporary):
         self.assertIn("needs a rerun with that test named", g["host-binaries"][1])
         log.write_text("     Running unittests src/lib.rs (target/debug/deps/ferrata_cli-test)\n\nrunning 1 tests\n"
                        "test flow::tests::a_release_input_gets_its_journal_beside_it_as_the_rc3_build_writes_it ... ok\n"
-                       "\ntest result: ok. 1 passed; 0 failed;\n")
+                       + "".join(f"test {name} ... ok\n" for _, name in self.gates_module().RELAYER_FIX_TESTS)
+                       + f"\ntest result: ok. {1 + len(self.gates_module().RELAYER_FIX_TESTS)} passed; 0 failed;\n")
+        # (and the relayer's C-18 to C-22 tests, which relayer_fixes_problem requires)
         # k51 M-1 / PRIOR Medium 1: the record's own source must contain the named test's exact rc3-bytes assertion:
         # no logs/info.log, or v040-box-builds-2's 9917e26c source, is refused; HEAD's fixed source is not.
         _, g = self.gates(t, "--art", str(art))
