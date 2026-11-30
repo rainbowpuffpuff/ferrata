@@ -526,7 +526,7 @@ class Gates(Temporary):
         self.assertIn("deploy-programs.sh publish writes", g["publisher-pins"][1])
         programs.write_text(text.replace("json.dump(d, open(out, \"w\"), indent=1)", "json.dump([d], open(out, \"w\"), indent=1)"))
         rc, g = self.gates(t)   # programs.json not an object: that gate FAILs, every gate still reports
-        self.assertEqual(len(g), 10)
+        self.assertEqual(len(g), 11)   # every gate, post-f1-rehearsal among them
         self.assertIn("deploy-programs.sh publish writes None", g["publisher-pins"][1])
         self.assertFalse((t / ".scratch/v040-gates-publish").exists())
         programs.write_text(text)
