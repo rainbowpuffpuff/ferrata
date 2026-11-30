@@ -1,0 +1,180 @@
+2026-11-30T05:54:39.239456Z  INFO sequencer_service: Starting with config config={"home":"<scratch>/run/sequencer_home","max_num_tx_in_block":20,"mempool_max_size":1000,"mempool_max_per_account":16,"block_create_timeout":"3s","retry_pending_blocks_timeout":"5s","bedrock_config":{"channel_id":"0101010101010101010101010101010101010101010101010101010101010101","node_url":"http://127.0.0.1:18080/","auth":null,"priority_fee_percent":12,"stale_refund_slots":300,"backfill_batch_slots":10000},"genesis":{"channel_params":{"minimum_sequencer_stake":149,"posting_timeframe":300,"posting_timeout":25,"max_block_size":1048576,"finality_depth":35},"actions":[{"supply_account":{"recipient":{"identified":{"key":"00346980052d24464b9669f2bd0cdec4d441c3ff3b358ffcc9477a5247a096f84c"}},"balance":10000000000000}},{"supply_account":{"recipient":{"identified":{"key":"001ad39d12ff0cd1562c4095f8f937c35292ae1955661e781dba1a6f0f7c3b99a6"}},"balance":20000000000000}},{"supply_private_account":{"address":"44KVvzvh2ephQU9aR5snboGUXKgS1FnPYh1W4KZKwmhm","balance":10000000000000}},{"supply_private_account":{"address":"478hD6LXFTYu5gRRkWkCyXPRsWgCwAfRredoCUfxr5b9","balance":20000000000000}}]},"metrics_listen_address":"127.0.0.1:9000","gossip":{"listen_addr":"/ip4/127.0.0.1/udp/0/quic-v1","bootstrap_peers":[]}} channel_signing_key_file=<scratch>/run/sequencer_home/channel_signing_key funding_public_key=2e03b2eff5a45478e7e79668d2a146cf2c5c7925bce927f2b1c67f2ab4fc0d26
+2026-11-30T05:54:39.253837Z  INFO sequencer_service: Storage Actor spawned
+2026-11-30T05:54:39.253853Z  INFO sequencer_service: Bedrock Sharding Pool Actor spawned
+2026-11-30T05:54:39.253886Z  INFO sequencer_service: Channel signing key loaded public_key=0f8e4095e573bb388010ad197e05a181c85fc5516f6d26e692b831ffd04ceebe
+2026-11-30T05:54:39.253984Z  INFO sequencer_service: Stake Config PubSub Actor spawned
+2026-11-30T05:54:39.254192Z  INFO sequencer_service: Slasher Actor spawned
+2026-11-30T05:54:39.254201Z  INFO sequencer_service: Channel Signing Actor spawned
+2026-11-30T05:54:39.355391Z  INFO sequencer_genesis: Genesis fingerprint fingerprint=0b74f01afbc90b4b8b1701ebca7e84cd1c5f2094e019e3d6e4ff518f11f706c7
+2026-11-30T05:54:39.355470Z  INFO sequencer_executor_actor::actor::state: No stored channel view; starting on the final tier
+2026-11-30T05:54:39.355958Z  INFO sequencer_executor_actor::actor::state: Channel does not exist yet; starting it as channel creator
+2026-11-30T05:54:39.456179Z  INFO sequencer_genesis: Genesis fingerprint fingerprint=0b74f01afbc90b4b8b1701ebca7e84cd1c5f2094e019e3d6e4ff518f11f706c7
+2026-11-30T05:54:40.102527Z  INFO sequencer_executor_actor::actor::state::online: Producer reward account (stake ownership) reward_account=AKpqUpsrsSSbjNY7r1xNck3CxirC2yPBwHdxzCkEZoym
+2026-11-30T05:54:40.103476Z  INFO sequencer_service: Executor Actor spawned
+2026-11-30T05:54:40.104183Z  INFO libp2p_swarm: local_peer_id=12D3KooWAs66Lqc9CxFyT3YbWqt4mLE3JEifvQCFoKWQoj13DKHP
+2026-11-30T05:54:40.104507Z  INFO sequencer_gossip_actor::actor: Gossip listening listen_addrs=[/ip4/127.0.0.1/udp/45155/quic-v1] peer_id=12D3KooWAs66Lqc9CxFyT3YbWqt4mLE3JEifvQCFoKWQoj13DKHP
+2026-11-30T05:54:40.104571Z  INFO sequencer_service: Gossip network started peer_id=12D3KooWAs66Lqc9CxFyT3YbWqt4mLE3JEifvQCFoKWQoj13DKHP
+2026-11-30T05:54:40.104583Z  INFO sequencer_service: Gossip Actor spawned
+2026-11-30T05:54:40.104622Z  INFO sequencer_rpc_server_actor::actor: Starting RPC server addr=127.0.0.1:3040
+2026-11-30T05:54:40.104657Z  INFO sequencer_service: RPC Server Actor spawned
+2026-11-30T05:54:40.104665Z  INFO sequencer_service: Block production scheduler started
+2026-11-30T05:54:43.133245Z DEBUG sequencer_core: Validated transaction, including it in block tx_hash=3633d5e56103c9e457c55ca6e4ac5063081dbe79e735f1a034bc3c2f6044bf5c
+2026-11-30T05:54:43.203612Z  INFO sequencer_core: Created block transactions=3 elapsed=98.362471ms
+2026-11-30T05:54:43.203683Z  INFO sequencer_core: Publishing block block_id=2 pin=e785930b1a6bc58a53e8f7c5c35489a4ef94fb38fee892dfef52b759479781f8
+2026-11-30T05:54:43.299233Z  INFO sequencer_executor_actor::actor: Block created block_id=2 producer=0f8e4095e573bb388010ad197e05a181c85fc5516f6d26e692b831ffd04ceebe
+2026-11-30T05:54:46.132556Z DEBUG sequencer_core: Validated transaction, including it in block tx_hash=74b3d6257c2dbb4f984467992c4af6907419a192cc6c1202395bc8782ddf7a79
+2026-11-30T05:54:46.204054Z  INFO sequencer_core: Created block transactions=3 elapsed=98.594622ms
+2026-11-30T05:54:46.204214Z  INFO sequencer_core: Publishing block block_id=3 pin=3449f79a06a47fd3e1056bbb4a5a3990de7e4cea73fc6be7e611b96a91872f97
+2026-11-30T05:54:46.302097Z  INFO sequencer_executor_actor::actor: Block created block_id=3 producer=0f8e4095e573bb388010ad197e05a181c85fc5516f6d26e692b831ffd04ceebe
+2026-11-30T05:54:49.133428Z DEBUG sequencer_core: Validated transaction, including it in block tx_hash=0fc743ecf81bd812421c79bed62d6c6186d10995106431ada6c168eee5ad1872
+2026-11-30T05:54:49.205253Z  INFO sequencer_core: Created block transactions=3 elapsed=99.54807ms
+2026-11-30T05:54:49.205423Z  INFO sequencer_core: Publishing block block_id=4 pin=08a07ce48257c19fdb165e44e9474e7338859081681d07a074309840c34d87dc
+2026-11-30T05:54:49.302452Z  INFO sequencer_executor_actor::actor: Block created block_id=4 producer=0f8e4095e573bb388010ad197e05a181c85fc5516f6d26e692b831ffd04ceebe
+2026-11-30T05:54:52.133461Z DEBUG sequencer_core: Validated transaction, including it in block tx_hash=e2c4d8aaf761488886e3172624a4208d1fa4efb61417d271518f37ed86b5e80d
+2026-11-30T05:54:52.204557Z  INFO sequencer_core: Created block transactions=3 elapsed=98.396662ms
+2026-11-30T05:54:52.204732Z  INFO sequencer_core: Publishing block block_id=5 pin=0db83c611f8dd64704ff893a0f09aa8953e1c513c4900dd51de8d2951ad5941e
+2026-11-30T05:54:52.302102Z  INFO sequencer_executor_actor::actor: Block created block_id=5 producer=0f8e4095e573bb388010ad197e05a181c85fc5516f6d26e692b831ffd04ceebe
+2026-11-30T05:54:55.132821Z DEBUG sequencer_core: Validated transaction, including it in block tx_hash=f4eeb168e2d690dd478836ba720ef2f5a7d0c4b02813d1ccb8f719db77c32a6d
+2026-11-30T05:54:55.203685Z  INFO sequencer_core: Created block transactions=3 elapsed=98.215665ms
+2026-11-30T05:54:55.203856Z  INFO sequencer_core: Publishing block block_id=6 pin=ad533027dd12f1c5bcbd3241f51e85b1907671e6b85776a895ffd686f38a4133
+2026-11-30T05:54:55.301059Z  INFO sequencer_executor_actor::actor: Block created block_id=6 producer=0f8e4095e573bb388010ad197e05a181c85fc5516f6d26e692b831ffd04ceebe
+2026-11-30T05:54:58.133240Z DEBUG sequencer_core: Validated transaction, including it in block tx_hash=cd59f04074cc9f4ed3bbdcb2ac133cd13c83ee7fd0611ddcb92970048038d528
+2026-11-30T05:54:58.205815Z  INFO sequencer_core: Created block transactions=3 elapsed=99.783408ms
+2026-11-30T05:54:58.206004Z  INFO sequencer_core: Publishing block block_id=7 pin=e1bd1accd0bcb685b2aa215b647084da33767507255a038a48847a019afe1336
+2026-11-30T05:54:58.306295Z  INFO sequencer_executor_actor::actor: Block created block_id=7 producer=0f8e4095e573bb388010ad197e05a181c85fc5516f6d26e692b831ffd04ceebe
+2026-11-30T05:55:01.132542Z DEBUG sequencer_core: Validated transaction, including it in block tx_hash=4a4dc2ba2ec994eb3edba0ef9cbaf4920faae7d269f7a907efd8869b4e16398e
+2026-11-30T05:55:01.202791Z  INFO sequencer_core: Created block transactions=3 elapsed=97.575723ms
+2026-11-30T05:55:01.202955Z  INFO sequencer_core: Publishing block block_id=8 pin=799d59d71694705bc117ee2df2233e6bfc8c21412aa7eb9402d71fa38f786799
+2026-11-30T05:55:01.299238Z  INFO sequencer_executor_actor::actor: Block created block_id=8 producer=0f8e4095e573bb388010ad197e05a181c85fc5516f6d26e692b831ffd04ceebe
+2026-11-30T05:55:04.172422Z DEBUG sequencer_core: Validated transaction, including it in block tx_hash=15d65865dc7f3d74213019aa978c419be60ced9c02662530430d5e159f4abe42
+2026-11-30T05:55:04.246044Z  INFO sequencer_core: Created block transactions=3 elapsed=140.057346ms
+2026-11-30T05:55:04.246101Z  INFO sequencer_core: Publishing block block_id=9 pin=f1e35a755f5df10afab078fc9f9fd2d9004bd6f3b17751e765f51602bc35d82a
+2026-11-30T05:55:04.390885Z  INFO sequencer_executor_actor::actor: Block created block_id=9 producer=0f8e4095e573bb388010ad197e05a181c85fc5516f6d26e692b831ffd04ceebe
+2026-11-30T05:55:07.132887Z DEBUG sequencer_core: Validated transaction, including it in block tx_hash=974d177c7ca6b8e1e397a28173e5e1e738d3407f5bf1ce0a149723984f99c214
+2026-11-30T05:55:07.202761Z  INFO sequencer_core: Created block transactions=3 elapsed=96.655194ms
+2026-11-30T05:55:07.202830Z  INFO sequencer_core: Publishing block block_id=10 pin=15caed8a4fc6bed6315445caeb718bd05a6eef2858c3d27e1815c54aabc1baaa
+2026-11-30T05:55:07.299032Z  INFO sequencer_executor_actor::actor: Block created block_id=10 producer=0f8e4095e573bb388010ad197e05a181c85fc5516f6d26e692b831ffd04ceebe
+2026-11-30T05:55:10.132994Z DEBUG sequencer_core: Validated transaction, including it in block tx_hash=9ad253cd2b100a71d33106176d206f8e3701ede9edaff40358336f5b3bbc1a4d
+2026-11-30T05:55:10.203228Z  INFO sequencer_core: Created block transactions=3 elapsed=97.533404ms
+2026-11-30T05:55:10.203398Z  INFO sequencer_core: Publishing block block_id=11 pin=f01f23a1e0247daf1c86643b3a87faf4f18ebe02183d31d806c84db94ef66850
+2026-11-30T05:55:10.300571Z  INFO sequencer_executor_actor::actor: Block created block_id=11 producer=0f8e4095e573bb388010ad197e05a181c85fc5516f6d26e692b831ffd04ceebe
+2026-11-30T05:55:13.133054Z DEBUG sequencer_core: Validated transaction, including it in block tx_hash=b6b6fa5fc816016498e9b4a92bec0cd4b621d16581fc7ea686035eeec1401a80
+2026-11-30T05:55:13.205029Z  INFO sequencer_core: Created block transactions=3 elapsed=99.5273ms
+2026-11-30T05:55:13.205213Z  INFO sequencer_core: Publishing block block_id=12 pin=2a93df1aa3cc4c79faa89d9a54fadd3ab17d6e69230564acb318aa97d77f4a80
+2026-11-30T05:55:13.304771Z  INFO sequencer_executor_actor::actor: Block created block_id=12 producer=0f8e4095e573bb388010ad197e05a181c85fc5516f6d26e692b831ffd04ceebe
+2026-11-30T05:55:16.133155Z DEBUG sequencer_core: Validated transaction, including it in block tx_hash=9183e78d64fa9abb80eea27e31c80ff99f62eccda54155a2cff6c882cb1ea01f
+2026-11-30T05:55:16.203029Z  INFO sequencer_core: Created block transactions=3 elapsed=97.51831ms
+2026-11-30T05:55:16.203205Z  INFO sequencer_core: Publishing block block_id=13 pin=a66d28dc8f5fca31bc4d6d63709796b768f4bd59911f6467324f0e5cb0d571ad
+2026-11-30T05:55:16.304884Z  INFO sequencer_executor_actor::actor: Block created block_id=13 producer=0f8e4095e573bb388010ad197e05a181c85fc5516f6d26e692b831ffd04ceebe
+2026-11-30T05:55:19.132945Z DEBUG sequencer_core: Validated transaction, including it in block tx_hash=d7824b7cd5402c85cbf9e4f1cdc4575d022e33d6e41d750b5b8acad8fa9494fd
+2026-11-30T05:55:19.203840Z  INFO sequencer_core: Created block transactions=3 elapsed=98.473558ms
+2026-11-30T05:55:19.204005Z  INFO sequencer_core: Publishing block block_id=14 pin=feb640bb7ead8dba441f6ffc3bd566791fd61c561e49bc8cf913203df6447352
+2026-11-30T05:55:19.304958Z  INFO sequencer_executor_actor::actor: Block created block_id=14 producer=0f8e4095e573bb388010ad197e05a181c85fc5516f6d26e692b831ffd04ceebe
+2026-11-30T05:55:22.132733Z DEBUG sequencer_core: Validated transaction, including it in block tx_hash=40a7efb204625bdd3bfffbdd7a7e4659fd3b52518cafce0eeb399b70553e5478
+2026-11-30T05:55:22.202798Z  INFO sequencer_core: Created block transactions=3 elapsed=97.357474ms
+2026-11-30T05:55:22.202964Z  INFO sequencer_core: Publishing block block_id=15 pin=a4fe20065f43cc6339a3e1a3cf355d14e15473f24319eb9b193757e312b22ec6
+2026-11-30T05:55:22.302541Z  INFO sequencer_executor_actor::actor: Block created block_id=15 producer=0f8e4095e573bb388010ad197e05a181c85fc5516f6d26e692b831ffd04ceebe
+2026-11-30T05:55:25.134174Z DEBUG sequencer_core: Validated transaction, including it in block tx_hash=5962e184e7b1c261757eae83676d328a5b63f2ab37564b486825908098ee2acf
+2026-11-30T05:55:25.205476Z  INFO sequencer_core: Created block transactions=3 elapsed=99.668339ms
+2026-11-30T05:55:25.205629Z  INFO sequencer_core: Publishing block block_id=16 pin=809769218add2afefb4673773b2f9738e7e543184d325831706fe322c6305989
+2026-11-30T05:55:25.305637Z  INFO sequencer_executor_actor::actor: Block created block_id=16 producer=0f8e4095e573bb388010ad197e05a181c85fc5516f6d26e692b831ffd04ceebe
+2026-11-30T05:55:28.175532Z DEBUG sequencer_core: Validated transaction, including it in block tx_hash=1b07e3997618579a0edc741e7d66aa1807b31c0d9bd3ee39667ad95b0e4937a9
+2026-11-30T05:55:28.245168Z  INFO sequencer_core: Created block transactions=3 elapsed=139.55677ms
+2026-11-30T05:55:28.245216Z  INFO sequencer_core: Publishing block block_id=17 pin=afca7fc62ed234c70fb7ef99abaa90a2054749dead1a82ee89dec24e9855f0a3
+2026-11-30T05:55:28.387439Z  INFO sequencer_executor_actor::actor: Block created block_id=17 producer=0f8e4095e573bb388010ad197e05a181c85fc5516f6d26e692b831ffd04ceebe
+2026-11-30T05:55:31.232802Z DEBUG sequencer_core: Validated transaction, including it in block tx_hash=d91ca113452dc5e7385db5db69d00c85535ac7617b964b18a94297a6db9e9318
+2026-11-30T05:55:31.302211Z  INFO sequencer_core: Created block transactions=3 elapsed=196.768203ms
+2026-11-30T05:55:31.302249Z  INFO sequencer_core: Publishing block block_id=18 pin=84015f5854629285036e7fe80fb199309fb5c712f07aea8a27a30d1b565f5e15
+2026-11-30T05:55:31.505749Z  INFO sequencer_executor_actor::actor: Block created block_id=18 producer=0f8e4095e573bb388010ad197e05a181c85fc5516f6d26e692b831ffd04ceebe
+2026-11-30T05:55:34.242684Z DEBUG sequencer_core: Validated transaction, including it in block tx_hash=df6c285efe118b8470acaca9d3af79e43a901c70a7dc4a56684d145d75d12ef7
+2026-11-30T05:55:34.317739Z  INFO sequencer_core: Created block transactions=3 elapsed=211.859408ms
+2026-11-30T05:55:34.317816Z  INFO sequencer_core: Publishing block block_id=19 pin=aa266ad4509fec5701ccd89dbb26922c38d6d2c88a756bef7eee3506f84c5b3e
+2026-11-30T05:55:34.547028Z  INFO sequencer_executor_actor::actor: Block created block_id=19 producer=0f8e4095e573bb388010ad197e05a181c85fc5516f6d26e692b831ffd04ceebe
+2026-11-30T05:55:37.346989Z DEBUG sequencer_core: Validated transaction, including it in block tx_hash=d61f86dda4a6d0d0f6b81e2af08a15888e43c676a4de931fa49e8b5f951cf53b
+2026-11-30T05:55:37.417744Z  INFO sequencer_core: Created block transactions=3 elapsed=312.06756ms
+2026-11-30T05:55:37.417820Z  INFO sequencer_core: Publishing block block_id=20 pin=589fcb22423d16302028bf6f46e34c2d936867c83170436b3019927c969a67fb
+2026-11-30T05:55:37.728501Z  INFO sequencer_executor_actor::actor: Block created block_id=20 producer=0f8e4095e573bb388010ad197e05a181c85fc5516f6d26e692b831ffd04ceebe
+2026-11-30T05:55:40.185231Z  INFO sequencer_core: Created block transactions=2 elapsed=79.614527ms
+2026-11-30T05:55:40.185271Z  INFO sequencer_core: Publishing block block_id=21 pin=60dc47f4e712dd90f61b14353018492ba6fcfde0f0f2bf7164407e2fe127bedf
+2026-11-30T05:55:40.266431Z  INFO sequencer_executor_actor::actor: Block created block_id=21 producer=0f8e4095e573bb388010ad197e05a181c85fc5516f6d26e692b831ffd04ceebe
+2026-11-30T05:55:43.180612Z  INFO sequencer_core: Created block transactions=2 elapsed=75.030367ms
+2026-11-30T05:55:43.180647Z  INFO sequencer_core: Publishing block block_id=22 pin=dc2a8e9aefe7626732d8c551f33ead78a97ff48678f284ff304bcf2fb61ca2fb
+2026-11-30T05:55:43.260666Z  INFO sequencer_executor_actor::actor: Block created block_id=22 producer=0f8e4095e573bb388010ad197e05a181c85fc5516f6d26e692b831ffd04ceebe
+2026-11-30T05:55:46.179158Z  INFO sequencer_core: Created block transactions=2 elapsed=73.317018ms
+2026-11-30T05:55:46.179206Z  INFO sequencer_core: Publishing block block_id=23 pin=d42fcbc9a8b718a926e6336ddfc3b3909a4ad55877767ca7feedf80bf8d7f3d7
+2026-11-30T05:55:46.254857Z  INFO sequencer_executor_actor::actor: Block created block_id=23 producer=0f8e4095e573bb388010ad197e05a181c85fc5516f6d26e692b831ffd04ceebe
+2026-11-30T05:55:49.179133Z  INFO sequencer_core: Created block transactions=2 elapsed=73.330324ms
+2026-11-30T05:55:49.179179Z  INFO sequencer_core: Publishing block block_id=24 pin=e1676ee1cb6bfc277c1f06bb54bbb229763b74b31b5de143c7f25a775af86a78
+2026-11-30T05:55:49.254286Z  INFO sequencer_executor_actor::actor: Block created block_id=24 producer=0f8e4095e573bb388010ad197e05a181c85fc5516f6d26e692b831ffd04ceebe
+2026-11-30T05:55:52.179198Z  INFO sequencer_core: Created block transactions=2 elapsed=73.99975ms
+2026-11-30T05:55:52.179245Z  INFO sequencer_core: Publishing block block_id=25 pin=791191288fc96c4bd9b86ad7c05e3e85adef2cdf9be8a4d4393bc638d30d14d9
+2026-11-30T05:55:52.255825Z  INFO sequencer_executor_actor::actor: Block created block_id=25 producer=0f8e4095e573bb388010ad197e05a181c85fc5516f6d26e692b831ffd04ceebe
+2026-11-30T05:55:55.178591Z  INFO sequencer_core: Created block transactions=2 elapsed=73.02983ms
+2026-11-30T05:55:55.178632Z  INFO sequencer_core: Publishing block block_id=26 pin=94acab44c267a1d4825399a99fe259826fdcf1b5094f0e1c1a73f08a38c61eec
+2026-11-30T05:55:55.255250Z  INFO sequencer_executor_actor::actor: Block created block_id=26 producer=0f8e4095e573bb388010ad197e05a181c85fc5516f6d26e692b831ffd04ceebe
+2026-11-30T05:55:58.276101Z DEBUG sequencer_core: Validated transaction, including it in block tx_hash=454c54b262fb932e3a485012c5533a1c290e210fc9c7fff310a708cb7c6a3dbd
+2026-11-30T05:55:58.346820Z  INFO sequencer_core: Created block transactions=3 elapsed=241.28743ms
+2026-11-30T05:55:58.346867Z  INFO sequencer_core: Publishing block block_id=27 pin=661a9e313df2e7b271a86b56ed0fc424dd5b0387874dbc01d27b1df3024fdc16
+2026-11-30T05:55:58.591951Z  INFO sequencer_executor_actor::actor: Block created block_id=27 producer=0f8e4095e573bb388010ad197e05a181c85fc5516f6d26e692b831ffd04ceebe
+2026-11-30T05:56:01.260851Z DEBUG sequencer_core: Validated transaction, including it in block tx_hash=712d533384cfb4ae3cb0fd1aa1a028516f27357f0aab342484dacd4d23e236d4
+2026-11-30T05:56:01.331721Z  INFO sequencer_core: Created block transactions=3 elapsed=226.153876ms
+2026-11-30T05:56:01.331769Z  INFO sequencer_core: Publishing block block_id=28 pin=8f30e631936dca9325da052f55f82bb8dc7162b26e0da34df06e30938f12c892
+2026-11-30T05:56:01.555617Z  INFO sequencer_executor_actor::actor: Block created block_id=28 producer=0f8e4095e573bb388010ad197e05a181c85fc5516f6d26e692b831ffd04ceebe
+2026-11-30T05:56:04.362071Z DEBUG sequencer_core: Validated transaction, including it in block tx_hash=a486c1250b0d1bca4d7b9e3d0e85a1dc5e41d65a7cbe9adc0a0dbc01e7318293
+2026-11-30T05:56:04.435326Z  INFO sequencer_core: Created block transactions=3 elapsed=329.39048ms
+2026-11-30T05:56:04.435370Z  INFO sequencer_core: Publishing block block_id=29 pin=9227d6bda0a4360f6d08e406efff4ad55e5e06016aa372383af0329563cad4af
+2026-11-30T05:56:04.768470Z  INFO sequencer_executor_actor::actor: Block created block_id=29 producer=0f8e4095e573bb388010ad197e05a181c85fc5516f6d26e692b831ffd04ceebe
+2026-11-30T05:56:07.302606Z DEBUG sequencer_core: Validated transaction, including it in block tx_hash=fb4a2e8b17203a84bfa552e1fa596147dfee362cb818a32d5f95bc9358704fd3
+2026-11-30T05:56:07.376610Z  INFO sequencer_core: Created block transactions=3 elapsed=271.078371ms
+2026-11-30T05:56:07.376661Z  INFO sequencer_core: Publishing block block_id=30 pin=532ff8dfca2c56034bf0a6667f88497881110a91a32218023c68f157fafdecd0
+2026-11-30T05:56:07.675760Z  INFO sequencer_executor_actor::actor: Block created block_id=30 producer=0f8e4095e573bb388010ad197e05a181c85fc5516f6d26e692b831ffd04ceebe
+2026-11-30T05:56:10.381047Z DEBUG sequencer_core: Validated transaction, including it in block tx_hash=3e04ad6317d54832ac2f2904b4d42ddeb139e2938069c0089b68cc817e7c82eb
+2026-11-30T05:56:10.458209Z  INFO sequencer_core: Created block transactions=3 elapsed=352.993565ms
+2026-11-30T05:56:10.458262Z  INFO sequencer_core: Publishing block block_id=31 pin=60f25a6de50302966a2eea283c96edd9fbeb3e12f08278e5ebde3a1bfd566bb6
+2026-11-30T05:56:10.813079Z  INFO sequencer_executor_actor::actor: Block created block_id=31 producer=0f8e4095e573bb388010ad197e05a181c85fc5516f6d26e692b831ffd04ceebe
+2026-11-30T05:56:13.372512Z DEBUG sequencer_core: Validated transaction, including it in block tx_hash=5676d66867267101ee21ef7ccae107ad30025f71fbbc48ad0c91138a855767cd
+2026-11-30T05:56:13.449423Z  INFO sequencer_core: Created block transactions=3 elapsed=343.513456ms
+2026-11-30T05:56:13.449471Z  INFO sequencer_core: Publishing block block_id=32 pin=e7926497a6df881bb0210739b5c4ad37bba4821fb5b7901ba45e31d353cc12e8
+2026-11-30T05:56:13.796089Z  INFO sequencer_executor_actor::actor: Block created block_id=32 producer=0f8e4095e573bb388010ad197e05a181c85fc5516f6d26e692b831ffd04ceebe
+2026-11-30T05:56:16.106502Z DEBUG sequencer_core: Validated transaction, including it in block tx_hash=69002abb1ab567cb454f48267438359d1c58edf2b08e5042bea8ba67fc1154b4
+2026-11-30T05:56:16.179986Z  INFO sequencer_core: Created block transactions=3 elapsed=73.866605ms
+2026-11-30T05:56:16.180037Z  INFO sequencer_core: Publishing block block_id=33 pin=9f4f727d9d29e5bdbe4fb86bd8c6c458c6bd454dd2bc81b099a7825fac6d255a
+2026-11-30T05:56:16.257041Z  INFO sequencer_executor_actor::actor: Block created block_id=33 producer=0f8e4095e573bb388010ad197e05a181c85fc5516f6d26e692b831ffd04ceebe
+2026-11-30T05:56:19.456608Z DEBUG sequencer_core: Validated transaction, including it in block tx_hash=4f011315df5f9d1a6fc2f29e961139c5f6451c1a19aadd8b65ca335366886edd
+2026-11-30T05:56:19.525184Z  INFO sequencer_core: Created block transactions=3 elapsed=419.729794ms
+2026-11-30T05:56:19.525224Z  INFO sequencer_core: Publishing block block_id=34 pin=665119ce94b475d7abafe6c4321869b988728a44e590ee688b437a2326801161
+2026-11-30T05:56:19.952074Z  INFO sequencer_executor_actor::actor: Block created block_id=34 producer=0f8e4095e573bb388010ad197e05a181c85fc5516f6d26e692b831ffd04ceebe
+2026-11-30T05:56:22.403040Z DEBUG sequencer_core: Validated transaction, including it in block tx_hash=4698adf9c52cb432e153b131c120d5ba2d7db2c6b29d4b6eddc82ccfab8de134
+2026-11-30T05:56:22.472210Z  INFO sequencer_core: Created block transactions=3 elapsed=366.960588ms
+2026-11-30T05:56:22.472254Z  INFO sequencer_core: Publishing block block_id=35 pin=cab24dd23aca9c03e34040422042cab2d1f9f96f98ff8402d51e1b4e2c86045d
+2026-11-30T05:56:22.839753Z  INFO sequencer_executor_actor::actor: Block created block_id=35 producer=0f8e4095e573bb388010ad197e05a181c85fc5516f6d26e692b831ffd04ceebe
+2026-11-30T05:56:25.177146Z  INFO sequencer_core: Created block transactions=2 elapsed=71.707118ms
+2026-11-30T05:56:25.177192Z  INFO sequencer_core: Publishing block block_id=36 pin=7b12a96a7857162895f455abcdf03c035fcd728a48fdcd28692fde5b4eda7152
+2026-11-30T05:56:25.252344Z  INFO sequencer_executor_actor::actor: Block created block_id=36 producer=0f8e4095e573bb388010ad197e05a181c85fc5516f6d26e692b831ffd04ceebe
+2026-11-30T05:56:28.180635Z  INFO sequencer_core: Created block transactions=2 elapsed=74.593488ms
+2026-11-30T05:56:28.180670Z  INFO sequencer_core: Publishing block block_id=37 pin=f58b5330833729b07bc1c02c97dfe84c9763cf79be426a24d21cef9b1819565a
+2026-11-30T05:56:28.256368Z  INFO sequencer_executor_actor::actor: Block created block_id=37 producer=0f8e4095e573bb388010ad197e05a181c85fc5516f6d26e692b831ffd04ceebe
+2026-11-30T05:56:28.434736Z  INFO sequencer_service: Received SIGTERM
+2026-11-30T05:56:28.434788Z  INFO sequencer_service: Shutting down sequencer
+2026-11-30T05:56:28.434854Z  INFO sequencer_service::actor_handle: Stopping actor actor="kameo_actors::scheduler::Scheduler#9"
+2026-11-30T05:56:28.434922Z  INFO sequencer_service::actor_handle: Actor stopped actor="kameo_actors::scheduler::Scheduler#9"
+2026-11-30T05:56:28.434925Z  INFO sequencer_service::actor_handle: Killing actor actor="kameo_actors::scheduler::Scheduler#9"
+2026-11-30T05:56:28.434929Z  INFO sequencer_service::actor_handle: Stopping actor actor="sequencer_rpc_server_actor::actor::RpcServerActor#10"
+2026-11-30T05:56:28.435027Z  INFO sequencer_service::actor_handle: Actor stopped actor="sequencer_rpc_server_actor::actor::RpcServerActor#10"
+2026-11-30T05:56:28.435030Z  INFO sequencer_service::actor_handle: Killing actor actor="sequencer_rpc_server_actor::actor::RpcServerActor#10"
+2026-11-30T05:56:28.435034Z  INFO sequencer_service::actor_handle: Stopping actor actor="sequencer_gossip_actor::actor::GossipActor#3"
+2026-11-30T05:56:28.435266Z  INFO sequencer_service::actor_handle: Actor stopped actor="sequencer_gossip_actor::actor::GossipActor#3"
+2026-11-30T05:56:28.435269Z  INFO sequencer_service::actor_handle: Killing actor actor="sequencer_gossip_actor::actor::GossipActor#3"
+2026-11-30T05:56:28.435279Z  INFO sequencer_service::actor_handle: Stopping actor actor="sequencer_service::supervisor::SequencerSupervisor#6"
+2026-11-30T05:56:28.435716Z  INFO sequencer_service::actor_handle: Actor stopped actor="sequencer_service::supervisor::SequencerSupervisor#6"
+2026-11-30T05:56:28.435722Z  INFO sequencer_service::actor_handle: Killing actor actor="sequencer_service::supervisor::SequencerSupervisor#6"
+2026-11-30T05:56:28.435738Z  INFO sequencer_service::actor_handle: Stopping actor actor="sequencer_slasher_actor::actor::SlasherActor<sequencer_storage_actor::actor::StorageActor>#4"
+2026-11-30T05:56:28.435790Z  INFO sequencer_service::actor_handle: Actor stopped actor="sequencer_slasher_actor::actor::SlasherActor<sequencer_storage_actor::actor::StorageActor>#4"
+2026-11-30T05:56:28.435792Z  INFO sequencer_service::actor_handle: Killing actor actor="sequencer_slasher_actor::actor::SlasherActor<sequencer_storage_actor::actor::StorageActor>#4"
+2026-11-30T05:56:28.435795Z  INFO sequencer_service::actor_handle: Stopping actor actor="sharding_pool_actor::actor::ShardingPoolActor<sequencer_bedrock_actor::mock::MockBedrockActor, logos_blockchain_core::mantle::ops::channel::ChannelId>#1"
+2026-11-30T05:56:28.435869Z  INFO sequencer_service::actor_handle: Actor stopped actor="sharding_pool_actor::actor::ShardingPoolActor<sequencer_bedrock_actor::mock::MockBedrockActor, logos_blockchain_core::mantle::ops::channel::ChannelId>#1"
+2026-11-30T05:56:28.435872Z  INFO sequencer_service::actor_handle: Killing actor actor="sharding_pool_actor::actor::ShardingPoolActor<sequencer_bedrock_actor::mock::MockBedrockActor, logos_blockchain_core::mantle::ops::channel::ChannelId>#1"
+2026-11-30T05:56:28.435879Z  INFO sequencer_service::actor_handle: Stopping actor actor="sequencer_storage_actor::actor::StorageActor#0"
+2026-11-30T05:56:28.438797Z  INFO sequencer_service::actor_handle: Actor stopped actor="sequencer_storage_actor::actor::StorageActor#0"
+2026-11-30T05:56:28.438806Z  INFO sequencer_service::actor_handle: Killing actor actor="sequencer_storage_actor::actor::StorageActor#0"
+2026-11-30T05:56:28.438815Z  INFO sequencer_service: Sequencer shutdown complete

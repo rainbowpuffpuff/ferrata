@@ -1,0 +1,10 @@
+$ ferrata --seed <work>/user/seed.txt --eth-rpc http://127.0.0.1:18547 --chain-id 11155111 --vault 0x67aC447386F2ea14eF2Fbf55eF33Ce1d8F386516 --from-block 12241615 keys --accounts 2
+
+LEZ public accounts (wallet key tree, /a):
+  /0  0xc2871cfce41a841463e12480dbad2d47ec653c5d98d766fb18296b1920501363  initial key 000537b6dc1db5e86d0ef9b254ffd13856a4647cfb41a0526d50e9a43435286381
+  /1  0xaf0b60ec10779251ac52d66cbc4ef40b12473b4801b1980a7af221eb7bc49b20  initial key 00dd2dad3b22997e13b5ea54aabca9ade2dbbc48590fc960d2036ebec62f3c77d6
+LEZ private accounts (wallet key tree, /a):
+  /0  0xd0029aa57943164511b1565faea8a7b0f0df439cc613c9ee5fc64366ac66fe85
+  /1  0x57f5ae1946491d89030fd11f7bba203811fff0018b8b081b4473ca81a99552f2
+kAuth  fingerprint 0x2837b820ce651723  (sha256 of the key; --show-secrets prints it)
+kView  fingerprint 0x2e0b7663cf8942fd
