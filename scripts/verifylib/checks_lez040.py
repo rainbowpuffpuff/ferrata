@@ -801,7 +801,9 @@ CITED_RECORDS = ("e2e/runs/zone-v040-vote-1", "e2e/runs/zone-v040-vote-2", "e2e/
                  "e2e/runs/ci-zone-v040-gate-2", "e2e/runs/ci-sequencer-attest-v040-gate-2",
                  # GitHub's runs the table's statuses cite since the evidence wording was dated (k36 M2)
                  "docs/port-v0.4.0/ci-82594a81", "docs/port-v0.4.0/ci-seq-82594a81", "docs/port-v0.4.0/ci-51a246c2",
-                 "docs/port-v0.4.0/ci-seq-51a246c2")
+                 "docs/port-v0.4.0/ci-seq-51a246c2",
+                 # the real post-F-1 proofs C19 and S3 cite (30 November; lez040-checkpoint-pins reads them)
+                 "e2e/runs/zone-bridge-v040-f1", "e2e/runs/zone-v040-rule-a-f1")
 
 # The port's unpublished development history: ids the catalogue and records name, published as one commit.
 UNPUBLISHED = "docs/port-v0.4.0/unpublished-commits.txt"
