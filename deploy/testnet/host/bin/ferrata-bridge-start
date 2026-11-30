@@ -8,7 +8,8 @@ Reads only, then starts (nothing is sent to Sepolia by this command; the service
      configuration gives for that vault (/var/lib/ferrata/bridge/params.json, ferrata-bridge-configure);
   2. the vault's deployment block (a binary search on eth_getCode), the events' first block for relayer and monitor;
   3. the watcher's and the relayer's Sepolia balances (a warning if one holds nothing: it could not send);
-  4. /etc/ferrata/bridge.env, then `systemctl enable --now` ferrata-bridge-relayer, -monitor and -prover.
+  4. /etc/ferrata/bridge.env (root's, mode 600: the RPC URL may hold a key), then `systemctl enable --now`
+     ferrata-bridge-relayer, -monitor and -prover.
 --dry: the checks only. The LEZ side's Init (pairing: the bridge program reads the vault's slot 2 under a finalized
 Sepolia header the zone's light-client instance holds) can only follow the vault (ferrata-bridge-lez-init).
 """
@@ -145,7 +146,7 @@ def main():
             if os.path.exists(path):
                 os.rename(path, path + suffix)
                 out["archived"].append(path + suffix)
-    managed = ("FERRATA_ETH_RPC=", "FERRATA_VAULT=", "FERRATA_CHAIN_ID=", "FERRATA_FROM_BLOCK=")
+    managed = ("FERRATA_ETH_RPC=", "MONITOR_RPC_URL=", "FERRATA_VAULT=", "FERRATA_CHAIN_ID=", "FERRATA_FROM_BLOCK=")
     if prover is not None:  # the recipient checked above, saved for the checkpoint job (it reads bridge.env, not this
         managed += ("FERRATA_CHECKPOINT_PROVER=",)  # shell's environment)
     preserved = []
@@ -154,15 +155,27 @@ def main():
             preserved = [line for line in f if not line.startswith(managed)]
     except FileNotFoundError:
         pass
-    with open(ENV + ".tmp", "w") as f:
+    # The RPC URL often carries a provider's key (an independent review of the monitor, 30 November 2026, L1: this file
+    # was written 0644, readable by every local user, and the watcher's unit put the URL on its command line). The file
+    # is root's, mode 600: systemd reads it as root for the units' EnvironmentFile=, and its other readers
+    # (ferrata-bridge-checkpoint, ferrata-gasdrop-setup, this script) run as root. The watcher's monitor takes the URL
+    # from MONITOR_RPC_URL, not --rpc (/proc/<pid>/cmdline is every user's to read). A new file each time: a temporary
+    # file an earlier run left is removed, not reused with its mode, and the replaced file's mode goes with it.
+    tmp = ENV + ".tmp"
+    try:
+        os.unlink(tmp)
+    except FileNotFoundError:
+        pass
+    with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f:
+        os.fchmod(f.fileno(), 0o600)
         f.writelines(preserved)
         if preserved and not preserved[-1].endswith("\n"):
             f.write("\n")
-        f.write(f"FERRATA_ETH_RPC={a.rpc}\nFERRATA_VAULT={a.vault}\nFERRATA_CHAIN_ID=11155111\nFERRATA_FROM_BLOCK={lo}\n")
+        f.write(f"FERRATA_ETH_RPC={a.rpc}\nMONITOR_RPC_URL={a.rpc}\nFERRATA_VAULT={a.vault}\nFERRATA_CHAIN_ID=11155111\n"
+                f"FERRATA_FROM_BLOCK={lo}\n")
         if prover is not None:
             f.write(f"FERRATA_CHECKPOINT_PROVER={prover}\n")
-    os.chmod(ENV + ".tmp", 0o644)
-    os.replace(ENV + ".tmp", ENV)
+    os.replace(tmp, ENV)
     subprocess.run(["systemctl", "enable", "--now", *UNITS], check=True)
     active = subprocess.run(["systemctl", "is-active", *UNITS], capture_output=True, text=True).stdout.split()
     print(json.dumps({"ok": True, **out, "units": dict(zip(UNITS, active))}))
