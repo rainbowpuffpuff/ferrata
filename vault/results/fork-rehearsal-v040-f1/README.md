@@ -10,11 +10,12 @@ again by the post-F-1 `checkpoint_b_lez040` and a checkpoint-fee recipient
 
     cd vault && FERRATA_FORK_PORT=18546 script/fork-rehearsal-v040-f1.sh <log directory>
 
-anvil forked from a public Sepolia endpoint (publicnode) at block 12,242,670 (2026-11-30 09:28:36 UTC), five blocks
-behind its head as `deploy_core.py` chooses; the whole run took 23 s ([`run.json`](run.json): the tools, the block, the
+anvil forked from a public Sepolia endpoint (publicnode) at block 12,243,919 (2026-11-30 13:57:48 UTC), five blocks
+behind its head as `deploy_core.py` chooses; the whole run took 31 s ([`run.json`](run.json): the tools, the block, the
 duration, the deployed vault's code hash, and the sha256 of the recipe's files, the records it read, `foundry.toml`,
-`lib.lock` and every source under `vault/src`, each equal to that file in the commit that adds this record; the
-libraries were checked against `lib.lock` before the build). No key was used and nothing was sent to Sepolia:
+`lib.lock`, `scripts/vault_libs.py` and every source under `vault/src`, each equal to that file in the commit that adds
+this record; the libraries were checked against `lib.lock` by `scripts/vault_libs.py` before the build, their trees not
+hashed in `run.json`). No key was used and nothing was sent to Sepolia:
 every transaction stayed on the fork, from impersonated accounts; the deploy tool's network journal
 ([`deploy/net/journal.jsonl`](deploy/net/journal.jsonl)) names the fork, `http://127.0.0.1:18546`, as the only
 endpoint that took each of its eight transactions. Result: **FORK REHEARSAL 31 OK** ([`transcript.txt`](transcript.txt),
@@ -52,18 +53,18 @@ each sent step with its transaction hashes).
 | the inherited two-argument `submitCandidate(c, seal)`; the same seal naming the sender as prover | relayer | refused: `ProverRequired`; `VerificationFailed` | (calls) |
 | **`submitCandidate(c, prover, seal)`** with the post-F-1 seal | relayer (not the prover) | candidate, naming the prover | 384,206 |
 | internal review F-1's sequence: the watcher cancels the candidate | watcher | cancelled | 41,451 |
-| the watcher sends the same seal again: naming itself; naming the proof's prover | watcher | refused: `VerificationFailed`; accepted, the candidate names the prover | 384,206 |
+| the watcher sends the same seal again: naming itself; naming the proof's prover | watcher | refused: `VerificationFailed`; accepted, the candidate names the prover | 381,406 |
 | after Δ = 3,600 s: `finalizeAttested` | relayer | final, burn root accepted | 225,485 |
 | D1 (a): the freeze authority freezes releases; a release | freeze authority; relayer | refused: `ReleasesAreFrozen` | 47,347 |
 | releases unfrozen | freeze authority | | 25,374 |
-| both releases with their `release_31` seals (after the 120 s release delay) | relayer | paid 0.000999 ETH each (the fixture's amounts); each 0.000001 ETH checkpoint fee owed to the prover | 427,085; 390,349 |
+| both releases with their `release_31` seals (after the 120 s release delay) | relayer | paid 0.000999 ETH each (the fixture's amounts); each 0.000001 ETH checkpoint fee owed to the prover | 427,085; 387,837 |
 | the first release again | relayer | refused: `NullifierAlreadyUsed` | (a call) |
 | owed after both releases | | the prover 2,000,000,000,000 wei; the relayer that submitted and finalised 0; the watcher that cancelled and resubmitted 0 | |
 | **`claimOwed(ETH)`** | prover | paid 2,000,000,000,000 wei: `OwedClaimed(prover, ETH, 2e12)`, the vault's balance down by it, the prover's up by it less the gas | 35,664 |
 | **the advisory's forgery stood in for**: one more deposit, then the verifier's code replaced on the fork by one `STOP` opcode, which accepts every seal | depositor | | 160,135 |
 | D1 (a): a watcher pauses checkpoints; a forged checkpoint (a state and burn root nobody attested), with the prover | watcher; relayer | refused: `CheckpointsAreFrozen` | 47,260; (a call) |
 | D1 (a): the freeze authority freezes releases; a forged release (a burn nobody made) | freeze authority; relayer | refused: `ReleasesAreFrozen` | 47,347; (a call) |
-| the freeze lifted: the same forged release | freeze authority; relayer | **paid** 0.000999 ETH: what the controls are for | 25,374; 200,253 |
+| the freeze lifted: the same forged release | freeze authority; relayer | **paid** 0.000999 ETH: what the controls are for | 25,374; 203,053 |
 
 **The fee recipient must be an account only the operator holds.** The fixture's prover is the third account of
 Foundry's public test mnemonic. On Sepolia that account holds code: an EIP-7702 delegation (`0xef0100` followed by

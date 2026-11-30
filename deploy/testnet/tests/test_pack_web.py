@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """deploy/testnet/pack-web.py, the site archive (WEB_TGZ) packed from a tree: the `web` gate of v040-gates.py passes it
-against that tree, the same tree gives the same bytes, a changed site file is caught by the gate, and in a git work tree
-only committed files go in (an uncommitted change or an untracked file stops it; an ignored file is left out).
+against that tree, the same tree gives the same bytes and each file's mode from its own bits, a changed site file is
+caught by the gate, a part with no served file stops it, and in a git work tree only the commit's files go in: an
+uncommitted change, an untracked file, a served file git ignores, an assume-unchanged file and a submodule stop it.
 
     python3 -I deploy/testnet/tests/test_pack_web.py        (git and tar on PATH; a scratch directory, no network)
 """
@@ -75,32 +76,75 @@ class PackWeb(unittest.TestCase):
                "-c", "core.hooksPath=/dev/null")
         for args in (["init", "-q"], ["add", "-A"], ["commit", "-q", "-m", "site"]):
             self.assertEqual(run(*git, *args).returncode, 0)
-        ignored = g / "deploy/testnet/web/build/ignored.html"   # ignored: of a kind the build part serves, left out
-        ignored.write_text("<p>ignored</p>\n")
         tgz = self.d / "git.tar.gz"
         self.assertEqual(self.pack(g, tgz).returncode, 0)
         with tarfile.open(tgz) as t:
-            names = t.getnames()
-        self.assertNotIn("build/ignored.html", names)
-        self.assertIn("build/.gitignore", names)   # committed, so packed
-        for change in ("untracked", "modified"):
-            with self.subTest(change=change):
-                if change == "untracked":
-                    target = g / "deploy/testnet/web/build/stray.html"
-                    target.write_text("<p>not committed</p>\n")
+            self.assertIn("build/.gitignore", t.getnames())   # committed, so packed
+        rc, out = self.gate(g, tgz)
+        self.assertEqual(rc, 0, out)
+        page = g / "deploy/testnet/web/build/index.html"
+        before = page.read_text()
+        for case, said in (("untracked", "uncommitted changes or untracked files"),
+                           ("modified", "uncommitted changes or untracked files"),
+                           ("ignored", "is served but not tracked"),
+                           ("assume-unchanged", "assume-unchanged or skip-worktree"),
+                           ("submodule", "submodules in the site's parts")):
+            with self.subTest(case=case):
+                if case == "untracked":
+                    (g / "deploy/testnet/web/build/stray.html").write_text("<p>not committed</p>\n")
+                elif case == "modified":
+                    page.write_text(before + "<!-- uncommitted -->\n")
+                elif case == "ignored":   # served by the build part, but git ignores it: the gate would want it
+                    (g / "deploy/testnet/web/build/ignored.html").write_text("<p>ignored</p>\n")
+                elif case == "assume-unchanged":   # git status no longer sees the change
+                    self.assertEqual(run(*git, "update-index", "--assume-unchanged",
+                                         "deploy/testnet/web/build/index.html").returncode, 0)
+                    page.write_text(before + "<!-- hidden from git status -->\n")
+                    self.assertEqual(run(*git, "status", "--porcelain").stdout, "")
                 else:
-                    target = g / "deploy/testnet/web/build/index.html"
-                    before = target.read_text()
-                    target.write_text(before + "<!-- uncommitted -->\n")
-                out = self.d / f"{change}.tar.gz"
+                    head = run(*git, "rev-parse", "HEAD").stdout.strip()
+                    self.assertEqual(run(*git, "update-index", "--add", "--cacheinfo",
+                                         f"160000,{head},deploy/testnet/web/msg/vendored").returncode, 0)
+                    self.assertEqual(run(*git, "commit", "-q", "-m", "a submodule").returncode, 0)
+                    (g / "deploy/testnet/web/msg/vendored").mkdir()   # as an uninitialised submodule leaves it
+                    self.assertEqual(run(*git, "status", "--porcelain").stdout, "")
+                out = self.d / f"{case}.tar.gz"
                 r = self.pack(g, out)
                 self.assertNotEqual(r.returncode, 0)
-                self.assertIn("uncommitted changes or untracked files", r.stderr)
+                self.assertIn(said, r.stderr)
                 self.assertFalse(out.exists())
-                if change == "untracked":
-                    target.unlink()
-                else:
-                    target.write_text(before)
+                if case == "untracked":
+                    (g / "deploy/testnet/web/build/stray.html").unlink()
+                elif case == "modified":
+                    page.write_text(before)
+                elif case == "ignored":
+                    (g / "deploy/testnet/web/build/ignored.html").unlink()
+                elif case == "assume-unchanged":
+                    page.write_text(before)
+                    self.assertEqual(run(*git, "update-index", "--no-assume-unchanged",
+                                         "deploy/testnet/web/build/index.html").returncode, 0)
+
+    def test_a_part_with_no_served_file_stops_it(self):
+        empty = self.d / "empty-part"
+        shutil.copytree(self.tree, empty)
+        msg = empty / "deploy/testnet/web/msg"
+        shutil.rmtree(msg)
+        (msg / "empty").mkdir(parents=True)
+        r = self.pack(empty, self.d / "empty.tar.gz")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("no served file in deploy/testnet/web/msg/", r.stderr)
+
+    def test_a_files_mode_is_its_own_bits(self):
+        t = self.d / "modes"
+        shutil.copytree(self.tree, t)
+        page = t / "deploy/testnet/web/build/index.html"
+        for bits, want in ((0o744, 0o755), (0o644, 0o644), (0o600, 0o644)):
+            with self.subTest(bits=oct(bits)):
+                page.chmod(bits)
+                tgz = self.d / f"mode-{bits:o}.tar.gz"
+                self.assertEqual(self.pack(t, tgz).returncode, 0)
+                with tarfile.open(tgz) as a:
+                    self.assertEqual(a.getmember("build/index.html").mode, want)
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
