@@ -92,6 +92,18 @@ ARTIFACTS = {
         "node": None,
     },
 }
+# scripts/ci/sequencer-roundtrip.sh's build stage (sequencer-roundtrip, LEZ v0.4.0-rc1): the tools (the release and rule
+# (B) guests, ferrata-e2e, ci_zone, the LEZ guests, crown-driver, the `ferrata` tool and its clients), LEZ rc1's
+# standalone sequencer, the circuits, cargo's messages (both check-builds run again after a restore); packed. The vault,
+# which the run deploys from vault/out, is built by the same stage either way, so it is no input here.
+ARTIFACTS["roundtrip-v0.4.0-rc1-build"] = {
+    "paths": ("bench", "bridge", "checkpoint", "cli", "crates", "lez", *BUILD_SCRIPTS, "scripts/ci/sequencer-roundtrip.sh",
+              "scripts/ci/sequencer-records.sh"),
+    "upstream": UPSTREAM,
+    "r0vm": ("3.0.5", "3.1.0"),
+    "risc0": True,
+    "node": None,
+}
 # scripts/ci/sequencer-attest.sh's build stage (sequencer-attest and sequencer-attest-v040): the guests (lez methods),
 # LEZ TAG's standalone sequencer_service, the live driver, the updater's sequencer backend and ferrata-day1, the circuits
 # the Logos crates download, cargo's messages (fetch_native.py check-build runs on them again after a restore); packed.

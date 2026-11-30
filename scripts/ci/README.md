@@ -162,7 +162,8 @@ python3 scripts/ci/pin-actions.py --write    # pin; then add check-actions-pinne
 [`artifact_cache.py`](artifact_cache.py) is the built-artifact cache of `sequencer.yml`: what each cached artifact is
 built from, its key, and the stamp that ties a restored copy to the job's inputs. The artifacts: LEZ v0.4.0's bundle
 (`checkpoint/attestor/zone-bundle.sh`, shared by `sequencer-zone-v040` and `sequencer-roundtrip-v040`), the v0.4.0 round
-trip's tools (`cli/v040/ci-roundtrip.sh tools`) and each attest job's build (`sequencer-attest.sh`'s build stage). The
+trip's tools (`cli/v040/ci-roundtrip.sh tools`), the rc1 round trip's build (`sequencer-roundtrip.sh`'s build stage,
+the vault aside) and each attest job's build (`sequencer-attest.sh`'s build stage). The
 key is the SHA-256 of every input: the content of each tracked file under the artifact's paths (`git ls-files`, the
 working tree's bytes and git's mode; run records left out), the upstream trees' commits and whether they are
 unmodified, rustup's default and every installed toolchain (`rustc -vV`, `cargo -V`), RISC Zero's homes (each

@@ -58,8 +58,9 @@ permissions:
 #     restored here only (actions/cache/restore), never saved.
 #   - The built artifacts (scripts/ci/artifact_cache.py, 30 November 2026): LEZ v0.4.0's bundle (zone-bundle.sh's
 #     bundle.tar.zst: sequencer-zone-v040 and sequencer-roundtrip-v040 build the same one), sequencer-roundtrip-v040's
-#     tools, and each attest job's build (the guests, LEZ's standalone sequencer, the live driver, the updater's backend
-#     and ferrata-day1, the circuits, cargo's messages). Each under a key that is the digest of every input of its build:
+#     tools, sequencer-roundtrip's build (its tools, LEZ rc1's standalone sequencer; the vault is built either way), and
+#     each attest job's build (the guests, LEZ's standalone sequencer, the live driver, the updater's backend and
+#     ferrata-day1, the circuits, cargo's messages). Each under a key that is the digest of every input of its build:
 #     the files of the trees it compiles and the scripts that build it, the upstream trees' commits, rustup's
 #     toolchains, RISC Zero's homes and r0vm, the system (OS release, compilers, protoc, the linked libraries' packages),
 #     the environment, and for the bundle the node LEZ's resolver picks (scripts/ci/test_artifact_cache.py derives the
@@ -68,8 +69,7 @@ permissions:
 #     only when its stamp names the job's key and the file's SHA-256, otherwise builds, and says which it did, with every
 #     file's SHA-256, in its log and records. They replaced the target caches of LEZ's trees (rust-cache, saved on main
 #     only, 1.6 GB each).
-#   - Not cached: the upstream sources (cloned in about 5 s; 106 MB), sequencer-roundtrip's Rust builds (2,735 MB with
-#     checkpoint/target in run 45355193681; its build runs beside the attest job, whose run alone takes 42-55 min).
+#   - Not cached: the upstream sources (cloned in about 5 s; 106 MB).
 #   With ci.yml's on main (6,096 MB: roundtrip 3,182, RISC Zero 1,951, monitor 525, witness 374, native 54, vault 10)
 #   main held about 7.7 GB. Since 29 November 2026 every Rust job of both workflows compiles through one shared
 #   compile cache (sccache; ci.yml's header), which replaced ci.yml's roundtrip, monitor and witness target caches. It
@@ -530,9 +530,28 @@ jobs:
         with:
           path: ~/.cache/ferrata/native
           key: native-${{ hashFiles('scripts/native-deps.json') }}
+      - name: The cache key of the build of the tools and LEZ rc1's sequencer (every input of its build, scripts/ci/artifact_cache.py)
+        id: build-key
+        run: python3 -I scripts/ci/artifact_cache.py key roundtrip-v0.4.0-rc1-build >> "$GITHUB_OUTPUT"
+      - name: The build from GitHub's cache (a run's build for the same key; used only as its stamp says)
+        id: build-cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ${{ github.workspace }}/../tmp/artifact-roundtrip-v0.4.0-rc1-build.tar
+            ${{ github.workspace }}/../tmp/artifact-roundtrip-v0.4.0-rc1-build.tar.json
+          key: ${{ steps.build-key.outputs.key }}
       - name: Build (the vault, the guests, ci_zone, LEZ v0.4.0-rc1's standalone sequencer, crown-driver, the tool)
         timeout-minutes: 200
         run: scripts/ci/sequencer-roundtrip.sh e2e/runs/ci-sequencer-roundtrip build
+      - name: Save the build in GitHub's cache (built here, no copy restored)
+        if: steps.build-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ${{ github.workspace }}/../tmp/artifact-roundtrip-v0.4.0-rc1-build.tar
+            ${{ github.workspace }}/../tmp/artifact-roundtrip-v0.4.0-rc1-build.tar.json
+          key: ${{ steps.build-key.outputs.key }}
       - name: Run (the standalone sequencer; anvil forking Sepolia; the round trip, every step asserted)
         timeout-minutes: 90
         run: scripts/ci/sequencer-roundtrip.sh e2e/runs/ci-sequencer-roundtrip run

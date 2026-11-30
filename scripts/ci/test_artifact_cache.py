@@ -84,8 +84,10 @@ def cached_builds() -> list:
 # ---- what a build reads, from its scripts ------------------------------------------------------------------------------
 
 def _code(text: str) -> str:
-    """The text without comment lines (shell and Python) and Python's docstrings (prose, not code)."""
+    """The text without comment lines (shell and Python), Python's docstrings and the shell scripts' messages (the
+    double-quoted text of die, say, log and echo: prose, which names paths the build does not read)."""
     text = re.sub(r'(?s)"""(.*?)"""', '""', text)
+    text = re.sub(r'\b(die|say|log|echo)\s+"(?:[^"\\]|\\.)*"', r"\1", text)
     return "\n".join(ln for ln in text.splitlines() if not ln.lstrip().startswith("#"))
 
 
@@ -115,6 +117,15 @@ def entry_text(script: str, stage: str | None) -> str:
         top = re.sub(r"(?ms)^[a-z_]+\(\) \{\n.*?^\}\n", "", text)
         return top + "".join(_function(text, f) for f in ("stage_build", "toolchains", "guest_bin", "guest_ids",
                                                           "run_logged", "restore_selection"))
+    if script == "scripts/ci/sequencer-roundtrip.sh":
+        assert stage == "build"
+        top = re.sub(r"(?ms)^[a-z_]+\(\) \{\n.*?^\}\n", "", text)
+        build = _function(text, "stage_build")
+        # The vault's build runs before the restore, in both paths: its output (vault/out) is not in the artifact.
+        vault = re.search(r'(?m)^  run_logged "vault: libraries and build" .*\n', build)
+        assert vault and vault.start() < build.index('restore "$art" "$art_file"'), "the vault's build moved"
+        build = build[:vault.start()] + build[vault.end():]
+        return top + build + "".join(_function(text, f) for f in ("lez_home", "run_logged"))
     if script == "checkpoint/attestor/zone-bundle.sh":
         return text.split('if [ "${1:-}" = add-programs ]; then', 1)[0] + text.split("\nfi\n", 1)[1]
     raise AssertionError(f"no reader for {script}")
@@ -287,7 +298,7 @@ def build_inputs(script: str, stage: str | None, tag: str) -> dict:
 
 
 def covered(spec: dict, path: str) -> bool:
-    if path in NOT_INPUTS or path.startswith(OUTPUT_DIRS):
+    if path in NOT_INPUTS or any(path == d.rstrip("/") or path.startswith(d.rstrip("/") + "/") for d in OUTPUT_DIRS):
         return True
     return any(path == p or path.startswith(p.rstrip("/") + "/") for p in spec["paths"]) or AC.not_built(path)
 
@@ -315,6 +326,9 @@ def step_script(run: str) -> tuple:
     m = re.search(r"(scripts/ci/sequencer-attest\.sh) \S+ (build)", run)
     if m:
         return m.group(1), m.group(2), None
+    m = re.search(r"(scripts/ci/sequencer-roundtrip\.sh) \S+ (build)", run)
+    if m:  # its build is LEZ v0.4.0-rc1's (sequencer-roundtrip.sh's default tag; the job sets no other)
+        return m.group(1), m.group(2), "v0.4.0-rc1"
     raise AssertionError(f"no build script in {run!r}")
 
 
@@ -326,7 +340,8 @@ class Coverage(unittest.TestCase):
         self.assertEqual(got, sorted([
             ("sequencer-attest", "attest-v0.4.0-rc3-build"), ("sequencer-attest-v040", "attest-v0.4.0-build"),
             ("sequencer-zone-v040", "lez-v0.4.0-bundle"), ("sequencer-roundtrip-v040", "v040-tools"),
-            ("sequencer-roundtrip-v040", "lez-v0.4.0-bundle")]))
+            ("sequencer-roundtrip-v040", "lez-v0.4.0-bundle"), ("sequencer-roundtrip", "roundtrip-v0.4.0-rc1-build")]))
+        self.assertNotIn("FERRATA_CI_LEZ_TAG", CM.jobs(ROOT)["sequencer-roundtrip"].env)
         self.assertEqual(set(AC.ARTIFACTS), {a for _, a, *_ in cached_builds()})
 
     def _need(self, job, art, build):
@@ -372,7 +387,9 @@ class Coverage(unittest.TestCase):
                  ("lez-v0.4.0-bundle", "paths", "checkpoint/attestor/zone-lib.sh"),
                  ("lez-v0.4.0-bundle", "upstream", "lez-v0.4.0"), ("lez-v0.4.0-bundle", "r0vm", "3.1.0"),
                  ("attest-v0.4.0-build", "paths", "bench"), ("attest-v0.4.0-build", "paths", "scripts/ci/sequencer-records.sh"),
-                 ("attest-v0.4.0-rc3-build", "upstream", "lez-v0.4.0-rc3"), ("attest-v0.4.0-rc3-build", "paths", "lez")]
+                 ("attest-v0.4.0-rc3-build", "upstream", "lez-v0.4.0-rc3"), ("attest-v0.4.0-rc3-build", "paths", "lez"),
+                 ("roundtrip-v0.4.0-rc1-build", "paths", "cli"), ("roundtrip-v0.4.0-rc1-build", "upstream", "logos-blockchain-d480efc6"),
+                 ("roundtrip-v0.4.0-rc1-build", "paths", "scripts/ci/sequencer-roundtrip.sh")]
         for art, field, value in cases:
             with self.subTest(artifact=art, drop=value):
                 spec = dict(AC.ARTIFACTS[art])
@@ -406,7 +423,8 @@ class Wiring(unittest.TestCase):
     def test_restore_and_save_agree_with_the_build_script(self):
         files = {"lez-v0.4.0-bundle": "zone-v040/bundle.tar.zst", "v040-tools": "artifact-v040-tools.tar",
                  "attest-v0.4.0-build": "artifact-attest-v0.4.0-build.tar",
-                 "attest-v0.4.0-rc3-build": "artifact-attest-v0.4.0-rc3-build.tar"}
+                 "attest-v0.4.0-rc3-build": "artifact-attest-v0.4.0-rc3-build.tar",
+                 "roundtrip-v0.4.0-rc1-build": "artifact-roundtrip-v0.4.0-rc1-build.tar"}
         for job, art, key, restore, build, save in cached_builds():
             with self.subTest(job=job, artifact=art):
                 ident = key["id"].removesuffix("-key")
@@ -431,6 +449,10 @@ class Wiring(unittest.TestCase):
         r = (ROOT / "cli/v040/ci-roundtrip.sh").read_text(encoding="utf-8")
         self.assertIn('ART_FILE="$(dirname "$TOOLS")/artifact-$ART.tar"', r)
         self.assertIn("ART=v040-tools", r)
+        rt = (ROOT / "scripts/ci/sequencer-roundtrip.sh").read_text(encoding="utf-8")
+        self.assertIn('art_file="$BESIDE/tmp/artifact-roundtrip-$LEZ_TAG-build.tar"', rt)
+        restored = rt.split('restore "$art" "$art_file"', 1)[1].split("return 0", 1)[0]
+        self.assertEqual(restored.count('fetch_native.py" check-build'), 2)  # both checks run on a restored build
         a = (ROOT / "scripts/ci/sequencer-attest.sh").read_text(encoding="utf-8")
         self.assertIn('art_file="$BESIDE/tmp/artifact-attest-$LEZ_TAG-build.tar"', a)
         # the native-code check runs on a restored build too
