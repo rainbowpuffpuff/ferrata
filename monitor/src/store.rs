@@ -136,6 +136,9 @@ pub struct Store {
     /// times): asked for at every poll until it is mined or the vault is paused already.
     #[serde(default)]
     pub pause_wanted: Option<String>,
+    /// This monitor's last pause, mined: its block and why, read again until it is `--reorg-margin` blocks deep.
+    #[serde(default)]
+    pub pause_landed: Option<(u64, String)>,
     /// The lowest final height across the node views, and the chain time it last rose (stall watch).
     pub final_height: u64,
     pub final_height_since: u64,

@@ -225,8 +225,11 @@ pub struct InFlight {
     pub max_priority_fee_per_gas: u128,
     /// Every transaction broadcast at `nonce` for this call, the first one first: any of them mined does it.
     pub hashes: Vec<B256>,
-    /// Wall-clock second of the last broadcast (the first one or a replacement).
+    /// Wall-clock second the latest fee fields were first sent (the first send or a replacement).
     pub sent_at: u64,
+    /// Wall-clock second of the last send of the latest transaction (a send again, as it is, counts).
+    #[serde(default)]
+    pub tried_at: u64,
     /// The alert fields the daemon raises with the outcome (the candidate and the reason, the pause's cause).
     #[serde(default)]
     pub alert: serde_json::Value,
@@ -453,6 +456,11 @@ impl Chain {
 
     pub async fn checkpoints_frozen_until(&self) -> Result<u64> {
         Ok(self.view(IFerrataVault::checkpointsFrozenUntilCall {}).await?.to::<u64>())
+    }
+
+    /// [`Self::checkpoints_frozen_until`] as it was at exactly `block`.
+    pub async fn checkpoints_frozen_until_at(&self, block: u64) -> Result<u64> {
+        Ok(self.view_at(IFerrataVault::checkpointsFrozenUntilCall {}, block).await?.to::<u64>())
     }
 
     /// The pending candidate at `new_state`, if any.
@@ -711,6 +719,7 @@ impl Chain {
             max_priority_fee_per_gas,
             hashes: Vec::new(),
             sent_at: wall,
+            tried_at: wall,
             alert: serde_json::Value::Null,
         };
         f.hashes.push(self.sign(&f).await?.0);
@@ -780,6 +789,7 @@ impl Chain {
         next.max_priority_fee_per_gas = tip;
         next.hashes.push(self.sign(&next).await?.0);
         next.sent_at = wall;
+        next.tried_at = wall;
         Ok(Some(next))
     }
 

@@ -77,8 +77,20 @@ struct Ctx {
     is_watcher: bool,
     is_freeze: bool,
     deployment: Option<Deployment>,
-    /// The vault's immutables a candidate's journal digest covers; `None` skips the digest check (unit tests only).
-    journal: Option<crate::chain::JournalBinding>,
+    /// The vault's immutables a candidate's journal digest covers ([`Journal`]).
+    journal: Journal,
+    /// The head block of the poll in hand (a revocation read at the latest block is dated after it).
+    head: u64,
+}
+
+/// What the digest check binds to: the vault's immutables once read; until then read again at every poll (a review of
+/// the M1 fix: one failed read at start turned the check off for the life of the process); `Off` only in unit tests.
+#[derive(Clone, Copy, Debug)]
+enum Journal {
+    #[allow(dead_code)]
+    Off,
+    Unread,
+    Known(crate::chain::JournalBinding),
 }
 
 fn key(h: &H32) -> String {
@@ -396,6 +408,10 @@ impl Ctx {
         now: u64,
     ) -> Result<()> {
         self.store.paused_at = Some(time);
+        // Read again until it is --reorg-margin blocks deep: a reorganisation that takes it away makes it wanted again
+        // (a review of the H1 fix).
+        self.store.pause_landed =
+            Some((block, f.get("why").and_then(serde_json::Value::as_str).unwrap_or("").to_owned()));
         self.store.pause_wanted = None;
         self.save()?;
         f["tx"] = json!(format!("{tx:#x}"));
@@ -500,12 +516,17 @@ impl Ctx {
                 }
                 Landing::Pending => {
                     let wall = wall_secs();
-                    // Not one of its transactions reached the node, or the node dropped them: the latest is sent again
-                    // as it is (same nonce, fees and hash), a slot after its last send.
-                    if !self.chain.known(&f).await.unwrap_or(true) {
-                        if wall >= f.sent_at.saturating_add(RESEND_AFTER) {
+                    // A send time in the future (the clock went back) is due now: nothing must wait on it (a review of
+                    // the H1 fix).
+                    let due = |t: u64| if t > wall.saturating_add(60) { 0 } else { t };
+                    let (sent_at, tried_at) = (due(f.sent_at), due(f.tried_at.max(f.sent_at)));
+                    if wall < sent_at.saturating_add(REPLACE_AFTER) {
+                        // Not one of its transactions reached the node, or the node dropped them: the latest is sent
+                        // again as it is (same nonce, fees and hash), a slot after the last try.
+                        if wall >= tried_at.saturating_add(RESEND_AFTER) && !self.chain.known(&f).await.unwrap_or(true)
+                        {
                             let mut g = f.clone();
-                            g.sent_at = wall;
+                            g.tried_at = wall;
                             self.store.inflight.insert(duty.clone(), g);
                             self.save()?;
                             if let Err(e) = self.chain.transmit(&f).await {
@@ -514,9 +535,8 @@ impl Ctx {
                         }
                         continue;
                     }
-                    if wall < f.sent_at.saturating_add(REPLACE_AFTER) {
-                        continue;
-                    }
+                    // Unmined for REPLACE_AFTER at these fees, whether or not the node keeps it: priced again (one the
+                    // node refuses as underpriced is never kept, and sending it as it is would hold its nonce for good).
                     match self.chain.replacement(&f, wall).await {
                         Ok(Some(next)) => {
                             // Kept before it is sent, as a first send: a lost answer must not lose the higher fees.
@@ -648,6 +668,23 @@ impl Ctx {
 
     async fn poll(&mut self) -> Result<()> {
         let (head, now) = self.chain.head().await?;
+        self.head = head;
+        if matches!(self.journal, Journal::Unread) {
+            match self.chain.journal_binding().await {
+                Ok(b) => self.journal = Journal::Known(b),
+                // Read again at the next poll; meanwhile candidates are judged on their events' fields, unchecked
+                // against the stored digest, and that is paged (a vault without the getters: none of this repository's).
+                Err(e) => self.alert_once(
+                    format!("journal-digest-unchecked:{}", now / 300),
+                    Level::Critical,
+                    "journal-digest-unchecked",
+                    now,
+                    json!({ "error": format!("{e:#}"),
+                            "note": "the vault's lezConfigId, nMin or tMin could not be read: candidates are judged on \
+                                     their events' fields, unchecked against the stored journal digest, until they are" }),
+                ),
+            }
+        }
         let to = head.saturating_sub(self.cfg.confirmations);
         // Every poll reads the last --reorg-margin blocks before its cursor again, not only the new ones: a log one
         // answer left out (a lagging or load-balanced RPC) or a block a reorganisation replaced is read at a later
@@ -700,6 +737,7 @@ impl Ctx {
         // the end, for what this poll sent (a chain that mines at once, a restart).
         self.drive_in_flight(now).await?;
         self.recheck_revocations(to, now).await;
+        self.recheck_pause(to, now).await;
         if let Some(why) = self.store.pause_wanted.clone() {
             self.pause(now, &why).await?;
         }
@@ -846,9 +884,8 @@ impl Ctx {
                     continue;
                 }
                 Some(onchain)
-                    if self
-                        .journal
-                        .is_some_and(|b| !crate::chain::journal_digest_matches(&b, &t.candidate, &onchain)) =>
+                    if matches!(self.journal,
+                        Journal::Known(b) if !crate::chain::journal_digest_matches(&b, &t.candidate, &onchain)) =>
                 {
                     // The vault's candidate at this state is not the submission whose fields this monitor would judge
                     // (an independent review's M1): a log left out, a replacement, or an inconsistent read. Never a
@@ -1015,7 +1052,15 @@ impl Ctx {
             let (revoked, finalized_at) = match self.chain.checkpoint_at(index, block).await {
                 Ok(r) => r,
                 Err(e) => {
-                    eprintln!("monitor: reading checkpoint {index} again at block {block}: {e:#}");
+                    // Kept, read again at the next poll; paged, as a failed look at a transaction is (a review of the
+                    // H3 fix: printed only, the recovery could stay off unseen).
+                    self.alert_once(
+                        format!("revocation-recheck-failed:{index}:{}", now / 300),
+                        Level::Critical,
+                        "revocation-recheck-failed",
+                        now,
+                        json!({ "index": index, "revokedAt": at, "block": block, "error": format!("{e:#}") }),
+                    );
                     continue;
                 }
             };
@@ -1028,18 +1073,64 @@ impl Ctx {
             self.store.revoked_at.remove(&index);
             self.store.finalized.remove(&index);
             let candidate = self.store.finalized_by.get(&index).cloned();
-            if let Some(c) = candidate.clone() {
-                self.store.to_audit.insert(index, c);
-            }
+            let next = match candidate.clone() {
+                Some(c) => {
+                    self.store.to_audit.insert(index, c);
+                    // Its audit alerts again (the first `finalized-wrong` of this finalisation is in `alerted`).
+                    let earlier = format!("finalized-wrong:{index}:");
+                    self.store.alerted.retain(|k| !k.starts_with(&earlier));
+                    "audited again: revokeFrom by the freeze authority if it is still wrong"
+                }
+                // A state file from before the finalisation events were kept (a review of the H3 fix): its journal is
+                // not here, so it cannot be audited again by this monitor.
+                None => {
+                    "its finalisation is not in this monitor's state, so it is not audited again: check it and \
+                         revokeFrom by hand (the freeze authority) if it is wrong"
+                }
+            };
             self.alert_once(
                 format!("revocation-undone:{index}:{at}:{block}"),
                 Level::Critical,
                 "revocation-undone",
                 now,
                 json!({ "index": index, "revokedAt": at, "block": block, "finalizedAt": finalized_at,
-                        "newState": candidate.as_ref().map(|c| key(&c.new_state)),
-                        "next": "audited again: revokeFrom by the freeze authority if it is still wrong" }),
+                        "newState": candidate.as_ref().map(|c| key(&c.new_state)), "next": next }),
             );
+        }
+    }
+
+    /// Reads this monitor's last pause again at `block` until it is `--reorg-margin` blocks deep: one a reorganisation
+    /// took away is wanted again ([`Store::pause_wanted`], sent at this poll), with a critical `pause-undone`.
+    async fn recheck_pause(&mut self, block: u64, now: u64) {
+        let Some((at, why)) = self.store.pause_landed.clone() else { return };
+        if block < at {
+            return;
+        }
+        match self.chain.checkpoints_frozen_until_at(block).await {
+            Ok(until) if until > now => {
+                if block > at.saturating_add(self.cfg.reorg_margin) {
+                    self.store.pause_landed = None;
+                }
+            }
+            Ok(until) => {
+                self.store.pause_landed = None;
+                self.store.pause_wanted = Some(why.clone());
+                self.alert_once(
+                    format!("pause-undone:{at}:{block}"),
+                    Level::Critical,
+                    "pause-undone",
+                    now,
+                    json!({ "pausedAt": at, "block": block, "frozenUntil": until, "why": why,
+                            "next": "the pause is sent again" }),
+                );
+            }
+            Err(e) => self.alert_once(
+                format!("pause-recheck-failed:{}", now / 300),
+                Level::Critical,
+                "pause-recheck-failed",
+                now,
+                json!({ "pausedAt": at, "block": block, "error": format!("{e:#}") }),
+            ),
         }
     }
 
@@ -1059,8 +1150,9 @@ impl Ctx {
             if revoked {
                 self.store.to_audit.remove(&index);
                 self.store.finalized.insert(index, "revoked".into());
-                // Revoked by someone, at a block not later than the head: read again until that is deep enough.
-                self.store.revoked_at.insert(index, self.store.next_block);
+                // Revoked by someone, read at the latest block: dated two blocks after the poll's head, so the pinned
+                // re-read starts where it is certainly in (from the scan cursor, it raised a false revocation-undone).
+                self.store.revoked_at.insert(index, self.head.saturating_add(2));
                 continue;
             }
             let revoke_by = finalized_at + self.revoke_window;
@@ -1096,7 +1188,7 @@ impl Ctx {
                 Ok(Start::Done(Sent::Moot)) => {
                     self.store.to_audit.remove(&index);
                     self.store.finalized.insert(index, "revoked".into());
-                    self.store.revoked_at.insert(index, self.store.next_block);
+                    self.store.revoked_at.insert(index, self.head.saturating_add(2));
                 }
                 Err(e) => self.alert_once(
                     format!("revoke-failed:{index}:{}", now / 300),
@@ -1182,21 +1274,19 @@ pub async fn run_with(
             json!({ "me": me.map(|m| format!("{m:#x}")), "note": "decides and alerts only" }),
         );
     }
-    // A vault without these getters (none of this repository's) still gets a monitor, loudly without the check.
-    let journal = match chain.journal_binding().await {
-        Ok(b) => Some(b),
-        Err(e) => {
-            alerts.emit(
-                Level::Critical,
-                "journal-digest-unchecked",
-                now,
-                json!({ "error": format!("{e:#}"),
-                        "note": "candidates are judged on their events' fields, unchecked against the stored digest" }),
-            );
-            None
-        }
+    let mut ctx = Ctx {
+        cfg,
+        chain,
+        alerts,
+        store,
+        policy,
+        revoke_window,
+        is_watcher,
+        is_freeze,
+        deployment,
+        journal: Journal::Unread,
+        head: 0,
     };
-    let mut ctx = Ctx { cfg, chain, alerts, store, policy, revoke_window, is_watcher, is_freeze, deployment, journal };
     ctx.save()?;
 
     let mut term = match stop {
