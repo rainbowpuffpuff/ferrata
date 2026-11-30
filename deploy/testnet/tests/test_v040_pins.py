@@ -287,7 +287,7 @@ class BridgeParams(Temporary):
         return (b"ferrata/config/v1" + b"".join(words) + bytes.fromhex(bridge[2:]) + chain.to_bytes(32, "big")
                 + bytes.fromhex(vault[2:]) + b"\x44" * 32 + b"\x55" * 32)
 
-    def configure(self, pre, vault=None, config_vault=None, config_id=None, params_config_id=None):
+    def configure(self, pre, vault=None, config_vault=None, config_id=None, params_config_id=None, umask=None):
         """Both steps on a configuration whose preimage is PRE (config.json as crown-driver writes it); (exit status,
         stderr, params.json, identity.json) after them. PARAMS_CONFIG_ID: params.json's lezConfigId replaced between the
         steps (a params.json of another configuration)."""
@@ -308,7 +308,8 @@ class BridgeParams(Temporary):
             params.write_text(json.dumps(dict(json.loads(first.stdout), lezConfigId=params_config_id)))
         second = subprocess.run([sys.executable, "-I", "-", str(ident), str(cfg), str(params), vault],
                                 input=self.step('"$B/identity.json" "$B/config.json" "$B/params.json" "$VAULT" <<\'EOF\''),
-                                capture_output=True, text=True, timeout=20)
+                                capture_output=True, text=True, timeout=20,
+                                preexec_fn=(lambda: os.umask(umask)) if umask is not None else None)
         return second.returncode, second.stderr, json.loads(params.read_text()), json.loads(ident.read_text())
 
     def test_params_carry_the_configuration_deploy_core_checks(self):
@@ -327,6 +328,19 @@ class BridgeParams(Temporary):
         self.assertIn(c["bridgeImageId"], core["LEZ040_BRIDGES"])
         self.assertEqual((ident["attestationRootId"], ident["salt"]), ("0x" + "44" * 32, "0x" + "55" * 32))
         self.assertEqual((c["attestationRootId"], c["salt"]), (ident["attestationRootId"], ident["salt"]))
+
+    def test_files_readable_and_vault_case(self):
+        # R2-L1: both files the step writes are 0644 under any umask (the importer and the monitor read them as other
+        # users); R2-L7: the checksummed --vault §3.7 passes (cast compute-address prints one) is taken, lezConfig's in
+        # lower case
+        rc, err, params, _ = self.configure(self.preimage(self.VAULT), umask=0o077)
+        self.assertEqual(rc, 0, err)
+        for name in ("params.json", "identity.json"):
+            self.assertEqual((self.d / name).stat().st_mode & 0o777, 0o644, name)
+        mixed = "0x" + self.VAULT[2:].upper()
+        rc, err, params, _ = self.configure(self.preimage(self.VAULT), vault=mixed, config_vault=mixed)
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(params["lezConfig"]["vault"], self.VAULT)
 
     def test_a_recorded_crown_driver_configuration(self):
         # crown-driver's own output on a recorded run (an rc zone's bridge build): the decoded words hash to its configId
@@ -349,6 +363,9 @@ class BridgeParams(Temporary):
             ("mainnet's chain", dict(pre=self.preimage(self.VAULT, chain=1)), "not Sepolia"),
             ("no preimage", dict(pre=b""), "no 261-byte ferrata/config/v1 preimage"),
             ("params.json of another configuration", dict(pre=pre, params_config_id="0x" + "77" * 32), "the preimage hashes to"),
+            ("config.json's configId not the preimage's hash (params.json's right)",
+             dict(pre=pre, config_id="0x" + "78" * 32, params_config_id="0x" + hashlib.sha256(pre).hexdigest()), "the preimage hashes to"),
+            ("another tag, the right length and hash", dict(pre=b"ferrata/config/v2" + pre[17:]), "no 261-byte ferrata/config/v1 preimage"),
         )
         for label, kw, said in cases:
             with self.subTest(case=label):
