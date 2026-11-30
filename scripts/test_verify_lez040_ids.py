@@ -1051,7 +1051,14 @@ class CheckpointPins(unittest.TestCase):
             with self.subTest(rel=rel):
                 self.setUp()
                 (self.copy / rel).write_text("[" * 100_000 + "]" * 100_000)
-                self.fails(f"{rel}: RecursionError")
+                # Refused as a problem naming the file, never a traceback: a Python whose parser stops at the
+                # recursion limit says RecursionError; one that parses the nesting finds no JSON object.
+                r = self.status()
+                self.assertEqual(r.status, "FAIL", "\n".join(r.lines))
+                named = [ln for ln in r.lines if ln.startswith(f"{rel}: ")]
+                self.assertTrue(any("RecursionError" in ln or "is not a JSON object" in ln for ln in named),
+                                "\n".join(r.lines))
+                self.assertFalse(any("Traceback" in ln for ln in r.lines), "\n".join(r.lines))
 
     def test_the_rule_a_suites_other_programs_are_the_records(self):
         self.alter(M.CP_A_F1_SUITE, f"CHECKPOINT_LEZ040_PRE_F1_IMAGE_ID =\n        {self.A0}",
