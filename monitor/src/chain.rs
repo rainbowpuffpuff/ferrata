@@ -85,6 +85,8 @@ sol! {
         function revokeWindow() external view returns (uint256);
         function checkpointsFrozenUntil() external view returns (uint256);
         function lezConfigId() external view returns (bytes32);
+        function nMin() external view returns (uint32);
+        function tMin() external view returns (uint32);
         function cancelCandidate(bytes32 newState) external;
         function pauseCheckpoints() external;
         function revokeFrom(uint256 index) external;
@@ -129,6 +131,70 @@ pub struct OnChain {
     pub tip_id: u64,
     pub tip_hash: H32,
     pub t: u32,
+    /// The sha256 of the checkpoint journal the candidate's proof was verified against: the event's fields are the
+    /// stored candidate's only when the event's journal hashes to it ([`journal_digest_matches`]). Zero in a state file
+    /// written before it was kept.
+    #[serde(default)]
+    pub journal_digest: H32,
+    /// The checkpoint-fee recipient the vault stored beside it (word 17 of a LEZ v0.4.0 journal).
+    #[serde(default)]
+    pub prover: H20,
+}
+
+/// A 20-byte address in the state file (`0x` + 40 hex digits).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct H20(pub Address);
+
+/// What binds a candidate's event to the journal digest the vault stored: the vault's immutables, read once at start.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct JournalBinding {
+    pub chain_id: u64,
+    pub vault: Address,
+    pub lez_config_id: H32,
+    pub n_min: u32,
+    pub t_min: u32,
+}
+
+/// The vault's 17-word checkpoint journal of candidate `c` (`FerrataVault._checkpointDigest` with `echoNonce` 0, as a
+/// candidate is submitted; the words of the relayer's `checkpoint_journal`).
+pub fn checkpoint_journal(b: &JournalBinding, c: &Candidate) -> Vec<u8> {
+    let word = |n: u64| {
+        let mut w = [0u8; 32];
+        w[24..].copy_from_slice(&n.to_be_bytes());
+        w
+    };
+    let mut j = Vec::with_capacity(17 * 32);
+    j.extend_from_slice(&<sha2::Sha256 as sha2::Digest>::digest(b"ferrata/vault/checkpoint/v3"));
+    j.extend_from_slice(&word(b.chain_id));
+    j.extend_from_slice(&[[0u8; 12].as_slice(), b.vault.as_slice()].concat());
+    j.extend_from_slice(&b.lez_config_id.0);
+    j.extend_from_slice(&word(u64::from(b.n_min)));
+    j.extend_from_slice(&word(u64::from(b.t_min)));
+    for h in [c.parent_state, c.new_state, c.burn_root] {
+        j.extend_from_slice(&h.0);
+    }
+    j.extend_from_slice(&word(c.burn_count));
+    j.extend_from_slice(&word(c.imported_leaf_count));
+    j.extend_from_slice(&word(u64::from(c.sunset)));
+    j.extend_from_slice(&[0u8; 32]);
+    j.extend_from_slice(&word(c.tip_id));
+    j.extend_from_slice(&c.tip_hash.0);
+    j.extend_from_slice(&word(u64::from(c.n)));
+    j.extend_from_slice(&word(u64::from(c.t)));
+    j
+}
+
+/// Whether the vault's stored digest is that of candidate `c`'s journal: FerrataVault's 17 words, or
+/// FerrataVaultV040's 18 (the 17 then the stored prover, internal review F-1). The preimages differ in length, so
+/// neither can stand for the other.
+pub fn journal_digest_matches(b: &JournalBinding, c: &Candidate, o: &OnChain) -> bool {
+    use sha2::Digest as _;
+    let journal = checkpoint_journal(b, c);
+    let mut prover = [0u8; 32];
+    prover[12..].copy_from_slice(o.prover.0.as_slice());
+    let v040 = [journal.as_slice(), &prover].concat();
+    sha2::Sha256::digest(&journal).as_slice() == o.journal_digest.0
+        || sha2::Sha256::digest(&v040).as_slice() == o.journal_digest.0
 }
 
 /// What a transaction attempt came to.
@@ -236,6 +302,8 @@ fn decode_pending(r: IFerrataVault::candidatesReturn) -> Option<OnChain> {
         tip_id: r.tipId,
         tip_hash: h(r.tipHash),
         t: r.t,
+        journal_digest: h(r.journalDigest),
+        prover: H20(r.prover),
     })
 }
 
@@ -358,6 +426,17 @@ impl Chain {
 
     pub async fn lez_config_id(&self) -> Result<H32> {
         Ok(h(self.view(IFerrataVault::lezConfigIdCall {}).await?))
+    }
+
+    /// The vault's immutables a candidate's journal digest covers ([`JournalBinding`]).
+    pub async fn journal_binding(&self) -> Result<JournalBinding> {
+        Ok(JournalBinding {
+            chain_id: self.chain_id,
+            vault: self.vault,
+            lez_config_id: self.lez_config_id().await?,
+            n_min: self.view(IFerrataVault::nMinCall {}).await?,
+            t_min: self.view(IFerrataVault::tMinCall {}).await?,
+        })
     }
 
     pub async fn freeze_authority(&self) -> Result<Address> {

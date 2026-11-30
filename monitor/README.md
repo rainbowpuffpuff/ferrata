@@ -128,7 +128,8 @@ target/release/monitor run --rpc http://127.0.0.1:8545 --vault 0x… --chain-id 
   `attestation-finding`, `node-unreadable`, `rpc-read-disagreement`, `cancellation-undone`, `poll-failed`, `alert-undelivered`;
   for the plain path's transactions `transaction-sent` (info), `transaction-replaced`, `transaction-reverted` and
   `transaction-nonce-taken` (warnings), `transaction-at-fee-ceiling`, `transaction-drive-failed` and `pause-failed`
-  (critical); for revocations and finalisations `revocation-undone` (critical) and `finalization-replaced` (warning).
+  (critical); for revocations and finalisations `revocation-undone` (critical) and `finalization-replaced` (warning);
+  `journal-mismatch` and `journal-digest-unchecked` (critical: below).
   - An alert the log or the alert command did not take (a failed write, a command that failed or hung) stays in the
     state file and is tried again after 15 s, 30 s, ... at most 10 minutes, until both took it once; after three
     failed attempts `alert-undelivered` is written to standard error and the log.
@@ -142,6 +143,11 @@ target/release/monitor run --rpc http://127.0.0.1:8545 --vault 0x… --chain-id 
     every pending candidate from the vault before it acts.
   - Each cancellation is counted once, keyed by its transaction. A replayed submission counts only
     the cancellations before it.
+  - A submission read again at the same log position is the same one only when every journal field is. A candidate
+    is decided only when its event's journal (FerrataVault's 17 words, or FerrataVaultV040's 18 with the prover the
+    vault stored) hashes to the `journalDigest` the vault stored for it (`lezConfigId`, `nMin` and `tMin` are read
+    once at start); otherwise `journal-mismatch` (critical), no verdict, and the logs from its submission are read
+    again at the next poll. A vault without those getters gets one `journal-digest-unchecked` (critical) at start.
   - An OS lock on `<state>.lock` allows one monitor per state file. The lock is released when the
     process ends, even by SIGKILL.
   - A plain transaction (a cancellation, the pause, a revocation) is signed by the monitor and kept in the state

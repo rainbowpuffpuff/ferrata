@@ -81,22 +81,38 @@ fn final_state(state: H32) -> Value {
 }
 
 fn candidate(onchain: Option<OnChain>) -> Value {
-    let c = onchain.unwrap_or(OnChain { submitted_at: 0, delta_at_submit: 0, tip_id: 0, tip_hash: H32([0; 32]), t: 0 });
+    let c = onchain.unwrap_or(OnChain {
+        submitted_at: 0,
+        delta_at_submit: 0,
+        tip_id: 0,
+        tip_hash: H32([0; 32]),
+        t: 0,
+        journal_digest: H32([0; 32]),
+        prover: Default::default(),
+    });
     let r = IFerrataVault::candidatesReturn {
-        journalDigest: B256::ZERO,
+        journalDigest: B256::from(c.journal_digest.0),
         tipHash: B256::from(c.tip_hash.0),
         tipId: c.tip_id,
         t: c.t,
         submittedAt: Uint::<48, 1>::from(c.submitted_at),
         deltaAtSubmit: c.delta_at_submit as u32,
         epoch: 0,
-        prover: Address::ZERO,
+        prover: c.prover.0,
     };
     json!(format!("0x{}", hex::encode(IFerrataVault::candidatesCall::abi_encode_returns(&r))))
 }
 
 fn onchain() -> OnChain {
-    OnChain { submitted_at: T0, delta_at_submit: 3_600, tip_id: 10, tip_hash: h(3), t: 3 }
+    OnChain {
+        submitted_at: T0,
+        delta_at_submit: 3_600,
+        tip_id: 10,
+        tip_hash: h(3),
+        t: 3,
+        journal_digest: H32([0; 32]),
+        prover: Default::default(),
+    }
 }
 
 fn fixture(name: &str) -> (Ctx, StandInRpc, std::path::PathBuf) {
@@ -182,6 +198,7 @@ fn ctx_over(name: &str, provider: alloy::providers::DynProvider) -> (Ctx, std::p
         is_watcher: false,
         is_freeze: false,
         deployment: None,
+        journal: None,
     };
     (ctx, log)
 }
@@ -1011,4 +1028,91 @@ async fn a_transaction_that_cannot_be_driven_is_alerted() {
     let alerts = std::fs::read_to_string(&log).unwrap_or_default();
     assert_eq!(alerts.matches("\"transaction-drive-failed\"").count(), 1, "{alerts}");
     assert_eq!(ctx.store.inflight.len(), 1, "a failed look dropped the duty");
+}
+
+/// An independent review of the integrated monitor (30 November 2026), M1, its first part: a submission read again at
+/// the same block and log index was "the same" when six hand-picked fields were, so a replacement there (a
+/// reorganisation) that changed only burnCount, importedLeafCount or sunset kept the old fields and state. Now every
+/// journal field must match; the replacement is tracked as the chain's candidate.
+#[tokio::test]
+async fn a_replacement_at_the_same_log_position_with_other_journal_fields_is_tracked_anew() {
+    let (mut ctx, _rpc, _log) = fixture("same-position-replaced");
+    let k = h(5).to_string();
+    let variants: [fn(&mut crate::check::Candidate); 3] =
+        [|c| c.burn_count += 1, |c| c.imported_leaf_count += 1, |c| c.sunset = !c.sunset];
+    for change in variants {
+        ctx.store.candidates.remove(&k);
+        ctx.apply_all(vec![submission(h(5), 3, 95, 0)], T0);
+        ctx.store.candidates.get_mut(&k).unwrap().status = Status::CancelledByUs;
+        let VaultEvent::Submitted { mut candidate, block, log_index } = submission(h(5), 3, 95, 0) else {
+            unreachable!()
+        };
+        change(&mut candidate);
+        ctx.apply_all(vec![VaultEvent::Submitted { candidate: candidate.clone(), block, log_index }], T0 + 12);
+        let t = &ctx.store.candidates[&k];
+        assert_eq!(
+            (&t.candidate, &t.status),
+            (&candidate, &Status::Pending),
+            "the replacement was taken for the old one"
+        );
+    }
+}
+
+/// The journal binding of the digest tests: chain 1, the fixture's vault, a LEZ configuration and committee floors.
+fn binding() -> crate::chain::JournalBinding {
+    crate::chain::JournalBinding {
+        chain_id: 1,
+        vault: Address::with_last_byte(1),
+        lez_config_id: h(0x77),
+        n_min: 3,
+        t_min: 2,
+    }
+}
+
+fn digest_of(bytes: &[u8]) -> H32 {
+    use sha2::Digest as _;
+    H32(sha2::Sha256::digest(bytes).into())
+}
+
+/// M1, its second part: the vault's `candidates(newState)` returned the stored journal digest, and the monitor dropped
+/// it, judging the event's fields whether or not they were the stored candidate's. Now a candidate is decided only
+/// when the event's journal (17 words, or 18 with the stored prover for FerrataVaultV040) hashes to the stored digest;
+/// otherwise critical `journal-mismatch`, no verdict, and the logs from the submission are read again.
+#[tokio::test]
+async fn a_stored_digest_that_is_not_the_events_journal_is_never_passed() {
+    let (mut ctx, rpc, log) = fixture("journal-digest");
+    ctx.journal = Some(binding());
+    ctx.store.candidates.get_mut(&h(2).to_string()).unwrap().submitted_log = Some((95, 0));
+    ctx.store.next_block = 200;
+    let tracked = ctx.store.candidates[&h(2).to_string()].candidate.clone();
+    let passing = NodeView { final_blocks: std::iter::once((10, h(3))).collect(), ..conflicting_view() };
+    let stored = |digest: H32, prover: Address| OnChain {
+        journal_digest: digest,
+        prover: crate::chain::H20(prover),
+        ..onchain()
+    };
+
+    // The stored digest is the event's 17-word journal: decided (here it passes).
+    let journal = crate::chain::checkpoint_journal(&binding(), &tracked);
+    pass_reply(&rpc, Some(stored(digest_of(&journal), Address::ZERO)));
+    ctx.check_pending(&[passing.clone()], T0 + 1, BLOCK).await.unwrap();
+    assert_eq!(ctx.store.candidates[&h(2).to_string()].verdict, Some(Verdict::Pass));
+
+    // FerrataVaultV040's 18 words, with the prover it stored: decided too.
+    let prover = Address::with_last_byte(0x42);
+    let mut word = [0u8; 32];
+    word[12..].copy_from_slice(prover.as_slice());
+    pass_reply(&rpc, Some(stored(digest_of(&[journal.as_slice(), &word].concat()), prover)));
+    ctx.check_pending(&[passing.clone()], T0 + 2, BLOCK + 1).await.unwrap();
+    assert_eq!(ctx.store.candidates[&h(2).to_string()].verdict, Some(Verdict::Pass));
+
+    // Another journal (one more burn than the event says): never passed, alerted, the logs read again.
+    let other = crate::check::Candidate { burn_count: tracked.burn_count + 1, ..tracked.clone() };
+    pass_reply(&rpc, Some(stored(digest_of(&crate::chain::checkpoint_journal(&binding(), &other)), Address::ZERO)));
+    ctx.check_pending(&[passing], T0 + 3, BLOCK + 2).await.unwrap();
+    let t = &ctx.store.candidates[&h(2).to_string()];
+    assert_eq!((t.verdict.clone(), t.status.clone()), (None, Status::Pending), "decided on another candidate's fields");
+    assert_eq!(ctx.store.next_block, 95, "the logs from the submission are not read again");
+    let alerts = std::fs::read_to_string(&log).unwrap_or_default();
+    assert!(alerts.contains("\"journal-mismatch\""), "{alerts}");
 }

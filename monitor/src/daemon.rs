@@ -10,7 +10,7 @@ use serde_json::json;
 
 use crate::alert::{Alerts, Level};
 use crate::chain::{Chain, InFlight, Landing, Sent, Start, VaultEvent, REPLACE_AFTER, RESEND_AFTER};
-use crate::check::{attested_by, audit_attestations, audit_finalized, evaluate, Policy, Rule, Verdict};
+use crate::check::{attested_by, audit_attestations, audit_finalized, evaluate, Candidate, Policy, Rule, Verdict};
 use crate::node::{NodeSource, NodeView, H32};
 use crate::store::{CandidateRead, Status, Store, TerminalRead, Tracked, Undelivered};
 
@@ -77,6 +77,8 @@ struct Ctx {
     is_watcher: bool,
     is_freeze: bool,
     deployment: Option<Deployment>,
+    /// The vault's immutables a candidate's journal digest covers; `None` skips the digest check (unit tests only).
+    journal: Option<crate::chain::JournalBinding>,
 }
 
 fn key(h: &H32) -> String {
@@ -221,12 +223,14 @@ impl Ctx {
                 let k = key(&candidate.new_state);
                 let at = (block, log_index);
                 if let Some(t) = self.store.candidates.get_mut(&k) {
-                    let same = t.candidate.parent_state == candidate.parent_state
-                        && t.candidate.burn_root == candidate.burn_root
-                        && t.candidate.tip_id == candidate.tip_id
-                        && t.candidate.tip_hash == candidate.tip_hash
-                        && t.candidate.n == candidate.n
-                        && t.candidate.t == candidate.t;
+                    // Every journal field, not a hand-picked few (an independent review's M1: a replacement at the
+                    // same block and log index that changed only burnCount, importedLeafCount or sunset was taken for
+                    // the submission already applied). Only the timing the vault's own read refreshes is left out.
+                    let same = Candidate {
+                        submitted_at: candidate.submitted_at,
+                        delta_at_submit: candidate.delta_at_submit,
+                        ..t.candidate.clone()
+                    } == candidate;
                     match t.submitted_log {
                         // Read again (the window, a restart): the submission applied already.
                         Some(seen) if seen == at && same => return,
@@ -841,6 +845,32 @@ impl Ctx {
                     self.store.candidates.insert(k, t);
                     continue;
                 }
+                Some(onchain)
+                    if self
+                        .journal
+                        .is_some_and(|b| !crate::chain::journal_digest_matches(&b, &t.candidate, &onchain)) =>
+                {
+                    // The vault's candidate at this state is not the submission whose fields this monitor would judge
+                    // (an independent review's M1): a log left out, a replacement, or an inconsistent read. Never a
+                    // pass on another candidate's fields: critical, no decision, and the logs from the submission on
+                    // are read again at the next poll.
+                    self.alert_once(
+                        format!("journal-mismatch:{k}:{}", hex::encode(onchain.journal_digest.0)),
+                        Level::Critical,
+                        "journal-mismatch",
+                        now,
+                        json!({ "newState": k, "block": block, "storedDigest": onchain.journal_digest,
+                                "tipId": onchain.tip_id, "tipHash": onchain.tip_hash,
+                                "eventTipId": t.candidate.tip_id, "eventTipHash": t.candidate.tip_hash,
+                                "next": "the logs are read again from the submission; nothing is passed meanwhile" }),
+                    );
+                    if let Some((at, _)) = t.submitted_log {
+                        self.store.next_block = self.store.next_block.min(at);
+                    }
+                    t.verdict = None;
+                    self.store.candidates.insert(k, t);
+                    continue;
+                }
                 Some(onchain) => {
                     t.candidate.submitted_at = onchain.submitted_at;
                     t.candidate.delta_at_submit = onchain.delta_at_submit;
@@ -1152,7 +1182,21 @@ pub async fn run_with(
             json!({ "me": me.map(|m| format!("{m:#x}")), "note": "decides and alerts only" }),
         );
     }
-    let mut ctx = Ctx { cfg, chain, alerts, store, policy, revoke_window, is_watcher, is_freeze, deployment };
+    // A vault without these getters (none of this repository's) still gets a monitor, loudly without the check.
+    let journal = match chain.journal_binding().await {
+        Ok(b) => Some(b),
+        Err(e) => {
+            alerts.emit(
+                Level::Critical,
+                "journal-digest-unchecked",
+                now,
+                json!({ "error": format!("{e:#}"),
+                        "note": "candidates are judged on their events' fields, unchecked against the stored digest" }),
+            );
+            None
+        }
+    };
+    let mut ctx = Ctx { cfg, chain, alerts, store, policy, revoke_window, is_watcher, is_freeze, deployment, journal };
     ctx.save()?;
 
     let mut term = match stop {
