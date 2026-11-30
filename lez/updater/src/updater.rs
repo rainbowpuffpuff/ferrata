@@ -168,9 +168,11 @@ pub const MAX_UNJUDGED: usize = 64;
 /// hashes the store and the update); the least recently served is dropped first.
 pub const MAX_KNOWN: usize = 64;
 /// `policy.join_wait_rounds`: the `Open`s read from the chain ([`Ledger::messages_to`]) judged in one round at most; the
-/// rest wait in queues holding at most [`MAX_PENDING_OPENS`] in total (the oldest deferred one dropped first, then the
-/// oldest unread one, counted), so a long history read once (the first read after a start goes back to the follower's
-/// start) or many `Open`s in a few blocks cost a bounded amount of native checking per round. An `Open` of a period
+/// rest wait, so a long history read once (the first read after a start goes back to the follower's start) or many
+/// `Open`s in a few blocks cost a bounded amount of native checking per round. The unread ones wait in a queue of at
+/// most [`MAX_PENDING_OPENS`]: a read takes no more than it has room for, and the rest is read again in later rounds,
+/// from the same block (none is dropped unjudged); the deferred ones in another of at most as many, the oldest dropped
+/// first (counted). An `Open` of a period
 /// update whose next committee this updater holds nowhere yet is deferred and judged again in later rounds, until its
 /// update no longer moves the store. Only never-examined `Open`s hold every send; the job a deferred one opened is
 /// waited for as any other job open on the store (passed once it has not moved for `join_wait_rounds`, at most
@@ -534,7 +536,8 @@ pub struct Metrics {
     /// `policy.join_wait_rounds`: updates this updater learned from other parties' `Open`s on chain
     /// ([`Ledger::messages_to`]) that its sources had not served (copies of an update included), counted once each.
     pub updates_from_chain: u64,
-    /// ... `Open`s read from the chain and dropped unjudged, the queue full ([`MAX_PENDING_OPENS`]).
+    /// ... `Open`s read from the chain and dropped, examined and deferred for their committee, the deferred queue full
+    /// ([`MAX_PENDING_OPENS`]; an unread one is never dropped).
     pub opens_dropped: u64,
     /// ... judgments of `Open`s read from the chain ([`MAX_LEARN_PER_ROUND`] a round at most): one deferred for its
     /// committee is judged again at most once a round.
@@ -661,6 +664,9 @@ pub struct Updater {
     /// round they were read in.
     chain_seen: u64,
     chain_read: u64,
+    /// ... and the messages after `chain_seen` already taken, when the last read found more `Open`s than the unread
+    /// queue had room for ([`MAX_PENDING_OPENS`]): the next read starts from the same block and skips these.
+    chain_taken: usize,
     /// The compact updates of `Open`s read from the chain and never examined ([`MAX_LEARN_PER_ROUND`]). These hold a
     /// send until judged, so that a queued leading job cannot lose the pre-submit join-or-wait check.
     unread_opens: VecDeque<Vec<u8>>,
@@ -748,6 +754,7 @@ impl Updater {
             clock_moved_round: 0,
             chain_seen: 0,
             chain_read: 0,
+            chain_taken: 0,
             unread_opens: VecDeque::new(),
             deferred_opens: VecDeque::new(),
             unresolved_jobs: ([0u8; 32], BTreeMap::new()),
@@ -1877,19 +1884,33 @@ impl Updater {
         match ledger.messages_to(self.inst.actor(), self.chain_seen) {
             Ok(Some((messages, newest))) => {
                 self.metrics.learn_failures = 0;
-                self.chain_seen = self.chain_seen.max(newest);
-                for m in messages {
-                    if let Ok(Message::Open { update, .. }) = borsh::from_slice::<Message>(&m) {
-                        self.unread_opens.push_back(update);
+                // The messages are taken in order while the unread queue has room, and the cursor passes the blocks
+                // read only once every message of them is taken; otherwise the next read starts from the same block
+                // and skips what was taken (the blocks are final: a read from one block gives the same messages again,
+                // newer ones after them). So no `Open` is dropped unread, and every one holds the sends until it is
+                // judged (an independent review's M2: the queue used to keep its newest 256 and drop the oldest, so a
+                // leading job's `Open` read just before a flood was dropped, and once the rest were judged nothing held
+                // the send it should have stopped).
+                let mut taken = self.chain_taken.min(messages.len());
+                for m in &messages[taken..] {
+                    if self.unread_opens.len() >= MAX_PENDING_OPENS {
+                        break;
+                    }
+                    taken += 1;
+                    if let Ok(Message::Open { update, .. }) = borsh::from_slice::<Message>(m) {
+                        // An update that no longer moves the store never will again, so no job of it is open on this
+                        // store: not queued, so that the history's `Open`s of earlier stores (all of them after a
+                        // start) hold no send.
+                        if !Self::moot(&self.inst.config, store, &update) {
+                            self.unread_opens.push_back(update);
+                        }
                     }
                 }
-                // The cap covers both queues. Deferred entries have already been examined, so preserve the unread
-                // entries whose leading jobs have not yet had a chance to affect a send decision.
-                while self.unread_opens.len() + self.deferred_opens.len() > MAX_PENDING_OPENS {
-                    if self.deferred_opens.pop_front().is_none() {
-                        self.unread_opens.pop_front();
-                    }
-                    self.metrics.opens_dropped += 1;
+                if taken == messages.len() {
+                    self.chain_seen = self.chain_seen.max(newest);
+                    self.chain_taken = 0;
+                } else {
+                    self.chain_taken = taken;
                 }
             }
             Ok(None) => {}
@@ -1914,6 +1935,12 @@ impl Updater {
             if !self.learn_open(ledger, store, &update) {
                 self.deferred_opens.push_back(update);
             }
+        }
+        // The deferred queue's own bound: unread `Open`s never push deferred ones out, only newer deferred ones do (the
+        // oldest first, counted); one dropped so is no longer waited for ([`Updater::open_jobs`]).
+        while self.deferred_opens.len() > MAX_PENDING_OPENS {
+            self.deferred_opens.pop_front();
+            self.metrics.opens_dropped += 1;
         }
     }
 
@@ -1976,6 +2003,20 @@ impl Updater {
         ));
         self.remember(period_update, &raw, Self::lands_of(&p), p.update.signature_slot);
         true
+    }
+
+    /// Whether an `Open`'s update (`update`, its compact encoding) decodes and no longer moves `store`: it finalizes no
+    /// later header and adopts no next committee the store lacks (as [`Updater::learn_open`] first checks). It never
+    /// will again (the store only moves on), so no job of it is open on this store.
+    fn moot(config: &Config, store: &CompactStore, update: &[u8]) -> bool {
+        let Some(c) = CompactUpdate::layout_of(update)
+            .ok()
+            .and_then(|l| CompactUpdate::decode(update, l, config.sync_committee_size as usize).ok())
+        else {
+            return false;
+        };
+        let adopts = c.next_sync_committee.is_some() && store.next.is_none();
+        c.finalized_header.beacon.slot <= store.finalized.slot && !adopts
     }
 
     /// How `p`'s update ranks on `store` ([`Rank`]).
@@ -2172,9 +2213,13 @@ impl Updater {
         // Open deferred for want of its committee does not hold every send so (it can stay deferred for good, and must
         // not stop the updater): the job it opened is among `others`, waited for as any other job open on the store,
         // so passed once it has not moved for `join_wait_rounds` and released at the cap (RFP-021 R.9).
-        if !self.unread_opens.is_empty() {
+        if !self.unread_opens.is_empty() || self.chain_taken > 0 {
             return Ok(Some(JoinOrWait::Wait(
-                format!("{} unread Open(s) from the chain are queued to be judged", self.unread_opens.len()),
+                format!(
+                    "{} unread Open(s) from the chain are queued to be judged{}",
+                    self.unread_opens.len(),
+                    if self.chain_taken > 0 { ", and more are to be read" } else { "" }
+                ),
                 chosen.jid,
             )));
         }

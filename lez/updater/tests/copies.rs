@@ -26,7 +26,7 @@ use ferrata_updater::{
     config::{Fees, Policy},
     ledger::{HarnessLedger, Ledger, Tx},
     source::{lab_record, load_entries, Clock, Entry, Recorded, Source},
-    updater::{Instance, Plan, Step, Updater, MAX_LEARN_PER_ROUND},
+    updater::{Instance, Plan, Step, Updater, MAX_LEARN_PER_ROUND, MAX_PENDING_OPENS},
 };
 
 fn key(b: u8) -> PayerKey {
@@ -633,6 +633,119 @@ fn a_deferred_open_is_joined_once_its_committee_arrives() {
     assert_eq!(b.metrics.updates_from_chain, 1, "P' learned from its Open");
     assert_eq!(b.metrics.jobs_joined, 1);
     assert_eq!(opens_sent(&b), 0, "b opened no job: {:?}", b.metrics.tx);
+}
+
+/// A real competing `Open` (a copy of U, the update `b` chooses), then more `Open`s than the unread queue holds
+/// (`MAX_PENDING_OPENS`, 256, that name no update), all read at once. Before an independent review's M2 the queue kept
+/// its newest 256 and dropped the oldest, the competitor: once the rest were judged nothing was unread, and `b` opened
+/// U's job beside the competitor's. Now a read takes only what the queue has room for and leaves the cursor where it
+/// was, so the rest is read again in later rounds: nothing is dropped, the competitor is judged first, and `b`, holding
+/// every send until the last of them is judged, joins its job.
+#[test]
+fn a_competitor_read_before_more_opens_than_the_queue_holds_is_joined() {
+    let fx = Fx::load();
+    let c = fx.new_finality_update();
+    let (kb, opener) = (key(0x94), key(0x95));
+    let mut l = HarnessLedger::new(&[kb.clone(), opener.clone()]);
+    let mut b = fx.updater("b", kb, false);
+    catch_up(&fx, &mut b, &mut l, c);
+    fx.clock.set(c + 1);
+    let opened = opens_sent(&b);
+    let copy = copy_of(&fx.entries[c].bytes, false, &fx.config);
+    let (update, _) = decode_finality_update(&copy, &fx.config).unwrap();
+    let open = b.open_unchecked(&l, &update).unwrap();
+    let job = open.actors[1];
+    assert!(l.submit(&opener, &open, 4_800_000, 1_000_000_000).unwrap().applied, "the competitor's Open");
+    inject(&mut l, &b, vec![vec![0xff]; MAX_PENDING_OPENS]);
+    let mut held = 0;
+    let joined = loop {
+        let before = l.log.len();
+        let plan = b.tick(&mut l).unwrap();
+        if l.log.len() > before {
+            break plan;
+        }
+        assert!(matches!(plan, Plan::Deferred(Step::Open)), "b holds: {}", show(&plan));
+        held += 1;
+        assert!(held < 10, "b never sent");
+    };
+    println!("{} Opens read at once: b held {held} round(s), then {}", MAX_PENDING_OPENS + 1, show(&joined));
+    assert!(
+        matches!(&joined, Plan::Send(x) if x.step == Step::Miller && x.tx.root == job),
+        "b joins the competitor: {}",
+        show(&joined)
+    );
+    // 257 judged 64 a round: b holds four rounds, and the fifth judges the last one and joins.
+    assert_eq!(held + 1, (MAX_PENDING_OPENS + 1).div_ceil(MAX_LEARN_PER_ROUND), "every Open judged before b sends");
+    assert_eq!(b.metrics.opens_dropped, 0, "no Open dropped unjudged");
+    assert_eq!(b.metrics.updates_from_chain, 1, "the competitor learned");
+    assert_eq!(opens_sent(&b), opened, "b opened no job: {:?}", b.metrics.tx);
+}
+
+/// The deferred queue full (`MAX_PENDING_OPENS`): the `Open` of a real period update P whose next committee `b` holds
+/// nowhere (its job open on `b`'s store) and 255 that name committees nobody holds, all judged and deferred; then 256
+/// unread `Open`s that name no update. Before an independent review's M2 one bound covered both queues and dropped
+/// deferred entries first, so the unread ones pushed P's out, and once they were judged `b` opened its own job beside
+/// P's. Now the unread queue has a bound of its own: P's `Open` stays deferred and its job is still waited for.
+#[test]
+fn unread_opens_do_not_push_deferred_ones_out() {
+    let fx = Fx::load();
+    let c = fx.new_finality_update();
+    let (kb, opener) = (key(0x96), key(0x97));
+    let mut l = HarnessLedger::new(&[kb.clone(), opener.clone()]);
+    let mut b = fx.updater("b", kb, false);
+    catch_up(&fx, &mut b, &mut l, c);
+    fx.clock.set(c + 1);
+    let paid = b.metrics.tx.clone();
+    let store = b.inst.store(&l).unwrap().unwrap();
+    let p = unheld_period_update(&fx, &store, c);
+    let (update, _) = decode_update(&fx.entries[p].bytes, &fx.config).unwrap();
+    let open = b.open_unchecked(&l, &update).unwrap();
+    assert!(l.submit(&opener, &open, 4_800_000, 1_000_000_000).unwrap().applied, "P's Open");
+    inject(&mut l, &b, (0..(MAX_PENDING_OPENS - 1) as u8).map(|t| withheld(&fx, c, t)).collect());
+    let mut rounds = 0;
+    let waits_for_p = |b: &Updater| b.metrics.last_plan.contains("its Open deferred");
+    // The 256 judged (64 a round) and deferred: b then waits for P's job.
+    while !waits_for_p(&b) {
+        let before = l.log.len();
+        let plan = b.tick(&mut l).unwrap();
+        assert_eq!(l.log.len(), before, "b paid nothing: {}", show(&plan));
+        rounds += 1;
+        assert!(rounds <= 5, "b never waited for P's job: {}", b.metrics.last_plan);
+    }
+    inject(&mut l, &b, vec![vec![0xff]; MAX_PENDING_OPENS]);
+    let judged = b.metrics.opens_judged;
+    while b.metrics.opens_judged - judged < MAX_PENDING_OPENS as u64 || !waits_for_p(&b) {
+        let before = l.log.len();
+        let plan = b.tick(&mut l).unwrap();
+        assert_eq!(l.log.len(), before, "b paid nothing beside P's job: {}", show(&plan));
+        rounds += 1;
+        assert!(rounds < b.policy.join_wait(), "within P's wait: {}", b.metrics.last_plan);
+    }
+    println!("after {rounds} rounds b still waits for P's job: {}", b.metrics.last_plan);
+    assert_eq!(b.metrics.opens_dropped, 0, "nothing dropped");
+    assert_eq!(b.metrics.tx, paid, "b paid nothing");
+}
+
+/// `Open`s whose updates no longer move the store (the history of earlier stores; all of it is read after a start) are
+/// not queued, so they hold no send now that every unread `Open` does: a fresh updater whose first read finds 100 of
+/// them (and the catch-up's own) opens its job in its first round and judges none of them. Before, each was queued and
+/// judged, 64 a round, and with every unread `Open` holding the sends, the first round sent nothing.
+#[test]
+fn opens_of_earlier_stores_hold_no_send() {
+    let fx = Fx::load();
+    let c = fx.new_finality_update();
+    let kb = key(0x98);
+    let mut l = HarnessLedger::new(std::slice::from_ref(&kb));
+    let mut b0 = fx.updater("b0", kb.clone(), false);
+    catch_up(&fx, &mut b0, &mut l, c);
+    fx.clock.set(c + 1);
+    let (u, layout) = decode_finality_update(&fx.entries[1].bytes, &fx.config).unwrap();
+    assert!(fx.entries[1].finalized_slot < b0.inst.store(&l).unwrap().unwrap().finalized.slot, "an earlier update");
+    inject(&mut l, &b0, vec![CompactUpdate::of(&u).encode(layout); 100]);
+    let mut b = fx.updater("b", kb, false);
+    let first = b.tick(&mut l).unwrap();
+    assert!(matches!(&first, Plan::Send(x) if x.step == Step::Open), "b opens its job at once: {}", show(&first));
+    assert_eq!(b.metrics.opens_judged, 0, "none of them queued");
 }
 
 /// The in-process chain whose transactions cannot be read (`Ledger::messages_to` fails, as a backend whose block history
