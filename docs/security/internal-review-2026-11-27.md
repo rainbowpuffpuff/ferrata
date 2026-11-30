@@ -502,8 +502,10 @@ folded in under the finding they concern). Nothing was rejected; what is left is
 - **Tests.** `a_hanging_freeze_hook_is_killed_at_its_deadline_and_finds_the_finding_on_disk`,
   `a_noisy_state_command_is_killed_past_its_output_bound`,
   `the_alert_command_and_the_state_command_get_no_inherited_variable`, `hanging_providers_cost_a_poll_at_most_its_budget`.
-- **Left.** A poll's alert commands still run one after another, each within its own deadline; a hook that needs a
-  variable must now be given it with `--pass-env`.
+- **Left.** A poll's alert commands still run one after another, each within its own deadline (a hook that hangs costs
+  its deadline per undelivered alert at every poll); a descendant that outlives the hook's shell is not bounded; a
+  `file:` source's read has no deadline (a FIFO or a hung network path would hold the poll); a hook that needs a variable
+  must now be given it with `--pass-env`.
 
 ### C-15 (Medium), attestation monitor — another root at a recorded slot erased an unresolved divergence
 
@@ -532,7 +534,10 @@ folded in under the finding they concern). Nothing was rejected; what is left is
   (900 s) or unreadable for longer, and sends the lag only from a fresh healthy status.
 - **Tests.** `an_unreadable_instance_rewrites_the_status_file_as_unhealthy_and_keeps_its_fraud_records`;
   `deploy/testnet/tests/test_status_attest.py` (8, now in CI).
-- **Left.** The host needs the new `attest-monitor` and `ferrata-status`; a missing status file is now critical.
+- **Left.** The host needs the new `attest-monitor` and `ferrata-status`; a missing status file is now critical. The
+  unhealthy status carries the read's error text, which the status page publishes: a `lez:` URL or `cmd:` command line
+  holding a credential would be shown (the deployed one is a loopback URL). Any `instance-diverged` already in the live
+  state file pages at once once the new `ferrata-status` counts it (look at it before deploying).
 
 ### C-17 (Low), testnet watcher — the keyed RPC URL was world-readable and on the watcher's command line
 
@@ -593,6 +598,8 @@ folded in under the finding they concern). Nothing was rejected; what is left is
   `--max-job-age`).
 - **Test.** `relayer::tests::a_late_credit_of_a_drop_given_up_is_not_booked_to_the_next_drop`.
 - **Left.** A credit whose send's answer was lost is attributed by elimination only; not run against a live sequencer.
+  A drop whose job left the inbox before its credit applied is still settled from the account's nonce when a later job
+  finds it (an accounting record only; no drop is paid twice).
 
 ### C-21 (Medium), relayer — an endpoint that never answers halted every duty
 
@@ -620,7 +627,8 @@ folded in under the finding they concern). Nothing was rejected; what is left is
   asks for the skip (said on standard error); the crash and fork suites are `#[ignore]`d with a reason, their wrappers
   run them with `--ignored`, and run without their variable they fail. CI installs Foundry before `--lib relayer`.
 - **Test.** `relayerd::tests::a_missing_anvil_fails_the_real_node_tests_unless_they_are_skipped_explicitly`.
-- **Left.** The crash and fork suites run only on the build box.
+- **Left.** The crash and fork suites run only on the build box. The test checks the helper that decides between failing
+  and skipping, not the anvil start itself.
 
 ## 3. Not fixed, for the fee rewrite (ADR 0048, `f13-lez`)
 
