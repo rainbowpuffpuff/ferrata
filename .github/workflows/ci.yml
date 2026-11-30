@@ -798,7 +798,7 @@ jobs:
       - name: The watcher's sends through tx_sender_module, its fallback and gap fill (monitor/tests/logos-fallback.sh)
         working-directory: monitor
         run: MONITOR_LF_OUT="$RUNNER_TEMP/logos-fallback" bash tests/logos-fallback.sh
-      # The attestation-side watcher: its four unit tests and 28 integration tests use recorded answers and loopback
+      # The attestation-side watcher: its nine unit tests and 34 integration tests use recorded answers and loopback
       # providers; its path dependency on LEZ's lee_core comes from the pinned sources fetched above.
       - name: The attestation monitor's stall, weak-subjectivity and divergence tests
         working-directory: monitor/attest
