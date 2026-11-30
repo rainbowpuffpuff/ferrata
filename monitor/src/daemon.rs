@@ -477,7 +477,9 @@ impl Ctx {
         g["step"] = json!(what);
         g["error"] = json!(format!("{e:#}"));
         self.alert_once(
-            format!("drive-failed:{duty}:{}", now / 300),
+            // Once per step too: a look that keeps failing must not hide a send refused for no funds (a review of the
+            // last fixes).
+            format!("drive-failed:{duty}:{what}:{}", now / 300),
             Level::Critical,
             "transaction-drive-failed",
             now,
@@ -560,8 +562,9 @@ impl Ctx {
                     let known = match self.chain.known(&f).await {
                         Ok(k) => Some(k),
                         Err(e) => {
-                            // Paged (once per duty and 5 minutes): a look that keeps failing could otherwise hide a
-                            // transaction the node holds below the base fee, sent again as it is, never priced again.
+                            // Paged (once per duty, step and 5 minutes): a look that keeps failing could otherwise
+                            // hide a transaction the node holds below the base fee, sent again as it is, never priced
+                            // again.
                             self.drive_failed(&duty, &f, "look", &e, now);
                             None
                         }

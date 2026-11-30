@@ -1314,11 +1314,13 @@ async fn a_send_refused_for_no_funds_keeps_its_fees_and_is_sent_again_at_the_cei
         let f = ctx.store.inflight.get_mut(&duty).unwrap();
         (f.sent_at, f.tried_at) = (0, 0);
     }
-    // (Another 5 minutes of chain time: drive failures are paged once per duty and 5 minutes.)
-    ctx.drive_in_flight(T0 + 600).await.unwrap();
+    // In the 5 minutes whose failed sends were paged already: the failed look is paged all the same (once per duty,
+    // step and 5 minutes; a review of the last fixes: one key for every step let either hide the other).
+    ctx.drive_in_flight(T0 + 35).await.unwrap();
     assert_eq!(ctx.store.inflight[&duty].hashes.len(), 1, "priced again on a failed look");
     assert_eq!(pool.lock().unwrap().attempts.len(), 5, "not sent again on a failed look");
     let alerts = std::fs::read_to_string(&log).unwrap_or_default();
+    assert!(alerts.contains("\"step\":\"send again\""), "a failed send was not paged: {alerts}");
     assert!(alerts.contains("\"step\":\"look\""), "a failed look was not paged: {alerts}");
     pool.lock().unwrap().lookups_fail = false;
     // At the ceiling, a transaction the node dropped (here: one refused for its price, so priced again were there

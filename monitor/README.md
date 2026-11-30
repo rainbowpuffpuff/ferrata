@@ -166,7 +166,7 @@ target/release/monitor run --rpc http://127.0.0.1:8545 --vault 0x… --chain-id 
     is paused, and a mined pause (its transaction's receipt: a lift by the freeze authority stays lifted) or
     revocation is read again at every poll until it is `--reorg-margin` blocks deep (one a reorganisation took away
     is sent, or audited, again). A look, resend or replacement that
-    fails is `transaction-drive-failed` (critical, at most once per duty and 5 minutes). Through Logos Core
+    fails is `transaction-drive-failed` (critical, at most once per duty, step and 5 minutes). Through Logos Core
     (`--send-via logos`) the module chooses the fees and the poll still waits for its receipt, at most
     `--tx-timeout` (180 s).
 - **Offline verdict.** `monitor check --rule B --candidate c.json --node file:view.json --now T`
