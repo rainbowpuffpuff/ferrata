@@ -450,12 +450,13 @@ const DEFAULT_CONFIRMATIONS: u64 = 3;
 /// `--confirmations` when it is not given: 1 on a local anvil (its default chain id, 31337, or a client version that
 /// says so, read with retries), [`DEFAULT_CONFIRMATIONS`] otherwise.
 async fn default_confirmations(p: &DynProvider, chain_id: u64) -> u64 {
-    if chain_id == 31_337 {
-        return 1;
-    }
+    // A client that says it is not anvil gets the live default whatever its chain id (31337 is no proof of anvil: a
+    // review of this default); chain id 31337 decides only when the probe gets no answer.
     match eth::retry_rpc(|| p.get_client_version()).await {
         Ok(v) if v.to_ascii_lowercase().starts_with("anvil") => 1,
-        _ => DEFAULT_CONFIRMATIONS,
+        Ok(_) => DEFAULT_CONFIRMATIONS,
+        Err(_) if chain_id == 31_337 => 1,
+        Err(_) => DEFAULT_CONFIRMATIONS,
     }
 }
 
@@ -1007,7 +1008,7 @@ impl Daemon {
                 let mut start = f.from_block;
                 let mut found = false;
                 while start <= end && !found {
-                    let stop = (start + relayer::LOG_CHUNK - 1).min(end);
+                    let stop = start.saturating_add(relayer::LOG_CHUNK - 1).min(end);
                     let filter = alloy::rpc::types::Filter::new()
                         .address(vault)
                         .event_signature(IVault::CheckpointFinalized::SIGNATURE_HASH)
@@ -1015,6 +1016,9 @@ impl Daemon {
                         .from_block(start)
                         .to_block(stop);
                     found = !eth::retry_rpc(|| p.get_logs(&filter)).await?.is_empty();
+                    if stop == end {
+                        break;
+                    }
                     start = stop + 1;
                 }
                 found
@@ -1372,7 +1376,23 @@ impl Daemon {
                 (Some(old_max), Some(old_tip)) => {
                     let (b_max, b_tip) = replacement_fees(old_max, old_tip, u128::MAX)?;
                     let m = max_fee.max(b_max).min(self.max_fee_per_gas);
-                    (m, priority.max(b_tip).min(m))
+                    let t = priority.max(b_tip).min(m);
+                    if m < b_max || t < b_tip {
+                        // The ceiling leaves no room for a request the module accepts: sending one it must refuse at
+                        // every round helps nothing (a review of this bump). It waits, said, for a higher ceiling.
+                        log(
+                            &s,
+                            "inflight-resend-at-ceiling",
+                            json!({ "key": f.key, "nonce": f.nonce, "needsMaxFeePerGas": b_max.to_string(),
+                                    "maxFeePerGas": self.max_fee_per_gas.to_string() }),
+                        );
+                        return Ok(false);
+                    }
+                    if m > max_fee && self.check_release_profit(Some(gas), m, f.fee_wei).is_err() {
+                        // Sent at a loss, as the plain path's replacement is: refusing it held every later duty.
+                        log(&s, "inflight-resend-at-a-loss", json!({ "key": f.key, "nonce": f.nonce, "maxFeePerGas": m.to_string() }));
+                    }
+                    (m, t)
                 }
                 _ => (max_fee, priority),
             };
@@ -1419,6 +1439,11 @@ impl Daemon {
         let s = self.sink.clone();
         let (r2, vault, input, label, nonce, gas) =
             (route.clone(), self.r.vault, f.input.clone(), f.label.clone(), f.nonce, f.gas);
+        // Kept before the module is asked: a crash after it accepted the request, before its id was saved, left the old
+        // fields, and every later resend asked for no more than the module's pending request (a review of this bump).
+        // Over-bumping after a crash before the request is the safe side.
+        (f.max_fee_per_gas, f.max_priority_fee_per_gas) = (Some(fees.0), Some(fees.1));
+        f.save(&self.state)?;
         let opened =
             tokio::task::spawn_blocking(move || r2.open_with_fees(vault, &input, &label, Some(nonce), gas, Some(fees)))
                 .await
@@ -1436,7 +1461,6 @@ impl Daemon {
         };
         let earlier = f.request.replace(id.clone());
         f.at = unix_now();
-        (f.max_fee_per_gas, f.max_priority_fee_per_gas) = (Some(fees.0), Some(fees.1));
         f.save(&self.state)?;
         log(
             &s,
@@ -2641,6 +2665,7 @@ mod tests {
                     "reward": [[format!("0x{:x}", 1_000_000u64)]]
                 }),
                 "eth_blockNumber" => json!("0x1"),
+                "web3_clientVersion" => json!("Geth/v1.15.0-stand-in"),
                 "eth_getLogs" => {
                     let block = |k: &str| {
                         u64::from_str_radix(request["params"][0][k].as_str().unwrap_or("0x0").trim_start_matches("0x"), 16)
@@ -2905,6 +2930,10 @@ mod tests {
         assert_eq!(default_confirmations(&p, 31_337).await, 1, "anvil's chain id with a probe that never answers");
         assert!(t0.elapsed() < Duration::from_millis(200), "anvil's chain id needs no request");
         assert_eq!(default_confirmations(&p, 11_155_111).await, DEFAULT_CONFIRMATIONS, "a live chain, no answer");
+        // A client that answers it is not anvil gets the live default, even on chain id 31337 (a review of this default).
+        let rpc = Rpc::new(426_340, 1_000_000_000).await;
+        let q = eth::provider_with_timeout(&rpc.url, Duration::from_secs(5))?;
+        assert_eq!(default_confirmations(&q, 31_337).await, DEFAULT_CONFIRMATIONS, "a non-anvil client on 31337");
         Ok(())
     }
 
