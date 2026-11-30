@@ -556,6 +556,26 @@ class ClientBuildRecord(TamperCase):
         t = overlay({f"{CB}/SHA256SUMS": lambda b: b + b"0" * 64 + b"  ../elsewhere/ferrata\n"})
         self.assertFails("v040-client-build-record", t, "a sha256 line of another form")
 
+    def test_all_seven_sums_rewritten_in_all_three_lists(self):
+        # a coherent rewrite of every value (a second reviewer's review, 30 November): the pins refuse it
+        import hashlib as h
+        edits = {}
+        for rel in ("SHA256SUMS", "logs/stage.log", "logs/info.log"):
+            def fn(b, _rel=rel):
+                s = b.decode()
+                for old in re.findall(r"(?m)^([0-9a-f]{64})  \./", s):
+                    s = s.replace(old, h.sha256(old.encode()).hexdigest())
+                return s.encode()
+            edits[f"{CB}/{rel}"] = fn
+        self.assertFails("v040-client-build-record", overlay(edits), "this check pins")
+
+    def test_an_uppercase_sha256_line_in_all_three_lists(self):
+        line = "ABCD" * 16
+        t = overlay({f"{CB}/SHA256SUMS": lambda b: b + f"{line}  ./tools-v040/ferrata\n".encode(),
+                     f"{CB}/logs/stage.log": lambda b: b + f"{line}  ./tools-v040/ferrata\n".encode(),
+                     f"{CB}/logs/info.log": lambda b: b + f"{line}  ./ferrata\n".encode()})
+        self.assertFails("v040-client-build-record", t, "a sha256 line of another form")
+
     def test_the_release_journal_test_not_run(self):
         test = "a_release_input_gets_its_journal_beside_it_as_the_rc3_build_writes_it ... ok"
         t = overlay({f"{CB}/logs/tests.log": sub(test, test.replace("... ok", "... FAILED"))})
