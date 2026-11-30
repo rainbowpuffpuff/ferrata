@@ -234,6 +234,9 @@ pub struct InFlight {
     /// again at the next look, not a slot later, if the node does not know it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub send_failed: bool,
+    /// The poll (the state file's poll count) of the last failed send: sent again at a later poll, not in the same one.
+    #[serde(default)]
+    pub tried_poll: u64,
     /// The node refused its last send for its price (underpriced, below the base fee): priced again REPLACE_AFTER after
     /// its fees were first sent, though the node does not hold it. A refusal for anything else (no funds) keeps the
     /// fees: raising them at every refusal took them to the ceiling, where nothing was sent again (a fresh review of
@@ -761,6 +764,7 @@ impl Chain {
             sent_at: wall,
             tried_at: wall,
             send_failed: false,
+            tried_poll: 0,
             price_refused: false,
             from: Some(from),
             alert: serde_json::Value::Null,
