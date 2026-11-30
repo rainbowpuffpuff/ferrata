@@ -82,7 +82,9 @@ git status --short                         # no uncommitted source/dependency/de
    `host-binaries` (the host's tools, `seqnet-fund` included, and a `ferrata` that prints v0.4.0's typed initial key),
    `bridge-binaries` (the attestor and `realblocks-crown` read v0.4.0's blocks; the rule programs and `release.bin` are the
    recorded builds), `rule-b-accepted` (the v0.4.0 zone's bridge run mined `submitCandidate`, `finalizeAttested` and both
-   releases), `private-attest` (the live driver's private attestation applied on v0.4.0), `gas-drop` (the setup records
+   releases: a historical, pre-F-1 record, re-checked, not a rehearsal of this deployment), `post-f1-rehearsal` (this
+   deployment rehearsed on a Sepolia fork after F-1: `vault/results/fork-rehearsal-v040-f1/`, §3.7; it fails today,
+   since no such record exists), `private-attest` (the live driver's private attestation applied on v0.4.0), `gas-drop` (the setup records
    the relayer's initial key) and `web` (the site archive is this tree's site byte for byte: every file it holds is this tree's, none outside `build/`, `explorer/`, `wallet/`, `msg/`, `names/js/`, none of the files `install-web.sh` serves missing; an archive packed from another tree fails where its site differs: an rc3 tree's in 9 served files against the integrated tree, none against this branch alone; plain files and directories only, no setuid, setgid, sticky or world-writable file). Tests: `deploy/testnet/tests/test_v040_pins.py`.
    The items below say how to make each gate pass.
 
@@ -311,7 +313,16 @@ the ones above); `deploy_core.py` refuses a v0.4.0 id beside a release candidate
 `vault/script/fork-rehearsal-31.sh` now fails at id resolution, and `vault/test/real/ZoneBridgeV040.t.sol` tests the
 same old real seals. `vault/test/real/ZoneBridgeV040F1.t.sol` is the post-F-1 real-proof test. A post-F-1 fork rehearsal
 with `FerrataVaultV040`, the new pair `0x250c31ce…`/`0x839ee9f3…`, and three-argument
-`submitCandidate(c, prover, seal)` has not been run yet. Run one before the live redeploy and record it separately.
+`submitCandidate(c, prover, seal)` has not been run yet, and this tree has no recipe for it (`fork-rehearsal-31.sh` stops
+at the old ids). It is a precondition, not advice: §2.0's `post-f1-rehearsal` gate fails until the rehearsal is recorded
+as `vault/results/fork-rehearsal-v040-f1/` (as the pre-F-1 record is: its README, `params.json`, `deployment.json` and
+`transcript.txt`), with `params.json` pinning `checkpoint_b_lez040`, `checkpoint_lez040` (both after F-1) and
+`release_31` and carrying the `lezConfig` whose hash is its `lezConfigId` (so `deploy_core.py`'s checks ran on it, which
+the pre-F-1 run's parameters did not allow), and `transcript.txt` naming `FerrataVaultV040` and the prover's
+`claimOwed` (the checkpoint fee the 18-word journal's word 17 credits, paid out) and ending `FORK REHEARSAL 31 OK`
+(`deploy/testnet/tests/test_v040_pins.py`'s `test_post_f1_rehearsal`). The rehearsal must submit the checkpoint as
+`submitCandidate(c, prover, seal)` with the configured `FERRATA_CHECKPOINT_PROVER`, finalise it, pay both releases and
+refuse a replay, as the pre-F-1 one did for its vault.
 
 Expected: dry and live vault deployments bind slot 2 to the new config id; `bridge-start --dry` prints `"ok": true`; pairing/attestor setup creates fresh state, and the three bridge units become active. Fund the new watcher/relayer addresses before live start as the existing installer instructs. The old vault remains on Sepolia but is not part of this zone.
 
@@ -483,8 +494,13 @@ Expected: old chain height/state resumes and rc3 accounts, faucet, programs, exp
 ## 6. What this tree does not yet provide for v0.4.0
 
 The network **must not be moved** until `deploy/testnet/v040-gates.py` passes every gate (§2.0). On this tree, its
-static gates pass (`selector`, `guest-records`, `publisher-pins`, `rule-b-accepted`, `private-attest`, `gas-drop`); the
-gates on staged artifacts need the owner's files, and these are still missing:
+static gates pass (`selector`, `guest-records`, `publisher-pins`, `rule-b-accepted`, `private-attest`, `gas-drop`) but
+for `post-f1-rehearsal`, which fails: no post-F-1 fork rehearsal is recorded (§3.7); the gates on staged artifacts need
+the owner's files, and these are still missing:
+
+- **The post-F-1 fork rehearsal** (`vault/results/fork-rehearsal-v040-f1/`, §3.7): `FerrataVaultV040` with the post-F-1
+  checkpoint programs, `submitCandidate(c, prover, seal)` and the prover's `claimOwed` on a Sepolia fork. The only fork
+  record, `vault/results/fork-rehearsal-v040/`, is pre-F-1.
 
 - **Host binaries and their records.** `ferrata-day1` and `ferrata-updater` have v0.4.0 code (built with v0.4.0
   selected; the updater's recorded-data tests and demo at the integration, `docs/port-v0.4.0/harness-a7a45cb6/`; the

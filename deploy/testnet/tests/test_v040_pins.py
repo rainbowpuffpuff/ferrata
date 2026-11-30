@@ -396,7 +396,60 @@ class Gates(Temporary):
         for name in ("programs", "host-binaries", "bridge-binaries", "web"):
             self.assertEqual(g[name][0], "NOT CHECKED", (name, g[name]))
         self.assertEqual(g["rule-b-accepted"][0], "FAIL")   # the synthetic tree has no run records
+        self.assertEqual(g["post-f1-rehearsal"][0], "FAIL")
         self.assertEqual(g["private-attest"][0], "FAIL")
+
+    def test_post_f1_rehearsal(self):
+        """The post-F-1 fork rehearsal gate (V040-REDEPLOY.md M1): it fails without the record (this tree has none yet),
+        passes on a record holding what the gate requires, and fails on each thing missing or wrong."""
+        _, g = self.gates(ROOT, "--only", "post-f1-rehearsal")
+        self.assertEqual(g["post-f1-rehearsal"][0], "FAIL", g)   # no post-F-1 rehearsal is recorded in this tree yet
+        self.assertIn("no post-F-1 fork rehearsal recorded", g["post-f1-rehearsal"][1])
+        t = self.tree()
+        _, g = self.gates(t, "--only", "post-f1-rehearsal")
+        self.assertEqual(g["post-f1-rehearsal"][0], "FAIL")
+        core = runpy.run_path(str(ROOT / "vault/script/deploy_core.py"))
+        gates = runpy.run_path(str(GATES))
+        config = {"bedrockGenesisId": "0x" + "11" * 32, "channelId": "0x" + "22" * 32, "bridgeHeader": "0x" + "33" * 32,
+                  "bridgeImageId": "0x7e39359d8d447d6e98696a4a64266c0d12aaa2a2bdcfd0a3704545fbbfbc26e0",
+                  "evmChainId": 11155111, "vault": "0x" + "5a" * 20, "attestationRootId": "0x" + "44" * 32,
+                  "salt": "0x" + "55" * 32}
+        self.assertEqual(gates["lez_config_id"](config), core["config_id"](config))   # the gate's encoding is deploy_core's
+        ck = {row.split("\t")[1]: row.split("\t")[2] for row in
+              (ROOT / "docs/port-v0.4.0/image-ids/desktop-checkpoint-e2bf4168/ids.tsv").read_text().splitlines()[1:]}
+        rec = t / "vault/results/fork-rehearsal-v040-f1"
+        rec.mkdir(parents=True)
+        good_params = {"checkpointImageIdB": ck["checkpoint_b_lez040"], "checkpointImageIdA": ck["checkpoint_lez040"],
+                       "releaseImageId": "0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd",
+                       "lezConfigId": core["config_id"](config), "lezConfig": config}
+        good_transcript = ("13:00:00 deploy: FerrataVaultV040 at 0x" + "5a" * 20 + "\n13:01:00 FERRATA_OK checkpoint submitted "
+                           "with its prover\n13:02:00 FERRATA_OK the prover's claimOwed paid\n13:02:01 FORK REHEARSAL 31 OK\n")
+
+        def write(params=good_params, transcript=good_transcript):
+            (rec / "params.json").write_text(json.dumps(params))
+            (rec / "transcript.txt").write_text(transcript)
+            return self.gates(t, "--only", "post-f1-rehearsal")[1]["post-f1-rehearsal"]
+
+        self.assertEqual(write()[0], "PASS", write())
+        pre_f1 = dict(good_params, checkpointImageIdB="0x04a6ba29daefeb1472969677699cbfa6fb8cf937ea34e4632bdd293e75b36e7f",
+                      checkpointImageIdA="0xfb78cb9317aa041ca732dc5c5c56073d80539bcac1f193cd0bfe05cfd3bc8b53")
+        no_config = {k: v for k, v in good_params.items() if k != "lezConfig"}
+        cases = (("the pre-F-1 programs", dict(params=pre_f1), "not the post-F-1"),
+                 ("no lezConfig", dict(params=no_config), "no lezConfig whose hash"),
+                 ("another lezConfigId", dict(params=dict(good_params, lezConfigId="0x" + "66" * 32)), "no lezConfig whose hash"),
+                 ("no OK line", dict(transcript=good_transcript.replace("FORK REHEARSAL 31 OK", "STOP: release refused")),
+                  "does not end with FORK REHEARSAL 31 OK"),
+                 ("no FerrataVaultV040", dict(transcript=good_transcript.replace("FerrataVaultV040", "FerrataVault")),
+                  "never names FerrataVaultV040"),
+                 ("no claimOwed", dict(transcript=good_transcript.replace("claimOwed", "fee")), "never names claimOwed"))
+        for label, kw, said in cases:
+            with self.subTest(case=label):
+                status, detail = write(**kw)
+                self.assertEqual(status, "FAIL", label)
+                self.assertIn(said, detail, label)
+        (rec / "transcript.txt").unlink()
+        status, detail = self.gates(t, "--only", "post-f1-rehearsal")[1]["post-f1-rehearsal"]
+        self.assertEqual((status, "incomplete" in detail), ("FAIL", True), detail)
 
     def test_static_gates_refuse(self):
         t = self.tree()
