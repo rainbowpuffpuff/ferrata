@@ -306,7 +306,8 @@ MODAL_PROFILE=OWNER_PROFILE modal run vault/script/deploy_sepolia.py --params P.
 MODAL_PROFILE=OWNER_PROFILE modal run vault/script/deploy_sepolia.py --params P.json --freeze-authority 0xOWNER --watchers 0xWATCHER --expect-vault "$VAULT"
 "$D" sh 'grep -q "^FERRATA_CHECKPOINT_PROVER=" /etc/ferrata/bridge.env || echo "FERRATA_CHECKPOINT_PROVER=0xYOUR_FEE_RECIPIENT" >> /etc/ferrata/bridge.env'
 "$D" sh 'cat /var/lib/ferrata/bridge/addresses.json'   # the watcher and the relayer: fund each with 0.05 Sepolia ETH now
-"$D" sh "/opt/ferrata/bin/ferrata-bridge-start --vault $VAULT --dry" | grep -o '{"ok".*}' | tail -n 1 | jq -e '.ok == true and .dry == true and (.warnings | length) == 0 and .balances_wei.watcher >= 50000000000000000 and .balances_wei.relayer >= 50000000000000000' || { echo "not ready: the vault check failed, or the watcher or the relayer holds under 0.05 Sepolia ETH" >&2; false; }
+"$D" sh "/opt/ferrata/bin/ferrata-bridge-start --vault $VAULT --dry" | grep -o '{"ok".*}' | tail -n 1 > .scratch/bridge-start-dry.json; jq '{ok, stop, warnings, balances_wei, relayer_max_gas}' .scratch/bridge-start-dry.json   # the report, a refusal's reason included
+jq -e '.ok == true and .dry == true and (.warnings | length) == 0 and .balances_wei.watcher >= 50000000000000000 and .balances_wei.relayer >= 50000000000000000' .scratch/bridge-start-dry.json > /dev/null || { echo "not ready: see the report above (its stop, a warning, or a balance under 0.05 Sepolia ETH)" >&2; false; }
 "$D" sh "/opt/ferrata/bin/ferrata-bridge-start --vault $VAULT && /opt/ferrata/bin/ferrata-bridge-lez-init --send && /opt/ferrata/bin/ferrata-bridge-attestor setup && systemctl enable --now ferrata-bridge-attestor ferrata-bridge-import.timer"
 ```
 
@@ -318,7 +319,8 @@ sent from the deployer between the prediction and the deployment. The watcher an
 their keys; `addresses.json`) must hold Sepolia ETH before the start: `ferrata-bridge-start` only warns about an empty
 one and starts it anyway, and then neither checkpoints nor the watcher's transactions can be sent. The command before
 the start is the gate: its `--dry` run (it reads the vault's code and slot 2 and both balances) must report `ok`, no
-warning and at least 0.05 Sepolia ETH each (README's amount), or nothing is started. On v0.4.0 the same run also
+warning and at least 0.05 Sepolia ETH each (README's amount), or nothing is started; its report is kept in
+`.scratch/bridge-start-dry.json` and shown (`stop`, `warnings`, `balances_wei`, `relayer_max_gas`), so a refusal says why. On v0.4.0 the same run also
 refuses a `FERRATA_MAX_GAS` line in `bridge.env` below 1,201,645, the padded gas of the vault's first release under
 Amsterdam's rules (the relayer's unit sets 1,300,000; its report names `relayer_max_gas`; `V040-LIVE-ROUNDTRIP.md` §1).
 
