@@ -102,11 +102,12 @@ and goes on only on `"success": true`:
 
 ```sh
 lez_receipt() { curl -fsS -m 20 -H 'content-type: application/json' --data "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"getTransactionReceipt\",\"params\":[\"${1#0x}\"]}" "$FERRATA_SEQUENCER" | jq -c .result; }
-wait_lez() {   # HASH LABEL: the receipt within 30 minutes, then applied or STOP
-  local i r=null
-  for i in $(seq 1 90); do r="$(lez_receipt "$1")"; [ -n "$r" ] && [ "$r" != null ] && break; sleep 20; done
+wait_lez() {   # HASH LABEL: the receipt within 30 minutes by the clock, then applied or STOP
+  [ -n "$1" ] || { echo "STOP: $2: no transaction hash (the command printed no sent: line)"; return 1; }
+  local r=null end=$(( $(date +%s) + 1800 ))
+  while [ "$(date +%s)" -lt "$end" ]; do r="$(lez_receipt "$1")"; [ -n "$r" ] && [ "$r" != null ] && break; sleep 20; done
   echo "$2 ${1#0x}: $r" | tee -a lez-receipts.txt
-  [ "$(printf '%s' "$r" | jq -r .success 2>/dev/null)" = true ] && echo "$2 applied" || echo "STOP: $2 not applied (no receipt within 30 minutes, or success false)"
+  [ "$(printf '%s' "$r" | jq -r .success 2>/dev/null)" = true ] && echo "$2 applied" || { echo "STOP: $2 not applied (no receipt within 30 minutes, or success false)"; return 1; }
 }
 lez_sent() { sed -n 's/^sent: \(0x\)\{0,1\}\([0-9a-f]\{64\}\)$/\2/p' "$1" | tail -n 1; }   # FILE: the hash a ferrata command printed
 ```
@@ -133,9 +134,9 @@ The CLI prints `sent: <transaction> in block <B>` once the receipt is in; the le
 ### 2.2 Sepolia finalizes block `B` (reads only)
 
 ```sh
-case "$B" in ''|*[!0-9]*) echo "STOP: B is not a block number: '$B' (see deposit.txt)" ;; esac
-for i in $(seq 1 60); do F="$(cast block finalized -f number --rpc-url "$SEPOLIA_RPC_URL")"; [ "$F" -ge "$B" ] 2>/dev/null && break; sleep 60; done
-[ "$F" -ge "$B" ] 2>/dev/null && echo "block $B finalized (finalized head $F)" || echo "STOP: Sepolia has not finalized $B within an hour (finalized head: $F)"
+case "$B" in ''|*[!0-9]*) echo "STOP: B is not a block number: '$B' (see deposit.txt)" ;;
+  *) for i in $(seq 1 60); do F="$(cast block finalized -f number --rpc-url "$SEPOLIA_RPC_URL")"; [ "$F" -ge "$B" ] 2>/dev/null && break; sleep 60; done
+     [ "$F" -ge "$B" ] 2>/dev/null && echo "block $B finalized (finalized head $F)" || echo "STOP: Sepolia has not finalized $B within an hour (finalized head: $F)" ;; esac
 ```
 
 About 13 to 19 minutes (two epochs, when Sepolia finalizes normally). If Sepolia does not finalize, nothing below can
@@ -270,9 +271,10 @@ proof, and its exit status says nothing of the chain: wait for each transaction 
 ```sh
 TC="$(cast keccak 'CandidateSubmitted(bytes32,bytes32,bytes32,uint64,uint64,bool,uint256,uint64,bytes32,uint32,uint32)')"
 TF="$(cast keccak 'CheckpointFinalized(uint256,bytes32,bytes32,bytes32,uint64,uint64,bool,uint64,bytes32,uint32,uint32)')"
-for i in $(seq 1 150); do SUBMIT_TX="$(cast logs --json --from-block "$B" --address "$VAULT" "$TC" "$NEW_STATE" --rpc-url "$SEPOLIA_RPC_URL" | jq -r '.[0].transactionHash // empty')"; [ -n "$SUBMIT_TX" ] && break; sleep 60; done
+printf '%s' "$NEW_STATE" | grep -qE '^0x[0-9a-f]{64}$' && OK_STATE=1 || { OK_STATE=; echo "STOP: checkpoint-request.txt names no state_digest"; }
+for i in $(seq 1 150); do [ -n "$OK_STATE" ] || break; SUBMIT_TX="$(cast logs --json --from-block "$B" --address "$VAULT" "$TC" "$NEW_STATE" --rpc-url "$SEPOLIA_RPC_URL" | jq -r '.[0].transactionHash // empty')"; [ -n "$SUBMIT_TX" ] && break; sleep 60; done
 [ -n "$SUBMIT_TX" ] && echo "submitCandidate $SUBMIT_TX, status $(cast receipt "$SUBMIT_TX" --json --rpc-url "$SEPOLIA_RPC_URL" | jq -r .status)" || echo "STOP: no candidate for $NEW_STATE within 150 minutes"
-for i in $(seq 1 90); do [ "$(cast call "$VAULT" 'finalState()(bytes32)' --rpc-url "$SEPOLIA_RPC_URL")" = "$NEW_STATE" ] && break; sleep 60; done
+for i in $(seq 1 90); do [ -n "$OK_STATE" ] && [ -n "$SUBMIT_TX" ] || break; [ "$(cast call "$VAULT" 'finalState()(bytes32)' --rpc-url "$SEPOLIA_RPC_URL")" = "$NEW_STATE" ] && break; sleep 60; done
 cast logs --json --from-block "$B" --address "$VAULT" "$TF" --rpc-url "$SEPOLIA_RPC_URL" | jq -c --arg s "$NEW_STATE" '.[] | select(.topics[2] == $s) | {tx: .transactionHash, index: .topics[1], data}' > finalized.json; cat finalized.json
 FINALIZE_TX="$(jq -r .tx finalized.json)"; IDX="$(jq -r .index finalized.json)"
 [ -n "$FINALIZE_TX" ] && IDX=$((IDX)) && echo "finalizeAttested $FINALIZE_TX, checkpoint $IDX, status $(cast receipt "$FINALIZE_TX" --json --rpc-url "$SEPOLIA_RPC_URL" | jq -r .status)" || echo "STOP: $NEW_STATE not final within 90 minutes"
@@ -301,8 +303,9 @@ Sepolia's time to pass it (at most a day and an hour: the delay is never above t
 FIN_AT="$(cast call "$VAULT" 'checkpoints(uint256)(bytes32,bytes32,bytes32,uint64,uint64,bool,bool,uint64,bool,uint64,address)' "$IDX" --rpc-url "$SEPOLIA_RPC_URL" | sed -n 10p | awk '{print $1}')"
 DELAY="$(cast call "$VAULT" 'releaseDelayFor(address,uint256)(uint256)' 0x0000000000000000000000000000000000000000 "$IDX" --rpc-url "$SEPOLIA_RPC_URL" | awk '{print $1}')"
 WINDOW="$(cast call "$VAULT" 'revokeWindow()(uint256)' --rpc-url "$SEPOLIA_RPC_URL" | awk '{print $1}')"
-OPENS=$(( FIN_AT + DELAY + (DELAY == WINDOW ? 1 : 0) )); echo "releases against checkpoint $IDX open at Ethereum time $OPENS"
-for i in $(seq 1 1500); do [ "$(cast block latest -f timestamp --rpc-url "$SEPOLIA_RPC_URL")" -ge "$OPENS" ] 2>/dev/null && break; sleep 60; done
+case "$FIN_AT.$DELAY.$WINDOW" in *[!0-9.]*|.*|*..*|*.|0.*) echo "STOP: a read failed (finalizedAt '$FIN_AT', delay '$DELAY', window '$WINDOW')" ;;
+  *) OPENS=$(( FIN_AT + DELAY + (DELAY == WINDOW ? 1 : 0) )); echo "releases against checkpoint $IDX open at Ethereum time $OPENS"
+     for i in $(seq 1 1500); do [ "$(cast block latest -f timestamp --rpc-url "$SEPOLIA_RPC_URL")" -ge "$OPENS" ] 2>/dev/null && break; sleep 60; done ;; esac
 ```
 
 ```sh

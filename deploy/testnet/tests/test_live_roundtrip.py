@@ -12,7 +12,10 @@
   pass; stores at or below it, a store without its result, one stage only, or `done:` lines in a log do not;
 - §2.8's hand-over of the private release input, the block run with stand-in ferrata, aws and deploy.sh: the input
   goes to the bucket as a file; no command line (the host command included) carries its bytes; the host command names
-  the object and its SHA-256 and parses.
+  the object and its SHA-256 and parses;
+- the bounded waits on empty input (a second reviewer, round 2 L-7), with stand-in cast, curl, date and sleep:
+  wait_lez with no hash stops at once and otherwise ends by the clock; §2.2 with no B, §2.7 with no state and §2.8
+  with a failed read stop without polling.
 Run: python3 -I deploy/testnet/tests/test_live_roundtrip.py"""
 import os
 import pathlib
@@ -251,6 +254,80 @@ with tempfile.TemporaryDirectory(prefix="test-live-roundtrip-", dir=HERE) as d:
           and subprocess.run(["bash", "-n"], input=host, capture_output=True, text=True).returncode == 0, host[:300])
     check("§2.8: every version of both objects is listed for deletion and the last read says 0 0",
           argv.count("s3api list-object-versions") == 3 and "0\t0" in r.stdout, argv[-300:] + r.stdout[-200:])
+
+# The bounded waits on empty or failed input stop at once instead of polling to their bound.
+CAST_STUB = """#!/usr/bin/env bash
+echo "cast $*" >> "$LOG"
+case "$1 $2" in
+  "keccak "*) echo 0x$(printf 'aa%.0s' $(seq 32)) ;;
+  "block finalized") echo "${CAST_FINALIZED:-0}" ;;
+  "block latest") echo "${CAST_TS:-0}" ;;
+  "logs "*) echo "[]" ;;
+  "receipt "*) echo '{"status":"0x1"}' ;;
+  "call "*) case "$*" in
+      *checkpoints*) [ -n "$CAST_FIN_AT" ] && for v in a b c 1 0 false false 0 false "$CAST_FIN_AT" 0x01; do echo "$v"; done ;;
+      *releaseDelayFor*) [ -n "$CAST_DELAY" ] && echo "$CAST_DELAY [1.2e2]" ;;
+      *revokeWindow*) [ -n "$CAST_WINDOW" ] && echo "$CAST_WINDOW [8.64e4]" ;;
+      *finalState*) echo "${CAST_FINAL:-0x00}" ;;
+    esac ;;
+esac
+"""
+CURL_STUB = """#!/usr/bin/env bash
+echo "curl" >> "$LOG"; echo "$CURL_ANSWER"
+"""
+DATE_STUB = """#!/usr/bin/env bash
+n=$(( $(cat "$CLOCK" 2>/dev/null || echo 0) + 600 )); echo "$n" > "$CLOCK"; echo "$n"
+"""
+with tempfile.TemporaryDirectory(prefix="test-live-roundtrip-", dir=HERE) as d:
+    d = pathlib.Path(d)
+    (d / "bin").mkdir()
+    for name, body in (("cast", CAST_STUB), ("curl", CURL_STUB), ("date", DATE_STUB), ("sleep", "#!/bin/sh\nexit 0\n")):
+        (d / "bin" / name).write_text(body)
+        (d / "bin" / name).chmod(0o755)
+    path = f"{d / 'bin'}:{os.environ.get('PATH', '/usr/bin:/bin')}"
+
+    def run_with(script, **env):
+        for f in ("log", "clock"):
+            (d / f).unlink(missing_ok=True)
+        rc, out = bash(script, {"PATH": path, "LOG": str(d / "log"), "CLOCK": str(d / "clock"), **env})
+        lines = (d / "log").read_text().splitlines() if (d / "log").exists() else []
+        return rc, out, lines
+
+    helpers = function("lez_receipt") + function("wait_lez")
+    rc, out, log = run_with(helpers + 'cd "$WORK"; wait_lez "" claim', WORK=str(d))
+    check("wait_lez with no hash: STOP at once, nothing asked", rc == 1 and "no transaction hash" in out and not log, out)
+    rc, out, log = run_with(helpers + 'cd "$WORK"; wait_lez ab claim', WORK=str(d), CURL_ANSWER='{"result": null}')
+    check("wait_lez with no receipt: STOP when the clock passes 30 minutes (a few asks, not 90)",
+          rc == 1 and "STOP: claim not applied" in out and 1 <= log.count("curl") <= 4, f"{out} {log}")
+    rc, out, log = run_with(helpers + 'cd "$WORK"; wait_lez ab claim', WORK=str(d), CURL_ANSWER='{"result": {"success": true}}')
+    check("wait_lez with a successful receipt: applied", rc == 0 and "claim applied" in out, out)
+    rc, out, log = run_with(helpers + 'cd "$WORK"; wait_lez ab claim', WORK=str(d), CURL_ANSWER='{"result": {"success": false}}')
+    check("wait_lez with a failed receipt: STOP", rc == 1 and "STOP: claim not applied" in out, out)
+
+    def section_block(heading, needle):
+        part = RUNBOOK.split(heading, 1)[1]
+        return next((b for b in re.findall(r"^```sh\n(.*?)^```$", part, re.M | re.S) if needle in b), "")
+
+    b22 = section_block("### 2.2 ", "cast block finalized")
+    rc, out, log = run_with(b22, B="")
+    check("§2.2 with no B: STOP, Sepolia not polled", "STOP: B is not a block number" in out and not log, f"{out} {log}")
+    rc, out, log = run_with(b22, B="100", CAST_FINALIZED="150")
+    check("§2.2 with B and a later finalized head: finalized", "block 100 finalized" in out and len(log) == 1, f"{out} {log}")
+
+    b27 = section_block("### 2.7 ", "CandidateSubmitted")
+    rc, out, log = run_with(b27, B="100", NEW_STATE="", VAULT="0x" + "19" * 20)
+    polls = [x for x in log if x.startswith(("cast call", "cast logs"))]
+    check("§2.7 with no state: STOP, no candidate or finality poll", "STOP: checkpoint-request.txt names no state_digest" in out
+          and len(polls) <= 1, f"{out[:300]} {polls[:5]}")
+
+    b28 = section_block("### 2.8 ", "FIN_AT=")
+    rc, out, log = run_with(b28, IDX="0", VAULT="0x" + "19" * 20, CAST_DELAY="120", CAST_WINDOW="86400")
+    check("§2.8 with a failed read (no finalizedAt): STOP, the clock not polled", "STOP: a read failed" in out
+          and not any(x.startswith("cast block latest") for x in log), f"{out} {log}")
+    rc, out, log = run_with(b28, IDX="0", VAULT="0x" + "19" * 20, CAST_FIN_AT="1000", CAST_DELAY="86400",
+                            CAST_WINDOW="86400", CAST_TS="99999999")
+    check("§2.8 with the three reads: opens at finalizedAt + delay + 1 (delay = window), read once",
+          "open at Ethereum time 87401" in out and sum(x.startswith("cast block latest") for x in log) == 1, f"{out} {log}")
 
 print(f"{'FAILED ' + str(len(FAILED)) if FAILED else 'all passed'}")
 sys.exit(1 if FAILED else 0)
