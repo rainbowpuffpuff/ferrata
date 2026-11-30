@@ -323,8 +323,10 @@ one and starts it anyway, and then neither checkpoints nor the watcher's transac
 the start is the gate: its `--dry` run (it reads the vault's code and slot 2 and both balances) must report `ok`, no
 warning and at least 0.05 Sepolia ETH each (README's amount), or nothing is started; its report is kept in
 `.scratch/bridge-start-dry.json` and shown (`stop`, `warnings`, `balances_wei`, `relayer_max_gas`), so a refusal says why. On v0.4.0 the same run also
-refuses a `FERRATA_MAX_GAS` line in `bridge.env` below 1,201,645, the padded gas of the vault's first release under
-Amsterdam's rules (the relayer's unit sets 1,300,000; its report names `relayer_max_gas`; `V040-LIVE-ROUNDTRIP.md` §1).
+refuses a relayer gas ceiling below 1,301,677, the padded node estimate allowed for the vault's first release under
+Amsterdam's rules: a `FERRATA_MAX_GAS` line in `bridge.env` (read as systemd reads it) below that or, with none, an
+installed relayer unit that sets less or nothing (the relayer's built-in 1,000,000); this tree's unit sets 1,400,000.
+Its report names the ceiling as `relayer_max_gas` and its source as `relayer_max_gas_from` (`V040-LIVE-ROUNDTRIP.md` §1).
 
 `ferrata-bridge-configure` writes `params.json` whole for `deploy_sepolia.py`: the ids, `lezConfigId`, and `lezConfig`,
 the configuration whose hash is `lezConfigId` (bedrock genesis, channel, bridge header and image, chain, vault,
