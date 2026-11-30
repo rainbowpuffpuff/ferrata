@@ -26,8 +26,11 @@
 //! **Exactly once across kills and lost connections** (RFP-022 R.06). The daemon sends one Ethereum transaction
 //! at a time. Before it is sent, `<state>/inflight.json` names it (what it does, the inbox job it books, its
 //! calldata and the nonce it takes), and its hash once the node has it; the record goes only once the effect is
-//! booked (the job moved to `done/`, the line written). Every round first resolves a record left by a killed or
-//! cut-off daemon: mined, it books what the transaction did (`"recovered": true`); still pending, the round waits;
+//! booked (the job moved to `done/`, the line written), and an effect is booked only once its transaction is
+//! `--confirmations` deep on the node's chain (a receipt a reorganisation removes meanwhile is not booked: the record
+//! stays and is resolved as below). Every round first resolves a record left by a killed or
+//! cut-off daemon: mined and deep enough, it books what the transaction did (`"recovered": true`); mined and not yet
+//! deep enough, or still pending, the round waits;
 //! lost (not mined and unknown to the node, its nonce unspent), the same call is sent again **with the same
 //! nonce**, so at most one of the two can ever be mined. Through `tx_sender_module` (`--send-via logos`) the record
 //! carries the request's id; a killed daemon drives its open request to its end, and what the module cannot account
@@ -196,6 +199,16 @@ pub struct Cli {
     /// once the node has lost it.
     #[arg(long, default_value_t = 180, global = true)]
     pub receipt_timeout: u64,
+    /// Blocks a transaction must be deep on the node's chain, its own block counted, before what it did is booked (its
+    /// job moved to done/, its record cleared, its line written); 1 books at the first receipt. Until then the record
+    /// stays in flight and nothing else is sent; a receipt a reorganisation removed or moved is not booked, and the record
+    /// is resolved as any other (still pending, lost and sent again with its nonce, or its effect found on the vault),
+    /// its job still in the inbox (an independent review's M1: a release booked at its first receipt and then reorganised
+    /// away stayed unpaid with its job in done/). Default: 3; 1 on a local anvil (an endpoint whose client version is
+    /// anvil's), whose automine makes no block without a transaction, so a deeper wait there never ends. A reorganisation
+    /// deeper than this is not covered.
+    #[arg(long, env = "FERRATA_CONFIRMATIONS", value_parser = clap::value_parser!(u64).range(1..), global = true)]
+    pub confirmations: Option<u64>,
     /// Seconds a plain-path transaction may stay pending before it is replaced at the same nonce with fees
     /// raised by 12.5%. Logos Core owns replacement on --send-via logos.
     #[arg(long, default_value_t = 180, global = true)]
@@ -430,6 +443,9 @@ pub struct Inflight {
 /// [`Inflight::via`] for the route through `tx_sender_module`.
 const VIA_LOGOS: &str = "logos";
 
+/// `--confirmations` on a live network when it is not given.
+const DEFAULT_CONFIRMATIONS: u64 = 3;
+
 impl Inflight {
     pub fn path(state: &Path) -> PathBuf {
         state.join("inflight.json")
@@ -503,6 +519,8 @@ struct Daemon {
     wrap_command: Option<PathBuf>,
     /// `--receipt-timeout`, `--import-wait`.
     receipt_timeout: u64,
+    /// `--confirmations` (resolved: 1 on a local anvil when not given).
+    confirmations: u64,
     /// `--chain-id`, checked again before every signing or send route.
     chain_id: u64,
     /// `--replace-after`, `--max-fee-per-gas`.
@@ -870,21 +888,55 @@ impl Daemon {
         Ok(())
     }
 
-    /// The receipt of `hash`, polled for `--receipt-timeout` seconds; transport errors meanwhile are waited out. The
-    /// timeout bounds the whole wait, a request in progress included: the clock was read only after each request came
-    /// back, so an endpoint that accepted one and never answered held the round, and every duty behind it, for good
-    /// (an independent review's M4). Past it the record stays in flight.
+    /// How deep `rc`'s block is on the node's chain, its own block counted: 0 when the node's block at that height is
+    /// not `rc`'s (a reorganisation moved or removed it) or is above its head. With `--confirmations 1` the receipt is
+    /// taken as it comes, and nothing more is read.
+    async fn depth(&self, rc: &TransactionReceipt) -> Result<u64> {
+        if self.confirmations <= 1 {
+            return Ok(1);
+        }
+        let (Some(number), Some(hash)) = (rc.block_number, rc.block_hash) else { return Ok(0) };
+        let head = eth::retry_rpc(|| self.p.get_block_number()).await?;
+        let canonical = eth::retry_rpc(|| self.p.get_block_by_number(number.into())).await?.map(|b| b.header.hash);
+        Ok(if canonical == Some(hash) && head >= number { head - number + 1 } else { 0 })
+    }
+
+    /// The receipt of `hash` once it may be booked: `--confirmations` deep ([`Daemon::depth`]), the receipt and its
+    /// block read again at every poll, so one a reorganisation removed or moved meanwhile is not taken (an independent
+    /// review's M1: the first receipt was booked, and a release it no longer held stayed unpaid, its job in done/).
+    /// Polled for `--receipt-timeout` seconds; transport errors meanwhile are waited out. The timeout bounds the whole
+    /// wait, a request in progress included: the clock was read only after each request came back, so an endpoint that
+    /// accepted one and never answered held the round, and every duty behind it, for good (an independent review's
+    /// M4). Past it the record stays in flight and the next rounds resolve it.
     async fn wait_receipt(&self, hash: B256) -> Result<TransactionReceipt> {
+        let mut seen = None;
         let polls = async {
             loop {
                 if let Ok(Some(rc)) = self.p.get_transaction_receipt(hash).await {
-                    return rc;
+                    match self.depth(&rc).await {
+                        Ok(depth) if depth >= self.confirmations => return rc,
+                        Ok(depth) => seen = Some((rc.block_number, depth)),
+                        Err(_) => {}
+                    }
+                    // Mined: the blocks above it come every few seconds.
+                    tokio::time::sleep(Duration::from_secs(2)).await;
+                    continue;
                 }
                 tokio::time::sleep(Duration::from_millis(500)).await;
             }
         };
-        tokio::time::timeout(Duration::from_secs(self.receipt_timeout), polls).await.map_err(|_| {
-            anyhow!("{hash:#x} not mined within {} s: kept in flight, resolved next round", self.receipt_timeout)
+        let waited = tokio::time::timeout(Duration::from_secs(self.receipt_timeout), polls).await;
+        waited.map_err(|_| match seen {
+            Some((block, depth)) => anyhow!(
+                "{hash:#x} mined (block {}) but {depth} of --confirmations {} deep after {} s: kept in flight, booked \
+                 once deep enough",
+                block.map_or_else(|| "?".to_string(), |b| b.to_string()),
+                self.confirmations,
+                self.receipt_timeout
+            ),
+            None => {
+                anyhow!("{hash:#x} not mined within {} s: kept in flight, resolved next round", self.receipt_timeout)
+            }
         })
     }
 
@@ -909,8 +961,9 @@ impl Daemon {
         Ok(None)
     }
 
-    /// Whether the effect of `f` is on the vault: for a nonce spent without a receipt for the recorded hash.
-    async fn effect_done(&self, f: &Inflight) -> Result<bool> {
+    /// Whether the effect of `f` is on the vault, as of block `at` (the latest if `None`): for a nonce spent without a
+    /// receipt for the recorded hash.
+    async fn effect_done(&self, f: &Inflight, at: Option<u64>) -> Result<bool> {
         let word = |k: &str| -> Result<B256> {
             k.split_once(':').map(|(_, w)| w).ok_or_else(|| anyhow!("key {k}"))?.parse().map_err(|e| anyhow!("{e}"))
         };
@@ -918,26 +971,29 @@ impl Daemon {
         Ok(match f.label.as_str() {
             "submitCandidate" => {
                 let new_state = word(&f.key)?;
-                !eth::view(p, vault, IRelayVault::candidatesCall { newState: new_state }, None)
+                !eth::view(p, vault, IRelayVault::candidatesCall { newState: new_state }, at)
                     .await?
                     .submittedAt
                     .is_zero()
-                    || eth::view(p, vault, IRelayVault::finalStateCall {}, None).await? == new_state
+                    || eth::view(p, vault, IRelayVault::finalStateCall {}, at).await? == new_state
             }
             // Finalised, not merely gone: a watcher's cancellation also empties the candidate's slot.
             "finalizeAttested" => {
                 use alloy::sol_types::SolEvent as _;
-                let filter = alloy::rpc::types::Filter::new()
+                let mut filter = alloy::rpc::types::Filter::new()
                     .address(vault)
                     .event_signature(IVault::CheckpointFinalized::SIGNATURE_HASH)
                     .topic2(word(&f.key)?)
                     .from_block(f.from_block);
+                if let Some(at) = at {
+                    filter = filter.to_block(at);
+                }
                 !eth::retry_rpc(|| p.get_logs(&filter)).await?.is_empty()
             }
-            "release" => eth::view(p, vault, IVault::nullifierUsedCall { nullifier: word(&f.key)? }, None).await?,
+            "release" => eth::view(p, vault, IVault::nullifierUsedCall { nullifier: word(&f.key)? }, at).await?,
             "claimOwed" => {
                 let token: Address = f.key.split_once(':').map(|(_, t)| t).unwrap_or_default().parse()?;
-                eth::view(p, vault, IRelayVault::owedCall { payee: self.r.me, token }, None).await?.is_zero()
+                eth::view(p, vault, IRelayVault::owedCall { payee: self.r.me, token }, at).await?.is_zero()
             }
             _ => false,
         })
@@ -1147,6 +1203,17 @@ impl Daemon {
         }
         if let Some(hash) = f.hash {
             if let Some(rc) = eth::retry_rpc(|| self.p.get_transaction_receipt(hash)).await? {
+                // Booked only once deep enough (an independent review's M1); until then nothing else is sent.
+                let depth = self.depth(&rc).await?;
+                if depth < self.confirmations {
+                    log(
+                        &s,
+                        "inflight-confirming",
+                        json!({ "key": f.key, "nonce": f.nonce, "hash": hash, "block": rc.block_number, "depth": depth,
+                                "confirmations": self.confirmations }),
+                    );
+                    return Ok(false);
+                }
                 self.mined(&rc, f.nonce)?;
                 self.book_recovered(inbox, &f, Some(&rc), rc.status())?;
                 Inflight::clear(&self.state)?;
@@ -1155,17 +1222,46 @@ impl Daemon {
         }
         let latest = eth::retry_rpc(|| self.p.get_transaction_count(self.r.me).latest()).await?;
         if latest > f.nonce {
+            // Spent, but settled only once spent --confirmations deep: a reorganisation that removes the transaction
+            // that spent it unspends it (an independent review's M1). The vault is then read at that depth too.
+            let at = if self.confirmations > 1 {
+                let head = eth::retry_rpc(|| self.p.get_block_number()).await?;
+                let at = head.saturating_sub(self.confirmations - 1);
+                let deep = eth::retry_rpc(|| self.p.get_transaction_count(self.r.me).number(at)).await?;
+                if deep <= f.nonce {
+                    log(
+                        &s,
+                        "inflight-confirming",
+                        json!({ "key": f.key, "nonce": f.nonce, "hash": f.hash, "spentAbove": at,
+                                "confirmations": self.confirmations }),
+                    );
+                    return Ok(false);
+                }
+                Some(at)
+            } else {
+                None
+            };
             // The nonce is spent and no receipt names the recorded hash (the daemon was killed before it had the
             // hash, or sent the call again): the transaction mined under the nonce, found in the blocks since the
             // record, is this call when its calldata is; otherwise this call was never mined.
             match self.find_mined(&f).await? {
                 Some(rc) => {
+                    let depth = self.depth(&rc).await?;
+                    if depth < self.confirmations {
+                        log(
+                            &s,
+                            "inflight-confirming",
+                            json!({ "key": f.key, "nonce": f.nonce, "hash": rc.transaction_hash, "depth": depth,
+                                    "confirmations": self.confirmations }),
+                        );
+                        return Ok(false);
+                    }
                     self.mined(&rc, f.nonce)?;
                     log(&s, "inflight-found", json!({ "key": f.key, "nonce": f.nonce, "tx": rc.transaction_hash }));
                     self.book_recovered(inbox, &f, Some(&rc), rc.status())?;
                 }
                 None => {
-                    let done = self.effect_done(&f).await?;
+                    let done = self.effect_done(&f, at).await?;
                     log(&s, "inflight-nonce-spent", json!({ "key": f.key, "nonce": f.nonce, "effectOnVault": done }));
                     if done {
                         self.book_recovered(inbox, &f, None, true)?;
@@ -1902,6 +1998,13 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
     } else {
         None
     };
+    // --confirmations' default: 3 on a live network; 1 on a local anvil, whose automine mines no block without a
+    // transaction, so a deeper wait would never end there. An endpoint that does not say what it is counts as live.
+    let confirmations = match cli.confirmations {
+        Some(n) => n,
+        None if p.get_client_version().await.is_ok_and(|v| v.to_ascii_lowercase().starts_with("anvil")) => 1,
+        None => DEFAULT_CONFIRMATIONS,
+    };
     std::fs::create_dir_all(&cli.state)?;
     // One daemon per state directory: two would each think the in-flight record theirs.
     let _lock = if matches!(cli.command, Command::Run { .. }) {
@@ -1954,6 +2057,7 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
         max_job_age: cli.max_job_age,
         wrap_command: cli.wrap_command.clone(),
         receipt_timeout: cli.receipt_timeout,
+        confirmations,
         chain_id: expected_chain_id,
         replace_after: cli.replace_after,
         max_fee_per_gas: cli.max_fee_per_gas,
@@ -1980,6 +2084,7 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
         json!({ "vault": vault, "relayer": me, "chainId": v.chain_id, "configId": v.cid, "finalState": v.final_state,
                 "gasDrops": zone_kind == Some("sequencer"), "zone": zone_kind, "importRoots": cli.import_roots,
                 "importEvery": cli.import_every, "maxGas": d.max_gas, "profitMarginBps": d.profit_margin_bps,
+                "confirmations": d.confirmations,
                 "tokenWeiPerUnit": d.token_rates.iter().map(|(t, (w, u))| (format!("{t:#x}"), format!("{w}/{u}")))
                     .collect::<std::collections::BTreeMap<_, _>>(),
                 "sendVia": d.logos.as_ref().map_or_else(|| json!("plain"), |r| json!({ "path": "logos",
@@ -2151,17 +2256,13 @@ mod tests {
         }
     }
 
-    /// C-7 on an actual node: a pending transaction is left alone before --replace-after, an
-    /// insufficient ceiling refuses to move the hash, and an allowed replacement keeps nonce and input.
-    #[tokio::test]
-    async fn pending_transaction_is_replaced_only_after_its_timeout_and_below_the_cap() {
-        use alloy::{consensus::Transaction as _, signers::local::PrivateKeySigner};
+    /// A local anvil on a port of its own, and its URL; `None` when anvil is not on PATH (the test is then not run).
+    async fn start_anvil(what: &str) -> Option<(Anvil, String)> {
         use std::process::{Command, Stdio};
         // The port is free when it is chosen, but another test's stand-in endpoint (bound to port 0 in this same
         // process) can take it before anvil does: the endpoint must answer as anvil, or another port is tried.
-        let mut started = None;
         for _ in 0..5 {
-            let Ok(listener) = std::net::TcpListener::bind("127.0.0.1:0") else { return };
+            let Ok(listener) = std::net::TcpListener::bind("127.0.0.1:0") else { return None };
             let port = listener.local_addr().unwrap().port();
             drop(listener);
             let Ok(child) = Command::new("anvil")
@@ -2170,8 +2271,8 @@ mod tests {
                 .stderr(Stdio::null())
                 .spawn()
             else {
-                eprintln!("anvil is not on PATH: pending replacement test not run");
-                return;
+                eprintln!("anvil is not on PATH: {what} not run");
+                return None;
             };
             let guard = Anvil(child);
             let url = format!("http://127.0.0.1:{port}");
@@ -2185,11 +2286,18 @@ mod tests {
                 tokio::time::sleep(Duration::from_millis(50)).await;
             }
             if version.is_some_and(|v| v.to_lowercase().contains("anvil")) {
-                started = Some((guard, url));
-                break;
+                return Some((guard, url));
             }
         }
-        let (_anvil, url) = started.expect("anvil did not start on a port of its own in five tries");
+        panic!("anvil did not start on a port of its own in five tries");
+    }
+
+    /// C-7 on an actual node: a pending transaction is left alone before --replace-after, an
+    /// insufficient ceiling refuses to move the hash, and an allowed replacement keeps nonce and input.
+    #[tokio::test]
+    async fn pending_transaction_is_replaced_only_after_its_timeout_and_below_the_cap() {
+        use alloy::{consensus::Transaction as _, signers::local::PrivateKeySigner};
+        let Some((_anvil, url)) = start_anvil("the pending replacement test").await else { return };
         let signer = PrivateKeySigner::random();
         let me = signer.address();
         let p = eth::signing_provider(&url, signer).unwrap();
@@ -2261,6 +2369,7 @@ mod tests {
             max_job_age: 0,
             wrap_command: None,
             receipt_timeout: 5,
+            confirmations: 1,
             chain_id,
             replace_after: 3600,
             max_fee_per_gas: old_max,
@@ -2305,6 +2414,70 @@ mod tests {
         assert!(Inflight::load(&dir).unwrap().is_none());
         let replaced = lines.lock().unwrap().iter().find(|v| v["event"] == "inflight-replaced").cloned().unwrap();
         assert!(replaced["atALoss"].as_str().is_some_and(|r| r.contains("not profitable")), "{replaced}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// An independent review's M1 on an actual node: a release mined but not --confirmations deep is not booked (the
+    /// send ends with its record in flight and its job in the inbox, and the next round waits); a reorganisation that
+    /// removes it keeps the record, which the next round finds lost and sends again with its nonce; the job is booked
+    /// once that transaction is deep enough: one transaction of the relayer's on the chain, the job in done/.
+    #[tokio::test]
+    async fn a_release_is_booked_only_once_deep_and_one_reorganised_away_is_sent_again() {
+        use alloy::signers::local::PrivateKeySigner;
+        let Some((_anvil, url)) = start_anvil("the reorganisation test").await else { return };
+        let signer = PrivateKeySigner::random();
+        let me = signer.address();
+        let plain = eth::provider(&url).unwrap();
+        let chain_id = plain.get_chain_id().await.unwrap();
+        let _: () = plain.raw_request("anvil_setBalance".into(), (me, U256::from(10u128.pow(19)))).await.unwrap();
+        let dir = std::env::temp_dir().join(format!("ferrata-relayerd-reorg-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let inbox = dir.join("inbox");
+        std::fs::create_dir_all(&inbox).unwrap();
+        std::fs::write(inbox.join("job-1.json"), b"{}").unwrap();
+        let lines = Arc::new(Mutex::new(Vec::<Value>::new()));
+        let captured = lines.clone();
+        let rpc = Rpc::new(0, 0).await; // only for daemon()'s fields; the provider is anvil's
+        let mut d = daemon(&rpc, "reorg", 1_000_000);
+        d.p = eth::signing_provider(&url, signer).unwrap();
+        d.r = Relayer { vault: Address::with_last_byte(0x42), me, accept_unpaid: false };
+        d.state = dir.clone();
+        d.chain_id = chain_id;
+        d.profit_margin_bps = None;
+        d.receipt_timeout = 3;
+        d.confirmations = 3;
+        d.sink = Arc::new(move |v| captured.lock().unwrap().push(v));
+        // Mined at once (automine), one block deep; no later block comes.
+        let input = Bytes::from_static(&[0xfe, 0x01]);
+        let first = d.send(input.clone(), "release", "release:0x01", Some("job-1.json"), None).await;
+        let error = first.expect_err("a release one block deep was booked (its job would go to done/)");
+        let reason = format!("{error:#}");
+        assert!(reason.contains("of --confirmations 3 deep") && relayer::temporary(&reason), "{reason}");
+        let hash = Inflight::load(&dir).unwrap().and_then(|f| f.hash).expect("kept in flight with its hash");
+        assert!(plain.get_transaction_receipt(hash).await.unwrap().is_some(), "it was mined");
+        assert!(!d.resolve_inflight(&inbox).await.unwrap(), "the next round waits for it to be deep enough");
+        assert!(lines.lock().unwrap().iter().any(|v| v["event"] == "inflight-confirming"));
+        assert!(inbox.join("job-1.json").exists() && !dir.join("done").join("job-1.json").exists());
+        // A reorganisation replaces its block with one without it (the chain as high as before).
+        let _: Value = plain.raw_request("anvil_reorg".into(), (1u64, Vec::<Value>::new())).await.unwrap();
+        assert!(plain.get_transaction_receipt(hash).await.unwrap().is_none(), "reorganised away");
+        // The next round: not mined, unknown, its nonce unspent: lost, sent again with its nonce, booked once deep.
+        d.receipt_timeout = 8;
+        let miner = plain.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(1_000)).await;
+            for _ in 0..2 {
+                let _: serde_json::Value = miner.raw_request("evm_mine".into(), ()).await.unwrap();
+            }
+        });
+        assert!(d.resolve_inflight(&inbox).await.unwrap(), "the record is resolved");
+        assert!(Inflight::load(&dir).unwrap().is_none());
+        assert!(dir.join("done").join("job-1.json").exists() && !inbox.join("job-1.json").exists(), "booked once");
+        let seen = lines.lock().unwrap().clone();
+        for event in ["inflight-lost", "inflight-resent", "job-done"] {
+            assert!(seen.iter().any(|v| v["event"] == event), "no {event} line: {seen:?}");
+        }
+        assert_eq!(plain.get_transaction_count(me).await.unwrap(), 1, "one transaction of the relayer's on the chain");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -2497,6 +2670,7 @@ mod tests {
             max_job_age: 60,
             wrap_command: None,
             receipt_timeout: 2,
+            confirmations: 1,
             chain_id: 31_337,
             replace_after: 180,
             max_fee_per_gas: 100_000_000_000,

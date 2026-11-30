@@ -631,7 +631,10 @@ own static rate; repeat per token). A plain-path transaction still pending after
 at its nonce with both fees 12.5% higher, within `--max-fee-per-gas`, even when a release's fee no longer covers it
 (logged `atALoss`; refusing it held every later duty). Every request to the endpoint fails after `--rpc-timeout` (30 s)
 and is retried as any failure of the endpoint's is; the receipt wait and the start-up are bounded in all by
-`--receipt-timeout` and `--startup-wait`, so an endpoint that takes a request and never answers holds no round. Through
+`--receipt-timeout` and `--startup-wait`, so an endpoint that takes a request and never answers holds no round. A job
+is booked (moved to `done/`) once its transaction is `--confirmations` deep (3 blocks, its own counted; 1 on a local
+anvil): until then its record stays in flight and nothing else is sent, and a transaction a reorganisation removes is
+sent again at its nonce, or found done on the vault. Through
 `--send-via logos`, `tx_sender_module` sets the fee fields and replaces nothing here. `--wrap-command <prover>` makes it wrap succinct receipts (§6.5); jobs must be written
 atomically (write `x.json.tmp`, then rename it to `x.json`: the daemon reads only `*.json`). `--unlocked <address>` lets
 a local anvil sign (tests and rehearsals only; refused unless the endpoint answers `anvil_nodeInfo`).
