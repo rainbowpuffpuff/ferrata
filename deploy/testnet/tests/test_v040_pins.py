@@ -932,6 +932,37 @@ class Gates(Temporary):
         info.write_text("commit " + "0" * 40 + "\n" + info.read_text().split("\n", 1)[1])
         self.assertIn("cannot be checked: it is not a commit of this repository", check(str(t), ferrata_sha) or "")
 
+    def test_clients_record_needs_internal_review_c8(self):
+        """The clients' build record's commit must have internal review C-8 in ferrata's source (the chain id required,
+        checked before each send and signed into it; lez-040-sec): the committed v040-box-builds-3, built at e93fe010
+        before it, is refused, also by the gate itself; a record built at this tree's HEAD passes; a commit unknown here
+        or no info.log is refused; a line missing from its function, or present only in another function, is refused."""
+        m = self.gates_module()
+        committed = m.chain_pin_problem(str(ROOT)) or ""
+        self.assertIn("was built at e93fe010", committed)
+        self.assertIn("does not have internal review C-8", committed)
+        empty = self.d / "c8-no-art"
+        empty.mkdir()
+        status, detail = m.gate_host_binaries(str(ROOT), SimpleNamespace(art=str(empty), scratch=str(self.d)))
+        self.assertEqual(status, "FAIL")
+        self.assertIn("does not have internal review C-8", detail)
+        t = self.d / "c8-record"
+        info = t / m.FERRATA_BUILD_INFO
+        info.parent.mkdir(parents=True)
+        head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True,
+                              check=True).stdout.strip()
+        info.write_text(f"commit {head}\n")
+        self.assertIsNone(m.chain_pin_problem(str(t)))
+        (rel, function, wanted), rest = m.CHAIN_PIN_SOURCE[0], m.CHAIN_PIN_SOURCE[1:]
+        for label, source in (("a line HEAD does not have", ((rel, function, wanted + ("let never = 0;",)),) + rest),
+                              ("the lines in another function", ((rel, "require_chain", wanted),) + rest)):
+            with self.subTest(case=label), mock.patch.object(m, "CHAIN_PIN_SOURCE", source):
+                self.assertIn("does not have internal review C-8", m.chain_pin_problem(str(t)) or "")
+        info.write_text("commit " + "0" * 40 + "\n")
+        self.assertIn("cannot be checked for internal review C-8", m.chain_pin_problem(str(t)) or "")
+        info.unlink()
+        self.assertIn("does not name the commit", m.chain_pin_problem(str(t)) or "")
+
     def test_build_steps_record(self):
         """The clients' build record's logs/steps.txt shows every build step exiting 0, then ALL PASSED (k29 L-2); a
         failed, skipped, missing or reordered step, a missing verdict or a missing log is refused, in the gate too."""

@@ -22,8 +22,9 @@ The exit status is 0 only when every gate passes; the network must not be moved 
                    seqnet-fund are regular ELF files whose sha256 a committed build record names, the clients' record's
                    logs/steps.txt shows each of its build steps exiting 0, then ALL PASSED, its logs/info.log records the
                    archive it built as `git archive` of its commit (the header's commit and the sha256) and the committed
-                   build.sh as the script that ran, gasdrop.bin is gasdrop_31, and `ferrata keys` of the recorded build
-                   prints v0.4.0's typed initial key (§3.8). Of these
+                   build.sh as the script that ran, its build commit's source has internal review C-8 (ferrata's chain
+                   pin), gasdrop.bin is gasdrop_31, and `ferrata keys` of the recorded build prints v0.4.0's typed
+                   initial key (§3.8). Of these
                    the host gets ferrata, ferrata-gasdrop, seqnet-fund and gasdrop.bin from them (deploy.sh bundle's
                    ART_DIR, provision.sh fetch); it builds its own ferrata-day1, ferrata-updater and attest-monitor from
                    the bundled source (build-ferrata: Rust builds embed their paths, so the host's are not compared with
@@ -334,7 +335,8 @@ def programs_dir_bridge(root, a, tag):
 
 
 # Committed records of the v0.4.0 host binaries' builds (sha256sum format, by file name): each staged binary must be one
-# of them. cli/results/v040-box-builds-3 is the clients' (built at e93fe010, after f06af1af); not -2 (built at 9917e26c,
+# of them. cli/results/v040-box-builds-3 is the clients' (built at e93fe010, after f06af1af but before internal review
+# C-8, so chain_pin_problem refuses it until a rebuild); not -2 (built at 9917e26c,
 # before the release-journal test compared the rc3 build's bytes) or -1 (its ferrata writes no release journal);
 # lez/results/v0.4.0/host-binaries.sha256 the updater's and the day-one tool's.
 HOST_RECORDS = ("cli/results/v040-box-builds-3/SHA256SUMS", "lez/results/v0.4.0/host-binaries.sha256")
@@ -412,6 +414,44 @@ def release_journal_problem(root, ferrata_sha, notes=None):
         return (f"cli/src/flow.rs at {commit[:8]} does not have {RELEASE_JOURNAL_TEST}'s exact rc3-bytes assertion "
                 f"({RELEASE_JOURNAL_ASSERTION}); rebuild and record the clients from a tree whose named test compares "
                 f"the literal expected bytes; {note}")
+    return None
+
+
+# Internal review C-8 (lez-040-sec): ferrata requires the chain id for its Ethereum commands, checks the endpoint's chain
+# immediately before each send and signs the transaction for that pinned chain. A clients record built from a tree
+# without it ships a ferrata that signs for whatever chain its endpoint answers. Its build commit's source (logs/info.log's
+# first line) must have these exact lines in these functions; like the release-journal check, the source decides, not
+# ancestry. v040-box-builds-3 was built at e93fe010, before C-8: refused until the clients are rebuilt.
+CHAIN_PIN_SOURCE = (
+    ("cli/src/eth.rs", "send", ("require_chain(p, expected_chain_id).await?;",
+                                "let pending = p.send_transaction(tx.with_chain_id(expected_chain_id))")),
+    ("cli/src/main.rs", "eth_side",
+     ('let want = need(&c.chain_id, "--chain-id (or FERRATA_CHAIN_ID: the expected Ethereum chain)")?;',)),
+)
+
+
+def chain_pin_problem(root):
+    """Whether the clients' build record's build commit has internal review C-8 in ferrata's source (CHAIN_PIN_SOURCE)."""
+    try:
+        lines = read(root, FERRATA_BUILD_INFO).splitlines()
+    except FileNotFoundError:
+        lines = []
+    built = re.fullmatch(r"commit ([0-9a-f]{40})", lines[0].strip()) if lines else None
+    if not built:
+        return f"{FERRATA_BUILD_INFO} does not name the commit the record was built at (its first line)"
+    commit, missing = built.group(1), []
+    for rel, function, wanted in CHAIN_PIN_SOURCE:
+        code, source = run(["git", "show", f"{commit}:{rel}"], timeout=60, cwd=GATES_REPO)
+        if code != 0:
+            return (f"{FERRATA_BUILD_INFO}'s commit {commit[:8]} cannot be checked for internal review C-8: it is not a "
+                    f"commit of this repository with readable {rel} (or git failed)")
+        body = re.search(rf"^(?:pub )?async fn {re.escape(function)}\(.*?^\}}$", source, re.M | re.S)
+        have = [line.strip() for line in body.group(0).splitlines()] if body else []
+        missing += [f"{rel} `{function}`: `{w}`" for w in wanted if not any(line.startswith(w) for line in have)]
+    if missing:
+        return (f"{os.path.dirname(FERRATA_BUILD_RECORD)} was built at {commit[:8]}, whose ferrata does not have "
+                f"internal review C-8 (the chain id required, checked before each send and signed into it; lez-040-sec): "
+                f"{'; '.join(missing)}; rebuild and record the clients from a tree that has it")
     return None
 
 
@@ -573,7 +613,7 @@ def gate_host_binaries(root, a):
             problems.append(f"no committed build record names {b} ({', '.join(HOST_RECORDS)})")
         elif sha256(path) not in records[b]:
             problems.append(f"{b} is not a recorded v0.4.0 build (its sha256 is in no record)")
-    for why in (build_steps_problem(root), build_archive_problem(root), build_script_problem(root)):
+    for why in (build_steps_problem(root), build_archive_problem(root), build_script_problem(root), chain_pin_problem(root)):
         if why:
             problems.append(why)
     guest = os.path.join(a.art, "gasdrop.bin")
