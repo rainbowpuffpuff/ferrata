@@ -143,8 +143,8 @@ jobs:
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
-            ${{ github.workspace }}/../tmp/artifact-attest-v0.4.0-rc3-build.tar
-            ${{ github.workspace }}/../tmp/artifact-attest-v0.4.0-rc3-build.tar.json
+            ${{ steps.build-key.outputs.dir }}/artifact-attest-v0.4.0-rc3-build.tar
+            ${{ steps.build-key.outputs.dir }}/artifact-attest-v0.4.0-rc3-build.tar.json
           key: ${{ steps.build-key.outputs.key }}
       - name: Build (the guests; LEZ rc3's sequencer, live driver, updater backend and day-one CLI; native archives checked)
         timeout-minutes: 170
@@ -154,8 +154,8 @@ jobs:
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
-            ${{ github.workspace }}/../tmp/artifact-attest-v0.4.0-rc3-build.tar
-            ${{ github.workspace }}/../tmp/artifact-attest-v0.4.0-rc3-build.tar.json
+            ${{ steps.build-key.outputs.dir }}/artifact-attest-v0.4.0-rc3-build.tar
+            ${{ steps.build-key.outputs.dir }}/artifact-attest-v0.4.0-rc3-build.tar.json
           key: ${{ steps.build-key.outputs.key }}
       - name: Sepolia finality update and the facts under its block (public endpoints, checked natively and for age)
         # The stage's own limit comes first: at most 12 fetches two minutes apart (about 42 min at worst).
@@ -231,8 +231,8 @@ jobs:
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
-            ${{ github.workspace }}/../tmp/artifact-attest-v0.4.0-build.tar
-            ${{ github.workspace }}/../tmp/artifact-attest-v0.4.0-build.tar.json
+            ${{ steps.build-key.outputs.dir }}/artifact-attest-v0.4.0-build.tar
+            ${{ steps.build-key.outputs.dir }}/artifact-attest-v0.4.0-build.tar.json
           key: ${{ steps.build-key.outputs.key }}
       - name: Build (the guests; LEZ v0.4.0's sequencer, live driver, updater backend and day-one CLI; native archives checked)
         timeout-minutes: 170
@@ -242,8 +242,8 @@ jobs:
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
-            ${{ github.workspace }}/../tmp/artifact-attest-v0.4.0-build.tar
-            ${{ github.workspace }}/../tmp/artifact-attest-v0.4.0-build.tar.json
+            ${{ steps.build-key.outputs.dir }}/artifact-attest-v0.4.0-build.tar
+            ${{ steps.build-key.outputs.dir }}/artifact-attest-v0.4.0-build.tar.json
           key: ${{ steps.build-key.outputs.key }}
       - name: Sepolia finality update and the facts under its block (public endpoints, checked natively and for age)
         # The stage's own limit comes first: at most 12 fetches two minutes apart (about 42 min at worst).
@@ -316,8 +316,8 @@ jobs:
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
-            ${{ github.workspace }}/../tmp/zone-v040/bundle.tar.zst
-            ${{ github.workspace }}/../tmp/zone-v040/bundle.tar.zst.json
+            ${{ steps.bundle-key.outputs.dir }}/zone-v040/bundle.tar.zst
+            ${{ steps.bundle-key.outputs.dir }}/zone-v040/bundle.tar.zst.json
           key: ${{ steps.bundle-key.outputs.key }}
       - name: Build LEZ v0.4.0's sequencer, wallet and node, and r0vm 3.1.0 (checkpoint/attestor/zone-bundle.sh)
         timeout-minutes: 150
@@ -331,8 +331,8 @@ jobs:
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
-            ${{ github.workspace }}/../tmp/zone-v040/bundle.tar.zst
-            ${{ github.workspace }}/../tmp/zone-v040/bundle.tar.zst.json
+            ${{ steps.bundle-key.outputs.dir }}/zone-v040/bundle.tar.zst
+            ${{ steps.bundle-key.outputs.dir }}/zone-v040/bundle.tar.zst.json
           key: ${{ steps.bundle-key.outputs.key }}
       # A private transfer proven on the runner's CPU: 140 s on the build box (e2e/runs/zone-v040-standalone-1/); a private
       # LEZ proof took 2,927 s on this runner class (scripts/ci/sequencer-attest.sh's header, run 45333224944).
@@ -426,8 +426,8 @@ jobs:
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
-            ${{ github.workspace }}/../tmp/artifact-v040-tools.tar
-            ${{ github.workspace }}/../tmp/artifact-v040-tools.tar.json
+            ${{ steps.tools-key.outputs.dir }}/artifact-v040-tools.tar
+            ${{ steps.tools-key.outputs.dir }}/artifact-v040-tools.tar.json
           key: ${{ steps.tools-key.outputs.key }}
       - name: The tools (the tag-independent pieces; the v0.4.0 tool, crown-driver and LEZ programs in a copy of the tree)
         timeout-minutes: 125
@@ -437,8 +437,8 @@ jobs:
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
-            ${{ github.workspace }}/../tmp/artifact-v040-tools.tar
-            ${{ github.workspace }}/../tmp/artifact-v040-tools.tar.json
+            ${{ steps.tools-key.outputs.dir }}/artifact-v040-tools.tar
+            ${{ steps.tools-key.outputs.dir }}/artifact-v040-tools.tar.json
           key: ${{ steps.tools-key.outputs.key }}
       # After the tools: in a run that builds both, sequencer-zone-v040 has usually saved the bundle by now.
       - name: LEZ v0.4.0's bundle from GitHub's cache (a run's build for the same key; used only as its stamp says)
@@ -446,8 +446,8 @@ jobs:
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
-            ${{ github.workspace }}/../tmp/zone-v040/bundle.tar.zst
-            ${{ github.workspace }}/../tmp/zone-v040/bundle.tar.zst.json
+            ${{ steps.bundle-key.outputs.dir }}/zone-v040/bundle.tar.zst
+            ${{ steps.bundle-key.outputs.dir }}/zone-v040/bundle.tar.zst.json
           key: ${{ steps.bundle-key.outputs.key }}
       # The same command and env as sequencer-zone-v040's build step: the bundle's key holds them (one key, one build).
       - name: LEZ v0.4.0's bundle (checkpoint/attestor/zone-bundle.sh, as sequencer-zone-v040 builds it)
@@ -460,8 +460,8 @@ jobs:
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
-            ${{ github.workspace }}/../tmp/zone-v040/bundle.tar.zst
-            ${{ github.workspace }}/../tmp/zone-v040/bundle.tar.zst.json
+            ${{ steps.bundle-key.outputs.dir }}/zone-v040/bundle.tar.zst
+            ${{ steps.bundle-key.outputs.dir }}/zone-v040/bundle.tar.zst.json
           key: ${{ steps.bundle-key.outputs.key }}
       - name: The round trip (the standalone sequencer; anvil forking Sepolia; every step asserted)
         timeout-minutes: 45
@@ -541,8 +541,8 @@ jobs:
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
-            ${{ github.workspace }}/../tmp/artifact-roundtrip-v0.4.0-rc1-build.tar
-            ${{ github.workspace }}/../tmp/artifact-roundtrip-v0.4.0-rc1-build.tar.json
+            ${{ steps.build-key.outputs.dir }}/artifact-roundtrip-v0.4.0-rc1-build.tar
+            ${{ steps.build-key.outputs.dir }}/artifact-roundtrip-v0.4.0-rc1-build.tar.json
           key: ${{ steps.build-key.outputs.key }}
       - name: Build (the vault, the guests, ci_zone, LEZ v0.4.0-rc1's standalone sequencer, crown-driver, the tool)
         timeout-minutes: 200
@@ -552,8 +552,8 @@ jobs:
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
-            ${{ github.workspace }}/../tmp/artifact-roundtrip-v0.4.0-rc1-build.tar
-            ${{ github.workspace }}/../tmp/artifact-roundtrip-v0.4.0-rc1-build.tar.json
+            ${{ steps.build-key.outputs.dir }}/artifact-roundtrip-v0.4.0-rc1-build.tar
+            ${{ steps.build-key.outputs.dir }}/artifact-roundtrip-v0.4.0-rc1-build.tar.json
           key: ${{ steps.build-key.outputs.key }}
       - name: Run (the standalone sequencer; anvil forking Sepolia; the round trip, every step asserted)
         timeout-minutes: 90

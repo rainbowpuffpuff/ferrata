@@ -17,8 +17,9 @@ build steps' run lines and `env:`), and for LEZ's bundle the node release LEZ's 
 URLs of the release assets its crates download unchecked serve. scripts/ci/test_artifact_cache.py derives each artifact's inputs from the
 build scripts and fails when the key leaves one out.
 
-  python3 -I scripts/ci/artifact_cache.py key NAME             key=<NAME>-<digest> on stdout (for $GITHUB_OUTPUT); the
-                                                               key in KEYS/NAME.key, its inputs in KEYS/NAME.inputs
+  python3 -I scripts/ci/artifact_cache.py key NAME             key=<NAME>-<digest> and dir=<tmp/ beside the repository,
+                                                               absolute> on stdout (for $GITHUB_OUTPUT); the key in
+                                                               KEYS/NAME.key, its inputs in KEYS/NAME.inputs
   python3 -I scripts/ci/artifact_cache.py inputs NAME          the inputs, one per line, as the key hashes them
   python3 -I scripts/ci/artifact_cache.py restore NAME FILE    exit 0 when FILE is a copy restored for this job's key
                                                                (FILE.json names KEYS/NAME.key and FILE's SHA-256);
@@ -442,6 +443,9 @@ def cmd_key(name: str) -> int:
     (d / f"{name}.key").write_text(key + "\n", encoding="utf-8")
     files = sum(1 for k, _ in entries if k.startswith("file "))
     print(f"key={key}")
+    # Where the build scripts keep the cached files (tmp/ beside the repository), as an absolute path without `..`:
+    # actions/cache refuses a path with `.` or `..` in it (it warns and saves nothing).
+    print(f"dir={(BESIDE / 'tmp').resolve()}")
     print(f"artifact_cache: {name}: {files} files and {len(entries) - files} other inputs -> {key}", file=sys.stderr)
     # Each kind of input's own digest (and the CPU's extensions in full): two runs whose keys differ show here which
     # kind of input differed. Printing only; the key is the digest above.

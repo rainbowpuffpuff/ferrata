@@ -504,8 +504,12 @@ class Wiring(unittest.TestCase):
                 self.assertEqual(save["with"]["path"], restore["with"]["path"])
                 self.assertEqual(str(save.get("if")), f"steps.{ident}-cache.outputs.cache-hit != 'true'")
                 f = files[art]
-                self.assertEqual([ln.strip() for ln in restore["with"]["path"].strip().splitlines()],
-                                 [f"${{{{ github.workspace }}}}/../tmp/{f}", f"${{{{ github.workspace }}}}/../tmp/{f}.json"])
+                # an absolute directory from the key step: actions/cache refuses a path with `.` or `..` (it warns,
+                # "Cache save failed.", and the step still succeeds: run 46443596165 saved nothing that way)
+                paths = [ln.strip() for ln in restore["with"]["path"].strip().splitlines()]
+                self.assertEqual(paths, [f"${{{{ steps.{ident}-key.outputs.dir }}}}/{f}",
+                                         f"${{{{ steps.{ident}-key.outputs.dir }}}}/{f}.json"])
+                self.assertFalse(any(re.search(r"(^|/)\.\.?(/|$)", p) for p in paths), paths)
                 self.assertNotIn("restore-keys", restore["with"])  # an exact key only
                 self.assertEqual(restore["uses"].split("@")[1], save["uses"].split("@")[1])
                 if art == "lez-v0.4.0-bundle":
@@ -770,6 +774,24 @@ class Tool(unittest.TestCase):
                 Path(str(f) + ".json").write_bytes(stamp.encode("latin-1"))
                 self.assertEqual(AC.cmd_restore("v040-tools", f), 1)
                 self.assertFalse(f.exists())
+
+    def test_the_key_step_names_an_absolute_directory(self):
+        keys = Path(os.environ["FERRATA_ARTIFACT_KEYS"])
+        import contextlib
+        import io
+        saved = AC.inputs
+        AC.inputs = lambda name: [("format", AC.FORMAT), ("artifact", name)]
+        try:
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(io.StringIO()):
+                AC.cmd_key("v040-tools")
+        finally:
+            AC.inputs = saved
+        lines = dict(ln.split("=", 1) for ln in buf.getvalue().splitlines())
+        self.assertEqual(set(lines), {"key", "dir"})
+        self.assertTrue(lines["dir"].startswith("/") and ".." not in lines["dir"].split("/"), lines["dir"])
+        self.assertEqual(Path(lines["dir"]), (AC.BESIDE / "tmp").resolve())
+        self.assertTrue((keys / "v040-tools.key").is_file())
 
     def test_the_key_of_an_artifact_is_its_inputs_digest(self):
         entries = [("format", AC.FORMAT), ("artifact", "x"), ("file a", "1")]
