@@ -70,7 +70,7 @@ local devnet with a real consensus layer: 64 interop validators, not Sepolia's).
 
 ```sh
 cast call "$VAULT" 'delta()(uint256)' --rpc-url "$SEPOLIA_RPC_URL"           # 3600: rule (B)'s wait, Δ
-cast call "$VAULT" 'nextLeafIndex()(uint64)' --rpc-url "$SEPOLIA_RPC_URL"     # the leaves so far
+LEAVES0="$(cast call "$VAULT" 'nextLeafIndex()(uint64)' --rpc-url "$SEPOLIA_RPC_URL" | awk '{print $1}')"; echo "$LEAVES0"   # the leaves so far
 cast call "$VAULT" 'finalState()(bytes32)' --rpc-url "$SEPOLIA_RPC_URL"       # the configuration's genesis state until a checkpoint is final
 "$D" status                                                               # the network's status.json: the LEZ head and the Sepolia instance's records advancing
 "$D" sh 'grep -o "\"maxGas\":[0-9]*" /var/log/ferrata/bridge-relayer.log | tail -n 1'   # the running relayer's ceiling: at least 1201645 (1300000: the unit's)
@@ -88,16 +88,28 @@ the rehearsals).
 ### 2.1 Deposit: **SENDS on Sepolia** (the depositor pays: the value and about 175,000-620,000 gas)
 
 ```sh
-ferrata deposit --denomination N --keystore me.json --password-file me.pass --send --yes
+ferrata deposit --denomination N --keystore me.json --password-file me.pass --send --yes | tee deposit.txt
+DEPOSIT_TX="$(sed -n 's/^sent: \(0x[0-9a-f]\{64\}\) in block [0-9]*$/\1/p' deposit.txt)"
+B="$(sed -n 's/^sent: 0x[0-9a-f]\{64\} in block \([0-9]*\)$/\1/p' deposit.txt)"
+cast receipt "$DEPOSIT_TX" --json --rpc-url "$SEPOLIA_RPC_URL" > deposit-receipt.json
+LEAF="$(jq -r --arg v "$(echo "$VAULT" | tr A-F a-f)" --arg t "$(cast keccak 'Deposit(address,uint64,uint64,address,uint256,bytes32)')" \
+  '.logs[] | select(.address == $v and .topics[0] == $t) | .data' deposit-receipt.json \
+  | xargs cast abi-decode 'f()(uint64,uint64,uint256,bytes32)' | sed -n 2p)"
+echo "deposit $DEPOSIT_TX, block $B, leaf $LEAF, status $(jq -r .status deposit-receipt.json)"   # status 0x1; LEAF at or above LEAVES0
 ```
 
 One transaction, the vault's `depositETH(denomIndex, commitment, index)` with the denomination and its fees as value.
-Keep what it prints: the transaction, its block `B`, the leaf index and the commitment.
+The CLI prints `sent: <transaction> in block <B>` once the receipt is in; the leaf index comes from the receipt's own
+`Deposit` event (its data: the depositor's count, the leaf index, the amount, the commitment). `LEAF` is at or above
+`LEAVES0`; above it only when another depositor's deposit came first, which changes nothing here (the CLI says so). Keep
+`deposit.txt` and `deposit-receipt.json`.
 
 ### 2.2 Sepolia finalizes block `B` (reads only)
 
 ```sh
-until [ "$(cast block finalized -f number --rpc-url "$SEPOLIA_RPC_URL")" -ge "$B" ]; do sleep 60; done
+case "$B" in ''|*[!0-9]*) echo "STOP: B is not a block number: '$B' (see deposit.txt)" ;; esac
+for i in $(seq 1 60); do F="$(cast block finalized -f number --rpc-url "$SEPOLIA_RPC_URL")"; [ "$F" -ge "$B" ] 2>/dev/null && break; sleep 60; done
+[ "$F" -ge "$B" ] 2>/dev/null && echo "block $B finalized (finalized head $F)" || echo "STOP: Sepolia has not finalized $B within an hour (finalized head: $F)"
 ```
 
 About 13 to 19 minutes (two epochs, when Sepolia finalizes normally). If Sepolia does not finalize, nothing below can
@@ -156,7 +168,8 @@ A private deposit waits for its claim delay, 1 to 12 hours drawn per deposit fro
 ### 2.6 Burn: **SENDS on LEZ** (the holder)
 
 ```sh
-env -u RISC0_DEV_MODE ferrata burn --amount 0.001 --recipient 0xRECIPIENT --bridge-program bridge.bin --send --yes
+RECIPIENT=0x...   # the Ethereum address the release pays (bound into the burn: the release cannot redirect it)
+env -u RISC0_DEV_MODE ferrata burn --amount 0.001 --recipient "$RECIPIENT" --bridge-program bridge.bin --send --yes
 ```
 
 ### 2.7 The checkpoint: **SENDS on Sepolia** (the relayer pays: `submitCandidate` about 375,000-730,000 gas, `finalizeAttested` about 220,000-845,000 gas)
@@ -184,7 +197,8 @@ the rc3 patch's lines write) and prints "its journal written to FILE.json"; use 
 here, after the burn, with the checkpoint final).
 
 ```sh
-ferrata release --input-out release.input     # the holder, after the release delay: release.input and release.json (sends nothing)
+ferrata release --input-out release.input | tee release-plan.txt   # the holder, after the release delay: release.input and release.json (sends nothing)
+NOUT="$(sed -n 's/^  NOut *\(0x[0-9a-f]\{64\}\)$/\1/p' release-plan.txt)"; echo "$NOUT"   # the release's nullifier
 # copy both files to the host (any path root reads), then:
 "$D" sh '/opt/ferrata/bin/ferrata-bridge-release /PATH/ON/HOST/release.input'
 ```
@@ -216,11 +230,31 @@ stages `releases` and `wraps`: `ferrata-e2e prove` with the `.json` as `--meta`,
 
 ### 2.9 Check (reads only)
 
+`RELEASE_TX` is the release's Ethereum transaction (the `tx` of the relayer's `job-done` line for it, §2.8; with
+`--self-send`, the hash `ferrata release ... --send` printed).
+
 ```sh
-cast call "$VAULT" 'nextLeafIndex()(uint64)' --rpc-url "$SEPOLIA_RPC_URL"
-cast receipt <release transaction> --rpc-url "$SEPOLIA_RPC_URL"            # status 1, the Release event
-cast call --from <relayer> "$VAULT" --data <the release's input> --rpc-url "$SEPOLIA_RPC_URL"   # again: NullifierAlreadyUsed
+cast call "$VAULT" 'nextLeafIndex()(uint64)' --rpc-url "$SEPOLIA_RPC_URL"         # above LEAF (by more only if others deposited since)
+cast receipt "$RELEASE_TX" --json --rpc-url "$SEPOLIA_RPC_URL" > release-receipt.json; jq -r .status release-receipt.json   # 0x1
+T="$(cast keccak 'Release(bytes32,address,address,uint256,address,uint256,bytes32)')"; V="$(echo "$VAULT" | tr A-F a-f)"
+jq -r --arg v "$V" --arg t "$T" '.logs[] | select(.address == $v and .topics[0] == $t) | .topics[1:][]' release-receipt.json   # NOut, the token, the recipient (32-byte words)
+jq -r --arg v "$V" --arg t "$T" '.logs[] | select(.address == $v and .topics[0] == $t) | .data' release-receipt.json \
+  | xargs cast abi-decode 'f()(uint256,address,uint256,bytes32)'                  # the amount, the relay fee's payee, the relay fee, the burn root
+cast call "$VAULT" 'nullifierUsed(bytes32)(bool)' "$NOUT" --rpc-url "$SEPOLIA_RPC_URL"   # true
+RB="$(jq -r .blockNumber release-receipt.json)"; python3 -I -c 'import sys; print(int(sys.argv[2].split()[0]) - int(sys.argv[1].split()[0]))' \
+  "$(cast balance "$RECIPIENT" --block $((RB - 1)) --rpc-url "$SEPOLIA_RPC_URL")" "$(cast balance "$RECIPIENT" --block $((RB)) --rpc-url "$SEPOLIA_RPC_URL")"   # wei the recipient gained in that block
+cast call "$VAULT" --data "$(cast tx "$RELEASE_TX" input --rpc-url "$SEPOLIA_RPC_URL")" --rpc-url "$SEPOLIA_RPC_URL" > replay.txt 2>&1; cat replay.txt
+grep -q -e "$(cast sig 'NullifierAlreadyUsed()')" -e NullifierAlreadyUsed replay.txt && echo "replay refused: NullifierAlreadyUsed" || echo "STOP: the replay did not fail with NullifierAlreadyUsed"
 ```
+
+What each must show (a status-1 receipt alone does not say that this burn paid this recipient): exactly one `Release`
+event of the vault, with the nullifier `NOUT` (§2.8's plan), the token 0 (ETH) and `RECIPIENT`, each as a 32-byte word;
+the amount the denomination, the payee the host relayer's address (`addresses.json`, §1; the holder's own with
+`--self-send`), the relay fee the plan's (0 with `--self-send`), and the burn root the checkpoint's (`burn_root` of
+§2.7's request); `nullifierUsed(NOUT)` true; the recipient's gain in that block what the plan said it receives (more or
+less only if something else paid it in the same block: then say so in the record). The replay sends the mined
+transaction's own calldata again (`cast tx ... input`; not `release.input`, which is the guest's input, not Ethereum
+calldata): only a `NullifierAlreadyUsed` revert (selector `0xcad2ae02`) is the expected result, any other error is not.
 
 Keep the transactions, the LEZ transactions and the relayer's and updater's logs as the zone runs keep theirs; a record
 of the run can follow `e2e/runs/zone-bridge-v040-realcl/` (its check holds the light-client files byte for byte to the
