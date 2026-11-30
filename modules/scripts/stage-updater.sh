@@ -26,12 +26,17 @@
 #   vendor/upstream/lez-<tag>/     the LEZ tree beside the repository (without target/ and .git),
 #                                  whose artifacts/ LEZ's own build scripts embed
 #   vendor/lbc/                    the prebuilt artifact of logos-blockchain-circuits that LEZ's node-side crates
-#                                  (the sequencer backend's) link and embed, the release their version names
-#                                  (rust-lib/.cargo/config.toml points LBC_ROOT_DIR at it; otherwise their build
-#                                  scripts download it into the user's cache: no network inside Nix's sandbox).
-#                                  Taken from that cache when it is there, else from the circuits' GitHub release
-#   vendor/rapidsnark/             rapidsnark's static libraries (RAPIDSNARK_LIB_DIR), the release rust-rapidsnark's
-#                                  build script would download (logos-blockchain-rust-rapidsnark, rapidsnark-pic-v0.0.8)
+#                                  (the sequencer backend's) link and embed, the release their version names,
+#                                  for the host platform (rust-lib/.cargo/config.toml points LBC_ROOT_DIR at it;
+#                                  otherwise their build scripts download it into the user's cache: no network inside
+#                                  Nix's sandbox). Taken from that cache when it is there, else from its GitHub release.
+#   vendor/rapidsnark/             rapidsnark's static libraries (RAPIDSNARK_LIB_DIR), from the same release for
+#                                  the host platform that rust-rapidsnark's download_rapidsnark.sh selects
+#
+# Hosts: linux-amd64 (Linux x86_64) and darwin-arm64 (macOS arm64). UPDATER_PLATFORM can name either
+# explicitly; by default it is derived from uname. The architecture-independent guest ELFs still have to be
+# built separately, as below. The workflow uses the same native assets as the pinned upstream build scripts:
+# logos-blockchain-circuits-vVERSION-macos-aarch64 and iden3's rapidsnark-macOS-arm64-vVERSION on a Mac.
 #
 # Needs the guests built (`cargo build --locked -p methods` in lez/, RISC0_HOME as lez/RESULTS.md says).
 # METHODS_RS=path picks the risc0-build output (methods.rs); default: the newest under lez/target.
@@ -46,9 +51,21 @@ spike=$(cd "$repo/.." && pwd)
 tag=$("$repo/lez/scripts/lez-select.sh" --show)
 lez_up="$spike/upstream/lez-$tag"
 commit=${FERRATA_COMMIT:-$(git -C "$repo" rev-parse --verify -q HEAD 2>/dev/null || echo unknown)}
-# Portable to macOS's userland (no find -printf; sha256sum where it exists, else shasum; bash 3.2). What it stages
-# is not: the circuits' and rapidsnark's prebuilt artifacts below are their linux-x86_64 releases, so the module
-# it stages builds for x86-64 Linux only (.github/workflows/macos.yml leaves it out).
+# Portable to macOS's userland (no find -printf; sha256sum where it exists, else shasum; bash 3.2).
+# Match rust-rapidsnark e91187f's download_rapidsnark.sh and the circuits builder's CARGO_CFG_TARGET_OS /
+# CARGO_CFG_TARGET_ARCH naming, rather than reusing Linux archives under a differently named package.
+platform=${UPDATER_PLATFORM:-}
+if [ -z "$platform" ]; then
+  case "$(uname -s):$(uname -m)" in
+    Linux:x86_64) platform=linux-amd64 ;;
+    Darwin:arm64|Darwin:aarch64) platform=darwin-arm64 ;;
+    *) echo "stage-updater.sh: unsupported host $(uname -s) $(uname -m); set UPDATER_PLATFORM=linux-amd64 or darwin-arm64" >&2; exit 2 ;;
+  esac
+fi
+case "$platform" in
+  linux-amd64|darwin-arm64) ;;
+  *) echo "stage-updater.sh: UPDATER_PLATFORM must be linux-amd64 or darwin-arm64 (not $platform)" >&2; exit 2 ;;
+esac
 if command -v sha256sum > /dev/null; then SHA256=(sha256sum); else SHA256=(shasum -a 256); fi
 r="$repo/modules/ferrata_updater_module/rust-lib"
 v="$r/vendor"
@@ -94,10 +111,25 @@ for f in $(cd "$repo" && ls crates/ferrata-spectests/fixtures/*/SHA256SUMS) brid
 done
 
 # The circuits' prebuilt artifact (rust-lib/.cargo/config.toml: LBC_ROOT_DIR), at the version of the circuits crates
-# the sequencer backend links (its lock), kept in the cache their build scripts use.
+# the sequencer backend links (its lock), kept in the cache their build scripts use. The exported standalone
+# repository must retain the host's path even though the tracked source's path is Linux's (or the previous host's).
 lbc_version=$(awk '/^name = "logos-blockchain-circuits-common"$/ {getline; gsub(/version = |"/, ""); print; exit}' "$repo/lez/updater/sequencer/Cargo.lock")
-lbc="logos-blockchain-circuits-v$lbc_version-linux-x86_64"
-grep -q "\"vendor/lbc/$lbc\"" "$r/.cargo/config.toml" || { echo "stage-updater.sh: rust-lib/.cargo/config.toml does not name $lbc" >&2; exit 1; }
+case "$platform" in
+  linux-amd64)
+    lbc="logos-blockchain-circuits-v$lbc_version-linux-x86_64"
+    rs="rapidsnark-linux-x86_64-pic-v0.0.8"
+    rs_base="https://github.com/logos-blockchain/logos-blockchain-rust-rapidsnark/releases/download/rapidsnark-pic-v0.0.8"
+    ;;
+  darwin-arm64)
+    lbc="logos-blockchain-circuits-v$lbc_version-macos-aarch64"
+    rs="rapidsnark-macOS-arm64-v0.0.8"
+    rs_base="https://github.com/iden3/rapidsnark/releases/download/v0.0.8"
+    ;;
+esac
+sed -E "s#^LBC_ROOT_DIR = .*#LBC_ROOT_DIR = { value = \"vendor/lbc/$lbc\", relative = true }#" \
+  "$r/.cargo/config.toml" > "$r/.cargo/config.toml.stage"
+mv "$r/.cargo/config.toml.stage" "$r/.cargo/config.toml"
+grep -Fq "\"vendor/lbc/$lbc\"" "$r/.cargo/config.toml" || { echo "stage-updater.sh: cannot set LBC_ROOT_DIR to $lbc" >&2; exit 1; }
 lbc_cache="${XDG_CACHE_HOME:-$HOME/.cache}/logos/blockchain"
 if [ ! -d "$lbc_cache/$lbc" ]; then
   mkdir -p "$lbc_cache"
@@ -111,13 +143,12 @@ cp -r "$lbc_cache/$lbc" "$v/lbc/"
 lbc_sum=$( (cd "$v/lbc" && find "$lbc" -type f | LC_ALL=C sort | xargs "${SHA256[@]}") | "${SHA256[@]}" | cut -d' ' -f1)
 # rapidsnark's static libraries, which logos-blockchain-circuits-prover links (static-rapidsnark): rust-rapidsnark's
 # build script reads ../RAPIDSNARK_VERSION from its git checkout and downloads them, unless RAPIDSNARK_LIB_DIR names
-# them (rust-lib/.cargo/config.toml); Nix vendors each crate alone, without that file. The version is the one of the
-# pinned rust-rapidsnark rev (e91187f: 0.0.8), the release its script downloads for x86_64 Linux.
+# them (rust-lib/.cargo/config.toml); Nix vendors each crate alone, without that file. These are the exact asset
+# names and repositories of download_rapidsnark.sh at the pinned rust-rapidsnark rev e91187f (version 0.0.8).
+# Linux needs Logos's PIC build; iden3's macOS archive is already suitable for its aarch64-apple-darwin target.
 rs_version=0.0.8
-rs="rapidsnark-linux-x86_64-pic-v$rs_version"
 if [ ! -d "$lbc_cache/$rs" ]; then
-  curl -fsSL -A ferrata-build -o "$lbc_cache/$rs.zip.part" \
-    "https://github.com/logos-blockchain/logos-blockchain-rust-rapidsnark/releases/download/rapidsnark-pic-v$rs_version/$rs.zip"
+  curl -fsSL -A ferrata-build -o "$lbc_cache/$rs.zip.part" "$rs_base/$rs.zip"
   (cd "$lbc_cache" && unzip -q -o "$rs.zip.part" && mv "$rs.zip.part" "$rs.zip")
 fi
 mkdir -p "$v/rapidsnark"
@@ -180,12 +211,12 @@ sum=$( (cd "$repo" && { for c in $crates; do find "$c/Cargo.toml" "$c/src" -type
         | LC_ALL=C sort | xargs "${SHA256[@]}") | "${SHA256[@]}" | cut -d' ' -f1)
 lez_rev=$(git -C "$lez_up" rev-parse --short HEAD 2>/dev/null || { [ "$tag" = v0.4.0-rc1 ] && echo "1806e87 (lez/RESULTS.md)"; } || echo unknown)
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' "$repo/lez/updater/Cargo.toml" | head -n 1)
-python3 -I - "$v/STAGED.json" "$version" "$commit" "$sum" "$lez_rev" "$v/ids.json" "$lbc" "$lbc_sum" "$rs" "$rs_sum" "$tag" <<'PY'
+python3 -I - "$v/STAGED.json" "$version" "$commit" "$sum" "$lez_rev" "$v/ids.json" "$lbc" "$lbc_sum" "$rs" "$rs_sum" "$tag" "$platform" <<'PY'
 import json, sys
-out, version, commit, s, lez, ids, lbc, lbc_sum, rs, rs_sum, tag = sys.argv[1:12]
-json.dump({"version": version, "commit": commit, "source_sha256": s, "lez": tag + " " + lez,
+out, version, commit, s, lez, ids, lbc, lbc_sum, rs, rs_sum, tag, platform = sys.argv[1:13]
+json.dump({"version": version, "commit": commit, "source_sha256": s, "platform": platform, "lez": tag + " " + lez,
            "guests": json.load(open(ids)), "circuits": {"artifact": lbc, "files_sha256": lbc_sum},
            "rapidsnark": {"artifact": rs, "files_sha256": rs_sum}},
           open(out, "w"), sort_keys=True)
 PY
-echo "stage-updater.sh: ferrata-updater $version into ferrata_updater_module, commit $commit, sources sha256 $sum, LEZ $lez_rev ($(du -sh "$v" | cut -f1))"
+echo "stage-updater.sh: ferrata-updater $version into ferrata_updater_module for $platform, commit $commit, sources sha256 $sum, LEZ $lez_rev ($(du -sh "$v" | cut -f1))"
