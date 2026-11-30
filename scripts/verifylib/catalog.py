@@ -533,9 +533,8 @@ def print_coverage(root: Path, rows: list, as_json: str | None = None) -> int:
     lines.append("any: at least one check; quick: an offline check of the quick tier (Python or Node, no toolchain);")
     lines.append("online: a read-only check against public endpoints; tests: a named test run with its toolchain.")
     lines.append("")
-    for key, v in cov.items():
-        if v["status"] in ("shown", "in part"):
-            lines.append(f"{key:14} {v['status']:8} quick: {', '.join(v['quick_offline']) or '-'}"
-                         f" | online: {', '.join(v['online']) or '-'} | tests: {len(v['tests'])}")
+    for key, v in cov.items():  # every row, whatever its status (not yet and waits on Logos rows have checks too)
+        lines.append(f"{key:14} {v['status']:8} quick: {', '.join(v['quick_offline']) or '-'}"
+                     f" | online: {', '.join(v['online']) or '-'} | tests: {len(v['tests'])}")
     print("\n".join(lines))
     return 0

@@ -470,6 +470,12 @@ class CommandLine(TamperCase):
         rc, out = cli("--coverage")
         self.assertEqual(rc, 0)
         self.assertIn("RFP-021 hard rows", out)
+        # one detail line per row of docs/requirements-status.md, every status (an evaluator's read, 30 November: the
+        # not-yet and waits-on-Logos rows were left out)
+        detail = [ln for ln in out.splitlines() if re.match(r"RFP-02[12] \S+ +(shown|in part|not yet|waits on Logos) ", ln)]
+        self.assertEqual(len(detail), len(ROWS), "--coverage prints every requirement row once")
+        for row in ROWS:
+            self.assertEqual(sum(1 for ln in detail if ln.startswith(row.key + " ")), 1, row.key)
 
 
 # ---- tamper tests, family by family ---------------------------------------------------------------------------------
