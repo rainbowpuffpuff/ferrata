@@ -8,6 +8,8 @@ Reads only, then starts (nothing is sent to Sepolia by this command; the service
      configuration gives for that vault (/var/lib/ferrata/bridge/params.json, ferrata-bridge-configure);
   2. the vault's deployment block (a binary search on eth_getCode), the events' first block for relayer and monitor;
   3. the watcher's and the relayer's Sepolia balances (a warning if one holds nothing: it could not send);
+     on LEZ v0.4.0, the checkpoint-fee recipient, and the relayer's gas ceiling for a release: a FERRATA_MAX_GAS line in
+     bridge.env below the padded gas of the vault's first release under Amsterdam's rules is refused (below);
   4. /etc/ferrata/bridge.env, then `systemctl enable --now` ferrata-bridge-relayer, -monitor and -prover.
 --dry: the checks only. The LEZ side's Init (pairing: the bridge program reads the vault's slot 2 under a finalized
 Sepolia header the zone's light-client instance holds) can only follow the vault (ferrata-bridge-lez-init).
@@ -27,6 +29,18 @@ CONFIG = os.path.join(BRIDGE_DIR, "config.json")  # crown-driver config-id: the 
 ADDRESSES = os.path.join(BRIDGE_DIR, "addresses.json")
 ENV = os.environ.get("FERRATA_BRIDGE_ENV", "/etc/ferrata/bridge.env")
 UNITS = ["ferrata-bridge-relayer.service", "ferrata-bridge-monitor.service", "ferrata-bridge-prover.service"]
+# The relayer's gas ceiling for a release (ferrata-relayer --max-gas, FERRATA_MAX_GAS): the node's estimate x 1.3 +
+# 20,000 must fit it, or the release is refused for good. The v0.4.0 vault's first release used 908,958 gas under
+# Amsterdam's rules, which Sepolia runs (e2e/runs/zone-bridge-v040-realcl/manifest.json, release-0); the relayer's own
+# default, 1,000,000, refuses it. Its unit sets 1,300,000 (ferrata-bridge-relayer.service); a FERRATA_MAX_GAS line in
+# bridge.env replaces that.
+FIRST_RELEASE_GAS = 908_958
+UNIT_MAX_GAS = 1_300_000
+
+
+def padded(gas):
+    """The gas limit ferrata-relayer sends a call with: the estimate x 1.3 + 20,000 (cli/src/relayerd.rs, with_gas)."""
+    return gas * 13 // 10 + 20_000
 
 
 def call(rpc, method, params):
@@ -69,6 +83,18 @@ def configured_prover():
                 if line.startswith("FERRATA_CHECKPOINT_PROVER="):
                     prover = line.split("=", 1)[1].strip()
     return prover
+
+
+def env_max_gas():
+    """The FERRATA_MAX_GAS of bridge.env (its last setting, as systemd reads the file), or None. The relayer's unit takes
+    it from that file only, never from this shell's environment."""
+    value = None
+    if os.path.isfile(ENV):
+        with open(ENV) as f:
+            for line in f:
+                if line.startswith("FERRATA_MAX_GAS="):
+                    value = line.split("=", 1)[1].strip()
+    return value
 
 
 def main():
@@ -122,6 +148,12 @@ def main():
         if not re.fullmatch(r"0x[0-9a-fA-F]{40}", prover) or int(prover, 16) == 0:
             stop("LEZ v0.4.0 requires FERRATA_CHECKPOINT_PROVER in the environment or bridge.env to be a nonzero "
                  f"20-byte address (0x and 40 hex digits), not {prover or 'unset'!r}")
+        need, max_gas = padded(FIRST_RELEASE_GAS), env_max_gas()
+        if max_gas is not None and (not re.fullmatch(r"[0-9]+", max_gas) or int(max_gas) < need):
+            stop(f"{ENV} sets FERRATA_MAX_GAS={max_gas!r}: the relayer would refuse the vault's first release (908,958 "
+                 f"gas under Amsterdam's rules, sent with a limit of up to {need}); remove the line (the relayer's unit "
+                 f"sets {UNIT_MAX_GAS}) or set a whole number of at least {need}")
+        out["relayer_max_gas"] = int(max_gas) if max_gas is not None else UNIT_MAX_GAS
     if a.dry:
         print(json.dumps({"ok": True, "dry": True, **out}))
         return

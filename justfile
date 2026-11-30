@@ -148,6 +148,7 @@ links:
     python3 -I scripts/test_lez040_decode.py
     python3 -I modules/scripts/test_stage_tag.py
     python3 -I deploy/testnet/tests/test_zone_keys.py && python3 -I deploy/testnet/tests/test_checkpoint_attestors.py
+    python3 -I deploy/testnet/tests/test_bridge_start.py && python3 -I deploy/testnet/tests/test_lez_import.py
     python3 -I deploy/testnet/tests/test_lez_tag.py && python3 -I deploy/testnet/tests/test_host_blocks.py && python3 -I deploy/testnet/tests/test_bridge_tag.py && python3 -I deploy/testnet/tests/test_gateway_tag.py && python3 -I deploy/testnet/tests/test_web_config.py && python3 -I deploy/testnet/tests/test_v040_pins.py && python3 -I deploy/testnet/tests/test_install_web.py
     python3 -I site/test_site.py --skip-freshness
     python3 -I scripts/ci/check-row-tests.py

@@ -1069,6 +1069,10 @@ jobs:
       # host, and the checkpoint builder taking t(n) attestations of one tip from the host's attestors (one key: as before).
       - name: The test network's further sequencer keys and t-of-n checkpoints (deploy/testnet/tests/test_zone_keys.py, test_checkpoint_attestors.py)
         run: python3 -I deploy/testnet/tests/test_zone_keys.py && python3 -I deploy/testnet/tests/test_checkpoint_attestors.py
+      # deploy/testnet/V040-LIVE-ROUNDTRIP.md: the bridge's start (the checkpoint-fee recipient, the relayer's gas ceiling
+      # for the vault's first v0.4.0 release) and the deposit-root importer's lock (one run at a time, timer or by hand).
+      - name: The bridge's start and the root importer's lock (deploy/testnet/tests/test_bridge_start.py, test_lez_import.py)
+        run: python3 -I deploy/testnet/tests/test_bridge_start.py && python3 -I deploy/testnet/tests/test_lez_import.py
       # The test network's scripts on either LEZ tag (deploy/testnet/lez-tag.sh: FERRATA_LEZ_TAG, v0.4.0-rc3 by default or
       # v0.4.0): the tag's values, the node's loopback configuration, the deployment settings' era, the genesis keys' form.
       # and the host's block readers (ferrata-status, ferrata-bridge-identity) on the blocks a v0.4.0 sequencer served in a

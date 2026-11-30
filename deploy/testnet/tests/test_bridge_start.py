@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""V040-REDEPLOY §3.7: ferrata-bridge-start preserves the checkpoint-fee recipient.
+"""V040-REDEPLOY §3.7: ferrata-bridge-start preserves the checkpoint-fee recipient, and on a v0.4.0 host refuses a
+relayer gas ceiling (bridge.env's FERRATA_MAX_GAS) below the padded gas of the vault's first release (V040-LIVE-ROUNDTRIP
+§1).
 
 Run: python3 -I deploy/testnet/tests/test_bridge_start.py
 Scratch stays in .scratch/ (as the other tests here); JSON-RPC is a loopback stand-in and systemctl is a PATH stub.
@@ -198,6 +200,48 @@ fi
         self.assertTrue(json.loads(result.stdout)["ok"])
         self.assertEqual(self.env_file.read_text(), f"FERRATA_CHECKPOINT_PROVER={PROVER}\n")
         self.assertFalse(self.systemctl_log.exists())
+
+    def test_a_relayer_gas_ceiling_below_the_first_release_is_refused(self):
+        # A second reviewer of V040-LIVE-ROUNDTRIP.md, H1: the relayer pads a release's estimate (x 1.3 + 20,000) and
+        # refuses it above FERRATA_MAX_GAS; the vault's first release under Amsterdam's rules (908,958 gas) needs
+        # 1,201,645. A bridge.env line below that is refused before anything starts; none means the unit's 1,300,000.
+        need = 908_958 * 13 // 10 + 20_000
+        self.assertEqual(need, 1_201_645)
+        for label, value in (("the relayer's own default", "1000000"), ("one gas short", str(need - 1)),
+                             ("not a whole number", "1.3e6"), ("empty", "")):
+            with self.subTest(case=label):
+                self.env_file.write_text(f"FERRATA_CHECKPOINT_PROVER={PROVER}\nFERRATA_MAX_GAS={value}\n")
+                before = self.env_file.read_text()
+                result = self.start("--dry")
+                self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+                report = json.loads(result.stdout)
+                self.assertFalse(report["ok"])
+                self.assertIn("FERRATA_MAX_GAS", report["stop"])
+                self.assertIn(str(need), report["stop"])
+                self.assertEqual(self.env_file.read_text(), before)
+                self.assertFalse(self.systemctl_log.exists())
+        # The last line counts (systemd reads the file so): a low line followed by an adequate one passes.
+        for lines, effective in (("", 1_300_000), (f"FERRATA_MAX_GAS={need}\n", need),
+                                 ("FERRATA_MAX_GAS=900000\nFERRATA_MAX_GAS=1500000\n", 1_500_000)):
+            with self.subTest(lines=lines):
+                self.env_file.write_text(f"FERRATA_CHECKPOINT_PROVER={PROVER}\n{lines}")
+                result = self.start("--dry")
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(json.loads(result.stdout)["relayer_max_gas"], effective)
+        # Started for real, the operator's line stays in bridge.env (it is not one of the lines the start manages).
+        self.env_file.write_text(f"FERRATA_CHECKPOINT_PROVER={PROVER}\nFERRATA_MAX_GAS=1400000\n")
+        result = self.start()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("FERRATA_MAX_GAS=1400000", self.env_file.read_text().splitlines())
+        self.assertIn("enable --now ferrata-bridge-relayer.service", self.systemctl_log.read_text())
+
+    def test_an_rc3_host_is_not_held_to_the_v040_ceiling(self):
+        # The check is the v0.4.0 vault's: an rc3 host starts as before, whatever bridge.env says.
+        self.env["FERRATA_LEZ_TAG"] = "v0.4.0-rc3"
+        self.env_file.write_text("FERRATA_MAX_GAS=1000000\n")
+        result = self.start("--dry")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertNotIn("relayer_max_gas", json.loads(result.stdout))
 
 
 if __name__ == "__main__":

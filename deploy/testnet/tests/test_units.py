@@ -77,8 +77,35 @@ for name in sorted(p.name for p in UNITS.glob("ferrata-bridge-*.service")):
     check(f"{name}: sandboxed (hides /var/lib/ferrata but its own paths, or writes only its ReadWritePaths)",
           hidden or write_limited, f"{u.get('TemporaryFileSystem')} {u.get('ProtectSystem')} {u.get('ReadWritePaths')}")
 
-# Every log a unit appends to is created by install.sh owned by the user logrotate runs as.
+# The relayer's gas ceiling for a release (a second reviewer of V040-LIVE-ROUNDTRIP.md, H1): ferrata-relayer pads a
+# release's estimate (x 1.3 + 20,000) and refuses it above --max-gas (FERRATA_MAX_GAS). The unit's default must admit
+# the v0.4.0 vault's first release as the real-consensus-layer run mined it under Amsterdam's rules, which Sepolia runs;
+# the relayer's own default (1,000,000) does not. Read from the record, the relayer's source and ferrata-bridge-start.
+import json  # noqa: E402
 import re  # noqa: E402
+ROOT = HERE.parents[2]
+mined = json.loads((ROOT / "e2e/runs/zone-bridge-v040-realcl/manifest.json").read_text())["stages"]["release-0"]
+first_release = int(mined[0]["gasUsed"], 16) if len(mined) == 1 and mined[0].get("status") == "0x1" else None
+check("the record holds the vault's first v0.4.0 release under Amsterdam's rules: one mined, status 1",
+      first_release is not None, str(mined)[:200])
+relayerd = (ROOT / "cli/src/relayerd.rs").read_text()
+check("ferrata-relayer reads its ceiling from FERRATA_MAX_GAS and pads an estimate by x 13 / 10 + 20,000",
+      'env = "FERRATA_MAX_GAS"' in relayerd and re.search(
+          r"\.checked_mul\(13\)\s*\.and_then\(\|n\| n\.checked_div\(10\)\)\s*\.and_then\(\|n\| n\.checked_add\(20_000\)\)",
+          relayerd) is not None)
+need = (first_release or 0) * 13 // 10 + 20_000
+unit_env = dict(v.split("=", 1) for line in relayer.get("Environment", []) for v in shlex.split(line))
+unit_max = int(unit_env["FERRATA_MAX_GAS"]) if unit_env.get("FERRATA_MAX_GAS", "").isdigit() else 0
+check(f"the relayer's unit sets FERRATA_MAX_GAS at or above the first release's padded limit ({need:,})",
+      first_release is not None and unit_max >= need, f"FERRATA_MAX_GAS {unit_env.get('FERRATA_MAX_GAS')!r}")
+check("bridge.env can still replace it (EnvironmentFile= overrides Environment=)",
+      relayer.get("EnvironmentFile") == ["/etc/ferrata/bridge.env"])
+start = (HERE.parent / "host" / "bin" / "ferrata-bridge-start").read_text()
+consts = {k: int(v.replace("_", "")) for k, v in re.findall(r"^(FIRST_RELEASE_GAS|UNIT_MAX_GAS) = ([0-9_]+)$", start, re.M)}
+check("ferrata-bridge-start holds bridge.env to the same release and names the unit's ceiling",
+      consts == {"FIRST_RELEASE_GAS": first_release, "UNIT_MAX_GAS": unit_max}, f"{consts}")
+
+# Every log a unit appends to is created by install.sh owned by the user logrotate runs as.
 install = (HERE.parent / "install.sh").read_text()
 m = re.search(r'LOGS="([^"]*)"', install)
 listed = set(m.group(1).split()) if m else set()

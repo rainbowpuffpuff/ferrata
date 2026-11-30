@@ -233,6 +233,13 @@ the claim's own `sendTransaction` through `/rpc` is in the access log with its a
 - `python3 -I deploy/testnet/tests/test_checkpoint_parent.py`: `ferrata-bridge-checkpoint`'s parent, its refusal to
   stack candidates and to build when the vault's `finalState` cannot be read, against a stand-in Sepolia endpoint;
   `--rebuild` with a stand-in `realblocks-crown` (its copy kept where no parent is chosen from).
+- `python3 -I deploy/testnet/tests/test_bridge_start.py`: `ferrata-bridge-start` against a stand-in Sepolia endpoint and
+  a stubbed systemctl: the operator's bridge.env lines kept, the v0.4.0 checkpoint-fee recipient required and saved, an
+  old vault's relayer and watcher state moved aside, and a relayer gas ceiling below the padded gas of the v0.4.0
+  vault's first release refused.
+- `python3 -I deploy/testnet/tests/test_lez_import.py`: `ferrata-bridge-lez-import`'s lock with a stand-in day-one tool:
+  the timer's run (`--wait 0`) does nothing while another run holds it, a run by hand waits for it, and a second run
+  leaves the first one's signed-transaction directory alone.
 - `deploy/testnet/checkpoint-chain/build.sh SRC`: realblocks' `tests/chained.rs` (two chained checkpoints end at the
   state of one over the same blocks); with `FERRATA_LEZ_TAG=v0.4.0`, the test and the build with checkpoint/'s feature
   `lez-0-4-0` (`deploy/testnet/tests/test_bridge_tag.py`'s `ChainBuildTag`; the tool prints its layout).

@@ -35,11 +35,22 @@ local devnet with a real consensus layer: 64 interop validators, not Sepolia's).
   (`ferrata-bridge-keys` made it; `/var/lib/ferrata/bridge/addresses.json`) about **0.03 Sepolia ETH** (the checkpoint's two transactions and the release; the
   vault pays the relay fee back with the release); the LEZ operator's and the updater's accounts funded as §3.6 says
   (LEZ fees, not Sepolia ETH).
+- The relayer's gas ceiling for a release: the relayer sends a release with the node's estimate × 1.3 + 20,000 as its
+  gas limit and refuses it, for good, when that is above `FERRATA_MAX_GAS` (`cli/src/relayerd.rs`, `with_gas`). The
+  vault's first release under Amsterdam's rules used 908,958 gas (§3), so it needs a ceiling of at least 1,201,645; the
+  relayer's own default, 1,000,000, refuses it. The relayer's unit sets 1,300,000
+  (`host/systemd/ferrata-bridge-relayer.service`), a `FERRATA_MAX_GAS` line in `/etc/ferrata/bridge.env` replaces that,
+  and `ferrata-bridge-start` refuses one below 1,201,645 (its report names the ceiling as `relayer_max_gas`). §2.0 reads
+  the ceiling the running relayer took.
 - That CLI writes the release's journal file beside its input (step 2.8); `v040-gates.py --only host-binaries` refuses a
   `ferrata` that does not.
 - On the workstation: `D=deploy/testnet/deploy.sh` (as in V040-REDEPLOY.md), `SEPOLIA_RPC_URL` (a public Sepolia
   endpoint), `VAULT` (the vault's address), the depositor's keystore and password files (read by the CLI; never on a
-  command line).
+  command line). A shell without `RISC0_DEV_MODE`: the rehearsals' harnesses set it (`e2e/seqnet/common.sh` unsets it
+  for its real proofs), and a wallet under it makes fake receipts for the private claim and burn, which the test
+  network's sequencer refuses (it runs without dev mode: `ferrata-devmode-check`, V040-REDEPLOY.md §3.5). The claim
+  and burn below run under `env -u RISC0_DEV_MODE` all the same. A working directory only the owner can read, under
+  `umask 077` (§2.0): every file the steps write goes there, and one of them, `release.input` (§2.8), is private.
 
 ## 2. The round trip
 
@@ -55,33 +66,69 @@ local devnet with a real consensus layer: 64 interop validators, not Sepolia's).
 | 2.7 the checkpoint | the host (prover, relayer) | **Sepolia: `submitCandidate`, then `finalizeAttested` after Δ** | ≤ 0.0016 at 1 gwei (the relayer) |
 | 2.8 the release | the holder's input, the host's prover and relayer | **Sepolia: `release`** | ≤ 0.00091 at 1 gwei (the relayer; the vault pays it the relay fee) |
 | 2.9 check | workstation | nothing | 0 |
+| 2.10 keep the record | workstation, host | nothing | 0 |
 
 ### 2.0 Pre-flight (reads only)
 
 ```sh
+umask 077; mkdir -p ~/ferrata-live-v040 && chmod 700 ~/ferrata-live-v040 && cd ~/ferrata-live-v040   # the run's files: the owner's only
 cast call "$VAULT" 'delta()(uint256)' --rpc-url "$SEPOLIA_RPC_URL"           # 3600: rule (B)'s wait, Δ
-cast call "$VAULT" 'nextLeafIndex()(uint64)' --rpc-url "$SEPOLIA_RPC_URL"     # the leaves so far
+LEAVES0="$(cast call "$VAULT" 'nextLeafIndex()(uint64)' --rpc-url "$SEPOLIA_RPC_URL" | awk '{print $1}')"; echo "$LEAVES0"   # the leaves so far
 cast call "$VAULT" 'finalState()(bytes32)' --rpc-url "$SEPOLIA_RPC_URL"       # the configuration's genesis state until a checkpoint is final
 "$D" status                                                               # the network's status.json: the LEZ head and the Sepolia instance's records advancing
+"$D" sh 'grep -o "\"maxGas\":[0-9]*" /var/log/ferrata/bridge-relayer.log | tail -n 1'   # the running relayer's ceiling: at least 1201645 (1300000: the unit's)
 ferrata deposit --denomination N --from 0xDEPOSITOR                         # a dry run: the denomination, the fees, the call and its gas
+[ -z "${RISC0_DEV_MODE:-}" ] && echo "proving: real (RISC0_DEV_MODE unset)" || echo "STOP: unset RISC0_DEV_MODE"
 ```
+
+The relayer writes its settings, `maxGas` among them, in the first line of every start. A ceiling below 1,201,645
+refuses the release at step 2.8: fix it before the deposit (§1; then `systemctl restart ferrata-bridge-relayer` and read
+it again).
 
 `N` is the index of the smallest denomination the vault registered for ETH (the dry run prints its amount; 0.001 ETH in
 the rehearsals).
 
+A LEZ send's hash is not its result: the CLI prints `sent: HASH` when the wallet has submitted it, and a transaction can
+still be left out or applied as reverted. Every LEZ send below is followed by `wait_lez`, which asks the sequencer for
+the transaction's receipt (`getTransactionReceipt`, which the network's gateway serves on v0.4.0) for at most 30 minutes
+and goes on only on `"success": true`:
+
+```sh
+lez_receipt() { curl -fsS -m 20 -H 'content-type: application/json' --data "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"getTransactionReceipt\",\"params\":[\"${1#0x}\"]}" "$FERRATA_SEQUENCER" | jq -c .result; }
+wait_lez() {   # HASH LABEL: the receipt within 30 minutes, then applied or STOP
+  local i r=null
+  for i in $(seq 1 90); do r="$(lez_receipt "$1")"; [ -n "$r" ] && [ "$r" != null ] && break; sleep 20; done
+  echo "$2 ${1#0x}: $r" | tee -a lez-receipts.txt
+  [ "$(printf '%s' "$r" | jq -r .success 2>/dev/null)" = true ] && echo "$2 applied" || echo "STOP: $2 not applied (no receipt within 30 minutes, or success false)"
+}
+lez_sent() { sed -n 's/^sent: \(0x\)\{0,1\}\([0-9a-f]\{64\}\)$/\2/p' "$1" | tail -n 1; }   # FILE: the hash a ferrata command printed
+```
+
 ### 2.1 Deposit: **SENDS on Sepolia** (the depositor pays: the value and about 175,000-620,000 gas)
 
 ```sh
-ferrata deposit --denomination N --keystore me.json --password-file me.pass --send --yes
+ferrata deposit --denomination N --keystore me.json --password-file me.pass --send --yes | tee deposit.txt
+DEPOSIT_TX="$(sed -n 's/^sent: \(0x[0-9a-f]\{64\}\) in block [0-9]*$/\1/p' deposit.txt)"
+B="$(sed -n 's/^sent: 0x[0-9a-f]\{64\} in block \([0-9]*\)$/\1/p' deposit.txt)"
+cast receipt "$DEPOSIT_TX" --json --rpc-url "$SEPOLIA_RPC_URL" > deposit-receipt.json
+LEAF="$(jq -r --arg v "$(echo "$VAULT" | tr A-F a-f)" --arg t "$(cast keccak 'Deposit(address,uint64,uint64,address,uint256,bytes32)')" \
+  '.logs[] | select(.address == $v and .topics[0] == $t) | .data' deposit-receipt.json \
+  | xargs cast abi-decode 'f()(uint64,uint64,uint256,bytes32)' | sed -n 2p)"
+echo "deposit $DEPOSIT_TX, block $B, leaf $LEAF, status $(jq -r .status deposit-receipt.json)"   # status 0x1; LEAF at or above LEAVES0
 ```
 
 One transaction, the vault's `depositETH(denomIndex, commitment, index)` with the denomination and its fees as value.
-Keep what it prints: the transaction, its block `B`, the leaf index and the commitment.
+The CLI prints `sent: <transaction> in block <B>` once the receipt is in; the leaf index comes from the receipt's own
+`Deposit` event (its data: the depositor's count, the leaf index, the amount, the commitment). `LEAF` is at or above
+`LEAVES0`; above it only when another depositor's deposit came first, which changes nothing here (the CLI says so). Keep
+`deposit.txt` and `deposit-receipt.json`.
 
 ### 2.2 Sepolia finalizes block `B` (reads only)
 
 ```sh
-until [ "$(cast block finalized -f number --rpc-url "$SEPOLIA_RPC_URL")" -ge "$B" ]; do sleep 60; done
+case "$B" in ''|*[!0-9]*) echo "STOP: B is not a block number: '$B' (see deposit.txt)" ;; esac
+for i in $(seq 1 60); do F="$(cast block finalized -f number --rpc-url "$SEPOLIA_RPC_URL")"; [ "$F" -ge "$B" ] 2>/dev/null && break; sleep 60; done
+[ "$F" -ge "$B" ] 2>/dev/null && echo "block $B finalized (finalized head $F)" || echo "STOP: Sepolia has not finalized $B within an hour (finalized head: $F)"
 ```
 
 About 13 to 19 minutes (two epochs, when Sepolia finalizes normally). If Sepolia does not finalize, nothing below can
@@ -94,46 +141,123 @@ instance: `Open` with the update, `Miller`, `Finish`. This is the step that uses
 checks the update's aggregate signature by the committee the instance holds. Wait until the instance's newest record
 is at or above `B` (`"$D" status`, or the updater's journal).
 
-### 2.4 The deposit root on LEZ: **SENDS on LEZ** (the operator; LEZ fees)
+### 2.4 The deposit root on LEZ: **SENDS on LEZ** (the operator's key; LEZ fees)
+
+`ferrata-bridge-lez-import` reads the vault's slots 0 and 1 with `eth_getProof` at the instance's newest record (public
+endpoints), checks them natively as the program will, and sends `ImportRoot` to root(cid, n); with `--fees`, ETH's fees
+known up to the vault's leaf count, which the claim needs too. The importer timer (`ferrata-bridge-import.timer`, every
+10 minutes, enabled with the bridge's units) runs both on its own. Let it, and wait (at most 55 minutes, inside the host
+command's hour) until both cover the deposit's leaf `LEAF` (§2.1):
 
 ```sh
-"$D" sh '/opt/ferrata/bin/ferrata-bridge-lez-import --wait 1800'          # a dry run: every check, nothing sent
-"$D" sh '/opt/ferrata/bin/ferrata-bridge-lez-import --send --wait 1800'   # SENDS: the bridge program's ImportRoot to root(cid, n)
+"$D" sh 'L=/var/log/ferrata/bridge-import.log; for i in $(seq 1 55); do r=$(sed -n "s/^done: bridge-import at leaf count \([0-9]*\) .*/\1/p" $L | tail -n 1); f=$(sed -n "s/^done: bridge-fees at leaf count \([0-9]*\) .*/\1/p" $L | tail -n 1); [ "${r:-0}" -gt '"$LEAF"' ] && [ "${f:-0}" -gt '"$LEAF"' ] && break; sleep 60; done; echo "root to leaf count ${r:-none}, fees to ${f:-none}"; cat /var/lib/ferrata/bridge/lez-import/bridge-import-n$r/tx/bridge-import/*.result.json /var/lib/ferrata/bridge/lez-import/bridge-fees-n$f/tx/bridge-fees/*.result.json'
 ```
 
-It reads the vault's slots 0 and 1 with `eth_getProof` at the instance's newest record (public endpoints), checks them
-natively as the program will, and sends `ImportRoot`. The importer timer does the same on its own.
+Both leaf counts above `LEAF` and both results `"status": "applied"` (each result names its LEZ transaction's hash and
+block; keep them), and the sequencer agrees (`wait_lez <hash> import-root`, `wait_lez <hash> import-fees`, each
+printing `applied`): the deposit is importable. Neither within the 55 minutes: check that Sepolia finalized `B` (§2.2) and
+the instance's newest record (§2.3) before running it again.
+
+To import by hand instead (a demonstration of the step), stop the timer first and let a run of it that is under way end
+(it is not killed: a run cut between its send and its record leaves the next one to find out what applied), keep it
+stopped through the sends and their results, and start it again after:
+
+```sh
+"$D" sh 'systemctl stop ferrata-bridge-import.timer; for i in $(seq 1 70); do systemctl is-active --quiet ferrata-bridge-import.service || break; sleep 10; done; systemctl is-active ferrata-bridge-import.service || true'   # must print inactive
+"$D" sh '/opt/ferrata/bin/ferrata-bridge-lez-import --wait 1800'                 # a dry run: every check, nothing sent
+"$D" sh '/opt/ferrata/bin/ferrata-bridge-lez-import --send --wait 1800'          # SENDS: the bridge program's ImportRoot to root(cid, n)
+"$D" sh '/opt/ferrata/bin/ferrata-bridge-lez-import --fees --send --wait 1800'   # SENDS: ETH's fees known to the leaf count
+"$D" sh 'systemctl start ferrata-bridge-import.timer'
+```
+
+Each send ends with `done: ... at leaf count n (store ...)` and the store's `tx/*/00.result.json`, as above. The script
+holds one lock per host for each run (`/var/lib/ferrata/bridge/lez-import`): a timer run that comes while a run by hand
+holds it does nothing, and a run by hand that comes during a timer run waits for it, so two runs never share the
+signed-transaction directory or send one root twice under the operator's key.
 
 ### 2.5 Claim: **SENDS on LEZ** (the holder)
 
 ```sh
-ferrata claim --bridge-program bridge.bin                    # a dry run: the oldest claimable deposit past its delay
-ferrata claim --bridge-program bridge.bin --send --yes      # SENDS: a private claim (its fee in the proof or by a relayer)
+env -u RISC0_DEV_MODE ferrata claim --bridge-program bridge.bin | tee claim-plan.txt   # a dry run: the oldest claimable deposit past its delay
+CLAIM_FROM="$(sed -n 's/.*from Ethereum block \([0-9]*\).*/\1/p' claim-plan.txt | head -n 1)"; echo "claimable from Sepolia block $CLAIM_FROM"
 ```
 
-A private deposit waits for its claim delay, 1 to 12 hours drawn per deposit from the seed (`cli/README.md`);
-`ferrata claim` says when.
+A private deposit waits for its claim delay, 1 to 12 hours drawn per deposit from the seed (`cli/README.md`): while it
+holds, the dry run refuses with `held by your claim delay` and names the block `CLAIM_FROM`. Wait until Sepolia's head
+is there (at most 13 hours), then run the dry run again: it must go through (the deposit to your private account, under
+root(cid, n) with n above `LEAF`) before the send:
+
+```sh
+case "$CLAIM_FROM" in ''|*[!0-9]*) echo "STOP: claim-plan.txt names no claim block (read it: not imported yet?)" ;;
+  *) for i in $(seq 1 800); do [ "$(cast block-number --rpc-url "$SEPOLIA_RPC_URL")" -ge "$CLAIM_FROM" ] 2>/dev/null && break; sleep 60; done ;; esac
+env -u RISC0_DEV_MODE ferrata claim --bridge-program bridge.bin | tee claim-plan-2.txt   # the dry run again: not held now
+env -u RISC0_DEV_MODE ferrata claim --bridge-program bridge.bin --send --yes | tee claim.txt   # SENDS: a private claim (its fee in the proof or by a relayer)
+wait_lez "$(lez_sent claim.txt)" claim
+ferrata recover | tee recover-claim.txt     # leaf LEAF: claimed; its holding on the private account the claim named
+```
+
+Do not burn before `claim applied` and `recover` showing leaf `LEAF` claimed and its holding: a burn built from the
+state before the claim fails.
 
 ### 2.6 Burn: **SENDS on LEZ** (the holder)
 
+The recipient and the amount are bound into the burn's note: once it is applied, the checkpoint and the release pay
+exactly that address, and nothing redirects them. So the burn, alone among the holder's sends here, is planned first
+with the same arguments and checked against what was meant before it is sent:
+
 ```sh
-ferrata burn --amount 0.001 --recipient 0xRECIPIENT --bridge-program bridge.bin --send --yes
+RECIPIENT=0x...   # the Ethereum address the release pays, written down before this step
+env -u RISC0_DEV_MODE ferrata burn --amount 0.001 --recipient "$RECIPIENT" --bridge-program bridge.bin | tee burn-plan.txt   # a dry run: nothing proven or sent
+grep -iF "recipient    $RECIPIENT on Ethereum" burn-plan.txt && grep -F "amount       0.001 ETH from your private" burn-plan.txt   # both found
+BURN_I="$(sed -n 's/.* burn counter \([0-9]*\)$/\1/p' burn-plan.txt)"; echo "burn counter $BURN_I"
 ```
+
+Read the rest of the plan too: the bridge program is `FERRATA_BRIDGE_ACCOUNT`, the burn proven locally (private), the
+fee payer as meant, and what the recipient receives through a relayer (§2.8 checks that figure). Then the same command
+with `--send --yes`, and the sent burn must be the planned one:
+
+```sh
+env -u RISC0_DEV_MODE ferrata burn --amount 0.001 --recipient "$RECIPIENT" --bridge-program bridge.bin --send --yes | tee burn.txt
+diff <(sed -n '/^burn on LEZ/,/^public:/p' burn-plan.txt) <(sed -n '/^burn on LEZ/,/^public:/p' burn.txt) && echo "sent as planned"
+wait_lez "$(lez_sent burn.txt)" burn
+ferrata recover | tee recover-burn.txt     # burns of this seed: "i BURN_I ... to RECIPIENT  not released"
+```
+
+Do not start §2.7 before `burn applied` and the burn in `recover`'s list: a burn included as reverted still puts the
+bridge program's id in a block, which `--wait-burn` watches for, but no checkpoint counts it, and the build would wait
+for a burn that never comes.
 
 ### 2.7 The checkpoint: **SENDS on Sepolia** (the relayer pays: `submitCandidate` about 375,000-730,000 gas, `finalizeAttested` about 220,000-845,000 gas)
 
 ```sh
 "$D" sh '/opt/ferrata/bin/ferrata-bridge-checkpoint --wait-burn'           # a dry run: the input built at each new attested tip, nothing proven
 "$D" sh '/opt/ferrata/bin/ferrata-bridge-checkpoint --wait-burn --prove'   # the input to the prover; the relayer SENDS submitCandidate, then finalizeAttested
+"$D" sh 'cat /var/lib/ferrata/bridge/checkpoint/requested.json' | tee checkpoint-request.txt   # the request: its name, its new state, the burns it counts
+NEW_STATE="$(grep -o '"state_digest": "0x[0-9a-f]\{64\}"' checkpoint-request.txt | grep -o '0x[0-9a-f]\{64\}')"; echo "$NEW_STATE"
 ```
 
-The prover proves `checkpoint_b_lez040` over the zone's blocks and wraps it to Groth16 (GPU time on the prover's
-account, no Sepolia ETH); the relayer sends `submitCandidate` and, Δ = 3,600 s later, `finalizeAttested`. Watch
-`/var/log/ferrata/bridge-prover.log` and `/var/log/ferrata/bridge-relayer.log`, and check:
+The request's summary must count the burn of §2.6 (`new_burns` at least 1, the burn among its `burns`); its
+`state_digest` is the state the vault's `finalState` takes when this checkpoint is final. The prover proves
+`checkpoint_b_lez040` over the zone's blocks and wraps it to Groth16 (GPU time on the prover's account, no Sepolia ETH);
+the relayer sends `submitCandidate` and, Δ = 3,600 s later, `finalizeAttested`. The host's command only queues the
+proof, and its exit status says nothing of the chain: wait for each transaction on Sepolia, bounded, and keep both.
 
 ```sh
-cast call "$VAULT" 'finalState()(bytes32)' --rpc-url "$SEPOLIA_RPC_URL"
+TC="$(cast keccak 'CandidateSubmitted(bytes32,bytes32,bytes32,uint64,uint64,bool,uint256,uint64,bytes32,uint32,uint32)')"
+TF="$(cast keccak 'CheckpointFinalized(uint256,bytes32,bytes32,bytes32,uint64,uint64,bool,uint64,bytes32,uint32,uint32)')"
+for i in $(seq 1 150); do SUBMIT_TX="$(cast logs --json --from-block "$B" --address "$VAULT" "$TC" "$NEW_STATE" --rpc-url "$SEPOLIA_RPC_URL" | jq -r '.[0].transactionHash // empty')"; [ -n "$SUBMIT_TX" ] && break; sleep 60; done
+[ -n "$SUBMIT_TX" ] && echo "submitCandidate $SUBMIT_TX, status $(cast receipt "$SUBMIT_TX" --json --rpc-url "$SEPOLIA_RPC_URL" | jq -r .status)" || echo "STOP: no candidate for $NEW_STATE within 150 minutes"
+for i in $(seq 1 90); do [ "$(cast call "$VAULT" 'finalState()(bytes32)' --rpc-url "$SEPOLIA_RPC_URL")" = "$NEW_STATE" ] && break; sleep 60; done
+cast logs --json --from-block "$B" --address "$VAULT" "$TF" --rpc-url "$SEPOLIA_RPC_URL" | jq -c --arg s "$NEW_STATE" '.[] | select(.topics[2] == $s) | {tx: .transactionHash, index: .topics[1], data}' > finalized.json; cat finalized.json
+FINALIZE_TX="$(jq -r .tx finalized.json)"; IDX="$(jq -r .index finalized.json)"
+[ -n "$FINALIZE_TX" ] && IDX=$((IDX)) && echo "finalizeAttested $FINALIZE_TX, checkpoint $IDX, status $(cast receipt "$FINALIZE_TX" --json --rpc-url "$SEPOLIA_RPC_URL" | jq -r .status)" || echo "STOP: $NEW_STATE not final within 90 minutes"
+BURN_ROOT="$(jq -r .data finalized.json | xargs cast abi-decode 'f()(bytes32,bytes32,uint64,uint64,bool,uint64,bytes32,uint32,uint32)' | sed -n 2p)"; echo "burn root $BURN_ROOT"
 ```
+
+Go on only with both statuses `0x1` and `finalState` equal to `NEW_STATE`: a `finalState` that moved to another state
+is another checkpoint's, not this one's. No candidate within 150 minutes: read `/var/log/ferrata/bridge-prover.log` (a
+proof that cannot succeed leaves `requests/failed/NAME.json`) and the relayer's `job-refused` lines first. A candidate
+but no finalisation within 90 minutes of it: the relayer's `finalize-refused` lines.
 
 ### 2.8 The release: **SENDS on Sepolia** (the relayer pays about 390,000-910,000 gas; the vault pays it the relay fee)
 
@@ -144,15 +268,65 @@ the rc3 patch's lines write) and prints "its journal written to FILE.json"; use 
 `cli/results/v040-box-builds-4/` (`v040-box-builds-1`'s `ferrata` predates it: with that one the round trip stops
 here, after the burn, with the checkpoint final).
 
+The release delay runs from the checkpoint's finalisation: the vault opens its releases at `finalizedAt` +
+`releaseDelayFor(ETH, IDX)`, one second later when that delay equals the revoke window (D11). Read those and wait for
+Sepolia's time to pass it (at most a day and an hour: the delay is never above the revoke window, a day by default):
+
 ```sh
-ferrata release --input-out release.input     # the holder, after the release delay: release.input and release.json (sends nothing)
-# copy both files to the host (any path root reads), then:
-"$D" sh '/opt/ferrata/bin/ferrata-bridge-release /PATH/ON/HOST/release.input'
+FIN_AT="$(cast call "$VAULT" 'checkpoints(uint256)(bytes32,bytes32,bytes32,uint64,uint64,bool,bool,uint64,bool,uint64,address)' "$IDX" --rpc-url "$SEPOLIA_RPC_URL" | sed -n 10p | awk '{print $1}')"
+DELAY="$(cast call "$VAULT" 'releaseDelayFor(address,uint256)(uint256)' 0x0000000000000000000000000000000000000000 "$IDX" --rpc-url "$SEPOLIA_RPC_URL" | awk '{print $1}')"
+WINDOW="$(cast call "$VAULT" 'revokeWindow()(uint256)' --rpc-url "$SEPOLIA_RPC_URL" | awk '{print $1}')"
+OPENS=$(( FIN_AT + DELAY + (DELAY == WINDOW ? 1 : 0) )); echo "releases against checkpoint $IDX open at Ethereum time $OPENS"
+for i in $(seq 1 1500); do [ "$(cast block latest -f timestamp --rpc-url "$SEPOLIA_RPC_URL")" -ge "$OPENS" ] 2>/dev/null && break; sleep 60; done
 ```
+
+```sh
+ferrata release --burn "$BURN_I" --input-out release.input | tee release-plan.txt   # the holder, after the release delay: release.input and release.json (sends nothing)
+NOUT="$(sed -n 's/^  NOut *\(0x[0-9a-f]\{64\}\)$/\1/p' release-plan.txt)"; echo "$NOUT"   # the release's nullifier
+stat -c '%a %n' release.input release.json   # 600 both: the CLI writes them with the shell's umask (§2.0's 077)
+"$D" sh "umask 077; mkdir -p /root/release-v040; echo $(base64 -w0 release.input) | base64 -d > /root/release-v040/release.input; echo $(base64 -w0 release.json) | base64 -d > /root/release-v040/release.json; /opt/ferrata/bin/ferrata-bridge-release /root/release-v040/release.input --name release-v040-1 && rm -f /root/release-v040/release.input"
+```
+
+`release.input` is private: it holds the burn's index, path, `sOut` and `r`, so whoever reads it learns which burn this
+release spends, the link the private claim and burn are there to hide (no key or seed is in it). The CLI writes it with
+`std::fs::write`, under the shell's umask: with an ordinary 022 it would be readable by every local user, hence §2.0's
+077. It goes to the host inside the host command, over the owner's authenticated session (the account's command
+history keeps the command for its retention period), into a root-only directory; `ferrata-bridge-release` installs the
+prover's copies mode 600 for `ferrata-prover`, and the temporary copy is removed. The prover client hands it to the GPU
+prover, which must read it to prove. Keep every copy at mode 600, delete the workstation's once the release is final,
+and never put it in a record (§2.10): the public `release.json` (the journal) and the seal suffice to verify the proof.
 
 The prover proves `release_31` and wraps it to Groth16 (GPU time on the prover's account); the relayer checks the call
 with `eth_call` and sends `release`. The recipient gets the denomination less the checkpoint fee (0.1 %) and the relay
-fee. Without the host's relayer, the holder sends it. The journal must then name no relayer and a relay fee of 0, and
+fee.
+
+`ferrata release` checks the root and the delay itself and refuses before writing anything (`BurnRootNotAccepted`,
+`ReleaseDelayNotElapsed` with the time it opens). The host's command only queues the proof; wait (at most 55 minutes,
+inside the host command's hour; again if it ends without a line) for the relayer's last word on the job, and take the
+transaction from it:
+
+```sh
+"$D" sh 'J=release-v040-1; for i in $(seq 1 55); do l=$(grep -F "\"job\":\"$J.json\"" /var/log/ferrata/bridge-relayer.log | grep -E "\"event\":\"job-(done|refused)\"" | tail -n 1); [ -n "$l" ] && break; [ -e /var/lib/ferrata/bridge/prover/requests/failed/$J.json ] && break; sleep 60; done; echo "$l"; cat /var/lib/ferrata/bridge/prover/requests/failed/$J.json 2>/dev/null' | tee release-relayer.txt
+RELEASE_TX="$(grep -o '"tx":"0x[0-9a-f]\{64\}"' release-relayer.txt | head -n 1 | cut -d'"' -f4)"; echo "release ${RELEASE_TX:-STOP: no job-done line}"
+```
+
+`job-done` with `"kind":"release"`, the nullifier `NOUT` and a `tx`: §2.9 reads that transaction's receipt (status 1)
+and `nullifierUsed(NOUT)`. `job-refused`: its reason says why (for `gas ceiling exceeded`, below). A file in the
+prover's `requests/failed/`: the proof could not be made; nothing was sent.
+
+If the relayer refuses the release with `gas ceiling exceeded` (its `job-refused` line names the estimate and the
+padded limit it needed, and the job's file moves to `state/refused/`), nothing was sent and the proof is still good.
+Raise the ceiling to that padded limit rounded up to the next 100,000 (keep it a bound: the recipient the proof names is
+called with all the gas the transaction has), restart the relayer, read its new `maxGas`, and put the job back in the
+inbox only while no transaction of the relayer is in flight (`state/inflight.json` absent):
+
+```sh
+"$D" sh 'grep -F "gas ceiling exceeded" /var/log/ferrata/bridge-relayer.log | tail -n 1'   # the job's NAME, the estimate and the padded limit L
+"$D" sh 'sed -i "/^FERRATA_MAX_GAS=/d" /etc/ferrata/bridge.env && echo FERRATA_MAX_GAS=NEW >> /etc/ferrata/bridge.env && systemctl restart ferrata-bridge-relayer && sleep 30 && grep -o "\"maxGas\":[0-9]*" /var/log/ferrata/bridge-relayer.log | tail -n 1'
+"$D" sh 'S=/var/lib/ferrata/bridge/relayer; test ! -e $S/state/inflight.json && mv $S/state/refused/NAME $S/inbox/NAME && echo requeued'
+```
+
+Without the host's relayer, the holder sends it. The journal must then name no relayer and a relay fee of 0, and
 the vault holds the seal to exactly that journal. The files above name the registered relay fee (0.2 % of each
 denomination in `vault/script/DeployVault.s.sol`'s defaults), so make them with `--self-send` instead:
 `ferrata release --self-send --input-out release.input` (with the same five lines, the `.json` beside it). Prove and
@@ -163,15 +337,73 @@ stages `releases` and `wraps`: `ferrata-e2e prove` with the `.json` as `--meta`,
 
 ### 2.9 Check (reads only)
 
+`RELEASE_TX` is the release's Ethereum transaction (the `tx` of the relayer's `job-done` line for it, §2.8; with
+`--self-send`, the hash `ferrata release ... --send` printed).
+
 ```sh
-cast call "$VAULT" 'nextLeafIndex()(uint64)' --rpc-url "$SEPOLIA_RPC_URL"
-cast receipt <release transaction> --rpc-url "$SEPOLIA_RPC_URL"            # status 1, the Release event
-cast call --from <relayer> "$VAULT" --data <the release's input> --rpc-url "$SEPOLIA_RPC_URL"   # again: NullifierAlreadyUsed
+cast call "$VAULT" 'nextLeafIndex()(uint64)' --rpc-url "$SEPOLIA_RPC_URL"         # above LEAF (by more only if others deposited since)
+cast receipt "$RELEASE_TX" --json --rpc-url "$SEPOLIA_RPC_URL" > release-receipt.json; jq -r .status release-receipt.json   # 0x1
+T="$(cast keccak 'Release(bytes32,address,address,uint256,address,uint256,bytes32)')"; V="$(echo "$VAULT" | tr A-F a-f)"
+jq -r --arg v "$V" --arg t "$T" '.logs[] | select(.address == $v and .topics[0] == $t) | .topics[1:][]' release-receipt.json   # NOut, the token, the recipient (32-byte words)
+jq -r --arg v "$V" --arg t "$T" '.logs[] | select(.address == $v and .topics[0] == $t) | .data' release-receipt.json \
+  | xargs cast abi-decode 'f()(uint256,address,uint256,bytes32)'                  # the amount, the relay fee's payee, the relay fee, the burn root
+cast call "$VAULT" 'nullifierUsed(bytes32)(bool)' "$NOUT" --rpc-url "$SEPOLIA_RPC_URL"   # true
+RB="$(jq -r .blockNumber release-receipt.json)"; python3 -I -c 'import sys; print(int(sys.argv[2].split()[0]) - int(sys.argv[1].split()[0]))' \
+  "$(cast balance "$RECIPIENT" --block $((RB - 1)) --rpc-url "$SEPOLIA_RPC_URL")" "$(cast balance "$RECIPIENT" --block $((RB)) --rpc-url "$SEPOLIA_RPC_URL")"   # wei the recipient gained in that block
+cast call "$VAULT" --data "$(cast tx "$RELEASE_TX" input --rpc-url "$SEPOLIA_RPC_URL")" --rpc-url "$SEPOLIA_RPC_URL" > replay.txt 2>&1; cat replay.txt
+grep -q -e "$(cast sig 'NullifierAlreadyUsed()')" -e NullifierAlreadyUsed replay.txt && echo "replay refused: NullifierAlreadyUsed" || echo "STOP: the replay did not fail with NullifierAlreadyUsed"
 ```
 
-Keep the transactions, the LEZ transactions and the relayer's and updater's logs as the zone runs keep theirs; a record
-of the run can follow `e2e/runs/zone-bridge-v040-realcl/` (its check holds the light-client files byte for byte to the
-LEZ transactions that applied them).
+What each must show (a status-1 receipt alone does not say that this burn paid this recipient): exactly one `Release`
+event of the vault, with the nullifier `NOUT` (§2.8's plan), the token 0 (ETH) and `RECIPIENT`, each as a 32-byte word;
+the amount the denomination, the payee the host relayer's address (`addresses.json`, §1; the holder's own with
+`--self-send`), the relay fee the plan's (0 with `--self-send`), and the burn root `BURN_ROOT` (§2.7, from the
+checkpoint's own `CheckpointFinalized` event); `nullifierUsed(NOUT)` true; the recipient's gain in that block what the plan said it receives (more or
+less only if something else paid it in the same block: then say so in the record). The replay sends the mined
+transaction's own calldata again (`cast tx ... input`; not `release.input`, which is the guest's input, not Ethereum
+calldata): only a `NullifierAlreadyUsed` revert (selector `0xcad2ae02`) is the expected result, any other error is not.
+
+### 2.10 What to keep: no check reads this run yet
+
+No checker for this run exists in this repository. `scripts/verify.py lez040-run-zone-bridge-realcl` reads only the
+devnet record `e2e/runs/zone-bridge-v040-realcl/` (its directory is fixed in the check, which holds the pre-F-1 image,
+a 17-word journal and exactly two releases), and `scripts/verify-live-roundtrip.py` reads only the rc3 run of 24
+November (its vault, `ferrata_bridge_b1`'s interface and its transactions are fixed in the script). Neither checks a
+v0.4.0 run, and a record laid out like theirs is not checked by them. Until a checker for this run is written (for one
+release, the post-F-1 journal of 18 words with the prover in word 17), what the run shows rests on what is kept, so keep
+all of it, as files, with a `SHA256SUMS` of them beside them:
+
+1. **What ran:** the build record of the tools used (`cli/results/v040-box-builds-4/`) and the SHA-256 of each host tool
+   used (`/opt/ferrata/bin`); the vault's address, deployment block and `lezConfigId`; the zone's
+   `/var/lib/ferrata/bridge/config.json`, `identity.json` and `params.json`; the site's `/programs.json`; every endpoint
+   used, without credentials.
+2. **Sepolia:** for the deposit, `submitCandidate`, `finalizeAttested` and the release (and the relayer's `claimOwed`,
+   if it ran): `cast tx --json` (the full calldata), `cast receipt --json` and `cast block --json` of its block; the
+   vault's events from its deployment block (`cast logs --json`); the reads of §2.0, §2.7 and §2.9 (`finalState`,
+   `nextLeafIndex`, `checkpoints(IDX)`, `nullifierUsed(NOUT)`, the recipient's balances).
+3. **The light client on LEZ:** the day-one kit's state (`/var/lib/ferrata/day1/state/`: the instance's Init and the
+   updater's directory) and `/var/log/ferrata/updater.log`, with the updater's transactions and their receipts up to
+   the record that covers `B`.
+4. **The root import:** the stores `/var/lib/ferrata/bridge/lez-import/bridge-import-n<N>/` and `bridge-fees-n<N>/` whole
+   (fetch and sign logs, the signed transactions, `tx/*/00.result.json`), `lez-import/fetch/` (the `eth_getProof`
+   answers at the record's block) and `/var/log/ferrata/bridge-import.log`.
+5. **LEZ:** for the imports, the claim and the burn, `getTransaction` and `getTransactionReceipt` (`lez-receipts.txt`
+   holds the receipts), and the raw blocks (`getBlock`) from the instance's Init to the checkpoint's tip.
+6. **The checkpoint:** its directory `/var/lib/ferrata/bridge/checkpoint/zone-<parent>-<tip>/` whole (the node's
+   answers, the attestations, the input's meta and journal, `burns.json`, `state.json`, `summary.json`,
+   `realblocks-crown.txt`), `requested.json`, the attestors' `rounds/tip-<tip>.json`, and the prover's result
+   (`/var/lib/ferrata/bridge/prover/requests/done/zone-<parent>-<tip>.json`: the journal and the seal).
+7. **The release:** `release.json`, the prover's result for `release-v040-1` (its journal and seal), the relayer's
+   `state/done/` job files and its log's `start` (its settings: `maxGas`), `job-done`, `finalized` and
+   `fees-collected` lines, and `release-plan.txt`.
+8. **The holder's side:** `deposit.txt`, `deposit-receipt.json`, `claim-plan.txt`, `claim-plan-2.txt`, `claim.txt`,
+   `burn-plan.txt`, `burn.txt`, the `recover-*.txt` files, `checkpoint-request.txt`, `finalized.json`,
+   `release-relayer.txt`, `release-receipt.json` and `replay.txt`. Never `release.input`, a seed, a keystore, a password
+   or a wallet's home.
+
+Public data cannot show which deposit a private claim consumed: the record shows the deposit, the claim applied, and
+the burn and the release that followed, not the link between the deposit and the claim, which is what the private path
+hides.
 
 ## 3. What it costs in Sepolia ETH
 
