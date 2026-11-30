@@ -3,7 +3,9 @@
 - every `sh` block parses (bash -n);
 - burn_plan_ok (§2.6) on recorded private burn plans (e2e/runs/seqnet-cli-1/user/12-burn-dry-run.txt,
   e2e/runs/seqnet-gasdrop-5/user/10-burn-dry-run.txt): passes with their recipient and bridge program, and stops on
-  another recipient, another amount, a public holder, another program or a recipient that is not an address.
+  another recipient, another amount, a public holder, another program or a recipient that is not an address;
+- §2.4's wait for a timer run under way (the host command as the runbook writes it, with a stand-in systemctl): it waits
+  while the oneshot service is `activating` and goes on at `inactive` or `failed`.
 Run: python3 -I deploy/testnet/tests/test_live_roundtrip.py"""
 import os
 import pathlib
@@ -39,6 +41,27 @@ def function(name):
         return ""
     end = next(i for i in range(start, len(lines)) if lines[i] == "}")
     return "\n".join(lines[start:end + 1]) + "\n"
+
+
+def remote(prefix):
+    """The host command of the runbook's line `"$D" sh '<prefix>...'` (the single-quoted argument, as the host gets it)."""
+    for line in RUNBOOK.splitlines():
+        if line.startswith(f'"$D" sh \'{prefix}'):
+            return line[len('"$D" sh \''):line.rindex("'")]
+    return ""
+
+
+SYSTEMCTL_STUB = """#!/usr/bin/env bash
+# A stand-in systemctl: the import service is `activating` for the first $BUSY state queries, then $AFTER.
+n=$(( $(cat "$STATE" 2>/dev/null || echo 0) )); 
+case "$1" in
+  stop|start) echo "$*" >> "$LOG"; exit 0 ;;
+  show|is-active) n=$((n + 1)); echo "$n" > "$STATE"; [ "$n" -le "$BUSY" ] && st=activating || st="$AFTER"
+    echo "$1 $st" >> "$LOG"
+    if [ "$1" = show ]; then echo "$st"; exit 0; fi
+    [ "$2" = --quiet ] || echo "$st"; [ "$st" = active ] && exit 0 || exit 3 ;;
+esac
+"""
 
 
 def bash(script, env=None, timeout=60):
@@ -91,6 +114,28 @@ with tempfile.TemporaryDirectory(prefix="test-live-roundtrip-", dir=HERE) as d:
             mutated.write_text(text.replace(old, new))
             rc, out = plan_ok(mutated, recipient, program)
             check(f"{rel}: {label} stops", text.count(old) >= 1 and rc == 1 and "STOP" in out, out)
+
+# §2.4, by hand: the wait for a timer run under way. A oneshot service is `activating` while it runs (is-active exits 3
+# then, as for a stopped unit): the wait must go on until `inactive` or `failed`, not stop at once.
+cmd = remote("systemctl stop ferrata-bridge-import.timer;")
+check("§2.4's host command that stops the timer and waits for its run is in the runbook", bool(cmd))
+with tempfile.TemporaryDirectory(prefix="test-live-roundtrip-", dir=HERE) as d:
+    d = pathlib.Path(d)
+    (d / "bin").mkdir()
+    (d / "bin" / "systemctl").write_text(SYSTEMCTL_STUB)
+    (d / "bin" / "systemctl").chmod(0o755)
+    (d / "bin" / "sleep").write_text("#!/bin/sh\nexit 0\n")
+    (d / "bin" / "sleep").chmod(0o755)
+    for busy, after, want in ((3, "inactive", "inactive"), (2, "failed", "failed"), (0, "inactive", "inactive"),
+                              (500, "inactive", "activating")):
+        for f in ("state", "log"):
+            (d / f).unlink(missing_ok=True)
+        env = {"PATH": f"{d / 'bin'}:{os.environ.get('PATH', '/usr/bin:/bin')}", "STATE": str(d / "state"),
+               "LOG": str(d / "log"), "BUSY": str(busy), "AFTER": after}
+        rc, out = bash(cmd, env)
+        queries = sum(1 for x in (d / "log").read_text().splitlines() if x.startswith(("show", "is-active")))
+        check(f"a run under way for {busy} queries then {after}: the wait ends at {want} after {min(busy + 1, 70)} queries",
+              f"import service: {want}" in out and queries == min(busy + 1, 70), f"{out.strip()} ({queries} queries)")
 
 print(f"{'FAILED ' + str(len(FAILED)) if FAILED else 'all passed'}")
 sys.exit(1 if FAILED else 0)

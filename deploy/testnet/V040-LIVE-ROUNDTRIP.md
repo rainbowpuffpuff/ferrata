@@ -164,10 +164,13 @@ the instance's newest record (§2.3) before running it again.
 
 To import by hand instead (a demonstration of the step), stop the timer first and let a run of it that is under way end
 (it is not killed: a run cut between its send and its record leaves the next one to find out what applied), keep it
-stopped through the sends and their results, and start it again after:
+stopped through the sends and their results, and start it again after. A run of the service under way is `activating`
+for the whole of its two lines (a oneshot unit; `systemctl is-active` then exits non-zero as for a stopped one), so the
+first command waits, at most 700 s (the unit's 600 s limit and a margin), until its state is `inactive` or `failed`; if
+it still prints `activating`, do not go on:
 
 ```sh
-"$D" sh 'systemctl stop ferrata-bridge-import.timer; for i in $(seq 1 70); do systemctl is-active --quiet ferrata-bridge-import.service || break; sleep 10; done; systemctl is-active ferrata-bridge-import.service || true'   # must print inactive
+"$D" sh 'systemctl stop ferrata-bridge-import.timer; for i in $(seq 1 70); do s=$(systemctl show -p ActiveState --value ferrata-bridge-import.service); case "$s" in inactive|failed) break ;; esac; sleep 10; done; echo "import service: $s"'   # inactive or failed, else stop here
 "$D" sh '/opt/ferrata/bin/ferrata-bridge-lez-import --wait 1800'                 # a dry run: every check, nothing sent
 "$D" sh '/opt/ferrata/bin/ferrata-bridge-lez-import --send --wait 1800'          # SENDS: the bridge program's ImportRoot to root(cid, n)
 "$D" sh '/opt/ferrata/bin/ferrata-bridge-lez-import --fees --send --wait 1800'   # SENDS: ETH's fees known to the leaf count
