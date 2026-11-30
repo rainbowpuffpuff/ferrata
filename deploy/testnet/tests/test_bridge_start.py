@@ -1,32 +1,62 @@
 #!/usr/bin/env python3
-"""V040-REDEPLOY §3.7: ferrata-bridge-start preserves the checkpoint-fee recipient.
+"""V040-REDEPLOY §3.7: ferrata-bridge-start preserves the checkpoint-fee recipient. An independent review of the monitor
+(30 November 2026), L1: bridge.env holds the RPC URL (often with a provider's key) and is root's, mode 600, and the
+watcher's unit takes the URL from it as MONITOR_RPC_URL, never on its command line.
 
 Run: python3 -I deploy/testnet/tests/test_bridge_start.py
-Scratch stays in .scratch/ (as the other tests here); JSON-RPC is a loopback stand-in and systemctl is a PATH stub.
+Scratch stays in .scratch/ (as the other tests here); JSON-RPC is a loopback stand-in and systemctl is a PATH stub. The
+RPC URL's stand-in key is a random sentinel that no assertion prints. With a monitor binary (FERRATA_MONITOR_BIN, or
+monitor/target/{release,debug}/monitor), the watcher's unit's command line is also run against the stand-in.
 """
 import http.server
 import json
 import os
 import pathlib
+import re
+import shlex
+import stat
 import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 SCRIPT = HERE.parent / "host/bin/ferrata-bridge-start"
+UNIT = HERE.parent / "host/systemd/ferrata-bridge-monitor.service"
 SCRATCH = ROOT / ".scratch"
 VAULT = "0x" + "19" * 20
 CONFIG_ID = "0x" + "42" * 32
 PROVER = "0x" + "3c" * 20
+MONITOR_BIN = os.environ.get("FERRATA_MONITOR_BIN") or next(
+    (str(p) for p in (ROOT / "monitor/target/release/monitor", ROOT / "monitor/target/debug/monitor") if p.exists()), None)
+
+
+def unit_command(env):
+    """The watcher's ExecStart as systemd runs it with `env` (EnvironmentFile=): ${VAR} and $VAR replaced."""
+    line = next(ln for ln in UNIT.read_text().splitlines() if ln.startswith("ExecStart="))
+    expanded = re.sub(r"\$\{(\w+)\}|\$(\w+)", lambda m: env.get(m.group(1) or m.group(2), ""), line.split("=", 1)[1])
+    return shlex.split(expanded)
+
+
+def env_file(path):
+    return dict(ln.split("=", 1) for ln in pathlib.Path(path).read_text().splitlines() if "=" in ln and not ln.startswith("#"))
 
 
 class Rpc(http.server.BaseHTTPRequestHandler):
+    seen = []  # (path, method) of every request
+    hold = threading.Event()  # eth_call (only the monitor's) waits for it: the monitor stays up to be looked at
+
     def do_POST(self):
         q = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-        method, params = q["method"], q["params"]
+        method, params = q["method"], q.get("params", [])  # alloy sends none for eth_chainId
+        Rpc.seen.append((self.path, method))
+        if method == "eth_call":
+            Rpc.hold.wait(20)
+            self.send_error(500, method)
+            return
         if method == "eth_chainId":
             result = hex(11155111)
         elif method == "eth_blockNumber":
@@ -56,12 +86,14 @@ class BridgeStart(unittest.TestCase):
     def setUpClass(cls):
         SCRATCH.mkdir(exist_ok=True)
         cls.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Rpc)
+        cls.server.block_on_close = False
         cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
         cls.thread.start()
         cls.rpc = f"http://127.0.0.1:{cls.server.server_address[1]}"
 
     @classmethod
     def tearDownClass(cls):
+        Rpc.hold.set()
         cls.server.shutdown()
         cls.server.server_close()
         cls.thread.join()
@@ -104,11 +136,82 @@ fi
     def tearDown(self):
         self.temp.cleanup()
 
-    def start(self, *args):
+    def start(self, *args, rpc=None):
         return subprocess.run(
-            [sys.executable, "-I", str(SCRIPT), "--vault", VAULT, "--rpc", self.rpc, *args],
+            [sys.executable, "-I", str(SCRIPT), "--vault", VAULT, "--rpc", rpc or self.rpc, *args],
             env=self.env, capture_output=True, text=True, timeout=30,
         )
+
+    def keyed_start(self):
+        """ferrata-bridge-start with an RPC URL whose path holds a random sentinel key; (sentinel, URL)."""
+        secret = "sentinel-" + os.urandom(12).hex()
+        url = f"{self.rpc}/v2/{secret}"
+        self.env_file.write_text(f"FERRATA_CHECKPOINT_PROVER={PROVER}\n")
+        result = self.start(rpc=url)
+        self.assertEqual(result.returncode, 0, "ferrata-bridge-start failed (its output is not shown: it may hold the URL)")
+        return secret, url
+
+    def test_the_env_file_is_root_only_and_the_url_is_off_the_watchers_command_line(self):
+        # L1: bridge.env was written 0644, and the watcher's unit put the URL on its command line. A file left 0644 by
+        # an earlier run is repaired, and a temporary file left by one is not reused with its mode.
+        self.env_file.write_text(f"FERRATA_CHECKPOINT_PROVER={PROVER}\n")
+        self.env_file.chmod(0o644)
+        stale = pathlib.Path(str(self.env_file) + ".tmp")
+        stale.write_text("stale\n")
+        stale.chmod(0o644)
+        secret, url = self.keyed_start()
+        st = os.stat(self.env_file)
+        self.assertEqual(stat.S_IMODE(st.st_mode), 0o600, "bridge.env is readable by others")
+        self.assertEqual(st.st_uid, os.geteuid(), "bridge.env is not its writer's (root's on the host)")
+        self.assertFalse(stale.exists())
+        env = env_file(self.env_file)
+        self.assertTrue(env.get("MONITOR_RPC_URL") == url, "the watcher's MONITOR_RPC_URL is not the endpoint")
+        self.assertTrue(env.get("FERRATA_ETH_RPC") == url, "FERRATA_ETH_RPC (the relayer, the checkpoint job) changed")
+        argv = unit_command(env)
+        self.assertEqual(argv[:2], ["/opt/ferrata/bin/monitor", "run"])
+        # (assertNotIn would print the words, the sentinel among them)
+        self.assertFalse(any(secret in word for word in argv), "the RPC URL is on the watcher's command line")
+        self.assertFalse("--rpc" in argv, "the watcher's unit passes --rpc")
+        self.assertEqual(argv[argv.index("--vault") + 1], VAULT)
+
+    @unittest.skipUnless(MONITOR_BIN and os.path.isdir("/proc"), "no monitor binary (FERRATA_MONITOR_BIN) or no /proc")
+    def test_the_watchers_monitor_takes_the_url_from_its_environment(self):
+        # The unit's own command line with bridge.env's values (the key pair left out: the monitor then decides only),
+        # run as systemd would: the monitor reaches the endpoint at the keyed URL, from MONITOR_RPC_URL, and its argv in
+        # /proc holds no part of it. The stand-in holds its first eth_call, so the process is looked at while running.
+        secret, _ = self.keyed_start()
+        env = env_file(self.env_file)
+        argv, run = unit_command(env), [MONITOR_BIN]
+        words = iter(argv[1:])
+        for w in words:
+            if w in ("--keystore", "--password-file"):
+                next(words)
+                continue
+            run.append(w.replace("/var/lib/ferrata/bridge/watcher/", str(self.d) + "/"))
+        Rpc.seen.clear()
+        Rpc.hold.clear()
+        log = open(self.d / "monitor.log", "w")
+        p = subprocess.Popen(run, env={**env, "PATH": "/usr/bin:/bin", "HOME": str(self.d)}, stdout=log, stderr=log)
+        try:
+            deadline = time.monotonic() + 60
+            while not any(m == "eth_call" for _, m in Rpc.seen) and p.poll() is None and time.monotonic() < deadline:
+                time.sleep(0.05)
+            if p.poll() is not None:
+                log.flush()
+                said = (self.d / "monitor.log").read_text(errors="replace").replace(secret, "<sentinel>")[-1500:]
+                self.fail(f"the monitor ended before its first eth_call: {said}")
+            with open(f"/proc/{p.pid}/cmdline", "rb") as f:
+                cmdline = f.read().decode(errors="replace").split("\0")
+            self.assertFalse(any(secret in word for word in cmdline), "the RPC URL is in the monitor's /proc cmdline")
+            self.assertFalse("--rpc" in cmdline, "the monitor was given --rpc")
+            paths = {path for path, _ in Rpc.seen}
+            self.assertTrue(paths == {f"/v2/{secret}"}, "the monitor did not use bridge.env's MONITOR_RPC_URL")
+            self.assertTrue(("/v2/" + secret, "eth_chainId") in Rpc.seen, "the monitor did not check the chain there")
+        finally:
+            Rpc.hold.set()
+            p.kill()
+            p.wait()
+            log.close()
 
     def test_non_dry_preserves_prover_and_other_operator_lines(self):
         self.env_file.write_text(

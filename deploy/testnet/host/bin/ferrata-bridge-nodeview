@@ -4,21 +4,48 @@ view"): one JSON document per call with
   finalHeight, finalBlocks  every LEZ block final on Bedrock from the configuration's T0 (identity.json) up, id -> hash;
   keySets                   the channel's live key set (the node's /channel/0101..01: accredited keys, posting timeframe).
 `states` and `attestations` are left out (monitor then skips those checks). The sequencer's and the node's own answers
-on loopback; a final block's hash never changes, so hashes are cached (FERRATA_NODEVIEW_CACHE). Standard library only.
+on loopback. Standard library only.
+
+Final blocks' hashes are cached (FERRATA_NODEVIEW_CACHE), and the cache is checked against the chain at every call (an
+independent review of the monitor, 30 November 2026, M2: a cached height ended the search with its old hash, never read
+again, and with no final block among the 300 searched the cache's top was taken as final, even above the head, so a
+forged candidate naming an orphaned tip could pass). The cache is bound to T0 as identity.json names it (id and hash: the
+history the configuration was made on), and it holds a hash chain from T0 (each block is cached only after its previous
+hash is checked against the one cached below it), so one block read again vouches for every cached block below it. At
+each call:
+  - block T0 must still have identity.json's hash and be final, or there is no view (another history: Blind);
+  - the newest final block F is found on the chain itself: one by one down from the head (final blocks lag it by a few),
+    and when none of the SEARCH below the head is final (a finality outage) by bisection between T0 and those (the final
+    tier is a prefix of the chain);
+  - cached blocks above F are dropped (a head or a final tier that went back), and the newest cached block left is read
+    again: another hash cuts the cache at the last block that still matches (found by bisection; above a changed block
+    none matches);
+  - the blocks from there to F are read and checked (final, each following the one below); past FERRATA_NODEVIEW_BUDGET
+    seconds (a rebuild) the cache is saved as far as it got and there is no view yet.
+Anything that cannot be established this way is an error (exit 1, the reason on standard error): the monitor counts the
+node unreadable and a pending candidate's verdict is Blind (a critical alert), never a guess.
 """
 import base64
 import json
 import os
 import struct
 import sys
+import time
 import urllib.request
 
 NODE = os.environ.get("FERRATA_NODE", "http://127.0.0.1:18080")
 RPC = os.environ.get("FERRATA_RPC", "http://127.0.0.1:3040")
 IDENTITY = os.environ.get("FERRATA_BRIDGE_IDENTITY", "/var/lib/ferrata/bridge/identity.json")
 CACHE = os.environ.get("FERRATA_NODEVIEW_CACHE", os.path.join(os.environ.get("HOME", "."), "nodeview-cache.json"))
+# Seconds one call may spend on reading blocks: under the watcher unit's --command-timeout of 30.
+BUDGET_S = float(os.environ.get("FERRATA_NODEVIEW_BUDGET") or 20)
 CHANNEL = "01" * 32
-STATUS = ["Pending", "Safe", "Finalized"]
+FINALIZED = 2  # common::block::BedrockStatus: 0 Pending, 1 Safe, 2 Finalized (the block's last byte)
+SEARCH = 300
+
+
+class NoView(Exception):
+    """The current final tier cannot be established: no view this call."""
 
 
 def rpc(method, params):
@@ -29,45 +56,102 @@ def rpc(method, params):
 
 
 def block(i):
+    """Block i's hash, its previous block's hash, and whether it is final (the header: id, previous hash, hash, ...)."""
     b = base64.b64decode(rpc("getBlock", [i]))
-    assert struct.unpack("<Q", b[0:8])[0] == i, f"block {i}: another id"
-    return b[40:72].hex(), STATUS[b[-1]] if b[-1] < len(STATUS) else "?"
+    if struct.unpack("<Q", b[0:8])[0] != i:
+        raise NoView(f"block {i}: the sequencer answered another id")
+    return b[40:72].hex(), b[8:40].hex(), b[-1] == FINALIZED
+
+
+def load_cache(binding, t0):
+    """The cached hashes {id: hash}, a run of consecutive ids from T0, if the file is bound to this T0; else none."""
+    try:
+        with open(CACHE) as f:
+            c = json.load(f)
+        if c.get("t0") != binding:
+            return {}
+        cache = {int(k): str(v) for k, v in c["blocks"].items()}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return {}
+    if sorted(cache) != list(range(t0, t0 + len(cache))) or cache.get(t0, binding[1]) != binding[1]:
+        return {}
+    return cache
+
+
+def save_cache(binding, cache):
+    tmp = CACHE + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump({"t0": binding, "blocks": {str(k): v for k, v in sorted(cache.items())}}, f)
+    os.replace(tmp, CACHE)
+
+
+def final_tier():
+    """(T0, F, {id: hash} of the final blocks T0..F), established on the chain as the module's docstring says."""
+    tip = json.load(open(IDENTITY))["tip"]
+    t0, t0_hash = int(tip["id"]), str(tip["hash"]).lower().removeprefix("0x")
+    binding = [t0, t0_hash]
+    cache = load_cache(binding, t0)
+    head = int(rpc("getLastBlockId", []))
+    if head < t0:
+        raise NoView(f"the sequencer's head {head} is below the configuration's T0 {t0}")
+    h, _, final = block(t0)
+    if h != t0_hash:
+        raise NoView(f"block {t0} (T0) has hash {h}, not identity.json's {t0_hash}: the zone is on another history")
+    if not final:
+        raise NoView(f"block {t0} (T0) is not final")
+    newest, floor = None, max(t0, head - SEARCH + 1)
+    for i in range(head, floor - 1, -1):
+        if block(i)[2]:
+            newest = i
+            break
+    if newest is None:  # none final in the search: the newest final block is in [T0, floor - 1], T0 final
+        lo, hi = t0, floor - 1
+        while lo < hi:
+            mid = (lo + hi + 1) // 2
+            if block(mid)[2]:
+                lo = mid
+            else:
+                hi = mid - 1
+        newest = lo
+    cache = {k: v for k, v in cache.items() if k <= newest}
+    if cache:
+        top = max(cache)
+        if block(top)[0] != cache[top]:
+            lo, hi = t0, top  # block lo matches its cached hash (T0, checked above), block hi does not
+            while hi - lo > 1:
+                mid = (lo + hi) // 2
+                if block(mid)[0] == cache[mid]:
+                    lo = mid
+                else:
+                    hi = mid
+            cache = {k: v for k, v in cache.items() if k <= lo}
+    deadline = time.monotonic() + BUDGET_S
+    for i in range(max(cache) + 1 if cache else t0, newest + 1):
+        h, prev, final = block(i)
+        if not final:
+            raise NoView(f"block {i} is not final, block {newest} is: the final tier changed during this call")
+        if i > t0 and prev != cache[i - 1]:
+            raise NoView(f"block {i} does not follow block {i - 1}: the chain changed during this call")
+        cache[i] = h
+        if time.monotonic() > deadline and i < newest:
+            save_cache(binding, cache)
+            raise NoView(f"{len(cache)} of the {newest - t0 + 1} final blocks from T0 are cached so far; "
+                         "the view follows once all are")
+    save_cache(binding, cache)
+    return t0, newest, cache
 
 
 def main():
-    t0 = int(json.load(open(IDENTITY))["tip"]["id"])
     try:
-        cache = {int(k): v for k, v in json.load(open(CACHE)).items()}
-    except (OSError, ValueError):
-        cache = {}
-    head = int(rpc("getLastBlockId", []))
-    final = None
-    for i in range(head, max(t0 - 1, head - 300), -1):  # the final tier is a prefix: search down from the head
-        if i in cache:
-            final = i
-            break
-        h, st = block(i)
-        if st == "Finalized":
-            final = i
-            break
-    if final is None:
-        final = max(cache) if cache else t0
-    for i in range(max([t0] + [k + 1 for k in cache]), final + 1):
-        h, st = block(i)
-        if st != "Finalized":
-            final = i - 1
-            break
-        cache[i] = h
-    tmp = CACHE + ".tmp"
-    with open(tmp, "w") as f:
-        json.dump({str(k): v for k, v in cache.items()}, f)
-    os.replace(tmp, CACHE)
+        t0, newest, cache = final_tier()
+    except NoView as e:
+        sys.exit(f"ferrata-bridge-nodeview: no view: {e}")
     with urllib.request.urlopen(f"{NODE}/channel/{CHANNEL}", timeout=10) as r:
         ch = json.load(r)
     view = {
         "node": "ferrata-test-network",
-        "finalHeight": final,
-        "finalBlocks": {str(i): "0x" + h for i, h in sorted(cache.items()) if t0 <= i <= final},
+        "finalHeight": newest,
+        "finalBlocks": {str(i): "0x" + cache[i] for i in range(t0, newest + 1)},
         "keySets": [{"fromBlock": 0, "keys": ["0x" + k for k in ch["accredited_keys"]],
                      "postingTimeframe": ch["posting_timeframe"]}],
     }
