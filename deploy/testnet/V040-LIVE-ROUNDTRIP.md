@@ -394,7 +394,8 @@ all of it, as files, with a `SHA256SUMS` of them beside them:
    `realblocks-crown.txt`), `requested.json`, the attestors' `rounds/tip-<tip>.json`, and the prover's result
    (`/var/lib/ferrata/bridge/prover/requests/done/zone-<parent>-<tip>.json`: the journal and the seal).
 7. **The release:** `release.json`, the prover's result for `release-v040-1` (its journal and seal), the relayer's
-   `state/done/` job files and its log's `job-done`, `finalized` and `fees-collected` lines, and `release-plan.txt`.
+   `state/done/` job files and its log's `start` (its settings: `maxGas`), `job-done`, `finalized` and
+   `fees-collected` lines, and `release-plan.txt`.
 8. **The holder's side:** `deposit.txt`, `deposit-receipt.json`, `claim-plan.txt`, `claim-plan-2.txt`, `claim.txt`,
    `burn-plan.txt`, `burn.txt`, the `recover-*.txt` files, `checkpoint-request.txt`, `finalized.json`,
    `release-relayer.txt`, `release-receipt.json` and `replay.txt`. Never `release.input`, a seed, a keystore, a password
