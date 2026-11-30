@@ -8,7 +8,7 @@ non-zero on a failure.
 
 Nothing here is audited. The test network is ours, not a network Logos runs (LEZ testnet 0.4 does not exist).
 
-## 1. Ten minutes: clone, then every offline check
+## 1. Clone, then every offline check
 
 You need git and Python 3.11 or later; Node 20 or later for seven of the checks, OpenSSH's `ssh-keygen` and
 `sha256sum` for the Basecamp release check, Foundry (anvil, cast, forge) for four,
@@ -19,8 +19,8 @@ without them those checks are skipped, and say so. Nothing else is built or inst
 ```sh
 git clone https://github.com/rainbowpuffpuff/ferrata && cd ferrata
 python3 -I scripts/verify.py --list            # every check: its family, mode, requirement rows and EVIDENCE rows
-python3 -I scripts/verify.py --all             # the 156 quick offline checks: about 6 minutes
-python3 -I scripts/test_verify.py              # the tamper tests: a few minutes (201 s on a laptop)
+python3 -I scripts/verify.py --all             # the 156 quick offline checks: 19 min on an 8-core laptop (30 Nov)
+python3 -I scripts/test_verify.py              # the tamper tests: a few minutes (320 s on that laptop)
 python3 -I scripts/test_verify_lc.py           # the light-client records' tamper tests: seconds
 python3 -I scripts/test_verify_zone.py         # the four-key rc3 run's tamper tests: seconds
 python3 -I scripts/test_verify_lez040.py       # the LEZ v0.4.0 port's checks' tamper tests: seconds
@@ -148,7 +148,8 @@ library tests, two key and four version tests on v0.4.0 (`v040-client-build-reco
 run; the newest runs of record are GitHub's at `9ee0aabd` (`port-v0.4.0/ci-9ee0aabd/`, `ci-seq-9ee0aabd/`). A later
 change to a file those jobs read leaves the tree unqualified until a run of it is recorded; run `python3 -I
 scripts/verify.py lez040-ci-gates` to re-evaluate the working tree rather than inferring a current pass from the
-recorded runs' success. It is the slowest quick check (it reads the jobs' trees at each run's commit).
+recorded runs' success. It is the slowest quick check (it reads the jobs' trees at each run's commit): 558 s of
+section 1's 19 minutes on the laptop of 30 November.
 
 `lez040-selector-online` re-reads the tags and v0.4.0's pins from GitHub (section 2); `lez040-image-ids-rebuild`
 rebuilds each recorded guest at its commit in a clean worktree beside the repository and compares the ids and the
