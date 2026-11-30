@@ -638,7 +638,8 @@ and is retried as any failure of the endpoint's is; the receipt wait and the sta
 is booked (moved to `done/`) once its transaction is `--confirmations` deep (3 blocks, its own counted; 1 on a local
 anvil): until then its record stays in flight and nothing else is sent, and a transaction a reorganisation removes is
 sent again at its nonce, or found done on the vault. Through
-`--send-via logos`, `tx_sender_module` sets the fee fields and replaces nothing here. `--wrap-command <prover>` makes it wrap succinct receipts (§6.5); jobs must be written
+`--send-via logos` the request names the fee fields priced as above (`maxFeePerGas` within `--max-fee-per-gas`, the one
+the profitability check uses), which `tx_sender_module` signs at, and it replaces nothing here. `--wrap-command <prover>` makes it wrap succinct receipts (§6.5); jobs must be written
 atomically (write `x.json.tmp`, then rename it to `x.json`: the daemon reads only `*.json`). `--unlocked <address>` lets
 a local anvil sign (tests and rehearsals only; refused unless the endpoint answers `anvil_nodeInfo`).
 

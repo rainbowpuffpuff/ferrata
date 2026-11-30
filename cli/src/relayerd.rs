@@ -213,8 +213,9 @@ pub struct Cli {
     /// raised by 12.5%. Logos Core owns replacement on --send-via logos.
     #[arg(long, default_value_t = 180, global = true)]
     pub replace_after: u64,
-    /// Highest maxFeePerGas, in wei, a plain-path send or a replacement is signed with (default 100 gwei): a higher
-    /// estimate is lowered to it, and a send waits while the base fee and the priority fee alone are above it.
+    /// Highest maxFeePerGas, in wei, a send or a replacement is signed with (default 100 gwei): a higher estimate is
+    /// lowered to it, and a send waits while the base fee and the priority fee alone are above it. On --send-via logos
+    /// the request to tx_sender_module names the fee fields, which it signs at.
     #[arg(long, default_value_t = 100_000_000_000, global = true)]
     pub max_fee_per_gas: u128,
     /// Seconds a root import sent to LEZ may stay unapplied before it is planned again.
@@ -601,9 +602,10 @@ impl Daemon {
         }
         let at = self.at.map_or(alloy::eips::BlockId::latest(), alloy::eips::BlockId::number);
         let tx = self.with_gas(tx, at, label).await?;
-        // tx_sender_module sets the fee fields itself: the check prices the same estimate the plain path would send
-        // with, but cannot bind the module's choice (the review's residual on this route).
-        let (max_fee, _) = self.fees().await?;
+        // The fee fields the check prices are the ones the request names, and tx_sender_module signs at them (as the
+        // caller's own, `Route::request_with_fees`). It chose them itself before, so neither --max-fee-per-gas nor the
+        // profitability check bound what it signed (an independent review's M2; C-3's residual on this route).
+        let (max_fee, priority) = self.fees().await?;
         self.check_release_profit(tx.gas, max_fee, release_fee)?;
         let gas = tx.gas;
         // Journaled as on the plain path (R.06): the record before the request, with the nonce the account takes next;
@@ -639,7 +641,8 @@ impl Daemon {
         f.save(&self.state)?;
         let t0 = std::time::Instant::now();
         let (r2, vault, sent) = (route.clone(), self.r.vault, input.clone());
-        let opened = tokio::task::spawn_blocking(move || r2.open_with_gas(vault, &sent, label, None, gas))
+        let fees = Some((max_fee, priority));
+        let opened = tokio::task::spawn_blocking(move || r2.open_with_fees(vault, &sent, label, None, gas, fees))
             .await
             .map_err(|e| anyhow!("the request to Logos Core did not finish (kept in flight): {e}"))?;
         let id = match opened {
@@ -1335,7 +1338,7 @@ impl Daemon {
             return Ok(true);
         }
         if let Some(route) = self.logos.clone().filter(|r| logos && !r.fallback) {
-            return self.resend_pinned(inbox, f, route).await;
+            return self.resend_pinned(inbox, f, route, (max_fee, priority)).await;
         }
         self.require_chain().await?;
         let sent = self
@@ -1365,15 +1368,23 @@ impl Daemon {
     /// A lost call of the route through `tx_sender_module`, with no key here: the same call again through the module,
     /// its nonce pinned to the record's, so that at most one of the two can ever be mined (the module takes a number
     /// nothing holds, or one whose transaction began to leave; it refuses one an unbroadcast request holds, and the
-    /// record then waits). `Ok(false)`: not settled this round.
-    async fn resend_pinned(&mut self, inbox: &Path, mut f: Inflight, route: crate::logos_send::Route) -> Result<bool> {
+    /// record then waits), at the fee fields `fees` priced now (`Route::request_with_fees`). `Ok(false)`: not settled
+    /// this round.
+    async fn resend_pinned(
+        &mut self,
+        inbox: &Path,
+        mut f: Inflight,
+        route: crate::logos_send::Route,
+        fees: (u128, u128),
+    ) -> Result<bool> {
         use crate::logos_send::Outcome;
         let s = self.sink.clone();
         let (r2, vault, input, label, nonce, gas) =
             (route.clone(), self.r.vault, f.input.clone(), f.label.clone(), f.nonce, f.gas);
-        let opened = tokio::task::spawn_blocking(move || r2.open_with_gas(vault, &input, &label, Some(nonce), gas))
-            .await
-            .map_err(|e| anyhow!("the request to Logos Core did not finish (kept in flight): {e}"))?;
+        let opened =
+            tokio::task::spawn_blocking(move || r2.open_with_fees(vault, &input, &label, Some(nonce), gas, Some(fees)))
+                .await
+                .map_err(|e| anyhow!("the request to Logos Core did not finish (kept in flight): {e}"))?;
         let id = match opened {
             Ok(id) => id,
             Err(o) => {
@@ -2901,6 +2912,77 @@ mod tests {
         assert_eq!(request["calls"][0]["gasLimit"], "574242", "{request}");
         assert_eq!(request["chainId"], 31_337, "{request}");
         assert_eq!(rpc.broadcast_count(), 0, "the module broadcast it, not the relayer");
+        Ok(())
+    }
+
+    /// An independent review's M2: on the route through tx_sender_module the module priced and signed the fee fields
+    /// itself, so neither --max-fee-per-gas nor the profitability check bound what a release cost. The request now names
+    /// the fee fields the check priced (maxFeePerGas within the ceiling), which the module signs at; a lost release sent
+    /// again through the module at its nonce names its fields priced again.
+    #[tokio::test]
+    async fn the_logos_route_asks_the_module_to_sign_the_priced_fee_fields() -> Result<()> {
+        let _serial = LOGOS_SERIAL.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let rpc = Rpc::new(426_340, 1_000_000_000).await;
+        let mut d = daemon(&rpc, "logos-fees", 1_000_000);
+        d.logos = Some(crate::logos_send::Route {
+            call: logos_fake,
+            chain_id: 31_337,
+            from: d.r.me,
+            purpose: "Ferrata relayer",
+            fallback: false,
+            approval_timeout: Duration::from_secs(5),
+        });
+        let last_send = || -> Value {
+            let seen = LOGOS_SEEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
+            let (_, args) = seen.iter().rev().find(|(m, _)| m == "send").expect("a send request").clone();
+            serde_json::from_str(args[0].as_str().expect("the request as a string")).unwrap()
+        };
+        LOGOS_SEEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clear();
+        release(&mut d, 10_000_000_000_000_000).await?;
+        // 2 x 1 gwei + 0.001 gwei, and 0.001 gwei: what the profitability check priced.
+        let request = last_send();
+        assert_eq!(request["maxFeePerGas"], "2001000000", "the module was left to choose the fees: {request}");
+        assert_eq!(request["maxPriorityFeePerGas"], "1000000", "{request}");
+        // Under a ceiling below the estimate the request names the ceiling.
+        Inflight::clear(&d.state)?;
+        d.max_fee_per_gas = 1_500_000_000;
+        d.send(Bytes::from_static(&[6]), "release", "release:capped", None, Some(U256::from(10u64.pow(16)))).await?;
+        let request = last_send();
+        assert_eq!(
+            (request["maxFeePerGas"].as_str(), request["maxPriorityFeePerGas"].as_str()),
+            (Some("1500000000"), Some("1000000"))
+        );
+        // A lost release sent again through the module, its nonce pinned: its fee fields priced again.
+        Inflight::clear(&d.state)?;
+        d.max_fee_per_gas = 100_000_000_000;
+        rpc.state.no_receipt.store(true, std::sync::atomic::Ordering::SeqCst);
+        let inbox = d.state.join("inbox");
+        std::fs::create_dir_all(&inbox)?;
+        Inflight {
+            key: "release:0x04".into(),
+            label: "release".into(),
+            job: None,
+            input: Bytes::from_static(&[4]),
+            gas: Some(574_242),
+            nonce: 7,
+            hash: Some(B256::repeat_byte(0x44)),
+            at: unix_now(),
+            from_block: 0,
+            via: Some(VIA_LOGOS.into()),
+            request: Some("r0".into()),
+            max_fee_per_gas: None,
+            max_priority_fee_per_gas: None,
+            fee_wei: Some(U256::from(10_000_000_000_000_000u64)),
+        }
+        .save(&d.state)?;
+        LOGOS_SEEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clear();
+        let _ = d.resolve_inflight(&inbox).await;
+        let request = last_send();
+        assert_eq!(request["nonce"], 7, "{request}");
+        assert_eq!(
+            (request["maxFeePerGas"].as_str(), request["maxPriorityFeePerGas"].as_str()),
+            (Some("2001000000"), Some("1000000"))
+        );
         Ok(())
     }
 
