@@ -1092,6 +1092,8 @@ async fn a_pause_that_does_not_land_is_asked_for_again() {
     // not a reorganisation; nothing is sent again (a fresh review of these fixes).
     pool.lock().unwrap().frozen_until = 0;
     ctx.cfg.confirmations = 0;
+    // The pause (block 50) is read again while within --reorg-margin of the poll's block (100).
+    ctx.cfg.reorg_margin = 64;
     let before = ctx.store.inflight.len();
     ctx.poll().await.unwrap();
     assert!(landed.0 <= 100, "the stand-in's head is block 100");
