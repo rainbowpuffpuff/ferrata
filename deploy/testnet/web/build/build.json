@@ -1,8 +1,8 @@
 {
- "commit": "10ff6975fe523b4c3d3b793d8ab8a60a896f7836",
+ "commit": "610392e5bfb5f3481a6428060ca6d9f94848a165",
  "date": "2026-11-30",
  "dirty": false,
- "statuses_from": "6a3a0d555992bbf7ad0f06bd2052c4a5b3e4fa47",
+ "statuses_from": "f003e97147c2ecc5ff582c72f9826242e6644c5f",
  "hard": {
   "RFP-021": {
    "shown": 49,
@@ -38,7 +38,7 @@
   "RFP-022": 67
  },
  "rows": 137,
- "evidence_rows": 325,
+ "evidence_rows": 326,
  "warnings": [],
  "files": [
   "assets/logo.svg",
