@@ -757,3 +757,108 @@ async fn a_stuck_cancellation_does_not_hold_up_the_next_and_is_replaced_at_its_n
     let alerts = std::fs::read_to_string(log).unwrap_or_default();
     assert_eq!(alerts.matches("\"cancelled\"").count(), 2, "{alerts}");
 }
+
+/// A `CheckpointFinalized` candidate at h(7), as `Chain::events` decodes it (no submission timing).
+fn finalized_candidate(tip: u8, burn_count: u64) -> crate::check::Candidate {
+    crate::check::Candidate {
+        new_state: h(7),
+        parent_state: h(1),
+        burn_root: h(4),
+        burn_count,
+        imported_leaf_count: 1,
+        sunset: false,
+        delta_at_submit: 0,
+        tip_id: 10,
+        tip_hash: h(tip),
+        n: 4,
+        t: 3,
+        submitted_at: 0,
+    }
+}
+
+/// `checkpoints(i)` as the vault answers it: revoked or not, finalised at `T0`.
+fn checkpoint_reply(revoked: bool) -> Value {
+    let r = IFerrataVault::checkpointsReturn {
+        parentState: B256::from(h(1).0),
+        newState: B256::from(h(7).0),
+        burnRoot: B256::from(h(4).0),
+        burnCount: 1,
+        importedLeafCount: 1,
+        sunset: false,
+        revoked,
+        parentImportedLeafCount: 0,
+        parentSunset: false,
+        finalizedAt: T0,
+        prover: Address::ZERO,
+    };
+    json!(format!("0x{}", hex::encode(IFerrataVault::checkpointsCall::abi_encode_returns(&r))))
+}
+
+/// An independent review of the integrated monitor (30 November 2026), H3: a wrong checkpoint finalised, the freeze
+/// authority's monitor revoked it, and a shallow reorganisation took the revocation away. The state file said
+/// `revoked`, the checkpoint was out of the audit, and the finalisation read again was skipped: the wrong checkpoint
+/// stood with no further alert. Now a revocation is read again at every poll's pinned block until it is
+/// `--reorg-margin` blocks deep; one no longer there sends the checkpoint back to its audit with a critical alert.
+#[tokio::test]
+async fn a_revocation_a_reorganisation_takes_away_sends_the_checkpoint_back_to_its_audit() {
+    let (mut ctx, rpc, log) = fixture("revocation-undone");
+    ctx.store.candidates.clear();
+    ctx.cfg.reorg_margin = 64;
+    ctx.store.finalized_by.insert(7, finalized_candidate(3, 1));
+    ctx.store.finalized.insert(7, "revoked".into());
+    ctx.store.revoked_at.insert(7, 50);
+
+    ctx.recheck_revocations(49, T0).await;
+    assert!(rpc.calls().is_empty(), "read before the revocation's own block");
+    rpc.reply(checkpoint_reply(true));
+    ctx.recheck_revocations(60, T0 + 12).await;
+    assert_eq!(rpc.calls()[0].params[1], json!("0x3c"), "the read is pinned to the poll's block");
+    assert_eq!(ctx.store.revoked_at.get(&7), Some(&50), "still within the reorganisation depth: kept");
+    assert!(ctx.store.to_audit.is_empty());
+
+    // The reorganisation took the revocation away: the checkpoint is back in its audit, with a critical alert.
+    rpc.reply(checkpoint_reply(false));
+    ctx.recheck_revocations(61, T0 + 24).await;
+    assert_eq!(ctx.store.to_audit.get(&7), Some(&finalized_candidate(3, 1)), "not audited again");
+    assert!(!ctx.store.finalized.contains_key(&7) && !ctx.store.revoked_at.contains_key(&7));
+    let alerts = std::fs::read_to_string(&log).unwrap_or_default();
+    assert!(alerts.contains("\"revocation-undone\""), "{alerts}");
+    // ... and its audit alerts again (here a dry run: the multisig acts on it).
+    rpc.reply(checkpoint_reply(false));
+    ctx.audit_finalized(&[conflicting_view()], T0 + 24).await.unwrap();
+    let alerts = std::fs::read_to_string(&log).unwrap_or_default();
+    assert!(alerts.contains("\"finalized-wrong\""), "{alerts}");
+
+    // A revocation deeper than the reorganisation margin is let go.
+    ctx.store.revoked_at.insert(8, 10);
+    rpc.reply(checkpoint_reply(true));
+    ctx.recheck_revocations(100, T0 + 36).await;
+    assert!(!ctx.store.revoked_at.contains_key(&8), "a deep revocation is still read");
+    assert!(rpc.empty());
+}
+
+/// H3, its second case: an `ok` (or `revoked`) outcome belongs to the finalisation it was reached for. A
+/// reorganisation that replaced the `CheckpointFinalized` event at the same index by another checkpoint left the old
+/// outcome standing, and the new checkpoint was never audited. Now it is audited again, with a warning; the same event
+/// read again keeps its outcome; a revocation read in the logs is checked again like this monitor's own.
+#[tokio::test]
+async fn a_finalization_replaced_at_its_index_is_audited_again() {
+    let (mut ctx, _rpc, log) = fixture("finalization-replaced");
+    let finalized =
+        |c: crate::check::Candidate| VaultEvent::Finalized { index: 7, candidate: c, block: 95, log_index: 0 };
+    ctx.apply_all(vec![finalized(finalized_candidate(3, 1))], T0);
+    assert_eq!(ctx.store.to_audit.get(&7), Some(&finalized_candidate(3, 1)));
+    ctx.store.to_audit.remove(&7);
+    ctx.store.finalized.insert(7, "ok".into());
+
+    ctx.apply_all(vec![finalized(finalized_candidate(3, 1))], T0 + 12);
+    assert!(ctx.store.to_audit.is_empty(), "the same finalisation read again was audited again");
+    ctx.apply_all(vec![finalized(finalized_candidate(3, 2))], T0 + 24);
+    assert_eq!(ctx.store.to_audit.get(&7), Some(&finalized_candidate(3, 2)), "the replacement was not audited");
+    assert!(!ctx.store.finalized.contains_key(&7), "the old outcome stands for the new checkpoint");
+    let alerts = std::fs::read_to_string(&log).unwrap_or_default();
+    assert!(alerts.contains("\"finalization-replaced\""), "{alerts}");
+
+    ctx.apply_all(vec![VaultEvent::Revoked { from_index: 7, to_index: 7, block: 96 }], T0 + 36);
+    assert_eq!(ctx.store.revoked_at.get(&7), Some(&96), "a revocation in the logs is not read again");
+}

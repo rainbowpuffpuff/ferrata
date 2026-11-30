@@ -385,6 +385,12 @@ impl Chain {
         Ok((r.revoked, r.finalizedAt))
     }
 
+    /// [`Self::checkpoint`] as it was at exactly `block`.
+    pub async fn checkpoint_at(&self, index: u64, block: u64) -> Result<(bool, u64)> {
+        let r = self.view_at(IFerrataVault::checkpointsCall { i: U256::from(index) }, block).await?;
+        Ok((r.revoked, r.finalizedAt))
+    }
+
     /// The vault's events in blocks `from..=to`, in log order, in chunks of `chunk` blocks.
     pub async fn events(&self, from: u64, to: u64, chunk: u64) -> Result<Vec<VaultEvent>> {
         let mut out = Vec::new();

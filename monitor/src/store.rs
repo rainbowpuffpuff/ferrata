@@ -112,6 +112,14 @@ pub struct Store {
     pub finalized: BTreeMap<u64, String>,
     /// Finalised checkpoints waiting for their audit: index -> the candidate (journal fields).
     pub to_audit: BTreeMap<u64, Candidate>,
+    /// The `CheckpointFinalized` event last read at each index: an outcome in `finalized` is that event's, and an event
+    /// read with other fields at the index (a reorganisation replaced it) is audited again (an independent review's H3).
+    #[serde(default)]
+    pub finalized_by: BTreeMap<u64, Candidate>,
+    /// Revoked checkpoints whose revocation is not yet `--reorg-margin` blocks deep: index -> the block it was mined in
+    /// (or read in). Read again at every poll; one a reorganisation took away goes back to its audit (H3).
+    #[serde(default)]
+    pub revoked_at: BTreeMap<u64, u64>,
     /// Keys of alerts already raised (one alert per fact).
     pub alerted: BTreeSet<String>,
     /// Raised alerts not yet delivered to every sink, by key ([`Undelivered`]).

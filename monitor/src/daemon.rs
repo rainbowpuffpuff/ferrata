@@ -294,6 +294,28 @@ impl Ctx {
                         t.status = Status::Gone;
                     }
                 }
+                // An outcome belongs to the event it was reached for. The same event read again keeps it; another one
+                // at the index (a reorganisation replaced the finalisation) is audited afresh: keeping the old `ok` or
+                // `revoked` skipped the audit of the checkpoint the vault now holds (an independent review's H3).
+                match self.store.finalized_by.get(&index) {
+                    Some(seen) if *seen == candidate => {}
+                    seen => {
+                        if seen.is_some() && self.store.finalized.contains_key(&index) {
+                            self.alert_once(
+                                format!("finalization-replaced:{index}:{}:{block}", key(&candidate.new_state)),
+                                Level::Warn,
+                                "finalization-replaced",
+                                now,
+                                json!({ "index": index, "newState": key(&candidate.new_state), "block": block,
+                                        "was": self.store.finalized.get(&index),
+                                        "next": "the checkpoint the vault now holds at this index is audited again" }),
+                            );
+                        }
+                        self.store.finalized.remove(&index);
+                        self.store.revoked_at.remove(&index);
+                        self.store.finalized_by.insert(index, candidate.clone());
+                    }
+                }
                 if !self.store.finalized.contains_key(&index) {
                     self.store.to_audit.insert(index, candidate);
                 }
@@ -302,6 +324,8 @@ impl Ctx {
                 for i in from_index..=to_index {
                     self.store.to_audit.remove(&i);
                     self.store.finalized.insert(i, "revoked".into());
+                    // Read again until the revocation is deeper than a reorganisation (H3).
+                    self.store.revoked_at.insert(i, block);
                 }
                 self.alert_once(
                     format!("revoked:{from_index}:{block}"),
@@ -548,6 +572,7 @@ impl Ctx {
     ) -> Result<()> {
         self.store.to_audit.remove(&index);
         self.store.finalized.insert(index, "revoked".into());
+        self.store.revoked_at.insert(index, block);
         self.save()?;
         g["tx"] = json!(format!("{tx:#x}"));
         g["block"] = json!(block);
@@ -610,6 +635,7 @@ impl Ctx {
         // Transactions sent at earlier polls first (mined, replaced), so the reads below see their outcome; and again at
         // the end, for what this poll sent (a chain that mines at once, a restart).
         self.drive_in_flight(now).await?;
+        self.recheck_revocations(to, now).await;
         self.watch_stall(&views, now).await?;
         self.audit_attestations(&views, now);
         self.check_pending(&views, now, to).await?;
@@ -869,6 +895,47 @@ impl Ctx {
         Ok(())
     }
 
+    /// Reads every revocation not yet `--reorg-margin` blocks deep again at `block` (an independent review's H3: a
+    /// shallow reorganisation that took the revocation away left the wrong checkpoint finalised, marked `revoked` in
+    /// the state file and never audited again). One no longer there sends the checkpoint back to its audit, with a
+    /// critical `revocation-undone`: alerted, and revoked again by a freeze authority. One deep enough is let go.
+    async fn recheck_revocations(&mut self, block: u64, now: u64) {
+        let due: Vec<(u64, u64)> = self.store.revoked_at.iter().map(|(i, b)| (*i, *b)).collect();
+        for (index, at) in due {
+            if block < at {
+                continue; // the pinned block is before the revocation's: nothing to see yet
+            }
+            let (revoked, finalized_at) = match self.chain.checkpoint_at(index, block).await {
+                Ok(r) => r,
+                Err(e) => {
+                    eprintln!("monitor: reading checkpoint {index} again at block {block}: {e:#}");
+                    continue;
+                }
+            };
+            if revoked {
+                if block > at.saturating_add(self.cfg.reorg_margin) {
+                    self.store.revoked_at.remove(&index);
+                }
+                continue;
+            }
+            self.store.revoked_at.remove(&index);
+            self.store.finalized.remove(&index);
+            let candidate = self.store.finalized_by.get(&index).cloned();
+            if let Some(c) = candidate.clone() {
+                self.store.to_audit.insert(index, c);
+            }
+            self.alert_once(
+                format!("revocation-undone:{index}:{at}:{block}"),
+                Level::Critical,
+                "revocation-undone",
+                now,
+                json!({ "index": index, "revokedAt": at, "block": block, "finalizedAt": finalized_at,
+                        "newState": candidate.as_ref().map(|c| key(&c.new_state)),
+                        "next": "audited again: revokeFrom by the freeze authority if it is still wrong" }),
+            );
+        }
+    }
+
     async fn audit_finalized(&mut self, views: &[NodeView], now: u64) -> Result<()> {
         if views.is_empty() {
             return Ok(());
@@ -885,6 +952,8 @@ impl Ctx {
             if revoked {
                 self.store.to_audit.remove(&index);
                 self.store.finalized.insert(index, "revoked".into());
+                // Revoked by someone, at a block not later than the head: read again until that is deep enough.
+                self.store.revoked_at.insert(index, self.store.next_block);
                 continue;
             }
             let revoke_by = finalized_at + self.revoke_window;
@@ -913,6 +982,7 @@ impl Ctx {
                 Ok(Start::Done(Sent::Moot)) => {
                     self.store.to_audit.remove(&index);
                     self.store.finalized.insert(index, "revoked".into());
+                    self.store.revoked_at.insert(index, self.store.next_block);
                 }
                 Err(e) => self.alert_once(
                     format!("revoke-failed:{index}:{}", now / 300),
