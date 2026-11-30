@@ -440,7 +440,14 @@ impl Ctx {
                              "maxPriorityFeePerGas": f.max_priority_fee_per_gas.to_string() });
         self.store.inflight.insert(duty.to_owned(), f.clone());
         self.save()?;
-        self.chain.transmit(&f).await?;
+        if let Err(e) = self.chain.transmit(&f).await {
+            // Kept, and sent again at the next look (a watcher without gas money cancels at the poll after it is funded).
+            if let Some(kept) = self.store.inflight.get_mut(duty) {
+                kept.send_failed = true;
+            }
+            self.save()?;
+            return Err(e);
+        }
         self.raise(None, Level::Info, "transaction-sent", now, fields);
         Ok(())
     }
@@ -523,15 +530,19 @@ impl Ctx {
                     if wall < sent_at.saturating_add(REPLACE_AFTER) {
                         // Not one of its transactions reached the node, or the node dropped them: the latest is sent
                         // again as it is (same nonce, fees and hash), a slot after the last try.
-                        if wall >= tried_at.saturating_add(RESEND_AFTER) && !self.chain.known(&f).await.unwrap_or(true)
-                        {
+                        let due = f.send_failed || wall >= tried_at.saturating_add(RESEND_AFTER);
+                        if due && !self.chain.known(&f).await.unwrap_or(true) {
                             let mut g = f.clone();
                             g.tried_at = wall;
+                            self.store.inflight.insert(duty.clone(), g.clone());
+                            self.save()?;
+                            let sent = self.chain.transmit(&f).await;
+                            if let Err(e) = &sent {
+                                self.drive_failed(&duty, &f, "send again", e, now);
+                            }
+                            g.send_failed = sent.is_err();
                             self.store.inflight.insert(duty.clone(), g);
                             self.save()?;
-                            if let Err(e) = self.chain.transmit(&f).await {
-                                self.drive_failed(&duty, &f, "send again", &e, now);
-                            }
                         }
                         continue;
                     }
@@ -548,7 +559,13 @@ impl Ctx {
                             self.save()?;
                             match self.chain.transmit(&next).await {
                                 Ok(()) => self.raise(None, Level::Warn, "transaction-replaced", now, fields),
-                                Err(e) => self.drive_failed(&duty, &next, "replace", &e, now),
+                                Err(e) => {
+                                    self.drive_failed(&duty, &next, "replace", &e, now);
+                                    if let Some(kept) = self.store.inflight.get_mut(&duty) {
+                                        kept.send_failed = true;
+                                    }
+                                    self.save()?;
+                                }
                             }
                         }
                         Ok(None) => {

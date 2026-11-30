@@ -230,6 +230,10 @@ pub struct InFlight {
     /// Wall-clock second of the last send of the latest transaction (a send again, as it is, counts).
     #[serde(default)]
     pub tried_at: u64,
+    /// The last send of the latest transaction failed (no funds, a node that refused it, a lost answer): it is sent
+    /// again at the next look, not a slot later, if the node does not know it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub send_failed: bool,
     /// The alert fields the daemon raises with the outcome (the candidate and the reason, the pause's cause).
     #[serde(default)]
     pub alert: serde_json::Value,
@@ -720,6 +724,7 @@ impl Chain {
             hashes: Vec::new(),
             sent_at: wall,
             tried_at: wall,
+            send_failed: false,
             alert: serde_json::Value::Null,
         };
         f.hashes.push(self.sign(&f).await?.0);
@@ -790,6 +795,7 @@ impl Chain {
         next.hashes.push(self.sign(&next).await?.0);
         next.sent_at = wall;
         next.tried_at = wall;
+        next.send_failed = false;
         Ok(Some(next))
     }
 

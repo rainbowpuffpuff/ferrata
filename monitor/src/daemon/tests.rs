@@ -970,6 +970,7 @@ async fn a_send_whose_answer_is_lost_is_kept_and_its_nonce_driven() {
     assert!(pool.lock().unwrap().sent.is_empty());
     assert!(std::fs::read_to_string(&log).unwrap_or_default().contains("\"cancel-failed\""));
 
+    assert!(kept.send_failed, "a failed send is not marked to be sent again at the next look");
     // A crash after the failed send: the record is in the state file already, written before the send.
     let (store, _) = Store::load_or_new(&ctx.cfg.state, &ctx.store.vault, 0).unwrap();
     assert_eq!(store.inflight.get(&format!("cancel:{}", h(2))), Some(&kept), "not in the state file");
@@ -1223,4 +1224,24 @@ async fn a_poll_reads_a_revocation_again_and_pages_a_failed_read() {
     assert_eq!(broken.store.revoked_at.get(&8), Some(&60), "a failed re-read dropped the revocation");
     let alerts = std::fs::read_to_string(&blog).unwrap_or_default();
     assert!(alerts.contains("\"revocation-recheck-failed\""), "{alerts}");
+}
+
+/// The anvil rehearsal's S9 (a watcher without gas money cancels at the poll after it is funded) found that a kept
+/// transaction whose send failed was sent again only a slot (12 s) after it was tried: at a poll interval shorter than
+/// that, the funded watcher did not cancel at its next poll. A failed send is now sent again at the next look.
+#[tokio::test]
+async fn a_failed_send_is_sent_again_at_the_next_look() {
+    let pool = Arc::new(Mutex::new(Mempool { fail: 1, accept_failed: false, ..Mempool::default() }));
+    let (mut ctx, _log) = sending_ctx("failed-send-next-look", &pool);
+    ctx.check_pending(&[conflicting_view()], T0 + 1, BLOCK).await.unwrap();
+    let kept = ctx.store.inflight[&format!("cancel:{}", h(2))].clone();
+    assert!(pool.lock().unwrap().sent.is_empty(), "the failed send was taken");
+    // At once (well within RESEND_AFTER of the try): sent again, the same transaction, now taken.
+    ctx.drive_in_flight(T0 + 2).await.unwrap();
+    let sent = pool.lock().unwrap().sent.clone();
+    assert_eq!(sent.iter().map(|t| (t.0, t.1)).collect::<Vec<_>>(), vec![(kept.hashes[0], 0)]);
+    assert!(!ctx.store.inflight[&format!("cancel:{}", h(2))].send_failed);
+    // Taken: not sent again before RESEND_AFTER.
+    ctx.drive_in_flight(T0 + 3).await.unwrap();
+    assert_eq!(pool.lock().unwrap().attempts.len(), 2);
 }
