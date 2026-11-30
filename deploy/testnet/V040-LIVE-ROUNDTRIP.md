@@ -184,10 +184,13 @@ CLAIM_FROM="$(sed -n 's/.*from Ethereum block \([0-9]*\).*/\1/p' claim-plan.txt 
 
 A private deposit waits for its claim delay, 1 to 12 hours drawn per deposit from the seed (`cli/README.md`): while it
 holds, the dry run refuses with `held by your claim delay` and names the block `CLAIM_FROM`. Wait until Sepolia's head
-is there (at most 13 hours), then run the dry run again; it must name leaf `LEAF`:
+is there (at most 13 hours), then run the dry run again: it must go through (the deposit to your private account, under
+root(cid, n) with n above `LEAF`) before the send:
 
 ```sh
-for i in $(seq 1 800); do [ "$(cast block-number --rpc-url "$SEPOLIA_RPC_URL")" -ge "$CLAIM_FROM" ] 2>/dev/null && break; sleep 60; done
+case "$CLAIM_FROM" in ''|*[!0-9]*) echo "STOP: claim-plan.txt names no claim block (read it: not imported yet?)" ;;
+  *) for i in $(seq 1 800); do [ "$(cast block-number --rpc-url "$SEPOLIA_RPC_URL")" -ge "$CLAIM_FROM" ] 2>/dev/null && break; sleep 60; done ;; esac
+env -u RISC0_DEV_MODE ferrata claim --bridge-program bridge.bin | tee claim-plan-2.txt   # the dry run again: not held now
 env -u RISC0_DEV_MODE ferrata claim --bridge-program bridge.bin --send --yes | tee claim.txt   # SENDS: a private claim (its fee in the proof or by a relayer)
 wait_lez "$(lez_sent claim.txt)" claim
 ferrata recover | tee recover-claim.txt     # leaf LEAF: claimed; its holding on the private account the claim named
@@ -248,6 +251,7 @@ for i in $(seq 1 90); do [ "$(cast call "$VAULT" 'finalState()(bytes32)' --rpc-u
 cast logs --json --from-block "$B" --address "$VAULT" "$TF" --rpc-url "$SEPOLIA_RPC_URL" | jq -c --arg s "$NEW_STATE" '.[] | select(.topics[2] == $s) | {tx: .transactionHash, index: .topics[1], data}' > finalized.json; cat finalized.json
 FINALIZE_TX="$(jq -r .tx finalized.json)"; IDX="$(jq -r .index finalized.json)"
 [ -n "$FINALIZE_TX" ] && IDX=$((IDX)) && echo "finalizeAttested $FINALIZE_TX, checkpoint $IDX, status $(cast receipt "$FINALIZE_TX" --json --rpc-url "$SEPOLIA_RPC_URL" | jq -r .status)" || echo "STOP: $NEW_STATE not final within 90 minutes"
+BURN_ROOT="$(jq -r .data finalized.json | xargs cast abi-decode 'f()(bytes32,bytes32,uint64,uint64,bool,uint64,bytes32,uint32,uint32)' | sed -n 2p)"; echo "burn root $BURN_ROOT"
 ```
 
 Go on only with both statuses `0x1` and `finalState` equal to `NEW_STATE`: a `finalState` that moved to another state
@@ -292,6 +296,10 @@ prover's copies mode 600 for `ferrata-prover`, and the temporary copy is removed
 prover, which must read it to prove. Keep every copy at mode 600, delete the workstation's once the release is final,
 and never put it in a record (§2.10): the public `release.json` (the journal) and the seal suffice to verify the proof.
 
+The prover proves `release_31` and wraps it to Groth16 (GPU time on the prover's account); the relayer checks the call
+with `eth_call` and sends `release`. The recipient gets the denomination less the checkpoint fee (0.1 %) and the relay
+fee.
+
 `ferrata release` checks the root and the delay itself and refuses before writing anything (`BurnRootNotAccepted`,
 `ReleaseDelayNotElapsed` with the time it opens). The host's command only queues the proof; wait (at most 55 minutes,
 inside the host command's hour; again if it ends without a line) for the relayer's last word on the job, and take the
@@ -305,10 +313,6 @@ RELEASE_TX="$(grep -o '"tx":"0x[0-9a-f]\{64\}"' release-relayer.txt | head -n 1 
 `job-done` with `"kind":"release"`, the nullifier `NOUT` and a `tx`: §2.9 reads that transaction's receipt (status 1)
 and `nullifierUsed(NOUT)`. `job-refused`: its reason says why (for `gas ceiling exceeded`, below). A file in the
 prover's `requests/failed/`: the proof could not be made; nothing was sent.
-
-The prover proves `release_31` and wraps it to Groth16 (GPU time on the prover's account); the relayer checks the call
-with `eth_call` and sends `release`. The recipient gets the denomination less the checkpoint fee (0.1 %) and the relay
-fee.
 
 If the relayer refuses the release with `gas ceiling exceeded` (its `job-refused` line names the estimate and the
 padded limit it needed, and the job's file moves to `state/refused/`), nothing was sent and the proof is still good.
@@ -353,8 +357,8 @@ grep -q -e "$(cast sig 'NullifierAlreadyUsed()')" -e NullifierAlreadyUsed replay
 What each must show (a status-1 receipt alone does not say that this burn paid this recipient): exactly one `Release`
 event of the vault, with the nullifier `NOUT` (§2.8's plan), the token 0 (ETH) and `RECIPIENT`, each as a 32-byte word;
 the amount the denomination, the payee the host relayer's address (`addresses.json`, §1; the holder's own with
-`--self-send`), the relay fee the plan's (0 with `--self-send`), and the burn root the checkpoint's (`burn_root` of
-§2.7's request); `nullifierUsed(NOUT)` true; the recipient's gain in that block what the plan said it receives (more or
+`--self-send`), the relay fee the plan's (0 with `--self-send`), and the burn root `BURN_ROOT` (§2.7, from the
+checkpoint's own `CheckpointFinalized` event); `nullifierUsed(NOUT)` true; the recipient's gain in that block what the plan said it receives (more or
 less only if something else paid it in the same block: then say so in the record). The replay sends the mined
 transaction's own calldata again (`cast tx ... input`; not `release.input`, which is the guest's input, not Ethereum
 calldata): only a `NullifierAlreadyUsed` revert (selector `0xcad2ae02`) is the expected result, any other error is not.
@@ -391,9 +395,10 @@ all of it, as files, with a `SHA256SUMS` of them beside them:
    (`/var/lib/ferrata/bridge/prover/requests/done/zone-<parent>-<tip>.json`: the journal and the seal).
 7. **The release:** `release.json`, the prover's result for `release-v040-1` (its journal and seal), the relayer's
    `state/done/` job files and its log's `job-done`, `finalized` and `fees-collected` lines, and `release-plan.txt`.
-8. **The holder's side:** `deposit.txt`, `deposit-receipt.json`, `claim-plan.txt`, `claim.txt`, `burn-plan.txt`,
-   `burn.txt`, the `recover-*.txt` files, `checkpoint-request.txt`, `finalized.json`, `release-relayer.txt`,
-   `release-receipt.json` and `replay.txt`. Never `release.input`, a seed, a keystore, a password or a wallet's home.
+8. **The holder's side:** `deposit.txt`, `deposit-receipt.json`, `claim-plan.txt`, `claim-plan-2.txt`, `claim.txt`,
+   `burn-plan.txt`, `burn.txt`, the `recover-*.txt` files, `checkpoint-request.txt`, `finalized.json`,
+   `release-relayer.txt`, `release-receipt.json` and `replay.txt`. Never `release.input`, a seed, a keystore, a password
+   or a wallet's home.
 
 Public data cannot show which deposit a private claim consumed: the record shows the deposit, the claim applied, and
 the burn and the release that followed, not the link between the deposit and the claim, which is what the private path
