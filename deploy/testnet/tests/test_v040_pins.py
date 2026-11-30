@@ -970,7 +970,14 @@ class Gates(Temporary):
                 ("send under #[cfg(any())]", lambda e: e.replace("pub async fn send(", "#[cfg(any())]\npub async fn send("),
                  False),
                 ("the send statement rewrapped", lambda e: e.replace("let pending = p.send_transaction(",
-                                                                     "let pending =\n        p.send_transaction("), True)):
+                                                                     "let pending =\n        p.send_transaction("), True),
+                ("the chain check after the send", lambda e: e.replace(check, "").replace(
+                    "    Ok(receipt)\n}", "    " + check.strip() + "\n    Ok(receipt)\n}", 1), False),
+                ("send closing on a commented brace, the statements in the next function", lambda e: e.replace(
+                    check, "").replace("let pending = p.send_transaction(tx.with_chain_id(expected_chain_id))",
+                                       "let pending = p.send_transaction(tx)").replace(
+                    "    Ok(receipt)\n}\n", "    Ok(receipt)\n} // send\n\nasync fn after() {\n" + check
+                    + "    let pending = p.send_transaction(tx.with_chain_id(expected_chain_id));\n}\n", 1), False)):
             edited = edit(sources["cli/src/eth.rs"])
             self.assertNotEqual(edited, sources["cli/src/eth.rs"], label)
             fake = {"cli/src/eth.rs": edited, "cli/src/main.rs": sources["cli/src/main.rs"]}

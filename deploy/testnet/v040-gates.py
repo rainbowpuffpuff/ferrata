@@ -469,11 +469,16 @@ def chain_pin_problem(root):
         if code != 0:
             return (f"{FERRATA_BUILD_INFO}'s commit {commit[:8]} cannot be checked for internal review C-8: it is not a "
                     f"commit of this repository with readable {rel} (or git failed)")
-        body = re.search(rf"^(?:pub )?async fn {re.escape(function)}\(.*?^\}}$", source, re.M | re.S)
+        body = re.search(rf"^(?:pub )?async fn {re.escape(function)}\(.*?^\}}", source, re.M | re.S)
         attributes = source[:body.start()].rstrip().splitlines()[-1:] if body else []
         code = rust_code(body.group(0)) if body and not any(a.lstrip().startswith("#[cfg") for a in attributes) else ""
-        missing += [f"{rel} `{function}`: `{w}`" for w in wanted
-                    if not re.search(r"(?<![\w.])" + re.escape(" ".join(w.split())), code)]
+        at = 0   # in this order: the chain check before the signed send
+        for w in wanted:
+            found = re.compile(r"(?<![\w.])" + re.escape(" ".join(w.split()))).search(code, at)
+            if found:
+                at = found.end()
+            else:
+                missing.append(f"{rel} `{function}`: `{w}`" + (" (after the statements before it)" if at else ""))
     if missing:
         return (f"{os.path.dirname(FERRATA_BUILD_RECORD)} was built at {commit[:8]}, whose ferrata does not have "
                 f"internal review C-8 (the chain id required, checked before each send and signed into it; lez-040-sec): "
