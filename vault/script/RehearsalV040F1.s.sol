@@ -223,8 +223,10 @@ contract RehearsalV040F1 is Script {
     }
 
     function setReleasesFrozen(bool frozen) external {
+        FerrataVaultV040 v = _vault();
         vm.broadcast();
-        _vault().setReleasesFrozen(frozen);
+        v.setReleasesFrozen(frozen);
+        require((v.releasesFrozenUntil() > block.timestamp) == frozen, "the release freeze is not as set");
         console2.log(frozen ? "FERRATA_OK releases frozen" : "FERRATA_OK releases unfrozen");
     }
 
@@ -276,6 +278,7 @@ contract RehearsalV040F1 is Script {
         uint64 index = uint64(v.nextLeafIndex());
         vm.broadcast();
         v.depositETH{value: 0.001 ether + 2e12}(0, commitment, index);
+        require(v.nextLeafIndex() == index + 1, "no new leaf");
         console2.log("FERRATA_OK one more deposit");
     }
 
@@ -316,8 +319,10 @@ contract RehearsalV040F1 is Script {
     }
 
     function pauseCheckpoints() external {
+        FerrataVaultV040 v = _vault();
         vm.broadcast();
-        _vault().pauseCheckpoints();
+        v.pauseCheckpoints();
+        require(v.checkpointsFrozenUntil() > block.timestamp, "checkpoints are not paused");
         console2.log("FERRATA_OK checkpoints paused by a watcher");
     }
 }

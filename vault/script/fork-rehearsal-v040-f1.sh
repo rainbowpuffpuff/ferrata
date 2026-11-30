@@ -50,7 +50,7 @@ fork_url="${FERRATA_FORK_URL:-https://ethereum-sepolia-rpc.publicnode.com}"
 port="${FERRATA_FORK_PORT:-8545}"
 rpc="http://127.0.0.1:$port"
 name=fork-v040-f1
-T="$logs/transcript.txt"; : > "$T"; started="$(date -u +%FT%TZ)"
+T="$logs/transcript.txt"; : > "$T"; started="$(date -u +%FT%TZ)"; t0="$(date +%s)"
 mkdir -p deployments
 say() { echo "$(date -u +%H:%M:%S) $*" | tee -a "$T"; }
 die() { say "STOP: $*"; exit 1; }
@@ -108,6 +108,7 @@ relayer="$(addr 'ferrata fork rehearsal v0.4.0 F-1: relayer')"
 recipient="$(jq -r '.releases[0].recipient' "$fixture")"
 
 # 2. The deployment: deploy_core.py's checks and its --dry deployment on its fork of the endpoint, kept running
+py ../scripts/vault_libs.py check > "$logs/vault-libs.txt" 2>&1 || { cat "$logs/vault-libs.txt"; die "vault/lib is not as vault/lib.lock pins it"; }
 # The contracts (DeployVault.s.sol reads the vault's and the library's artifacts); each forge script adds its own file.
 forge build --skip test --skip script > "$logs/forge-build.txt" 2>&1 || { tail -n 20 "$logs/forge-build.txt"; die "forge build failed"; }
 [ -s out/FerrataVaultV040.sol/FerrataVaultV040.json ] || die "no FerrataVaultV040 artifact after forge build"
@@ -128,7 +129,7 @@ chain="$(cast chain-id --rpc-url "$rpc")"
 [ "$chain" = 11155111 ] || die "the fork is of chain $chain, not Sepolia"
 blk="$(grep -o "fork of the endpoint at block [0-9]*" "$logs/deploy.txt" | head -n 1 | grep -o '[0-9]*$')"
 [ -n "$blk" ] || die "deploy.txt names no fork block"
-say "the fork: Sepolia at block $blk ($(cast block --rpc-url "$rpc" -f timestamp "$blk" | xargs -I{} date -u -d @{} +%FT%TZ)), five blocks behind the endpoint's head; now at block $(cast block-number --rpc-url "$rpc")"
+say "the fork: Sepolia at block $blk ($(cast block --rpc-url "$rpc" -f timestamp "$blk" | xargs -I{} date -u -d @{} +%FT%TZ)), as deploy_core.py chose it; now at block $(cast block-number --rpc-url "$rpc")"
 vault="$(jq -r .vault "$logs/deployment.json")"; stop="$(jq -r .emergencyStop "$logs/deployment.json")"
 g16="$(jq -r .groth16Verifier "$logs/deployment.json")"
 c() { cast call --rpc-url "$rpc" "$@"; }
@@ -201,7 +202,7 @@ say "recipient $recipient received $(py -c "print($after - $before)") wei for th
 # on the fork first, and said so.
 pcode="$(cast code "$prover" --rpc-url "$rpc")"
 if [ "$pcode" != 0x ]; then
-  say "the prover $prover holds code on Sepolia at the fork's block (${pcode:0:8}… ${#pcode} hex characters$([ "${pcode:0:8}" = 0xef0100 ] && echo ": an EIP-7702 delegation to 0x${pcode:8:40}")): a public key's account; its code removed on the fork so that the payout stays in the account, as it would in a fee recipient only the operator holds"
+  say "the prover $prover holds code on Sepolia at the fork's block (${pcode:0:8}…, $(( ${#pcode} - 2 )) hex digits$([ "${pcode:0:8}" = 0xef0100 ] && echo ": an EIP-7702 delegation to 0x${pcode:8:40}")): a public key's account; its code removed on the fork so that the payout stays in the account, as it would in a fee recipient only the operator holds"
   cast rpc --rpc-url "$rpc" anvil_setCode "$prover" 0x > /dev/null
   [ "$(cast code "$prover" --rpc-url "$rpc")" = 0x ] || die "the prover's code is still there"
 fi
@@ -234,24 +235,30 @@ step "forgedRefused(bytes32,bytes4)" "$relayer" 0 "$forged" "$(cast sig 'Release
 step "setReleasesFrozen(bool)" "$freeze" 1 false
 step "forgedRelease(bytes32)" "$relayer" 1 "$forged"
 
-# run.json: what ran, where, on which inputs (sha256 of each file the run read or ran; the endpoint as scheme and host)
-py - "$logs/run.json" "$blk" "$started" "$(forge --version | head -n 1)" "$(anvil --version | head -n 1)" "$fork_url" <<'PYEOF'
-import hashlib, json, sys, time, urllib.parse
-out, blk, started, forge, anvil, url = sys.argv[1:7]
+# run.json: what ran, where, how long, on which inputs (sha256 of the recipe's files, the records it read, foundry.toml,
+# lib.lock and every source under vault/src; the libraries checked against lib.lock), the deployed vault's code hash;
+# the endpoint as scheme and host only
+py - "$logs/run.json" "$blk" "$started" "$(forge --version | head -n 1)" "$(anvil --version | head -n 1)" "$fork_url" \
+  "$(( $(date +%s) - t0 ))" "$(cast keccak "$(cast code "$vault" --rpc-url "$rpc")")" <<'PYEOF'
+import hashlib, json, os, sys, time, urllib.parse
+out, blk, started, forge, anvil, url, seconds, code_hash = sys.argv[1:9]
 u = urllib.parse.urlsplit(url)
 files = ["script/fork-rehearsal-v040-f1.sh", "script/fork_deploy.py", "script/RehearsalV040F1.s.sol",
          "script/deploy_core.py", "script/deploy.sh", "script/DeployVault.s.sol", "src/FerrataVaultV040.sol",
          "src/FerrataVault.sol", "src/FerrataRegistry.sol", "script/params/sepolia-v040.template.json",
          "test/real/fixtures/zone-bridge-v040-f1.json", "../scripts/pubnet.sh", "../scripts/pubnet.py",
          "../e2e/runs/zone-bridge-v040/identity.json", "../e2e/runs/zone-bridge-v040/params.json",
-         "../e2e/runs/zone-bridge-v040/lez/session-a/session-a.json"]
+         "../e2e/runs/zone-bridge-v040/lez/session-a/session-a.json", "foundry.toml", "lib.lock"]
+files += sorted(os.path.join(d, f) for d, _, fs in os.walk("src") for f in fs if f.endswith(".sol") and os.path.join(d, f) not in files)
 inputs = {}
 for f in files:
     with open(f, "rb") as h:
         inputs["vault/" + f if not f.startswith("../") else f[3:]] = hashlib.sha256(h.read()).hexdigest()
 with open(out, "w") as h:
     json.dump({"started": started, "ended": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-               "forkOf": f"{u.scheme}://{u.hostname}", "forkBlock": int(blk), "forge": forge, "anvil": anvil,
+               "seconds": int(seconds), "forkOf": f"{u.scheme}://{u.hostname}", "forkBlock": int(blk), "forge": forge,
+               "anvil": anvil, "vaultCodeKeccak": code_hash,
+               "libraries": "vault/lib as vault/lib.lock pins it (scripts/vault_libs.py check, before the build)",
                "inputs": inputs}, h, indent=2)
     h.write("\n")
 PYEOF
