@@ -102,14 +102,26 @@ def configured_prover():
 
 
 def env_max_gas():
-    """The FERRATA_MAX_GAS of bridge.env (its last setting, as systemd reads the file), or None. The relayer's unit takes
-    it from that file only, never from this shell's environment."""
+    """The FERRATA_MAX_GAS of bridge.env as systemd's EnvironmentFile= reads it (the relayer's unit takes it from that
+    file, never from this shell's environment), or None: the last assignment counts; blanks around a line and around
+    its "=" and one pair of quotes around the value go; empty lines and those starting with # or ; are comments. A line
+    that names FERRATA_MAX_GAS some other way (`export FERRATA_MAX_GAS=...`, `FERRATA_MAX_GAS` alone) is returned
+    whole, so the caller refuses it rather than guess what systemd made of it (a second reviewer, round 2 L-3)."""
     value = None
     if os.path.isfile(ENV):
         with open(ENV) as f:
-            for line in f:
-                if line.startswith("FERRATA_MAX_GAS="):
-                    value = line.split("=", 1)[1].strip()
+            for raw in f:
+                line = raw.strip()
+                if not line or line[0] in "#;" or "FERRATA_MAX_GAS" not in line:
+                    continue
+                key, eq, val = line.partition("=")
+                if not eq or key.strip() != "FERRATA_MAX_GAS":
+                    value = line
+                    continue
+                val = val.strip()
+                if len(val) >= 2 and val[0] == val[-1] and val[0] in "\"'":
+                    val = val[1:-1]
+                value = val
     return value
 
 
@@ -167,7 +179,8 @@ def main():
         estimate, max_gas = release_estimate(), env_max_gas()
         need = padded(estimate)
         if max_gas is not None and (not re.fullmatch(r"[0-9]+", max_gas) or int(max_gas) < need):
-            stop(f"{ENV} sets FERRATA_MAX_GAS={max_gas!r}: the relayer could refuse the vault's first release, whose "
+            stop(f"{ENV} gives the relayer FERRATA_MAX_GAS {max_gas!r} (as systemd reads the file): the relayer could "
+                 f"refuse the vault's first release, whose "
                  f"node estimate is put at up to {estimate} gas ({FIRST_RELEASE_GAS} used on the Amsterdam devnet, "
                  f"{RELAY_FEE_PAYMENT_GAS} for the relay fee's payment, {ESTIMATE_MARGIN_PERCENT}% for the estimate over "
                  f"the gas used), sent with a limit of up to {need}; remove the line (the relayer's unit sets "

@@ -240,6 +240,30 @@ fi
         self.assertIn("FERRATA_MAX_GAS=1400000", self.env_file.read_text().splitlines())
         self.assertIn("enable --now ferrata-bridge-relayer.service", self.systemctl_log.read_text())
 
+    def test_bridge_env_is_read_as_systemd_reads_it(self):
+        # A second reviewer, round 2 L-3: systemd's EnvironmentFile= takes `  FERRATA_MAX_GAS=900000` and
+        # `FERRATA_MAX_GAS = 900000` as 900000 and `FERRATA_MAX_GAS="1500000"` as 1500000 (probed with systemd-run); the
+        # start had ignored the first two (reporting the unit's ceiling while the relayer would run at 900,000) and refused
+        # the third. A line naming the variable some other way is refused rather than guessed at.
+        for label, line in (("leading blanks", "  FERRATA_MAX_GAS=900000"), ("blanks around =", "FERRATA_MAX_GAS = 900000"),
+                            ("a tab and blanks", "\tFERRATA_MAX_GAS =\t900000  "), ("export", "export FERRATA_MAX_GAS=1500000"),
+                            ("an unclosed quote", 'FERRATA_MAX_GAS="1500000'), ("no value", "FERRATA_MAX_GAS")):
+            with self.subTest(refused=label):
+                self.env_file.write_text(f"FERRATA_CHECKPOINT_PROVER={PROVER}\n{line}\n")
+                result = self.start("--dry")
+                self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn("FERRATA_MAX_GAS", json.loads(result.stdout)["stop"])
+        for label, line, effective in (("double quotes", 'FERRATA_MAX_GAS="1500000"', 1_500_000),
+                                       ("single quotes", "FERRATA_MAX_GAS='1500000'", 1_500_000),
+                                       ("blanks around", "  FERRATA_MAX_GAS = 1500000  ", 1_500_000),
+                                       ("a comment", "# FERRATA_MAX_GAS=1", 1_400_000),
+                                       ("a comment with ;", "; FERRATA_MAX_GAS=1", 1_400_000)):
+            with self.subTest(read=label):
+                self.env_file.write_text(f"FERRATA_CHECKPOINT_PROVER={PROVER}\n{line}\n")
+                result = self.start("--dry")
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(json.loads(result.stdout)["relayer_max_gas"], effective)
+
     def test_an_rc3_host_is_not_held_to_the_v040_ceiling(self):
         # The check is the v0.4.0 vault's: an rc3 host starts as before, whatever bridge.env says.
         self.env["FERRATA_LEZ_TAG"] = "v0.4.0-rc3"
