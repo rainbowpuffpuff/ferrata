@@ -168,17 +168,29 @@ Expected state `completed`, progress `100%`. The old volume and snapshot are nev
 ### 3.3 Keep rc3 state aside
 
 ```sh
-"$D" sh "set -eu; A=/var/lib/ferrata/rc3-$STAMP; for d in node sequencer indexer day1 keys faucet updater monitor status gasdrop bridge web-served; do test ! -e \"/var/lib/ferrata/\$d\" || mv \"/var/lib/ferrata/\$d\" \"\$A/\"; done; test -f \"\$A/keys/operator/payer.key\"; test -f \"\$A/opt/bin/sequencer_service\"; test ! -e /var/lib/ferrata/keys; test -d \"\$A/srv/www\"; test ! -e /srv/ferrata/www || mv /srv/ferrata/www \"\$A/srv/www-live\"; test ! -e /srv/ferrata/www; test ! -e /var/lib/ferrata/web-served"
+"$D" sh "set -eu; A=/var/lib/ferrata/rc3-$STAMP; for d in node sequencer indexer day1 keys faucet updater monitor status gasdrop bridge web-served; do test ! -e \"/var/lib/ferrata/\$d\" || mv \"/var/lib/ferrata/\$d\" \"\$A/\"; done; test -f \"\$A/keys/operator/payer.key\"; test -f \"\$A/opt/bin/sequencer_service\"; test ! -e /var/lib/ferrata/keys; test -d \"\$A/srv/www\"; test ! -e /srv/ferrata/www || mv /srv/ferrata/www \"\$A/srv/www-live\"; test ! -e /srv/ferrata/www; test ! -e /var/lib/ferrata/web-served; for f in bridge.env gasdrop.env gasdrop-terms.json; do if [ -e \"/etc/ferrata/\$f\" ]; then cmp -s \"/etc/ferrata/\$f\" \"\$A/etc/ferrata/\$f\"; mv \"/etc/ferrata/\$f\" \"\$A/etc/\$f-live\"; fi; test ! -e \"/etc/ferrata/\$f\"; done"
 ```
 
-Expected: all checks silent/successful; no old key or chain directory remains at its live path, and no rc3 web root:
-`/srv/ferrata/www` (copied into the archive in §3.2, moved there as `srv/www-live` now) and the copies `install-web.sh`
-served last (`web-served`) hold the rc3 wallet's bridge settings, the rc3 vault and its configId among them, which the
-next `install-web.sh` would otherwise carry into the new site (it keeps a served config's values where the new bundle
-leaves them empty). On v0.4.0 `web-config.py` refuses such values anyway (the install stops before Caddy is restarted;
-`deploy/testnet/tests/test_install_web.py`, `test_web_config.py`); §3.9 checks the served values field by field. Never
-delete this archive. The snapshot contains the root-artifact archive made above and the rc3 live directories before
-they were moved.
+Expected: all checks silent/successful; no old key or chain directory remains at its live path, no rc3 web root and
+no rc3 bridge or gas-drop settings in `/etc/ferrata`:
+- `/srv/ferrata/www` (copied into the archive in §3.2, moved there as `srv/www-live` now) and the copies `install-web.sh`
+  served last (`web-served`) hold the rc3 wallet's bridge settings, the rc3 vault and its configId among them, which the
+  next `install-web.sh` would otherwise carry into the new site (it keeps a served config's values where the new bundle
+  leaves them empty).
+- `/etc/ferrata/bridge.env` names the rc3 vault and its deployment block (`ferrata-bridge-start` wrote them), and
+  nothing rewrites it before §3.7's `ferrata-bridge-start`, which would also keep its other lines;
+  `gasdrop.env` and `gasdrop-terms.json` are the rc3 gas-drop relayer's account and terms (the rc3 vault among them),
+  which the gateway would serve at `/relayer/gas-drop` from §3.5 until §3.8 writes new ones (without them it answers
+  503 there, and the clients then send no gas-drop job). Each is checked equal to the §3.2 copy, which the rollback (§5)
+  restores with the rest of `/etc/ferrata`, then moved into the archive (`etc/bridge.env-live` and so on).
+
+`web-config.py` (run by every `install-web.sh`) takes the wallet's bridge settings on v0.4.0 only from a started bridge:
+`bridge.env` naming the vault that `/var/lib/ferrata/bridge/config.json` describes, whose configId is `params.json`'s
+`lezConfigId`, all three written in §3.7. A `bridge.env` alone (rc3's, had it stayed) fills nothing; until §3.7 the site
+names no vault, and a carried vault or configId stops the install before Caddy is restarted (`deploy/testnet/tests/
+test_install_web.py` runs §3.5, §3.6, §3.7 and §3.9 with rc3's `bridge.env` in place until §3.7; `test_web_config.py`).
+§3.9 checks the served values field by field. Never delete this archive. The snapshot contains the root-artifact archive
+made above and the rc3 live directories before they were moved.
 
 ### 3.4 Fetch and build v0.4.0
 
@@ -381,13 +393,31 @@ command stops it again) and check the bridge settings the site now serves agains
 "$D" sh "FERRATA_LEZ_TAG=v0.4.0 python3 -I /opt/ferrata/src/ferrata/deploy/testnet/web-config.py --check /srv/ferrata/www /var/lib/ferrata/rc3-$STAMP"
 ```
 
+If `install-web.sh` stops at its config step ("a value carried from another network or vault"), it names the field,
+the value and the host's own; Caddy is not restarted, and the live `wallet/config.json` is then the bundle's (empty
+bridge settings). The value comes from the copy served after the last good run,
+`/var/lib/ferrata/web-served/wallet-config.json`, which every later run fills back in. Read it beside the host's records,
+and when its vault, configId, chain or `fromBlock` is not this network's, move that copy into the archive and run the
+first command again (hand edits it held, such as deposits closed with `lezReady` false, are then made again on the
+live file):
+
+```sh
+"$D" sh 'jq -c .bridge /var/lib/ferrata/web-served/wallet-config.json; grep -E "^FERRATA_(VAULT|FROM_BLOCK|CHAIN_ID)=" /etc/ferrata/bridge.env; jq -c "{vault, configId}" /var/lib/ferrata/bridge/config.json'
+"$D" sh "mv /var/lib/ferrata/web-served/wallet-config.json /var/lib/ferrata/rc3-$STAMP/web-served-wallet-config.json.refused"
+```
+
+A stop that names the host's records instead ("no started bridge", or records that "contradict each other") means §3.7
+is not complete: finish it; do not edit `bridge.env`, `config.json` or `params.json` by hand. (`test_install_web.py`:
+a served copy naming rc3's vault is refused on every run until it is moved aside, then the run completes.)
+
 The check (`web-config.py --check`, reads only) prints one line per field and stops unless each holds: the wallet's
 `bridge.program` is `programs.json`'s `ferrata_bridge`; its `configId` is `config.json`'s (and `params.json`'s
 `lezConfigId`); its `vault` is `bridge.env`'s `FERRATA_VAULT` in lower case (the vault `ferrata-bridge-start` started the
 relayer and monitor with); `evmChainId` is 11155111; `fromBlock` is the vault's deployment block (`FERRATA_FROM_BLOCK`);
 the explorer's `/config.json` names the same vault; and, given the rc3 archive, the vault and configId are none of the
 rc3 network's (its `bridge.env` and its served wallet). Do not start Caddy or the gateway after a `FAIL`. `install-web.sh`
-fills those wallet fields from the same records on v0.4.0 and refuses a vault, chain or configId that differs from them
+fills those wallet fields from the same records on v0.4.0, writes them in the same form (the vault in lower case) and
+refuses a vault, chain, configId or `fromBlock` that differs from them, so a site it installed passes this check
 (`deploy/testnet/tests/test_web_config.py`, `test_install_web.py`).
 
 **Before Caddy starts: the bridge's live round trip, mandatory, with public ingress closed.** The checks of this

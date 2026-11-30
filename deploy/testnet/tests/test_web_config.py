@@ -214,25 +214,86 @@ def wallet_bridge(www):
     return json.loads((www / "wallet" / "config.json").read_text())["bridge"]
 
 
+def rc3_env(bridge, vault=RC3_VAULT, chain=11155111, from_block=12196188):
+    """bridge.env as ferrata-bridge-start wrote it for VAULT (rc3's: what a regenesis can leave in place)."""
+    (bridge / "bridge.env").write_text(f"FERRATA_ETH_RPC=https://rpc.example\nFERRATA_VAULT={vault}\n"
+                                       f"FERRATA_CHAIN_ID={chain}\nFERRATA_FROM_BLOCK={from_block}\n")
+
+
+def unchanged(www, before):
+    return all((www / f).read_bytes() == b for f, b in before.items())
+
+
+def snapshot(www):
+    return {f: (www / f).read_bytes() for f in ("wallet/config.json", "config.json", "msg/config.json")}
+
+
 with tempfile.TemporaryDirectory(dir=SCRATCH) as d:   # the regenesis as V040-REDEPLOY.md §3.3 leaves it: nothing served
     www, stage, here, served, bridge = v040_site(pathlib.Path(d), started=False)
     r = run(www, stage, here, served, "v0.4.0", bridge)
     check("v0.4.0, no bridge started yet, nothing carried: runs, the wallet names no vault and no configId",
           r.returncode == 0 and wallet_bridge(www).get("vault") is None and wallet_bridge(www).get("configId") is None)
+with tempfile.TemporaryDirectory(dir=SCRATCH) as d:   # R2-H1: rc3's bridge.env left in place, no v0.4.0 records yet
+    www, stage, here, served, bridge = v040_site(pathlib.Path(d), started=False)
+    rc3_env(bridge)
+    r = run(www, stage, here, served, "v0.4.0", bridge)
+    e = json.loads((www / "config.json").read_text())
+    check("v0.4.0, rc3's bridge.env alone (no config.json): no started bridge, so nothing of rc3's filled into the "
+          "wallet or the explorer", r.returncode == 0 and wallet_bridge(www).get("vault") is None
+          and wallet_bridge(www).get("fromBlock") is None and e["bridge"]["vault"] == "", r.stderr)
+    (bridge / "config.json").write_text(json.dumps({"vault": VAULT, "configId": CONFIG_ID, "preimage": "0x00"}))
+    (bridge / "params.json").write_text(json.dumps({"lezConfigId": CONFIG_ID}))
+    r = run(www, stage, here, served, "v0.4.0", bridge)
+    check("v0.4.0, the new configuration made, rc3's bridge.env still there (another vault): no started bridge, "
+          "nothing filled from either (not the new configId either)", r.returncode == 0
+          and (wallet_bridge(www).get("vault"), wallet_bridge(www).get("configId"), wallet_bridge(www).get("fromBlock")) == (None, None, None),
+          r.stderr)
+    (served / "wallet-config.json").write_text(json.dumps({"bridge": {"vault": VAULT, "configId": CONFIG_ID}}))
+    before = snapshot(www)
+    r = run(www, stage, here, served, "v0.4.0", bridge)
+    check("v0.4.0, a wallet naming a vault while the records describe no started bridge: refused with why, no file "
+          "written", r.returncode != 0 and "has no started bridge" in r.stderr and "names the vault" in r.stderr
+          and unchanged(www, before), r.stderr)
 with tempfile.TemporaryDirectory(dir=SCRATCH) as d:   # H3: the rc3 web root left in place, no v0.4.0 bridge yet
     www, stage, here, served, bridge = v040_site(pathlib.Path(d), {"program": BRIDGE, "vault": RC3_VAULT, "configId": RC3_ID,
                                                                    "lezReady": True, "fromBlock": 12196188}, started=False)
-    before = {f: (www / f).read_bytes() for f in ("wallet/config.json", "config.json", "msg/config.json")}
+    before = snapshot(www)
     r = run(www, stage, here, served, "v0.4.0", bridge)
     check("v0.4.0, rc3's served vault and configId carried, no bridge started: refused, no file written",
-          r.returncode != 0 and "has started no bridge" in r.stderr and "Traceback" not in r.stderr
-          and all((www / f).read_bytes() == b for f, b in before.items()))
-with tempfile.TemporaryDirectory(dir=SCRATCH) as d:   # H3: the rc3 web root left in place, the v0.4.0 bridge started
-    www, stage, here, served, bridge = v040_site(pathlib.Path(d), {"vault": RC3_VAULT, "configId": RC3_ID})
+          r.returncode != 0 and "has no started bridge" in r.stderr and "Traceback" not in r.stderr and unchanged(www, before),
+          r.stderr)
+with tempfile.TemporaryDirectory(dir=SCRATCH) as d:   # records that name the same vault and contradict each other
+    www, stage, here, served, bridge = v040_site(pathlib.Path(d))
+    (bridge / "params.json").write_text(json.dumps({"lezConfigId": "0x" + "d5" * 32}))
+    before = snapshot(www)
     r = run(www, stage, here, served, "v0.4.0", bridge)
-    check("v0.4.0, rc3's vault carried while another bridge runs: refused",
-          r.returncode != 0 and "a value carried from another network or vault" in r.stderr
-          and wallet_bridge(www).get("vault") is None)
+    check("v0.4.0, config.json's configId not params.json's lezConfigId: stops, no file written",
+          r.returncode != 0 and "contradict each other" in r.stderr and unchanged(www, before), r.stderr)
+    c = run(www, stage, here, served, "v0.4.0", bridge, ["--check", str(www)])
+    check("--check on contradicting records: stops", c.returncode != 0 and "contradict each other" in c.stderr, c.stderr)
+    (bridge / "params.json").unlink()
+    r = run(www, stage, here, served, "v0.4.0", bridge)
+    check("v0.4.0, no params.json beside config.json: stops", r.returncode != 0 and "contradict each other" in r.stderr, r.stderr)
+    (bridge / "params.json").write_text(json.dumps({"lezConfigId": CONFIG_ID}))
+    rc3_env(bridge, vault="0x" + "ab" * 20, chain=1)
+    r = run(www, stage, here, served, "v0.4.0", bridge)
+    check("v0.4.0, a bridge.env naming another chain than Sepolia: stops", r.returncode != 0
+          and "are not a started Sepolia bridge's" in r.stderr and unchanged(www, before), r.stderr)
+for label, carried, said in (
+        ("rc3's vault carried while another bridge runs", {"vault": RC3_VAULT, "configId": RC3_ID}, "bridge vault is"),
+        ("the right vault carried with another configuration's configId", {"vault": VAULT, "configId": RC3_ID}, "bridge configId is"),
+        ("the right vault carried naming another chain, under a bundle that leaves the chain empty",
+         {"vault": VAULT, "evmChainId": 1}, "bridge evmChainId is"),
+        ("the right vault carried with a later fromBlock (it would hide earlier deposits)", {"vault": VAULT, "fromBlock": FROM + 100},
+         "bridge fromBlock is")):
+    with tempfile.TemporaryDirectory(dir=SCRATCH) as d:
+        www, stage, here, served, bridge = v040_site(pathlib.Path(d), carried)
+        if "evmChainId" in carried:   # this tree's bundle names Sepolia, so a carried chain only reaches a bundle without one
+            (www / "wallet" / "config.json").write_text(json.dumps({**RAW_WALLET, "bridge": {"program": None, "vault": None}}))
+        before = snapshot(www)
+        r = run(www, stage, here, served, "v0.4.0", bridge)
+        check(f"v0.4.0, {label}: refused, no file written", r.returncode != 0 and said in r.stderr
+              and "a value carried from another network or vault" in r.stderr and unchanged(www, before), r.stderr)
 with tempfile.TemporaryDirectory(dir=SCRATCH) as d:
     www, stage, here, served, bridge = v040_site(pathlib.Path(d))
     r = run(www, stage, here, served, "v0.4.0", bridge)
@@ -244,19 +305,26 @@ with tempfile.TemporaryDirectory(dir=SCRATCH) as d:
     e = json.loads((www / "config.json").read_text())
     check("v0.4.0: the explorer's bridge names the host's vault", e["bridge"] == {"chain_id": 11155111, "vault": VAULT})
     c = run(www, stage, here, served, "v0.4.0", bridge, ["--check", str(www)])
-    check("--check: every field the host's", c.returncode == 0 and "FAIL" not in c.stdout, c.stdout)
+    check("--check: every field the host's (seven rows)", c.returncode == 0 and "FAIL" not in c.stdout
+          and c.stdout.count("\nok ") + c.stdout.startswith("ok ") == 7, c.stdout)
     rc3 = pathlib.Path(d) / "rc3"
     (rc3 / "etc" / "ferrata").mkdir(parents=True)
     (rc3 / "srv" / "www" / "wallet").mkdir(parents=True)
     (rc3 / "etc" / "ferrata" / "bridge.env").write_text(f"FERRATA_VAULT={RC3_VAULT}\n")
     (rc3 / "srv" / "www" / "wallet" / "config.json").write_text(json.dumps({"bridge": {"vault": RC3_VAULT, "configId": RC3_ID}}))
     c = run(www, stage, here, served, "v0.4.0", bridge, ["--check", str(www), str(rc3)])
-    check("--check with the rc3 archive: the vault and configId are not rc3's", c.returncode == 0 and c.stdout.count("ok ") == 11, c.stdout)
+    check("--check with the rc3 archive: the vault and configId are not rc3's (nine rows)",
+          c.returncode == 0 and c.stdout.count("ok ") == 9, c.stdout)
     (rc3 / "etc" / "ferrata" / "bridge.env").write_text(f"FERRATA_VAULT={VAULT}\n")
     c = run(www, stage, here, served, "v0.4.0", bridge, ["--check", str(www), str(rc3)])
     check("--check: a vault the rc3 network had refused", c.returncode == 1 and "FAIL the vault is none of the rc3" in c.stdout, c.stdout)
+    (rc3 / "etc" / "ferrata" / "bridge.env").write_text(f"FERRATA_VAULT={RC3_VAULT}\n")
+    (rc3 / "srv" / "www" / "wallet" / "config.json").write_text(json.dumps({"bridge": {"vault": RC3_VAULT, "configId": CONFIG_ID}}))
+    c = run(www, stage, here, served, "v0.4.0", bridge, ["--check", str(www), str(rc3)])
+    check("--check: a configId the rc3 wallet served refused", c.returncode == 1 and "FAIL the configId is not the rc3" in c.stdout, c.stdout)
     for field, value, said in (("fromBlock", FROM + 1, "bridge.fromBlock"), ("vault", "0x" + "AB" * 20, "bridge.vault"),
-                               ("configId", RC3_ID, "bridge.configId"), ("program", BRIDGE, "bridge.program")):
+                               ("configId", RC3_ID, "bridge.configId"), ("program", BRIDGE, "bridge.program"),
+                               ("evmChainId", 1, "bridge.evmChainId")):
         w = json.loads((www / "wallet" / "config.json").read_text())
         good = w["bridge"][field]
         w["bridge"][field] = value
@@ -265,17 +333,44 @@ with tempfile.TemporaryDirectory(dir=SCRATCH) as d:
         check(f"--check: the wallet's {field} changed refused", c.returncode == 1 and f"FAIL wallet {said}" in c.stdout, c.stdout)
         w["bridge"][field] = good
         (www / "wallet" / "config.json").write_text(json.dumps(w))
+    for field, value, said in (("vault", "0x" + "66" * 20, "FAIL explorer bridge.vault"), ("chain_id", 1, "FAIL explorer bridge.chain_id")):
+        e = json.loads((www / "config.json").read_text())
+        good = e["bridge"][field]
+        e["bridge"][field] = value
+        (www / "config.json").write_text(json.dumps(e))
+        c = run(www, stage, here, served, "v0.4.0", bridge, ["--check", str(www)])
+        check(f"--check: the explorer's {field} changed refused", c.returncode == 1 and said in c.stdout, c.stdout)
+        e["bridge"][field] = good
+        (www / "config.json").write_text(json.dumps(e))
+    progs = json.loads((www / "programs.json").read_text())
+    (www / "programs.json").write_text(json.dumps({**progs, "programs": {k: v for k, v in progs["programs"].items() if k != "ferrata_bridge"}}))
+    w = json.loads((www / "wallet" / "config.json").read_text())
+    w["bridge"]["program"] = None
+    (www / "wallet" / "config.json").write_text(json.dumps(w))
+    c = run(www, stage, here, served, "v0.4.0", bridge, ["--check", str(www)])
+    check("--check: no bridge program published and none in the wallet refused (an empty value never matches)",
+          c.returncode == 1 and "FAIL wallet bridge.program" in c.stdout, c.stdout)
+    (www / "programs.json").write_text(json.dumps(progs))
+    (bridge / "config.json").write_text(json.dumps({"vault": "0x" + "66" * 20, "configId": CONFIG_ID}))
+    c = run(www, stage, here, served, "v0.4.0", bridge, ["--check", str(www)])
+    check("--check when config.json describes another vault than bridge.env: no started bridge, stops",
+          c.returncode != 0 and "no started bridge to check against" in c.stderr, c.stderr)
     c = run(www, stage, here, served, None, bridge, ["--check", str(www)])
     check("--check on an rc3 host: refused (the v0.4.0 redeploy's check)", c.returncode != 0 and "not on LEZ v0.4.0" in c.stderr)
+    (bridge / "config.json").write_text(json.dumps({"vault": VAULT, "configId": CONFIG_ID}))
     c = run(www, stage, here, served, "v0.4.0", bridge, ["--check", str(www), str(pathlib.Path(d) / "rc3-typo")])
     check("--check with a path that is not the rc3 archive: refused, not passed", c.returncode != 0 and "not the rc3 archive" in c.stderr)
-with tempfile.TemporaryDirectory(dir=SCRATCH) as d:   # the same bridge's hand edits after a good run are kept
-    www, stage, here, served, bridge = v040_site(pathlib.Path(d), {"vault": VAULT.upper().replace("0X", "0x"), "configId": CONFIG_ID,
-                                                                   "lezReady": False, "fromBlock": FROM + 100})
+with tempfile.TemporaryDirectory(dir=SCRATCH) as d:   # the same bridge's hand edits after a good run
+    www, stage, here, served, bridge = v040_site(pathlib.Path(d), {"vault": VAULT.upper().replace("0X", "0x"), "configId": CONFIG_ID.upper(),
+                                                                   "evmChainId": "11155111", "lezReady": False, "fromBlock": FROM})
     r = run(www, stage, here, served, "v0.4.0", bridge)
     b = wallet_bridge(www)
-    check("v0.4.0: the same vault's hand edits (deposits closed, a later fromBlock) kept",
-          r.returncode == 0 and b.get("lezReady") is False and b.get("fromBlock") == FROM + 100 and b.get("configId") == CONFIG_ID)
+    check("v0.4.0: the same vault's hand edits kept (deposits closed), its values written in the host's form (the vault and "
+          "configId in lower case, the chain a number)",
+          r.returncode == 0 and b.get("lezReady") is False and (b.get("vault"), b.get("configId"), b.get("evmChainId"), b.get("fromBlock"))
+          == (VAULT, CONFIG_ID, 11155111, FROM), r.stderr)
+    c = run(www, stage, here, served, "v0.4.0", bridge, ["--check", str(www)])
+    check("--check agrees with that install (L6)", c.returncode == 0, c.stdout)
 with tempfile.TemporaryDirectory(dir=SCRATCH) as d:   # an rc3 host: unchanged, the served bridge settings kept as before
     www, stage, here, served = site(pathlib.Path(d), v2=True)
     r = run(www, stage, here, served, "v0.4.0-rc3")
@@ -322,6 +417,14 @@ with tempfile.TemporaryDirectory(dir=SCRATCH) as d:
     check("v0.4.0: programs.json publishing another bridge image than the record's: refused, no file written",
           r.returncode != 0 and "not LEZ v0.4.0's recorded build" in r.stderr
           and all((www / f).read_bytes() == b for f, b in before.items()), r.stderr)
+    progs["programs"]["ferrata_bridge"]["image_id"] = REC["ferrata_bridge"][0]
+    progs["programs"]["ferrata_attestation"]["image_id"] = "0x" + "ee" * 32   # published as ferrata_attestation: ferrata_lez's build
+    (www / "programs.json").write_text(json.dumps(progs))
+    r = run(www, stage, here, served, "v0.4.0", bridge)
+    check("v0.4.0: programs.json publishing another attestation image than ferrata_lez's record: refused, no file written",
+          r.returncode != 0 and "publishes ferrata_attestation with the image" in r.stderr
+          and all((www / f).read_bytes() == b for f, b in before.items()), r.stderr)
+    progs["programs"]["ferrata_attestation"]["image_id"] = REC["ferrata_lez"][0]
     progs["programs"]["ferrata_bridge"]["image_id"] = "0x" + REC["ferrata_bridge"][0][2:].upper()
     (www / "programs.json").write_text(json.dumps(progs))
     (www / "config.json").write_text(json.dumps({"programs": [{"key": "unknown-program", "account": ""}]}))
