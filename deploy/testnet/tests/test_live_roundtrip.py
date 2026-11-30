@@ -9,7 +9,10 @@
 - §2.0's read of the running relayer's ceiling from its process environment (a stand-in relayer process): the value
   set, the built-in default when none is, and a relayer that is not running;
 - §2.4's gate on the importer's stores (a stand-in lez-import directory): stores past the deposit's leaf with results
-  pass; stores at or below it, a store without its result, one stage only, or `done:` lines in a log do not.
+  pass; stores at or below it, a store without its result, one stage only, or `done:` lines in a log do not;
+- §2.8's hand-over of the private release input, the block run with stand-in ferrata, aws and deploy.sh: the input
+  goes to the bucket as a file; no command line (the host command included) carries its bytes; the host command names
+  the object and its SHA-256 and parses.
 Run: python3 -I deploy/testnet/tests/test_live_roundtrip.py"""
 import os
 import pathlib
@@ -207,6 +210,47 @@ with tempfile.TemporaryDirectory(prefix="test-live-roundtrip-", dir=HERE) as d:
         if want.startswith("imported"):
             ok = ok and out.count('"status": "applied"') == 2
         check(f"§2.4 gate, {label}: {want}", ok, out[:300])
+
+# §2.8: the private input moves as a file through the bucket (a second reviewer, round 2 L-5: as base64 inside the host
+# command it sat in three workstation processes' arguments and in the account's command history).
+block = next((b for b in blocks if "K=hotfix/release-v040-1" in b), "")
+check("§2.8's block that hands the release input to the host is in the runbook", bool(block))
+with tempfile.TemporaryDirectory(prefix="test-live-roundtrip-", dir=HERE) as d:
+    d = pathlib.Path(d)
+    (d / "bin").mkdir()
+    secret = os.urandom(1500)
+    (d / "input.bin").write_bytes(secret)
+    stubs = {
+        # `ferrata release ... --input-out release.input`: the input and its journal file, and a plan naming NOut
+        "ferrata": f"cp {d / 'input.bin'} release.input; printf '{{\\n  \"kind\": \"release\",\\n  \"journal\": \"ab\"\\n}}' > release.json; "
+                   "echo '  NOut         0x" + "11" * 32 + "'",
+        "aws": f'echo "aws $*" >> {d / "argv.log"}; case "$1 $2" in "cloudformation describe-stacks") echo test-bucket ;; '
+               f'"s3 cp") mkdir -p {d / "bucket"} && cp "$4" {d / "bucket"}/"$(basename "$5")" ;; '
+               '"s3api list-object-versions") case "$*" in *length*) printf "0\\t0\\n" ;; *) echo None ;; esac ;; esac',
+        "deploy-sh": f'echo "deploy.sh $*" >> {d / "argv.log"}; printf "%s" "$2" > {d / "host-command.sh"}',
+    }
+    for name, body in stubs.items():
+        (d / "bin" / name).write_text("#!/usr/bin/env bash\n" + body + "\n")
+        (d / "bin" / name).chmod(0o755)
+    work = d / "work"
+    work.mkdir()
+    env = {"PATH": f"{d / 'bin'}:{os.environ.get('PATH', '/usr/bin:/bin')}", "D": str(d / "bin" / "deploy-sh"), "BURN_I": "0"}
+    r = subprocess.run(["bash", "-c", "umask 077; " + block], cwd=work, capture_output=True, text=True, timeout=60,
+                       env={**os.environ, **env})
+    host = (d / "host-command.sh").read_text() if (d / "host-command.sh").exists() else ""
+    argv = (d / "argv.log").read_text() if (d / "argv.log").exists() else ""
+    import base64
+    import hashlib
+    forms = [base64.b64encode(secret).decode()[:40], secret.hex()[:40]]
+    check("§2.8: the input reached the bucket as a file, byte for byte",
+          (d / "bucket" / "release.input").exists() and (d / "bucket" / "release.input").read_bytes() == secret, r.stdout + r.stderr)
+    check("§2.8: no command line carries the input's bytes (base64 or hex), the host command included",
+          bool(host) and not any(f in host or f in argv for f in forms), host[:200])
+    check("§2.8: the host command names the object and the input's SHA-256, and parses",
+          "s3://test-bucket/hotfix/release-v040-1/release.input" in host and hashlib.sha256(secret).hexdigest() in host
+          and subprocess.run(["bash", "-n"], input=host, capture_output=True, text=True).returncode == 0, host[:300])
+    check("§2.8: every version of both objects is listed for deletion and the last read says 0 0",
+          argv.count("s3api list-object-versions") == 3 and "0\t0" in r.stdout, argv[-300:] + r.stdout[-200:])
 
 print(f"{'FAILED ' + str(len(FAILED)) if FAILED else 'all passed'}")
 sys.exit(1 if FAILED else 0)

@@ -309,17 +309,26 @@ for i in $(seq 1 1500); do [ "$(cast block latest -f timestamp --rpc-url "$SEPOL
 ferrata release --burn "$BURN_I" --input-out release.input | tee release-plan.txt   # the holder, after the release delay: release.input and release.json (sends nothing)
 NOUT="$(sed -n 's/^  NOut *\(0x[0-9a-f]\{64\}\)$/\1/p' release-plan.txt)"; echo "$NOUT"   # the release's nullifier
 stat -c '%a %n' release.input release.json   # 600 both: the CLI writes them with the shell's umask (§2.0's 077)
-"$D" sh "umask 077; mkdir -p /root/release-v040; echo $(base64 -w0 release.input) | base64 -d > /root/release-v040/release.input; echo $(base64 -w0 release.json) | base64 -d > /root/release-v040/release.json; /opt/ferrata/bin/ferrata-bridge-release /root/release-v040/release.input --name release-v040-1 && rm -f /root/release-v040/release.input"
+BUCKET="$(aws cloudformation describe-stacks --stack-name "${STACK:-ferrata-testnet}" --query "Stacks[0].Outputs[?OutputKey=='ArtifactBucketName'].OutputValue" --output text)"; K=hotfix/release-v040-1
+aws s3 cp --only-show-errors release.input "s3://$BUCKET/$K/release.input" && aws s3 cp --only-show-errors release.json "s3://$BUCKET/$K/release.json"
+"$D" sh "set -e; umask 077; d=/root/release-v040; mkdir -p \$d; aws s3 cp --only-show-errors s3://$BUCKET/$K/release.input \$d/; aws s3 cp --only-show-errors s3://$BUCKET/$K/release.json \$d/; echo '$(sha256sum < release.input | cut -c1-64)  '\$d/release.input | sha256sum -c --quiet; /opt/ferrata/bin/ferrata-bridge-release \$d/release.input --name release-v040-1; rm -f \$d/release.input"
+for q in Versions DeleteMarkers; do aws s3api list-object-versions --bucket "$BUCKET" --prefix "$K/" --query "$q[].[Key,VersionId]" --output text; done \
+  | while read -r k v; do [ "$k" = None ] || aws s3api delete-object --bucket "$BUCKET" --key "$k" --version-id "$v" > /dev/null; done
+aws s3api list-object-versions --bucket "$BUCKET" --prefix "$K/" --query '[length(Versions || `[]`), length(DeleteMarkers || `[]`)]' --output text   # 0 0: no copy left in the bucket
 ```
 
 `release.input` is private: it holds the burn's index, path, `sOut` and `r`, so whoever reads it learns which burn this
 release spends, the link the private claim and burn are there to hide (no key or seed is in it). The CLI writes it with
 `std::fs::write`, under the shell's umask: with an ordinary 022 it would be readable by every local user, hence §2.0's
-077. It goes to the host inside the host command, over the owner's authenticated session (the account's command
-history keeps the command for its retention period), into a root-only directory; `ferrata-bridge-release` installs the
-prover's copies mode 600 for `ferrata-prover`, and the temporary copy is removed. The prover client hands it to the GPU
-prover, which must read it to prove. Keep every copy at mode 600, delete the workstation's once the release is final,
-and never put it in a record (§2.10): the public `release.json` (the journal) and the seal suffice to verify the proof.
+077. It travels as a file, never as a command's argument (a process's arguments are readable by every local user in
+`/proc/<pid>/cmdline`) and never inside the host command (the account's command history would keep it): `aws s3 cp`
+reads it into the stack's artifact bucket (private, encrypted at rest, TLS only; the host may read its `bundle/` and
+`hotfix/` only: `stack.yaml`, as `SITE-DEPLOY-1127.md` uses it), the host fetches it into a root-only directory and
+checks its SHA-256, `ferrata-bridge-release` installs the prover's copies mode 600 for `ferrata-prover`, the temporary
+copy goes, and every version of both objects is deleted (the bucket keeps versions; the last command must print
+`0 0`). The host command names only the object and the digest. The prover client hands the input to the GPU prover,
+which must read it to prove. Keep every copy at mode 600, delete the workstation's once the release is final, and never
+put it in a record (§2.10): the public `release.json` (the journal) and the seal suffice to verify the proof.
 
 The prover proves `release_31` and wraps it to Groth16 (GPU time on the prover's account); the relayer checks the call
 with `eth_call` and sends `release`. The recipient gets the denomination less the checkpoint fee (0.1 %) and the relay
