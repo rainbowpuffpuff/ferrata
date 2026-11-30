@@ -8,25 +8,28 @@ C20 is not ported and 6 are building (C4, C5, C11, C14, C16, C18). ci.yml's thre
 ([`port-v0.4.0/ci-box-992bdab0/`](port-v0.4.0/ci-box-992bdab0/README.md), EVIDENCE 314); sequencer.yml's `sequencer-zone-v040`
 and `sequencer-attest-v040` were made gating at the integration on their runs as written at `61d40bde` ([`e2e/runs/ci-zone-v040-gate-2/`](../e2e/runs/ci-zone-v040-gate-2/README.md),
 [`e2e/runs/ci-sequencer-attest-v040-gate-2/`](../e2e/runs/ci-sequencer-attest-v040-gate-2/README.md), EVIDENCE 317). GitHub then ran
-ci.yml's v0.4.0 jobs at `82594a81`, `51a246c2`, after F-1 `8489a055`, and at the 30 November integration `9ee0aabd`,
-and sequencer.yml's v0.4.0 jobs at those four commits and at `e7583f49`; every v0.4.0 job in those recorded runs
-passed. (The ci.yml run at `9ee0aabd`, 46339821575, concluded failure on two jobs that are not v0.4.0 jobs: `verify`,
-on `lez040-ci-gates` as planned until the run was recorded, and `roundtrip`, whose CLI test still expected the pre-C-8
-wording of the no-chain refusal, fixed in `cbf9c54b`.) The records, including the uploaded sequencer records and their
+ci.yml's v0.4.0 jobs at `82594a81`, `51a246c2`, after F-1 `8489a055`, and at the 30 November integration `9ee0aabd`
+and `e267e2c7`, and sequencer.yml's v0.4.0 jobs at those five commits and at `e7583f49`; every v0.4.0 job in those
+recorded runs passed. (The ci.yml run at `9ee0aabd`, 46339821575, concluded failure on two jobs that are not v0.4.0
+jobs: `verify`, on `lez040-ci-gates` as planned until the run was recorded, and `roundtrip`, whose CLI test still
+expected the pre-C-8 wording of the no-chain refusal, fixed in `cbf9c54b`; the run at `e267e2c7`, 46353321300, failed
+on `verify` alone, as planned.) The records, including the uploaded sequencer records and their
 SHA-256 pins, are [`port-v0.4.0/ci-82594a81/`](port-v0.4.0/ci-82594a81/README.md),
 [`port-v0.4.0/ci-51a246c2/`](port-v0.4.0/ci-51a246c2/README.md),
 [`port-v0.4.0/ci-8489a055/`](port-v0.4.0/ci-8489a055/README.md),
-[`port-v0.4.0/ci-9ee0aabd/`](port-v0.4.0/ci-9ee0aabd/README.md) for ci.yml and
+[`port-v0.4.0/ci-9ee0aabd/`](port-v0.4.0/ci-9ee0aabd/README.md),
+[`port-v0.4.0/ci-e267e2c7/`](port-v0.4.0/ci-e267e2c7/README.md) for ci.yml and
 [`port-v0.4.0/ci-seq-82594a81/`](port-v0.4.0/ci-seq-82594a81/README.md),
 [`port-v0.4.0/ci-seq-51a246c2/`](port-v0.4.0/ci-seq-51a246c2/README.md),
 [`port-v0.4.0/ci-seq-8489a055/`](port-v0.4.0/ci-seq-8489a055/README.md),
-[`port-v0.4.0/ci-seq-e7583f49/`](port-v0.4.0/ci-seq-e7583f49/README.md) and
-[`port-v0.4.0/ci-seq-9ee0aabd/`](port-v0.4.0/ci-seq-9ee0aabd/README.md) for sequencer.yml; `lez040-run-ci` re-reads
+[`port-v0.4.0/ci-seq-e7583f49/`](port-v0.4.0/ci-seq-e7583f49/README.md),
+[`port-v0.4.0/ci-seq-9ee0aabd/`](port-v0.4.0/ci-seq-9ee0aabd/README.md) and
+[`port-v0.4.0/ci-seq-e267e2c7/`](port-v0.4.0/ci-seq-e267e2c7/README.md) for sequencer.yml; `lez040-run-ci` re-reads
 them. At `8489a055` the four harness shards passed 45, 37, 47 and 36 tests, updater-gate passed 13, updater-privacy
 passed 115 updater tests and the privacy gate, and the guests job built the 15 LEZ guests. At `e7583f49` the zone,
 private-attestation and round-trip jobs each passed every step; the round trip used the post-F-1 checkpoint journal and
-`FerrataVaultV040` but remained informational; at `9ee0aabd` all five sequencer jobs passed again, the round trip on
-the post-F-1 path. These are runs of their named commits, not automatically runs of this later tree.
+`FerrataVaultV040` but remained informational; at `9ee0aabd` and `e267e2c7` all five sequencer jobs passed again, the
+round trip on the post-F-1 path. These are runs of their named commits, not automatically runs of this later tree.
 
 GitHub's first v0.4.0 run on the published port commit
 ([`port-v0.4.0/ci-6a539b7f/`](port-v0.4.0/ci-6a539b7f/README.md)) passed the harness's five shards and the guests but
@@ -52,9 +55,10 @@ The run used `release_31`'s recorded binary after checking its id.
 
 **Current-tree gate check, 30 November 2026.** `lez040-ci-gates` selected ci.yml's `8489a055` and sequencer.yml's
 `e7583f49` runs at `9652f97c`, as ADR 0065 records; the security fixes, `lez_core`, the exits vault, the rule (A) proof
-and their checks then changed relevant inputs, and the newest runs of record are GitHub's at `9ee0aabd` (above). This
-tree differs from `9ee0aabd` in files those jobs read (among them `lez/scripts/lez-select.sh`, which
-`scripts/ci/lez-harness.sh` runs, changed for macOS), so no recorded run qualifies it; `python3 -I scripts/verify.py
+and their checks then changed relevant inputs, and the newest runs of record are GitHub's at `e267e2c7` (above), which
+qualify `lez-040-next` at `7daf3030`. This tree differs from `e267e2c7` in files those jobs read (among them
+`lez/scripts/lez-select.sh`, which `scripts/ci/lez-harness.sh` runs, changed for macOS, and the testnet host's scripts and
+tests), so no recorded run qualifies it; `python3 -I scripts/verify.py
 lez040-ci-gates` re-evaluates the working tree. The old passes remain valid at their own commits.
 `sequencer-roundtrip-v040` keeps job-level `continue-on-error`; the updater's day1 step and the guests' fidelity step also
 keep their own step-level flags. This is missing current-tree qualification, not a retroactive failure of the

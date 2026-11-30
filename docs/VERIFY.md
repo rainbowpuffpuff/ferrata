@@ -145,7 +145,7 @@ library tests, two key and four version tests on v0.4.0 (`v040-client-build-reco
 `v040-box-builds-3` (at `e93fe010`, before C-8) is kept as history and refused by the gate.
 
 `lez040-ci-gates` applied ADR 0065 at `9652f97c` by selecting ci.yml's `8489a055` run and sequencer.yml's `e7583f49`
-run; the newest runs of record are GitHub's at `9ee0aabd` (`port-v0.4.0/ci-9ee0aabd/`, `ci-seq-9ee0aabd/`). A later
+run; the newest runs of record are GitHub's at `e267e2c7` (`port-v0.4.0/ci-e267e2c7/`, `ci-seq-e267e2c7/`). A later
 change to a file those jobs read leaves the tree unqualified until a run of it is recorded; run `python3 -I
 scripts/verify.py lez040-ci-gates` to re-evaluate the working tree rather than inferring a current pass from the
 recorded runs' success. It is the slowest quick check (it reads the jobs' trees at each run's commit): 558 s of
