@@ -175,15 +175,32 @@ owed_prover="$(owed "$prover")"; owed_relayer="$(owed "$relayer")"
 [ "$owed_relayer" = 0 ] || die "the relayer that submitted and finalised is owed $owed_relayer wei"
 [ "$owed_prover" != 0 ] || die "nothing is owed to the prover"
 say "recipient $recipient received $(py -c "print($after - $before)") wei for the two releases; owed to the prover $owed_prover wei, to the relayer that submitted and finalised 0"
-bal0="$(cast balance "$prover" --rpc-url "$rpc")"
+# The fixture's prover is the third account of Foundry's public test mnemonic (its key is public); on Sepolia such an
+# account may hold code (an EIP-7702 delegation to a contract that forwards whatever it receives), which would take the
+# payout on. The operator's fee recipient is an account only it holds the key of: the prover's code, if any, is removed
+# on the fork first, and said so.
+pcode="$(cast code "$prover" --rpc-url "$rpc")"
+if [ "$pcode" != 0x ]; then
+  say "the prover $prover holds code on Sepolia at the fork's block (${pcode:0:8}… ${#pcode} hex characters$([ "${pcode:0:8}" = 0xef0100 ] && echo ": an EIP-7702 delegation to 0x${pcode:8:40}")): a public key's account; its code removed on the fork so that the payout stays in the account, as it would in a fee recipient only the operator holds"
+  cast rpc --rpc-url "$rpc" anvil_setCode "$prover" 0x > /dev/null
+  [ "$(cast code "$prover" --rpc-url "$rpc")" = 0x ] || die "the prover's code is still there"
+fi
+bal0="$(cast balance "$prover" --rpc-url "$rpc")"; vbal0="$(cast balance "$vault" --rpc-url "$rpc")"
 step "claimOwed()" "$prover" 1
 tx="$(jq -r '.receipts[0].transactionHash' "broadcast/RehearsalV040F1.s.sol/$chain/claimOwed-latest.json")"
+[ "$(cast receipt "$tx" status --rpc-url "$rpc" | awk '{print $1}')" = 1 ] || die "claimOwed's transaction $tx failed"
 fee="$(py -c 'import sys; print(int(sys.argv[1], 0) * int(sys.argv[2], 0))' "$(cast receipt "$tx" gasUsed --rpc-url "$rpc" | awk '{print $1}')" "$(cast receipt "$tx" effectiveGasPrice --rpc-url "$rpc" | awk '{print $1}')")"
-bal1="$(cast balance "$prover" --rpc-url "$rpc")"
+bal1="$(cast balance "$prover" --rpc-url "$rpc")"; vbal1="$(cast balance "$vault" --rpc-url "$rpc")"
 [ "$(owed "$prover")" = 0 ] || die "the prover is still owed after claimOwed"
+claimed="$(cast receipt "$tx" --json --rpc-url "$rpc" | jq '.logs' | jq -r --arg t0 "$(cast keccak 'OwedClaimed(address,address,uint256)')" \
+  --arg t1 "0x000000000000000000000000$(echo "${prover:2}" | tr 'A-F' 'a-f')" --arg v "$(echo "$vault" | tr 'A-F' 'a-f')" \
+  '[.[] | select((.address | ascii_downcase) == $v and .topics[0] == $t0 and .topics[1] == $t1
+     and .topics[2] == "0x0000000000000000000000000000000000000000000000000000000000000000") | .data] | if length == 1 then .[0] else "none" end')"
+[ "$claimed" != none ] && [ "$(cast to-dec "$claimed")" = "$owed_prover" ] || die "no single OwedClaimed(prover, ETH, $owed_prover) from the vault in $tx"
+[ "$(py -c 'import sys; print(int(sys.argv[1]) - int(sys.argv[2]))' "$vbal0" "$vbal1")" = "$owed_prover" ] || die "the vault's balance did not fall by $owed_prover ($vbal0 -> $vbal1)"
 [ "$(py -c 'import sys; print(int(sys.argv[2]) - int(sys.argv[1]) + int(sys.argv[3]))' "$bal0" "$bal1" "$fee")" = "$owed_prover" ] ||
   die "the prover's balance did not rise by what it was owed ($bal0 -> $bal1, gas $fee wei, owed $owed_prover)"
-say "on the fork: the prover's balance rose by $(py -c "print($bal1 - $bal0)") wei, plus $fee wei of gas = the $owed_prover wei owed; owed now 0"
+say "on the fork: claimOwed (status 1) emitted OwedClaimed(prover, ETH, $owed_prover); the vault's balance fell by $owed_prover wei and the prover's rose by $(py -c "print($bal1 - $bal0)") wei, plus $fee wei of gas = the $owed_prover wei owed; owed now 0"
 
 # 4. Decision D1 (a) against the advisory's forgery, stood in for on the fork as fork-rehearsal-31.sh does
 step "depositOne(bytes32)" "$deployer" 1 "$(cast keccak 'fork rehearsal v0.4.0 F-1: one more deposit')"
