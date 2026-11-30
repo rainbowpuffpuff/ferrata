@@ -33,7 +33,7 @@
 #   4. Decision D1 (a) against a forgery (the verifier's code replaced on the fork by STOP, which accepts every seal):
 #      a watcher's pause refuses a forged checkpoint; a freeze refuses a forged release; lifted, the forgery is paid.
 # Prints FORK REHEARSAL 31 OK at the end; <log directory>/transcript.txt has every step with its gas, transactions and
-# time; run.json the tools, the fork's block and the sha256 of every input. The record vault/results/
+# time; run.json the tools, the fork's block and the sha256 of the files it names. The record vault/results/
 # fork-rehearsal-v040-f1/ is params.json, deploy.txt, deployment.json, transcript.txt and run.json of a run, the deploy
 # tool's network journal (deploy-logs/*/*/net/journal.jsonl, events.jsonl), and a README.md written from that run.
 set -euo pipefail
@@ -236,7 +236,8 @@ step "setReleasesFrozen(bool)" "$freeze" 1 false
 step "forgedRelease(bytes32)" "$relayer" 1 "$forged"
 
 # run.json: what ran, where, how long, on which inputs (sha256 of the recipe's files, the records it read, foundry.toml,
-# lib.lock and every source under vault/src; the libraries checked against lib.lock), the deployed vault's code hash;
+# lib.lock, scripts/vault_libs.py and every source under vault/src; the libraries checked against lib.lock by that
+# script, their trees not hashed here), the deployed vault's code hash;
 # the endpoint as scheme and host only
 py - "$logs/run.json" "$blk" "$started" "$(forge --version | head -n 1)" "$(anvil --version | head -n 1)" "$fork_url" \
   "$(( $(date +%s) - t0 ))" "$(cast keccak "$(cast code "$vault" --rpc-url "$rpc")")" <<'PYEOF'
@@ -248,7 +249,8 @@ files = ["script/fork-rehearsal-v040-f1.sh", "script/fork_deploy.py", "script/Re
          "src/FerrataVault.sol", "src/FerrataRegistry.sol", "script/params/sepolia-v040.template.json",
          "test/real/fixtures/zone-bridge-v040-f1.json", "../scripts/pubnet.sh", "../scripts/pubnet.py",
          "../e2e/runs/zone-bridge-v040/identity.json", "../e2e/runs/zone-bridge-v040/params.json",
-         "../e2e/runs/zone-bridge-v040/lez/session-a/session-a.json", "foundry.toml", "lib.lock"]
+         "../e2e/runs/zone-bridge-v040/lez/session-a/session-a.json", "foundry.toml", "lib.lock",
+         "../scripts/vault_libs.py"]
 files += sorted(os.path.join(d, f) for d, _, fs in os.walk("src") for f in fs if f.endswith(".sol") and os.path.join(d, f) not in files)
 inputs = {}
 for f in files:
