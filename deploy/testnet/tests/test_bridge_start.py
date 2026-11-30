@@ -202,12 +202,17 @@ fi
         self.assertFalse(self.systemctl_log.exists())
 
     def test_a_relayer_gas_ceiling_below_the_first_release_is_refused(self):
-        # A second reviewer of V040-LIVE-ROUNDTRIP.md, H1: the relayer pads a release's estimate (x 1.3 + 20,000) and
-        # refuses it above FERRATA_MAX_GAS; the vault's first release under Amsterdam's rules (908,958 gas) needs
-        # 1,201,645. A bridge.env line below that is refused before anything starts; none means the unit's 1,300,000.
-        need = 908_958 * 13 // 10 + 20_000
-        self.assertEqual(need, 1_201_645)
-        for label, value in (("the relayer's own default", "1000000"), ("one gas short", str(need - 1)),
+        # A second reviewer of V040-LIVE-ROUNDTRIP.md, H1, and round 2's M-2: the relayer pads the node's estimate for a
+        # release (x 1.3 + 20,000) and refuses it above FERRATA_MAX_GAS. The estimate allowed for the vault's first live
+        # release: 908,958 used on the Amsterdam devnet, + 30,000 for the relay fee's payment, + 5% (the node's estimate
+        # over gas used) = 985,906, padded 1,301,677. A bridge.env line below that is refused before anything starts,
+        # round 1's floor (1,201,645, the padded gas used) and the old unit's 1,300,000 among them; none means the unit's
+        # 1,400,000.
+        estimate = -(-(908_958 + 30_000) * 105 // 100)
+        need = estimate * 13 // 10 + 20_000
+        self.assertEqual((estimate, need), (985_906, 1_301_677))
+        for label, value in (("the relayer's own default", "1000000"), ("round 1's floor, the padded gas used", "1201645"),
+                             ("the old unit's", "1300000"), ("one gas short", str(need - 1)),
                              ("not a whole number", "1.3e6"), ("empty", "")):
             with self.subTest(case=label):
                 self.env_file.write_text(f"FERRATA_CHECKPOINT_PROVER={PROVER}\nFERRATA_MAX_GAS={value}\n")
@@ -221,7 +226,7 @@ fi
                 self.assertEqual(self.env_file.read_text(), before)
                 self.assertFalse(self.systemctl_log.exists())
         # The last line counts (systemd reads the file so): a low line followed by an adequate one passes.
-        for lines, effective in (("", 1_300_000), (f"FERRATA_MAX_GAS={need}\n", need),
+        for lines, effective in (("", 1_400_000), (f"FERRATA_MAX_GAS={need}\n", need),
                                  ("FERRATA_MAX_GAS=900000\nFERRATA_MAX_GAS=1500000\n", 1_500_000)):
             with self.subTest(lines=lines):
                 self.env_file.write_text(f"FERRATA_CHECKPOINT_PROVER={PROVER}\n{lines}")

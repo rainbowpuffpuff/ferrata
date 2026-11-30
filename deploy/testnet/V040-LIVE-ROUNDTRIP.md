@@ -35,12 +35,16 @@ local devnet with a real consensus layer: 64 interop validators, not Sepolia's).
   (`ferrata-bridge-keys` made it; `/var/lib/ferrata/bridge/addresses.json`) about **0.03 Sepolia ETH** (the checkpoint's two transactions and the release; the
   vault pays the relay fee back with the release); the LEZ operator's and the updater's accounts funded as §3.6 says
   (LEZ fees, not Sepolia ETH).
-- The relayer's gas ceiling for a release: the relayer sends a release with the node's estimate × 1.3 + 20,000 as its
-  gas limit and refuses it, for good, when that is above `FERRATA_MAX_GAS` (`cli/src/relayerd.rs`, `with_gas`). The
-  vault's first release under Amsterdam's rules used 908,958 gas (§3), so it needs a ceiling of at least 1,201,645; the
-  relayer's own default, 1,000,000, refuses it. The relayer's unit sets 1,300,000
+- The relayer's gas ceiling for a release: the relayer sends a release with the node's `eth_estimateGas` × 1.3 + 20,000
+  as its gas limit and refuses it, for good, when that is above `FERRATA_MAX_GAS` (`cli/src/relayerd.rs`, `with_gas`).
+  The estimate cannot be asked before the release's proof exists, so the ceiling is set from what the first release is
+  expected to need: it used 908,958 gas on the Amsterdam devnet (§3) with no relay fee; the live one also pays the relay
+  fee to the relayer (put at 30,000 gas more); and Sepolia's node estimated releases 2.9% and 4.2% above their gas used
+  (`vault/GAS.md`, rows 13-14; put at 5%). That is an estimate of up to 985,906 gas, so a ceiling of at least 1,301,677;
+  the relayer's own default, 1,000,000, is below it. The relayer's unit sets 1,400,000
   (`host/systemd/ferrata-bridge-relayer.service`), a `FERRATA_MAX_GAS` line in `/etc/ferrata/bridge.env` replaces that,
-  and `ferrata-bridge-start` refuses one below 1,201,645 (its report names the ceiling as `relayer_max_gas`). §2.0 reads
+  and `ferrata-bridge-start` refuses one below 1,301,677 (its report names the ceiling as `relayer_max_gas`). If the
+  release's real estimate is higher still, §2.8 says how to raise the ceiling and put the refused job back. §2.0 reads
   the ceiling the running relayer took.
 - That CLI writes the release's journal file beside its input (step 2.8); `v040-gates.py --only host-binaries` refuses a
   `ferrata` that does not.
@@ -76,13 +80,13 @@ cast call "$VAULT" 'delta()(uint256)' --rpc-url "$SEPOLIA_RPC_URL"           # 3
 LEAVES0="$(cast call "$VAULT" 'nextLeafIndex()(uint64)' --rpc-url "$SEPOLIA_RPC_URL" | awk '{print $1}')"; echo "$LEAVES0"   # the leaves so far
 cast call "$VAULT" 'finalState()(bytes32)' --rpc-url "$SEPOLIA_RPC_URL"       # the configuration's genesis state until a checkpoint is final
 "$D" status                                                               # the network's status.json: the LEZ head and the Sepolia instance's records advancing
-"$D" sh 'grep -o "\"maxGas\":[0-9]*" /var/log/ferrata/bridge-relayer.log | tail -n 1'   # the running relayer's ceiling: at least 1201645 (1300000: the unit's)
+"$D" sh 'grep -o "\"maxGas\":[0-9]*" /var/log/ferrata/bridge-relayer.log | tail -n 1'   # the running relayer's ceiling: at least 1301677 (1400000: the unit's)
 ferrata deposit --denomination N --from 0xDEPOSITOR                         # a dry run: the denomination, the fees, the call and its gas
 [ -z "${RISC0_DEV_MODE:-}" ] && echo "proving: real (RISC0_DEV_MODE unset)" || echo "STOP: unset RISC0_DEV_MODE"
 ```
 
-The relayer writes its settings, `maxGas` among them, in the first line of every start. A ceiling below 1,201,645
-refuses the release at step 2.8: fix it before the deposit (§1; then `systemctl restart ferrata-bridge-relayer` and read
+The relayer writes its settings, `maxGas` among them, in the first line of every start. A ceiling below 1,301,677
+can refuse the release at step 2.8: fix it before the deposit (§1; then `systemctl restart ferrata-bridge-relayer` and read
 it again).
 
 `N` is the index of the smallest denomination the vault registered for ETH (the dry run prints its amount; 0.001 ETH in
