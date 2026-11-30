@@ -5,6 +5,9 @@
 
 - deploy.sh bundle, deploy-programs.sh publish and lez/testnet04/day1.sh pin, on v0.4.0, the programs built with v0.4.0
   selected, as lez/results/v0.4.0/ids-v0.4.0.tsv records them (sha256 and image id), and rc3's on rc3, unchanged.
+- ferrata-bridge-configure's params.json (V040-REDEPLOY.md §3.7's P.json) carries lezConfig, the configuration whose
+  hash deploy_core.py checks against lezConfigId, decoded from crown-driver's preimage; a preimage that does not match is
+  refused.
 - deploy/testnet/v040-gates.py over synthetic trees: each gate passes on what it requires and fails, with its reason, on
   what it refuses; a gate whose input was not given is NOT CHECKED, and the exit status is 0 only when all pass.
 Nothing runs `aws` (a stand-in records the calls), nothing leaves this machine, scratch stays in .scratch/.
@@ -257,6 +260,104 @@ class DayOneKit(unittest.TestCase):
         for tag in (None, "v0.4.0-rc3"):
             self.assertEqual(self.constants(tag)[:2], [RC3["ferrata_lez.bin"],
                                                        "816d1fef464d25493c5bacf6e97dea288419821bc6ab052f9dd7ed29ee4f03df"])
+
+
+class BridgeParams(Temporary):
+    """ferrata-bridge-configure's params.json, the file V040-REDEPLOY.md §3.7 copies to P.json for deploy_sepolia.py:
+    its two steps (the parameters, then the configuration's preimage decoded into lezConfig) run on a configuration as
+    crown-driver writes it. The result carries every key of vault/script/params/sepolia-v040.template.json, and
+    vault/script/deploy_core.py's own config_id() of its lezConfig is its lezConfigId (the check deploy_sepolia.py makes
+    before anything is sent); a preimage that does not hash to the configId, or names another vault or chain, is refused
+    and lezConfig is not written."""
+
+    CONFIGURE = TESTNET / "host" / "bin" / "ferrata-bridge-configure"
+    VAULT = "0x" + "5a" * 20
+    BRIDGE_040 = "0x7e39359d8d447d6e98696a4a64266c0d12aaa2a2bdcfd0a3704545fbbfbc26e0"
+
+    def step(self, signature):
+        """The body of the configure heredoc whose `python3 -I -` line ends with SIGNATURE."""
+        m = re.search(r"^python3 -I - " + re.escape(signature) + r"\n(.*?)\nEOF\n", self.CONFIGURE.read_text(),
+                      re.MULTILINE | re.DOTALL)
+        self.assertIsNotNone(m, signature)
+        return m.group(1)
+
+    @staticmethod
+    def preimage(vault, chain=11155111, bridge=BRIDGE_040):
+        words = [bytes([i]) * 32 for i in (0x11, 0x22, 0x33)]   # bedrockGenesisId, channelId, bridgeHeader
+        return (b"ferrata/config/v1" + b"".join(words) + bytes.fromhex(bridge[2:]) + chain.to_bytes(32, "big")
+                + bytes.fromhex(vault[2:]) + b"\x44" * 32 + b"\x55" * 32)
+
+    def configure(self, pre, vault=None, config_vault=None, config_id=None, params_config_id=None):
+        """Both steps on a configuration whose preimage is PRE (config.json as crown-driver writes it); (exit status,
+        stderr, params.json, identity.json) after them. PARAMS_CONFIG_ID: params.json's lezConfigId replaced between the
+        steps (a params.json of another configuration)."""
+        vault = vault or self.VAULT
+        config = {"vault": config_vault or self.VAULT, "configId": config_id or "0x" + hashlib.sha256(pre).hexdigest(),
+                  "preimage": "0x" + pre.hex(), "controls": {}}
+        ident, cfg, params = self.d / "identity.json", self.d / "config.json", self.d / "params.json"
+        ident.write_text(json.dumps({"tip": {"id": 7}, "vaultParams": {"genesisState": "0x" + "9a" * 32, "nMin": 4,
+                                                                         "tMin": 3, "postingTimeframe": 0}}))
+        cfg.write_text(json.dumps(config))
+        ids = ("0x" + "aa" * 32, "0x" + "bb" * 32, "0x" + "cc" * 32)
+        first = subprocess.run([sys.executable, "-I", "-", str(ident), str(cfg), vault, "v0.4.0", *ids],
+                               input=self.step('"$B/identity.json" "$B/config.json" "$VAULT" "$TAG" "$IMG_A" "$IMG_B" "$REL_ID" <<\'EOF\' > "$B/params.json"'),
+                               capture_output=True, text=True, timeout=20)
+        self.assertEqual(first.returncode, 0, first.stderr)
+        params.write_text(first.stdout)
+        if params_config_id:
+            params.write_text(json.dumps(dict(json.loads(first.stdout), lezConfigId=params_config_id)))
+        second = subprocess.run([sys.executable, "-I", "-", str(ident), str(cfg), str(params), vault],
+                                input=self.step('"$B/identity.json" "$B/config.json" "$B/params.json" "$VAULT" <<\'EOF\''),
+                                capture_output=True, text=True, timeout=20)
+        return second.returncode, second.stderr, json.loads(params.read_text()), json.loads(ident.read_text())
+
+    def test_params_carry_the_configuration_deploy_core_checks(self):
+        core = runpy.run_path(str(ROOT / "vault/script/deploy_core.py"))
+        pre = self.preimage(self.VAULT)
+        rc, err, params, ident = self.configure(pre)
+        self.assertEqual(rc, 0, err)
+        template = json.loads((ROOT / "vault/script/params/sepolia-v040.template.json").read_text())
+        self.assertEqual(set(params) - {"_source"}, set(template) - {"_source"})
+        self.assertIn("sepolia-v040.template.json", params["_source"])
+        c = params["lezConfig"]
+        self.assertEqual(sorted(c), sorted(core["CONFIG_KEYS"]))
+        self.assertEqual(core["config_id"](c), params["lezConfigId"])
+        self.assertEqual(c["vault"], self.VAULT)
+        self.assertEqual(c["evmChainId"], int(core["CHAIN"]))
+        self.assertIn(c["bridgeImageId"], core["LEZ040_BRIDGES"])
+        self.assertEqual((ident["attestationRootId"], ident["salt"]), ("0x" + "44" * 32, "0x" + "55" * 32))
+        self.assertEqual((c["attestationRootId"], c["salt"]), (ident["attestationRootId"], ident["salt"]))
+
+    def test_a_recorded_crown_driver_configuration(self):
+        # crown-driver's own output on a recorded run (an rc zone's bridge build): the decoded words hash to its configId
+        # under deploy_core's encoding, so the offsets are the bridge core's
+        core = runpy.run_path(str(ROOT / "vault/script/deploy_core.py"))
+        rec = json.loads((ROOT / "e2e/runs/seqnet-second-deployer-2/lez/config.json").read_text())
+        pre = bytes.fromhex(rec["preimage"][2:])
+        rc, err, params, _ = self.configure(pre, vault=rec["vault"], config_vault=rec["vault"], config_id=rec["configId"])
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(params["lezConfigId"], rec["configId"])
+        self.assertEqual(core["config_id"](params["lezConfig"]), rec["configId"])
+
+    def test_refusals_write_no_lez_config(self):
+        pre = self.preimage(self.VAULT)
+        cases = (
+            ("a preimage byte changed", dict(pre=pre[:100] + bytes([pre[100] ^ 1]) + pre[101:],
+                                             config_id="0x" + hashlib.sha256(pre).hexdigest()), "the preimage hashes to"),
+            ("another vault in the preimage", dict(pre=self.preimage("0x" + "66" * 20)), "names the vault"),
+            ("config.json naming another vault", dict(pre=pre, config_vault="0x" + "66" * 20), "names the vault"),
+            ("mainnet's chain", dict(pre=self.preimage(self.VAULT, chain=1)), "not Sepolia"),
+            ("no preimage", dict(pre=b""), "no 261-byte ferrata/config/v1 preimage"),
+            ("params.json of another configuration", dict(pre=pre, params_config_id="0x" + "77" * 32), "the preimage hashes to"),
+        )
+        for label, kw, said in cases:
+            with self.subTest(case=label):
+                rc, err, params, ident = self.configure(**kw)
+                self.assertNotEqual(rc, 0, label)
+                self.assertIn(said, err, label)
+                self.assertNotIn("Traceback", err, label)
+                self.assertNotIn("lezConfig", params, label)
+                self.assertNotIn("salt", ident, label)
 
 
 class Gates(Temporary):

@@ -230,7 +230,7 @@ every other program the current `/programs.json` lists (their v0.4.0 ids are in 
 **Sends:** the vault's deployment sends Sepolia transactions from the deployer's key (after its dry run, which sends nothing); `ferrata-bridge-start` sends nothing itself and starts the relayer, the monitor and the prover, which from then on send LEZ and Sepolia transactions on their own; `ferrata-bridge-lez-init --send` sends the bridge's LEZ initialisation, paid by the operator; the same command then enables the attestor (it signs, sending nothing) and the import timer, which from then on sends LEZ imports on its own.
 
 
-Only after §2’s bridge gates pass, use the **ported** installer and a newly predicted vault address. `install-bridge.sh` makes fresh host roles/keystores and LEZ configuration; then follow the dry-then-live owner deployment of `F13-REDEPLOY.md` §3 with the host’s `/var/lib/ferrata/bridge/params.json` copied to local `P.json`:
+Only after §2’s bridge gates pass, use the **ported** installer and a newly predicted vault address. `install-bridge.sh` makes fresh host roles/keystores and LEZ configuration; then follow the dry-then-live owner deployment of `F13-REDEPLOY.md` §3 with the host’s `/var/lib/ferrata/bridge/params.json` copied to local `P.json` (the third and fourth commands below copy it and check it):
 
 The installer refuses to start without these inputs, and `deploy.sh sh` passes on no variable from the workstation, so
 each one is written into the remote command itself:
@@ -248,11 +248,38 @@ refuses to run without the table. install.sh records the host's tag in `/etc/fer
 ```sh
 "$D" sh 'FERRATA_LEZ_TAG=v0.4.0 FERRATA_BRIDGE_PINS=/opt/ferrata/bridge-v040-pins.sha256 FERRATA_BRIDGE_CHECKPOINT_B=checkpoint_b_lez040.bin FERRATA_CHECKPOINT_IMAGE_A=0x250c31cea8db607a4bb0f130603b3369fde3ffbf1259d59cb53157217e38f34f FERRATA_CHECKPOINT_IMAGE_B=0x839ee9f3080e5061d351ad2abd60615fd362048254a603f0870f3cae809cc61b FERRATA_RELEASE_IMAGE_ID=0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd /opt/ferrata/src/ferrata/deploy/testnet/install-bridge.sh /opt/ferrata/bridge-v040-bin /opt/ferrata/programs/31-v040 0xNEW_PREDICTED_VAULT'
 "$D" sh 'FERRATA_LEZ_TAG=v0.4.0 FERRATA_CHECKPOINT_IMAGE_A=0x250c31cea8db607a4bb0f130603b3369fde3ffbf1259d59cb53157217e38f34f FERRATA_CHECKPOINT_IMAGE_B=0x839ee9f3080e5061d351ad2abd60615fd362048254a603f0870f3cae809cc61b /opt/ferrata/bin/ferrata-bridge-configure --vault 0xNEW_PREDICTED_VAULT'
+"$D" sh 'base64 -w0 /var/lib/ferrata/bridge/params.json' | head -n 1 | cut -f 2 | base64 -d > P.json
+test "$(sha256sum < P.json | cut -d' ' -f1)" = "$("$D" sh 'sha256sum < /var/lib/ferrata/bridge/params.json' | head -n 1 | cut -f 2 | cut -d' ' -f1)" || { echo "P.json is not the host's params.json" >&2; false; }
+python3 -I - P.json 0xNEW_PREDICTED_VAULT <<'EOF'
+import json, runpy, sys   # deploy_core.py's own lezConfig checks (those deploy_sepolia.py makes first), offline
+core = runpy.run_path("vault/script/deploy_core.py")
+p, vault = json.load(open(sys.argv[1])), sys.argv[2].lower()
+c = p.get("lezConfig") or sys.exit("P.json: no lezConfig (this tree's ferrata-bridge-configure writes it)")
+checks = {"lezConfigId is lezConfig's hash": core["config_id"](c) == str(p["lezConfigId"]).lower(),
+          "lezConfig names Sepolia": int(c["evmChainId"]) == int(core["CHAIN"]),
+          "lezConfig names the predicted vault": str(c["vault"]).lower() == vault,
+          "lezConfig names v0.4.0's bridge build": str(c["bridgeImageId"]).lower() in core["LEZ040_BRIDGES"],
+          "the post-F-1 programs and release_31": (p["checkpointImageIdB"], p["checkpointImageIdA"], p["releaseImageId"])
+              == (core["IDS_31"]["checkpoint_b_lez040"], core["IDS_31"]["checkpoint_lez040"], core["IDS_31"]["release"])}
+bad = [k for k, ok in checks.items() if not ok]
+print("P.json: " + ("OK" if not bad else "REFUSED: " + "; ".join(bad)))
+sys.exit(1 if bad else 0)
+EOF
 MODAL_PROFILE=OWNER_PROFILE modal run vault/script/deploy_sepolia.py --params P.json --freeze-authority 0xOWNER --watchers 0xWATCHER --expect-vault 0xNEW_PREDICTED_VAULT --dry
 MODAL_PROFILE=OWNER_PROFILE modal run vault/script/deploy_sepolia.py --params P.json --freeze-authority 0xOWNER --watchers 0xWATCHER --expect-vault 0xNEW_PREDICTED_VAULT
 "$D" sh 'grep -q "^FERRATA_CHECKPOINT_PROVER=" /etc/ferrata/bridge.env || echo "FERRATA_CHECKPOINT_PROVER=0xYOUR_FEE_RECIPIENT" >> /etc/ferrata/bridge.env'
 "$D" sh '/opt/ferrata/bin/ferrata-bridge-start --vault 0xNEW_PREDICTED_VAULT --dry && /opt/ferrata/bin/ferrata-bridge-start --vault 0xNEW_PREDICTED_VAULT && /opt/ferrata/bin/ferrata-bridge-lez-init --send && /opt/ferrata/bin/ferrata-bridge-attestor setup && systemctl enable --now ferrata-bridge-attestor ferrata-bridge-import.timer'
 ```
+
+`ferrata-bridge-configure` writes `params.json` whole for `deploy_sepolia.py`: the ids, `lezConfigId`, and `lezConfig`,
+the configuration whose hash is `lezConfigId` (bedrock genesis, channel, bridge header and image, chain, vault,
+attestation root, salt), decoded from the 261-byte preimage `crown-driver config-id` wrote into `config.json` beside it;
+it stops, leaving no `lezConfig`, unless that preimage hashes to the configId and names `--vault` and Sepolia
+(`deploy/testnet/tests/test_v040_pins.py`'s `BridgeParams`: `deploy_core.py`'s own `config_id()` of the result is its
+`lezConfigId`; an earlier tree's tool wrote no `lezConfig`, and `deploy_core.py` refuses such a file with `params: no
+lezConfig`). `P.json` holds only public values (ids, the configuration, the zone's genesis state and thresholds); the
+copy is compared by sha256 with the host's file, and the offline check above runs `deploy_core.py`'s functions on it before
+either Modal command. Stop at any refusal.
 
 `/opt/ferrata/bridge-v040-pins.sha256` holds the sha256 each file must have, written on the build workstation from the builds you reviewed (not computed on the host from the staged copies, which would make the installer's check vacuous): `ferrata-relayer`, `monitor`,
 `crown-driver`, `realblocks-crown`, `ferrata_attestor` (the last two built with `lez-0-4-0`, `realblocks-crown` by
