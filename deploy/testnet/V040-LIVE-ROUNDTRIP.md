@@ -85,6 +85,22 @@ it again).
 `N` is the index of the smallest denomination the vault registered for ETH (the dry run prints its amount; 0.001 ETH in
 the rehearsals).
 
+A LEZ send's hash is not its result: the CLI prints `sent: HASH` when the wallet has submitted it, and a transaction can
+still be left out or applied as reverted. Every LEZ send below is followed by `wait_lez`, which asks the sequencer for
+the transaction's receipt (`getTransactionReceipt`, which the network's gateway serves on v0.4.0) for at most 30 minutes
+and goes on only on `"success": true`:
+
+```sh
+lez_receipt() { curl -fsS -m 20 -H 'content-type: application/json' --data "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"getTransactionReceipt\",\"params\":[\"${1#0x}\"]}" "$FERRATA_SEQUENCER" | jq -c .result; }
+wait_lez() {   # HASH LABEL: the receipt within 30 minutes, then applied or STOP
+  local i r=null
+  for i in $(seq 1 90); do r="$(lez_receipt "$1")"; [ -n "$r" ] && [ "$r" != null ] && break; sleep 20; done
+  echo "$2 ${1#0x}: $r" | tee -a lez-receipts.txt
+  [ "$(printf '%s' "$r" | jq -r .success 2>/dev/null)" = true ] && echo "$2 applied" || echo "STOP: $2 not applied (no receipt within 30 minutes, or success false)"
+}
+lez_sent() { sed -n 's/^sent: \(0x\)\{0,1\}\([0-9a-f]\{64\}\)$/\2/p' "$1" | tail -n 1; }   # FILE: the hash a ferrata command printed
+```
+
 ### 2.1 Deposit: **SENDS on Sepolia** (the depositor pays: the value and about 175,000-620,000 gas)
 
 ```sh
@@ -135,7 +151,8 @@ command's hour) until both cover the deposit's leaf `LEAF` (§2.1):
 ```
 
 Both leaf counts above `LEAF` and both results `"status": "applied"` (each result names its LEZ transaction's hash and
-block; keep them): the deposit is importable. Neither within the 55 minutes: check that Sepolia finalized `B` (§2.2) and
+block; keep them), and the sequencer agrees (`wait_lez <hash> import-root`, `wait_lez <hash> import-fees`, each
+printing `applied`): the deposit is importable. Neither within the 55 minutes: check that Sepolia finalized `B` (§2.2) and
 the instance's newest record (§2.3) before running it again.
 
 To import by hand instead (a demonstration of the step), stop the timer first and let a run of it that is under way end
@@ -158,19 +175,36 @@ signed-transaction directory or send one root twice under the operator's key.
 ### 2.5 Claim: **SENDS on LEZ** (the holder)
 
 ```sh
-env -u RISC0_DEV_MODE ferrata claim --bridge-program bridge.bin                 # a dry run: the oldest claimable deposit past its delay
-env -u RISC0_DEV_MODE ferrata claim --bridge-program bridge.bin --send --yes   # SENDS: a private claim (its fee in the proof or by a relayer)
+env -u RISC0_DEV_MODE ferrata claim --bridge-program bridge.bin | tee claim-plan.txt   # a dry run: the oldest claimable deposit past its delay
+CLAIM_FROM="$(sed -n 's/.*from Ethereum block \([0-9]*\).*/\1/p' claim-plan.txt | head -n 1)"; echo "claimable from Sepolia block $CLAIM_FROM"
 ```
 
-A private deposit waits for its claim delay, 1 to 12 hours drawn per deposit from the seed (`cli/README.md`);
-`ferrata claim` says when.
+A private deposit waits for its claim delay, 1 to 12 hours drawn per deposit from the seed (`cli/README.md`): while it
+holds, the dry run refuses with `held by your claim delay` and names the block `CLAIM_FROM`. Wait until Sepolia's head
+is there (at most 13 hours), then run the dry run again; it must name leaf `LEAF`:
+
+```sh
+for i in $(seq 1 800); do [ "$(cast block-number --rpc-url "$SEPOLIA_RPC_URL")" -ge "$CLAIM_FROM" ] 2>/dev/null && break; sleep 60; done
+env -u RISC0_DEV_MODE ferrata claim --bridge-program bridge.bin --send --yes | tee claim.txt   # SENDS: a private claim (its fee in the proof or by a relayer)
+wait_lez "$(lez_sent claim.txt)" claim
+ferrata recover | tee recover-claim.txt     # leaf LEAF: claimed; its holding on the private account the claim named
+```
+
+Do not burn before `claim applied` and `recover` showing leaf `LEAF` claimed and its holding: a burn built from the
+state before the claim fails.
 
 ### 2.6 Burn: **SENDS on LEZ** (the holder)
 
 ```sh
 RECIPIENT=0x...   # the Ethereum address the release pays (bound into the burn: the release cannot redirect it)
-env -u RISC0_DEV_MODE ferrata burn --amount 0.001 --recipient "$RECIPIENT" --bridge-program bridge.bin --send --yes
+env -u RISC0_DEV_MODE ferrata burn --amount 0.001 --recipient "$RECIPIENT" --bridge-program bridge.bin --send --yes | tee burn.txt
+wait_lez "$(lez_sent burn.txt)" burn
+ferrata recover | tee recover-burn.txt     # burns of this seed: the new one, to RECIPIENT, not released
 ```
+
+Do not start §2.7 before `burn applied` and the burn in `recover`'s list: a burn included as reverted still puts the
+bridge program's id in a block, which `--wait-burn` watches for, but no checkpoint counts it, and the build would wait
+for a burn that never comes.
 
 ### 2.7 The checkpoint: **SENDS on Sepolia** (the relayer pays: `submitCandidate` about 375,000-730,000 gas, `finalizeAttested` about 220,000-845,000 gas)
 
