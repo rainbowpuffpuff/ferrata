@@ -54,8 +54,8 @@ def _sums(text: str) -> tuple:
 
 
 @check(id="v040-client-build-record", family="record", mode="offline", needs=("python3", "git"), rows=(), evidence=(),
-       title="The clients' v0.4.0 build record the host gate takes: its steps, its archive's commit, its script, C-8 and "
-             "the release-journal test",
+       title="The clients' v0.4.0 build record the host gate takes: its steps, its archive's commit, its script, C-8, "
+             "the release-journal test and the relayer's C-18 to C-22 tests",
        what=f"{RECORD}/: logs/steps.txt (each build step exit 0, then ALL PASSED), logs/info.log's commit, archive digest "
             "and build.sh digest, the seven tools' sha256s (exactly attest-monitor, ferrata, ferrata-gasdrop, ferrata-relayer, "
             "the three seqnet tools) in SHA256SUMS, logs/stage.log and logs/info.log (one value each, the same in all three and "

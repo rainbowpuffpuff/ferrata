@@ -31,13 +31,15 @@ It is build-4's script with the three gaps that record's README named closed as 
 script reads its environment exactly as it was started (`/proc/self/environ`, by a `python3 -I` called by its full
 path, which no function imported from the environment can replace: bash imports none whose name holds a slash), so a
 leaked `CC_<target>` variable, a name holding a newline or an exported function is refused, and any failure of that
-check stops the script (the restart under `env -i` is the protection; a caller who passes `--clean-env` themselves and
-crafts the shell's startup, such as `BASH_ENV` code that runs before the check, can still defeat it); the caller's
+check stops the script. These guard against a leaked or forgotten variable, not against a crafted environment: a
+`BASH_ENV` file, or an exported function named like a builtin that runs before the check (`[`, `exec`), can defeat both
+the restart and the check, whether or not the caller passes `--clean-env` (`bash -p build.sh ...`, which ignores both,
+closes that; this run was an ordinary `bash build.sh` call from a shell that sets neither); the caller's
 FERRATA_SCRUB_DENY comes through on file descriptor 3, never in the environment, and only the final scrub gets it (info
 says whether one was set, not its value, and an empty one as ignored, as the scrubber ignores it); and the script's
 sha256 is taken when it starts and must be the same at the info step. The final verdict's read of the step log is
-checked too. TOOLS/.foundry/bin comes first on the script's PATH, so Foundry's anvil comes from the toolchain home, read-only,
-as the Rust toolchain does (the script does not refuse another anvil if that one is missing; for this run the
+checked too. TOOLS/.foundry/bin comes on the script's PATH right after TOOLS/.cargo/bin and before the caller's, so
+Foundry's anvil comes from the toolchain home, read-only, as the Rust toolchain does (the script does not refuse another anvil if that one is missing; for this run the
 desktop's PATH had no other), and info records its version. As before: the build starts again under `env -i`
 (PATH, TOOLS and LIBCLANG_PATH kept; the restart marked by an argument), refuses a Cargo configuration file in WORK,
 above it or in CARGO_HOME, keeps its temporary files in WORK, and every step's exit status is in
@@ -46,8 +48,9 @@ file in `FAILED: <steps>` and exits non-zero. The host gate refuses the record u
 0, then `ALL PASSED`; unless `logs/info.log` binds the record's commit to what it built (the archive line's header
 commit is the first line's, and this repository's `git archive` of that commit has the recorded sha256); unless the
 committed `build.sh` is the one whose sha256 `logs/info.log` records; unless that commit's source has the
-release-journal test's rc3-bytes assertion and C-8's statements; and unless the library session shows the tests internal
-review names for the relayer's C-18 to C-22 passing. The logs are complete (compile lines kept), with the
+release-journal test's rc3-bytes assertion and C-8's statements; and unless the library session shows every test internal
+review names for the relayer's C-18 to C-22 passing (its reviews of the fixes' too; a later change inside an existing
+test's body is not seen by name). The logs are complete (compile lines kept), with the
 paths written `<src>/` (the tree's copy), `<work>/`, `<toolchains>/` and `<home>/` and trailing blank lines dropped;
 the script removes its record, and exits 1, if any of those paths is left or the tree's
 `scripts/scrub_records.py --check-only` finds a machine path (or a name the caller's deny rule matches).

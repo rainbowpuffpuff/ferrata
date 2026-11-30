@@ -347,8 +347,8 @@ def programs_dir_bridge(root, a, tag):
 
 # Committed records of the v0.4.0 host binaries' builds (sha256sum format, by file name): each staged binary must be one
 # of them. cli/results/v040-box-builds-5 is the clients' (built at 64a93fdc, which has f06af1af, internal review C-8 and
-# the relayer's C-18 to C-22); not -4 (built at 9ee0aabd, before C-18 to C-22: the gate's checks pass it, but its
-# relayer lacks those fixes), -3 (built at e93fe010, before C-8, so chain_pin_problem refuses it), -2 (built at 9917e26c,
+# the relayer's C-18 to C-22); not -4 (built at 9ee0aabd, before C-18 to C-22, which relayer_fixes_problem refuses),
+# -3 (built at e93fe010, before C-8, so chain_pin_problem refuses it), -2 (built at 9917e26c,
 # before the release-journal test compared the rc3 build's bytes) or -1 (its ferrata writes no release journal);
 # lez/results/v0.4.0/host-binaries.sha256 the updater's and the day-one tool's.
 HOST_RECORDS = ("cli/results/v040-box-builds-5/SHA256SUMS", "lez/results/v0.4.0/host-binaries.sha256")
@@ -533,17 +533,21 @@ def chain_pin_problem(root):
 
 
 # Internal review C-18 to C-22 (the relayer's fixes of 30 November 2026, docs/security/internal-review-2026-11-27.md):
-# the clients' record must show, in its own library test session, the test the review names for each fix passing (C-21
-# names three). The gate's other checks would pass a record built before them (v040-box-builds-4, at 9ee0aabd, has C-8):
-# this one refuses it. Like the release-journal check, it reads the record's log, which a record written whole by hand
-# could fake; it is a guard against a stale record.
+# the clients' record must show, in its own library test session, every test the review names for each fix passing,
+# those its reviews of the fixes added too. The gate's other checks would pass a record built before them
+# (v040-box-builds-4, at 9ee0aabd, has C-8): this one refuses it. It sees tests by name, so a later change inside an
+# existing test's body (as C-19's review made) is not seen; like the release-journal check it reads the record's log,
+# which a record written whole by hand could fake: it is a guard against a stale record.
 RELAYER_FIX_TESTS = (
     ("C-18", "relayerd::tests::a_release_is_booked_only_once_deep_and_one_reorganised_away_is_sent_again"),
+    ("C-18", "relayerd::tests::an_aged_job_whose_transaction_is_out_keeps_its_record_and_its_place"),
+    ("C-18", "relayerd::tests::the_confirmations_default_is_one_on_anvil_whatever_its_probe_does"),
     ("C-19", "relayerd::tests::the_logos_route_asks_the_module_to_sign_the_priced_fee_fields"),
     ("C-20", "relayer::tests::a_late_credit_of_a_drop_given_up_is_not_booked_to_the_next_drop"),
     ("C-21", "relayerd::tests::a_request_to_a_silent_endpoint_fails_by_the_rpc_timeout"),
     ("C-21", "relayerd::tests::a_receipt_request_never_answered_holds_no_round_and_keeps_the_record"),
     ("C-21", "relayerd::tests::a_silent_endpoint_does_not_hold_the_start_past_the_startup_wait"),
+    ("C-21", "relayerd::tests::a_finalisation_is_looked_for_in_bounded_ranges"),
     ("C-22", "relayerd::tests::a_missing_anvil_fails_the_real_node_tests_unless_they_are_skipped_explicitly"),
 )
 
@@ -556,7 +560,8 @@ def relayer_fixes_problem(root):
         log = ""
     session = re.search(r"^\s*Running unittests src/lib\.rs[^\n]*\n(.*?)(?=^\s*Running |\Z)", log, re.M | re.S)
     body = session.group(1) if session else ""
-    passed = re.search(r"^test result: ok\. [1-9][0-9]* passed; 0 failed;", body, re.M)
+    results = re.findall(r"^test result: .*$", body, re.M)   # the session's own verdict is its last result line
+    passed = results and re.match(r"test result: ok\. [1-9][0-9]* passed; 0 failed;", results[-1])
     missing = [f"{fix} {name}" for fix, name in RELAYER_FIX_TESTS
                if not re.search(rf"^test {re.escape(name)} \.\.\. ok\s*$", body, re.M)]
     if missing or not passed:

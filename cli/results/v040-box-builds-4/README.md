@@ -82,7 +82,8 @@ prints `PASS host-binaries` (30 November, at the commit that adds this record).
 
 The record's own metadata without the binaries, through the gate's same predicates (steps, archive digest, script,
 C-8, the release-journal test; the three lists of sha256s equal): `python3 -I scripts/verify.py
-v040-client-build-record` (in `verify.py --all`, CI's `verify` job; its tamper tests in `scripts/test_verify.py`).
+v040-client-build-record` (in `verify.py --all`, CI's `verify` job; its tamper tests in `scripts/test_verify.py`), until
+build-5 replaced this record there; the check now reads build-5's, and the gate's C-18 to C-22 check refuses this one.
 
 Not shown here: `ferrata release --input-out` run end to end with this binary (that needs a zone holding a burn and a
 vault with an accepted checkpoint; the call is held in place by `scripts/test_verify_lez040_clients.py`'s

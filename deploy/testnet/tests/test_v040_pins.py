@@ -1065,7 +1065,7 @@ class Gates(Temporary):
         _, g = self.gates(t, "--art", str(art))
         self.assertTrue(ran.exists())
         self.assertIn("not a v0.4.0 build", g["host-binaries"][1])
-        self.assertIn("logs/tests.log does not show", g["host-binaries"][1])
+        self.assertIn("logs/tests.log does not show flow::tests::", g["host-binaries"][1])
         # k29 M-1: neither the printed line nor a comment containing it substitutes for this exact build's passing test.
         key = "00" + "ab" * 32
         for marker, refused in (("", True), ("# its journal written to\n", False)):
@@ -1076,7 +1076,7 @@ class Gates(Temporary):
                 self.assertEqual(g["host-binaries"][0], "FAIL", g["host-binaries"][1])
                 self.assertNotIn("not a v0.4.0 build", g["host-binaries"][1])
                 self.assertEqual("writes no release journal" in g["host-binaries"][1], refused, g["host-binaries"][1])
-                self.assertIn("logs/tests.log does not show", g["host-binaries"][1])
+                self.assertIn("logs/tests.log does not show flow::tests::", g["host-binaries"][1])
         log = rec.parent / "logs/tests.log"
         log.parent.mkdir()
         log.write_text("     Running unittests src/lib.rs (target/debug/deps/ferrata_cli-test)\n\nrunning 1 tests\n"
@@ -1212,6 +1212,8 @@ class Gates(Temporary):
         for case, text in (("missing", original.replace(line + "\n", "")),
                            ("failed", original.replace(line, f"test {name} ... FAILED")),
                            ("session not passed", original.replace(result, result.replace("ok.", "FAILED.", 1))),
+                           ("an ok line echoed before a failed verdict",
+                            original.replace(result, result + "\n" + result.replace("ok.", "FAILED.", 1))),
                            ("no library session", original.replace("Running unittests src/lib.rs", "Running something else"))):
             with self.subTest(case=case):
                 log.write_text(text)
