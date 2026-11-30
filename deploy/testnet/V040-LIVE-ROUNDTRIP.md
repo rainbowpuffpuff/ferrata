@@ -46,7 +46,10 @@ local devnet with a real consensus layer: 64 interop validators, not Sepolia's).
   `ferrata` that does not.
 - On the workstation: `D=deploy/testnet/deploy.sh` (as in V040-REDEPLOY.md), `SEPOLIA_RPC_URL` (a public Sepolia
   endpoint), `VAULT` (the vault's address), the depositor's keystore and password files (read by the CLI; never on a
-  command line).
+  command line). A shell without `RISC0_DEV_MODE`: the rehearsals' harnesses set it (`e2e/seqnet/common.sh` unsets it
+  for its real proofs), and a wallet under it makes fake receipts for the private claim and burn, which the test
+  network's sequencer refuses (it runs without dev mode: `ferrata-devmode-check`, V040-REDEPLOY.md §3.5). The claim
+  and burn below run under `env -u RISC0_DEV_MODE` all the same.
 
 ## 2. The round trip
 
@@ -72,6 +75,7 @@ cast call "$VAULT" 'finalState()(bytes32)' --rpc-url "$SEPOLIA_RPC_URL"       # 
 "$D" status                                                               # the network's status.json: the LEZ head and the Sepolia instance's records advancing
 "$D" sh 'grep -o "\"maxGas\":[0-9]*" /var/log/ferrata/bridge-relayer.log | tail -n 1'   # the running relayer's ceiling: at least 1201645 (1300000: the unit's)
 ferrata deposit --denomination N --from 0xDEPOSITOR                         # a dry run: the denomination, the fees, the call and its gas
+[ -z "${RISC0_DEV_MODE:-}" ] && echo "proving: real (RISC0_DEV_MODE unset)" || echo "STOP: unset RISC0_DEV_MODE"
 ```
 
 The relayer writes its settings, `maxGas` among them, in the first line of every start. A ceiling below 1,201,645
@@ -142,8 +146,8 @@ signed-transaction directory or send one root twice under the operator's key.
 ### 2.5 Claim: **SENDS on LEZ** (the holder)
 
 ```sh
-ferrata claim --bridge-program bridge.bin                    # a dry run: the oldest claimable deposit past its delay
-ferrata claim --bridge-program bridge.bin --send --yes      # SENDS: a private claim (its fee in the proof or by a relayer)
+env -u RISC0_DEV_MODE ferrata claim --bridge-program bridge.bin                 # a dry run: the oldest claimable deposit past its delay
+env -u RISC0_DEV_MODE ferrata claim --bridge-program bridge.bin --send --yes   # SENDS: a private claim (its fee in the proof or by a relayer)
 ```
 
 A private deposit waits for its claim delay, 1 to 12 hours drawn per deposit from the seed (`cli/README.md`);
@@ -152,7 +156,7 @@ A private deposit waits for its claim delay, 1 to 12 hours drawn per deposit fro
 ### 2.6 Burn: **SENDS on LEZ** (the holder)
 
 ```sh
-ferrata burn --amount 0.001 --recipient 0xRECIPIENT --bridge-program bridge.bin --send --yes
+env -u RISC0_DEV_MODE ferrata burn --amount 0.001 --recipient 0xRECIPIENT --bridge-program bridge.bin --send --yes
 ```
 
 ### 2.7 The checkpoint: **SENDS on Sepolia** (the relayer pays: `submitCandidate` about 375,000-730,000 gas, `finalizeAttested` about 220,000-845,000 gas)
