@@ -33,8 +33,9 @@
 #   4. Decision D1 (a) against a forgery (the verifier's code replaced on the fork by STOP, which accepts every seal):
 #      a watcher's pause refuses a forged checkpoint; a freeze refuses a forged release; lifted, the forgery is paid.
 # Prints FORK REHEARSAL 31 OK at the end; <log directory>/transcript.txt has every step with its gas, transactions and
-# time. The record vault/results/fork-rehearsal-v040-f1/ is params.json, deploy.txt, deployment.json and transcript.txt
-# of a run, the deploy tool's network journal (deploy-logs/*/*/net/), and a README.md written from that run.
+# time; run.json the tools, the fork's block and the sha256 of every input. The record vault/results/
+# fork-rehearsal-v040-f1/ is params.json, deploy.txt, deployment.json, transcript.txt and run.json of a run, the deploy
+# tool's network journal (deploy-logs/*/*/net/journal.jsonl, events.jsonl), and a README.md written from that run.
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$here"
@@ -49,7 +50,7 @@ fork_url="${FERRATA_FORK_URL:-https://ethereum-sepolia-rpc.publicnode.com}"
 port="${FERRATA_FORK_PORT:-8545}"
 rpc="http://127.0.0.1:$port"
 name=fork-v040-f1
-T="$logs/transcript.txt"; : > "$T"
+T="$logs/transcript.txt"; : > "$T"; started="$(date -u +%FT%TZ)"
 mkdir -p deployments
 say() { echo "$(date -u +%H:%M:%S) $*" | tee -a "$T"; }
 die() { say "STOP: $*"; exit 1; }
@@ -232,4 +233,26 @@ step "setReleasesFrozen(bool)" "$freeze" 1 true
 step "forgedRefused(bytes32,bytes4)" "$relayer" 0 "$forged" "$(cast sig 'ReleasesAreFrozen()')"
 step "setReleasesFrozen(bool)" "$freeze" 1 false
 step "forgedRelease(bytes32)" "$relayer" 1 "$forged"
+
+# run.json: what ran, where, on which inputs (sha256 of each file the run read or ran; the endpoint as scheme and host)
+py - "$logs/run.json" "$blk" "$started" "$(forge --version | head -n 1)" "$(anvil --version | head -n 1)" "$fork_url" <<'PYEOF'
+import hashlib, json, sys, time, urllib.parse
+out, blk, started, forge, anvil, url = sys.argv[1:7]
+u = urllib.parse.urlsplit(url)
+files = ["script/fork-rehearsal-v040-f1.sh", "script/fork_deploy.py", "script/RehearsalV040F1.s.sol",
+         "script/deploy_core.py", "script/deploy.sh", "script/DeployVault.s.sol", "src/FerrataVaultV040.sol",
+         "src/FerrataVault.sol", "src/FerrataRegistry.sol", "script/params/sepolia-v040.template.json",
+         "test/real/fixtures/zone-bridge-v040-f1.json", "../scripts/pubnet.sh", "../scripts/pubnet.py",
+         "../e2e/runs/zone-bridge-v040/identity.json", "../e2e/runs/zone-bridge-v040/params.json",
+         "../e2e/runs/zone-bridge-v040/lez/session-a/session-a.json"]
+inputs = {}
+for f in files:
+    with open(f, "rb") as h:
+        inputs["vault/" + f if not f.startswith("../") else f[3:]] = hashlib.sha256(h.read()).hexdigest()
+with open(out, "w") as h:
+    json.dump({"started": started, "ended": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+               "forkOf": f"{u.scheme}://{u.hostname}", "forkBlock": int(blk), "forge": forge, "anvil": anvil,
+               "inputs": inputs}, h, indent=2)
+    h.write("\n")
+PYEOF
 say "FORK REHEARSAL 31 OK"
