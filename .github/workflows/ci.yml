@@ -904,6 +904,8 @@ jobs:
         run: node --test deploy/testnet/web/wallet/test/ux.test.mjs
       - name: The web wallet's LEZ v0.4.0 codec against vectors made by LEZ v0.4.0's own crates (rc3's lez.js unchanged)
         run: node --test deploy/testnet/web/wallet/test/conformance040.test.mjs
+      - name: The web wallet's LEZ v0.4.1 codec (the zone in every signed value; LEZ v0.4.1's known answers)
+        run: node --test deploy/testnet/web/wallet/test/conformance041.test.mjs
       - name: The web wallet's network choice (rc3 as today, v0.4.0 with lez040.js, read-only when unknown), stubbed RPC
         run: node --test deploy/testnet/web/wallet/test/net.test.mjs
       - name: The explorer's LEZ v0.4.0 decoder and version choice on the same vectors (rc3's lez.js unchanged)
