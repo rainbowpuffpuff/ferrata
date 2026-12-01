@@ -593,10 +593,11 @@ On this tree, several of them cannot pass yet; these are missing:
 - **A rehearsal of the host itself** (as the v0.4.0 redeploy’s §6 names for v0.4.0): the updater and monitor against
   a v0.4.1 sequencer as the host runs them, the published-account sweep, the gas drop, the explorer’s recursion
   fallback, and `ferrata-status`/`ferrata-bridge-identity` against v0.4.1’s blocks.
-- **CI on GitHub.** The `lez-041` jobs (`lez-041`, `lez-041-privacy`, `lez-041-guests`) are `continue-on-error`
+- **CI on GitHub.** The v0.4.1 jobs (ci.yml's `lez-041`, `lez-041-privacy`, `lez-041-guests`; sequencer.yml's
+  `sequencer-zone-v041`, `sequencer-attest-v041`, `sequencer-roundtrip-v041`) are `continue-on-error`
   (informational): no GitHub run of them has passed; `scripts/verify.py lez041-image-ids`, `lez041-selector` and
   `lez041-catalogue` pass offline on this tree.
-- [`V041-LIVE-ROUNDTRIP.md`](V041-LIVE-ROUNDTRIP.md) is being written now (as `V040-LIVE-ROUNDTRIP.md`’s v0.4.1
-  deltas); §3.9’s mandatory round trip cannot run until it is in the tree.
+- [`V041-LIVE-ROUNDTRIP.md`](V041-LIVE-ROUNDTRIP.md) (`V040-LIVE-ROUNDTRIP.md`’s v0.4.1 deltas) is in the tree, its
+  shell tested (`deploy/testnet/tests/test_live_roundtrip_v041.py`); it has never been run on a v0.4.1 network.
 - The runbook itself has never been executed; only its pins are tested
   (`deploy/testnet/tests/test_v041_pins.py`).
