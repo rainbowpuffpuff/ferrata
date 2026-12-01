@@ -78,6 +78,8 @@ default = [] # lez-select
 lez-rc2 = []
 lez-rc3 = ["lez-rc2"]
 lez-040 = ["lez-rc3"]
+# LEZ v0.4.1 (zone-bound signatures, LEZ #1168; the note keystream, #1165): the calls that differ from v0.4.0.
+lez-041 = ["lez-040"]
 # The experimental one-transaction update (tests/residue_experimental.rs, bench/RESIDUE.md).
 residue-experimental = ["dep:methods-residue-experimental", "dep:residue", "dep:residue-agg"]
 # The attestation program's second build at `CLASSED` (tests/history_hops.rs, docs/design/attestation.md §5.7).

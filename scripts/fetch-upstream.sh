@@ -7,6 +7,8 @@
 #   upstream/lez-v0.4.0-rc3               logos-execution-zone at tag v0.4.0-rc3 (commit bafd07b; the same)
 #   upstream/lez-v0.4.0                   logos-execution-zone at tag v0.4.0 (commit a255b42; the same; LEZ's release
 #                                         of 27 November 2026, on RISC Zero 3.1.0)
+#   upstream/lez-v0.4.1                   logos-execution-zone at tag v0.4.1 (commit 3478211; the same; LEZ's release
+#                                         of 30 November 2026: zone-bound signatures, the note keystream, LEZ #1175)
 #   upstream/logos-blockchain-d480efc6    logos-blockchain at d480efc6bbb48fb493c10fe9afefd84c18a04f02, the revision LEZ pins
 # Read-only clones; nothing is sent anywhere.
 set -euo pipefail
@@ -15,7 +17,8 @@ up="$(dirname "$here")/upstream"
 mkdir -p "$up"
 
 for spec in v0.4.0-rc1:1806e873ea2ac0e1b608aa7cf2f9b6e1fb12db21 v0.4.0-rc2:e3edf47402a82557103ca719b30d0bd2684338d1 \
-            v0.4.0-rc3:bafd07be0701398f9bc435f73ab05e9a7936c301 v0.4.0:a255b42c0fc80d1cb219454a3a1f5ec3b5d92115; do
+            v0.4.0-rc3:bafd07be0701398f9bc435f73ab05e9a7936c301 v0.4.0:a255b42c0fc80d1cb219454a3a1f5ec3b5d92115 \
+            v0.4.1:347821138182b9daf09b5a8472ef003d959f51b2; do
   tag="${spec%%:*}" commit="${spec#*:}"
   lez="$up/lez-$tag"
   if [ ! -d "$lez/.git" ]; then

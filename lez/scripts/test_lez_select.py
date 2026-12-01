@@ -4,9 +4,10 @@ trees, through every tag and back.
 
     python3 -I lez/scripts/test_lez_select.py
 
-Checks, for v0.4.0-rc1, rc2, rc3 and v0.4.0: the LEZ paths of every listed manifest (the messages guests on rc3 but
-under v0.4.0), the path of `program_loader_core` (moved in v0.4.0, LEZ #946), the RISC Zero pins (3.1.0 on v0.4.0,
-LEZ #1124), the `# lez-select` default features and that `lez-040` implies `lez-rc3`, the lockfile patches (applied
+Checks, for v0.4.0-rc1, rc2, rc3, v0.4.0 and v0.4.1: the LEZ paths of every listed manifest (the messages guests on rc3
+but under v0.4.0 and v0.4.1), the path of `program_loader_core` (moved in v0.4.0, LEZ #946), the RISC Zero pins (3.1.0
+on v0.4.0 and v0.4.1, LEZ #1124), the `# lez-select` default features and that `lez-041` implies `lez-040`, which
+implies `lez-rc3`, the lockfile patches (applied
 and reverted without leftovers, the committed lockfiles back byte for byte), the refusals (an unknown tag, a LEZ
 checkout at another commit), that every lez/ manifest with a LEZ path is listed (a crate left on another tree breaks
 the graph: cargo's "package collision"), and that the tags' commits agree with scripts/fetch-upstream.sh and
@@ -24,7 +25,9 @@ from pathlib import Path
 LEZ = Path(__file__).resolve().parents[1]
 REPO = LEZ.parent
 SCRIPT = LEZ / "scripts" / "lez-select.sh"
-TAGS = ["v0.4.0-rc1", "v0.4.0-rc2", "v0.4.0-rc3", "v0.4.0"]
+TAGS = ["v0.4.0-rc1", "v0.4.0-rc2", "v0.4.0-rc3", "v0.4.0", "v0.4.1"]
+# The tags with v0.4.0's RISC Zero, loader path, guest twins and moved messages guests.
+V040 = ("v0.4.0", "v0.4.1")
 # lez/ manifests with a LEZ path that the selector leaves alone, each on purpose: the lab driver and the first names
 # wire (kept as the record of v0.4.0-rc1; neither is in a graph the selector moves).
 UNLISTED = {"lab/driver", "names-wire-v1"}
@@ -38,7 +41,7 @@ def bash_array(name: str) -> list[str]:
 
 
 def commits_in_script() -> dict[str, str]:
-    return dict(re.findall(r"^\s+(v0\.4\.0(?:-rc\d)?)\) echo ([0-9a-f]{40}) ;;$", SCRIPT.read_text(), re.M))
+    return dict(re.findall(r"^\s+(v0\.4\.[01](?:-rc\d)?)\) echo ([0-9a-f]{40}) ;;$", SCRIPT.read_text(), re.M))
 
 
 class LezSelect(unittest.TestCase):
@@ -88,8 +91,8 @@ class LezSelect(unittest.TestCase):
 
     def check_tag(self, tag: str):
         self.assertEqual(self.run_select("--show").stdout.strip(), tag)
-        zkvm, build, v1compat = ("3.1.0", "3.0.7", "2.2.3") if tag == "v0.4.0" else ("3.0.5", "3.0.5", "2.2.2")
-        for d, want in [(d, tag) for d in self.manifests] + [(d, "v0.4.0" if tag == "v0.4.0" else "v0.4.0-rc3")
+        zkvm, build, v1compat = ("3.1.0", "3.0.7", "2.2.3") if tag in V040 else ("3.0.5", "3.0.5", "2.2.2")
+        for d, want in [(d, tag) for d in self.manifests] + [(d, tag if tag in V040 else "v0.4.0-rc3")
                                                               for d in self.pinned]:
             text = (self.lez / d / "Cargo.toml").read_text()
             trees = set(re.findall(r"upstream/lez-([A-Za-z0-9.+-]+)/", text))
@@ -100,24 +103,26 @@ class LezSelect(unittest.TestCase):
                 self.assertEqual(line, v1compat, f"{d} risc0-zkos-v1compat on {tag}")
             loaders = re.findall(r'upstream/lez-[^/]+/([a-z_/]+program_loader[a-z_/]*)"', text)
             for path in loaders:
-                self.assertEqual(path, "lee/program_loader" if tag == "v0.4.0" else "lez/programs/program_loader/core",
+                self.assertEqual(path, "lee/program_loader" if tag in V040 else "lez/programs/program_loader/core",
                                  f"{d} program_loader_core on {tag}")
         for d in self.methods:
             pins = re.findall(r'^risc0-build = \{ version = "=([0-9.]+)"', (self.lez / d / "Cargo.toml").read_text(),
                               re.M)
             self.assertEqual(pins, [build], f"{d} risc0-build on {tag}")
-        feature = {"v0.4.0-rc1": "", "v0.4.0-rc2": '"lez-rc2"', "v0.4.0-rc3": '"lez-rc3"', "v0.4.0": '"lez-040"'}[tag]
+        feature = {"v0.4.0-rc1": "", "v0.4.0-rc2": '"lez-rc2"', "v0.4.0-rc3": '"lez-rc3"', "v0.4.0": '"lez-040"',
+                   "v0.4.1": '"lez-041"'}[tag]
         for d in self.featured:
             text = (self.lez / d / "Cargo.toml").read_text()
             self.assertIn(f"default = [{feature}] # lez-select\n", text, d)
+            self.assertIn('lez-041 = ["lez-040"]\n', text, d)
             self.assertIn('lez-040 = ["lez-rc3"]\n', text, d)
             self.assertIn('lez-rc3 = ["lez-rc2"]\n', text, d)
-        for d in self.sourced_040:  # the guests: their v0.4.0 twins on v0.4.0 only, the originals otherwise
+        for d in self.sourced_040:  # the guests: their v0.4.0 twins on v0.4.0 and v0.4.1 only, the originals otherwise
             text = (self.lez / d / "Cargo.toml").read_text()
             paths = re.findall(r'^path = "([^"]+)" # lez-select$', text, re.M)
             self.assertEqual(len(paths), 1, d)
             twin = re.search(r"_lez040\.rs$", paths[0]) is not None
-            self.assertEqual(twin, tag == "v0.4.0", f"{d} builds {paths[0]} on {tag}")
+            self.assertEqual(twin, tag in V040, f"{d} builds {paths[0]} on {tag}")
             self.assertNotIn("lez-040", text, f"{d}: a guest's feature would change its release-candidate build")
         self.assertEqual(self.leftovers(), [])
 
@@ -129,7 +134,7 @@ class LezSelect(unittest.TestCase):
         rc1 = self.snapshot()
         seen = {}
         for tag in ["v0.4.0", "v0.4.0-rc3", "v0.4.0-rc2", "v0.4.0-rc1", "v0.4.0-rc3", "v0.4.0", "v0.4.0-rc2",
-                    "v0.4.0", "v0.4.0-rc1"]:
+                    "v0.4.0", "v0.4.1", "v0.4.0", "v0.4.1", "v0.4.0-rc3", "v0.4.1", "v0.4.0-rc1"]:
             out = self.run_select(tag).stdout
             self.assertIn(f"-> {tag} (", out)
             self.check_tag(tag)
@@ -143,6 +148,12 @@ class LezSelect(unittest.TestCase):
         changed = [f for f in self.files if f.endswith(".lock") and seen["v0.4.0"][f] != rc1[f]]
         self.assertIn("Cargo.lock", changed)
         self.assertIn("guests/program/Cargo.lock", changed)  # risc0-zkvm 3.1.0 in the guests' own lockfiles
+        # v0.4.1's drivers' lockfiles are their own (Logos Blockchain 0.4.0, zone-sdk v0.2.1, LEZ #1160, #1174), not
+        # v0.4.0's; the workspace's (harness, updater, wire) is v0.4.0's, as nothing it locks changed.
+        for f in ("live/driver/Cargo.lock", "crown/driver/Cargo.lock", "updater/sequencer/Cargo.lock"):
+            self.assertNotEqual(seen["v0.4.1"][f], seen["v0.4.0"][f], f)
+            self.assertIn(b'tag=0.4.0#445493b010c45601f4f38fb99e4b124f0668aa1c', seen["v0.4.1"][f], f)
+        self.assertEqual(seen["v0.4.1"]["Cargo.lock"], seen["v0.4.0"]["Cargo.lock"])
         if start != "v0.4.0-rc1":
             self.run_select(start)
 

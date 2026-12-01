@@ -19,6 +19,7 @@ case "$LEZ_TAG" in
   v0.4.0-rc2) LEZ_COMMIT="${LEZ_COMMIT:-e3edf47402a82557103ca719b30d0bd2684338d1}" ;;
   v0.4.0-rc3) LEZ_COMMIT="${LEZ_COMMIT:-bafd07be0701398f9bc435f73ab05e9a7936c301}" ;;
   v0.4.0) LEZ_COMMIT="${LEZ_COMMIT:-a255b42c0fc80d1cb219454a3a1f5ec3b5d92115}" ;;
+  v0.4.1) LEZ_COMMIT="${LEZ_COMMIT:-347821138182b9daf09b5a8472ef003d959f51b2}" ;;
   *) [ -n "${LEZ_COMMIT:-}" ] || { echo "error: no commit known for LEZ $LEZ_TAG: set LEZ_COMMIT" >&2; exit 1; } ;;
 esac
 
