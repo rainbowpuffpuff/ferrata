@@ -35,6 +35,10 @@ pub struct Recorded {
     pub elided: Vec<Elided>,
     pub rows: Vec<Row>,
     pub programs: Vec<ProgramRecord>,
+    /// LEZ v0.4.1: the channel the run's chain was created on (`channel-id.txt`, written by `Live::open`), whose id is
+    /// the zone its genesis is replayed in.
+    #[cfg(feature = "lez-041")]
+    pub channel_id: [u8; 32],
 }
 
 /// A row of `programs.tsv`.
@@ -62,7 +66,22 @@ pub fn load(dir: &Path) -> Result<Recorded> {
         elided: blocklog::read_segments(&dir.join("segments.tsv"))?,
         rows: manifest::read(&dir.join("run.tsv"))?,
         programs: read_programs(&dir.join("programs.tsv"))?,
+        #[cfg(feature = "lez-041")]
+        channel_id: read_channel_id(&dir.join(CHANNEL_ID_FILE))?,
     })
+}
+
+/// Where a v0.4.1 run keeps the id of the channel its chain was created on (hex, one line).
+#[cfg(feature = "lez-041")]
+pub const CHANNEL_ID_FILE: &str = "channel-id.txt";
+
+#[cfg(feature = "lez-041")]
+pub fn read_channel_id(path: &Path) -> Result<[u8; 32]> {
+    let text = std::fs::read_to_string(path).map_err(|e| anyhow!("{}: {e} (a LEZ v0.4.1 run records its channel)", path.display()))?;
+    let mut id = [0u8; 32];
+    hex::decode_to_slice(text.trim().trim_start_matches("0x"), &mut id)
+        .map_err(|e| anyhow!("{}: not a 32-byte hex channel id: {e}", path.display()))?;
+    Ok(id)
 }
 
 /// The hash of the transaction at `position` of `block` as the sequencer included it.
@@ -180,7 +199,10 @@ pub fn check_full(
 ) -> Result<(Follower, String)> {
     let mut blocks = recorded.blocks.clone();
     blocklog::restore(&mut blocks, &recorded.elided, &chunk_map(binaries))?;
+    #[cfg(not(feature = "lez-041"))]
     let mut follower = Follower::new();
+    #[cfg(feature = "lez-041")]
+    let mut follower = Follower::in_channel(recorded.channel_id);
     for block in blocks {
         follower.apply(block)?;
     }

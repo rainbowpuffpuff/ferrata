@@ -120,16 +120,24 @@ struct Snapshot {
 impl Follower {
     /// At the pre-genesis state of a zone without the cross-zone programs, as LEZ's
     /// `local.json` configures it.
+    #[cfg(not(feature = "lez-041"))]
     pub fn new() -> Self {
-        Self {
-            // LEZ's pre-genesis state; a zone with the cross-zone programs (`FERRATA_FOLLOWER_CROSS_ZONE=1`, for a
-            // network whose `getProgramIds` lists them: `lez/testnet04/day1.sh discover`) starts from that one.
-            state: pre_genesis_state(),
-            tip: None,
-            blocks: Vec::new(),
-            chain: Vec::new(),
-            receipts: BTreeMap::new(),
-        }
+        // LEZ's pre-genesis state; a zone with the cross-zone programs (`FERRATA_FOLLOWER_CROSS_ZONE=1`, for a
+        // network whose `getProgramIds` lists them: `lez/testnet04/day1.sh discover`) starts from that one.
+        Self::at(pre_genesis_state())
+    }
+
+    /// On LEZ v0.4.1 (LEZ #1168) every signature is bound to a zone: before genesis the zone is the channel's id, in
+    /// which the founding stakes are signed, and applying genesis moves the state to the chain's zone
+    /// (`chain_state::apply::genesis_zone`), as LEZ's `sequencer_genesis::build_initial_state(channel_id)` starts a
+    /// node. A follower that started from LEZ's default zone (zeros) would refuse genesis's own stake transactions.
+    #[cfg(feature = "lez-041")]
+    pub fn in_channel(channel_id: [u8; 32]) -> Self {
+        Self::at(pre_genesis_state().with_zone(channel_id))
+    }
+
+    fn at(state: V03State) -> Self {
+        Self { state, tip: None, blocks: Vec::new(), chain: Vec::new(), receipts: BTreeMap::new() }
     }
 
     pub fn height(&self) -> u64 {

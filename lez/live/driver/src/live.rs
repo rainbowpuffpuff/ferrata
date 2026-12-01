@@ -137,6 +137,16 @@ pub fn open_wallet(home: &Path, rpc: &str, keys: &[PrivateKey]) -> Result<Wallet
     Ok(wallet)
 }
 
+/// LEZ v0.4.1: the channel the sequencer's chain was created on (RPC `getChannelId`), the zone its genesis is replayed
+/// in; kept beside the run (`channel-id.txt`) so that `verify` replays the recorded blocks without the sequencer.
+#[cfg(feature = "lez-041")]
+async fn channel_of(wallet: &WalletCore<SequencerClient>, run_dir: &std::path::Path) -> Result<[u8; 32]> {
+    use sequencer_service_rpc::RpcClient as _;
+    let id = wallet.client().get_channel_id().await.map_err(|e| anyhow::anyhow!("getChannelId: {e}"))?.0;
+    fs::write(run_dir.join(crate::verify::CHANNEL_ID_FILE), format!("{}\n", hex::encode(id)))?;
+    Ok(id)
+}
+
 impl Live {
     pub async fn open(opts: Options, keys: &[PrivateKey]) -> Result<Self> {
         fs::create_dir_all(&opts.run_dir)?;
@@ -146,7 +156,11 @@ impl Live {
         let follower = if blocks_path.exists() && state_path.exists() {
             Follower::restore(&fs::read(&state_path)?, blocklog::load(&blocks_path)?)?
         } else {
-            Follower::new()
+            #[cfg(not(feature = "lez-041"))]
+            let fresh = Follower::new();
+            #[cfg(feature = "lez-041")]
+            let fresh = Follower::in_channel(channel_of(&wallet, &opts.run_dir).await?);
+            fresh
         };
         let rows_path = opts.run_dir.join("run.tsv");
         let rows = if rows_path.exists() { manifest::read(&rows_path)? } else { Vec::new() };
