@@ -26,7 +26,7 @@ fn identity() -> serde_json::Value {
 }
 
 fn four_key_blocks() -> Vec<Vec<u8>> {
-    include_str!("../../../crates/checkpoint-core/tests/data/zone-v040-four-keys-1/blocks.hex")
+    include_str!("../../crates/checkpoint-core/tests/data/zone-v040-four-keys-1/blocks.hex")
         .lines()
         .map(|l| hex::decode(l.trim()).unwrap())
         .collect()

@@ -12,7 +12,7 @@
 //! belong in `tests/data/` here and in that test's corpus.
 //!
 //! Build (the lockfile is generated on the first build):
-//! `CARGO_TARGET_DIR=../target cargo test --release` in this directory.
+//! `cargo test --release` in this directory (its builds stay in checkpoint/target).
 
 // The shared source: checkpoint/fidelity-lez-0-4-0/src/lib.rs (its `pub mod ci_zone` and everything it defines),
 // compiled here against LEZ v0.4.1's crates by the path dependencies of this crate's Cargo.toml. `#[path]` resolves

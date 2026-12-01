@@ -279,9 +279,11 @@ except Exception:
 # zl_genesis_salt_ok SALT: exit 0 for a v0.4.1 genesis salt's form (32 bytes, hex)
 zl_genesis_salt_ok() { [[ "${1:-}" =~ ^[0-9a-f]{64}$ ]]; }
 
-# zl_zone_id RPC: the zone id a LEZ v0.4.1 sequencer reports (RPC getZoneId, hex with 0x; empty on an error or a
-# sequencer that does not serve it). The zone is sha256("/LEZ/v0.4/GenesisZone" || channel id || genesis block hash)
-# once genesis applies (chain_state::apply::genesis_zone): what every signature of the chain binds to.
+# zl_zone_id RPC: the zone id a LEZ v0.4.1 sequencer reports (RPC getZoneId; empty on an error or a sequencer that does
+# not serve it). A ZoneId is serialized as LEZ serializes a ChannelId: 64 lower-case hex digits and no 0x (protocol's
+# serde_with hex, its test ids_serialize_as_lowercase_hex), and the answer is printed as it comes. The zone is
+# sha256("/LEZ/v0.4/GenesisZone" || channel id || genesis block hash) once genesis applies
+# (chain_state::apply::genesis_zone): what every signature of the chain binds to.
 zl_zone_id() { curl -fsS -m 10 -H 'content-type: application/json' \
   -d '{"jsonrpc":"2.0","id":1,"method":"getZoneId","params":[]}' "$1" 2>/dev/null \
   | python3 -I -c 'import json,sys

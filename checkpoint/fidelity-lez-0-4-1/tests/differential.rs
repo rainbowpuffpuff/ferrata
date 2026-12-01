@@ -9,12 +9,12 @@
 //!
 //! In each block of at most 16 KiB every byte is changed twice (xor 0x01 and xor 0xff); in a larger one every byte of
 //! its first and last 8 KiB and 2,000 bytes between, chosen by a fixed xorshift. Run with
-//! `CARGO_TARGET_DIR=../target cargo test --release` (debug builds are slow over the large blocks).
+//! `cargo test --release` (debug builds are slow over the large blocks).
 
 use fidelity_lez_0_4_1::{differential, Outcome};
 
 fn four_key_blocks() -> Vec<Vec<u8>> {
-    include_str!("../../../crates/checkpoint-core/tests/data/zone-v040-four-keys-1/blocks.hex")
+    include_str!("../../crates/checkpoint-core/tests/data/zone-v040-four-keys-1/blocks.hex")
         .lines()
         .map(|l| hex::decode(l.trim()).expect("hex"))
         .collect()

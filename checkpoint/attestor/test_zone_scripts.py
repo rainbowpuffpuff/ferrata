@@ -6,6 +6,8 @@ refuse what does not belong together before it starts or writes anything: zone.s
 one of no tag; an rc3 bundle with rc1's devnet configuration still accepted, as the F.7 runs used; the same for v0.4.1),
 zone-bridge.sh (no defaults on v0.4.0 and v0.4.1: ZB_BUNDLE, ZB_PROGRAMS, ZB_CHECKPOINT_A, ZB_CHECKPOINT_B; nothing
 written under e2e/runs/), zone-attest.sh and zone-v040.sh (a tree of no known tag, or neither v0.4.0 nor v0.4.1).
+What no run can check here (it needs a built LEZ) is checked textually instead: a v0.4.1 run's records name the salt
+the channel's creator drew and the zone id its sequencer reports, under the v0.4.1 guard only.
 """
 import os
 import shutil
@@ -325,6 +327,40 @@ class Scripts(unittest.TestCase):
                                 {"ZONE_LEZ": t})
             self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
             self.assertIn("the bundle is not LEZ v0.4.1", p.stdout + p.stderr)
+
+    # ---- the v0.4.1 records: the chain's own salt and zone id, guarded by the tag ------------------------------------
+    def test_v041_records_name_the_chains_own_salt_and_zone(self):
+        # The salt a run records must be the one the channel's creator drew (`setup --create-channel` writes it into
+        # its home's config, setup.rs), read back from that home — not the template's, which every chain shares — and
+        # the zone id is the sequencer's own getZoneId answer. Both only on v0.4.1: a v0.4.0 run must reach none of
+        # it (its homes have no salt, so the guard is zl_is_v041, not the v0.4.0-generation predicates). Textual:
+        # these blocks need a built LEZ to run, which these tests do not have.
+        # script: (the homes a salt read may name, salt reads, zone-id facts)
+        wanted = {"zone.sh": (("$work/seq-0",), 1, 0), "zone-bridge.sh": (("$W/seq-0",), 1, 0),
+                  "zone-v040.sh": (("$H", "$work/seq-0"), 2, 2)}
+        for name, (homes, salts, zones) in wanted.items():
+            with open(os.path.join(HERE, name)) as f:
+                lines = f.read().splitlines()
+            for i, line in enumerate(lines):
+                if "zl_home_genesis_salt" not in line or 'salt="' not in line:
+                    continue
+                with self.subTest(script=name, line=i + 1, text=line.strip()):
+                    self.assertTrue(any(f'zl_home_genesis_salt "{h}"' in line for h in homes),
+                                    "the salt is read from another home than the channel's creator's")
+                    guard = [l for l in lines[max(0, i - 8):i] if "zl_is_v041" in l]   # a v0.4.0 run must not reach it
+                    self.assertTrue(guard, "the salt read is not guarded by zl_is_v041")
+                    self.assertNotRegex("".join(guard), r"zl_is_v040(plus)?\b")
+            self.assertEqual(sum("zl_home_genesis_salt" in l and 'salt="' in l for l in lines), salts, name)
+            self.assertEqual(sum("fact_s zone_id" in l for l in lines), zones, name)
+        with open(os.path.join(HERE, "zone-v040.sh")) as f:
+            lines = f.read().splitlines()
+        for i, line in enumerate(lines):
+            if "fact_s zone_id" not in line:
+                continue
+            with self.subTest(zone_id_line=i + 1):
+                self.assertRegex(lines[i - 1], r'zl_zone_id "\$\(?(seq_url 0|R)\)?"\)')
+                self.assertTrue([l for l in lines[max(0, i - 8):i] if "zl_is_v041" in l],
+                                "the zone-id read is not guarded by zl_is_v041")
 
     # ---- zone-v040.sh's EXIT trap: the records scrubbed, and a scrub that refuses fails the run ---------------------
     def cleanup_rc(self, run_rc, scrub_rc, last_log_line=None):

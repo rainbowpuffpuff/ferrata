@@ -1,0 +1,3 @@
+# checkpoint/fidelity-lez-0-4-1 is a workspace of its own (Cargo.toml); its builds stay in checkpoint/target.
+[build]
+target-dir = "../target"
