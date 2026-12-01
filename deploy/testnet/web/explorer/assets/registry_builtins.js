@@ -9,8 +9,8 @@ export function builtinPanel(rpc) {
   const box = panel(el("h2", {}, "Built into LEZ"), note);
   const list = el("div");
   const draw = (version) => {
-    note.textContent = version === "v0.4.0"
-      ? "Programs every LEZ v0.4.0 zone carries: the system programs are accounts of system_upgrader, derived from each name (LEZ #946); v0.4.0 has no cross-zone programs (LEZ #1147)."
+    note.textContent = version === "v0.4.0" || version === "v0.4.1"
+      ? "Programs every LEZ v0.4.0 zone carries: the system programs are accounts of system_upgrader, derived from each name (LEZ #946); v0.4.0 has no cross-zone programs (LEZ #1147; v0.4.1 keeps this table)."
       : "Programs every LEZ v0.4 zone carries; their account ids are fixed by name (SHA-256 of a prefix and the name).";
     list.replaceChildren(table(["Program", "Account", "What it does"], builtinPrograms(version)
       .map(([name, id, what]) => [el("strong", {}, name), accountLink(id), el("span", { class: "wrap small" }, what)])));
@@ -18,7 +18,7 @@ export function builtinPanel(rpc) {
   draw("v0.4.0-rc3");
   box.append(list);
   rpc.lezVersion().catch(() => "v0.4.0-rc3").then((version) => {
-    if (version === "v0.4.0") draw(version);
+    if (version === "v0.4.0" || version === "v0.4.1") draw(version); // v0.4.1's table is v0.4.0's
   });
   const circuit = el("p", { class: "small muted" }, "privacy-preserving circuit: …");
   box.append(circuit);

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read a LEZ network (v0.4.0-rc3, or v0.4.0) from a terminal, as the test network's explorer reads it in a browser: blocks,
+"""Read a LEZ network (v0.4.0-rc3, v0.4.0 or v0.4.1) from a terminal, as the test network's explorer reads it in a browser: blocks,
 transactions, accounts and Ferrata's programs, each decoded and each hash recomputed. Read-only; Python 3.11+
 standard library only (scripts/verifylib/lez.py and lc.py, the explorer's decoder ported).
 
@@ -17,9 +17,11 @@ standard library only (scripts/verifylib/lez.py and lc.py, the explorer's decode
     --json prints one JSON object instead of text.
 
 URL: the network's site (default: scripts/reproduce/deployed-programs.json's network); its RPC is URL/rpc.
---lez-version auto (the default) asks the network once (getSequencerStatus, a read LEZ v0.4.0 added) and decodes with
-v0.4.0's layouts (scripts/verifylib/lez040.py: receipts, rotating keys, actor authorities) when it answers, with
-v0.4.0-rc3's otherwise; a probe that fails falls back to rc3's with a message. v0.4.0-rc3 or v0.4.0 forces one. Messages to
+--lez-version auto (the default) asks the network once (getSequencerStatus, a read LEZ v0.4.0 added; then getZoneId,
+the read v0.4.1 added, when that names v0.4.0) and decodes with v0.4.0's layouts (scripts/verifylib/lez040.py:
+receipts, rotating keys, actor authorities; v0.4.1 keeps them, scripts/verifylib/lez041.py) when it answers, with
+v0.4.0-rc3's otherwise; a probe that fails falls back to rc3's with a message. v0.4.0-rc3, v0.4.0 or v0.4.1 forces
+one. On v0.4.1 each block's output also names the zone (`getZoneId`). Messages to
 Ferrata's programs are decoded with the IDLs under idl/ (attestation, bridge, names, messages); others are shown raw.
 Exit 0, 1 when something read does not hold (a hash that does not match its bytes, a message that does not decode),
 2 when the network cannot be read. `instance ACCOUNT --alarms` also exits 1 when an alarm is "bad" (a warning does
@@ -36,7 +38,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from verifylib import lc, lez, lez040  # noqa: E402
+from verifylib import lc, lez, lez040, lez041  # noqa: E402
 
 LOADER = bytes([0xFE]) * 32
 
@@ -168,7 +170,8 @@ class Reader:
         self.sure = True
         if lez_version == "auto":
             try:
-                lez_version = "v0.4.0" if lez040.probe(self.site + "/rpc") == "v0.4.0" else "v0.4.0-rc3"
+                probed = lez041.probe(self.site + "/rpc")
+                lez_version = probed if probed in ("v0.4.0", "v0.4.1") else "v0.4.0-rc3"
             except (lez.RpcError, OSError) as e:
                 print(f"lez-read: the network's LEZ version could not be read ({e}); decoding as v0.4.0-rc3",
                       file=sys.stderr)
@@ -176,14 +179,18 @@ class Reader:
         self.use(lez_version)
         self._programs = None
         self._idls = {}
+        self._zone = None
 
     def use(self, lez_version: str):
         self.lez_version = lez_version
-        self.codec = lez040 if lez_version == "v0.4.0" else lez
-        self.rpc = (lez040.Rpc040 if lez_version == "v0.4.0" else lez.Rpc)(self.site + "/rpc", budget_s=120)
+        # v0.4.1 keeps v0.4.0's layouts (verifylib/lez041.py): its codec is lez040's decoding with v0.4.1's reads.
+        self.codec = {"v0.4.0": lez040, "v0.4.1": lez041}.get(lez_version, lez)
+        self.rpc = {"v0.4.0": lez040.Rpc040, "v0.4.1": lez041.Rpc041}.get(lez_version, lez.Rpc)(self.site + "/rpc",
+                                                                                            budget_s=120)
         # The built-in programs by account: v0.4.0's system programs are system_upgrader PDAs (LEZ #946), and v0.4.0
         # has none of rc3's cross-zone programs, bridge lock or wrapped token (LEZ #1147): its table is its own.
-        if lez_version == "v0.4.0":
+        # v0.4.1 keeps v0.4.0's (no program was added or removed).
+        if lez_version in ("v0.4.0", "v0.4.1"):
             self.builtins = {lez.b58encode(bytes(32)): "native token", lez.b58encode(LOADER): "program loader",
                              **{lez.b58encode(lez040.system_program_id(n)): n.replace("_", " ")
                                 for n in lez040.SYSTEM_PROGRAMS}}
@@ -196,7 +203,7 @@ class Reader:
         try:
             return getattr(self.codec, what)(raw)
         except lez.DecodeError:
-            if self.sure or self.codec is lez040:
+            if self.sure or self.codec is not lez:
                 raise
             out = getattr(lez040, what)(raw)
             print("lez-read: the bytes read as LEZ v0.4.0 (rc3's decoder refused them); decoding as v0.4.0",
@@ -266,6 +273,12 @@ class Reader:
         out["call"] = call
         return out
 
+    def zone(self) -> str | None:
+        """The network's zone id, hex, as `getZoneId` serves it (v0.4.1's read; `None` on the other tags)."""
+        if self._zone is None and self.lez_version == "v0.4.1":
+            self._zone = lez041.zone_id(self.site + "/rpc").hex()
+        return self._zone
+
     def block(self, n: int) -> dict:
         import base64
         raw = self.rpc.call("getBlock", [n])
@@ -273,15 +286,18 @@ class Reader:
             raise LookupError(f"block {n}: not served")
         b = self.decode("decode_block", base64.b64decode(raw))
         h = b["header"]
-        if self.codec is lez040:
+        if self.codec is not lez:
             txs = [self.describe_tx(tx, receipt=b["receipts"][i] if i < len(b["receipts"]) else None,
                                     outcome=lez040.outcome(b, i)) for i, tx in enumerate(b["transactions"])]
         else:
             txs = [self.describe_tx(tx, i in set(b["reverted"])) for i, tx in enumerate(b["transactions"])]
-        return {"block": h["block_id"], "lez": self.lez_version, "hash": h["hash"].hex(),
-                "hash_recomputed": b["computed_hash"].hex(), "hash_ok": b["hash_ok"], "prev": h["prev_block_hash"].hex(),
-                "time_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(h["timestamp"] / 1000)),
-                "bedrock_status": b["bedrock_status"], "bytes": b["size"], "transactions": txs}
+        out = {"block": h["block_id"], "lez": self.lez_version, "hash": h["hash"].hex(),
+               "hash_recomputed": b["computed_hash"].hex(), "hash_ok": b["hash_ok"], "prev": h["prev_block_hash"].hex(),
+               "time_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(h["timestamp"] / 1000)),
+               "bedrock_status": b["bedrock_status"], "bytes": b["size"], "transactions": txs}
+        if self.lez_version == "v0.4.1":
+            out["zone"] = self.zone()  # the read v0.4.1 adds (None nowhere: only v0.4.1 reaches here)
+        return out
 
     def tx(self, h: str) -> dict:
         import base64
@@ -290,7 +306,7 @@ class Reader:
             raise LookupError(f"transaction {h}: not served")
         tx = self.decode("decode_transaction", base64.b64decode(raw))
         receipt = None
-        if self.codec is lez040:
+        if self.codec is not lez:
             r = self.rpc.call("getTransactionReceipt", [h.removeprefix("0x")])
             if r is not None:
                 receipt = {"success": r["success"], **r["fee"]}
@@ -378,8 +394,9 @@ def main(argv=None) -> int:
     ap.add_argument("--finalized-slot", type=int, metavar="N",
                     help="with --alarms: Ethereum's finalized checkpoint slot, as a beacon API serves it (the lag is "
                          "judged by it, as the page judges it; without it, by the wall clock)")
-    ap.add_argument("--lez-version", choices=["auto", "v0.4.0-rc3", "v0.4.0"], default="auto",
-                    help="the network's LEZ: auto (asks it with getSequencerStatus; rc3 when that fails), or forced")
+    ap.add_argument("--lez-version", choices=["auto", "v0.4.0-rc3", "v0.4.0", "v0.4.1"], default="auto",
+                    help="the network's LEZ: auto (asks it with getSequencerStatus, then getZoneId when that names "
+                         "v0.4.0 or v0.4.1; rc3 when the probe fails), or forced")
     ap.add_argument("what", choices=["head", "block", "tx", "programs", "instance", "account"])
     ap.add_argument("args", nargs="*")
     a = ap.parse_args(argv)

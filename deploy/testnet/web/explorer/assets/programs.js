@@ -4,6 +4,10 @@
 
 import { LOADER_IDL, PROGRAM_LOADER_ID, NATIVE_TOKEN_PROGRAM_ID } from "./lez.js";
 import { BUILTINS } from "./lez040.js";
+// v0.4.1's built-ins differ only in the stake program's IDL (`InitChannelParams` gains `salt`), so the
+// version's own map is read once the version is known; the other tags keep lez040.js's (a superset of
+// rc3's, as before).
+import { BUILTINS as BUILTINS_041 } from "./lez041.js";
 import { hex, fromB58 } from "./util.js";
 import { loadIdl, labels } from "./ui.js";
 import { decodeAttestationState } from "./ferrata.js";
@@ -34,7 +38,9 @@ export class Programs {
   }
 
   async lookup(programBytes, h) {
-    const bi = BUILTINS.get(h);
+    const v041 = typeof this.rpc.lezVersion === "function" && (await this.rpc.lezVersion()) === "v0.4.1";
+    const builtins = v041 ? BUILTINS_041 : BUILTINS;
+    const bi = builtins.get(h);
     if (bi) return { name: bi.name, kind: "builtin", idl: bi.idl };
     const cfg = this.byAccount.get(h);
     let image = cfg && cfg.image_id ? cfg.image_id.replace(/^0x/, "") : null;

@@ -148,14 +148,17 @@ test("RPC: status answer selects v0.4.0 decoding and the decision is cached", as
   const methods = [];
   t.mock.method(globalThis, "fetch", async (_url, init) => {
     const q = JSON.parse(init.body); methods.push(q.method);
-    return response(q.method === "getSequencerStatus" ? resultBody({ state: "online", height: 7, isOurTurn: true }) : resultBody(fixture.blocks[0].json));
+    // v0.4.0 refuses getZoneId, the read that would name v0.4.1 (v041_programs.test.mjs tests that path).
+    if (q.method === "getSequencerStatus") return response(resultBody({ state: "online", height: 7, isOurTurn: true }));
+    if (q.method === "getZoneId") return response(errorBody(-32601, "Method not found"));
+    return response(resultBody(fixture.blocks[0].json));
   });
   const rpc = new Rpc("http://stub");
   const block = await rpc.block(7);
   assert.equal(await rpc.lezVersion(), "v0.4.0");
   assert.ok(Array.isArray(block.receipts));
   assert.deepEqual(block.reverted, [1]);
-  assert.deepEqual(methods, ["getSequencerStatus", "getBlock"]);
+  assert.deepEqual(methods, ["getSequencerStatus", "getZoneId", "getBlock"]);
 });
 
 test("RPC: method-not-found selects rc3 decoding and does not probe again", async (t) => {
@@ -181,6 +184,7 @@ test("RPC: a probe network error uses rc3 for that call, retries, and never cros
       if (probes === 1) throw new Error("network down");
       return response(resultBody({ state: "online", height: 7, isOurTurn: true }));
     }
+    if (q.method === "getZoneId") return response(errorBody(-32601, "Method not found")); // v0.4.0, not v0.4.1
     assert.equal(q.method, "getBlock");
     blockCalls++;
     return response(resultBody(probes === 1 ? rc3Block(true) : v040Block(true)));
@@ -298,14 +302,16 @@ test("RPC: v0.4.0's -31902 not-online answer selects v0.4.0 decoding", async (t)
   const methods = [];
   t.mock.method(globalThis, "fetch", async (_url, init) => {
     const q = JSON.parse(init.body); methods.push(q.method);
-    return response(q.method === "getSequencerStatus" ? errorBody(-31902, "Sequencer is not online") : resultBody(v040Block()));
+    if (q.method === "getSequencerStatus") return response(errorBody(-31902, "Sequencer is not online"));
+    if (q.method === "getZoneId") return response(errorBody(-32601, "Method not found")); // v0.4.0, not v0.4.1
+    return response(resultBody(v040Block()));
   });
   const rpc = new Rpc("http://stub");
   const block = await rpc.block(7);
   assert.equal(await rpc.lezVersion(), "v0.4.0");
   assert.equal(rpc.versionKnown, true);
   assert.ok(Array.isArray(block.receipts));
-  assert.deepEqual(methods, ["getSequencerStatus", "getBlock"]);
+  assert.deepEqual(methods, ["getSequencerStatus", "getZoneId", "getBlock"]);
 });
 
 test("features: Transaction outcome restores rc3's exact line-66 source link and leaves v0.4.0 unchanged", (t) => {

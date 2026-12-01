@@ -856,7 +856,7 @@ async function programsPage(view, stale) {
   if (stale()) return;
   const builtin = Object.entries(ids).map(([name, img]) => {
     const acct = name === "authenticated_transfer" || name === "native_token" ? NATIVE_TOKEN_PROGRAM_ID :
-      version === "v0.4.0" ? systemProgramId(name) : builtinProgramId(name);
+      version === "v0.4.0" || version === "v0.4.1" ? systemProgramId(name) : builtinProgramId(name); // v0.4.1 keeps v0.4.0's accounts
     return [el("strong", {}, name), BUILTINS.has(hex(acct)) ? accountLink(acct) : el("span", { class: "muted" }, "—"), el("span", { class: "mono small", title: img }, shortHex(img, 10))];
   });
   const ferrata = (config.programs || []).map((p) => [el("strong", {}, p.name), p.account ? accountLink(fromB58Safe(p.account)) : el("span", { class: "muted" }, "not deployed yet"), el("span", { class: "mono small" }, p.image_id ? shortHex(p.image_id.replace(/^0x/, ""), 10) : "—"), p.idl ? el("a", { href: href(p.idl) }, "IDL") : ""]);

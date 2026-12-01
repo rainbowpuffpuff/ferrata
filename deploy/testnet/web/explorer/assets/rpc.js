@@ -4,6 +4,7 @@
 import { b64decode, b58, hex, parseJsonLossless, big } from "./util.js";
 import * as lezRc3 from "./lez.js";
 import * as lez040 from "./lez040.js";
+import * as lez041 from "./lez041.js";
 
 export class RpcError extends Error {
   constructor(code, message, data) {
@@ -34,11 +35,16 @@ export class Rpc {
     this.version = "v0.4.0-rc3";
     this.versionKnown = false;
     this.versionProbe = null;
+    this.zone = null; // the zone id a v0.4.1 probe read (getZoneId), else null
   }
 
   /**
    * Pin the wire version after one successful probe. rc3 remains the fallback for a call whose probe fails for any
    * reason other than method-not-found; such a failure is not cached, so the next decode probes again.
+   *
+   * v0.4.0 and v0.4.1 both answer getSequencerStatus; only v0.4.1 answers getZoneId (the read it adds,
+   * lez/sequencer/service/rpc/src/lib.rs; v0.4.0 answers -32601 for a method it does not serve), so a status that
+   * names v0.4.0 is followed by one zone read. The zone id it answers is kept as `this.zone`.
    */
   async lezVersion() {
     if (this.versionKnown) return this.version;
@@ -56,16 +62,28 @@ export class Rpc {
           }
         } catch (e) {
           this.version = "v0.4.0-rc3";
-          // Only v0.4.0 reports that its sequencer is not online yet.
+          // Only v0.4.0 and v0.4.1 report that their sequencer is not online yet.
           if (e instanceof RpcError && e.code === -31902) {
             this.version = "v0.4.0";
             this.versionKnown = true;
           } else if (e instanceof RpcError && e.code === -32601) {
             this.versionKnown = true;
           }
-        } finally {
-          this.versionProbe = null;
         }
+        if (this.version === "v0.4.0") {
+          // The one read that tells v0.4.1 from v0.4.0 (both share every layout the pages decode). The zone id it
+          // answers is kept as `this.zone`, for the pages that show it.
+          try {
+            this.zone = await this.call("getZoneId");
+            if (typeof this.zone === "string" && /^[0-9a-f]{64}$/.test(this.zone)) this.version = "v0.4.1";
+          } catch (e) {
+            if (e instanceof RpcError && e.code === -31902) this.version = "v0.4.1";
+            // -32601 is v0.4.0's refusal of the method. Anything else leaves v0.4.0 for this call (v0.4.1 keeps its
+            // layouts) without pinning it: the next decode asks again.
+            else if (!(e instanceof RpcError && e.code === -32601)) this.versionKnown = false;
+          }
+        }
+        this.versionProbe = null;
         return this.version;
       })();
     }
@@ -73,7 +91,8 @@ export class Rpc {
   }
 
   async decoder() {
-    return await this.lezVersion() === "v0.4.0" ? lez040 : lezRc3;
+    const version = await this.lezVersion();
+    return version === "v0.4.1" ? lez041 : version === "v0.4.0" ? lez040 : lezRc3;
   }
 
   /**
@@ -84,13 +103,14 @@ export class Rpc {
     try {
       return { codec, value: codec[kind](bytes) };
     } catch (e) {
-      if (sure || codec === lez040) throw e;
+      // v0.4.1 keeps v0.4.0's layouts, so both codecs' decoders are the same and neither falls back to the other.
+      if (sure || codec === lez040 || codec === lez041) throw e;
       return { codec: lez040, value: lez040[kind](bytes) };
     }
   }
 
   cacheKey(id, codec) {
-    return `${codec === lez040 ? "v0.4.0" : "v0.4.0-rc3"}:${Number(id)}`;
+    return `${codec === lez041 ? "v0.4.1" : codec === lez040 ? "v0.4.0" : "v0.4.0-rc3"}:${Number(id)}`;
   }
 
   /**
@@ -215,7 +235,8 @@ export class Rpc {
 
   /** A v0.4.0 transaction receipt, with every receipt integer kept exact. rc3 has no such method. */
   async receipt(hashHex) {
-    if (await this.lezVersion() !== "v0.4.0") throw new RpcError(-32601, "getTransactionReceipt requires LEZ v0.4.0");
+    // v0.4.0 and v0.4.1 serve it (v0.4.1 keeps every read v0.4.0 added).
+    if (await this.lezVersion() === "v0.4.0-rc3") throw new RpcError(-32601, "getTransactionReceipt requires LEZ v0.4.0");
     const r = await this.call("getTransactionReceipt", [String(hashHex).replace(/^0x/, "").toLowerCase()]);
     if (!r) return null;
     return {
