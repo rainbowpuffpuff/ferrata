@@ -29,18 +29,19 @@ started, on the day this record was written.
 ## Decision
 
 The third. v0.4.1 shares v0.4.0's RISC Zero pins, loader path, guest twins (`main_lez040.rs`, `lib_lez040.rs`), moved
-messages guests and, in the zone scripts, its generation. Its lockfile patch moves only what v0.4.1 changed (the
-drivers' Logos Blockchain and zone-sdk). The checkpoint's LEZ block parser is the v0.4.0 one: v0.4.1 changes no
-inscribed layout that it reads, so the v0.4.0 checkpoint programs and `FerrataVaultV040`'s pins carry over, to be shown
-by a round trip over a v0.4.1 zone's blocks (docs/port-v0.4.1.md C10). v0.4.1's CI jobs are informational until GitHub
-runs them.
+messages guests and, in the zone scripts, its generation (`zl_is_v040plus`; `zl_is_v040` stays v0.4.0 alone). Its
+lockfile patch moves only what v0.4.1 changed (the drivers' Logos Blockchain and zone-sdk). The checkpoint's LEZ block
+parser is the v0.4.0 one: no change to an inscribed layout that it reads is known (LEZ v0.4.1's diff touches none), so
+the v0.4.0 checkpoint programs and `FerrataVaultV040`'s pins carry over, which a round trip over a v0.4.1 zone's blocks
+is to show (docs/port-v0.4.1.md C10). v0.4.1's CI jobs are informational until GitHub runs them.
 
 ## Rationale and trade-offs
 
 A tag beside v0.4.0 keeps every v0.4.0 claim true as it was recorded: the v0.4.0 builds, image ids, CI runs of record
 and proofs describe the same inputs, and the checks that hold them (`lez040-image-ids` among them, which accepts the
 selector's v0.4.1 edits only as an exact list whose v0.4.0 answers are unchanged) keep passing. v0.4.1's own figures
-are recorded apart (`lez/results/v0.4.1/`, `e2e/runs/*v041*`), so neither tag's evidence borrows from the other's.
+are recorded apart (`lez/results/v0.4.1/`, and the runs on v0.4.1 under `e2e/runs/` with `v041` in their names, none
+recorded yet), so neither tag's evidence borrows from the other's.
 
 The cost is a second build of everything that touches LEZ (guests with new image ids, the drivers, the CLI), a second
 set of CI jobs, and twins that must stay in step. A v0.4.0 build's signature is refused on a v0.4.1 network and the
