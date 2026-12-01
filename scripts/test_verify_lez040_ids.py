@@ -129,6 +129,25 @@ class ImageIdRecord(unittest.TestCase):
         p.write_text(fixed.replace('wc -l)" -eq 1 ]', 'wc -l)" -ge 1 ]', 1))
         self.assertStatus("FAIL", f"{sel} differs")
 
+    def test_the_selectors_v041_tag_alone_is_the_builds_selector(self):
+        """lez-select.sh with the v0.4.1 tag's edits (ADR 0067) still counts as the build's input; one more change, an
+        edit applied twice, an edit undone by hand, or is_040 widened to another tag, does not."""
+        sel = "lez/scripts/lez-select.sh"
+        text = (self.copy / sel).read_text()
+        for _, edited in M.LEZ_SELECT_V041:
+            self.assertEqual(text.count(edited), 1, f"the tree's selector no longer has the edit {edited[:60]!r}")
+        self.assertStatus("PASS")
+        p = self.copy / sel
+        p.write_text(text + "# one more line\n")
+        self.assertStatus("FAIL", f"{sel} differs")
+        built, edited = M.LEZ_SELECT_V041[-1]
+        p.write_text(text.replace(edited, edited * 2, 1))
+        self.assertStatus("FAIL", f"{sel} differs")
+        p.write_text(text.replace(edited, built, 1))
+        self.assertStatus("FAIL", f"{sel} differs")
+        p.write_text(text.replace("v0.4.0|v0.4.1) return 0", "v0.4.0|v0.4.1|v0.4.2) return 0", 1))
+        self.assertStatus("FAIL", f"{sel} differs")
+
     def test_a_shared_source_changed(self):
         p = self.copy / "crates/ferrata-core/Cargo.toml"
         p.write_bytes(p.read_bytes().replace(b"\n", b"\n\n", 1))
