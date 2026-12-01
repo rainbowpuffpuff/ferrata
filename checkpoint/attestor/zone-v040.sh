@@ -195,6 +195,14 @@ deploy_program() { # payer: ZONE_PROGRAM=<elf>[:<image id>] by `wallet program-l
   if ! [[ "${got#0x}" =~ ^[0-9a-f]{64}$ ]]; then
     log "r0vm gave no image id for $(basename "$elf") ($got): deployed with the one given ($want), not checked here"; got="$want"
   elif [ -n "$want" ] && [ "0x${got#0x}" != "0x${want#0x}" ]; then die "$elf: image id $got, not $want"; fi
+  # LEZ v0.4.1 (LEZ #1165): the loader refuses at deploy a program whose user ELF has more than 8 PT_LOAD segments or
+  # more than 4 MiB of summed p_memsz, and the wallet would only see its CreateHeader fail once the accounts are made
+  # and paid. Refuse it here, before any account is made; the other tags have no caps (lez/scripts/load-limits.py
+  # prints each program's margins).
+  if zl_is_v041 "$TAG"; then
+    python3 -I "$REPO/lez/scripts/load-limits.py" "$elf" > /dev/null \
+      || die "$elf: over LEZ v0.4.1's loader caps (run: python3 -I $REPO/lez/scripts/load-limits.py $elf)"
+  fi
   size="$(stat -c %s "$elf")"; n=$(( (size + 98303) / 98304 ))
   H="$(w account new public 2>&1 | zl_public_id)"; for _ in $(seq 1 "$n"); do segs+=("$(w account new public 2>&1 | zl_public_id)"); done
   t0="$(date +%s)"

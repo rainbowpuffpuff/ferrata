@@ -164,18 +164,24 @@ class LoadLimits(unittest.TestCase):
         self.assertIn("not little-endian", out.stderr)
 
     def test_refuses_what_is_not_a_guest(self):
-        for name, data in [
-            ("garbage.bin", b"not an elf at all"),
-            ("bad-magic.bin", b"R0BX" + b"\x00" * 40),
-            ("bad-version.bin", program_binary(elf32([1]), version=2)),
-            ("empty-user.bin", program_binary(b"")),
-            ("cut.bin", program_binary(elf32([1]), cut=28)),  # into the user ELF
-            ("header-trailing.bin", program_binary(elf32([1]), header_trailing=b"junk")),
-        ]:
+        # kernel = b"\x7fELFkernel-elf-not-read" (23 bytes): cut=23 leaves a program binary whose user ELF ends at
+        # the file's end, which risc0-binfmt's decode refuses ("Malformed ProgramBinary": an empty kernel ELF);
+        # cut=28 cuts into the user ELF. A file without the R0BF magic is not a program binary at all, so it is
+        # read as a bare ELF and refused as one.
+        cases = [
+            ("garbage.bin", b"not an elf at all", "not an ELF"),
+            ("bad-magic.bin", b"R0BX" + b"\x00" * 40, "not an ELF"),
+            ("bad-version.bin", program_binary(elf32([1]), version=2), "format version"),
+            ("empty-user.bin", program_binary(b""), "empty user ELF"),
+            ("cut.bin", program_binary(elf32([1]), cut=28), "truncated"),  # into the user ELF
+            ("no-kernel.bin", program_binary(elf32([1]), cut=23), "empty kernel ELF"),
+            ("header-trailing.bin", program_binary(elf32([1]), header_trailing=b"junk"), "trailing bytes"),
+        ]
+        for name, data, message in cases:
             with self.subTest(name=name):
                 out = run(str(self.write(name, data)))
                 self.assertEqual(out.returncode, 2, out.stderr)
-                self.assertNotEqual(out.stderr, "")
+                self.assertIn(message, out.stderr)
 
     def test_no_arguments(self):
         self.assertEqual(run().returncode, 2)

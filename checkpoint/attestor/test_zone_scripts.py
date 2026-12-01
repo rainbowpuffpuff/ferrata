@@ -362,6 +362,20 @@ class Scripts(unittest.TestCase):
                 self.assertTrue([l for l in lines[max(0, i - 8):i] if "zl_is_v041" in l],
                                 "the zone-id read is not guarded by zl_is_v041")
 
+    def test_zone_v040_deploy_program_checks_the_loader_caps_on_v041(self):
+        """zone-v040.sh's ZONE_PROGRAM deploy (the one deploy path of the zone scripts, which run on v0.4.1 too) refuses
+        a program over LEZ v0.4.1's loader caps before any account is made for it (LEZ #1165: at most 8 PT_LOAD segments
+        and 4 MiB of summed p_memsz in the user ELF), with lez/scripts/load-limits.py as the guard (its own tests cover
+        the measuring; deploy/testnet/tests/test_load_limits_guard.py the deploy scripts' guards)."""
+        text = (open(os.path.join(CHECKPOINT, "attestor", "zone-v040.sh"), encoding="utf-8")).read()
+        body = text[text.index("deploy_program() {"):]
+        body = body[:body.index("\n}\n")]
+        self.assertIn('if zl_is_v041 "$TAG"; then', body, "deploy_program has no v0.4.1 guard")
+        guard = body.index('if zl_is_v041 "$TAG"; then')
+        self.assertIn('lez/scripts/load-limits.py" "$elf"', body[guard:guard + 200])
+        # Textual (deploy_program needs a running zone): the guard comes before the first account the deploy makes.
+        self.assertLess(guard, body.index("w account new public"))
+
     # ---- zone-v040.sh's EXIT trap: the records scrubbed, and a scrub that refuses fails the run ---------------------
     def cleanup_rc(self, run_rc, scrub_rc, last_log_line=None):
         """zone-v040.sh's cleanup() alone (taken from the script), after a run that exits RUN_RC, with a stand-in
