@@ -135,6 +135,23 @@ test("RPC: v0.4.1's not-online answer (-31902 on the status) is still told from 
   assert.equal(await rpc.lezVersion(), "v0.4.1");
 });
 
+test("RPC: a getZoneId answer that is no zone id is neither shown nor taken for v0.4.1", async (t) => {
+  for (const answer of [null, "ab", { zone: "ef".repeat(32) }, "EF".repeat(32)]) {
+    t.mock.method(globalThis, "fetch", async (_url, init) => {
+      const q = JSON.parse(init.body);
+      const body = { jsonrpc: "2.0", id: 1 };
+      if (q.method === "getSequencerStatus") body.result = { state: "online", height: 7, isOurTurn: true };
+      else if (q.method === "getZoneId") body.result = answer;
+      else body.result = fixture.blocks[0].json;
+      return { status: 200, headers: { get: () => null }, text: async () => JSON.stringify(body) };
+    });
+    const rpc = new Rpc("http://stub");
+    assert.equal(await rpc.lezVersion(), "v0.4.0", JSON.stringify(answer));
+    assert.equal(rpc.zone, null, `no zone kept for ${JSON.stringify(answer)}`);
+    t.mock.restoreAll();
+  }
+});
+
 test("pages: the stake program's IDL follows the version the rpc named (v0.4.1's, not v0.4.0's)", async (t) => {
   // A minimal DOM for ui.js's el(), as decode040.test.mjs sets up before importing the page modules.
   class FakeNode {

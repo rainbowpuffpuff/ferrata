@@ -74,8 +74,13 @@ export class Rpc {
           // The one read that tells v0.4.1 from v0.4.0 (both share every layout the pages decode). The zone id it
           // answers is kept as `this.zone`, for the pages that show it.
           try {
-            this.zone = await this.call("getZoneId");
-            if (typeof this.zone === "string" && /^[0-9a-f]{64}$/.test(this.zone)) this.version = "v0.4.1";
+            // Only a zone id as LEZ serves it (64 lowercase hex digits) is kept and shown; another answer names no
+            // version and leaves `zone` unset.
+            const zone = await this.call("getZoneId");
+            if (typeof zone === "string" && /^[0-9a-f]{64}$/.test(zone)) {
+              this.zone = zone;
+              this.version = "v0.4.1";
+            }
           } catch (e) {
             if (e instanceof RpcError && e.code === -31902) this.version = "v0.4.1";
             // -32601 is v0.4.0's refusal of the method. Anything else leaves v0.4.0 for this call (v0.4.1 keeps its
