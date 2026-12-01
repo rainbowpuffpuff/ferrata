@@ -120,6 +120,24 @@ test('connect: a v0.4.1 network still bootstrapping knows its version but signs 
     /zone could not be read, so nothing is signed/);
 });
 
+test('connect: a getSequencerStatus answer without a status names no version, before any getZoneId', async (t) => {
+  // v0.4.0's rule (lez040.js detectLezVersion) holds on the v0.4.1 probe too: a stand-in's null, or a status without
+  // its tag, is no version, even where getZoneId's method-not-found would otherwise say v0.4.0.
+  for (const status of [null, { height: 7 }, 'online']) {
+    const asked = [];
+    rpc(t, (method) => {
+      asked.push(method);
+      return method === 'getSequencerStatus' ? { result: status } : { error: { code: -32601, message: 'Method not found' } };
+    });
+    const net = await connect('http://sequencer.test');
+    assert.equal(net.version, 'unknown', JSON.stringify(status));
+    assert.equal(net.readOnly, true);
+    assert.deepEqual(asked, ['getSequencerStatus'], JSON.stringify(status));
+    assert.throws(() => net.buildTransfer({}), /could not be read, so nothing is signed/);
+    t.mock.restoreAll();
+  }
+});
+
 test('connect: a getZoneId answer that is no zone id names no version', async (t) => {
   rpc(t, (method) => method === 'getZoneId' ? { result: null } : v040Answer(method));
   const net = await connect('http://sequencer.test');

@@ -11,7 +11,7 @@ import {
   nativeActor, NATIVE_TOKEN_PROGRAM_ID, pathString, parsePath, sign, verify,
   messageHash, encodeMessage, encodePublicTransaction, wrapPublic, transferData,
   publicAccountId, accountIdForInitialKey, initialKey, keyState, signingKey,
-  Sequencer,
+  Sequencer, detectLezVersion as detectGeneration,
 } from './lez040.js';
 import { sha256 } from './vendor/noble.js';
 
@@ -102,17 +102,14 @@ export function buildCall({ payer, to, actors = [to], data, nonce, gasLimit, tip
 
 /**
  * v0.4.1's tell from v0.4.0 (LEZ #1168): `getZoneId`, which v0.4.1 serves and v0.4.0 answers with method-not-found
- * (-32601), as getSequencerStatus tells v0.4.0 from rc3. Returns the version, and the zone (hex) when it is v0.4.1.
+ * (-32601), as getSequencerStatus tells v0.4.0 from rc3. First v0.4.0's own reading of getSequencerStatus
+ * (lez040.js `detectLezVersion`): method-not-found is a LEZ before v0.4.0; a status tagged online or bootstrapping, or
+ * the not-online error -31902, is v0.4.0 or newer, and only then does getZoneId decide; any other answer (a null, a
+ * status without its tag) names no version and throws, so an unknown network never signs. Returns the version, and
+ * the zone (hex) when it is v0.4.1.
  */
 export async function detectLezVersion(seq) {
-  try {
-    await seq.status();
-  } catch (error) {
-    // v0.4.0's -31902 says its sequencer is not online yet (every method answers it while it bootstraps): v0.4.0
-    // or newer, so getZoneId decides; -32601 is a LEZ before v0.4.0.
-    if (error instanceof RpcError && error.code === -32601) return { version: 'pre-v0.4.0', zone: null };
-    if (!(error instanceof RpcError && error.code === -31902)) throw error;
-  }
+  if (await detectGeneration(seq) === 'pre-v0.4.0') return { version: 'pre-v0.4.0', zone: null };
   return zoneOfSequencer(seq);
 }
 

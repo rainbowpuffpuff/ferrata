@@ -100,21 +100,24 @@ test('--lez-version reports the selected codec; v0.4.0 keygen and the unknown-ve
   const d = scratch();
   const phrase = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
   writeFileSync(join(d, 'phrase.key'), phrase + '\n', { mode: 0o600 });
+  // getZoneId: method-not-found, as every sequencer before LEZ v0.4.1 answers it (v0.4.1 added it, LEZ #1168); asked
+  // only once getSequencerStatus has said v0.4.0 or newer.
   const answers = [
-    { answer: () => undefined, version: 'v0.4.0-rc3' },
-    { answer: () => ({ state: 'online', height: 8 }), version: 'v0.4.0' },
-    { answer: () => null, version: 'unknown' },
+    { answer: () => undefined, version: 'v0.4.0-rc3', calls: ['getSequencerStatus'] },
+    { answer: () => ({ state: 'online', height: 8 }), version: 'v0.4.0', calls: ['getSequencerStatus', 'getZoneId'] },
+    { answer: () => null, version: 'unknown', calls: ['getSequencerStatus'] },
   ];
   try {
     for (const a of answers) {
       const rpc = await stubRpc((method) => {
+        if (method === 'getZoneId') return undefined;
         assert.equal(method, 'getSequencerStatus');
         return a.answer();
       });
       try {
         const r = await cli(['--lez-version', '--rpc', rpc.url]);
         assert.deepEqual({ code: r.code, out: r.out, err: r.err }, { code: 0, out: `${a.version}\n`, err: '' });
-        assert.equal(rpc.calls.length, 1);
+        assert.deepEqual(rpc.calls.map((c) => c.method), a.calls);
         if (a.version === 'v0.4.0') {
           const key = await cli(['keygen', '--key', join(d, 'k.key'), '--rpc', rpc.url]);
           assert.equal(key.code, 0, key.err);
