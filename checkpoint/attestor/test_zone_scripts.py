@@ -89,7 +89,7 @@ class Scripts(unittest.TestCase):
         self.assertIn("node-config.yaml", p.stdout + p.stderr)
 
     def test_zone_unknown_tag(self):
-        t = self.tree("v0.4.1")
+        t = self.tree("v0.4.2")
         p = self.run_script(["attestor/zone.sh", os.path.join(self.d, "nothing.tar.zst"), os.path.join(self.d, "out")], {"ZONE_LEZ": t})
         self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
         self.assertIn("not a LEZ tree of a known tag", p.stdout + p.stderr)

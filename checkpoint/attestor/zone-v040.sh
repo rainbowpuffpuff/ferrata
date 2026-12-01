@@ -30,11 +30,11 @@ MODE="${1:?standalone | vote}"; bundle="$(realpath "${2:?bundle}")"; RECS="$(rea
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; REPO="$(cd "$HERE/../.." && pwd)"; SPIKE="$(cd "$REPO/.." && pwd)"
 . "$HERE/zone-lib.sh"
 lez="$(realpath "${ZONE_LEZ:-$SPIKE/upstream/lez-v0.4.0}")"; TAG="$(zl_tag_of_tree "$lez")" || true
-zl_is_v040 "$TAG" || { echo "zone-v040.sh: $lez is not LEZ v0.4.0"; exit 2; }
+zl_is_v040 "$TAG" || { echo "zone-v040.sh: $lez is not LEZ v0.4.0 or v0.4.1"; exit 2; }
 work="$(realpath -m "${TMPDIR:-$REPO/.scratch}")/zone-v040-$MODE"; rm -rf "$work"; mkdir -p "$work/bundle" "$work/logs" "$RECS"
 zstd -q -d -c "$bundle" | tar -C "$work/bundle" -xf -
 ( cd "$work/bundle" && sha256sum -c --quiet SHA256SUMS )
-[ "$(zl_tag_of_tree "$work/bundle/lez-config")" = v0.4.0 ] || { echo "zone-v040.sh: the bundle is not LEZ v0.4.0"; exit 2; }
+[ "$(zl_tag_of_tree "$work/bundle/lez-config")" = "$TAG" ] || { echo "zone-v040.sh: the bundle is not LEZ $TAG, the tree's"; exit 2; }
 BIN="$work/bundle/bin"; NODE="$work/bundle/node/logos-blockchain-node"; chmod +x "$NODE" "$BIN"/*
 export PATH="$BIN:$PATH" RISC0_SERVER_PATH="$BIN/r0vm" XDG_CACHE_HOME="$work/bundle/xdg-cache"
 FUND=2e03b2eff5a45478e7e79668d2a146cf2c5c7925bce927f2b1c67f2ab4fc0d26   # the dev node's funded key (compose default)
@@ -266,7 +266,7 @@ vote() {
   zl_no_founding_stakes "$dev/sequencer_config.json" "$work/devnet-no-stakes.json"
   for i in 0 1 2 3; do
     mkdir -p "$work/seq-$i"
-    zl_seq_cfg "$work/devnet-no-stakes.json" "$work/bundle/lez-config/local.json" "$work/cfg-$i.json" "$API" "$i" 4 v0.4.0
+    zl_seq_cfg "$work/devnet-no-stakes.json" "$work/bundle/lez-config/local.json" "$work/cfg-$i.json" "$API" "$i" 4 "$TAG"
     local flag=""; [ "$i" = 0 ] && flag="--create-channel"
     sequencer_service setup "$work/seq-$i" --config "$work/cfg-$i.json" --funding-public-key "$FUND" $flag > "$work/logs/setup-$i.log" 2>&1 \
       || { tail -n 20 "$work/logs/setup-$i.log"; die "setup $i"; }

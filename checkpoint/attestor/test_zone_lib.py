@@ -67,34 +67,39 @@ class Tags(unittest.TestCase):
         want = {"v0.4.0-rc1": "1806e873ea2ac0e1b608aa7cf2f9b6e1fb12db21",
                 "v0.4.0-rc2": "e3edf47402a82557103ca719b30d0bd2684338d1",
                 "v0.4.0-rc3": "bafd07be0701398f9bc435f73ab05e9a7936c301",
-                "v0.4.0": "a255b42c0fc80d1cb219454a3a1f5ec3b5d92115"}
+                "v0.4.0": "a255b42c0fc80d1cb219454a3a1f5ec3b5d92115",
+                "v0.4.1": "347821138182b9daf09b5a8472ef003d959f51b2"}
         for tag, commit in want.items():
             self.assertEqual(zl('zl_lez_commit "$1"', tag)[1].strip(), commit)
             self.assertEqual(zl('zl_known_tag "$1"', tag)[0], 0)
-        for bad in ("v0.4.0-rc4", "v0.4.1", "", "v0.4.0 "):
+        for bad in ("v0.4.0-rc4", "v0.4.2", "", "v0.4.0 "):
             self.assertNotEqual(zl('zl_lez_commit "$1"', bad, check=False)[0], 0, bad)
             self.assertNotEqual(zl('zl_known_tag "$1"', bad, check=False)[0], 0, bad)
 
     def test_commits_agree_with_lez_select(self):
         # lez/scripts/lez-select.sh pins the same commits for the tags it knows
         sel = read(os.path.join(REPO, "lez", "scripts", "lez-select.sh"))
-        for tag in ("v0.4.0-rc1", "v0.4.0-rc2", "v0.4.0-rc3", "v0.4.0"):
+        for tag in ("v0.4.0-rc1", "v0.4.0-rc2", "v0.4.0-rc3", "v0.4.0", "v0.4.1"):
             line = next((l for l in sel.splitlines() if l.strip().startswith(f"{tag})")), None)
             if line is None:
                 continue  # the selector does not know this tag yet (v0.4.0 before P1's change)
             self.assertIn(zl('zl_lez_commit "$1"', tag)[1].strip(), line, tag)
 
-    def test_only_v040_is_v040(self):
+    def test_only_v040s_generation_is_v040(self):
+        # v0.4.1 is v0.4.0's generation (its RISC Zero, block layout, settings era and channel parameters)
         self.assertEqual(zl('zl_is_v040 v0.4.0')[0], 0)
-        for t in ("v0.4.0-rc3", "v0.4.0-rc1", "v0.4.0-rc4", ""):
+        self.assertEqual(zl('zl_is_v040 v0.4.1')[0], 0)
+        for t in ("v0.4.0-rc3", "v0.4.0-rc1", "v0.4.0-rc4", "v0.4.2", ""):
             self.assertNotEqual(zl('zl_is_v040 "$1"', t, check=False)[0], 0, t)
 
     def test_lez_layout(self):
         # the checkpoint crates' two builds: `ferrata_attestor layout` and `realblocks-crown --layout` print these
         self.assertEqual(zl("zl_lez_layout v0.4.0")[1].strip(), "v0.4.0")
+        # v0.4.1's blocks are read by the v0.4.0 build (LEZ #1165 and #1168 change no inscribed layout)
+        self.assertEqual(zl("zl_lez_layout v0.4.1")[1].strip(), "v0.4.0")
         for t in ("v0.4.0-rc1", "v0.4.0-rc2", "v0.4.0-rc3"):
             self.assertEqual(zl('zl_lez_layout "$1"', t)[1].strip(), "v0.4.0-rc1", t)
-        for t in ("v0.4.0-rc4", "v0.4.1", ""):
+        for t in ("v0.4.0-rc4", "v0.4.2", ""):
             self.assertNotEqual(zl('zl_lez_layout "$1"', t, check=False)[0], 0, t)
         with open(os.path.join(HERE, "src", "lib.rs")) as f:
             lib = f.read()
@@ -106,6 +111,8 @@ class Tags(unittest.TestCase):
         self.assertEqual(zl("zl_r0vm_version v0.4.0-rc3")[1].strip(), "3.0.5")
         self.assertEqual(zl("zl_r0vm_version v0.4.0-rc1")[1].strip(), "3.0.5")
         self.assertEqual(zl("zl_bedrock_release v0.4.0")[1].strip(), "0.4.0-rc.2")
+        self.assertEqual(zl("zl_r0vm_version v0.4.1")[1].strip(), "3.1.0")
+        self.assertEqual(zl("zl_bedrock_release v0.4.1")[1].strip(), "0.4.0")
         self.assertEqual(zl("zl_bedrock_release v0.4.0-rc3")[1].strip(), "0.3.5-rc.1")
         self.assertNotEqual(zl("zl_bedrock_release v9", check=False)[0], 0)
 

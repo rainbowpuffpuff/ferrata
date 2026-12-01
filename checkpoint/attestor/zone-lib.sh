@@ -2,9 +2,10 @@
 # zone-v040.sh): what differs between the LEZ tags a zone runs, kept in one place and tested on its own
 # (checkpoint/attestor/test_zone_lib.py). Sourced; defines functions only (prefix zl_), no side effects.
 #
-# The tags: v0.4.0-rc1 (the default of the scripts that predate this file), v0.4.0-rc3 (the test network's) and
-# v0.4.0 (released 27 Nov 2026; the same git tree as v0.4.0-rc4, 3049ef30…). What a zone script needs to know of
-# each:
+# The tags: v0.4.0-rc1 (the default of the scripts that predate this file), v0.4.0-rc3 (the test network's),
+# v0.4.0 (released 27 Nov 2026; the same git tree as v0.4.0-rc4, 3049ef30…) and v0.4.1 (released 30 Nov 2026; v0.4.0's
+# generation: its RISC Zero, block layout, deployment-settings era and channel parameters, on Logos Blockchain 0.4.0, with
+# signatures bound to the zone and a genesis salt, LEZ #1168). What a zone script needs to know of each:
 # - its commit (as lez/scripts/lez-select.sh pins it) and the r0vm of its risc0-zkvm (3.0.5 before v0.4.0, 3.1.0 at it:
 #   LEZ PR 1124);
 # - the Logos Blockchain release its Bedrock configuration is written for: 0.3.5-rc.1 at rc3, 0.4.0-rc.2 at v0.4.0 (zone-sdk
@@ -22,6 +23,7 @@ zl_lez_commit() {
     v0.4.0-rc2) echo e3edf47402a82557103ca719b30d0bd2684338d1 ;;
     v0.4.0-rc3) echo bafd07be0701398f9bc435f73ab05e9a7936c301 ;;
     v0.4.0) echo a255b42c0fc80d1cb219454a3a1f5ec3b5d92115 ;;
+    v0.4.1) echo 347821138182b9daf09b5a8472ef003d959f51b2 ;;
     *) return 1 ;;
   esac
 }
@@ -29,8 +31,9 @@ zl_lez_commit() {
 # zl_known_tag TAG: exit 0 for a tag the zone scripts know
 zl_known_tag() { zl_lez_commit "${1:-}" > /dev/null; }
 
-# zl_is_v040 TAG: exit 0 for v0.4.0 (the release tag; no release candidate of it is a tag here)
-zl_is_v040() { [ "${1:-}" = v0.4.0 ]; }
+# zl_is_v040 TAG: exit 0 for v0.4.0's generation, the release tags v0.4.0 and v0.4.1 (no release candidate of v0.4.0 is a
+# tag here): what the zone scripts do on v0.4.0 they do on v0.4.1
+zl_is_v040() { case "${1:-}" in v0.4.0|v0.4.1) return 0 ;; *) return 1 ;; esac; }
 
 # zl_lez_layout TAG: the LEZ block layout of the tag's blocks, as `ferrata_attestor layout` and `realblocks-crown --layout`
 # print it: the release candidates encode alike (v0.4.0-rc1), v0.4.0 is the checkpoint crates' build with the cargo
@@ -44,6 +47,7 @@ zl_r0vm_version() { if zl_is_v040 "${1:-}"; then echo 3.1.0; else echo 3.0.5; fi
 zl_bedrock_release() {
   case "${1:-}" in
     v0.4.0) echo 0.4.0-rc.2 ;;
+    v0.4.1) echo 0.4.0 ;;
     v0.4.0-rc3) echo 0.3.5-rc.1 ;;
     v0.4.0-rc1|v0.4.0-rc2) echo d480efc6 ;;
     *) return 1 ;;
@@ -61,7 +65,7 @@ zl_tag_of_tree() {
   case "$(basename "$d")" in lez-*) n="$(basename "$d" | sed 's/^lez-//')" ;; *) return 1 ;; esac
   # a tree in a directory named for its commit (lez-<8 to 40 hex digits of it>, as spike/upstream/lez-a255b42c) is its tag's
   if [[ "$n" =~ ^[0-9a-f]{8,40}$ ]]; then
-    for t in v0.4.0-rc1 v0.4.0-rc2 v0.4.0-rc3 v0.4.0; do
+    for t in v0.4.0-rc1 v0.4.0-rc2 v0.4.0-rc3 v0.4.0 v0.4.1; do
       case "$(zl_lez_commit "$t")" in "$n"*) echo "$t"; return 0 ;; esac
     done
   fi
@@ -113,15 +117,15 @@ zl_node_loopback() {
 # zl_seq_cfg SRC LOCAL DST API I NPEERS TAG: a sequencer's configuration from upstream's devnet one: the node's URL,
 # gossip on loopback UDP 19100+I with the other NPEERS-1 as bootstrap peers, metrics on 19200+I; LOCAL (the tag's
 # networks/local.json; `-` for none) adds its public test accounts to the genesis. TAG is checked against the genesis's
-# channel parameters: `finality_depth` and no `exit_delay` at v0.4.0, the reverse before it.
+# channel parameters: `finality_depth` and no `exit_delay` at v0.4.0 and v0.4.1, the reverse before them.
 zl_seq_cfg() {
   python3 -I - "$@" <<'EOF'
 import json, sys
 src, local, dst, api, i, npeers, tag = sys.argv[1:8]; i = int(i); npeers = int(npeers)
 c = json.load(open(src))
 params = (c.get("genesis") or {}).get("channel_params") or {}
-if tag == "v0.4.0":
-    assert "finality_depth" in params and "exit_delay" not in params, f"{src}: not a v0.4.0 genesis (finality_depth, no exit_delay): {sorted(params)}"
+if tag in ("v0.4.0", "v0.4.1"):
+    assert "finality_depth" in params and "exit_delay" not in params, f"{src}: not a {tag} genesis (finality_depth, no exit_delay): {sorted(params)}"
 else:
     assert "exit_delay" in params and "finality_depth" not in params, f"{src}: not a genesis of LEZ {tag} (exit_delay, no finality_depth): {sorted(params)}"
 if local != "-":

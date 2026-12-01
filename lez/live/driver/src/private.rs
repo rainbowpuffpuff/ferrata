@@ -409,6 +409,13 @@ impl WalletSequencerClient for TapClient {
         .await
     }
 
+    /// LEZ v0.4.1's zone of the sequencer's head state, which every signature binds to (LEZ #1168): the wallet
+    /// signs for it, so it is asked here and recorded like every other answer.
+    #[cfg(feature = "lez-041")]
+    async fn get_zone_id(&self) -> Result<[u8; 32], Self::Error> {
+        self.tap("getZoneId", &(), |c| async move { <SequencerClient as WalletSequencerClient>::get_zone_id(&c).await }).await
+    }
+
     async fn get_recovery_binding(&self, address: AccountId) -> Result<Option<EncryptedNote>, Self::Error> {
         self.tap("getRecoveryBinding", &address, |c| async move {
             <SequencerClient as WalletSequencerClient>::get_recovery_binding(&c, address).await
