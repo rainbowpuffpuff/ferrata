@@ -312,6 +312,78 @@ jobs:
           name: ci-zone-v040-records
           path: e2e/runs/ci-zone-v040
 
+  # sequencer-zone-v040's steps on LEZ v0.4.1 (released 30 November 2026, docs/port-v0.4.1.md): its bundle
+  # (zone-bundle.sh v0.4.1: LEZ v0.4.1's binaries, the Logos Blockchain 0.4.0 node its resolver fetches), the standalone
+  # sequencer with LEZ's sealed wallet and the four sequencers' parameter vote (zone-v040.sh with the v0.4.1 tree), the
+  # records checked and uploaded. Informational (job-level continue-on-error) until a GitHub run of it passes.
+  sequencer-zone-v041:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    continue-on-error: true
+    env:
+      FERRATA_RUSTC_CACHE: sccache
+      SCCACHE_GHA_ENABLED: "true"
+      SCCACHE_IGNORE_SERVER_IO_ERROR: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false # no step uses git's credentials
+      - name: Free disk space (LEZ v0.4.1 and the node need about 20 GB)
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL && df -h .
+      - name: System libraries (libpcsclite for LEZ's wallet crates, protoc, zstd)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libpcsclite-dev protobuf-compiler zstd
+      - uses: dtolnay/rust-toolchain@2b28c52cef68d77e9a4de0b428559db37728c04f # 1.93.0
+      - uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+        with:
+          version: v0.19.0
+      - name: Rust 1.98.1 (LEZ v0.4.1's toolchain, as v0.4.0's)
+        run: rustup toolchain install 1.98.1 --profile minimal
+      - name: RISC Zero's toolchains (restored from ci.yml's cache, not saved here)
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.risc0
+            ~/risc0-home-lez
+          key: risc0-3.1.0-3.0.5-rust-1.88.0-1.91.1-cpp-2024.1.5-${{ hashFiles('scripts/ci/install-risc0.sh') }}
+      - name: RISC Zero toolchains (rzup; r0vm 3.1.0 is LEZ v0.4.1's)
+        env:
+          GITHUB_TOKEN: ${{ github.token }} # rzup's GitHub API calls: the job's read-only token, not the 60-an-hour limit
+        run: scripts/ci/install-risc0.sh
+      - name: Fetch the upstream sources (LEZ v0.4.0-rc1, rc2, rc3, v0.4.0, v0.4.1; Logos Blockchain d480efc6)
+        run: scripts/fetch-upstream.sh
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: |
+            ../upstream/lez-v0.4.1 -> ../../tmp/zone-v041/target
+          shared-key: sequencer-zone-v041-1
+          # Saved by a passing run on main only, restored on every ref (the caches comment above).
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+          cache-on-failure: false
+      - name: Build LEZ v0.4.1's sequencer, wallet and node, and r0vm 3.1.0 (checkpoint/attestor/zone-bundle.sh)
+        timeout-minutes: 150
+        env:
+          # LEZ's node resolver lists the node's GitHub releases (bedrock/tools/resolve_bedrock_node.py reads
+          # GITHUB_TOKEN): the job's read-only token, not the 60-an-hour limit shared runners exhaust (as rzup's step)
+          GITHUB_TOKEN: ${{ github.token }}
+        run: ZONE_BUNDLE_JOBS=4 checkpoint/attestor/zone-bundle.sh v0.4.1 ../tmp/zone-v041
+      - name: The standalone sequencer, LEZ's sealed wallet, a public and a private transfer with receipts (zone-v040.sh standalone)
+        timeout-minutes: 75
+        working-directory: checkpoint
+        run: TMPDIR="$RUNNER_TEMP" ZONE_LEZ=../../upstream/lez-v0.4.1 attestor/zone-v040.sh standalone ../../tmp/zone-v041/bundle.tar.zst ../e2e/runs/ci-zone-v041/standalone 60
+      - name: Four sequencers on a node 0.4.0, their committee's parameter vote and an unstake under L1 finality (zone-v040.sh vote)
+        timeout-minutes: 75
+        working-directory: checkpoint
+        run: TMPDIR="$RUNNER_TEMP" ZONE_LEZ=../../upstream/lez-v0.4.1 attestor/zone-v040.sh vote ../../tmp/zone-v041/bundle.tar.zst ../e2e/runs/ci-zone-v041/vote
+      - name: Check (the facts each run recorded)
+        timeout-minutes: 5
+        run: python3 -I checkpoint/attestor/check_zone_v040.py e2e/runs/ci-zone-v041
+      - name: Records
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ci-zone-v041-records
+          path: e2e/runs/ci-zone-v041
+
   # The v0.4.0 `ferrata` tool's round trip (cli/v040/ci-roundtrip.sh): sequencer-roundtrip's steps (anvil forking
   # Sepolia, the vault, deposit, import, plaintext claim, public burn, checkpoint, release; the hook unchanged, with
   # FERRATA_CI_LEZ_TAG=v0.4.0) against LEZ v0.4.0's own standalone sequencer, built as sequencer-zone-v040 builds it (its
