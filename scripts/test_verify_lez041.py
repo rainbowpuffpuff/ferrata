@@ -182,7 +182,11 @@ def _row(root: Path, row_id: str, status: str | None = None, evidence: str | Non
 def _copy_into(root: Path, rel: str) -> None:
     target = root / rel
     target.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(ROOT / rel, target)
+    if (ROOT / rel).is_dir():
+        shutil.copytree(ROOT / rel, target, dirs_exist_ok=True,
+                        ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    else:
+        shutil.copy2(ROOT / rel, target)
 
 
 def _statuses(root: Path) -> dict[str, int]:
@@ -295,10 +299,32 @@ class CatalogueTamperTests(unittest.TestCase):
         _row(self.tmp, "S2", status="tested on v0.4.1", evidence="`python3 -I scripts/test_lez041_decode.py`")
         self.assert_fails("S2: command path 'scripts/test_lez041_decode.py' does not exist under the repository root")
 
-    def test_a_tested_row_with_an_existing_command_path_passes(self):
+    def test_a_tested_row_needs_a_test_gating_ci_runs_on_v041(self):
+        # The test exists, but no CI job of the copy runs it (the copy has no workflows): not tested on v0.4.1.
         _copy_into(self.tmp, "scripts/test_lez041_decode.py")
         _row(self.tmp, "S2", status="tested on v0.4.1", evidence="`python3 -I scripts/test_lez041_decode.py`")
-        self.assertEqual(self.run_on(self.tmp).status, "PASS")
+        self.assert_fails("S2: tested on v0.4.1, but no cited test is run on v0.4.1 by an unguarded on-change CI job")
+
+    def test_a_tested_row_whose_test_gating_ci_runs_passes(self):
+        # With CI's files, the same test qualifies: ci.yml runs it in an unguarded on-change job, and it is about v0.4.1.
+        for rel in ("scripts/test_lez041_decode.py", ".github/workflows", "justfile", "scripts/ci"):
+            _copy_into(self.tmp, rel)
+        _row(self.tmp, "S2", status="tested on v0.4.1", evidence="`python3 -I scripts/test_lez041_decode.py`")
+        r = self.run_on(self.tmp)
+        self.assertEqual(r.status, "PASS", r.lines)
+
+    def test_a_gating_test_about_another_tag_does_not_make_a_row_tested(self):
+        # CI runs scripts/test_verify.py on every push, but nothing in it or its environment selects v0.4.1.
+        for rel in ("scripts/test_verify.py", ".github/workflows", "justfile", "scripts/ci"):
+            _copy_into(self.tmp, rel)
+        _row(self.tmp, "S2", status="tested on v0.4.1", evidence="`python3 -I scripts/test_verify.py`")
+        self.assert_fails("neither the command nor its environment selects LEZ v0.4.1")
+
+    def test_a_verify_recheck_alone_does_not_make_a_row_tested(self):
+        for rel in (".github/workflows", "justfile", "scripts/ci"):
+            _copy_into(self.tmp, rel)
+        _row(self.tmp, "S2", status="tested on v0.4.1", evidence="`python3 -I scripts/verify.py lez041-selector`")
+        self.assert_fails("python3 -I scripts/verify.py lez041-selector: a verify.py re-check, not a test")
 
     def test_a_tested_row_without_any_command(self):
         _row(self.tmp, "S2", status="tested on v0.4.1", evidence="the suite, run by hand")

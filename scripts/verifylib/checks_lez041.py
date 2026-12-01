@@ -210,19 +210,50 @@ COUNTS_HEAD = re.compile(r"Of the (\d+) rows,")
 COUNTS_CLAUSE = re.compile(r"(\d+)\s+(?:are|is)\s+(not started|building|tested on v0\.4\.1|recorded runs?|not ported)")
 
 
+V041_MARKERS = ("lez041", "lez_041", "v041", "v0.4.1", "lez-0-4-1", "lez_0_4_1", "conformance041", "lez-34782113")
+
+
+def _about_v041(command: str) -> bool:
+    """Whether a cited command is about v0.4.1: a lez041 check, or a path or flag naming v0.4.1."""
+    from .checks_lez040 import _words
+    tokens = _words(command)
+    if "scripts/verify.py" in tokens:
+        return any(t.startswith("lez041-") for t in tokens)
+    return any(marker in token for token in tokens for marker in V041_MARKERS)
+
+
+def _ci_runs_041():
+    """The v0.4.0 catalogue's model of CI's jobs, asking that a gating run select v0.4.1."""
+    from .checks_lez040 import _CIRuns
+
+    class CIRuns041(_CIRuns):
+        TAG = "v0.4.1"
+
+        def _about_here(self, command: str, cmd) -> bool:
+            return _about_v041(command) or any(cmd.env.get(name) == "v0.4.1"
+                                                 for name in ("FERRATA_LEZ_TAG", "FERRATA_CI_LEZ_TAG"))
+    return CIRuns041
+
+
+def _CIRuns041(root):
+    return _ci_runs_041()(root)
+
+
 @check(id="lez041-catalogue", family="docs", mode="offline", rows=(), evidence=(),
        title="The v0.4.1 port catalogue's statuses held to the evidence they name",
        what="rows C1-C10 and S1-S3 present, each with an allowed status; building commits in git; tested-on-v0.4.1 "
-            "rows name a backticked command whose paths exist; recorded-run rows name a path that exists; the counts "
+            "rows name a backticked command whose paths exist, one of them a test an unguarded on-change CI job runs on "
+            "v0.4.1 (a verify.py re-check alone does not count); recorded-run rows name a path that exists; the counts "
             "sentence, if any, agrees with the rows",
-       against=f"{PORT_DOC}, this clone's git objects and the cited files",
+       against=f"{PORT_DOC}, this clone's git objects, the cited files and CI's traced jobs",
        needs=("python3", "git"),
-       inputs=(PORT_DOC,))
+       inputs=(PORT_DOC, ".github/workflows", "justfile", "scripts/ci"))
 def lez041_catalogue(ctx):
     # v0.4.0's own catalogue helpers: the row reader (tables with Status and Evidence columns), the path-under-root
     # test, the commit-existence test and the backticked-command parser. The stricter parts of `lez040-catalogue`
     # (CI gating of tested rows, run-record directories, being read by another check) wait until a row earns them.
-    from .checks_lez040 import _catalogue_rows, _commit_exists, _tested_commands, _under_root, _words
+    from .checks_lez040 import (_catalogue_rows, _command_gates, _commit_exists, _tested_commands, _under_root,
+                                _verify_ids, _words)
 
     text = (ctx.root / PORT_DOC).read_text(encoding="utf-8")
     problems = []
@@ -257,6 +288,21 @@ def lez041_catalogue(ctx):
                 for token in _words(command):
                     if "/" in token and _under_root(ctx, token) is None:
                         problems.append(f"{row_id}: command path {token!r} does not exist under the repository root")
+            # The page's definition: a named test passes against v0.4.1 and a CI job runs it on v0.4.1 on every push
+            # without continue-on-error. One cited test must be such (the v0.4.0 catalogue's CI model, its tag v0.4.1).
+            if commands:
+                ci, why_not = _CIRuns041(ctx.root), []
+                for command in commands:
+                    if _verify_ids(_words(command)) is not None:
+                        why_not.append(f"{command}: a verify.py re-check, not a test")
+                        continue
+                    ok, why = _command_gates(ctx, command, ci)
+                    if ok:
+                        break
+                    why_not.append(f"{command}: {why}")
+                else:
+                    problems.append(f"{row_id}: tested on v0.4.1, but no cited test is run on v0.4.1 by an unguarded "
+                                    f"on-change CI job: {'; '.join(why_not)}")
         elif status == "recorded run":
             paths = re.findall(r"`([^`\s]+/[^`\s]*)`", evidence)
             existing = [_under_root(ctx, path) for path in paths]
