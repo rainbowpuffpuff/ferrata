@@ -1287,14 +1287,14 @@ jobs:
       # deploy/testnet/V040-LIVE-ROUNDTRIP.md: the bridge's start (the checkpoint-fee recipient, the relayer's gas ceiling
       # for the vault's first v0.4.0 release), the deposit-root importer's lock (one run at a time, timer or by hand) and
       # the runbook's own shell (its blocks parse; its checks on recorded CLI output).
-      - name: The bridge's start, the root importer's lock and the live round trip's shell (deploy/testnet/tests/test_bridge_start.py, test_lez_import.py, test_live_roundtrip.py)
-        run: python3 -I deploy/testnet/tests/test_bridge_start.py && python3 -I deploy/testnet/tests/test_lez_import.py && python3 -I deploy/testnet/tests/test_live_roundtrip.py
+      - name: The bridge's start, the root importer's lock and the live round trip's shell, v0.4.0's and its v0.4.1 deltas' (deploy/testnet/tests/test_bridge_start.py, test_lez_import.py, test_live_roundtrip.py, test_live_roundtrip_v041.py)
+        run: python3 -I deploy/testnet/tests/test_bridge_start.py && python3 -I deploy/testnet/tests/test_lez_import.py && python3 -I deploy/testnet/tests/test_live_roundtrip.py && python3 -I deploy/testnet/tests/test_live_roundtrip_v041.py
       # The test network's scripts on either LEZ tag (deploy/testnet/lez-tag.sh: FERRATA_LEZ_TAG, v0.4.0-rc3 by default or
       # v0.4.0): the tag's values, the node's loopback configuration, the deployment settings' era, the genesis keys' form.
       # and the host's block readers (ferrata-status, ferrata-bridge-identity) on the blocks a v0.4.0 sequencer served in a
       # recorded run (e2e/runs/zone-v040-standalone-*/blocks/).
-      - name: The test network's LEZ tag selection, its block readers on v0.4.0 blocks, the bridge installer's pins, the gateway's methods, the site's config per tag, the v0.4.0 publisher pins and redeploy gates, the web installer (deploy/testnet/tests/test_lez_tag.py, test_host_blocks.py, test_bridge_tag.py, test_gateway_tag.py, test_web_config.py, test_v040_pins.py, test_install_web.py)
-        run: python3 -I deploy/testnet/tests/test_lez_tag.py && python3 -I deploy/testnet/tests/test_host_blocks.py && python3 -I deploy/testnet/tests/test_bridge_tag.py && python3 -I deploy/testnet/tests/test_gateway_tag.py && python3 -I deploy/testnet/tests/test_web_config.py && python3 -I deploy/testnet/tests/test_v040_pins.py && python3 -I deploy/testnet/tests/test_install_web.py
+      - name: The test network's LEZ tag selection, its block readers on v0.4.0 blocks, the bridge installer's pins, the gateway's methods, the site's config per tag, the v0.4.0 publisher pins and redeploy gates, the v0.4.1 redeploy's pins and gates, the web installer (deploy/testnet/tests/test_lez_tag.py, test_host_blocks.py, test_bridge_tag.py, test_gateway_tag.py, test_web_config.py, test_v040_pins.py, test_v041_pins.py, test_v041_gates.py, test_install_web.py)
+        run: python3 -I deploy/testnet/tests/test_lez_tag.py && python3 -I deploy/testnet/tests/test_host_blocks.py && python3 -I deploy/testnet/tests/test_bridge_tag.py && python3 -I deploy/testnet/tests/test_gateway_tag.py && python3 -I deploy/testnet/tests/test_web_config.py && python3 -I deploy/testnet/tests/test_v040_pins.py && python3 -I deploy/testnet/tests/test_v041_pins.py && python3 -I deploy/testnet/tests/test_v041_gates.py && python3 -I deploy/testnet/tests/test_install_web.py
       # attest-monitor's status file as the host's ferrata-status judges it: missing, stale or unreadable for too long is
       # a critical alarm, and the attestation lag is sent only from a fresh status that read the instance.
       - name: The host's status script on attest-monitor's status file (deploy/testnet/tests/test_status_attest.py)
