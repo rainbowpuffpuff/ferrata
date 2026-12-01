@@ -57,6 +57,13 @@ for spec in "$@"; do
   fi
   got="$(r0vm --elf "$file" --id | tail -n 1)"
   [ "0x${got#0x}" = "$image" ] || { echo "$name: image id $got is not $image"; exit 1; }
+  # LEZ v0.4.1 (LEZ #1165): the loader refuses at deploy a program whose user ELF has more than
+  # 8 PT_LOAD segments or more than 4 MiB of summed p_memsz. Refuse it here, before any account is
+  # made for it; the other tags have no caps (lez/scripts/load-limits.py prints the margins).
+  if [ "$LEZ_TAG" = v0.4.1 ]; then
+    python3 -I "$HERE/../../lez/scripts/load-limits.py" "$file" > /dev/null \
+      || { echo "$name: over LEZ v0.4.1's loader caps (run: python3 -I $HERE/../../lez/scripts/load-limits.py $file)" >&2; exit 1; }
+  fi
   size="$(stat -c %s "$file")"; n=$(( (size + 98303) / 98304 ))
   H="$(new_public)"; SEGS=(); for _ in $(seq 1 "$n"); do SEGS+=("$(new_public)"); done
   t0=$(date +%s)

@@ -43,6 +43,14 @@ programs_dir() { # the kit's names: ferrata_lez.bin, ferrata_bridge.bin (rc3: th
   install -d -o ferrata -g ferrata -m 750 "$DATA/day1"
   # The kit reads its repository; the host's copy is root's: give ferrata a readable copy of what it runs.
   chmod -R o+rX "$REPO/lez/testnet04" "$REPO/lez-v03/scripts" 2>/dev/null || true
+  # LEZ v0.4.1 (LEZ #1165): the loader refuses at deploy a program whose user ELF has more than
+  # 8 PT_LOAD segments or more than 4 MiB of summed p_memsz, and the day-one kit would only see its
+  # transactions fail. Refuse here, before anything is planned or paid; the other tags have no caps
+  # (lez/scripts/load-limits.py prints each guest's margins).
+  if [ "$LEZ_TAG" = v0.4.1 ]; then
+    python3 -I "$REPO/lez/scripts/load-limits.py" "$FERRATA_DAY1_PROGRAMS" \
+      || { echo "deploy-programs: a program is over LEZ v0.4.1's loader caps" >&2; exit 1; }
+  fi
 }
 
 publish() {

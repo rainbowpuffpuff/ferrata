@@ -41,6 +41,16 @@ class GuestIds(unittest.TestCase):
             self.assertIn(f"-p {m}", command)
         self.assertIn("CARGO_TARGET_DIR=DIR/target", command)
 
+    def test_dry_run_on_v041(self):
+        # v0.4.1 is a selectable tag like v0.4.0: the same methods crates, the same command.
+        p = run("--tag", "v0.4.1", "--out", "DIR", "--dry-run")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn("tag: v0.4.1", p.stdout)
+        listed = set(re.search(r"^methods: (.*)$", p.stdout, re.M).group(1).split())
+        self.assertEqual(listed, methods_crates())
+        command = re.search(r"^command: (.*)$", p.stdout, re.M).group(1)
+        self.assertIn("cargo build --locked", command)
+
     def test_refusals(self):
         self.assertEqual(run("--tag", "v0.4.0").returncode, 2)
         self.assertEqual(run("--out", "DIR").returncode, 2)
