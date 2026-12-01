@@ -149,5 +149,30 @@ check("the deltas point at ADR 0067 for the checkpoint programs staying v0.4.0's
 check("the deltas never edit the v0.4.0 runbook's claims (each names its own sections)",
       "V040-LIVE-ROUNDTRIP.md" in RUNBOOK and "D=\"$(git rev-parse" not in RUNBOOK)
 
+# Round 6: the names the deltas quote, checked against the tree's own scripts (past parsing the blocks).
+gates_src = (HERE.parent / "v040-gates.py").read_text()
+gates_block = re.search(r"GATES_V041 = \((.*?)\n\n\nGATES = ", gates_src, re.S).group(1)
+gate_names = set(re.findall(r'\("([a-z0-9-]+)",', gates_block))
+quoted = set(re.findall(r"`(roundtrip-v041|zone-pins|zone-bridge-v041)`", RUNBOOK))
+check("the gate the deltas name is one the gates script runs on --tag v0.4.1",
+      quoted == {"roundtrip-v041"} and quoted <= gate_names,
+      f"quoted {sorted(quoted)}, the script's gates {sorted(gate_names)}")
+
+if redeploy.exists():
+    rtext = redeploy.read_text()
+    check("the deltas' zone record is the redeploy's own (the path its §3.5 writes)",
+          "/var/lib/ferrata/status/zone/zone-id.txt" in RUNBOOK
+          and "/var/lib/ferrata/status/zone/zone-id.txt" in rtext
+          and "zl_zone_id" in (ROOT / "checkpoint/attestor/zone-lib.sh").read_text())
+
+main_rs = (ROOT / "cli/src/main.rs").read_text()
+enum = re.search(r"enum Command \{(.*?)\n\}", main_rs, re.S).group(1)
+variants = {re.sub(r"(?<!^)(?=[A-Z])", "-", v).lower()
+            for v in re.findall(r"^    ([A-Z][A-Za-z0-9]*)[ ,{]", enum, re.M)}
+subs = {m.group(1) for m in (re.match(r'ferrata(?:\s+(?:--?\S+|"\$[^"]*"))*\s+([a-z][a-z0-9-]*)', l.split("#")[0].strip())
+         for l in RUNBOOK.splitlines() if l.strip().startswith("ferrata ")) if m}
+check("every ferrata subcommand the deltas name is one the CLI has (no invented reader)",
+      subs <= variants and "ferrata lez-read" not in RUNBOOK, f"{sorted(subs - variants)}")
+
 print(f"{'FAILED ' + str(len(FAILED)) if FAILED else 'all passed'}")
 sys.exit(1 if FAILED else 0)

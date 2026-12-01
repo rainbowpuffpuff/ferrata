@@ -28,9 +28,10 @@ comparison (the zone the redeploy recorded).
   is done — the attestation program's Sepolia instance initialised and its updater running, the vault deployed on
   Sepolia with the zone's configuration, the bridge's units active. What the redeploy must additionally leave behind,
   for §2.0 below: **the zone id of the chain it created**, which its §3.5 records (as
-  /var/lib/ferrata/status/zone/zone-id.txt, read with `getZoneId`; a v0.4.1 zone run records the same value as
-  `zone_id`, checkpoint/attestor/zone-lib.sh `zl_zone_id`). A v0.4.1 genesis needs its `salt` (LEZ #1168), which the
-  redeploy's setup draws and its §3.5 records beside the zone id.
+  /var/lib/ferrata/status/zone/zone-id.txt, read with `getZoneId`; the zone scripts' v0.4.1 runs record the same
+  value as their `zone_id` fact, checkpoint/attestor/zone-v040.sh, through zone-lib.sh `zl_zone_id` — the recorded
+  round trip `e2e/runs/zone-bridge-v041/` predates that and keeps neither, its README says). A v0.4.1 genesis needs
+  its `salt` (LEZ #1168), which the redeploy's setup draws and its §3.5 records beside the zone id.
 - The tools split in two on v0.4.1, and the split matters:
   - **The `lez-041` builds** — everything that signs on LEZ or reads the network's version: the `ferrata` CLI
     (`LEZ_TAG=v0.4.1 cli/v040/build.sh`), the relayer (cli/), the updater and the importer's signer `ferrata-day1`

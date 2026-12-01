@@ -13,16 +13,21 @@ is changed. Nothing is built; nothing runs but this tree's own files (zone-lib.s
 define nothing and touch nothing).
 """
 import hashlib
+import os
 import pathlib
 import re
 import runpy
+import struct
 import subprocess
 import sys
+import tempfile
 import unittest
 
 HERE = pathlib.Path(__file__).resolve().parent
 TESTNET = HERE.parent
 ROOT = HERE.parents[2]
+SCRATCH = ROOT / ".scratch"
+SCRATCH.mkdir(exist_ok=True)
 RUNBOOK = TESTNET / "V041-REDEPLOY.md"
 V041_IDS = ROOT / "lez/results/v0.4.1/ids-v0.4.1.tsv"
 CHECKPOINT_IDS = ROOT / "docs/port-v0.4.0/image-ids/desktop-checkpoint-e2bf4168/ids.tsv"
@@ -303,6 +308,147 @@ class Commands(unittest.TestCase):
         for needle in ("lez/results/v0.4.1/image-ids.md", "scripts/verify.py lez041-image-ids",
                        "vault/script/params/sepolia-v040.template.json", "sepolia-v040.template.json"):
             self.assertIn(needle, TEXT)
+
+
+class RunbookShell(unittest.TestCase):
+    """The runbook's own commands, checked past `bash -n`: the tool calls inside them, run here against stand-ins.
+
+    Each test is one class of error found in review round 6: a payload whose inner python one-liner was wrong
+    though the shell parsed it (§3.5's salt reading); a command handing a tool a directory holding files the tool
+    refuses (§2.1's loader caps on the staged programs dir, which holds its SHA256SUMS); the runbook's gate
+    catalogue and its claims about a script's v0.4.1 path not matching the committed script; and a named tool or
+    subcommand that does not exist.
+    """
+
+    def sh_block(self, needle):
+        """The first ```sh block of the runbook that contains `needle`."""
+        for b in re.findall(r"^```sh\n(.*?)^```$", TEXT, re.M | re.S):
+            if needle in b:
+                return b
+        self.fail(f"no sh block of the runbook names {needle!r}")
+
+    def test_3_5_reads_the_home_s_salt_and_the_zone(self):
+        # §3.5's salt and zone block, run as the host would run it (the payload of its "$D" sh line, the
+        # /var/lib/ferrata paths under a scratch root, a stand-in curl answering getZoneId): it must record both
+        # values, and stop on a home with no salt, a malformed salt and a sequencer that answers no zone id.
+        block = self.sh_block("genesis-salt.txt")
+        line = next(l for l in block.splitlines() if l.startswith('"$D" sh '))
+        self.assertTrue(line.endswith("'"), "§3.5's salt command is not one \"$D\" sh '...' line")
+        payload = line[len('"$D" sh \''):-1]
+        with tempfile.TemporaryDirectory(prefix="test-v041-pins-", dir=SCRATCH) as d:
+            d = pathlib.Path(d)
+            home = d / "var-lib-ferrata"
+            (home / "sequencer").mkdir(parents=True)
+            (home / "bin").mkdir()
+            # stand-ins for the root-only calls the payload makes on the host (it runs there as root over SSM)
+            (home / "bin" / "install").write_text('#!/usr/bin/env bash\nmkdir -p "${@: -1}"\n')
+            (home / "bin" / "chown").write_text("#!/usr/bin/env bash\nexit 0\n")
+            (home / "bin" / "curl").write_text('#!/usr/bin/env bash\nprintf \'%s\' "$CURL_ANSWER"\n')
+            for f in ("install", "chown", "curl"):
+                (home / "bin" / f).chmod(0o755)
+            zone = "a6b17f2b1c4f0e8d9a3b5c7e1f2a4d6b8c0e2f4a6b18d0c2e4f6a8b0d2c4e6f8"
+            salt = "b" * 64
+
+            def run(config, answer):
+                (home / "sequencer" / "sequencer_config.json").write_text(config)
+                r = subprocess.run(["bash", "-c", payload.replace("/var/lib/ferrata", str(home))],
+                                   capture_output=True, text=True, timeout=30,
+                                   env={**os.environ, "PATH": f"{home / 'bin'}:{os.environ['PATH']}",
+                                        "CURL_ANSWER": answer})
+                return r
+
+            import json
+            r = run(json.dumps({"genesis": {"salt": salt}}),
+                    '{"jsonrpc":"2.0","id":1,"result":"' + zone + '"}')
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertEqual((home / "status/zone/genesis-salt.txt").read_text(), salt + "\n")
+            self.assertEqual((home / "status/zone/zone-id.txt").read_text(), zone + "\n")
+            self.assertIn(f"genesis salt {salt}; its zone is {zone}", r.stdout)
+            # a home whose config has no genesis, a salt in the wrong form, and a sequencer that answers no zone
+            for config, answer, why in ((json.dumps({"home": "x"}), '{"result": "' + zone + '"}', "no genesis"),
+                                        (json.dumps({"genesis": {"salt": "zz"}}), '{"result": "' + zone + '"}',
+                                         "malformed salt"),
+                                        (json.dumps({"genesis": {"salt": salt}}),
+                                         '{"error": {"code": -32601, "message": "Method not found"}}', "no zone id"),
+                                        (json.dumps({"genesis": {"salt": salt}}), '{"result": "0x1234"}',
+                                         "a zone id in the wrong form")):
+                with self.subTest(case=why):
+                    r = run(config, answer)
+                    self.assertNotEqual(r.returncode, 0, f"{why}: the block let it pass\n" + r.stdout + r.stderr)
+
+    def test_2_1_load_limits_takes_the_guests_not_the_staged_dir(self):
+        # §2.1's loader-cap line, run on a stand-in programs dir (a guest under the caps beside the SHA256SUMS the
+        # same block checks): the runbook must name the guests, for the tool measures every file of a directory it
+        # is given and refuses one that is no ELF (exit 2) — the dir itself would always fail the check.
+        self.assertIn('python3 -I lez/scripts/load-limits.py "$PROGRAMS_DIR"/*.bin', TEXT)
+        line = next(l for l in TEXT.splitlines() if "load-limits.py" in l and "PROGRAMS_DIR" in l)
+        command = line.split("#")[0].strip()
+        with tempfile.TemporaryDirectory(prefix="test-v041-pins-", dir=SCRATCH) as d:
+            d = pathlib.Path(d)
+            guest = bytearray(52)                       # an ELF32, little-endian, two PT_LOAD segments
+            guest[0:4] = b"\x7fELF"; guest[4] = 1; guest[5] = 1
+            struct.pack_into("<I", guest, 28, 52)       # e_phoff
+            struct.pack_into("<H", guest, 42, 32)       # e_phentsize
+            struct.pack_into("<H", guest, 44, 2)        # e_phnum
+            for _ in range(2):
+                ph = bytearray(32)
+                struct.pack_into("<I", ph, 0, 1)        # p_type: PT_LOAD
+                struct.pack_into("<I", ph, 20, 4096)    # p_memsz
+                guest += ph
+            (d / "ferrata_lez.bin").write_bytes(guest)
+            (d / "SHA256SUMS").write_text("0000000000000000000000000000000000000000000000000000000000000000  x\n")
+            r = subprocess.run(["bash", "-c", command], capture_output=True, text=True, timeout=30, cwd=ROOT,
+                               env={**os.environ, "PROGRAMS_DIR": str(d)})
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertTrue(r.stdout.rstrip("\n").endswith("\tok"), r.stdout)
+            r = subprocess.run([sys.executable, "-I", str(ROOT / "lez/scripts/load-limits.py"), str(d)],
+                               capture_output=True, text=True, timeout=30)
+            self.assertEqual(r.returncode, 2, "the bare directory must fail the tool (SHA256SUMS is no ELF)")
+
+    def test_the_gate_catalogue_is_the_gates_script_s_own(self):
+        # §2.0's list must be the gates the committed script runs on --tag v0.4.1 (its gate names, not others), and
+        # §6 must name the records those gates want that this tree does not hold
+        src = (TESTNET / "v040-gates.py").read_text()
+        block = re.search(r"GATES_V041 = \((.*?)\n\n\nGATES = ", src, re.S).group(1)
+        names = re.findall(r'\("([a-z0-9-]+)",', block)
+        self.assertGreater(len(names), 10)
+        catalogue = TEXT.split("Its gates are")[1].split("Tests:")[0]
+        named = set(re.findall(r"`([a-z0-9-]+)`", catalogue))
+        self.assertLessEqual(set(names), named, f"§2.0 does not name the gate(s) {sorted(set(names) - named)}")
+        for needle in ("`roundtrip-v041`", "`zone-pins`", "fork-rehearsal-v041-f1", "ci-sequencer-attest-v041"):
+            self.assertIn(needle, TEXT, needle)
+        self.assertNotIn("Being written now", TEXT)   # the gates script's --tag v0.4.1 runs (test_v041_gates.py)
+
+    def test_the_runbook_s_deploy_sh_claims_match_the_script(self):
+        # §3.4/§6 must say what deploy.sh does on v0.4.1: the run subcommand replaces the host's provision.sh and
+        # lez-tag.sh before fetching again and stops at a failed stage, as on v0.4.0 (the script's own run case);
+        # bundle checks the seven programs against v0.4.1's table and refuses at its host-artifact branch
+        src = (TESTNET / "deploy.sh").read_text()
+        run_case = re.search(r"\n  run\) shift\n(.*?)\n  programs\)", src, re.S).group(1)
+        self.assertIn('if [ "$LEZ_TAG" = v0.4.0 ] || [ "$LEZ_TAG" = v0.4.1 ]; then', run_case)
+        bundle_case = re.search(r"\n  bundle\)\n(.*?)\n  provision\)", src, re.S).group(1)
+        self.assertIn('elif [ "$LEZ_TAG" = v0.4.1 ]; then', bundle_case)
+        self.assertIn("ids-v0.4.1.tsv", bundle_case)
+        self.assertIn("refuse", bundle_case.lower())
+        folded = " ".join(TEXT.split())   # line wraps folded: the claims, not their wrapping
+        self.assertIn("`deploy.sh run` does on v0.4.1 what it does on v0.4.0", folded)
+        self.assertIn("pipefail", folded)
+        self.assertIn("host-artifact branch", folded)
+
+    def test_the_tools_and_subcommands_the_runbook_names_exist(self):
+        # every `ferrata <subcommand>` the runbook names is one the CLI has (Command's variants, kebab-cased), and
+        # every relative script path it names in backticks resolves in this tree
+        main = (ROOT / "cli/src/main.rs").read_text()
+        enum = re.search(r"enum Command \{(.*?)\n\}", main, re.S).group(1)
+        variants = {re.sub(r"(?<!^)(?=[A-Z])", "-", v).lower() for v in re.findall(r"^    ([A-Z][A-Za-z0-9]*)[ ,{]", enum, re.M)}
+        for sub in set(re.findall(r"`ferrata ([a-z][a-z0-9-]*)[ `]", TEXT)):
+            self.assertIn(sub, variants, f"the runbook names ferrata {sub}, which the CLI does not have")
+        self.assertNotIn("ferrata lez-read", TEXT)   # the tree's reader is scripts/lez-read.py, no CLI subcommand
+        bases = ("", "deploy/testnet/", "deploy/testnet/tests/", "vault/script/", "checkpoint/", "lez/scripts/",
+                 "scripts/", "cli/", "deploy/testnet/checkpoint-chain/")
+        for path in set(re.findall(r"`([a-z][A-Za-z0-9_./-]*\.(?:py|sh))`", TEXT)):
+            self.assertTrue(any((ROOT / b / path).exists() for b in bases),
+                            f"the runbook names {path}, which no directory of this tree holds")
 
 
 if __name__ == "__main__":
