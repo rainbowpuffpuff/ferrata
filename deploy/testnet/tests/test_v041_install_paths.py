@@ -79,9 +79,10 @@ def v041_records():
 
 
 def run_bash(text, env=None, timeout=60):
-    """A script's own extracted block under bash, as its script runs it (set -euo pipefail)."""
+    """A script's own extracted block under bash, as its script runs it (set -euo pipefail). stdin is /dev/null: bash
+    reads ~/.bashrc when its stdin is a network socket, which could put the machine's own tools before the stand-ins."""
     return subprocess.run(["bash", "-c", "set -euo pipefail\n" + text], env=env, capture_output=True, text=True,
-                          timeout=timeout)
+                          timeout=timeout, stdin=subprocess.DEVNULL)
 
 
 class Temporary(unittest.TestCase):
@@ -829,6 +830,46 @@ class InstallWebIdl(Temporary):
                                              + " " + str(self.d / "www/idl/ferrata_bridge.idl.json")])
         self.assertEqual(self.idl("v0.4.0-rc3"), ["-m 644 " + str(ROOT / "idl/deployed/ferrata_bridge_b1.idl.json")
                                                   + " " + str(self.d / "www/idl/ferrata_bridge.idl.json")])
+
+
+class InstallSite(Temporary):
+    """install.sh's site step: on v0.4.1 the staged bundle is installed only once V041-REDEPLOY.md §3.5's zone id record
+    exists (web-config.py refuses to write the wallet's config without it, and §3.5 records it after install.sh's
+    genesis); until then the placeholder page is, as on any tag without a bundle. rc3 and v0.4.0 install the bundle as
+    before, record or not."""
+
+    def run_section(self, tag, bundle=True, record=None):
+        text = INSTALL.read_text()
+        m = re.search(r"^# ---- site and Caddy.*?^fi\n", text, re.MULTILINE | re.DOTALL)
+        self.assertIsNotNone(m)
+        root = self.d / f"host-{len(list(self.d.iterdir()))}"   # a fresh host per run
+        (root / "opt/ferrata").mkdir(parents=True)
+        (root / "zone").mkdir()
+        if bundle:
+            (root / "opt/ferrata/web.tar.gz").write_bytes(b"bundle")
+        if record is not None:
+            (root / "zone/zone-id.txt").write_text(record)
+        section = m.group(0).replace("/opt/ferrata/", f"{root}/opt/ferrata/") \
+                            .replace("/var/lib/ferrata/status/zone/zone-id.txt", str(root / "zone/zone-id.txt"))
+        log = root / "install-web.log"
+        stub = f'HERE={root}; bash() {{ printf "%s\\n" "$*" >> {log}; }}\n'   # install-web.sh's calls recorded
+        r = run_bash(f'LEZ_TAG="{tag}"\n' + stub + section)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        calls = log.read_text().splitlines() if log.exists() else []
+        self.assertEqual(len(calls), 1, calls)
+        return "bundle" if calls[0].endswith("/opt/ferrata/web.tar.gz") else "placeholder"
+
+    def test_v041_waits_for_the_zone_record(self):
+        self.assertEqual(self.run_section("v0.4.1"), "placeholder")
+        self.assertEqual(self.run_section("v0.4.1", record=""), "placeholder")   # an empty record is none
+        self.assertEqual(self.run_section("v0.4.1", record="41" * 32 + "\n"), "bundle")
+
+    def test_rc3_and_v040_unchanged(self):
+        for tag in ("v0.4.0-rc3", "v0.4.0"):
+            with self.subTest(tag=tag):
+                self.assertEqual(self.run_section(tag), "bundle")
+                self.assertEqual(self.run_section(tag, bundle=False), "placeholder")
+        self.assertEqual(self.run_section("v0.4.1", bundle=False, record="41" * 32), "placeholder")
 
 
 class InstallWebWalletConfig(Temporary):

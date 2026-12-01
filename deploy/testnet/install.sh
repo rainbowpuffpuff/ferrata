@@ -149,7 +149,11 @@ if [ "$LEZ_TAG" = v0.4.1 ]; then
 fi
 
 # ---- site and Caddy: the build page, the explorer and wallet bundles, this host's pages (install-web.sh) --------
-if [ -f /opt/ferrata/web.tar.gz ]; then
+# On v0.4.1 the wallet's config pins the chain's zone from /var/lib/ferrata/status/zone/zone-id.txt, which
+# V041-REDEPLOY.md §3.5 records after this script's genesis, and web-config.py refuses to write a site without it:
+# until the record exists, the placeholder page is served (no wallet), and the bundle is installed by the next
+# install-web.sh run (deploy-programs.sh handover's, §3.6).
+if [ -f /opt/ferrata/web.tar.gz ] && { [ "$LEZ_TAG" != v0.4.1 ] || [ -s /var/lib/ferrata/status/zone/zone-id.txt ]; }; then
   bash "$HERE/install-web.sh" /opt/ferrata/web.tar.gz
 else
   tmpd="$(mktemp -d /opt/ferrata/web-empty.XXXX)"; mkdir -p "$tmpd/build"

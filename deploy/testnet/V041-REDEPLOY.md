@@ -338,8 +338,12 @@ just recorded (`/var/lib/ferrata/status/zone/zone-id.txt`) in each, once genesis
 
 - the web wallet: `"zoneId": "<the zone id>"` in the served `wallet/config.json` (the page passes it to `net.js`
   `connect`, which turns the page read-only for good, naming both zones, if the network answers another; a malformed
-  value stops the page at its settings). `web-config.py` does not write it yet (§6): until it does, add the field to
-  `/srv/ferrata/www/wallet/config.json` by hand after `install-web.sh` and check the page refuses another zone;
+  value stops the page at its settings). `web-config.py` writes it from this record on v0.4.1 (`install-web.sh` runs
+  it), refuses to write any file without the record or with one that is not 64 lower-case hex digits, and
+  `web-config.py --check` compares the served value with the record. `run install` above therefore serves only the
+  placeholder page on v0.4.1 (`install.sh` installs the staged site once the record exists), and §3.6’s `handover`,
+  which reruns `install-web.sh`, installs the site with the pin: record the zone id before §3.6, and check the page
+  refuses another zone;
 - `ferrata` and the host tools built from cli/ (the relayer, `seqnet-fund`): `FERRATA_ZONE_ID=<the zone id>` in their
   environment (`cli/src/lezver.rs`: checked where the version is, at every signing path, and by `ferrata lez-version`,
   which an operator runs to see the pin hold before anything is sent);
@@ -616,21 +620,18 @@ On this tree, several of them cannot pass yet; these are missing:
   `install-web.sh`, `provision.sh`, `lez/testnet04/day1.sh`, the tag-gated tools (`ferrata-bridge-configure`,
   `-start`, `-identity`, `ferrata-gasdrop-setup`, `ferrata-sweep-published`) and `web-config.py`’s catalogue, node
   release, network label and `--check` take the tag; `deploy/testnet/tests/test_v041_install_paths.py` holds each with
-  stand-ins, and §2.0’s `publisher-pins` and `gas-drop` gates pass on this tree. Two parts are left: `web-config.py`
-  does not write the wallet config’s `zoneId` from §3.5’s record yet (§2.0’s `zone-pins` gate fails on that half
-  until it does), and `deploy.sh bundle`, `provision.sh`’s fetch and `install_host_art` refuse v0.4.1 until a v0.4.1
-  build record of the host binaries exists (the next bullet).
+  stand-ins, and §2.0’s `publisher-pins`, `gas-drop` and `zone-pins` gates pass on this tree (`web-config.py` writes
+  the wallet config’s `zoneId` from §3.5’s record). One part is left: `deploy.sh bundle`, `provision.sh`’s fetch and
+  `install_host_art` refuse v0.4.1 until a v0.4.1 build record of the host binaries exists (the next bullet).
 - **Host binaries and their records.** No v0.4.1 build record exists (v0.4.0’s are
   `cli/results/v040-box-builds-4/SHA256SUMS` and `lez/results/v0.4.0/host-binaries.sha256`; the gate reads the
   v0.4.1 ones as `cli/results/v041-box-builds-*/SHA256SUMS` or `lez/results/v0.4.1/host-binaries.sha256`): the
   clients (`ferrata` above all) must be built with `lez-041` and recorded as v0.4.0’s were, with the logs the
   `host-binaries` gate reads, before anything is staged as `$ART`.
 - **The genesis salt and the zone id are recorded by no host script** (§3.5’s two files are the operator’s own; this
-  tree’s zone scripts record them for their own runs), and `web-config.py` does not write the wallet’s `"zoneId"`:
-  the clients can pin the zone (§3.5: the web wallet’s `zoneId`, `FERRATA_ZONE_ID`, the module’s `zone_id`) but on
-  this tree only by hand. §2.0’s `zone-pins` gate checks that `web-config.py` writes the wallet’s `zoneId` from §3.5’s
-  zone-id record, refusing to write a config without it, and that the wallet’s client pins it: it fails on the
-  writer’s half until `web-config.py` does.
+  tree’s zone scripts record them for their own runs). From the zone-id record `web-config.py` writes the web
+  wallet’s `"zoneId"` (§2.0’s `zone-pins` gate passes); the other clients’ pins (`FERRATA_ZONE_ID`, the module’s
+  `zone_id`, LEZ’s wallet’s `zone_id`, §3.5) are set by hand.
   LEZ’s own built-in program ids and the privacy circuit id are pinned nowhere either (§1): record `getProgramIds`
   after genesis, and measure from LEZ v0.4.1’s artifacts where a pin is wanted.
 - **A rehearsal of the host itself** (as the v0.4.0 redeploy’s §6 names for v0.4.0): the updater and monitor against
