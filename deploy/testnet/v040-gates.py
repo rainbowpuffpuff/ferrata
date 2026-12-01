@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""The gates of V040-REDEPLOY.md (§2 and §6), each checked: run it before moving the test network to LEZ v0.4.0.
+"""The gates of V040-REDEPLOY.md (§2 and §6), each checked: run it before moving the test network to LEZ v0.4.0 — or,
+with --tag v0.4.1 (V041-REDEPLOY.md: the network's next redeploy, straight from rc3), the same gate names against
+v0.4.1's records.
 
-    python3 -I deploy/testnet/v040-gates.py [--programs DIR] [--art DIR] [--bridge-bin DIR] [--programs31 DIR]
-                                            [--web TGZ] [--root TREE] [--json]
+    python3 -I deploy/testnet/v040-gates.py [--tag v0.4.0|v0.4.1] [--programs DIR] [--art DIR] [--bridge-bin DIR]
+                                            [--programs31 DIR] [--web TGZ] [--root TREE] [--json]
 
 It reads this tree (or --root) and the staged artifacts named by the options; it never runs `aws`, never contacts a
 network and changes no file of the tree (its throwaway files go under .scratch/ and are removed; no bytecode is written). A gate is PASS, FAIL (with why), or NOT CHECKED (the option it needs was not given).
@@ -57,8 +59,45 @@ The exit status is 0 only when every gate passes; the network must not be moved 
                    them, every part there and none of the files install-web.sh serves missing; plain files and
                    directories only, no setuid, setgid, sticky or world-writable file. An archive packed from another
                    tree fails where its site differs (an rc3 tree's: 9 served files against the integrated tree)
+
+  With --tag v0.4.1 the same gate names (plus two new ones at the end) check the v0.4.1 redeploy's records. What the
+  tree holds for v0.4.1 today is checked; a record the redeploy has not made yet is a FAIL naming it (never a pass on
+  v0.4.0's), so on this tree the run ends NOT READY and says why:
+  selector         lez-select.sh knows v0.4.1 (its commit 34782113…), lez/lockfiles/v0.4.1.patch is a patch, and the
+                   selector's own tests pass (lez/scripts/test_lez_select.py, run)
+  guest-records    the 15 LEZ programs of lez/results/v0.4.1/ids-v0.4.1.tsv (not v0.4.0's); the checkpoint guests and
+                   release_31 stay the post-F-1 v0.4.0 ones (ADR 0067: v0.4.1 keeps the block layout they read; the
+                   same ids the v0.4.0 mode pins)
+  programs         --programs DIR: as the v0.4.0 form, against v0.4.1's records
+  publisher-pins   deploy.sh bundle, deploy-programs.sh (programs_dir and publish) and lez/testnet04/day1.sh pin
+                   v0.4.1's programs on v0.4.1, and the deploy scripts refuse a program over LEZ v0.4.1's loader caps
+                   (LEZ #1165) before anything is planned or paid (lez/scripts/load-limits.py, deploy-programs.sh and
+                   deploy-extra-programs.sh, run)
+  host-binaries    --art DIR: a v0.4.1 clients' build record (cli/results/v041-box-builds-*/SHA256SUMS,
+                   lez/results/v0.4.1/host-binaries.sha256) does not exist yet: the gate FAILs naming what is missing
+                   and never passes on v0.4.0's record
+  bridge-binaries  as the v0.4.0 form (tag-independent: ADR 0067 keeps the block layout, so the bridge's binaries and
+                   the checkpoint guests stay the post-F-1 v0.4.0 ones)
+  rule-b-accepted  as the v0.4.0 form (tag-independent: the record is history; it re-checks the seals of the very
+                   programs a v0.4.1 zone's vault pins)
+  post-f1-rehearsal the vault a v0.4.1 zone's configuration names: deploy_core.py pairs the v0.4.1 bridge build
+                   (LEZ041_BRIDGES) with the v0.4.0 checkpoint guests and FerrataVaultV040, v0.4.0's pairing set
+                   (LEZ040_BRIDGES) not widened; and the v0.4.1 rehearsal record (vault/results/fork-rehearsal-v041-f1/),
+                   checked as the v0.4.0 form checks its own (a record check, not a rerun)
+  private-attest   e2e/runs/ci-sequencer-attest-v041/: CI's own check stage (FERRATA_CI_LEZ_TAG=v0.4.1) passes the
+                   record of the private attestation applied on a v0.4.1 zone
+  gas-drop         ferrata-gasdrop-setup's init, run with stand-ins, records the relayer's typed initial key on
+                   v0.4.1 too (v0.4.1 keeps v0.4.0's typed keys) and refuses a missing or malformed one
+  web              as the v0.4.0 form (tag-independent: the site is this tree's, whichever LEZ the network runs)
+  roundtrip-v041   e2e/runs/zone-bridge-v041/ exists and `python3 -I scripts/verify.py lez041-run-zone-bridge`
+                   passes on it: the local round trip over a v0.4.1 zone with real proofs (the check is committed with
+                   the record; until then the gate FAILs saying the record is missing)
+  zone-pins        the site's configuration can pin a v0.4.1 network's zone id and genesis salt (LEZ #1168): what
+                   web-config.py writes and the wallet's net.js/lez041.js read; if nothing in the tree can hold them
+                   yet, the gate FAILs naming the gap
 """
 import argparse
+import glob
 import hashlib
 import json
 import os
@@ -74,6 +113,8 @@ import threading
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 V040_COMMIT = "a255b42c0fc80d1cb219454a3a1f5ec3b5d92115"
+# LEZ v0.4.1, released 30 November 2026: the tag the --tag v0.4.1 mode checks (V041-REDEPLOY.md)
+V041_COMMIT = "347821138182b9daf09b5a8472ef003d959f51b2"
 RELEASE_31 = "0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd"
 # The programs the redeploy installs: deploy.sh bundle's four (§3.4, deploy-programs.sh) and §3.6's other three
 # (deploy-extra-programs.sh); the record's other eight are test and variant builds the site does not deploy.
@@ -104,10 +145,11 @@ def read(root, rel):
         return f.read()
 
 
-def lez_records(root):
-    """name -> (image id, sha256) of lez/results/v0.4.0/ids-v0.4.0.tsv (the 15 LEZ programs built for v0.4.0)."""
+def lez_records(root, tag="v0.4.0"):
+    """name -> (image id, sha256) of lez/results/<tag>/ids-<tag>.tsv (the 15 LEZ programs built for that tag)."""
+    rel = f"lez/results/{tag}/ids-{tag}.tsv"
     out = {}
-    for line in read(root, "lez/results/v0.4.0/ids-v0.4.0.tsv").splitlines():
+    for line in read(root, rel).splitlines():
         cols = line.split("\t")
         if len(cols) >= 3 and re.fullmatch(r"0x[0-9a-f]{64}", cols[1]) and re.fullmatch(r"[0-9a-f]{64}", cols[2]):
             out[cols[0]] = (cols[1], cols[2])
@@ -157,33 +199,35 @@ def run(cmd, timeout=60, env=None, both=False, cwd=None):
 
 # ---- the gates: each returns (status, detail) -------------------------------------------------------------------
 
-def gate_selector(root, a):
+def gate_selector(root, a, tag="v0.4.0"):
+    commit = V040_COMMIT if tag == "v0.4.0" else V041_COMMIT
     sel = read(root, "lez/scripts/lez-select.sh")
     problems = []
-    if V040_COMMIT not in sel:
-        problems.append(f"lez-select.sh does not name v0.4.0's commit {V040_COMMIT[:8]}")
-    patch = os.path.join(root, "lez/lockfiles/v0.4.0.patch")
+    if commit not in sel:
+        problems.append(f"lez-select.sh does not name {tag}'s commit {commit[:8]}")
+    patch = os.path.join(root, f"lez/lockfiles/{tag}.patch")
     if not os.path.isfile(patch):
-        problems.append("no lez/lockfiles/v0.4.0.patch")
-    elif not read(root, "lez/lockfiles/v0.4.0.patch").lstrip().startswith(("diff ", "--- ")):
-        problems.append("lez/lockfiles/v0.4.0.patch is not a patch")
-    if not problems:   # the selector's own tests (stand-in trees, its tag table, v0.4.0 among them), run
+        problems.append(f"no lez/lockfiles/{tag}.patch")
+    elif not read(root, f"lez/lockfiles/{tag}.patch").lstrip().startswith(("diff ", "--- ")):
+        problems.append(f"lez/lockfiles/{tag}.patch is not a patch")
+    if not problems:   # the selector's own tests (stand-in trees, its tag table, this tag among them), run
         test = os.path.join(root, "lez/scripts/test_lez_select.py")
         code, out = run([sys.executable, "-I", "-B", test], timeout=300, both=True) if os.path.isfile(test) else (None, "absent")
         if code != 0:
             tail = [ln for ln in (out or "").splitlines() if ln.strip()][-3:]
             problems.append(f"lez/scripts/test_lez_select.py does not pass ({' / '.join(tail) or 'no output'})")
-    return ("FAIL", "; ".join(problems)) if problems else ("PASS", "v0.4.0 is a selector tag with its lockfile patch; the selector's tests pass")
+    return ("FAIL", "; ".join(problems)) if problems else (f"PASS", f"{tag} is a selector tag with its lockfile patch; the selector's tests pass")
 
 
-def gate_guest_records(root, a):
+def gate_guest_records(root, a, tag="v0.4.0"):
     problems = []
-    lez = lez_records(root)
+    ids_rel = f"lez/results/{tag}/ids-{tag}.tsv"
+    lez = lez_records(root, tag)
     if len(lez) != 15:
-        problems.append(f"lez/results/v0.4.0/ids-v0.4.0.tsv records {len(lez)} programs, not 15")
+        problems.append(f"{ids_rel} records {len(lez)} programs, not 15")
     for p in SITE_PROGRAMS:
         if p not in lez:
-            problems.append(f"no v0.4.0 record of {p}")
+            problems.append(f"no {tag} record of {p}")
     try:
         ck = checkpoint_records(root)
     except FileNotFoundError:
@@ -202,9 +246,9 @@ def gate_guest_records(root, a):
                     f"{ck['checkpoint_lez040'][0][:10]}…, release_31 {RELEASE_31[:10]}…")
 
 
-def gate_programs(root, a):
+def gate_programs(root, a, tag="v0.4.0"):
     if not a.programs:
-        return "NOT CHECKED", "give --programs DIR (the site's v0.4.0 program binaries and their SHA256SUMS)"
+        return "NOT CHECKED", f"give --programs DIR (the site's {tag} program binaries and their SHA256SUMS)"
     d = a.programs
     if not os.path.isfile(os.path.join(d, "SHA256SUMS")):
         return "FAIL", f"no {d}/SHA256SUMS"
@@ -219,41 +263,49 @@ def gate_programs(root, a):
         f = os.path.join(d, m.group(2))
         if not os.path.isfile(f) or sha256(f) != m.group(1):
             problems.append(f"{m.group(2)}: does not match SHA256SUMS")
-    lez = lez_records(root)
+    lez = lez_records(root, tag)
     for name in sorted(set(SITE_PROGRAMS) | {n.removesuffix(".bin") for n in listed if n.removesuffix(".bin") in lez}):
         f = os.path.join(d, name + ".bin")
         if not os.path.isfile(f):
             problems.append(f"no {name}.bin")
         elif name not in lez:
-            problems.append(f"{name}.bin: no v0.4.0 record")
+            problems.append(f"{name}.bin: no {tag} record")
         elif sha256(f) != lez[name][1]:
-            problems.append(f"{name}.bin: sha256 is not the v0.4.0 record's ({lez[name][1][:12]}…; image {lez[name][0][:10]}…)")
+            problems.append(f"{name}.bin: sha256 is not the {tag} record's ({lez[name][1][:12]}…; image {lez[name][0][:10]}…)")
     if "ferrata_bridge_b1.bin" in listed:
-        problems.append("ferrata_bridge_b1.bin is rc3's B1 bridge: v0.4.0's is ferrata_bridge.bin")
-    return ("FAIL", "; ".join(problems)) if problems else ("PASS", f"{len(listed)} files, each the v0.4.0 record's")
+        problems.append(f"ferrata_bridge_b1.bin is rc3's B1 bridge: {tag}'s is ferrata_bridge.bin")
+    return ("FAIL", "; ".join(problems)) if problems else ("PASS", f"{len(listed)} files, each the {tag} record's")
 
 
-def gate_publisher_pins(root, a):
+def gate_publisher_pins(root, a, tag="v0.4.0"):
     problems = []
-    lez = lez_records(root)
+    lez = lez_records(root, tag)
     want = {f"{n}.bin": lez[n][1] for n in SITE_PROGRAMS if n in lez}
-    got = bundle_selection(root, "v0.4.0")
+    got = bundle_selection(root, tag)
     if got != want:
-        problems.append(f"deploy.sh bundle packs {sorted(got or {})} on v0.4.0, not v0.4.0's seven with their recorded sha256")
-    for tag, source in (("v0.4.0", "/opt/ferrata/programs/ferrata_bridge.bin"),
-                        ("v0.4.0-rc3", "/opt/ferrata/programs/ferrata_bridge_b1.bin")):
-        got = programs_dir_bridge(root, a, tag)
+        problems.append(f"deploy.sh bundle packs {sorted(got or {})} on {tag}, not {tag}'s seven with their recorded sha256")
+    # the kit's bridge on the tags that name one: v0.4.1 installs this tree's bridge as v0.4.0 does (rc3's B1 is not
+    # used on either); the v0.4.0 mode also checks rc3's own path stays rc3's
+    kit = (("v0.4.1", "/opt/ferrata/programs/ferrata_bridge.bin"),) if tag == "v0.4.1" else \
+        (("v0.4.0", "/opt/ferrata/programs/ferrata_bridge.bin"),
+         ("v0.4.0-rc3", "/opt/ferrata/programs/ferrata_bridge_b1.bin"))
+    for t, source in kit:
+        got = programs_dir_bridge(root, a, t)
         if got != source:
-            problems.append(f"deploy-programs.sh programs_dir gives the kit {got or 'no bridge'} on {tag}, not {source}")
-    published = publish_selection(root, a, "v0.4.0")
+            problems.append(f"deploy-programs.sh programs_dir gives the kit {got or 'no bridge'} on {t}, not {source}")
+    published = publish_selection(root, a, tag)
     want_pub = {"ferrata_attestation": lez.get("ferrata_lez"), "ferrata_bridge": lez.get("ferrata_bridge")}
     if published != want_pub:
-        problems.append(f"deploy-programs.sh publish writes {published} on v0.4.0, not the v0.4.0 programs (ferrata_bridge)")
-    day1 = day1_selection(root, "v0.4.0")
+        problems.append(f"deploy-programs.sh publish writes {published} on {tag}, not the {tag} programs (ferrata_bridge)")
+    day1 = day1_selection(root, tag)
     for n, key in (("ferrata_lez", "PROGRAM"), ("ferrata_bridge", "BRIDGE")):
         if n in lez and (day1.get(f"{key}_SHA256"), day1.get(f"{key}_IMAGE")) != (lez[n][1], lez[n][0].removeprefix("0x")):
-            problems.append(f"lez/testnet04/day1.sh does not know v0.4.0's {n} image {lez[n][0][:10]}…")
-    return ("FAIL", "; ".join(problems)) if problems else ("PASS", "bundle, program deploy and day-one kit pin v0.4.0's")
+            problems.append(f"lez/testnet04/day1.sh does not know {tag}'s {n} image {lez[n][0][:10]}…")
+    if tag == "v0.4.1":   # LEZ #1165's loader caps, refused before anything is planned or paid
+        problems += loader_cap_problems(root, a)
+    return ("FAIL", "; ".join(problems)) if problems else (
+        "PASS", f"bundle, program deploy and day-one kit pin {tag}'s" + ("; the deploy scripts check v0.4.1's loader caps"
+                                                                        if tag == "v0.4.1" else ""))
 
 
 def bundle_selection(root, tag):
@@ -321,28 +373,78 @@ def day1_selection(root, tag):
 
 def programs_dir_bridge(root, a, tag):
     """deploy-programs.sh's programs_dir run with LEZ_TAG=tag and a stand-in `install` that records its calls: the
-    source file it installs as the kit's ferrata_bridge.bin (None if none)."""
+    source file it installs as the kit's ferrata_bridge.bin (None if none). On v0.4.1 the loader-cap check runs first
+    (loader_cap_problems holds it to its own): a stand-in python3 that passes it, so the bridge the kit would take is
+    what the log shows."""
     text = read(root, "deploy/testnet/deploy-programs.sh")
     m = re.search(r"^programs_dir\(\) \{.*?^\}\n", text, re.MULTILINE | re.DOTALL)
     if not m:
         return None
-    log = os.path.join(a.scratch, "v040-gates-install.log")
-    script = ('install() { printf "%s\\n" "$*" >> "$INSTALL_LOG"; }; chmod() { :; }; REPO=/nonexistent; DATA=/nonexistent; '
-              'FERRATA_DAY1_PROGRAMS=/kit; ' + m.group(0) + "programs_dir")
-    if os.path.exists(log):
-        os.remove(log)
-    p = subprocess.run(["bash", "-c", script], env={"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "LEZ_TAG": tag,
-                                                     "INSTALL_LOG": log}, capture_output=True, text=True, timeout=30)
-    calls = open(log).read().splitlines() if os.path.exists(log) else []
-    if os.path.exists(log):
-        os.remove(log)
-    if p.returncode != 0:
+    stub = os.path.join(a.scratch, "v040-gates-programs-dir-stub")
+    shutil.rmtree(stub, ignore_errors=True)
+    os.makedirs(stub, exist_ok=True)
+    try:
+        with open(os.path.join(stub, "python3"), "w") as f:   # the caps check passes: the installs are stand-ins
+            f.write("#!/bin/sh\nexit 0\n")
+        os.chmod(os.path.join(stub, "python3"), 0o755)
+        log = os.path.join(a.scratch, "v040-gates-install.log")
+        script = ('install() { printf "%s\\n" "$*" >> "$INSTALL_LOG"; }; chmod() { :; }; REPO=/nonexistent; DATA=/nonexistent; '
+                  'FERRATA_DAY1_PROGRAMS=/kit; ' + m.group(0) + "programs_dir")
+        if os.path.exists(log):
+            os.remove(log)
+        p = subprocess.run(["bash", "-c", script], env={"PATH": stub + os.pathsep + os.environ.get("PATH", "/usr/bin:/bin"),
+                                                         "LEZ_TAG": tag, "INSTALL_LOG": log}, capture_output=True, text=True,
+                           timeout=30)
+        calls = open(log).read().splitlines() if os.path.exists(log) else []
+        if os.path.exists(log):
+            os.remove(log)
+        if p.returncode != 0:
+            return None
+        for c in calls:
+            words = c.split()
+            if words and words[-1] == "/kit/ferrata_bridge.bin":
+                return words[-2]
         return None
-    for c in calls:
-        words = c.split()
-        if words and words[-1] == "/kit/ferrata_bridge.bin":
-            return words[-2]
-    return None
+    finally:
+        shutil.rmtree(stub, ignore_errors=True)
+
+
+LOAD_LIMITS = "lez/scripts/load-limits.py"
+
+
+def loader_cap_problems(root, a):
+    """The loader-cap guard of LEZ v0.4.1 (LEZ #1165), as the deploy scripts run it: on v0.4.1 deploy-programs.sh's
+    programs_dir and deploy-extra-programs.sh run lez/scripts/load-limits.py (8 PT_LOAD segments, 4 MiB of summed
+    p_memsz at most) and stop the script when it refuses, before anything is planned, paid or deployed; on another tag
+    the branch does nothing. The branch is extracted and run, not read: with a python3 that fails (a program over the
+    caps), the script must stop."""
+    problems = []
+    for rel, prelude in (("deploy/testnet/deploy-programs.sh", 'REPO=/x FERRATA_DAY1_PROGRAMS=/kit\n'),
+                         ("deploy/testnet/deploy-extra-programs.sh", "HERE=/x name=ferrata_msg file=/kit/ferrata_msg.bin\n")):
+        text = read(root, rel)
+        m = re.search(r'^[ \t]*if[^\n]*v0\.4\.1[^\n]*; then\n.*?^[ \t]*fi\n', text, re.MULTILINE | re.DOTALL)
+        if not m or LOAD_LIMITS not in (m.group(0) if m else ""):
+            problems.append(f"{rel} does not run {LOAD_LIMITS} on LEZ v0.4.1 (the loader caps a v0.4.1 deploy "
+                            "refuses at deploy time, LEZ #1165)")
+            continue
+        stub = os.path.join(a.scratch, "v040-gates-load-limits-stub")
+        shutil.rmtree(stub, ignore_errors=True)
+        os.makedirs(stub, exist_ok=True)
+        try:
+            with open(os.path.join(stub, "python3"), "w") as f:   # the caps check refusing a program
+                f.write("#!/bin/sh\nexit 1\n")
+            os.chmod(os.path.join(stub, "python3"), 0o755)
+            env = {"PATH": stub + os.pathsep + "/usr/bin:/bin", "LEZ_TAG": "v0.4.1"}
+            code, _ = run(["bash", "-c", "set -u\n" + prelude + m.group(0)], env=env, both=True)
+            if code == 0:
+                problems.append(f"{rel} keeps deploying when {LOAD_LIMITS} refuses a program on v0.4.1")
+            env = dict(env, LEZ_TAG="v0.4.0")
+            code, _ = run(["bash", "-c", "set -u\n" + prelude + m.group(0)], env=env, both=True)
+            if code != 0:
+                problems.append(f"{rel} runs its v0.4.1 loader-cap check on another tag")
+        finally:
+            shutil.rmtree(stub, ignore_errors=True)
+    return problems
 
 
 # Committed records of the v0.4.0 host binaries' builds (sha256sum format, by file name): each staged binary must be one
@@ -401,43 +503,47 @@ def rewritten(commit):
 RELEASE_META_LINE = b"its journal written to"
 
 
-def release_journal_problem(root, ferrata_sha, notes=None):
+def release_journal_problem(root, ferrata_sha, notes=None, record=None):
     """Whether this exact ferrata hash has release-journal behavior recorded in its own build session.
 
     The source at the build commit must contain the fixed literal assertion in the named test. `notes`, when given,
-    receives ancestry as provenance only; ancestry never decides acceptance.
+    receives ancestry as provenance only; ancestry never decides acceptance. `record` (a SHA256SUMS path) names the
+    build record checked; the committed v0.4.0 one is the default.
     """
+    record = record or FERRATA_BUILD_RECORD
+    test_log = os.path.join(os.path.dirname(record), "logs/tests.log")
+    build_info = os.path.join(os.path.dirname(record), "logs/info.log")
     try:
-        lines = read(root, FERRATA_BUILD_RECORD).splitlines()
+        lines = read(root, record).splitlines()
     except FileNotFoundError:
         lines = []
     listed = any(m and m.group(1) == ferrata_sha and os.path.basename(m.group(2)) == "ferrata"
                  for m in (re.fullmatch(r"([0-9a-f]{64}) [ *](\S+)", line.strip()) for line in lines))
     if not listed:
-        return (f"staged ferrata sha256 {ferrata_sha} is not in {FERRATA_BUILD_RECORD}; "
+        return (f"staged ferrata sha256 {ferrata_sha} is not in {record}; "
                 "the exact build must be listed there")
     try:
-        log = read(root, FERRATA_TEST_LOG)
+        log = read(root, test_log)
     except FileNotFoundError:
         log = None
     session = re.search(r"^\s*Running unittests src/lib\.rs[^\n]*\n(.*?)(?=^\s*Running |\Z)", log or "", re.M | re.S)
     passed = session and re.search(rf"^test {re.escape(RELEASE_JOURNAL_TEST)} \.\.\. ok\s*$", session.group(1), re.M) \
         and re.search(r"^test result: ok\. [1-9][0-9]* passed; 0 failed;", session.group(1), re.M)
     if not passed:
-        return (f"{FERRATA_TEST_LOG} does not show {RELEASE_JOURNAL_TEST} running and passing in a successful lib test "
+        return (f"{test_log} does not show {RELEASE_JOURNAL_TEST} running and passing in a successful lib test "
                 "session; the build record needs a rerun with that test named")
     try:
-        built = re.match(r"commit ([0-9a-f]{40})\s*$", read(root, FERRATA_BUILD_INFO).splitlines()[0])
+        built = re.match(r"commit ([0-9a-f]{40})\s*$", read(root, build_info).splitlines()[0])
     except (FileNotFoundError, IndexError):
         built = None
     if not built:
-        return f"{FERRATA_BUILD_INFO} does not name the commit the record was built and tested at (its first line)"
+        return f"{build_info} does not name the commit the record was built and tested at (its first line)"
     commit = built.group(1)
     # The objects are this file's repository's: the tree under check may be a copy without a .git directory. A missing
     # commit (or missing/unreadable source) is unchecked rather than evidence of either old or fixed behavior.
     code, source = run(["git", "show", f"{rewritten(commit)}:cli/src/flow.rs"], timeout=60, both=True, cwd=GATES_REPO)
     if code != 0:
-        return (f"{FERRATA_BUILD_INFO}'s commit {commit[:8]} cannot be checked: it is not a commit of this repository "
+        return (f"{build_info}'s commit {commit[:8]} cannot be checked: it is not a commit of this repository "
                 "with readable cli/src/flow.rs (or git failed)")
     # Restrict the source predicate to the named test, so an assertion copied into another function does not stand in
     # for it. Its exact line is the one introduced by f06af1af and retained at HEAD (including the literal rc3 bytes).
@@ -499,20 +605,25 @@ def rust_code(text):
     return " ".join("".join(out).split())
 
 
-def chain_pin_problem(root):
-    """Whether the clients' build record's build commit has internal review C-8 in ferrata's source (CHAIN_PIN_SOURCE)."""
+def chain_pin_problem(root, record=None):
+    """Whether the clients' build record's build commit has internal review C-8 in ferrata's source (CHAIN_PIN_SOURCE).
+
+    `record` (a SHA256SUMS path) names the build record checked; the committed v0.4.0 one is the default.
+    """
+    record = record or FERRATA_BUILD_RECORD
+    build_info = os.path.join(os.path.dirname(record), "logs/info.log")
     try:
-        lines = read(root, FERRATA_BUILD_INFO).splitlines()
+        lines = read(root, build_info).splitlines()
     except FileNotFoundError:
         lines = []
     built = re.fullmatch(r"commit ([0-9a-f]{40})", lines[0].strip()) if lines else None
     if not built:
-        return f"{FERRATA_BUILD_INFO} does not name the commit the record was built at (its first line)"
+        return f"{build_info} does not name the commit the record was built at (its first line)"
     commit, missing = built.group(1), []
     for rel, function, wanted in CHAIN_PIN_SOURCE:
         code, source = run(["git", "show", f"{rewritten(commit)}:{rel}"], timeout=60, cwd=GATES_REPO)
         if code != 0:
-            return (f"{FERRATA_BUILD_INFO}'s commit {commit[:8]} cannot be checked for internal review C-8: it is not a "
+            return (f"{build_info}'s commit {commit[:8]} cannot be checked for internal review C-8: it is not a "
                     f"commit of this repository with readable {rel} (or git failed)")
         body = re.search(rf"^(?:pub )?async fn {re.escape(function)}\(.*?^\}}", source, re.M | re.S)
         attributes = source[:body.start()].rstrip().splitlines()[-1:] if body else []
@@ -525,7 +636,7 @@ def chain_pin_problem(root):
             else:
                 missing.append(f"{rel} `{function}`: `{w}`" + (" (after the statements before it)" if at else ""))
     if missing:
-        return (f"{os.path.dirname(FERRATA_BUILD_RECORD)} was built at {commit[:8]}, whose ferrata does not have "
+        return (f"{os.path.dirname(record)} was built at {commit[:8]}, whose ferrata does not have "
                 f"internal review C-8 (the chain id required, checked before each send and signed into it; lez-040-sec): "
                 f"{'; '.join(missing)}; rebuild and record the clients from a tree that has it")
     return None
@@ -538,17 +649,22 @@ FERRATA_BUILD_STEPS = os.path.join(os.path.dirname(FERRATA_BUILD_RECORD), "logs/
 BUILD_STEPS = ("archive", "tools", "monitor", "stage", "tests", "info", "checks")
 
 
-def build_steps_problem(root):
-    """Whether the clients' build record's logs/steps.txt shows each build step, in order, exiting 0, then ALL PASSED."""
+def build_steps_problem(root, record=None):
+    """Whether the clients' build record's logs/steps.txt shows each build step, in order, exiting 0, then ALL PASSED.
+
+    `record` (a SHA256SUMS path) names the build record checked; the committed v0.4.0 one is the default.
+    """
+    record = record or FERRATA_BUILD_RECORD
+    steps_log = os.path.join(os.path.dirname(record), "logs/steps.txt")
     try:
-        lines = [line.strip() for line in read(root, FERRATA_BUILD_STEPS).splitlines() if line.strip()]
+        lines = [line.strip() for line in read(root, steps_log).splitlines() if line.strip()]
     except FileNotFoundError:
         lines = []
     steps = [re.fullmatch(r"(\S+) exit (\d+) \d+ s \d\d:\d\d:\d\d", line) for line in lines[:-1]]
     if lines[-1:] == ["ALL PASSED"] and all(steps) and tuple(m.group(1) for m in steps) == BUILD_STEPS \
             and all(m.group(2) == "0" for m in steps):
         return None
-    return (f"{FERRATA_BUILD_STEPS} does not show the build's steps ({', '.join(BUILD_STEPS)}) each exiting 0, then "
+    return (f"{steps_log} does not show the build's steps ({', '.join(BUILD_STEPS)}) each exiting 0, then "
             "ALL PASSED: the record's build failed or skipped a step, or it has no step log")
 
 
@@ -571,22 +687,25 @@ def git_archive_env():
     return env
 
 
-def build_archive_problem(root):
+def build_archive_problem(root, record=None):
     """Whether the clients' build record binds its build commit (logs/info.log's first line) to what it built: the
     archive it unpacked names that commit in its header (one such line, as build.sh writes it), and this repository's
     `git archive` of that commit (git's variables and the system's and user's attributes left out, the settings that
     change an archive fixed) has the sha256 recorded. A record whose first line was edited, or one built from another or
     a changed tree, is refused; a record written whole by hand is not caught (plain text). The repository needs the
-    commit: a shallow clone without it is refused."""
+    commit: a shallow clone without it is refused. `record` (a SHA256SUMS path) names the build record checked; the
+    committed v0.4.0 one is the default."""
+    record = record or FERRATA_BUILD_RECORD
+    build_info = os.path.join(os.path.dirname(record), "logs/info.log")
     try:
-        lines = read(root, FERRATA_BUILD_INFO).splitlines()
+        lines = read(root, build_info).splitlines()
     except FileNotFoundError:
         lines = []
     built = re.fullmatch(r"commit ([0-9a-f]{40})", lines[0].strip()) if lines else None
     archives = [m for m in map(ARCHIVE_LINE.fullmatch, (line.strip() for line in lines)) if m]
     archive = archives[0] if len(archives) == 1 else None
     if not (built and archive and archive.group(2) == built.group(1)):
-        return (f"{FERRATA_BUILD_INFO} does not record the archive its build unpacked as one of its first line's commit "
+        return (f"{build_info} does not record the archive its build unpacked as one of its first line's commit "
                 "(one line `src.tar sha256 <64 hex> (git get-tar-commit-id: <that commit>)`, as the record's build.sh writes "
                 "it)")
     commit, recorded, env = built.group(1), archive.group(1), git_archive_env()
@@ -603,7 +722,7 @@ def build_archive_problem(root):
     else:
         sets = False
     if sets:
-        return (f"{FERRATA_BUILD_INFO}'s archive cannot be verified here: this repository's info/attributes sets "
+        return (f"{build_info}'s archive cannot be verified here: this repository's info/attributes sets "
                 "attributes that change what `git archive` writes (move it aside and run the gate again)")
     h, fired = hashlib.sha256(), []
     # A commit the history rewrite replaced: the archive of the new commit names the new id in its pax header (what git
@@ -634,26 +753,26 @@ def build_archive_problem(root):
                     p.kill()
                     p.wait()
     except OSError as e:   # no git
-        return f"{FERRATA_BUILD_INFO}'s archive cannot be checked here ({e})"
+        return f"{build_info}'s archive cannot be checked here ({e})"
     if fired:
         return f"`git archive {commit[:8]}` did not finish within {GIT_ARCHIVE_TIMEOUT} s here: the record is not checked"
     if code != 0:
-        return (f"{FERRATA_BUILD_INFO}'s commit {commit[:8]} cannot be archived here (git: "
+        return (f"{build_info}'s commit {commit[:8]} cannot be archived here (git: "
                 f"{error.splitlines()[0] if error else 'exit ' + str(code)}): it is not a commit of this repository (run "
                 "the gate in a full clone, not a shallow one), or git failed")
     if h.hexdigest() != recorded:
         _, version = run(["git", "--version"], env=env)
         if at != commit and not swapped:
-            return (f"{FERRATA_BUILD_INFO}'s archive cannot be checked here: {commit[:8]} is now {at[:8]} (the history "
+            return (f"{build_info}'s archive cannot be checked here: {commit[:8]} is now {at[:8]} (the history "
                     f"rewrite of 30 November 2026, {HISTORY_MAP}), and `git archive {at[:8]}` does not name {at[:8]} once "
                     "in its pax header")
         if at != commit:
-            return (f"{FERRATA_BUILD_INFO}'s archive cannot be re-derived after the history rewrite of 30 November 2026: "
+            return (f"{build_info}'s archive cannot be re-derived after the history rewrite of 30 November 2026: "
                     f"{commit[:8]} is now {at[:8]} ({HISTORY_MAP}), and its `git archive` with {commit[:8]} written back "
                     f"into the header here has sha256 {h.hexdigest()}, not the recorded {recorded}: the rewrite changed "
                     f"this commit's tree, or the record's build did not unpack it (or this git, {version}, writes tar "
                     "archives otherwise)")
-        return (f"`git archive {commit[:8]}` here has sha256 {h.hexdigest()}, not the {recorded} that {FERRATA_BUILD_INFO} "
+        return (f"`git archive {commit[:8]}` here has sha256 {h.hexdigest()}, not the {recorded} that {build_info} "
                 f"records: the record's build did not unpack that commit's tree (or this git, {version}, writes tar "
                 "archives otherwise)")
     return None
@@ -663,18 +782,22 @@ def build_archive_problem(root):
 FERRATA_BUILD_SCRIPT = os.path.join(os.path.dirname(FERRATA_BUILD_RECORD), "build.sh")
 
 
-def build_script_problem(root):
+def build_script_problem(root, record=None):
     """Whether the build.sh committed with the clients' build record is the script that ran (logs/info.log's
-    `build.sh sha256 <hex>`), so that its logs mean what that script's steps check."""
+    `build.sh sha256 <hex>`), so that its logs mean what that script's steps check. `record` (a SHA256SUMS path) names
+    the build record checked; the committed v0.4.0 one is the default."""
+    record = record or FERRATA_BUILD_RECORD
+    build_info = os.path.join(os.path.dirname(record), "logs/info.log")
+    build_script = os.path.join(os.path.dirname(record), "build.sh")
     try:
         logged = [m.group(1) for m in (re.fullmatch(r"build\.sh sha256 ([0-9a-f]{64})", line.strip())
-                                       for line in read(root, FERRATA_BUILD_INFO).splitlines()) if m]
+                                       for line in read(root, build_info).splitlines()) if m]
     except FileNotFoundError:
         logged = []
-    script = os.path.join(root, FERRATA_BUILD_SCRIPT)
+    script = os.path.join(root, build_script)
     have = sha256(script) if os.path.isfile(script) else None
     if len(logged) != 1 or logged[0] != have:
-        return (f"{FERRATA_BUILD_INFO} does not name the committed {FERRATA_BUILD_SCRIPT} (sha256 {have or 'none'}) as "
+        return (f"{build_info} does not name the committed {build_script} (sha256 {have or 'none'}) as "
                 f"the script that ran ({', '.join(logged) or 'no build.sh sha256 line'})")
     return None
 
@@ -1273,6 +1396,392 @@ def gate_web(root, a):
         "PASS", f"{len(names)} files, each this tree's site file byte for byte, none of its served files missing")
 
 
+# ---- the v0.4.1 gates (--tag v0.4.1, V041-REDEPLOY.md: the rc3 → v0.4.1 redeploy) -----------------------------------
+# Each keeps the v0.4.0 gate's name and checks v0.4.1's records; a record the redeploy has not made yet is a FAIL
+# naming it, never a pass on v0.4.0's. The gates that do not depend on the tag (bridge-binaries, rule-b-accepted, web)
+# are the v0.4.0 ones unchanged.
+
+V041_IDS = "lez/results/v0.4.1/ids-v0.4.1.tsv"
+# A LEZ v0.4.1 clients' build record, when the redeploy makes one: the v0.4.0 records above are not v0.4.1's (a build
+# against another LEZ is another set of binaries). None is committed yet, so the gate fails naming what is missing.
+V041_HOST_RECORDS = ("cli/results/v041-box-builds-*/SHA256SUMS", "lez/results/v0.4.1/host-binaries.sha256")
+
+
+def v041_host_records(root):
+    """binary name -> set of recorded sha256 (from every v0.4.1 build record the tree has)."""
+    out = {}
+    for pat in V041_HOST_RECORDS:
+        for path in sorted(glob.glob(os.path.join(root, pat))):
+            for line in read(root, os.path.relpath(path, root)).splitlines():
+                m = re.fullmatch(r"([0-9a-f]{64}) [ *](\S+)", line.strip())
+                if m:
+                    out.setdefault(os.path.basename(m.group(2)), set()).add(m.group(1))
+    return out
+
+
+def gate_host_binaries_041(root, a):
+    """The v0.4.1 form: the staged binaries must be builds a committed v0.4.1 record names, and (once the redeploy
+    has made a clients' record) that record's own checks — its steps, its archive's commit, its build.sh, internal
+    review C-8 and the release-journal test, exactly as the v0.4.0 gate reads v040-box-builds-4 — must pass on it. No
+    v0.4.1 record exists yet, so the gate FAILs (or is NOT CHECKED without --art) naming what is missing; a v0.4.0
+    record never stands for v0.4.1's builds."""
+    records = v041_host_records(root)
+    clients = sorted(glob.glob(os.path.join(root, V041_HOST_RECORDS[0])))
+    missing = ("no LEZ v0.4.1 clients' build record is committed (" + ", ".join(V041_HOST_RECORDS) + "): build the "
+               "clients with LEZ v0.4.1 selected and record their build as the v0.4.0 redeploy's were "
+               "(cli/results/v040-box-builds-4/README.md); a v0.4.0 record cannot stand for v0.4.1's builds")
+    if not a.art:
+        return "NOT CHECKED", "give --art DIR (the v0.4.1 host binaries); " + missing
+    problems = [missing] if not records else []
+    v040 = host_records(root)
+    problems += [f"no executable {b}" for b in HOST_BINARIES if not os.access(os.path.join(a.art, b), os.X_OK)]
+    for b in HOST_BINARIES:
+        path = os.path.join(a.art, b)
+        if not os.path.isfile(path):
+            if os.path.exists(path):
+                problems.append(f"{b} is not a regular file")
+            continue
+        with open(path, "rb") as f:
+            if f.read(4) != b"\x7fELF":
+                problems.append(f"{b} is not an ELF executable")
+                continue
+        sha = sha256(path)
+        if b not in records or sha not in records[b]:
+            where = " (it is a v0.4.0 build, named by the v0.4.0 records)" if sha in v040.get(b, set()) else ""
+            problems.append(f"{b} is not a recorded v0.4.1 build (its sha256 is in no v0.4.1 record){where}")
+    guest = os.path.join(a.art, "gasdrop.bin")
+    if not os.path.isfile(guest) or sha256(guest) not in GASDROP_SHA256:
+        problems.append("no gasdrop.bin with gasdrop_31's sha256 (docs/image-ids.md), the guest the redeploy installs")
+    ferrata = os.path.join(a.art, "ferrata")
+    ferrata_sha = sha256(ferrata) if os.path.isfile(ferrata) else None
+    if ferrata_sha is not None:
+        with open(ferrata, "rb") as f:
+            if RELEASE_META_LINE not in f.read():
+                problems.append("ferrata writes no release journal beside --input-out (a build before fce182ac): the "
+                                "round trip's release would stop")
+    if clients:   # the last of several records, as the v0.4.0 gate takes v040-box-builds-4 of -1..4
+        record = os.path.relpath(clients[-1], root)
+        for why in (build_steps_problem(root, record), build_archive_problem(root, record),
+                    build_script_problem(root, record), chain_pin_problem(root, record)):
+            if why:
+                problems.append(why)
+        if ferrata_sha is not None:
+            why = release_journal_problem(root, ferrata_sha, None, record)
+            if why:
+                problems.append(why)
+        if os.access(ferrata, os.X_OK) and ferrata_sha in records.get("ferrata", set()):   # run only a recorded build
+            seed = os.path.join(a.scratch, "v040-gates-public-test-seed.txt")
+            with open(seed, "w") as f:
+                f.write(PUBLIC_TEST_SEED + "\n")
+            code, out = run([ferrata, "--json", "--seed", seed, "keys", "--accounts", "1"])
+            os.remove(seed)
+            key = None
+            if code == 0:
+                try:
+                    key = json.loads(out)["result"]["public"][0]["initialKey"]
+                except (ValueError, KeyError, IndexError, TypeError):
+                    key = None
+            # v0.4.1 keeps v0.4.0's typed initial keys (lez-tag.sh lez_genesis_key_ok: 00, then 32 bytes, on both)
+            if not (isinstance(key, str) and re.fullmatch(r"00[0-9a-f]{64}", key)):
+                problems.append("ferrata keys prints no typed initial key: not a v0.4.0-or-v0.4.1 build (cli/v040/build.sh)")
+    return ("FAIL", "; ".join(problems)) if problems else ("PASS", "all present; each a recorded v0.4.1 build, and the "
+                                                                   "record's own checks (steps, archive, build.sh, C-8, "
+                                                                   "the release-journal test) pass on it")
+
+
+POST_F1_REHEARSAL_V041 = "vault/results/fork-rehearsal-v041-f1"
+
+
+def v041_pairing_problems(root):
+    """The vault a v0.4.1 zone's configuration names, as deploy_core.py pairs it: LEZ v0.4.1's bridge build (the one
+    lez/results/v0.4.1/ids-v0.4.1.tsv records) pairs with the v0.4.0 post-F-1 checkpoint guests (checkpoint_b_lez040,
+    checkpoint_lez040) and FerrataVaultV040 (ADR 0067: v0.4.1 keeps the block layout they read), and v0.4.0's pairing
+    set (LEZ040_BRIDGES) keeps exactly v0.4.0's recorded bridge build, so it does not widen to take a v0.4.1 build for
+    a v0.4.0 zone (deploy_core.py keeps the two sets apart so that what reads LEZ040_BRIDGES alone — this file's
+    v0.4.0 mode — still accepts v0.4.0's build only)."""
+    try:
+        import runpy
+        core = runpy.run_path(os.path.join(root, DEPLOY_CORE))
+    except (OSError, ValueError, SyntaxError, ImportError) as e:
+        return [f"{DEPLOY_CORE} cannot be read to check the v0.4.1 pairing ({type(e).__name__}: {e})"]
+    try:
+        b040 = lez_records(root, "v0.4.0")["ferrata_bridge"]
+        b041 = lez_records(root, "v0.4.1")["ferrata_bridge"]
+        ck = checkpoint_records(root)
+        want_b, want_a = ck["checkpoint_b_lez040"], ck["checkpoint_lez040"]
+    except (FileNotFoundError, KeyError) as e:
+        return [f"the records the v0.4.1 pairing is checked against are incomplete ({type(e).__name__}: {e})"]
+    problems = []
+    if core["LEZ040_BRIDGES"] != {b040[0]}:
+        problems.append(f"deploy_core.py's LEZ040_BRIDGES {sorted(core['LEZ040_BRIDGES'])} is not exactly v0.4.0's "
+                        f"recorded bridge build ({b040[0]}): the v0.4.0 gate's pairing set must not widen or change")
+    if core["LEZ041_BRIDGES"] != {b041[0]}:
+        problems.append(f"deploy_core.py's LEZ041_BRIDGES {sorted(core['LEZ041_BRIDGES'])} is not v0.4.1's recorded "
+                        f"bridge build ({b041[0]}, {V041_IDS})")
+    if core["V040_GENERATION_BRIDGES"] != {b040[0], b041[0]}:
+        problems.append("deploy_core.py's V040_GENERATION_BRIDGES is not LEZ040_BRIDGES | LEZ041_BRIDGES: the pairing "
+                        "rule would take bridge builds its records do not name")
+    if core["IDS_31"].get("checkpoint_b_lez040") != want_b[0] or core["IDS_31"].get("checkpoint_lez040") != want_a[0]:
+        problems.append("deploy_core.py's checkpoint_b_lez040/checkpoint_lez040 are not the post-F-1 v0.4.0 record's: "
+                        "the v0.4.1 bridge would not pair with the checkpoint guests the vault deploys")
+    if core["vault_contract"](want_b[0]) != "FerrataVaultV040":
+        problems.append("deploy_core.py would not deploy FerrataVaultV040 for the checkpoint program a v0.4.1 zone's "
+                        "vault pins")
+    return problems
+
+
+def gate_post_f1_rehearsal_041(root, a):
+    """The v0.4.1 form: deploy_core.py's pairing (v041_pairing_problems) and the v0.4.1 rehearsal record
+    (vault/results/fork-rehearsal-v041-f1/), checked as the v0.4.0 form checks its own: params.json through
+    deploy_core.py's own checks, the deployment read back as FerrataVaultV040, the transcript's evidence. A record
+    check, not a rerun."""
+    problems = v041_pairing_problems(root)
+    rec = os.path.join(root, POST_F1_REHEARSAL_V041)
+    if not os.path.isdir(rec):
+        problems.append(f"no v0.4.1 fork rehearsal recorded ({POST_F1_REHEARSAL_V041}/): the vault a v0.4.1 zone's "
+                        "configuration names — the v0.4.1 bridge build paired with the v0.4.0 post-F-1 checkpoint "
+                        "programs, FerrataVaultV040 — has not been rehearsed (the v0.4.0 record "
+                        "vault/results/fork-rehearsal-v040-f1/ is not a v0.4.1 one)")
+        return "FAIL", "; ".join(problems)
+    try:
+        params = json.loads(read(root, f"{POST_F1_REHEARSAL_V041}/params.json"))
+        deployment = json.loads(read(root, f"{POST_F1_REHEARSAL_V041}/deployment.json"))
+        deploy_txt = read(root, f"{POST_F1_REHEARSAL_V041}/deploy.txt")
+        transcript = read(root, f"{POST_F1_REHEARSAL_V041}/transcript.txt")
+        read(root, f"{POST_F1_REHEARSAL_V041}/README.md")
+        import runpy
+        core = runpy.run_path(os.path.join(root, DEPLOY_CORE))
+    except (FileNotFoundError, ValueError) as e:
+        return "FAIL", f"{POST_F1_REHEARSAL_V041}: incomplete ({type(e).__name__}: {e})"
+    if not isinstance(params, dict) or not isinstance(deployment, dict):
+        return "FAIL", f"{POST_F1_REHEARSAL_V041}: params.json and deployment.json must be JSON objects"
+    stop = core["Stop"]
+    b, ca, r = (str(params.get(k, "")).lower() for k in ("checkpointImageIdB", "checkpointImageIdA", "releaseImageId"))
+    try:
+        core["programs"](b, ca, r)
+    except stop as e:
+        problems.append(f"params.json: deploy_core.py refuses its programs ({e})")
+    ck = checkpoint_records(root)
+    want = (ck.get("checkpoint_b_lez040", ("",))[0], ck.get("checkpoint_lez040", ("",))[0], RELEASE_31)
+    if not want[0] or (b, ca, r) != want:
+        problems.append(f"params.json pins {(b, ca, r)}, not the post-F-1 v0.4.0 checkpoint_b_lez040, checkpoint_lez040 "
+                        f"and release_31 {want} (ADR 0067: v0.4.1 keeps them)")
+    if core["vault_contract"](b) != "FerrataVaultV040":
+        problems.append("params.json: deploy_core.py would not deploy FerrataVaultV040 for its rule (B) program")
+    for k in ("lezConfigId", "genesisState"):
+        if not re.fullmatch(r"0x[0-9a-fA-F]{64}", str(params.get(k, ""))) or int(params[k], 16) == 0:
+            problems.append(f"params.json: {k} is not 32 nonzero bytes")
+    n, tm = params.get("nMin"), params.get("tMin")
+    if not (isinstance(n, int) and isinstance(tm, int) and not isinstance(n, bool) and 1 <= tm <= n):
+        problems.append(f"params.json: nMin {n!r}, tMin {tm!r}: not 1 <= tMin <= nMin")
+    c, vault = params.get("lezConfig"), ""
+    try:
+        cid = core["config_id"](c)
+    except (stop, KeyError, TypeError, ValueError) as e:
+        cid = None
+        problems.append(f"params.json: deploy_core.py refuses its lezConfig ({type(e).__name__}: {e})")
+    if cid is not None:
+        vault = str(c["vault"]).lower()
+        if cid != str(params.get("lezConfigId", "")).lower():
+            problems.append(f"params.json: lezConfigId is not the hash of lezConfig ({cid})")
+        if int(c["evmChainId"]) != int(core["CHAIN"]):
+            problems.append(f"params.json: lezConfig names chain {c['evmChainId']}, not Sepolia ({core['CHAIN']})")
+        if str(c.get("bridgeImageId", "")).lower() not in core["LEZ041_BRIDGES"]:
+            problems.append(f"params.json: lezConfig.bridgeImageId {c.get('bridgeImageId')} is not a recorded LEZ v0.4.1 "
+                            "bridge build (LEZ041_BRIDGES), the only kind deploy_core.py pairs with checkpoint_b_lez040 "
+                            "for a v0.4.1 zone")
+    if (str(deployment.get("chainId")) != str(core["CHAIN"]) or deployment.get("complete") is not True
+            or not vault or str(deployment.get("vault", "")).lower() != vault):
+        problems.append(f"deployment.json: not a complete Sepolia deployment with its vault at lezConfig.vault "
+                        f"({deployment.get('vault')}, chain {deployment.get('chainId')}, complete {deployment.get('complete')})")
+    if not re.search(r"^\s*vault contract\s+FerrataVaultV040\s*$", deploy_txt, re.MULTILINE):
+        problems.append("deploy.txt: the read-back does not name the vault's contract FerrataVaultV040")
+    lines = [line.strip() for line in transcript.splitlines() if line.strip()]
+    if not lines or not lines[-1].endswith("FORK REHEARSAL 31 OK"):
+        problems.append("transcript.txt does not end with FORK REHEARSAL 31 OK")
+    if any("STOP:" in line for line in lines):
+        problems.append("transcript.txt has a STOP line")
+    messages = ["FERRATA_OK " + part.strip() for line in lines for part in line.split("FERRATA_OK ")[1:]]
+    found = {}
+    for pattern, what in REHEARSAL_EVIDENCE:
+        hit = next((m for m in map(pattern.match, messages) if m), None)
+        if hit is None:
+            problems.append(f"transcript.txt shows no {what}")
+        found[what] = hit
+    submit = found[REHEARSAL_EVIDENCE[0][1]]
+    claim = found[REHEARSAL_EVIDENCE[3][1]]
+    if submit and claim and submit.group(1).lower() not in claim.group(0).lower():
+        problems.append(f"transcript.txt: claimOwed is not the submission's prover's ({submit.group(1)})")
+    if problems:
+        return "FAIL", f"{POST_F1_REHEARSAL_V041}: " + "; ".join(problems)
+    return "PASS", (f"{POST_F1_REHEARSAL_V041} (a record check, not a rerun): the v0.4.1 bridge build paired with the "
+                    "v0.4.0 post-F-1 checkpoint programs and release_31, deployed as FerrataVaultV040; submission with "
+                    "its prover, finalisation, a release, the prover's claimOwed and a refused replay in the transcript")
+
+
+ATTEST_RUN_V041 = "e2e/runs/ci-sequencer-attest-v041"
+
+
+def gate_private_attest_041(root, a):
+    """The v0.4.1 form: CI's own check stage (scripts/ci/sequencer-attest.sh check, FERRATA_CI_LEZ_TAG=v0.4.1) on a copy
+    of the v0.4.1 run's record, its clock an hour after the record's finalized block: every phase as designed, the
+    private attestation's row by name among them."""
+    rec = os.path.join(root, ATTEST_RUN_V041)
+    if not os.path.isdir(rec):
+        return "FAIL", (f"no {ATTEST_RUN_V041}/: the private attestation applied on a LEZ v0.4.1 zone has not been "
+                        "recorded (the v0.4.0 record e2e/runs/ci-sequencer-attest-v040 is not a v0.4.1 one)")
+    try:
+        fin = json.loads(read(rec, "fresh/check.json"))["finalizedTime"]
+    except (FileNotFoundError, ValueError, KeyError):
+        return "FAIL", f"no {ATTEST_RUN_V041}/fresh/check.json"
+    import datetime
+    now = int(datetime.datetime.strptime(fin, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc).timestamp()) + 3600
+    copy = os.path.join(a.scratch, "v040-gates-attest-record")
+    shutil.rmtree(copy, ignore_errors=True)
+    shutil.copytree(rec, copy)
+    env = {k: v for k, v in os.environ.items() if k not in ("GITHUB_ACTIONS", "GITHUB_STEP_SUMMARY")}
+    env.update({"FERRATA_CI_NOW": str(now), "FERRATA_CI_LEZ_TAG": "v0.4.1"})
+    try:
+        p = subprocess.run(["bash", os.path.join(root, "scripts/ci/sequencer-attest.sh"), copy, "check"], env=env,
+                           capture_output=True, text=True, timeout=120)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return "FAIL", f"CI's check stage did not run: {e}"
+    finally:
+        shutil.rmtree(copy, ignore_errors=True)
+    out = p.stdout + p.stderr
+    named = '"fresh private attestation (consumer AttestPrivately), real proof" applied' in out
+    if p.returncode != 0 or not named or "check: every phase as designed" not in out:
+        missing = [l.strip() for l in out.splitlines() if "MISSING" in l][:3]
+        return "FAIL", "CI's check stage refuses the v0.4.1 attest record" + (": " + "; ".join(missing) if missing else "")
+    return "PASS", ("CI's check stage passes the v0.4.1 attest record: every phase as designed, AttestPrivately applied "
+                    "(a real proof, verified by the sequencer)")
+
+
+def gate_gas_drop_041(root, a):
+    """The v0.4.1 form: v0.4.1 keeps v0.4.0's typed initial keys (lez-tag.sh lez_genesis_key_ok: 00, then 32 bytes, on
+    v0.4.0 and v0.4.1), so init must record the relayer's typed initial key on v0.4.1 as on v0.4.0 and refuse a
+    missing or malformed one before writing its configuration."""
+    setup = read(root, "deploy/testnet/host/bin/ferrata-gasdrop-setup")
+    rid, key = "0x" + "ab" * 32, "00" + "cd" * 32
+    problems = []
+    for line, want in ((f"  /0  {rid}  initial key {key}", key), (f"  /0  {rid}", "refused"),
+                       (f"  /0  {rid}  initial key 01{key[2:]}", "refused")):
+        code, written, out = gasdrop_init(setup, a.scratch, "v0.4.1", line)
+        if code is None:
+            problems.append(f"init on v0.4.1 did not run: {out}")
+            continue
+        if "v0.4.0-rc3 or v0.4.0" in (out or ""):   # the tag refused before init runs at all
+            problems.append("init on v0.4.1 is refused before it runs: ferrata-gasdrop-setup does not know LEZ v0.4.1 "
+                            "(lez_host_tag's table names v0.4.0-rc3 and v0.4.0 only), so the relayer's typed initial "
+                            "key — v0.4.1 keeps v0.4.0's (lez-tag.sh lez_genesis_key_ok) — is neither read nor recorded")
+            break
+        lines = (written or "").splitlines()
+        keys = [ln.split("=", 1)[1] for ln in lines if ln.startswith("FERRATA_RELAYER_LEZ_INITIAL_KEY=")]
+        if want == "refused":
+            got = "refused" if code != 0 and written is None else (f"exit {code}, initial key {keys or None}"
+                                                                   if written is not None else f"exit {code}")
+        elif code != 0 or f"FERRATA_RELAYER_LEZ_ACCOUNT={rid}" not in lines:
+            got = f"exit {code}" + ("" if written is None else ", no FERRATA_RELAYER_LEZ_ACCOUNT=" + rid)
+        else:
+            got = keys[0] if len(keys) == 1 else None if not keys else f"{len(keys)} initial keys"
+        if got != want:
+            tail = [ln.strip() for ln in (out or "").splitlines() if ln.strip()][-1:] if code else []
+            problems.append(f"init on v0.4.1 from {line.strip()!r} records {got!r}, not {want!r}"
+                            + (f" ({tail[0]})" if tail else ""))
+    if problems:
+        return "FAIL", "; ".join(problems)
+    return "PASS", ("init itself (run with stand-ins) records the relayer's typed initial key on v0.4.1 as on v0.4.0 "
+                    "and refuses a missing or malformed one before writing its configuration")
+
+
+RUN_V041 = "e2e/runs/zone-bridge-v041"
+ROUNDTRIP_V041_CHECK = "lez041-run-zone-bridge"
+
+
+def gate_roundtrip_v041(root, a):
+    """The local round trip over a v0.4.1 zone with real proofs, recorded as e2e/runs/zone-bridge-v041/ and re-checked by
+    this tree's own verifier (scripts/verify.py lez041-run-zone-bridge, committed with the record: the v0.4.0 mode's
+    lez040-run-zone-bridge is a v0.4.0 zone's). PASS only when the record exists and the check passes on it."""
+    run_dir = os.path.join(root, RUN_V041)
+    if not os.path.isdir(run_dir):
+        return "FAIL", (f"no {RUN_V041}/: the local round trip over a v0.4.1 zone with real proofs (zone-bridge.sh on "
+                        "LEZ v0.4.1, its record carrying the chain's zone id and genesis salt, LEZ #1168) has not been "
+                        "run and recorded; the redeploy is not ready without it (the v0.4.0 record "
+                        "e2e/runs/zone-bridge-v040 is a v0.4.0 zone's)")
+    code, out = run([sys.executable, "-I", os.path.join(root, "scripts/verify.py"), ROUNDTRIP_V041_CHECK],
+                    timeout=900, both=True, cwd=root)
+    if code != 0:
+        tail = [ln for ln in (out or "").splitlines() if ln.strip()][-3:]
+        return "FAIL", (f"scripts/verify.py {ROUNDTRIP_V041_CHECK} refuses the record: "
+                        + (" / ".join(tail) or f"exit {code}"))
+    return "PASS", (f"{RUN_V041}: the local round trip over a v0.4.1 zone with real proofs, re-checked by "
+                    f"scripts/verify.py {ROUNDTRIP_V041_CHECK}")
+
+
+# The wallet's and the explorer's client files that read a served config (config.json): where a zone id or a genesis
+# salt pinned in the site's configuration would be read from it (net.js and lez041.js read the zone from the network
+# and are no readers of config.json, so their `net.zone` is not a pin's reader).
+SITE_CONFIG_READERS = (("wallet", ("app.js", "settings.js", "bridge.js", "inbox.js", "sw.js")),
+                       ("explorer/assets", ("programs.js", "ui.js", "registry.js")))
+
+
+def gate_zone_pins(root, a):
+    """Can the site's configuration pin a v0.4.1 network's zone id and genesis salt (LEZ #1168: the value every
+    signature of the chain is bound to, and the salt its chain was created with)? What could hold them: a key of a
+    served config (wallet/config.json, explorer/config.json) that a bundled client reads from the config object, and
+    deploy/testnet/web-config.py knowing the tag at all. The wallet's net.js reads the zone from the network
+    (getZoneId, through the gateway) and takes none from its configuration, and web-config.py refuses LEZ v0.4.1
+    outright, so today nothing in the tree can hold them: the gate reports the gap instead of passing."""
+    problems = []
+    text = read(root, "deploy/testnet/web-config.py")
+    if not re.search(r"\bv0\.4\.1\b", text):
+        problems.append("deploy/testnet/web-config.py does not know LEZ v0.4.1 (its tag table names v0.4.0-rc3 and "
+                        "v0.4.0 only): it refuses to configure a v0.4.1 network's site")
+    web = os.path.join(root, "deploy/testnet/web")
+    holders = []
+    for rel in ("wallet/config.json", "explorer/config.json"):
+        try:
+            with open(os.path.join(web, rel), encoding="utf-8") as f:
+                cfg = json.load(f)
+        except (OSError, ValueError):
+            continue
+        # a key that could pin a chain's zone or its genesis salt (not the messaging module's key salt)
+        for k in sorted(k for k in (cfg if isinstance(cfg, dict) else {}) if "zone" in k.lower() or "genesis" in k.lower()):
+            readers = []
+            for d, names in SITE_CONFIG_READERS:
+                for n in names:
+                    p = os.path.join(web, d, n)
+                    if os.path.isfile(p) and re.search(rf"[\w$]+\.{re.escape(k)}\b", open(p, encoding="utf-8").read()):
+                        readers.append(f"{d}/{n}")
+            if readers:
+                holders.append(f"{rel}'s {k!r} (read by {', '.join(readers)})")
+    if not holders:
+        problems.append("nothing in the site's configuration can hold a v0.4.1 network's zone id or genesis salt: the "
+                        "wallet's and the explorer's config.json carry no such key, and the wallet's net.js/lez041.js "
+                        "read the zone from the network (getZoneId) and take none from the configuration; the "
+                        "redeploy needs a place to pin the new chain's zone id and the genesis salt its chain was "
+                        "created with (or a recorded decision that the site reads the zone from the network and the "
+                        "salt stays with the host's records: checkpoint/attestor/zone-lib.sh zl_home_genesis_salt)")
+    if problems:
+        return "FAIL", "; ".join(problems)
+    return "PASS", "the site's configuration can pin a v0.4.1 network's zone id and genesis salt: " + "; ".join(holders)
+
+
+GATES_V041 = (("selector", lambda root, a: gate_selector(root, a, "v0.4.1")),
+              ("guest-records", lambda root, a: gate_guest_records(root, a, "v0.4.1")),
+              ("programs", lambda root, a: gate_programs(root, a, "v0.4.1")),
+              ("publisher-pins", lambda root, a: gate_publisher_pins(root, a, "v0.4.1")),
+              ("host-binaries", gate_host_binaries_041),
+              ("bridge-binaries", gate_bridge_binaries),
+              ("rule-b-accepted", gate_rule_b),
+              ("post-f1-rehearsal", gate_post_f1_rehearsal_041),
+              ("private-attest", gate_private_attest_041),
+              ("gas-drop", gate_gas_drop_041),
+              ("web", gate_web),
+              ("roundtrip-v041", gate_roundtrip_v041),
+              ("zone-pins", gate_zone_pins))
+
+
 GATES = (("selector", gate_selector), ("guest-records", gate_guest_records), ("programs", gate_programs),
          ("publisher-pins", gate_publisher_pins), ("host-binaries", gate_host_binaries),
          ("bridge-binaries", gate_bridge_binaries), ("rule-b-accepted", gate_rule_b),
@@ -1282,6 +1791,8 @@ GATES = (("selector", gate_selector), ("guest-records", gate_guest_records), ("p
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--tag", choices=("v0.4.0", "v0.4.1"), default="v0.4.0",
+                    help="which redeploy's records to check (default v0.4.0: V040-REDEPLOY.md; v0.4.1: V041-REDEPLOY.md)")
     ap.add_argument("--root", default=os.path.dirname(os.path.dirname(HERE)))
     ap.add_argument("--programs")
     ap.add_argument("--art")
@@ -1289,13 +1800,19 @@ def main():
     ap.add_argument("--programs31")
     ap.add_argument("--web")
     ap.add_argument("--json", action="store_true")
-    ap.add_argument("--only", action="append", choices=[name for name, _ in GATES],
+    ap.add_argument("--only", action="append",
+                    choices=[name for name, _ in GATES] + [name for name, _ in GATES_V041 if name not in dict(GATES)],
                     help="check only this gate (repeatable): deploy.sh bundle runs --only host-binaries")
     a = ap.parse_args()
     a.scratch = os.path.join(a.root, ".scratch")   # the throwaway seed file only; never /tmp
     os.makedirs(a.scratch, exist_ok=True)
+    gates = GATES if a.tag == "v0.4.0" else GATES_V041
+    unknown = [n for n in (a.only or []) if n not in dict(gates)]
+    if unknown:   # as argparse refuses an unknown --only: a gate of the other mode's table is not one of this run's
+        ap.error(f"--only {', '.join(unknown)}: not a gate of the {a.tag} mode (its gates: "
+                 f"{', '.join(dict(gates))})")
     results = []
-    for name, gate in GATES:
+    for name, gate in gates:
         if a.only and name not in a.only:
             continue
         try:
@@ -1310,7 +1827,8 @@ def main():
             print(f"{r['status']:<12} {r['gate']:<16} {r['detail']}")
     ok = all(r["status"] == "PASS" for r in results)
     print(("the selected gates pass (--only: the others were not run)" if ok and a.only else "all gates pass" if ok
-           else "NOT READY: the network must not be moved (V040-REDEPLOY.md §2)"), file=sys.stderr)
+           else "NOT READY: the network must not be moved (V040-REDEPLOY.md §2)" if a.tag == "v0.4.0"
+           else "NOT READY: the network must not be moved (V041-REDEPLOY.md)"), file=sys.stderr)
     return 0 if ok else 1
 
 
