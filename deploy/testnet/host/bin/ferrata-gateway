@@ -159,12 +159,14 @@ READ_METHODS = {
 # LEZ v0.4.0 (FERRATA_LEZ_TAG=v0.4.0 in /etc/ferrata/gateway.env: install.sh writes it on v0.4.0) answers two reads its
 # clients need: getTransactionReceipt (a transaction's receipt and fee, LEZ PR 1107) and getSequencerStatus (which they
 # probe to tell v0.4.0 from rc3); it has no cross-zone dead letters (PR 1147). rc3's set above is served unchanged.
+# v0.4.1 answers those two and getZoneId, the zone every signature is bound to (LEZ #1168), which its clients read to
+# tell v0.4.1 from v0.4.0 (cli/src/lezver.rs probes it) and to sign for it; without it they read the network as v0.4.0.
 
 
 def lez_host_tag():
     """The host's LEZ tag: FERRATA_LEZ_TAG (empty counts as unset), else the tag install.sh records on a v0.4.0 host
-    (/etc/ferrata/lez-tag), else v0.4.0-rc3; a variable that disagrees with the record, or a record or variable naming
-    no known tag, is refused (as lez-tag.sh does)."""
+    (/etc/ferrata/lez-tag; lez-tag.sh records v0.4.1 there too), else v0.4.0-rc3; a variable that disagrees with the
+    record, or a record or variable naming no known tag, is refused (as lez-tag.sh does)."""
     env = os.environ.get("FERRATA_LEZ_TAG") or ""
     path = os.environ.get("FERRATA_LEZ_TAG_FILE") or "/etc/ferrata/lez-tag"
     host = ""
@@ -174,19 +176,23 @@ def lez_host_tag():
                 host = "".join(f.read().split())
         except OSError as e:
             sys.exit(f"this host's tag record {path} cannot be read: {e}")
-        if host not in ("v0.4.0-rc3", "v0.4.0"):
-            sys.exit(f"this host's tag record {path} holds {host!r}, not v0.4.0-rc3 or v0.4.0")
+        if host not in ("v0.4.0-rc3", "v0.4.0", "v0.4.1"):
+            sys.exit(f"this host's tag record {path} holds {host!r}, not v0.4.0-rc3, v0.4.0 or v0.4.1")
     if env and host and env != host:
         sys.exit(f"FERRATA_LEZ_TAG={env}, but this host runs LEZ {host} ({path})")
     tag = env or host or "v0.4.0-rc3"
-    if tag not in ("v0.4.0-rc3", "v0.4.0"):
-        sys.exit(f"FERRATA_LEZ_TAG must be v0.4.0-rc3 or v0.4.0 (got {tag!r})")
+    if tag not in ("v0.4.0-rc3", "v0.4.0", "v0.4.1"):
+        sys.exit(f"FERRATA_LEZ_TAG must be v0.4.0-rc3, v0.4.0 or v0.4.1 (got {tag!r})")
     return tag
 
 
 LEZ_TAG = lez_host_tag()
 if LEZ_TAG == "v0.4.0":
     READ_METHODS = (READ_METHODS - {"getCrossZoneDeadLetters"}) | {"getTransactionReceipt", "getSequencerStatus"}
+elif LEZ_TAG == "v0.4.1":
+    # v0.4.0's reads and the zone every signature is bound to (LEZ #1168: the only read v0.4.1 adds, rpc/src/lib.rs)
+    READ_METHODS = (READ_METHODS - {"getCrossZoneDeadLetters"}) | {"getTransactionReceipt", "getSequencerStatus",
+                                                                    "getZoneId"}
 SEND_METHODS = {"sendTransaction"}
 LIST_METHODS = {"getProofsAndRoot", "getAccountsNonces"}
 # Not forwarded: requeueCrossZoneDeadLetter (an operator's move) and anything else LEZ may add.
@@ -196,6 +202,12 @@ PK_FORM = "64 hex digits (the account's public key)"
 if LEZ_TAG == "v0.4.0":
     # v0.4.0 makes a public account known by its typed initial key (LEZ PR 1135): the key's type byte, 00, and its 32 bytes,
     # as the v0.4.0 web wallet sends it and ferrata-day1's --to-pk takes it there; a bare 64-hex key is rc3's form
+    PK_RE = re.compile(r"^00[0-9a-f]{64}$")
+    PK_FORM = "66 hex digits (the account's typed initial key: 00, then its 64-hex public key)"
+if LEZ_TAG == "v0.4.1":
+    # v0.4.1 keeps v0.4.0's form: its INITIAL_KEY_TYPE is still Schnorr = 0 and SigningKeyState still 33 bytes
+    # (lee/state_machine/src/signature/signing_keys.rs, byte-identical to v0.4.0's), and the web wallet's admission key
+    # on v0.4.1 (net.js: is040 covers it) and ferrata-day1's --to-pk under lez-041 (which implies lez-040) are the same
     PK_RE = re.compile(r"^00[0-9a-f]{64}$")
     PK_FORM = "66 hex digits (the account's typed initial key: 00, then its 64-hex public key)"
 CORS = {
