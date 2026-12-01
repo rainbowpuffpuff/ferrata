@@ -13,20 +13,27 @@
 # build box (never a laptop) runs them in one call. Between stages the state is in
 # RESULTS-DIR and in the scratch beside the repository (tmp/sequencer-<tag>).
 #
+# LEZ v0.4.1 (released 30 Nov 2026; FERRATA_CI_LEZ_TAG=v0.4.1) runs the same six stages: it shares v0.4.0's generation
+# (r0vm 3.1.0, the guests built with the tag selected, the private account's pending credit received before
+# AttestPrivately), and stage check also holds a v0.4.1 record to the run's tag and the chain's zone (LEZ #1168: the
+# driver keeps the channel id whose zone it replayed genesis in, and the wallet's transcript asks the sequencer its
+# zone id).
+#
 #   checkpoint  scripts/fetch-sepolia-checkpoint.py: the bootstrap of a recent finalized Sepolia checkpoint from
 #               Lodestar's public beacon API (the period's first checkpoint if it serves it, else its finalized one),
 #               the root the second provider (publicnode's beacon API) reports at its slot, which becomes the
 #               instance's trusted checkpoint, and the best update of every period from the bootstrap's. Three
 #               attempts, two minutes apart; then the run stops: nothing recorded is replayed in its place.
 #   build       the guests from the committed tree (its LEZ v0.4.0-rc1 manifests: the images of docs/image-ids.md; on
-#               LEZ v0.4.0 with v0.4.0 selected, their ids recorded in guest-ids.tsv for stage check),
+#               LEZ v0.4.0 and v0.4.1 with the tag selected, their ids recorded in guest-ids.tsv for stage check),
 #               which the run checks), then LEZ $LEZ_TAG's sequencer_service with its `standalone` feature (its mock
 #               Bedrock actor: no Logos Blockchain node) and the live driver against $LEZ_TAG
 #               (lez/scripts/lez-select.sh; the manifests are put back afterwards), the updater's sequencer backend and
 #               ferrata-day1 against $LEZ_TAG with --release --locked, the native archives the build
 #               scripts link taken from scripts/fetch_native.py (pinned sha256) and checked after the build
 #               (fetch_native.py check-build on cargo's JSON messages). LEZ_TAG: FERRATA_CI_LEZ_TAG,
-#               default v0.4.0-rc3, the tag of the test network's deployment kit (lez/testnet04/).
+#               default v0.4.0-rc3, the tag of the test network's deployment kit (lez/testnet04/); v0.4.0 and v0.4.1
+#               (v0.4.0's generation) select themselves before their guests are built.
 #   data        lez/scripts/fetch-attest-fixture.py --network sepolia --same-address none: Lodestar's newest finality
 #               update, the execution block its finalized header binds (RLP header and receipts from a public Sepolia
 #               RPC, a second RPC's copy), eth_getProof of Sepolia USDC's totalSupply_ at that block, its first ERC-20
@@ -40,7 +47,7 @@
 #               fresh-private export` (lez/live/driver/src/fresh.rs; FERRATA_CI_PRIVATE=skip leaves out the private
 #               attestation and its real proof: for a local run only, refused under GitHub Actions, and the summary
 #               then says the run is incomplete), each capped at FERRATA_LIVE_PHASE_SECONDS (default 5,400, 8,400 on
-#               v0.4.0, whose fresh-private proves twice: the proof
+#               v0.4.0 and v0.4.1, whose fresh-private proves twice: the proof
 #               took 1,222 s with 4 threads on the build box and 2,927 s on GitHub's 4-core runner, run 45333224944).
 #   check       the records: every transaction's outcome as designed, by exact count phase by phase and by name
 #               (the period updates' Finish among them); the private attestation required under GitHub Actions; the
@@ -150,11 +157,12 @@ toolchains() {
   [ -n "$lez_home" ] || die "no RISC Zero home with guest Rust 1.91.1 for LEZ (set RISC0_HOME_LEZ; scripts/ci/install-risc0.sh)"
   export RISC0_HOME="$lez_home"
   # LEZ's crates (the sequencer, the driver, the wallet's prover) are on risc0-zkvm 3.0.5, which finds its r0vm through
-  # RISC0_HOME; rzup puts it in no bin/ directory, so it goes on PATH too, for what calls `r0vm` by name. LEZ v0.4.0's are
-  # on 3.1.0 (LEZ PR 1124): RISC0_HOME stays LEZ's guest home (guest Rust 1.91.1, whose r0vm is 3.0.5) and the r0vm of
-  # 3.1.0, which scripts/ci/install-risc0.sh puts in ~/.risc0, is named by RISC0_SERVER_PATH (and put first on PATH).
+  # RISC0_HOME; rzup puts it in no bin/ directory, so it goes on PATH too, for what calls `r0vm` by name. LEZ v0.4.0's
+  # and v0.4.1's are on 3.1.0 (LEZ PR 1124; v0.4.1 keeps it): RISC0_HOME stays LEZ's guest home (guest Rust 1.91.1,
+  # whose r0vm is 3.0.5) and the r0vm of 3.1.0, which scripts/ci/install-risc0.sh puts in ~/.risc0, is named by
+  # RISC0_SERVER_PATH (and put first on PATH).
   local r0vm
-  if [ "${LEZ_TAG:-}" = v0.4.0 ]; then
+  if [ "${LEZ_TAG:-}" = v0.4.0 ] || [ "${LEZ_TAG:-}" = v0.4.1 ]; then
     r0vm="$(r0vm_of "$lez_home" 3.1.0 || r0vm_of "$HOME/.risc0" 3.1.0)" \
       || die "no r0vm 3.1.0 in $lez_home, $HOME/.risc0 or on PATH (scripts/ci/install-risc0.sh)"
     export RISC0_SERVER_PATH="$r0vm"
@@ -221,16 +229,17 @@ stage_build() {
   eval "$vars"
   local messages="$FERRATA_LIVE_TMP/cargo-messages.jsonl"
   rm -f "$messages"
-  # LEZ v0.4.0's runtime hands a program another input than rc1's (LEZ PR 1144's grants among others): there the guests
-  # are built with v0.4.0 selected (lez-select.sh swaps in their v0.4.0 sources); on the release candidates they are the
-  # committed v0.4.0-rc1 manifests' (docs/image-ids.md's images), as before.
+  # LEZ v0.4.0's runtime hands a program another input than rc1's (LEZ PR 1144's grants among others), and v0.4.1's
+  # keeps that (its guests have ids of their own, lez/results/v0.4.1/): there the guests are built with the tag
+  # selected (lez-select.sh swaps in their sources); on the release candidates they are the committed v0.4.0-rc1
+  # manifests' (docs/image-ids.md's images), as before.
   local guests_of="the committed v0.4.0-rc1 manifests"
-  if [ "$LEZ_TAG" = v0.4.0 ]; then
+  if [ "$LEZ_TAG" = v0.4.0 ] || [ "$LEZ_TAG" = v0.4.1 ]; then
     touch "$SELECT_MARK"
     SELECTED=1
-    run_logged "select LEZ v0.4.0 for the guests, the sequencer and the driver (lez/scripts/lez-select.sh)" \
-      bash "$REPO/lez/scripts/lez-select.sh" v0.4.0
-    guests_of="LEZ v0.4.0 selected"
+    run_logged "select LEZ $LEZ_TAG for the guests, the sequencer and the driver (lez/scripts/lez-select.sh)" \
+      bash "$REPO/lez/scripts/lez-select.sh" "$LEZ_TAG"
+    guests_of="LEZ $LEZ_TAG selected"
   fi
   run_logged "build: the guest programs (lez methods; $guests_of)" \
     bash -c 'cd "$1/lez" && RISC0_BUILD_LOCKED=1 RUSTC_WRAPPER="$1/scripts/guest-rustc" cargo build -p methods --locked' _ "$REPO"
@@ -317,10 +326,12 @@ stage_run() {
   export FERRATA_PROGRAM_BIN="$program" FERRATA_SCRIPTED_BIN="$scripted"
   export FERRATA_LIVE_DRIVER_EXTRA="--consumer-bin $consumer --fresh-checkpoint $FRESH/checkpoint --fresh-attest $FRESH/attest"
   export FERRATA_LIVE_PHASES="$phases" FERRATA_LIVE_OUT="$RECORDS"
-  # Each phase's cap. On LEZ v0.4.0 fresh-private proves twice for real (the pending credit, then AttestPrivately: 668 s
-  # and 1,070 s on the build box, e2e/runs/ci-sequencer-attest-v040/), where one such proof took 2,927 s on GitHub's
-  # 4-core runner (run 45333224944): 8,400 s for two, within the v0.4.0 job's run step of 170 minutes.
-  local cap=5400; [ "$LEZ_TAG" = v0.4.0 ] && cap=8400
+  # Each phase's cap. On LEZ v0.4.0 and v0.4.1 (which keeps it) fresh-private proves twice for real (the pending credit,
+  # then AttestPrivately: 668 s and 1,070 s on the build box, e2e/runs/ci-sequencer-attest-v040/), where one such proof
+  # took 2,927 s on GitHub's 4-core runner (run 45333224944): 8,400 s for two, within the v0.4.0 job's run step of
+  # 170 minutes.
+  local cap=5400
+  case "$LEZ_TAG" in v0.4.0|v0.4.1) cap=8400 ;; esac
   export FERRATA_LIVE_PHASE_SECONDS="${FERRATA_LIVE_PHASE_SECONDS:-$cap}"
   rm -rf "$RECORDS"
   say "== run: LEZ $LEZ_TAG's sequencer (standalone: its mock Bedrock, no Logos Blockchain node), blocks every 3 s; phases: $phases (each at most $FERRATA_LIVE_PHASE_SECONDS s)"
@@ -392,9 +403,11 @@ PY
   # skip), and the summary then says the run is incomplete.
   local private=0 private_applied
   if [ -n "${GITHUB_ACTIONS:-}" ] || grep -q fresh-private "$OUT/phases.txt" 2> /dev/null; then private=1; fi
-  # On LEZ v0.4.0 the private account's genesis credit is pending, not in its note: before AttestPrivately the driver
-  # receives it with a transaction of its own, proven for real (lez/live/driver/src/private.rs receive_native_credits).
-  private_applied="$private"; [ "$LEZ_TAG" = v0.4.0 ] && private_applied=$(( 2 * private ))
+  # On LEZ v0.4.0 and v0.4.1 (which keeps it) the private account's genesis credit is pending, not in its note: before
+  # AttestPrivately the driver receives it with a transaction of its own, proven for real (lez/live/driver/src/
+  # private.rs receive_native_credits).
+  private_applied="$private"
+  case "$LEZ_TAG" in v0.4.0|v0.4.1) private_applied=$(( 2 * private )) ;; esac
   # Exact counts, phase by phase: deploy 20 (the program twice in 8 transactions, scripted in 4), fresh-follow 6 + 5
   # per period update (Init in 3; each update Open, Miller, two adoption parts, Finish; the finality update Open, Miller,
   # Finish), fresh-scenarios 23 applied, 16 refused, 2 reverted, fresh-consume 12 applied (the consumer's deployment in
@@ -421,7 +434,7 @@ PY
   for p in $periods; do want "fresh A period $p update Finish (step 3)" applied; done
   want "fresh A finality update Finish (step 3)" applied
   # The scenarios, by name.
-  if [ "$LEZ_TAG" = v0.4.0 ]; then   # the detour declares rc's 2,000,000 itself there (lez/live/driver DETOUR_GAS_STEP)
+  if [ "$LEZ_TAG" = v0.4.0 ] || [ "$LEZ_TAG" = v0.4.1 ]; then   # the detour declares rc's 2,000,000 itself there (lez/live/driver DETOUR_GAS_STEP)
     want "fresh twin Init adopt 1/2 with a 2,000,000 gas limit (the release candidates' wallet default)" reverted
   else
     want "fresh twin Init adopt 1/2 with the wallet's default gas limit" reverted
@@ -445,19 +458,21 @@ PY
   want "fresh consumer Claim again (replay)" refused 223
   if [ "$private" = 1 ]; then
     want "fresh private attestation (consumer AttestPrivately), real proof" applied
-    if [ "$LEZ_TAG" = v0.4.0 ]; then   # the pending credit received first, once, applied (its name carries the account)
+    if [ "$LEZ_TAG" = v0.4.0 ] || [ "$LEZ_TAG" = v0.4.1 ]; then   # the pending credit received first, once, applied (its name carries the account)
       n="$(awk -F'\t' 'NR > 1 && $1 == "fresh-private" && index($2, "receive a pending credit of ") == 1 && $6 == "applied"' "$RECORDS/run.tsv" | wc -l)"
-      exactly "fresh-private: the pending credit received (v0.4.0), applied" "$n" 1
+      exactly "fresh-private: the pending credit received (v0.4.0 and v0.4.1), applied" "$n" 1
     fi
   else
     echo "  NOTE: the private attestation was left out (FERRATA_CI_PRIVATE=skip, a local run): this run is incomplete" >&2
   fi
-  # The images: the final programs of docs/image-ids.md, as the sequencer's loader recorded them. On LEZ v0.4.0, whose
-  # images docs/image-ids.md does not list yet, the ones r0vm computed for the guests built in stage build (guest-ids.tsv).
+  # The images: the final programs of docs/image-ids.md, as the sequencer's loader recorded them. On LEZ v0.4.0 and
+  # v0.4.1, whose images docs/image-ids.md's first table does not list, the ones r0vm computed for the guests built in
+  # stage build (guest-ids.tsv; v0.4.1's own table is lez/results/v0.4.1/ids-v0.4.1.tsv, which the lez-041-guests job
+  # diffs a fresh build with).
   local name doc got src="docs/image-ids.md"
-  [ "$LEZ_TAG" = v0.4.0 ] && src="this run's v0.4.0 build (guest-ids.tsv)"
+  case "$LEZ_TAG" in v0.4.0|v0.4.1) src="this run's $LEZ_TAG build (guest-ids.tsv)" ;; esac
   for name in main:ferrata_lez twin:ferrata_lez scripted:scripted consumer:ferrata_consumer; do
-    if [ "$LEZ_TAG" = v0.4.0 ]; then
+    if [ "$LEZ_TAG" = v0.4.0 ] || [ "$LEZ_TAG" = v0.4.1 ]; then
       doc="$(awk -F'\t' -v n="${name#*:}" '$1 == n { print $2 }' "$OUT/guest-ids.tsv" 2>/dev/null)"
     else
       doc="$(doc_image "${name#*:}")"
@@ -467,6 +482,20 @@ PY
       || { echo "  MISSING: ${name%%:*} deployed as ${name#*:} of $src (0x$doc), got ${got:-none}" >&2; fail=1; }
   done
   check "the consumer deployed through the loader (its header and every segment applied)" consumer_deployed "$RECORDS"
+  # On LEZ v0.4.1 the chain's signatures bind its zone (LEZ #1168), so the record names the chain it ran on: the
+  # sequencer's tag and commit (records/environment.md, from the selected tree), the channel whose zone the driver
+  # replayed genesis in (records/channel-id.txt, which its verify reads back), and — when the private phase ran — the
+  # zone id the wallet's transcript asked the sequencer for (getZoneId, which only v0.4.1 serves).
+  if [ "$LEZ_TAG" = v0.4.1 ]; then
+    check "the run's LEZ is v0.4.1 at its tag's commit (records/environment.md)" \
+      grep -q '^- LEZ: v0.4.1, commit 347821138182b9daf09b5a8472ef003d959f51b2, source tree unmodified$' "$RECORDS/environment.md"
+    check "the channel id of the chain the driver followed (records/channel-id.txt, 32 bytes in hex)" \
+      bash -c 'read -r x < "$1"; [[ "$x" =~ ^[0-9a-f]{64}$ ]]' _ "$RECORDS/channel-id.txt"
+    if [ "$private" = 1 ]; then
+      check "the private transcript asked the sequencer its zone id (getZoneId)" \
+        grep -q '"method":"getZoneId"' "$RECORDS/private/attest/rpc-transcript.jsonl"
+    fi
+  fi
   # A at the finality update's block, with the second provider's root.
   local want_slot want_root inst
   want_slot="$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1]))["finalizedSlot"])' "$FRESH/check.json")"

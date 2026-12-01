@@ -87,6 +87,8 @@ check "toolchains: rc3 takes LEZ's home and its r0vm 3.0.5 on PATH, no RISC0_SER
   test "$(toolchains_of v0.4.0-rc3)" = "$T/lez|unset|$T/lez/extensions/v3.0.5-cargo-risczero-x86_64-unknown-linux-gnu"
 check "toolchains: v0.4.0 keeps LEZ's guest home, takes r0vm 3.1.0 from ~/.risc0 (RISC0_SERVER_PATH, PATH)" \
   test "$(toolchains_of v0.4.0)" = "$T/lez|$T/home/.risc0/extensions/v3.1.0-cargo-risczero-x86_64-unknown-linux-gnu/r0vm|$T/home/.risc0/extensions/v3.1.0-cargo-risczero-x86_64-unknown-linux-gnu"
+check "toolchains: v0.4.1 takes r0vm 3.1.0 exactly as v0.4.0 (it shares its RISC Zero generation)" \
+  test "$(toolchains_of v0.4.1)" = "$(toolchains_of v0.4.0)"
 rm -rf "$T/home/.risc0"
 check "toolchains: v0.4.0 without an r0vm 3.1.0 stops" bash -c 'case "$1" in die:*3.1.0*) exit 0 ;; *) exit 1 ;; esac' _ "$(toolchains_of v0.4.0)"
 
@@ -188,6 +190,23 @@ check "attest v0.4.0: without the pending credit's row it fails" not stage_check
   "awk -F'\t' '!(\$1 == \"fresh-private\" && index(\$2, \"receive a pending credit of \") == 1)' records/run.tsv > x && mv x records/run.tsv"
 check "attest v0.4.0: AttestPrivately refused fails it" not stage_check40 private-refused \
   "awk -F'\t' -v OFS='\t' '\$2 == \"fresh private attestation (consumer AttestPrivately), real proof\" { \$6 = \"refused\"; \$7 = 1 } 1' records/run.tsv > x && mv x records/run.tsv"
+# A v0.4.1 run's check holds its record to the run's tag and the chain's zone (LEZ #1168): the v0.4.0 box record, run
+# as v0.4.1, fails on all three (its environment.md names LEZ v0.4.0; the driver of a v0.4.0 run writes no
+# channel-id.txt, and its transcript never asked getZoneId). No v0.4.1 record exists yet: a passing one is the job's
+# first run's (the NOTES say the commands).
+stage_check41() { # NAME CHANGE
+  local d=$S/checks/v041-$1; rm -rf "$d"; mkdir -p "$S/checks"; cp -r "$V40" "$d"; (cd "$d" && eval "$2")
+  env -u GITHUB_ACTIONS -u GITHUB_STEP_SUMMARY FERRATA_CI_NOW="$V40_NOW" FERRATA_CI_LEZ_TAG=v0.4.1 \
+    bash "$here/sequencer-attest.sh" "$d" check > "$d.log" 2>&1
+}
+check "attest v0.4.1: a v0.4.0 record does not pass it (its environment.md names another LEZ)" not stage_check41 v040-record ':'
+check "attest v0.4.1: what fails it says the tag, the channel id and the zone id, each" \
+  bash -c 'for w in "MISSING: the run.s LEZ is v0.4.1" "MISSING: the channel id" "MISSING: the private transcript"; do grep -q "$w" "$1" || exit 1; done' _ "$S/checks/v041-v040-record.log"
+check "attest v0.4.1: with the tag's line, the channel id and a getZoneId transcript it holds (the rest is v0.4.0's check, which the record passes)" \
+  stage_check41 forged-v041 \
+  "sed -i 's/^- LEZ: v0.4.0, commit a255b42c0fc80d1cb219454a3a1f5ec3b5d92115, source tree unmodified\$/- LEZ: v0.4.1, commit 347821138182b9daf09b5a8472ef003d959f51b2, source tree unmodified/' records/environment.md
+   printf '%s' 63a6c0e5dc38b74e26c1b4d5e6d37b1b1b0f8bf5c9bf3c68b1d1a26a1c94a9f6 > records/channel-id.txt
+   grep -m1 '\"method\":\"getPublications\"' records/private/attest/rpc-transcript.jsonl | sed 's/getPublications/getZoneId/' >> records/private/attest/rpc-transcript.jsonl"
 check "roundtrip: the box record passes its check" stage_check roundtrip as-recorded -- ':'
 check "roundtrip: a burn FAILED line beside its ok line fails it" not stage_check roundtrip burn-failed-and-ok -- \
   "awk -F'\t' -v OFS='\t' '\$1 == \"burn\" { print \"burn\", \"FAILED\", 180, \"not in a block after 3 min\" } 1' run/steps.tsv > x && mv x run/steps.tsv"
@@ -204,9 +223,23 @@ check "roundtrip: the replayed release accepted fails it" not stage_check roundt
 check "roundtrip: the release short-paid fails it" not stage_check roundtrip short-paid -- \
   "$(declare -f set_json); set_json run/facts.json release.recipientBalanceWei '\"996000000000000\"'"
 
+# cli/v040/roundtrip.sh installs the tag's zone-reading wrapper as TOOLS/ci_zone: ci-zone-040.sh (v0.4.0, unmodified
+# since the recorded run whose tools.sha256 names it) runs the ci_zone_040 beside it, ci-zone-041.sh (v0.4.1) the
+# ci_zone_041; each refuses without its binary.
+Z=$S/ci-zone; rm -rf "$Z"; mkdir -p "$Z"
+for b in ci_zone_040 ci_zone_041; do printf '#!/bin/sh\necho "%s $*"\n' "$b" > "$Z/$b"; chmod +x "$Z/$b"; done
+install -m 755 "$repo/cli/v040/ci-zone-040.sh" "$Z/ci040"
+install -m 755 "$repo/cli/v040/ci-zone-041.sh" "$Z/ci041"
+check "ci-zone-040 (v0.4.0): runs the ci_zone_040 beside it" test "$("$Z/ci040" genesis --identity x)" = "ci_zone_040 genesis --identity x"
+check "ci-zone-041 (v0.4.1): runs the ci_zone_041 beside it" test "$("$Z/ci041" genesis --identity x)" = "ci_zone_041 genesis --identity x"
+rm -f "$Z/ci_zone_041"
+check "ci-zone-041: without its binary beside it, it refuses" not "$Z/ci041" genesis
+
 # The round trip's choices that depend on the LEZ tag (the hook's rt_tag_choices): on the release candidates the rows,
 # the deposit and ci_zone as before v0.4.0, whatever FERRATA_CI_CHECKPOINT_ROW says; on v0.4.0 its own (review round 2,
 # M6: an ungated read of that variable on rc passed every test here before).
+# rt_tag_choices names the v0.4.1 guests' table through $REPO (the hook's own variable); give it the repository.
+export REPO="$repo"
 eval "$(sed -n '/^rt_tag_choices() {$/,/^}$/p' "$here/sequencer-roundtrip-hook.sh")"
 tag_choices_are() {
   ( if [ -n "$1" ]; then export LEZ_TAG=$1; else unset LEZ_TAG; fi
@@ -239,6 +272,25 @@ done
 check "round trip on v0.4.0 with checkpoint_b_31 (the default): FerrataVault, no prover" vault_choices_are v0.4.0 "" "FerrataVault 0"
 check "round trip on v0.4.0 with the post-F-1 checkpoint_b_lez040: FerrataVaultV040 and a prover in the checkpoint's input" \
   vault_choices_are v0.4.0 checkpoint_b_lez040 "FerrataVaultV040 1"
+# v0.4.1 (released 30 Nov 2026): the plain rows (of lez/results/v0.4.1/ids-v0.4.1.tsv, not docs/image-ids.md's rc1
+# rows of the same names), the post-F-1 rule (B) guest by default, the deposit and ci_zone as on v0.4.0.
+check "round trip on v0.4.1: the plain rows, checkpoint_b_lez040 by default, the deposit names the sequencer, ci_zone in the LEZ home" \
+  tag_choices_are v0.4.1 "" "ferrata_lez ferrata_bridge checkpoint_b_lez040 1 1"
+check "round trip on v0.4.1: FERRATA_CI_CHECKPOINT_ROW names the rule (B) guest" \
+  tag_choices_are v0.4.1 checkpoint_b_040 "ferrata_lez ferrata_bridge checkpoint_b_040 1 1"
+check "round trip on v0.4.1 (its default checkpoint_b_lez040): FerrataVaultV040 and a prover in the checkpoint's input" \
+  vault_choices_are v0.4.1 "" "FerrataVaultV040 1"
+# expected_id: on v0.4.1 the LEZ guests' rows come from lez/results/v0.4.1/ids-v0.4.1.tsv; a row that table has not
+# (checkpoint_b_lez040, release_31) falls back to docs/image-ids.md, and the earlier tags never read the table.
+REPO="$repo"; export REPO
+eval "$(grep '^docs_id() {' "$here/sequencer-roundtrip-hook.sh")"
+eval "$(sed -n '/^expected_id() {$/,/^}$/p' "$here/sequencer-roundtrip-hook.sh")"
+V041_LEZ=0x$(awk -F'\t' '$1 == "ferrata_lez" { sub(/^0x/, "", $2); print $2 }' "$repo/lez/results/v0.4.1/ids-v0.4.1.tsv")
+expected_id_of() { ( if [ -n "$1" ]; then export LEZ_TAG=$1; else unset LEZ_TAG; fi; rt_tag_choices; expected_id "$2" ); }
+check "expected_id on v0.4.1: ferrata_lez is the v0.4.1 table's own id, not docs/image-ids.md's rc1 row" \
+  test "$(expected_id_of v0.4.1 ferrata_lez)" = "$V041_LEZ" -a "$(expected_id_of v0.4.1 ferrata_lez)" != "$(expected_id_of "" ferrata_lez)"
+check "expected_id on v0.4.1: a row the v0.4.1 table has not falls back to docs/image-ids.md (checkpoint_b_lez040)" \
+  test "$(expected_id_of v0.4.1 checkpoint_b_lez040)" = "$(expected_id_of v0.4.0-rc1 checkpoint_b_lez040)"
 # Nothing else in the hook reads the tag, but the zone genesis note.
 check "the round trip hook reads LEZ_TAG only in rt_tag_choices and its genesis note" \
   test "$(sed '/^rt_tag_choices() {$/,/^}$/d' "$here/sequencer-roundtrip-hook.sh" | grep -v '^ *#' | grep -c 'LEZ_TAG')" = 1

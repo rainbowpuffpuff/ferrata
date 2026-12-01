@@ -72,7 +72,9 @@ touch "$LOG"
 trap 'scrub_paths "$OUT" "$BESIDE" "$HOME" "$REPO"' EXIT
 
 # The LEZ tag of the sequencer, the crown driver and the tool: v0.4.0-rc1 in CI; e2e/rc3-roundtrip/run.sh runs the same
-# round trip against v0.4.0-rc3 (FERRATA_CI_LEZ_TAG), with tools it builds itself (only the run, check and summary stages).
+# round trip against v0.4.0-rc3 (FERRATA_CI_LEZ_TAG), with tools it builds itself (only the run, check and summary
+# stages), and cli/v040/roundtrip.sh against v0.4.0 or v0.4.1 (FERRATA_CI_LEZ_TAG, the bundle's tag; v0.4.1 shares
+# v0.4.0's generation: r0vm 3.1.0 below).
 export LEZ_TAG="${FERRATA_CI_LEZ_TAG:-v0.4.0-rc1}"
 # One scratch directory beside the repository, and one target directory in it for LEZ's sequencer, crown-driver and
 # cli/: they build LEZ v0.4.0-rc1's crates from the same sources, which cargo then shares.
@@ -187,8 +189,9 @@ stage_run() {
   # in ~/risc0-home-lez, which lez/live/env.sh does not look for; ~/.risc0 holds 3.1.0 for bridge/ and checkpoint/).
   export RISC0_HOME="$LH"
   local r0vm
-  if [ "$LEZ_TAG" = v0.4.0 ]; then
-    # LEZ v0.4.0's crates are on risc0-zkvm 3.1.0 (LEZ PR 1124), as scripts/ci/sequencer-attest.sh finds it.
+  if [ "$LEZ_TAG" = v0.4.0 ] || [ "$LEZ_TAG" = v0.4.1 ]; then
+    # LEZ v0.4.0's and v0.4.1's crates are on risc0-zkvm 3.1.0 (LEZ PR 1124; v0.4.1 keeps it), as
+    # scripts/ci/sequencer-attest.sh finds it.
     r0vm="$(r0vm_of "$LH" 3.1.0 || r0vm_of "$HOME/.risc0" 3.1.0)" \
       || die "no r0vm 3.1.0 in $LH, $HOME/.risc0 or on PATH (scripts/ci/install-risc0.sh)"
     export RISC0_SERVER_PATH="$r0vm"

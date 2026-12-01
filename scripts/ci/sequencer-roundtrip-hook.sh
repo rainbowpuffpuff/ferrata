@@ -98,25 +98,41 @@ pass_time() { cast rpc evm_increaseTime "$1" --rpc-url "$RPC" > /dev/null && cas
 call() { cast call "$VAULT" "$@" --rpc-url "$RPC"; }
 docs_id() { python3 -I -c 'import re, sys; m = re.search(r"`" + re.escape(sys.argv[2]) + r"` \| `(0x[0-9a-f]{64})`", open(sys.argv[1]).read()); print(m.group(1) if m else "")' "$REPO/docs/image-ids.md" "$1"; }
 image_id() { "$B/ferrata-e2e" image-id "$1" 2>/dev/null | grep -o -E '0x[0-9a-f]{64}' | head -n 1; }
+# The image id a program's row names: docs/image-ids.md's, except the LEZ guests of a v0.4.1 round trip, whose rows
+# (ferrata_lez, ferrata_bridge — the same names docs/image-ids.md gives the release candidates' builds) are
+# lez/results/v0.4.1/ids-v0.4.1.tsv's (rt_tag_choices sets LEZ_IDS). Rows that table does not have (checkpoint_b_lez040,
+# release_31) fall back to docs/image-ids.md, whose guests are not rebuilt for v0.4.1.
+expected_id() {
+  local v=""
+  [ -n "${LEZ_IDS:-}" ] && v="$(awk -F'\t' -v n="$1" '$1 == n { print $2; exit }' "$LEZ_IDS")"
+  [ -n "$v" ] || v="$(docs_id "$1")"
+  echo "$v"
+}
 # What depends on the run's LEZ tag (LEZ_TAG; unset: the release candidate rc1), in one function so that
 # scripts/ci/test-sequencer-records.sh holds the release candidates' choices to what they were before v0.4.0 (review
-# round 2, M6): the programs' docs/image-ids.md rows (on v0.4.0 the `*_040` builds, cli/v040/roundtrip.sh), the rule (B)
-# guest's row (checkpoint_b_31, whose parser reads the release candidates' blocks; on v0.4.0 FERRATA_CI_CHECKPOINT_ROW
-# may name the guest built with checkpoint-core's lez-0-4-0 parser), whether the deposit names the sequencer (a v0.4.0
-# ferrata reads the network's LEZ before a deposit, which commits to an account of its key tree, and sends none without
-# one) and whether ci_zone finds its r0vm in the LEZ home (ci_zone is built on LEZ v0.4.0-rc1's crates, RISC Zero
-# 3.0.5, whatever the tag; a v0.4.0 run's r0vm is 3.1.0, RISC0_SERVER_PATH).
+# round 2, M6): the programs' docs/image-ids.md rows (on v0.4.0 the `*_040` builds, cli/v040/roundtrip.sh; on v0.4.1
+# the plain rows of lez/results/v0.4.1/ids-v0.4.1.tsv, read by expected_id), the rule (B) guest's row (checkpoint_b_31,
+# whose parser reads the release candidates' blocks; on v0.4.0 FERRATA_CI_CHECKPOINT_ROW may name the guest built with
+# checkpoint-core's lez-0-4-0 parser, and a v0.4.1 round trip always takes that guest, checkpoint_b_lez040, since
+# v0.4.1's blocks encode as v0.4.0's), whether the deposit names the sequencer (a v0.4.0 ferrata reads the network's
+# LEZ before a deposit, which commits to an account of its key tree, and sends none without one; v0.4.1's does, its
+# lez-041 feature implying lez-040) and whether ci_zone finds its r0vm in the LEZ home (the release candidates' ci_zone
+# is built on LEZ v0.4.0-rc1's crates, RISC Zero 3.0.5, whatever the tag; a v0.4.0 or v0.4.1 run's is 3.1.0,
+# RISC0_SERVER_PATH).
 # The post-F-1 rule (B) guest (checkpoint_b_lez040, internal review F-1) reads the checkpoint-fee recipient after the
 # rule's input and commits it as journal word 17: its input names a prover (ci_zone_040 --prover) and only
 # FerrataVaultV040 takes its 18-word journal (VAULT_CONTRACT, DeployVault's FERRATA_VAULT_CONTRACT); every other guest
 # keeps FerrataVault v5's 17 words.
 rt_tag_choices() {
-  if [ "${LEZ_TAG:-}" = v0.4.0 ]; then
+  if [ "${LEZ_TAG:-}" = v0.4.1 ]; then
+    ATTEST_ROW=ferrata_lez; BRIDGE_DEFAULT=ferrata_bridge; CPB_ROW="${FERRATA_CI_CHECKPOINT_ROW:-checkpoint_b_lez040}"
+    DEPOSIT_NAMES_SEQUENCER=1; CI_ZONE_IN_LEZ_HOME=1; LEZ_IDS="$REPO/lez/results/v0.4.1/ids-v0.4.1.tsv"
+  elif [ "${LEZ_TAG:-}" = v0.4.0 ]; then
     ATTEST_ROW=ferrata_lez_040; BRIDGE_DEFAULT=ferrata_bridge_040; CPB_ROW="${FERRATA_CI_CHECKPOINT_ROW:-checkpoint_b_31}"
-    DEPOSIT_NAMES_SEQUENCER=1; CI_ZONE_IN_LEZ_HOME=1
+    DEPOSIT_NAMES_SEQUENCER=1; CI_ZONE_IN_LEZ_HOME=1; LEZ_IDS=
   else
     ATTEST_ROW=ferrata_lez; BRIDGE_DEFAULT=ferrata_bridge_lezfee; CPB_ROW=checkpoint_b_31
-    DEPOSIT_NAMES_SEQUENCER=; CI_ZONE_IN_LEZ_HOME=
+    DEPOSIT_NAMES_SEQUENCER=; CI_ZONE_IN_LEZ_HOME=; LEZ_IDS=
   fi
   if [ "$CPB_ROW" = checkpoint_b_lez040 ]; then VAULT_CONTRACT=FerrataVaultV040; PROVER_IN_JOURNAL=1
   else VAULT_CONTRACT=FerrataVault; PROVER_IN_JOURNAL=; fi
@@ -198,12 +214,12 @@ D=(--program-bin "$B/ferrata_lez.bin" --bridge-bin "$B/ferrata_bridge.bin" --rpc
 SA="$W/session-a.json"; cp "$SA" "$R/lez/session-a.json"
 ATTEST="$(jq -r .attestation.account "$SA")"; BRIDGE="$(jq -r .bridge.header "$SA")"
 # The programs' rows: rt_tag_choices (ATTEST_ROW, BRIDGE_DEFAULT).
-[ "$(jq -r .attestation.imageId "$SA")" = "$(docs_id "$ATTEST_ROW")" ] || die "the attestation program is not docs/image-ids.md's $ATTEST_ROW"
+[ "$(jq -r .attestation.imageId "$SA")" = "$(expected_id "$ATTEST_ROW")" ] || die "the attestation program is not the run's $ATTEST_ROW row (rt_tag_choices)"
 # FERRATA_CI_BRIDGE_ROW: the docs/image-ids.md row the deployed bridge program must be (CI: this tree's; a rehearsal of
 # the test network's program sets ferrata_bridge_b1 and puts that binary in place: e2e/rc3-roundtrip/run.sh).
 BRIDGE_ROW="${FERRATA_CI_BRIDGE_ROW:-$BRIDGE_DEFAULT}"
-[ -n "$(docs_id "$BRIDGE_ROW")" ] || die "docs/image-ids.md has no row $BRIDGE_ROW"
-[ "$(jq -r .bridge.imageId "$SA")" = "$(docs_id "$BRIDGE_ROW")" ] || die "the bridge program is not docs/image-ids.md's $BRIDGE_ROW"
+[ -n "$(expected_id "$BRIDGE_ROW")" ] || die "no row $BRIDGE_ROW of the run's image-id tables"
+[ "$(jq -r .bridge.imageId "$SA")" = "$(expected_id "$BRIDGE_ROW")" ] || die "the bridge program is not the run's $BRIDGE_ROW row (rt_tag_choices)"
 ok "attestation program $(jq -r .attestation.imageId "$SA" | cut -c1-12)… and bridge program $(jq -r .bridge.imageId "$SA" | cut -c1-12)… deployed through LEZ's loader; stand-in instance $(jq -r .instance.id "$SA" | cut -c1-12)… (bootstrap slot $STAND_IN_SLOT); zone tip $(jq -r .tip.id "$SA")"
 
 # ---- the vault on the fork -----------------------------------------------------------------------------------------
@@ -222,7 +238,7 @@ GS="$(jq -r .genesisState "$W/ci-genesis.json")"
 CPB_ID="$(image_id "$B/checkpoint_b.bin")"; REL_ID="$(image_id "$B/release.bin")"
 [ -n "$CPB_ID" ] && [ -n "$REL_ID" ] || die "ferrata-e2e image-id"
 # The rule (B) guest's docs/image-ids.md row: rt_tag_choices (CPB_ROW).
-[ "$CPB_ID" = "$(docs_id "$CPB_ROW")" ] && [ "$REL_ID" = "$(docs_id release_31)" ] || die "the guests built are not docs/image-ids.md's $CPB_ROW and release_31 ($CPB_ID, $REL_ID)"
+[ "$CPB_ID" = "$(expected_id "$CPB_ROW")" ] && [ "$REL_ID" = "$(expected_id release_31)" ] || die "the guests built are not the run's $CPB_ROW and release_31 rows ($CPB_ID, $REL_ID)"
 FROM="$(cast block-number --rpc-url "$RPC")"
 jq -n --arg c "$CID" --arg g "$GS" --arg a "$(docs_id checkpoint_31)" --arg b "$CPB_ID" --arg r "$REL_ID" \
   --arg z 0x0000000000000000000000000000000000000000000000000000000000000000 \
