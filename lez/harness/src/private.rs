@@ -13,6 +13,8 @@ use fee_core::BlockFeeSummary;
 use ferrata_lez_wire::{attest::Attestation, Message};
 #[cfg(feature = "lez-040")]
 use lee::test_utils::{privacy_witness_for, TestSigner};
+#[cfg(feature = "lez-041")]
+use lee::test_utils::privacy_witness_for_zone;
 use lee::{
     privacy_preserving_transaction::{circuit::ProgramCatalog, Message as PrivateMessage, WitnessSet},
     test_utils::{no_seal, update_witness, TestPrivateKeys},
@@ -473,6 +475,10 @@ impl Chain {
         let nonces = BTreeMap::from([(payer.account_id(), self.state.get_account_by_id(payer.account_id()).nonce)]);
         let mut message = PrivateMessage::from_circuit_output(nonces, output);
         message.fee = Some(fee);
+        // From v0.4.1 (LEZ #1168) the payer's signature is bound to the state's zone, which is at hand here.
+        #[cfg(feature = "lez-041")]
+        let witness_set = privacy_witness_for_zone(&message, proof, &self.state.zone(), &[payer]);
+        #[cfg(not(feature = "lez-041"))]
         let witness_set = privacy_witness_for(&message, proof, &[payer]);
         Ok(PrivacyPreservingTransaction::new(message, witness_set))
     }

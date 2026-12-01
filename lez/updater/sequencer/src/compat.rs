@@ -70,10 +70,19 @@ pub fn sign(message: &PublicMessage, keys: &[&PrivateKey]) -> WitnessSet {
 
 /// The witness set of `message` signed by the key files' keys `keys`, each with its key at the nonce the message gives
 /// its account, rotating to the next nonce's Schnorr key (LEZ #1135).
-#[cfg(feature = "lez-040")]
+#[cfg(all(feature = "lez-040", not(feature = "lez-041")))]
 pub fn sign(message: &PublicMessage, keys: &[&PrivateKey]) -> WitnessSet {
     let secrets: Vec<_> = keys.iter().map(|key| secret(key)).collect();
     sign_secrets(message, &secrets.iter().collect::<Vec<_>>())
+}
+
+/// The witness set of `message` signed by the key files' keys `keys` for the zone `zone`: from v0.4.1 (LEZ #1168)
+/// every signature is bound to the zone its chain runs in, so the zone is an argument, never a default — a caller that
+/// cannot name its zone does not sign.
+#[cfg(feature = "lez-041")]
+pub fn sign(message: &PublicMessage, zone: &[u8; 32], keys: &[&PrivateKey]) -> WitnessSet {
+    let secrets: Vec<_> = keys.iter().map(|key| secret(key)).collect();
+    sign_secrets(message, zone, &secrets.iter().collect::<Vec<_>>())
 }
 
 /// The witness set of `message` signed by the payer alone.
@@ -83,12 +92,18 @@ pub fn sign_payer(message: &PublicMessage, payer: &PayerKey) -> WitnessSet {
 }
 
 /// The witness set of `message` signed by the payer alone (its key at its nonce in the message, LEZ #1135).
-#[cfg(feature = "lez-040")]
+#[cfg(all(feature = "lez-040", not(feature = "lez-041")))]
 pub fn sign_payer(message: &PublicMessage, payer: &PayerKey) -> WitnessSet {
     sign_secrets(message, &[payer])
 }
 
-#[cfg(feature = "lez-040")]
+/// The witness set of `message` signed by the payer alone for the zone `zone` (LEZ #1168).
+#[cfg(feature = "lez-041")]
+pub fn sign_payer(message: &PublicMessage, zone: &[u8; 32], payer: &PayerKey) -> WitnessSet {
+    sign_secrets(message, zone, &[payer])
+}
+
+#[cfg(all(feature = "lez-040", not(feature = "lez-041")))]
 fn sign_secrets(message: &PublicMessage, secrets: &[&lee::signature::PublicAccountSecret]) -> WitnessSet {
     use lee::signature::Signer;
     use lee_core::signing_key::KeyType;
@@ -101,6 +116,21 @@ fn sign_secrets(message: &PublicMessage, secrets: &[&lee::signature::PublicAccou
         })
         .collect();
     WitnessSet::sign(message, &signers)
+}
+
+#[cfg(feature = "lez-041")]
+fn sign_secrets(message: &PublicMessage, zone: &[u8; 32], secrets: &[&lee::signature::PublicAccountSecret]) -> WitnessSet {
+    use lee::signature::Signer;
+    use lee_core::signing_key::KeyType;
+    let signers: Vec<Signer> = secrets
+        .iter()
+        .map(|secret| {
+            let account = lee::signature::public_account_id(secret);
+            let nonce = *message.nonces.get(&account).expect("every signer has a nonce in the message");
+            Signer::new(secret, nonce, KeyType::Schnorr, KeyType::Schnorr)
+        })
+        .collect();
+    WitnessSet::sign(message, zone, &signers)
 }
 
 /// The wallet's identity of a public account known by its key, to credit it (with admission evidence if it is new).

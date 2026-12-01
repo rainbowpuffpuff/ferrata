@@ -61,7 +61,7 @@ pub fn sign(message: &PublicMessage, keys: &[&AccountKey]) -> WitnessSet {
 
 /// The witness set of `message` signed by `keys`, each with its key at the nonce the message gives its account,
 /// rotating to the next nonce's key of the same type (Schnorr, the only type of v0.4.0).
-#[cfg(feature = "lez-040")]
+#[cfg(all(feature = "lez-040", not(feature = "lez-041")))]
 pub fn sign(message: &PublicMessage, keys: &[&AccountKey]) -> WitnessSet {
     use lee::signature::Signer;
     use lee_core::signing_key::KeyType;
@@ -74,6 +74,29 @@ pub fn sign(message: &PublicMessage, keys: &[&AccountKey]) -> WitnessSet {
         })
         .collect();
     WitnessSet::sign(message, &signers)
+}
+
+/// The zone the harness's chain runs in on v0.4.1 (LEZ #1168): a fixed non-zero value, so a signer that forgets the
+/// zone and signs for LEZ's default zeros fails its tests instead of passing by accident.
+#[cfg(feature = "lez-041")]
+pub const ZONE: [u8; 32] = *b"ferrata harness zone: not zeros!";
+
+/// The witness set of `message` signed by `keys` for the zone `zone`: from v0.4.1 (LEZ #1168) every signature is
+/// bound to the zone its chain runs in, so the zone is an argument, never a default — a caller that cannot name its
+/// zone does not sign.
+#[cfg(feature = "lez-041")]
+pub fn sign(message: &PublicMessage, zone: &[u8; 32], keys: &[&AccountKey]) -> WitnessSet {
+    use lee::signature::Signer;
+    use lee_core::signing_key::KeyType;
+    let signers: Vec<Signer> = keys
+        .iter()
+        .map(|key| {
+            let account = account_of(key);
+            let nonce = *message.nonces.get(&account).expect("every signer has a nonce in the message");
+            Signer::new(key, nonce, KeyType::Schnorr, KeyType::Schnorr)
+        })
+        .collect();
+    WitnessSet::sign(message, zone, &signers)
 }
 
 /// The declared actors of a public message: bare actors on the release candidates.

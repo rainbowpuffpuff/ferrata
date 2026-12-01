@@ -427,6 +427,10 @@ fn settle_on(
     let fee = FeeDeclaration::new(payer, gas_limit, 0, u128::MAX >> 8);
     let nonces = BTreeMap::from([(payer, state.get_account_by_id(payer).nonce)]);
     let msg = PublicMessage::new(root, message.to_vec(), compat::declared(actors, [payer]), nonces, Some(fee), vec![]);
+    // From v0.4.1 (LEZ #1168) every signature is bound to the state's zone, which is at hand here.
+    #[cfg(feature = "lez-041")]
+    let witness_set = compat::sign(&msg, &state.zone(), &[&payer_key]);
+    #[cfg(not(feature = "lez-041"))]
     let witness_set = compat::sign(&msg, &[&payer_key]);
     let tx = PublicTransaction::new(msg, witness_set);
     let (transitions, _) = trace_public(&tx, &*state, gas_limit);
