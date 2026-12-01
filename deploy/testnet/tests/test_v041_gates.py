@@ -222,7 +222,8 @@ class PublisherPins(Temporary):
 
 class HostBinaries(Temporary):
     """host-binaries on v0.4.1: no clients' build record exists yet, so the gate fails naming it (NOT CHECKED without
-    --art) and never passes on v0.4.0's record; a record that appears is held to the v0.4.0 gate's own checks."""
+    --art) and never passes on v0.4.0's record; a record that appears is held to the v0.4.0 gate's own checks, on the
+    v0.4.1 script's own steps (V041_BUILD_STEPS, the host binaries' `hosts` among them)."""
 
     def stand_ins(self, art):
         art.mkdir(parents=True, exist_ok=True)
@@ -235,6 +236,74 @@ class HostBinaries(Temporary):
     def sha(self, path):
         import hashlib
         return hashlib.sha256(pathlib.Path(path).read_bytes()).hexdigest()
+
+    def gates_module(self):
+        """The gate itself, imported, to run one record check at a time (their `git` reads run on this repository,
+        whatever --root's tree holds)."""
+        import importlib.util
+        from unittest import mock
+        spec = importlib.util.spec_from_file_location("v040_gates_v041_under_test", GATES)
+        module = importlib.util.module_from_spec(spec)
+        with mock.patch.object(sys, "dont_write_bytecode", True):
+            spec.loader.exec_module(module)
+        return module
+
+    def head(self):
+        return subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True,
+                              check=True).stdout.strip()
+
+    def archive_sha256(self, commit):
+        """sha256 of this repository's `git archive --format=tar COMMIT`, as the gate's build_archive_problem runs it
+        (git's own variables left out, the settings that change an archive fixed on the command line)."""
+        import hashlib
+        h = hashlib.sha256()
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        env.update(GIT_ATTR_NOSYSTEM="1", GIT_NO_LAZY_FETCH="1", GIT_TERMINAL_PROMPT="0")
+        with subprocess.Popen(["git", "-c", "tar.umask=002", "-c", "core.autocrlf=false", "-c", "core.eol=lf",
+                               "-c", "core.attributesFile=" + os.devnull, "-c", "protocol.allow=never",
+                               "archive", "--format=tar", commit],
+                              cwd=ROOT, stdout=subprocess.PIPE, env=env) as p:
+            for chunk in iter(lambda: p.stdout.read(1 << 20), b""):
+                h.update(chunk)
+            self.assertEqual(p.wait(timeout=300), 0)
+        return h.hexdigest()
+
+    def record(self, t, art, commit=None, archive=None, steps=None):
+        """A v0.4.1 clients' record in cli/results/v041-box-builds-1/build.sh's own format, naming the stand-ins:
+        logs/steps.txt as that script's step lines end it (ALL PASSED), logs/info.log with its commit line, its
+        archive line and its build.sh sha256 line, logs/tests.log with the release-journal test passing, and both
+        records the gate reads (SHA256SUMS, lez/results/v0.4.1/host-binaries.sha256). The commit, the archive digest
+        and the script's sha256 are this tree's real values, so the checks that read them pass; the binaries are
+        stand-ins. `commit`, `archive` or `steps` override one part for the refusal cases."""
+        m = self.gates_module()
+        head = commit or self.head()
+        rec = t / "cli/results/v041-box-builds-1"
+        shutil.rmtree(rec, ignore_errors=True)
+        (rec / "logs").mkdir(parents=True)
+        shutil.copy(ROOT / "cli/results/v041-box-builds-1/build.sh", rec / "build.sh")
+        names = list(steps) if steps is not None else list(m.V041_BUILD_STEPS)
+        (rec / "logs/steps.txt").write_text("".join(f"{n} exit 0 1 s 00:00:00\n" for n in names) + "ALL PASSED\n")
+        (rec / "logs/info.log").write_text(
+            f"commit {head}\n"
+            f"src.tar sha256 {archive or self.archive_sha256(head)} (git get-tar-commit-id: {head})\n"
+            f"build.sh sha256 {self.sha(rec / 'build.sh')}\n"
+            "LEZ v0.4.1 347821138182b9daf09b5a8472ef003d959f51b2\n")
+        (rec / "logs/tests.log").write_text(
+            "     Running unittests src/lib.rs (target/debug/deps/ferrata_cli-55fca00d458b6b03)\n\n"
+            "running 1 tests\n"
+            "test flow::tests::a_release_input_gets_its_journal_beside_it_as_the_rc3_build_writes_it ... ok\n\n"
+            "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.01s\n\n"
+            "     Running tests/lez_version.rs (target/debug/deps/lez_version)\n\n"
+            "test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s\n\n"
+            "     Running tests/keys.rs (target/debug/deps/keys)\n\n"
+            "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s\n")
+        (rec / "SHA256SUMS").write_text("".join(
+            self.sha(art / b) + f"  ./tools-v041/{b}\n"
+            for b in ("ferrata", "ferrata-relayer", "ferrata-gasdrop", "seqnet-fund", "attest-monitor")))
+        hosts = t / "lez/results/v0.4.1/host-binaries.sha256"
+        hosts.parent.mkdir(parents=True, exist_ok=True)
+        hosts.write_text("".join(self.sha(art / b) + f"  {b}\n" for b in ("ferrata-day1", "ferrata-updater")))
+        return rec
 
     def test_not_checked_without_art(self):
         _, g = self.gates(ROOT, "--only", "host-binaries")
@@ -271,6 +340,82 @@ class HostBinaries(Temporary):
                      "logs/tests.log does not show"):
             self.assertIn(said, g["host-binaries"][1], said)
         self.assertIn("v041-box-builds-1", g["host-binaries"][1])
+
+    def test_the_committed_script_is_the_one_the_steps_name(self):
+        """cli/results/v041-box-builds-1/build.sh parses, and its invocation block runs exactly the steps the gate's
+        V041_BUILD_STEPS names, in its order — the record's steps.txt is held to what that script runs."""
+        m = self.gates_module()
+        script = ROOT / "cli/results/v041-box-builds-1/build.sh"
+        r = subprocess.run(["bash", "-n", str(script)], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        text = script.read_text()
+        tail = text[text.rindex("\nstep archive\n"):]   # its step-invocation block, at the end
+        self.assertEqual(re.findall(r"(?:^|; then )step (\S+?)[;\n]", tail, re.M), list(m.V041_BUILD_STEPS))
+        # the two records one run makes: the host binaries' sha256s in host-binaries.sha256's format (by file name)
+        self.assertIn("printf '%s  %s\\n' \"$sum\" \"$b\"", text)
+        for tool in ("ferrata-day1", "ferrata-updater", "attest-monitor", "ferrata", "ferrata-relayer",
+                     "ferrata-gasdrop", "seqnet-fund"):
+            self.assertIn(tool, text)
+        self.assertIn("347821138182b9daf09b5a8472ef003d959f51b2", text)
+
+    def test_a_record_in_the_scripts_format_passes_the_record_checks(self):
+        """A v0.4.1 record as the committed script writes it (steps.txt, the info step's commit line, the script's
+        own sha256, the release-journal test) passes every record check the gate runs on it; only the stand-in
+        binaries themselves are left to refuse."""
+        m = self.gates_module()
+        t = self.tree()
+        art = self.stand_ins(self.d / "art")
+        rec = self.record(t, art)
+        rel = os.path.relpath(rec / "SHA256SUMS", t)
+        for check, why in (("steps", m.build_steps_problem(str(t), rel, m.V041_BUILD_STEPS)),
+                           ("archive", m.build_archive_problem(str(t), rel)),
+                           ("script", m.build_script_problem(str(t), rel)),
+                           ("C-8", m.chain_pin_problem(str(t), rel)),
+                           ("release journal", m.release_journal_problem(str(t), self.sha(art / "ferrata"), None, rel))):
+            self.assertIsNone(why, (check, why))
+        _, g = self.gates(t, "--only", "host-binaries", "--art", str(art))
+        self.assertEqual(g["host-binaries"][0], "FAIL")   # the stand-ins are no builds and not executable
+        for said in ("logs/steps.txt does not show", "does not record the archive", "no build.sh sha256 line",
+                     "does not name the committed", "internal review C-8", "logs/tests.log does not show",
+                     "is not in cli/results/v041-box-builds-1/SHA256SUMS", "is not a recorded v0.4.1 build"):
+            self.assertNotIn(said, g["host-binaries"][1], said)
+        self.assertIn("no executable ferrata-day1", g["host-binaries"][1])   # the stand-ins, not the record
+
+    def test_the_host_binaries_record_alone_is_not_enough(self):
+        """lez/results/v0.4.1/host-binaries.sha256 naming every staged binary, and no clients' record: the record checks
+        (steps, archive, build.sh, C-8, the release-journal test) run on a clients' record only, so the gate fails
+        saying so rather than passing on checks it never ran."""
+        t = self.tree()
+        art = self.stand_ins(self.d / "art")
+        lines = [f"{self.sha(f)}  {f.name}" for f in sorted(art.iterdir()) if f.is_file()]
+        (t / "lez/results/v0.4.1/host-binaries.sha256").write_text("\n".join(lines) + "\n")
+        _, g = self.gates(t, "--only", "host-binaries", "--art", str(art))
+        self.assertEqual(g["host-binaries"][0], "FAIL")
+        self.assertIn("no LEZ v0.4.1 clients' build record (cli/results/v041-box-builds-*/SHA256SUMS)",
+                      g["host-binaries"][1])
+
+    def test_the_same_record_with_one_thing_wrong(self):
+        """The same record with its info.log naming a v0.4.0 commit (v040-box-builds-4's, where this tree's archive
+        belongs), a step missing from steps.txt (v0.4.0's seven, without the host binaries'), or a build.sh that is
+        not the one that ran: each is refused."""
+        t = self.tree()
+        art = self.stand_ins(self.d / "art")
+        v040 = (ROOT / "cli/results/v040-box-builds-4/logs/info.log").read_text().splitlines()[0].split()[1]
+        self.record(t, art, commit=v040, archive=self.archive_sha256(self.head()))
+        _, g = self.gates(t, "--only", "host-binaries", "--art", str(art))
+        self.assertIn(v040[:8], g["host-binaries"][1])
+        self.assertIn("git archive", g["host-binaries"][1])
+        m = self.gates_module()
+        self.record(t, art, steps=[n for n in m.V041_BUILD_STEPS if n != "hosts"])
+        _, g = self.gates(t, "--only", "host-binaries", "--art", str(art))
+        self.assertIn("logs/steps.txt does not show the build's steps ("
+                      + ", ".join(m.V041_BUILD_STEPS) + ")", g["host-binaries"][1])
+        # the committed build.sh is not the one whose sha256 info.log records
+        self.record(t, art)
+        (t / "cli/results/v041-box-builds-1/build.sh").write_text(
+            (ROOT / "cli/results/v041-box-builds-1/build.sh").read_text() + "# changed\n")
+        _, g = self.gates(t, "--only", "host-binaries", "--art", str(art))
+        self.assertIn("does not name the committed", g["host-binaries"][1])
 
 
 class PostF1Rehearsal(Temporary):

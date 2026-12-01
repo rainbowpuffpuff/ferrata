@@ -651,12 +651,18 @@ def chain_pin_problem(root, record=None):
 # other logs show.
 FERRATA_BUILD_STEPS = os.path.join(os.path.dirname(FERRATA_BUILD_RECORD), "logs/steps.txt")
 BUILD_STEPS = ("archive", "tools", "monitor", "stage", "tests", "info", "checks")
+# A v0.4.1 record's own steps: v0.4.0's seven and the host binaries' `hosts` (cli/results/v041-box-builds-1/build.sh
+# builds ferrata-day1 and ferrata-updater in the same run, so one run makes both records V041_HOST_RECORDS name), in
+# that script's order. The v0.4.1 gate holds a v0.4.1 record to these, never to v0.4.0's seven.
+V041_BUILD_STEPS = ("archive", "tools", "monitor", "hosts", "stage", "tests", "info", "checks")
 
 
-def build_steps_problem(root, record=None):
+def build_steps_problem(root, record=None, steps=BUILD_STEPS):
     """Whether the clients' build record's logs/steps.txt shows each build step, in order, exiting 0, then ALL PASSED.
 
-    `record` (a SHA256SUMS path) names the build record checked; the committed v0.4.0 one is the default.
+    `record` (a SHA256SUMS path) names the build record checked; the committed v0.4.0 one is the default. `steps` (a
+    tuple of step names) is what that record's build.sh must have run, each exiting 0: v0.4.0's BUILD_STEPS is the
+    default, and the v0.4.1 gate passes a v0.4.1 record V041_BUILD_STEPS (its own script's steps).
     """
     record = record or FERRATA_BUILD_RECORD
     steps_log = os.path.join(os.path.dirname(record), "logs/steps.txt")
@@ -664,11 +670,11 @@ def build_steps_problem(root, record=None):
         lines = [line.strip() for line in read(root, steps_log).splitlines() if line.strip()]
     except FileNotFoundError:
         lines = []
-    steps = [re.fullmatch(r"(\S+) exit (\d+) \d+ s \d\d:\d\d:\d\d", line) for line in lines[:-1]]
-    if lines[-1:] == ["ALL PASSED"] and all(steps) and tuple(m.group(1) for m in steps) == BUILD_STEPS \
-            and all(m.group(2) == "0" for m in steps):
+    ran = [re.fullmatch(r"(\S+) exit (\d+) \d+ s \d\d:\d\d:\d\d", line) for line in lines[:-1]]
+    if lines[-1:] == ["ALL PASSED"] and all(ran) and tuple(m.group(1) for m in ran) == steps \
+            and all(m.group(2) == "0" for m in ran):
         return None
-    return (f"{steps_log} does not show the build's steps ({', '.join(BUILD_STEPS)}) each exiting 0, then "
+    return (f"{steps_log} does not show the build's steps ({', '.join(steps)}) each exiting 0, then "
             "ALL PASSED: the record's build failed or skipped a step, or it has no step log")
 
 
@@ -1425,18 +1431,25 @@ def v041_host_records(root):
 
 def gate_host_binaries_041(root, a):
     """The v0.4.1 form: the staged binaries must be builds a committed v0.4.1 record names, and (once the redeploy
-    has made a clients' record) that record's own checks — its steps, its archive's commit, its build.sh, internal
-    review C-8 and the release-journal test, exactly as the v0.4.0 gate reads v040-box-builds-4 — must pass on it. No
+    has made a clients' record) that record's own checks — its steps (V041_BUILD_STEPS, its script's own: the host
+    binaries' `hosts` among them), its archive's commit, its build.sh, internal review C-8 and the release-journal
+    test, exactly as the v0.4.0 gate reads v040-box-builds-4 — must pass on it. No
     v0.4.1 record exists yet, so the gate FAILs (or is NOT CHECKED without --art) naming what is missing; a v0.4.0
     record never stands for v0.4.1's builds."""
     records = v041_host_records(root)
-    clients = sorted(glob.glob(os.path.join(root, V041_HOST_RECORDS[0])))
+    # by the record's number (v041-box-builds-10 after -9), the last of several taken, as the v0.4.0 gate takes -4
+    clients = sorted(glob.glob(os.path.join(root, V041_HOST_RECORDS[0])),
+                     key=lambda p: int(re.search(r"v041-box-builds-(\d+)", p).group(1))
+                     if re.search(r"v041-box-builds-(\d+)", p) else -1)
     missing = ("no LEZ v0.4.1 clients' build record is committed (" + ", ".join(V041_HOST_RECORDS) + "): build the "
                "clients with LEZ v0.4.1 selected and record their build as the v0.4.0 redeploy's were "
                "(cli/results/v040-box-builds-4/README.md); a v0.4.0 record cannot stand for v0.4.1's builds")
     if not a.art:
         return "NOT CHECKED", "give --art DIR (the v0.4.1 host binaries); " + missing
     problems = [missing] if not records else []
+    if records and not clients:   # the host binaries' record alone runs none of the record checks below: not enough
+        problems.append("no LEZ v0.4.1 clients' build record (" + V041_HOST_RECORDS[0] + "): the build's own checks "
+                        "(its steps, archive, build.sh, internal review C-8, the release-journal test) run on it only")
     v040 = host_records(root)
     problems += [f"no executable {b}" for b in HOST_BINARIES if not os.access(os.path.join(a.art, b), os.X_OK)]
     for b in HOST_BINARIES:
@@ -1465,7 +1478,7 @@ def gate_host_binaries_041(root, a):
                                 "round trip's release would stop")
     if clients:   # the last of several records, as the v0.4.0 gate takes v040-box-builds-4 of -1..4
         record = os.path.relpath(clients[-1], root)
-        for why in (build_steps_problem(root, record), build_archive_problem(root, record),
+        for why in (build_steps_problem(root, record, V041_BUILD_STEPS), build_archive_problem(root, record),
                     build_script_problem(root, record), chain_pin_problem(root, record)):
             if why:
                 problems.append(why)
