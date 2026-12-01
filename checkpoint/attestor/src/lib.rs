@@ -133,6 +133,22 @@ pub fn read_key(path: &Path) -> Result<SigningKey> {
     Ok(SigningKey::from_bytes(&bytes))
 }
 
+/// Refuse an Ed25519 public key that is not a curve point of large order (the identity or another
+/// small-order point, or not a point at all). These are the sequencers' channel keys: LEZ v0.4.1
+/// refuses one at stake (`SequencerKey::new`, LEZ #1165), so a key set, a certificate's channel key
+/// or a rotation's keys are large-order on every network Ferrata runs on; a small-order one is
+/// refused here on every tag, whatever it came from (a file, an argument, a certificate).
+pub fn check_stake_key(key: &Hash, what: &str) -> Result<()> {
+    // Checked here, in the host attestor, not in attestor-core: attestor-core is built into the checkpoint guests,
+    // whose image ids the vaults pin (docs/image-ids.md); this check must not move them.
+    ensure!(
+        ed25519_dalek::VerifyingKey::from_bytes(key).is_ok_and(|k| !k.is_weak()),
+        "{what} {} is not a large-order Ed25519 public key: LEZ refuses it as a sequencer (stake) key",
+        hex::encode(key)
+    );
+    Ok(())
+}
+
 /// Writes a new secret key file, readable by its owner only (mode 0600); an existing file is never
 /// overwritten (the check and the creation are one `create_new` open).
 pub fn write_secret(path: &Path, secret: &[u8; 32]) -> Result<()> {
@@ -1656,6 +1672,9 @@ pub fn rekey_base_with_timeframe(
 ) -> Result<Vec<u8>> {
     let (mut input, prover) = decode_input_or_bare(base).map_err(|e| anyhow!("base input: {e}"))?;
     ensure!(input.config_changes.is_empty(), "the base input rotates keys");
+    for (i, key) in keys.iter().enumerate() {
+        check_stake_key(key, &format!("key {i} of the new key set"))?;
+    }
     input.parent.keys = keys.to_vec();
     if let Some(p) = posting_timeframe {
         input.parent.posting_timeframe = p;
@@ -1681,7 +1700,8 @@ pub fn channel_config_tx(
     ops.extend(channel);
     ops.extend(parent);
     ops.extend(u16::try_from(keys.len())?.to_le_bytes());
-    for k in keys {
+    for (i, k) in keys.iter().enumerate() {
+        check_stake_key(k, &format!("key {i} of the rotated set"))?;
         ops.extend(k);
     }
     ops.extend(posting_timeframe.to_le_bytes());

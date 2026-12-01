@@ -53,9 +53,10 @@ use checkpoint_core::hash::sha256_parts;
 use checkpoint_core::Hash;
 use ed25519_dalek::SigningKey;
 use ferrata_attestor::{
-    assemble_unchecked, attestation_from_json, attestation_json, bedrock_tier, collect, deployment_from_json,
-    deployment_json, deployment_of, devnet_lez_standin, final_tier, fixture_meta, hex_str, hexa, read_key, read_state,
-    round, save_lez_answers, write_atomic, write_secret, write_state, Attestor, AttestorState, LezSaved, NodeAnswers,
+    assemble_unchecked, attestation_from_json, attestation_json, bedrock_tier, check_stake_key, collect,
+    deployment_from_json, deployment_json, deployment_of, devnet_lez_standin, final_tier, fixture_meta, hex_str, hexa,
+    read_key, read_state, round, save_lez_answers, write_atomic, write_secret, write_state, Attestor, AttestorState,
+    LezSaved, NodeAnswers,
 };
 use serde_json::{json, Value};
 
@@ -135,9 +136,11 @@ fn cmd_certify(a: &Args) -> Result<()> {
 fn cmd_attest(a: &Args) -> Result<()> {
     let d = deployment_from_json(&read_json(a.get("deployment")?)?)?;
     let cert = read_json(a.get("cert")?)?;
+    let channel_key = hexa(&cert["channel_key"], "cert channel_key")?;
+    check_stake_key(&channel_key, "cert channel_key")?;
     let attestor = Attestor {
         deployment: d,
-        channel_key: hexa(&cert["channel_key"], "cert channel_key")?,
+        channel_key,
         certificate: hexa(&cert["certificate"], "cert certificate")?,
         att_key: read_key(Path::new(a.get("att-key")?))?,
     };
