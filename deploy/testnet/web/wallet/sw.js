@@ -4,7 +4,7 @@
 // copy only when offline). It never sees the wallet's keys and never touches the network calls: the RPC and the faucet
 // are POSTs and pass straight through. A new build waits until the page asks for it (the "Reload" banner).
 // BEGIN FILES (written by test/pwa-files.mjs; do not edit by hand)
-const BUILD = 'bceb24bb7ed501a6';
+const BUILD = '7c996f0984fd5c3e';
 const FILES = {
   'app.js': '05b06cd680ec548b92c838352f6ee3da297c5746e2c044615f4371ac97d71707',
   'applock.js': 'a59bb7c8aa6978c1f9581599dc8c05f7df4598bc69ec62d9a66d406dce47eae4',
@@ -27,11 +27,12 @@ const FILES = {
   'keystore.js': '3f38a0d0384c21e05a0ed5413264d2fbba64bf0520ff4088bc69a04281a673e8',
   'lez.js': 'd278674401ed2aa47ad87d4ba1fa7846324dbfcc12911be0903e1bf407302c1e',
   'lez040.js': '42ee7df3ea722724a3f042b6b77e716b21b4bb58cb467f7cec2efcc82e97923c',
+  'lez041.js': '40bd94ae7bfca6b5a77e4e16e24df428e0cfb3cd462466742156f3826c313a27',
   'manifest.json': 'ae6f89d3122bcbfc787a90ffc90a14c7c8f351d7a6623a74df47d5e0c0a2e07f',
   'msg/client.js': 'db2b6985c0d7a53e3c6f2e104d2d5a6ed78836049a80885604f2a5c936ccf0f6',
   'msg/ferrata-msg.js': 'ff59d6f680f7e791b735a8e38a6cce017eeebe9f85db8626ae6bab60a4ea5805',
   'msg/vendor/crypto.js': '44a587ee8f6c403f8cbbc6ad0a157f8073f2e8860f0e814ffa49cbe7212e1f16',
-  'net.js': 'cf2b9a3ebcfb39a41fe812b7347cc1544dde6a65185f5dafd348c230089faa8c',
+  'net.js': '99127b40271e3f9b6cf9f9e5d741f4036cd09a6708ec9f8df4b2872b25535c03',
   'notify.js': '4373171f6b07b9bc6d1b503573dff70ed7d89f6ae971a10cd8cd6734c6e72515',
   'private.js': '677c9fef21a987a6c84874d70b24359a829d2b052c3de50f93080b13cd082d5d',
   'prove.js': '6456709309cc7d42b6ce095ac4a068e83a90236d7fac9b9063f67bfa2ef07a2d',

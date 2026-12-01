@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as rc3 from '../lez.js';
 import * as v040 from '../lez040.js';
+import * as v041 from '../lez041.js';
 import { connect } from '../net.js';
 
 const SEED = Uint8Array.from({ length: 64 }, (_, i) => i + 1);
@@ -19,12 +20,21 @@ function rpc(t, answer) {
   });
 }
 const rc3Answer = () => ({ error: { code: -32601, message: 'Method not found' } });
-const v040Answer = () => ({ result: { state: 'online', height: 7 } });
+// A v0.4.0 sequencer: getSequencerStatus online, getZoneId method-not-found (v0.4.1 added it, LEZ #1168).
+const v040Answer = (method) => method === 'getZoneId'
+  ? { error: { code: -32601, message: 'Method not found' } }
+  : { result: { state: 'online', height: 7 } };
+// A v0.4.1 sequencer: getZoneId answers the zone every signature is bound to.
+// As LEZ serves it: 64 lowercase hex digits, no prefix (ZoneId, serde_with Hex; LEZ's ids_serialize_as_lowercase_hex).
+const ZONE = '41'.repeat(32);
+const v041Answer = (method) => method === 'getZoneId' ? { result: ZONE } : v040Answer(method);
 
 test('connect: v0.4.0\'s -31902 not-online answer selects v0.4.0, not an unreadable version', async (t) => {
   rpc(t, (method) => {
-    assert.equal(method, 'getSequencerStatus');
-    return { error: { code: -31902, message: 'Sequencer is not online' } };
+    // Still bootstrapping: every method answers the not-online error, and getZoneId's method-not-found says v0.4.0.
+    if (method === 'getSequencerStatus') return { error: { code: -31902, message: 'Sequencer is not online' } };
+    assert.equal(method, 'getZoneId');
+    return { error: { code: -32601, message: 'Method not found' } };
   });
   const net = await connect('http://sequencer.test');
   assert.equal(net.version, 'v0.4.0');
@@ -74,6 +84,79 @@ test('connect: v0.4.0 nonce three signs with the nonce-three key and rotates to 
   await v040Transfer(3n);
 });
 
+test('connect: a v0.4.1 network is told by getZoneId, and its transfers are signed for that zone', async (t) => {
+  rpc(t, v041Answer);
+  const net = await connect('http://sequencer.test');
+  assert.equal(net.version, 'v0.4.1');
+  assert.equal(net.codec, v041);
+  assert.equal(net.readOnly, false);
+  assert.equal(net.zone, ZONE);
+  const from = net.deriveAccount(SEED, '/0'), to = net.deriveAccount(SEED, '/1');
+  const args = { from, to: to.accountId, toKey: net.admissionKeyOf(to), amount: 123n, nonce: 2n, gasLimit: 1000n, maxFee: 5000n, aux: AUX };
+  const tx = net.buildTransfer(args);
+  const decoded = v041.decodeWire(tx.wire);
+  const entry = decoded.tx.entries[0];
+  const keyed = v041.messageWithKeys(decoded.tx.messageBytes, v041.unhex(ZONE), [entry.next], 'public');
+  assert.equal(v041.hex(keyed), tx.messageWithKeys, 'the signed value binds the zone');
+  assert.ok(v041.verify(entry.auth_data.subarray(0, 64), keyed, v041.signingKey(from.secret, 2n).pk), 'signed over the zone-bound hash');
+  // Another zone: another signed value, so a transaction for one chain does not verify on another (LEZ #1168).
+  const elsewhere = v041.messageWithKeys(decoded.tx.messageBytes, new Uint8Array(32), [entry.next], 'public');
+  assert.notEqual(v041.hex(elsewhere), tx.messageWithKeys);
+  // The v0.4.0 value (v0.3 keyed domain, no zone) differs too.
+  assert.notEqual(v040.messageWithKeys(decoded.tx.messageBytes, [entry.next], 'public'), tx.messageWithKeys);
+});
+
+test('connect: a v0.4.1 network still bootstrapping knows its version but signs nothing without its zone', async (t) => {
+  rpc(t, (method) => method === 'getZoneId'
+    ? { error: { code: -31902, message: 'Sequencer is not online' } }
+    : v040Answer(method));
+  const net = await connect('http://sequencer.test');
+  assert.equal(net.version, 'v0.4.1');
+  assert.equal(net.zone, null);
+  const from = net.deriveAccount(SEED, '/0'), to = net.deriveAccount(SEED, '/1');
+  assert.throws(() => net.buildTransfer({ from, to: to.accountId, toKey: net.admissionKeyOf(to), amount: 1n, nonce: 0n, gasLimit: 1n, maxFee: 1n, aux: AUX }),
+    /zone could not be read, so nothing is signed/);
+  assert.throws(() => net.buildCall({ payer: from, to: v041.nativeActor(to.accountId), data: new Uint8Array(), nonce: 0n, gasLimit: 1n, maxFee: 1n }),
+    /zone could not be read, so nothing is signed/);
+});
+
+test('connect: a getZoneId answer that is no zone id names no version', async (t) => {
+  rpc(t, (method) => method === 'getZoneId' ? { result: null } : v040Answer(method));
+  const net = await connect('http://sequencer.test');
+  assert.equal(net.readOnly, true);
+  assert.throws(() => net.buildTransfer({}), /could not be read, so nothing is signed/);
+});
+
+test('page: on v0.4.1 a failed zone re-read refuses that signature only, and a version move is final', async (t) => {
+  const storage = memoryStorage();
+  let zone = true;
+  t.mock.method(globalThis, 'fetch', async (_url, init) => {
+    const req = JSON.parse(init.body);
+    const body = req.method === 'getZoneId'
+      ? (zone ? { result: ZONE } : { error: { code: -32000, message: 'temporary' } })
+      : { result: { state: 'online', height: 7 } };
+    return new Response(JSON.stringify({ jsonrpc: '2.0', id: req.id, ...body }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  });
+  const net = await connect(PAGE_URL, { storage, fallback: 'v0.4.0-rc3' });
+  assert.deepEqual({ version: net.version, readOnly: net.readOnly, zone: net.zone }, { version: 'v0.4.1', readOnly: false, zone: ZONE });
+  const from = net.deriveAccount(SEED, '/0'), to = net.deriveAccount(SEED, '/1');
+  const args = { from, to: to.accountId, toKey: net.admissionKeyOf(to), amount: 1n, nonce: 0n, gasLimit: 1000n, maxFee: 5000n, aux: AUX };
+  assert.equal(await net.recheck(), true);
+  const tx = net.buildTransfer(args); // the zone was read: it signs
+  assert.equal(v041.decodeWire(tx.wire).kind, 'public');
+  zone = false; // the zone read fails: that signature is refused, not signed for a guess
+  assert.equal(await net.recheck(), false);
+  assert.equal(net.readOnly, false, 'as a failed version read: that one signature is refused');
+  assert.equal(net.zone, null);
+  assert.throws(() => net.buildTransfer(args), /zone could not be read, so nothing is signed/);
+  assert.throws(() => net.buildCall({ payer: from, to: v041.nativeActor(to.accountId), data: new Uint8Array(), nonce: 0n, gasLimit: 1n, maxFee: 1n }), /zone could not be read, so nothing is signed/);
+  zone = true;
+  assert.equal(await net.recheck(), true);
+  assert.equal(net.readOnly, false);
+  net.buildTransfer(args);
+  assert.equal(storage.getItem(`ferrata.lezVersion ${PAGE_URL}`), 'v0.4.1');
+});
+
 test('admission keys: both valid forms and plain-words refusal of the other version', async (t) => {
   let fetch = rpc(t, rc3Answer);
   const oldNet = await connect('http://sequencer.test');
@@ -118,7 +201,7 @@ test('connect: an answer naming no version is read-only and every signing path r
 
 test('outcome: v0.4.0 receipts distinguish applied, reverted and missing', async (t) => {
   rpc(t, (method, params) => {
-    if (method === 'getSequencerStatus') return v040Answer();
+    if (method === 'getSequencerStatus' || method === 'getZoneId') return v040Answer(method);
     assert.equal(method, 'getTransactionReceipt');
     return { result: params[0] === 'unknown' ? null : { success: params[0] === 'good' } };
   });
@@ -217,7 +300,7 @@ test('page: the version last read from the RPC is used offline; a re-read findin
   t.mock.method(globalThis, 'fetch', async (_url, init) => {
     if (!answer) return new Response('rate limited', { status: 429, headers: { 'Retry-After': '0' } });
     const req = JSON.parse(init.body);
-    return new Response(JSON.stringify({ jsonrpc: '2.0', id: req.id, ...answer() }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    return new Response(JSON.stringify({ jsonrpc: '2.0', id: req.id, ...answer(req.method) }), { status: 200, headers: { 'Content-Type': 'application/json' } });
   });
   t.mock.method(globalThis, 'setTimeout', (fn) => { fn(); return 0; }); // the 429 back-off without waiting
   const net = await connect(PAGE_URL, { storage, fallback: 'v0.4.0-rc3' });
@@ -253,7 +336,7 @@ test('page: another version, once read, is final until a reload; a later read of
     const req = JSON.parse(init.body);
     if (req.method === 'getSequencerStatus') probes++;
     if (!answer) throw new TypeError('Failed to fetch');
-    return new Response(JSON.stringify({ jsonrpc: '2.0', id: req.id, ...answer() }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    return new Response(JSON.stringify({ jsonrpc: '2.0', id: req.id, ...answer(req.method) }), { status: 200, headers: { 'Content-Type': 'application/json' } });
   });
   const net = await connect(PAGE_URL, { storage, fallback: 'v0.4.0-rc3' });
   const from = net.deriveAccount(SEED, '/0'), to = net.deriveAccount(SEED, [1]);
@@ -278,7 +361,7 @@ test('page: re-reads asked for together share one read (the timer, the online ev
     const req = JSON.parse(init.body);
     if (!answer) throw new TypeError('Failed to fetch');
     if (req.method === 'getSequencerStatus') { probes++; await gate; }
-    return new Response(JSON.stringify({ jsonrpc: '2.0', id: req.id, ...answer() }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    return new Response(JSON.stringify({ jsonrpc: '2.0', id: req.id, ...answer(req.method) }), { status: 200, headers: { 'Content-Type': 'application/json' } });
   });
   const net = await connect(PAGE_URL, { storage, fallback: 'v0.4.0-rc3' });
   answer = v040Answer; // the other version: both callers must see the refusal, from one read
@@ -297,7 +380,7 @@ test('page: a page confirmed at load reads the version again before each signatu
     const req = JSON.parse(init.body);
     if (req.method === 'getSequencerStatus') probes++;
     if (fail) throw new TypeError('Failed to fetch');
-    return new Response(JSON.stringify({ jsonrpc: '2.0', id: req.id, ...answer() }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    return new Response(JSON.stringify({ jsonrpc: '2.0', id: req.id, ...answer(req.method) }), { status: 200, headers: { 'Content-Type': 'application/json' } });
   });
   const net = await connect(PAGE_URL, { storage, fallback: 'v0.4.0-rc3' });
   assert.deepEqual({ version: net.version, readOnly: net.readOnly }, { version: 'v0.4.0-rc3', readOnly: false });

@@ -4,6 +4,12 @@
 //! them by verification and re-encodes a transaction with the signatures given here.
 //!
 //!   cargo run --release --locked > ../wallet/test/fixtures/lez-v040-vectors.json
+//!
+//! v0.4.1 (feature `lez-041`, with this crate's LEZ paths pointed at upstream/lez-v0.4.1 and its lockfile renewed:
+//! v0.4.1 moved Logos Blockchain and zone-sdk): the same vectors with every signature bound to the zone its chain
+//! runs in (LEZ #1168), written to a NEW fixture file beside v0.4.0's,
+//!
+//!   cargo run --release --features lez-041 > ../wallet/test/fixtures/lez-v041-vectors.json
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -29,6 +35,11 @@ use lee_core::{
     signing_key::KeyType,
 };
 use serde_json::{Value, json};
+
+/// The zone the v0.4.1 vectors are signed for (LEZ #1168): non-zero, so a client that forgets the zone and signs for
+/// LEZ's default zeros fails against them. Recorded in each vector's `zone`.
+#[cfg(feature = "lez-041")]
+const ZONE: [u8; 32] = [0x41; 32];
 
 /// The seed of LEZ's own key tree tests (lee/key_protocol/src/key_management/key_tree/keys_public.rs).
 const SEED: [u8; 64] = [
@@ -114,9 +125,20 @@ fn public_vector(name: &str, note: &str, message: Message, signers: &[(&PublicAc
     sorted.sort_by_key(|(s, n)| Signer::new(s, Nonce(*n), KeyType::Schnorr, KeyType::Schnorr).account_id());
     let next: Vec<_> =
         sorted.iter().map(|(s, n)| key_state(s, KeyType::Schnorr, Nonce(n + 1))).collect();
+    #[cfg(not(feature = "lez-041"))]
     let message_with_keys = message.message_with_keys(&next);
+    // LEZ #1168: every signature is bound to the zone its chain runs in.
+    #[cfg(feature = "lez-041")]
+    let message_with_keys = message.message_with_keys(&ZONE, &next);
+    #[cfg(not(feature = "lez-041"))]
     let witness = WitnessSet::sign(
         &message,
+        &signers.iter().map(|(s, n)| Signer::new(s, Nonce(*n), KeyType::Schnorr, KeyType::Schnorr)).collect::<Vec<_>>(),
+    );
+    #[cfg(feature = "lez-041")]
+    let witness = WitnessSet::sign(
+        &message,
+        &ZONE,
         &signers.iter().map(|(s, n)| Signer::new(s, Nonce(*n), KeyType::Schnorr, KeyType::Schnorr)).collect::<Vec<_>>(),
     );
     let tx = PublicTransaction::new(message.clone(), witness);
@@ -141,6 +163,9 @@ fn public_vector(name: &str, note: &str, message: Message, signers: &[(&PublicAc
     let v = json!({
         "name": name,
         "note": note,
+        // The zone the signatures are bound to (v0.4.1 only, LEZ #1168).
+        #[cfg(feature = "lez-041")]
+        "zone": hx(ZONE),
         "parts": parts,
         "signers": sorted.iter().map(|(s, n)| json!({ "secret": hx(s.value()), "nonce": n.to_string() })).collect::<Vec<_>>(),
         "signer_ids": signer_ids.iter().map(|a| hx(a.value())).collect::<Vec<_>>(),
@@ -216,13 +241,21 @@ fn private_vector(a: &PublicAccountSecret, a_id: AccountId, x: Actor) -> (Value,
         admission_evidence: vec![PublicAccountEvidence::Pda { program: x.program_account_id, seed: PdaSeed::new([0x0e; 32]) }],
     };
     let next = [key_state(a, KeyType::Schnorr, Nonce(4))];
+    #[cfg(not(feature = "lez-041"))]
     let message_with_keys = message.message_with_keys(&next);
+    #[cfg(feature = "lez-041")]
+    let message_with_keys = message.message_with_keys(&ZONE, &next);
+    #[cfg(not(feature = "lez-041"))]
     let witness = PpWitnessSet::sign(&message, Proof::from_inner(vec![0xab; 40]), &[Signer::new(a, Nonce(3), KeyType::Schnorr, KeyType::Schnorr)]);
+    #[cfg(feature = "lez-041")]
+    let witness = PpWitnessSet::sign(&message, Proof::from_inner(vec![0xab; 40]), &ZONE, &[Signer::new(a, Nonce(3), KeyType::Schnorr, KeyType::Schnorr)]);
     let tx = PrivacyPreservingTransaction::new(message.clone(), witness);
     let wrapped = LeeTransaction::PrivacyPreserving(tx.clone());
     let v = json!({
         "name": "private-filled",
         "note": "a privacy-preserving transaction with each part of its execution filled; placeholder proof (40 bytes of 0xab)",
+        #[cfg(feature = "lez-041")]
+        "zone": hx(ZONE),
         "message": hx(enc(&message)),
         "next_keys": next.iter().map(|k| hx(enc(k))).collect::<Vec<_>>(),
         "message_with_keys": hx(message_with_keys),
@@ -298,7 +331,10 @@ fn main() {
     let empty = HashableBlockData { block_id: 1, prev_block_hash: HashType([0; 32]), timestamp: 0, transactions: vec![], receipts: vec![] }.into_pending_block();
 
     let out = json!({
+        #[cfg(not(feature = "lez-041"))]
         "lez": { "tag": "v0.4.0", "commit": "a255b42c0", "made_by": "deploy/testnet/web/lez040-vectors (LEZ v0.4.0's crates)" },
+        #[cfg(feature = "lez-041")]
+        "lez": { "tag": "v0.4.1", "commit": "347821138", "zone": hx(ZONE), "made_by": "deploy/testnet/web/lez040-vectors --features lez-041 (LEZ v0.4.1's crates)" },
         "keys": keys_json(&accounts),
         "public": [v1, v2, v3],
         "private": [vp],

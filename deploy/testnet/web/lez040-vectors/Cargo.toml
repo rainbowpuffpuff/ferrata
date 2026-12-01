@@ -14,6 +14,11 @@ publish = false
 
 [workspace]
 
+[features]
+# The v0.4.1 vectors (LEZ #1168: signatures bound to the zone, written to lez-v041-vectors.json): run with this
+# crate's LEZ paths pointed at upstream/lez-v0.4.1 and its lockfile renewed.
+lez-041 = []
+
 [dependencies]
 lee = { path = "../../../../../upstream/lez-v0.4.0/lee/state_machine" }
 lee_core = { path = "../../../../../upstream/lez-v0.4.0/lee/state_machine/core", features = ["host"] }
