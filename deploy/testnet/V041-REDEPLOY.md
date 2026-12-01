@@ -53,10 +53,11 @@ instance, transaction, or explorer link exists on v0.4.1.
 > **The condition:** the kept programs carry over only if a v0.4.1 zone confirms that the block layout the checkpoint
 > parser reads is unchanged (ADR 0067, `docs/decisions/0067-lez-v041-is-a-selector-tag-of-v040s-generation.md`;
 > `docs/port-v0.4.1.md` row C10). Its evidence is the local round trip over a v0.4.1 zone with real proofs, recorded
-> as `e2e/runs/zone-bridge-v041/` — **not in this tree yet**: no run of it is recorded.
-> §2.0’s `zone-bridge-v041` gate is that evidence made a hard gate: the record exists and its check
-> `python3 -I scripts/verify.py lez041-run-zone-bridge` passes. It has not been recorded, so the gate does not pass
-> today; do not start this procedure on the strength of this page alone.
+> as [`e2e/runs/zone-bridge-v041/`](../../e2e/runs/zone-bridge-v041/README.md): four v0.4.1 sequencers on a Logos Blockchain 0.4.0 node, the v0.4.0 parser accepting every inscribed
+> block, the checkpoint proven by `checkpoint_b_lez040` and both releases accepted and paid by `FerrataVaultV040` on
+> a local anvil. §2.0’s `zone-bridge-v041` gate is that evidence made a hard gate: the record exists and its check
+> `python3 -I scripts/verify.py lez041-run-zone-bridge` passes — it does on this tree. The condition holds for a local
+> zone; the redeploy's own live round trip (§3.9) is its first test on the public chain.
 
 Internal review F-1 (the checkpoint-fee recipient committed as journal word 17, `FerrataVaultV040` crediting the
 prover the proof names, three-argument `submitCandidate(c, prover, seal)`) is unchanged from the v0.4.0 redeploy:
@@ -104,8 +105,8 @@ carry v0.4.0’s over. The note keystream is keyed by the post-state’s commitm
 Evidence boundary: the supplied upstream snapshots confirm the `V2` settings, the genesis-key, receipt, stake-layout,
 `finality_depth` and `--secret` forms (as the v0.4.0 redeploy’s §1 says) and v0.4.1’s salt, zone, `getZoneId` and
 loader-cap forms (`lez-v0.4.1`’s `setup.rs`, `apply.rs`, `rpc/src/lib.rs`, `program_loader/src/lib.rs`, read for this
-page). The round trip over a v0.4.1 zone that would confirm the kept checkpoint programs is **not recorded yet**
-(the box above); the host’s install path and the clients’ v0.4.1 build records do not exist yet (§6). These
+page) and the round trip over a v0.4.1 zone that confirms the kept checkpoint programs (the box above). The clients’
+v0.4.1 build records do not exist yet (§6). These
 boundaries do not make reuse of old state or keys safe.
 
 ## 2. Before you start: hard gates
@@ -138,8 +139,7 @@ git status --short                         # no uncommitted source/dependency/de
    v0.4.0’s blocks — the layout a v0.4.1 zone’s blocks encode as; the rule programs and `release.bin` are the recorded
    v0.4.0 builds), **`zone-bridge-v041`** (the record `e2e/runs/zone-bridge-v041/` of the round trip over a v0.4.1 zone
    with real proofs exists and its check `python3 -I scripts/verify.py lez041-run-zone-bridge` passes: the evidence of
-   the kept checkpoint programs, §1’s box; **not recorded yet — this gate fails today and the network must not be
-   moved**), `rule-b-accepted` (the v0.4.0 zone’s historical pre-F-1 record, unchanged), `post-f1-rehearsal`
+   the kept checkpoint programs, §1’s box; it passes on this tree), `rule-b-accepted` (the v0.4.0 zone’s historical pre-F-1 record, unchanged), `post-f1-rehearsal`
    (this redeploy’s vault and programs rehearsed on a Sepolia fork with the v0.4.1 zone round trip as its fixture,
    in `vault/script/fork-rehearsal-v040-f1.sh`’s shape: the record `vault/results/fork-rehearsal-v041-f1/` — **not
    recorded yet, so this gate fails today too**; the v0.4.0 record `vault/results/fork-rehearsal-v040-f1/` is that
@@ -199,7 +199,7 @@ git status --short                         # no uncommitted source/dependency/de
    --bin realblocks-crown`); `install-bridge.sh` runs each once and refuses one that does not print `v0.4.0` — which
    is what a v0.4.1 zone’s blocks encode as, so the refusal is right on v0.4.1 too. The `zone-bridge-v041` gate (§2.0)
    must pass: the round trip over a v0.4.1 zone with real proofs, recorded as `e2e/runs/zone-bridge-v041/`, its check
-   `python3 -I scripts/verify.py lez041-run-zone-bridge` passing — the condition of §1’s box, not yet recorded. On
+   `python3 -I scripts/verify.py lez041-run-zone-bridge` passing — the condition of §1’s box, which this tree meets. On
    v0.4.1, `install-bridge.sh` takes every artifact’s sha256 from the operator’s pins file (`FERRATA_BRIDGE_PINS`,
    in `sha256sum` format, naming the five binaries, `release.bin` and the rule (B) program
    `FERRATA_BRIDGE_CHECKPOINT_B` once each; rc3’s pins are never used), the rule (A)/(B) and release image ids
@@ -589,14 +589,10 @@ On this tree, several of them cannot pass yet; these are missing:
 
 - **The gates script’s `--tag v0.4.1` mode.** It is this port’s own gates work (the same gates on v0.4.1’s records;
   without `--tag` the script stays the v0.4.0 redeploy’s, so a run without it clears nothing here — always pass
-  `--tag v0.4.1`). On v0.4.1 it requires records of its own, none in this tree yet: the round trip
-  `e2e/runs/zone-bridge-v041/`, the vault’s v0.4.1 fork rehearsal `vault/results/fork-rehearsal-v041-f1/`, the attest
+  `--tag v0.4.1`). On v0.4.1 it requires records of its own: the round trip `e2e/runs/zone-bridge-v041/` (in this
+  tree, its gate passing), and, none in this tree yet, the vault’s v0.4.1 fork rehearsal `vault/results/fork-rehearsal-v041-f1/`, the attest
   run `e2e/runs/ci-sequencer-attest-v041/` and the clients’ v0.4.1 build records (`cli/results/v041-box-builds-*/SHA256SUMS`
   or `lez/results/v0.4.1/host-binaries.sha256`) — the bullets below.
-- **The round trip over a v0.4.1 zone**, `e2e/runs/zone-bridge-v041/` and its check `lez041-run-zone-bridge`: the
-  hard gate’s evidence (§1’s box, §2.0). No run of it is recorded
-  (the check itself comes with the record, as the port’s catalogue says of every run-record check,
-  docs/port-v0.4.1.md S3); until the record is in the tree and the check passes, the redeploy must not start.
 - **The vault’s v0.4.1 fork rehearsal and the v0.4.1 attest run** (§2.0’s `post-f1-rehearsal` and `private-attest`
   gates): `vault/results/fork-rehearsal-v041-f1/` (the same recipe as the v0.4.0 redeploy’s
   `vault/results/fork-rehearsal-v040-f1/`, with the v0.4.1 zone round trip as its fixture) and

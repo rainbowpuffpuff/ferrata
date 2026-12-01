@@ -1,7 +1,7 @@
 # ADR 0067: LEZ v0.4.1 is a selector tag of v0.4.0's generation; v0.4.0 and rc3 stay as they are
 
 - **Date:** 1 December 2026
-- **Status:** accepted; building (docs/port-v0.4.1.md gives each part's status)
+- **Status:** accepted; building, the round trip over a v0.4.1 zone recorded (docs/port-v0.4.1.md gives each part's status)
 - **Requirements:** RFP-021 F.7, S.1; RFP-022 F.7 (the LEZ release the programs run on)
 
 ## Context
@@ -32,8 +32,8 @@ The third. v0.4.1 shares v0.4.0's RISC Zero pins, loader path, guest twins (`mai
 messages guests and, in the zone scripts, its generation (`zl_is_v040plus`; `zl_is_v040` stays v0.4.0 alone). Its
 lockfile patch moves only what v0.4.1 changed (the drivers' Logos Blockchain and zone-sdk). The checkpoint's LEZ block
 parser is the v0.4.0 one: no change to an inscribed layout that it reads is known (LEZ v0.4.1's diff touches none), so
-the v0.4.0 checkpoint programs and `FerrataVaultV040`'s pins carry over, which a round trip over a v0.4.1 zone's blocks
-is to show (docs/port-v0.4.1.md C10). v0.4.1's CI jobs are informational until GitHub runs them.
+the v0.4.0 checkpoint programs and `FerrataVaultV040`'s pins carry over, as the round trip over a v0.4.1 zone's blocks
+shows (e2e/runs/zone-bridge-v041/, docs/port-v0.4.1.md C10). v0.4.1's CI jobs are informational until GitHub runs them.
 
 ## Rationale and trade-offs
 
@@ -42,7 +42,7 @@ and proofs describe the same inputs, and the checks that hold them (`lez040-imag
 selector's v0.4.1 edits only as an exact list whose v0.4.0 answers are unchanged) keep passing; `lez040-ci-gates` is the
 exception by design (ADR 0065): the port edits files the v0.4.0 jobs read, so their gate waits for GitHub runs of record
 of the merged tree. v0.4.1's own figures are recorded apart (`lez/results/v0.4.1/`, and the runs on v0.4.1 under
-`e2e/runs/` with `v041` in their names, none recorded yet), so neither tag's evidence borrows from the other's.
+`e2e/runs/` with `v041` in their names), so neither tag's evidence borrows from the other's.
 
 The cost is a second build of everything that touches LEZ (guests with new image ids, the drivers, the CLI), a second
 set of CI jobs, and twins that must stay in step. A v0.4.0 build's signature is refused on a v0.4.1 network and the

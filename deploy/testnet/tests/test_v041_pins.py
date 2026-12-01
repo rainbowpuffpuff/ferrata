@@ -285,10 +285,11 @@ class Commands(unittest.TestCase):
     def test_the_zone_bridge_record_and_its_check(self):
         self.assertIn("e2e/runs/zone-bridge-v041/", TEXT)
         self.assertIn("python3 -I scripts/verify.py lez041-run-zone-bridge", TEXT)
-        # it is a hard gate, and the runbook must not claim it passed: the record is not in the tree
+        # a hard gate; the runbook says it passes exactly while the record is in the tree
         self.assertIn("zone-bridge-v041", TEXT)
-        self.assertIn("**not in this tree yet**", TEXT)
-        self.assertIn("this gate fails today", TEXT)
+        recorded = (ROOT / "e2e/runs/zone-bridge-v041/checkpoint/burns.json").is_file()
+        self.assertEqual("it passes on this tree" in TEXT, recorded)
+        self.assertEqual("this gate fails today and the network must not be" in TEXT, not recorded)
 
     def test_the_round_trip_and_the_unchanged_steps(self):
         self.assertIn("V041-LIVE-ROUNDTRIP.md", TEXT)

@@ -4,10 +4,10 @@
 changes in [`V040-LIVE-ROUNDTRIP.md`](V040-LIVE-ROUNDTRIP.md) when the test network's LEZ is v0.4.1 instead of v0.4.0,
 section by section (§1 before you start through §4 the rehearsal). Read the two together: every step, command, gate and
 STOP of the v0.4.0 runbook keeps holding unless a section below says otherwise, and each section names its change or says
-**unchanged**. Nothing here was sent to Sepolia or to any public LEZ network, and no v0.4.1 round trip exists to lean on:
-the local round trip over a v0.4.1 zone (`e2e/runs/zone-bridge-v041/`, §4) is **not in this tree yet** — no run of it
-is recorded — so nothing below is claimed to work on v0.4.1. Every **SENDS**
-marking, cost and safety rule of the v0.4.0 runbook carries over as marked.
+**unchanged**. Nothing here was sent to Sepolia or to any public LEZ network, and the run itself has never been made on
+a v0.4.1 network. What it leans on is the local round trip over a v0.4.1 zone with real proofs, [`e2e/runs/zone-bridge-v041/`](../../e2e/runs/zone-bridge-v041/README.md) (§4: a
+local anvil stands in for Sepolia there); nothing below is claimed to work on the test network until this run is made.
+Every **SENDS** marking, cost and safety rule of the v0.4.0 runbook carries over as marked.
 
 What v0.4.1 changes for this run, in one paragraph: LEZ #1168 binds every signature to the zone its chain runs in
 (`message_with_keys(zone, next)`, `hash_with_keys(domain, zone, message_hash, next)`,
@@ -141,10 +141,10 @@ The step as written, and the same programs: the rule (B) guest `checkpoint_b_lez
 `ferrata-bridge-checkpoint` drives and the vault's `FerrataVaultV040` stay exactly as they are (the v0.4.0 builds,
 §1) — **provided a v0.4.1 zone confirms that the block layout the checkpoint parser reads is unchanged** (ADR 0067:
 "no change to an inscribed layout that it reads is known (LEZ v0.4.1's diff touches none)"). That confirmation is
-the local round trip over a v0.4.1 zone's blocks, `e2e/runs/zone-bridge-v041/`; it is **not in this tree** — no run of
-it is recorded — and nothing here claims it passed. Until it is recorded, this
-section rests on ADR 0067's reading of the v0.4.0→v0.4.1 diff (no change to the inscribed block layout the parser
-reads) and on nothing else. The checkpoint's
+the local round trip over a v0.4.1 zone's blocks, [`e2e/runs/zone-bridge-v041/`](../../e2e/runs/zone-bridge-v041/README.md): the v0.4.0 parser accepted every inscribed
+v0.4.1 block there, and the checkpoint `checkpoint_b_lez040` proved over them was accepted by `FerrataVaultV040`
+(`python3 -I scripts/verify.py lez041-run-zone-bridge`, offline). It ran on a local zone and a local anvil, not on the
+test network: this run is the first on a public v0.4.1 chain. The checkpoint's
 transactions on Sepolia are unchanged.
 
 ### 2.8 The release — unchanged
@@ -172,15 +172,15 @@ The bridge program's new image id (`0xb6cafbf7…`) changes what runs on LEZ, no
 real estimate on the v0.4.1 network says otherwise, §1's ceiling rule (raise it before the deposit) is the v0.4.0
 runbook's, unchanged.
 
-## 4. The rehearsal — the v0.4.1 zone round trip, not recorded yet
+## 4. The rehearsal — the v0.4.1 zone round trip, recorded; the Sepolia side's fork rehearsal, not made yet
 
 The rehearsal of this run is the local round trip over a **v0.4.1 zone** with real proofs, recorded as
 `e2e/runs/zone-bridge-v041/`: the same stages as `e2e/runs/zone-bridge-v040/` (deposits, a rule (B)
 checkpoint over the zone's real blocks proven by `checkpoint_b_lez040`, both releases paid with real `release_31`
-seals), on a zone of v0.4.1 sequencers. **It is not in this tree yet** — no run of it is recorded: no claim is
-made here that it passed, and §2.7 above says plainly what rests on it. When it lands,
-its README holds the numbers (gas on LEZ and the zone's id), and a fork rehearsal of the Sepolia side with its real
-proofs, in `vault/script/fork-rehearsal-v040-f1.sh`'s shape with the v0.4.1 zone run as its fixture, is the counterpart
+seals), on a zone of v0.4.1 sequencers: recorded, every stage exited 0, and its check
+`python3 -I scripts/verify.py lez041-run-zone-bridge` passes (its README holds the numbers: the proving times, the
+vault's gas on the local anvil; the run names no genesis salt, its tree predating the salt record). A fork rehearsal of
+the Sepolia side with its real proofs, in `vault/script/fork-rehearsal-v040-f1.sh`'s shape with the v0.4.1 zone run as its fixture, is the counterpart
 of the v0.4.0 runbook's §4 (its first item, the fork rehearsal of the Sepolia side) — not made yet. The capture
 against Sepolia itself (the v0.4.0 runbook's §4, its second item, reads only) is unchanged by LEZ's version and needs
 no v0.4.1 counterpart. Until then, what the Sepolia side of this run rests on is the v0.4.0 runbook's rehearsal and
