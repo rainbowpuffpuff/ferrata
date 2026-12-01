@@ -1389,6 +1389,11 @@ impl wallet::WalletSequencerClient for RecordingClient {
         self.write(&tx).map_err(|e| sequencer_service_rpc::ClientError::Custom(format!("not sent: its record: {e}")))?;
         <sequencer_service_rpc::SequencerClient as wallet::WalletSequencerClient>::send_transaction(&self.inner, tx).await
     }
+    /// LEZ v0.4.1 (#1168): the zone every signature is bound to, the sequencer's own (read, never recorded).
+    #[cfg(feature = "lez-041")]
+    async fn get_zone_id(&self) -> std::result::Result<[u8; 32], Self::Error> {
+        <sequencer_service_rpc::SequencerClient as wallet::WalletSequencerClient>::get_zone_id(&self.inner).await
+    }
     async fn get_block(&self, block_id: lee_core::BlockId) -> std::result::Result<Option<common::block::Block>, Self::Error> {
         <sequencer_service_rpc::SequencerClient as wallet::WalletSequencerClient>::get_block(&self.inner, block_id).await
     }

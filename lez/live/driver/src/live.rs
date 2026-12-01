@@ -137,6 +137,22 @@ pub fn open_wallet(home: &Path, rpc: &str, keys: &[PrivateKey]) -> Result<Wallet
     Ok(wallet)
 }
 
+/// Where a v0.4.1 run keeps the id of the channel its chain was created on (hex, one line). Here rather than in
+/// verify.rs, which reads it too (and re-exports both): the updater's sequencer backend compiles this file without it.
+#[cfg(feature = "lez-041")]
+pub const CHANNEL_ID_FILE: &str = "channel-id.txt";
+
+/// The channel id a v0.4.1 run recorded ([`CHANNEL_ID_FILE`]).
+#[cfg(feature = "lez-041")]
+pub fn read_channel_id(path: &std::path::Path) -> Result<[u8; 32]> {
+    let text = fs::read_to_string(path)
+        .map_err(|e| anyhow::anyhow!("{}: {e} (a LEZ v0.4.1 run records its channel)", path.display()))?;
+    let mut id = [0u8; 32];
+    hex::decode_to_slice(text.trim().trim_start_matches("0x"), &mut id)
+        .map_err(|e| anyhow::anyhow!("{}: not a 32-byte hex channel id: {e}", path.display()))?;
+    Ok(id)
+}
+
 /// LEZ v0.4.1: the channel the sequencer's chain was created on (RPC `getChannelId`), the zone its genesis is replayed
 /// in; kept beside the run (`channel-id.txt`) so that `verify` replays the recorded blocks without the sequencer. A run
 /// that already names one (a resumed run) must be on the same channel: another is refused, a missing file written.
@@ -144,9 +160,9 @@ pub fn open_wallet(home: &Path, rpc: &str, keys: &[PrivateKey]) -> Result<Wallet
 async fn channel_of(wallet: &WalletCore<SequencerClient>, run_dir: &std::path::Path) -> Result<[u8; 32]> {
     use sequencer_service_rpc::RpcClient as _;
     let id = wallet.client().get_channel_id().await.map_err(|e| anyhow::anyhow!("getChannelId: {e}"))?.0;
-    let path = run_dir.join(crate::verify::CHANNEL_ID_FILE);
+    let path = run_dir.join(CHANNEL_ID_FILE);
     if path.exists() {
-        let recorded = crate::verify::read_channel_id(&path)?;
+        let recorded = read_channel_id(&path)?;
         ensure!(
             recorded == id,
             "the run was recorded on channel {} and the sequencer serves channel {}: not resumed",

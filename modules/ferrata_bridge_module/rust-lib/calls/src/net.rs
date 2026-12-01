@@ -683,22 +683,70 @@ fn network_runs_v040(lez: &Lez) -> Result<bool, String> {
     }
 }
 
-/// The network's LEZ must be the one this module signs for, checked at open on every build: a v0.4.0 build signs in
-/// v0.4.0's format only, a release candidate's build (the test network's) in the earlier format only, and a sequencer
-/// refuses the other format only after the person has signed. The line for the open's checks, or the refusal.
+/// Whether a sequencer that serves getSequencerStatus (LEZ v0.4.0 or later) runs v0.4.1, read from its answer to
+/// `getZoneId` (the rule of the ferrata CLI's cli/src/lezver.rs `classify_zone`): v0.4.1 serves it (LEZ #1168 bound every
+/// signature to the zone it returns, 64 hex digits, no prefix; a `0x` in front is taken too) and, while it bootstraps,
+/// answers it with its not-online error -31902; v0.4.0 answers -32601, method not found; any other answer names no
+/// version, and the network is refused before anything is signed.
+fn network_runs_v041(lez: &Lez) -> Result<bool, String> {
+    let rpc = &lez.url;
+    let (status, text) = lez.exchange("getZoneId", json!([]))?;
+    let unknown = |what: String| format!("the LEZ sequencer {rpc} answered getZoneId with {what}: its LEZ version is unknown; refused before anything was signed or sent");
+    let reply: Value = serde_json::from_str(&text).map_err(|_| unknown(format!("HTTP {status} and no JSON-RPC reply")))?;
+    match reply.pointer("/error/code").and_then(Value::as_i64) {
+        Some(-32601) => Ok(false),
+        Some(-31902) => Ok(true),
+        Some(code) => Err(unknown(format!("error {code}"))),
+        None => {
+            let zone = reply.pointer("/result").and_then(Value::as_str).map(|z| z.strip_prefix("0x").unwrap_or(z));
+            if (200..300).contains(&status) && zone.is_some_and(|z| z.len() == 64 && z.bytes().all(|b| b.is_ascii_hexdigit())) {
+                Ok(true)
+            } else {
+                Err(unknown(format!("HTTP {status} and neither a zone id nor an error")))
+            }
+        }
+    }
+}
+
+/// The LEZ tag a `lez-040` build of this module signs for: v0.4.1 under `lez-041`, else v0.4.0.
+const BUILT_FOR_040: &str = if cfg!(feature = "lez-041") { "v0.4.1" } else { "v0.4.0" };
+
+/// The network's LEZ must be the one this module signs for, checked at open on every build: a v0.4.1 build signs for
+/// the network's zone (LEZ #1168), a v0.4.0 build in v0.4.0's format with no zone, a release candidate's build (the test
+/// network's) in the earlier format, and a sequencer refuses another format only after the person has signed. A
+/// v0.4.0 or v0.4.1 build also asks `getZoneId`, which tells the two apart (both serve getSequencerStatus). The line for
+/// the open's checks, or the refusal.
 fn network_runs_our_lez(lez: &Lez) -> Result<&'static str, String> {
     let rpc = &lez.url;
-    match (cfg!(feature = "lez-040"), network_runs_v040(lez)?) {
-        (true, true) => Ok("LEZ: the network's sequencer runs LEZ v0.4.0 (it serves getSequencerStatus), as this module is built for"),
-        (false, false) => Ok("LEZ: the network's sequencer runs a LEZ before v0.4.0 (it does not serve getSequencerStatus), as this module is built for"),
-        (true, false) => Err(format!(
-            "refused before anything was signed or sent: this module is built for LEZ v0.4.0, but the sequencer at {rpc} runs a LEZ \
+    let v040_or_later = network_runs_v040(lez)?;
+    if !cfg!(feature = "lez-040") {
+        return if v040_or_later {
+            Err(format!(
+                "refused before anything was signed or sent: this module is built for a LEZ before v0.4.0 (the test network's \
+                 release candidates), but the sequencer at {rpc} runs LEZ v0.4.0 (it serves getSequencerStatus); use the module \
+                 built for LEZ v0.4.0"
+            ))
+        } else {
+            Ok("LEZ: the network's sequencer runs a LEZ before v0.4.0 (it does not serve getSequencerStatus), as this module is built for")
+        };
+    }
+    if !v040_or_later {
+        return Err(format!(
+            "refused before anything was signed or sent: this module is built for LEZ {BUILT_FOR_040}, but the sequencer at {rpc} runs a LEZ \
              before v0.4.0 (it does not serve getSequencerStatus, which v0.4.0 added); use the module built for that network's LEZ"
-        )),
+        ));
+    }
+    match (cfg!(feature = "lez-041"), network_runs_v041(lez)?) {
+        (false, false) => Ok("LEZ: the network's sequencer runs LEZ v0.4.0 (it serves getSequencerStatus), as this module is built for"),
+        (true, true) => Ok("LEZ: the network's sequencer runs LEZ v0.4.1 (it serves getZoneId), as this module is built for"),
         (false, true) => Err(format!(
-            "refused before anything was signed or sent: this module is built for a LEZ before v0.4.0 (the test network's \
-             release candidates), but the sequencer at {rpc} runs LEZ v0.4.0 (it serves getSequencerStatus); use the module \
-             built for LEZ v0.4.0"
+            "refused before anything was signed or sent: this module is built for LEZ v0.4.0, but the sequencer at {rpc} runs LEZ \
+             v0.4.1 (it serves getZoneId, which v0.4.1 added: its signatures are bound to the network's zone); use the module \
+             built for LEZ v0.4.1"
+        )),
+        (true, false) => Err(format!(
+            "refused before anything was signed or sent: this module is built for LEZ v0.4.1, but the sequencer at {rpc} runs LEZ \
+             v0.4.0 (it does not serve getZoneId, which v0.4.1 added); use the module built for LEZ v0.4.0"
         )),
     }
 }
@@ -1806,8 +1854,24 @@ pub(crate) mod tests {
         }
     }
 
-    /// The stand-in network, answering getSequencerStatus with `reply` (a `result` or an `error`) and HTTP `code`.
+    /// The answer to getZoneId (asked at open by a v0.4.0 or v0.4.1 build) of a sequencer of this build's LEZ: v0.4.1's
+    /// zone, or method not found (v0.4.0 and earlier do not serve it).
+    fn own_lez_zone() -> Value {
+        if cfg!(feature = "lez-041") {
+            json!({ "result": "41".repeat(32) })
+        } else {
+            json!({ "error": { "code": -32601, "message": "Method not found" } })
+        }
+    }
+
+    /// The stand-in network, answering getSequencerStatus with `reply` (a `result` or an `error`) and HTTP `code`, and
+    /// getZoneId as this build's LEZ does.
     fn stand_in_status(config: Value, chain: &'static str, held: String, code: u16, reply: Value) -> String {
+        stand_in_network(config, chain, held, code, reply, own_lez_zone())
+    }
+
+    /// [`stand_in_status`] with getZoneId answered by `zone` (a `result` or an `error`), with HTTP 200.
+    fn stand_in_network(config: Value, chain: &'static str, held: String, code: u16, reply: Value, zone: Value) -> String {
         let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let base = format!("http://{}", l.local_addr().unwrap());
         std::thread::spawn(move || {
@@ -1841,6 +1905,14 @@ pub(crate) mod tests {
                         answer["id"] = req["id"].clone();
                         let body = answer.to_string();
                         let _ = write!(s, "HTTP/1.1 {code} X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}", body.len(), body);
+                        continue;
+                    }
+                    if req["method"] == "getZoneId" {
+                        let mut answer = zone.clone();
+                        answer["jsonrpc"] = json!("2.0");
+                        answer["id"] = req["id"].clone();
+                        let body = answer.to_string();
+                        let _ = write!(s, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}", body.len(), body);
                         continue;
                     }
                     let result = match req["method"].as_str().unwrap_or("") {
@@ -1910,6 +1982,39 @@ pub(crate) mod tests {
         // Not online yet (-31902) is still v0.4.0: the open goes on to the next check (here the vault's configuration).
         let e = open_at(&stand_in_status(live_config(), "0xaa36a7", format!("0x{}", "11".repeat(32)), 200,
                                          json!({ "error": { "code": -31902, "message": "not online" } })));
+        assert!(e.contains("wrong vault"), "{e}");
+    }
+
+    /// LEZ v0.4.0 build: a network whose sequencer runs LEZ v0.4.1 (it serves getZoneId: a zone id, or the not-online
+    /// error of a v0.4.1 sequencer still bootstrapping) is refused at open, before anything is signed (a v0.4.0
+    /// signature is bound to no zone, and v0.4.1 refuses it, LEZ #1168); a getZoneId answer that names no version too.
+    #[cfg(all(feature = "lez-040", not(feature = "lez-041")))]
+    #[test]
+    fn refuses_a_sequencer_of_lez_v041() {
+        let cid = format!("0x{}", KNOWN[0].config_id);
+        let online = json!({ "result": { "state": "online", "height": 16, "isOurTurn": true } });
+        for zone in [json!({ "result": "41".repeat(32) }), json!({ "result": format!("0x{}", "41".repeat(32)) }),
+                     json!({ "error": { "code": -31902, "message": "not online" } })] {
+            let e = open_at(&stand_in_network(live_config(), "0xaa36a7", cid.clone(), 200, online.clone(), zone.clone()));
+            assert!(e.contains("runs LEZ v0.4.1") && e.contains("built for LEZ v0.4.0") && e.contains("before anything was signed"), "{zone}: {e}");
+        }
+        for zone in [json!({ "result": null }), json!({ "result": "41" }), json!({ "error": { "code": -32000, "message": "x" } })] {
+            let e = open_at(&stand_in_network(live_config(), "0xaa36a7", cid.clone(), 200, online.clone(), zone.clone()));
+            assert!(e.contains("answered getZoneId") && e.contains("its LEZ version is unknown"), "{zone}: {e}");
+        }
+    }
+
+    /// LEZ v0.4.1 build: a network whose sequencer runs LEZ v0.4.0 (getZoneId method not found) is refused at open, before
+    /// anything is signed; one that serves a zone id goes on to the next check (here the vault's configuration).
+    #[cfg(feature = "lez-041")]
+    #[test]
+    fn refuses_a_sequencer_of_lez_v040_on_v041() {
+        let online = json!({ "result": { "state": "online", "height": 16, "isOurTurn": true } });
+        let e = open_at(&stand_in_network(live_config(), "0xaa36a7", format!("0x{}", KNOWN[0].config_id), 200, online.clone(),
+                                      json!({ "error": { "code": -32601, "message": "Method not found" } })));
+        assert!(e.contains("runs LEZ v0.4.0") && e.contains("built for LEZ v0.4.1") && e.contains("before anything was signed"), "{e}");
+        let e = open_at(&stand_in_network(live_config(), "0xaa36a7", format!("0x{}", "11".repeat(32)), 200, online,
+                                      json!({ "result": "41".repeat(32) })));
         assert!(e.contains("wrong vault"), "{e}");
     }
 

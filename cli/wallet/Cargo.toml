@@ -26,6 +26,7 @@ default = []
 prove = ["dep:risc0-zkvm", "dep:serde_json"]
 # LEZ v0.4.0 (cli/v040/build.sh): the bridge program's v0.4.0 image id (src/deployed.rs).
 lez-040 = []
-# LEZ v0.4.1 (cli/v040/build.sh with LEZ_TAG=v0.4.1): the same image id and rules; the zone-bound signatures are the
-# callers' (cli/src/lezver.rs, cli/src/attest.rs, the module's network session).
+# LEZ v0.4.1 (cli/v040/build.sh with LEZ_TAG=v0.4.1): the v0.4.1 build's bridge program id (src/deployed.rs) and the
+# same rules; the zone-bound signatures are the callers' (cli/src/lezver.rs, cli/src/attest.rs, the module's network
+# session).
 lez-041 = ["lez-040"]

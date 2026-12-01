@@ -71,18 +71,9 @@ pub fn load(dir: &Path) -> Result<Recorded> {
     })
 }
 
-/// Where a v0.4.1 run keeps the id of the channel its chain was created on (hex, one line).
+/// Where a v0.4.1 run keeps the id of the channel its chain was created on, and its reader (live.rs, which writes it).
 #[cfg(feature = "lez-041")]
-pub const CHANNEL_ID_FILE: &str = "channel-id.txt";
-
-#[cfg(feature = "lez-041")]
-pub fn read_channel_id(path: &Path) -> Result<[u8; 32]> {
-    let text = std::fs::read_to_string(path).map_err(|e| anyhow!("{}: {e} (a LEZ v0.4.1 run records its channel)", path.display()))?;
-    let mut id = [0u8; 32];
-    hex::decode_to_slice(text.trim().trim_start_matches("0x"), &mut id)
-        .map_err(|e| anyhow!("{}: not a 32-byte hex channel id: {e}", path.display()))?;
-    Ok(id)
-}
+pub use crate::live::{read_channel_id, CHANNEL_ID_FILE};
 
 /// The hash of the transaction at `position` of `block` as the sequencer included it.
 fn recorded_hash(block: &Block, position: usize, elided: &[Elided]) -> Option<String> {

@@ -243,16 +243,16 @@ fn the_signed_value_uses_the_v04_keyed_prefix_and_the_zone() {
         hasher.update(message.to_bytes());
         <[u8; 32]>::from(hasher.finalize())
     };
+    // v0.4.0's signed value (LEZ v0.4.0 transaction_message.rs `hash_with_keys`): its keyed prefix, then the message
+    // hash and the next keys, with no zone at all.
     let mut old = Sha256::new();
     old.update(pad32("/LEE/v0.3/KeyedMessage/Public/"));
-    old.update([0; 32]);
     old.update(h);
     old.update(borsh::to_vec(&key(7)).unwrap());
-    assert_ne!(
-        message.message_with_keys(&[0; 32], &[key(7)]),
-        <[u8; 32]>::from(old.finalize()),
-        "v0.4.1 does not sign the v0.4.0 value"
-    );
+    let old = <[u8; 32]>::from(old.finalize());
+    for zone in [[0; 32], compat::ZONE] {
+        assert_ne!(message.message_with_keys(&zone, &[key(7)]), old, "v0.4.1 does not sign the v0.4.0 value");
+    }
     // The zone sits between the prefix and the message hash: the layout LEZ v0.4.1 signs.
     let mut hasher = Sha256::new();
     hasher.update(public_keyed_prefix());

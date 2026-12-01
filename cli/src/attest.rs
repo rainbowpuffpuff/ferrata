@@ -474,10 +474,10 @@ pub fn lock_state_dir(dir: &Path) -> Result<Option<std::fs::File>> {
 }
 
 /// The follower kept in `dir`: [`FOLLOWER_STATE`], or the two files earlier versions wrote (`follower.borsh`,
-/// `blocks.borsh`), or none.
-fn load_follower(dir: Option<&Path>) -> Result<Follower> {
+/// `blocks.borsh`), or none: then `fresh()`, a follower at the zone's pre-genesis state.
+fn load_follower(dir: Option<&Path>, fresh: impl Fn() -> Follower) -> Result<Follower> {
     use borsh::BorshDeserialize;
-    let Some(d) = dir else { return Ok(Follower::new()) };
+    let Some(d) = dir else { return Ok(fresh()) };
     if d.join(FOLLOWER_STATE).exists() {
         let bytes = std::fs::read(d.join(FOLLOWER_STATE))?;
         let mut rest = &bytes[..];
@@ -491,7 +491,7 @@ fn load_follower(dir: Option<&Path>) -> Result<Follower> {
         let blocks: Vec<Block> = borsh::from_slice(&std::fs::read(d.join("blocks.borsh"))?)?;
         return Follower::restore(&snapshot, blocks);
     }
-    Ok(Follower::new())
+    Ok(fresh())
 }
 
 impl Zone {
@@ -499,7 +499,20 @@ impl Zone {
         // The network's LEZ before anything is read, built or signed (LEZ v0.4.0 changed the formats).
         crate::lezver::require(rpc).await?;
         let client = SequencerClientBuilder::default().build(rpc).with_context(|| format!("the sequencer at {rpc}"))?;
-        let follower = load_follower(state_dir.as_deref())?;
+        // A fresh follower replays the chain from genesis. On v0.4.1 (LEZ #1168) it starts in the channel's zone, where
+        // genesis's founding stakes are signed (the live driver's Follower::in_channel); from LEZ's default zeros it
+        // would refuse them.
+        #[cfg(not(feature = "lez-041"))]
+        let fresh = Follower::new;
+        #[cfg(feature = "lez-041")]
+        let fresh = {
+            use sequencer_service_rpc::RpcClient as _;
+            let channel = client.get_channel_id().await.map_err(|e| {
+                anyhow!("the channel at {rpc} could not be read (getChannelId), so nothing was signed: {e}")
+            })?;
+            move || Follower::in_channel(channel.0)
+        };
+        let follower = load_follower(state_dir.as_deref(), fresh)?;
         let saved_height = state_dir.as_ref().filter(|d| d.join(FOLLOWER_STATE).exists()).map(|_| follower.height());
         // From v0.4.1 (LEZ #1168) every signature is bound to the zone its chain runs in: read it before anything is
         // signed, and sign nothing on a network that does not serve it (the wallet client's own `getZoneId`).

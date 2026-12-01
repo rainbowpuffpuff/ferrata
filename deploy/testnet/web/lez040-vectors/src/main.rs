@@ -41,6 +41,13 @@ use serde_json::{Value, json};
 #[cfg(feature = "lez-041")]
 const ZONE: [u8; 32] = [0x41; 32];
 
+/// A vector with the zone its signatures are bound to, as its `zone` (v0.4.1 only).
+#[cfg(feature = "lez-041")]
+fn with_zone(mut v: Value) -> Value {
+    v.as_object_mut().expect("a vector is a JSON object").insert("zone".into(), json!(hx(ZONE)));
+    v
+}
+
 /// The seed of LEZ's own key tree tests (lee/key_protocol/src/key_management/key_tree/keys_public.rs).
 const SEED: [u8; 64] = [
     88, 189, 37, 237, 199, 125, 151, 226, 69, 153, 165, 113, 191, 69, 188, 221, 9, 34, 173, 134, 61, 109, 34, 103,
@@ -163,9 +170,6 @@ fn public_vector(name: &str, note: &str, message: Message, signers: &[(&PublicAc
     let v = json!({
         "name": name,
         "note": note,
-        // The zone the signatures are bound to (v0.4.1 only, LEZ #1168).
-        #[cfg(feature = "lez-041")]
-        "zone": hx(ZONE),
         "parts": parts,
         "signers": sorted.iter().map(|(s, n)| json!({ "secret": hx(s.value()), "nonce": n.to_string() })).collect::<Vec<_>>(),
         "signer_ids": signer_ids.iter().map(|a| hx(a.value())).collect::<Vec<_>>(),
@@ -179,6 +183,9 @@ fn public_vector(name: &str, note: &str, message: Message, signers: &[(&PublicAc
         "wire": serde_json::to_value(&wrapped).expect("json"),
         "wire_hash": hx(wrapped.hash().0),
     });
+    // The zone the signatures are bound to (v0.4.1 only, LEZ #1168).
+    #[cfg(feature = "lez-041")]
+    let v = with_zone(v);
     (v, tx)
 }
 
@@ -254,8 +261,6 @@ fn private_vector(a: &PublicAccountSecret, a_id: AccountId, x: Actor) -> (Value,
     let v = json!({
         "name": "private-filled",
         "note": "a privacy-preserving transaction with each part of its execution filled; placeholder proof (40 bytes of 0xab)",
-        #[cfg(feature = "lez-041")]
-        "zone": hx(ZONE),
         "message": hx(enc(&message)),
         "next_keys": next.iter().map(|k| hx(enc(k))).collect::<Vec<_>>(),
         "message_with_keys": hx(message_with_keys),
@@ -265,6 +270,8 @@ fn private_vector(a: &PublicAccountSecret, a_id: AccountId, x: Actor) -> (Value,
         "wire": serde_json::to_value(&wrapped).expect("json"),
         "wire_hash": hx(wrapped.hash().0),
     });
+    #[cfg(feature = "lez-041")]
+    let v = with_zone(v);
     (v, tx)
 }
 
@@ -330,11 +337,12 @@ fn main() {
     assert!(block.body.is_reverted(1) && !block.body.is_reverted(0) && !block.body.is_reverted(3));
     let empty = HashableBlockData { block_id: 1, prev_block_hash: HashType([0; 32]), timestamp: 0, transactions: vec![], receipts: vec![] }.into_pending_block();
 
+    #[cfg(not(feature = "lez-041"))]
+    let lez = json!({ "tag": "v0.4.0", "commit": "a255b42c0", "made_by": "deploy/testnet/web/lez040-vectors (LEZ v0.4.0's crates)" });
+    #[cfg(feature = "lez-041")]
+    let lez = json!({ "tag": "v0.4.1", "commit": "347821138", "zone": hx(ZONE), "made_by": "deploy/testnet/web/lez040-vectors --features lez-041 (LEZ v0.4.1's crates)" });
     let out = json!({
-        #[cfg(not(feature = "lez-041"))]
-        "lez": { "tag": "v0.4.0", "commit": "a255b42c0", "made_by": "deploy/testnet/web/lez040-vectors (LEZ v0.4.0's crates)" },
-        #[cfg(feature = "lez-041")]
-        "lez": { "tag": "v0.4.1", "commit": "347821138", "zone": hx(ZONE), "made_by": "deploy/testnet/web/lez040-vectors --features lez-041 (LEZ v0.4.1's crates)" },
+        "lez": lez,
         "keys": keys_json(&accounts),
         "public": [v1, v2, v3],
         "private": [vp],
