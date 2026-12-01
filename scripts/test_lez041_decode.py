@@ -107,6 +107,7 @@ class LezsOwnV041Vectors(unittest.TestCase):
             self.assertEqual([e["next"].hex() for e in tx["entries"]], v["next_keys"], v["name"])
 
     def test_blocks(self):
+        compared = 0   # the receipts held to LEZ's across the blocks: at least one
         for b in V041["blocks"]:
             d = lez041.decode_block(h(b["borsh"]))
             self.assertTrue(d["hash_ok"], b["name"])
@@ -114,6 +115,8 @@ class LezsOwnV041Vectors(unittest.TestCase):
             self.assertEqual(d["computed_hash"].hex(), b.get("computed_hash", b["hash"]), b["name"])
             self.assertEqual([t["hash"].hex() for t in d["transactions"]], b.get("tx_hashes", []), b["name"])
             self.assertEqual(d["reverted"], b.get("reverted", []), b["name"])
+            self.assertLessEqual(len(d["receipts"]), len(V041["receipts"]), b["name"])   # zip below drops nothing
+            compared += len(d["receipts"])
             for receipt, want in zip(d["receipts"], V041["receipts"]):
                 w = json.loads(want["json"])
                 self.assertEqual(receipt, {"success": w["success"], "gas_exec": w["fee"]["gas_exec"],
@@ -127,9 +130,10 @@ class LezsOwnV041Vectors(unittest.TestCase):
                 self.assertIsNotNone(v, f'{b["name"]}: {t["hash"].hex()} is one of the fixture\'s public vectors')
                 self.assertEqual(t["entries"], [{"auth_data": h(e["auth_data"]), "next": h(e["next"])}
                                                 for e in v["witness_entries"]], b["name"])
+        self.assertGreater(compared, 0, "no block's receipts were compared")
 
 
-
+class ZoneId(unittest.TestCase):
     """getZoneId's replies, as lez/sequencer/service/rpc/src/lib.rs serves them: a ZoneId, `[u8; 32]` serialized by
     serde_with's `Hex` as a lowercase hex string without a prefix (lez/sequencer/service/protocol/src/lib.rs,
     `ids_serialize_as_lowercase_hex`)."""
@@ -173,6 +177,32 @@ class LezsOwnV041Vectors(unittest.TestCase):
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         try:
             self.assertEqual(lez041.zone_id(f"http://127.0.0.1:{srv.server_address[1]}/rpc"), h(zone))
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+    def test_zone_id_of_a_sequencer_not_online_yet(self):
+        # -31902: classify_zone counts it as v0.4.1's, but there is no zone yet: zone_id says so (an RpcError, which
+        # lez-read reports), not a TypeError from bytes.fromhex(None).
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                self.rfile.read(int(self.headers["Content-Length"]))
+                body = json.dumps({"jsonrpc": "2.0", "id": 1,
+                                   "error": {"code": -31902, "message": "not online yet"}}).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *a):
+                pass
+
+        srv = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            with self.assertRaisesRegex(lez041.RpcError, "not online yet"):
+                lez041.zone_id(f"http://127.0.0.1:{srv.server_address[1]}/rpc")
         finally:
             srv.shutdown()
             srv.server_close()

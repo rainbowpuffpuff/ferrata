@@ -112,4 +112,7 @@ def zone_id(url: str, timeout: float = 30.0, user_agent: str = "ferrata-verify/1
         raise RpcError(f"getZoneId: HTTP {status} and no zone id (the network is LEZ v0.4.0)")
     reply = json.loads(body)
     result = reply.get("result")
+    if not isinstance(result, str):   # -31902: a v0.4.1 sequencer that is not online yet has no zone to serve
+        raise RpcError(f"getZoneId: the sequencer is not online yet ({(reply.get('error') or {}).get('message')}); "
+                       "no zone to read")
     return bytes.fromhex(result)

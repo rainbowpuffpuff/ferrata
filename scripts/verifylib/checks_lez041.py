@@ -388,5 +388,36 @@ def lez041_run_harness(ctx):
     problems, lines = [], []
     for run in HARNESS_RUNS_041:
         lines.append(_harness_record(ctx, run, problems))
+        _v041_harness(ctx, run, problems)
     fail_if(problems, "the v0.4.1 harness records")
     return lines
+
+
+# The v0.4.1 suites a v0.4.1 harness record must have run, each to its end with every test ok (_harness_record alone
+# would take any tag's record: these suites exist only under lez-041).
+V041_SUITES = ("lez041", "lez041_notes")
+
+
+def _v041_harness(ctx, run: str, problems: list) -> None:
+    """That RUN is a v0.4.1 record: its README's title names LEZ v0.4.1 and no failed test, and its tests.txt ran the
+    v0.4.1 suites (`--test lez041 --test lez041_notes`), each `Running tests/<suite>.rs` followed by its tests, all ok,
+    and a `test result: ok.` with 0 failed."""
+    readme = ctx.path(f"{run}/README.md").read_text(encoding="utf-8")
+    title = readme.splitlines()[0] if readme else ""
+    if "LEZ v0.4.1" not in title:
+        problems.append(f"{run}/README.md: its title does not name LEZ v0.4.1")
+    if not re.search(r"\b0 fail\b", title):
+        problems.append(f"{run}/README.md: its title does not say 0 fail")
+    text = ctx.path(f"{run}/tests.txt").read_text(encoding="utf-8")
+    for suite in V041_SUITES:
+        if not re.search(rf"^-- .*--test {suite}(\s|\))", text, re.MULTILINE):
+            problems.append(f"{run}/tests.txt: no command runs --test {suite}")
+        m = re.search(rf"^Running tests/{suite}\.rs\n((?:test .*\n)+)(test result: .*)$", text, re.MULTILINE)
+        if not m:
+            problems.append(f"{run}/tests.txt: no run of tests/{suite}.rs with its tests and result")
+            continue
+        tests, result = m.group(1).splitlines(), m.group(2)
+        if not all(re.fullmatch(r"test \S+ \.\.\. ok", line) for line in tests):
+            problems.append(f"{run}/tests.txt: tests/{suite}.rs has a test that is not ok")
+        if not re.match(rf"test result: ok\. {len(tests)} passed; 0 failed; 0 ignored;", result):
+            problems.append(f"{run}/tests.txt: tests/{suite}.rs's result is not {len(tests)} passed, 0 failed")

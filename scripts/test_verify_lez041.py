@@ -456,6 +456,26 @@ class HarnessRunV041TamperTests(unittest.TestCase):
         r = self.status()
         self.assertEqual(r.status, "FAIL", r.lines)
 
+    def test_a_v040_record_under_the_v041_path(self):
+        # A record of another tag, consistent with itself, is not a v0.4.1 one: no lez041 suites, a v0.4.0 title.
+        shutil.rmtree(self.run_dir)
+        shutil.copytree(ROOT / "docs/port-v0.4.0/harness-cec9d834", self.run_dir)
+        r = self.status()
+        self.assertEqual(r.status, "FAIL", r.lines)
+        text = "\n".join(r.lines)
+        self.assertIn("its title does not name LEZ v0.4.1", text)
+        self.assertIn("no command runs --test lez041", text)
+
+    def test_a_v041_suite_test_failed(self):
+        tests = self.run_dir / "tests.txt"
+        text = tests.read_text()
+        line = "test the_same_transaction_signed_for_another_zone_is_refused ... ok"
+        self.assertIn(line, text)
+        tests.write_text(text.replace(line, line[: -len("ok")] + "FAILED"))
+        r = self.status()
+        self.assertEqual(r.status, "FAIL", r.lines)
+        self.assertIn("tests/lez041.rs has a test that is not ok", "\n".join(r.lines))
+
 
 if __name__ == "__main__":
     unittest.main()
