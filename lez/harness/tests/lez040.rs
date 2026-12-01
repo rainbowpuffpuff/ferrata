@@ -12,6 +12,10 @@
 //! - system programs (LEZ #946): the fee program the settlement calls lives at the `system_upgrader` PDA of its name;
 //! - a fee fallback at admission (LEZ #1148, `MissingFeeFallback`): Ferrata's private transactions carry one, so the
 //!   sequencer's screen admits them; without it, a private transaction whose public part can fail is refused.
+//!
+//! On v0.4.1 (`lez-041`, which implies `lez-040`) this file runs too: everything above holds there unchanged, except
+//! the note keystream (LEZ #1165), which is keyed by the note's commitment instead of its nullifier —
+//! [`decrypted_sender_balance`] follows, and `lez041_notes.rs` holds the v0.4.1-specific assertions.
 #![cfg(feature = "lez-040")]
 
 use fee_core::{
@@ -171,12 +175,27 @@ fn declared_transfer(tip: u64) -> DeclaredTransfer {
     DeclaredTransfer { chain, sender, payer, recipient, tx }
 }
 
+/// The sender's post-state, decrypted from its note: the keystream is keyed by the note's nullifier on v0.4.0 and by
+/// its commitment from v0.4.1 (LEZ #1165; `lez041_notes.rs` holds the v0.4.1 assertions).
+#[cfg(not(feature = "lez-041"))]
 fn decrypted_sender_balance(tx: &PrivacyPreservingTransaction, sender: &PrivateAccount) -> u128 {
     let action = tx.message.execution.private_actions.first().expect("the sender's post-state note");
     assert_eq!(tx.message.execution.private_actions.len(), 1, "a bare transfer has no dummy actions");
     let shared = SharedSecretKey::decapsulate(&action.encrypted_post_state.epk, &sender.keys.d, &sender.keys.z)
         .expect("the sender can decapsulate its note");
     let (_, account) = EncryptionScheme::decrypt(&action.encrypted_post_state.ciphertext, &shared, &action.nullifier)
+        .expect("the sender can decrypt its post-state");
+    account.data.native_balance().expect("the private account's native balance")
+}
+
+/// As `decrypted_sender_balance` on v0.4.1: the keystream is keyed by the note's commitment, not its nullifier.
+#[cfg(feature = "lez-041")]
+fn decrypted_sender_balance(tx: &PrivacyPreservingTransaction, sender: &PrivateAccount) -> u128 {
+    let action = tx.message.execution.private_actions.first().expect("the sender's post-state note");
+    assert_eq!(tx.message.execution.private_actions.len(), 1, "a bare transfer has no dummy actions");
+    let shared = SharedSecretKey::decapsulate(&action.encrypted_post_state.epk, &sender.keys.d, &sender.keys.z)
+        .expect("the sender can decapsulate its note");
+    let (_, account) = EncryptionScheme::decrypt(&action.encrypted_post_state.ciphertext, &shared, &action.commitment)
         .expect("the sender can decrypt its post-state");
     account.data.native_balance().expect("the private account's native balance")
 }

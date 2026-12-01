@@ -49,7 +49,9 @@ use trace::{trace_public, TransitionTrace};
 
 /// The LEZ tag this harness is built against (`../scripts/lez-select.sh` sets it with the path
 /// dependencies).
-pub const LEZ_TAG: &str = if cfg!(feature = "lez-040") {
+pub const LEZ_TAG: &str = if cfg!(feature = "lez-041") {
+    "v0.4.1"
+} else if cfg!(feature = "lez-040") {
     "v0.4.0"
 } else if cfg!(feature = "lez-rc3") {
     "v0.4.0-rc3"
