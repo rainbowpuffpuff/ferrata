@@ -105,5 +105,37 @@ class SelectorTamperTests(unittest.TestCase):
         self.assert_fails("does not fetch v0.4.1")
 
 
+class ImageIdsTamperTests(SelectorTamperTests):
+    @classmethod
+    def setUpClass(cls):
+        SCRATCH.mkdir(parents=True, exist_ok=True)
+        cls.check = REGISTRY["lez041-image-ids"]
+
+    # The selector's cases do not apply to this check's inputs.
+    test_another_commit_in_the_selector = test_another_commit_in_the_record = None
+    test_v041_selects_v040s_feature = test_v041_left_out_of_v040s_generation = None
+    test_other_risc0_pins_recorded_for_v041 = test_a_featured_manifest_without_lez041 = None
+    test_a_driver_lockfile_left_on_rc2 = test_the_fetch_script_forgets_v041 = None
+
+    def test_another_id_in_the_table(self):
+        _replace(self.tmp / c41.IDS_V041, "0xb6cafbf73b35965c3ff2af9a285db1e060c11a91858d785ccb56b2ab11d76c3c",
+                 "0xb6cafbf73b35965c3ff2af9a285db1e060c11a91858d785ccb56b2ab11d76c3d")
+        self.assert_fails("ferrata_bridge's id, binary sha256 or size differ", "BRIDGE_IMAGE_ID is not")
+
+    def test_a_guest_over_the_loader_cap(self):
+        _replace(self.tmp / c41.IDS_RECORD, "| 5 | 445,088 |", "| 9 | 445,088 |")
+        self.assert_fails("ferrata_lez is over LEZ v0.4.1's loader caps")
+
+    def test_the_crown_pin_left_on_v040(self):
+        _replace(self.tmp / c41.CROWN, '#[cfg(feature = "lez-041")]\npub const BRIDGE_IMAGE_ID: &str = "b6cafbf7',
+                 '#[cfg(feature = "lez-041")]\npub const BRIDGE_IMAGE_ID: &str = "7e39359d')
+        self.assert_fails("BRIDGE_IMAGE_ID is not")
+
+    def test_a_row_dropped_from_the_record(self):
+        path = self.tmp / c41.IDS_RECORD
+        path.write_text("\n".join(l for l in path.read_text().splitlines() if not l.startswith("| `scripted` |")) + "\n")
+        self.assert_fails("no row for scripted")
+
+
 if __name__ == "__main__":
     unittest.main()

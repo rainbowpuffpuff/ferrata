@@ -128,3 +128,60 @@ def lez041_selector(ctx):
         f"{LOCK_PATCH}: {len(paths)} existing lockfiles; the three drivers' on Logos Blockchain 0.4.0 and zone-sdk "
         f"{ZONE_SDK_TAG}",
     ]
+
+
+IDS_V041 = "lez/results/v0.4.1/ids-v0.4.1.tsv"
+IDS_V040 = "lez/results/v0.4.0/ids-v0.4.0.tsv"
+IDS_RECORD = "lez/results/v0.4.1/image-ids.md"
+CROWN = "lez/crown/driver/src/crown.rs"
+
+
+def _ids(text: str) -> dict[str, list[str]]:
+    rows = [line.split("\t") for line in text.splitlines() if line.strip()]
+    if not rows or rows[0] != ["guest", "image_id", "binary_sha256", "binary_bytes", "elf_sha256"]:
+        raise CheckFailed("an ids table without guest-ids.sh's header")
+    return {r[0]: r for r in rows[1:]}
+
+
+@check(id="lez041-image-ids", family="hash", mode="offline", rows=(), evidence=(),
+       title="The lez/ guests' v0.4.1 image ids: the table, its record and the drivers' pins agree",
+       what="lez/results/v0.4.1/ids-v0.4.1.tsv (guest-ids.sh's table, which CI's lez-041-guests diffs a fresh build with), "
+            "the record's table and loader caps, crown-driver's v0.4.1 bridge pin",
+       against="lez/results/v0.4.1/image-ids.md, lez/results/v0.4.0/ids-v0.4.0.tsv and lez/crown/driver/src/crown.rs",
+       inputs=(IDS_V041, IDS_V040, IDS_RECORD, CROWN))
+def lez041_image_ids(ctx):
+    v041 = _ids((ctx.root / IDS_V041).read_text(encoding="utf-8"))
+    v040 = _ids((ctx.root / IDS_V040).read_text(encoding="utf-8"))
+    record = (ctx.root / IDS_RECORD).read_text(encoding="utf-8")
+    problems = []
+    if set(v041) != set(v040):
+        problems.append(f"{IDS_V041} names {sorted(set(v041) ^ set(v040))} unlike {IDS_V040}")
+    rows = {}
+    for m in re.finditer(r"^\| `([a-z0-9_]+)` \| `(0x[0-9a-f]{10})…` \| `(0x[0-9a-f]{64})` \| `([0-9a-f]{64})` \| ([0-9,]+) \| (\d+) \| ([0-9,]+) \|$",
+                         record, re.M):
+        rows[m.group(1)] = m.groups()
+    for guest, row in v041.items():
+        r = rows.get(guest)
+        if r is None:
+            problems.append(f"{IDS_RECORD}: no row for {guest}")
+            continue
+        if (r[2], r[3], int(r[4].replace(",", ""))) != (row[1], row[2], int(row[3])):
+            problems.append(f"{IDS_RECORD}: {guest}'s id, binary sha256 or size differ from {IDS_V041}")
+        if guest in v040 and not v040[guest][1].startswith(r[1]):
+            problems.append(f"{IDS_RECORD}: {guest}'s v0.4.0 id {r[1]}… is not {IDS_V040}'s")
+        if guest in v040 and v040[guest][1] == row[1]:
+            problems.append(f"{guest}: the v0.4.1 id equals the v0.4.0 one; the record says every id changed")
+        if int(r[5]) > 8 or int(r[6].replace(",", "")) > 4 << 20:
+            problems.append(f"{IDS_RECORD}: {guest} is over LEZ v0.4.1's loader caps (8 segments, 4 MiB)")
+    if len(rows) != len(v041):
+        problems.append(f"{IDS_RECORD}: {len(rows)} table rows for {len(v041)} guests")
+    crown = (ctx.root / CROWN).read_text(encoding="utf-8")
+    pin = re.search(r'#\[cfg\(feature = "lez-041"\)\]\npub const BRIDGE_IMAGE_ID: &str = "([0-9a-f]{64})";', crown)
+    if not pin or "0x" + pin.group(1) != v041.get("ferrata_bridge", [None, None])[1]:
+        problems.append(f"{CROWN}: the lez-041 BRIDGE_IMAGE_ID is not {IDS_V041}'s ferrata_bridge")
+    fail_if(problems, "the v0.4.1 image ids")
+    worst = max(rows.values(), key=lambda r: int(r[6].replace(",", "")))
+    return [f"{len(v041)} guests: {IDS_V041}, {IDS_RECORD}'s table and crown-driver's v0.4.1 bridge pin agree; every id "
+            f"differs from its v0.4.0 build's",
+            f"loader caps: at most {max(int(r[5]) for r in rows.values())} PT_LOAD segments of 8 and "
+            f"{int(worst[6].replace(',', '')):,} bytes ({worst[0]}) of 4 MiB"]
