@@ -134,6 +134,8 @@ IDS_V041 = "lez/results/v0.4.1/ids-v0.4.1.tsv"
 IDS_V040 = "lez/results/v0.4.0/ids-v0.4.0.tsv"
 IDS_RECORD = "lez/results/v0.4.1/image-ids.md"
 CROWN = "lez/crown/driver/src/crown.rs"
+WALLET = "cli/wallet/src/deployed.rs"
+MODULE = "modules/ferrata_bridge_module/rust-lib/calls/src/net.rs"
 
 
 def _ids(text: str) -> dict[str, list[str]]:
@@ -146,9 +148,10 @@ def _ids(text: str) -> dict[str, list[str]]:
 @check(id="lez041-image-ids", family="hash", mode="offline", rows=(), evidence=(),
        title="The lez/ guests' v0.4.1 image ids: the table, its record and the drivers' pins agree",
        what="lez/results/v0.4.1/ids-v0.4.1.tsv (guest-ids.sh's table, which CI's lez-041-guests diffs a fresh build with), "
-            "the record's table and loader caps, crown-driver's v0.4.1 bridge pin",
-       against="lez/results/v0.4.1/image-ids.md, lez/results/v0.4.0/ids-v0.4.0.tsv and lez/crown/driver/src/crown.rs",
-       inputs=(IDS_V041, IDS_V040, IDS_RECORD, CROWN))
+            "the record's table and loader caps, the v0.4.1 bridge pins of crown-driver, the CLI wallet and the bridge module",
+       against="lez/results/v0.4.1/image-ids.md, lez/results/v0.4.0/ids-v0.4.0.tsv, lez/crown/driver/src/crown.rs, "
+               "cli/wallet/src/deployed.rs, the bridge module's net.rs",
+       inputs=(IDS_V041, IDS_V040, IDS_RECORD, CROWN, WALLET, MODULE))
 def lez041_image_ids(ctx):
     v041 = _ids((ctx.root / IDS_V041).read_text(encoding="utf-8"))
     v040 = _ids((ctx.root / IDS_V040).read_text(encoding="utf-8"))
@@ -177,11 +180,20 @@ def lez041_image_ids(ctx):
         problems.append(f"{IDS_RECORD}: {len(rows)} table rows for {len(v041)} guests")
     crown = (ctx.root / CROWN).read_text(encoding="utf-8")
     pin = re.search(r'#\[cfg\(feature = "lez-041"\)\]\npub const BRIDGE_IMAGE_ID: &str = "([0-9a-f]{64})";', crown)
-    if not pin or "0x" + pin.group(1) != v041.get("ferrata_bridge", [None, None])[1]:
+    bridge = v041.get("ferrata_bridge", [None, None])[1]
+    if not pin or "0x" + pin.group(1) != bridge:
         problems.append(f"{CROWN}: the lez-041 BRIDGE_IMAGE_ID is not {IDS_V041}'s ferrata_bridge")
+    wallet = re.search(r'#\[cfg\(feature = "lez-041"\)\]\npub const F13_IMAGE_ID: \[u8; 32\] = hex32\("([0-9a-f]{64})"\);',
+                       (ctx.root / WALLET).read_text(encoding="utf-8"))
+    if not wallet or "0x" + wallet.group(1) != bridge:
+        problems.append(f"{WALLET}: the lez-041 F13_IMAGE_ID is not {IDS_V041}'s ferrata_bridge")
+    module = re.search(r'#\[cfg\(all\(test, feature = "lez-041"\)\)\]\nconst F13_IMAGE_ID: &str = "([0-9a-f]{64})";',
+                       (ctx.root / MODULE).read_text(encoding="utf-8"))
+    if not module or "0x" + module.group(1) != bridge:
+        problems.append(f"{MODULE}: the lez-041 F13_IMAGE_ID is not {IDS_V041}'s ferrata_bridge")
     fail_if(problems, "the v0.4.1 image ids")
     worst = max(rows.values(), key=lambda r: int(r[6].replace(",", "")))
-    return [f"{len(v041)} guests: {IDS_V041}, {IDS_RECORD}'s table and crown-driver's v0.4.1 bridge pin agree; every id "
-            f"differs from its v0.4.0 build's",
+    return [f"{len(v041)} guests: {IDS_V041}, {IDS_RECORD}'s table and the v0.4.1 bridge pins (crown-driver, the CLI "
+            f"wallet, the bridge module's tests) agree; every id differs from its v0.4.0 build's",
             f"loader caps: at most {max(int(r[5]) for r in rows.values())} PT_LOAD segments of 8 and "
             f"{int(worst[6].replace(',', '')):,} bytes ({worst[0]}) of 4 MiB"]

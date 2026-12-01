@@ -131,6 +131,11 @@ class ImageIdsTamperTests(SelectorTamperTests):
                  '#[cfg(feature = "lez-041")]\npub const BRIDGE_IMAGE_ID: &str = "7e39359d')
         self.assert_fails("BRIDGE_IMAGE_ID is not")
 
+    def test_the_wallet_pin_left_on_v040(self):
+        _replace(self.tmp / c41.WALLET, '#[cfg(feature = "lez-041")]\npub const F13_IMAGE_ID: [u8; 32] = hex32("b6cafbf7',
+                 '#[cfg(feature = "lez-041")]\npub const F13_IMAGE_ID: [u8; 32] = hex32("7e39359d')
+        self.assert_fails("the lez-041 F13_IMAGE_ID is not")
+
     def test_a_row_dropped_from_the_record(self):
         path = self.tmp / c41.IDS_RECORD
         path.write_text("\n".join(l for l in path.read_text().splitlines() if not l.startswith("| `scripted` |")) + "\n")
