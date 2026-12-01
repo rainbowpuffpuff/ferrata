@@ -318,8 +318,23 @@ the zone, its follower replaying genesis in the channel’s zone (`lez/live/driv
 (`deploy/testnet/host/bin/ferrata-gateway`, without which every client would read the network as v0.4.0 and sign for
 no zone). The site’s configuration (`deploy/testnet/web-config.py`, which `install-web.sh` runs) writes the explorer’s
 `/config.json` (the node release, the programs catalogue, the vault) and the wallet’s `wallet/config.json` (the
-network label, the programs, the bridge settings) — **none of it pins the zone id**: the clients read it from the
-network. What this tree does not yet pin is in §6.
+network label, the programs, the bridge settings).
+
+**Pinning the zone id.** Without a pin every client signs for whatever zone the network answers; with one, a client
+refuses a network that answers another zone (a re-genesis, a wrong endpoint) before anything is signed. Pin the zone
+just recorded (`/var/lib/ferrata/status/zone/zone-id.txt`) in each, once genesis is final:
+
+- the web wallet: `"zoneId": "<the zone id>"` in the served `wallet/config.json` (the page passes it to `net.js`
+  `connect`, which turns the page read-only for good, naming both zones, if the network answers another; a malformed
+  value stops the page at its settings). `web-config.py` does not write it yet (§6): until it does, add the field to
+  `/srv/ferrata/www/wallet/config.json` by hand after `install-web.sh` and check the page refuses another zone;
+- `ferrata` and the host tools built from cli/ (the relayer, `seqnet-fund`): `FERRATA_ZONE_ID=<the zone id>` in their
+  environment (`cli/src/lezver.rs`: checked where the version is, at every signing path, and by `ferrata lez-version`,
+  which an operator runs to see the pin hold before anything is sent);
+- the Logos bridge module: the v0.4.1 deployment entry's `zone_id` (after §3.9);
+- LEZ’s own wallet (`lez/wallet/src/config.rs:43`): its config’s `zone_id`.
+
+What this tree does not yet pin is in §6.
 
 ### 3.6 Programs: plan, fund, run, publish, handover
 
@@ -519,6 +534,8 @@ pub(crate) const KNOWN: &[Deployment] = &[Deployment {
     evm_chain_id: 11_155_111,
     vault: "<bridge.vault: 40 hex, lower case, no 0x>",
     from_block: <bridge.fromBlock: the vault's deployment block>,
+    // the chain's zone (§3.5's /var/lib/ferrata/status/zone/zone-id.txt): checked at open against getZoneId
+    zone_id: Some("<the zone id: 64 hex, no 0x>"),
 }];
 ```
 
@@ -602,9 +619,10 @@ On this tree, several of them cannot pass yet; these are missing:
   v0.4.1 ones as `cli/results/v041-box-builds-*/SHA256SUMS` or `lez/results/v0.4.1/host-binaries.sha256`): the
   clients (`ferrata` above all) must be built with `lez-041` and recorded as v0.4.0’s were, with the logs the
   `host-binaries` gate reads, before anything is staged as `$ART`.
-- **The genesis salt and the zone id are recorded nowhere on the host**, and nothing in the site’s configuration pins
-  the zone: no host script writes them (this tree’s zone scripts record them for their own runs), and `web-config.py`
-  writes no zone field — the clients read the zone from the network (§3.5’s two files are the operator’s own).
+- **The genesis salt and the zone id are recorded by no host script** (§3.5’s two files are the operator’s own; this
+  tree’s zone scripts record them for their own runs), and `web-config.py` does not write the wallet’s `"zoneId"`:
+  the clients can pin the zone (§3.5: the web wallet’s `zoneId`, `FERRATA_ZONE_ID`, the module’s `zone_id`) but on
+  this tree only by hand.
   LEZ’s own built-in program ids and the privacy circuit id are pinned nowhere either (§1): record `getProgramIds`
   after genesis, and measure from LEZ v0.4.1’s artifacts where a pin is wanted.
 - **A rehearsal of the host itself** (as the v0.4.0 redeploy’s §6 names for v0.4.0): the updater and monitor against

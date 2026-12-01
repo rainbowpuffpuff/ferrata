@@ -196,9 +196,21 @@ class Zone(unittest.TestCase):
         self.assertIn("new salt, hence a new zone", TEXT)
 
     def test_what_is_not_pinned(self):
-        # the runbook says the site configuration pins no zone and the built-in ids are pinned nowhere
-        self.assertIn("none of it pins the zone id", TEXT)
+        # the built-in ids are pinned nowhere
         self.assertIn("pins none of their image ids", TEXT)
+
+    def test_the_zone_pins_the_runbook_names_exist(self):
+        # §3.5's pins are the clients' own: the wallet's config key, the CLI's variable, the module's field
+        for needle, rel, code in (
+                ('"zoneId"', "deploy/testnet/web/wallet/net.js", "zoneId"),
+                ("FERRATA_ZONE_ID", "cli/src/lezver.rs", 'std::env::var("FERRATA_ZONE_ID")'),
+                ("zone_id", "modules/ferrata_bridge_module/rust-lib/calls/src/net.rs", "pub zone_id: Option<&'static str>")):
+            self.assertIn(needle, TEXT)
+            self.assertIn(code, (ROOT / rel).read_text(), rel)
+        self.assertIn("cfg.zoneId", (ROOT / "deploy/testnet/web/wallet/app.js").read_text())
+        # web-config.py does not write the key yet, and the runbook says so exactly while that holds
+        writes = "zoneId" in (ROOT / "deploy/testnet/web-config.py").read_text()
+        self.assertEqual("`web-config.py` does not write it yet" in TEXT, not writes)
 
 
 class LoaderCaps(unittest.TestCase):
