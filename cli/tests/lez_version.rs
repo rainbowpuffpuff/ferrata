@@ -220,11 +220,11 @@ fn a_deposit_checks_the_network_first() {
     assert_ne!(code, 0);
     if matches!(built, "v0.4.0" | "v0.4.1") {
         assert!(
-            err.contains(
+            err.contains(&format!(
                 "refused before anything was signed or sent: a deposit commits to a LEZ account of this ferrata's key \
                  tree, which LEZ v0.4.0 changed, so this ferrata (built for LEZ {built}) reads the network's LEZ \
                  version first: pass --sequencer (or FERRATA_SEQUENCER) with the zone's sequencer RPC"
-            ),
+            )),
             "{err}"
         );
     } else {
