@@ -135,7 +135,7 @@ if run_dir.exists():
           "not in this tree" not in RUNBOOK)
 else:
     check("the v0.4.1 zone round trip is not in the tree, and the deltas say so and claim no pass",
-          "not in this tree" in RUNBOOK and "being read back" in RUNBOOK
+          "not in this tree" in RUNBOOK and "no run of it is recorded" in RUNBOOK.replace("\n", " ")
           and not re.search(r"zone-bridge-v041[^\n]{0,80}(OK|accepted|passed)", RUNBOOK.replace("claims it passed", "")))
 redeploy = HERE.parent / "V041-REDEPLOY.md"
 if redeploy.exists():

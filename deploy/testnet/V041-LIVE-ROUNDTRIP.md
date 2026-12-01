@@ -5,15 +5,15 @@ changes in [`V040-LIVE-ROUNDTRIP.md`](V040-LIVE-ROUNDTRIP.md) when the test netw
 section by section (§1 before you start through §4 the rehearsal). Read the two together: every step, command, gate and
 STOP of the v0.4.0 runbook keeps holding unless a section below says otherwise, and each section names its change or says
 **unchanged**. Nothing here was sent to Sepolia or to any public LEZ network, and no v0.4.1 round trip exists to lean on:
-the local round trip over a v0.4.1 zone (`e2e/runs/zone-bridge-v041/`, §4) is **not in this tree yet**
-and its proof and release stages are being read back, so nothing below is claimed to work on v0.4.1. Every **SENDS**
+the local round trip over a v0.4.1 zone (`e2e/runs/zone-bridge-v041/`, §4) is **not in this tree yet** — no run of it
+is recorded — so nothing below is claimed to work on v0.4.1. Every **SENDS**
 marking, cost and safety rule of the v0.4.0 runbook carries over as marked.
 
 What v0.4.1 changes for this run, in one paragraph: LEZ #1168 binds every signature to the zone its chain runs in
 (`message_with_keys(zone, next)`, `hash_with_keys(domain, zone, message_hash, next)`,
 lee/state_machine/src/transaction_message.rs:100, 155; a state carries its zone, `V03State::zone()`/`with_zone`,
 lee/state_machine/src/state/mod.rs:210; a chain's zone is `sha256("/LEZ/v0.4/GenesisZone" || channel_id || genesis
-block hash)` once genesis applies, lez/chain_state/src/apply.rs:318 `genesis_zone`), serves it as `getZoneId`
+block hash)` once genesis applies, lez/chain_state/src/apply.rs:322 `genesis_zone`), serves it as `getZoneId`
 (lez/sequencer/service/rpc/src/lib.rs:158, the zone of the head state, 64 lowercase hex digits,
 lez/sequencer/service/protocol/src/lib.rs:30), and a re-genesis on the channel gets a new zone "so old signatures do
 not replay" (lez/chain_state/src/apply.rs:319). LEZ #1165 keys the note keystream to the post-state's commitment instead
@@ -40,8 +40,10 @@ comparison (the zone the redeploy recorded).
     ([lez/results/v0.4.1/ids-v0.4.1.tsv](../../lez/results/v0.4.1/ids-v0.4.1.tsv); the wallet's `lez-041` constant,
     cli/wallet/src/deployed.rs). A v0.4.0 or rc3 build refuses a v0.4.1 network before anything is signed
     (cli/src/lezver.rs, `NetworkLez::V041`: "it serves getZoneId, which v0.4.0 does not"); §2.0 checks the build.
-    **No `v040-box-builds`-style record of a `lez-041` CLI build exists yet**: this run is its first user, and its
-    `--input-out` journal writing (§2.8) is untested on a v0.4.1 build until then.
+    **No `lez-041` CLI build record exists yet** (a `cli/results/v041-box-builds-*/SHA256SUMS`, or a
+    `lez/results/v0.4.1/host-binaries.sha256`, in the v0.4.0 records' form — the redeploy's §2.2 and its
+    `host-binaries` gate name them): this run is its first user, and its `--input-out` journal writing (§2.8) is
+    untested on a v0.4.1 build until then.
   - **Unchanged, the v0.4.0 builds** (ADR 0067: the v0.4.0 checkpoint programs and `FerrataVaultV040`'s pins carry
     over): the checkpoint side — `ferrata_attestor`, `realblocks-crown` and the chain `ferrata-bridge-checkpoint`
     uses (checkpoint/'s `lez-0-4-0` feature; `deploy/testnet/checkpoint-chain/build.sh` deliberately refuses
@@ -138,10 +140,11 @@ inside the build, and the burn is signed for the zone.
 The step as written, and the same programs: the rule (B) guest `checkpoint_b_lez040`, the chain
 `ferrata-bridge-checkpoint` drives and the vault's `FerrataVaultV040` stay exactly as they are (the v0.4.0 builds,
 §1) — **provided a v0.4.1 zone confirms that the block layout the checkpoint parser reads is unchanged** (ADR 0067:
-"v0.4.1 changes no inscribed layout that it reads"). That confirmation is the local round trip over a v0.4.1 zone's
-blocks, `e2e/runs/zone-bridge-v041/`, whose proof and release stages are being read back now; it is **not in this
-tree** and nothing here claims it passed. Until it is recorded, this section rests on ADR 0067's reading of the
-v0.4.0→v0.4.1 diff (no change to the inscribed block layout the parser reads) and on nothing else. The checkpoint's
+"no change to an inscribed layout that it reads is known (LEZ v0.4.1's diff touches none)"). That confirmation is
+the local round trip over a v0.4.1 zone's blocks, `e2e/runs/zone-bridge-v041/`; it is **not in this tree** — no run of
+it is recorded — and nothing here claims it passed. Until it is recorded, this
+section rests on ADR 0067's reading of the v0.4.0→v0.4.1 diff (no change to the inscribed block layout the parser
+reads) and on nothing else. The checkpoint's
 transactions on Sepolia are unchanged.
 
 ### 2.8 The release — unchanged
@@ -157,8 +160,8 @@ relayer (a `lez-041` build; its sends are on Sepolia), the gas ceiling and the r
 
 Everything in the v0.4.0 runbook's list, plus: the zone id the redeploy recorded (from its record), and this run's own
 `zone.txt`, `lez-version.txt` and `lez-head.txt` (§2.0). The build records of the tools are both sides of §1's split:
-the `lez-041` builds' own records (their commits and `SHA256SUMS`; no `v040-box-builds` record exists for a `lez-041`
-CLI build) and the v0.4.0 checkpoint-side builds' records the redeploy staged.
+the `lez-041` builds' own records (their commits and `SHA256SUMS`; no `v041-box-builds` record exists for a `lez-041`
+CLI build, §1's split above) and the v0.4.0 checkpoint-side builds' records the redeploy staged.
 
 ## 3. What it costs in Sepolia ETH — unchanged
 
@@ -169,15 +172,16 @@ The bridge program's new image id (`0xb6cafbf7…`) changes what runs on LEZ, no
 real estimate on the v0.4.1 network says otherwise, §1's ceiling rule (raise it before the deposit) is the v0.4.0
 runbook's, unchanged.
 
-## 4. The rehearsal — the v0.4.1 zone round trip, being read back
+## 4. The rehearsal — the v0.4.1 zone round trip, not recorded yet
 
 The rehearsal of this run is the local round trip over a **v0.4.1 zone** with real proofs, recorded as
 `e2e/runs/zone-bridge-v041/`: the same stages as `e2e/runs/zone-bridge-v040/` (deposits, a rule (B)
 checkpoint over the zone's real blocks proven by `checkpoint_b_lez040`, both releases paid with real `release_31`
-seals), on a zone of v0.4.1 sequencers. **It is not in this tree yet** and its proof and release stages are being read
-back: no claim is made here that it passed, and §2.7 above says plainly what rests on it. When it lands, its README
-holds the numbers (gas on LEZ and the zone's id), and a fork rehearsal of the Sepolia side with its real proofs, in
-`vault/script/fork-rehearsal-v040-f1.sh`'s shape with the v0.4.1 zone run as its fixture, is the counterpart of the
-v0.4.0 runbook's §4.1 — not made yet. The capture against Sepolia itself (the v0.4.0 runbook's §4.2, reads only) is
-unchanged by LEZ's version and needs no v0.4.1 counterpart. Until then, what the Sepolia side of this run rests on is
-the v0.4.0 runbook's rehearsal and the reading of the v0.4.0→v0.4.1 diff, and no v0.4.1 rehearsal has run.
+seals), on a zone of v0.4.1 sequencers. **It is not in this tree yet** — no run of it is recorded: no claim is
+made here that it passed, and §2.7 above says plainly what rests on it. When it lands,
+its README holds the numbers (gas on LEZ and the zone's id), and a fork rehearsal of the Sepolia side with its real
+proofs, in `vault/script/fork-rehearsal-v040-f1.sh`'s shape with the v0.4.1 zone run as its fixture, is the counterpart
+of the v0.4.0 runbook's §4 (its first item, the fork rehearsal of the Sepolia side) — not made yet. The capture
+against Sepolia itself (the v0.4.0 runbook's §4, its second item, reads only) is unchanged by LEZ's version and needs
+no v0.4.1 counterpart. Until then, what the Sepolia side of this run rests on is the v0.4.0 runbook's rehearsal and
+the reading of the v0.4.0→v0.4.1 diff, and no v0.4.1 rehearsal has run.

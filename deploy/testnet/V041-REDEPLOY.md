@@ -27,7 +27,7 @@ instance, transaction, or explorer link exists on v0.4.1.
 | LEZ | `v0.4.0-rc3`, `bafd07be0701398f9bc435f73ab05e9a7936c301` | `v0.4.1`, `347821138182b9daf09b5a8472ef003d959f51b2`; released 30 Nov 2026, 53 commits after v0.4.0 | release pin |
 | Bedrock | Logos Blockchain 0.3.5-rc.1, `V1` settings | Logos Blockchain **0.4.0** (was 0.4.0-rc.2 for the v0.4.0 redeploy) through zone-sdk **v0.2.1** (`lez-v0.4.1`’s `Cargo.toml` pins the sdk at tag `v0.2.1`, its `Cargo.lock` the node at tag `0.4.0`, commit `445493b0…`), `V2` settings; fresh node state | 1160, 1174 |
 | LEZ genesis/state | `reverted`; `exit_delay`; stake entries with public key/signature | receipts; `finality_depth`; stake entries with ownership id/witness and committee-voted parameters; regenesis — all as the v0.4.0 redeploy’s row (unchanged by v0.4.1) | 1107, 1026, 1089 |
-| Genesis salt and zone | none: rc3’s genesis has no salt and its signatures bind no zone | the genesis config requires `salt` (32 bytes, hex; `GenesisConfig` has `deny_unknown_fields` and no default); `sequencer_service setup --create-channel` draws a fresh random salt into the home (v0.4.1’s `lez/sequencer/service/src/setup.rs:93`), the founding stakes sign under the channel id, and committee approvals (system upgrades, slashes) bind channel id **and** salt; the chain’s zone is sha256("/LEZ/v0.4/GenesisZone" ‖ channel_id ‖ genesis block hash) once genesis applies (`lez/chain_state/src/apply.rs:319`, `genesis_zone`), the channel id before it; RPC `getZoneId` returns it (`lez/sequencer/service/rpc/src/lib.rs:158`). A redeploy on the same channel gets a new salt, hence a new zone, so nothing signed for rc3 or for an earlier v0.4.1 chain verifies | 1168 |
+| Genesis salt and zone | none: rc3’s genesis has no salt and its signatures bind no zone | the genesis config requires `salt` (32 bytes, hex; `GenesisConfig` has `deny_unknown_fields` and no default); `sequencer_service setup --create-channel` draws a fresh random salt into the home (v0.4.1’s `lez/sequencer/service/src/setup.rs:93`), the founding stakes sign under the channel id, and committee approvals (system upgrades, slashes) bind channel id **and** salt; the chain’s zone is sha256("/LEZ/v0.4/GenesisZone" ‖ channel_id ‖ genesis block hash) once genesis applies (`lez/chain_state/src/apply.rs:312`, `genesis_zone:322`), the channel id before it; RPC `getZoneId` returns it (`lez/sequencer/service/rpc/src/lib.rs:158`). A redeploy on the same channel gets a new salt, hence a new zone, so nothing signed for rc3 or for an earlier v0.4.1 chain verifies | 1168 |
 | Public accounts | ids derived from public keys; 32-byte genesis keys | ids derive from typed initial keys; genesis keys are 33 bytes; make operator/faucet keys again — unchanged from the v0.4.0 redeploy’s row | 1135 |
 | Wallet | rc3 import uses `--private-key`; storage sealed by a password, already in rc3 | import uses `--secret`; never import an rc3 key—it derives another, empty account; storage sealed as before. LEZ’s wallet reads the zone from its sequencer (`getZoneId`) or takes `zone_id` from its config (`lez/wallet/src/config.rs:43`); Ferrata’s clients (the web wallet’s `net.js`, `ferrata`’s `lezver.rs`, the bridge module) read `getZoneId` and sign for the zone, refusing to sign without one | 1135, 1168 |
 | Proving/programs | risc0 3.0.5 and its image ids/program accounts | risc0 **3.1.0**, unchanged from v0.4.0 — but v0.4.1’s `lee_core` changes every Ferrata image id again: rebuild and redeploy all programs; initialise a new Sepolia instance. The loader refuses at deploy a program whose user ELF has more than 8 `PT_LOAD` segments or more than 4 MiB of summed `p_memsz` (`lee/program_loader/src/lib.rs:27,30`, `MAX_LOAD_SEGMENTS`, `MAX_LOADABLE_MEMORY`) | 1165 (caps), the port’s C9 (ids) |
@@ -53,8 +53,8 @@ instance, transaction, or explorer link exists on v0.4.1.
 > **The condition:** the kept programs carry over only if a v0.4.1 zone confirms that the block layout the checkpoint
 > parser reads is unchanged (ADR 0067, `docs/decisions/0067-lez-v041-is-a-selector-tag-of-v040s-generation.md`;
 > `docs/port-v0.4.1.md` row C10). Its evidence is the local round trip over a v0.4.1 zone with real proofs, recorded
-> as `e2e/runs/zone-bridge-v041/` — **not in this tree yet** (its zone stage has run; its proof and release stages are
-> being read back). §2.0’s `zone-bridge-v041` gate is that evidence made a hard gate: the record exists and its check
+> as `e2e/runs/zone-bridge-v041/` — **not in this tree yet**: no run of it is recorded.
+> §2.0’s `zone-bridge-v041` gate is that evidence made a hard gate: the record exists and its check
 > `python3 -I scripts/verify.py lez041-run-zone-bridge` passes. It has not been recorded, so the gate does not pass
 > today; do not start this procedure on the strength of this page alone.
 
@@ -140,9 +140,13 @@ git status --short                         # no uncommitted source/dependency/de
    with real proofs exists and its check `python3 -I scripts/verify.py lez041-run-zone-bridge` passes: the evidence of
    the kept checkpoint programs, §1’s box; **not recorded yet — this gate fails today and the network must not be
    moved**), `rule-b-accepted` (the v0.4.0 zone’s historical pre-F-1 record, unchanged), `post-f1-rehearsal`
-   (`vault/results/fork-rehearsal-v040-f1/`: the same vault and programs this redeploy deploys, rehearsed on a Sepolia
-   fork — unchanged), `private-attest` (the live driver’s private attestation applied on the tag’s zone),
-   `gas-drop` and `web` (as the v0.4.0 redeploy’s, on this tree’s site). Tests:
+   (this redeploy’s vault and programs rehearsed on a Sepolia fork with the v0.4.1 zone round trip as its fixture,
+   in `vault/script/fork-rehearsal-v040-f1.sh`’s shape: the record `vault/results/fork-rehearsal-v041-f1/` — **not
+   recorded yet, so this gate fails today too**; the v0.4.0 record `vault/results/fork-rehearsal-v040-f1/` is that
+   redeploy’s, not this one’s), `private-attest` (the live driver’s private attestation applied on the tag’s zone: the
+   record `e2e/runs/ci-sequencer-attest-v041/`, as the v0.4.0 redeploy’s gate reads
+   `e2e/runs/ci-sequencer-attest-v040/` — not recorded yet either), `gas-drop` and `web` (as the v0.4.0 redeploy’s, on
+   this tree’s site). Tests:
    `deploy/testnet/tests/test_v041_pins.py`. The items below say how to make each gate pass.
 
 1. **Selector/manifests/lockfiles and all program binaries.** `lez/scripts/lez-select.sh v0.4.1` must succeed. The 15
@@ -175,8 +179,10 @@ git status --short                         # no uncommitted source/dependency/de
    with two v0.4.1 additions: the clients (`ferrata`, the web wallet, the bridge module) must be **v0.4.1 builds**
    (cargo feature `lez-041`, which implies `lez-040`) whose version probe reads `getZoneId` after
    `getSequencerStatus` and refuses a network of another tag before anything is signed (`cli/src/lezver.rs`, the web
-   wallet’s `net.js`); and their build records are v0.4.1’s (none exist yet, §6: record them as
-   `cli/results/v040-box-builds-4/` records the v0.4.0 builds, with the same logs the `host-binaries` gate reads).
+   wallet’s `net.js`); and their build records are v0.4.1’s (none exist yet, §6: record them as v0.4.0’s were
+   recorded, in `cli/results/v041-box-builds-N/SHA256SUMS` (`v040-box-builds-4`’s form) or
+   `lez/results/v0.4.1/host-binaries.sha256` — either record, with the same logs, is what the `host-binaries` gate
+   reads).
    The `ferrata` build must print each public account’s typed initial key (`ferrata keys`:
    `  /0  <id>  initial key 00<64 hex>`; the form is unchanged from v0.4.0), which §3.8’s funding needs.
 
@@ -420,9 +426,10 @@ The differences from the v0.4.0 redeploy’s §3.7:
   `2f388bdef700b28b361e91285c78b6e05604d4ef30567eab36d7e21da9be777c`, 453,500 bytes; the pre-F-1 binary `c6ce9c21…`
   must not be pinned).
 - `crown-driver` is the v0.4.1 build (under `lez-041` it speaks the bridge’s v0.4.1 build and refuses the v0.4.0 one,
-  `lez/crown/driver/src/crown.rs`); the relayer gas ceiling, the fork-rehearsal record
-  (`vault/results/fork-rehearsal-v040-f1/`, §2.0’s `post-f1-rehearsal` gate) and everything else in the v0.4.0
-  redeploy’s §3.7 are unchanged.
+  `lez/crown/driver/src/crown.rs`); the relayer gas ceiling and everything else in the v0.4.0 redeploy’s §3.7 are
+  unchanged. The fork-rehearsal record is v0.4.1’s own, not the v0.4.0 redeploy’s: `vault/results/fork-rehearsal-v041-f1/`,
+  the same recipe (`vault/script/fork-rehearsal-v040-f1.sh`’s shape) with the v0.4.1 zone round trip as its fixture —
+  §2.0’s `post-f1-rehearsal` gate, not recorded yet (§6).
 
 Expected: dry and live vault deployments bind slot 2 to the new config id at `$VAULT`, the vault’s read-back names
 `FerrataVaultV040`; the funding gate passes; pairing/attestor setup creates fresh state, and the three bridge units
@@ -563,12 +570,21 @@ and not cross-import keys. Keep `$VOL` and `$NEWVOL`, and record the stack drift
 The network **must not be moved** until `python3 -I deploy/testnet/v040-gates.py --tag v0.4.1` passes every gate (§2.0).
 On this tree, several of them cannot pass yet; these are missing:
 
-- **The gates script’s `--tag v0.4.1`.** Being written now (same gates, v0.4.1’s records; the default without `--tag`
-  stays the v0.4.0 redeploy’s). Until it exists, §2.0’s command is the v0.4.0 redeploy’s and must not be used to
-  clear this one.
+- **The gates script’s `--tag v0.4.1` mode.** It is this port’s own gates work (the same gates on v0.4.1’s records;
+  without `--tag` the script stays the v0.4.0 redeploy’s, so a run without it clears nothing here — always pass
+  `--tag v0.4.1`). On v0.4.1 it requires records of its own, none in this tree yet: the round trip
+  `e2e/runs/zone-bridge-v041/`, the vault’s v0.4.1 fork rehearsal `vault/results/fork-rehearsal-v041-f1/`, the attest
+  run `e2e/runs/ci-sequencer-attest-v041/` and the clients’ v0.4.1 build records (`cli/results/v041-box-builds-*/SHA256SUMS`
+  or `lez/results/v0.4.1/host-binaries.sha256`) — the bullets below.
 - **The round trip over a v0.4.1 zone**, `e2e/runs/zone-bridge-v041/` and its check `lez041-run-zone-bridge`: the
-  hard gate’s evidence (§1’s box, §2.0). Its zone stage has run; its proof and release stages are being read back;
-  until the record is in the tree and the check passes, the redeploy must not start.
+  hard gate’s evidence (§1’s box, §2.0). No run of it is recorded
+  (the check itself comes with the record, as the port’s catalogue says of every run-record check,
+  docs/port-v0.4.1.md S3); until the record is in the tree and the check passes, the redeploy must not start.
+- **The vault’s v0.4.1 fork rehearsal and the v0.4.1 attest run** (§2.0’s `post-f1-rehearsal` and `private-attest`
+  gates): `vault/results/fork-rehearsal-v041-f1/` (the same recipe as the v0.4.0 redeploy’s
+  `vault/results/fork-rehearsal-v040-f1/`, with the v0.4.1 zone round trip as its fixture) and
+  `e2e/runs/ci-sequencer-attest-v041/` (CI’s `sequencer-attest-v041` job writes it; the job has never run on GitHub,
+  below). Neither record exists; both gates fail until they do.
 - **The host’s install path and its tag-gated tools do not take v0.4.1 yet.** Those with a tag table of their own
   refuse it outright (`ferrata-bridge-configure`, `ferrata-bridge-start`, `ferrata-bridge-identity`,
   `ferrata-gasdrop-setup`, `ferrata-sweep-published`: each accepts v0.4.0-rc3 or v0.4.0 only); those that take the
@@ -582,8 +598,9 @@ On this tree, several of them cannot pass yet; these are missing:
   that is not on v0.4.0. The gateway is the exception (ported: it forwards `getZoneId` on v0.4.1). Each is what §2’s
   `publisher-pins`, `programs` and `web` gates check; the gates fail until they are ported.
 - **Host binaries and their records.** No v0.4.1 build record exists (v0.4.0’s are
-  `cli/results/v040-box-builds-4/SHA256SUMS` and `lez/results/v0.4.0/host-binaries.sha256`): the clients
-  (`ferrata` above all) must be built with `lez-041` and recorded as v0.4.0’s were, with the logs the
+  `cli/results/v040-box-builds-4/SHA256SUMS` and `lez/results/v0.4.0/host-binaries.sha256`; the gate reads the
+  v0.4.1 ones as `cli/results/v041-box-builds-*/SHA256SUMS` or `lez/results/v0.4.1/host-binaries.sha256`): the
+  clients (`ferrata` above all) must be built with `lez-041` and recorded as v0.4.0’s were, with the logs the
   `host-binaries` gate reads, before anything is staged as `$ART`.
 - **The genesis salt and the zone id are recorded nowhere on the host**, and nothing in the site’s configuration pins
   the zone: no host script writes them (this tree’s zone scripts record them for their own runs), and `web-config.py`
