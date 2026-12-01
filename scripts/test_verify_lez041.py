@@ -415,5 +415,47 @@ class RoundTripV041TamperTests(unittest.TestCase):
         self.assertIn("no record", "\n".join(r.lines))
 
 
+
+class HarnessRunV041TamperTests(unittest.TestCase):
+    """`lez041-run-harness`: the v0.4.1 harness record passes as committed; a README that claims another count, or a
+    test line turned FAILED, fails."""
+
+    @classmethod
+    def setUpClass(cls):
+        SCRATCH.mkdir(parents=True, exist_ok=True)
+        cls.check = REGISTRY["lez041-run-harness"]
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(dir=SCRATCH))
+        for rel in c41.HARNESS_RUNS_041:
+            _copy_into(self.tmp, rel)
+        self.run_dir = self.tmp / c41.HARNESS_RUNS_041[0]
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def status(self):
+        return run_check(self.check, Ctx(root=self.tmp))
+
+    def test_the_record_passes(self):
+        r = self.status()
+        self.assertEqual(r.status, "PASS", r.lines)
+
+    def test_a_count_the_tests_do_not_show(self):
+        readme = self.run_dir / "README.md"
+        readme.write_text(readme.read_text().replace("| harness-3 | 53 | 0 |", "| harness-3 | 54 | 0 |"))
+        r = self.status()
+        self.assertEqual(r.status, "FAIL", r.lines)
+        self.assertIn("| harness-3 | 53 | 0 |", "\n".join(r.lines))
+
+    def test_a_failed_test(self):
+        tests = self.run_dir / "tests.txt"
+        text = tests.read_text()
+        first_ok = next(l for l in text.splitlines() if l.startswith("test ") and l.endswith(" ... ok"))
+        tests.write_text(text.replace(first_ok, first_ok[: -len("ok")] + "FAILED", 1))
+        r = self.status()
+        self.assertEqual(r.status, "FAIL", r.lines)
+
+
 if __name__ == "__main__":
     unittest.main()

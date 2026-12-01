@@ -369,3 +369,24 @@ def lez041_run_zone_bridge(ctx):
                                        require_release="3.1.0", prover=prover)
     return [f"LEZ v0.4.1 ({RT_V041}): the post-F-1 checkpoint_b_lez040 {IMAGE_B_F1[:12]}…, journal word 17 = "
             f"{prover}"] + list(lines)
+
+
+# ---- CI's harness shards on LEZ v0.4.1, run on the build machine (docs/port-v0.4.1.md C1, C3) --------------------------
+
+HARNESS_RUNS_041 = ("docs/port-v0.4.1/harness-0c87938d",)
+
+
+@check(id="lez041-run-harness", family="record", mode="offline", tier="quick", rows=(), evidence=(),
+       title="CI's v0.4.1 harness shards run on the build machine: each record's README held to its test lines",
+       what="each record of docs/port-v0.4.1/harness-*/ (lez040-run-harness's reading): passed and failed per shard and "
+            "in all, every failed or ignored test named, updater-gate's passes and its demo, the updater's two runs, "
+            "the privacy suite's step",
+       against="the records' tests.txt, updater-gate.txt and updater-privacy.txt (cargo's lines, each command's exit)",
+       inputs=HARNESS_RUNS_041)
+def lez041_run_harness(ctx):
+    from .checks_lez040_runs import _harness_record
+    problems, lines = [], []
+    for run in HARNESS_RUNS_041:
+        lines.append(_harness_record(ctx, run, problems))
+    fail_if(problems, "the v0.4.1 harness records")
+    return lines
