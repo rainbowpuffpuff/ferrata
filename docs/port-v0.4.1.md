@@ -15,8 +15,14 @@ that range that touches Ferrata, the Ferrata files it touches and its status.
 
 - **v0.4.0 and rc3 stay as they are.** v0.4.1 is a new selector tag, `lez/scripts/lez-select.sh v0.4.1` (Cargo feature
   `lez-041`, which implies `lez-040`), added as v0.4.0 was: the committed selection stays v0.4.0-rc1, the test
-  network's builds stay rc3, v0.4.0 stays selectable and its CI jobs and records are unchanged. Code that differs on
-  v0.4.1 is behind `lez-041`; the v0.4.0 code it replaces keeps building as before.
+  network's builds stay rc3, v0.4.0 stays selectable, and its CI job definitions and records are unchanged. Code that
+  differs on v0.4.1 is behind `lez-041`; the v0.4.0 code it replaces keeps building as before. Two things do change
+  on the v0.4.0 side: the branch edits files the v0.4.0 jobs read (the harness, the selector, the zone scripts), so
+  their gate, `lez040-ci-gates` (ADR 0065), fails until GitHub runs of record of the merged tree are committed; and
+  the clients built for v0.4.0 (the CLI, the bridge module, the web wallet, lez-read, the explorer) ask `getZoneId`
+  after `getSequencerStatus`, to refuse a v0.4.1 network before anything is signed. Where that second read fails, the
+  CLI and the module refuse and the wallet stays read-only (it signs nothing it cannot place), while lez-read and the
+  explorer keep v0.4.0's layouts.
 - **Status words**, as in [port-v0.4.0.md](port-v0.4.0.md): *not started*; *building* (work on this branch, named by
   commit); *tested on v0.4.1* (a named test passes against v0.4.1, and a CI job runs it on v0.4.1 on every push without
   `continue-on-error`); *recorded run* (a run on v0.4.1 is recorded in the repository; its path is in the Evidence

@@ -39,9 +39,10 @@ is to show (docs/port-v0.4.1.md C10). v0.4.1's CI jobs are informational until G
 
 A tag beside v0.4.0 keeps every v0.4.0 claim true as it was recorded: the v0.4.0 builds, image ids, CI runs of record
 and proofs describe the same inputs, and the checks that hold them (`lez040-image-ids` among them, which accepts the
-selector's v0.4.1 edits only as an exact list whose v0.4.0 answers are unchanged) keep passing. v0.4.1's own figures
-are recorded apart (`lez/results/v0.4.1/`, and the runs on v0.4.1 under `e2e/runs/` with `v041` in their names, none
-recorded yet), so neither tag's evidence borrows from the other's.
+selector's v0.4.1 edits only as an exact list whose v0.4.0 answers are unchanged) keep passing; `lez040-ci-gates` is the
+exception by design (ADR 0065): the port edits files the v0.4.0 jobs read, so their gate waits for GitHub runs of record
+of the merged tree. v0.4.1's own figures are recorded apart (`lez/results/v0.4.1/`, and the runs on v0.4.1 under
+`e2e/runs/` with `v041` in their names, none recorded yet), so neither tag's evidence borrows from the other's.
 
 The cost is a second build of everything that touches LEZ (guests with new image ids, the drivers, the CLI), a second
 set of CI jobs, and twins that must stay in step. A v0.4.0 build's signature is refused on a v0.4.1 network and the
