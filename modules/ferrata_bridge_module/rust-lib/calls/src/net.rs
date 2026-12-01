@@ -80,8 +80,11 @@ const B1_IMAGE_ID: &str = "847a4336c202269dbc1f46f67e469186e258a185839ed3ce61425
 const F13_IMAGE_ID: &str = "9d02d54d56b026079e94c8d9b12db69f3a96b7acccd11283f68e5bc343bfa321";
 /// Its LEZ v0.4.0 build (RISC Zero 3.1.0: another image id), as `ferrata_wallet::deployed::F13_IMAGE_ID` with the
 /// wallet's `lez-040` (feature `lez-040` here; modules/scripts/v040-calls.sh enables it).
-#[cfg(all(test, feature = "lez-040"))]
+#[cfg(all(test, feature = "lez-040", not(feature = "lez-041")))]
 const F13_IMAGE_ID: &str = "7e39359d8d447d6e98696a4a64266c0d12aaa2a2bdcfd0a3704545fbbfbc26e0";
+/// Its LEZ v0.4.1 build, as `ferrata_wallet::deployed::F13_IMAGE_ID` with the wallet's `lez-041`.
+#[cfg(all(test, feature = "lez-041"))]
+const F13_IMAGE_ID: &str = "b6cafbf73b35965c3ff2af9a285db1e060c11a91858d785ccb56b2ab11d76c3c";
 
 /// The deployments this module knows: the network's configuration as recorded on 23 November 2026
 /// (`deploy/testnet/web/basecamp/tests/install-test/live-wallet-config.json` and `live-programs.json`). A network that
@@ -330,6 +333,15 @@ impl Lez {
     pub(crate) fn base_fees(&self) -> Result<(u128, u128), String> {
         let f = self.call("getFeeState", json!([]))?;
         Ok((amount(&f["base_fee_exec"], "base_fee_exec")?, amount(&f["base_fee_stor"], "base_fee_stor")?))
+    }
+
+    /// The zone every signature is bound to from v0.4.1 (LEZ #1168): the network's, as its `getZoneId` serves it. A
+    /// network whose zone cannot be read is not signed for, rather than signed for zeros.
+    #[cfg(feature = "lez-041")]
+    pub(crate) fn zone(&self) -> Result<[u8; 32], String> {
+        let z = self.call("getZoneId", json!([]))?;
+        let s = z.as_str().ok_or("getZoneId: not a zone id")?;
+        crate::unhex(s)?.try_into().map_err(|_| "getZoneId: not a 32-byte zone id".to_string())
     }
 
     /// The block that holds a transaction, once it is in one.
@@ -1133,7 +1145,7 @@ pub(crate) fn prepare(kind: &'static str, message: &[u8], accounts: &Value, root
     // LEZ v0.4.0: every actor with its authority (Signer where the call relies on the account's signature; the payer
     // co-signs without one unless it is such an actor), the nonces of every signer, the fee after them; each signer
     // signs the keyed hash over the message and every signer's next key state (LEZ #1135, #1144, #1080).
-    #[cfg(feature = "lez-040")]
+    #[cfg(all(feature = "lez-040", not(feature = "lez-041")))]
     let (bytes, hash, max_fee, balance) = {
         let build = |max_fee: u128| Message040 {
             actors: actors.iter().zip(&signs).map(|(a, s)| (*a, if *s { Authority::Signer } else { Authority::None })).collect(),
@@ -1159,6 +1171,37 @@ pub(crate) fn prepare(kind: &'static str, message: &[u8], accounts: &Value, root
                 .collect::<Result<Vec<_>, String>>()
         })?;
         let hash = lezkey040::message_with_keys(&bytes, &next);
+        (bytes, hash, max_fee, balance)
+    };
+    // LEZ v0.4.1: the same call, and every signature bound to the zone the chain runs in (LEZ #1168): the network's,
+    // read here before anything is signed — a network whose zone cannot be read is not signed for.
+    #[cfg(feature = "lez-041")]
+    let (bytes, hash, max_fee, balance) = {
+        let zone = lez.zone()?;
+        let build = |max_fee: u128| Message040 {
+            actors: actors.iter().zip(&signs).map(|(a, s)| (*a, if *s { Authority::Signer } else { Authority::None })).collect(),
+            to,
+            data: message.to_vec(),
+            nonces: nonces.clone(),
+            fee: Some(Fee { payer: payer_id, gas_limit, tip: 0, max_fee }),
+            evidence: evidence.clone(),
+        };
+        // Its size as sent: the message, each signer's witness entry at its nonce, the transaction's tag byte.
+        let entries: usize = nonces.iter().map(|(_, n)| lezkey040::entry_size(*n)).sum();
+        let size = lezkey040::encode_message(&build(0))?.len() + 4 + entries + 1;
+        let (_, max_fee) = lezkey::fee_for(gas_limit, size, be, bs);
+        let balance = ceiling(max_fee)?;
+        let bytes = lezkey040::encode_message(&build(max_fee))?;
+        let next = with(|n| {
+            nonces
+                .iter()
+                .map(|(id, nonce)| {
+                    let a = n.accounts.iter().find(|a| &a.id == id).ok_or_else(|| "a signer outside the session".to_string())?;
+                    lezkey040::next_key_state(a, *nonce)
+                })
+                .collect::<Result<Vec<_>, String>>()
+        })?;
+        let hash = lezkey040::message_with_keys(&bytes, &zone, &next);
         (bytes, hash, max_fee, balance)
     };
     let mut raw = [0u8; 16];
@@ -1348,6 +1391,11 @@ pub(crate) mod tests {
     pub(crate) static F13_STAND_IN_DEPLOYMENT: AtomicBool = AtomicBool::new(false);
 
     pub(crate) const PHRASE: &str = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
+
+    /// The zone the stand-in LEZ RPC serves on v0.4.1 (LEZ #1168): non-zero, so a signer that forgets the zone and
+    /// signs for zeros fails the tests.
+    #[cfg(feature = "lez-041")]
+    pub(crate) const STAND_IN_ZONE: [u8; 32] = [0x41; 32];
 
     /// Same loopback fixture coordinates as B1, but explicitly named this tree's program image. This deployment
     /// exists only in unit tests; production `KNOWN` is untouched, so no fictitious F13 network is advertised.
@@ -1686,6 +1734,10 @@ pub(crate) mod tests {
                         "getFeeState" => json!({ "base_fee_exec": fee.load(Ordering::SeqCst), "base_fee_stor": 8 }),
                         "getAccountBalance" => json!(10_000_000_000u64),
                         "getLastBlockId" => json!(5),
+                        // LEZ v0.4.1's zone RPC (LEZ #1168): the stand-in's fixed zone, what its transactions are
+                        // signed for.
+                        #[cfg(feature = "lez-041")]
+                        "getZoneId" => json!(crate::hex(&STAND_IN_ZONE)),
                         "getTransaction" => json!(["tx", 6]),
                         "sendTransaction" => {
                             let wire = req["params"][0].as_str().unwrap_or("").to_string();
@@ -2261,6 +2313,9 @@ pub(crate) mod tests {
             assert_eq!((&rest[..4], &rest[4..8]), (&1u32.to_le_bytes()[..], &129u32.to_le_bytes()[..]), "one entry at nonce 0");
             assert_eq!(&rest[8..41], &account.initial[..], "the initial key state first");
             assert_eq!(&rest[137..], &next[..], "the next key state");
+            #[cfg(feature = "lez-041")]
+            let keyed = crate::lezkey040::message_with_keys(message, &STAND_IN_ZONE, &[next]);
+            #[cfg(not(feature = "lez-041"))]
             let keyed = crate::lezkey040::message_with_keys(message, &[next]);
             assert_eq!(hex(&keyed), record["message_hash"].as_str().unwrap());
             let sig = k256::schnorr::Signature::try_from(&rest[41..105]).unwrap();
@@ -2306,6 +2361,9 @@ pub(crate) mod tests {
             let (message, rest) = tx.split_at(tx.len() - (4 + 4 + 96 + 33));
             assert_eq!((&rest[..4], &rest[4..8]), (&1u32.to_le_bytes()[..], &96u32.to_le_bytes()[..]), "one entry, 96 bytes");
             assert_eq!(&rest[104..], &next[..], "the next key state: nonce 4's");
+            #[cfg(feature = "lez-041")]
+            let keyed = crate::lezkey040::message_with_keys(message, &STAND_IN_ZONE, &[next]);
+            #[cfg(not(feature = "lez-041"))]
             let keyed = crate::lezkey040::message_with_keys(message, &[next]);
             assert_eq!(hex(&keyed), record["message_hash"].as_str().unwrap());
             let sig = k256::schnorr::Signature::try_from(&rest[8..72]).unwrap();

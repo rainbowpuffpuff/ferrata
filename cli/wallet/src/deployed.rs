@@ -30,8 +30,12 @@ pub const F13_IMAGE_ID: [u8; 32] = hex32("9d02d54d56b026079e94c8d9b12db69f3a96b7
 /// twin, built from source and recorded as `ferrata_bridge` in lez/results/v0.4.0/ids-v0.4.0.tsv (lez-040-core
 /// 35e5fb81) and docs/port-v0.4.0/image-ids/laptop-d632aa82/ids.tsv (lez-040-verify a665ce8d). A later change to the
 /// guest, its lockfile or the selector changes it; the test below holds it to the records.
-#[cfg(feature = "lez-040")]
+#[cfg(all(feature = "lez-040", not(feature = "lez-041")))]
 pub const F13_IMAGE_ID: [u8; 32] = hex32("7e39359d8d447d6e98696a4a64266c0d12aaa2a2bdcfd0a3704545fbbfbc26e0");
+/// The same program built for LEZ v0.4.1 (v0.4.0's RISC Zero, v0.4.1's `lee_core`: another image id), recorded as
+/// `ferrata_bridge` in lez/results/v0.4.1/ids-v0.4.1.tsv; the test below holds it to that table.
+#[cfg(feature = "lez-041")]
+pub const F13_IMAGE_ID: [u8; 32] = hex32("b6cafbf73b35965c3ff2af9a285db1e060c11a91858d785ccb56b2ab11d76c3c");
 /// `ferrata_bridge_b1`'s image id: the program the test network runs (`docs/image-ids.md`, "Superseded";
 /// `scripts/reproduce/deployed-programs.json`).
 pub const B1_IMAGE_ID: [u8; 32] = hex32("847a4336c202269dbc1f46f67e469186e258a185839ed3ce61425ef99ca17515");
@@ -415,7 +419,7 @@ mod tests {
     /// On v0.4.0: the bridge program's id is the v0.4.0 build's, as lez-040-core records it in
     /// lez/results/v0.4.0/ids-v0.4.0.tsv (`ferrata_bridge`; required), and as any of P4's records under
     /// docs/port-v0.4.0/image-ids/*/ids.tsv in the tree say (`ferrata_bridge`'s column 3).
-    #[cfg(feature = "lez-040")]
+    #[cfg(all(feature = "lez-040", not(feature = "lez-041")))]
     #[test]
     fn the_v040_image_id_is_the_recorded_one() {
         let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
@@ -432,6 +436,22 @@ mod tests {
                 assert_eq!(line.split('\t').nth(2), Some(want.as_str()), "{}: {line}", e.path().display());
             }
         }
+    }
+
+    /// On v0.4.1: the bridge program's id is its v0.4.1 build's (lez/results/v0.4.1/ids-v0.4.1.tsv, `ferrata_bridge`),
+    /// not the v0.4.0 build's.
+    #[cfg(feature = "lez-041")]
+    #[test]
+    fn the_v041_image_id_is_the_recorded_one() {
+        let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
+        let id_in = |rel: &str| {
+            let table = std::fs::read_to_string(format!("{root}/{rel}")).expect(rel);
+            let row = table.lines().find(|l| l.split('\t').next() == Some("ferrata_bridge")).expect("its ferrata_bridge row");
+            row.split('\t').nth(1).expect("an id").to_string()
+        };
+        let want = format!("0x{}", hex(&F13_IMAGE_ID));
+        assert_eq!(id_in("lez/results/v0.4.1/ids-v0.4.1.tsv"), want);
+        assert_ne!(id_in("lez/results/v0.4.0/ids-v0.4.0.tsv"), want, "v0.4.1's build is not v0.4.0's");
     }
 
     /// The constants are the ids `docs/image-ids.md` records (this tree's program) and the deployed list names (B1).

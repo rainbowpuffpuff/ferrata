@@ -377,6 +377,7 @@ async fn run(cli: Cli, out: &mut flow::Out) -> Result<(&'static str, serde_json:
             let network = lezver::probe(&rpc).await?;
             let named = match network {
                 lezver::NetworkLez::V040 => "v0.4.0",
+                lezver::NetworkLez::V041 => "v0.4.1",
                 lezver::NetworkLez::BeforeV040 => "before v0.4.0 (v0.4.0-rc3 or earlier)",
             };
             out.line(format!("this ferrata: LEZ {}", lezver::BUILT_FOR));

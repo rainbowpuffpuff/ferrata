@@ -42,3 +42,6 @@ libc = "0.2"
 [features]
 # LEZ v0.4.0 (modules/scripts/v040-calls.sh): the bridge program's v0.4.0 image id, as the wallet library knows it.
 lez-040 = ["ferrata-wallet/lez-040"]
+# LEZ v0.4.1: the same image id and calls; the network session (src/net.rs) signs for the network's zone (LEZ #1168,
+# read through its getZoneId) instead of the unbound v0.4.0 keyed hash.
+lez-041 = ["lez-040", "ferrata-wallet/lez-041"]
