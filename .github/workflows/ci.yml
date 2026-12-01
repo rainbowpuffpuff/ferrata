@@ -43,7 +43,8 @@ env:
   FOUNDRY_OFFLINE: "false"
 
 jobs:
-  # The path filter of the heavy jobs (lez-harness, lez-040, lez-040-privacy, lez-040-guests, names, msg, roundtrip; each
+  # The path filter of the heavy jobs (lez-harness, lez-040, lez-040-privacy, lez-040-guests, lez-041, lez-041-privacy,
+  # lez-041-guests, names, msg, roundtrip; each
   # with `needs: changes` and `if: needs.changes.outputs.heavy == 'true'`; scripts/ci/test_ci_model.py holds the rules
   # below). On a push to main, a push of a tag and a manual run (workflow_dispatch: the full run of any branch, from the
   # Actions tab) the output is true and no filter is read: every job runs, as before, on every push to main (RFP-021

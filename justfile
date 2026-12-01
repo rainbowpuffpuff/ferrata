@@ -133,6 +133,7 @@ links:
     python3 -I lez/scripts/test_fetch_attest_fixture.py
     python3 -I lez/scripts/test_lez_select.py
     python3 -I lez/scripts/test_guest_ids.py
+    python3 -I lez/scripts/test_load_limits.py && python3 -I deploy/testnet/tests/test_load_limits_guard.py
     python3 -I scripts/test_perf_records.py
     python3 -I bench/perf/test_summarize_proofs.py
     python3 -I bench/perf/test_gate_scripts.py
@@ -146,6 +147,7 @@ links:
     python3 -I deploy/testnet/web/wallet/test/test_serve_site.py
     python3 -I deploy/testnet/web/explorer/test/test_loopback_only.py
     python3 -I scripts/test_lez040_decode.py
+    python3 -I scripts/test_lez041_decode.py
     python3 -I modules/scripts/test_stage_tag.py
     python3 -I deploy/testnet/tests/test_zone_keys.py && python3 -I deploy/testnet/tests/test_checkpoint_attestors.py
     python3 -I deploy/testnet/tests/test_bridge_start.py && python3 -I deploy/testnet/tests/test_lez_import.py && python3 -I deploy/testnet/tests/test_live_roundtrip.py
@@ -170,7 +172,7 @@ ci-verify:
     python3 -I scripts/vault_libs.py check
     (cd vault && forge build)
     python3 -I scripts/verify.py --all --offline --strict
-    python3 -I scripts/test_verify.py && python3 -I scripts/test_verify_lc.py && python3 -I scripts/test_verify_zone.py && python3 -I scripts/test_verify_zone_v040.py && python3 -I scripts/test_verify_zone_v040_realcl.py && python3 -I scripts/test_verify_lez040.py && python3 -I scripts/test_verify_lez040_rc5.py && python3 -I scripts/test_verify_lez040_ids.py && python3 -I scripts/test_verify_lez040_runs.py && python3 -I scripts/test_verify_lez040_device.py && python3 -I scripts/test_verify_privacy_real040.py && python3 -I scripts/test_verify_lez040_clients.py && python3 -I scripts/privacy/check-results.py --self-test && python3 -I scripts/privacy/test_v040.py && python3 -I scripts/privacy/test_lez040_layout.py && python3 -I scripts/test_verify_f13.py && python3 -I scripts/test_verify_f13_lez.py && python3 -I scripts/test_verify_f7.py && python3 -I scripts/test_verify_bridge.py && python3 -I scripts/test_verify_bridge_rows.py && python3 -I scripts/test_verify_sec.py && python3 -I scripts/test_verify_lezcore.py
+    python3 -I scripts/test_verify.py && python3 -I scripts/test_verify_lc.py && python3 -I scripts/test_verify_zone.py && python3 -I scripts/test_verify_zone_v040.py && python3 -I scripts/test_verify_zone_v040_realcl.py && python3 -I scripts/test_verify_lez040.py && python3 -I scripts/test_verify_lez040_rc5.py && python3 -I scripts/test_verify_lez040_ids.py && python3 -I scripts/test_verify_lez040_runs.py && python3 -I scripts/test_verify_lez040_device.py && python3 -I scripts/test_verify_privacy_real040.py && python3 -I scripts/test_verify_lez040_clients.py && python3 -I scripts/privacy/check-results.py --self-test && python3 -I scripts/privacy/test_v040.py && python3 -I scripts/privacy/test_lez040_layout.py && python3 -I scripts/test_verify_f13.py && python3 -I scripts/test_verify_f13_lez.py && python3 -I scripts/test_verify_f7.py && python3 -I scripts/test_verify_bridge.py && python3 -I scripts/test_verify_bridge_rows.py && python3 -I scripts/test_verify_sec.py && python3 -I scripts/test_verify_lezcore.py && python3 -I scripts/test_verify_lez041.py
     git status --porcelain --untracked-files=all
     test -z "$(git status --porcelain --untracked-files=all)"
 

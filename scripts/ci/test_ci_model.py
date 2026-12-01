@@ -802,7 +802,8 @@ check("checker: a matrix holding 67 hard rows for RFP-022 is refused",
 # ── The path filter of ci.yml's heavy jobs, and the compile cache ───────────────────────────────────
 all_jobs = ci_model.jobs()
 ci_jobs = {n: j for n, j in all_jobs.items() if j.workflow.name == "ci.yml"}
-HEAVY = {"lez-harness", "lez-040", "lez-040-privacy", "lez-040-guests", "names", "msg", "roundtrip"}
+HEAVY = {"lez-harness", "lez-040", "lez-040-privacy", "lez-040-guests", "lez-041", "lez-041-privacy", "lez-041-guests",
+         "names", "msg", "roundtrip"}
 filtered = {n for n in ci_jobs if crt.main_push_filter(ci_jobs, n)}
 check("filter: exactly the heavy jobs run under the path filter, each on its output `heavy`",
       filtered == HEAVY and all(crt.main_push_filter(ci_jobs, n) == "heavy" for n in HEAVY))
