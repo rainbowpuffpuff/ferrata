@@ -53,6 +53,11 @@ _S040 = json.loads((ROOT / "e2e" / "runs" / "zone-bridge-v040" / "lez" / "sessio
 V040_CONFIG = {"bedrockGenesisId": _S040["bedrockGenesisId"], "channelId": _S040["channel"]["id"],
                "bridgeHeader": _S040["bridge"]["header"], "bridgeImageId": _S040["bridge"]["imageId"],
                "attestationRootId": _S040["attestationRootId"], "salt": _S040["salt"]}
+# A LEZ v0.4.1 zone's bridge configuration: the same fields as the v0.4.0 zone's (no v0.4.1 zone is recorded yet;
+# nothing of it is deployed) with v0.4.1's bridge build, the only field check() reads of them
+# (lez/results/v0.4.1/ids-v0.4.1.tsv, ferrata_bridge). A v0.4.1 zone's blocks are read by the same v0.4.0 checkpoint
+# programs (ADR 0067), so its vault is FerrataVaultV040 with checkpoint_b_lez040 like a v0.4.0 zone's.
+V041_CONFIG = {**V040_CONFIG, "bridgeImageId": "0xb6cafbf73b35965c3ff2af9a285db1e060c11a91858d785ccb56b2ab11d76c3c"}
 
 
 def params_for(vault: str, **config) -> dict:
@@ -95,13 +100,45 @@ class Anvil:
 
 
 class Lez040BridgesTest(unittest.TestCase):
-    """deploy_core.LEZ040_BRIDGES is the bridge program's v0.4.0 build the v0.4.0 records name (no anvil)."""
+    """deploy_core.LEZ040_BRIDGES is the bridge program's v0.4.0 build and LEZ041_BRIDGES its v0.4.1 build, each the one
+    its records name; the pairing rule takes both (no anvil)."""
 
-    def test_the_v040_bridge_is_the_records(self):
-        rows = [l.split("\t") for l in (ROOT / "lez/results/v0.4.0/ids-v0.4.0.tsv").read_text().splitlines()[1:]]
-        self.assertEqual(core.LEZ040_BRIDGES, {r[1].lower() for r in rows if r[0] == "ferrata_bridge"})
+    def test_the_v040_and_v041_bridges_are_the_records(self):
+        def builds(tag):
+            rows = [l.split("\t") for l in (ROOT / f"lez/results/{tag}/ids-{tag}.tsv").read_text().splitlines()[1:]]
+            return {r[1].lower() for r in rows if r[0] == "ferrata_bridge"}
+        self.assertEqual(core.LEZ040_BRIDGES, builds("v0.4.0"))
+        self.assertEqual(core.LEZ041_BRIDGES, builds("v0.4.1"))
+        self.assertEqual(core.V040_GENERATION_BRIDGES, builds("v0.4.0") | builds("v0.4.1"))
         self.assertIn(V040_CONFIG["bridgeImageId"].lower(), core.LEZ040_BRIDGES, "the v0.4.0 zone's Init took it")
-        self.assertNotIn(RC3_CONFIG["bridgeImageId"].lower(), core.LEZ040_BRIDGES)
+        # v0.4.0's redeploy gate (deploy/testnet/v040-gates.py) reads LEZ040_BRIDGES alone: v0.4.1's build is not in it.
+        self.assertNotIn(V041_CONFIG["bridgeImageId"].lower(), core.LEZ040_BRIDGES)
+        self.assertIn(V041_CONFIG["bridgeImageId"].lower(), core.LEZ041_BRIDGES, "the v0.4.1 build is in its table")
+        self.assertNotIn(RC3_CONFIG["bridgeImageId"].lower(), core.V040_GENERATION_BRIDGES)
+
+    def test_a_v041_zones_configuration_pins_the_v040_checkpoint_programs(self):
+        # check() offline (fake cast answers): a v0.4.1 zone's configuration passes only with the v0.4.0 checkpoint
+        # programs, whose vault is FerrataVaultV040; rc3's programs on it, and its build on an rc3 zone, stop
+        vault, deployer = "0x" + "44" * 20, "0x" + "33" * 20
+        with tempfile.TemporaryDirectory(prefix="v041-bridges-") as tmp:
+            run = offline_run(pathlib.Path(tmp),
+                              {**params_for(vault, **V041_CONFIG),
+                               "checkpointImageIdB": core.IDS_31["checkpoint_b_lez040"],
+                               "checkpointImageIdA": core.IDS_31["checkpoint_lez040"]},
+                              vault, deployer)
+            run.check()
+            self.assertIsNotNone(run.validated_params)
+            self.assertEqual(run.layout, "LEZ v0.4.0 (Logos Blockchain 0.4.0-rc.2)")
+            self.assertEqual(core.vault_contract(run.programs[0]), "FerrataVaultV040")
+        for params, fragment in (
+                (params_for(vault, **V041_CONFIG), "are not the same LEZ version's"),  # rc3's programs, v0.4.1's zone
+                ({**params_for(vault), "checkpointImageIdB": core.IDS_31["checkpoint_b_lez040"],
+                  "checkpointImageIdA": core.IDS_31["checkpoint_lez040"]}, "are not the same LEZ version's")):
+            with self.subTest(fragment=fragment), tempfile.TemporaryDirectory(prefix="v041-bridges-") as tmp:
+                run = offline_run(pathlib.Path(tmp), params, vault, deployer)
+                with self.assertRaisesRegex(core.Stop, fragment):
+                    run.check()
+                self.assertIsNone(run.validated_params, "nothing validated, so nothing could reach Forge")
 
 
 class ProgramPairsTest(unittest.TestCase):
@@ -257,7 +294,7 @@ class RcBridgesTest(unittest.TestCase):
         self.assertEqual(len(recorded), 4, rows)
         self.assertEqual(core.RC_BRIDGES, recorded)
         self.assertIn(RC3_CONFIG["bridgeImageId"].lower(), core.RC_BRIDGES, "the recorded rc3 zone's Init took it")
-        self.assertFalse(core.RC_BRIDGES & core.LEZ040_BRIDGES)
+        self.assertFalse(core.RC_BRIDGES & core.V040_GENERATION_BRIDGES)
 
     def test_an_unrecorded_bridge_build_stops_at_check(self):
         vault, deployer = "0x" + "44" * 20, "0x" + "33" * 20
@@ -497,6 +534,9 @@ class DeployToolTest(unittest.TestCase):
             ({"params": params_for(vault, **V040_CONFIG)}, "are not the same LEZ version's"),
             ({"params": p(checkpointImageIdB=core.IDS_31["checkpoint_b_lez040"],
                           checkpointImageIdA=core.IDS_31["checkpoint_lez040"])}, "are not the same LEZ version's"),
+            # A v0.4.1 zone's configuration (its bridge build) with rc3's programs, and v0.4.1's build on the rc3 zone.
+            ({"params": params_for(vault, **V041_CONFIG)}, "are not the same LEZ version's"),
+            ({"params": params_for(vault, bridgeImageId=V041_CONFIG["bridgeImageId"])}, "are not the same LEZ version's"),
             # LEZ v0.4.0's programs before internal review F-1, beside a v0.4.0 zone's configuration: refused.
             ({"params": {**params_for(vault, **V040_CONFIG),
                          "checkpointImageIdB": core.PRE_F1_LEZ040["checkpoint_b_lez040"],
@@ -652,6 +692,21 @@ class DeployToolTest(unittest.TestCase):
         self.assertIn("--dry: 9 of 9 checks hold", text)  # among them: the vault's checkpointImageId is v0.4.0's
         # Internal review F-1: the vault for v0.4.0's 18-word journals, read back from its code (its
         # submitCandidate(Checkpoint, address, bytes)).
+        self.assertTrue(any(re.fullmatch(r"\s*vault contract\s+FerrataVaultV040", line) for line in out), out)
+        self.assertEqual(self.nonce(frm), n0)
+
+    # ---- a LEZ v0.4.1 zone's configuration: the same checkpoint programs, the same vault (needs anvil) ---------------
+    def test_08_lez041_zone(self):
+        # v0.4.1's bridge build names a zone of v0.4.0's generation: the v0.4.0 checkpoint programs and FerrataVaultV040
+        # (ADR 0067: v0.4.1 changes no layout the parser reads), deployed --dry on a fork and read back
+        frm = self.keys["main"][0]
+        n0, vault = self.nonce(frm), self.predicted(frm)
+        t = json.loads((VAULT / "script" / "params" / "sepolia-v040.template.json").read_text())
+        ids = {k: t[k] for k in ("checkpointImageIdA", "checkpointImageIdB", "releaseImageId")}
+        out = self.run_tool("main", True, "fork-test-v041", params={**params_for(vault, **V041_CONFIG), **ids})
+        text = "\n".join(out)
+        self.assertIn(f"checkpoint_b {ids['checkpointImageIdB']} (LEZ v0.4.0 (Logos Blockchain 0.4.0-rc.2))", text)
+        self.assertIn("--dry: 9 of 9 checks hold", text)
         self.assertTrue(any(re.fullmatch(r"\s*vault contract\s+FerrataVaultV040", line) for line in out), out)
         self.assertEqual(self.nonce(frm), n0)
 
