@@ -603,7 +603,7 @@ may carry at most 8 `PT_LOAD` segments and 4 MiB of summed `p_memsz`, enforced w
 [`:30`](https://github.com/logos-blockchain/logos-execution-zone/blob/v0.4.1/lee/program_loader/src/lib.rs#L30),
 [`loadable_memory:147`](https://github.com/logos-blockchain/logos-execution-zone/blob/v0.4.1/lee/program_loader/src/lib.rs#L147),
 the checks [`:381`](https://github.com/logos-blockchain/logos-execution-zone/blob/v0.4.1/lee/program_loader/src/lib.rs#L381)),
-which bounds what a program deployed beside Ferrata's can be (Ferrata's own guests are under both, at most 5 segments and 0.46 MiB:
+which bounds what a program deployed beside Ferrata's can be (Ferrata's own guests are under both, at most 5 segments and 0.48 MiB:
 [`lez/results/v0.4.1/image-ids.md`](../lez/results/v0.4.1/image-ids.md)). The zone is served by RPC `getZoneId`
 ([`rpc/src/lib.rs:158`](https://github.com/logos-blockchain/logos-execution-zone/blob/v0.4.1/lez/sequencer/service/rpc/src/lib.rs#L158)),
 which LEZ's wallet reads when it signs

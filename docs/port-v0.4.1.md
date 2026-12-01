@@ -47,5 +47,6 @@ and its `logosctl` Docker image (#1170).
 | # | Item | Status | Evidence |
 |---|---|---|---|
 | S1 | `lez-select.sh v0.4.1`: the tag, its commit, feature `lez-041`, `lez/lockfiles/v0.4.1.patch`, v0.4.0's RISC Zero pins and loader path | building | `04852b86` (`python3 -I lez/scripts/test_lez_select.py`, which CI's `links` job runs: every tag and back, v0.4.1 among them; `python3 -I scripts/verify.py lez040-selector` still passes) |
-| S2 | CI: `lez-041` (five shards), `lez-041-privacy`, `lez-041-guests` in ci.yml, `continue-on-error` | not started | |
-| S3 | `scripts/verify.py lez041-*` | not started | |
+| S2 | CI: `lez-041` (five shards), `lez-041-privacy`, `lez-041-guests` in ci.yml, `continue-on-error` | building | `26b26e3ef` (the three jobs, informational until a GitHub run passes), `217eeb58b` and `95ff60006` (the v0.4.1 light tests in the gating jobs that run their v0.4.0 siblings), `de1802f1b` (`python3 -I scripts/ci/test_ci_model.py` holds them among the heavy jobs); none has run on GitHub |
+| S3 | `scripts/verify.py lez041-*` | building | `df4a1fc93` (`lez041-selector`), `7a4a2088e` (`lez041-image-ids`), `c04049c94` (`lez041-catalogue`, this page); their tamper tests in `scripts/test_verify_lez041.py`; the run-record checks come with the records |
+| S4 | CI: `sequencer-zone-v041`, `sequencer-attest-v041` and `sequencer-roundtrip-v041` in sequencer.yml, `continue-on-error` | building | `d4696d479` (`sequencer-zone-v041`: LEZ v0.4.1's zone from its own tree), `9ba45dbca` (`scripts/ci/sequencer-attest.sh` and `cli/v040/ci-roundtrip.sh` take `FERRATA_CI_LEZ_TAG=v0.4.1`; `bash scripts/ci/test-sequencer-records.sh DIR`, 71 of 71); the attest and round-trip jobs are v0.4.0's with the tag; none has run on GitHub |
