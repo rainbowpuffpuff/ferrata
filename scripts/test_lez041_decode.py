@@ -159,11 +159,15 @@ class Probe(unittest.TestCase):
         self.assertEqual(lez041.probe(self.url), "before v0.4.0")
         self.assertEqual(self.requests, ["getSequencerStatus"])
 
-    def test_an_unreadable_zone_is_an_error(self):
+    def test_an_unreadable_zone_leaves_v040s_layouts(self):
+        # A getZoneId answer naming no version (here a gateway's error page) keeps v0.4.0, whose layouts v0.4.1 keeps:
+        # a v0.4.0 network behind such a gateway is read as before (not downgraded to rc3's decoder).
         self.answers.append(self.status_ok())
         self.answers.append((502, b"<html>bad gateway</html>"))
+        self.assertEqual(lez041.probe(self.url), "v0.4.0")
+        # classify_zone itself (and so zone_id) still refuses such an answer.
         with self.assertRaises(lez.RpcError):
-            lez041.probe(self.url)
+            lez041.classify_zone(502, b"<html>bad gateway</html>")
 
 
 class Client(unittest.TestCase):
@@ -176,6 +180,77 @@ class Client(unittest.TestCase):
             with self.assertRaises(lez.RpcError):
                 rpc.call(m, ["00"])
         self.assertEqual(rpc.requests, 0)
+
+
+class LezRead(unittest.TestCase):
+    """scripts/lez-read.py's own v0.4.1 wiring: the forced version's codec and program table, the probe that names
+    v0.4.1, and the zone each block's output names on v0.4.1 (v0.4.0's output keeps no `zone` key, as before)."""
+
+    @classmethod
+    def setUpClass(cls):
+        import base64
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("lez_read_041", ROOT / "scripts/lez-read.py")
+        cls.mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.mod)
+        cls.zone = "5e" * 32
+        cls.block_b64 = base64.b64encode(bytes.fromhex(VECTORS["blocks"][0]["borsh"])).decode()
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                # lez-read also reads the network's /programs.json (a page asset, not the RPC); none here.
+                body = b'{"programs": {}}'
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def do_POST(self):
+                req = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                if req["method"] == "getSequencerStatus":
+                    body = {"jsonrpc": "2.0", "id": 1,
+                            "result": {"state": "online", "height": 1, "isOurTurn": True}}
+                elif req["method"] == "getZoneId":
+                    body = {"jsonrpc": "2.0", "id": 1, "result": cls.zone}
+                else:
+                    body = {"jsonrpc": "2.0", "id": 1, "result": cls.block_b64}
+                body = json.dumps(body).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *a):
+                pass
+
+        cls.srv = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
+        cls.url = f"http://127.0.0.1:{cls.srv.server_address[1]}"
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.srv.shutdown()
+        cls.srv.server_close()
+
+    def test_forced_v041_reads_v040_layouts_and_v040s_program_table(self):
+        r = self.mod.Reader("http://127.0.0.1:9", 512, "v0.4.1")  # forced: nothing is asked
+        self.assertIs(r.codec, lez041)
+        self.assertIs(r.codec.decode_block, lez040.decode_block)
+        self.assertEqual(sorted(r.builtins.values()), sorted(["native token", "program loader", "system upgrader",
+                                                              "clock", "fee", "bridge", "sequencer stake", "signature"]))
+        self.assertTrue(r.decode("decode_block", bytes.fromhex(VECTORS["blocks"][0]["borsh"]))["hash_ok"])
+
+    def test_the_probe_names_v041_and_each_block_names_its_zone(self):
+        r = self.mod.Reader(self.url, 512, "auto")
+        self.assertEqual((r.lez_version, r.sure), ("v0.4.1", True))
+        out = r.block(0)
+        self.assertTrue(out["hash_ok"])
+        self.assertEqual(out["zone"], self.zone, "a v0.4.1 block's output names the zone getZoneId read")
+        # v0.4.0's output keeps exactly its shape (no `zone` key) against the same answers.
+        r040 = self.mod.Reader(self.url, 512, "v0.4.0")
+        self.assertNotIn("zone", r040.block(0))
 
 
 if __name__ == "__main__":

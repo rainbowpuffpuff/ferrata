@@ -87,11 +87,16 @@ def classify_zone(status: int, body: bytes) -> bool:
 
 def probe(url: str, timeout: float = 30.0, user_agent: str = "ferrata-verify/1") -> str:
     """Asks the endpoint for getSequencerStatus (a read) and then, when that names v0.4.0, for getZoneId: 'v0.4.1'
-    when it serves one, 'v0.4.0' when it does not, 'before v0.4.0' on getSequencerStatus's -32601."""
+    when it serves one, 'v0.4.0' when it does not, 'before v0.4.0' on getSequencerStatus's -32601. A getZoneId answer
+    that names no version (a gateway's HTML error page, an unknown error) leaves 'v0.4.0', whose layouts v0.4.1 keeps,
+    as the explorer does: reading is the same either way, and only `zone_id` needs the zone itself."""
     family = classify(*_post(url, "getSequencerStatus", timeout, user_agent))
     if family != "v0.4.0":
         return family
-    return "v0.4.1" if classify_zone(*_post(url, "getZoneId", timeout, user_agent)) else "v0.4.0"
+    try:
+        return "v0.4.1" if classify_zone(*_post(url, "getZoneId", timeout, user_agent)) else "v0.4.0"
+    except RpcError:
+        return "v0.4.0"
 
 
 def zone_id(url: str, timeout: float = 30.0, user_agent: str = "ferrata-verify/1") -> bytes:

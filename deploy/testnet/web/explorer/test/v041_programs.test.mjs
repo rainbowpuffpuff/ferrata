@@ -134,3 +134,36 @@ test("RPC: v0.4.1's not-online answer (-31902 on the status) is still told from 
   await rpc.block(7);
   assert.equal(await rpc.lezVersion(), "v0.4.1");
 });
+
+test("pages: the stake program's IDL follows the version the rpc named (v0.4.1's, not v0.4.0's)", async (t) => {
+  // A minimal DOM for ui.js's el(), as decode040.test.mjs sets up before importing the page modules.
+  class FakeNode {
+    constructor(text) { this.kids = []; this.text = text; }
+    append(...c) { this.kids.push(...c); }
+    setAttribute() {}
+    addEventListener() {}
+    get textContent() { return this.text ?? this.kids.map((k) => k.textContent).join(""); }
+    set textContent(v) { this.text = String(v); }
+  }
+  const saved = { document: globalThis.document, Node: globalThis.Node };
+  globalThis.Node = FakeNode;
+  globalThis.document = { createElement: () => new FakeNode(), createTextNode: (s) => new FakeNode(s) };
+  t.after(() => { globalThis.document = saved.document; globalThis.Node = saved.Node; });
+  const { Programs } = await import("../assets/programs.js");
+  const stake = lez041.systemProgramId("sequencer_stake");
+  const noRpc = { accountView: async () => { throw new Error("no RPC in this test"); } };
+  const config = { known_images: {}, programs: [] };
+  const v041 = new Programs({ ...noRpc, lezVersion: async () => "v0.4.1" }, config);
+  assert.equal((await v041.lookup(stake, hex(stake))).idl, lez041.STAKE_IDL_041,
+    "a v0.4.1 network's stake messages decode with v0.4.1's IDL (InitChannelParams with its salt)");
+  const v040 = new Programs({ ...noRpc, lezVersion: async () => "v0.4.0" }, config);
+  assert.equal((await v040.lookup(stake, hex(stake))).idl, lez040.STAKE_IDL_040,
+    "a v0.4.0 network keeps v0.4.0's IDL, unchanged");
+  // End to end: the page's own decodeMessage path reads v0.4.1's InitChannelParams, salt and all.
+  const msg = bytes(u8(4), PARAMS, fill(1), fill(2));
+  const d = await v041.decodeMessage(stake, msg);
+  assert.equal(d.decoded.ins.name, "init_channel_params");
+  assert.equal(hex(arg(d.decoded, "salt").v ?? Uint8Array.from(plain(arg(d.decoded, "salt")))), "02".repeat(32));
+  const old = await v040.decodeMessage(stake, msg);
+  assert.equal(old.decoded, null, "v0.4.0's IDL refuses the salt, as on v0.4.0");
+});

@@ -33,7 +33,7 @@ fn actor(account: u8, program: u8) -> Vec<u8> {
 // `lee/state_machine/src/privacy_preserving_transaction/message.rs:12` at 34782113): the message prefixes are
 // v0.4.0's (unchanged), the keyed prefixes moved from `/LEE/v0.3/` to `/LEE/v0.4/`.
 const PUBLIC_PREFIX: &[u8; 32] = b"/LEE/v0.3/Message/Public/\x00\x00\x00\x00\x00\x00\x00";
-const PRIVACY_PREFIX: &[u8; 32] = b"/LEE/v0.3/Message/Privacy/\x00\x00\x00\x00\x00\x00\x00";
+const PRIVACY_PREFIX: &[u8; 32] = b"/LEE/v0.3/Message/Privacy/\x00\x00\x00\x00\x00\x00";
 const PUBLIC_KEYED_PREFIX_041: &[u8; 32] = b"/LEE/v0.4/KeyedMessage/Public/\x00\x00";
 const PRIVACY_KEYED_PREFIX_041: &[u8; 32] = b"/LEE/v0.4/KeyedMessage/Privacy/\x00";
 
