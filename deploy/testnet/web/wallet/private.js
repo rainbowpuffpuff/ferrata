@@ -8,10 +8,10 @@ const el = (tag, attrs = {}, ...kids) => {
 };
 
 /** What a private transfer costs, as measured on the network's LEZ: on v0.4.0 storage gas is the transaction's own size
- *  (LEZ #1044: no padding; repo e2e/runs/zone-v040-standalone-1, a private transfer charged 235,661 bytes); on rc3 a
- *  padded 224,063. The execution gas is the same flat 409,764 on both. */
+ *  (LEZ #1044: no padding; repo e2e/runs/zone-v040-standalone-1, a private transfer charged 235,661 bytes), and v0.4.1
+ *  keeps v0.4.0's fee rules; on rc3 a padded 224,063. The execution gas is the same flat 409,764 on all three. */
 export function privateCostText(version) {
-  return version === 'v0.4.0'
+  return version === 'v0.4.0' || version === 'v0.4.1'
     ? ') ran your transfer correctly, about 250 KB on the wire, costing a flat 409,764 execution gas plus its own size as storage gas (235,661 for a private transfer measured on LEZ v0.4.0); at most four fit in a block.'
     : ') ran your transfer correctly, about 250 KB on the wire, costing a flat 409,764 execution gas plus 224,063 storage gas; at most four fit in a block.';
 }

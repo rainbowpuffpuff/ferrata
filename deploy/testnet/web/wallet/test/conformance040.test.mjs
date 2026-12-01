@@ -577,6 +577,8 @@ test('C7: the private tab states the cost of a private transfer as measured on t
   assert.match(privateCostText('v0.4.0'), /409,764 execution gas plus its own size as storage gas \(235,661/);
   assert.match(privateCostText('v0.4.0-rc3'), /409,764 execution gas plus 224,063 storage gas/);
   assert.equal(privateCostText(undefined), privateCostText('v0.4.0-rc3'));
+  // v0.4.1 keeps v0.4.0's fee rules (no padding): its text is v0.4.0's, not rc3's.
+  assert.equal(privateCostText('v0.4.1'), privateCostText('v0.4.0'));
   // The v0.4.0 figure is the recorded run's receipt.
   const facts = JSON.parse(readFileSync(new URL('../../../../../e2e/runs/zone-v040-standalone-1/facts.json', import.meta.url), 'utf8'));
   assert.deepEqual([facts.private_receipt.fee.gas_exec, facts.private_receipt.fee.gas_stor], [409764, 235661]);

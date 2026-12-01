@@ -165,7 +165,8 @@ READ_METHODS = {
 
 def lez_host_tag():
     """The host's LEZ tag: FERRATA_LEZ_TAG (empty counts as unset), else the tag install.sh records on a v0.4.0 host
-    (/etc/ferrata/lez-tag; lez-tag.sh records v0.4.1 there too), else v0.4.0-rc3; a variable that disagrees with the
+    (/etc/ferrata/lez-tag; install.sh does not record a v0.4.1 host yet, so a v0.4.1 host sets FERRATA_LEZ_TAG),
+    else v0.4.0-rc3; a variable that disagrees with the
     record, or a record or variable naming no known tag, is refused (as lez-tag.sh does)."""
     env = os.environ.get("FERRATA_LEZ_TAG") or ""
     path = os.environ.get("FERRATA_LEZ_TAG_FILE") or "/etc/ferrata/lez-tag"

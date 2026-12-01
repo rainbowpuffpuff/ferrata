@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check the records of checkpoint/attestor/zone-v040.sh (CI's sequencer-zone-v040 job, and the recorded runs).
 
-    python3 -I checkpoint/attestor/check_zone_v040.py DIR
+    python3 -I checkpoint/attestor/check_zone_v040.py [--tag v0.4.0|v0.4.1] DIR
 
 DIR holds a run's records (facts.json) or subdirectories that do (standalone/, vote/). Each facts.json is checked by
 what its run did: a standalone run (a sequencer that made blocks, the sealed wallet, a transfer whose receipt says it
@@ -12,8 +12,9 @@ rule allows, 2 x finality_depth - 1 node blocks after the key's removal (release
 removing configuration final, chain.rs), measured from the removal as seen, less POLL_SLACK_BLOCKS since the heights are
 read by polls ten seconds apart). A run of LEZ v0.4.1 also names the chain's genesis salt and zone id (LEZ #1168:
 `setup --create-channel` draws a fresh salt, from which the zone is derived; the zone id is the sequencer's getZoneId
-answer), both 32 bytes in hex. Every failed check is printed; exit 1 if any,
-2 if DIR holds no facts.json.
+answer), both 32 bytes in hex. With --tag, every record must name that tag (a job of one tag must not pass on another's
+records: sequencer-zone-v041 passes --tag v0.4.1). Every failed check is printed; exit 1 if any, 2 if DIR holds no
+facts.json.
 """
 import json
 import os
@@ -129,12 +130,17 @@ def check_vote(f):
     return errs
 
 
-def check(path):
+TAGS = {"v0.4.0": V040, "v0.4.1": V041}
+
+
+def check(path, tag=None):
     with open(path) as fh:
         f = json.load(fh)
     errs = []
     if f.get("lez") not in (V040, V041):
         errs.append(f"lez {f.get('lez')!r} is neither {V040} nor {V041}")
+    elif tag is not None and f.get("lez") != TAGS[tag]:
+        errs.append(f"lez {f.get('lez')!r} is not the run's tag {tag} ({TAGS[tag]})")
     if f.get("lez") == V041:
         # LEZ #1168: the chain's own zone — the salt setup drew and the id the sequencer reports
         for k in ("genesis_salt", "zone_id"):
@@ -151,17 +157,20 @@ def check(path):
 
 
 def main(argv):
-    if len(argv) != 2:
+    args, tag = argv[1:], None
+    if len(args) == 3 and args[0] == "--tag" and args[1] in TAGS:
+        tag, args = args[1], args[2:]
+    if len(args) != 1:
         print(__doc__.strip(), file=sys.stderr)
         return 2
-    root = argv[1]
+    root = args[0]
     found = sorted(os.path.join(d, "facts.json") for d, _, files in os.walk(root) if "facts.json" in files)
     if not found:
         print(f"check_zone_v040: no facts.json under {root}", file=sys.stderr)
         return 2
     bad = 0
     for p in found:
-        errs = check(p)
+        errs = check(p, tag)
         for e in errs:
             print(f"{os.path.relpath(p, root)}: {e}")
         if not errs:

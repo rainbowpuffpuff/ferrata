@@ -457,7 +457,7 @@ jobs:
         run: TMPDIR="$RUNNER_TEMP" ZONE_LEZ=../../upstream/lez-v0.4.1 attestor/zone-v040.sh vote ../../tmp/zone-v041/bundle.tar.zst ../e2e/runs/ci-zone-v041/vote
       - name: Check (the facts each run recorded)
         timeout-minutes: 5
-        run: python3 -I checkpoint/attestor/check_zone_v040.py e2e/runs/ci-zone-v041
+        run: python3 -I checkpoint/attestor/check_zone_v040.py --tag v0.4.1 e2e/runs/ci-zone-v041
       - name: Records
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

@@ -13,6 +13,7 @@ import http.server
 import json
 import sys
 import threading
+import time
 import unittest
 from pathlib import Path
 
@@ -110,7 +111,11 @@ class Probe(unittest.TestCase):
             def do_POST(self):
                 req = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
                 requests.append(req["method"])
-                status, body = answers.pop(0)
+                answer = answers.pop(0)
+                if answer == "sleep":  # no answer within the client's timeout
+                    time.sleep(1.5)
+                    return
+                status, body = answer
                 self.send_response(status)
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(body)))
@@ -168,6 +173,14 @@ class Probe(unittest.TestCase):
         # classify_zone itself (and so zone_id) still refuses such an answer.
         with self.assertRaises(lez.RpcError):
             lez041.classify_zone(502, b"<html>bad gateway</html>")
+
+    def test_a_zone_read_that_times_out_leaves_v040s_layouts(self):
+        # The status names v0.4.0's generation; the second read never answers in time (a socket timeout, an OSError):
+        # v0.4.0's layouts stay, not rc3's decoder (lez-read's fallback for a probe that fails outright).
+        self.answers.append(self.status_ok())
+        self.answers.append("sleep")
+        self.assertEqual(lez041.probe(self.url, timeout=0.5), "v0.4.0")
+        self.assertEqual(self.requests, ["getSequencerStatus", "getZoneId"])
 
 
 class Client(unittest.TestCase):

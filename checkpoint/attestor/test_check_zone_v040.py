@@ -48,13 +48,28 @@ class Check(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.d, ignore_errors=True)
 
-    def run_on(self, **runs):
+    def run_on(self, tag=None, **runs):
         for name, facts in runs.items():
             os.makedirs(os.path.join(self.d, name), exist_ok=True)
             with open(os.path.join(self.d, name, "facts.json"), "w") as f:
                 json.dump(facts, f)
-        p = subprocess.run([sys.executable, "-I", CHECK, self.d], capture_output=True, text=True)
+        p = subprocess.run([sys.executable, "-I", CHECK] + (["--tag", tag] if tag else []) + [self.d],
+                           capture_output=True, text=True)
         return p.returncode, p.stdout
+
+    def test_a_tag_holds_every_record_to_it(self):
+        # sequencer-zone-v041 passes --tag v0.4.1: v0.4.0's records (which pass without it) must not pass that job.
+        rc, out = self.run_on(tag="v0.4.1", standalone=STANDALONE, vote=VOTE)
+        self.assertEqual(rc, 1, out)
+        self.assertEqual(out.count("is not the run's tag v0.4.1"), 2, out)
+        shutil.rmtree(self.d)
+        os.makedirs(self.d)
+        rc, out = self.run_on(tag="v0.4.1", standalone=STANDALONE_V041, vote=VOTE_V041)
+        self.assertEqual(rc, 0, out)
+        rc, out = self.run_on(tag="v0.4.0", standalone=STANDALONE_V041, vote=VOTE_V041)
+        self.assertEqual(rc, 1, out)
+        p = subprocess.run([sys.executable, "-I", CHECK, "--tag", "v0.4.2", self.d], capture_output=True, text=True)
+        self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
 
     def test_good_runs_pass(self):
         rc, out = self.run_on(standalone=STANDALONE, vote=VOTE)
