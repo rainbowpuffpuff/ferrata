@@ -2,19 +2,22 @@
 # zone-v040.sh): what differs between the LEZ tags a zone runs, kept in one place and tested on its own
 # (checkpoint/attestor/test_zone_lib.py). Sourced; defines functions only (prefix zl_), no side effects.
 #
-# The tags: v0.4.0-rc1 (the default of the scripts that predate this file), v0.4.0-rc3 (the test network's),
-# v0.4.0 (released 27 Nov 2026; the same git tree as v0.4.0-rc4, 3049ef30…) and v0.4.1 (released 30 Nov 2026; v0.4.0's
-# generation: its RISC Zero, block layout, deployment-settings era and channel parameters, on Logos Blockchain 0.4.0, with
-# signatures bound to the zone and a genesis salt, LEZ #1168). What a zone script needs to know of each:
+# The tags: v0.4.0-rc1 (the default of the scripts that predate this file), v0.4.0-rc3 (the test network's), v0.4.0
+# (released 27 Nov 2026; the same git tree as v0.4.0-rc4, 3049ef30…) and v0.4.1 (released 30 Nov 2026). What a zone
+# script needs to know of each:
 # - its commit (as lez/scripts/lez-select.sh pins it) and the r0vm of its risc0-zkvm (3.0.5 before v0.4.0, 3.1.0 at it:
-#   LEZ PR 1124);
-# - the Logos Blockchain release its Bedrock configuration is written for: 0.3.5-rc.1 at rc3, 0.4.0-rc.2 at v0.4.0 (zone-sdk
-#   v0.2.0, LEZ PR 1154), whose deployment settings use the `V2` era schema (`0: !V2`);
+#   LEZ PR 1124; v0.4.1 keeps v0.4.0's);
+# - the Logos Blockchain release its Bedrock configuration is written for: 0.3.5-rc.1 at rc3, 0.4.0-rc.2 at v0.4.0
+#   (zone-sdk v0.2.0, LEZ PR 1154) and 0.4.0 at v0.4.1 (zone-sdk v0.2.1, LEZ PR 1160/1174, tag 445493b0…), whose
+#   deployment settings use the `V2` era schema (`0: !V2`);
 # - the channel parameter that bounds a full unstake: `exit_delay` (L2 blocks) before v0.4.0, `finality_depth` (L1
-#   blocks under the removal's config; LEZ PR 1026) at v0.4.0;
+#   blocks under the removal's config; LEZ PR 1026) at v0.4.0 and v0.4.1;
 #   (0.4.0-rc.2's node API also checks the Host header: IP addresses and `localhost` pass, nothing to configure);
 # - the sequencer's log format: env_logger's `[2026-11-28T01:02:03Z INFO target] ...` before v0.4.0, tracing's
-#   `2026-11-28T01:02:03.456789Z  INFO target: ...` at v0.4.0 (LEZ PR 1083).
+#   `2026-11-28T01:02:03.456789Z  INFO target: ...` at v0.4.0 and v0.4.1 (LEZ PR 1083);
+# - the genesis salt (v0.4.1, LEZ #1168): a v0.4.1 genesis carries `salt` (32 bytes, hex; `GenesisConfig` has
+#   deny_unknown_fields and no default), from which the chain's zone is derived; a committee approval binds it next
+#   to the channel id, so a run records the salt its chain was created with (zl_home_genesis_salt).
 
 # zl_lez_commit TAG: the commit of a LEZ tag (exit 1 for an unknown tag)
 zl_lez_commit() {
@@ -31,23 +34,32 @@ zl_lez_commit() {
 # zl_known_tag TAG: exit 0 for a tag the zone scripts know
 zl_known_tag() { zl_lez_commit "${1:-}" > /dev/null; }
 
-# zl_is_v040 TAG: exit 0 for v0.4.0's generation, the release tags v0.4.0 and v0.4.1 (no release candidate of v0.4.0 is a
-# tag here): what the zone scripts do on v0.4.0 they do on v0.4.1
-zl_is_v040() { case "${1:-}" in v0.4.0|v0.4.1) return 0 ;; *) return 1 ;; esac; }
+# zl_is_v040 TAG: exit 0 for v0.4.0 (the release tag; no release candidate of it is a tag here)
+zl_is_v040() { [ "${1:-}" = v0.4.0 ]; }
+
+# zl_is_v041 TAG: exit 0 for v0.4.1 (LEZ #1168's zone-bound signatures and genesis salt, Logos Blockchain 0.4.0)
+zl_is_v041() { [ "${1:-}" = v0.4.1 ]; }
+
+# zl_is_v040plus TAG: exit 0 for the tags that share v0.4.0's zone facts: v0.4.0 and v0.4.1 (the same block layout and
+# channel parameters, the same Bedrock era schema, the F-1 checkpoint-fee recipient). v0.4.0's behaviour is unchanged:
+# the predicate is what the v0.4.0 paths test when the tag is v0.4.0.
+zl_is_v040plus() { zl_is_v040 "${1:-}" || zl_is_v041 "${1:-}"; }
 
 # zl_lez_layout TAG: the LEZ block layout of the tag's blocks, as `ferrata_attestor layout` and `realblocks-crown --layout`
 # print it: the release candidates encode alike (v0.4.0-rc1), v0.4.0 is the checkpoint crates' build with the cargo
-# feature lez-0-4-0 (exit 1 for an unknown tag)
-zl_lez_layout() { zl_known_tag "${1:-}" || return 1; if zl_is_v040 "$1"; then echo v0.4.0; else echo v0.4.0-rc1; fi; }
+# feature lez-0-4-0 (exit 1 for an unknown tag). v0.4.1's blocks encode as v0.4.0's (nothing in LEZ v0.4.1 changes the
+# block or transaction encoding; the diff's lez/common block.rs is untouched), so the checkpoint crates' v0.4.0 build
+# reads them.
+zl_lez_layout() { zl_known_tag "${1:-}" || return 1; if zl_is_v040plus "$1"; then echo v0.4.0; else echo v0.4.0-rc1; fi; }
 
 # zl_r0vm_version TAG: the r0vm of the tag's risc0-zkvm (Cargo.lock)
-zl_r0vm_version() { if zl_is_v040 "${1:-}"; then echo 3.1.0; else echo 3.0.5; fi; }
+zl_r0vm_version() { if zl_is_v040plus "${1:-}"; then echo 3.1.0; else echo 3.0.5; fi; }
 
 # zl_bedrock_release TAG: the Logos Blockchain release the tag's bedrock/ configuration is written for
 zl_bedrock_release() {
   case "${1:-}" in
+    v0.4.1) echo 0.4.0 ;;    # v0.4.1's Cargo.lock pins tag 0.4.0, commit 445493b0… (v0.4.0's pins 0.4.0-rc.2)
     v0.4.0) echo 0.4.0-rc.2 ;;
-    v0.4.1) echo 0.4.0 ;;
     v0.4.0-rc3) echo 0.3.5-rc.1 ;;
     v0.4.0-rc1|v0.4.0-rc2) echo d480efc6 ;;
     *) return 1 ;;
@@ -117,7 +129,10 @@ zl_node_loopback() {
 # zl_seq_cfg SRC LOCAL DST API I NPEERS TAG: a sequencer's configuration from upstream's devnet one: the node's URL,
 # gossip on loopback UDP 19100+I with the other NPEERS-1 as bootstrap peers, metrics on 19200+I; LOCAL (the tag's
 # networks/local.json; `-` for none) adds its public test accounts to the genesis. TAG is checked against the genesis's
-# channel parameters: `finality_depth` and no `exit_delay` at v0.4.0 and v0.4.1, the reverse before them.
+# channel parameters: `finality_depth` and no `exit_delay` at v0.4.0 and v0.4.1, the reverse before it. At v0.4.1 the
+# genesis must also carry `salt` (32 bytes, hex; LEZ #1168): the value copied here is the template's own — a chain is
+# created by `sequencer_service setup --create-channel`, which draws a fresh salt itself (setup.rs), so every new
+# chain gets its own zone; a run records the one it ended up with (zl_home_genesis_salt).
 zl_seq_cfg() {
   python3 -I - "$@" <<'EOF'
 import json, sys
@@ -128,6 +143,10 @@ if tag in ("v0.4.0", "v0.4.1"):
     assert "finality_depth" in params and "exit_delay" not in params, f"{src}: not a {tag} genesis (finality_depth, no exit_delay): {sorted(params)}"
 else:
     assert "exit_delay" in params and "finality_depth" not in params, f"{src}: not a genesis of LEZ {tag} (exit_delay, no finality_depth): {sorted(params)}"
+if tag == "v0.4.1":
+    salt = (c.get("genesis") or {}).get("salt")
+    assert isinstance(salt, str) and len(salt) == 64 and all(ch in "0123456789abcdef" for ch in salt), \
+        f"{src}: not a v0.4.1 genesis (genesis.salt, 32 bytes in hex): {salt!r}"
 if local != "-":
     l = json.load(open(local))
     have = {json.dumps(a, sort_keys=True) for a in c["genesis"]["actions"]}
@@ -235,3 +254,35 @@ def find(o):
 r = find(c)
 print("" if r is None else r)' "$1"
 }
+
+# ---- the genesis salt and the zone of LEZ v0.4.1 (LEZ #1168) ---------------------------------------------------------
+
+# zl_home_genesis_salt HOME: the genesis salt a set-up sequencer's own config carries (64 hex digits; empty when the
+# home has no genesis: a joiner's config, or a tag before v0.4.1). `sequencer_service setup --create-channel` draws
+# a fresh salt into the home's config (setup.rs), so this reads what the chain was actually created with — the salt a
+# committee approval binds next to the channel id, which only the channel's creator's config records.
+zl_home_genesis_salt() {
+  python3 -I -c '
+import json, sys
+try:
+    c = json.load(open(sys.argv[1] + "/sequencer_config.json"))
+    salt = (c.get("genesis") or {}).get("salt")
+    if isinstance(salt, str):
+        print(salt)
+except Exception:
+    pass' "${1:-}"
+}
+
+# zl_genesis_salt_ok SALT: exit 0 for a v0.4.1 genesis salt's form (32 bytes, hex)
+zl_genesis_salt_ok() { [[ "${1:-}" =~ ^[0-9a-f]{64}$ ]]; }
+
+# zl_zone_id RPC: the zone id a LEZ v0.4.1 sequencer reports (RPC getZoneId, hex with 0x; empty on an error or a
+# sequencer that does not serve it). The zone is sha256("/LEZ/v0.4/GenesisZone" || channel id || genesis block hash)
+# once genesis applies (chain_state::apply::genesis_zone): what every signature of the chain binds to.
+zl_zone_id() { curl -fsS -m 10 -H 'content-type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"getZoneId","params":[]}' "$1" 2>/dev/null \
+  | python3 -I -c 'import json,sys
+try:
+    d = json.load(sys.stdin); r = d["result"]; print(r if isinstance(r, str) else r.hex() if hasattr(r, "hex") else "")
+except Exception:
+    pass' 2>/dev/null || true; }

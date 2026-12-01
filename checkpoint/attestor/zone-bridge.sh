@@ -70,6 +70,13 @@
 # (ZB_RISC0_HOME: the RISC Zero home its guests build with, default risc0-home-lez beside the repository); the
 # sequencers' logs are tracing's (both formats are read). ZB_WALLET_PASSWORD: the password of crown-driver's wallet,
 # which `sequencer_service stake` needs when that wallet is sealed (LEZ PR 987, in rc3 already; crown-driver decides).
+# LEZ v0.4.1 (released 30 Nov 2026): ZB_LEZ=<spike>/upstream/lez-v0.4.1 and the same stages, with a v0.4.1 bundle
+# (zone-bundle.sh v0.4.1; the node Logos Blockchain 0.4.0 by its lockfile, the same V2 deployment settings, the same
+# devnet signing keys) and a driver and programs built with `lez-select.sh v0.4.1` (their target directory
+# $T/target-lez-v0.4.1). The checkpoint crates' build is v0.4.0's (lez040, the feature lez-0-4-0): v0.4.1's blocks encode
+# as v0.4.0's (zl_lez_layout). The zone stage records the chain's genesis salt (LEZ #1168: seq-0's
+# `setup --create-channel` draws a fresh one, from which the zone is derived; committee approvals bind it) as
+# zone/genesis-salt.txt.
 # ZB_PROVER (v0.4.0 only; default identity.json's deployer): the checkpoint-fee recipient. Since internal review F-1
 # LEZ v0.4.0's checkpoint programs read it after the rule's input and commit it as journal word 17, so realblocks-crown's
 # v0.4.0 build takes it (`rc_args`: --prover); the release candidates' builds are never given it. Stage input's
@@ -100,10 +107,10 @@ SPIKE="$(cd "$REPO/.." && pwd)"
 LEZ="${ZB_LEZ:-$SPIKE/upstream/lez-v0.4.0-rc1}"; DEV="$LEZ/lez/configs/docker-all-in-one/devnet"
 . "$(dirname "${BASH_SOURCE[0]}")/zone-lib.sh"
 TAG="$(zl_tag_of_tree "$LEZ")" && zl_known_tag "$TAG" || { echo "zone-bridge: $LEZ is not a LEZ tree of a known tag"; exit 2; }
-if zl_is_v040 "$TAG"; then
+if zl_is_v040plus "$TAG"; then
   case "$STAGE" in build|zone|input|prove|releases|vault|fixture|verify|gpu-jobs|gpu-seals|groth16)
     for v in ZB_BUNDLE ZB_PROGRAMS ZB_CHECKPOINT_A ZB_CHECKPOINT_B; do
-      [ -n "${!v:-}" ] || { echo "zone-bridge: LEZ v0.4.0 has no default $v (the header: the v0.4.0 bundle, programs and rule (A)/(B) programs)"; exit 2; }
+      [ -n "${!v:-}" ] || { echo "zone-bridge: LEZ $TAG has no default $v (the header: the $TAG bundle, programs and rule (A)/(B) programs)"; exit 2; }
     done ;;
   esac
 fi
@@ -113,12 +120,15 @@ case "$RUN" in "$REPO"/e2e/runs/*) ;; *) echo "the run directory must be under e
 W="$T/work/$NAME"
 BUNDLE="${ZB_BUNDLE:-$SPIKE/tmp/crown-fresh/lez/bundle.tar.zst}"
 PROGRAMS="${ZB_PROGRAMS:-$SPIKE/tmp/final-build/repro-a/r0bf}"
-if zl_is_v040 "$TAG"; then TARGET_LEZ="$T/target-lez-$TAG"; else TARGET_LEZ="$T/target-lez"; fi
+if zl_is_v040plus "$TAG"; then TARGET_LEZ="$T/target-lez-$TAG"; else TARGET_LEZ="$T/target-lez"; fi
 DRV="${ZB_DRIVER:-$TARGET_LEZ/release/crown-driver}"
-# The checkpoint crates read one LEZ block layout per build (ferrata_attestor's module doc, "LEZ v0.4.0"): on v0.4.0 the
-# attestor, realblocks-crown and attestor-refusals are the build with the cargo feature lez-0-4-0, in a target directory
-# of their own; every stage that runs one first checks the layout it prints (zl_lez_layout).
-if zl_is_v040 "$TAG"; then CK_TARGET="$REPO/checkpoint/target/lez040"; CK_FEATURES=(--features lez-0-4-0)
+# The checkpoint crates read one LEZ block layout per build (ferrata_attestor's module doc, "LEZ v0.4.0"): on v0.4.0
+# and v0.4.1 (whose blocks encode as v0.4.0's; zl_lez_layout) the attestor, realblocks-crown and attestor-refusals are
+# the build with the cargo feature lez-0-4-0, in a target directory of their own; every stage that runs one first checks
+# the layout it prints (zl_lez_layout). The drivers and programs of a v0.4.1 zone are built against the v0.4.1 tree
+# (TARGET_LEZ above, `lez-select.sh v0.4.1`); the checkpoint build is shared with v0.4.0's, as its parser is what a
+# v0.4.1 zone's blocks need.
+if zl_is_v040plus "$TAG"; then CK_TARGET="$REPO/checkpoint/target/lez040"; CK_FEATURES=(--features lez-0-4-0)
 else CK_TARGET="$REPO/checkpoint/target"; CK_FEATURES=(); fi
 LAYOUT="$(zl_lez_layout "$TAG")"
 ATT="$CK_TARGET/release/ferrata_attestor"
@@ -431,9 +441,9 @@ stage_zone() {
   cp "$LEZ/bedrock/node-config.yaml" "$LEZ/bedrock/deployment-settings.yaml" "$W/bedrock/"
   zl_node_loopback "$W/bedrock/node-config.yaml" "$PORT"
   cmp -s "$W/bedrock/deployment-settings.yaml" "$B/lez-config/deployment-settings.yaml" || die "deployment settings differ from the bundle's"
-  if zl_is_v040 "$TAG"; then
+  if zl_is_v040plus "$TAG"; then
     [ "$(zl_tag_of_tree "$B/lez-config" 2>/dev/null)" = "$TAG" ] || die "the bundle is not LEZ $TAG (lez-config/lez-tag.txt)"
-    [ "$(zl_era_schema "$W/bedrock/deployment-settings.yaml")" = V2 ] || die "v0.4.0's deployment settings are not in the V2 era schema"
+    [ "$(zl_era_schema "$W/bedrock/deployment-settings.yaml")" = V2 ] || die "LEZ $TAG's deployment settings are not in the V2 era schema"
   fi
   ( cd "$W/bedrock" && POL_PROOF_DEV_MODE=true exec "$NODE" node-config.yaml --deployment deployment-settings.yaml ) > "$W/logs/bedrock.log" 2>&1 &
   NODE_PID=$!
@@ -464,6 +474,15 @@ stage_zone() {
     log "seq-$i set up: channel key $(grep -o 'channel signing public key *[0-9a-f]*' "$W/logs/setup-$i.log" | awk '{print $NF}')"
   done
   jq '.genesis' "$W/cfg-0.json" > "$RUN/zone/genesis.json"
+  # LEZ v0.4.1 (LEZ #1168): seq-0's `setup --create-channel` drew a fresh genesis salt into its own home config — the
+  # template's (cfg-0.json's, recorded above) is not the chain's. The chain's zone is derived from the salt, and a
+  # committee approval binds it, so the run's records name it.
+  if zl_is_v041 "$TAG"; then
+    salt="$(zl_home_genesis_salt "$W/seq-0")"
+    zl_genesis_salt_ok "$salt" || die "seq-0's home config carries no genesis salt (LEZ v0.4.1)"
+    printf '%s\n' "$salt" > "$RUN/zone/genesis-salt.txt"
+    log "the chain's genesis salt (drawn by seq-0's setup): $salt"
+  fi
   seq_aligned 0
   for i in $(seq 1 150); do
     curl -fsS -m 5 "$API/channel/$CHANNEL" 2>/dev/null | grep -q '"accredited_keys":\["' && break; sleep 2
@@ -724,7 +743,7 @@ rc_args() { # realblocks-crown's arguments over the run's records (attestation f
   printf '%s\0' --node "$2" --genesis "$RUN/lez/session-a/deployment-settings.yaml" --session-a "$RUN/lez/session-a/session-a.json" \
     --vault "$(jq -r .vault "$RUN/identity.json")" --config-id "$(jq -r .configId "$RUN/identity.json")" \
     --genesis-state "$(jq -r .genesisState "$RUN/identity.json")" --tip "$(tip_of_attestors)" --n-min "${ZB_N_MIN:-4}" --t-min "${ZB_T_MIN:-3}" --att "$1"
-  if zl_is_v040 "$TAG"; then printf '%s\0' --prover "${ZB_PROVER:-$(jq -r .deployer "$RUN/identity.json")}"; fi
+  if zl_is_v040plus "$TAG"; then printf '%s\0' --prover "${ZB_PROVER:-$(jq -r .deployer "$RUN/identity.json")}"; fi
 }
 n_att() { find "$RUN/zone" -maxdepth 1 -name 'attestor-*' -type d | wc -l; }
 t_of() { python3 -I -c 'import sys; n = int(sys.argv[1]); print(max(1, min(-(-2 * n // 3), n - 1)))' "$1"; }

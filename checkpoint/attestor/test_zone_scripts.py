@@ -3,9 +3,9 @@
 
 Each script is run against fake LEZ trees and bundles made under this tree's ignored .scratch/ (never /tmp), and must
 refuse what does not belong together before it starts or writes anything: zone.sh (a v0.4.0 tree with an rc3 bundle or
-one of no tag; an rc3 bundle with rc1's devnet configuration still accepted, as the F.7 runs used), zone-bridge.sh (no
-defaults on v0.4.0: ZB_BUNDLE, ZB_PROGRAMS, ZB_CHECKPOINT_A, ZB_CHECKPOINT_B; nothing written under e2e/runs/),
-zone-attest.sh and zone-v040.sh (a tree of no known tag, or not v0.4.0).
+one of no tag; an rc3 bundle with rc1's devnet configuration still accepted, as the F.7 runs used; the same for v0.4.1),
+zone-bridge.sh (no defaults on v0.4.0 and v0.4.1: ZB_BUNDLE, ZB_PROGRAMS, ZB_CHECKPOINT_A, ZB_CHECKPOINT_B; nothing
+written under e2e/runs/), zone-attest.sh and zone-v040.sh (a tree of no known tag, or neither v0.4.0 nor v0.4.1).
 """
 import os
 import shutil
@@ -88,8 +88,18 @@ class Scripts(unittest.TestCase):
         self.assertNotIn("the bundle is LEZ", p.stdout + p.stderr)
         self.assertIn("node-config.yaml", p.stdout + p.stderr)
 
+    @unittest.skipUnless(have("zstd"), "zstd is not installed")
+    def test_zone_v041_tree_needs_v041_bundle(self):
+        t = self.tree("v0.4.1")
+        for line in ("v0.4.0 a255b42c0fc80d1cb219454a3a1f5ec3b5d92115",
+                     "v0.4.0-rc3 bafd07be0701398f9bc435f73ab05e9a7936c301", None):
+            p = self.run_script(["attestor/zone.sh", self.bundle(line), os.path.join(self.d, "out"), "1"], {"ZONE_LEZ": t})
+            self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+            self.assertIn("zone.sh: the bundle is LEZ", p.stdout + p.stderr)
+            self.assertIn("the tree v0.4.1", p.stdout + p.stderr)
+
     def test_zone_unknown_tag(self):
-        t = self.tree("v0.4.2")
+        t = self.tree("v0.5.0")
         p = self.run_script(["attestor/zone.sh", os.path.join(self.d, "nothing.tar.zst"), os.path.join(self.d, "out")], {"ZONE_LEZ": t})
         self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
         self.assertIn("not a LEZ tree of a known tag", p.stdout + p.stderr)
@@ -106,24 +116,26 @@ class Scripts(unittest.TestCase):
 
     # ---- zone-bridge.sh --------------------------------------------------------------------------------------------
     def test_zone_bridge_v040_has_no_defaults(self):
-        t = self.tree("v0.4.0")
-        name = "test-zone-scripts-never-" + os.path.basename(self.d)
-        run = os.path.join("e2e", "runs", name)
-        full = {"ZB_BUNDLE": "b.tar.zst", "ZB_PROGRAMS": "p", "ZB_CHECKPOINT_A": "a", "ZB_CHECKPOINT_B": "b"}
-        try:
-            for missing in full:
-                env = {k: v for k, v in full.items() if k != missing}
-                env["ZB_LEZ"] = t
-                for k in full:  # an inherited value would hide the missing one
-                    os.environ.pop(k, None)
-                for stage in ("build", "zone", "input", "prove", "releases", "vault", "fixture", "verify", "gpu-jobs",
-                              "gpu-seals", "groth16"):
-                    p = self.run_script(["checkpoint/attestor/zone-bridge.sh", stage, run], env, cwd=REPO)
-                    self.assertEqual(p.returncode, 2, (missing, stage, p.stdout + p.stderr))
-                    self.assertIn(f"no default {missing}", p.stdout + p.stderr)
-                    self.assertFalse(os.path.exists(os.path.join(REPO, run)), "the refused stage wrote its run directory")
-        finally:
-            shutil.rmtree(os.path.join(REPO, run), ignore_errors=True)
+        for tag in ("v0.4.0", "v0.4.1"):
+            with self.subTest(tag=tag):
+                t = self.tree(tag)
+                name = "test-zone-scripts-never-" + os.path.basename(self.d)
+                run = os.path.join("e2e", "runs", name)
+                full = {"ZB_BUNDLE": "b.tar.zst", "ZB_PROGRAMS": "p", "ZB_CHECKPOINT_A": "a", "ZB_CHECKPOINT_B": "b"}
+                try:
+                    for missing in full:
+                        env = {k: v for k, v in full.items() if k != missing}
+                        env["ZB_LEZ"] = t
+                        for k in full:  # an inherited value would hide the missing one
+                            os.environ.pop(k, None)
+                        for stage in ("build", "zone", "input", "prove", "releases", "vault", "fixture", "verify", "gpu-jobs",
+                                      "gpu-seals", "groth16"):
+                            p = self.run_script(["checkpoint/attestor/zone-bridge.sh", stage, run], env, cwd=REPO)
+                            self.assertEqual(p.returncode, 2, (tag, missing, stage, p.stdout + p.stderr))
+                            self.assertIn(f"no default {missing}", p.stdout + p.stderr)
+                            self.assertFalse(os.path.exists(os.path.join(REPO, run)), "the refused stage wrote its run directory")
+                finally:
+                    shutil.rmtree(os.path.join(REPO, run), ignore_errors=True)
 
     def test_zone_bridge_unknown_tag(self):
         t = self.tree("v0.5.0")
@@ -265,7 +277,7 @@ class Scripts(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.tmpdir, "attestor-zone-attest")))
 
     def test_zone_v040_refuses_other_tags(self):
-        for tag in ("v0.4.0-rc3", "v0.4.0-rc1"):
+        for tag in ("v0.4.0-rc3", "v0.4.0-rc1", "v0.4.2"):
             t = self.tree(tag)
             p = self.run_script(["attestor/zone-v040.sh", "standalone", os.path.join(self.d, "b.tar.zst"), os.path.join(self.d, "out")],
                                 {"ZONE_LEZ": t})
@@ -279,6 +291,16 @@ class Scripts(unittest.TestCase):
                              os.path.join(self.d, "out")], {"ZONE_LEZ": t})
         self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
         self.assertIn("the bundle is not LEZ v0.4.0", p.stdout + p.stderr)
+
+    @unittest.skipUnless(have("zstd"), "zstd is not installed")
+    def test_zone_v041_refuses_a_v040_bundle(self):
+        t = self.tree("v0.4.1")
+        for line in ("v0.4.0 a255b42c0fc80d1cb219454a3a1f5ec3b5d92115",
+                     "v0.4.0-rc3 bafd07be0701398f9bc435f73ab05e9a7936c301", None):
+            p = self.run_script(["attestor/zone-v040.sh", "vote", self.bundle(line), os.path.join(self.d, "out")],
+                                {"ZONE_LEZ": t})
+            self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+            self.assertIn("the bundle is not LEZ v0.4.1", p.stdout + p.stderr)
 
     # ---- zone-v040.sh's EXIT trap: the records scrubbed, and a scrub that refuses fails the run ---------------------
     def cleanup_rc(self, run_rc, scrub_rc, last_log_line=None):

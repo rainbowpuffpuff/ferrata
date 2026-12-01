@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # LEZ v0.4.0 on the build box, beside attestor/zone.sh's zone of four (which runs v0.4.0 with
-# ZONE_LEZ=../../upstream/lez-v0.4.0 and a bundle of attestor/zone-bundle.sh v0.4.0). Run from checkpoint/:
+# ZONE_LEZ=../../upstream/lez-v0.4.0 and a bundle of attestor/zone-bundle.sh v0.4.0); LEZ v0.4.1 (released 30 Nov 2026)
+# runs the same two modes with ZONE_LEZ=<spike>/upstream/lez-v0.4.1 and a bundle of `zone-bundle.sh v0.4.1` (its
+# sequencers and wallet are v0.4.1's; the run's records then also name the chain's genesis salt and zone id, LEZ
+# #1168, and check_zone_v040.py checks them). Run from checkpoint/:
 #
 #   attestor/zone-v040.sh standalone <bundle> <out dir> [seconds]
 #       LEZ v0.4.0's sequencer_service built with its `standalone` feature (its mock Bedrock actor: no node) on LEZ's
@@ -22,7 +25,7 @@
 #       and the node's height recorded when the unstake lands, when the channel drops the key, and when the stake is paid.
 #
 # Scratch in $TMPDIR (default this tree's ignored .scratch/). ZONE_LEZ (default ../../upstream/lez-v0.4.0): LEZ's tree (its Justfile's published test secrets, its wallet
-# configuration, its devnet configuration). The records (facts.json, the commands' outputs, the logs' tails) go to
+# configuration, its devnet configuration) of v0.4.0 or v0.4.1. The records (facts.json, the commands' outputs, the logs' tails) go to
 # <out dir> (RECS), with this machine's paths scrubbed (scripts/scrub_records.py). Leader proofs in dev mode (as every LEZ devnet
 # here: POL_PROOF_DEV_MODE=true); the sequencers verify real proofs (RISC0_DEV_MODE unset).
 set -euo pipefail
@@ -30,11 +33,11 @@ MODE="${1:?standalone | vote}"; bundle="$(realpath "${2:?bundle}")"; RECS="$(rea
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; REPO="$(cd "$HERE/../.." && pwd)"; SPIKE="$(cd "$REPO/.." && pwd)"
 . "$HERE/zone-lib.sh"
 lez="$(realpath "${ZONE_LEZ:-$SPIKE/upstream/lez-v0.4.0}")"; TAG="$(zl_tag_of_tree "$lez")" || true
-zl_is_v040 "$TAG" || { echo "zone-v040.sh: $lez is not LEZ v0.4.0 or v0.4.1"; exit 2; }
+zl_is_v040plus "$TAG" || { echo "zone-v040.sh: $lez is not LEZ v0.4.0 or v0.4.1"; exit 2; }
 work="$(realpath -m "${TMPDIR:-$REPO/.scratch}")/zone-v040-$MODE"; rm -rf "$work"; mkdir -p "$work/bundle" "$work/logs" "$RECS"
 zstd -q -d -c "$bundle" | tar -C "$work/bundle" -xf -
 ( cd "$work/bundle" && sha256sum -c --quiet SHA256SUMS )
-[ "$(zl_tag_of_tree "$work/bundle/lez-config")" = "$TAG" ] || { echo "zone-v040.sh: the bundle is not LEZ $TAG, the tree's"; exit 2; }
+[ "$(zl_tag_of_tree "$work/bundle/lez-config")" = "$TAG" ] || { echo "zone-v040.sh: the bundle is not LEZ $TAG"; exit 2; }
 BIN="$work/bundle/bin"; NODE="$work/bundle/node/logos-blockchain-node"; chmod +x "$NODE" "$BIN"/*
 export PATH="$BIN:$PATH" RISC0_SERVER_PATH="$BIN/r0vm" XDG_CACHE_HOME="$work/bundle/xdg-cache"
 FUND=2e03b2eff5a45478e7e79668d2a146cf2c5c7925bce927f2b1c67f2ab4fc0d26   # the dev node's funded key (compose default)
@@ -99,7 +102,7 @@ import_published() { # the published local test accounts, by --secret (v0.4.0's 
 
 # ==== standalone ======================================================================================================
 standalone() {
-  local H="$work/seq" R=http://127.0.0.1:19390 cfg="$work/seq-config.json" h=""
+  local H="$work/seq" R=http://127.0.0.1:19390 cfg="$work/seq-config.json" h="" salt zone
   python3 -I - "$work/bundle/lez-config/local.json" "$cfg" <<'PY'
 import json, sys
 c = json.load(open(sys.argv[1]))
@@ -108,14 +111,28 @@ c["gossip"] = {"listen_addr": "/ip4/127.0.0.1/udp/19190/quic-v1", "bootstrap_pee
 c["metrics_listen_address"] = "127.0.0.1:19290"
 json.dump(c, open(sys.argv[2], "w"), indent=2)
 PY
+  # v0.4.1 (LEZ #1168): the genesis must carry its salt; `setup --create-channel` below draws a fresh one into the home
+  if zl_is_v041 "$TAG"; then
+    salt="$(python3 -I -c 'import json,sys; print((json.load(open(sys.argv[1])).get("genesis") or {}).get("salt") or "")' "$cfg")"
+    zl_genesis_salt_ok "$salt" || die "the bundle's local.json has no genesis salt (LEZ v0.4.1)"
+  fi
   sequencer_service_standalone setup "$H" --config "$cfg" --funding-public-key "$FUND" --create-channel > "$work/logs/setup.log" 2>&1 \
     || { tail -n 20 "$work/logs/setup.log"; die "setup"; }
+  if zl_is_v041 "$TAG"; then
+    salt="$(zl_home_genesis_salt "$H")"; zl_genesis_salt_ok "$salt" || die "the sequencer's home config carries no genesis salt (LEZ v0.4.1)"
+    log "the chain's genesis salt (drawn by setup): $salt"; fact_s genesis_salt "$salt"
+  fi
   ( export RUST_LOG="info,risc0_zkvm=warn,kameo=warn"; exec env -u RISC0_DEV_MODE sequencer_service_standalone start "$H" \
       --rpc-listen-address 127.0.0.1:19390 ) > "$work/logs/sequencer.log" 2>&1 &
   PIDS+=($!); local t0; t0="$(date +%s)"
   for _ in $(seq 1 180); do h="$(rpc "$R" getLastBlockId)"; [ -n "$h" ] && [ "$h" -ge 2 ] 2>/dev/null && break; kill -0 "${PIDS[0]}" || die "the sequencer exited"; sleep 1; done
   [ -n "$h" ] && [ "$h" -ge 2 ] || die "no block 2 from the standalone sequencer"
   log "standalone sequencer up: block $h after $(( $(date +%s) - t0 )) s"; fact standalone_first_height "$h"
+  # v0.4.1: the zone the chain's signatures bind to (RPC getZoneId), beside the salt above
+  if zl_is_v041 "$TAG"; then
+    zone="$(zl_zone_id "$R")"; [ -n "$zone" ] || die "no zone id from the sequencer (getZoneId)"
+    log "the chain's zone id: $zone"; fact_s zone_id "$zone"
+  fi
   wallet_for "$R"
   w check-health > "$work/logs/check-health.log" 2>&1 && fact check_health true || { fact check_health false; log "check-health: $(tail -n 3 "$work/logs/check-health.log")"; }
   local A="" B tx out rcpt
@@ -253,7 +270,7 @@ unstake_final() { # key payer: LEZ PR 1026's L1 finality: the key's whole stake 
 }
 
 vote() {
-  local dev="$lez/lez/configs/docker-all-in-one/devnet" i k keys=() acct=() pt pt_new n out
+  local dev="$lez/lez/configs/docker-all-in-one/devnet" i k keys=() acct=() pt pt_new n out salt zone
   mkdir -p "$work/bedrock"
   cp "$work/bundle/lez-config/node-config.yaml" "$work/bundle/lez-config/deployment-settings.yaml" "$work/bedrock/"
   zl_node_loopback "$work/bedrock/node-config.yaml" "$PORT"
@@ -274,12 +291,24 @@ vote() {
     log "seq-$i set up: channel key ${keys[$i]}; $(grep -m1 -E 'stakes that key|Pass that key' "$work/logs/setup-$i.log")"
   done
   fact channel_keys "$(printf '%s\n' "${keys[@]}" | python3 -I -c 'import json,sys; print(json.dumps(sys.stdin.read().split()))')"
+  # v0.4.1 (LEZ #1168): the genesis salt seq-0's setup drew — a fresh one per run, so this chain's zone is its own; the
+  # wallet and the operator commands learn the zone from the sequencer (RPC getZoneId), but a committee approval
+  # (approve_system_change, a slash) binds the salt next to the channel id, so the run's records name it: a member
+  # signing one for this chain passes it with --salt
+  if zl_is_v041 "$TAG"; then
+    salt="$(zl_home_genesis_salt "$work/seq-0")"; zl_genesis_salt_ok "$salt" || die "seq-0's config carries no genesis salt (LEZ v0.4.1)"
+    log "the chain's genesis salt (drawn by seq-0's setup): $salt"; fact_s genesis_salt "$salt"
+  fi
   start_seq 0
   for _ in $(seq 1 150); do n="$(channel | zl_channel_summary | cut -d' ' -f1)"; [ "$n" = 1 ] && break; sleep 2; done
   [ "$n" = 1 ] || die "the channel does not accredit sequencer 0's key: $(channel)"
   for _ in $(seq 1 90); do k="$(rpc "$(seq_url 0)" getLastBlockId)"; [ -n "$k" ] && [ "$k" -ge 2 ] 2>/dev/null && break; sleep 2; done
   log "channel created by seq-0 (one key, its own genesis stake): $(channel | zl_channel_summary); height $k"
   fact channel_created "$(channel)"
+  if zl_is_v041 "$TAG"; then
+    zone="$(zl_zone_id "$(seq_url 0)")"; [ -n "$zone" ] || die "no zone id from sequencer 0 (getZoneId)"
+    log "the chain's zone id: $zone"; fact_s zone_id "$zone"
+  fi
   wallet_for "$(seq_url 0)"
   import_published > "$work/published.ids" || die "importing the published test accounts (logs/wallet.log)"
   mapfile -t acct < "$work/published.ids"

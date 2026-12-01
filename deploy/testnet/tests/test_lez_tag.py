@@ -36,6 +36,12 @@ TAGS = {
         "bedrock": "0.4.0-rc.2",
         "import": "--secret",
     },
+    "v0.4.1": {
+        "commit": "347821138182b9daf09b5a8472ef003d959f51b2",
+        "r0vm": "3.1.0",
+        "bedrock": "0.4.0",
+        "import": "--secret",
+    },
 }
 
 
@@ -169,20 +175,24 @@ class TagValues(ReferenceTest):
         r = lez_shell("v0.4.0-rc3", ":", record="v0.4.0")
         self.assertEqual(r.returncode, 2)
         self.assertIn("this host runs LEZ v0.4.0", r.stderr)
+        # a host moved on to v0.4.1 records it the same way (nothing runs on the network yet; the record is what a
+        # future install.sh write would leave)
+        r = lez_shell(None, 'printf "%s\\n" "$LEZ_TAG" "$LEZ_COMMIT"', default=True, record="v0.4.1")
+        self.assertEqual((r.returncode, r.stdout.split()), (0, ["v0.4.1", TAGS["v0.4.1"]["commit"]]), r.stderr)
         for bad in ("", "garbage"):   # a record that exists must name a tag: never taken for rc3
             r = lez_shell(None, 'echo "$LEZ_TAG"', default=True, record=bad)
             self.assertEqual((r.returncode, r.stdout), (2, ""), bad)
-            self.assertIn("not v0.4.0-rc3 or v0.4.0", r.stderr)
+            self.assertIn("not v0.4.0-rc3, v0.4.0 or v0.4.1", r.stderr)
         with open(TESTNET / "install.sh") as f:
             self.assertIn("echo v0.4.0 > /etc/ferrata/lez-tag", f.read())
 
     def test_symlink_and_directory_host_records(self):
-        for tag in (None, "v0.4.0-rc3", "v0.4.0"):
+        for tag in (None, "v0.4.0-rc3", "v0.4.0", "v0.4.1"):
             with self.subTest(kind="dangling", tag=tag):
                 r = lez_shell(tag, 'echo "$LEZ_TAG"', default=tag is None, record="", record_kind="dangling")
                 self.assertEqual((r.returncode, r.stdout), (2, ""))
                 self.assertIn("this host's tag record", r.stderr)
-                self.assertIn("not v0.4.0-rc3 or v0.4.0", r.stderr)
+                self.assertIn("not v0.4.0-rc3, v0.4.0 or v0.4.1", r.stderr)
         with self.subTest(kind="symlink"):
             r = lez_shell(None, 'echo "$LEZ_TAG"', default=True, record="v0.4.0", record_kind="symlink")
             self.assertEqual((r.returncode, r.stdout.strip()), (0, "v0.4.0"), r.stderr)
@@ -190,20 +200,23 @@ class TagValues(ReferenceTest):
             r = lez_shell(None, 'echo "$LEZ_TAG"', default=True, record_kind="directory")
             self.assertEqual((r.returncode, r.stdout), (2, ""))
             self.assertIn("this host's tag record", r.stderr)
-            self.assertIn("not v0.4.0-rc3 or v0.4.0", r.stderr)
+            self.assertIn("not v0.4.0-rc3, v0.4.0 or v0.4.1", r.stderr)
 
     def test_bad_tag_is_an_error(self):
-        for bad in ("v0.4.0-rc4", "v0.4.1", "v0.4.0 "):
+        for bad in ("v0.4.0-rc4", "v0.4.2", "v0.4.0 "):
             with self.subTest(tag=bad):
                 result = lez_shell(bad, ":")
                 self.assertEqual(result.returncode, 2)
                 self.assertIn("FERRATA_LEZ_TAG", result.stderr)
-                self.assertIn("v0.4.0-rc3 or v0.4.0", result.stderr)
+                self.assertIn("v0.4.0-rc3, v0.4.0 or v0.4.1", result.stderr)
 
 
 class HostTagCopies(unittest.TestCase):
     """The host's tools read the tag as lez-tag.sh does (each carries its own copy: they are installed on their own):
-    the variable, else the host's record, else rc3; an empty variable is unset; a disagreement is refused."""
+    the variable, else the host's record, else rc3; an empty variable is unset; a disagreement is refused. Their own
+    copies still know only rc3 and v0.4.0 (their per-tag tables — the rule programs the vault pins, the reads the
+    gateway serves — have no v0.4.1 entries yet), so v0.4.1 is refused there while lez-tag.sh accepts it: a host is
+    moved to v0.4.1 only once its tools are."""
     # (variable, record contents, record kind, the tag; or None and the refusal's words)
     CASES = ((None, None, "file", "v0.4.0-rc3"), ("", None, "file", "v0.4.0-rc3"),
              ("v0.4.0", None, "file", "v0.4.0"), (None, "v0.4.0", "file", "v0.4.0"),
@@ -481,13 +494,13 @@ class NodeConfig(TemporaryTest):
 
 class DeploymentSettings(ReferenceTest):
     def test_real_files_and_mismatches(self):
-        for tag, expected in (("v0.4.0-rc3", "V1"), ("v0.4.0", "V2")):
+        for tag, expected in (("v0.4.0-rc3", "V1"), ("v0.4.0", "V2"), ("v0.4.1", "V2")):
             with self.subTest(tag=tag):
                 path = self.reference(tag, "bedrock/deployment-settings.yaml")
                 self.assertIn("  0: !" + expected + "\n", path.read_text())
                 result = lez_shell(tag, 'lez_check_deployment "$1"', str(path))
                 self.assertEqual(result.returncode, 0, result.stderr)
-                other = "v0.4.0" if tag == "v0.4.0-rc3" else "v0.4.0-rc3"
+                other = "v0.4.0-rc3" if expected == "V2" else "v0.4.0"
                 mismatch = lez_shell(other, 'lez_check_deployment "$1"', str(path))
                 self.assertNotEqual(mismatch.returncode, 0)
                 self.assertIn("expected 0: !", mismatch.stderr)
@@ -495,7 +508,7 @@ class DeploymentSettings(ReferenceTest):
 
 class DeploymentSettingsSpelling(TemporaryTest):
     def test_comment_and_indentation(self):
-        for tag, era in (("v0.4.0-rc3", "V1"), ("v0.4.0", "V2")):
+        for tag, era in (("v0.4.0-rc3", "V1"), ("v0.4.0", "V2"), ("v0.4.1", "V2")):
             path = self.directory / f"{tag}.yaml"
             path.write_text("eras:\n    0: !" + era + "   # the first era\n")
             self.assertEqual(lez_shell(tag, 'lez_check_deployment "$1"', str(path)).returncode, 0, tag)
@@ -566,25 +579,89 @@ class GenesisKeys(TemporaryTest):
                 with self.subTest(tag=tag, key=key):
                     expected_length = 64 if tag == "v0.4.0-rc3" else 66
                     self.assertEqual(len(key), expected_length)
-                    if tag == "v0.4.0":
+                    if tag != "v0.4.0-rc3":
                         self.assertTrue(key.startswith("00"))
                     result = lez_shell(tag, 'lez_genesis_key_ok "$1"', key)
                     self.assertEqual(result.returncode, 0, result.stderr)
+                    # the typed keys are shared by v0.4.0 and v0.4.1 (the same form), so only a key of the other form
+                    # is refused; rc3's untyped keys are refused by both, and theirs by rc3
                     for other_tag, other_keys in real.items():
-                        if other_tag != tag:
-                            for other_key in other_keys:
-                                refused = lez_shell(tag, 'lez_genesis_key_ok "$1"', other_key)
-                                self.assertNotEqual(refused.returncode, 0)
+                        if other_tag == tag or (other_tag != "v0.4.0-rc3" and tag != "v0.4.0-rc3"):
+                            continue
+                        for other_key in other_keys:
+                            refused = lez_shell(tag, 'lez_genesis_key_ok "$1"', other_key)
+                            self.assertNotEqual(refused.returncode, 0)
 
     def test_malformed_keys_are_refused(self):
         for tag in TAGS:
             for bad in ("", "00", "gg" * 32, "ab" * 31, "ab" * 33):
                 with self.subTest(tag=tag, key=bad):
                     self.assertNotEqual(lez_shell(tag, 'lez_genesis_key_ok "$1"', bad).returncode, 0)
-            if tag == "v0.4.0":
+            if tag != "v0.4.0-rc3":
                 wrong_type = "01" + "ab" * 32
                 with self.subTest(tag=tag, key=wrong_type):
                     self.assertNotEqual(lez_shell(tag, 'lez_genesis_key_ok "$1"', wrong_type).returncode, 0)
+
+
+class GenesisSalt(TemporaryTest):
+    """LEZ v0.4.1's genesis salt (LEZ #1168): the form lez-tag.sh checks, what a set-up home's own config carries
+    (setup --create-channel draws a fresh one into it), and a fresh salt for a config written without one to pin.
+    Every tag answers; before v0.4.1 a home reads as empty (no config carries a salt)."""
+
+    def test_salt_form(self):
+        for good in ("00" * 32, "ab" * 32):
+            for tag in TAGS:
+                with self.subTest(tag=tag, salt=good):
+                    self.assertEqual(lez_shell(tag, 'lez_genesis_salt_ok "$1"', good).returncode, 0)
+        for bad in ("", "00" * 31, "00" * 33, "0x" + "00" * 32, "zz" * 32):
+            with self.subTest(bad=bad):
+                self.assertNotEqual(lez_shell("v0.4.1", 'lez_genesis_salt_ok "$1"', bad).returncode, 0)
+
+    def test_home_genesis_salt(self):
+        def home(genesis):
+            path = self.directory / "home"
+            path.mkdir(exist_ok=True)
+            config = {"bedrock_config": {"channel_id": "01" * 32}, "genesis": genesis}
+            (path / "sequencer_config.json").write_text(json.dumps(config))
+            return path
+
+        salted = home({"channel_params": {"finality_depth": 35}, "salt": "65" * 32, "actions": []})
+        for tag in TAGS:  # the reader is tag-independent: it reads whatever the home's config carries
+            with self.subTest(tag=tag):
+                r = lez_shell(tag, 'lez_home_genesis_salt "$1"', str(salted))
+                self.assertEqual((r.returncode, r.stdout.strip()), (0, "65" * 32), r.stderr)
+        # a home with no genesis (a joiner's), no config at all, or a broken one: empty, never an error
+        joiner = self.directory / "joiner"
+        joiner.mkdir()
+        for path in (joiner, self.directory / "missing", home(None)):
+            with self.subTest(path=path.name):
+                r = lez_shell("v0.4.1", 'lez_home_genesis_salt "$1"', str(path))
+                self.assertEqual((r.returncode, r.stdout), (0, ""), r.stderr)
+        (salted / "sequencer_config.json").write_text("{")
+        r = lez_shell("v0.4.1", 'lez_home_genesis_salt "$1"', str(salted))
+        self.assertEqual((r.returncode, r.stdout), (0, ""), r.stderr)
+
+    def test_fresh_genesis_salt(self):
+        for tag in TAGS:
+            with self.subTest(tag=tag):
+                r = lez_shell(tag, 'lez_fresh_genesis_salt')
+                salt = r.stdout.strip()
+                self.assertEqual((r.returncode, len(salt)), (0, 64), r.stderr)
+                self.assertTrue(re.fullmatch(r"[0-9a-f]{64}", salt), salt)
+                other = lez_shell(tag, 'lez_fresh_genesis_salt').stdout.strip()
+                self.assertNotEqual(salt, other, "a fresh salt is drawn every time")
+                self.assertEqual(lez_shell(tag, 'lez_genesis_salt_ok "$1"', salt).returncode, 0)
+
+    def test_v041_local_json_carries_a_salt(self):
+        # the config install.sh writes for a new chain starts from LEZ's local.json, which names its salt at v0.4.1
+        path = self.reference("v0.4.1", "lez/sequencer/service/networks/local.json")
+        salt = json.loads(path.read_text())["genesis"]["salt"]
+        self.assertRegex(salt, r"^[0-9a-f]{64}$")
+        self.assertEqual(lez_shell("v0.4.1", 'lez_genesis_salt_ok "$1"', salt).returncode, 0)
+        for tag in ("v0.4.0-rc3", "v0.4.0"):
+            with self.subTest(tag=tag):
+                other = self.reference(tag, "lez/sequencer/service/networks/local.json")
+                self.assertNotIn("salt", json.loads(other.read_text())["genesis"])
 
 
 class R0vm(TemporaryTest):
@@ -620,6 +697,8 @@ class DeploymentSources(ReferenceTest):
         rc3 = self.reference("v0.4.0-rc3", source).read_bytes()
         v040 = self.reference("v0.4.0", source).read_bytes()
         self.assertEqual(v040, rc3)
+        v041 = self.reference("v0.4.1", source).read_bytes()
+        self.assertEqual(v041, rc3)   # v0.4.1 changes none of the wallet's program-loader CLI
         for flag in ("elf", "header", "segments", "immutable", "payer"):
             self.assertRegex(v040.decode(), r"#\[arg\(long[^]]*\)\]\s+" + flag + ":")
 
