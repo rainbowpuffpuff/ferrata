@@ -192,8 +192,7 @@ check "attest v0.4.0: AttestPrivately refused fails it" not stage_check40 privat
   "awk -F'\t' -v OFS='\t' '\$2 == \"fresh private attestation (consumer AttestPrivately), real proof\" { \$6 = \"refused\"; \$7 = 1 } 1' records/run.tsv > x && mv x records/run.tsv"
 # A v0.4.1 run's check holds its record to the run's tag and the chain's zone (LEZ #1168): the v0.4.0 box record, run
 # as v0.4.1, fails on all three (its environment.md names LEZ v0.4.0; the driver of a v0.4.0 run writes no
-# channel-id.txt, and its transcript never asked getZoneId). No v0.4.1 record exists yet: a passing one is the job's
-# first run's (the NOTES say the commands).
+# channel-id.txt, and its transcript never asked getZoneId). The v0.4.1 box record below passes it.
 stage_check41() { # NAME CHANGE
   local d=$S/checks/v041-$1; rm -rf "$d"; mkdir -p "$S/checks"; cp -r "$V40" "$d"; (cd "$d" && eval "$2")
   env -u GITHUB_ACTIONS -u GITHUB_STEP_SUMMARY FERRATA_CI_NOW="$V40_NOW" FERRATA_CI_LEZ_TAG=v0.4.1 \
@@ -207,6 +206,20 @@ check "attest v0.4.1: with the tag's line, the channel id and a getZoneId transc
   "sed -i 's/^- LEZ: v0.4.0, commit a255b42c0fc80d1cb219454a3a1f5ec3b5d92115, source tree unmodified\$/- LEZ: v0.4.1, commit 347821138182b9daf09b5a8472ef003d959f51b2, source tree unmodified/' records/environment.md
    printf '%s' 63a6c0e5dc38b74e26c1b4d5e6d37b1b1b0f8bf5c9bf3c68b1d1a26a1c94a9f6 > records/channel-id.txt
    grep -m1 '\"method\":\"getPublications\"' records/private/attest/rpc-transcript.jsonl | sed 's/getPublications/getZoneId/' >> records/private/attest/rpc-transcript.jsonl"
+# The v0.4.1 box record (sequencer-attest-v041's commands on the build machine, 1 December 2026, e2e/runs/ci-sequencer-
+# attest-v041/): it passes its check with FERRATA_CI_LEZ_TAG=v0.4.1; without its channel id, or with AttestPrivately
+# refused, it fails.
+V41=$repo/e2e/runs/ci-sequencer-attest-v041
+V41_NOW=$(t_of "$V41/fresh/check.json" finalizedTime 3600)
+stage_check41r() { # NAME TAG CHANGE
+  local d=$S/checks/v041r-$1; rm -rf "$d"; mkdir -p "$S/checks"; cp -r "$V41" "$d"; (cd "$d" && eval "$3")
+  env -u GITHUB_ACTIONS -u GITHUB_STEP_SUMMARY FERRATA_CI_NOW="$V41_NOW" FERRATA_CI_LEZ_TAG="$2" \
+    bash "$here/sequencer-attest.sh" "$d" check > "$d.log" 2>&1
+}
+check "attest v0.4.1: the box record passes its check" stage_check41r as-recorded v0.4.1 ':'
+check "attest v0.4.1: without its channel id it fails" not stage_check41r no-channel v0.4.1 'rm records/channel-id.txt'
+check "attest v0.4.1: AttestPrivately refused fails it" not stage_check41r private-refused v0.4.1 \
+  "awk -F'\t' -v OFS='\t' '\$2 == \"fresh private attestation (consumer AttestPrivately), real proof\" { \$6 = \"refused\"; \$7 = 1 } 1' records/run.tsv > x && mv x records/run.tsv"
 check "roundtrip: the box record passes its check" stage_check roundtrip as-recorded -- ':'
 check "roundtrip: a burn FAILED line beside its ok line fails it" not stage_check roundtrip burn-failed-and-ok -- \
   "awk -F'\t' -v OFS='\t' '\$1 == \"burn\" { print \"burn\", \"FAILED\", 180, \"not in a block after 3 min\" } 1' run/steps.tsv > x && mv x run/steps.tsv"

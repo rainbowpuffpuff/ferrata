@@ -1955,6 +1955,11 @@ def main():
                     choices=[name for name, _ in GATES] + [name for name, _ in GATES_V041 if name not in dict(GATES)],
                     help="check only this gate (repeatable): deploy.sh bundle runs --only host-binaries")
     a = ap.parse_args()
+    # Nothing here reads stdin, and the bash every gate starts must not either: bash reads ~/.bashrc when its stdin is
+    # a network socket (as under ssh), which can put the machine's own tools before a gate's stand-ins.
+    devnull = os.open(os.devnull, os.O_RDONLY)
+    os.dup2(devnull, 0)
+    os.close(devnull)
     # the throwaway files, never under /tmp: each run's own folder in .scratch/, removed at the end, so two runs on one
     # tree at once (a test suite's, an operator's) never share a stand-in, a log or a copied record
     os.makedirs(os.path.join(a.root, ".scratch"), exist_ok=True)

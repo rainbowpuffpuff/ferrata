@@ -94,13 +94,14 @@ class ThisTree(Temporary):
         rc, g = self.gates(ROOT)
         self.assertEqual(rc, 1)
         # the host scripts' v0.4.1 mode (publisher-pins, gas-drop) and the round trip's record (roundtrip-v041) are in
-        passing = ("selector", "guest-records", "rule-b-accepted", "publisher-pins", "gas-drop", "roundtrip-v041") \
+        passing = ("selector", "guest-records", "rule-b-accepted", "publisher-pins", "gas-drop", "roundtrip-v041",
+                   "private-attest") \
             + (("zone-pins",) if ZONE_WRITER else ())
         for name in passing:
             self.assertEqual(g[name][0], "PASS", (name, g[name]))
         for name in ("programs", "host-binaries", "bridge-binaries", "web"):
             self.assertEqual(g[name][0], "NOT CHECKED", (name, g[name]))
-        for name in ("post-f1-rehearsal", "private-attest") + (() if ZONE_WRITER else ("zone-pins",)):
+        for name in ("post-f1-rehearsal",) + (() if ZONE_WRITER else ("zone-pins",)):
             self.assertEqual(g[name][0], "FAIL", (name, g[name]))
         self.assertEqual(sorted(g), sorted(("selector", "guest-records", "programs", "publisher-pins", "host-binaries",
                                             "bridge-binaries", "rule-b-accepted", "post-f1-rehearsal",
@@ -111,7 +112,7 @@ class ThisTree(Temporary):
         self.assertIn("no LEZ v0.4.1 clients' build record is committed", g["host-binaries"][1])
         self.assertIn("no v0.4.1 fork rehearsal recorded", g["post-f1-rehearsal"][1])
         self.assertNotIn("LEZ040_BRIDGES", g["post-f1-rehearsal"][1])    # the pairing itself passes
-        self.assertIn("no e2e/runs/ci-sequencer-attest-v041/", g["private-attest"][1])
+        self.assertIn("CI's check stage passes the v0.4.1 attest record", g["private-attest"][1])
         if not ZONE_WRITER:   # the writer's half: web-config.py does not write the wallet config's zoneId yet
             self.assertIn("web-config.py on LEZ v0.4.1 does not write the wallet config's zoneId from the host record",
                           g["zone-pins"][1])
@@ -577,12 +578,58 @@ class ZonePins(Temporary):
 
 
 class PrivateAttest(Temporary):
-    """private-attest on v0.4.1: no v0.4.1 attest record exists yet; the gate names it."""
+    """private-attest on v0.4.1: CI's check stage passes the v0.4.1 attest record (e2e/runs/ci-sequencer-attest-v041/,
+    the job's commands run on the build machine); without the record, or with a copy CI's check refuses (no channel id,
+    AttestPrivately refused), the gate fails."""
+
+    RECORD = "e2e/runs/ci-sequencer-attest-v041"
+
+    def attest_tree(self, change=None):
+        """A tree with CI's check stage and, if CHANGE is given, a copy of the record CHANGE then alters (a fresh tree
+        on each call)."""
+        shutil.rmtree(self.d / "tree", ignore_errors=True)
+        t = self.tree()
+        for rel in ("scripts/ci/sequencer-attest.sh", "scripts/ci/sequencer-records.sh"):
+            (t / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(ROOT / rel, t / rel)
+        if change is not None:
+            shutil.copytree(ROOT / self.RECORD, t / self.RECORD)
+            change(t / self.RECORD)
+        return t
+
+    def test_this_tree(self):
+        _, g = self.gates(ROOT, "--only", "private-attest")
+        self.assertEqual(g["private-attest"][0], "PASS", g["private-attest"])
+
+    def test_the_record_unchanged_in_a_copy(self):   # the copy's tree is enough for the check (no hidden input)
+        _, g = self.gates(self.attest_tree(lambda rec: None), "--only", "private-attest")
+        self.assertEqual(g["private-attest"][0], "PASS", g["private-attest"])
 
     def test_missing(self):
-        _, g = self.gates(ROOT, "--only", "private-attest")
+        _, g = self.gates(self.attest_tree(), "--only", "private-attest")
         self.assertEqual(g["private-attest"][0], "FAIL")
         self.assertIn("no e2e/runs/ci-sequencer-attest-v041/", g["private-attest"][1])
+
+    def test_refused_copies(self):
+        def no_channel_id(rec):
+            (rec / "records/channel-id.txt").unlink()
+
+        def attest_privately_refused(rec):
+            run = rec / "records/run.tsv"
+            rows = run.read_text().splitlines()
+            name = "fresh private attestation (consumer AttestPrivately), real proof"
+            hit = [i for i, row in enumerate(rows) if row.split("\t")[1:2] == [name]]
+            self.assertEqual(len(hit), 1)
+            cells = rows[hit[0]].split("\t")
+            cells[5], cells[6] = "refused", "1"
+            rows[hit[0]] = "\t".join(cells)
+            run.write_text("\n".join(rows) + "\n")
+
+        for change in (no_channel_id, attest_privately_refused):
+            with self.subTest(change=change.__name__):
+                _, g = self.gates(self.attest_tree(change), "--only", "private-attest")
+                self.assertEqual(g["private-attest"][0], "FAIL", g["private-attest"])
+                self.assertIn("CI's check stage refuses the v0.4.1 attest record", g["private-attest"][1])
 
 
 class Programs(Temporary):
