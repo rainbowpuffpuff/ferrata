@@ -704,6 +704,11 @@ fn assert_signed(wire: &str, approved_hash: &str) {
     let (message, auth, next) = split_v040(&raw[1..]);
     let pad = |s: &[u8]| { let mut d = [0u8; 32]; d[..s.len()].copy_from_slice(s); d };
     let message_hash = sha256(&[pad(b"/LEE/v0.3/Message/Public/").as_slice(), message].concat());
+    // On LEZ v0.4.1 (#1168) the keyed hash binds the zone too, between the v0.4 keyed prefix and the message hash: the
+    // stand-in's zone, which the session read with getZoneId (transaction_message.rs `hash_with_keys`).
+    #[cfg(feature = "lez-041")]
+    let keyed = sha256(&[pad(b"/LEE/v0.4/KeyedMessage/Public/").as_slice(), &[0x41u8; 32], &message_hash, next].concat());
+    #[cfg(not(feature = "lez-041"))]
     let keyed = sha256(&[pad(b"/LEE/v0.3/KeyedMessage/Public/").as_slice(), &message_hash, next].concat());
     assert_eq!(hash_hex(&keyed), approved_hash.trim_start_matches("0x"), "the signed message is the approved one");
     let at = auth.len() - 96;
