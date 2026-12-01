@@ -136,6 +136,87 @@ pub fn check_for(built: &str, network: NetworkLez, rpc: &str) -> Result<()> {
 /// How long [`probe`] waits for an answer.
 pub const PROBE_TIMEOUT: Duration = Duration::from_secs(30);
 
+/// The zone this ferrata signs for on LEZ v0.4.1, pinned by `FERRATA_ZONE_ID` (LEZ #1168: every signature is bound to
+/// the zone its chain runs in). 64 hex digits, `0x` optional, any case: a network whose `getZoneId` answers another
+/// zone — a re-genesis, a wrong endpoint — is refused where the version is checked, before anything is signed. Unset
+/// (or empty), or a build for another tag, pins nothing: every existing path is unchanged. A pin that is not a zone id
+/// is refused too, rather than read as one.
+#[cfg(feature = "lez-041")]
+pub fn pinned_zone() -> Result<Option<[u8; 32]>> {
+    let text = match std::env::var("FERRATA_ZONE_ID") {
+        Ok(t) if !t.trim().is_empty() => t,
+        _ => return Ok(None),
+    };
+    parse_pinned_zone(&text).map(Some)
+}
+
+/// [`pinned_zone`]'s text as a zone id.
+#[cfg(feature = "lez-041")]
+fn parse_pinned_zone(text: &str) -> Result<[u8; 32]> {
+    let t = text.trim();
+    let h = t.strip_prefix("0x").unwrap_or(t);
+    let mut zone = [0u8; 32];
+    if h.len() != 64 || !h.bytes().all(|b| b.is_ascii_hexdigit()) || hex::decode_to_slice(h, &mut zone).is_err() {
+        bail!("FERRATA_ZONE_ID is not a zone id (64 hex digits, 0x optional): {text}");
+    }
+    Ok(zone)
+}
+
+/// The zone id a v0.4.1 sequencer's `getZoneId` answer names (64 hex digits, `0x` optional), as 32 bytes.
+#[cfg(feature = "lez-041")]
+fn zone_id(rpc: &str, status: u16, body: &[u8]) -> Result<[u8; 32]> {
+    let reply: serde_json::Value = serde_json::from_slice(body).map_err(|e| {
+        anyhow!("the LEZ sequencer {rpc} answered getZoneId with HTTP {status} and no JSON-RPC reply: {e}")
+    })?;
+    if let Some(code) = reply.pointer("/error/code").and_then(serde_json::Value::as_i64) {
+        bail!(
+            "the LEZ sequencer {rpc} answered getZoneId with error {code} ({}): its zone could not be read, so \
+             FERRATA_ZONE_ID could not be checked and nothing was signed",
+            reply.pointer("/error/message").and_then(serde_json::Value::as_str).unwrap_or("no message")
+        );
+    }
+    let z = reply.pointer("/result").and_then(serde_json::Value::as_str).map(|z| z.strip_prefix("0x").unwrap_or(z));
+    let Some(z) = z else {
+        bail!("the LEZ sequencer {rpc} answered getZoneId with neither a zone id nor an error: its LEZ version is unknown, nothing was signed");
+    };
+    let mut zone = [0u8; 32];
+    if z.len() != 64 || !z.bytes().all(|b| b.is_ascii_hexdigit()) || hex::decode_to_slice(z, &mut zone).is_err() {
+        bail!("the LEZ sequencer {rpc} answered getZoneId with {z}: not a zone id");
+    }
+    Ok(zone)
+}
+
+/// [`require_within`]'s zone pin (LEZ v0.4.1 only, LEZ #1168): with `FERRATA_ZONE_ID` set, the network's `getZoneId`
+/// must answer the pinned zone — compared as 32 bytes — before anything is signed. The version probe already asked
+/// `getZoneId` to tell v0.4.1 from v0.4.0 but kept only the version; this asks once more, read-only.
+#[cfg(feature = "lez-041")]
+async fn check_pinned_zone(rpc: &str, network: NetworkLez, timeout: Duration) -> Result<()> {
+    let Some(pin) = pinned_zone()? else { return Ok(()) };
+    // The pin is a v0.4.1 rule: on this build `check_for` has already matched the version, so the network is v0.4.1.
+    if network != NetworkLez::V041 {
+        return Ok(());
+    }
+    let client = reqwest::Client::builder().timeout(timeout).build()?;
+    let (status, bytes) = ask(rpc, &client, "getZoneId").await?;
+    let zone = zone_id(rpc, status, &bytes)?;
+    if zone != pin {
+        bail!(
+            "refused before anything was signed or sent: FERRATA_ZONE_ID pins this ferrata's zone to {}, but the \
+             sequencer at {rpc} answers zone {}: another chain (a re-genesis, or another endpoint)",
+            hex::encode(pin),
+            hex::encode(zone)
+        );
+    }
+    Ok(())
+}
+
+/// [`check_pinned_zone`] at the probe's own timeout, for the places that check the version without signing (the
+/// `lez-version` command): the pin a caller can verify before any run.
+#[cfg(feature = "lez-041")]
+pub async fn check_zone_pin(rpc: &str, network: NetworkLez) -> Result<()> {
+    check_pinned_zone(rpc, network, PROBE_TIMEOUT).await
+}
+
 /// Asks the sequencer at `rpc` for its status (one JSON-RPC call, nothing signed).
 pub async fn probe(rpc: &str) -> Result<NetworkLez> {
     probe_within(rpc, PROBE_TIMEOUT).await
@@ -178,6 +259,10 @@ pub async fn require(rpc: &str) -> Result<NetworkLez> {
 pub async fn require_within(rpc: &str, timeout: Duration) -> Result<NetworkLez> {
     let network = probe_within(rpc, timeout).await?;
     check_for(BUILT_FOR, network, rpc)?;
+    // LEZ v0.4.1 (LEZ #1168): a pinned zone (FERRATA_ZONE_ID) is checked here too, where the version is, before
+    // anything is signed. On the other tags' builds, or with no pin set, this is nothing.
+    #[cfg(feature = "lez-041")]
+    check_pinned_zone(rpc, network, timeout).await?;
     Ok(network)
 }
 
@@ -303,6 +388,88 @@ mod tests {
              http://127.0.0.1:1/rpc runs LEZ v0.4.1 (it serves getZoneId, which v0.4.0 does not; LEZ #1168 bound every \
              signature to the zone it returns); build this ferrata with LEZ_TAG=v0.4.1 cli/v040/build.sh"
         );
+    }
+
+    /// FERRATA_ZONE_ID's text as a zone id (v0.4.1 only, LEZ #1168): 64 hex digits, `0x` optional, any case.
+    #[cfg(feature = "lez-041")]
+    #[test]
+    fn pinned_zones_parse() {
+        const ZONE: &str = "a6b17f2b1c4f0e8d9a3b5c7e1f2a4d6b8c0e2f4a6b18d0c2e4f6a8b0d2c4e6f8";
+        assert_eq!(parse_pinned_zone(ZONE).unwrap().len(), 32);
+        assert_eq!(parse_pinned_zone(&format!("0x{ZONE}")).unwrap(), parse_pinned_zone(ZONE).unwrap());
+        assert_eq!(parse_pinned_zone(&ZONE.to_uppercase()).unwrap(), parse_pinned_zone(ZONE).unwrap());
+        assert_eq!(parse_pinned_zone(&format!(" {ZONE} ")).unwrap(), parse_pinned_zone(ZONE).unwrap());
+        for bad in ["", "  ", "41", "not hex at all"] {
+            assert!(parse_pinned_zone(bad).is_err(), "{bad:?}");
+        }
+        for bad in ["a".repeat(63), "a".repeat(65), "0xzz".repeat(16)] {
+            assert!(parse_pinned_zone(&bad).is_err(), "{bad:?}");
+        }
+    }
+
+    /// LEZ v0.4.1 (LEZ #1168): a pinned zone the network does not answer is refused where the version is checked,
+    /// before anything is signed, naming both zones; the matching one passes, and a bad pin or an unreadable zone is
+    /// refused too. Only this file's tests set FERRATA_ZONE_ID (they alone call `require`).
+    #[cfg(feature = "lez-041")]
+    #[tokio::test]
+    async fn the_pinned_zone_is_checked_where_the_version_is() {
+        const PINNED: &str = "a6b17f2b1c4f0e8d9a3b5c7e1f2a4d6b8c0e2f4a6b18d0c2e4f6a8b0d2c4e6f8";
+        const ONLINE: &str = r#"{"jsonrpc":"2.0","id":1,"result":{"state":"online","height":3,"isOurTurn":false}}"#;
+        const NOT_ONLINE: &str = r#"{"jsonrpc":"2.0","id":1,"error":{"code":-31902,"message":"Sequencer is not online yet"}}"#;
+        // A reply body with `zone` as getZoneId's result, kept for the stand-in's 'static answers.
+        let zone = |zone: String| -> &'static str { Box::leak(format!(r#"{{"jsonrpc":"2.0","id":1,"result":"{zone}"}}"#).into_boxed_str()) };
+        let other = "27".repeat(32);
+        // Another zone than the pin: refused before anything is signed, both zones named.
+        let url = stand_in(vec![
+            ("getSequencerStatus", "200 OK", ONLINE),
+            ("getZoneId", "200 OK", zone(other.clone())),
+            ("getZoneId", "200 OK", zone(other.clone())),
+        ])
+        .await;
+        std::env::set_var("FERRATA_ZONE_ID", PINNED);
+        let error = require(&url).await.unwrap_err().to_string();
+        assert!(
+            error.contains("FERRATA_ZONE_ID pins this ferrata's zone to") && error.contains(PINNED)
+                && error.contains(&format!("answers zone {other}")) && error.contains("another chain"),
+            "{error}"
+        );
+        // A pin with 0x and upper case is the same zone, and the network's answer may carry one too.
+        let url = stand_in(vec![
+            ("getSequencerStatus", "200 OK", ONLINE),
+            ("getZoneId", "200 OK", zone(format!("0x{}", PINNED.to_uppercase()))),
+            ("getZoneId", "200 OK", zone(PINNED.to_string())),
+        ])
+        .await;
+        std::env::set_var("FERRATA_ZONE_ID", format!("0x{}", PINNED.to_uppercase()));
+        assert_eq!(require(&url).await.unwrap(), NetworkLez::V041);
+        // A pin that is not a zone id is refused rather than read as one (the probe itself still runs first).
+        let url = stand_in(vec![
+            ("getSequencerStatus", "200 OK", ONLINE),
+            ("getZoneId", "200 OK", zone(other.clone())),
+        ])
+        .await;
+        std::env::set_var("FERRATA_ZONE_ID", "not a zone id");
+        let error = require(&url).await.unwrap_err().to_string();
+        assert!(error.contains("FERRATA_ZONE_ID is not a zone id"), "{error}");
+        // A zone the network cannot serve (still bootstrapping, its not-online error) is refused too: the pin was
+        // never checked, so nothing was signed for a zone it does not name.
+        let url = stand_in(vec![
+            ("getSequencerStatus", "200 OK", ONLINE),
+            ("getZoneId", "200 OK", NOT_ONLINE),
+            ("getZoneId", "200 OK", NOT_ONLINE),
+        ])
+        .await;
+        std::env::set_var("FERRATA_ZONE_ID", PINNED);
+        let error = require(&url).await.unwrap_err().to_string();
+        assert!(error.contains("answered getZoneId with error -31902") && error.contains("nothing was signed"), "{error}");
+        std::env::remove_var("FERRATA_ZONE_ID");
+        // Without a pin the same network is required as before: the zone is read where it is signed instead.
+        let url = stand_in(vec![
+            ("getSequencerStatus", "200 OK", ONLINE),
+            ("getZoneId", "200 OK", zone(other.clone())),
+        ])
+        .await;
+        assert_eq!(require(&url).await.unwrap(), NetworkLez::V041);
     }
 
     #[test]

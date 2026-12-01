@@ -383,6 +383,10 @@ async fn run(cli: Cli, out: &mut flow::Out) -> Result<(&'static str, serde_json:
             out.line(format!("this ferrata: LEZ {}", lezver::BUILT_FOR));
             out.line(format!("the sequencer at {rpc}: LEZ {named}"));
             lezver::check_for(lezver::BUILT_FOR, network, &rpc)?;
+            // On a v0.4.1 build, FERRATA_ZONE_ID's pin is checked here too (as at every signing path), so an operator
+            // can see the network answers it before any run; unset, or another tag's build, this is nothing.
+            #[cfg(feature = "lez-041")]
+            lezver::check_zone_pin(&rpc, network).await?;
             out.line("match: this ferrata may sign and send there");
             ("lez-version", json!({ "built_for": lezver::BUILT_FOR, "network": named, "match": true }))
         }

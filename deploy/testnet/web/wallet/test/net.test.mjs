@@ -145,6 +145,81 @@ test('connect: a getZoneId answer that is no zone id names no version', async (t
   assert.throws(() => net.buildTransfer({}), /could not be read, so nothing is signed/);
 });
 
+// The zone pin of the page's configuration (LEZ #1168): a network whose getZoneId answers another zone — a re-genesis,
+// a wrong endpoint — is refused read-only, before anything is signed, naming both zones; on recheck too, and final as
+// a version move is. Without a pin (or with the 0x, any case: compared as 32 bytes) nothing changes.
+const OTHER_ZONE = '27'.repeat(32);
+
+test('page: a pinned zone that the network answers refuses it read-only, naming both zones, before anything is signed', async (t) => {
+  rpc(t, (method) => method === 'getZoneId' ? { result: OTHER_ZONE } : v040Answer(method));
+  const net = await connect(PAGE_URL, { zoneId: ZONE });
+  assert.equal(net.version, 'unknown');
+  assert.equal(net.readOnly, true);
+  assert.equal(net.mismatch, true);
+  assert.equal(net.zone, null);
+  assert.match(net.error, new RegExp(`^refused before anything was signed or sent: the network's zone is ${OTHER_ZONE}, but this page's configuration pins ${ZONE}: another chain \\(a re-genesis, or another endpoint\\); reload the page$`));
+  const from = net.deriveAccount(SEED, '/0'); // accounts still show, as on v0.4.1
+  assert.throws(() => net.buildTransfer({ from, to: from.accountId, amount: 1n, nonce: 0n, gasLimit: 1n, maxFee: 1n }), /another chain/);
+  assert.equal(await net.recheck(), false, 'final: no read after the refusal');
+});
+
+test('page: a pin written with 0x and upper case is the same zone, and a matching pin signs', async (t) => {
+  rpc(t, v041Answer);
+  const net = await connect(PAGE_URL, { zoneId: `0x${ZONE.toUpperCase()}` });
+  assert.equal(net.version, 'v0.4.1');
+  assert.equal(net.readOnly, false);
+  assert.equal(net.zone, ZONE);
+  const from = net.deriveAccount(SEED, '/0'), to = net.deriveAccount(SEED, '/1');
+  const tx = net.buildTransfer({ from, to: to.accountId, toKey: net.admissionKeyOf(to), amount: 1n, nonce: 0n, gasLimit: 1000n, maxFee: 5000n, aux: AUX });
+  assert.equal(v041.decodeWire(tx.wire).kind, 'public');
+});
+
+test('page: a network that moves off its pinned zone while the page is open is refused at the next recheck, finally', async (t) => {
+  let zone = ZONE;
+  t.mock.method(globalThis, 'fetch', async (_url, init) => {
+    const req = JSON.parse(init.body);
+    const body = req.method === 'getZoneId' ? { result: zone } : { result: { state: 'online', height: 7 } };
+    return new Response(JSON.stringify({ jsonrpc: '2.0', id: req.id, ...body }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  });
+  const net = await connect(PAGE_URL, { zoneId: ZONE });
+  assert.deepEqual({ version: net.version, readOnly: net.readOnly, zone: net.zone }, { version: 'v0.4.1', readOnly: false, zone: ZONE });
+  zone = OTHER_ZONE; // the network was re-genesis'd (or the endpoint changed) under the open page
+  assert.equal(await net.recheck(), false);
+  assert.equal(net.mismatch, true);
+  assert.match(net.error, new RegExp(`network's zone is ${OTHER_ZONE}, but this page's configuration pins ${ZONE}`));
+  zone = ZONE; // a later matching answer signs nothing: the refusal is final until a reload
+  assert.equal(await net.recheck(), false);
+  assert.equal(net.readOnly, true);
+});
+
+test('page: a pinned zone is checked on recheck after a bootstrapping start, and a malformed pin is refused', async (t) => {
+  let zone = null; // a v0.4.1 sequencer still bootstrapping: the version is known, the zone is not
+  t.mock.method(globalThis, 'fetch', async (_url, init) => {
+    const req = JSON.parse(init.body);
+    const body = req.method === 'getZoneId'
+      ? (zone ? { result: zone } : { error: { code: -31902, message: 'Sequencer is not online yet' } })
+      : { result: { state: 'online', height: 7 } };
+    return new Response(JSON.stringify({ jsonrpc: '2.0', id: req.id, ...body }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  });
+  const net = await connect(PAGE_URL, { zoneId: ZONE });
+  assert.equal(net.version, 'v0.4.1');
+  assert.equal(net.zone, null);
+  zone = OTHER_ZONE; // once online it names another chain than the one the page is configured for
+  assert.equal(await net.recheck(), false);
+  assert.equal(net.mismatch, true);
+  assert.match(net.error, /another chain/);
+  await assert.rejects(connect(PAGE_URL, { zoneId: 'not a zone' }), /zoneId is not a zone id/);
+});
+
+test('page: a pin on a network before v0.4.1 changes nothing (no zone is bound there)', async (t) => {
+  rpc(t, v040Answer);
+  const net = await connect(PAGE_URL, { zoneId: ZONE });
+  assert.equal(net.version, 'v0.4.0');
+  assert.equal(net.readOnly, false);
+  const from = net.deriveAccount(SEED, '/0'), to = net.deriveAccount(SEED, '/1');
+  net.buildTransfer({ from, to: to.accountId, toKey: net.admissionKeyOf(to), amount: 1n, nonce: 0n, gasLimit: 1000n, maxFee: 5000n, aux: AUX });
+});
+
 test('page: on v0.4.1 a failed zone re-read refuses that signature only, and a version move is final', async (t) => {
   const storage = memoryStorage();
   let zone = true;

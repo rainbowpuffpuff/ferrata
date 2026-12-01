@@ -67,6 +67,8 @@ fn lez_version(url: &str) -> (i32, String, String) {
     let o = Command::new(env!("CARGO_BIN_EXE_ferrata"))
         .args(["--sequencer", url, "lez-version"])
         .env_remove("FERRATA_SEQUENCER")
+        // A stray zone pin (v0.4.1's FERRATA_ZONE_ID, checked with the version) would change what this reads.
+        .env_remove("FERRATA_ZONE_ID")
         .output()
         .expect("ferrata runs");
     (
@@ -169,6 +171,7 @@ fn deposit(sequencer: Option<&str>) -> (i32, String) {
         .args(["--eth-rpc", "http://127.0.0.1:9", "deposit", "--denomination", "1", "--kind", "public"])
         .args(["--i-accept-public-account", "--send", "--yes"])
         .env_remove("FERRATA_SEQUENCER")
+        .env_remove("FERRATA_ZONE_ID")
         .env_remove("FERRATA_SEED")
         .output()
         .expect("ferrata runs");
@@ -254,6 +257,7 @@ fn the_relayer_reads_the_network_before_ethereum() {
             .arg(dir.join("no-password"))
             .args(["--bridge-account", &"00".repeat(32), "status"])
             .env_remove("FERRATA_SEQUENCER")
+            .env_remove("FERRATA_ZONE_ID")
             .env_remove("FERRATA_ETH_RPC")
             .output()
             .expect("ferrata-relayer runs");

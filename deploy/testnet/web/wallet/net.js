@@ -97,6 +97,21 @@ function readOnlyNetwork(seq, cause) {
 }
 
 const versionOf = (found) => (found === 'v0.4.0' ? 'v0.4.0' : found === 'v0.4.1' ? 'v0.4.1' : 'v0.4.0-rc3');
+
+// LEZ v0.4.1 (LEZ #1168): every signature is bound to the zone its chain runs in. The network's configuration may pin
+// it (`config.json`'s "zoneId", read where the page reads its settings and passed to `connect` as `zoneId`): a network
+// whose `getZoneId` answers another zone — a re-genesis, a wrong endpoint — is then refused read-only, before anything
+// is signed, on connect and on every recheck. Without a pin (`zoneId` null or absent) nothing changes, on v0.4.1 as on
+// every earlier version: the page signs for the zone the network answers.
+/** The pinned zone as 32 bytes (`0x` optional, any case), or null when nothing is pinned. */
+function pinnedZone(zoneId) {
+  if (zoneId === undefined || zoneId === null) return null;
+  const t = String(zoneId).trim();
+  if (!/^(0x)?[0-9a-fA-F]{64}$/.test(t)) throw new Error('zoneId is not a zone id (64 hex digits)');
+  return rc3.unhex(t);
+}
+/** The zone the network answered, as 32 bytes. */
+const answeredZone = (zone) => rc3.unhex(zone);
 const storageKey = (rpcUrl) => `ferrata.lezVersion ${rpcUrl}`;
 function remembered(storage, rpcUrl) {
   try { const v = storage?.getItem(storageKey(rpcUrl)); return v === 'v0.4.0' || v === 'v0.4.1' || v === 'v0.4.0-rc3' ? v : null; } catch { return null; }
@@ -115,8 +130,10 @@ function confirmed(rpcUrl, version, probe) {
  * derives and shows accounts but builds, signs and sends nothing; read and equal, it signs; another version, once read,
  * is final for the page (signing refused until a reload, whatever later reads say), so a page left open while its
  * network moves to another LEZ never signs the old format. A failed re-read refuses that one signature only.
+ * `pin` (v0.4.1 only, LEZ #1168) is the zone the page's configuration pins, checked against `zone` as the probe read
+ * it and against every recheck's answer: another zone is another chain, refused the same final way.
  */
-function watched(rpcUrl, assumed, probe, storage, timeoutMs, cause = null) {
+function watched(rpcUrl, assumed, probe, storage, timeoutMs, cause = null, pin = null, zone = null) {
   const net = confirmed(rpcUrl, assumed, probe);
   const signing = { buildTransfer: net.buildTransfer, buildCall: net.buildCall, outcome: net.outcome };
   const refusing = {
@@ -131,6 +148,16 @@ function watched(rpcUrl, assumed, probe, storage, timeoutMs, cause = null) {
     buildTransfer() { throw new Error(zoneUnreadable); },
     buildCall() { throw new Error(zoneUnreadable); },
   };
+  // LEZ #1168: a pinned zone the network does not answer is another chain, refused before anything is signed — read
+  // at connect (the `zone` this was built with) and at every recheck. Final, as a version move is: the page's
+  // configuration names this page's chain, and a reload re-reads it.
+  const zoneRefusal = (answered) =>
+    `refused before anything was signed or sent: the network's zone is ${rc3.hex(answeredZone(answered))}, but this page's configuration pins ${rc3.hex(pin)}: another chain (a re-genesis, or another endpoint); reload the page`;
+  const refuseZone = (answered) => {
+    net.mismatch = true;
+    Object.assign(net, { version: 'unknown', readOnly: true, zone: null, error: zoneRefusal(answered) }, refusing);
+  };
+  const pinMismatch = (answered) => pin && assumed === 'v0.4.1' && answered && !rc3.equalBytes(answeredZone(answered), pin);
   let probing = null; // one read at a time: the timer, the online event and a send share it
   Object.assign(net, {
     mismatch: false,
@@ -152,6 +179,9 @@ function watched(rpcUrl, assumed, probe, storage, timeoutMs, cause = null) {
           Object.assign(net, { version: 'unknown', readOnly: true, error: `refused before anything was signed or sent: the network runs LEZ ${found}, but this page's accounts follow LEZ ${assumed}; reload the page` }, refusing);
           return false;
         }
+        // The pinned zone, checked against this fresh answer too (a network that moved to another chain while the
+        // page was open).
+        if (pinMismatch(zone)) { refuseZone(zone); return false; }
         // LEZ #1168: on v0.4.1 every signature is bound to the zone; a zone that cannot be read signs nothing.
         if (found === 'v0.4.1' && !zone) {
           Object.assign(net, { readOnly: true, error: zoneUnreadable, zone: null }, refusingZone, refusing);
@@ -163,6 +193,7 @@ function watched(rpcUrl, assumed, probe, storage, timeoutMs, cause = null) {
       return probing;
     },
   });
+  if (pinMismatch(zone)) refuseZone(zone);
   if (cause) Object.assign(net, { version: 'unknown', readOnly: true, error: unreadable(cause) }, refusing);
   return net;
 }
@@ -172,19 +203,21 @@ function watched(rpcUrl, assumed, probe, storage, timeoutMs, cause = null) {
  * Without options a failed probe gives a network that refuses everything version-specific (the CLI). The page passes
  * `storage` (the last version read from each RPC is kept there) and `fallback` (the version its network runs): a failed
  * probe then gives the unread state of `watched` above, which shows accounts but signs nothing until `recheck()` reads
- * the same version. The page calls `recheck()` before every signature.
+ * the same version. The page calls `recheck()` before every signature. `zoneId` (v0.4.1 only, LEZ #1168) pins the
+ * network's zone, as `pinnedZone` takes it: a network answering another is refused read-only.
  */
-export async function connect(rpcUrl, { storage = null, fallback = null, timeoutMs } = {}) {
+export async function connect(rpcUrl, { storage = null, fallback = null, timeoutMs, zoneId = null } = {}) {
+  const pin = pinnedZone(zoneId);
   const probe = new v040.Sequencer(rpcUrl, { timeoutMs });
   let found, zone;
   try { ({ version: found, zone } = await v041.detectLezVersion(probe)); found = versionOf(found); }
   catch (e) {
     const assumed = remembered(storage, rpcUrl) ?? fallback;
-    return assumed ? watched(rpcUrl, assumed, probe, storage, timeoutMs, e) : readOnlyNetwork(probe, e);
+    return assumed ? watched(rpcUrl, assumed, probe, storage, timeoutMs, e, pin) : readOnlyNetwork(probe, e);
   }
   remember(storage, rpcUrl, found);
-  const net = watched(rpcUrl, found, probe, storage, timeoutMs);
+  const net = watched(rpcUrl, found, probe, storage, timeoutMs, null, pin, found === 'v0.4.1' ? zone : null);
   // The zone the probe already read (v0.4.1 only): the page's first signature needs no second read.
-  if (found === 'v0.4.1') net.zone = zone;
+  if (found === 'v0.4.1' && !net.mismatch) net.zone = zone;
   return net;
 }
