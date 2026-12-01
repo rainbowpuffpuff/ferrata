@@ -147,6 +147,9 @@ if tag == "v0.4.1":
     salt = (c.get("genesis") or {}).get("salt")
     assert isinstance(salt, str) and len(salt) == 64 and all(ch in "0123456789abcdef" for ch in salt), \
         f"{src}: not a v0.4.1 genesis (genesis.salt, 32 bytes in hex): {salt!r}"
+elif tag == "v0.4.0":
+    # v0.4.0's GenesisConfig denies unknown fields: a v0.4.1 genesis (with its salt) on a v0.4.0 tree is refused here
+    assert "salt" not in (c.get("genesis") or {}), f"{src}: a v0.4.1 genesis (genesis.salt) on LEZ v0.4.0"
 if local != "-":
     l = json.load(open(local))
     have = {json.dumps(a, sort_keys=True) for a in c["genesis"]["actions"]}

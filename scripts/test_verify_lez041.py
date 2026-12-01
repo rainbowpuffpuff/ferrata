@@ -104,6 +104,11 @@ class SelectorTamperTests(unittest.TestCase):
         _replace(self.tmp / c41.FETCH, "v0.4.1:347821138182b9daf09b5a8472ef003d959f51b2", "v0.4.1:0")
         self.assert_fails("does not fetch v0.4.1")
 
+    def test_the_default_branch_selects_another_feature(self):
+        # v0.4.0's selection would change with it: the check holds the default branch to lez-040
+        _replace(self.tmp / c41.SELECTOR, '*) echo \'"lez-040"\' ;;', '*) echo \'"lez-041"\' ;;')
+        self.assert_fails("the default branch is no longer lez-040")
+
 
 class ImageIdsTamperTests(SelectorTamperTests):
     @classmethod
@@ -116,6 +121,7 @@ class ImageIdsTamperTests(SelectorTamperTests):
     test_v041_selects_v040s_feature = test_v041_left_out_of_v040s_generation = None
     test_other_risc0_pins_recorded_for_v041 = test_a_featured_manifest_without_lez041 = None
     test_a_driver_lockfile_left_on_rc2 = test_the_fetch_script_forgets_v041 = None
+    test_the_default_branch_selects_another_feature = None
 
     def test_another_id_in_the_table(self):
         _replace(self.tmp / c41.IDS_V041, "0xb6cafbf73b35965c3ff2af9a285db1e060c11a91858d785ccb56b2ab11d76c3c",
@@ -140,6 +146,16 @@ class ImageIdsTamperTests(SelectorTamperTests):
         path = self.tmp / c41.IDS_RECORD
         path.write_text("\n".join(l for l in path.read_text().splitlines() if not l.startswith("| `scripted` |")) + "\n")
         self.assert_fails("no row for scripted")
+
+    def test_the_bridge_id_set_to_v040s(self):
+        # every table and the pin agree, but on the v0.4.0 id: only the "every id differs from its v0.4.0 build's"
+        # half of the check catches that
+        v041 = "b6cafbf73b35965c3ff2af9a285db1e060c11a91858d785ccb56b2ab11d76c3c"
+        v040 = "7e39359d8d447d6e98696a4a64266c0d12aaa2a2bdcfd0a3704545fbbfbc26e0"
+        for rel, old, new in ((c41.IDS_V041, "0x" + v041, "0x" + v040), (c41.IDS_RECORD, "`0x" + v041 + "`", "`0x" + v040 + "`"),
+                              (c41.CROWN, '"' + v041 + '"', '"' + v040 + '"')):
+            _replace(self.tmp / rel, old, new)
+        self.assert_fails("ferrata_bridge: the v0.4.1 id equals the v0.4.0 one")
 
 
 def _row(root: Path, row_id: str, status: str | None = None, evidence: str | None = None) -> None:

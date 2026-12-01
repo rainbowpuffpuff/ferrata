@@ -77,8 +77,13 @@ class LezSelect(unittest.TestCase):
         shutil.rmtree(cls.tmp)
 
     def run_select(self, *args, ok=True, path=None):
+        # TMPDIR comes with the environment: patch(1) writes its temporary files there, and a machine whose /tmp is
+        # not writable (or whose TMPDIR points elsewhere) would fail the suite for no reason of the selector's.
+        env = {"PATH": path or os.environ["PATH"]}
+        if "TMPDIR" in os.environ:
+            env["TMPDIR"] = os.environ["TMPDIR"]
         p = subprocess.run(["bash", str(self.lez / "scripts" / "lez-select.sh"), *args], capture_output=True,
-                           text=True, env={"PATH": path or os.environ["PATH"]})
+                           text=True, env=env)
         if ok:
             self.assertEqual(p.returncode, 0, p.stderr)
         return p
@@ -231,6 +236,57 @@ fi
         p = subprocess.run(["python3", "-I", str(LEZ / "scripts" / "lez040-sources.py"), "--check"],
                            capture_output=True, text=True)
         self.assertEqual(p.returncode, 0, p.stderr)
+
+    def test_selector_sees_the_environments_tmpdir(self):
+        # patch(1) writes its temporary files where TMPDIR points. A child environment that drops TMPDIR silently
+        # needs a writable /tmp; this shim refuses to run without one, the way a machine with a read-only /tmp does.
+        real_patch = shutil.which("patch")
+        bindir = self.tmp / "need-tmpdir" / "bin"
+        bindir.mkdir(parents=True)
+        shim = bindir / "patch"
+        shim.write_text(f"""#!/bin/sh
+if [ -z "${{TMPDIR:-}}" ]; then
+  echo "patch: no TMPDIR in the environment" >&2
+  exit 1
+fi
+exec {shlex.quote(real_patch)} "$@"
+""")
+        shim.chmod(0o755)
+        before = self.snapshot()
+        old = os.environ.get("TMPDIR")
+        os.environ["TMPDIR"] = str(self.tmp)
+        try:
+            out = self.run_select("v0.4.0", path=f"{bindir}{os.pathsep}{os.environ['PATH']}")
+            self.assertIn("-> v0.4.0 (", out.stdout)
+        finally:
+            if old is None:
+                del os.environ["TMPDIR"]
+            else:
+                os.environ["TMPDIR"] = old
+        self.run_select("v0.4.0-rc1")  # back to what the repository commits
+        self.assertEqual(self.snapshot(), before)
+
+    def test_a_patch_that_no_longer_fits_is_refused_whole(self):
+        # the committed lockfiles can change without lockfiles/<tag>.patch following: a selection from another tag
+        # (whose revert is checked up front) must refuse the stale patch before applying any of it, not apply it in
+        # part and leave .rej files beside the lockfiles
+        self.run_select("v0.4.0")
+        patch = self.lez / "lockfiles" / "v0.4.1.patch"
+        text = patch.read_text()
+        stale = text.replace(' "borsh",\n', ' "borsh-stale",\n', 1)  # a context line no lockfile carries
+        self.assertNotEqual(stale, text)
+        try:
+            patch.write_text(stale)
+            p = self.run_select("v0.4.1", ok=False)
+            self.assertNotEqual(p.returncode, 0)
+            self.assertIn("does not apply", p.stderr)
+            self.assertEqual(self.leftovers(), [], "the stale patch was applied in part")
+        finally:
+            patch.write_text(text)
+        for f in self.files:  # the refused selection left the manifests moved: back to what the repository commits
+            shutil.copy2(LEZ / f, self.lez / f)
+        self.assertEqual(self.run_select("--show").stdout.strip(), "v0.4.0-rc1")
+        self.assertEqual(self.snapshot(), {f: (LEZ / f).read_bytes() for f in self.files})
 
     def test_commits_agree(self):
         commits = commits_in_script()

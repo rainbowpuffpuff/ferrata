@@ -147,6 +147,16 @@ class Tags(unittest.TestCase):
             self.assertIn(f'logos-zone-sdk.git?tag={sdk}#', lock, tag)
 
 
+    def test_bedrock_release_agrees_with_v041_lockfile(self):
+        # v0.4.1's resolver pins Logos Blockchain 0.4.0 (445493b0) and zone-sdk v0.2.1 (LEZ #1160, #1174)
+        t = lez_tree("v0.4.1")
+        if not t:
+            self.skipTest("upstream/lez-v0.4.1 is not beside the repository")
+        lock = read(os.path.join(t, "Cargo.lock"))
+        self.assertIn("logos-blockchain.git?tag=0.4.0#445493b010c45601f4f38fb99e4b124f0668aa1c", lock)
+        self.assertIn('logos-zone-sdk.git?tag=v0.2.1#', lock)
+        self.assertNotIn("logos-blockchain.git?tag=0.4.0-rc.2#", lock)
+
 class Files(Tmp):
     def test_era_schema(self):
         v1 = self.write("v1.yaml", "eras:\n  0: !V1\n    x: 1\n")
@@ -340,6 +350,26 @@ class SequencerConfig(Tmp):
         del neither["genesis"]["channel_params"]["exit_delay"]
         for tag in ("v0.4.0-rc3", "v0.4.0-rc1", "v0.4.0"):
             self.assertNotEqual(self.cfg(neither, LOCAL_V040, tag, check=False)[0], 0, tag)
+
+    def test_v041_needs_its_salt(self):
+        # v0.4.1's GenesisConfig has no default for the salt (LEZ #1168) and v0.4.0's denies the field: a v0.4.0
+        # configuration on a v0.4.1 tree, or the other way round, is refused here; the salt is kept for the
+        # configuration that is written
+        rc, _ = self.cfg(DEVNET_V040, LOCAL_V040, "v0.4.1", check=False)
+        self.assertNotEqual(rc, 0)
+        v041 = json.loads(json.dumps(DEVNET_V040))
+        v041["genesis"]["salt"] = "22" * 32
+        rc, _ = self.cfg(v041, LOCAL_V040, "v0.4.0", check=False)
+        self.assertNotEqual(rc, 0)
+        for bad in (None, "", "0x" + "22" * 32, "22" * 31, "22" * 32 + "zz"):
+            broken = json.loads(json.dumps(v041))
+            if bad is None:
+                del broken["genesis"]["salt"]
+            else:
+                broken["genesis"]["salt"] = bad
+            self.assertNotEqual(self.cfg(broken, LOCAL_V040, "v0.4.1", check=False)[0], 0, bad)
+        _, c = self.cfg(v041, LOCAL_V040, "v0.4.1")
+        self.assertEqual(c["genesis"]["salt"], "22" * 32)
 
     def test_only_public_accounts_added(self):
         bad = {"genesis": {"actions": [{"stake_sequencer": {"sequencer_key": [9]}}]}}

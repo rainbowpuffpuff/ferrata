@@ -138,12 +138,24 @@ pub fn open_wallet(home: &Path, rpc: &str, keys: &[PrivateKey]) -> Result<Wallet
 }
 
 /// LEZ v0.4.1: the channel the sequencer's chain was created on (RPC `getChannelId`), the zone its genesis is replayed
-/// in; kept beside the run (`channel-id.txt`) so that `verify` replays the recorded blocks without the sequencer.
+/// in; kept beside the run (`channel-id.txt`) so that `verify` replays the recorded blocks without the sequencer. A run
+/// that already names one (a resumed run) must be on the same channel: another is refused, a missing file written.
 #[cfg(feature = "lez-041")]
 async fn channel_of(wallet: &WalletCore<SequencerClient>, run_dir: &std::path::Path) -> Result<[u8; 32]> {
     use sequencer_service_rpc::RpcClient as _;
     let id = wallet.client().get_channel_id().await.map_err(|e| anyhow::anyhow!("getChannelId: {e}"))?.0;
-    fs::write(run_dir.join(crate::verify::CHANNEL_ID_FILE), format!("{}\n", hex::encode(id)))?;
+    let path = run_dir.join(crate::verify::CHANNEL_ID_FILE);
+    if path.exists() {
+        let recorded = crate::verify::read_channel_id(&path)?;
+        ensure!(
+            recorded == id,
+            "the run was recorded on channel {} and the sequencer serves channel {}: not resumed",
+            hex::encode(recorded),
+            hex::encode(id)
+        );
+    } else {
+        fs::write(&path, format!("{}\n", hex::encode(id)))?;
+    }
     Ok(id)
 }
 
@@ -154,6 +166,9 @@ impl Live {
         let blocks_path = opts.run_dir.join("blocks.borsh");
         let state_path = opts.run_dir.join("follower.borsh");
         let follower = if blocks_path.exists() && state_path.exists() {
+            // A resumed v0.4.1 run: the same channel as recorded (or its channel-id.txt written now, for `verify`).
+            #[cfg(feature = "lez-041")]
+            channel_of(&wallet, &opts.run_dir).await?;
             Follower::restore(&fs::read(&state_path)?, blocklog::load(&blocks_path)?)?
         } else {
             #[cfg(not(feature = "lez-041"))]

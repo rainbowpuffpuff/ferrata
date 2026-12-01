@@ -104,6 +104,30 @@ class Scripts(unittest.TestCase):
         self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
         self.assertIn("not a LEZ tree of a known tag", p.stdout + p.stderr)
 
+    def test_zone_v041_tree_needs_the_v041_bundle(self):
+        # a v0.4.1 tree runs the same steps, but its bundle must be the tree's own tag: a v0.4.0 bundle on a v0.4.1
+        # tree (or the other way round) is refused before anything is written, not by `setup` failing on the salt
+        t = self.tree("v0.4.1")
+        for line in ("v0.4.0 a255b42c0fc80d1cb219454a3a1f5ec3b5d92115", "v0.4.0-rc3 bafd07be0701398f9bc435f73ab05e9a7936c301"):
+            p = self.run_script(["attestor/zone-v040.sh", "standalone", self.bundle(line), os.path.join(self.d, "out")],
+                                {"ZONE_LEZ": t})
+            self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+            self.assertIn("the bundle is not LEZ v0.4.1", p.stdout + p.stderr)
+        t0 = self.tree("v0.4.0")
+        p = self.run_script(["attestor/zone-v040.sh", "standalone", self.bundle("v0.4.1 347821138182b9daf09b5a8472ef003d959f51b2"),
+                             os.path.join(self.d, "out")], {"ZONE_LEZ": t0})
+        self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+        self.assertIn("the bundle is not LEZ v0.4.0", p.stdout + p.stderr)
+
+    @unittest.skipUnless(have("zstd"), "zstd is not installed")
+    def test_zone_v041_tree_with_its_bundle_passes_the_tag_check(self):
+        # the gate passed: the run stops later, at the fake bundle's missing local.json (not with exit 2 of the tag check)
+        t = self.tree("v0.4.1")
+        p = self.run_script(["attestor/zone-v040.sh", "standalone", self.bundle("v0.4.1 347821138182b9daf09b5a8472ef003d959f51b2"),
+                             os.path.join(self.d, "out")], {"ZONE_LEZ": t})
+        self.assertNotEqual(p.returncode, 2, p.stdout + p.stderr)
+        self.assertNotIn("is not LEZ", p.stdout + p.stderr)
+
     def test_peer_topology_of_the_generated_configurations(self):
         # zone.sh's four sequencers each list the three others (npeers 4); zone-bridge.sh's leave room for the fifth key
         # its rotation stakes (npeers 5); zl_seq_cfg's own test shows what npeers does to the peer list

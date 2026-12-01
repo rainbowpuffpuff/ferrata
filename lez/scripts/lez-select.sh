@@ -149,5 +149,9 @@ for m in "${sourced_040[@]}"; do
   fi
 done
 [ "$from" = v0.4.0-rc1 ] || lockpatch "$from" revert
+# the tag's patch is tried before it is applied: a patch that no longer fits (the committed lockfiles changed without
+# lockfiles/<tag>.patch) must not be applied in part, leaving .rej files beside the lockfiles
+[ "$tag" = v0.4.0-rc1 ] || lockpatch "$tag" apply --dry-run \
+  || die "lockfiles/$tag.patch does not apply to the lockfiles (regenerate it, or restore lez/ with git checkout and select again)"
 [ "$tag" = v0.4.0-rc1 ] || lockpatch "$tag" apply
 echo "lez-select: $from -> $(selected) ($commit)"

@@ -15,7 +15,7 @@
 # non-zero after both files are written. The other tags have no caps, and their builds are as before.
 #
 # Needs the LEZ tree of TAG beside the repository (scripts/fetch-upstream.sh) and a RISC Zero home with guest Rust
-# 1.91.1 (the version of LEZ's own guest builds, its Justfile's r0.1.91.1, on every tag up to v0.4.0) in
+# 1.91.1 (the version of LEZ's own guest builds, its Justfile's r0.1.91.1, on every tag up to v0.4.1) in
 # RISC0_HOME_LEZ, ../risc0-home-lez or ~/risc0-home-lez (scripts/ci/install-risc0.sh). The guests' RISC Zero crates
 # are the tag's (risc0-zkvm 3.0.5 up to v0.4.0-rc3, 3.1.0 on v0.4.0 and v0.4.1, which kept v0.4.0's pins, with
 # risc0-build 3.0.5 or 3.0.7).
