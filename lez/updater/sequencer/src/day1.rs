@@ -1616,7 +1616,12 @@ mod tests {
             segments: (0..3).map(|_| fresh_key().unwrap()).collect(),
         };
         let seg_ids: Vec<AccountId> = d.segments.iter().map(id_of).collect();
-        let txs = sign_deploy(&fresh_key().unwrap(), 0, &d, &binary, (1, 1)).unwrap();
+        // The zone the deploy is signed for (v0.4.1: a non-zero stand-in; LEZ's stateless checks below read no zone).
+        #[cfg(feature = "lez-041")]
+        let zone = Zone { id: [0x41; 32] };
+        #[cfg(not(feature = "lez-041"))]
+        let zone = Zone {};
+        let txs = sign_deploy(&zone, &fresh_key().unwrap(), 0, &d, &binary, (1, 1)).unwrap();
         assert_eq!(txs.len(), 4, "three segments and the header");
 
         // Each transaction, checked as LEZ checks it before execution, and its root call with the grants LEZ's
