@@ -521,6 +521,17 @@ impl Zone {
             .get_zone_id()
             .await
             .map_err(|e| anyhow!("the zone at {rpc} could not be read (getZoneId), so nothing was signed: {e}"))?;
+        // FERRATA_ZONE_ID held to the zone read here, the one every signature of this run is bound to: the version
+        // check's own read could have met another chain behind the same endpoint (a re-genesis, a balancer).
+        #[cfg(feature = "lez-041")]
+        if let Some(pin) = crate::lezver::pinned_zone()? {
+            ensure!(
+                zone == pin,
+                "refused before anything was signed or sent: the zone at {rpc} is {}, not FERRATA_ZONE_ID's {}",
+                hex::encode(zone),
+                hex::encode(pin)
+            );
+        }
         let mut z = Self {
             rpc: rpc.to_string(),
             client,

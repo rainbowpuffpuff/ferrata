@@ -145,7 +145,8 @@ pub const PROBE_TIMEOUT: Duration = Duration::from_secs(30);
 pub fn pinned_zone() -> Result<Option<[u8; 32]>> {
     let text = match std::env::var("FERRATA_ZONE_ID") {
         Ok(t) if !t.trim().is_empty() => t,
-        _ => return Ok(None),
+        Ok(_) | Err(std::env::VarError::NotPresent) => return Ok(None),
+        Err(std::env::VarError::NotUnicode(_)) => bail!("FERRATA_ZONE_ID is not a zone id (not UTF-8)"),
     };
     parse_pinned_zone(&text).map(Some)
 }
@@ -402,7 +403,7 @@ mod tests {
         for bad in ["", "  ", "41", "not hex at all"] {
             assert!(parse_pinned_zone(bad).is_err(), "{bad:?}");
         }
-        for bad in ["a".repeat(63), "a".repeat(65), "0xzz".repeat(16)] {
+        for bad in ["a".repeat(63), "a".repeat(65), "0xzz".repeat(16), "zz".repeat(32), format!("0x{}", "g".repeat(64))] {
             assert!(parse_pinned_zone(&bad).is_err(), "{bad:?}");
         }
     }
