@@ -17,7 +17,8 @@ v0.4.0's or rc3's:
 - ferrata-bridge-configure, ferrata-bridge-start, ferrata-bridge-identity, ferrata-gasdrop-setup and
   ferrata-sweep-published accept v0.4.1 where their v0.4.0 rule applies;
 - install-bridge.sh takes the operator's pins on v0.4.1, install-web.sh serves idl/ferrata_bridge.idl.json, and
-  web-config.py reads its catalogue record, its bridge entry, the node release and --check on v0.4.1.
+  web-config.py reads its catalogue record, its bridge entry, the node release and --check on v0.4.1, and writes the
+  wallet's zone pin from the host's zone id record (V041-REDEPLOY.md §3.5), refusing to write anything without it.
 Every case runs the script's own code — the whole script with stand-ins (ferrata-bridge-start's RPC endpoint, the gas
 drop's cast, r0vm and `ferrata keys`, deploy.sh's aws) or the one function or block it changes, extracted as the
 deployed script has it — never a real host, network, key or AWS call; scratch stays in .scratch/. The v0.4.0 and rc3
@@ -675,13 +676,21 @@ class GasdropInit(Temporary):
 
 class WebConfig(Temporary):
     """web-config.py on v0.4.1: the wallet's bridge is programs.json's ferrata_bridge and its settings the host's
-    started bridge; the explorer names the node release 0.4.0, the typed-key faucet form and the catalogue of
-    lez/results/v0.4.1/ids-v0.4.1.tsv (another image refused); --check runs as on v0.4.0."""
+    started bridge; the wallet's zoneId is the host's zone id record's (V041-REDEPLOY.md §3.5), read verbatim, a zone
+    carried in a config served before losing to it, and nothing written without the record or with a malformed one;
+    the explorer names the node release 0.4.0, the typed-key faucet form and the catalogue of
+    lez/results/v0.4.1/ids-v0.4.1.tsv (another image refused); --check runs as on v0.4.0 and also refuses a served
+    zoneId that is not the record's."""
 
     VAULT, CONFIG_ID, FROM = "0x" + "ab" * 20, "0x" + "c4" * 32, 9_876_543
+    ZONE = "b7" * 32
+    RECORD = "zone-id.txt"
 
     def site(self, bridge_image=None):
-        www, stage, served = self.d / "www", self.d / "stage", self.d / "served"
+        """A fresh site per call (each under its own root: the record and bridge records are the root's, the zone
+        record self.d's, where run_config reads it)."""
+        root = self.d / f"site-{len(list(self.d.iterdir()))}"
+        www, stage, served = root / "www", root / "stage", root / "served"
         for dd in (www / "wallet", www / "msg", stage / "msg", served):
             dd.mkdir(parents=True)
         rec = v041_records()
@@ -693,19 +702,22 @@ class WebConfig(Temporary):
         (www / "wallet" / "config.json").write_text(json.dumps(
             {"network": "bundle", "rpc": "/rpc", "bridge": {"program": None, "vault": None, "evmChainId": 11155111}}))
         (www / "msg" / "config.json").write_text(json.dumps({"rpc": None, "program": None}))
-        bridge = self.d / "bridge"
+        bridge = root / "bridge"
         bridge.mkdir()
         (bridge / "config.json").write_text(json.dumps({"vault": self.VAULT, "configId": self.CONFIG_ID, "preimage": "0x00"}))
         (bridge / "params.json").write_text(json.dumps({"lezConfigId": self.CONFIG_ID}))
-        (self.d / "etc").mkdir()
-        (self.d / "etc" / "bridge.env").write_text(f"FERRATA_ETH_RPC=https://rpc.example\nFERRATA_VAULT={self.VAULT}\n"
-                                                  f"FERRATA_CHAIN_ID=11155111\nFERRATA_FROM_BLOCK={self.FROM}\n")
+        (root / "etc").mkdir()
+        (root / "etc" / "bridge.env").write_text(f"FERRATA_ETH_RPC=https://rpc.example\nFERRATA_VAULT={self.VAULT}\n"
+                                                f"FERRATA_CHAIN_ID=11155111\nFERRATA_FROM_BLOCK={self.FROM}\n")
+        (self.d / self.RECORD).write_text(self.ZONE + "\n")   # V041-REDEPLOY.md §3.5's record, after genesis
         return www, stage, served
 
     def run_config(self, www, stage, served, args=None):
+        root = pathlib.Path(www).parent
         env = {k: v for k, v in os.environ.items() if k not in ("FERRATA_LEZ_TAG", "FERRATA_BRIDGE_DIR")}
         env.update(FERRATA_LEZ_TAG="v0.4.1", FERRATA_LEZ_TAG_FILE=str(self.d / "no-record"),
-                   FERRATA_BRIDGE_DIR=str(self.d / "bridge"), FERRATA_BRIDGE_ENV=str(self.d / "etc/bridge.env"),
+                   FERRATA_BRIDGE_DIR=str(root / "bridge"), FERRATA_BRIDGE_ENV=str(root / "etc" / "bridge.env"),
+                   FERRATA_ZONE_ID_FILE=str(self.d / self.RECORD),
                    FERRATA_FAUCET_ACCOUNTS=str(self.d / "no-faucet-accounts.json"))
         argv = args or [str(www), "net.example", str(TESTNET), "50", str(stage), str(served)]
         return subprocess.run([sys.executable, "-I", str(WEB_CONFIG), *argv], env=env, capture_output=True, text=True,
@@ -741,6 +753,54 @@ class WebConfig(Temporary):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertNotIn("FAIL", r.stdout)
 
+    def test_v041_writes_the_wallets_zone_pin(self):
+        www, stage, served = self.site()
+        (served / "wallet-config.json").write_text(json.dumps({"zoneId": "0x" + "66" * 32}))   # a zone served before
+        r = self.run_config(www, stage, served)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(json.loads((www / "wallet" / "config.json").read_text()).get("zoneId"), self.ZONE)
+
+    def test_v041_refuses_without_the_zone_record(self):
+        www, stage, served = self.site()
+        os.unlink(self.d / self.RECORD)
+        before = (www / "wallet" / "config.json").read_text()
+        r = self.run_config(www, stage, served)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn(self.RECORD, r.stderr)
+        self.assertIn("nothing written", r.stderr)
+        self.assertEqual((www / "wallet" / "config.json").read_text(), before, "something was written")
+
+    def test_v041_refuses_a_malformed_zone_record(self):
+        for bad in ("0x" + self.ZONE, self.ZONE[:-1], self.ZONE.upper()):
+            with self.subTest(bad=bad[:14]):
+                www, stage, served = self.site()
+                (self.d / self.RECORD).write_text(bad + "\n")
+                before = (www / "wallet" / "config.json").read_text()
+                r = self.run_config(www, stage, served)
+                self.assertNotEqual(r.returncode, 0)
+                self.assertIn("not a zone id's 64 lower-case hex digits", r.stderr)
+                self.assertIn(self.RECORD, r.stderr)
+                self.assertEqual((www / "wallet" / "config.json").read_text(), before, "something was written")
+
+    def test_check_refuses_a_differing_zone_id(self):
+        www, stage, served = self.site()
+        self.run_config(www, stage, served)
+        w = json.loads((www / "wallet" / "config.json").read_text())
+        for value in ("0x" + "66" * 32, None):   # another zone (a re-genesis), no pin at all
+            with self.subTest(value=value):
+                if value is None:
+                    w.pop("zoneId")
+                else:
+                    w["zoneId"] = value
+                (www / "wallet" / "config.json").write_text(json.dumps(w))
+                r = self.run_config(www, stage, served, args=["--check", str(www)])
+                self.assertEqual(r.returncode, 1)
+                self.assertIn("FAIL wallet zoneId", r.stdout)
+        os.unlink(self.d / self.RECORD)
+        r = self.run_config(www, stage, served, args=["--check", str(www)])
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn(self.RECORD, r.stderr)
+
 
 class InstallWebIdl(Temporary):
     """install-web.sh serves the bridge's interface from idl/ferrata_bridge.idl.json on v0.4.1, as on v0.4.0 (rc3's
@@ -769,6 +829,19 @@ class InstallWebIdl(Temporary):
                                              + " " + str(self.d / "www/idl/ferrata_bridge.idl.json")])
         self.assertEqual(self.idl("v0.4.0-rc3"), ["-m 644 " + str(ROOT / "idl/deployed/ferrata_bridge_b1.idl.json")
                                                   + " " + str(self.d / "www/idl/ferrata_bridge.idl.json")])
+
+
+class InstallWebWalletConfig(Temporary):
+    """install-web.sh copies the wallet's config without reading a value of it (live-configs, the served copy), so the
+    zoneId web-config.py writes on v0.4.1 is carried by those copies alone and no v0.4.1 branch is needed there: the
+    zone record's path stays web-config.py's own (FERRATA_ZONE_ID_FILE's default), step 5 running it unaltered."""
+
+    def test_no_zone_handling_of_its_own(self):
+        text = INSTALL_WEB.read_text()
+        self.assertNotIn("zoneId", text)
+        self.assertNotIn("zone-id", text)
+        self.assertNotIn("FERRATA_ZONE_ID_FILE", text)
+        self.assertRegex(text, r'python3 -I "\$HERE/web-config\.py"')   # step 5 runs it with no record path of its own
 
 
 class ScriptsStillParse(unittest.TestCase):

@@ -43,6 +43,14 @@ bridge (the bridge program with programs.json's ferrata_bridge) and, given the r
 refuses a vault or configId rc3 served; it writes nothing and exits 1 on any difference, and stops when there is no
 started bridge.
 
+On LEZ v0.4.1 the wallet also pins the chain's zone (LEZ #1168: every signature is bound to it) as its "zoneId", which
+its page passes to net.js `connect`, so a network answering another zone (a re-genesis, a wrong endpoint) is refused
+read-only before anything is signed: the zone id this host recorded after genesis (V041-REDEPLOY.md §3.5:
+/var/lib/ferrata/status/zone/zone-id.txt, 64 lower-case hex digits, no 0x; FERRATA_ZONE_ID_FILE overrides the path),
+read verbatim; without the record, or with one that is not a zone id's 64 hex digits, the run stops before any file is
+written. On v0.4.0 and rc3 no zoneId is written and the record is not read. --check on v0.4.1 also checks the served
+wallet's zoneId is the record's.
+
 The explorer bundle's catalogue names the release candidates' builds (rc3's image ids and hashes, B1's bridge crate). On
 LEZ v0.4.0 and v0.4.1 (V040-REDEPLOY.md M3; v0.4.1 is v0.4.0's generation with its own record) its `lez`, each row's
 crate, image id, binary sha256 and size, and its known images are those of the tag's record (lez/results/v0.4.0/
@@ -236,6 +244,27 @@ def lez_host_tag():
     return tag
 
 
+# The chain's zone id as V041-REDEPLOY.md §3.5 records it once genesis is final (LEZ #1168: the value every signature
+# of a v0.4.1 chain is bound to). Nothing on the host writes it; the wallet pins it (its "zoneId") from this record.
+ZONE_ID_RECORD = "/var/lib/ferrata/status/zone/zone-id.txt"
+
+
+def zone_record():
+    """This chain's zone id (64 lower-case hex digits, no 0x, as V041-REDEPLOY.md §3.5 records it from getZoneId;
+    FERRATA_ZONE_ID_FILE overrides the path), or a stop naming the record: without it the wallet would sign for
+    whatever zone the network answers, and a record that is not a zone id's 64 hex digits cannot be pinned."""
+    path = os.environ.get("FERRATA_ZONE_ID_FILE") or ZONE_ID_RECORD
+    try:
+        with open(path, encoding="utf-8") as f:
+            zone = f.read().strip()
+    except OSError as e:
+        sys.exit(f"{path} cannot be read ({type(e).__name__}: {e}): the chain's zone id is not recorded "
+                 "(V041-REDEPLOY.md §3.5); nothing written")
+    if not re.fullmatch(r"[0-9a-f]{64}", zone):
+        sys.exit(f"{path} holds {zone!r}, not a zone id's 64 lower-case hex digits (no 0x); nothing written")
+    return zone
+
+
 # The explorer's catalogue on LEZ v0.4.0 and v0.4.1 (V040-REDEPLOY.md M3; v0.4.1 is v0.4.0's generation, with its own
 # record): the bundle's rows and known images name the release candidates' builds (rc3's image ids and hashes, B1's
 # bridge crate); a v0.4.0 or v0.4.1 network runs the builds its tag's record lists.
@@ -397,6 +426,8 @@ def wallet(www, progs, stage, served):
         c.setdefault("bridge", {})["program"] = b
     if tag != "v0.4.0-rc3":   # the v0.4.0 generation: the wallet's bridge settings are this host's own
         c["bridge"] = bridge_settings(c.get("bridge") or {}, *host_bridge(), w)
+    if tag == "v0.4.1":   # LEZ #1168: the wallet pins the chain's zone, the host record's and nothing else's
+        c["zoneId"] = zone_record()
     # The encrypted inbox and names panels turn on when their program is set: the one their bundled client is written
     # for, never another version, whose accounts and messages the client would misread.
     for key, client, markers in WALLET_CLIENTS:
@@ -413,8 +444,10 @@ def wallet(www, progs, stage, served):
 
 def check(www, rc3):
     """--check: the served wallet's and explorer's bridge settings against this host's records, field by field; with
-    RC3 (the rc3 archive, V040-REDEPLOY.md §3.2) also that none is the rc3 network's. Reads only; 1 on a difference."""
-    if lez_host_tag() not in ("v0.4.0", "v0.4.1"):
+    RC3 (the rc3 archive, V040-REDEPLOY.md §3.2) also that none is the rc3 network's, and on v0.4.1 the served wallet's
+    zoneId against the host's zone id record. Reads only; 1 on a difference."""
+    tag = lez_host_tag()
+    if tag not in ("v0.4.0", "v0.4.1"):
         sys.exit("--check is the v0.4.0-generation redeploy's (V040-REDEPLOY.md §3.9): this host is not on LEZ v0.4.0 or v0.4.1")
     host, why = host_bridge()
     if host is None:
@@ -422,7 +455,8 @@ def check(www, rc3):
     print(f"the host's started bridge (bridge.env, config.json and params.json agree): vault {host['vault']}, configId "
           f"{host['configId']}, deployment block {host['fromBlock']}")
     progs = load(os.path.join(www, "programs.json"))
-    w = load(os.path.join(www, "wallet", "config.json")).get("bridge") or {}
+    wc = load(os.path.join(www, "wallet", "config.json"))
+    w = wc.get("bridge") or {}
     e = load(os.path.join(www, "config.json")).get("bridge") or {}
     rows = [("wallet bridge.program = programs.json's ferrata_bridge", w.get("program"), account(progs, "ferrata_bridge")),
             ("wallet bridge.configId = config.json's configId (params.json's lezConfigId)", str(w.get("configId")).lower(),
@@ -432,6 +466,9 @@ def check(www, rc3):
             ("wallet bridge.fromBlock = the vault's deployment block (FERRATA_FROM_BLOCK)", w.get("fromBlock"), host["fromBlock"]),
             ("explorer bridge.vault = bridge.env's FERRATA_VAULT", str(e.get("vault")).lower(), host["vault"]),
             ("explorer bridge.chain_id = Sepolia", e.get("chain_id"), SEPOLIA)]
+    if tag == "v0.4.1":   # the wallet's zone pin is the host record's (LEZ #1168), read as the page reads it
+        rows.append(("wallet zoneId = the host's zone id record (V041-REDEPLOY.md §3.5)",
+                     str(wc.get("zoneId") or "").strip().lower().removeprefix("0x"), zone_record()))
     bad = 0
     for name, have, want in rows:
         ok = have == want and want not in (None, "", "none")
