@@ -10,7 +10,8 @@
 #       V040_BUNDLE  checkpoint/attestor/zone-bundle.sh v0.4.0's bundle
 #       RC3_BUNDLE   a LEZ v0.4.0-rc3 bundle with bin/sequencer_service, bin/r0vm, node/logos-blockchain-node,
 #                    program/ferrata_lez.bin and lez-config/lez-tag.txt (lez/crown/build.sh's)
-#       --bin        passed to version-matrix.py: the Rust binaries of a build (TAG v0.4.0-rc1, v0.4.0-rc3 or v0.4.0)
+#       --bin        passed to version-matrix.py: the Rust binaries of a build (TAG v0.4.0-rc1, v0.4.0-rc3, v0.4.0
+#                    or v0.4.1)
 set -uo pipefail
 OUT="$(realpath -m "${1:?usage: $0 OUT V040_BUNDLE RC3_BUNDLE [--bin TAG=DIR]...}")"
 B040="$(realpath -e "${2:?V040_BUNDLE}")"; BRC3="$(realpath -e "${3:?RC3_BUNDLE}")"; shift 3

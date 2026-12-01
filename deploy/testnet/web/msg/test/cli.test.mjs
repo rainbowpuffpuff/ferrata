@@ -100,24 +100,26 @@ test('--lez-version reports the selected codec; v0.4.0 keygen and the unknown-ve
   const d = scratch();
   const phrase = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
   writeFileSync(join(d, 'phrase.key'), phrase + '\n', { mode: 0o600 });
-  // getZoneId: method-not-found, as every sequencer before LEZ v0.4.1 answers it (v0.4.1 added it, LEZ #1168); asked
-  // only once getSequencerStatus has said v0.4.0 or newer.
+  // The probe the page's clients make: getSequencerStatus, then getZoneId when that names v0.4.0 or newer (the read
+  // LEZ v0.4.1 added). A version that does not serve getZoneId answers method-not-found; the unknown case's answer
+  // names no version on either method.
+  const ZONE = 'a6b17f2b1c4f0e8d9a3b5c7e1f2a4d6b8c0e2f4a6b18d0c2e4f6a8b0d2c4e6f8';
   const answers = [
-    { answer: () => undefined, version: 'v0.4.0-rc3', calls: ['getSequencerStatus'] },
-    { answer: () => ({ state: 'online', height: 8 }), version: 'v0.4.0', calls: ['getSequencerStatus', 'getZoneId'] },
-    { answer: () => null, version: 'unknown', calls: ['getSequencerStatus'] },
+    { answer: () => undefined, zone: () => undefined, version: 'v0.4.0-rc3', calls: ['getSequencerStatus'] },
+    { answer: () => ({ state: 'online', height: 8 }), zone: () => undefined, version: 'v0.4.0',
+      calls: ['getSequencerStatus', 'getZoneId'] },
+    { answer: () => ({ state: 'online', height: 8 }), zone: () => ZONE, version: 'v0.4.1',
+      calls: ['getSequencerStatus', 'getZoneId'] },
+    // A status that names no version stops the probe: getZoneId is not asked (an unknown network never signs).
+    { answer: () => null, zone: () => null, version: 'unknown', calls: ['getSequencerStatus'] },
   ];
   try {
     for (const a of answers) {
-      const rpc = await stubRpc((method) => {
-        if (method === 'getZoneId') return undefined;
-        assert.equal(method, 'getSequencerStatus');
-        return a.answer();
-      });
+      const rpc = await stubRpc((method) => (method === 'getZoneId' ? a.zone() : a.answer()));
       try {
         const r = await cli(['--lez-version', '--rpc', rpc.url]);
         assert.deepEqual({ code: r.code, out: r.out, err: r.err }, { code: 0, out: `${a.version}\n`, err: '' });
-        assert.deepEqual(rpc.calls.map((c) => c.method), a.calls);
+        assert.deepEqual(rpc.calls.map((x) => x.method), a.calls);
         if (a.version === 'v0.4.0') {
           const key = await cli(['keygen', '--key', join(d, 'k.key'), '--rpc', rpc.url]);
           assert.equal(key.code, 0, key.err);

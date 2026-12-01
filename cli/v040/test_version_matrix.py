@@ -36,12 +36,22 @@ class StandInTests(unittest.TestCase):
     def test_every_stand_in_answer_is_exact_and_other_methods_fail(self):
         expected = {
             "v040": (200, ("result", "state"), "online"),
+            "v041": (200, ("result", "state"), "online"),
             "v040-boot": (200, ("error", "code"), -31902),
             "rc3": (200, ("error", "code"), -32601),
             "gateway-rc3": (403, ("error", "code"), -32601),
             "unknown-null": (200, ("result",), None),
             "unknown-error": (200, ("error", "code"), -32000),
             "unknown-state": (200, ("result", "state"), "syncing"),
+        }
+        # getZoneId as each stand-in's LEZ version answers it (LEZ v0.4.1 serves the method; v0.4.0 and rc3's
+        # jsonrpsee router answers method-not-found; the unknown kinds name no version on it either).
+        zones = {
+            "v041": (200, ("result",), vm.V041_ZONE),
+            "v040": (200, ("error", "code"), -32601),
+            "v040-boot": (200, ("error", "code"), -32601),
+            "rc3": (200, ("error", "code"), -32601),
+            "gateway-rc3": (403, ("error", "code"), -32601),
         }
         for kind in vm.STANDIN_KINDS:
             with self.subTest(kind=kind):
@@ -69,14 +79,36 @@ class StandInTests(unittest.TestCase):
                     if kind == "gateway-rc3":
                         self.assertEqual(json.loads(raw)["error"]["message"],
                                          "method getSequencerStatus is not served by this gateway")
+                    # The read LEZ v0.4.1 added, answered as the stand-in's version does (v0.4.1: 64 lowercase hex;
+                    # v0.4.0 and rc3: method not found; the unknown kinds: the generic no-data error).
+                    zone_status, zone_raw = post(server.url, "getZoneId")
+                    zone = json.loads(zone_raw)
+                    if kind in zones:
+                        want_status, path, want = zones[kind]
+                        self.assertEqual(zone_status, want_status)
+                        value = zone
+                        for key in path:
+                            value = value[key]
+                        self.assertEqual(value, want)
+                        if kind == "v041":
+                            self.assertEqual(zone["result"], vm.V041_ZONE)
+                            self.assertRegex(vm.V041_ZONE, r"^[0-9a-f]{64}$")
+                        if kind == "gateway-rc3":
+                            self.assertEqual(zone["error"]["message"],
+                                             "method getZoneId is not served by this gateway")
+                    else:
+                        self.assertEqual(zone_status, 200)
+                        self.assertIn("error", zone)
+                        self.assertEqual(zone["error"]["code"], -32000)
                     other_status, other_raw = post(server.url, "getLastBlockId", [3])
                     other = json.loads(other_raw)
                     self.assertEqual(other_status, 200)
                     self.assertNotIn("result", other)
                     self.assertIn("error", other)
                     self.assertEqual(other["error"]["code"], -31902 if kind == "v040-boot" else -32000)
-                    self.assertEqual(server.received_methods(), ["getSequencerStatus", "getLastBlockId"])
-                    self.assertEqual(server.requests[1], {"method": "getLastBlockId", "params": [3]})
+                    self.assertEqual(server.received_methods(),
+                                     ["getSequencerStatus", "getZoneId", "getLastBlockId"])
+                    self.assertEqual(server.requests[2], {"method": "getLastBlockId", "params": [3]})
                 finally:
                     server.close()
 
@@ -90,7 +122,7 @@ class ExpectationTests(unittest.TestCase):
                     if tag == "unknown":
                         self.assertEqual(got, "unknown")
                     else:
-                        self.assertEqual(got, "match" if ((build == "v0.4.0") == (tag == "v0.4.0")) else "refuse")
+                        self.assertEqual(got, "match" if vm.GENERATIONS[build] == tag else "refuse")
 
     def test_exact_refusal_examples(self):
         rpc = "http://127.0.0.1:1/rpc"
@@ -100,6 +132,21 @@ class ExpectationTests(unittest.TestCase):
                          "ferrata cli/v040/build.sh builds")
         self.assertEqual(vm.refusal("v0.4.0", "v0.4.0-rc3", rpc),
                          "refused before anything was signed or sent: this ferrata is built for LEZ v0.4.0, but the "
+                         "sequencer at http://127.0.0.1:1/rpc runs a LEZ before v0.4.0 (it does not serve "
+                         "getSequencerStatus, which v0.4.0 added); for the test network (LEZ v0.4.0-rc3) use the ferrata "
+                         "deploy/testnet/cli-rc3/build.sh builds")
+        # The v0.4.1 refusals, as cli/src/lezver.rs::refusal words them (its tests/lez_version.rs quotes the same).
+        self.assertEqual(vm.refusal("v0.4.0", "v0.4.1", rpc),
+                         "refused before anything was signed or sent: this ferrata is built for LEZ v0.4.0, but the "
+                         "sequencer at http://127.0.0.1:1/rpc runs LEZ v0.4.1 (it serves getZoneId, which v0.4.0 does "
+                         "not; LEZ #1168 bound every signature to the zone it returns); build this ferrata with "
+                         "LEZ_TAG=v0.4.1 cli/v040/build.sh")
+        self.assertEqual(vm.refusal("v0.4.1", "v0.4.0", rpc),
+                         "refused before anything was signed or sent: this ferrata is built for LEZ v0.4.1, but the "
+                         "sequencer at http://127.0.0.1:1/rpc runs LEZ v0.4.0 (it serves getSequencerStatus); use the "
+                         "ferrata cli/v040/build.sh builds")
+        self.assertEqual(vm.refusal("v0.4.1", "v0.4.0-rc3", rpc),
+                         "refused before anything was signed or sent: this ferrata is built for LEZ v0.4.1, but the "
                          "sequencer at http://127.0.0.1:1/rpc runs a LEZ before v0.4.0 (it does not serve "
                          "getSequencerStatus, which v0.4.0 added); for the test network (LEZ v0.4.0-rc3) use the ferrata "
                          "deploy/testnet/cli-rc3/build.sh builds")
@@ -116,7 +163,7 @@ class MatrixIntegrationTests(unittest.TestCase):
         self.assertEqual(report["summary"]["fail"], 0, (out / "matrix.md").read_text())
         self.assertEqual(report["audit"], [])
         actual = [c for c in report["results"] if c["client"].startswith(("js:", "py:"))]
-        self.assertEqual(len(actual), 45)
+        self.assertEqual(len(actual), 60)
         self.assertTrue(all(c["status"] == "pass" for c in actual))
         rust = [c for c in report["results"] if c["client"].startswith("rust:")]
         self.assertTrue(rust)
@@ -167,13 +214,14 @@ class MatrixIntegrationTests(unittest.TestCase):
             shutil.rmtree(copy)
         shutil.copytree(ROOT / "scripts" / "verifylib", copy / "scripts" / "verifylib")
         source = (ROOT / "scripts" / "lez-read.py").read_text()
-        probe = 'lez_version = "v0.4.0" if lez040.probe(self.site + "/rpc") == "v0.4.0" else "v0.4.0-rc3"'
+        # The branch's probe line (getSequencerStatus, then getZoneId when that names v0.4.0 or newer).
+        probe = 'probed = lez041.probe(self.site + "/rpc")'
         self.assertEqual(source.count(probe), 1)
-        (copy / "scripts" / "lez-read.py").write_text(source.replace(probe, 'lez_version = "v0.4.0-rc3"'))
+        (copy / "scripts" / "lez-read.py").write_text(source.replace(probe, 'probed = "v0.4.0-rc3"'))
         saved, vm.LEZ_READ = vm.LEZ_READ, copy / "scripts" / "lez-read.py"
         try:
             out = OUT / "test-version-matrix-lez-read-no-probe"
-            matrix = vm.Matrix(out, network_names=["v040", "rc3"], include_js=False, include_rust=False)
+            matrix = vm.Matrix(out, network_names=["v040", "v041", "rc3"], include_js=False, include_rust=False)
             self.assertFalse(matrix.run(), "a lez-read that never probes must not pass")
         finally:
             vm.LEZ_READ = saved
@@ -181,6 +229,8 @@ class MatrixIntegrationTests(unittest.TestCase):
         self.assertEqual(cells["v040"]["status"], "fail")
         self.assertIn("no version probe before the read", cells["v040"]["reason"])
         self.assertIn("lez-read selects v0.4.0-rc3, expected v0.4.0", cells["v040"]["reason"])
+        self.assertEqual(cells["v041"]["status"], "fail")
+        self.assertIn("lez-read selects v0.4.0-rc3, expected v0.4.1", cells["v041"]["reason"])
         self.assertIn("no version probe before the read", cells["rc3"]["reason"])
 
     def test_relayer_that_makes_no_lez_request_fails(self):
