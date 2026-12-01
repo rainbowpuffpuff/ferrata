@@ -142,5 +142,171 @@ class ImageIdsTamperTests(SelectorTamperTests):
         self.assert_fails("no row for scripted")
 
 
+def _row(root: Path, row_id: str, status: str | None = None, evidence: str | None = None) -> None:
+    """Rewrite one catalogue row of the copy's docs/port-v0.4.1.md (its Status and Evidence cells, or drop it with
+    status=None)."""
+    path = root / c41.PORT_DOC
+    lines = path.read_text(encoding="utf-8").splitlines()
+    where = next((i for i, l in enumerate(lines) if l.startswith(f"| {row_id} |")), None)
+    if where is None:
+        raise AssertionError(f"no catalogue row {row_id}")
+    if status is None and evidence is None:  # drop the row
+        path.write_text("\n".join(l for i, l in enumerate(lines) if i != where) + "\n", encoding="utf-8")
+        return
+    header = next(h for h in reversed(lines[:where]) if h.startswith("| # |"))  # the row's own table's
+    cells_of = lambda line: [cell.strip() for cell in line.strip().strip("|").split("|")]
+    names = cells_of(header)
+    cells = cells_of(lines[where])
+    cells[names.index("Status")] = status if status is not None else cells[names.index("Status")]
+    cells[names.index("Evidence")] = evidence if evidence is not None else cells[names.index("Evidence")]
+    lines[where] = "| " + " | ".join(cells) + " |"
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def _copy_into(root: Path, rel: str) -> None:
+    target = root / rel
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(ROOT / rel, target)
+
+
+def _statuses(root: Path) -> dict[str, int]:
+    """How many catalogue rows of the copy's page carry each status (the cell before the last of each row)."""
+    import collections
+    rows = [l for l in (root / c41.PORT_DOC).read_text(encoding="utf-8").splitlines()
+            if l.startswith("| C") or l.startswith("| S")]
+    return dict(collections.Counter(l.strip().strip("|").split("|")[-2].strip() for l in rows))
+
+
+def _sentence(counts: dict[str, int], total: int | None = None, drop: str | None = None,
+              off: tuple[str, int] | None = None) -> str:
+    """A counts sentence for `counts`: its row total (or `total`), each status's count (one shifted by `off`), one
+    status left out (`drop`)."""
+    words = {"recorded run": "recorded runs"}
+    parts = [f"{n + (off[1] if off and off[0] == st else 0)} {'are ' if st != 'recorded run' else 'are '}"
+             f"{words.get(st, st)}" for st, n in sorted(counts.items()) if st != drop]
+    return f"Of the {total if total is not None else sum(counts.values())} rows, {', '.join(parts)}."
+
+
+def _copy_cited(root: Path) -> None:
+    """Every repository path the page cites (backticked, or a relative link from docs/), so that the copy's recorded
+    runs and commands find what they name, as in the tree."""
+    import re as _re
+    text = (root / c41.PORT_DOC).read_text(encoding="utf-8")
+    for token in set(_re.findall(r"`([^`\s]+/[^`\s]*)`", text)) | {
+            str((Path("docs") / link).as_posix()) for link in _re.findall(r"\]\((\.\./[^)#\s]+)", text)}:
+        rel = Path(token)
+        try:
+            rel = (ROOT / rel).resolve().relative_to(ROOT)
+        except (ValueError, OSError):
+            continue
+        source = ROOT / rel
+        if source.is_file():
+            _copy_into(root, str(rel))
+        elif source.is_dir() and not (root / rel).exists():
+            shutil.copytree(source, root / rel)
+
+
+def _with_counts_sentence(root: Path, sentence: str) -> None:
+    """Put a counts sentence after the page's **Status of paragraph, where port-v0.4.0.md carries its own."""
+    path = root / c41.PORT_DOC
+    lines = path.read_text(encoding="utf-8").splitlines()
+    at = next(i for i, l in enumerate(lines) if l.endswith("**")) + 1
+    lines.insert(at, sentence)
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+class CatalogueTamperTests(unittest.TestCase):
+    """`lez041-catalogue`: the copy of the page passes as the tree does; each case alters one status, row or count and
+    requires FAIL naming it. Building rows' commits are read from the real repository's objects (Ctx.git_dir)."""
+
+    @classmethod
+    def setUpClass(cls):
+        SCRATCH.mkdir(parents=True, exist_ok=True)
+        cls.check = REGISTRY["lez041-catalogue"]
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(dir=SCRATCH))
+        target = self.tmp / c41.PORT_DOC
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / c41.PORT_DOC, target)
+        _copy_cited(self.tmp)
+        self.counts = _statuses(self.tmp)
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def run_on(self, root: Path):
+        return run_check(self.check, Ctx(root=root, git_dir=ROOT))
+
+    def assert_fails(self, *needles: str):
+        r = self.run_on(self.tmp)
+        self.assertEqual(r.status, "FAIL", r.lines)
+        text = "\n".join(r.lines)
+        for n in needles:
+            self.assertIn(n, text)
+
+    def test_passes_on_the_tree_and_on_the_copy(self):
+        self.assertEqual(self.run_on(ROOT).status, "PASS")
+        self.assertEqual(self.run_on(self.tmp).status, "PASS")
+
+    def test_a_row_dropped(self):
+        _row(self.tmp, "C5")
+        self.assert_fails("no row C5")
+
+    def test_an_unknown_status(self):
+        _row(self.tmp, "S2", status="in progress")
+        self.assert_fails("S2: unknown status 'in progress'")
+
+    def test_a_building_rows_commit_does_not_exist(self):
+        _row(self.tmp, "C6", evidence="`deadbeef` (nothing built this)")
+        self.assert_fails("C6: building commit deadbeef is not a commit in this repository")
+
+    def test_a_building_row_without_any_commit(self):
+        _row(self.tmp, "C6", evidence="work on this branch, unnamed")
+        self.assert_fails("C6: building evidence names no backticked commit id")
+
+    def test_a_recorded_run_citing_a_missing_path(self):
+        _row(self.tmp, "S3", status="recorded run", evidence="`e2e/runs/zone-v041-1` (a run that is not recorded)")
+        self.assert_fails("S3: recorded-run path e2e/runs/zone-v041-1 does not exist under the repository root",
+                          "S3: recorded run names no existing backticked repository path")
+
+    def test_a_recorded_run_citing_an_existing_path_passes(self):
+        _copy_into(self.tmp, "lez/results/v0.4.1/ids-v0.4.1.tsv")
+        _row(self.tmp, "S3", status="recorded run", evidence="`lez/results/v0.4.1/ids-v0.4.1.tsv`")
+        self.assertEqual(self.run_on(self.tmp).status, "PASS")
+
+    def test_a_tested_row_whose_command_path_is_missing(self):
+        _row(self.tmp, "S2", status="tested on v0.4.1", evidence="`python3 -I scripts/test_lez041_decode.py`")
+        self.assert_fails("S2: command path 'scripts/test_lez041_decode.py' does not exist under the repository root")
+
+    def test_a_tested_row_with_an_existing_command_path_passes(self):
+        _copy_into(self.tmp, "scripts/test_lez041_decode.py")
+        _row(self.tmp, "S2", status="tested on v0.4.1", evidence="`python3 -I scripts/test_lez041_decode.py`")
+        self.assertEqual(self.run_on(self.tmp).status, "PASS")
+
+    def test_a_tested_row_without_any_command(self):
+        _row(self.tmp, "S2", status="tested on v0.4.1", evidence="the suite, run by hand")
+        self.assert_fails("S2: tested on v0.4.1 evidence names no backticked command")
+
+    def test_a_count_that_disagrees(self):
+        status, n = max(self.counts.items(), key=lambda kv: kv[1])
+        _with_counts_sentence(self.tmp, _sentence(self.counts, off=(status, -1)))
+        self.assert_fails(f"the counts sentence says {n - 1} {status}, the tables have {n}")
+
+    def test_a_row_total_that_disagrees(self):
+        total = sum(self.counts.values())
+        _with_counts_sentence(self.tmp, _sentence(self.counts, total=total - 1))
+        self.assert_fails(f"the counts sentence says {total - 1} rows, the tables have {total}")
+
+    def test_a_count_that_leaves_out_a_status(self):
+        status, n = min(self.counts.items(), key=lambda kv: kv[1])
+        _with_counts_sentence(self.tmp, _sentence(self.counts, drop=status))
+        self.assert_fails(f"the counts sentence leaves out the {n} {status} rows")
+
+    def test_an_agreeing_counts_sentence_passes(self):
+        _with_counts_sentence(self.tmp, _sentence(self.counts))
+        self.assertEqual(self.run_on(self.tmp).status, "PASS", self.run_on(self.tmp).lines)
+
+
 if __name__ == "__main__":
     unittest.main()

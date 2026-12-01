@@ -1,14 +1,16 @@
 """Offline re-checks of the LEZ v0.4.1 port's own records (docs/port-v0.4.1.md).
 
 The selector is parsed as shell text, never run; the tag record is GitHub's `git ls-remote` as read once and
-committed (docs/port-v0.4.1/lez-tags.json).
+committed (docs/port-v0.4.1/lez-tags.json). The catalogue check holds the page's Status column to the evidence it
+names, as `lez040-catalogue` does for v0.4.0, without v0.4.0's CI tracing (no v0.4.1 row is tested yet).
 """
 from __future__ import annotations
 
 import json
 import re
+import shutil
 
-from .core import CheckFailed, check, fail_if
+from .core import CheckFailed, Skipped, check, fail_if
 
 SELECTOR = "lez/scripts/lez-select.sh"
 TAG_RECORD = "docs/port-v0.4.1/lez-tags.json"
@@ -197,3 +199,92 @@ def lez041_image_ids(ctx):
             f"wallet, the bridge module's tests) agree; every id differs from its v0.4.0 build's",
             f"loader caps: at most {max(int(r[5]) for r in rows.values())} PT_LOAD segments of 8 and "
             f"{int(worst[6].replace(',', '')):,} bytes ({worst[0]}) of 4 MiB"]
+
+
+PORT_DOC = "docs/port-v0.4.1.md"
+EXPECTED_ROWS = tuple(f"C{i}" for i in range(1, 11)) + ("S1", "S2", "S3")
+# The page's Status words ("How the port is done"): the same five v0.4.0 allows, with v0.4.1 in the tested one.
+STATUSES = ("not started", "building", "tested on v0.4.1", "recorded run", "not ported")
+# A counts sentence, if the page has one: "Of the N rows, K are <status>, ... and K is <status>."
+COUNTS_HEAD = re.compile(r"Of the (\d+) rows,")
+COUNTS_CLAUSE = re.compile(r"(\d+)\s+(?:are|is)\s+(not started|building|tested on v0\.4\.1|recorded runs?|not ported)")
+
+
+@check(id="lez041-catalogue", family="docs", mode="offline", rows=(), evidence=(),
+       title="The v0.4.1 port catalogue's statuses held to the evidence they name",
+       what="rows C1-C10 and S1-S3 present, each with an allowed status; building commits in git; tested-on-v0.4.1 "
+            "rows name a backticked command whose paths exist; recorded-run rows name a path that exists; the counts "
+            "sentence, if any, agrees with the rows",
+       against=f"{PORT_DOC}, this clone's git objects and the cited files",
+       needs=("python3", "git"),
+       inputs=(PORT_DOC,))
+def lez041_catalogue(ctx):
+    # v0.4.0's own catalogue helpers: the row reader (tables with Status and Evidence columns), the path-under-root
+    # test, the commit-existence test and the backticked-command parser. The stricter parts of `lez040-catalogue`
+    # (CI gating of tested rows, run-record directories, being read by another check) wait until a row earns them.
+    from .checks_lez040 import _catalogue_rows, _commit_exists, _tested_commands, _under_root, _words
+
+    text = (ctx.root / PORT_DOC).read_text(encoding="utf-8")
+    problems = []
+    if "**Status of " not in text:
+        problems.append(f"{PORT_DOC}: no '**Status of ' line")
+    rows = list(_catalogue_rows(text))
+    missing = [r for r in EXPECTED_ROWS if r not in {row_id for row_id, _, _ in rows}]
+    if missing:
+        problems.append(f"{PORT_DOC}: no row {', '.join(missing)} in a table with Status and Evidence columns")
+    counts = {status: 0 for status in STATUSES}
+    git_dir = getattr(ctx, "git_dir", None) or ctx.root
+    if any(status == "building" for _, status, _ in rows) and (
+            shutil.which("git") is None or not (git_dir / ".git").exists()):
+        raise Skipped(f"building rows need git and the repository objects at {git_dir}")
+    for row_id, status, evidence in rows:
+        if status not in counts:
+            problems.append(f"{row_id}: unknown status {status!r}")
+            continue
+        counts[status] += 1
+        if status == "building":
+            commits = re.findall(r"`([0-9A-Fa-f]{8,40})`", evidence)
+            if not commits:
+                problems.append(f"{row_id}: building evidence names no backticked commit id")
+            for commit in commits:
+                if not _commit_exists(git_dir, commit):
+                    problems.append(f"{row_id}: building commit {commit} is not a commit in this repository")
+        elif status == "tested on v0.4.1":
+            commands = _tested_commands(evidence)
+            if not commands:
+                problems.append(f"{row_id}: tested on v0.4.1 evidence names no backticked command")
+            for command in commands:
+                for token in _words(command):
+                    if "/" in token and _under_root(ctx, token) is None:
+                        problems.append(f"{row_id}: command path {token!r} does not exist under the repository root")
+        elif status == "recorded run":
+            paths = re.findall(r"`([^`\s]+/[^`\s]*)`", evidence)
+            existing = [_under_root(ctx, path) for path in paths]
+            if not any(existing):
+                problems.append(f"{row_id}: recorded run names no existing backticked repository path")
+            for path, present in zip(paths, existing):
+                if present is None:
+                    problems.append(f"{row_id}: recorded-run path {path} does not exist under the repository root")
+    sentence = COUNTS_HEAD.search(text)
+    if sentence:
+        # The sentence runs to the first period that ends it (a dot inside "v0.4.1" never ends a word).
+        end = re.search(r"\.(?=\s|$)", text[sentence.end():])
+        body = text[sentence.end():sentence.end() + end.start()] if end else text[sentence.end():]
+        said = {status.replace("recorded runs", "recorded run"): int(n)
+                for n, status in COUNTS_CLAUSE.findall(body)}
+        if int(sentence.group(1)) != len(rows):
+            problems.append(f"{PORT_DOC}: the counts sentence says {sentence.group(1)} rows, the tables have {len(rows)}")
+        for status, n in sorted(said.items()):
+            if status not in counts:
+                problems.append(f"{PORT_DOC}: the counts sentence names {status!r}, not a status of this port")
+            elif n != counts[status]:
+                problems.append(f"{PORT_DOC}: the counts sentence says {n} {status}, the tables have {counts[status]}")
+        for status, n in counts.items():
+            if n and status not in said:
+                problems.append(f"{PORT_DOC}: the counts sentence leaves out the {n} {status} rows")
+    fail_if(problems, "the LEZ v0.4.1 catalogue")
+    summary = ", ".join(f"{counts[status]} {status}" for status in counts if counts[status])
+    out = [f"{len(rows)} catalogue rows ({summary}); the page has its **Status of line"]
+    if sentence:
+        out.append("the counts sentence agrees with the rows")
+    return out
