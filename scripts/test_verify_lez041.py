@@ -372,5 +372,48 @@ class CatalogueTamperTests(unittest.TestCase):
         self.assertEqual(self.run_on(self.tmp).status, "PASS", self.run_on(self.tmp).lines)
 
 
+
+class RoundTripV041TamperTests(unittest.TestCase):
+    """`lez041-run-zone-bridge`: the v0.4.1 round trip's record passes as committed; a record that names another
+    checkpoint-fee recipient than its proven journal's word 17, or no record, fails."""
+
+    @classmethod
+    def setUpClass(cls):
+        SCRATCH.mkdir(parents=True, exist_ok=True)
+        cls.check = REGISTRY["lez041-run-zone-bridge"]
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(dir=SCRATCH))
+        for rel in (c41.RT_V041, "vault/script/DeployVault.s.sol", "vault/test/real/ZoneBridgeRc3Erc20.t.sol"):
+            _copy_into(self.tmp, rel)
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def run_on(self, root: Path):
+        return run_check(self.check, Ctx(root=root))
+
+    def test_the_record_passes(self):
+        r = self.run_on(self.tmp)
+        self.assertEqual(r.status, "PASS", r.lines)
+        self.assertTrue(any("journal word 17" in l for l in r.lines), r.lines)
+
+    def test_another_prover_fails(self):
+        import json
+        path = self.tmp / c41.RT_V041 / "identity.json"
+        identity = json.loads(path.read_text())
+        identity["deployer"] = "0x" + "12" * 20
+        path.write_text(json.dumps(identity))
+        r = self.run_on(self.tmp)
+        self.assertEqual(r.status, "FAIL", r.lines)
+        self.assertIn("word 17", "\n".join(r.lines))
+
+    def test_no_record_fails(self):
+        (self.tmp / c41.RT_V041 / "checkpoint" / "burns.json").unlink()
+        r = self.run_on(self.tmp)
+        self.assertEqual(r.status, "FAIL", r.lines)
+        self.assertIn("no record", "\n".join(r.lines))
+
+
 if __name__ == "__main__":
     unittest.main()

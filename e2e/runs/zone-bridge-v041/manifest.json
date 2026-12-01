@@ -1,0 +1,65 @@
+{
+  "chainId": 11155111,
+  "stages": {
+    "deposit-0": [
+      {
+        "hash": "0x6b3af494fb35e1bebbe952b5a2d2fe3c98341011933ed3b635e47ce1494ab8e0",
+        "blockNumber": "0x9",
+        "status": "0x1",
+        "gasUsed": "0x37461",
+        "to": null,
+        "contractAddress": null
+      }
+    ],
+    "deposit-1": [
+      {
+        "hash": "0x410205d4d03af5d72f5e2f972b9e771ab85f3fef81cc201b3559a0404ffe9357",
+        "blockNumber": "0xa",
+        "status": "0x1",
+        "gasUsed": "0x2aa77",
+        "to": null,
+        "contractAddress": null
+      }
+    ],
+    "submit": [
+      {
+        "hash": "0x237ceb5bb5d5cba67171f60449809d90cb24c80ed52978bbbbb9739cc3c9522b",
+        "blockNumber": "0xb",
+        "status": "0x1",
+        "gasUsed": "0x5dce6",
+        "to": null,
+        "contractAddress": null
+      }
+    ],
+    "finalizeAttested": [
+      {
+        "hash": "0x4508aabc6a1a903848ef2f56a9670992ee7b6d40b21ec66c53f00a06159bf24f",
+        "blockNumber": "0xd",
+        "status": "0x1",
+        "gasUsed": "0x370d9",
+        "to": null,
+        "contractAddress": null
+      }
+    ],
+    "release-0": [
+      {
+        "hash": "0x1d756d8123fd4297136f5d0ec6e02afe4be9c3dee720e8c4ed9066fe53740464",
+        "blockNumber": "0xf",
+        "status": "0x1",
+        "gasUsed": "0x6e5dd",
+        "to": null,
+        "contractAddress": null
+      }
+    ],
+    "release-1": [
+      {
+        "hash": "0x7a00453a59a309b85859afec706e751cec51b1edc31d2342cdae49cde6d385a0",
+        "blockNumber": "0x10",
+        "status": "0x1",
+        "gasUsed": "0x5f4c1",
+        "to": null,
+        "contractAddress": null
+      }
+    ]
+  }
+}

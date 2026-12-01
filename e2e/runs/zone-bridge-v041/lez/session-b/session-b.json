@@ -1,0 +1,110 @@
+{
+  "blocks": {
+    "from": 26,
+    "to": 107
+  },
+  "chain": "stand-in",
+  "claims": [
+    {
+      "block": "41",
+      "dest": "0x6060d0087b51759e8a0c646ad897664728f32dbc1acde8f339e64c81d085890b",
+      "kind": "public",
+      "leaf": 0,
+      "nullifier": "0xd0c38930cec969641f20bf1f4365005758699cdbecb3dfd2987add274f79f1a0",
+      "tx": "bf5a9d48cfe42855d6e7b49ce57ed8fd7e34d1fe1cd0e1d230ba1cc0b2ee0166"
+    },
+    {
+      "block": "85",
+      "kind": "private",
+      "leaf": 1,
+      "nullifier": "0xe0edb8785aa96f473d8bff3eca869087f902a189ebf081b66193c85a10dd2d4c",
+      "tx": "cc1da69c9afbe7ed366c196324d12f9070bdf15fd7a48eddaa9ba2529fb46802"
+    }
+  ],
+  "configId": "0x40d5b398b3e4bc7f21aba01c0cb18a2e7e290d1268d887bdbd4869cd80ff7030",
+  "instance": "0x6d63b24dfaf7988e685d350de1086a98e1d7030d749b6487c2337628ff2721b7",
+  "label": "STAND-IN rehearsal (beacon committee held by the driver; not Sepolia)",
+  "steps": [
+    {
+      "block": "35",
+      "execGas": "226882",
+      "exit": "",
+      "status": "applied",
+      "step": "bridge Init (pairing: configId in the vault's slot 2)",
+      "tx": "79f65bb7bc27ddc24324d93bd1eed7c7426f0a2843cdd87416222944ac868849"
+    },
+    {
+      "block": "37",
+      "execGas": "457454",
+      "exit": "",
+      "status": "applied",
+      "step": "bridge Register ETH (registry entry, schedules 0 and 1, leaf count)",
+      "tx": "e8d1386ece815a35ebdad3f0c681cfe6834a34a87a4de56be63be246f2d82bdf"
+    },
+    {
+      "block": "39",
+      "execGas": "309398",
+      "exit": "",
+      "status": "applied",
+      "step": "bridge ImportRoot n=1 (stage 1, block 9)",
+      "tx": "516719d5f6a5aa1b82407dae80f276be9ff9aee239fd7fd3eb82a5e84af64d13"
+    },
+    {
+      "block": "41",
+      "execGas": "266455",
+      "exit": "",
+      "status": "applied",
+      "step": "bridge Claim: deposit 0 (public) under root(cid, 1)",
+      "tx": "bf5a9d48cfe42855d6e7b49ce57ed8fd7e34d1fe1cd0e1d230ba1cc0b2ee0166"
+    },
+    {
+      "block": "48",
+      "execGas": "322466",
+      "exit": "",
+      "status": "applied",
+      "step": "bridge ImportFees: ETH schedule 1 absent at n=2",
+      "tx": "fbc81191ef701f9ebe0ea3e92a4178b4f2a134d24daa161ea95b3d327890df78"
+    },
+    {
+      "block": "50",
+      "execGas": "309398",
+      "exit": "",
+      "status": "applied",
+      "step": "bridge ImportRoot n=2 (stage 2, block 10)",
+      "tx": "0c34a9ccd654c2ed5d69f9ce4fd376dbe7c53e1e3dafc8677c1f11a0c914da44"
+    },
+    {
+      "block": "85",
+      "execGas": "561333",
+      "exit": "",
+      "status": "applied",
+      "step": "bridge ClaimPrivately: deposit 1 at LEZ's private test account 0 (real proof)",
+      "tx": "cc1da69c9afbe7ed366c196324d12f9070bdf15fd7a48eddaa9ba2529fb46802"
+    },
+    {
+      "block": "87",
+      "execGas": "161006",
+      "exit": "",
+      "status": "applied",
+      "step": "bridge Burn (public): 0.001 ETH of public test account 0, note 0",
+      "tx": "8b7071c05988f0860559c027e1e5865a65005aec099bed1062e58677de0cd903"
+    },
+    {
+      "block": "107",
+      "execGas": "514852",
+      "exit": "",
+      "status": "applied",
+      "step": "bridge Burn (private): 0.001 ETH of private test account 0, note 1 (real proof)",
+      "tx": "5775c7a9811fa70f562d67572cd7816122d192a5ef7828c2a57eb59a4f6b14df"
+    }
+  ],
+  "tipT0": {
+    "hash": "0xe832adcd674983c9d7c0770cd783cf73620abc4af39ea6c52fc46f9f684aa4c6",
+    "id": 25
+  },
+  "tipT1": {
+    "hash": "0x618bb0daf01acb20c5dc5648da7853c6dd53c13d1845ba6ed912fee505530cce",
+    "id": 107
+  },
+  "vault": "0xe9bd0e958697fe8aa6633dfed2b8d0234f69d04c"
+}

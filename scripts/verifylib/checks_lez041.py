@@ -340,3 +340,32 @@ def lez041_catalogue(ctx):
     if sentence:
         out.append("the counts sentence agrees with the rows")
     return out
+
+
+# ---- the bridge's round trip on a LEZ v0.4.1 zone (ADR 0067; docs/port-v0.4.1.md C10) ----------------------------------
+
+RT_V041 = "e2e/runs/zone-bridge-v041"
+# The post-F-1 rule (B) program the v0.4.1 round trip's vault pins (docs/port-v0.4.0/image-ids/desktop-checkpoint-e2bf4168/
+# ids.tsv; ADR 0063: it commits the checkpoint-fee recipient as journal word 17): the v0.4.0 program, kept on v0.4.1.
+IMAGE_B_F1 = "0x839ee9f3080e5061d351ad2abd60615fd362048254a603f0870f3cae809cc61b"
+
+
+@check(id="lez041-run-zone-bridge", family="record", mode="offline", tier="quick", rows=(), evidence=(),
+       title="The bridge's round trip on a LEZ v0.4.1 zone of four, rebuilt from its record",
+       what="as lez040-run-zone-bridge (every final attestation certificate and signature, t of n, burn leaves and root, "
+            "the checkpoint's and the releases' Groth16 seals under RISC Zero 3.1.0, the checkpoint and vault bindings, "
+            "the mined releases), for the post-F-1 checkpoint_b_lez040 kept on v0.4.1: its 18-word journal, word 17 "
+            "the checkpoint-fee recipient the run's identity names",
+       against="e2e/runs/zone-bridge-v041/'s zone, checkpoint, release and vault records; verifylib's Ed25519 and "
+               "RISC Zero Groth16 verifiers",
+       inputs=(RT_V041,))
+def lez041_run_zone_bridge(ctx):
+    from . import checks_zone_v040
+    if not (ctx.root / RT_V041 / "checkpoint" / "burns.json").is_file():
+        raise CheckFailed(f"{RT_V041}: no record (checkpoint/burns.json)")
+    identity = json.loads((ctx.root / RT_V041 / "identity.json").read_text(encoding="utf-8"))
+    prover = identity.get("prover") or identity["deployer"]
+    lines = checks_zone_v040.roundtrip(ctx, RT_V041, IMAGE_B_F1, checks_zone_v040.RELEASE_ID,
+                                       require_release="3.1.0", prover=prover)
+    return [f"LEZ v0.4.1 ({RT_V041}): the post-F-1 checkpoint_b_lez040 {IMAGE_B_F1[:12]}…, journal word 17 = "
+            f"{prover}"] + list(lines)
