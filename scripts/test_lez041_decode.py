@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """scripts/verifylib/lez041.py (LEZ v0.4.1: v0.4.0's layouts, the getZoneId read, the version probe) against the
 vectors LEZ v0.4.0's own crates made (deploy/testnet/web/wallet/test/fixtures/lez-v040-vectors.json: v0.4.1 keeps
-v0.4.0's layouts, so the same bytes must decode identically through the v0.4.1 codec), vectors built here from
-upstream's borsh layouts (the getZoneId replies, lez/sequencer/service/protocol/src/lib.rs's ZoneId), its read-only
-client, and a loopback stand-in for the probe. Nothing leaves 127.0.0.1.
+v0.4.0's layouts, so the same bytes must decode identically through the v0.4.1 codec), LEZ v0.4.1's own vectors
+(deploy/testnet/web/wallet/test/fixtures/lez-v041-vectors.json, the generator's `--features lez-041` mode: the same
+shapes with every signature bound to the zone [0x41; 32] each vector names in `zone`, LEZ #1168), vectors built here
+from upstream's borsh layouts (the getZoneId replies, lez/sequencer/service/protocol/src/lib.rs's ZoneId), its
+read-only client, and a loopback stand-in for the probe. Nothing leaves 127.0.0.1.
 
     python3 -I scripts/test_lez041_decode.py
 """
@@ -23,6 +25,9 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from verifylib import lez, lez040, lez041  # noqa: E402
 
 VECTORS = json.loads((ROOT / "deploy/testnet/web/wallet/test/fixtures/lez-v040-vectors.json").read_text())
+# LEZ v0.4.1's own vectors (deploy/testnet/web/lez040-vectors --features lez-041): every value LEZ v0.4.1's crates
+# computed, each vector signed for the zone [0x41; 32] it names in `zone` (LEZ #1168).
+V041 = json.loads((ROOT / "deploy/testnet/web/wallet/test/fixtures/lez-v041-vectors.json").read_text())
 
 
 def h(s: str) -> bytes:
@@ -51,7 +56,80 @@ class LayoutsAreV040s(unittest.TestCase):
                     self.assertEqual([s.hex() for s in tx["signers"]], v["signer_ids"])
 
 
-class ZoneId(unittest.TestCase):
+class LezsOwnV041Vectors(unittest.TestCase):
+    """LEZ v0.4.1's own vectors (not v0.4.0's, whose shapes v0.4.1 keeps): the v0.4.1 decoder must return exactly
+    the values LEZ v0.4.1's crates recorded — hashes, raw encodings, the zone-bound witness auth_data, parts and
+    receipts — for transactions signed for a non-zero zone."""
+
+    def test_the_fixture_names_its_zone(self):
+        self.assertEqual(V041["lez"]["tag"], "v0.4.1")
+        self.assertEqual(V041["lez"]["commit"], "347821138")
+        self.assertEqual(V041["lez"]["zone"], "41" * 32)
+        for group in ("public", "private"):
+            for v in V041[group]:
+                self.assertEqual(v["zone"], "41" * 32, v.get("name", group))
+                self.assertEqual(len(h(v["zone"])), 32)
+
+    def test_public_transactions(self):
+        for v in V041["public"]:
+            tx = lez041.decode_transaction(h(v["lee_transaction"]))
+            self.assertEqual(tx["hash"].hex(), v["tx_hash"], v["name"])
+            self.assertEqual(v["tx_hash"], v["wire_hash"], v["name"])
+            self.assertEqual(tx["raw"].hex(), v["lee_transaction"], v["name"])  # the tag byte and the transaction
+            self.assertEqual(tx["size"], len(h(v["tx"])), v["name"])
+            self.assertEqual([s.hex() for s in tx["signers"]], v["signer_ids"], v["name"])
+            # The witness: LEZ v0.4.1's own zone-bound auth_data (a nonce-0 entry carries the initial key first).
+            self.assertEqual(tx["entries"], [{"auth_data": h(e["auth_data"]), "next": h(e["next"])}
+                                            for e in v["witness_entries"]], v["name"])
+            for entry, signer in zip(tx["entries"], v["signers"]):
+                self.assertEqual(len(entry["auth_data"]), 129 if int(signer["nonce"]) == 0 else 96, v["name"])
+            # The parts the generator recorded against the decoded message (lez040 names an authority as Rust does,
+            # capitalized; the fixture writes it lowercase).
+            parts = v["parts"]
+            self.assertEqual([[a["account_id"].hex(), a["authority"]] for a in tx["public_context"]["actors"]],
+                             [[a["actor"]["account"], a["authority"].capitalize()] for a in parts["actors"]], v["name"])
+            self.assertEqual([[n["account"].hex(), n["nonce"]] for n in tx["nonces"]],
+                             [[account, int(nonce)] for account, nonce in parts["nonces"]], v["name"])
+            self.assertEqual(tx["fee"], {"payer": h(parts["fee"]["payer"]), "gas_limit": int(parts["fee"]["gas_limit"]),
+                                          "tip": int(parts["fee"]["tip"]), "max_fee": int(parts["fee"]["max_fee"])}
+                             if parts["fee"] else None, v["name"])
+            self.assertEqual(tx["root"]["to"]["account_id"].hex(), parts["to"]["account"], v["name"])
+            self.assertEqual(tx["root"]["message"], h(parts["data"]), v["name"])
+
+    def test_the_private_transaction(self):
+        for v in V041["private"]:
+            tx = lez041.decode_transaction(h(v["lee_transaction"]))
+            self.assertEqual(tx["hash"].hex(), v["tx_hash"], v["name"])
+            self.assertEqual(v["tx_hash"], v["wire_hash"], v["name"])
+            self.assertEqual(tx["raw"].hex(), v["lee_transaction"], v["name"])
+            self.assertEqual(len(tx["proof"]), 40, "the placeholder proof")
+            # The generator records the private vector's next keys only, not its witness entries.
+            self.assertEqual([e["next"].hex() for e in tx["entries"]], v["next_keys"], v["name"])
+
+    def test_blocks(self):
+        for b in V041["blocks"]:
+            d = lez041.decode_block(h(b["borsh"]))
+            self.assertTrue(d["hash_ok"], b["name"])
+            self.assertEqual(d["header"]["hash"].hex(), b["hash"], b["name"])
+            self.assertEqual(d["computed_hash"].hex(), b.get("computed_hash", b["hash"]), b["name"])
+            self.assertEqual([t["hash"].hex() for t in d["transactions"]], b.get("tx_hashes", []), b["name"])
+            self.assertEqual(d["reverted"], b.get("reverted", []), b["name"])
+            for receipt, want in zip(d["receipts"], V041["receipts"]):
+                w = json.loads(want["json"])
+                self.assertEqual(receipt, {"success": w["success"], "gas_exec": w["fee"]["gas_exec"],
+                                          "gas_stor": w["fee"]["gas_stor"], "fee_base": w["fee"]["fee_base"],
+                                          "tip": w["fee"]["tip"], "refund": w["fee"]["refund"]}, b["name"])
+            # Each public transaction in the block is one of the vectors above, witness and all.
+            for t in d["transactions"]:
+                if t["kind"] != "Public":
+                    continue
+                v = next((x for x in V041["public"] if x["tx_hash"] == t["hash"].hex()), None)
+                self.assertIsNotNone(v, f'{b["name"]}: {t["hash"].hex()} is one of the fixture\'s public vectors')
+                self.assertEqual(t["entries"], [{"auth_data": h(e["auth_data"]), "next": h(e["next"])}
+                                                for e in v["witness_entries"]], b["name"])
+
+
+
     """getZoneId's replies, as lez/sequencer/service/rpc/src/lib.rs serves them: a ZoneId, `[u8; 32]` serialized by
     serde_with's `Hex` as a lowercase hex string without a prefix (lez/sequencer/service/protocol/src/lib.rs,
     `ids_serialize_as_lowercase_hex`)."""

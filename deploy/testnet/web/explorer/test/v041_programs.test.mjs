@@ -4,7 +4,9 @@
 // both answer getSequencerStatus, only v0.4.1 answers getZoneId (lez/sequencer/service/rpc/src/lib.rs).
 // Messages are built here byte by byte from LEZ v0.4.1's Rust definitions, each field's bytes named beside it;
 // the blocks and transactions are LEZ v0.4.0's own generated vectors, which v0.4.1 decodes identically (its diff
-// changes values — the note keystream, the signatures — not shapes).
+// changes values — the note keystream, the signatures — not shapes), and LEZ v0.4.1's own generated vectors
+// (fixtures/lez-v041-vectors.json: the same shapes, every signature bound to the zone [0x41; 32]), which the
+// v0.4.1 decoder must decode to exactly the values LEZ v0.4.1's crates recorded.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -19,7 +21,11 @@ import { b64decode, hex } from "../assets/util.js";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, "../../../../..");
 const fixture = JSON.parse(readFileSync(join(REPO, "deploy/testnet/web/wallet/test/fixtures/lez-v040-vectors.json"), "utf8"));
+// LEZ v0.4.1's own vectors (the generator's `--features lez-041` mode): the same shapes, every signature bound to
+// the zone [0x41; 32] each vector names in `zone` (LEZ #1168) — auth_data values, not layouts.
+const vectors = JSON.parse(readFileSync(join(REPO, "deploy/testnet/web/wallet/test/fixtures/lez-v041-vectors.json"), "utf8"));
 
+const H = (s) => Uint8Array.from(s.match(/../g).map((x) => parseInt(x, 16)));
 const u8 = (n) => [n];
 const u32 = (n) => [n & 255, (n >>> 8) & 255, (n >>> 16) & 255, (n >>> 24) & 255];
 const u64 = (n) => { const b = []; let x = BigInt(n); for (let i = 0; i < 8; i++) { b.push(Number(x & 255n)); x >>= 8n; } return b; };
@@ -99,6 +105,76 @@ test("v0.4.1 decoding: v0.4.0's vectors decode to the same objects through the v
     }
   }
 });
+
+test("v0.4.1's own vectors: the v0.4.1 decoder returns LEZ v0.4.1's recorded values", () => {
+  // What LEZ v0.4.1's crates computed (deploy/testnet/web/lez040-vectors --features lez-041): the decoder must give
+  // exactly it — hashes, raw encodings, the zone-bound witness auth_data, parts, receipts — not merely what the
+  // v0.4.0 decoder gives for the same shapes.
+  assert.equal(vectors.lez.tag, "v0.4.1");
+  assert.equal(vectors.lez.zone, "41".repeat(32));
+  const id = (a) => ({ account_id: H(a.account), program_account_id: H(a.program) });
+  for (const group of ["public", "private"]) {
+    for (const v of vectors[group]) {
+      const tx = lez041.decodeTransaction(b64decode(v.wire));
+      assert.equal(hex(tx.hash), v.tx_hash, `${v.name} hash`);
+      assert.equal(v.tx_hash, v.wire_hash, `${v.name} the wire hash is the transaction's`);
+      assert.equal(hex(tx.raw), v.lee_transaction, `${v.name} wrapper`);
+      assert.deepEqual(tx.raw, b64decode(v.wire), `${v.name} the wire is the wrapper`);
+      assert.equal(tx.size, H(v.tx).length, `${v.name} inner size`);
+      // The private vector records only its next keys (the generator writes no witness_entries for it); the public
+      // ones record LEZ v0.4.1's own zone-bound auth_data.
+      if (v.witness_entries) {
+        assert.deepEqual(tx.witnesses, v.witness_entries.map((e) => ({ auth_data: H(e.auth_data), next: H(e.next) })),
+          `${v.name} witness entries: LEZ v0.4.1's own zone-bound auth_data and next keys`);
+      }
+      assert.deepEqual(tx.witnesses.map((w) => hex(w.next)), v.next_keys, `${v.name} next keys`);
+      if (tx.kind === "Public") {
+        assert.deepEqual(tx.witnesses.map((w) => w.auth_data.length),
+          v.signers.map((s) => BigInt(s.nonce) === 0n ? 129 : 96), `${v.name} a nonce-0 entry carries the initial key`);
+        assert.deepEqual(lez041.signerAccounts(tx).map(hex), v.signer_ids, `${v.name} signers`);
+        const p = v.parts;
+        assert.deepEqual(tx.public_context.actors,
+          p.actors.map((a) => ({ ...id(a.actor), authority: a.authority })), `${v.name} actors and authorities`);
+        assert.deepEqual(tx.nonces, p.nonces.map(([a, n]) => ({ account: H(a), nonce: BigInt(n) })),
+          `${v.name} nonces`);
+        assert.deepEqual(tx.execution.root, { to: id(p.to), message: H(p.data) }, `${v.name} root call`);
+        assert.deepEqual(tx.execution.fee, p.fee && { payer: H(p.fee.payer), gas_limit: BigInt(p.fee.gas_limit),
+          tip: BigInt(p.fee.tip), max_fee: BigInt(p.fee.max_fee) }, `${v.name} fee declaration`);
+        assert.deepEqual(tx.admission_evidence, p.evidence.map((e) => e.key ? { kind: "key", public_key: H(e.key) } :
+          { kind: "pda", program: H(e.pda.program), seed: H(e.pda.seed) }), `${v.name} admission evidence`);
+      } else {
+        assert.equal(tx.proof.length, 40, `${v.name} the placeholder proof`);
+      }
+    }
+  }
+});
+
+test("v0.4.1's own vectors: the block decodes to LEZ v0.4.1's own hash, transaction hashes and receipts", () => {
+  for (const b of vectors.blocks) {
+    const block = lez041.decodeBlock(b64decode(b.json));
+    assert.equal(hex(block.raw || b64decode(b.json)), b.borsh, `${b.name} borsh`);
+    assert.equal(hex(block.header.hash), b.hash, `${b.name} hash`);
+    assert.equal(hex(block.computed_hash), b.computed_hash ?? b.hash, `${b.name} computed hash`);
+    assert.ok(block.hash_ok, `${b.name} the stored hash is the computed one`);
+    assert.deepEqual(block.transactions.map((tx) => hex(tx.hash)), b.tx_hashes ?? [], `${b.name} transaction hashes`);
+    assert.deepEqual(block.reverted, b.reverted ?? [], `${b.name} reverted`);
+    block.receipts.forEach((r, i) => {
+      const want = JSON.parse(vectors.receipts[i].json);
+      assert.deepEqual(r, { success: want.success, fee: {
+        gas_exec: BigInt(want.fee.gas_exec), gas_stor: BigInt(want.fee.gas_stor),
+        fee_base: BigInt(want.fee.fee_base), tip: BigInt(want.fee.tip), refund: BigInt(want.fee.refund),
+      } }, `${b.name} receipt ${i}`);
+    });
+    // Each public transaction in the block is one of the vectors above, signed for the zone, and decodes the same.
+    for (const tx of block.transactions) {
+      if (tx.kind !== "Public") continue;
+      const v = vectors.public.find((x) => x.tx_hash === hex(tx.hash));
+      assert.ok(v, `${b.name}: ${hex(tx.hash)} is one of the fixture's public vectors`);
+      assert.deepEqual(tx.witnesses, v.witness_entries.map((e) => ({ auth_data: H(e.auth_data), next: H(e.next) })));
+    }
+  }
+});
+
 
 test("RPC: a zone answer selects v0.4.1, keeps the zone, and decodes with v0.4.0's layouts", async (t) => {
   const methods = [];

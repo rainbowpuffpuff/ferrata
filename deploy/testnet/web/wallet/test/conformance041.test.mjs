@@ -2,8 +2,9 @@
 // in (LEZ #1168): SHA-256(KEYED_PREFIX || zone || message hash || next keys), the keyed domains at v0.4
 // (`/LEE/v0.4/KeyedMessage/Public/` + 2 zero bytes, `/LEE/v0.4/KeyedMessage/Privacy/` + 1 zero byte). The small
 // vectors below are copied from the LEZ source tests named in each test (zone [0; 32]); the zone-bound values for a
-// non-zero zone are computed from the v0.4.0 fixture (whose messages and next keys v0.4.1 keeps), as the vectors of
-// deploy/testnet/web/lez040-vectors's v0.4.1 mode will be (its own file, lez-v041-vectors.json, with its zone).
+// non-zero zone are computed here independently of the codec (plain SHA-256 over the prefix, zone, message hash and
+// next keys of the v0.4.0 fixture, whose messages and next keys v0.4.1 keeps). What LEZ v0.4.1's own crates
+// computed — its vectors file, lez-v041-vectors.json — is held to this wallet's code in test/vectors041.test.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
@@ -83,8 +84,9 @@ test('the zone sits between the keyed prefix and the message hash, and 32 bytes 
 });
 
 // The v0.4.0 fixture's messages and next key states are v0.4.1's (LEZ v0.4.1 changed only the signed value): the
-// zone-bound hashes below are computed from them for a fixed non-zero zone, as lez-v041-vectors.json will record for
-// its own. Until that fixture exists this part waits (the vectors tool needs LEZ's crates).
+// zone-bound hashes below are computed from them for a fixed non-zero zone, independently of the codec, and the
+// same three values are what LEZ v0.4.1's own crates recorded in lez-v041-vectors.json (test/vectors041.test.mjs
+// checks that file end to end; the `want` table here stays a hand-computed cross-check of it).
 const fixturePath = fileURLToPath(new URL('./fixtures/lez-v040-vectors.json', import.meta.url));
 const fixture = existsSync(fixturePath) ? JSON.parse(readFileSync(fixturePath, 'utf8')) : null;
 
