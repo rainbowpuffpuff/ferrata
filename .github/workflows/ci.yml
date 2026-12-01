@@ -1075,6 +1075,10 @@ jobs:
       # kept running and the deployer funded on it): those two departures held, nothing else changed (a local anvil).
       - name: The fork rehearsal's deploy driver on a local anvil (scripts/test_fork_deploy.py)
         run: TMPDIR="$RUNNER_TEMP" python3 -I scripts/test_fork_deploy.py
+      # The LEZ v0.4.1 redeploy's fork rehearsal (vault/script/fork-rehearsal-v041.sh) offline: the parameters it fills
+      # from the v0.4.1 round trip, deploy_core.py's pairing rule on them, the fixture's bindings (word 17 the prover).
+      - name: The v0.4.1 fork rehearsal's recipe, offline (scripts/test_fork_rehearsal_v041.py)
+        run: python3 -I scripts/test_fork_rehearsal_v041.py
 
   # The dependency policy (deny.toml) over every Rust workspace (scripts/deny_all.py): licences, bans and sources block,
   # and the workspaces that need the upstream sources (the root, cli, lez) must have passed, not been skipped (the trees
