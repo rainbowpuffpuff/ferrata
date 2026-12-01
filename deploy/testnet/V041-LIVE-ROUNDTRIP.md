@@ -24,7 +24,7 @@ comparison (the zone the redeploy recorded).
 ## 1. Before you start — deltas
 
 - The redeploy: **[V041-REDEPLOY.md](V041-REDEPLOY.md)** takes V040-REDEPLOY.md's place (the network goes from
-  v0.4.0-rc3 straight to v0.4.1). Do not start until its §2 gates pass (its `zone-bridge-v041` among them) and its §3.7
+  v0.4.0-rc3 straight to v0.4.1). Do not start until its §2 gates pass (its `roundtrip-v041` among them) and its §3.7
   is done — the attestation program's Sepolia instance initialised and its updater running, the vault deployed on
   Sepolia with the zone's configuration, the bridge's units active. What the redeploy must additionally leave behind,
   for §2.0 below: **the zone id of the chain it created**, which its §3.5 records (as

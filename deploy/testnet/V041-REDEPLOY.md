@@ -55,7 +55,7 @@ instance, transaction, or explorer link exists on v0.4.1.
 > `docs/port-v0.4.1.md` row C10). Its evidence is the local round trip over a v0.4.1 zone with real proofs, recorded
 > as [`e2e/runs/zone-bridge-v041/`](../../e2e/runs/zone-bridge-v041/README.md): four v0.4.1 sequencers on a Logos Blockchain 0.4.0 node, the v0.4.0 parser accepting every inscribed
 > block, the checkpoint proven by `checkpoint_b_lez040` and both releases accepted and paid by `FerrataVaultV040` on
-> a local anvil. §2.0’s `zone-bridge-v041` gate is that evidence made a hard gate: the record exists and its check
+> a local anvil. §2.0’s `roundtrip-v041` gate is that evidence made a hard gate: the record exists and its check
 > `python3 -I scripts/verify.py lez041-run-zone-bridge` passes — it does on this tree. The condition holds for a local
 > zone; the redeploy's own live round trip (§3.9) is its first test on the public chain.
 
@@ -133,21 +133,31 @@ git status --short                         # no uncommitted source/dependency/de
    `lez/lockfiles/v0.4.1.patch`), `guest-records` (the 15 LEZ program records of
    `lez/results/v0.4.1/ids-v0.4.1.tsv`, the v0.4.0 checkpoint guests’ and `release_31`’s — unchanged, §1’s table),
    `programs` (each staged site program is the recorded v0.4.1 build, no B1 bridge, no v0.4.0 build), `publisher-pins`
-   (`deploy.sh bundle`, `deploy-programs.sh` and the day-one kit pin v0.4.1’s programs on v0.4.1), `host-binaries`
-   (the host’s tools, `seqnet-fund` included, and a `ferrata` that prints v0.4.0’s typed initial key — the key form is
-   unchanged on v0.4.1 — and probes `getZoneId`), `bridge-binaries` (the attestor and `realblocks-crown` read
-   v0.4.0’s blocks — the layout a v0.4.1 zone’s blocks encode as; the rule programs and `release.bin` are the recorded
-   v0.4.0 builds), **`zone-bridge-v041`** (the record `e2e/runs/zone-bridge-v041/` of the round trip over a v0.4.1 zone
-   with real proofs exists and its check `python3 -I scripts/verify.py lez041-run-zone-bridge` passes: the evidence of
-   the kept checkpoint programs, §1’s box; it passes on this tree), `rule-b-accepted` (the v0.4.0 zone’s historical pre-F-1 record, unchanged), `post-f1-rehearsal`
-   (this redeploy’s vault and programs rehearsed on a Sepolia fork with the v0.4.1 zone round trip as its fixture,
-   in `vault/script/fork-rehearsal-v040-f1.sh`’s shape: the record `vault/results/fork-rehearsal-v041-f1/` — **not
+   (`deploy.sh bundle`, `deploy-programs.sh` and the day-one kit pin v0.4.1’s programs on v0.4.1, and the deploy
+   scripts refuse a program over LEZ v0.4.1’s loader caps before anything is planned or paid, LEZ #1165),
+   `host-binaries` (the host’s tools, `seqnet-fund` included, each a build a committed v0.4.1 record names
+   — `cli/results/v041-box-builds-*/SHA256SUMS` or `lez/results/v0.4.1/host-binaries.sha256`, the record’s own checks
+   with it — and a `ferrata` that prints v0.4.0’s typed initial key, the key form unchanged on v0.4.1), `bridge-binaries`
+   (the attestor and `realblocks-crown` read v0.4.0’s blocks — the layout a v0.4.1 zone’s blocks encode as; the rule
+   programs and `release.bin` are the recorded v0.4.0 builds), **`roundtrip-v041`** (the record
+   `e2e/runs/zone-bridge-v041/` of the round trip over a v0.4.1 zone with real proofs exists and its check
+   `python3 -I scripts/verify.py lez041-run-zone-bridge` passes: the evidence of the kept checkpoint programs, §1’s
+   box; it passes on this tree), `rule-b-accepted` (the
+   v0.4.0 zone’s historical pre-F-1 record, unchanged), `post-f1-rehearsal` (`deploy_core.py`’s v0.4.1 pairing —
+   `LEZ041_BRIDGES` holding v0.4.1’s bridge build, `LEZ040_BRIDGES` not widened — and this redeploy’s vault and
+   programs rehearsed on a Sepolia fork with the v0.4.1 zone round trip as its fixture, in
+   `vault/script/fork-rehearsal-v040-f1.sh`’s shape: the record `vault/results/fork-rehearsal-v041-f1/` — **not
    recorded yet, so this gate fails today too**; the v0.4.0 record `vault/results/fork-rehearsal-v040-f1/` is that
    redeploy’s, not this one’s), `private-attest` (the live driver’s private attestation applied on the tag’s zone: the
    record `e2e/runs/ci-sequencer-attest-v041/`, as the v0.4.0 redeploy’s gate reads
    `e2e/runs/ci-sequencer-attest-v040/` — not recorded yet either), `gas-drop` and `web` (as the v0.4.0 redeploy’s, on
-   this tree’s site). Tests:
-   `deploy/testnet/tests/test_v041_pins.py`. The items below say how to make each gate pass.
+   this tree’s site), and `zone-pins` (the site’s configuration pins this chain’s zone id, LEZ #1168:
+   `web-config.py`, run with stand-ins on v0.4.1, writes the wallet config’s `zoneId` from the host record
+   `/var/lib/ferrata/status/zone/zone-id.txt` — §3.5, recorded after genesis, and the zone id, not the genesis salt
+   beside it — refusing to write a config without it, and the wallet’s bundled client (`net.js`, `app.js`) reads that
+   key and pins it, refusing a network answering another zone before anything is signed; the gate names which half
+   is missing). Tests: `deploy/testnet/tests/test_v041_pins.py` and `deploy/testnet/tests/test_v041_gates.py`. The
+   items below say how to make each gate pass.
 
 1. **Selector/manifests/lockfiles and all program binaries.** `lez/scripts/lez-select.sh v0.4.1` must succeed. The 15
    v0.4.1 guest records exist (`lez/results/v0.4.1/image-ids.md`, §1’s table). Rebuild the reviewed tree with v0.4.1
@@ -156,8 +166,9 @@ git status --short                         # no uncommitted source/dependency/de
    `ferrata_holdings.bin` and `ferrata_consumer.bin` with their v0.4.1 sha256s; `deploy-programs.sh` gives the day-one
    kit that bridge and publishes it as `programs.json`’s `ferrata_bridge`; `lez/testnet04/day1.sh` checks v0.4.1’s ids;
    the site reads that entry and serves `idl/ferrata_bridge.idl.json` (`deploy/testnet/tests/test_v041_pins.py`,
-   `test_install_web.py`). On this tree those pins are not written yet (§6): the gates fail until they are, and no
-   artifact is approved for deployment before they pass. Verify, rather than trusting filenames:
+   `test_install_web.py`). On this tree those pins are written and §2.0’s `publisher-pins` gate passes; no artifact is
+   approved for deployment before the `programs` gate passes on the staged binaries. Verify, rather than trusting
+   filenames:
 
    ```sh
    lez/scripts/lez-select.sh v0.4.1 && test "$(lez/scripts/lez-select.sh --show)" = v0.4.1
@@ -197,7 +208,7 @@ git status --short                         # no uncommitted source/dependency/de
    all unchanged from v0.4.0). `ferrata_attestor` and `realblocks-crown` are the builds with `checkpoint/`’s cargo
    feature `lez-0-4-0` (`cargo build --release --locked --features lez-0-4-0 -p ferrata-attestor`, and `-p realblocks
    --bin realblocks-crown`); `install-bridge.sh` runs each once and refuses one that does not print `v0.4.0` — which
-   is what a v0.4.1 zone’s blocks encode as, so the refusal is right on v0.4.1 too. The `zone-bridge-v041` gate (§2.0)
+   is what a v0.4.1 zone’s blocks encode as, so the refusal is right on v0.4.1 too. The `roundtrip-v041` gate (§2.0)
    must pass: the round trip over a v0.4.1 zone with real proofs, recorded as `e2e/runs/zone-bridge-v041/`, its check
    `python3 -I scripts/verify.py lez041-run-zone-bridge` passing — the condition of §1’s box, which this tree meets. On
    v0.4.1, `install-bridge.sh` takes every artifact’s sha256 from the operator’s pins file (`FERRATA_BRIDGE_PINS`,
@@ -261,8 +272,9 @@ Expected: the exact commit, r0vm **3.1.0** (unchanged from v0.4.0), Bedrock **0.
 the release, through zone-sdk v0.2.1), all stages `done`, and recorded sums. On v0.4.1 the bundle carries §3.6’s three
 other programs (`ferrata_names`, `ferrata_msg`, `ferrata_msg_v2`, each checked against
 `lez/results/v0.4.1/ids-v0.4.1.tsv`) and the gated host artifacts (`ART_DIR`: `ferrata`, `ferrata-gasdrop`,
-`seqnet-fund`, `gasdrop.bin`) — the v0.4.1 ids in `deploy.sh bundle`’s pin list and the host-artifact branch for
-v0.4.1 are not written yet (§6); the gates fail until they are. The host builds its own `ferrata-day1`,
+`seqnet-fund`, `gasdrop.bin`) — `deploy.sh bundle` checks the seven programs against `lez/results/v0.4.1/ids-v0.4.1.tsv`,
+and its host-artifact branch refuses v0.4.1, naming the record, until a v0.4.1 build record of the host binaries
+exists (§6); the `host-binaries` gate fails until it does. The host builds its own `ferrata-day1`,
 `ferrata-updater` and `attest-monitor` from the bundled source (`build-ferrata`, with `lez-select.sh v0.4.1` applied
 by `provision.sh fetch`), and `ferrata-relayer` comes with the bridge binaries under the pins of §3.7. A selector,
 dependency, monitor, updater, or recursion-artifact failure stops the migration; restore service from §5 rather than
@@ -380,7 +392,7 @@ deployer’s key (after its dry run, which sends nothing); `ferrata-bridge-start
 the prover, which send on their own; `ferrata-bridge-lez-init --send` sends the bridge’s LEZ initialisation; the
 attestor signs, sending nothing.
 
-Only after §2’s bridge gates pass — **including `zone-bridge-v041`** — use the installer and a newly predicted vault
+Only after §2’s bridge gates pass — **including `roundtrip-v041`** — use the installer and a newly predicted vault
 address, following the v0.4.0 redeploy’s §3.7 throughout (the deployer check, the nonce prediction, the
 `--dry`-then-live Modal deployment, `FERRATA_CHECKPOINT_PROVER`, the watcher and relayer funding, the
 `ferrata-bridge-start --dry` gate with its `relayer_max_gas` report). `install-bridge.sh`, `ferrata-bridge-configure`
@@ -598,18 +610,16 @@ On this tree, several of them cannot pass yet; these are missing:
   `vault/results/fork-rehearsal-v040-f1/`, with the v0.4.1 zone round trip as its fixture) and
   `e2e/runs/ci-sequencer-attest-v041/` (CI’s `sequencer-attest-v041` job writes it; the job has never run on GitHub,
   below). Neither record exists; both gates fail until they do.
-- **The host’s install path and its tag-gated tools do not take v0.4.1 yet.** Those with a tag table of their own
-  refuse it outright (`ferrata-bridge-configure`, `ferrata-bridge-start`, `ferrata-bridge-identity`,
-  `ferrata-gasdrop-setup`, `ferrata-sweep-published`: each accepts v0.4.0-rc3 or v0.4.0 only); those that take the
-  tag from `lez-tag.sh` (which knows v0.4.1) have no v0.4.1 branch, so their v0.4.0 checks are skipped and their rc3
-  paths are taken: `install.sh` (the `payer.key.tag` markers and the gateway’s `FERRATA_LEZ_TAG` line are v0.4.0
-  only), `deploy.sh bundle` (v0.4.0’s seven program sha256s, the host artifacts gated on v0.4.0 only),
-  `deploy-programs.sh` (B1’s bridge and rc3’s ids on any tag but v0.4.0), `install-bridge.sh` (its v0.4.0 pin checks
-  and prover table are v0.4.0 only) and `install-web.sh`; beside them, `lez/testnet04/day1.sh` has no v0.4.1 ids,
-  `provision.sh`’s `install_host_art` runs on v0.4.0 only, and `web-config.py` has no v0.4.1 entry in `BRIDGE_KEY`,
-  writes v0.4.0’s node release and network label, reads v0.4.0’s catalogue record and refuses `--check` on a host
-  that is not on v0.4.0. The gateway is the exception (ported: it forwards `getZoneId` on v0.4.1). Each is what §2’s
-  `publisher-pins`, `programs` and `web` gates check; the gates fail until they are ported.
+- **The host’s install path and its tag-gated tools take v0.4.1.** `install.sh` (the host’s tag record, the
+  gateway’s `FERRATA_LEZ_TAG` line, the `payer.key.tag` markers), `deploy.sh bundle`, `deploy-programs.sh` (this
+  tree’s v0.4.1 bridge, not rc3’s B1, and the loader caps checked before anything is paid), `install-bridge.sh`,
+  `install-web.sh`, `provision.sh`, `lez/testnet04/day1.sh`, the tag-gated tools (`ferrata-bridge-configure`,
+  `-start`, `-identity`, `ferrata-gasdrop-setup`, `ferrata-sweep-published`) and `web-config.py`’s catalogue, node
+  release, network label and `--check` take the tag; `deploy/testnet/tests/test_v041_install_paths.py` holds each with
+  stand-ins, and §2.0’s `publisher-pins` and `gas-drop` gates pass on this tree. Two parts are left: `web-config.py`
+  does not write the wallet config’s `zoneId` from §3.5’s record yet (§2.0’s `zone-pins` gate fails on that half
+  until it does), and `deploy.sh bundle`, `provision.sh`’s fetch and `install_host_art` refuse v0.4.1 until a v0.4.1
+  build record of the host binaries exists (the next bullet).
 - **Host binaries and their records.** No v0.4.1 build record exists (v0.4.0’s are
   `cli/results/v040-box-builds-4/SHA256SUMS` and `lez/results/v0.4.0/host-binaries.sha256`; the gate reads the
   v0.4.1 ones as `cli/results/v041-box-builds-*/SHA256SUMS` or `lez/results/v0.4.1/host-binaries.sha256`): the
@@ -618,7 +628,9 @@ On this tree, several of them cannot pass yet; these are missing:
 - **The genesis salt and the zone id are recorded by no host script** (§3.5’s two files are the operator’s own; this
   tree’s zone scripts record them for their own runs), and `web-config.py` does not write the wallet’s `"zoneId"`:
   the clients can pin the zone (§3.5: the web wallet’s `zoneId`, `FERRATA_ZONE_ID`, the module’s `zone_id`) but on
-  this tree only by hand.
+  this tree only by hand. §2.0’s `zone-pins` gate checks that `web-config.py` writes the wallet’s `zoneId` from §3.5’s
+  zone-id record, refusing to write a config without it, and that the wallet’s client pins it: it fails on the
+  writer’s half until `web-config.py` does.
   LEZ’s own built-in program ids and the privacy circuit id are pinned nowhere either (§1): record `getProgramIds`
   after genesis, and measure from LEZ v0.4.1’s artifacts where a pin is wanted.
 - **A rehearsal of the host itself** (as the v0.4.0 redeploy’s §6 names for v0.4.0): the updater and monitor against

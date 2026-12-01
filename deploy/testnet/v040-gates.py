@@ -92,9 +92,13 @@ The exit status is 0 only when every gate passes; the network must not be moved 
   roundtrip-v041   e2e/runs/zone-bridge-v041/ exists and `python3 -I scripts/verify.py lez041-run-zone-bridge`
                    passes on it: the local round trip over a v0.4.1 zone with real proofs (the check is committed with
                    the record; until then the gate FAILs saying the record is missing)
-  zone-pins        the site's configuration can pin a v0.4.1 network's zone id and genesis salt (LEZ #1168): what
-                   web-config.py writes and the wallet's net.js/lez041.js read; if nothing in the tree can hold them
-                   yet, the gate FAILs naming the gap
+  zone-pins        the site's configuration pins a v0.4.1 network's zone id (LEZ #1168: the value every signature of the
+                   chain is bound to), in two halves the gate names when one is missing: web-config.py, run with
+                   stand-ins on v0.4.1, writes the wallet config's "zoneId" from the host record
+                   /var/lib/ferrata/status/zone/zone-id.txt (V041-REDEPLOY.md §3.5, recorded after genesis: the zone id,
+                   not the genesis salt beside it) and refuses to write a config without it; and the wallet's bundled
+                   client reads that key and pins it (app.js passes it to net.js's connect, which refuses a network
+                   answering another zone before anything is signed, run here against a stub sequencer)
 """
 import argparse
 import glob
@@ -1359,9 +1363,9 @@ def site_problems(root, t, by_name):
     return problems
 
 
-def gate_web(root, a):
+def gate_web(root, a, tag="v0.4.0"):
     if not a.web:
-        return "NOT CHECKED", "give --web TGZ (the v0.4.0 site archive)"
+        return "NOT CHECKED", f"give --web TGZ (the {tag} site archive)"
     try:
         with tarfile.open(a.web, "r:gz") as t:
             members = t.getmembers()
@@ -1718,53 +1722,200 @@ def gate_roundtrip_v041(root, a):
                     f"scripts/verify.py {ROUNDTRIP_V041_CHECK}")
 
 
-# The wallet's and the explorer's client files that read a served config (config.json): where a zone id or a genesis
-# salt pinned in the site's configuration would be read from it (net.js and lez041.js read the zone from the network
-# and are no readers of config.json, so their `net.zone` is not a pin's reader).
-SITE_CONFIG_READERS = (("wallet", ("app.js", "settings.js", "bridge.js", "inbox.js", "sw.js")),
-                       ("explorer/assets", ("programs.js", "ui.js", "registry.js")))
+# The wallet's zone pin (LEZ #1168: the zone every signature of the chain is bound to), in two halves the gate names
+# when one is missing. The writer's half is web-config.py — the script install-web.sh runs on the host — whose source
+# of the pin is V041-REDEPLOY.md §3.5's host record /var/lib/ferrata/status/zone/zone-id.txt (the zone id getZoneId
+# answers, recorded after genesis, with the genesis salt recorded beside it in the same directory and in the
+# sequencer's home: a writer that confuses them writes the salt, and the gate stages both to catch it). The reader's
+# half is the wallet's bundled client: app.js passes config.json's zoneId to net.js's connect, which refuses a network
+# answering another zone before anything is signed.
+ZONE_RECORD = "/var/lib/ferrata/status/zone/zone-id.txt"
+ZONE_STANDIN = "41" * 32   # a stand-in zone id, as getZoneId serves it (64 lower-case hex digits, no 0x)
+SALT_STANDIN = "27" * 32   # the genesis salt recorded beside it (and in the sequencer's home): another value entirely
+# The wallet's config as the bundle unpacks it (install-web.sh's stage), as the run finds it: no zone pin in it
+WALLET_CONFIG = '{"rpc": "/rpc"}\n'
+
+
+def web_config_zone_run(root, a, record):
+    """web-config.py itself, run offline on LEZ v0.4.1 over a stand-in site: (exit code, the wallet's config.json text
+    after the run, the output), or (None, None, why) when it could not run. The host's roots are moved under a
+    throwaway root (as the gas-drop gate moves them), the tree's program records are copied beside the script (it
+    reads them relative to its own place), the record directory holds §3.5's two files (RECORD is the zone-id.txt
+    text, or None with no record) and the sequencer home holds the salt the chain was created with, so a writer that
+    confuses the zone id with the salt writes SALT_STANDIN."""
+    r = tempfile.mkdtemp(prefix="v040-gates-zone-", dir=a.scratch)
+    try:
+        t = os.path.join(r, "tree")
+        script = os.path.join(t, "deploy/testnet/web-config.py")
+        os.makedirs(os.path.dirname(script))
+        text = read(root, "deploy/testnet/web-config.py")
+        for old in GASDROP_ROOTS:   # the host's roots, moved: the run reads and writes nothing outside the throwaway
+            text = text.replace(old, r + old)
+        with open(script, "w", encoding="utf-8") as f:
+            f.write(text)
+        for tag in ("v0.4.0", "v0.4.1"):   # the program records the script reads beside its own place
+            rel = f"lez/results/{tag}/ids-{tag}.tsv"
+            os.makedirs(os.path.dirname(os.path.join(t, rel)))
+            shutil.copy(os.path.join(root, rel), os.path.join(t, rel))
+        www = os.path.join(r, "www")   # the stand-in site: the wallet's config, and programs.json beside it
+        os.makedirs(os.path.join(www, "wallet"))
+        with open(os.path.join(www, "programs.json"), "w", encoding="utf-8") as f:
+            json.dump({"programs": {}, "instances": {}}, f)
+        with open(os.path.join(www, "wallet", "config.json"), "w", encoding="utf-8") as f:
+            f.write(WALLET_CONFIG)
+        os.makedirs(os.path.dirname(r + ZONE_RECORD))
+        if record is not None:
+            with open(r + ZONE_RECORD, "w", encoding="utf-8") as f:
+                f.write(record + "\n")
+        with open(os.path.join(os.path.dirname(r + ZONE_RECORD), "genesis-salt.txt"), "w", encoding="utf-8") as f:
+            f.write(SALT_STANDIN + "\n")
+        home = r + "/var/lib/ferrata/sequencer"
+        os.makedirs(home)
+        with open(os.path.join(home, "sequencer_config.json"), "w", encoding="utf-8") as f:
+            json.dump({"genesis": {"salt": SALT_STANDIN}}, f)
+        stage, served = os.path.join(r, "stage"), os.path.join(r, "served")   # the live configs, as rc3 leaves them
+        for d in (os.path.join(stage, "live-configs"), served):
+            os.makedirs(d)
+            with open(os.path.join(d, "wallet-config.json"), "w", encoding="utf-8") as f:
+                f.write(WALLET_CONFIG)
+        env = {k: v for k, v in os.environ.items() if not k.startswith("FERRATA_")}
+        env.update(FERRATA_LEZ_TAG="v0.4.1", FERRATA_LEZ_TAG_FILE=os.path.join(r, "etc/ferrata/lez-tag"))
+        code, out = run([sys.executable, "-I", "-B", script, www, "site.test", os.path.join(root, "deploy/testnet"),
+                         "100", stage, served], env=env, both=True, timeout=120)
+        with open(os.path.join(www, "wallet", "config.json"), encoding="utf-8") as f:
+            return code, f.read(), out
+    except OSError as e:
+        return None, None, f"{type(e).__name__}: {e}"
+    finally:
+        shutil.rmtree(r, ignore_errors=True)
+
+
+def zone_writer_problems(root, a):
+    """web-config.py's half of the zone pin, as web_config_zone_run runs it on LEZ v0.4.1: with the host record
+    present, the wallet config's zoneId is the record's zone id (not the genesis salt beside it, nor the salt of the
+    sequencer home); with the record missing, or holding no zone id, the run refuses and writes nothing. One problem
+    string naming the case, or None when the writer's half holds."""
+    for label, record in (("with the host record present", ZONE_STANDIN), ("without the host record", None),
+                         ("with a host record that holds no zone id", "not-a-zone-id")):
+        code, after, out = web_config_zone_run(root, a, record)
+        if code is None:
+            return f"web-config.py could not be run on LEZ v0.4.1 ({out})"
+        tail = " / ".join(l.strip() for l in (out or "").splitlines() if l.strip())[-240:]
+        try:
+            zone = json.loads(after).get("zoneId")
+        except (TypeError, ValueError):
+            zone = None
+        written = isinstance(zone, str) and re.fullmatch(r"(0x)?[0-9a-fA-F]{64}", zone.strip())
+        if record != ZONE_STANDIN:   # a missing or unusable record: no config may be written
+            if code == 0 or after != WALLET_CONFIG:
+                return (f"web-config.py on LEZ v0.4.1, {label}, writes the wallet's config anyway (exit {code}, zoneId "
+                        f"{zone!r}): it must refuse before any file is written rather than serve a config without its "
+                        f"zone pin ({tail})")
+            continue
+        if code != 0 or not written or zone.strip().lower().removeprefix("0x") != ZONE_STANDIN:
+            said = ("it wrote the genesis salt, not the zone id"
+                    if written and zone.strip().lower().removeprefix("0x") == SALT_STANDIN else f"exit {code}, zoneId {zone!r}")
+            return (f"web-config.py on LEZ v0.4.1 does not write the wallet config's zoneId from the host record "
+                    f"{ZONE_RECORD} (V041-REDEPLOY.md §3.5): {said}; the wallet's config would pin no zone, or the "
+                    f"wrong one ({tail})")
+    return None
+
+
+# The reader's half, run: net.js's connect against a stub sequencer (no network is contacted — fetch answers the
+# version and zone probes only, anything else fails). __ZONE__ is the zone the stub sequencer answers, __OTHER__ the
+# pin of another chain, __NET__ the wallet's net.js by file URL.
+ZONE_PIN_DRIVER = """\
+// v040-gates.py's zone-pins reader check: the wallet's net.js, run against a stub sequencer (no network).
+const ZONE = '__ZONE__', OTHER = '__OTHER__';
+globalThis.fetch = async (_url, init) => {
+  const req = JSON.parse(init.body);
+  const body = req.method === 'getZoneId' ? { result: ZONE }
+    : req.method === 'getSequencerStatus' ? { result: { state: 'online', height: 7 } }
+    : { error: { code: -32601, message: 'Method not found' } };
+  return new Response(JSON.stringify({ jsonrpc: '2.0', id: req.id, ...body }),
+    { status: 200, headers: { 'Content-Type': 'application/json' } });
+};
+const { connect } = await import('__NET__');
+const SEED = Uint8Array.from({ length: 64 }, (_, i) => i + 1);
+let bad = 0;
+const check = (ok, what) => { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ') + what); };
+{ // another chain than the pinned one (a re-genesis, a wrong endpoint): refused read-only, before anything is signed
+  const net = await connect('http://sequencer.test', { zoneId: OTHER });
+  const error = String(net.error ?? '');
+  check(net.readOnly === true && net.mismatch === true && error.includes(ZONE) && error.includes(OTHER)
+        && /another chain/.test(error), 'a network answering another zone than the pinned one is refused read-only, naming both zones');
+  let threw = null;
+  try { net.buildTransfer({}); } catch (e) { threw = e; }
+  check(threw !== null, 'nothing is signed once the network answers another zone than the pin');
+}
+{ // the pinned zone: the network is used, and a transfer is signed for it
+  const net = await connect('http://sequencer.test', { zoneId: ZONE });
+  const from = net.deriveAccount(SEED, '/0'), to = net.deriveAccount(SEED, '/1');
+  let tx = null;
+  try { tx = net.buildTransfer({ from, to: to.accountId, toKey: net.admissionKeyOf(to), amount: 1n, nonce: 0n, gasLimit: 1000n, maxFee: 5000n }); } catch (e) { }
+  check(net.version === 'v0.4.1' && net.readOnly === false && net.zone === ZONE && tx !== null,
+        'a network answering the pinned zone is signed for');
+}
+{ // a pin the client cannot read is refused, not guessed
+  let threw = null;
+  try { await connect('http://sequencer.test', { zoneId: 'not a zone' }); } catch (e) { threw = e; }
+  check(threw !== null && /zoneId is not a zone id/.test(String(threw?.message ?? threw)),
+        'a malformed zoneId is refused');
+}
+process.exit(bad ? 1 : 0);
+"""
+
+
+def zone_reader_problems(root, a):
+    """The wallet's half of the zone pin, as the bundled client holds it: app.js passes config.json's zoneId to net.js's
+    connect (the page reads the key at all), and connect — run here against a stub sequencer, no network contacted —
+    refuses a network whose getZoneId answers another zone before anything is signed, and refuses a pin it cannot
+    read. A list of problems (empty when the reader's half holds)."""
+    problems = []
+    if not re.search(r"connect\([\s\S]*?\bzoneId\s*:\s*cfg\.zoneId\b", read(root, "deploy/testnet/web/wallet/app.js")):
+        problems.append("wallet/app.js does not pass config.json's zoneId to net.js's connect: the page reads no zone "
+                        "pin, so a config web-config.py writes pins nothing")
+    node = shutil.which("node")
+    net_js = os.path.join(root, "deploy/testnet/web/wallet/net.js")
+    if not node:
+        return problems + ["node is not available here: the wallet's net.js cannot be run to check the zone pin"]
+    if not os.path.isfile(net_js):
+        return problems + ["no deploy/testnet/web/wallet/net.js: the wallet's bundled client cannot be run"]
+    d = tempfile.mkdtemp(prefix="v040-gates-zone-reader-", dir=a.scratch)
+    try:
+        driver = os.path.join(d, "zone-pin.mjs")
+        with open(driver, "w", encoding="utf-8") as f:
+            f.write(ZONE_PIN_DRIVER.replace("__ZONE__", ZONE_STANDIN).replace("__OTHER__", SALT_STANDIN)
+                    .replace("__NET__", pathlib.Path(os.path.abspath(net_js)).as_uri()))
+        code, out = run([node, driver], timeout=120, both=True)
+        if code != 0:
+            tail = [l.strip() for l in (out or "").splitlines() if l.strip()][-4:]
+            problems.append("the wallet's net.js does not pin the configured zone: "
+                            + (" / ".join(tail) or f"exit {code}"))
+        return problems
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
 
 
 def gate_zone_pins(root, a):
-    """Can the site's configuration pin a v0.4.1 network's zone id and genesis salt (LEZ #1168: the value every
-    signature of the chain is bound to, and the salt its chain was created with)? What could hold them: a key of a
-    served config (wallet/config.json, explorer/config.json) that a bundled client reads from the config object, and
-    deploy/testnet/web-config.py knowing the tag at all. The wallet's net.js reads the zone from the network
-    (getZoneId, through the gateway) and takes none from its configuration, and web-config.py refuses LEZ v0.4.1
-    outright, so today nothing in the tree can hold them: the gate reports the gap instead of passing."""
+    """Can the site's configuration pin a v0.4.1 network's zone id (LEZ #1168: the value every signature of the chain
+    is bound to, so a re-genesis or a wrong endpoint is refused rather than signed for)? Two halves, each named when
+    missing: the writer (deploy/testnet/web-config.py, which install-web.sh runs on the host) writes the wallet
+    config's "zoneId" from the host record /var/lib/ferrata/status/zone/zone-id.txt (V041-REDEPLOY.md §3.5 records it
+    after genesis; the zone id, not the genesis salt beside it), refusing to write a config without it; the reader
+    (the wallet's bundled client) reads that key and pins it. The wallet's net.js/lez041.js read the zone from the
+    network too (getZoneId); the pin is what makes another chain's answer a refusal."""
     problems = []
-    text = read(root, "deploy/testnet/web-config.py")
-    if not re.search(r"\bv0\.4\.1\b", text):
-        problems.append("deploy/testnet/web-config.py does not know LEZ v0.4.1 (its tag table names v0.4.0-rc3 and "
-                        "v0.4.0 only): it refuses to configure a v0.4.1 network's site")
-    web = os.path.join(root, "deploy/testnet/web")
-    holders = []
-    for rel in ("wallet/config.json", "explorer/config.json"):
-        try:
-            with open(os.path.join(web, rel), encoding="utf-8") as f:
-                cfg = json.load(f)
-        except (OSError, ValueError):
-            continue
-        # a key that could pin a chain's zone or its genesis salt (not the messaging module's key salt)
-        for k in sorted(k for k in (cfg if isinstance(cfg, dict) else {}) if "zone" in k.lower() or "genesis" in k.lower()):
-            readers = []
-            for d, names in SITE_CONFIG_READERS:
-                for n in names:
-                    p = os.path.join(web, d, n)
-                    if os.path.isfile(p) and re.search(rf"[\w$]+\.{re.escape(k)}\b", open(p, encoding="utf-8").read()):
-                        readers.append(f"{d}/{n}")
-            if readers:
-                holders.append(f"{rel}'s {k!r} (read by {', '.join(readers)})")
-    if not holders:
-        problems.append("nothing in the site's configuration can hold a v0.4.1 network's zone id or genesis salt: the "
-                        "wallet's and the explorer's config.json carry no such key, and the wallet's net.js/lez041.js "
-                        "read the zone from the network (getZoneId) and take none from the configuration; the "
-                        "redeploy needs a place to pin the new chain's zone id and the genesis salt its chain was "
-                        "created with (or a recorded decision that the site reads the zone from the network and the "
-                        "salt stays with the host's records: checkpoint/attestor/zone-lib.sh zl_home_genesis_salt)")
+    why = zone_writer_problems(root, a)
+    if why:
+        problems.append(why)
+    problems += zone_reader_problems(root, a)
     if problems:
         return "FAIL", "; ".join(problems)
-    return "PASS", "the site's configuration can pin a v0.4.1 network's zone id and genesis salt: " + "; ".join(holders)
+    return "PASS", ("web-config.py writes the wallet config's zoneId from the host record "
+                    "/var/lib/ferrata/status/zone/zone-id.txt (refusing to write a config without it), and the "
+                    "wallet's net.js/app.js read that key and pin it (a network answering another zone is refused "
+                    "read-only, before anything is signed)")
 
 
 GATES_V041 = (("selector", lambda root, a: gate_selector(root, a, "v0.4.1")),
@@ -1777,7 +1928,7 @@ GATES_V041 = (("selector", lambda root, a: gate_selector(root, a, "v0.4.1")),
               ("post-f1-rehearsal", gate_post_f1_rehearsal_041),
               ("private-attest", gate_private_attest_041),
               ("gas-drop", gate_gas_drop_041),
-              ("web", gate_web),
+              ("web", lambda root, a: gate_web(root, a, "v0.4.1")),
               ("roundtrip-v041", gate_roundtrip_v041),
               ("zone-pins", gate_zone_pins))
 
@@ -1804,22 +1955,27 @@ def main():
                     choices=[name for name, _ in GATES] + [name for name, _ in GATES_V041 if name not in dict(GATES)],
                     help="check only this gate (repeatable): deploy.sh bundle runs --only host-binaries")
     a = ap.parse_args()
-    a.scratch = os.path.join(a.root, ".scratch")   # the throwaway seed file only; never /tmp
-    os.makedirs(a.scratch, exist_ok=True)
+    # the throwaway files, never under /tmp: each run's own folder in .scratch/, removed at the end, so two runs on one
+    # tree at once (a test suite's, an operator's) never share a stand-in, a log or a copied record
+    os.makedirs(os.path.join(a.root, ".scratch"), exist_ok=True)
     gates = GATES if a.tag == "v0.4.0" else GATES_V041
     unknown = [n for n in (a.only or []) if n not in dict(gates)]
     if unknown:   # as argparse refuses an unknown --only: a gate of the other mode's table is not one of this run's
         ap.error(f"--only {', '.join(unknown)}: not a gate of the {a.tag} mode (its gates: "
                  f"{', '.join(dict(gates))})")
     results = []
-    for name, gate in gates:
-        if a.only and name not in a.only:
-            continue
-        try:
-            status, detail = gate(a.root, a)
-        except Exception as e:   # one gate's crash is that gate's FAIL; the others still report
-            status, detail = "FAIL", f"the gate did not finish: {type(e).__name__}: {e}"
-        results.append({"gate": name, "status": status, "detail": detail})
+    a.scratch = tempfile.mkdtemp(prefix="v040-gates-run-", dir=os.path.join(a.root, ".scratch"))
+    try:
+        for name, gate in gates:
+            if a.only and name not in a.only:
+                continue
+            try:
+                status, detail = gate(a.root, a)
+            except Exception as e:   # one gate's crash is that gate's FAIL; the others still report
+                status, detail = "FAIL", f"the gate did not finish: {type(e).__name__}: {e}"
+            results.append({"gate": name, "status": status, "detail": detail})
+    finally:
+        shutil.rmtree(a.scratch, ignore_errors=True)
     if a.json:
         print(json.dumps(results, indent=1))
     else:

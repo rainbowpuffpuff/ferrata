@@ -10,7 +10,9 @@ v0.4.1 records, the records it does not have yet, tampered copies, and the v0.4.
   rehearsal, CI's v0.4.1 attest record, the gas-drop setup's tag, the v0.4.1 round trip, the site's zone pins).
 - Tampered trees: a v0.4.0 id where a v0.4.1 one belongs (deploy_core.py's LEZ041_BRIDGES, the v0.4.1 record's
   bridge row, a rehearsal configuration naming v0.4.0's bridge), a widened v0.4.0 pairing set, a loader-cap guard
-  removed or left inert, a round-trip record that is only a directory, and a zone pin no client reads.
+  removed or left inert, a round-trip record that is only a directory, and the zone pin's halves apart: a
+  web-config.py that writes the key from somewhere else than §3.5's host record (or serves a config without it), and
+  a wallet client that reads the key but never compares it (or a page that never passes it).
 - Without --tag (and with --tag v0.4.0) the script's output and exit status are what they are today, gate for gate.
 Nothing leaves this machine, nothing runs `aws`, scratch stays in .scratch/.
 """
@@ -37,6 +39,11 @@ def tsv(tag):
         c = line.split("\t")
         out[c[0]] = (c[1], c[2])
     return out
+
+
+# Whether this tree's web-config.py writes the wallet config's zoneId yet (its v0.4.1 pin's writer): the zone-pins gate
+# passes once it does, and the as-of-today expectations follow it.
+ZONE_WRITER = "zoneId" in (ROOT / "deploy/testnet/web-config.py").read_text()
 
 
 class Temporary(unittest.TestCase):
@@ -87,11 +94,13 @@ class ThisTree(Temporary):
         rc, g = self.gates(ROOT)
         self.assertEqual(rc, 1)
         # the host scripts' v0.4.1 mode (publisher-pins, gas-drop) and the round trip's record (roundtrip-v041) are in
-        for name in ("selector", "guest-records", "rule-b-accepted", "publisher-pins", "gas-drop", "roundtrip-v041"):
+        passing = ("selector", "guest-records", "rule-b-accepted", "publisher-pins", "gas-drop", "roundtrip-v041") \
+            + (("zone-pins",) if ZONE_WRITER else ())
+        for name in passing:
             self.assertEqual(g[name][0], "PASS", (name, g[name]))
         for name in ("programs", "host-binaries", "bridge-binaries", "web"):
             self.assertEqual(g[name][0], "NOT CHECKED", (name, g[name]))
-        for name in ("post-f1-rehearsal", "private-attest", "zone-pins"):
+        for name in ("post-f1-rehearsal", "private-attest") + (() if ZONE_WRITER else ("zone-pins",)):
             self.assertEqual(g[name][0], "FAIL", (name, g[name]))
         self.assertEqual(sorted(g), sorted(("selector", "guest-records", "programs", "publisher-pins", "host-binaries",
                                             "bridge-binaries", "rule-b-accepted", "post-f1-rehearsal",
@@ -103,7 +112,12 @@ class ThisTree(Temporary):
         self.assertIn("no v0.4.1 fork rehearsal recorded", g["post-f1-rehearsal"][1])
         self.assertNotIn("LEZ040_BRIDGES", g["post-f1-rehearsal"][1])    # the pairing itself passes
         self.assertIn("no e2e/runs/ci-sequencer-attest-v041/", g["private-attest"][1])
-        self.assertIn("nothing in the site's configuration can hold", g["zone-pins"][1])
+        if not ZONE_WRITER:   # the writer's half: web-config.py does not write the wallet config's zoneId yet
+            self.assertIn("web-config.py on LEZ v0.4.1 does not write the wallet config's zoneId from the host record",
+                          g["zone-pins"][1])
+            self.assertIn("/var/lib/ferrata/status/zone/zone-id.txt", g["zone-pins"][1])
+            self.assertNotIn("net.js does not pin", g["zone-pins"][1])
+            self.assertNotIn("app.js does not pass", g["zone-pins"][1])
 
     def test_the_gate_table_and_the_v040_only_flags(self):
         """The v0.4.1 mode keeps every v0.4.0 gate name and adds roundtrip-v041 and zone-pins; --only of a v0.4.1-only
@@ -430,42 +444,136 @@ class GasDrop(Temporary):
 
 
 class ZonePins(Temporary):
-    """zone-pins: nothing in the site's configuration can hold a v0.4.1 network's zone id or genesis salt today; the
-    gate names the gap, and passes once a served config carries a key a bundled client reads."""
+    """zone-pins: the site's zone pin in two halves, each failed alone — web-config.py writing the wallet config's
+    zoneId from §3.5's host record /var/lib/ferrata/status/zone/zone-id.txt (refusing to write a config without it,
+    and the zone id, not the genesis salt beside it), and the wallet's bundled client reading and pinning that key
+    (app.js passes it to net.js's connect, which refuses a network answering another zone). Today only the writer's
+    half is missing (web-config.py has no v0.4.1 entry); the halves are taken apart with stand-ins and tampered
+    copies, no network contacted (the reader runs against a stub sequencer)."""
 
-    def test_this_tree(self):
+    # A stand-in web-config.py ported to v0.4.1 as the gate holds the port: the zone id from the host record, refused
+    # (nothing written) without a record or with one that holds no zone id. The host's roots in it are moved under the
+    # gate's throwaway root before it runs, as they are in the real script.
+    WRITER = ('#!/usr/bin/env python3\n'
+              'import json, os, re, sys\n'
+              'www = sys.argv[1]\n'
+              'tag = os.environ.get("FERRATA_LEZ_TAG", "")\n'
+              'if tag != "v0.4.1":\n'
+              '    sys.exit(f"FERRATA_LEZ_TAG must be v0.4.1 (got {tag!r}); nothing written")\n'
+              'record = "/var/lib/ferrata/status/zone/zone-id.txt"\n'
+              'if not os.path.exists(record):\n'
+              '    sys.exit(f"no {record}: the zone pin cannot be written; nothing written")\n'
+              'zone = open(record).read().strip()\n'
+              'if not re.fullmatch(r"(0x)?[0-9a-fA-F]{64}", zone):\n'
+              '    sys.exit(f"{record} holds no zone id; nothing written")\n'
+              'w = os.path.join(www, "wallet", "config.json")\n'
+              'c = json.load(open(w))\n'
+              'c["zoneId"] = zone\n'
+              'tmp = w + ".tmp"\n'
+              'json.dump(c, open(tmp, "w"), indent=2)\n'
+              'os.replace(tmp, w)\n')
+
+    def wallet_tree(self):
+        """A tree with the files both halves read: web-config.py and the records (self.tree), and the wallet's
+        bundled client (app.js and net.js with the modules it imports)."""
+        t = self.tree()
+        w = t / "deploy/testnet/web/wallet"
+        (w / "vendor").mkdir(parents=True)
+        for rel in ("app.js", "net.js", "lez.js", "lez040.js", "lez041.js"):
+            shutil.copy(ROOT / "deploy/testnet/web/wallet" / rel, w / rel)
+        shutil.copy(ROOT / "deploy/testnet/web/wallet/vendor/noble.js", w / "vendor/noble.js")
+        return t
+
+    def test_this_tree_fails_on_the_writer_s_half_only(self):
         _, g = self.gates(ROOT, "--only", "zone-pins")
+        if ZONE_WRITER:   # web-config.py writes the pin now: both halves are in, the gate passes
+            self.assertEqual(g["zone-pins"][0], "PASS", g["zone-pins"])
+            return
         self.assertEqual(g["zone-pins"][0], "FAIL")
-        self.assertIn("nothing in the site's configuration can hold", g["zone-pins"][1])
-        self.assertIn("getZoneId", g["zone-pins"][1])
+        self.assertIn("web-config.py on LEZ v0.4.1 does not write the wallet config's zoneId from the host record",
+                      g["zone-pins"][1])
+        self.assertIn("/var/lib/ferrata/status/zone/zone-id.txt", g["zone-pins"][1])
+        self.assertNotIn("net.js does not pin", g["zone-pins"][1])   # the reader's half is not the gap
+        self.assertNotIn("app.js does not pass", g["zone-pins"][1])
 
-    def test_the_two_gaps_apart(self):
-        t = self.tree()
-        cfg = t / "deploy/testnet/web-config.py"
-        text = cfg.read_text()
-        taught = text.replace('"v0.4.0-rc3", "v0.4.0"', '"v0.4.0-rc3", "v0.4.0", "v0.4.1"')
-        self.assertNotEqual(taught, text)
-        cfg.write_text(taught)
-        _, g = self.gates(t, "--only", "zone-pins")
-        self.assertEqual(g["zone-pins"][0], "FAIL")
-        self.assertNotIn("does not know LEZ v0.4.1", g["zone-pins"][1])
-        self.assertIn("nothing in the site's configuration can hold", g["zone-pins"][1])
-
-    def test_a_config_key_a_client_reads(self):
-        t = self.tree()
-        for rel in ("wallet/config.json", "wallet/app.js"):
-            (t / "deploy/testnet/web" / rel).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy(ROOT / "deploy/testnet/web" / rel, t / "deploy/testnet/web" / rel)
-        cfg = t / "deploy/testnet/web/wallet/config.json"
-        doc = json.loads(cfg.read_text())
-        doc["zoneId"] = "0x" + "12" * 32   # the chain's zone, pinned where the site is configured
-        cfg.write_text(json.dumps(doc, indent=2))
-        app = t / "deploy/testnet/web/wallet/app.js"
-        app.write_text(app.read_text() + "\nif (cfg.zoneId) console.log(cfg.zoneId);\n")
-        # web-config.py knows v0.4.1 since the host scripts' port, so the served key a client reads is enough here
+    def test_a_writer_and_a_reader_pass(self):
+        t = self.wallet_tree()
+        (t / "deploy/testnet/web-config.py").write_text(self.WRITER)
         _, g = self.gates(t, "--only", "zone-pins")
         self.assertEqual(g["zone-pins"], ("PASS", g["zone-pins"][1]), g["zone-pins"])
-        self.assertIn("wallet/config.json's 'zoneId' (read by wallet/app.js)", g["zone-pins"][1])
+        self.assertIn("writes the wallet config's zoneId from the host record", g["zone-pins"][1])
+        self.assertIn("net.js/app.js read that key and pin it", g["zone-pins"][1])
+
+    def test_a_writer_that_takes_the_key_from_somewhere_else(self):
+        """A writer that writes the key but not from the host record: the genesis salt recorded beside the zone id
+        (or in the sequencer's home, which §3.5's salt command reads), or a constant — each is refused, the salt by
+        name."""
+        t = self.wallet_tree()
+        cfg = t / "deploy/testnet/web-config.py"
+        for change, said in ((self.WRITER.replace('zone-id.txt"', 'genesis-salt.txt"'), "it wrote the genesis salt"),
+                             (self.WRITER.replace('record = "/var/lib/ferrata/status/zone/zone-id.txt"',
+                                                  'record = "/var/lib/ferrata/sequencer/sequencer_config.json"\n'
+                                                  'zone = json.load(open(record))["genesis"]["salt"]').replace(
+                                  'zone = open(record).read().strip()\n', ''),
+                              "it wrote the genesis salt"),
+                             (self.WRITER.replace('zone = open(record).read().strip()', 'zone = "30" * 32'),
+                              "does not write the wallet config's zoneId from the host record")):
+            with self.subTest(change=said):
+                cfg.write_text(change)
+                _, g = self.gates(t, "--only", "zone-pins")
+                self.assertEqual(g["zone-pins"][0], "FAIL", g["zone-pins"])
+                self.assertIn(said, g["zone-pins"][1])
+                self.assertNotIn("net.js does not pin", g["zone-pins"][1])   # the writer's half alone is named
+
+    def test_a_writer_that_serves_a_config_without_the_pin(self):
+        """Without the host record (or with one that holds no zone id), a writer must refuse before any file is
+        written; one that writes the config anyway — with no zoneId, or copying a malformed record through — is
+        refused."""
+        t = self.wallet_tree()
+        cfg = t / "deploy/testnet/web-config.py"
+        no_refusal = self.WRITER.replace(
+            'if not os.path.exists(record):\n'
+            '    sys.exit(f"no {record}: the zone pin cannot be written; nothing written")\n'
+            'zone = open(record).read().strip()\n'
+            'if not re.fullmatch(r"(0x)?[0-9a-fA-F]{64}", zone):\n'
+            '    sys.exit(f"{record} holds no zone id; nothing written")\n',
+            'zone = open(record).read().strip() if os.path.exists(record) else None\n')
+        for change in (no_refusal, self.WRITER.replace(
+                'if not re.fullmatch(r"(0x)?[0-9a-fA-F]{64}", zone):\n'
+                '    sys.exit(f"{record} holds no zone id; nothing written")\n', '')):
+            with self.subTest(change=change[:40]):
+                cfg.write_text(change)
+                _, g = self.gates(t, "--only", "zone-pins")
+                self.assertEqual(g["zone-pins"][0], "FAIL", g["zone-pins"])
+                self.assertIn("writes the wallet's config anyway", g["zone-pins"][1])
+                self.assertIn("must refuse before any file is written", g["zone-pins"][1])
+
+    def test_a_reader_that_reads_the_key_but_never_compares_it(self):
+        t = self.wallet_tree()
+        (t / "deploy/testnet/web-config.py").write_text(self.WRITER)
+        net = t / "deploy/testnet/web/wallet/net.js"
+        text = net.read_text()
+        never = text.replace("&& !rc3.equalBytes(answeredZone(answered), pin);", "&& false;")
+        self.assertNotEqual(never, text)
+        net.write_text(never)
+        _, g = self.gates(t, "--only", "zone-pins")
+        self.assertEqual(g["zone-pins"][0], "FAIL")
+        self.assertIn("the wallet's net.js does not pin the configured zone", g["zone-pins"][1])
+        self.assertIn("another zone than the pinned one", g["zone-pins"][1])
+        self.assertNotIn("web-config.py on LEZ v0.4.1 does not write", g["zone-pins"][1])   # the writer's half passed
+
+    def test_a_page_that_never_passes_the_key_to_connect(self):
+        t = self.wallet_tree()
+        (t / "deploy/testnet/web-config.py").write_text(self.WRITER)
+        app = t / "deploy/testnet/web/wallet/app.js"
+        text = app.read_text()
+        no_pass = text.replace(", zoneId: cfg.zoneId", "")
+        self.assertNotEqual(no_pass, text)
+        app.write_text(no_pass)
+        _, g = self.gates(t, "--only", "zone-pins")
+        self.assertEqual(g["zone-pins"][0], "FAIL")
+        self.assertIn("wallet/app.js does not pass config.json's zoneId to net.js's connect", g["zone-pins"][1])
+        self.assertNotIn("web-config.py on LEZ v0.4.1 does not write", g["zone-pins"][1])
 
 
 class PrivateAttest(Temporary):
