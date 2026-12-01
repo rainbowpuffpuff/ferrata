@@ -1,0 +1,45 @@
+[package]
+name = "fidelity-lez-0-4-1"
+version = "0.1.0"
+description = "Host-only: checkpoint-core's LEZ v0.4.0 block parser (v0.4.1 keeps the encoding), differential against LEZ v0.4.1's own block decoder; and ci_zone_041, the zone side of CI's round trip on LEZ v0.4.1"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+checkpoint-core = { path = "../crates/checkpoint-core", features = ["std", "lez-0-4-0"] }
+# LEZ v0.4.1 (tag clone 34782113, read-only), by path: its `Block` and the decoder its sequencer reads inscriptions
+# with. `common` pulls in zone-sdk (v0.2.1, as LEZ v0.4.1's Cargo.toml line 234 pins it) and the Bedrock node
+# (Logos Blockchain 0.4.0, its lockfile's tag), which is why this crate is apart from checkpoint/fidelity.
+common = { path = "../../../upstream/lez-v0.4.1/lez/common" }
+# LEZ's own types of a block's visible calls (lez_calls), as `common` uses them.
+lee_core = { path = "../../../upstream/lez-v0.4.1/lee/state_machine/core", features = ["host"] }
+borsh = "1"
+hex = "0.4"
+# ci_zone_041 (src/bin): the test committee's inscription and attestations.
+attestor-core = { path = "../crates/attestor-core" }
+ed25519-dalek = { version = "2.2.0", default-features = false }
+anyhow = "1"
+serde_json = "1"
+
+[dev-dependencies]
+# (none: the tests build the corpora from checkpoint-core's and fidelity-lez-0-4-0's data; the synthetic
+# private-transaction shapes stay in the 0-4-0 crate's tests, which build them with LEZ's own types)
+
+# A workspace of its own (as checkpoint/fidelity-lez-0-4-0): no lockfile is committed — the first build generates it,
+# resolving the LEZ crates as LEZ v0.4.1's own build resolves them (its workspace pins, which the path dependencies
+# inherit); checkpoint/'s lockfile is left as it is. Builds keep to checkpoint/target, as the 0-4-0 crate's
+# .cargo/config.toml does, by taking their target directory on the command line:
+#   CARGO_TARGET_DIR=../target cargo build --release --bin ci_zone_041     (the first build writes Cargo.lock)
+#   CARGO_TARGET_DIR=../target cargo test --release
+[workspace]
+resolver = "2"
+
+[profile.test]
+opt-level = 3
+
+# LEZ v0.4.1's own patches (its Cargo.toml, the same three as v0.4.0's), so its crates build as LEZ builds them.
+[patch.crates-io]
+keccak = { git = "https://github.com/logos-blockchain/sponges", rev = "3a56e99771beedf04946eab21a4a62adc2951377" }
+curve25519-dalek = { git = "https://github.com/risc0/curve25519-dalek", rev = "385adda1fa3b66d9aaa8b8fcc99ddc324d33ba32" }
+crypto-bigint = { git = "https://github.com/risc0/RustCrypto-crypto-bigint", rev = "3ab63a6f1048833f7047d5a50532e4a4cc789384" }
