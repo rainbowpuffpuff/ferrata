@@ -11,10 +11,12 @@ use std::{
 
 use fee_core::BlockFeeSummary;
 use ferrata_lez_wire::{attest::Attestation, Message};
-#[cfg(feature = "lez-040")]
-use lee::test_utils::{privacy_witness_for, TestSigner};
+#[cfg(all(feature = "lez-040", not(feature = "lez-041")))]
+use lee::test_utils::privacy_witness_for;
 #[cfg(feature = "lez-041")]
 use lee::test_utils::privacy_witness_for_zone;
+#[cfg(feature = "lez-040")]
+use lee::test_utils::TestSigner;
 use lee::{
     privacy_preserving_transaction::{circuit::ProgramCatalog, Message as PrivateMessage, WitnessSet},
     test_utils::{no_seal, update_witness, TestPrivateKeys},
