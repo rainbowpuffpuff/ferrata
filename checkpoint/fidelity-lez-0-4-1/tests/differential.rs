@@ -37,7 +37,7 @@ fn corpus() -> Vec<(String, Vec<u8>)> {
     let mut all: Vec<(String, Vec<u8>)> =
         four_key_blocks().into_iter().enumerate().map(|(i, b)| (format!("four-key block {}", i + 1), b)).collect();
     all.extend(
-        attest_run_blocks().into_iter().enumerate().map(|(i, b)| (format!("attest-run block #{i}"), b)).collect(),
+        attest_run_blocks().into_iter().enumerate().map(|(i, b)| (format!("attest-run block #{i}"), b)),
     );
     all
 }

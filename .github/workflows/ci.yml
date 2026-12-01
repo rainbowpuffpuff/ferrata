@@ -821,6 +821,12 @@ jobs:
         run: lez/scripts/guest-ids.sh --tag v0.4.1 --out "$RUNNER_TEMP/lez-041-ids" && cat "$RUNNER_TEMP/lez-041-ids/ids.tsv"
       - name: The image ids as recorded (lez/results/v0.4.1/ids-v0.4.1.tsv)
         run: diff lez/results/v0.4.1/ids-v0.4.1.tsv "$RUNNER_TEMP/lez-041-ids/ids.tsv"
+      # checkpoint-core's v0.4.0 parser against LEZ v0.4.1's own block decoder (its own workspace: LEZ v0.4.1's pruned
+      # lockfile, Rust 1.98.1), and ci_zone_041's tests; as the v0.4.0 crate's step above, run so far on the build box.
+      - name: checkpoint-core's v0.4.0 parser against LEZ v0.4.1's decoder (checkpoint/fidelity-lez-0-4-1)
+        timeout-minutes: 45
+        working-directory: checkpoint/fidelity-lez-0-4-1
+        run: cargo test --release --locked
 
   # The names program of the test network (names/README.md; scripts/ci/names.sh): its wire crate's tests, the harness
   # suites tests/names.rs and tests/names_review.rs (feature `names`, listed as feature-gated in the shard map, so run

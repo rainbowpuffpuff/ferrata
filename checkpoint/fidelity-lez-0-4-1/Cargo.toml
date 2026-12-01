@@ -26,13 +26,14 @@ serde_json = "1"
 # (none: the tests build the corpora from checkpoint-core's and fidelity-lez-0-4-0's data; the synthetic
 # private-transaction shapes stay in the 0-4-0 crate's tests, which build them with LEZ's own types)
 
-# A workspace of its own (as checkpoint/fidelity-lez-0-4-0): no lockfile is committed — the first build generates it,
-# resolving the LEZ crates as LEZ v0.4.1's own build resolves them (its workspace pins, which the path dependencies
-# inherit); checkpoint/'s lockfile is left as it is. Its builds stay in checkpoint/target, as the 0-4-0 crate's
-# .cargo/config.toml does (target-dir = "../target"; without it a plain `cargo test` here would write an unignored
-# target/ inside this directory):
-#   cargo build --release --bin ci_zone_041     (the first build writes Cargo.lock)
-#   cargo test --release
+# A workspace of its own (as checkpoint/fidelity-lez-0-4-0): its lockfile is LEZ v0.4.1's, pruned to what this crate
+# uses (cargo, from a copy of upstream/lez-v0.4.1/Cargo.lock), so the LEZ crates resolve as LEZ's own build resolves
+# them. A lockfile resolved afresh does not build: LEZ's workspace denies warnings, and a newer generic-array deprecates
+# a method lee_core calls. checkpoint/'s lockfile is left as it is. Its builds stay in checkpoint/target, as the 0-4-0
+# crate's .cargo/config.toml does (target-dir = "../target"; without it a plain `cargo test` here would write an
+# unignored target/ inside this directory):
+#   cargo build --release --locked --bin ci_zone_041
+#   cargo test --release --locked
 [workspace]
 resolver = "2"
 
