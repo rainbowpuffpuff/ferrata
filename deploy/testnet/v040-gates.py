@@ -1712,7 +1712,7 @@ def gate_roundtrip_v041(root, a):
                         "LEZ v0.4.1, its record carrying the chain's zone id and genesis salt, LEZ #1168) has not been "
                         "run and recorded; the redeploy is not ready without it (the v0.4.0 record "
                         "e2e/runs/zone-bridge-v040 is a v0.4.0 zone's)")
-    code, out = run([sys.executable, "-I", os.path.join(root, "scripts/verify.py"), ROUNDTRIP_V041_CHECK],
+    code, out = run([sys.executable, "-I", "-B", os.path.join(root, "scripts/verify.py"), ROUNDTRIP_V041_CHECK],
                     timeout=900, both=True, cwd=root)
     if code != 0:
         tail = [ln for ln in (out or "").splitlines() if ln.strip()][-3:]

@@ -177,7 +177,7 @@ git status --short                         # no uncommitted source/dependency/de
    for f in ferrata_lez ferrata_bridge ferrata_holdings ferrata_consumer; do   # v0.4.1's bridge guest: ferrata_bridge (0xb6cafbf7…)
      test -s "$PROGRAMS_DIR/$f.bin" && r0vm --elf "$PROGRAMS_DIR/$f.bin" --id
    done
-   python3 -I lez/scripts/load-limits.py "$PROGRAMS_DIR"   # v0.4.1's loader caps: exits 1 on a guest over one
+   python3 -I lez/scripts/load-limits.py "$PROGRAMS_DIR"/*.bin   # v0.4.1's loader caps: exits 1 on a guest over one (the guests only: the dir also holds SHA256SUMS)
    python3 -I scripts/verify.py lez041-image-ids           # the table, its record and the drivers' pins agree
    ```
 
@@ -307,7 +307,7 @@ host writes them for you (this tree’s zone scripts record them for their own r
 zone-id fact, `checkpoint/attestor/zone-bridge.sh:483`, `zone.sh:89`, `zone-v040.sh:133` — but no host script does):
 
 ```sh
-"$D" sh 'set -eu; S="$(python3 -I -c "import json; print(json.load(open(\"/var/lib/ferrata/sequencer/sequencer_config.json\")[\"genesis\"][\"salt\"])")"; printf %s "$S" | grep -Eq "^[0-9a-f]{64}$" || { echo "no v0.4.1 genesis salt in the sequencer home" >&2; exit 1; }; install -d -o ferrata -g ferrata -m 755 /var/lib/ferrata/status/zone; printf "%s\n" "$S" > /var/lib/ferrata/status/zone/genesis-salt.txt; Z="$(curl -fsS -m 10 -H "content-type: application/json" -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"getZoneId\",\"params\":[]}" http://127.0.0.1:3040 | python3 -I -c "import json,sys; print(json.load(sys.stdin)[\"result\"])")"; printf %s "$Z" | grep -Eq "^[0-9a-f]{64}$" || { echo "no zone id from the sequencer (getZoneId)" >&2; exit 1; }; printf "%s\n" "$Z" > /var/lib/ferrata/status/zone/zone-id.txt; chown ferrata:ferrata /var/lib/ferrata/status/zone/genesis-salt.txt /var/lib/ferrata/status/zone/zone-id.txt; echo "the chain was created with genesis salt $S; its zone is $Z"'
+"$D" sh 'set -eu; S="$(python3 -I -c "import json; print(json.load(open(\"/var/lib/ferrata/sequencer/sequencer_config.json\"))[\"genesis\"][\"salt\"])")"; printf %s "$S" | grep -Eq "^[0-9a-f]{64}$" || { echo "no v0.4.1 genesis salt in the sequencer home" >&2; exit 1; }; install -d -o ferrata -g ferrata -m 755 /var/lib/ferrata/status/zone; printf "%s\n" "$S" > /var/lib/ferrata/status/zone/genesis-salt.txt; Z="$(curl -fsS -m 10 -H "content-type: application/json" -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"getZoneId\",\"params\":[]}" http://127.0.0.1:3040 | python3 -I -c "import json,sys; print(json.load(sys.stdin)[\"result\"])")"; printf %s "$Z" | grep -Eq "^[0-9a-f]{64}$" || { echo "no zone id from the sequencer (getZoneId)" >&2; exit 1; }; printf "%s\n" "$Z" > /var/lib/ferrata/status/zone/zone-id.txt; chown ferrata:ferrata /var/lib/ferrata/status/zone/genesis-salt.txt /var/lib/ferrata/status/zone/zone-id.txt; echo "the chain was created with genesis salt $S; its zone is $Z"'
 ```
 
 The salt is the one `setup --create-channel` drew into the home (`/var/lib/ferrata/sequencer`): only the channel’s

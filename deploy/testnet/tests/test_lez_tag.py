@@ -555,8 +555,17 @@ class DeployForwarding(unittest.TestCase):
         self.assertTrue(v040.lstrip().startswith('ssm "set -o pipefail; ${pre}'), v040)
         self.assertIn("| tail -n 40 || exit 1; done", v040)
         self.assertNotIn("pipefail", ssm)
-        # on v0.4.0 an rc3 host's installed provision.sh (which predates lez-tag.sh) is replaced before fetch runs again
-        self.assertIn('if [ "$LEZ_TAG" = v0.4.0 ]; then', run)
+        # on v0.4.0 and v0.4.1 an rc3 host's installed provision.sh (which predates lez-tag.sh) is replaced before fetch
+        # runs again
+        self.assertIn('if [ "$LEZ_TAG" = v0.4.0 ] || [ "$LEZ_TAG" = v0.4.1 ]; then', run)
+        pre_block = run[run.index('    pre=""'):run.index("    fi\n") + len("    fi\n")]
+        for tag, replaced in (("v0.4.0", True), ("v0.4.1", True), ("v0.4.0-rc3", False)):
+            r = subprocess.run(["bash", "-c", "out() { echo bucket; }\n" + pre_block + 'printf %s "$pre"'],
+                               env={"PATH": "/usr/bin:/bin", "LEZ_TAG": tag}, capture_output=True, text=True,
+                               stdin=subprocess.DEVNULL, timeout=30)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual("install -m 755 /opt/ferrata/src/ferrata/deploy/testnet/provision.sh" in r.stdout, replaced,
+                             (tag, r.stdout))
         self.assertIn("install -m 755 /opt/ferrata/src/ferrata/deploy/testnet/provision.sh /opt/ferrata/provision.sh", run)
         self.assertIn("install -m 644 /opt/ferrata/src/ferrata/deploy/testnet/lez-tag.sh /opt/ferrata/lez-tag.sh", run)
         self.assertTrue(ssm.lstrip().startswith('ssm "${pre}FERRATA_LEZ_TAG=$LEZ_TAG /opt/ferrata/provision.sh fetch'), ssm)

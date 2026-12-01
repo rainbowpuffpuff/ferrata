@@ -13,8 +13,8 @@
 # writes into the vault's parameters with the other two. All are checked before anything is installed, and so is the
 # LEZ block layout ferrata_attestor and realblocks-crown read (`ferrata_attestor layout`, `realblocks-crown --layout`):
 # on v0.4.0 and v0.4.1 both must be the build with checkpoint/'s cargo feature lez-0-4-0 (an attestor of the release
-# candidates' layout parses no v0.4.0 block and signs nothing; e2e/runs/zone-bridge-v040). On v0.4.1 the operator names
-# v0.4.1's own program ids (no v0.4.1 checkpoint build is recorded yet: checkpoint/results/ has v0.4.0's).
+# candidates' layout parses no v0.4.0 block and signs nothing; e2e/runs/zone-bridge-v040). v0.4.1 keeps v0.4.0's
+# checkpoint and release programs and their ids (ADR 0067; V041-REDEPLOY.md §3.7), so the same ids are named there.
 #     BIN_DIR           ferrata-relayer (cli/), monitor (monitor/), crown-driver (lez/crown/driver/), realblocks-crown
 #                       and ferrata_attestor (checkpoint/), built as README "Artifacts" says; each is checked against
 #                       the sha256 pinned below, and refused otherwise

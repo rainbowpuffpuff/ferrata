@@ -132,14 +132,15 @@ install -m 644 /opt/ferrata/src/ferrata/deploy/testnet/lez-tag.sh /opt/ferrata/l
 systemd-run --unit=ferrata-chain --collect -E FERRATA_BUCKET=$bucket -E FERRATA_LEZ_TAG=$LEZ_TAG /bin/bash -c 'P=/opt/ferrata/provision.sh; for s in \"base $vol\" \"fetch $bucket\" toolchain build-zone build-ferrata build-explorer; do \$P \$s || exit 1; done'
 echo started" 120 ;;
   run) shift
-    # On v0.4.0 the host's /opt/ferrata/provision.sh may predate lez-tag.sh (installed by an rc3 `provision`): its fetch
-    # brings this tree, whose provision.sh and lez-tag.sh then replace it, and fetch runs again with them (LEZ v0.4.0's
-    # clone and lez-select.sh v0.4.0). On rc3 the command is what it was.
+    # On v0.4.0 and v0.4.1 the host's /opt/ferrata/provision.sh may predate lez-tag.sh (installed by an rc3
+    # `provision`, which fetches and selects rc3 whatever the tag): its fetch brings this tree, whose provision.sh and
+    # lez-tag.sh then replace it, and fetch runs again with them (the tag's LEZ clone and lez-select.sh); a failed stage
+    # stops the run. On rc3 the command is what it was.
     pre=""
-    if [ "$LEZ_TAG" = v0.4.0 ]; then
+    if [ "$LEZ_TAG" = v0.4.0 ] || [ "$LEZ_TAG" = v0.4.1 ]; then
       pre="/opt/ferrata/provision.sh fetch $(out ArtifactBucketName) >/dev/null && install -m 755 /opt/ferrata/src/ferrata/deploy/testnet/provision.sh /opt/ferrata/provision.sh && install -m 644 /opt/ferrata/src/ferrata/deploy/testnet/lez-tag.sh /opt/ferrata/lez-tag.sh && "
     fi
-    if [ -n "$pre" ]; then   # v0.4.0: a failed stage stops the run (pipefail through tail, and the loop exits)
+    if [ -n "$pre" ]; then   # v0.4.0, v0.4.1: a failed stage stops the run (pipefail through tail, and the loop exits)
       ssm "set -o pipefail; ${pre}FERRATA_LEZ_TAG=$LEZ_TAG /opt/ferrata/provision.sh fetch $(out ArtifactBucketName) >/dev/null && for s in $*; do FERRATA_LEZ_TAG=$LEZ_TAG /opt/ferrata/src/ferrata/deploy/testnet/provision.sh \$s 2>&1 | tail -n 40 || exit 1; done"
     else
       ssm "${pre}FERRATA_LEZ_TAG=$LEZ_TAG /opt/ferrata/provision.sh fetch $(out ArtifactBucketName) >/dev/null && for s in $*; do FERRATA_LEZ_TAG=$LEZ_TAG /opt/ferrata/src/ferrata/deploy/testnet/provision.sh \$s 2>&1 | tail -n 40; done"
