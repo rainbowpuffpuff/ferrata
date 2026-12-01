@@ -176,6 +176,20 @@ test('admission keys: both valid forms and plain-words refusal of the other vers
   assert.throws(() => oldNet.parseAdmissionKey(v040.hex(initial)), /v0\.4\.0.*rc3 network needs.*public key/);
 });
 
+test('admission keys: a v0.4.1 network\'s refusals name v0.4.1, not v0.4.0 (it keeps v0.4.0\'s keys)', async (t) => {
+  rpc(t, v041Answer);
+  const net = await connect('http://sequencer.test');
+  assert.equal(net.version, 'v0.4.1');
+  const node = net.deriveAccount(SEED, [0]);
+  // An rc3 public key is refused, naming the network's own version.
+  assert.throws(() => net.parseAdmissionKey('ab'.repeat(32)), /v0\.4\.0-rc3\. This v0\.4\.1 network needs.*initial key state/);
+  // So is anything that is not a 33-byte initial key state.
+  assert.throws(() => net.parseAdmissionKey('ab'), /A v0\.4\.1 admission key is a 33-byte initial key state/);
+  // The valid form still parses, as v0.4.0's (LEZ #1168 changed only the signed value).
+  const initial = net.admissionKeyOf(node);
+  assert.deepEqual(net.parseAdmissionKey(v041.hex(initial)), { id: node.accountId, key: initial });
+});
+
 test('importAccount: rc3 imports a raw signing key; v0.4.0 imports its account secret', async (t) => {
   let fetch = rpc(t, rc3Answer);
   const oldNet = await connect('http://sequencer.test');

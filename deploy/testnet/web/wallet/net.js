@@ -32,15 +32,18 @@ function network(version, codec, seq) {
     parseAdmissionKey(text) {
       let t = String(text ?? '').trim();
       if (t.startsWith('0x')) t = t.slice(2);
+      // v0.4.1 keeps v0.4.0's admission keys (only the signed value changed, LEZ #1168): the refusal names the
+      // network's own version, never a v0.4.0 it does not run.
+      const named = is041 ? 'v0.4.1' : 'v0.4.0';
       if (is040 && /^(0x)?[0-9a-fA-F]{64}$/.test(String(text ?? '').trim())) {
-        throw new Error('That is a 32-byte public key from LEZ v0.4.0-rc3. This v0.4.0 network needs the recipient\'s 33-byte initial key state (66 hex digits, starting 00).');
+        throw new Error(`That is a 32-byte public key from LEZ v0.4.0-rc3. This ${named} network needs the recipient\'s 33-byte initial key state (66 hex digits, starting 00).`);
       }
       if (!is040 && /^(0x)?00[0-9a-fA-F]{64}$/.test(String(text ?? '').trim())) {
         throw new Error('That is a 33-byte initial key state from LEZ v0.4.0. This v0.4.0-rc3 network needs the recipient\'s 32-byte public key (64 hex digits).');
       }
       const key = codec.unhex(t);
       if (is040) {
-        if (key.length !== 33 || key[0] !== 0) throw new Error('A v0.4.0 admission key is a 33-byte initial key state: 66 hex digits, starting 00.');
+        if (key.length !== 33 || key[0] !== 0) throw new Error(`A ${named} admission key is a 33-byte initial key state: 66 hex digits, starting 00.`);
         return { id: codec.accountIdForInitialKey(key), key };
       }
       if (key.length !== 32) throw new Error('An rc3 admission key is a 32-byte public key: 64 hex digits.');
