@@ -1,0 +1,296 @@
+#!/usr/bin/env python3
+"""The pins V041-REDEPLOY.md names, held to this tree's records.
+
+    python3 -I deploy/testnet/tests/test_v041_pins.py
+
+Every id, commit, version and sha256 the rc3 -> v0.4.1 redeploy runbook names is checked against the record it comes
+from — the v0.4.1 ids table (lez/results/v0.4.1/ids-v0.4.1.tsv), the checkpoint ids table
+(docs/port-v0.4.0/image-ids/desktop-checkpoint-e2bf4168/ids.tsv), docs/image-ids.md, lez/scripts/lez-select.sh's and
+deploy/testnet/lez-tag.sh's v0.4.1 commit and versions, zone-lib.sh's v0.4.1 facts, vault/script/deploy_core.py's
+pairing sets, the gateway's v0.4.1 method set, lez/scripts/load-limits.py's caps and (when the upstream tree is
+present beside this one) LEZ v0.4.1's own built-in program artifacts — and each test fails when the runbook's value
+is changed. Nothing is built; nothing runs but this tree's own files (zone-lib.sh's functions among them, which
+define nothing and touch nothing).
+"""
+import hashlib
+import pathlib
+import re
+import runpy
+import subprocess
+import sys
+import unittest
+
+HERE = pathlib.Path(__file__).resolve().parent
+TESTNET = HERE.parent
+ROOT = HERE.parents[2]
+RUNBOOK = TESTNET / "V041-REDEPLOY.md"
+V041_IDS = ROOT / "lez/results/v0.4.1/ids-v0.4.1.tsv"
+CHECKPOINT_IDS = ROOT / "docs/port-v0.4.0/image-ids/desktop-checkpoint-e2bf4168/ids.tsv"
+LEZ_V041 = ROOT.parent / "upstream" / "lez-v0.4.1"
+TEXT = RUNBOOK.read_text()
+
+# The site programs the redeploy deploys (V041-REDEPLOY.md §1's table and §3.6's command), by the ids table's guest
+# name; the record's other eight guests are test and variant builds the site does not deploy.
+SITE_PROGRAMS = ("ferrata_lez", "ferrata_bridge", "ferrata_holdings", "ferrata_consumer", "ferrata_names",
+                 "ferrata_msg", "ferrata_msg_v2")
+RC3_COMMIT = "bafd07be0701398f9bc435f73ab05e9a7936c301"
+V041_COMMIT = "347821138182b9daf09b5a8472ef003d959f51b2"
+RELEASE_31 = "0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd"
+
+
+def tsv(path, key, columns):
+    """A record table's rows as {key: {column: value}} (its header names the columns)."""
+    lines = path.read_text().splitlines()
+    head = lines[0].split("\t")
+    at = [head.index(c) for c in (key, *columns)]
+    return {row.split("\t")[at[0]]: dict(zip(columns, [row.split("\t")[i] for i in at[1:]]))
+            for row in lines[1:] if row.strip()}
+
+
+def v041_records():
+    return tsv(V041_IDS, "guest", ("image_id", "binary_sha256", "binary_bytes"))
+
+
+def checkpoint_records():
+    return tsv(CHECKPOINT_IDS, "name", ("image_id", "sha256_bin", "bytes_bin"))
+
+
+def zone_lib(*functions):
+    """zone-lib.sh's functions, sourced and called: their answers for a tag (functions only, no side effects)."""
+    r = subprocess.run(["bash", "-c", ". " + str(ROOT / "checkpoint/attestor/zone-lib.sh") + "; " + "; ".join(functions)],
+                       capture_output=True, text=True, timeout=20)
+    if r.returncode != 0:
+        raise AssertionError(r.stderr)
+    return r.stdout.splitlines()
+
+
+class Tag(unittest.TestCase):
+    """The tag's commit and versions, as the runbook names them and the tree's tag tables pin them."""
+
+    def selector_commit(self, tag):
+        text = (ROOT / "lez/scripts/lez-select.sh").read_text()
+        return re.search(rf"{re.escape(tag)}\) echo ([0-9a-f]{{40}}) ;;", text).group(1)
+
+    def test_the_release_commits(self):
+        # rc3's (what the network runs today) and v0.4.1's, one pin in each tree table that names them
+        for commit, tag in ((V041_COMMIT, "v0.4.1"), (RC3_COMMIT, "v0.4.0-rc3")):
+            with self.subTest(tag=tag):
+                self.assertEqual(self.selector_commit(tag), commit)
+                self.assertIn(commit, TEXT)
+        for path in ("deploy/testnet/lez-tag.sh", "checkpoint/attestor/zone-lib.sh"):
+            self.assertIn(V041_COMMIT, (ROOT / path).read_text(), f"{path} does not pin v0.4.1's commit")
+        self.assertIn(V041_COMMIT, (ROOT / "deploy/testnet/lez-tag.sh").read_text())
+
+    def test_the_feature_and_the_wallet_import(self):
+        self.assertIn('v0.4.1) echo \'"lez-041"\'', (ROOT / "lez/scripts/lez-select.sh").read_text())
+        self.assertIn("lez-041", TEXT)
+        case = re.search(r"v0\.4\.1\)\n(.*?);;", (ROOT / "deploy/testnet/lez-tag.sh").read_text(), re.S).group(1)
+        self.assertIn("WALLET_IMPORT_FLAG=--secret", case)
+        self.assertIn("--secret", TEXT)
+
+    def test_r0vm_and_bedrock(self):
+        # r0vm 3.1.0 (v0.4.0's, kept) and the node release 0.4.0 (not v0.4.0 redeploy's 0.4.0-rc.2)
+        release, r0vm = zone_lib("zl_bedrock_release v0.4.1", "zl_r0vm_version v0.4.1")
+        self.assertEqual((release, r0vm), ("0.4.0", "3.1.0"))
+        self.assertIn("r0vm **3.1.0**", TEXT)
+        self.assertIn("Bedrock **0.4.0**", TEXT)
+        case = re.search(r"v0\.4\.1\)\n(.*?);;", (ROOT / "deploy/testnet/lez-tag.sh").read_text(), re.S).group(1)
+        self.assertIn("BEDROCK_RELEASE=0.4.0", case)
+        self.assertIn("R0VM_VERSION=3.1.0", case)
+        # zone-sdk v0.2.1 (the sdk pin of v0.4.1's tree, which the runbook names beside the node release)
+        self.assertIn("zone-sdk", TEXT)
+        self.assertIn("v0.2.1", TEXT)
+        lock = (LEZ_V041 / "Cargo.toml").read_text()
+        self.assertIn('logos-blockchain-zone-sdk = { git = "https://github.com/logos-blockchain/logos-zone-sdk.git", tag = "v0.2.1"', lock)
+        self.assertIn('tag=0.4.0#445493b010c45601f4f38fb99e4b124f0668aa1c', (LEZ_V041 / "Cargo.lock").read_text())
+
+
+class ProgramIds(unittest.TestCase):
+    """Every program id the runbook names is the v0.4.1 ids table's (and the checkpoint table's, kept from v0.4.0)."""
+
+    def test_the_site_programs(self):
+        rec = v041_records()
+        for guest in SITE_PROGRAMS:
+            with self.subTest(guest=guest):
+                self.assertIn(guest, rec, f"{V041_IDS} has no row for {guest}")
+                self.assertIn(rec[guest]["image_id"], TEXT,
+                              f"the runbook does not name {guest}'s v0.4.1 image id")
+
+    def test_not_the_older_builds(self):
+        # the older builds' ids appear only where the runbook says what the plan must not show (§3.6), once each
+        v040 = tsv(ROOT / "lez/results/v0.4.0/ids-v0.4.0.tsv", "guest", ("image_id",))
+        for label, prefix in (("v0.4.0's attestation program", v040["ferrata_lez"]["image_id"][:10]),
+                              ("v0.4.0's bridge program", v040["ferrata_bridge"]["image_id"][:10]),
+                              ("rc3's attestation program", "0x816d1fef"),
+                              ("rc3's B1 bridge", "0x847a4336")):
+            with self.subTest(build=label):
+                lines = [line for line in TEXT.splitlines() if prefix in line]
+                self.assertEqual(len(lines), 1, f"{label} named {len(lines)} times, once expected")
+                self.assertIn("not ", lines[0])
+        self.assertIn("not rc3’s", TEXT)
+
+    def test_the_checkpoint_programs_are_kept(self):
+        rec = checkpoint_records()
+        for name in ("checkpoint_b_lez040", "checkpoint_lez040", "segment_lez040"):
+            with self.subTest(name=name):
+                self.assertIn(rec[name]["image_id"], TEXT)
+        # §3.7's pins file names the rule (B) program's binary sha256 (the one the pins file must hold)
+        self.assertIn(rec["checkpoint_b_lez040"]["sha256_bin"], TEXT)
+        self.assertIn(RELEASE_31, TEXT)
+        self.assertIn(RELEASE_31, (ROOT / "docs/image-ids.md").read_text())
+        # the kept ids are also what deploy_core.py pins and what the v0.4.0 records hold (ADR 0067)
+        core = runpy.run_path(str(ROOT / "vault/script/deploy_core.py"))
+        self.assertEqual(core["IDS_31"]["checkpoint_b_lez040"], rec["checkpoint_b_lez040"]["image_id"])
+        self.assertEqual(core["IDS_31"]["checkpoint_lez040"], rec["checkpoint_lez040"]["image_id"])
+        self.assertEqual(core["IDS_31"]["release"], RELEASE_31)
+
+    def test_docs_image_ids_points_at_the_tables(self):
+        text = (ROOT / "docs/image-ids.md").read_text()
+        self.assertIn("lez/results/v0.4.1/ids-v0.4.1.tsv", text)
+        self.assertIn("not rebuilt for v0.4.1", text)   # the kept checkpoint programs and release_31 (ADR 0067)
+        self.assertIn("lez/results/v0.4.1/ids-v0.4.1.tsv", TEXT)
+        self.assertIn("docs/port-v0.4.0/image-ids/desktop-checkpoint-e2bf4168/", TEXT)
+
+
+class Pairing(unittest.TestCase):
+    """deploy_core.py's v0.4.1 pairing, as the runbook's §1 box and §3.7 offline check describe it."""
+
+    def test_lez041_bridges(self):
+        rec = v041_records()
+        core = runpy.run_path(str(ROOT / "vault/script/deploy_core.py"))
+        self.assertEqual(core["LEZ041_BRIDGES"], {rec["ferrata_bridge"]["image_id"]})
+        self.assertEqual(core["V040_GENERATION_BRIDGES"], core["LEZ040_BRIDGES"] | core["LEZ041_BRIDGES"])
+        self.assertNotIn(rec["ferrata_bridge"]["image_id"], core["LEZ040_BRIDGES"])   # the v0.4.0 gate keeps its own
+        self.assertEqual(core["vault_contract"](core["IDS_31"]["checkpoint_b_lez040"]), "FerrataVaultV040")
+        self.assertIn("FerrataVaultV040", TEXT)
+        self.assertIn("V040_GENERATION_BRIDGES", TEXT)
+        self.assertIn('core["LEZ041_BRIDGES"]', TEXT)   # §3.7's P.json check pairs the v0.4.1 build
+
+
+class Zone(unittest.TestCase):
+    """The zone and the genesis salt: what the runbook says the operator records, and who reads it."""
+
+    def test_the_zone_derivation_and_the_rpc(self):
+        self.assertIn("/LEZ/v0.4/GenesisZone", TEXT)
+        self.assertIn("getZoneId", TEXT)
+        self.assertIn("genesis_zone", TEXT)
+        self.assertIn("setup.rs:93", TEXT)
+        # the gateway forwards getZoneId on v0.4.1 (without it every client reads the network as v0.4.0)
+        gateway = (TESTNET / "host/bin/ferrata-gateway").read_text()
+        self.assertIn('elif LEZ_TAG == "v0.4.1":', gateway)
+        self.assertIn('"getZoneId"}', gateway)
+        # and LEZ v0.4.1 serves it (the runbook's file:line citations are the release's own)
+        self.assertIn('#[method(name = "getZoneId")]', (LEZ_V041 / "lez/sequencer/service/rpc/src/lib.rs").read_text())
+        self.assertIn("pub fn genesis_zone", (LEZ_V041 / "lez/chain_state/src/apply.rs").read_text())
+
+    def test_where_the_salt_and_the_zone_are_recorded(self):
+        # the tree's zone scripts record them for their own runs; the runbook's §3.5 reads the host's home and RPC
+        for needle in ("genesis-salt.txt", "zone-id.txt", "/var/lib/ferrata/sequencer/sequencer_config.json",
+                      "records/channel-id.txt", "lez041.js", "lezver.rs"):
+            self.assertIn(needle, TEXT)
+        for lib, fn in (("checkpoint/attestor/zone-lib.sh", "zl_home_genesis_salt"),
+                        ("deploy/testnet/lez-tag.sh", "lez_home_genesis_salt")):
+            self.assertIn(fn, (ROOT / lib).read_text())
+        # the salt's form (32 bytes, hex) and the redeploy-gets-a-new-zone caution
+        self.assertIn("^[0-9a-f]{64}$", TEXT)
+        self.assertIn("new salt, hence a new zone", TEXT)
+
+    def test_what_is_not_pinned(self):
+        # the runbook says the site configuration pins no zone and the built-in ids are pinned nowhere
+        self.assertIn("none of it pins the zone id", TEXT)
+        self.assertIn("pins none of their image ids", TEXT)
+
+
+class LoaderCaps(unittest.TestCase):
+    """The loader's caps as the runbook names them and load-limits.py enforces them (LEZ #1165)."""
+
+    def test_the_caps(self):
+        text = (ROOT / "lez/scripts/load-limits.py").read_text()
+        segments = int(re.search(r"^MAX_LOAD_SEGMENTS = (\d+)$", text, re.M).group(1))
+        memory = re.search(r"^MAX_LOADABLE_MEMORY = (.+)$", text, re.M).group(1)
+        self.assertEqual(segments, 8)
+        self.assertEqual(memory, "4 << 20")
+        self.assertIn("8 `PT_LOAD`", TEXT)
+        self.assertIn("4 MiB", TEXT)
+        # LEZ v0.4.1's loader states them, at the lines the runbook cites
+        lib = (LEZ_V041 / "lee/program_loader/src/lib.rs").read_text()
+        self.assertIn("pub const MAX_LOAD_SEGMENTS: usize = 8;", lib)
+        self.assertIn("pub const MAX_LOADABLE_MEMORY: u64 = 4 << 20;", lib)
+
+    def test_the_deployers_refuse_over_the_caps(self):
+        for script in ("deploy-programs.sh", "deploy-extra-programs.sh"):
+            text = (TESTNET / script).read_text()
+            self.assertIn('if [ "$LEZ_TAG" = v0.4.1 ]', text)
+            self.assertIn("load-limits.py", text)
+        self.assertIn("load-limits.py", TEXT)
+        # every guest the redeploy deploys is under them (the record measures each)
+        under = re.search(r"at most\s*\n?5 `PT_LOAD`", TEXT) or re.search(r"5 `PT_LOAD`", TEXT)
+        self.assertTrue(under)
+        self.assertIn("test_load_limits_guard.py", TEXT)
+
+
+class LezBuiltins(unittest.TestCase):
+    """LEZ's own built-in programs and privacy circuit: the runbook names their v0.4.1 artifact sha256s (measured from
+    the release's tree when it is present beside this one) and says their image ids must be measured, not carried."""
+
+    # the label the runbook gives each artifact, and the artifact in LEZ v0.4.1's tree
+    ARTIFACTS = (("circuit", "artifacts/lee/privacy_preserving_circuit/privacy_preserving_circuit.bin"),
+                 ("bridge", "artifacts/lez/programs/bridge.bin"), ("clock", "artifacts/lez/programs/clock.bin"),
+                 ("fee", "artifacts/lez/programs/fee.bin"),
+                 ("sequencer_stake", "artifacts/lez/programs/sequencer_stake.bin"),
+                 ("system_upgrader", "artifacts/lez/programs/system_upgrader.bin"))
+
+    def test_the_artifact_hashes(self):
+        # the runbook names the artifacts' directory and each one's sha256 by its short label
+        self.assertIn("artifacts/lee/privacy_preserving_circuit/privacy_preserving_circuit.bin", TEXT)
+        self.assertIn("artifacts/lez/programs/", TEXT)
+        for label, rel in self.ARTIFACTS:
+            with self.subTest(artifact=rel):
+                m = re.search(rf"{label} `([0-9a-f]{{64}})`", " ".join(TEXT.split()))   # line wraps folded
+                self.assertIsNotNone(m, f"the runbook does not name {rel}'s sha256")
+                if (LEZ_V041 / rel).exists():
+                    self.assertEqual(m.group(1),
+                                     hashlib.sha256((LEZ_V041 / rel).read_bytes()).hexdigest(),
+                                     f"{rel}: not LEZ v0.4.1's artifact")
+                else:
+                    self.skipTest(f"{LEZ_V041} is not present beside this tree (measured when it is)")
+
+    def test_measured_not_carried(self):
+        self.assertIn("r0vm --elf", TEXT)
+        self.assertIn("getProgramIds", TEXT)
+        self.assertIn("registry_builtins.js", TEXT)
+
+
+class Commands(unittest.TestCase):
+    """The commands and records the runbook cites, and what it must not claim."""
+
+    def test_the_gates_command(self):
+        self.assertIn("python3 -I\ndeploy/testnet/v040-gates.py --tag v0.4.1 --programs \"$PROGRAMS_DIR\" --art \"$ART\" --bridge-bin \"$BRIDGE_BIN\"\n--programs31 \"$P31\" --web \"$WEB_TGZ\"",
+                      TEXT)
+        self.assertIn("--tag v0.4.1", TEXT)
+        self.assertIn("deploy/testnet/tests/test_v041_pins.py", TEXT)
+
+    def test_the_zone_bridge_record_and_its_check(self):
+        self.assertIn("e2e/runs/zone-bridge-v041/", TEXT)
+        self.assertIn("python3 -I scripts/verify.py lez041-run-zone-bridge", TEXT)
+        # it is a hard gate, and the runbook must not claim it passed: the record is not in the tree
+        self.assertIn("zone-bridge-v041", TEXT)
+        self.assertIn("**not in this tree yet**", TEXT)
+        self.assertIn("this gate fails today", TEXT)
+
+    def test_the_round_trip_and_the_unchanged_steps(self):
+        self.assertIn("V041-LIVE-ROUNDTRIP.md", TEXT)
+        self.assertIn("V040-LIVE-ROUNDTRIP.md", TEXT)
+        self.assertIn("V040-REDEPLOY.md", TEXT)
+        # the steps the runbook defers to the v0.4.0 redeploy's, and the ones it writes out
+        for section in ("§3.1", "§3.2", "§3.3", "§3.4", "§3.5", "§3.6", "§3.7", "§3.8", "§3.9", "§2.4", "§5"):
+            self.assertIn(section, TEXT)
+
+    def test_the_tables_the_runbook_reads(self):
+        for needle in ("lez/results/v0.4.1/image-ids.md", "scripts/verify.py lez041-image-ids",
+                       "vault/script/params/sepolia-v040.template.json", "sepolia-v040.template.json"):
+            self.assertIn(needle, TEXT)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
