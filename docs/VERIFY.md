@@ -39,6 +39,7 @@ python3 -I scripts/test_verify_privacy_real040.py  # the v0.4.0 real-proof priva
 python3 -I scripts/test_verify_f13_lez.py      # ADR 0048's LEZ-side fee records' tamper tests: seconds
 python3 -I scripts/test_verify_sec.py          # the security rows' checks (RISC Zero selectors, phase split)
 python3 -I scripts/test_verify_lezcore.py      # the lez_core build, U.9, R.7 and U.1 records' tamper tests: seconds
+python3 -I scripts/test_verify_lez041.py       # the LEZ v0.4.1 port's checks (selector, image ids, catalogue): seconds
 python3 -I scripts/privacy/check-results.py --self-test  # the privacy gate's planted leaks and weakened detectors
 python3 -I scripts/privacy/test_v040.py        # the privacy suite on v0.4.0's wallet shape
 python3 -I scripts/privacy/test_lez040_layout.py  # v0.4.0's account layout as the privacy suite reads it
