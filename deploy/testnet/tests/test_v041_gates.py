@@ -86,12 +86,12 @@ class ThisTree(Temporary):
     def test_as_of_today(self):
         rc, g = self.gates(ROOT)
         self.assertEqual(rc, 1)
-        for name in ("selector", "guest-records", "rule-b-accepted"):
+        # the host scripts' v0.4.1 mode (publisher-pins, gas-drop) and the round trip's record (roundtrip-v041) are in
+        for name in ("selector", "guest-records", "rule-b-accepted", "publisher-pins", "gas-drop", "roundtrip-v041"):
             self.assertEqual(g[name][0], "PASS", (name, g[name]))
         for name in ("programs", "host-binaries", "bridge-binaries", "web"):
             self.assertEqual(g[name][0], "NOT CHECKED", (name, g[name]))
-        for name in ("publisher-pins", "post-f1-rehearsal", "private-attest", "gas-drop", "roundtrip-v041",
-                     "zone-pins"):
+        for name in ("post-f1-rehearsal", "private-attest", "zone-pins"):
             self.assertEqual(g[name][0], "FAIL", (name, g[name]))
         self.assertEqual(sorted(g), sorted(("selector", "guest-records", "programs", "publisher-pins", "host-binaries",
                                             "bridge-binaries", "rule-b-accepted", "post-f1-rehearsal",
@@ -99,14 +99,10 @@ class ThisTree(Temporary):
         # each failure names what is missing, from the tree's records only
         self.assertIn("v0.4.1 is a selector tag", g["selector"][1])
         self.assertIn("15 LEZ programs", g["guest-records"][1])
-        self.assertIn("ferrata_bridge_b1.bin", g["publisher-pins"][1])   # rc3's B1 bridge is what the tree pins today
         self.assertIn("no LEZ v0.4.1 clients' build record is committed", g["host-binaries"][1])
         self.assertIn("no v0.4.1 fork rehearsal recorded", g["post-f1-rehearsal"][1])
         self.assertNotIn("LEZ040_BRIDGES", g["post-f1-rehearsal"][1])    # the pairing itself passes
         self.assertIn("no e2e/runs/ci-sequencer-attest-v041/", g["private-attest"][1])
-        self.assertIn("does not know LEZ v0.4.1", g["gas-drop"][1])
-        self.assertIn("no e2e/runs/zone-bridge-v041/", g["roundtrip-v041"][1])
-        self.assertIn("web-config.py does not know LEZ v0.4.1", g["zone-pins"][1])
         self.assertIn("nothing in the site's configuration can hold", g["zone-pins"][1])
 
     def test_the_gate_table_and_the_v040_only_flags(self):
@@ -114,7 +110,7 @@ class ThisTree(Temporary):
         gate is refused by the v0.4.0 mode (as an unknown --always was), and the v0.4.1 mode refuses a v0.4.1 run of
         a gate it does not have (it has them all)."""
         rc, g = self.gates(ROOT, "--only", "roundtrip-v041")
-        self.assertEqual(rc, 1)
+        self.assertEqual(rc, 0)   # the record is in the tree and its check passes
         self.assertEqual(sorted(g), ["roundtrip-v041"])
         for argv, tag in ((["--only", "roundtrip-v041"], "v0.4.0"), (["--only", "zone-pins"], "v0.4.0")):
             with self.subTest(argv=argv, tag=tag):
@@ -176,13 +172,12 @@ class PublisherPins(Temporary):
     """publisher-pins on v0.4.1: the tree's pins (which fail today, naming rc3's B1 bridge) and the loader-cap guard
     (LEZ #1165) the deploy scripts run before anything is planned or paid."""
 
-    def test_this_tree_fails_naming_the_b1_bridge(self):
+    def test_this_tree_pins_v041s_programs(self):
+        # the host scripts' port: bundle, the program deploy and the day-one kit pin v0.4.1's builds on v0.4.1
         _, g = self.gates(ROOT, "--only", "publisher-pins")
-        self.assertEqual(g["publisher-pins"][0], "FAIL")
-        for said in ("deploy.sh bundle packs", "ferrata_bridge_b1.bin", "publish writes", "day1.sh does not know "
-                     "v0.4.1's ferrata_lez image"):
-            self.assertIn(said, g["publisher-pins"][1])
-        self.assertNotIn("loader caps", g["publisher-pins"][1])   # the guard itself is wired and passes
+        self.assertEqual(g["publisher-pins"][0], "PASS", g["publisher-pins"])
+        self.assertIn("pin v0.4.1's", g["publisher-pins"][1])
+        self.assertIn("loader caps", g["publisher-pins"][1])
 
     def test_the_loader_cap_guard(self):
         t = self.tree()
@@ -383,8 +378,16 @@ class RoundtripV041(Temporary):
     """roundtrip-v041: PASS only when e2e/runs/zone-bridge-v041/ exists and scripts/verify.py
     lez041-run-zone-bridge passes on it; today neither does."""
 
-    def test_missing(self):
+    def test_this_tree(self):
         _, g = self.gates(ROOT, "--only", "roundtrip-v041")
+        self.assertEqual(g["roundtrip-v041"][0], "PASS", g["roundtrip-v041"])
+
+    def test_missing(self):
+        t = self.tree()
+        (t / "scripts").mkdir(parents=True)
+        shutil.copy(ROOT / "scripts/verify.py", t / "scripts/verify.py")
+        shutil.copytree(ROOT / "scripts/verifylib", t / "scripts/verifylib")
+        _, g = self.gates(t, "--only", "roundtrip-v041")
         self.assertEqual(g["roundtrip-v041"][0], "FAIL")
         self.assertIn("no e2e/runs/zone-bridge-v041/", g["roundtrip-v041"][1])
         self.assertIn("real proofs", g["roundtrip-v041"][1])
@@ -405,9 +408,10 @@ class GasDrop(Temporary):
     gate passes."""
 
     def test_this_tree(self):
+        # ferrata-gasdrop-setup takes v0.4.1 since the host scripts' port
         _, g = self.gates(ROOT, "--only", "gas-drop")
-        self.assertEqual(g["gas-drop"][0], "FAIL")
-        self.assertIn("ferrata-gasdrop-setup does not know LEZ v0.4.1", g["gas-drop"][1])
+        self.assertEqual(g["gas-drop"][0], "PASS", g["gas-drop"])
+        self.assertIn("records the relayer's typed initial key on v0.4.1 as on v0.4.0", g["gas-drop"][1])
 
     def test_taught_v041(self):
         t = self.tree()
@@ -432,7 +436,6 @@ class ZonePins(Temporary):
     def test_this_tree(self):
         _, g = self.gates(ROOT, "--only", "zone-pins")
         self.assertEqual(g["zone-pins"][0], "FAIL")
-        self.assertIn("web-config.py does not know LEZ v0.4.1", g["zone-pins"][1])
         self.assertIn("nothing in the site's configuration can hold", g["zone-pins"][1])
         self.assertIn("getZoneId", g["zone-pins"][1])
 
@@ -459,11 +462,7 @@ class ZonePins(Temporary):
         cfg.write_text(json.dumps(doc, indent=2))
         app = t / "deploy/testnet/web/wallet/app.js"
         app.write_text(app.read_text() + "\nif (cfg.zoneId) console.log(cfg.zoneId);\n")
-        _, g = self.gates(t, "--only", "zone-pins")
-        self.assertEqual(g["zone-pins"][0], "FAIL", g["zone-pins"])   # web-config.py still refuses the tag
-        cfg2 = t / "deploy/testnet/web-config.py"
-        text = cfg2.read_text()
-        cfg2.write_text(text.replace('"v0.4.0-rc3", "v0.4.0"', '"v0.4.0-rc3", "v0.4.0", "v0.4.1"'))
+        # web-config.py knows v0.4.1 since the host scripts' port, so the served key a client reads is enough here
         _, g = self.gates(t, "--only", "zone-pins")
         self.assertEqual(g["zone-pins"], ("PASS", g["zone-pins"][1]), g["zone-pins"])
         self.assertIn("wallet/config.json's 'zoneId' (read by wallet/app.js)", g["zone-pins"][1])

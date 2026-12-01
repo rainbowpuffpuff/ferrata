@@ -24,19 +24,20 @@
 #
 # Idempotent: an existing seed is kept. Nothing here sends to Ethereum; `fund` sends one LEZ transaction on this zone.
 set -euo pipefail
-# The host's LEZ tag: FERRATA_LEZ_TAG (empty counts as unset), else the tag install.sh records on a v0.4.0 host
-# (/etc/ferrata/lez-tag), else v0.4.0-rc3; a variable that disagrees with the record is refused (as lez-tag.sh does)
+# The host's LEZ tag: FERRATA_LEZ_TAG (empty counts as unset), else the tag install.sh records on a v0.4.0 or
+# v0.4.1 host (/etc/ferrata/lez-tag), else v0.4.0-rc3; a variable that disagrees with the record is refused (as
+# lez-tag.sh does)
 lez_host_tag() {
   local f="${FERRATA_LEZ_TAG_FILE:-/etc/ferrata/lez-tag}" host="" tag
   if [ -e "$f" ] || [ -L "$f" ]; then   # a record (a dangling link too) must name a tag: refused, never taken for rc3
     host="$(tr -d '[:space:]' < "$f" 2>/dev/null)" || host=""
-    case "$host" in v0.4.0-rc3|v0.4.0) ;; *) echo "this host's tag record $f holds '$host', not v0.4.0-rc3 or v0.4.0" >&2; return 2 ;; esac
+    case "$host" in v0.4.0-rc3|v0.4.0|v0.4.1) ;; *) echo "this host's tag record $f holds '$host', not v0.4.0-rc3, v0.4.0 or v0.4.1" >&2; return 2 ;; esac
   fi
   if [ -n "${FERRATA_LEZ_TAG:-}" ] && [ -n "$host" ] && [ "$FERRATA_LEZ_TAG" != "$host" ]; then
     echo "FERRATA_LEZ_TAG=$FERRATA_LEZ_TAG, but this host runs LEZ $host ($f)" >&2; return 2
   fi
   tag="${FERRATA_LEZ_TAG:-${host:-v0.4.0-rc3}}"
-  case "$tag" in v0.4.0-rc3|v0.4.0) echo "$tag" ;; *) echo "FERRATA_LEZ_TAG must be v0.4.0-rc3 or v0.4.0 (got '$tag')" >&2; return 2 ;; esac
+  case "$tag" in v0.4.0-rc3|v0.4.0|v0.4.1) echo "$tag" ;; *) echo "FERRATA_LEZ_TAG must be v0.4.0-rc3, v0.4.0 or v0.4.1 (got '$tag')" >&2; return 2 ;; esac
 }
 LEZ_TAG="$(lez_host_tag)" || exit 2
 B=/var/lib/ferrata/gasdrop
@@ -53,10 +54,11 @@ as_gasdrop() {
 relayer_line() { as_gasdrop "$BIN/ferrata" --seed "$B/seed.txt" keys --accounts 1 2>/dev/null | awk 'f == 0 && /public accounts/ {getline; print; f = 1}'; }
 relayer_public() { relayer_line | awk '{print $2}'; }
 relayer_initial_key() { relayer_line | awk '$3 == "initial" && $4 == "key" {print $5}'; }
-# On LEZ v0.4.0: the typed initial key (66 hex: 00, then the key), or a failure saying why (an rc build prints none)
+# On LEZ v0.4.0 and v0.4.1: the typed initial key (66 hex: 00, then the key), or a failure saying why (an rc build
+# prints none)
 relayer_v040_key() {
   local k; k="$(relayer_initial_key)"
-  [[ "$k" =~ ^00[0-9a-f]{64}$ ]] || { echo "the relayer's typed initial key could not be read (ferrata keys of a v0.4.0 build prints it)" >&2; return 1; }
+  [[ "$k" =~ ^00[0-9a-f]{64}$ ]] || { echo "the relayer's typed initial key could not be read (ferrata keys of a v0.4.0 or v0.4.1 build prints it)" >&2; return 1; }
   printf '%s\n' "$k"
 }
 terms_set() { # KEY JSON-VALUE (null deletes)
@@ -103,6 +105,7 @@ init)
     || { echo "the relayer's public account could not be read (ferrata keys gave '${RL:-nothing}', not an account id)" >&2; exit 1; }
   RLK=""
   if [ "$LEZ_TAG" = v0.4.0 ]; then RLK="$(relayer_v040_key)" || exit 1; fi
+  if [ "$LEZ_TAG" = v0.4.1 ]; then RLK="$(relayer_v040_key)" || exit 1; fi   # v0.4.1 keeps v0.4.0's typed initial key
   umask 022
   printf 'FERRATA_BRIDGE_ACCOUNT=%s\nFERRATA_RELAYER_LEZ_ACCOUNT=%s\nFERRATA_GASDROP_IMAGE_ID=%s\nFERRATA_DROP_AMOUNT=%s\n' \
     "$BRIDGE" "$RL" "$ID" "$AMOUNT" > "$ENVF"

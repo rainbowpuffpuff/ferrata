@@ -5,9 +5,11 @@
 #                                 the ferrata user, AWS CLI v2, CloudWatch agent, Caddy
 #   provision.sh toolchain        rustup (1.98.1, 1.93.0, wasm32), rzup 0.5.2 + the selected LEZ's RISC Zero
 #                                 (scripts/ci/install-risc0.sh), cargo-leptos
-#   provision.sh fetch BUCKET     the selected LEZ (v0.4.0-rc3 by default, v0.4.0 with FERRATA_LEZ_TAG) from GitHub;
-#                                 this repository and the program binaries
-#                                 from the artifact bucket (bundle/ferrata-src.tar.gz, bundle/programs.tar.gz)
+#   provision.sh fetch BUCKET     the selected LEZ (v0.4.0-rc3 by default, v0.4.0 or v0.4.1 with FERRATA_LEZ_TAG) from
+#                                 GitHub; this repository and the program binaries
+#                                 from the artifact bucket (bundle/ferrata-src.tar.gz, bundle/programs.tar.gz); the
+#                                 gated host artifacts on v0.4.0 (bundle/host-art.tar.gz) — on v0.4.1 fetch refuses:
+#                                 no v0.4.1 build record of them exists yet (install_host_art names it)
 #   provision.sh build-zone       LEZ's sequencer_service and wallet; the Logos Blockchain node LEZ pins (its resolver)
 #   provision.sh build-explorer   LEZ's indexer_service (feature prove, as LEZ's Dockerfile) and explorer_service
 #   provision.sh build-ferrata    ferrata-day1, ferrata-updater (against the selected tag: lez-select.sh), attest-monitor
@@ -104,6 +106,11 @@ install_host_art() {
   local d="$BUILD/host-art" f sum r recs=()
   # a refusal removes what was unpacked (as root tar may have made device nodes) and stops: nothing is installed
   refuse() { echo "host-art: $*" >&2; rm -rf "$d"; return 1; }
+  if [ "${LEZ_TAG:-}" = v0.4.1 ]; then
+    # No v0.4.1 build record of the host binaries exists yet, and v0.4.0's are builds against LEZ v0.4.0: a v0.4.1
+    # host's clients are not them. Refuse, naming the records a v0.4.1 bundle would carry; never fall back to v0.4.0's.
+    { refuse "LEZ v0.4.1 has no build record of the host binaries (ferrata, ferrata-gasdrop, seqnet-fund: a cli/results/<v041-box-builds>/SHA256SUMS; gasdrop.bin: lez/results/v0.4.1/host-binaries.sha256 with docs/image-ids.md's row); none exists in this tree, and v0.4.0's records are not a v0.4.1 host's"; return 1; }
+  fi
   rm -rf "$d"; mkdir -p "$d"; tar -xzf "$1" -C "$d" --no-same-owner --no-same-permissions
   [ -z "$(find "$d" -mindepth 1 ! -type f -print -quit)" ] \
     || { refuse "the tarball holds a directory, link or special file"; return 1; }
@@ -150,6 +157,12 @@ fetch() {
   if [ "$LEZ_TAG" = v0.4.0 ]; then   # the gated host artifacts (deploy.sh bundle with ART_DIR)
     aws s3 cp --only-show-errors "s3://$bucket/bundle/host-art.tar.gz" "$BUILD/host-art.tar.gz"
     install_host_art "$BUILD/host-art.tar.gz"
+  fi
+  if [ "$LEZ_TAG" = v0.4.1 ]; then   # none to fetch: deploy.sh bundle refuses to pack v0.4.1's host artifacts until a
+    # v0.4.1 build record of them exists (install_host_art names the records it would read); the host's clients are
+    # not v0.4.0's, so nothing is installed silently either
+    echo "fetch: LEZ v0.4.1 has no gated host artifacts to install (no v0.4.1 build record of ferrata, ferrata-gasdrop, seqnet-fund, gasdrop.bin exists yet; deploy.sh bundle refuses to pack them): build and record them first" >&2
+    exit 1
   fi
   # Ferrata's LEZ crates against the selected tag (manifests, features, lockfiles); the rc3 path is what the rehearsal built.
   "$SRC/ferrata/lez/scripts/lez-select.sh" "$LEZ_TAG"

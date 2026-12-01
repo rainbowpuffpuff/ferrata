@@ -65,8 +65,9 @@ def genesis_state(tip_id, tip_hash, keys, timeframe, config_tip_hash):
 
 
 def lez_host_tag():
-    """The host's LEZ tag: FERRATA_LEZ_TAG (empty counts as unset), else the tag install.sh records on a v0.4.0 host
-    (/etc/ferrata/lez-tag), else v0.4.0-rc3; a variable that disagrees with the record is refused (as lez-tag.sh does)."""
+    """The host's LEZ tag: FERRATA_LEZ_TAG (empty counts as unset), else the tag install.sh records on a v0.4.0 or
+    v0.4.1 host (/etc/ferrata/lez-tag), else v0.4.0-rc3; a variable that disagrees with the record is refused (as
+    lez-tag.sh does)."""
     env = os.environ.get("FERRATA_LEZ_TAG") or ""
     path = os.environ.get("FERRATA_LEZ_TAG_FILE") or "/etc/ferrata/lez-tag"
     host = ""
@@ -76,13 +77,13 @@ def lez_host_tag():
                 host = "".join(f.read().split())
         except OSError as e:
             sys.exit(f"this host's tag record {path} cannot be read: {e}")
-        if host not in ("v0.4.0-rc3", "v0.4.0"):
-            sys.exit(f"this host's tag record {path} holds {host!r}, not v0.4.0-rc3 or v0.4.0")
+        if host not in ("v0.4.0-rc3", "v0.4.0", "v0.4.1"):
+            sys.exit(f"this host's tag record {path} holds {host!r}, not v0.4.0-rc3, v0.4.0 or v0.4.1")
     if env and host and env != host:
         sys.exit(f"FERRATA_LEZ_TAG={env}, but this host runs LEZ {host} ({path})")
     tag = env or host or "v0.4.0-rc3"
-    if tag not in ("v0.4.0-rc3", "v0.4.0"):
-        sys.exit(f"FERRATA_LEZ_TAG must be v0.4.0-rc3 or v0.4.0 (got {tag!r})")
+    if tag not in ("v0.4.0-rc3", "v0.4.0", "v0.4.1"):
+        sys.exit(f"FERRATA_LEZ_TAG must be v0.4.0-rc3, v0.4.0 or v0.4.1 (got {tag!r})")
     return tag
 
 
@@ -103,13 +104,14 @@ def main():
     if t0 is None:
         raise SystemExit("no final block in the last 200: is Bedrock finalising?")
     progs = json.load(open(PROGRAMS))
-    # the bridge's entry as deploy-programs.sh publishes it: rc3's B1 build, v0.4.0's ferrata_bridge
-    att, br = progs["programs"]["ferrata_attestation"], progs["programs"]["ferrata_bridge" if tag == "v0.4.0" else "ferrata_bridge_b1"]
+    # the bridge's entry as deploy-programs.sh publishes it: rc3's B1 build, v0.4.0's and v0.4.1's ferrata_bridge
+    att, br = progs["programs"]["ferrata_attestation"], progs["programs"]["ferrata_bridge_b1" if tag == "v0.4.0-rc3" else "ferrata_bridge"]
     inst = progs["instances"]["sepolia"]
     keys = ch["accredited_keys"]
     identity = {
-        "label": "ferrata-testnet: LEZ " + tag + " on Logos Blockchain " + ("0.4.0-rc.2" if tag == "v0.4.0" else "0.3.5-rc.1")
-                 + ", one sequencer (AWS)",
+        # the node release the host runs per tag (lez-tag.sh's BEDROCK_RELEASE)
+        "label": "ferrata-testnet: LEZ " + tag + " on Logos Blockchain "
+                 + {"v0.4.0-rc3": "0.3.5-rc.1", "v0.4.0": "0.4.0-rc.2", "v0.4.1": "0.4.0"}[tag] + ", one sequencer (AWS)",
         "chain": "sepolia",
         "tip": {"id": t0["id"], "hash": "0x" + t0["hash"]},
         "channel": {"id": "0x" + CHANNEL, "keys": ["0x" + k for k in keys], "postingTimeframe": ch["posting_timeframe"],

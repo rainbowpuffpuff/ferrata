@@ -14,15 +14,18 @@
 #   deploy.sh status             the stack's outputs and the network's status.json
 #   deploy.sh sh 'COMMAND'       one root command on the host (SSM), its output
 #
-# PROGRAMS_DIR: the four program binaries (ferrata_lez.bin, ferrata_bridge_b1.bin on rc3 or ferrata_bridge.bin on v0.4.0, ferrata_holdings.bin,
-# ferrata_consumer.bin), each checked against docs/image-ids.md before upload (scripts/reproduce-image-ids.sh builds them);
-# on v0.4.0 also V040-REDEPLOY §3.6's ferrata_names.bin, ferrata_msg.bin and ferrata_msg_v2.bin, each against
-# lez/results/v0.4.0/ids-v0.4.0.tsv.
+# PROGRAMS_DIR: the four program binaries (ferrata_lez.bin, ferrata_bridge_b1.bin on rc3 or ferrata_bridge.bin on v0.4.0
+# and v0.4.1, ferrata_holdings.bin, ferrata_consumer.bin), each checked against docs/image-ids.md before upload
+# (scripts/reproduce-image-ids.sh builds them); on v0.4.0 also V040-REDEPLOY §3.6's ferrata_names.bin, ferrata_msg.bin
+# and ferrata_msg_v2.bin, each against lez/results/v0.4.0/ids-v0.4.0.tsv; on v0.4.1 the same seven against
+# lez/results/v0.4.1/ids-v0.4.1.tsv.
 # ART_DIR (v0.4.0, required): the gated host artifacts (V040-REDEPLOY §2.0's --art): ferrata, ferrata-gasdrop and
 # seqnet-fund (installed to /opt/ferrata/bin) and gasdrop.bin (to /opt/ferrata/programs) by provision.sh fetch; refused
 # unless v040-gates.py's host-binaries gate passes on ART_DIR (committed build records, gasdrop_31, ferrata's typed key).
+# On v0.4.1 the same seven programs are packed from its own record, but no v0.4.1 build record of the host binaries
+# exists yet, so the host artifacts are refused (below) until one does: never v0.4.0's.
 # WEB_TGZ (optional): the site bundle install-web.sh takes (README: Artifacts); fetched to /opt/ferrata/web.tar.gz.
-# FERRATA_LEZ_TAG: LEZ v0.4.0-rc3 (default) or v0.4.0, forwarded to the host's provision and program commands.
+# FERRATA_LEZ_TAG: LEZ v0.4.0-rc3 (default), v0.4.0 or v0.4.1, forwarded to the host's provision and program commands.
 # RECURSION_ZKR (optional): RISC Zero v3.0.5's src/recursion_zkr.zip (sha256 744b999f...), for build-explorer when
 # RISC Zero's own URL refuses the host (it did: 403); provision passes the bucket to the stages as FERRATA_BUCKET.
 set -euo pipefail
@@ -81,6 +84,15 @@ case "${1:-}" in
             eacdb5db3149860457f5592c4200dc115345df408bdeec3da06f10cd53bf9298 6fc67c84d1d9fa8441addc2f919d370bb4f45c3eea96137643bc5f3205e04388
             9f7645c4ac2ba0236c7a71b2dab11052748c0f582f1da68c3c0d1c0d310d39c8 0bb512045eb65a8c0bb90f7a9a1329b11584f78a3827d48b470f6497dbe268b8
             df1f18aa682427baeb1e516a1c173c7a5f22fbaa33de8c6ed1aacdbdcaade3c4)
+    elif [ "$LEZ_TAG" = v0.4.1 ]; then
+      # lez/results/v0.4.1/ids-v0.4.1.tsv: the same seven guests built with v0.4.1 selected (every id new; the bridge is
+      # this tree's program, not rc3's B1 build)
+      progs=(ferrata_lez.bin ferrata_bridge.bin ferrata_holdings.bin ferrata_consumer.bin ferrata_names.bin ferrata_msg.bin
+             ferrata_msg_v2.bin)
+      sums=(40a53a3cbcb10af6e5e24bfc3419eecdb17d91bb47e2742ae2449b8be241b7b4 7d07e586dbd5c968c94790e3809533b10e4a486da7068554d133043d80b2c031
+            ba187ad5cd70ab31ea8b906b974fbed549f5238adb66f1061f0c22b1a26457c9 61b5a67b003c2b91bcb3f449d2039d1e9ba6c412dc354ccc87707fa2bab9a660
+            66087514702aa10a60d1af596312b90ebbc264e1e3d5a21a5d3cea6dc30e146c a17b319fd2b97fedb19299d1b7c4068d8ca29dca476d147de84aa6d2f75c4bba
+            d24624dfeae1df0138858dc066ec3693c478a0105f014098fe195bf0fe787024)
     else
       # docs/image-ids.md: the four programs' sha256s (each file must have its own).
       progs=(ferrata_lez.bin ferrata_bridge_b1.bin ferrata_holdings.bin ferrata_consumer.bin)
@@ -95,6 +107,12 @@ case "${1:-}" in
       mkdir "$tmp/art"; cp "$A/ferrata" "$A/ferrata-gasdrop" "$A/seqnet-fund" "$A/gasdrop.bin" "$tmp/art/"
       ( cd "$tmp/art" && sha256sum ferrata ferrata-gasdrop seqnet-fund gasdrop.bin > SHA256SUMS \
         && tar -czf "$tmp/host-art.tar.gz" ferrata ferrata-gasdrop seqnet-fund gasdrop.bin SHA256SUMS )
+    elif [ "$LEZ_TAG" = v0.4.1 ]; then
+      # No v0.4.1 build record of the host binaries exists yet, and v0.4.0's are builds against LEZ v0.4.0, not a
+      # v0.4.1 host's (provision.sh's install_host_art names the records it reads). Refuse here, after the programs
+      # are checked but before anything is uploaded: never fall back to v0.4.0's or rc3's.
+      echo "deploy.sh bundle: LEZ v0.4.1 has no build record of the host binaries (ferrata, ferrata-gasdrop, seqnet-fund: a cli/results/<v041-box-builds>/SHA256SUMS; gasdrop.bin: lez/results/v0.4.1/host-binaries.sha256 with docs/image-ids.md's row); none exists yet, and v0.4.0's records are not a v0.4.1 host's. Build and record them first" >&2
+      exit 1
     fi
     aws s3 cp "$tmp/ferrata-src.tar.gz" "s3://$bucket/bundle/ferrata-src.tar.gz"
     aws s3 cp "$tmp/programs.tar.gz" "s3://$bucket/bundle/programs.tar.gz"

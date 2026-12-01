@@ -213,23 +213,28 @@ class TagValues(ReferenceTest):
 
 class HostTagCopies(unittest.TestCase):
     """The host's tools read the tag as lez-tag.sh does (each carries its own copy: they are installed on their own):
-    the variable, else the host's record, else rc3; an empty variable is unset; a disagreement is refused. The gateway
-    knows v0.4.1 too (its method table has a v0.4.1 entry: v0.4.0's reads plus getZoneId); the other tools' own copies
-    still know only rc3 and v0.4.0 (their per-tag tables — the rule programs the vault pins — have no v0.4.1 entries
-    yet), so v0.4.1 is refused there while lez-tag.sh accepts it: a host is moved to v0.4.1 only once its tools are."""
+    the variable, else the host's record, else rc3; an empty variable is unset; a disagreement is refused. Every tool
+    knows v0.4.1 (the LEZ v0.4.1 port: each takes its v0.4.0-generation rule on it, install.sh records the tag, and the
+    gateway serves v0.4.0's reads plus getZoneId); before the port only the gateway did, and the other tools refused
+    v0.4.1 while lez-tag.sh accepted it."""
     # (variable, record contents, record kind, the tag; or None and the refusal's words)
     CASES = ((None, None, "file", "v0.4.0-rc3"), ("", None, "file", "v0.4.0-rc3"),
              ("v0.4.0", None, "file", "v0.4.0"), (None, "v0.4.0", "file", "v0.4.0"),
              ("", "v0.4.0", "file", "v0.4.0"), ("v0.4.0", "v0.4.0", "file", "v0.4.0"),
              (None, "v0.4.0-rc3", "file", "v0.4.0-rc3"),
+             ("v0.4.1", None, "file", "v0.4.1"), (None, "v0.4.1", "file", "v0.4.1"),
+             ("", "v0.4.1", "file", "v0.4.1"), ("v0.4.1", "v0.4.1", "file", "v0.4.1"),
              ("v0.4.0-rc3", "v0.4.0", "file", None, "this host runs LEZ v0.4.0"),
-             ("v0.4.1", None, "file", None, "must be v0.4.0-rc3 or v0.4.0"),   # no unknown tag taken for rc3
-             (None, "", "file", None, "not v0.4.0-rc3 or v0.4.0"),             # an empty record is not rc3
-             (None, "garbage", "file", None, "not v0.4.0-rc3 or v0.4.0"),
+             ("v0.4.1", "v0.4.0", "file", None, "this host runs LEZ v0.4.0"),
+             ("v0.4.2", None, "file", None, "must be v0.4.0-rc3, v0.4.0 or v0.4.1"),   # no unknown tag taken for rc3
+             (None, "", "file", None, "not v0.4.0-rc3, v0.4.0 or v0.4.1"),             # an empty record is not rc3
+             (None, "garbage", "file", None, "not v0.4.0-rc3, v0.4.0 or v0.4.1"),
              (None, "", "dangling", None, "this host's tag record"),
              ("v0.4.0-rc3", "", "dangling", None, "this host's tag record"),
              ("v0.4.0", "", "dangling", None, "this host's tag record"),
+             ("v0.4.1", "", "dangling", None, "this host's tag record"),
              (None, "v0.4.0", "symlink", "v0.4.0"),
+             (None, "v0.4.1", "symlink", "v0.4.1"),
              (None, None, "directory", None, "this host's tag record"))
     # the gateway, which serves a v0.4.1 network (its READ_METHODS): v0.4.1 is a tag to it, not a refusal
     GATEWAY_CASES = ((None, None, "file", "v0.4.0-rc3"), ("", None, "file", "v0.4.0-rc3"),

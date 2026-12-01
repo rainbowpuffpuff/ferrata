@@ -3,7 +3,7 @@
 URLs and the programs and instances it deployed (programs.json), and /AGENTS.md assembled. Standard library only.
 
     web-config.py WWW PRIMARY HERE RANGE_LIMIT [STAGE [SERVED]]
-    web-config.py --check WWW [RC3_ARCHIVE]     (LEZ v0.4.0, V040-REDEPLOY.md §3.9: reads only)
+    web-config.py --check WWW [RC3_ARCHIVE]     (LEZ v0.4.0 and v0.4.1, V040-REDEPLOY.md §3.9: reads only)
 
   WWW          the web root (/srv/ferrata/www), its bundles already installed from STAGE
   PRIMARY      the site's name (the domain, else the sslip.io name)
@@ -29,7 +29,7 @@ lezReady false stay closed). The live file's values win; the copy last served fi
 leaves null. The module's rpc is the site's own, written each run (absolute: its command-line tool reads the file
 outside a browser). Each file, /AGENTS.md included, is written whole (a new file renamed over the old).
 
-On LEZ v0.4.0 the wallet's bridge settings must be this host's own (V040-REDEPLOY.md H3, R2-H1: a regenesis must not
+On LEZ v0.4.0 and v0.4.1 the wallet's bridge settings must be this host's own (V040-REDEPLOY.md H3, R2-H1: a regenesis must not
 serve the network before's vault). The host has a started bridge only when its three records agree: bridge.env
 (FERRATA_BRIDGE_ENV, default /etc/ferrata/bridge.env, which ferrata-bridge-start writes: FERRATA_VAULT,
 FERRATA_FROM_BLOCK, FERRATA_CHAIN_ID) names the vault that config.json describes (FERRATA_BRIDGE_DIR, default
@@ -44,11 +44,12 @@ refuses a vault or configId rc3 served; it writes nothing and exits 1 on any dif
 started bridge.
 
 The explorer bundle's catalogue names the release candidates' builds (rc3's image ids and hashes, B1's bridge crate). On
-LEZ v0.4.0 (V040-REDEPLOY.md M3) its `lez`, each row's crate, image id, binary sha256 and size, and its known images
-are those of lez/results/v0.4.0/ids-v0.4.0.tsv (read beside this file, in the repository), no release candidate's image
-left; programs.json publishing a program with another image than that record's, or a row with no v0.4.0 build, is
-refused before any file is written. Its account labels name this network's faucet (the gateway's accounts file), not
-the bundle's rc3 one, or nothing.
+LEZ v0.4.0 and v0.4.1 (V040-REDEPLOY.md M3; v0.4.1 is v0.4.0's generation with its own record) its `lez`, each row's
+crate, image id, binary sha256 and size, and its known images are those of the tag's record (lez/results/v0.4.0/
+ids-v0.4.0.tsv or lez/results/v0.4.1/ids-v0.4.1.tsv, read beside this file, in the repository), no release candidate's
+image left; programs.json publishing a program with another image than that record's, or a row with no build of that
+tag, is refused before any file is written. Its account labels name this network's faucet (the gateway's accounts
+file), not the bundle's rc3 one, or nothing.
 """
 import json
 import os
@@ -117,8 +118,9 @@ def host_values(stage, served, name):
     return keep(read(os.path.join(stage, "live-configs") if stage else ""), read(served))
 
 
-# The bridge program's entry in programs.json (deploy-programs.sh publish): rc3's B1 build, or v0.4.0's ferrata_bridge
-BRIDGE_KEY = {"v0.4.0-rc3": "ferrata_bridge_b1", "v0.4.0": "ferrata_bridge"}
+# The bridge program's entry in programs.json (deploy-programs.sh publish): rc3's B1 build, or v0.4.0's and v0.4.1's
+# ferrata_bridge (this tree's program; on v0.4.1 the build of lez/results/v0.4.1/ids-v0.4.1.tsv, 0xb6cafbf7…)
+BRIDGE_KEY = {"v0.4.0-rc3": "ferrata_bridge_b1", "v0.4.0": "ferrata_bridge", "v0.4.1": "ferrata_bridge"}
 SEPOLIA = 11155111
 
 
@@ -212,8 +214,9 @@ def bridge_settings(b, host, why, where):
 
 
 def lez_host_tag():
-    """The host's LEZ tag: FERRATA_LEZ_TAG (empty counts as unset), else the tag install.sh records on a v0.4.0 host
-    (/etc/ferrata/lez-tag), else v0.4.0-rc3; a variable that disagrees with the record is refused (as lez-tag.sh does)."""
+    """The host's LEZ tag: FERRATA_LEZ_TAG (empty counts as unset), else the tag install.sh records on a v0.4.0 or
+    v0.4.1 host (/etc/ferrata/lez-tag), else v0.4.0-rc3; a variable that disagrees with the record is refused (as
+    lez-tag.sh does)."""
     env = os.environ.get("FERRATA_LEZ_TAG") or ""
     path = os.environ.get("FERRATA_LEZ_TAG_FILE") or "/etc/ferrata/lez-tag"
     host = ""
@@ -223,20 +226,23 @@ def lez_host_tag():
                 host = "".join(f.read().split())
         except OSError as e:
             sys.exit(f"this host's tag record {path} cannot be read: {e}")
-        if host not in ("v0.4.0-rc3", "v0.4.0"):
-            sys.exit(f"this host's tag record {path} holds {host!r}, not v0.4.0-rc3 or v0.4.0")
+        if host not in ("v0.4.0-rc3", "v0.4.0", "v0.4.1"):
+            sys.exit(f"this host's tag record {path} holds {host!r}, not v0.4.0-rc3, v0.4.0 or v0.4.1")
     if env and host and env != host:
         sys.exit(f"FERRATA_LEZ_TAG={env}, but this host runs LEZ {host} ({path})")
     tag = env or host or "v0.4.0-rc3"
-    if tag not in ("v0.4.0-rc3", "v0.4.0"):
-        sys.exit(f"FERRATA_LEZ_TAG must be v0.4.0-rc3 or v0.4.0 (got {tag!r})")
+    if tag not in ("v0.4.0-rc3", "v0.4.0", "v0.4.1"):
+        sys.exit(f"FERRATA_LEZ_TAG must be v0.4.0-rc3, v0.4.0 or v0.4.1 (got {tag!r})")
     return tag
 
 
-# The explorer's catalogue on LEZ v0.4.0 (V040-REDEPLOY.md M3): the bundle's rows and known images name the release
-# candidates' builds (rc3's image ids and hashes, B1's bridge crate); a v0.4.0 network runs the builds this record lists.
-V040_IDS = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
-                        "lez", "results", "v0.4.0", "ids-v0.4.0.tsv")
+# The explorer's catalogue on LEZ v0.4.0 and v0.4.1 (V040-REDEPLOY.md M3; v0.4.1 is v0.4.0's generation, with its own
+# record): the bundle's rows and known images name the release candidates' builds (rc3's image ids and hashes, B1's
+# bridge crate); a v0.4.0 or v0.4.1 network runs the builds its tag's record lists.
+RESULTS = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+V040_IDS = os.path.join(RESULTS, "lez", "results", "v0.4.0", "ids-v0.4.0.tsv")
+V041_IDS = os.path.join(RESULTS, "lez", "results", "v0.4.1", "ids-v0.4.1.tsv")
+TAG_IDS = {"v0.4.0": V040_IDS, "v0.4.1": V041_IDS}
 CATALOGUE_V040 = {"attestation": "ferrata_lez", "bridge": "ferrata_bridge", "consumer": "ferrata_consumer",
                   "holdings": "ferrata_holdings", "names": "ferrata_names", "msg": "ferrata_msg",
                   "statements": "ferrata_statements", "statements-reader": "ferrata_statements_reader",
@@ -244,20 +250,21 @@ CATALOGUE_V040 = {"attestation": "ferrata_lez", "bridge": "ferrata_bridge", "con
 PUBLISHED_AS = {"ferrata_attestation": "ferrata_lez"}   # programs.json's name of a guest, where it differs
 
 
-def v040_records():
-    """lez/results/v0.4.0/ids-v0.4.0.tsv: {guest: {image_id (64 hex, no 0x), binary_sha256, binary_bytes}}."""
+def v040_records(tag="v0.4.0"):
+    """lez/results/<tag>/ids-<tag>.tsv: {guest: {image_id (64 hex, no 0x), binary_sha256, binary_bytes}}."""
+    path = TAG_IDS[tag]
     try:
-        with open(V040_IDS, encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             rows = [line.rstrip("\n").split("\t") for line in f if line.strip()]
     except OSError as e:
-        sys.exit(f"LEZ v0.4.0's program record cannot be read ({e}): the explorer's catalogue would name the release "
+        sys.exit(f"LEZ {tag}'s program record cannot be read ({e}): the explorer's catalogue would name the release "
                  "candidates' builds; nothing written")
     if not rows or rows[0][:4] != ["guest", "image_id", "binary_sha256", "binary_bytes"]:
-        sys.exit(f"{V040_IDS}: not the v0.4.0 program record (guest, image_id, binary_sha256, binary_bytes); nothing written")
+        sys.exit(f"{path}: not the {tag} program record (guest, image_id, binary_sha256, binary_bytes); nothing written")
     out = {}
     for r in rows[1:]:
         if len(r) < 4 or not re.fullmatch(r"0x[0-9a-f]{64}", r[1]) or not re.fullmatch(r"[0-9a-f]{64}", r[2]) or not r[3].isdigit():
-            sys.exit(f"{V040_IDS}: a malformed row {r!r}; nothing written")
+            sys.exit(f"{path}: a malformed row {r!r}; nothing written")
         out[r[0]] = {"image_id": r[1][2:], "binary_sha256": r[2], "binary_bytes": int(r[3])}
     return out
 
@@ -273,28 +280,28 @@ def faucet_account():
     return payer if isinstance(payer, str) and re.fullmatch(r"[A-Za-z0-9]{20,100}", payer) else None
 
 
-def catalogue_v040(c, progs):
-    """The explorer config C's catalogue for LEZ v0.4.0: `lez`, and each row's crate, image id, binary sha256 and size
-    from the v0.4.0 record, and known_images rebuilt from those rows (no release candidate's image left). Refused
-    (sys.exit, nothing written) when programs.json publishes a program with another image than the record's, or a row
-    has no v0.4.0 build."""
-    rec = v040_records()
+def catalogue_v040(c, progs, tag="v0.4.0"):
+    """The explorer config C's catalogue for LEZ v0.4.0 or v0.4.1 (TAG): `lez`, and each row's crate, image id, binary
+    sha256 and size from the tag's record, and known_images rebuilt from those rows (no release candidate's image
+    left). Refused (sys.exit, nothing written) when programs.json publishes a program with another image than the
+    record's, or a row has no build of that tag."""
+    rec = v040_records(tag)
     for name, entry in (progs.get("programs") or {}).items():
         guest = PUBLISHED_AS.get(name, name)
         img = str((entry or {}).get("image_id") or "").lower().removeprefix("0x")
         if img and guest in rec and img != rec[guest]["image_id"]:
-            sys.exit(f"programs.json publishes {name} with the image {img}, not LEZ v0.4.0's recorded build "
-                     f"{rec[guest]['image_id']} ({V040_IDS}); nothing written")
+            sys.exit(f"programs.json publishes {name} with the image {img}, not LEZ {tag}'s recorded build "
+                     f"{rec[guest]['image_id']} ({TAG_IDS[tag]}); nothing written")
     known = {}
     for prog in c.get("programs", []):
         guest = CATALOGUE_V040.get(prog.get("key"))
         if guest not in rec:
-            sys.exit(f"the explorer's catalogue row {prog.get('key')!r} has no LEZ v0.4.0 build in {V040_IDS}; nothing written")
+            sys.exit(f"the explorer's catalogue row {prog.get('key')!r} has no LEZ {tag} build in {TAG_IDS[tag]}; nothing written")
         r = rec[guest]
         prog.update({"crate": guest, "image_id": r["image_id"], "binary_sha256": r["binary_sha256"],
                      "binary_bytes": r["binary_bytes"]})
         known[r["image_id"]] = {"key": prog.get("key"), "name": prog.get("name", guest), "idl": prog.get("idl", "")}
-    c["lez"] = "v0.4.0"
+    c["lez"] = tag
     c["known_images"] = known
     # The bundle labels rc3's faucet account; a regenesis has another (R2-L5): this network's, or no label at all.
     faucet = faucet_account()
@@ -307,19 +314,20 @@ def explorer_config(www, site, progs, range_limit):
     p = os.path.join(www, "config.json")
     if not os.path.exists(p):
         return None
+    tag = lez_host_tag()
     c = load(p)
     c.update({"public_rpc": f"{site}/rpc", "site": site, "wallet": "/wallet/", "faucet": "/faucet",
               "faucet_api": "POST /faucet {\"account\": \"<base58 public account id>\", \"public_key\": \""
                             + ("<66 hex: the typed initial key, 00 and the public key, for an account never used>"
-                               if lez_host_tag() == "v0.4.0" else "<64 hex, for an account never used>") + "\"}",
+                               if tag != "v0.4.0-rc3" else "<64 hex, for an account never used>") + "\"}",
               "status_api": "/status/status.json", "range_limit": range_limit})
     # the Logos Blockchain node release the host runs per LEZ tag (lez-tag.sh's BEDROCK_RELEASE)
-    node_version = "0.4.0-rc.2" if lez_host_tag() == "v0.4.0" else "0.3.5-rc.1"
+    node_version = {"v0.4.0-rc3": "0.3.5-rc.1", "v0.4.0": "0.4.0-rc.2", "v0.4.1": "0.4.0"}[tag]
     c.setdefault("bedrock", {}).update({"anchored": True, "node_version": node_version,
                                         "channel_id": "0101010101010101010101010101010101010101010101010101010101010101"})
     accounts = {k: (v or {}).get("program_account") for k, v in (progs.get("programs") or {}).items()}
     # The catalogue's entries are the programs the explorer reads (their image and IDL): the first versions.
-    key_of = {"ferrata_attestation": "attestation", BRIDGE_KEY[lez_host_tag()]: "bridge", "ferrata_consumer": "consumer",
+    key_of = {"ferrata_attestation": "attestation", BRIDGE_KEY[tag]: "bridge", "ferrata_consumer": "consumer",
               "ferrata_holdings": "holdings", "ferrata_msg": "msg"}
     for prog in c.get("programs", []):
         for name, acct in accounts.items():
@@ -329,11 +337,11 @@ def explorer_config(www, site, progs, range_limit):
     if inst and inst.get("instance_id"):
         c["instances"] = [{"label": "Sepolia", "program": accounts.get("ferrata_attestation"), "instance_id": inst.get("instance_id"),
                            "account": inst.get("instance_account"), "chain_id": 11155111}]
-    host = host_bridge()[0] if lez_host_tag() == "v0.4.0" else None
+    host = host_bridge()[0] if tag != "v0.4.0-rc3" else None   # the started bridge the v0.4.0 generation checks
     if host:   # the explorer names the vault this host's bridge runs with
         c.setdefault("bridge", {}).update({"chain_id": SEPOLIA, "vault": host["vault"]})
-    if lez_host_tag() == "v0.4.0":
-        catalogue_v040(c, progs)
+    if tag != "v0.4.0-rc3":   # the catalogue names this tag's recorded builds (V040-REDEPLOY.md M3)
+        catalogue_v040(c, progs, tag)
     return c
 
 
@@ -375,18 +383,19 @@ def wallet(www, progs, stage, served):
     w = os.path.join(www, "wallet", "config.json")
     if not os.path.exists(w):
         return
+    tag = lez_host_tag()
     c = keep(load(w), host_values(stage, served, "wallet-config.json"))
-    c.update({"network": "Ferrata LEZ testnet (v0.4.0)" if lez_host_tag() == "v0.4.0"
-                  else "Ferrata LEZ testnet (rc3)", "rpc": "/rpc", "faucet": "/faucet", "explorer": "/explorer/"})
+    c.update({"network": "Ferrata LEZ testnet (rc3)" if tag == "v0.4.0-rc3" else f"Ferrata LEZ testnet ({tag})",
+              "rpc": "/rpc", "faucet": "/faucet", "explorer": "/explorer/"})
     a = account(progs, "ferrata_attestation")
     inst = (progs.get("instances") or {}).get("sepolia")
     if a:
         c["attestation"] = {"program": a, "instances": ([{"id": "0x" + inst["instance_id"].removeprefix("0x"), "chainId": 11155111,
                             "name": "Sepolia"}] if inst and inst.get("instance_id") else [])}
-    b = account(progs, BRIDGE_KEY[lez_host_tag()])
+    b = account(progs, BRIDGE_KEY[tag])
     if b:
         c.setdefault("bridge", {})["program"] = b
-    if lez_host_tag() == "v0.4.0":
+    if tag != "v0.4.0-rc3":   # the v0.4.0 generation: the wallet's bridge settings are this host's own
         c["bridge"] = bridge_settings(c.get("bridge") or {}, *host_bridge(), w)
     # The encrypted inbox and names panels turn on when their program is set: the one their bundled client is written
     # for, never another version, whose accounts and messages the client would misread.
@@ -405,8 +414,8 @@ def wallet(www, progs, stage, served):
 def check(www, rc3):
     """--check: the served wallet's and explorer's bridge settings against this host's records, field by field; with
     RC3 (the rc3 archive, V040-REDEPLOY.md §3.2) also that none is the rc3 network's. Reads only; 1 on a difference."""
-    if lez_host_tag() != "v0.4.0":
-        sys.exit("--check is the v0.4.0 redeploy's (V040-REDEPLOY.md §3.9): this host is not on LEZ v0.4.0")
+    if lez_host_tag() not in ("v0.4.0", "v0.4.1"):
+        sys.exit("--check is the v0.4.0-generation redeploy's (V040-REDEPLOY.md §3.9): this host is not on LEZ v0.4.0 or v0.4.1")
     host, why = host_bridge()
     if host is None:
         sys.exit(f"no started bridge to check against: {why}")
