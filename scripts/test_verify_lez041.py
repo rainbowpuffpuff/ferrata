@@ -278,12 +278,12 @@ class CatalogueTamperTests(unittest.TestCase):
         self.assert_fails("S2: unknown status 'in progress'")
 
     def test_a_building_rows_commit_does_not_exist(self):
-        _row(self.tmp, "C6", evidence="`deadbeef` (nothing built this)")
-        self.assert_fails("C6: building commit deadbeef is not a commit in this repository")
+        _row(self.tmp, "C5", evidence="`deadbeef` (nothing built this)")
+        self.assert_fails("C5: building commit deadbeef is not a commit in this repository")
 
     def test_a_building_row_without_any_commit(self):
-        _row(self.tmp, "C6", evidence="work on this branch, unnamed")
-        self.assert_fails("C6: building evidence names no backticked commit id")
+        _row(self.tmp, "C5", evidence="work on this branch, unnamed")
+        self.assert_fails("C5: building evidence names no backticked commit id")
 
     def test_a_recorded_run_citing_a_missing_path(self):
         _row(self.tmp, "S3", status="recorded run", evidence="`e2e/runs/zone-v041-1` (a run that is not recorded)")
