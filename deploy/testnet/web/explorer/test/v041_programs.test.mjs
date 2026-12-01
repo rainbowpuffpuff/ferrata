@@ -152,7 +152,7 @@ test("v0.4.1's own vectors: the v0.4.1 decoder returns LEZ v0.4.1's recorded val
 test("v0.4.1's own vectors: the block decodes to LEZ v0.4.1's own hash, transaction hashes and receipts", () => {
   for (const b of vectors.blocks) {
     const block = lez041.decodeBlock(b64decode(b.json));
-    assert.equal(hex(block.raw || b64decode(b.json)), b.borsh, `${b.name} borsh`);
+    assert.equal(hex(b64decode(b.json)), b.borsh, `${b.name} the fixture's borsh is the bytes decoded here`);
     assert.equal(hex(block.header.hash), b.hash, `${b.name} hash`);
     assert.equal(hex(block.computed_hash), b.computed_hash ?? b.hash, `${b.name} computed hash`);
     assert.ok(block.hash_ok, `${b.name} the stored hash is the computed one`);

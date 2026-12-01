@@ -68,7 +68,8 @@ printf '%s' "$CURL_ANSWER"
 """
 zone_fn = function("zone_check")
 check("the deltas define zone_check and §2.0 keeps its output", bool(zone_fn) and "zone_check | tee zone.txt" in RUNBOOK)
-with tempfile.TemporaryDirectory(prefix="test-live-roundtrip-v041-", dir=HERE) as d:
+SCRATCH.mkdir(exist_ok=True)   # the tree's git-ignored scratch, not deploy/testnet/tests/
+with tempfile.TemporaryDirectory(prefix="test-live-roundtrip-v041-", dir=SCRATCH) as d:
     d = pathlib.Path(d)
     (d / "bin").mkdir()
     (d / "bin" / "curl").write_text(CURL_STUB)

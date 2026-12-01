@@ -154,12 +154,13 @@ SELECTED_TOKEN="${ZB_TOKEN:-eth}"
 case "$SELECTED_TOKEN" in eth|test-token) ;; *) echo "ZB_TOKEN must be eth or test-token"; exit 2 ;; esac
 # The default ETH fixture name is historical; ERC-20's default is the suite written with this change. A v0.4.1 run
 # writes its own (the default name is the rc3 run's fixture, still committed in vault/test/real/fixtures/).
-if [ "$SELECTED_TOKEN" = test-token ]; then FIXTURE_DEFAULT=zone-bridge-rc3-erc20
-elif zl_is_v041 "$TAG"; then FIXTURE_DEFAULT=zone-bridge-v041
+if zl_is_v041 "$TAG"; then   # a v0.4.1 run never writes over an rc3 fixture, the ERC-20 one included
+  if [ "$SELECTED_TOKEN" = test-token ]; then FIXTURE_DEFAULT=zone-bridge-v041-erc20; else FIXTURE_DEFAULT=zone-bridge-v041; fi
+elif [ "$SELECTED_TOKEN" = test-token ]; then FIXTURE_DEFAULT=zone-bridge-rc3-erc20
 else FIXTURE_DEFAULT=zone-bridge; fi
 export FOUNDRY_DISABLE_NIGHTLY_WARNING=1 PATH="$HOME/.foundry/bin:$PATH"
 log() { echo "[$(date -u +%H:%M:%S)] $*" | tee -a "$RUN/logs/zone-bridge.log"; }
-die() { log "STOP: $*"; exit 1; }
+die() { log "STOP: $*" >&2; exit 1; }   # stderr: a die inside `... > file` (rc_args) still reaches the console
 # The records name no path of this machine and no agent's folder: the worktree's paths become relative to it, a
 # scratch directory's become tmp/ (the same rules as records_final, which every stage ends with)
 scrub() { sed -e "s#$W/#work/#g" -e "s#$T/#tmp/#g" -e "s#$REPO/##g" -e "s#$SPIKE/tmp/[^/][^/]*/#tmp/#g" -e "s#$SPIKE/#spike/#g" -e "s#$HOME/#~/#g"; }

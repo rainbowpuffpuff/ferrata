@@ -643,13 +643,15 @@ exit 1""")
         # must not overwrite it (ZB_FIXTURE overrides; the default comes from the tag, v0.4.0's is unchanged)
         import re
         text = open(os.path.join(HERE, "zone-bridge.sh")).read()
-        m = re.search(r'^if \[ "\$SELECTED_TOKEN" = test-token \]; then FIXTURE_DEFAULT=.*?; fi\n',
+        m = re.search(r'^if zl_is_v041 "\$TAG"; then .*?^else FIXTURE_DEFAULT=zone-bridge; fi\n',
                       text, re.MULTILINE | re.DOTALL)
         self.assertIsNotNone(m)
-        for tag, want in (("v0.4.0-rc1", "zone-bridge\n"), ("v0.4.0", "zone-bridge\n"),
-                          ("v0.4.1", "zone-bridge-v041\n")):
-            with self.subTest(tag=tag):
-                blob = ('. ' + repr(os.path.join(HERE, "zone-lib.sh")) + f'\nTAG={tag!r}\nSELECTED_TOKEN=eth\n'
+        for tag, token, want in (("v0.4.0-rc1", "eth", "zone-bridge\n"), ("v0.4.0", "eth", "zone-bridge\n"),
+                                 ("v0.4.1", "eth", "zone-bridge-v041\n"),
+                                 ("v0.4.0-rc1", "test-token", "zone-bridge-rc3-erc20\n"),
+                                 ("v0.4.1", "test-token", "zone-bridge-v041-erc20\n")):   # never rc3's ERC-20 fixture
+            with self.subTest(tag=tag, token=token):
+                blob = ('. ' + repr(os.path.join(HERE, "zone-lib.sh")) + f'\nTAG={tag!r}\nSELECTED_TOKEN={token}\n'
                         + m.group(0) + 'echo "$FIXTURE_DEFAULT"\n')
                 p = subprocess.run(["bash", "-c", blob], capture_output=True, text=True, timeout=20)
                 self.assertEqual(p.returncode, 0, p.stderr)
