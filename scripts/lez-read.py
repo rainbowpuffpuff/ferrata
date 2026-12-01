@@ -30,6 +30,7 @@ not: the instance is behind, not wrong).
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import sys
 import time
@@ -172,7 +173,8 @@ class Reader:
             try:
                 probed = lez041.probe(self.site + "/rpc")
                 lez_version = probed if probed in ("v0.4.0", "v0.4.1") else "v0.4.0-rc3"
-            except (lez.RpcError, OSError) as e:
+            except (lez.RpcError, OSError, http.client.HTTPException) as e:  # HTTPException: a broken HTTP
+                # framing (a truncated body, a garbage status line) is neither an OSError nor an RpcError
                 print(f"lez-read: the network's LEZ version could not be read ({e}); decoding as v0.4.0-rc3",
                       file=sys.stderr)
                 lez_version, self.sure = "v0.4.0-rc3", False
@@ -427,7 +429,7 @@ def main(argv=None) -> int:
                     now_ms=int(time.time() * 1000), network_finalized=a.finalized_slot)
         else:
             out = r.account(a.args[0], a.args[1])
-    except (lez.RpcError, OSError) as e:
+    except (lez.RpcError, OSError, http.client.HTTPException) as e:
         print(f"lez-read: the network could not be read: {e}", file=sys.stderr)
         return 2
     except (LookupError, IndexError, ValueError) as e:

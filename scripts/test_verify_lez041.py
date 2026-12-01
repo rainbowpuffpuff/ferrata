@@ -320,6 +320,28 @@ class CatalogueTamperTests(unittest.TestCase):
         _row(self.tmp, "S2", status="tested on v0.4.1", evidence="`python3 -I scripts/test_verify.py`")
         self.assert_fails("neither the command nor its environment selects LEZ v0.4.1")
 
+    def test_a_stray_v041_word_borrows_no_unguarded_job(self):
+        # ci.yml's unit job runs scripts/test_verify.py unguarded, on every push, but on no LEZ tag at all: a stray
+        # `v0.4.1` word in the citation, one CI never passes to it, must not make that job count as running the
+        # test on v0.4.1 (the row is not tested on v0.4.1).
+        for rel in ("scripts/test_verify.py", ".github/workflows", "justfile", "scripts/ci"):
+            _copy_into(self.tmp, rel)
+        _row(self.tmp, "S2", status="tested on v0.4.1", evidence="`python3 -I scripts/test_verify.py v0.4.1`")
+        self.assert_fails("neither the command nor its environment selects LEZ v0.4.1")
+
+    def test_a_command_only_a_continue_on_error_v041_job_runs_does_not_make_a_row_tested(self):
+        # Only the continue-on-error sequencer-zone-v041 job runs check_zone_v040.py with --tag v0.4.1; the
+        # unguarded sequencer-zone-v040 job that runs the same script does so on a v0.4.0 record, without the
+        # flag. Citing the v0.4.1 form must not borrow the v0.4.0 job (and the v0.4.1 one does not gate).
+        for rel in ("checkpoint/attestor/check_zone_v040.py", ".github/workflows", "justfile", "scripts/ci"):
+            _copy_into(self.tmp, rel)
+        record = self.tmp / "e2e/runs/ci-zone-v041"
+        record.mkdir(parents=True)
+        (record / "record").write_text("the run record the citation names", encoding="utf-8")
+        _row(self.tmp, "S2", status="tested on v0.4.1",
+             evidence="`python3 -I checkpoint/attestor/check_zone_v040.py --tag v0.4.1 e2e/runs/ci-zone-v041`")
+        self.assert_fails("continue-on-error")
+
     def test_a_verify_recheck_alone_does_not_make_a_row_tested(self):
         for rel in (".github/workflows", "justfile", "scripts/ci"):
             _copy_into(self.tmp, rel)

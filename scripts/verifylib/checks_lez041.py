@@ -230,8 +230,14 @@ def _ci_runs_041():
         TAG = "v0.4.1"
 
         def _about_here(self, command: str, cmd) -> bool:
-            return _about_v041(command) or any(cmd.env.get(name) == "v0.4.1"
-                                                 for name in ("FERRATA_LEZ_TAG", "FERRATA_CI_LEZ_TAG"))
+            # The run must be on v0.4.1, not only the citation: the traced command CI runs for the cited test has to
+            # name v0.4.1 itself (a path or a flag of its own) or run under FERRATA_LEZ_TAG / FERRATA_CI_LEZ_TAG
+            # v0.4.1. A stray `v0.4.1` word in the citation (a flag CI never passes) must not borrow an unguarded job
+            # that runs the same test on another tag: ci.yml's unit job runs scripts/test_verify.py without any
+            # v0.4.1, and sequencer-zone-v040 runs checkpoint/attestor/check_zone_v040.py on a v0.4.0 record while
+            # only the continue-on-error sequencer-zone-v041 passes --tag v0.4.1.
+            env_041 = any(cmd.env.get(name) == "v0.4.1" for name in ("FERRATA_LEZ_TAG", "FERRATA_CI_LEZ_TAG"))
+            return env_041 or (_about_v041(command) and _about_v041(" ".join(cmd.argv)))
     return CIRuns041
 
 

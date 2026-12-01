@@ -115,6 +115,13 @@ class Probe(unittest.TestCase):
                 if answer == "sleep":  # no answer within the client's timeout
                     time.sleep(1.5)
                     return
+                if answer == "truncate":  # headers claim more body than the server sends, then it closes
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Content-Length", "100")
+                    self.end_headers()
+                    self.wfile.write(b"0123456789")
+                    return
                 status, body = answer
                 self.send_response(status)
                 self.send_header("Content-Type", "application/json")
@@ -181,6 +188,28 @@ class Probe(unittest.TestCase):
         self.answers.append("sleep")
         self.assertEqual(lez041.probe(self.url, timeout=0.5), "v0.4.0")
         self.assertEqual(self.requests, ["getSequencerStatus", "getZoneId"])
+
+    def test_a_zone_read_whose_http_framing_breaks_leaves_v040s_layouts(self):
+        # A truncated body raises http.client.IncompleteRead, which is neither an OSError nor an RpcError: it
+        # escaped the probe before (a traceback in lez-read, not v0.4.0's layouts).
+        self.answers.append(self.status_ok())
+        self.answers.append("truncate")
+        self.assertEqual(lez041.probe(self.url, timeout=5), "v0.4.0")
+        self.assertEqual(self.requests, ["getSequencerStatus", "getZoneId"])
+
+    def test_a_status_read_whose_http_framing_breaks_falls_back_to_rc3(self):
+        # lez-read's probe fallback (a failed probe decodes as rc3, unsure) must also catch a broken HTTP framing
+        # of the first read, not only an OSError: a truncated getSequencerStatus body crashed lez-read before.
+        import contextlib, importlib.util, io
+        self.answers.append("truncate")
+        spec = importlib.util.spec_from_file_location("lez_read_041_probe", ROOT / "scripts/lez-read.py")
+        mod = importlib.util.module_from_spec(spec)
+        with contextlib.redirect_stderr(io.StringIO()):
+            spec.loader.exec_module(mod)
+            r = mod.Reader(self.url[: -len("/rpc")], 512)  # lez_version "auto": the probe runs
+        self.assertEqual(r.lez_version, "v0.4.0-rc3")
+        self.assertFalse(r.sure)
+        self.assertEqual(self.requests, ["getSequencerStatus"])
 
 
 class Client(unittest.TestCase):
