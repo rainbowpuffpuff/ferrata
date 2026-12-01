@@ -146,11 +146,14 @@ git status --short                         # no uncommitted source/dependency/de
    v0.4.0 zone’s historical pre-F-1 record, unchanged), `post-f1-rehearsal` (`deploy_core.py`’s v0.4.1 pairing —
    `LEZ041_BRIDGES` holding v0.4.1’s bridge build, `LEZ040_BRIDGES` not widened — and this redeploy’s vault and
    programs rehearsed on a Sepolia fork with the v0.4.1 zone round trip as its fixture, in
-   `vault/script/fork-rehearsal-v040-f1.sh`’s shape: the record `vault/results/fork-rehearsal-v041-f1/` — **not
-   recorded yet, so this gate fails today too**; the v0.4.0 record `vault/results/fork-rehearsal-v040-f1/` is that
-   redeploy’s, not this one’s), `private-attest` (the live driver’s private attestation applied on the tag’s zone: the
+   `vault/script/fork-rehearsal-v040-f1.sh`’s shape: the record `vault/results/fork-rehearsal-v041-f1/`, made by
+   `vault/script/fork-rehearsal-v041.sh` on 1 December 2026 — **recorded, so this gate passes today** (its README
+   holds what it shows: the vault the v0.4.1 zone’s configuration names, the fork rehearsal ending `FORK REHEARSAL 31
+   OK` in 26 s; the v0.4.0 record `vault/results/fork-rehearsal-v040-f1/` is that redeploy’s, not this one’s),
+   `private-attest` (the live driver’s private attestation applied on the tag’s zone: the
    record `e2e/runs/ci-sequencer-attest-v041/`, as the v0.4.0 redeploy’s gate reads
-   `e2e/runs/ci-sequencer-attest-v040/` — not recorded yet either), `gas-drop` and `web` (as the v0.4.0 redeploy’s, on
+   `e2e/runs/ci-sequencer-attest-v040/`: CI’s `sequencer-attest-v041` job, its commands run on the build machine on
+   1 December 2026, every phase as designed, so this gate passes today), `gas-drop` and `web` (as the v0.4.0 redeploy’s, on
    this tree’s site), and `zone-pins` (the site’s configuration pins this chain’s zone id, LEZ #1168:
    `web-config.py`, run with stand-ins on v0.4.1, writes the wallet config’s `zoneId` from the host record
    `/var/lib/ferrata/status/zone/zone-id.txt` — §3.5, recorded after genesis, and the zone id, not the genesis salt
@@ -460,7 +463,7 @@ The differences from the v0.4.0 redeploy’s §3.7:
   `lez/crown/driver/src/crown.rs`); the relayer gas ceiling and everything else in the v0.4.0 redeploy’s §3.7 are
   unchanged. The fork-rehearsal record is v0.4.1’s own, not the v0.4.0 redeploy’s: `vault/results/fork-rehearsal-v041-f1/`,
   the same recipe (`vault/script/fork-rehearsal-v040-f1.sh`’s shape) with the v0.4.1 zone round trip as its fixture —
-  §2.0’s `post-f1-rehearsal` gate, not recorded yet (§6).
+  recorded (1 December 2026, `FORK REHEARSAL 31 OK`), and §2.0’s `post-f1-rehearsal` gate passes on it.
 
 Expected: dry and live vault deployments bind slot 2 to the new config id at `$VAULT`, the vault’s read-back names
 `FerrataVaultV040`; the funding gate passes; pairing/attestor setup creates fresh state, and the three bridge units
@@ -606,14 +609,15 @@ On this tree, several of them cannot pass yet; these are missing:
 - **The gates script’s `--tag v0.4.1` mode.** It is this port’s own gates work (the same gates on v0.4.1’s records;
   without `--tag` the script stays the v0.4.0 redeploy’s, so a run without it clears nothing here — always pass
   `--tag v0.4.1`). On v0.4.1 it requires records of its own: the round trip `e2e/runs/zone-bridge-v041/` (in this
-  tree, its gate passing), and, none in this tree yet, the vault’s v0.4.1 fork rehearsal `vault/results/fork-rehearsal-v041-f1/`, the attest
-  run `e2e/runs/ci-sequencer-attest-v041/` and the clients’ v0.4.1 build records (`cli/results/v041-box-builds-*/SHA256SUMS`
-  or `lez/results/v0.4.1/host-binaries.sha256`) — the bullets below.
-- **The vault’s v0.4.1 fork rehearsal and the v0.4.1 attest run** (§2.0’s `post-f1-rehearsal` and `private-attest`
-  gates): `vault/results/fork-rehearsal-v041-f1/` (the same recipe as the v0.4.0 redeploy’s
-  `vault/results/fork-rehearsal-v040-f1/`, with the v0.4.1 zone round trip as its fixture) and
-  `e2e/runs/ci-sequencer-attest-v041/` (CI’s `sequencer-attest-v041` job writes it; the job has never run on GitHub,
-  below). Neither record exists; both gates fail until they do.
+  tree, its gate passing), the vault’s v0.4.1 fork rehearsal `vault/results/fork-rehearsal-v041-f1/` and the attest
+  run `e2e/runs/ci-sequencer-attest-v041/` (both in this tree, their gates passing), and, none in this tree yet, the
+  clients’ v0.4.1 build records (`cli/results/v041-box-builds-*/SHA256SUMS` or `lez/results/v0.4.1/host-binaries.sha256`)
+  — the bullets below.
+- **The v0.4.1 attest run and fork rehearsal are recorded; neither job has run on GitHub.**
+  `e2e/runs/ci-sequencer-attest-v041/` is CI’s `sequencer-attest-v041` job, its commands run on the build machine
+  (1 December 2026; §2.0’s `private-attest` gate passes on it), and `vault/results/fork-rehearsal-v041-f1/` is the
+  v0.4.0 redeploy’s recipe with the v0.4.1 zone round trip as its fixture (§2.0’s `post-f1-rehearsal` gate passes on
+  it). The CI jobs stay informational until a GitHub run of them passes (below).
 - **The host’s install path and its tag-gated tools take v0.4.1.** `install.sh` (the host’s tag record, the
   gateway’s `FERRATA_LEZ_TAG` line, the `payer.key.tag` markers), `deploy.sh bundle`, `deploy-programs.sh` (this
   tree’s v0.4.1 bridge, not rc3’s B1, and the loader caps checked before anything is paid), `install-bridge.sh`,

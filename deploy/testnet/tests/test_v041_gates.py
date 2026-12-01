@@ -4,10 +4,10 @@ v0.4.1 records, the records it does not have yet, tampered copies, and the v0.4.
 
     python3 -I deploy/testnet/tests/test_v041_gates.py
 
-- On this tree, as of today: the selector and the v0.4.1 program records pass; the gates whose artifacts were not
-  given are NOT CHECKED; and every gate whose record or pin the redeploy has not made yet FAILs naming what is
-  missing (the deploy scripts' and the day-one kit's v0.4.1 pins, the clients' v0.4.1 build record, the v0.4.1 fork
-  rehearsal, CI's v0.4.1 attest record, the gas-drop setup's tag, the v0.4.1 round trip, the site's zone pins).
+- On this tree, as of today: the selector, the v0.4.1 program records, the v0.4.1 fork rehearsal and the v0.4.1 round
+  trip pass; the gates whose artifacts were not given are NOT CHECKED; and every gate whose record or pin the
+  redeploy has not made yet FAILs naming what is missing (the deploy scripts' and the day-one kit's v0.4.1 pins, the
+  clients' v0.4.1 build record, CI's v0.4.1 attest record, the site's zone pins).
 - Tampered trees: a v0.4.0 id where a v0.4.1 one belongs (deploy_core.py's LEZ041_BRIDGES, the v0.4.1 record's
   bridge row, a rehearsal configuration naming v0.4.0's bridge), a widened v0.4.0 pairing set, a loader-cap guard
   removed or left inert, a round-trip record that is only a directory, and the zone pin's halves apart: a
@@ -93,15 +93,15 @@ class ThisTree(Temporary):
     def test_as_of_today(self):
         rc, g = self.gates(ROOT)
         self.assertEqual(rc, 1)
-        # the host scripts' v0.4.1 mode (publisher-pins, gas-drop) and the round trip's record (roundtrip-v041) are in
+        # the host scripts' v0.4.1 mode (publisher-pins, gas-drop), the round trip's record (roundtrip-v041), the fork
+        # rehearsal's (post-f1-rehearsal) and the attest run's (private-attest) are in
         passing = ("selector", "guest-records", "rule-b-accepted", "publisher-pins", "gas-drop", "roundtrip-v041",
-                   "private-attest") \
-            + (("zone-pins",) if ZONE_WRITER else ())
+                   "post-f1-rehearsal", "private-attest") + (("zone-pins",) if ZONE_WRITER else ())
         for name in passing:
             self.assertEqual(g[name][0], "PASS", (name, g[name]))
         for name in ("programs", "host-binaries", "bridge-binaries", "web"):
             self.assertEqual(g[name][0], "NOT CHECKED", (name, g[name]))
-        for name in ("post-f1-rehearsal",) + (() if ZONE_WRITER else ("zone-pins",)):
+        for name in () if ZONE_WRITER else ("zone-pins",):
             self.assertEqual(g[name][0], "FAIL", (name, g[name]))
         self.assertEqual(sorted(g), sorted(("selector", "guest-records", "programs", "publisher-pins", "host-binaries",
                                             "bridge-binaries", "rule-b-accepted", "post-f1-rehearsal",
@@ -110,7 +110,7 @@ class ThisTree(Temporary):
         self.assertIn("v0.4.1 is a selector tag", g["selector"][1])
         self.assertIn("15 LEZ programs", g["guest-records"][1])
         self.assertIn("no LEZ v0.4.1 clients' build record is committed", g["host-binaries"][1])
-        self.assertIn("no v0.4.1 fork rehearsal recorded", g["post-f1-rehearsal"][1])
+        self.assertIn("vault/results/fork-rehearsal-v041-f1 (a record check, not a rerun)", g["post-f1-rehearsal"][1])
         self.assertNotIn("LEZ040_BRIDGES", g["post-f1-rehearsal"][1])    # the pairing itself passes
         self.assertIn("CI's check stage passes the v0.4.1 attest record", g["private-attest"][1])
         if not ZONE_WRITER:   # the writer's half: web-config.py does not write the wallet config's zoneId yet
@@ -309,11 +309,58 @@ class PostF1Rehearsal(Temporary):
             (rec / name).write_text(body if isinstance(body, str) else json.dumps(body))
         return rec, files, config, ck
 
-    def test_this_tree_names_the_missing_record(self):
+    def test_this_tree_passes_and_a_tree_without_the_record_fails(self):
+        """The record vault/results/fork-rehearsal-v041-f1/ is in this tree and the gate passes on it; a tree copy
+        without it (the record is this tree's, not the copy's) fails naming what is missing, as it did before the
+        record existed."""
         _, g = self.gates(ROOT, "--only", "post-f1-rehearsal")
+        self.assertEqual(g["post-f1-rehearsal"][0], "PASS", g["post-f1-rehearsal"])
+        self.assertIn("vault/results/fork-rehearsal-v041-f1 (a record check, not a rerun)", g["post-f1-rehearsal"][1])
+        self.assertIn("the v0.4.1 bridge build paired with the v0.4.0 post-F-1 checkpoint programs",
+                      g["post-f1-rehearsal"][1])
+        t = self.tree()
+        _, g = self.gates(t, "--only", "post-f1-rehearsal")
         self.assertEqual(g["post-f1-rehearsal"][0], "FAIL")
         self.assertIn("no v0.4.1 fork rehearsal recorded", g["post-f1-rehearsal"][1])
         self.assertIn("the v0.4.1 bridge build paired with the v0.4.0 post-F-1 checkpoint programs",
+                      g["post-f1-rehearsal"][1])
+
+    def test_the_record_tampered(self):
+        """The record as it stands passes on a tree copy; each tampered copy of it is refused: a transcript without
+        its OK line, a params.json whose bridge build is v0.4.0's (its hash made consistent, so the bridge is what is
+        refused), a deployment.json naming another vault."""
+        t = self.tree()
+        rec = t / "vault/results/fork-rehearsal-v041-f1"
+        shutil.copytree(ROOT / "vault/results/fork-rehearsal-v041-f1", rec)
+        _, g = self.gates(t, "--only", "post-f1-rehearsal")
+        self.assertEqual(g["post-f1-rehearsal"][0], "PASS", g["post-f1-rehearsal"])
+
+        def restore():
+            shutil.rmtree(rec)
+            shutil.copytree(ROOT / "vault/results/fork-rehearsal-v041-f1", rec)
+
+        tr = rec / "transcript.txt"
+        text = tr.read_text()
+        tr.write_text("\n".join(l for l in text.splitlines() if not l.endswith("FORK REHEARSAL 31 OK")) + "\n")
+        _, g = self.gates(t, "--only", "post-f1-rehearsal")
+        self.assertEqual(g["post-f1-rehearsal"][0], "FAIL", g["post-f1-rehearsal"])
+        self.assertIn("does not end with FORK REHEARSAL 31 OK", g["post-f1-rehearsal"][1])
+        restore()
+        params = json.loads((rec / "params.json").read_text())
+        config = dict(params["lezConfig"], bridgeImageId=tsv("v0.4.0")["ferrata_bridge"][0])
+        import runpy
+        core = runpy.run_path(str(ROOT / "vault/script/deploy_core.py"))
+        (rec / "params.json").write_text(
+            json.dumps(dict(params, lezConfig=config, lezConfigId=core["config_id"](config))))
+        _, g = self.gates(t, "--only", "post-f1-rehearsal")
+        self.assertEqual(g["post-f1-rehearsal"][0], "FAIL", g["post-f1-rehearsal"])
+        self.assertIn("is not a recorded LEZ v0.4.1 bridge build", g["post-f1-rehearsal"][1])
+        restore()
+        dep = json.loads((rec / "deployment.json").read_text())
+        (rec / "deployment.json").write_text(json.dumps(dict(dep, vault="0x" + "66" * 20)))
+        _, g = self.gates(t, "--only", "post-f1-rehearsal")
+        self.assertEqual(g["post-f1-rehearsal"][0], "FAIL", g["post-f1-rehearsal"])
+        self.assertIn("not a complete Sepolia deployment with its vault at lezConfig.vault",
                       g["post-f1-rehearsal"][1])
 
     def test_a_v040_id_where_a_v041_one_belongs(self):

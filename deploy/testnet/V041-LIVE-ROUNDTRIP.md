@@ -172,7 +172,7 @@ The bridge program's new image id (`0xb6cafbf7…`) changes what runs on LEZ, no
 real estimate on the v0.4.1 network says otherwise, §1's ceiling rule (raise it before the deposit) is the v0.4.0
 runbook's, unchanged.
 
-## 4. The rehearsal — the v0.4.1 zone round trip, recorded; the Sepolia side's fork rehearsal, not made yet
+## 4. The rehearsal — the v0.4.1 zone round trip, recorded; the Sepolia side's fork rehearsal, recorded too
 
 The rehearsal of this run is the local round trip over a **v0.4.1 zone** with real proofs, recorded as
 `e2e/runs/zone-bridge-v041/`: the same stages as `e2e/runs/zone-bridge-v040/` (deposits, a rule (B)
@@ -181,7 +181,8 @@ seals), on a zone of v0.4.1 sequencers: recorded, every stage exited 0, and its 
 `python3 -I scripts/verify.py lez041-run-zone-bridge` passes (its README holds the numbers: the proving times, the
 vault's gas on the local anvil; the run names no genesis salt, its tree predating the salt record). A fork rehearsal of
 the Sepolia side with its real proofs, in `vault/script/fork-rehearsal-v040-f1.sh`'s shape with the v0.4.1 zone run as its fixture, is the counterpart
-of the v0.4.0 runbook's §4 (its first item, the fork rehearsal of the Sepolia side) — not made yet. The capture
+of the v0.4.0 runbook's §4 (its first item, the fork rehearsal of the Sepolia side) — recorded too:
+`vault/results/fork-rehearsal-v041-f1/` (1 December 2026, `FORK REHEARSAL 31 OK` in 26 s; its README holds the
+numbers, and `deploy/testnet/v040-gates.py --tag v0.4.1 --only post-f1-rehearsal` passes on it). The capture
 against Sepolia itself (the v0.4.0 runbook's §4, its second item, reads only) is unchanged by LEZ's version and needs
-no v0.4.1 counterpart. Until then, what the Sepolia side of this run rests on is the v0.4.0 runbook's rehearsal and
-the reading of the v0.4.0→v0.4.1 diff, and no v0.4.1 rehearsal has run.
+no v0.4.1 counterpart.

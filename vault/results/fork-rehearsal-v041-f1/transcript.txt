@@ -1,0 +1,39 @@
+15:19:47 parameters: script/params/sepolia-v040.template.json filled from e2e/runs/zone-bridge-v041 (lezConfig names v0.4.1's bridge build 0xb6cafbf73b35965c3ff2af9a285db1e060c11a91858d785ccb56b2ab11d76c3c; its hash is the run's configId 0x40d5b398b3e4bc7f21aba01c0cb18a2e7e290d1268d887bdbd4869cd80ff7030; the vault 0xE9bD0e958697fE8aA6633DFEd2b8D0234F69D04C); the post-F-1 checkpoint_b_lez040 0x839ee9f3080e5061d351ad2abd60615fd362048254a603f0870f3cae809cc61b, checkpoint_lez040 0x250c31cea8db607a4bb0f130603b3369fde3ffbf1259d59cb53157217e38f34f, release_31 0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd (v0.4.0's programs, kept on v0.4.1); the fixture's 18-word journal names this chain, vault and configuration, and word 17 the prover 0x30aaBBF57DCbB3c8E7E32a32726498819eDfb682 (the run's own deployer, which proved the checkpoint itself)
+FERRATA_SENT groth16Verifier 0x168c44665f3ed1b109be9eda28cbc3e92d109316c1eeb883dd7d9b51a0920207 gas limit 1474967, used 1179974
+FERRATA_SENT emergencyStop 0x41b0f76a0fcd8634ea7de73015c9ad6972f09a3e60d07c5190f061a61c4e5004 gas limit 564695, used 451756
+FERRATA_SENT registry 0x031ae9ea110f3262fb5cbf31448ea6062dedf4ffa312106aa803edce4b7f2cb3 gas limit 5904976, used 4723981
+FERRATA_SENT vault 0xc834331ebec4d5e1361c2fde68486c08ee8e334e2c3393aae20c83f78629ef4d gas limit 7247543, used 5798035
+FERRATA_SENT token 0xc60ee88e5a1143bf730c9e99af456ee043747fbf4fd710d8ea1816b23f9c7d8c gas limit 635045, used 508036
+FERRATA_SENT renounceStopOwner 0x7e9c2bd1641263f847e8bc2815231163afb1e531cd3687ebf146c9a764621f31 gas limit 37905, used 25524
+FERRATA_SENT registerETH 0xbe7f84c4da84c75f28cd1d0e4c6e05e6ece944c6bc4782be914ceb256d439dbd gas limit 950590, used 749145
+FERRATA_SENT registerToken 0x120f09e010e7c8c6a55956e365a24e58dbed4f1296d7bb18253646e98233e5f0 gas limit 951428, used 749803
+15:20:08 deployed by deploy_core.py (checks against the endpoint, then its --dry deployment and read-back on its fork) in 17 s: 8 transactions; the read-back: vault contract FerrataVaultV040, 9 of 9 checks hold
+15:20:09 the fork: Sepolia at block 12251019 (2026-12-01T15:18:48Z), as deploy_core.py chose it; now at block 12251027
+15:20:09 deployer 0x30aaBBF57DCbB3c8E7E32a32726498819eDfb682 (the zone run's; nonce 0 on Sepolia), vault 0xE9bD0e958697fE8aA6633DFEd2b8D0234F69D04C (FerrataVaultV040, pins checkpoint_b_lez040), verifier 0x989f32810DbFB10B85d575706D261531bC5Bf2CF 3.1.0 behind the stop 0x05858Fa9444EDeCdc39C5aD237eB84F4bC57775A (owner renounced); freeze authority 0xFD61E6f5EA06C17dFC5B409c0319377f73fCc2D2, watcher 0x7B20b1C43b07E769fb864dd2956893927a8d392c, relayer 0xEB92c4B9Bb59C88ABa3a6bddDd12Cc1F8Bdae29d, prover 0x30aaBBF57DCbB3c8E7E32a32726498819eDfb682 (the run's own deployer, which proved the checkpoint; each impersonated and given 1000 ETH on the fork only)
+15:20:10 FERRATA_OK binding: chain, vault, configuration and genesis are the 18-word journal's; its word 17 names the prover 0x30aaBBF57DCbB3c8E7E32a32726498819eDfb682 (1.4 s)
+15:20:10 FERRATA_OK deposits: 2 leaves (0.1 s, gas 226401,172199, tx 0x65f95d0e70f32e0fb6d1c1047cd0a52c3b62b9df942efa5fb1e365bf3af33222,0xf70dbb67a38d0d11ffb88a5b4240f463bafc5a54809525a9124f2121a43dda04)
+15:20:10 FERRATA_OK refused as expected: submitCandidate(c, seal) with ProverRequired; the same seal naming the sender as prover with VerificationFailed (0.2 s)
+15:20:11 FERRATA_OK submitCandidate(c, prover, seal): accepted with its RISC Zero 3.1 seal, sent by 0xEB92c4B9Bb59C88ABa3a6bddDd12Cc1F8Bdae29d, the candidate names the prover 0x30aaBBF57DCbB3c8E7E32a32726498819eDfb682 (0.2 s, gas 384230, tx 0x9535fb74824f6dada646b332fbe7d40a30a3fcc139f17c62b6485615110fc5c9)
+15:20:11 FERRATA_OK cancelCandidate by the watcher 0x7B20b1C43b07E769fb864dd2956893927a8d392c: the candidate is gone (0.1 s, gas 41460, tx 0x1b7068571a0d52a35ac55bbce967503d527d433c1c03b7d6df96df6a2eff6a11)
+15:20:11 FERRATA_OK the watcher's resubmission of the same seal: naming itself refused with VerificationFailed; accepted only naming the proof's prover 0x30aaBBF57DCbB3c8E7E32a32726498819eDfb682 (0.2 s, gas 381430, tx 0x96cc3c70195d8b08102eca21088c7635f19004a7aef04f1438607c39f5b29f30)
+15:20:11 fork clock +3601 s
+15:20:11 FERRATA_OK finalizeAttested: final; burn root accepted (0.1 s, gas 225497, tx 0x266c28fb2ee2fd33cb8aa13ee45f27ce7eab32cd63779f8d1edb5249526feaa7)
+15:20:11 fork clock +121 s
+15:20:11 FERRATA_OK releases frozen (0.1 s, gas 47347, tx 0x902cef8b23f1e0d4c6166b0df411621b6ca285a30771b082bdb972fd8d6d6b64)
+15:20:11 FERRATA_OK release 0 refused as expected (ReleasesAreFrozen) (0.1 s)
+15:20:11 FERRATA_OK releases unfrozen (0.1 s, gas 25374, tx 0x31a4087e99774498c54a2b2de9b99c3e6de5fd07cccc1e7d876ea85fc36bc7cb)
+15:20:12 FERRATA_OK release 0 paid (wei) 999000000000000; its checkpoint fee owed to the prover (wei) 1000000000000 (0.2 s, gas 427061, tx 0x52705e9b1605c81da34f71c6cc9ce392e0db135e9868f0a375f1ea125dca5d0f)
+15:20:12 FERRATA_OK release 1 paid (wei) 999000000000000; its checkpoint fee owed to the prover (wei) 1000000000000 (0.2 s, gas 390337, tx 0xd73e94226f8fc179816749b7f7b069960e9865a9dee2d188e6cb7d5fbfb9723f)
+15:20:12 FERRATA_OK release 0 refused as expected (NullifierAlreadyUsed) (0.1 s)
+15:20:12 recipient 0x79a95ae9a3f9000eb41f7cbab6a6f97826895c07 received 1998000000000000 wei for the two releases (the fixture's amounts); owed to the prover 2000000000000 wei, to the relayer that submitted and finalised 0, to the watcher that cancelled and resubmitted 0
+15:20:12 FERRATA_OK claimOwed by the prover 0x30aaBBF57DCbB3c8E7E32a32726498819eDfb682 paid (wei) 2000000000000 (0.1 s, gas 35664, tx 0x74d15bcc0c4abc5c64e82b0d62cacf5e59c7faaf08a323eb55540893a1d86ef3)
+15:20:12 on the fork: claimOwed (status 1) emitted OwedClaimed(prover, ETH, 2000000000000); the vault's balance fell by 2000000000000 wei and the prover's rose by 1999999679024 wei, plus 320976 wei of gas = the 2000000000000 wei owed; owed now 0
+15:20:12 FERRATA_OK one more deposit (0.1 s, gas 160135, tx 0xa3f193a104c7b39dea577fe78f2e2dc7660bb014ada659d50cff585b139baf93)
+15:20:12 the verifier's code replaced on the fork by STOP (the forgery stood in for: every seal accepted)
+15:20:12 FERRATA_OK checkpoints paused by a watcher (0.1 s, gas 47260, tx 0x3e0163bf349b02d2a8effb44113388fee2c67820aa45fb177b24d9f18a857e6c)
+15:20:12 FERRATA_OK the forged checkpoint refused as expected (0.1 s)
+15:20:12 FERRATA_OK releases frozen (0.1 s, gas 47347, tx 0x22d2cc4b462fdfde0ca12fd3497bdc06a5ad70ad1c5890730ccf35ee88ee53af)
+15:20:12 FERRATA_OK the forged release refused as expected (0.1 s)
+15:20:13 FERRATA_OK releases unfrozen (0.1 s, gas 25374, tx 0x74b795e670a38f7ce20dadcaa35fdb700e923465049e0e52b97b769022993e18)
+15:20:13 FERRATA_OK the forged release paid (wei) 999000000000000 (0.1 s, gas 200229, tx 0x60976d11ebc38a60c3ab3bf3bdf6eacf20b55b2f1455c509d327d8279fdf52cd)
+15:20:13 FORK REHEARSAL 31 OK
