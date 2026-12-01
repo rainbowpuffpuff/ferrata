@@ -209,5 +209,48 @@ class ZoneV040RoundtripTests(unittest.TestCase):
         self._assert_fails("params-image", edit, "checkpointImageIdB differs from expected image_b")
 
 
+class PostF1JournalTests(unittest.TestCase):
+    """`roundtrip(..., prover=...)`: a post-F-1 record — a LEZ v0.4.1 zone's, whose checkpoint guests are v0.4.0's
+    built after internal review F-1 — has an 18-word journal whose word 17 is the checkpoint-fee recipient, held to
+    the given prover and to the record's own `prover` field. Exercised over the committed post-F-1 proof of the v0.4.0
+    run's own checkpoint (e2e/runs/zone-bridge-v040-f1: its meta is that run's checkpoint with the prover appended,
+    journal 576 bytes); without the parameter the journal stays 17 words, the pre-F-1 v0.4.0 record's."""
+
+    PROVER = "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC"
+    F1 = "e2e/runs/zone-bridge-v040-f1/checkpoint/zone-25-114-f1.json"
+
+    def words(self, prover, meta=None):
+        ctx = Ctx(root=ROOT)
+        meta = meta or dict(_load(ROOT / self.F1), _rel=f"{RUN40}/checkpoint/zone-25-114-f1.json")
+        burns = _load(ROOT / RUN40 / "checkpoint/burns.json")
+        problems = []
+        checks_zone_v040._journal_words(ctx, RUN40, meta, burns, problems, prover)
+        return problems
+
+    def test_08_the_post_f1_journal_with_its_prover_passes(self):
+        self.assertEqual(self.words(self.PROVER), [])
+
+    def test_09_another_prover_fails(self):
+        problems = self.words("0x" + "22" * 20)
+        self.assertTrue(any("word 17, the checkpoint-fee recipient" in p for p in problems), problems)
+        self.assertTrue(any("prover field" in p for p in problems), problems)
+
+    def test_10_the_pre_f1_journal_with_a_prover_fails(self):
+        meta = dict(_load(ROOT / RUN40 / "checkpoint/zone-25-114.json"),
+                    _rel=f"{RUN40}/checkpoint/zone-25-114.json")
+        problems = self.words(self.PROVER, meta)
+        self.assertTrue(any("the journal is not 18 words" in p for p in problems), problems)
+
+    def test_11_the_post_f1_journal_without_a_prover_fails_and_roundtrip_passes_it_through(self):
+        # a correct v0.4.1 record must be checked with its prover: without the parameter its 18-word journal is
+        # refused (roundtrip would wrongly fail on it), so the future lez041-run-zone-bridge passes the prover
+        problems = self.words(None)
+        self.assertTrue(any("the journal is not 17 words" in p for p in problems), problems)
+        with self.assertRaises(CheckFailed) as caught:
+            checks_zone_v040.roundtrip(Ctx(root=ROOT), RUN40, checks_zone_v040.IMAGE_B,
+                                       checks_zone_v040.RELEASE_ID, require_release="3.1.0", prover=self.PROVER)
+        self.assertIn("the journal is not 18 words", str(caught.exception))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

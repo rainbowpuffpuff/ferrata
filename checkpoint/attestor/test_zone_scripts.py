@@ -440,6 +440,221 @@ class Scripts(unittest.TestCase):
         self.cleanup_rc(0, 0)
         self.assertFalse(os.path.exists(os.path.join(recs, "run.log")))
 
+    # ---- zone-bridge.sh stage input: the round trip after the zone, on stand-in tools ------------------------------------
+    def fake_bin(self, name, body):
+        path = os.path.join(self.d, "bin", name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as f:
+            f.write("#!/usr/bin/env bash\n" + body)
+        os.chmod(path, 0o755)
+        return path
+
+    def stage_input_run(self, tag="v0.4.1", drop_first_round=False, corrupt_identity=False, exec_all_false=False):
+        """zone-bridge.sh's stage_input alone (with the helpers it calls, over zone-lib.sh), on a stand-in run's
+        records with stand-in tools: (the process, the run's directory, the file the tools' calls were logged to).
+        What the stage asks of the real tools is asserted through what they were called with, not through their work."""
+        import json, re
+        run, t = os.path.join(self.d, "run"), os.path.join(self.d, "tmp")
+
+        def w(rel, obj):
+            os.makedirs(os.path.dirname(os.path.join(run, rel)), exist_ok=True)
+            with open(os.path.join(run, rel), "w") as f:
+                json.dump(obj, f)
+        w("identity.json", {"label": "x", "chainId": 11155111, "vault": "0x" + "aa" * 20,
+                            "configId": "0x" + "cc" * 32, "genesisState": "0x" + "dd" * 32, "delta": 3600,
+                            "deployer": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC"})
+        if corrupt_identity:
+            with open(os.path.join(run, "identity.json"), "w") as f:
+                f.write("{ not json")
+        w("lez/session-a/session-a.json", {"tip": {"id": 25, "hash": "0x" + "11" * 32},
+                                            "channel": {"keys": ["a", "b", "c", "d"], "postingTimeframe": 0}})
+        w("lez/session-b/session-b.json", {"tipT1": {"id": 114, "hash": "0x" + "22" * 32}})
+        with open(os.path.join(run, "lez/session-a/deployment-settings.yaml"), "w") as f:
+            f.write("0: !V2\n")
+        for i in range(4):
+            w(f"zone/attestor-{i}/final.json", {"tip_id": 114, "tip_hash": "0x" + "ee" * 32})
+        if not drop_first_round:
+            w("zone/attestor-3/first-round.json", {"tip_id": 27, "tip_hash": "0x" + "ff" * 32})
+        nd = os.path.join(self.d, "answers")
+        os.makedirs(os.path.join(nd, "node", "blocks"))
+        with open(os.path.join(nd, "node", "info.json"), "w") as f:
+            f.write('{"lib_slot": 200}\n')
+        with open(os.path.join(nd, "node", "channel.json"), "w") as f:
+            f.write("{}\n")
+        with open(os.path.join(nd, "node", "blocks", "100-200.json"), "w") as f:
+            f.write("[]\n")
+        answers = os.path.join(self.d, "node-answers.tar.zst")
+        subprocess.run(["bash", "-c", 'tar -C "$1" --sort=name --owner=0 --group=0 -cf - node | zstd -q -f -o "$2"',
+                        "x", nd, answers], check=True)
+        with open(os.path.join(run, "zone", "node-answers.tar.zst"), "wb") as f:
+            shutil.copyfileobj(open(answers, "rb"), f)
+        os.makedirs(t, exist_ok=True)
+        log_path = os.path.join(self.d, "calls.log")
+
+        att = self.fake_bin("ferrata_attestor", """set -u
+if [ "$1" = layout ]; then echo v0.4.0; exit 0; fi
+cmd="$1"; shift
+atts=0; out=""; meta=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --att) atts=$((atts + 1)); shift ;;
+    --out) out="$2"; shift 2 ;;
+    --meta) meta="$2"; shift 2 ;;
+    *) shift ;;
+  esac
+done
+printf 'attestor %s atts=%s\\n' "$cmd" "$atts" >> "$FAKELOG"
+case "$cmd" in
+  collect)
+    [ "$atts" -ge 3 ] || { echo 'refused: InsufficientAttestations { have: 2, need: 3 }' >&2; exit 1; }
+    printf '{"n": 4, "t": 3, "kind": "checkpoint-b", "journal": "00"}\\n' > "$meta"; exit 0 ;;
+  assemble) printf '{"n": 4, "t": 3}\\n' > "$meta"; exit 0 ;;
+esac
+exit 2""")
+        rc = self.fake_bin("realblocks-crown", """set -u
+if [ "$1" = --layout ]; then echo v0.4.0; exit 0; fi
+printf 'realblocks-crown %s\\n' "$*" >> "$FAKELOG"
+out=""; name=""; prover="(none)"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --out) out="$2"; shift 2 ;;
+    --name) name="$2"; shift 2 ;;
+    --prover) prover="$2"; shift 2 ;;
+    *) shift ;;
+  esac
+done
+[ -n "$out" ] && [ -n "$name" ] || { echo 'realblocks-crown: no --out/--name' >&2; exit 1; }
+printf '{"tip": 114, "tip_hash": "0x%s", "journal": "00", "prover": "%s", "n": 4, "t": 3, "burn_root": "0x%s"}\\n' \\
+  "$(printf 'ee%.0s' $(seq 1 32))" "$prover" "$(printf 'ab%.0s' $(seq 1 32))" > "$out/$name.json"
+printf '{"burn_count": 2, "burns": []}\\n' > "$out/burns.json"
+echo "realblocks-crown: 89 blocks, 194 transactions, 2 burns; prover $prover"
+""")
+        ref = self.fake_bin("attestor-refusals", """set -u
+if [ "$1" = --layout ]; then echo v0.4.0; exit 0; fi
+printf 'attestor-refusals %s\\n' "$*" >> "$FAKELOG"
+out=""; prefix="real-refuse"; stale=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --out-dir) out="$2"; shift 2 ;;
+    --prefix) prefix="$2"; shift 2 ;;
+    --stale) stale="$2"; shift 2 ;;
+    *) shift ;;
+  esac
+done
+write() { printf 'input-bytes' > "$out/$prefix-$1.input"
+  printf '{"expect_refusal": "must be refused: %s { ... }", "native": "refused"}\\n' "$2" > "$out/$prefix-$1.json"
+  echo "$prefix-$1: refused ($2)"; }
+write below-t InsufficientAttestations
+write outsider NotAccredited
+write repeated DuplicateAttestor
+if [ -n "$stale" ]; then write stale-tip NotADescendant; fi
+exit 0""")
+        e = self.fake_bin("ferrata-e2e", """set -u
+cmd="$1"; shift
+inp=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --input) inp="$2"; shift 2 ;;
+    *) shift ;;
+  esac
+done
+printf 'e2e %s %s\\n' "$cmd" "$(basename "$inp")" >> "$FAKELOG"
+case "$(basename "$inp")" in
+  *-below.input|*-below-t.input) w=InsufficientAttestations ;;
+  *-outsider.input) w=NotAccredited ;;
+  *-repeated.input) w=DuplicateAttestor ;;
+  *-stale-tip.input) w=NotADescendant ;;
+  *)
+    if [ "${FAKE_EXEC_ALL_FALSE:-0}" = 1 ] && [ "${inp%-all.input}" != "$inp" ]; then
+      echo '{"journal_equals_native": false}'; exit 0
+    fi
+    echo '{"journal_equals_native": true, "user_cycles": 1}'; exit 0 ;;
+esac
+echo "checkpoint refused: $w { have: 2, need: 3 }" >&2
+exit 1""")
+
+        text = open(os.path.join(HERE, "zone-bridge.sh")).read()
+        names = ("node_dir", "tip_of_attestors", "rc_args", "n_att", "t_of", "left_out", "all_but_one", "cname",
+                 "check_layouts", "stage_input")
+        funcs = []
+        for n in names:
+            m = re.search(r"^" + n + r"\(\) \{.*?^\}\n", text, re.MULTILINE | re.DOTALL)
+            self.assertIsNotNone(m, n)
+            funcs.append(m.group(0))
+        blob = ("set -euo pipefail\n. " + repr(os.path.join(HERE, "zone-lib.sh")) + "\n" + "".join(funcs)
+                + '\nlog() { echo "log: $*"; }\ndie() { echo "DIE: $*" >&2; exit 1; }\n'
+                + f'RUN={run!r}; T={t!r}; NAME=probe; TAG={tag!r}; LAYOUT="$(zl_lez_layout "$TAG")"\n'
+                + f'ATT={att!r}; RC={rc!r}; REF={ref!r}; E={e!r}; PROGRAMS={self.d!r}; CKB=checkpoint_b\n'
+                + f'export FAKELOG={log_path!r}\n'
+                + ("export FAKE_EXEC_ALL_FALSE=1\n" if exec_all_false else "")
+                + "stage_input\necho STAGE-INPUT-DONE\n")
+        p = subprocess.run(["bash", "-c", blob], capture_output=True, text=True, timeout=120,
+                           env=dict(os.environ, TMPDIR=self.tmpdir))
+        return p, run, log_path
+
+    @unittest.skipUnless(have("zstd") and have("jq"), "zstd or jq is not installed")
+    def test_stage_input_over_a_v041_record(self):
+        # the stage's whole control flow over a stand-in v0.4.1 run: the checkpoint guests are v0.4.0's post-F-1
+        # ones, so realblocks-crown is given --prover (identity.json's deployer by default), the attestor left out's
+        # earlier round is given to attestor-refusals as --stale, and every record the round-trip check reads is
+        # written (check_layouts passed first: the stand-ins print layout v0.4.0, zl_lez_layout's answer for v0.4.1)
+        p, run, log = self.stage_input_run()
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertIn("STAGE-INPUT-DONE", p.stdout)
+        calls = open(log).read()
+        self.assertIn("--prover 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC", calls)
+        self.assertIn("--stale", calls)
+        self.assertIn("attestor-refusals --base", calls)   # the refusals ran over the run's real attestations
+        for rel in ("checkpoint/zone-25-114.json", "checkpoint/zone-25-114-all.json", "checkpoint/burns.json",
+                    "checkpoint/exec.json", "checkpoint/exec-all.json", "checkpoint/collect-all.txt",
+                    "checkpoint/collect-below.txt", "checkpoint/refusals/native.txt",
+                    "checkpoint/refusals/guest.txt", "checkpoint/refusals/zone-25-114-refuse-stale-tip.json",
+                    "checkpoint/refusals/zone-25-114-refuse-below-t.json"):
+            self.assertTrue(os.path.isfile(os.path.join(run, rel)), rel)
+
+    @unittest.skipUnless(have("zstd") and have("jq"), "zstd or jq is not installed")
+    def test_stage_input_stops_without_the_left_out_attestors_earlier_round(self):
+        # F.7's stale-tip refusal needs the attestor left out's first-round.json; a missing one must stop the stage,
+        # not silently drop the case from the record (attestor-refusals takes --stale as optional)
+        p, run, _ = self.stage_input_run(drop_first_round=True)
+        self.assertNotEqual(p.returncode, 0, p.stdout)
+        self.assertIn("stale-tip refusal needs one", p.stderr)
+        self.assertFalse(os.path.exists(os.path.join(run, "checkpoint", "refusals")))
+
+    @unittest.skipUnless(have("zstd") and have("jq"), "zstd or jq is not installed")
+    def test_stage_input_stops_when_a_record_cannot_be_read(self):
+        # rc_args reads identity.json and the attestors' final.json: a record jq cannot read must stop the stage
+        # (an empty string would reach realblocks-crown as an argument), and rc_args itself must run under a checked
+        # redirection, not inside < <(…): a process substitution's failure is invisible to mapfile
+        p, _, _ = self.stage_input_run(corrupt_identity=True)
+        self.assertNotEqual(p.returncode, 0, p.stdout)
+        self.assertIn("rc_args:", p.stderr)
+        self.assertNotIn("STAGE-INPUT-DONE", p.stdout)
+
+    @unittest.skipUnless(have("zstd") and have("jq"), "zstd or jq is not installed")
+    def test_stage_input_checks_the_all_attestations_exec_journal(self):
+        # the run over all n attestations is checked like the input's own: its journal must equal the native one
+        p, _, _ = self.stage_input_run(exec_all_false=True)
+        self.assertNotEqual(p.returncode, 0, p.stdout)
+        self.assertNotIn("STAGE-INPUT-DONE", p.stdout)
+
+    def test_the_v041_run_writes_its_own_fixture_name(self):
+        # stage fixture's default name is the rc3 run's, still committed in vault/test/real/fixtures/: a v0.4.1 run
+        # must not overwrite it (ZB_FIXTURE overrides; the default comes from the tag, v0.4.0's is unchanged)
+        import re
+        text = open(os.path.join(HERE, "zone-bridge.sh")).read()
+        m = re.search(r'^if \[ "\$SELECTED_TOKEN" = test-token \]; then FIXTURE_DEFAULT=.*?; fi\n',
+                      text, re.MULTILINE | re.DOTALL)
+        self.assertIsNotNone(m)
+        for tag, want in (("v0.4.0-rc1", "zone-bridge\n"), ("v0.4.0", "zone-bridge\n"),
+                          ("v0.4.1", "zone-bridge-v041\n")):
+            with self.subTest(tag=tag):
+                blob = ('. ' + repr(os.path.join(HERE, "zone-lib.sh")) + f'\nTAG={tag!r}\nSELECTED_TOKEN=eth\n'
+                        + m.group(0) + 'echo "$FIXTURE_DEFAULT"\n')
+                p = subprocess.run(["bash", "-c", blob], capture_output=True, text=True, timeout=20)
+                self.assertEqual(p.returncode, 0, p.stderr)
+                self.assertEqual(p.stdout, want)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=1)

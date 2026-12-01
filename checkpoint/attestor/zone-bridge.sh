@@ -77,7 +77,8 @@
 # as v0.4.0's (zl_lez_layout). The zone stage records the chain's genesis salt (LEZ #1168: seq-0's
 # `setup --create-channel` draws a fresh one, from which the zone is derived; committee approvals bind it) as
 # zone/genesis-salt.txt.
-# ZB_PROVER (v0.4.0 only; default identity.json's deployer): the checkpoint-fee recipient. Since internal review F-1
+# ZB_PROVER (v0.4.0 and v0.4.1, whose checkpoint guests are v0.4.0's post-F-1 ones; default identity.json's deployer):
+# the checkpoint-fee recipient. Since internal review F-1
 # LEZ v0.4.0's checkpoint programs read it after the rule's input and commit it as journal word 17, so realblocks-crown's
 # v0.4.0 build takes it (`rc_args`: --prover); the release candidates' builds are never given it. Stage input's
 # collector, assembler and refusals split and restore that field, and stage vault's Crown submission checks its journal
@@ -151,8 +152,11 @@ if [ "$ETH_KIND" = devnet ]; then
 fi
 SELECTED_TOKEN="${ZB_TOKEN:-eth}"
 case "$SELECTED_TOKEN" in eth|test-token) ;; *) echo "ZB_TOKEN must be eth or test-token"; exit 2 ;; esac
-# The default ETH fixture name is historical; ERC-20's default is the suite written with this change.
-if [ "$SELECTED_TOKEN" = test-token ]; then FIXTURE_DEFAULT=zone-bridge-rc3-erc20; else FIXTURE_DEFAULT=zone-bridge; fi
+# The default ETH fixture name is historical; ERC-20's default is the suite written with this change. A v0.4.1 run
+# writes its own (the default name is the rc3 run's fixture, still committed in vault/test/real/fixtures/).
+if [ "$SELECTED_TOKEN" = test-token ]; then FIXTURE_DEFAULT=zone-bridge-rc3-erc20
+elif zl_is_v041 "$TAG"; then FIXTURE_DEFAULT=zone-bridge-v041
+else FIXTURE_DEFAULT=zone-bridge; fi
 export FOUNDRY_DISABLE_NIGHTLY_WARNING=1 PATH="$HOME/.foundry/bin:$PATH"
 log() { echo "[$(date -u +%H:%M:%S)] $*" | tee -a "$RUN/logs/zone-bridge.log"; }
 die() { log "STOP: $*"; exit 1; }
@@ -738,12 +742,30 @@ node_dir() { # the node's answers, unpacked from the run's record
   local d="$T/node-$NAME"; rm -rf "$d"; mkdir -p "$d"; zstd -q -d -c "$RUN/zone/node-answers.tar.zst" | tar -C "$d" -xf -; echo "$d/node"
 }
 tip_of_attestors() { jq -r .tip_id "$RUN/zone/attestor-0/final.json"; }
-rc_args() { # realblocks-crown's arguments over the run's records (attestation files in $1, comma-separated); on LEZ v0.4.0
-  # also the checkpoint-fee recipient (internal review F-1: ZB_PROVER, the header)
+rc_args() { # realblocks-crown's arguments over the run's records (attestation files in $1, comma-separated); on LEZ
+  # v0.4.0 and v0.4.1 also the checkpoint-fee recipient (internal review F-1: ZB_PROVER, the header). Every value read
+  # here is checked: a record jq cannot read, or a field it has not, stops the stage — an empty string would reach
+  # realblocks-crown as an argument (and rc_args itself must run under a checked redirection, not inside < <(…): a
+  # process substitution's failure, this function's die included, is invisible to mapfile)
+  local id="$RUN/identity.json" k v vault config_id genesis_state tip att0="$RUN/zone/attestor-0/final.json"
+  for k in vault configId genesisState; do
+    v="$(jq -r ".$k" "$id")" || die "rc_args: $id: .$k"
+    [ -n "$v" ] && [ "$v" != null ] || die "rc_args: $id has no .$k"
+    case "$k" in vault) vault="$v" ;; configId) config_id="$v" ;; genesisState) genesis_state="$v" ;; esac
+  done
+  tip="$(jq -r .tip_id "$att0")" || die "rc_args: $att0: .tip_id"
+  [ -n "$tip" ] && [ "$tip" != null ] || die "rc_args: $att0 has no .tip_id"
   printf '%s\0' --node "$2" --genesis "$RUN/lez/session-a/deployment-settings.yaml" --session-a "$RUN/lez/session-a/session-a.json" \
-    --vault "$(jq -r .vault "$RUN/identity.json")" --config-id "$(jq -r .configId "$RUN/identity.json")" \
-    --genesis-state "$(jq -r .genesisState "$RUN/identity.json")" --tip "$(tip_of_attestors)" --n-min "${ZB_N_MIN:-4}" --t-min "${ZB_T_MIN:-3}" --att "$1"
-  if zl_is_v040plus "$TAG"; then printf '%s\0' --prover "${ZB_PROVER:-$(jq -r .deployer "$RUN/identity.json")}"; fi
+    --vault "$vault" --config-id "$config_id" \
+    --genesis-state "$genesis_state" --tip "$tip" --n-min "${ZB_N_MIN:-4}" --t-min "${ZB_T_MIN:-3}" --att "$1"
+  if zl_is_v040plus "$TAG"; then
+    local p="${ZB_PROVER:-}"
+    if [ -z "$p" ]; then
+      p="$(jq -r .deployer "$id")" || die "rc_args: $id: .deployer"
+      [ -n "$p" ] && [ "$p" != null ] || die "rc_args: $id has no .deployer"
+    fi
+    printf '%s\0' --prover "$p"
+  fi
 }
 n_att() { find "$RUN/zone" -maxdepth 1 -name 'attestor-*' -type d | wc -l; }
 t_of() { python3 -I -c 'import sys; n = int(sys.argv[1]); print(max(1, min(-(-2 * n // 3), n - 1)))' "$1"; }
@@ -765,7 +787,12 @@ stage_input() {
     [ "$(jq -r '.tip_id, .tip_hash' "$RUN/zone/attestor-$i/final.json")" = "$(jq -r '.tip_id, .tip_hash' "$RUN/zone/attestor-0/final.json")" ] \
       || die "attestor $i signed another final tip than attestor 0"
   done
-  local args; mapfile -d '' args < <(rc_args "$(all_but_one)" "$nd")
+  local args raf="$T/rc-args-$NAME"
+  # rc_args runs as a plain redirection, not inside < <(…): a process substitution's failure is invisible (mapfile
+  # returns 0 whatever it printed), so a record jq could not read would hand realblocks-crown a truncated argument
+  # list instead of stopping the stage
+  rc_args "$(all_but_one)" "$nd" > "$raf"
+  mapfile -d '' args < "$raf"
   "$RC" "${args[@]}" --out "$C" --name "$n" | tee "$C/realblocks-crown.txt"
   local t1; t1="$(jq -r .tipT1.id "$RUN/lez/session-b/session-b.json")"
   [ "$(jq -r .tip "$C/$n.json")" -ge "$t1" ] || die "the attested tip is below session B's T1 ($t1)"
@@ -785,6 +812,7 @@ stage_input() {
   "$E" exec --program "$PROGRAMS/$CKB.bin" --input "$C/$n.input" --meta "$C/$n.json" | tee "$C/exec.json"
   jq -e '.journal_equals_native' "$C/exec.json" > /dev/null
   "$E" exec --program "$PROGRAMS/$CKB.bin" --input "$T/$n-all.input" --meta "$C/$n-all.json" | tee "$C/exec-all.json"
+  jq -e '.journal_equals_native' "$C/exec-all.json" > /dev/null   # as the input's own run above
   # (the meta of an input the program must refuse has no journal; the executor is given a placeholder one)
   jq -n '{kind: "checkpoint-b", journal: "00"}' > "$T/two-exec-meta.json"
   if "$E" exec --program "$PROGRAMS/$CKB.bin" --input "$T/$n-below.input" --meta "$T/two-exec-meta.json" > "$C/exec-below.txt" 2>&1; then
@@ -793,9 +821,15 @@ stage_input() {
   # RFP-022 F.7's refusals over the run's real attestations (checkpoint/attestor's attestor-refusals --real): t - 1 of
   # them alone, with an attestation by a key outside the live set, with one of them twice, and with the earliest round
   # of the attestor left out (a real signature of an older tip); each refused natively (its meta) and by the guest
-  local RD="$T/refusals-$NAME" stale=() f c want got
+  local RD="$T/refusals-$NAME" stale=() f c want got lo
   [ -x "$REF" ] || die "no $REF (stage build)"
-  [ -f "$RUN/zone/attestor-$(left_out)/first-round.json" ] && stale=(--stale "$RUN/zone/attestor-$(left_out)/first-round.json")
+  # F.7's stale-tip refusal needs a real earlier round of the attestor left out: a missing first-round.json (that
+  # attestor signed nothing before the final rounds) stops the stage here, not as a record the round-trip check
+  # rejects later — attestor-refusals takes --stale as optional and would silently skip the case
+  lo="$(left_out)"
+  [ -f "$RUN/zone/attestor-$lo/first-round.json" ] \
+    || die "no earlier round of attestor $lo (the one left out) in the zone stage's records: the stale-tip refusal needs one"
+  stale=(--stale "$RUN/zone/attestor-$lo/first-round.json")
   rm -rf "$RD"; mkdir -p "$RD" "$C/refusals"
   "$REF" --base "$C/$n.input" --real "$(all_but_one)" "${stale[@]}" --out-dir "$RD" --prefix "$n-refuse" | tee "$C/refusals/native.txt"
   : > "$C/refusals/guest.txt"
@@ -1091,7 +1125,9 @@ stage_verify() {
   check_layouts
   local C="$RUN/checkpoint" n v="$T/verify-$NAME" nd args p m
   n="$(cname)"; rm -rf "$v"; mkdir -p "$v"; nd="$(node_dir)"
-  mapfile -d '' args < <(rc_args "$(all_but_one)" "$nd")
+  # as stage input: rc_args under a checked redirection, not a process substitution whose failure is invisible
+  rc_args "$(all_but_one)" "$nd" > "$v/rc-args"
+  mapfile -d '' args < "$v/rc-args"
   "$RC" "${args[@]}" --out "$v" --name "$n" > "$v/out.txt"
   cmp -s "$v/$n.input" "$C/$n.input" || die "the re-derived input differs"
   [ "$(jq -r .journal "$v/$n.json")" = "$(jq -r .journal "$C/$n.json")" ] || die "the re-derived journal differs"
