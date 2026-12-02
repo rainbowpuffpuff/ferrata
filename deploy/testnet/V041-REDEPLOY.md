@@ -107,7 +107,7 @@ Evidence boundary: the supplied upstream snapshots confirm the `V2` settings, th
 loader-cap forms (`lez-v0.4.1`’s `setup.rs`, `apply.rs`, `rpc/src/lib.rs`, `program_loader/src/lib.rs`, read for this
 page) and the round trip over a v0.4.1 zone that confirms the kept checkpoint programs (the box above). The clients’
 v0.4.1 build records exist (`cli/results/v041-box-builds-1` and `-2`, 2 December 2026), and §2.0's gates, run on the
-build machine with every folder staged, pass (`docs/port-v0.4.1/gates-6154f1ed/`). These boundaries do not make reuse of
+build machine with every folder staged, pass (`docs/port-v0.4.1/gates-e7e59947/`). These boundaries do not make reuse of
 old state or keys safe.
 
 ## 2. Before you start: hard gates
@@ -643,7 +643,7 @@ and not cross-import keys. Keep `$VOL` and `$NEWVOL`, and record the stack drift
 ## 6. What this tree does not yet provide for v0.4.1
 
 The network **must not be moved** until `python3 -I deploy/testnet/v040-gates.py --tag v0.4.1` passes every gate (§2.0).
-On this tree every gate passes with every folder staged (§2.0, `docs/port-v0.4.1/gates-6154f1ed/`); what is in the
+On this tree every gate passes with every folder staged (§2.0, `docs/port-v0.4.1/gates-e7e59947/`); what is in the
 tree, and what is still the operator’s:
 
 - **The gates script’s `--tag v0.4.1` mode and the records it needs.** The mode is in the tree (held by
@@ -652,7 +652,7 @@ tree, and what is still the operator’s:
   `e2e/runs/zone-bridge-v041/`, the vault’s v0.4.1 fork rehearsal `vault/results/fork-rehearsal-v041-f1/` and the
   attest run `e2e/runs/ci-sequencer-attest-v041/`, and the clients’ v0.4.1 build records
   (`cli/results/v041-box-builds-1/` and `-2/` with `lez/results/v0.4.1/host-binaries.sha256`) — all in this tree. Run
-  on the build machine with every folder staged, every gate passes (`docs/port-v0.4.1/gates-6154f1ed/`: the output,
+  on the build machine with every folder staged, every gate passes (`docs/port-v0.4.1/gates-e7e59947/`: the output,
   each staged file's sha256 and source); the owner's run on the owner's own staged artifacts is still the gate.
   One check the mode does not make either way: its
   `bridge-binaries` gate does not check that the staged `crown-driver` and `ferrata-relayer` are the v0.4.1 builds

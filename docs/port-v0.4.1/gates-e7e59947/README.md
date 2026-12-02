@@ -1,7 +1,7 @@
 # The v0.4.1 redeploy's gates with every staged folder, on the build machine (2 December 2026): all 13 pass
 
-**What ran:** V041-REDEPLOY.md §2.0's command, in a clean worktree of `lez-041` at `6154f1ed` on the build machine,
-2 December 2026, 09:49Z:
+**What ran:** V041-REDEPLOY.md §2.0's command, in a clean worktree of `lez-041` at `e7e59947` on the build machine,
+2 December 2026, 10:46Z:
 
     python3 -I deploy/testnet/v040-gates.py --tag v0.4.1 --programs PROGRAMS --art ART --bridge-bin BRIDGE_BIN \
       --programs31 P31 --web WEB_TGZ
@@ -20,14 +20,15 @@ tree and the staged files only.
 | P31 | `checkpoint_b_lez040.bin`, `checkpoint_lez040.bin`, `release.bin` | the recorded post-F-1 builds the v0.4.1 round trip ran (their sha256s are the records') |
 | WEB_TGZ | `web.tar.gz` | `python3 -I deploy/testnet/pack-web.py TREE` of the same worktree |
 
-Two earlier runs, at `8a3b4d6d` with the first box build's binaries: the first failed one gate, `bridge-binaries`
+Earlier runs: at `8a3b4d6d` with the first box build's binaries, the first failed one gate, `bridge-binaries`
 ("realblocks-crown is not the chain build ferrata-bridge-checkpoint needs"), because the round trip's plain build of
-the tool had been staged. The second, with the chain build staged, passed all 13. This run is the same, with the
-second box build's binaries.
+the tool had been staged; with the chain build staged, the second passed all 13. With the second box build's binaries,
+runs at `6154f1ed`, `1e4b3dfa` and this one at `e7e59947` (whose host gate takes the last box record alone) passed all 13
+on the same staged files.
 
 **What this does not show:** the owner's redeploy stages its own artifacts and runs the same command on them (§2.0).
 `install-bridge.sh` takes the operator's own pins file for the bridge binaries on v0.4.1 (`FERRATA_BRIDGE_PINS`). No v0.4.1
-CI job has run on GitHub yet. The gates read the working tree: this run's tree was the clean worktree of `6154f1ed`.
+CI job has run on GitHub yet. The gates read the working tree: this run's tree was the clean worktree of `e7e59947`.
 
 **Do they run on the host?** The host is Ubuntu 24.04 (`deploy/testnet/stack.yaml`: glibc 2.39, GCC 14's libstdc++).
 The newest symbol versions the staged binaries need (`objdump -T`) are `GLIBC_2.39` (every binary but
