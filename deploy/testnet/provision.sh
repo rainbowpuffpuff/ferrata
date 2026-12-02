@@ -8,8 +8,9 @@
 #   provision.sh fetch BUCKET     the selected LEZ (v0.4.0-rc3 by default, v0.4.0 or v0.4.1 with FERRATA_LEZ_TAG) from
 #                                 GitHub; this repository and the program binaries
 #                                 from the artifact bucket (bundle/ferrata-src.tar.gz, bundle/programs.tar.gz); the
-#                                 gated host artifacts on v0.4.0 (bundle/host-art.tar.gz) — on v0.4.1 fetch refuses:
-#                                 no v0.4.1 build record of them exists yet (install_host_art names it)
+#                                 gated host artifacts on v0.4.0 and v0.4.1 (bundle/host-art.tar.gz), checked against
+#                                 the tag's own build records (install_host_art names them; on v0.4.1 it refuses until
+#                                 a v0.4.1 record is committed in the fetched tree)
 #   provision.sh build-zone       LEZ's sequencer_service and wallet; the Logos Blockchain node LEZ pins (its resolver)
 #   provision.sh build-explorer   LEZ's indexer_service (feature prove, as LEZ's Dockerfile) and explorer_service
 #   provision.sh build-ferrata    ferrata-day1, ferrata-updater (against the selected tag: lez-select.sh), attest-monitor
@@ -99,17 +100,27 @@ toolchain() {
 
 # install_host_art TGZ: ferrata, ferrata-gasdrop and seqnet-fund to $OPT/bin, gasdrop.bin to $OPT/programs. The tarball
 # must hold exactly those four and their SHA256SUMS, all regular files (checked before any is read); each file must
-# match its own SHA256SUMS line, each binary a line of its own name in this tree's committed v0.4.0 build records (the
-# records v040-gates.py's host-binaries gate holds them to), and gasdrop.bin docs/image-ids.md's gasdrop_31 row.
-# Nothing is installed unless every check passes.
+# match its own SHA256SUMS line, each binary a line of its own name in this tree's committed build records of the
+# selected tag — v0.4.0's (cli/results/v040-box-builds-4/SHA256SUMS, lez/results/v0.4.0/host-binaries.sha256) or
+# v0.4.1's (cli/results/v041-box-builds-*/SHA256SUMS, lez/results/v0.4.1/host-binaries.sha256), the records
+# v040-gates.py's host-binaries gate holds them to, never the other tag's — and gasdrop.bin docs/image-ids.md's
+# gasdrop_31 row. Nothing is installed unless every check passes.
 install_host_art() {
-  local d="$BUILD/host-art" f sum r recs=()
+  local d="$BUILD/host-art" f sum r recs=() label=v0.4.0
   # a refusal removes what was unpacked (as root tar may have made device nodes) and stops: nothing is installed
   refuse() { echo "host-art: $*" >&2; rm -rf "$d"; return 1; }
   if [ "${LEZ_TAG:-}" = v0.4.1 ]; then
-    # No v0.4.1 build record of the host binaries exists yet, and v0.4.0's are builds against LEZ v0.4.0: a v0.4.1
-    # host's clients are not them. Refuse, naming the records a v0.4.1 bundle would carry; never fall back to v0.4.0's.
-    { refuse "LEZ v0.4.1 has no build record of the host binaries (ferrata, ferrata-gasdrop, seqnet-fund: a cli/results/<v041-box-builds>/SHA256SUMS; gasdrop.bin: lez/results/v0.4.1/host-binaries.sha256 with docs/image-ids.md's row); none exists in this tree, and v0.4.0's records are not a v0.4.1 host's"; return 1; }
+    label=v0.4.1
+    # v0.4.1's own records, as the gate's --tag v0.4.1 mode reads them: every clients' record and the updater's and
+    # day-one tool's. v0.4.0's are builds against LEZ v0.4.0, not a v0.4.1 host's, and rc3 has none at all: until a
+    # v0.4.1 record is committed in this tree, refuse naming the records before anything is unpacked, never falling
+    # back to v0.4.0's.
+    for r in "$SRC/ferrata/cli/results/v041-box-builds-"*/SHA256SUMS "$SRC/ferrata/lez/results/v0.4.1/host-binaries.sha256"; do
+      if [ -f "$r" ]; then recs+=("$r"); fi
+    done
+    if [ "${#recs[@]}" -eq 0 ]; then
+      { refuse "LEZ v0.4.1 has no build record of the host binaries (ferrata, ferrata-gasdrop, seqnet-fund: a cli/results/v041-box-builds-*/SHA256SUMS; gasdrop.bin: lez/results/v0.4.1/host-binaries.sha256 with docs/image-ids.md's row); none in this tree, and v0.4.0's records are not a v0.4.1 host's"; return 1; }
+    fi
   fi
   rm -rf "$d"; mkdir -p "$d"; tar -xzf "$1" -C "$d" --no-same-owner --no-same-permissions
   [ -z "$(find "$d" -mindepth 1 ! -type f -print -quit)" ] \
@@ -121,14 +132,16 @@ install_host_art() {
     awk -v f="$f" -v s="$sum" '$2 == f && $1 == s {ok = 1} END {exit !ok}' "$d/SHA256SUMS" \
       || { refuse "$f does not match its SHA256SUMS line"; return 1; }
   done
-  for r in "$SRC/ferrata/cli/results/v040-box-builds-4/SHA256SUMS" "$SRC/ferrata/lez/results/v0.4.0/host-binaries.sha256"; do
-    if [ -f "$r" ]; then recs+=("$r"); fi
-  done
-  [ "${#recs[@]}" -gt 0 ] || { refuse "no committed v0.4.0 build record in this tree"; return 1; }
+  if [ "${LEZ_TAG:-}" != v0.4.1 ]; then   # v0.4.0's records, where v0.4.0's path always read them
+    for r in "$SRC/ferrata/cli/results/v040-box-builds-4/SHA256SUMS" "$SRC/ferrata/lez/results/v0.4.0/host-binaries.sha256"; do
+      if [ -f "$r" ]; then recs+=("$r"); fi
+    done
+    [ "${#recs[@]}" -gt 0 ] || { refuse "no committed v0.4.0 build record in this tree"; return 1; }
+  fi
   for f in ferrata ferrata-gasdrop seqnet-fund; do   # a record line for this very name (its path's last part)
     sum="$(sha256sum "$d/$f" | cut -c1-64)"
     awk -v f="$f" -v s="$sum" '{n = $2; sub(/.*\//, "", n)} n == f && $1 == s {ok = 1} END {exit !ok}' "${recs[@]}" \
-      || { refuse "$f ($sum) is not a committed v0.4.0 build of $f"; return 1; }
+      || { refuse "$f ($sum) is not a committed $label build of $f"; return 1; }
   done
   sum="$(sha256sum "$d/gasdrop.bin" | cut -c1-64)"
   grep -F '`gasdrop_31`' "$SRC/ferrata/docs/image-ids.md" | grep -qF "\`$sum\`" \
@@ -154,15 +167,11 @@ fetch() {
   # The site bundle, when the operator uploaded one (deploy.sh bundle with WEB_TGZ): install.sh installs it.
   aws s3 cp --only-show-errors "s3://$bucket/bundle/web.tar.gz" "$OPT/web.tar.gz" 2>/dev/null || true
   ( cd "$OPT/programs" && sha256sum -c SHA256SUMS )
-  if [ "$LEZ_TAG" = v0.4.0 ]; then   # the gated host artifacts (deploy.sh bundle with ART_DIR)
+  if [ "$LEZ_TAG" = v0.4.0 ] || [ "$LEZ_TAG" = v0.4.1 ]; then   # the gated host artifacts (deploy.sh bundle with
+    # ART_DIR), checked against the tag's own build records: install_host_art refuses on v0.4.1, naming the records,
+    # until a v0.4.1 one is committed in this tree (v0.4.0's are not a v0.4.1 host's), so nothing is installed silently
     aws s3 cp --only-show-errors "s3://$bucket/bundle/host-art.tar.gz" "$BUILD/host-art.tar.gz"
     install_host_art "$BUILD/host-art.tar.gz"
-  fi
-  if [ "$LEZ_TAG" = v0.4.1 ]; then   # none to fetch: deploy.sh bundle refuses to pack v0.4.1's host artifacts until a
-    # v0.4.1 build record of them exists (install_host_art names the records it would read); the host's clients are
-    # not v0.4.0's, so nothing is installed silently either
-    echo "fetch: LEZ v0.4.1 has no gated host artifacts to install (no v0.4.1 build record of ferrata, ferrata-gasdrop, seqnet-fund, gasdrop.bin exists yet; deploy.sh bundle refuses to pack them): build and record them first" >&2
-    exit 1
   fi
   # Ferrata's LEZ crates against the selected tag (manifests, features, lockfiles); the rc3 path is what the rehearsal built.
   "$SRC/ferrata/lez/scripts/lez-select.sh" "$LEZ_TAG"

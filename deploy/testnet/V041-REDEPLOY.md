@@ -106,8 +106,9 @@ Evidence boundary: the supplied upstream snapshots confirm the `V2` settings, th
 `finality_depth` and `--secret` forms (as the v0.4.0 redeploy’s §1 says) and v0.4.1’s salt, zone, `getZoneId` and
 loader-cap forms (`lez-v0.4.1`’s `setup.rs`, `apply.rs`, `rpc/src/lib.rs`, `program_loader/src/lib.rs`, read for this
 page) and the round trip over a v0.4.1 zone that confirms the kept checkpoint programs (the box above). The clients’
-v0.4.1 build records do not exist yet (§6). These
-boundaries do not make reuse of old state or keys safe.
+v0.4.1 build records exist (`cli/results/v041-box-builds-1` and `-2`, 2 December 2026), and §2.0's gates, run on the
+build machine with every folder staged, pass (`docs/port-v0.4.1/gates-6154f1ed/`). These boundaries do not make reuse of
+old state or keys safe.
 
 ## 2. Before you start: hard gates
 
@@ -193,10 +194,10 @@ git status --short                         # no uncommitted source/dependency/de
    with two v0.4.1 additions: the clients (`ferrata`, the web wallet, the bridge module) must be **v0.4.1 builds**
    (cargo feature `lez-041`, which implies `lez-040`) whose version probe reads `getZoneId` after
    `getSequencerStatus` and refuses a network of another tag before anything is signed (`cli/src/lezver.rs`, the web
-   wallet’s `net.js`); and their build records are v0.4.1’s (none exist yet, §6: record them as v0.4.0’s were
-   recorded, in `cli/results/v041-box-builds-N/SHA256SUMS` (`v040-box-builds-4`’s form) or
-   `lez/results/v0.4.1/host-binaries.sha256` — either record, with the same logs, is what the `host-binaries` gate
-   reads).
+   wallet’s `net.js`); and their build records are v0.4.1’s: `cli/results/v041-box-builds-1/` and `-2/`
+   (`v040-box-builds-4`’s form; the gate takes the last for its record checks) with
+   `lez/results/v0.4.1/host-binaries.sha256` — what the `host-binaries` gate reads. Stage `$ART` from the last
+   record's build (or make a new numbered record with its own `build.sh`).
    The `ferrata` build must print each public account’s typed initial key (`ferrata keys`:
    `  /0  <id>  initial key 00<64 hex>`; the form is unchanged from v0.4.0), which §3.8’s funding needs.
 
@@ -280,11 +281,13 @@ or configId stops the site install the same way).
 
 Upload the v0.4.1 source/programs/site, then provision in stages, as the v0.4.0 redeploy’s §3.4 does (read it; the
 `bundle`/`run` sequence and the host-artifact gating are the same). **On this tree the step stops at the first
-command** (§6): `deploy.sh bundle` checks the seven programs against `lez/results/v0.4.1/ids-v0.4.1.tsv` and then
-refuses at its host-artifact branch — no v0.4.1 build record of the host binaries exists yet. `deploy.sh run` does
+command** unless `$ART` holds recorded v0.4.1 builds: `deploy.sh bundle` checks the seven programs against
+`lez/results/v0.4.1/ids-v0.4.1.tsv`, then runs the `host-binaries` gate with `--tag v0.4.1` on `ART_DIR` and packs
+and uploads the host artifacts only if it passes. `deploy.sh run` does
 on v0.4.1 what it does on v0.4.0 (`deploy.sh`’s `run` case): the host’s installed rc3-era `provision.sh` fetches this
 tree, whose `provision.sh` and `lez-tag.sh` then replace it before the fetch runs again, and `pipefail` makes a failed
-stage stop the run. Until the host binaries are built and recorded, do not run these commands on the live host.
+stage stop the run; `provision.sh fetch` installs the host artifacts only after checking each against v0.4.1's own
+build records (`install_host_art`).
 
 ```sh
 PROGRAMS_DIR="$PROGRAMS_DIR" ART_DIR="$ART" WEB_TGZ="$WEB_TGZ" FERRATA_LEZ_TAG=v0.4.1 "$D" bundle
@@ -297,8 +300,9 @@ the release, through zone-sdk v0.2.1), all stages `done`, and recorded sums. On 
 other programs (`ferrata_names`, `ferrata_msg`, `ferrata_msg_v2`, each checked against
 `lez/results/v0.4.1/ids-v0.4.1.tsv`) and the gated host artifacts (`ART_DIR`: `ferrata`, `ferrata-gasdrop`,
 `seqnet-fund`, `gasdrop.bin`) — `deploy.sh bundle` checks the seven programs against `lez/results/v0.4.1/ids-v0.4.1.tsv`,
-and its host-artifact branch refuses v0.4.1, naming the record, until a v0.4.1 build record of the host binaries
-exists (§6); the `host-binaries` gate fails until it does. The host builds its own `ferrata-day1`,
+and its host-artifact branch runs the `host-binaries` gate (`--tag v0.4.1`) on them before anything is packed or
+uploaded; `provision.sh fetch` checks them against the v0.4.1 build records before installing. The host builds its
+own `ferrata-day1`,
 `ferrata-updater` and `attest-monitor` from the bundled source (`build-ferrata`, with `lez-select.sh v0.4.1` applied
 by `provision.sh fetch`), and `ferrata-relayer` comes with the bridge binaries under the pins of §3.7. A selector,
 dependency, monitor, updater, or recursion-artifact failure stops the migration; restore service from §5 rather than
@@ -643,9 +647,11 @@ On this tree, several of them cannot pass yet; these are missing:
   `deploy/testnet/tests/test_v041_gates.py`; without `--tag` the script stays the v0.4.0 redeploy’s, so a run without
   it clears nothing here — always pass `--tag v0.4.1`). It requires records of its own: the round trip
   `e2e/runs/zone-bridge-v041/`, the vault’s v0.4.1 fork rehearsal `vault/results/fork-rehearsal-v041-f1/` and the
-  attest run `e2e/runs/ci-sequencer-attest-v041/` (all three in this tree, their gates passing), and, none in this
-  tree yet, the clients’ v0.4.1 build records (`cli/results/v041-box-builds-*/SHA256SUMS` with
-  `lez/results/v0.4.1/host-binaries.sha256`) — the bullets below. One check the mode does not make either way: its
+  attest run `e2e/runs/ci-sequencer-attest-v041/`, and the clients’ v0.4.1 build records
+  (`cli/results/v041-box-builds-1/` and `-2/` with `lez/results/v0.4.1/host-binaries.sha256`) — all in this tree. Run
+  on the build machine with every folder staged, every gate passes (`docs/port-v0.4.1/gates-6154f1ed/`: the output,
+  each staged file's sha256 and source); the owner's run on the owner's own staged artifacts is still the gate.
+  One check the mode does not make either way: its
   `bridge-binaries` gate does not check that the staged `crown-driver` and `ferrata-relayer` are the v0.4.1 builds
   (§2.3 names the two and what would check them; only the operator’s pins do today).
 - **The v0.4.1 attest run and fork rehearsal are recorded; neither job has run on GitHub.**
@@ -660,15 +666,13 @@ On this tree, several of them cannot pass yet; these are missing:
   `-start`, `-identity`, `ferrata-gasdrop-setup`, `ferrata-sweep-published`) and `web-config.py`’s catalogue, node
   release, network label and `--check` take the tag; `deploy/testnet/tests/test_v041_install_paths.py` holds each with
   stand-ins, and §2.0’s `publisher-pins`, `gas-drop` and `zone-pins` gates pass on this tree (`web-config.py` writes
-  the wallet config’s `zoneId` from §3.5’s record). One part is left: `deploy.sh bundle`, `provision.sh`’s fetch and
-  `install_host_art` refuse v0.4.1 outright, naming the missing build record of the host binaries; once that record
-  exists (the next bullet), their v0.4.1 branches must be written to read it — committing the record alone changes
-  nothing.
-- **Host binaries and their records.** No v0.4.1 build record exists (v0.4.0’s are
-  `cli/results/v040-box-builds-4/SHA256SUMS` and `lez/results/v0.4.0/host-binaries.sha256`; the gate reads the
-  v0.4.1 ones as `cli/results/v041-box-builds-*/SHA256SUMS` or `lez/results/v0.4.1/host-binaries.sha256`): the
-  clients (`ferrata` above all) must be built with `lez-041` and recorded as v0.4.0’s were, with the logs the
-  `host-binaries` gate reads, before anything is staged as `$ART`.
+  the wallet config’s `zoneId` from §3.5’s record). `deploy.sh bundle` runs the `host-binaries` gate on v0.4.1’s own
+  records before packing the host artifacts, and `provision.sh`’s fetch and `install_host_art` check them against
+  those records before installing; without a v0.4.1 record each refuses, naming it, never falling back to v0.4.0’s.
+- **Host binaries and their records: recorded.** `cli/results/v041-box-builds-1/` (at `6bd166a3`) and `-2/` (at
+  `c560f548`, which has the zone pin in LEZ’s wallet config) are the clients’ v0.4.1 box builds, each ALL PASSED
+  on the build machine on 2 December 2026, with `lez/results/v0.4.1/host-binaries.sha256` for `ferrata-day1` and
+  `ferrata-updater`; the `host-binaries` gate takes the last. Stage `$ART` from that build.
 - **The genesis salt and the zone id are recorded by no host script** (§3.5’s two files are the operator’s own; this
   tree’s zone scripts record them for their own runs). From the zone-id record `web-config.py` writes the web
   wallet’s `"zoneId"` (§2.0’s `zone-pins` gate passes); the other clients’ pins (`FERRATA_ZONE_ID`, the module’s

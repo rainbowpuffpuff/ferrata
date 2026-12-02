@@ -44,10 +44,10 @@ comparison (the zone the redeploy recorded).
     ([lez/results/v0.4.1/ids-v0.4.1.tsv](../../lez/results/v0.4.1/ids-v0.4.1.tsv); the wallet's `lez-041` constant,
     cli/wallet/src/deployed.rs). A v0.4.0 or rc3 build refuses a v0.4.1 network before anything is signed
     (cli/src/lezver.rs, `NetworkLez::V041`: "it serves getZoneId, which v0.4.0 does not"); §2.0 checks the build.
-    **No `lez-041` CLI build record exists yet** (a `cli/results/v041-box-builds-*/SHA256SUMS`, or a
-    `lez/results/v0.4.1/host-binaries.sha256`, in the v0.4.0 records' form — the redeploy's §2.2 and its
-    `host-binaries` gate name them): this run is its first user, and its `--input-out` journal writing (§2.8) is
-    untested on a v0.4.1 build until then.
+    **The `lez-041` CLI's build records:** `cli/results/v041-box-builds-1/` and `-2/` (2 December 2026, ALL
+    PASSED, the release-journal test among them), with `lez/results/v0.4.1/host-binaries.sha256` — what the
+    redeploy's §2.2 and its `host-binaries` gate name. This run is the first to use its `--input-out` journal writing
+    (§2.8) end to end on a v0.4.1 network.
   - **Unchanged, the v0.4.0 builds** (ADR 0067: the v0.4.0 checkpoint programs and `FerrataVaultV040`'s pins carry
     over): the checkpoint side — `ferrata_attestor`, `realblocks-crown` and the chain `ferrata-bridge-checkpoint`
     uses (checkpoint/'s `lez-0-4-0` feature; `deploy/testnet/checkpoint-chain/build.sh` deliberately refuses
@@ -177,8 +177,8 @@ relayer (a `lez-041` build; its sends are on Sepolia), the gas ceiling and the r
 
 Everything in the v0.4.0 runbook's list, plus: the zone id the redeploy recorded (from its record), and this run's own
 `zone.txt`, `lez-version.txt` and `lez-head.txt` (§2.0). The build records of the tools are both sides of §1's split:
-the `lez-041` builds' own records (their commits and `SHA256SUMS`; no `v041-box-builds` record exists for a `lez-041`
-CLI build, §1's split above) and the v0.4.0 checkpoint-side builds' records the redeploy staged.
+the `lez-041` builds' own records (their commits and `SHA256SUMS`: `cli/results/v041-box-builds-*`, §1's split above)
+and the v0.4.0 checkpoint-side builds' records the redeploy staged.
 
 ## 3. What it costs in Sepolia ETH — unchanged
 

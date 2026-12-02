@@ -5,23 +5,27 @@
 
 v0.4.1 is v0.4.0's generation on this path: the same key forms and wallet import, the same vault (FerrataVaultV040)
 and checkpoint guests, so each script's v0.4.0 rule takes it — with v0.4.1's own programs and ids
-(lez/results/v0.4.1/ids-v0.4.1.tsv), the node release 0.4.0 and its tag recorded on the host — and where a v0.4.1
-build record of the host binaries is needed and none exists, the script refuses naming it, never falling back to
-v0.4.0's or rc3's:
+(lez/results/v0.4.1/ids-v0.4.1.tsv), the node release 0.4.0 and its tag recorded on the host — and the gated host
+artifacts go through v0.4.1's own build records (the host-binaries gate's --tag v0.4.1 on the workstation,
+install_host_art's record check on the host), which refuse naming the records until a v0.4.1 one is committed, never
+falling back to v0.4.0's or rc3's:
 - install.sh writes payer.key.tag and the gateway's FERRATA_LEZ_TAG line and /etc/ferrata/lez-tag on v0.4.1 too (an
   unmarked rc3 key is refused; without the record and the line a v0.4.1 host's gateway falls back to rc3 mode and its
   clients would read the network as a LEZ before v0.4.0), and deploy-extra-programs.sh imports the operator key only
   with the matching marker;
 - deploy-programs.sh and lez/testnet04/day1.sh take v0.4.1's programs and ids; deploy.sh bundle packs v0.4.1's seven
-  and refuses its host artifacts; provision.sh's install_host_art and fetch refuse naming the record they need;
+  programs and its host artifacts through the host-binaries gate with --tag v0.4.1 (the gate's refusal, naming the
+  record, stops the bundle until a v0.4.1 build record is committed); provision.sh's fetch and install_host_art
+  install and check them against v0.4.1's records;
 - ferrata-bridge-configure, ferrata-bridge-start, ferrata-bridge-identity, ferrata-gasdrop-setup and
   ferrata-sweep-published accept v0.4.1 where their v0.4.0 rule applies;
 - install-bridge.sh takes the operator's pins on v0.4.1, install-web.sh serves idl/ferrata_bridge.idl.json, and
   web-config.py reads its catalogue record, its bridge entry, the node release and --check on v0.4.1, and writes the
   wallet's zone pin from the host's zone id record (V041-REDEPLOY.md §3.5), refusing to write anything without it.
 Every case runs the script's own code — the whole script with stand-ins (ferrata-bridge-start's RPC endpoint, the gas
-drop's cast, r0vm and `ferrata keys`, deploy.sh's aws) or the one function or block it changes, extracted as the
-deployed script has it — never a real host, network, key or AWS call; scratch stays in .scratch/. The v0.4.0 and rc3
+drop's cast, r0vm and `ferrata keys`, deploy.sh's aws and its host-binaries gate) or the one function or block it
+changes, extracted as the deployed script has it — never a real host, network, key or AWS call; scratch stays in
+.scratch/. The v0.4.0 and rc3
 paths unchanged beside them are test_v040_pins.py, test_lez_tag.py, test_bridge_tag.py, test_web_config.py,
 test_install_web.py, test_bridge_start.py and test_gateway_gasdrop.py's.
 """
@@ -39,6 +43,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import threading
 import unittest
@@ -67,6 +72,10 @@ RC3 = {"ferrata_lez.bin": "ddfde69bea89a5b882f55266fcb4b7c887df7debc1c9d4972d8eb
        "ferrata_bridge_b1.bin": "537cbe7a4c6900419b54e556b9741a9e37d86adf53f5e65683aa2b22c8e9a036",
        "ferrata_holdings.bin": "504a67c071a103b5d99de10163ae97f925151b09b59c49048e50f3d315b710c5",
        "ferrata_consumer.bin": "d02e4aa394f73702fec3e9983f32e8c9743dbaa1a41d2d705fc06f1b63e94ca5"}
+# The binaries the host-binaries gate checks in ART_DIR (v040-gates.py's HOST_BINARIES, kept here beside the names
+# this file's own cases stage)
+HOST_BINARIES = ("ferrata-day1", "ferrata-updater", "attest-monitor", "ferrata", "ferrata-relayer", "ferrata-gasdrop",
+                 "seqnet-fund")
 
 
 def v041_records():
@@ -326,10 +335,12 @@ class DayOne(Temporary):
 
 class Bundle(Temporary):
     """deploy.sh bundle on v0.4.1: the seven programs pinned to lez/results/v0.4.1/ids-v0.4.1.tsv's sha256s (checked
-    before anything is uploaded), and the host artifacts refused — no v0.4.1 build record of them exists — naming the
-    record it needs, never v0.4.0's or rc3's."""
+    before anything is uploaded), and the host artifacts taken through the host-binaries gate with --tag v0.4.1 — the
+    gate's own refusal (no v0.4.1 build record is committed on this tree) stops the bundle naming the record before
+    anything is packed or uploaded; once one is, the same four artifacts as v0.4.0's are packed with their SHA256SUMS
+    and host-art.tar.gz uploaded with them. rc3's path is unchanged (v0.4.0's is test_v040_pins.py's Bundle)."""
 
-    def bundle(self, tag):
+    def bundle(self, tag, art=True):
         fake = self.d / "fake-bin"
         fake.mkdir()
         (fake / "aws").write_text('#!/bin/sh\necho "$*" >> "$AWS_LOG"\ncase "$*" in *describe-stacks*) echo bucket-x;; esac\n')
@@ -342,9 +353,39 @@ class Bundle(Temporary):
         env = {k: v for k, v in os.environ.items() if k not in ("FERRATA_LEZ_TAG", "ART_DIR")}
         env.update({"PATH": f"{fake}:{env['PATH']}", "AWS_LOG": str(self.d / "aws.log"), "PROGRAMS_DIR": str(progs),
                     "TMPDIR": str(self.d), "FERRATA_LEZ_TAG": tag, "FERRATA_LEZ_TAG_FILE": str(self.d / "no-record")})
+        if art:
+            (self.d / "art").mkdir(exist_ok=True)
+            env["ART_DIR"] = str(self.d / "art")
         r = subprocess.run(["bash", str(DEPLOY), "bundle"], env=env, capture_output=True, text=True, timeout=120)
         sums = (progs / "SHA256SUMS").read_text() if (progs / "SHA256SUMS").exists() else None
         return r, sums
+
+    def host_art_block(self):
+        """deploy.sh bundle's host-artifact section, extracted as the script has it (its gate call included)."""
+        m = re.search(r'^    if \[ "\$LEZ_TAG" = v0\.4\.0 \]; then   # the host artifacts.*?^    fi\n', DEPLOY.read_text(),
+                      re.MULTILINE | re.DOTALL)
+        self.assertIsNotNone(m)
+        return m.group(0)
+
+    def run_host_art(self, tag, gate_status=0):
+        """The host-artifact section on a scratch tree: a stand-in python3 (exiting GATE_STATUS) records the gate's
+        arguments, ART_DIR holds the four stand-in artifacts. Returns (the run, the section's scratch tree, ART_DIR,
+        the gate's recorded arguments)."""
+        art = self.d / f"art-{tag}-{len(list(self.d.iterdir()))}"
+        art.mkdir()
+        for n in ("ferrata", "ferrata-gasdrop", "seqnet-fund", "gasdrop.bin"):
+            (art / n).write_bytes(b"\x7fELF " + n.encode())
+        gate_log = self.d / ("gate-" + tag + ".log")
+        stub = self.d / ("stub-" + tag)
+        stub.mkdir()
+        (stub / "python3").write_text(f'#!/bin/sh\nprintf \'%s\\n\' "$*" >> "{gate_log}"\nexit {gate_status}\n')
+        (stub / "python3").chmod(0o755)
+        tmp = self.d / ("tmp-" + tag)
+        tmp.mkdir()
+        env = {k: v for k, v in os.environ.items() if k not in ("LEZ_TAG", "A")}
+        env.update({"PATH": str(stub) + os.pathsep + env.get("PATH", "/usr/bin:/bin"), "LEZ_TAG": tag, "A": str(art),
+                    "tmp": str(tmp), "HERE": str(TESTNET), "REPO": str(ROOT)})
+        return run_bash(self.host_art_block(), env=env), tmp, art, gate_log
 
     def test_v041_pins_the_seven(self):
         rec = v041_records()
@@ -355,55 +396,192 @@ class Bundle(Temporary):
         self.assertNotEqual(r.returncode, 0)   # the stand-in files are not the builds: refused before anything is uploaded
         self.assertFalse((self.d / "aws.log").exists() and "s3 cp" in (self.d / "aws.log").read_text())
 
-    def test_v041_refuses_the_host_artifacts_naming_the_record(self):
-        m = re.search(r'^    if \[ "\$LEZ_TAG" = v0\.4\.0 \]; then   # the host artifacts.*?^    fi\n', DEPLOY.read_text(),
-                      re.MULTILINE | re.DOTALL)
-        self.assertIsNotNone(m)
-        r = run_bash(f'LEZ_TAG=v0.4.1\nLEZ_COMMIT=x\nR0VM_VERSION=x\nBEDROCK_RELEASE=x\n' + m.group(0))
+    def test_v041_needs_the_host_artifacts(self):
+        """On v0.4.1, as on v0.4.0, the bundle carries the gated host artifacts: without ART_DIR it stops first,
+        before anything is asked of AWS or written."""
+        r, sums = self.bundle("v0.4.1", art=False)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("ART_DIR", r.stderr)
+        self.assertIn("the gated v0.4.1 host artifacts", r.stderr)
+        self.assertIsNone(sums)
+        self.assertFalse((self.d / "aws.log").exists())
+
+    def test_v041_packs_the_gated_artifacts(self):
+        """The gate passing (a stand-in), v0.4.1's section runs it with --tag v0.4.1 and --art on ART_DIR, then packs
+        the same four artifacts as v0.4.0's with their SHA256SUMS."""
+        r, tmp, art, gate_log = self.run_host_art("v0.4.1")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        args = gate_log.read_text().splitlines()
+        self.assertEqual(args, [f"-I {TESTNET / 'v040-gates.py'} --root {ROOT} --tag v0.4.1 --art {art} "
+                                "--only host-binaries"])
+        tgz = tmp / "host-art.tar.gz"
+        self.assertTrue(tgz.is_file(), "nothing packed")
+        out = tmp / "unpacked"
+        with tarfile.open(tgz) as t:
+            t.extractall(out)
+        self.assertEqual(sorted(p.name for p in out.iterdir()),
+                         ["SHA256SUMS", "ferrata", "ferrata-gasdrop", "gasdrop.bin", "seqnet-fund"])
+        sums = dict(reversed(l.split("  ", 1)) for l in (out / "SHA256SUMS").read_text().splitlines())
+        self.assertEqual(sums, {n: hashlib.sha256((art / n).read_bytes()).hexdigest()
+                                for n in ("ferrata", "ferrata-gasdrop", "seqnet-fund", "gasdrop.bin")})
+
+    def test_v041_a_refusing_gate_packs_nothing(self):
+        """The gate refusing stops the section before anything is packed or uploaded (the refusal deploy.sh prints)."""
+        r, tmp, _, _ = self.run_host_art("v0.4.1", gate_status=1)
         self.assertEqual(r.returncode, 1)
-        self.assertIn("lez/results/v0.4.1/host-binaries.sha256", r.stderr)
-        self.assertIn("v0.4.0's records are not a v0.4.1 host's", r.stderr)
+        self.assertIn("does not pass the host-binaries gate (LEZ v0.4.1's records)", r.stderr)
+        self.assertFalse((tmp / "host-art.tar.gz").exists())
+        self.assertFalse((tmp / "art").exists(), "something was packed")
+
+    def test_v041_the_gate_s_refusal_names_the_record(self):
+        """The real gate, run by the section on this tree (which commits the v0.4.1 build records
+        cli/results/v041-box-builds-*), refuses stand-in binaries that no v0.4.1 record names: nothing is packed."""
+        art = self.d / "art-real-gate"
+        art.mkdir()
+        for n in (*HOST_BINARIES, "gasdrop.bin"):   # executable ELF stand-ins: the refusal is the record's
+            (art / n).write_bytes(b"\x7fELF " + n.encode())
+            (art / n).chmod(0o755)
+        tmp = self.d / "tmp-real-gate"
+        tmp.mkdir()
+        env = {k: v for k, v in os.environ.items() if k != "LEZ_TAG"}
+        env.update({"LEZ_TAG": "v0.4.1", "A": str(art), "tmp": str(tmp), "HERE": str(TESTNET), "REPO": str(ROOT)})
+        r = run_bash(self.host_art_block(), env=env)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("does not pass the host-binaries gate (LEZ v0.4.1's records)", r.stderr)
+        self.assertIn("ferrata is not a recorded v0.4.1 build", r.stdout + r.stderr)
+        self.assertFalse((tmp / "host-art.tar.gz").exists())
+        self.assertFalse((tmp / "art").exists(), "something was packed")
+
+    def test_v041_uploads_the_host_artifacts(self):
+        """The bundle uploads host-art.tar.gz on v0.4.1 as on v0.4.0, and never on rc3."""
+        m = re.search(r'^    if \[ "\$LEZ_TAG" = v0\.4\.0 \] \|\| \[ "\$LEZ_TAG" = v0\.4\.1 \]; then aws s3 cp "\$tmp/host-art\.tar\.gz".*$\n?',
+                      DEPLOY.read_text(), re.MULTILINE)
+        self.assertIsNotNone(m)
+        log = self.d / "aws-host-art.log"
+        for tag in ("v0.4.0", "v0.4.1", "v0.4.0-rc3"):   # rc3's condition is false: no upload
+            with self.subTest(tag=tag):
+                r = run_bash(f'LEZ_TAG={tag}\ntmp=/the-tmp\nbucket=bucket-x\n'
+                             f'aws() {{ printf \'%s\\n\' "$*" >> "{log}"; }}\n' + m.group(0))
+                self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(log.read_text().splitlines(),
+                         ["s3 cp /the-tmp/host-art.tar.gz s3://bucket-x/bundle/host-art.tar.gz"] * 2)
 
     def test_rc3_unchanged(self):
         r, sums = self.bundle("v0.4.0-rc3")
         self.assertEqual(dict(reversed(l.split("  ", 1)) for l in sums.splitlines()), RC3)
         self.assertNotEqual(r.returncode, 0)
+        # rc3's section does nothing: no gate run, nothing packed
+        r, tmp, _, gate_log = self.run_host_art("v0.4.0-rc3")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse(gate_log.exists(), "the gate ran on rc3")
+        self.assertFalse((tmp / "host-art.tar.gz").exists(), "something was packed on rc3")
 
 
 class HostArt(Temporary):
-    """provision.sh: install_host_art refuses on v0.4.1 naming the v0.4.1 build record it needs (none exists; v0.4.0's
-    are not a v0.4.1 host's), and fetch refuses before fetching anything; with no LEZ_TAG the v0.4.0 records are read
-    as before (test_v040_pins.py's HostArtifacts)."""
+    """provision.sh's install_host_art on v0.4.1: it installs and checks ferrata, ferrata-gasdrop, seqnet-fund and
+    gasdrop.bin against v0.4.1's own records (a clients' cli/results/v041-box-builds-*/SHA256SUMS and
+    lez/results/v0.4.1/host-binaries.sha256, the records the gate's --tag v0.4.1 mode reads), never v0.4.0's or rc3's:
+    with no v0.4.1 record in the fetched tree it refuses naming the records, and a binary no v0.4.1 record names (a
+    v0.4.0 build, which only v0.4.0's records name) is refused as unrecorded — nothing installed either way. The
+    v0.4.0 and rc3 paths are test_v040_pins.py's HostArtifacts."""
 
-    def install_host_art(self, tag):
+    NAMES = ("ferrata", "ferrata-gasdrop", "seqnet-fund", "gasdrop.bin")
+
+    def install_host_art(self, records):
+        """install_host_art on a scratch host whose fetched tree holds RECORDS: "v041" (stand-in v0.4.1 records naming
+        the staged binaries), "none" (no v0.4.1 record; v0.4.0's records name the staged binaries: a v0.4.0 build) or
+        "other" (a v0.4.1 clients' record naming other builds of them, with v0.4.0's naming the staged ones). Returns
+        (exit status, stderr, the installed file names)."""
         m = re.search(r"^install_host_art\(\) \{\n.*?^\}\n", PROVISION.read_text(), re.MULTILINE | re.DOTALL)
         self.assertIsNotNone(m)
-        build, opt = self.d / "build", self.d / "opt"
-        (opt / "bin").mkdir(parents=True)
-        (build).mkdir()
-        tgz = self.d / "host-art.tar.gz"
-        tgz.write_bytes(b"not a tarball")
-        env = {k: v for k, v in os.environ.items() if k != "FERRATA_LEZ_TAG"}
-        env.update(BUILD=str(build), OPT=str(opt))
-        if tag is not None:
-            env["LEZ_TAG"] = tag
-        return run_bash(m.group(0) + f'install_host_art "{tgz}"', env=env), opt
+        art, opt, build, src = (self.d / n for n in ("art", "opt", "build", "src"))
+        for q in (opt / "bin", opt / "programs", build, art, src / "ferrata/docs"):
+            q.mkdir(parents=True, exist_ok=True)
+        for n in self.NAMES:
+            (art / n).write_bytes(b"\x7fELF " + n.encode())
+        sums = {n: hashlib.sha256((art / n).read_bytes()).hexdigest() for n in self.NAMES}
+        (art / "SHA256SUMS").write_text("".join(f"{sums[n]}  {n}\n" for n in self.NAMES))
+        subprocess.run(["tar", "-czf", str(self.d / "host-art.tar.gz"), "-C", str(art), *self.NAMES, "SHA256SUMS"],
+                       check=True)
+        # the fetched tree's records: v0.4.1's as the gate's --tag v0.4.1 mode globs them, v0.4.0's as install_host_art
+        # reads them (its else branch), each naming the binaries its side built
+        clients = src / "ferrata/cli/results/v041-box-builds-1/SHA256SUMS"
+        hosts = src / "ferrata/lez/results/v0.4.1/host-binaries.sha256"
+        v040 = src / "ferrata/cli/results/v040-box-builds-4/SHA256SUMS"
+        v040hosts = src / "ferrata/lez/results/v0.4.0/host-binaries.sha256"
+        if records == "v041":
+            clients.parent.mkdir(parents=True, exist_ok=True)
+            hosts.parent.mkdir(parents=True, exist_ok=True)
+            clients.write_text("".join(f"{sums[n]}  ./tools-v041/{n}\n" for n in self.NAMES[:3]))
+            hosts.write_text("".join(f"{'ab' * 32}  {n}\n" for n in ("ferrata-day1", "ferrata-updater")))
+        elif records == "other":
+            clients.parent.mkdir(parents=True, exist_ok=True)
+            clients.write_text("".join(f"{'cd' * 32}  ./tools-v041/{n}\n" for n in self.NAMES[:3]))
+        v040.parent.mkdir(parents=True, exist_ok=True)   # the v0.4.0 records name the staged binaries either way
+        v040hosts.parent.mkdir(parents=True, exist_ok=True)
+        v040.write_text("".join(f"{sums[n]}  ./tools-v040/{n}\n" for n in self.NAMES[:3]))
+        v040hosts.write_text("".join(f"{'ef' * 32}  {n}\n" for n in ("ferrata-day1", "ferrata-updater")))
+        (src / "ferrata/docs/image-ids.md").write_text(
+            f"| gas-drop receipt (`bridge/guests`): `gasdrop_31` | `0x{'22' * 32}` | `{sums['gasdrop.bin']}` |"
+            " 230,648 | `33...` |\n")
+        env = {k: v for k, v in os.environ.items() if k != "LEZ_TAG"}
+        env.update(OPT=str(opt), BUILD=str(build), SRC=str(src), LEZ_TAG="v0.4.1")
+        r = run_bash(f'OPT="{opt}"; BUILD="{build}"; SRC="{src}"; ' + m.group(0)
+                     + f'install_host_art "{self.d}/host-art.tar.gz"', env=env)
+        installed = sorted(q.name for q in (opt / "bin").iterdir()) + sorted(q.name for q in (opt / "programs").iterdir())
+        return r, r.stderr, installed
 
-    def test_v041_refuses_naming_the_record(self):
-        r, opt = self.install_host_art("v0.4.1")
+    def test_v041_installs_the_checked_artifacts(self):
+        r, err, installed = self.install_host_art("v041")
+        self.assertEqual(r.returncode, 0, err)
+        self.assertEqual(installed, ["ferrata", "ferrata-gasdrop", "host-art.sha256", "seqnet-fund", "gasdrop.bin"])
+        self.assertTrue(os.access(self.d / "opt/bin/seqnet-fund", os.X_OK))
+
+    def test_v041_refuses_without_a_record_naming_it(self):
+        """No v0.4.1 record in the fetched tree (only v0.4.0's, naming the staged binaries): refused naming v0.4.1's
+        records, never falling back to v0.4.0's."""
+        r, err, installed = self.install_host_art("none")
         self.assertEqual(r.returncode, 1)
-        self.assertIn("LEZ v0.4.1 has no build record of the host binaries", r.stderr)
-        self.assertIn("lez/results/v0.4.1/host-binaries.sha256", r.stderr)
-        self.assertEqual(list((opt / "bin").iterdir()), [], "something was installed")
-        self.assertFalse((self.d / "build/host-art").exists(), "what was unpacked is removed")
+        self.assertIn("LEZ v0.4.1 has no build record of the host binaries", err)
+        self.assertIn("cli/results/v041-box-builds-*/SHA256SUMS", err)
+        self.assertIn("lez/results/v0.4.1/host-binaries.sha256", err)
+        self.assertEqual(installed, [], "something was installed")
+        self.assertFalse((self.d / "build/host-art").exists(), "what was unpacked is not removed")
 
-    def test_fetch_refuses_on_v041(self):
-        m = re.search(r'^  if \[ "\$LEZ_TAG" = v0\.4\.1 \]; then   # none to fetch.*?^  fi\n', PROVISION.read_text(),
-                      re.MULTILINE | re.DOTALL)
+    def test_v041_refuses_a_v040_build(self):
+        """A binary no v0.4.1 record names (a v0.4.0 build, which v0.4.0's records name): refused as unrecorded, not
+        installed."""
+        r, err, installed = self.install_host_art("other")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("is not a committed v0.4.1 build of ferrata", err)
+        self.assertEqual(installed, [], "something was installed")
+        self.assertFalse((self.d / "build/host-art").exists(), "what was unpacked is not removed")
+
+    def test_fetch_takes_the_host_artifacts(self):
+        """fetch fetches bundle/host-art.tar.gz and hands it to install_host_art on v0.4.1 as on v0.4.0; on rc3 the
+        block does nothing (no fetch, no install)."""
+        m = re.search(r'^  if \[ "\$LEZ_TAG" = v0\.4\.0 \] \|\| \[ "\$LEZ_TAG" = v0\.4\.1 \]; then   # the gated host artifacts.*?^  fi\n',
+                      PROVISION.read_text(), re.MULTILINE | re.DOTALL)
         self.assertIsNotNone(m)
-        self.assertEqual(run_bash('LEZ_TAG=v0.4.1\n' + m.group(0)).returncode, 1)
-        r = run_bash('LEZ_TAG=v0.4.0\n' + m.group(0))   # the v0.4.0 path is the block above it, not this one
-        self.assertEqual(r.returncode, 0)
+        log = self.d / "fetch.log"
+        stub = self.d / "bin"
+        stub.mkdir()
+        (stub / "aws").write_text(f'#!/bin/sh\nprintf \'%s\\n\' "aws $*" >> "{log}"\n')
+        (stub / "aws").chmod(0o755)
+        script = (f'BUILD="{self.d}"; bucket=bucket-x\n'
+                  f'install_host_art() {{ printf \'%s\\n\' "install_host_art $1" >> "{log}"; }}\n' + m.group(0))
+        env = {**os.environ, "PATH": str(stub) + os.pathsep + os.environ.get("PATH", "/usr/bin:/bin")}
+        for tag in ("v0.4.0", "v0.4.1"):
+            with self.subTest(tag=tag):
+                r = run_bash(f'LEZ_TAG={tag}\n' + script, env=env)
+                self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(log.read_text().splitlines(), [
+            f"aws s3 cp --only-show-errors s3://bucket-x/bundle/host-art.tar.gz {self.d}/host-art.tar.gz",
+            f"install_host_art {self.d}/host-art.tar.gz"] * 2)
+        before = log.read_text()
+        r = run_bash('LEZ_TAG=v0.4.0-rc3\n' + script, env=env)   # rc3: the block does nothing
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(log.read_text(), before)
 
 
 class BridgeRuleIds(Temporary):
