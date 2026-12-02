@@ -203,6 +203,7 @@ git status --short                         # no uncommitted source/dependency/de
 
    ```sh
    miss=0; for f in ferrata-day1 ferrata-updater attest-monitor ferrata ferrata-relayer ferrata-gasdrop seqnet-fund; do if [ -x "$ART/$f" ]; then echo "staged: $ART/$f"; else echo "STOP: not an executable: $ART/$f" >&2; miss=1; fi; done; [ "$miss" = 0 ]   # each one printed, and the block fails if any is missing
+   for f in "$ART"/* "$BRIDGE_BIN"/*; do printf '%s %s\n' "$f" "$(objdump -T "$f" 2>/dev/null | grep -o 'GLIBC_[0-9.]*' | sort -V | tail -n 1)"; done   # the host is Ubuntu 24.04: no symbol newer than GLIBC_2.39 (the box builds need 2.39 at most)
    sha256sum "$ART/ferrata-day1" "$ART/ferrata-updater" "$ART/attest-monitor" "$ART/ferrata" "$ART/gasdrop.bin" "$WEB_TGZ"
    test -s "$WEB_TGZ" && tar -tzf "$WEB_TGZ" >/dev/null
    ```
@@ -221,7 +222,7 @@ git status --short                         # no uncommitted source/dependency/de
    `ferrata-bridge-configure`’s `crown-driver config-id` makes, so a v0.4.0 crown-driver stops §3.7 there) and
    `ferrata-relayer` (the same binary is the gas-drop relayer, whose unit runs it with `--sequencer`
    (`host/systemd/ferrata-gasdrop.service`), and with a sequencer the relayer checks the network’s LEZ at startup and
-   refuses another tag before anything is sent, `cli/src/relayerd.rs:1995`, `cli/src/lezver.rs:128` `check_for`: a
+   refuses another tag before anything is sent, `cli/src/relayerd.rs:1995`, `cli/src/lezver.rs:134` `check_for`: a
    v0.4.0 build would stop §3.8’s gas drop; the bridge relayer’s own unit passes no sequencer and its sends are
    Sepolia’s). **No gate checks the two today**: the `bridge-binaries` gate checks that the five are ELF files, that
    the attestor and `realblocks-crown` read v0.4.0’s layout (and the chain build), and that the rule programs and
@@ -379,7 +380,8 @@ just recorded (`/var/lib/ferrata/status/zone/zone-id.txt`) in each, once genesis
   — the host’s services that sign on LEZ either do not read it (`ferrata-day1`, `ferrata-updater`, lez/updater/
   sequencer builds, which take the zone from the chain) or run with it unset (the gas-drop relayer, a cli/ build: a
   `FERRATA_ZONE_ID` line in `/etc/ferrata/gasdrop.env`, its unit’s `EnvironmentFile`, pins it), so the line is the
-  operator’s to add;
+  operator’s to add — after §3.8’s `ferrata-gasdrop-setup init`, which writes that file afresh (a line added
+  earlier is gone), then `systemctl restart ferrata-gasdrop`;
 - the Logos bridge module: the v0.4.1 deployment entry's `zone_id` (after §3.9);
 - LEZ’s own wallet (`lez/wallet/src/config.rs:43`): its config’s `zone_id`.
 
@@ -641,7 +643,8 @@ and not cross-import keys. Keep `$VOL` and `$NEWVOL`, and record the stack drift
 ## 6. What this tree does not yet provide for v0.4.1
 
 The network **must not be moved** until `python3 -I deploy/testnet/v040-gates.py --tag v0.4.1` passes every gate (§2.0).
-On this tree, several of them cannot pass yet; these are missing:
+On this tree every gate passes with every folder staged (§2.0, `docs/port-v0.4.1/gates-6154f1ed/`); what is in the
+tree, and what is still the operator’s:
 
 - **The gates script’s `--tag v0.4.1` mode and the records it needs.** The mode is in the tree (held by
   `deploy/testnet/tests/test_v041_gates.py`; without `--tag` the script stays the v0.4.0 redeploy’s, so a run without

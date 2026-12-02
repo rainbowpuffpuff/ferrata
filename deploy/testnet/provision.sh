@@ -111,15 +111,20 @@ install_host_art() {
   refuse() { echo "host-art: $*" >&2; rm -rf "$d"; return 1; }
   if [ "${LEZ_TAG:-}" = v0.4.1 ]; then
     label=v0.4.1
-    # v0.4.1's own records, as the gate's --tag v0.4.1 mode reads them: every clients' record and the updater's and
-    # day-one tool's. v0.4.0's are builds against LEZ v0.4.0, not a v0.4.1 host's, and rc3 has none at all: until a
-    # v0.4.1 record is committed in this tree, refuse naming the records before anything is unpacked, never falling
-    # back to v0.4.0's.
-    for r in "$SRC/ferrata/cli/results/v041-box-builds-"*/SHA256SUMS "$SRC/ferrata/lez/results/v0.4.1/host-binaries.sha256"; do
-      if [ -f "$r" ]; then recs+=("$r"); fi
+    # v0.4.1's own record, as the gate's --tag v0.4.1 mode reads it: the LAST clients' record by number (a later build
+    # supersedes an earlier one, as v0.4.0's path names v040-box-builds-4 alone; the three tools installed here are
+    # its). v0.4.0's are builds against LEZ v0.4.0, not a v0.4.1 host's, and rc3 has none at all: until a v0.4.1
+    # record is committed in this tree, refuse naming it before anything is unpacked, never falling back to v0.4.0's.
+    local last="" lastn=-1 n
+    for r in "$SRC/ferrata/cli/results/v041-box-builds-"*/SHA256SUMS; do
+      [ -f "$r" ] || continue
+      n="${r%/SHA256SUMS}"; n="${n##*-}"
+      case "$n" in ''|*[!0-9]*) continue ;; esac
+      if [ "$n" -gt "$lastn" ]; then lastn=$n; last=$r; fi
     done
+    if [ -n "$last" ]; then recs+=("$last"); fi
     if [ "${#recs[@]}" -eq 0 ]; then
-      { refuse "LEZ v0.4.1 has no build record of the host binaries (ferrata, ferrata-gasdrop, seqnet-fund: a cli/results/v041-box-builds-*/SHA256SUMS; gasdrop.bin: lez/results/v0.4.1/host-binaries.sha256 with docs/image-ids.md's row); none in this tree, and v0.4.0's records are not a v0.4.1 host's"; return 1; }
+      { refuse "LEZ v0.4.1 has no build record of the host binaries (ferrata, ferrata-gasdrop, seqnet-fund: a cli/results/v041-box-builds-*/SHA256SUMS; gasdrop.bin: docs/image-ids.md's gasdrop_31 row); none in this tree, and v0.4.0's records are not a v0.4.1 host's"; return 1; }
     fi
   fi
   rm -rf "$d"; mkdir -p "$d"; tar -xzf "$1" -C "$d" --no-same-owner --no-same-permissions

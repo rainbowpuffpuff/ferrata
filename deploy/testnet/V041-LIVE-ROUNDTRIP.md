@@ -111,7 +111,8 @@ the bridge's import and init) and `ferrata-updater`, lez/updater/sequencer build
 and LEZ's wallet and take the zone from the chain — or run with it unset: the gas-drop relayer, a cli/ build that does
 read it where it checks the version (`host/systemd/ferrata-gasdrop.service` runs it with `--sequencer` and no
 `FERRATA_ZONE_ID`), so it checks the network's tag and leaves the zone unpinned; a `FERRATA_ZONE_ID` line in
-`/etc/ferrata/gasdrop.env` (its `EnvironmentFile`) would pin it. This run's own `ferrata` needs no pin either (§1: it
+`/etc/ferrata/gasdrop.env` (its `EnvironmentFile`) would pin it, added after the redeploy’s §3.8 `init`, which writes
+that file afresh. This run's own `ferrata` needs no pin either (§1: it
 reads the zone from the sequencer before anything is signed); the redeploy's §3.5 names where a pin would go.
 
 ### 2.1 Deposit — unchanged

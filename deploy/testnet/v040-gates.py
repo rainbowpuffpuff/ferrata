@@ -1418,15 +1418,33 @@ V041_IDS = "lez/results/v0.4.1/ids-v0.4.1.tsv"
 V041_HOST_RECORDS = ("cli/results/v041-box-builds-*/SHA256SUMS", "lez/results/v0.4.1/host-binaries.sha256")
 
 
+def v041_client_records(root):
+    """The committed v0.4.1 clients' build records (cli/results/v041-box-builds-N/SHA256SUMS), by N."""
+    def number(path):
+        m = re.search(r"v041-box-builds-(\d+)/SHA256SUMS$", path)
+        return int(m.group(1)) if m else -1
+    return sorted(glob.glob(os.path.join(root, V041_HOST_RECORDS[0])), key=number)
+
+
 def v041_host_records(root):
-    """binary name -> set of recorded sha256 (from every v0.4.1 build record the tree has)."""
+    """binary name -> set of recorded sha256, from the LAST v0.4.1 clients' record only (a later build supersedes an
+    earlier one, as the v0.4.0 gate takes v040-box-builds-4 alone: v041-box-builds-1 predates the zone pin in LEZ's
+    wallet config that -2 has) and, for ferrata-day1 and ferrata-updater, from lez/results/v0.4.1/host-binaries.sha256
+    only the sha256s that record's own logs/info.log names (the file holds every build's)."""
     out = {}
-    for pat in V041_HOST_RECORDS:
-        for path in sorted(glob.glob(os.path.join(root, pat))):
-            for line in read(root, os.path.relpath(path, root)).splitlines():
-                m = re.fullmatch(r"([0-9a-f]{64}) [ *](\S+)", line.strip())
-                if m:
-                    out.setdefault(os.path.basename(m.group(2)), set()).add(m.group(1))
+    clients = v041_client_records(root)
+    if not clients:
+        return out
+    last = os.path.relpath(clients[-1], root)
+    info = os.path.join(os.path.dirname(last), "logs", "info.log")
+    named = set(re.findall(r"\b[0-9a-f]{64}\b", read(root, info))) if os.path.isfile(os.path.join(root, info)) else set()
+    for rel, keep in ((last, None), (V041_HOST_RECORDS[1], named)):
+        if not os.path.isfile(os.path.join(root, rel)):
+            continue
+        for line in read(root, rel).splitlines():
+            m = re.fullmatch(r"([0-9a-f]{64}) [ *](\S+)", line.strip())
+            if m and (keep is None or m.group(1) in keep):
+                out.setdefault(os.path.basename(m.group(2)), set()).add(m.group(1))
     return out
 
 
@@ -1439,9 +1457,7 @@ def gate_host_binaries_041(root, a):
     builds."""
     records = v041_host_records(root)
     # by the record's number (v041-box-builds-10 after -9), the last of several taken, as the v0.4.0 gate takes -4
-    clients = sorted(glob.glob(os.path.join(root, V041_HOST_RECORDS[0])),
-                     key=lambda p: int(re.search(r"v041-box-builds-(\d+)", p).group(1))
-                     if re.search(r"v041-box-builds-(\d+)", p) else -1)
+    clients = v041_client_records(root)   # by number: the last is the one the record checks run on
     missing = ("no LEZ v0.4.1 clients' build record is committed (" + ", ".join(V041_HOST_RECORDS) + "): build the "
                "clients with LEZ v0.4.1 selected and record their build as the v0.4.0 redeploy's were "
                "(cli/results/v040-box-builds-4/README.md); a v0.4.0 record cannot stand for v0.4.1's builds")

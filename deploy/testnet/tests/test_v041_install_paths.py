@@ -336,8 +336,8 @@ class DayOne(Temporary):
 class Bundle(Temporary):
     """deploy.sh bundle on v0.4.1: the seven programs pinned to lez/results/v0.4.1/ids-v0.4.1.tsv's sha256s (checked
     before anything is uploaded), and the host artifacts taken through the host-binaries gate with --tag v0.4.1 — the
-    gate's own refusal (no v0.4.1 build record is committed on this tree) stops the bundle naming the record before
-    anything is packed or uploaded; once one is, the same four artifacts as v0.4.0's are packed with their SHA256SUMS
+    gate's own refusal (a binary the last v0.4.1 record does not name, or no record at all) stops the bundle before
+    anything is packed or uploaded; otherwise the same four artifacts as v0.4.0's are packed with their SHA256SUMS
     and host-art.tar.gz uploaded with them. rc3's path is unchanged (v0.4.0's is test_v040_pins.py's Bundle)."""
 
     def bundle(self, tag, art=True):
@@ -517,6 +517,12 @@ class HostArt(Temporary):
         elif records == "other":
             clients.parent.mkdir(parents=True, exist_ok=True)
             clients.write_text("".join(f"{'cd' * 32}  ./tools-v041/{n}\n" for n in self.NAMES[:3]))
+        elif records == "superseded":   # -1 names the staged binaries, the later -2 other builds of them
+            clients.parent.mkdir(parents=True, exist_ok=True)
+            clients.write_text("".join(f"{sums[n]}  ./tools-v041/{n}\n" for n in self.NAMES[:3]))
+            later = src / "ferrata/cli/results/v041-box-builds-2/SHA256SUMS"
+            later.parent.mkdir(parents=True, exist_ok=True)
+            later.write_text("".join(f"{'cd' * 32}  ./tools-v041/{n}\n" for n in self.NAMES[:3]))
         v040.parent.mkdir(parents=True, exist_ok=True)   # the v0.4.0 records name the staged binaries either way
         v040hosts.parent.mkdir(parents=True, exist_ok=True)
         v040.write_text("".join(f"{sums[n]}  ./tools-v040/{n}\n" for n in self.NAMES[:3]))
@@ -544,7 +550,7 @@ class HostArt(Temporary):
         self.assertEqual(r.returncode, 1)
         self.assertIn("LEZ v0.4.1 has no build record of the host binaries", err)
         self.assertIn("cli/results/v041-box-builds-*/SHA256SUMS", err)
-        self.assertIn("lez/results/v0.4.1/host-binaries.sha256", err)
+        self.assertIn("gasdrop_31", err)
         self.assertEqual(installed, [], "something was installed")
         self.assertFalse((self.d / "build/host-art").exists(), "what was unpacked is not removed")
 
@@ -556,6 +562,14 @@ class HostArt(Temporary):
         self.assertIn("is not a committed v0.4.1 build of ferrata", err)
         self.assertEqual(installed, [], "something was installed")
         self.assertFalse((self.d / "build/host-art").exists(), "what was unpacked is not removed")
+
+    def test_v041_refuses_a_superseded_records_build(self):
+        """Binaries an earlier v0.4.1 record names, when a later record names other builds of them: refused (the last
+        record alone counts, as v0.4.0's path names v040-box-builds-4 alone), not installed."""
+        r, err, installed = self.install_host_art("superseded")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("is not a committed v0.4.1 build of ferrata", err)
+        self.assertEqual(installed, [], "something was installed")
 
     def test_fetch_takes_the_host_artifacts(self):
         """fetch fetches bundle/host-art.tar.gz and hands it to install_host_art on v0.4.1 as on v0.4.0; on rc3 the

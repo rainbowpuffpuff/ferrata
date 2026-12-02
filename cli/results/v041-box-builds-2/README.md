@@ -16,7 +16,8 @@ with it; the run left both files unchanged.
 
 The seven tools' sha256s are in [`SHA256SUMS`](SHA256SUMS). `ferrata-day1`'s and `ferrata-updater`'s are appended to
 [`../../../lez/results/v0.4.1/host-binaries.sha256`](../../../lez/results/v0.4.1/host-binaries.sha256), beside the first
-build's, so either build's host binaries are a recorded v0.4.1 build. The gate's record checks (steps, archive,
+build's; the gate and `install_host_art` take only this record's (the last), so `-1`'s binaries are no longer
+accepted. The gate's record checks (steps, archive,
 build.sh, C-8, the release-journal test) pass on this record:
 `deploy/testnet/tests/test_v041_gates.py`'s `test_the_committed_records_pass_the_record_checks` runs them on every
 committed v0.4.1 record.

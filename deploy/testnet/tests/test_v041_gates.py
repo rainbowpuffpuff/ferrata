@@ -292,7 +292,10 @@ class HostBinaries(Temporary):
             f"commit {head}\n"
             f"src.tar sha256 {archive or self.archive_sha256(head)} (git get-tar-commit-id: {head})\n"
             f"build.sh sha256 {self.sha(rec / 'build.sh')}\n"
-            "LEZ v0.4.1 347821138182b9daf09b5a8472ef003d959f51b2\n")
+            "LEZ v0.4.1 347821138182b9daf09b5a8472ef003d959f51b2\n"
+            # the info step ends with the host binaries' sha256s, as the script's own info.log does (the gate takes
+            # host-binaries.sha256's lines for ferrata-day1 and ferrata-updater only where the last record names them)
+            + "".join(f"{self.sha(art / b)}  {b}\n" for b in ("ferrata-day1", "ferrata-updater")))
         (rec / "logs/tests.log").write_text(
             "     Running unittests src/lib.rs (target/debug/deps/ferrata_cli-55fca00d458b6b03)\n\n"
             "running 1 tests\n"
@@ -409,6 +412,21 @@ class HostBinaries(Temporary):
                 with self.subTest(record=rel, check=check):
                     self.assertIsNone(why, why)
 
+    def test_a_superseded_records_binaries_are_refused(self):
+        """Binaries the first record names, with a later record naming other builds: the gate takes the last record
+        alone (as the v0.4.0 gate takes v040-box-builds-4), so they are not recorded v0.4.1 builds."""
+        t = self.tree()
+        art = self.stand_ins(self.d / "art")
+        self.record(t, art)
+        later = t / "cli/results/v041-box-builds-2/SHA256SUMS"
+        later.parent.mkdir(parents=True)
+        later.write_text("".join(f"{'cd' * 32}  ./tools-v041/{b}\n"
+                                 for b in ("ferrata", "ferrata-relayer", "ferrata-gasdrop", "seqnet-fund", "attest-monitor")))
+        _, g = self.gates(t, "--only", "host-binaries", "--art", str(art))
+        self.assertEqual(g["host-binaries"][0], "FAIL")
+        for b in ("ferrata", "seqnet-fund", "ferrata-gasdrop", "ferrata-day1"):
+            self.assertIn(f"{b} is not a recorded v0.4.1 build", g["host-binaries"][1])
+
     def test_the_host_binaries_record_alone_is_not_enough(self):
         """lez/results/v0.4.1/host-binaries.sha256 naming every staged binary, and no clients' record: the record checks
         (steps, archive, build.sh, C-8, the release-journal test) run on a clients' record only, so the gate fails
@@ -419,7 +437,7 @@ class HostBinaries(Temporary):
         (t / "lez/results/v0.4.1/host-binaries.sha256").write_text("\n".join(lines) + "\n")
         _, g = self.gates(t, "--only", "host-binaries", "--art", str(art))
         self.assertEqual(g["host-binaries"][0], "FAIL")
-        self.assertIn("no LEZ v0.4.1 clients' build record (cli/results/v041-box-builds-*/SHA256SUMS)",
+        self.assertIn("no LEZ v0.4.1 clients' build record is committed (cli/results/v041-box-builds-*/SHA256SUMS",
                       g["host-binaries"][1])
 
     def test_the_same_record_with_one_thing_wrong(self):
