@@ -309,6 +309,52 @@ class Commands(unittest.TestCase):
                        "vault/script/params/sepolia-v040.template.json", "sepolia-v040.template.json"):
             self.assertIn(needle, TEXT)
 
+    def test_the_citations_name_the_tests_that_hold_them(self):
+        # §2.1's IDL sentence and §2.3's pins sentence cite the tests that hold them on v0.4.1: the IDL is
+        # test_v041_install_paths.py's InstallWebIdl (test_install_web.py is the v0.4.0 form), and install-bridge.sh's
+        # pin checks under the v0.4.1 tag are test_bridge_tag.py's v0.4.1 case (no other test runs the installer with
+        # the tag)
+        idl = (ROOT / "deploy/testnet/tests/test_v041_install_paths.py").read_text()
+        self.assertIn("class InstallWebIdl", idl)
+        self.assertIn("`test_v041_install_paths.py`’s `InstallWebIdl`", TEXT)
+        tag = (ROOT / "deploy/testnet/tests/test_bridge_tag.py").read_text()
+        self.assertIn("def test_v041_takes_the_operator_s_pins_before_installing", tag)
+        self.assertIn("`test_v041_takes_the_operator_s_pins_before_installing`", TEXT)
+
+
+class BridgeBuilds(unittest.TestCase):
+    """§2.3's split of the installer's five binaries — which are v0.4.1 builds and which v0.4.0's — held to the code
+    that makes it so (the runbook said "all unchanged from v0.4.0" before, which §3.7 and the live round trip
+    contradicted)."""
+
+    def test_the_v041_builds_the_runbook_names(self):
+        self.assertIn("two are **v0.4.1 builds**", TEXT)
+        self.assertIn("`crown-driver` and `ferrata-relayer` are the v0.4.1 builds", TEXT)   # §3.7 agrees
+        self.assertIn("No gate checks the two today", TEXT)
+        # crown-driver: under lez-041 it speaks the v0.4.1 bridge program and refuses any other (the check
+        # ferrata-bridge-configure's config-id makes), so the driver the redeploy stages must be that build
+        crown = (ROOT / "lez/crown/driver/src/crown.rs").read_text()
+        m = re.search(r'#\[cfg\(feature = "lez-041"\)\]\npub const BRIDGE_IMAGE_ID: &str = "([0-9a-f]{64})";', crown)
+        self.assertIsNotNone(m, "crown-driver has no lez-041 BRIDGE_IMAGE_ID")
+        self.assertEqual(m.group(1), v041_records()["ferrata_bridge"]["image_id"].removeprefix("0x"))
+        self.assertIn("check_bridge_image", crown)
+        self.assertIn("crown-driver config-id", (TESTNET / "host/bin/ferrata-bridge-configure").read_text())
+        # ferrata-relayer: the same binary is the gas-drop relayer, whose unit runs it with --sequencer, and with a
+        # sequencer the relayer checks the network's LEZ at startup (cli/src/lezver.rs check_for) — a v0.4.0 build
+        # refuses a v0.4.1 network there
+        unit = (TESTNET / "host/systemd/ferrata-gasdrop.service").read_text()
+        self.assertRegex(unit, r"(?m)^ExecStart=/opt/ferrata/bin/ferrata-relayer --gas-drops-only --sequencer ", unit)
+        relayerd = (ROOT / "cli/src/relayerd.rs").read_text()
+        self.assertIn("if let (Some(rpc), None) = (&cli.sequencer, &cli.lez_devnet)", relayerd)
+        self.assertIn("crate::lezver::require(rpc).await?", relayerd)
+
+    def test_the_unchanged_three(self):
+        # monitor reads the zone only through the node view it is given (no LEZ dependency, no tag feature) and the
+        # attestor and realblocks-crown are the lez-0-4-0 builds: §2.3 must not name any of the three as a v0.4.1 build
+        self.assertNotIn("upstream", (ROOT / "monitor/Cargo.toml").read_text())
+        for needle in ("`ferrata_attestor` and\n   `realblocks-crown`", "`monitor`, which reads the zone only through"):
+            self.assertIn(needle, TEXT)
+
 
 class RunbookShell(unittest.TestCase):
     """The runbook's own commands, checked past `bash -n`: the tool calls inside them, run here against stand-ins.
@@ -434,6 +480,68 @@ class RunbookShell(unittest.TestCase):
         self.assertIn("`deploy.sh run` does on v0.4.1 what it does on v0.4.0", folded)
         self.assertIn("pipefail", folded)
         self.assertIn("host-artifact branch", folded)
+
+    def test_2_2_prints_each_staged_binary_and_fails_on_a_missing_one(self):
+        # §2.2's executability loop, run against a stand-in $ART: each staged binary is printed, and the line fails
+        # (and names the missing file) when one is — the loop it replaces tested the same thing but discarded every
+        # result, so a missing binary passed unseen
+        line = next(l for l in TEXT.splitlines() if "miss=0; for f in ferrata-day1" in l)
+        command = line.strip()
+        names = ("ferrata-day1", "ferrata-updater", "attest-monitor", "ferrata", "ferrata-relayer",
+                 "ferrata-gasdrop", "seqnet-fund")
+        with tempfile.TemporaryDirectory(prefix="test-v041-pins-", dir=SCRATCH) as d:
+            art = pathlib.Path(d)
+            for name in names:
+                (art / name).write_text("#!/bin/sh\n")
+                (art / name).chmod(0o755)
+
+            def run():
+                return subprocess.run(["bash", "-c", command], capture_output=True, text=True, timeout=30,
+                                       env={**os.environ, "ART": str(art)})
+
+            r = run()
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertEqual([f"staged: {art}/{n}" for n in names], r.stdout.splitlines())
+            (art / "seqnet-fund").unlink()
+            r = run()
+            self.assertNotEqual(r.returncode, 0, "a missing binary must fail the line\n" + r.stdout + r.stderr)
+            self.assertIn(f"STOP: not an executable: {art}/seqnet-fund", r.stderr)
+
+    def test_3_4_prints_the_commit_and_stops_on_another(self):
+        # §3.4's read-back command, run with stand-ins for the host's tools and files (a git that answers the commit
+        # the test chooses): it prints the commit the v0.4.1 source is at, and stops with a STOP naming both commits
+        # when the source is at another — the `test` it replaced discarded its own result, so a wrong source passed
+        # unseen and the reads after it ran anyway
+        block = self.sh_block("lez-v0.4.1 rev-parse HEAD")
+        line = next(l for l in block.splitlines() if l.startswith('"$D" sh '))
+        self.assertTrue(line.endswith("'"), "§3.4's read-back command is not one \"$D\" sh '...' line")
+        payload = line[len('"$D" sh \''):-1]
+        with tempfile.TemporaryDirectory(prefix="test-v041-pins-", dir=SCRATCH) as d:
+            root = pathlib.Path(d)
+            (root / "bin").mkdir()
+            for name, text in (("git", '#!/bin/sh\nprintf \'%s\\n\' "$GIT_COMMIT"\n'),
+                               ("r0vm", "#!/bin/sh\necho 'r0vm 3.1.0'\n")):
+                (root / "bin" / name).write_text(text)
+                (root / "bin" / name).chmod(0o755)
+            (root / "bin/bedrock").mkdir()
+            (root / "bin/bedrock/metadata.json").write_text('{"release": "0.4.0"}\n')
+            for f in ("zone.sha256", "ferrata.sha256", "explorer.sha256", "host-art.sha256"):
+                (root / "bin" / f).write_text("0" * 64 + "  " + f + "\n")
+            (root / "programs").mkdir()
+            (root / "programs/ferrata_lez.bin").write_bytes(b"\x7fELF")
+            payload = payload.replace("/opt/ferrata", str(root))
+            env = {**os.environ, "PATH": f"{root / 'bin'}:{os.environ.get('PATH', '/usr/bin:/bin')}"}
+
+            def read_back(commit):
+                return subprocess.run(["bash", "-c", payload], capture_output=True, text=True, timeout=30,
+                                      env={**env, "GIT_COMMIT": commit})
+
+            r = read_back(V041_COMMIT)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn(f"the v0.4.1 source is at {V041_COMMIT}", r.stdout)
+            r = read_back("0" * 40)
+            self.assertNotEqual(r.returncode, 0, "a source at another commit must stop the command")
+            self.assertIn(f"STOP: the v0.4.1 source is at {'0' * 40}, not {V041_COMMIT}", r.stderr)
 
     def test_the_tools_and_subcommands_the_runbook_names_exist(self):
         # every `ferrata <subcommand>` the runbook names is one the CLI has (Command's variants, kebab-cased), and

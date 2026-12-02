@@ -169,7 +169,7 @@ git status --short                         # no uncommitted source/dependency/de
    `ferrata_holdings.bin` and `ferrata_consumer.bin` with their v0.4.1 sha256s; `deploy-programs.sh` gives the day-one
    kit that bridge and publishes it as `programs.json`’s `ferrata_bridge`; `lez/testnet04/day1.sh` checks v0.4.1’s ids;
    the site reads that entry and serves `idl/ferrata_bridge.idl.json` (`deploy/testnet/tests/test_v041_pins.py`,
-   `test_install_web.py`). On this tree those pins are written and §2.0’s `publisher-pins` gate passes; no artifact is
+   `test_v041_install_paths.py`’s `InstallWebIdl`). On this tree those pins are written and §2.0’s `publisher-pins` gate passes; no artifact is
    approved for deployment before the `programs` gate passes on the staged binaries. Verify, rather than trusting
    filenames:
 
@@ -201,24 +201,41 @@ git status --short                         # no uncommitted source/dependency/de
    `  /0  <id>  initial key 00<64 hex>`; the form is unchanged from v0.4.0), which §3.8’s funding needs.
 
    ```sh
-   for f in ferrata-day1 ferrata-updater attest-monitor ferrata ferrata-relayer ferrata-gasdrop seqnet-fund; do test -x "$ART/$f"; done
+   miss=0; for f in ferrata-day1 ferrata-updater attest-monitor ferrata ferrata-relayer ferrata-gasdrop seqnet-fund; do if [ -x "$ART/$f" ]; then echo "staged: $ART/$f"; else echo "STOP: not an executable: $ART/$f" >&2; miss=1; fi; done; [ "$miss" = 0 ]   # each one printed, and the block fails if any is missing
    sha256sum "$ART/ferrata-day1" "$ART/ferrata-updater" "$ART/attest-monitor" "$ART/ferrata" "$ART/gasdrop.bin" "$WEB_TGZ"
    test -s "$WEB_TGZ" && tar -tzf "$WEB_TGZ" >/dev/null
    ```
 
-3. **Bridge.** Stage the same bridge/attestor/relayer/crown-driver binaries and the same three rule programs as the
-   v0.4.0 redeploy (§1’s table: `checkpoint_b_lez040.bin`, `checkpoint_lez040.bin`, `release.bin`, as R0BF programs —
-   all unchanged from v0.4.0). `ferrata_attestor` and `realblocks-crown` are the builds with `checkpoint/`’s cargo
-   feature `lez-0-4-0` (`cargo build --release --locked --features lez-0-4-0 -p ferrata-attestor`, and `-p realblocks
-   --bin realblocks-crown`); `install-bridge.sh` runs each once and refuses one that does not print `v0.4.0` — which
-   is what a v0.4.1 zone’s blocks encode as, so the refusal is right on v0.4.1 too. The `roundtrip-v041` gate (§2.0)
+3. **Bridge.** Stage the same three rule programs as the v0.4.0 redeploy (§1’s table: `checkpoint_b_lez040.bin`,
+   `checkpoint_lez040.bin`, `release.bin`, as R0BF programs — all unchanged from v0.4.0) and the installer’s five
+   binaries, of which three are v0.4.0’s unchanged and two are **v0.4.1 builds**. Unchanged: `ferrata_attestor` and
+   `realblocks-crown`, the builds with `checkpoint/`’s cargo feature `lez-0-4-0` (`cargo build --release --locked
+   --features lez-0-4-0 -p ferrata-attestor`, and `-p realblocks --bin realblocks-crown`) — `install-bridge.sh` runs
+   each once and refuses one that does not print `v0.4.0`, which is what a v0.4.1 zone’s blocks encode as, so the
+   refusal is right on v0.4.1 too — and `monitor`, which reads the zone only through the node view it is given
+   (`ferrata-bridge-nodeview`’s JSON document, itself a python script: no LEZ dependency, no tag feature — the
+   monitor’s build does not change with the tag), so the v0.4.0 redeploy’s binary is the right one. The v0.4.1 builds:
+   `crown-driver` (feature `lez-041`: under it the driver speaks the v0.4.1 bridge program `0xb6cafbf7…` and refuses
+   any other, `lez/crown/driver/src/crown.rs:222` `BRIDGE_IMAGE_ID`, `check_bridge_image` at `:232` — the check
+   `ferrata-bridge-configure`’s `crown-driver config-id` makes, so a v0.4.0 crown-driver stops §3.7 there) and
+   `ferrata-relayer` (the same binary is the gas-drop relayer, whose unit runs it with `--sequencer`
+   (`host/systemd/ferrata-gasdrop.service`), and with a sequencer the relayer checks the network’s LEZ at startup and
+   refuses another tag before anything is sent, `cli/src/relayerd.rs:1995`, `cli/src/lezver.rs:128` `check_for`: a
+   v0.4.0 build would stop §3.8’s gas drop; the bridge relayer’s own unit passes no sequencer and its sends are
+   Sepolia’s). **No gate checks the two today**: the `bridge-binaries` gate checks that the five are ELF files, that
+   the attestor and `realblocks-crown` read v0.4.0’s layout (and the chain build), and that the rule programs and
+   `release.bin` are the recorded builds — never which build `crown-driver` or `ferrata-relayer` is — and the
+   `host-binaries` gate checks `$ART`’s relayer against the v0.4.1 records, not `$BRIDGE_BIN`’s: the staged sha256s
+   are the operator’s pins (`FERRATA_BRIDGE_PINS`), which `install-bridge.sh` itself verifies before installing
+   anything. The `roundtrip-v041` gate (§2.0)
    must pass: the round trip over a v0.4.1 zone with real proofs, recorded as `e2e/runs/zone-bridge-v041/`, its check
    `python3 -I scripts/verify.py lez041-run-zone-bridge` passing — the condition of §1’s box, which this tree meets. On
    v0.4.1, `install-bridge.sh` takes every artifact’s sha256 from the operator’s pins file (`FERRATA_BRIDGE_PINS`,
    in `sha256sum` format, naming the five binaries, `release.bin` and the rule (B) program
    `FERRATA_BRIDGE_CHECKPOINT_B` once each; rc3’s pins are never used), the rule (A)/(B) and release image ids
    (`FERRATA_CHECKPOINT_IMAGE_A`, `FERRATA_CHECKPOINT_IMAGE_B`, `FERRATA_RELEASE_IMAGE_ID` — v0.4.0’s values,
-   unchanged) and checks all of them before installing anything (`deploy/testnet/tests/test_bridge_tag.py`). Write
+   unchanged) and checks all of them before installing anything (`deploy/testnet/tests/test_bridge_tag.py`, its
+   `test_v041_takes_the_operator_s_pins_before_installing` running the installer under the v0.4.1 tag). Write
    those values from the v0.4.0 records before this step. Stage them on the host as `/opt/ferrata/bridge-v041-bin` and
    `/opt/ferrata/programs/31-v040` after stopping the network.
 
@@ -272,7 +289,7 @@ stage stop the run. Until the host binaries are built and recorded, do not run t
 ```sh
 PROGRAMS_DIR="$PROGRAMS_DIR" ART_DIR="$ART" WEB_TGZ="$WEB_TGZ" FERRATA_LEZ_TAG=v0.4.1 "$D" bundle
 FERRATA_LEZ_TAG=v0.4.1 "$D" run toolchain build-zone build-ferrata build-explorer
-"$D" sh 'test "$(git -C /opt/ferrata/src/upstream/lez-v0.4.1 rev-parse HEAD)" = 347821138182b9daf09b5a8472ef003d959f51b2; /opt/ferrata/bin/r0vm --version; cat /opt/ferrata/bin/bedrock/metadata.json; cat /opt/ferrata/bin/zone.sha256 /opt/ferrata/bin/ferrata.sha256 /opt/ferrata/bin/explorer.sha256; cat /opt/ferrata/bin/host-art.sha256; ls /opt/ferrata/programs'
+"$D" sh 'set -eu; h="$(git -C /opt/ferrata/src/upstream/lez-v0.4.1 rev-parse HEAD)"; [ "$h" = 347821138182b9daf09b5a8472ef003d959f51b2 ] || { echo "STOP: the v0.4.1 source is at $h, not 347821138182b9daf09b5a8472ef003d959f51b2" >&2; exit 1; }; echo "the v0.4.1 source is at $h"; /opt/ferrata/bin/r0vm --version; cat /opt/ferrata/bin/bedrock/metadata.json; cat /opt/ferrata/bin/zone.sha256 /opt/ferrata/bin/ferrata.sha256 /opt/ferrata/bin/explorer.sha256; cat /opt/ferrata/bin/host-art.sha256; ls /opt/ferrata/programs'
 ```
 
 Expected: the exact commit, r0vm **3.1.0** (unchanged from v0.4.0), Bedrock **0.4.0** (not 0.4.0-rc.2: v0.4.1’s node is
@@ -354,7 +371,11 @@ just recorded (`/var/lib/ferrata/status/zone/zone-id.txt`) in each, once genesis
   refuses another zone;
 - `ferrata` and the host tools built from cli/ (the relayer, `seqnet-fund`): `FERRATA_ZONE_ID=<the zone id>` in their
   environment (`cli/src/lezver.rs`: checked where the version is, at every signing path, and by `ferrata lez-version`,
-  which an operator runs to see the pin hold before anything is sent);
+  which an operator runs to see the pin hold before anything is sent). No host script, unit or env file sets it today
+  — the host’s services that sign on LEZ either do not read it (`ferrata-day1`, `ferrata-updater`, lez/updater/
+  sequencer builds, which take the zone from the chain) or run with it unset (the gas-drop relayer, a cli/ build: a
+  `FERRATA_ZONE_ID` line in `/etc/ferrata/gasdrop.env`, its unit’s `EnvironmentFile`, pins it), so the line is the
+  operator’s to add;
 - the Logos bridge module: the v0.4.1 deployment entry's `zone_id` (after §3.9);
 - LEZ’s own wallet (`lez/wallet/src/config.rs:43`): its config’s `zone_id`.
 
@@ -459,14 +480,16 @@ The differences from the v0.4.0 redeploy’s §3.7:
   `vault/script/params/sepolia-v040.template.json` (unchanged).
 - The pins file is `/opt/ferrata/bridge-v041-pins.sha256`, holding the sha256 each file must have, written on the
   build workstation from the builds you reviewed (not computed on the host from the staged copies, which would make
-  the installer’s check vacuous): `ferrata-relayer`, `monitor`, `crown-driver`, `realblocks-crown`, `ferrata_attestor`
-  (the last two built with `lez-0-4-0`, `realblocks-crown` by `checkpoint-chain/build.sh` as §1 says), `release.bin`
+  the installer’s check vacuous): `ferrata-relayer` and `crown-driver` the **v0.4.1 builds** of §2.3, `monitor` the
+  v0.4.0 redeploy’s (unchanged), and `realblocks-crown`, `ferrata_attestor` built with `lez-0-4-0`
+  (`realblocks-crown` by `checkpoint-chain/build.sh` as §1 says), `release.bin`
   (sha256 `d0fdcac9…`) and `checkpoint_b_lez040.bin` (after F-1: sha256
   `2f388bdef700b28b361e91285c78b6e05604d4ef30567eab36d7e21da9be777c`, 453,500 bytes; the pre-F-1 binary `c6ce9c21…`
   must not be pinned).
-- `crown-driver` is the v0.4.1 build (under `lez-041` it speaks the bridge’s v0.4.1 build and refuses the v0.4.0 one,
-  `lez/crown/driver/src/crown.rs`); the relayer gas ceiling and everything else in the v0.4.0 redeploy’s §3.7 are
-  unchanged. The fork-rehearsal record is v0.4.1’s own, not the v0.4.0 redeploy’s: `vault/results/fork-rehearsal-v041-f1/`,
+- `crown-driver` and `ferrata-relayer` are the v0.4.1 builds, as §2.3 says (under `lez-041` the driver speaks the
+  bridge’s v0.4.1 build and refuses the v0.4.0 one, `lez/crown/driver/src/crown.rs`; the relayer checks the network’s
+  LEZ where a sequencer is passed, `cli/src/lezver.rs`); the relayer gas ceiling and everything else in the v0.4.0
+  redeploy’s §3.7 are unchanged. The fork-rehearsal record is v0.4.1’s own, not the v0.4.0 redeploy’s: `vault/results/fork-rehearsal-v041-f1/`,
   the same recipe (`vault/script/fork-rehearsal-v040-f1.sh`’s shape) with the v0.4.1 zone round trip as its fixture —
   recorded (1 December 2026, `FORK REHEARSAL 31 OK`), and §2.0’s `post-f1-rehearsal` gate passes on it.
 
@@ -622,7 +645,9 @@ On this tree, several of them cannot pass yet; these are missing:
   `e2e/runs/zone-bridge-v041/`, the vault’s v0.4.1 fork rehearsal `vault/results/fork-rehearsal-v041-f1/` and the
   attest run `e2e/runs/ci-sequencer-attest-v041/` (all three in this tree, their gates passing), and, none in this
   tree yet, the clients’ v0.4.1 build records (`cli/results/v041-box-builds-*/SHA256SUMS` with
-  `lez/results/v0.4.1/host-binaries.sha256`) — the bullets below.
+  `lez/results/v0.4.1/host-binaries.sha256`) — the bullets below. One check the mode does not make either way: its
+  `bridge-binaries` gate does not check that the staged `crown-driver` and `ferrata-relayer` are the v0.4.1 builds
+  (§2.3 names the two and what would check them; only the operator’s pins do today).
 - **The v0.4.1 attest run and fork rehearsal are recorded; neither job has run on GitHub.**
   `e2e/runs/ci-sequencer-attest-v041/` is CI’s `sequencer-attest-v041` job, its commands run on the build machine
   (1 December 2026; §2.0’s `private-attest` gate passes on it), and `vault/results/fork-rehearsal-v041-f1/` is the

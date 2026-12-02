@@ -34,8 +34,11 @@ comparison (the zone the redeploy recorded).
   its `salt` (LEZ #1168), which the redeploy's setup draws and its §3.5 records beside the zone id.
 - The tools split in two on v0.4.1, and the split matters:
   - **The `lez-041` builds** — everything that signs on LEZ or reads the network's version: the `ferrata` CLI
-    (`LEZ_TAG=v0.4.1 cli/v040/build.sh`), the relayer (cli/), the updater and the importer's signer `ferrata-day1`
-    (lez/updater/sequencer), and the programs the zone runs, published by the redeploy: the bridge program is the
+    (`LEZ_TAG=v0.4.1 cli/v040/build.sh`), the relayer (cli/: the same binary is the host's gas-drop relayer, whose
+    unit runs it with `--sequencer`, and with a sequencer it checks the network's LEZ at startup and refuses another
+    tag — V041-REDEPLOY.md §2.3; the bridge relayer's own unit passes no sequencer and its sends are Sepolia's), the
+    updater and the importer's signer `ferrata-day1` (lez/updater/sequencer), and the programs the zone runs,
+    published by the redeploy: the bridge program is the
     v0.4.1 build of lez/guests/bridge, image id
     `0xb6cafbf73b35965c3ff2af9a285db1e060c11a91858d785ccb56b2ab11d76c3c`
     ([lez/results/v0.4.1/ids-v0.4.1.tsv](../../lez/results/v0.4.1/ids-v0.4.1.tsv); the wallet's `lez-041` constant,
@@ -71,12 +74,15 @@ The table (who sends what, and what it costs) is **unchanged**: the LEZ sends ar
 Everything in the v0.4.0 pre-flight is **unchanged** (the vault reads, `"$D" status`, the relayer's ceiling from its
 process environment, the deposit dry run, the `RISC0_DEV_MODE` check; work in `~/ferrata-live-v041` this time). Add,
 before anything else: the network's zone, read with `getZoneId`, compared with the zone id the redeploy recorded
-(`ZONE`, set from that record; 64 hex digits, with or without `0x`). A chain's zone is what every LEZ send below is
+(`ZONE`, set from the host's record `/var/lib/ferrata/status/zone/zone-id.txt` — the file its §3.5 wrote, read over
+`"$D" sh` below; 64 hex digits, with or without `0x`). A chain's zone is what every LEZ send below is
 signed for, and a signature made for another chain — the rc3 network before the redeploy, or a re-genesis — is refused
 by the sequencer (LEZ #1168, lez/chain_state/src/apply.rs:319), so the run must not start on another chain than the one
 the redeploy recorded:
 
 ```sh
+ZONE="$("$D" sh 'set -eu; cat /var/lib/ferrata/status/zone/zone-id.txt' | head -n 1 | cut -f 2)"   # the redeploy's §3.5 record (`"$D" sh` prints status, stdout and stderr tab-separated: the second field)
+printf 'the redeploy recorded zone %s\n' "$ZONE"
 zone_check() {   # the zone the network runs (getZoneId), compared with the redeploy's record
   local z; z="$(curl -fsS -m 20 -H 'content-type: application/json' --data '{"jsonrpc":"2.0","id":1,"method":"getZoneId","params":[]}' "$FERRATA_SEQUENCER" | jq -r '.result // empty')"
   [ -n "$z" ] || { echo "STOP: $FERRATA_SEQUENCER answered no zone id (getZoneId: is this a v0.4.1 network, and does the gateway forward getZoneId?)"; return 1; }
@@ -97,6 +103,16 @@ The last line is a second, independent reader of the same two facts (scripts/lez
 same way and decodes the head; on v0.4.1 it names the zone too). Keep `zone.txt`, `lez-version.txt` and `lez-head.txt`
 (§2.10). `wait_lez` and the rest of §2.0's helpers are **unchanged** (`getTransactionReceipt` is served on v0.4.1 as on
 v0.4.0).
+
+Where `FERRATA_ZONE_ID` — the pin a cli/ build compares with `getZoneId` before anything is signed — is set: **nowhere
+on the host**. No host script, unit or env file sets it (checked: `deploy/testnet/host/`, its units and the env files
+they read). The host's own services that sign on LEZ either do not read it at all — `ferrata-day1` (the faucet's tool,
+the bridge's import and init) and `ferrata-updater`, lez/updater/sequencer builds, which sign through the live driver
+and LEZ's wallet and take the zone from the chain — or run with it unset: the gas-drop relayer, a cli/ build that does
+read it where it checks the version (`host/systemd/ferrata-gasdrop.service` runs it with `--sequencer` and no
+`FERRATA_ZONE_ID`), so it checks the network's tag and leaves the zone unpinned; a `FERRATA_ZONE_ID` line in
+`/etc/ferrata/gasdrop.env` (its `EnvironmentFile`) would pin it. This run's own `ferrata` needs no pin either (§1: it
+reads the zone from the sequencer before anything is signed); the redeploy's §3.5 names where a pin would go.
 
 ### 2.1 Deposit — unchanged
 

@@ -174,5 +174,44 @@ subs = {m.group(1) for m in (re.match(r'ferrata(?:\s+(?:--?\S+|"\$[^"]*"))*\s+([
 check("every ferrata subcommand the deltas name is one the CLI has (no invented reader)",
       subs <= variants and "ferrata lez-read" not in RUNBOOK, f"{sorted(subs - variants)}")
 
+# Round 8: ZONE is fetched from the host's record (a command the deltas give), and the FERRATA_ZONE_ID statement is
+# held to the host's own files — no script, unit or env file of the host sets the pin, and the only host service that
+# reads it is the gas-drop relayer, whose unit runs the relayer with --sequencer.
+ZONE_LINE = ('ZONE="$("$D" sh \'set -eu; cat /var/lib/ferrata/status/zone/zone-id.txt\' | head -n 1 | cut -f 2)"')
+check("§2.0 fetches ZONE from the redeploy's record over \"$D\" sh (the record its §3.5 wrote)",
+      ZONE_LINE in RUNBOOK and 'printf \'the redeploy recorded zone %s\\n\' "$ZONE"' in RUNBOOK)
+# deploy.sh sh prints the SSM invocation's status, stdout and stderr, tab-separated (deploy.sh's ssm(): `--query
+# '[Status,StandardOutputContent,StandardErrorContent]' --output text`): the line takes the stdout field, the zone alone
+_zone = "ab" * 32
+_d = ('D() { printf "Success\\t%s\\n\\t\\n" "' + _zone + '"; }\n'
+      + ZONE_LINE.replace('"$D" sh \'set -eu; cat /var/lib/ferrata/status/zone/zone-id.txt\'', "D") + '\nprintf %s "$ZONE"')
+_r = subprocess.run(["bash", "-c", _d], capture_output=True, text=True, timeout=10, stdin=subprocess.DEVNULL)
+check("the ZONE line reads the zone alone out of deploy.sh sh's tab-separated answer", _r.stdout == _zone,
+      _r.stdout + _r.stderr)
+host = ROOT / "deploy/testnet/host"
+host_files = [p for p in host.rglob("*") if p.is_file() and "__pycache__" not in p.parts]
+host_files += list((ROOT / "deploy/testnet").glob("*.sh"))
+
+
+def sets_zone_id(path):
+    try:
+        return "FERRATA_ZONE_ID=" in path.read_text()
+    except UnicodeDecodeError:   # a binary beside the scripts (a packed archive, not a host script)
+        return False
+
+
+sets_it = [str(p.relative_to(ROOT)) for p in host_files if sets_zone_id(p)]
+check("no host script, unit or env file sets FERRATA_ZONE_ID (the deltas say so, naming the gas-drop relayer's env file)",
+      not sets_it and "nowhere\non the host" in RUNBOOK, f"set by {sets_it}")
+gasdrop = (host / "systemd/ferrata-gasdrop.service").read_text()
+check("the deltas' reason the relayer is a lez-041 build: the gas-drop relayer's unit runs ferrata-relayer with "
+      "--sequencer (with a sequencer the relayer checks the network's LEZ at startup)",
+      re.search(r"(?m)^ExecStart=/opt/ferrata/bin/ferrata-relayer --gas-drops-only --sequencer ", gasdrop) is not None
+      and "gas-drop relayer, whose" in RUNBOOK and "--sequencer" in RUNBOOK)
+updater = list((ROOT / "lez/updater").rglob("*.rs"))
+check("ferrata-day1 and ferrata-updater (lez/updater) read no FERRATA_ZONE_ID: they take the zone from the chain",
+      not any("FERRATA_ZONE_ID" in p.read_text() for p in updater)
+      and "do not read it at all" in RUNBOOK)
+
 print(f"{'FAILED ' + str(len(FAILED)) if FAILED else 'all passed'}")
 sys.exit(1 if FAILED else 0)
