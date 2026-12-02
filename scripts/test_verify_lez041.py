@@ -375,7 +375,8 @@ class CatalogueTamperTests(unittest.TestCase):
 
 class RoundTripV041TamperTests(unittest.TestCase):
     """`lez041-run-zone-bridge`: the v0.4.1 round trip's record passes as committed; a record that names another
-    checkpoint-fee recipient than its proven journal's word 17, or no record, fails."""
+    checkpoint-fee recipient than its proven journal's word 17, another zone tag, bundle, program or image id than the
+    v0.4.1 ones, a v0.4.0 record under the v0.4.1 path, or no record, fails."""
 
     @classmethod
     def setUpClass(cls):
@@ -384,7 +385,8 @@ class RoundTripV041TamperTests(unittest.TestCase):
 
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(dir=SCRATCH))
-        for rel in (c41.RT_V041, "vault/script/DeployVault.s.sol", "vault/test/real/ZoneBridgeRc3Erc20.t.sol"):
+        for rel in (c41.RT_V041, "vault/script/DeployVault.s.sol", "vault/test/real/ZoneBridgeRc3Erc20.t.sol",
+                    c41.IDS_V041, c41.TAG_RECORD_041, c41.RT_BUNDLE_FACTS):
             _copy_into(self.tmp, rel)
 
     def tearDown(self):
@@ -398,21 +400,114 @@ class RoundTripV041TamperTests(unittest.TestCase):
         self.assertEqual(r.status, "PASS", r.lines)
         self.assertTrue(any("journal word 17" in l for l in r.lines), r.lines)
 
-    def test_another_prover_fails(self):
-        import json
-        path = self.tmp / c41.RT_V041 / "identity.json"
-        identity = json.loads(path.read_text())
-        identity["deployer"] = "0x" + "12" * 20
-        path.write_text(json.dumps(identity))
-        r = self.run_on(self.tmp)
-        self.assertEqual(r.status, "FAIL", r.lines)
-        self.assertIn("word 17", "\n".join(r.lines))
-
     def test_no_record_fails(self):
         (self.tmp / c41.RT_V041 / "checkpoint" / "burns.json").unlink()
         r = self.run_on(self.tmp)
         self.assertEqual(r.status, "FAIL", r.lines)
         self.assertIn("no record", "\n".join(r.lines))
+
+    def test_a_v040_record_under_the_v041_path(self):
+        # the v0.4.0 record of the post-F-1 checkpoint proof, consistent with itself, placed under the v0.4.1 path:
+        # not a v0.4.1 round trip, and the check must name why (its README names another tag's round trip; the files
+        # that name v0.4.1 — params.json's zone, the zone stage's log, session A, the identity — are absent) before
+        # the round trip's own "no record"
+        shutil.rmtree(self.tmp / c41.RT_V041)
+        shutil.copytree(ROOT / "e2e/runs/zone-bridge-v040-f1", self.tmp / c41.RT_V041)
+        r = self.run_on(self.tmp)
+        self.assertEqual(r.status, "FAIL", r.lines)
+        text = "\n".join(r.lines)
+        self.assertIn("does not name LEZ v0.4.1", text)
+        self.assertIn("params.json: absent", text)
+        self.assertIn("logs/zone-bridge.log: absent", text)
+        self.assertIn("identity.json: absent", text)
+
+    def test_another_zone_tag_in_params(self):
+        _replace(self.tmp / c41.RT_PARAMS, "(lez-v0.4.1)", "(lez-v0.4.0)")
+        self.assert_fails("does not name the zone's LEZ lez-v0.4.1")
+
+    def test_another_bundle_sha_in_the_zone_log(self):
+        _replace(self.tmp / c41.RT_BRIDGE_LOG, "bundle sha256 ddef59d09d816a54a2395d2e5dbc816c675948f2b7d202b27b29a02c1270f42e",
+                 "bundle sha256 4def59d09d816a54a2395d2e5dbc816c675948f2b7d202b27b29a02c1270f42e")
+        self.assert_fails("the bundle sha256 the zone stage ran with is not this record's")
+
+    def test_another_program_sha_in_the_log(self):
+        _replace(self.tmp / c41.RT_BRIDGE_LOG, "LEZ program ferrata_bridge.bin sha256 7d07e586dbd5c968c94790e3809533b10e4a486da7068554d133043d80b2c031",
+                 "LEZ program ferrata_bridge.bin sha256 6d07e586dbd5c968c94790e3809533b10e4a486da7068554d133043d80b2c031")
+        self.assert_fails("ferrata_bridge.bin's sha256 is not")
+
+    def test_the_deployed_bridge_id_left_on_v040(self):
+        # session A's bridge program is the v0.4.1 build: the v0.4.0 image id there is another tag's zone
+        import json
+        path = self.tmp / c41.RT_SESSION_A
+        session = json.loads(path.read_text())
+        session["bridge"]["imageId"] = "0x7e39359d8d447d6e98696a4a64266c0d12aaa2a2bdcfd0a3704545fbbfbc26e0"
+        path.write_text(json.dumps(session))
+        self.assert_fails("its bridge program's deployed image id is not")
+
+    def test_the_driver_log_names_another_image(self):
+        _replace(self.tmp / c41.RT_DRIVER_LOG,
+                 "[deploy] bridge: image b6cafbf73b35965c3ff2af9a285db1e060c11a91858d785ccb56b2ab11d76c3c",
+                 "[deploy] bridge: image 7e39359d8d447d6e98696a4a64266c0d12aaa2a2bdcfd0a3704545fbbfbc26e0")
+        self.assert_fails("the bridge image the sequencer's loader computed is not")
+
+    def test_the_readme_names_another_tag(self):
+        readme = self.tmp / c41.RT_README
+        readme.write_text(readme.read_text().replace("on a LEZ v0.4.1 zone of four", "on a LEZ v0.4.0 zone of four", 1))
+        self.assert_fails("does not name LEZ v0.4.1")
+
+    def test_the_readme_names_another_lez_commit(self):
+        _replace(self.tmp / c41.RT_README, "LEZ v0.4.1 `34782113`, unmodified", "LEZ v0.4.1 `a255b42c`, unmodified")
+        self.assert_fails("the LEZ commit the README names")
+
+    def test_another_prover_in_the_checkpoint_meta(self):
+        # the prover is read from the checkpoint meta's own field: another one there (with the README naming it, so
+        # the v0.4.1 names pass and the round trip itself runs) differs from the proven journal's word 17
+        import json
+        path = self.tmp / c41.RT_V041 / "checkpoint" / "zone-25-107.json"
+        meta = json.loads(path.read_text())
+        meta["prover"] = "0x" + "34" * 20
+        path.write_text(json.dumps(meta))
+        readme = self.tmp / c41.RT_README
+        text = readme.read_text()
+        self.assertIn("here the run's deployer `0x30aaBBF5…Dfb682`", text)
+        readme.write_text(text.replace(
+            "here the run's deployer `0x30aaBBF5…Dfb682`",
+            "here the prover `0x34343434…343434` (the run's deployer `0x30aaBBF5…Dfb682`)"))
+        self.assert_fails("word 17, the checkpoint-fee recipient")
+
+    def test_another_deployer_in_the_identity(self):
+        # identity.json's deployer is the README's, not the prover's: another one there differs from the README
+        import json
+        path = self.tmp / c41.RT_IDENTITY
+        identity = json.loads(path.read_text())
+        identity["deployer"] = "0x" + "12" * 20
+        path.write_text(json.dumps(identity))
+        self.assert_fails("the run's deployer the README names")
+
+    def test_a_run_with_zb_prover_set_passes(self):
+        # zone-bridge.sh never records ZB_PROVER in identity.json (no prover key is written): a run whose
+        # checkpoint-fee recipient is not its deployer must pass, the prover read from the checkpoint meta — the
+        # identity's deployer differs, and the README names them both as such a run's would
+        import json
+        path = self.tmp / c41.RT_IDENTITY
+        identity = json.loads(path.read_text())
+        identity["deployer"] = "0x" + "12" * 20
+        path.write_text(json.dumps(identity))
+        readme = self.tmp / c41.RT_README
+        text = readme.read_text()
+        self.assertIn("here the run's deployer `0x30aaBBF5…Dfb682`", text)
+        readme.write_text(text.replace(
+            "here the run's deployer `0x30aaBBF5…Dfb682`",
+            "here the prover `0x30aaBBF5…Dfb682` (the run's deployer `0x12121212…121212`)"))
+        r = self.run_on(self.tmp)
+        self.assertEqual(r.status, "PASS", r.lines)
+
+    def assert_fails(self, *needles: str):
+        r = self.run_on(self.tmp)
+        self.assertEqual(r.status, "FAIL", r.lines)
+        text = "\n".join(r.lines)
+        for n in needles:
+            self.assertIn(n, text)
 
 
 

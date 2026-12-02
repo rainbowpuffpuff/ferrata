@@ -813,7 +813,10 @@ stage_input() {
   "$E" exec --program "$PROGRAMS/$CKB.bin" --input "$C/$n.input" --meta "$C/$n.json" | tee "$C/exec.json"
   jq -e '.journal_equals_native' "$C/exec.json" > /dev/null
   "$E" exec --program "$PROGRAMS/$CKB.bin" --input "$T/$n-all.input" --meta "$C/$n-all.json" | tee "$C/exec-all.json"
-  jq -e '.journal_equals_native' "$C/exec-all.json" > /dev/null   # as the input's own run above
+  # as the input's own run above — on v0.4.1 only: the check is this branch's, and re-running stage input over the
+  # older records (zone-bridge-1..4, -rc3, -rc3-2, none with a first-round.json either) must complete as it did
+  # before this branch, their exec-all.json written and unchecked
+  if zl_is_v041 "$TAG"; then jq -e '.journal_equals_native' "$C/exec-all.json" > /dev/null; fi
   # (the meta of an input the program must refuse has no journal; the executor is given a placeholder one)
   jq -n '{kind: "checkpoint-b", journal: "00"}' > "$T/two-exec-meta.json"
   if "$E" exec --program "$PROGRAMS/$CKB.bin" --input "$T/$n-below.input" --meta "$T/two-exec-meta.json" > "$C/exec-below.txt" 2>&1; then
@@ -824,13 +827,20 @@ stage_input() {
   # of the attestor left out (a real signature of an older tip); each refused natively (its meta) and by the guest
   local RD="$T/refusals-$NAME" stale=() f c want got lo
   [ -x "$REF" ] || die "no $REF (stage build)"
-  # F.7's stale-tip refusal needs a real earlier round of the attestor left out: a missing first-round.json (that
-  # attestor signed nothing before the final rounds) stops the stage here, not as a record the round-trip check
-  # rejects later — attestor-refusals takes --stale as optional and would silently skip the case
+  # F.7's stale-tip refusal needs a real earlier round of the attestor left out: on v0.4.1 a missing first-round.json
+  # (that attestor signed nothing before the final rounds) stops the stage here, not as a record the round-trip check
+  # rejects later — attestor-refusals takes --stale as optional and would silently skip the case. On rc3's and
+  # v0.4.0's records it is that optional case again (the zone stage of the runs zone-bridge-1..4, -rc3 and -rc3-2
+  # kept no first-round.json, and their stage input completed without one): the file is asked for where it exists,
+  # exactly as before this branch
   lo="$(left_out)"
-  [ -f "$RUN/zone/attestor-$lo/first-round.json" ] \
-    || die "no earlier round of attestor $lo (the one left out) in the zone stage's records: the stale-tip refusal needs one"
-  stale=(--stale "$RUN/zone/attestor-$lo/first-round.json")
+  if zl_is_v041 "$TAG"; then
+    [ -f "$RUN/zone/attestor-$lo/first-round.json" ] \
+      || die "no earlier round of attestor $lo (the one left out) in the zone stage's records: the stale-tip refusal needs one"
+    stale=(--stale "$RUN/zone/attestor-$lo/first-round.json")
+  elif [ -f "$RUN/zone/attestor-$lo/first-round.json" ]; then
+    stale=(--stale "$RUN/zone/attestor-$lo/first-round.json")
+  fi
   rm -rf "$RD"; mkdir -p "$RD" "$C/refusals"
   "$REF" --base "$C/$n.input" --real "$(all_but_one)" "${stale[@]}" --out-dir "$RD" --prefix "$n-refuse" | tee "$C/refusals/native.txt"
   : > "$C/refusals/guest.txt"

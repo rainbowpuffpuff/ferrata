@@ -449,10 +449,13 @@ class Scripts(unittest.TestCase):
         os.chmod(path, 0o755)
         return path
 
-    def stage_input_run(self, tag="v0.4.1", drop_first_round=False, corrupt_identity=False, exec_all_false=False):
+    def stage_input_run(self, tag="v0.4.1", drop_first_round=False, corrupt_identity=False, exec_all_false=False,
+                        layout="v0.4.0"):
         """zone-bridge.sh's stage_input alone (with the helpers it calls, over zone-lib.sh), on a stand-in run's
         records with stand-in tools: (the process, the run's directory, the file the tools' calls were logged to).
-        What the stage asks of the real tools is asserted through what they were called with, not through their work."""
+        LAYOUT is what the stand-in tools print for their layout (zl_lez_layout's answer for TAG; the checkpoint
+        build of an rc3 zone reads v0.4.0-rc1). What the stage asks of the real tools is asserted through what they
+        were called with, not through their work."""
         import json, re
         run, t = os.path.join(self.d, "run"), os.path.join(self.d, "tmp")
 
@@ -476,7 +479,7 @@ class Scripts(unittest.TestCase):
         if not drop_first_round:
             w("zone/attestor-3/first-round.json", {"tip_id": 27, "tip_hash": "0x" + "ff" * 32})
         nd = os.path.join(self.d, "answers")
-        os.makedirs(os.path.join(nd, "node", "blocks"))
+        os.makedirs(os.path.join(nd, "node", "blocks"), exist_ok=True)   # a second call in one test reuses it
         with open(os.path.join(nd, "node", "info.json"), "w") as f:
             f.write('{"lib_slot": 200}\n')
         with open(os.path.join(nd, "node", "channel.json"), "w") as f:
@@ -492,7 +495,7 @@ class Scripts(unittest.TestCase):
         log_path = os.path.join(self.d, "calls.log")
 
         att = self.fake_bin("ferrata_attestor", """set -u
-if [ "$1" = layout ]; then echo v0.4.0; exit 0; fi
+if [ "$1" = layout ]; then echo "$FAKE_LAYOUT"; exit 0; fi
 cmd="$1"; shift
 atts=0; out=""; meta=""
 while [ $# -gt 0 ]; do
@@ -512,7 +515,7 @@ case "$cmd" in
 esac
 exit 2""")
         rc = self.fake_bin("realblocks-crown", """set -u
-if [ "$1" = --layout ]; then echo v0.4.0; exit 0; fi
+if [ "$1" = --layout ]; then echo "$FAKE_LAYOUT"; exit 0; fi
 printf 'realblocks-crown %s\\n' "$*" >> "$FAKELOG"
 out=""; name=""; prover="(none)"
 while [ $# -gt 0 ]; do
@@ -530,7 +533,7 @@ printf '{"burn_count": 2, "burns": []}\\n' > "$out/burns.json"
 echo "realblocks-crown: 89 blocks, 194 transactions, 2 burns; prover $prover"
 """)
         ref = self.fake_bin("attestor-refusals", """set -u
-if [ "$1" = --layout ]; then echo v0.4.0; exit 0; fi
+if [ "$1" = --layout ]; then echo "$FAKE_LAYOUT"; exit 0; fi
 printf 'attestor-refusals %s\\n' "$*" >> "$FAKELOG"
 out=""; prefix="real-refuse"; stale=""
 while [ $# -gt 0 ]; do
@@ -585,7 +588,7 @@ exit 1""")
                 + '\nlog() { echo "log: $*"; }\ndie() { echo "DIE: $*" >&2; exit 1; }\n'
                 + f'RUN={run!r}; T={t!r}; NAME=probe; TAG={tag!r}; LAYOUT="$(zl_lez_layout "$TAG")"\n'
                 + f'ATT={att!r}; RC={rc!r}; REF={ref!r}; E={e!r}; PROGRAMS={self.d!r}; CKB=checkpoint_b\n'
-                + f'export FAKELOG={log_path!r}\n'
+                + f'export FAKELOG={log_path!r} FAKE_LAYOUT={layout!r}\n'
                 + ("export FAKE_EXEC_ALL_FALSE=1\n" if exec_all_false else "")
                 + "stage_input\necho STAGE-INPUT-DONE\n")
         p = subprocess.run(["bash", "-c", blob], capture_output=True, text=True, timeout=120,
@@ -637,6 +640,21 @@ exit 1""")
         p, _, _ = self.stage_input_run(exec_all_false=True)
         self.assertNotEqual(p.returncode, 0, p.stdout)
         self.assertNotIn("STAGE-INPUT-DONE", p.stdout)
+
+    @unittest.skipUnless(have("zstd") and have("jq"), "zstd or jq is not installed")
+    def test_stage_input_over_an_older_record_completes_as_before_the_branch(self):
+        # the two checks this branch added to stage input are v0.4.1's (zl_is_v041): on rc3 and v0.4.0 the stage
+        # completes over a record whose left-out attestor kept no first-round.json and whose all-attestations run
+        # does not equal the native journal, as it did before this branch (attestor-refusals takes --stale as
+        # optional and skips the stale-tip case; e2e/runs/zone-bridge-1..4, -rc3 and -rc3-2 hold no first-round.json)
+        for tag, layout in (("v0.4.0-rc3", "v0.4.0-rc1"), ("v0.4.0", "v0.4.0")):
+            with self.subTest(tag=tag):
+                p, run, log = self.stage_input_run(tag=tag, layout=layout, drop_first_round=True,
+                                                   exec_all_false=True)
+                self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+                self.assertIn("STAGE-INPUT-DONE", p.stdout)
+                self.assertIn("exec-all.json", os.listdir(os.path.join(run, "checkpoint")))   # written, only not checked
+                self.assertNotIn("--stale", open(log).read())       # the optional case, silently skipped again
 
     def test_the_v041_run_writes_its_own_fixture_name(self):
         # stage fixture's default name is the rc3 run's, still committed in vault/test/real/fixtures/: a v0.4.1 run

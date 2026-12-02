@@ -345,30 +345,199 @@ def lez041_catalogue(ctx):
 # ---- the bridge's round trip on a LEZ v0.4.1 zone (ADR 0067; docs/port-v0.4.1.md C10) ----------------------------------
 
 RT_V041 = "e2e/runs/zone-bridge-v041"
+TAG_RECORD_041 = "docs/port-v0.4.1/lez-tags.json"
+RT_README = f"{RT_V041}/README.md"
+RT_PARAMS = f"{RT_V041}/params.json"
+RT_IDENTITY = f"{RT_V041}/identity.json"
+RT_SESSION_A = f"{RT_V041}/lez/session-a/session-a.json"
+RT_BRIDGE_LOG = f"{RT_V041}/logs/zone-bridge.log"
+RT_DRIVER_LOG = f"{RT_V041}/zone/logs/driver-a.log"
+# The standalone v0.4.1 run's facts.json: its bundle_sha256 is the base bundle this run's README names (both are
+# zone-bundle.sh v0.4.1's bundle of LEZ v0.4.1's tree).
+RT_BUNDLE_FACTS = "e2e/runs/zone-v041-standalone-1/facts.json"
 # The post-F-1 rule (B) program the v0.4.1 round trip's vault pins (docs/port-v0.4.0/image-ids/desktop-checkpoint-e2bf4168/
 # ids.tsv; ADR 0063: it commits the checkpoint-fee recipient as journal word 17): the v0.4.0 program, kept on v0.4.1.
 IMAGE_B_F1 = "0x839ee9f3080e5061d351ad2abd60615fd362048254a603f0870f3cae809cc61b"
+# The bundle the run's zone stage ran (ZB_LEZ): LEZ v0.4.1's bundle with this tree's v0.4.1 programs added by
+# `zone-bundle.sh add-programs` — the sha256 its own log records (whole) and its README names (truncated). The base
+# bundle (before add-programs) is pinned by the standalone run's facts.json.
+BUNDLE_041 = "ddef59d09d816a54a2395d2e5dbc816c675948f2b7d202b27b29a02c1270f42e"
+
+
+def _read_rel(ctx, rel: str, problems: list) -> str:
+    """REL's text, or '' with a problem naming its absence (the record a copy of another tag's would not have it)."""
+    try:
+        return (ctx.root / rel).read_text(encoding="utf-8")
+    except OSError:
+        problems.append(f"{rel}: absent (a LEZ v0.4.1 round trip's record has it)")
+        return ""
+
+
+def _load_rel(ctx, rel: str, problems: list):
+    text = _read_rel(ctx, rel, problems)
+    if not text:
+        return None
+    try:
+        return json.loads(text)
+    except ValueError as error:
+        problems.append(f"{rel}: does not parse: {error}")
+        return None
+
+
+def _short(value: str, head: int, tail: int) -> str:
+    """A 0x-hex value as the README shortens it (its first HEAD characters, …, its last TAIL)."""
+    return f"{value[:head]}…{value[-tail:]}"
+
+
+def _fragment_ci(problems: list, source: str, text: str, name: str, fragment: str) -> None:
+    """As checks_lez040_runs._fragment, case-insensitively (an address the README prints checksummed and the
+    checkpoint meta lowercase)."""
+    if fragment.lower() not in text.lower():
+        problems.append(f"{source}: {name} {fragment!r} is absent or differs")
+
+
+def _v041_names(ctx, problems: list) -> None:
+    """What of the round trip's record names LEZ v0.4.1 itself, held to it (the round trip's own re-derivation would
+    take any post-F-1 record: the record predates the salt and zone-id recording its README names). The README's
+    title and LEZ commit, params.json's zone, the bundle the zone stage's log records (and the base one the standalone
+    run's facts hold), the two programs' sha256s as the v0.4.1 image-id table pins them, the image ids session A and
+    the driver's deploy lines name, and the identity's deployer the README names."""
+    from . import checks_lez040_runs as runs
+    raw = _read_rel(ctx, RT_README, problems)
+    readme = " ".join(raw.split())
+    title = raw.splitlines()[0] if raw else ""
+    if "LEZ v0.4.1" not in title:
+        problems.append(f"{RT_README}: its title {title[:60]!r}… does not name LEZ v0.4.1")
+
+    record = _load_rel(ctx, TAG_RECORD_041, problems) or {}
+    commit = str(((record.get("tags") or {}).get(TAG) or {}).get("commit") or "")
+    if not re.fullmatch(r"[0-9a-f]{40}", commit):
+        problems.append(f"{TAG_RECORD_041}: no {TAG} commit")
+    else:
+        runs._fragment(problems, RT_README, readme, "the LEZ commit the README names",
+                       f"LEZ v0.4.1 `{commit[:8]}`, unmodified")
+
+    params = _load_rel(ctx, RT_PARAMS, problems)
+    if params is not None and "lez-v0.4.1" not in str(params.get("_source", "")):
+        problems.append(f"{RT_PARAMS}: its _source {params.get('_source')!r} does not name the zone's LEZ lez-v0.4.1")
+
+    facts = _load_rel(ctx, RT_BUNDLE_FACTS, problems) or {}
+    base = str(facts.get("bundle_sha256") or "")
+    if not re.fullmatch(r"[0-9a-f]{64}", base):
+        problems.append(f"{RT_BUNDLE_FACTS}: no bundle_sha256")
+    else:
+        runs._fragment(problems, RT_README, readme, "the base bundle's sha256 the README names",
+                       f"`{_short(base, 8, 5)}`")
+
+    log = _read_rel(ctx, RT_BRIDGE_LOG, problems)
+    found = re.search(r"zone-bridge-v041: bundle sha256 ([0-9a-f]{64})", log)
+    if found is None or found.group(1) != BUNDLE_041:
+        problems.append(f"{RT_BRIDGE_LOG}: the bundle sha256 the zone stage ran with is not this record's "
+                        f"{_short(BUNDLE_041, 8, 4)}")
+    else:
+        runs._fragment(problems, RT_README, readme, "the programs-added bundle's sha256 the README names",
+                       f"`{_short(BUNDLE_041, 8, 4)}`")
+
+    ids_text = _read_rel(ctx, IDS_V041, problems)
+    ids = _ids(ids_text) if ids_text else {}
+    for guest in ("ferrata_lez", "ferrata_bridge"):
+        found = re.search(rf"LEZ program {guest}\.bin sha256 ([0-9a-f]{{64}})", log)
+        row = ids.get(guest)
+        if found is None:
+            problems.append(f"{RT_BRIDGE_LOG}: no 'LEZ program {guest}.bin sha256 …' line")
+        elif row is None or found.group(1) != row[2]:
+            problems.append(f"{RT_BRIDGE_LOG}: {guest}.bin's sha256 is not {IDS_V041}'s")
+    if re.search(r"crown-driver \(this tree\) sha256 [0-9a-f]{64}", log) is None:
+        problems.append(f"{RT_BRIDGE_LOG}: no 'crown-driver (this tree) sha256 …' line")
+
+    session = _load_rel(ctx, RT_SESSION_A, problems) or {}
+    driver = _read_rel(ctx, RT_DRIVER_LOG, problems)
+    deploy = {name: re.search(rf"^\[deploy\] {name}: image ([0-9a-f]{{64}}) at (\S+) "
+                              rf"\(computed by the sequencer's loader\), immutable$", driver, re.M)
+              for name in ("attest", "bridge")}
+    crown = re.search(r"crown STAND-IN: attestation program (\S+), bridge (\S+), instance (0x[0-9a-f]{64})$",
+                      driver, re.M)
+    for name, guest, key in (("attest", "ferrata_lez", "attestation"), ("bridge", "ferrata_bridge", "bridge")):
+        want = ids.get(guest, [None, None, None])[1]
+        got = (session.get(key) or {}).get("imageId") if isinstance(session.get(key), dict) else None
+        if want is None or got != want:
+            problems.append(f"{RT_SESSION_A}: its {key} program's deployed image id is not {IDS_V041}'s {guest}")
+        found = deploy[name]
+        if found is None:
+            problems.append(f"{RT_DRIVER_LOG}: no '[deploy] {name}: image …' line")
+        elif want is None or "0x" + found.group(1) != want:
+            problems.append(f"{RT_DRIVER_LOG}: the {name} image the sequencer's loader computed is not "
+                            f"{IDS_V041}'s {guest}")
+    if crown is None:
+        problems.append(f"{RT_DRIVER_LOG}: no crown STAND-IN configuration line")
+    else:
+        for name, index in (("attestation program", 1), ("bridge", 2)):
+            found = deploy["attest" if index == 1 else "bridge"]
+            if found is not None and crown.group(index) != found.group(2):
+                problems.append(f"{RT_DRIVER_LOG}: the crown configuration's {name} is not the deployed one")
+        instance = session.get("instance", {}).get("id") if isinstance(session.get("instance"), dict) else None
+        if instance is not None and crown.group(3) != instance:
+            problems.append(f"{RT_DRIVER_LOG}: the crown configuration's instance is not session A's")
+
+    identity = _load_rel(ctx, RT_IDENTITY, problems) or {}
+    deployer = str(identity.get("deployer") or "")
+    if not re.fullmatch(r"0x[0-9a-fA-F]{40}", deployer):
+        problems.append(f"{RT_IDENTITY}: no deployer")
+    else:
+        runs._fragment(problems, RT_README, readme, "the run's deployer the README names",
+                       f"the run's deployer `{_short(deployer, 10, 6)}`")
+    lez, bridge = ids.get("ferrata_lez", [None, None]), ids.get("ferrata_bridge", [None, None])
+    if lez[1] and bridge[1]:
+        runs._fragment(problems, RT_README, readme, "the programs' image ids the README names",
+                       f"`ferrata_lez` `{_short(lez[1], 10, 4)}` and `ferrata_bridge` `{_short(bridge[1], 10, 4)}`")
+    runs._fragment(problems, RT_README, readme, "the v0.4.1 build the README names",
+                   "with `lez-select.sh v0.4.1` (feature `lez-041`")
 
 
 @check(id="lez041-run-zone-bridge", family="record", mode="offline", tier="quick", rows=(), evidence=(),
        title="The bridge's round trip on a LEZ v0.4.1 zone of four, rebuilt from its record",
        what="as lez040-run-zone-bridge (every final attestation certificate and signature, t of n, burn leaves and root, "
             "the checkpoint's and the releases' Groth16 seals under RISC Zero 3.1.0, the checkpoint and vault bindings, "
-            "the mined releases), for the post-F-1 checkpoint_b_lez040 kept on v0.4.1: its 18-word journal, word 17 "
-            "the checkpoint-fee recipient the run's identity names",
-       against="e2e/runs/zone-bridge-v041/'s zone, checkpoint, release and vault records; verifylib's Ed25519 and "
-               "RISC Zero Groth16 verifiers",
-       inputs=(RT_V041,))
+            "the mined releases), for the post-F-1 checkpoint_b_lez040 kept on v0.4.1: its 18-word journal, word 17 the "
+            "checkpoint-fee recipient the checkpoint meta records (ZB_PROVER, the run's deployer by default; identity.json "
+            "never records it); and what of the record names LEZ v0.4.1 itself: the README's LEZ commit and bundle "
+            "sha256s, params.json's zone (lez-v0.4.1), the zone stage's bundle and program sha256s (the programs the "
+            "v0.4.1 image-id table pins), the image ids session A and the driver's deploy lines name, the identity's "
+            "deployer the README names",
+       against=f"{RT_V041}/'s zone, checkpoint, release and vault records; {IDS_V041}, {TAG_RECORD_041}, "
+               f"{RT_BUNDLE_FACTS}; verifylib's Ed25519 and RISC Zero Groth16 verifiers",
+       inputs=(RT_V041, IDS_V041, TAG_RECORD_041, RT_BUNDLE_FACTS,
+               "vault/script/DeployVault.s.sol", "vault/test/real/ZoneBridgeRc3Erc20.t.sol"))
 def lez041_run_zone_bridge(ctx):
     from . import checks_zone_v040
-    if not (ctx.root / RT_V041 / "checkpoint" / "burns.json").is_file():
-        raise CheckFailed(f"{RT_V041}: no record (checkpoint/burns.json)")
-    identity = json.loads((ctx.root / RT_V041 / "identity.json").read_text(encoding="utf-8"))
-    prover = identity.get("prover") or identity["deployer"]
+    problems = []
+    _v041_names(ctx, problems)
+    prover = None
+    burns_rel = f"{RT_V041}/checkpoint/burns.json"
+    if not (ctx.root / burns_rel).is_file():
+        problems.append(f"{RT_V041}: no record (checkpoint/burns.json)")
+    else:
+        # the checkpoint-fee recipient the run proved with: the checkpoint meta's own prover field (what ZB_PROVER
+        # gave stage input, the identity's deployer by default — identity.json itself never records it), also held to
+        # the proven journal's word 17 by the round trip below
+        burns = _load_rel(ctx, burns_rel, problems) or {}
+        stem = f"zone-{burns.get('parent_tip')}-{burns.get('tip')}"
+        meta = _load_rel(ctx, f"{RT_V041}/checkpoint/{stem}.json", problems) or {}
+        prover = str(meta.get("prover") or "")
+        if not re.fullmatch(r"0x[0-9a-fA-F]{40}", prover):
+            problems.append(f"{RT_V041}/checkpoint/{stem}.json: prover {meta.get('prover')!r} is not a 20-byte address")
+            prover = None
+        else:
+            from . import checks_lez040_runs as runs
+            readme = " ".join(_read_rel(ctx, RT_README, problems).split())
+            _fragment_ci(problems, RT_README, readme, "the checkpoint-fee recipient the README names",
+                         _short(prover, 10, 6))
+    fail_if(problems, f"{RT_V041}: what names its LEZ v0.4.1")
     lines = checks_zone_v040.roundtrip(ctx, RT_V041, IMAGE_B_F1, checks_zone_v040.RELEASE_ID,
                                        require_release="3.1.0", prover=prover)
     return [f"LEZ v0.4.1 ({RT_V041}): the post-F-1 checkpoint_b_lez040 {IMAGE_B_F1[:12]}…, journal word 17 = "
-            f"{prover}"] + list(lines)
+            f"{prover}; the zone's LEZ lez-v0.4.1, the bundle {_short(BUNDLE_041, 8, 4)} and the v0.4.1 programs "
+            "the run's own records name"] + list(lines)
 
 
 # ---- CI's harness shards on LEZ v0.4.1, run on the build machine (docs/port-v0.4.1.md C1, C3) --------------------------
@@ -427,7 +596,6 @@ def _v041_harness(ctx, run: str, problems: list) -> None:
 
 STANDALONE_041 = "e2e/runs/zone-v041-standalone-1"
 VOTE_041 = "e2e/runs/zone-v041-vote-1"
-TAG_RECORD_041 = "docs/port-v0.4.1/lez-tags.json"
 ZONE_CHECKER = "checkpoint/attestor/check_zone_v040.py"
 # The zone a chain enters once its genesis applies: sha256 of this domain, the channel id (the state's zone until then,
 # lez/sequencer/genesis/src/lib.rs build_initial_state) and the genesis block's hash (lez/chain_state/src/apply.rs,
