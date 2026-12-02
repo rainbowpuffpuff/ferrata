@@ -4,7 +4,8 @@
 # tag's bundle (its standalone sequencer and r0vm 3.1.0); then the round trip itself. Nothing here edits scripts/ci/
 # or the tree's manifests: the tag's builds run in a copy.
 #
-#   cli/v040/ci-roundtrip.sh tools  TOOLS        every binary cli/v040/roundtrip.sh needs, into TOOLS (and TOOLS/SHA256SUMS)
+#   cli/v040/ci-roundtrip.sh tools  TOOLS        every binary cli/v040/roundtrip.sh needs, into TOOLS (and TOOLS/SHA256SUMS);
+#                                                in GitHub's jobs restored from the cache for the same inputs (below)
 #   cli/v040/ci-roundtrip.sh bundle DIR          checkpoint/attestor/zone-bundle.sh $TAG DIR (DIR/bundle.tar.zst)
 #   cli/v040/ci-roundtrip.sh run    NAME TOOLS BUNDLE   cli/v040/roundtrip.sh NAME TOOLS BUNDLE (records in e2e/runs/NAME/)
 #   cli/v040/ci-roundtrip.sh check  NAME         scripts/ci/sequencer-roundtrip.sh's check stage on e2e/runs/NAME (its 14 steps
@@ -41,8 +42,8 @@ REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 BESIDE="$(cd "$REPO/.." && pwd)"
 TAG="${FERRATA_CI_LEZ_TAG:-v0.4.0}"
 case "$TAG" in
-  v0.4.0) ZONE_TOOL=ci_zone_040; FIDELITY="checkpoint/fidelity-lez-0-4-0" ;;
-  v0.4.1) ZONE_TOOL=ci_zone_041; FIDELITY="checkpoint/fidelity-lez-0-4-1" ;;
+  v0.4.0) ZONE_TOOL=ci_zone_040; FIDELITY="checkpoint/fidelity-lez-0-4-0"; ART=v040-tools ;;
+  v0.4.1) ZONE_TOOL=ci_zone_041; FIDELITY="checkpoint/fidelity-lez-0-4-1"; ART=v041-tools ;;
   *) echo "ci-roundtrip: unknown LEZ tag $TAG (v0.4.0, v0.4.1)" >&2; exit 2 ;;
 esac
 say() { echo "[ci-roundtrip $(date -u +%T)] $*"; }
@@ -68,6 +69,20 @@ case "$stage" in
     [ -f "$BESIDE/upstream/lez-$TAG/Cargo.toml" ] || die "LEZ $TAG is not beside the repository (scripts/fetch-upstream.sh)"
     [ "$(bash "$REPO/lez/scripts/lez-select.sh" --show)" = v0.4.0-rc1 ] || die "the tree's manifests do not point at LEZ v0.4.0-rc1"
     LH="$(lez_home)"
+    # In GitHub's jobs: the tools restored from GitHub's cache when the copy's stamp names this job's key
+    # (scripts/ci/artifact_cache.py v040-tools or v041-tools, ART by the tag above: every file of the trees these builds
+    # compile and run, the upstream trees,
+    # the toolchains, RISC Zero's homes, the system, the environment) and its SHA-256; otherwise built and stamped.
+    ART_KEYS="${FERRATA_ARTIFACT_KEYS:-$BESIDE/tmp/artifact-keys}"
+    ART_FILE="$(dirname "$TOOLS")/artifact-$ART.tar"
+    if [ -z "${CI_ZONE_SRC:-}" ] && [ -f "$ART_KEYS/$ART.key" ] \
+         && python3 -I "$REPO/scripts/ci/artifact_cache.py" restore "$ART" "$ART_FILE"; then
+      rm -rf "$TOOLS"; mkdir -p "$TOOLS"; tar -xf "$ART_FILE" -C "$TOOLS"
+      ( cd "$TOOLS" && sha256sum -c --quiet SHA256SUMS ) || die "the restored tools fail their SHA256SUMS"
+      say "tools in $TOOLS: $(ls "$TOOLS" | grep -vc SHA256SUMS) files, restored, not built (key $(cat "$ART_KEYS/$ART.key")):"
+      cat "$TOOLS/SHA256SUMS"
+      exit 0
+    fi
     W="${CI_ROUNDTRIP_WORK:-${RUNNER_TEMP:-$REPO/.scratch}/v040-ci}"
     mkdir -p "$W"
     say "this tree: the release guest and ferrata-e2e; the rule (B) guest; ci_zone"
@@ -122,7 +137,12 @@ case "$stage" in
       bash "$SRC/cli/v040/build.sh" "$SRC" build --features seqnet --bin seqnet-fund --bin seqnet-txs
     for f in ferrata ferrata-relayer seqnet-fund seqnet-txs; do cp "$W/target-cli/release/$f" "$TOOLS/"; done
     ( cd "$TOOLS" && rm -f SHA256SUMS SHA256SUMS.tmp && sha256sum ./* > SHA256SUMS.tmp && mv SHA256SUMS.tmp SHA256SUMS )
-    say "tools in $TOOLS: $(ls "$TOOLS" | grep -vc SHA256SUMS) files"
+    say "tools in $TOOLS: $(ls "$TOOLS" | grep -vc SHA256SUMS) files, built:"
+    cat "$TOOLS/SHA256SUMS"
+    if [ -z "${CI_ZONE_SRC:-}" ] && [ -f "$ART_KEYS/$ART.key" ]; then
+      tar -C "$TOOLS" --sort=name --owner=0 --group=0 --numeric-owner -cf "$ART_FILE" .
+      python3 -I "$REPO/scripts/ci/artifact_cache.py" stamp "$ART" "$ART_FILE"
+    fi
     ;;
   bundle)
     DIR="$(realpath -m "${1:?DIR}")"
@@ -131,7 +151,15 @@ case "$stage" in
     ;;
   run)
     NAME="${1:?NAME}"; TOOLS="${2:?TOOLS}"; BUNDLE="${3:?BUNDLE}"
-    exec bash "$REPO/cli/v040/roundtrip.sh" "$NAME" "$TOOLS" "$BUNDLE"
+    rc=0; bash "$REPO/cli/v040/roundtrip.sh" "$NAME" "$TOOLS" "$BUNDLE" || rc=$?
+    # Which copies the run used, built here or restored (each stamp: the cache key, the file's SHA-256, the run that
+    # built it): beside the run's records, when the job's cache made them.
+    for stamp in "$(dirname "$(realpath -m "$TOOLS")")/artifact-$ART.tar.json" "$(realpath -m "$BUNDLE").json"; do
+      if [ -f "$stamp" ] && [ -d "$REPO/e2e/runs/$NAME" ]; then
+        mkdir -p "$REPO/e2e/runs/$NAME/cache"; cp "$stamp" "$REPO/e2e/runs/$NAME/cache/$(basename "$stamp")"
+      fi
+    done
+    exit "$rc"
     ;;
   check)
     NAME="${1:?NAME}"

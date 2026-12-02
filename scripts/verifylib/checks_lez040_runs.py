@@ -1129,6 +1129,41 @@ def _workflow_steps(workflow: str, job: str) -> list:
     return out
 
 
+# The built-artifact cache's save steps (scripts/ci/artifact_cache.py): skipped when the job restored the artifact
+# for its key (`if: steps.<id>-cache.outputs.cache-hit != 'true'`); no check runs in them, so a skipped one is no step
+# the job left out. Exactly the steps that use this action; every other step must succeed.
+_CACHE_SAVE_USES = "actions/cache/save@"
+
+
+def _cache_save_steps(workflow: str, job: str) -> set:
+    """The positions (0-based, among the job's steps as written) of the steps that save to GitHub's cache
+    (actions/cache/save): GitHub's step names need not be unique, so the allowance goes by position, the run's steps
+    being held to the workflow's in order."""
+    part = workflow.split(f"\n  {job}:\n", 1)
+    if len(part) != 2:
+        return set()
+    body = re.split(r"\n  [A-Za-z0-9_-]+:\n", "\n" + part[1], maxsplit=1)[0]
+    steps_part = body.split("\n    steps:\n", 1)
+    if len(steps_part) != 2:
+        return set()
+    out, n = set(), 0
+    for item in re.split(r"\n(?=      - )", "\n" + steps_part[1]):
+        if not item.strip().startswith("- "):
+            continue
+        uses = re.search(r"^      - uses: (\S+)|^        uses: (\S+)", item, re.M)
+        if uses and (uses.group(1) or uses.group(2)).startswith(_CACHE_SAVE_USES):
+            out.add(n)
+        n += 1
+    return out
+
+
+def _step_conclusions(steps: list, saves: set) -> list:
+    """Problems with a job's steps as GitHub ran them (in the workflow's order): every step `success`, but a cache save
+    step (its position in `saves`), which may be `skipped` (an exact entry was there)."""
+    return [f"step {s.get('name')!r} concluded {s.get('conclusion')!r}" for i, s in enumerate(steps)
+            if s.get("conclusion") != "success" and not (s.get("conclusion") == "skipped" and i in saves)]
+
+
 def _gh_step_output(raw: str, run_text: str) -> tuple:
     """(the timestamp of the log line opening the step that runs `run_text`, the lines the step printed, stamps cut)."""
     lines = raw.splitlines()
@@ -1171,9 +1206,7 @@ def _gh_sequencer_job(ctx, base: str, name: str, job: dict, raw: str, sha: str, 
            and not str(s.get("name", "")).startswith("Post ")]
     _same(problems, f"{base}: {name}", "its steps in order (sequencer.yml at the run's commit)",
           [s.get("name") for s in got], [w[0] for w in want])
-    for s in got:
-        if s.get("conclusion") != "success":
-            problems.append(f"{base}: {name}: step {s.get('name')!r} concluded {s.get('conclusion')!r}")
+    problems += [f"{base}: {name}: {p}" for p in _step_conclusions(got, _cache_save_steps(then.stdout, name))]
     check = [w for w in want if w[0].startswith("Check (")]
     if len(check) != 1 or not check[0][1]:
         problems.append(f"{base}: {name}: sequencer.yml has not one Check step with a run text")
@@ -1225,7 +1258,10 @@ def _gh_sequencer_job(ctx, base: str, name: str, job: dict, raw: str, sha: str, 
                     problems.append(f"{rec}/guest-ids.tsv: {cells[0]} {cells[1][:16]}… is not docs/image-ids.md's "
                                     "v0.4.0 id")
     oks = sum(1 for ln in out if ln.startswith("ok:") or ln.endswith(": ok"))
-    return (f"{name} success: {len(got)} steps as sequencer.yml writes them, each success; CI's check again on its "
+    skipped = [s.get("name") for s in got if s.get("conclusion") == "skipped"]
+    return (f"{name} success: {len(got)} steps as sequencer.yml writes them, each success"
+            + (f" but {len(skipped)} cache save(s) skipped, an exact entry present ({', '.join(skipped)})" if skipped else "")
+            + "; CI's check again on its "
             f"records, clock {began}Z: {oks} conditions hold" + (", the private attestation applied"
                                                                   if name == "sequencer-attest-v040" else ""))
 
@@ -1311,7 +1347,8 @@ def _ci_record(ctx, base: str, run_id: int, sha: str, meta: dict, jobs: dict, pr
             "against SHA256SUMS, the run's workflow, event and commit, each v0.4.0 job's conclusion; for ci.yml each "
             "shard's selection of v0.4.0 and the totals of its cargo test results, the privacy suite's summary, the "
             "guests' printed ids against the recorded table; for sequencer.yml's jobs every step as the workflow writes "
-            "it at the run's commit, each success, CI's Check step's lines, and CI's check run again on the job's own "
+            "it at the run's commit, each success (a cache save step may be skipped: its artifact was restored), "
+            "CI's Check step's lines, and CI's check run again on the job's own "
             "records with its clock at that step",
        against="run.json, the gzipped logs and the jobs' records as GitHub served them (scripts/fetch-ci-run.py, gh run "
                "download), sequencer.yml at the run's commit (git), CI's own check scripts, "
@@ -1336,9 +1373,13 @@ CI_ZONE_STEPS = ("fetch", "risc0", "bundle", "standalone", "vote", "check")
 # fetch first (neither reads the other's output).
 CI_ZONE_STEPS_WORKFLOW = ("risc0", "fetch", "bundle", "standalone", "vote", "check")
 CI_ZONE_SETUP = ("sudo rm -rf ", "sudo apt-get ", "rustup toolchain install ")
+# The built-artifact cache's key step (scripts/ci/artifact_cache.py key; its restore and save steps run no command): a
+# GitHub job's own, which a box run, building everything, has no use for.
+CI_CACHE_STEPS = ("python3 -I scripts/ci/artifact_cache.py key ",)
 CI_ZONE_JOB_INPUTS = ("checkpoint/attestor/zone-bundle.sh", "checkpoint/attestor/zone-v040.sh",
                       "checkpoint/attestor/zone-lib.sh", "checkpoint/attestor/check_zone_v040.py",
-                      "scripts/fetch-upstream.sh", "scripts/ci/install-risc0.sh", ".github/workflows/sequencer.yml")
+                      "scripts/fetch-upstream.sh", "scripts/ci/install-risc0.sh", "scripts/ci/artifact_cache.py",
+                      ".github/workflows/sequencer.yml")
 
 
 def _zone_job_steps(workflow: str) -> list:
@@ -1370,7 +1411,8 @@ def _ci_zone_record(ctx, rel: str):
     runs = [ln.split("run: ", 1)[1].strip() for ln in job.splitlines() if ln.strip().startswith("run: ")]
     # The runner's own setup, which the box has already (the README says so): disk space, apt packages, toolchains.
     setup = [r for r in runs if r.startswith(CI_ZONE_SETUP)]
-    runs = [r for r in runs if not r.startswith(CI_ZONE_SETUP)]
+    cache = [r for r in runs if r.startswith(CI_CACHE_STEPS)]
+    runs = [r for r in runs if not r.startswith(CI_ZONE_SETUP + CI_CACHE_STEPS)]
     for run in runs:
         if run not in readme.replace("\\|", "|"):
             problems.append(f"{rel}/README.md: the job's step `{run[:80]}` is not among the commands it ran")
@@ -1380,11 +1422,15 @@ def _ci_zone_record(ctx, rel: str):
     changed = []
     if commit:
         git_dir = getattr(ctx, "git_dir", None) or ctx.root
+        at = resolve(git_dir, commit.group(1))
+        known = subprocess.run(["git", "cat-file", "-e", f"{at}^{{commit}}"], cwd=git_dir,
+                               capture_output=True).returncode == 0
         for inp in CI_ZONE_JOB_INPUTS:
-            then = subprocess.run(["git", "show", f"{resolve(git_dir, commit.group(1))}:{inp}"], cwd=git_dir,
-                                  capture_output=True, text=True)
+            then = subprocess.run(["git", "show", f"{at}:{inp}"], cwd=git_dir, capture_output=True, text=True)
             now = ctx.root / inp
-            if then.returncode != 0 or not now.is_file():
+            if then.returncode != 0 and known and now.is_file():
+                changed.append(f"{inp} (new since that run)")
+            elif then.returncode != 0 or not now.is_file():
                 changed.append(f"{inp} (not comparable here)")
             elif inp.endswith(".yml"):  # the job's own steps, not the workflow's comments or other jobs
                 if _zone_job_steps(then.stdout) != _zone_job_steps(now.read_text(encoding="utf-8")):
@@ -1396,7 +1442,9 @@ def _ci_zone_record(ctx, rel: str):
     fail_if(problems, "the box run of sequencer-zone-v040")
     return [f"{rel}: CI's check step on the record: standalone and vote facts ok; steps "
             f"{', '.join(names)} each exit 0 at {commit.group(1) if commit else '?'}; the job's {len(runs)} run steps "
-            f"among the README's commands ({len(setup)} setup steps of the runner not run: the box has what they install)",
+            f"among the README's commands ({len(setup)} setup steps of the runner not run: the box has what they install"
+            + (f"; {len(cache)} cache key step{'s' if len(cache) != 1 else ''} not run: a box run builds" if cache else "")
+            + ")",
             "LIMIT: the job's inputs changed since that run: " + (", ".join(changed) if changed else "none")
             + " (a change needs the run again before the record stands for this tree)"]
 

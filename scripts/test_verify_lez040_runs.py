@@ -969,6 +969,43 @@ class Lez040SeqAttestTamperTests(unittest.TestCase):
                                           "ferrata_consumer\t41a36bdf"), "is not docs/image-ids.md's v0.4.0 id")
 
 
+class CacheSaveStepTests(unittest.TestCase):
+    """lez040-run-ci and the built-artifact cache: a step that saves to GitHub's cache (actions/cache/save) is skipped
+    when its artifact was restored; that step alone may be `skipped`, every other step must succeed."""
+
+    def test_the_save_steps_of_this_trees_jobs(self):
+        from verifylib import checks_lez040_runs as R
+        wf = (ROOT / ".github/workflows/sequencer.yml").read_text(encoding="utf-8")
+        for job in ("sequencer-zone-v040", "sequencer-attest-v040", "sequencer-roundtrip-v040"):
+            with self.subTest(job=job):
+                saves = R._cache_save_steps(wf, job)
+                steps = R._workflow_steps(wf, job)
+                self.assertTrue(saves, job)
+                self.assertEqual({i for i, w in enumerate(steps) if w and w[0].startswith("Save ")}, saves)
+        self.assertEqual(len(R._cache_save_steps(wf, "sequencer-roundtrip-v040")), 2)  # the tools and the bundle
+
+    def test_only_a_save_step_may_be_skipped(self):
+        from verifylib import checks_lez040_runs as R
+        save = "        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4\n"
+        wf = ("jobs:\n  j:\n    runs-on: x\n    steps:\n"
+              "      - name: Save it\n        run: make  # a step named like a save that runs a command\n"
+              "      - name: Save it\n        if: steps.a-cache.outputs.cache-hit != 'true'\n" + save +
+              "      - name: Restore it\n        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4\n"
+              "      - name: Save the build\n        run: make again\n"
+              "      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4\n")
+        saves = R._cache_save_steps(wf, "j")
+        self.assertEqual(saves, {1, 4})  # by position: the second "Save it" and the unnamed save
+        steps = [{"name": "Save it", "conclusion": "success"}, {"name": "Save it", "conclusion": "skipped"},
+                 {"name": "Restore it", "conclusion": "success"}, {"name": "Save the build", "conclusion": "success"},
+                 {"name": "Run actions/cache/save@0057852b", "conclusion": "skipped"}]
+        self.assertEqual(R._step_conclusions(steps, saves), [])
+        for i, conclusion in ((0, "skipped"), (2, "skipped"), (3, "skipped"), (1, "failure"), (1, "cancelled"),
+                              (4, "failure")):
+            with self.subTest(step=i, conclusion=conclusion):
+                bad = [dict(s, conclusion=conclusion) if j == i else s for j, s in enumerate(steps)]
+                self.assertTrue(R._step_conclusions(bad, saves), bad)
+
+
 class Lez040CiGatesTamperTests(unittest.TestCase):
     """lez040-ci-gates: a v0.4.0 job runs without continue-on-error only on a recorded passing run of it whose tree has
     this tree's inputs of the job. With every job shown (continue-on-error) it passes; a job that gates on GitHub's run
@@ -1077,7 +1114,10 @@ class Lez040CiGatesTamperTests(unittest.TestCase):
         self.assertEqual(len(problems), min(int(head.group(1)), 20), r.lines)
         shape = re.compile(r"\.github/workflows/(ci|sequencer)\.yml: ([a-z0-9-]+) gates, but no recorded run of '([^']+)' "
                            r"passed on a tree with this tree's files and the job's steps: (.+)")
-        changed = re.compile(r"\S+: \d+ file\(s\) a job may read changed since [0-9a-f]{8} \(")
+        # (the files the job reads changed since the run, or the job's own steps did: either way the tree changed what
+        # the job does, and its runs of record are older than that change)
+        changed = re.compile(r"\S+: (?:\d+ file\(s\) a job may read changed since [0-9a-f]{8} \(|the job's steps \(or a "
+                             r"job its code parses\) changed since [0-9a-f]{8}$)")
         for ln in problems:
             with self.subTest(problem=ln[:120]):
                 m = shape.fullmatch(ln)

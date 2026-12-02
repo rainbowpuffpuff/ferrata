@@ -135,6 +135,34 @@ stage_build() {
   STEP_LOG="$OUT/build.log"
   say "== build (started $(date -u +%Y-%m-%dT%H:%M:%SZ)); $CARGO_BUILD_JOBS build jobs"
   run_logged "vault: libraries and build" bash -c 'cd "$1/vault" && { [ -d lib/risc0-ethereum ] || forge install --no-git foundry-rs/forge-std@v1.10.0 OpenZeppelin/openzeppelin-contracts@v5.4.0 risc0/risc0-ethereum@v3.1.0; } && python3 -I "$1/scripts/vault_libs.py" check && forge build' _ "$REPO"
+  local vars zone_msgs="$T/ci_zone-build.jsonl" lez_msgs="$T/lez-build.jsonl"
+  # In GitHub's jobs: the build (the tools, LEZ's standalone sequencer, the circuits, cargo's messages) restored from
+  # GitHub's cache when the copy's stamp names this job's key (scripts/ci/artifact_cache.py roundtrip-<tag>-build: every
+  # file of the trees built here, the upstream trees, the toolchains, RISC Zero's homes, the system, the CPU, the
+  # environment) and its SHA-256; both native-code checks then run again on the restored build's own cargo messages.
+  # Otherwise built, then packed and stamped for the cache. The vault above is built either way.
+  local art="roundtrip-$LEZ_TAG-build" art_keys="${FERRATA_ARTIFACT_KEYS:-$BESIDE/tmp/artifact-keys}"
+  local art_file="$BESIDE/tmp/artifact-roundtrip-$LEZ_TAG-build.tar"
+  if [ -f "$art_keys/$art.key" ] \
+       && python3 -I "$REPO/scripts/ci/artifact_cache.py" restore "$art" "$art_file" 2>&1 | tee -a "$STEP_LOG"; then
+    vars="$(python3 -I "$REPO/scripts/fetch_native.py" env 2>> "$STEP_LOG")" || die "scripts/fetch_native.py env failed (build.log)"
+    eval "$vars"
+    rm -rf "$TOOLS" "$T/bin" "$T/xdg-cache" "$zone_msgs" "$lez_msgs"
+    tar -xf "$art_file" -C "$T"
+    ( cd "$T" && sha256sum -c --quiet build-artifacts.sha256 ) >> "$STEP_LOG" 2>&1 \
+      || die "the restored build fails its build-artifacts.sha256 (build.log)"
+    say "build: restored, not built (key $(cat "$art_keys/$art.key")); its files:"
+    tee -a "$STEP_LOG" < "$T/build-artifacts.sha256"
+    cp "$art_file.json" "$OUT/build-cache.json"
+    run_logged "checkpoint: ci_zone linked native code only from the checked archives, on the restored build's cargo messages (fetch_native.py check-build)" \
+      python3 -I "$REPO/scripts/fetch_native.py" check-build "$zone_msgs" --target-dir "$REPO/checkpoint/target"
+    run_logged "the sequencer, crown-driver and cli linked native code only from the checked archives, on the restored build's cargo messages (fetch_native.py check-build)" \
+      python3 -I "$REPO/scripts/fetch_native.py" check-build "$lez_msgs" --target-dir "$TGT"
+    STEP_LOG="$LOG"
+    ( cd "$TOOLS" && sha256sum ./* ) > "$OUT/tools.sha256"
+    say "build took $(minutes)"
+    return 0
+  fi
   run_logged "bridge: the release guest (guest Rust 1.88.0) and ferrata-e2e" \
     bash -c 'cd "$1/bridge" && env -u RISC0_HOME cargo build --release --locked -p methods && env -u RISC0_HOME cargo build --release --locked -p ferrata-e2e' _ "$REPO"
   run_logged "checkpoint: the rule (B) guest (guest Rust 1.88.0)" \
@@ -142,10 +170,8 @@ stage_build() {
   # The native archives that LEZ's crates link (rapidsnark, the Logos Blockchain circuits): fetched once and checked
   # against scripts/native-deps.json, as e2e/ci/run.sh does, instead of the build scripts' own unchecked downloads;
   # after each build, fetch_native.py check-build reads cargo's JSON messages: nothing else was linked.
-  local vars
   vars="$(python3 -I "$REPO/scripts/fetch_native.py" env 2>> "$STEP_LOG")" || die "scripts/fetch_native.py env failed (build.log)"
   eval "$vars"
-  local zone_msgs="$T/ci_zone-build.jsonl" lez_msgs="$T/lez-build.jsonl"
   rm -f "$zone_msgs" "$lez_msgs"
   run_logged "checkpoint: ci_zone (Rust 1.98.1)" \
     bash -c 'cd "$1/checkpoint/fidelity" && cargo +1.98.1 build --release --locked --bin ci_zone --message-format=json-render-diagnostics > "$2"' _ "$REPO" "$zone_msgs"
@@ -174,6 +200,15 @@ stage_build() {
   done
   STEP_LOG="$LOG"
   ( cd "$TOOLS" && sha256sum ./* ) > "$OUT/tools.sha256"
+  if [ -f "$art_keys/$art.key" ]; then
+    local live=(tools bin ci_zone-build.jsonl lez-build.jsonl)
+    [ -d "$T/xdg-cache" ] && live+=(xdg-cache)
+    ( cd "$T" && find "${live[@]}" -type f | LC_ALL=C sort | tr '\n' '\0' | xargs -0 sha256sum ) > "$T/build-artifacts.sha256"
+    rm -f "$art_file"
+    tar -C "$T" --sort=name --owner=0 --group=0 --numeric-owner -cf "$art_file" "${live[@]}" build-artifacts.sha256
+    python3 -I "$REPO/scripts/ci/artifact_cache.py" stamp "$art" "$art_file" | tee -a "$LOG"
+    cp "$art_file.json" "$OUT/build-cache.json"
+  fi
   say "build took $(minutes)"
 }
 
