@@ -73,9 +73,9 @@ The exit status is 0 only when every gate passes; the network must not be moved 
                    v0.4.1's programs on v0.4.1, and the deploy scripts refuse a program over LEZ v0.4.1's loader caps
                    (LEZ #1165) before anything is planned or paid (lez/scripts/load-limits.py, deploy-programs.sh and
                    deploy-extra-programs.sh, run)
-  host-binaries    --art DIR: a v0.4.1 clients' build record (cli/results/v041-box-builds-*/SHA256SUMS,
-                   lez/results/v0.4.1/host-binaries.sha256) does not exist yet: the gate FAILs naming what is missing
-                   and never passes on v0.4.0's record
+  host-binaries    --art DIR: as the v0.4.0 form, against the v0.4.1 build records (cli/results/v041-box-builds-*/
+                   SHA256SUMS, the last of them for the record checks, and lez/results/v0.4.1/host-binaries.sha256);
+                   never passes on v0.4.0's record, and fails naming the record when none is committed
   bridge-binaries  as the v0.4.0 form (tag-independent: ADR 0067 keeps the block layout, so the bridge's binaries and
                    the checkpoint guests stay the post-F-1 v0.4.0 ones)
   rule-b-accepted  as the v0.4.0 form (tag-independent: the record is history; it re-checks the seals of the very
@@ -1412,8 +1412,9 @@ def gate_web(root, a, tag="v0.4.0"):
 # are the v0.4.0 ones unchanged.
 
 V041_IDS = "lez/results/v0.4.1/ids-v0.4.1.tsv"
-# A LEZ v0.4.1 clients' build record, when the redeploy makes one: the v0.4.0 records above are not v0.4.1's (a build
-# against another LEZ is another set of binaries). None is committed yet, so the gate fails naming what is missing.
+# The LEZ v0.4.1 clients' build records (cli/results/v041-box-builds-1 and -2, 2 December 2026): the v0.4.0 records
+# above are not v0.4.1's (a build against another LEZ is another set of binaries). Without one the gate fails naming
+# what is missing.
 V041_HOST_RECORDS = ("cli/results/v041-box-builds-*/SHA256SUMS", "lez/results/v0.4.1/host-binaries.sha256")
 
 
@@ -1433,9 +1434,9 @@ def gate_host_binaries_041(root, a):
     """The v0.4.1 form: the staged binaries must be builds a committed v0.4.1 record names, and (once the redeploy
     has made a clients' record) that record's own checks — its steps (V041_BUILD_STEPS, its script's own: the host
     binaries' `hosts` among them), its archive's commit, its build.sh, internal review C-8 and the release-journal
-    test, exactly as the v0.4.0 gate reads v040-box-builds-4 — must pass on it. No
-    v0.4.1 record exists yet, so the gate FAILs (or is NOT CHECKED without --art) naming what is missing; a v0.4.0
-    record never stands for v0.4.1's builds."""
+    test, exactly as the v0.4.0 gate reads v040-box-builds-4 — must pass on it. Without a clients' record the gate
+    FAILs (or is NOT CHECKED without --art) naming what is missing; a v0.4.0 record never stands for v0.4.1's
+    builds."""
     records = v041_host_records(root)
     # by the record's number (v041-box-builds-10 after -9), the last of several taken, as the v0.4.0 gate takes -4
     clients = sorted(glob.glob(os.path.join(root, V041_HOST_RECORDS[0])),
