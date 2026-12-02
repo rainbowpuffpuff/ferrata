@@ -1332,12 +1332,16 @@ class Lez040CiGatesTamperTests(unittest.TestCase):
     def test_audit_cases_refuse_the_gate(self):
         """The gate audit's cases: a workflow-wide env added, a job's continue-on-error an expression, a job listed as
         failed then passed, a comment line inside a run block changed: each refuses the gate."""
-        guests_flag = "    timeout-minutes: 90\n    continue-on-error: true\n"
+        # anchored to the job: lez-041-guests (the v0.4.1 port's twin) carries the same two lines, and the case must
+        # change lez-040-guests's flag, not another job's
+        guests_flag = ("  lez-040-guests:\n    needs: changes\n    if: needs.changes.outputs.heavy == 'true'\n"
+                       "    runs-on: ubuntu-latest\n    timeout-minutes: 90\n    continue-on-error: true\n")
         cases = {
             "workflow env": lambda root: (self._box(root, "lez-040-guests exit 0"), _replace(
                 root / ".github/workflows/ci.yml", "\nenv:\n", "\nenv:\n  RUSTFLAGS: -Dwarnings\n")),
             "expression flag": lambda root: _replace(root / ".github/workflows/ci.yml", guests_flag,
-                                                     "    timeout-minutes: 90\n    continue-on-error: ${{ false }}\n"),
+                                                     guests_flag.replace("continue-on-error: true",
+                                                                         "continue-on-error: ${{ false }}")),
             "duplicate lines": lambda root: self._box(root, "lez-040-guests exit 1\nlez-040-guests exit 0"),
         }
         for label, edit in cases.items():
