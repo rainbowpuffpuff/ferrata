@@ -1,0 +1,14 @@
+{
+ "artifact": "attest-v0.4.0-build",
+ "built": {
+  "attempt": "1",
+  "commit": "f078d04030084523bf8a0166d57f9ce8e50a8980",
+  "job": "sequencer-attest-v040",
+  "ref": "refs/heads/lez-040-next",
+  "run": "46887990993",
+  "time": "2026-12-02T13:50:37Z"
+ },
+ "bytes": 148121600,
+ "key": "attest-v0.4.0-build-d911cb13a3a3e069e82ce83ddb6583bdbd0e835dc19f33351be0bb277d0d5429",
+ "sha256": "5d9909d8559cbf2915a7822b1ab86787f84e26ca8a2b0248f1928d9d02dbe645"
+}

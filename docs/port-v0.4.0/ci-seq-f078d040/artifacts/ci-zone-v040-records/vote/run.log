@@ -1,0 +1,40 @@
+[11:10:12] node up: {"cryptarchia_info":{"lib":"99e4fdba361357efe9db02962ac49157c7aebfc1d73fbbf403ca70cf381d0f5b","lib_slot":0,"tip":"99e4fdba361357efe9db02962ac49157c7aebfc1d73fbbf403ca70cf381d0f5b","slot":0,"height":0,"state":"Bootstrapping"},"phase":"InitialBlockDownload"}
+[11:10:12] seq-0 set up: channel key 27dd4a49fccd3aefdc3359be9fdfa28d6b584688a4c25d57c80c4a7ed40d43f1; Creating the channel stakes that key at genesis.
+[11:10:12] seq-1 set up: channel key d5b2b3f1cb8a518bef8c20342aaca7579b50284f0e5dd8ff64659336ca624520; Pass that key to `stake --sequencer-key`.
+[11:10:12] seq-2 set up: channel key fd21f195db55a195fdc66cafbbf3db721efe19dd64d563685d6b77dee239293b; Pass that key to `stake --sequencer-key`.
+[11:10:12] seq-3 set up: channel key baf3bfa3c265b82381005d60701f011a6a51bfd24b56873050b2fbe9872351e0; Pass that key to `stake --sequencer-key`.
+[11:10:27] channel created by seq-0 (one key, its own genesis stake): 1 0 2592800; height 2
+[11:10:27] published test accounts: Public/7VDm7YRPvimbZgCzuFqCGf6RwPsTV3XY5W9DzT71oain Public/6AtC7ekAeMXh9QgiBoUnsb69SVEnCy9DMhCy4nmJDbkh
+[11:10:58] seq-1's key staked: Staking 149 from 7VDm7YRPvimbZgCzuFqCGf6RwPsTV3XY5W9DzT71oain into 9eBHGUoKnHztvvMsVK9v1os9V9z28i3w51ycbp5Pkvw5: c850539303aa9fb91dd255337f1088dd73f91c588e59ecf1cd11aeaebc1468ee
+[11:11:28] seq-2's key staked: Staking 149 from 6AtC7ekAeMXh9QgiBoUnsb69SVEnCy9DMhCy4nmJDbkh into 9oUQuL5Am2m56eTqHGKgGebBQsSyzNonksEY4xaDd1Wf: 3a934cda94f1635eddd6b74cae77ec9d37e97cc514ffb7cd9a9b8c8d14b1bff1
+[11:11:59] seq-3's key staked: Staking 149 from 7VDm7YRPvimbZgCzuFqCGf6RwPsTV3XY5W9DzT71oain into CLgwpgjzHuTmnjUUhQVEUdZrYcyjF2eBokBbQC4NJTBn: 5028a3748b1034135b52c87d6b5d5dacf14cc8d1a0889a4bc9484b68ce402242
+[11:11:59] the channel accredits four keys 0 s after the last stake; heights 11/11/11/
+[11:11:59] posting timeframe in force: 60 slots; the three owners vote for 90
+[11:12:30] vote 1: 1 of the 3 accredited keys these params need have voted for them
+[11:13:02] vote 2: 2 of the 3 accredited keys these params need have voted for them
+[11:13:35] vote 3: The channel params are now ChannelParams { minimum_sequencer_stake: 149, posting_timeframe: 90, posting_timeout: 25, max_block_size: 1048576, finality_depth: 35 }, by this vote or others that landed first
+[11:13:37] the Bedrock channel's posting timeframe is 90, 0 s after the third vote
+[11:14:38] unstake of baf3bfa3c265b823… to Public/DkbcF5hPCAC7HPZWMB1VtGJAjFWmfjvu2daKL5FqETjW landed at node height 63 (finality_depth 35): Releasing 149 to DkbcF5hPCAC7HPZWMB1VtGJAjFWmfjvu2daKL5FqETjW: 078313e2afe4ce63604843f81a584e1e2d2cec0dc1b5fd269c3469317a12b1c5
+[11:14:58] the channel dropped the key: 3 keys, node height 68, 51 s after the unstake
+[11:19:54] the stake (149) was paid to Public/DkbcF5hPCAC7HPZWMB1VtGJAjFWmfjvu2daKL5FqETjW at node height 137, 347 s after the unstake
+[11:19:54] vote done
+[14:05:27] node up: {"cryptarchia_info":{"lib":"99e4fdba361357efe9db02962ac49157c7aebfc1d73fbbf403ca70cf381d0f5b","lib_slot":0,"tip":"99e4fdba361357efe9db02962ac49157c7aebfc1d73fbbf403ca70cf381d0f5b","slot":0,"height":0,"state":"Bootstrapping"},"phase":"InitialBlockDownload"}
+[14:05:27] seq-0 set up: channel key 5d4da5cc52275dcec49a12ba43d1c378d49932546816ede6deeb3a521296122e; Creating the channel stakes that key at genesis.
+[14:05:27] seq-1 set up: channel key 28e443b664366559c3b02685d09a2505e46df3c93efc57f8d9a90ed7e232e8be; Pass that key to `stake --sequencer-key`.
+[14:05:27] seq-2 set up: channel key ba2b94e4884e2a6b7cf5ac1b68852171e640e7e3ec66917a7793928392b46e55; Pass that key to `stake --sequencer-key`.
+[14:05:27] seq-3 set up: channel key a65aba028907e41ff7d8069d287aa2953af014aefa3f8c45d39d8e0d4d3f22d5; Pass that key to `stake --sequencer-key`.
+[14:05:44] channel created by seq-0 (one key, its own genesis stake): 1 0 2681829; height 2
+[14:05:44] published test accounts: Public/7VDm7YRPvimbZgCzuFqCGf6RwPsTV3XY5W9DzT71oain Public/6AtC7ekAeMXh9QgiBoUnsb69SVEnCy9DMhCy4nmJDbkh
+[14:06:14] seq-1's key staked: Staking 149 from 7VDm7YRPvimbZgCzuFqCGf6RwPsTV3XY5W9DzT71oain into Ad6w6PPvivuoDNVzbWusC9k29FV7x74aGrjhiuyJqfbJ: 888b1ea4185a61befea477ca684484b91077a013ed230e7c56e500a903b31202
+[14:10:45] seq-2's key staked: Staking 149 from 6AtC7ekAeMXh9QgiBoUnsb69SVEnCy9DMhCy4nmJDbkh into GZjffvAT5Hr9ac4vCNYRtXK3BJ5fydDk2N4tC8ysxpCa: 724621b71e62a2c76ea59b8fe54057cfc71e88343be447be00fbc9d3e88b7b97
+[14:11:15] seq-3's key staked: Staking 149 from 7VDm7YRPvimbZgCzuFqCGf6RwPsTV3XY5W9DzT71oain into EqMXHPLMVkQiTdxKMDvpFMzwU1LmxQ5K1TnaFxnijcqo: b46112b3598654277c00eded76e9aa4e6e79c2b70844ddf7524272ac5a640bbd
+[14:11:25] the channel accredits four keys 10 s after the last stake; heights 28/29/28/28
+[14:11:25] posting timeframe in force: 60 slots; the three owners vote for 90
+[14:11:56] vote 1: 1 of the 3 accredited keys these params need have voted for them
+[14:12:28] vote 2: 2 of the 3 accredited keys these params need have voted for them
+[14:13:00] vote 3: The channel params are now ChannelParams { minimum_sequencer_stake: 149, posting_timeframe: 90, posting_timeout: 25, max_block_size: 1048576, finality_depth: 35 }, by this vote or others that landed first
+[14:14:53] the Bedrock channel's posting timeframe is 90, 111 s after the third vote
+[14:15:53] unstake of a65aba028907e41f… to Public/7X7WEM5Nj82vnUmPeWJBmMRazGKneqbZiPgFtEVxiaFi landed at node height 149 (finality_depth 35): Releasing 149 to 7X7WEM5Nj82vnUmPeWJBmMRazGKneqbZiPgFtEVxiaFi: 159ee3640a982a40dac85b2b08ec3734dcb9ef6681ada966de48fbbb911ec525
+[14:15:54] the channel dropped the key: 3 keys, node height 149, 31 s after the unstake
+[14:20:28] the stake (149) was paid to Public/7X7WEM5Nj82vnUmPeWJBmMRazGKneqbZiPgFtEVxiaFi at node height 218, 305 s after the unstake
+[14:20:28] vote done

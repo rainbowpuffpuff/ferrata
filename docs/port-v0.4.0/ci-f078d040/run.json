@@ -1,0 +1,4784 @@
+{
+ "repository": "rainbowpuffpuff/ferrata",
+ "run": {
+  "id": 46888000080,
+  "name": "ci",
+  "event": "push",
+  "head_branch": "lez-040-next",
+  "head_sha": "f078d04030084523bf8a0166d57f9ce8e50a8980",
+  "status": "completed",
+  "conclusion": "failure",
+  "run_attempt": 1,
+  "created_at": "2026-12-02T13:06:38Z",
+  "run_started_at": "2026-12-02T13:06:38Z",
+  "updated_at": "2026-12-02T14:28:07Z",
+  "html_url": "https://github.com/rainbowpuffpuff/ferrata/actions/runs/46888000080"
+ },
+ "jobs": [
+  {
+   "id": 143484150294,
+   "name": "admin",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-02T13:06:41Z",
+   "completed_at": "2026-12-02T13:06:53Z",
+   "head_sha": "f078d04030084523bf8a0166d57f9ce8e50a8980",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 3,
+     "name": "The admin view's self-test",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 6,
+     "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 7,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success"
+    }
+   ]
+  },
+  {
+   "id": 143484149653,
+   "name": "changes",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-02T13:06:41Z",
+   "completed_at": "2026-12-02T13:06:55Z",
+   "head_sha": "f078d04030084523bf8a0166d57f9ce8e50a8980",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 2,
+     "name": "Every job on a push to main or of a tag, and on a manual run",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 3,
+     "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 4,
+     "name": "Run dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 8,
+     "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 9,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success"
+    }
+   ]
+  },
+  {
+   "id": 143484150162,
+   "name": "deps",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-02T13:06:41Z",
+   "completed_at": "2026-12-02T13:09:37Z",
+   "head_sha": "f078d04030084523bf8a0166d57f9ce8e50a8980",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 3,
+     "name": "Run dtolnay/rust-toolchain@2b28c52cef68d77e9a4de0b428559db37728c04f",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 4,
+     "name": "Rust 1.98.1 (cargo metadata of LEZ's workspaces)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 5,
+     "name": "cargo-deny 0.20.2, its release asset checked",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 6,
+     "name": "Cache the upstream sources (LEZ v0.4.0-rc1 1806e87, Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 7,
+     "name": "Fetch the upstream sources",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 8,
+     "name": "Licences, bans and sources over every workspace; the root, cli and lez checked, not skipped",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 9,
+     "name": "fuzz/programs-lez040's wire manifests are lez/wire's and lez/bridge-wire's as v0.4.0 selects them",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 10,
+     "name": "Advisories against the per-workspace baseline (reported, not blocking)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 19,
+     "name": "Post Cache the upstream sources (LEZ v0.4.0-rc1 1806e87, Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 20,
+     "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 21,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success"
+    }
+   ]
+  },
+  {
+   "id": 143484149587,
+   "name": "idl",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-02T13:06:41Z",
+   "completed_at": "2026-12-02T13:06:52Z",
+   "head_sha": "f078d04030084523bf8a0166d57f9ce8e50a8980",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 3,
+     "name": "The IDL alone decodes every committed borsh vector of both programs",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 6,
+     "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 7,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success"
+    }
+   ]
+  },
+  {
+   "id": 143484149996,
+   "name": "image-ids",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-02T13:06:41Z",
+   "completed_at": "2026-12-02T13:06:54Z",
+   "head_sha": "f078d04030084523bf8a0166d57f9ce8e50a8980",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 3,
+     "name": "docs/image-ids.md names each program once; verify-sepolia and compare_ids resolve the right row",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 6,
+     "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 7,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success"
+    }
+   ]
+  },
+  {
+   "id": 143484323902,
+   "name": "lez-040 (harness-1)",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-02T13:52:10Z",
+   "completed_at": "2026-12-02T14:08:29Z",
+   "head_sha": "f078d04030084523bf8a0166d57f9ce8e50a8980",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 3,
+     "name": "Check the LEZ shard map (scripts/ci/check-lez-shards.py)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 4,
+     "name": "Free disk space",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 5,
+     "name": "Run dtolnay/rust-toolchain@2b28c52cef68d77e9a4de0b428559db37728c04f",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 6,
+     "name": "Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 7,
+     "name": "Rust 1.98.1 (LEZ v0.4.0's toolchain, as its release candidates')",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 8,
+     "name": "Cache RISC Zero's toolchains",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 9,
+     "name": "RISC Zero toolchains (rzup; r0vm 3.1.0 beside 3.0.5 in the LEZ home)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 10,
+     "name": "Cache the upstream sources (LEZ v0.4.0-rc1 1806e87 to v0.4.0 a255b42, Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 11,
+     "name": "Fetch the upstream sources (LEZ v0.4.0 among them)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 12,
+     "name": "Run foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 13,
+     "name": "Cache the vault's libraries",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 14,
+     "name": "Libraries (the privacy suite's Ethereum half)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 15,
+     "name": "Build on LEZ v0.4.0 (shard harness-1 and the guests)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 16,
+     "name": "The LEZ suites on LEZ v0.4.0, dev mode (shard harness-1)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 17,
+     "name": "The updater's sequencer backend on LEZ v0.4.0 (day1.rs's loader path, catalogue C2)",
+     "status": "completed",
+     "conclusion": "skipped"
+    },
+    {
+     "number": 29,
+     "name": "Post Cache the vault's libraries",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 30,
+     "name": "Post Run foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 31,
+     "name": "Post Cache the upstream sources (LEZ v0.4.0-rc1 1806e87 to v0.4.0 a255b42, Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 32,
+     "name": "Post Cache RISC Zero's toolchains",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 33,
+     "name": "Post Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 34,
+     "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 35,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success"
+    }
+   ],
+   "log": "logs/lez-040__harness-1_.log.gz"
+  },
+  {
+   "id": 143484323903,
+   "name": "lez-040 (harness-2)",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-02T13:11:39Z",
+   "completed_at": "2026-12-02T13:33:06Z",
+   "head_sha": "f078d04030084523bf8a0166d57f9ce8e50a8980",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 3,
+     "name": "Check the LEZ shard map (scripts/ci/check-lez-shards.py)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 4,
+     "name": "Free disk space",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 5,
+     "name": "Run dtolnay/rust-toolchain@2b28c52cef68d77e9a4de0b428559db37728c04f",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 6,
+     "name": "Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 7,
+     "name": "Rust 1.98.1 (LEZ v0.4.0's toolchain, as its release candidates')",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 8,
+     "name": "Cache RISC Zero's toolchains",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 9,
+     "name": "RISC Zero toolchains (rzup; r0vm 3.1.0 beside 3.0.5 in the LEZ home)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 10,
+     "name": "Cache the upstream sources (LEZ v0.4.0-rc1 1806e87 to v0.4.0 a255b42, Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 11,
+     "name": "Fetch the upstream sources (LEZ v0.4.0 among them)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 12,
+     "name": "Run foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 13,
+     "name": "Cache the vault's libraries",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 14,
+     "name": "Libraries (the privacy suite's Ethereum half)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 15,
+     "name": "Build on LEZ v0.4.0 (shard harness-2 and the guests)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 16,
+     "name": "The LEZ suites on LEZ v0.4.0, dev mode (shard harness-2)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 17,
+     "name": "The updater's sequencer backend on LEZ v0.4.0 (day1.rs's loader path, catalogue C2)",
+     "status": "completed",
+     "conclusion": "skipped"
+    },
+    {
+     "number": 29,
+     "name": "Post Cache the vault's libraries",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 30,
+     "name": "Post Run foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 31,
+     "name": "Post Cache the upstream sources (LEZ v0.4.0-rc1 1806e87 to v0.4.0 a255b42, Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 32,
+     "name": "Post Cache RISC Zero's toolchains",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 33,
+     "name": "Post Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 34,
+     "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 35,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success"
+    }
+   ],
+   "log": "logs/lez-040__harness-2_.log.gz"
+  },
+  {
+   "id": 143484323832,
+   "name": "lez-040 (harness-3)",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-02T13:09:39Z",
+   "completed_at": "2026-12-02T13:32:25Z",
+   "head_sha": "f078d04030084523bf8a0166d57f9ce8e50a8980",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 3,
+     "name": "Check the LEZ shard map (scripts/ci/check-lez-shards.py)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 4,
+     "name": "Free disk space",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 5,
+     "name": "Run dtolnay/rust-toolchain@2b28c52cef68d77e9a4de0b428559db37728c04f",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 6,
+     "name": "Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 7,
+     "name": "Rust 1.98.1 (LEZ v0.4.0's toolchain, as its release candidates')",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 8,
+     "name": "Cache RISC Zero's toolchains",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 9,
+     "name": "RISC Zero toolchains (rzup; r0vm 3.1.0 beside 3.0.5 in the LEZ home)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 10,
+     "name": "Cache the upstream sources (LEZ v0.4.0-rc1 1806e87 to v0.4.0 a255b42, Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 11,
+     "name": "Fetch the upstream sources (LEZ v0.4.0 among them)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 12,
+     "name": "Run foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 13,
+     "name": "Cache the vault's libraries",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 14,
+     "name": "Libraries (the privacy suite's Ethereum half)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 15,
+     "name": "Build on LEZ v0.4.0 (shard harness-3 and the guests)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 16,
+     "name": "The LEZ suites on LEZ v0.4.0, dev mode (shard harness-3)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 17,
+     "name": "The updater's sequencer backend on LEZ v0.4.0 (day1.rs's loader path, catalogue C2)",
+     "status": "completed",
+     "conclusion": "skipped"
+    },
+    {
+     "number": 29,
+     "name": "Post Cache the vault's libraries",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 30,
+     "name": "Post Run foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 31,
+     "name": "Post Cache the upstream sources (LEZ v0.4.0-rc1 1806e87 to v0.4.0 a255b42, Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 32,
+     "name": "Post Cache RISC Zero's toolchains",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 33,
+     "name": "Post Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 34,
+     "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 35,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success"
+    }
+   ],
+   "log": "logs/lez-040__harness-3_.log.gz"
+  },
+  {
+   "id": 143484323845,
+   "name": "lez-040 (harness-4)",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-02T13:12:37Z",
+   "completed_at": "2026-12-02T13:32:03Z",
+   "head_sha": "f078d04030084523bf8a0166d57f9ce8e50a8980",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 3,
+     "name": "Check the LEZ shard map (scripts/ci/check-lez-shards.py)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 4,
+     "name": "Free disk space",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 5,
+     "name": "Run dtolnay/rust-toolchain@2b28c52cef68d77e9a4de0b428559db37728c04f",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 6,
+     "name": "Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 7,
+     "name": "Rust 1.98.1 (LEZ v0.4.0's toolchain, as its release candidates')",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 8,
+     "name": "Cache RISC Zero's toolchains",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 9,
+     "name": "RISC Zero toolchains (rzup; r0vm 3.1.0 beside 3.0.5 in the LEZ home)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 10,
+     "name": "Cache the upstream sources (LEZ v0.4.0-rc1 1806e87 to v0.4.0 a255b42, Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 11,
+     "name": "Fetch the upstream sources (LEZ v0.4.0 among them)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 12,
+     "name": "Run foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 13,
+     "name": "Cache the vault's libraries",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 14,
+     "name": "Libraries (the privacy suite's Ethereum half)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 15,
+     "name": "Build on LEZ v0.4.0 (shard harness-4 and the guests)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 16,
+     "name": "The LEZ suites on LEZ v0.4.0, dev mode (shard harness-4)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 17,
+     "name": "The updater's sequencer backend on LEZ v0.4.0 (day1.rs's loader path, catalogue C2)",
+     "status": "completed",
+     "conclusion": "skipped"
+    },
+    {
+     "number": 29,
+     "name": "Post Cache the vault's libraries",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 30,
+     "name": "Post Run foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 31,
+     "name": "Post Cache the upstream sources (LEZ v0.4.0-rc1 1806e87 to v0.4.0 a255b42, Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 32,
+     "name": "Post Cache RISC Zero's toolchains",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 33,
+     "name": "Post Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 34,
+     "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 35,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success"
+    }
+   ],
+   "log": "logs/lez-040__harness-4_.log.gz"
+  },
+  {
+   "id": 143484323835,
+   "name": "lez-040 (updater-gate)",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-02T13:14:40Z",
+   "completed_at": "2026-12-02T13:55:21Z",
+   "head_sha": "f078d04030084523bf8a0166d57f9ce8e50a8980",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 3,
+     "name": "Check the LEZ shard map (scripts/ci/check-lez-shards.py)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 4,
+     "name": "Free disk space",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 5,
+     "name": "Run dtolnay/rust-toolchain@2b28c52cef68d77e9a4de0b428559db37728c04f",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 6,
+     "name": "Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 7,
+     "name": "Rust 1.98.1 (LEZ v0.4.0's toolchain, as its release candidates')",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 8,
+     "name": "Cache RISC Zero's toolchains",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 9,
+     "name": "RISC Zero toolchains (rzup; r0vm 3.1.0 beside 3.0.5 in the LEZ home)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 10,
+     "name": "Cache the upstream sources (LEZ v0.4.0-rc1 1806e87 to v0.4.0 a255b42, Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 11,
+     "name": "Fetch the upstream sources (LEZ v0.4.0 among them)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 12,
+     "name": "Run foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 13,
+     "name": "Cache the vault's libraries",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 14,
+     "name": "Libraries (the privacy suite's Ethereum half)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 15,
+     "name": "Build on LEZ v0.4.0 (shard updater-gate and the guests)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 16,
+     "name": "The LEZ suites on LEZ v0.4.0, dev mode (shard updater-gate)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 17,
+     "name": "The updater's sequencer backend on LEZ v0.4.0 (day1.rs's loader path, catalogue C2)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 29,
+     "name": "Post Cache the vault's libraries",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 30,
+     "name": "Post Run foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 31,
+     "name": "Post Cache the upstream sources (LEZ v0.4.0-rc1 1806e87 to v0.4.0 a255b42, Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 32,
+     "name": "Post Cache RISC Zero's toolchains",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 33,
+     "name": "Post Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 34,
+     "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 35,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success"
+    }
+   ],
+   "log": "logs/lez-040__updater-gate_.log.gz"
+  },
+  {
+   "id": 143484323770,
+   "name": "lez-040 (updater-privacy)",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-02T13:16:08Z",
+   "completed_at": "2026-12-02T13:43:05Z",
+   "head_sha": "f078d04030084523bf8a0166d57f9ce8e50a8980",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 3,
+     "name": "Check the LEZ shard map (scripts/ci/check-lez-shards.py)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 4,
+     "name": "Free disk space",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 5,
+     "name": "Run dtolnay/rust-toolchain@2b28c52cef68d77e9a4de0b428559db37728c04f",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 6,
+     "name": "Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 7,
+     "name": "Rust 1.98.1 (LEZ v0.4.0's toolchain, as its release candidates')",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 8,
+     "name": "Cache RISC Zero's toolchains",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 9,
+     "name": "RISC Zero toolchains (rzup; r0vm 3.1.0 beside 3.0.5 in the LEZ home)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 10,
+     "name": "Cache the upstream sources (LEZ v0.4.0-rc1 1806e87 to v0.4.0 a255b42, Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 11,
+     "name": "Fetch the upstream sources (LEZ v0.4.0 among them)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 12,
+     "name": "Run foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 13,
+     "name": "Cache the vault's libraries",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 14,
+     "name": "Libraries (the privacy suite's Ethereum half)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 15,
+     "name": "Build on LEZ v0.4.0 (shard updater-privacy and the guests)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 16,
+     "name": "The LEZ suites on LEZ v0.4.0, dev mode (shard updater-privacy)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 17,
+     "name": "The v0.4.0 transactions' layout, on the run's own data (each collector field its decoded bytes; every varying byte in a named field)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 29,
+     "name": "Post Cache the vault's libraries",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 30,
+     "name": "Post Run foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 31,
+     "name": "Post Cache the upstream sources (LEZ v0.4.0-rc1 1806e87 to v0.4.0 a255b42, Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 32,
+     "name": "Post Cache RISC Zero's toolchains",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 33,
+     "name": "Post Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 34,
+     "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 35,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success"
+    }
+   ],
+   "log": "logs/lez-040__updater-privacy_.log.gz"
+  },
+  {
+   "id": 143484323542,
+   "name": "lez-040-guests",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-02T13:11:56Z",
+   "completed_at": "2026-12-02T13:42:03Z",
+   "head_sha": "f078d04030084523bf8a0166d57f9ce8e50a8980",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 3,
+     "name": "Free disk space",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 4,
+     "name": "Run dtolnay/rust-toolchain@2b28c52cef68d77e9a4de0b428559db37728c04f",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 5,
+     "name": "Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 6,
+     "name": "Rust 1.98.1 (LEZ v0.4.0's toolchain)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 7,
+     "name": "Cache RISC Zero's toolchains",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 8,
+     "name": "RISC Zero toolchains (rzup)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 9,
+     "name": "Cache the upstream sources (LEZ v0.4.0-rc1 1806e87 to v0.4.0 a255b42, Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 10,
+     "name": "Fetch the upstream sources",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 11,
+     "name": "The lez/ guests on LEZ v0.4.0 and their image ids",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 12,
+     "name": "The image ids as recorded (lez/results/v0.4.0/ids-v0.4.0.tsv)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 13,
+     "name": "checkpoint-core's v0.4.0 parser against LEZ v0.4.0's decoder (checkpoint/fidelity-lez-0-4-0)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 23,
+     "name": "Post Cache the upstream sources (LEZ v0.4.0-rc1 1806e87 to v0.4.0 a255b42, Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 24,
+     "name": "Post Cache RISC Zero's toolchains",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 25,
+     "name": "Post Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 26,
+     "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 27,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success"
+    }
+   ],
+   "log": "logs/lez-040-guests.log.gz"
+  },
+  {
+   "id": 143484323784,
+   "name": "lez-041 (harness-1)",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-02T13:07:11Z",
+   "completed_at": "2026-12-02T13:30:22Z",
+   "head_sha": "f078d04030084523bf8a0166d57f9ce8e50a8980",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 3,
+     "name": "Check the LEZ shard map (scripts/ci/check-lez-shards.py)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 4,
+     "name": "Free disk space",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 5,
+     "name": "Run dtolnay/rust-toolchain@2b28c52cef68d77e9a4de0b428559db37728c04f",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 6,
+     "name": "Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 7,
+     "name": "Rust 1.98.1 (LEZ v0.4.1's toolchain, as v0.4.0's)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 8,
+     "name": "Cache RISC Zero's toolchains",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 9,
+     "name": "RISC Zero toolchains (rzup; r0vm 3.1.0 beside 3.0.5 in the LEZ home)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 10,
+     "name": "Cache the upstream sources (LEZ v0.4.0-rc1 1806e87 to v0.4.1 3478211, Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 11,
+     "name": "Fetch the upstream sources (LEZ v0.4.1 among them)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 12,
+     "name": "Run foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 13,
+     "name": "Cache the vault's libraries",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 14,
+     "name": "Libraries (the privacy suite's Ethereum half)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 15,
+     "name": "Build on LEZ v0.4.1 (shard harness-1 and the guests)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 16,
+     "name": "The LEZ suites on LEZ v0.4.1, dev mode (shard harness-1)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 17,
+     "name": "The updater's sequencer backend on LEZ v0.4.1 (day1.rs's loader path)",
+     "status": "completed",
+     "conclusion": "skipped"
+    },
+    {
+     "number": 29,
+     "name": "Post Cache the vault's libraries",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 30,
+     "name": "Post Run foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 31,
+     "name": "Post Cache the upstream sources (LEZ v0.4.0-rc1 1806e87 to v0.4.1 3478211, Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 32,
+     "name": "Post Cache RISC Zero's toolchains",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 33,
+     "name": "Post Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 34,
+     "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 35,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success"
+    }
+   ]
+  },
+  {
+   "id": 143484323976,
+   "name": "lez-041 (harness-2)",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-02T13:53:41Z",
+   "completed_at": "2026-12-02T14:09:11Z",
+   "head_sha": "f078d04030084523bf8a0166d57f9ce8e50a8980",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 3,
+     "name": "Check the LEZ shard map (scripts/ci/check-lez-shards.py)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 4,
+     "name": "Free disk space",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 5,
+     "name": "Run dtolnay/rust-toolchain@2b28c52cef68d77e9a4de0b428559db37728c04f",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 6,
+     "name": "Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 7,
+     "name": "Rust 1.98.1 (LEZ v0.4.1's toolchain, as v0.4.0's)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 8,
+     "name": "Cache RISC Zero's toolchains",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 9,
+     "name": "RISC Zero toolchains (rzup; r0vm 3.1.0 beside 3.0.5 in the LEZ home)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 10,
+     "name": "Cache the upstream sources (LEZ v0.4.0-rc1 1806e87 to v0.4.1 3478211, Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 11,
+     "name": "Fetch the upstream sources (LEZ v0.4.1 among them)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 12,
+     "name": "Run foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 13,
+     "name": "Cache the vault's libraries",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 14,
+     "name": "Libraries (the privacy suite's Ethereum half)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 15,
+     "name": "Build on LEZ v0.4.1 (shard harness-2 and the guests)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 16,
+     "name": "The LEZ suites on LEZ v0.4.1, dev mode (shard harness-2)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 17,
+     "name": "The updater's sequencer backend on LEZ v0.4.1 (day1.rs's loader path)",
+     "status": "completed",
+     "conclusion": "skipped"
+    },
+    {
+     "number": 29,
+     "name": "Post Cache the vault's libraries",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 30,
+     "name": "Post Run foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 31,
+     "name": "Post Cache the upstream sources (LEZ v0.4.0-rc1 1806e87 to v0.4.1 3478211, Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 32,
+     "name": "Post Cache RISC Zero's toolchains",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 33,
+     "name": "Post Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 34,
+     "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 35,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success"
+    }
+   ]
+  },
+  {
+   "id": 143484323846,
+   "name": "lez-041 (harness-3)",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-02T13:31:22Z",
+   "completed_at": "2026-12-02T13:53:50Z",
+   "head_sha": "f078d04030084523bf8a0166d57f9ce8e50a8980",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 3,
+     "name": "Check the LEZ shard map (scripts/ci/check-lez-shards.py)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 4,
+     "name": "Free disk space",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 5,
+     "name": "Run dtolnay/rust-toolchain@2b28c52cef68d77e9a4de0b428559db37728c04f",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 6,
+     "name": "Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 7,
+     "name": "Rust 1.98.1 (LEZ v0.4.1's toolchain, as v0.4.0's)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 8,
+     "name": "Cache RISC Zero's toolchains",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 9,
+     "name": "RISC Zero toolchains (rzup; r0vm 3.1.0 beside 3.0.5 in the LEZ home)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 10,
+     "name": "Cache the upstream sources (LEZ v0.4.0-rc1 1806e87 to v0.4.1 3478211, Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 11,
+     "name": "Fetch the upstream sources (LEZ v0.4.1 among them)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 12,
+     "name": "Run foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 13,
+     "name": "Cache the vault's libraries",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 14,
+     "name": "Libraries (the privacy suite's Ethereum half)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 15,
+     "name": "Build on LEZ v0.4.1 (shard harness-3 and the guests)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 16,
+     "name": "The LEZ suites on LEZ v0.4.1, dev mode (shard harness-3)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 17,
+     "name": "The updater's sequencer backend on LEZ v0.4.1 (day1.rs's loader path)",
+     "status": "completed",
+     "conclusion": "skipped"
+    },
+    {
+     "number": 29,
+     "name": "Post Cache the vault's libraries",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 30,
+     "name": "Post Run foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 31,
+     "name": "Post Cache the upstream sources (LEZ v0.4.0-rc1 1806e87 to v0.4.1 3478211, Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 32,
+     "name": "Post Cache RISC Zero's toolchains",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 33,
+     "name": "Post Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 34,
+     "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 35,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success"
+    }
+   ]
+  },
+  {
+   "id": 143484323915,
+   "name": "lez-041 (harness-4)",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-02T13:30:39Z",
+   "completed_at": "2026-12-02T13:52:08Z",
+   "head_sha": "f078d04030084523bf8a0166d57f9ce8e50a8980",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 3,
+     "name": "Check the LEZ shard map (scripts/ci/check-lez-shards.py)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 4,
+     "name": "Free disk space",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 5,
+     "name": "Run dtolnay/rust-toolchain@2b28c52cef68d77e9a4de0b428559db37728c04f",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 6,
+     "name": "Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 7,
+     "name": "Rust 1.98.1 (LEZ v0.4.1's toolchain, as v0.4.0's)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 8,
+     "name": "Cache RISC Zero's toolchains",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 9,
+     "name": "RISC Zero toolchains (rzup; r0vm 3.1.0 beside 3.0.5 in the LEZ home)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 10,
+     "name": "Cache the upstream sources (LEZ v0.4.0-rc1 1806e87 to v0.4.1 3478211, Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 11,
+     "name": "Fetch the upstream sources (LEZ v0.4.1 among them)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 12,
+     "name": "Run foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 13,
+     "name": "Cache the vault's libraries",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 14,
+     "name": "Libraries (the privacy suite's Ethereum half)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 15,
+     "name": "Build on LEZ v0.4.1 (shard harness-4 and the guests)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 16,
+     "name": "The LEZ suites on LEZ v0.4.1, dev mode (shard harness-4)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 17,
+     "name": "The updater's sequencer backend on LEZ v0.4.1 (day1.rs's loader path)",
+     "status": "completed",
+     "conclusion": "skipped"
+    },
+    {
+     "number": 29,
+     "name": "Post Cache the vault's libraries",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 30,
+     "name": "Post Run foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 31,
+     "name": "Post Cache the upstream sources (LEZ v0.4.0-rc1 1806e87 to v0.4.1 3478211, Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 32,
+     "name": "Post Cache RISC Zero's toolchains",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 33,
+     "name": "Post Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 34,
+     "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 35,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success"
+    }
+   ]
+  },
+  {
+   "id": 143484324072,
+   "name": "lez-041 (updater-gate)",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-02T13:47:22Z",
+   "completed_at": "2026-12-02T14:28:07Z",
+   "head_sha": "f078d04030084523bf8a0166d57f9ce8e50a8980",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 3,
+     "name": "Check the LEZ shard map (scripts/ci/check-lez-shards.py)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 4,
+     "name": "Free disk space",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 5,
+     "name": "Run dtolnay/rust-toolchain@2b28c52cef68d77e9a4de0b428559db37728c04f",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 6,
+     "name": "Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 7,
+     "name": "Rust 1.98.1 (LEZ v0.4.1's toolchain, as v0.4.0's)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 8,
+     "name": "Cache RISC Zero's toolchains",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 9,
+     "name": "RISC Zero toolchains (rzup; r0vm 3.1.0 beside 3.0.5 in the LEZ home)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 10,
+     "name": "Cache the upstream sources (LEZ v0.4.0-rc1 1806e87 to v0.4.1 3478211, Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 11,
+     "name": "Fetch the upstream sources (LEZ v0.4.1 among them)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 12,
+     "name": "Run foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 13,
+     "name": "Cache the vault's libraries",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 14,
+     "name": "Libraries (the privacy suite's Ethereum half)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 15,
+     "name": "Build on LEZ v0.4.1 (shard updater-gate and the guests)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 16,
+     "name": "The LEZ suites on LEZ v0.4.1, dev mode (shard updater-gate)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 17,
+     "name": "The updater's sequencer backend on LEZ v0.4.1 (day1.rs's loader path)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 29,
+     "name": "Post Cache the vault's libraries",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 30,
+     "name": "Post Run foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 31,
+     "name": "Post Cache the upstream sources (LEZ v0.4.0-rc1 1806e87 to v0.4.1 3478211, Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 32,
+     "name": "Post Cache RISC Zero's toolchains",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 33,
+     "name": "Post Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 34,
+     "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 35,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success"
+    }
+   ]
+  },
+  {
+   "id": 143484323891,
+   "name": "lez-041 (updater-privacy)",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-02T13:06:58Z",
+   "completed_at": "2026-12-02T13:31:20Z",
+   "head_sha": "f078d04030084523bf8a0166d57f9ce8e50a8980",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 3,
+     "name": "Check the LEZ shard map (scripts/ci/check-lez-shards.py)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 4,
+     "name": "Free disk space",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 5,
+     "name": "Run dtolnay/rust-toolchain@2b28c52cef68d77e9a4de0b428559db37728c04f",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 6,
+     "name": "Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 7,
+     "name": "Rust 1.98.1 (LEZ v0.4.1's toolchain, as v0.4.0's)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 8,
+     "name": "Cache RISC Zero's toolchains",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 9,
+     "name": "RISC Zero toolchains (rzup; r0vm 3.1.0 beside 3.0.5 in the LEZ home)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 10,
+     "name": "Cache the upstream sources (LEZ v0.4.0-rc1 1806e87 to v0.4.1 3478211, Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 11,
+     "name": "Fetch the upstream sources (LEZ v0.4.1 among them)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 12,
+     "name": "Run foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 13,
+     "name": "Cache the vault's libraries",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 14,
+     "name": "Libraries (the privacy suite's Ethereum half)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 15,
+     "name": "Build on LEZ v0.4.1 (shard updater-privacy and the guests)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 16,
+     "name": "The LEZ suites on LEZ v0.4.1, dev mode (shard updater-privacy)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 17,
+     "name": "The v0.4.1 transactions' layout, on the run's own data (v0.4.0's checker, run on v0.4.1's transactions)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 29,
+     "name": "Post Cache the vault's libraries",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 30,
+     "name": "Post Run foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 31,
+     "name": "Post Cache the upstream sources (LEZ v0.4.0-rc1 1806e87 to v0.4.1 3478211, Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 32,
+     "name": "Post Cache RISC Zero's toolchains",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 33,
+     "name": "Post Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 34,
+     "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 35,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success"
+    }
+   ]
+  },
+  {
+   "id": 143484324168,
+   "name": "lez-041-guests",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-02T13:32:27Z",
+   "completed_at": "2026-12-02T14:22:50Z",
+   "head_sha": "f078d04030084523bf8a0166d57f9ce8e50a8980",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 3,
+     "name": "Free disk space",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 4,
+     "name": "Run dtolnay/rust-toolchain@2b28c52cef68d77e9a4de0b428559db37728c04f",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 5,
+     "name": "Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 6,
+     "name": "Rust 1.98.1 (LEZ v0.4.1's toolchain, as v0.4.0's)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 7,
+     "name": "Cache RISC Zero's toolchains",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 8,
+     "name": "RISC Zero toolchains (rzup)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 9,
+     "name": "Cache the upstream sources (LEZ v0.4.0-rc1 1806e87 to v0.4.1 3478211, Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 10,
+     "name": "Fetch the upstream sources",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 11,
+     "name": "The lez/ guests on LEZ v0.4.1 and their image ids",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 12,
+     "name": "The image ids as recorded (lez/results/v0.4.1/ids-v0.4.1.tsv)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 13,
+     "name": "checkpoint-core's v0.4.0 parser against LEZ v0.4.1's decoder (checkpoint/fidelity-lez-0-4-1)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 23,
+     "name": "Post Cache the upstream sources (LEZ v0.4.0-rc1 1806e87 to v0.4.1 3478211, Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 24,
+     "name": "Post Cache RISC Zero's toolchains",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 25,
+     "name": "Post Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 26,
+     "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 27,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success"
+    }
+   ]
+  },
+  {
+   "id": 143484324066,
+   "name": "lez-harness (harness-1)",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-02T13:43:07Z",
+   "completed_at": "2026-12-02T14:03:05Z",
+   "head_sha": "f078d04030084523bf8a0166d57f9ce8e50a8980",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 3,
+     "name": "Check the LEZ shard map (scripts/ci/check-lez-shards.py)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 4,
+     "name": "Free disk space",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 5,
+     "name": "Run dtolnay/rust-toolchain@2b28c52cef68d77e9a4de0b428559db37728c04f",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 6,
+     "name": "Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 7,
+     "name": "Rust 1.98.1 (LEZ v0.4.0-rc1's toolchain, lez/rust-toolchain.toml)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 8,
+     "name": "Cache RISC Zero's toolchains",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 9,
+     "name": "RISC Zero toolchains (rzup)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 10,
+     "name": "Cache the upstream sources (LEZ v0.4.0-rc1 1806e87, Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 11,
+     "name": "Fetch the upstream sources",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 12,
+     "name": "Run foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 13,
+     "name": "Cache the vault's libraries",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 14,
+     "name": "Libraries (the privacy suite's Ethereum half)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 15,
+     "name": "Build (shard harness-1 and the guests)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 16,
+     "name": "The LEZ suites, dev mode (shard harness-1)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 27,
+     "name": "Post Cache the vault's libraries",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 28,
+     "name": "Post Run foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 29,
+     "name": "Post Cache the upstream sources (LEZ v0.4.0-rc1 1806e87, Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 30,
+     "name": "Post Cache RISC Zero's toolchains",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 31,
+     "name": "Post Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 32,
+     "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 33,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success"
+    }
+   ]
+  },
+  {
+   "id": 143484324095,
+   "name": "lez-harness (harness-2)",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-02T13:17:58Z",
+   "completed_at": "2026-12-02T13:38:48Z",
+   "head_sha": "f078d04030084523bf8a0166d57f9ce8e50a8980",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 3,
+     "name": "Check the LEZ shard map (scripts/ci/check-lez-shards.py)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 4,
+     "name": "Free disk space",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 5,
+     "name": "Run dtolnay/rust-toolchain@2b28c52cef68d77e9a4de0b428559db37728c04f",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 6,
+     "name": "Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 7,
+     "name": "Rust 1.98.1 (LEZ v0.4.0-rc1's toolchain, lez/rust-toolchain.toml)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 8,
+     "name": "Cache RISC Zero's toolchains",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 9,
+     "name": "RISC Zero toolchains (rzup)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 10,
+     "name": "Cache the upstream sources (LEZ v0.4.0-rc1 1806e87, Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 11,
+     "name": "Fetch the upstream sources",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 12,
+     "name": "Run foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 13,
+     "name": "Cache the vault's libraries",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 14,
+     "name": "Libraries (the privacy suite's Ethereum half)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 15,
+     "name": "Build (shard harness-2 and the guests)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 16,
+     "name": "The LEZ suites, dev mode (shard harness-2)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 27,
+     "name": "Post Cache the vault's libraries",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 28,
+     "name": "Post Run foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 29,
+     "name": "Post Cache the upstream sources (LEZ v0.4.0-rc1 1806e87, Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 30,
+     "name": "Post Cache RISC Zero's toolchains",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 31,
+     "name": "Post Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 32,
+     "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 33,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success"
+    }
+   ]
+  },
+  {
+   "id": 143484324078,
+   "name": "lez-harness (harness-3)",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-02T13:14:54Z",
+   "completed_at": "2026-12-02T13:30:37Z",
+   "head_sha": "f078d04030084523bf8a0166d57f9ce8e50a8980",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 3,
+     "name": "Check the LEZ shard map (scripts/ci/check-lez-shards.py)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 4,
+     "name": "Free disk space",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 5,
+     "name": "Run dtolnay/rust-toolchain@2b28c52cef68d77e9a4de0b428559db37728c04f",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 6,
+     "name": "Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 7,
+     "name": "Rust 1.98.1 (LEZ v0.4.0-rc1's toolchain, lez/rust-toolchain.toml)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 8,
+     "name": "Cache RISC Zero's toolchains",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 9,
+     "name": "RISC Zero toolchains (rzup)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 10,
+     "name": "Cache the upstream sources (LEZ v0.4.0-rc1 1806e87, Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 11,
+     "name": "Fetch the upstream sources",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 12,
+     "name": "Run foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 13,
+     "name": "Cache the vault's libraries",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 14,
+     "name": "Libraries (the privacy suite's Ethereum half)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 15,
+     "name": "Build (shard harness-3 and the guests)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 16,
+     "name": "The LEZ suites, dev mode (shard harness-3)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 27,
+     "name": "Post Cache the vault's libraries",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 28,
+     "name": "Post Run foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 29,
+     "name": "Post Cache the upstream sources (LEZ v0.4.0-rc1 1806e87, Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 30,
+     "name": "Post Cache RISC Zero's toolchains",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 31,
+     "name": "Post Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 32,
+     "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 33,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success"
+    }
+   ]
+  },
+  {
+   "id": 143484324152,
+   "name": "lez-harness (harness-4)",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-02T13:38:50Z",
+   "completed_at": "2026-12-02T13:54:49Z",
+   "head_sha": "f078d04030084523bf8a0166d57f9ce8e50a8980",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 3,
+     "name": "Check the LEZ shard map (scripts/ci/check-lez-shards.py)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 4,
+     "name": "Free disk space",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 5,
+     "name": "Run dtolnay/rust-toolchain@2b28c52cef68d77e9a4de0b428559db37728c04f",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 6,
+     "name": "Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 7,
+     "name": "Rust 1.98.1 (LEZ v0.4.0-rc1's toolchain, lez/rust-toolchain.toml)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 8,
+     "name": "Cache RISC Zero's toolchains",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 9,
+     "name": "RISC Zero toolchains (rzup)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 10,
+     "name": "Cache the upstream sources (LEZ v0.4.0-rc1 1806e87, Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 11,
+     "name": "Fetch the upstream sources",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 12,
+     "name": "Run foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 13,
+     "name": "Cache the vault's libraries",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 14,
+     "name": "Libraries (the privacy suite's Ethereum half)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 15,
+     "name": "Build (shard harness-4 and the guests)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 16,
+     "name": "The LEZ suites, dev mode (shard harness-4)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 27,
+     "name": "Post Cache the vault's libraries",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 28,
+     "name": "Post Run foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 29,
+     "name": "Post Cache the upstream sources (LEZ v0.4.0-rc1 1806e87, Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 30,
+     "name": "Post Cache RISC Zero's toolchains",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 31,
+     "name": "Post Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 32,
+     "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 33,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success"
+    }
+   ]
+  },
+  {
+   "id": 143484324081,
+   "name": "lez-harness (updater-gate)",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-02T13:33:08Z",
+   "completed_at": "2026-12-02T14:09:17Z",
+   "head_sha": "f078d04030084523bf8a0166d57f9ce8e50a8980",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 3,
+     "name": "Check the LEZ shard map (scripts/ci/check-lez-shards.py)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 4,
+     "name": "Free disk space",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 5,
+     "name": "Run dtolnay/rust-toolchain@2b28c52cef68d77e9a4de0b428559db37728c04f",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 6,
+     "name": "Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 7,
+     "name": "Rust 1.98.1 (LEZ v0.4.0-rc1's toolchain, lez/rust-toolchain.toml)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 8,
+     "name": "Cache RISC Zero's toolchains",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 9,
+     "name": "RISC Zero toolchains (rzup)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 10,
+     "name": "Cache the upstream sources (LEZ v0.4.0-rc1 1806e87, Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 11,
+     "name": "Fetch the upstream sources",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 12,
+     "name": "Run foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 13,
+     "name": "Cache the vault's libraries",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 14,
+     "name": "Libraries (the privacy suite's Ethereum half)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 15,
+     "name": "Build (shard updater-gate and the guests)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 16,
+     "name": "The LEZ suites, dev mode (shard updater-gate)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 27,
+     "name": "Post Cache the vault's libraries",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 28,
+     "name": "Post Run foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 29,
+     "name": "Post Cache the upstream sources (LEZ v0.4.0-rc1 1806e87, Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 30,
+     "name": "Post Cache RISC Zero's toolchains",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 31,
+     "name": "Post Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 32,
+     "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 33,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success"
+    }
+   ]
+  },
+  {
+   "id": 143484324128,
+   "name": "lez-harness (updater-privacy)",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-02T13:42:05Z",
+   "completed_at": "2026-12-02T14:00:20Z",
+   "head_sha": "f078d04030084523bf8a0166d57f9ce8e50a8980",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 3,
+     "name": "Check the LEZ shard map (scripts/ci/check-lez-shards.py)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 4,
+     "name": "Free disk space",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 5,
+     "name": "Run dtolnay/rust-toolchain@2b28c52cef68d77e9a4de0b428559db37728c04f",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 6,
+     "name": "Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 7,
+     "name": "Rust 1.98.1 (LEZ v0.4.0-rc1's toolchain, lez/rust-toolchain.toml)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 8,
+     "name": "Cache RISC Zero's toolchains",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 9,
+     "name": "RISC Zero toolchains (rzup)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 10,
+     "name": "Cache the upstream sources (LEZ v0.4.0-rc1 1806e87, Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 11,
+     "name": "Fetch the upstream sources",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 12,
+     "name": "Run foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 13,
+     "name": "Cache the vault's libraries",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 14,
+     "name": "Libraries (the privacy suite's Ethereum half)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 15,
+     "name": "Build (shard updater-privacy and the guests)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 16,
+     "name": "The LEZ suites, dev mode (shard updater-privacy)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 27,
+     "name": "Post Cache the vault's libraries",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 28,
+     "name": "Post Run foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 29,
+     "name": "Post Cache the upstream sources (LEZ v0.4.0-rc1 1806e87, Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 30,
+     "name": "Post Cache RISC Zero's toolchains",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 31,
+     "name": "Post Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 32,
+     "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 33,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success"
+    }
+   ]
+  },
+  {
+   "id": 143484150049,
+   "name": "links",
+   "status": "completed",
+   "conclusion": "failure",
+   "started_at": "2026-12-02T13:06:41Z",
+   "completed_at": "2026-12-02T13:14:51Z",
+   "head_sha": "f078d04030084523bf8a0166d57f9ce8e50a8980",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 3,
+     "name": "Every relative link in README.md, docs/ and the READMEs elsewhere resolves to a tracked file",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 4,
+     "name": "The guides agree with the code (scripts/check-guides.py)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 5,
+     "name": "The guide checker's own tests (scripts/test_check_guides.py)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 6,
+     "name": "The decision log's form and references (scripts/check-decisions.py)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 7,
+     "name": "The decision checker's own tests (scripts/test_check_decisions.py)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 8,
+     "name": "The image-id tooling's tests (scripts/reproduce/test_image_id_tools.py)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 9,
+     "name": "The native archives' fetch and build check (scripts/test_fetch_native.py)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 10,
+     "name": "The release manifest and crate notices (scripts/test_release_manifest.py)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 11,
+     "name": "The release scripts end to end, with stubs (scripts/test_release_scripts.py)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 12,
+     "name": "The vault's pinned libraries (scripts/test_vault_libs.py)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 13,
+     "name": "The cargo-deny runner (scripts/test_deny_all.py)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 14,
+     "name": "The prover client under faults (deploy/testnet/tests/test_prover_client.py)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 15,
+     "name": "The live round trip's record, offline (scripts/test_verify_live_roundtrip.py)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 16,
+     "name": "The Sepolia fixture's Transfer selection, offline (lez/scripts/test_fetch_attest_fixture.py)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 17,
+     "name": "The LEZ tag selector, offline (lez/scripts/test_lez_select.py)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 18,
+     "name": "The guest-ids script's plan, offline (lez/scripts/test_guest_ids.py)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 19,
+     "name": "LEZ v0.4.1's loader caps, measured on synthetic guests, and the deploy scripts' guards (lez/scripts/test_load_limits.py, deploy/testnet/tests/test_load_limits_guard.py)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 20,
+     "name": "The documented performance figures recomputed from the committed records (scripts/test_perf_records.py)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 21,
+     "name": "The P.2 proof records and their image-id checks (bench/perf/test_summarize_proofs.py)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 22,
+     "name": "The gate scripts' copies, defaults and per-daemon lines (bench/perf/test_gate_scripts.py)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 23,
+     "name": "The P.4 hop proofs' records (bench/perf/test_summarize_p4_hops.py)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 24,
+     "name": "The live test-network record's figures and checks recomputed (modules/scripts/test_live_testnet.py)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 25,
+     "name": "The attestor's resources from a run's records (checkpoint/attestor/test_resources.py)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 26,
+     "name": "The zone scripts' tag facts and guards, and the v0.4.0 zone records' checker (checkpoint/attestor/test_zone_lib.py, test_zone_scripts.py, test_zone_inscriptions.py, test_check_zone_v040.py)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 27,
+     "name": "The audit scope's source inventory (scripts/test_audit_scope.py)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 28,
+     "name": "The gateway's gas-drop routes (deploy/testnet/tests/test_gateway_gasdrop.py)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 29,
+     "name": "A site deploy's plan and its all-or-nothing install (deploy/testnet/tests/test_site_delta.py)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 30,
+     "name": "The local server's host layout serves nothing outside its bundle (deploy/testnet/web/wallet/test/test_serve_site.py)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 31,
+     "name": "The live v0.4.0 browser runs' RPC hops stay on loopback whatever proxy is set (deploy/testnet/web/explorer/test/test_loopback_only.py)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 32,
+     "name": "lez-read's LEZ v0.4.0 decoder on vectors LEZ v0.4.0's crates made, its version probe, reads only (scripts/test_lez040_decode.py)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 33,
+     "name": "lez-read's LEZ v0.4.1 reading (v0.4.0's layouts, getZoneId) on vectors from v0.4.1's types, its probe, reads only (scripts/test_lez041_decode.py)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 34,
+     "name": "The modules' staging takes a LEZ tag, rc1 by default (modules/scripts/test_stage_tag.py)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 35,
+     "name": "The test network's further sequencer keys and t-of-n checkpoints (deploy/testnet/tests/test_zone_keys.py, test_checkpoint_attestors.py)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 36,
+     "name": "The bridge's start, the root importer's lock and the live round trip's shell, v0.4.0's and its v0.4.1 deltas' (deploy/testnet/tests/test_bridge_start.py, test_lez_import.py, test_live_roundtrip.py, test_live_roundtrip_v041.py)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 37,
+     "name": "The test network's LEZ tag selection, its block readers on v0.4.0 blocks, the bridge installer's pins, the gateway's methods, the site's config per tag, the v0.4.0 publisher pins and redeploy gates, the v0.4.1 redeploy's pins and gates and its host scripts' v0.4.1 paths, the web installer (deploy/testnet/tests/test_lez_tag.py, test_host_blocks.py, test_bridge_tag.py, test_gateway_tag.py, test_web_config.py, test_v040_pins.py, test_v041_pins.py, test_v041_gates.py, test_v041_install_paths.py, test_install_web.py)",
+     "status": "completed",
+     "conclusion": "failure"
+    },
+    {
+     "number": 38,
+     "name": "The host's status script on attest-monitor's status file (deploy/testnet/tests/test_status_attest.py)",
+     "status": "completed",
+     "conclusion": "skipped"
+    },
+    {
+     "number": 39,
+     "name": "The site archive packed from this tree (deploy/testnet/tests/test_pack_web.py)",
+     "status": "completed",
+     "conclusion": "skipped"
+    },
+    {
+     "number": 40,
+     "name": "The build page, built fresh and checked (site/test_site.py --skip-freshness)",
+     "status": "completed",
+     "conclusion": "skipped"
+    },
+    {
+     "number": 41,
+     "name": "The row-to-test map is consistent, and CI runs every test it says CI runs",
+     "status": "completed",
+     "conclusion": "skipped"
+    },
+    {
+     "number": 42,
+     "name": "The checks' own tests (scripts/ci/test_ci_model.py)",
+     "status": "completed",
+     "conclusion": "skipped"
+    },
+    {
+     "number": 43,
+     "name": "Every LEZ harness and updater test binary is covered by exactly one shard (scripts/ci/check-lez-shards.py)",
+     "status": "completed",
+     "conclusion": "skipped"
+    },
+    {
+     "number": 44,
+     "name": "The LEZ shard guard's own tests (scripts/ci/test_lez_shards.py)",
+     "status": "completed",
+     "conclusion": "skipped"
+    },
+    {
+     "number": 45,
+     "name": "Each cached artifact's key covers every input of its build (scripts/ci/test_artifact_cache.py)",
+     "status": "completed",
+     "conclusion": "skipped"
+    },
+    {
+     "number": 46,
+     "name": "The workflows read as yq reads them",
+     "status": "completed",
+     "conclusion": "skipped"
+    },
+    {
+     "number": 47,
+     "name": "The shell that runs on macOS is portable (scripts/ci/check-portable.py)",
+     "status": "completed",
+     "conclusion": "skipped"
+    },
+    {
+     "number": 48,
+     "name": "The sequencer job's record checks and path scrubbing (scripts/ci/test-sequencer-records.sh)",
+     "status": "completed",
+     "conclusion": "skipped"
+    },
+    {
+     "number": 49,
+     "name": "The code is marked unaudited / not for production until the audit reports are published",
+     "status": "completed",
+     "conclusion": "skipped"
+    },
+    {
+     "number": 98,
+     "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 99,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success"
+    }
+   ]
+  },
+  {
+   "id": 143484149654,
+   "name": "modules-resolve",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-02T13:06:42Z",
+   "completed_at": "2026-12-02T13:19:00Z",
+   "head_sha": "f078d04030084523bf8a0166d57f9ce8e50a8980",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 3,
+     "name": "Run dtolnay/rust-toolchain@2b28c52cef68d77e9a4de0b428559db37728c04f",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 4,
+     "name": "Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 5,
+     "name": "Rust 1.98.1 (LEZ v0.4.0-rc1's toolchain; ferrata_relayer_module, as modules/scripts/native.sh)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 6,
+     "name": "Cache the upstream sources (LEZ v0.4.0-rc1 1806e87, Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 7,
+     "name": "Fetch the upstream sources",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 8,
+     "name": "Every module's staged crate resolves with its committed Cargo.lock",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 9,
+     "name": "The attestor module's calls crate, all targets",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 10,
+     "name": "The monitor module's calls crate, all targets",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 11,
+     "name": "The relayer module's calls crate, all targets",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 12,
+     "name": "The attestation module's calls crate, all targets (including RFP-021 R.5 failing endpoints)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 13,
+     "name": "System libraries (libpcsclite for LEZ's wallet crates, protoc)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 14,
+     "name": "cli/'s library compiles as ferrata_relayer_module builds it (without lez-wallet)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 15,
+     "name": "The bridge module's calls crate, all targets (RFP-022 U.6's terminal session, U.9's endpoint switching)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 28,
+     "name": "Post Cache the upstream sources (LEZ v0.4.0-rc1 1806e87, Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 29,
+     "name": "Post Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 30,
+     "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 31,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success"
+    }
+   ]
+  },
+  {
+   "id": 143484149208,
+   "name": "monitor",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-02T13:06:41Z",
+   "completed_at": "2026-12-02T13:14:38Z",
+   "head_sha": "f078d04030084523bf8a0166d57f9ce8e50a8980",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 3,
+     "name": "Cache the upstream sources (LEZ v0.4.0-rc1 1806e87, Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 4,
+     "name": "Fetch the upstream sources (the attestation monitor's lee_core)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 5,
+     "name": "Run dtolnay/rust-toolchain@2b28c52cef68d77e9a4de0b428559db37728c04f",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 6,
+     "name": "Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 7,
+     "name": "Run foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 8,
+     "name": "Cache the vault's libraries",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 9,
+     "name": "Libraries",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 10,
+     "name": "The monitor's tests",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 11,
+     "name": "The watchers' rehearsal on anvil (monitor/tests/anvil-e2e.sh)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 12,
+     "name": "The watcher's sends through tx_sender_module, its fallback and gap fill (monitor/tests/logos-fallback.sh)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 13,
+     "name": "The attestation monitor's stall, weak-subjectivity and divergence tests",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 22,
+     "name": "Post Cache the vault's libraries",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 23,
+     "name": "Post Run foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 24,
+     "name": "Post Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 25,
+     "name": "Post Cache the upstream sources (LEZ v0.4.0-rc1 1806e87, Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 26,
+     "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 27,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success"
+    }
+   ]
+  },
+  {
+   "id": 143484323929,
+   "name": "msg",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-02T13:31:08Z",
+   "completed_at": "2026-12-02T13:47:19Z",
+   "head_sha": "f078d04030084523bf8a0166d57f9ce8e50a8980",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 3,
+     "name": "The JS library and CLI (offline CLI processes against loopback RPC stand-ins)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 4,
+     "name": "The web wallet's fee-payer line (the network's gas-drop relayer; RFP-022 U.5, Priv.7)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 5,
+     "name": "The mini-app's leak indicator names who pays a claim's LEZ fee (no relayer in the mini-app yet; RFP-022 U.5, Priv.7)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 6,
+     "name": "The web wallet's bridge tab in plain words (refusals by name, the cost before the signature)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 7,
+     "name": "The web wallet's LEZ v0.4.0 codec against vectors made by LEZ v0.4.0's own crates (rc3's lez.js unchanged)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 8,
+     "name": "The web wallet's LEZ v0.4.1 codec (the zone in every signed value; LEZ v0.4.1's known answers)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 9,
+     "name": "The web wallet's network choice (rc3 as today, v0.4.0 with lez040.js, read-only when unknown), stubbed RPC",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 10,
+     "name": "The explorer's LEZ v0.4.0 decoder and version choice on the same vectors (rc3's lez.js unchanged)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 11,
+     "name": "The explorer's LEZ v0.4.1 decoding (InitChannelParams' salt) and its getZoneId version choice, stubbed RPC",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 12,
+     "name": "rc3's explorer pages as before v0.4.0 (activity, registry, dead letters) and the wallet's private tab per version",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 13,
+     "name": "The IDLs are what idl/tools/msg_idl.py writes",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 14,
+     "name": "Free disk space",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 15,
+     "name": "Run dtolnay/rust-toolchain@2b28c52cef68d77e9a4de0b428559db37728c04f",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 16,
+     "name": "Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 17,
+     "name": "Rust 1.98.1 (lez/rust-toolchain.toml)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 18,
+     "name": "Cache RISC Zero's toolchains",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 19,
+     "name": "RISC Zero toolchains (rzup)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 20,
+     "name": "Cache the upstream sources (LEZ v0.4.0-rc1 1806e87, Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 21,
+     "name": "Fetch the upstream sources (the messages guests build against LEZ v0.4.0-rc3)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 22,
+     "name": "The wire crates (logic, the vectors the JS library shares, the IDL's vectors)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 23,
+     "name": "The attestation and bridge wire and vector tests",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 24,
+     "name": "Both programs in LEZ's state machine, dev mode",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 45,
+     "name": "Post Cache the upstream sources (LEZ v0.4.0-rc1 1806e87, Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 46,
+     "name": "Post Cache RISC Zero's toolchains",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 47,
+     "name": "Post Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 48,
+     "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 49,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success"
+    }
+   ]
+  },
+  {
+   "id": 143484323899,
+   "name": "names",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-02T13:32:05Z",
+   "completed_at": "2026-12-02T13:53:40Z",
+   "head_sha": "f078d04030084523bf8a0166d57f9ce8e50a8980",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 3,
+     "name": "Free disk space",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 4,
+     "name": "Run dtolnay/rust-toolchain@2b28c52cef68d77e9a4de0b428559db37728c04f",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 5,
+     "name": "Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 6,
+     "name": "Rust 1.98.1 (LEZ v0.4.0-rc1's toolchain, lez/rust-toolchain.toml)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 7,
+     "name": "Cache RISC Zero's toolchains",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 8,
+     "name": "RISC Zero toolchains (rzup)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 9,
+     "name": "Cache the upstream sources (LEZ v0.4.0-rc1 1806e87, Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 10,
+     "name": "Fetch the upstream sources",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 11,
+     "name": "Build (the names wire crate and suites, and the guests)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 12,
+     "name": "The names checks (wire, harness in dev mode, IDL, JS and CLI)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 21,
+     "name": "Post Cache the upstream sources (LEZ v0.4.0-rc1 1806e87, Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 22,
+     "name": "Post Cache RISC Zero's toolchains",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 23,
+     "name": "Post Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 24,
+     "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 25,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success"
+    }
+   ]
+  },
+  {
+   "id": 143484149937,
+   "name": "release-publish",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-02T13:06:41Z",
+   "completed_at": "2026-12-02T13:07:09Z",
+   "head_sha": "f078d04030084523bf8a0166d57f9ce8e50a8980",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 3,
+     "name": "The publish step, with a stub gh and no network",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 6,
+     "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 7,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success"
+    }
+   ]
+  },
+  {
+   "id": 143484323890,
+   "name": "roundtrip",
+   "status": "completed",
+   "conclusion": "failure",
+   "started_at": "2026-12-02T13:19:01Z",
+   "completed_at": "2026-12-02T14:02:00Z",
+   "head_sha": "f078d04030084523bf8a0166d57f9ce8e50a8980",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 3,
+     "name": "Free disk space (the LEZ and Logos Blockchain builds need about 20 GB)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 4,
+     "name": "System libraries (libpcsclite for LEZ's wallet crates, protoc)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 5,
+     "name": "Run dtolnay/rust-toolchain@2b28c52cef68d77e9a4de0b428559db37728c04f",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 6,
+     "name": "Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 7,
+     "name": "Rust 1.98.1 (LEZ v0.4.0-rc1's toolchain; cli/ and checkpoint/fidelity)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 8,
+     "name": "Run foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 9,
+     "name": "Cache RISC Zero's toolchains",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 10,
+     "name": "RISC Zero toolchains (rzup)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 11,
+     "name": "Cache the upstream sources (LEZ v0.4.0-rc1 1806e87, Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 12,
+     "name": "Fetch the upstream sources",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 13,
+     "name": "Cache the vault's libraries",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 14,
+     "name": "Cache the checked native archives (scripts/native-deps.json)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 15,
+     "name": "Build (vault, release and rule (B) guests, ci_zone, the test)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 16,
+     "name": "Round trip",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 17,
+     "name": "The ferrata tool's own end-to-end test (cli/tests/e2e.sh)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 18,
+     "name": "The relayer's tests (library, gas drop, the network's relayer); the burn-counter journal's (cli/src/burns.rs, RFP-022 R.7)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 19,
+     "name": "The chain service's endpoint checks (RFP-022 U.9)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 20,
+     "name": "The attestation CLI under a failing Ethereum endpoint and interruptions; a stale checkpoint as code 53 (RFP-021 R.5, U.5)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 21,
+     "name": "The CLI library, unfiltered, and ferrata-wallet",
+     "status": "completed",
+     "conclusion": "failure"
+    },
+    {
+     "number": 22,
+     "name": "The checkpoint core, attestor core and ferrata-attestor tests",
+     "status": "completed",
+     "conclusion": "skipped"
+    },
+    {
+     "number": 38,
+     "name": "Post Cache the checked native archives (scripts/native-deps.json)",
+     "status": "completed",
+     "conclusion": "skipped"
+    },
+    {
+     "number": 39,
+     "name": "Post Cache the vault's libraries",
+     "status": "completed",
+     "conclusion": "skipped"
+    },
+    {
+     "number": 40,
+     "name": "Post Cache the upstream sources (LEZ v0.4.0-rc1 1806e87, Logos Blockchain d480efc6)",
+     "status": "completed",
+     "conclusion": "skipped"
+    },
+    {
+     "number": 41,
+     "name": "Post Cache RISC Zero's toolchains",
+     "status": "completed",
+     "conclusion": "skipped"
+    },
+    {
+     "number": 42,
+     "name": "Post Run foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf",
+     "status": "completed",
+     "conclusion": "skipped"
+    },
+    {
+     "number": 43,
+     "name": "Post Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 44,
+     "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 45,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success"
+    }
+   ]
+  },
+  {
+   "id": 143484149618,
+   "name": "test",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-02T13:06:41Z",
+   "completed_at": "2026-12-02T13:12:35Z",
+   "head_sha": "f078d04030084523bf8a0166d57f9ce8e50a8980",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 3,
+     "name": "Run dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 4,
+     "name": "Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 5,
+     "name": "Run actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 6,
+     "name": "Fetch pinned spec vectors",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 7,
+     "name": "Vectors, Helios step-path oracle, adversarial suites, mainnet and Sepolia replays, end-to-end, nullifier demo",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 8,
+     "name": "Format",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 9,
+     "name": "Clippy",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 10,
+     "name": "Rust 1.85.0 (the root workspace's rust-version)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 11,
+     "name": "The root workspace builds with its declared minimum Rust",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 12,
+     "name": "no_std build for the RISC Zero guest ISA",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 22,
+     "name": "Post Run actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 23,
+     "name": "Post Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 24,
+     "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 25,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success"
+    }
+   ]
+  },
+  {
+   "id": 143484149595,
+   "name": "vault",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-02T13:06:41Z",
+   "completed_at": "2026-12-02T13:12:55Z",
+   "head_sha": "f078d04030084523bf8a0166d57f9ce8e50a8980",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 3,
+     "name": "Run foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 4,
+     "name": "Cache the vault's libraries",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 5,
+     "name": "Libraries",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 6,
+     "name": "The libraries are the trees vault/lib.lock pins (scripts/vault_libs.py)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 7,
+     "name": "The v2 verifier's libraries (bridge/evm-verify/foundry.lock)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 8,
+     "name": "forge test",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 9,
+     "name": "The v2 vault and RISC Zero verifier (bridge/evm-verify)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 10,
+     "name": "The admin actions from a terminal and the anvil scenario (vault/script/test-admin.sh)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 11,
+     "name": "The verifier check against fake wirings (vault/script/test-check-verifier-local.sh)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 12,
+     "name": "e2e/seqnet's vault deployment (e2e/seqnet/vault.sh, on anvil)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 13,
+     "name": "The privacy suite's vault half refuses missing data (vault/script/test-privacy-half.sh)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 14,
+     "name": "The Sepolia deploy tool's checks on a local anvil (scripts/test_deploy_sepolia.py)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 15,
+     "name": "The fork rehearsal's deploy driver on a local anvil (scripts/test_fork_deploy.py)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 16,
+     "name": "The v0.4.1 fork rehearsal's recipe, offline (scripts/test_fork_rehearsal_v041.py)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 30,
+     "name": "Post Cache the vault's libraries",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 31,
+     "name": "Post Run foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 32,
+     "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 33,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success"
+    }
+   ]
+  },
+  {
+   "id": 143484150050,
+   "name": "verify",
+   "status": "completed",
+   "conclusion": "failure",
+   "started_at": "2026-12-02T13:06:54Z",
+   "completed_at": "2026-12-02T13:31:06Z",
+   "head_sha": "f078d04030084523bf8a0166d57f9ce8e50a8980",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 3,
+     "name": "Run foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 4,
+     "name": "Cache the vault's libraries",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 5,
+     "name": "The vault built at its pinned libraries (unit-deploy-sepolia deploys it on anvil; without it, it runs no test)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 6,
+     "name": "Every offline check of the quick tier",
+     "status": "completed",
+     "conclusion": "failure"
+    },
+    {
+     "number": 7,
+     "name": "The tamper tests of every check family",
+     "status": "completed",
+     "conclusion": "skipped"
+    },
+    {
+     "number": 8,
+     "name": "The checks and their tests left the tree as they found it",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 14,
+     "name": "Post Cache the vault's libraries",
+     "status": "completed",
+     "conclusion": "skipped"
+    },
+    {
+     "number": 15,
+     "name": "Post Run foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf",
+     "status": "completed",
+     "conclusion": "skipped"
+    },
+    {
+     "number": 16,
+     "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 17,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success"
+    }
+   ]
+  },
+  {
+   "id": 143484150739,
+   "name": "witness-independence",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-02T13:06:41Z",
+   "completed_at": "2026-12-02T13:11:38Z",
+   "head_sha": "f078d04030084523bf8a0166d57f9ce8e50a8980",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 3,
+     "name": "Run dtolnay/rust-toolchain@2b28c52cef68d77e9a4de0b428559db37728c04f",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 4,
+     "name": "Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 5,
+     "name": "Cache RISC Zero's toolchains",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 6,
+     "name": "RISC Zero toolchains (rzup)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 7,
+     "name": "Cycle counts independent of the witness (release and claim guests)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 8,
+     "name": "The bridge core's tests",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 9,
+     "name": "The disclosure library, its command and the recorded replay (bridge/crates/ferrata-disclose)",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 16,
+     "name": "Post Cache RISC Zero's toolchains",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 17,
+     "name": "Post Run mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 18,
+     "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+     "status": "completed",
+     "conclusion": "success"
+    },
+    {
+     "number": 19,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success"
+    }
+   ]
+  }
+ ]
+}

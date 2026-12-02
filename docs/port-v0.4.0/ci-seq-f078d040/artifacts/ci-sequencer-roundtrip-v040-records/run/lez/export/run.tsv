@@ -1,0 +1,26 @@
+phase	step	tx_hash	block	position	status	exit	exec_gas	stor_gas	gas_limit	base_fee_exec	base_fee_stor	fee	payer_debit	block_txs	block_exec_gas	block_stor_gas	harness_exec_gas	harness_stor_gas	harness_result	note
+crown-a	deploy attest: WriteSegment 7 of 7 (18936 bytes)	2e87f289038512c2cfc0d07b82806ce0caed09dd17b6f4efb9da212886457cd5	3	0	applied	-	0	19661	10000000	8	8	157288	-	1	0	19661	-	-	-	-
+crown-a	deploy attest: WriteSegment 6 of 7 (98304 bytes)	710dfbe74ad6d48990a634f1ec9fdcff129d868958b15401416e367b5c4e3911	4	0	applied	-	18942	99028	10000000	8	8	943760	-	1	18942	99028	-	-	-	-
+crown-a	deploy attest: WriteSegment 5 of 7 (98304 bytes)	97c7fd12662c5cf5a7449c7a6792dcdd41356db80b6e38036254a758968475f7	5	0	applied	-	98342	99028	10000000	8	8	1578960	-	1	98342	99028	-	-	-	-
+crown-a	deploy attest: WriteSegment 4 of 7 (98304 bytes)	9ae22310501b0a430a7955171f37170990ce60b13a4548e5fc0f0567a5757abd	6	0	applied	-	98342	99028	10000000	8	8	1578960	-	1	98342	99028	-	-	-	-
+crown-a	deploy attest: WriteSegment 3 of 7 (98304 bytes)	fd699c2a1c9832967c6a0664a1dd415a2445306df389b806caddb16e92cc3dcf	7	0	applied	-	98342	99028	10000000	8	8	1578960	-	1	98342	99028	-	-	-	-
+crown-a	deploy attest: WriteSegment 2 of 7 (98304 bytes)	d80e7f76d277322b9031b07dcc297a01379d4c0beeb52516b56c53afc6b8af2c	8	0	applied	-	98342	99028	10000000	8	8	1578960	-	1	98342	99028	-	-	-	-
+crown-a	deploy attest: WriteSegment 1 of 7 (98304 bytes)	9969ad053ed10a6541e0e9965a595a8924d4e6b7d09b9ad6767fac42cd5ecb0d	9	0	applied	-	98342	99028	10000000	8	8	1578960	-	1	98342	99028	-	-	-	-
+crown-a	deploy attest: CreateHeader (immutable) at 684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF	f912e96c13cf9ea547083edac85f38c3f880870647e157858a035f864184d459	10	0	applied	-	608994	720	10000000	8	8	4877712	13873560	1	608994	720	-	-	-	payer_debit is for the whole deployment; its fees sum to 13873560
+crown-a	deploy bridge: WriteSegment 7 of 7 (24004 bytes)	9d2501ddd0c91a3c57afa68b9a8ca44ec049d9dd4286433716c96a541c1cdc48	11	0	applied	-	0	24696	10000000	8	8	197568	-	1	0	24696	-	-	-	-
+crown-a	deploy bridge: WriteSegment 6 of 7 (98304 bytes)	1c5549f95b5867f2d415193fa982e2fe4dee299a07f7bd14968f57c1c3b3ffbb	12	0	applied	-	24010	99028	10000000	8	8	984304	-	1	24010	99028	-	-	-	-
+crown-a	deploy bridge: WriteSegment 5 of 7 (98304 bytes)	55f72454c0dff2a74475fb590cc70440e19f9dea0a46556ce6ccd2f906ef8249	13	0	applied	-	98342	99028	10000000	8	8	1578960	-	1	98342	99028	-	-	-	-
+crown-a	deploy bridge: WriteSegment 4 of 7 (98304 bytes)	7756e8f1f9e0172054c3411ded8b23c62400e400b8ff55eba25352c5b87e2006	14	0	applied	-	98342	99028	10000000	8	8	1578960	-	1	98342	99028	-	-	-	-
+crown-a	deploy bridge: WriteSegment 3 of 7 (98304 bytes)	e087e98b3080852331f2def673de64394dbfd4c3b3403736e898c0043365619c	15	0	applied	-	98342	99028	10000000	8	8	1578960	-	1	98342	99028	-	-	-	-
+crown-a	deploy bridge: WriteSegment 2 of 7 (98304 bytes)	e911cbf4905695a1d0bcdf865f11d4a0f510d260e5eb844d35904602f73a17c0	16	0	applied	-	98342	99028	10000000	8	8	1578960	-	1	98342	99028	-	-	-	-
+crown-a	deploy bridge: WriteSegment 1 of 7 (98304 bytes)	16aa0fc47219f81db8a0cc248e525d26e94803f902e311cf53bca410e45347d9	17	0	applied	-	98342	99028	10000000	8	8	1578960	-	1	98342	99028	-	-	-	-
+crown-a	deploy bridge: CreateHeader (immutable) at FtiweXVVe2W4nhq9jEYUxLeekcPbs1JNQhp11Q5FiB2Z	aa3dceb3549c08d5b9e40a8101e3055a3ecb5be323d5c3ec0dc794c57e67458b	18	0	applied	-	614062	720	10000000	8	8	4918256	13994928	1	614062	720	-	-	-	payer_debit is for the whole deployment; its fees sum to 13994928
+crown-a	crown STAND-IN Init Init	a97539e02f8b7ad4e2e51beb99603051b25901f00c3783647ad725f3b8124fdd	19	0	applied	-	117636	1807	4000000	8	8	955544	955544	1	117636	1807	-	-	-	-
+crown-a	crown STAND-IN Init adopt 1/2	f1f547f09f7889b6653c66f2ae59f1b7553ffbec5281eb23543eb495bbe04676	20	0	applied	-	3396726	25022	4000000	8	8	27373984	27373984	1	3396726	25022	-	-	-	-
+crown-a	crown STAND-IN Init adopt 2/2	a874446650ba5aae76432e571d8039e39e2a09751484eda13349b7e62b6f979a	21	0	applied	-	3481335	25217	4000000	8	8	28052416	28052416	1	3481335	25217	-	-	-	-
+crown-b	stage 1 finality update (block 12257154) Open (step 1)	fa549252f9c4663e93654fe18d0eddcd21b338a39d029855b802361c644d4e64	29	0	applied	-	1997200	2391	4000000	8	8	15996728	15996728	1	1997200	2391	-	-	-	-
+crown-b	stage 1 finality update (block 12257154) Miller (step 2)	dd86a748d5b213bd0ca4dd8610c386c2d26e89e739da9457da5bc9c0983a183a	30	0	applied	-	3305354	441	4000000	8	8	26446360	26446360	1	3305354	441	-	-	-	-
+crown-b	stage 1 finality update (block 12257154) Finish (step 3)	532827e47a731df4955e5e51eae3ff6ac02e66e2fa9c48130e0a176507c461e1	31	0	applied	-	3721143	636	4000000	8	8	29774232	29774232	1	3721143	636	-	-	-	-
+crown-b	bridge Init (pairing: configId in the vault's slot 2)	871f5a6328d452702de3c5950972b47c7235cdb5b20e069cb246a5aa7ad3083a	32	0	applied	-	224325	3050	4000000	8	8	1819000	1819000	1	224325	3050	-	-	-	-
+crown-b	bridge Register ETH (registry entry, schedules 0 and 1, leaf count)	df0ddb245e2a99010b9e910a6575cf0743a004904f7671bc200f2413e25b0f4f	33	0	applied	-	464662	5461	4000000	8	8	3760984	3760984	1	464662	5461	-	-	-	-
+crown-b	bridge ImportRoot n=1 (stage 1, block 12257154)	a280f7b48e41e5fc32c1b53690925e5b82ca2bc693da95c50462919be39db0cb	34	0	applied	-	306879	3473	4000000	8	8	2482816	2482816	1	306879	3473	-	-	-	-

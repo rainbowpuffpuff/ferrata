@@ -1,0 +1,14 @@
+{
+ "artifact": "v040-tools",
+ "built": {
+  "attempt": "1",
+  "commit": "f078d04030084523bf8a0166d57f9ce8e50a8980",
+  "job": "sequencer-roundtrip-v040",
+  "ref": "refs/heads/lez-040-next",
+  "run": "46887990993",
+  "time": "2026-12-02T14:21:08Z"
+ },
+ "bytes": 206899200,
+ "key": "v040-tools-99213e5eaefeb40706e5a0da4d7b9d5425d4e745026f0975bd2b8ddd17a01967",
+ "sha256": "7da4a0b69dec4d73488f5061f5adaae7dda6aefc7720120e4ec15f95bf3e7b40"
+}
