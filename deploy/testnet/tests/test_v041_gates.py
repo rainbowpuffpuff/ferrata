@@ -273,13 +273,14 @@ class HostBinaries(Temporary):
             self.assertEqual(p.wait(timeout=300), 0)
         return h.hexdigest()
 
-    def record(self, t, art, commit=None, archive=None, steps=None):
+    def record(self, t, art, commit=None, archive=None, steps=None, drop_test=None):
         """A v0.4.1 clients' record in cli/results/v041-box-builds-1/build.sh's own format, naming the stand-ins:
         logs/steps.txt as that script's step lines end it (ALL PASSED), logs/info.log with its commit line, its
-        archive line and its build.sh sha256 line, logs/tests.log with the release-journal test passing, and both
-        records the gate reads (SHA256SUMS, lez/results/v0.4.1/host-binaries.sha256). The commit, the archive digest
-        and the script's sha256 are this tree's real values, so the checks that read them pass; the binaries are
-        stand-ins. `commit`, `archive` or `steps` override one part for the refusal cases."""
+        archive line and its build.sh sha256 line, logs/tests.log with the release-journal test and the relayer's
+        C-18 to C-22 tests passing, and both records the gate reads (SHA256SUMS,
+        lez/results/v0.4.1/host-binaries.sha256). The commit, the archive digest and the script's sha256 are this
+        tree's real values, so the checks that read them pass; the binaries are stand-ins. `commit`, `archive` or
+        `steps` override one part for the refusal cases; `drop_test` leaves that test out of the library session."""
         m = self.gates_module()
         head = commit or self.head()
         rec = t / "cli/results/v041-box-builds-1"
@@ -296,11 +297,14 @@ class HostBinaries(Temporary):
             # the info step ends with the host binaries' sha256s, as the script's own info.log does (the gate takes
             # host-binaries.sha256's lines for ferrata-day1 and ferrata-updater only where the last record names them)
             + "".join(f"{self.sha(art / b)}  {b}\n" for b in ("ferrata-day1", "ferrata-updater")))
+        lib = ["flow::tests::a_release_input_gets_its_journal_beside_it_as_the_rc3_build_writes_it",
+               *(name for _, name in m.RELAYER_FIX_TESTS)]
+        lib = [n for n in lib if n != drop_test]
         (rec / "logs/tests.log").write_text(
             "     Running unittests src/lib.rs (target/debug/deps/ferrata_cli-55fca00d458b6b03)\n\n"
-            "running 1 tests\n"
-            "test flow::tests::a_release_input_gets_its_journal_beside_it_as_the_rc3_build_writes_it ... ok\n\n"
-            "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.01s\n\n"
+            f"running {len(lib)} tests\n"
+            + "".join(f"test {n} ... ok\n" for n in lib) + "\n"
+            f"test result: ok. {len(lib)} passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.01s\n\n"
             "     Running tests/lez_version.rs (target/debug/deps/lez_version)\n\n"
             "test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s\n\n"
             "     Running tests/keys.rs (target/debug/deps/keys)\n\n"
@@ -462,6 +466,28 @@ class HostBinaries(Temporary):
             (ROOT / "cli/results/v041-box-builds-1/build.sh").read_text() + "# changed\n")
         _, g = self.gates(t, "--only", "host-binaries", "--art", str(art))
         self.assertIn("does not name the committed", g["host-binaries"][1])
+
+    def test_a_record_without_the_relayers_fixes_is_refused(self):
+        """The v0.4.1 record's library session must show each test internal review names for the relayer's C-18 to
+        C-22 passing, as the v0.4.0 gate requires of build-5 (the redeploy's relayer is this record's build): with one
+        left out the gate fails naming it, with all of them it says nothing of them (the stand-ins fail the checks
+        that run them); the committed v0.4.1 records have all ten."""
+        t = self.tree()
+        art = self.stand_ins(self.d / "art")
+        m = self.gates_module()
+        self.record(t, art)
+        _, g = self.gates(t, "--only", "host-binaries", "--art", str(art))
+        self.assertNotIn("C-18 to C-22", g["host-binaries"][1])
+        for fix, name in (m.RELAYER_FIX_TESTS[0], m.RELAYER_FIX_TESTS[-1]):
+            with self.subTest(left_out=name):
+                self.record(t, art, drop_test=name)
+                _, g = self.gates(t, "--only", "host-binaries", "--art", str(art))
+                self.assertEqual(g["host-binaries"][0], "FAIL")
+                self.assertIn(f"C-18 to C-22 tested and passing in its library session ({fix} {name})",
+                              g["host-binaries"][1])
+        for rec in ("cli/results/v041-box-builds-1", "cli/results/v041-box-builds-2"):
+            with self.subTest(record=rec):
+                self.assertIsNone(m.relayer_fixes_problem(str(ROOT), rec + "/SHA256SUMS"))
 
 
 class PostF1Rehearsal(Temporary):

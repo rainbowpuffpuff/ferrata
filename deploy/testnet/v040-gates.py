@@ -652,7 +652,8 @@ def chain_pin_problem(root, record=None):
 # those its reviews of the fixes added too. The gate's other checks would pass a record built before them
 # (v040-box-builds-4, at 9ee0aabd, has C-8): this one refuses it. It sees tests by name, so a later change inside an
 # existing test's body (as C-19's review made) is not seen; like the release-journal check it reads the record's log,
-# which a record written whole by hand could fake: it is a guard against a stale record.
+# which a record written whole by hand could fake: it is a guard against a stale record. The v0.4.1 gate holds the
+# last v0.4.1 clients' record to it too (the redeploy goes to v0.4.1, whose relayer is that record's).
 RELAYER_FIX_TESTS = (
     ("C-18", "relayerd::tests::a_release_is_booked_only_once_deep_and_one_reorganised_away_is_sent_again"),
     ("C-18", "relayerd::tests::an_aged_job_whose_transaction_is_out_keeps_its_record_and_its_place"),
@@ -667,10 +668,12 @@ RELAYER_FIX_TESTS = (
 )
 
 
-def relayer_fixes_problem(root):
-    """Whether the clients' build record's library test session shows the relayer's C-18 to C-22 tests passing."""
+def relayer_fixes_problem(root, record=None):
+    """Whether the clients' build record's library test session shows the relayer's C-18 to C-22 tests passing.
+    `record` (a SHA256SUMS path) names the build record checked; the committed v0.4.0 one is the default."""
+    test_log = os.path.join(os.path.dirname(record), "logs/tests.log") if record else FERRATA_TEST_LOG
     try:
-        log = read(root, FERRATA_TEST_LOG)
+        log = read(root, test_log)
     except FileNotFoundError:
         log = ""
     session = re.search(r"^\s*Running unittests src/lib\.rs[^\n]*\n(.*?)(?=^\s*Running |\Z)", log, re.M | re.S)
@@ -680,7 +683,7 @@ def relayer_fixes_problem(root):
     missing = [f"{fix} {name}" for fix, name in RELAYER_FIX_TESTS
                if not re.search(rf"^test {re.escape(name)} \.\.\. ok\s*$", body, re.M)]
     if missing or not passed:
-        return (f"{FERRATA_TEST_LOG} does not show the relayer's fixes of internal review C-18 to C-22 tested and "
+        return (f"{test_log} does not show the relayer's fixes of internal review C-18 to C-22 tested and "
                 f"passing in its library session ({'; '.join(missing) or 'the session did not pass'}): rebuild and record "
                 "the clients from a tree that has them")
     return None
@@ -1492,8 +1495,8 @@ def v041_host_records(root):
 def gate_host_binaries_041(root, a):
     """The v0.4.1 form: the staged binaries must be builds a committed v0.4.1 record names, and (once the redeploy
     has made a clients' record) that record's own checks — its steps (V041_BUILD_STEPS, its script's own: the host
-    binaries' `hosts` among them), its archive's commit, its build.sh, internal review C-8 and the release-journal
-    test, exactly as the v0.4.0 gate reads v040-box-builds-5 — must pass on it. Without a clients' record the gate
+    binaries' `hosts` among them), its archive's commit, its build.sh, internal review C-8, the relayer's C-18 to C-22
+    and the release-journal test, exactly as the v0.4.0 gate reads v040-box-builds-5 — must pass on it. Without a clients' record the gate
     FAILs (or is NOT CHECKED without --art) naming what is missing; a v0.4.0 record never stands for v0.4.1's
     builds."""
     records = v041_host_records(root)
@@ -1538,7 +1541,8 @@ def gate_host_binaries_041(root, a):
     if clients:   # the last of several records, as the v0.4.0 gate takes v040-box-builds-5 of -1..5
         record = os.path.relpath(clients[-1], root)
         for why in (build_steps_problem(root, record, V041_BUILD_STEPS), build_archive_problem(root, record),
-                    build_script_problem(root, record), chain_pin_problem(root, record)):
+                    build_script_problem(root, record), chain_pin_problem(root, record),
+                    relayer_fixes_problem(root, record)):
             if why:
                 problems.append(why)
         if ferrata_sha is not None:
