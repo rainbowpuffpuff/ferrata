@@ -489,6 +489,12 @@ struct Net {
     bridge: BridgeProgram,
     accounts: Vec<PublicAccount>,
     keys: WipedKeys,
+    /// LEZ v0.4.1 (LEZ #1168): the deployment's zone pin (`Deployment::zone_id`), as this session signs: held to the
+    /// network's zone at every signature, not only at open (`zone_to_sign`) — the open's own check read it once, and a
+    /// chain that moved since behind the same endpoint is another chain. `None`: the deployment names no zone (the rc
+    /// and v0.4.0 ones never did), so the session signs for the network's zone, as before this field.
+    #[cfg(feature = "lez-041")]
+    zone: Option<[u8; 32]>,
     /// The view's channel (`seal.rs`): the calls' MAC key.
     channel: seal::Keys,
     seen: Seen,
@@ -779,6 +785,27 @@ fn deployment_zone(dep: &Deployment, lez: &Lez) -> Result<String, String> {
     Ok(format!("LEZ: the network's zone is {}, the one this module's deployment pins (every signature is bound to it, LEZ #1168)", hex(&pinned)))
 }
 
+/// The zone a signature of this session is bound to (LEZ v0.4.1, LEZ #1168): the network's, read now — at every
+/// signature, not only at open ([`deployment_zone`] read it there once) — and held to the deployment's pin
+/// ([`Net::zone`]): the zone may move behind the same endpoint after the open (a re-genesis, another endpoint behind a
+/// balancer), and a chain that moved is another chain, whose transactions this deployment does not sign. A deployment
+/// that names no zone signs for the network's, as before this check.
+#[cfg(feature = "lez-041")]
+fn zone_to_sign(lez: &Lez) -> Result<[u8; 32], String> {
+    let zone = lez.zone()?;
+    with(|n| match n.zone {
+        Some(pinned) if zone != pinned => Err(format!(
+            "refused before anything was signed or sent: the deployment this session serves pins zone {}, but the \
+             sequencer at {} answers zone {}: another chain (the zone moved since the session opened: a re-genesis, or \
+             another endpoint); open the network again",
+            hex(&pinned),
+            lez.url,
+            hex(&zone)
+        )),
+        _ => Ok(zone),
+    })
+}
+
 /// The network's configuration, the vault on Ethereum and the bridge on LEZ, checked against [`KNOWN`] (the file's
 /// comment says what each is).
 fn check_network(base: &str, eth: &str) -> Result<Checked, String> {
@@ -964,6 +991,10 @@ pub(crate) fn open(params: &Value, channel: seal::Keys) -> Result<(Value, Value)
         summary["words_sealed"] = json!({ "ct": hex(&ct), "mac": hex(&tag) });
     }
     drop(phrase);
+    // LEZ v0.4.1 (LEZ #1168): the deployment's zone pin, as the session signs for it (checked at every signature,
+    // `zone_to_sign`; `deployment_zone` checked it at open). None where the deployment names no zone.
+    #[cfg(feature = "lez-041")]
+    let zone = c.dep.zone_id.map(|z| fixed(&json!(z), "the deployment's zone id")).transpose()?;
     let mut g = lock_net();
     if g.is_some() {
         return Err(ALREADY_OPEN.into());
@@ -980,6 +1011,8 @@ pub(crate) fn open(params: &Value, channel: seal::Keys) -> Result<(Value, Value)
         bridge: BridgeProgram::of_image_id(&fixed(&json!(c.dep.bridge_image_id), "image id")?)?,
         accounts,
         keys,
+        #[cfg(feature = "lez-041")]
+        zone,
         channel,
         seen: Seen::default(),
         last_call: Instant::now(),
@@ -1256,10 +1289,11 @@ pub(crate) fn prepare(kind: &'static str, message: &[u8], accounts: &Value, root
         (bytes, hash, max_fee, balance)
     };
     // LEZ v0.4.1: the same call, and every signature bound to the zone the chain runs in (LEZ #1168): the network's,
-    // read here before anything is signed — a network whose zone cannot be read is not signed for.
+    // read here before anything is signed — a network whose zone cannot be read is not signed for — and held to the
+    // deployment's pin, which the open checked once (`zone_to_sign`).
     #[cfg(feature = "lez-041")]
     let (bytes, hash, max_fee, balance) = {
-        let zone = lez.zone()?;
+        let zone = zone_to_sign(&lez)?;
         let build = |max_fee: u128| Message040 {
             actors: actors.iter().zip(&signs).map(|(a, s)| (*a, if *s { Authority::Signer } else { Authority::None })).collect(),
             to,
@@ -1479,6 +1513,15 @@ pub(crate) mod tests {
     #[cfg(feature = "lez-041")]
     pub(crate) const STAND_IN_ZONE: [u8; 32] = [0x41; 32];
 
+    /// [`STAND_IN_ZONE`] as the deployment's `zone_id` names it (64 hex digits, `0x` optional for the parser).
+    #[cfg(feature = "lez-041")]
+    const STAND_IN_ZONE_HEX: &str = "4141414141414141414141414141414141414141414141414141414141414141";
+
+    /// Select a deployment that pins its zone (the stand-in's, [`STAND_IN_ZONE_HEX`]) for the next checked stand-in:
+    /// the signature-time zone check's tests. Never compiled into the module.
+    #[cfg(feature = "lez-041")]
+    static ZONE_PINNED_STAND_IN: AtomicBool = AtomicBool::new(false);
+
     /// Same loopback fixture coordinates as B1, but explicitly named this tree's program image. This deployment
     /// exists only in unit tests; production `KNOWN` is untouched, so no fictitious F13 network is advertised.
     static F13_DEPLOYMENT: Deployment = Deployment {
@@ -1492,8 +1535,31 @@ pub(crate) mod tests {
         zone_id: None,
     };
 
+    /// The network's deployment with its zone pinned to the stand-in's (LEZ #1168): only the signature-time zone
+    /// check's tests open it, through [`checked_stand_in`] under [`ZONE_PINNED_STAND_IN`].
+    #[cfg(feature = "lez-041")]
+    static ZONE_PINNED_DEPLOYMENT: Deployment = Deployment {
+        name: "internal stand-in (zone pinned)",
+        bridge_program: "36iqVMFpfgHrwoeuVvZhXX3caM1JPBJh56PBw5A4H1rk",
+        bridge_image_id: B1_IMAGE_ID,
+        config_id: "3773b58836d2fa242e16b3eb580a15630de2a437218a432f52e5b01152ae67cd",
+        evm_chain_id: 11_155_111,
+        vault: "19499061cec0bac2a3e1869ba5ae6b403aa82787",
+        from_block: 12_196_188,
+        zone_id: Some(STAND_IN_ZONE_HEX),
+    };
+
     /// The network as checked, for a stand-in LEZ RPC at `base/rpc` (no Ethereum side).
     pub(crate) fn checked_stand_in(base: &str) -> Result<Checked, String> {
+        #[cfg(feature = "lez-041")]
+        let dep = if ZONE_PINNED_STAND_IN.load(Ordering::SeqCst) {
+            &ZONE_PINNED_DEPLOYMENT
+        } else if F13_STAND_IN_DEPLOYMENT.load(Ordering::SeqCst) {
+            &F13_DEPLOYMENT
+        } else {
+            &KNOWN[0]
+        };
+        #[cfg(not(feature = "lez-041"))]
         let dep = if F13_STAND_IN_DEPLOYMENT.load(Ordering::SeqCst) { &F13_DEPLOYMENT } else { &KNOWN[0] };
         Ok(Checked {
             dep,
@@ -1545,6 +1611,10 @@ pub(crate) mod tests {
         pub base_fee: Arc<std::sync::atomic::AtomicU64>,
         /// The nonce getAccountsNonces answers for every account (0 unless a test sets it).
         pub nonce: Arc<std::sync::atomic::AtomicU64>,
+        /// The zone this stand-in answers for getZoneId now (v0.4.1, LEZ #1168): [`STAND_IN_ZONE`] until a test moves
+        /// it, so the signature-time zone check can meet a network whose zone moved after the session opened.
+        #[cfg(feature = "lez-041")]
+        pub zone: Arc<Mutex<[u8; 32]>>,
     }
 
     /// A LEZ v0.4.0 public message as `lezkey040::encode_message` writes it, read back field by field (every byte).
@@ -1777,7 +1847,11 @@ pub(crate) mod tests {
         let decoded = Arc::new(Mutex::new(Vec::new()));
         let base_fee = Arc::new(std::sync::atomic::AtomicU64::new(8));
         let nonce = Arc::new(std::sync::atomic::AtomicU64::new(0));
+        #[cfg(feature = "lez-041")]
+        let zone = Arc::new(Mutex::new(STAND_IN_ZONE));
         let (m, tx, fee, messages, at_nonce) = (methods.clone(), sent.clone(), base_fee.clone(), decoded.clone(), nonce.clone());
+        #[cfg(feature = "lez-041")]
+        let at_zone = zone.clone();
         let dep = &KNOWN[0];
         let cid: Hash = fixed(&json!(dep.config_id), "c").unwrap();
         let holder_state = borsh::to_vec(&BridgeState::Holder(bw::HolderState {
@@ -1790,6 +1864,8 @@ pub(crate) mod tests {
                 let Ok(mut s) = s else { break };
                 let (m, tx, holder_state, fee, messages, at_nonce) =
                     (m.clone(), tx.clone(), holder_state.clone(), fee.clone(), messages.clone(), at_nonce.clone());
+                #[cfg(feature = "lez-041")]
+                let at_zone = at_zone.clone();
                 std::thread::spawn(move || {
                     let mut buf = Vec::new();
                     let mut chunk = [0u8; 8192];
@@ -1817,10 +1893,10 @@ pub(crate) mod tests {
                         "getFeeState" => json!({ "base_fee_exec": fee.load(Ordering::SeqCst), "base_fee_stor": 8 }),
                         "getAccountBalance" => json!(10_000_000_000u64),
                         "getLastBlockId" => json!(5),
-                        // LEZ v0.4.1's zone RPC (LEZ #1168): the stand-in's fixed zone, what its transactions are
-                        // signed for.
+                        // LEZ v0.4.1's zone RPC (LEZ #1168): the stand-in's zone as it stands now (`StandIn::zone`),
+                        // what its transactions are signed for.
                         #[cfg(feature = "lez-041")]
-                        "getZoneId" => json!(crate::hex(&STAND_IN_ZONE)),
+                        "getZoneId" => json!(crate::hex(&*at_zone.lock().unwrap())),
                         "getTransaction" => json!(["tx", 6]),
                         "sendTransaction" => {
                             let wire = req["params"][0].as_str().unwrap_or("").to_string();
@@ -1855,7 +1931,7 @@ pub(crate) mod tests {
                 });
             }
         });
-        StandIn { url, methods, sent, decoded, base_fee, nonce }
+        StandIn { url, methods, sent, decoded, base_fee, nonce, #[cfg(feature = "lez-041")] zone }
     }
 
     #[test]
@@ -2094,6 +2170,61 @@ pub(crate) mod tests {
                                     json!({ "result": null }));
         let e = deployment_zone(&with_zone(Box::leak("27".repeat(32).into_boxed_str())), &Lez { url: format!("{null}/rpc") }).unwrap_err();
         assert!(e.contains("getZoneId: not a zone id"), "{e}");
+    }
+
+    /// LEZ v0.4.1 (LEZ #1168): the deployment's zone pin holds at every signature, not only at open. A session whose
+    /// deployment pins its zone (here the stand-in's, through [`ZONE_PINNED_STAND_IN`]; `KNOWN`'s names none, so the
+    /// check is latent there) prepares a call as before while the network answers the pinned zone; when the zone moves
+    /// behind the same endpoint — a re-genesis after the open — the next call is refused before anything is signed,
+    /// both zones named, and the earlier approval still waits untouched.
+    #[cfg(feature = "lez-041")]
+    #[test]
+    fn a_signature_is_refused_when_the_networks_zone_moves_after_open() {
+        let _s = crate::jobs::tests::serial();
+        close();
+        SKIP_CHECKS.store(true, Ordering::SeqCst);
+        ZONE_PINNED_STAND_IN.store(true, Ordering::SeqCst);
+        let seed = lezkey::seed_of_phrase(PHRASE).unwrap();
+        let id0 = account0(&seed);
+        let dep = &KNOWN[0];
+        let program = AccountId::new(lezkey::id_from_string(dep.bridge_program).unwrap());
+        let cid: Hash = fixed(&json!(dep.config_id), "c").unwrap();
+        let holder = *bw::holder_actor(program, &cid, AccountId::new(id0)).account_id.value();
+        let net = stand_in_lez(holder, 1_000_000_000_000_000, Duration::ZERO);
+        let (methods, sent) = (net.methods.clone(), net.sent.clone());
+        let (params, _) = sealed(json!({ "network": net.url, "eth_rpc": "http://127.0.0.1:9" }), Some(PHRASE));
+        let (s, _) = open_sealed(&params).unwrap();
+        assert!(s.get("chain_id").is_some(), "a session opened: {s}");
+        SKIP_CHECKS.store(false, Ordering::SeqCst);
+        ZONE_PINNED_STAND_IN.store(false, Ordering::SeqCst);
+        let me = bw::own_actor(program, AccountId::new(id0));
+        let r = [7u8; 32];
+        let accounts = json!([
+            { "account": hex(me.account_id.value()), "program": hex(me.program_account_id.value()), "kind": "signer" },
+            { "account": hex(bw::config_actor(program, &cid).account_id.value()), "program": hex(program.value()), "kind": "pda",
+              "seed": hex(bw::config_seed(&cid).as_bytes()) },
+        ]);
+        // The network answers the pinned zone: the burn is prepared for the person's approval as before.
+        let record = prepare("burn", b"a burn", &accounts, 0, "Burn (public) of /0", 0, None, BURN_GAS, json!({ "i": 0 }), 0).unwrap();
+        let waiting = record["pending_id"].as_str().unwrap().to_string();
+        // The zone moves behind the same endpoint (a re-genesis after the open): the next call is refused before
+        // anything is signed, both zones named.
+        *net.zone.lock().unwrap() = [0x27; 32];
+        let e = prepare("burn", b"a burn", &accounts, 0, "Burn (public) of /0", 0, None, BURN_GAS, json!({ "i": 1 }), 0).unwrap_err();
+        assert!(
+            e.contains("refused before anything was signed or sent") && e.contains("another chain")
+                && e.contains(&format!("pins zone 0x{}", "41".repeat(32)))
+                && e.contains(&format!("answers zone 0x{}", "27".repeat(32)))
+                && e.contains("moved since the session opened"),
+            "{e}"
+        );
+        // The zone was read again for the refused call, and nothing was signed or sent: the earlier approval still
+        // waits, and no transaction left the stand-in.
+        assert_eq!(methods.lock().unwrap().iter().filter(|m| *m == "getZoneId").count(), 2, "the zone read at every signature");
+        assert_eq!(with(|n| Ok(n.pending.as_ref().map(|p| p.id.clone()))).unwrap(), Some(waiting));
+        assert!(sent.lock().unwrap().is_empty(), "nothing was sent");
+        close();
+        assert!(!is_open());
     }
 
     /// A release candidate's build (the test network's): a network whose sequencer runs LEZ v0.4.0 (it answers

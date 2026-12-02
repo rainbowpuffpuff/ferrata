@@ -114,6 +114,12 @@ pub fn deposit_needs_sequencer(built: &str) -> String {
 #[derive(Clone, Copy, Debug)]
 pub struct DepositCheck(());
 
+/// Tests that read or set FERRATA_ZONE_ID hold this lock: the environment is one per process and the harness runs this
+/// crate's tests in parallel (this file's pin test, and `lez::wallet_config_json`'s tests, which read the pin on a
+/// `lez-041` build).
+#[cfg(all(test, feature = "lez-041"))]
+pub(crate) static ZONE_PIN_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 /// Before a deposit: the network's LEZ whenever a sequencer is named; without one, a v0.4.0 or v0.4.1 build sends
 /// nothing (the deployed network runs v0.4.0-rc3, whose builds keep depositing as before).
 pub async fn require_for_deposit(rpc: Option<&str>, send: bool) -> Result<DepositCheck> {
@@ -410,10 +416,12 @@ mod tests {
 
     /// LEZ v0.4.1 (LEZ #1168): a pinned zone the network does not answer is refused where the version is checked,
     /// before anything is signed, naming both zones; the matching one passes, and a bad pin or an unreadable zone is
-    /// refused too. Only this file's tests set FERRATA_ZONE_ID (they alone call `require`).
+    /// refused too. Only the tests that hold [`ZONE_PIN_TEST_LOCK`] set FERRATA_ZONE_ID (they alone call `require` or
+    /// read the pin: this file's, and `lez::wallet_config_json`'s).
     #[cfg(feature = "lez-041")]
     #[tokio::test]
     async fn the_pinned_zone_is_checked_where_the_version_is() {
+        let _pin = ZONE_PIN_TEST_LOCK.lock().unwrap();
         const PINNED: &str = "a6b17f2b1c4f0e8d9a3b5c7e1f2a4d6b8c0e2f4a6b18d0c2e4f6a8b0d2c4e6f8";
         const ONLINE: &str = r#"{"jsonrpc":"2.0","id":1,"result":{"state":"online","height":3,"isOurTurn":false}}"#;
         const NOT_ONLINE: &str = r#"{"jsonrpc":"2.0","id":1,"error":{"code":-31902,"message":"Sequencer is not online yet"}}"#;
