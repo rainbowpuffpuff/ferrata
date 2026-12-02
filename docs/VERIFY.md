@@ -19,7 +19,7 @@ without them those checks are skipped, and say so. Nothing else is built or inst
 ```sh
 git clone https://github.com/rainbowpuffpuff/ferrata && cd ferrata
 python3 -I scripts/verify.py --list            # every check: its family, mode, requirement rows and EVIDENCE rows
-python3 -I scripts/verify.py --all             # the 156 quick offline checks: 19 min on an 8-core laptop (30 Nov)
+python3 -I scripts/verify.py --all             # the 163 quick offline checks: 19 min on an 8-core laptop (30 Nov, for 156 of them)
 python3 -I scripts/test_verify.py              # the tamper tests: a few minutes (320 s on that laptop)
 python3 -I scripts/test_verify_lc.py           # the light-client records' tamper tests: seconds
 python3 -I scripts/test_verify_zone.py         # the four-key rc3 run's tamper tests: seconds

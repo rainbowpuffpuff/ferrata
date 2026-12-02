@@ -494,7 +494,7 @@ def _v041_names(ctx, problems: list) -> None:
                    "with `lez-select.sh v0.4.1` (feature `lez-041`")
 
 
-@check(id="lez041-run-zone-bridge", family="record", mode="offline", tier="quick", rows=(), evidence=(),
+@check(id="lez041-run-zone-bridge", family="record", mode="offline", tier="quick", rows=(), evidence=(328,),
        title="The bridge's round trip on a LEZ v0.4.1 zone of four, rebuilt from its record",
        what="as lez040-run-zone-bridge (every final attestation certificate and signature, t of n, burn leaves and root, "
             "the checkpoint's and the releases' Groth16 seals under RISC Zero 3.1.0, the checkpoint and vault bindings, "
@@ -545,7 +545,7 @@ def lez041_run_zone_bridge(ctx):
 HARNESS_RUNS_041 = ("docs/port-v0.4.1/harness-0c87938d",)
 
 
-@check(id="lez041-run-harness", family="record", mode="offline", tier="quick", rows=(), evidence=(),
+@check(id="lez041-run-harness", family="record", mode="offline", tier="quick", rows=(), evidence=(329,),
        title="CI's v0.4.1 harness shards run on the build machine: each record's README held to its test lines",
        what="each record of docs/port-v0.4.1/harness-*/ (lez040-run-harness's reading): passed and failed per shard and "
             "in all, every failed or ignored test named, updater-gate's passes and its demo, the updater's two runs, "
@@ -645,7 +645,7 @@ def _salt_and_zone(ctx, run: str, problems: list, facts: dict, run_text: str, se
     return salt, zone
 
 
-@check(id="lez041-run-standalone", family="record", mode="offline", tier="quick", rows=(), evidence=(),
+@check(id="lez041-run-standalone", family="record", mode="offline", tier="quick", rows=(), evidence=(330,),
        title="LEZ v0.4.1's standalone sequencer run, re-checked: the v0.4.0 figures, no program deployed, the salt and "
              "the zone id re-derived",
        what="as lez040-run-standalone (every saved Borsh block decoded and its hash recomputed, the public and private "
@@ -721,7 +721,7 @@ def lez041_run_standalone(ctx):
             f"equal to the run's getZoneId answer; {ZONE_CHECKER} --tag {TAG} exits 0"]
 
 
-@check(id="lez041-run-vote", family="record", mode="offline", tier="quick", rows=(), evidence=(),
+@check(id="lez041-run-vote", family="record", mode="offline", tier="quick", rows=(), evidence=(330,),
        title="LEZ v0.4.1's committee vote and L1-final stake release on a zone of four, re-checked with its salt and zone id",
        what="as lez040-run-vote-2 (the four setup keys, three stakes, the ordered votes and ChannelParams, the "
             "before/after Bedrock channels, the raw release and its funding, the destination's balance, the release no "

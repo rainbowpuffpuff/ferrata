@@ -12,9 +12,9 @@ the evidence for our proposal to Logos, [logos-co/rfp #257](https://github.com/l
 1. **The status, with counts:** [docs/requirements-status.md](docs/requirements-status.md). Of the 59 hard
    requirements of RFP-021 and the 68 of RFP-022, **49 and 50 are shown** under our strict rule; 6 and 15 in part,
    1 and 1 not yet, 3 and 2 wait on Logos (29 November 2026). Each row gives its reason, tests and evidence.
-2. **Verify it from a clone:** [docs/VERIFY.md](docs/VERIFY.md). `python3 -I scripts/verify.py --all` runs the 156
-   quick offline checks (19 minutes on an 8-core laptop on 30 November, 9 of them `lez040-ci-gates`), each naming the
-   requirement rows it backs (Python 3.11; the few that
+2. **Verify it from a clone:** [docs/VERIFY.md](docs/VERIFY.md). `python3 -I scripts/verify.py --all` runs the 163
+   quick offline checks (19 minutes on an 8-core laptop on 30 November for the 156 before the v0.4.1 port; the seven
+   `lez041-*` take seconds), each naming the requirement rows it backs (Python 3.11; the few that
    also need Node or Foundry say so and skip without them); then `python3 -I scripts/verify.py --all --online` runs
    the 23 online checks, read-only.
 3. **Try it on our test network:** [the testers' page](https://54-156-116-24.sslip.io/testers/): the faucet, the web
