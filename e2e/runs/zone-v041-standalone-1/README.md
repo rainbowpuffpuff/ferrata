@@ -2,7 +2,9 @@
 
 **Run:** from `checkpoint/`, `ZONE_LEZ=<LEZ v0.4.1's tree> attestor/zone-v040.sh standalone <bundle>
 e2e/runs/zone-v041-standalone-1 60` on the build machine (the desktop), 1 December 2026, 14:33:11–14:36:22 UTC (191 s, exit 0)
-([`run.log`](run.log), [`facts.json`](facts.json)). The tree was `lez-041` at `0c87938d`. The bundle is
+([`run.log`](run.log), [`facts.json`](facts.json)). That window, the seconds and the exit status are the build machine's
+step log of the run, which is not part of this record; [`run.log`](run.log)'s own lines span 14:33:12–14:36:18. The
+tree was `lez-041` at `0c87938d`. The bundle is
 `checkpoint/attestor/zone-bundle.sh v0.4.1`'s (sha256 `703ebe43…d466d`, in `facts.json`), the one
 `../zone-bridge-v041/`'s zone stage built on before its programs were added: LEZ v0.4.1 (`34782113`)'s own
 `sequencer_service` with its `standalone` feature (its mock Bedrock actor; no Logos Blockchain node in this run), LEZ's
@@ -48,4 +50,6 @@ transfer's receipt is not in [`logs/private.log`](logs/private.log) (truncated d
 on v0.4.0) but in [`run.log`](run.log) and `facts.json`.
 
 **Its paths:** the records were scrubbed with `scripts/scrub_records.py` (the run's scratch as `work/`;
-[`scrub.txt`](scrub.txt): 11 files, 2 rewritten, none names the machine).
+[`scrub.txt`](scrub.txt): 11 files, 2 rewritten, none names the machine — the 11 are the record's 10 data files and
+`scrub.txt` itself, which zone-v040.sh's redirect creates before the scrub walks the folder; this README was
+added later, so the folder holds 12 files).

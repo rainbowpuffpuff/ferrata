@@ -210,10 +210,13 @@ def _standalone_records(ctx, run: str = STANDALONE, tag: str = "v0.4.0", lez_tag
         problems.append(f"{facts_rel}: names a program_deploy, but the caller gave no image-id records to check it "
                         "against")
         deployed = None
-    for path, row in image_rows:
-        rel = str(path.relative_to(ctx.root))
-        _same(problems, rel, "ferrata_rebate image_id", deployed["image_id"], row["image_id"].removeprefix("0x"))
-        _same(problems, rel, "ferrata_rebate sha256_bin", deployed["sha256"], row["sha256_bin"])
+    # deployed is None here when facts.json names no program_deploy (the problem above): there is no record to
+    # compare the build records' rows with, so the loop is skipped and that problem is the one reported.
+    if deployed is not None:
+        for path, row in image_rows:
+            rel = str(path.relative_to(ctx.root))
+            _same(problems, rel, "ferrata_rebate image_id", deployed["image_id"], row["image_id"].removeprefix("0x"))
+            _same(problems, rel, "ferrata_rebate sha256_bin", deployed["sha256"], row["sha256_bin"])
     tags = _json(ctx, lez_tags)
     _same(problems, facts_rel, f"LEZ {tag} tag and commit", facts["lez"],
           f"{tag} {tags['tags'][tag]['commit']}")

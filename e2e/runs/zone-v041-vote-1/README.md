@@ -2,7 +2,9 @@
 
 **Run:** from `checkpoint/`, `ZONE_LEZ=<LEZ v0.4.1's tree> attestor/zone-v040.sh vote <bundle>
 e2e/runs/zone-v041-vote-1` on the build machine (the desktop), 1 December 2026, 14:36:22–14:49:54 UTC (812 s, exit 0)
-([`run.log`](run.log), [`facts.json`](facts.json)). The tree was `lez-041` at `0c87938d`. The bundle and binaries are
+([`run.log`](run.log), [`facts.json`](facts.json)). That window, the seconds and the exit status are the build machine's
+step log of the run, which is not part of this record; [`run.log`](run.log)'s own lines span 14:36:23–14:49:50. The
+tree was `lez-041` at `0c87938d`. The bundle and binaries are
 those of `../zone-v041-standalone-1/` (sha256 `703ebe43…d466d`: LEZ v0.4.1 `34782113`, unmodified; the Logos Blockchain
 node 0.4.0 that LEZ v0.4.1's lockfile resolves, with LEZ's V2 deployment settings, as
 [`../zone-bridge-v041/README.md`](../zone-bridge-v041/README.md) describes the bundle; dev-mode leader proofs as LEZ's
@@ -62,4 +64,6 @@ holds whole). This run's [`run.log`](run.log) is whole to its last line ("vote d
 run logs were each cut short by a sync (their READMEs say so).
 
 **Its paths:** the records were scrubbed with `scripts/scrub_records.py` (the run's scratch as `work/`;
-[`scrub.txt`](scrub.txt): 18 files, 7 rewritten, none names the machine).
+[`scrub.txt`](scrub.txt): 18 files, 7 rewritten, none names the machine — the 18 are the record's 17 data files and
+`scrub.txt` itself, which zone-v040.sh's redirect creates before the scrub walks the folder; this README was
+added later, so the folder holds 19 files).

@@ -650,10 +650,11 @@ def _salt_and_zone(ctx, run: str, problems: list, facts: dict, run_text: str, se
              "the zone id re-derived",
        what="as lez040-run-standalone (every saved Borsh block decoded and its hash recomputed, the public and private "
             "transactions and their receipts, the shared whole gas price, the wallet's and the sequencer's own lines, "
-            "the LEZ tag, the README held to every figure), with no program deployed (its facts must not name one); "
-            "v0.4.1's own: the genesis salt held to the sequencer's startup config and log line, and the zone id "
+            "the LEZ tag, the README held to every figure, its gas-price arithmetic and its blocks row included), with "
+            "no program deployed (its facts must not name one, nor its run.log report one); v0.4.1's own: the genesis "
+            "salt held to the sequencer's startup config and log line, and the zone id "
             "re-derived as sha256 of '/LEZ/v0.4/GenesisZone', the channel id and the genesis block's hash (block 2's "
-            "prev hash in the record), as the run's getZoneId answered",
+            "prev hash in the record), as the run's getZoneId answered and the README's derivation paragraph repeats",
        against=f"{STANDALONE_041}/'s blocks, facts.json, run.log, logs/private.log and logs/sequencer.log, "
                f"{TAG_RECORD_041}, the run README, and {ZONE_CHECKER}",
        inputs=(f"{STANDALONE_041}/README.md", f"{STANDALONE_041}/facts.json", f"{STANDALONE_041}/run.log",
@@ -683,12 +684,38 @@ def lez041_run_standalone(ctx):
                   "the zone id re-derived from the genesis block's hash and the channel id", derived, zone)
     runs._fragment(problems, readme_rel, flat, "the README's genesis salt", f"`{salt}`")
     runs._fragment(problems, readme_rel, flat, "the README's zone id", f"`{zone}`")
+    # The zone id appears twice (the table row above and the derivation paragraph): hold the paragraph's own copy,
+    # which the fragment above cannot tell from the table row's.
+    runs._fragment(problems, readme_rel, flat, "the README's derivation paragraph's zone id",
+                  f"SHA-256 of the three gives `{zone}`, the zone id the run's `getZoneId` answered")
+    # The README's own arithmetic on the shared whole gas price, rebuilt from the receipts above.
+    private = figures["private"]
+    runs._fragment(problems, readme_rel, flat, "the README's whole gas price and its arithmetic",
+                  f"the same whole gas price, {figures['price']} per gas unit ({figures['fee_base']:,} = "
+                  f"{figures['price']} × {figures['gas_used']}; {private['fee_base']:,} = {figures['price']} × "
+                  f"({private['gas_exec']:,} + {private['gas_stor']:,}))")
+    runs._fragment(problems, readme_rel, flat, "the README's blocks row",
+                  f"block {facts['standalone_first_height']} and the transfer's block {facts['transfer_block']}")
+    # The README's own statement of run.log's span: the run's window, seconds and exit status are the build machine's
+    # step log's, which no record here holds (the README says so).
+    stamps = re.findall(r"(?m)^\[(\d\d:\d\d:\d\d)\] ", runs._text(ctx, f"{STANDALONE_041}/run.log"))
+    if not stamps:
+        problems.append(f"{STANDALONE_041}/run.log: no timestamped lines")
+    else:
+        runs._fragment(problems, readme_rel, flat, "the README's run.log span",
+                       f"own lines span {stamps[0]}–{stamps[-1]}")
     runs._fragment(problems, readme_rel, flat, "the README says no program was deployed",
                   "No `ZONE_PROGRAM` was given, so no program was deployed")
+    # No program was deployed: run.log must not report one either (its facts name none to check it against).
+    printed_deploy = figures["printed"].get("deploy")
+    if facts.get("program_deploy") is None and printed_deploy is not None:
+        problems.append(f"{STANDALONE_041}/run.log: reports deploying {printed_deploy[0]} (image id "
+                        f"{printed_deploy[1]}), although its facts.json names no program_deploy: no program was "
+                        "deployed in this run")
     fail_if(problems, f"the LEZ {TAG} standalone run records differ")
     return [f"LEZ v0.4.1 ({STANDALONE_041}): the figures lez040-run-standalone re-derives (blocks, transactions, "
             f"receipts, the whole gas price {figures['price']}, the wallet's and the sequencer's lines), with no "
-            f"program deployed and none claimed",
+            f"program deployed and none claimed by facts.json or run.log",
             f"the genesis salt {salt[:8]}… is the sequencer's own startup config's; the zone id {zone[:8]}… is "
             f"sha256('/LEZ/v0.4/GenesisZone' || channel id || block 2's prev hash), re-derived from the record and "
             f"equal to the run's getZoneId answer; {ZONE_CHECKER} --tag {TAG} exits 0"]
@@ -698,8 +725,10 @@ def lez041_run_standalone(ctx):
        title="LEZ v0.4.1's committee vote and L1-final stake release on a zone of four, re-checked with its salt and zone id",
        what="as lez040-run-vote-2 (the four setup keys, three stakes, the ordered votes and ChannelParams, the "
             "before/after Bedrock channels, the raw release and its funding, the destination's balance, the release no "
-            "sooner than 2 x finality_depth - 1 blocks after the key's removal), with this run's whole run.log "
-            "re-deriving the poll heights and seconds v0.4.0's cut record could not; and v0.4.1's own: the genesis salt "
+            "sooner than 2 x finality_depth - 1 blocks after the key's removal; seq-3's own loaded key, the LEZ tag and "
+            "commit held to the tag record), with this run's whole run.log re-deriving the poll heights and seconds "
+            "v0.4.0's cut record could not, and every README figure held to it (the channel's creation, the stake and "
+            "vote blocks, the funding and release transactions); and v0.4.1's own: the genesis salt "
             "held to seq-0's startup config and the zone id to the run's getZoneId answer",
        against=f"{VOTE_041}/'s facts.json, channel JSONs, run.log, logs/ (setup, stake, vote, unstake, wallet, the "
                f"sequencers'), {TAG_RECORD_041}, the run README, and {ZONE_CHECKER}",
@@ -725,6 +754,23 @@ def lez041_run_vote(ctx):
     runs._fragment(problems, readme_rel, flat, "the README's zone id not re-derived", "not re-derived from the salt")
     runs._fragment(problems, readme_rel, flat, "the README's genesis salt", f"`{salt}`")
     runs._fragment(problems, readme_rel, flat, "the README's zone id", f"`{zone}`")
+    # The README's own statement of run.log's span: the run's window, seconds and exit status are the build machine's
+    # step log's, which no record here holds (the README says so).
+    stamps = re.findall(r"(?m)^\[(\d\d:\d\d:\d\d)\] ", run_text)
+    if not stamps:
+        problems.append(f"{run_rel}: no timestamped lines")
+    else:
+        runs._fragment(problems, readme_rel, flat, "the README's run.log span",
+                       f"own lines span {stamps[0]}–{stamps[-1]}")
+    # The LEZ tag and commit, held to the tag record as the standalone run's check does (not only through the run's
+    # own checker, which reads facts.json's copy of it).
+    tags = runs._json(ctx, TAG_RECORD_041)
+    commit = ((tags.get("tags") or {}).get(TAG) or {}).get("commit")
+    if not commit:
+        problems.append(f"{TAG_RECORD_041}: no {TAG} commit")
+    else:
+        runs._same(problems, f"{VOTE_041}/facts.json", f"LEZ {TAG} tag and commit", facts.get("lez"),
+                   f"{TAG} {commit}")
 
     # The channel's creation and the four keys: the run's own lines, held to the facts and the README.
     created = facts.get("channel_created") or {}
@@ -732,6 +778,17 @@ def lez041_run_vote(ctx):
               created.get("accredited_keys"), [keys[0]] if keys and keys[0] else None)
     runs._same(problems, f"{VOTE_041}/facts.json", "configuration_threshold at creation",
               created.get("configuration_threshold"), 1)
+    created_line = re.search(r"\[(\d\d:\d\d:\d\d)\] channel created by seq-0 \(one key, its own genesis stake\): "
+                             r"(\d+) (\d+) (\d+); height (\d+)", run_text)
+    if created_line is None:
+        problems.append(f"{run_rel}: no channel-created line")
+    else:
+        runs._same(problems, run_rel, "the channel-created line's threshold, timeframe and tip slot",
+                  (int(created_line.group(2)), int(created_line.group(3)), int(created_line.group(4))),
+                  (created.get("configuration_threshold"), created.get("posting_timeframe"),
+                   created.get("tip_slot")))
+        runs._fragment(problems, readme_rel, flat, "the channel's creation row",
+                      f"{created_line.group(1)}, height {created_line.group(5)}")
     four = re.search(r"the channel accredits four keys (\d+) s after the last stake; heights (\d+/\d+/\d+/\d+)", run_text)
     if four is None:
         problems.append(f"{run_rel}: no four-keys line")
@@ -748,6 +805,14 @@ def lez041_run_vote(ctx):
                    str(after.get("posting_timeframe")))
         runs._fragment(problems, readme_rel, flat, "Bedrock's read after the third vote",
                       f"90 at the first read after the third vote, {bedrock.group(2)} s after it")
+    # v0.4.0's vote-1 README names its first two vote blocks and its check holds them; this run's README does the
+    # same, and its stake blocks too — held to the raw command logs the facts' vote records were read from.
+    if len(votes) >= 2:
+        for i in (1, 2):
+            runs._fragment(problems, readme_rel, flat, f"vote {i}'s block", f"block {votes[i - 1][2]}:")
+    if len(stakes) == 3:
+        runs._fragment(problems, readme_rel, flat, "the stake blocks",
+                       f"blocks {stakes[0][4]}, {stakes[1][4]} and {stakes[2][4]};")
 
     # The unstake and the release: the raw command log for what was sent, the run's whole log for the poll figures.
     unstake_rel = f"{VOTE_041}/logs/unstake.log"
@@ -771,19 +836,36 @@ def lez041_run_vote(ctx):
                        unstake[:release.start()] if release else "")
     if funded is None:
         problems.append(f"{unstake_rel}: no funding transaction before the release (v0.4.0's vote-1 refusal)")
+    elif release is not None:
+        runs._fragment(problems, readme_rel, flat, "the README's funding and release transactions",
+                       f"the funding transaction `{funded.group(1)[:8]}…` in block {funded.group(2)}, "
+                       f"the release `{release_tx[:8]}…` in block {landing_block}")
 
-    landed = re.search(r"unstake of ([0-9a-f]{16})… to (\S+) landed at node height (\d+) \(finality_depth (\d+)\)", run_text)
+    landed = re.search(r"unstake of ([0-9a-f]{16})… to (\S+) landed at node height (\d+) \(finality_depth (\d+)\): "
+                       r"Releasing (\d+) to (\S+): ([0-9a-f]{64})$", run_text, re.M)
     dropped = re.search(r"the channel dropped the key: 3 keys, node height (\d+), (\d+) s after the unstake", run_text)
     paid_line = re.search(r"the stake \((\d+)\) was paid to (\S+) at node height (\d+), (\d+) s after the unstake", run_text)
     for name, match in (("unstake's landing line", landed), ("key's removal line", dropped), ("release line", paid_line)):
         if match is None:
             problems.append(f"{run_rel}: no {name}")
     key = keys[3] if len(keys) == 4 else None
+    # The run always unstakes sequencer 3: its own sequencer log must have loaded that key (as v0.4.0's vote-2
+    # check holds its record's), and the README names it as sequencer 3's.
+    seq3_rel = f"{VOTE_041}/logs/seq-3.log"
+    loaded = re.findall(r"Channel signing key loaded public_key=([0-9a-f]{64})\b", runs._text(ctx, seq3_rel))
+    runs._same(problems, seq3_rel, "seq-3 loaded key is setup's unstaked key", sorted(set(loaded)), [key])
+    if key is not None:
+        runs._fragment(problems, readme_rel, flat, "the README's unstaked key",
+                       f"(`{key[:8]}…`, sequencer 3's) unstaked")
     before = facts.get("release_destination_before")
     if landed is not None and dropped is not None and paid_line is not None:
         runs._same(problems, run_rel, "the unstaked key is sequencer 3's", landed.group(1), (key or "")[:16])
         runs._same(problems, run_rel, "the release's destination", landed.group(2), f"Public/{destination}")
+        runs._same(problems, run_rel, "the landed line's release as the raw command log states it",
+                   (landed.group(5), landed.group(6), landed.group(7)), (str(paid), destination, release_tx))
         runs._same(problems, run_rel, "the release's amount as the run states it", paid_line.group(1), str(paid))
+        runs._same(problems, run_rel, "the paid destination as the run states it", paid_line.group(2),
+                   f"Public/{destination}")
         landing_height, removed_height, paid_height = int(landed.group(3)), int(dropped.group(1)), int(paid_line.group(3))
         removal_seconds, paid_seconds = int(dropped.group(2)), int(paid_line.group(4))
         depth = int(landed.group(4))
@@ -825,7 +907,8 @@ def lez041_run_vote(ctx):
     fail_if(problems, f"the LEZ {TAG} vote run records differ")
     blocks = [vote[2] for vote in votes]
     return [f"LEZ v0.4.1 ({VOTE_041}): setup/vote/channel as lez040-run-vote-2: four keys and threshold 3, three "
-            f"stakes of 149, votes at blocks {blocks} change posting_timeframe 60 -> {after['posting_timeframe']}",
+            f"stakes of 149, votes at blocks {blocks} change posting_timeframe 60 -> {after['posting_timeframe']}; "
+            f"seq-3's own log loaded the unstaked key; the LEZ tag and commit equal {TAG_RECORD_041}'s",
             f"key {(key or '?')[:8]}… released {paid} to {destination[:8]}… (funded first with {before:,}); the "
             f"destination {before:,} -> {after_balance:,}; landing/removal {landing_height}/{removed_height} at "
             f"{removal_seconds} s, paid at {paid_height} after {paid_seconds} s: {paid_height} - {removed_height} = "

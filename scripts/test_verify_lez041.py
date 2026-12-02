@@ -638,6 +638,52 @@ class StandaloneRunV041TamperTests(unittest.TestCase):
         self.assertIn("is not the run's tag v0.4.1", text)
         self.assertIn("names a program_deploy", text)
 
+    def test_a_deployment_line_in_run_log(self):
+        # facts.json names no program_deploy, but run.log reports one: the run claims a deployment this check
+        # holds no record of (it would have nowhere to check the image id against)
+        runlog = self.run_dir / "run.log"
+        runlog.write_text(runlog.read_text() + "[14:36:20] deployed ferrata_rebate.bin (image id "
+                          "b6cafbf73b35965c3ff2af9a285db1e060c11a91858d785ccb56b2ab11d76c3c, 445088 bytes) at header "
+                          "Public/2diWPJ77qp6RzLCzwLgrHaRUEoPsxntt3sAsrbnnb7eH with 9 segments in 40 s\n")
+        r = self.status()
+        self.assertEqual(r.status, "FAIL", r.lines)
+        self.assertIn("reports deploying ferrata_rebate.bin", "\n".join(r.lines))
+
+    def test_the_readme_gas_price_arithmetic(self):
+        readme = self.run_dir / "README.md"
+        readme.write_text(readme.read_text().replace("8 per gas unit (4,968 = 8 × 621;",
+                                                     "9 per gas unit (4,968 = 9 × 621;"))
+        r = self.status()
+        self.assertEqual(r.status, "FAIL", r.lines)
+        self.assertIn("the README's whole gas price", "\n".join(r.lines))
+
+    def test_the_readme_blocks_row(self):
+        _replace(self.tmp / c41.STANDALONE_041 / "README.md", "block 2 and the transfer's block 3, read",
+                 "block 2 and the transfer's block 4, read")
+        r = self.status()
+        self.assertEqual(r.status, "FAIL", r.lines)
+        self.assertIn("the README's blocks row", "\n".join(r.lines))
+
+    def test_the_readme_derivation_paragraphs_zone_id(self):
+        # the zone id appears twice in the README (the table row and the derivation paragraph): changing only the
+        # paragraph's copy must fail, which the plain zone-id fragment cannot tell
+        import re
+        readme = self.run_dir / "README.md"
+        text = readme.read_text()
+        zone = re.search(r"SHA-256 of the three gives\n`([0-9a-f]{64})`", text).group(1)
+        _replace(readme, f"SHA-256 of the three gives\n`{zone}`",
+                 f"SHA-256 of the three gives\n`{zone[:-1]}{'0' if zone[-1] != '0' else '1'}`")
+        r = self.status()
+        self.assertEqual(r.status, "FAIL", r.lines)
+        self.assertIn("derivation paragraph's zone id", "\n".join(r.lines))
+
+    def test_the_readme_run_log_span(self):
+        _replace(self.tmp / c41.STANDALONE_041 / "README.md", "own lines span 14:33:12–14:36:18",
+                 "own lines span 14:33:12–14:36:19")
+        r = self.status()
+        self.assertEqual(r.status, "FAIL", r.lines)
+        self.assertIn("the README's run.log span", "\n".join(r.lines))
+
 
 class VoteRunV041TamperTests(unittest.TestCase):
     """`lez041-run-vote`: the v0.4.1 vote record passes as committed; a README figure changed, the salt or the zone id
@@ -711,6 +757,89 @@ class VoteRunV041TamperTests(unittest.TestCase):
         text = "\n".join(r.lines)
         self.assertIn("is not the run's tag v0.4.1", text)
         self.assertIn("genesis_salt", text)
+
+    def test_seq3s_loaded_key(self):
+        # seq-3's own log must have loaded the key the run unstakes (setup-3's), as v0.4.0's vote-2 check holds
+        _replace(self.run_dir / "logs/seq-3.log", "public_key=4ebc1eef", "public_key=52c2a7e7")
+        r = self.status()
+        self.assertEqual(r.status, "FAIL", r.lines)
+        self.assertIn("seq-3 loaded key is setup's unstaked key", "\n".join(r.lines))
+
+    def test_the_readme_unstaked_key(self):
+        _replace(self.run_dir / "README.md", "(`4ebc1eef…`, sequencer", "(`52c2a7e7…`, sequencer")
+        r = self.status()
+        self.assertEqual(r.status, "FAIL", r.lines)
+        self.assertIn("the README's unstaked key", "\n".join(r.lines))
+
+    def test_the_paid_destination(self):
+        # run.log's "the stake … was paid to Public/…" line: its destination must be the raw release's
+        _replace(self.run_dir / "run.log",
+                 "was paid to Public/8b65P2bvsWWfSQEJiy9kvEE1KBdHqZbedxnRWJ9E3Vkm",
+                 "was paid to Public/6AtC7ekAeMXh9QgiBoUnsb69SVEnCy9DMhCy4nmJDbkh")
+        r = self.status()
+        self.assertEqual(r.status, "FAIL", r.lines)
+        self.assertIn("the paid destination as the run states it", "\n".join(r.lines))
+
+    def test_the_landed_lines_release(self):
+        # the landing line's trailing "Releasing 149 to …: <tx>" must be the raw command log's release
+        _replace(self.run_dir / "run.log", "to 8b65P2bvsWWfSQEJiy9kvEE1KBdHqZbedxnRWJ9E3Vkm: 67062e53",
+                 "to 8b65P2bvsWWfSQEJiy9kvEE1KBdHqZbedxnRWJ9E3Vkm: 77062e53")
+        r = self.status()
+        self.assertEqual(r.status, "FAIL", r.lines)
+        self.assertIn("the landed line's release as the raw command log states it", "\n".join(r.lines))
+
+    def test_the_readme_first_two_vote_blocks(self):
+        # v0.4.0's vote-1 check holds its README's first two vote blocks; this run's README names them too
+        readme = self.run_dir / "README.md"
+        readme.write_text(readme.read_text().replace('| block 36: "1 of the 3', '| block 37: "1 of the 3')
+                              .replace('| block 39: "2 of the 3', '| block 40: "2 of the 3'))
+        r = self.status()
+        self.assertEqual(r.status, "FAIL", r.lines)
+        text = "\n".join(r.lines)
+        self.assertIn("vote 1's block", text)
+        self.assertIn("vote 2's block", text)
+
+    def test_the_readme_stake_blocks(self):
+        _replace(self.run_dir / "README.md", "blocks 3, 6 and 32;", "blocks 3, 7 and 32;")
+        r = self.status()
+        self.assertEqual(r.status, "FAIL", r.lines)
+        self.assertIn("the stake blocks", "\n".join(r.lines))
+
+    def test_the_readme_funding_transaction(self):
+        _replace(self.run_dir / "README.md", "the funding transaction `cd67a1ed…` in block 45,",
+                 "the funding transaction `cd67a1ee…` in block 46,")
+        r = self.status()
+        self.assertEqual(r.status, "FAIL", r.lines)
+        self.assertIn("the README's funding and release transactions", "\n".join(r.lines))
+
+    def test_the_readme_release_transaction(self):
+        _replace(self.run_dir / "README.md", "the release `67062e53…` in block 48",
+                 "the release `67062e52…` in block 49")
+        r = self.status()
+        self.assertEqual(r.status, "FAIL", r.lines)
+        self.assertIn("the README's funding and release transactions", "\n".join(r.lines))
+
+    def test_the_readme_channel_creation_row(self):
+        _replace(self.run_dir / "README.md", "| 14:36:38, height 2 |", "| 14:36:39, height 2 |")
+        r = self.status()
+        self.assertEqual(r.status, "FAIL", r.lines)
+        self.assertIn("the channel's creation row", "\n".join(r.lines))
+
+    def test_the_readme_run_log_span(self):
+        _replace(self.run_dir / "README.md", "own lines span 14:36:23–14:49:50",
+                 "own lines span 14:36:23–14:49:51")
+        r = self.status()
+        self.assertEqual(r.status, "FAIL", r.lines)
+        self.assertIn("the README's run.log span", "\n".join(r.lines))
+
+    def test_another_lez_commit_in_the_tag_record(self):
+        # the check names docs/port-v0.4.1/lez-tags.json among its inputs: facts.json's lez must be held to it
+        _replace(self.tmp / c41.TAG_RECORD_041,
+                 '"v0.4.1": {\n      "commit": "347821138182b9daf09b5a8472ef003d959f51b2"',
+                 '"v0.4.1": {\n      "commit": "447821138182b9daf09b5a8472ef003d959f51b2"')
+        r = self.status()
+        self.assertEqual(r.status, "FAIL", r.lines)
+        self.assertIn("LEZ v0.4.1 tag and commit", "\n".join(r.lines))
 
 
 if __name__ == "__main__":
