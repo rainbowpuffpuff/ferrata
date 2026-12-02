@@ -1,0 +1,14 @@
+all gates pass
+PASS         selector         v0.4.1 is a selector tag with its lockfile patch; the selector's tests pass
+PASS         guest-records    15 LEZ programs; rule (B) 0x839ee9f3…, rule (A) 0x250c31ce…, release_31 0xf279af41…
+PASS         programs         7 files, each the v0.4.1 record's
+PASS         publisher-pins   bundle, program deploy and day-one kit pin v0.4.1's; the deploy scripts check v0.4.1's loader caps
+PASS         host-binaries    all present; each a recorded v0.4.1 build, and the record's own checks (steps, archive, build.sh, C-8, the release-journal test) pass on it
+PASS         bridge-binaries  the attestor and realblocks-crown (the chain build) read v0.4.0; rule (A)/(B) and release are the recorded builds
+PASS         rule-b-accepted  historical pre-F-1 checkpoint_b_lez040's checkpoint of blocks 26..=114 accepted by the vault; both burns released (submit, finalizeAttested, two releases mined); the attestations, burns and three Groth16 seals (RISC Zero 3.1.0) re-checked (scripts/verifylib/checks_zone_v040.py)
+PASS         post-f1-rehearsal vault/results/fork-rehearsal-v041-f1 (a record check, not a rerun): the v0.4.1 bridge build paired with the v0.4.0 post-F-1 checkpoint programs and release_31, deployed as FerrataVaultV040; submission with its prover, finalisation, a release, the prover's claimOwed and a refused replay in the transcript
+PASS         private-attest   CI's check stage passes the v0.4.1 attest record: every phase as designed, AttestPrivately applied (a real proof, verified by the sequencer)
+PASS         gas-drop         init itself (run with stand-ins) records the relayer's typed initial key on v0.4.1 as on v0.4.0 and refuses a missing or malformed one before writing its configuration
+PASS         web              115 files, each this tree's site file byte for byte, none of its served files missing
+PASS         roundtrip-v041   e2e/runs/zone-bridge-v041: the local round trip over a v0.4.1 zone with real proofs, re-checked by scripts/verify.py lez041-run-zone-bridge
+PASS         zone-pins        web-config.py writes the wallet config's zoneId from the host record /var/lib/ferrata/status/zone/zone-id.txt (refusing to write a config without it), and the wallet's net.js/app.js read that key and pin it (a network answering another zone is refused read-only, before anything is signed)
