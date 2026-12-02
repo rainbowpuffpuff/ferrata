@@ -151,6 +151,8 @@ links:
     python3 -I modules/scripts/test_stage_tag.py
     python3 -I deploy/testnet/tests/test_zone_keys.py && python3 -I deploy/testnet/tests/test_checkpoint_attestors.py
     python3 -I deploy/testnet/tests/test_bridge_start.py && python3 -I deploy/testnet/tests/test_lez_import.py && python3 -I deploy/testnet/tests/test_live_roundtrip.py && python3 -I deploy/testnet/tests/test_live_roundtrip_v041.py
+    [ -d ../upstream/lez-v0.4.1/.git ] || git clone -q --depth 1 --branch v0.4.1 https://github.com/logos-blockchain/logos-execution-zone.git ../upstream/lez-v0.4.1
+    test "$(git -C ../upstream/lez-v0.4.1 rev-parse HEAD)" = 347821138182b9daf09b5a8472ef003d959f51b2
     python3 -I deploy/testnet/tests/test_lez_tag.py && python3 -I deploy/testnet/tests/test_host_blocks.py && python3 -I deploy/testnet/tests/test_bridge_tag.py && python3 -I deploy/testnet/tests/test_gateway_tag.py && python3 -I deploy/testnet/tests/test_web_config.py && python3 -I deploy/testnet/tests/test_v040_pins.py && python3 -I deploy/testnet/tests/test_v041_pins.py && python3 -I deploy/testnet/tests/test_v041_gates.py && python3 -I deploy/testnet/tests/test_v041_install_paths.py && python3 -I deploy/testnet/tests/test_install_web.py
     python3 -I deploy/testnet/tests/test_status_attest.py
     TMPDIR="$RUNNER_TEMP" python3 -I deploy/testnet/tests/test_pack_web.py

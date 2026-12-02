@@ -34,13 +34,6 @@ CHECKPOINT_IDS = ROOT / "docs/port-v0.4.0/image-ids/desktop-checkpoint-e2bf4168/
 LEZ_V041 = ROOT.parent / "upstream" / "lez-v0.4.1"
 TEXT = RUNBOOK.read_text()
 
-
-def need_lez_v041(test):
-    """Skip the rest of a test that reads LEZ v0.4.1's own source when it is not beside this tree (CI's links job
-    does not fetch it; scripts/fetch-upstream.sh does). The test's checks before this call still ran."""
-    if not (LEZ_V041 / "Cargo.toml").exists():
-        test.skipTest(f"{LEZ_V041} is not present beside this tree (scripts/fetch-upstream.sh fetches it)")
-
 # The site programs the redeploy deploys (V041-REDEPLOY.md §1's table and §3.6's command), by the ids table's guest
 # name; the record's other eight guests are test and variant builds the site does not deploy.
 SITE_PROGRAMS = ("ferrata_lez", "ferrata_bridge", "ferrata_holdings", "ferrata_consumer", "ferrata_names",
@@ -112,7 +105,6 @@ class Tag(unittest.TestCase):
         # zone-sdk v0.2.1 (the sdk pin of v0.4.1's tree, which the runbook names beside the node release)
         self.assertIn("zone-sdk", TEXT)
         self.assertIn("v0.2.1", TEXT)
-        need_lez_v041(self)
         lock = (LEZ_V041 / "Cargo.toml").read_text()
         self.assertIn('logos-blockchain-zone-sdk = { git = "https://github.com/logos-blockchain/logos-zone-sdk.git", tag = "v0.2.1"', lock)
         self.assertIn('tag=0.4.0#445493b010c45601f4f38fb99e4b124f0668aa1c', (LEZ_V041 / "Cargo.lock").read_text())
@@ -192,7 +184,6 @@ class Zone(unittest.TestCase):
         gateway = (TESTNET / "host/bin/ferrata-gateway").read_text()
         self.assertIn('elif LEZ_TAG == "v0.4.1":', gateway)
         self.assertIn('"getZoneId"}', gateway)
-        need_lez_v041(self)
         # and LEZ v0.4.1 serves it (the runbook's file:line citations are the release's own)
         self.assertIn('#[method(name = "getZoneId")]', (LEZ_V041 / "lez/sequencer/service/rpc/src/lib.rs").read_text())
         self.assertIn("pub fn genesis_zone", (LEZ_V041 / "lez/chain_state/src/apply.rs").read_text())
@@ -238,7 +229,6 @@ class LoaderCaps(unittest.TestCase):
         self.assertEqual(memory, "4 << 20")
         self.assertIn("8 `PT_LOAD`", TEXT)
         self.assertIn("4 MiB", TEXT)
-        need_lez_v041(self)
         # LEZ v0.4.1's loader states them, at the lines the runbook cites
         lib = (LEZ_V041 / "lee/program_loader/src/lib.rs").read_text()
         self.assertIn("pub const MAX_LOAD_SEGMENTS: usize = 8;", lib)

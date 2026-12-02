@@ -1303,6 +1303,10 @@ jobs:
       # v0.4.0 or v0.4.1): the tag's values, the node's loopback configuration, the deployment settings' era, the genesis keys' form.
       # and the host's block readers (ferrata-status, ferrata-bridge-identity) on the blocks a v0.4.0 sequencer served in a
       # recorded run (e2e/runs/zone-v040-standalone-*/blocks/).
+      - name: LEZ v0.4.1's source beside the tree, which test_v041_pins.py checks the runbook's citations against (a shallow clone of the release tag; its commit checked)
+        run: |
+          [ -d ../upstream/lez-v0.4.1/.git ] || git clone -q --depth 1 --branch v0.4.1 https://github.com/logos-blockchain/logos-execution-zone.git ../upstream/lez-v0.4.1
+          test "$(git -C ../upstream/lez-v0.4.1 rev-parse HEAD)" = 347821138182b9daf09b5a8472ef003d959f51b2
       - name: The test network's LEZ tag selection, its block readers on v0.4.0 blocks, the bridge installer's pins, the gateway's methods, the site's config per tag, the v0.4.0 publisher pins and redeploy gates, the v0.4.1 redeploy's pins and gates and its host scripts' v0.4.1 paths, the web installer (deploy/testnet/tests/test_lez_tag.py, test_host_blocks.py, test_bridge_tag.py, test_gateway_tag.py, test_web_config.py, test_v040_pins.py, test_v041_pins.py, test_v041_gates.py, test_v041_install_paths.py, test_install_web.py)
         run: python3 -I deploy/testnet/tests/test_lez_tag.py && python3 -I deploy/testnet/tests/test_host_blocks.py && python3 -I deploy/testnet/tests/test_bridge_tag.py && python3 -I deploy/testnet/tests/test_gateway_tag.py && python3 -I deploy/testnet/tests/test_web_config.py && python3 -I deploy/testnet/tests/test_v040_pins.py && python3 -I deploy/testnet/tests/test_v041_pins.py && python3 -I deploy/testnet/tests/test_v041_gates.py && python3 -I deploy/testnet/tests/test_v041_install_paths.py && python3 -I deploy/testnet/tests/test_install_web.py
       # attest-monitor's status file as the host's ferrata-status judges it: missing, stale or unreadable for too long is
