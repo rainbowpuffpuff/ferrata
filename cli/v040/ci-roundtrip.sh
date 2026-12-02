@@ -113,10 +113,8 @@ case "$stage" in
       [ -n "$got" ] || die "no built guest has checkpoint_b_lez040's image id $want"
       cp "$got" "$TOOLS/checkpoint_b.bin"
       # Each crate's .cargo/config.toml puts its builds in checkpoint/target, as checkpoint/fidelity's (ci_zone above).
-      # The 0-4-1 crate has no committed lockfile yet: its first build resolves and writes one (to be committed), so
-      # --locked only where the lockfile is there.
-      locked=(); [ -f "$REPO/$FIDELITY/Cargo.lock" ] && locked=(--locked)
-      ( cd "$REPO/$FIDELITY" && cargo build --release "${locked[@]}" --bin "$ZONE_TOOL" )
+      # Both crates' lockfiles are committed (the cache key holds them): --locked always, a build never resolves anew.
+      ( cd "$REPO/$FIDELITY" && cargo build --release --locked --bin "$ZONE_TOOL" )
       cp "$REPO/checkpoint/target/release/$ZONE_TOOL" "$TOOLS/"
     fi
 

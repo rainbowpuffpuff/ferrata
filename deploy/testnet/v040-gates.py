@@ -670,8 +670,11 @@ RELAYER_FIX_TESTS = (
 
 def relayer_fixes_problem(root, record=None):
     """Whether the clients' build record's library test session shows the relayer's C-18 to C-22 tests passing.
-    `record` (a SHA256SUMS path) names the build record checked; the committed v0.4.0 one is the default."""
+    `record` (a SHA256SUMS path) names the build record checked; the committed v0.4.0 one is the default. A record
+    whose info.log names FERRATA_SKIP_ANVIL_TESTS among the build's environment is refused: with it the relayer's
+    real-node tests (C-18's reorganisation test among them) return early, and cargo still prints them ok."""
     test_log = os.path.join(os.path.dirname(record), "logs/tests.log") if record else FERRATA_TEST_LOG
+    info = os.path.join(os.path.dirname(record or FERRATA_BUILD_RECORD), "logs/info.log")
     try:
         log = read(root, test_log)
     except FileNotFoundError:
@@ -686,6 +689,13 @@ def relayer_fixes_problem(root, record=None):
         return (f"{test_log} does not show the relayer's fixes of internal review C-18 to C-22 tested and "
                 f"passing in its library session ({'; '.join(missing) or 'the session did not pass'}): rebuild and record "
                 "the clients from a tree that has them")
+    try:
+        env = re.search(r"^environment \(names\):(.*)$", read(root, info), re.M)
+    except FileNotFoundError:
+        env = None
+    if env and "FERRATA_SKIP_ANVIL_TESTS" in env.group(1).split():
+        return (f"{info}: the tests ran with FERRATA_SKIP_ANVIL_TESTS set, so the relayer's real-node tests (C-18's "
+                "among them) returned early and still read ok: rebuild and record without it")
     return None
 
 
@@ -1496,9 +1506,10 @@ def gate_host_binaries_041(root, a):
     """The v0.4.1 form: the staged binaries must be builds a committed v0.4.1 record names, and (once the redeploy
     has made a clients' record) that record's own checks — its steps (V041_BUILD_STEPS, its script's own: the host
     binaries' `hosts` among them), its archive's commit, its build.sh, internal review C-8, the relayer's C-18 to C-22
-    and the release-journal test, exactly as the v0.4.0 gate reads v040-box-builds-5 — must pass on it. Without a clients' record the gate
-    FAILs (or is NOT CHECKED without --art) naming what is missing; a v0.4.0 record never stands for v0.4.1's
-    builds."""
+    and the release-journal test, the checks the v0.4.0 gate runs on v040-box-builds-5 — must pass on it. The committed
+    v0.4.1 records were made with v040-box-builds-4's script, without build-5's own guards (its environment check, the
+    deny on descriptor 3, the script's sha256 at its start). Without a clients' record the gate FAILs (or is NOT
+    CHECKED without --art) naming what is missing; a v0.4.0 record never stands for v0.4.1's builds."""
     records = v041_host_records(root)
     # by the record's number (v041-box-builds-10 after -9), the last of several taken, as the v0.4.0 gate takes -5
     clients = v041_client_records(root)   # by number: the last is the one the record checks run on
@@ -1511,7 +1522,8 @@ def gate_host_binaries_041(root, a):
     problems = [missing] if not records else []
     if records and not clients:   # the host binaries' record alone runs none of the record checks below: not enough
         problems.append("no LEZ v0.4.1 clients' build record (" + V041_HOST_RECORDS[0] + "): the build's own checks "
-                        "(its steps, archive, build.sh, internal review C-8, the release-journal test) run on it only")
+                        "(its steps, archive, build.sh, internal review C-8, the relayer's C-18 to C-22, the "
+                        "release-journal test) run on it only")
     v040 = host_records(root)
     problems += [f"no executable {b}" for b in HOST_BINARIES if not os.access(os.path.join(a.art, b), os.X_OK)]
     for b in HOST_BINARIES:
@@ -1566,7 +1578,7 @@ def gate_host_binaries_041(root, a):
                 problems.append("ferrata keys prints no typed initial key: not a v0.4.0-or-v0.4.1 build (cli/v040/build.sh)")
     return ("FAIL", "; ".join(problems)) if problems else ("PASS", "all present; each a recorded v0.4.1 build, and the "
                                                                    "record's own checks (steps, archive, build.sh, C-8, "
-                                                                   "the release-journal test) pass on it")
+                                                                   "C-18 to C-22, the release-journal test) pass on it")
 
 
 POST_F1_REHEARSAL_V041 = "vault/results/fork-rehearsal-v041-f1"

@@ -12,8 +12,8 @@
 //!   `2af9b41887e069144ee56cd710f3ddca195473f8`, no `[patch]` override, and that Helios links
 //!   `bls12_381` (not `blst`).
 //! * `every_recorded_real_update_in_repo_agrees_with_helios_on_step_path`: replays **every**
-//!   recorded real mainnet and Sepolia update in the 26 directories of the repository that hold `.ssz` files
-//!   (all 15 bootstraps and 327 update files / 329 updates, Electra and Gloas, period and finality,
+//!   recorded real mainnet and Sepolia update in the 28 directories of the repository that hold `.ssz` files
+//!   (all 16 bootstraps and 330 update files / 332 updates, Electra and Gloas, period and finality,
 //!   including the Electra→Gloas fork upgrade) and asserts 100% of non-vector `.ssz` files
 //!   are covered (or explicitly listed with a reason in `NON_REPLAY_SSZ`, or under `DEVNET_DIRS`).
 //! * `devnet_real_cl_records_agree_with_helios_on_step_path`: replays the light-client data of a
@@ -1166,7 +1166,7 @@ fn helios_pin_is_unmodified_0_12_0() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// 2. Every recorded real update in the repository (mainnet + Sepolia, the 26 directories holding .ssz files; a local
+// 2. Every recorded real update in the repository (mainnet + Sepolia, the 28 directories holding .ssz files; a local
 //    devnet's records, under DEVNET_DIRS, are the devnet test's below)
 // ---------------------------------------------------------------------------------------------
 
@@ -1174,7 +1174,8 @@ fn helios_pin_is_unmodified_0_12_0() {
 /// Sepolia light-client fixtures (for example synthetic/corrupted fixtures or non-light-client SSZ
 /// files). Add `(repo_relative_path, reason)` entries here only when a file cannot be replayed in
 /// `every_recorded_real_update_in_repo_agrees_with_helios_on_step_path`, or, for a real record made after the
-/// differential's corpus and not replayed yet, with that reason (none since the LEZ v0.4.0 rehearsal's replay block).
+/// differential's corpus and not replayed yet, with that reason (none: the LEZ v0.4.0 rehearsal's and the v0.4.1 run's
+/// records have replay blocks, 13 and 15).
 const NON_REPLAY_SSZ: &[(&str, &str)] = &[];
 
 fn format_uncovered_ssz_message(uncovered: &[&String]) -> String {
@@ -1847,6 +1848,29 @@ fn every_recorded_real_update_in_repo_agrees_with_helios_on_step_path() {
             let rel = format!("{dir}/update_{i}.ssz");
             t.run_update(&mut q, &rel, "", &read_repo(&rel), UpdateKind::Period, LcFork::Electra, true, true);
         }
+    }
+
+    // 15. The LEZ v0.4.1 port's sequencer-attest run, 1 Dec 2026 (Sepolia p1428 Gloas bootstrap + update_1428 + 2
+    //     finality updates; the same shape as block 13's)
+    {
+        let dir = "e2e/runs/ci-sequencer-attest-v041/fresh";
+        let boot_rel = format!("{dir}/checkpoint/bootstrap.ssz");
+        t.record_bootstrap(&boot_rel);
+        let mut q = Quad::<MainnetConsensusSpec>::from_bootstrap(
+            "ci-sequencer-attest-v041",
+            s_spec.clone(),
+            s_gvr,
+            root("0xc6ddb75d66280d88bf147a3558a2118fd438c728df52692175ba572262bc804f"),
+            &read_repo(&boot_rel),
+            LcFork::Gloas,
+            2,
+        );
+        let u_rel = format!("{dir}/checkpoint/update_1428.ssz");
+        t.run_update(&mut q, &u_rel, "", &read_repo(&u_rel), UpdateKind::Period, LcFork::Gloas, false, true);
+        let f1_rel = format!("{dir}/checkpoint/finality_update.ssz");
+        t.run_update(&mut q, &f1_rel, "", &read_repo(&f1_rel), UpdateKind::Finality, LcFork::Gloas, false, true);
+        let f2_rel = format!("{dir}/attest/finality_update.ssz");
+        t.run_update(&mut q, &f2_rel, "", &read_repo(&f2_rel), UpdateKind::Finality, LcFork::Gloas, false, true);
     }
 
     // Completeness check: EVERY non-vector .ssz file in the repository must be covered (or

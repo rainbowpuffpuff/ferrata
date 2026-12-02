@@ -685,6 +685,8 @@ POST_CORPUS: dict[str, str] = {
                                     "replayed by helios_step_oracle.rs's devnet test, outside this corpus",
     "e2e/runs/zone-bridge-v040-realcl/": "the round trip on that devnet (28 Nov 2026): replayed by "
                                          "helios_step_oracle.rs's devnet test, outside this corpus",
+    "e2e/runs/ci-sequencer-attest-v041/": "the LEZ v0.4.1 port's sequencer-attest run (Sepolia, 1 Dec 2026), after "
+                                          "the recorded run: replayed by the same test since (its block 15), not in it",
 }
 
 

@@ -273,7 +273,7 @@ class HostBinaries(Temporary):
             self.assertEqual(p.wait(timeout=300), 0)
         return h.hexdigest()
 
-    def record(self, t, art, commit=None, archive=None, steps=None, drop_test=None):
+    def record(self, t, art, commit=None, archive=None, steps=None, drop_test=None, env_names=None):
         """A v0.4.1 clients' record in cli/results/v041-box-builds-1/build.sh's own format, naming the stand-ins:
         logs/steps.txt as that script's step lines end it (ALL PASSED), logs/info.log with its commit line, its
         archive line and its build.sh sha256 line, logs/tests.log with the release-journal test and the relayer's
@@ -294,6 +294,7 @@ class HostBinaries(Temporary):
             f"src.tar sha256 {archive or self.archive_sha256(head)} (git get-tar-commit-id: {head})\n"
             f"build.sh sha256 {self.sha(rec / 'build.sh')}\n"
             "LEZ v0.4.1 347821138182b9daf09b5a8472ef003d959f51b2\n"
+            + (f"environment (names): {' '.join(env_names)}\n" if env_names else "")
             # the info step ends with the host binaries' sha256s, as the script's own info.log does (the gate takes
             # host-binaries.sha256's lines for ferrata-day1 and ferrata-updater only where the last record names them)
             + "".join(f"{self.sha(art / b)}  {b}\n" for b in ("ferrata-day1", "ferrata-updater")))
@@ -401,7 +402,7 @@ class HostBinaries(Temporary):
         """Every committed v0.4.1 box-build record (cli/results/v041-box-builds-*), through the gate's own record checks
         (no --art needed): its steps, its archive (git archive of its commit, recomputed), its folder's build.sh, C-8 and
         the release-journal test on its ferrata. A later edit to a record's build.sh, or a step's log, fails here, not
-        first at the owner's --art run."""
+        first at the owner's --art run. The relayer's C-18 to C-22 tests too."""
         m = self.gates_module()
         records = sorted(ROOT.glob("cli/results/v041-box-builds-*/SHA256SUMS"))
         self.assertTrue(records, "no v0.4.1 box-build record is committed")
@@ -412,7 +413,8 @@ class HostBinaries(Temporary):
                                ("archive", m.build_archive_problem(str(ROOT), rel)),
                                ("script", m.build_script_problem(str(ROOT), rel)),
                                ("C-8", m.chain_pin_problem(str(ROOT), rel)),
-                               ("release journal", m.release_journal_problem(str(ROOT), ferrata, None, rel))):
+                               ("release journal", m.release_journal_problem(str(ROOT), ferrata, None, rel)),
+                               ("C-18 to C-22", m.relayer_fixes_problem(str(ROOT), rel))):
                 with self.subTest(record=rel, check=check):
                     self.assertIsNone(why, why)
 
@@ -485,9 +487,19 @@ class HostBinaries(Temporary):
                 self.assertEqual(g["host-binaries"][0], "FAIL")
                 self.assertIn(f"C-18 to C-22 tested and passing in its library session ({fix} {name})",
                               g["host-binaries"][1])
-        for rec in ("cli/results/v041-box-builds-1", "cli/results/v041-box-builds-2"):
-            with self.subTest(record=rec):
-                self.assertIsNone(m.relayer_fixes_problem(str(ROOT), rec + "/SHA256SUMS"))
+        # every test present, but run with the real-node tests skipped (cargo prints a skipped one ok): refused
+        self.record(t, art, env_names=["CARGO_HOME", "FERRATA_SKIP_ANVIL_TESTS", "PATH"])
+        _, g = self.gates(t, "--only", "host-binaries", "--art", str(art))
+        self.assertEqual(g["host-binaries"][0], "FAIL")
+        self.assertIn("the tests ran with FERRATA_SKIP_ANVIL_TESTS set", g["host-binaries"][1])
+        self.record(t, art, env_names=["CARGO_HOME", "PATH"])
+        _, g = self.gates(t, "--only", "host-binaries", "--art", str(art))
+        self.assertNotIn("FERRATA_SKIP_ANVIL_TESTS", g["host-binaries"][1])
+        records = sorted(ROOT.glob("cli/results/v041-box-builds-*/SHA256SUMS"))
+        self.assertTrue(records)
+        for rec in records:
+            with self.subTest(record=str(rec.relative_to(ROOT))):
+                self.assertIsNone(m.relayer_fixes_problem(str(ROOT), str(rec.relative_to(ROOT))))
 
 
 class PostF1Rehearsal(Temporary):

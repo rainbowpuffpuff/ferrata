@@ -195,9 +195,10 @@ git status --short                         # no uncommitted source/dependency/de
    (cargo feature `lez-041`, which implies `lez-040`) whose version probe reads `getZoneId` after
    `getSequencerStatus` and refuses a network of another tag before anything is signed (`cli/src/lezver.rs`, the web
    wallet’s `net.js`); and their build records are v0.4.1’s: `cli/results/v041-box-builds-1/` and `-2/`
-   (`v040-box-builds-4`’s form; the gate takes the last for its record checks) with
+   (`v040-box-builds-4`’s form, without build-5’s own guards; the gate takes the last for its record checks, the relayer’s C-18 to C-22 tests among them) with
    `lez/results/v0.4.1/host-binaries.sha256` — what the `host-binaries` gate reads. Stage `$ART` from the last
-   record's build (or make a new numbered record with its own `build.sh`).
+   record's build (or make a new numbered record with its own `build.sh`, best `v040-box-builds-5`’s, which has those
+   guards).
    The `ferrata` build must print each public account’s typed initial key (`ferrata keys`:
    `  /0  <id>  initial key 00<64 hex>`; the form is unchanged from v0.4.0), which §3.8’s funding needs.
 

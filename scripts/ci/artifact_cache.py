@@ -76,7 +76,7 @@ ARTIFACTS = {}
 for _tag in ("v0.4.0", "v0.4.1"):
     # checkpoint/attestor/zone-bundle.sh TAG DIR: LEZ TAG's sequencer_service (and its standalone build), wallet, the
     # Logos Blockchain node by LEZ's resolver, r0vm 3.1.0, the circuits, LEZ's configuration; DIR/bundle.tar.zst.
-    # sequencer.yml's sequencer-zone-v040 and sequencer-roundtrip-v040 (cli/v040/ci-roundtrip.sh bundle) build v0.4.0's,
+    # sequencer.yml's sequencer-zone-v040 and sequencer-roundtrip-v040 (each calling zone-bundle.sh) build v0.4.0's,
     # sequencer-zone-v041 and sequencer-roundtrip-v041 v0.4.1's (its lockfile pins the same unchecked downloads).
     ARTIFACTS[f"lez-{_tag}-bundle"] = {
         "paths": ("checkpoint/attestor/zone-bundle.sh", "checkpoint/attestor/zone-lib.sh", "scripts/fetch-upstream.sh",

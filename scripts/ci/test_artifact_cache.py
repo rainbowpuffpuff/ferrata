@@ -564,11 +564,13 @@ class Wiring(unittest.TestCase):
         self.assertIn("guest_ids", restored)
 
     def test_the_roundtrip_job_keys_the_bundle_before_its_tools(self):
-        """Its bundle key is taken before the tools' build changes anything on the runner, as sequencer-zone-v040's is
-        before its build: both jobs then hold the same inputs and share the bundle."""
-        ids = [s.get("id") or s.get("name") for s in steps("sequencer-roundtrip-v040")]
-        self.assertLess(ids.index("bundle-key"), ids.index("tools-cache"))
-        self.assertLess(ids.index("tools-key"), ids.index("tools-cache"))
+        """Each round trip job's bundle key is taken before the tools' build changes anything on the runner, as the zone
+        job's of its tag is before its build: both jobs then hold the same inputs and share the bundle."""
+        for job in ("sequencer-roundtrip-v040", "sequencer-roundtrip-v041"):
+            with self.subTest(job=job):
+                ids = [s.get("id") or s.get("name") for s in steps(job)]
+                self.assertLess(ids.index("bundle-key"), ids.index("tools-cache"))
+                self.assertLess(ids.index("tools-key"), ids.index("tools-cache"))
 
 
 class Tool(unittest.TestCase):

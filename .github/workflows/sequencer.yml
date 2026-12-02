@@ -8,7 +8,7 @@ name: sequencer
 #                        (a plaintext claim, a public burn), the vault on anvil forking Sepolia at its finalized block
 #                        of the moment (scripts/ci/sequencer-roundtrip.sh).
 #   sequencer-attest-v040  the same stages as sequencer-attest on LEZ v0.4.0 (released 27 Nov 2026), the selector's fourth
-#                        tag (FERRATA_CI_LEZ_TAG=v0.4.0; its own Rust cache);
+#                        tag (FERRATA_CI_LEZ_TAG=v0.4.0; its build in the artifact cache);
 #   sequencer-zone-v040  LEZ v0.4.0's own binaries built from its tree (checkpoint/attestor/zone-bundle.sh: the sequencer,
 #                        its standalone build, the wallet, the Logos Blockchain node 0.4.0-rc.2 by LEZ's resolver, r0vm
 #                        3.1.0), then the standalone sequencer with LEZ's sealed wallet (a transfer and its receipt) and
@@ -543,7 +543,7 @@ jobs:
   # The v0.4.0 `ferrata` tool's round trip (cli/v040/ci-roundtrip.sh): sequencer-roundtrip's steps (anvil forking
   # Sepolia, the vault, deposit, import, plaintext claim, public burn, checkpoint, release; the hook unchanged, with
   # FERRATA_CI_LEZ_TAG=v0.4.0) against LEZ v0.4.0's own standalone sequencer, built as sequencer-zone-v040 builds it (its
-  # Rust build restored from that job's cache, not saved here), with this tree's v0.4.0 builds of the tool, crown-driver
+  # bundle shared with that job through the artifact cache), with this tree's v0.4.0 builds of the tool, crown-driver
   # and the LEZ programs (a copy of the tree with lez-select.sh v0.4.0) and the tag-independent pieces as
   # sequencer-roundtrip builds them, and, where the tree has them, the core piece's v0.4.0 checkpoint (ci_zone_040 and
   # the rule (B) guest checkpoint_b_lez040): with them the round trip goes on to the `ferrata` tool's release, as
