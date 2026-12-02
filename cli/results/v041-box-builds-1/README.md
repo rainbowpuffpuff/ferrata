@@ -8,7 +8,7 @@ crate's two host binaries, `ferrata-day1` and `ferrata-updater`, built in the sa
 [`../../../lez/results/v0.4.1/host-binaries.sha256`](../../../lez/results/v0.4.1/host-binaries.sha256), as
 `lez/results/v0.4.0/host-binaries.sha256` holds v0.4.0's.
 
-Built on 2 December 2026, 08:54-09:07Z, on the 20-core desktop that built `v040-box-builds-4` (Fedora 45, x86_64,
+Built on 2 December 2026, 08:54-09:07Z, on the desktop that built `v040-box-builds-4` (20 threads, Fedora 45, x86_64,
 glibc 2.44; 8 build jobs, nice 19), by this folder's [`build.sh`](build.sh) (sha256 `dd73ecb9…48965`, the script
 [`logs/info.log`](logs/info.log) names):
 
@@ -18,8 +18,10 @@ glibc 2.44; 8 build jobs, nice 19), by this folder's [`build.sh`](build.sh) (sha
 - LEZ v0.4.1 (`34782113`), a clean clone, sat beside it.
 - Host Rust was 1.98.1 (`cli/rust-toolchain.toml`; `monitor/attest` used the toolchain home's default, the same
   1.98.1), with bindgen's libclang from the machine's clang-libs 23.1.6.
-- The build's HOME and CARGO_HOME (`WORK/home`) were seeded with the machine's cargo registry and git checkouts.
-  Its `.risc0` was LEZ's guest toolchain home: in the `hosts` step, LEZ's crates build LEZ's own programs with it.
+- The build's HOME was `WORK/home` (CARGO_HOME its `.cargo`, as `build.sh` sets them). A copy of the machine's
+  cargo registry had been placed in `WORK/home` itself, which is not where CARGO_HOME looks, so the build fetched its
+  crates and git dependencies afresh. `WORK/home/.risc0` was LEZ's guest toolchain home: in the `hosts` step,
+  LEZ's crates build LEZ's own programs with it.
 
 | Step | What ran | Result |
 |---|---|---|
@@ -39,8 +41,8 @@ with `--locked`. The record's checks hold the record to these steps, so a rerun 
 its own script.
 
 The host gate on these binaries is `python3 -I deploy/testnet/v040-gates.py --tag v0.4.1 --only host-binaries --art
-ART`. ART must hold the five gated tools, `attest-monitor`, `ferrata-day1`, `ferrata-updater` and gasdrop_31's
-`gasdrop.bin` (sha256 `b0a7dab9…`, unchanged by the port). Its run with every staged folder is in the commit that
+ART`. ART must hold the gate's seven binaries (`ferrata`, `ferrata-relayer`, `ferrata-gasdrop`, `seqnet-fund`,
+`attest-monitor`, `ferrata-day1`, `ferrata-updater`) and gasdrop_31's `gasdrop.bin` (sha256 `b0a7dab9…`, unchanged by the port). Its run with every staged folder is in the commit that
 records the v0.4.1 gates run on the build machine.
 
 Not shown here: the binaries rebuilt byte for byte elsewhere (Rust host builds embed their build paths). The host builds

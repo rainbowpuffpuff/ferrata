@@ -9,3 +9,7 @@ v0.4.1` in the unpacked tree of `lez-041` at `6bd166a3`, then `cargo build --loc
 [`cli/results/v041-box-builds-1/`](../../../cli/results/v041-box-builds-1/README.md), holds the step's log
 (`logs/hosts.log`) and the sha256s again (`logs/info.log`). This file and that record's `SHA256SUMS` are the two
 records the v0.4.1 host gate (`deploy/testnet/v040-gates.py --tag v0.4.1`, `V041_HOST_RECORDS`) reads.
+
+The file holds two builds' sha256s, each a recorded v0.4.1 build: the first two lines are `v041-box-builds-1`'s (at
+`6bd166a3`); the last two are [`v041-box-builds-2`](../../../cli/results/v041-box-builds-2/README.md)'s (at `c560f548`,
+2 December 2026, 09:38-09:41Z), whose tree has the zone pin written into LEZ's wallet config.

@@ -46,6 +46,11 @@ def tsv(tag):
 ZONE_WRITER = "zoneId" in (ROOT / "deploy/testnet/web-config.py").read_text()
 
 
+# The last committed v0.4.1 box-build record, by number, as the host-binaries gate takes it.
+LAST_BOX_RECORD = max((p.relative_to(ROOT).as_posix() for p in ROOT.glob("cli/results/v041-box-builds-*/SHA256SUMS")),
+                      key=lambda r: int(re.search(r"v041-box-builds-(\d+)/", r).group(1)), default=None)
+
+
 class Temporary(unittest.TestCase):
     def setUp(self):
         SCRATCH.mkdir(exist_ok=True)
@@ -109,7 +114,7 @@ class ThisTree(Temporary):
         # each failure names what is missing, from the tree's records only
         self.assertIn("v0.4.1 is a selector tag", g["selector"][1])
         self.assertIn("15 LEZ programs", g["guest-records"][1])
-        self.assertIn("(the record: cli/results/v041-box-builds-1/SHA256SUMS)", g["host-binaries"][1])
+        self.assertIn(f"(the record: {LAST_BOX_RECORD})", g["host-binaries"][1])
         self.assertIn("vault/results/fork-rehearsal-v041-f1 (a record check, not a rerun)", g["post-f1-rehearsal"][1])
         self.assertNotIn("LEZ040_BRIDGES", g["post-f1-rehearsal"][1])    # the pairing itself passes
         self.assertIn("CI's check stage passes the v0.4.1 attest record", g["private-attest"][1])
@@ -309,7 +314,7 @@ class HostBinaries(Temporary):
         # this tree has the record (cli/results/v041-box-builds-1): named; a tree without one: its absence named
         _, g = self.gates(ROOT, "--only", "host-binaries")
         self.assertEqual(g["host-binaries"][0], "NOT CHECKED")
-        self.assertIn("give --art DIR (the v0.4.1 host binaries) (the record: cli/results/v041-box-builds-1/SHA256SUMS)",
+        self.assertIn(f"give --art DIR (the v0.4.1 host binaries) (the record: {LAST_BOX_RECORD})",
                       g["host-binaries"][1])
         _, g = self.gates(self.tree(), "--only", "host-binaries")
         self.assertEqual(g["host-binaries"][0], "NOT CHECKED")
@@ -384,6 +389,25 @@ class HostBinaries(Temporary):
                      "is not in cli/results/v041-box-builds-1/SHA256SUMS", "is not a recorded v0.4.1 build"):
             self.assertNotIn(said, g["host-binaries"][1], said)
         self.assertIn("no executable ferrata-day1", g["host-binaries"][1])   # the stand-ins, not the record
+
+    def test_the_committed_records_pass_the_record_checks(self):
+        """Every committed v0.4.1 box-build record (cli/results/v041-box-builds-*), through the gate's own record checks
+        (no --art needed): its steps, its archive (git archive of its commit, recomputed), its folder's build.sh, C-8 and
+        the release-journal test on its ferrata. A later edit to a record's build.sh, or a step's log, fails here, not
+        first at the owner's --art run."""
+        m = self.gates_module()
+        records = sorted(ROOT.glob("cli/results/v041-box-builds-*/SHA256SUMS"))
+        self.assertTrue(records, "no v0.4.1 box-build record is committed")
+        for rec in records:
+            rel = str(rec.relative_to(ROOT))
+            ferrata = next(l.split()[0] for l in rec.read_text().splitlines() if l.endswith("/ferrata"))
+            for check, why in (("steps", m.build_steps_problem(str(ROOT), rel, m.V041_BUILD_STEPS)),
+                               ("archive", m.build_archive_problem(str(ROOT), rel)),
+                               ("script", m.build_script_problem(str(ROOT), rel)),
+                               ("C-8", m.chain_pin_problem(str(ROOT), rel)),
+                               ("release journal", m.release_journal_problem(str(ROOT), ferrata, None, rel))):
+                with self.subTest(record=rel, check=check):
+                    self.assertIsNone(why, why)
 
     def test_the_host_binaries_record_alone_is_not_enough(self):
         """lez/results/v0.4.1/host-binaries.sha256 naming every staged binary, and no clients' record: the record checks
