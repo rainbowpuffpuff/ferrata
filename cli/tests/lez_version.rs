@@ -125,7 +125,9 @@ fn the_network_and_the_build_must_match() {
     for (url, network) in [(v040(), "v0.4.0"), (v041(), "v0.4.1"), (rc3(), "before v0.4.0"), (gateway(), "before v0.4.0")] {
         let (code, out, err) = lez_version(&url);
         assert!(out.contains(&format!("this ferrata: LEZ {built}")), "{out}{err}");
-        if built == network {
+        // An rc1 or rc3 build matches any LEZ before v0.4.0 (the probe does not tell the release candidates apart).
+        let same = built == network || (network == "before v0.4.0" && built.starts_with("v0.4.0-rc"));
+        if same {
             assert_eq!(code, 0, "{out}{err}");
             assert!(out.contains("match: this ferrata may sign and send there"), "{out}");
         } else {
