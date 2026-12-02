@@ -477,5 +477,146 @@ class HarnessRunV041TamperTests(unittest.TestCase):
         self.assertIn("tests/lez041.rs has a test that is not ok", "\n".join(r.lines))
 
 
+class StandaloneRunV041TamperTests(unittest.TestCase):
+    """`lez041-run-standalone`: the v0.4.1 standalone record passes as committed; a README figure changed, the salt or
+    the zone id changed in facts.json, or a v0.4.0 record put under the v0.4.1 path, fails."""
+
+    @classmethod
+    def setUpClass(cls):
+        SCRATCH.mkdir(parents=True, exist_ok=True)
+        cls.check = REGISTRY["lez041-run-standalone"]
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(dir=SCRATCH))
+        for rel in sorted(set(self.check.inputs)):
+            _copy_into(self.tmp, rel)
+        self.run_dir = self.tmp / c41.STANDALONE_041
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def status(self):
+        return run_check(self.check, Ctx(root=self.tmp))
+
+    def test_the_record_passes(self):
+        r = self.status()
+        self.assertEqual(r.status, "PASS", r.lines)
+
+    def test_a_changed_figure_in_the_readme(self):
+        readme = self.run_dir / "README.md"
+        readme.write_text(readme.read_text().replace("storage gas 621 bytes, base fee 4,968",
+                                                     "storage gas 622 bytes, base fee 4,968"))
+        r = self.status()
+        self.assertEqual(r.status, "FAIL", r.lines)
+        self.assertIn("public receipt", "\n".join(r.lines))
+
+    def test_a_changed_zone_id(self):
+        import json
+        facts = self.run_dir / "facts.json"
+        record = json.loads(facts.read_text())
+        record["zone_id"] = record["zone_id"][:-1] + ("0" if record["zone_id"][-1] != "0" else "1")
+        facts.write_text(json.dumps(record, indent=1, sort_keys=True))
+        r = self.status()
+        self.assertEqual(r.status, "FAIL", r.lines)
+        text = "\n".join(r.lines)
+        self.assertIn("the zone id the run's log records", text)
+        self.assertIn("the zone id re-derived from the genesis block's hash", text)
+
+    def test_a_changed_salt(self):
+        import json
+        facts = self.run_dir / "facts.json"
+        record = json.loads(facts.read_text())
+        record["genesis_salt"] = record["genesis_salt"][:-1] + ("0" if record["genesis_salt"][-1] != "0" else "1")
+        facts.write_text(json.dumps(record, indent=1, sort_keys=True))
+        r = self.status()
+        self.assertEqual(r.status, "FAIL", r.lines)
+        text = "\n".join(r.lines)
+        self.assertIn("the genesis salt the run's log records", text)
+        self.assertIn("the salt the sequencer's genesis ran with", text)
+
+    def test_a_v040_record_under_the_v041_path(self):
+        shutil.rmtree(self.run_dir)
+        shutil.copytree(ROOT / "e2e/runs/zone-v040-standalone-1", self.run_dir)
+        r = self.status()
+        self.assertEqual(r.status, "FAIL", r.lines)
+        text = "\n".join(r.lines)
+        self.assertIn("is not the run's tag v0.4.1", text)
+        self.assertIn("names a program_deploy", text)
+
+
+class VoteRunV041TamperTests(unittest.TestCase):
+    """`lez041-run-vote`: the v0.4.1 vote record passes as committed; a README figure changed, the salt or the zone id
+    changed in facts.json, or a v0.4.0 record put under the v0.4.1 path, fails."""
+
+    @classmethod
+    def setUpClass(cls):
+        SCRATCH.mkdir(parents=True, exist_ok=True)
+        cls.check = REGISTRY["lez041-run-vote"]
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(dir=SCRATCH))
+        for rel in sorted(set(self.check.inputs)):
+            _copy_into(self.tmp, rel)
+        self.run_dir = self.tmp / c41.VOTE_041
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def status(self):
+        return run_check(self.check, Ctx(root=self.tmp))
+
+    def test_the_record_passes(self):
+        r = self.status()
+        self.assertEqual(r.status, "PASS", r.lines)
+
+    def test_a_changed_figure_in_the_readme(self):
+        readme = self.run_dir / "README.md"
+        readme.write_text(readme.read_text().replace("four keys 10 s after the last stake, heights 34/34/34/34",
+                                                     "four keys 11 s after the last stake, heights 34/34/34/34"))
+        r = self.status()
+        self.assertEqual(r.status, "FAIL", r.lines)
+        self.assertIn("four-keys line", "\n".join(r.lines))
+
+    def test_a_changed_release_figure_in_the_readme(self):
+        readme = self.run_dir / "README.md"
+        readme.write_text(readme.read_text().replace(
+            "| the stake is paid (the destination's balance 1,000 → 1,149) | 196 | 324 |",
+            "| the stake is paid (the destination's balance 1,000 → 1,149) | 196 | 323 |"))
+        r = self.status()
+        self.assertEqual(r.status, "FAIL", r.lines)
+        self.assertIn("the paid row", "\n".join(r.lines))
+
+    def test_a_changed_zone_id(self):
+        import json
+        facts = self.run_dir / "facts.json"
+        record = json.loads(facts.read_text())
+        record["zone_id"] = record["zone_id"][:-1] + ("0" if record["zone_id"][-1] != "0" else "1")
+        facts.write_text(json.dumps(record, indent=1, sort_keys=True))
+        r = self.status()
+        self.assertEqual(r.status, "FAIL", r.lines)
+        self.assertIn("the zone id the run's log records", "\n".join(r.lines))
+
+    def test_a_changed_salt(self):
+        import json
+        facts = self.run_dir / "facts.json"
+        record = json.loads(facts.read_text())
+        record["genesis_salt"] = record["genesis_salt"][:-1] + ("0" if record["genesis_salt"][-1] != "0" else "1")
+        facts.write_text(json.dumps(record, indent=1, sort_keys=True))
+        r = self.status()
+        self.assertEqual(r.status, "FAIL", r.lines)
+        text = "\n".join(r.lines)
+        self.assertIn("the genesis salt the run's log records", text)
+        self.assertIn("the salt the sequencer's genesis ran with", text)
+
+    def test_a_v040_record_under_the_v041_path(self):
+        shutil.rmtree(self.run_dir)
+        shutil.copytree(ROOT / "e2e/runs/zone-v040-vote-1", self.run_dir)
+        r = self.status()
+        self.assertEqual(r.status, "FAIL", r.lines)
+        text = "\n".join(r.lines)
+        self.assertIn("is not the run's tag v0.4.1", text)
+        self.assertIn("genesis_salt", text)
+
+
 if __name__ == "__main__":
     unittest.main()

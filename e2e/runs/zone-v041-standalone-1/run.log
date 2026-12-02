@@ -1,0 +1,11 @@
+[14:33:12] the chain's genesis salt (drawn by setup): 31b1ba882b0781099ab8185603bc3fcc91c87f7533bbd9b27b2aa3ceb32d6ed0
+[14:33:28] standalone sequencer up: block 2 after 16 s
+[14:33:28] the chain's zone id: 24596a934c0105c4f0114f35771f13d6930cf3a94844906db9efefacce86c0ab
+[14:33:29] published test account imported by --secret: Public/7VDm7YRPvimbZgCzuFqCGf6RwPsTV3XY5W9DzT71oain
+[14:33:59] public transfer Public/7VDm7YRPvimbZgCzuFqCGf6RwPsTV3XY5W9DzT71oain -> Public/EjSFDqSJ5YRExBc9fs2eZkH8ULjrKUM9SsKfbiiWfRt2 (1000): 33f92cca065bc239bf8a18d11893162efe475278653b43e6b08f45d7ac428c92
+[14:33:59] receipt: {"success":true,"fee":{"gas_exec":0,"gas_stor":621,"fee_base":4968,"tip":0,"refund":0}}
+[14:36:18] private transfer Public/7VDm7YRPvimbZgCzuFqCGf6RwPsTV3XY5W9DzT71oain -> Private/GLwCLS9ePeRgPXnjV4SeG8y8myhXWFuyJ57kkZ5UL84q (500), proven and sent in 138 s: dd3ee2b347465d3cab9cfef3e3c27167a77a0309b485576ea6ccfe7f3f138ec8
+[14:36:18] private transfer's receipt: {"success":true,"fee":{"gas_exec":409764,"gas_stor":235661,"fee_base":5163400,"tip":0,"refund":0}}
+[14:36:18] the wallet's storage.json is sealed (version, kdf, nonce, ciphertext)
+[14:36:18] standalone sequencer at block 13 after 186 s
+[14:36:18] standalone done

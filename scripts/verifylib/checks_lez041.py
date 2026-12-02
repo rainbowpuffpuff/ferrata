@@ -421,3 +421,247 @@ def _v041_harness(ctx, run: str, problems: list) -> None:
             problems.append(f"{run}/tests.txt: tests/{suite}.rs has a test that is not ok")
         if not re.match(rf"test result: ok\. {len(tests)} passed; 0 failed; 0 ignored;", result):
             problems.append(f"{run}/tests.txt: tests/{suite}.rs's result is not {len(tests)} passed, 0 failed")
+
+
+# ---- the two v0.4.1 zone runs of checkpoint/attestor/zone-v040.sh (docs/port-v0.4.1.md C2) ----------------------------
+
+STANDALONE_041 = "e2e/runs/zone-v041-standalone-1"
+VOTE_041 = "e2e/runs/zone-v041-vote-1"
+TAG_RECORD_041 = "docs/port-v0.4.1/lez-tags.json"
+ZONE_CHECKER = "checkpoint/attestor/check_zone_v040.py"
+# The zone a chain enters once its genesis applies: sha256 of this domain, the channel id (the state's zone until then,
+# lez/sequencer/genesis/src/lib.rs build_initial_state) and the genesis block's hash (lez/chain_state/src/apply.rs,
+# genesis_zone) — LEZ v0.4.1 34782113, lez/chain_state/src/apply.rs:323-333.
+GENESIS_ZONE_DOMAIN = b"/LEZ/v0.4/GenesisZone"
+HEX32 = re.compile(r"^[0-9a-f]{64}$")
+
+
+def _startup_config(text: str, source: str, problems: list) -> dict:
+    """The config a sequencer started with, as its own `Starting with config` line states it (its genesis salt and
+    channel id among it): a record of what the run's chain actually was created from."""
+    match = re.search(r"Starting with config config=(\{.*\}) channel_signing_key_file=", text)
+    if match is None:
+        problems.append(f"{source}: startup config JSON absent")
+        return {}
+    try:
+        return json.loads(match.group(1))
+    except ValueError as error:
+        problems.append(f"{source}: the startup config does not parse: {error}")
+        return {}
+
+
+def _zone_of(genesis_hash: bytes, channel_id: bytes) -> str:
+    import hashlib
+    return hashlib.sha256(GENESIS_ZONE_DOMAIN + channel_id + genesis_hash).hexdigest()
+
+
+def _salt_and_zone(ctx, run: str, problems: list, facts: dict, run_text: str, sequencer_text: str,
+                   sequencer_rel: str) -> tuple:
+    """LEZ #1168's two new facts of a v0.4.1 run: the chain's genesis salt (held to the sequencer's own startup config
+    and the run's log line) and its zone id (held to the run's getZoneId answer).  Returns (salt, zone), each '' when
+    the record does not name it in facts.json."""
+    from . import checks_lez040_runs as runs
+    salt, zone = str(facts.get("genesis_salt", "")), str(facts.get("zone_id", ""))
+    for name, value in (("genesis_salt", salt), ("zone_id", zone)):
+        if not HEX32.match(value):
+            problems.append(f"{run}/facts.json: {name} {facts.get(name)!r} is not 32 bytes in hex")
+    for name, pattern, value in (("genesis salt", r"the chain's genesis salt \(drawn by (?:setup|seq-0's setup)\): "
+                                                      r"([0-9a-f]{64})", salt),
+                                 ("zone id", r"the chain's zone id: ([0-9a-f]{64})", zone)):
+        found = re.findall(pattern, run_text)
+        runs._same(problems, f"{run}/run.log", f"the {name} the run's log records", found,
+                   [value] if HEX32.match(value) else found)
+    config = _startup_config(sequencer_text, sequencer_rel, problems)
+    runs._same(problems, sequencer_rel, "the salt the sequencer's genesis ran with",
+              (config.get("genesis") or {}).get("salt"), salt)
+    return salt, zone
+
+
+@check(id="lez041-run-standalone", family="record", mode="offline", tier="quick", rows=(), evidence=(),
+       title="LEZ v0.4.1's standalone sequencer run, re-checked: the v0.4.0 figures, no program deployed, the salt and "
+             "the zone id re-derived",
+       what="as lez040-run-standalone (every saved Borsh block decoded and its hash recomputed, the public and private "
+            "transactions and their receipts, the shared whole gas price, the wallet's and the sequencer's own lines, "
+            "the LEZ tag, the README held to every figure), with no program deployed (its facts must not name one); "
+            "v0.4.1's own: the genesis salt held to the sequencer's startup config and log line, and the zone id "
+            "re-derived as sha256 of '/LEZ/v0.4/GenesisZone', the channel id and the genesis block's hash (block 2's "
+            "prev hash in the record), as the run's getZoneId answered",
+       against=f"{STANDALONE_041}/'s blocks, facts.json, run.log, logs/private.log and logs/sequencer.log, "
+               f"{TAG_RECORD_041}, the run README, and {ZONE_CHECKER}",
+       inputs=(f"{STANDALONE_041}/README.md", f"{STANDALONE_041}/facts.json", f"{STANDALONE_041}/run.log",
+               f"{STANDALONE_041}/blocks", f"{STANDALONE_041}/logs/private.log", f"{STANDALONE_041}/logs/sequencer.log",
+               TAG_RECORD_041, ZONE_CHECKER))
+def lez041_run_standalone(ctx):
+    from . import checks_lez040_runs as runs
+    figures = runs._standalone_records(ctx, STANDALONE_041, TAG, TAG_RECORD_041, None, ("--tag", TAG))
+    facts, problems = figures["facts"], []
+    readme_rel = f"{STANDALONE_041}/README.md"
+    flat = " ".join(runs._text(ctx, readme_rel).split())
+    salt, zone = _salt_and_zone(ctx, STANDALONE_041, problems, facts,
+                                runs._text(ctx, f"{STANDALONE_041}/run.log"), figures["sequencer_text"],
+                                f"{STANDALONE_041}/logs/sequencer.log")
+    # The zone re-derived from the record itself: block 2's prev hash is the genesis block's hash (its own hash
+    # recomputed above), the channel id is in the sequencer's startup config.
+    block_two = (figures["blocks"] or {}).get(2)
+    config = _startup_config(figures["sequencer_text"], f"{STANDALONE_041}/logs/sequencer.log", problems)
+    channel_id = str((config.get("bedrock_config") or {}).get("channel_id", "")).lower().removeprefix("0x")
+    if block_two is None:
+        problems.append(f"{STANDALONE_041}/blocks: no block 2, whose prev hash is the genesis block's")
+    elif not re.fullmatch(r"[0-9a-f]{64}", channel_id):
+        problems.append(f"{STANDALONE_041}/logs/sequencer.log: the startup config names no channel id")
+    else:
+        derived = _zone_of(block_two["header"]["prev_block_hash"], bytes.fromhex(channel_id))
+        runs._same(problems, f"{STANDALONE_041}/blocks/block-2.json",
+                  "the zone id re-derived from the genesis block's hash and the channel id", derived, zone)
+    runs._fragment(problems, readme_rel, flat, "the README's genesis salt", f"`{salt}`")
+    runs._fragment(problems, readme_rel, flat, "the README's zone id", f"`{zone}`")
+    runs._fragment(problems, readme_rel, flat, "the README says no program was deployed",
+                  "No `ZONE_PROGRAM` was given, so no program was deployed")
+    fail_if(problems, f"the LEZ {TAG} standalone run records differ")
+    return [f"LEZ v0.4.1 ({STANDALONE_041}): the figures lez040-run-standalone re-derives (blocks, transactions, "
+            f"receipts, the whole gas price {figures['price']}, the wallet's and the sequencer's lines), with no "
+            f"program deployed and none claimed",
+            f"the genesis salt {salt[:8]}… is the sequencer's own startup config's; the zone id {zone[:8]}… is "
+            f"sha256('/LEZ/v0.4/GenesisZone' || channel id || block 2's prev hash), re-derived from the record and "
+            f"equal to the run's getZoneId answer; {ZONE_CHECKER} --tag {TAG} exits 0"]
+
+
+@check(id="lez041-run-vote", family="record", mode="offline", tier="quick", rows=(), evidence=(),
+       title="LEZ v0.4.1's committee vote and L1-final stake release on a zone of four, re-checked with its salt and zone id",
+       what="as lez040-run-vote-2 (the four setup keys, three stakes, the ordered votes and ChannelParams, the "
+            "before/after Bedrock channels, the raw release and its funding, the destination's balance, the release no "
+            "sooner than 2 x finality_depth - 1 blocks after the key's removal), with this run's whole run.log "
+            "re-deriving the poll heights and seconds v0.4.0's cut record could not; and v0.4.1's own: the genesis salt "
+            "held to seq-0's startup config and the zone id to the run's getZoneId answer",
+       against=f"{VOTE_041}/'s facts.json, channel JSONs, run.log, logs/ (setup, stake, vote, unstake, wallet, the "
+               f"sequencers'), {TAG_RECORD_041}, the run README, and {ZONE_CHECKER}",
+       inputs=(f"{VOTE_041}/README.md", f"{VOTE_041}/facts.json", f"{VOTE_041}/channel-four-keys.json",
+               f"{VOTE_041}/channel-after-vote.json", f"{VOTE_041}/run.log", f"{VOTE_041}/logs/stake.log",
+               f"{VOTE_041}/logs/vote.log", f"{VOTE_041}/logs/unstake.log", f"{VOTE_041}/logs/wallet.log",
+               f"{VOTE_041}/logs/seq-0.log", f"{VOTE_041}/logs/seq-3.log",
+               *(f"{VOTE_041}/logs/setup-{i}.log" for i in range(4)), ZONE_CHECKER, TAG_RECORD_041))
+def lez041_run_vote(ctx):
+    from . import checks_lez040_runs as runs
+    problems, facts, readme, keys, votes, genesis, stakes, after = runs._vote_common(
+        ctx, VOTE_041, checker_argv=("--tag", TAG))
+    flat = " ".join(readme.split())
+    readme_rel = f"{VOTE_041}/README.md"
+    run_rel = f"{VOTE_041}/run.log"
+    run_text = runs._text(ctx, run_rel)
+    salt, zone = _salt_and_zone(ctx, VOTE_041, problems, facts, run_text,
+                                runs._text(ctx, f"{VOTE_041}/logs/seq-0.log"), f"{VOTE_041}/logs/seq-0.log")
+    # The zone is the run's getZoneId answer; this record holds no LEZ block (no getBlock answer was kept, and its
+    # logs name Bedrock message ids, not block hashes), so it is not re-derived here — the README must say so.
+    if (ctx.root / VOTE_041 / "blocks").is_dir():
+        problems.append(f"{VOTE_041}: holds a blocks/ record although its README says it kept no getBlock answer")
+    runs._fragment(problems, readme_rel, flat, "the README's zone id not re-derived", "not re-derived from the salt")
+    runs._fragment(problems, readme_rel, flat, "the README's genesis salt", f"`{salt}`")
+    runs._fragment(problems, readme_rel, flat, "the README's zone id", f"`{zone}`")
+
+    # The channel's creation and the four keys: the run's own lines, held to the facts and the README.
+    created = facts.get("channel_created") or {}
+    runs._same(problems, f"{VOTE_041}/facts.json", "the channel created by seq-0's key alone",
+              created.get("accredited_keys"), [keys[0]] if keys and keys[0] else None)
+    runs._same(problems, f"{VOTE_041}/facts.json", "configuration_threshold at creation",
+              created.get("configuration_threshold"), 1)
+    four = re.search(r"the channel accredits four keys (\d+) s after the last stake; heights (\d+/\d+/\d+/\d+)", run_text)
+    if four is None:
+        problems.append(f"{run_rel}: no four-keys line")
+    else:
+        runs._same(problems, f"{VOTE_041}/facts.json", "four_keys_after_s", facts.get("four_keys_after_s"),
+                   int(four.group(1)))
+        runs._fragment(problems, readme_rel, flat, "the four-keys line",
+                      f"four keys {four.group(1)} s after the last stake, heights {four.group(2)}")
+    bedrock = re.search(r"the Bedrock channel's posting timeframe is (\d+), (\d+) s after the third vote", run_text)
+    if bedrock is None:
+        problems.append(f"{run_rel}: no Bedrock-params line")
+    else:
+        runs._same(problems, run_rel, "the Bedrock channel's new posting timeframe", bedrock.group(1),
+                   str(after.get("posting_timeframe")))
+        runs._fragment(problems, readme_rel, flat, "Bedrock's read after the third vote",
+                      f"90 at the first read after the third vote, {bedrock.group(2)} s after it")
+
+    # The unstake and the release: the raw command log for what was sent, the run's whole log for the poll figures.
+    unstake_rel = f"{VOTE_041}/logs/unstake.log"
+    unstake = runs._text(ctx, unstake_rel)
+    release = re.search(r"(?m)^Releasing (\d+) to (\S+): ([0-9a-f]{64})$", unstake)
+    included = re.search(r"(?m)^Included in block (\d+)$", unstake[release.end():] if release else "")
+    runs._same(problems, unstake_rel, "release command count",
+              len(re.findall(r"(?m)^Releasing \d+ to \S+: [0-9a-f]{64}$", unstake)), 1)
+    paid = int(release.group(1)) if release else -1
+    destination = release.group(2) if release else ""
+    release_tx = release.group(3) if release else ""
+    landing_block = int(included.group(1)) if included else -1
+    if release is None:
+        problems.append(f"{unstake_rel}: raw Releasing amount/destination/transaction line absent")
+    runs._same(problems, f"{VOTE_041}/facts.json", "release_paid equals raw Releasing amount", facts.get("release_paid"), paid)
+    runs._same(problems, f"{VOTE_041}/facts.json", "unstake destination equals raw log", facts.get("unstake_destination"),
+              f"Public/{destination}")
+    runs._same(problems, f"{VOTE_041}/facts.json", "unstake_out exact raw release and inclusion",
+              facts.get("unstake_out"), f"Releasing {paid} to {destination}: {release_tx} Included in block {landing_block} ")
+    funded = re.search(r"(?m)^Transaction hash is ([0-9a-f]{64})\nTransaction is included in block (\d+)$",
+                       unstake[:release.start()] if release else "")
+    if funded is None:
+        problems.append(f"{unstake_rel}: no funding transaction before the release (v0.4.0's vote-1 refusal)")
+
+    landed = re.search(r"unstake of ([0-9a-f]{16})… to (\S+) landed at node height (\d+) \(finality_depth (\d+)\)", run_text)
+    dropped = re.search(r"the channel dropped the key: 3 keys, node height (\d+), (\d+) s after the unstake", run_text)
+    paid_line = re.search(r"the stake \((\d+)\) was paid to (\S+) at node height (\d+), (\d+) s after the unstake", run_text)
+    for name, match in (("unstake's landing line", landed), ("key's removal line", dropped), ("release line", paid_line)):
+        if match is None:
+            problems.append(f"{run_rel}: no {name}")
+    key = keys[3] if len(keys) == 4 else None
+    before = facts.get("release_destination_before")
+    if landed is not None and dropped is not None and paid_line is not None:
+        runs._same(problems, run_rel, "the unstaked key is sequencer 3's", landed.group(1), (key or "")[:16])
+        runs._same(problems, run_rel, "the release's destination", landed.group(2), f"Public/{destination}")
+        runs._same(problems, run_rel, "the release's amount as the run states it", paid_line.group(1), str(paid))
+        landing_height, removed_height, paid_height = int(landed.group(3)), int(dropped.group(1)), int(paid_line.group(3))
+        removal_seconds, paid_seconds = int(dropped.group(2)), int(paid_line.group(4))
+        depth = int(landed.group(4))
+        runs._same(problems, f"{VOTE_041}/facts.json", "finality_depth", facts.get("finality_depth"), depth)
+        for name, match, fact in (("landing height", landed.group(3), "unstake_node_height"),
+                                   ("removal height", dropped.group(1), "key_removed_node_height"),
+                                   ("paid height", paid_line.group(3), "release_node_height")):
+            runs._same(problems, f"{VOTE_041}/facts.json", f"the {name}", facts.get(fact), match)
+        for name, fact, value in (("the removal seconds", "key_removed_after_s", removal_seconds),
+                                  ("the paid seconds", "release_after_s", paid_seconds)):
+            try:
+                runs._same(problems, f"{VOTE_041}/facts.json", name, int(facts.get(fact)), value)
+            except (TypeError, ValueError):
+                problems.append(f"{VOTE_041}/facts.json: {fact} {facts.get(fact)!r} is not an integer")
+        node_end = (facts.get("node_info_end") or {}).get("cryptarchia_info", {}).get("height")
+        runs._same(problems, f"{VOTE_041}/facts.json", "node_info_end height at the paid observation", node_end, paid_height)
+        if not isinstance(before, int):
+            problems.append(f"{VOTE_041}/facts.json: release_destination_before {before!r} is not an integer")
+            before = -1
+        after_balance = before + paid
+        distance = paid_height - removed_height
+        if not (landing_height <= removed_height <= paid_height):
+            problems.append(f"{run_rel}: the heights {landing_height}/{removed_height}/{paid_height} are not in order")
+        if distance < 2 * depth - 1:
+            problems.append(f"{run_rel}: the release at node height {paid_height} came {distance} blocks after the key's "
+                            f"removal at {removed_height}, sooner than 2 x finality_depth - 1 = {2 * depth - 1}")
+        runs._fragment(problems, readme_rel, flat, "the landing row",
+                      f'| the unstake request lands ("Releasing {paid} to …") | {landing_height} |')
+        runs._fragment(problems, readme_rel, flat, "the removal row",
+                      f"| the channel drops the key (three accredited keys) | {removed_height} | {removal_seconds} |")
+        runs._fragment(problems, readme_rel, flat, "the paid row",
+                      f"| the stake is paid (the destination's balance {before:,} → {after_balance:,}) | {paid_height} | "
+                      f"{paid_seconds} |")
+        runs._fragment(problems, readme_rel, flat, "the funding of the destination", f"funded with {before:,} first")
+        runs._fragment(problems, readme_rel, flat, "the README's release distance",
+                      f"The release came {distance} node blocks after the key's removal was seen")
+        runs._fragment(problems, readme_rel, flat, "the README's finality identity",
+                      f"2 × `finality_depth` − 1 = {2 * depth - 1}")
+    fail_if(problems, f"the LEZ {TAG} vote run records differ")
+    blocks = [vote[2] for vote in votes]
+    return [f"LEZ v0.4.1 ({VOTE_041}): setup/vote/channel as lez040-run-vote-2: four keys and threshold 3, three "
+            f"stakes of 149, votes at blocks {blocks} change posting_timeframe 60 -> {after['posting_timeframe']}",
+            f"key {(key or '?')[:8]}… released {paid} to {destination[:8]}… (funded first with {before:,}); the "
+            f"destination {before:,} -> {after_balance:,}; landing/removal {landing_height}/{removed_height} at "
+            f"{removal_seconds} s, paid at {paid_height} after {paid_seconds} s: {paid_height} - {removed_height} = "
+            f"{distance} >= 2 x {depth} - 1 = {2 * depth - 1}; the whole run.log re-derives the poll heights and "
+            f"seconds (v0.4.0's vote-2 record was cut short and could not)",
+            f"the genesis salt {salt[:8]}… is seq-0's own startup config's; the zone id {zone[:8]}… is the run's "
+            f"getZoneId answer, not re-derived (this record holds no LEZ block); {ZONE_CHECKER} --tag {TAG} exits 0"]
