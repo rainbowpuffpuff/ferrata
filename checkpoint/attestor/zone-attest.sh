@@ -6,6 +6,7 @@
 #
 #   attestor/zone-attest.sh <zone dir> [<out dir>]   (the zone dir holds answers/ and deployment-settings.yaml)
 #   ZONE_LEZ=../../upstream/lez-v0.4.0 attestor/zone-attest.sh <zone dir> [<out dir>]   (a zone.sh run of LEZ v0.4.0)
+#   ZONE_LEZ=../../upstream/lez-v0.4.1 attestor/zone-attest.sh <zone dir> [<out dir>]   (a zone.sh run of LEZ v0.4.1)
 #
 # The records (tier.json, deployment.json, cert-<i>.json, att-<i>.json, the collector's metas and the 3-of-4 input)
 # go to <out dir>, by default the zone dir (a fresh zone run). A replay of a recorded zone gives another directory:
@@ -18,9 +19,10 @@ z="$(realpath "$1")"; o="$(realpath -m "${2:-$1}")"; mkdir -p "$o"; bin=target/r
 lez="$(realpath "${ZONE_LEZ:-../../upstream/lez-v0.4.0-rc1}")"; dev="$lez/lez/configs/docker-all-in-one/devnet"
 . "$(dirname "${BASH_SOURCE[0]}")/zone-lib.sh"
 TAG="$(zl_tag_of_tree "$lez")" && zl_known_tag "$TAG" || { echo "zone-attest.sh: $lez is not a LEZ tree of a known tag"; exit 2; }
-# The collector's inputs and metas go to fixtures/ (the committed rc1 ones); a v0.4.0 zone's go to <out dir>/fixtures/,
-# never over the committed files
-if zl_is_v040 "$TAG"; then FIX="$o/fixtures"; else FIX=fixtures; fi
+# The collector's inputs and metas go to fixtures/ (the committed rc1 ones); a v0.4.0 or v0.4.1 zone's go to
+# <out dir>/fixtures/, never over the committed files (v0.4.1's devnet keys are v0.4.0's, and its blocks encode the
+# same, but its chains are fresh zones, so its records are its own)
+if zl_is_v040plus "$TAG"; then FIX="$o/fixtures"; else FIX=fixtures; fi
 work="${TMPDIR:?}/attestor-zone-attest"; rm -rf "$work"; mkdir -p "$work" "$FIX"
 
 echo "== the node's final tier"

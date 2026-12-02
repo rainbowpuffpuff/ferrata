@@ -5,7 +5,7 @@
 # node-config.yaml, deployment-settings.yaml, local.json and lez-tag.txt) and SHA256SUMS. No Ferrata program: a run
 # that deploys them puts them in program/ itself. Heavy (about 30 min on 16 cores): run on the build box.
 #
-#   checkpoint/attestor/zone-bundle.sh TAG OUT       # TAG v0.4.0 (or v0.4.0-rc3); OUT: a directory outside the repository
+#   checkpoint/attestor/zone-bundle.sh TAG OUT       # TAG v0.4.0, v0.4.1 (or v0.4.0-rc3); OUT: a directory outside the repository
 #   checkpoint/attestor/zone-bundle.sh add-programs BUNDLE PROGRAMS FIXTURE NEW
 #       BUNDLE (a bundle of the first form) with program/ferrata_lez.bin and program/ferrata_bridge.bin from PROGRAMS
 #       (built for the bundle's tag: lez/scripts/lez-select.sh) and fixture/ from FIXTURE (a Sepolia checkpoint fixture
@@ -17,6 +17,12 @@
 # LEZ's tree is upstream/lez-TAG beside the repository, at the tag's commit and unmodified (as lez/scripts/lez-select.sh
 # checks); ZONE_BUNDLE_JOBS (default 16) cargo jobs. Nothing is written into the LEZ tree: the target directories, the
 # node's resolution and the cache are under OUT.
+#
+# v0.4.1 (released 30 Nov 2026) builds the same way: its bedrock/ configuration is byte-identical to v0.4.0's (only
+# the node its lockfile resolves changes, Logos Blockchain 0.4.0, which the resolver picks by the lockfile's revision),
+# risc0-zkvm stays 3.1.0 and the sequencer_service and wallet crates keep their names, the `standalone` feature and
+# their CLI (attestor/zone-lib.sh). The bundle's lez-config/local.json carries a genesis `salt` (LEZ #1168), which
+# `sequencer_service setup --create-channel` replaces with a fresh one in each home it sets up.
 set -euo pipefail
 if [ "${1:-}" = add-programs ]; then
   BUNDLE="$(realpath "${2:?add-programs BUNDLE PROGRAMS FIXTURE NEW}")"; PROGS="$(realpath "${3:?PROGRAMS}")"

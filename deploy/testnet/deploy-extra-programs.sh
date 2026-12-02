@@ -7,9 +7,10 @@
 #   deploy-extra-programs.sh NAME=FILE:IMAGE_ID ...      e.g. ferrata_msg=/opt/ferrata/programs/ferrata_msg.bin:0x04ae…
 #
 # A name already recorded is skipped (programs are immutable; a second deployment would be another program).
-# FERRATA_LEZ_TAG is v0.4.0-rc3 by default or v0.4.0. v0.4.0 takes a PublicAccountSecret with --secret, not an rc3
-# private key: it imports the operator key only when payer.key.tag sits beside payer.key and contains exactly
-# v0.4.0. install.sh writes that marker when v0.4.0 generates the key; an unmarked rc3 key is never imported.
+# FERRATA_LEZ_TAG is v0.4.0-rc3 by default, v0.4.0 or v0.4.1. v0.4.0 and v0.4.1 (the same key forms) take a
+# PublicAccountSecret with --secret, not an rc3 private key: they import the operator key only when payer.key.tag sits
+# beside payer.key and contains exactly that tag. install.sh writes that marker when the tag generates the key; an
+# unmarked rc3 key is never imported.
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$HERE/lez-tag.sh"
@@ -31,17 +32,20 @@ if [ ! -f "$HOME_W/wallet_config.json" ]; then
 fi
 cli account list > /dev/null 2>&1 || true
 # The operator's account, imported once from its key file (read here, not printed). LEZ's wallet takes the key only as
-# `account import public --private-key HEX` on rc3 or `account import public --secret HEX` on v0.4.0 (no file,
+# `account import public --private-key HEX` on rc3 or `account import public --secret HEX` on v0.4.0 and v0.4.1 (no file,
 # environment or stdin form), so the key is in that process's command line, readable in /proc/<pid>/cmdline by local
 # users for the instant it runs; on this host every local user is one of the network's own services. Done once per
 # host (operator.id), never again.
 if [ ! -f "$HOME_W/operator.id" ]; then
-  if [ "$LEZ_TAG" = v0.4.0 ] \
-     && { [ ! -f "$DATA/keys/operator/payer.key.tag" ] \
-          || [ "$(cat "$DATA/keys/operator/payer.key.tag")" != "$LEZ_TAG" ]; }; then
-    echo "refusing to import operator/payer.key on $LEZ_TAG without payer.key.tag containing $LEZ_TAG" >&2
-    exit 1
-  fi
+  case "$LEZ_TAG" in
+    v0.4.0|v0.4.1)
+      if [ ! -f "$DATA/keys/operator/payer.key.tag" ] \
+         || [ "$(cat "$DATA/keys/operator/payer.key.tag")" != "$LEZ_TAG" ]; then
+        echo "refusing to import operator/payer.key on $LEZ_TAG without payer.key.tag containing $LEZ_TAG" >&2
+        exit 1
+      fi
+      ;;
+  esac
   op="$(cli account import public "$WALLET_IMPORT_FLAG" "$(tr -d ' \n' < "$DATA/keys/operator/payer.key")" 2>&1 \
         | grep -o -E 'Public/[1-9A-HJ-NP-Za-km-z]{32,44}' | head -1)"
   [ -n "$op" ] || { echo "could not import the operator account"; exit 1; }
@@ -57,6 +61,13 @@ for spec in "$@"; do
   fi
   got="$(r0vm --elf "$file" --id | tail -n 1)"
   [ "0x${got#0x}" = "$image" ] || { echo "$name: image id $got is not $image"; exit 1; }
+  # LEZ v0.4.1 (LEZ #1165): the loader refuses at deploy a program whose user ELF has more than
+  # 8 PT_LOAD segments or more than 4 MiB of summed p_memsz. Refuse it here, before any account is
+  # made for it; the other tags have no caps (lez/scripts/load-limits.py prints the margins).
+  if [ "$LEZ_TAG" = v0.4.1 ]; then
+    python3 -I "$HERE/../../lez/scripts/load-limits.py" "$file" > /dev/null \
+      || { echo "$name: over LEZ v0.4.1's loader caps (run: python3 -I $HERE/../../lez/scripts/load-limits.py $file)" >&2; exit 1; }
+  fi
   size="$(stat -c %s "$file")"; n=$(( (size + 98303) / 98304 ))
   H="$(new_public)"; SEGS=(); for _ in $(seq 1 "$n"); do SEGS+=("$(new_public)"); done
   t0=$(date +%s)

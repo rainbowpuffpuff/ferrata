@@ -45,4 +45,6 @@ default = [] # lez-select
 lez-rc2 = []
 lez-rc3 = ["lez-rc2"]
 lez-040 = ["lez-rc3"]
+# LEZ v0.4.1 (zone-bound signatures, LEZ #1168; the note keystream, #1165): the calls that differ from v0.4.0.
+lez-041 = ["lez-040"]
 harness = ["dep:harness", "dep:fee_core", "dep:system_accounts", "dep:programs"]

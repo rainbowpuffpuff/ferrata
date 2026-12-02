@@ -428,6 +428,10 @@ struct Zone {
     state_dir: Option<PathBuf>,
     /// The follower's height when its state was last written to `state_dir`.
     saved_height: Option<u64>,
+    /// The zone id every signature is bound to from v0.4.1 (LEZ #1168): the network's, read once at open. A network
+    /// whose zone cannot be read is not signed for.
+    #[cfg(feature = "lez-041")]
+    zone: [u8; 32],
 }
 
 /// The follower's state in `--state-dir`: `borsh(snapshot) ‖ borsh(blocks)` in one file, replaced whole.
@@ -470,10 +474,10 @@ pub fn lock_state_dir(dir: &Path) -> Result<Option<std::fs::File>> {
 }
 
 /// The follower kept in `dir`: [`FOLLOWER_STATE`], or the two files earlier versions wrote (`follower.borsh`,
-/// `blocks.borsh`), or none.
-fn load_follower(dir: Option<&Path>) -> Result<Follower> {
+/// `blocks.borsh`), or none: then `fresh()`, a follower at the zone's pre-genesis state.
+fn load_follower(dir: Option<&Path>, fresh: impl Fn() -> Follower) -> Result<Follower> {
     use borsh::BorshDeserialize;
-    let Some(d) = dir else { return Ok(Follower::new()) };
+    let Some(d) = dir else { return Ok(fresh()) };
     if d.join(FOLLOWER_STATE).exists() {
         let bytes = std::fs::read(d.join(FOLLOWER_STATE))?;
         let mut rest = &bytes[..];
@@ -487,7 +491,7 @@ fn load_follower(dir: Option<&Path>) -> Result<Follower> {
         let blocks: Vec<Block> = borsh::from_slice(&std::fs::read(d.join("blocks.borsh"))?)?;
         return Follower::restore(&snapshot, blocks);
     }
-    Ok(Follower::new())
+    Ok(fresh())
 }
 
 impl Zone {
@@ -495,9 +499,49 @@ impl Zone {
         // The network's LEZ before anything is read, built or signed (LEZ v0.4.0 changed the formats).
         crate::lezver::require(rpc).await?;
         let client = SequencerClientBuilder::default().build(rpc).with_context(|| format!("the sequencer at {rpc}"))?;
-        let follower = load_follower(state_dir.as_deref())?;
+        // A fresh follower replays the chain from genesis. On v0.4.1 (LEZ #1168) it starts in the channel's zone, where
+        // genesis's founding stakes are signed (the live driver's Follower::in_channel); from LEZ's default zeros it
+        // would refuse them.
+        #[cfg(not(feature = "lez-041"))]
+        let fresh = Follower::new;
+        #[cfg(feature = "lez-041")]
+        let fresh = {
+            use sequencer_service_rpc::RpcClient as _;
+            let channel = client.get_channel_id().await.map_err(|e| {
+                anyhow!("the channel at {rpc} could not be read (getChannelId), so nothing was signed: {e}")
+            })?;
+            move || Follower::in_channel(channel.0)
+        };
+        let follower = load_follower(state_dir.as_deref(), fresh)?;
         let saved_height = state_dir.as_ref().filter(|d| d.join(FOLLOWER_STATE).exists()).map(|_| follower.height());
-        let mut z = Self { rpc: rpc.to_string(), client, follower, wait_final, state_dir, saved_height };
+        // From v0.4.1 (LEZ #1168) every signature is bound to the zone its chain runs in: read it before anything is
+        // signed, and sign nothing on a network that does not serve it (the wallet client's own `getZoneId`).
+        #[cfg(feature = "lez-041")]
+        let zone = client
+            .get_zone_id()
+            .await
+            .map_err(|e| anyhow!("the zone at {rpc} could not be read (getZoneId), so nothing was signed: {e}"))?;
+        // FERRATA_ZONE_ID held to the zone read here, the one every signature of this run is bound to: the version
+        // check's own read could have met another chain behind the same endpoint (a re-genesis, a balancer).
+        #[cfg(feature = "lez-041")]
+        if let Some(pin) = crate::lezver::pinned_zone()? {
+            ensure!(
+                zone == pin,
+                "refused before anything was signed or sent: the zone at {rpc} is {}, not FERRATA_ZONE_ID's {}",
+                hex::encode(zone),
+                hex::encode(pin)
+            );
+        }
+        let mut z = Self {
+            rpc: rpc.to_string(),
+            client,
+            follower,
+            wait_final,
+            state_dir,
+            saved_height,
+            #[cfg(feature = "lez-041")]
+            zone,
+        };
         z.sync().await?;
         Ok(z)
     }
@@ -736,6 +780,7 @@ fn payer(path: &Option<PathBuf>) -> Result<Payer> {
 }
 
 /// One public transaction of the program: its root actor, message and actors, signed by the payer at `nonce`.
+#[cfg(not(feature = "lez-041"))]
 fn build(p: &Payer, nonce: u128, root: Actor, message: Vec<u8>, actors: Vec<Actor>, evidence: Vec<PublicAccountEvidence>, gas_limit: u64) -> LeeTransaction {
     let fee = FeeDeclaration::new(p.id, gas_limit, 0, wallet::max_fee_for(gas_limit));
     let nonces = BTreeMap::from([(p.id, lee_core::account::Nonce(nonce))]);
@@ -748,7 +793,7 @@ fn build(p: &Payer, nonce: u128, root: Actor, message: Vec<u8>, actors: Vec<Acto
     // LEZ v0.4.0: each actor carries its authority, Signer only for the payer's own accounts, as up to rc3 an
     // actor was authorized when its account signed (LEZ #1144); the payer signs with its key at `nonce` and
     // rotates to its next one (LEZ #1135).
-    #[cfg(feature = "lez-040")]
+    #[cfg(all(feature = "lez-040", not(feature = "lez-041")))]
     let (msg, witness) = {
         use lee::{signature::Signer, Authority};
         use lee_core::signing_key::KeyType;
@@ -762,6 +807,27 @@ fn build(p: &Payer, nonce: u128, root: Actor, message: Vec<u8>, actors: Vec<Acto
         (msg, witness)
     };
     LeeTransaction::Public(PublicTransaction::new(msg, witness))
+}
+
+/// One public transaction of the program on LEZ v0.4.1: as on v0.4.0 (each actor with its authority, the payer's key
+/// at `nonce`), and every signature bound to the zone `zone` its chain runs in (LEZ #1168) — the network's, read at
+/// [`Zone::open`]; a caller that cannot name its zone does not sign.
+#[cfg(feature = "lez-041")]
+fn build(p: &Payer, zone: &[u8; 32], nonce: u128, root: Actor, message: Vec<u8>, actors: Vec<Actor>, evidence: Vec<PublicAccountEvidence>, gas_limit: u64) -> LeeTransaction {
+    let fee = FeeDeclaration::new(p.id, gas_limit, 0, wallet::max_fee_for(gas_limit));
+    let nonces = BTreeMap::from([(p.id, lee_core::account::Nonce(nonce))]);
+    {
+        use lee::{signature::Signer, Authority};
+        use lee_core::signing_key::KeyType;
+        let actors = actors
+            .into_iter()
+            .map(|a| (a, if a.account_id == p.id { Authority::Signer } else { Authority::None }))
+            .collect::<Vec<_>>();
+        let msg = PublicMessage::new(root, message, actors, nonces, Some(fee), evidence);
+        let signer = Signer::new(&p.key, lee_core::account::Nonce(nonce), KeyType::Schnorr, KeyType::Schnorr);
+        let witness = WitnessSet::sign(&msg, zone, &[signer]);
+        LeeTransaction::Public(PublicTransaction::new(msg, witness))
+    }
 }
 
 struct Step {
@@ -972,6 +1038,9 @@ async fn transact(
         p.id
     );
     for (i, s) in steps.iter().enumerate() {
+        #[cfg(feature = "lez-041")]
+        let tx = build(&p, &z.zone, start_nonce + i as u128, s.root, s.message.clone(), s.actors.clone(), s.evidence.clone(), a.gas_limit);
+        #[cfg(not(feature = "lez-041"))]
         let tx = build(&p, start_nonce + i as u128, s.root, s.message.clone(), s.actors.clone(), s.evidence.clone(), a.gas_limit);
         let o = settle(&mut scratch, &tx, tip + 1 + i as u64, now + 10_000 * (1 + i as u64))?;
         println!("  {:<28} {} bytes; would be {}", s.label, borsh::to_vec(&tx)?.len(), o.show_for(s.window.as_ref()));

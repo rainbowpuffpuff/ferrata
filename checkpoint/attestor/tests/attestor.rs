@@ -23,7 +23,7 @@ use checkpoint_core::rule_b::run_checkpoint_b;
 use checkpoint_core::{Error, Hash};
 use ed25519_dalek::SigningKey;
 use ferrata_attestor::{
-    assemble_unchecked, bedrock_tier, channel_config_tx, collect, deployment_of, devnet_lez_standin,
+    assemble_unchecked, bedrock_tier, channel_config_tx, check_stake_key, collect, deployment_of, devnet_lez_standin,
     final_inscriptions, final_tier, hexa, rekey_base, rekey_base_with_timeframe, retip, rotate_base,
     upgrade_pre_producer_input, Attestor, AttestorState, Dropped, FinalTier, LastSigned, NodeAnswers,
 };
@@ -446,4 +446,29 @@ fn a_rotation_by_two_of_three_and_attestations_under_the_new_set() {
     assert_eq!(run(&assemble_unchecked(&rotated, &[b0, b1]).unwrap()).unwrap_err(), Error::BadAttestation);
     // ... and they are what the input without the rotation needs.
     assert_eq!(run(&collect(&base, &[b0, b1]).unwrap().input).unwrap().attestors, 2);
+}
+
+#[test]
+fn a_small_order_key_is_refused_wherever_it_comes_from() {
+    // LEZ v0.4.1 refuses a small-order Ed25519 point as a sequencer (stake) key (its
+    // `a_small_order_point_is_not_a_sequencer_key`, LEZ #1165); a channel's keys are those, so a
+    // key set or a rotation that carries one is refused on every tag, whatever it came from (an
+    // argument, a file, a certificate). The identity point and an order-8 point are LEZ's two.
+    let mut identity = [0u8; 32];
+    identity[0] = 1;
+    let order_eight: Hash = [
+        0xc7, 0x17, 0x6a, 0x70, 0x3d, 0x4d, 0xd8, 0x4f, 0xba, 0x3c, 0x0b, 0x76, 0x0d, 0x10, 0x67, 0x0f, 0x2a, 0x20,
+        0x53, 0xfa, 0x2c, 0x39, 0xcc, 0xc6, 0x4e, 0xc7, 0xfd, 0x77, 0x92, 0xac, 0x03, 0x7a,
+    ];
+    for weak in [identity, order_eight, [0x02; 32]] {
+        let err = check_stake_key(&weak, "key").unwrap_err().to_string();
+        assert!(err.contains("not a large-order Ed25519 public key"), "{err}");
+        assert!(err.contains(&hex::encode(weak)), "{err}");
+        let set = [h(LAB_KEY), weak, pk(&key("channel-1"))];
+        assert!(rekey_base(&real_input(), &set, 3, 2).is_err());
+        assert!(channel_config_tx(&h(CHANNEL), &[0u8; 32], &set, 20, 2).is_err());
+    }
+    // A derived key, and the lab's real channel key, are taken.
+    assert!(check_stake_key(&pk(&key("channel-1")), "key").is_ok());
+    assert!(check_stake_key(&h(LAB_KEY), "key").is_ok());
 }

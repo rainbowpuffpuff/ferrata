@@ -37,6 +37,7 @@ const feeState = { base_fee_exec: 1, base_fee_stor: 1 };
 async function messagingFixture(t, version, receipt = true) {
   const calls = rpc(t, (method, params) => {
     if (method === 'getSequencerStatus') return version === 'v0.4.0' ? { result: { state: 'online', height: 8 } } : notFound;
+    if (method === 'getZoneId') return notFound; // no sequencer before LEZ v0.4.1 serves it (LEZ #1168)
     if (method === 'getAccount') return { result: params[0] === M.idToString(recipient.accountId) ? accountState(recipientProfile) : {} };
     if (method === 'getFeeState') return { result: feeState };
     if (method === 'getAccountsNonces') return { result: [3] };

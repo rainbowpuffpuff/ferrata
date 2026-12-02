@@ -7,6 +7,10 @@
 //! states, the witness entries and the public transaction. The phrase, the private account ids, BIP-340, the wire form
 //! and the fee rule are the rc3 module's (`lezkey.rs`): LEZ v0.4.0 did not change them.
 //!
+//! On `lez-041` the keyed hash and the signatures are bound to the zone the chain runs in (LEZ #1168: the v0.4 keyed
+//! domain, then the zone, then the message hash and the next key states), and the vectors are the v0.4.1 fixture
+//! (`lez-v041-vectors.json`, its `zone` field naming the one they are signed for).
+//!
 //! Secrets (account secrets, signing keys) are zeroized when dropped, have no `Debug` and never leave this module.
 
 use zeroize::Zeroizing;
@@ -21,7 +25,11 @@ const KEY_COMMITMENT_SCHNORR: &str = "/LEE/v0.3/KeyCommitment/Schnorr/";
 const ACCOUNT_ID_PUBLIC: &str = "/LEE/v0.3/AccountId/Public/";
 const ACCOUNT_ID_PUBLIC_SCHNORR: &str = "/LEE/v0.3/AccountId/Public/Schn/";
 const MESSAGE_PUBLIC: &str = "/LEE/v0.3/Message/Public/";
+#[cfg(not(feature = "lez-041"))]
 const KEYED_MESSAGE_PUBLIC: &str = "/LEE/v0.3/KeyedMessage/Public/";
+/// LEZ v0.4.1 (LEZ #1168): the keyed domain moved to v0.4 and the zone joined the signed value.
+#[cfg(feature = "lez-041")]
+const KEYED_MESSAGE_PUBLIC: &str = "/LEE/v0.4/KeyedMessage/Public/";
 
 /// A signing key state's borsh: the key type (`00`, Schnorr) and the commitment to the public key.
 pub(crate) type KeyState = [u8; 33];
@@ -242,10 +250,25 @@ pub(crate) fn message_hash(message: &[u8]) -> [u8; 32] {
 
 /// transaction_message.rs `hash_with_keys`: what every signer signs, the message's hash and every next key state (in
 /// the signers' account-id order).
+#[cfg(not(feature = "lez-041"))]
 pub(crate) fn message_with_keys(message: &[u8], next: &[KeyState]) -> [u8; 32] {
     let prefix = pad32(KEYED_MESSAGE_PUBLIC);
     let h = message_hash(message);
     let mut parts: Vec<&[u8]> = vec![&prefix, &h];
+    for k in next {
+        parts.push(k);
+    }
+    sha256(&parts)
+}
+
+/// transaction_message.rs `hash_with_keys` at LEZ v0.4.1 (LEZ #1168): the v0.4 keyed domain, the zone the chain runs
+/// in, the message's hash and every next key state (in the signers' account-id order). The zone is an argument, never
+/// a default: a caller that cannot name its zone does not sign.
+#[cfg(feature = "lez-041")]
+pub(crate) fn message_with_keys(message: &[u8], zone: &[u8; 32], next: &[KeyState]) -> [u8; 32] {
+    let prefix = pad32(KEYED_MESSAGE_PUBLIC);
+    let h = message_hash(message);
+    let mut parts: Vec<&[u8]> = vec![&prefix, zone, &h];
     for k in next {
         parts.push(k);
     }
@@ -306,9 +329,22 @@ mod tests {
     use super::*;
     use serde_json::Value;
 
+    /// LEZ's own vectors: v0.4.0's (committed), or on `lez-041` the v0.4.1 fixture the generator writes beside it
+    /// (its messages are the same; its keyed hashes and signatures are bound to the zone, LEZ #1168).
     fn vectors() -> Value {
-        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../../deploy/testnet/web/wallet/test/fixtures/lez-v040-vectors.json");
-        serde_json::from_slice(&std::fs::read(path).expect("LEZ v0.4.0's vectors")).expect("JSON")
+        let file = if cfg!(feature = "lez-041") { "lez-v041-vectors.json" } else { "lez-v040-vectors.json" };
+        let path = format!("{}/../../../../deploy/testnet/web/wallet/test/fixtures/{file}", env!("CARGO_MANIFEST_DIR"));
+        // A missing fixture fails the tests rather than skipping them: a skip would pass with nothing checked. The v0.4.1
+        // one is written by deploy/testnet/web/lez040-vectors in its v0.4.1 mode (its src/main.rs: `cargo run --release
+        // --features lez-041 > ../wallet/test/fixtures/lez-v041-vectors.json`, its LEZ paths pointed at upstream/lez-v0.4.1).
+        let bytes = std::fs::read(&path).unwrap_or_else(|e| panic!("{file}: {e}"));
+        serde_json::from_slice(&bytes).expect("JSON")
+    }
+
+    /// The zone the v0.4.1 vectors are signed for (absent on v0.4.0's, which sign no zone).
+    #[cfg(feature = "lez-041")]
+    fn zone_of(p: &Value) -> [u8; 32] {
+        unhex(&p["zone"])
     }
 
     fn unhex<const N: usize>(v: &Value) -> [u8; N] {
@@ -406,6 +442,9 @@ mod tests {
             let next: Vec<KeyState> = signers.iter().map(|(s, n)| key_state(s, n + 1).unwrap()).collect();
             let want_next: Vec<String> = p["next_keys"].as_array().unwrap().iter().map(|k| k.as_str().unwrap().to_string()).collect();
             assert_eq!(next.iter().map(|k| hexs(k)).collect::<Vec<_>>(), want_next, "{name}: the next key states");
+            #[cfg(feature = "lez-041")]
+            let keyed = message_with_keys(&message, &zone_of(p), &next);
+            #[cfg(not(feature = "lez-041"))]
             let keyed = message_with_keys(&message, &next);
             assert_eq!(hexs(&keyed), p["message_with_keys"].as_str().unwrap(), "{name}: the keyed hash");
             // Each recorded entry: its layout, its signature valid under the signer's nonce key over the keyed hash.

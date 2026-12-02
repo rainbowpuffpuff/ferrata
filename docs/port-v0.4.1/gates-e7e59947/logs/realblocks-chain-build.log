@@ -1,0 +1,54 @@
+patching file checkpoint/realblocks/src/bin/realblocks-crown.rs
+Hunk #2 succeeded at 88 with fuzz 1 (offset 16 lines).
+Hunk #3 succeeded at 487 (offset 40 lines).
+Hunk #4 succeeded at 583 (offset 44 lines).
+Hunk #5 succeeded at 737 (offset 44 lines).
+Hunk #6 succeeded at 876 (offset 53 lines).
+Hunk #7 succeeded at 945 (offset 61 lines).
+patching file checkpoint/realblocks/src/parent_state.rs
+patching file checkpoint/realblocks/tests/chained.rs
+   Compiling version_check v0.9.5
+   Compiling typenum v1.20.1
+   Compiling proc-macro2 v1.0.106
+   Compiling unicode-ident v1.0.24
+   Compiling quote v1.0.45
+   Compiling semver v1.0.28
+   Compiling subtle v2.6.1
+   Compiling cfg-if v1.0.4
+   Compiling cpufeatures v0.2.17
+   Compiling signature v2.2.0
+   Compiling serde_core v1.0.228
+   Compiling zmij v1.0.21
+   Compiling ed25519 v2.2.3
+   Compiling serde_json v1.0.150
+   Compiling generic-array v0.14.7
+   Compiling rustc_version v0.4.1
+   Compiling anyhow v1.0.103
+   Compiling memchr v2.8.1
+   Compiling itoa v1.0.18
+   Compiling curve25519-dalek v4.1.3
+   Compiling hex v0.4.3
+   Compiling syn v2.0.117
+   Compiling block-buffer v0.10.4
+   Compiling crypto-common v0.1.7
+   Compiling digest v0.10.7
+   Compiling sha2 v0.10.9
+   Compiling blake2 v0.10.6
+   Compiling curve25519-dalek-derive v0.1.1
+   Compiling ed25519-dalek v2.2.0
+   Compiling attestor-core v0.1.0 (<src>/checkpoint/crates/attestor-core)
+   Compiling checkpoint-core v0.1.0 (<src>/checkpoint/crates/checkpoint-core)
+   Compiling realblocks v0.1.0 (<src>/checkpoint/realblocks)
+    Finished `release` profile [optimized] target(s) in 3.83s
+     Running tests/chained.rs (<target>/release/deps/chained-0cb9392f24475a0d)
+
+running 3 tests
+test the_second_span_on_the_genesis_parent_is_refused ... ok
+test a_state_file_that_does_not_hold_together_is_refused ... ok
+test two_chained_checkpoints_end_where_one_does ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+    Finished `release` profile [optimized] target(s) in 0.04s
+realblocks-crown layout: v0.4.0
+09b01c279f52d61e04c75701cf676bff2a070880bc594c8337fa93905dfa4241  <target>/release/realblocks-crown

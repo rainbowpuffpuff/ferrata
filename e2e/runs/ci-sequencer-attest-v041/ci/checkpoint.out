@@ -1,0 +1,3 @@
+[sequencer-attest 15:21:20] == checkpoint: a recent finalized Sepolia checkpoint, from public endpoints
+[sequencer-attest 15:21:21] checkpoint: bootstrap: slot 11698208 (period 1428), root 0xc6ddb75d66280d88bf147a3558a2118fd438c728df52692175ba572262bc804f
+[sequencer-attest 15:21:21] checkpoint: the checkpoint leaves the weak-subjectivity period at slot 11811264 (2026-12-17T00:52:48Z)

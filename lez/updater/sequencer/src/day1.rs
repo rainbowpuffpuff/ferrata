@@ -322,7 +322,34 @@ fn store_stage(state: &Path, stage: &str, txs: &[(LeeTransaction, Value)]) -> Re
     Ok(())
 }
 
+/// The zone the day-one transactions are signed for: from v0.4.1 (LEZ #1168) every signature is bound to the zone its
+/// chain runs in, read from the network's `getZoneId` (through the wallet, which caches it) before anything is signed —
+/// a network whose zone cannot be read is not signed for, rather than signed for zeros. Before v0.4.1 LEZ binds no
+/// signature to a zone, so this carries nothing.
+struct Zone {
+    #[cfg(feature = "lez-041")]
+    id: [u8; 32],
+}
+
+impl Zone {
+    /// The network's zone, read once before any transaction is built or signed.
+    async fn of(live: &Live) -> Result<Self> {
+        #[cfg(feature = "lez-041")]
+        {
+            let id = live.wallet.zone().await.map_err(|e| {
+                anyhow!("the network's zone could not be read (getZoneId), so nothing was signed: {e}")
+            })?;
+            return Ok(Self { id });
+        }
+        #[cfg(not(feature = "lez-041"))]
+        {
+            Ok(Self {})
+        }
+    }
+}
+
 fn public_tx(
+    zone: &Zone,
     root: Actor,
     message: Vec<u8>,
     actors: Vec<Actor>,
@@ -337,7 +364,13 @@ fn public_tx(
     let actors = crate::compat::declared(actors, &signer_ids);
     let msg = PublicMessage::new(root, message, actors, nonces, Some(FeeDeclaration::new(id_of(payer), gas_limit, 0, max_fee)), evidence);
     let keys: Vec<&PrivateKey> = signers.iter().map(|(k, _)| *k).collect();
-    let ws = crate::compat::sign(&msg, &keys);
+    #[cfg(feature = "lez-041")]
+    let ws = crate::compat::sign(&msg, &zone.id, &keys);
+    #[cfg(not(feature = "lez-041"))]
+    let ws = {
+        let _ = zone; // before v0.4.1 (LEZ #1168) no signature is bound to a zone
+        crate::compat::sign(&msg, &keys)
+    };
     let tx = LeeTransaction::Public(PublicTransaction::new(msg, ws));
     (tx, signers.iter().map(|(k, n)| (id_of(k), *n)).collect())
 }
@@ -383,7 +416,7 @@ async fn quote(live: &Live) -> Result<(u64, u64)> {
 /// `WriteSegment` for every chunk of the user ELF, last first (each links to the next, which must exist), then
 /// `CreateHeader` (immutable); the payer co-signs each with consecutive nonces, each segment's own fresh key signs its
 /// write (LEZ v0.4's loader: the target must be authorized, `program_loader/core/src/lib.rs`).
-fn sign_deploy(payer: &PrivateKey, payer_nonce: u128, d: &Deployment, binary: &GuestBinary, quote: (u64, u64)) -> Result<Vec<(LeeTransaction, Value)>> {
+fn sign_deploy(zone: &Zone, payer: &PrivateKey, payer_nonce: u128, d: &Deployment, binary: &GuestBinary, quote: (u64, u64)) -> Result<Vec<(LeeTransaction, Value)>> {
     let chunks = binary.chunks();
     ensure!(chunks.len() == d.segments.len(), "{}: {} chunks, {} segment keys", binary.name, chunks.len(), d.segments.len());
     let seg_ids: Vec<AccountId> = d.segments.iter().map(id_of).collect();
@@ -394,7 +427,7 @@ fn sign_deploy(payer: &PrivateKey, payer_nonce: u128, d: &Deployment, binary: &G
         let actor = Actor::new(seg_ids[i], PROGRAM_LOADER_ACCOUNT_ID);
         let bytes_guess = chunks[i].len() + 512;
         let fee = max_fee(LOADER_GAS, bytes_guess, quote);
-        let (tx, signers) = public_tx(actor, borsh::to_vec(&msg)?, vec![actor], vec![], &[(&d.segments[i], 0), (payer, n)], payer, LOADER_GAS, fee);
+        let (tx, signers) = public_tx(&zone, actor, borsh::to_vec(&msg)?, vec![actor], vec![], &[(&d.segments[i], 0), (payer, n)], payer, LOADER_GAS, fee);
         let label = format!("deploy {}: WriteSegment {} of {} ({} bytes)", binary.name, i + 1, chunks.len(), chunks[i].len());
         out.push((tx.clone(), tx_meta(&label, &tx, &signers, LOADER_GAS, fee)));
         n += 1;
@@ -402,7 +435,7 @@ fn sign_deploy(payer: &PrivateKey, payer_nonce: u128, d: &Deployment, binary: &G
     let msg = LoaderMessage::CreateHeader { first_segment: seg_ids[0], immutable: true };
     let actor = Actor::new(d.program(), PROGRAM_LOADER_ACCOUNT_ID);
     let fee = max_fee(LOADER_GAS, 1_024, quote);
-    let (tx, signers) = public_tx(actor, borsh::to_vec(&msg)?, vec![actor], vec![], &[(d.header_key()?, 0), (payer, n)], payer, LOADER_GAS, fee);
+    let (tx, signers) = public_tx(&zone, actor, borsh::to_vec(&msg)?, vec![actor], vec![], &[(d.header_key()?, 0), (payer, n)], payer, LOADER_GAS, fee);
     let label = format!("deploy {}: CreateHeader (immutable) at {}", binary.name, d.program());
     out.push((tx.clone(), tx_meta(&label, &tx, &signers, LOADER_GAS, fee)));
     Ok(out)
@@ -422,7 +455,7 @@ fn instance_of(fetch: &Path) -> Result<(Config, Root, Vec<u8>, u64)> {
     Ok((config, checkpoint, bootstrap, slot))
 }
 
-fn sign_init(payer: &PrivateKey, n: u128, program: AccountId, store: &Path, fetch: &Path, quote: (u64, u64)) -> Result<(Vec<(LeeTransaction, Value)>, Value)> {
+fn sign_init(zone: &Zone, payer: &PrivateKey, n: u128, program: AccountId, store: &Path, fetch: &Path, quote: (u64, u64)) -> Result<(Vec<(LeeTransaction, Value)>, Value)> {
     // The checkpoint is the store's once kept there: a second signing (the store's `tx/init` lost) is for the same
     // instance, never a new one.
     let kept = store.join("init");
@@ -456,6 +489,7 @@ fn sign_init(payer: &PrivateKey, n: u128, program: AccountId, store: &Path, fetc
     let bytes_guess = message.len() + 512;
     let fee = max_fee(INIT_GAS, bytes_guess, quote);
     let (tx, signers) = public_tx(
+        &zone,
         root,
         message,
         vec![root, job_actor(program, &id, &jid)],
@@ -756,16 +790,18 @@ async fn cmd_sign(a: &Args) -> Result<()> {
     let live = connect(a, &state).await?;
     let q = quote(&live).await?;
     let n = nonce_of(&live, id_of(&payer)).await?;
+    // The zone every signature is bound to (LEZ #1168): read before anything is signed.
+    let zone = Zone::of(&live).await?;
     let (txs, info) = match stage {
         "deploy-program" | "deploy-bridge" => {
             let name = if stage == "deploy-program" { "program" } else { "bridge" };
             let d = Deployment::load(&keys.join(name))?;
             let binary = GuestBinary::load(name, &a.path("bin")?)?;
-            (sign_deploy(&payer, n, &d, &binary, q)?, json!({"program": d.program().to_string(), "image_id": binary.image_hex(), "sha256": binary.sha256()}))
+            (sign_deploy(&zone, &payer, n, &d, &binary, q)?, json!({"program": d.program().to_string(), "image_id": binary.image_hex(), "sha256": binary.sha256()}))
         }
         "init" => {
             let d = Deployment::load(&keys.join("program"))?;
-            let (txs, info) = sign_init(&payer, n, d.program(), &store, &a.path("fetch")?, q)?;
+            let (txs, info) = sign_init(&zone, &payer, n, d.program(), &store, &a.path("fetch")?, q)?;
             // Read the chain before signing: an instance with this id exists already (an earlier run's `Init`, or
             // anyone's for the same configuration and checkpoint): nothing to sign.
             let id = ferrata_updater::chain::root(info["instance_id"].as_str().unwrap_or_default())?;
@@ -789,7 +825,7 @@ async fn cmd_sign(a: &Args) -> Result<()> {
             let root = header_actor(d.program(), &id, slot);
             let message = borsh::to_vec(&Message::Attest { request })?;
             let fee = max_fee(ATTEST_GAS, message.len() + 512, q);
-            let (tx, signers) = public_tx(root, message, vec![root], vec![PublicAccountEvidence::Pda { program: d.program(), seed: header_seed(&id, slot) }], &[(&payer, n)], &payer, ATTEST_GAS, fee);
+            let (tx, signers) = public_tx(&zone, root, message, vec![root], vec![PublicAccountEvidence::Pda { program: d.program(), seed: header_seed(&id, slot) }], &[(&payer, n)], &payer, ATTEST_GAS, fee);
             let info = json!({"record_slot": slot, "block_hash": format!("0x{}", hex::encode(block_hash_of(&hr)?)), "verdict": attestation_json(&verdict), "eth_getProof": sources});
             (vec![(tx.clone(), tx_meta(&format!("Attest: the vault's slots 0 and 1 under header({}, {slot})", &hex::encode(id)[..8]), &tx, &signers, ATTEST_GAS, fee))], info)
         }
@@ -851,13 +887,13 @@ async fn cmd_sign(a: &Args) -> Result<()> {
             if !paired {
                 let m1 = borsh::to_vec(&init)?;
                 let f1 = max_fee(BRIDGE_GAS, m1.len() + 512, q);
-                let (tx1, s1) = public_tx(config_actor, m1, vec![config_actor, header], vec![ev_config.clone(), ev_header.clone()], &[(&payer, nonce)], &payer, BRIDGE_GAS, f1);
+                let (tx1, s1) = public_tx(&zone, config_actor, m1, vec![config_actor, header], vec![ev_config.clone(), ev_header.clone()], &[(&payer, nonce)], &payer, BRIDGE_GAS, f1);
                 txs.push((tx1.clone(), tx_meta(&format!("bridge Init: config 0x{} paired with the vault's slot 2 under header({}, {slot})", &hex::encode(cid)[..8], &hex::encode(id)[..8]), &tx1, &s1, BRIDGE_GAS, f1)));
                 nonce += 1;
             }
             let m2 = borsh::to_vec(&register)?;
             let f2 = max_fee(BRIDGE_GAS, m2.len() + 512, q);
-            let (tx2, s2) = public_tx(config_actor, m2, vec![config_actor, header, token], vec![ev_config, ev_header, ev_token], &[(&payer, nonce)], &payer, BRIDGE_GAS, f2);
+            let (tx2, s2) = public_tx(&zone, config_actor, m2, vec![config_actor, header, token], vec![ev_config, ev_header, ev_token], &[(&payer, nonce)], &payer, BRIDGE_GAS, f2);
             txs.push((tx2.clone(), tx_meta("bridge Register ETH: registry entry, schedules 0 and 1, leaf count", &tx2, &s2, BRIDGE_GAS, f2)));
             let info = json!({"config_id": format!("0x{}", hex::encode(cid)), "vault": format!("0x{}", hex::encode(config.vault)),
                 "record_slot": slot, "block_hash": format!("0x{}", hex::encode(block_hash_of(&hr)?)), "eth_schedule0_at": t,
@@ -906,7 +942,7 @@ async fn cmd_sign(a: &Args) -> Result<()> {
             let header = header_actor(attest_program, &id, slot);
             let m = borsh::to_vec(&message)?;
             let f = max_fee(BRIDGE_GAS, m.len() + 512, q);
-            let (tx, s1) = public_tx(config_actor, m, vec![config_actor, header, root_actor], vec![
+            let (tx, s1) = public_tx(&zone, config_actor, m, vec![config_actor, header, root_actor], vec![
                 PublicAccountEvidence::Pda { program: bridge, seed: bw::config_seed(&cid) },
                 PublicAccountEvidence::Pda { program: attest_program, seed: header_seed(&id, slot) },
                 PublicAccountEvidence::Pda { program: bridge, seed: bw::root_seed(&cid, leaves) },
@@ -963,7 +999,7 @@ async fn cmd_sign(a: &Args) -> Result<()> {
             let header = header_actor(attest_program, &id, slot);
             let m = borsh::to_vec(&message)?;
             let f = max_fee(BRIDGE_GAS, m.len() + 512, q);
-            let (tx, s1) = public_tx(config_actor, m, vec![config_actor, header, token_actor], vec![
+            let (tx, s1) = public_tx(&zone, config_actor, m, vec![config_actor, header, token_actor], vec![
                 PublicAccountEvidence::Pda { program: bridge, seed: bw::config_seed(&cid) },
                 PublicAccountEvidence::Pda { program: attest_program, seed: header_seed(&id, slot) },
                 PublicAccountEvidence::Pda { program: bridge, seed: bw::token_seed(&cid, &ETH) },
@@ -1353,6 +1389,11 @@ impl wallet::WalletSequencerClient for RecordingClient {
         self.write(&tx).map_err(|e| sequencer_service_rpc::ClientError::Custom(format!("not sent: its record: {e}")))?;
         <sequencer_service_rpc::SequencerClient as wallet::WalletSequencerClient>::send_transaction(&self.inner, tx).await
     }
+    /// LEZ v0.4.1 (#1168): the zone every signature is bound to, the sequencer's own (read, never recorded).
+    #[cfg(feature = "lez-041")]
+    async fn get_zone_id(&self) -> std::result::Result<[u8; 32], Self::Error> {
+        <sequencer_service_rpc::SequencerClient as wallet::WalletSequencerClient>::get_zone_id(&self.inner).await
+    }
     async fn get_block(&self, block_id: lee_core::BlockId) -> std::result::Result<Option<common::block::Block>, Self::Error> {
         <sequencer_service_rpc::SequencerClient as wallet::WalletSequencerClient>::get_block(&self.inner, block_id).await
     }
@@ -1575,7 +1616,12 @@ mod tests {
             segments: (0..3).map(|_| fresh_key().unwrap()).collect(),
         };
         let seg_ids: Vec<AccountId> = d.segments.iter().map(id_of).collect();
-        let txs = sign_deploy(&fresh_key().unwrap(), 0, &d, &binary, (1, 1)).unwrap();
+        // The zone the deploy is signed for (v0.4.1: a non-zero stand-in; LEZ's stateless checks below read no zone).
+        #[cfg(feature = "lez-041")]
+        let zone = Zone { id: [0x41; 32] };
+        #[cfg(not(feature = "lez-041"))]
+        let zone = Zone {};
+        let txs = sign_deploy(&zone, &fresh_key().unwrap(), 0, &d, &binary, (1, 1)).unwrap();
         assert_eq!(txs.len(), 4, "three segments and the header");
 
         // Each transaction, checked as LEZ checks it before execution, and its root call with the grants LEZ's

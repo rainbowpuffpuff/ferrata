@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Cross-client LEZ-version matrix. Python 3 standard library only; safe under -I.
 
-Loopback stand-ins answer getSequencerStatus and fail every read that follows.
-Real endpoints, when explicitly supplied, are used only by version/read clients;
-signing commands are never run against them.
+Loopback stand-ins answer getSequencerStatus (and getZoneId, the read LEZ v0.4.1 added, as
+their LEZ version's sequencer does) and fail every read that follows. Real endpoints, when
+explicitly supplied, are used only by version/read clients; signing commands are never run
+against them.
 """
 from __future__ import annotations
 
@@ -21,7 +22,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib import error as urlerror, request as urlrequest
 
 ROOT = Path(__file__).resolve().parent.parent.parent
-BUILDS = ("v0.4.0-rc1", "v0.4.0-rc3", "v0.4.0")
+BUILDS = ("v0.4.0-rc1", "v0.4.0-rc3", "v0.4.0", "v0.4.1")
 LEZ_READ = ROOT / "scripts/lez-read.py"
 # The decoder lez-read selects for a network, read from its Reader (its probe, no block read): a stand-in serves no
 # blocks, so the head's read error alone would not show which generation lez-read chose (review round 1, finding 1).
@@ -34,15 +35,28 @@ LEZ_READ_SELECTION = (
     "print('selected ' + r.lez_version + ('' if r.sure else ' (provisional)'))\n"
 )
 STANDIN_KINDS = (
-    "v040", "v040-boot", "rc3", "gateway-rc3", "unknown-null",
+    "v040", "v041", "v040-boot", "rc3", "gateway-rc3", "unknown-null",
     "unknown-error", "unknown-html", "unknown-garbage", "unknown-state",
 )
 NETWORK_TAGS = {
-    "v040": "v0.4.0", "v040-boot": "v0.4.0", "rc3": "v0.4.0-rc3",
+    "v040": "v0.4.0", "v041": "v0.4.1", "v040-boot": "v0.4.0", "rc3": "v0.4.0-rc3",
     "gateway-rc3": "v0.4.0-rc3", "unknown-null": "unknown",
     "unknown-error": "unknown", "unknown-html": "unknown",
     "unknown-garbage": "unknown", "unknown-state": "unknown",
 }
+# The LEZ tags a build stands for (cli/src/lezver.rs: check_for's generations): rc1 and rc3 builds both sign for an
+# rc3 network, v0.4.0 and v0.4.1 builds only for their own.
+GENERATIONS = {"v0.4.0-rc1": "v0.4.0-rc3", "v0.4.0-rc3": "v0.4.0-rc3",
+               "v0.4.0": "v0.4.0", "v0.4.1": "v0.4.1"}
+# The reads a version probe may make before anything is signed or decoded: v0.4.0's tell (getSequencerStatus) and
+# v0.4.1's (getZoneId, LEZ #1168), both read before any block or account.
+PROBE_METHODS = ("getSequencerStatus", "getZoneId")
+# v0.4.1's getZoneId answer: the zone of the head state, 64 lowercase hex digits with no prefix (LEZ v0.4.1
+# lez/sequencer/service/protocol/src/lib.rs:30, ZoneId serialized like ChannelId).
+V041_ZONE = "a6b17f2b1c4f0e8d9a3b5c7e1f2a4d6b8c0e2f4a6b18d0c2e4f6a8b0d2c4e6f8"
+# Stand-ins that stand for a LEZ version and so answer getZoneId as that version's sequencer does. The unknown kinds
+# answer it as themselves (the generic no-data error): they name no LEZ version, on this method or any other.
+ZONE_ANSWERING_KINDS = frozenset({"v040", "v041", "v040-boot", "rc3", "gateway-rc3"})
 SUBMITTING = frozenset({
     "sendTransaction", "send_transaction", "submitTransaction", "submit_transaction",
     "sendRawTransaction", "sendRawTransactionSync", "send", "submit",
@@ -57,10 +71,9 @@ def expected_verdict(build: str, network: str) -> str:
         raise ValueError(f"unknown build {build}")
     if network == "unknown":
         return "unknown"
-    if network not in ("v0.4.0", "v0.4.0-rc3"):
+    if network not in ("v0.4.0", "v0.4.0-rc3", "v0.4.1"):
         raise ValueError(f"unknown network {network}")
-    generation = "v0.4.0" if build == "v0.4.0" else "v0.4.0-rc3"
-    return "match" if generation == network else "refuse"
+    return "match" if GENERATIONS[build] == network else "refuse"
 
 
 def refusal(build: str, network: str, rpc: str) -> str:
@@ -68,14 +81,17 @@ def refusal(build: str, network: str, rpc: str) -> str:
     first = f"refused before anything was signed or sent: this ferrata is built for LEZ {build}, but the sequencer at {rpc} "
     if network == "v0.4.0":
         return first + "runs LEZ v0.4.0 (it serves getSequencerStatus); use the ferrata cli/v040/build.sh builds"
+    if network == "v0.4.1":
+        return first + ("runs LEZ v0.4.1 (it serves getZoneId, which v0.4.0 does not; LEZ #1168 bound every "
+                        "signature to the zone it returns); build this ferrata with LEZ_TAG=v0.4.1 cli/v040/build.sh")
     return first + ("runs a LEZ before v0.4.0 (it does not serve getSequencerStatus, which v0.4.0 added); "
                     "for the test network (LEZ v0.4.0-rc3) use the ferrata deploy/testnet/cli-rc3/build.sh builds")
 
 
 def status_body(kind: str, request_id) -> tuple[int, bytes, str]:
-    """The one getSequencerStatus reply for a named stand-in kind."""
+    """The one getSequencerStatus reply for a named stand-in kind (v0.4.1 answers it as v0.4.0 does)."""
     base = {"jsonrpc": "2.0", "id": request_id}
-    if kind == "v040":
+    if kind in ("v040", "v041"):
         return 200, json.dumps(base | {"result": {"state": "online", "height": 7, "isOurTurn": True}}).encode(), "application/json"
     if kind == "v040-boot":
         return 200, json.dumps(base | {"error": {"code": -31902, "message": "Sequencer is not online yet"}}).encode(), "application/json"
@@ -94,6 +110,23 @@ def status_body(kind: str, request_id) -> tuple[int, bytes, str]:
     if kind == "unknown-state":
         return 200, json.dumps(base | {"result": {"state": "syncing"}}).encode(), "application/json"
     raise ValueError(f"no such stand-in: {kind}")
+
+
+def zone_body(kind: str, request_id) -> tuple[int, bytes, str]:
+    """The one getZoneId reply for a stand-in kind that stands for a LEZ version, as that version's sequencer answers
+    it. v0.4.1 serves the method (LEZ v0.4.1 lez/sequencer/service/rpc/src/lib.rs:158 `getZoneId`), answering its
+    zone as 64 lowercase hex digits. v0.4.0 and rc3 do not have it, so their jsonrpsee router answers method-not-found
+    (jsonrpsee-core 0.26.0 src/server/rpc_module.rs:381, ErrorObject from ErrorCode::MethodNotFound: -32601 "Method
+    not found"), bootstrapping included: LEZ's -31902 not-online error comes from the methods a version has
+    (lez/sequencer/actors/rpc_server/src/actor/service.rs: NotOnline), not from the router, so a booting v0.4.0
+    sequencer still says method-not-found. A gateway that does not forward the method says so as it does for
+    getSequencerStatus."""
+    base = {"jsonrpc": "2.0", "id": request_id}
+    if kind == "v041":
+        return 200, json.dumps(base | {"result": V041_ZONE}).encode(), "application/json"
+    if kind == "gateway-rc3":
+        return 403, json.dumps(base | {"error": {"code": -32601, "message": "method getZoneId is not served by this gateway"}}).encode(), "application/json"
+    return 200, json.dumps(base | {"error": {"code": -32601, "message": "Method not found"}}).encode(), "application/json"
 
 
 class StandIn:
@@ -125,6 +158,8 @@ class StandIn:
                     owner.requests.append({"method": method, "params": params})
                 if method == "getSequencerStatus":
                     status, body, content_type = status_body(owner.kind, req.get("id"))
+                elif method == "getZoneId" and owner.kind in ZONE_ANSWERING_KINDS:
+                    status, body, content_type = zone_body(owner.kind, req.get("id"))
                 elif method in owner.other_answers:
                     body = json.dumps({"jsonrpc": "2.0", "id": req.get("id"),
                                        "result": owner.other_answers[method]}).encode()
@@ -347,7 +382,7 @@ class Matrix:
     def js_skip(self, network, reason):
         self.results.extend([
             skipped("js:wallet", network, build, "version gate",
-                    reason) for build in ("v0.4.0-rc3", "v0.4.0")
+                    reason) for build in ("v0.4.0-rc3", "v0.4.0", "v0.4.1")
         ])
         self.results.append(skipped("js:ferrata-msg", network, "auto", "print detected version", reason))
         self.results.append(skipped("js:explorer", network, "auto", "select decoder", reason))
@@ -365,7 +400,7 @@ class Matrix:
         code, observed, output, shown = self.run_json_helper(command)
         methods = network.standin.received_methods(before) if network.standin else []
         if observed is None:
-            for build in ("v0.4.0-rc3", "v0.4.0"):
+            for build in ("v0.4.0-rc3", "v0.4.0", "v0.4.1"):
                 self.results.append(self.failed_helper(
                     "js:wallet", network, build, "version gate", shown, code, output, methods,
                     "node helper did not return one JSON object"))
@@ -379,7 +414,7 @@ class Matrix:
         else:
             self.results.append(self.evaluate_message(network, observed.get("message"), shown, code, output, methods))
         self.results.append(self.evaluate_explorer(network, observed.get("explorer"), shown, code, output, methods))
-        for build in ("v0.4.0-rc3", "v0.4.0"):
+        for build in ("v0.4.0-rc3", "v0.4.0", "v0.4.1"):
             self.run_forced_wallet(network, build)
 
     def failed_helper(self, client, network, build, expected, command, code, output, methods, reason):
@@ -435,7 +470,7 @@ class Matrix:
             error = after.get("error") or ""
             if network.expected not in error or build not in error or "before anything was signed or sent" not in error:
                 bad.append("mismatch refusal text does not name both generations")
-        if submitting(methods) or any(m != "getSequencerStatus" for m in methods):
+        if submitting(methods) or any(m not in PROBE_METHODS for m in methods):
             bad.append(f"unexpected non-probe RPCs: {methods}")
         done = finish(c, not bad, "unknown" if verdict != "match" and verdict != "unknown" else found,
                       "; ".join(bad))
@@ -458,7 +493,7 @@ class Matrix:
             version = str(data.get("version", "")).strip()
             if version != network.expected:
                 bad.append(f"printed {version!r}, expected {network.expected!r}")
-        if submitting(methods) or any(m != "getSequencerStatus" for m in methods):
+        if submitting(methods) or any(m not in PROBE_METHODS for m in methods):
             bad.append(f"unexpected non-probe RPCs: {methods}")
         return finish(c, not bad, version, "; ".join(bad))
 
@@ -475,7 +510,7 @@ class Matrix:
                 if version != "v0.4.0-rc3" or data.get("versionKnown") is not False or data.get("decoder") != "lez-rc3":
                     bad.append("unknown did not select a provisional rc3 decoder")
             else:
-                want_decoder = "lez040" if network.expected == "v0.4.0" else "lez-rc3"
+                want_decoder = {"v0.4.0": "lez040", "v0.4.1": "lez041"}.get(network.expected, "lez-rc3")
                 if version != network.expected or data.get("versionKnown") is not True or data.get("decoder") != want_decoder:
                     bad.append(f"selected {version}/{data.get('decoder')}, known={data.get('versionKnown')}")
         if submitting(methods):
@@ -496,11 +531,11 @@ class Matrix:
         c.update(command=shown, exit_code=code, output=clip(output), received_methods=methods)
         version = None
         full_output = output
-        m = re.search(r'"lez"\s*:\s*"(v0\.4\.0(?:-rc3)?)"', full_output)
+        m = re.search(r'"lez"\s*:\s*"(v0\.4\.1|v0\.4\.0(?:-rc3)?)"', full_output)
         if m:
             version = m.group(1)
         else:
-            m = re.search(r"decoding as (v0\.4\.0(?:-rc3)?)", full_output)
+            m = re.search(r"decoding as (v0\.4\.1|v0\.4\.0(?:-rc3)?)", full_output)
             version = m.group(1) if m else "error"
         bad = []
         if submitting(methods):
@@ -592,7 +627,7 @@ class Matrix:
             if code != 1 or not ("its LEZ version is unknown" in output or "no JSON-RPC reply" in output):
                 bad.append("unknown answer was not stopped as unknown/no JSON-RPC")
             observed = "unknown" if code == 1 else "accepted"
-        if submitting(methods) or any(m != "getSequencerStatus" for m in methods):
+        if submitting(methods) or any(m not in PROBE_METHODS for m in methods):
             bad.append(f"unexpected non-probe RPCs: {methods}")
         return finish(c, not bad, observed, "; ".join(bad))
 
@@ -660,7 +695,7 @@ class Matrix:
             if code != 1 or not ("its LEZ version is unknown" in output or "no JSON-RPC reply" in output):
                 bad.append("unknown answer was not stopped")
             observed = "unknown" if code == 1 else "accepted"
-        if verdict != "match" and any(m != "getSequencerStatus" for m in methods):
+        if verdict != "match" and any(m not in PROBE_METHODS for m in methods):
             bad.append(f"methods after mismatch/unknown: {methods}")
         return finish(c, not bad, observed, "; ".join(bad))
 

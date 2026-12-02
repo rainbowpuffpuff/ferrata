@@ -231,6 +231,61 @@ from its record and from a copy of the node's state, 202 LEZ blocks and their 20
 
 **`lez_core` #72 and #74** were merged on 13 November (`cc73ebf`, LEZ v0.4.0-rc1); [EVIDENCE](../EVIDENCE.md) rows 113–115.
 
+## 12. LEZ v0.4.1: signatures bound to a zone, and three hardenings
+
+Added 1 December 2026, from reading the tag (`3478211`, released 30 November 2026, 53 commits after v0.4.0; the
+diff v0.4.0 → v0.4.1 and the PR numbers below). What a bridge depends on of §§3–7, restated for the tag:
+
+- **Signed messages carry a zone** ([#1168](https://github.com/logos-blockchain/logos-execution-zone/pull/1168)), which
+  supersedes finding 10's "signed messages carry no chain id" for the keyed form: each signer signs
+  SHA-256(KEYED_PREFIX ‖ zone ‖ message hash ‖ next keys), the keyed domain moving from `/LEE/v0.3/KeyedMessage/…` to
+  `/LEE/v0.4/…` ([`transaction_message.rs:100`](https://github.com/logos-blockchain/logos-execution-zone/blob/v0.4.1/lee/state_machine/src/transaction_message.rs#L100),
+  [`hash_with_keys:155`](https://github.com/logos-blockchain/logos-execution-zone/blob/v0.4.1/lee/state_machine/src/transaction_message.rs#L155);
+  [`public_transaction/message.rs:17`](https://github.com/logos-blockchain/logos-execution-zone/blob/v0.4.1/lee/state_machine/src/public_transaction/message.rs#L17),
+  [`privacy_preserving_transaction/message.rs:9`](https://github.com/logos-blockchain/logos-execution-zone/blob/v0.4.1/lee/state_machine/src/privacy_preserving_transaction/message.rs#L9)).
+  A state carries its zone
+  ([`state/mod.rs:210`](https://github.com/logos-blockchain/logos-execution-zone/blob/v0.4.1/lee/state_machine/src/state/mod.rs#L210),
+  `with_zone`), the channel id until genesis applies and
+  SHA-256("/LEZ/v0.4/GenesisZone" ‖ channel id ‖ genesis block hash) after it
+  ([`apply.rs:312`](https://github.com/logos-blockchain/logos-execution-zone/blob/v0.4.1/lez/chain_state/src/apply.rs#L312),
+  [`genesis_zone:322`](https://github.com/logos-blockchain/logos-execution-zone/blob/v0.4.1/lez/chain_state/src/apply.rs#L322)):
+  a re-genesis on the channel gets a new zone, so signatures of the old chain do not replay. A genesis therefore needs
+  a `salt` (32 bytes, required, `deny_unknown_fields`;
+  [`config.rs:134`](https://github.com/logos-blockchain/logos-execution-zone/blob/v0.4.1/lez/sequencer/core/src/config.rs#L134)),
+  and its deposit op ids are SHA-256("/LEZ/v0.4/GenesisDeposit" ‖ salt ‖ index)
+  ([`genesis/src/lib.rs:495`](https://github.com/logos-blockchain/logos-execution-zone/blob/v0.4.1/lez/sequencer/genesis/src/lib.rs#L495)).
+  Committee approvals — a system program's replacement, a slash — bind the channel id and that salt next to the
+  proposal ([`system_upgrader/core/src/lib.rs:279`](https://github.com/logos-blockchain/logos-execution-zone/blob/v0.4.1/lez/programs/system_upgrader/core/src/lib.rs#L279),
+  [`sequencer_stake/core/src/lib.rs:412`](https://github.com/logos-blockchain/logos-execution-zone/blob/v0.4.1/lez/programs/sequencer_stake/core/src/lib.rs#L412)).
+  The zone is served by RPC `getZoneId`
+  ([`rpc/src/lib.rs:158`](https://github.com/logos-blockchain/logos-execution-zone/blob/v0.4.1/lez/sequencer/service/rpc/src/lib.rs#L158)),
+  which the wallet reads when it signs or takes from its configuration
+  ([`wallet/src/lib.rs:1276`](https://github.com/logos-blockchain/logos-execution-zone/blob/v0.4.1/lez/wallet/src/lib.rs#L1276)).
+- **The note keystream is keyed by the post-state's commitment, not the nullifier** ([#1165](https://github.com/logos-blockchain/logos-execution-zone/pull/1165);
+  [`encryption/mod.rs:104`](https://github.com/logos-blockchain/logos-execution-zone/blob/v0.4.1/lee/state_machine/core/src/encryption/mod.rs#L104),
+  [`decrypt:160`](https://github.com/logos-blockchain/logos-execution-zone/blob/v0.4.1/lee/state_machine/core/src/encryption/mod.rs#L160),
+  the fee fallback alike), so two spends of one note into different states never share a keystream even with a
+  repeated random seed (the test `spends_of_one_note_into_different_states_do_not_share_a_keystream`,
+  [`encryption/mod.rs:438`](https://github.com/logos-blockchain/logos-execution-zone/blob/v0.4.1/lee/state_machine/core/src/encryption/mod.rs#L438);
+  `EphemeralSecretKey::new`'s doc says a repeated `random_seed` gives two spends of one note the same `esk`). §6's
+  public contents are otherwise unchanged.
+- **A small-order Ed25519 key is refused as a staked sequencer key** (the same PR;
+  [`sequencer_stake/core/src/lib.rs:41`](https://github.com/logos-blockchain/logos-execution-zone/blob/v0.4.1/lez/programs/sequencer_stake/core/src/lib.rs#L41),
+  `is_weak`), so the accreditation of §3 cannot hold a key whose signatures anyone can forge.
+- **A deployed program's ELF may carry at most 8 `PT_LOAD` segments and 4 MiB of summed `p_memsz`**, enforced when its
+  image id is computed at deploy ([`program_loader/src/lib.rs:27`](https://github.com/logos-blockchain/logos-execution-zone/blob/v0.4.1/lee/program_loader/src/lib.rs#L27),
+  [`:30`](https://github.com/logos-blockchain/logos-execution-zone/blob/v0.4.1/lee/program_loader/src/lib.rs#L30),
+  [`loadable_memory:147`](https://github.com/logos-blockchain/logos-execution-zone/blob/v0.4.1/lee/program_loader/src/lib.rs#L147),
+  the checks [`:381`](https://github.com/logos-blockchain/logos-execution-zone/blob/v0.4.1/lee/program_loader/src/lib.rs#L381)):
+  a bound on what a deployed program can be that §7's immutability did not have.
+- Otherwise unchanged for a bridge: the block and transaction encodings (nothing in the diff touches `lez/common`'s
+  block), `finality_depth` as the channel parameter (LEZ #1026's rule), risc0-zkvm 3.1.0 as v0.4.0's, the Bedrock
+  configuration byte-identical to v0.4.0's on Logos Blockchain 0.4.0 (was 0.4.0-rc.2) and zone-sdk v0.2.1 ([#1160](https://github.com/logos-blockchain/logos-execution-zone/pull/1160),
+  [#1174](https://github.com/logos-blockchain/logos-execution-zone/pull/1174)). Informational: the core FFI's
+  sequencer start takes a home and JSON options ([#1161](https://github.com/logos-blockchain/logos-execution-zone/pull/1161)),
+  and a follower may join a channel from its unfinalized genesis, a staked key the channel refuses being left out of
+  the committee ([#1171](https://github.com/logos-blockchain/logos-execution-zone/pull/1171)).
+
 ## Unconfirmed
 
 - Live testnet-0.4 parameters, endpoints and ids. No LEZ testnet 0.4 exists yet: rc1 is not Latest, roadmap v0.4 milestones are unchecked, and [spel#291](https://github.com/logos-co/spel/issues/291) says "Testnet 0.3 has been live since 1 Oct".

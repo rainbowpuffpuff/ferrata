@@ -49,7 +49,9 @@ use trace::{trace_public, TransitionTrace};
 
 /// The LEZ tag this harness is built against (`../scripts/lez-select.sh` sets it with the path
 /// dependencies).
-pub const LEZ_TAG: &str = if cfg!(feature = "lez-040") {
+pub const LEZ_TAG: &str = if cfg!(feature = "lez-041") {
+    "v0.4.1"
+} else if cfg!(feature = "lez-040") {
     "v0.4.0"
 } else if cfg!(feature = "lez-rc3") {
     "v0.4.0-rc3"
@@ -302,7 +304,12 @@ impl Chain {
     pub fn new() -> Self {
         let payer_key = compat::account_key([0x11; 32]);
         let payer = compat::account_of(&payer_key);
-        let state = V03State::new().with_public_accounts([
+        let state = V03State::new();
+        // From v0.4.1 (LEZ #1168) the chain runs in a zone its signatures are bound to: a fixed non-zero one, so a
+        // signer that forgets it and signs for LEZ's default zeros fails the harness's tests.
+        #[cfg(feature = "lez-041")]
+        let state = state.with_zone(compat::ZONE);
+        let state = state.with_public_accounts([
             (system_accounts::fee_state_account_id(), system_accounts::fee_state_account()),
             (system_accounts::fee_escrow_account_id(), Account::default()),
             (system_accounts::fee_inbox_account_id(), Account::default()),
@@ -368,6 +375,10 @@ impl Chain {
         let msg = PublicMessage::new(root, message, actors, nonces, Some(fee), evidence);
         let mut keys = vec![&self.payer_key];
         keys.extend(signers.iter().copied());
+        // From v0.4.1 (LEZ #1168) every signature is bound to the state's zone, which is at hand here.
+        #[cfg(feature = "lez-041")]
+        let witness_set = compat::sign(&msg, &self.state.zone(), &keys);
+        #[cfg(not(feature = "lez-041"))]
         let witness_set = compat::sign(&msg, &keys);
         let tx = PublicTransaction::new(msg, witness_set);
         let (transitions, _) = trace_public(&tx, &self.state, gas_limit);

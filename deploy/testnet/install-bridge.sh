@@ -3,7 +3,8 @@
 #
 #   install-bridge.sh BIN_DIR PROGRAMS_31_DIR VAULT
 #
-# On LEZ v0.4.0 (FERRATA_LEZ_TAG=v0.4.0) none of the rc3 pins below is used: FERRATA_BRIDGE_PINS names a sha256sum file
+# On LEZ v0.4.0 and v0.4.1 (FERRATA_LEZ_TAG; the same generation: FerrataVaultV040, checkpoint/'s feature lez-0-4-0)
+# none of the rc3 pins below is used: FERRATA_BRIDGE_PINS names a sha256sum file
 # listing each of the five binaries, release.bin and the rule (B) program FERRATA_BRIDGE_CHECKPOINT_B exactly once;
 # FERRATA_CHECKPOINT_IMAGE_B is that program's image id and FERRATA_RELEASE_IMAGE_ID the release program's (it may be
 # left out when the pinned release.bin is rc3's own, whose id is known); the bridge's prover client is given those
@@ -11,8 +12,9 @@
 # FERRATA_CHECKPOINT_IMAGE_A is the v0.4.0 rule (A) program's image id, which ferrata-bridge-configure (run at the end)
 # writes into the vault's parameters with the other two. All are checked before anything is installed, and so is the
 # LEZ block layout ferrata_attestor and realblocks-crown read (`ferrata_attestor layout`, `realblocks-crown --layout`):
-# on v0.4.0 both must be the build with checkpoint/'s cargo feature lez-0-4-0 (an attestor of the release candidates'
-# layout parses no v0.4.0 block and signs nothing; e2e/runs/zone-bridge-v040).
+# on v0.4.0 and v0.4.1 both must be the build with checkpoint/'s cargo feature lez-0-4-0 (an attestor of the release
+# candidates' layout parses no v0.4.0 block and signs nothing; e2e/runs/zone-bridge-v040). v0.4.1 keeps v0.4.0's
+# checkpoint and release programs and their ids (ADR 0067; V041-REDEPLOY.md §3.7), so the same ids are named there.
 #     BIN_DIR           ferrata-relayer (cli/), monitor (monitor/), crown-driver (lez/crown/driver/), realblocks-crown
 #                       and ferrata_attestor (checkpoint/), built as README "Artifacts" says; each is checked against
 #                       the sha256 pinned below, and refused otherwise
@@ -28,19 +30,19 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BIN="${1:?bin dir}"; P31="${2:?programs dir}"; VAULT="${3:?vault address}"
 OPT=/opt/ferrata; B=/var/lib/ferrata/bridge
 
-# On v0.4.0 the operator supplies both artifact sets' sha256sums: none of rc3's pins is a fallback. Validate the whole
-# file before checking anything, including the v0.4.0 rule (B) filename, so a partial or ambiguous pins file is refused.
+# On v0.4.0 and v0.4.1 the operator supplies both artifact sets' sha256sums: none of rc3's pins is a fallback. Validate
+# the whole file before checking anything, including the rule (B) filename, so a partial or ambiguous pins file is refused.
 BRIDGE_CHECKPOINT_B="${FERRATA_BRIDGE_CHECKPOINT_B-}"
 bridge_check_v040_pins() {
   local pins="${FERRATA_BRIDGE_PINS-}"
   if [ -z "$pins" ] || [ ! -f "$pins" ] || [ ! -r "$pins" ]; then
-    echo "install-bridge.sh: FERRATA_BRIDGE_PINS must name a readable sha256sum pins file on v0.4.0" >&2
+    echo "install-bridge.sh: FERRATA_BRIDGE_PINS must name a readable sha256sum pins file on v0.4.0 and v0.4.1" >&2
     return 2
   fi
   if [ -z "$BRIDGE_CHECKPOINT_B" ] || [[ "$BRIDGE_CHECKPOINT_B" == */* ]] ||
      [ "$BRIDGE_CHECKPOINT_B" = . ] || [ "$BRIDGE_CHECKPOINT_B" = .. ] ||
      [ "$BRIDGE_CHECKPOINT_B" = release.bin ]; then
-    echo "install-bridge.sh: FERRATA_BRIDGE_CHECKPOINT_B must name the v0.4.0 rule (B) program file" >&2
+    echo "install-bridge.sh: FERRATA_BRIDGE_CHECKPOINT_B must name the rule (B) program file" >&2
     return 2
   fi
   local names=(ferrata-relayer monitor crown-driver realblocks-crown ferrata_attestor release.bin "$BRIDGE_CHECKPOINT_B")
@@ -70,10 +72,10 @@ bridge_check_v040_pins() {
   CKB_ID="${FERRATA_CHECKPOINT_IMAGE_B-}"; REL_ID="${FERRATA_RELEASE_IMAGE_ID-}"
   CKB_SHA="${sums[$BRIDGE_CHECKPOINT_B]%% *}"; REL_SHA="${sums[release.bin]%% *}"
   [[ "$CKB_ID" =~ ^0x[0-9a-f]{64}$ ]] \
-    || { echo "install-bridge.sh: FERRATA_CHECKPOINT_IMAGE_B (0x + 64 hex) must name the v0.4.0 rule (B) program's image id" >&2; return 2; }
+    || { echo "install-bridge.sh: FERRATA_CHECKPOINT_IMAGE_B (0x + 64 hex) must name the rule (B) program's image id" >&2; return 2; }
   # ferrata-bridge-configure, at the end, needs rule (A)'s id too: refused here, before anything is installed
   [[ "${FERRATA_CHECKPOINT_IMAGE_A-}" =~ ^0x[0-9a-f]{64}$ ]] \
-    || { echo "install-bridge.sh: FERRATA_CHECKPOINT_IMAGE_A (0x + 64 hex) must name the v0.4.0 rule (A) program's image id" >&2; return 2; }
+    || { echo "install-bridge.sh: FERRATA_CHECKPOINT_IMAGE_A (0x + 64 hex) must name the rule (A) program's image id" >&2; return 2; }
   if [ -z "$REL_ID" ]; then
     [ "${REL_SHA,,}" = d0fdcac9fa71ee87d22014ccfbb90f4ac543ae2559838d85a9dd0315c7cae2ac ] \
       || { echo "install-bridge.sh: release.bin is not rc3's: FERRATA_RELEASE_IMAGE_ID must name its image id" >&2; return 2; }
@@ -105,7 +107,7 @@ PY
 }
 
 # The binaries, each the build README "Artifacts" names (its sha256 here, not a file shipped beside it).
-if [ "$LEZ_TAG" = v0.4.0 ]; then
+if [ "$LEZ_TAG" = v0.4.0 ] || [ "$LEZ_TAG" = v0.4.1 ]; then   # v0.4.1: the operator's pins, not rc3's
   bridge_check_v040_pins
 elif [ "$LEZ_TAG" = v0.4.0-rc3 ]; then
 ( cd "$BIN" && sha256sum -c - <<'SUMS'
@@ -126,7 +128,7 @@ if [ "$(sha256sum "$OPT/bin/cast" 2>/dev/null | cut -d' ' -f1)" != 61e4f27e1ede1
   tar -xzf "$t/f.tgz" -C "$t" cast && install -m 755 "$t/cast" "$OPT/bin/cast"; rm -rf "$t"
 fi
 install -d -m 755 "$OPT/programs/31"
-if [ "$LEZ_TAG" = v0.4.0 ]; then
+if [ "$LEZ_TAG" = v0.4.0 ] || [ "$LEZ_TAG" = v0.4.1 ]; then
   install -m 644 "$P31/release.bin" "$P31/$BRIDGE_CHECKPOINT_B" "$OPT/programs/31/"
   # The prover client proves with the programs just installed, not its built-in rc3 table (ferrata-bridge-prover reads
   # FERRATA_PROVER_PROGRAMS_JSON: kind -> [file, image id, sha256, journal kind])

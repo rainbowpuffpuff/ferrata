@@ -76,7 +76,8 @@ fn the_json_result_lists_the_accounts_and_their_initial_keys() {
         assert_eq!(*r, serde_json::json!({}), "an rc build's keys result is unchanged");
         return;
     }
-    assert_eq!(r["lez"], "v0.4.0");
+    // The tag the build is for (v0.4.1 keeps v0.4.0's key tree and typed initial keys, LEZ's signing_keys.rs).
+    assert_eq!(r["lez"], if cfg!(feature = "lez-041") { "v0.4.1" } else { "v0.4.0" });
     let public = r["public"].as_array().unwrap();
     assert_eq!(public.len(), 2);
     assert_eq!(r["private"].as_array().unwrap().len(), 2);

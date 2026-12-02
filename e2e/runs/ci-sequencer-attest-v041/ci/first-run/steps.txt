@@ -1,0 +1,6 @@
+14:57:54 checkpoint exit 0 1 s
+15:07:12 build exit 0 558 s
+15:07:15 data exit 0 3 s
+15:19:16 run exit 0 721 s
+15:19:16 check exit 1 0 s
+15:19:16 summary exit 0 0 s

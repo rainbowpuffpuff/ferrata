@@ -203,6 +203,11 @@ mod harness_ledger {
                 Some(fee),
                 tx.evidence.clone(),
             );
+            // From v0.4.1 (LEZ #1168) every signature is bound to the zone its chain runs in: the state's, which is
+            // at hand here (this ledger settles on its own in-process state).
+            #[cfg(feature = "lez-041")]
+            let witness_set = compat::sign(&msg, &self.state.zone(), &[payer]);
+            #[cfg(not(feature = "lez-041"))]
             let witness_set = compat::sign(&msg, &[payer]);
             let ptx = PublicTransaction::new(msg, witness_set);
             let (transitions, _) = trace_public(&ptx, &self.state, gas_limit);

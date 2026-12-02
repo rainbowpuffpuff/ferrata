@@ -85,13 +85,13 @@ def lez_host_tag():
                 host = "".join(f.read().split())
         except OSError as e:
             sys.exit(f"this host's tag record {path} cannot be read: {e}")
-        if host not in ("v0.4.0-rc3", "v0.4.0"):
-            sys.exit(f"this host's tag record {path} holds {host!r}, not v0.4.0-rc3 or v0.4.0")
+        if host not in ("v0.4.0-rc3", "v0.4.0", "v0.4.1"):
+            sys.exit(f"this host's tag record {path} holds {host!r}, not v0.4.0-rc3, v0.4.0 or v0.4.1")
     if env and host and env != host:
         sys.exit(f"FERRATA_LEZ_TAG={env}, but this host runs LEZ {host} ({path})")
     tag = env or host or "v0.4.0-rc3"
-    if tag not in ("v0.4.0-rc3", "v0.4.0"):
-        sys.exit(f"FERRATA_LEZ_TAG must be v0.4.0-rc3 or v0.4.0 (got {tag!r})")
+    if tag not in ("v0.4.0-rc3", "v0.4.0", "v0.4.1"):
+        sys.exit(f"FERRATA_LEZ_TAG must be v0.4.0-rc3, v0.4.0 or v0.4.1 (got {tag!r})")
     return tag
 
 
@@ -213,10 +213,10 @@ def main():
     out = {"vault": a.vault, "deployed_at_block": lo, "head": head, "configId": p["lezConfigId"],
            "balances_wei": bal, "warnings": [f"the {k} {addrs[k]} holds no Sepolia ETH: fund it" for k, v in bal.items() if v == 0]}
     prover = None
-    if lez_host_tag() == "v0.4.0":
+    if lez_host_tag() in ("v0.4.0", "v0.4.1"):   # the v0.4.0 generation: FerrataVaultV040 and its checkpoint fee
         prover = configured_prover()
         if not re.fullmatch(r"0x[0-9a-fA-F]{40}", prover) or int(prover, 16) == 0:
-            stop("LEZ v0.4.0 requires FERRATA_CHECKPOINT_PROVER in the environment or bridge.env to be a nonzero "
+            stop("LEZ v0.4.0 and v0.4.1 require FERRATA_CHECKPOINT_PROVER in the environment or bridge.env to be a nonzero "
                  f"20-byte address (0x and 40 hex digits), not {prover or 'unset'!r}")
         estimate = release_estimate()
         need = padded(estimate)

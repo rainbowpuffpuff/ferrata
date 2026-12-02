@@ -559,6 +559,57 @@ rounded up (at least two for a system change): the same `t` as above for every c
   than a forged root, until a deployment for the new turn length. By the design and that source; no v0.4.0 run has
   made the vote under a checkpoint.
 
+**On LEZ v0.4.1** (released 30 November 2026; every statement in this paragraph is v0.4.1's — Ferrata has not deployed
+on it, and on the deployed test network, which runs v0.4.0-rc3, none of it holds): the signatures a chain's signers
+make are bound to its zone, so a transaction or committee approval signed for one chain no longer replays on another,
+or on a chain created again on the same channel
+([logos-execution-zone#1168](https://github.com/logos-blockchain/logos-execution-zone/pull/1168)). Each signer signs
+SHA-256(KEYED_PREFIX ‖ zone ‖ message hash ‖ next keys), the keyed domain moving from `/LEE/v0.3/KeyedMessage/…` to
+`/LEE/v0.4/…` with the zone between it and the message hash
+([`transaction_message.rs:100`](https://github.com/logos-blockchain/logos-execution-zone/blob/v0.4.1/lee/state_machine/src/transaction_message.rs#L100),
+[`hash_with_keys:155`](https://github.com/logos-blockchain/logos-execution-zone/blob/v0.4.1/lee/state_machine/src/transaction_message.rs#L155);
+[`public_transaction/message.rs:17`](https://github.com/logos-blockchain/logos-execution-zone/blob/v0.4.1/lee/state_machine/src/public_transaction/message.rs#L17),
+[`privacy_preserving_transaction/message.rs:9`](https://github.com/logos-blockchain/logos-execution-zone/blob/v0.4.1/lee/state_machine/src/privacy_preserving_transaction/message.rs#L9));
+a state carries its zone
+([`state/mod.rs:210`](https://github.com/logos-blockchain/logos-execution-zone/blob/v0.4.1/lee/state_machine/src/state/mod.rs#L210)),
+which is the channel id until genesis applies and SHA-256("/LEZ/v0.4/GenesisZone" ‖ channel id ‖ genesis block hash)
+after it ([`apply.rs:312`](https://github.com/logos-blockchain/logos-execution-zone/blob/v0.4.1/lez/chain_state/src/apply.rs#L312),
+and `genesis_zone`, whose doc says "a re-genesis on the channel gets a new zone, so old signatures do not replay",
+[`:319`](https://github.com/logos-blockchain/logos-execution-zone/blob/v0.4.1/lez/chain_state/src/apply.rs#L319)).
+A genesis therefore carries a `salt` (32 bytes, required;
+[`config.rs:134`](https://github.com/logos-blockchain/logos-execution-zone/blob/v0.4.1/lez/sequencer/core/src/config.rs#L134)),
+from which its deposit op ids derive
+([`genesis/src/lib.rs:495`](https://github.com/logos-blockchain/logos-execution-zone/blob/v0.4.1/lez/sequencer/genesis/src/lib.rs#L495)),
+and the committee approvals of the two powers above — a system program's replacement, a slash — sign the channel id and
+that salt next to the proposal
+([`system_upgrader/core/src/lib.rs:279`](https://github.com/logos-blockchain/logos-execution-zone/blob/v0.4.1/lez/programs/system_upgrader/core/src/lib.rs#L279),
+[`sequencer_stake/core/src/lib.rs:412`](https://github.com/logos-blockchain/logos-execution-zone/blob/v0.4.1/lez/programs/sequencer_stake/core/src/lib.rs#L412)):
+an approval made for one chain is worth nothing on another. For Ferrata this only narrows where those powers reach; it
+adds none and takes none away, and what §3.2 says of finality is unchanged (the same `finality_depth` rule, LEZ #1026's;
+v0.4.1's Bedrock configuration is v0.4.0's, its lockfile on Logos Blockchain 0.4.0, LEZ #1160 and #1174). Three
+hardenings of [logos-execution-zone#1165](https://github.com/logos-blockchain/logos-execution-zone/pull/1165): the note
+keystream is keyed by the post-state's commitment, not the nullifier
+([`encryption/mod.rs:104`](https://github.com/logos-blockchain/logos-execution-zone/blob/v0.4.1/lee/state_machine/core/src/encryption/mod.rs#L104),
+[`decrypt:160`](https://github.com/logos-blockchain/logos-execution-zone/blob/v0.4.1/lee/state_machine/core/src/encryption/mod.rs#L160)),
+so two spends of one note into different states never share a keystream even with a repeated random seed (LEZ's own test
+`spends_of_one_note_into_different_states_do_not_share_a_keystream`,
+[`encryption/mod.rs:438`](https://github.com/logos-blockchain/logos-execution-zone/blob/v0.4.1/lee/state_machine/core/src/encryption/mod.rs#L438);
+the same seed does give them the same ephemeral key, `EphemeralSecretKey::new`'s doc); a small-order Ed25519 key is
+refused as a staked sequencer key
+([`sequencer_stake/core/src/lib.rs:41`](https://github.com/logos-blockchain/logos-execution-zone/blob/v0.4.1/lez/programs/sequencer_stake/core/src/lib.rs#L41)),
+closing a way to hold in the committee's key set a key whose signatures anyone can forge; and a deployed program's ELF
+may carry at most 8 `PT_LOAD` segments and 4 MiB of summed `p_memsz`, enforced when its image id is computed at deploy
+([`program_loader/src/lib.rs:27`](https://github.com/logos-blockchain/logos-execution-zone/blob/v0.4.1/lee/program_loader/src/lib.rs#L27),
+[`:30`](https://github.com/logos-blockchain/logos-execution-zone/blob/v0.4.1/lee/program_loader/src/lib.rs#L30),
+[`loadable_memory:147`](https://github.com/logos-blockchain/logos-execution-zone/blob/v0.4.1/lee/program_loader/src/lib.rs#L147),
+the checks [`:381`](https://github.com/logos-blockchain/logos-execution-zone/blob/v0.4.1/lee/program_loader/src/lib.rs#L381)),
+which bounds what a program deployed beside Ferrata's can be (Ferrata's own guests are under both, at most 5 segments and 0.48 MiB:
+[`lez/results/v0.4.1/image-ids.md`](../lez/results/v0.4.1/image-ids.md)). The zone is served by RPC `getZoneId`
+([`rpc/src/lib.rs:158`](https://github.com/logos-blockchain/logos-execution-zone/blob/v0.4.1/lez/sequencer/service/rpc/src/lib.rs#L158)),
+which LEZ's wallet reads when it signs
+([`wallet/src/lib.rs:1276`](https://github.com/logos-blockchain/logos-execution-zone/blob/v0.4.1/lez/wallet/src/lib.rs#L1276))
+or takes from its configuration.
+
 ### 4.3 Outages and malfunctions of third-party components (RFP-022 R.9)
 
 Each component a third party is expected to run, what its outage and its malfunction do, the mitigation that is

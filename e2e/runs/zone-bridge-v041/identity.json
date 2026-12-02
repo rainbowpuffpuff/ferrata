@@ -1,0 +1,10 @@
+{
+  "label": "STAND-IN Ethereum side: a local anvil (no fork, Sepolia chain id because crown-driver pins it), W and the release delay warped; the zone, its programs and proofs are real",
+  "chainId": 11155111,
+  "vault": "0xE9bD0e958697fE8aA6633DFEd2b8D0234F69D04C",
+  "configId": "0x40d5b398b3e4bc7f21aba01c0cb18a2e7e290d1268d887bdbd4869cd80ff7030",
+  "genesisState": "0xd5a4fe69399d3b5481ddafd43b120858ed687787e3fa791c9821e7654c1ad465",
+  "delta": 3600,
+  "deployer": "0x30aaBBF57DCbB3c8E7E32a32726498819eDfb682",
+  "forkDigest": "adcd39fbb80de06acd426a8adf0908d85eb9171140d7e6cb7e1fef9836db2411"
+}

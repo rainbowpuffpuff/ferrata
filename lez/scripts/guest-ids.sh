@@ -9,10 +9,16 @@
 # image id (risc0-build's, from methods.rs), sha256 and bytes of the R0BF binary, sha256 of the user ELF; the
 # binaries go to DIR/bin/. --dry-run prints the cargo command and the list of methods crates, and builds nothing.
 #
+# On v0.4.1 it also measures every guest built against LEZ v0.4.1's loader caps (LEZ #1165: at most 8 PT_LOAD
+# segments and 4 MiB of summed p_memsz in the user ELF, refused at deploy) with scripts/load-limits.py, into
+# DIR/load-limits.tsv (a file of its own, so ids.tsv keeps its format); a guest over a cap makes this script exit
+# non-zero after both files are written. The other tags have no caps, and their builds are as before.
+#
 # Needs the LEZ tree of TAG beside the repository (scripts/fetch-upstream.sh) and a RISC Zero home with guest Rust
-# 1.91.1 (the version of LEZ's own guest builds, its Justfile's r0.1.91.1, on every tag up to v0.4.0) in
+# 1.91.1 (the version of LEZ's own guest builds, its Justfile's r0.1.91.1, on every tag up to v0.4.1) in
 # RISC0_HOME_LEZ, ../risc0-home-lez or ~/risc0-home-lez (scripts/ci/install-risc0.sh). The guests' RISC Zero crates
-# are the tag's (risc0-zkvm 3.0.5 up to v0.4.0-rc3, 3.1.0 on v0.4.0, with risc0-build 3.0.5 or 3.0.7).
+# are the tag's (risc0-zkvm 3.0.5 up to v0.4.0-rc3, 3.1.0 on v0.4.0 and v0.4.1, which kept v0.4.0's pins, with
+# risc0-build 3.0.5 or 3.0.7).
 set -euo pipefail
 lez="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 repo="$(cd "$lez/.." && pwd)"
@@ -80,3 +86,11 @@ with open(out / "ids.tsv", "w") as f:
         f.write(f"{name}\t{gid}\t{sha}\t{size}\t{elf_sha}\n")
 print(f"guest-ids: {len(rows)} guests -> {out / 'ids.tsv'}")
 EOF
+# LEZ v0.4.1's loader caps (LEZ #1165), measured over what was just built. A guest over a cap makes this script fail,
+# after both files are written; the other tags' LEZ has no caps to measure against.
+case "$tag" in
+  v0.4.1)
+    python3 -I "$lez/scripts/load-limits.py" "$out/bin" > "$out/load-limits.tsv"
+    echo "guest-ids: load limits (LEZ v0.4.1's caps) -> $out/load-limits.tsv"
+    ;;
+esac

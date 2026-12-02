@@ -347,13 +347,18 @@ def _vault(ctx, run: str, meta: dict, burns: dict, releases: list[tuple[str, dic
                       "0.1% checkpoint fee)", int(paid[0]["paidWei"]), amount - relay_fee - fee)
 
 
-def _journal_words(ctx, run: str, meta: dict, burns: dict, problems: list) -> None:
+def _journal_words(ctx, run: str, meta: dict, burns: dict, problems: list, prover=None) -> None:
     """The proven journal's 17 words (checkpoint-core journal.rs) against every record: chain, vault, configuration,
-    floors, parent and new state, burn root and counts, sunset, the tip, n and t (as checks_zone.py holds rc3's)."""
+    floors, parent and new state, burn root and counts, sunset, the tip, n and t (as checks_zone.py holds rc3's).
+    With `prover` (a post-F-1 record: a LEZ v0.4.1 zone runs the v0.4.0 checkpoint guests built after internal review
+    F-1) the journal is 18 words, and word 17 is the checkpoint-fee recipient — twelve zero bytes then the address,
+    as Crown.s.sol's _prover reads it — held to the given `prover` and to the record's own `prover` field, which
+    FerrataVaultV040's three-argument submission takes from it."""
     rel = meta["_rel"]
     journal = _bytes(meta["journal"])
-    words = _words(journal, 17)
-    _expect(problems, bool(words), f"{rel}: the journal is not 17 words")
+    count = 18 if prover is not None else 17
+    words = _words(journal, count)
+    _expect(problems, bool(words), f"{rel}: the journal is not {count} words")
     if not words:
         return
     identity, params = _json(ctx, f"{run}/identity.json"), _json(ctx, f"{run}/params.json")
@@ -392,11 +397,20 @@ def _journal_words(ctx, run: str, meta: dict, burns: dict, problems: list) -> No
             ("words 15-16, n and t (the checkpoint record's)", (_uint(words[15]), _uint(words[16])),
              (int(meta["n"]), int(meta["t"])))):
         _same(problems, rel, f"the proven journal's {name}", got, want)
+    if prover is not None:
+        _same(problems, rel, "word 17, the checkpoint-fee recipient (the prover the proof names)",
+              words[17], bytes(12) + _bytes(prover))
+        _expect(problems, _same_hex(meta.get("prover", ""), prover),
+                f"{rel}: the record's prover field {_bytes(meta.get('prover', '')).hex()} is not the expected "
+                f"prover {prover}")
 
 
-def roundtrip(ctx, run, image_b, release_id, require_release=None):
+def roundtrip(ctx, run, image_b, release_id, require_release=None, prover=None):
     """Recompute the v0.4.0 round trip for ``run`` and the two expected image ids (and, when given, the RISC Zero
-    release every Groth16 seal must be of: the v0.4.0 run's are 3.1.0's)."""
+    release every Groth16 seal must be of: the v0.4.0 run's are 3.1.0's). With ``prover``, the record is a post-F-1
+    one (a LEZ v0.4.1 zone's: the checkpoint guests are v0.4.0's built after internal review F-1, and the journal has
+    18 words, word 17 the checkpoint-fee recipient, which must be that address); without it the journal is 17 words,
+    the pre-F-1 v0.4.0 record's, unchanged."""
     problems, lines = [], []
     burns_rel = f"{run}/checkpoint/burns.json"
     burns = _json(ctx, burns_rel)
@@ -410,7 +424,7 @@ def roundtrip(ctx, run, image_b, release_id, require_release=None):
     final_count, final_verified, selected = _attestations(ctx, run, meta, t1, problems)
     root = _burns(ctx, run, meta, burns, vault, problems)
     proof_count = _proofs(ctx, run, meta, releases, image_b, release_id, problems, require_release)
-    _journal_words(ctx, run, meta, burns, problems)
+    _journal_words(ctx, run, meta, burns, problems, prover)
     _vault(ctx, run, meta, burns, releases, vault, problems)
     _f7_record(ctx, run, stem, problems, lines)
 
@@ -426,9 +440,11 @@ def roundtrip(ctx, run, image_b, release_id, require_release=None):
         "vault: submit/finalizeAttested/release-0/release-1 each have one 0x1 mined record; accepted burn root, final "
         "state equals new_state, and exactly one paid vault row per burn's release nullifier, paying the release's amount "
         "less its relay fee and the deploy's 0.1% checkpoint fee",
-        "journal: the proven journal's 17 words hold the run's chain, vault, configuration, floors, parent and new state, "
+        f"journal: the proven journal's {18 if prover is not None else 17} words hold the run's chain, vault, "
+        "configuration, floors, parent and new state, "
         "burn root and counts, sunset, tip and n/t against identity.json, params.json, attestor.json, burns.json (its "
-        "burns and last import), blocks.tsv (the tip's row) and the checkpoint record (as checks_zone.py holds rc3's)",
+        "burns and last import), blocks.tsv (the tip's row) and the checkpoint record (as checks_zone.py holds rc3's)"
+        + (", and word 17 the checkpoint-fee recipient, as the given prover" if prover is not None else ""),
         "LIMIT: manifest/vault records are reconciled offline; their EVM calls and balance changes are not replayed",
         "LIMIT: signed tip identity and T1 height are checked, but LEZ ancestry/descendance is not independently rebuilt "
         "from zone blocks; native checkpoint/release execution and receipt-succinct.bin are not rerun/reparsed",

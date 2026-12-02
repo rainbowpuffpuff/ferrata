@@ -14,15 +14,18 @@
 #   deploy.sh status             the stack's outputs and the network's status.json
 #   deploy.sh sh 'COMMAND'       one root command on the host (SSM), its output
 #
-# PROGRAMS_DIR: the four program binaries (ferrata_lez.bin, ferrata_bridge_b1.bin on rc3 or ferrata_bridge.bin on v0.4.0, ferrata_holdings.bin,
-# ferrata_consumer.bin), each checked against docs/image-ids.md before upload (scripts/reproduce-image-ids.sh builds them);
-# on v0.4.0 also V040-REDEPLOY §3.6's ferrata_names.bin, ferrata_msg.bin and ferrata_msg_v2.bin, each against
-# lez/results/v0.4.0/ids-v0.4.0.tsv.
-# ART_DIR (v0.4.0, required): the gated host artifacts (V040-REDEPLOY §2.0's --art): ferrata, ferrata-gasdrop and
-# seqnet-fund (installed to /opt/ferrata/bin) and gasdrop.bin (to /opt/ferrata/programs) by provision.sh fetch; refused
-# unless v040-gates.py's host-binaries gate passes on ART_DIR (committed build records, gasdrop_31, ferrata's typed key).
+# PROGRAMS_DIR: the four program binaries (ferrata_lez.bin, ferrata_bridge_b1.bin on rc3 or ferrata_bridge.bin on v0.4.0
+# and v0.4.1, ferrata_holdings.bin, ferrata_consumer.bin), each checked against docs/image-ids.md before upload
+# (scripts/reproduce-image-ids.sh builds them); on v0.4.0 also V040-REDEPLOY §3.6's ferrata_names.bin, ferrata_msg.bin
+# and ferrata_msg_v2.bin, each against lez/results/v0.4.0/ids-v0.4.0.tsv; on v0.4.1 the same seven against
+# lez/results/v0.4.1/ids-v0.4.1.tsv.
+# ART_DIR (v0.4.0 and v0.4.1, required): the gated host artifacts (V040-REDEPLOY §2.0's --art): ferrata, ferrata-gasdrop
+# and seqnet-fund (installed to /opt/ferrata/bin) and gasdrop.bin (to /opt/ferrata/programs) by provision.sh fetch;
+# refused unless v040-gates.py's host-binaries gate passes on ART_DIR (committed build records, gasdrop_31, ferrata's
+# typed key) — on v0.4.1 with --tag v0.4.1, against v0.4.1's own records, which the gate refuses (naming them) until a
+# v0.4.1 build record is committed: never v0.4.0's.
 # WEB_TGZ (optional): the site bundle install-web.sh takes (README: Artifacts); fetched to /opt/ferrata/web.tar.gz.
-# FERRATA_LEZ_TAG: LEZ v0.4.0-rc3 (default) or v0.4.0, forwarded to the host's provision and program commands.
+# FERRATA_LEZ_TAG: LEZ v0.4.0-rc3 (default), v0.4.0 or v0.4.1, forwarded to the host's provision and program commands.
 # RECURSION_ZKR (optional): RISC Zero v3.0.5's src/recursion_zkr.zip (sha256 744b999f...), for build-explorer when
 # RISC Zero's own URL refuses the host (it did: 403); provision passes the bucket to the stages as FERRATA_BUCKET.
 set -euo pipefail
@@ -65,8 +68,8 @@ case "${1:-}" in
     fi
     aws cloudformation describe-stacks --stack-name "$STACK" --query 'Stacks[0].Outputs' --output table ;;
   bundle)
-    # on v0.4.0 the gated host artifacts are required: checked before anything is asked of AWS or written
-    if [ "$LEZ_TAG" = v0.4.0 ]; then : "${ART_DIR:?ART_DIR: the gated v0.4.0 host artifacts (ferrata, ferrata-gasdrop, seqnet-fund, gasdrop.bin; V040-REDEPLOY §2.0 --art)}"; fi
+    # on v0.4.0 and v0.4.1 the gated host artifacts are required: checked before anything is asked of AWS or written
+    if [ "$LEZ_TAG" = v0.4.0 ] || [ "$LEZ_TAG" = v0.4.1 ]; then : "${ART_DIR:?ART_DIR: the gated $LEZ_TAG host artifacts (ferrata, ferrata-gasdrop, seqnet-fund, gasdrop.bin; V040-REDEPLOY §2.0 --art)}"; fi
     bucket="$(out ArtifactBucketName)"; tmp="$(mktemp -d "${TMPDIR:-$REPO/..}/ferrata-bundle.XXXX")"
     trap 'rm -rf "$tmp"' EXIT   # the repository's archive and the tarballs, on success or failure
     git -C "$REPO" archive --format=tar.gz -o "$tmp/ferrata-src.tar.gz" HEAD
@@ -81,6 +84,16 @@ case "${1:-}" in
             eacdb5db3149860457f5592c4200dc115345df408bdeec3da06f10cd53bf9298 6fc67c84d1d9fa8441addc2f919d370bb4f45c3eea96137643bc5f3205e04388
             9f7645c4ac2ba0236c7a71b2dab11052748c0f582f1da68c3c0d1c0d310d39c8 0bb512045eb65a8c0bb90f7a9a1329b11584f78a3827d48b470f6497dbe268b8
             df1f18aa682427baeb1e516a1c173c7a5f22fbaa33de8c6ed1aacdbdcaade3c4)
+    elif [ "$LEZ_TAG" = v0.4.1 ]; then
+      # lez/results/v0.4.1/ids-v0.4.1.tsv: the same seven guests built with v0.4.1 selected (every id new; the bridge is
+      # this tree's program, not rc3's B1 build)
+      A="${ART_DIR:?ART_DIR: the gated v0.4.1 host artifacts (ferrata, ferrata-gasdrop, seqnet-fund, gasdrop.bin; V040-REDEPLOY §2.0 --art)}"
+      progs=(ferrata_lez.bin ferrata_bridge.bin ferrata_holdings.bin ferrata_consumer.bin ferrata_names.bin ferrata_msg.bin
+             ferrata_msg_v2.bin)
+      sums=(40a53a3cbcb10af6e5e24bfc3419eecdb17d91bb47e2742ae2449b8be241b7b4 7d07e586dbd5c968c94790e3809533b10e4a486da7068554d133043d80b2c031
+            ba187ad5cd70ab31ea8b906b974fbed549f5238adb66f1061f0c22b1a26457c9 61b5a67b003c2b91bcb3f449d2039d1e9ba6c412dc354ccc87707fa2bab9a660
+            66087514702aa10a60d1af596312b90ebbc264e1e3d5a21a5d3cea6dc30e146c a17b319fd2b97fedb19299d1b7c4068d8ca29dca476d147de84aa6d2f75c4bba
+            d24624dfeae1df0138858dc066ec3693c478a0105f014098fe195bf0fe787024)
     else
       # docs/image-ids.md: the four programs' sha256s (each file must have its own).
       progs=(ferrata_lez.bin ferrata_bridge_b1.bin ferrata_holdings.bin ferrata_consumer.bin)
@@ -95,10 +108,19 @@ case "${1:-}" in
       mkdir "$tmp/art"; cp "$A/ferrata" "$A/ferrata-gasdrop" "$A/seqnet-fund" "$A/gasdrop.bin" "$tmp/art/"
       ( cd "$tmp/art" && sha256sum ferrata ferrata-gasdrop seqnet-fund gasdrop.bin > SHA256SUMS \
         && tar -czf "$tmp/host-art.tar.gz" ferrata ferrata-gasdrop seqnet-fund gasdrop.bin SHA256SUMS )
+    elif [ "$LEZ_TAG" = v0.4.1 ]; then
+      # as v0.4.0's, the gate on v0.4.1's own records: it refuses, naming them, until a v0.4.1 build record is
+      # committed (v0.4.0's are builds against LEZ v0.4.0, not a v0.4.1 host's; rc3 has none), so nothing is packed
+      # or uploaded until one is — never v0.4.0's or rc3's
+      python3 -I "$HERE/v040-gates.py" --root "$REPO" --tag v0.4.1 --art "$A" --only host-binaries \
+        || { echo "deploy.sh bundle: ART_DIR $A does not pass the host-binaries gate (LEZ v0.4.1's records)" >&2; exit 1; }
+      mkdir "$tmp/art"; cp "$A/ferrata" "$A/ferrata-gasdrop" "$A/seqnet-fund" "$A/gasdrop.bin" "$tmp/art/"
+      ( cd "$tmp/art" && sha256sum ferrata ferrata-gasdrop seqnet-fund gasdrop.bin > SHA256SUMS \
+        && tar -czf "$tmp/host-art.tar.gz" ferrata ferrata-gasdrop seqnet-fund gasdrop.bin SHA256SUMS )
     fi
     aws s3 cp "$tmp/ferrata-src.tar.gz" "s3://$bucket/bundle/ferrata-src.tar.gz"
     aws s3 cp "$tmp/programs.tar.gz" "s3://$bucket/bundle/programs.tar.gz"
-    if [ "$LEZ_TAG" = v0.4.0 ]; then aws s3 cp "$tmp/host-art.tar.gz" "s3://$bucket/bundle/host-art.tar.gz"; fi
+    if [ "$LEZ_TAG" = v0.4.0 ] || [ "$LEZ_TAG" = v0.4.1 ]; then aws s3 cp "$tmp/host-art.tar.gz" "s3://$bucket/bundle/host-art.tar.gz"; fi
     if [ -n "${WEB_TGZ:-}" ]; then aws s3 cp "$WEB_TGZ" "s3://$bucket/bundle/web.tar.gz"; fi
     if [ -n "${RECURSION_ZKR:-}" ]; then
       echo "744b999f0a35b3c86753311c7efb2a0054be21727095cf105af6ee7d3f4d8849  $RECURSION_ZKR" | sha256sum -c - \
@@ -114,14 +136,15 @@ install -m 644 /opt/ferrata/src/ferrata/deploy/testnet/lez-tag.sh /opt/ferrata/l
 systemd-run --unit=ferrata-chain --collect -E FERRATA_BUCKET=$bucket -E FERRATA_LEZ_TAG=$LEZ_TAG /bin/bash -c 'P=/opt/ferrata/provision.sh; for s in \"base $vol\" \"fetch $bucket\" toolchain build-zone build-ferrata build-explorer; do \$P \$s || exit 1; done'
 echo started" 120 ;;
   run) shift
-    # On v0.4.0 the host's /opt/ferrata/provision.sh may predate lez-tag.sh (installed by an rc3 `provision`): its fetch
-    # brings this tree, whose provision.sh and lez-tag.sh then replace it, and fetch runs again with them (LEZ v0.4.0's
-    # clone and lez-select.sh v0.4.0). On rc3 the command is what it was.
+    # On v0.4.0 and v0.4.1 the host's /opt/ferrata/provision.sh may predate lez-tag.sh (installed by an rc3
+    # `provision`, which fetches and selects rc3 whatever the tag): its fetch brings this tree, whose provision.sh and
+    # lez-tag.sh then replace it, and fetch runs again with them (the tag's LEZ clone and lez-select.sh); a failed stage
+    # stops the run. On rc3 the command is what it was.
     pre=""
-    if [ "$LEZ_TAG" = v0.4.0 ]; then
+    if [ "$LEZ_TAG" = v0.4.0 ] || [ "$LEZ_TAG" = v0.4.1 ]; then
       pre="/opt/ferrata/provision.sh fetch $(out ArtifactBucketName) >/dev/null && install -m 755 /opt/ferrata/src/ferrata/deploy/testnet/provision.sh /opt/ferrata/provision.sh && install -m 644 /opt/ferrata/src/ferrata/deploy/testnet/lez-tag.sh /opt/ferrata/lez-tag.sh && "
     fi
-    if [ -n "$pre" ]; then   # v0.4.0: a failed stage stops the run (pipefail through tail, and the loop exits)
+    if [ -n "$pre" ]; then   # v0.4.0, v0.4.1: a failed stage stops the run (pipefail through tail, and the loop exits)
       ssm "set -o pipefail; ${pre}FERRATA_LEZ_TAG=$LEZ_TAG /opt/ferrata/provision.sh fetch $(out ArtifactBucketName) >/dev/null && for s in $*; do FERRATA_LEZ_TAG=$LEZ_TAG /opt/ferrata/src/ferrata/deploy/testnet/provision.sh \$s 2>&1 | tail -n 40 || exit 1; done"
     else
       ssm "${pre}FERRATA_LEZ_TAG=$LEZ_TAG /opt/ferrata/provision.sh fetch $(out ArtifactBucketName) >/dev/null && for s in $*; do FERRATA_LEZ_TAG=$LEZ_TAG /opt/ferrata/src/ferrata/deploy/testnet/provision.sh \$s 2>&1 | tail -n 40; done"

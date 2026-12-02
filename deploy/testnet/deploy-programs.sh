@@ -9,7 +9,9 @@
 #                               host does not bring back: run `handover` next, before any resize. On LEZ v0.4.0
 #                               (lez-tag.sh) the kit deploys v0.4.0's builds: the attestation program 0x95a93abf… and
 #                               this tree's bridge program 0x7e39359d… (lez/results/v0.4.0/ids-v0.4.0.tsv), published as
-#                               ferrata_bridge (rc3 publishes ferrata_bridge_b1)
+#                               ferrata_bridge (rc3 publishes ferrata_bridge_b1); on v0.4.1 the same with v0.4.1's
+#                               builds (lez/results/v0.4.1/ids-v0.4.1.tsv: 0x2a01b42b… and 0xb6cafbf7…), also published
+#                               as ferrata_bridge
 #   deploy-programs.sh publish  programs.json (public ids only) for the site, AGENTS.md and the status page
 #   deploy-programs.sh handover the kit's detached updater handed to systemd (ferrata-updater), attest-monitor started
 #                               (ferrata-monitor, /etc/ferrata/attest.env), programs.json published, the site's config filled
@@ -31,18 +33,29 @@ as_ferrata() { runuser -u ferrata -- env PATH="$PATH" XDG_CACHE_HOME="$XDG_CACHE
   FERRATA_DAY1_KEYS="$FERRATA_DAY1_KEYS" FERRATA_DAY1_BRIDGE=1 FERRATA_LEZ_TAG="$LEZ_TAG" HOME="$DATA" "$@"; }
 D="$REPO/lez/testnet04/day1.sh"
 
-programs_dir() { # the kit's names: ferrata_lez.bin, ferrata_bridge.bin (rc3: the B1 build; v0.4.0: this tree's bridge;
-                 # sha256 checked by day1.sh for the tag)
+programs_dir() { # the kit's names: ferrata_lez.bin, ferrata_bridge.bin (rc3: the B1 build; v0.4.0 and v0.4.1: this
+                 # tree's bridge; sha256 checked by day1.sh for the tag)
   install -d -m 755 "$FERRATA_DAY1_PROGRAMS"
   install -m 644 /opt/ferrata/programs/ferrata_lez.bin "$FERRATA_DAY1_PROGRAMS/ferrata_lez.bin"
-  if [ "$LEZ_TAG" = v0.4.0 ]; then
-    install -m 644 /opt/ferrata/programs/ferrata_bridge.bin "$FERRATA_DAY1_PROGRAMS/ferrata_bridge.bin"
-  else
-    install -m 644 /opt/ferrata/programs/ferrata_bridge_b1.bin "$FERRATA_DAY1_PROGRAMS/ferrata_bridge.bin"
-  fi
+  case "$LEZ_TAG" in   # v0.4.1 runs this tree's bridge program, v0.4.0's generation, its own build
+    v0.4.0|v0.4.1)
+      install -m 644 /opt/ferrata/programs/ferrata_bridge.bin "$FERRATA_DAY1_PROGRAMS/ferrata_bridge.bin"
+      ;;
+    *)
+      install -m 644 /opt/ferrata/programs/ferrata_bridge_b1.bin "$FERRATA_DAY1_PROGRAMS/ferrata_bridge.bin"
+      ;;
+  esac
   install -d -o ferrata -g ferrata -m 750 "$DATA/day1"
   # The kit reads its repository; the host's copy is root's: give ferrata a readable copy of what it runs.
   chmod -R o+rX "$REPO/lez/testnet04" "$REPO/lez-v03/scripts" 2>/dev/null || true
+  # LEZ v0.4.1 (LEZ #1165): the loader refuses at deploy a program whose user ELF has more than
+  # 8 PT_LOAD segments or more than 4 MiB of summed p_memsz, and the day-one kit would only see its
+  # transactions fail. Refuse here, before anything is planned or paid; the other tags have no caps
+  # (lez/scripts/load-limits.py prints each guest's margins).
+  if [ "$LEZ_TAG" = v0.4.1 ]; then
+    python3 -I "$REPO/lez/scripts/load-limits.py" "$FERRATA_DAY1_PROGRAMS" \
+      || { echo "deploy-programs: a program is over LEZ v0.4.1's loader caps" >&2; exit 1; }
+  fi
 }
 
 publish() {
@@ -64,6 +77,13 @@ if tag == "v0.4.0":   # lez/results/v0.4.0/ids-v0.4.0.tsv: the builds with v0.4.
     bridge = ("ferrata_bridge", "0x7e39359d8d447d6e98696a4a64266c0d12aaa2a2bdcfd0a3704545fbbfbc26e0",
               "6c943d7f71392b93bf85073a11341f4e8cfe1287af5b04b54ad6d99cdf7328c9",
               "bridge program (RFP-022), lez/results/v0.4.0 ferrata_bridge (LEZ v0.4.0)")
+elif tag == "v0.4.1":   # lez/results/v0.4.1/ids-v0.4.1.tsv: the same builds with v0.4.1 selected (every id new)
+    attestation = ("0x2a01b42b0968540ba054e44db29fbee2209a3c7e263d26fde237dd435564e4c2",
+                   "40a53a3cbcb10af6e5e24bfc3419eecdb17d91bb47e2742ae2449b8be241b7b4",
+                   "attestation program (RFP-021), lez/results/v0.4.1 ferrata_lez (LEZ v0.4.1)")
+    bridge = ("ferrata_bridge", "0xb6cafbf73b35965c3ff2af9a285db1e060c11a91858d785ccb56b2ab11d76c3c",
+              "7d07e586dbd5c968c94790e3809533b10e4a486da7068554d133043d80b2c031",
+              "bridge program (RFP-022), lez/results/v0.4.1 ferrata_bridge (LEZ v0.4.1)")
 else:
     attestation = ("0x816d1fef464d25493c5bacf6e97dea288419821bc6ab052f9dd7ed29ee4f03df",
                    "ddfde69bea89a5b882f55266fcb4b7c887df7debc1c9d4972d8ebea5a72eaad9",

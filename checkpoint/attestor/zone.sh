@@ -22,6 +22,13 @@
 # the devnet's own regenerated keys); the tag is read from the tree's directory name and checked against the bundle's
 # lez-config/lez-tag.txt and the configurations (attestor/zone-lib.sh, tested by attestor/test_zone_lib.py).
 #
+# LEZ v0.4.1 (released 30 Nov 2026) runs the same way: ZONE_LEZ=../../upstream/lez-v0.4.1 and a bundle from
+# attestor/zone-bundle.sh v0.4.1 (the node Logos Blockchain 0.4.0, the same V2 deployment settings, the same devnet
+# signing keys, the same finality_depth; attestor/zone-lib.sh). The devnet genesis the zone stakes its four keys with
+# carries a `salt` (LEZ #1168), and `setup --create-channel` draws a fresh one into seq-0's home, so every run is its
+# own zone; nothing else of the zone's flow changes (the attestors' checkpoint build is v0.4.0's, whose block layout
+# v0.4.1 keeps).
+#
 # ZONE_DURING is run (bash -c) once the sequencers are started, ZONE_BEFORE_STOP when the <seconds> are over
 # and the sequencers still run (sequencer i's LEZ node answers on 127.0.0.1:1930i: an attestor's last round
 # needs it), ZONE_AFTER once the sequencers have stopped and the answers are saved, while the node still runs;
@@ -35,10 +42,10 @@ TAG="$(zl_tag_of_tree "$lez")" && zl_known_tag "$TAG" || { echo "zone.sh: $lez i
 work="${TMPDIR:?}/attestor-zone"; rm -rf "$work"; mkdir -p "$work/bundle" "$work/bedrock" "$out"
 zstd -q -d -c "$bundle" | tar -C "$work/bundle" -xf -
 ( cd "$work/bundle" && sha256sum -c --quiet SHA256SUMS )
-# v0.4.0's configurations and binaries go together only with each other (rc1's devnet configuration with an rc3 bundle,
-# as the F.7 runs used, stays allowed: the two are byte-identical)
+# v0.4.0's and v0.4.1's configurations and binaries go together only with each other (rc1's devnet configuration with
+# an rc3 bundle, as the F.7 runs used, stays allowed: the two are byte-identical)
 btag=""; [ -f "$work/bundle/lez-config/lez-tag.txt" ] && btag="$(zl_tag_of_tree "$work/bundle/lez-config")"
-if { zl_is_v040 "$TAG" || zl_is_v040 "$btag"; } && [ "$btag" != "$TAG" ]; then
+if { zl_is_v040plus "$TAG" || zl_is_v040plus "$btag"; } && [ "$btag" != "$TAG" ]; then
   echo "zone.sh: the bundle is LEZ ${btag:-of no tag (no lez-config/lez-tag.txt)}, the tree $TAG"; exit 2; fi
 BIN="$work/bundle/bin"; NODE="$work/bundle/node/logos-blockchain-node"; chmod +x "$NODE" "$BIN"/*
 export PATH="$BIN:$PATH" RISC0_SERVER_PATH="$BIN/r0vm" XDG_CACHE_HOME="$work/bundle/xdg-cache"
@@ -50,8 +57,8 @@ log() { echo "[$(date -u +%H:%M:%S)] $*" | tee -a "$out/zone.log"; }
 bedrock_src="${ZONE_BEDROCK:-$lez/bedrock}"; [ "$bedrock_src" = bundle ] && bedrock_src="$work/bundle/lez-config"
 cp "$bedrock_src/node-config.yaml" "$bedrock_src/deployment-settings.yaml" "$work/bedrock/"
 zl_node_loopback "$work/bedrock/node-config.yaml" "$PORT"
-if zl_is_v040 "$TAG"; then
-  [ "$(zl_era_schema "$work/bedrock/deployment-settings.yaml")" = V2 ] || { echo "zone.sh: v0.4.0's deployment settings are not in the V2 era schema"; exit 2; }
+if zl_is_v040plus "$TAG"; then
+  [ "$(zl_era_schema "$work/bedrock/deployment-settings.yaml")" = V2 ] || { echo "zone.sh: LEZ $TAG's deployment settings are not in the V2 era schema"; exit 2; }
 fi
 sha256sum "$work/bedrock/deployment-settings.yaml" | cut -d' ' -f1 > "$out/deployment-settings.sha256"
 cp "$work/bedrock/deployment-settings.yaml" "$out/deployment-settings.yaml"
@@ -74,6 +81,14 @@ for i in 0 1 2 3; do
     || { log "setup $i failed"; tail -n 20 "$work/setup-$i.log"; exit 2; }
   log "seq-$i set up: $(grep -o 'channel signing public key *[0-9a-f]*' "$work/setup-$i.log" | awk '{print $NF}')"
 done
+# LEZ v0.4.1: the genesis salt seq-0's setup drew (a fresh one per run; LEZ #1168), for the run's records — the zone the
+# chain's signatures and committee approvals bind to is derived from it, so a record of the run names it
+if zl_is_v041 "$TAG"; then
+  salt="$(zl_home_genesis_salt "$work/seq-0")"
+  zl_genesis_salt_ok "$salt" || { echo "zone.sh: seq-0's config carries no genesis salt (LEZ v0.4.1)"; exit 2; }
+  printf '%s\n' "$salt" > "$out/genesis-salt.txt"
+  log "the zone's genesis salt (seq-0's config): $salt"
+fi
 for i in 0 1 2 3; do
   ( export RUST_LOG="info,sequencer_core=debug,risc0_zkvm=warn,kameo=warn"; [ "$i" != 0 ] && export SEQUENCER_WAIT_FOR_CHANNEL=true
     exec env -u RISC0_DEV_MODE sequencer_service start "$work/seq-$i" --rpc-listen-address "127.0.0.1:$((19300 + i))" ) \

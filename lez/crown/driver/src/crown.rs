@@ -214,13 +214,19 @@ fn h(bytes: &[u8]) -> String {
 pub const BRIDGE_IMAGE_ID: &str = "9d02d54d56b026079e94c8d9b12db69f3a96b7acccd11283f68e5bc343bfa321";
 /// On LEZ v0.4.0 (feature `lez-040`): the same program built from its v0.4.0 twin (guests/bridge/src/main_lez040.rs,
 /// RISC Zero 3.1.0), lez/results/v0.4.0/image-ids.md; deployed nowhere yet.
-#[cfg(feature = "lez-040")]
+#[cfg(all(feature = "lez-040", not(feature = "lez-041")))]
 pub const BRIDGE_IMAGE_ID: &str = "7e39359d8d447d6e98696a4a64266c0d12aaa2a2bdcfd0a3704545fbbfbc26e0";
+/// On LEZ v0.4.1 (feature `lez-041`): the same v0.4.0 twin built against LEZ v0.4.1 (same RISC Zero, new `lee_core`: a
+/// new image id), lez/results/v0.4.1/ids-v0.4.1.tsv; deployed nowhere.
+#[cfg(feature = "lez-041")]
+pub const BRIDGE_IMAGE_ID: &str = "b6cafbf73b35965c3ff2af9a285db1e060c11a91858d785ccb56b2ab11d76c3c";
 /// Where [`BRIDGE_IMAGE_ID`] is recorded.
 #[cfg(not(feature = "lez-040"))]
 const BRIDGE_RECORD: &str = "docs/image-ids.md `ferrata_bridge_lezfee`";
-#[cfg(feature = "lez-040")]
+#[cfg(all(feature = "lez-040", not(feature = "lez-041")))]
 const BRIDGE_RECORD: &str = "lez/results/v0.4.0/image-ids.md `ferrata_bridge`";
+#[cfg(feature = "lez-041")]
+const BRIDGE_RECORD: &str = "lez/results/v0.4.1/ids-v0.4.1.tsv `ferrata_bridge`";
 
 /// Refuses a bridge program other than [`BRIDGE_IMAGE_ID`].
 pub fn check_bridge_image(image_id: [u8; 32]) -> Result<()> {
@@ -2109,7 +2115,7 @@ mod tests {
     /// On LEZ v0.4.0 the driver speaks the v0.4.0 build of the same program (lez/results/v0.4.0/image-ids.md, the
     /// "v0.4.0 build" column), and refuses this tree's release-candidate build (docs/image-ids.md
     /// `ferrata_bridge_lezfee`) and any other.
-    #[cfg(feature = "lez-040")]
+    #[cfg(all(feature = "lez-040", not(feature = "lez-041")))]
     #[test]
     fn on_v040_the_driver_speaks_the_v040_build_of_the_bridge() {
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../results/v0.4.0/image-ids.md");
@@ -2124,6 +2130,33 @@ mod tests {
         hex::decode_to_slice("9d02d54d56b026079e94c8d9b12db69f3a96b7acccd11283f68e5bc343bfa321", &mut rc).unwrap();
         assert!(check_bridge_image(rc).is_err(), "the release candidates' build is refused on v0.4.0");
         let mut other = id;
+        other[31] ^= 1;
+        assert!(check_bridge_image(other).is_err());
+    }
+
+    /// On LEZ v0.4.1 the driver speaks the v0.4.1 build of the same program (lez/results/v0.4.1/ids-v0.4.1.tsv), and
+    /// refuses the v0.4.0 build (lez/results/v0.4.0/ids-v0.4.0.tsv), the release candidates' and any other.
+    #[cfg(feature = "lez-041")]
+    #[test]
+    fn on_v041_the_driver_speaks_the_v041_build_of_the_bridge() {
+        let id_in = |rel: &str| -> [u8; 32] {
+            let path = format!("{}/../../results/{rel}", env!("CARGO_MANIFEST_DIR"));
+            let table = std::fs::read_to_string(&path).unwrap();
+            let row = table.lines().find(|l| l.starts_with("ferrata_bridge\t")).expect("the bridge's row");
+            let mut id = [0u8; 32];
+            hex::decode_to_slice(row.split('\t').nth(1).unwrap().trim_start_matches("0x"), &mut id).unwrap();
+            id
+        };
+        let v041 = id_in("v0.4.1/ids-v0.4.1.tsv");
+        assert_eq!(hex::encode(v041), BRIDGE_IMAGE_ID);
+        assert!(check_bridge_image(v041).is_ok());
+        let v040 = id_in("v0.4.0/ids-v0.4.0.tsv");
+        assert_ne!(v040, v041);
+        assert!(check_bridge_image(v040).is_err(), "the v0.4.0 build is refused on v0.4.1");
+        let mut rc = [0u8; 32];
+        hex::decode_to_slice("9d02d54d56b026079e94c8d9b12db69f3a96b7acccd11283f68e5bc343bfa321", &mut rc).unwrap();
+        assert!(check_bridge_image(rc).is_err(), "the release candidates' build is refused on v0.4.1");
+        let mut other = v041;
         other[31] ^= 1;
         assert!(check_bridge_image(other).is_err());
     }

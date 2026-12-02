@@ -85,9 +85,10 @@ for (const [name, idl] of [["system_upgrader", null], ["clock", CLOCK_IDL], ["fe
   BUILTINS.set(hex(id), { id, name: name.replaceAll("_", " "), idl });
 }
 
-/** Whether a page asks the network for cross-zone dead letters: LEZ v0.4.0 removed them and their RPC (LEZ #1147). */
+/** Whether a page asks the network for cross-zone dead letters: LEZ v0.4.0 removed them and their RPC (LEZ #1147);
+ * v0.4.1 keeps v0.4.0's program set (lez041.js). */
 export function wantsDeadLetters(version) {
-  return version !== "v0.4.0";
+  return version !== "v0.4.0" && version !== "v0.4.1";
 }
 
 /** The home and features pages' dead-letter read, gated by the network version; failures leave the row without evidence. */
@@ -96,9 +97,10 @@ export function deadLetters(rpc) {
     .then((version) => (wantsDeadLetters(version) ? rpc.call("getCrossZoneDeadLetters") : null)).catch(() => null);
 }
 
-/** The programs built into a zone of `version`, as the registry page lists them: [name, account id, what it does]. */
+/** The programs built into a zone of `version`, as the registry page lists them: [name, account id, what it does].
+ * v0.4.1's are v0.4.0's (no program added or removed; lez041.js). */
 export function builtinPrograms(version) {
-  if (version === "v0.4.0") {
+  if (version === "v0.4.0" || version === "v0.4.1") {
     return [
       ["native token", NATIVE_TOKEN_PROGRAM_ID, "balances and transfers of the zone's native token"],
       ["program loader", PROGRAM_LOADER_ID, "deploys programs: segments of RISC Zero bytecode and a header naming the image"],

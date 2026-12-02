@@ -56,6 +56,8 @@
         "interrupted_operations",
         "lez040",
         "lez040_guards",
+        "lez041",
+        "lez041_notes",
         "redteam_attest",
         "sepolia",
         "statements_same_block",

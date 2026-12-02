@@ -303,6 +303,15 @@ impl WalletSequencerClient for TapClient {
             .await
     }
 
+    /// The zone every signature is bound to from v0.4.1 (LEZ #1168): the sequencer's, recorded in the transcript as
+    /// every other call. A transcript recorded before v0.4.1 has no `getZoneId` call, so it does not replay on a
+    /// v0.4.1 build (the wallet asks for the zone where the recorded run did not).
+    #[cfg(feature = "lez-041")]
+    async fn get_zone_id(&self) -> Result<[u8; 32], Self::Error> {
+        self.tap("getZoneId", &(), |c| async move { <SequencerClient as WalletSequencerClient>::get_zone_id(&c).await })
+            .await
+    }
+
     async fn get_block_range(&self, start_block_id: BlockId, end_block_id: BlockId) -> Result<Vec<Block>, Self::Error> {
         self.tap("getBlockRange", &(start_block_id, end_block_id), |c| async move {
             <SequencerClient as WalletSequencerClient>::get_block_range(&c, start_block_id, end_block_id).await

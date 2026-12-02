@@ -43,7 +43,8 @@ env:
   FOUNDRY_OFFLINE: "false"
 
 jobs:
-  # The path filter of the heavy jobs (lez-harness, lez-040, lez-040-privacy, lez-040-guests, names, msg, roundtrip; each
+  # The path filter of the heavy jobs (lez-harness, lez-040, lez-040-privacy, lez-040-guests, lez-041, lez-041-privacy,
+  # lez-041-guests, names, msg, roundtrip; each
   # with `needs: changes` and `if: needs.changes.outputs.heavy == 'true'`; scripts/ci/test_ci_model.py holds the rules
   # below). On a push to main, a push of a tag and a manual run (workflow_dispatch: the full run of any branch, from the
   # Actions tab) the output is true and no filter is read: every job runs, as before, on every push to main (RFP-021
@@ -619,6 +620,214 @@ jobs:
         working-directory: checkpoint/fidelity-lez-0-4-0
         run: cargo test --release --locked
 
+  # LEZ v0.4.1 (released 30 November 2026; lez/scripts/lez-select.sh v0.4.1, feature lez-041, docs/port-v0.4.1.md):
+  # lez-040's shards, lez-040-privacy's and lez-040-guests' steps after selecting v0.4.1 (FERRATA_LEZ_TAG). Informational
+  # (job-level continue-on-error) until a GitHub run of them passes; v0.4.0's jobs above are unchanged and gate as before.
+  lez-041:
+    name: lez-041 (${{ matrix.shard }})
+    needs: changes
+    if: needs.changes.outputs.heavy == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [harness-1, harness-2, harness-3, harness-4, updater-gate]
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+      CARGO_INCREMENTAL: "0"
+      FERRATA_LEZ_TAG: v0.4.1
+      FERRATA_RUSTC_CACHE: sccache
+      SCCACHE_GHA_ENABLED: "true"
+      SCCACHE_IGNORE_SERVER_IO_ERROR: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Check the LEZ shard map (scripts/ci/check-lez-shards.py)
+        run: python3 -I scripts/ci/check-lez-shards.py
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL && df -h .
+      - uses: dtolnay/rust-toolchain@2b28c52cef68d77e9a4de0b428559db37728c04f # 1.93.0
+      - uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+        with:
+          version: v0.19.0
+      - name: Rust 1.98.1 (LEZ v0.4.1's toolchain, as v0.4.0's)
+        run: rustup toolchain install 1.98.1 --profile minimal
+      - name: Cache RISC Zero's toolchains
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.risc0
+            ~/risc0-home-lez
+          key: risc0-3.1.0-3.0.5-rust-1.88.0-1.91.1-cpp-2024.1.5-${{ hashFiles('scripts/ci/install-risc0.sh') }}
+      - name: RISC Zero toolchains (rzup; r0vm 3.1.0 beside 3.0.5 in the LEZ home)
+        env:
+          GITHUB_TOKEN: ${{ github.token }} # rzup's GitHub API calls: the job's read-only token, not the 60-an-hour limit
+        run: scripts/ci/install-risc0.sh
+      - name: Cache the upstream sources (LEZ v0.4.0-rc1 1806e87 to v0.4.1 3478211, Logos Blockchain d480efc6)
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ github.workspace }}/../upstream
+          key: upstream-lez-1806e87-e3edf47-bafd07b-a255b42-3478211-logos-blockchain-d480efc6
+      - name: Fetch the upstream sources (LEZ v0.4.1 among them)
+        run: scripts/fetch-upstream.sh
+      - uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1
+        with:
+          version: v1.3.6
+      - name: Cache the vault's libraries
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: vault/lib
+          key: vault-lib-forge-std-1.10.0-oz-5.4.0-risc0-ethereum-3.1.0
+      - name: Libraries (the privacy suite's Ethereum half)
+        working-directory: vault
+        run: '[ -d lib/risc0-ethereum ] || forge install --no-git foundry-rs/forge-std@v1.10.0 OpenZeppelin/openzeppelin-contracts@v5.4.0 risc0/risc0-ethereum@v3.1.0'
+      - name: Build on LEZ v0.4.1 (shard ${{ matrix.shard }} and the guests)
+        timeout-minutes: 45
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: scripts/ci/lez-harness.sh --shard "$SHARD" build
+      - name: The LEZ suites on LEZ v0.4.1, dev mode (shard ${{ matrix.shard }})
+        timeout-minutes: 60
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: scripts/ci/lez-harness.sh --shard "$SHARD"
+      # As lez-040's day1 step, on v0.4.1 (Logos Blockchain 0.4.0, zone-sdk v0.2.1 through LEZ's common/chain_state).
+      - name: The updater's sequencer backend on LEZ v0.4.1 (day1.rs's loader path)
+        if: matrix.shard == 'updater-gate'
+        continue-on-error: true
+        timeout-minutes: 45
+        working-directory: lez/updater/sequencer
+        run: cargo test --locked --lib
+
+
+  lez-041-privacy:
+    name: lez-041 (${{ matrix.shard }})
+    needs: changes
+    if: needs.changes.outputs.heavy == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [updater-privacy]
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+      CARGO_INCREMENTAL: "0"
+      FERRATA_LEZ_TAG: v0.4.1
+      FERRATA_RUSTC_CACHE: sccache
+      SCCACHE_GHA_ENABLED: "true"
+      SCCACHE_IGNORE_SERVER_IO_ERROR: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Check the LEZ shard map (scripts/ci/check-lez-shards.py)
+        run: python3 -I scripts/ci/check-lez-shards.py
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL && df -h .
+      - uses: dtolnay/rust-toolchain@2b28c52cef68d77e9a4de0b428559db37728c04f # 1.93.0
+      - uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+        with:
+          version: v0.19.0
+      - name: Rust 1.98.1 (LEZ v0.4.1's toolchain, as v0.4.0's)
+        run: rustup toolchain install 1.98.1 --profile minimal
+      - name: Cache RISC Zero's toolchains
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.risc0
+            ~/risc0-home-lez
+          key: risc0-3.1.0-3.0.5-rust-1.88.0-1.91.1-cpp-2024.1.5-${{ hashFiles('scripts/ci/install-risc0.sh') }}
+      - name: RISC Zero toolchains (rzup; r0vm 3.1.0 beside 3.0.5 in the LEZ home)
+        env:
+          GITHUB_TOKEN: ${{ github.token }} # rzup's GitHub API calls: the job's read-only token, not the 60-an-hour limit
+        run: scripts/ci/install-risc0.sh
+      - name: Cache the upstream sources (LEZ v0.4.0-rc1 1806e87 to v0.4.1 3478211, Logos Blockchain d480efc6)
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ github.workspace }}/../upstream
+          key: upstream-lez-1806e87-e3edf47-bafd07b-a255b42-3478211-logos-blockchain-d480efc6
+      - name: Fetch the upstream sources (LEZ v0.4.1 among them)
+        run: scripts/fetch-upstream.sh
+      - uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1
+        with:
+          version: v1.3.6
+      - name: Cache the vault's libraries
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: vault/lib
+          key: vault-lib-forge-std-1.10.0-oz-5.4.0-risc0-ethereum-3.1.0
+      - name: Libraries (the privacy suite's Ethereum half)
+        working-directory: vault
+        run: '[ -d lib/risc0-ethereum ] || forge install --no-git foundry-rs/forge-std@v1.10.0 OpenZeppelin/openzeppelin-contracts@v5.4.0 risc0/risc0-ethereum@v3.1.0'
+      - name: Build on LEZ v0.4.1 (shard ${{ matrix.shard }} and the guests)
+        timeout-minutes: 45
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: scripts/ci/lez-harness.sh --shard "$SHARD" build
+      - name: The LEZ suites on LEZ v0.4.1, dev mode (shard ${{ matrix.shard }})
+        timeout-minutes: 60
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: scripts/ci/lez-harness.sh --shard "$SHARD"
+      - name: The v0.4.1 transactions' layout, on the run's own data (v0.4.0's checker, run on v0.4.1's transactions)
+        env:
+          FERRATA_PRIVACY_DIR: target/privacy
+        run: python3 -I scripts/privacy/test_lez040_layout.py
+
+
+  lez-041-guests:
+    needs: changes
+    if: needs.changes.outputs.heavy == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    continue-on-error: true
+    env:
+      FERRATA_RUSTC_CACHE: sccache
+      SCCACHE_GHA_ENABLED: "true"
+      SCCACHE_IGNORE_SERVER_IO_ERROR: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL && df -h .
+      - uses: dtolnay/rust-toolchain@2b28c52cef68d77e9a4de0b428559db37728c04f # 1.93.0
+      - uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+        with:
+          version: v0.19.0
+      - name: Rust 1.98.1 (LEZ v0.4.1's toolchain, as v0.4.0's)
+        run: rustup toolchain install 1.98.1 --profile minimal
+      - name: Cache RISC Zero's toolchains
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.risc0
+            ~/risc0-home-lez
+          key: risc0-3.1.0-3.0.5-rust-1.88.0-1.91.1-cpp-2024.1.5-${{ hashFiles('scripts/ci/install-risc0.sh') }}
+      - name: RISC Zero toolchains (rzup)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: scripts/ci/install-risc0.sh
+      - name: Cache the upstream sources (LEZ v0.4.0-rc1 1806e87 to v0.4.1 3478211, Logos Blockchain d480efc6)
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ github.workspace }}/../upstream
+          key: upstream-lez-1806e87-e3edf47-bafd07b-a255b42-3478211-logos-blockchain-d480efc6
+      - name: Fetch the upstream sources
+        run: scripts/fetch-upstream.sh
+      - name: The lez/ guests on LEZ v0.4.1 and their image ids
+        timeout-minutes: 70
+        run: lez/scripts/guest-ids.sh --tag v0.4.1 --out "$RUNNER_TEMP/lez-041-ids" && cat "$RUNNER_TEMP/lez-041-ids/ids.tsv"
+      - name: The image ids as recorded (lez/results/v0.4.1/ids-v0.4.1.tsv)
+        run: diff lez/results/v0.4.1/ids-v0.4.1.tsv "$RUNNER_TEMP/lez-041-ids/ids.tsv"
+      # checkpoint-core's v0.4.0 parser against LEZ v0.4.1's own block decoder (its own workspace: LEZ v0.4.1's pruned
+      # lockfile, Rust 1.98.1), and ci_zone_041's tests; as the v0.4.0 crate's step above, run so far on the build box.
+      - name: checkpoint-core's v0.4.0 parser against LEZ v0.4.1's decoder (checkpoint/fidelity-lez-0-4-1)
+        timeout-minutes: 45
+        working-directory: checkpoint/fidelity-lez-0-4-1
+        run: cargo test --release --locked
+
   # The names program of the test network (names/README.md; scripts/ci/names.sh): its wire crate's tests, the harness
   # suites tests/names.rs and tests/names_review.rs (feature `names`, listed as feature-gated in the shard map, so run
   # here), the IDL check and the JS resolver's and the CLI's tests. Not an RFP requirement. No secret, nothing sent to
@@ -701,10 +910,14 @@ jobs:
         run: node --test deploy/testnet/web/wallet/test/ux.test.mjs
       - name: The web wallet's LEZ v0.4.0 codec against vectors made by LEZ v0.4.0's own crates (rc3's lez.js unchanged)
         run: node --test deploy/testnet/web/wallet/test/conformance040.test.mjs
+      - name: The web wallet's LEZ v0.4.1 codec (the zone in every signed value; LEZ v0.4.1's known answers)
+        run: node --test deploy/testnet/web/wallet/test/conformance041.test.mjs
       - name: The web wallet's network choice (rc3 as today, v0.4.0 with lez040.js, read-only when unknown), stubbed RPC
         run: node --test deploy/testnet/web/wallet/test/net.test.mjs
       - name: The explorer's LEZ v0.4.0 decoder and version choice on the same vectors (rc3's lez.js unchanged)
         run: node --test deploy/testnet/web/explorer/test/decode040.test.mjs deploy/testnet/web/explorer/test/v040_programs.test.mjs
+      - name: The explorer's LEZ v0.4.1 decoding (InitChannelParams' salt) and its getZoneId version choice, stubbed RPC
+        run: node --test deploy/testnet/web/explorer/test/v041_programs.test.mjs
       - name: rc3's explorer pages as before v0.4.0 (activity, registry, dead letters) and the wallet's private tab per version
         run: node --test deploy/testnet/web/explorer/test/rc3_compat.test.mjs deploy/testnet/web/wallet/test/private.test.mjs
       - name: The IDLs are what idl/tools/msg_idl.py writes
@@ -868,6 +1081,10 @@ jobs:
       # kept running and the deployer funded on it): those two departures held, nothing else changed (a local anvil).
       - name: The fork rehearsal's deploy driver on a local anvil (scripts/test_fork_deploy.py)
         run: TMPDIR="$RUNNER_TEMP" python3 -I scripts/test_fork_deploy.py
+      # The LEZ v0.4.1 redeploy's fork rehearsal (vault/script/fork-rehearsal-v041.sh) offline: the parameters it fills
+      # from the v0.4.1 round trip, deploy_core.py's pairing rule on them, the fixture's bindings (word 17 the prover).
+      - name: The v0.4.1 fork rehearsal's recipe, offline (scripts/test_fork_rehearsal_v041.py)
+        run: python3 -I scripts/test_fork_rehearsal_v041.py
 
   # The dependency policy (deny.toml) over every Rust workspace (scripts/deny_all.py): licences, bans and sources block,
   # and the workspaces that need the upstream sources (the root, cli, lez) must have passed, not been skipped (the trees
@@ -1019,6 +1236,8 @@ jobs:
         run: python3 -I lez/scripts/test_lez_select.py
       - name: The guest-ids script's plan, offline (lez/scripts/test_guest_ids.py)
         run: python3 -I lez/scripts/test_guest_ids.py
+      - name: LEZ v0.4.1's loader caps, measured on synthetic guests, and the deploy scripts' guards (lez/scripts/test_load_limits.py, deploy/testnet/tests/test_load_limits_guard.py)
+        run: python3 -I lez/scripts/test_load_limits.py && python3 -I deploy/testnet/tests/test_load_limits_guard.py
       # RFP-022 P.5, P.6: the documented performance figures recomputed from the committed records (the live
       # run's stamps, captures and driver log; the daemons' GNU time, samples and RPC byte counts; the provers'
       # run.json files, prove.jsonl and groth16.jsonl) and asserted stated by the documents that document them.
@@ -1067,6 +1286,8 @@ jobs:
         run: python3 -I deploy/testnet/web/explorer/test/test_loopback_only.py
       - name: lez-read's LEZ v0.4.0 decoder on vectors LEZ v0.4.0's crates made, its version probe, reads only (scripts/test_lez040_decode.py)
         run: python3 -I scripts/test_lez040_decode.py
+      - name: lez-read's LEZ v0.4.1 reading (v0.4.0's layouts, getZoneId) on vectors from v0.4.1's types, its probe, reads only (scripts/test_lez041_decode.py)
+        run: python3 -I scripts/test_lez041_decode.py
       - name: The modules' staging takes a LEZ tag, rc1 by default (modules/scripts/test_stage_tag.py)
         run: python3 -I modules/scripts/test_stage_tag.py
       # RFP-022 F.7 on the test network (deploy/testnet/MULTIKEY.md): the zone's configurations for 1 + N sequencers on one
@@ -1076,14 +1297,14 @@ jobs:
       # deploy/testnet/V040-LIVE-ROUNDTRIP.md: the bridge's start (the checkpoint-fee recipient, the relayer's gas ceiling
       # for the vault's first v0.4.0 release), the deposit-root importer's lock (one run at a time, timer or by hand) and
       # the runbook's own shell (its blocks parse; its checks on recorded CLI output).
-      - name: The bridge's start, the root importer's lock and the live round trip's shell (deploy/testnet/tests/test_bridge_start.py, test_lez_import.py, test_live_roundtrip.py)
-        run: python3 -I deploy/testnet/tests/test_bridge_start.py && python3 -I deploy/testnet/tests/test_lez_import.py && python3 -I deploy/testnet/tests/test_live_roundtrip.py
-      # The test network's scripts on either LEZ tag (deploy/testnet/lez-tag.sh: FERRATA_LEZ_TAG, v0.4.0-rc3 by default or
-      # v0.4.0): the tag's values, the node's loopback configuration, the deployment settings' era, the genesis keys' form.
+      - name: The bridge's start, the root importer's lock and the live round trip's shell, v0.4.0's and its v0.4.1 deltas' (deploy/testnet/tests/test_bridge_start.py, test_lez_import.py, test_live_roundtrip.py, test_live_roundtrip_v041.py)
+        run: python3 -I deploy/testnet/tests/test_bridge_start.py && python3 -I deploy/testnet/tests/test_lez_import.py && python3 -I deploy/testnet/tests/test_live_roundtrip.py && python3 -I deploy/testnet/tests/test_live_roundtrip_v041.py
+      # The test network's scripts on each LEZ tag (deploy/testnet/lez-tag.sh: FERRATA_LEZ_TAG, v0.4.0-rc3 by default,
+      # v0.4.0 or v0.4.1): the tag's values, the node's loopback configuration, the deployment settings' era, the genesis keys' form.
       # and the host's block readers (ferrata-status, ferrata-bridge-identity) on the blocks a v0.4.0 sequencer served in a
       # recorded run (e2e/runs/zone-v040-standalone-*/blocks/).
-      - name: The test network's LEZ tag selection, its block readers on v0.4.0 blocks, the bridge installer's pins, the gateway's methods, the site's config per tag, the v0.4.0 publisher pins and redeploy gates, the web installer (deploy/testnet/tests/test_lez_tag.py, test_host_blocks.py, test_bridge_tag.py, test_gateway_tag.py, test_web_config.py, test_v040_pins.py, test_install_web.py)
-        run: python3 -I deploy/testnet/tests/test_lez_tag.py && python3 -I deploy/testnet/tests/test_host_blocks.py && python3 -I deploy/testnet/tests/test_bridge_tag.py && python3 -I deploy/testnet/tests/test_gateway_tag.py && python3 -I deploy/testnet/tests/test_web_config.py && python3 -I deploy/testnet/tests/test_v040_pins.py && python3 -I deploy/testnet/tests/test_install_web.py
+      - name: The test network's LEZ tag selection, its block readers on v0.4.0 blocks, the bridge installer's pins, the gateway's methods, the site's config per tag, the v0.4.0 publisher pins and redeploy gates, the v0.4.1 redeploy's pins and gates and its host scripts' v0.4.1 paths, the web installer (deploy/testnet/tests/test_lez_tag.py, test_host_blocks.py, test_bridge_tag.py, test_gateway_tag.py, test_web_config.py, test_v040_pins.py, test_v041_pins.py, test_v041_gates.py, test_v041_install_paths.py, test_install_web.py)
+        run: python3 -I deploy/testnet/tests/test_lez_tag.py && python3 -I deploy/testnet/tests/test_host_blocks.py && python3 -I deploy/testnet/tests/test_bridge_tag.py && python3 -I deploy/testnet/tests/test_gateway_tag.py && python3 -I deploy/testnet/tests/test_web_config.py && python3 -I deploy/testnet/tests/test_v040_pins.py && python3 -I deploy/testnet/tests/test_v041_pins.py && python3 -I deploy/testnet/tests/test_v041_gates.py && python3 -I deploy/testnet/tests/test_v041_install_paths.py && python3 -I deploy/testnet/tests/test_install_web.py
       # attest-monitor's status file as the host's ferrata-status judges it: missing, stale or unreadable for too long is
       # a critical alarm, and the attestation lag is sent only from a fresh status that read the instance.
       - name: The host's status script on attest-monitor's status file (deploy/testnet/tests/test_status_attest.py)
@@ -1201,7 +1422,7 @@ jobs:
       - name: Every offline check of the quick tier
         run: python3 -I scripts/verify.py --all --offline --strict
       - name: The tamper tests of every check family
-        run: python3 -I scripts/test_verify.py && python3 -I scripts/test_verify_lc.py && python3 -I scripts/test_verify_zone.py && python3 -I scripts/test_verify_zone_v040.py && python3 -I scripts/test_verify_zone_v040_realcl.py && python3 -I scripts/test_verify_lez040.py && python3 -I scripts/test_verify_lez040_rc5.py && python3 -I scripts/test_verify_lez040_ids.py && python3 -I scripts/test_verify_lez040_runs.py && python3 -I scripts/test_verify_lez040_device.py && python3 -I scripts/test_verify_privacy_real040.py && python3 -I scripts/test_verify_lez040_clients.py && python3 -I scripts/privacy/check-results.py --self-test && python3 -I scripts/privacy/test_v040.py && python3 -I scripts/privacy/test_lez040_layout.py && python3 -I scripts/test_verify_f13.py && python3 -I scripts/test_verify_f13_lez.py && python3 -I scripts/test_verify_f7.py && python3 -I scripts/test_verify_bridge.py && python3 -I scripts/test_verify_bridge_rows.py && python3 -I scripts/test_verify_sec.py && python3 -I scripts/test_verify_lezcore.py
+        run: python3 -I scripts/test_verify.py && python3 -I scripts/test_verify_lc.py && python3 -I scripts/test_verify_zone.py && python3 -I scripts/test_verify_zone_v040.py && python3 -I scripts/test_verify_zone_v040_realcl.py && python3 -I scripts/test_verify_lez040.py && python3 -I scripts/test_verify_lez040_rc5.py && python3 -I scripts/test_verify_lez040_ids.py && python3 -I scripts/test_verify_lez040_runs.py && python3 -I scripts/test_verify_lez040_device.py && python3 -I scripts/test_verify_privacy_real040.py && python3 -I scripts/test_verify_lez040_clients.py && python3 -I scripts/privacy/check-results.py --self-test && python3 -I scripts/privacy/test_v040.py && python3 -I scripts/privacy/test_lez040_layout.py && python3 -I scripts/test_verify_f13.py && python3 -I scripts/test_verify_f13_lez.py && python3 -I scripts/test_verify_f7.py && python3 -I scripts/test_verify_bridge.py && python3 -I scripts/test_verify_bridge_rows.py && python3 -I scripts/test_verify_sec.py && python3 -I scripts/test_verify_lezcore.py && python3 -I scripts/test_verify_lez041.py
       - name: The checks and their tests left the tree as they found it
         if: always()
         run: |

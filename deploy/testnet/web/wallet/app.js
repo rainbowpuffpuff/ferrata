@@ -35,7 +35,10 @@ const cfg = await fetch('config.json', { cache: 'no-store' })
 // (kept in localStorage; the test network's v0.4.0-rc3 if none was), and signs nothing until a later read finds the
 // same version (net.js `unconfirmed`): every minute, when the browser comes back online, and before each send.
 const versionStore = (() => { try { return globalThis.localStorage ?? null; } catch { return null; } })();
-const net = await connect(cfg.rpc, { storage: versionStore, fallback: 'v0.4.0-rc3', timeoutMs: 8000 });
+// On a v0.4.1 network the configuration may pin its zone ("zoneId", LEZ #1168: every signature is bound to it): a
+// network answering another zone (a re-genesis, a wrong endpoint) is then refused before anything is signed. Without
+// it the page signs for the zone the network answers, as before.
+const net = await connect(cfg.rpc, { storage: versionStore, fallback: 'v0.4.0-rc3', timeoutMs: 8000, zoneId: cfg.zoneId });
 const lez = net.codec ?? baseLez; // pure shared helpers remain available in the read-only version state
 const seq = net.seq;
 let versionBanner = null;

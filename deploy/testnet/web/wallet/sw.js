@@ -4,9 +4,9 @@
 // copy only when offline). It never sees the wallet's keys and never touches the network calls: the RPC and the faucet
 // are POSTs and pass straight through. A new build waits until the page asks for it (the "Reload" banner).
 // BEGIN FILES (written by test/pwa-files.mjs; do not edit by hand)
-const BUILD = 'bceb24bb7ed501a6';
+const BUILD = '981e714a776d63b2';
 const FILES = {
-  'app.js': '05b06cd680ec548b92c838352f6ee3da297c5746e2c044615f4371ac97d71707',
+  'app.js': 'e4e49bf0f0dd0df5d141c884c1c7f22640ee065d2c5b904f0ee7978491e75995',
   'applock.js': 'a59bb7c8aa6978c1f9581599dc8c05f7df4598bc69ec62d9a66d406dce47eae4',
   'attest.js': '5fd1ee5d0f85bbf101ea0e4df618280e67d013ec609e50e3fdc92d966941b007',
   'bridge.js': 'e3662f72c7b066a03d87ddcb839ee7bf9cc6f0ef06733f181a5ed878dcc4309f',
@@ -27,17 +27,18 @@ const FILES = {
   'keystore.js': '3f38a0d0384c21e05a0ed5413264d2fbba64bf0520ff4088bc69a04281a673e8',
   'lez.js': 'd278674401ed2aa47ad87d4ba1fa7846324dbfcc12911be0903e1bf407302c1e',
   'lez040.js': '42ee7df3ea722724a3f042b6b77e716b21b4bb58cb467f7cec2efcc82e97923c',
+  'lez041.js': 'e61c301b0a5b900c6fb52aca7c14b75e5241716d0e3d19c644a1f8d01683834b',
   'manifest.json': 'ae6f89d3122bcbfc787a90ffc90a14c7c8f351d7a6623a74df47d5e0c0a2e07f',
   'msg/client.js': 'db2b6985c0d7a53e3c6f2e104d2d5a6ed78836049a80885604f2a5c936ccf0f6',
   'msg/ferrata-msg.js': 'ff59d6f680f7e791b735a8e38a6cce017eeebe9f85db8626ae6bab60a4ea5805',
   'msg/vendor/crypto.js': '44a587ee8f6c403f8cbbc6ad0a157f8073f2e8860f0e814ffa49cbe7212e1f16',
-  'net.js': 'cf2b9a3ebcfb39a41fe812b7347cc1544dde6a65185f5dafd348c230089faa8c',
+  'net.js': '55706394e25822f02d75353a8187b5d1041b533285d47b12410f23af6aaab20f',
   'notify.js': '4373171f6b07b9bc6d1b503573dff70ed7d89f6ae971a10cd8cd6734c6e72515',
-  'private.js': '677c9fef21a987a6c84874d70b24359a829d2b052c3de50f93080b13cd082d5d',
+  'private.js': '4caaacba4d8db6e84407c61ab64130a96a434ddac88bd8be4d056a97ec4c716a',
   'prove.js': '6456709309cc7d42b6ce095ac4a068e83a90236d7fac9b9063f67bfa2ef07a2d',
   'pwa.js': '22b8e74f9d222d9e3870086602935b4cdd9a60d9eb423acdea88eb9927198594',
   'qr.js': 'e101b5b57702ce6b16c3e7c89e43bb519700463d9af89b9eed6ccc3fc538dd33',
-  'settings.js': '9784e80ac3680f6c61a1263565399503d457b9780103a4d142bbce36e31c597c',
+  'settings.js': '93cd573883cf0681df94c6893837e1647f4002da70c1828a8056a4411e1900f2',
   'style.css': '9d6ba21e0b4dd8a5c5584724c779d4c57fc5019a8c9b34d27ab411f9fb6eb7c4',
   'vendor/names.js': '40aea7543b30d387271915318d88e34d48800b28ea7c15a17b9a3505e82e40a2',
   'vendor/noble.js': '4350804c442ef6064d154f3bc1ad23d31243ec1c67e3fe5062f963cf776d143e',

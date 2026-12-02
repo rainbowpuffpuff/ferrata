@@ -58,6 +58,8 @@ default = [] # lez-select
 lez-rc2 = []
 lez-rc3 = ["lez-rc2"]
 lez-040 = ["lez-rc3"]
+# LEZ v0.4.1 (zone-bound signatures, LEZ #1168; the note keystream, #1165): the calls that differ from v0.4.0.
+lez-041 = ["lez-040"]
 
 [patch.crates-io]
 keccak = { git = "https://github.com/logos-blockchain/sponges", rev = "3a56e99771beedf04946eab21a4a62adc2951377" }

@@ -40,9 +40,10 @@ After `scripts/privacy/run.sh [OUT_DIR]` (its OUT_DIR defaults to docs/privacy/g
 
     python3 -I scripts/privacy/check-results.py OUT_DIR
 
-`--self-test` loads each committed copy's `results.json` instead (both tags'), flips one verdict at a
-time in memory and checks that each altered case is refused. `--no-published` leaves out check 5, for a
-run that cannot repeat byte for byte and has no published copy: the suite in LEZ's wallet shape
+`--self-test` loads each committed copy's `results.json` instead (every tag that has one; the v0.4.1 copy
+exists once its first run has published it), flips one verdict at a time in memory and checks that each altered case
+is refused. `--no-published` leaves out check 5, for a run that cannot repeat byte for byte and has no published
+copy: a run on LEZ v0.4.1 before `docs/privacy/generated-v0.4.1` exists, or the suite in LEZ's wallet shape
 (`FERRATA_PRIVACY_SHAPE=wallet`, the wallet's own randomness); every other check stands.
 """
 
@@ -56,6 +57,11 @@ COMMITTED_DEFAULT = REPO / "docs" / "privacy" / "generated"
 # LEZ v0.4.0's run (lez/scripts/lez-select.sh v0.4.0, CI's job lez-040): its own published copy beside the release
 # candidates', which stays as it is.
 COMMITTED_V040 = REPO / "docs" / "privacy" / "generated-v0.4.0"
+# LEZ v0.4.1's run: v0.4.1 changes no transaction layout (the note keystream is keyed by the commitment and signatures
+# are bound to the zone: values, not shapes), so the suite is the same, but every ciphertext and signature differs
+# from v0.4.0's, so its tables are a copy of their own. Not present until the first v0.4.1 run publishes it
+# (scripts/privacy/run.sh creates it); until then a v0.4.1 run must be checked with --no-published.
+COMMITTED_V041 = REPO / "docs" / "privacy" / "generated-v0.4.1"
 FILES = ("fields.md", "b6.md", "summary.md", "results.json")
 
 # The suite is 20 users per direction (lez/harness/tests/privacy_suite.rs, "Twenty fresh users" in
@@ -146,9 +152,10 @@ def selected_lez_tag():
 
 
 def committed_default():
-    """The published copy to compare a run with: v0.4.0's when `lez/harness` is selected on v0.4.0, else the release
-    candidates'. A mismatch can only fail (another program's image id, other tables), never pass."""
-    return COMMITTED_V040 if selected_lez_tag() == "v0.4.0" else COMMITTED_DEFAULT
+    """The published copy to compare a run with: v0.4.1's when `lez/harness` is selected on v0.4.1, v0.4.0's when it
+    is selected on v0.4.0, else the release candidates'. A mismatch can only fail (another program's image id,
+    other tables), never pass."""
+    return {"v0.4.1": COMMITTED_V041, "v0.4.0": COMMITTED_V040}.get(selected_lez_tag(), COMMITTED_DEFAULT)
 
 
 def load_files(directory):
@@ -479,7 +486,13 @@ def main(argv):
     while i < len(argv):
         arg = argv[i]
         if arg == "--self-test":
-            return max(self_test(c) for c in (COMMITTED_DEFAULT, COMMITTED_V040))
+            copies = [COMMITTED_DEFAULT, COMMITTED_V040]
+            if (COMMITTED_V041 / "results.json").is_file():
+                copies.append(COMMITTED_V041)
+            else:
+                # Honest, and loud: the v0.4.1 copy exists only once a v0.4.1 run has published it.
+                print(f"self-test: no v0.4.1 published copy yet ({COMMITTED_V041.relative_to(REPO)}): skipped")
+            return max(self_test(c) for c in copies)
         if arg == "--no-published":
             published = False
         elif arg == "--committed":

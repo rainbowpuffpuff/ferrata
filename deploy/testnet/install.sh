@@ -3,9 +3,10 @@
 # the node's state, the sequencer's home and the faucet's ledger are made once and never replaced.
 #
 #   FERRATA_HOSTNAME  the public name (default: the Elastic IP's a-b-c-d.sslip.io, from the instance metadata)
-#   FERRATA_LEZ_TAG   v0.4.0-rc3 (default) or v0.4.0; on v0.4.0, newly generated payer.key files get a
-#                     payer.key.tag marker naming that tag. Existing keys without that exact marker are refused:
-#                     an rc3 private key is not a v0.4.0 public-account secret.
+#   FERRATA_LEZ_TAG   v0.4.0-rc3 (default), v0.4.0 or v0.4.1; on v0.4.0 and v0.4.1 (the same key forms, the same
+#                     wallet import), newly generated payer.key files get a payer.key.tag marker naming that tag.
+#                     Existing keys without that exact marker are refused: an rc3 private key is not a v0.4.0
+#                     public-account secret, nor a v0.4.1 one.
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$HERE/lez-tag.sh"
@@ -51,18 +52,22 @@ fi
 for k in faucet operator; do
   if [ ! -f "$DATA/keys/$k/payer.key" ]; then
     as_ferrata "$OPT/bin/ferrata-day1" keygen --keys "$DATA/keys/$k" > /dev/null
-    if [ "$LEZ_TAG" = v0.4.0 ]; then
-      ( umask 077; printf '%s\n' "$LEZ_TAG" > "$DATA/keys/$k/payer.key.tag" )
-      chown ferrata:ferrata "$DATA/keys/$k/payer.key.tag"
-    fi
+    case "$LEZ_TAG" in   # v0.4.1 keeps v0.4.0's key forms (lez-tag.sh: WALLET_IMPORT_FLAG=--secret)
+      v0.4.0|v0.4.1)
+        ( umask 077; printf '%s\n' "$LEZ_TAG" > "$DATA/keys/$k/payer.key.tag" )
+        chown ferrata:ferrata "$DATA/keys/$k/payer.key.tag"
+        ;;
+    esac
   fi
-  if [ "$LEZ_TAG" = v0.4.0 ]; then
-    if [ ! -f "$DATA/keys/$k/payer.key.tag" ] \
-       || [ "$(cat "$DATA/keys/$k/payer.key.tag")" != "$LEZ_TAG" ]; then
-      echo "$k payer.key was not made for LEZ $LEZ_TAG (payer.key.tag missing or different); use fresh $LEZ_TAG keys" >&2
-      exit 1
-    fi
-  fi
+  case "$LEZ_TAG" in
+    v0.4.0|v0.4.1)
+      if [ ! -f "$DATA/keys/$k/payer.key.tag" ] \
+         || [ "$(cat "$DATA/keys/$k/payer.key.tag")" != "$LEZ_TAG" ]; then
+        echo "$k payer.key was not made for LEZ $LEZ_TAG (payer.key.tag missing or different); use fresh $LEZ_TAG keys" >&2
+        exit 1
+      fi
+      ;;
+  esac
 done
 # The faucet's key and ledger belong to the gateway's own user ; the other services cannot read them.
 id ferrata-gw >/dev/null 2>&1 || useradd --system --home-dir /nonexistent --no-create-home --shell /usr/sbin/nologin ferrata-gw
@@ -73,7 +78,7 @@ account() { python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["
 faucet_pk="$(pubkey faucet)"; operator_pk="$(pubkey operator)"
 for named_key in "faucet:$faucet_pk" "operator:$operator_pk"; do
   if ! lez_genesis_key_ok "${named_key#*:}"; then
-    echo "${named_key%%:*} payer_public_key is not valid for $LEZ_TAG (64 hex on rc3; 00 plus 64 hex on v0.4.0)" >&2
+    echo "${named_key%%:*} payer_public_key is not valid for $LEZ_TAG (64 hex on rc3; 00 plus 64 hex on v0.4.0 and v0.4.1)" >&2
     exit 1
   fi
 done
@@ -134,9 +139,21 @@ if [ "$LEZ_TAG" = v0.4.0 ]; then
   else echo FERRATA_LEZ_TAG=v0.4.0 >> /etc/ferrata/gateway.env; fi
   echo v0.4.0 > /etc/ferrata/lez-tag; chmod 644 /etc/ferrata/lez-tag
 fi
+# On v0.4.1 the same, with its own tag: the gateway then also serves getZoneId (the only read v0.4.1 adds, LEZ #1168),
+# which the v0.4.1 clients read to tell v0.4.1 from v0.4.0 before they sign anything; without the record and the line a
+# v0.4.1 host's gateway would fall back to rc3 mode and cut them off from both.
+if [ "$LEZ_TAG" = v0.4.1 ]; then
+  if grep -q '^FERRATA_LEZ_TAG=' /etc/ferrata/gateway.env; then sed -i 's/^FERRATA_LEZ_TAG=.*/FERRATA_LEZ_TAG=v0.4.1/' /etc/ferrata/gateway.env
+  else echo FERRATA_LEZ_TAG=v0.4.1 >> /etc/ferrata/gateway.env; fi
+  echo v0.4.1 > /etc/ferrata/lez-tag; chmod 644 /etc/ferrata/lez-tag
+fi
 
 # ---- site and Caddy: the build page, the explorer and wallet bundles, this host's pages (install-web.sh) --------
-if [ -f /opt/ferrata/web.tar.gz ]; then
+# On v0.4.1 the wallet's config pins the chain's zone from /var/lib/ferrata/status/zone/zone-id.txt, which
+# V041-REDEPLOY.md §3.5 records after this script's genesis, and web-config.py refuses to write a site without it:
+# until the record exists, the placeholder page is served (no wallet), and the bundle is installed by the next
+# install-web.sh run (deploy-programs.sh handover's, §3.6).
+if [ -f /opt/ferrata/web.tar.gz ] && { [ "$LEZ_TAG" != v0.4.1 ] || [ -s /var/lib/ferrata/status/zone/zone-id.txt ]; }; then
   bash "$HERE/install-web.sh" /opt/ferrata/web.tar.gz
 else
   tmpd="$(mktemp -d /opt/ferrata/web-empty.XXXX)"; mkdir -p "$tmpd/build"

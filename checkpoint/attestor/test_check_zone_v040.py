@@ -14,6 +14,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 CHECK = os.path.join(HERE, "check_zone_v040.py")
 V040 = "v0.4.0 a255b42c0fc80d1cb219454a3a1f5ec3b5d92115"
+V041 = "v0.4.1 347821138182b9daf09b5a8472ef003d959f51b2"
 
 STANDALONE = {
     "lez": V040, "standalone_first_height": 2, "standalone_last_height": 14, "check_health": True,
@@ -33,6 +34,10 @@ VOTE = {
     "bedrock_took_params": True, "unstake_enabled": True, "finality_depth": 35, "unstake_node_height": "100",
     "key_removed_node_height": "104", "release_node_height": "170", "release_paid": 149,
 }
+# a v0.4.1 run is the same run on a chain of its own zone (LEZ #1168): the salt setup drew and the sequencer's
+# getZoneId answer, both recorded by zone-v040.sh
+STANDALONE_V041 = dict(STANDALONE, lez=V041, genesis_salt="65" * 32, zone_id="0a" * 32)
+VOTE_V041 = dict(VOTE, lez=V041, genesis_salt="65" * 32, zone_id="0a" * 32)
 
 
 class Check(unittest.TestCase):
@@ -43,19 +48,56 @@ class Check(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.d, ignore_errors=True)
 
-    def run_on(self, **runs):
+    def run_on(self, tag=None, **runs):
         for name, facts in runs.items():
             os.makedirs(os.path.join(self.d, name), exist_ok=True)
             with open(os.path.join(self.d, name, "facts.json"), "w") as f:
                 json.dump(facts, f)
-        p = subprocess.run([sys.executable, "-I", CHECK, self.d], capture_output=True, text=True)
+        p = subprocess.run([sys.executable, "-I", CHECK] + (["--tag", tag] if tag else []) + [self.d],
+                           capture_output=True, text=True)
         return p.returncode, p.stdout
+
+    def test_a_tag_holds_every_record_to_it(self):
+        # sequencer-zone-v041 passes --tag v0.4.1: v0.4.0's records (which pass without it) must not pass that job.
+        rc, out = self.run_on(tag="v0.4.1", standalone=STANDALONE, vote=VOTE)
+        self.assertEqual(rc, 1, out)
+        self.assertEqual(out.count("is not the run's tag v0.4.1"), 2, out)
+        shutil.rmtree(self.d)
+        os.makedirs(self.d)
+        rc, out = self.run_on(tag="v0.4.1", standalone=STANDALONE_V041, vote=VOTE_V041)
+        self.assertEqual(rc, 0, out)
+        rc, out = self.run_on(tag="v0.4.0", standalone=STANDALONE_V041, vote=VOTE_V041)
+        self.assertEqual(rc, 1, out)
+        p = subprocess.run([sys.executable, "-I", CHECK, "--tag", "v0.4.2", self.d], capture_output=True, text=True)
+        self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
 
     def test_good_runs_pass(self):
         rc, out = self.run_on(standalone=STANDALONE, vote=VOTE)
         self.assertEqual(rc, 0, out)
         self.assertIn("standalone/facts.json: ok", out)
         self.assertIn("vote/facts.json: ok", out)
+
+    def test_good_v041_runs_pass(self):
+        rc, out = self.run_on(standalone=STANDALONE_V041, vote=VOTE_V041)
+        self.assertEqual(rc, 0, out)
+        self.assertIn("standalone/facts.json: ok", out)
+        self.assertIn("vote/facts.json: ok", out)
+        # a v0.4.0 run needs no salt or zone id (the tags before v0.4.1 have neither)
+        rc, out = self.run_on(s={k: v for k, v in STANDALONE_V041.items() if k not in ("genesis_salt", "zone_id")},
+                              v={k: v for k, v in VOTE_V041.items() if k not in ("genesis_salt", "zone_id")})
+        self.assertNotEqual(rc, 0, out)
+
+    def test_v041_records_the_zone(self):
+        for bad in (None, "", "0x" + "0a" * 31, "zz" * 32, "0a" * 63, "0a" * 33):
+            with self.subTest(bad=bad):
+                self.bad(STANDALONE_V041, "s", genesis_salt=bad)
+                self.bad(VOTE_V041, "v", zone_id=bad)
+        # the zone id may carry its 0x; the salt is the config's own form (hex, no 0x)
+        shutil.rmtree(self.d, ignore_errors=True)
+        os.makedirs(self.d, exist_ok=True)
+        rc, out = self.run_on(zerox=dict(STANDALONE_V041, zone_id="0x" + "0a" * 32))
+        self.assertEqual(rc, 0, out)
+        self.bad(STANDALONE_V041, "s", genesis_salt="0x" + "65" * 32)
 
     def test_no_records(self):
         p = subprocess.run([sys.executable, "-I", CHECK, self.d], capture_output=True, text=True)

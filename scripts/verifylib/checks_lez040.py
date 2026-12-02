@@ -680,6 +680,8 @@ class _CIRuns:
         triggers = ", ".join(job.triggers) or "no trigger"
         return f"the job runs only on {triggers}, not on push or pull request"
 
+    TAG = "v0.4.0"  # the LEZ tag a gating run must select (checks_lez041's subclass: v0.4.1)
+
     def _about_here(self, command: str, cmd) -> bool:
         return _about_v040(command) or any(cmd.env.get(name) == "v0.4.0"
                                              for name in ("FERRATA_LEZ_TAG", "FERRATA_CI_LEZ_TAG"))
@@ -702,7 +704,7 @@ class _CIRuns:
                 elif not job.on_change:
                     reasons.append(f"{name}: {self._trigger_reason(job)}")
                 elif not self._about_here(command, cmd):
-                    reasons.append(f"{name}: it runs, but neither the command nor its environment selects LEZ v0.4.0")
+                    reasons.append(f"{name}: it runs, but neither the command nor its environment selects LEZ {self.TAG}")
                 else:
                     return True, []
         reasons = list(dict.fromkeys(reasons or misses[:3]))

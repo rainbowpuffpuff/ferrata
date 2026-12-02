@@ -11,6 +11,11 @@ export function checkConfig(c) {
   const d = c.token.decimals;
   if (!Number.isInteger(d) || d < 0 || d > 36) throw new Error('token.decimals is not a whole number from 0 to 36');
   if (typeof c.token.symbol !== 'string' || !c.token.symbol.trim()) throw new Error('token.symbol is missing');
+  // The optional zone pin of a v0.4.1 network (LEZ #1168), net.js `pinnedZone`: a file that names one badly is
+  // refused here, so the page says so at load rather than signing with a pin it cannot read.
+  if (c.zoneId !== undefined && c.zoneId !== null && !/^(0x)?[0-9a-fA-F]{64}$/.test(String(c.zoneId).trim())) {
+    throw new Error('zoneId is not a zone id (64 hex digits)');
+  }
   return c;
 }
 

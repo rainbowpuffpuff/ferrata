@@ -110,6 +110,62 @@ def lez_select_with_wc_fix_only(now: bytes, then_blob: str) -> bool:
     return now.count(after) == 1 and before not in now and _blob(now.replace(after, before, 1)) == then_blob
 
 
+# lez/scripts/lez-select.sh's v0.4.1 tag (the LEZ v0.4.1 port, 1 December 2026; ADR 0067): the tag in the usage and
+# the comments, its commit, its feature `lez-041`, is_040/generation_of where the selector tested `= v0.4.0` (and
+# pinned_tag_of through is_040), and a dry run of the tag's lockfile patch before it is applied. For v0.4.0 every edit
+# answers as before: is_040 v0.4.0 is the old test's true, generation_of v0.4.0 and pinned_tag_of v0.4.0 are v0.4.0,
+# features_of v0.4.0 still falls to "lez-040", commit_of v0.4.0 is unchanged, and a patch that applies passes its dry run
+# and is then applied as before; so the selector selects what the build's selected. The file counts as the build's when
+# undoing exactly these edits, each once (the text after each edit found exactly once), gives the build's copy, or its
+# copy with the BSD wc fix above. Any other change counts. The pairs are (the build's text, the text with the edit),
+# each with a line of context.
+LEZ_SELECT_V041 = (
+    ('#   lez/scripts/lez-select.sh TAG     # TAG: v0.4.0-rc1 (the default; what the repository commits)\n#                                     #      or v0.4.0-rc2, v0.4.0-rc3, v0.4.0\n',
+     '#   lez/scripts/lez-select.sh TAG     # TAG: v0.4.0-rc1 (the default; what the repository commits)\n#                                     #      or v0.4.0-rc2, v0.4.0-rc3, v0.4.0, v0.4.1\n'),
+    ("# - the messages guests (guests/msg/, guests/msg-v2/, `rc3_pinned`), built against v0.4.0-rc3 (the test network's\n#   tag) whatever the tag, except v0.4.0, which moves them too;\n",
+     "# - the messages guests (guests/msg/, guests/msg-v2/, `rc3_pinned`), built against v0.4.0-rc3 (the test network's\n#   tag) whatever the tag, except v0.4.0 and v0.4.1, which move them too;\n"),
+    ("# - LEZ's crates that moved: v0.4.0 moved `program_loader_core` from lez/programs/program_loader/core to\n#   lee/program_loader (LEZ #946), so its path follows the tag;\n",
+     "# - LEZ's crates that moved: v0.4.0 moved `program_loader_core` from lez/programs/program_loader/core to\n#   lee/program_loader (LEZ #946), so its path follows the tag (v0.4.1 keeps v0.4.0's);\n"),
+    ('#   `risc0-build = { version = "=…" }` and the drivers\' `risc0-zkos-v1compat = "=…"` are LEZ\'s: 3.0.5, 3.0.5 and\n#   2.2.2 up to v0.4.0-rc3, 3.1.0, 3.0.7 and 2.2.3 on v0.4.0 (LEZ #1124);\n',
+     '#   `risc0-build = { version = "=…" }` and the drivers\' `risc0-zkos-v1compat = "=…"` are LEZ\'s: 3.0.5, 3.0.5 and\n#   2.2.2 up to v0.4.0-rc3, 3.1.0, 3.0.7 and 2.2.3 on v0.4.0 (LEZ #1124) and v0.4.1 (unchanged there);\n'),
+    ('#   `# lez-select`): `lez-rc2` on v0.4.0-rc2, `lez-rc3` (which implies `lez-rc2`) on v0.4.0-rc3, `lez-040` (which\n#   implies `lez-rc3`) on v0.4.0, none on v0.4.0-rc1 (the calls whose LEZ API differs between the tags);\n',
+     '#   `# lez-select`): `lez-rc2` on v0.4.0-rc2, `lez-rc3` (which implies `lez-rc2`) on v0.4.0-rc3, `lez-040` (which\n#   implies `lez-rc3`) on v0.4.0, `lez-041` (which implies `lez-040`) on v0.4.1, none on v0.4.0-rc1 (the calls whose\n#   LEZ API differs between the tags);\n'),
+    ("#   `lib.rs`): their v0.4.0 twins `main_lez040.rs` / `lib_lez040.rs` on v0.4.0 (lez/scripts/lez040-sources.py generates\n#   them for LEZ #1144's API), the originals on the release candidates, whose builds and image ids stay what they were;\n",
+     "#   `lib.rs`): their v0.4.0 twins `main_lez040.rs` / `lib_lez040.rs` on v0.4.0 (lez/scripts/lez040-sources.py generates\n#   them for LEZ #1144's API; v0.4.1 builds the same twins), the originals on the release candidates, whose builds and\n#   image ids stay what they were;\n"),
+    ("# - the lockfiles: lockfiles/<tag>.patch holds what the tag changes in the committed lockfiles (dependency edges of\n#   LEZ's own crates; on v0.4.0 also the RISC Zero, Logos Blockchain and zone-sdk versions, in the guests' lockfiles\n#   too); it is applied, or reverted for v0.4.0-rc1.\n",
+     "# - the lockfiles: lockfiles/<tag>.patch holds what the tag changes in the committed lockfiles (dependency edges of\n#   LEZ's own crates; on v0.4.0 and v0.4.1 also the RISC Zero, Logos Blockchain and zone-sdk versions, in the guests'\n#   lockfiles too); it is applied, or reverted for v0.4.0-rc1.\n"),
+    ('sourced_040=(names-wire guests/bridge guests/consumer guests/consumer-keccak-accel guests/msg guests/msg-v2)\ntags="v0.4.0-rc1, v0.4.0-rc2, v0.4.0-rc3, v0.4.0"\n',
+     'sourced_040=(names-wire guests/bridge guests/consumer guests/consumer-keccak-accel guests/msg guests/msg-v2)\ntags="v0.4.0-rc1, v0.4.0-rc2, v0.4.0-rc3, v0.4.0, v0.4.1"\n'),
+    ('    v0.4.0) echo a255b42c0fc80d1cb219454a3a1f5ec3b5d92115 ;;\n    *) return 1 ;;\n',
+     '    v0.4.0) echo a255b42c0fc80d1cb219454a3a1f5ec3b5d92115 ;;\n    v0.4.1) echo 347821138182b9daf09b5a8472ef003d959f51b2 ;;\n    *) return 1 ;;\n'),
+    ('features_of() {\n  case "$1" in v0.4.0-rc1) echo "" ;; v0.4.0-rc2) echo \'"lez-rc2"\' ;; v0.4.0-rc3) echo \'"lez-rc3"\' ;; *) echo \'"lez-040"\' ;; esac\n',
+     'features_of() {\n  case "$1" in v0.4.0-rc1) echo "" ;; v0.4.0-rc2) echo \'"lez-rc2"\' ;; v0.4.0-rc3) echo \'"lez-rc3"\' ;; v0.4.1) echo \'"lez-041"\' ;; *) echo \'"lez-040"\' ;; esac\n'),
+    ('}\npinned_tag_of() { if [ "$1" = v0.4.0 ]; then echo v0.4.0; else echo v0.4.0-rc3; fi; }\n',
+     '}\n# v0.4.0 and v0.4.1 (its successor): RISC Zero 3.1.0, the loader in LEE, the guests\' v0.4.0 twins, the messages guests\n# moved. generation_of names the tag whose RISC Zero pins a tag has (v0.4.1 kept v0.4.0\'s).\nis_040() { case "$1" in v0.4.0|v0.4.1) return 0 ;; *) return 1 ;; esac; }\ngeneration_of() { if is_040 "$1"; then echo v0.4.0; else echo "$1"; fi; }\npinned_tag_of() { if is_040 "$1"; then echo "$1"; else echo v0.4.0-rc3; fi; }\n'),
+    ('  sed -i -E -e "s#upstream/lez-[A-Za-z0-9.+-]*/#upstream/lez-$2/#g" "$1"\n  if [ "$2" = v0.4.0 ]; then\n',
+     '  sed -i -E -e "s#upstream/lez-[A-Za-z0-9.+-]*/#upstream/lez-$2/#g" "$1"\n  if is_040 "$2"; then\n'),
+    ('  local zkvm build v1compat\n  read -r zkvm build v1compat <<< "$(risc0_of "$2")"\n',
+     '  local zkvm build v1compat\n  read -r zkvm build v1compat <<< "$(risc0_of "$(generation_of "$2")")"\n'),
+    ('for m in "${sourced_040[@]}"; do\n  if [ "$tag" = v0.4.0 ]; then\n',
+     'for m in "${sourced_040[@]}"; do\n  if is_040 "$tag"; then\n'),
+    ('[ "$from" = v0.4.0-rc1 ] || lockpatch "$from" revert\n[ "$tag" = v0.4.0-rc1 ] || lockpatch "$tag" apply\n',
+     '[ "$from" = v0.4.0-rc1 ] || lockpatch "$from" revert\n# the tag\'s patch is tried before it is applied: a patch that no longer fits (the committed lockfiles changed without\n# lockfiles/<tag>.patch) must not be applied in part, leaving .rej files beside the lockfiles\n[ "$tag" = v0.4.0-rc1 ] || lockpatch "$tag" apply --dry-run \\\n  || die "lockfiles/$tag.patch does not apply to the lockfiles (regenerate it, or restore lez/ with git checkout and select again)"\n[ "$tag" = v0.4.0-rc1 ] || lockpatch "$tag" apply\n'),
+)
+
+
+def lez_select_as_built(now: bytes, then_blob: str) -> bool:
+    """Whether `now` (lez/scripts/lez-select.sh's bytes) selects what the build's selector (git blob `then_blob`)
+    selected: the same file, the file with the BSD wc fix only, or either with exactly the v0.4.1 tag's edits."""
+    if _blob(now) == then_blob or lez_select_with_wc_fix_only(now, then_blob):
+        return True
+    text = now
+    for built, edited in LEZ_SELECT_V041:
+        if text.count(edited.encode()) != 1:
+            return False
+        text = text.replace(edited.encode(), built.encode(), 1)
+    return _blob(text) == then_blob or lez_select_with_wc_fix_only(text, then_blob)
+
+
 def _crate_dir(root: Path, p: Path) -> Path | None:
     """The directory of the crate a path (a manifest's `path = ...`) points into: itself or the nearest parent with a
     Cargo.toml, within the repository."""
@@ -452,8 +508,8 @@ def lez040_image_ids(ctx):
                 elif then[f] != now[f]:
                     if f == GUEST_RUSTC and guest_rustc_with_hook_only((ctx.root / f).read_bytes(), then[f]):
                         continue  # the build's wrapper with the compile cache's hook only (no zkVM unit reaches it)
-                    if f == LEZ_SELECT and lez_select_with_wc_fix_only((ctx.root / f).read_bytes(), then[f]):
-                        continue  # the build's selector with the BSD wc comparison fix only (same answer on GNU wc)
+                    if f == LEZ_SELECT and lez_select_as_built((ctx.root / f).read_bytes(), then[f]):
+                        continue  # the build's selector with the BSD wc fix and/or the v0.4.1 tag only (same selection)
                     problems.append(f"{name}: {f} differs from the build's source ({commit[:12]}): rebuild before "
                                     "citing the ids")
         tsv = (bj.parent / "ids.tsv").read_text().splitlines()

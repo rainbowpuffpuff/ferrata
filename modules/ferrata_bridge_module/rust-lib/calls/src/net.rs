@@ -70,6 +70,12 @@ pub(crate) struct Deployment {
     pub vault: &'static str,
     /// The vault's deployment block (its events start here).
     pub from_block: u64,
+    /// LEZ v0.4.1 (LEZ #1168): the zone this deployment's chain runs in, which every signature it signs is bound to
+    /// (64 hex digits, `0x` optional), pinned at open against the network's `getZoneId`: another zone is another
+    /// chain (a re-genesis, a wrong endpoint), whose transactions this deployment does not sign. `None` — the
+    /// release candidates' and v0.4.0's deployments, which sign nothing zone-bound, and a v0.4.1 deployment whose zone
+    /// is not pinned — checks nothing: the session then signs for the network's zone, as before this field.
+    pub zone_id: Option<&'static str>,
 }
 
 /// The deployed B1 bridge's image id (`ferrata_wallet::deployed::B1_IMAGE_ID`). Its claims carry a fee-schedule range.
@@ -80,8 +86,11 @@ const B1_IMAGE_ID: &str = "847a4336c202269dbc1f46f67e469186e258a185839ed3ce61425
 const F13_IMAGE_ID: &str = "9d02d54d56b026079e94c8d9b12db69f3a96b7acccd11283f68e5bc343bfa321";
 /// Its LEZ v0.4.0 build (RISC Zero 3.1.0: another image id), as `ferrata_wallet::deployed::F13_IMAGE_ID` with the
 /// wallet's `lez-040` (feature `lez-040` here; modules/scripts/v040-calls.sh enables it).
-#[cfg(all(test, feature = "lez-040"))]
+#[cfg(all(test, feature = "lez-040", not(feature = "lez-041")))]
 const F13_IMAGE_ID: &str = "7e39359d8d447d6e98696a4a64266c0d12aaa2a2bdcfd0a3704545fbbfbc26e0";
+/// Its LEZ v0.4.1 build, as `ferrata_wallet::deployed::F13_IMAGE_ID` with the wallet's `lez-041`.
+#[cfg(all(test, feature = "lez-041"))]
+const F13_IMAGE_ID: &str = "b6cafbf73b35965c3ff2af9a285db1e060c11a91858d785ccb56b2ab11d76c3c";
 
 /// The deployments this module knows: the network's configuration as recorded on 23 November 2026
 /// (`deploy/testnet/web/basecamp/tests/install-test/live-wallet-config.json` and `live-programs.json`). A network that
@@ -95,6 +104,7 @@ pub(crate) const KNOWN: &[Deployment] = &[Deployment {
     evm_chain_id: 11_155_111,
     vault: "19499061cec0bac2a3e1869ba5ae6b403aa82787",
     from_block: 12_196_188,
+    zone_id: None,
 }];
 
 /// The Ethereum endpoint when the person names none: a public Sepolia RPC.
@@ -332,6 +342,15 @@ impl Lez {
         Ok((amount(&f["base_fee_exec"], "base_fee_exec")?, amount(&f["base_fee_stor"], "base_fee_stor")?))
     }
 
+    /// The zone every signature is bound to from v0.4.1 (LEZ #1168): the network's, as its `getZoneId` serves it. A
+    /// network whose zone cannot be read is not signed for, rather than signed for zeros.
+    #[cfg(feature = "lez-041")]
+    pub(crate) fn zone(&self) -> Result<[u8; 32], String> {
+        let z = self.call("getZoneId", json!([]))?;
+        let s = z.as_str().ok_or("getZoneId: not a zone id")?;
+        crate::unhex(s)?.try_into().map_err(|_| "getZoneId: not a 32-byte zone id".to_string())
+    }
+
     /// The block that holds a transaction, once it is in one.
     pub(crate) fn block_of(&self, hash: &str) -> Result<Option<u64>, String> {
         let t = self.call("getTransaction", json!([hash]))?;
@@ -470,6 +489,12 @@ struct Net {
     bridge: BridgeProgram,
     accounts: Vec<PublicAccount>,
     keys: WipedKeys,
+    /// LEZ v0.4.1 (LEZ #1168): the deployment's zone pin (`Deployment::zone_id`), as this session signs: held to the
+    /// network's zone at every signature, not only at open (`zone_to_sign`) — the open's own check read it once, and a
+    /// chain that moved since behind the same endpoint is another chain. `None`: the deployment names no zone (the rc
+    /// and v0.4.0 ones never did), so the session signs for the network's zone, as before this field.
+    #[cfg(feature = "lez-041")]
+    zone: Option<[u8; 32]>,
     /// The view's channel (`seal.rs`): the calls' MAC key.
     channel: seal::Keys,
     seen: Seen,
@@ -671,24 +696,114 @@ fn network_runs_v040(lez: &Lez) -> Result<bool, String> {
     }
 }
 
-/// The network's LEZ must be the one this module signs for, checked at open on every build: a v0.4.0 build signs in
-/// v0.4.0's format only, a release candidate's build (the test network's) in the earlier format only, and a sequencer
-/// refuses the other format only after the person has signed. The line for the open's checks, or the refusal.
+/// Whether a sequencer that serves getSequencerStatus (LEZ v0.4.0 or later) runs v0.4.1, read from its answer to
+/// `getZoneId` (the rule of the ferrata CLI's cli/src/lezver.rs `classify_zone`): v0.4.1 serves it (LEZ #1168 bound every
+/// signature to the zone it returns, 64 hex digits, no prefix; a `0x` in front is taken too) and, while it bootstraps,
+/// answers it with its not-online error -31902; v0.4.0 answers -32601, method not found; any other answer names no
+/// version, and the network is refused before anything is signed.
+fn network_runs_v041(lez: &Lez) -> Result<bool, String> {
+    let rpc = &lez.url;
+    let (status, text) = lez.exchange("getZoneId", json!([]))?;
+    let unknown = |what: String| format!("the LEZ sequencer {rpc} answered getZoneId with {what}: its LEZ version is unknown; refused before anything was signed or sent");
+    let reply: Value = serde_json::from_str(&text).map_err(|_| unknown(format!("HTTP {status} and no JSON-RPC reply")))?;
+    match reply.pointer("/error/code").and_then(Value::as_i64) {
+        Some(-32601) => Ok(false),
+        Some(-31902) => Ok(true),
+        Some(code) => Err(unknown(format!("error {code}"))),
+        None => {
+            let zone = reply.pointer("/result").and_then(Value::as_str).map(|z| z.strip_prefix("0x").unwrap_or(z));
+            if (200..300).contains(&status) && zone.is_some_and(|z| z.len() == 64 && z.bytes().all(|b| b.is_ascii_hexdigit())) {
+                Ok(true)
+            } else {
+                Err(unknown(format!("HTTP {status} and neither a zone id nor an error")))
+            }
+        }
+    }
+}
+
+/// The LEZ tag a `lez-040` build of this module signs for: v0.4.1 under `lez-041`, else v0.4.0.
+const BUILT_FOR_040: &str = if cfg!(feature = "lez-041") { "v0.4.1" } else { "v0.4.0" };
+
+/// The network's LEZ must be the one this module signs for, checked at open on every build: a v0.4.1 build signs for
+/// the network's zone (LEZ #1168), a v0.4.0 build in v0.4.0's format with no zone, a release candidate's build (the test
+/// network's) in the earlier format, and a sequencer refuses another format only after the person has signed. A
+/// v0.4.0 or v0.4.1 build also asks `getZoneId`, which tells the two apart (both serve getSequencerStatus). The line for
+/// the open's checks, or the refusal.
 fn network_runs_our_lez(lez: &Lez) -> Result<&'static str, String> {
     let rpc = &lez.url;
-    match (cfg!(feature = "lez-040"), network_runs_v040(lez)?) {
-        (true, true) => Ok("LEZ: the network's sequencer runs LEZ v0.4.0 (it serves getSequencerStatus), as this module is built for"),
-        (false, false) => Ok("LEZ: the network's sequencer runs a LEZ before v0.4.0 (it does not serve getSequencerStatus), as this module is built for"),
-        (true, false) => Err(format!(
-            "refused before anything was signed or sent: this module is built for LEZ v0.4.0, but the sequencer at {rpc} runs a LEZ \
+    let v040_or_later = network_runs_v040(lez)?;
+    if !cfg!(feature = "lez-040") {
+        return if v040_or_later {
+            Err(format!(
+                "refused before anything was signed or sent: this module is built for a LEZ before v0.4.0 (the test network's \
+                 release candidates), but the sequencer at {rpc} runs LEZ v0.4.0 (it serves getSequencerStatus); use the module \
+                 built for LEZ v0.4.0"
+            ))
+        } else {
+            Ok("LEZ: the network's sequencer runs a LEZ before v0.4.0 (it does not serve getSequencerStatus), as this module is built for")
+        };
+    }
+    if !v040_or_later {
+        return Err(format!(
+            "refused before anything was signed or sent: this module is built for LEZ {BUILT_FOR_040}, but the sequencer at {rpc} runs a LEZ \
              before v0.4.0 (it does not serve getSequencerStatus, which v0.4.0 added); use the module built for that network's LEZ"
-        )),
+        ));
+    }
+    match (cfg!(feature = "lez-041"), network_runs_v041(lez)?) {
+        (false, false) => Ok("LEZ: the network's sequencer runs LEZ v0.4.0 (it serves getSequencerStatus), as this module is built for"),
+        (true, true) => Ok("LEZ: the network's sequencer runs LEZ v0.4.1 (it serves getZoneId), as this module is built for"),
         (false, true) => Err(format!(
-            "refused before anything was signed or sent: this module is built for a LEZ before v0.4.0 (the test network's \
-             release candidates), but the sequencer at {rpc} runs LEZ v0.4.0 (it serves getSequencerStatus); use the module \
-             built for LEZ v0.4.0"
+            "refused before anything was signed or sent: this module is built for LEZ v0.4.0, but the sequencer at {rpc} runs LEZ \
+             v0.4.1 (it serves getZoneId, which v0.4.1 added: its signatures are bound to the network's zone); use the module \
+             built for LEZ v0.4.1"
+        )),
+        (true, false) => Err(format!(
+            "refused before anything was signed or sent: this module is built for LEZ v0.4.1, but the sequencer at {rpc} runs LEZ \
+             v0.4.0 (it does not serve getZoneId, which v0.4.1 added); use the module built for LEZ v0.4.0"
         )),
     }
+}
+
+/// LEZ v0.4.1 (LEZ #1168): a deployment that names its zone ([`Deployment::zone_id`]) pins it, checked at open against
+/// the network's `getZoneId` before anything is signed: every signature the session makes is bound to the zone its
+/// chain runs in, so another zone — a re-genesis, a wrong endpoint — is another chain, whose transactions this module's
+/// deployment does not sign. The line for the open's checks, or the refusal. A deployment that names none checks
+/// nothing (the rc and v0.4.0 ones never did: their signatures bind no zone).
+#[cfg(feature = "lez-041")]
+fn deployment_zone(dep: &Deployment, lez: &Lez) -> Result<String, String> {
+    let want = dep.zone_id.expect("the caller checked: the deployment names its zone");
+    let pinned: [u8; 32] = fixed(&json!(want), "the deployment's zone id")?;
+    let zone = lez.zone()?;
+    if zone != pinned {
+        return Err(format!(
+            "refused before anything was signed or sent: this module serves {}, whose zone is {}, but the \
+             sequencer at {} answers zone {}: another chain (a re-genesis, or another endpoint); use the module built \
+             for that network's deployment",
+            dep.name, hex(&pinned), lez.url, hex(&zone)
+        ));
+    }
+    Ok(format!("LEZ: the network's zone is {}, the one this module's deployment pins (every signature is bound to it, LEZ #1168)", hex(&pinned)))
+}
+
+/// The zone a signature of this session is bound to (LEZ v0.4.1, LEZ #1168): the network's, read now — at every
+/// signature, not only at open ([`deployment_zone`] read it there once) — and held to the deployment's pin
+/// ([`Net::zone`]): the zone may move behind the same endpoint after the open (a re-genesis, another endpoint behind a
+/// balancer), and a chain that moved is another chain, whose transactions this deployment does not sign. A deployment
+/// that names no zone signs for the network's, as before this check.
+#[cfg(feature = "lez-041")]
+fn zone_to_sign(lez: &Lez) -> Result<[u8; 32], String> {
+    let zone = lez.zone()?;
+    with(|n| match n.zone {
+        Some(pinned) if zone != pinned => Err(format!(
+            "refused before anything was signed or sent: the deployment this session serves pins zone {}, but the \
+             sequencer at {} answers zone {}: another chain (the zone moved since the session opened: a re-genesis, or \
+             another endpoint); open the network again",
+            hex(&pinned),
+            lez.url,
+            hex(&zone)
+        )),
+        _ => Ok(zone),
+    })
 }
 
 /// The network's configuration, the vault on Ethereum and the bridge on LEZ, checked against [`KNOWN`] (the file's
@@ -728,6 +843,12 @@ fn check_network(base: &str, eth: &str) -> Result<Checked, String> {
     checks.push(format!("the network's configuration names {} (program, configuration, vault, chain)", dep.name));
     let lez = Lez { url: same_origin(base, cfg["rpc"].as_str().unwrap_or("/rpc"), "its RPC")? };
     checks.push(network_runs_our_lez(&lez)?.into());
+    // LEZ v0.4.1 (LEZ #1168): a deployment that names its zone pins it (the rc and v0.4.0 ones name none, and this
+    // whole check is compiled out on their builds).
+    #[cfg(feature = "lez-041")]
+    if dep.zone_id.is_some() {
+        checks.push(deployment_zone(dep, &lez)?);
+    }
     let faucet = same_origin(base, cfg["faucet"].as_str().unwrap_or("/faucet"), "its faucet")?;
     let vault: [u8; 20] = fixed(&json!(dep.vault), "vault")?;
     let cid: Hash = fixed(&json!(dep.config_id), "config_id")?;
@@ -870,6 +991,10 @@ pub(crate) fn open(params: &Value, channel: seal::Keys) -> Result<(Value, Value)
         summary["words_sealed"] = json!({ "ct": hex(&ct), "mac": hex(&tag) });
     }
     drop(phrase);
+    // LEZ v0.4.1 (LEZ #1168): the deployment's zone pin, as the session signs for it (checked at every signature,
+    // `zone_to_sign`; `deployment_zone` checked it at open). None where the deployment names no zone.
+    #[cfg(feature = "lez-041")]
+    let zone = c.dep.zone_id.map(|z| fixed(&json!(z), "the deployment's zone id")).transpose()?;
     let mut g = lock_net();
     if g.is_some() {
         return Err(ALREADY_OPEN.into());
@@ -886,6 +1011,8 @@ pub(crate) fn open(params: &Value, channel: seal::Keys) -> Result<(Value, Value)
         bridge: BridgeProgram::of_image_id(&fixed(&json!(c.dep.bridge_image_id), "image id")?)?,
         accounts,
         keys,
+        #[cfg(feature = "lez-041")]
+        zone,
         channel,
         seen: Seen::default(),
         last_call: Instant::now(),
@@ -1133,7 +1260,7 @@ pub(crate) fn prepare(kind: &'static str, message: &[u8], accounts: &Value, root
     // LEZ v0.4.0: every actor with its authority (Signer where the call relies on the account's signature; the payer
     // co-signs without one unless it is such an actor), the nonces of every signer, the fee after them; each signer
     // signs the keyed hash over the message and every signer's next key state (LEZ #1135, #1144, #1080).
-    #[cfg(feature = "lez-040")]
+    #[cfg(all(feature = "lez-040", not(feature = "lez-041")))]
     let (bytes, hash, max_fee, balance) = {
         let build = |max_fee: u128| Message040 {
             actors: actors.iter().zip(&signs).map(|(a, s)| (*a, if *s { Authority::Signer } else { Authority::None })).collect(),
@@ -1159,6 +1286,38 @@ pub(crate) fn prepare(kind: &'static str, message: &[u8], accounts: &Value, root
                 .collect::<Result<Vec<_>, String>>()
         })?;
         let hash = lezkey040::message_with_keys(&bytes, &next);
+        (bytes, hash, max_fee, balance)
+    };
+    // LEZ v0.4.1: the same call, and every signature bound to the zone the chain runs in (LEZ #1168): the network's,
+    // read here before anything is signed — a network whose zone cannot be read is not signed for — and held to the
+    // deployment's pin, which the open checked once (`zone_to_sign`).
+    #[cfg(feature = "lez-041")]
+    let (bytes, hash, max_fee, balance) = {
+        let zone = zone_to_sign(&lez)?;
+        let build = |max_fee: u128| Message040 {
+            actors: actors.iter().zip(&signs).map(|(a, s)| (*a, if *s { Authority::Signer } else { Authority::None })).collect(),
+            to,
+            data: message.to_vec(),
+            nonces: nonces.clone(),
+            fee: Some(Fee { payer: payer_id, gas_limit, tip: 0, max_fee }),
+            evidence: evidence.clone(),
+        };
+        // Its size as sent: the message, each signer's witness entry at its nonce, the transaction's tag byte.
+        let entries: usize = nonces.iter().map(|(_, n)| lezkey040::entry_size(*n)).sum();
+        let size = lezkey040::encode_message(&build(0))?.len() + 4 + entries + 1;
+        let (_, max_fee) = lezkey::fee_for(gas_limit, size, be, bs);
+        let balance = ceiling(max_fee)?;
+        let bytes = lezkey040::encode_message(&build(max_fee))?;
+        let next = with(|n| {
+            nonces
+                .iter()
+                .map(|(id, nonce)| {
+                    let a = n.accounts.iter().find(|a| &a.id == id).ok_or_else(|| "a signer outside the session".to_string())?;
+                    lezkey040::next_key_state(a, *nonce)
+                })
+                .collect::<Result<Vec<_>, String>>()
+        })?;
+        let hash = lezkey040::message_with_keys(&bytes, &zone, &next);
         (bytes, hash, max_fee, balance)
     };
     let mut raw = [0u8; 16];
@@ -1349,6 +1508,20 @@ pub(crate) mod tests {
 
     pub(crate) const PHRASE: &str = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
 
+    /// The zone the stand-in LEZ RPC serves on v0.4.1 (LEZ #1168): non-zero, so a signer that forgets the zone and
+    /// signs for zeros fails the tests.
+    #[cfg(feature = "lez-041")]
+    pub(crate) const STAND_IN_ZONE: [u8; 32] = [0x41; 32];
+
+    /// [`STAND_IN_ZONE`] as the deployment's `zone_id` names it (64 hex digits, `0x` optional for the parser).
+    #[cfg(feature = "lez-041")]
+    const STAND_IN_ZONE_HEX: &str = "4141414141414141414141414141414141414141414141414141414141414141";
+
+    /// Select a deployment that pins its zone (the stand-in's, [`STAND_IN_ZONE_HEX`]) for the next checked stand-in:
+    /// the signature-time zone check's tests. Never compiled into the module.
+    #[cfg(feature = "lez-041")]
+    static ZONE_PINNED_STAND_IN: AtomicBool = AtomicBool::new(false);
+
     /// Same loopback fixture coordinates as B1, but explicitly named this tree's program image. This deployment
     /// exists only in unit tests; production `KNOWN` is untouched, so no fictitious F13 network is advertised.
     static F13_DEPLOYMENT: Deployment = Deployment {
@@ -1359,10 +1532,34 @@ pub(crate) mod tests {
         evm_chain_id: 11_155_111,
         vault: "19499061cec0bac2a3e1869ba5ae6b403aa82787",
         from_block: 12_196_188,
+        zone_id: None,
+    };
+
+    /// The network's deployment with its zone pinned to the stand-in's (LEZ #1168): only the signature-time zone
+    /// check's tests open it, through [`checked_stand_in`] under [`ZONE_PINNED_STAND_IN`].
+    #[cfg(feature = "lez-041")]
+    static ZONE_PINNED_DEPLOYMENT: Deployment = Deployment {
+        name: "internal stand-in (zone pinned)",
+        bridge_program: "36iqVMFpfgHrwoeuVvZhXX3caM1JPBJh56PBw5A4H1rk",
+        bridge_image_id: B1_IMAGE_ID,
+        config_id: "3773b58836d2fa242e16b3eb580a15630de2a437218a432f52e5b01152ae67cd",
+        evm_chain_id: 11_155_111,
+        vault: "19499061cec0bac2a3e1869ba5ae6b403aa82787",
+        from_block: 12_196_188,
+        zone_id: Some(STAND_IN_ZONE_HEX),
     };
 
     /// The network as checked, for a stand-in LEZ RPC at `base/rpc` (no Ethereum side).
     pub(crate) fn checked_stand_in(base: &str) -> Result<Checked, String> {
+        #[cfg(feature = "lez-041")]
+        let dep = if ZONE_PINNED_STAND_IN.load(Ordering::SeqCst) {
+            &ZONE_PINNED_DEPLOYMENT
+        } else if F13_STAND_IN_DEPLOYMENT.load(Ordering::SeqCst) {
+            &F13_DEPLOYMENT
+        } else {
+            &KNOWN[0]
+        };
+        #[cfg(not(feature = "lez-041"))]
         let dep = if F13_STAND_IN_DEPLOYMENT.load(Ordering::SeqCst) { &F13_DEPLOYMENT } else { &KNOWN[0] };
         Ok(Checked {
             dep,
@@ -1414,6 +1611,10 @@ pub(crate) mod tests {
         pub base_fee: Arc<std::sync::atomic::AtomicU64>,
         /// The nonce getAccountsNonces answers for every account (0 unless a test sets it).
         pub nonce: Arc<std::sync::atomic::AtomicU64>,
+        /// The zone this stand-in answers for getZoneId now (v0.4.1, LEZ #1168): [`STAND_IN_ZONE`] until a test moves
+        /// it, so the signature-time zone check can meet a network whose zone moved after the session opened.
+        #[cfg(feature = "lez-041")]
+        pub zone: Arc<Mutex<[u8; 32]>>,
     }
 
     /// A LEZ v0.4.0 public message as `lezkey040::encode_message` writes it, read back field by field (every byte).
@@ -1646,7 +1847,11 @@ pub(crate) mod tests {
         let decoded = Arc::new(Mutex::new(Vec::new()));
         let base_fee = Arc::new(std::sync::atomic::AtomicU64::new(8));
         let nonce = Arc::new(std::sync::atomic::AtomicU64::new(0));
+        #[cfg(feature = "lez-041")]
+        let zone = Arc::new(Mutex::new(STAND_IN_ZONE));
         let (m, tx, fee, messages, at_nonce) = (methods.clone(), sent.clone(), base_fee.clone(), decoded.clone(), nonce.clone());
+        #[cfg(feature = "lez-041")]
+        let at_zone = zone.clone();
         let dep = &KNOWN[0];
         let cid: Hash = fixed(&json!(dep.config_id), "c").unwrap();
         let holder_state = borsh::to_vec(&BridgeState::Holder(bw::HolderState {
@@ -1659,6 +1864,8 @@ pub(crate) mod tests {
                 let Ok(mut s) = s else { break };
                 let (m, tx, holder_state, fee, messages, at_nonce) =
                     (m.clone(), tx.clone(), holder_state.clone(), fee.clone(), messages.clone(), at_nonce.clone());
+                #[cfg(feature = "lez-041")]
+                let at_zone = at_zone.clone();
                 std::thread::spawn(move || {
                     let mut buf = Vec::new();
                     let mut chunk = [0u8; 8192];
@@ -1686,6 +1893,10 @@ pub(crate) mod tests {
                         "getFeeState" => json!({ "base_fee_exec": fee.load(Ordering::SeqCst), "base_fee_stor": 8 }),
                         "getAccountBalance" => json!(10_000_000_000u64),
                         "getLastBlockId" => json!(5),
+                        // LEZ v0.4.1's zone RPC (LEZ #1168): the stand-in's zone as it stands now (`StandIn::zone`),
+                        // what its transactions are signed for.
+                        #[cfg(feature = "lez-041")]
+                        "getZoneId" => json!(crate::hex(&*at_zone.lock().unwrap())),
                         "getTransaction" => json!(["tx", 6]),
                         "sendTransaction" => {
                             let wire = req["params"][0].as_str().unwrap_or("").to_string();
@@ -1720,7 +1931,7 @@ pub(crate) mod tests {
                 });
             }
         });
-        StandIn { url, methods, sent, decoded, base_fee, nonce }
+        StandIn { url, methods, sent, decoded, base_fee, nonce, #[cfg(feature = "lez-041")] zone }
     }
 
     #[test]
@@ -1754,8 +1965,24 @@ pub(crate) mod tests {
         }
     }
 
-    /// The stand-in network, answering getSequencerStatus with `reply` (a `result` or an `error`) and HTTP `code`.
+    /// The answer to getZoneId (asked at open by a v0.4.0 or v0.4.1 build) of a sequencer of this build's LEZ: v0.4.1's
+    /// zone, or method not found (v0.4.0 and earlier do not serve it).
+    fn own_lez_zone() -> Value {
+        if cfg!(feature = "lez-041") {
+            json!({ "result": "41".repeat(32) })
+        } else {
+            json!({ "error": { "code": -32601, "message": "Method not found" } })
+        }
+    }
+
+    /// The stand-in network, answering getSequencerStatus with `reply` (a `result` or an `error`) and HTTP `code`, and
+    /// getZoneId as this build's LEZ does.
     fn stand_in_status(config: Value, chain: &'static str, held: String, code: u16, reply: Value) -> String {
+        stand_in_network(config, chain, held, code, reply, own_lez_zone())
+    }
+
+    /// [`stand_in_status`] with getZoneId answered by `zone` (a `result` or an `error`), with HTTP 200.
+    fn stand_in_network(config: Value, chain: &'static str, held: String, code: u16, reply: Value, zone: Value) -> String {
         let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let base = format!("http://{}", l.local_addr().unwrap());
         std::thread::spawn(move || {
@@ -1789,6 +2016,14 @@ pub(crate) mod tests {
                         answer["id"] = req["id"].clone();
                         let body = answer.to_string();
                         let _ = write!(s, "HTTP/1.1 {code} X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}", body.len(), body);
+                        continue;
+                    }
+                    if req["method"] == "getZoneId" {
+                        let mut answer = zone.clone();
+                        answer["jsonrpc"] = json!("2.0");
+                        answer["id"] = req["id"].clone();
+                        let body = answer.to_string();
+                        let _ = write!(s, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}", body.len(), body);
                         continue;
                     }
                     let result = match req["method"].as_str().unwrap_or("") {
@@ -1859,6 +2094,137 @@ pub(crate) mod tests {
         let e = open_at(&stand_in_status(live_config(), "0xaa36a7", format!("0x{}", "11".repeat(32)), 200,
                                          json!({ "error": { "code": -31902, "message": "not online" } })));
         assert!(e.contains("wrong vault"), "{e}");
+    }
+
+    /// LEZ v0.4.0 build: a network whose sequencer runs LEZ v0.4.1 (it serves getZoneId: a zone id, or the not-online
+    /// error of a v0.4.1 sequencer still bootstrapping) is refused at open, before anything is signed (a v0.4.0
+    /// signature is bound to no zone, and v0.4.1 refuses it, LEZ #1168); a getZoneId answer that names no version too.
+    #[cfg(all(feature = "lez-040", not(feature = "lez-041")))]
+    #[test]
+    fn refuses_a_sequencer_of_lez_v041() {
+        let cid = format!("0x{}", KNOWN[0].config_id);
+        let online = json!({ "result": { "state": "online", "height": 16, "isOurTurn": true } });
+        for zone in [json!({ "result": "41".repeat(32) }), json!({ "result": format!("0x{}", "41".repeat(32)) }),
+                     json!({ "error": { "code": -31902, "message": "not online" } })] {
+            let e = open_at(&stand_in_network(live_config(), "0xaa36a7", cid.clone(), 200, online.clone(), zone.clone()));
+            assert!(e.contains("runs LEZ v0.4.1") && e.contains("built for LEZ v0.4.0") && e.contains("before anything was signed"), "{zone}: {e}");
+        }
+        for zone in [json!({ "result": null }), json!({ "result": "41" }), json!({ "error": { "code": -32000, "message": "x" } })] {
+            let e = open_at(&stand_in_network(live_config(), "0xaa36a7", cid.clone(), 200, online.clone(), zone.clone()));
+            assert!(e.contains("answered getZoneId") && e.contains("its LEZ version is unknown"), "{zone}: {e}");
+        }
+    }
+
+    /// LEZ v0.4.1 build: a network whose sequencer runs LEZ v0.4.0 (getZoneId method not found) is refused at open, before
+    /// anything is signed; one that serves a zone id goes on to the next check (here the vault's configuration).
+    #[cfg(feature = "lez-041")]
+    #[test]
+    fn refuses_a_sequencer_of_lez_v040_on_v041() {
+        let online = json!({ "result": { "state": "online", "height": 16, "isOurTurn": true } });
+        let e = open_at(&stand_in_network(live_config(), "0xaa36a7", format!("0x{}", KNOWN[0].config_id), 200, online.clone(),
+                                      json!({ "error": { "code": -32601, "message": "Method not found" } })));
+        assert!(e.contains("runs LEZ v0.4.0") && e.contains("built for LEZ v0.4.1") && e.contains("before anything was signed"), "{e}");
+        let e = open_at(&stand_in_network(live_config(), "0xaa36a7", format!("0x{}", "11".repeat(32)), 200, online,
+                                      json!({ "result": "41".repeat(32) })));
+        assert!(e.contains("wrong vault"), "{e}");
+    }
+
+    /// LEZ v0.4.1 build: a deployment that names its zone (LEZ #1168) pins it — the network's `getZoneId` must answer
+    /// it before anything is signed, both zones named in the refusal; one that names none is never checked here (only
+    /// [`check_network`]'s `is_some()` reaches [`deployment_zone`]), and the session signs for the network's zone as
+    /// before the field.
+    #[cfg(feature = "lez-041")]
+    #[test]
+    fn a_deployment_that_names_its_zone_pins_it() {
+        // The stand-in LEZ RPC answers STAND_IN_ZONE for getZoneId (what its transactions are signed for).
+        let stand_in = stand_in_lez([0u8; 32], 0, Duration::ZERO);
+        let lez = Lez { url: stand_in.url.clone() };
+        // A deployment pinned to the stand-in's zone, and one pinned to another: the same deployment otherwise.
+        let with_zone = |zone: &'static str| Deployment {
+            name: "a deployment that pins its zone",
+            bridge_program: KNOWN[0].bridge_program,
+            bridge_image_id: KNOWN[0].bridge_image_id,
+            config_id: KNOWN[0].config_id,
+            evm_chain_id: KNOWN[0].evm_chain_id,
+            vault: KNOWN[0].vault,
+            from_block: KNOWN[0].from_block,
+            zone_id: Some(zone),
+        };
+        // The stand-in's zone as the deployment's `zone_id` names it (64 hex digits, `0x` optional for the parser).
+        let zone_hex: &'static str = Box::leak(hex(&STAND_IN_ZONE)[2..].to_string().into_boxed_str());
+        let line = deployment_zone(&with_zone(zone_hex), &lez).unwrap();
+        assert!(line.contains(&format!("0x{zone_hex}")) && line.contains("pins"), "{line}");
+        // With a `0x` and upper case, the pin is the same zone.
+        let pinned = Box::leak(format!("0x{}", zone_hex.to_uppercase()).into_boxed_str());
+        assert_eq!(deployment_zone(&with_zone(pinned), &lez).unwrap(), line);
+        let e = deployment_zone(&with_zone(Box::leak("27".repeat(32).into_boxed_str())), &lez).unwrap_err();
+        assert!(
+            e.contains("refused before anything was signed or sent") && e.contains("another chain")
+                && e.contains(&format!("whose zone is 0x{}", "27".repeat(32)))
+                && e.contains(&format!("answers zone 0x{zone_hex}")),
+            "{e}"
+        );
+        // A getZoneId answer that is no zone id names no chain to check against: refused (Lez::zone's own error).
+        let null = stand_in_network(live_config(), "0xaa36a7", format!("0x{}", KNOWN[0].config_id), 200,
+                                    json!({ "result": { "state": "online", "height": 16, "isOurTurn": true } }),
+                                    json!({ "result": null }));
+        let e = deployment_zone(&with_zone(Box::leak("27".repeat(32).into_boxed_str())), &Lez { url: format!("{null}/rpc") }).unwrap_err();
+        assert!(e.contains("getZoneId: not a zone id"), "{e}");
+    }
+
+    /// LEZ v0.4.1 (LEZ #1168): the deployment's zone pin holds at every signature, not only at open. A session whose
+    /// deployment pins its zone (here the stand-in's, through [`ZONE_PINNED_STAND_IN`]; `KNOWN`'s names none, so the
+    /// check is latent there) prepares a call as before while the network answers the pinned zone; when the zone moves
+    /// behind the same endpoint — a re-genesis after the open — the next call is refused before anything is signed,
+    /// both zones named, and the earlier approval still waits untouched.
+    #[cfg(feature = "lez-041")]
+    #[test]
+    fn a_signature_is_refused_when_the_networks_zone_moves_after_open() {
+        let _s = crate::jobs::tests::serial();
+        close();
+        SKIP_CHECKS.store(true, Ordering::SeqCst);
+        ZONE_PINNED_STAND_IN.store(true, Ordering::SeqCst);
+        let seed = lezkey::seed_of_phrase(PHRASE).unwrap();
+        let id0 = account0(&seed);
+        let dep = &KNOWN[0];
+        let program = AccountId::new(lezkey::id_from_string(dep.bridge_program).unwrap());
+        let cid: Hash = fixed(&json!(dep.config_id), "c").unwrap();
+        let holder = *bw::holder_actor(program, &cid, AccountId::new(id0)).account_id.value();
+        let net = stand_in_lez(holder, 1_000_000_000_000_000, Duration::ZERO);
+        let (methods, sent) = (net.methods.clone(), net.sent.clone());
+        let (params, _) = sealed(json!({ "network": net.url, "eth_rpc": "http://127.0.0.1:9" }), Some(PHRASE));
+        let (s, _) = open_sealed(&params).unwrap();
+        assert!(s.get("chain_id").is_some(), "a session opened: {s}");
+        SKIP_CHECKS.store(false, Ordering::SeqCst);
+        ZONE_PINNED_STAND_IN.store(false, Ordering::SeqCst);
+        let me = bw::own_actor(program, AccountId::new(id0));
+        let r = [7u8; 32];
+        let accounts = json!([
+            { "account": hex(me.account_id.value()), "program": hex(me.program_account_id.value()), "kind": "signer" },
+            { "account": hex(bw::config_actor(program, &cid).account_id.value()), "program": hex(program.value()), "kind": "pda",
+              "seed": hex(bw::config_seed(&cid).as_bytes()) },
+        ]);
+        // The network answers the pinned zone: the burn is prepared for the person's approval as before.
+        let record = prepare("burn", b"a burn", &accounts, 0, "Burn (public) of /0", 0, None, BURN_GAS, json!({ "i": 0 }), 0).unwrap();
+        let waiting = record["pending_id"].as_str().unwrap().to_string();
+        // The zone moves behind the same endpoint (a re-genesis after the open): the next call is refused before
+        // anything is signed, both zones named.
+        *net.zone.lock().unwrap() = [0x27; 32];
+        let e = prepare("burn", b"a burn", &accounts, 0, "Burn (public) of /0", 0, None, BURN_GAS, json!({ "i": 1 }), 0).unwrap_err();
+        assert!(
+            e.contains("refused before anything was signed or sent") && e.contains("another chain")
+                && e.contains(&format!("pins zone 0x{}", "41".repeat(32)))
+                && e.contains(&format!("answers zone 0x{}", "27".repeat(32)))
+                && e.contains("moved since the session opened"),
+            "{e}"
+        );
+        // The zone was read again for the refused call, and nothing was signed or sent: the earlier approval still
+        // waits, and no transaction left the stand-in.
+        assert_eq!(methods.lock().unwrap().iter().filter(|m| *m == "getZoneId").count(), 2, "the zone read at every signature");
+        assert_eq!(with(|n| Ok(n.pending.as_ref().map(|p| p.id.clone()))).unwrap(), Some(waiting));
+        assert!(sent.lock().unwrap().is_empty(), "nothing was sent");
+        close();
+        assert!(!is_open());
     }
 
     /// A release candidate's build (the test network's): a network whose sequencer runs LEZ v0.4.0 (it answers
@@ -2261,6 +2627,9 @@ pub(crate) mod tests {
             assert_eq!((&rest[..4], &rest[4..8]), (&1u32.to_le_bytes()[..], &129u32.to_le_bytes()[..]), "one entry at nonce 0");
             assert_eq!(&rest[8..41], &account.initial[..], "the initial key state first");
             assert_eq!(&rest[137..], &next[..], "the next key state");
+            #[cfg(feature = "lez-041")]
+            let keyed = crate::lezkey040::message_with_keys(message, &STAND_IN_ZONE, &[next]);
+            #[cfg(not(feature = "lez-041"))]
             let keyed = crate::lezkey040::message_with_keys(message, &[next]);
             assert_eq!(hex(&keyed), record["message_hash"].as_str().unwrap());
             let sig = k256::schnorr::Signature::try_from(&rest[41..105]).unwrap();
@@ -2306,6 +2675,9 @@ pub(crate) mod tests {
             let (message, rest) = tx.split_at(tx.len() - (4 + 4 + 96 + 33));
             assert_eq!((&rest[..4], &rest[4..8]), (&1u32.to_le_bytes()[..], &96u32.to_le_bytes()[..]), "one entry, 96 bytes");
             assert_eq!(&rest[104..], &next[..], "the next key state: nonce 4's");
+            #[cfg(feature = "lez-041")]
+            let keyed = crate::lezkey040::message_with_keys(message, &STAND_IN_ZONE, &[next]);
+            #[cfg(not(feature = "lez-041"))]
             let keyed = crate::lezkey040::message_with_keys(message, &[next]);
             assert_eq!(hex(&keyed), record["message_hash"].as_str().unwrap());
             let sig = k256::schnorr::Signature::try_from(&rest[8..72]).unwrap();

@@ -123,6 +123,15 @@ async fn submit(live: &mut Live, payer: &PayerKey, tx: &Tx, gas_limit: u64, max_
         Some(FeeDeclaration::new(payer_id, gas_limit, 0, max_fee)),
         tx.evidence.clone(),
     );
+    // From v0.4.1 (LEZ #1168) every signature is bound to the zone its chain runs in: the network's, read through
+    // the wallet (which caches it), and a network whose zone cannot be read is not signed for.
+    #[cfg(feature = "lez-041")]
+    let witness_set = crate::compat::sign_payer(
+        &msg,
+        &live.wallet.zone().await.map_err(|e| anyhow!("the network's zone could not be read, so nothing was signed: {e}"))?,
+        payer,
+    );
+    #[cfg(not(feature = "lez-041"))]
     let witness_set = crate::compat::sign_payer(&msg, payer);
     let ltx = LeeTransaction::Public(PublicTransaction::new(msg, witness_set));
     let hash = ltx.hash();

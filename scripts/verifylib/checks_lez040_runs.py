@@ -112,30 +112,31 @@ def _standalone_run_figures(text: str) -> dict:
     return out
 
 
-@check(id="lez040-run-standalone", family="record", mode="offline", rows=(), evidence=(303,),
-       title="The standalone v0.4.0 public/private transfers, decoded receipts and deployed rebate program",
-       what="every saved Borsh block and hash; the public transaction, receipt and storage-size fee; the shared gas "
-            "price and private fee; wallet/sequencer log lines; image id, binary digest, LEZ commit and README table",
-       against="blocks/block-*.json, facts.json, run.log, logs/private.log and logs/sequencer.log, the v0.4.0 image-id "
-               "and tag records, the run README, and checkpoint/attestor/check_zone_v040.py",
-       inputs=(STANDALONE_README, FACTS, STANDALONE_LOG, PRIVATE_LOG, SEQUENCER_LOG,
-               f"{STANDALONE}/blocks", IMAGE_RECORDS, LEZ_TAGS, STANDALONE_CHECKER))
-def standalone(ctx):
+def _standalone_records(ctx, run: str = STANDALONE, tag: str = "v0.4.0", lez_tags: str = LEZ_TAGS,
+                        image_records: str | None = IMAGE_RECORDS, checker_argv: tuple = ()) -> dict:
+    """The standalone zone run's figures, re-derived from its records (v0.4.0's and v0.4.1's zone-v040.sh runs alike):
+    every saved Borsh block decoded and its hash recomputed, the public and private transactions and their receipts,
+    the shared whole gas price, the wallet's and the sequencer's own lines, the LEZ tag, and the README held to all of
+    it.  Raises CheckFailed naming every difference; returns the figures the caller's result lines name.
+    `image_records` None: a run that deployed no program (its facts must not name one, and no build record is read);
+    `checker_argv`: extra arguments for the run's own checker (a tag it must hold the record to)."""
     problems = []
-    facts = _json(ctx, FACTS)
-    readme = _text(ctx, STANDALONE_README)
-    run_text = _text(ctx, STANDALONE_LOG)
-    run = _standalone_run_figures(run_text)
+    facts_rel, readme_rel, log_rel = f"{run}/facts.json", f"{run}/README.md", f"{run}/run.log"
+    private_rel, sequencer_rel = f"{run}/logs/private.log", f"{run}/logs/sequencer.log"
+    facts = _json(ctx, facts_rel)
+    readme = _text(ctx, readme_rel)
+    run_text = _text(ctx, log_rel)
+    printed = _standalone_run_figures(run_text)
     blocks = {}
-    block_paths = sorted(ctx.path(f"{STANDALONE}/blocks").glob("block-*.json"))
+    block_paths = sorted(ctx.path(f"{run}/blocks").glob("block-*.json"))
     if not block_paths:
-        problems.append(f"{STANDALONE}/blocks: no block-N.json records")
+        problems.append(f"{run}/blocks: no block-N.json records")
     for path in block_paths:
         match = re.fullmatch(r"block-(\d+)\.json", path.name)
         if match is None:
             continue
         number = int(match.group(1))
-        rel = f"{STANDALONE}/blocks/{path.name}"
+        rel = f"{run}/blocks/{path.name}"
         try:
             raw = base64.b64decode(json.loads(path.read_text(encoding="utf-8")), validate=True)
             block = lez040.decode_block(raw)  # decode_block's Reader.finish requires every byte consumed
@@ -153,151 +154,179 @@ def standalone(ctx):
     transfer = receipt = None
     transfer_index = None
     if transfer_block is None:
-        problems.append(f"{FACTS}: transfer_block {transfer_block_number} has no decoded block record")
+        problems.append(f"{facts_rel}: transfer_block {transfer_block_number} has no decoded block record")
     else:
         matches = [(i, tx) for i, tx in enumerate(transfer_block["transactions"])
                    if tx["hash"].hex() == facts["transfer_tx"]]
-        _same(problems, FACTS, "transfer_tx occurrences in its block", len(matches), 1)
+        _same(problems, facts_rel, "transfer_tx occurrences in its block", len(matches), 1)
         if len(matches) == 1:
             transfer_index, transfer = matches[0]
             if transfer_index < len(transfer_block["receipts"]):
                 receipt = transfer_block["receipts"][transfer_index]
-                _same(problems, FACTS, "transfer_receipt field by field", _receipt(facts["transfer_receipt"]), receipt)
+                _same(problems, facts_rel, "transfer_receipt field by field", _receipt(facts["transfer_receipt"]), receipt)
             else:
-                problems.append(f"{FACTS}: transfer transaction {transfer_index} has no receipt in block "
+                problems.append(f"{facts_rel}: transfer transaction {transfer_index} has no receipt in block "
                                 f"{transfer_block_number}")
     gas_used = fee_base = None
     if transfer is not None and receipt is not None:
-        _same(problems, FACTS, "public storage gas is serialized transaction length including enum tag",
+        _same(problems, facts_rel, "public storage gas is serialized transaction length including enum tag",
               len(transfer["raw"]), receipt["gas_stor"])
         gas_used = receipt["gas_exec"] + receipt["gas_stor"]
         fee_base = receipt["fee_base"]
         quotient, remainder = divmod(fee_base, gas_used) if gas_used else (None, fee_base)
         if not gas_used or remainder:
-            problems.append(f"{FACTS}: public fee_base {fee_base} is not a whole-number price times gas {gas_used}")
+            problems.append(f"{facts_rel}: public fee_base {fee_base} is not a whole-number price times gas {gas_used}")
         else:
             private = _receipt(facts["private_receipt"])
             expected_private_fee = quotient * (private["gas_exec"] + private["gas_stor"])
-            _same(problems, FACTS, "private fee_base at the public transaction's whole gas price",
+            _same(problems, facts_rel, "private fee_base at the public transaction's whole gas price",
                   expected_private_fee, private["fee_base"])
 
     # The wallet's private.log is truncated during its enormous transaction dump after naming the transaction.  The
     # driver wrote the sequencer receipt to run.log; binding that separate record is the most this run can support.
-    private_log = _text(ctx, PRIVATE_LOG)
-    _fragment(problems, PRIVATE_LOG, private_log, "wallet transaction hash",
+    private_log = _text(ctx, private_rel)
+    _fragment(problems, private_rel, private_log, "wallet transaction hash",
               f"Transaction hash is {facts['private_tx']}")
-    _same(problems, STANDALONE_LOG, "private transaction hash", run.get("private", (None,) * 5)[4],
+    _same(problems, log_rel, "private transaction hash", printed.get("private", (None,) * 5)[4],
           facts["private_tx"])
-    _same(problems, STANDALONE_LOG, "private receipt as printed by the driver", run.get("private_receipt"),
+    _same(problems, log_rel, "private receipt as printed by the driver", printed.get("private_receipt"),
           facts["private_receipt"])
-    _same(problems, STANDALONE_LOG, "public receipt as printed by the driver", run.get("transfer_receipt"),
+    _same(problems, log_rel, "public receipt as printed by the driver", printed.get("transfer_receipt"),
           facts["transfer_receipt"])
 
     # All build records must agree on the named program, so a second build cannot silently supply a different binary.
     image_rows = []
-    for path in sorted(ctx.path(IMAGE_RECORDS).glob("*/ids.tsv")):
-        for row in csv.DictReader(io.StringIO(path.read_text(encoding="utf-8")), delimiter="\t"):
-            if row.get("name") == "ferrata_rebate":
-                image_rows.append((path, row))
-    if not image_rows:
-        problems.append(f"{IMAGE_RECORDS}/*/ids.tsv: no ferrata_rebate row")
-    deployed = facts["program_deploy"]
-    for path, row in image_rows:
-        rel = str(path.relative_to(ctx.root))
-        _same(problems, rel, "ferrata_rebate image_id", deployed["image_id"], row["image_id"].removeprefix("0x"))
-        _same(problems, rel, "ferrata_rebate sha256_bin", deployed["sha256"], row["sha256_bin"])
-    tags = _json(ctx, LEZ_TAGS)
-    _same(problems, FACTS, "LEZ v0.4.0 tag and commit", facts["lez"],
-          f"v0.4.0 {tags['tags']['v0.4.0']['commit']}")
+    if image_records is not None:
+        for path in sorted(ctx.path(image_records).glob("*/ids.tsv")):
+            for row in csv.DictReader(io.StringIO(path.read_text(encoding="utf-8")), delimiter="\t"):
+                if row.get("name") == "ferrata_rebate":
+                    image_rows.append((path, row))
+        if not image_rows:
+            problems.append(f"{image_records}/*/ids.tsv: no ferrata_rebate row")
+    deployed = facts.get("program_deploy")
+    if image_records is not None and deployed is None:
+        problems.append(f"{facts_rel}: no program_deploy record")
+    if image_records is None and deployed is not None:
+        problems.append(f"{facts_rel}: names a program_deploy, but the caller gave no image-id records to check it "
+                        "against")
+        deployed = None
+    # deployed is None here when facts.json names no program_deploy (the problem above): there is no record to
+    # compare the build records' rows with, so the loop is skipped and that problem is the one reported.
+    if deployed is not None:
+        for path, row in image_rows:
+            rel = str(path.relative_to(ctx.root))
+            _same(problems, rel, "ferrata_rebate image_id", deployed["image_id"], row["image_id"].removeprefix("0x"))
+            _same(problems, rel, "ferrata_rebate sha256_bin", deployed["sha256"], row["sha256_bin"])
+    tags = _json(ctx, lez_tags)
+    _same(problems, facts_rel, f"LEZ {tag} tag and commit", facts["lez"],
+          f"{tag} {tags['tags'][tag]['commit']}")
 
     # The sequencer's own publication lines independently bound the first and last heights named by facts/run.log;
     # its startup JSON also carries the finality depth and lack of exit delay stated in the README's first table row.
-    sequencer_text = _text(ctx, SEQUENCER_LOG)
+    sequencer_text = _text(ctx, sequencer_rel)
     published = [int(n) for n in re.findall(r"Publishing block block_id=(\d+)\b", sequencer_text)]
     channel_params = {}
     config_match = re.search(r"Starting with config config=(\{.*\}) channel_signing_key_file=", sequencer_text)
     if config_match is None:
-        problems.append(f"{SEQUENCER_LOG}: startup config JSON absent")
+        problems.append(f"{sequencer_rel}: startup config JSON absent")
     else:
         try:
             channel_params = json.loads(config_match.group(1))["genesis"]["channel_params"]
         except (ValueError, KeyError, TypeError) as error:
-            problems.append(f"{SEQUENCER_LOG}: startup channel params do not parse: {error}")
+            problems.append(f"{sequencer_rel}: startup channel params do not parse: {error}")
     if channel_params:
-        _fragment(problems, STANDALONE_README, readme, "finality depth and no exit delay",
+        _fragment(problems, readme_rel, readme, "finality depth and no exit delay",
                   f"finality_depth {channel_params.get('finality_depth')}, no exit_delay")
         if "exit_delay" in channel_params:
-            problems.append(f"{SEQUENCER_LOG}: exit_delay is present although {STANDALONE_README} says there is none")
+            problems.append(f"{sequencer_rel}: exit_delay is present although {readme_rel} says there is none")
     if published:
-        _same(problems, SEQUENCER_LOG, "contiguous published heights", published,
+        _same(problems, sequencer_rel, "contiguous published heights", published,
               list(range(min(published), max(published) + 1)))
-        _same(problems, FACTS, "first/last standalone heights",
+        _same(problems, facts_rel, "first/last standalone heights",
               (facts["standalone_first_height"], facts["standalone_last_height"]),
               (min(published), max(published)))
     else:
-        problems.append(f"{SEQUENCER_LOG}: no published block heights")
-    _same(problems, STANDALONE_LOG, "first height", run.get("first", (None, None))[0],
+        problems.append(f"{sequencer_rel}: no published block heights")
+    _same(problems, log_rel, "first height", printed.get("first", (None, None))[0],
           str(facts["standalone_first_height"]))
-    _same(problems, STANDALONE_LOG, "last height", run.get("last", (None, None))[0],
+    _same(problems, log_rel, "last height", printed.get("last", (None, None))[0],
           str(facts["standalone_last_height"]))
-    if run.get("transfer"):
-        _same(problems, STANDALONE_LOG, "public transfer accounts/hash",
-              (run["transfer"][0], run["transfer"][1], run["transfer"][3]),
+    if printed.get("transfer"):
+        _same(problems, log_rel, "public transfer accounts/hash",
+              (printed["transfer"][0], printed["transfer"][1], printed["transfer"][3]),
               (facts["test_account"], facts["new_account"], facts["transfer_tx"]))
-    if run.get("private"):
-        _same(problems, STANDALONE_LOG, "private transfer accounts",
-              (run["private"][0], run["private"][1]), (facts["test_account"], facts["private_account"]))
-        _same(problems, FACTS, "private_seconds", int(run["private"][3]), facts["private_seconds"])
-    if run.get("deploy"):
-        _same(problems, STANDALONE_LOG, "deployed program/header/image/segments/seconds",
-              (run["deploy"][0], run["deploy"][1], run["deploy"][3], int(run["deploy"][4]), int(run["deploy"][5])),
+    if printed.get("private"):
+        _same(problems, log_rel, "private transfer accounts",
+              (printed["private"][0], printed["private"][1]), (facts["test_account"], facts["private_account"]))
+        _same(problems, facts_rel, "private_seconds", int(printed["private"][3]), facts["private_seconds"])
+    if printed.get("deploy") and deployed is not None:
+        _same(problems, log_rel, "deployed program/header/image/segments/seconds",
+              (printed["deploy"][0], printed["deploy"][1], printed["deploy"][3], int(printed["deploy"][4]),
+               int(printed["deploy"][5])),
               (deployed["elf"], deployed["image_id"], deployed["header"], deployed["segments"], deployed["seconds"]))
 
     # Hold the README to figures rebuilt above, including its thousands separators and abbreviated account ids.
     public = facts["transfer_receipt"]["fee"]
     private = facts["private_receipt"]["fee"]
-    first_seconds = run.get("first", (None, "?"))[1]
-    last_seconds = run.get("last", (None, "?"))[1]
-    _fragment(problems, STANDALONE_README, readme, "standalone heights and seconds",
+    first_seconds = printed.get("first", (None, "?"))[1]
+    last_seconds = printed.get("last", (None, "?"))[1]
+    _fragment(problems, readme_rel, readme, "standalone heights and seconds",
               f"block {facts['standalone_first_height']} {first_seconds} s after start, block "
               f"{facts['standalone_last_height']} after {last_seconds} s")
-    _fragment(problems, STANDALONE_README, readme, "test account", _short_account(facts["test_account"]))
-    transfer_amount = run.get("transfer", (None, None, "?"))[2]
-    _fragment(problems, STANDALONE_README, readme, "public transfer amount", f"A public transfer of {int(transfer_amount):,}")
-    _same(problems, FACTS, "new account balance", facts["new_account_view"],
+    _fragment(problems, readme_rel, readme, "test account", _short_account(facts["test_account"]))
+    transfer_amount = printed.get("transfer", (None, None, "?"))[2]
+    _fragment(problems, readme_rel, readme, "public transfer amount", f"A public transfer of {int(transfer_amount):,}")
+    _same(problems, facts_rel, "new account balance", facts["new_account_view"],
           f"Balance {transfer_amount}, nonce 0 ")
-    _fragment(problems, STANDALONE_README, readme, "public receipt",
+    _fragment(problems, readme_rel, readme, "public receipt",
               f"`success: true`; storage gas {public['gas_stor']:,} bytes, base fee {public['fee_base']:,}; "
               f"the new account holds {int(transfer_amount):,}")
-    private_amount = run.get("private", (None, None, "?"))[2]
-    _fragment(problems, STANDALONE_README, readme, "private transfer amount and seconds",
+    private_amount = printed.get("private", (None, None, "?"))[2]
+    _fragment(problems, readme_rel, readme, "private transfer amount and seconds",
               f"A transfer of {int(private_amount):,} into a new private account")
-    _fragment(problems, STANDALONE_README, readme, "private receipt and seconds",
+    _fragment(problems, readme_rel, readme, "private receipt and seconds",
               f"proven and sent in {facts['private_seconds']} s; receipt `success: true`, execution gas "
               f"{private['gas_exec']:,}, storage gas {private['gas_stor']:,} bytes")
-    _fragment(problems, STANDALONE_README, readme, "private base fee", f"base fee {private['fee_base']:,}")
-    _fragment(problems, STANDALONE_README, readme, "deployment header/segments/seconds",
-              f"header `{_short_account(deployed['header'])}`, {deployed['segments']} segments, "
-              f"{deployed['seconds']} s")
-    if image_rows:
+    _fragment(problems, readme_rel, readme, "private base fee", f"base fee {private['fee_base']:,}")
+    if deployed is not None:
+        _fragment(problems, readme_rel, readme, "deployment header/segments/seconds",
+                  f"header `{_short_account(deployed['header'])}`, {deployed['segments']} segments, "
+                  f"{deployed['seconds']} s")
+    if image_rows and deployed is not None:
         binary_bytes = {int(row["bytes_bin"]) for _, row in image_rows}
         if len(binary_bytes) == 1:
             size = binary_bytes.pop()
-            _fragment(problems, STANDALONE_README, readme, "program binary size", f"{size:,} bytes")
-            if run.get("deploy"):
-                _same(problems, IMAGE_RECORDS, "program binary size as printed by the driver",
-                      int(run["deploy"][2]), size)
+            _fragment(problems, readme_rel, readme, "program binary size", f"{size:,} bytes")
+            if printed.get("deploy"):
+                _same(problems, image_records, "program binary size as printed by the driver",
+                      int(printed["deploy"][2]), size)
 
-    rc, output = run_script(ctx, ["python3", "-I", STANDALONE_CHECKER, STANDALONE])
+    rc, output = run_script(ctx, ["python3", "-I", STANDALONE_CHECKER, *checker_argv, run])
     if rc != 0:
         problems.append(f"{STANDALONE_CHECKER}: exit status {rc}: {' | '.join(output[-8:])}")
-    fail_if(problems, "standalone LEZ v0.4.0 run records differ")
-    price = fee_base // gas_used
-    return [f"{len(blocks)} saved blocks decode completely, ids equal filenames and recomputed hashes match; "
-            f"transfer {facts['transfer_tx'][:12]}… in block {transfer_block_number}: receipt equals facts.json, "
+    fail_if(problems, f"standalone LEZ {tag} run records differ")
+    return {"facts": facts, "blocks": blocks, "transfer": transfer, "receipt": receipt, "public": public,
+            "private": private, "price": fee_base // gas_used, "gas_used": gas_used, "fee_base": fee_base,
+            "printed": printed, "channel_params": channel_params, "sequencer_text": sequencer_text}
+
+
+@check(id="lez040-run-standalone", family="record", mode="offline", rows=(), evidence=(303,),
+       title="The standalone v0.4.0 public/private transfers, decoded receipts and deployed rebate program",
+       what="every saved Borsh block and hash; the public transaction, receipt and storage-size fee; the shared gas "
+            "price and private fee; wallet/sequencer log lines; image id, binary digest, LEZ commit and README table",
+       against="blocks/block-*.json, facts.json, run.log, logs/private.log and logs/sequencer.log, the v0.4.0 image-id "
+               "and tag records, the run README, and checkpoint/attestor/check_zone_v040.py",
+       inputs=(STANDALONE_README, FACTS, STANDALONE_LOG, PRIVATE_LOG, SEQUENCER_LOG,
+               f"{STANDALONE}/blocks", IMAGE_RECORDS, LEZ_TAGS, STANDALONE_CHECKER))
+def standalone(ctx):
+    figures = _standalone_records(ctx)
+    facts, private, receipt, transfer = (figures["facts"], figures["private"], figures["receipt"],
+                                         figures["transfer"])
+    return [f"{len(figures['blocks'])} saved blocks decode completely, ids equal filenames and recomputed hashes match; "
+            f"transfer {facts['transfer_tx'][:12]}… in block {facts['transfer_block']}: receipt equals facts.json, "
             f"storage gas {receipt['gas_stor']} = {len(transfer['raw'])} serialized bytes including enum tag",
-            f"gas price p = {price}: public {gas_used} gas -> {fee_base} base fee; private "
-            f"{private['gas_exec']} + {private['gas_stor']} gas -> {private['fee_base']} base fee",
+            f"gas price p = {figures['price']}: public {figures['gas_used']} gas -> {figures['fee_base']} base fee; "
+            f"private {private['gas_exec']} + {private['gas_stor']} gas -> {private['fee_base']} base fee",
             f"{PRIVATE_LOG} names the private hash; its receipt is not in that truncated log but equals the JSON in "
             f"{STANDALONE_LOG}; ferrata_rebate image id and binary SHA-256 equal every build record; "
             f"{STANDALONE_CHECKER} exits 0"]
@@ -524,8 +553,9 @@ def _genesis_params(ctx, run: str, problems: list) -> dict:
     return params
 
 
-def _vote_common(ctx, run: str, checker_gap: str = "") -> tuple:
-    """Re-derive the common vote records; the final result lines are made by each run's wrapper."""
+def _vote_common(ctx, run: str, checker_gap: str = "", checker_argv: tuple = ()) -> tuple:
+    """Re-derive the common vote records; the final result lines are made by each run's wrapper.  `checker_argv`:
+    extra arguments for the run's own checker (a tag it must hold the record to)."""
     problems = []
     facts = _json(ctx, f"{run}/facts.json")
     readme = _text(ctx, f"{run}/README.md")
@@ -615,7 +645,7 @@ def _vote_common(ctx, run: str, checker_gap: str = "") -> tuple:
     _fragment(problems, f"{run}/README.md", flat_readme, "Bedrock read after vote 3",
               "90 at the first read after the third vote")
 
-    rc, output = run_script(ctx, ["python3", "-I", VOTE_CHECKER, run])
+    rc, output = run_script(ctx, ["python3", "-I", VOTE_CHECKER, *checker_argv, run])
     if not checker_gap and rc != 0:
         problems.append(f"{VOTE_CHECKER}: exit status {rc}: {' | '.join(output[-8:])}")
     elif checker_gap:

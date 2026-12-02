@@ -118,6 +118,8 @@ seqnet = ["lez-wallet"]
 lez-rc2 = []
 lez-rc3 = ["lez-rc2"]
 lez-040 = ["lez-rc3", "ferrata-wallet/lez-040"]
+# LEZ v0.4.1 (cli/v040/build.sh with LEZ_TAG=v0.4.1): zone-bound signatures (LEZ #1168) over the v0.4.0 calls.
+lez-041 = ["lez-040", "ferrata-wallet/lez-041"]
 
 [dev-dependencies]
 # The LEZ side of the end-to-end test: LEZ's state transition with the bridge guest (dev mode).

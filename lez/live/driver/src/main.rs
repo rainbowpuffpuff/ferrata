@@ -316,6 +316,11 @@ async fn export(run: &mut Run) -> Result<()> {
     let (elided, removed) = blocklog::elide(&blocks)?;
     blocklog::save(&out.join("blocks.borsh"), &elided)?;
     blocklog::write_segments(&out.join("segments.tsv"), &removed)?;
+    // LEZ v0.4.1: the channel the chain was created on, beside its blocks (Live::open keeps it in the run's directory),
+    // so that `verify` on these records replays genesis in the chain's zone without the sequencer.
+    #[cfg(feature = "lez-041")]
+    fs::copy(live.opts.run_dir.join(crate::live::CHANNEL_ID_FILE), out.join(crate::live::CHANNEL_ID_FILE))
+        .map_err(|e| anyhow!("{}: {e} (Live::open records the channel of a LEZ v0.4.1 run)", crate::live::CHANNEL_ID_FILE))?;
 
     let mut chain = String::from(
         "block\thash\ttimestamp_ms\ttransactions\tuser_transactions\treverted\tbase_fee_exec\tbase_fee_stor\tgas_exec\tgas_stor\trevenue_base\tbedrock_status\n",

@@ -15,6 +15,11 @@ start, nothing written), the same vault's hand edits kept; the explorer names th
 settings field by field with the host's records and the rc3 archive. The explorer's catalogue on v0.4.0 (M3): `lez`,
 each row's crate, image id, binary sha256 and size and the known images from lez/results/v0.4.0/ids-v0.4.0.tsv, no
 release candidate's image left; programs.json publishing another image, or a row with no v0.4.0 build, refused.
+On LEZ v0.4.1 (V041-REDEPLOY.md §3.5, LEZ #1168) the wallet also pins the chain's zone as its "zoneId", written
+verbatim from the host's zone id record (a zone carried in a config served before loses to it); without the record,
+or with one that is not a zone id's 64 lower-case hex digits, the run stops with nothing written; on rc3 and v0.4.0
+no zoneId is written and the record is not read, their outputs unchanged byte for byte (a malformed record ignored);
+--check on v0.4.1 refuses a served pin that is not the record's and stops without the record.
 Run: python3 -I deploy/testnet/tests/test_web_config.py"""
 import json
 import os
@@ -81,16 +86,20 @@ def site(root, v2, clients="bundle", served_bridge=True):
     return www, stage, here, served
 
 
-def run(www, stage, here, served, tag=None, bridge=None, args=None, faucet=None):
+def run(www, stage, here, served, tag=None, bridge=None, args=None, faucet=None, zone=None):
     """web-config.py on the stand-in site; the host's bridge records (bridge.env, config.json) are BRIDGE's, a directory
-    (none there by default: no bridge started), never this machine's /etc or /var."""
+    (none there by default: no bridge started), never this machine's /etc or /var; the chain's zone id record
+    (zone-id.txt, V041-REDEPLOY.md §3.5) holds ZONE's contents, none by default, never /var/lib's."""
     env = os.environ.copy()
     env.pop("FERRATA_LEZ_TAG", None)
     if tag is not None:
         env["FERRATA_LEZ_TAG"] = tag
     bridge = bridge or (www.parent / "no-bridge")
+    record = www.parent / "zone-id.txt"
+    if zone is not None:
+        record.write_text(zone)
     env.update(FERRATA_BRIDGE_DIR=str(bridge), FERRATA_BRIDGE_ENV=str(bridge / "bridge.env"),
-               FERRATA_LEZ_TAG_FILE=str(www.parent / "no-host-record"),
+               FERRATA_LEZ_TAG_FILE=str(www.parent / "no-host-record"), FERRATA_ZONE_ID_FILE=str(record),
                FERRATA_FAUCET_ACCOUNTS=str(faucet or (www.parent / "no-faucet-accounts.json")))
     argv = args or [str(www), "net.example", str(here), "50", str(stage), str(served)]
     return subprocess.run([sys.executable, "-I", str(SCRIPT), *argv], capture_output=True, text=True, timeout=60, env=env)
@@ -377,6 +386,68 @@ with tempfile.TemporaryDirectory(dir=SCRATCH) as d:   # an rc3 host: unchanged, 
     r = run(www, stage, here, served, "v0.4.0-rc3")
     check("rc3: the served bridge settings kept, nothing checked against bridge records",
           r.returncode == 0 and wallet_bridge(www).get("vault") == "0x1949")
+
+# LEZ v0.4.1 (V041-REDEPLOY.md §3.5, LEZ #1168): the wallet pins the chain's zone from the host's zone id record alone.
+ZONE = "5a" * 32
+
+with tempfile.TemporaryDirectory(dir=SCRATCH) as d:   # the record read verbatim into the wallet's zoneId
+    www, stage, here, served, bridge = v040_site(pathlib.Path(d))
+    r = run(www, stage, here, served, "v0.4.1", bridge, zone=ZONE + "\n")
+    w = json.loads((www / "wallet" / "config.json").read_text())
+    check("v0.4.1: the wallet's zoneId is the zone record's, read verbatim (no 0x, as recorded), the network's own label",
+          r.returncode == 0 and w.get("zoneId") == ZONE and w.get("network") == "Ferrata LEZ testnet (v0.4.1)", r.stderr)
+    c = run(www, stage, here, served, "v0.4.1", bridge, ["--check", str(www)], zone=ZONE + "\n")
+    check("--check on v0.4.1: the zone row is the record's (eight rows)", c.returncode == 0 and "FAIL" not in c.stdout
+          and c.stdout.count("ok ") == 8, c.stdout)
+with tempfile.TemporaryDirectory(dir=SCRATCH) as d:   # a zone carried in a config served before (a re-genesis)
+    www, stage, here, served, bridge = v040_site(pathlib.Path(d), {"program": BRIDGE040, "vault": VAULT, "configId": CONFIG_ID,
+                                                                   "lezReady": True, "fromBlock": FROM, "zoneId": "0x" + "66" * 32})
+    r = run(www, stage, here, served, "v0.4.1", bridge, zone=ZONE)
+    check("v0.4.1: a zoneId carried in the config served before loses to the record's",
+          r.returncode == 0 and json.loads((www / "wallet" / "config.json").read_text()).get("zoneId") == ZONE, r.stderr)
+for label, zone in (("no zone record at all", None), ("a record with the 0x the record never has", "0x" + ZONE),
+                    ("a record in upper case", ZONE.upper()), ("a record one digit short", ZONE[:-1])):
+    with tempfile.TemporaryDirectory(dir=SCRATCH) as d:
+        www, stage, here, served, bridge = v040_site(pathlib.Path(d))
+        before = snapshot(www)
+        r = run(www, stage, here, served, "v0.4.1", bridge, zone=zone)
+        check(f"v0.4.1, {label}: refused naming the record, no file written",
+              r.returncode != 0 and "zone-id.txt" in r.stderr and "nothing written" in r.stderr
+              and unchanged(www, before), r.stderr)
+for tag in (None, "v0.4.0-rc3", "v0.4.0"):   # on rc3 and v0.4.0 nothing changes: no field, no read
+    with tempfile.TemporaryDirectory(dir=SCRATCH) as d:
+        root = pathlib.Path(d)
+        wwwa, stagea, herea, serveda = site(root / "a", v2=True, served_bridge=tag != "v0.4.0")
+        wwwb, stageb, hereb, servedb = site(root / "b", v2=True, served_bridge=tag != "v0.4.0")
+        ra = run(wwwa, stagea, herea, serveda, tag)                    # no zone record on the host
+        rb = run(wwwb, stageb, hereb, servedb, tag, zone="0x" + ZONE)  # one there, and malformed: never read
+        check(f"on {'rc3' if tag in (None, 'v0.4.0-rc3') else tag} no zoneId is written and the record is not read "
+              "(a malformed one ignored, the wallet's config byte for byte as without one)",
+              ra.returncode == 0 and rb.returncode == 0 and "zoneId" not in (wwwa / "wallet" / "config.json").read_text()
+              and (wwwa / "wallet" / "config.json").read_bytes() == (wwwb / "wallet" / "config.json").read_bytes(),
+              ra.stderr + rb.stderr)
+with tempfile.TemporaryDirectory(dir=SCRATCH) as d:   # --check: a served pin that is not the record's
+    www, stage, here, served, bridge = v040_site(pathlib.Path(d))
+    run(www, stage, here, served, "v0.4.1", bridge, zone=ZONE)
+    w = json.loads((www / "wallet" / "config.json").read_text())
+    for value in ("0x" + "66" * 32, "66" * 32, None):   # another zone, another zone without its 0x, no pin at all
+        if value is None:
+            w.pop("zoneId")
+        else:
+            w["zoneId"] = value
+        (www / "wallet" / "config.json").write_text(json.dumps(w))
+        c = run(www, stage, here, served, "v0.4.1", bridge, ["--check", str(www)], zone=ZONE)
+        check(f"--check on v0.4.1: a served zoneId that is not the record's refused ({value!r})",
+              c.returncode == 1 and "FAIL wallet zoneId" in c.stdout, c.stdout)
+    w["zoneId"] = "0x" + ZONE.upper()   # the page's own form of the same pin (0x, any case) is the record's
+    (www / "wallet" / "config.json").write_text(json.dumps(w))
+    c = run(www, stage, here, served, "v0.4.1", bridge, ["--check", str(www)], zone=ZONE)
+    check("--check on v0.4.1: a served zoneId in the page's own form (0x, upper case) passes",
+          c.returncode == 0 and "FAIL" not in c.stdout, c.stdout)
+    (www.parent / "zone-id.txt").unlink()   # the record gone (a run above wrote it)
+    c = run(www, stage, here, served, "v0.4.1", bridge, ["--check", str(www)])
+    check("--check on v0.4.1 without the zone record: stops naming it",
+          c.returncode != 0 and "zone-id.txt" in c.stderr and "cannot be read" in c.stderr, c.stderr)
 
 # LEZ v0.4.0 (V040-REDEPLOY.md M3): the explorer bundle's catalogue (this tree's deploy/testnet/web/explorer/config.json,
 # which names rc3's builds) is rewritten from lez/results/v0.4.0/ids-v0.4.0.tsv; on rc3 it is left as bundled.

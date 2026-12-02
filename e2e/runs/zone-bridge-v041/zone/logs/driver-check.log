@@ -1,0 +1,8 @@
+[check] crown STAND-IN: instance 0x6d63b24dfaf7988e685d350de1086a98e1d7030d749b6487c2337628ff2721b7 of the attestation program at 684PdhZNKPHXDSjz3PPp2G4KGozBpCgPVzLMhdvoNeTF; bridge at FtiweXVVe2W4nhq9jEYUxLeekcPbs1JNQhp11Q5FiB2Z
+[check] crown STAND-IN: bootstrap slot 11690048 (period 1427, Gloas layout, store_fork 4), checkpoint 0x51c7200e7ccb7ae6273f8b9f42d055c8cb08ca96c985938a113340e072aca2fa: accepted by the native store
+[check] after session A's 0 update(s): finalized slot 11690048, next sync committee UNKNOWN
+[check] session B: valid until slot 11803104 (2026-12-15T21:40:48Z), the weak-subjectivity end of slot 11690048; now 2026-12-01T09:41:36Z: inside
+[check] stage 1: finalized slot 11690112 binds block 9 (timestamp 1796118092); 1 deposit(s) open to the run; ETH entry matches the vault; schedule 0 time Some(1796118085)
+[check] stage 1: configId 0x40d5b398b3e4bc7f21aba01c0cb18a2e7e290d1268d887bdbd4869cd80ff7030 in slot 2; pairing, import and register requests accepted natively
+[check] stage 2: finalized slot 11690176 binds block 10 (timestamp 1796118095); 2 deposit(s) open to the run; ETH entry matches the vault; schedule 0 time Some(1796118085)
+[check] stage 2: configId 0x40d5b398b3e4bc7f21aba01c0cb18a2e7e290d1268d887bdbd4869cd80ff7030 in slot 2; pairing, import and register requests accepted natively

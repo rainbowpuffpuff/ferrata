@@ -828,10 +828,31 @@ fn write_json_atomic(path: &Path, value: &serde_json::Value) -> Result<()> {
 /// is the tools' own, 4,000,000, on every tag (LEZ's wallet's default is 2,000,000 on the release candidates and
 /// MAX_GAS_EXEC, 10,000,000, on v0.4.0: LEZ #1132). On v0.4.0 the wallet simulates a public transaction within it and
 /// declares the measured gas plus its margin, at most this.
+///
+/// On v0.4.1 a zone pinned by FERRATA_ZONE_ID (`lezver::pinned_zone`, LEZ #1168) is written as the wallet's
+/// `zone_id` — `WalletConfig.zone_id`, "The zone to sign for. Unset, the sequencer's is trusted"
+/// (lez/wallet/src/config.rs:41-43) — as 64 lowercase hex digits with no prefix, the form `ZoneId` deserializes
+/// (`#[serde(transparent)]`, serde_with's `Hex`, lez/sequencer/service/protocol/src/lib.rs:29-30) — so the wallet signs
+/// for the pinned zone and nothing else: its `zone()` reads the configuration's zone, not another `getZoneId` answer,
+/// when it signs (lez/wallet/src/lib.rs:1275-1289, used at :1732 and :2734). The version check has already held the pin
+/// against the network's own answer; this holds it at every signature the wallet makes. Unset, or a build for another
+/// tag, the configuration is byte for byte the same.
 #[cfg(feature = "lez-wallet")]
 pub fn wallet_config_json(rpc: &str) -> String {
+    // A pin that is not a zone id never reaches here through a caller (each checks the version first, which refuses
+    // such a pin before the wallet is opened); if one does anyway, it is written where a zone id goes, so the
+    // configuration does not deserialize and LEZ's wallet refuses to open rather than sign for a zone the pin did
+    // not name.
+    #[cfg(feature = "lez-041")]
+    let zone_id = match crate::lezver::pinned_zone() {
+        Ok(None) => String::new(),
+        Ok(Some(zone)) => format!(",\n  \"zone_id\": \"{}\"", hex::encode(zone)),
+        Err(_) => ",\n  \"zone_id\": \"FERRATA_ZONE_ID is not a zone id\"".to_string(),
+    };
+    #[cfg(not(feature = "lez-041"))]
+    let zone_id = String::new();
     format!(
-        "{{\n  \"sequencer\": {{ \"sequencer_addr\": \"{rpc}\" }},\n  \"seq_poll_timeout\": \"1s\",\n  \
+        "{{\n  \"sequencer\": {{ \"sequencer_addr\": \"{rpc}\" }}{zone_id},\n  \"seq_poll_timeout\": \"1s\",\n  \
          \"seq_tx_poll_max_blocks\": 120,\n  \"seq_poll_max_retries\": 2,\n  \"seq_block_poll_max_amount\": 100,\n  \
          \"gas_limit\": 4000000\n}}\n"
     )
@@ -1561,15 +1582,49 @@ mod tests {
 
     /// C16 (LEZ #1132): the configuration `ferrata`, seqnet-txs and seqnet-fund write names their own gas limit,
     /// 4,000,000, read back as such by the LEZ wallet this build links (v0.4.0's under `lez-040`), not LEZ's default.
+    /// Under `lez-041` the configuration also reads FERRATA_ZONE_ID, so this test holds the pin tests' lock.
     #[cfg(feature = "lez-wallet")]
     #[test]
     fn the_wallet_configuration_names_the_tools_own_gas_limit() {
+        #[cfg(feature = "lez-041")]
+        let _pin = crate::lezver::ZONE_PIN_TEST_LOCK.lock().unwrap();
         let config: wallet::config::WalletConfig =
             serde_json::from_str(&wallet_config_json("http://127.0.0.1:1")).expect("LEZ's wallet reads the configuration");
         assert_eq!(config.gas_limit, 4_000_000);
         assert_ne!(config.gas_limit, wallet::DEFAULT_GAS_LIMIT, "not LEZ's own default");
         #[cfg(feature = "lez-040")]
         assert_eq!(wallet::DEFAULT_GAS_LIMIT, 10_000_000, "LEZ v0.4.0's default is MAX_GAS_EXEC (#1132)");
+    }
+
+    /// LEZ v0.4.1 (LEZ #1168): a zone pinned by FERRATA_ZONE_ID is written into LEZ's wallet configuration as its
+    /// `zone_id`, in the form upstream's config deserializes (64 lowercase hex digits, no prefix: `ZoneId` is
+    /// serde_with's `Hex`, `#[serde(transparent)]`, lez/sequencer/service/protocol/src/lib.rs:29-30), so the wallet
+    /// signs for the pinned zone and nothing else — its `zone()` reads the configuration's zone, not another
+    /// `getZoneId` answer, when it signs (lez/wallet/src/lib.rs:1275-1289). Unset, the configuration is byte for byte
+    /// the one without the pin. A pin that is not a zone id is never written as a zone: the configuration does not
+    /// deserialize, so the wallet refuses to open rather than sign for a zone the pin did not name.
+    #[cfg(all(feature = "lez-wallet", feature = "lez-041"))]
+    #[test]
+    fn a_pinned_zone_is_written_into_the_wallet_configuration() {
+        let _pin = crate::lezver::ZONE_PIN_TEST_LOCK.lock().unwrap();
+        const ZONE: &str = "a6b17f2b1c4f0e8d9a3b5c7e1f2a4d6b8c0e2f4a6b18d0c2e4f6a8b0d2c4e6f8";
+        let unpinned = wallet_config_json("http://127.0.0.1:1");
+        std::env::set_var("FERRATA_ZONE_ID", ZONE);
+        let pinned = wallet_config_json("http://127.0.0.1:1");
+        std::env::set_var("FERRATA_ZONE_ID", "not a zone id");
+        let bad = wallet_config_json("http://127.0.0.1:1");
+        std::env::remove_var("FERRATA_ZONE_ID");
+        // Unset again: byte for byte the same configuration (the one every tag writes).
+        assert_eq!(wallet_config_json("http://127.0.0.1:1"), unpinned);
+        assert!(!unpinned.contains("zone_id"), "{unpinned}");
+        // The pin, as LEZ's own wallet reads it back.
+        let config: wallet::config::WalletConfig =
+            serde_json::from_str(&pinned).expect("LEZ's wallet reads the configuration");
+        assert_eq!(config.zone_id.map(|z| z.0), Some(crate::h32(ZONE).unwrap()));
+        assert_eq!(config.gas_limit, 4_000_000, "the tools' own gas limit is untouched");
+        assert!(pinned.contains(&format!("\"zone_id\": \"{ZONE}\"")), "{pinned}");
+        // A pin that is not a zone id is not written as a zone: LEZ's wallet refuses the configuration.
+        assert!(serde_json::from_str::<wallet::config::WalletConfig>(&bad).is_err(), "{bad}");
     }
 
     /// F.8: a plaintext claim publishes its deposit's leaf under any configuration of the program, so the leaf leaves

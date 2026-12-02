@@ -58,6 +58,10 @@ fn public_transfer_to(recipient: AccountId) -> (Chain, AccountId, PublicTransact
         Some(fee),
         Vec::new(),
     );
+    // From v0.4.1 (LEZ #1168) every signature is bound to the state's zone: the chain's, so the transfer applies.
+    #[cfg(feature = "lez-041")]
+    let witnesses = compat::sign(&message, &chain.state.zone(), &[&key]);
+    #[cfg(not(feature = "lez-041"))]
     let witnesses = compat::sign(&message, &[&key]);
     (chain, sender, PublicTransaction::new(message, witnesses))
 }

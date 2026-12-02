@@ -170,6 +170,25 @@ class InstallerPins(InstallerHarness):
         for name in BINARIES:
             self.assertIn(str(self.bin_dir / name), commands[0])
 
+    def test_v041_takes_the_operator_s_pins_before_installing(self):
+        # V041-REDEPLOY.md §2.3 cites this file for the installer's v0.4.1 pin checks: the v0.4.1 tag runs the same
+        # pins branch (install-bridge.sh's `v0.4.0 || v0.4.1` case), so the operator's pins are required and every
+        # one of them is checked before anything is installed on v0.4.1, as on v0.4.0
+        result = self.run_installer(tag="v0.4.1", pins=self.write_pins())
+        self.assertEqual(result.returncode, 93, result.stdout + result.stderr)
+        output = result.stdout + result.stderr
+        for name in (*BINARIES, *PROGRAMS):
+            with self.subTest(name=name):
+                self.assertEqual(output.count(name + ": OK"), 1, output)
+        self.assertNotIn("checkpoint_b_0_3_5.bin: OK", output)
+        commands = self.install_log.read_text().splitlines()
+        self.assertEqual(len(commands), 1, commands)
+        self.assertTrue(commands[0].startswith("-m 755 "), commands)
+        # a pins file that does not name one of the five binaries is refused before anything is installed
+        result = self.run_installer(tag="v0.4.1", pins=self.write_pins(omit="crown-driver"))
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertIn("'crown-driver' exactly once", result.stderr)
+
 
 class InstallerLayouts(InstallerHarness):
     def test_v040_refuses_checkpoint_tools_of_another_layout(self):

@@ -308,6 +308,17 @@ recorded v0.4.0 runs and fixtures before F-1 pin them, and no vault deploys them
 | checkpoint, rule (A), LEZ v0.4.0, journal word 17 the fee recipient (`checkpoint/guests-lez-0-4-0/checkpoint`): `checkpoint_lez040` | `0x250c31cea8db607a4bb0f130603b3369fde3ffbf1259d59cb53157217e38f34f` | `0fbc547ff9e6c9566670ed4d28ba15d496b44310c58a2a015d896ca0de80d23c` | 452,780 | `273697d56a5c3b74c534a1be8e0509a8586afa40babec79cffb6397ee4228c90` |
 | checkpoint, rule (B), LEZ v0.4.0, journal word 17 the fee recipient (`checkpoint/guests-lez-0-4-0/checkpoint-b`): `checkpoint_b_lez040` | `0x839ee9f3080e5061d351ad2abd60615fd362048254a603f0870f3cae809cc61b` | `2f388bdef700b28b361e91285c78b6e05604d4ef30567eab36d7e21da9be777c` | 453,500 | `8e5931a27548077679a689fc7efa29af1fbeeadbcbffab774032dbe3add227d0` |
 
+## LEZ v0.4.1 (the port, in progress; not deployed)
+
+Every guest of `lez/` built on LEZ v0.4.1 (`34782113`; v0.4.0's RISC Zero 3.1.0, v0.4.1's `lee_core`) for the port
+([`port-v0.4.1.md`](port-v0.4.1.md)): `lez/scripts/guest-ids.sh --tag v0.4.1` in a clean worktree of `26b26e3e` on a
+desktop, and again at a second path: 15 of 15 ids and binaries equal. Every id differs from its v0.4.0 build's above
+(the sources and sizes are the same), and each user ELF is far under v0.4.1's loader caps. The table, with each
+guest's v0.4.0 id beside its v0.4.1 id and its loadable segments and memory, is
+[`lez/results/v0.4.1/image-ids.md`](../lez/results/v0.4.1/image-ids.md) (ids: `lez/results/v0.4.1/ids-v0.4.1.tsv`, which
+CI's `lez-041-guests` compares a fresh build with). None of these programs is deployed. The checkpoint programs and
+`release_31` are not rebuilt for v0.4.1: they are the v0.4.0 tables' (ADR 0067).
+
 ## Superseded: the ids the November vaults and the recorded runs pin
 
 Rows this tree no longer builds, kept under their names because deployments and records pin them: the Ethereum-side

@@ -64,6 +64,13 @@ if [ "${FERRATA_LEZ_TAG:-}" = v0.4.0 ]; then
   PROGRAM_IMAGE="95a93abfe4073a7eaad8f86be311af45e7729f1c3dba7f1b0ce016b7b1b8e2f1"
   BRIDGE_SHA256="6c943d7f71392b93bf85073a11341f4e8cfe1287af5b04b54ad6d99cdf7328c9"
   BRIDGE_IMAGE="7e39359d8d447d6e98696a4a64266c0d12aaa2a2bdcfd0a3704545fbbfbc26e0"
+# LEZ v0.4.1: this tree's builds with v0.4.1 selected (lez/results/v0.4.1/ids-v0.4.1.tsv; the same sources, every id
+# new; the bridge is still this tree's program, not rc3's B1 build)
+elif [ "${FERRATA_LEZ_TAG:-}" = v0.4.1 ]; then
+  PROGRAM_SHA256="40a53a3cbcb10af6e5e24bfc3419eecdb17d91bb47e2742ae2449b8be241b7b4"
+  PROGRAM_IMAGE="2a01b42b0968540ba054e44db29fbee2209a3c7e263d26fde237dd435564e4c2"
+  BRIDGE_SHA256="7d07e586dbd5c968c94790e3809533b10e4a486da7068554d133043d80b2c031"
+  BRIDGE_IMAGE="b6cafbf73b35965c3ff2af9a285db1e060c11a91858d785ccb56b2ab11d76c3c"
 fi
 FETCH_PY="$REPO/lez-v03/scripts/fetch.py"               # public beacon and execution APIs, generic User-Agent
 T04="${FERRATA_DAY1_HOME:-$BESIDE/tmp/testnet04}"           # the day-one kit's own folder (tests use one of theirs)

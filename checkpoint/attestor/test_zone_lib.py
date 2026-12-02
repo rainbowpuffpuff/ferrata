@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests of checkpoint/attestor/zone-lib.sh: what the zone scripts need to know of each LEZ tag (rc1, rc3, v0.4.0).
+"""Tests of checkpoint/attestor/zone-lib.sh: what the zone scripts need to know of each LEZ tag (rc1, rc3, v0.4.0, v0.4.1).
 
     python3 -I checkpoint/attestor/test_zone_lib.py
 
@@ -67,18 +67,19 @@ class Tags(unittest.TestCase):
         want = {"v0.4.0-rc1": "1806e873ea2ac0e1b608aa7cf2f9b6e1fb12db21",
                 "v0.4.0-rc2": "e3edf47402a82557103ca719b30d0bd2684338d1",
                 "v0.4.0-rc3": "bafd07be0701398f9bc435f73ab05e9a7936c301",
-                "v0.4.0": "a255b42c0fc80d1cb219454a3a1f5ec3b5d92115"}
+                "v0.4.0": "a255b42c0fc80d1cb219454a3a1f5ec3b5d92115",
+                "v0.4.1": "347821138182b9daf09b5a8472ef003d959f51b2"}
         for tag, commit in want.items():
             self.assertEqual(zl('zl_lez_commit "$1"', tag)[1].strip(), commit)
             self.assertEqual(zl('zl_known_tag "$1"', tag)[0], 0)
-        for bad in ("v0.4.0-rc4", "v0.4.1", "", "v0.4.0 "):
+        for bad in ("v0.4.0-rc4", "v0.4.2", "", "v0.4.0 "):
             self.assertNotEqual(zl('zl_lez_commit "$1"', bad, check=False)[0], 0, bad)
             self.assertNotEqual(zl('zl_known_tag "$1"', bad, check=False)[0], 0, bad)
 
     def test_commits_agree_with_lez_select(self):
         # lez/scripts/lez-select.sh pins the same commits for the tags it knows
         sel = read(os.path.join(REPO, "lez", "scripts", "lez-select.sh"))
-        for tag in ("v0.4.0-rc1", "v0.4.0-rc2", "v0.4.0-rc3", "v0.4.0"):
+        for tag in ("v0.4.0-rc1", "v0.4.0-rc2", "v0.4.0-rc3", "v0.4.0", "v0.4.1"):
             line = next((l for l in sel.splitlines() if l.strip().startswith(f"{tag})")), None)
             if line is None:
                 continue  # the selector does not know this tag yet (v0.4.0 before P1's change)
@@ -86,15 +87,25 @@ class Tags(unittest.TestCase):
 
     def test_only_v040_is_v040(self):
         self.assertEqual(zl('zl_is_v040 v0.4.0')[0], 0)
-        for t in ("v0.4.0-rc3", "v0.4.0-rc1", "v0.4.0-rc4", ""):
+        for t in ("v0.4.0-rc3", "v0.4.0-rc1", "v0.4.0-rc4", "v0.4.1", ""):
             self.assertNotEqual(zl('zl_is_v040 "$1"', t, check=False)[0], 0, t)
+
+    def test_only_v041_is_v041(self):
+        self.assertEqual(zl('zl_is_v041 v0.4.1')[0], 0)
+        self.assertEqual(zl('zl_is_v040plus v0.4.1')[0], 0)
+        self.assertEqual(zl('zl_is_v040plus v0.4.0')[0], 0)
+        for t in ("v0.4.0", "v0.4.0-rc3", "v0.4.0-rc1", "v0.4.2", ""):
+            self.assertNotEqual(zl('zl_is_v041 "$1"', t, check=False)[0], 0, t)
+        for t in ("v0.4.0-rc3", "v0.4.0-rc1", "v0.4.0-rc4", "v0.4.2", ""):
+            self.assertNotEqual(zl('zl_is_v040plus "$1"', t, check=False)[0], 0, t)
 
     def test_lez_layout(self):
         # the checkpoint crates' two builds: `ferrata_attestor layout` and `realblocks-crown --layout` print these
         self.assertEqual(zl("zl_lez_layout v0.4.0")[1].strip(), "v0.4.0")
+        self.assertEqual(zl("zl_lez_layout v0.4.1")[1].strip(), "v0.4.0")  # v0.4.1's blocks encode as v0.4.0's
         for t in ("v0.4.0-rc1", "v0.4.0-rc2", "v0.4.0-rc3"):
             self.assertEqual(zl('zl_lez_layout "$1"', t)[1].strip(), "v0.4.0-rc1", t)
-        for t in ("v0.4.0-rc4", "v0.4.1", ""):
+        for t in ("v0.4.0-rc4", "v0.4.2", ""):
             self.assertNotEqual(zl('zl_lez_layout "$1"', t, check=False)[0], 0, t)
         with open(os.path.join(HERE, "src", "lib.rs")) as f:
             lib = f.read()
@@ -103,15 +114,17 @@ class Tags(unittest.TestCase):
 
     def test_r0vm_and_bedrock(self):
         self.assertEqual(zl("zl_r0vm_version v0.4.0")[1].strip(), "3.1.0")
+        self.assertEqual(zl("zl_r0vm_version v0.4.1")[1].strip(), "3.1.0")  # v0.4.1 keeps v0.4.0's risc0-zkvm
         self.assertEqual(zl("zl_r0vm_version v0.4.0-rc3")[1].strip(), "3.0.5")
         self.assertEqual(zl("zl_r0vm_version v0.4.0-rc1")[1].strip(), "3.0.5")
         self.assertEqual(zl("zl_bedrock_release v0.4.0")[1].strip(), "0.4.0-rc.2")
+        self.assertEqual(zl("zl_bedrock_release v0.4.1")[1].strip(), "0.4.0")
         self.assertEqual(zl("zl_bedrock_release v0.4.0-rc3")[1].strip(), "0.3.5-rc.1")
         self.assertNotEqual(zl("zl_bedrock_release v9", check=False)[0], 0)
 
     def test_r0vm_agrees_with_lockfiles(self):
         seen = 0
-        for tag in ("v0.4.0-rc3", "v0.4.0"):
+        for tag in ("v0.4.0-rc3", "v0.4.0", "v0.4.1"):
             t = lez_tree(tag)
             if not t:
                 continue
@@ -124,14 +137,25 @@ class Tags(unittest.TestCase):
         if not seen:
             self.skipTest("no LEZ tree beside the repository")
 
-    def test_bedrock_release_agrees_with_v040_lockfile(self):
-        t = lez_tree("v0.4.0")
-        if not t:
-            self.skipTest("upstream/lez-v0.4.0 is not beside the repository")
-        lock = read(os.path.join(t, "Cargo.lock"))
-        self.assertIn("logos-blockchain.git?tag=0.4.0-rc.2#", lock)
-        self.assertIn('logos-zone-sdk.git?tag=v0.2.0#', lock)
+    def test_bedrock_release_agrees_with_lockfiles(self):
+        for tag, node, sdk in (("v0.4.0", "0.4.0-rc.2", "v0.2.0"), ("v0.4.1", "0.4.0", "v0.2.1")):
+            t = lez_tree(tag)
+            if not t:
+                self.skipTest(f"upstream/lez-{tag} is not beside the repository")
+            lock = read(os.path.join(t, "Cargo.lock"))
+            self.assertIn(f"logos-blockchain.git?tag={node}#", lock, tag)
+            self.assertIn(f'logos-zone-sdk.git?tag={sdk}#', lock, tag)
 
+
+    def test_bedrock_release_agrees_with_v041_lockfile(self):
+        # v0.4.1's resolver pins Logos Blockchain 0.4.0 (445493b0) and zone-sdk v0.2.1 (LEZ #1160, #1174)
+        t = lez_tree("v0.4.1")
+        if not t:
+            self.skipTest("upstream/lez-v0.4.1 is not beside the repository")
+        lock = read(os.path.join(t, "Cargo.lock"))
+        self.assertIn("logos-blockchain.git?tag=0.4.0#445493b010c45601f4f38fb99e4b124f0668aa1c", lock)
+        self.assertIn('logos-zone-sdk.git?tag=v0.2.1#', lock)
+        self.assertNotIn("logos-blockchain.git?tag=0.4.0-rc.2#", lock)
 
 class Files(Tmp):
     def test_era_schema(self):
@@ -144,7 +168,7 @@ class Files(Tmp):
         commented = self.write("c.yaml", "eras:\n    0: !V2   # the era of 0.4.0-rc.2\n")
         self.assertEqual(zl('zl_era_schema "$1"', commented)[1].strip(), "V2")
         self.assertEqual(zl('zl_era_schema "$1"', self.write("d.yaml", "eras:\n  10: !V2\n"))[1].strip(), "")
-        for tag, era in (("v0.4.0-rc3", "V1"), ("v0.4.0", "V2")):
+        for tag, era in (("v0.4.0-rc3", "V1"), ("v0.4.0", "V2"), ("v0.4.1", "V2")):
             t = lez_tree(tag)
             if t:
                 self.assertEqual(zl('zl_era_schema "$1"', os.path.join(t, "bedrock", "deployment-settings.yaml"))[1].strip(), era, tag)
@@ -157,10 +181,13 @@ class Files(Tmp):
         cfg = os.path.join(self.d, "bundle", "lez-config")
         self.write("bundle/lez-config/lez-tag.txt", "v0.4.0-rc3 bafd07be0701398f9bc435f73ab05e9a7936c301\n")
         self.assertEqual(zl('zl_tag_of_tree "$1"', cfg)[1].strip(), "v0.4.0-rc3")
+        self.write("bundle/lez-config/lez-tag.txt", "v0.4.1 347821138182b9daf09b5a8472ef003d959f51b2\n")
+        self.assertEqual(zl('zl_tag_of_tree "$1"', cfg)[1].strip(), "v0.4.1")
         self.assertNotEqual(zl('zl_tag_of_tree "$1"', self.d, check=False)[0], 0)
         # a directory named for the tree's commit (spike/upstream/lez-a255b42c), and one of an unknown commit
         for name, tag in (("lez-a255b42c", "v0.4.0"), ("lez-bafd07be0701398f9bc435f73ab05e9a7936c301", "v0.4.0-rc3"),
-                          ("lez-1806e873", "v0.4.0-rc1"), ("lez-0123abcd", "0123abcd"), ("lez-v0.3.1", "v0.3.1")):
+                          ("lez-1806e873", "v0.4.0-rc1"), ("lez-34782113", "v0.4.1"),
+                          ("lez-0123abcd", "0123abcd"), ("lez-v0.3.1", "v0.3.1")):
             c = os.path.join(self.d, "upstream", name)
             os.makedirs(c, exist_ok=True)
             self.assertEqual(zl('zl_tag_of_tree "$1"', c)[1].strip(), tag, name)
@@ -266,6 +293,9 @@ DEVNET_V040 = {
 LOCAL_V040 = {"genesis": {"actions": [
     {"supply_account": {"recipient": {"identified": {"key": "00" + "ab" * 32}}, "balance": 7}},
     {"supply_account": {"recipient": {"identified": {"key": "00" + "cd" * 32}}, "balance": 9}}]}}
+# v0.4.1's devnet genesis: v0.4.0's plus the salt (LEZ #1168), as upstream's own is
+DEVNET_V041 = json.loads(json.dumps(DEVNET_V040))
+DEVNET_V041["genesis"]["salt"] = "65" * 32
 
 
 class SequencerConfig(Tmp):
@@ -293,6 +323,19 @@ class SequencerConfig(Tmp):
         self.assertEqual(len(c["genesis"]["actions"]), 2)
         self.assertEqual(len(c["gossip"]["bootstrap_peers"]), 4)
 
+    def test_v041_config(self):
+        # v0.4.1's genesis carries a salt, which the generated config keeps (setup --create-channel draws its own)
+        _, c = self.cfg(DEVNET_V041, LOCAL_V040, "v0.4.1")
+        self.assertEqual(c["genesis"]["salt"], "65" * 32)
+        self.assertEqual(c["genesis"]["channel_params"]["finality_depth"], 35)
+        self.assertEqual(c["gossip"]["listen_addr"], "/ip4/127.0.0.1/udp/19102/quic-v1")
+        for bad in (None, "", "65" * 31, "65" * 33, "zz" * 32, "0x" + "65" * 32, 65):
+            no_salt = json.loads(json.dumps(DEVNET_V041))
+            no_salt["genesis"]["salt"] = bad
+            self.assertNotEqual(self.cfg(no_salt, LOCAL_V040, "v0.4.1", check=False)[0], 0, repr(bad))
+        # a genesis without a salt is still fine before v0.4.1
+        self.assertEqual(self.cfg(DEVNET_V040, LOCAL_V040, "v0.4.0")[0], 0)
+
     def test_tag_mismatch_refused(self):
         rc, _ = self.cfg(DEVNET_V040, LOCAL_V040, "v0.4.0-rc3", check=False)
         self.assertNotEqual(rc, 0)
@@ -308,13 +351,33 @@ class SequencerConfig(Tmp):
         for tag in ("v0.4.0-rc3", "v0.4.0-rc1", "v0.4.0"):
             self.assertNotEqual(self.cfg(neither, LOCAL_V040, tag, check=False)[0], 0, tag)
 
+    def test_v041_needs_its_salt(self):
+        # v0.4.1's GenesisConfig has no default for the salt (LEZ #1168) and v0.4.0's denies the field: a v0.4.0
+        # configuration on a v0.4.1 tree, or the other way round, is refused here; the salt is kept for the
+        # configuration that is written
+        rc, _ = self.cfg(DEVNET_V040, LOCAL_V040, "v0.4.1", check=False)
+        self.assertNotEqual(rc, 0)
+        v041 = json.loads(json.dumps(DEVNET_V040))
+        v041["genesis"]["salt"] = "22" * 32
+        rc, _ = self.cfg(v041, LOCAL_V040, "v0.4.0", check=False)
+        self.assertNotEqual(rc, 0)
+        for bad in (None, "", "0x" + "22" * 32, "22" * 31, "22" * 32 + "zz"):
+            broken = json.loads(json.dumps(v041))
+            if bad is None:
+                del broken["genesis"]["salt"]
+            else:
+                broken["genesis"]["salt"] = bad
+            self.assertNotEqual(self.cfg(broken, LOCAL_V040, "v0.4.1", check=False)[0], 0, bad)
+        _, c = self.cfg(v041, LOCAL_V040, "v0.4.1")
+        self.assertEqual(c["genesis"]["salt"], "22" * 32)
+
     def test_only_public_accounts_added(self):
         bad = {"genesis": {"actions": [{"stake_sequencer": {"sequencer_key": [9]}}]}}
         self.assertNotEqual(self.cfg(DEVNET_V040, bad, "v0.4.0", check=False)[0], 0)
 
     def test_upstream_devnet_configs(self):
         seen = 0
-        for tag in ("v0.4.0-rc3", "v0.4.0"):
+        for tag in ("v0.4.0-rc3", "v0.4.0", "v0.4.1"):
             t = lez_tree(tag)
             if not t:
                 continue
@@ -322,8 +385,12 @@ class SequencerConfig(Tmp):
             loc = os.path.join(t, "lez", "sequencer", "service", "networks", "local.json")
             dst = os.path.join(self.d, f"{tag}.json")
             zl('zl_seq_cfg "$@"', src, loc, dst, "http://127.0.0.1:18080", "1", "4", tag)
-            other = "v0.4.0-rc3" if tag == "v0.4.0" else "v0.4.0"
+            other = "v0.4.0-rc3" if tag != "v0.4.0-rc3" else "v0.4.0"
             self.assertNotEqual(zl('zl_seq_cfg "$@"', src, loc, dst, "x", "1", "4", other, check=False)[0], 0, tag)
+            if tag == "v0.4.1":
+                c = load(dst)
+                self.assertEqual(c["genesis"]["salt"], load(src)["genesis"]["salt"])  # the template's own, kept
+                self.assertTrue(zl('zl_genesis_salt_ok "$1"', c["genesis"]["salt"])[0] == 0)
             seen += 1
         if not seen:
             self.skipTest("no LEZ tree beside the repository")
@@ -426,6 +493,77 @@ class WalletAndOperator(Tmp):
         self.assertEqual(param(nested, "posting_timeframe"), "90")
         self.assertEqual(param(top, "configuration_threshold"), "")
         self.assertEqual(param("junk", "posting_timeframe"), "")
+
+
+class GenesisSaltAndZone(Tmp):
+    """LEZ v0.4.1's genesis salt (LEZ #1168): the form it must have, what a home's own config carries, and the zone id
+    a sequencer reports (getZoneId; a stand-in HTTP server answers it as LEZ's does, hex without 0x)."""
+
+    def test_salt_form(self):
+        for good in ("00" * 32, "65" * 32, "a" * 64):
+            self.assertEqual(zl('zl_genesis_salt_ok "$1"', good)[0], 0, good)
+        for bad in ("", "00" * 31, "00" * 33, "0x" + "00" * 32, "zz" * 32, "00" * 32 + "\n"):
+            self.assertNotEqual(zl('zl_genesis_salt_ok "$1"', bad, check=False)[0], 0, repr(bad))
+
+    def test_home_genesis_salt(self):
+        def home(salt):
+            h = os.path.join(self.d, "home")
+            shutil.rmtree(h, ignore_errors=True)
+            os.makedirs(h)
+            c = json.loads(json.dumps(DEVNET_V041))
+            if salt is None:
+                del c["genesis"]  # a joiner's config: setup without --create-channel drops it
+            else:
+                c["genesis"]["salt"] = salt
+            with open(os.path.join(h, "sequencer_config.json"), "w") as f:
+                json.dump(c, f)
+            return h
+        self.assertEqual(zl('zl_home_genesis_salt "$1"', home("65" * 32))[1].strip(), "65" * 32)
+        # a home whose config has no genesis (a joiner's: setup without --create-channel drops it) prints nothing
+        self.assertEqual(zl('zl_home_genesis_salt "$1"', home(None))[1].strip(), "")
+        self.assertEqual(zl('zl_home_genesis_salt "$1"', os.path.join(self.d, "missing"))[1].strip(), "")
+        with open(os.path.join(home("65" * 32), "sequencer_config.json")) as f:
+            broken = f.read() + "{"
+        with open(os.path.join(self.d, "home", "sequencer_config.json"), "w") as f:
+            f.write(broken)
+        self.assertEqual(zl('zl_home_genesis_salt "$1"', os.path.join(self.d, "home"))[1].strip(), "")
+
+    def test_zone_id(self):
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+        import threading
+        replies = {}
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_POST(self):
+                body = self.rfile.read(int(self.headers.get("content-length", 0)))
+                if b"getZoneId" in body and self.path == "/jsonrpc":
+                    out = b'{"jsonrpc":"2.0","id":1,"result":"' + replies["zone"].encode() + b'"}'
+                    self.send_response(200)
+                    self.send_header("content-type", "application/json")
+                    self.send_header("content-length", str(len(out)))
+                    self.end_headers()
+                    self.wfile.write(out)
+                else:
+                    self.send_response(404)
+                    self.send_header("content-length", "0")
+                    self.end_headers()
+
+            def log_message(self, *args):
+                pass
+
+        server = HTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            url = f"http://127.0.0.1:{server.server_port}/jsonrpc"
+            replies["zone"] = "ab" * 32
+            self.assertEqual(zl('zl_zone_id "$1"', url)[1].strip(), "ab" * 32)
+            replies["zone"] = "00" * 32
+            self.assertEqual(zl('zl_zone_id "$1"', url)[1].strip(), "00" * 32)
+            # an endpoint that answers nothing, or not the method: empty, never a failure of the script
+            self.assertEqual(zl('zl_zone_id "$1"', "http://127.0.0.1:1/jsonrpc")[1].strip(), "")
+            self.assertEqual(zl('zl_zone_id "$1"', f"http://127.0.0.1:{server.server_port}/nope")[1].strip(), "")
+        finally:
+            server.shutdown()
 
 
 if __name__ == "__main__":

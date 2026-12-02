@@ -4,8 +4,10 @@
 # With real proofs (a GPU, RISC Zero's Groth16 verifier): scripts/privacy/real.sh, docs/privacy/real/.
 #
 #   scripts/privacy/run.sh [OUT_DIR]        # from anywhere; OUT_DIR defaults to the published copy of the LEZ tag
-#                                           # lez/ is selected on: docs/privacy/generated-v0.4.0 on v0.4.0
-#                                           # (lez/scripts/lez-select.sh), docs/privacy/generated on the release candidates
+#                                           # lez/ is selected on: docs/privacy/generated-v0.4.0 on v0.4.0,
+#                                           # docs/privacy/generated-v0.4.1 on v0.4.1 (lez/scripts/lez-select.sh;
+#                                           # the first v0.4.1 run creates it), docs/privacy/generated on the
+#                                           # release candidates
 #
 # Needs what lez/ and vault/ need (RISC0_HOME for lez/, Foundry; vault/script/privacy-half.sh installs vault/lib where
 # it is absent). The raw
@@ -19,7 +21,13 @@ if [ -n "${FERRATA_PRIVACY_SHAPE:-}" ] && [ "$FERRATA_PRIVACY_SHAPE" != bare ] &
   exit 2
 fi
 tables="$root/docs/privacy/generated"
-if [ "$("$root/lez/scripts/lez-select.sh" --show)" = v0.4.0 ]; then tables="$root/docs/privacy/generated-v0.4.0"; fi
+case "$("$root/lez/scripts/lez-select.sh" --show)" in
+  v0.4.0) tables="$root/docs/privacy/generated-v0.4.0" ;;
+  # v0.4.1 changes no transaction layout (LEZ #1165 keys the note keystream by the commitment, #1168 binds
+  # signatures to the zone: values, not shapes), so the suite runs unchanged; its tables differ from v0.4.0's
+  # (every ciphertext and signature), so it publishes to a copy of its own, which the first run creates.
+  v0.4.1) tables="$root/docs/privacy/generated-v0.4.1" ;;
+esac
 out="${1:-$tables}"
 rm -f "$FERRATA_PRIVACY_DIR"/{lez.json,scenario.json,truth.json,eth.jsonl}
 (cd "$root/lez" && RISC0_DEV_MODE=1 cargo test -p harness --locked --test privacy_suite -- --nocapture)

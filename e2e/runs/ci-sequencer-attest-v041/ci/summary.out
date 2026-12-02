@@ -1,0 +1,32 @@
+# CI: attestation against a LEZ sequencer in standalone mode, on fresh Sepolia data
+
+RFP-021 Supportability #2 (job `sequencer-attest` of `.github/workflows/sequencer.yml`, script
+`scripts/ci/sequencer-attest.sh`): LEZ v0.4.1's `sequencer_service` built with its `standalone` feature (its mock
+Bedrock actor; no Logos Blockchain node), blocks every 3 s, `RISC0_DEV_MODE` unset; the Ethereum side is
+Sepolia, read from public endpoints when the run started.
+
+| | |
+|---|---|
+| checkpoint | Sepolia slot 11698208 (2026-12-01T08:01:36Z, period 1428, Gloas layout), block root `0xc6ddb75d66280d88bf147a3558a2118fd438c728df52692175ba572262bc804f`, the second provider's; Init valid until 2026-12-17T00:52:48Z |
+| freshness | checked at 2026-12-01T15:24:06Z: the finalized block 822 s old, the bootstrap 26550 s old (bounds 7200 and 115200 s) |
+| period updates | 1428 (finalized slot 11698208; advanced False, adopted True) |
+| finality update | finalizes slot 11700352 (2026-12-01T15:10:24Z), root `0x6f54bc409e58cb1f613cad36a69d94f3c23f6242f3039366f0ea64051ae1738e` (the second provider's), signature slot 11700417, 485/512 signers |
+| its execution block | 12250979, hash `0x8bec995454b19f57caa2b66d5bf5e02d08cdc1dcd9f3f73999b586a9bb2c2081` |
+| storage fact | `0x1c7d4b196cb0c7b01d743fbc6116a902379c7238` slot `0x000000000000000000000000000000000000000000000000000000000000000b` = `0x0000000000000000000000000000000000000000000000009512c8a7a8502601` (Sepolia USDC `totalSupply_`, equal to `totalSupply()` at the block) |
+| log fact | ERC-20 Transfer, tx 15 log 0: token `0x94220c1c340336527c719bcf06067ca7769ac185`, from `0x0000000000000000000000000000000000000000` to `0xae7ee5969fd2c95f8ecbf8b98028f6fa3eb63734`, amount 6000000000000000 |
+
+| phase | sent | applied | refused (exit code) | reverted | other |
+|---|---:|---:|---:|---:|---:|
+| deploy | 20 | 20 | 0 | 0 | 0 |
+| fresh-follow | 11 | 11 | 0 | 0 | 0 |
+| fresh-scenarios | 41 | 23 | 16 | 2 | 0 |
+| fresh-consume | 17 | 12 | 5 | 0 | 0 |
+| fresh-private | 2 | 2 | 0 | 0 | 0 |
+
+- phases: `info deploy fresh-follow fresh-scenarios fresh-consume fresh-private export`
+- outcome: every phase ran to its end (the check step asserts each outcome)
+- records: `records/` (run.tsv the manifest, summary.txt, chain.tsv, blocks.borsh, programs.tsv, instances.tsv,
+  environment.md, logs/, private/), `fresh/` (the fetched data, each directory pinned by its SHA256SUMS; check.json,
+  fetch.log), `sequencer-attest.log`
+
+

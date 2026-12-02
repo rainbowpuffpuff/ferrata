@@ -1,0 +1,53 @@
+{
+  "attestations": [
+    {
+      "attestation_key": "39d5ffac4d5e9b8b93dbd552316d409cbd9ab06b669ce89e2e4c5793994e625d",
+      "channel_key": "4d5a2a28cd75c1f2a9e96e9a2558c9fbd18041dee124325d8cab3042101c8479",
+      "tip_id": 107
+    },
+    {
+      "attestation_key": "eda37c50365dfbe82d5be8b4deacb8a7c0d7ab00bcbbd1d6d89e5baf7e39aa70",
+      "channel_key": "6b45fe698a819dc0360672f8492c5f67807daa576a0da139375c4b3dae3c2afb",
+      "tip_id": 107
+    },
+    {
+      "attestation_key": "0ef022d03db78a55fe3deb9e41f23d3e9c85f6485bdc01339698030a698d76c9",
+      "channel_key": "1a074e4376b7700e5bc526ccad66a60469948484b1edf745fbd4f6b40342110a",
+      "tip_id": 27
+    }
+  ],
+  "block_bytes": 802702,
+  "blocks": 82,
+  "blocks_to_t": 82,
+  "config_tip_hash": "92225d617059518d5c3dbb65da3ee796b043bc753b97d33a29bef20d6e5562ee",
+  "deployment": {
+    "channel_id": "0101010101010101010101010101010101010101010101010101010101010101",
+    "evm_chain_id": "0000000000000000000000000000000000000000000000000000000000aa36a7",
+    "lez_config_id": "40d5b398b3e4bc7f21aba01c0cb18a2e7e290d1268d887bdbd4869cd80ff7030",
+    "vault": "0xe9bd0e958697fe8aa6633dfed2b8d0234f69d04c"
+  },
+  "description": "must be refused: 2 real attestations and an earlier round's real attestation by another accredited key, of tip 27 (older than T = 107)",
+  "expect_refusal": "Core(NotADescendant { tip_id: 27 })",
+  "input_bytes": 805644,
+  "keys": [
+    "4d5a2a28cd75c1f2a9e96e9a2558c9fbd18041dee124325d8cab3042101c8479",
+    "1a074e4376b7700e5bc526ccad66a60469948484b1edf745fbd4f6b40342110a",
+    "5b6cc548cb8b7266a7a3a1d8b84920ae67fa74ae5912d325d8ea483a4ed571d1",
+    "6b45fe698a819dc0360672f8492c5f67807daa576a0da139375c4b3dae3c2afb"
+  ],
+  "kind": "checkpoint-b",
+  "n": 4,
+  "n_min": 4,
+  "name": "zone-25-107-refuse-stale-tip",
+  "native": "refused: Core(NotADescendant { tip_id: 27 })",
+  "parent_state": "d5a4fe69399d3b5481ddafd43b120858ed687787e3fa791c9821e7654c1ad465",
+  "parent_tip_hash": "e832adcd674983c9d7c0770cd783cf73620abc4af39ea6c52fc46f9f684aa4c6",
+  "parent_tip_id": 25,
+  "posting_timeframe": 60,
+  "segments": 0,
+  "t": 3,
+  "t_min": 3,
+  "tip": 107,
+  "tip_hash": "618bb0daf01acb20c5dc5648da7853c6dd53c13d1845ba6ed912fee505530cce",
+  "transactions": 180
+}
