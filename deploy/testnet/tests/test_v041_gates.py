@@ -331,7 +331,7 @@ class HostBinaries(Temporary):
         self.assertIn("no LEZ v0.4.1 clients' build record is committed", g["host-binaries"][1])
         self.assertIn("ferrata is not a recorded v0.4.1 build", g["host-binaries"][1])
         # a staged ferrata that a v0.4.0 record does name: said so, not silently unmatched
-        record = t / "cli/results/v040-box-builds-4/SHA256SUMS"
+        record = t / "cli/results/v040-box-builds-5/SHA256SUMS"
         record.parent.mkdir(parents=True)
         record.write_text(self.sha(art / "ferrata") + "  ./tools-v040/ferrata\n")
         _, g = self.gates(t, "--only", "host-binaries", "--art", str(art))
@@ -414,7 +414,7 @@ class HostBinaries(Temporary):
 
     def test_a_superseded_records_binaries_are_refused(self):
         """Binaries the first record names, with a later record naming other builds: the gate takes the last record
-        alone (as the v0.4.0 gate takes v040-box-builds-4), so they are not recorded v0.4.1 builds."""
+        alone (as the v0.4.0 gate takes v040-box-builds-5), so they are not recorded v0.4.1 builds."""
         t = self.tree()
         art = self.stand_ins(self.d / "art")
         self.record(t, art)

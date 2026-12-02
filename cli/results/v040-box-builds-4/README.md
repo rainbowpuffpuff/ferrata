@@ -1,8 +1,13 @@
 # The clients' v0.4.0 builds from `9ee0aabd` (30 Nov 2026), for the host gate and the live round trip
 
+Superseded by [`v040-box-builds-5`](../v040-box-builds-5/README.md) (built and tested at `64a93fdc`, with the relayer's
+fixes of internal review C-18 to C-22 and the attestation monitor's): the host gate, `provision.sh fetch` and the
+runbooks name that record now; this one stays as history (`9ee0aabd` is `75d3b6a4` since the history rewrite of 30
+November 2026, `docs/history-map.tsv`).
+
 The builds the host gate (`deploy/testnet/v040-gates.py`, `HOST_RECORDS`), `provision.sh fetch`, the redeploy runbook
-(`deploy/testnet/V040-REDEPLOY.md`) and the live round trip (`deploy/testnet/V040-LIVE-ROUNDTRIP.md`) name. They
-replace [`v040-box-builds-3`](../v040-box-builds-3/README.md) there, which stays as history: it was built at
+(`deploy/testnet/V040-REDEPLOY.md`) and the live round trip (`deploy/testnet/V040-LIVE-ROUNDTRIP.md`) named until then.
+They replaced [`v040-box-builds-3`](../v040-box-builds-3/README.md) there, which stays as history: it was built at
 `e93fe010`, before the relayer's and `ferrata`'s fixes of internal review C-3, C-7 and C-8 (merged from
 `lez-040-sec`), among them C-8, `ferrata`'s chain pin (the chain id required, checked before each send and signed into
 it), so the host gate refuses its `ferrata` (`chain_pin_problem`). The same seven tools, built from a tree that has
@@ -77,7 +82,8 @@ prints `PASS host-binaries` (30 November, at the commit that adds this record).
 
 The record's own metadata without the binaries, through the gate's same predicates (steps, archive digest, script,
 C-8, the release-journal test; the three lists of sha256s equal): `python3 -I scripts/verify.py
-v040-client-build-record` (in `verify.py --all`, CI's `verify` job; its tamper tests in `scripts/test_verify.py`).
+v040-client-build-record` (in `verify.py --all`, CI's `verify` job; its tamper tests in `scripts/test_verify.py`), until
+build-5 replaced this record there; the check now reads build-5's, and the gate's C-18 to C-22 check refuses this one.
 
 Not shown here: `ferrata release --input-out` run end to end with this binary (that needs a zone holding a burn and a
 vault with an accepted checkpoint; the call is held in place by `scripts/test_verify_lez040_clients.py`'s

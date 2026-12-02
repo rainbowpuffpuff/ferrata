@@ -25,7 +25,7 @@ The exit status is 0 only when every gate passes; the network must not be moved 
                    logs/steps.txt shows each of its build steps exiting 0, then ALL PASSED, its logs/info.log records the
                    archive it built as `git archive` of its commit (the header's commit and the sha256) and the committed
                    build.sh as the script that ran, its build commit's source has internal review C-8 (ferrata's chain
-                   pin), gasdrop.bin is gasdrop_31, and `ferrata keys` of the recorded build prints v0.4.0's typed
+                   pin), its library test session shows the relayer's C-18 to C-22 tests passing, gasdrop.bin is gasdrop_31, and `ferrata keys` of the recorded build prints v0.4.0's typed
                    initial key (§3.8). Of these
                    the host gets ferrata, ferrata-gasdrop, seqnet-fund and gasdrop.bin from them (deploy.sh bundle's
                    ART_DIR, provision.sh fetch); it builds its own ferrata-day1, ferrata-updater and attest-monitor from
@@ -452,11 +452,12 @@ def loader_cap_problems(root, a):
 
 
 # Committed records of the v0.4.0 host binaries' builds (sha256sum format, by file name): each staged binary must be one
-# of them. cli/results/v040-box-builds-4 is the clients' (built at 9ee0aabd, which has f06af1af and internal review
-# C-8); not -3 (built at e93fe010, before C-8, so chain_pin_problem refuses it), -2 (built at 9917e26c, before the
-# release-journal test compared the rc3 build's bytes) or -1 (its ferrata writes no release journal);
+# of them. cli/results/v040-box-builds-5 is the clients' (built at 64a93fdc, which has f06af1af, internal review C-8 and
+# the relayer's C-18 to C-22); not -4 (built at 9ee0aabd, before C-18 to C-22, which relayer_fixes_problem refuses),
+# -3 (built at e93fe010, before C-8, so chain_pin_problem refuses it), -2 (built at 9917e26c,
+# before the release-journal test compared the rc3 build's bytes) or -1 (its ferrata writes no release journal);
 # lez/results/v0.4.0/host-binaries.sha256 the updater's and the day-one tool's.
-HOST_RECORDS = ("cli/results/v040-box-builds-4/SHA256SUMS", "lez/results/v0.4.0/host-binaries.sha256")
+HOST_RECORDS = ("cli/results/v040-box-builds-5/SHA256SUMS", "lez/results/v0.4.0/host-binaries.sha256")
 FERRATA_BUILD_RECORD = HOST_RECORDS[0]
 FERRATA_TEST_LOG = os.path.join(os.path.dirname(FERRATA_BUILD_RECORD), "logs/tests.log")
 RELEASE_JOURNAL_TEST = "flow::tests::a_release_input_gets_its_journal_beside_it_as_the_rc3_build_writes_it"
@@ -576,11 +577,11 @@ def release_journal_problem(root, ferrata_sha, notes=None, record=None):
 # immediately before each send and signs the transaction for that pinned chain. A clients record built from a tree
 # without it ships a ferrata that signs for whatever chain its endpoint answers. Its build commit's source (logs/info.log's
 # first line) must have these statements in these functions; like the release-journal check, the source decides, not
-# ancestry. v040-box-builds-3 was built at e93fe010, before C-8 (refused); v040-box-builds-4 at 9ee0aabd. Comments are left
+# ancestry. v040-box-builds-3 was built at e93fe010, before C-8 (refused); -4 at 9ee0aabd, -5 at 64a93fdc. Comments are left
 # out and whitespace is normalised before matching (a commented-out statement is refused, a rewrapped one accepted), and a
 # function under a #[cfg(...)] attribute is not taken. It is a guard against a stale record, not a Rust parser: code made
 # inert on purpose (a raw string, an unreachable statement, a nested function) is beyond it, as a record written whole by
-# hand is beyond this gate's other record checks (cli/results/v040-box-builds-4/README.md).
+# hand is beyond this gate's other record checks (cli/results/v040-box-builds-5/README.md).
 CHAIN_PIN_SOURCE = (
     ("cli/src/eth.rs", "send", ("require_chain(p, expected_chain_id).await?;",
                                 "let pending = p.send_transaction(tx.with_chain_id(expected_chain_id))")),
@@ -643,6 +644,45 @@ def chain_pin_problem(root, record=None):
         return (f"{os.path.dirname(record)} was built at {commit[:8]}, whose ferrata does not have "
                 f"internal review C-8 (the chain id required, checked before each send and signed into it; lez-040-sec): "
                 f"{'; '.join(missing)}; rebuild and record the clients from a tree that has it")
+    return None
+
+
+# Internal review C-18 to C-22 (the relayer's fixes of 30 November 2026, docs/security/internal-review-2026-11-27.md):
+# the clients' record must show, in its own library test session, every test the review names for each fix passing,
+# those its reviews of the fixes added too. The gate's other checks would pass a record built before them
+# (v040-box-builds-4, at 9ee0aabd, has C-8): this one refuses it. It sees tests by name, so a later change inside an
+# existing test's body (as C-19's review made) is not seen; like the release-journal check it reads the record's log,
+# which a record written whole by hand could fake: it is a guard against a stale record.
+RELAYER_FIX_TESTS = (
+    ("C-18", "relayerd::tests::a_release_is_booked_only_once_deep_and_one_reorganised_away_is_sent_again"),
+    ("C-18", "relayerd::tests::an_aged_job_whose_transaction_is_out_keeps_its_record_and_its_place"),
+    ("C-18", "relayerd::tests::the_confirmations_default_is_one_on_anvil_whatever_its_probe_does"),
+    ("C-19", "relayerd::tests::the_logos_route_asks_the_module_to_sign_the_priced_fee_fields"),
+    ("C-20", "relayer::tests::a_late_credit_of_a_drop_given_up_is_not_booked_to_the_next_drop"),
+    ("C-21", "relayerd::tests::a_request_to_a_silent_endpoint_fails_by_the_rpc_timeout"),
+    ("C-21", "relayerd::tests::a_receipt_request_never_answered_holds_no_round_and_keeps_the_record"),
+    ("C-21", "relayerd::tests::a_silent_endpoint_does_not_hold_the_start_past_the_startup_wait"),
+    ("C-21", "relayerd::tests::a_finalisation_is_looked_for_in_bounded_ranges"),
+    ("C-22", "relayerd::tests::a_missing_anvil_fails_the_real_node_tests_unless_they_are_skipped_explicitly"),
+)
+
+
+def relayer_fixes_problem(root):
+    """Whether the clients' build record's library test session shows the relayer's C-18 to C-22 tests passing."""
+    try:
+        log = read(root, FERRATA_TEST_LOG)
+    except FileNotFoundError:
+        log = ""
+    session = re.search(r"^\s*Running unittests src/lib\.rs[^\n]*\n(.*?)(?=^\s*Running |\Z)", log, re.M | re.S)
+    body = session.group(1) if session else ""
+    results = re.findall(r"^test result: .*$", body, re.M)   # the session's own verdict is its last result line
+    passed = results and re.match(r"test result: ok\. [1-9][0-9]* passed; 0 failed;", results[-1])
+    missing = [f"{fix} {name}" for fix, name in RELAYER_FIX_TESTS
+               if not re.search(rf"^test {re.escape(name)} \.\.\. ok\s*$", body, re.M)]
+    if missing or not passed:
+        return (f"{FERRATA_TEST_LOG} does not show the relayer's fixes of internal review C-18 to C-22 tested and "
+                f"passing in its library session ({'; '.join(missing) or 'the session did not pass'}): rebuild and record "
+                "the clients from a tree that has them")
     return None
 
 
@@ -844,7 +884,8 @@ def gate_host_binaries(root, a):
             problems.append(f"no committed build record names {b} ({', '.join(HOST_RECORDS)})")
         elif sha256(path) not in records[b]:
             problems.append(f"{b} is not a recorded v0.4.0 build (its sha256 is in no record)")
-    for why in (build_steps_problem(root), build_archive_problem(root), build_script_problem(root), chain_pin_problem(root)):
+    for why in (build_steps_problem(root), build_archive_problem(root), build_script_problem(root), chain_pin_problem(root),
+                relayer_fixes_problem(root)):
         if why:
             problems.append(why)
     guest = os.path.join(a.art, "gasdrop.bin")
@@ -1428,7 +1469,7 @@ def v041_client_records(root):
 
 def v041_host_records(root):
     """binary name -> set of recorded sha256, from the LAST v0.4.1 clients' record only (a later build supersedes an
-    earlier one, as the v0.4.0 gate takes v040-box-builds-4 alone: v041-box-builds-1 predates the zone pin in LEZ's
+    earlier one, as the v0.4.0 gate takes v040-box-builds-5 alone: v041-box-builds-1 predates the zone pin in LEZ's
     wallet config that -2 has) and, for ferrata-day1 and ferrata-updater, from lez/results/v0.4.1/host-binaries.sha256
     only the sha256s that record's own logs/info.log names (the file holds every build's)."""
     out = {}
@@ -1452,15 +1493,15 @@ def gate_host_binaries_041(root, a):
     """The v0.4.1 form: the staged binaries must be builds a committed v0.4.1 record names, and (once the redeploy
     has made a clients' record) that record's own checks — its steps (V041_BUILD_STEPS, its script's own: the host
     binaries' `hosts` among them), its archive's commit, its build.sh, internal review C-8 and the release-journal
-    test, exactly as the v0.4.0 gate reads v040-box-builds-4 — must pass on it. Without a clients' record the gate
+    test, exactly as the v0.4.0 gate reads v040-box-builds-5 — must pass on it. Without a clients' record the gate
     FAILs (or is NOT CHECKED without --art) naming what is missing; a v0.4.0 record never stands for v0.4.1's
     builds."""
     records = v041_host_records(root)
-    # by the record's number (v041-box-builds-10 after -9), the last of several taken, as the v0.4.0 gate takes -4
+    # by the record's number (v041-box-builds-10 after -9), the last of several taken, as the v0.4.0 gate takes -5
     clients = v041_client_records(root)   # by number: the last is the one the record checks run on
     missing = ("no LEZ v0.4.1 clients' build record is committed (" + ", ".join(V041_HOST_RECORDS) + "): build the "
                "clients with LEZ v0.4.1 selected and record their build as the v0.4.0 redeploy's were "
-               "(cli/results/v040-box-builds-4/README.md); a v0.4.0 record cannot stand for v0.4.1's builds")
+               "(cli/results/v040-box-builds-5/README.md); a v0.4.0 record cannot stand for v0.4.1's builds")
     if not a.art:   # the record's absence named too, when it is absent
         return "NOT CHECKED", "give --art DIR (the v0.4.1 host binaries)" + (
             "; " + missing if not clients else f" (the record: {os.path.relpath(clients[-1], root)})")
@@ -1494,7 +1535,7 @@ def gate_host_binaries_041(root, a):
             if RELEASE_META_LINE not in f.read():
                 problems.append("ferrata writes no release journal beside --input-out (a build before fce182ac): the "
                                 "round trip's release would stop")
-    if clients:   # the last of several records, as the v0.4.0 gate takes v040-box-builds-4 of -1..4
+    if clients:   # the last of several records, as the v0.4.0 gate takes v040-box-builds-5 of -1..5
         record = os.path.relpath(clients[-1], root)
         for why in (build_steps_problem(root, record, V041_BUILD_STEPS), build_archive_problem(root, record),
                     build_script_problem(root, record), chain_pin_problem(root, record)):

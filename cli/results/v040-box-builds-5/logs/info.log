@@ -1,0 +1,24 @@
+commit 64a93fdcf5b66576643487ddbba1da5568ddacc2
+src.tar sha256 5f310602cbd7068bb4990728f4943b1768ddfce33c73b1e68236549a5fce8277 (git get-tar-commit-id: 64a93fdcf5b66576643487ddbba1da5568ddacc2)
+build.sh sha256 9cddff0188bbf7522b5b2fc0fa4fd774d33176a2bb15515ad9b143699d6962df
+scrub deny rule: not set
+cargo 1.98.1 (797e8a9bc 2026-08-05)
+rustc 1.98.1 (48a229cea 2026-09-01)
+1.98.1-x86_64-unknown-linux-gnu (overridden by '<src>/cli/rust-toolchain.toml')
+monitor/attest: rustc 1.98.1 (48a229cea 2026-09-01), 1.98.1-x86_64-unknown-linux-gnu (default)
+LEZ v0.4.0 a255b42c0fc80d1cb219454a3a1f5ec3b5d92115
+libclang: clang-libs-23.1.6-1.fc45.x86_64 (LIBCLANG_PATH /usr/lib64)
+anvil: anvil Version: 1.3.6-v1.3.6
+environment (names): CARGO_BUILD_JOBS CARGO_HOME CARGO_INCREMENTAL CARGO_TERM_COLOR HOME LIBCLANG_PATH PATH PWD RAYON_NUM_THREADS RUSTUP_HOME SHLVL TMPDIR TOOLS
+CARGO_BUILD_JOBS 8, nice 19
+Linux 7.3.4-300.fc45.x86_64 x86_64
+ldd (GNU libc) 2.44
+20 threads
+git version 2.56.1
+b495a45bb4dcb4192ff656b36d236411f7a0886149df49129ae3997d55b777b2  ./attest-monitor
+da862b030f9dbc62c90b119fb5ba756cf0438b27dbc1f999f23e044ea915d2ee  ./ferrata
+62e902b4522e68bdd0b7cded42a80cd415f0fdd724b0e62442f09d2c06004812  ./ferrata-gasdrop
+b21ba0b7b6be9eed04fee84fa1435bac401400fbf1980fb89d90828e44cce082  ./ferrata-relayer
+644ec442fdbc0c465b40a91884c33bac7e884daa50f8d3eeea64c29942219b5b  ./seqnet-chain
+c2c3ead85b2766e7ea31988b21a35383d4e6dd614298bf966cd7c2730c0cc9d4  ./seqnet-fund
+f71346fa94afafb76545755759cf1babaf703a6be0f15ee0d3164964591f86c2  ./seqnet-txs

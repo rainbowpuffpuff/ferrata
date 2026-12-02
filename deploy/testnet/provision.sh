@@ -101,7 +101,7 @@ toolchain() {
 # install_host_art TGZ: ferrata, ferrata-gasdrop and seqnet-fund to $OPT/bin, gasdrop.bin to $OPT/programs. The tarball
 # must hold exactly those four and their SHA256SUMS, all regular files (checked before any is read); each file must
 # match its own SHA256SUMS line, each binary a line of its own name in this tree's committed build records of the
-# selected tag — v0.4.0's (cli/results/v040-box-builds-4/SHA256SUMS, lez/results/v0.4.0/host-binaries.sha256) or
+# selected tag — v0.4.0's (cli/results/v040-box-builds-5/SHA256SUMS, lez/results/v0.4.0/host-binaries.sha256) or
 # v0.4.1's (cli/results/v041-box-builds-*/SHA256SUMS, lez/results/v0.4.1/host-binaries.sha256), the records
 # v040-gates.py's host-binaries gate holds them to, never the other tag's — and gasdrop.bin docs/image-ids.md's
 # gasdrop_31 row. Nothing is installed unless every check passes.
@@ -112,7 +112,7 @@ install_host_art() {
   if [ "${LEZ_TAG:-}" = v0.4.1 ]; then
     label=v0.4.1
     # v0.4.1's own record, as the gate's --tag v0.4.1 mode reads it: the LAST clients' record by number (a later build
-    # supersedes an earlier one, as v0.4.0's path names v040-box-builds-4 alone; the three tools installed here are
+    # supersedes an earlier one, as v0.4.0's path names v040-box-builds-5 alone; the three tools installed here are
     # its). v0.4.0's are builds against LEZ v0.4.0, not a v0.4.1 host's, and rc3 has none at all: until a v0.4.1
     # record is committed in this tree, refuse naming it before anything is unpacked, never falling back to v0.4.0's.
     local last="" lastn=-1 n
@@ -138,7 +138,7 @@ install_host_art() {
       || { refuse "$f does not match its SHA256SUMS line"; return 1; }
   done
   if [ "${LEZ_TAG:-}" != v0.4.1 ]; then   # v0.4.0's records, where v0.4.0's path always read them
-    for r in "$SRC/ferrata/cli/results/v040-box-builds-4/SHA256SUMS" "$SRC/ferrata/lez/results/v0.4.0/host-binaries.sha256"; do
+    for r in "$SRC/ferrata/cli/results/v040-box-builds-5/SHA256SUMS" "$SRC/ferrata/lez/results/v0.4.0/host-binaries.sha256"; do
       if [ -f "$r" ]; then recs+=("$r"); fi
     done
     [ "${#recs[@]}" -gt 0 ] || { refuse "no committed v0.4.0 build record in this tree"; return 1; }

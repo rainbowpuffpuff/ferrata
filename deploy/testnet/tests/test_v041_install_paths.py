@@ -507,7 +507,7 @@ class HostArt(Temporary):
         # reads them (its else branch), each naming the binaries its side built
         clients = src / "ferrata/cli/results/v041-box-builds-1/SHA256SUMS"
         hosts = src / "ferrata/lez/results/v0.4.1/host-binaries.sha256"
-        v040 = src / "ferrata/cli/results/v040-box-builds-4/SHA256SUMS"
+        v040 = src / "ferrata/cli/results/v040-box-builds-5/SHA256SUMS"
         v040hosts = src / "ferrata/lez/results/v0.4.0/host-binaries.sha256"
         if records == "v041":
             clients.parent.mkdir(parents=True, exist_ok=True)
@@ -565,7 +565,7 @@ class HostArt(Temporary):
 
     def test_v041_refuses_a_superseded_records_build(self):
         """Binaries an earlier v0.4.1 record names, when a later record names other builds of them: refused (the last
-        record alone counts, as v0.4.0's path names v040-box-builds-4 alone), not installed."""
+        record alone counts, as v0.4.0's path names v040-box-builds-5 alone), not installed."""
         r, err, installed = self.install_host_art("superseded")
         self.assertEqual(r.returncode, 1)
         self.assertIn("is not a committed v0.4.1 build of ferrata", err)

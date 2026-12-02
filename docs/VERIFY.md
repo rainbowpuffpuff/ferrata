@@ -140,10 +140,13 @@ The other current security changes have their own tests and documented residuals
 [`security/internal-review-2026-11-27.md`](security/internal-review-2026-11-27.md) §§1-4. Its reproduction commands
 include `relayerd::tests`, the monitor's nonce/chain/environment/timeout suites, `test-admin-security.sh`,
 `test-deploy-network.sh` and `test_bridge_keys.sh`. They cover the C-2 through C-8 fixes and their negative cases;
-C-2 and C-7 remain in part, and C-3's residual fee-field handling on the Logos send route is not represented as fixed.
-The clients' build record the host gate takes, `cli/results/v040-box-builds-4/` (at `9ee0aabd`, with C-8), ran 104
-library tests, two key and four version tests on v0.4.0 (`v040-client-build-record` re-checks its metadata);
-`v040-box-builds-3` (at `e93fe010`, before C-8) is kept as history and refused by the gate.
+C-2 and C-7 remain in part, and C-3's residual fee-field handling on the Logos send route was left open there (fixed
+since as C-19, with the relayer's C-18 to C-22 below).
+The clients' build record the host gate takes, `cli/results/v040-box-builds-5/` (at `64a93fdc`, with C-8 and the
+relayer's C-18 to C-22), ran 114 library tests (the relayer's real-node ones against a local anvil), two key and four
+version tests on v0.4.0, and the attestation monitor's 9 + 35 (`v040-client-build-record` re-checks its metadata);
+`v040-box-builds-4` (at `9ee0aabd`, before C-18 to C-22) and `v040-box-builds-3` (at `e93fe010`, before C-8) are kept
+as history, and the gate takes neither's builds.
 
 `lez040-ci-gates` applied ADR 0065 at `9652f97c` by selecting ci.yml's `8489a055` run and sequencer.yml's `e7583f49`
 run; the newest runs of record are GitHub's at `e267e2c7` (`port-v0.4.0/ci-e267e2c7/`, `ci-seq-e267e2c7/`). A later
