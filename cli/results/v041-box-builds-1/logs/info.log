@@ -1,0 +1,24 @@
+commit 6bd166a37f37b8d4fc9a44b779c2e52f00c6b23f
+src.tar sha256 d1918245368299373e71ad552c9ff13ec4276cf57a93c0c0b6c720468390a286 (git get-tar-commit-id: 6bd166a37f37b8d4fc9a44b779c2e52f00c6b23f)
+build.sh sha256 dd73ecb9ef76c7e0505907012cf9cf2fe5f836f6265d9f91c4784340dcc48965
+cargo 1.98.1 (797e8a9bc 2026-08-05)
+rustc 1.98.1 (48a229cea 2026-09-01)
+1.98.1-x86_64-unknown-linux-gnu (overridden by '<src>/cli/rust-toolchain.toml')
+monitor/attest: rustc 1.98.1 (48a229cea 2026-09-01), 1.98.1-x86_64-unknown-linux-gnu (default)
+LEZ v0.4.1 347821138182b9daf09b5a8472ef003d959f51b2
+libclang: clang-libs-23.1.6-1.fc45.x86_64 (LIBCLANG_PATH /usr/lib64)
+environment (names): CARGO_BUILD_JOBS CARGO_HOME CARGO_INCREMENTAL CARGO_TERM_COLOR HOME LIBCLANG_PATH PATH PWD RAYON_NUM_THREADS RUSTUP_HOME SHLVL TMPDIR TOOLS
+CARGO_BUILD_JOBS 8, nice 19
+Linux 7.3.4-300.fc45.x86_64 x86_64
+ldd (GNU libc) 2.44
+20 threads
+git version 2.56.1
+436b2bb86b757e5067b4ee1dcdc01d10928ad35930c26ed5e96bb4285e286201  ./attest-monitor
+aa02f8e27b3722fdadd6ff8811d00f8bfc16ab66e32e2c442bf3e7c0b3f93560  ./ferrata
+54a8936f20ffbe8708253c7a49e712d5d36cd33ce93f6c22f1eae256b7ea7cc6  ./ferrata-gasdrop
+4aec3a0c4d7708e5a1c01c9201c5af10eb7ea6a220976bbd26417a39eddc1f94  ./ferrata-relayer
+d2bb10a4bf8fe827cba3390c8d8a622278c3d11ed82d84e04110953dd0dcf15e  ./seqnet-chain
+4e339faa743ead2ffb7f45dca84b66a6837a96888af235f7f217425afa0a27c5  ./seqnet-fund
+078e878fbd569f74813559497caa1c67f40522a9fd14e13ccba9e1ca5efcb466  ./seqnet-txs
+bcbe7bda80b1f40e5bdcd0617fb67047e22a59b0c0041bfdfeca662c12d02d7f  ferrata-day1
+a0505cd0d2c6f5d3cc99a444ccbedac38e2b75faa7e657a7dfcbd7db527382bb  ferrata-updater

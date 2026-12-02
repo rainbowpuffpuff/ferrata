@@ -109,7 +109,7 @@ class ThisTree(Temporary):
         # each failure names what is missing, from the tree's records only
         self.assertIn("v0.4.1 is a selector tag", g["selector"][1])
         self.assertIn("15 LEZ programs", g["guest-records"][1])
-        self.assertIn("no LEZ v0.4.1 clients' build record is committed", g["host-binaries"][1])
+        self.assertIn("(the record: cli/results/v041-box-builds-1/SHA256SUMS)", g["host-binaries"][1])
         self.assertIn("vault/results/fork-rehearsal-v041-f1 (a record check, not a rerun)", g["post-f1-rehearsal"][1])
         self.assertNotIn("LEZ040_BRIDGES", g["post-f1-rehearsal"][1])    # the pairing itself passes
         self.assertIn("CI's check stage passes the v0.4.1 attest record", g["private-attest"][1])
@@ -306,9 +306,13 @@ class HostBinaries(Temporary):
         return rec
 
     def test_not_checked_without_art(self):
+        # this tree has the record (cli/results/v041-box-builds-1): named; a tree without one: its absence named
         _, g = self.gates(ROOT, "--only", "host-binaries")
         self.assertEqual(g["host-binaries"][0], "NOT CHECKED")
-        self.assertIn("give --art DIR (the v0.4.1 host binaries)", g["host-binaries"][1])
+        self.assertIn("give --art DIR (the v0.4.1 host binaries) (the record: cli/results/v041-box-builds-1/SHA256SUMS)",
+                      g["host-binaries"][1])
+        _, g = self.gates(self.tree(), "--only", "host-binaries")
+        self.assertEqual(g["host-binaries"][0], "NOT CHECKED")
         self.assertIn("no LEZ v0.4.1 clients' build record is committed", g["host-binaries"][1])
 
     def test_a_v040_record_never_stands_for_v041(self):

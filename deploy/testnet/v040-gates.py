@@ -1444,8 +1444,9 @@ def gate_host_binaries_041(root, a):
     missing = ("no LEZ v0.4.1 clients' build record is committed (" + ", ".join(V041_HOST_RECORDS) + "): build the "
                "clients with LEZ v0.4.1 selected and record their build as the v0.4.0 redeploy's were "
                "(cli/results/v040-box-builds-4/README.md); a v0.4.0 record cannot stand for v0.4.1's builds")
-    if not a.art:
-        return "NOT CHECKED", "give --art DIR (the v0.4.1 host binaries); " + missing
+    if not a.art:   # the record's absence named too, when it is absent
+        return "NOT CHECKED", "give --art DIR (the v0.4.1 host binaries)" + (
+            "; " + missing if not clients else f" (the record: {os.path.relpath(clients[-1], root)})")
     problems = [missing] if not records else []
     if records and not clients:   # the host binaries' record alone runs none of the record checks below: not enough
         problems.append("no LEZ v0.4.1 clients' build record (" + V041_HOST_RECORDS[0] + "): the build's own checks "
