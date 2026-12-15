@@ -1,0 +1,4 @@
+ba7879badc8a07bf14ae4933d92eddf7d3217f84084f7a1d0980d80d4076d80a  ferrata_bridge_module/logos-ferrata_bridge_module-module-lib.lgx
+532b89a81af73db4fcb4ac2875fbd2fcb1a1ae275bfbe32ddb6dfec1fd0c5b2d  lez_core-pr/logos-lez_core-module-lib.lgx
+669efff5700b79dae6974c59e1fa2273b8d47a62241c00edf13de8469c7b156d  lez_core-main/logos-lez_core-module-lib.lgx
+logosctl version pre-release-66d098d

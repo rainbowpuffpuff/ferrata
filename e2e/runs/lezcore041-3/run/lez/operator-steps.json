@@ -1,0 +1,28 @@
+{
+  "blocks": {
+    "from": 21,
+    "to": 35
+  },
+  "configId": "0xda5e5d12ae58bb7f41ef4edbb7304b31e2a9f8a33be174a05314a03c6770c4ef",
+  "vault": "0x67ac447386f2ea14ef2fbf55ef33ce1d8f386516",
+  "steps": [
+    {
+      "step": "bridge Init (pairing: configId in the vault's slot 2)",
+      "status": "applied",
+      "block": "33",
+      "tx_hash": "da852624ef66b21feb92fe449722016eed86235e8423df10989269748171bf64"
+    },
+    {
+      "step": "bridge Register ETH (registry entry, schedules 0 and 1, leaf count)",
+      "status": "applied",
+      "block": "34",
+      "tx_hash": "4142005461c26c333b9599b9ee953fc6951040c42a8d3d0e571f1d026b6dd9f8"
+    },
+    {
+      "step": "bridge ImportRoot n=1 (stage 1, block 12345091)",
+      "status": "applied",
+      "block": "35",
+      "tx_hash": "72b1c9aa6e11b7147b3cac62da4fa311ae5fd22e8cc13c0ba45f0b48519a7582"
+    }
+  ]
+}

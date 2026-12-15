@@ -5,10 +5,11 @@
 # scripts/ci/sequencer-roundtrip-hook.sh's own steps: its lines up to the user's deposit run here unchanged. Then the
 # user's steps in e2e/seqnet/hook-lezcore.sh's order, through ferrata_bridge_module (LEZ v0.4.1, feature lez-041) and
 # lez_core loaded in one headless Logos Core (logosctl), every call of the module recorded (lezcore/calls.jsonl):
-#   Logos Core        seqnet-chain (the chain service: Ethereum, the zone's history, the plain path kept beside), then
-#                     a Logos Core with the module and lez_core at upstream main (as merged) for the probe, and the
-#                     run's Logos Core with the module and lez_core at the pull request's commit
-#   probe             what each lez_core answers for the bridge program's configuration PDA as `public_pda`
+#   chain service     seqnet-chain (Ethereum, the zone's history, the plain path kept beside), and the packages' SHA-256
+#   Logos Core, probe a Logos Core with the module and lez_core at upstream main (as merged), then the run's Logos Core
+#                     with the module and lez_core at the pull request's commit: main's must refuse the bridge program's
+#                     configuration PDA as an unknown kind `public_pda`, the pull request's must take the entry and stop
+#                     at the wallet, which is not open yet
 #   deposit           the module's deposit of 0.001 ETH to the user's private account /0 (through the chain service)
 #   operator import   the CI hook's: crown-driver crown-b --operator-only (Init, Register ETH, ImportRoot n=1)
 #   fees              seqnet-fund: native LEZ for the user's private account /0 (e2e/seqnet/ops.sh fund's stand-in for
@@ -16,9 +17,11 @@
 #   claim             the module's private claim of leaf 0: lez_core's send_generic_private_transaction_with_accounts
 #                     with the private account (`private_owned`) and the bridge program's PDAs (`public_pda`), executed
 #                     and proven by LEZ's wallet inside Logos Core, verified and applied by the sequencer
-#   claim again       the same claim: refused (the deposit's nullifier is spent)
+#   claim again       the same claim: refused because the deposit is claimed, the holding unchanged
 #   burn              the module's private burn of the holding to a fresh Ethereum address, the same way
-#   report            lez_core's report: every read beside the chain service's, every send
+#   report            lez_core's report: every read beside the chain service's (none may differ), every send
+# The `secrets` in lez_core's send replies (the transactions' shared secrets) are replaced before a reply is recorded;
+# the last step fails if one is found anywhere in the records.
 # Proofs: real throughout (RISC0_DEV_MODE unset; the sequencer verifies; r0vm 3.1.0, the bundle's, on PATH).
 # Inputs, from run.sh: LEZCORE_LOGOSCTL (logosctl), LEZCORE_MODULE_LGX, LEZCORE_PR_LGX, LEZCORE_MAIN_LGX (directories
 # holding the module's, the pull request's and upstream main's .lgx), LEZCORE_SOCKETS (a short directory: Logos Core's
@@ -59,8 +62,8 @@ lezcore_finish() {
 # Logos Core and the chain service stop first: the after-clients take the chain service's port.
 trap 'lezcore_finish; cleanup' EXIT
 
-# ---- Logos Core ----------------------------------------------------------------------------------------------------
-begin "Logos Core: ferrata_bridge_module and lez_core"
+# ---- the chain service ---------------------------------------------------------------------------------------------
+begin "chain service (seqnet-chain), and the packages"
 U="$W/user"; mkdir -p "$U"
 printf '%s\n' "$PHRASE" > "$U/seed.txt"; printf 'ci-user\n' > "$U/lez.pass"; printf 'ci-depositor\n' > "$U/eth.pass"
 chmod 600 "$U/seed.txt" "$U/lez.pass" "$U/eth.pass"
@@ -77,11 +80,12 @@ mkdir -p "$W/chain-inbox"
   --relayer-state "$W/chain-relayer" --relayer-inbox "$W/chain-inbox" --mock "$MOCK" --prover "$DEPLOYER" \
   --release-image-id "$REL_ID" --log "$W/chain-calls.raw.jsonl" --proofs real > "$W/seqnet-chain.log" 2>&1 &
 CHAIN_PID=$!
+chain_up=""
 for _ in $(seq 120); do
-  curl -fsS -m 2 -d '{"method":"module.info","params":{}}' "$CHAIN_URL" > /dev/null 2>&1 && break
+  curl -fsS -m 2 -d '{"method":"module.info","params":{}}' "$CHAIN_URL" > /dev/null 2>&1 && { chain_up=1; break; }
   kill -0 "$CHAIN_PID" 2>/dev/null || break; sleep 1
 done
-kill -0 "$CHAIN_PID" 2>/dev/null || { tail -n 20 "$W/seqnet-chain.log"; die "seqnet-chain did not start"; }
+[ -n "$chain_up" ] || { tail -n 20 "$W/seqnet-chain.log"; die "seqnet-chain did not answer module.info"; }
 core_start() { # DIR: a daemon with its own configuration directory; lez_core proves in its module process
   mkdir -p "$1.home"
   env -u RISC0_DEV_MODE RISC0_SERVER_PATH="$R0VM" PATH="$(dirname "$R0VM"):$PATH" \
@@ -90,6 +94,15 @@ core_start() { # DIR: a daemon with its own configuration directory; lez_core pr
 }
 S=""
 ctl() { TMPDIR="$LT" "$LOGOSCTL" --config-dir "$S" "$@"; }
+# scrub: a reply with the values of every `secrets` replaced; the values themselves go to a file in the work directory,
+# which the last step looks for in the records.
+SCRUBBED="<scrubbed: a lez_core send secret (the public BIP-39 test phrase, a throwaway zone)>"
+: > "$W/secrets.txt"
+scrub() {
+  local in; in="$(cat)"
+  echo "$in" | jq -r '.. | objects | .secrets? // empty | .. | strings' >> "$W/secrets.txt"
+  echo "$in" | jq -c --arg s "$SCRUBBED" 'walk(if type == "object" and .secrets != null then .secrets |= (if type == "array" then map($s) else $s end) else . end)'
+}
 # mcall METHOD JSON: one call of the module's wallet, as the mini-app's view makes it; its line in lezcore/calls.jsonl.
 n=0
 mcall() {
@@ -101,6 +114,7 @@ mcall() {
   ms=$(( ($(date +%s%N) - t0) / 1000000 ))
   reply="$(echo "$out" | jq -c '.result | if type == "string" then (fromjson? // .) else . end' 2>/dev/null)"
   [ -n "$reply" ] || reply="$(jq -c -n --arg o "$out" --arg e "$(head -c 400 "$W/call-$n.err")" '{ok: false, error: ("logosctl: " + $o + " " + $e)}')"
+  reply="$(echo "$reply" | scrub)"; [ -n "$reply" ] || die "the reply of $method could not be scrubbed"
   jq -c -n --arg m "$method" --argjson p "$params" --argjson r "$reply" --argjson ms "$ms" --argjson rc "$rc" --arg t "$(date -u +%FT%TZ)" \
     '{t: $t, method: $m, request: $p, reply: $r, ms: $ms, logosctl_exit: $rc}' >> "$M/calls.jsonl"
   echo "$reply" > "$W/reply-$n.json"
@@ -117,20 +131,27 @@ load_core() { # DIR LEZ_LGX_DIR: a fresh daemon with the module and that lez_cor
   cd "$MAIN_LGX" && sha256sum ./*.lgx | sed 's#\./#lez_core-main/#'; "$LOGOSCTL" --version 2>&1 | head -1 ) > "$M/lgx-sha256.txt"
 ok "seqnet-chain up ($(head -n 1 "$W/seqnet-chain.log" | cut -c1-120)); $(tail -n 1 "$M/lgx-sha256.txt")"
 
-# ---- the probe: lez_core as merged, then the pull request's ---------------------------------------------------------
-begin "probe: the bridge program's PDA as public_pda"
+# ---- Logos Core and the probe: lez_core as merged, then the pull request's ------------------------------------------
+begin "Logos Core with each lez_core, probe: the bridge program's PDA as public_pda"
+probe_error() { jq -r '.result.reply.error // .error // (. | tostring)' "$1"; }
 load_core "$W/core-probe" "$MAIN_LGX"
 ctl module show lez_core --json < /dev/null > "$M/lez_core-main-show.json" 2>&1 || true
 mcall open "$(jq -c -n --arg c "$CHAIN_URL" '{chain: $c}')" || die "open (probe)"
-mcall lez_probe '{}'; cp "$W/reply-$n.json" "$M/lez-probe-main.json"
+mcall lez_probe '{}' || die "lez_probe, lez_core as merged"
+cp "$W/reply-$n.json" "$M/lez-probe-main.json"
+probe_error "$M/lez-probe-main.json" | grep -q 'accounts_json\[0\] unknown kind "public_pda"$' \
+  || die "lez_core as merged did not refuse the kind public_pda: $(probe_error "$M/lez-probe-main.json" | cut -c1-300)"
 TMPDIR="$LT" "$LOGOSCTL" --config-dir "$S" daemon stop >> "$M/logos-daemon.txt" 2>&1 || true
 load_core "$W/core" "$PR_LGX"
 ctl module show lez_core --json < /dev/null > "$M/lez_core-pr-show.json" 2>&1 || true
 ctl module list --json < /dev/null > "$M/modules-loaded.json" 2>&1 || true
 mcall open "$(jq -c -n --arg c "$CHAIN_URL" '{chain: $c}')" || die "open"
-mcall lez_probe '{}'; cp "$W/reply-$n.json" "$M/lez-probe-pr.json"
-probe_line() { jq -r '.result.reply.error // (.result.reply | tostring) // .error' "$1" | cut -c1-200; }
-ok "as merged: $(probe_line "$M/lez-probe-main.json"); the pull request's: $(probe_line "$M/lez-probe-pr.json")"
+mcall lez_probe '{}' || die "lez_probe, the pull request's lez_core"
+cp "$W/reply-$n.json" "$M/lez-probe-pr.json"
+# 1 is the wallet FFI's NullPointer: the entry was taken, and no wallet is open yet.
+probe_error "$M/lez-probe-pr.json" | grep -q '_with_accounts: wallet FFI error 1$' \
+  || die "the pull request's lez_core did not take the entry: $(probe_error "$M/lez-probe-pr.json" | cut -c1-300)"
+ok "the module loaded beside each; as merged: $(probe_error "$M/lez-probe-main.json" | cut -c1-200); the pull request's: $(probe_error "$M/lez-probe-pr.json" | cut -c1-200)"
 
 # ---- the user's wallet inside lez_core, and the deposit -------------------------------------------------------------
 begin "deposit (private, through the module)"
@@ -190,7 +211,7 @@ sent_by_lez_core() {
          and (.sent_.reply.tx_hash == .tx_hash)' "$1" > /dev/null
 }
 summary_of() {
-  jq -r "$SENT"' | "LEZ tx \(.tx_hash) in block \(.block), reverted \(.reverted_); executed and proven by lez_core in \(.proof.prove_ms) ms (proofs \(.proof.mode)), the fee paid privately by \(.sent_.reply.fee.payer) (reserve \(.sent_.reply.fee.reserve)); transaction \(.proof.tx_bytes) bytes, receipt \(.proof.receipt_bytes)"' "$1"
+  jq -r "$SENT"' | "LEZ tx \(.tx_hash) in block \(.block), reverted \(.reverted_); executed and proven by lez_core in \(.proof.prove_ms) ms, verified by the sequencer, the fee paid privately by \(.sent_.reply.fee.payer) (reserve \(.sent_.reply.fee.reserve)); transaction \(.proof.tx_bytes) bytes, receipt \(.proof.receipt_bytes)"' "$1"
 }
 begin "claim (private, through lez_core)"
 mcall claim '{"leaf_index": 0, "private": true, "wait": true}' || die "the private claim"
@@ -200,13 +221,17 @@ mcall scan '{}' || die "scan"
 ok "$(summary_of "$M/claim.json")"
 
 begin "claim again refused"
-mcall claim '{"leaf_index": 0, "private": true, "wait": true}'
-cp "$W/reply-$n.json" "$M/claim-again.json"
-# Refused: an error, or nothing settled (no part of the reply says the sequencer applied a transaction).
-if jq -e '.ok == true and ([.. | objects | select(.settled? == true)] | length > 0)' "$M/claim-again.json" > /dev/null; then
-  die "a second claim of leaf 0 was not refused: $(jq -c . "$M/claim-again.json" | cut -c1-400)"
+if mcall claim '{"leaf_index": 0, "private": true, "wait": true}'; then
+  die "a second claim of leaf 0 was not refused: $(jq -c . "$W/reply-$n.json" | cut -c1-400)"
 fi
-ok "refused: $(jq -r '.error // .result // . | tostring' "$M/claim-again.json" | cut -c1-240)"
+cp "$W/reply-$n.json" "$M/claim-again.json"
+# Refused for this reason only: any other error (logosctl, the chain service, a wait that ran out) fails the step.
+refused_as_claimed() { jq -e '.ok == false and (.error | tostring | test("ALREADY_CLAIMED"))' "$1" > /dev/null; }
+refused_as_claimed "$M/claim-again.json" || die "the second claim failed for another reason: $(jq -c . "$M/claim-again.json" | cut -c1-400)"
+mcall scan '{}' || die "scan"
+holds_denom() { jq -e --arg d "$DENOM" '[.result.holdings[] | {account, kind, balance}] == [{account: 0, kind: "private", balance: $d}]' "$1" > /dev/null; }
+holds_denom "$W/reply-$n.json" || die "the holding changed after the refused claim: $(jq -c '.result.holdings' "$W/reply-$n.json" | cut -c1-300)"
+ok "refused: $(jq -r '.error | tostring' "$M/claim-again.json" | cut -c1-240); the holding unchanged"
 
 begin "burn (private, through lez_core)"
 mcall burn "$(jq -c -n --arg r "$FRESH" --arg a "$DENOM" '{account: 0, amount: $a, private: true, recipient: $r, wait: true}')" || die "the private burn"
@@ -218,7 +243,16 @@ ok "$(summary_of "$M/burn.json")"
 begin "lez_core's report"
 mcall lez_report '{}' || die "lez_report"
 jq '.result' "$W/reply-$n.json" > "$M/lez-report.json"
-ok "$(jq -c '{reads, reads_equal, reads_failed, private_reads, private_reads_equal, sends, sends_sent}' "$M/lez-report.json" | cut -c1-300)"
+REPORT='{reads, reads_equal, reads_unanswered, reads_failed, private_reads, private_reads_equal, sends, sends_sent}'
+# A read that differs is in none of reads_equal, reads_unanswered (no account yet) and reads_failed.
+report_agrees() {
+  jq -e '.reads > 0 and .reads_failed == 0 and .reads_equal + .reads_unanswered == .reads
+         and .private_reads_equal == .private_reads and .sends == 2 and .sends_sent == .sends' "$1" > /dev/null
+}
+report_agrees "$M/lez-report.json" || die "lez_core and the chain service do not agree: $(jq -c "$REPORT" "$M/lez-report.json" | cut -c1-300)"
+leaked="$(grep -v '^$' "$W/secrets.txt" | sort -u > "$W/secrets.sorted"; [ -s "$W/secrets.sorted" ] && grep -rlFf "$W/secrets.sorted" "$R")"
+[ -z "$leaked" ] || die "a lez_core send secret is in the records: $leaked"
+ok "$(jq -c "$REPORT" "$M/lez-report.json" | cut -c1-300)"
 # The zone's transactions, as the CI hook lists them (seqnet-txs).
 "$B/seqnet-txs" --sequencer "$SEQ" --home "$W/txs-wallet" --bridge-account "$BRIDGE" --attest-account "$ATTEST" > "$R/lez/transactions.tsv" 2> "$W/txs.err" || true
 say "hook done"
