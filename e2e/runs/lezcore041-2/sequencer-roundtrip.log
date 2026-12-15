@@ -1,0 +1,72 @@
+[17:43:02] == run: LEZ v0.4.1's sequencer (standalone: its mock Bedrock, no Logos Blockchain node), blocks every 3 s; the round trip in its hook
+[17:43:02] run: LEZ sequencer (standalone) + scripts/ci/sequencer-roundtrip-hook.sh (output to e2e/runs/lezcore041-2/sequencer-roundtrip.log)
+== Bedrock: the sequencer's in-process mock (LEZ's `standalone` feature); no Logos Blockchain node runs
+== sequencer: sequencer_service_standalone (6342050f7afe284abc5c6195b900a1e12732e7bc70e3bf7d9465432897d59343), pid 2905125, RPC 127.0.0.1:3040
+   head block 1, 1 s after the sequencer was started
+command: <scratch>/bin/sequencer_service_standalone start <scratch>/run/sequencer_home --rpc-listen-address 127.0.0.1:3040 
+RISC0_* variables in the sequencer's environment: RISC0_HOME=<risc0-home> RISC0_SERVER_PATH=<risc0-home>/extensions/v3.1.0-cargo-risczero-x86_64-unknown-linux-gnu/r0vm 
+(RISC0_DEV_MODE absent: receipts of privacy-preserving transactions are verified)
+== phase hook (17:43:03)
+[hook 17:43:03] == fork
+[hook 17:43:04] ok: fork: Sepolia block 12344213 (2026-12-15T17:24:36Z, 1107 s old), hash 0x39f1ad42ab70aa9c4983bafc15c6ed16f2c4a29dce34a1dc0dac3205a760e917, from https://ethereum-sepolia-rpc.publicnode.com; anvil forks it, chain id 11155111
+[hook 17:43:04] == zone: programs and the stand-in instance
+[hook 17:44:01] ok: zone: programs and the stand-in instance: attestation program 0x2a01b42b09… and bridge program 0xb6cafbf73b… deployed through LEZ's loader; stand-in instance 0x22fd66abfc… (bootstrap slot 11796544); zone tip 20
+[hook 17:44:01] == vault deployed on the fork
+[hook 17:44:16] ok: vault deployed on the fork: vault 0x67aC447386F2ea14eF2Fbf55eF33Ce1d8F386516 (rule B), configId 0xda5e5d12ae58bb7f41ef4edbb7304b31e2a9f8a33be174a05314a03c6770c4ef, genesisState 0xb4f0e4f1144c9a5c3e8043b4c25ac6c906082ec37e2b6032336f9ece292c836f (ci_zone's test committee); RISC Zero's Groth16 verifier 0x25Fa4286d401bdc4AC7657bc7a1ebdE1B737F4b1 (code hash 0x47dfdcd8969f76d298cd5c4bc1f2889a6bc042b8c0f1e428f526cce1316b9970) deployed by DeployVault, its code then replaced on the fork by MockRiscZeroVerifier's; checkpoint guest 0x839ee9f3080e5061d351ad2abd60615fd362048254a603f0870f3cae809cc61b, release guest 0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd
+[hook 17:44:16] == Logos Core: ferrata_bridge_module and lez_core
+[hook 17:44:17] ok: Logos Core: ferrata_bridge_module and lez_core: seqnet-chain up (seqnet-chain: http://127.0.0.1:18700/ (vault 0x67aC447386F2ea14eF2Fbf55eF33Ce1d8F386516, configId 0xda5e5d12ae58bb7f41ef); logosctl version pre-release-66d098d
+[hook 17:44:17] == probe: the bridge program's PDA as public_pda
+[hook 17:44:21] wallet open (17 ms): {"chain":"http://127.0.0.1:18700/","chain_id":11155111,"config_id":"0xda5e5d12ae58bb7f41ef4edbb7304b31e2a9f8a33be174a05314a03c6770c4ef","depositor":"0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc","module":"ferrata_bridge_module wallet session"
+[hook 17:44:21] wallet lez_probe (16 ms): {"accounts_json":["{\"account_id\":\"0xe1abb192ca455008d96a17e4c998c9b3171ed85ffaa9e2c0e8156ccfce21da6d\",\"kind\":\"public_pda\",\"program\":\"0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a\",\"seed\":\"0xdab9db1b5ed528
+[hook 17:44:25] wallet open (19 ms): {"chain":"http://127.0.0.1:18700/","chain_id":11155111,"config_id":"0xda5e5d12ae58bb7f41ef4edbb7304b31e2a9f8a33be174a05314a03c6770c4ef","depositor":"0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc","module":"ferrata_bridge_module wallet session"
+[hook 17:44:25] wallet lez_probe (16 ms): {"accounts_json":["{\"account_id\":\"0xe1abb192ca455008d96a17e4c998c9b3171ed85ffaa9e2c0e8156ccfce21da6d\",\"kind\":\"public_pda\",\"program\":\"0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a\",\"seed\":\"0xdab9db1b5ed528
+[hook 17:44:25] ok: probe: the bridge program's PDA as public_pda: as merged: send_generic_private_transaction: accounts_json[0] unknown kind "public_pda"; the pull request's: send_generic_private_transaction_with_accounts: wallet FFI error 1
+[hook 17:44:25] == deposit (private, through the module)
+[hook 17:44:25] wallet lez (126 ms): {"plain_path":"the zone's history and Ethereum: the chain service; a send lez_core refuses goes through the chain service","private_holding":"lez_core.sync_to_block + get_account_private, beside the chain service's wallet","private_sends":"
+[hook 17:44:25] wallet info (14 ms): {"backend":"ferrata_bridge_module in Logos Core; the chains through seqnet-chain (the stand-in for Logos Core's own modules)","chain_id":11155111,"config_id":"0xda5e5d12ae58bb7f41ef4edbb7304b31e2a9f8a33be174a05314a03c6770c4ef","endpoints":{
+[hook 17:44:26] wallet scan (786 ms): {"burns":[],"deposits":[],"holdings":[],"how":"ferrata_bridge_module recover over the whole deposit list (checked against depositRoot by the chain service) and the zone's applied calls: no per-item query","imported_roots":[],"next_burn_coun
+[hook 17:44:26] wallet registry (29 ms): {"imported_root":null,"lez_config":null,"tokens":[{"decimals":18,"denominations":[{"amount":"1000000000000000","burn_fee":"0","checkpoint_fee":"1000000000000","index":0,"mint_fee":"0","relay_fee":"2000000000000"},{"amount":"1000000000000000
+[hook 17:44:26] wallet price (14 ms): {"denomination":"1000000000000000","mint_fee":"0","relay_fee":"2000000000000","schedule":0,"total":"1002000000000000"}
+[hook 17:44:26] wallet deposit (64 ms): {"account":0,"amount":"1000000000000000","block":12344222,"commitment":"0xa421c67a1128eca72fe990ac38e1cca441643b358e3740d204409386cb10ed32","hidden":["the LEZ destination (C commits to it)"],"j":0,"kind":"private","leaf_index":0,"made_by":"
+[hook 17:44:26] wallet scan (30 ms): {"burns":[],"deposits":[{"account":0,"amount":"1000000000000000","depositor":"0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc","dest":"0xd0029aa57943164511b1565faea8a7b0f0df439cc613c9ee5fc64366ac66fe85","j":0,"kind":"private","leaf_index":0,"nul
+[hook 17:44:26] ok: deposit (private, through the module): 0.001 ETH to the user's private /0 through the module; the vault's tree holds 1 leaf
+[hook 17:44:26] == operator import
+[hook 17:44:46] wallet registry (29 ms): {"imported_root":{"block_number":12344222,"config_id":"0xda5e5d12ae58bb7f41ef4edbb7304b31e2a9f8a33be174a05314a03c6770c4ef","evm_chain_id":11155111,"leaf_count":1,"record_slot":11796608,"root":"0x8de765294b027c36b584555c3d6c7be04f5b0267bcab6
+[hook 17:44:46] ok: operator import: the stand-in committee finalized the fork's block 12344222; bridge Init (pairing: configId in the vault's slot 2), bridge Register ETH (registry entry, schedules 0 and 1, leaf count), bridge ImportRoot n=1 (stage 1, block 12344222): 3 of 3 applied
+[hook 17:44:46] == fees (private)
+[hook 17:46:42] wallet scan (1053 ms): {"burns":[],"deposits":[{"account":0,"amount":"1000000000000000","depositor":"0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc","dest":"0xd0029aa57943164511b1565faea8a7b0f0df439cc613c9ee5fc64366ac66fe85","j":0,"kind":"private","leaf_index":0,"nul
+[hook 17:46:42] ok: fees (private): {"step":"faucet public transfer (stand-in for the gas drop)","tx":"2b2263a8878f287b39226a8bfe19916811918aecb9af11f6af219a2a7ce7c497","amount":"3000000000000","fee_paid_in_the_proof":null} {"step":"the user's private transfer public /0 -> private /0 (proven by LEZ's wallet)","tx":"4a50caecb61ccc423b9
+[hook 17:46:42] == claim (private, through lez_core)
+[hook 17:49:53] wallet claim (191083 ms): {"account":0,"balance":"1000000000000000","block":137,"hidden":["the destination account (an alias appears)","the leaf index","the depositor","the private balance"],"job":1,"made_by":"ferrata_bridge_module claim (the tool's claim with LEZ s
+[hook 17:49:53] wallet scan (34 ms): {"burns":[],"deposits":[{"account":0,"amount":"1000000000000000","depositor":"0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc","dest":"0xd0029aa57943164511b1565faea8a7b0f0df439cc613c9ee5fc64366ac66fe85","j":0,"kind":"private","leaf_index":0,"nul
+[hook 17:49:53] ok: claim (private, through lez_core): LEZ tx 50d974d372c016d8f804cd350cf697b7dce9553918ef602584cf677f50ea14d6 in block 137, reverted false; executed and proven by lez_core in 187330 ms (proofs real), the fee paid privately by Ezz73Y9kCtDTQTqBWAzFsRQVm4xvRZ4ZntqedNLFwKRW (reserve 10338094); transaction 238481 bytes, receipt 223047
+[hook 17:49:53] == claim again refused
+[hook 17:49:53] wallet claim (40 ms): ERROR refused by the module (checked before sending): ALREADY_CLAIMED checked before sending: the nullifier is spent
+[hook 17:49:53] ok: claim again refused: refused: refused by the module (checked before sending): ALREADY_CLAIMED checked before sending: the nullifier is spent
+[hook 17:49:53] == burn (private, through lez_core)
+[hook 17:52:38] wallet burn (165163 ms): {"account":0,"amount":"1000000000000000","balance":"0","block":192,"burn_index":0,"hidden":["the holder (a private account: an alias appears)","the Ethereum recipient (encrypted in the memo)"],"i":0,"job":3,"made_by":"ferrata_bridge_module 
+[hook 17:52:38] wallet scan (32 ms): {"burns":[{"amount":"1000000000000000","burn_index":0,"i":0,"nullifier":"0xbeac2205253625e5dfb928c54cab7dc5d99fbcf1f4c1e2b7d81db5664533c2d6","recipient":"0x58f5a0991ad4587bd0e8475ebab288389e66c8ef","released":false}],"deposits":[{"account":
+[hook 17:52:38] ok: burn (private, through lez_core): LEZ tx 5bd9b14212c887ad396acbea44ecb964f50ae63d1517f1638bbb5a590671542a in block 192, reverted false; executed and proven by lez_core in 159865 ms (proofs real), the fee paid privately by Ezz73Y9kCtDTQTqBWAzFsRQVm4xvRZ4ZntqedNLFwKRW (reserve 9786478); transaction 237954 bytes, receipt 223047
+[hook 17:52:38] == lez_core's report
+[hook 17:52:39] wallet lez_report (13 ms): {"log":[{"calls":[{"method":"get_sequencer_addr","ms":0,"reply":""},{"method":"open","ms":109,"reply":"0"},{"method":"get_sequencer_addr","ms":0,"reply":"http://127.0.0.1:3040/"},{"method":"get_current_block_height","ms":1,"reply":"28"},{"m
+[hook 17:52:39] ok: lez_core's report: {"reads":75,"reads_equal":28,"reads_failed":0,"private_reads":8,"private_reads_equal":8,"sends":2,"sends_sent":2}
+[hook 17:52:39] hook done
+<repo>/lez/live/run-live.sh: line 444: <repo>/.scratch/v040-roundtrip/bin/sequencer_service_standalone.toolchain: No such file or directory
+# The run's environment
+
+- started 2026-12-15T17:43:02Z, finished 2026-12-15T17:52:41Z (UTC); exit status of the phases: 0
+- phases: hook
+- LEZ: v0.4.1, commit 347821138182b9daf09b5a8472ef003d959f51b2, source tree unmodified
+- sequencer: sequencer_service_standalone, sha256 6342050f7afe284abc5c6195b900a1e12732e7bc70e3bf7d9465432897d59343, built with 
+- Bedrock: none; the sequencer's mock Bedrock actor (LEZ's `standalone` feature)
+- sequencer configuration: LEZ's lez/sequencer/service/networks/local.json with the changes of config/sequencer_config.diff
+- RISC0_* variables in the sequencer's environment: RISC0_HOME=<risc0-home> RISC0_SERVER_PATH=<risc0-home>/extensions/v3.1.0-cargo-risczero-x86_64-unknown-linux-gnu/r0vm 
+- head rewinds in the sequencer's log: 0; inscriptions it gave up on: 0
+- driver: live-driver, built from lez/live/driver at 632646d6985916346fe4de41866f8ad99c5075ce (uncommitted paths: 2)
+- r0vm: risc0-r0vm 3.1.0
+- guest binaries: program sha256 40a53a3cbcb10af6e5e24bfc3419eecdb17d91bb47e2742ae2449b8be241b7b4, scripted sha256 23e910c6d450daed22b23559fcc2cd404837a8b39da85ed1556e181995ae5679
+- machine: 20 CPUs visible, Intel(R) Core(TM) Ultra 7 265KF, 126 GiB, Linux 7.3.4-300.fc45.x86_64
+- ports: sequencer RPC 127.0.0.1:3040, metrics 127.0.0.1:9000, Bedrock API 127.0.0.1:18080
+- last block: 193; blocks the sequencer published to Bedrock: 0; its last channel update: 
+== records in e2e/runs/lezcore041-2/zone
+[17:52:41] run done at 9 min

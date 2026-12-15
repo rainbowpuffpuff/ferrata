@@ -1,0 +1,1 @@
+ba7879badc8a07bf14ae4933d92eddf7d3217f84084f7a1d0980d80d4076d80a  lgx-ferrata_bridge_module/logos-ferrata_bridge_module-module-lib.lgx

@@ -1,0 +1,131 @@
+==> <repo>/.scratch/v040-roundtrip/work/core/logs/daemon_20261215_183538.log <==
+[2026-12-15 18:35:38.052] [info] Inter-module access enforcement is OFF (no access policy set): any loaded module may call any other
+[2026-12-15 18:35:38.053] [info] [logos] Granting host services to 'capability_module': token_registry,token_delivery
+[2026-12-15 18:35:38.062] [out] [capability_module] [2026-12-15 18:35:38.061] [info] Granting host services to capability_module: ["token_registry","token_delivery"]
+[2026-12-15 18:35:38.062] [info] [logos] Module loaded: capability_module
+[2026-12-15 18:35:38.070] [info] [logos] Module loaded: modules_state
+[2026-12-15 18:35:38.081] [info] [logos] Module loaded: package_manager
+[2026-12-15 18:35:38.083] [info] [logos] Pushed module snapshot to modules_state
+[2026-12-15 18:35:38.091] [info] [logos] [storage_module] StorageModuleImpl: Initializing...
+[2026-12-15 18:35:38.092] [info] [logos] Module loaded: storage_module
+[2026-12-15 18:35:38.101] [info] [logos] Module loaded: package_downloader
+[2026-12-15 18:35:38.104] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[2026-12-15 18:35:38.104] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+Logosctl daemon started (pid 2895788, instance 451cf7fe2c70)
+Daemon state: <repo>/.scratch/v040-roundtrip/work/core/daemon/state.json
+Local client config: <repo>/.scratch/v040-roundtrip/work/core/client/config.yaml
+[2026-12-15 18:35:38.639] [warning] [logos] [package_manager] Warning: Package is unsigned: /nix/store/vq05649x57dmvzidvcka5nc2lcv44xvw-logos-ferrata_bridge_module-module-lib-lgx-0.1.1/logos-ferrata_bridge_module-module-lib.lgx
+[2026-12-15 18:35:40.626] [warning] [logos] [package_manager] Warning: Package is unsigned: /nix/store/9png4xcrim907lp6mf5fsjw6hv9kqnai-logos-lez_core-module-lib-lgx-0.8.1/logos-lez_core-module-lib.lgx
+[2026-12-15 18:35:41.362] [info] [logos] Module loaded: lez_core
+[2026-12-15 18:35:41.384] [info] [logos] Module loaded: ferrata_bridge_module
+[2026-12-15 18:35:41.455] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[2026-12-15 18:35:41.456] [info] [logos] [lez_core] [ffi] Null wallet handle
+[2026-12-15 18:35:41.456] [info] [logos] [lez_core] send_generic_private_transaction_with_accounts: wallet FFI error 1
+[2026-12-15 18:35:41.489] [info] [logos] [lez_core] [ffi] Null wallet handle
+[2026-12-15 18:35:41.489] [info] [logos] [lez_core] get_sequencer_addr: wallet_ffi returned null
+[2026-12-15 18:35:41.743] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:35:41.744] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:35:41.745] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:35:41.745] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:35:41.746] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:35:41.746] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:35:41.746] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:35:41.746] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:35:41.746] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:35:41.747] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:35:42.086] [out] [lez_core] Syncing to block 28. Blocks to sync: 28
+[2026-12-15 18:35:42.416] [out] [lez_core] Synced to block 28 in 329.74001ms
+[2026-12-15 18:35:42.465] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:35:42.465] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:35:42.579] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:35:42.580] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:35:42.581] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:35:42.581] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:35:42.582] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:35:42.582] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:35:42.582] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:35:42.583] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:35:42.583] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:35:42.584] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:37:57.579] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:37:57.580] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:37:57.580] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:37:57.581] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:37:57.581] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:37:57.581] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:37:57.582] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:37:57.583] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:37:58.087] [out] [lez_core] Syncing to block 73. Blocks to sync: 45
+[2026-12-15 18:37:58.599] [out] [lez_core] Synced to block 73 in 511.348294ms
+[2026-12-15 18:37:58.654] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:37:58.656] [out] [lez_core] Syncing to block 74. Blocks to sync: 1
+[2026-12-15 18:37:58.668] [out] [lez_core] Synced to block 74 in 11.581827ms
+[2026-12-15 18:41:11.952] [out] [lez_core] Syncing to block 138. Blocks to sync: 64
+[2026-12-15 18:41:12.690] [out] [lez_core] Synced to block 138 in 737.522979ms
+Shutting down logosctl daemon...
+
+==> <repo>/.scratch/v040-roundtrip/work/core/logs/daemon.log <==
+[2026-12-15 18:35:38.052] [info] Inter-module access enforcement is OFF (no access policy set): any loaded module may call any other
+[2026-12-15 18:35:38.053] [info] [logos] Granting host services to 'capability_module': token_registry,token_delivery
+[2026-12-15 18:35:38.062] [out] [capability_module] [2026-12-15 18:35:38.061] [info] Granting host services to capability_module: ["token_registry","token_delivery"]
+[2026-12-15 18:35:38.062] [info] [logos] Module loaded: capability_module
+[2026-12-15 18:35:38.070] [info] [logos] Module loaded: modules_state
+[2026-12-15 18:35:38.081] [info] [logos] Module loaded: package_manager
+[2026-12-15 18:35:38.083] [info] [logos] Pushed module snapshot to modules_state
+[2026-12-15 18:35:38.091] [info] [logos] [storage_module] StorageModuleImpl: Initializing...
+[2026-12-15 18:35:38.092] [info] [logos] Module loaded: storage_module
+[2026-12-15 18:35:38.101] [info] [logos] Module loaded: package_downloader
+[2026-12-15 18:35:38.104] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[2026-12-15 18:35:38.104] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+Logosctl daemon started (pid 2895788, instance 451cf7fe2c70)
+Daemon state: <repo>/.scratch/v040-roundtrip/work/core/daemon/state.json
+Local client config: <repo>/.scratch/v040-roundtrip/work/core/client/config.yaml
+[2026-12-15 18:35:38.639] [warning] [logos] [package_manager] Warning: Package is unsigned: /nix/store/vq05649x57dmvzidvcka5nc2lcv44xvw-logos-ferrata_bridge_module-module-lib-lgx-0.1.1/logos-ferrata_bridge_module-module-lib.lgx
+[2026-12-15 18:35:40.626] [warning] [logos] [package_manager] Warning: Package is unsigned: /nix/store/9png4xcrim907lp6mf5fsjw6hv9kqnai-logos-lez_core-module-lib-lgx-0.8.1/logos-lez_core-module-lib.lgx
+[2026-12-15 18:35:41.362] [info] [logos] Module loaded: lez_core
+[2026-12-15 18:35:41.384] [info] [logos] Module loaded: ferrata_bridge_module
+[2026-12-15 18:35:41.455] [warning] [logos] [capability_module] Warning: QObject::connect: No such signal ::eventResponse(QString,QVariantList)
+[2026-12-15 18:35:41.456] [info] [logos] [lez_core] [ffi] Null wallet handle
+[2026-12-15 18:35:41.456] [info] [logos] [lez_core] send_generic_private_transaction_with_accounts: wallet FFI error 1
+[2026-12-15 18:35:41.489] [info] [logos] [lez_core] [ffi] Null wallet handle
+[2026-12-15 18:35:41.489] [info] [logos] [lez_core] get_sequencer_addr: wallet_ffi returned null
+[2026-12-15 18:35:41.743] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:35:41.744] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:35:41.745] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:35:41.745] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:35:41.746] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:35:41.746] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:35:41.746] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:35:41.746] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:35:41.746] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:35:41.747] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:35:42.086] [out] [lez_core] Syncing to block 28. Blocks to sync: 28
+[2026-12-15 18:35:42.416] [out] [lez_core] Synced to block 28 in 329.74001ms
+[2026-12-15 18:35:42.465] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:35:42.465] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:35:42.579] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:35:42.580] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:35:42.581] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:35:42.581] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:35:42.582] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:35:42.582] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:35:42.582] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:35:42.583] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:35:42.583] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:35:42.584] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:37:57.579] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:37:57.580] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:37:57.580] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:37:57.581] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:37:57.581] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:37:57.581] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:37:57.582] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:37:57.583] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:37:58.087] [out] [lez_core] Syncing to block 73. Blocks to sync: 45
+[2026-12-15 18:37:58.599] [out] [lez_core] Synced to block 73 in 511.348294ms
+[2026-12-15 18:37:58.654] [info] [logos] [lez_core] get_account_public: wallet FFI error 10
+[2026-12-15 18:37:58.656] [out] [lez_core] Syncing to block 74. Blocks to sync: 1
+[2026-12-15 18:37:58.668] [out] [lez_core] Synced to block 74 in 11.581827ms
+[2026-12-15 18:41:11.952] [out] [lez_core] Syncing to block 138. Blocks to sync: 64
+[2026-12-15 18:41:12.690] [out] [lez_core] Synced to block 138 in 737.522979ms
+Shutting down logosctl daemon...

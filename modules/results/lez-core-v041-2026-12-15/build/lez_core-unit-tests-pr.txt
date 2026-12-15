@@ -1,0 +1,132 @@
+create_account_public: wallet FFI error 99
+list_accounts: wallet FFI error 99
+get_balance: invalid account_id_hex
+get_account_public: invalid account_id_hex
+account_id_to_base58: invalid account_id_hex
+account_id_from_base58: wallet FFI error 99
+get_last_synced_block: wallet FFI error 99
+transfer_public: invalid account id hex
+transfer_public: amount_le16_hex must be 32 hex characters (16 bytes)
+transfer_public: wallet FFI error 99
+transfer_shielded: failed to parse to_keys_json
+transfer_shielded: failed to parse to_keys_json
+transfer_shielded: failed to parse to_keys_json
+transfer_shielded: failed to parse to_keys_json
+transfer_shielded: failed to parse to_keys_json
+transfer_shielded: failed to parse to_keys_json
+transfer_shielded: failed to parse to_keys_json
+transfer_private: failed to parse to_keys_json
+send_generic_public_transaction: actor_state_program_account_ids_hex must be empty or match account_ids in size
+send_generic_public_transaction: signing_requirements size must match account_ids
+wallet_ffi_resolve_public_account: invalid account_id_hexsend_generic_private_transaction: invalid actor_state_program_account_ids_hex[0]
+send_generic_private_transaction: actor_state_program_account_ids_hex[0] is required when the root program's account id is unknown (shadow root without account_id)
+send_generic_private_transaction: invalid program_kind_json
+send_generic_private_transaction: invalid program_kind_json
+send_generic_private_transaction: invalid program_kind_json
+send_generic_private_transaction: dependency_kinds_json size must match program_dependencies
+send_program_deployment_transaction: invalid payer_account_id_hex
+send_program_deployment_transaction: invalid segment_account_ids_hex[0]
+bridge_withdraw: invalid account id or bedrock account pk hex
+
+ ── lez_core_module_tests ──────────────────────────────────
+
+   PASS  wallet_dir_reports_no_directory_without_a_provisioning_host  0ms
+   PASS  create_account_public_returns_hex_on_success  1ms
+   PASS  create_account_public_returns_empty_on_error  0ms
+   PASS  create_account_private_returns_hex_on_success  0ms
+   PASS  list_accounts_maps_entries  0ms
+   PASS  list_accounts_empty_on_error  0ms
+   PASS  get_balance_invalid_hex_returns_empty  0ms
+   PASS  get_balance_returns_decimal_string  0ms
+   PASS  get_balance_zero  0ms
+   PASS  get_account_public_returns_json  0ms
+   PASS  get_account_public_invalid_hex_returns_empty  0ms
+   PASS  get_public_account_initial_key_returns_hex  0ms
+   PASS  get_private_account_keys_returns_json  0ms
+   PASS  account_id_to_base58_invalid_hex_returns_empty  0ms
+   PASS  account_id_to_base58_returns_string  0ms
+   PASS  account_id_from_base58_returns_hex  0ms
+   PASS  account_id_from_base58_error_returns_empty  0ms
+   PASS  sync_to_block_forwards_value  0ms
+   PASS  get_last_synced_block_returns_value  0ms
+   PASS  get_last_synced_block_error_returns_zero  0ms
+   PASS  get_current_block_height_returns_value  0ms
+   PASS  transfer_public_success_json  0ms
+   PASS  transfer_public_invalid_hex_error_json  0ms
+   PASS  transfer_public_invalid_amount_error_json  0ms
+   PASS  transfer_public_ffi_error_json  0ms
+   PASS  transfer_shielded_invalid_keys_json_error  0ms
+   PASS  transfer_shielded_missing_nullifier_key_error  0ms
+   PASS  transfer_shielded_misspelled_nullifier_key_error  0ms
+   PASS  transfer_shielded_abbreviated_nullifier_key_error  0ms
+   PASS  transfer_shielded_nullifier_key_omitted_viewing_key_only_error  0ms
+   PASS  transfer_shielded_nullifier_key_wrong_type_error  0ms
+   PASS  transfer_shielded_viewing_key_wrong_type_error  0ms
+   PASS  transfer_shielded_success_json  0ms
+   PASS  transfer_private_missing_nullifier_key_error  0ms
+   PASS  send_generic_public_transaction_shard_override  0ms
+   PASS  send_generic_public_transaction_mentions_authorize  0ms
+   PASS  send_generic_public_transaction_shard_size_mismatch_error_json  0ms
+   PASS  send_generic_public_transaction_signing_requirements_size_mismatch_error_json  0ms
+   PASS  send_generic_public_transaction_invalid_account_id_frees_resolved_identities  0ms
+   PASS  send_generic_private_transaction_invalid_actor_states_frees_resolved_identities  0ms
+   PASS  send_generic_private_transaction_disclosed_root_and_shadow_dependency  0ms
+   PASS  send_generic_private_transaction_undisclosed_dependency  0ms
+   PASS  send_generic_private_transaction_native_root_supplies_no_programs  0ms
+   PASS  send_generic_private_transaction_shadow_root_requires_explicit_actor_states  0ms
+   PASS  send_generic_private_transaction_invalid_kind_json_error  0ms
+   PASS  send_generic_private_transaction_dependency_kinds_size_mismatch_error  0ms
+   PASS  send_generic_private_transaction_with_accounts_mentions_each_kind  0ms
+   PASS  send_generic_private_transaction_with_accounts_mentions_a_public_pda  0ms
+   PASS  send_generic_private_transaction_with_accounts_takes_a_public_pda_with_its_account_id  0ms
+   PASS  send_generic_private_transaction_with_accounts_rejects_malformed_public_pdas  0ms
+   PASS  send_generic_private_transaction_with_accounts_never_frees_a_public_pda_through_the_ffi  0ms
+   PASS  send_generic_private_transaction_with_accounts_frees_only_resolved_accounts_on_a_bad_entry_after_a_pda  0ms
+   PASS  send_generic_private_transaction_with_accounts_never_frees_a_foreign_account_through_the_ffi  0ms
+   PASS  send_generic_private_transaction_with_accounts_frees_resolved_accounts_on_a_bad_entry  0ms
+   PASS  send_generic_private_transaction_with_accounts_rejects_malformed_entries  0ms
+   PASS  send_program_deployment_transaction_success_json  0ms
+   PASS  send_program_deployment_transaction_invalid_payer_hex_error_json  0ms
+   PASS  send_program_deployment_transaction_invalid_segment_hex_error_json  0ms
+   PASS  bridge_withdraw_success_json  0ms
+   PASS  bridge_withdrawbridge_withdraw: wallet FFI error 99
+create_new: wallet is already open
+create_new: sequencer is not started, and RPC is not enforced
+transfer_public: wallet FFI error 99
+start_sequencer: sequencer_ffi_start_sequencer returned null
+getLastFinalizedBlockId failed : sequencer not started 
+getLastFinalizedBlockId failed : sequencer not started 
+start_sequencer: the previous start has not finished stopping
+reset_storage: a sequencer start is still running and holds the storage
+start_sequencer: sequencer is already started
+start_sequencer: no home given, and no instance persistence path to default to
+setup_sequencer: sequencer FFI error 6
+setup_sequencer: no home given, and no instance persistence path to default to
+_invalid_hex_error_json  0ms
+   PASS  bridge_withdraw_ffi_error_json  0ms
+   PASS  create_new_success_then_double_open_fails  0ms
+   PASS  create_new_null_handle_returns_internal_error  0ms
+   PASS  open_success  0ms
+   PASS  send_without_options_leaves_wallet_fee_settings_alone  0ms
+   PASS  dry_run_with_fee_params_applies_them_for_that_send_only  0ms
+   PASS  fee_settings_are_cleared_when_the_send_fails  0ms
+   PASS  bad_fee_params_never_reach_the_wallet  0ms
+   PASS  a_dry_run_that_cannot_be_enabled_does_not_send  0ms
+   PASS  get_fee_state_returns_json  0ms
+   PASS  start_sequencer_reports_an_immediate_failure  0ms
+   PASS  start_sequencer_returns_while_the_sequencer_is_still_coming_up  1005ms
+   PASS  stopping_a_start_in_flight_stops_the_sequencer_once_it_is_up  1005ms
+   PASS  get_status_reports_executor_state  0ms
+   PASS  get_status_without_sequencer_is_empty  0ms
+   PASS  start_sequencer_passes_home_and_json_through  0ms
+   PASS  start_sequencer_without_home_or_persistence_path_fails  0ms
+   PASS  setup_sequencer_passes_json_through_and_returns_channel_key_hex  0ms
+   PASS  setup_sequencer_reports_failure_as_empty  0ms
+   PASS  is_sequencer_set_up_checks_for_the_setup_config  0ms
+   PASS  is_sequencer_set_up_without_home_or_persistence_path_is_false  0ms
+   PASS  sequencer_is_healthy_needs_a_started_healthy_sequencer  0ms
+   PASS  save_forwards_return_code  0ms
+   PASS  get_sequencer_addr_returns_string  0ms
+
+ ── Results: 84 passed (2014ms) ──────
+
