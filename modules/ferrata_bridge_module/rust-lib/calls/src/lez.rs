@@ -401,6 +401,23 @@ pub(crate) fn accounts_json(accounts: &Value, authorizes: Option<bool>) -> Resul
     Ok((out, programs))
 }
 
+/// The arguments of `send_generic_private_transaction_with_accounts`. lez_core 0.7 and later (LEZ v0.4.0 and v0.4.1:
+/// features `lez-040`, `lez-041`) take two more after the actor states' programs: `fee_params_json`, here "" (the
+/// wallet's defaults: it picks the payer and prices the fee), and `dry_run`, false. lez_core at cc73ebf (LEZ
+/// v0.4.0-rc1) takes the first eight only.
+fn send_args(args: Value) -> Value {
+    #[cfg(feature = "lez-040")]
+    let args = {
+        let mut args = args;
+        if let Some(a) = args.as_array_mut() {
+            a.push(json!(""));
+            a.push(json!(false));
+        }
+        args
+    };
+    args
+}
+
 /// A private transaction through `lez_core`: synced to the zone's head, then executed and proven by LEZ's
 /// wallet inside Logos Core and sent. `Ok` carries `lez_core`'s reply (`success`, `tx_hash`); `Err` means
 /// nothing was sent.
@@ -417,7 +434,7 @@ pub(crate) fn send_private(message_hex: &str, accounts: &Value, root_index: u64,
     if probe {
         // As lez_core at cc73ebf mentions every account: none authorizing.
         let (acc, programs) = accounts_json(accounts, Some(false))?;
-        let args = json!([acc, root_index, bytes_arg(&message), bytes_arg(&elf), kind, [], [], programs]);
+        let args = send_args(json!([acc, root_index, bytes_arg(&message), bytes_arg(&elf), kind, [], [], programs]));
         crate::jobs::phase("proving", json!({ "by": PROVER, "attempt": "as lez_core cc73ebf mentions accounts", "synced_to": head }));
         let (reply, ms) = call("send_generic_private_transaction_with_accounts", &args, SEND_MS)?;
         let v: Value = serde_json::from_str(&reply).unwrap_or(json!({ "raw": reply }));
@@ -430,7 +447,7 @@ pub(crate) fn send_private(message_hex: &str, accounts: &Value, root_index: u64,
         }
     }
     let (acc, programs) = accounts_json(accounts, None)?;
-    let args = json!([acc, root_index, bytes_arg(&message), bytes_arg(&elf), kind, [], [], programs]);
+    let args = send_args(json!([acc, root_index, bytes_arg(&message), bytes_arg(&elf), kind, [], [], programs]));
     crate::jobs::phase("proving", json!({ "by": PROVER, "synced_to": head }));
     let (reply, ms) = call("send_generic_private_transaction_with_accounts", &args, SEND_MS)?;
     let v: Value = serde_json::from_str(&reply).map_err(|e| format!("send_generic_private_transaction_with_accounts: not JSON ({e}): {reply}"))?;
@@ -456,7 +473,7 @@ pub(crate) fn probe(s: &Value) -> Result<Value, String> {
     let p = hex(program.value());
     let entry = json!({ "kind": "public_pda", "account_id": hex(account.value()), "program": p, "seed": hex(seed.as_bytes()) }).to_string();
     let kind = json!({ "kind": "disclosed", "account_id": p }).to_string();
-    let args = json!([[entry], 0, bytes_arg(&[0]), bytes_arg(&[0]), kind, [], [], [p]]);
+    let args = send_args(json!([[entry], 0, bytes_arg(&[0]), bytes_arg(&[0]), kind, [], [], [p]]));
     let (reply, ms) = call("send_generic_private_transaction_with_accounts", &args, READ_MS)?;
     Ok(json!({ "method": "send_generic_private_transaction_with_accounts", "accounts_json": [entry], "reply": serde_json::from_str::<Value>(&reply).unwrap_or(json!(reply)), "ms": ms }))
 }
