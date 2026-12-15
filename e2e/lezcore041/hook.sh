@@ -178,19 +178,24 @@ mcall scan '{}' || die "scan"
 ok "$(jq -c '{step, tx, amount, fee_paid_in_the_proof}' "$R/lez/fund.jsonl" 2>/dev/null | tr '\n' ' ' | cut -c1-300)"
 
 # ---- the private claim and burn through lez_core --------------------------------------------------------------------
-# sent_by_lez_core FILE: the job's reply says lez_core proved and sent it, and the sequencer applied it, not reverted.
+# The job's reply (the module's claim and burn): its object with `lez` and `settled`; `reverted` is the chain service's
+# reading of the block (lez.applied_per_the_chain_service) where the reply has none of its own.
+SENT='[.. | objects | select(has("lez") and (.lez | type == "object") and has("settled"))] | first
+      | . + {reverted_: (if has("reverted") then .reverted else .lez.applied_per_the_chain_service.reverted end),
+             sent_: [.lez.attempts[]? | select(.reply.success == true)] | last}'
+# sent_by_lez_core FILE: lez_core executed, proved and sent it (an attempt's reply: success, with the transaction's
+# hash), and the sequencer applied it, not reverted.
 sent_by_lez_core() {
-  jq -e '[.. | objects | select(has("lez") and has("tx_hash"))] | first
-         | (.lez.via == "lez_core") and (.settled == true) and (.reverted == false)' "$1" > /dev/null
+  jq -e "$SENT"' | (.lez.via == "lez_core") and (.settled == true) and (.reverted_ == false)
+         and (.sent_.reply.tx_hash == .tx_hash)' "$1" > /dev/null
 }
 summary_of() {
-  jq -r '[.. | objects | select(has("lez") and has("tx_hash"))] | first
-         | "LEZ tx \(.tx_hash) in block \(.block), reverted \(.reverted), proven by lez_core in \(.proof.prove_ms) ms (proofs \(.proof.mode)), transaction \(.tx_bytes) bytes"' "$1"
+  jq -r "$SENT"' | "LEZ tx \(.tx_hash) in block \(.block), reverted \(.reverted_); executed and proven by lez_core in \(.proof.prove_ms) ms (proofs \(.proof.mode)), the fee paid privately by \(.sent_.reply.fee.payer) (reserve \(.sent_.reply.fee.reserve)); transaction \(.proof.tx_bytes) bytes, receipt \(.proof.receipt_bytes)"' "$1"
 }
 begin "claim (private, through lez_core)"
 mcall claim '{"leaf_index": 0, "private": true, "wait": true}' || die "the private claim"
 cp "$W/reply-$n.json" "$M/claim.json"
-sent_by_lez_core "$M/claim.json" || die "the claim was not proven and sent by lez_core, or not applied: $(jq -c '[.. | objects | select(has("lez"))] | first | .lez' "$M/claim.json" | cut -c1-400)"
+sent_by_lez_core "$M/claim.json" || die "the claim was not proven and sent by lez_core, or not applied: $(jq -c "$SENT"' | {via: .lez.via, settled, reverted_, sent: .sent_.reply.success, error: .sent_.reply.error}' "$M/claim.json" | cut -c1-400)"
 mcall scan '{}' || die "scan"
 ok "$(summary_of "$M/claim.json")"
 
@@ -206,7 +211,7 @@ ok "refused: $(jq -r '.error // .result // . | tostring' "$M/claim-again.json" |
 begin "burn (private, through lez_core)"
 mcall burn "$(jq -c -n --arg r "$FRESH" --arg a "$DENOM" '{account: 0, amount: $a, private: true, recipient: $r, wait: true}')" || die "the private burn"
 cp "$W/reply-$n.json" "$M/burn.json"
-sent_by_lez_core "$M/burn.json" || die "the burn was not proven and sent by lez_core, or not applied: $(jq -c '[.. | objects | select(has("lez"))] | first | .lez' "$M/burn.json" | cut -c1-400)"
+sent_by_lez_core "$M/burn.json" || die "the burn was not proven and sent by lez_core, or not applied: $(jq -c "$SENT"' | {via: .lez.via, settled, reverted_, sent: .sent_.reply.success, error: .sent_.reply.error}' "$M/burn.json" | cut -c1-400)"
 mcall scan '{}' || die "scan"
 ok "$(summary_of "$M/burn.json")"
 
