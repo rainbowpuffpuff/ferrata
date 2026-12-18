@@ -856,29 +856,9 @@ pub struct Sequencer {
 
 #[cfg(feature = "lez-wallet")]
 impl Sequencer {
-    /// LEZ's wallet synced to the zone's head (`sync_to_latest_block`), its block-range reads halved on an error and
-    /// grown back as the history scan's ([`span`]): LEZ's wallet reads `seq_block_poll_max_amount` blocks a call with no
-    /// fallback (`lez/wallet/src/poller.rs`, `poll_block_range`), so a failed sync is tried again with the config's
-    /// span halved, until one block a call fails too; [`span::GROW_AFTER`] clean syncs double it again.
+    /// LEZ's wallet synced to the zone's head, one paced block-range call at a time ([`sync_wallet_paced`]).
     pub async fn sync_wallet(&mut self) -> Result<()> {
-        loop {
-            let mut config = self.wallet.config().clone();
-            config.seq_block_poll_max_amount = self.wallet_span.get();
-            self.wallet.set_config(config);
-            match self.wallet.sync_to_latest_block().await {
-                Ok(_) => {
-                    self.wallet_span.answered();
-                    return Ok(());
-                }
-                Err(e) => {
-                    let tried = self.wallet_span.get();
-                    if !self.wallet_span.failed() {
-                        bail!("{e}");
-                    }
-                    eprintln!("LEZ wallet sync, {tried} blocks a call: {e}; again with {}", self.wallet_span.get());
-                }
-            }
-        }
+        sync_wallet_paced(&mut self.wallet, &mut self.wallet_span).await
     }
 
     /// The bridge program's binary (`--bridge-program`) for a private call, loaded and checked against the image the
@@ -1007,18 +987,42 @@ pub fn wallet_config_json(rpc: &str) -> String {
 }
 
 /// A wallet held outside a [`Sequencer`] (seqnet-fund's) synced to the zone's head as [`Sequencer::sync_wallet`] syncs
-/// one: its block-range reads halved on an error (a public network's 10 MiB answer cap) and grown back after clean
-/// syncs ([`span`]).
+/// one ([`sync_wallet_paced`]).
 #[cfg(feature = "lez-wallet")]
 pub async fn sync_wallet_spanned(wallet: &mut WalletCore<SequencerClient>, span: &mut span::Span) -> Result<()> {
+    sync_wallet_paced(wallet, span).await
+}
+
+/// LEZ's wallet synced to the zone's head one `getBlockRange` call at a time, at most two a second.
+///
+/// LEZ's poller (`lez/wallet/src/poller.rs`, `poll_block_range`) asks for `seq_block_poll_max_amount` blocks a call,
+/// back to back with no pause and no fallback. So each `sync_to_block` here covers at most the span's blocks (one call
+/// of the poller), `FERRATA_RPC_PACE_MS` apart (default 500: a shared public endpoint). The span is halved on an
+/// error (a public network's 10 MiB answer cap; LEZ's public testnet refused 12 blocks a call in its dense stretch)
+/// and grown back after [`span::GROW_AFTER`] clean calls ([`span`]), so one dense stretch no longer keeps the rest of a
+/// sync at a few blocks a call. At one block a call an error is returned. The wallet stores its progress block by
+/// block, so a failed call loses nothing.
+#[cfg(feature = "lez-wallet")]
+pub async fn sync_wallet_paced(wallet: &mut WalletCore<SequencerClient>, span: &mut span::Span) -> Result<()> {
+    let pace = std::time::Duration::from_millis(
+        std::env::var("FERRATA_RPC_PACE_MS").ok().and_then(|v| v.parse().ok()).unwrap_or(500),
+    );
+    let head = wallet.get_last_block_id().await?;
     loop {
+        let synced = wallet.storage().last_synced_block();
+        if synced >= head {
+            return Ok(());
+        }
+        let (_, to) = span.range(synced.saturating_add(1), head);
         let mut config = wallet.config().clone();
         config.seq_block_poll_max_amount = span.get();
         wallet.set_config(config);
-        match wallet.sync_to_latest_block().await {
-            Ok(_) => {
+        tokio::time::sleep(pace).await;
+        match wallet.sync_to_block(to).await {
+            Ok(()) => {
+                let now = wallet.storage().last_synced_block();
+                ensure!(now > synced, "the LEZ wallet's sync made no progress past block {synced} (asked up to {to})");
                 span.answered();
-                return Ok(());
             }
             Err(e) => {
                 let tried = span.get();
