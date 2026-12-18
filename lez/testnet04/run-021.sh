@@ -39,9 +39,9 @@
 # and ferrata-updater built for LEZ v0.4.1), FERRATA_DAY1_PROGRAMS (ferrata_lez.bin), RUN021_R0VM (RISC Zero's r0vm
 # 3.1.0; default: the one on PATH), RUN021_SEED_LEDGER (optional: a follower of this network saved by an earlier read,
 # its follower.borsh, blocks.borsh, channel-id.txt; without one the first read replays the network from genesis);
-# RUN021_RECORD, RUN021_TMUX (t041-run021), RUN021_MIN_PAYER (900000000: `day1.sh plan` asked 802,280,288 at base fees
-# 8 and 8), RUN021_MIN_DAEMON (2000000000: the daemon's maximum fee a transaction, 1,000,000,000, and a day of sessions),
-# RUN021_DAEMON_TOPUP (an amount the payer pays the daemon key at start when it holds less than RUN021_MIN_DAEMON),
+# RUN021_RECORD, RUN021_TMUX (t041-run021), RUN021_MIN_PAYER (900000000: `day1.sh plan` asked 802,280,288 at base fees 8
+# and 8), RUN021_MIN_DAEMON (2000000000: two days of sessions; LEZ asks a payer only for each transaction's fee reserve,
+# the daemon's about 38,400,000), RUN021_DAEMON_TOPUP (paid by the payer to the daemon key at start if it holds less),
 # RUN021_FIRST_SESSION_MIN (240), RUN021_ATTEST_TRIES (3), RUN021_SESSIONS (84), RUN021_EVERY_MIN (120),
 # RUN021_SESSION_MIN (80), RUN021_RECHECK_EVERY (12), RUN021_FINAL_WAIT_MIN (540), RUN021_TITLE (the record's title).
 # Every one of these is kept in STATE/kit/run021.env at the first start; a later start, and the sessions, use those.
