@@ -1,0 +1,13 @@
+{
+  "adoption_parts": 2,
+  "chain_id": 11155111,
+  "checkpoint": "992c20830ab9f55c468ff959f58aca8020cda883d2ffa148a78dcf5e1a3f7ff1",
+  "checkpoint_slot": 11823743,
+  "init_job_id": "d91a02471e44cbef0bcc14d3f7fc1fbad5af56e957448e3669e7042b477632dc",
+  "instance_id": "57775b85655937666d7463360656d8304c0b01e8626709e9104319312e38e2f4",
+  "layout": "gloas",
+  "preset": "sepolia",
+  "program": "AtQJWgGgqbsCT5iGEFXjaUoerEvU1xRAkM69ot8fYjCR",
+  "ws_end_ms": 1798974816000,
+  "ws_period_epochs": 3532
+}
