@@ -1,0 +1,48 @@
+{
+  "_about": "Inputs of the RFP-022 run's Sepolia vault on the public LEZ testnet (https://testnet.lez.logos.co, LEZ v0.4.1), rule (A). make-params.py turns them into params-A.json, the one params file of the deployment. A value \"PLACEHOLDER: <what>\" is not known yet: make-params.py replaces it by sha256 of that text (never a real value) and lists it in the params' _placeholders; deploy-vault.sh refuses a Sepolia deployment while any remains. Public values only.",
+  "mode": "A",
+  "sepolia": {
+    "deployer": "0xa43F4fcc9B835977fFE2Df88B0c143366b3b46eC",
+    "deployerNonce": 0,
+    "freezeAuthority": "0x8751ca0f8CF3168E3e2D56Af3F16a412a4A8Ed23",
+    "watchers": ["0x5BA35bC5438b99d2556d9b2e9cFb6E8A4Cb7a916", "0xD43A5241E754C7D792418895f732e436a929Fc90"],
+    "relayer": "0x727d18759b2F120e228275D00a9690450E896cfD",
+    "depositor": "0xF09425813074E8B3d8c8C293eA0C7Bdd94C7317f"
+  },
+  "bedrockGenesisId": "PLACEHOLDER: the public Logos Blockchain's fork digest (GET /chain/fork on a node of that chain)",
+  "channel": {
+    "id": "0x0404040404040404040404040404040404040404040404040404040404040404",
+    "keys": [
+      "0x09f5c8bf61074ea79f2d298c8e963c007c2c9b44ee1729f72cde59508a1f5f7e",
+      "0x491422db53e9b3a2c3015915b3e334a7d0eaf8a9108872842daa3c4aa4e29506",
+      "0x6704e6c2a87c9eb1fc2a5af9af9df2850564d780a47e89141358f487e51c2489",
+      "0x84691d3d59b7b19347761d5da20eea151b26879734fa7155b683e95d07541245"
+    ],
+    "postingTimeframe": 900,
+    "configurationThreshold": 3,
+    "configTipHash": "PLACEHOLDER: the channel's config_tip_hash (GET /channel/0404..04 on a node of that chain)",
+    "_source": "keys, posting_timeframe and configuration_threshold: the channel's ChannelConfig operation, tx 1248668a..34b1 at L1 height 122,968 (out/return/raw/explorer/tx-1248668a.json)"
+  },
+  "t0": {
+    "id": "PLACEHOLDER: T0, the newest LEZ block marked Finalized, read just before the bridge program is deployed",
+    "hash": "PLACEHOLDER: T0's block hash"
+  },
+  "attestation": {
+    "account": "A7KT5gkKjUo37xeBXoTntJNEducMDCgYBFsz7U8mcXLj",
+    "imageId": "0x2a01b42b0968540ba054e44db29fbee2209a3c7e263d26fde237dd435564e4c2"
+  },
+  "bridge": {
+    "header": "4673TYrrsTfpSNBc7itUgcQoNR6eobosAh2tRraEecpg",
+    "imageId": "0xb6cafbf73b35965c3ff2af9a285db1e060c11a91858d785ccb56b2ab11d76c3c"
+  },
+  "instance": {
+    "id": "PLACEHOLDER: the attestation instance id (tagged_hash instance-id of its config and bootstrap checkpoint, known once Init is signed)",
+    "checkpoint": "PLACEHOLDER: the instance's bootstrap Sepolia checkpoint"
+  },
+  "lezControls": {
+    "admin": "0x073c26d3650c0be66c349afecabdbff9b490f98c0803b020d3c61375ce975fe3",
+    "freezeAuthority": "0xf366f1dc1bf8a0d9194086ea152b667e4f3b1aadf3c0ed45fbce8b20dd50b523",
+    "feeRecipient": "ih7EF1FJkuzwhjNroA6HkBmviE68pRpBNe2X89wk5tb",
+    "_source": "admin and freeze authority: crown-driver new-role-keys (keys under keys/rfp022-roles); fee recipient: payer-022 (out/builder/accounts.md)"
+  }
+}
