@@ -1562,8 +1562,10 @@ pub async fn run(a: AttestArgs, sequencer: Option<String>, chain_id: Option<u64>
             &config,
             format!(
                 "{{\n  \"sequencer\": {{ \"sequencer_addr\": \"{rpc}\" }},\n  \"seq_poll_timeout\": \"1s\",\n  \
-                 \"seq_tx_poll_max_blocks\": 120,\n  \"seq_poll_max_retries\": 2,\n  \"seq_block_poll_max_amount\": 100,\n  \
+                 \"seq_tx_poll_max_blocks\": 120,\n  \"seq_poll_max_retries\": 2,\n  \"seq_block_poll_max_amount\": {},\n  \
                  \"gas_limit\": {}\n}}\n",
+                // The lez.rs wallets' cap: their syncs halve it on an error and grow back (`Sequencer::sync_wallet`).
+                crate::lez::WALLET_BLOCK_SPAN,
                 a.gas_limit
             ),
         )?;

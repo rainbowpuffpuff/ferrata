@@ -43,14 +43,23 @@ with each fact is said beside it.
 - LEZ's own **testnet configuration has no genesis supply**: `lez/sequencer/service/networks/testnet.json` and
   `devnet.json` have `"actions": []`; only `local.json` funds accounts (four `supply_account` actions, LEZ's published
   test keys, which the rehearsal's stand-in uses: `ferrata-day1 fund`).
-- The user's way in (logos-docs, `docs/blockchain/transfer-tokens/bridge-assets-from-logos-blockchain-to-zone-on-
-  basecamp.md`, written for testnet v0.3, read 18 November): lock Logos Blockchain wallet notes into the zone's channel
-  with a **Channel Deposit** whose metadata is the LEZ public account id; "a LEZ deposit without a public account ID in
-  Metadata is locked on the Logos Blockchain but never credited on the LEZ"; it arrives "about an hour after it is
-  included in a block". The notes come from mining or the Logos Blockchain testnet's own means.
-- **What the owner must do first** (day1.sh `plan` prints both account ids and amounts): hold Logos Blockchain testnet
-  notes before testnet 0.4 opens, and deposit to the payer's and the daemon key's account ids as soon as the 0.4
-  channel id is published. The hour of crediting is the longest step of day one; everything else is minutes.
+- The user's way in: lock Logos Blockchain wallet notes into the zone's channel with a **Channel Deposit** whose
+  metadata is the account's **deposit code**, never its account id. From LEZ v0.4.0 (the same at v0.4.1) the metadata
+  is LEZ's borsh `DepositMetadata` (`lez/programs/bridge/core/src/deposit.rs:9-31`): the recipient `Identified` (tag
+  `01`) by its admission evidence, the account's initial key (`00` key evidence, `00` Schnorr, then its 32-byte
+  commitment), 35 bytes; the deposit code is their base58, 47 characters (logos-docs' bridge page, "Find an LEZ
+  account's deposit code": "the bytes `01 00` followed by the account's initial key … in base58"; LEZ's own test vector
+  at `deposit.rs:48-72`). LEZ refuses the account-id form (`deposit.rs:75-88`): such a deposit is locked on Logos
+  Blockchain and never credited. `ferrata-day1 accounts` and day1.sh `plan` print each account's code
+  (`*_deposit_code`, `compat.rs` `deposit_code`, checked against LEZ's vector by day1.rs's tests). The sequencer
+  credits a deposit before its block is final on Bedrock, usually within minutes (the bridge page, "Read the deposit
+  result"; the v0.3 docs said about an hour). The notes come from mining or the Logos Blockchain testnet's own means
+  (out/scout/SCOUT.md §2 has the recipe for the public testnet of December 2026).
+- **What the owner must do first** (day1.sh `plan` prints the account ids, their deposit codes and amounts): hold Logos
+  Blockchain testnet notes, and deposit to the payer's and the daemon key's deposit codes on the zone's channel. A
+  transfer from a funded account to one never used names that account's initial key (`ferrata-day1 transfer --to-pk`,
+  its `*_public_key`; `day1.sh fund-daemon`): named by its id alone it reverts in its block (and is refused by
+  `transfer` before anything is signed).
 - The pre-genesis state (`lez/testnet_initial_state/src/lib.rs:230-235`, `initial_state(cross_zone)`) holds LEZ's
   published test accounts. If testnet 0.4 starts from it, those keys (public in LEZ's repository) hold funds anyone can
   spend; `discover` reports their balances through the tool (`inspect` of this deployment's accounts only; not used).
@@ -84,7 +93,8 @@ with each fact is said beside it.
   read by replaying blocks (the follower, `lez/live/driver/src/follower.rs`). v0.3.1's has no `getPublications`,
   `getMessagePath`, `getRecoveryBinding`: `discover` calls `getPublications` to tell a v0.4 network from a v0.3 one.
 - The message a signature covers is hashed under `/LEE/v0.3/Message/Public/` (`lee/state_machine/src/public_transaction/
-  message.rs:16, 94-96`): **no chain or zone id**. A signed transaction is valid on any LEZ network where its signers'
+  message.rs:16, 94-96`): **no chain or zone id** up to v0.4.0 (from v0.4.1, LEZ #1168, every signature is bound to the
+  zone `getZoneId` serves: day1.rs's `Zone`). Up to v0.4.0 a signed transaction is valid on any LEZ network where its signers'
   nonces match; only fresh keys keep day one's stored transactions to the network they were meant for.
 
 ## 5. What a public network may differ in

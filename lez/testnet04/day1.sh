@@ -39,6 +39,22 @@
 #                            the run; without one it refuses and lists the daemons running beside the repository)
 #   day1.sh daemon-stop URL  SIGTERM, then wait FERRATA_DAY1_STOP_SECONDS (default 120) and SIGKILL: a transaction the
 #                            daemon was settling then has no journal row (the chain holds it); wait longer in a stall
+#   day1.sh stage URL a|b|d  one stage of `run` alone (deploy, Init, the attestation), with run's checks: what
+#                            lez/testnet04/run-021.sh drives, a stage at a time, the daemon in sessions between them
+#   day1.sh daemon-session URL [MIN]   one bounded session of the daemon: started (its follower seeded from STATE's),
+#                            stopped once it has applied an update this session (its /health's last_applied_utc moves)
+#                            or after MIN minutes (default 80); one line in STATE/sessions.tsv. Exit 0 if it applied one
+#   day1.sh fund-daemon URL AMOUNT   the payer pays the daemon key AMOUNT (ferrata-day1 transfer, naming the daemon's
+#                            initial key: a never-used account is credited only so; recorded first in STATE/fund-daemon-*)
+#   day1.sh recheck-final URL   read-only, run later: every transaction recorded as settled (each stage's results, the
+#                            daemon's manifest) read again; its block Finalized, and the same block as recorded? Written
+#                            into each result (`final`) and STATE/finality.tsv. Exit 0 all Finalized, 2 some not yet, 1 moved
+#
+# Follow-head mode: FERRATA_DAY1_FOLLOW_HEAD=yes (an explicit choice, never the default for a zone we run): every tool
+#   follows the sequencer's head instead of its last block final on Bedrock, a transaction counts as settled once it is
+#   in a block there (recorded `settled_on: head`), the waits are sized for LEZ's public testnet (blocks of 60-70 s, gaps
+#   of up to about 30 min: lez/live/driver/src/live.rs, FOLLOW_HEAD_*), and the daemon is configured `follow_head = true`
+#   with `wait_final = false`. Its finality (about 7.8 h behind the head there) is read afterwards: `recheck-final`.
 #
 # Environment: FERRATA_DAY1_BIN (ferrata-day1 and ferrata-updater, built against the network's LEZ tag:
 #   README.md "Build"), FERRATA_DAY1_PROGRAMS (ferrata_lez.bin, ferrata_bridge.bin), FERRATA_DAY1_STATE (run data),
@@ -82,12 +98,16 @@ PROGRAMS="${FERRATA_DAY1_PROGRAMS:-$T04/final}"
 RETRIES="${FERRATA_DAY1_RETRIES:-40}"                   # a stage that fails (the endpoint down, a restart) is tried again
 RETRY_SECONDS="${FERRATA_DAY1_RETRY_SECONDS:-15}"
 DAEMON_PORT="${FERRATA_DAY1_DAEMON_PORT:-9464}"
+FOLLOW_HEAD="${FERRATA_DAY1_FOLLOW_HEAD:-no}"             # yes: follow-head mode (above); never the default
+case "$FOLLOW_HEAD" in yes|no) ;; *) echo "day1: FERRATA_DAY1_FOLLOW_HEAD is yes or no" >&2; exit 2 ;; esac
+FH=(); [ "$FOLLOW_HEAD" = yes ] && FH=(--follow-head yes)
 
 cmd="${1:-}"; shift || true
 die() { echo "day1: $*" >&2; exit 1; }
 say() { echo "== $(date -u +%FT%TZ) $*"; }
 case "$cmd" in
-  discover|plan|run|go|verify|status) URL="${1:-}"; [ -n "$URL" ] || die "usage: day1.sh $cmd URL" ;;
+  discover|plan|run|go|verify|status|recheck-final) URL="${1:-}"; [ -n "$URL" ] || die "usage: day1.sh $cmd URL" ;;
+  stage|daemon-session|fund-daemon) URL="${1:-}"; ARG="${2:-}"; [ -n "$URL" ] || die "usage: day1.sh $cmd URL ..." ;;
   daemon-status|daemon-stop) URL="${1:-${FERRATA_DAY1_URL:-}}"
     if [ -z "$URL" ] && [ -z "${FERRATA_DAY1_STATE:-}" ]; then
       for p in "$T04"/state/*/daemon/pid; do
@@ -127,7 +147,7 @@ check_programs() { # the binaries are the final programs of docs/image-ids.md, b
   fi
 }
 bins() { echo --bin "$PROGRAMS/ferrata_lez.bin" $([ "${FERRATA_DAY1_BRIDGE:-0}" = 1 ] && echo --bridge-bin "$PROGRAMS/ferrata_bridge.bin"); }
-tool() { "$TOOL" "$@" --rpc "$URL"; }
+tool() { "$TOOL" "$@" ${FH[@]+"${FH[@]}"} --rpc "$URL"; }
 until_stage() { # until_stage X: stop here when FERRATA_DAY1_UNTIL=X (a test's partial run)
   if [ "${FERRATA_DAY1_UNTIL:-}" = "$1" ]; then say "stopping after ($1): FERRATA_DAY1_UNTIL=$1"; exit 0; fi
 }
@@ -244,7 +264,7 @@ if tag == "v0.4.1" and not d["is_v041"]:
 EOF
   [ "$rc" = 0 ] || { say "discover: not a v0.4 network, or not readable (exit $rc)"; return "$rc"; }
   if [ -x "$TOOL" ] && [ -d "$KEYS" ]; then
-    "$TOOL" inspect --keys "$KEYS" --state "$STATE" $(bins) --rpc "$URL" > "$STATE/inspect-discover.json" 2> "$STATE/inspect-discover.err" \
+    tool inspect --keys "$KEYS" --state "$STATE" $(bins) > "$STATE/inspect-discover.json" 2> "$STATE/inspect-discover.err" \
       && say "this deployment's accounts there: $(python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); print("payer", d["payer"]["account"], "balance", d["payer"]["balance"], "; daemon", d["daemon"]["account"], "balance", d["daemon"]["balance"])' "$STATE/inspect-discover.json")" \
       || say "the tool could not read this endpoint (another LEZ version than it was built for?): $(tail -n 1 "$STATE/inspect-discover.err")"
   fi
@@ -281,7 +301,9 @@ plan() {
     tool sign --keys "$KEYS" --state "$P" --store "$P" --stage deploy-bridge --bin "$PROGRAMS/ferrata_bridge.bin" | tee "$P/deploy-bridge.txt"
   fi
   tool sign --keys "$KEYS" --state "$P" --store "$P" --stage init --fetch "$P/fetch" | tee "$P/init.txt"
-  python3 -I - "$P" "$KEYS/accounts.json" "$REPO" "${FERRATA_LEZ_TAG:-}" "${FERRATA_DAY1_SESSION_HOURS:-}" <<'EOF' | tee "$STATE/plan.txt"
+  # The accounts from the keys themselves (ids, initial keys, deposit codes; nothing secret), not a stale accounts.json
+  "$TOOL" accounts --keys "$KEYS" > "$P/accounts.json"
+  python3 -I - "$P" "$P/accounts.json" "$REPO" "${FERRATA_LEZ_TAG:-}" "${FERRATA_DAY1_SESSION_HOURS:-}" <<'EOF' | tee "$STATE/plan.txt"
 import json, os, sys, glob
 P, accounts, repo, tag, session_hours = sys.argv[1:6]
 acc = json.load(open(accounts))
@@ -335,12 +357,24 @@ print(f"daemon key {acc['daemon']} (public key {acc['daemon_public_key']}): abou
 if session_hours:
     print(f"  with a session every {session_hours} h: {per_day} a day, {7 * per_day} a week (a committee handoff adds {per_handoff})")
 print()
-print("How to fund them on a LEZ v0.4 network (lez/testnet04/NOTES.md, Funds): native tokens reach a zone only through its")
-print("bridge's Deposit: at genesis (the network's genesis actions) or from Logos Blockchain: a Channel Deposit of wallet")
-print("notes to the zone's channel with the account id as the deposit's metadata (logos-docs, 'Bridge assets from Logos")
-print("Blockchain to a Zone'; credited about an hour after the deposit's block). Send nothing before reading discover.json.")
+print("How to fund them on a LEZ v0.4 network (lez/testnet04/NOTES.md §2): native tokens reach a zone only through its")
+print("bridge's Deposit: at genesis (the network's genesis actions) or from Logos Blockchain by a Channel Deposit of wallet")
+print("notes to the zone's channel whose metadata is the account's DEPOSIT CODE, never its account id: base58 of LEZ's")
+print("DepositMetadata, 01 00 00 then the initial key's commitment (lez/programs/bridge/core/src/deposit.rs); LEZ refuses")
+print("the account-id form and the deposited notes stay locked. The sequencer credits a deposit before its block is final")
+print("on Bedrock, usually within minutes (logos-docs, 'Bridge assets from Logos Blockchain to a Zone'; the docs' own")
+print("deposit code of an account: the LEZ Wallet app, or the bytes 01 00 and the initial key in base58, 47 characters).")
+nocode = "(none: built before LEZ v0.4.0)"
+print(f"  payer  {acc['payer']}  deposit code {acc.get('payer_deposit_code', nocode)}")
+print(f"  daemon {acc['daemon']}  deposit code {acc.get('daemon_deposit_code', nocode)}")
+print("A transfer from a funded account to one never used names that account's initial key (`ferrata-day1 transfer")
+print("--to-pk`, the public key above): named by its id alone it reverts. `day1.sh fund-daemon URL AMOUNT` pays the daemon")
+print("key from the payer so. Send nothing before reading discover.json.")
 json.dump({"rows": rows, "fee_state": fee_state, "need_payer": need_payer, "need_daemon": need_daemon,
-           "payer": acc["payer"], "daemon": acc["daemon"]}, open(os.path.join(P, "plan.json"), "w"), indent=1)
+           "payer": acc["payer"], "daemon": acc["daemon"],
+           "payer_public_key": acc["payer_public_key"], "daemon_public_key": acc["daemon_public_key"],
+           "payer_deposit_code": acc.get("payer_deposit_code"), "daemon_deposit_code": acc.get("daemon_deposit_code")},
+          open(os.path.join(P, "plan.json"), "w"), indent=1)
 EOF
   say "plan written: $STATE/plan.txt (nothing was sent)"
 }
@@ -365,7 +399,12 @@ ledger = "sequencer"
 [sequencer]
 rpc = "$URL"
 program = "$program"
-wait_final = true
+$(if [ "$FOLLOW_HEAD" = yes ]; then
+  echo 'wait_final = false                  # follow-head mode (day1.sh FERRATA_DAY1_FOLLOW_HEAD=yes): the head, not final blocks'
+  echo 'follow_head = true                  # its waits sized for the testnet; day1.sh recheck-final reads finality later'
+else
+  echo 'wait_final = true'
+fi)
 
 [keys]
 payer_key_file = "$KEYS/daemon.key"
@@ -406,6 +445,11 @@ EOF
 daemon_start() {
   if pid="$(daemon_pid)"; then say "the daemon runs already (pid $pid)"; return 0; fi
   daemon_config
+  # Its follower starts from day1's (a public network's replay from genesis is long), without day1's wallet files
+  if [ ! -d "$DAEMON_DIR/state/ledger" ] && [ -f "$STATE/ledger/follower.borsh" ]; then
+    mkdir -p "$DAEMON_DIR/state"; cp -a --reflink=auto "$STATE/ledger" "$DAEMON_DIR/state/ledger"; rm -rf "$DAEMON_DIR/state/ledger/wallet"
+    say "the daemon's follower starts from day1's ($STATE/ledger)"
+  fi
   say "starting the updater daemon (detached): $DAEMON_DIR, /health on 127.0.0.1:$DAEMON_PORT"
   # setsid: its own session, so that it outlives this script (and the command that started it); the pid is its own
   ( cd "$DAEMON_DIR" && FERRATA_TESTNET_SEND=yes setsid bash -c 'echo $$ > pid; exec "$0" --config updater.toml' "$UPDATER" \
@@ -433,7 +477,7 @@ daemon_stop() {
 }
 
 # ---- run ----------------------------------------------------------------------------------------------------------
-inspect_json() { "$TOOL" inspect --keys "$KEYS" --state "$STATE" $(bins) --rpc "$URL"; }
+inspect_json() { tool inspect --keys "$KEYS" --state "$STATE" $(bins); }
 jq_py() { python3 -I -c "import json,sys; d=json.load(sys.stdin); print($1)"; }
 stage_send() { # stage_send STAGE SIGN-ARGS...: sign once (kept), then send the stored bytes until every one settled
   local stage="$1"; shift
@@ -454,28 +498,58 @@ stage_init() { # (b): nothing when the instance exists on chain; else sign once 
   fi
   tool send --keys "$KEYS" --state "$STATE" --stage init
 }
-run() {
+run_checks() { # what every sending entry checks first (run, stage)
   [ "${FERRATA_TESTNET_SEND:-}" = yes ] || die "refusing to send to $URL: set FERRATA_TESTNET_SEND=yes (the owner's decision)"
   need_tools; check_programs
   ensure_keys
   discover || die "discover: not a v0.4 network (or not answering): nothing sent"
   [ "$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["is_v04"])' "$STATE/discover.json")" = True ] \
     || die "discover: $URL is not a v0.4 network: nothing sent"
-  local t0; t0=$(date +%s)
-  {
-    echo "run started $(date -u +%FT%TZ) against $URL"
-  } >> "$STATE/run-log.txt"
-  local before; before="$(inspect_json)"
-  local bal; bal="$(echo "$before" | jq_py 'd["payer"]["balance"]')"
-  [ "$bal" != 0 ] || die "the payer $(echo "$before" | jq_py 'd["payer"]["account"]') holds nothing: fund it first (day1.sh plan says how much)"
-
-  # (a) the attestation program, byte for byte
+}
+stage_a() { # (a) the attestation program, byte for byte
+  local before="$1"
   if [ "$(echo "$before" | jq_py 'd["program"]["binary"]["on_chain_equal"]')" = True ]; then
     say "(a) the program is deployed already, byte for byte"
   else
     say "(a) deploying the attestation program (0x${PROGRAM_IMAGE:0:8}…)"
     retry "(a) deploy" stage_send deploy-program --bin "$PROGRAMS/ferrata_lez.bin"
   fi
+}
+stage_d() { # (d) one attestation of the live vault's slots 0 and 1, under the newest record once the daemon has applied
+  # an update after the activation (a record of a block Sepolia's execution APIs still serve proofs for). WAIT_MIN: how
+  # long to wait for that update (the daemon running meanwhile); 0: not at all (run-021's stages: a session before)
+  local wait_min="$1"
+  if [ -f "$KEYS/tx/attest/00.result.json" ]; then say "(d) the attestation is applied already"; return 0; fi
+  say "(d) waiting for the instance to be active and to apply an update after its activation (up to $wait_min min)"
+  local applied=0 t_end=$(( $(date +%s) + wait_min * 60 )) poll=15
+  [ "$FOLLOW_HEAD" = yes ] && poll=60      # a remote sequencer: an inspect a minute
+  while :; do
+    applied="$(inspect_json 2>/dev/null | jq_py 'd.get("instance",{}).get("applied",0) if d.get("instance",{}).get("active") else 0' 2>/dev/null || echo 0)"
+    [ "${applied:-0}" -ge 2 ] && break
+    [ "$(date +%s)" -lt "$t_end" ] || break
+    sleep "$poll"
+  done
+  [ "${applied:-0}" -ge 2 ] || die "(d) the instance has not applied an update after its activation (waited $wait_min min): day1.sh daemon-status"
+  if [ ! -d "$KEYS/tx/attest" ]; then
+    local target slot hash
+    target="$(tool target --keys "$KEYS" --state "$STATE")"
+    slot="$(echo "$target" | jq_py 'd["slot"]')"; hash="$(echo "$target" | jq_py 'd["block_hash"]')"
+    say "(d) the newest record: slot $slot, execution block $hash; eth_getProof of $VAULT's slots $VAULT_SLOTS there"
+    python3 -I "$FETCH_PY" proof "$FETCH" "$slot" "$hash" "$VAULT" "$VAULT_SLOTS"
+  fi
+  retry "(d) attestation" stage_send attest --fetch "$FETCH"
+  python3 -I -c 'import json,sys; s=json.load(open(sys.argv[1])); print(json.dumps(s["info"]["verdict"], indent=1))' "$KEYS/tx/attest/stage.json"
+}
+run() {
+  run_checks
+  local t0; t0=$(date +%s)
+  {
+    echo "run started $(date -u +%FT%TZ) against $URL$([ "$FOLLOW_HEAD" = yes ] && echo ' (follow-head mode)')"
+  } >> "$STATE/run-log.txt"
+  local before; before="$(inspect_json)"
+  local bal; bal="$(echo "$before" | jq_py 'd["payer"]["balance"]')"
+  [ "$bal" != 0 ] || die "the payer $(echo "$before" | jq_py 'd["payer"]["account"]') holds nothing: fund it first (day1.sh plan says how much)"
+  stage_a "$before"
   until_stage a
   # (b) Init from a fresh finalized checkpoint, kept beside the keys at the first signing (KEYS/init/); nothing when
   # the instance exists on chain
@@ -486,29 +560,9 @@ run() {
   say "(c) the updater daemon"
   daemon_start
   until_stage c
-  # (d) one attestation of the live vault's slots 0 and 1, under the newest record once the daemon has applied an
-  # update after the activation (a record of a block Sepolia's execution APIs still serve proofs for)
-  if [ ! -f "$KEYS/tx/attest/00.result.json" ]; then
-    say "(d) waiting for the instance to be active and to apply an update after its activation"
-    local applied=0
-    for _ in $(seq 1 240); do
-      applied="$(inspect_json 2>/dev/null | jq_py 'd.get("instance",{}).get("applied",0) if d.get("instance",{}).get("active") else 0' 2>/dev/null || echo 0)"
-      [ "${applied:-0}" -ge 2 ] && break
-      sleep 15
-    done
-    [ "${applied:-0}" -ge 2 ] || die "(d) the instance has not applied an update after 60 min: day1.sh daemon-status"
-    if [ ! -d "$KEYS/tx/attest" ]; then
-      local target slot hash
-      target="$(tool target --keys "$KEYS" --state "$STATE")"
-      slot="$(echo "$target" | jq_py 'd["slot"]')"; hash="$(echo "$target" | jq_py 'd["block_hash"]')"
-      say "(d) the newest record: slot $slot, execution block $hash; eth_getProof of $VAULT's slots $VAULT_SLOTS there"
-      python3 -I "$FETCH_PY" proof "$FETCH" "$slot" "$hash" "$VAULT" "$VAULT_SLOTS"
-    fi
-    retry "(d) attestation" stage_send attest --fetch "$FETCH"
-    python3 -I -c 'import json,sys; s=json.load(open(sys.argv[1])); print(json.dumps(s["info"]["verdict"], indent=1))' "$KEYS/tx/attest/stage.json"
-  else
-    say "(d) the attestation is applied already"
-  fi
+  # (d) waits for the daemon's first update after the activation: 60 min, 4 h in follow-head mode (5 transactions, each
+  # waiting for a producer's turn on the testnet)
+  stage_d "$([ "$FOLLOW_HEAD" = yes ] && echo 240 || echo 60)"
   # (e) optional: the bridge program, and the owner-side Sepolia step prepared (not sent)
   if [ "${FERRATA_DAY1_BRIDGE:-0}" = 1 ]; then
     say "(e) the bridge program (0x${BRIDGE_IMAGE:0:8}…)"
@@ -519,6 +573,83 @@ run() {
   fi
   echo "run finished $(date -u +%FT%TZ), $(( $(date +%s) - t0 )) s" >> "$STATE/run-log.txt"
   say "run done in $(( $(date +%s) - t0 )) s; the daemon follows Sepolia: day1.sh daemon-status $URL (stop: day1.sh daemon-stop $URL)"
+}
+stage_one() { # day1.sh stage URL a|b|d: one stage, with run's checks (lez/testnet04/run-021.sh drives the stages)
+  run_checks
+  local before; before="$(inspect_json)"
+  [ "$(echo "$before" | jq_py 'd["payer"]["balance"]')" != 0 ] || die "the payer holds nothing: fund it first"
+  echo "stage $ARG started $(date -u +%FT%TZ) against $URL$([ "$FOLLOW_HEAD" = yes ] && echo ' (follow-head mode)')" >> "$STATE/run-log.txt"
+  case "$ARG" in
+    a) stage_a "$before" ;;
+    b) say "(b) Init of the Sepolia instance"; retry "(b) Init" stage_init ;;
+    d) stage_d 0 ;;
+    *) die "usage: day1.sh stage URL a|b|d" ;;
+  esac
+  echo "stage $ARG finished $(date -u +%FT%TZ)" >> "$STATE/run-log.txt"
+}
+
+# ---- the daemon in sessions, its funding, finality read later -------------------------------------------------------
+manifest_rows() { [ -f "$1" ] && echo $(( $(wc -l < "$1") - 1 )) || echo 0; }
+health_field() { curl -sS -m 5 "http://127.0.0.1:$DAEMON_PORT/health" 2>/dev/null | python3 -I -c "import json,sys; d=json.load(sys.stdin); v=d.get(sys.argv[1]); print('' if v is None else v)" "$1" 2>/dev/null || true; }
+daemon_session() { # day1.sh daemon-session URL [MIN]: one bounded session (the header above)
+  [ "${FERRATA_TESTNET_SEND:-}" = yes ] || die "refusing to send to $URL: set FERRATA_TESTNET_SEND=yes (the owner's decision)"
+  need_tools
+  [ -f "$KEYS/instance.json" ] || die "no instance yet ($KEYS/instance.json): stage b first"
+  if pid="$(daemon_pid)"; then die "the daemon runs already (pid $pid): a session starts and stops it itself"; fi
+  local minutes="${ARG:-80}" t0 start_utc manifest rows0 rows1 applied=no last="" slot0="" slot1="" period="" result
+  manifest="$DAEMON_DIR/state/ledger/run.tsv"
+  rows0="$(manifest_rows "$manifest")"
+  t0=$(date +%s); start_utc="$(date -u +%FT%TZ)"
+  daemon_start
+  while :; do
+    sleep 30
+    daemon_pid > /dev/null || { result="daemon-exited"; break; }
+    [ -n "$slot0" ] || slot0="$(health_field finalized_slot)"
+    last="$(health_field last_applied_utc)"
+    if [ -n "$last" ] && [[ "$last" > "$start_utc" ]]; then applied=yes; result="applied"; break; fi
+    [ $(( $(date +%s) - t0 )) -lt $(( minutes * 60 )) ] || { result="no-update-in-${minutes}-min"; break; }
+  done
+  slot1="$(health_field finalized_slot)"; period="$(health_field period)"
+  # A round in hand may be settling a transaction (in follow-head mode up to 90 min): it is given 30 min to finish
+  FERRATA_DAY1_STOP_SECONDS="${FERRATA_DAY1_STOP_SECONDS:-1800}" daemon_stop
+  rows1="$(manifest_rows "$manifest")"
+  local fees
+  fees="$(python3 -I - "$manifest" "$rows0" <<'EOF'
+import csv, sys
+path, skip = sys.argv[1], int(sys.argv[2])
+try:
+    rows = list(csv.DictReader(open(path), delimiter="\t"))[skip:]
+except FileNotFoundError:
+    rows = []
+debit = sum(int(r.get("payer_debit") or 0) for r in rows)
+print(f"{len(rows)}\t{sum(1 for r in rows if r.get('status') == 'applied')}\t{debit}")
+EOF
+)"
+  [ -f "$STATE/sessions.tsv" ] || printf 'started_utc\tfinished_utc\tseconds\tresult\tfinalized_slot_before\tfinalized_slot_after\tperiod\tlast_applied_utc\ttransactions\tapplied\tpayer_debit\tfollow_head\n' > "$STATE/sessions.tsv"
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$start_utc" "$(date -u +%FT%TZ)" "$(( $(date +%s) - t0 ))" "$result" \
+    "${slot0:--}" "${slot1:--}" "${period:--}" "${last:--}" "$fees" "$FOLLOW_HEAD" >> "$STATE/sessions.tsv"
+  say "daemon session: $result ($(( $(date +%s) - t0 )) s; manifest rows $rows0 -> $rows1)"
+  [ "$applied" = yes ]
+}
+fund_daemon() { # day1.sh fund-daemon URL AMOUNT: the payer pays the daemon key, naming its initial key (--to-pk)
+  [ "${FERRATA_TESTNET_SEND:-}" = yes ] || die "refusing to send to $URL: set FERRATA_TESTNET_SEND=yes (the owner's decision)"
+  need_tools; ensure_keys
+  [[ "$ARG" =~ ^[0-9]+$ ]] && [ "$ARG" -gt 0 ] || die "usage: day1.sh fund-daemon URL AMOUNT (a positive integer)"
+  local acc to pk record wait=300
+  acc="$("$TOOL" accounts --keys "$KEYS")"
+  to="$(echo "$acc" | jq_py 'd["daemon"]')"; pk="$(echo "$acc" | jq_py 'd["daemon_public_key"]')"
+  [ "$FOLLOW_HEAD" = yes ] && wait=3600   # a producer's turn on the testnet: up to about 25 min, a gap up to 30
+  record="$STATE/fund-daemon-$(date -u +%Y%m%dT%H%M%SZ).json"
+  say "the payer pays the daemon key $to $ARG (its initial key named; record $record)"
+  "$TOOL" transfer --from-key "$KEYS/payer.key" --to "$to" --to-pk "$pk" --amount "$ARG" --state "$STATE" \
+    --wait "$wait" --record "$record" --rpc "$URL" | tee -a "$STATE/fund-daemon.jsonl"
+}
+recheck_final() { # day1.sh recheck-final URL: read-only (the header above)
+  need_tools
+  local rc=0
+  tool recheck-final --keys "$KEYS" --state "$STATE" --ledgers "$DAEMON_DIR/state/ledger" --out "$STATE/finality.tsv" || rc=$?
+  say "recheck-final: exit $rc ($STATE/finality.tsv)"
+  return "$rc"
 }
 bridge_owner_step() { # what the owner's Sepolia step needs, written down; nothing is sent to Sepolia from here
   local acc="$KEYS/accounts.json" out="$STATE/bridge-owner-step.md"
@@ -592,4 +723,8 @@ case "$cmd" in
     daemon_status ;;
   daemon-status) daemon_status ;;
   daemon-stop) daemon_stop ;;
+  stage) stage_one ;;
+  daemon-session) daemon_session ;;
+  fund-daemon) fund_daemon ;;
+  recheck-final) recheck_final ;;
 esac

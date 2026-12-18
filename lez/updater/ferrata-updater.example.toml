@@ -14,6 +14,8 @@ ledger = "sequencer"                # "sequencer": a LEZ sequencer ([sequencer];
 rpc = "http://127.0.0.1:3040"       # the sequencer's JSON-RPC (sequencer_service start --rpc-listen-address); loopback only
 program = "A5E62aMHKFUPwtuMZRUTSPsGwkpzeGBWmbVzD8F5tKcX"  # the attestation program's account (base58 or 0x-hex), from its deployment
 wait_final = true                   # read the chain and settle transactions only in blocks final on Bedrock
+# follow_head = true                # follow-head mode (with wait_final = false): the head of a zone whose finality lags
+#                                   # (LEZ's public testnet, 7.8 h); `ferrata-day1 recheck-final` confirms it later
 # run_dir = "state/ledger"          # the backend's follower of the chain and its manifest (default <state_dir>/ledger)
 # log = "sequencer.log"             # the sequencer's log: the reason of a transaction it dropped
 

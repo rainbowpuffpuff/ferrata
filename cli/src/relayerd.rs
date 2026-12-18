@@ -1944,6 +1944,7 @@ fn sequencer(cli: &Cli, rpc: &str) -> Result<Zone> {
         synced: false,
         private_fee_payer: None,
         drop_from: Some(drop_from),
+        wallet_span: lez::span::Span::new(lez::WALLET_BLOCK_SPAN),
     }))
 }
 

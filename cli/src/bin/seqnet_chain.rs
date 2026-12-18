@@ -1277,6 +1277,7 @@ fn main() -> Result<()> {
             synced: false,
             private_fee_payer: None,
             drop_from: None,
+            wallet_span: ferrata_cli::lez::span::Span::new(ferrata_cli::lez::WALLET_BLOCK_SPAN),
         };
         let user = match (&a.keystore, &a.password_file, a.user) {
             (Some(k), Some(p), _) => eth::keystore_signer(k, p)?.address(),

@@ -35,6 +35,15 @@ use ferrata_wallet::deployed::{self, BridgeProgram};
 use crate::seed::{Seed, DEFAULT_GAP};
 use crate::{codes::program_refusal, hx, units::u128_to_word};
 
+/// The span of a block-range read, the live driver's (`lez/live/driver/src/span.rs`): halved on an error (LEZ's RPC
+/// refuses an answer above 10 MiB, -32008 "Response is too big"), grown back after clean calls.
+#[path = "../../lez/live/driver/src/span.rs"]
+pub mod span;
+
+/// The blocks one call of LEZ's wallet asks for while it syncs (its config's `seq_block_poll_max_amount`, LEZ's own
+/// default): the cap [`Sequencer::sync_wallet`] halves from on an error and grows back to.
+pub const WALLET_BLOCK_SPAN: u64 = 100;
+
 /// How many unused burn counters end a burn scan (a counter is used once its tag is on the zone, applied or refused:
 /// `scan::burns_past`).
 pub const BURN_GAP: u64 = 20;
@@ -841,10 +850,37 @@ pub struct Sequencer {
     pub private_fee_payer: Option<AccountId>,
     /// A relayer's private account its gas drops are sent from (`relayer::Credit`).
     pub drop_from: Option<AccountId>,
+    /// The blocks a call of the wallet's sync asks for ([`Sequencer::sync_wallet`]; start: `span::Span::new(WALLET_BLOCK_SPAN)`).
+    pub wallet_span: span::Span,
 }
 
 #[cfg(feature = "lez-wallet")]
 impl Sequencer {
+    /// LEZ's wallet synced to the zone's head (`sync_to_latest_block`), its block-range reads halved on an error and
+    /// grown back as the history scan's ([`span`]): LEZ's wallet reads `seq_block_poll_max_amount` blocks a call with no
+    /// fallback (`lez/wallet/src/poller.rs`, `poll_block_range`), so a failed sync is tried again with the config's
+    /// span halved, until one block a call fails too; [`span::GROW_AFTER`] clean syncs double it again.
+    pub async fn sync_wallet(&mut self) -> Result<()> {
+        loop {
+            let mut config = self.wallet.config().clone();
+            config.seq_block_poll_max_amount = self.wallet_span.get();
+            self.wallet.set_config(config);
+            match self.wallet.sync_to_latest_block().await {
+                Ok(_) => {
+                    self.wallet_span.answered();
+                    return Ok(());
+                }
+                Err(e) => {
+                    let tried = self.wallet_span.get();
+                    if !self.wallet_span.failed() {
+                        bail!("{e}");
+                    }
+                    eprintln!("LEZ wallet sync, {tried} blocks a call: {e}; again with {}", self.wallet_span.get());
+                }
+            }
+        }
+    }
+
     /// The bridge program's binary (`--bridge-program`) for a private call, loaded and checked against the image the
     /// zone's loader names for `program`.
     async fn bridge_binary(&self, program: AccountId) -> Result<lee::program::Program> {
@@ -862,7 +898,7 @@ impl Sequencer {
 
     /// The largest native credit pending to `id` in this wallet, and whether it is sealed, after a sync.
     async fn pending_credit(&mut self, id: AccountId) -> Result<Option<(u128, bool)>> {
-        self.wallet.sync_to_latest_block().await.map_err(|e| anyhow!("syncing the LEZ wallet with the zone: {e}"))?;
+        self.sync_wallet().await.map_err(|e| anyhow!("syncing the LEZ wallet with the zone: {e}"))?;
         self.synced = true;
         let pending =
             self.wallet.owned_pending_messages().await.map_err(|e| anyhow!("the wallet's pending messages: {e}"))?;
@@ -876,7 +912,7 @@ impl Sequencer {
     /// The private account `id`'s note: its native LEZ as the zone holds it now, pending credits not counted.
     #[cfg(feature = "lez-040")]
     async fn note_of(&mut self, id: AccountId) -> Result<u128> {
-        self.wallet.sync_to_latest_block().await.map_err(|e| anyhow!("syncing the LEZ wallet with the zone: {e}"))?;
+        self.sync_wallet().await.map_err(|e| anyhow!("syncing the LEZ wallet with the zone: {e}"))?;
         self.synced = true;
         Ok(self.wallet.get_account_private(id).and_then(|a| a.data.native_balance().ok()).unwrap_or(0))
     }
@@ -965,9 +1001,34 @@ pub fn wallet_config_json(rpc: &str) -> String {
     let zone_id = String::new();
     format!(
         "{{\n  \"sequencer\": {{ \"sequencer_addr\": \"{rpc}\" }}{zone_id},\n  \"seq_poll_timeout\": \"1s\",\n  \
-         \"seq_tx_poll_max_blocks\": 120,\n  \"seq_poll_max_retries\": 2,\n  \"seq_block_poll_max_amount\": 100,\n  \
+         \"seq_tx_poll_max_blocks\": 120,\n  \"seq_poll_max_retries\": 2,\n  \"seq_block_poll_max_amount\": {WALLET_BLOCK_SPAN},\n  \
          \"gas_limit\": 4000000\n}}\n"
     )
+}
+
+/// A wallet held outside a [`Sequencer`] (seqnet-fund's) synced to the zone's head as [`Sequencer::sync_wallet`] syncs
+/// one: its block-range reads halved on an error (a public network's 10 MiB answer cap) and grown back after clean
+/// syncs ([`span`]).
+#[cfg(feature = "lez-wallet")]
+pub async fn sync_wallet_spanned(wallet: &mut WalletCore<SequencerClient>, span: &mut span::Span) -> Result<()> {
+    loop {
+        let mut config = wallet.config().clone();
+        config.seq_block_poll_max_amount = span.get();
+        wallet.set_config(config);
+        match wallet.sync_to_latest_block().await {
+            Ok(_) => {
+                span.answered();
+                return Ok(());
+            }
+            Err(e) => {
+                let tried = span.get();
+                if !span.failed() {
+                    bail!("{e}");
+                }
+                eprintln!("LEZ wallet sync, {tried} blocks a call: {e}; again with {}", span.get());
+            }
+        }
+    }
 }
 
 /// Opens (or creates from the seed) the LEZ wallet at `home`, its storage encrypted under the
@@ -1047,10 +1108,22 @@ impl Ledger for Sequencer {
         let mut out = Included::default();
         let last = client.get_last_block_id().await.map_err(|e| anyhow!("get_last_block_id: {e}"))?;
         let mut start = 1;
+        // LEZ's most blocks a call, halved on an error (a public network's large blocks pass its 10 MiB answer cap),
+        // grown back after clean calls (span.rs, as the live driver's follower reads).
+        let mut span = span::Span::new(span::MAX_SPAN);
         while start <= last {
-            let end = (start + 99).min(last);
-            let blocks =
-                client.get_block_range(start, end).await.map_err(|e| anyhow!("get_block_range {start}..{end}: {e}"))?;
+            let (_, end) = span.range(start, last);
+            let blocks = match client.get_block_range(start, end).await {
+                Ok(blocks) => {
+                    span.answered();
+                    blocks
+                }
+                Err(e) if span.failed() => {
+                    eprintln!("get_block_range {start}..{end}: {e}; again with {} blocks a call", span.get());
+                    continue;
+                }
+                Err(e) => bail!("get_block_range {start}..{end}: {e}"),
+            };
             for block in blocks {
                 for (i, tx) in block.body.transactions.iter().enumerate() {
                     let reverted = block.body.is_reverted(i);
@@ -1114,8 +1187,7 @@ impl Ledger for Sequencer {
             // The private accounts' newest states, as the zone holds them: a private transaction spends them, and
             // the sequencer refuses one built on a state an earlier transaction spent ("Nullifier already seen";
             // seqnet robust-1: the second claim of a new process, built on its stored pre-first-claim state).
-            self.wallet
-                .sync_to_latest_block()
+            self.sync_wallet()
                 .await
                 .map_err(|e| anyhow!("syncing the LEZ wallet with the zone before a private transaction: {e}"))?;
             let program = call.mentions[0].actor().program_account_id;
@@ -1335,10 +1407,7 @@ impl Ledger for Sequencer {
 
     async fn private_account(&mut self, id: AccountId) -> Result<Option<lee::Account>> {
         if !self.synced {
-            self.wallet
-                .sync_to_latest_block()
-                .await
-                .map_err(|e| anyhow!("syncing the LEZ wallet with the zone: {e}"))?;
+            self.sync_wallet().await.map_err(|e| anyhow!("syncing the LEZ wallet with the zone: {e}"))?;
             self.synced = true;
         }
         Ok(self.wallet.get_account_private(id))

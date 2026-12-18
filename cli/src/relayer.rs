@@ -872,7 +872,7 @@ impl Credit for crate::lez::Sequencer {
             .drop_from
             .ok_or_else(|| anyhow!("no private LEZ account of this relayer to send gas drops from"))?;
         // LEZ's wallet changes its private accounts only from what a sync finds applied, never when it sends.
-        self.wallet.sync_to_latest_block().await.map_err(|e| anyhow!("syncing the relayer's LEZ wallet: {e}"))?;
+        self.sync_wallet().await.map_err(|e| anyhow!("syncing the relayer's LEZ wallet: {e}"))?;
         self.synced = true;
         let account = self
             .wallet
@@ -934,7 +934,7 @@ impl crate::lez::Sequencer {
         // The relayer's own notes and pending credits, as the zone holds them now. LEZ's wallet builds from its
         // storage as of this sync (`send_tx_with_pre_check` takes `&self`): the credit below is built on exactly the
         // state checked here, whatever lands at the sequencer meanwhile.
-        self.wallet.sync_to_latest_block().await.map_err(|e| anyhow!("syncing the relayer's LEZ wallet: {e}"))?;
+        self.sync_wallet().await.map_err(|e| anyhow!("syncing the relayer's LEZ wallet: {e}"))?;
         if let Some(on) = on {
             let now = self
                 .wallet

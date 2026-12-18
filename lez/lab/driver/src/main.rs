@@ -82,6 +82,7 @@ async fn open(args: &Args, program: &GuestBinary) -> Result<(Live, Vec<AccountId
         sequencer_log: args.get("sequencer-log").map(PathBuf::from),
         gas_limit: lab::JOB_GAS_LIMIT,
         wait_final: true,
+        follow_head: false,
     };
     let live = Live::open(opts, &keys).await?;
     Ok((live, payer_keys.iter().map(account_of).collect()))
