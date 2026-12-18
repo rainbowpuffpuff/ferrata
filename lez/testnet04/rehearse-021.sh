@@ -19,7 +19,11 @@
 #      tmux session REHEARSAL_TMUX and its recheck-loop (every REHEARSAL_RECHECK_LOOP_MIN min) in REHEARSAL_RECHECK_TMUX,
 #      the public run's fee cap (REHEARSAL_MAX_FEE_CAP) and thresholds; once slot REHEARSAL_RESUME_SLOT (1) is done,
 #      run-021.sh stop and start again (the run resumes: nothing repeated, the next slot on schedule); the sequencer
-#      stopped and started again during slot REHEARSAL_RESTART_SLOT's (2) session;
+#      stopped and started again during slot REHEARSAL_RESTART_SLOT's (2) session; with REHEARSAL_REWIND_SLOT (a slot, or
+#      `first`: day one's first session), a head rewind during that session: REHEARSAL_REWIND_AFTER_S (60) s in, the
+#      node and the sequencer stopped and their state saved, the zone run on for REHEARSAL_REWIND_BLOCKS (4) blocks,
+#      then stopped and put back to the saved state, from which it goes on with other blocks (as LEZ's sequencer
+#      replaces blocks whose inscriptions are not mined: the public testnet's block 22203 on 18 December 2026);
 #   5. once both loops are done: run-021.sh recheck-final (the zone's Bedrock finality comes within minutes), status;
 #      everything stopped. The run's record goes to RUN021_RECORD; the zone's logs and events to OUT.
 set -uo pipefail
@@ -49,6 +53,7 @@ cleanup() {
   # the watchers first (step 4's subshell): stopped here, they can neither stop and start the run nor start the sequencer
   # again once the zone is down
   if [ -n "${WATCH:-}" ]; then pkill -TERM -P "$WATCH" 2>/dev/null || true; kill -TERM "$WATCH" 2>/dev/null || true; fi
+  if [ -n "${REWIND_WATCH:-}" ]; then pkill -TERM -P "$REWIND_WATCH" 2>/dev/null || true; kill -TERM "$REWIND_WATCH" 2>/dev/null || true; fi
   if tmux has-session -t "=$TMUX_NAME" 2>/dev/null || tmux has-session -t "=$RECHECK_TMUX" 2>/dev/null; then
     FERRATA_DAY1_STATE="$WORK/state" FERRATA_DAY1_KEYS="$KEYS" bash "$WORK/state/kit/lez/testnet04/run-021.sh" stop "$URL" >> "$OUT/stop.log" 2>&1 || true
     tmux kill-session -t "=$TMUX_NAME" 2>/dev/null || true
@@ -56,6 +61,7 @@ cleanup() {
   fi
   # the node, and the sequencer as last started (a restart runs in watch_restart's subshell: its pid is in seq.pid)
   [ -f "$WORK/seq.pid" ] && PIDS+=("$(cat "$WORK/seq.pid")")
+  [ -f "$WORK/node.pid" ] && PIDS+=("$(cat "$WORK/node.pid")")
   for p in "${PIDS[@]:-}"; do [ -n "$p" ] && kill -TERM "$p" 2>/dev/null || true; done; sleep 5
   for p in "${PIDS[@]:-}"; do [ -n "$p" ] && kill -KILL "$p" 2>/dev/null || true; done
   mkdir -p "$OUT/logs"
@@ -65,7 +71,7 @@ cleanup() {
 trap cleanup EXIT
 
 # ---- 1. the zone ----------------------------------------------------------------------------------------------------
-rm -rf "$WORK/bundle" "$WORK/bedrock" "$WORK/seq-0" "$WORK/logs" "$WORK/seq.pid"; mkdir -p "$WORK/bundle" "$WORK/logs"
+rm -rf "$WORK/bundle" "$WORK/bedrock" "$WORK/seq-0" "$WORK/seq-0.saved" "$WORK/logs" "$WORK/seq.pid" "$WORK/node.pid"; mkdir -p "$WORK/bundle" "$WORK/logs"
 zstd -q -d -c "$BUNDLE" | tar -C "$WORK/bundle" -xf -
 ( cd "$WORK/bundle" && sha256sum -c --quiet SHA256SUMS ) || die "the bundle's SHA256SUMS"
 [ "$(cut -d' ' -f1 "$WORK/bundle/lez-config/lez-tag.txt")" = v0.4.1 ] || die "the bundle is not LEZ v0.4.1"
@@ -75,9 +81,12 @@ mkdir -p "$WORK/bedrock"
 cp "$WORK/bundle/lez-config/node-config.yaml" "$WORK/bundle/lez-config/deployment-settings.yaml" "$WORK/bedrock/"
 sed -i "s#listen_address: 0.0.0.0:18080#listen_address: 127.0.0.1:$API_PORT#; s#^    swarm:\$#    swarm:\n      host: 127.0.0.1\n      port: $SWARM_PORT#" "$WORK/bedrock/node-config.yaml"
 grep -q "port: $SWARM_PORT" "$WORK/bedrock/node-config.yaml" && grep -q "127.0.0.1:$API_PORT" "$WORK/bedrock/node-config.yaml" || die "the node's configuration"
-( cd "$WORK/bedrock" && XDG_CACHE_HOME="$WORK/bundle/xdg-cache" POL_PROOF_DEV_MODE=true exec "$NODE" node-config.yaml --deployment deployment-settings.yaml ) \
-  > "$WORK/logs/bedrock.log" 2>&1 &
-PIDS+=($!)
+start_node() { # the node, its pid in node.pid (a rewind starts it again in the watchers' subshell)
+  ( cd "$WORK/bedrock" && XDG_CACHE_HOME="$WORK/bundle/xdg-cache" POL_PROOF_DEV_MODE=true exec "$NODE" node-config.yaml --deployment deployment-settings.yaml ) \
+    >> "$WORK/logs/bedrock.log" 2>&1 &
+  echo "$!" > "$WORK/node.pid"
+}
+start_node
 for _ in $(seq 1 600); do curl -fsS -m 3 -o /dev/null "$API/cryptarchia/info" 2>/dev/null && break; sleep 0.2; done
 curl -fsS -m 3 -o /dev/null "$API/cryptarchia/info" || die "the node did not answer (logs/bedrock.log)"
 ev node "up: $(curl -fsS -m 3 "$API/cryptarchia/info" | cut -c1-200)"
@@ -152,6 +161,7 @@ watch_restart() { # the sequencer stopped (SIGTERM) and started again 60 s into 
   done
   grep -q "session-start	slot-$slot " "$ev021" 2>/dev/null || return 0
   sleep 60
+  SEQ_PID="$(cat "$WORK/seq.pid")"   # as last started (a rewind may have started it again)
   ev sequencer-stop "pid $SEQ_PID, head $(rpc_head) (slot $slot's session in hand)"
   kill -TERM "$SEQ_PID"; for _ in $(seq 1 80); do kill -0 "$SEQ_PID" 2>/dev/null || break; sleep 0.5; done
   kill -0 "$SEQ_PID" 2>/dev/null && kill -KILL "$SEQ_PID"
@@ -160,6 +170,39 @@ watch_restart() { # the sequencer stopped (SIGTERM) and started again 60 s into 
   start_seq
   for _ in $(seq 1 120); do [ -n "$(rpc_head)" ] && break; sleep 1; done
   ev sequencer-start "pid $SEQ_PID, head $(rpc_head)"
+}
+stop_pid() { kill -TERM "$1" 2>/dev/null || return 0; for _ in $(seq 1 80); do kill -0 "$1" 2>/dev/null || return 0; sleep 0.5; done; kill -KILL "$1" 2>/dev/null || true; }
+zone_down() { stop_pid "$(cat "$WORK/seq.pid")"; stop_pid "$(cat "$WORK/node.pid")"; }
+zone_up() {
+  start_node
+  for _ in $(seq 1 600); do curl -fsS -m 3 -o /dev/null "$API/cryptarchia/info" 2>/dev/null && break; sleep 0.2; done
+  start_seq
+  for _ in $(seq 1 120); do [ -n "$(rpc_head)" ] && break; sleep 1; done
+}
+watch_rewind() { # a head rewind during slot REHEARSAL_REWIND_SLOT's session (`first`: day one's first session; 0: none)
+  local slot="${REHEARSAL_REWIND_SLOT:-0}" ev021="$WORK/state/run021-events.tsv" h0 h mark n="${REHEARSAL_REWIND_BLOCKS:-4}"
+  [ "$slot" = 0 ] && return 0
+  mark="session-start	slot-$slot "; [ "$slot" = first ] && mark="session-start	first-1 "
+  for _ in $(seq 1 1440); do
+    [ -f "$WORK/state/run021-final-done" ] && return 0
+    grep -q "$mark" "$ev021" 2>/dev/null && break; sleep 5
+  done
+  grep -q "$mark" "$ev021" 2>/dev/null || return 0
+  sleep "${REHEARSAL_REWIND_AFTER_S:-60}"
+  ev rewind-save "head $(rpc_head): the zone stopped, its node's and sequencer's state saved ($slot's session in hand)"
+  zone_down
+  rm -rf "$WORK/seq-0.saved" "$WORK/bedrock/state.saved"
+  cp -a --reflink=auto "$WORK/seq-0" "$WORK/seq-0.saved" && cp -a --reflink=auto "$WORK/bedrock/state" "$WORK/bedrock/state.saved" || { ev rewind-failed "the zone's state not saved"; zone_up; return 0; }
+  zone_up; h0="$(rpc_head)"
+  ev rewind-run "head $h0: the zone runs on for $n blocks"
+  for _ in $(seq 1 240); do h="$(rpc_head)"; [ -n "$h" ] && [ "$h" -ge $(( h0 + n )) ] && break; sleep 5; done
+  ev rewind-back "head $(rpc_head): the zone stopped and put back to its saved state (head $h0)"
+  zone_down
+  rm -rf "$WORK/seq-0" "$WORK/bedrock/state"
+  mv "$WORK/seq-0.saved" "$WORK/seq-0"; mv "$WORK/bedrock/state.saved" "$WORK/bedrock/state"
+  echo "== put back to its state at head $h0 by rehearse-021.sh at $(date -u +%FT%TZ)" >> "$WORK/logs/seq-0.log"
+  zone_up
+  ev rewind-done "head $(rpc_head): the zone goes on from block $h0 with other blocks"
 }
 # the follower plan left: discover's (STATE/ledger) when the keys existed before it, else the one its signing synced
 SEED="$WORK/plan-state/ledger"; [ -f "$SEED/follower.borsh" ] || SEED="$WORK/plan-state/plan/ledger"
@@ -173,9 +216,12 @@ export FERRATA_DAY1_STATE="$WORK/state" RUN021_SEED_LEDGER="$SEED" RUN021_TMUX="
   RUN021_TITLE="${RUN021_TITLE:-run-021 rehearsed on a local LEZ v0.4.1 zone (a Logos Blockchain node, one sequencer), its schedule compressed}"
 : "${RUN021_RECORD:?RUN021_RECORD: where the record of the rehearsal goes}"
 ev run021-start "RUN021_SESSIONS=$RUN021_SESSIONS every $RUN021_EVERY_MIN min, at most $RUN021_SESSION_MIN min each"
+REWIND_WATCH=""
+if [ "${REHEARSAL_REWIND_SLOT:-0}" = first ]; then watch_rewind & REWIND_WATCH=$!; fi
 FERRATA_TESTNET_SEND=yes bash "$HERE/run-021.sh" start "$URL" > "$OUT/run021-start.log" 2>&1; rc=$?; ev run021-start-exit "$rc"
+[ -n "$REWIND_WATCH" ] && wait "$REWIND_WATCH"
 [ "$rc" = 0 ] || die "run-021.sh start (run021-start.log)"
-( watch_resume; watch_restart ) &
+( watch_resume; watch_restart; [ "${REHEARSAL_REWIND_SLOT:-0}" = first ] || watch_rewind ) &
 WATCH=$!
 limit=$(( $(date +%s) + (RUN021_SESSIONS * RUN021_EVERY_MIN + RUN021_FINAL_WAIT_MIN + 60) * 60 ))
 while [ ! -f "$WORK/state/run021-final-done" ] && [ "$(date +%s)" -lt "$limit" ]; do sleep 20; done

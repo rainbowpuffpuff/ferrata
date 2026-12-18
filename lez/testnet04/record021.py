@@ -144,6 +144,10 @@ put(os.path.join(D, "daemon.log"), os.path.join(S, "daemon", "daemon.log"))
 for f in sorted(glob.glob(os.path.join(D, "state", "*", "journal.tsv"))):
     put(f, os.path.join(S, "daemon", os.path.relpath(f, D)))
 put(os.path.join(D, "state", "ledger", "run.tsv"), os.path.join(S, "daemon", "state", "ledger", "run.tsv"))
+# follow-head mode: the head rewinds each follower went back from (live.rs `Live::rewind`), and the operator's notes
+put(os.path.join(D, "state", "ledger", "rewinds.tsv"), os.path.join(S, "daemon", "state", "ledger", "rewinds.tsv"))
+put(os.path.join(STATE, "ledger", "rewinds.tsv"), os.path.join(S, "ledger", "rewinds.tsv"))
+put(os.path.join(STATE, "run021-notes.md"), os.path.join(S, "run021-notes.md"))
 put(ACCOUNTS, "accounts.json")
 put(TOOLS_SHA, "tools.sha256")
 put(PROGRAMS_SHA, "programs.sha256")
@@ -501,6 +505,21 @@ if FOLLOW_HEAD:
           " replace the block. So every figure above that says applied means applied at the head, and the finality column"
           " (`recheck-final`) is the second look: Finalized in the same block, not final yet, or moved."]
 
+rewinds = [("the daemon's follower", r) for r in tsv(os.path.join(D, "state", "ledger", "rewinds.tsv"))] + \
+          [("the tools' follower", r) for r in tsv(os.path.join(STATE, "ledger", "rewinds.tsv"))]
+L += ["", "## Head rewinds", ""]
+if rewinds:
+    L += ["The sequencer replaced blocks at its head that a follower had applied; the follower went back to a state it kept"
+          " on the new chain and followed that (`rewinds.tsv`; lez/live/driver/src/live.rs `Live::rewind`).", "",
+          "| when | follower | it was at | its block's hash | head | last block both chains share | restored at |",
+          "|---|---|---|---|---|---|---|"]
+    for who, r in rewinds:
+        L.append(f"| {r.get('utc')} | {who} | {r.get('follower_was_at')} | `{(r.get('its_hash') or '')[:16]}…` | {r.get('head')} |"
+                 f" {r.get('last_shared_block')} | {r.get('restored_at')} |")
+else:
+    L.append("None recorded by the followers (`rewinds.tsv`).")
+if os.path.isfile(os.path.join(STATE, "run021-notes.md")):
+    L += ["", "The operator's notes on this run: `state/run021-notes.md`."]
 L += ["", "## What is real and what is a stand-in", ""]
 if KIND == "public":
     L += ["Real: LEZ's public testnet (its sequencer, its zone, its fee rules); Sepolia's beacon chain (its sync committee's"
