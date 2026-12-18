@@ -20,10 +20,11 @@
 #      the public run's fee cap (REHEARSAL_MAX_FEE_CAP) and thresholds; once slot REHEARSAL_RESUME_SLOT (1) is done,
 #      run-021.sh stop and start again (the run resumes: nothing repeated, the next slot on schedule); the sequencer
 #      stopped and started again during slot REHEARSAL_RESTART_SLOT's (2) session; with REHEARSAL_REWIND_SLOT (a slot, or
-#      `first`: day one's first session), a head rewind during that session: REHEARSAL_REWIND_AFTER_S (60) s in, the
-#      node and the sequencer stopped and their state saved, the zone run on for REHEARSAL_REWIND_BLOCKS (4) blocks,
-#      then stopped and put back to the saved state, from which it goes on with other blocks (as LEZ's sequencer
-#      replaces blocks whose inscriptions are not mined: the public testnet's block 22203 on 18 December 2026);
+#      `first`: day one's first session), a head rewind during that session: REHEARSAL_REWIND_AFTER_S (20) s in, the
+#      node and the sequencer stopped and their state saved, the zone run on for REHEARSAL_REWIND_BLOCKS (2) blocks,
+#      then stopped and put back to the saved state, from which it goes on with other blocks, the transactions of the
+#      blocks replaced sent again (as LEZ's sequencer replaces blocks whose inscriptions are not mined, and returns
+#      their transactions to its mempool: the public testnet's block 22203 on 18 December 2026);
 #   5. once both loops are done: run-021.sh recheck-final (the zone's Bedrock finality comes within minutes), status;
 #      everything stopped. The run's record goes to RUN021_RECORD; the zone's logs and events to OUT.
 set -uo pipefail
@@ -179,8 +180,15 @@ zone_up() {
   start_seq
   for _ in $(seq 1 120); do [ -n "$(rpc_head)" ] && break; sleep 1; done
 }
+rpc() { curl -sS -m 30 -H 'Content-Type: application/json' --data "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"$1\",\"params\":$2}" "$SEQ"; }
 watch_rewind() { # a head rewind during slot REHEARSAL_REWIND_SLOT's session (`first`: day one's first session; 0: none)
-  local slot="${REHEARSAL_REWIND_SLOT:-0}" ev021="$WORK/state/run021-events.tsv" h0 h mark n="${REHEARSAL_REWIND_BLOCKS:-4}"
+  # as LEZ's sequencer makes one when its blocks' inscriptions are not mined in time: the blocks above the last one kept
+  # replaced by others, their user transactions returned to its mempool and so included in the new blocks
+  # (lez/sequencer/core/src/lib.rs resubmit_orphaned). Here: the transactions the sequencer's log shows in the blocks to
+  # be replaced are read from it (getTransaction) before it is put back, and sent again once it is. The zone is stopped
+  # just after a block, so that only a transaction sent in that second is lost (the public sequencer keeps its mempool).
+  local slot="${REHEARSAL_REWIND_SLOT:-0}" ev021="$WORK/state/run021-events.tsv" log="$WORK/logs/seq-0.log" h0 h mark
+  local n="${REHEARSAL_REWIND_BLOCKS:-2}" from hashes tx k=0
   [ "$slot" = 0 ] && return 0
   mark="session-start	slot-$slot "; [ "$slot" = first ] && mark="session-start	first-1 "
   for _ in $(seq 1 1440); do
@@ -188,21 +196,33 @@ watch_rewind() { # a head rewind during slot REHEARSAL_REWIND_SLOT's session (`f
     grep -q "$mark" "$ev021" 2>/dev/null && break; sleep 5
   done
   grep -q "$mark" "$ev021" 2>/dev/null || return 0
-  sleep "${REHEARSAL_REWIND_AFTER_S:-60}"
+  sleep "${REHEARSAL_REWIND_AFTER_S:-20}"
   ev rewind-save "head $(rpc_head): the zone stopped, its node's and sequencer's state saved ($slot's session in hand)"
   zone_down
   rm -rf "$WORK/seq-0.saved" "$WORK/bedrock/state.saved"
   cp -a --reflink=auto "$WORK/seq-0" "$WORK/seq-0.saved" && cp -a --reflink=auto "$WORK/bedrock/state" "$WORK/bedrock/state.saved" || { ev rewind-failed "the zone's state not saved"; zone_up; return 0; }
+  echo "== the blocks from here on are to be replaced (rehearse-021.sh, $(date -u +%FT%TZ))" >> "$log"
+  from=$(( $(wc -l < "$log") + 1 ))
   zone_up; h0="$(rpc_head)"
   ev rewind-run "head $h0: the zone runs on for $n blocks"
-  for _ in $(seq 1 240); do h="$(rpc_head)"; [ -n "$h" ] && [ "$h" -ge $(( h0 + n )) ] && break; sleep 5; done
-  ev rewind-back "head $(rpc_head): the zone stopped and put back to its saved state (head $h0)"
+  for _ in $(seq 1 240); do h="$(rpc_head)"; [ -n "$h" ] && [ "$h" -ge $(( h0 + n )) ] && break; sleep 2; done
+  h="$(rpc_head)"; for _ in $(seq 1 120); do [ "$(rpc_head)" != "$h" ] && break; sleep 0.5; done
+  hashes="$(tail -n +"$from" "$log" | sed -n 's/.*including it in block tx_hash=\([0-9a-f]\{64\}\).*/\1/p' | sort -u)"
+  : > "$WORK/rewind-txs.txt"
+  for tx in $hashes; do
+    rpc getTransaction "[\"$tx\"]" | python3 -I -c 'import json, sys; r = json.load(sys.stdin).get("result"); print(r[0] if r else "")' >> "$WORK/rewind-txs.txt"
+  done
+  ev rewind-back "head $(rpc_head): the zone stopped and put back to its saved state (head $h0); transactions in the blocks replaced: $(echo $hashes | wc -w)${hashes:+ ($(echo $hashes))}"
   zone_down
   rm -rf "$WORK/seq-0" "$WORK/bedrock/state"
   mv "$WORK/seq-0.saved" "$WORK/seq-0"; mv "$WORK/bedrock/state.saved" "$WORK/bedrock/state"
-  echo "== put back to its state at head $h0 by rehearse-021.sh at $(date -u +%FT%TZ)" >> "$WORK/logs/seq-0.log"
+  echo "== put back to its state at head $h0 by rehearse-021.sh at $(date -u +%FT%TZ)" >> "$log"
   zone_up
-  ev rewind-done "head $(rpc_head): the zone goes on from block $h0 with other blocks"
+  while read -r tx; do
+    [ -n "$tx" ] || continue; k=$((k + 1))
+    ev rewind-resend "$(rpc sendTransaction "[\"$tx\"]" | cut -c1-200)"
+  done < "$WORK/rewind-txs.txt"
+  ev rewind-done "head $(rpc_head): the zone goes on from block $h0 with other blocks; $k transactions sent again"
 }
 # the follower plan left: discover's (STATE/ledger) when the keys existed before it, else the one its signing synced
 SEED="$WORK/plan-state/ledger"; [ -f "$SEED/follower.borsh" ] || SEED="$WORK/plan-state/plan/ledger"
