@@ -1,0 +1,14 @@
+{
+  "fee_state": [
+    8,
+    8
+  ],
+  "first_nonce": "0",
+  "info": {
+    "image_id": "2a01b42b0968540ba054e44db29fbee2209a3c7e263d26fde237dd435564e4c2",
+    "program": "AtQJWgGgqbsCT5iGEFXjaUoerEvU1xRAkM69ot8fYjCR",
+    "sha256": "40a53a3cbcb10af6e5e24bfc3419eecdb17d91bb47e2742ae2449b8be241b7b4"
+  },
+  "payer": "J8imE9piM8f47jDosKUkhreZ4qBsp4s6CGVGzaTW7YNe",
+  "stage": "deploy-program"
+}

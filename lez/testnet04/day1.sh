@@ -15,9 +15,10 @@
 #                            (a) deploy the attestation program (image 0x816d1fef…, byte for byte the file
 #                            scripts/reproduce-image-ids.sh builds: sha256 checked against docs/image-ids.md), immutable;
 #                            (b) `Init` a Sepolia instance from a fresh finalized checkpoint (Lodestar's bootstrap,
-#                            its root checked against publicnode's header; the weak-subjectivity bound checked);
+#                            its block root the same, and finalized, at three beacon providers: ChainSafe's Lodestar,
+#                            publicnode, ethpandaops; the weak-subjectivity bound checked);
 #                            (c) start the updater daemon (lez/updater, the public job path) following Sepolia,
-#                            detached, with its own key; (d) one attestation of the live Sepolia vault 0x04eE…e44c's
+#                            detached, with its own key; (d) one attestation of the Sepolia vault 0x1949…2787's
 #                            slots 0 and 1 under the instance's newest record; (e) with FERRATA_DAY1_BRIDGE=1, the
 #                            bridge program (image 0x9d02d54d…, since ADR 0048; ADR 0046's 0xffb47f6e… and B1's 0x847a4336… before) and the owner-side Sepolia step for its vault, prepared
 #                            (not sent). Every transaction is signed once and kept beside the keys
@@ -42,8 +43,9 @@
 #   day1.sh stage URL a|b|d  one stage of `run` alone (deploy, Init, the attestation), with run's checks: what
 #                            lez/testnet04/run-021.sh drives, a stage at a time, the daemon in sessions between them
 #   day1.sh daemon-session URL [MIN]   one bounded session of the daemon: started (its follower seeded from STATE's),
-#                            stopped once it has applied an update this session (its /health's last_applied_utc moves)
-#                            or after MIN minutes (default 80); one line in STATE/sessions.tsv. Exit 0 if it applied one
+#                            stopped once it has applied a whole update this session (an update's Finish applied, in
+#                            its manifest) or after MIN minutes (default 80); one line in STATE/sessions.tsv. Exit 0 if
+#                            it applied one
 #   day1.sh fund-daemon URL AMOUNT   the payer pays the daemon key AMOUNT (ferrata-day1 transfer, naming the daemon's
 #                            initial key: a never-used account is credited only so; recorded first in STATE/fund-daemon-*)
 #   day1.sh recheck-final URL   read-only, run later: every transaction recorded as settled (each stage's results, the
@@ -67,7 +69,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
 BESIDE="$(cd "$REPO/.." && pwd)"
 UA="curl/8"                                             # a generic User-Agent: nothing about who asks
-VAULT="0x04eE8FF19cC11CEE4aE65d03e12b9888043de44c"      # FerrataVault v5 on Sepolia (docs/sepolia.md)
+VAULT="${FERRATA_DAY1_VAULT:-0x19499061CeC0BaC2a3E1869Ba5AE6B403aA82787}"   # FerrataVault, RISC Zero 3.1, 23 Nov 2026 (docs/sepolia.md:15); v5 0x04eE…e44c (12 Nov) is capped at zero since 21 Nov
 VAULT_SLOTS="0,1"                                       # depositRoot, nextLeafIndex
 PROGRAM_SHA256="ddfde69bea89a5b882f55266fcb4b7c887df7debc1c9d4972d8ebea5a72eaad9"   # docs/image-ids.md
 PROGRAM_IMAGE="816d1fef464d25493c5bacf6e97dea288419821bc6ab052f9dd7ed29ee4f03df"
@@ -281,9 +283,9 @@ ensure_keys() {
   fi
   chmod 700 "$KEYS"; find "$KEYS" -name '*.key' -exec chmod 600 {} +
 }
-fetch_checkpoint() { # FETCH/chain.json and bootstrap.ssz: the newest finalized Sepolia checkpoint, two providers agreeing
+fetch_checkpoint() { # FETCH/chain.json and bootstrap.ssz: the newest finalized Sepolia checkpoint, three providers agreeing
   [ -f "$1/chain.json" ] && [ -f "$1/bootstrap.ssz" ] && return 0
-  say "fetching a fresh finalized Sepolia checkpoint (Lodestar's bootstrap, publicnode's header at its slot)"
+  say "fetching a fresh finalized Sepolia checkpoint (Lodestar's bootstrap; its root the same, and finalized, at three beacon providers)"
   python3 -I "$FETCH_PY" checkpoint "$1"
 }
 
@@ -381,7 +383,16 @@ EOF
 
 # ---- the daemon ---------------------------------------------------------------------------------------------------
 DAEMON_DIR="$STATE/daemon"
-daemon_pid() { [ -f "$DAEMON_DIR/pid" ] && kill -0 "$(cat "$DAEMON_DIR/pid")" 2>/dev/null && cat "$DAEMON_DIR/pid"; }
+daemon_pid() { # the daemon's pid while it runs: the process the pid file names, alive, and still this run's ferrata-updater
+  # (after a reboot the file may name another process: it is never signalled)
+  local pid
+  [ -f "$DAEMON_DIR/pid" ] || return 1
+  pid="$(cat "$DAEMON_DIR/pid")"
+  [[ "$pid" =~ ^[0-9]+$ ]] && kill -0 "$pid" 2>/dev/null || return 1
+  tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null | grep -q -- "ferrata-updater --config updater.toml" || return 1
+  [ "$(readlink "/proc/$pid/cwd" 2>/dev/null)" = "$(cd "$DAEMON_DIR" && pwd -P)" ] || return 1
+  echo "$pid"
+}
 daemon_config() { # the updater's configuration: the instance day1 initialized (same preset, layout, adoption parts)
   local program checkpoint
   program="$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["program"])' "$KEYS/instance.json")"
@@ -590,7 +601,23 @@ stage_one() { # day1.sh stage URL a|b|d: one stage, with run's checks (lez/testn
 
 # ---- the daemon in sessions, its funding, finality read later -------------------------------------------------------
 manifest_rows() { [ -f "$1" ] && echo $(( $(wc -l < "$1") - 1 )) || echo 0; }
-health_field() { curl -sS -m 5 "http://127.0.0.1:$DAEMON_PORT/health" 2>/dev/null | python3 -I -c "import json,sys; d=json.load(sys.stdin); v=d.get(sys.argv[1]); print('' if v is None else v)" "$1" 2>/dev/null || true; }
+finished_since() { # finished_since MANIFEST ROWS: a row after the first ROWS is an update's Finish, applied
+  python3 -I -c '
+import csv, sys
+try:
+    rows = list(csv.DictReader(open(sys.argv[1]), delimiter="\t"))[int(sys.argv[2]):]
+except (OSError, ValueError):
+    rows = []
+sys.exit(0 if any(r.get("status") == "applied" and (r.get("step") or "").endswith(" Finish") for r in rows) else 1)' "$1" "$2"
+}
+health_field() { # a field of the daemon's /health: a list, one object a chain (the day-one daemon follows one, Sepolia)
+  curl -sS -m 5 "http://127.0.0.1:$DAEMON_PORT/health" 2>/dev/null | python3 -I -c "
+import json, sys
+d = json.load(sys.stdin)
+d = (d[0] if d else {}) if isinstance(d, list) else d
+v = d.get(sys.argv[1])
+print('' if v is None else v)" "$1" 2>/dev/null || true
+}
 daemon_session() { # day1.sh daemon-session URL [MIN]: one bounded session (the header above)
   [ "${FERRATA_TESTNET_SEND:-}" = yes ] || die "refusing to send to $URL: set FERRATA_TESTNET_SEND=yes (the owner's decision)"
   need_tools
@@ -606,10 +633,18 @@ daemon_session() { # day1.sh daemon-session URL [MIN]: one bounded session (the 
     daemon_pid > /dev/null || { result="daemon-exited"; break; }
     [ -n "$slot0" ] || slot0="$(health_field finalized_slot)"
     last="$(health_field last_applied_utc)"
-    if [ -n "$last" ] && [[ "$last" > "$start_utc" ]]; then applied=yes; result="applied"; break; fi
+    # An update is whole once its Finish is applied (the manifest's step "<chain> <what> Finish", status applied); the
+    # /health's last_applied_utc moves at every applied transaction (an Adopt part, Open, Miller), not only at that one
+    if finished_since "$manifest" "$rows0"; then applied=yes; result="applied"; break; fi
     [ $(( $(date +%s) - t0 )) -lt $(( minutes * 60 )) ] || { result="no-update-in-${minutes}-min"; break; }
   done
-  slot1="$(health_field finalized_slot)"; period="$(health_field period)"
+  # /health's finalized_slot is the instance as a round read it before it sent: the round that applied the Finish still
+  # shows the slot before it. The next round (poll_secs later, 12 s) reads the instance again: up to 60 s for it
+  slot1="$(health_field finalized_slot)"
+  if [ "$applied" = yes ]; then
+    for _ in $(seq 1 12); do [ -n "$slot1" ] && [ "$slot1" != "${slot0:-}" ] && break; sleep 5; slot1="$(health_field finalized_slot)"; done
+  fi
+  period="$(health_field period)"
   # A round in hand may be settling a transaction (in follow-head mode up to 90 min): it is given 30 min to finish
   FERRATA_DAY1_STOP_SECONDS="${FERRATA_DAY1_STOP_SECONDS:-1800}" daemon_stop
   rows1="$(manifest_rows "$manifest")"
@@ -681,7 +716,9 @@ EOF
 verify() {
   need_tools
   [ -d "$KEYS" ] || die "no keys at $KEYS"
-  "$TOOL" verify --keys "$KEYS" --state "$STATE" $(bins) --rpc "$URL" --out "$STATE/verify.json" ${FERRATA_DAY1_MIN_APPLIED:+--min-applied $FERRATA_DAY1_MIN_APPLIED}
+  # through tool(): in follow-head mode verify reads the head too (at the last final block, 7.8 h behind on the testnet,
+  # what was just sent is not there yet)
+  tool verify --keys "$KEYS" --state "$STATE" $(bins) --out "$STATE/verify.json" ${FERRATA_DAY1_MIN_APPLIED:+--min-applied $FERRATA_DAY1_MIN_APPLIED}
   # The instance's finalized header against a beacon node's canonical header at that slot (a second provider)
   python3 -I - "$STATE/verify.json" "$UA" <<'EOF'
 import hashlib, json, sys, urllib.request

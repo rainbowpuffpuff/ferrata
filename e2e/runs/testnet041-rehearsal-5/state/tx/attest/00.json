@@ -1,0 +1,14 @@
+{
+  "bytes": 6455,
+  "gas_limit": 2000000,
+  "hash": "c6936285866a045391900b0e43d0584153cd2e922ff557060e7e64d6641600c4",
+  "label": "Attest: the vault's slots 0 and 1 under header(57775b85, 11823743)",
+  "max_fee": "128544640",
+  "signed_utc": "2026-12-18T19:06:48Z",
+  "signers": [
+    {
+      "account": "J8imE9piM8f47jDosKUkhreZ4qBsp4s6CGVGzaTW7YNe",
+      "nonce": "9"
+    }
+  ]
+}

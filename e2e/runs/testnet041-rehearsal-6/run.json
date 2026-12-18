@@ -1,0 +1,156 @@
+{
+ "url": "http://localhost4:19680",
+ "lez_tag": "v0.4.1",
+ "mode": "follow-head",
+ "zone_id": "32f7e0036a34ae77f468f0cadf319347a8433c0e949ed39cde0d096fe0d87de7",
+ "channel": "0101010101010101010101010101010101010101010101010101010101010101",
+ "accounts": {
+  "payer": "GM2HBMHSVh7t5q1xBtWnNrukSTVsC1jovb5FounJZohV",
+  "payer_public_key": "002ea53be9acdb23678b30457fa32da06932f81097c7f7601563bd4d57cf1f098a",
+  "payer_deposit_code": "6nfK8dHtEg6tsLTQwQ3r8HgXKGvhGibYoXjjHFDfS63bfFw",
+  "daemon": "7RNwU4LMQzPyERtZC3wv8j3ZdBMye2XGCUNKoRPvWJA8",
+  "daemon_public_key": "00be47bb4663ec6b3bda4226ed135f3441287e7861877042537b24d85ee9eefcc5",
+  "daemon_deposit_code": "6nfUoKJigJuLnCr39Bov6Jtyd39kLnMxdor3v4B7upRD3Wk"
+ },
+ "program": "GRqXTQCFnqWtrfAQJBNW1qevRK8xiUNuA4X5DDQB1ohx",
+ "instance": "2a519e6428db19ada87962d9b480ad7fddc6786b30ef1d07b6084f8cb80895b7",
+ "checkpoint": "5130287b0bfb5268f328afd9a4239ba5596b1bc852d8dd65c44a6f5d49ae384d",
+ "checkpoint_slot": 11824224,
+ "stages": [
+  {
+   "stage": "attest",
+   "signed": 1,
+   "settled": 1,
+   "applied": 1,
+   "blocks": [
+    48
+   ],
+   "gas_exec": 258054,
+   "gas_stor": 6605,
+   "fees": 2117272,
+   "settled_on": [
+    "head"
+   ],
+   "finalized": 1,
+   "bytes": 6605
+  },
+  {
+   "stage": "deploy-program",
+   "signed": 8,
+   "settled": 8,
+   "applied": 8,
+   "blocks": [
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12
+   ],
+   "gas_exec": 1119646,
+   "gas_stor": 614549,
+   "fees": 13873560,
+   "settled_on": [
+    "head"
+   ],
+   "finalized": 8,
+   "bytes": 614549
+  },
+  {
+   "stage": "init",
+   "signed": 1,
+   "settled": 1,
+   "applied": 1,
+   "blocks": [
+    13
+   ],
+   "gas_exec": 117636,
+   "gas_stor": 1742,
+   "fees": 955024,
+   "settled_on": [
+    "head"
+   ],
+   "finalized": 1,
+   "bytes": 1742
+  }
+ ],
+ "sessions": 3,
+ "sessions_applied": 3,
+ "daemon_transactions": 13,
+ "daemon_payer_debit": 353605792,
+ "finality": {
+  "Finalized": 23
+ },
+ "finality_checked_utc": "2026-12-18T21:27:47Z",
+ "verify": [
+  {
+   "check": "program deployed byte for byte (image id, every segment, immutable)",
+   "ok": true
+  },
+  {
+   "check": "deploy-program 00 deploy program: WriteSegment 7 of 7 (18936 bytes)",
+   "ok": true
+  },
+  {
+   "check": "deploy-program 01 deploy program: WriteSegment 6 of 7 (98304 bytes)",
+   "ok": true
+  },
+  {
+   "check": "deploy-program 02 deploy program: WriteSegment 5 of 7 (98304 bytes)",
+   "ok": true
+  },
+  {
+   "check": "deploy-program 03 deploy program: WriteSegment 4 of 7 (98304 bytes)",
+   "ok": true
+  },
+  {
+   "check": "deploy-program 04 deploy program: WriteSegment 3 of 7 (98304 bytes)",
+   "ok": true
+  },
+  {
+   "check": "deploy-program 05 deploy program: WriteSegment 2 of 7 (98304 bytes)",
+   "ok": true
+  },
+  {
+   "check": "deploy-program 06 deploy program: WriteSegment 1 of 7 (98304 bytes)",
+   "ok": true
+  },
+  {
+   "check": "deploy-program 07 deploy program: CreateHeader (immutable) at GRqXTQCFnqWtrfAQJBNW1qevRK8xiUNuA4X5DDQB1ohx",
+   "ok": true
+  },
+  {
+   "check": "init 00 Init (Sepolia, Gloas layout)",
+   "ok": true
+  },
+  {
+   "check": "attest 00 Attest: the vault's slots 0 and 1 under header(2a519e64, 11824224)",
+   "ok": true
+  },
+  {
+   "check": "instance exists with the recorded id and configuration",
+   "ok": true
+  },
+  {
+   "check": "instance active (committee adopted)",
+   "ok": true
+  },
+  {
+   "check": "instance applied at least 1 jobs (the daemon follows Sepolia)",
+   "ok": true
+  },
+  {
+   "check": "attestation: the verdict computed natively on the record equals eth_getProof's values; the transaction applied with an event (its content not compared)",
+   "ok": true
+  },
+  {
+   "check": "finalized header canonical at publicnode",
+   "ok": true
+  }
+ ],
+ "first_event_utc": "2026-12-18T20:18:56Z",
+ "last_event_utc": "2026-12-18T21:27:47Z",
+ "written_utc": "2026-12-18T21:27:47Z"
+}

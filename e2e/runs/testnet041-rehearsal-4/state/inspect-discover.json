@@ -1,0 +1,86 @@
+{
+  "daemon": {
+    "account": "B4oGAZSnBxaF6u3CW9bwwPLkTdyoXagpewJnR8nLGFFe",
+    "balance": "19729808544",
+    "nonce": "10"
+  },
+  "followed": 94,
+  "head": 94,
+  "instance": {
+    "account": "EKpxZpjtNpqmMuzEPpfC5asjPJELV1Gbjza8VL2mRajM",
+    "active": true,
+    "applied": 3,
+    "config_matches": true,
+    "exists": true,
+    "finalized_header_ssz": "6069b4000000000062000000000000006dc243adb4047303a5e24e8d800a23e812af9dc4b21c39fec90542b6f757c1f4ccc5eaa279e74c5a0690c15cd9e0c2e55075443c8e4491e017f5ee18f408b8d42684c532acaba23734892e19561ed4409bd4595a4decb241933d5b0d520c0d8e",
+    "finalized_slot": 11823456,
+    "id": "a1418561e2f27eb9b630964e033e4343db6f07ce7f84f3522152dfc47016e91b",
+    "id_matches": true,
+    "root_id": "a1418561e2f27eb9b630964e033e4343db6f07ce7f84f3522152dfc47016e91b"
+  },
+  "payer": {
+    "account": "G4jX2gdimfEUpLaeEzpENPSxvseKmWjzFEKJNd33kt9m",
+    "balance": "19983123016",
+    "nonce": "10"
+  },
+  "program": {
+    "binary": {
+      "chunks": 7,
+      "image_id": "2a01b42b0968540ba054e44db29fbee2209a3c7e263d26fde237dd435564e4c2",
+      "on_chain_equal": true,
+      "sha256": "40a53a3cbcb10af6e5e24bfc3419eecdb17d91bb47e2742ae2449b8be241b7b4"
+    },
+    "deployed": {
+      "first_segment": "Bv6AJmb1SssKuYsLSYZSychkNT5wMVdbpf4Hnjf6Rsji",
+      "image_id": "2a01b42b0968540ba054e44db29fbee2209a3c7e263d26fde237dd435564e4c2",
+      "immutable": true
+    },
+    "header": "BRXAFWP733CbhWFpmiWmWsw6a2ZfULujJ2rSHV98FRxJ",
+    "segments": [
+      {
+        "account": "Bv6AJmb1SssKuYsLSYZSychkNT5wMVdbpf4Hnjf6Rsji",
+        "bytes": 98304,
+        "next": "7LPzeDhmCvLtEpedojCXwcFrSRXTUNu3bUi1bf89Mh8M",
+        "sha256": "770272ff1fc000c9fa9aa1473c096e4bb77ffdc38053aeb4824a9048cca69fdb"
+      },
+      {
+        "account": "7LPzeDhmCvLtEpedojCXwcFrSRXTUNu3bUi1bf89Mh8M",
+        "bytes": 98304,
+        "next": "9h5fjtB14B9LmGKsSzomRj7SJ93u89KuzbRCspafwfSX",
+        "sha256": "66e58256547a84522332634e3630245b4a8d4799341291d970d12fdb55515f32"
+      },
+      {
+        "account": "9h5fjtB14B9LmGKsSzomRj7SJ93u89KuzbRCspafwfSX",
+        "bytes": 98304,
+        "next": "8Cn8KdwcHqB9ZKtSC7ZWYW5AZTYsBcCZLkpKWpngp3mt",
+        "sha256": "e313d792e61314099c2c987d83a61bc9aebbe61fa27c52252abb51d49fd18a8f"
+      },
+      {
+        "account": "8Cn8KdwcHqB9ZKtSC7ZWYW5AZTYsBcCZLkpKWpngp3mt",
+        "bytes": 98304,
+        "next": "7zM4Lyd47YZBZzh3erXNU1qJjwXXJNArATsVHTBsc3hx",
+        "sha256": "6b88bf61285e3b812290b93bd47d8a4a3149e9b3ead2ede0c4adceec67063d2c"
+      },
+      {
+        "account": "7zM4Lyd47YZBZzh3erXNU1qJjwXXJNArATsVHTBsc3hx",
+        "bytes": 98304,
+        "next": "A29frQ8hEyE9KvHKjLPDLFbcPe6m5kUkMZK3bC4Zm3U2",
+        "sha256": "df5fe6d8447bb1c21ac8ba5de6a649be13d52ee405a1f4e10f5cba080535925c"
+      },
+      {
+        "account": "A29frQ8hEyE9KvHKjLPDLFbcPe6m5kUkMZK3bC4Zm3U2",
+        "bytes": 98304,
+        "next": "97NCkssYTbqkNKxUetXgPsM2ag6WXSfWdNdTTrnKDKko",
+        "sha256": "3c8a5f8c543a58dfb85c49261c0d29cda95a60258584a66f43696b1283b46909"
+      },
+      {
+        "account": "97NCkssYTbqkNKxUetXgPsM2ag6WXSfWdNdTTrnKDKko",
+        "bytes": 18936,
+        "next": null,
+        "sha256": "3afccb754881a80c748d500b4d9c21e682ea8ba19c52aa62a924ae7ca828eb6c"
+      }
+    ]
+  },
+  "read_utc": "2026-12-18T17:57:22Z",
+  "rpc": "http://localhost4:19680"
+}

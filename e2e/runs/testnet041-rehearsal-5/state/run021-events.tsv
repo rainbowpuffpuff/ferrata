@@ -1,0 +1,42 @@
+utc	event	detail
+2026-12-18T18:43:32Z	kit	frozen at STATE/kit: commit 4f23c2ef4247a227b50e40146948cdb6c7d9efdf uncommitted paths: 0 
+2026-12-18T18:43:32Z	start	http://localhost4:19680 (follow-head mode); kit commit 4f23c2ef4247a227b50e40146948cdb6c7d9efdf
+2026-12-18T18:43:32Z	seed-ledger	follower c4d461e8bd90d682…, blocks 1ee34d5fdc369567… (wallet not copied)
+2026-12-18T18:43:38Z	discover	head 4, zone 7b3bd6ba14e5d4883c89a5f7b402c3e1b6d2d235538fb50493691767258c6326
+2026-12-18T18:43:38Z	balances	payer 20000000000, daemon key 20000000000
+2026-12-18T18:47:33Z	stage-a	the attestation program deployed (KEYS/tx/deploy-program)
+2026-12-18T18:48:02Z	stage-b	Init applied: instance 57775b85655937666d7463360656d8304c0b01e8626709e9104319312e38e2f4
+2026-12-18T18:48:02Z	session-start	first-1 (at most 40 min)
+2026-12-18T19:06:36Z	session-end	first-1: exit 0; result, finalized slot, transactions, applied, debit: applied 11823743 7 7 190288512
+2026-12-18T19:07:04Z	stage-d	the attestation applied (KEYS/tx/attest)
+2026-12-18T19:07:04Z	verify	exit 0 (STATE/verify.json)
+2026-12-18T19:07:04Z	record	~/ferrata-v041/wt-testnet041/e2e/runs/testnet041-rehearsal-5 (scrubbed, checked: scrub.txt)
+2026-12-18T19:07:04Z	sessions	started in tmux session t041-tools-r021loop: 2 sessions, one every 16 min, each at most 14 min
+2026-12-18T19:07:04Z	loop	slot 1 of 2 (slots every 16 min from 2026-12-18T19:07:04Z)
+2026-12-18T19:23:04Z	balances	payer 19983109704, daemon key 19809711488
+2026-12-18T19:23:04Z	session-start	slot-1 (at most 14 min)
+2026-12-18T19:29:53Z	session-end	slot-1: exit 0; result, finalized slot, transactions, applied, debit: applied 11823936 3 3 79902944
+2026-12-18T19:29:53Z	record	~/ferrata-v041/wt-testnet041/e2e/runs/testnet041-rehearsal-5 (scrubbed, checked: scrub.txt)
+2026-12-18T19:29:55Z	stop	requested: the daemon of a session in hand is stopped first
+2026-12-18T19:30:23Z	loop-stopped	before slot 2 (run-021.sh stop)
+2026-12-18T19:30:25Z	start	http://localhost4:19680 (follow-head mode); kit commit 4f23c2ef4247a227b50e40146948cdb6c7d9efdf
+2026-12-18T19:30:35Z	discover	head 97, zone 7b3bd6ba14e5d4883c89a5f7b402c3e1b6d2d235538fb50493691767258c6326
+2026-12-18T19:30:35Z	balances	payer 19983109704, daemon key 19729808544
+2026-12-18T19:30:40Z	stage-a	the attestation program deployed (KEYS/tx/deploy-program)
+2026-12-18T19:30:46Z	stage-b	Init applied: instance 57775b85655937666d7463360656d8304c0b01e8626709e9104319312e38e2f4
+2026-12-18T19:30:46Z	stage-d	the attestation applied (KEYS/tx/attest)
+2026-12-18T19:30:46Z	verify	exit 0 (STATE/verify.json)
+2026-12-18T19:30:46Z	record	~/ferrata-v041/wt-testnet041/e2e/runs/testnet041-rehearsal-5 (scrubbed, checked: scrub.txt)
+2026-12-18T19:30:46Z	sessions	started in tmux session t041-tools-r021loop: 2 sessions, one every 16 min, each at most 14 min
+2026-12-18T19:30:46Z	loop	slot 2 of 2 (slots every 16 min from 2026-12-18T19:07:04Z)
+2026-12-18T19:39:04Z	balances	payer 19983109704, daemon key 19729808544
+2026-12-18T19:39:04Z	session-start	slot-2 (at most 14 min)
+2026-12-18T19:47:13Z	session-end	slot-2: exit 0; result, finalized slot, transactions, applied, debit: applied 11824032 3 3 79904352
+2026-12-18T19:47:36Z	recheck-final	exit 0 ( 23 Finalized;)
+2026-12-18T19:47:36Z	record	~/ferrata-v041/wt-testnet041/e2e/runs/testnet041-rehearsal-5 (scrubbed, checked: scrub.txt)
+2026-12-18T19:47:40Z	verify	exit 0
+2026-12-18T19:47:40Z	final-wait	recheck-final at 2026-12-18T19:52:40Z (5 min after the last session)
+2026-12-18T19:53:03Z	recheck-final	exit 0 ( 23 Finalized;)
+2026-12-18T19:53:03Z	record	~/ferrata-v041/wt-testnet041/e2e/runs/testnet041-rehearsal-5 (scrubbed, checked: scrub.txt)
+2026-12-18T19:53:03Z	done	the run's sessions and its final recheck-final (exit 0) are done
+2026-12-18T19:53:27Z	recheck-final	exit 0 ( 23 Finalized;)
