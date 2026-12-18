@@ -44,6 +44,18 @@
 //!                                                                        and nonce written to FILE before it is sent
 //!   transfer-status --record FILE --state DIR                            applied | reverted | dropped | pending
 //!   transfer-resend --record FILE --state DIR                            the same bytes again (same nonce)
+//!   recheck-final --state DIR [--keys DIR|--store DIR] [--ledgers DIR,...] [--out FILE]
+//!                                                                        every recorded transaction's block read again:
+//!                                                                        Finalized in the block recorded (exit 0), not
+//!                                                                        final yet (2), moved or missing (1); written
+//!                                                                        into each NN.result.json and --out (TSV)
+//!   accounts --keys DIR                                                  the accounts' ids, initial keys (`*_public_key`)
+//!                                                                        and deposit codes (`*_deposit_code`)
+//!
+//! `--follow-head yes` (any command that reads the chain): follow-head mode, an explicit choice and never the default —
+//! the sequencer's head is followed (not the last block final on Bedrock), a transaction counts as settled once it is in
+//! a block there and its result says `settled_on: head`, the waits are the testnet's (live.rs: 40 blocks and 45 min
+//! before a transaction is sent again, 90 min in all); `recheck-final` confirms each block Finalized later.
 //!
 //! Reading a sequencer that is not on this machine needs `FERRATA_SEQUENCER_REMOTE=<that exact URL>`; sending to it
 //! needs `FERRATA_TESTNET_SEND=yes` as well (`live.rs`, `check_loopback` and `check_send`, checked before every send).
@@ -248,13 +260,23 @@ fn keygen(a: &Args) -> Result<()> {
     Ok(())
 }
 
+/// The deployment's public accounts: each key's account id, its initial key (`*_public_key`: what a transfer to it names
+/// while it was never used, `transfer --to-pk`) and, from LEZ v0.4.0, its deposit code (`*_deposit_code`: what a Channel
+/// Deposit names as its metadata to fund it; never the account id). Nothing secret.
 fn accounts_json(dir: &Path) -> Result<Value> {
+    let payer = read_key(&dir.join("payer.key"))?;
+    let daemon = read_key(&dir.join("daemon.key"))?;
     let mut v = json!({
-        "payer": id_of(&read_key(&dir.join("payer.key"))?).to_string(),
-        "payer_public_key": crate::compat::public_key_hex(&read_key(&dir.join("payer.key"))?),
-        "daemon": id_of(&read_key(&dir.join("daemon.key"))?).to_string(),
-        "daemon_public_key": crate::compat::public_key_hex(&read_key(&dir.join("daemon.key"))?),
+        "payer": id_of(&payer).to_string(),
+        "payer_public_key": crate::compat::public_key_hex(&payer),
+        "daemon": id_of(&daemon).to_string(),
+        "daemon_public_key": crate::compat::public_key_hex(&daemon),
     });
+    #[cfg(feature = "lez-040")]
+    {
+        v["payer_deposit_code"] = json!(crate::compat::deposit_code(&payer));
+        v["daemon_deposit_code"] = json!(crate::compat::deposit_code(&daemon));
+    }
     for name in ["program", "bridge"] {
         if Deployment::known(&dir.join(name)) {
             v[name] = Deployment::load(&dir.join(name))?.json();
@@ -385,6 +407,11 @@ fn max_fee(gas_limit: u64, bytes: usize, quote: (u64, u64)) -> u128 {
 
 // ---- the connection ------------------------------------------------------------------------------------------------
 
+/// Follow-head mode (`--follow-head yes`; live.rs `Options::follow_head`): an explicit choice, never the default.
+fn follow_head(a: &Args) -> bool {
+    a.get("follow-head") == Some("yes")
+}
+
 async fn connect(a: &Args, state: &Path) -> Result<Live> {
     let run_dir = state.join("ledger");
     let opts = Options {
@@ -394,7 +421,8 @@ async fn connect(a: &Args, state: &Path) -> Result<Live> {
         harness_results: PathBuf::from("/nonexistent"),
         sequencer_log: a.get("sequencer-log").map(PathBuf::from),
         gas_limit: INIT_GAS,
-        wait_final: a.get("wait-final") != Some("no"),
+        wait_final: a.get("wait-final") != Some("no") && !follow_head(a),
+        follow_head: follow_head(a),
     };
     let mut live = Live::open(opts, &[]).await?;
     live.phase = "day1".into();
@@ -671,7 +699,7 @@ async fn send_stage(live: &mut Live, state: &Path, stage: &str) -> Result<bool> 
                     }
                     let (included, seen) = live.wait_settled(tx.hash(), since_head).await?;
                     if included.is_none() {
-                        println!("[{stage}] {i:02} {label}: not included within {} blocks; the same bytes again", crate::live::drop_after_blocks());
+                        println!("[{stage}] {i:02} {label}: not included within {} blocks; the same bytes again", live.waits().0);
                         continue;
                     }
                     if seen.len() > 1 {
@@ -686,7 +714,11 @@ async fn send_stage(live: &mut Live, state: &Path, stage: &str) -> Result<bool> 
                 }
             }
             let receipt = live.follower.receipt(&tx.hash()).cloned().ok_or_else(|| anyhow!("no receipt after settling"))?;
-            let r = json!({"hash": tx.hash().to_string(), "block": receipt.block_id, "status": receipt.status(),
+            // The block's hash as the follower applied it (what `recheck-final` compares the Finalized block with), and
+            // how it was settled: `final`, or `head` in follow-head mode (not final yet: `recheck-final` says later).
+            let block_hash = live.follower.chain.iter().rev().find(|b| b.block_id == receipt.block_id).map(|b| b.hash.clone());
+            let r = json!({"hash": tx.hash().to_string(), "block": receipt.block_id, "block_hash": block_hash,
+                           "settled_on": live.settled_on(), "status": receipt.status(),
                            "exit_code": receipt.exit_code, "reason": receipt.reason, "gas_exec": receipt.gas_exec,
                            "gas_stor": receipt.gas_stor, "fee_base": receipt.fee_base, "events": receipt.events,
                            "tx_bytes": receipt.tx_bytes, "settled_utc": crate::utc()});
@@ -1231,7 +1263,8 @@ async fn cmd_fund(a: &Args) -> Result<()> {
         harness_results: PathBuf::from("/nonexistent"),
         sequencer_log: None,
         gas_limit: INIT_GAS,
-        wait_final: true,
+        wait_final: !follow_head(a),
+        follow_head: follow_head(a),
     };
     let live = Live::open(opts, &[faucet.clone()]).await?;
     crate::live::check_send(&live.opts.rpc)?;
@@ -1316,6 +1349,17 @@ async fn send_and_wait<C: wallet::WalletSequencerClient>(
     wait: u64,
 ) -> Result<()> {
     use wallet::program_facades::{native_token_transfer::NativeTokenTransfer, CreditDelivery};
+    // A public account never used is credited only with its initial key as admission evidence: named by its id alone,
+    // the transfer is applied by no one, reverts in its block and the payer pays for it (the RFP-022 lane's reverted
+    // transfer, out/sepolia/SEPOLIA.md §3.4). Refused before anything is signed: day one's own funding names the key.
+    if matches!(dest, wallet::AccountIdentity::PublicNoSign(_)) {
+        let known = w.client().get_account(to).await.map_err(|e| anyhow!("getAccount {to}: {e}"))?;
+        ensure!(
+            known.is_some(),
+            "{to} was never used: a transfer to it must name its initial key (--to-pk, its `*_public_key` in \
+             `ferrata-day1 accounts`), or it reverts in its block; nothing was sent"
+        );
+    }
     let (hash, _) = NativeTokenTransfer(w)
         .transfer(wallet::AccountIdentity::Public(from), dest, amount, CreditDelivery::Automatic)
         .await
@@ -1527,6 +1571,158 @@ async fn cmd_transfer_resend(a: &Args) -> Result<()> {
     Ok(())
 }
 
+// ---- recheck-final -----------------------------------------------------------------------------------------------
+
+/// One transaction the record holds as settled: where it is recorded, its hash, its block and that block's hash as the
+/// follower applied it (when the record kept it).
+struct Recorded {
+    source: String,
+    label: String,
+    hash: String,
+    block: u64,
+    block_hash: Option<String>,
+    result_path: Option<PathBuf>,
+}
+
+/// The transactions a store's stages settled (`STORE/tx/<stage>/NN.result.json`, sorted by stage and index).
+fn recorded_stages(store: &Path) -> Result<Vec<Recorded>> {
+    let mut out = Vec::new();
+    let Ok(dirs) = fs::read_dir(store.join("tx")) else { return Ok(out) };
+    let mut stages: Vec<PathBuf> = dirs.filter_map(|d| d.ok().map(|d| d.path())).filter(|p| p.is_dir()).collect();
+    stages.sort();
+    for dir in stages {
+        let stage = dir.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+        if stage.ends_with(".part") {
+            continue;
+        }
+        for i in 0.. {
+            let path = dir.join(format!("{i:02}.result.json"));
+            if !dir.join(format!("{i:02}.tx")).exists() {
+                break;
+            }
+            if !path.exists() {
+                continue;
+            }
+            let r: Value = serde_json::from_str(&fs::read_to_string(&path)?)?;
+            let meta: Value = serde_json::from_str(&fs::read_to_string(dir.join(format!("{i:02}.json")))?)?;
+            out.push(Recorded {
+                source: format!("{stage}/{i:02}"),
+                label: meta["label"].as_str().unwrap_or("").to_string(),
+                hash: r["hash"].as_str().unwrap_or("").to_string(),
+                block: r["block"].as_u64().ok_or_else(|| anyhow!("{}: no block", path.display()))?,
+                block_hash: r["block_hash"].as_str().map(str::to_string),
+                result_path: Some(path),
+            });
+        }
+    }
+    Ok(out)
+}
+
+/// The transactions a live driver's ledger recorded in a block (`DIR/run.tsv`, the updater's manifest), each with its
+/// block's hash from the blocks the follower applied there (`DIR/blocks.borsh`).
+fn recorded_ledger(dir: &Path) -> Result<Vec<Recorded>> {
+    let rows = crate::manifest::read(&dir.join("run.tsv"))?;
+    let blocks = if dir.join("blocks.borsh").exists() { crate::blocklog::load(&dir.join("blocks.borsh"))? } else { Vec::new() };
+    let hash_of = |id: u64| blocks.iter().rev().find(|b| b.header.block_id == id).map(|b| b.header.hash.to_string());
+    let name = dir.display().to_string();
+    Ok(rows
+        .iter()
+        .filter(|r| !r.tx_hash.is_empty() && (r.status == "applied" || r.status == "reverted"))
+        .filter_map(|r| r.block.parse::<u64>().ok().map(|block| (r, block)))
+        .map(|(r, block)| Recorded {
+            source: name.clone(),
+            label: format!("{} {}", r.phase, r.step),
+            hash: r.tx_hash.clone(),
+            block,
+            block_hash: hash_of(block),
+            result_path: None,
+        })
+        .collect())
+}
+
+/// `recheck-final --rpc URL --state DIR [--keys DIR | --store DIR] [--ledgers DIR,DIR...] [--out FILE]`: the record's
+/// second look at what follow-head mode settled on the sequencer's head (live.rs `Options::follow_head`). Every
+/// transaction recorded as settled — each stage's `NN.result.json` in the store and each row in a block of the ledgers'
+/// manifests (the updater daemon's `run.tsv`) — is read again: the block that holds it now (`getTransaction`), that
+/// block's Bedrock status and hash (`getBlock`). Written into the record: `final` in each `NN.result.json`, and one line
+/// per transaction in `--out` (TSV, default `STATE/finality.tsv`). Exit 0 when every one is Finalized in the block
+/// recorded; 2 when some are not Finalized yet (run it again later; the testnet's finality lags about 7.8 h); 1 when one
+/// is now in another block than recorded, or in none (the head was rewound under it). Read-only: nothing is sent.
+async fn cmd_recheck_final(a: &Args) -> Result<()> {
+    use wallet::WalletSequencerClient as _;
+    let rpc = a.need("rpc")?.to_string();
+    let state = a.path("state")?;
+    let mut recorded = match a.get("store").or(a.get("keys")) {
+        Some(store) => recorded_stages(Path::new(store))?,
+        None => Vec::new(),
+    };
+    for dir in a.get("ledgers").unwrap_or("").split(',').filter(|d| !d.is_empty()) {
+        recorded.extend(recorded_ledger(Path::new(dir))?);
+    }
+    let w = crate::live::open_wallet(&state.join("wallet"), &rpc, &[])?;
+    let pace = if crate::live::rpcurl::is_loopback(&rpc) { 0 } else { 500 };
+    let out_path = a.get("out").map(PathBuf::from).unwrap_or_else(|| state.join("finality.tsv"));
+    let mut tsv = String::from("source\tlabel\thash\tblock\tblock_hash_recorded\tstatus_now\tblock_now\tblock_hash_now\tsame_block\tchecked_utc\n");
+    let (mut finalized, mut later, mut moved) = (0usize, 0usize, 0usize);
+    for r in &recorded {
+        let hash: [u8; 32] = hex::decode(&r.hash)
+            .ok()
+            .and_then(|b| b.try_into().ok())
+            .ok_or_else(|| anyhow!("{}: not a transaction hash: {}", r.source, r.hash))?;
+        tokio::time::sleep(std::time::Duration::from_millis(pace)).await;
+        let now = w.client().get_transaction(common::HashType(hash)).await.map_err(|e| anyhow!("getTransaction {}: {e}", r.hash))?;
+        let (status, block_now, hash_now) = match now {
+            None => ("missing".to_string(), None, None),
+            Some((_, id)) => {
+                tokio::time::sleep(std::time::Duration::from_millis(pace)).await;
+                let block = w.client().get_block(id).await.map_err(|e| anyhow!("getBlock {id}: {e}"))?;
+                match block {
+                    None => ("missing".to_string(), Some(id), None),
+                    Some(b) => (format!("{:?}", b.bedrock_status), Some(id), Some(b.header.hash.to_string())),
+                }
+            }
+        };
+        let same = block_now == Some(r.block) && (r.block_hash.is_none() || r.block_hash == hash_now);
+        if !same {
+            moved += 1;
+        } else if status == "Finalized" {
+            finalized += 1;
+        } else {
+            later += 1;
+        }
+        let checked = crate::utc();
+        tsv.push_str(&format!(
+            "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n",
+            r.source,
+            r.label,
+            r.hash,
+            r.block,
+            r.block_hash.as_deref().unwrap_or("-"),
+            status,
+            block_now.map_or("-".to_string(), |b| b.to_string()),
+            hash_now.as_deref().unwrap_or("-"),
+            if same { "yes" } else { "no" },
+            checked
+        ));
+        if let Some(path) = &r.result_path {
+            let mut v: Value = serde_json::from_str(&fs::read_to_string(path)?)?;
+            v["final"] = json!({"status": status, "finalized": same && status == "Finalized", "same_block": same,
+                                "block_now": block_now, "block_hash_now": hash_now, "checked_utc": checked});
+            fs::write(path, serde_json::to_string_pretty(&v)? + "\n")?;
+        }
+    }
+    if let Some(d) = out_path.parent() {
+        fs::create_dir_all(d)?;
+    }
+    fs::write(&out_path, &tsv)?;
+    println!(
+        "{}",
+        json!({"transactions": recorded.len(), "finalized": finalized, "not_final_yet": later, "moved_or_missing": moved,
+               "out": out_path.display().to_string()})
+    );
+    std::process::exit(if moved > 0 { 1 } else if later > 0 { 2 } else { 0 });
+}
+
 pub fn main() -> Result<()> {
     let a = Args::parse()?;
     let rt = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
@@ -1547,7 +1743,8 @@ pub fn main() -> Result<()> {
             "transfer" => cmd_transfer(&a).await,
             "transfer-status" => cmd_transfer_status(&a).await,
             "transfer-resend" => cmd_transfer_resend(&a).await,
-            other => bail!("unknown command {other}: keygen accounts sign send status target inspect verify fund transfer transfer-status transfer-resend"),
+            "recheck-final" => cmd_recheck_final(&a).await,
+            other => bail!("unknown command {other}: keygen accounts sign send status target inspect verify fund transfer transfer-status transfer-resend recheck-final"),
         }
     })
 }
@@ -1555,6 +1752,54 @@ pub fn main() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Base58 as LEZ prints an account id (`AccountId`'s `Display`, the `base58` crate), on ids with leading zero bytes
+    /// too, and on known strings computed apart (Python's integer arithmetic, `out/tools/raw/deposit-codes-check.txt`).
+    #[test]
+    fn base58_is_the_alphabet_and_padding_lez_prints_ids_with() {
+        assert_eq!(crate::compat::base58(&[0; 32]), "11111111111111111111111111111111");
+        assert_eq!(crate::compat::base58(&[0, 0, 1]), "112");
+        assert_eq!(crate::compat::base58(&[]), "");
+        let mut ids = vec![[0u8; 32], [255u8; 32], [3u8; 32]];
+        let mut lead = [255u8; 32];
+        lead[..3].copy_from_slice(&[0, 0, 0]);
+        ids.push(lead);
+        for _ in 0..64 {
+            ids.push(*id_of(&fresh_key().unwrap()).value());
+        }
+        for id in ids {
+            assert_eq!(crate::compat::base58(&id), AccountId::new(id).to_string(), "{id:?}");
+        }
+        assert_eq!(crate::compat::base58(&lead), "111Cd4BX7vopdUjCBe56dfR9Mw86iDpdcAZbJ2yE8jQ");
+    }
+
+    /// The deposit code (scout §2): LEZ v0.4.1's own test vector for `DepositMetadata` (`lez/programs/bridge/core/src/
+    /// deposit.rs`, `deposit_metadata_carries_key_or_pda_evidence_under_tag_one`: a Schnorr key of commitment [3; 32]
+    /// is `01 00 00` then the commitment), its base58 (47 characters), and for a key file's key: the metadata names
+    /// the key's own account (its evidence's `account_id`), never the account id itself.
+    #[cfg(feature = "lez-040")]
+    #[test]
+    fn a_deposit_code_is_lezs_deposit_metadata_of_the_initial_key_in_base58() {
+        use lee_core::signing_key::{KeyType, SigningKeyState};
+        let vector = SigningKeyState { key_type: KeyType::Schnorr, key_commitment: [3; 32] };
+        let bytes = crate::compat::deposit_metadata(&vector);
+        assert_eq!(bytes, [&[1, 0, 0][..], &[3; 32][..]].concat(), "LEZ's vector");
+        assert_eq!(crate::compat::base58(&bytes), "6nfGCJHpCGkvxJ9KodYgoFBX7TanfG8D8cbHueGdzjHXKi2");
+        for _ in 0..16 {
+            let key = fresh_key().unwrap();
+            let initial = lee::signature::initial_key(&crate::compat::secret(&key));
+            let bytes = crate::compat::deposit_metadata(&initial);
+            assert_eq!(bytes.len(), 35);
+            assert_eq!(&bytes[..3], &[1, 0, 0]);
+            assert_eq!(&bytes[3..], &initial.key_commitment[..]);
+            let evidence: PublicAccountEvidence = borsh::from_slice(&bytes[1..]).unwrap();
+            assert_eq!(evidence.account_id(), Some(id_of(&key)), "the code credits the key's own account");
+            let code = crate::compat::deposit_code(&key);
+            assert_eq!(code, crate::compat::base58(&bytes));
+            assert_eq!(code.len(), 47, "{code}");
+            assert_ne!(code, id_of(&key).to_string());
+        }
+    }
 
     /// A second instance on a network's published program: the keys' directory names the program by its account
     /// (`keygen --program`), and nothing can be signed for the program itself.

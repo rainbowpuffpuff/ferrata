@@ -56,6 +56,13 @@ pub struct SequencerCfg {
     /// sequencer's head (LEZ's standalone sequencer has no Bedrock, so no block of it is ever final).
     #[serde(default = "default_true")]
     pub wait_final: bool,
+    /// Follow-head mode (default off; never the default for a zone with a Bedrock): follow the sequencer's head and
+    /// count a transaction as settled once it is in a block there, with `wait_final = false` beside it (both are
+    /// required: a configuration says what it does). The waits are sized for LEZ's public testnet (blocks of 60-70 s,
+    /// gaps of up to about 30 min) and the record says `settled on the head` until `ferrata-day1 recheck-final` sees
+    /// each transaction's block Finalized. The backend refuses to follow a remote sequencer's head without it.
+    #[serde(default)]
+    pub follow_head: bool,
     /// The backend's own files: the follower of the chain, the blocks it applied, the manifest of every transaction
     /// (default `<state_dir>/ledger`).
     #[serde(default)]

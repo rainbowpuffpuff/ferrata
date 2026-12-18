@@ -41,6 +41,10 @@ pub fn open_ledger(file: &File, base: &Path, payer: &PayerKey) -> Result<(Box<dy
             let state_dir = at(base, &file.daemon.state_dir);
             let run_dir = s.run_dir.as_deref().map_or_else(|| state_dir.join("ledger"), |d| at(base, d));
             let program = program_account(&s.program)?;
+            // Follow-head mode is asked for in two words, `follow_head = true` and `wait_final = false`, never by one.
+            if s.follow_head && s.wait_final {
+                bail!("[sequencer] follow_head = true follows the head: it needs wait_final = false beside it");
+            }
             let opts = live::Options {
                 rpc: s.rpc.clone(),
                 run_dir: run_dir.clone(),
@@ -50,6 +54,7 @@ pub fn open_ledger(file: &File, base: &Path, payer: &PayerKey) -> Result<(Box<dy
                 sequencer_log: s.log.as_deref().map(|p| at(base, p)),
                 gas_limit: file.fees.gas_limit,
                 wait_final: s.wait_final,
+                follow_head: s.follow_head,
             };
             let l = ledger::SequencerLedger::open(opts, payer)?;
             Ok((Box::new(l), program))

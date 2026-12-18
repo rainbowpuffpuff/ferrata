@@ -186,7 +186,9 @@ async fn open(args: &Args, phase: &str) -> Result<Run> {
         harness_results: args.get("harness-results").map(PathBuf::from).unwrap_or_else(|| repository_root().join("lez/results")),
         sequencer_log: args.get("sequencer-log").map(PathBuf::from),
         gas_limit: args.get("gas-limit").map(str::parse).transpose()?.unwrap_or(4_000_000),
-        wait_final: args.get("wait-final") != Some("no"),
+        // `--follow-head yes`: follow-head mode (live.rs `Options::follow_head`), an explicit choice, never the default.
+        wait_final: args.get("wait-final") != Some("no") && args.get("follow-head") != Some("yes"),
+        follow_head: args.get("follow-head") == Some("yes"),
     };
     // This driver sends through LEZ's wallet directly too: a sequencer not on this machine only as `check_send` allows.
     crate::live::check_send(&opts.rpc)?;

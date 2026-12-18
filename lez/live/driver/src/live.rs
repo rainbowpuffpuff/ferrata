@@ -35,6 +35,19 @@ pub fn drop_after_blocks() -> u64 {
 /// `stale_refund_slots`), rewinds its head and includes the transactions again.
 pub const SETTLE_TIMEOUT: Duration = Duration::from_secs(3000); // two stalls of rc3's 0.3.5-rc.1 node (1,215 s each) fit
 
+/// Follow-head mode ([`Options::follow_head`]): a transaction not in a block after this many blocks since it was sent
+/// (and [`FOLLOW_HEAD_DROP_AFTER`] at least) is sent again, the same bytes. LEZ's public testnet (out/scout/SCOUT.md
+/// §1.3): blocks every 60 s (66-72 s on average), two of a committee of 5 or 6 producing in turns, and the node behind
+/// the RPC not one of them (`isOurTurn` false), so a transaction waits for a producer's turn: 40 blocks are 40 to 47 min
+/// of blocks (`FERRATA_DROP_AFTER_BLOCKS` still overrides it; zone-bridge.sh's several sequencers use 40 too).
+pub const FOLLOW_HEAD_DROP_AFTER_BLOCKS: u64 = 40;
+/// Follow-head mode: and not before this long after it was sent, whatever the blocks (a gap of up to about 30 min
+/// produces none, so it adds nothing to the count; Sallyport waited up to 25 min for an inclusion there).
+pub const FOLLOW_HEAD_DROP_AFTER: Duration = Duration::from_secs(45 * 60);
+/// Follow-head mode: how long one transaction may be waited for, sent to settled: [`FOLLOW_HEAD_DROP_AFTER_BLOCKS`]
+/// blocks of 70 s (47 min) and a gap of 30 min inside them fit, with 13 min to spare.
+pub const FOLLOW_HEAD_SETTLE_TIMEOUT: Duration = Duration::from_secs(90 * 60);
+
 pub struct Options {
     pub rpc: String,
     pub run_dir: PathBuf,
@@ -46,6 +59,13 @@ pub struct Options {
     /// Follow only blocks that are final on Bedrock, and treat a transaction as settled only
     /// then. Without a Bedrock (LEZ's mock) no block ever becomes final: follow the head.
     pub wait_final: bool,
+    /// Follow-head mode, an explicit choice and never a default: a zone that has a Bedrock is followed to the
+    /// sequencer's head (`wait_final` off), a transaction is settled once it is in a block there, and the record says
+    /// so (`settled_on: head`) until `ferrata-day1 recheck-final` has seen each one's block Finalized. The waits are
+    /// sized for slow blocks and long gaps ([`FOLLOW_HEAD_DROP_AFTER_BLOCKS`], [`FOLLOW_HEAD_SETTLE_TIMEOUT`]) and a
+    /// remote sequencer is polled every 5 s. A remote zone's head is followed only in this mode ([`Live::open`]
+    /// refuses `wait_final` off without it): LEZ's public testnet, whose finality lags about 7.8 h (SCOUT.md §1.4).
+    pub follow_head: bool,
 }
 
 pub struct Live {
@@ -61,6 +81,10 @@ pub struct Live {
 /// a userinfo refused.
 #[path = "rpcurl.rs"]
 pub mod rpcurl;
+
+/// The span of a block-range read: halved on an error, grown back after clean calls (shared with the bridge CLI).
+#[path = "span.rs"]
+pub mod span;
 
 /// Only a sequencer on this machine: the wallet's own default is LEZ's public testnet. The one exception is the
 /// day-one deployment (`lez/testnet04/day1.sh`): another sequencer when `FERRATA_SEQUENCER_REMOTE` names exactly that
@@ -177,6 +201,13 @@ async fn channel_of(wallet: &WalletCore<SequencerClient>, run_dir: &std::path::P
 
 impl Live {
     pub async fn open(opts: Options, keys: &[PrivateKey]) -> Result<Self> {
+        ensure!(!(opts.follow_head && opts.wait_final), "follow-head mode follows the head: wait-final must be off");
+        ensure!(
+            opts.wait_final || opts.follow_head || rpcurl::is_loopback(&opts.rpc),
+            "{}: a remote zone's head is followed only in follow-head mode (an explicit choice: day1.sh \
+             FERRATA_DAY1_FOLLOW_HEAD=yes, ferrata-day1 --follow-head yes, the updater's [sequencer] follow_head = true)",
+            opts.rpc
+        );
         fs::create_dir_all(&opts.run_dir)?;
         let wallet = open_wallet(&opts.run_dir.join("wallet"), &opts.rpc, keys)?;
         let blocks_path = opts.run_dir.join("blocks.borsh");
@@ -251,7 +282,9 @@ impl Live {
         use sequencer_service_rpc::RpcClient as _;
         let env = |k: &str, d: u64| std::env::var(k).ok().and_then(|v| v.parse::<u64>().ok()).unwrap_or(d);
         let pace = Duration::from_millis(env("FERRATA_RPC_PACE_MS", 500));
-        let mut span = env("FERRATA_RPC_RANGE", 1024).clamp(1, 1024);
+        // Halved on an error (the 10 MiB answer cap), grown back after clean calls (span.rs).
+        let mut span = span::Span::new(env("FERRATA_RPC_RANGE", span::MAX_SPAN));
+        let mut single_failures = 0u32;
         let mut receipts = Vec::new();
         // A replay of a public network's history takes long (every public transaction is executed again): the follower
         // is saved every minute, so that an interrupted first read resumes where it stopped (`Live::open`).
@@ -262,14 +295,25 @@ impl Live {
                 saved = std::time::Instant::now();
                 eprintln!("followed to block {} of {head} (saved)", self.follower.height());
             }
-            let start = self.follower.height() + 1;
-            let end = head.min(start + span - 1);
+            let (start, end) = span.range(self.follower.height() + 1, head);
             tokio::time::sleep(pace).await;
             let blocks = match self.wallet.client().get_block_range(start, end).await {
-                Ok(blocks) => blocks,
-                Err(e) if span > 1 => {
-                    span = (span / 2).max(1);
-                    eprintln!("getBlockRange {start}..={end}: {e}; again with {span} blocks a call");
+                Ok(blocks) => {
+                    single_failures = 0;
+                    if span.answered() {
+                        eprintln!("getBlockRange: {} clean calls; {} blocks a call again", span::GROW_AFTER, span.get());
+                    }
+                    blocks
+                }
+                Err(e) if span.failed() => {
+                    eprintln!("getBlockRange {start}..={end}: {e}; again with {} blocks a call", span.get());
+                    continue;
+                }
+                // One block a call and still an error: a transport failure is tried again (5 times, 10 s apart).
+                Err(e) if single_failures < 5 => {
+                    single_failures += 1;
+                    eprintln!("getBlockRange {start}..={end}: {e}; again in 10 s ({single_failures} of 5)");
+                    tokio::time::sleep(Duration::from_secs(10)).await;
                     continue;
                 }
                 Err(e) => bail!("getBlockRange {start}..={end}: {e}"),
@@ -336,6 +380,9 @@ impl Live {
     pub async fn wait_settled(&mut self, hash: HashType, since_head: u64) -> Result<(Option<u64>, Vec<u64>)> {
         let started = std::time::Instant::now();
         let mut seen: Vec<u64> = Vec::new();
+        let (drop_after, drop_floor, timeout) = self.waits();
+        // A remote sequencer (the public testnet's shared RPC: at most about 2 calls a second) is asked every 5 s.
+        let poll = if rpcurl::is_loopback(&self.opts.rpc) { Duration::from_millis(400) } else { Duration::from_secs(5) };
         loop {
             let found = self.wallet.get_transaction(hash).await?.map(|(_, block_id)| block_id);
             if let Some(block_id) = found {
@@ -349,17 +396,46 @@ impl Live {
                 if self.follower.receipt(&hash).is_some() {
                     return Ok((Some(block_id), seen));
                 }
-            } else if seen.is_empty() && self.head().await? >= since_head + drop_after_blocks() {
+            } else if seen.is_empty()
+                && started.elapsed() >= drop_floor
+                && self.head().await? >= since_head + drop_after
+            {
                 if self.wallet.get_transaction(hash).await?.is_none() {
                     return Ok((None, seen));
                 }
             }
             ensure!(
-                started.elapsed() < SETTLE_TIMEOUT,
-                "{hash} was seen in block(s) {seen:?} but is not final after {} s",
-                SETTLE_TIMEOUT.as_secs()
+                started.elapsed() < timeout,
+                "{hash} was seen in block(s) {seen:?} but is not {} after {} s",
+                if self.opts.wait_final { "final" } else { "settled" },
+                timeout.as_secs()
             );
-            tokio::time::sleep(Duration::from_millis(400)).await;
+            tokio::time::sleep(poll).await;
+        }
+    }
+
+    /// The waits of one transaction: dropped after (blocks, and not before this long), and the settle timeout. In
+    /// follow-head mode the testnet's ([`FOLLOW_HEAD_DROP_AFTER_BLOCKS`]); `FERRATA_DROP_AFTER_BLOCKS` overrides the
+    /// blocks in both modes.
+    pub fn waits(&self) -> (u64, Duration, Duration) {
+        if self.opts.follow_head {
+            let blocks = std::env::var("FERRATA_DROP_AFTER_BLOCKS")
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(FOLLOW_HEAD_DROP_AFTER_BLOCKS);
+            (blocks, FOLLOW_HEAD_DROP_AFTER, FOLLOW_HEAD_SETTLE_TIMEOUT)
+        } else {
+            (drop_after_blocks(), Duration::ZERO, SETTLE_TIMEOUT)
+        }
+    }
+
+    /// How a settled transaction was settled: `final` (its block final on Bedrock, or a zone without one followed to
+    /// its head as before) or `head` (follow-head mode: in a block at the head; `recheck-final` confirms it later).
+    pub fn settled_on(&self) -> &'static str {
+        if self.opts.follow_head {
+            "head"
+        } else {
+            "final"
         }
     }
 
@@ -391,6 +467,10 @@ impl Live {
             (Some(block_id), Some(receipt)) => {
                 ensure!(*block_id == receipt.block_id, "{step}: the sequencer and the follower disagree on the block");
                 row = row.with_receipt(receipt, exit_name);
+                if self.opts.follow_head {
+                    // Follow-head mode: `ferrata-day1 recheck-final` later reads this row's block Finalized, or not.
+                    row.note = format!("settled on the head, not yet final; {}", row.note);
+                }
                 if let Some(payer) = payer {
                     let after = self.balance(payer).await?;
                     row.payer_debit = balance_before.saturating_sub(after).to_string();
@@ -401,7 +481,7 @@ impl Live {
                 let lines = self.sequencer_lines(&hash.to_string());
                 let reason = lines.iter().map(|l| log_message(l)).collect::<Vec<_>>().join(" | ");
                 row.note = if reason.is_empty() {
-                    format!("not included within {} blocks; {}", drop_after_blocks(), row.note)
+                    format!("not included within {} blocks; {}", self.waits().0, row.note)
                 } else {
                     format!("sequencer: {reason}; {}", row.note)
                 };

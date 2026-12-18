@@ -45,6 +45,47 @@ pub fn public_key_hex(key: &PrivateKey) -> String {
     lee::signature::initial_key(&secret(key)).to_string()
 }
 
+/// The metadata of a Channel Deposit that credits the account whose initial key is `key`: LEZ's
+/// `bridge_core::DepositMetadata` (`lez/programs/bridge/core/src/deposit.rs`, the same at v0.4.0 and v0.4.1), borsh: the
+/// recipient `Identified` (tag 1) by its admission evidence, `PublicAccountEvidence::Key` (tag 0) of the key (its type, 0
+/// for Schnorr, then its 32-byte commitment). 35 bytes, `01 00 00` then the commitment. Never the account id: LEZ's
+/// bridge refuses that form (deposit.rs's `..._rejects_the_address_form_...`) and the deposited notes stay locked.
+#[cfg(feature = "lez-040")]
+pub fn deposit_metadata(key: &lee_core::signing_key::SigningKeyState) -> Vec<u8> {
+    let mut bytes = vec![1u8]; // DepositRecipient::Identified (`#[borsh(use_discriminant = true)]`, = 1)
+    bytes.extend(borsh::to_vec(&lee::PublicAccountEvidence::Key(*key)).expect("borsh of a key state"));
+    bytes
+}
+
+/// A key file's account's **deposit code**: its deposit metadata ([`deposit_metadata`] of its initial key) in base58,
+/// 47 characters, what a Logos Blockchain wallet's Channel Deposit takes as its metadata (logos-docs, the bridge page:
+/// "Find an LEZ account's deposit code").
+#[cfg(feature = "lez-040")]
+pub fn deposit_code(key: &PrivateKey) -> String {
+    base58(&deposit_metadata(&lee::signature::initial_key(&secret(key))))
+}
+
+/// Base58 with Bitcoin's alphabet, as LEZ prints an account id (the `base58` crate's `to_base58`, which this crate does
+/// not link: a new dependency would change the lockfiles every tag patches): each leading zero byte is a `1`.
+pub fn base58(bytes: &[u8]) -> String {
+    const ALPHABET: &[u8; 58] = b"123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+    let zeros = bytes.iter().take_while(|b| **b == 0).count();
+    let mut digits: Vec<u8> = Vec::new(); // base 58, least significant first
+    for &b in &bytes[zeros..] {
+        let mut carry = u32::from(b);
+        for d in &mut digits {
+            carry += u32::from(*d) << 8;
+            *d = (carry % 58) as u8;
+            carry /= 58;
+        }
+        while carry > 0 {
+            digits.push((carry % 58) as u8);
+            carry /= 58;
+        }
+    }
+    std::iter::repeat('1').take(zeros).chain(digits.iter().rev().map(|d| ALPHABET[usize::from(*d)] as char)).collect()
+}
+
 /// `actors` as a public message declares them when the accounts `signers` sign it.
 #[cfg(not(feature = "lez-040"))]
 pub fn declared(actors: Vec<Actor>, _signers: &[AccountId]) -> Vec<Actor> {

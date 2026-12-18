@@ -180,7 +180,9 @@ async fn open(args: &Args, phase: &str, program: &GuestBinary, bridge: &GuestBin
         harness_results: run_dir.join("no-harness-tables"),
         sequencer_log: args.get("sequencer-log").map(PathBuf::from),
         gas_limit: args.get("gas-limit").map(str::parse).transpose()?.unwrap_or(4_000_000),
-        wait_final: args.get("wait-final") != Some("no"),
+        // `--follow-head yes`: follow-head mode (live.rs `Options::follow_head`), an explicit choice, never the default.
+        wait_final: args.get("wait-final") != Some("no") && args.get("follow-head") != Some("yes"),
+        follow_head: args.get("follow-head") == Some("yes"),
     };
     fs::create_dir_all(&opts.harness_results)?;
     // This driver sends through LEZ's wallet directly too: a sequencer not on this machine only as `check_send` allows.
