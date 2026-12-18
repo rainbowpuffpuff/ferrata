@@ -14,7 +14,8 @@ RECORD021_TITLE (the README's title), RECORD021_KIT (the frozen kit: its SOURCE 
 Copied (as the rc3 rehearsal's record, lez/testnet04/results/rehearsal-1, lays them out under state/):
   state/discover.json, run-log.txt, sessions.tsv, verify.json, finality.tsv, run021-events.tsv, run021-loop.tsv,
   run021.log, balances.jsonl, fund-daemon*.json*; kit/SOURCE, kit/run021.env, tools.sha256 (the kit's files);
-  state/tx/<stage>/NN.tx (the signed bytes, public on the chain), NN.json, NN.result.json, stage.json (the store's);
+  state/tx/<stage>/NN.tx (the signed bytes, public on the chain; not a deployment's, which are the program's segments:
+  rebuilt by scripts/reproduce-image-ids.sh), NN.json, NN.result.json, stage.json (the store's);
   state/init/chain.json, requests.tsv, bootstrap.ssz (the checkpoint Init was signed from, kept beside the keys);
   state/instance.json; state/fetch/requests.tsv and proofs/ (every beacon and execution read, the storage proofs);
   state/daemon/updater.toml, daemon.log (gzip beyond 4 MB), state/<chain>/journal.tsv, state/ledger/run.tsv.
@@ -53,7 +54,6 @@ URL_USERINFO = re.compile(r"(?i)\b([a-z][a-z0-9+.-]*://)[^/\s@\"']+@")
 URL_QUERY = re.compile(r"(?i)([?&](?:key|apikey|api_key|token|access_token|auth|secret)=)[^&\s\"']+")
 PEM = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----", re.S)
 ANY_HOME = re.compile(r"/(?:home|Users)/[^/\s\"']+")
-TEXT_EXT = (".json", ".jsonl", ".tsv", ".txt", ".log", ".toml", ".md", ".csv")
 GZIP_ABOVE = 4 * 1024 * 1024
 scrubbed = []
 
@@ -73,25 +73,37 @@ def scrub_text(t):
 
 
 def put(src, rel):
-    """src copied to NEW/rel: text scrubbed, binaries as they are; never a key, a wallet or a follower."""
+    """src copied to NEW/rel: any text (UTF-8, no NUL byte), whatever its name, scrubbed; binaries as they are; never a
+    key, a wallet or a follower."""
     if not os.path.isfile(src) or NEVER.search(rel) or NEVER.search(src):
         return
     dst = os.path.join(NEW, rel)
     os.makedirs(os.path.dirname(dst), exist_ok=True)
-    if src.endswith(TEXT_EXT) or os.path.basename(src) in ("SOURCE",):
-        t = open(src, encoding="utf-8", errors="replace").read()
+    data = open(src, "rb").read()
+    try:
+        t = data.decode("utf-8") if b"\0" not in data else None
+    except UnicodeDecodeError:
+        t = None
+    if t is not None:
         s = scrub_text(t)
         if s != t:
             scrubbed.append(rel)
         open(dst, "wb").write(s.encode())
     else:
-        shutil.copyfile(src, dst)
+        open(dst, "wb").write(data)
+
+
+# A deployment's signed bytes are the program's own segments (hundreds of kB, on chain, rebuilt byte for byte by
+# scripts/reproduce-image-ids.sh; the build's paths inside them, a crate's source path for a panic message, are the
+# pinned image's): not copied. Each one's hash, signers and nonces, size and result are (NN.json, NN.result.json).
+DEPLOY_TX = re.compile(r"(^|/)deploy-[a-z]+/[0-9]{2}\.tx$")
 
 
 def tree(src_dir, rel_dir, pattern="**/*"):
     for f in sorted(glob.glob(os.path.join(src_dir, pattern), recursive=True)):
-        if os.path.isfile(f):
-            put(f, os.path.join(rel_dir, os.path.relpath(f, src_dir)))
+        rel = os.path.join(rel_dir, os.path.relpath(f, src_dir))
+        if os.path.isfile(f) and not DEPLOY_TX.search(rel):
+            put(f, rel)
 
 
 def load(path, default=None):
@@ -229,8 +241,10 @@ L += ["", "## Checks", ""]
 L += [f"- [{'ok' if c['ok'] else 'FAIL'}] {c['check']}" for c in run["verify"]] or ["- `day1.sh verify` not run yet."]
 L += ["", "## Scrubbing", "",
       "Every file was scrubbed as it was copied (`record021.py`: this machine's paths, URL credentials, keys and tokens);"
-      " no key file, wallet storage or follower state is copied. `scrub.txt`: scripts/scrub_records.py --check-only and"
-      " `ferrata-day1 secrets-check` on this directory.", ""]
+      " no key file, wallet storage or follower state is copied, nor a deployment's signed bytes (the program's segments:"
+      " on chain, and rebuilt byte for byte by scripts/reproduce-image-ids.sh; each one's hash, signers, nonces and size"
+      " are in its `NN.json`). `scrub.txt`: `ferrata-day1 secrets-check` (every key of the run's key directory searched"
+      " for in every file) and scripts/scrub_records.py --check-only on this directory.", ""]
 L += ["## Re-check", "", "```sh",
       "python3 -I -m json.tool e2e/runs/" + os.path.basename(RECORD) + "/run.json",
       "lez/testnet04/run-021.sh recheck-final " + URL + "   # read-only: every recorded block Finalized?",
