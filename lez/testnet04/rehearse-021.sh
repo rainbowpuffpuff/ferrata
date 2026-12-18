@@ -44,6 +44,9 @@ PIDS=()
 cleanup() {
   local rc=$?
   ev cleanup "exit $rc"
+  # the watchers first (step 4's subshell): stopped here, they can neither stop and start the run nor start the sequencer
+  # again once the zone is down
+  if [ -n "${WATCH:-}" ]; then pkill -TERM -P "$WATCH" 2>/dev/null || true; kill -TERM "$WATCH" 2>/dev/null || true; fi
   if tmux has-session -t "=$TMUX_NAME" 2>/dev/null; then
     FERRATA_DAY1_STATE="$WORK/state" FERRATA_DAY1_KEYS="$KEYS" bash "$WORK/state/kit/lez/testnet04/run-021.sh" stop "$URL" >> "$OUT/stop.log" 2>&1 || true
     tmux kill-session -t "=$TMUX_NAME" 2>/dev/null || true
@@ -126,7 +129,10 @@ FERRATA_DAY1_REHEARSAL=yes FERRATA_TESTNET_SEND=yes FERRATA_SEQUENCER_REMOTE="$U
 watch_resume() { # run-021.sh stop once slot REHEARSAL_RESUME_SLOT is done, then start again: the run resumes
   local slot="${REHEARSAL_RESUME_SLOT:-1}" loop="$WORK/state/run021-loop.tsv" rc
   [ "$slot" = 0 ] && return 0
-  for _ in $(seq 1 1440); do [ "$(tail -n +2 "$loop" 2>/dev/null | wc -l)" -ge "$slot" ] && break; sleep 5; done
+  for _ in $(seq 1 1440); do
+    [ -f "$WORK/state/run021-final-done" ] && return 0
+    [ "$(tail -n +2 "$loop" 2>/dev/null | wc -l)" -ge "$slot" ] && break; sleep 5
+  done
   [ "$(tail -n +2 "$loop" 2>/dev/null | wc -l)" -ge "$slot" ] || return 0
   ev run021-stop "after slot $slot"
   bash "$HERE/run-021.sh" stop "$URL" > "$OUT/run021-stop.log" 2>&1; ev run021-stop-exit "$?"
@@ -137,7 +143,10 @@ watch_resume() { # run-021.sh stop once slot REHEARSAL_RESUME_SLOT is done, then
 watch_restart() { # the sequencer stopped (SIGTERM) and started again 60 s into slot REHEARSAL_RESTART_SLOT's session
   local slot="${REHEARSAL_RESTART_SLOT:-2}" ev021="$WORK/state/run021-events.tsv"
   [ "$slot" = 0 ] && return 0
-  for _ in $(seq 1 1440); do grep -q "session-start	slot-$slot " "$ev021" 2>/dev/null && break; sleep 5; done
+  for _ in $(seq 1 1440); do    # a slot missed never starts: the loop's end ends the wait
+    [ -f "$WORK/state/run021-final-done" ] && return 0
+    grep -q "session-start	slot-$slot " "$ev021" 2>/dev/null && break; sleep 5
+  done
   grep -q "session-start	slot-$slot " "$ev021" 2>/dev/null || return 0
   sleep 60
   ev sequencer-stop "pid $SEQ_PID, head $(rpc_head) (slot $slot's session in hand)"
