@@ -756,6 +756,73 @@ pub async fn plan_burn_at<L: Ledger>(
     Ok(BurnPlan { call, note, i: next_i })
 }
 
+/// The bridge's `Transfer` of `amount` of `token` from `holder` to `holder(cid, to)` under `ctx`, as the harness's B2
+/// builds it (lez/harness/src/bin/prove_bridge.rs, `private_transfer`). From a private account it is proven at the
+/// account's own actor, which debits its private holding and sends the `Transfer` to `token(cid, token)` in the clear,
+/// from an alias; from a public account it is signed at its own actor, which forwards it to its `holder(cid, account)`
+/// for the debit. The token's account then credits `holder(cid, to)`, a public holding (`Credit`). Refused here as the
+/// program would refuse it, before anything is built: an amount that is not a whole, nonzero number of the token's LEZ
+/// units (240), more than the holding (254), a public holding sending to itself.
+pub async fn plan_transfer<L: Ledger>(
+    ledger: &L,
+    ctx: &Context,
+    holder: BurnFrom,
+    token: [u8; 20],
+    amount: u128,
+    to: AccountId,
+) -> Result<LezCall> {
+    bridge_program(ledger, ctx).await?;
+    let t = token_state(ledger, ctx, &token).await?;
+    if amount == 0 || amount % t.entry.lez_unit != 0 {
+        bail!(program_refusal(
+            240,
+            format!(
+                "checked before sending: a transfer moves a whole, nonzero number of the token's LEZ units ({} base units)",
+                t.entry.lez_unit
+            )
+        ));
+    }
+    let (account, held) = match holder {
+        BurnFrom::Public(account) => {
+            let held = match read(ledger, holder_actor(ctx.program, &ctx.cid, account)).await? {
+                Some(BridgeState::Holder(HolderState { holdings, .. })) => {
+                    holdings.iter().find(|h| h.config_id == ctx.cid && h.token == token).map_or(0, |h| h.amount)
+                }
+                _ => 0,
+            };
+            (account, held)
+        }
+        BurnFrom::Private { account, held } => (account, held),
+    };
+    if held < amount {
+        bail!(program_refusal(254, format!("checked before sending: the holding is {held} base units")));
+    }
+    let mut mentions = match holder {
+        BurnFrom::Public(_) => {
+            ensure!(to != account, "refused before anything was signed or sent: a public holding transferring to itself moves nothing");
+            vec![
+                Mention::Signer(own_actor(ctx.program, account)),
+                Mention::Pda {
+                    actor: holder_actor(ctx.program, &ctx.cid, account),
+                    seed: holder_seed(&ctx.cid, account.value()),
+                },
+            ]
+        }
+        BurnFrom::Private { .. } => vec![Mention::PrivateSelf(own_actor(ctx.program, account))],
+    };
+    mentions.extend([
+        Mention::Pda { actor: token_actor(ctx.program, &ctx.cid, &token), seed: token_seed(&ctx.cid, &token) },
+        Mention::Pda { actor: holder_actor(ctx.program, &ctx.cid, to), seed: holder_seed(&ctx.cid, to.value()) },
+    ]);
+    Ok(LezCall {
+        what: format!("transfer of {amount} base units to holder(cid, {})", hx(to.value())),
+        mentions,
+        root_index: 0,
+        message: BridgeMessage::Transfer { config_id: ctx.cid, token, amount, to: *to.value() },
+        wire: None,
+    })
+}
+
 // ---- a sequencer endpoint, through LEZ's wallet library --------------------------------------------
 
 /// A zone reached through a sequencer's RPC with LEZ's wallet. The wallet's home (its config and
@@ -1571,6 +1638,14 @@ pub fn reveals(call: &LezCall) -> &'static str {
             "burn: the holder's account (a public holding), the token, the denomination, the time and the note (r, memo, mac, COut); \
              not the Ethereum recipient (encrypted in the memo)"
         }
+        BridgeMessage::Transfer { .. } if matches!(call.mentions.first(), Some(Mention::PrivateSelf(_))) => {
+            "private transfer: the token, the amount, the recipient's account and its public holding, the time; \
+             not the sender (a private account, shown as an alias) or what it holds"
+        }
+        BridgeMessage::Transfer { .. } => {
+            "transfer: the sender's account and its public holding, the token, the amount, the recipient's account and its \
+             public holding, the time"
+        }
         _ => "the whole message",
     }
 }
@@ -1857,6 +1932,45 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(e.contains("does not know") && e.contains("refused before anything was signed or sent"), "{e}");
+    }
+
+    /// `ferrata transfer` builds the harness's B2 (lez/harness/src/bin/prove_bridge.rs, `private_transfer`): from a private
+    /// account, proven at its own actor, the token's account and `holder(cid, to)` public; from a public account, signed at
+    /// its own actor with its `holder(cid, account)`. It refuses before building what the program would refuse: no
+    /// amount, more than the holding, a public holding sending to itself, a program this tool does not know.
+    #[tokio::test]
+    async fn a_transfer_is_the_harness_b2_and_is_refused_as_the_program_would() {
+        let (mut zone, ctx, _, _) = served(Some(deployed::F13_IMAGE_ID), 1);
+        let (me, to) = (AccountId::new([0x91; 32]), AccountId::new([0x46; 32]));
+        let token_pda = Mention::Pda { actor: token_actor(ctx.program, &ctx.cid, &[0; 20]), seed: token_seed(&ctx.cid, &[0; 20]) };
+        let to_pda = Mention::Pda { actor: holder_actor(ctx.program, &ctx.cid, to), seed: holder_seed(&ctx.cid, to.value()) };
+        let private = BurnFrom::Private { account: me, held: 1_000 };
+        let call = plan_transfer(&zone, &ctx, private, [0; 20], 300, to).await.unwrap();
+        assert_eq!(call.message, BridgeMessage::Transfer { config_id: ctx.cid, token: [0; 20], amount: 300, to: *to.value() });
+        let shown = |m: &[Mention]| format!("{m:?}");
+        assert_eq!(shown(&call.mentions), shown(&[Mention::PrivateSelf(own_actor(ctx.program, me)), token_pda.clone(), to_pda.clone()]));
+        assert_eq!(call.bytes().unwrap(), borsh::to_vec(&call.message).unwrap());
+        assert!(reveals(&call).starts_with("private transfer") && reveals(&call).contains("alias"), "{}", reveals(&call));
+        for (amount, code) in [(0, "240"), (1_001, "254")] {
+            let e = plan_transfer(&zone, &ctx, private, [0; 20], amount, to).await.unwrap_err().to_string();
+            assert!(e.contains(code), "{amount}: {e}");
+        }
+        // A public holder: its holding read from holder(cid, account), the holder signs at its own actor.
+        let e = plan_transfer(&zone, &ctx, BurnFrom::Public(me), [0; 20], 300, to).await.unwrap_err().to_string();
+        assert!(e.contains("254"), "no holding yet: {e}");
+        let holding = BridgeState::Holder(HolderState {
+            holdings: vec![bw::Holding { config_id: ctx.cid, token: [0; 20], amount: 1_000 }],
+            pending: None,
+        });
+        zone.states.insert(holder_actor(ctx.program, &ctx.cid, me).account_id, borsh::to_vec(&holding).unwrap());
+        let call = plan_transfer(&zone, &ctx, BurnFrom::Public(me), [0; 20], 1_000, to).await.unwrap();
+        let from_pda = Mention::Pda { actor: holder_actor(ctx.program, &ctx.cid, me), seed: holder_seed(&ctx.cid, me.value()) };
+        assert_eq!(shown(&call.mentions), shown(&[Mention::Signer(own_actor(ctx.program, me)), from_pda, token_pda, to_pda]));
+        assert!(reveals(&call).starts_with("transfer: the sender's account"), "{}", reveals(&call));
+        assert!(plan_transfer(&zone, &ctx, BurnFrom::Public(me), [0; 20], 1_000, me).await.is_err(), "to itself");
+        let (zone, ctx, _, _) = served(Some([0x5a; 32]), 1);
+        let e = plan_transfer(&zone, &ctx, private, [0; 20], 300, to).await.unwrap_err().to_string();
+        assert!(e.contains("does not know"), "{e}");
     }
 
     /// The history reads the plaintext claims of either layout (the test network's B1 names a range): each publishes its

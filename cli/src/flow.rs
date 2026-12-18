@@ -870,6 +870,83 @@ pub struct Burned {
     pub already: bool,
 }
 
+pub struct TransferOpts {
+    /// Transfer from public account /a instead of private account /a.
+    pub public: bool,
+    pub accept_public: bool,
+    pub account: u32,
+    pub token: Address,
+    pub amount: String,
+    /// The LEZ account whose `holder(cid, to)` is credited (a public holding).
+    pub to: AccountId,
+    pub send: bool,
+    pub yes: bool,
+}
+
+pub struct Transferred {
+    pub call: lez::LezCall,
+    pub amount: u128,
+    pub sent: Option<String>,
+}
+
+/// `ferrata transfer`: the bridge's `Transfer` of wrapped tokens to another account's holding, from a private account
+/// by default (`lez::plan_transfer`). A private transfer's LEZ fee is paid inside its proof by the private account that
+/// proves, as a burn with `--no-gas-drop`: no gas drop leaves a remainder for a transfer.
+pub async fn transfer<L: Ledger>(
+    eth: &Eth,
+    seed: &Seed,
+    ledger: &mut L,
+    ctx: &Context,
+    o: &TransferOpts,
+    out: &mut Out,
+) -> Result<Transferred> {
+    lez::check_pairing(ledger, ctx).await?;
+    let (decimals, symbol) = eth::token_meta(&eth.p, o.token).await?;
+    let show = |x: u128| units::show(x, decimals, &symbol);
+    let amount = units::parse(&o.amount, decimals).with_context(|| format!("--amount {}", o.amount))?;
+    let token = o.token.into_array();
+    let (from, label) = if o.public {
+        let a =
+            seed.public_accounts(o.account + 1)?.pop().ok_or_else(|| anyhow!("no public account /{}", o.account))?;
+        (BurnFrom::Public(a.id), format!("public account /{} ({})", o.account, hx(a.id.value())))
+    } else {
+        let id = seed
+            .private_account_ids(o.account + 1)?
+            .pop()
+            .ok_or_else(|| anyhow!("no private account /{}", o.account))?;
+        let held = private_holding(ledger, ctx, id, &token).await?;
+        (BurnFrom::Private { account: id, held }, format!("private account /{}", o.account))
+    };
+    let call = lez::plan_transfer(ledger, ctx, from, token, amount, o.to).await?;
+    out.line(format!("transfer on LEZ (configuration {}):", hx(&ctx.cid)));
+    out.line(format!("  amount       {} from your {label}", show(amount)));
+    out.line(format!("  to           holder(cid, {}): a public holding of that account", hx(o.to.value())));
+    out.line(format!(
+        "  would send   Transfer to the bridge program {}, {}",
+        hx(ctx.program.value()),
+        if o.public { "signed by the holder" } else { "proven locally by LEZ's wallet" }
+    ));
+    if !o.public {
+        out.line("fee payer: your private account that proves, inside the proof (its native LEZ came from somewhere: a faucet or a purchase can link it to you)");
+    }
+    out.line(format!("public: {}", lez::reveals(&call)));
+    if o.public && !o.accept_public {
+        bail!("refusing to transfer from a public account without --i-accept-public-account: the sender, its holding and the transfer are public on LEZ; transfer from a private account (the default) instead");
+    }
+    let sent = if confirm(out, o.send, o.yes)? {
+        if !o.public {
+            // A private transfer's binary must be the program the zone runs, checked before proving.
+            ledger.check_bridge_binary(ctx.program).await?;
+        }
+        let h = ledger.submit(&call).await?;
+        out.line(format!("sent: {h}"));
+        Some(h)
+    } else {
+        None
+    };
+    Ok(Transferred { call, amount, sent })
+}
+
 /// A burn's counter in the journal: planned (`choice`), then reserved before sending with the same inputs.
 struct Reservation {
     store: burns::Store,
