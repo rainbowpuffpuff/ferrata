@@ -18,7 +18,7 @@ RISC0_* variables in the sequencer's environment: RISC0_HOME=<risc0-home> RISC0_
 [hook 16:49:04] == operator import
 [hook 16:49:25] ok: operator import: the stand-in committee finalized the fork's block 12363938; bridge Init (pairing: configId in the vault's slot 2), bridge Register ETH (registry entry, schedules 0 and 1, leaf count), bridge ImportRoot n=1 (stage 1, block 12363938): 3 of 3 applied
 [hook 16:49:25] == gas-drop relayer (gasdrop.sh)
-[hook 16:52:22] ok: gas-drop relayer (gasdrop.sh): relayer 0xce599f6a3b5a3a40df02d2db2d8fb1f632e81a0a321ec5a60f2b31f092a0baa5 (keys under /home/q/ferrata-testnet041/keys/rehearsal/sepolia2-inbound-4/gasdrop): public /0 funded, then its private /0 ({"amount":"400000000","dev_mode":false,"fee_paid_in_the_proof":"0","from_public_0":"EtWFR2dkDHMskas2cYD28pgNGYRPnpMS1WNnAgERbBTi","private_balance_after":"400000000","private_balance_before":"0","seen); running (pid 3480957), 50000000 native LEZ per drop; the user passes: --gas-drop-inbox /home/q/ferrata-testnet041/tmp/sepolia2/rt-sepolia2-inbound-4/work/gasdrop/inbox --relayer 0xce599f6a3b5a3a40df02d2db2d8fb1f632e81a0a321ec5a60f2b31f092a0baa5 --gas-drop-elf ../stage041/art/gasdrop.bin --gas-drop-wait 3600
+[hook 16:52:22] ok: gas-drop relayer (gasdrop.sh): relayer 0xce599f6a3b5a3a40df02d2db2d8fb1f632e81a0a321ec5a60f2b31f092a0baa5 (keys under $W/keys/rehearsal/sepolia2-inbound-4/gasdrop): public /0 funded, then its private /0 ({"amount":"400000000","dev_mode":false,"fee_paid_in_the_proof":"0","from_public_0":"EtWFR2dkDHMskas2cYD28pgNGYRPnpMS1WNnAgERbBTi","private_balance_after":"400000000","private_balance_before":"0","seen); running (pid 3480957), 50000000 native LEZ per drop; the user passes: --gas-drop-inbox $W/tmp/sepolia2/rt-sepolia2-inbound-4/work/gasdrop/inbox --relayer 0xce599f6a3b5a3a40df02d2db2d8fb1f632e81a0a321ec5a60f2b31f092a0baa5 --gas-drop-elf ../stage041/art/gasdrop.bin --gas-drop-wait 3600
 [hook 16:52:22] == claim (private, --no-delay, gas drop)
 [hook 17:03:35] ok: claim (private, --no-delay, gas drop): LEZ tx a46b6197ae0239dc0fc89a8c838c37136c555b4727465b4c9396c404a0934b62 applied; the user's private /0 holds 0.01 ETH; its own native LEZ still 0/0: the drop paid
 [hook 17:03:35] == claim again refused
@@ -30,7 +30,7 @@ RISC0_* variables in the sequencer's environment: RISC0_HOME=<risc0-home> RISC0_
 [hook 17:13:29] == burn (public, by the recipient)
 [hook 17:13:37] ok: burn (public, by the recipient): LEZ tx 7ec3fe7e34247653c939920e4df8584429df9ec3f7445867997fda0df327cbd7 applied: the recipient burnt its 0.001 ETH in public to 0xA445e10fAB7779b4d7Af63417d482575869545BA; its holding is 0
 [hook 17:13:37] rehearsal: every step ok
-<repo>/lez/live/run-live.sh: line 444: /home/q/ferrata-testnet041/tmp/sepolia2/rt-sepolia2-inbound-4/bin/sequencer_service_standalone.toolchain: No such file or directory
+<repo>/lez/live/run-live.sh: line 444: $W/tmp/sepolia2/rt-sepolia2-inbound-4/bin/sequencer_service_standalone.toolchain: No such file or directory
 # The run's environment
 
 - started 2026-12-18T16:47:50Z, finished 2026-12-18T17:13:37Z (UTC); exit status of the phases: 0

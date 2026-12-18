@@ -7,4 +7,4 @@
 [crown-b] bridge Register ETH (registry entry, schedules 0 and 1, leaf count) applied        gas    458926 block   31 +  2.9s c967ea22c2744fffea58ad1766c628988f325028a88f51967deb418e2d25fdbd
 [crown-b] token(cid, ETH): 1 schedule(s), known until leaf 1
 [crown-b] bridge ImportRoot n=1 (stage 1, block 12363938)            applied        gas    304768 block   32 +  2.7s 6399c71d4fd2e44d22297bbb5b9ccf27d80406a04ed8e82dc6fa8ade6c7eaf4a
-[crown-b] blocks 21..=32 (T1 0xb30de48e6f03194ad23849192a30a78ad6c49b5509ef747f760f024a9734b49f); 0 burn note(s) written to /home/q/ferrata-testnet041/tmp/sepolia2/rt-sepolia2-inbound-4/work/notes.json
+[crown-b] blocks 21..=32 (T1 0xb30de48e6f03194ad23849192a30a78ad6c49b5509ef747f760f024a9734b49f); 0 burn note(s) written to $W/tmp/sepolia2/rt-sepolia2-inbound-4/work/notes.json

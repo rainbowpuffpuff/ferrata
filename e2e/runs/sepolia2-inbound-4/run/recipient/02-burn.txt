@@ -15,4 +15,4 @@ privacy of these choices: High: a direct link is public
 WARNING: these choices make a direct link public on a chain, for everyone and for good. The private path is the default; drop the option that chose this path to use it.
 public: burn: the holder's account (a public holding), the token, the denomination, the time and the note (r, memo, mac, COut); not the Ethereum recipient (encrypted in the memo)
 sent: 7ec3fe7e34247653c939920e4df8584429df9ec3f7445867997fda0df327cbd7
-burn counter 0 stays reserved in /home/q/ferrata-testnet041/tmp/sepolia2/rt-sepolia2-inbound-4/work/recipient/lez-wallet/ferrata-burns.json until the burn is on the zone
+burn counter 0 stays reserved in $W/tmp/sepolia2/rt-sepolia2-inbound-4/work/recipient/lez-wallet/ferrata-burns.json until the burn is on the zone
