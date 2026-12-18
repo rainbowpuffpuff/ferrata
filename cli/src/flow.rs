@@ -815,6 +815,40 @@ pub async fn claim_row<L: Ledger>(
     Ok(Claimed { plan, leaf: d.leaf_index, sent })
 }
 
+/// What `ferrata echo` did: the call (sent or a dry run) and its transaction hash if sent.
+pub struct Echoed {
+    pub call: lez::LezCall,
+    pub sent: Option<String>,
+}
+
+/// Rule (A)'s Echo (`ferrata echo`): `nonce`, a beacon's nonce the vault recorded (`BeaconRecorded`, public), sent in a
+/// public call of the bridge program at `payer`'s own actor ([`lez::echo_call`]). It changes nothing on LEZ; the
+/// finalisation proof needs it in a block after the candidate's tip, followed by blocks of t other keys. A dry run
+/// unless `send` and `yes`.
+pub async fn echo<L: Ledger>(
+    ledger: &mut L,
+    program: AccountId,
+    payer: AccountId,
+    nonce: [u8; 32],
+    send: bool,
+    yes: bool,
+    out: &mut Out,
+) -> Result<Echoed> {
+    ensure!(nonce != [0u8; 32], "the zero nonce is a candidate's, not a beacon's: nothing to echo");
+    let call = lez::echo_call(program, payer, nonce);
+    out.line(format!("echo: nonce {} to the bridge program {}", hx(&nonce), hx(program.value())));
+    out.line(format!("  a public call at {}'s own actor, signed by it; the program accepts it and changes nothing", hx(payer.value())));
+    out.line("  public: the payer account, the nonce and when it was sent (the nonce is public already, in the vault's BeaconRecorded event)");
+    let sent = if confirm(out, send, yes)? {
+        let h = ledger.submit(&call).await?;
+        out.line(format!("sent: {h}"));
+        Some(h)
+    } else {
+        None
+    };
+    Ok(Echoed { call, sent })
+}
+
 /// `ferrata claim`'s `anonymity` line (F.8): `set` is `anonymity_set`'s count for the claim's deposit, `own_opened`
 /// whether a plaintext claim, applied or refused, under any configuration, has published that deposit already (anyone
 /// can then recompute its nullifier from the published `s`), `among` the deposits counted.

@@ -1,0 +1,254 @@
+//! `ferrata_rule_a`: rule (A)'s input builder for a LEZ v0.4.x zone on Logos Blockchain 0.4.x (the module doc of
+//! `ferrata_attestor::rule_a` says what it reads and checks). Built with the feature `lez-0-4-0`:
+//!
+//!   cargo build --release --features lez-0-4-0 --bin ferrata_rule_a
+//!
+//! Commands (options are `--name value`; nothing is ever sent):
+//!   node        --node URL --channel HEX --out DIR
+//!               our node's view: fork digest, tip and last irreversible block, the clock, the channel's live keys
+//!   lez-blocks  --rpc URL --from ID --to ID --out DIR [--pace-ms 500] [--range 64]
+//!               LEZ blocks FROM..=TO with getBlockRange: paced, halved on a refusal (the 10 MiB cap), grown back;
+//!               each parsed, re-hashed and linked; written to DIR/blocks.txt (`id hex` lines), calls to DIR/calls.json
+//!   l1          --node URL --slot-from S --slot-to S --out DIR [--window 5000]
+//!               the node's blocks of those slots (its block stream), saved as DIR/blocks-<from>-<to>.ndjson
+//!   l1-explorer --explorer URL --pages FILE[,FILE...] --lez-from A --lez-to B --out DIR [--pace-ms 1000]
+//!               fallback without a node: the channel ops of LEZ blocks A..=B listed in saved explorer channel pages;
+//!               each op's whole transaction fetched and put in the node's layout, DIR/explorer.ndjson
+//!   build       --params FILE --lez FILE --l1 DIR --node-view DIR --t0 ID --tip ID --prover ADDR --out DIR
+//!               [--echo-nonce HEX] [--name NAME] [--keys HEX,HEX...] [--config-tip HEX] [--posting-timeframe N]
+//!               [--allow-short yes] [--max-support N]
+//!               the guest's input DIR/NAME.input (post-F-1: the prover appended) and DIR/NAME.json (its meta and the
+//!               journal the rule gives natively); keys, posting timeframe and configuration tip default to the node
+//!               view's channel (the live ones); --allow-short builds an input the rule refuses (negative probes)
+//!   finality    --lez FILE --l1 DIR --node-view DIR --block ID [--fork-digest HEX] [--channel HEX]
+//!               LEZ block ID's status and its inscription against the node's last irreversible block
+use std::collections::HashMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use anyhow::{anyhow, bail, ensure, Context as _, Result};
+use ferrata_attestor::rule_a::{
+    build, channel_inscriptions, config_from_params, explorer_tx_as_node, finality_view, get, load_blocks,
+    load_node_events, node_blocks, node_view, parent_state, parse_hex, save_blocks, Ask, LezRpcRange, NodeView, Pace,
+    RangeReader,
+};
+use serde_json::{json, Value};
+
+struct Args {
+    command: String,
+    options: HashMap<String, String>,
+}
+
+impl Args {
+    fn parse() -> Result<Self> {
+        let mut it = std::env::args().skip(1);
+        let command = it.next().ok_or_else(|| anyhow!("usage: ferrata_rule_a <command> [--option value]... (see the source's doc)"))?;
+        let mut options = HashMap::new();
+        while let Some(a) = it.next() {
+            let name = a.strip_prefix("--").ok_or_else(|| anyhow!("unexpected argument {a}"))?.to_string();
+            let value = it.next().ok_or_else(|| anyhow!("--{name} needs a value"))?;
+            options.insert(name, value);
+        }
+        Ok(Self { command, options })
+    }
+    fn get(&self, k: &str) -> Option<&str> {
+        self.options.get(k).map(String::as_str)
+    }
+    fn req(&self, k: &str) -> Result<&str> {
+        self.get(k).ok_or_else(|| anyhow!("--{k} is required"))
+    }
+    fn path(&self, k: &str) -> Result<PathBuf> {
+        Ok(PathBuf::from(self.req(k)?))
+    }
+    fn u64(&self, k: &str) -> Result<u64> {
+        self.req(k)?.parse::<u64>().with_context(|| format!("--{k}"))
+    }
+    fn u64_or(&self, k: &str, d: u64) -> Result<u64> {
+        self.get(k).map_or(Ok(d), |v| v.parse::<u64>().with_context(|| format!("--{k}")))
+    }
+}
+
+fn write_json(p: &Path, v: &Value) -> Result<()> {
+    fs::write(p, serde_json::to_string_pretty(v)? + "\n")?;
+    Ok(())
+}
+
+fn read_json(p: &Path) -> Result<Value> {
+    serde_json::from_slice(&fs::read(p).with_context(|| p.display().to_string())?).with_context(|| p.display().to_string())
+}
+
+/// A node view saved by `node` (`chain-fork.json`, `cryptarchia-info.json`, `time-info.json`, `channel.json`).
+fn load_view(dir: &Path) -> Result<NodeView> {
+    let fork = read_json(&dir.join("chain-fork.json"))?;
+    Ok(NodeView {
+        fork_digest: parse_hex::<32>(fork["fork_digest"].as_str().context("fork_digest")?, "fork_digest")?,
+        info: read_json(&dir.join("cryptarchia-info.json"))?,
+        time: read_json(&dir.join("time-info.json"))?,
+        channel: read_json(&dir.join("channel.json"))?,
+    })
+}
+
+fn main() {
+    if let Err(e) = run() {
+        eprintln!("ferrata_rule_a: {e:#}");
+        std::process::exit(1);
+    }
+}
+
+fn run() -> Result<()> {
+    let a = Args::parse()?;
+    match a.command.as_str() {
+        "node" => {
+            let out = a.path("out")?;
+            let channel = parse_hex::<32>(a.req("channel")?, "--channel")?;
+            let v = node_view(a.req("node")?, &channel, &out)?;
+            let j = v.json();
+            write_json(&out.join("node-view.json"), &j)?;
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&json!({
+                    "forkDigest": j["forkDigest"],
+                    "state": v.info["cryptarchia_info"]["state"],
+                    "tipSlot": v.info["cryptarchia_info"]["slot"],
+                    "libSlot": v.lib_slot(),
+                    "keys": v.keys()?.iter().map(hex::encode).collect::<Vec<_>>(),
+                    "configTipHash": hex::encode(v.config_tip_hash()?),
+                    "postingTimeframe": v.posting_timeframe()?,
+                }))?
+            );
+        }
+        "lez-blocks" => {
+            let out = a.path("out")?;
+            fs::create_dir_all(&out)?;
+            let source = LezRpcRange {
+                url: a.req("rpc")?.to_string(),
+                dir: out.clone(),
+                pace: Pace::new(Duration::from_millis(a.u64_or("pace-ms", 500)?.max(500))),
+            };
+            let mut reader = RangeReader::new(source, a.u64_or("range", 64)?);
+            let blocks = reader.read(a.u64("from")?, a.u64("to")?)?;
+            save_blocks(&out.join("blocks.txt"), &blocks)?;
+            write_json(&out.join("calls.json"), &json!(reader.log))?;
+            let bytes: usize = blocks.values().map(Vec::len).sum();
+            let refused = reader.log.iter().filter(|l| l.get("refused").is_some()).count();
+            println!("{} blocks, {bytes} bytes, {} calls ({refused} refused)", blocks.len(), reader.log.len());
+        }
+        "l1" => {
+            let out = a.path("out")?;
+            let ev = node_blocks(a.req("node")?, a.u64("slot-from")?, a.u64("slot-to")?, a.u64_or("window", 5000)?, &out)?;
+            println!("{} node blocks", ev.len());
+        }
+        "l1-explorer" => {
+            let out = a.path("out")?;
+            fs::create_dir_all(&out)?;
+            let (from, to) = (a.u64("lez-from")?, a.u64("lez-to")?);
+            let explorer = a.req("explorer")?.trim_end_matches('/').to_string();
+            let mut pace = Pace::new(Duration::from_millis(a.u64_or("pace-ms", 1000)?.max(500)));
+            let mut lines = Vec::new();
+            for page in a.req("pages")?.split(',') {
+                let p = read_json(Path::new(page))?;
+                for op in p["operations"].as_array().context("explorer page: operations")? {
+                    let c = &op["content"];
+                    if c["type"].as_str() != Some("ChannelInscribe") {
+                        continue;
+                    }
+                    let ins = hex::decode(c["inscription"].as_str().unwrap_or_default())?;
+                    if ins.len() < 8 {
+                        continue;
+                    }
+                    let id = u64::from_le_bytes(ins[..8].try_into()?);
+                    if id < from || id > to {
+                        continue;
+                    }
+                    let txh = op["transaction_hash"].as_str().context("transaction_hash")?;
+                    let saved = out.join(format!("tx-{txh}.json"));
+                    if !saved.exists() {
+                        pace.wait();
+                        get(&format!("{explorer}/transactions/{txh}"), &saved, 60)?;
+                    }
+                    let tx = explorer_tx_as_node(&read_json(&saved)?)?;
+                    let block = json!({"header": {"id": op["block_hash"], "slot": op["slot"]}, "transactions": [tx]});
+                    lines.push(serde_json::to_string(&json!({"block": block}))?);
+                }
+            }
+            fs::write(out.join("explorer.ndjson"), lines.join("\n") + "\n")?;
+            println!("{} inscriptions from the explorer", lines.len());
+        }
+        "build" => {
+            let out = a.path("out")?;
+            fs::create_dir_all(&out)?;
+            let params = read_json(&a.path("params")?)?;
+            let config = config_from_params(&params)?;
+            let view = load_view(&a.path("node-view")?)?;
+            if view.fork_digest != config.bedrock_genesis_id {
+                bail!(
+                    "the parameters' bedrockGenesisId {} is not the node's fork digest {}",
+                    hex::encode(config.bedrock_genesis_id),
+                    hex::encode(view.fork_digest)
+                );
+            }
+            let keys = match a.get("keys") {
+                Some(k) => k.split(',').map(|x| parse_hex::<32>(x, "--keys")).collect::<Result<Vec<_>>>()?,
+                None => view.keys()?,
+            };
+            let config_tip = match a.get("config-tip") {
+                Some(x) => parse_hex::<32>(x, "--config-tip")?,
+                None => view.config_tip_hash()?,
+            };
+            let ptf = match a.get("posting-timeframe") {
+                Some(x) => x.parse::<u32>()?,
+                None => view.posting_timeframe()?,
+            };
+            let blocks = load_blocks(&a.path("lez")?)?;
+            let (t0, tip) = (a.u64("t0")?, a.u64("tip")?);
+            let t0_block = blocks.get(&t0).with_context(|| format!("T0 = {t0} is not among the LEZ blocks read"))?;
+            let parent = parent_state(t0, t0_block, keys, ptf, config_tip)?;
+            let events = load_node_events(&a.path("l1")?)?;
+            let (ins, configs) = channel_inscriptions(&events, &config.channel_id, &config.bedrock_genesis_id)?;
+            let ask = Ask {
+                t0,
+                tip,
+                echo_nonce: a.get("echo-nonce").map_or(Ok([0u8; 32]), |x| parse_hex::<32>(x, "--echo-nonce"))?,
+                prover: parse_hex::<20>(a.req("prover")?, "--prover")?,
+                allow_short: a.get("allow-short") == Some("yes"),
+                max_support: a.get("max-support").map(str::parse::<usize>).transpose()?,
+            };
+            let (bytes, mut meta) = build(&config, parent, &blocks, &ins, &configs, &ask)?;
+            let name = a.get("name").unwrap_or("checkpoint-a");
+            let source = json!(format!(
+                    "ferrata_rule_a build: LEZ blocks {}..={} from {}, inscriptions from {} ({} node blocks; {} \
+                     inscriptions of {} LEZ blocks; {} channel configuration ops in the window)",
+                    t0 + 1,
+                    meta["blocks"]["to"],
+                    a.req("lez")?,
+                    a.req("l1")?,
+                    events.len(),
+                    ins.values().map(Vec::len).sum::<usize>(),
+                    ins.len(),
+                    configs.len()
+            ));
+            meta.as_object_mut().unwrap().insert("_source".into(), source);
+            fs::write(out.join(format!("{name}.input")), &bytes)?;
+            write_json(&out.join(format!("{name}.json")), &meta)?;
+            println!("{}", serde_json::to_string_pretty(&meta)?);
+        }
+        "finality" => {
+            let view = load_view(&a.path("node-view")?)?;
+            let digest = match a.get("fork-digest") {
+                Some(x) => parse_hex::<32>(x, "--fork-digest")?,
+                None => view.fork_digest,
+            };
+            let channel = parse_hex::<32>(a.get("channel").unwrap_or(&"04".repeat(32)), "--channel")?;
+            let blocks = load_blocks(&a.path("lez")?)?;
+            let events = load_node_events(&a.path("l1")?)?;
+            let (ins, _) = channel_inscriptions(&events, &channel, &digest)?;
+            let id = a.u64("block")?;
+            let v = finality_view(id, blocks.get(&id).map(Vec::as_slice), &ins, &view);
+            println!("{}", serde_json::to_string_pretty(&v)?);
+            ensure!(v["inscriptions"].as_array().is_some_and(|x| !x.is_empty()), "no inscription of block {id} in the L1 read");
+        }
+        other => bail!("unknown command {other}"),
+    }
+    Ok(())
+}

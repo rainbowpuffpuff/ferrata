@@ -765,6 +765,21 @@ pub async fn plan_burn_at<L: Ledger>(
     Ok(BurnPlan { call, note, i: next_i })
 }
 
+/// Rule (A)'s `Echo { nonce }` (`ferrata echo`): a public call of the bridge program `program` at `payer`'s own actor,
+/// signed by `payer`. The program accepts it anywhere and changes nothing (`BridgeMessage::Echo`, variant 3;
+/// `lez/guests/bridge/src/main_lez040.rs`). The rule (A) finalisation proof takes as Y the first LEZ block after the
+/// candidate's tip that carries a public call of the program with this nonce (checkpoint-core
+/// `lez_0_4_0::rule::run_checkpoint`), so the root actor may be anyone's: the payer's own is the one it can sign.
+pub fn echo_call(program: AccountId, payer: AccountId, nonce: [u8; 32]) -> LezCall {
+    LezCall {
+        what: format!("Echo of rule (A)'s nonce {}", hx(&nonce)),
+        mentions: vec![Mention::Signer(own_actor(program, payer))],
+        root_index: 0,
+        message: BridgeMessage::Echo { nonce },
+        wire: None,
+    }
+}
+
 // ---- a sequencer endpoint, through LEZ's wallet library --------------------------------------------
 
 /// A zone reached through a sequencer's RPC with LEZ's wallet. The wallet's home (its config and

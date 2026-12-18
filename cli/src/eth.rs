@@ -63,6 +63,8 @@ sol! {
         function tokenDepositsFrozenUntil(address token) external view returns (uint256);
         function tokenCap(address token, uint8 direction) external view returns (uint256 capacity, uint256 refillPerSecond, uint256 available);
         function globalCap(uint8 direction) external view returns (uint256 capacity, uint256 refillPerSecond, uint256 available);
+        function beaconCount() external view returns (uint256);
+        function beacons(uint256 index) external view returns (uint256 timestamp, bytes32 nonce);
     }
 
     #[allow(missing_docs)]
