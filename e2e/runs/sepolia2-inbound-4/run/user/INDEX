@@ -1,0 +1,14 @@
+01-keys	exit 0
+02-deposit-dry-run	exit 0
+03-deposit	exit 0
+04-scan	exit 0
+05-claim-dry-run	exit 0
+06-claim	exit 0
+07-recover	exit 0
+08-claim-again	exit 1
+09-transfer-dry-run	exit 0
+10-transfer	exit 0
+11-recover	exit 0
+12-burn-dry-run	exit 0
+13-burn	exit 0
+14-recover	exit 0

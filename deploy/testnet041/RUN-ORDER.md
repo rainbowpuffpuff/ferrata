@@ -13,7 +13,9 @@ Nothing in this file has been sent anywhere. The vault's deployment and the user
 fork of Sepolia and on a local LEZ v0.4.1 zone (`out/sepolia2/REPORT.md`).
 
 Paths: `W=/home/q/ferrata-testnet041`, `WT=/home/q/ferrata-v041/wt-testnet041-sepolia` (this branch),
-`K=$W/keys/sepolia`, `BIN=$W/tmp/sepolia2/bin` (this branch's builds; `raw/bin.sha256`), `BRIDGE_BIN` = the bridge
+`K=$W/keys/sepolia`, `BIN=$W/tmp/sepolia2/bin` (this branch's builds at `58c153f2`, which merges testnet-041's
+block-range reading: without it a history read can fail at the testnet's 10 MiB cap; `out/sepolia2/raw/bin.sha256`;
+build again after any later merge), `BRIDGE_BIN` = the bridge
 program's binary `ferrata_bridge.bin`, image id `0xb6cafbf7…6c3c`. `SEPOLIA_RPC=https://rpc.sepolia.ethpandaops.io`.
 
 ## Settings for every `ferrata` command
@@ -35,7 +37,7 @@ sends to it only with `FERRATA_TESTNET_SEND=yes` as well.
 |---|---|---|---|
 | S0 | Owner: about 0.2 Sepolia ETH to the deployer. Nothing else may leave the deployer before S3: the vault's address is its nonce 3 | — | — |
 | S1 | The attestation program, its instance and the updater (tools lane, `run-021`); the bridge program (`ferrata-day1 sign --keys $W/keys/rfp022 --stage deploy-bridge`, `send`) | tools lane's REPORT | payer-021, payer-022 funded |
-| S2 | Fill `inputs.json`: `t0` (the newest LEZ block marked Finalized, read just before the bridge program is deployed, out/return/RETURN.md R2), `channel.configTipHash` (node lane), `instance` (the instance id and its bootstrap checkpoint, from run-021's `STORE/instance.json`); re-read `bedrockGenesisId` (`GET /chain/fork`, filled from out/node/fork-digest.md); `deltaFloor` if the owner takes the derived 11 h 01 min over the default 3 h 01 min | `python3 -I deploy/testnet041/make-params.py --inputs deploy/testnet041/inputs.json --crown-driver $BIN/crown-driver --out-dir <DIR>` | S1 |
+| S2 | Fill `inputs.json`: `t0` (the newest LEZ block marked Finalized, read just before the bridge program is deployed, out/return/RETURN.md R2), `channel.configTipHash` (node lane), `instance` (the instance id and its bootstrap checkpoint, from run-021's `STORE/instance.json`); re-read `bedrockGenesisId` (`GET /chain/fork`, filled from out/node/fork-digest.md). (deltaFloor is not an input here: the default 3 h 01 min, or `FERRATA_DELTA=39660` (11 h 01 min) set for S2b and S3 if the owner takes the derived value; configId does not bind it, `vault/script/DeployVault.s.sol:202`) | `python3 -I deploy/testnet041/make-params.py --inputs deploy/testnet041/inputs.json --crown-driver $BIN/crown-driver --out-dir <DIR>` | S1 |
 | S2b | Rehearse the final params on a fork (about 20 s; no signature valid on Sepolia: chain id 31337) | `anvil --fork-url $SEPOLIA_RPC --chain-id 31337 --port 18645 --host 127.0.0.1` (tmux), then `( . /home/q/ferrata-v041/env.sh; deploy/testnet041/deploy-vault.sh fork http://127.0.0.1:18645 <DIR>/params-A.json <DIR>/fork )`; check `<DIR>/fork/summary.json` (8 steps, exit 0, the five addresses below); then move `vault/deployments/testnet041-A-fork*.json` into `<DIR>/fork/` | S2 |
 | S3 | Deploy (8 transactions: Groth16 verifier, emergency stop, registry, vault, test token, renounce, register ETH, register TUSD). The script refuses any placeholder, any chain but 11155111 and a deployer nonce other than 0 | `( . /home/q/ferrata-v041/env.sh; FERRATA_SEPOLIA_SEND=yes deploy/testnet041/deploy-vault.sh sepolia $SEPOLIA_RPC <DIR>/params-A.json <OUT> )` | S0, S2b |
 | S4 | Fund the other roles from the deployer: depositor 0.03, relayer 0.02, each watcher 0.01, freeze authority 0.01 | `cast send --keystore $K/deployer --password-file $K/deployer.pass --rpc-url $SEPOLIA_RPC <addr> --value 0.03ether` (one per role) | S3 |
@@ -104,5 +106,7 @@ Sizing:
 - Two drops (the ETH and the TUSD claims) need about 100 M to 121 M in the drop account. G2 puts 150 M there.
 - `--drop-wait 2400` keeps the relayer from proving a second credit while the testnet sits in a block gap of up to
   about 30 min.
-- `--poll-secs 60`: each round that has a job reads the zone's whole history, about one request per 100 blocks
-  (about 250 at today's height). So the relayer polls slowly, to spare the shared RPC.
+- `--poll-secs 60`: each round that has a job reads the zone's whole history from block 1. It asks up to 1,024
+  blocks a call, halved where an answer passes the testnet's 10 MiB cap (span.rs, merged from testnet-041): about 25
+  calls at today's height of about 22,000 blocks, more in dense stretches. So the relayer polls slowly, to spare the
+  shared RPC.
