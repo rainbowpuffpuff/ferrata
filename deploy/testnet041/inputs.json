@@ -5,12 +5,15 @@
     "deployer": "0xa43F4fcc9B835977fFE2Df88B0c143366b3b46eC",
     "deployerNonce": 0,
     "freezeAuthority": "0x8751ca0f8CF3168E3e2D56Af3F16a412a4A8Ed23",
-    "watchers": ["0x5BA35bC5438b99d2556d9b2e9cFb6E8A4Cb7a916", "0xD43A5241E754C7D792418895f732e436a929Fc90"],
+    "watchers": [
+      "0x5BA35bC5438b99d2556d9b2e9cFb6E8A4Cb7a916",
+      "0xD43A5241E754C7D792418895f732e436a929Fc90"
+    ],
     "relayer": "0x727d18759b2F120e228275D00a9690450E896cfD",
     "depositor": "0xF09425813074E8B3d8c8C293eA0C7Bdd94C7317f"
   },
   "bedrockGenesisId": "0xc0ec1cf209079fa3a82ef0c86c0525c75594e14e7910328b8f9f78fb32996bbf",
-  "_bedrockGenesisId_source": "the fork digest the public Logos Blockchain's node answers (GET /chain/fork), read twice on 2026-12-18 at 15:43:47Z and 15:54:11Z by the node lane (out/node/fork-digest.md): era 1, in force since epoch 17 (2026-12-07T15:10:00Z). Re-read it before the deployment: an era change makes a new digest, and the node's first transaction landing is its working check.",
+  "_bedrockGenesisId_source": "the fork digest our Logos Blockchain node answers (GET /chain/fork): read by the node lane on 2026-12-18 at 15:43:47Z and 15:54:11Z (out/node/fork-digest.md), and again by run022 at 22:09:11Z and 22:09:16Z, just before S2, unchanged: era 1, in force since epoch 17 (2026-12-07T15:10:00Z)",
   "channel": {
     "id": "0x0404040404040404040404040404040404040404040404040404040404040404",
     "keys": [
@@ -21,12 +24,14 @@
     ],
     "postingTimeframe": 900,
     "configurationThreshold": 3,
-    "configTipHash": "PLACEHOLDER: the channel's config_tip_hash (GET /channel/0404..04 on a node of that chain)",
-    "_source": "keys, posting_timeframe and configuration_threshold: the channel's ChannelConfig operation, tx 1248668a..34b1 at L1 height 122,968 (out/return/raw/explorer/tx-1248668a.json)"
+    "configTipHash": "0x6f10f3ffc213e2d8f161142752e0bcabbe380b76b3904ee333f59c3cdf5f235d",
+    "_source": "the channel's creation configuration, its first ChannelConfig operation: tx 1248668a..34b1 at L1 slot 4,518,176 (30 Nov 21:32:56Z): these 4 keys in this order, posting_timeframe 900, configuration_threshold 3; read from our node's block stream by run022 (out/run022/raw/l1scan-cfg-4518100/ops.jsonl). configTipHash is that operation's id, as the channel itself records it: the parent of the next ChannelConfig operation (tx e1eac192..ccb5 at slot 5,389,358; out/run022/raw/l1scan-cfg-5389300/ops.jsonl)",
+    "_keySet_choice": "run022, 2026-12-18 22:10Z: the creation set (4 keys, t = 3), not the live one. The live configuration (GET /channel/0404..04 at 22:06Z and 22:09Z: 5 keys with 431e4ff1..fd3b added, threshold 4, config_tip_hash 64941f56..662d) cannot support a rule (A) checkpoint today: 431e4ff1 has not inscribed since 17 Dec 23:17:45Z (out/rulea/NEEDS-OWNER.md section 1; none again from slot 6,058,000 to 6,075,661, out/run022/raw/l1scan-1). The creation set is the owner's stated model (the zone's own 4 channel keys, t = 3) and a configuration the channel really had; never these 4 keys with the live tip. The vault stops at the channel's next configuration change (its parent would be 64941f56.., not 6f10f3ff..). Recorded for the owner in out/run022/NEEDS-OWNER.md"
   },
   "t0": {
-    "id": "PLACEHOLDER: T0, the newest LEZ block marked Finalized, read just before the bridge program is deployed",
-    "hash": "PLACEHOLDER: T0's block hash"
+    "id": 21865,
+    "hash": "0x7ef20703e7dbe63dbf0e4eef580e6735b9fcddd6533b14493047ffdfa3e25cea",
+    "_source": "the newest LEZ block the public testnet marked Finalized at 2026-12-18T21:56:06Z (getBlock: id 21865, hash = header bytes 40..72, timestamp 1797604241958 ms = 14:30:41Z, status Finalized; block 21866 Pending; head 22239), read just before the bridge program's deployment (its first transaction applied in block 22241): out/run022/raw/t0.json"
   },
   "attestation": {
     "account": "A7KT5gkKjUo37xeBXoTntJNEducMDCgYBFsz7U8mcXLj",
@@ -37,8 +42,9 @@
     "imageId": "0xb6cafbf73b35965c3ff2af9a285db1e060c11a91858d785ccb56b2ab11d76c3c"
   },
   "instance": {
-    "id": "PLACEHOLDER: the attestation instance id (tagged_hash instance-id of its config and bootstrap checkpoint, known once Init is signed)",
-    "checkpoint": "PLACEHOLDER: the instance's bootstrap Sepolia checkpoint"
+    "id": "0x5a4db2492f6d5427b5e6687bddb76bb7e4e94a7067e3c142b06b1a957f3aff79",
+    "checkpoint": "0x7862f04d12dacaf6c3e6cba7226d80b3d9510945c6a06fdd2d2fd0ab1588f944",
+    "_source": "run021's attestation instance on the public testnet (out/run021/handoff.md, KEYS/instance.json): its id, and its bootstrap checkpoint, the Sepolia beacon block root of slot 11,824,448 (sync-committee period 1443); Init tx b0d3eeec.., block 22195"
   },
   "lezControls": {
     "admin": "0x073c26d3650c0be66c349afecabdbff9b490f98c0803b020d3c61375ce975fe3",

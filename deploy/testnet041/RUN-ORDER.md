@@ -13,10 +13,20 @@ Nothing in this file has been sent anywhere. The vault's deployment and the user
 fork of Sepolia and on a local LEZ v0.4.1 zone (`out/sepolia2/REPORT.md`).
 
 Paths: `W=/home/q/ferrata-testnet041`, `WT=/home/q/ferrata-v041/wt-testnet041-sepolia` (this branch),
-`K=$W/keys/sepolia`, `BIN=$W/tmp/sepolia2/bin` (this branch's builds at `58c153f2`, which merges testnet-041's
-block-range reading: without it a history read can fail at the testnet's 10 MiB cap; `out/sepolia2/raw/bin.sha256`;
-build again after any later merge), `BRIDGE_BIN` = the bridge
-program's binary `ferrata_bridge.bin`, image id `0xb6cafbf7…6c3c`. `SEPOLIA_RPC=https://rpc.sepolia.ethpandaops.io`.
+`K=$W/keys/sepolia`, `BIN=$W/tmp/run022/bin` (this branch's builds: `out/run022/raw/bin.sha256`. They include
+testnet-041's block-range reading (without it a history read can fail at the testnet's 10 MiB cap), its
+`FERRATA_DAY1_MAX_FEE_CAP`, and the paced wallet sync below. Build again after any later merge), `BRIDGE_BIN` = the
+bridge program's binary `ferrata_bridge.bin`, image id `0xb6cafbf7…6c3c`. `SEPOLIA_RPC=https://rpc.sepolia.ethpandaops.io`.
+Every tool runs with `. /home/q/ferrata-v041/env.sh`: `ferrata-day1`'s follower executes programs with r0vm 3.1.0
+(`RISC0_SERVER_PATH`) as it replays. Without it, it stops at the first transaction ("Failed to execute program: No
+such file or directory").
+
+**The shared RPC.** Every block-range read is paced by `FERRATA_RPC_PACE_MS` (default 500 ms, at most two calls a
+second) and halved under the 10 MiB cap.
+- The history scan, the follower and LEZ's wallet sync all do this. The wallet sync uses one `getBlockRange` call per
+  `sync_to_block`; LEZ's own poller has no pause.
+- A fresh wallet's first sync over about 22,300 blocks took about 225 calls, 100 blocks each (7 min). Before this
+  change it made about 1,300 calls in 137 s once one dense stretch had halved its span to 6 blocks a call.
 
 ## Settings for every `ferrata` command
 
@@ -37,7 +47,12 @@ sends to it only with `FERRATA_TESTNET_SEND=yes` as well.
 |---|---|---|---|
 | S0 | Owner: about 0.2 Sepolia ETH to the deployer. Nothing else may leave the deployer before S3: the vault's address is its nonce 3 | — | — |
 | S1 | The attestation program, its instance and the updater (tools lane, `run-021`); the bridge program (`ferrata-day1 sign --keys $W/keys/rfp022 --stage deploy-bridge`, `send`) | tools lane's REPORT | payer-021, payer-022 funded |
-| S2 | Fill `inputs.json`: `t0` (the newest LEZ block marked Finalized, read just before the bridge program is deployed, out/return/RETURN.md R2), `channel.configTipHash` (node lane), `instance` (the instance id and its bootstrap checkpoint, from run-021's `STORE/instance.json`); re-read `bedrockGenesisId` (`GET /chain/fork`, filled from out/node/fork-digest.md). (deltaFloor is not an input here: the default 3 h 01 min, or `FERRATA_DELTA=39660` (11 h 01 min) set for S2b and S3 if the owner takes the derived value; configId does not bind it, `vault/script/DeployVault.s.sol:202`) | `python3 -I deploy/testnet041/make-params.py --inputs deploy/testnet041/inputs.json --crown-driver $BIN/crown-driver --out-dir <DIR>` | S1 |
+| S2 | Fill `inputs.json`: `t0` (the newest LEZ block marked Finalized, read just before the bridge program is deployed, out/return/RETURN.md R2), `channel.configTipHash` (node lane), `instance` (the instance id and its bootstrap checkpoint, from run-021's `STORE/instance.json`); re-read `bedrockGenesisId` (`GET /chain/fork`, filled from out/node/fork-digest.md). **One consistent key set:**
+the channel's creation configuration (its 4 keys in order, threshold 3, `configTipHash` `6f10f3ff…f235d`: the
+`parent` its next `ChannelConfig` names) or the live one (`GET /channel/0404..04`: its `accredited_keys` in order, its
+threshold, its `config_tip_hash`), never the 4 keys with the live tip. The run took the creation set
+(out/run022/NEEDS-OWNER.md §1): the live set's fifth key has not posted since 17 Dec, so rule (A) refused every tip
+under it. (deltaFloor is not an input here: the default 3 h 01 min, or `FERRATA_DELTA=39660` (11 h 01 min) set for S2b and S3 if the owner takes the derived value; configId does not bind it, `vault/script/DeployVault.s.sol:202`) | `python3 -I deploy/testnet041/make-params.py --inputs deploy/testnet041/inputs.json --crown-driver $BIN/crown-driver --out-dir <DIR>` | S1 |
 | S2b | Rehearse the final params on a fork (about 20 s; no signature valid on Sepolia: chain id 31337) | `anvil --fork-url $SEPOLIA_RPC --chain-id 31337 --port 18645 --host 127.0.0.1` (tmux), then `( . /home/q/ferrata-v041/env.sh; deploy/testnet041/deploy-vault.sh fork http://127.0.0.1:18645 <DIR>/params-A.json <DIR>/fork )`; check `<DIR>/fork/summary.json` (8 steps, exit 0, the five addresses below); then move `vault/deployments/testnet041-A-fork*.json` into `<DIR>/fork/` | S2 |
 | S3 | Deploy (8 transactions: Groth16 verifier, emergency stop, registry, vault, test token, renounce, register ETH, register TUSD). The script refuses any placeholder, any chain but 11155111 and a deployer nonce other than 0 | `( . /home/q/ferrata-v041/env.sh; FERRATA_SEPOLIA_SEND=yes deploy/testnet041/deploy-vault.sh sepolia $SEPOLIA_RPC <DIR>/params-A.json <OUT> )` | S0, S2b |
 | S4 | Fund the other roles from the deployer: depositor 0.03, relayer 0.02, each watcher 0.01, freeze authority 0.01 | `cast send --keystore $K/deployer --password-file $K/deployer.pass --rpc-url $SEPOLIA_RPC <addr> --value 0.03ether` (one per role) | S3 |
@@ -57,7 +72,7 @@ count at its record, so the deposits under that record need no `bridge-fees`. A 
 | I1 | Deposit 0.01 ETH to the user's private /0 | `ferrata deposit --denomination 1 --keystore $K/depositor --password-file $K/depositor.pass --send --yes` | S4 |
 | I2 | Mint and deposit 100 TUSD (the test token mints to anyone) | `cast send --keystore $K/depositor --password-file $K/depositor.pass --rpc-url $SEPOLIA_RPC 0xd2aa…e02F 'mint(address,uint256)' 0xF09425813074E8B3d8c8C293eA0C7Bdd94C7317f 1000000000`; then `ferrata deposit --token 0xd2aa…e02F --denomination 0 --approve --keystore … --send --yes` | S4 |
 | I3 | The deposits' block final on Sepolia (13–19 min), then the updater's next record after it | run-021's updater | I1, I2 |
-| I4 | Bridge `Init` and `Register ETH`, under the instance's newest record: its slot and block, the vault's proofs there, then sign and send (as deploy/testnet's ferrata-bridge-lez-init does; `D1=ferrata-day1`, `L=--rpc https://testnet.lez.logos.co`) | `$D1 target $L --keys <run-021 keys> --state <run-021 state>` (prints `slot`, `block_hash`); `python3 -I lez-v03/scripts/fetch.py proof F/init SLOT HASH 0x1f4ee38Caec1e59427137EE36d47540Cb8BE7112 "$($D1 vault-slots --stage bridge-init)"`; `$D1 sign $L --keys $W/keys/rfp022 --state S --store S/init --stage bridge-init --identity identity.json --bridge-config config.json --fetch F/init`; `$D1 send $L --state S --store S/init --stage bridge-init` | I3 |
+| I4 | Bridge `Init` and `Register ETH`, under the instance's newest record: its slot and block, the vault's proofs there, then sign and send (as deploy/testnet's ferrata-bridge-lez-init does; `D1=ferrata-day1`, `L=--rpc https://testnet.lez.logos.co`) | `$D1 target $L --keys $W/keys/rfp022 --state S --store S/inst` (prints `slot`, `block_hash`; `S/inst/instance.json` is a copy of run-021's public `KEYS/instance.json`, and `$W/keys/rfp022/program/account` names the attestation program. Never `--state` run-021's: `target` writes its state); `python3 -I lez-v03/scripts/fetch.py proof F/init SLOT HASH 0x1f4ee38Caec1e59427137EE36d47540Cb8BE7112 "$($D1 vault-slots --stage bridge-init)"`; `$D1 sign $L --keys $W/keys/rfp022 --state S --store S/init --stage bridge-init --identity identity.json --bridge-config config.json --fetch F/init`; `$D1 send $L --state S --store S/init --stage bridge-init` | I3 |
 | I5 | `Register TUSD` (its own fetch and a fresh `--store`: a stage is signed once in a store) | the same with `"$($D1 vault-slots --stage bridge-init --token 0xd2aa6232A1c5FF2eF7543785F0f363257e11e02F)"`, `F/tusd`, `--store S/tusd --token 0xd2aa6232A1c5FF2eF7543785F0f363257e11e02F` | I4 applied |
 | I6 | Import the deposit root (n = 2: both deposits) | the same with `"$($D1 vault-slots --stage bridge-import)"`, `F/import`, `--store S/import-2 --stage bridge-import` | I4 applied |
 | I7 | Check: `token(cid, ETH)`, `token(cid, TUSD)` and `root(cid, 2)` on the zone | `$D1 status $L --state S --store S/<each> --stage <each>` (each: applied) | I4–I6 |
@@ -90,8 +105,8 @@ Its keys already exist (`$W/keys/gasdrop`, made by `gasdrop.sh init`):
 
 | # | Step | Command |
 |---|---|---|
-| G1 | Native LEZ to its public /0 (a first transfer names the initial key) | `FERRATA_SEQUENCER_REMOTE=https://testnet.lez.logos.co FERRATA_TESTNET_SEND=yes ferrata-day1 transfer --rpc https://testnet.lez.logos.co --from-key $W/keys/rfp022/payer.key --to 0xab27…16e2 --to-pk 008987f7…9b21 --amount 200000000 --state S --record G1.json` |
-| G2 | 150,000,000 of it to its drop account (private /0, proven here, about 2 min) | `GASDROP_BIN=$BIN GASDROP_HOME=<dir> FERRATA_TESTNET_SEND=yes deploy/testnet041/gasdrop.sh fund 150000000` |
+| G1 | Native LEZ to its public /0 (a first transfer names the initial key) | `FERRATA_SEQUENCER_REMOTE=https://testnet.lez.logos.co FERRATA_TESTNET_SEND=yes ferrata-day1 transfer --rpc https://testnet.lez.logos.co --from-key $W/keys/rfp022/payer.key --to CX7YkKmFptwNn1Ep9Vuo48fYyPgWocQbTkc37C2peWWd --to-pk 008987f7…9b21 --amount 200000000 --state S --record G1.json` (`--to` takes the base58 id of `0xab27…16e2`; the hex form is refused) |
+| G2 | 150,000,000 of it to its drop account (private /0, proven here, about 2 min) | `GASDROP_BIN=$BIN GASDROP_HOME=<dir> FERRATA_TESTNET_SEND=yes deploy/testnet041/gasdrop.sh fund 150000000` (a home made elsewhere than by `init`: `mkdir -m 700 <dir> <dir>/inbox <dir>/state <dir>/lez` and its `relayer.json`, as `init` writes it, with the seed left alone. While it proves, `seqnet-fund` sleeps and its r0vm child works: look for r0vm before calling it stuck) |
 | G3 | Run it (tmux) | `GASDROP_BIN=$BIN GASDROP_HOME=<dir> FERRATA_ETH_RPC=… FERRATA_VAULT=… FERRATA_FROM_BLOCK=… FERRATA_BRIDGE_ACCOUNT=… deploy/testnet041/gasdrop.sh run` |
 | G4 | The user's claim names it | `gasdrop.sh user-flags`: `--gas-drop-inbox <dir>/inbox --relayer 0xab27…16e2 --gas-drop-elf …/gasdrop.bin --gas-drop-wait 3600` |
 
