@@ -246,6 +246,9 @@ enum Command {
         /// The bridge program's binary (a private transfer proves its execution locally).
         #[arg(long, env = "FERRATA_BRIDGE_PROGRAM")]
         bridge_program: Option<PathBuf>,
+        /// Pay a private transfer's LEZ fee from your own private account, not from what a claim's gas drop left.
+        #[arg(long, env = "FERRATA_NO_GAS_DROP")]
+        no_gas_drop: bool,
         /// Sign and submit to the sequencer (without it the command is a dry run).
         #[arg(long)]
         send: bool,
@@ -682,6 +685,7 @@ async fn run(cli: Cli, out: &mut flow::Out) -> Result<(&'static str, serde_json:
             to,
             payer,
             bridge_program,
+            no_gas_drop,
             send,
             yes,
         } => {
@@ -696,6 +700,7 @@ async fn run(cli: Cli, out: &mut flow::Out) -> Result<(&'static str, serde_json:
                 token,
                 amount,
                 to,
+                gas_drops: if no_gas_drop { None } else { c.lez_wallet.as_ref().map(|h| h.join("ferrata-gas-drops.json")) },
                 send,
                 yes,
             };

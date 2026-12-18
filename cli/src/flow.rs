@@ -881,6 +881,8 @@ pub struct TransferOpts {
     pub to: AccountId,
     pub send: bool,
     pub yes: bool,
+    /// The gas drops' record beside LEZ's wallet (`ferrata-gas-drops.json`); `None` with `--no-gas-drop`.
+    pub gas_drops: Option<PathBuf>,
 }
 
 pub struct Transferred {
@@ -890,8 +892,9 @@ pub struct Transferred {
 }
 
 /// `ferrata transfer`: the bridge's `Transfer` of wrapped tokens to another account's holding, from a private account
-/// by default (`lez::plan_transfer`). A private transfer's LEZ fee is paid inside its proof by the private account that
-/// proves, as a burn with `--no-gas-drop`: no gas drop leaves a remainder for a transfer.
+/// by default (`lez::plan_transfer`). A private transfer's LEZ fee is paid inside its proof, as a burn's: by the gas
+/// drop's one-time account that holds the most of what its credit left after a claim, else (or with `--no-gas-drop`)
+/// by the private account that proves.
 pub async fn transfer<L: Ledger>(
     eth: &Eth,
     seed: &Seed,
@@ -918,6 +921,10 @@ pub async fn transfer<L: Ledger>(
         (BurnFrom::Private { account: id, held }, format!("private account /{}", o.account))
     };
     let call = lez::plan_transfer(ledger, ctx, from, token, amount, o.to).await?;
+    let drop_payer = match (&o.gas_drops, o.public) {
+        (Some(record), false) => drop_remainder(ledger, record).await?,
+        _ => None,
+    };
     out.line(format!("transfer on LEZ (configuration {}):", hx(&ctx.cid)));
     out.line(format!("  amount       {} from your {label}", show(amount)));
     out.line(format!("  to           holder(cid, {}): a public holding of that account", hx(o.to.value())));
@@ -927,7 +934,13 @@ pub async fn transfer<L: Ledger>(
         if o.public { "signed by the holder" } else { "proven locally by LEZ's wallet" }
     ));
     if !o.public {
-        out.line("fee payer: your private account that proves, inside the proof (its native LEZ came from somewhere: a faucet or a purchase can link it to you)");
+        out.line(match drop_payer {
+            Some((id, left)) => format!(
+                "fee payer: the one-time account {} of a gas drop, from the {left} native LEZ its relayer's credit left after your claim; --no-gas-drop pays from your own private account instead",
+                hx(id.value())
+            ),
+            None => "fee payer: your private account that proves, inside the proof (its native LEZ came from somewhere: a faucet or a purchase can link it to you)".to_string(),
+        });
     }
     out.line(format!("public: {}", lez::reveals(&call)));
     if o.public && !o.accept_public {
@@ -937,6 +950,9 @@ pub async fn transfer<L: Ledger>(
         if !o.public {
             // A private transfer's binary must be the program the zone runs, checked before proving.
             ledger.check_bridge_binary(ctx.program).await?;
+        }
+        if let Some((id, _)) = drop_payer {
+            ledger.set_private_fee_payer(id).await?;
         }
         let h = ledger.submit(&call).await?;
         out.line(format!("sent: {h}"));
