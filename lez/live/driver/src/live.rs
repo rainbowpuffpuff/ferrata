@@ -253,7 +253,15 @@ impl Live {
         let pace = Duration::from_millis(env("FERRATA_RPC_PACE_MS", 500));
         let mut span = env("FERRATA_RPC_RANGE", 1024).clamp(1, 1024);
         let mut receipts = Vec::new();
+        // A replay of a public network's history takes long (every public transaction is executed again): the follower
+        // is saved every minute, so that an interrupted first read resumes where it stopped (`Live::open`).
+        let mut saved = std::time::Instant::now();
         'ranges: while self.follower.height() < head {
+            if saved.elapsed() >= Duration::from_secs(60) {
+                self.save()?;
+                saved = std::time::Instant::now();
+                eprintln!("followed to block {} of {head} (saved)", self.follower.height());
+            }
             let start = self.follower.height() + 1;
             let end = head.min(start + span - 1);
             tokio::time::sleep(pace).await;
