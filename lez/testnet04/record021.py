@@ -9,7 +9,9 @@ KEYS` (ids, initial keys, deposit codes: nothing secret). The record is built in
 into place whole; a record that fails a check is not moved (exit 1: the previous one stays).
 Environment (run-021.sh sets it): RECORD021_REPO (the tree run-021 was started from; default this file's), RECORD021_TOOL
 (ferrata-day1: `secrets-check`), RECORD021_SCRUB (scripts/scrub_records.py), RECORD021_MODE (yes: follow-head),
-RECORD021_TITLE (the README's title), RECORD021_KIT (the frozen kit: its SOURCE and run021.env are copied).
+RECORD021_TITLE (the README's title), RECORD021_KIT (the frozen kit: its SOURCE and run021.env are copied),
+RECORD021_KIND (public or rehearsal: what the README calls real), RECORD021_MAX_FEE_CAP (the run's fee cap, for the README).
+Written beside the copies: README.md, run.json, transactions.tsv (every transaction: the stages' and the daemon's).
 
 Copied (as the rc3 rehearsal's record, lez/testnet04/results/rehearsal-1, lays them out under state/):
   state/discover.json, run-log.txt, sessions.tsv, verify.json, finality.tsv, run021-events.tsv, run021-loop.tsv,
@@ -197,10 +199,143 @@ json.dump(run, open(os.path.join(NEW, "run.json"), "w"), indent=1)
 
 
 def n(x):
-    return f"{x:,}" if isinstance(x, int) else str(x)
+    if isinstance(x, str) and re.fullmatch(r"[0-9]+", x):
+        x = int(x)
+    return f"{x:,}" if isinstance(x, int) else ("-" if x in (None, "") else str(x))
+
+
+def yn(x):
+    return {True: "yes", False: "no"}.get(x, "-" if x is None else str(x))
+
+
+def utc_s(t):
+    try:
+        return time.mktime(time.strptime(t, "%Y-%m-%dT%H:%M:%SZ")) - time.mktime(time.strptime("1970-01-01T00:00:00Z", "%Y-%m-%dT%H:%M:%SZ"))
+    except (TypeError, ValueError):
+        return None
+
+
+def secs(a, b):
+    x, y = utc_s(a), utc_s(b)
+    return None if x is None or y is None else int(y - x)
+
+
+def median(xs):
+    xs = sorted(xs)
+    return None if not xs else (xs[len(xs) // 2] if len(xs) % 2 else (xs[len(xs) // 2 - 1] + xs[len(xs) // 2]) / 2)
+
+
+def dur(sec):
+    if sec is None:
+        return "-"
+    sec = int(sec)
+    return f"{sec} s" if sec < 120 else (f"{sec // 60} min {sec % 60} s" if sec < 7200 else f"{sec / 3600:.1f} h")
+
+
+KIND = os.environ.get("RECORD021_KIND", "public")
+CAP = os.environ.get("RECORD021_MAX_FEE_CAP", "")
+kit_source = {}
+for line in (open(os.path.join(KIT, "SOURCE")).read().splitlines() if KIT and os.path.isfile(os.path.join(KIT, "SOURCE")) else []):
+    k, _, v = line.partition(" ")
+    kit_source[k] = v
+kit_env = {}
+for line in (open(os.path.join(KIT, "run021.env")).read().splitlines() if KIT and os.path.isfile(os.path.join(KIT, "run021.env")) else []):
+    k, _, v = line.partition("=")
+    kit_env[k] = v.strip("'")
+kit_sha = {}
+for line in (open(TOOLS_SHA).read().splitlines() if os.path.isfile(TOOLS_SHA) else []):
+    h, _, f = line.partition("  ")
+    kit_sha[f.lstrip("./")] = h
+chain = load(os.path.join(KEYS, "init", "chain.json"), {})
+attest_stage = load(os.path.join(KEYS, "tx", "attest", "stage.json"), {})
+balances = []
+for line in (open(os.path.join(STATE, "balances.jsonl")).read().splitlines() if os.path.isfile(os.path.join(STATE, "balances.jsonl")) else []):
+    try:
+        balances.append(json.loads(line))
+    except ValueError:
+        pass
+fin_by_hash = {r.get("hash"): r for r in finality}
+
+
+def final_of(h):
+    r = fin_by_hash.get(h)
+    if not r:
+        return "not read yet"
+    if r.get("same_block") != "yes":
+        return f"MOVED: now {r.get('status_now')} in block {r.get('block_now')}"
+    return r.get("status_now") or "-"
+
+
+# every transaction, the stages' (the payer's) and the daemon's, in the order sent
+txs = []
+for d in sorted(glob.glob(os.path.join(KEYS, "tx", "*"))):
+    if not os.path.isdir(d) or d.endswith(".part"):
+        continue
+    for m in sorted(glob.glob(os.path.join(d, "[0-9][0-9].json"))):
+        meta, res = load(m, {}), load(m[:-5] + ".result.json") or {}
+        txs.append({"account": "payer", "stage": os.path.basename(d), "label": meta.get("label"), "hash": meta.get("hash"),
+                    "block": res.get("block"), "bytes": meta.get("bytes"), "gas_limit": meta.get("gas_limit"),
+                    "max_fee": meta.get("max_fee"), "gas_exec": res.get("gas_exec"), "gas_stor": res.get("gas_stor"),
+                    "fee": res.get("fee_base"), "status": res.get("status") or "not settled",
+                    "sent_utc": meta.get("signed_utc"), "settled_utc": res.get("settled_utc"),
+                    "seconds": secs(meta.get("signed_utc"), res.get("settled_utc")), "seconds_from": "signed",
+                    "final": final_of(meta.get("hash"))})
+# the daemon's: its manifest, with each one's seconds from submission to its block ("[updater] ... + T s HASH") and the
+# time it was seen applied ("UTC [day1 sepolia] LABEL applied (..., block N)"), both from its log
+LOG_TX = re.compile(r"^\[updater\] (.+?)\s+(\S+)\s+gas\s+(\d+)\s+block\s+(\d+)\s+\+\s*([0-9.]+)s\s+([0-9a-f]{64})")
+LOG_SEEN = re.compile(r"^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ) \[[^\]]*\] (.+) (applied|reverted) \(exit [^)]*block (\d+)\)")
+seconds_of, seen_at = {}, {}
+try:
+    with open(os.path.join(D, "daemon.log"), errors="replace") as f:
+        for line in f:
+            m = LOG_TX.match(line)
+            if m:
+                seconds_of[m.group(6)] = float(m.group(5))
+                continue
+            m = LOG_SEEN.match(line)
+            if m:
+                seen_at[(m.group(2).strip(), m.group(4))] = m.group(1)
+except OSError:
+    pass
+MAX_FEE_NOTE = re.compile(r"max fee (\d+)")
+for r in daemon_rows:
+    if not r.get("tx_hash"):
+        continue
+    h, label, blk = r["tx_hash"], r.get("step", ""), r.get("block", "")
+    settled = seen_at.get((label.strip(), blk))
+    sec = seconds_of.get(h)
+    mf = MAX_FEE_NOTE.search(r.get("note", ""))
+    txs.append({"account": "daemon", "stage": r.get("phase"), "label": label, "hash": h, "block": blk,
+                "bytes": r.get("stor_gas"), "gas_limit": r.get("gas_limit"), "max_fee": mf.group(1) if mf else None,
+                "gas_exec": r.get("exec_gas"), "gas_stor": r.get("stor_gas"), "fee": r.get("fee"), "status": r.get("status"),
+                "sent_utc": (time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(utc_s(settled) - sec)) if settled and sec is not None else None),
+                "settled_utc": settled, "seconds": sec, "seconds_from": "submitted", "final": final_of(h)})
+def block_key(t):
+    b = t.get("block")
+    return int(b) if isinstance(b, int) or (isinstance(b, str) and b.isdigit()) else 1 << 62
+
+
+txs = [t for _, t in sorted(enumerate(txs), key=lambda it: (block_key(it[1]), it[0]))]
+stages.sort(key=lambda st: (min(st["blocks"]) if st["blocks"] and all(isinstance(b, int) for b in st["blocks"]) else 1 << 62, st["stage"]))
+COLS = ["account", "stage", "label", "hash", "block", "bytes", "gas_limit", "max_fee", "gas_exec", "gas_stor", "fee", "status",
+        "sent_utc", "settled_utc", "seconds", "seconds_from", "final"]
+with open(os.path.join(NEW, "transactions.tsv"), "w") as f:
+    f.write("\t".join(COLS) + "\n")
+    for t in txs:
+        f.write("\t".join("" if t.get(c) is None else str(t.get(c)) for c in COLS) + "\n")
+
+
+def first_event(name, detail_has=""):
+    for e in events:
+        if e.get("event") == name and detail_has in (e.get("detail") or ""):
+            return e.get("utc")
+    return None
 
 
 TITLE = os.environ.get("RECORD021_TITLE") or "RFP-021's deployment on LEZ's public testnet (LEZ v0.4.1)"
+prog = (verify.get("inspect") or {}).get("program") or {}
+inst_now = (verify.get("inspect") or {}).get("instance") or {}
+last_session = sessions[-1] if sessions else {}
 L = [f"# {os.path.basename(RECORD)}: {TITLE}{', in follow-head mode' if FOLLOW_HEAD else ''}", ""]
 L += [f"Written by `lez/testnet04/run-021.sh` (`record021.py`) at {run['written_utc']}; every figure below is from the files"
       " of this directory." + (" **Follow-head mode** (the owner's decision: the testnet's Bedrock finality lags about 7.8 h):"
@@ -208,35 +343,182 @@ L += [f"Written by `lez/testnet04/run-021.sh` (`record021.py`) at {run['written_
       " `run-021.sh recheck-final` read each one's block again later (`state/finality.tsv`, `final` in each result)."
       if FOLLOW_HEAD else " Every transaction counted as settled once its block was final on Bedrock."), ""]
 L += ["| | |", "|---|---|",
-      f"| endpoint | {URL} |", f"| zone id | `{run['zone_id']}` |", f"| channel | `{run['channel']}` |",
+      f"| endpoint | {URL} ({'LEZ public testnet' if KIND == 'public' else 'a local zone: a rehearsal'}) |",
+      f"| zone id | `{run['zone_id']}` |", f"| channel | `{run['channel']}` |",
       f"| payer | `{run['accounts']['payer']}` (deposit code `{run['accounts']['payer_deposit_code']}`) |",
       f"| daemon key | `{run['accounts']['daemon']}` (deposit code `{run['accounts']['daemon_deposit_code']}`) |",
       f"| attestation program | `{run['program']}` |",
       f"| Sepolia instance | `{run['instance']}`, from checkpoint `{run['checkpoint']}` (slot {run['checkpoint_slot']}) |",
+      f"| newest finalized slot | {n(last_session.get('finalized_slot_after'))} (`state/sessions.tsv`, session ended {last_session.get('finished_utc', '-')}) |",
       f"| first and last event | {run['first_event_utc']} to {run['last_event_utc']} (`state/run021-events.tsv`) |", ""]
+
+L += ["## What ran and where", "",
+      f"- **Network:** {URL}, " + ("LEZ's public testnet (LEZ v0.4.1)." if KIND == "public" else
+      "a local zone on this machine (a Logos Blockchain node 0.4.0 and LEZ's sequencer v0.4.1 on loopback ports): a rehearsal."),
+      f"- **Tools:** frozen into the run's kit at {kit_source.get('frozen', '-')} from commit `{kit_source.get('commit', '-')}`"
+      f" ({kit_source.get('uncommitted', 'paths: ?').replace('paths: ', '')} uncommitted paths): ferrata-day1 sha256"
+      f" `{kit_sha.get('bin/ferrata-day1', '-')}`, ferrata-updater sha256 `{kit_sha.get('bin/ferrata-updater', '-')}`,"
+      f" RISC Zero's {kit_source.get('r0vm', 'r0vm ?')} (`tools.sha256`, `kit/SOURCE`). Built against LEZ v0.4.1.",
+      f"- **Command:** `lez/testnet04/run-021.sh start {URL}`, first at {first_event('start') or '-'} (`state/run021-events.tsv`;"
+      " the run's settings: `kit/run021.env`).",
+      "- **Where:** one PC, one updater daemon, one daemon key. The daemon ran in sessions"
+      f" (`run-021.sh sessions`, tmux session `{kit_env.get('TMUX_NAME', '-')}`): {kit_env.get('SESSIONS', '-')} sessions,"
+      f" one every {kit_env.get('EVERY_MIN', '-')} min, each at most {kit_env.get('SESSION_MIN', '-')} min."
+      f" Beside it, `run-021.sh recheck-loop` (tmux session `{kit_env.get('RECHECK_TMUX', '-')}`) ran recheck-final every"
+      f" {kit_env.get('RECHECK_LOOP_MIN', '-')} min (`kit/run021.env`).",
+      "- **Sources:** Sepolia's beacon chain through Lodestar's light-client API (ChainSafe), publicnode confirming each"
+      " finalized header (`min_agreeing = 2`); Sepolia's execution state through public `eth_getProof` APIs"
+      " (`state/fetch/requests.tsv`). Every request without a personal detail (a generic User-Agent).", ""]
+
+L += ["## The program and its image id", "",
+      f"- Header account `{prog.get('header', run['program'])}`, immutable: {yn((prog.get('deployed') or {}).get('immutable'))}"
+      " (`state/verify.json`).",
+      f"- Image id `{(prog.get('deployed') or {}).get('image_id', '-')}` on chain; the binary's"
+      f" `{(prog.get('binary') or {}).get('image_id', '-')}`, sha256 `{(prog.get('binary') or {}).get('sha256', '-')}`,"
+      f" {(prog.get('binary') or {}).get('chunks', '-')} segments; on chain byte for byte the same:"
+      f" {yn((prog.get('binary') or {}).get('on_chain_equal'))}. The build: lez/results/v0.4.1/ids-v0.4.1.tsv"
+      " (scripts/reproduce-image-ids.sh with LEZ v0.4.1).",
+      f"- The network's built-in programs the same as LEZ v0.4.1's: {yn((disc.get('builtins_vs_reference') or {}).get('same'))}"
+      " (`state/discover.json`, `builtins_vs_reference`).", ""]
+
+rc = (chain.get("sources") or {}).get("root_checks") or {}
+ws = inst.get("ws_end_ms")
+L += ["## The instance and its checkpoint", "",
+      f"- Instance id `{inst.get('instance_id', '-')}`, account `{inst_now.get('account', '-')}`; chain id"
+      f" {inst.get('chain_id', '-')} (Sepolia), preset {inst.get('preset', '-')}, layout {inst.get('layout', '-')},"
+      f" {inst.get('adoption_parts', '-')} adoption parts (`state/instance.json`).",
+      f"- Bootstrap checkpoint: block root `0x{inst.get('checkpoint', '-')}`, slot {n(inst.get('checkpoint_slot'))},"
+      f" sync-committee period {chain.get('bootstrap_period', '-')}; fetched {chain.get('fetched_utc', '-')} from"
+      f" {(chain.get('sources') or {}).get('bootstrap', '-')} (`state/init/chain.json`, `bootstrap.ssz`).",
+      "- The root, and that it was finalized, at three beacon providers before Init was signed:"]
+for url_, v in rc.items():
+    L.append(f"  - {url_}: root `{v.get('root')}`, finalized slot {n(v.get('finalized_slot'))}")
+L += [f"- Weak-subjectivity bound: the checkpoint is usable until {time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(ws / 1000)) if ws else '-'}"
+      f" ({inst.get('ws_period_epochs', '-')} epochs).",
+      f"- At the last verify ({verify.get('verified_utc', '-')}): active {yn(inst_now.get('active'))}, {inst_now.get('applied', '-')}"
+      f" updates applied, finalized slot {n(inst_now.get('finalized_slot'))}.", ""]
+
 L += ["## Stages", "", "| stage | signed | settled | applied | blocks | bytes | exec gas | storage gas | fees | settled on | Finalized |",
       "|---|---|---|---|---|---|---|---|---|---|---|"]
-for s in stages:
-    L.append(f"| {s['stage']} | {s['signed']} | {s['settled']} | {s['applied']} | {', '.join(map(str, s['blocks'])) or '-'} | "
-             f"{n(s['bytes'])} | {n(s['gas_exec'])} | {n(s['gas_stor'])} | {n(s['fees'])} | {', '.join(s['settled_on']) or '-'} | "
-             f"{s['finalized']} of {s['settled']} |")
+for st in stages:
+    L.append(f"| {st['stage']} | {st['signed']} | {st['settled']} | {st['applied']} | {', '.join(map(str, st['blocks'])) or '-'} | "
+             f"{n(st['bytes'])} | {n(st['gas_exec'])} | {n(st['gas_stor'])} | {n(st['fees'])} | {', '.join(st['settled_on']) or '-'} | "
+             f"{st['finalized']} of {st['settled']} |")
+
+info = attest_stage.get("info") or {}
+proof = info.get("eth_getProof") or {}
+verdict = info.get("verdict") or {}
+att = next((t for t in txs if t["stage"] == "attest"), None)
+L += ["", "## The attestation", ""]
+if info:
+    L += [f"- Vault `{proof.get('address', '-')}` on Sepolia (chain id {verdict.get('chain_id', '-')}), under the instance's"
+          f" record of slot {n(info.get('record_slot'))}: execution block {n(verdict.get('block_number'))}, hash"
+          f" `{info.get('block_hash', '-')}`; storage root `{proof.get('storage_hash', '-')}` (`state/tx/attest/stage.json`).",
+          "- Its slots (FerrataVault: slot 0 the deposit root, slot 1 the leaf count), as `eth_getProof` served them and the"
+          " program's own function verified them before signing:"]
+    for sl in proof.get("slots") or []:
+        L.append(f"  - slot `{sl.get('slot')}`: `{sl.get('value')}`")
+    if att:
+        L.append(f"- Transaction `{att['hash']}`, block {n(att['block'])}, {att['status']}; recheck-final: {att['final']}.")
+else:
+    L.append("Not done yet.")
+
 L += ["", "## The daemon's sessions", "",
       f"{run['sessions']} sessions (`state/sessions.tsv`), {run['sessions_applied']} of them applied an update; the daemon"
       f" sent {run['daemon_transactions']} transactions (`state/daemon/state/ledger/run.tsv`), its key debited"
       f" {n(run['daemon_payer_debit'])} in all.", ""]
 if sessions:
     L += ["| started | seconds | result | finalized slot before | after | transactions | applied | debit |", "|---|---|---|---|---|---|---|---|"]
-    for s in sessions[-12:]:
-        L.append(f"| {s.get('started_utc')} | {s.get('seconds')} | {s.get('result')} | {s.get('finalized_slot_before')} | "
-                 f"{s.get('finalized_slot_after')} | {s.get('transactions')} | {s.get('applied')} | {s.get('payer_debit')} |")
-    if len(sessions) > 12:
-        L.append(f"| … the {len(sessions) - 12} earlier sessions in `state/sessions.tsv` | | | | | | | |")
-L += ["", "## Finality, read again later", ""]
+    for se in sessions:
+        L.append(f"| {se.get('started_utc')} | {se.get('seconds')} | {se.get('result')} | {n(se.get('finalized_slot_before'))} | "
+                 f"{n(se.get('finalized_slot_after'))} | {se.get('transactions')} | {se.get('applied')} | {n(se.get('payer_debit'))} |")
+
+L += ["", "## Every transaction", "",
+      f"{len(txs)} transactions (also `transactions.tsv`). Seconds: from signing to the block it settled in, for the stages"
+      " (a stage's transactions are signed together, then sent one after another); from submission to its block, for the"
+      " daemon's (its log). Fees in LEZ's units, as charged (`fee_base`; the daemon's manifest `fee`).", "",
+      "| # | account | transaction | tx id | block | bytes | gas limit | exec gas | fee | max fee | seconds | finality |",
+      "|---|---|---|---|---|---|---|---|---|---|---|---|"]
+for i, t in enumerate(txs, 1):
+    L.append(f"| {i} | {t['account']} | {t['label']} | `{t['hash']}` | {n(t['block'])} | {n(t['bytes'])} | {n(t['gas_limit'])} | "
+             f"{n(t['gas_exec'])} | {n(t['fee'])} | {n(t['max_fee'])} | {'-' if t['seconds'] is None else (round(t['seconds'], 1) if isinstance(t['seconds'], float) else t['seconds'])} | {t['final']} |")
+
+L += ["", "## Timings", ""]
+t_start, t_a, t_b = first_event("start"), first_event("stage-a"), first_event("stage-b")
+t_s1 = first_event("session-end", "first-")
+t_d, t_v = first_event("stage-d"), first_event("verify")
+fin1 = next((t for t in txs if t["account"] == "daemon" and t["label"].endswith("Finish") and t["status"] == "applied"), None)
+L += ["| step | at | after the start |", "|---|---|---|"]
+for name, at in (("start", t_start), ("(a) the program deployed", t_a), ("(b) Init applied", t_b),
+                 ("the first update applied (its Finish)", fin1["settled_utc"] if fin1 else None),
+                 ("the first session ended", t_s1), ("(d) the attestation applied", t_d), ("verify", t_v)):
+    L.append(f"| {name} | {at or '-'} | {dur(secs(t_start, at)) if at else '-'} |")
+ss = [int(se["seconds"]) for se in sessions if (se.get("seconds") or "").isdigit()]
+dsec = [t["seconds"] for t in txs if t["account"] == "daemon" and t["seconds"] is not None]
+psec = [t["seconds"] for t in txs if t["account"] == "payer" and t["seconds"] is not None]
+L += ["",
+      f"- Sessions: {len(ss)}; shortest {dur(min(ss)) if ss else '-'}, median {dur(median(ss)) if ss else '-'}, longest"
+      f" {dur(max(ss)) if ss else '-'} (`state/sessions.tsv`).",
+      f"- The daemon's transactions, submission to block: {len(dsec)}; median {median(dsec) if dsec else '-'} s, longest"
+      f" {max(dsec) if dsec else '-'} s (`state/daemon/daemon.log`).",
+      f"- The stages' transactions, signing to block: median {median(psec) if psec else '-'} s, longest {max(psec) if psec else '-'} s.",
+      f"- The updater ran from {sessions[0].get('started_utc') if sessions else '-'} to"
+      f" {last_session.get('finished_utc', '-')}: {dur(secs(sessions[0].get('started_utc'), last_session.get('finished_utc'))) if sessions else '-'}.", ""]
+
+L += ["## LEZ fees", ""]
+pay = sum(int(t["fee"] or 0) for t in txs if t["account"] == "payer")
+dae = sum(int(t["fee"] or 0) for t in txs if t["account"] == "daemon")
+groups = {}
+for t in txs:
+    if t["account"] != "daemon":
+        continue
+    g = "Adopt part" if "adopt" in t["label"].lower() else t["label"].split()[-1]
+    c, f_ = groups.get(g, (0, 0))
+    groups[g] = (c + 1, f_ + int(t["fee"] or 0))
+base_fees = sorted({(r.get("base_fee_exec"), r.get("base_fee_stor")) for r in daemon_rows if r.get("tx_hash")}
+                   | {tuple(str(x) for x in (load(os.path.join(d, "stage.json"), {}) or {}).get("fee_state", [])) for d in glob.glob(os.path.join(KEYS, "tx", "*"))
+                      if (load(os.path.join(d, "stage.json"), {}) or {}).get("fee_state")})
+mfs = [int(t["max_fee"]) for t in txs if t["max_fee"] and str(t["max_fee"]).isdigit()]
+L += [f"- The payer (day one's stages): {n(pay)} in all; " + ", ".join(f"{st['stage']} {n(st['fees'])}" for st in stages) + ".",
+      f"- The daemon key: {n(dae)} in all over {len([t for t in txs if t['account'] == 'daemon'])} transactions; "
+      + ", ".join(f"{g} {c} × (mean {n(f_ // c)})" for g, (c, f_) in sorted(groups.items())) + ".",
+      f"- Base fees seen (execution, storage): {', '.join(f'{a}/{b}' for a, b in base_fees) or '-'}.",
+      f"- The largest maximum fee any transaction declared: {n(max(mfs)) if mfs else '-'}" + (f" (the run's cap: {n(CAP)})." if CAP else "."),
+      f"- Balances: first read {balances[0].get('read_utc') if balances else '-'}: payer {n((balances[0].get('payer') or {}).get('balance')) if balances else '-'},"
+      f" daemon key {n((balances[0].get('daemon') or {}).get('balance')) if balances else '-'}; last read"
+      f" {balances[-1].get('read_utc') if balances else '-'}: payer {n((balances[-1].get('payer') or {}).get('balance')) if balances else '-'},"
+      f" daemon key {n((balances[-1].get('daemon') or {}).get('balance')) if balances else '-'} (`state/balances.jsonl`).", ""]
+
+L += ["## Finality, read again later", ""]
 if finality:
     L.append(f"`recheck-final` at {run['finality_checked_utc']}: " + ", ".join(f"{v} {k}" for k, v in sorted(fin_counts.items()))
              + f" of {len(finality)} recorded transactions (`state/finality.tsv`).")
 else:
     L.append("Not read yet: `lez/testnet04/run-021.sh recheck-final URL` (read-only), about 8 h after the last transaction.")
+if FOLLOW_HEAD:
+    L += ["", "**The follow-head note.** In follow-head mode a transaction counts as settled once a block at the sequencer's"
+          " head holds it; Bedrock finalizes that block about 7.8 h later on this network. Until then a sequencer could still"
+          " replace the block. So every figure above that says applied means applied at the head, and the finality column"
+          " (`recheck-final`) is the second look: Finalized in the same block, not final yet, or moved."]
+
+L += ["", "## What is real and what is a stand-in", ""]
+if KIND == "public":
+    L += ["Real: LEZ's public testnet (its sequencer, its zone, its fee rules); Sepolia's beacon chain (its sync committee's"
+          " signatures, verified by the program on chain) and execution state (the vault's storage proof); the attestation"
+          " program, deployed immutable; every transaction listed above.", "",
+          "Stand-ins:",
+          "- **Follow-head mode** in place of waiting for Bedrock finality (the note above): finality is read afterwards.",
+          "- **The checkpoint's trust:** Init starts from a finalized Sepolia block root that three public beacon APIs"
+          " served alike; nothing more anchors it.",
+          "- **One updater, one PC:** one daemon key on one machine, in two-hourly sessions rather than continuously, so the"
+          " instance lags Sepolia's finality by up to about two hours between sessions.",
+          "- **Test funds:** the payer and the daemon key hold LEZ testnet units, deposited from a Logos Blockchain test"
+          " wallet by an automatic depositor; nobody's money.",
+          "- **The vault** is a test deployment on Sepolia with test deposits."]
+else:
+    L += ["A rehearsal: everything as the public run does it, but on a local zone (a Logos Blockchain node 0.4.0 and LEZ's"
+          " sequencer v0.4.1 on this machine's loopback ports, blocks every 30 s), funded from LEZ's local test accounts."
+          " Sepolia's data (the beacon chain, the vault's storage proof) is real, read from the same public providers."]
 L += ["", "## Checks", ""]
 L += [f"- [{'ok' if c['ok'] else 'FAIL'}] {c['check']}" for c in run["verify"]] or ["- `day1.sh verify` not run yet."]
 L += ["", "## Scrubbing", "",

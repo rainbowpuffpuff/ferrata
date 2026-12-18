@@ -18,7 +18,7 @@
 #                            its block root the same, and finalized, at three beacon providers: ChainSafe's Lodestar,
 #                            publicnode, ethpandaops; the weak-subjectivity bound checked);
 #                            (c) start the updater daemon (lez/updater, the public job path) following Sepolia,
-#                            detached, with its own key; (d) one attestation of the live Sepolia vault 0x04eE…e44c's
+#                            detached, with its own key; (d) one attestation of the Sepolia vault 0x1949…2787's
 #                            slots 0 and 1 under the instance's newest record; (e) with FERRATA_DAY1_BRIDGE=1, the
 #                            bridge program (image 0x9d02d54d…, since ADR 0048; ADR 0046's 0xffb47f6e… and B1's 0x847a4336… before) and the owner-side Sepolia step for its vault, prepared
 #                            (not sent). Every transaction is signed once and kept beside the keys
@@ -69,7 +69,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
 BESIDE="$(cd "$REPO/.." && pwd)"
 UA="curl/8"                                             # a generic User-Agent: nothing about who asks
-VAULT="0x04eE8FF19cC11CEE4aE65d03e12b9888043de44c"      # FerrataVault v5 on Sepolia (docs/sepolia.md)
+VAULT="${FERRATA_DAY1_VAULT:-0x19499061CeC0BaC2a3E1869Ba5AE6B403aA82787}"   # FerrataVault, RISC Zero 3.1, 23 Nov 2026 (docs/sepolia.md:15); v5 0x04eE…e44c (12 Nov) is capped at zero since 21 Nov
 VAULT_SLOTS="0,1"                                       # depositRoot, nextLeafIndex
 PROGRAM_SHA256="ddfde69bea89a5b882f55266fcb4b7c887df7debc1c9d4972d8ebea5a72eaad9"   # docs/image-ids.md
 PROGRAM_IMAGE="816d1fef464d25493c5bacf6e97dea288419821bc6ab052f9dd7ed29ee4f03df"

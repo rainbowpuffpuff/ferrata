@@ -16,10 +16,11 @@
 #      (`ferrata-day1 fund`);
 #   4. run-021.sh start with a compressed schedule (REHEARSAL_SESSIONS sessions, one every REHEARSAL_EVERY_MIN min, each
 #      at most REHEARSAL_SESSION_MIN min; the final recheck-final REHEARSAL_FINAL_WAIT_MIN min after the last), its loop in
-#      tmux session REHEARSAL_TMUX; once slot REHEARSAL_RESUME_SLOT (1) is done, run-021.sh stop and start again (the
-#      run resumes: nothing repeated, the next slot on schedule); the sequencer stopped and started again during slot
-#      REHEARSAL_RESTART_SLOT's (2) session;
-#   5. once the loop is done: run-021.sh recheck-final (the zone's Bedrock finality comes within minutes), status;
+#      tmux session REHEARSAL_TMUX and its recheck-loop (every REHEARSAL_RECHECK_LOOP_MIN min) in REHEARSAL_RECHECK_TMUX,
+#      the public run's fee cap (REHEARSAL_MAX_FEE_CAP) and thresholds; once slot REHEARSAL_RESUME_SLOT (1) is done,
+#      run-021.sh stop and start again (the run resumes: nothing repeated, the next slot on schedule); the sequencer
+#      stopped and started again during slot REHEARSAL_RESTART_SLOT's (2) session;
+#   5. once both loops are done: run-021.sh recheck-final (the zone's Bedrock finality comes within minutes), status;
 #      everything stopped. The run's record goes to RUN021_RECORD; the zone's logs and events to OUT.
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; REPO="$(cd "$HERE/../.." && pwd)"
@@ -31,7 +32,8 @@ LEZ_TREE="${REHEARSAL_LEZ:?REHEARSAL_LEZ: the tree of LEZ v0.4.1 (its devnet con
 : "${FERRATA_DAY1_BIN:?}" "${FERRATA_DAY1_PROGRAMS:?}" "${RUN021_R0VM:?}"
 BLOCK_S="${REHEARSAL_BLOCK_S:-60}"
 API_PORT=18680; SWARM_PORT=3680; SEQ_PORT=19680; GOSSIP_PORT=19681; METRICS_PORT=19682; DAEMON_PORT=19683
-TMUX_NAME="${REHEARSAL_TMUX:-t041-tools-r021loop}"
+TMUX_NAME="${REHEARSAL_TMUX:-t041-run021-rh-updater}"
+RECHECK_TMUX="${REHEARSAL_RECHECK_TMUX:-t041-run021-rh-recheck}"
 FUND=2e03b2eff5a45478e7e79668d2a146cf2c5c7925bce927f2b1c67f2ab4fc0d26   # the dev node's funded key (compose default)
 CHANNEL=0101010101010101010101010101010101010101010101010101010101010101
 API="http://127.0.0.1:$API_PORT"; SEQ="http://127.0.0.1:$SEQ_PORT"; URL="http://localhost4:$SEQ_PORT"
@@ -47,9 +49,10 @@ cleanup() {
   # the watchers first (step 4's subshell): stopped here, they can neither stop and start the run nor start the sequencer
   # again once the zone is down
   if [ -n "${WATCH:-}" ]; then pkill -TERM -P "$WATCH" 2>/dev/null || true; kill -TERM "$WATCH" 2>/dev/null || true; fi
-  if tmux has-session -t "=$TMUX_NAME" 2>/dev/null; then
+  if tmux has-session -t "=$TMUX_NAME" 2>/dev/null || tmux has-session -t "=$RECHECK_TMUX" 2>/dev/null; then
     FERRATA_DAY1_STATE="$WORK/state" FERRATA_DAY1_KEYS="$KEYS" bash "$WORK/state/kit/lez/testnet04/run-021.sh" stop "$URL" >> "$OUT/stop.log" 2>&1 || true
     tmux kill-session -t "=$TMUX_NAME" 2>/dev/null || true
+    tmux kill-session -t "=$RECHECK_TMUX" 2>/dev/null || true
   fi
   # the node, and the sequencer as last started (a restart runs in watch_restart's subshell: its pid is in seq.pid)
   [ -f "$WORK/seq.pid" ] && PIDS+=("$(cat "$WORK/seq.pid")")
@@ -160,9 +163,12 @@ watch_restart() { # the sequencer stopped (SIGTERM) and started again 60 s into 
 }
 # the follower plan left: discover's (STATE/ledger) when the keys existed before it, else the one its signing synced
 SEED="$WORK/plan-state/ledger"; [ -f "$SEED/follower.borsh" ] || SEED="$WORK/plan-state/plan/ledger"
-export FERRATA_DAY1_STATE="$WORK/state" RUN021_SEED_LEDGER="$SEED" RUN021_TMUX="$TMUX_NAME" \
+export FERRATA_DAY1_STATE="$WORK/state" RUN021_SEED_LEDGER="$SEED" RUN021_TMUX="$TMUX_NAME" RUN021_RECHECK_TMUX="$RECHECK_TMUX" \
   RUN021_SESSIONS="${REHEARSAL_SESSIONS:-3}" RUN021_EVERY_MIN="${REHEARSAL_EVERY_MIN:-12}" RUN021_SESSION_MIN="${REHEARSAL_SESSION_MIN:-10}" \
-  RUN021_RECHECK_EVERY="${REHEARSAL_RECHECK_EVERY:-2}" RUN021_FINAL_WAIT_MIN="${REHEARSAL_FINAL_WAIT_MIN:-5}" \
+  RUN021_RECHECK_EVERY="${REHEARSAL_RECHECK_EVERY:-0}" RUN021_RECHECK_LOOP_MIN="${REHEARSAL_RECHECK_LOOP_MIN:-6}" \
+  RUN021_FINAL_WAIT_MIN="${REHEARSAL_FINAL_WAIT_MIN:-5}" RUN021_KIND=rehearsal \
+  RUN021_MAX_FEE_CAP="${REHEARSAL_MAX_FEE_CAP:-100000000}" RUN021_MIN_PAYER="${REHEARSAL_MIN_PAYER:-200000000}" \
+  RUN021_MIN_DAEMON="${REHEARSAL_MIN_DAEMON:-1000000000}" \
   RUN021_FIRST_SESSION_MIN="${REHEARSAL_FIRST_SESSION_MIN:-40}" \
   RUN021_TITLE="${RUN021_TITLE:-run-021 rehearsed on a local LEZ v0.4.1 zone (a Logos Blockchain node, one sequencer), its schedule compressed}"
 : "${RUN021_RECORD:?RUN021_RECORD: where the record of the rehearsal goes}"
@@ -176,7 +182,10 @@ while [ ! -f "$WORK/state/run021-final-done" ] && [ "$(date +%s)" -lt "$limit" ]
 wait "$WATCH" 2>/dev/null || true
 [ -f "$WORK/state/run021-final-done" ] || die "the sessions did not finish in time (state/run021-events.tsv)"
 ev loop-done "$(tail -n 1 "$WORK/state/run021-events.tsv" | cut -f 2-)"
-for _ in $(seq 1 60); do tmux has-session -t "=$TMUX_NAME" 2>/dev/null || break; sleep 5; done
+for _ in $(seq 1 60); do
+  tmux has-session -t "=$TMUX_NAME" 2>/dev/null || tmux has-session -t "=$RECHECK_TMUX" 2>/dev/null || break; sleep 5
+done
+for t in "$TMUX_NAME" "$RECHECK_TMUX"; do tmux has-session -t "=$t" 2>/dev/null && ev still-running "tmux session $t"; done
 
 # ---- 5. finality read once more, status ------------------------------------------------------------------------------
 bash "$WORK/state/kit/lez/testnet04/run-021.sh" recheck-final "$URL" > "$OUT/recheck-final.log" 2>&1; rc=$?; ev recheck-final-exit "$rc"
