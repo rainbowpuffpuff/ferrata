@@ -44,6 +44,8 @@
 //!                                                                        and nonce written to FILE before it is sent
 //!   transfer-status --record FILE --state DIR                            applied | reverted | dropped | pending
 //!   transfer-resend --record FILE --state DIR                            the same bytes again (same nonce)
+//!   balances --keys DIR --state DIR                                      the payer's and the daemon key's accounts now:
+//!                                                                        exists, balance, nonce (no follower, no replay)
 //!   recheck-final --state DIR [--keys DIR|--store DIR] [--ledgers DIR,...] [--out FILE]
 //!                                                                        every recorded transaction's block read again:
 //!                                                                        Finalized in the block recorded (exit 0), not
@@ -51,6 +53,8 @@
 //!                                                                        into each NN.result.json and --out (TSV)
 //!   accounts --keys DIR                                                  the accounts' ids, initial keys (`*_public_key`)
 //!                                                                        and deposit codes (`*_deposit_code`)
+//!   secrets-check --keys DIR --dir RECORD                                no key of DIR in any file of RECORD (as hex or raw);
+//!                                                                        the files holding one listed, exit 1
 //!
 //! `--follow-head yes` (any command that reads the chain): follow-head mode, an explicit choice and never the default —
 //! the sequencer's head is followed (not the last block final on Bedrock), a transaction counts as settled once it is in
@@ -472,7 +476,7 @@ fn sign_deploy(zone: &Zone, payer: &PrivateKey, payer_nonce: u128, d: &Deploymen
 // ---- stage: init ----------------------------------------------------------------------------------------------------
 
 /// The instance's configuration and checkpoint, from `FETCH/chain.json` (written by `lez-v03/scripts/fetch.py
-/// checkpoint`: Lodestar's bootstrap, its root checked against publicnode's header at the same slot).
+/// checkpoint`: Lodestar's bootstrap, its root the same, and finalized, at three beacon providers).
 fn instance_of(fetch: &Path) -> Result<(Config, Root, Vec<u8>, u64)> {
     let chain: Value = serde_json::from_str(&fs::read_to_string(fetch.join("chain.json"))?)?;
     ensure!(chain["layout"].as_str() == Some(LAYOUT), "chain.json: layout {} (expected {LAYOUT})", chain["layout"]);
@@ -1529,6 +1533,30 @@ fn read_record(path: &Path) -> Result<([u8; 32], AccountId, u128, Vec<u8>)> {
     Ok((hash, from, nonce, tx))
 }
 
+/// `balances --keys DIR --state DIR --rpc URL`: the payer's and the daemon key's accounts as the sequencer serves them now
+/// (getAccount, getAccountBalance, getAccountsNonces: three reads an account, no follower, so nothing replays): whether
+/// each exists, its balance and its nonce. Read-only; what lez/testnet04/run-021.sh checks before it sends and before
+/// each session of the daemon.
+async fn cmd_balances(a: &Args) -> Result<()> {
+    use wallet::WalletSequencerClient as _;
+    let keys = a.path("keys")?;
+    let rpc = a.need("rpc")?.to_string();
+    let w = crate::live::open_wallet(&a.path("state")?.join("wallet"), &rpc, &[])?;
+    let mut out = serde_json::Map::new();
+    for who in ["payer", "daemon"] {
+        let id = id_of(&read_key(&keys.join(format!("{who}.key")))?);
+        let exists = w.client().get_account(id).await.map_err(|e| anyhow!("getAccount {id}: {e}"))?.is_some();
+        let balance = w.client().get_account_balance(id).await.map_err(|e| anyhow!("getAccountBalance {id}: {e}"))?;
+        let nonce = w.client().get_accounts_nonces(vec![id]).await.map_err(|e| anyhow!("getAccountsNonces {id}: {e}"))?;
+        let nonce = nonce.first().map(|n| n.0).ok_or_else(|| anyhow!("getAccountsNonces {id}: no answer"))?;
+        out.insert(who.into(), json!({"account": id.to_string(), "exists": exists, "balance": balance.to_string(),
+                                      "nonce": nonce.to_string()}));
+    }
+    out.insert("read_utc".into(), json!(crate::utc()));
+    println!("{}", Value::Object(out));
+    Ok(())
+}
+
 /// `transfer-status --record FILE --rpc URL --state DIR`: what became of a recorded transfer, by its own hash:
 /// `applied` or `reverted` (in a block), `dropped` (in no block, and the sender's nonce has moved past it: it never
 /// can be), or `pending` (in no block yet, its nonce not spent: it may still be applied; `transfer-resend` sends it again).
@@ -1568,6 +1596,58 @@ async fn cmd_transfer_resend(a: &Args) -> Result<()> {
     let w = crate::live::open_wallet(&a.path("state")?.join("wallet"), &rpc, &[])?;
     let sent = w.client().send_transaction(tx).await.map_err(|e| anyhow!("not resent: {e}"))?;
     println!("{}", json!({"hash": hex::encode(sent.0), "resent": true}));
+    Ok(())
+}
+
+// ---- secrets-check -----------------------------------------------------------------------------------------------
+
+/// Every file under `dir`, at any depth (symbolic links not followed).
+fn files_under(dir: &Path) -> Result<Vec<PathBuf>> {
+    let mut out = Vec::new();
+    let mut todo = vec![dir.to_path_buf()];
+    while let Some(d) = todo.pop() {
+        for entry in fs::read_dir(&d).with_context(|| format!("reading {}", d.display()))? {
+            let entry = entry?;
+            let kind = entry.file_type()?;
+            if kind.is_dir() {
+                todo.push(entry.path());
+            } else if kind.is_file() {
+                out.push(entry.path());
+            }
+        }
+    }
+    out.sort();
+    Ok(out)
+}
+
+/// `secrets-check --keys DIR --dir RECORD`: a run's record holds none of the deployment's keys. Each key file under DIR
+/// (`*.key`, at any depth: payer, daemon, the programs' header and segment keys) is read as the tool reads it to sign,
+/// and every file under RECORD is searched for its 32 bytes, as hex in either case or raw. Prints the count and the
+/// names of the files that hold one (never a key); exit 1 if any does (run-021.sh removes them from the record).
+fn cmd_secrets_check(a: &Args) -> Result<()> {
+    let keys_dir = a.path("keys")?;
+    let record = a.path("dir")?;
+    let mut keys: Vec<[u8; 32]> = Vec::new();
+    for path in files_under(&keys_dir)? {
+        if path.extension().is_some_and(|e| e == "key") {
+            keys.push(*read_key(&path)?.value());
+        }
+    }
+    ensure!(!keys.is_empty(), "no key files under {}", keys_dir.display());
+    let needles: Vec<Vec<u8>> =
+        keys.iter().flat_map(|k| [hex::encode(k).into_bytes(), hex::encode_upper(k).into_bytes(), k.to_vec()]).collect();
+    let files = files_under(&record)?;
+    let mut holding = Vec::new();
+    for path in &files {
+        let bytes = fs::read(path)?;
+        if needles.iter().any(|n| bytes.windows(n.len()).any(|w| w == n.as_slice())) {
+            holding.push(path.strip_prefix(&record).unwrap_or(path).display().to_string());
+        }
+    }
+    println!("{}", json!({"files": files.len(), "keys": keys.len(), "holding_a_key": holding}));
+    if !holding.is_empty() {
+        std::process::exit(1);
+    }
     Ok(())
 }
 
@@ -1742,9 +1822,11 @@ pub fn main() -> Result<()> {
             "fund" => cmd_fund(&a).await,
             "transfer" => cmd_transfer(&a).await,
             "transfer-status" => cmd_transfer_status(&a).await,
+            "balances" => cmd_balances(&a).await,
             "transfer-resend" => cmd_transfer_resend(&a).await,
             "recheck-final" => cmd_recheck_final(&a).await,
-            other => bail!("unknown command {other}: keygen accounts sign send status target inspect verify fund transfer transfer-status transfer-resend recheck-final"),
+            "secrets-check" => cmd_secrets_check(&a),
+            other => bail!("unknown command {other}: keygen accounts sign send status target inspect verify fund transfer transfer-status transfer-resend balances recheck-final secrets-check"),
         }
     })
 }
@@ -1799,6 +1881,21 @@ mod tests {
             assert_eq!(code.len(), 47, "{code}");
             assert_ne!(code, id_of(&key).to_string());
         }
+    }
+
+    /// `secrets-check`'s walk finds files at any depth (run-021.sh's record: tx/<stage>/NN.json, daemon/...).
+    #[test]
+    fn files_under_walks_every_depth() {
+        let dir = std::env::temp_dir().join(format!("day1-files-under-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("a/b/c")).unwrap();
+        for f in ["x.json", "a/y.tsv", "a/b/c/z.tx"] {
+            fs::write(dir.join(f), b"-").unwrap();
+        }
+        let found: Vec<String> =
+            files_under(&dir).unwrap().iter().map(|p| p.strip_prefix(&dir).unwrap().display().to_string()).collect();
+        assert_eq!(found, ["a/b/c/z.tx", "a/y.tsv", "x.json"]);
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     /// A second instance on a network's published program: the keys' directory names the program by its account
