@@ -9,6 +9,7 @@
 #                                          programs' images), on this PC: nothing sent (about 6 min, RISC0_DEV_MODE=1)
 #   probes-testnet041.sh sign PROBE        sign one probe (kept in $PROBES/store/tx/<stage>/), nothing sent
 #   probes-testnet041.sh send PROBE        send a signed probe: FERRATA_TESTNET_SEND=yes and PROBES_ACCEPT_COST=yes
+#                                          (one probe at a time: each is signed at the payer's next nonce)
 #   probes-testnet041.sh check PROBE       its result: refused as expected (exit 0), applied (exit 1: a finding)
 #   probes-testnet041.sh client PROBE      the client-side probes (dry runs; the tools refuse before sending)
 #
@@ -28,7 +29,9 @@
 # ferrata-day1 sign, as day1.sh's stages use it), FERRATA_DAY1_STATE (run-021's state), PROBES_DAY1 (a ferrata-day1
 # with the probe stages: branch testnet-041-verify, or /home/q/ferrata-testnet041/out/verify/bin/day1/ferrata-day1),
 # URL (https://testnet.lez.logos.co), SEPOLIA_RPC (a public Sepolia RPC, read only), PROBES (this script's state,
-# default $FERRATA_DAY1_STATE/probes), FERRATA_BIN (the ferrata CLI, client probes), CLAIMED_LEAF, BURN_AMOUNT.
+# default $FERRATA_DAY1_STATE/probes), FERRATA_BIN (the ferrata CLI, client probes), CLAIMED_LEAF, BURN_AMOUNT;
+# r0vm 3.1.0 on PATH or RISC0_SERVER_PATH (ferrata-day1 replays the zone's blocks).
+# Rehearsed: `sign` of both probes against a local v0.4.1 zone with an unfunded throwaway payer (nothing sent).
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; REPO="$(cd "$HERE/.." && pwd)"
 URL="${URL:-https://testnet.lez.logos.co}"
@@ -42,13 +45,15 @@ die() { echo "probes: $*" >&2; exit 1; }
 plan() {
   cat <<'EOF'
 probe               where   sends                                   refusal expected                       cost
-attest-wrong-slot   LEZ     1 Attest (gas limit 2,000,000)          the program: no header record at S-1   at most its signed max fee; an applied
-                                                                                                           Attest used 249,594 exec + 6,456 storage
-                                                                                                           gas = 2,048,400 LEZ units (base fee 8);
-                                                                                                           a refusal stops earlier. Sepolia: 0 gas
-attest-wrong-block  LEZ     1 Attest (gas limit 2,000,000)          the program: the header's hash is not   same: at most about 2.05 million LEZ units;
-                                                                    the record's block (code printed when   Sepolia: 0 gas (eth_getProof is a read)
-                                                                    signed)
+attest-wrong-slot   LEZ     1 Attest, 6,488 bytes, gas limit        the program: no header record at the   the payer must hold the max fee,
+                            2,000,000                               slot before the newest record's        128,544,640 LEZ units; charged at most
+                                                                                                           16,051,904 (the gas limits at base fees
+                                                                                                           8 and 8); an applied Attest is charged
+                                                                                                           2,048,400, a refusal stops earlier.
+                                                                                                           Sepolia: 0 gas
+attest-wrong-block  LEZ     1 Attest, 6,488 bytes, gas limit        code 120 HeaderHashMismatch (the       same; Sepolia: 0 gas (eth_getProof and
+                            2,000,000; eth_getProof of the parent   parent's header is not the record's    the block are reads)
+                            block                                   block)
 claim-replay        client  nothing (a dry run)                     ALREADY_CLAIMED (250), checked before  0 LEZ units, 0 gas
                                                                     sending, from the zone's history
 burn-beyond         client  nothing (a dry run)                     INSUFFICIENT_BALANCE, checked before   0 LEZ units, 0 gas
@@ -62,6 +67,7 @@ claim-replay on     LEZ     NOT SENDABLE YET (the CLI refuses       (rehearsed: 
 chain                       first)                                  leaf 6 again" ALREADY_CLAIMED)
 burn-beyond on      LEZ     NOT SENDABLE YET (the CLI refuses       (rehearsed: bridge_burn "Burn 10 ETH    a burn's gas if sent
 chain                       first)                                  with 9 held" INSUFFICIENT_BALANCE)
+Sign and send ONE probe at a time (sign, send, check; then the next): each is signed at the payer's next nonce.
 EOF
 }
 
@@ -78,6 +84,8 @@ setup() {
   DAY1="${PROBES_DAY1:?PROBES_DAY1: a ferrata-day1 with the probe stages (branch testnet-041-verify)}"
   PROBES="${PROBES:-$STATE/probes}"; STORE="$PROBES/store"
   [ -x "$DAY1" ] || die "no $DAY1"
+  command -v r0vm > /dev/null || [ -n "${RISC0_SERVER_PATH:-}" ] \
+    || die "r0vm 3.1.0 on PATH or RISC0_SERVER_PATH: ferrata-day1 replays the zone's blocks (as day1.sh's environment)"
   [ -f "$KEYS/instance.json" ] || die "no $KEYS/instance.json (stage b of run-021 writes it)"
   mkdir -p "$STORE"; cp "$KEYS/instance.json" "$STORE/instance.json"
   export FERRATA_SEQUENCER_REMOTE="$URL"
