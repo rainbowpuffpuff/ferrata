@@ -223,6 +223,9 @@ impl Live {
     /// follower never applies one.
     pub async fn sync(&mut self) -> Result<Vec<Receipt>> {
         let head = self.head().await?;
+        if !rpcurl::is_loopback(&self.opts.rpc) && remote_named(&self.opts.rpc) {
+            return self.sync_ranges(head).await;
+        }
         let mut receipts = Vec::new();
         while self.follower.height() < head {
             let id = self.follower.height() + 1;
@@ -234,6 +237,46 @@ impl Live {
                 break;
             }
             receipts.extend(self.follower.apply(block)?);
+        }
+        Ok(receipts)
+    }
+
+    /// [`Self::sync`] against the named remote sequencer (a public network, `FERRATA_SEQUENCER_REMOTE`): a block per
+    /// call would be one request per block since genesis (21,887 on the public v0.4.1 testnet on 18 December 2026).
+    /// Blocks are read with `getBlockRange` instead, at most LEZ's `MAX_BLOCK_RANGE_LEN` (1,024) a call; a call that
+    /// fails is tried again with half the range (a response over the server's 10 MiB cap), down to a single block.
+    /// Calls are paced: `FERRATA_RPC_PACE_MS` between them (default 500, at most two a second); `FERRATA_RPC_RANGE`
+    /// sets the first range. The same blocks as `getBlock` serves, applied in order, under the same finality rule.
+    async fn sync_ranges(&mut self, head: u64) -> Result<Vec<Receipt>> {
+        use sequencer_service_rpc::RpcClient as _;
+        let env = |k: &str, d: u64| std::env::var(k).ok().and_then(|v| v.parse::<u64>().ok()).unwrap_or(d);
+        let pace = Duration::from_millis(env("FERRATA_RPC_PACE_MS", 500));
+        let mut span = env("FERRATA_RPC_RANGE", 1024).clamp(1, 1024);
+        let mut receipts = Vec::new();
+        'ranges: while self.follower.height() < head {
+            let start = self.follower.height() + 1;
+            let end = head.min(start + span - 1);
+            tokio::time::sleep(pace).await;
+            let blocks = match self.wallet.client().get_block_range(start, end).await {
+                Ok(blocks) => blocks,
+                Err(e) if span > 1 => {
+                    span = (span / 2).max(1);
+                    eprintln!("getBlockRange {start}..={end}: {e}; again with {span} blocks a call");
+                    continue;
+                }
+                Err(e) => bail!("getBlockRange {start}..={end}: {e}"),
+            };
+            if blocks.is_empty() {
+                break; // the head was rewound below `start` after it was read (as `sync`)
+            }
+            for (k, block) in blocks.into_iter().enumerate() {
+                if block.header.block_id != start + k as u64
+                    || (self.opts.wait_final && !matches!(block.bedrock_status, BedrockStatus::Finalized))
+                {
+                    break 'ranges;
+                }
+                receipts.extend(self.follower.apply(block)?);
+            }
         }
         Ok(receipts)
     }
