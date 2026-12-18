@@ -250,6 +250,17 @@ kit_sha = {}
 for line in (open(TOOLS_SHA).read().splitlines() if os.path.isfile(TOOLS_SHA) else []):
     h, _, f = line.partition("  ")
     kit_sha[f.lstrip("./")] = h
+# earlier kits: each `kit` event of run021-events.tsv is one freeze; a kit replaced later was moved to STATE/kit-<commit>-<UTC>
+kit_freezes = [(e.get("utc"), (re.search(r"commit ([0-9a-f]{40})", e.get("detail") or "") or [None, None])[1])
+               for e in tsv(os.path.join(STATE, "run021-events.tsv")) if e.get("event") == "kit"]
+old_kits = {}
+for d in sorted(glob.glob(os.path.join(STATE, "kit-*"))):
+    src = {k: v for k, _, v in (l.partition(" ") for l in open(os.path.join(d, "SOURCE")).read().splitlines())} \
+        if os.path.isfile(os.path.join(d, "SOURCE")) else {}
+    sha = {f.lstrip("./"): h for h, _, f in (l.partition("  ") for l in open(os.path.join(d, "kit.sha256")).read().splitlines())} \
+        if os.path.isfile(os.path.join(d, "kit.sha256")) else {}
+    if src.get("commit"):
+        old_kits[src["commit"]] = (os.path.basename(d), sha)
 chain = load(os.path.join(KEYS, "init", "chain.json"), {})
 attest_stage = load(os.path.join(KEYS, "tx", "attest", "stage.json"), {})
 balances = []
@@ -363,6 +374,14 @@ L += ["## What ran and where", "",
       f" ({kit_source.get('uncommitted', 'paths: ?').replace('paths: ', '')} uncommitted paths): ferrata-day1 sha256"
       f" `{kit_sha.get('bin/ferrata-day1', '-')}`, ferrata-updater sha256 `{kit_sha.get('bin/ferrata-updater', '-')}`,"
       f" RISC Zero's {kit_source.get('r0vm', 'r0vm ?')} (`tools.sha256`, `kit/SOURCE`). Built against LEZ v0.4.1.",
+      *([f"- **Kits:** the kit was frozen {len(kit_freezes)} times (`state/run021-events.tsv`, events `kit`): "
+         + "; ".join(f"at {u} from commit `{(c or '?')[:8]}`"
+                     + (f" (ferrata-day1 `{old_kits[c][1].get('bin/ferrata-day1', '?')[:16]}…`, ferrata-updater"
+                        f" `{old_kits[c][1].get('bin/ferrata-updater', '?')[:16]}…`; set aside as `STATE/{old_kits[c][0]}`)"
+                        if c in old_kits else "")
+                     for u, c in kit_freezes)
+         + ". Each transaction was made with the kit frozen last before it (the kit's tools and scripts are stopped and"
+           " replaced only between sessions)."] if len(kit_freezes) > 1 else []),
       f"- **Command:** `lez/testnet04/run-021.sh start {URL}`, first at {first_event('start') or '-'} (`state/run021-events.tsv`;"
       " the run's settings: `kit/run021.env`).",
       "- **Where:** one PC, one updater daemon, one daemon key. The daemon ran in sessions"
@@ -519,7 +538,9 @@ if rewinds:
 else:
     L.append("None recorded by the followers (`rewinds.tsv`).")
 if os.path.isfile(os.path.join(STATE, "run021-notes.md")):
-    L += ["", "The operator's notes on this run: `state/run021-notes.md`."]
+    heads = [l[3:].strip() for l in open(os.path.join(STATE, "run021-notes.md")).read().splitlines() if l.startswith("## ")]
+    L += ["", "The operator's notes on this run (`state/run021-notes.md`)" + (":" if heads else ".")]
+    L += [f"- {h}" for h in heads]
 L += ["", "## What is real and what is a stand-in", ""]
 if KIND == "public":
     L += ["Real: LEZ's public testnet (its sequencer, its zone, its fee rules); Sepolia's beacon chain (its sync committee's"
