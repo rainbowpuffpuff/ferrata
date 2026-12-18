@@ -872,6 +872,51 @@ impl Sequencer {
             .filter_map(|p| p.native_credit().map(|c| (c, matches!(p.publication, lee::Publication::Sealed(_)))))
             .max_by_key(|(c, _)| *c))
     }
+
+    /// The private account `id`'s note: its native LEZ as the zone holds it now, pending credits not counted.
+    #[cfg(feature = "lez-040")]
+    async fn note_of(&mut self, id: AccountId) -> Result<u128> {
+        self.wallet.sync_to_latest_block().await.map_err(|e| anyhow!("syncing the LEZ wallet with the zone: {e}"))?;
+        self.synced = true;
+        Ok(self.wallet.get_account_private(id).and_then(|a| a.data.native_balance().ok()).unwrap_or(0))
+    }
+
+    /// The largest native credit pending to `id`, received into its note by a private transaction of its own (its fee
+    /// paid from what it credits), and awaited until the note holds it (until `deadline`). Returns the note. A note that
+    /// already holds native LEZ (a run killed after this step) is taken as it is.
+    #[cfg(feature = "lez-040")]
+    async fn receive_credit(&mut self, id: AccountId, deadline: std::time::Instant) -> Result<u128> {
+        let held = self.note_of(id).await?;
+        if held > 0 {
+            return Ok(held);
+        }
+        let pending =
+            self.wallet.owned_pending_messages().await.map_err(|e| anyhow!("the wallet's pending messages: {e}"))?;
+        let message = pending
+            .into_iter()
+            .filter(|p| p.recipient.account_id() == id)
+            .filter(|p| p.native_credit().is_some())
+            .max_by_key(|p| p.native_credit())
+            .ok_or_else(|| anyhow!("no native credit pending to the one-time account {id}"))?;
+        let (hash, _) = self
+            .wallet
+            .receive_pending_message(message)
+            .await
+            .map_err(|e| anyhow!("receiving the gas drop's credit into the one-time account {id}: {e}: {e:?}"))?;
+        eprintln!("gas drop: the one-time account {id} receives the relayer's credit (transaction {hash})");
+        self.synced = false;
+        loop {
+            let held = self.note_of(id).await?;
+            if held > 0 {
+                return Ok(held);
+            }
+            ensure!(
+                std::time::Instant::now() < deadline,
+                "the one-time account {id} has not received the gas drop's credit (transaction {hash}); run the claim again to wait more"
+            );
+            tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+        }
+    }
 }
 
 #[cfg(feature = "lez-wallet")]
@@ -1168,6 +1213,14 @@ impl Ledger for Sequencer {
         };
         ensure!(keys.account_id()? == *one_time.value(), "the one-time account's keys do not derive its id");
         let mut credit = self.pending_credit(one_time).await?;
+        // A credit an earlier run received already (`receive_credit`) is in the note, no longer pending.
+        #[cfg(feature = "lez-040")]
+        if credit.is_none() {
+            let held = self.note_of(one_time).await?;
+            if held > 0 {
+                credit = Some((held, true));
+            }
+        }
         // The relayers asked for this N, each with its own receipt (the receipt names the relayer). A job handed to
         // this relayer is not handed to it again (a relayer sends one drop per N and resumes its own); another
         // relayer is asked with a receipt of its own, for the same one-time account. A record from before the
@@ -1231,7 +1284,8 @@ impl Ledger for Sequencer {
             write_json_atomic(&ask.record, &serde_json::Value::Object(book.clone()))?;
             job = Some(path);
         }
-        // The relayer's credit, sealed to the one-time account and pending until the claim sweeps it.
+        // The relayer's credit, sealed to the one-time account and pending until it is received (from LEZ v0.4.0:
+        // `receive_credit` below) or the claim sweeps it (the release candidates).
         let deadline = started + std::time::Duration::from_secs(ask.wait_secs);
         while credit.is_none() {
             ensure!(
@@ -1243,7 +1297,20 @@ impl Ledger for Sequencer {
             tokio::time::sleep(std::time::Duration::from_secs(3)).await;
             credit = self.pending_credit(one_time).await?;
         }
-        let (credit, sealed) = credit.expect("checked above");
+        let (pending, sealed) = credit.expect("checked above");
+        // From LEZ v0.4.0, a private transaction whose public part can fail pays its fee from its payer's note
+        // alone. A claim's or a burn's can fail, because the bridge program may refuse it. The sequencer wants the
+        // fee fallback, and only the note keeps it (lez/wallet/src/lib.rs, `public_part_can_fail`: "Fee payer …
+        // holds 0, short of the fee"). A credit pending to the payer does not count. So the one-time account first
+        // receives the relayer's credit in a private transaction of its own. The native program's credit cannot
+        // fail, so that transaction's fee comes out of what it credits. The claim then pays from the note.
+        #[cfg(feature = "lez-040")]
+        let credit = {
+            let _ = pending;
+            self.receive_credit(one_time, deadline).await?
+        };
+        #[cfg(not(feature = "lez-040"))]
+        let credit = pending;
         self.private_fee_payer = Some(one_time);
         Ok(GasDropDone {
             one_time,
