@@ -1,0 +1,18 @@
+{
+  "bytes": 99028,
+  "gas_limit": 2000000,
+  "hash": "89719de65e4ea7176253d30acea6f279bef9d629c5f1b1b6e3ec0633d3b2cac2",
+  "label": "deploy program: WriteSegment 2 of 7 (98304 bytes)",
+  "max_fee": "134455296",
+  "signed_utc": "2026-12-18T17:12:33Z",
+  "signers": [
+    {
+      "account": "7LPzeDhmCvLtEpedojCXwcFrSRXTUNu3bUi1bf89Mh8M",
+      "nonce": "0"
+    },
+    {
+      "account": "G4jX2gdimfEUpLaeEzpENPSxvseKmWjzFEKJNd33kt9m",
+      "nonce": "5"
+    }
+  ]
+}

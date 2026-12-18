@@ -1,0 +1,66 @@
+2026-12-18T17:16:53Z [sequencer] http://localhost4:19680: head block 13, following to block 13 (final on Bedrock: false) in 0.0 s; payer B4oGAZSnBxaF6u3CW9bwwPLkTdyoXagpewJnR8nLGFFe balance 20000000000; records in state/ledger
+2026-12-18T17:16:53Z [day1 sepolia] instance 0xa1418561e2f27eb9b630964e033e4343db6f07ce7f84f3522152dfc47016e91b of program BRXAFWP733CbhWFpmiWmWsw6a2ZfULujJ2rSHV98FRxJ (checkpoint 0x9130e64c79978dc7c7a4deedd99c69deee1a6d3a7e5b4f26dd8e35bd362a2247); payer B4oGAZSnBxaF6u3CW9bwwPLkTdyoXagpewJnR8nLGFFe; ledger sequencer
+2026-12-18T17:16:53Z [day1] /health and /metrics on http://127.0.0.1:19683
+[updater] sepolia init adopt 1/2                                     applied        gas   3396726 block   16 + 25.9s fbf637ceea48b636dee8fd1eab12f52a909e8b40c15e34381b2b71cc61229617
+2026-12-18T17:18:21Z [day1 sepolia] sepolia init adopt 1/2 applied (exit None, gas 3421781, fee 27374248, block 16)
+[updater] sepolia init adopt 2/2                                     applied        gas   3481335 block   21 + 31.0s 9e4429e13ea10b50de01a1548ed96bfc55060b29b1d9ff1055828ef036a52a34
+2026-12-18T17:20:54Z [day1 sepolia] sepolia init adopt 2/2 applied (exit None, gas 3506487, fee 28051896, block 21)
+2026-12-18T17:21:06Z [day1 sepolia] job 0xd25dc6a315bbd41f: finalized slot 11821056 root 0x029a870010ae12c2823609218dfb406dc547ae0b4de849efccacd7e207d8f42d (attested slot 11821120, signature slot 11821121, 477 of 512 signers; adopts the next committee), served or confirmed by lodestar, publicnode
+[updater] sepolia fin 11821056 Open                                  applied        gas   2962487 block   22 + 15.9s 6569b07a962a5ad2a4ea27fd6b982f3f6f51c045dcee3cdd80ea3659521b0603
+2026-12-18T17:21:22Z [day1 sepolia] sepolia fin 11821056 Open applied (exit None, gas 2978333, fee 23826664, block 22)
+2026-12-18T17:24:32Z [day1 sepolia] job 0xd25dc6a315bbd41f (finalized slot 11821056) is open: its miller first
+[updater] sepolia fin 11821056 Miller                                applied        gas   3309537 block   29 + 20.9s 8dc1afb99a174458070de796e519e1be58481e07d9aa341d260cb5e777583042
+2026-12-18T17:24:53Z [day1 sepolia] sepolia fin 11821056 Miller applied (exit None, gas 3309978, fee 26479824, block 29)
+2026-12-18T17:25:05Z [day1 sepolia] job 0xd25dc6a315bbd41f (finalized slot 11821056) is open: its adopt0 first
+[updater] sepolia fin 11821056 adopt 1/2                             applied        gas   3408091 block   30 + 15.9s 8e0ed4385234064fd5c0eb4a62c27ed725a520862d60dd83fb16e397a4660928
+2026-12-18T17:25:21Z [day1 sepolia] sepolia fin 11821056 adopt 1/2 applied (exit None, gas 3433113, fee 27464904, block 30)
+2026-12-18T17:27:28Z [day1 sepolia] job 0xd25dc6a315bbd41f (finalized slot 11821056) is open: its adopt1 first
+[updater] sepolia fin 11821056 adopt 2/2                             applied        gas   3415283 block   35 + 25.9s 948f24bb1556269959cbf67c62e94efd1d2f22c26e4aa265190d5a8d35475d2d
+2026-12-18T17:27:54Z [day1 sepolia] sepolia fin 11821056 adopt 2/2 applied (exit None, gas 3440305, fee 27522440, block 35)
+2026-12-18T17:30:51Z [day1 sepolia] job 0xd25dc6a315bbd41f (finalized slot 11821056) is open: its finish first
+[updater] sepolia fin 11821056 Finish                                applied        gas   3695561 block   42 + 31.0s e4bf77119fe323e40f75ad5458092db9e12007c3cf6153214cd7eb96cbe899ad
+2026-12-18T17:31:22Z [day1 sepolia] sepolia fin 11821056 Finish applied (exit None, gas 3696067, fee 29568536, block 42)
+2026-12-18T17:31:27Z [day1 sepolia] stopped at round 57: {"chain":"sepolia","daemon":"day1","failed_rounds":0,"failing_sends":0,"finalized_slot":11823296,"held":[],"last_applied_utc":"2026-12-18T17:31:22Z","last_error":"","last_failure":"","last_plan":"send sepolia fin 11821056 Finish","paused_until_round":0,"period":1443,"reasons":[],"round":57,"rounds_without_progress":40,"sources_head_slot":11823360,"status":"ok","updated_utc":"2026-12-18T17:31:27Z"}
+2026-12-18T17:49:58Z [sequencer] http://localhost4:19680: head block 79, following to block 79 (final on Bedrock: false) in 3.3 s; payer B4oGAZSnBxaF6u3CW9bwwPLkTdyoXagpewJnR8nLGFFe balance 19809711488; records in state/ledger
+2026-12-18T17:49:58Z [day1 sepolia] instance 0xa1418561e2f27eb9b630964e033e4343db6f07ce7f84f3522152dfc47016e91b of program BRXAFWP733CbhWFpmiWmWsw6a2ZfULujJ2rSHV98FRxJ (checkpoint 0x9130e64c79978dc7c7a4deedd99c69deee1a6d3a7e5b4f26dd8e35bd362a2247); payer B4oGAZSnBxaF6u3CW9bwwPLkTdyoXagpewJnR8nLGFFe; ledger sequencer
+2026-12-18T17:49:58Z [day1] /health and /metrics on http://127.0.0.1:19683
+2026-12-18T17:50:24Z [day1 sepolia] job 0x38305e06572fed25: finalized slot 11823456 root 0x2d63867a2444d83efc163fc66ff760fe6a668bceb1eddff0d2991111c58d8bff (attested slot 11823520, signature slot 11823521, 477 of 512 signers; advances), served or confirmed by lodestar, publicnode
+[updater] sepolia fin 11823456 Open                                  applied        gas   2942027 block   81 + 26.1s 45f7778e9b609cc55c0aa3f765a5b241168b43d00fefe0911cbd145546d3ea79
+2026-12-18T17:50:50Z [day1 sepolia] sepolia fin 11823456 Open applied (exit None, gas 2957793, fee 23662344, block 81)
+2026-12-18T17:54:00Z [day1 sepolia] job 0x38305e06572fed25 (finalized slot 11823456) is open: its miller first
+[updater] sepolia fin 11823456 Miller                                applied        gas   3305354 block   88 + 20.8s 134d569dec592cf040f9b2f2e12141a3716ba8ad0d32c5bf7a1a7881d17fdc48
+2026-12-18T17:54:21Z [day1 sepolia] sepolia fin 11823456 Miller applied (exit None, gas 3305795, fee 26446360, block 88)
+2026-12-18T17:56:01Z [day1 sepolia] job 0x38305e06572fed25 (finalized slot 11823456) is open: its finish first
+[updater] sepolia fin 11823456 Finish                                applied        gas   3723709 block   92 + 21.0s 6ae60ebebd1ad0e88b0311fab7ca391568ea5f6283e9298879d7aa5667921a55
+2026-12-18T17:56:22Z [day1 sepolia] sepolia fin 11823456 Finish applied (exit None, gas 3724280, fee 29794240, block 92)
+2026-12-18T17:56:27Z [day1 sepolia] stopped at round 26: {"chain":"sepolia","daemon":"day1","failed_rounds":0,"failing_sends":0,"finalized_slot":11823296,"held":[],"last_applied_utc":"2026-12-18T17:56:22Z","last_error":"","last_failure":"","last_plan":"send sepolia fin 11823456 Finish","paused_until_round":0,"period":1443,"reasons":[],"round":26,"rounds_without_progress":25,"sources_head_slot":11823488,"status":"ok","updated_utc":"2026-12-18T17:56:27Z"}
+2026-12-18T18:07:57Z [sequencer] http://localhost4:19680: head block 115, following to block 115 (final on Bedrock: false) in 2.1 s; payer B4oGAZSnBxaF6u3CW9bwwPLkTdyoXagpewJnR8nLGFFe balance 19729808544; records in state/ledger
+2026-12-18T18:07:57Z [day1 sepolia] instance 0xa1418561e2f27eb9b630964e033e4343db6f07ce7f84f3522152dfc47016e91b of program BRXAFWP733CbhWFpmiWmWsw6a2ZfULujJ2rSHV98FRxJ (checkpoint 0x9130e64c79978dc7c7a4deedd99c69deee1a6d3a7e5b4f26dd8e35bd362a2247); payer B4oGAZSnBxaF6u3CW9bwwPLkTdyoXagpewJnR8nLGFFe; ledger sequencer
+2026-12-18T18:07:57Z [day1] /health and /metrics on http://127.0.0.1:19683
+2026-12-18T18:08:59Z [day1 sepolia] round 6: client error (SendRequest): connection closed before message completed
+2026-12-18T18:09:11Z [day1 sepolia] round 7: client error (Connect): tcp connect error: Connection refused (os error 111)
+2026-12-18T18:09:23Z [day1 sepolia] round 8: client error (Connect): tcp connect error: Connection refused (os error 111)
+2026-12-18T18:09:35Z [day1 sepolia] round 9: client error (Connect): tcp connect error: Connection refused (os error 111)
+2026-12-18T18:10:54Z [day1 sepolia] job 0xba23fae5e536879d: finalized slot 11823584 root 0xdb8b1152efc0ff7e9b946497c7bae79dbefdcc57565f5da6d81b6d0b8a281629 (attested slot 11823648, signature slot 11823649, 477 of 512 signers; advances), served or confirmed by lodestar, publicnode
+[updater] sepolia fin 11823584 Open                                  applied        gas   2942027 block  120 + 21.1s 911c45a0ad0737af48f60eac67d4f0a820555938286bbcda3a6f7e12118bf9dc
+2026-12-18T18:11:16Z [day1 sepolia] sepolia fin 11823584 Open applied (exit None, gas 2957793, fee 23662344, block 120)
+2026-12-18T18:13:47Z [day1 sepolia] job 0xba23fae5e536879d (finalized slot 11823584) is open: its miller first
+[updater] sepolia fin 11823584 Miller                                applied        gas   3305354 block  126 + 30.8s 13d30408ff4f87b739fa2f1b2ce2eba539cc4cf864ddf60f3b687bd0706adc73
+2026-12-18T18:14:18Z [day1 sepolia] sepolia fin 11823584 Miller applied (exit None, gas 3305795, fee 26446360, block 126)
+2026-12-18T18:15:21Z [day1 sepolia] job 0xba23fae5e536879d (finalized slot 11823584) is open: its finish first
+[updater] sepolia fin 11823584 Finish                                applied        gas   3723709 block  129 + 26.1s e9256a4f4e4648cf6d4458679b0268acb611504173e4ae140f6710d737bf5d66
+2026-12-18T18:15:47Z [day1 sepolia] sepolia fin 11823584 Finish applied (exit None, gas 3724280, fee 29794240, block 129)
+2026-12-18T18:15:57Z [day1 sepolia] stopped at round 32: {"chain":"sepolia","daemon":"day1","failed_rounds":0,"failing_sends":0,"finalized_slot":11823456,"held":[],"last_applied_utc":"2026-12-18T18:15:47Z","last_error":"client error (Connect): tcp connect error: Connection refused (os error 111)","last_failure":"","last_plan":"send sepolia fin 11823584 Finish","paused_until_round":0,"period":1443,"reasons":[],"round":32,"rounds_without_progress":31,"sources_head_slot":11823584,"status":"ok","updated_utc":"2026-12-18T18:15:57Z"}
+2026-12-18T18:25:57Z [sequencer] http://localhost4:19680: head block 149, following to block 149 (final on Bedrock: false) in 1.9 s; payer B4oGAZSnBxaF6u3CW9bwwPLkTdyoXagpewJnR8nLGFFe balance 19649905600; records in state/ledger
+2026-12-18T18:25:57Z [day1 sepolia] instance 0xa1418561e2f27eb9b630964e033e4343db6f07ce7f84f3522152dfc47016e91b of program BRXAFWP733CbhWFpmiWmWsw6a2ZfULujJ2rSHV98FRxJ (checkpoint 0x9130e64c79978dc7c7a4deedd99c69deee1a6d3a7e5b4f26dd8e35bd362a2247); payer B4oGAZSnBxaF6u3CW9bwwPLkTdyoXagpewJnR8nLGFFe; ledger sequencer
+2026-12-18T18:25:57Z [day1] /health and /metrics on http://127.0.0.1:19683
+2026-12-18T18:27:52Z [day1 sepolia] job 0x4e6eb6a6c7b96466: finalized slot 11823648 root 0x52b45860aa712ec6381756dad59d3cad0617d286a87ef740b7cdd4b39d7e51d8 (attested slot 11823712, signature slot 11823713, 477 of 512 signers; advances), served or confirmed by lodestar, publicnode
+[updater] sepolia fin 11823648 Open                                  applied        gas   2941851 block  154 + 25.9s 221e1e122ae1a259092afd422b567a2a54edbcd3f8ee1a1835a07e7913ce6bcb
+2026-12-18T18:28:18Z [day1 sepolia] sepolia fin 11823648 Open applied (exit None, gas 2957617, fee 23660936, block 154)
+2026-12-18T18:30:24Z [day1 sepolia] job 0x4e6eb6a6c7b96466 (finalized slot 11823648) is open: its miller first
+[updater] sepolia fin 11823648 Miller                                applied        gas   3305354 block  159 + 25.8s e73467fa782dea3c828823bf033a27b32fa24e59581acd4d05b9a3ad7a5b6e31
+2026-12-18T18:30:50Z [day1 sepolia] sepolia fin 11823648 Miller applied (exit None, gas 3305795, fee 26446360, block 159)
+2026-12-18T18:32:18Z [day1 sepolia] job 0x4e6eb6a6c7b96466 (finalized slot 11823648) is open: its finish first
+[updater] sepolia fin 11823648 Finish                                applied        gas   3723709 block  163 + 31.0s 8a0a519b9f5dada36d84298d52acc7ff51bbbf12082dc999d45af0e2b6f558a9
+2026-12-18T18:32:49Z [day1 sepolia] sepolia fin 11823648 Finish applied (exit None, gas 3724280, fee 29794240, block 163)
+2026-12-18T18:32:58Z [day1 sepolia] stopped at round 27: {"chain":"sepolia","daemon":"day1","failed_rounds":0,"failing_sends":0,"finalized_slot":11823584,"held":[],"last_applied_utc":"2026-12-18T18:32:49Z","last_error":"","last_failure":"","last_plan":"send sepolia fin 11823648 Finish","paused_until_round":0,"period":1443,"reasons":[],"round":27,"rounds_without_progress":26,"sources_head_slot":11823680,"status":"ok","updated_utc":"2026-12-18T18:32:58Z"}

@@ -1,0 +1,46 @@
+utc	event	detail
+2026-12-18T17:12:21Z	kit	frozen at STATE/kit: commit 4c8283de8ace60c59b7147b86065bbcb163445c6 uncommitted paths: 0 
+2026-12-18T17:12:22Z	start	http://localhost4:19680 (follow-head mode); kit commit 4c8283de8ace60c59b7147b86065bbcb163445c6
+2026-12-18T17:12:22Z	seed-ledger	follower 3321f422a0606208…, blocks 41c7ddac3e27c32d… (wallet not copied)
+2026-12-18T17:12:28Z	discover	head 4, zone 194c223b47922655812bdf04f6c6bbd9ac008bc811ada64d471ce95a88ced242
+2026-12-18T17:12:28Z	balances	payer 20000000000, daemon key 20000000000
+2026-12-18T17:16:24Z	stage-a	the attestation program deployed (KEYS/tx/deploy-program)
+2026-12-18T17:16:53Z	stage-b	Init applied: instance a1418561e2f27eb9b630964e033e4343db6f07ce7f84f3522152dfc47016e91b
+2026-12-18T17:16:53Z	session-start	first-1 (at most 40 min)
+2026-12-18T17:31:27Z	session-end	first-1: exit 0; result, finalized slot, transactions, applied, debit: applied 11823296 7 7 190288512
+2026-12-18T17:31:54Z	stage-d	the attestation applied (KEYS/tx/attest)
+2026-12-18T17:31:54Z	verify	exit 0 (STATE/verify.json)
+2026-12-18T17:31:55Z	record	~/ferrata-v041/wt-testnet041/e2e/runs/testnet041-rehearsal-4 (scrubbed, checked: scrub.txt)
+2026-12-18T17:31:55Z	sessions	started in tmux session t041-tools-r021loop: 3 sessions, one every 18 min, each at most 16 min
+2026-12-18T17:31:55Z	loop	slot 1 of 3 (slots every 18 min from 2026-12-18T17:31:55Z)
+2026-12-18T17:49:55Z	balances	payer 19983123016, daemon key 19809711488
+2026-12-18T17:49:55Z	session-start	slot-1 (at most 16 min)
+2026-12-18T17:56:28Z	session-end	slot-1: exit 0; result, finalized slot, transactions, applied, debit: applied 11823296 3 3 79902944
+2026-12-18T17:56:28Z	record	~/ferrata-v041/wt-testnet041/e2e/runs/testnet041-rehearsal-4 (scrubbed, checked: scrub.txt)
+2026-12-18T17:56:30Z	stop	requested: the daemon of a session in hand is stopped first
+2026-12-18T17:56:58Z	loop-stopped	before slot 2 (run-021.sh stop)
+2026-12-18T17:57:01Z	start	http://localhost4:19680 (follow-head mode); kit commit 4c8283de8ace60c59b7147b86065bbcb163445c6
+2026-12-18T17:57:11Z	discover	head 93, zone 194c223b47922655812bdf04f6c6bbd9ac008bc811ada64d471ce95a88ced242
+2026-12-18T17:57:11Z	balances	payer 19983123016, daemon key 19729808544
+2026-12-18T17:57:16Z	stage-a	the attestation program deployed (KEYS/tx/deploy-program)
+2026-12-18T17:57:22Z	stage-b	Init applied: instance a1418561e2f27eb9b630964e033e4343db6f07ce7f84f3522152dfc47016e91b
+2026-12-18T17:57:22Z	stage-d	the attestation applied (KEYS/tx/attest)
+2026-12-18T17:57:22Z	verify	exit 0 (STATE/verify.json)
+2026-12-18T17:57:22Z	record	~/ferrata-v041/wt-testnet041/e2e/runs/testnet041-rehearsal-4 (scrubbed, checked: scrub.txt)
+2026-12-18T17:57:22Z	sessions	started in tmux session t041-tools-r021loop: 3 sessions, one every 18 min, each at most 16 min
+2026-12-18T17:57:23Z	loop	slot 2 of 3 (slots every 18 min from 2026-12-18T17:31:55Z)
+2026-12-18T18:07:55Z	balances	payer 19983123016, daemon key 19729808544
+2026-12-18T18:07:55Z	session-start	slot-2 (at most 16 min)
+2026-12-18T18:15:58Z	session-end	slot-2: exit 0; result, finalized slot, transactions, applied, debit: applied 11823456 3 3 79902944
+2026-12-18T18:16:21Z	recheck-final	exit 0 ( 23 Finalized;)
+2026-12-18T18:16:21Z	record	~/ferrata-v041/wt-testnet041/e2e/runs/testnet041-rehearsal-4 (scrubbed, checked: scrub.txt)
+2026-12-18T18:25:55Z	balances	payer 19983123016, daemon key 19649905600
+2026-12-18T18:25:55Z	session-start	slot-3 (at most 16 min)
+2026-12-18T18:32:59Z	session-end	slot-3: exit 0; result, finalized slot, transactions, applied, debit: applied 11823584 3 3 79901536
+2026-12-18T18:32:59Z	record	~/ferrata-v041/wt-testnet041/e2e/runs/testnet041-rehearsal-4 (scrubbed, checked: scrub.txt)
+2026-12-18T18:33:07Z	verify	exit 0
+2026-12-18T18:33:07Z	final-wait	recheck-final at 2026-12-18T18:38:07Z (5 min after the last session)
+2026-12-18T18:38:33Z	recheck-final	exit 0 ( 26 Finalized;)
+2026-12-18T18:38:33Z	record	~/ferrata-v041/wt-testnet041/e2e/runs/testnet041-rehearsal-4 (scrubbed, checked: scrub.txt)
+2026-12-18T18:38:33Z	done	the run's sessions and its final recheck-final (exit 0) are done
+2026-12-18T18:39:01Z	recheck-final	exit 0 ( 26 Finalized;)

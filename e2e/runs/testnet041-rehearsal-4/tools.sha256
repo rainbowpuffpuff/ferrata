@@ -1,0 +1,16 @@
+fa69a5d9fe38d551752b425a2761ccac57ea00e724fecd068595fcc3cea19d77  ./bin/ferrata-day1
+eb314aa336bc569a9692a22ef44e1f4f1d25a73291fc236dfa61f47c5fc82816  ./bin/ferrata-updater
+990c7e55c5627c6d78968c5fa6c6c98119a6282b5298831ccb52178f0dff9310  ./bin/r0vm
+8579c50f163e7ab7b35406bc07e054d1c2da120ce4b8c9fbb739e27079d02192  ./lez/testnet04/day1.sh
+a53763d0f573985a49f5c877ce9c73ffb7a9a4f3cd8c6574ea1504a13d6c99cb  ./lez/testnet04/record021.py
+8c3fe77e8d587812407da7c2885991226acba6ba77667bb7febd8f7c37118601  ./lez/testnet04/reference-rc3.json
+b7aba01dba226c778ebab1ffd6ab6562b5f0fdd556d96f78c08e0953a9ccaae7  ./lez/testnet04/reference-v0.4.1.json
+07b03d4d5432a3e8ccc091e9f56d855ccaa0e531493302844180eb189a2362d6  ./lez/testnet04/run-021.sh
+ae702de97e96ffa1626c10af5809a3ed1c1863bac315a467ad5ff6db3b2bea30  ./lez-v03/scripts/fetch.py
+40a53a3cbcb10af6e5e24bfc3419eecdb17d91bb47e2742ae2449b8be241b7b4  ./programs/ferrata_lez.bin
+7c35f5f24afe01236ad269d1f2cba93449c88954f29140ff018abb5e77107946  ./run021.env
+47cebe6547821d5b97ca47171b7684583055869db5cb33eff0b9fa4fcd53daf0  ./scripts/fetch-mainnet-e2e.py
+9cfa607b046d7a90936d82f92d4af62ef9b48d5a9fec6c7e54bf80944accf862  ./scripts/fetch-sepolia-gloas.py
+edf6c720d7df6a9fa7133b16c27442da88f4ad4a77fce48c945a33ffab5b66de  ./scripts/pubnet.py
+4fde46f5a80864bc66c163b330516768edb386b132b0526cf5585a849a333443  ./scripts/scrub_records.py
+6b4694e2b892d05d9ce00dcb8734921873a8db90f9c4ff638ef89b73588edadf  ./SOURCE
