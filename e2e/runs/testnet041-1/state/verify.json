@@ -1,0 +1,171 @@
+{
+ "checks": [
+  {
+   "check": "program deployed byte for byte (image id, every segment, immutable)",
+   "detail": "\"2a01b42b0968540ba054e44db29fbee2209a3c7e263d26fde237dd435564e4c2\" at \"A7KT5gkKjUo37xeBXoTntJNEducMDCgYBFsz7U8mcXLj\"",
+   "ok": true
+  },
+  {
+   "check": "deploy-program 00 deploy program: WriteSegment 7 of 7 (18936 bytes)",
+   "detail": "184ce8b590b9e0b71fa9124f9738d261cef4316caf936beab79dfabbb088dd44 block Some(22180), now applied",
+   "ok": true
+  },
+  {
+   "check": "deploy-program 01 deploy program: WriteSegment 6 of 7 (98304 bytes)",
+   "detail": "6a759a7eb96678c5d5e0703234187b437b94535cf18b95cf64057892758ea524 block Some(22182), now applied",
+   "ok": true
+  },
+  {
+   "check": "deploy-program 02 deploy program: WriteSegment 5 of 7 (98304 bytes)",
+   "detail": "80987d7eec7169f2527fcd28caf0918bb530686e8b917af93e2475127786b455 block Some(22184), now applied",
+   "ok": true
+  },
+  {
+   "check": "deploy-program 03 deploy program: WriteSegment 4 of 7 (98304 bytes)",
+   "detail": "0bad49a44e493d51249a64bcb12fe4d0e22bf4fff89967d4ccdd77e92d78db70 block Some(22186), now applied",
+   "ok": true
+  },
+  {
+   "check": "deploy-program 04 deploy program: WriteSegment 3 of 7 (98304 bytes)",
+   "detail": "a9fd8c96436255334d44268be011a9b25da39f4ad3f3104212133013f28a0286 block Some(22187), now applied",
+   "ok": true
+  },
+  {
+   "check": "deploy-program 05 deploy program: WriteSegment 2 of 7 (98304 bytes)",
+   "detail": "dfcb1e8c300c0e383e12daefa3154562c11a4844196ceb226fcbcbb96f500311 block Some(22189), now applied",
+   "ok": true
+  },
+  {
+   "check": "deploy-program 06 deploy program: WriteSegment 1 of 7 (98304 bytes)",
+   "detail": "4e20c577b5d72cebf4428124606da8ff9fef0c341d7669074748899e78f55682 block Some(22190), now applied",
+   "ok": true
+  },
+  {
+   "check": "deploy-program 07 deploy program: CreateHeader (immutable) at A7KT5gkKjUo37xeBXoTntJNEducMDCgYBFsz7U8mcXLj",
+   "detail": "58d93e0c05f07d56ca396b25059859699563f77c413884300d33cd0938aa9806 block Some(22192), now applied",
+   "ok": true
+  },
+  {
+   "check": "init 00 Init (Sepolia, Gloas layout)",
+   "detail": "b0d3eeecac4973b341b5e0c6833a3d9a608676e6b426afa3a381206b07e8ba24 block Some(22195), now applied",
+   "ok": true
+  },
+  {
+   "check": "attest 00 Attest: the vault's slots 0 and 1 under header(5a4db249, 11824448)",
+   "detail": "e467b6b140fc381ee9400a767394f17ee95c7dcd560429bdaf46f3ce3c2409a6 block Some(22233), now applied",
+   "ok": true
+  },
+  {
+   "check": "instance exists with the recorded id and configuration",
+   "detail": "\"5a4db2492f6d5427b5e6687bddb76bb7e4e94a7067e3c142b06b1a957f3aff79\"",
+   "ok": true
+  },
+  {
+   "check": "instance active (committee adopted)",
+   "detail": "applied 2",
+   "ok": true
+  },
+  {
+   "check": "instance applied at least 1 jobs (the daemon follows Sepolia)",
+   "detail": "applied 2, finalized slot 11824448",
+   "ok": true
+  },
+  {
+   "check": "attestation: the verdict computed natively on the record equals eth_getProof's values; the transaction applied with an event (its content not compared)",
+   "detail": "block 12365129 \"0xdda7d08da7c5c824494e1a9b0d310598f88145e2e5f8a8de661c4726eaf93738\": [String(\"0x09b3b7293c83bc0a810db542c9b91af758a014a5e3778758d4857a9254bc71e7\"), String(\"0x0000000000000000000000000000000000000000000000000000000000000002\")]",
+   "ok": true
+  },
+  {
+   "check": "finalized header canonical at publicnode",
+   "ok": true,
+   "detail": "slot 11824448 root 0x7862f04d12dacaf6c3e6cba7226d80b3d9510945c6a06fdd2d2fd0ab1588f944"
+  }
+ ],
+ "inspect": {
+  "daemon": {
+   "account": "3e45ee68JktqN716usVWEPuLW2pZcTc6UfZd9H6nCK8d",
+   "balance": "1309711488",
+   "nonce": "7"
+  },
+  "followed": 22234,
+  "head": 22234,
+  "instance": {
+   "account": "5DWMPoEQZWvjJLRgyEmyppNsoemsEdL6wghJhJ3sZZYw",
+   "active": true,
+   "applied": 2,
+   "config_matches": true,
+   "exists": true,
+   "finalized_header_ssz": "406db400000000005105000000000000305c484999ab8b813e669adc5335358d86316551902f954c1cc58c51342af307831806182c21fda0306e1e11b6a10d43e4cca5491206eea94883a96d7d1477241490244ec9d187fe47799085b5857f18ef4898f2cd207091e33cc28a41688a64",
+   "finalized_slot": 11824448,
+   "id": "5a4db2492f6d5427b5e6687bddb76bb7e4e94a7067e3c142b06b1a957f3aff79",
+   "id_matches": true,
+   "root_id": "5a4db2492f6d5427b5e6687bddb76bb7e4e94a7067e3c142b06b1a957f3aff79"
+  },
+  "payer": {
+   "account": "Ho1McxQwpzGqMGeEtZPb2dFBvEMUae7qyvynNNt5VReR",
+   "balance": "483031200",
+   "nonce": "10"
+  },
+  "program": {
+   "binary": {
+    "chunks": 7,
+    "image_id": "2a01b42b0968540ba054e44db29fbee2209a3c7e263d26fde237dd435564e4c2",
+    "on_chain_equal": true,
+    "sha256": "40a53a3cbcb10af6e5e24bfc3419eecdb17d91bb47e2742ae2449b8be241b7b4"
+   },
+   "deployed": {
+    "first_segment": "J7JWudX6BWhKWY59maW6u2CbJUrg3gjTeoAx5yEbm24i",
+    "image_id": "2a01b42b0968540ba054e44db29fbee2209a3c7e263d26fde237dd435564e4c2",
+    "immutable": true
+   },
+   "header": "A7KT5gkKjUo37xeBXoTntJNEducMDCgYBFsz7U8mcXLj",
+   "segments": [
+    {
+     "account": "J7JWudX6BWhKWY59maW6u2CbJUrg3gjTeoAx5yEbm24i",
+     "bytes": 98304,
+     "next": "Fjnd39GyTvQQHTYN2mgmwUcpALDDDjceodR7L5yNDA7D",
+     "sha256": "770272ff1fc000c9fa9aa1473c096e4bb77ffdc38053aeb4824a9048cca69fdb"
+    },
+    {
+     "account": "Fjnd39GyTvQQHTYN2mgmwUcpALDDDjceodR7L5yNDA7D",
+     "bytes": 98304,
+     "next": "6EvXxGhodKF7ApU5azFAXRxn7SpiGBfb3DVoSajF8qYL",
+     "sha256": "66e58256547a84522332634e3630245b4a8d4799341291d970d12fdb55515f32"
+    },
+    {
+     "account": "6EvXxGhodKF7ApU5azFAXRxn7SpiGBfb3DVoSajF8qYL",
+     "bytes": 98304,
+     "next": "5QqxT1cUUTiToyGRqTTSnqxXxVbJFCETipdFa13WvJGe",
+     "sha256": "e313d792e61314099c2c987d83a61bc9aebbe61fa27c52252abb51d49fd18a8f"
+    },
+    {
+     "account": "5QqxT1cUUTiToyGRqTTSnqxXxVbJFCETipdFa13WvJGe",
+     "bytes": 98304,
+     "next": "9xEKrqznMJSReg3mB8mNCPKPCsQZwAKpkutYVhCzYPfC",
+     "sha256": "6b88bf61285e3b812290b93bd47d8a4a3149e9b3ead2ede0c4adceec67063d2c"
+    },
+    {
+     "account": "9xEKrqznMJSReg3mB8mNCPKPCsQZwAKpkutYVhCzYPfC",
+     "bytes": 98304,
+     "next": "DAffZDoaWYyxS261SbKD7Bdo91H8RgdwbfW9AuEguuJ9",
+     "sha256": "df5fe6d8447bb1c21ac8ba5de6a649be13d52ee405a1f4e10f5cba080535925c"
+    },
+    {
+     "account": "DAffZDoaWYyxS261SbKD7Bdo91H8RgdwbfW9AuEguuJ9",
+     "bytes": 98304,
+     "next": "4sjBHRUuD9mDKbJSJ6fTnqzoVfwD6DmUqeab2yMeEkbV",
+     "sha256": "3c8a5f8c543a58dfb85c49261c0d29cda95a60258584a66f43696b1283b46909"
+    },
+    {
+     "account": "4sjBHRUuD9mDKbJSJ6fTnqzoVfwD6DmUqeab2yMeEkbV",
+     "bytes": 18936,
+     "next": null,
+     "sha256": "3afccb754881a80c748d500b4d9c21e682ea8ba19c52aa62a924ae7ca828eb6c"
+    }
+   ]
+  },
+  "read_utc": "2026-12-18T21:49:13Z",
+  "rpc": "https://testnet.lez.logos.co"
+ },
+ "verified_utc": "2026-12-18T21:49:14Z"
+}

@@ -1,0 +1,195 @@
+== 2026-12-18T20:46:00Z run-021 start https://testnet.lez.logos.co (follow-head mode); kit commit 7d1b455ba2bef235f3b87b05e3a17fc938074fe7
+== 2026-12-18T20:46:00Z run-021 seed-ledger follower a6af5f47e9e3d1d9…, blocks 0fc7664583cdd52b… (wallet not copied)
+== 2026-12-18T20:46:00Z discover https://testnet.lez.logos.co
+head block 22177; health None
+fee state {"height": 22177, "base_fee_exec": 8, "base_fee_stor": 8, "next_base_fee_exec_floor": 8, "next_base_fee_exec_ceiling": 9, "next_base_fee_stor_floor": 8, "next_base_fee_stor_ceiling": 9, "max_gas_exec": 10000000, "max_gas_stor": 1000000}
+channel 0404040404040404040404040404040404040404040404040404040404040404
+programs 1: privacy_preserving_circuit
+v0.4 network (getPublications known): True; cross-zone programs: none
+v0.4.1 network (getZoneId known): True; zone 52a0e23142834d7fd34215a14622015982d3c0b2e5c0252a74addf9bb6671bcb; sequencer status {"state": "online", "height": 22177, "isOurTurn": false}
+builtin programs against LEZ v0.4.1's: {"reference": "v0.4.1", "same": true, "only_here": [], "only_reference": [], "different_ids": []}
+follower genesis: LEZ v0.4.1's pre-genesis state in the zone of channel 0404040404040404040404040404040404040404040404040404040404040404
+clock: {"head_block_ms": 1797626675942, "this_machine_ms": 1797626766380, "behind_s": 90.4, "mean_block_s": 74.01}
+blocks read: {"22147": {"block_id": 22147, "hash": "5e2ef5312456a3ff08d8b496dbd9b912fd4f07dfaecd2fbb2a9f7281401c8dde", "timestamp": 1797624455742, "bedrock_status": "Pending", "bytes": 2087}, "22177": {"block_id": 22177, "hash": "c619639efa64c8f99802d02b226aeda079d6436c70386f612905957dac272c05", "timestamp": 1797626675942, "bedrock_status": "Pending", "bytes": 724}}
+== 2026-12-18T20:47:08Z this deployment's accounts there: payer Ho1McxQwpzGqMGeEtZPb2dFBvEMUae7qyvynNNt5VReR balance 500000000 ; daemon 3e45ee68JktqN716usVWEPuLW2pZcTc6UfZd9H6nCK8d balance 1500000000
+== 2026-12-18T20:47:08Z run-021 discover head 22177, zone 52a0e23142834d7fd34215a14622015982d3c0b2e5c0252a74addf9bb6671bcb
+== 2026-12-18T20:47:08Z run-021 balances payer 500000000, daemon key 1500000000
+== 2026-12-18T20:47:08Z discover https://testnet.lez.logos.co
+head block 22177; health None
+fee state {"height": 22177, "base_fee_exec": 8, "base_fee_stor": 8, "next_base_fee_exec_floor": 8, "next_base_fee_exec_ceiling": 9, "next_base_fee_stor_floor": 8, "next_base_fee_stor_ceiling": 9, "max_gas_exec": 10000000, "max_gas_stor": 1000000}
+channel 0404040404040404040404040404040404040404040404040404040404040404
+programs 1: privacy_preserving_circuit
+v0.4 network (getPublications known): True; cross-zone programs: none
+v0.4.1 network (getZoneId known): True; zone 52a0e23142834d7fd34215a14622015982d3c0b2e5c0252a74addf9bb6671bcb; sequencer status {"state": "online", "height": 22177, "isOurTurn": false}
+builtin programs against LEZ v0.4.1's: {"reference": "v0.4.1", "same": true, "only_here": [], "only_reference": [], "different_ids": []}
+follower genesis: LEZ v0.4.1's pre-genesis state in the zone of channel 0404040404040404040404040404040404040404040404040404040404040404
+clock: {"head_block_ms": 1797626675942, "this_machine_ms": 1797626834720, "behind_s": 158.8, "mean_block_s": 74.01}
+blocks read: {"22147": {"block_id": 22147, "hash": "5e2ef5312456a3ff08d8b496dbd9b912fd4f07dfaecd2fbb2a9f7281401c8dde", "timestamp": 1797624455742, "bedrock_status": "Pending", "bytes": 2087}, "22177": {"block_id": 22177, "hash": "c619639efa64c8f99802d02b226aeda079d6436c70386f612905957dac272c05", "timestamp": 1797626675942, "bedrock_status": "Pending", "bytes": 724}}
+== 2026-12-18T20:47:15Z this deployment's accounts there: payer Ho1McxQwpzGqMGeEtZPb2dFBvEMUae7qyvynNNt5VReR balance 500000000 ; daemon 3e45ee68JktqN716usVWEPuLW2pZcTc6UfZd9H6nCK8d balance 1500000000
+== 2026-12-18T20:47:16Z (a) deploying the attestation program (0x2a01b42b…)
+184ce8b590b9e0b71fa9124f9738d261cef4316caf936beab79dfabbb088dd44    19661 B gas limit 2000000 max fee      100000000 deploy program: WriteSegment 7 of 7 (18936 bytes)
+6a759a7eb96678c5d5e0703234187b437b94535cf18b95cf64057892758ea524    99028 B gas limit 2000000 max fee      100000000 deploy program: WriteSegment 6 of 7 (98304 bytes)
+80987d7eec7169f2527fcd28caf0918bb530686e8b917af93e2475127786b455    99028 B gas limit 2000000 max fee      100000000 deploy program: WriteSegment 5 of 7 (98304 bytes)
+0bad49a44e493d51249a64bcb12fe4d0e22bf4fff89967d4ccdd77e92d78db70    99028 B gas limit 2000000 max fee      100000000 deploy program: WriteSegment 4 of 7 (98304 bytes)
+a9fd8c96436255334d44268be011a9b25da39f4ad3f3104212133013f28a0286    99028 B gas limit 2000000 max fee      100000000 deploy program: WriteSegment 3 of 7 (98304 bytes)
+dfcb1e8c300c0e383e12daefa3154562c11a4844196ceb226fcbcbb96f500311    99028 B gas limit 2000000 max fee      100000000 deploy program: WriteSegment 2 of 7 (98304 bytes)
+4e20c577b5d72cebf4428124606da8ff9fef0c341d7669074748899e78f55682    99028 B gas limit 2000000 max fee      100000000 deploy program: WriteSegment 1 of 7 (98304 bytes)
+58d93e0c05f07d56ca396b25059859699563f77c413884300d33cd0938aa9806      720 B gas limit 2000000 max fee      100000000 deploy program: CreateHeader (immutable) at A7KT5gkKjUo37xeBXoTntJNEducMDCgYBFsz7U8mcXLj
+stage deploy-program: 8 transactions signed for payer Ho1McxQwpzGqMGeEtZPb2dFBvEMUae7qyvynNNt5VReR from nonce 0; at the current base fees (8, 8) at most 132916392 if every one used its whole gas limit; the largest reserve 100000000
+[deploy-program] 00 deploy program: WriteSegment 7 of 7 (18936 bytes): "applied" in block 22180 (exec gas 0, storage gas 19661, fee "157288")
+[deploy-program] 01 deploy program: WriteSegment 6 of 7 (98304 bytes): "applied" in block 22182 (exec gas 18942, storage gas 99028, fee "943760")
+[deploy-program] 02 deploy program: WriteSegment 5 of 7 (98304 bytes): "applied" in block 22184 (exec gas 98342, storage gas 99028, fee "1578960")
+[deploy-program] 03 deploy program: WriteSegment 4 of 7 (98304 bytes): "applied" in block 22186 (exec gas 98342, storage gas 99028, fee "1578960")
+[deploy-program] 04 deploy program: WriteSegment 3 of 7 (98304 bytes): "applied" in block 22187 (exec gas 98342, storage gas 99028, fee "1578960")
+[deploy-program] 05 deploy program: WriteSegment 2 of 7 (98304 bytes): "applied" in block 22189 (exec gas 98342, storage gas 99028, fee "1578960")
+[deploy-program] 06 deploy program: WriteSegment 1 of 7 (98304 bytes): "applied" in block 22190 (exec gas 98342, storage gas 99028, fee "1578960")
+[deploy-program] 07 deploy program: CreateHeader (immutable) at A7KT5gkKjUo37xeBXoTntJNEducMDCgYBFsz7U8mcXLj: "applied" in block 22192 (exec gas 608994, storage gas 720, fee "4877712")
+stage deploy-program: every transaction applied in 985.8 s
+== 2026-12-18T21:03:43Z run-021 stage-a the attestation program deployed (KEYS/tx/deploy-program)
+== 2026-12-18T21:03:43Z discover https://testnet.lez.logos.co
+head block 22193; health None
+fee state {"height": 22193, "base_fee_exec": 8, "base_fee_stor": 8, "next_base_fee_exec_floor": 8, "next_base_fee_exec_ceiling": 9, "next_base_fee_stor_floor": 8, "next_base_fee_stor_ceiling": 9, "max_gas_exec": 10000000, "max_gas_stor": 1000000}
+channel 0404040404040404040404040404040404040404040404040404040404040404
+programs 1: privacy_preserving_circuit
+v0.4 network (getPublications known): True; cross-zone programs: none
+v0.4.1 network (getZoneId known): True; zone 52a0e23142834d7fd34215a14622015982d3c0b2e5c0252a74addf9bb6671bcb; sequencer status {"state": "online", "height": 22193, "isOurTurn": false}
+builtin programs against LEZ v0.4.1's: {"reference": "v0.4.1", "same": true, "only_here": [], "only_reference": [], "different_ids": []}
+follower genesis: LEZ v0.4.1's pre-genesis state in the zone of channel 0404040404040404040404040404040404040404040404040404040404040404
+clock: {"head_block_ms": 1797627755928, "this_machine_ms": 1797627829376, "behind_s": 73.4, "mean_block_s": 73.8}
+blocks read: {"22163": {"block_id": 22163, "hash": "1237ed6f4fe183313a7316c055a05be9b7d38ee1a23bfc4ff305932ff9f83794", "timestamp": 1797625541967, "bedrock_status": "Pending", "bytes": 724}, "22193": {"block_id": 22193, "hash": "b4cc36d36a5d30be6db5828846d99eed8e6981b69eb99325f82c19e7bc9dc7ef", "timestamp": 1797627755928, "bedrock_status": "Pending", "bytes": 724}}
+== 2026-12-18T21:03:50Z this deployment's accounts there: payer Ho1McxQwpzGqMGeEtZPb2dFBvEMUae7qyvynNNt5VReR balance 486126440 ; daemon 3e45ee68JktqN716usVWEPuLW2pZcTc6UfZd9H6nCK8d balance 1500000000
+== 2026-12-18T21:03:51Z (b) Init of the Sepolia instance
+== 2026-12-18T21:03:51Z fetching a fresh finalized Sepolia checkpoint (Lodestar's bootstrap; its root the same, and finalized, at three beacon providers)
+checkpoint: slot 11824448, period 1443, block root 0x7862f04d12dacaf6c3e6cba7226d80b3d9510945c6a06fdd2d2fd0ab1588f944; the same root, finalized, at 3 providers: https://lodestar-sepolia.chainsafe.io, https://ethereum-sepolia-beacon-api.publicnode.com, https://beacon.sepolia.ethpandaops.io
+b0d3eeecac4973b341b5e0c6833a3d9a608676e6b426afa3a381206b07e8ba24     1742 B gas limit 4800000 max fee      100000000 Init (Sepolia, Gloas layout)
+stage init: 1 transactions signed for payer Ho1McxQwpzGqMGeEtZPb2dFBvEMUae7qyvynNNt5VReR from nonce 8; at the current base fees (8, 8) at most 38413936 if every one used its whole gas limit; the largest reserve 100000000
+[init] 00 Init (Sepolia, Gloas layout): "applied" in block 22195 (exec gas 117636, storage gas 1742, fee "955024")
+stage init: every transaction applied in 97.4 s
+== 2026-12-18T21:05:32Z run-021 stage-b Init applied: instance 5a4db2492f6d5427b5e6687bddb76bb7e4e94a7067e3c142b06b1a957f3aff79
+== 2026-12-18T21:05:32Z run-021 session-start first-1 (at most 240 min)
+== 2026-12-18T21:05:32Z the daemon's follower starts from day1's (STATE/ledger)
+== 2026-12-18T21:05:32Z starting the updater daemon (detached): STATE/daemon, /health on 127.0.0.1:19521
+== 2026-12-18T21:22:33Z run-021 start https://testnet.lez.logos.co (follow-head mode); kit commit 7d1b455ba2bef235f3b87b05e3a17fc938074fe7
+== 2026-12-18T21:22:33Z discover https://testnet.lez.logos.co
+head block 22212; health None
+fee state {"height": 22212, "base_fee_exec": 8, "base_fee_stor": 8, "next_base_fee_exec_floor": 8, "next_base_fee_exec_ceiling": 9, "next_base_fee_stor_floor": 8, "next_base_fee_stor_ceiling": 9, "max_gas_exec": 10000000, "max_gas_stor": 1000000}
+channel 0404040404040404040404040404040404040404040404040404040404040404
+programs 1: privacy_preserving_circuit
+v0.4 network (getPublications known): True; cross-zone programs: none
+v0.4.1 network (getZoneId known): True; zone 52a0e23142834d7fd34215a14622015982d3c0b2e5c0252a74addf9bb6671bcb; sequencer status {"state": "online", "height": 22212, "isOurTurn": true}
+builtin programs against LEZ v0.4.1's: {"reference": "v0.4.1", "same": true, "only_here": [], "only_reference": [], "different_ids": []}
+follower genesis: LEZ v0.4.1's pre-genesis state in the zone of channel 0404040404040404040404040404040404040404040404040404040404040404
+clock: {"head_block_ms": 1797628901968, "this_machine_ms": 1797628959587, "behind_s": 57.6, "mean_block_s": 60.2}
+blocks read: {"22182": {"block_id": 22182, "hash": "e6162328aeabac5087336587d13dcdfcc098a28bdc5941b90a02005ff915c951", "timestamp": 1797627095930, "bedrock_status": "Pending", "bytes": 100494}, "22212": {"block_id": 22212, "hash": "008df128f5dcbeb66b37ed19bef3aae1469cfeadc3f4ef02fe43baf296b74828", "timestamp": 1797628901968, "bedrock_status": "Pending", "bytes": 724}}
+== 2026-12-18T21:22:45Z this deployment's accounts there: payer Ho1McxQwpzGqMGeEtZPb2dFBvEMUae7qyvynNNt5VReR balance 485171416 ; daemon 3e45ee68JktqN716usVWEPuLW2pZcTc6UfZd9H6nCK8d balance 1444573856
+== 2026-12-18T21:22:45Z run-021 discover head 22212, zone 52a0e23142834d7fd34215a14622015982d3c0b2e5c0252a74addf9bb6671bcb
+== 2026-12-18T21:22:45Z run-021 balances payer 485171416, daemon key 1444573856
+== 2026-12-18T21:22:45Z discover https://testnet.lez.logos.co
+head block 22213; health None
+fee state {"height": 22213, "base_fee_exec": 8, "base_fee_stor": 8, "next_base_fee_exec_floor": 8, "next_base_fee_exec_ceiling": 9, "next_base_fee_stor_floor": 8, "next_base_fee_stor_ceiling": 9, "max_gas_exec": 10000000, "max_gas_stor": 1000000}
+channel 0404040404040404040404040404040404040404040404040404040404040404
+programs 1: privacy_preserving_circuit
+v0.4 network (getPublications known): True; cross-zone programs: none
+v0.4.1 network (getZoneId known): True; zone 52a0e23142834d7fd34215a14622015982d3c0b2e5c0252a74addf9bb6671bcb; sequencer status {"state": "online", "height": 22213, "isOurTurn": true}
+builtin programs against LEZ v0.4.1's: {"reference": "v0.4.1", "same": true, "only_here": [], "only_reference": [], "different_ids": []}
+follower genesis: LEZ v0.4.1's pre-genesis state in the zone of channel 0404040404040404040404040404040404040404040404040404040404040404
+clock: {"head_block_ms": 1797628961966, "this_machine_ms": 1797628971973, "behind_s": 10.0, "mean_block_s": 60.2}
+blocks read: {"22183": {"block_id": 22183, "hash": "e4d8f67576aabfa5d9614f0b1644e6501e503cf8155aacdfba41ec7498e23107", "timestamp": 1797627155928, "bedrock_status": "Pending", "bytes": 724}, "22213": {"block_id": 22213, "hash": "79442eff6726914777bc5e55694f1ab58a3e14c48719a25e397f9a55e7f494b7", "timestamp": 1797628961966, "bedrock_status": "Pending", "bytes": 724}}
+== 2026-12-18T21:22:53Z this deployment's accounts there: payer Ho1McxQwpzGqMGeEtZPb2dFBvEMUae7qyvynNNt5VReR balance 485171416 ; daemon 3e45ee68JktqN716usVWEPuLW2pZcTc6UfZd9H6nCK8d balance 1444573856
+== 2026-12-18T21:22:54Z (a) the program is deployed already, byte for byte
+== 2026-12-18T21:22:54Z run-021 stage-a the attestation program deployed (KEYS/tx/deploy-program)
+== 2026-12-18T21:22:55Z discover https://testnet.lez.logos.co
+head block 22213; health None
+fee state {"height": 22213, "base_fee_exec": 8, "base_fee_stor": 8, "next_base_fee_exec_floor": 8, "next_base_fee_exec_ceiling": 9, "next_base_fee_stor_floor": 8, "next_base_fee_stor_ceiling": 9, "max_gas_exec": 10000000, "max_gas_stor": 1000000}
+channel 0404040404040404040404040404040404040404040404040404040404040404
+programs 1: privacy_preserving_circuit
+v0.4 network (getPublications known): True; cross-zone programs: none
+v0.4.1 network (getZoneId known): True; zone 52a0e23142834d7fd34215a14622015982d3c0b2e5c0252a74addf9bb6671bcb; sequencer status {"state": "online", "height": 22213, "isOurTurn": true}
+builtin programs against LEZ v0.4.1's: {"reference": "v0.4.1", "same": true, "only_here": [], "only_reference": [], "different_ids": []}
+follower genesis: LEZ v0.4.1's pre-genesis state in the zone of channel 0404040404040404040404040404040404040404040404040404040404040404
+clock: {"head_block_ms": 1797628961966, "this_machine_ms": 1797628981132, "behind_s": 19.2, "mean_block_s": 60.2}
+blocks read: {"22183": {"block_id": 22183, "hash": "e4d8f67576aabfa5d9614f0b1644e6501e503cf8155aacdfba41ec7498e23107", "timestamp": 1797627155928, "bedrock_status": "Pending", "bytes": 724}, "22213": {"block_id": 22213, "hash": "79442eff6726914777bc5e55694f1ab58a3e14c48719a25e397f9a55e7f494b7", "timestamp": 1797628961966, "bedrock_status": "Pending", "bytes": 724}}
+== 2026-12-18T21:23:02Z this deployment's accounts there: payer Ho1McxQwpzGqMGeEtZPb2dFBvEMUae7qyvynNNt5VReR balance 485171416 ; daemon 3e45ee68JktqN716usVWEPuLW2pZcTc6UfZd9H6nCK8d balance 1444573856
+== 2026-12-18T21:23:03Z (b) Init of the Sepolia instance
+== 2026-12-18T21:23:04Z (b) the instance 5a4db2492f6d5427b5e6687bddb76bb7e4e94a7067e3c142b06b1a957f3aff79 exists on chain: no Init
+== 2026-12-18T21:23:04Z run-021 stage-b Init applied: instance 5a4db2492f6d5427b5e6687bddb76bb7e4e94a7067e3c142b06b1a957f3aff79
+== 2026-12-18T21:23:04Z run-021 session-start first-1 (at most 240 min)
+== 2026-12-18T21:23:04Z starting the updater daemon (detached): STATE/daemon, /health on 127.0.0.1:19521
+daemon: stopped
+== 2026-12-18T21:46:39Z daemon session: applied (1415 s; manifest rows 2 -> 7)
+== 2026-12-18T21:46:39Z run-021 session-end first-1: exit 0; result, finalized slot, transactions, applied, debit: applied 11824448 5 5 134862368
+== 2026-12-18T21:46:39Z discover https://testnet.lez.logos.co
+head block 22230; health None
+fee state {"height": 22230, "base_fee_exec": 8, "base_fee_stor": 8, "next_base_fee_exec_floor": 8, "next_base_fee_exec_ceiling": 9, "next_base_fee_stor_floor": 8, "next_base_fee_stor_ceiling": 9, "max_gas_exec": 10000000, "max_gas_stor": 1000000}
+channel 0404040404040404040404040404040404040404040404040404040404040404
+programs 1: privacy_preserving_circuit
+v0.4 network (getPublications known): True; cross-zone programs: none
+v0.4.1 network (getZoneId known): True; zone 52a0e23142834d7fd34215a14622015982d3c0b2e5c0252a74addf9bb6671bcb; sequencer status {"state": "online", "height": 22230, "isOurTurn": false}
+builtin programs against LEZ v0.4.1's: {"reference": "v0.4.1", "same": true, "only_here": [], "only_reference": [], "different_ids": []}
+follower genesis: LEZ v0.4.1's pre-genesis state in the zone of channel 0404040404040404040404040404040404040404040404040404040404040404
+clock: {"head_block_ms": 1797630275942, "this_machine_ms": 1797630405416, "behind_s": 129.5, "mean_block_s": 70.01}
+blocks read: {"22200": {"block_id": 22200, "hash": "75bd2270b29348ea2e58522adb169fdbc579d605d7b45a460862019a39c2ba41", "timestamp": 1797628175741, "bedrock_status": "Pending", "bytes": 25941}, "22230": {"block_id": 22230, "hash": "fb3da893ce23616b9be3a62e3c78826c68e4bf6d919f62375b56ae7df14a9294", "timestamp": 1797630275942, "bedrock_status": "Pending", "bytes": 1295}}
+== 2026-12-18T21:46:46Z this deployment's accounts there: payer Ho1McxQwpzGqMGeEtZPb2dFBvEMUae7qyvynNNt5VReR balance 485171416 ; daemon 3e45ee68JktqN716usVWEPuLW2pZcTc6UfZd9H6nCK8d balance 1309711488
+== 2026-12-18T21:46:47Z (d) waiting for the instance to be active and to apply an update after its activation (up to 0 min)
+== 2026-12-18T21:46:48Z (d) the newest record: slot 11824448, execution block 0xdda7d08da7c5c824494e1a9b0d310598f88145e2e5f8a8de661c4726eaf93738; eth_getProof of 0x19499061CeC0BaC2a3E1869Ba5AE6B403aA82787's slots 0,1 there
+proof: 0x19499061CeC0BaC2a3E1869Ba5AE6B403aA82787 slots 0,1 at block 12365129 (0xdda7d08da7c5c824494e1a9b0d310598f88145e2e5f8a8de661c4726eaf93738)
+e467b6b140fc381ee9400a767394f17ee95c7dcd560429bdaf46f3ce3c2409a6     6606 B gas limit 2000000 max fee      100000000 Attest: the vault's slots 0 and 1 under header(5a4db249, 11824448)
+stage attest: 1 transactions signed for payer Ho1McxQwpzGqMGeEtZPb2dFBvEMUae7qyvynNNt5VReR from nonce 9; at the current base fees (8, 8) at most 16052848 if every one used its whole gas limit; the largest reserve 100000000
+[attest] 00 Attest: the vault's slots 0 and 1 under header(5a4db249, 11824448): "applied" in block 22233 (exec gas 260921, storage gas 6606, fee "2140216")
+stage attest: every transaction applied in 142.7 s
+{
+ "block_hash": "0xdda7d08da7c5c824494e1a9b0d310598f88145e2e5f8a8de661c4726eaf93738",
+ "block_number": 12365129,
+ "chain_id": 11155111,
+ "event_data": "5a4db2492f6d5427b5e6687bddb76bb7e4e94a7067e3c142b06b1a957f3aff79a736aa000000000049adbc000000000087ea80dce25083c40a7c4f2664473b2ecd7830aea34ef1eb969cbb3e8d487f6d7be8babdf6ba63dbfccad316576d65d08177e22af909d7d909cbffb0127aae21ad7afd61596ee2803f716fbda6738000719faa9defec31c5398326350d8df9f8",
+ "hops": 0,
+ "instance_id": "5a4db2492f6d5427b5e6687bddb76bb7e4e94a7067e3c142b06b1a957f3aff79",
+ "slot": 11824448,
+ "statements": [
+  {
+   "fact": {
+    "account": "0x19499061cec0bac2a3e1869ba5ae6b403aa82787",
+    "balance": "0x00000000000000000000000000000000000000000000000000039121f75ac000",
+    "code_hash": "0x4331059da300ee88a6c206c593cd9752abfc72db9196e1f17b43d5fd941dde8b",
+    "nonce": 1,
+    "storage_root": "0xf9b7ebbad9adf16366588a80a76ef412c331bfbcb9926abe42d20cdfcfb06a6f"
+   },
+   "id": "0x87ea80dce25083c40a7c4f2664473b2ecd7830aea34ef1eb969cbb3e8d487f6d"
+  },
+  {
+   "fact": {
+    "slot": "0x0000000000000000000000000000000000000000000000000000000000000000",
+    "storage": "0x19499061cec0bac2a3e1869ba5ae6b403aa82787",
+    "value": "0x09b3b7293c83bc0a810db542c9b91af758a014a5e3778758d4857a9254bc71e7"
+   },
+   "id": "0x7be8babdf6ba63dbfccad316576d65d08177e22af909d7d909cbffb0127aae21"
+  },
+  {
+   "fact": {
+    "slot": "0x0000000000000000000000000000000000000000000000000000000000000001",
+    "storage": "0x19499061cec0bac2a3e1869ba5ae6b403aa82787",
+    "value": "0x0000000000000000000000000000000000000000000000000000000000000002"
+   },
+   "id": "0xad7afd61596ee2803f716fbda6738000719faa9defec31c5398326350d8df9f8"
+  }
+ ]
+}
+== 2026-12-18T21:49:13Z run-021 stage-d the attestation applied (KEYS/tx/attest)
+[ok] program deployed byte for byte (image id, every segment, immutable): "2a01b42b0968540ba054e44db29fbee2209a3c7e263d26fde237dd435564e4c2" at "A7KT5gkKjUo37xeBXoTntJNEducMDCgYBFsz7U8mcXLj"
+[ok] deploy-program 00 deploy program: WriteSegment 7 of 7 (18936 bytes): 184ce8b590b9e0b71fa9124f9738d261cef4316caf936beab79dfabbb088dd44 block Some(22180), now applied
+[ok] deploy-program 01 deploy program: WriteSegment 6 of 7 (98304 bytes): 6a759a7eb96678c5d5e0703234187b437b94535cf18b95cf64057892758ea524 block Some(22182), now applied
+[ok] deploy-program 02 deploy program: WriteSegment 5 of 7 (98304 bytes): 80987d7eec7169f2527fcd28caf0918bb530686e8b917af93e2475127786b455 block Some(22184), now applied
+[ok] deploy-program 03 deploy program: WriteSegment 4 of 7 (98304 bytes): 0bad49a44e493d51249a64bcb12fe4d0e22bf4fff89967d4ccdd77e92d78db70 block Some(22186), now applied
+[ok] deploy-program 04 deploy program: WriteSegment 3 of 7 (98304 bytes): a9fd8c96436255334d44268be011a9b25da39f4ad3f3104212133013f28a0286 block Some(22187), now applied
+[ok] deploy-program 05 deploy program: WriteSegment 2 of 7 (98304 bytes): dfcb1e8c300c0e383e12daefa3154562c11a4844196ceb226fcbcbb96f500311 block Some(22189), now applied
+[ok] deploy-program 06 deploy program: WriteSegment 1 of 7 (98304 bytes): 4e20c577b5d72cebf4428124606da8ff9fef0c341d7669074748899e78f55682 block Some(22190), now applied
+[ok] deploy-program 07 deploy program: CreateHeader (immutable) at A7KT5gkKjUo37xeBXoTntJNEducMDCgYBFsz7U8mcXLj: 58d93e0c05f07d56ca396b25059859699563f77c413884300d33cd0938aa9806 block Some(22192), now applied
+[ok] init 00 Init (Sepolia, Gloas layout): b0d3eeecac4973b341b5e0c6833a3d9a608676e6b426afa3a381206b07e8ba24 block Some(22195), now applied
+[ok] attest 00 Attest: the vault's slots 0 and 1 under header(5a4db249, 11824448): e467b6b140fc381ee9400a767394f17ee95c7dcd560429bdaf46f3ce3c2409a6 block Some(22233), now applied
+[ok] instance exists with the recorded id and configuration: "5a4db2492f6d5427b5e6687bddb76bb7e4e94a7067e3c142b06b1a957f3aff79"
+[ok] instance active (committee adopted): applied 2
+[ok] instance applied at least 1 jobs (the daemon follows Sepolia): applied 2, finalized slot 11824448
+[ok] attestation: the verdict computed natively on the record equals eth_getProof's values; the transaction applied with an event (its content not compared): block 12365129 "0xdda7d08da7c5c824494e1a9b0d310598f88145e2e5f8a8de661c4726eaf93738": [String("0x09b3b7293c83bc0a810db542c9b91af758a014a5e3778758d4857a9254bc71e7"), String("0x0000000000000000000000000000000000000000000000000000000000000002")]
+verify: 15 of 15 checks match
+[ok] the instance's finalized header (slot 11824448) is publicnode's canonical block 0x7862f04d12dacaf6c3e6cba7226d80b3d9510945c6a06fdd2d2fd0ab1588f944
+== 2026-12-18T21:49:14Z run-021 verify exit 0 (STATE/verify.json)

@@ -1,0 +1,5 @@
+$ ferrata-day1 secrets-check --keys KEYS --dir RECORD   (exit 0)
+{"files":53,"holding_a_key":[],"keys":10}
+
+$ python3 -I scripts/scrub_records.py RECORD --check-only   (exit 0)
+scrub_records: 54 files under testnet041-1.new checked; none names this machine
