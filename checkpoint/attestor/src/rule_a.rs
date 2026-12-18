@@ -794,3 +794,262 @@ pub fn finality_view(id: u64, served: Option<&[u8]>, ins: &BTreeMap<u64, Vec<Ins
         "nodeState": view.info["cryptarchia_info"]["state"],
     })
 }
+
+// ---- a stand-in zone: rule (A)'s Echo and finalisation rehearsed locally ----------------------------------------
+//
+// The public zone cannot carry our Echo before the public run (nothing may be sent to it), and the guest needs one
+// inside the finalisation's span. These functions make a stand-in: LEZ v0.4.0-layout blocks built from a real empty
+// block of the public zone (its two system transactions, the clock call's block id and time rewritten), one of them
+// carrying a public `Echo { nonce }` call to the bridge program in the bytes `ferrata echo` sends, and optionally one
+// carrying public `Burn` calls (a burns file of `ferrata-e2e crown-synthetic`, so that a real release can follow),
+// linked and hashed as LEZ hashes a block; each inscribed on a stand-in channel by test keys in turn, in a Mantle
+// transaction framed after a stand-in fork digest and signed as Logos Blockchain signs one. No LEZ node and no L1 node
+// run: the guest's checks (framing, hashes, links, signatures, keys, burns, Y, support) are what is rehearsed, not the
+// network.
+
+/// The stand-in channel's keys: Ed25519 keys from public seeds, `SHA-256("ferrata rulea stand-in key " ‖ i)`. They
+/// guard nothing (anyone can derive them): a local rehearsal's channel only.
+pub fn standin_keys(n: usize) -> Vec<ed25519_dalek::SigningKey> {
+    (0..n)
+        .map(|i| {
+            let seed = crate::sha256(format!("ferrata rulea stand-in key {i}").as_bytes());
+            ed25519_dalek::SigningKey::from_bytes(&seed)
+        })
+        .collect()
+}
+
+/// A public transaction calling `program` at `payer`'s own actor with `message`, in LEZ v0.4.0's layout
+/// (`PublicTransaction`: one actor (`payer`, `program`) with authority `Signer`, `payer` authorised, no promotions, no
+/// private signers, the root call, nonce 1, no fee declaration, no admission evidence; one witness entry). Its witness
+/// is a stand-in: the checkpoint guest parses a transaction and reports its calls; LEZ's signature checks are the
+/// sequencer's, not the guest's.
+pub fn standin_public_tx(payer: &Hash, program: &Hash, message: &[u8]) -> Vec<u8> {
+    let u32le = |n: usize| u32::try_from(n).unwrap().to_le_bytes();
+    let mut t = vec![0u8]; // LeeTransaction::Public
+    t.extend(u32le(1)); // public_context.actors
+    t.extend(payer);
+    t.extend(program);
+    t.push(1); // Authority::Signer
+    t.extend(u32le(1)); // authorized_accounts
+    t.extend(payer);
+    t.extend(u32le(0)); // promotions
+    t.extend(u32le(0)); // private_signers
+    t.extend(payer); // execution.root.to: the payer's own actor of the program
+    t.extend(program);
+    t.extend(u32le(message.len()));
+    t.extend(message);
+    t.extend(u32le(1)); // nonces
+    t.extend(payer);
+    t.extend(1u128.to_le_bytes());
+    t.push(0); // fee: None
+    t.extend(u32le(0)); // admission_evidence
+    t.extend(u32le(1)); // witness entries: 64 bytes of auth data, next key Schnorr [7; 32]
+    t.extend(u32le(64));
+    t.extend([0x55u8; 64]);
+    t.push(0);
+    t.extend([7u8; 32]);
+    t
+}
+
+/// Records every transaction's bytes and the last call's message (the clock's, in an empty block).
+#[derive(Default)]
+struct TxBytes<'a> {
+    txs: Vec<&'a [u8]>,
+    last_message: Option<&'a [u8]>,
+}
+
+impl<'a> Visitor<'a> for TxBytes<'a> {
+    fn tx(&mut self, _index: u32, _kind: checkpoint_core::lez_0_4_0::TxKind, bytes: &'a [u8]) {
+        self.txs.push(bytes);
+    }
+    fn call(&mut self, _index: u32, _origin: Origin, _from: Option<Actor<'a>>, _to: Actor<'a>, message: &'a [u8]) {
+        self.last_message = Some(message);
+    }
+}
+
+/// Block `id` made from `template`, a real empty block (two system transactions, no receipt): `user` transactions
+/// first, then the template's two, the clock call's message (`0 ‖ timestamp ms ‖ block id`) rewritten; one successful
+/// receipt per user transaction; linked to `prev`; hashed as LEZ hashes a block; bedrock status `status`.
+pub fn standin_block(template: &[u8], id: u64, prev: &Hash, timestamp_ms: u64, user: &[Vec<u8>], status: u8) -> Result<Vec<u8>> {
+    let mut v = TxBytes::default();
+    let s = parse_block(template, &mut v).map_err(|e| anyhow!("template: {e:?}"))?;
+    ensure!(s.tx_count == 2 && s.receipts.is_empty(), "the template must be an empty block (two system transactions)");
+    let clock = v.last_message.context("template: no clock call")?;
+    ensure!(clock.len() == 17 && clock[0] == 0, "template: the clock call is not `0 ‖ time ‖ id`");
+    let mut system: Vec<Vec<u8>> = v.txs.iter().map(|t| t.to_vec()).collect();
+    // The clock's message lies inside the last system transaction.
+    let last = v.txs[1];
+    let at = (clock.as_ptr() as usize).checked_sub(last.as_ptr() as usize).context("clock call outside its tx")?;
+    ensure!(at + 17 <= last.len(), "clock call outside its tx");
+    system[1][at + 1..at + 9].copy_from_slice(&timestamp_ms.to_le_bytes());
+    system[1][at + 9..at + 17].copy_from_slice(&id.to_le_bytes());
+    let mut b = Vec::with_capacity(template.len() + user.iter().map(Vec::len).sum::<usize>() + 80);
+    b.extend(id.to_le_bytes());
+    b.extend(prev);
+    b.extend([0u8; 32]); // the hash, written below
+    b.extend(timestamp_ms.to_le_bytes());
+    b.extend(u32::try_from(user.len() + 2)?.to_le_bytes());
+    for t in user.iter().chain(system.iter()) {
+        b.extend(t);
+    }
+    b.extend(u32::try_from(user.len())?.to_le_bytes());
+    for _ in user {
+        b.push(1); // success
+        b.extend([0u8; 8 + 8 + 16 + 16 + 16]); // fee receipt: none charged in a stand-in
+    }
+    b.push(status);
+    let hash = hash_parsed_block(&b).map_err(|e| anyhow!("{e:?}"))?;
+    b[40..72].copy_from_slice(&hash);
+    let p = parse_block(&b, &mut NoVisitor).map_err(|e| anyhow!("stand-in block {id}: {e:?}"))?;
+    ensure!(p.header.block_id == id && p.header.hash == hash && p.tx_count as usize == user.len() + 2, "stand-in block {id}");
+    Ok(b)
+}
+
+/// The stand-in inscription of `block` by `key` on `channel`, after `parent`: a Mantle transaction of one
+/// `ChannelInscribe` op framed after `digest` (`digest ‖ 1 ‖ 0x11 ‖ channel ‖ len ‖ block ‖ parent ‖ signer`), its hash
+/// signed by `key`, as one block event in the node's JSON layout (what [`channel_inscriptions`] reads). Returns the event
+/// and the transaction hash.
+pub fn standin_inscription(
+    block: &[u8],
+    key: &ed25519_dalek::SigningKey,
+    parent: &Hash,
+    channel: &Hash,
+    digest: &Hash,
+    slot: u64,
+) -> Result<(Value, Hash)> {
+    use ed25519_dalek::Signer as _;
+    let signer = key.verifying_key().to_bytes();
+    let mut tx = digest.to_vec();
+    tx.push(1);
+    tx.push(OP_CHANNEL_INSCRIBE);
+    tx.extend(channel);
+    tx.extend(u32::try_from(block.len())?.to_le_bytes());
+    tx.extend(block);
+    tx.extend(parent);
+    tx.extend(signer);
+    let hash = tx_hash(&tx);
+    let sig = key.sign(&hash).to_bytes();
+    let event = json!({"block": {
+        "header": {"id": hex::encode(crate::sha256(&[&hash[..], b"stand-in L1 block"].concat())), "slot": slot},
+        "transactions": [{
+            "mantle_tx": {"hash": hex::encode(hash), "ops": [{"opcode": OP_CHANNEL_INSCRIBE, "payload": {
+                "channel_id": hex::encode(channel), "inscription": hex::encode(block),
+                "parent": hex::encode(parent), "signer": hex::encode(signer)}}]},
+            "ops_proofs": [{"Ed25519Sig": hex::encode(sig)}]
+        }]
+    }});
+    Ok((event, hash))
+}
+
+/// What a stand-in zone is made of.
+pub struct StandIn {
+    /// A real empty block of the public zone (two system transactions).
+    pub template: Vec<u8>,
+    pub keys: Vec<ed25519_dalek::SigningKey>,
+    pub channel: Hash,
+    pub digest: Hash,
+    /// The bridge program's id: the configuration's `bridge_header`, which the Echo calls.
+    pub bridge: Hash,
+    /// The account whose own actor sends the Echo.
+    pub payer: Hash,
+    /// Block 1's time (ms); each next block 60 s later, as the public zone's median.
+    pub start_ms: u64,
+    /// Block 1's L1 slot; each next inscription 60 slots later.
+    pub slot0: u64,
+}
+
+impl StandIn {
+    /// Blocks 1..=n, block `id` produced (and inscribed) by key `id mod keys`; `burns`: (block id, `Burn` message) of
+    /// public burn calls to the bridge, in order; `echo`: (block id, nonce) of the block that carries `Echo { nonce }`.
+    /// The same arguments give the same bytes, so a zone extended with an Echo after the candidate keeps the
+    /// candidate's blocks. Returns the blocks and the node events of their inscriptions.
+    pub fn zone(
+        &self,
+        n: u64,
+        burns: &[(u64, Vec<u8>)],
+        echo: Option<(u64, Hash)>,
+    ) -> Result<(BTreeMap<u64, Vec<u8>>, Vec<Value>)> {
+        let mut blocks = BTreeMap::new();
+        let mut events = Vec::new();
+        let (mut prev, mut parent) = ([0u8; 32], [0u8; 32]);
+        for id in 1..=n {
+            let mut user: Vec<Vec<u8>> = burns
+                .iter()
+                .filter(|(at, _)| *at == id)
+                .map(|(_, msg)| standin_public_tx(&self.payer, &self.bridge, msg))
+                .collect();
+            if let Some((at, nonce)) = echo {
+                if at == id {
+                    user.push(standin_public_tx(&self.payer, &self.bridge, &borsh_echo(&nonce)));
+                }
+            }
+            let b = standin_block(&self.template, id, &prev, self.start_ms + (id - 1) * 60_000, &user, 2)?;
+            let key = &self.keys[usize::try_from(id)? % self.keys.len()];
+            let (ev, h) = standin_inscription(&b, key, &parent, &self.channel, &self.digest, self.slot0 + (id - 1) * 60)?;
+            prev = b[40..72].try_into()?;
+            parent = h;
+            blocks.insert(id, b);
+            events.push(ev);
+        }
+        Ok((blocks, events))
+    }
+
+    /// The node view our tools read (`node-view/`): the stand-in fork digest, a channel with the stand-in keys (in
+    /// their order), `config_tip_hash` and posting timeframe as given, and every inscription below the last
+    /// irreversible block.
+    pub fn view(&self, config_tip_hash: &Hash, posting_timeframe: u32) -> NodeView {
+        let keys: Vec<String> = self.keys.iter().map(|k| hex::encode(k.verifying_key().to_bytes())).collect();
+        NodeView {
+            fork_digest: self.digest,
+            info: json!({"cryptarchia_info": {"lib_slot": u64::MAX / 2, "slot": u64::MAX / 2, "state": "Online (stand-in)"}}),
+            time: json!({"stand_in": true}),
+            channel: json!({"accredited_keys": keys, "config_tip_hash": hex::encode(config_tip_hash),
+                            "posting_timeframe": posting_timeframe, "configuration_threshold": threshold(u32::try_from(self.keys.len()).unwrap())}),
+        }
+    }
+}
+
+/// The `Burn` messages of a burns file (`ferrata-e2e crown-synthetic`'s `burns.json`: `config_id`, `burn_root`, and per
+/// burn `r`, `memo`, `mac`, `token`, `amount`, `c_out`, `leaf`), each `borsh(BridgeMessage::Burn)` as the bridge
+/// program publishes it. Every leaf is recomputed by the checkpoint core and must be the file's, and so must the root
+/// of the whole list.
+pub fn burn_messages(burns: &Value) -> Result<Vec<Vec<u8>>> {
+    use checkpoint_core::tree::{burn_leaf, zero_hashes};
+    use checkpoint_core::wire::Burn;
+    let field = |v: &Value, k: &str| -> Result<String> {
+        v[k].as_str().map(str::to_string).with_context(|| format!("burns file: no {k}"))
+    };
+    let config_id = parse_hex::<32>(&field(burns, "config_id")?, "config_id")?;
+    let list = burns["burns"].as_array().context("burns file: no burns")?;
+    let mut tree = Frontier::default();
+    let mut out = Vec::with_capacity(list.len());
+    for (k, b) in list.iter().enumerate() {
+        let burn = Burn {
+            config_id,
+            r: parse_hex::<32>(&field(b, "r")?, "r")?,
+            memo: parse_hex::<20>(&field(b, "memo")?, "memo")?,
+            mac: parse_hex::<16>(&field(b, "mac")?, "mac")?,
+            token: parse_hex::<20>(&field(b, "token")?, "token")?,
+            amount: parse_hex::<32>(&field(b, "amount")?, "amount")?,
+            c_out: parse_hex::<32>(&field(b, "c_out")?, "c_out")?,
+        };
+        let leaf = burn_leaf(&config_id, k as u64, &burn.token, &burn.amount, &burn.c_out, &burn.r);
+        ensure!(leaf == parse_hex::<32>(&field(b, "leaf")?, "leaf")?, "burn {k}: the checkpoint core's leaf is not the file's");
+        tree.append(leaf).map_err(|e| anyhow!("burn tree: {e:?}"))?;
+        let msg = BridgeMessage::Burn(burn).encode();
+        ensure!(BridgeMessage::decode(&msg).ok() == Some(Some(BridgeMessage::Burn(burn))), "burn {k}: encoding");
+        out.push(msg);
+    }
+    ensure!(
+        tree.root(&zero_hashes()) == parse_hex::<32>(&field(burns, "burn_root")?, "burn_root")?,
+        "the checkpoint core's burn root is not the file's"
+    );
+    Ok(out)
+}
+
+/// `borsh(BridgeMessage::Echo { nonce })`: variant 3, then the nonce (what `ferrata echo` sends, `cli/src/lez.rs`).
+pub fn borsh_echo(nonce: &Hash) -> Vec<u8> {
+    let mut m = vec![3u8];
+    m.extend(nonce);
+    m
+}

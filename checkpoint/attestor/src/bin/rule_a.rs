@@ -22,6 +22,14 @@
 //!               view's channel (the live ones); --allow-short builds an input the rule refuses (negative probes)
 //!   finality    --lez FILE --l1 DIR --node-view DIR --block ID [--fork-digest HEX] [--channel HEX]
 //!               LEZ block ID's status and its inscription against the node's last irreversible block
+//!   standin     --template FILE --template-id ID --bridge HEX --blocks N --out DIR [--echo-at ID --echo-nonce HEX]
+//!               [--burns FILE --burns-at ID] [--keys 4] [--channel HEX] [--fork-digest HEX] [--payer HEX]
+//!               [--config-tip HEX]
+//!               a stand-in zone for rehearsing rule (A)'s Echo and finalisation (the module's doc, "stand-in"): blocks
+//!               1..=N from the real empty block ID of FILE, block --burns-at carrying the burns of --burns (a
+//!               `ferrata-e2e crown-synthetic` burns.json) and block --echo-at carrying Echo{nonce}, both as public calls
+//!               to --bridge, inscribed by test keys from public seeds; DIR/lez/blocks.txt, DIR/l1/*.ndjson,
+//!               DIR/node-view/, DIR/standin.json
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -29,9 +37,9 @@ use std::time::Duration;
 
 use anyhow::{anyhow, bail, ensure, Context as _, Result};
 use ferrata_attestor::rule_a::{
-    build, channel_inscriptions, config_from_params, explorer_tx_as_node, finality_view, get, load_blocks,
-    load_node_events, node_blocks, node_view, parent_state, parse_hex, save_blocks, Ask, LezRpcRange, NodeView, Pace,
-    RangeReader,
+    build, burn_messages, channel_inscriptions, config_from_params, explorer_tx_as_node, finality_view, get, load_blocks,
+    load_node_events, node_blocks, node_view, parent_state, parse_hex, save_blocks, standin_keys, Ask, LezRpcRange,
+    NodeView, Pace, RangeReader, StandIn,
 };
 use serde_json::{json, Value};
 
@@ -247,6 +255,66 @@ fn run() -> Result<()> {
             let v = finality_view(id, blocks.get(&id).map(Vec::as_slice), &ins, &view);
             println!("{}", serde_json::to_string_pretty(&v)?);
             ensure!(v["inscriptions"].as_array().is_some_and(|x| !x.is_empty()), "no inscription of block {id} in the L1 read");
+        }
+        "standin" => {
+            let out = a.path("out")?;
+            let seeded = |what: &str| ferrata_attestor::sha256(format!("ferrata rulea stand-in {what}").as_bytes());
+            let hex_or = |k: &str, what: &str| -> Result<[u8; 32]> {
+                a.get(k).map_or(Ok(seeded(what)), |x| parse_hex::<32>(x, k))
+            };
+            let tid = a.u64("template-id")?;
+            let template = load_blocks(&a.path("template")?)?
+                .remove(&tid)
+                .with_context(|| format!("no block {tid} in the template file"))?;
+            let z = StandIn {
+                template,
+                keys: standin_keys(usize::try_from(a.u64_or("keys", 4)?)?),
+                channel: hex_or("channel", "channel")?,
+                digest: hex_or("fork-digest", "fork digest")?,
+                bridge: parse_hex::<32>(a.req("bridge")?, "--bridge")?,
+                payer: hex_or("payer", "payer")?,
+                start_ms: 1_797_600_000_000,
+                slot0: 1_000,
+            };
+            let echo = match (a.get("echo-at"), a.get("echo-nonce")) {
+                (Some(at), Some(n)) => Some((at.parse::<u64>()?, parse_hex::<32>(n, "--echo-nonce")?)),
+                (None, None) => None,
+                _ => bail!("--echo-at and --echo-nonce go together"),
+            };
+            let burns: Vec<(u64, Vec<u8>)> = match (a.get("burns"), a.get("burns-at")) {
+                (Some(f), Some(at)) => {
+                    let at = at.parse::<u64>()?;
+                    burn_messages(&serde_json::from_slice(&fs::read(f)?)?)?.into_iter().map(|m| (at, m)).collect()
+                }
+                (None, None) => Vec::new(),
+                _ => bail!("--burns and --burns-at go together"),
+            };
+            let (blocks, events) = z.zone(a.u64("blocks")?, &burns, echo)?;
+            let config_tip = hex_or("config-tip", "configuration")?;
+            let view = z.view(&config_tip, 900);
+            for d in ["lez", "l1", "node-view"] {
+                fs::create_dir_all(out.join(d))?;
+            }
+            save_blocks(&out.join("lez/blocks.txt"), &blocks)?;
+            let lines: Vec<String> = events.iter().map(serde_json::to_string).collect::<Result<_, _>>()?;
+            fs::write(out.join("l1/blocks-0-0.ndjson"), lines.join("\n") + "\n")?;
+            write_json(&out.join("node-view/chain-fork.json"), &json!({"fork_digest": hex::encode(view.fork_digest)}))?;
+            write_json(&out.join("node-view/cryptarchia-info.json"), &view.info)?;
+            write_json(&out.join("node-view/time-info.json"), &view.time)?;
+            write_json(&out.join("node-view/channel.json"), &view.channel)?;
+            let d = json!({
+                "what": "a stand-in zone (rule (A)'s Echo and finalisation rehearsed locally; no LEZ node, no L1 node)",
+                "template": format!("block {tid} of {}", a.req("template")?),
+                "keys": view.channel["accredited_keys"],
+                "keySeeds": "SHA-256(\"ferrata rulea stand-in key \" || i), i = 0..",
+                "channel": hex::encode(z.channel), "forkDigest": hex::encode(z.digest), "bridge": hex::encode(z.bridge),
+                "payer": hex::encode(z.payer), "configTipHash": hex::encode(config_tip), "postingTimeframe": 900,
+                "blocks": blocks.len(), "echo": echo.map(|(at, n)| json!({"block": at, "nonce": hex::encode(n)})),
+                "burns": json!({"file": a.get("burns"), "block": a.get("burns-at"), "count": burns.len()}),
+                "producers": "block id mod the number of keys",
+            });
+            write_json(&out.join("standin.json"), &d)?;
+            println!("{}", serde_json::to_string_pretty(&d)?);
         }
         other => bail!("unknown command {other}"),
     }

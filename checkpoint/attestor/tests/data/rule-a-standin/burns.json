@@ -1,0 +1,56 @@
+{
+  "burn_count": 4,
+  "burn_root": "0x8db67803ce4d1b3aa816ddb39c9882469cac2a50df2a87889e8b866ce33fa675",
+  "burns": [
+    {
+      "amount": "0x00000000000000000000000000000000000000000000000000038d7ea4c68000",
+      "block": null,
+      "burn_index": 0,
+      "c_out": "0x43a458a6944dc1f069ebd5a94e5e53cd8a7c465a96ceb05a41fe8365eebeae74",
+      "leaf": "0xa1a56bc13e68512aaccf13fd5ed4f7bf2d7fe6bad9c7baaa99513ab42ab12e2d",
+      "mac": "0x140c1272ae606fd46375e3f98b55bf11",
+      "memo": "0x2261047a0d20a7b943471f11fa8eeb28bd3bbc57",
+      "origin": "STAND-IN",
+      "r": "0x880544eaa54a4c9ae61340cad23257a8e1e53cf3cc881b6ea99edf9829e1f549",
+      "token": "0x0000000000000000000000000000000000000000"
+    },
+    {
+      "amount": "0x00000000000000000000000000000000000000000000000000038d7ea4c68000",
+      "block": null,
+      "burn_index": 1,
+      "c_out": "0x2ec9c5687b2857b2b49e1da109db0b680c6e9da906c2336f0c16ac11ff56fcfb",
+      "leaf": "0xa2676e243d05955fca92f4274c104646444b2803b5363fc0d65b757ccf61c6de",
+      "mac": "0x31601e0436ba5fe9f9ce27d27f070b43",
+      "memo": "0x73d6022359254b6c056308f1ce8dc6f1abe1e868",
+      "origin": "STAND-IN",
+      "r": "0x94f3b0ff1c332cafca25454ef601751f6a7206f0ac2ecf99f51d771d1d5c9200",
+      "token": "0x0000000000000000000000000000000000000000"
+    },
+    {
+      "amount": "0x00000000000000000000000000000000000000000000000000038d7ea4c68000",
+      "block": null,
+      "burn_index": 2,
+      "c_out": "0x8a5f22b9754375973ac78572165a0ee1a61e46203089d859a6c805b768bd0033",
+      "leaf": "0xde75791d5a9eabe2e526d85bb7ee9b5f36ea34741d9311d09a696ffcfc63d350",
+      "mac": "0xc76c5d1e110730d32088f8e562b81b52",
+      "memo": "0x8a4c701cfc31fb445b299c6aed1020beb64ea943",
+      "origin": "STAND-IN",
+      "r": "0x5bdc5ae8c61f8b8db370ce1d913ba175fd1cb00523cbf97e34711916dd584678",
+      "token": "0x0000000000000000000000000000000000000000"
+    },
+    {
+      "amount": "0x00000000000000000000000000000000000000000000000000038d7ea4c68000",
+      "block": null,
+      "burn_index": 3,
+      "c_out": "0x583968d4fcd05105e43e533717141a51ea95e679e0525263439f6a5fd2745683",
+      "leaf": "0x8206a7148aeb6e4c023f82d40132de3f4cf372ff829653ff1844c77fbbf6464d",
+      "mac": "0xf9819e6946dc0502097b935b4968de26",
+      "memo": "0xd55177161d4e267e566de071d4b2264f0bdc96eb",
+      "origin": "STAND-IN",
+      "r": "0xdd57cb6da5e451dbc51b3fa242ee352a65754b0514472538a962946d009f98ca",
+      "token": "0x0000000000000000000000000000000000000000"
+    }
+  ],
+  "config_id": "0x69e50259079e17b4f4a649bffd7860e3471be50e9a607433c8eaef59d2a7ebc7",
+  "label": "STAND-IN: synthetic burns of a test wallet (crown-proofs rehearsal), not from LEZ blocks"
+}
