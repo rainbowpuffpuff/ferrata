@@ -1,0 +1,106 @@
+{
+ "url": "http://localhost4:19680",
+ "read_utc": "2026-12-18T21:02:55Z",
+ "checkHealth": {
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": null
+ },
+ "getLastBlockId": {
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": 92
+ },
+ "getFeeState": {
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": {
+   "height": 92,
+   "base_fee_exec": 8,
+   "base_fee_stor": 8,
+   "next_base_fee_exec_floor": 8,
+   "next_base_fee_exec_ceiling": 9,
+   "next_base_fee_stor_floor": 8,
+   "next_base_fee_stor_ceiling": 9,
+   "max_gas_exec": 10000000,
+   "max_gas_stor": 1000000
+  }
+ },
+ "getProgramIds": {
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": {
+   "privacy_preserving_circuit": [
+    3006361557,
+    3674574309,
+    2793836426,
+    3600059573,
+    513860796,
+    272061056,
+    4194245156,
+    1499793808
+   ]
+  }
+ },
+ "getChannelId": {
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": "0101010101010101010101010101010101010101010101010101010101010101"
+ },
+ "getZoneId": {
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": "32f7e0036a34ae77f468f0cadf319347a8433c0e949ed39cde0d096fe0d87de7"
+ },
+ "getSequencerStatus": {
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": {
+   "state": "online",
+   "height": 92,
+   "isOurTurn": true
+  }
+ },
+ "blocks": {
+  "62": {
+   "block_id": 62,
+   "hash": "2f67dc4e69a66b842b1fd8e9df1b8fdefcd5b440fb36976cdf5a407053654646",
+   "timestamp": 1797626875052,
+   "bedrock_status": "Finalized",
+   "bytes": 724
+  },
+  "92": {
+   "block_id": 92,
+   "hash": "c3d1097adcb74aa88cc3eae031ba63916d686c3491029f3cc14b51c2d8ea129a",
+   "timestamp": 1797627775071,
+   "bedrock_status": "Pending",
+   "bytes": 724
+  }
+ },
+ "v04_probe": {
+  "method": "getPublications",
+  "answer": {
+   "code": -32602,
+   "message": "Invalid params",
+   "data": "No more params"
+  }
+ },
+ "is_v04": true,
+ "zone_id": "32f7e0036a34ae77f468f0cadf319347a8433c0e949ed39cde0d096fe0d87de7",
+ "is_v041": true,
+ "cross_zone_programs": [],
+ "builtins_vs_reference": {
+  "reference": "v0.4.1",
+  "same": true,
+  "only_here": [],
+  "only_reference": [],
+  "different_ids": []
+ },
+ "follower_genesis": "LEZ v0.4.1's pre-genesis state in the zone of channel 0101010101010101010101010101010101010101010101010101010101010101",
+ "clock": {
+  "head_block_ms": 1797627775071,
+  "this_machine_ms": 1797627780267,
+  "behind_s": 5.2,
+  "mean_block_s": 30.0
+ }
+}
