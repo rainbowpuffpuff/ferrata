@@ -1639,6 +1639,27 @@ mod tests {
     use super::*;
     use ferrata_lez_bridge_wire::ClaimWitness;
 
+    /// Rule (A)'s Echo (`ferrata echo`): one public call of the bridge program at the payer's own actor, signed by
+    /// it, whose bytes are `BridgeMessage::Echo`'s, variant 3 followed by the nonce: what checkpoint-core's wire
+    /// decoder reads as `Echo { nonce }` when the rule (A) prover looks for Y (`lez_0_4_0::rule::run_checkpoint`).
+    #[test]
+    fn an_echo_is_variant_3_with_the_nonce_signed_at_the_payers_own_actor() {
+        let program = AccountId::new([0xb1; 32]);
+        let payer = AccountId::new([0x22; 32]);
+        let nonce = [0xec; 32];
+        let call = echo_call(program, payer, nonce);
+        let bytes = call.bytes().unwrap();
+        assert_eq!(bytes[0], 3, "BridgeMessage::Echo is variant 3");
+        assert_eq!(&bytes[1..], &nonce, "then the nonce, nothing else");
+        assert_eq!(BridgeMessage::try_from_slice(&bytes).unwrap(), BridgeMessage::Echo { nonce });
+        assert_eq!(call.root_index, 0);
+        assert!(call.wire.is_none());
+        match call.mentions.as_slice() {
+            [Mention::Signer(a)] => assert_eq!(*a, own_actor(program, payer)),
+            other => panic!("one signer mention expected, got {other:?}"),
+        }
+    }
+
     /// C16 (LEZ #1132): the configuration `ferrata`, seqnet-txs and seqnet-fund write names their own gas limit,
     /// 4,000,000, read back as such by the LEZ wallet this build links (v0.4.0's under `lez-040`), not LEZ's default.
     /// Under `lez-041` the configuration also reads FERRATA_ZONE_ID, so this test holds the pin tests' lock.

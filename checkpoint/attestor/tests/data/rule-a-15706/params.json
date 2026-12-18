@@ -1,0 +1,18 @@
+{
+  "lezConfig": {
+    "bedrockGenesisId": "0xc0ec1cf209079fa3a82ef0c86c0525c75594e14e7910328b8f9f78fb32996bbf",
+    "channelId": "0x0404040404040404040404040404040404040404040404040404040404040404",
+    "bridgeHeader": "0x2de1cc058aaf9c5c4383463284fb0e53d07fd9246803c6406bcb910e44eef531",
+    "bridgeImageId": "0xb6cafbf73b35965c3ff2af9a285db1e060c11a91858d785ccb56b2ab11d76c3c",
+    "evmChainId": 11155111,
+    "vault": "0x1f4ee38Caec1e59427137EE36d47540Cb8BE7112",
+    "attestationRootId": "0x4a45f58d92f94d37f4e2283102ba23f1d6a598bb70a27e77d7f82890e86aa7b5",
+    "salt": "0x0c041429092e50f8a7810f54d15cb2ac7dadff92030bf8fc9cbc8f330967f9b2"
+  },
+  "lezConfigId": "0x46b5638123beeb297635810608e3251fccbaa4da4846dec125e3571f9e161cef",
+  "nMin": 4,
+  "tMin": 3,
+  "postingTimeframe": 900,
+  "checkpointImageIdA": "0x250c31cea8db607a4bb0f130603b3369fde3ffbf1259d59cb53157217e38f34f",
+  "_source": "out/sepolia2/params/params-A.json (17:06Z), the fields ferrata_rule_a reads"
+}
