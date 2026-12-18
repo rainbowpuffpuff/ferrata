@@ -193,3 +193,79 @@ stage attest: every transaction applied in 142.7 s
 verify: 15 of 15 checks match
 [ok] the instance's finalized header (slot 11824448) is publicnode's canonical block 0x7862f04d12dacaf6c3e6cba7226d80b3d9510945c6a06fdd2d2fd0ab1588f944
 == 2026-12-18T21:49:14Z run-021 verify exit 0 (STATE/verify.json)
+{"record": "~/ferrata-v041/wt-testnet041/e2e/runs/testnet041-1", "stages": 3, "sessions": 1, "finality": {}, "scrubbed_files": 3}
+== 2026-12-18T21:49:14Z run-021 record ~/ferrata-v041/wt-testnet041/e2e/runs/testnet041-1 (scrubbed, checked: scrub.txt)
+== 2026-12-18T21:49:14Z run-021 tmux started tmux session t041-run021-updater: 84 sessions, one every 120 min, each at most 80 min
+== 2026-12-18T21:49:14Z run-021 tmux started tmux session t041-run021-recheck: recheck-final every 120 min (read-only)
+== 2026-12-18T21:49:14Z run-021 day one done; the sessions run in tmux session t041-run021-updater, recheck-final in t041-run021-recheck (run-021.sh status https://testnet.lez.logos.co; stop: run-021.sh stop https://testnet.lez.logos.co)
+== 2026-12-18T21:49:14Z run-021 loop slot 1 of 84 (slots every 120 min from 2026-12-18T21:49:14Z)
+== 2026-12-18T22:57:15Z run-021 loop-stopped before slot 1 (run-021.sh stop)
+== 2026-12-18T22:57:37Z run-021 start https://testnet.lez.logos.co (follow-head mode); kit commit 99e029cb8306aa3d28763560836b017455e37e29
+== 2026-12-18T22:57:37Z discover https://testnet.lez.logos.co
+head block 22288; health None
+fee state {"height": 22288, "base_fee_exec": 8, "base_fee_stor": 8, "next_base_fee_exec_floor": 8, "next_base_fee_exec_ceiling": 9, "next_base_fee_stor_floor": 8, "next_base_fee_stor_ceiling": 9, "max_gas_exec": 10000000, "max_gas_stor": 1000000}
+channel 0404040404040404040404040404040404040404040404040404040404040404
+programs 1: privacy_preserving_circuit
+v0.4 network (getPublications known): True; cross-zone programs: none
+v0.4.1 network (getZoneId known): True; zone 52a0e23142834d7fd34215a14622015982d3c0b2e5c0252a74addf9bb6671bcb; sequencer status {"state": "online", "height": 22288, "isOurTurn": false}
+builtin programs against LEZ v0.4.1's: {"reference": "v0.4.1", "same": true, "only_here": [], "only_reference": [], "different_ids": []}
+follower genesis: LEZ v0.4.1's pre-genesis state in the zone of channel 0404040404040404040404040404040404040404040404040404040404040404
+clock: {"head_block_ms": 1797634595930, "this_machine_ms": 1797634663704, "behind_s": 67.8, "mean_block_s": 76.01}
+blocks read: {"22258": {"block_id": 22258, "hash": "a9dd87ffcf6f24deaf0f852521c0189ec99621fafd6a23349b6b06517724d934", "timestamp": 1797632315742, "bedrock_status": "Pending", "bytes": 1401}, "22288": {"block_id": 22288, "hash": "93bee9934746323957ad5c7144e6e12c70781a8902686347b2cecba2ddd8a192", "timestamp": 1797634595930, "bedrock_status": "Pending", "bytes": 724}}
+== 2026-12-18T22:58:01Z this deployment's accounts there: payer Ho1McxQwpzGqMGeEtZPb2dFBvEMUae7qyvynNNt5VReR balance 483031200 ; daemon 3e45ee68JktqN716usVWEPuLW2pZcTc6UfZd9H6nCK8d balance 1309711488
+== 2026-12-18T22:58:02Z run-021 discover head 22288, zone 52a0e23142834d7fd34215a14622015982d3c0b2e5c0252a74addf9bb6671bcb
+== 2026-12-18T22:58:02Z run-021 balances payer 483031200, daemon key 1309711488
+== 2026-12-18T22:58:02Z discover https://testnet.lez.logos.co
+head block 22288; health None
+fee state {"height": 22288, "base_fee_exec": 8, "base_fee_stor": 8, "next_base_fee_exec_floor": 8, "next_base_fee_exec_ceiling": 9, "next_base_fee_stor_floor": 8, "next_base_fee_stor_ceiling": 9, "max_gas_exec": 10000000, "max_gas_stor": 1000000}
+channel 0404040404040404040404040404040404040404040404040404040404040404
+programs 1: privacy_preserving_circuit
+v0.4 network (getPublications known): True; cross-zone programs: none
+v0.4.1 network (getZoneId known): True; zone 52a0e23142834d7fd34215a14622015982d3c0b2e5c0252a74addf9bb6671bcb; sequencer status {"state": "online", "height": 22289, "isOurTurn": false}
+builtin programs against LEZ v0.4.1's: {"reference": "v0.4.1", "same": true, "only_here": [], "only_reference": [], "different_ids": []}
+follower genesis: LEZ v0.4.1's pre-genesis state in the zone of channel 0404040404040404040404040404040404040404040404040404040404040404
+clock: {"head_block_ms": 1797634595930, "this_machine_ms": 1797634688455, "behind_s": 92.5, "mean_block_s": 76.01}
+blocks read: {"22258": {"block_id": 22258, "hash": "a9dd87ffcf6f24deaf0f852521c0189ec99621fafd6a23349b6b06517724d934", "timestamp": 1797632315742, "bedrock_status": "Pending", "bytes": 1401}, "22288": {"block_id": 22288, "hash": "93bee9934746323957ad5c7144e6e12c70781a8902686347b2cecba2ddd8a192", "timestamp": 1797634595930, "bedrock_status": "Pending", "bytes": 724}}
+== 2026-12-18T22:58:10Z this deployment's accounts there: payer Ho1McxQwpzGqMGeEtZPb2dFBvEMUae7qyvynNNt5VReR balance 483031200 ; daemon 3e45ee68JktqN716usVWEPuLW2pZcTc6UfZd9H6nCK8d balance 1309711488
+== 2026-12-18T22:58:10Z (a) the program is deployed already, byte for byte
+== 2026-12-18T22:58:10Z run-021 stage-a the attestation program deployed (KEYS/tx/deploy-program)
+== 2026-12-18T22:58:10Z discover https://testnet.lez.logos.co
+head block 22289; health None
+fee state {"height": 22289, "base_fee_exec": 8, "base_fee_stor": 8, "next_base_fee_exec_floor": 8, "next_base_fee_exec_ceiling": 9, "next_base_fee_stor_floor": 8, "next_base_fee_stor_ceiling": 9, "max_gas_exec": 10000000, "max_gas_stor": 1000000}
+channel 0404040404040404040404040404040404040404040404040404040404040404
+programs 1: privacy_preserving_circuit
+v0.4 network (getPublications known): True; cross-zone programs: none
+v0.4.1 network (getZoneId known): True; zone 52a0e23142834d7fd34215a14622015982d3c0b2e5c0252a74addf9bb6671bcb; sequencer status {"state": "online", "height": 22289, "isOurTurn": false}
+builtin programs against LEZ v0.4.1's: {"reference": "v0.4.1", "same": true, "only_here": [], "only_reference": [], "different_ids": []}
+follower genesis: LEZ v0.4.1's pre-genesis state in the zone of channel 0404040404040404040404040404040404040404040404040404040404040404
+clock: {"head_block_ms": 1797634655929, "this_machine_ms": 1797634696999, "behind_s": 41.1, "mean_block_s": 76.01}
+blocks read: {"22259": {"block_id": 22259, "hash": "a58d14dc6e826b713642b98a8ed08865cc5a233fa56cb79c5ea756972ea5fb3f", "timestamp": 1797632375742, "bedrock_status": "Pending", "bytes": 1377}, "22289": {"block_id": 22289, "hash": "3a047979a2e67132660a2929a3fec5a2316b14bb80e15820ab378c46f02b8822", "timestamp": 1797634655929, "bedrock_status": "Pending", "bytes": 724}}
+== 2026-12-18T22:58:17Z this deployment's accounts there: payer Ho1McxQwpzGqMGeEtZPb2dFBvEMUae7qyvynNNt5VReR balance 483031200 ; daemon 3e45ee68JktqN716usVWEPuLW2pZcTc6UfZd9H6nCK8d balance 1309711488
+== 2026-12-18T22:58:18Z (b) Init of the Sepolia instance
+== 2026-12-18T22:58:19Z (b) the instance 5a4db2492f6d5427b5e6687bddb76bb7e4e94a7067e3c142b06b1a957f3aff79 exists on chain: no Init
+== 2026-12-18T22:58:19Z run-021 stage-b Init applied: instance 5a4db2492f6d5427b5e6687bddb76bb7e4e94a7067e3c142b06b1a957f3aff79
+== 2026-12-18T22:58:19Z run-021 stage-d the attestation applied (KEYS/tx/attest)
+[ok] program deployed byte for byte (image id, every segment, immutable): "2a01b42b0968540ba054e44db29fbee2209a3c7e263d26fde237dd435564e4c2" at "A7KT5gkKjUo37xeBXoTntJNEducMDCgYBFsz7U8mcXLj"
+[ok] deploy-program 00 deploy program: WriteSegment 7 of 7 (18936 bytes): 184ce8b590b9e0b71fa9124f9738d261cef4316caf936beab79dfabbb088dd44 block Some(22180), now applied
+[ok] deploy-program 01 deploy program: WriteSegment 6 of 7 (98304 bytes): 6a759a7eb96678c5d5e0703234187b437b94535cf18b95cf64057892758ea524 block Some(22182), now applied
+[ok] deploy-program 02 deploy program: WriteSegment 5 of 7 (98304 bytes): 80987d7eec7169f2527fcd28caf0918bb530686e8b917af93e2475127786b455 block Some(22184), now applied
+[ok] deploy-program 03 deploy program: WriteSegment 4 of 7 (98304 bytes): 0bad49a44e493d51249a64bcb12fe4d0e22bf4fff89967d4ccdd77e92d78db70 block Some(22186), now applied
+[ok] deploy-program 04 deploy program: WriteSegment 3 of 7 (98304 bytes): a9fd8c96436255334d44268be011a9b25da39f4ad3f3104212133013f28a0286 block Some(22187), now applied
+[ok] deploy-program 05 deploy program: WriteSegment 2 of 7 (98304 bytes): dfcb1e8c300c0e383e12daefa3154562c11a4844196ceb226fcbcbb96f500311 block Some(22189), now applied
+[ok] deploy-program 06 deploy program: WriteSegment 1 of 7 (98304 bytes): 4e20c577b5d72cebf4428124606da8ff9fef0c341d7669074748899e78f55682 block Some(22190), now applied
+[ok] deploy-program 07 deploy program: CreateHeader (immutable) at A7KT5gkKjUo37xeBXoTntJNEducMDCgYBFsz7U8mcXLj: 58d93e0c05f07d56ca396b25059859699563f77c413884300d33cd0938aa9806 block Some(22192), now applied
+[ok] init 00 Init (Sepolia, Gloas layout): b0d3eeecac4973b341b5e0c6833a3d9a608676e6b426afa3a381206b07e8ba24 block Some(22195), now applied
+[ok] attest 00 Attest: the vault's slots 0 and 1 under header(5a4db249, 11824448): e467b6b140fc381ee9400a767394f17ee95c7dcd560429bdaf46f3ce3c2409a6 block Some(22233), now applied
+[ok] instance exists with the recorded id and configuration: "5a4db2492f6d5427b5e6687bddb76bb7e4e94a7067e3c142b06b1a957f3aff79"
+[ok] instance active (committee adopted): applied 2
+[ok] instance applied at least 1 jobs (the daemon follows Sepolia): applied 2, finalized slot 11824448
+[ok] attestation: the verdict computed natively on the record equals eth_getProof's values; the transaction applied with an event (its content not compared): block 12365129 "0xdda7d08da7c5c824494e1a9b0d310598f88145e2e5f8a8de661c4726eaf93738": [String("0x09b3b7293c83bc0a810db542c9b91af758a014a5e3778758d4857a9254bc71e7"), String("0x0000000000000000000000000000000000000000000000000000000000000002")]
+verify: 15 of 15 checks match
+[ok] the instance's finalized header (slot 11824448) is publicnode's canonical block 0x7862f04d12dacaf6c3e6cba7226d80b3d9510945c6a06fdd2d2fd0ab1588f944
+== 2026-12-18T22:58:20Z run-021 verify exit 0 (STATE/verify.json)
+{"record": "~/ferrata-v041/wt-testnet041/e2e/runs/testnet041-1", "stages": 3, "sessions": 1, "finality": {"not final yet": 17}, "scrubbed_files": 5}
+== 2026-12-18T22:58:20Z run-021 record ~/ferrata-v041/wt-testnet041/e2e/runs/testnet041-1 (scrubbed, checked: scrub.txt)
+== 2026-12-18T22:58:20Z run-021 tmux started tmux session t041-run021-updater: 84 sessions, one every 120 min, each at most 80 min
+== 2026-12-18T22:58:20Z run-021 tmux started tmux session t041-run021-recheck: recheck-final every 120 min (read-only)
+== 2026-12-18T22:58:20Z run-021 day one done; the sessions run in tmux session t041-run021-updater, recheck-final in t041-run021-recheck (run-021.sh status https://testnet.lez.logos.co; stop: run-021.sh stop https://testnet.lez.logos.co)
+== 2026-12-18T22:58:20Z run-021 loop slot 1 of 84 (slots every 120 min from 2026-12-18T21:49:14Z)

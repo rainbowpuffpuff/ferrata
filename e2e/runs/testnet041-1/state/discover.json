@@ -1,6 +1,6 @@
 {
  "url": "https://testnet.lez.logos.co",
- "read_utc": "2026-12-18T21:46:39Z",
+ "read_utc": "2026-12-18T22:58:10Z",
  "checkHealth": {
   "jsonrpc": "2.0",
   "id": 1,
@@ -9,13 +9,13 @@
  "getLastBlockId": {
   "jsonrpc": "2.0",
   "id": 1,
-  "result": 22230
+  "result": 22289
  },
  "getFeeState": {
   "jsonrpc": "2.0",
   "id": 1,
   "result": {
-   "height": 22230,
+   "height": 22289,
    "base_fee_exec": 8,
    "base_fee_stor": 8,
    "next_base_fee_exec_floor": 8,
@@ -57,24 +57,24 @@
   "id": 1,
   "result": {
    "state": "online",
-   "height": 22230,
+   "height": 22289,
    "isOurTurn": false
   }
  },
  "blocks": {
-  "22200": {
-   "block_id": 22200,
-   "hash": "75bd2270b29348ea2e58522adb169fdbc579d605d7b45a460862019a39c2ba41",
-   "timestamp": 1797628175741,
+  "22259": {
+   "block_id": 22259,
+   "hash": "a58d14dc6e826b713642b98a8ed08865cc5a233fa56cb79c5ea756972ea5fb3f",
+   "timestamp": 1797632375742,
    "bedrock_status": "Pending",
-   "bytes": 25941
+   "bytes": 1377
   },
-  "22230": {
-   "block_id": 22230,
-   "hash": "fb3da893ce23616b9be3a62e3c78826c68e4bf6d919f62375b56ae7df14a9294",
-   "timestamp": 1797630275942,
+  "22289": {
+   "block_id": 22289,
+   "hash": "3a047979a2e67132660a2929a3fec5a2316b14bb80e15820ab378c46f02b8822",
+   "timestamp": 1797634655929,
    "bedrock_status": "Pending",
-   "bytes": 1295
+   "bytes": 724
   }
  },
  "v04_probe": {
@@ -98,9 +98,9 @@
  },
  "follower_genesis": "LEZ v0.4.1's pre-genesis state in the zone of channel 0404040404040404040404040404040404040404040404040404040404040404",
  "clock": {
-  "head_block_ms": 1797630275942,
-  "this_machine_ms": 1797630405416,
-  "behind_s": 129.5,
-  "mean_block_s": 70.01
+  "head_block_ms": 1797634655929,
+  "this_machine_ms": 1797634696999,
+  "behind_s": 41.1,
+  "mean_block_s": 76.01
  }
 }

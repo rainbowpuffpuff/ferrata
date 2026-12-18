@@ -87,8 +87,8 @@
    "balance": "1309711488",
    "nonce": "7"
   },
-  "followed": 22234,
-  "head": 22234,
+  "followed": 22289,
+  "head": 22289,
   "instance": {
    "account": "5DWMPoEQZWvjJLRgyEmyppNsoemsEdL6wghJhJ3sZZYw",
    "active": true,
@@ -164,8 +164,8 @@
     }
    ]
   },
-  "read_utc": "2026-12-18T21:49:13Z",
+  "read_utc": "2026-12-18T22:58:19Z",
   "rpc": "https://testnet.lez.logos.co"
  },
- "verified_utc": "2026-12-18T21:49:14Z"
+ "verified_utc": "2026-12-18T22:58:20Z"
 }

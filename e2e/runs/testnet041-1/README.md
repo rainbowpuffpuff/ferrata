@@ -1,6 +1,6 @@
 # testnet041-1: RFP-021's deployment on LEZ's public testnet (LEZ v0.4.1), in follow-head mode
 
-Written by `lez/testnet04/run-021.sh` (`record021.py`) at 2026-12-18T21:49:14Z; every figure below is from the files of this directory. **Follow-head mode** (the owner's decision: the testnet's Bedrock finality lags about 7.8 h): every transaction counted as settled once it was in a block at the sequencer's head (`settled_on: head`), and `run-021.sh recheck-final` read each one's block again later (`state/finality.tsv`, `final` in each result).
+Written by `lez/testnet04/run-021.sh` (`record021.py`) at 2026-12-18T22:59:47Z; every figure below is from the files of this directory. **Follow-head mode** (the owner's decision: the testnet's Bedrock finality lags about 7.8 h): every transaction counted as settled once it was in a block at the sequencer's head (`settled_on: head`), and `run-021.sh recheck-final` read each one's block again later (`state/finality.tsv`, `final` in each result).
 
 | | |
 |---|---|
@@ -12,12 +12,13 @@ Written by `lez/testnet04/run-021.sh` (`record021.py`) at 2026-12-18T21:49:14Z; 
 | attestation program | `A7KT5gkKjUo37xeBXoTntJNEducMDCgYBFsz7U8mcXLj` |
 | Sepolia instance | `5a4db2492f6d5427b5e6687bddb76bb7e4e94a7067e3c142b06b1a957f3aff79`, from checkpoint `7862f04d12dacaf6c3e6cba7226d80b3d9510945c6a06fdd2d2fd0ab1588f944` (slot 11824448) |
 | newest finalized slot | 11,824,448 (`state/sessions.tsv`, session ended 2026-12-18T21:46:39Z) |
-| first and last event | 2026-12-18T20:46:00Z to 2026-12-18T21:49:14Z (`state/run021-events.tsv`) |
+| first and last event | 2026-12-18T20:46:00Z to 2026-12-18T22:58:20Z (`state/run021-events.tsv`) |
 
 ## What ran and where
 
 - **Network:** https://testnet.lez.logos.co, LEZ's public testnet (LEZ v0.4.1).
-- **Tools:** frozen into the run's kit at 2026-12-18T20:46:00Z from commit `7d1b455ba2bef235f3b87b05e3a17fc938074fe7` (0 uncommitted paths): ferrata-day1 sha256 `0b922452795b13d285621dff051267e6519f5e51d1dc1f457140046f9c99a915`, ferrata-updater sha256 `70d071c5bf53d22d7829ec172f1e2f795d2905633b7807120d10af21dbc3636d`, RISC Zero's risc0-r0vm 3.1.0 (`tools.sha256`, `kit/SOURCE`). Built against LEZ v0.4.1.
+- **Tools:** frozen into the run's kit at 2026-12-18T22:57:37Z from commit `99e029cb8306aa3d28763560836b017455e37e29` (0 uncommitted paths): ferrata-day1 sha256 `f47f22caee46f1aa3c1ca61198a98eded1c61ed059541a6b1ab853c7af9b0c99`, ferrata-updater sha256 `b8bd1185b2a415c3c029c43f12c3b7bc1bc1fa6e5d1ecc745de53149b2452fb3`, RISC Zero's risc0-r0vm 3.1.0 (`tools.sha256`, `kit/SOURCE`). Built against LEZ v0.4.1.
+- **Kits:** the kit was frozen 2 times (`state/run021-events.tsv`, events `kit`): at 2026-12-18T20:46:00Z from commit `7d1b455b` (ferrata-day1 `0b922452795b13d2…`, ferrata-updater `70d071c5bf53d22d…`; set aside as `STATE/kit-7d1b455b-20261218T225735Z`); at 2026-12-18T22:57:37Z from commit `99e029cb`. Each transaction was made with the kit frozen last before it (the kit's tools and scripts are stopped and replaced only between sessions).
 - **Command:** `lez/testnet04/run-021.sh start https://testnet.lez.logos.co`, first at 2026-12-18T20:46:00Z (`state/run021-events.tsv`; the run's settings: `kit/run021.env`).
 - **Where:** one PC, one updater daemon, one daemon key. The daemon ran in sessions (`run-021.sh sessions`, tmux session `t041-run021-updater`): 84 sessions, one every 120 min, each at most 80 min. Beside it, `run-021.sh recheck-loop` (tmux session `t041-run021-recheck`) ran recheck-final every 120 min (`kit/run021.env`).
 - **Sources:** Sepolia's beacon chain through Lodestar's light-client API (ChainSafe), publicnode confirming each finalized header (`min_agreeing = 2`); Sepolia's execution state through public `eth_getProof` APIs (`state/fetch/requests.tsv`). Every request without a personal detail (a generic User-Agent).
@@ -37,7 +38,7 @@ Written by `lez/testnet04/run-021.sh` (`record021.py`) at 2026-12-18T21:49:14Z; 
   - https://ethereum-sepolia-beacon-api.publicnode.com: root `0x7862f04d12dacaf6c3e6cba7226d80b3d9510945c6a06fdd2d2fd0ab1588f944`, finalized slot 11,824,448
   - https://beacon.sepolia.ethpandaops.io: root `0x7862f04d12dacaf6c3e6cba7226d80b3d9510945c6a06fdd2d2fd0ab1588f944`, finalized slot 11,824,448
 - Weak-subjectivity bound: the checkpoint is usable until 2027-01-03T13:40:48Z (3532 epochs).
-- At the last verify (2026-12-18T21:49:14Z): active yes, 2 updates applied, finalized slot 11,824,448.
+- At the last verify (2026-12-18T22:58:20Z): active yes, 2 updates applied, finalized slot 11,824,448.
 
 ## Stages
 
@@ -53,7 +54,7 @@ Written by `lez/testnet04/run-021.sh` (`record021.py`) at 2026-12-18T21:49:14Z; 
 - Its slots (FerrataVault: slot 0 the deposit root, slot 1 the leaf count), as `eth_getProof` served them and the program's own function verified them before signing:
   - slot `0x0000000000000000000000000000000000000000000000000000000000000000`: `0x9b3b7293c83bc0a810db542c9b91af758a014a5e3778758d4857a9254bc71e7`
   - slot `0x0000000000000000000000000000000000000000000000000000000000000001`: `0x2`
-- Transaction `e467b6b140fc381ee9400a767394f17ee95c7dcd560429bdaf46f3ce3c2409a6`, block 22,233, applied; recheck-final: not read yet.
+- Transaction `e467b6b140fc381ee9400a767394f17ee95c7dcd560429bdaf46f3ce3c2409a6`, block 22,233, applied; recheck-final: Pending.
 
 ## The daemon's sessions
 
@@ -69,23 +70,23 @@ Written by `lez/testnet04/run-021.sh` (`record021.py`) at 2026-12-18T21:49:14Z; 
 
 | # | account | transaction | tx id | block | bytes | gas limit | exec gas | fee | max fee | seconds | finality |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | payer | deploy program: WriteSegment 7 of 7 (18936 bytes) | `184ce8b590b9e0b71fa9124f9738d261cef4316caf936beab79dfabbb088dd44` | 22,180 | 19,661 | 2,000,000 | 0 | 157,288 | 100,000,000 | 83 | not read yet |
-| 2 | payer | deploy program: WriteSegment 6 of 7 (98304 bytes) | `6a759a7eb96678c5d5e0703234187b437b94535cf18b95cf64057892758ea524` | 22,182 | 99,028 | 2,000,000 | 18,942 | 943,760 | 100,000,000 | 322 | not read yet |
-| 3 | payer | deploy program: WriteSegment 5 of 7 (98304 bytes) | `80987d7eec7169f2527fcd28caf0918bb530686e8b917af93e2475127786b455` | 22,184 | 99,028 | 2,000,000 | 98,342 | 1,578,960 | 100,000,000 | 480 | not read yet |
-| 4 | payer | deploy program: WriteSegment 4 of 7 (98304 bytes) | `0bad49a44e493d51249a64bcb12fe4d0e22bf4fff89967d4ccdd77e92d78db70` | 22,186 | 99,028 | 2,000,000 | 98,342 | 1,578,960 | 100,000,000 | 527 | not read yet |
-| 5 | payer | deploy program: WriteSegment 3 of 7 (98304 bytes) | `a9fd8c96436255334d44268be011a9b25da39f4ad3f3104212133013f28a0286` | 22,187 | 99,028 | 2,000,000 | 98,342 | 1,578,960 | 100,000,000 | 629 | not read yet |
-| 6 | payer | deploy program: WriteSegment 2 of 7 (98304 bytes) | `dfcb1e8c300c0e383e12daefa3154562c11a4844196ceb226fcbcbb96f500311` | 22,189 | 99,028 | 2,000,000 | 98,342 | 1,578,960 | 100,000,000 | 727 | not read yet |
-| 7 | payer | deploy program: WriteSegment 1 of 7 (98304 bytes) | `4e20c577b5d72cebf4428124606da8ff9fef0c341d7669074748899e78f55682` | 22,190 | 99,028 | 2,000,000 | 98,342 | 1,578,960 | 100,000,000 | 854 | not read yet |
-| 8 | payer | deploy program: CreateHeader (immutable) at A7KT5gkKjUo37xeBXoTntJNEducMDCgYBFsz7U8mcXLj | `58d93e0c05f07d56ca396b25059859699563f77c413884300d33cd0938aa9806` | 22,192 | 720 | 2,000,000 | 608,994 | 4,877,712 | 100,000,000 | 986 | not read yet |
-| 9 | payer | Init (Sepolia, Gloas layout) | `b0d3eeecac4973b341b5e0c6833a3d9a608676e6b426afa3a381206b07e8ba24` | 22,195 | 1,742 | 4,800,000 | 117,636 | 955,024 | 100,000,000 | 98 | not read yet |
-| 10 | daemon | sepolia init adopt 1/2 | `78608c98ce9b7801514b0ba66f4b51015d321d67dc854ae7daaec417af3588e1` | 22,196 | 25,055 | 4,800,000 | 3,396,726 | 27,374,248 | 100,000,000 | 41.5 | not read yet |
-| 11 | daemon | sepolia init adopt 2/2 | `882740e1a6df46240b163562010259a5db8915e9104a15ddf4a9b4dacb3ba2d0` | 22,200 | 25,152 | 4,800,000 | 3,481,335 | 28,051,896 | 100,000,000 | 67.4 | not read yet |
-| 12 | daemon | sepolia fin 11821056 Open | `c8624a022acc34b52e6dfbd5e760c8d766660a2753bdab066d0963067435b2bc` | 22,221 | 15,846 | 4,800,000 | 2,962,487 | 23,826,664 | 100,000,000 | 61.6 | not read yet |
-| 13 | daemon | sepolia fin 11821056 Miller | `2a551d8b47a7a1f035d183ea0bed72ab04d0f7de33d392a8c90198205aea183f` | 22,225 | 441 | 4,800,000 | 3,309,537 | 26,479,824 | 100,000,000 | 32.1 | not read yet |
-| 14 | daemon | sepolia fin 11821056 adopt 1/2 | `80a37bbc2e1e49cccdb3a3097b261097935456e22c74382dfa264101b14069b9` | 22,226 | 25,022 | 4,800,000 | 3,408,091 | 27,464,904 | 100,000,000 | 112.7 | not read yet |
-| 15 | daemon | sepolia fin 11821056 adopt 2/2 | `0190fdcf8dcdab15db669aa632b1764f376430575e224a9c8273198d52f87dd8` | 22,228 | 25,022 | 4,800,000 | 3,415,283 | 27,522,440 | 100,000,000 | 56.8 | not read yet |
-| 16 | daemon | sepolia fin 11821056 Finish | `7b3ec3747ee9b46e00e3ef88fa6f15a98c2f77b0757882fd4944f8c37072c6d1` | 22,230 | 506 | 4,800,000 | 3,695,561 | 29,568,536 | 100,000,000 | 86.7 | not read yet |
-| 17 | payer | Attest: the vault's slots 0 and 1 under header(5a4db249, 11824448) | `e467b6b140fc381ee9400a767394f17ee95c7dcd560429bdaf46f3ce3c2409a6` | 22,233 | 6,606 | 2,000,000 | 260,921 | 2,140,216 | 100,000,000 | 142 | not read yet |
+| 1 | payer | deploy program: WriteSegment 7 of 7 (18936 bytes) | `184ce8b590b9e0b71fa9124f9738d261cef4316caf936beab79dfabbb088dd44` | 22,180 | 19,661 | 2,000,000 | 0 | 157,288 | 100,000,000 | 83 | Pending |
+| 2 | payer | deploy program: WriteSegment 6 of 7 (98304 bytes) | `6a759a7eb96678c5d5e0703234187b437b94535cf18b95cf64057892758ea524` | 22,182 | 99,028 | 2,000,000 | 18,942 | 943,760 | 100,000,000 | 322 | Pending |
+| 3 | payer | deploy program: WriteSegment 5 of 7 (98304 bytes) | `80987d7eec7169f2527fcd28caf0918bb530686e8b917af93e2475127786b455` | 22,184 | 99,028 | 2,000,000 | 98,342 | 1,578,960 | 100,000,000 | 480 | Pending |
+| 4 | payer | deploy program: WriteSegment 4 of 7 (98304 bytes) | `0bad49a44e493d51249a64bcb12fe4d0e22bf4fff89967d4ccdd77e92d78db70` | 22,186 | 99,028 | 2,000,000 | 98,342 | 1,578,960 | 100,000,000 | 527 | Pending |
+| 5 | payer | deploy program: WriteSegment 3 of 7 (98304 bytes) | `a9fd8c96436255334d44268be011a9b25da39f4ad3f3104212133013f28a0286` | 22,187 | 99,028 | 2,000,000 | 98,342 | 1,578,960 | 100,000,000 | 629 | Pending |
+| 6 | payer | deploy program: WriteSegment 2 of 7 (98304 bytes) | `dfcb1e8c300c0e383e12daefa3154562c11a4844196ceb226fcbcbb96f500311` | 22,189 | 99,028 | 2,000,000 | 98,342 | 1,578,960 | 100,000,000 | 727 | Pending |
+| 7 | payer | deploy program: WriteSegment 1 of 7 (98304 bytes) | `4e20c577b5d72cebf4428124606da8ff9fef0c341d7669074748899e78f55682` | 22,190 | 99,028 | 2,000,000 | 98,342 | 1,578,960 | 100,000,000 | 854 | Pending |
+| 8 | payer | deploy program: CreateHeader (immutable) at A7KT5gkKjUo37xeBXoTntJNEducMDCgYBFsz7U8mcXLj | `58d93e0c05f07d56ca396b25059859699563f77c413884300d33cd0938aa9806` | 22,192 | 720 | 2,000,000 | 608,994 | 4,877,712 | 100,000,000 | 986 | Pending |
+| 9 | payer | Init (Sepolia, Gloas layout) | `b0d3eeecac4973b341b5e0c6833a3d9a608676e6b426afa3a381206b07e8ba24` | 22,195 | 1,742 | 4,800,000 | 117,636 | 955,024 | 100,000,000 | 98 | Pending |
+| 10 | daemon | sepolia init adopt 1/2 | `78608c98ce9b7801514b0ba66f4b51015d321d67dc854ae7daaec417af3588e1` | 22,196 | 25,055 | 4,800,000 | 3,396,726 | 27,374,248 | 100,000,000 | 41.5 | Pending |
+| 11 | daemon | sepolia init adopt 2/2 | `882740e1a6df46240b163562010259a5db8915e9104a15ddf4a9b4dacb3ba2d0` | 22,200 | 25,152 | 4,800,000 | 3,481,335 | 28,051,896 | 100,000,000 | 67.4 | Pending |
+| 12 | daemon | sepolia fin 11821056 Open | `c8624a022acc34b52e6dfbd5e760c8d766660a2753bdab066d0963067435b2bc` | 22,221 | 15,846 | 4,800,000 | 2,962,487 | 23,826,664 | 100,000,000 | 61.6 | Pending |
+| 13 | daemon | sepolia fin 11821056 Miller | `2a551d8b47a7a1f035d183ea0bed72ab04d0f7de33d392a8c90198205aea183f` | 22,225 | 441 | 4,800,000 | 3,309,537 | 26,479,824 | 100,000,000 | 32.1 | Pending |
+| 14 | daemon | sepolia fin 11821056 adopt 1/2 | `80a37bbc2e1e49cccdb3a3097b261097935456e22c74382dfa264101b14069b9` | 22,226 | 25,022 | 4,800,000 | 3,408,091 | 27,464,904 | 100,000,000 | 112.7 | Pending |
+| 15 | daemon | sepolia fin 11821056 adopt 2/2 | `0190fdcf8dcdab15db669aa632b1764f376430575e224a9c8273198d52f87dd8` | 22,228 | 25,022 | 4,800,000 | 3,415,283 | 27,522,440 | 100,000,000 | 56.8 | Pending |
+| 16 | daemon | sepolia fin 11821056 Finish | `7b3ec3747ee9b46e00e3ef88fa6f15a98c2f77b0757882fd4944f8c37072c6d1` | 22,230 | 506 | 4,800,000 | 3,695,561 | 29,568,536 | 100,000,000 | 86.7 | Pending |
+| 17 | payer | Attest: the vault's slots 0 and 1 under header(5a4db249, 11824448) | `e467b6b140fc381ee9400a767394f17ee95c7dcd560429bdaf46f3ce3c2409a6` | 22,233 | 6,606 | 2,000,000 | 260,921 | 2,140,216 | 100,000,000 | 142 | Pending |
 
 ## Timings
 
@@ -110,13 +111,21 @@ Written by `lez/testnet04/run-021.sh` (`record021.py`) at 2026-12-18T21:49:14Z; 
 - The daemon key: 190,288,512 in all over 7 transactions; Adopt part 4 × (mean 27,603,372), Finish 1 × (mean 29,568,536), Miller 1 × (mean 26,479,824), Open 1 × (mean 23,826,664).
 - Base fees seen (execution, storage): 8/8.
 - The largest maximum fee any transaction declared: 100,000,000 (the run's cap: 100,000,000).
-- Balances: first read 2026-12-18T20:47:08Z: payer 500,000,000, daemon key 1,500,000,000; last read 2026-12-18T21:22:45Z: payer 485,171,416, daemon key 1,444,573,856 (`state/balances.jsonl`).
+- Balances: first read 2026-12-18T20:47:08Z: payer 500,000,000, daemon key 1,500,000,000; last read 2026-12-18T22:58:02Z: payer 483,031,200, daemon key 1,309,711,488 (`state/balances.jsonl`).
 
 ## Finality, read again later
 
-Not read yet: `lez/testnet04/run-021.sh recheck-final URL` (read-only), about 8 h after the last transaction.
+`recheck-final` at 2026-12-18T22:49:33Z: 17 not final yet of 17 recorded transactions (`state/finality.tsv`).
 
 **The follow-head note.** In follow-head mode a transaction counts as settled once a block at the sequencer's head holds it; Bedrock finalizes that block about 7.8 h later on this network. Until then a sequencer could still replace the block. So every figure above that says applied means applied at the head, and the finality column (`recheck-final`) is the second look: Finalized in the same block, not final yet, or moved.
+
+## Head rewinds
+
+None recorded by the followers (`rewinds.tsv`).
+
+The operator's notes on this run (`state/run021-notes.md`):
+- 18 December 2026: a head rewind in the first session, and a manual re-seed of the daemon's follower
+- 18 December 2026, 22:57Z: the run moved to the fixed kit, between sessions
 
 ## What is real and what is a stand-in
 

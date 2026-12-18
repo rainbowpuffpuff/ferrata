@@ -4,8 +4,8 @@
     "balance": "1309711488",
     "nonce": "7"
   },
-  "followed": 22230,
-  "head": 22230,
+  "followed": 22289,
+  "head": 22289,
   "instance": {
     "account": "5DWMPoEQZWvjJLRgyEmyppNsoemsEdL6wghJhJ3sZZYw",
     "active": true,
@@ -20,8 +20,8 @@
   },
   "payer": {
     "account": "Ho1McxQwpzGqMGeEtZPb2dFBvEMUae7qyvynNNt5VReR",
-    "balance": "485171416",
-    "nonce": "9"
+    "balance": "483031200",
+    "nonce": "10"
   },
   "program": {
     "binary": {
@@ -81,6 +81,6 @@
       }
     ]
   },
-  "read_utc": "2026-12-18T21:46:46Z",
+  "read_utc": "2026-12-18T22:58:17Z",
   "rpc": "https://testnet.lez.logos.co"
 }

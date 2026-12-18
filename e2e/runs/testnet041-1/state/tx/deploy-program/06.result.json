@@ -4,6 +4,14 @@
   "events": 0,
   "exit_code": null,
   "fee_base": "1578960",
+  "final": {
+    "block_hash_now": "c3676c782d410712a30adae19920b9f3f3d50cfa90e700b267a6bde10ca83f25",
+    "block_now": 22190,
+    "checked_utc": "2026-12-18T22:49:23Z",
+    "finalized": false,
+    "same_block": true,
+    "status": "Pending"
+  },
   "gas_exec": 98342,
   "gas_stor": 99028,
   "hash": "4e20c577b5d72cebf4428124606da8ff9fef0c341d7669074748899e78f55682",
