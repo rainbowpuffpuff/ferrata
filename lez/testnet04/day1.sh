@@ -638,7 +638,13 @@ daemon_session() { # day1.sh daemon-session URL [MIN]: one bounded session (the 
     if finished_since "$manifest" "$rows0"; then applied=yes; result="applied"; break; fi
     [ $(( $(date +%s) - t0 )) -lt $(( minutes * 60 )) ] || { result="no-update-in-${minutes}-min"; break; }
   done
-  slot1="$(health_field finalized_slot)"; period="$(health_field period)"
+  # /health's finalized_slot is the instance as a round read it before it sent: the round that applied the Finish still
+  # shows the slot before it. The next round (poll_secs later, 12 s) reads the instance again: up to 60 s for it
+  slot1="$(health_field finalized_slot)"
+  if [ "$applied" = yes ]; then
+    for _ in $(seq 1 12); do [ -n "$slot1" ] && [ "$slot1" != "${slot0:-}" ] && break; sleep 5; slot1="$(health_field finalized_slot)"; done
+  fi
+  period="$(health_field period)"
   # A round in hand may be settling a transaction (in follow-head mode up to 90 min): it is given 30 min to finish
   FERRATA_DAY1_STOP_SECONDS="${FERRATA_DAY1_STOP_SECONDS:-1800}" daemon_stop
   rows1="$(manifest_rows "$manifest")"
