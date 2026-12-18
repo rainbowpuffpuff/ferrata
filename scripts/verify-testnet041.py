@@ -428,6 +428,9 @@ class Eth:
     def word(self, to: str, sig: str, *args, need=2) -> str:
         data = "0x" + selector(sig) + "".join(VS.enc_word(a) for a in args)
         v, _ = self.call(to, data, need=need)
+        if not isinstance(v, str) or len(v) < 66:
+            # an empty answer: no code at `to`, or no such function there
+            raise Fail(f"{to}.{sig}: no 32-byte answer ({str(v)[:20]!r}): no contract there, or not this function")
         return v
 
 
