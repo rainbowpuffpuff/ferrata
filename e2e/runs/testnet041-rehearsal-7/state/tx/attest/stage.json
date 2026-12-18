@@ -1,0 +1,67 @@
+{
+  "fee_state": [
+    8,
+    8
+  ],
+  "first_nonce": "9",
+  "info": {
+    "block_hash": "0xda3293b638b6b44ccc84e378c04b065d3c1d0aaca8c212f35a9cdb749e96b6cc",
+    "eth_getProof": {
+      "address": "0x19499061cec0bac2a3e1869ba5ae6b403aa82787",
+      "balance": "0x39121f75ac000",
+      "code_hash": "0x4331059da300ee88a6c206c593cd9752abfc72db9196e1f17b43d5fd941dde8b",
+      "nonce": "0x1",
+      "slots": [
+        {
+          "slot": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "value": "0x9b3b7293c83bc0a810db542c9b91af758a014a5e3778758d4857a9254bc71e7"
+        },
+        {
+          "slot": "0x0000000000000000000000000000000000000000000000000000000000000001",
+          "value": "0x2"
+        }
+      ],
+      "storage_hash": "0xf9b7ebbad9adf16366588a80a76ef412c331bfbcb9926abe42d20cdfcfb06a6f"
+    },
+    "record_slot": 11824640,
+    "verdict": {
+      "block_hash": "0xda3293b638b6b44ccc84e378c04b065d3c1d0aaca8c212f35a9cdb749e96b6cc",
+      "block_number": 12365308,
+      "chain_id": 11155111,
+      "event_data": "6bc629c20d7f81f74d1712fab15fea05dfed03a4ae9982f81d9e0db9b76fe8a8a736aa0000000000fcadbc000000000087ea80dce25083c40a7c4f2664473b2ecd7830aea34ef1eb969cbb3e8d487f6d7be8babdf6ba63dbfccad316576d65d08177e22af909d7d909cbffb0127aae21ad7afd61596ee2803f716fbda6738000719faa9defec31c5398326350d8df9f8",
+      "hops": 0,
+      "instance_id": "6bc629c20d7f81f74d1712fab15fea05dfed03a4ae9982f81d9e0db9b76fe8a8",
+      "slot": 11824640,
+      "statements": [
+        {
+          "fact": {
+            "account": "0x19499061cec0bac2a3e1869ba5ae6b403aa82787",
+            "balance": "0x00000000000000000000000000000000000000000000000000039121f75ac000",
+            "code_hash": "0x4331059da300ee88a6c206c593cd9752abfc72db9196e1f17b43d5fd941dde8b",
+            "nonce": 1,
+            "storage_root": "0xf9b7ebbad9adf16366588a80a76ef412c331bfbcb9926abe42d20cdfcfb06a6f"
+          },
+          "id": "0x87ea80dce25083c40a7c4f2664473b2ecd7830aea34ef1eb969cbb3e8d487f6d"
+        },
+        {
+          "fact": {
+            "slot": "0x0000000000000000000000000000000000000000000000000000000000000000",
+            "storage": "0x19499061cec0bac2a3e1869ba5ae6b403aa82787",
+            "value": "0x09b3b7293c83bc0a810db542c9b91af758a014a5e3778758d4857a9254bc71e7"
+          },
+          "id": "0x7be8babdf6ba63dbfccad316576d65d08177e22af909d7d909cbffb0127aae21"
+        },
+        {
+          "fact": {
+            "slot": "0x0000000000000000000000000000000000000000000000000000000000000001",
+            "storage": "0x19499061cec0bac2a3e1869ba5ae6b403aa82787",
+            "value": "0x0000000000000000000000000000000000000000000000000000000000000002"
+          },
+          "id": "0xad7afd61596ee2803f716fbda6738000719faa9defec31c5398326350d8df9f8"
+        }
+      ]
+    }
+  },
+  "payer": "AzieZHWTYnLU5mH4SFQ6uDGJz1UTo6eZno17iQ5fVmSc",
+  "stage": "attest"
+}

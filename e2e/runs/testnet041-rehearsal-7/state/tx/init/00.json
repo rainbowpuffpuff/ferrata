@@ -1,0 +1,14 @@
+{
+  "bytes": 1742,
+  "gas_limit": 4800000,
+  "hash": "61ab6aad88d85c453598570f54375cd1d61da049ab5663ca2640b1479e44288b",
+  "label": "Init (Sepolia, Gloas layout)",
+  "max_fee": "100000000",
+  "signed_utc": "2026-12-18T21:48:13Z",
+  "signers": [
+    {
+      "account": "AzieZHWTYnLU5mH4SFQ6uDGJz1UTo6eZno17iQ5fVmSc",
+      "nonce": "8"
+    }
+  ]
+}
