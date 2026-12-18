@@ -1,0 +1,18 @@
+{
+ "what": "LEZ v0.4.1's getProgramIds (34782113, lez/sequencer/actors/rpc_server/src/actor/service.rs: only the privacy-preserving circuit's id, a TODO there): the id computed with r0vm 3.1.0 (--id) from LEZ v0.4.1's own artifact, artifacts/lee/privacy_preserving_circuit/privacy_preserving_circuit.bin (sha256 7c6fdebb140a4af30fdcab9c2234886360e088d93a840747cceb54bd8dcbdcae); discover compares a network's getProgramIds with program_ids (v0.4.0's and rc3's circuits have other ids)",
+ "tag": "v0.4.1",
+ "commit": "347821138182b9daf09b5a8472ef003d959f51b2",
+ "program_ids": {
+  "privacy_preserving_circuit": [
+   3006361557,
+   3674574309,
+   2793836426,
+   3600059573,
+   513860796,
+   272061056,
+   4194245156,
+   1499793808
+  ]
+ },
+ "privacy_preserving_circuit_id_hex": "d56f31b3e58d05db8a8f86a6b58c94d6bce4a01e80523710241afff990096559"
+}

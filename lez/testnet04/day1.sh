@@ -72,6 +72,9 @@ elif [ "${FERRATA_LEZ_TAG:-}" = v0.4.1 ]; then
   BRIDGE_SHA256="7d07e586dbd5c968c94790e3809533b10e4a486da7068554d133043d80b2c031"
   BRIDGE_IMAGE="b6cafbf73b35965c3ff2af9a285db1e060c11a91858d785ccb56b2ab11d76c3c"
 fi
+# What discover compares getProgramIds with: the tag's own answer (rc3's, or v0.4.1's computed from its circuit artifact)
+REFERENCE="$HERE/reference-rc3.json"
+if [ "${FERRATA_LEZ_TAG:-}" = v0.4.1 ]; then REFERENCE="$HERE/reference-v0.4.1.json"; fi
 FETCH_PY="$REPO/lez-v03/scripts/fetch.py"               # public beacon and execution APIs, generic User-Agent
 T04="${FERRATA_DAY1_HOME:-$BESIDE/tmp/testnet04}"           # the day-one kit's own folder (tests use one of theirs)
 TOOL_DIR="${FERRATA_DAY1_BIN:-$T04/bin}"
@@ -143,9 +146,9 @@ retry() { # retry LABEL COMMAND...: a stage that fails is tried again (the endpo
 discover() {
   say "discover $URL"
   local rc=0
-  python3 -I - "$URL" "$UA" "$STATE/discover.json" "${FERRATA_DAY1_NODE:-}" "$HERE/reference-rc3.json" <<'EOF' || rc=$?
+  python3 -I - "$URL" "$UA" "$STATE/discover.json" "${FERRATA_DAY1_NODE:-}" "$REFERENCE" "${FERRATA_LEZ_TAG:-}" <<'EOF' || rc=$?
 import base64, json, struct, sys, time, urllib.request, urllib.error
-url, ua, out, node, ref_path = sys.argv[1:6]
+url, ua, out, node, ref_path, tag = sys.argv[1:7]
 STATUS = ["Pending", "Safe", "Finalized"]   # common::block::BedrockStatus (lez/common/src/block.rs:80-84 at rc3)
 def block_fields(r):
     """A block as getBlock serves it: base64 of its borsh (rc1-rc3: the header's block_id u64, prev_block_hash,
@@ -159,6 +162,7 @@ def block_fields(r):
                 "bedrock_status": STATUS[b[-1]] if b[-1] < len(STATUS) else f"tag {b[-1]}", "bytes": len(b)}
     return {"unreadable": repr(r)[:80]}
 def call(method, params=None):
+    time.sleep(0.5)   # a public endpoint: at most two calls a second
     body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params if params is not None else []}).encode()
     req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json", "User-Agent": ua})
     try:
@@ -169,7 +173,9 @@ def call(method, params=None):
     except Exception as e:
         return {"transport_error": str(e)}
 d = {"url": url, "read_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
-for m in ["checkHealth", "getLastBlockId", "getFeeState", "getProgramIds", "getChannelId"]:
+# getZoneId and getSequencerStatus are LEZ v0.4.1's (#1168: every signature is bound to the zone getZoneId serves);
+# an earlier tag answers "method not found".
+for m in ["checkHealth", "getLastBlockId", "getFeeState", "getProgramIds", "getChannelId", "getZoneId", "getSequencerStatus"]:
     d[m] = call(m)
 head = d["getLastBlockId"].get("result")
 blocks = {}
@@ -185,16 +191,28 @@ probe = call("getPublications", [])
 code = (probe.get("error") or {}).get("code")
 d["v04_probe"] = {"method": "getPublications", "answer": probe.get("error") or ("result" if "result" in probe else probe)}
 d["is_v04"] = code != -32601 and "transport_error" not in probe and "http_error" not in probe
+d["zone_id"] = d["getZoneId"].get("result")
+d["is_v041"] = isinstance(d["zone_id"], str) and len(d["zone_id"]) == 64
 progs = d["getProgramIds"].get("result") or {}
 d["cross_zone_programs"] = sorted(k for k in progs if "cross_zone" in k or "bridge_lock" in k or "inbox" in k)
+ref_tag = "none"
 try:
     ref = json.load(open(ref_path))
-    rp = ref.get("program_ids", {})
-    d["builtins_vs_rc3"] = {"same": progs == rp, "only_here": sorted(set(progs) - set(rp)),
-                            "only_rc3": sorted(set(rp) - set(progs)),
-                            "different_ids": sorted(k for k in set(progs) & set(rp) if progs[k] != rp[k])}
+    rp, ref_tag = ref.get("program_ids", {}), ref.get("tag", "?")
+    cmp = {"reference": ref_tag, "same": progs == rp, "only_here": sorted(set(progs) - set(rp)),
+           "only_reference": sorted(set(rp) - set(progs)),
+           "different_ids": sorted(k for k in set(progs) & set(rp) if progs[k] != rp[k])}
+    d["builtins_vs_reference"] = cmp
+    if ref_tag == "v0.4.0-rc3":
+        d["builtins_vs_rc3"] = cmp
 except FileNotFoundError:
-    d["builtins_vs_rc3"] = "no reference"
+    d["builtins_vs_reference"] = "no reference"
+# The follower's genesis: from v0.4.0 (LEZ #1147, no cross-zone programs) LEZ's pre-genesis state, on v0.4.1 in the zone
+# of the channel getChannelId serves (live.rs, Follower::in_channel); FERRATA_FOLLOWER_CROSS_ZONE applies only to the
+# release candidates' builds. Whether it replays is shown by the tool's first read (inspect, sign), which replays
+# every block from genesis.
+d["follower_genesis"] = (f"LEZ {tag}'s pre-genesis state in the zone of channel {d['getChannelId'].get('result')}" if tag == "v0.4.1"
+                         else "LEZ's pre-genesis state" + (" with the cross-zone programs" if d["cross_zone_programs"] else ""))
 ts = [blocks[b]["timestamp"] for b in sorted(blocks) if blocks[b].get("timestamp")]
 if ts:
     d["clock"] = {"head_block_ms": ts[-1], "this_machine_ms": int(time.time() * 1000), "behind_s": round((time.time() * 1000 - ts[-1]) / 1000, 1)}
@@ -213,10 +231,15 @@ print(f"fee state {json.dumps(d['getFeeState'].get('result'))}")
 print(f"channel {d['getChannelId'].get('result')}")
 print(f"programs {len(progs)}: {', '.join(sorted(progs))}")
 print(f"v0.4 network (getPublications known): {d['is_v04']}; cross-zone programs: {d['cross_zone_programs'] or 'none'}")
-print(f"builtin programs against LEZ v0.4.0-rc3's: {json.dumps(d['builtins_vs_rc3'])}")
+print(f"v0.4.1 network (getZoneId known): {d['is_v041']}; zone {d['zone_id']}; sequencer status {json.dumps(d['getSequencerStatus'].get('result', d['getSequencerStatus'].get('error')))}")
+print(f"builtin programs against LEZ {ref_tag}'s: {json.dumps(d['builtins_vs_reference'])}")
+print(f"follower genesis: {d['follower_genesis']}")
 print(f"clock: {json.dumps(d.get('clock'))}")
 print(f"blocks read: {json.dumps(blocks)}")
 if not d["is_v04"]:
+    sys.exit(3)
+if tag == "v0.4.1" and not d["is_v041"]:
+    print("the tools are built for LEZ v0.4.1 (zone-bound signatures) and this endpoint serves no zone id (getZoneId)")
     sys.exit(3)
 EOF
   [ "$rc" = 0 ] || { say "discover: not a v0.4 network, or not readable (exit $rc)"; return "$rc"; }
@@ -256,9 +279,9 @@ plan() {
     tool sign --keys "$KEYS" --state "$P" --store "$P" --stage deploy-bridge --bin "$PROGRAMS/ferrata_bridge.bin" | tee "$P/deploy-bridge.txt"
   fi
   tool sign --keys "$KEYS" --state "$P" --store "$P" --stage init --fetch "$P/fetch" | tee "$P/init.txt"
-  python3 -I - "$P" "$KEYS/accounts.json" "$REPO" <<'EOF' | tee "$STATE/plan.txt"
+  python3 -I - "$P" "$KEYS/accounts.json" "$REPO" "${FERRATA_LEZ_TAG:-}" "${FERRATA_DAY1_SESSION_HOURS:-}" <<'EOF' | tee "$STATE/plan.txt"
 import json, os, sys, glob
-P, accounts, repo = sys.argv[1:4]
+P, accounts, repo, tag, session_hours = sys.argv[1:6]
 acc = json.load(open(accounts))
 rows, total, reserve = [], 0, 0
 fee_state = None
@@ -278,9 +301,22 @@ for stage in ["deploy-program", "deploy-bridge", "init"]:
 # The attestation and the daemon are not signable before the instance exists: their figures are measured elsewhere.
 attest_bytes, attest_gas = 7_599, 276_607            # lez/ATTEST-CLI.md: `slot` (storage gas = transaction bytes)
 upd_gas, upd_bytes = 9_110_000, 3 * 4_000            # lez/updater/README.md: a finality update, three transactions, 9.11M gas
+adopt_gas, adopt_bytes = 6_829_002, 49_960           # a committee handoff's two Adopt parts (lez/lab/results/record/run.tsv, rc1)
+if tag == "v0.4.1":
+    # Measured on LEZ v0.4.1 (e2e/runs/ci-sequencer-attest-v041/records/run.tsv, charged gas): the slot attestation
+    # 284,556 gas and 7,672 B; a finality update's Open, Miller and Finish 2,725,684 + 3,305,354 + 3,723,709 gas and
+    # 12,759 + 441 + 636 B; a period update's two Adopt parts 3,408,091 + 3,415,283 gas, 25,022 B each.
+    attest_bytes, attest_gas = 7_672, 284_556
+    upd_gas, upd_bytes = 9_754_747, 13_836
+    adopt_gas, adopt_bytes = 6_823_374, 50_044
 attest_fee = 2_000_000 * fee_state[0] + 9_000 * fee_state[1]
 per_update = upd_gas * fee_state[0] + upd_bytes * fee_state[1]
+per_handoff = adopt_gas * fee_state[0] + adopt_bytes * fee_state[1]
 per_day = 225 * per_update                           # at most one finality update an epoch (6.4 min): 225 a day
+if session_hours:
+    # A session every SESSION_HOURS hours, as the lab ran (lez/lab: every two hours): one finality update a session,
+    # and Sepolia's committee handoff (a sync-committee period, 8,192 slots of 12 s: 27.3 h) adds its two Adopt parts.
+    per_day = round(24 / float(session_hours)) * per_update + round(per_handoff * 24 / 27.3)
 print("stage           bytes   gas limit   fee at base fees (if the whole limit is used)   max fee   transaction")
 for s, label, b, g, fee, mf in rows:
     print(f"{s:<15} {b:>7} {g:>11} {fee:>16} {mf:>16}   {label}")
@@ -294,6 +330,8 @@ print(f"payer {acc['payer']} (public key {acc['payer_public_key']}): at most {to
       f"fund it with at least {need_payer}")
 print(f"daemon key {acc['daemon']} (public key {acc['daemon_public_key']}): about {per_update} per finality update at these "
       f"base fees, at most {per_day} a day: fund it with at least {need_daemon} for two days")
+if session_hours:
+    print(f"  with a session every {session_hours} h: {per_day} a day, {7 * per_day} a week (a committee handoff adds {per_handoff})")
 print()
 print("How to fund them on a LEZ v0.4 network (lez/testnet04/NOTES.md, Funds): native tokens reach a zone only through its")
 print("bridge's Deposit: at genesis (the network's genesis actions) or from Logos Blockchain: a Channel Deposit of wallet")
