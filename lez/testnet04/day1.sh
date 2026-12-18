@@ -272,6 +272,8 @@ plan() {
   need_tools; check_programs; discover || true
   ensure_keys make
   local P="$STATE/plan"; rm -rf "$P"; mkdir -p "$P"
+  # The scratch starts from the follower discover's inspect saved (a public network's replay from genesis is long)
+  if [ -d "$STATE/ledger" ]; then cp -a --reflink=auto "$STATE/ledger" "$P/ledger"; fi
   fetch_checkpoint "$P/fetch"
   say "signing (not sending) every stage that can be signed now, in a scratch state ($P)"
   tool sign --keys "$KEYS" --state "$P" --store "$P" --stage deploy-program --bin "$PROGRAMS/ferrata_lez.bin" | tee "$P/deploy-program.txt"
