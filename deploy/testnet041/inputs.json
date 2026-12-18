@@ -9,7 +9,8 @@
     "relayer": "0x727d18759b2F120e228275D00a9690450E896cfD",
     "depositor": "0xF09425813074E8B3d8c8C293eA0C7Bdd94C7317f"
   },
-  "bedrockGenesisId": "PLACEHOLDER: the public Logos Blockchain's fork digest (GET /chain/fork on a node of that chain)",
+  "bedrockGenesisId": "0xc0ec1cf209079fa3a82ef0c86c0525c75594e14e7910328b8f9f78fb32996bbf",
+  "_bedrockGenesisId_source": "the fork digest the public Logos Blockchain's node answers (GET /chain/fork), read twice on 2026-12-18 at 15:43:47Z and 15:54:11Z by the node lane (out/node/fork-digest.md): era 1, in force since epoch 17 (2026-12-07T15:10:00Z). Re-read it before the deployment: an era change makes a new digest, and the node's first transaction landing is its working check.",
   "channel": {
     "id": "0x0404040404040404040404040404040404040404040404040404040404040404",
     "keys": [

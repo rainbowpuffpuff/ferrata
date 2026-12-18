@@ -3,9 +3,9 @@
   "checkpointImageIdA": "0x250c31cea8db607a4bb0f130603b3369fde3ffbf1259d59cb53157217e38f34f",
   "checkpointImageIdB": "0x839ee9f3080e5061d351ad2abd60615fd362048254a603f0870f3cae809cc61b",
   "releaseImageId": "0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd",
-  "lezConfigId": "0x49564a63586fe2f3d5d495c9dc73bec9f3535fb6596efc3e38552ae7f00b93d1",
+  "lezConfigId": "0x46b5638123beeb297635810608e3251fccbaa4da4846dec125e3571f9e161cef",
   "lezConfig": {
-    "bedrockGenesisId": "0xe1b67452c280b19f87e6513520f6a76e5fc0f14bf64882a785e7c6c02bd237b4",
+    "bedrockGenesisId": "0xc0ec1cf209079fa3a82ef0c86c0525c75594e14e7910328b8f9f78fb32996bbf",
     "channelId": "0x0404040404040404040404040404040404040404040404040404040404040404",
     "bridgeHeader": "0x2de1cc058aaf9c5c4383463284fb0e53d07fd9246803c6406bcb910e44eef531",
     "bridgeImageId": "0xb6cafbf73b35965c3ff2af9a285db1e060c11a91858d785ccb56b2ab11d76c3c",
@@ -32,10 +32,6 @@
     {
       "what": "channel.configTipHash",
       "text": "the channel's config_tip_hash (GET /channel/0404..04 on a node of that chain)"
-    },
-    {
-      "what": "bedrockGenesisId",
-      "text": "the public Logos Blockchain's fork digest (GET /chain/fork on a node of that chain)"
     },
     {
       "what": "instance.id",

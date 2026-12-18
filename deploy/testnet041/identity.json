@@ -16,7 +16,7 @@
     "postingTimeframe": 900,
     "configTipHash": "0x4682c238568bbce735ccc39143a5463050becbdba3b3177dc4107263ba88ae4c"
   },
-  "bedrockGenesisId": "0xe1b67452c280b19f87e6513520f6a76e5fc0f14bf64882a785e7c6c02bd237b4",
+  "bedrockGenesisId": "0xc0ec1cf209079fa3a82ef0c86c0525c75594e14e7910328b8f9f78fb32996bbf",
   "evmChainId": 11155111,
   "attestation": {
     "account": "0x8757873e914a43cfee870f5057dc0438ba315508ea7d79053bc0cef217c34508",
