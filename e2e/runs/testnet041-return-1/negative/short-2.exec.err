@@ -1,0 +1,5 @@
+
+thread '<unnamed>' panicked at checkpoint/src/main.rs:49:61:
+checkpoint refused: Core(InsufficientSupport { have: 2, need: 3 })
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+Error: Guest panicked: checkpoint refused: Core(InsufficientSupport { have: 2, need: 3 })

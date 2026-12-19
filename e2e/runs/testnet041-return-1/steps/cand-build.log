@@ -1,0 +1,4 @@
+## 2026-12-19T14:29:18Z cand-build start
+2026-12-19T14:29:18Z [cand-build] candidate input built before: adopted (d0feceb72e6e85d1)
+2026-12-19T14:29:18Z [cand-build] candidate: y 22448, newState 0x1455d4a5abde1384ea4d402d7a4a261be47753f5811e9b9419eb4fd9dfcdd5d7, burnRoot 0x5694b8cf100f5bc045bf07479fb92a232ad473808a394dc75c41fa02d5cd2183 (2 burns), input 6784849 B
+2026-12-19T14:29:18Z [cand-build] done

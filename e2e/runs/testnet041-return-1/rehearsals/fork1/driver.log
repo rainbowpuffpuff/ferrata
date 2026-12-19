@@ -1,0 +1,29 @@
+2026-12-19T13:56:23Z driver START $W/out/returnrun/rehearse/fork1.conf (pid 732358, ZONE public, SEND impersonate)
+2026-12-19T13:56:23Z [preflight] vault 0x1f4ee38Caec1e59427137EE36d47540Cb8BE7112: mode 0, delta 39660 s, turnSeconds 900 s, genesisState 0x3fea0750830dc1631de05d25421fe96a53744feef075542ef6fe4f28d4d193d0, finalState 0x3fea0750830dc1631de05d25421fe96a53744feef075542ef6fe4f28d4d193d0, checkpoints 0, beacons 0
+2026-12-19T13:56:23Z [preflight] relayer 0x727d18759b2F120e228275D00a9690450E896cfD: 0.020000000000000000 ETH, nonce 0; ETH escrowed 10020000000000000 wei
+2026-12-19T13:56:23Z [preflight] our node: tip slot 6132381, last irreversible slot 6105373
+2026-12-19T13:56:23Z [preflight] done
+2026-12-19T13:56:23Z [support] T = 22448, LAST = 22484
+2026-12-19T13:56:23Z [support] done
+2026-12-19T13:56:31Z [cand-build] read: 620 blocks, 6780388 bytes, 10 calls (0 refused); 1620 node blocks (slots 6048000..6092600)
+2026-12-19T13:56:31Z [cand-build] candidate: y 22448, newState 0x1455d4a5abde1384ea4d402d7a4a261be47753f5811e9b9419eb4fd9dfcdd5d7, burnRoot 0x5694b8cf100f5bc045bf07479fb92a232ad473808a394dc75c41fa02d5cd2183 (2 burns), input 6784849 B
+2026-12-19T13:56:31Z [cand-build] done
+2026-12-19T13:56:31Z [cand-prove] stopping before cand-prove (STOP_BEFORE)
+2026-12-19T14:28:59Z driver START $W/out/returnrun/rehearse/fork1.conf (pid 793639, ZONE public, SEND impersonate)
+2026-12-19T14:28:59Z [cand-prove] proof $W/out/returnrun/rehearse/fork1/cand/checkpoint-a: finished before; adopted
+2026-12-19T14:28:59Z [cand-prove] done
+2026-12-19T14:29:01Z [cand-check] done
+2026-12-19T14:29:01Z [submit] submit-candidate: sent 0x6c3f972b0624e8a274fd22716168e5e363f6f7470c3470ef779cca022b19939f (impersonated, anvil)
+2026-12-19T14:29:02Z [submit] submit-candidate: 0x6c3f972b0624e8a274fd22716168e5e363f6f7470c3470ef779cca022b19939f in block 12369915 (time 1797690529), status 1, 474857 gas
+2026-12-19T14:29:02Z [submit] candidate submitted at 1797690529 (2026-12-19T14:28:49Z); t 3; W 41460 s; a beacon from 2026-12-20T01:59:49Z on
+2026-12-19T14:29:02Z [submit] done
+2026-12-19T14:29:02Z [release-prep] stopping before release-prep (STOP_BEFORE)
+2026-12-19T14:33:01Z driver START $W/out/returnrun/rehearse/fork1.conf (pid 799034, ZONE public, SEND impersonate)
+2026-12-19T14:33:02Z [release-prep] done
+2026-12-19T14:33:02Z [wait-w] W has passed: chain time 1797732001
+2026-12-19T14:33:02Z [wait-w] done
+2026-12-19T14:33:02Z [beacon] record-beacon: sent 0xbaed3002811a6c6dbdd3908ddd3d05bd4315795267d93494e7dd40227d1c6907 (impersonated, anvil)
+2026-12-19T14:33:02Z [beacon] record-beacon: 0xbaed3002811a6c6dbdd3908ddd3d05bd4315795267d93494e7dd40227d1c6907 in block 12369917 (time 1797732001), status 1, 77828 gas
+2026-12-19T14:33:02Z [beacon] beacon 1 at 1797732001 (2026-12-20T02:00:01Z), nonce 0xa617fdaa78a32f72a61ec0472db4108781ad98c2d5410955a016eef64c5e3c0b
+2026-12-19T14:33:02Z [beacon] done
+2026-12-19T14:33:02Z [echo] stopping before echo (STOP_BEFORE)
