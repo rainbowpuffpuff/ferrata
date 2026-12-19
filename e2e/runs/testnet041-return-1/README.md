@@ -1,6 +1,6 @@
 # testnet041-return-1: the return leg under rule (A) on LEZ's public testnet (v0.4.1) and Sepolia: a candidate checkpoint, the wait, a beacon, the Echo, the finalisation, two releases
 
-Written by `driver/readme.py` at 2026-12-19T15:04:01Z from the files of this directory. Agent returnrun (wave 4). **Public networks:** Sepolia, sent to from the relayer key `0x727d18759b2F120e228275D00a9690450E896cfD` only (`FERRATA_SEPOLIA_SEND=yes`); LEZ's public testnet, to be sent to once, by the Echo step: the Echo, from payer-022 (not sent yet) (`FERRATA_TESTNET_SEND=yes`). The coordinator authorized both sends. Nothing went to mainnet. **One unattended driver** (`driver/driver.sh run/public.conf`, tmux `t041-returnrun-driver`) runs every step. **This record is a snapshot while it runs: the steps done are those in the table below (7 of 20); the driver's last step rewrites this record when the leg ends.** It keeps a step file and a log per step, and restarts from its last finished step. Every vault transaction was first made as an eth_call that had to be accepted. Every expected refusal was checked the same way (`probes.tsv`). Anything else would have stopped it.
+Written by `driver/readme.py` at 2026-12-19T15:05:55Z from the files of this directory. Agent returnrun (wave 4). **Public networks:** Sepolia, sent to from the relayer key `0x727d18759b2F120e228275D00a9690450E896cfD` only (`FERRATA_SEPOLIA_SEND=yes`); LEZ's public testnet, to be sent to once, by the Echo step: the Echo, from payer-022 (not sent yet) (`FERRATA_TESTNET_SEND=yes`). The coordinator authorized both sends. Nothing went to mainnet. **One unattended driver** (`driver/driver.sh run/public.conf`, tmux `t041-returnrun-driver`) runs every step. **This record is a snapshot while it runs: the steps done are those in the table below (7 of 20); the driver's last step rewrites this record when the leg ends.** It keeps a step file and a log per step, and restarts from its last finished step. Every vault transaction was first made as an eth_call that had to be accepted. Every expected refusal was checked the same way (`probes.tsv`). Anything else would have stopped it.
 
 | | |
 |---|---|
@@ -88,6 +88,22 @@ Each line is an eth_call to the public vault (or its verifier) with the expected
 | release b2 while the candidate waits (its burn root not final) | BurnRootNotAccepted | BurnRootNotAccepted | PASS |
 | support from 2 of the 4 keys (T's producer and 1), the real span T0..LAST, in the zkVM executor (`negative/short-1.*`) | the guest refuses | panic: checkpoint refused: Core(InsufficientSupport { have: 1, need: 3 }) | PASS |
 | support from 3 of the 4 keys (T's producer and 2), the real span T0..LAST, in the zkVM executor (`negative/short-2.*`) | the guest refuses | panic: checkpoint refused: Core(InsufficientSupport { have: 2, need: 3 }) | PASS |
+
+More refusals, run by hand on the public vault while the driver waited (`driver/probes-public.sh STAGE`, eth_calls only, nothing sent; `negative/public-probes/STAGE.tsv` and `.log`). The watcher's cancel is a dry run: it shows the watchers could cancel.
+
+| stage | what | expected | got | verdict |
+|---|---|---|---|---|
+| candidate | cancel by an account that is not a watcher | NotWatcher | NotWatcher | PASS |
+| candidate | cancel by watcher 1 (dry run: the watchers can) | accepted | accepted | PASS |
+| candidate | candidate claiming t = 2 (signed by 2 of the keys) | KeySetBelowFloor | KeySetBelowFloor | PASS |
+| candidate | candidate with a forged burn root | VerificationFailed | VerificationFailed | PASS |
+| candidate | candidate with another tip hash | VerificationFailed | VerificationFailed | PASS |
+| candidate | candidate with another new state | VerificationFailed | VerificationFailed | PASS |
+| candidate | candidate naming another prover | CandidateAlreadySubmitted or VerificationFailed | CandidateAlreadySubmitted | PASS |
+| candidate | candidate on another parent state | ParentNotFinal | ParentNotFinal | PASS |
+| candidate | the same candidate again | CandidateAlreadySubmitted | CandidateAlreadySubmitted | PASS |
+| candidate | finalize with the beacon of the submission | BeaconTooEarly | BeaconTooEarly | PASS |
+| candidate | release against the candidate's burn root (not final) | BurnRootNotAccepted | BurnRootNotAccepted | PASS |
 
 ## Rehearsed first
 

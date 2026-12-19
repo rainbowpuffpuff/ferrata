@@ -10,7 +10,8 @@
 #                      the releases' plan output, request, journal and seal (never their inputs: a release input holds
 #                      the burn's note)
 #   reads/             support and watch outputs, the Echo's stage and status (hash, nonce: no key), the node's views
-#   negative/          the short-support inputs' meta and the guest's panic (the real span)
+#   negative/          the short-support inputs' meta and the guest's panic (the real span); public-probes/: the
+#                      read-only probes run by hand on the public vault (bin/probes-public.sh)
 #   rehearsals/        the fork (real vault) and stand-in rehearsals' logs, probes and transactions
 #   driver/            the scripts and configs that drove it, this machine's folders written $W, $V, $FW
 #   tools.sha256       the binaries and guests used
@@ -57,6 +58,10 @@ for m in 1 2; do
   for f in short-$m.json short-$m.build.out short-$m.exec.err; do [ -f "$RUN/probe-short/$f" ] && cp "$RUN/probe-short/$f" "$N/negative/"; done
   ( cd "$RUN/probe-short" && sha256sum short-$m.input; stat -c '%s %n' short-$m.input ) >> "$N/negative/inputs.sha256" 2>/dev/null
 done
+# ---- the read-only probes run by hand on the public vault during W (bin/probes-public.sh: eth_calls only)
+if [ -d "$RUN/probes-extra" ]; then
+  mkdir -p "$N/negative/public-probes"; cp "$RUN/probes-extra/"*.tsv "$RUN/probes-extra/"*.log "$N/negative/public-probes/" 2>/dev/null
+fi
 # ---- rehearsals
 for r in fork1 standin1; do
   d=$O/rehearse/$r; [ -d "$d" ] || continue; mkdir -p "$N/rehearsals/$r"

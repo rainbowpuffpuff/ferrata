@@ -244,6 +244,19 @@ for k in (1, 2):
     if m:
         w(f"| support from {k + 1} of the 4 keys (T's producer and {k}), the real span T0..LAST, in the zkVM executor (`negative/short-{k}.*`) | the guest refuses | panic: {m.group(1)} | PASS |")
 w("")
+extra = sorted(glob.glob(f"{RUN}/probes-extra/*.tsv"))
+if extra:
+    w("More refusals, run by hand on the public vault while the driver waited (`driver/probes-public.sh STAGE`, "
+      "eth_calls only, nothing sent; `negative/public-probes/STAGE.tsv` and `.log`). The watcher's cancel is a dry run: "
+      "it shows the watchers could cancel.")
+    w("")
+    w("| stage | what | expected | got | verdict |")
+    w("|---|---|---|---|---|")
+    for f in extra:
+        for r in tsv(f):
+            if len(r) >= 4:
+                w(f"| {os.path.basename(f)[:-4]} | {r[0]} | {r[1].replace('|', ' or ')} | {r[2]} | {r[3]} |")
+    w("")
 
 w("## Rehearsed first")
 w("")
