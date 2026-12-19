@@ -128,7 +128,7 @@ class Scan:
                         acc.add(lez.b58decode(val))
                     except Exception:
                         pass
-        for val in self.rec.values("program") + self.rec.values("bridge") + self.rec.values("header"):
+        for _path, val in self.rec.values("program") + self.rec.values("bridge") + self.rec.values("header"):
             if isinstance(val, str):
                 try:
                     b = lez.b58decode(val)
@@ -196,7 +196,7 @@ class Scan:
         allow = set()
         idn = VT.bridge_identity(self.v) if self.rec.hex64x or self.rec.hex64 else {}
         for k in ("vault", "bridge", "configId", "config_id", "lezConfigId", "instance", "channel", "zone"):
-            for val in [idn.get(k)] + self.rec.values(k):
+            for val in [idn.get(k)] + [v for _p, v in self.rec.values(k)]:
                 if isinstance(val, str):
                     t = val.removeprefix("0x")
                     if re.fullmatch(r"[0-9a-fA-F]{40}|[0-9a-fA-F]{64}", t):
@@ -209,7 +209,7 @@ class Scan:
                         except Exception:
                             pass
         for k in ("root", "depositRoot", "burnRoot", "imageId", "image_id", "token"):
-            for val in self.rec.values(k):
+            for _p, val in self.rec.values(k):
                 if isinstance(val, str) and re.fullmatch(r"(0x)?([0-9a-fA-F]{40}|[0-9a-fA-F]{64})", val):
                     allow.add(bytes.fromhex(val.removeprefix("0x")))
         for x in self.a.allow:

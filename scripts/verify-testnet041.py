@@ -139,9 +139,20 @@ class Pacer:
 PACE = Pacer(2.0)
 
 
+RATE_LIMITED = re.compile(r"rate.?limit|too many requests|request limit|limit exceeded|exceeded the quota", re.I)
+
+
+def rate_limited(err) -> bool:
+    """A JSON-RPC error that says the endpoint is busy (a rate limit), not what the chain holds."""
+    msg = err.get("message", "") if isinstance(err, dict) else str(err)
+    code = err.get("code") if isinstance(err, dict) else None
+    return code == 429 or bool(RATE_LIMITED.search(str(msg)))
+
+
 def http(url: str, body: dict | None = None, timeout: float = 90.0, tries: int = 5) -> object:
     """One JSON request (POST when `body`), paced, retried with a backoff on transient failures (429 with its
-    Retry-After, 5xx, timeouts, refused connections). JSON-RPC error answers are raised as `Answer`."""
+    Retry-After, 5xx, timeouts, refused connections, rate limits answered as JSON-RPC errors). Other JSON-RPC error
+    answers are raised as `Answer`; an endpoint that never answers raises `Unavailable` (callers then ask another)."""
     data = json.dumps(body).encode() if body is not None else None
     delay = 2.0
     last = None
@@ -156,8 +167,13 @@ def http(url: str, body: dict | None = None, timeout: float = 90.0, tries: int =
             out = json.loads(raw)
             if body is not None and isinstance(out, dict) and "error" in out:
                 err = out["error"] or {}
-                raise Answer(f"{body.get('method')}: {err.get('message', err)}", err.get("code"))
-            return out
+                if not rate_limited(err):
+                    raise Answer(f"{body.get('method')}: {err.get('message', err)}", err.get("code"))
+                # a rate limit answered as a JSON-RPC error is not the endpoint's answer: wait and ask again
+                last = f"rate limited ({str(err.get('message', err) if isinstance(err, dict) else err)[:60]})"
+                time.sleep(delay)
+            else:
+                return out
         except urllib.error.HTTPError as e:
             last = f"HTTP {e.code}"
             wait = None
@@ -165,7 +181,8 @@ def http(url: str, body: dict | None = None, timeout: float = 90.0, tries: int =
                 payload = json.loads(e.read() or b"{}")
                 if isinstance(payload, dict) and "error" in payload and body is not None:
                     err = payload["error"] or {}
-                    raise Answer(f"{body.get('method')}: {err.get('message', err)}", err.get("code"))
+                    if e.code != 429 and not rate_limited(err):
+                        raise Answer(f"{body.get('method')}: {err.get('message', err)}", err.get("code"))
             except (ValueError, AttributeError):
                 pass
             if e.code == 429:
@@ -549,6 +566,13 @@ def find_key(obj, names: set, out: list, path=""):
     return out
 
 
+def line_at(text: str, pos: int, width: int = 240) -> str:
+    """The line of `text` holding position `pos`, tabs as spaces, at most `width` characters."""
+    a = text.rfind("\n", 0, pos) + 1
+    b = text.find("\n", pos)
+    return text[a:b if b >= 0 else len(text)].replace("\t", " ")[:width]
+
+
 class Record:
     def __init__(self, dirs: list):
         self.dirs = [Path(d) for d in dirs]
@@ -586,10 +610,11 @@ class Record:
                         self.daemon_txs.append(dict(zip(head, cells)))
             for f, text in text_files(d):
                 rel = f"{d.name}/{f.relative_to(d)}"
+                # each value with the line that names it (a transactions.tsv row says what the transaction was)
                 for m in HEX64.finditer(text):
-                    self.hex64.setdefault(m.group(1), []).append(rel)
+                    self.hex64.setdefault(m.group(1), []).append(f"{rel}: {line_at(text, m.start())}")
                 for m in HEX64X.finditer(text):
-                    self.hex64x.setdefault(m.group(1).lower(), []).append(rel)
+                    self.hex64x.setdefault(m.group(1).lower(), []).append(f"{rel}: {line_at(text, m.start())}")
                 if f.suffix == ".json":
                     j = load_json(f)
                     if j is not None:
@@ -1225,11 +1250,24 @@ def c_l1(v: Verifier):
 
 
 # ---- the vault and the bridge (RFP-022) ------------------------------------------------------------------------------
+def record_bridge(r: "Record") -> str | None:
+    """The bridge program's header account (base58) named by the record: a `bridge` object's `header`, given in
+    base58 (params/inputs.json) or as 32 bytes of hex (params/identity.json); else the vault's `bridgeHeader`."""
+    for _path, b in r.values("bridge"):
+        h = b.get("header") if isinstance(b, dict) else None
+        if isinstance(h, str) and re.fullmatch(r"0x[0-9a-fA-F]{64}", h):
+            return lez.b58encode(unhex(h))
+        if isinstance(h, str) and re.fullmatch(r"[1-9A-HJ-NP-Za-km-z]{32,44}", h):
+            return h
+    h = r.value("bridgeHeader")
+    return lez.b58encode(unhex(h)) if isinstance(h, str) and re.fullmatch(r"0x[0-9a-fA-F]{64}", h) else None
+
+
 def bridge_identity(v: Verifier) -> dict:
     """The run's Sepolia vault and LEZ bridge identity: the record's values, or the options'."""
     r = v.rec
     out = {"vault": v.a.vault or r.value("vault", "FERRATA_VAULT"),
-           "bridge": v.a.bridge or (r.value("bridgeHeaderB58", "bridge_account", "bridgeAccount")),
+           "bridge": v.a.bridge or r.value("bridgeHeaderB58", "bridge_account", "bridgeAccount") or record_bridge(r),
            "attestationRootId": r.value("attestationRootId"), "salt": r.value("salt"),
            "bedrockGenesisId": r.value("bedrockGenesisId") or "0x" + FORK_DIGEST,
            "lezConfigId": r.value("lezConfigId", "configId"), "bridgeHeader": r.value("bridgeHeader")}
@@ -1281,13 +1319,18 @@ def c_vault(v: Verifier):
     lines.append(f"lezConfigId recomputed (fork digest {v.a.fork_digest[:12]}…, channel 04…04, bridge "
                  f"{lez.b58encode(bh)[:10]}…, image {v.ids['ferrata_bridge']['image_id'][:12]}…, chain 11155111, the "
                  f"vault, attestation root {idn['attestationRootId'][:12]}…, salt): equal")
+    # attestationRootId = H(attestation-root ‖ attestation program ‖ instance id), the bridge's tagged hash
+    # (lez/bridge-wire/src/lib.rs BridgeConfig::attestation_root_id, DOMAIN "ferrata-lez/v1/bridge/"): the vault's
+    # configuration names the very program and instance of the attestation record.
     try:
-        st = v.read_instance()
-        need(hx(st["root_id"]) == idn["attestationRootId"].lower().removeprefix("0x"),
-             f"the vault's attestation root id is not the LEZ instance's root id {hx(st['root_id'])}")
-        lines.append("attestationRootId = the attestation instance's root id on LEZ")
+        prog, p, inst, _acct = v.instance_account()
+        want = hashlib.sha256(b"ferrata-lez/v1/bridge/attestation-root" + p + unhex(inst)).hexdigest()
+        need(want == idn["attestationRootId"].lower().removeprefix("0x"),
+             f"attestationRootId {idn['attestationRootId']} is not H(attestation-root ‖ {prog} ‖ {inst[:16]}…) = {want}")
+        lines.append(f"attestationRootId = H(attestation-root ‖ program {prog[:10]}… ‖ instance {inst[:12]}…): the "
+                     f"vault trusts the records of the attestation record's instance")
     except Skip:
-        lines.append("attestation instance not in this record: its root id not compared")
+        lines.append("attestation instance not in this record: attestationRootId not bound to it")
     # The verifier: RISC Zero's Groth16 verifier 3.1.0 behind its emergency stop (vault/script/check-verifier.sh).
     pins = json.loads((ROOT / "vault/script/params/verifier-31.json").read_text())
     stop = "0x" + imm["verifier"][-40:]
@@ -1314,8 +1357,16 @@ def sepolia_txs(v: Verifier) -> dict:
         return v._sep_txs
     eth = v.sepolia()
     out = {}
-    # values found only in fetched chain data (beacon and execution blocks, proofs: state/fetch/) are not the run's
-    hs = [h for h, ctx in v.rec.hex64x.items() if not all("fetch/" in c for c in ctx)]
+    # a record whose transactions.tsv has a `chain` column lists its Sepolia transactions there: look up only those
+    rows = [ln.split("\t") for d in v.rec.dirs if (d / "transactions.tsv").is_file()
+            for ln in (d / "transactions.tsv").read_text().splitlines()]
+    listed = [r[3].lower().removeprefix("0x") for r in rows if len(r) > 3 and r[0] == "sepolia"
+              and re.fullmatch(r"0x[0-9a-fA-F]{64}", r[3])]
+    if listed:
+        hs = list(dict.fromkeys(listed))
+    else:
+        # values found only in fetched chain data (beacon and execution blocks, proofs: state/fetch/) are not the run's
+        hs = [h for h, ctx in v.rec.hex64x.items() if not all("fetch/" in c for c in ctx)]
     for h in hs[: v.a.max_sepolia]:
         try:
             rc, _ = eth.first("eth_getTransactionReceipt", "0x" + h)

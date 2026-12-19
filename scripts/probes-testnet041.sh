@@ -7,6 +7,7 @@
 #   probes-testnet041.sh plan              what each probe sends, the refusal expected, its cost (nothing read or sent)
 #   probes-testnet041.sh rehearse          every refusal through LEZ v0.4.1's executor (the harness, the deployed
 #                                          programs' images), on this PC: nothing sent (about 6 min, RISC0_DEV_MODE=1)
+#   probes-testnet041.sh inspect           the payer's (and the daemon's) balance and nonce, read from the zone
 #   probes-testnet041.sh sign PROBE        sign one probe (kept in $PROBES/store/tx/<stage>/), nothing sent
 #   probes-testnet041.sh send PROBE        send a signed probe: FERRATA_TESTNET_SEND=yes and PROBES_ACCEPT_COST=yes
 #                                          (one probe at a time: each is signed at the payer's next nonce)
@@ -25,18 +26,24 @@
 # The return leg's probes (rule A, Sepolia, eth_call only: 0 gas) are the rulea lane's:
 #   /home/q/ferrata-testnet041/out/rulea/bin/probes-public.sh (and probes-anvil.sh for its fork rehearsal).
 #
-# Environment (as day1.sh's): FERRATA_DAY1_KEYS (run-021's keys: payer.key pays the probes, used only through
-# ferrata-day1 sign, as day1.sh's stages use it), FERRATA_DAY1_STATE (run-021's state), PROBES_DAY1 (a ferrata-day1
-# with the probe stages: branch testnet-041-verify, or /home/q/ferrata-testnet041/out/verify/bin/day1/ferrata-day1),
-# URL (https://testnet.lez.logos.co), SEPOLIA_RPC (a public Sepolia RPC, read only), PROBES (this script's state,
-# default $FERRATA_DAY1_STATE/probes), FERRATA_BIN (the ferrata CLI, client probes), CLAIMED_LEAF, BURN_AMOUNT;
-# r0vm 3.1.0 on PATH or RISC0_SERVER_PATH (ferrata-day1 replays the zone's blocks).
-# Rehearsed: `sign` of both probes against a local v0.4.1 zone with an unfunded throwaway payer (nothing sent).
+# Environment: FERRATA_DAY1_KEYS (run-021's keys: payer.key pays the probes, used only through ferrata-day1 sign and
+# inspect, as day1.sh uses it; program/ and instance.json name the instance), PROBES_DAY1 (a ferrata-day1 with the probe
+# stages: branch testnet-041-verify), PROBES (this script's own folder: state/ (its follower's ledger), store/ (the
+# signed probes and their results), fetch/ (the proofs); never run-021's state, which its jobs write),
+# PROBES_SEED_LEDGER (optional: a ledger folder of the same zone, replayed already, copied into state/ledger once: the
+# replay from genesis is long), PROBES_WALLET_HOME (optional: the follower's LEZ wallet home, kept there; under the keys
+# folder), VAULT (the vault run-021 attests; default its README's), URL (https://testnet.lez.logos.co), SEPOLIA_RPC (a
+# public Sepolia RPC, read only), FERRATA_DAY1_MAX_FEE_CAP (default 100000000: no probe can be charged more),
+# FERRATA_BIN (the ferrata CLI, client probes), CLAIMED_LEAF, BURN_AMOUNT; r0vm 3.1.0 on PATH or RISC0_SERVER_PATH
+# (ferrata-day1 replays the zone's blocks).
+# Rehearsed: `sign` of both probes against a local v0.4.1 zone with an unfunded throwaway payer (nothing sent). Sent on
+# the public testnet by the verify lane (wave 4, the coordinator's authorization): e2e/runs/testnet041-probes-1/.
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; REPO="$(cd "$HERE/.." && pwd)"
 URL="${URL:-https://testnet.lez.logos.co}"
 UA="curl/8"
-VAULT="0x04eE8FF19cC11CEE4aE65d03e12b9888043de44c"   # the vault run-021 attests (day1.sh VAULT)
+# the vault run-021 attests (e2e/runs/testnet041-1/README.md; its state/tx/attest/stage.json eth_getProof address)
+VAULT="${VAULT:-0x19499061CeC0BaC2a3E1869Ba5AE6B403aA82787}"
 VAULT_SLOTS="0,1"
 FETCH_PY="$REPO/lez-v03/scripts/fetch.py"
 cmd="${1:-plan}"; probe="${2:-}"
@@ -80,15 +87,32 @@ rehearse() {
 
 setup() {
   KEYS="${FERRATA_DAY1_KEYS:?FERRATA_DAY1_KEYS: the keys of run-021}"
-  STATE="${FERRATA_DAY1_STATE:?FERRATA_DAY1_STATE: the state of run-021}"
   DAY1="${PROBES_DAY1:?PROBES_DAY1: a ferrata-day1 with the probe stages (branch testnet-041-verify)}"
-  PROBES="${PROBES:-$STATE/probes}"; STORE="$PROBES/store"
+  PROBES="${PROBES:?PROBES: this script's own folder (never run-021's state: its jobs write it)}"
+  STATE="$PROBES/state"; STORE="$PROBES/store"; FETCH="$PROBES/fetch"
+  if [ -n "${FERRATA_DAY1_STATE:-}" ]; then
+    case "$(realpath -m "$PROBES")/" in
+      "$(realpath -m "$FERRATA_DAY1_STATE")"/*) die "PROBES is inside FERRATA_DAY1_STATE (run-021's state): use a folder of your own" ;;
+    esac
+  fi
   [ -x "$DAY1" ] || die "no $DAY1"
   command -v r0vm > /dev/null || [ -n "${RISC0_SERVER_PATH:-}" ] \
     || die "r0vm 3.1.0 on PATH or RISC0_SERVER_PATH: ferrata-day1 replays the zone's blocks (as day1.sh's environment)"
   [ -f "$KEYS/instance.json" ] || die "no $KEYS/instance.json (stage b of run-021 writes it)"
-  mkdir -p "$STORE"; cp "$KEYS/instance.json" "$STORE/instance.json"
+  mkdir -p "$STATE/ledger" "$STORE" "$FETCH"; cp "$KEYS/instance.json" "$STORE/instance.json"
+  if [ ! -f "$STATE/ledger/follower.borsh" ] && [ -n "${PROBES_SEED_LEDGER:-}" ]; then
+    # the follower's replay, seeded: a copy (reflinked where the filesystem can) of a ledger of the same zone
+    for f in blocks.borsh follower.borsh channel-id.txt; do   # not its run.tsv: this folder's manifest is its own
+      [ ! -e "$PROBES_SEED_LEDGER/$f" ] || cp --reflink=auto "$PROBES_SEED_LEDGER/$f" "$STATE/ledger/$f"
+    done
+  fi
+  if [ -n "${PROBES_WALLET_HOME:-}" ] && [ ! -e "$STATE/ledger/wallet" ]; then
+    # the follower's LEZ wallet (created on first use with a random key chain it never uses) kept under the keys folder
+    install -d -m 700 "$PROBES_WALLET_HOME"; ln -s "$PROBES_WALLET_HOME" "$STATE/ledger/wallet"
+  fi
   export FERRATA_SEQUENCER_REMOTE="$URL"
+  export FERRATA_RPC_PACE_MS="${FERRATA_RPC_PACE_MS:-600}"            # at most about 2 requests a second
+  export FERRATA_DAY1_MAX_FEE_CAP="${FERRATA_DAY1_MAX_FEE_CAP:-100000000}"   # no probe can be charged more
   FH=(--follow-head yes)
 }
 stage_of() {
@@ -103,11 +127,16 @@ tool() { "$DAY1" "$@" "${FH[@]}" --rpc "$URL"; }
 sign_probe() {
   setup; local stage; stage="$(stage_of "$probe")"
   [ ! -d "$STORE/tx/$stage" ] || die "$probe is signed already ($STORE/tx/$stage): send or check it"
-  if [ "$probe" = attest-wrong-block ]; then
-    local target slot hash parent
-    target="$(tool target --keys "$KEYS" --state "$STATE")"
-    slot="$(echo "$target" | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["slot"])')"
-    hash="$(echo "$target" | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["block_hash"])')"
+  local target slot hash parent
+  target="$(tool target --keys "$KEYS" --state "$STATE" --store "$STORE")"
+  echo "$target" > "$PROBES/target-$probe.json"
+  slot="$(echo "$target" | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["slot"])')"
+  hash="$(echo "$target" | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["block_hash"])')"
+  if [ "$probe" = attest-wrong-slot ]; then
+    # the newest record's own proofs (its block's eth_getProof of the vault): only the slot is wrong
+    echo "the newest record: slot $slot, block $hash; the probe's slot: $((slot - 1)) (or FERRATA_PROBE_SLOT)"
+    [ -f "$FETCH/proofs/$slot/proof.json" ] || python3 -I "$FETCH_PY" proof "$FETCH" "$slot" "$hash" "$VAULT" "$VAULT_SLOTS"
+  else
     parent="$(curl -sS -m 30 -A "$UA" -H 'Content-Type: application/json' \
       --data "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"eth_getBlockByHash\",\"params\":[\"$hash\",false]}" \
       "${SEPOLIA_RPC:?SEPOLIA_RPC: a public Sepolia RPC}" | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["result"]["parentHash"])')"
@@ -115,7 +144,7 @@ sign_probe() {
     python3 -I "$FETCH_PY" proof "$PROBES/fetch-parent" "$slot" "$parent" "$VAULT" "$VAULT_SLOTS"
     export FERRATA_PROBE_PROOFS="$PROBES/fetch-parent/proofs/$slot"
   fi
-  tool sign --keys "$KEYS" --state "$STATE" --store "$STORE" --stage "$stage" --fetch "$STATE/fetch"
+  tool sign --keys "$KEYS" --state "$STATE" --store "$STORE" --stage "$stage" --fetch "$FETCH"
   python3 -I -c 'import json,sys; s=json.load(open(sys.argv[1])); print(json.dumps(s.get("info",{}), indent=1)[:2000])' "$STORE/tx/$stage/stage.json" 2>/dev/null || true
 }
 
@@ -150,6 +179,14 @@ print(f"  refused as required ({r.get('status')})"); sys.exit(0)
 PY
 }
 
+inspect_payer() {
+  setup
+  tool inspect --keys "$KEYS" --state "$STATE" | python3 -I -c '
+import json, sys
+v = json.load(sys.stdin)
+print(json.dumps({k: v.get(k) for k in ("rpc", "head", "followed", "read_utc", "payer", "daemon")}, indent=1))'
+}
+
 client_probe() {
   local F="${FERRATA_BIN:?FERRATA_BIN: the ferrata CLI (built for LEZ v0.4.1)}" out rc
   case "$probe" in
@@ -169,6 +206,7 @@ client_probe() {
 case "$cmd" in
   plan) plan ;;
   rehearse) rehearse ;;
+  inspect) inspect_payer ;;
   sign) [ -n "$probe" ] || die "usage: $0 sign PROBE"; sign_probe ;;
   send) [ -n "$probe" ] || die "usage: $0 send PROBE"; send_probe ;;
   check) [ -n "$probe" ] || die "usage: $0 check PROBE"; check_probe ;;
