@@ -269,3 +269,9 @@ verify: 15 of 15 checks match
 == 2026-12-18T22:58:20Z run-021 tmux started tmux session t041-run021-recheck: recheck-final every 120 min (read-only)
 == 2026-12-18T22:58:20Z run-021 day one done; the sessions run in tmux session t041-run021-updater, recheck-final in t041-run021-recheck (run-021.sh status https://testnet.lez.logos.co; stop: run-021.sh stop https://testnet.lez.logos.co)
 == 2026-12-18T22:58:20Z run-021 loop slot 1 of 84 (slots every 120 min from 2026-12-18T21:49:14Z)
+== 2026-12-18T23:49:14Z run-021 balances payer 483031200, daemon key 1309711488
+== 2026-12-18T23:49:14Z run-021 session-start slot-1 (at most 80 min)
+== 2026-12-18T23:49:14Z starting the updater daemon (detached): STATE/daemon, /health on 127.0.0.1:19521
+daemon: stopped
+== 2026-12-19T00:10:18Z daemon session: applied (1264 s; manifest rows 7 -> 11)
+== 2026-12-19T00:10:18Z run-021 session-end slot-1: exit 0; result, finalized slot, transactions, applied, debit: applied 11825280 4 4 103563880

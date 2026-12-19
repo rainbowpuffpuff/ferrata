@@ -41,3 +41,7 @@ utc	event	detail
 2026-12-18T22:58:20Z	tmux	started tmux session t041-run021-recheck: recheck-final every 120 min (read-only)
 2026-12-18T22:58:20Z	loop	slot 1 of 84 (slots every 120 min from 2026-12-18T21:49:14Z)
 2026-12-18T22:58:20Z	recheck-loop	recheck-final every 120 min; the next at 2026-12-19T00:49:14Z
+2026-12-18T22:59:47Z	record	~/ferrata-v041/wt-testnet041/e2e/runs/testnet041-1 (scrubbed, checked: scrub.txt)
+2026-12-18T23:49:14Z	balances	payer 483031200, daemon key 1309711488
+2026-12-18T23:49:14Z	session-start	slot-1 (at most 80 min)
+2026-12-19T00:10:18Z	session-end	slot-1: exit 0; result, finalized slot, transactions, applied, debit: applied 11825280 4 4 103563880

@@ -76,10 +76,10 @@
    "bytes": 1742
   }
  ],
- "sessions": 1,
- "sessions_applied": 1,
- "daemon_transactions": 7,
- "daemon_payer_debit": 190288512,
+ "sessions": 2,
+ "sessions_applied": 2,
+ "daemon_transactions": 11,
+ "daemon_payer_debit": 293852392,
  "finality": {
   "not final yet": 17
  },
@@ -151,6 +151,6 @@
   }
  ],
  "first_event_utc": "2026-12-18T20:46:00Z",
- "last_event_utc": "2026-12-18T22:58:20Z",
- "written_utc": "2026-12-18T22:59:47Z"
+ "last_event_utc": "2026-12-19T00:10:18Z",
+ "written_utc": "2026-12-19T00:10:18Z"
 }

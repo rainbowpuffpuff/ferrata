@@ -1,6 +1,6 @@
 # testnet041-1: RFP-021's deployment on LEZ's public testnet (LEZ v0.4.1), in follow-head mode
 
-Written by `lez/testnet04/run-021.sh` (`record021.py`) at 2026-12-18T22:59:47Z; every figure below is from the files of this directory. **Follow-head mode** (the owner's decision: the testnet's Bedrock finality lags about 7.8 h): every transaction counted as settled once it was in a block at the sequencer's head (`settled_on: head`), and `run-021.sh recheck-final` read each one's block again later (`state/finality.tsv`, `final` in each result).
+Written by `lez/testnet04/run-021.sh` (`record021.py`) at 2026-12-19T00:10:18Z; every figure below is from the files of this directory. **Follow-head mode** (the owner's decision: the testnet's Bedrock finality lags about 7.8 h): every transaction counted as settled once it was in a block at the sequencer's head (`settled_on: head`), and `run-021.sh recheck-final` read each one's block again later (`state/finality.tsv`, `final` in each result).
 
 | | |
 |---|---|
@@ -11,8 +11,8 @@ Written by `lez/testnet04/run-021.sh` (`record021.py`) at 2026-12-18T22:59:47Z; 
 | daemon key | `3e45ee68JktqN716usVWEPuLW2pZcTc6UfZd9H6nCK8d` (deposit code `6nfWoptBx6b2fZwv9btX3tFLgyumFu4g2aFdq9wSMjbYtWn`) |
 | attestation program | `A7KT5gkKjUo37xeBXoTntJNEducMDCgYBFsz7U8mcXLj` |
 | Sepolia instance | `5a4db2492f6d5427b5e6687bddb76bb7e4e94a7067e3c142b06b1a957f3aff79`, from checkpoint `7862f04d12dacaf6c3e6cba7226d80b3d9510945c6a06fdd2d2fd0ab1588f944` (slot 11824448) |
-| newest finalized slot | 11,824,448 (`state/sessions.tsv`, session ended 2026-12-18T21:46:39Z) |
-| first and last event | 2026-12-18T20:46:00Z to 2026-12-18T22:58:20Z (`state/run021-events.tsv`) |
+| newest finalized slot | 11,825,280 (`state/sessions.tsv`, session ended 2026-12-19T00:10:18Z) |
+| first and last event | 2026-12-18T20:46:00Z to 2026-12-19T00:10:18Z (`state/run021-events.tsv`) |
 
 ## What ran and where
 
@@ -58,15 +58,16 @@ Written by `lez/testnet04/run-021.sh` (`record021.py`) at 2026-12-18T22:59:47Z; 
 
 ## The daemon's sessions
 
-1 sessions (`state/sessions.tsv`), 1 of them applied an update; the daemon sent 7 transactions (`state/daemon/state/ledger/run.tsv`), its key debited 190,288,512 in all.
+2 sessions (`state/sessions.tsv`), 2 of them applied an update; the daemon sent 11 transactions (`state/daemon/state/ledger/run.tsv`), its key debited 293,852,392 in all.
 
 | started | seconds | result | finalized slot before | after | transactions | applied | debit |
 |---|---|---|---|---|---|---|---|
 | 2026-12-18T21:23:04Z | 1415 | applied | 11,824,448 | 11,824,448 | 5 | 5 | 134,862,368 |
+| 2026-12-18T23:49:14Z | 1264 | applied | 11,824,448 | 11,825,280 | 4 | 4 | 103,563,880 |
 
 ## Every transaction
 
-17 transactions (also `transactions.tsv`). Seconds: from signing to the block it settled in, for the stages (a stage's transactions are signed together, then sent one after another); from submission to its block, for the daemon's (its log). Fees in LEZ's units, as charged (`fee_base`; the daemon's manifest `fee`).
+21 transactions (also `transactions.tsv`). Seconds: from signing to the block it settled in, for the stages (a stage's transactions are signed together, then sent one after another); from submission to its block, for the daemon's (its log). Fees in LEZ's units, as charged (`fee_base`; the daemon's manifest `fee`).
 
 | # | account | transaction | tx id | block | bytes | gas limit | exec gas | fee | max fee | seconds | finality |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -87,6 +88,10 @@ Written by `lez/testnet04/run-021.sh` (`record021.py`) at 2026-12-18T22:59:47Z; 
 | 15 | daemon | sepolia fin 11821056 adopt 2/2 | `0190fdcf8dcdab15db669aa632b1764f376430575e224a9c8273198d52f87dd8` | 22,228 | 25,022 | 4,800,000 | 3,415,283 | 27,522,440 | 100,000,000 | 56.8 | Pending |
 | 16 | daemon | sepolia fin 11821056 Finish | `7b3ec3747ee9b46e00e3ef88fa6f15a98c2f77b0757882fd4944f8c37072c6d1` | 22,230 | 506 | 4,800,000 | 3,695,561 | 29,568,536 | 100,000,000 | 86.7 | Pending |
 | 17 | payer | Attest: the vault's slots 0 and 1 under header(5a4db249, 11824448) | `e467b6b140fc381ee9400a767394f17ee95c7dcd560429bdaf46f3ce3c2409a6` | 22,233 | 6,606 | 2,000,000 | 260,921 | 2,140,216 | 100,000,000 | 142 | Pending |
+| 18 | daemon | sepolia fin 11825280 Open | `34e065a225081214b7fe68c1187fff9b471a87bd1c47fc3ea43742868ed10722` | 22,336 | 15,766 | 4,800,000 | 2,942,027 | 23,662,344 | 100,000,000 | 132.8 | not read yet |
+| 19 | daemon | sepolia fin 11825280 Miller | `3a4fcaa5674bcbee40c908c65988ca759f9f0bbe5c5c16d92df8830585f34497` | 22,344 | 441 | 4,800,000 | 3,305,354 | 26,446,360 | 100,000,000 | 76.9 | not read yet |
+| 20 | daemon | sepolia fin 11825280 Finish | `9c551adafb4313671a1e9c01655f2957a5a38e6c26d7d742ef55008050012cef` | 22,350 | 571 | 4,800,000 | 3,723,709 | 29,794,240 | 100,000,000 | 112.4 | not read yet |
+| 21 | daemon | sepolia fin 11825376 Open | `c20a551d8a8f6ab709a643fd767a8ae7cd7d636556f3ac58de782a8917965f78` | 22,352 | 15,766 | 4,800,000 | 2,941,851 | 23,660,936 | 100,000,000 | 46.5 | not read yet |
 
 ## Timings
 
@@ -100,18 +105,18 @@ Written by `lez/testnet04/run-021.sh` (`record021.py`) at 2026-12-18T22:59:47Z; 
 | (d) the attestation applied | 2026-12-18T21:49:13Z | 63 min 13 s |
 | verify | 2026-12-18T21:49:14Z | 63 min 14 s |
 
-- Sessions: 1; shortest 23 min 35 s, median 23 min 35 s, longest 23 min 35 s (`state/sessions.tsv`).
-- The daemon's transactions, submission to block: 7; median 61.6 s, longest 112.7 s (`state/daemon/daemon.log`).
+- Sessions: 2; shortest 21 min 4 s, median 22 min 19 s, longest 23 min 35 s (`state/sessions.tsv`).
+- The daemon's transactions, submission to block: 11; median 67.4 s, longest 132.8 s (`state/daemon/daemon.log`).
 - The stages' transactions, signing to block: median 503.5 s, longest 986 s.
-- The updater ran from 2026-12-18T21:23:04Z to 2026-12-18T21:46:39Z: 23 min 35 s.
+- The updater ran from 2026-12-18T21:23:04Z to 2026-12-19T00:10:18Z: 2.8 h.
 
 ## LEZ fees
 
 - The payer (day one's stages): 16,968,800 in all; deploy-program 13,873,560, init 955,024, attest 2,140,216.
-- The daemon key: 190,288,512 in all over 7 transactions; Adopt part 4 × (mean 27,603,372), Finish 1 × (mean 29,568,536), Miller 1 × (mean 26,479,824), Open 1 × (mean 23,826,664).
+- The daemon key: 293,852,392 in all over 11 transactions; Adopt part 4 × (mean 27,603,372), Finish 2 × (mean 29,681,388), Miller 2 × (mean 26,463,092), Open 3 × (mean 23,716,648).
 - Base fees seen (execution, storage): 8/8.
 - The largest maximum fee any transaction declared: 100,000,000 (the run's cap: 100,000,000).
-- Balances: first read 2026-12-18T20:47:08Z: payer 500,000,000, daemon key 1,500,000,000; last read 2026-12-18T22:58:02Z: payer 483,031,200, daemon key 1,309,711,488 (`state/balances.jsonl`).
+- Balances: first read 2026-12-18T20:47:08Z: payer 500,000,000, daemon key 1,500,000,000; last read 2026-12-18T23:49:14Z: payer 483,031,200, daemon key 1,309,711,488 (`state/balances.jsonl`).
 
 ## Finality, read again later
 
