@@ -1002,11 +1002,53 @@ pub async fn sync_wallet_spanned(wallet: &mut WalletCore<SequencerClient>, span:
 /// and grown back after [`span::GROW_AFTER`] clean calls ([`span`]), so one dense stretch no longer keeps the rest of a
 /// sync at a few blocks a call. At one block a call an error is returned. The wallet stores its progress block by
 /// block, so a failed call loses nothing.
+///
+/// **Replaced blocks.** A sequencer that follows its own head can replace its newest blocks: LEZ's public testnet did
+/// (19 Dec 2026 00:50Z, block 22388: a run's wallet had read the block's first, empty version a minute before the
+/// sequencer replaced it with one holding the wallet's own transaction). LEZ's wallet never reads a block again, so
+/// it would never see that transaction. So, within [`TRACK_DEPTH`] blocks of the head, each call's last block is read
+/// before and after the wallet reads it (a change between: read again) and its hash is kept beside the wallet
+/// ([`SYNCED_BLOCKS_FILE`], the newest [`TRACKED_BLOCKS`]). Each sync first reads the wallet's last block again: if
+/// its hash changed, the zone replaced it (hashes chain: a replaced block below changes it too), and the wallet's
+/// cursor goes back to the newest kept block the zone still holds ([`replaced_above`]); LEZ's `sync` keeps its
+/// spent-nullifier cache to the cursor. `FERRATA_WALLET_REWIND_TO=<block>` moves the cursor back by hand (a wallet
+/// that read a replaced block before it kept hashes).
 #[cfg(feature = "lez-wallet")]
 pub async fn sync_wallet_paced(wallet: &mut WalletCore<SequencerClient>, span: &mut span::Span) -> Result<()> {
     let pace = std::time::Duration::from_millis(
         std::env::var("FERRATA_RPC_PACE_MS").ok().and_then(|v| v.parse().ok()).unwrap_or(500),
     );
+    let track_path = wallet.storage_path().with_file_name(SYNCED_BLOCKS_FILE);
+    let mut tracked = read_synced_blocks(&track_path);
+    if let Some(x) = std::env::var("FERRATA_WALLET_REWIND_TO").ok().and_then(|v| v.parse::<u64>().ok()) {
+        let cursor = wallet.storage().last_synced_block();
+        if cursor > x {
+            eprintln!("LEZ wallet: its sync cursor goes back from block {cursor} to {x} (FERRATA_WALLET_REWIND_TO): the blocks above are read again");
+            wallet.storage_mut().set_last_synced_block(x);
+        }
+    }
+    let cursor = wallet.storage().last_synced_block();
+    let kept = tracked.len();
+    tracked.retain(|(b, _)| *b <= cursor);
+    if tracked.last().map(|(b, _)| *b) == Some(cursor) {
+        let w = &*wallet;
+        let back = replaced_above(&tracked, |b| async move {
+            tokio::time::sleep(pace).await;
+            Ok(w.get_block(b).await?.map(|block| block.header.hash.0))
+        })
+        .await?;
+        if let Some(back) = back {
+            eprintln!(
+                "LEZ wallet: the zone replaced its blocks above {back} after this wallet read them (block {cursor}'s hash changed): the wallet reads them again from block {}",
+                back + 1
+            );
+            wallet.storage_mut().set_last_synced_block(back);
+            tracked.retain(|(b, _)| *b <= back);
+        }
+    }
+    if tracked.len() != kept {
+        write_synced_blocks(&track_path, &tracked)?;
+    }
     let head = wallet.get_last_block_id().await?;
     loop {
         let synced = wallet.storage().last_synced_block();
@@ -1014,6 +1056,13 @@ pub async fn sync_wallet_paced(wallet: &mut WalletCore<SequencerClient>, span: &
             return Ok(());
         }
         let (_, to) = span.range(synced.saturating_add(1), head);
+        let near_head = head.saturating_sub(to) < TRACK_DEPTH;
+        let before = if near_head {
+            tokio::time::sleep(pace).await;
+            wallet.get_block(to).await?.map(|block| block.header.hash.0)
+        } else {
+            None
+        };
         let mut config = wallet.config().clone();
         config.seq_block_poll_max_amount = span.get();
         wallet.set_config(config);
@@ -1023,6 +1072,27 @@ pub async fn sync_wallet_paced(wallet: &mut WalletCore<SequencerClient>, span: &
                 let now = wallet.storage().last_synced_block();
                 ensure!(now > synced, "the LEZ wallet's sync made no progress past block {synced} (asked up to {to})");
                 span.answered();
+                if near_head {
+                    tokio::time::sleep(pace).await;
+                    let after = wallet.get_block(to).await?.map(|block| block.header.hash.0);
+                    match (before, after) {
+                        (Some(b), Some(a)) if a == b => {
+                            tracked.retain(|(x, _)| *x < to);
+                            tracked.push((to, a));
+                            let extra = tracked.len().saturating_sub(TRACKED_BLOCKS);
+                            tracked.drain(..extra);
+                            write_synced_blocks(&track_path, &tracked)?;
+                        }
+                        (Some(_), Some(_)) => {
+                            eprintln!(
+                                "LEZ wallet: block {to} changed while the wallet read it (replaced by the zone): read again from block {}",
+                                synced + 1
+                            );
+                            wallet.storage_mut().set_last_synced_block(synced);
+                        }
+                        _ => eprintln!("LEZ wallet: block {to} not served when its hash was read: not kept"),
+                    }
+                }
             }
             Err(e) => {
                 let tried = span.get();
@@ -1033,6 +1103,55 @@ pub async fn sync_wallet_paced(wallet: &mut WalletCore<SequencerClient>, span: &
             }
         }
     }
+}
+
+/// The file beside LEZ's wallet storage that keeps the hashes of the blocks [`sync_wallet_paced`] read near the head.
+pub const SYNCED_BLOCKS_FILE: &str = "ferrata-synced-blocks.json";
+/// How many of those blocks are kept (the newest).
+pub const TRACKED_BLOCKS: usize = 64;
+/// How near the head a block must be to be kept: a sequencer replaces only its newest blocks.
+pub const TRACK_DEPTH: u64 = 32;
+
+/// Where a wallet that read `tracked` (block id and hash when read, oldest first) must go back to: `None` when the
+/// newest is unchanged on the zone now (`now`: a block's hash there, `None` if it has no such block); otherwise the
+/// newest tracked block that is unchanged, or the block before the oldest tracked one when none is.
+pub async fn replaced_above<F, Fut>(tracked: &[(u64, [u8; 32])], mut now: F) -> Result<Option<u64>>
+where
+    F: FnMut(u64) -> Fut,
+    Fut: std::future::Future<Output = Result<Option<[u8; 32]>>>,
+{
+    let Some(&(top, top_hash)) = tracked.last() else { return Ok(None) };
+    if now(top).await? == Some(top_hash) {
+        return Ok(None);
+    }
+    for &(b, h) in tracked.iter().rev().skip(1) {
+        if now(b).await? == Some(h) {
+            return Ok(Some(b));
+        }
+    }
+    Ok(Some(tracked[0].0.saturating_sub(1)))
+}
+
+/// The kept blocks ([`SYNCED_BLOCKS_FILE`]), oldest first; none if the file is missing or unreadable.
+#[cfg(feature = "lez-wallet")]
+pub fn read_synced_blocks(path: &Path) -> Vec<(u64, [u8; 32])> {
+    let Ok(bytes) = std::fs::read(path) else { return Vec::new() };
+    let Ok(rows) = serde_json::from_slice::<Vec<(u64, String)>>(&bytes) else { return Vec::new() };
+    let mut out: Vec<(u64, [u8; 32])> = rows
+        .into_iter()
+        .filter_map(|(b, h)| {
+            let v = hex::decode(h.trim_start_matches("0x")).ok()?;
+            Some((b, <[u8; 32]>::try_from(v.as_slice()).ok()?))
+        })
+        .collect();
+    out.sort_by_key(|(b, _)| *b);
+    out
+}
+
+#[cfg(feature = "lez-wallet")]
+fn write_synced_blocks(path: &Path, tracked: &[(u64, [u8; 32])]) -> Result<()> {
+    let rows: Vec<(u64, String)> = tracked.iter().map(|(b, h)| (*b, format!("0x{}", hex::encode(h)))).collect();
+    write_json_atomic(path, &serde_json::to_value(rows)?)
 }
 
 /// Opens (or creates from the seed) the LEZ wallet at `home`, its storage encrypted under the
@@ -1794,6 +1913,62 @@ pub fn reveals(call: &LezCall) -> &'static str {
 mod tests {
     use super::*;
     use ferrata_lez_bridge_wire::ClaimWitness;
+
+    /// A zone's blocks now, by id, for [`replaced_above`]: each read counted.
+    fn zone_now<'a>(
+        chain: &'a std::collections::HashMap<u64, [u8; 32]>,
+        reads: &'a std::cell::Cell<usize>,
+    ) -> impl FnMut(u64) -> std::future::Ready<Result<Option<[u8; 32]>>> + 'a {
+        move |b| {
+            reads.set(reads.get() + 1);
+            std::future::ready(Ok(chain.get(&b).copied()))
+        }
+    }
+
+    /// The public testnet's 19 Dec 00:50Z case and its neighbours: a wallet that read blocks 20-23 near the head, the
+    /// zone then replacing its blocks above 21 (or none, or all of them).
+    #[tokio::test]
+    async fn a_wallet_goes_back_to_the_newest_block_the_zone_did_not_replace() {
+        let h = |n: u8| [n; 32];
+        let tracked = vec![(20, h(20)), (21, h(21)), (22, h(22)), (23, h(23))];
+        let reads = std::cell::Cell::new(0);
+        // Unchanged: one read (the newest), nothing to do.
+        let same: std::collections::HashMap<u64, [u8; 32]> = tracked.iter().copied().collect();
+        assert_eq!(replaced_above(&tracked, zone_now(&same, &reads)).await.unwrap(), None);
+        assert_eq!(reads.get(), 1);
+        // 22 and 23 replaced (new hashes): back to 21, the newest unchanged.
+        let mut replaced = same.clone();
+        replaced.insert(22, h(122));
+        replaced.insert(23, h(123));
+        reads.set(0);
+        assert_eq!(replaced_above(&tracked, zone_now(&replaced, &reads)).await.unwrap(), Some(21));
+        assert_eq!(reads.get(), 3, "23, then 22, then 21");
+        // The newest gone (the zone's head below it now): back to the newest it still holds unchanged.
+        let mut shorter = same.clone();
+        shorter.remove(&23);
+        assert_eq!(replaced_above(&tracked, zone_now(&shorter, &reads)).await.unwrap(), Some(22));
+        // Every kept block replaced: back to the block before the oldest.
+        let all: std::collections::HashMap<u64, [u8; 32]> = tracked.iter().map(|(b, _)| (*b, h(99))).collect();
+        assert_eq!(replaced_above(&tracked, zone_now(&all, &reads)).await.unwrap(), Some(19));
+        // Nothing kept: nothing to check.
+        assert_eq!(replaced_above(&[], zone_now(&same, &reads)).await.unwrap(), None);
+    }
+
+    /// The kept hashes round-trip through their file, oldest first; a missing or broken file is no blocks.
+    #[cfg(feature = "lez-wallet")]
+    #[test]
+    fn the_kept_block_hashes_round_trip() {
+        let dir = std::env::temp_dir().join(format!("ferrata-synced-blocks-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join(SYNCED_BLOCKS_FILE);
+        assert!(read_synced_blocks(&path).is_empty());
+        let kept = vec![(7u64, [7u8; 32]), (5, [5u8; 32])];
+        write_synced_blocks(&path, &kept).unwrap();
+        assert_eq!(read_synced_blocks(&path), vec![(5, [5u8; 32]), (7, [7u8; 32])]);
+        std::fs::write(&path, b"not json").unwrap();
+        assert!(read_synced_blocks(&path).is_empty());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     /// C16 (LEZ #1132): the configuration `ferrata`, seqnet-txs and seqnet-fund write names their own gas limit,
     /// 4,000,000, read back as such by the LEZ wallet this build links (v0.4.0's under `lez-040`), not LEZ's default.
