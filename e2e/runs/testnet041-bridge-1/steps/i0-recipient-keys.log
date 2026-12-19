@@ -1,0 +1,9 @@
+## 2026-12-18T22:16:47Z i0-recipient-keys
+$ fer --seed $W/keys/run022-recipient/seed.txt --lez-wallet $W/keys/run022-recipient/lez-wallet --lez-password-file $W/keys/run022-recipient/lez.pass keys --accounts 1
+LEZ public accounts (wallet key tree, /a):
+  /0  0x475363e317ed98cd0190d29ca5f02168fbd3dc9803ca30d070e54f21196b0280  initial key 006cce1765b3d6562aac2c5c5c576e1fe3121b8a884d3beeb7614ceb499720cad3
+LEZ private accounts (wallet key tree, /a):
+  /0  0x43a5cafa946745b780ea6199114e5fd175298f17b0331dc0972651853fe9c57e
+kAuth  fingerprint 0x7d49c7dc8133e35f  (sha256 of the key; --show-secrets prints it)
+kView  fingerprint 0xda0ddd55d2518671
+## exit 0 at 2026-12-18T22:16:47Z

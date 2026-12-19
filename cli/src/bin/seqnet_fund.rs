@@ -123,7 +123,8 @@ async fn main() -> Result<()> {
     ensure!(!(a.public_only && a.private_only), "--public-only and --private-only exclude each other");
     if a.balances {
         let mut user = lez::open_wallet(&a.lez_wallet, &a.sequencer, &a.lez_password_file, &seed)?;
-        user.sync_to_latest_block().await.map_err(|e| anyhow!("syncing the wallet: {e}"))?;
+        let mut span = lez::span::Span::new(lez::WALLET_BLOCK_SPAN);
+        lez::sync_wallet_spanned(&mut user, &mut span).await.map_err(|e| anyhow!("syncing the wallet: {e}"))?;
         let public = user.get_account_balance(public0).await.map_err(|e| anyhow!("reading public /0: {e}"))?;
         let private = user.get_account_private(private0).and_then(|acc| acc.data.native_balance().ok()).unwrap_or(0);
         println!(
@@ -186,7 +187,9 @@ async fn step_faucet(a: &Args, public0: AccountId, public0_key: ForeignKey) -> R
 /// 2. The user's own wallet moves part of it to its private account /0, proven by LEZ's wallet.
 async fn step_private(a: &Args, seed: &Seed, public0: AccountId, private0: AccountId) -> Result<()> {
     let mut user = lez::open_wallet(&a.lez_wallet, &a.sequencer, &a.lez_password_file, seed)?;
-    user.sync_to_latest_block().await.map_err(|e| anyhow!("syncing the user's wallet: {e}"))?;
+    // Block ranges halved under a public network's 10 MiB answer cap, as ferrata's own syncs read them.
+    let mut span = lez::span::Span::new(lez::WALLET_BLOCK_SPAN);
+    lez::sync_wallet_spanned(&mut user, &mut span).await.map_err(|e| anyhow!("syncing the user's wallet: {e}"))?;
     let private_before = user.get_account_private(private0).and_then(|acc| acc.data.native_balance().ok()).unwrap_or(0);
     let t0 = std::time::Instant::now();
     let (hash, _) = NativeTokenTransfer(&user)
@@ -203,7 +206,7 @@ async fn step_private(a: &Args, seed: &Seed, public0: AccountId, private0: Accou
     // amount less that fee once applied.
     let t1 = std::time::Instant::now();
     let seen = loop {
-        user.sync_to_latest_block().await.map_err(|e| anyhow!("syncing the user's wallet: {e}"))?;
+        lez::sync_wallet_spanned(&mut user, &mut span).await.map_err(|e| anyhow!("syncing the user's wallet: {e}"))?;
         let seen = user.get_account_private(private0).and_then(|acc| acc.data.native_balance().ok()).unwrap_or(0);
         if seen > private_before {
             break seen;

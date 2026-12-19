@@ -1,0 +1,4 @@
+## 2026-12-19T00:16:27Z i5-register-tusd-status
+$ bin/d1 status --state $W/out/run022/state --store $W/out/run022/state/tusd --stage bridge-init
+00 770086e24484bdeae9cbb7550c1ff3002faf47db35eefff7782c5117f3e3e3d6 in-block (block 22358) bridge Register token 0xd2aa6232a1c5ff2ef7543785f0f363257e11e02f: registry entry, schedules 0 and 1, leaf count
+## exit 0 at 2026-12-19T00:16:28Z

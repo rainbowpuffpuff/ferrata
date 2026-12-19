@@ -1,0 +1,33 @@
+{
+  "label": "ferrata testnet041: the public LEZ testnet (LEZ v0.4.1), channel 0404..04",
+  "chain": "sepolia",
+  "tip": {
+    "id": 8304616740198836035,
+    "hash": "0x5451d397d033f53cd4816dbd3e19a6ebab0e96e9f6e1283b62c474f7e7f5ac3a"
+  },
+  "channel": {
+    "id": "0x0404040404040404040404040404040404040404040404040404040404040404",
+    "keys": [
+      "0x09f5c8bf61074ea79f2d298c8e963c007c2c9b44ee1729f72cde59508a1f5f7e",
+      "0x491422db53e9b3a2c3015915b3e334a7d0eaf8a9108872842daa3c4aa4e29506",
+      "0x6704e6c2a87c9eb1fc2a5af9af9df2850564d780a47e89141358f487e51c2489",
+      "0x84691d3d59b7b19347761d5da20eea151b26879734fa7155b683e95d07541245"
+    ],
+    "postingTimeframe": 900,
+    "configTipHash": "0x4682c238568bbce735ccc39143a5463050becbdba3b3177dc4107263ba88ae4c"
+  },
+  "bedrockGenesisId": "0xc0ec1cf209079fa3a82ef0c86c0525c75594e14e7910328b8f9f78fb32996bbf",
+  "evmChainId": 11155111,
+  "attestation": {
+    "account": "0x8757873e914a43cfee870f5057dc0438ba315508ea7d79053bc0cef217c34508",
+    "imageId": "0x2a01b42b0968540ba054e44db29fbee2209a3c7e263d26fde237dd435564e4c2"
+  },
+  "bridge": {
+    "header": "0x2de1cc058aaf9c5c4383463284fb0e53d07fd9246803c6406bcb910e44eef531",
+    "imageId": "0xb6cafbf73b35965c3ff2af9a285db1e060c11a91858d785ccb56b2ab11d76c3c"
+  },
+  "instance": {
+    "id": "0x969b43bed3c5385cc415ddefeb747901ede1cf7463c5cfd22561f7e34949e306",
+    "checkpoint": "0xbfbbcef6f59ec06f172c1a97e26d0a876afef9701c15f4f68966d8e31d0cb816"
+  }
+}

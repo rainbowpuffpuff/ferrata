@@ -284,6 +284,11 @@ fn now_ms() -> u64 {
 /// (`keys::derived_key`): anyone who reads the label has it, so a label is for a local zone or a recorded run, never
 /// for a configuration that holds value.
 ///
+/// The fee recipient: `CROWN_FEE_RECIPIENT`, the account id (`0x` and 64 hex digits) of an account that exists on the
+/// zone and whose key the deployer holds; without it, LEZ's published test account above. A configuration on a public
+/// network must set it: that test key is public, so whoever reads it could take the fees `CollectFees` mints and the
+/// relay fees of claims that name no relayer.
+///
 /// Caps (RFP-022 Sec.4, as `vault/script/DeployVault.s.sol` deploys the vault): by default per selected token and
 /// day 100 times its largest denomination in value units, refilled over a day, the global cap the same (one token),
 /// and an immutable floor of one largest denomination a day. For the test token the floor is thus 10,000 TUSD
@@ -330,11 +335,17 @@ pub fn try_controls_for(selected: &BridgeToken) -> Result<Controls> {
         ),
         _ => bail!("set both CROWN_ADMIN and CROWN_FREEZE_AUTHORITY, or neither"),
     };
-    let fee_recipient = account_of(&lez_test_payers().context("LEZ's test keys")?[3]);
+    let fee_recipient = match account("CROWN_FEE_RECIPIENT")? {
+        Some(f) => {
+            ensure!(f != admin && f != freeze_authority, "CROWN_FEE_RECIPIENT must not be the admin or the freeze authority");
+            f
+        }
+        None => *account_of(&lez_test_payers().context("LEZ's test keys")?[3]).value(),
+    };
     Ok(Controls {
         admin,
         freeze_authority,
-        fee_recipient: *fee_recipient.value(),
+        fee_recipient,
         floor,
         token_cap: cap("CROWN_TOKEN_CAP")?,
         global_cap: cap("CROWN_GLOBAL_CAP")?,

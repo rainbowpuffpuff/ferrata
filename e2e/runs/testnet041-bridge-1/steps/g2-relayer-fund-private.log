@@ -1,0 +1,19 @@
+## 2026-12-18T22:20:16Z g2-relayer-fund-private
+$ nice -n 5 bash deploy/testnet041/gasdrop.sh fund 150000000
+Latest block is 22259
+Syncing to block 22259. Blocks to sync: 22259
+LEZ wallet sync, 100 blocks a call: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 50
+Latest block is 22261
+Syncing to block 22261. Blocks to sync: 9061
+LEZ wallet sync, 50 blocks a call: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 25
+Latest block is 22261
+Syncing to block 22261. Blocks to sync: 9061
+LEZ wallet sync, 25 blocks a call: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 12
+Latest block is 22261
+Syncing to block 22261. Blocks to sync: 8986
+LEZ wallet sync, 12 blocks a call: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 6
+Latest block is 22261
+Syncing to block 22261. Blocks to sync: 8002
+Synced to block 22261 in 136.714977521s
+Done                       "$BIN/seqnet-fund" --private-only --sequencer "$SEQ" --seed "$KEYS/seed.txt" --lez-wallet "$HOME_D/lez" --lez-password-file "$KEYS/lez.pass" --private-amount "$AMOUNT" | tee -a "$HOME_D/fund.jsonl"
+## exit 143 at 2026-12-18T22:27:45Z

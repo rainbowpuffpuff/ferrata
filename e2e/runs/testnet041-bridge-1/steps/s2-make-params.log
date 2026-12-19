@@ -1,0 +1,9 @@
+## 2026-12-18T22:09:38Z s2-make-params
+$ python3 -I deploy/testnet041/make-params.py --inputs deploy/testnet041/inputs.json --crown-driver $W/tmp/run022/bin/crown-driver --out-dir $W/out/run022/params
+{
+  "vault": "0x1f4ee38Caec1e59427137EE36d47540Cb8BE7112",
+  "configId": "0x1df9bec0cae60359bc4d1e6f293a5704d1ccfc6856c0a92271597aa0650585c5",
+  "genesisState": "0x3fea0750830dc1631de05d25421fe96a53744feef075542ef6fe4f28d4d193d0",
+  "placeholders": []
+}
+## exit 0 at 2026-12-18T22:09:38Z

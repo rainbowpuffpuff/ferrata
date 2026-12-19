@@ -1,0 +1,6 @@
+## 2026-12-18T22:11:08Z s3-sepolia-deploy
+$ deploy/testnet041/deploy-vault.sh sepolia https://rpc.sepolia.ethpandaops.io $W/out/run022/params/params-A.json $W/out/run022/params/sepolia
+FERRATA_GAS registerToken estimate 3438834 limit 4298542 cap 199804689
+FERRATA_SENT registerToken 0xdba612cb99a021854809b76cd6b3ea4c91de92f809c31f2224818661c2406ac2 gas limit 4298542, used 3382803
+deploy.sh: complete; record deployments/testnet041-A.json
+## exit 0 at 2026-12-18T22:14:15Z

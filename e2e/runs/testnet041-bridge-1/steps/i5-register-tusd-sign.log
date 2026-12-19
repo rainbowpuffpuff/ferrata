@@ -1,0 +1,5 @@
+## 2026-12-19T00:15:28Z i5-register-tusd-sign
+$ bin/d1 sign --keys $W/keys/rfp022 --state $W/out/run022/state --store $W/out/run022/state/tusd --stage bridge-init --identity $W/out/run022/params/identity.json --bridge-config $W/out/run022/params/config.json --token 0xd2aa6232A1c5FF2eF7543785F0f363257e11e02F --fetch $W/out/run022/fetch/tusd
+770086e24484bdeae9cbb7550c1ff3002faf47db35eefff7782c5117f3e3e3d6     8784 B gas limit 3000000 max fee      100000000 bridge Register token 0xd2aa6232a1c5ff2ef7543785f0f363257e11e02f: registry entry, schedules 0 and 1, leaf count
+stage bridge-init: 1 transactions signed for payer ih7EF1FJkuzwhjNroA6HkBmviE68pRpBNe2X89wk5tb from nonce 11; at the current base fees (8, 8) at most 24070272 if every one used its whole gas limit; the largest reserve 100000000
+## exit 0 at 2026-12-19T00:15:29Z

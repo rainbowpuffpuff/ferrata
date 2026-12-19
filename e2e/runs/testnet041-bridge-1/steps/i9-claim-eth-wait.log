@@ -1,0 +1,4 @@
+## 2026-12-19T00:37:41Z i9-claim-eth-wait
+$ python3 -I bin/recheck.py wait https://testnet.lez.logos.co 2f7790e66234c023be70d8d2dafa5d3e062c8bccd3ae206fd1ba97df7c9d6420 3600
+{"tx": "2f7790e66234c023be70d8d2dafa5d3e062c8bccd3ae206fd1ba97df7c9d6420", "block": 22380, "success": true, "fee": {"gas_exec": 557145, "gas_stor": 238643, "fee_base": 6366304, "tip": 0, "refund": 3978940}, "block_hash": "0x9d48c580b6d96009601fdae2dbd6caa15fd2b9b550ddfd7d025c34ed07c44a60", "block_time_ms": 1797640661967, "bedrock": "Pending"}
+## exit 0 at 2026-12-19T00:37:44Z

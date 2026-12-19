@@ -1,0 +1,57 @@
+{
+  "chainId": 11155111,
+  "complete": true,
+  "delta": 39660,
+  "deployer": "0xa43F4fcc9B835977fFE2Df88B0c143366b3b46eC",
+  "designDelta": 10860,
+  "emergencyStop": "0xb92327A72e1F76cda3016e3eEFFD95CaD0B8528A",
+  "ethDailyCap": 10000000000000000000,
+  "feeRecipient": "0xa43F4fcc9B835977fFE2Df88B0c143366b3b46eC",
+  "freezeAuthority": "0x8751ca0f8CF3168E3e2D56Af3F16a412a4A8Ed23",
+  "gas": {
+    "emergencyStop": {
+      "estimate": 2977644,
+      "limit": 3722055
+    },
+    "groth16Verifier": {
+      "estimate": 7795319,
+      "limit": 9744148
+    },
+    "registerETH": {
+      "estimate": 3437658,
+      "limit": 4297072
+    },
+    "registerToken": {
+      "estimate": 3438834,
+      "limit": 4298542
+    },
+    "registry": {
+      "estimate": 33874528,
+      "limit": 42343160
+    },
+    "renounceStopOwner": {
+      "estimate": 31788,
+      "limit": 39735
+    },
+    "token": {
+      "estimate": 3342971,
+      "limit": 4178713
+    },
+    "vault": {
+      "estimate": 40363729,
+      "limit": 50454661
+    }
+  },
+  "gasMarginPct": 125,
+  "gasRule": "eip8037",
+  "globalDailyValue": 1030000000000,
+  "groth16Verifier": "0x119e2a7f1a1be7656ae07D86e6423C74618BaFa3",
+  "lastStep": "done",
+  "mode": "A",
+  "registry": "0xe9399bDCdEED73211fcFe799b9506B458fb4dC4C",
+  "releaseFloorDailyValue": 10025000000,
+  "token": "0xd2aa6232A1c5FF2eF7543785F0f363257e11e02F",
+  "tokenDailyCap": 1000000000000,
+  "uncapped": false,
+  "vault": "0x1f4ee38Caec1e59427137EE36d47540Cb8BE7112"
+}

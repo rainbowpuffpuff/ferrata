@@ -1,0 +1,5 @@
+## 2026-12-19T00:15:27Z i4-bridge-init-status
+$ bin/d1 status --state $W/out/run022/state --store $W/out/run022/state/init --stage bridge-init
+00 668f30450637bec5ca894f428894d399c975edab3df14dc18690dbbbc84179c2 in-block (block 22354) bridge Init: config 0x1df9bec0 paired with the vault's slot 2 under header(5a4db249, 11825280)
+01 99902f886b1a9a9549a74dc9e9601663e5fd8f6378beabbd900d4ce4e288cc6d in-block (block 22357) bridge Register ETH: registry entry, schedules 0 and 1, leaf count
+## exit 0 at 2026-12-19T00:15:28Z

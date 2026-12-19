@@ -1,0 +1,15 @@
+{
+  "block": 22242,
+  "block_hash": "1f936576456c4e86a6586e97f90f6a0ac54e07d85565d62654553cc23143fc50",
+  "events": 0,
+  "exit_code": null,
+  "fee_base": "984304",
+  "gas_exec": 24010,
+  "gas_stor": 99028,
+  "hash": "5d8ec4b86a2a39c9f9d8e18c57456d1787ff893e4f53e77a7411b83a3617d44a",
+  "reason": null,
+  "settled_on": "head",
+  "settled_utc": "2026-12-18T21:57:55Z",
+  "status": "applied",
+  "tx_bytes": 99028
+}

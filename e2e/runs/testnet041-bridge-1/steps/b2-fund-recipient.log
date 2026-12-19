@@ -1,0 +1,4 @@
+## 2026-12-19T02:04:17Z b2-fund-recipient
+$ bin/d1 transfer --from-key $W/keys/rfp022/payer.key --to 5oRhSXNLqEZsdH61LHHrWdV5H4fQrcfGkqa8jgXANbno --to-pk 006cce1765b3d6562aac2c5c5c576e1fe3121b8a884d3beeb7614ceb499720cad3 --amount 50000000 --state $W/out/run022/state --record $W/out/run022/raw/B2-fund.json
+{"amount":"50000000","block":null,"credited":false,"from":"ih7EF1FJkuzwhjNroA6HkBmviE68pRpBNe2X89wk5tb","hash":"d9bc3a62de1f1e251d32c6f852e3b62bdbf71fe3a7aaae3c0a38dd803e8854d5","seconds":120.032239895,"state":"pending","to":"5oRhSXNLqEZsdH61LHHrWdV5H4fQrcfGkqa8jgXANbno"}
+## exit 0 at 2026-12-19T02:06:17Z

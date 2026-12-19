@@ -1,0 +1,4 @@
+## 2026-12-18T22:28:20Z g1-status-1
+$ bin/d1 transfer-status --record $W/out/run022/raw/G1.json --state $W/out/run022/state
+{"block":22259,"hash":"9289a1ac7e64b23f23697ebfff684c2cdb89077eb4d53d982fdbea02017494b2","state":"applied"}
+## exit 0 at 2026-12-18T22:28:20Z
