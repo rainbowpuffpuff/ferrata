@@ -419,9 +419,11 @@ P("- **Sepolia's RPC rate limit (I9, 00:18Z).** https://rpc.sepolia.ethpandaops.
   "up to 5 times) only when it failed on an endpoint's transient refusal before any `gas drop:` or `sent:` line "
   "(rehearsed with stand-in commands: retried when nothing was asked, never once a drop was asked or a transaction "
   "sent). A user's scan through publicnode checked it first (`steps/i9-fix-scan-publicnode.log`).")
-P("- **A load-balanced endpoint (I10, 00:38Z, and twice after).** publicnode answered `eth_getLogs` with \"block range "
-  "extends beyond current head block: requested 12366210, head 12366209\" (its backends one block apart): the same "
-  "rule made the step again (`steps/run-claims.log`).")
+P("- **A load-balanced endpoint (I10's claim at 00:38Z, `i10-recover` at 01:48Z).** publicnode answered `eth_getLogs` "
+  "with \"block range extends beyond current head block: requested 12366210, head 12366209\" (its backends one block "
+  "apart), before anything was asked or sent. The first time it stopped the chain (the refusal was not yet in the "
+  "rule's list): added, rehearsed with stand-ins, the chain resumed from I10. The second time the rule made the step "
+  "again 30 s later, and it passed (`steps/run-claims.log`).")
 P("- **A replaced block (I10, 00:50Z).** The sequencer stalled after block 22387 (00:44:41Z) and its new block 22388 "
   "(00:50:35Z) holds the TUSD claim's receipt (the one-time account receiving its drop). The claim's wallet had read "
   "the block's first, empty version: 48 ms to read it (an empty block's time; a block holding a private transaction "

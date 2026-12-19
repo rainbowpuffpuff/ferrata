@@ -226,7 +226,10 @@ P("- **Sepolia's RPC.** https://rpc.sepolia.ethpandaops.io answered HTTP 429 to 
 P("")
 P("## Where the rest is")
 P("")
-P("- The run's record: `e2e/runs/testnet041-bridge-1/` on branch testnet-041-sepolia (local commit): README, every "
-  "transaction with its block (`transactions.tsv`), `recheck.py`.")
+import subprocess  # noqa: E402
+_c = subprocess.run(["git", "-C", WT, "log", "-1", "--format=%h", "--", "e2e/runs/testnet041-bridge-1"],
+                    capture_output=True, text=True).stdout.strip()
+P(f"- The run's record: `e2e/runs/testnet041-bridge-1/` on branch testnet-041-sepolia (local commit "
+  f"`{_c or 'not yet'}`, not pushed): README, every transaction with its block (`transactions.tsv`), `recheck.py`.")
 P("- The report: `out/run022/REPORT.md`. Raw logs: `out/run022/raw/` (steps, relayer, claims).")
 print("\n".join(L))
