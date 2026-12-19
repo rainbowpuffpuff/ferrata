@@ -1,0 +1,31 @@
+$ probes-testnet041.sh inspect (2026-12-19T13:48:21Z)
+
+thread 'main' (1) panicked at core/src/lib.rs:3621:50:
+no commitment to reveal
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread 'main' (1) panicked at core/src/lib.rs:3621:50:
+no commitment to reveal
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread 'main' (1) panicked at core/src/lib.rs:3621:50:
+no commitment to reveal
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+followed to block 22966 of 23019 (saved)
+{
+ "rpc": "https://testnet.lez.logos.co",
+ "head": 23025,
+ "followed": 23019,
+ "read_utc": "2026-12-19T13:54:50Z",
+ "payer": {
+  "account": "Ho1McxQwpzGqMGeEtZPb2dFBvEMUae7qyvynNNt5VReR",
+  "balance": "483031200",
+  "nonce": "10"
+ },
+ "daemon": {
+  "account": "3e45ee68JktqN716usVWEPuLW2pZcTc6UfZd9H6nCK8d",
+  "balance": "1727174280",
+  "nonce": "29"
+ }
+}
+exit=0 2026-12-19T13:54:51Z

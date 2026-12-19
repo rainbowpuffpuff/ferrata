@@ -1,0 +1,15 @@
+{
+  "block": 23029,
+  "block_hash": "d2f3fbc65ca23537f08b415c0c3651f72e53c1df9775ed85982edba322596e92",
+  "events": 0,
+  "exit_code": 213,
+  "fee_base": "285464",
+  "gas_exec": 29092,
+  "gas_stor": 6591,
+  "hash": "6b49e6630dd7f091b9982165b5fd7a8bf1c01ebe3f4ae01dd5524501bf2c83e2",
+  "reason": "Program exited with non-zero code 213 after 29092 cycles",
+  "settled_on": "head",
+  "settled_utc": "2026-12-19T13:58:03Z",
+  "status": "refused",
+  "tx_bytes": 6591
+}

@@ -1,13 +1,20 @@
 # Ferrata on the public LEZ testnet (v0.4.1): re-check the run yourself
 
-The run's records are `e2e/runs/testnet041-1/` (the attestation instance, run-021) and
-`e2e/runs/testnet041-bridge-1/` (the bridge, run-022). One command re-checks both from public endpoints only. It
-needs no key and sends no transaction:
+The run has three records:
+
+- `e2e/runs/testnet041-1/`: the attestation instance (run-021).
+- `e2e/runs/testnet041-bridge-1/`: the bridge's inbound leg, the transfer and the burns (run-022).
+- `e2e/runs/testnet041-probes-1/`: the attack probes sent to the public deployment.
+
+One command re-checks all three from public endpoints only. It needs no key and sends no transaction:
 
 ```sh
 python3 -I scripts/verify-testnet041.py e2e/runs/testnet041-1 e2e/runs/testnet041-bridge-1 \
-    --expect-delta 39660 --binaries DIR      # DIR: ferrata_lez.bin, ferrata_bridge.bin (optional, see below)
+    e2e/runs/testnet041-probes-1 --expect-delta 39660 --binaries DIR
+    # DIR holds ferrata_lez.bin and ferrata_bridge.bin (optional, see below)
 ```
+
+The results of 2026-12-19 are under [Results](#results-2026-12-19) below.
 
 - It reads the LEZ testnet RPC (`https://testnet.lez.logos.co`), three Sepolia RPCs and three Sepolia beacon APIs
   (the first three of each in `scripts/pubnet-endpoints.json`), and the Logos Blockchain explorer. Each can be
@@ -82,5 +89,66 @@ adversarial test (a fabricated chain, a forged committee, forged participation, 
 
 `sign` and `send` cover the probes that go to the public testnet: an Attest against the wrong slot, and one against
 the wrong block. Each probe is signed only after the program's own function refuses it locally. Sending needs
-`FERRATA_TESTNET_SEND=yes` and `PROBES_ACCEPT_COST=yes`. The return leg's probes (rule A, Sepolia, `eth_call` only)
-are `out/rulea/bin/probes-public.sh`.
+`FERRATA_TESTNET_SEND=yes` and `PROBES_ACCEPT_COST=yes`. The script keeps its own folder (`PROBES`: its follower's
+ledger, the signed probes, the proofs). It never uses run-021's state. `FERRATA_DAY1_MAX_FEE_CAP` (default
+100,000,000) caps what one probe can be charged. `inspect` reads the payer's balance and nonce. Sign, send and check
+one probe at a time, because each is signed at the payer's next nonce. The return leg's probes (rule A, Sepolia,
+`eth_call` only) are `out/rulea/bin/probes-public.sh`.
+
+Both attestation probes were sent on 2026-12-19, and both were refused. The record is
+`e2e/runs/testnet041-probes-1/` (see [Results](#results-2026-12-19)).
+
+## Results (2026-12-19)
+
+The one command above was run at 14:04Z on 2026-12-19, against the three records as committed on branch
+testnet-041-verify. It used `--binaries` with the reproducible `ferrata_lez.bin` and `ferrata_bridge.bin`, and
+`--l1-max 12`. It sent no transaction and made 2 requests a second at most to each host. Result: **16 checks, 13
+PASS, 0 FAIL, 3 PENDING, 0 SKIP** (exit 0).
+
+| check | result | what it found |
+|---|---|---|
+| `network` | PASS | Zone `52a0e231…`, channel `04…04`, privacy circuit `d56f31b3…`: LEZ v0.4.1's |
+| `program` | PASS | `A7KT5gkK…`: immutable, image `2a01b42b…e4c2`. Its 7 segments hold a 608,760-byte ELF, which rebuilds to the reference binary. |
+| `bridge-program` | PASS | `4673TYrr…`: immutable, image `b6cafbf7…6c3c`. Its 7 segments hold a 613,828-byte ELF, which rebuilds to the reference binary. |
+| `recorded-txs` | PASS | 23 recorded LEZ transactions, each at its block with its outcome and signers. This includes both probes: failed receipts, with the gas and fee the record names. |
+| `config` | PASS | Instance `5a4db249…` is active and has applied 10 updates. Its id was recomputed from its configuration and checkpoint. |
+| `checkpoint` | PASS | Block `7862f04d…` at slot 11,824,448 is canonical and finalized at three beacon APIs |
+| `updates` | PASS | 9 Opens and 9 Finishes applied: counter 10 = 1 (Init) + 9 Finishes. The store's finalized slot was 11,829,472. |
+| `roots` | PASS | Each of the 9 finalized roots equals a public beacon API's canonical root |
+| `attestation` | PASS | The Attest (block 22,233) proves vault `0x19499061…` slots 0 and 1 against the state root of Sepolia block 12,365,129, read from two RPCs |
+| `vault` | PASS | `0x1f4ee38C…7112`: 24,490 bytes. Its immutables are listed above. `lezConfigId` was recomputed, and `attestationRootId` binds the attestation program and its instance. The verifier is RISC Zero Groth16 3.1.0, behind its stop, which has no owner and has not been tripped. |
+| `deposits` | PASS | Two deposits, both applied: 0.01 ETH (leaf 0, block 12,365,539) and 100 TUSD (leaf 1, block 12,365,543) |
+| `bridge-lez` | PASS | The bridge record's LEZ transactions were applied. Each nullifier of their private actions was spent exactly once in blocks 22,180 to 23,033. |
+| `seals` | PENDING | The return leg has not run yet, so the record holds no checkpoint or release seal |
+| `releases` | PENDING | Same reason: no checkpoint candidate or release yet |
+| `finality` | PENDING | 66 of the 70 recorded transaction mentions are in Finalized blocks. The 4 that are not are the two probes (blocks 23,029 and 23,031, each named twice), sent minutes before. LEZ finality lags about 8 hours. |
+| `l1-inscription` | PASS | 12 of the run's LEZ blocks were checked (`--l1-max 12`). Each is inscribed byte for byte in channel `04…04` of the Logos Blockchain. |
+
+Against run-021's live record (its jobs refresh it every 2 hours, so it is newer than the committed one) and the
+bridge record, the same command also gave 13 PASS, 0 FAIL, 3 PENDING at 13:45Z. Its finality check found 80 of 100
+recorded transaction mentions in Finalized blocks. The rest were 10 of run-021's newest daemon transactions (blocks
+22,649 to 22,929), not yet Finalized.
+
+**Leak scan**, run at 14:06Z over the three records with `--keys` for run-021's keys
+(`ferrata-day1 secrets-check`): **CLEAN**.
+
+- It kept 69 LEZ transactions of the run's accounts and programs (blocks 22,130 to 23,034), 17 Sepolia transactions
+  and 22 vault logs.
+- The claim side has 6 transactions: 2 claims, 2 gas drops and 2 credit receipts. The burn side has 3: 2 burns and
+  the gas funding of the public burn.
+- It compared 24 deposit/claim pairs and found 0 links. There are no releases yet, so no burn/release pairs.
+- None of run-021's 10 keys is in the 155 public files.
+- Run-022's keys were checked by its own `record.sh` (`e2e/runs/testnet041-bridge-1/scrub.txt`).
+
+**Attack probes** on the public testnet (`e2e/runs/testnet041-probes-1/`), paid by run-021's payer, 748,648 LEZ
+units in all:
+
+| probe | transaction | block | refusal | fee charged |
+|---|---|---|---|---|
+| `attest-wrong-slot` | `6b49e663…83e2` | 23,029 | exit code 213 `NO_RECORD` | 285,464 |
+| `attest-wrong-block` | `4c38dd67…d690` | 23,031 | exit code 120 `HeaderHashMismatch` | 463,184 |
+
+- **Replayed claim:** the `ferrata` CLI refused it before sending, with `ALREADY_CLAIMED` (250). This is run-022's
+  step I11.
+- **Burn beyond holdings** and **the RFP-021 central adversarial test on the public instance:** not sent. The
+  probes record says why. Both are refused in the executor rehearsal (34 of 34 attacks refused).

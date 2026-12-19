@@ -1,0 +1,8 @@
+$ probes-testnet041.sh send attest-wrong-block (2026-12-19T13:59:11Z)
+[probe-attest-wrong-block] 00 PROBE probe-attest-wrong-block: must be refused (refused with code 120 (the program's function, run here on the record at slot 11828896)): "refused" in block 23031 (exec gas 51286, storage gas 6612, fee "463184")
+stage probe-attest-wrong-block: NOT every transaction applied in 76.1 s
+Error: stage probe-attest-wrong-block: a transaction was not applied
+attest-wrong-block: tx 4c38dd67f6495bbf953c6071b3b618df76b30eacd1ef3b03acd0f0940bfbd690 block 23031 status refused exit 120 reason 'Program exited with non-zero code 120 after 51286 cycles'; exec gas 51286, storage gas 6612, fee 463184 LEZ units
+  expected: PROBE probe-attest-wrong-block: must be refused (refused with code 120 (the program's function, run here on the record at slot 11828896))
+  refused as required (refused)
+exit=0 2026-12-19T14:00:28Z

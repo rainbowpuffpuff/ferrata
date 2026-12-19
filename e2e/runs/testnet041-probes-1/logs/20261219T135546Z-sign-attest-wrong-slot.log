@@ -1,0 +1,30 @@
+$ probes-testnet041.sh sign attest-wrong-slot (2026-12-19T13:55:46Z)
+the newest record: slot 11828896, block 0xc9de89d7e708bd4b16d5f4e0654acfdd07e49d9aa7ca8ffab9d1737809b694eb; the probe's slot: 11828895 (or FERRATA_PROBE_SLOT)
+proof: 0x19499061CeC0BaC2a3E1869Ba5AE6B403aA82787 slots 0,1 at block 12369279 (0xc9de89d7e708bd4b16d5f4e0654acfdd07e49d9aa7ca8ffab9d1737809b694eb)
+6b49e6630dd7f091b9982165b5fd7a8bf1c01ebe3f4ae01dd5524501bf2c83e2     6591 B gas limit 2000000 max fee      100000000 PROBE probe-attest-wrong-slot: must be refused (refused: no header record at header(5a4db249, 11828895))
+stage probe-attest-wrong-slot: 1 transactions signed for payer Ho1McxQwpzGqMGeEtZPb2dFBvEMUae7qyvynNNt5VReR from nonce 10; at the current base fees (8, 8) at most 16052728 if every one used its whole gas limit; the largest reserve 100000000
+{
+ "eth_getProof": {
+  "address": "0x19499061cec0bac2a3e1869ba5ae6b403aa82787",
+  "balance": "0x39121f75ac000",
+  "code_hash": "0x4331059da300ee88a6c206c593cd9752abfc72db9196e1f17b43d5fd941dde8b",
+  "nonce": "0x1",
+  "slots": [
+   {
+    "slot": "0x0000000000000000000000000000000000000000000000000000000000000000",
+    "value": "0x9b3b7293c83bc0a810db542c9b91af758a014a5e3778758d4857a9254bc71e7"
+   },
+   {
+    "slot": "0x0000000000000000000000000000000000000000000000000000000000000001",
+    "value": "0x2"
+   }
+  ],
+  "storage_hash": "0xf9b7ebbad9adf16366588a80a76ef412c331bfbcb9926abe42d20cdfcfb06a6f"
+ },
+ "expected": "refused: no header record at header(5a4db249, 11828895)",
+ "probe": "probe-attest-wrong-slot",
+ "record_block_hash": "0xc9de89d7e708bd4b16d5f4e0654acfdd07e49d9aa7ca8ffab9d1737809b694eb",
+ "record_slot": 11828896,
+ "target_slot": 11828895
+}
+exit=0 2026-12-19T13:55:52Z

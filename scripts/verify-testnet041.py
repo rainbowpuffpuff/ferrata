@@ -1009,11 +1009,11 @@ def c_recorded_txs(v: Verifier):
     v.ensure_scan()
     lines, problems, n = [], [], 0
     rows = [(f"{s}/{i}", m.get("hash"), r.get("block"), r.get("status"), m.get("label", ""),
-             [x["account"] for x in m.get("signers", [])]) for s, i, m, r in v.rec.stage_txs]
+             [x["account"] for x in m.get("signers", [])], r) for s, i, m, r in v.rec.stage_txs]
     rows += [(f"daemon/{d.get('step')}", d.get("tx_hash"), int(d["block"]) if d.get("block", "").isdigit() else None,
-              d.get("status"), d.get("step", ""), [v.rec.run.get("accounts", {}).get("daemon")])
+              d.get("status"), d.get("step", ""), [v.rec.run.get("accounts", {}).get("daemon")], {})
              for d in v.rec.daemon_txs]
-    for name, h, blk, status, label, signers in rows:
+    for name, h, blk, status, label, signers, res in rows:
         if not h:
             continue
         n += 1
@@ -1021,20 +1021,29 @@ def c_recorded_txs(v: Verifier):
         if got is None:
             problems.append(f"{name} {h[:16]}…: in no block {v.scanned[0]}–{v.scanned[1]}")
             continue
-        bid, pos, tx, oc, _b = got
+        bid, pos, tx, oc, b = got
         bad = []
         if blk is not None and bid != blk:
             bad.append(f"block {bid}, the record says {blk}")
-        if status and oc != status:
+        # ferrata-day1 says `refused` for what the block's receipt says failed (its fee charged): `reverted` here
+        if status and oc != {"refused": "reverted"}.get(status, status):
             bad.append(f"{oc}, the record says {status}")
         signed = [lez.b58encode(s) for s in tx["signers"]]
         for s in signers:
             if s and s not in signed:
                 bad.append(f"not signed by {s}")
+        # the gas and the fee the record names = the block's receipt
+        rc = b["receipts"][pos] if pos < len(b["receipts"]) else None
+        for key in ("gas_exec", "gas_stor", "fee_base"):
+            if rc is not None and res.get(key) is not None and str(res[key]) != str(rc[key]):
+                bad.append(f"{key} {rc[key]}, the record says {res[key]}")
         if bad:
             problems.append(f"{name} {h[:16]}…: " + "; ".join(bad))
         else:
-            lines.append(f"{name}: {h[:16]}… block {bid} #{pos} {oc}  {label[:70]}")
+            fee = f"; exec gas {rc['gas_exec']:,}, storage gas {rc['gas_stor']:,}, fee {rc['fee_base']:,}" if rc else ""
+            code = (f"; exit code {res['exit_code']} (the record's, from re-executing the block: a receipt holds "
+                    f"none)") if oc == "reverted" and res.get("exit_code") is not None else ""
+            lines.append(f"{name}: {h[:16]}… block {bid} #{pos} {oc}{fee}{code}  {label[:70]}")
     need(n > 0, "the record names no LEZ transaction")
     if problems:
         raise Fail("; ".join(problems[:12]) + (f" (+{len(problems) - 12})" if len(problems) > 12 else ""))
@@ -1460,8 +1469,9 @@ def c_bridge_lez(v: Verifier):
                 seen.setdefault(hx(a["nullifier"]), []).append(h)
     dup = {n: hs for n, hs in nulls.items() if len(seen.get(n, [])) != 1}
     need(not dup, f"nullifiers spent more than once (or not at all) in blocks {v.scanned}: {list(dup)[:4]}")
-    lines.insert(0, f"{len(txs)} LEZ transactions of the bridge record read again; {len(nulls)} nullifiers, each "
-                    f"spent exactly once in the scanned blocks {v.scanned[0]}–{v.scanned[1]}")
+    lines.insert(0, f"{len(txs)} LEZ transactions named by the records read again, {sum(t['bridge'] for t in txs)} of "
+                    f"them to the bridge program (each applied); {len(nulls)} nullifiers of their private actions, "
+                    f"each spent exactly once in the scanned blocks {v.scanned[0]}–{v.scanned[1]}")
     return lines
 
 

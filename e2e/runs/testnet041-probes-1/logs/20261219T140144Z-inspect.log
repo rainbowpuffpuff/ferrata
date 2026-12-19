@@ -1,0 +1,18 @@
+$ probes-testnet041.sh inspect (2026-12-19T14:01:44Z)
+{
+ "rpc": "https://testnet.lez.logos.co",
+ "head": 23033,
+ "followed": 23033,
+ "read_utc": "2026-12-19T14:01:50Z",
+ "payer": {
+  "account": "Ho1McxQwpzGqMGeEtZPb2dFBvEMUae7qyvynNNt5VReR",
+  "balance": "482282552",
+  "nonce": "12"
+ },
+ "daemon": {
+  "account": "3e45ee68JktqN716usVWEPuLW2pZcTc6UfZd9H6nCK8d",
+  "balance": "1670936824",
+  "nonce": "31"
+ }
+}
+exit=0 2026-12-19T14:01:50Z

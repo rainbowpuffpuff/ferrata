@@ -1,0 +1,8 @@
+$ probes-testnet041.sh send attest-wrong-slot (2026-12-19T13:56:41Z)
+[probe-attest-wrong-slot] 00 PROBE probe-attest-wrong-slot: must be refused (refused: no header record at header(5a4db249, 11828895)): "refused" in block 23029 (exec gas 29092, storage gas 6591, fee "285464")
+stage probe-attest-wrong-slot: NOT every transaction applied in 82.6 s
+Error: stage probe-attest-wrong-slot: a transaction was not applied
+attest-wrong-slot: tx 6b49e6630dd7f091b9982165b5fd7a8bf1c01ebe3f4ae01dd5524501bf2c83e2 block 23029 status refused exit 213 reason 'Program exited with non-zero code 213 after 29092 cycles'; exec gas 29092, storage gas 6591, fee 285464 LEZ units
+  expected: PROBE probe-attest-wrong-slot: must be refused (refused: no header record at header(5a4db249, 11828895))
+  refused as required (refused)
+exit=0 2026-12-19T13:58:04Z
