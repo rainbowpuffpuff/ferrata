@@ -1,0 +1,6 @@
+## 2026-12-19T00:11:29Z i4-bridge-init-sign
+$ bin/d1 sign --keys $W/keys/rfp022 --state $W/out/run022/state --store $W/out/run022/state/init --stage bridge-init --identity $W/out/run022/params/identity.json --bridge-config $W/out/run022/params/config.json --fetch $W/out/run022/fetch/init
+668f30450637bec5ca894f428894d399c975edab3df14dc18690dbbbc84179c2     6264 B gas limit 3000000 max fee      100000000 bridge Init: config 0x1df9bec0 paired with the vault's slot 2 under header(5a4db249, 11825280)
+99902f886b1a9a9549a74dc9e9601663e5fd8f6378beabbd900d4ce4e288cc6d     8708 B gas limit 3000000 max fee      100000000 bridge Register ETH: registry entry, schedules 0 and 1, leaf count
+stage bridge-init: 2 transactions signed for payer ih7EF1FJkuzwhjNroA6HkBmviE68pRpBNe2X89wk5tb from nonce 9; at the current base fees (8, 8) at most 48119776 if every one used its whole gas limit; the largest reserve 100000000
+## exit 0 at 2026-12-19T00:11:31Z

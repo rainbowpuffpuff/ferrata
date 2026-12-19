@@ -1,0 +1,4 @@
+## 2026-12-19T00:17:47Z i6-import-2-status
+$ bin/d1 status --state $W/out/run022/state --store $W/out/run022/state/import-2 --stage bridge-import
+00 d11a3bd89cff1b9711b7d04eaa1cf7484310cc2cc0283af1a7c0dde61843117f in-block (block 22359) bridge ImportRoot n=2: deposit root 0x0b1dcfb2 under header(5a4db249, 11825280)
+## exit 0 at 2026-12-19T00:17:47Z

@@ -1,0 +1,4 @@
+## 2026-12-19T01:53:35Z t1-transfer-wait
+$ python3 -I bin/recheck.py wait https://testnet.lez.logos.co 8e2455a2251981bd2b18633f7dfca7052bcfdb43fbfd100397cd479a279fbcf9 3600
+{"tx": "8e2455a2251981bd2b18633f7dfca7052bcfdb43fbfd100397cd479a279fbcf9", "block": 22436, "success": true, "fee": {"gas_exec": 464177, "gas_stor": 237805, "fee_base": 5615856, "tip": 0, "refund": 3509910}, "block_hash": "0xe5038370caada03783aa53e64b431e7cd8625f9ac7cef74131d1eed684e2a70e", "block_time_ms": 1797645215943, "bedrock": "Pending"}
+## exit 0 at 2026-12-19T01:56:02Z

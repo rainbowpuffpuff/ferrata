@@ -1,0 +1,10 @@
+$ ferrata --seed <work>/user/seed.txt --eth-rpc http://127.0.0.1:18547 --chain-id 11155111 --vault 0x67aC447386F2ea14eF2Fbf55eF33Ce1d8F386516 --from-block 12366279 --sequencer http://127.0.0.1:3141 --lez-wallet <work>/user/lez-wallet --lez-password-file <work>/user/lez.pass --bridge-account 0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a transfer --amount 0.001 --to 0xe92bd044e51f2dbbce05100b2264b2580d469f8eb34cd1352353dab883414206 --bridge-program ferrata_bridge.bin --send --yes
+
+transfer on LEZ (configuration 0xde4bd033c644d52b05cc9006d49ec121ee199f17974242d0c438fb6fccadd2b4):
+  amount       0.001 ETH (1000000000000000 base units, 18 decimals) from your private account /0
+  to           holder(cid, 0xe92bd044e51f2dbbce05100b2264b2580d469f8eb34cd1352353dab883414206): a public holding of that account
+  would send   Transfer to the bridge program 0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a, proven locally by LEZ's wallet
+fee payer: the one-time account 0xa94c201bbb95f7e5770bf20cc4d09b48620066c5d32a6780d1d6b2564afc06f3 of a gas drop, from the 34484428 native LEZ its relayer's credit left after your claim; --no-gas-drop pays from your own private account instead
+public: private transfer: the token, the amount, the recipient's account and its public holding, the time; not the sender (a private account, shown as an alias) or what it holds
+(the dry run above: the LEZ fee paid by the one-time account CPsE9Pay8EuV8B62WKwxnmukFtEELvMuTqaMogR9VPQ6, from the credit it claims)
+sent: 9715f3dcece3d0925842d3e00a89d674fb824cd55eb2dac959c8f7b751133715

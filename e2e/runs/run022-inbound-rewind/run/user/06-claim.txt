@@ -1,0 +1,225 @@
+$ ferrata --seed <work>/user/seed.txt --eth-rpc http://127.0.0.1:18547 --chain-id 11155111 --vault 0x67aC447386F2ea14eF2Fbf55eF33Ce1d8F386516 --from-block 12366279 --sequencer http://127.0.0.1:3141 --lez-wallet <work>/user/lez-wallet --lez-password-file <work>/user/lez.pass --bridge-account 0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a claim --bridge-program ferrata_bridge.bin --no-delay --gas-drop-inbox <work>/gasdrop/inbox --relayer 0xae2eaa3ba6fa27837a4278b822f1ebac85e923a86d3507b4f31a6832f9703428 --gas-drop-elf ../stage041/art/gasdrop.bin --gas-drop-wait 3600 --send --yes
+
+claim on LEZ (configuration 0xde4bd033c644d52b05cc9006d49ec121ee199f17974242d0c438fb6fccadd2b4):
+  deposit      0.01 ETH (10000000000000000 base units, 18 decimals) to your private account /0, under root(cid, 1)
+  would send   ClaimPrivately, proven locally by LEZ's wallet (the witness stays in the proof) to the bridge program 0xdd43a99424032edc223bc60799064cbaadd1596f77194649b53b11acca81df4a
+  nullifier N  0x824a844cbef60d6fde2a58c44b951d3adb9d8acf6f9f0bd58c967501b4f66b17
+  anonymity    1 deposit of 0.01 ETH (10000000000000000 base units, 18 decimals) under root(cid, 1): the only one, so its amount alone links this claim to it; a later root with more deposits of the amount widens the set
+  relay fee    0.00002 ETH (20000000000000 base units, 18 decimals) minted here (paid with the deposit on Ethereum); the LEZ fee is paid inside the proof, by a one-time private account the relayer's gas drop funds
+  delay        10 h after the deposit: from Ethereum block 12369288 (now 12366288), not reached
+what becomes public (Claim (LEZ)):
+  public on Ethereum: nothing
+  public on LEZ:      the nullifier N (fresh randomness); the denomination; which imported root was read; a public destination and its balance, if you chose one
+  stays private:      which deposit is claimed (no leaf index, no depositor); a private destination and its balance
+privacy of these choices: Elevated: a timing or fee-payer correlation
+  ok Private claim: proven without saying which deposit it spends (no leaf index, no depositor).
+  ok Private destination: the account and its balance stay private.
+  !  Claiming before your random delay ends: the claim's time narrows which deposits it could be.
+  ok The LEZ fee is paid inside the proof (or by a relayer): no public fee payment ties the claim to you.
+fee payer: a fresh one-time private account, credited by the relayer (sealed) and swept in the claim's proof; the relayer learns a time and that account, never which deposit
+public: private claim: N, the token, the denomination, the root read, the relayer, when (its block); not the deposit, the path, s, the private destination or a fee schedule range
+Syncing to block 96. Blocks to sync: 2
+Synced to block 96 in 60.138908ms
+Latest block is 96
+Syncing to block 104. Blocks to sync: 8
+Synced to block 104 in 316.951542ms
+Latest block is 104
+Syncing to block 105. Blocks to sync: 1
+Synced to block 105 in 117.547431ms
+Latest block is 106
+Syncing to block 106. Blocks to sync: 1
+Synced to block 106 in 58.108834ms
+Syncing to block 107. Blocks to sync: 1
+Synced to block 107 in 79.666511ms
+Latest block is 108
+Syncing to block 108. Blocks to sync: 1
+Synced to block 108 in 92.516561ms
+Syncing to block 109. Blocks to sync: 1
+Synced to block 109 in 83.283707ms
+Latest block is 109
+Syncing to block 110. Blocks to sync: 1
+Synced to block 110 in 14.571092ms
+Latest block is 111
+Syncing to block 111. Blocks to sync: 1
+Synced to block 111 in 22.61828ms
+Syncing to block 112. Blocks to sync: 1
+Synced to block 112 in 34.908624ms
+Latest block is 112
+Syncing to block 114. Blocks to sync: 2
+Synced to block 114 in 44.549006ms
+Latest block is 114
+Syncing to block 115. Blocks to sync: 1
+Synced to block 115 in 58.702778ms
+Latest block is 116
+Syncing to block 116. Blocks to sync: 1
+Synced to block 116 in 82.107422ms
+Syncing to block 117. Blocks to sync: 1
+Synced to block 117 in 15.318096ms
+Latest block is 117
+Syncing to block 119. Blocks to sync: 2
+Synced to block 119 in 109.343088ms
+Latest block is 119
+Syncing to block 120. Blocks to sync: 1
+Synced to block 120 in 16.418627ms
+Latest block is 121
+Syncing to block 121. Blocks to sync: 1
+Synced to block 121 in 69.300568ms
+Syncing to block 122. Blocks to sync: 1
+Synced to block 122 in 45.237374ms
+Latest block is 122
+Syncing to block 124. Blocks to sync: 2
+Synced to block 124 in 162.032181ms
+Latest block is 124
+Syncing to block 125. Blocks to sync: 1
+Synced to block 125 in 89.865556ms
+Latest block is 126
+Syncing to block 126. Blocks to sync: 1
+Synced to block 126 in 69.159678ms
+Syncing to block 127. Blocks to sync: 1
+Synced to block 127 in 22.92046ms
+Latest block is 127
+Syncing to block 129. Blocks to sync: 2
+Synced to block 129 in 95.258708ms
+Latest block is 129
+Syncing to block 130. Blocks to sync: 1
+Synced to block 130 in 113.658345ms
+Latest block is 131
+Syncing to block 131. Blocks to sync: 1
+Synced to block 131 in 54.487848ms
+Syncing to block 132. Blocks to sync: 1
+Synced to block 132 in 46.99181ms
+Latest block is 132
+Syncing to block 134. Blocks to sync: 2
+Synced to block 134 in 47.668578ms
+Latest block is 134
+Syncing to block 135. Blocks to sync: 1
+Synced to block 135 in 80.017528ms
+Latest block is 136
+Syncing to block 136. Blocks to sync: 1
+Synced to block 136 in 83.41213ms
+Syncing to block 137. Blocks to sync: 1
+Synced to block 137 in 47.729211ms
+Latest block is 137
+Syncing to block 139. Blocks to sync: 2
+Synced to block 139 in 62.199368ms
+Latest block is 139
+Syncing to block 140. Blocks to sync: 1
+Synced to block 140 in 25.272287ms
+Latest block is 141
+Syncing to block 141. Blocks to sync: 1
+Synced to block 141 in 81.305615ms
+Syncing to block 142. Blocks to sync: 1
+Synced to block 142 in 85.175143ms
+Latest block is 142
+Syncing to block 144. Blocks to sync: 2
+Synced to block 144 in 78.848869ms
+Latest block is 144
+Syncing to block 145. Blocks to sync: 1
+Synced to block 145 in 65.89679ms
+Latest block is 146
+Syncing to block 146. Blocks to sync: 1
+Synced to block 146 in 58.073424ms
+Syncing to block 147. Blocks to sync: 1
+Synced to block 147 in 72.41582ms
+Latest block is 147
+Syncing to block 149. Blocks to sync: 2
+Synced to block 149 in 119.736826ms
+Latest block is 149
+Syncing to block 150. Blocks to sync: 1
+Synced to block 150 in 42.847824ms
+Latest block is 151
+Syncing to block 151. Blocks to sync: 1
+Synced to block 151 in 36.242898ms
+Syncing to block 152. Blocks to sync: 1
+Synced to block 152 in 107.96056ms
+Latest block is 152
+Syncing to block 154. Blocks to sync: 2
+Synced to block 154 in 52.953879ms
+Latest block is 154
+Syncing to block 155. Blocks to sync: 1
+Synced to block 155 in 49.358828ms
+Latest block is 156
+Syncing to block 156. Blocks to sync: 1
+Synced to block 156 in 73.315284ms
+Syncing to block 157. Blocks to sync: 1
+Synced to block 157 in 55.204503ms
+Latest block is 157
+Syncing to block 159. Blocks to sync: 2
+Synced to block 159 in 82.361734ms
+Latest block is 159
+Syncing to block 160. Blocks to sync: 1
+Synced to block 160 in 56.443328ms
+Latest block is 161
+Syncing to block 161. Blocks to sync: 1
+Synced to block 161 in 27.656954ms
+Syncing to block 162. Blocks to sync: 1
+Synced to block 162 in 107.762379ms
+Latest block is 162
+Syncing to block 164. Blocks to sync: 2
+Synced to block 164 in 171.074408ms
+Latest block is 164
+Syncing to block 165. Blocks to sync: 1
+Synced to block 165 in 25.678007ms
+Latest block is 166
+Syncing to block 166. Blocks to sync: 1
+Synced to block 166 in 114.657562ms
+Syncing to block 167. Blocks to sync: 1
+Synced to block 167 in 48.192636ms
+Latest block is 167
+Syncing to block 169. Blocks to sync: 2
+Synced to block 169 in 147.63617ms
+Latest block is 169
+Syncing to block 170. Blocks to sync: 1
+Synced to block 170 in 32.176937ms
+Latest block is 171
+Syncing to block 171. Blocks to sync: 1
+Synced to block 171 in 21.893396ms
+Syncing to block 172. Blocks to sync: 1
+Synced to block 172 in 26.137626ms
+Latest block is 173
+Syncing to block 173. Blocks to sync: 1
+Synced to block 173 in 18.571133ms
+Syncing to block 174. Blocks to sync: 1
+Synced to block 174 in 31.550792ms
+Latest block is 174
+Syncing to block 175. Blocks to sync: 1
+Synced to block 175 in 55.076684ms
+Latest block is 176
+Syncing to block 176. Blocks to sync: 1
+Synced to block 176 in 42.655989ms
+Syncing to block 177. Blocks to sync: 1
+Synced to block 177 in 62.622819ms
+Latest block is 178
+Syncing to block 178. Blocks to sync: 1
+Synced to block 178 in 108.306994ms
+Syncing to block 179. Blocks to sync: 1
+Synced to block 179 in 40.894649ms
+Latest block is 179
+Syncing to block 180. Blocks to sync: 1
+Synced to block 180 in 44.993274ms
+Latest block is 181
+Syncing to block 181. Blocks to sync: 1
+Synced to block 181 in 53.020477ms
+Syncing to block 182. Blocks to sync: 1
+Synced to block 182 in 39.757937ms
+Latest block is 182
+Syncing to block 184. Blocks to sync: 2
+Synced to block 184 in 152.46818ms
+Latest block is 184
+Syncing to block 185. Blocks to sync: 1
+Synced to block 185 in 21.452452ms
+Latest block is 186
+Syncing to block 186. Blocks to sync: 1
+Synced to block 186 in 19.440809ms
+Latest block is 186
+gas drop: the one-time account CPsE9Pay8EuV8B62WKwxnmukFtEELvMuTqaMogR9VPQ6 receives the relayer's credit (transaction ce4d4c83e2ae85f16db8e8889cc3df67615fd44eff45e3fc93c26e992a71fb14)
+Syncing to block 247. Blocks to sync: 61
+Synced to block 247 in 1.242160632s
+Syncing to block 249. Blocks to sync: 2
+Synced to block 249 in 47.246779ms
+gas drop: one-time account 0xa94c201bbb95f7e5770bf20cc4d09b48620066c5d32a6780d1d6b2564afc06f3 (new); the relayer's credit of 44829672 native LEZ, sealed, pending to it after 462 s (receipt proven in 18.3 s)
+  the job (receipt and the account's public keys) went to <work>/gasdrop/inbox/gas-drop-824a844cbef60d6f-ae2eaa3b.json
+Syncing to block 250. Blocks to sync: 1
+Synced to block 250 in 24.436492ms
+(the dry run above: the LEZ fee paid by the one-time account CPsE9Pay8EuV8B62WKwxnmukFtEELvMuTqaMogR9VPQ6, from the credit it claims)
+sent: 389c418532be216ffc6dcde49a6d2c11f03f8b99cb5ca7f9f6a23470223b1201

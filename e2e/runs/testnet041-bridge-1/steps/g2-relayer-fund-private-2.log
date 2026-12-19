@@ -1,0 +1,26 @@
+## 2026-12-18T22:26:33Z g2-relayer-fund-private-2
+$ nice -n 5 bash deploy/testnet041/gasdrop.sh fund 150000000
+Latest block is 22263
+Syncing to block 22263. Blocks to sync: 2
+Synced to block 22263 in 184.531715ms
+Latest block is 22266
+Syncing to block 22266. Blocks to sync: 3
+Synced to block 22266 in 68.32689ms
+Latest block is 22266
+Latest block is 22266
+Latest block is 22266
+Latest block is 22266
+Latest block is 22266
+Latest block is 22266
+Latest block is 22266
+Latest block is 22266
+Latest block is 22266
+Latest block is 22266
+Latest block is 22266
+Latest block is 22266
+Latest block is 22266
+Latest block is 22267
+Syncing to block 22267. Blocks to sync: 1
+Synced to block 22267 in 168.512004ms
+{"amount":"150000000","dev_mode":false,"fee_paid_in_the_proof":"0","from_public_0":"CX7YkKmFptwNn1Ep9Vuo48fYyPgWocQbTkc37C2peWWd","private_balance_after":"150000000","private_balance_before":"0","seen_ms":42747,"send_ms":147816,"step":"the user's private transfer public /0 -> private /0 (proven by LEZ's wallet)","to_private_0":"FgjRekCAsC5mTiRt7oBAxj2UrFRsFaCfXxtHwLKtAwfc","tx":"711a2d3adcd3fe0ea69b3b204ac2c965e0044b0bb827405cfddd883ae2d53063"}
+## exit 0 at 2026-12-18T22:29:45Z

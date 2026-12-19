@@ -9,14 +9,27 @@ Owner decisions behind it, 18 December 2026:
   close in time to its deposit's import, so it is linkable by timing. That is accepted here and recorded with each
   claim.
 
-Nothing in this file has been sent anywhere. The vault's deployment and the user's steps were rehearsed on an anvil
-fork of Sepolia and on a local LEZ v0.4.1 zone (`out/sepolia2/REPORT.md`).
+The vault's deployment and the user's steps were rehearsed on an anvil fork of Sepolia and on a local LEZ v0.4.1 zone
+(`out/sepolia2/REPORT.md`). Run 022 then ran S0 to B2 on Sepolia and the public testnet, 18 to 19 December 2026: every
+transaction, its block and a way to re-check it without an explorer are in `e2e/runs/testnet041-bridge-1/`.
+
+**What that run changed here.**
+- **Use `ferrata` from commit `1f59cb56` or later.** The testnet's sequencer stalls and can replace its newest blocks,
+  and LEZ's wallet never reads a block twice. A wallet that read a block's first version never sees what the new
+  version holds (I10's claim waited on block 22388). From `1f59cb56`, the wallet keeps the hashes of the blocks it
+  synced near the head (`ferrata-synced-blocks.json` beside `storage.json`) and goes back to the newest one the zone
+  still holds. `FERRATA_WALLET_REWIND_TO=<block>` does the same by hand.
+- **Sepolia's RPC for the claims.** `https://rpc.sepolia.ethpandaops.io` answered HTTP 429 to a burst of `eth_chainId`
+  (its per-method limits). Run 022 read through `https://ethereum-sepolia-rpc.publicnode.com` from I9 on. Its backends
+  can be a block apart ("block range extends beyond current head"); the call simply works when made again. Run 022's
+  `claims.sh` repeats a step only when it failed this way before any `gas drop:` or `sent:` line.
 
 Paths: `W=/home/q/ferrata-testnet041`, `WT=/home/q/ferrata-v041/wt-testnet041-sepolia` (this branch),
 `K=$W/keys/sepolia`, `BIN=$W/tmp/run022/bin` (this branch's builds: `out/run022/raw/bin.sha256`. They include
 testnet-041's block-range reading (without it a history read can fail at the testnet's 10 MiB cap), its
-`FERRATA_DAY1_MAX_FEE_CAP`, and the paced wallet sync below. Build again after any later merge), `BRIDGE_BIN` = the
-bridge program's binary `ferrata_bridge.bin`, image id `0xb6cafbf7…6c3c`. `SEPOLIA_RPC=https://rpc.sepolia.ethpandaops.io`.
+`FERRATA_DAY1_MAX_FEE_CAP`, the paced wallet sync below and the replaced-block rewind above. Build again after any
+later merge), `BRIDGE_BIN` = the bridge program's binary `ferrata_bridge.bin`, image id `0xb6cafbf7…6c3c`.
+`SEPOLIA_RPC=https://rpc.sepolia.ethpandaops.io`.
 Every tool runs with `. /home/q/ferrata-v041/env.sh`: `ferrata-day1`'s follower executes programs with r0vm 3.1.0
 (`RISC0_SERVER_PATH`) as it replays. Without it, it stops at the first transaction ("Failed to execute program: No
 such file or directory").
