@@ -1,0 +1,4 @@
+started_utc	finished_utc	seconds	result	finalized_slot_before	finalized_slot_after	period	last_applied_utc	transactions	applied	payer_debit	follow_head
+2026-12-18T18:48:02Z	2026-12-18T19:06:36Z	1114	applied	0	11823743	1443	2026-12-18T19:06:06Z	7	7	190288512	yes
+2026-12-18T19:23:04Z	2026-12-18T19:29:53Z	409	applied	11823743	11823936	1443	2026-12-18T19:29:34Z	3	3	79902944	yes
+2026-12-18T19:39:04Z	2026-12-18T19:47:13Z	489	applied	11823936	11824032	1443	2026-12-18T19:46:57Z	3	3	79904352	yes

@@ -48,6 +48,53 @@ pub const FOLLOW_HEAD_DROP_AFTER: Duration = Duration::from_secs(45 * 60);
 /// blocks of 70 s (47 min) and a gap of 30 min inside them fit, with 13 min to spare.
 pub const FOLLOW_HEAD_SETTLE_TIMEOUT: Duration = Duration::from_secs(90 * 60);
 
+/// Follow-head mode: where the follower's past states are kept for a rewind (`<run dir>/rewind/<height>.borsh`), as
+/// hard links of earlier `follower.borsh` files (each save writes a new one and renames it into place, so a link keeps
+/// the old one whole: no copy). The sequencer replaces blocks at its head when their inscriptions are not mined in time
+/// (LEZ's public testnet did at block 22203 on 18 December 2026, half an hour into run-021); a follower that applied
+/// them must go back to a state on the new chain. [`Live::rewind`].
+const REWIND_DIR: &str = "rewind";
+/// A state is kept at least this many blocks above the last one kept (`FERRATA_REWIND_STEP`, default 32: 35 min of
+/// the public testnet's blocks).
+fn rewind_step() -> u64 {
+    std::env::var("FERRATA_REWIND_STEP").ok().and_then(|v| v.parse().ok()).filter(|v| *v > 0).unwrap_or(32)
+}
+/// The newest this many states are kept (`FERRATA_REWIND_KEEP`, default 8: 4.6 h of the public testnet's blocks at
+/// least, more when saves are rarer; about 43 MB each there).
+fn rewind_keep() -> usize {
+    std::env::var("FERRATA_REWIND_KEEP").ok().and_then(|v| v.parse().ok()).filter(|v| *v > 0).unwrap_or(8)
+}
+/// The time now, `YYYY-MM-DDTHH:MM:SSZ` (the civil date of the days since 1970: H. Hinnant's algorithm).
+fn utc_now() -> String {
+    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+    let (days, rem) = ((secs / 86_400) as i64, secs % 86_400);
+    let z = days + 719_468;
+    let (era, doe) = (z.div_euclid(146_097), z.rem_euclid(146_097));
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    format!("{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z", rem / 3600, rem % 3600 / 60, rem % 60)
+}
+
+/// The states kept in `dir`, by height.
+fn rewind_states(dir: &Path) -> Result<Vec<(u64, PathBuf)>> {
+    let mut out = Vec::new();
+    if dir.is_dir() {
+        for entry in fs::read_dir(dir)? {
+            let path = entry?.path();
+            let height = path.file_name().and_then(|n| n.to_str()).and_then(|n| n.strip_suffix(".borsh")).and_then(|n| n.parse::<u64>().ok());
+            if let Some(height) = height {
+                out.push((height, path));
+            }
+        }
+    }
+    out.sort();
+    Ok(out)
+}
+
 pub struct Options {
     pub rpc: String,
     pub run_dir: PathBuf,
@@ -228,16 +275,118 @@ impl Live {
         let rows = if rows_path.exists() { manifest::read(&rows_path)? } else { Vec::new() };
         let harness = HarnessTables::load(&opts.harness_results)?;
         let mut live = Self { wallet, follower, rows, harness, opts, phase: String::new() };
+        if live.opts.follow_head {
+            live.keep_rewind_state()?; // the state just loaded: a rewind during the first sync can go back to it
+        }
         live.sync().await?;
         Ok(live)
     }
 
-    /// Save the follower, the unabridged blocks and the manifest, to resume in another process.
+    /// Save the follower, the unabridged blocks and the manifest, to resume in another process. The follower's state
+    /// is written to a new file renamed into place (a state kept for a rewind is a link to an earlier one); in
+    /// follow-head mode one is kept every [`rewind_step`] blocks.
     pub fn save(&self) -> Result<()> {
         blocklog::save(&self.opts.run_dir.join("blocks.borsh"), &self.follower.blocks)?;
-        fs::write(self.opts.run_dir.join("follower.borsh"), self.follower.snapshot()?)?;
+        let part = self.opts.run_dir.join("follower.borsh.part");
+        fs::write(&part, self.follower.snapshot()?)?;
+        fs::rename(&part, self.opts.run_dir.join("follower.borsh"))?;
         manifest::write(&self.opts.run_dir.join("run.tsv"), &self.rows)?;
+        if self.opts.follow_head {
+            self.keep_rewind_state()?;
+        }
         Ok(())
+    }
+
+    /// Follow-head mode: `follower.borsh` (the state just saved, or just loaded) kept as `rewind/<height>.borsh` when
+    /// it is [`rewind_step`] blocks above the last one kept, and only the newest [`rewind_keep`] kept.
+    fn keep_rewind_state(&self) -> Result<()> {
+        let saved = self.opts.run_dir.join("follower.borsh");
+        if !saved.exists() {
+            return Ok(());
+        }
+        let dir = self.opts.run_dir.join(REWIND_DIR);
+        fs::create_dir_all(&dir)?;
+        let height = self.follower.height();
+        let mut kept = rewind_states(&dir)?;
+        if kept.iter().all(|(h, _)| height >= h + rewind_step()) {
+            let to = dir.join(format!("{height}.borsh"));
+            let _ = fs::remove_file(&to);
+            fs::hard_link(&saved, &to)?;
+            kept.push((height, to));
+        }
+        while kept.len() > rewind_keep() {
+            fs::remove_file(kept.remove(0).1)?;
+        }
+        Ok(())
+    }
+
+    /// Follow-head mode: the sequencer replaced blocks this follower applied (its head rewound). The highest block both
+    /// chains share is found, the hashes of the follower's blocks compared with those `getBlockRange` serves (8 blocks
+    /// a call, under the 10 MiB answer cap), down to the oldest state kept; the newest state kept at or below it is
+    /// restored (its blocks: the follower's own up to it), and the new chain is followed from there. Recorded in
+    /// `<run dir>/rewinds.tsv` and on stderr. A rewind below the oldest state kept is an error: nothing is guessed.
+    async fn rewind(&mut self, head: u64) -> Result<()> {
+        use sequencer_service_rpc::RpcClient as _;
+        let dir = self.opts.run_dir.join(REWIND_DIR);
+        let kept = rewind_states(&dir)?;
+        let from = self.follower.height();
+        let ours = |follower: &Follower, id: u64| follower.chain.iter().rev().find(|b| b.block_id == id).map(|b| b.hash.clone());
+        let from_hash = ours(&self.follower, from).unwrap_or_default();
+        let Some(oldest) = kept.first().map(|(h, _)| *h) else {
+            bail!("follow-head: the sequencer replaced blocks up to {from} that the follower applied, and no state is kept to go back to ({})", dir.display());
+        };
+        let pace = Duration::from_millis(std::env::var("FERRATA_RPC_PACE_MS").ok().and_then(|v| v.parse().ok()).unwrap_or(500));
+        let mut hi = from.min(head);
+        let mut shared = None;
+        'search: while hi >= oldest {
+            let lo = hi.saturating_sub(7).max(oldest);
+            tokio::time::sleep(pace).await;
+            let blocks = self.wallet.client().get_block_range(lo, hi).await.map_err(|e| anyhow::anyhow!("getBlockRange {lo}..={hi}: {e}"))?;
+            for b in blocks.iter().rev() {
+                if ours(&self.follower, b.header.block_id).as_deref() == Some(b.header.hash.to_string().as_str()) {
+                    shared = Some(b.header.block_id);
+                    break 'search;
+                }
+            }
+            if lo == oldest {
+                break;
+            }
+            hi = lo - 1;
+        }
+        let Some(shared) = shared else {
+            bail!("follow-head: the sequencer replaced blocks down to below the oldest state kept (block {oldest}; the follower was at {from}): it cannot go back");
+        };
+        let Some((at, path)) = kept.iter().rev().find(|(h, _)| *h <= shared).cloned() else {
+            bail!("follow-head: no state kept at or below block {shared}, the last block both chains share");
+        };
+        let blocks: Vec<_> = self.follower.blocks.iter().filter(|b| b.header.block_id <= at).cloned().collect();
+        let restored = Follower::restore(&fs::read(&path)?, blocks)?;
+        ensure!(
+            restored.tip.as_ref().map(|t| t.hash.to_string()) == ours(&self.follower, at),
+            "follow-head: the state kept at block {at} is not the follower's block {at}"
+        );
+        self.follower = restored;
+        for (h, p) in &kept {
+            if *h > at {
+                fs::remove_file(p)?; // a state of the replaced blocks
+            }
+        }
+        let log = self.opts.run_dir.join("rewinds.tsv");
+        let mut line = if log.exists() { String::new() } else { "utc\tfollower_was_at\tits_hash\thead\tlast_shared_block\trestored_at\n".to_string() };
+        line.push_str(&format!("{}\t{from}\t{from_hash}\t{head}\t{shared}\t{at}\n", utc_now()));
+        use std::io::Write as _;
+        fs::OpenOptions::new().create(true).append(true).open(&log)?.write_all(line.as_bytes())?;
+        eprintln!(
+            "follow-head: the sequencer replaced its blocks above {shared} (the follower was at {from}, {from_hash}; head {head}): \
+             the follower restored at block {at} ({}) follows the new chain",
+            path.display()
+        );
+        Ok(())
+    }
+
+    /// Follow-head mode: does `block` (the follower's next) extend the follower's tip?
+    fn extends_tip(&self, block: &common::block::Block) -> bool {
+        self.follower.tip.as_ref().map_or(true, |tip| block.header.prev_block_hash == tip.hash)
     }
 
     fn save_rows(&self) -> Result<()> {
@@ -258,6 +407,7 @@ impl Live {
             return self.sync_ranges(head).await;
         }
         let mut receipts = Vec::new();
+        let mut rewinds = 0;
         while self.follower.height() < head {
             let id = self.follower.height() + 1;
             // None: the head was rewound below `id` after `head` was read (on LEZ v0.4.0-rc3 with Logos
@@ -266,6 +416,12 @@ impl Live {
             let Some(block) = self.wallet.get_block(id).await? else { break };
             if self.opts.wait_final && !matches!(block.bedrock_status, BedrockStatus::Finalized) {
                 break;
+            }
+            if self.opts.follow_head && !self.extends_tip(&block) {
+                rewinds += 1;
+                ensure!(rewinds <= 3, "follow-head: the sequencer's chain changed under the follower 3 times in one read");
+                self.rewind(head).await?;
+                continue;
             }
             receipts.extend(self.follower.apply(block)?);
         }
@@ -289,6 +445,18 @@ impl Live {
         // A replay of a public network's history takes long (every public transaction is executed again): the follower
         // is saved every minute, so that an interrupted first read resumes where it stopped (`Live::open`).
         let mut saved = std::time::Instant::now();
+        let mut rewinds = 0;
+        // Follow-head mode: a head below the follower's own is replaced blocks if the block at that head is not the
+        // follower's (or an answer from behind if it is: then nothing to read yet)
+        if self.opts.follow_head && head < self.follower.height() && head > 0 {
+            tokio::time::sleep(pace).await;
+            let at = self.wallet.client().get_block_range(head, head).await.map_err(|e| anyhow::anyhow!("getBlockRange {head}..={head}: {e}"))?;
+            let theirs = at.first().map(|b| b.header.hash.to_string());
+            if theirs.is_some() && theirs != self.follower.chain.iter().rev().find(|b| b.block_id == head).map(|b| b.hash.clone()) {
+                rewinds += 1;
+                self.rewind(head).await?;
+            }
+        }
         'ranges: while self.follower.height() < head {
             if saved.elapsed() >= Duration::from_secs(60) {
                 self.save()?;
@@ -326,6 +494,12 @@ impl Live {
                     || (self.opts.wait_final && !matches!(block.bedrock_status, BedrockStatus::Finalized))
                 {
                     break 'ranges;
+                }
+                if self.opts.follow_head && !self.extends_tip(&block) {
+                    rewinds += 1;
+                    ensure!(rewinds <= 3, "follow-head: the sequencer's chain changed under the follower 3 times in one read");
+                    self.rewind(head).await?;
+                    continue 'ranges;
                 }
                 receipts.extend(self.follower.apply(block)?);
             }

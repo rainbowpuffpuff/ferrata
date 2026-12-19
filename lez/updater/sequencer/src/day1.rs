@@ -402,11 +402,20 @@ fn public_tx(
 }
 
 /// The maximum fee of a transaction: its declared gas and its bytes at the larger of the wallet's assumed base fee
-/// and 8 times the fee state's.
+/// and 8 times the fee state's; at most [`max_fee_cap`] when one is set.
 fn max_fee(gas_limit: u64, bytes: usize, quote: (u64, u64)) -> u128 {
     let exec = ASSUMED_BASE_FEE.max(quote.0.saturating_mul(8));
     let stor = ASSUMED_BASE_FEE.max(quote.1.saturating_mul(8));
-    u128::from(gas_limit) * u128::from(exec) + (bytes as u128 + 2_048) * u128::from(stor)
+    let fee = u128::from(gas_limit) * u128::from(exec) + (bytes as u128 + 2_048) * u128::from(stor);
+    max_fee_cap().map_or(fee, |cap| fee.min(cap))
+}
+
+/// `FERRATA_DAY1_MAX_FEE_CAP` (run-021: 100,000,000): the most any transaction signed here may declare. LEZ charges at
+/// most a transaction's reserve, gas limit x base fee + bytes x storage base fee, and refuses one whose reserve at its
+/// block's base fees exceeds its declared maximum (unsent, uncharged; LEZ v0.4.1 lez/programs/fee/core/src/validity.rs):
+/// with the cap no transaction can cost more. A stage whose reserve at the current base fees exceeds it is not signed.
+fn max_fee_cap() -> Option<u128> {
+    std::env::var("FERRATA_DAY1_MAX_FEE_CAP").ok().filter(|v| !v.is_empty()).map(|v| v.parse().expect("FERRATA_DAY1_MAX_FEE_CAP: an integer"))
 }
 
 // ---- the connection ------------------------------------------------------------------------------------------------
@@ -1089,6 +1098,14 @@ async fn cmd_sign(a: &Args) -> Result<()> {
         }
         other => bail!("unknown stage {other}"),
     };
+    if let Some(cap) = max_fee_cap() {
+        for (tx, meta) in &txs {
+            let bytes = borsh::to_vec(tx)?.len() as u128;
+            let reserve = u128::from(meta["gas_limit"].as_u64().unwrap_or(0)) * u128::from(q.0) + bytes * u128::from(q.1);
+            ensure!(reserve <= cap, "{}: its reserve at the current base fees ({}, {}) is {reserve}, above FERRATA_DAY1_MAX_FEE_CAP={cap}: nothing signed",
+                meta["label"].as_str().unwrap_or(""), q.0, q.1);
+        }
+    }
     if stage == "init" {
         // Before the stage: the instance's identity is in the store even if the stage's writing is cut.
         fs::write(store.join("instance.json"), serde_json::to_string_pretty(&info)? + "\n")?;
@@ -1146,7 +1163,13 @@ async fn cmd_target(a: &Args) -> Result<()> {
     let live = connect(a, &state).await?;
     let (slot, hr, st) = newest_record(&live, d.program(), &id).await?;
     live.save()?;
-    println!("{}", json!({"slot": slot, "block_hash": format!("0x{}", hex::encode(block_hash_of(&hr)?)), "applied": st.applied}));
+    // the record's beacon block root (its header's hash tree root), and the accounts it and its instance are kept in
+    println!("{}", json!({"slot": slot, "block_hash": format!("0x{}", hex::encode(block_hash_of(&hr)?)), "applied": st.applied,
+        "beacon_root": format!("0x{}", hex::encode(hr.beacon.hash_tree_root())),
+        "execution_root": format!("0x{}", hex::encode(hr.execution_root)),
+        "record_account": AccountId::for_public_pda(&d.program(), &header_seed(&id, slot)).to_string(),
+        "instance_account": AccountId::for_public_pda(&d.program(), &instance_seed(&id)).to_string(),
+        "instance_id": hex::encode(id), "program": d.program().to_string()}));
     Ok(())
 }
 

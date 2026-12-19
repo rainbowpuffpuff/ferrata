@@ -1,0 +1,26 @@
+{
+ "chain": "sepolia",
+ "layout": "gloas",
+ "checkpoint": "5130287b0bfb5268f328afd9a4239ba5596b1bc852d8dd65c44a6f5d49ae384d",
+ "bootstrap_slot": 11824224,
+ "bootstrap_period": 1443,
+ "fetched_utc": "2026-12-18T20:23:06Z",
+ "sources": {
+  "bootstrap": "https://lodestar-sepolia.chainsafe.io",
+  "root_check": "https://ethereum-sepolia-beacon-api.publicnode.com",
+  "root_checks": {
+   "https://lodestar-sepolia.chainsafe.io": {
+    "root": "0x5130287b0bfb5268f328afd9a4239ba5596b1bc852d8dd65c44a6f5d49ae384d",
+    "finalized_slot": 11824224
+   },
+   "https://ethereum-sepolia-beacon-api.publicnode.com": {
+    "root": "0x5130287b0bfb5268f328afd9a4239ba5596b1bc852d8dd65c44a6f5d49ae384d",
+    "finalized_slot": 11824224
+   },
+   "https://beacon.sepolia.ethpandaops.io": {
+    "root": "0x5130287b0bfb5268f328afd9a4239ba5596b1bc852d8dd65c44a6f5d49ae384d",
+    "finalized_slot": 11824224
+   }
+  }
+ }
+}

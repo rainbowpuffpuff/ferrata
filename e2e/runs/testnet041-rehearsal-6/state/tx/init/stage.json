@@ -1,0 +1,22 @@
+{
+  "fee_state": [
+    8,
+    8
+  ],
+  "first_nonce": "8",
+  "info": {
+    "adoption_parts": 2,
+    "chain_id": 11155111,
+    "checkpoint": "5130287b0bfb5268f328afd9a4239ba5596b1bc852d8dd65c44a6f5d49ae384d",
+    "checkpoint_slot": 11824224,
+    "init_job_id": "e84d6554f07e6350f3de0f100e70711bafff133ab3cb7f73f961b3a2a4fe55fe",
+    "instance_id": "2a519e6428db19ada87962d9b480ad7fddc6786b30ef1d07b6084f8cb80895b7",
+    "layout": "gloas",
+    "preset": "sepolia",
+    "program": "GRqXTQCFnqWtrfAQJBNW1qevRK8xiUNuA4X5DDQB1ohx",
+    "ws_end_ms": 1798980960000,
+    "ws_period_epochs": 3532
+  },
+  "payer": "GM2HBMHSVh7t5q1xBtWnNrukSTVsC1jovb5FounJZohV",
+  "stage": "init"
+}
