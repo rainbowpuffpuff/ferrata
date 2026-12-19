@@ -1,6 +1,6 @@
 # testnet041-return-1: the return leg under rule (A) on LEZ's public testnet (v0.4.1) and Sepolia: a candidate checkpoint, the wait, a beacon, the Echo, the finalisation, two releases
 
-Written by `driver/readme.py` at 2026-12-19T14:52:51Z from the files of this directory. Agent returnrun (wave 4). **Public networks:** Sepolia, sent to from the relayer key `0x727d18759b2F120e228275D00a9690450E896cfD` only (`FERRATA_SEPOLIA_SEND=yes`); LEZ's public testnet, sent to once: the Echo, from payer-022 (`FERRATA_TESTNET_SEND=yes`). The coordinator authorized both sends. Nothing went to mainnet. **One unattended driver** (`driver/driver.sh run/public.conf`, tmux `t041-returnrun-driver`) ran every step. It keeps a step file and a log per step, and restarts from its last finished step. Every vault transaction was first made as an eth_call that had to be accepted. Every expected refusal was checked the same way (`probes.tsv`). Anything else would have stopped it.
+Written by `driver/readme.py` at 2026-12-19T15:04:01Z from the files of this directory. Agent returnrun (wave 4). **Public networks:** Sepolia, sent to from the relayer key `0x727d18759b2F120e228275D00a9690450E896cfD` only (`FERRATA_SEPOLIA_SEND=yes`); LEZ's public testnet, to be sent to once, by the Echo step: the Echo, from payer-022 (not sent yet) (`FERRATA_TESTNET_SEND=yes`). The coordinator authorized both sends. Nothing went to mainnet. **One unattended driver** (`driver/driver.sh run/public.conf`, tmux `t041-returnrun-driver`) runs every step. **This record is a snapshot while it runs: the steps done are those in the table below (7 of 20); the driver's last step rewrites this record when the leg ends.** It keeps a step file and a log per step, and restarts from its last finished step. Every vault transaction was first made as an eth_call that had to be accepted. Every expected refusal was checked the same way (`probes.tsv`). Anything else would have stopped it.
 
 | | |
 |---|---|
@@ -61,14 +61,14 @@ Re-read any of them without an explorer: `cast receipt <hash> --rpc-url https://
 
 ## Proofs: sizes, cycles, times (this PC, 14 threads, nice 5)
 
-| proof | LEZ blocks, bytes | input | user cycles | segments | STARK | p254 | Groth16 wrap | seal |
+| proof | LEZ blocks in the input (after T0), bytes | input | user cycles | segments | STARK | p254 | Groth16 wrap | seal |
 |---|---|---|---|---|---|---|---|---|
-| candidate | 620 blocks, 6,780,388 B | 6,784,849 B | 22,863,359 | 35 | 53 min 41 s | 42 s | 19 s | 260 B |
+| candidate | 619 blocks (21866–22484), 6,779,664 B | 6,784,849 B | 22,863,359 | 35 | 53 min 41 s | 42 s | 19 s | 260 B |
 | finalisation | pending | | | | | | | |
 | release b1 | | 1,340 B | 77,736 | 1 | 24 s | 39 s | 18 s | 260 B |
 | release b2 | | 1,340 B | 77,736 | 1 | 25 s | 39 s | 17 s | 260 B |
 
-Measured during the wait to plan the finalisation (executed, not proven): T0..22985 (1,121 LEZ blocks, 8,183,447 B) is 27,994,756 user cycles in 42 segments. The blocks after 22484 cost about 3.7 cycles a byte, not the 36 that `cost.py` measured on spans of public transactions.
+Measured during the wait to plan the finalisation (executed, not proven): T0..22985 (1,121 LEZ blocks read, T0's included, 8,183,447 B) is 27,994,756 user cycles in 42 segments. The blocks after 22484 cost about 3.7 cycles a byte, not the 36 that `cost.py` measured on spans of public transactions.
 
 Each proof covers every LEZ byte from T0. The vault keeps no state between checkpoints but the newState, so each checkpoint proves the whole span from the genesis it names.
 
@@ -91,10 +91,10 @@ Each line is an eth_call to the public vault (or its verifier) with the expected
 
 ## Rehearsed first
 
-- **On my anvil fork of Sepolia, with the real vault** (`rehearsals/fork1/`): the same driver with the relayer impersonated and FAST=1 (anvil's clock moved over the wait). It rebuilt the candidate's input from the public zone, byte for byte the one proven (sha256 `d0feceb7…`). It ran cand-check and submitCandidate (status 1, 474,857 gas on anvil), the pending-root refusals, the wait with the watchers' checks, and recordBeacon. It stopped before the Echo, which may only go to the public zone. Then the public driver started; every step it has run was rehearsed first.
+- **On my anvil fork of Sepolia, with the real vault** (`rehearsals/fork1/`): the same driver with the relayer impersonated and FAST=1 (anvil's clock moved over the wait). It rebuilt the candidate's input from the public zone, byte for byte the one proven (sha256 `d0feceb7…`). It ran cand-check and submitCandidate (status 1, 474,857 gas on anvil), the pending-root refusals, the wait with the watchers' checks, and recordBeacon. It stopped before the Echo, which may only go to the public zone. The public driver started at 14:29:16Z, 14 s after the fork's submitCandidate, and sent its own at 14:29:24Z. The fork rehearsed recordBeacon at 14:33:02Z, and the stand-in run below rehearsed every step end to end by 14:52:26Z; the public driver's later steps can run only after W ends, at 02:00Z on 20 Dec. One step ran on the public run before any rehearsal of it: release-prep (proofs and eth_calls only, nothing sent), at 14:29:26–14:32:49Z; the fork then reused its files (14:33:02Z), and the stand-in run rehearsed it at 14:43:59Z. The Echo's send could not be rehearsed (it may only go to the public zone); its signing was tested on the public zone at 14:04Z (sign only; the signed bytes were deleted, never sent).
 - **End to end on the stand-in zone** (`rehearsals/standin1/`): `ferrata_rule_a standin` builds blocks from a real public block, inscribed by 4 test keys (t = 3), with crown-synthetic burns. It ran against a stand-in FerrataVaultV040 (mode A, delta 39,660 s) on a second anvil fork, with real proofs: candidate, submit, the wait (FAST), beacon, Echo, finalisation, finalize, both releases, and the replays.
-  - fork: 2 transactions, all status 1: submit-candidate 474,857 gas, record-beacon 77,828 gas; 9 probes PASS, 0 not.
-  - stand-in: 5 transactions, all status 1: submit-candidate 474,821 gas, record-beacon 77,828 gas, finalize 471,062 gas, release-b1 452,121 gas, release-b2 412,897 gas; 18 probes PASS, 0 not.
+  - fork: 2 transactions, all status 1: submit-candidate 474,857 gas 0x1, record-beacon 77,828 gas 0x1; 9 probes PASS, 0 not.
+  - stand-in: 5 transactions, all status 1: submit-candidate 474,821 gas 0x1, record-beacon 77,828 gas 0x1, finalize 471,062 gas 0x1, release-b1 452,121 gas 0x1, release-b2 412,897 gas 0x1; 18 probes PASS, 0 not.
 
 ## Beside Sallyport
 

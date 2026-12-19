@@ -22,3 +22,5 @@
 2026-12-19T14:32:49Z [release-prep] release b2: the vault's verifier accepts its seal for the journal digest 0xc6cacfade7a96435cb712af99aba14e87127194d656c13d552952c0235a210f8
 2026-12-19T14:32:49Z [release-prep] release b2: recipient 0xf85f6b96b760c214d09977d0d88dcbd1d8df2e75, relayer 0x727d18759b2f120e228275d00a9690450e896cfd, relay fee 2000000000000 wei, nullifier 0xc95d7cf6cd23ce364e907f4bfb2df0ad1b687ddb1848f952d1d7b7b41c5ac9d9
 2026-12-19T14:32:49Z [release-prep] done
+2026-12-19T14:53:25Z restarted by hand during wait-w: the driver's last step now writes and commits the record (bin/driver.sh s_done)
+2026-12-19T14:53:25Z driver START $W/out/returnrun/run/public.conf (pid 824543, ZONE public, SEND keystore)

@@ -85,9 +85,14 @@ w("# testnet041-return-1: the return leg under rule (A) on LEZ's public testnet 
 w("")
 w(f"Written by `driver/readme.py` at {dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')} from the files of "
   "this directory. Agent returnrun (wave 4). **Public networks:** Sepolia, sent to from the relayer key "
-  f"`{REL}` only (`FERRATA_SEPOLIA_SEND=yes`); LEZ's public testnet, sent to once: the Echo, from payer-022 "
-  "(`FERRATA_TESTNET_SEND=yes`). The coordinator authorized both sends. Nothing went to mainnet. **One unattended driver** (`driver/driver.sh run/public.conf`, tmux "
-  "`t041-returnrun-driver`) ran every step. It keeps a step file and a log per step, and restarts from its last "
+  f"`{REL}` only (`FERRATA_SEPOLIA_SEND=yes`); LEZ's public testnet, "
+  + ("sent to once: the Echo, from payer-022" if V.get("ECHO_TX") else "to be sent to once, by the Echo step: the Echo, from payer-022 (not sent yet)")
+  + " (`FERRATA_TESTNET_SEND=yes`). The coordinator authorized both sends. Nothing went to mainnet. **One unattended driver** (`driver/driver.sh run/public.conf`, tmux "
+  "`t041-returnrun-driver`) "
+  + ("ran every step." if "done" in done else
+     f"runs every step. **This record is a snapshot while it runs: the steps done are those in the table below "
+     f"({len(done)} of 20); the driver's last step rewrites this record when the leg ends.**")
+  + " It keeps a step file and a log per step, and restarts from its last "
   "finished step. Every vault transaction was first made as an eth_call that had to be accepted. Every expected "
   "refusal was checked the same way (`probes.tsv`). Anything else would have stopped it.")
 w("")
@@ -172,8 +177,12 @@ for name in ["submit-candidate", "record-beacon", "finalize", "release-b1", "rel
         w(f"| Sepolia | {name} | pending | | | | |")
 es = read(f"{RUN}/echo-status.out")
 m = re.search(r"([0-9a-f]{64}) in-block \(block (\d+)\)", es)
+er = jload(f"{RUN}/echo-store/tx/bridge-echo/00.result.json") or {}   # ferrata-day1 send's own record of the receipt
 if m:
-    w(f"| LEZ | the Echo (payer-022, nonce {V.get('NONCE', '')[:18]}…) | `{m.group(1)}` | {m.group(2)} | | | applied |")
+    gas = f"exec {n(er['gas_exec'])}, storage {n(er['gas_stor'])}" if "gas_exec" in er and "gas_stor" in er else ""
+    stt = er.get("status") or "in a block (`reads/echo-status.out`)"
+    w(f"| LEZ | the Echo (payer-022, nonce {V.get('NONCE', '')[:18]}…) | `{m.group(1)}` | {m.group(2)} | "
+      f"{('settled ' + er['settled_utc']) if er.get('settled_utc') else ''} | {gas} | {stt} |")
 else:
     w("| LEZ | the Echo (payer-022) | pending | | | | |")
 w("")
@@ -189,13 +198,13 @@ w("")
 
 w("## Proofs: sizes, cycles, times (this PC, 14 threads, nice 5)")
 w("")
-w("| proof | LEZ blocks, bytes | input | user cycles | segments | STARK | p254 | Groth16 wrap | seal |")
+w("| proof | LEZ blocks in the input (after T0), bytes | input | user cycles | segments | STARK | p254 | Groth16 wrap | seal |")
 w("|---|---|---|---|---|---|---|---|---|")
 for label, d in [("candidate", f"{RUN}/cand"), ("finalisation", f"{RUN}/final")]:
     st = steps_times(f"{d}/checkpoint-a.steps.txt")
     ex = last_json_line(f"{d}/checkpoint-a.prove/exec.out")
-    mz = re.match(r"(\d+) blocks, (\d+) bytes", read(f"{d}/lez.out"))
-    lz = [f"{n(mz.group(1))} blocks", f"{n(mz.group(2))} B"] if mz else ["", ""]
+    bk = (jload(f"{d}/checkpoint-a.json") or {}).get("blocks") or {}
+    lz = [f"{n(bk['count'])} blocks ({bk['from']}–{bk['to']})", f"{n(bk['bytes'])} B"] if bk.get("count") else ["", ""]
     seal = read(f"{d}/checkpoint-a.prove/receipts/seal.hex").strip()
     if ex and "DONE" in st:
         w(f"| {label} | {', '.join(x.strip() for x in lz)} | {n(ex['input_bytes'])} B | {n(ex['user_cycles'])} | {ex['segments']} | "
@@ -212,8 +221,8 @@ for nme in ["b1", "b2"]:
 w("")
 mx = last_json_line(f"{RUN}/measure/exec.out")
 if mx:
-    w(f"Measured during the wait to plan the finalisation (executed, not proven): T0..22985 (1,121 LEZ blocks, "
-      f"8,183,447 B) is {n(mx['user_cycles'])} user cycles in {mx['segments']} segments. The blocks after 22484 cost "
+    w(f"Measured during the wait to plan the finalisation (executed, not proven): T0..22985 (1,121 LEZ blocks read, "
+      f"T0's included, 8,183,447 B) is {n(mx['user_cycles'])} user cycles in {mx['segments']} segments. The blocks after 22484 cost "
       "about 3.7 cycles a byte, not the 36 that `cost.py` measured on spans of public transactions.")
     w("")
 w("Each proof covers every LEZ byte from T0. The vault keeps no state between checkpoints but the newState, so each "
@@ -242,8 +251,13 @@ w("- **On my anvil fork of Sepolia, with the real vault** (`rehearsals/fork1/`):
   "impersonated and FAST=1 (anvil's clock moved over the wait). It rebuilt the candidate's input from the public "
   "zone, byte for byte the one proven (sha256 `d0feceb7…`). It ran cand-check and submitCandidate (status 1, "
   "474,857 gas on anvil), the pending-root refusals, the wait with the watchers' checks, and recordBeacon. It stopped "
-  "before the Echo, which may only go to the public zone. Then the public driver started; every step it has run was "
-  "rehearsed first.")
+  "before the Echo, which may only go to the public zone. The public driver started at 14:29:16Z, 14 s after the "
+  "fork's submitCandidate, and sent its own at 14:29:24Z. The fork rehearsed recordBeacon at 14:33:02Z, and the "
+  "stand-in run below rehearsed every step end to end by 14:52:26Z; the public driver's later steps can run only "
+  "after W ends, at 02:00Z on 20 Dec. One step ran on the public run before any rehearsal of it: release-prep (proofs and "
+  "eth_calls only, nothing sent), at 14:29:26–14:32:49Z; the fork then reused its files (14:33:02Z), and the stand-in "
+  "run rehearsed it at 14:43:59Z. The Echo's send could not be rehearsed (it may only go to the public zone); its "
+  "signing was tested on the public zone at 14:04Z (sign only; the signed bytes were deleted, never sent).")
 w("- **End to end on the stand-in zone** (`rehearsals/standin1/`): `ferrata_rule_a standin` builds blocks from a "
   "real public block, inscribed by 4 test keys (t = 3), with crown-synthetic burns. It ran against a stand-in "
   "FerrataVaultV040 (mode A, delta 39,660 s) on a second anvil fork, with real proofs: candidate, submit, the wait "
@@ -251,7 +265,8 @@ w("- **End to end on the stand-in zone** (`rehearsals/standin1/`): `ferrata_rule
 for label, d in [("fork", FORK), ("stand-in", STAND)]:
     t = tsv(f"{d}/transactions.tsv"); p = tsv(f"{d}/probes.tsv")
     if t or p:
-        w(f"  - {label}: {len(t)} transactions, all status 1: {', '.join(r[1] + ' ' + n(r[5]) + ' gas' for r in t)}; "
+        st = "all status 1" if all(r[6] == "0x1" for r in t) else "NOT all status 1"
+        w(f"  - {label}: {len(t)} transactions, {st}: {', '.join(r[1] + ' ' + n(r[5]) + ' gas ' + r[6] for r in t)}; "
           f"{sum(1 for r in p if r[4] == 'PASS')} probes PASS, {sum(1 for r in p if r[4] != 'PASS')} not.")
 w("")
 
@@ -261,7 +276,9 @@ w("- **Trust of the return leg.** Here, a zero-knowledge checkpoint over the zon
   "two proofs and a wait; no key of ours can release. Sallyport's public run releases against a 2-of-2 ECDSA root, "
   "custodial, both keys on one machine (as read from their evidence file by run022: "
   "`e2e/runs/testnet041-bridge-1/README.md`, its last timing row; not re-checked here).")
-w("- **Failed transactions on the public networks:** none in this run (`transactions.tsv`: every status 1).")
+_bad = [r[1] for r in TX.values() if r[6] != "0x1"]
+w("- **Failed transactions on the public networks:** " + ("none in this run (`transactions.tsv`: every status 1)." if not _bad
+  else f"{len(_bad)} not status 1: {', '.join(_bad)} (`transactions.tsv`)."))
 w("")
 w("## Re-check, with no explorer")
 w("")

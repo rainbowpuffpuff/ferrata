@@ -18,3 +18,4 @@
 {"from": 6130000, "to": 6130941, "blocks": 37, "bytes": 475982, "ops": 13, "seconds": 0.02, "tip": "e5fae65ea7f624cd7bf91cf1aca0fb22a2d053b3ebdb4725a89d83f269b17e47", "lib_slot": 6103618}
 {"from": 6130942, "to": 6134264, "blocks": 110, "bytes": 1497793, "ops": 41, "seconds": 0.02, "tip": "fe98d0d6ca01a5b0fcc50f48e9aff1458d11a4997d02aa1e4a7279eedd385454", "lib_slot": 6106942}
 {"from": 6134265, "to": 6134502, "blocks": 6, "bytes": 118584, "ops": 1, "seconds": 0.01, "tip": "062d46490caa85d903061b47730098b6638318055452fe5065bdf4b4828a05aa", "lib_slot": 6107085}
+{"from": 6134503, "to": 6135738, "blocks": 48, "bytes": 594010, "ops": 18, "seconds": 0.01, "tip": "80227e93a2a2d52c9a9ef4b948e1f5fbcbd8077578ab82c640032c5d49a7a311", "lib_slot": 6108322}
