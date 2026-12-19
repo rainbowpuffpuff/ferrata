@@ -30,6 +30,8 @@
 //!            (deploy/testnet: ferrata-bridge-lez-import)
 //!            --stage bridge-fees ... [--token ADDR]   ETH's (or the test token's) `ImportFees` with no new schedule:
 //!            known_until up to the vault's count (a claim's leaf must lie below it; registration set it to the count then)
+//!            --stage bridge-echo --identity F --bridge-config F --nonce HEX   rule (A)'s `Echo { nonce }`: a beacon's
+//!            nonce in a public call of the bridge program at the payer's own actor (the return leg's Y)
 //!   send     --state DIR --stage S                                       send the stage's stored bytes, settle each
 //!   status   --state DIR --stage S                                       each stored transaction: applied / pending / dead
 //!   target   --keys DIR --state DIR                                      the instance's newest record: slot, block hash
@@ -1123,6 +1125,28 @@ async fn cmd_sign(a: &Args) -> Result<()> {
             let info = json!({"config_id": format!("0x{}", hex::encode(cid)), "record_slot": slot, "index": index,
                 "token": format!("0x{}", hex::encode(tok)), "known_until_before": token.known_until, "leaf_count": leaves, "eth_getProof": sources});
             (vec![(tx.clone(), tx_meta(&format!("bridge ImportFees {tl}: schedule {index} absent, known until leaf {leaves} (was {})", token.known_until), &tx, &s1, BRIDGE_GAS, f))], info)
+        }
+        "bridge-echo" => {
+            // Rule (A)'s Echo: `BridgeMessage::Echo { nonce }` (variant 3) with the nonce of a beacon the vault
+            // recorded, as one public call of the bridge program at the payer's own actor, signed by the payer. The
+            // program accepts it anywhere and changes nothing (lez/guests/bridge/src/main_lez040.rs). The rule (A)
+            // finalisation proof takes as Y the first LEZ block after the candidate's tip that carries a public call
+            // of the bridge with this nonce (checkpoint-core lez_0_4_0::rule::run_checkpoint, `CallsTo`). The same
+            // call as the CLI's `ferrata echo` (cli/src/lez.rs `echo_call`), here signed with the key file payer.key.
+            let identity: Value = serde_json::from_str(&fs::read_to_string(a.path("identity")?)?)?;
+            let cfg: Value = serde_json::from_str(&fs::read_to_string(a.path("bridge-config")?)?)?;
+            let (_, bridge, _) = bridge_config(&identity, &cfg)?;
+            let h = a.need("nonce")?;
+            let v = hex::decode(h.trim_start_matches("0x")).context("--nonce: hex")?;
+            let nonce: [u8; 32] = v.as_slice().try_into().map_err(|_| anyhow!("--nonce: 32 bytes, not {}", v.len()))?;
+            ensure!(nonce != [0; 32], "--nonce: zero is no beacon's nonce (rule (A) reads a zero nonce as no Echo)");
+            let root = bw::own_actor(bridge, id_of(&payer));
+            let m = borsh::to_vec(&bw::BridgeMessage::Echo { nonce })?;
+            let f = max_fee(BRIDGE_GAS, m.len() + 512, q);
+            let (tx, s1) = public_tx(&zone, root, m, vec![root], vec![], &[(&payer, n)], &payer, BRIDGE_GAS, f);
+            let info = json!({"nonce": format!("0x{}", hex::encode(nonce)), "program": format!("0x{}", hex::encode(bridge.value())),
+                "payer": id_of(&payer).to_string()});
+            (vec![(tx.clone(), tx_meta(&format!("bridge Echo of rule (A)'s nonce 0x{}", &hex::encode(nonce)[..16]), &tx, &s1, BRIDGE_GAS, f))], info)
         }
         other => bail!("unknown stage {other}"),
     };
