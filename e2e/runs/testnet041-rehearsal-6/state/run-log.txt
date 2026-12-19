@@ -1,0 +1,10 @@
+stage a started 2026-12-18T20:19:08Z against http://localhost4:19680 (follow-head mode)
+stage a finished 2026-12-18T20:22:58Z
+stage b started 2026-12-18T20:23:03Z against http://localhost4:19680 (follow-head mode)
+stage b finished 2026-12-18T20:23:26Z
+stage d started 2026-12-18T20:40:41Z against http://localhost4:19680 (follow-head mode)
+stage d finished 2026-12-18T20:40:58Z
+stage a started 2026-12-18T21:02:55Z against http://localhost4:19680 (follow-head mode)
+stage a finished 2026-12-18T21:02:55Z
+stage b started 2026-12-18T21:03:01Z against http://localhost4:19680 (follow-head mode)
+stage b finished 2026-12-18T21:03:01Z

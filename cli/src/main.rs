@@ -239,6 +239,43 @@ enum Command {
         #[arg(long)]
         yes: bool,
     },
+    /// Transfer wrapped tokens on LEZ to another account's holding (the bridge's `Transfer`): from a private account by
+    /// default, whose LEZ fee it pays inside its proof. The recipient's `holder(cid, account)` is a public holding.
+    Transfer {
+        /// Transfer from account /a of this kind: private (default) or public (the sender becomes public).
+        #[arg(long, value_enum, default_value_t = Kind::Private)]
+        from: Kind,
+        /// Confirms transferring from a public account after reading what it makes public.
+        #[arg(long)]
+        i_accept_public_account: bool,
+        /// The account /a that holds the wrapped tokens.
+        #[arg(long, default_value_t = 0)]
+        account: u32,
+        /// The token's Ethereum address (0x000…0 for ETH).
+        #[arg(long, default_value_t = Address::ZERO)]
+        token: Address,
+        /// Amount in the token's units, a whole number of its LEZ units (ETH: 0.000001), e.g. 0.001.
+        #[arg(long)]
+        amount: String,
+        /// The LEZ account credited (base58 as LEZ prints it, or 0x and 64 hex digits).
+        #[arg(long)]
+        to: String,
+        /// The LEZ account in the wallet that pays the fee (public transfers).
+        #[arg(long)]
+        payer: Option<String>,
+        /// The bridge program's binary (a private transfer proves its execution locally).
+        #[arg(long, env = "FERRATA_BRIDGE_PROGRAM")]
+        bridge_program: Option<PathBuf>,
+        /// Pay a private transfer's LEZ fee from your own private account, not from what a claim's gas drop left.
+        #[arg(long, env = "FERRATA_NO_GAS_DROP")]
+        no_gas_drop: bool,
+        /// Sign and submit to the sequencer (without it the command is a dry run).
+        #[arg(long)]
+        send: bool,
+        /// Confirm submitting after reading what becomes public.
+        #[arg(long)]
+        yes: bool,
+    },
     /// Release a burn of this seed on Ethereum, against the newest accepted root whose release delay has passed.
     Release {
         /// Burn counter i of the burn (default: the oldest unreleased one).
@@ -286,6 +323,15 @@ enum Command {
 
 fn need<T: Clone>(v: &Option<T>, what: &str) -> Result<T> {
     v.clone().ok_or_else(|| anyhow!("{what} is needed for this command"))
+}
+
+/// A LEZ account id as LEZ prints it (base58 of its 32 bytes), or as 0x and 64 hex digits.
+fn lez_account(text: &str) -> Result<lee::AccountId> {
+    let t = text.trim();
+    if t.starts_with("0x") {
+        return account(t);
+    }
+    t.parse::<lee::AccountId>().map_err(|e| anyhow!("not a LEZ account id (base58 of 32 bytes, or 0x and 64 hex digits): {e:?}"))
 }
 
 async fn eth_side(c: &Common) -> Result<flow::Eth> {
@@ -700,6 +746,45 @@ async fn run(cli: Cli, out: &mut flow::Out) -> Result<(&'static str, serde_json:
             });
             ("echo", result)
         }
+
+        Command::Transfer {
+            from,
+            i_accept_public_account,
+            account: a,
+            token,
+            amount,
+            to,
+            payer,
+            bridge_program,
+            no_gas_drop,
+            send,
+            yes,
+        } => {
+            let to = lez_account(&to).with_context(|| format!("--to {to}"))?;
+            let seed = seed_of(c)?;
+            let e = eth_side(c).await?;
+            let (mut ledger, ctx) = zone(c, &e, &seed, payer.as_deref(), bridge_program).await?;
+            let o = flow::TransferOpts {
+                public: from == Kind::Public,
+                accept_public: i_accept_public_account,
+                account: a,
+                token,
+                amount,
+                to,
+                gas_drops: if no_gas_drop { None } else { c.lez_wallet.as_ref().map(|h| h.join("ferrata-gas-drops.json")) },
+                send,
+                yes,
+            };
+            let r = flow::transfer(&e, &seed, &mut ledger, &ctx, &o, out).await?;
+            let result = json!({
+                "amount": r.amount.to_string(),
+                "to": hx(o.to.value()),
+                "private": !o.public,
+                "sent": r.sent,
+            });
+            ("transfer", result)
+        }
+
         Command::Release { burn, self_send, relayer, job_out, program, prove, input_out, seal, send } => {
             let seed = seed_of(c)?;
             let e = eth_side(c).await?;

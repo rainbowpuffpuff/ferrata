@@ -1,0 +1,21 @@
+{
+  "daemon": "7RNwU4LMQzPyERtZC3wv8j3ZdBMye2XGCUNKoRPvWJA8",
+  "daemon_deposit_code": "6nfUoKJigJuLnCr39Bov6Jtyd39kLnMxdor3v4B7upRD3Wk",
+  "daemon_public_key": "00be47bb4663ec6b3bda4226ed135f3441287e7861877042537b24d85ee9eefcc5",
+  "payer": "GM2HBMHSVh7t5q1xBtWnNrukSTVsC1jovb5FounJZohV",
+  "payer_deposit_code": "6nfK8dHtEg6tsLTQwQ3r8HgXKGvhGibYoXjjHFDfS63bfFw",
+  "payer_public_key": "002ea53be9acdb23678b30457fa32da06932f81097c7f7601563bd4d57cf1f098a",
+  "program": {
+    "header": "GRqXTQCFnqWtrfAQJBNW1qevRK8xiUNuA4X5DDQB1ohx",
+    "keys": true,
+    "segments": [
+      "25LLJQukoP9UAvnV9wJ6Sxt5eXLUw7UHbdey5bo8PPuc",
+      "Ai2YRV7TovGXyprV6c6hd32ZLcCAh3JWSZM3tKoC9MJA",
+      "2AvpPdw9W5ib7xj64EPyAjepDSApmQUi9VFfeKg1L3DU",
+      "4kST5Y2r1NWWCW5BZsdJMy1tca3ZY4aVQcuTHjfQucy4",
+      "GpB6L9GujCnkuMK4DLE18sY2r1DZzp7K4HVZrPrTiYc2",
+      "2JZBi7zF5t2pVWSUagK2wssSHcrX8xxSLYqLPozNLcoj",
+      "Af9F4rYN2XhgsWxaZjfs8QhPNshuFkhybeyQmekFNa5H"
+    ]
+  }
+}

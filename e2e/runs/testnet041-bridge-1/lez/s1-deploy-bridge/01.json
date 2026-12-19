@@ -1,0 +1,18 @@
+{
+  "bytes": 99028,
+  "gas_limit": 2000000,
+  "hash": "5d8ec4b86a2a39c9f9d8e18c57456d1787ff893e4f53e77a7411b83a3617d44a",
+  "label": "deploy bridge: WriteSegment 6 of 7 (98304 bytes)",
+  "max_fee": "100000000",
+  "signed_utc": "2026-12-18T21:55:44Z",
+  "signers": [
+    {
+      "account": "H4id5757bjuASWV8d7Psg4t6s2EnTN9oT2ZSrbyXfkCd",
+      "nonce": "0"
+    },
+    {
+      "account": "ih7EF1FJkuzwhjNroA6HkBmviE68pRpBNe2X89wk5tb",
+      "nonce": "1"
+    }
+  ]
+}

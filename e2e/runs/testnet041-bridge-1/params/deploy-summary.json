@@ -1,0 +1,65 @@
+{
+  "target": "sepolia",
+  "chainId": 11155111,
+  "seconds": 186,
+  "exit": 0,
+  "steps": [
+    {
+      "step": "groth16Verifier",
+      "hash": "0x6cc345295bee390ee4522f38f0998640b066908e38c46a8af582f1c9846dcfab",
+      "gasLimit": 9744148,
+      "gasUsed": 7732780
+    },
+    {
+      "step": "emergencyStop",
+      "hash": "0x9f6a59f14f36c62a5e6aee343df4e5e1ed6f0c600c37ea8fdff68823a77d9114",
+      "gasLimit": 3722055,
+      "gasUsed": 2953040
+    },
+    {
+      "step": "registry",
+      "hash": "0xc2de2b06a36a78cb239c7e8afdd38defa31cfd4b2227cf2be67f8a1a4c227900",
+      "gasLimit": 42343160,
+      "gasUsed": 33606641
+    },
+    {
+      "step": "vault",
+      "hash": "0xa3daff3307e099fdc8074341bc46afe3edab99eab7a4fbc4bc6a0c77bbd02b97",
+      "gasLimit": 50454661,
+      "gasUsed": 40044746
+    },
+    {
+      "step": "token",
+      "hash": "0xa4c185a7a4262c0970823a95bcffe2117866b1bb49973d8b0b5645baae5d7663",
+      "gasLimit": 4178713,
+      "gasUsed": 3315490
+    },
+    {
+      "step": "renounceStopOwner",
+      "hash": "0x376157aa651ca1660c2362ba9a3d78e523662ce8435af419db4d40c9d0b8a833",
+      "gasLimit": 39735,
+      "gasUsed": 25220
+    },
+    {
+      "step": "registerETH",
+      "hash": "0x5c1ce99f54e6aeecf3d1baa70a0ddaffa3330186edd35310f1d22d0d57630c8f",
+      "gasLimit": 4297072,
+      "gasUsed": 3381645
+    },
+    {
+      "step": "registerToken",
+      "hash": "0xdba612cb99a021854809b76cd6b3ea4c91de92f809c31f2224818661c2406ac2",
+      "gasLimit": 4298542,
+      "gasUsed": 3382803
+    }
+  ],
+  "gasUsedTotal": 94442365,
+  "gasLimitTotal": 119078086,
+  "created": {
+    "groth16Verifier": "0x119e2a7f1a1be7656ae07D86e6423C74618BaFa3",
+    "emergencyStop": "0xb92327A72e1F76cda3016e3eEFFD95CaD0B8528A",
+    "registry": "0xe9399bDCdEED73211fcFe799b9506B458fb4dC4C",
+    "vault": "0x1f4ee38Caec1e59427137EE36d47540Cb8BE7112",
+    "token": "0xd2aa6232A1c5FF2eF7543785F0f363257e11e02F"
+  }
+}

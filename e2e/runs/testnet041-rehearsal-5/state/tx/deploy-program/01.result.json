@@ -1,0 +1,23 @@
+{
+  "block": 6,
+  "block_hash": "b8df24763f84250dcd3630ff34d5e352fb0aade816df1f92e2f9297a4d7f6e65",
+  "events": 0,
+  "exit_code": null,
+  "fee_base": "943760",
+  "final": {
+    "block_hash_now": "b8df24763f84250dcd3630ff34d5e352fb0aade816df1f92e2f9297a4d7f6e65",
+    "block_now": 6,
+    "checked_utc": "2026-12-18T19:53:07Z",
+    "finalized": true,
+    "same_block": true,
+    "status": "Finalized"
+  },
+  "gas_exec": 18942,
+  "gas_stor": 99028,
+  "hash": "9b89fce99477b5656cabf5dc7f3e9549f3da94311fc03c494275295be19b982d",
+  "reason": null,
+  "settled_on": "head",
+  "settled_utc": "2026-12-18T18:44:34Z",
+  "status": "applied",
+  "tx_bytes": 99028
+}

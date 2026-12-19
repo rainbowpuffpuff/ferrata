@@ -780,6 +780,73 @@ pub fn echo_call(program: AccountId, payer: AccountId, nonce: [u8; 32]) -> LezCa
     }
 }
 
+/// The bridge's `Transfer` of `amount` of `token` from `holder` to `holder(cid, to)` under `ctx`, as the harness's B2
+/// builds it (lez/harness/src/bin/prove_bridge.rs, `private_transfer`). From a private account it is proven at the
+/// account's own actor, which debits its private holding and sends the `Transfer` to `token(cid, token)` in the clear,
+/// from an alias; from a public account it is signed at its own actor, which forwards it to its `holder(cid, account)`
+/// for the debit. The token's account then credits `holder(cid, to)`, a public holding (`Credit`). Refused here as the
+/// program would refuse it, before anything is built: an amount that is not a whole, nonzero number of the token's LEZ
+/// units (240), more than the holding (254), a public holding sending to itself.
+pub async fn plan_transfer<L: Ledger>(
+    ledger: &L,
+    ctx: &Context,
+    holder: BurnFrom,
+    token: [u8; 20],
+    amount: u128,
+    to: AccountId,
+) -> Result<LezCall> {
+    bridge_program(ledger, ctx).await?;
+    let t = token_state(ledger, ctx, &token).await?;
+    if amount == 0 || amount % t.entry.lez_unit != 0 {
+        bail!(program_refusal(
+            240,
+            format!(
+                "checked before sending: a transfer moves a whole, nonzero number of the token's LEZ units ({} base units)",
+                t.entry.lez_unit
+            )
+        ));
+    }
+    let (account, held) = match holder {
+        BurnFrom::Public(account) => {
+            let held = match read(ledger, holder_actor(ctx.program, &ctx.cid, account)).await? {
+                Some(BridgeState::Holder(HolderState { holdings, .. })) => {
+                    holdings.iter().find(|h| h.config_id == ctx.cid && h.token == token).map_or(0, |h| h.amount)
+                }
+                _ => 0,
+            };
+            (account, held)
+        }
+        BurnFrom::Private { account, held } => (account, held),
+    };
+    if held < amount {
+        bail!(program_refusal(254, format!("checked before sending: the holding is {held} base units")));
+    }
+    let mut mentions = match holder {
+        BurnFrom::Public(_) => {
+            ensure!(to != account, "refused before anything was signed or sent: a public holding transferring to itself moves nothing");
+            vec![
+                Mention::Signer(own_actor(ctx.program, account)),
+                Mention::Pda {
+                    actor: holder_actor(ctx.program, &ctx.cid, account),
+                    seed: holder_seed(&ctx.cid, account.value()),
+                },
+            ]
+        }
+        BurnFrom::Private { .. } => vec![Mention::PrivateSelf(own_actor(ctx.program, account))],
+    };
+    mentions.extend([
+        Mention::Pda { actor: token_actor(ctx.program, &ctx.cid, &token), seed: token_seed(&ctx.cid, &token) },
+        Mention::Pda { actor: holder_actor(ctx.program, &ctx.cid, to), seed: holder_seed(&ctx.cid, to.value()) },
+    ]);
+    Ok(LezCall {
+        what: format!("transfer of {amount} base units to holder(cid, {})", hx(to.value())),
+        mentions,
+        root_index: 0,
+        message: BridgeMessage::Transfer { config_id: ctx.cid, token, amount, to: *to.value() },
+        wire: None,
+    })
+}
+
 // ---- a sequencer endpoint, through LEZ's wallet library --------------------------------------------
 
 /// A zone reached through a sequencer's RPC with LEZ's wallet. The wallet's home (its config and
@@ -804,29 +871,9 @@ pub struct Sequencer {
 
 #[cfg(feature = "lez-wallet")]
 impl Sequencer {
-    /// LEZ's wallet synced to the zone's head (`sync_to_latest_block`), its block-range reads halved on an error and
-    /// grown back as the history scan's ([`span`]): LEZ's wallet reads `seq_block_poll_max_amount` blocks a call with no
-    /// fallback (`lez/wallet/src/poller.rs`, `poll_block_range`), so a failed sync is tried again with the config's
-    /// span halved, until one block a call fails too; [`span::GROW_AFTER`] clean syncs double it again.
+    /// LEZ's wallet synced to the zone's head, one paced block-range call at a time ([`sync_wallet_paced`]).
     pub async fn sync_wallet(&mut self) -> Result<()> {
-        loop {
-            let mut config = self.wallet.config().clone();
-            config.seq_block_poll_max_amount = self.wallet_span.get();
-            self.wallet.set_config(config);
-            match self.wallet.sync_to_latest_block().await {
-                Ok(_) => {
-                    self.wallet_span.answered();
-                    return Ok(());
-                }
-                Err(e) => {
-                    let tried = self.wallet_span.get();
-                    if !self.wallet_span.failed() {
-                        bail!("{e}");
-                    }
-                    eprintln!("LEZ wallet sync, {tried} blocks a call: {e}; again with {}", self.wallet_span.get());
-                }
-            }
-        }
+        sync_wallet_paced(&mut self.wallet, &mut self.wallet_span).await
     }
 
     /// The bridge program's binary (`--bridge-program`) for a private call, loaded and checked against the image the
@@ -855,6 +902,51 @@ impl Sequencer {
             .filter(|p| p.recipient.account_id() == id)
             .filter_map(|p| p.native_credit().map(|c| (c, matches!(p.publication, lee::Publication::Sealed(_)))))
             .max_by_key(|(c, _)| *c))
+    }
+
+    /// The private account `id`'s note: its native LEZ as the zone holds it now, pending credits not counted.
+    #[cfg(feature = "lez-040")]
+    async fn note_of(&mut self, id: AccountId) -> Result<u128> {
+        self.sync_wallet().await.map_err(|e| anyhow!("syncing the LEZ wallet with the zone: {e}"))?;
+        self.synced = true;
+        Ok(self.wallet.get_account_private(id).and_then(|a| a.data.native_balance().ok()).unwrap_or(0))
+    }
+
+    /// The largest native credit pending to `id`, received into its note by a private transaction of its own (its fee
+    /// paid from what it credits), and awaited until the note holds it (until `deadline`). Returns the note. A note that
+    /// already holds native LEZ (a run killed after this step) is taken as it is.
+    #[cfg(feature = "lez-040")]
+    async fn receive_credit(&mut self, id: AccountId, deadline: std::time::Instant) -> Result<u128> {
+        let held = self.note_of(id).await?;
+        if held > 0 {
+            return Ok(held);
+        }
+        let pending =
+            self.wallet.owned_pending_messages().await.map_err(|e| anyhow!("the wallet's pending messages: {e}"))?;
+        let message = pending
+            .into_iter()
+            .filter(|p| p.recipient.account_id() == id)
+            .filter(|p| p.native_credit().is_some())
+            .max_by_key(|p| p.native_credit())
+            .ok_or_else(|| anyhow!("no native credit pending to the one-time account {id}"))?;
+        let (hash, _) = self
+            .wallet
+            .receive_pending_message(message)
+            .await
+            .map_err(|e| anyhow!("receiving the gas drop's credit into the one-time account {id}: {e}: {e:?}"))?;
+        eprintln!("gas drop: the one-time account {id} receives the relayer's credit (transaction {hash})");
+        self.synced = false;
+        loop {
+            let held = self.note_of(id).await?;
+            if held > 0 {
+                return Ok(held);
+            }
+            ensure!(
+                std::time::Instant::now() < deadline,
+                "the one-time account {id} has not received the gas drop's credit (transaction {hash}); run the claim again to wait more"
+            );
+            tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+        }
     }
 }
 
@@ -907,6 +999,174 @@ pub fn wallet_config_json(rpc: &str) -> String {
          \"seq_tx_poll_max_blocks\": 120,\n  \"seq_poll_max_retries\": 2,\n  \"seq_block_poll_max_amount\": {WALLET_BLOCK_SPAN},\n  \
          \"gas_limit\": 4000000\n}}\n"
     )
+}
+
+/// A wallet held outside a [`Sequencer`] (seqnet-fund's) synced to the zone's head as [`Sequencer::sync_wallet`] syncs
+/// one ([`sync_wallet_paced`]).
+#[cfg(feature = "lez-wallet")]
+pub async fn sync_wallet_spanned(wallet: &mut WalletCore<SequencerClient>, span: &mut span::Span) -> Result<()> {
+    sync_wallet_paced(wallet, span).await
+}
+
+/// LEZ's wallet synced to the zone's head one `getBlockRange` call at a time, at most two a second.
+///
+/// LEZ's poller (`lez/wallet/src/poller.rs`, `poll_block_range`) asks for `seq_block_poll_max_amount` blocks a call,
+/// back to back with no pause and no fallback. So each `sync_to_block` here covers at most the span's blocks (one call
+/// of the poller), `FERRATA_RPC_PACE_MS` apart (default 500: a shared public endpoint). The span is halved on an
+/// error (a public network's 10 MiB answer cap; LEZ's public testnet refused 12 blocks a call in its dense stretch)
+/// and grown back after [`span::GROW_AFTER`] clean calls ([`span`]), so one dense stretch no longer keeps the rest of a
+/// sync at a few blocks a call. At one block a call an error is returned. The wallet stores its progress block by
+/// block, so a failed call loses nothing.
+///
+/// **Replaced blocks.** A sequencer that follows its own head can replace its newest blocks: LEZ's public testnet did
+/// (19 Dec 2026 00:50Z, block 22388: a run's wallet had read the block's first, empty version a minute before the
+/// sequencer replaced it with one holding the wallet's own transaction). LEZ's wallet never reads a block again, so
+/// it would never see that transaction. So, within [`TRACK_DEPTH`] blocks of the head, each call's last block is read
+/// before and after the wallet reads it (a change between: read again) and its hash is kept beside the wallet
+/// ([`SYNCED_BLOCKS_FILE`], the newest [`TRACKED_BLOCKS`]). Each sync first reads the wallet's last block again: if
+/// its hash changed, the zone replaced it (hashes chain: a replaced block below changes it too), and the wallet's
+/// cursor goes back to the newest kept block the zone still holds ([`replaced_above`]); LEZ's `sync` keeps its
+/// spent-nullifier cache to the cursor. `FERRATA_WALLET_REWIND_TO=<block>` moves the cursor back by hand (a wallet
+/// that read a replaced block before it kept hashes).
+#[cfg(feature = "lez-wallet")]
+pub async fn sync_wallet_paced(wallet: &mut WalletCore<SequencerClient>, span: &mut span::Span) -> Result<()> {
+    let pace = std::time::Duration::from_millis(
+        std::env::var("FERRATA_RPC_PACE_MS").ok().and_then(|v| v.parse().ok()).unwrap_or(500),
+    );
+    let track_path = wallet.storage_path().with_file_name(SYNCED_BLOCKS_FILE);
+    let mut tracked = read_synced_blocks(&track_path);
+    if let Some(x) = std::env::var("FERRATA_WALLET_REWIND_TO").ok().and_then(|v| v.parse::<u64>().ok()) {
+        let cursor = wallet.storage().last_synced_block();
+        if cursor > x {
+            eprintln!("LEZ wallet: its sync cursor goes back from block {cursor} to {x} (FERRATA_WALLET_REWIND_TO): the blocks above are read again");
+            wallet.storage_mut().set_last_synced_block(x);
+        }
+    }
+    let cursor = wallet.storage().last_synced_block();
+    let kept = tracked.len();
+    tracked.retain(|(b, _)| *b <= cursor);
+    if tracked.last().map(|(b, _)| *b) == Some(cursor) {
+        let w = &*wallet;
+        let back = replaced_above(&tracked, |b| async move {
+            tokio::time::sleep(pace).await;
+            Ok(w.get_block(b).await?.map(|block| block.header.hash.0))
+        })
+        .await?;
+        if let Some(back) = back {
+            eprintln!(
+                "LEZ wallet: the zone replaced its blocks above {back} after this wallet read them (block {cursor}'s hash changed): the wallet reads them again from block {}",
+                back + 1
+            );
+            wallet.storage_mut().set_last_synced_block(back);
+            tracked.retain(|(b, _)| *b <= back);
+        }
+    }
+    if tracked.len() != kept {
+        write_synced_blocks(&track_path, &tracked)?;
+    }
+    let head = wallet.get_last_block_id().await?;
+    loop {
+        let synced = wallet.storage().last_synced_block();
+        if synced >= head {
+            return Ok(());
+        }
+        let (_, to) = span.range(synced.saturating_add(1), head);
+        let near_head = head.saturating_sub(to) < TRACK_DEPTH;
+        let before = if near_head {
+            tokio::time::sleep(pace).await;
+            wallet.get_block(to).await?.map(|block| block.header.hash.0)
+        } else {
+            None
+        };
+        let mut config = wallet.config().clone();
+        config.seq_block_poll_max_amount = span.get();
+        wallet.set_config(config);
+        tokio::time::sleep(pace).await;
+        match wallet.sync_to_block(to).await {
+            Ok(()) => {
+                let now = wallet.storage().last_synced_block();
+                ensure!(now > synced, "the LEZ wallet's sync made no progress past block {synced} (asked up to {to})");
+                span.answered();
+                if near_head {
+                    tokio::time::sleep(pace).await;
+                    let after = wallet.get_block(to).await?.map(|block| block.header.hash.0);
+                    match (before, after) {
+                        (Some(b), Some(a)) if a == b => {
+                            tracked.retain(|(x, _)| *x < to);
+                            tracked.push((to, a));
+                            let extra = tracked.len().saturating_sub(TRACKED_BLOCKS);
+                            tracked.drain(..extra);
+                            write_synced_blocks(&track_path, &tracked)?;
+                        }
+                        (Some(_), Some(_)) => {
+                            eprintln!(
+                                "LEZ wallet: block {to} changed while the wallet read it (replaced by the zone): read again from block {}",
+                                synced + 1
+                            );
+                            wallet.storage_mut().set_last_synced_block(synced);
+                        }
+                        _ => eprintln!("LEZ wallet: block {to} not served when its hash was read: not kept"),
+                    }
+                }
+            }
+            Err(e) => {
+                let tried = span.get();
+                if !span.failed() {
+                    bail!("{e}");
+                }
+                eprintln!("LEZ wallet sync, {tried} blocks a call: {e}; again with {}", span.get());
+            }
+        }
+    }
+}
+
+/// The file beside LEZ's wallet storage that keeps the hashes of the blocks [`sync_wallet_paced`] read near the head.
+pub const SYNCED_BLOCKS_FILE: &str = "ferrata-synced-blocks.json";
+/// How many of those blocks are kept (the newest).
+pub const TRACKED_BLOCKS: usize = 64;
+/// How near the head a block must be to be kept: a sequencer replaces only its newest blocks.
+pub const TRACK_DEPTH: u64 = 32;
+
+/// Where a wallet that read `tracked` (block id and hash when read, oldest first) must go back to: `None` when the
+/// newest is unchanged on the zone now (`now`: a block's hash there, `None` if it has no such block); otherwise the
+/// newest tracked block that is unchanged, or the block before the oldest tracked one when none is.
+pub async fn replaced_above<F, Fut>(tracked: &[(u64, [u8; 32])], mut now: F) -> Result<Option<u64>>
+where
+    F: FnMut(u64) -> Fut,
+    Fut: std::future::Future<Output = Result<Option<[u8; 32]>>>,
+{
+    let Some(&(top, top_hash)) = tracked.last() else { return Ok(None) };
+    if now(top).await? == Some(top_hash) {
+        return Ok(None);
+    }
+    for &(b, h) in tracked.iter().rev().skip(1) {
+        if now(b).await? == Some(h) {
+            return Ok(Some(b));
+        }
+    }
+    Ok(Some(tracked[0].0.saturating_sub(1)))
+}
+
+/// The kept blocks ([`SYNCED_BLOCKS_FILE`]), oldest first; none if the file is missing or unreadable.
+#[cfg(feature = "lez-wallet")]
+pub fn read_synced_blocks(path: &Path) -> Vec<(u64, [u8; 32])> {
+    let Ok(bytes) = std::fs::read(path) else { return Vec::new() };
+    let Ok(rows) = serde_json::from_slice::<Vec<(u64, String)>>(&bytes) else { return Vec::new() };
+    let mut out: Vec<(u64, [u8; 32])> = rows
+        .into_iter()
+        .filter_map(|(b, h)| {
+            let v = hex::decode(h.trim_start_matches("0x")).ok()?;
+            Some((b, <[u8; 32]>::try_from(v.as_slice()).ok()?))
+        })
+        .collect();
+    out.sort_by_key(|(b, _)| *b);
+    out
+}
+
+#[cfg(feature = "lez-wallet")]
+fn write_synced_blocks(path: &Path, tracked: &[(u64, [u8; 32])]) -> Result<()> {
+    let rows: Vec<(u64, String)> = tracked.iter().map(|(b, h)| (*b, format!("0x{}", hex::encode(h)))).collect();
+    write_json_atomic(path, &serde_json::to_value(rows)?)
 }
 
 /// Opens (or creates from the seed) the LEZ wallet at `home`, its storage encrypted under the
@@ -1163,6 +1423,14 @@ impl Ledger for Sequencer {
         };
         ensure!(keys.account_id()? == *one_time.value(), "the one-time account's keys do not derive its id");
         let mut credit = self.pending_credit(one_time).await?;
+        // A credit an earlier run received already (`receive_credit`) is in the note, no longer pending.
+        #[cfg(feature = "lez-040")]
+        if credit.is_none() {
+            let held = self.note_of(one_time).await?;
+            if held > 0 {
+                credit = Some((held, true));
+            }
+        }
         // The relayers asked for this N, each with its own receipt (the receipt names the relayer). A job handed to
         // this relayer is not handed to it again (a relayer sends one drop per N and resumes its own); another
         // relayer is asked with a receipt of its own, for the same one-time account. A record from before the
@@ -1226,7 +1494,8 @@ impl Ledger for Sequencer {
             write_json_atomic(&ask.record, &serde_json::Value::Object(book.clone()))?;
             job = Some(path);
         }
-        // The relayer's credit, sealed to the one-time account and pending until the claim sweeps it.
+        // The relayer's credit, sealed to the one-time account and pending until it is received (from LEZ v0.4.0:
+        // `receive_credit` below) or the claim sweeps it (the release candidates).
         let deadline = started + std::time::Duration::from_secs(ask.wait_secs);
         while credit.is_none() {
             ensure!(
@@ -1238,7 +1507,20 @@ impl Ledger for Sequencer {
             tokio::time::sleep(std::time::Duration::from_secs(3)).await;
             credit = self.pending_credit(one_time).await?;
         }
-        let (credit, sealed) = credit.expect("checked above");
+        let (pending, sealed) = credit.expect("checked above");
+        // From LEZ v0.4.0, a private transaction whose public part can fail pays its fee from its payer's note
+        // alone. A claim's or a burn's can fail, because the bridge program may refuse it. The sequencer wants the
+        // fee fallback, and only the note keeps it (lez/wallet/src/lib.rs, `public_part_can_fail`: "Fee payer …
+        // holds 0, short of the fee"). A credit pending to the payer does not count. So the one-time account first
+        // receives the relayer's credit in a private transaction of its own. The native program's credit cannot
+        // fail, so that transaction's fee comes out of what it credits. The claim then pays from the note.
+        #[cfg(feature = "lez-040")]
+        let credit = {
+            let _ = pending;
+            self.receive_credit(one_time, deadline).await?
+        };
+        #[cfg(not(feature = "lez-040"))]
+        let credit = pending;
         self.private_fee_payer = Some(one_time);
         Ok(GasDropDone {
             one_time,
@@ -1630,6 +1912,14 @@ pub fn reveals(call: &LezCall) -> &'static str {
             "burn: the holder's account (a public holding), the token, the denomination, the time and the note (r, memo, mac, COut); \
              not the Ethereum recipient (encrypted in the memo)"
         }
+        BridgeMessage::Transfer { .. } if matches!(call.mentions.first(), Some(Mention::PrivateSelf(_))) => {
+            "private transfer: the token, the amount, the recipient's account and its public holding, the time; \
+             not the sender (a private account, shown as an alias) or what it holds"
+        }
+        BridgeMessage::Transfer { .. } => {
+            "transfer: the sender's account and its public holding, the token, the amount, the recipient's account and its \
+             public holding, the time"
+        }
         _ => "the whole message",
     }
 }
@@ -1658,6 +1948,62 @@ mod tests {
             [Mention::Signer(a)] => assert_eq!(*a, own_actor(program, payer)),
             other => panic!("one signer mention expected, got {other:?}"),
         }
+    }
+
+    /// A zone's blocks now, by id, for [`replaced_above`]: each read counted.
+    fn zone_now<'a>(
+        chain: &'a std::collections::HashMap<u64, [u8; 32]>,
+        reads: &'a std::cell::Cell<usize>,
+    ) -> impl FnMut(u64) -> std::future::Ready<Result<Option<[u8; 32]>>> + 'a {
+        move |b| {
+            reads.set(reads.get() + 1);
+            std::future::ready(Ok(chain.get(&b).copied()))
+        }
+    }
+
+    /// The public testnet's 19 Dec 00:50Z case and its neighbours: a wallet that read blocks 20-23 near the head, the
+    /// zone then replacing its blocks above 21 (or none, or all of them).
+    #[tokio::test]
+    async fn a_wallet_goes_back_to_the_newest_block_the_zone_did_not_replace() {
+        let h = |n: u8| [n; 32];
+        let tracked = vec![(20, h(20)), (21, h(21)), (22, h(22)), (23, h(23))];
+        let reads = std::cell::Cell::new(0);
+        // Unchanged: one read (the newest), nothing to do.
+        let same: std::collections::HashMap<u64, [u8; 32]> = tracked.iter().copied().collect();
+        assert_eq!(replaced_above(&tracked, zone_now(&same, &reads)).await.unwrap(), None);
+        assert_eq!(reads.get(), 1);
+        // 22 and 23 replaced (new hashes): back to 21, the newest unchanged.
+        let mut replaced = same.clone();
+        replaced.insert(22, h(122));
+        replaced.insert(23, h(123));
+        reads.set(0);
+        assert_eq!(replaced_above(&tracked, zone_now(&replaced, &reads)).await.unwrap(), Some(21));
+        assert_eq!(reads.get(), 3, "23, then 22, then 21");
+        // The newest gone (the zone's head below it now): back to the newest it still holds unchanged.
+        let mut shorter = same.clone();
+        shorter.remove(&23);
+        assert_eq!(replaced_above(&tracked, zone_now(&shorter, &reads)).await.unwrap(), Some(22));
+        // Every kept block replaced: back to the block before the oldest.
+        let all: std::collections::HashMap<u64, [u8; 32]> = tracked.iter().map(|(b, _)| (*b, h(99))).collect();
+        assert_eq!(replaced_above(&tracked, zone_now(&all, &reads)).await.unwrap(), Some(19));
+        // Nothing kept: nothing to check.
+        assert_eq!(replaced_above(&[], zone_now(&same, &reads)).await.unwrap(), None);
+    }
+
+    /// The kept hashes round-trip through their file, oldest first; a missing or broken file is no blocks.
+    #[cfg(feature = "lez-wallet")]
+    #[test]
+    fn the_kept_block_hashes_round_trip() {
+        let dir = std::env::temp_dir().join(format!("ferrata-synced-blocks-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join(SYNCED_BLOCKS_FILE);
+        assert!(read_synced_blocks(&path).is_empty());
+        let kept = vec![(7u64, [7u8; 32]), (5, [5u8; 32])];
+        write_synced_blocks(&path, &kept).unwrap();
+        assert_eq!(read_synced_blocks(&path), vec![(5, [5u8; 32]), (7, [7u8; 32])]);
+        std::fs::write(&path, b"not json").unwrap();
+        assert!(read_synced_blocks(&path).is_empty());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     /// C16 (LEZ #1132): the configuration `ferrata`, seqnet-txs and seqnet-fund write names their own gas limit,
@@ -1937,6 +2283,45 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(e.contains("does not know") && e.contains("refused before anything was signed or sent"), "{e}");
+    }
+
+    /// `ferrata transfer` builds the harness's B2 (lez/harness/src/bin/prove_bridge.rs, `private_transfer`): from a private
+    /// account, proven at its own actor, the token's account and `holder(cid, to)` public; from a public account, signed at
+    /// its own actor with its `holder(cid, account)`. It refuses before building what the program would refuse: no
+    /// amount, more than the holding, a public holding sending to itself, a program this tool does not know.
+    #[tokio::test]
+    async fn a_transfer_is_the_harness_b2_and_is_refused_as_the_program_would() {
+        let (mut zone, ctx, _, _) = served(Some(deployed::F13_IMAGE_ID), 1);
+        let (me, to) = (AccountId::new([0x91; 32]), AccountId::new([0x46; 32]));
+        let token_pda = Mention::Pda { actor: token_actor(ctx.program, &ctx.cid, &[0; 20]), seed: token_seed(&ctx.cid, &[0; 20]) };
+        let to_pda = Mention::Pda { actor: holder_actor(ctx.program, &ctx.cid, to), seed: holder_seed(&ctx.cid, to.value()) };
+        let private = BurnFrom::Private { account: me, held: 1_000 };
+        let call = plan_transfer(&zone, &ctx, private, [0; 20], 300, to).await.unwrap();
+        assert_eq!(call.message, BridgeMessage::Transfer { config_id: ctx.cid, token: [0; 20], amount: 300, to: *to.value() });
+        let shown = |m: &[Mention]| format!("{m:?}");
+        assert_eq!(shown(&call.mentions), shown(&[Mention::PrivateSelf(own_actor(ctx.program, me)), token_pda.clone(), to_pda.clone()]));
+        assert_eq!(call.bytes().unwrap(), borsh::to_vec(&call.message).unwrap());
+        assert!(reveals(&call).starts_with("private transfer") && reveals(&call).contains("alias"), "{}", reveals(&call));
+        for (amount, code) in [(0, "240"), (1_001, "254")] {
+            let e = plan_transfer(&zone, &ctx, private, [0; 20], amount, to).await.unwrap_err().to_string();
+            assert!(e.contains(code), "{amount}: {e}");
+        }
+        // A public holder: its holding read from holder(cid, account), the holder signs at its own actor.
+        let e = plan_transfer(&zone, &ctx, BurnFrom::Public(me), [0; 20], 300, to).await.unwrap_err().to_string();
+        assert!(e.contains("254"), "no holding yet: {e}");
+        let holding = BridgeState::Holder(HolderState {
+            holdings: vec![bw::Holding { config_id: ctx.cid, token: [0; 20], amount: 1_000 }],
+            pending: None,
+        });
+        zone.states.insert(holder_actor(ctx.program, &ctx.cid, me).account_id, borsh::to_vec(&holding).unwrap());
+        let call = plan_transfer(&zone, &ctx, BurnFrom::Public(me), [0; 20], 1_000, to).await.unwrap();
+        let from_pda = Mention::Pda { actor: holder_actor(ctx.program, &ctx.cid, me), seed: holder_seed(&ctx.cid, me.value()) };
+        assert_eq!(shown(&call.mentions), shown(&[Mention::Signer(own_actor(ctx.program, me)), from_pda, token_pda, to_pda]));
+        assert!(reveals(&call).starts_with("transfer: the sender's account"), "{}", reveals(&call));
+        assert!(plan_transfer(&zone, &ctx, BurnFrom::Public(me), [0; 20], 1_000, me).await.is_err(), "to itself");
+        let (zone, ctx, _, _) = served(Some([0x5a; 32]), 1);
+        let e = plan_transfer(&zone, &ctx, private, [0; 20], 300, to).await.unwrap_err().to_string();
+        assert!(e.contains("does not know"), "{e}");
     }
 
     /// The history reads the plaintext claims of either layout (the test network's B1 names a range): each publishes its

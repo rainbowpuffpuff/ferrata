@@ -1,0 +1,11 @@
+utc	endpoint	request	file	note
+2026-12-18T20:23:03Z	https://lodestar-sepolia.chainsafe.io	GET /eth/v1/beacon/light_client/finality_update		gloas
+2026-12-18T20:23:03Z	https://lodestar-sepolia.chainsafe.io	GET /eth/v1/beacon/light_client/bootstrap/0x5130287b0bfb5268f328afd9a4239ba5596b1bc852d8dd65c44a6f5d49ae384d	bootstrap.ssz	gloas
+2026-12-18T20:23:04Z	https://lodestar-sepolia.chainsafe.io	GET /eth/v1/beacon/headers/11824224		
+2026-12-18T20:23:04Z	https://lodestar-sepolia.chainsafe.io	GET /eth/v1/beacon/headers/finalized		
+2026-12-18T20:23:04Z	https://ethereum-sepolia-beacon-api.publicnode.com	GET /eth/v1/beacon/headers/11824224		
+2026-12-18T20:23:04Z	https://ethereum-sepolia-beacon-api.publicnode.com	GET /eth/v1/beacon/headers/finalized		
+2026-12-18T20:23:04Z	https://beacon.sepolia.ethpandaops.io	GET /eth/v1/beacon/headers/11824224		
+2026-12-18T20:23:05Z	https://beacon.sepolia.ethpandaops.io	GET /eth/v1/beacon/headers/finalized		
+2026-12-18T20:40:41Z	https://ethereum-sepolia-rpc.publicnode.com	eth_getBlockByHash ["0x4058970bdae00949af0a52ce615368d4d4695f2a7781368b41db7223156c1ed3", false]	block.json	
+2026-12-18T20:40:42Z	https://rpc.sepolia.ethpandaops.io	eth_getProof ["0x19499061CeC0BaC2a3E1869Ba5AE6B403aA82787", ["0x0000000000000000000000000000000000000000000000000000000000000000", "0x0000000000000000000000000000000000000000000000000000000000000001"], "0xbcac7a"]	proof.json	

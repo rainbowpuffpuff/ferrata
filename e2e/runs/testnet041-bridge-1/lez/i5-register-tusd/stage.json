@@ -1,0 +1,48 @@
+{
+  "fee_state": [
+    8,
+    8
+  ],
+  "first_nonce": "11",
+  "info": {
+    "block_hash": "0x8422a9f0b103c41982a8646ab78d228149066d0bde36b5dd379476ab29a1ff68",
+    "config_id": "0x1df9bec0cae60359bc4d1e6f293a5704d1ccfc6856c0a92271597aa0650585c5",
+    "eth_getProof": {
+      "address": "0x1f4ee38caec1e59427137ee36d47540cb8be7112",
+      "balance": "0x2399230ca64000",
+      "code_hash": "0xf211b05f4ad11450ba273b8fd23fdc77c723b5868ebf97fedf3eccf661047b1e",
+      "nonce": "0x1",
+      "slots": [
+        {
+          "slot": "0x0000000000000000000000000000000000000000000000000000000000000002",
+          "value": "0x1df9bec0cae60359bc4d1e6f293a5704d1ccfc6856c0a92271597aa0650585c5"
+        },
+        {
+          "slot": "0x60cd51736dd7793937571949a4adfdfe3f1449419d21cc67124239d09a50808f",
+          "value": "0xa1d8ae088a12c6f6e5e45beda549c695a75c835b91744b72afa9cb011db4969c"
+        },
+        {
+          "slot": "0xc790eb82616995ada95f3d2a3257840f8fc5f024492450262f2536ec090faddf",
+          "value": "0xe209d5a1ddf65208ec4c1dc65513dd7b41d07885e27a763fa353c40036a6a993"
+        },
+        {
+          "slot": "0x7f9953b03345858e84227416f7bad449f68fcbcd2692a83ba93fdd3272c759ae",
+          "value": "0x0"
+        },
+        {
+          "slot": "0x0000000000000000000000000000000000000000000000000000000000000001",
+          "value": "0x2"
+        }
+      ],
+      "storage_hash": "0xa127f2a72ab8ea81f4afea5c905df8b1bb2a0559659db5bbd4957e39b66a7f0f"
+    },
+    "record_slot": 11825280,
+    "register_only": true,
+    "token": "0xd2aa6232a1c5ff2ef7543785f0f363257e11e02f",
+    "token_entry_hash": "0xa1d8ae088a12c6f6e5e45beda549c695a75c835b91744b72afa9cb011db4969c",
+    "token_schedule0_at": 1797632040,
+    "vault": "0x1f4ee38caec1e59427137ee36d47540cb8be7112"
+  },
+  "payer": "ih7EF1FJkuzwhjNroA6HkBmviE68pRpBNe2X89wk5tb",
+  "stage": "bridge-init"
+}

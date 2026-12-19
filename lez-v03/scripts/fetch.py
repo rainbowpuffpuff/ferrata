@@ -2,8 +2,10 @@
 """Fetch fresh Sepolia light-client data and storage proofs into a run directory for `ferrata-v03`.
 
   scripts/fetch.py checkpoint RUN                 the newest finalized checkpoint: its bootstrap (Gloas layout)
-                                                  from Lodestar, its block root checked against publicnode's
-                                                  beacon header at the same slot; writes chain.json, bootstrap.ssz
+                                                  from Lodestar, its block root checked against the beacon header
+                                                  at the same slot at three providers of three operators (Lodestar,
+                                                  publicnode, ethpandaops), each holding it finalized; writes
+                                                  chain.json, bootstrap.ssz
   scripts/fetch.py finality RUN AFTER [TIMEOUT]   wait (a request every 30 s, up to TIMEOUT s, default 1200)
                                                   for a finality update that finalizes a slot after AFTER;
                                                   writes updates/NNN-finality-<slot>.ssz and prints its path
@@ -42,6 +44,12 @@ e2e.UA = "curl/8"  # a generic User-Agent: nothing about who asks
 
 LODESTAR = "https://lodestar-sepolia.chainsafe.io"
 SECOND = "https://ethereum-sepolia-beacon-api.publicnode.com"
+# The third operator's beacon API (e2e/NETWORK.md: headers served). Nimbus's unstable.sepolia.beacon-api.nimbus.team,
+# the third of modules/results/verify-checkpoint-2026-11-13, served another host's TLS certificate on 18 Dec 2026.
+THIRD = "https://beacon.sepolia.ethpandaops.io"
+# The checkpoint's root at its slot, and the checkpoint finalized, at each of these (three operators: ChainSafe,
+# Allnodes, the Ethereum Foundation's ethpandaops)
+ROOT_CHECKS = [LODESTAR, SECOND, THIRD]
 EXECUTION = g.EXECUTION
 SLOTS_PER_PERIOD = 8192
 BOOTSTRAP_LEN = g.HEADER + g.COMMITTEE + 11 * 32
@@ -59,13 +67,22 @@ def log_requests(run):
     e2e.LOG.clear()
 
 
-def second_root(f, slot):
-    """publicnode's block root at `slot` (None if the slot is empty there)."""
+def second_root(f, slot, base=SECOND):
+    """A provider's block root at `slot` (None if the slot is empty there); publicnode's by default."""
     try:
-        data = f.beacon(SECOND, f"/eth/v1/beacon/headers/{slot}", None, ssz=False)
+        data = f.beacon(base, f"/eth/v1/beacon/headers/{slot}", None, ssz=False)
     except urllib.error.HTTPError:
         return None
     return json.loads(data)["data"]["root"]
+
+
+def finalized_slot(f, base):
+    """The slot of a provider's finalized header (None if it does not answer)."""
+    try:
+        data = f.beacon(base, "/eth/v1/beacon/headers/finalized", None, ssz=False)
+    except urllib.error.HTTPError:
+        return None
+    return int(json.loads(data)["data"]["header"]["message"]["slot"])
 
 
 def checkpoint(run):
@@ -80,16 +97,23 @@ def checkpoint(run):
         raise SystemExit(f"the bootstrap is {len(b)} bytes, not the Gloas layout's {BOOTSTRAP_LEN}")
     if e2e.u64(b, 0) != slot or "0x" + e2e.beacon_header_root(b[:112]) != root:
         raise SystemExit("the bootstrap's header is not the finalized checkpoint's")
-    if second_root(f, slot) != root:
-        raise SystemExit(f"the second provider reports another block root at slot {slot}")
+    checks = {}
+    for base in ROOT_CHECKS:
+        got, fin_slot = second_root(f, slot, base), finalized_slot(f, base)
+        checks[base] = {"root": got, "finalized_slot": fin_slot}
+        if got != root:
+            raise SystemExit(f"{base} reports another block root at slot {slot}: {got}")
+        if fin_slot is None or fin_slot < slot:
+            raise SystemExit(f"{base} does not hold slot {slot} finalized (its finalized slot: {fin_slot})")
     chain = {"chain": "sepolia", "layout": "gloas", "checkpoint": root[2:], "bootstrap_slot": slot,
              "bootstrap_period": slot // SLOTS_PER_PERIOD, "fetched_utc": e2e.now(),
-             "sources": {"bootstrap": LODESTAR, "root_check": SECOND}}
+             "sources": {"bootstrap": LODESTAR, "root_check": SECOND, "root_checks": checks}}
     with open(os.path.join(run, "chain.json"), "w") as out:
         json.dump(chain, out, indent=1)
         out.write("\n")
     log_requests(run)
-    print(f"checkpoint: slot {slot}, period {slot // SLOTS_PER_PERIOD}, block root {root}")
+    print(f"checkpoint: slot {slot}, period {slot // SLOTS_PER_PERIOD}, block root {root}; the same root, finalized, at "
+          f"{len(checks)} providers: {', '.join(ROOT_CHECKS)}")
 
 
 def next_name(run, kind, tag):

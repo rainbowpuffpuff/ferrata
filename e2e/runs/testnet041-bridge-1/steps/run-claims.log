@@ -1,0 +1,6 @@
+2026-12-19T00:18:17Z claims: STOP: i9: the claim
+2026-12-19T00:38:14Z claims: STOP: i10: the claim
+2026-12-19T01:06:32Z claims: STOP: i10: the claim
+2026-12-19T01:48:26Z claims: i10-recover: an endpoint's transient refusal before anything was asked or sent (attempt 1): {"error":"eth_getLogs 12365517..12366536: server returned an error response: error code -32602: block range extends beyond current head block: requested 1236653; again in 30 s
+2026-12-19T01:49:17Z claims: i11: refused: error: refused: LEZ bridge program exit code 250 ALREADY_CLAIMED (checked before sending: the zone's history shows it claimed): the deposit's nullifier is spent: it was claimed already
+2026-12-19T02:08:24Z claims: done (from i10)

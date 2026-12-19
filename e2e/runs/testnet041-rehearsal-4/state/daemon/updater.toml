@@ -1,0 +1,48 @@
+# Written by lez/testnet04/day1.sh: the day-one instance, followed on the public job path.
+[daemon]
+name = "day1"
+state_dir = "state"
+poll_secs = 12
+listen = "127.0.0.1:19683"
+ledger = "sequencer"
+
+[sequencer]
+rpc = "http://localhost4:19680"
+program = "BRXAFWP733CbhWFpmiWmWsw6a2ZfULujJ2rSHV98FRxJ"
+wait_final = false                  # follow-head mode (day1.sh FERRATA_DAY1_FOLLOW_HEAD=yes): the head, not final blocks
+follow_head = true                  # its waits sized for the testnet; day1.sh recheck-final reads finality later
+
+[keys]
+payer_key_file = "KEYS/daemon.key"
+
+[fees]
+gas_limit = 4800000
+max_fee_per_tx = 1000000000
+budget = 1000000000000
+
+[policy]                            # every field (the section has no per-field defaults); as the example's, but two sources
+defer_window = 8
+max_lag_slots = 64
+min_agreeing = 2
+retry_base_ms = 500
+retry_max_ms = 30000
+max_attempts = 5
+demote_rounds = 50
+max_periods_per_request = 16
+finish_own_jobs = true
+
+[[chain]]
+name = "sepolia"
+preset = "sepolia"
+checkpoint = "9130e64c79978dc7c7a4deedd99c69deee1a6d3a7e5b4f26dd8e35bd362a2247"
+layout = "gloas"
+adoption_parts = 2
+  [[chain.source]]
+  name = "lodestar"
+  url = "https://lodestar-sepolia.chainsafe.io"
+  timeout_secs = 30
+  kind = "light-client"
+  [[chain.source]]
+  name = "publicnode"
+  url = "https://ethereum-sepolia-beacon-api.publicnode.com"
+  kind = "headers"

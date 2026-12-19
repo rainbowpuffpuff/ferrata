@@ -1,0 +1,18 @@
+{
+  "bytes": 720,
+  "gas_limit": 2000000,
+  "hash": "fd1dae09fd14186ac7e73797f057875c1e445c13b9f64a8b8df358efac2a1f30",
+  "label": "deploy program: CreateHeader (immutable) at BRXAFWP733CbhWFpmiWmWsw6a2ZfULujJ2rSHV98FRxJ",
+  "max_fee": "128196608",
+  "signed_utc": "2026-12-18T17:12:33Z",
+  "signers": [
+    {
+      "account": "BRXAFWP733CbhWFpmiWmWsw6a2ZfULujJ2rSHV98FRxJ",
+      "nonce": "0"
+    },
+    {
+      "account": "G4jX2gdimfEUpLaeEzpENPSxvseKmWjzFEKJNd33kt9m",
+      "nonce": "7"
+    }
+  ]
+}

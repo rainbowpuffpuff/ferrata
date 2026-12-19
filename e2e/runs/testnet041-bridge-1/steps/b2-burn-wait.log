@@ -1,0 +1,4 @@
+## 2026-12-19T02:06:46Z b2-burn-wait
+$ python3 -I bin/recheck.py wait https://testnet.lez.logos.co 60c123a7d3c614505869a0065b728dca1e45d22e55a87341bdefab858cd4ba4c 3600
+{"tx": "60c123a7d3c614505869a0065b728dca1e45d22e55a87341bdefab858cd4ba4c", "block": 22448, "success": true, "fee": {"gas_exec": 161006, "gas_stor": 983, "fee_base": 1295912, "tip": 0, "refund": 322016}, "block_hash": "0x68c3f0732c3f1a2249b6928059e3e2eb29250d9e6dea05fefca023a10920bbc0", "block_time_ms": 1797646055930, "bedrock": "Pending"}
+## exit 0 at 2026-12-19T02:08:11Z
