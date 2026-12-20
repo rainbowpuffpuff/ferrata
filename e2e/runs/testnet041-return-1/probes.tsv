@@ -6,3 +6,13 @@
 2026-12-19T14:29:26Z	candidate: the same candidate again	CandidateAlreadySubmitted	CandidateAlreadySubmitted	PASS
 2026-12-19T14:31:08Z	release b1 while the candidate waits (its burn root not final)	BurnRootNotAccepted	BurnRootNotAccepted	PASS
 2026-12-19T14:32:49Z	release b2 while the candidate waits (its burn root not final)	BurnRootNotAccepted	BurnRootNotAccepted	PASS
+2026-12-20T02:00:40Z	record-beacon (eth_call first)	accepted	accepted	PASS
+2026-12-20T03:46:12Z	finalize: the candidate's own beacon (recorded at S, before S + W)	BeaconTooEarly	BeaconTooEarly	PASS
+2026-12-20T03:46:12Z	finalize: its burn root replaced, the real seal	CandidateMismatch	CandidateMismatch	PASS
+2026-12-20T03:46:12Z	finalize: the real call	accepted	accepted	PASS
+2026-12-20T03:46:12Z	finalize (eth_call first)	accepted	accepted	PASS
+2026-12-20T03:46:26Z	release b1 inside its release delay (120 s after finalize)	ReleaseDelayNotElapsed	ReleaseDelayNotElapsed	PASS
+2026-12-20T03:48:37Z	release-b1 (eth_call first)	accepted	accepted	PASS
+2026-12-20T03:49:25Z	release-b2 (eth_call first)	accepted	accepted	PASS
+2026-12-20T03:49:38Z	release b1 again (replay)	NullifierAlreadyUsed	NullifierAlreadyUsed	PASS
+2026-12-20T03:49:38Z	release b2 again (replay)	NullifierAlreadyUsed	NullifierAlreadyUsed	PASS

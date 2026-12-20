@@ -1,1 +1,1 @@
-2026-12-19T15:03:26Z step wait-w: waiting for W, the candidate's wait: chain time 1797692604, 39432 s to go (until 2026-12-20T02:00:36Z)
+2026-12-20T03:49:38Z step done: running

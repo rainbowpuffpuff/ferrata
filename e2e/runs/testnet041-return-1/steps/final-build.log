@@ -1,0 +1,7 @@
+## 2026-12-20T02:45:49Z final-build start
+2026-12-20T02:46:11Z [final-build] read: 1783 blocks, 9630973 bytes, 28 calls (0 refused); 4630 node blocks (slots 6048000..6178577)
+2026-12-20T02:46:11Z [final-build] STOP: the build's Y 23615 is not the Echo's block 23614
+## 2026-12-20T02:48:03Z final-build start
+2026-12-20T02:48:25Z [final-build] read: 1783 blocks, 9630973 bytes, 28 calls (0 refused); 4632 node blocks (slots 6048000..6178577)
+2026-12-20T02:48:25Z [final-build] finalisation: Y 23615, support 23616 23618 23647, input 9640086 B
+2026-12-20T02:48:25Z [final-build] done

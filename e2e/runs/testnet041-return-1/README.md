@@ -1,6 +1,6 @@
 # testnet041-return-1: the return leg under rule (A) on LEZ's public testnet (v0.4.1) and Sepolia: a candidate checkpoint, the wait, a beacon, the Echo, the finalisation, two releases
 
-Written by `driver/readme.py` at 2026-12-19T15:05:55Z from the files of this directory. Agent returnrun (wave 4). **Public networks:** Sepolia, sent to from the relayer key `0x727d18759b2F120e228275D00a9690450E896cfD` only (`FERRATA_SEPOLIA_SEND=yes`); LEZ's public testnet, to be sent to once, by the Echo step: the Echo, from payer-022 (not sent yet) (`FERRATA_TESTNET_SEND=yes`). The coordinator authorized both sends. Nothing went to mainnet. **One unattended driver** (`driver/driver.sh run/public.conf`, tmux `t041-returnrun-driver`) runs every step. **This record is a snapshot while it runs: the steps done are those in the table below (7 of 20); the driver's last step rewrites this record when the leg ends.** It keeps a step file and a log per step, and restarts from its last finished step. Every vault transaction was first made as an eth_call that had to be accepted. Every expected refusal was checked the same way (`probes.tsv`). Anything else would have stopped it.
+Written by `driver/readme.py` at 2026-12-20T03:49:38Z from the files of this directory. Agent returnrun (wave 4). **Public networks:** Sepolia, sent to from the relayer key `0x727d18759b2F120e228275D00a9690450E896cfD` only (`FERRATA_SEPOLIA_SEND=yes`); LEZ's public testnet, sent to once: the Echo, from payer-022 (`FERRATA_TESTNET_SEND=yes`). The coordinator authorized both sends. Nothing went to mainnet. **One unattended driver** (`driver/driver.sh run/public.conf`, tmux `t041-returnrun-driver`) runs every step. **This record is a snapshot while it runs: the steps done are those in the table below (19 of 20); the driver's last step rewrites this record when the leg ends.** It keeps a step file and a log per step, and restarts from its last finished step. Every vault transaction was first made as an eth_call that had to be accepted. Every expected refusal was checked the same way (`probes.tsv`). Anything else would have stopped it.
 
 | | |
 |---|---|
@@ -31,18 +31,18 @@ Written by `driver/readme.py` at 2026-12-19T15:05:55Z from the files of this dir
 | cand-check | the vault's verdicts on the proof, as eth_calls | ok | 2026-12-19T14:29:19Z |
 | submit | `submitCandidate(c, prover, seal)` from the relayer; W read back | ok | 2026-12-19T14:29:26Z |
 | release-prep | both releases planned and proven against the candidate's burn root (`FERRATA_RELEASE_ROOT`); refused while it waits | ok | 2026-12-19T14:32:49Z |
-| wait-w | the wait W, with the watchers' checks every 30 min | pending |  |
-| beacon | `recordBeacon()`: a nonce nobody knew before its block | pending |  |
-| echo | `Echo{nonce}` on LEZ from payer-022 (`ferrata-day1 sign --stage bridge-echo`, `send`, `status`) | pending |  |
-| support-y | the support after Y (the Echo's block) | pending |  |
-| final-build | LEZ blocks T0..LAST2, the finalisation's input with the beacon's nonce, run natively | pending |  |
-| final-prove | the finalisation's proof | pending |  |
-| final-check | the vault's verdicts on it, as eth_calls | pending |  |
-| finalize | `finalize(beacon, c, seal)` from the relayer | pending |  |
-| release-wait | the release delay (120 s), with a release inside it refused | pending |  |
-| release-b1 | B1's release through the relayer | pending |  |
-| release-b2 | B2's release through the relayer | pending |  |
-| replay | both releases again, refused | pending |  |
+| wait-w | the wait W, with the watchers' checks every 30 min | ok | 2026-12-20T02:00:40Z |
+| beacon | `recordBeacon()`: a nonce nobody knew before its block | ok | 2026-12-20T02:00:50Z |
+| echo | `Echo{nonce}` on LEZ from payer-022 (`ferrata-day1 sign --stage bridge-echo`, `send`, `status`) | ok | 2026-12-20T02:03:47Z |
+| support-y | the support after Y (the Echo's block) | ok | 2026-12-20T02:45:49Z |
+| final-build | LEZ blocks T0..LAST2, the finalisation's input with the beacon's nonce, run natively | ok | 2026-12-20T02:48:25Z |
+| final-prove | the finalisation's proof | ok | 2026-12-20T03:46:11Z |
+| final-check | the vault's verdicts on it, as eth_calls | ok | 2026-12-20T03:46:12Z |
+| finalize | `finalize(beacon, c, seal)` from the relayer | ok | 2026-12-20T03:46:25Z |
+| release-wait | the release delay (120 s), with a release inside it refused | ok | 2026-12-20T03:48:37Z |
+| release-b1 | B1's release through the relayer | ok | 2026-12-20T03:49:25Z |
+| release-b2 | B2's release through the relayer | ok | 2026-12-20T03:49:38Z |
+| replay | both releases again, refused | ok | 2026-12-20T03:49:38Z |
 
 The candidate's input was built at 13:33Z and proven from 13:34:11Z to 14:28:54Z (tmux `t041-returnrun-prove`), before the driver started at 14:29:16Z; the driver adopted both (the input's sha256 `d0feceb7…`, rebuilt the same on the fork).
 
@@ -51,20 +51,25 @@ The candidate's input was built at 13:33Z and proven from 13:34:11Z to 14:28:54Z
 | network | what | transaction | block | block time (UTC) | gas | status |
 |---|---|---|---|---|---|---|
 | Sepolia | submit-candidate | `0x29d0c607189cc3b11d6af49ad8270e9294dcc034661346445efb00f42bb82253` | 12,370,068 | 2026-12-19T14:29:24Z | 1,181,217 | 1 (success) |
-| Sepolia | record-beacon | pending | | | | |
-| Sepolia | finalize | pending | | | | |
-| Sepolia | release-b1 | pending | | | | |
-| Sepolia | release-b2 | pending | | | | |
-| LEZ | the Echo (payer-022) | pending | | | | |
+| Sepolia | record-beacon | `0x018a1a9bf0a8b1f8b9a526f67140d912a8f3ded0c35905d136e44faf8d739170` | 12,373,304 | 2026-12-20T02:00:48Z | 262,068 | 1 (success) |
+| Sepolia | finalize | `0xcaf9cc285284c71acfdae603e07aa5511f504480c3254057bea4a74bb5bd60c2` | 12,373,794 | 2026-12-20T03:46:24Z | 1,098,174 | 1 (success) |
+| Sepolia | release-b1 | `0x4cd96857475eae8dfc10fd27c0861f8b089d08f19597b555868696e37a724b16` | 12,373,807 | 2026-12-20T03:49:24Z | 923,302 | 1 (success) |
+| Sepolia | release-b2 | `0xd2dc41db0ddc812f4018bfbcd0b95453b4fe4054accf34fc60563962f44dc4cc` | 12,373,808 | 2026-12-20T03:49:36Z | 707,450 | 1 (success) |
+| LEZ | the Echo (payer-022, nonce 0xcbdbc6386fc39247…) | `a32dbc84e037838e0a843c0c9fbed2668df3b3f1f6374831b147c5fd7ada2c41` | 23614 | settled 2026-12-20T02:03:46Z | exec 10,693, storage 473 | applied |
 
 Re-read any of them without an explorer: `cast receipt <hash> --rpc-url https://ethereum-sepolia-rpc.publicnode.com`; the LEZ one with `getTransactionReceipt` (below).
+
+The recipients' balances around their releases (`balances.tsv`, wei):
+
+- b1: `0x2e7c6bdd9d5f77dddba0ed1263d6c39687b5d301` 0 → 997,000,000,000,000 (+997,000,000,000,000)
+- b2: `0xf85f6b96b760c214d09977d0d88dcbd1d8df2e75` 0 → 997,000,000,000,000 (+997,000,000,000,000)
 
 ## Proofs: sizes, cycles, times (this PC, 14 threads, nice 5)
 
 | proof | LEZ blocks in the input (after T0), bytes | input | user cycles | segments | STARK | p254 | Groth16 wrap | seal |
 |---|---|---|---|---|---|---|---|---|
 | candidate | 619 blocks (21866–22484), 6,779,664 B | 6,784,849 B | 22,863,359 | 35 | 53 min 41 s | 42 s | 19 s | 260 B |
-| finalisation | pending | | | | | | | |
+| finalisation | 1,782 blocks (21866–23647), 9,630,249 B | 9,640,086 B | 34,452,174 | 50 | 57 min 13 s | 22 s | 9 s | 260 B |
 | release b1 | | 1,340 B | 77,736 | 1 | 24 s | 39 s | 18 s | 260 B |
 | release b2 | | 1,340 B | 77,736 | 1 | 25 s | 39 s | 17 s | 260 B |
 
@@ -86,6 +91,16 @@ Each line is an eth_call to the public vault (or its verifier) with the expected
 | candidate: the same candidate again | CandidateAlreadySubmitted | CandidateAlreadySubmitted | PASS |
 | release b1 while the candidate waits (its burn root not final) | BurnRootNotAccepted | BurnRootNotAccepted | PASS |
 | release b2 while the candidate waits (its burn root not final) | BurnRootNotAccepted | BurnRootNotAccepted | PASS |
+| record-beacon (eth_call first) | accepted | accepted | PASS |
+| finalize: the candidate's own beacon (recorded at S, before S + W) | BeaconTooEarly | BeaconTooEarly | PASS |
+| finalize: its burn root replaced, the real seal | CandidateMismatch | CandidateMismatch | PASS |
+| finalize: the real call | accepted | accepted | PASS |
+| finalize (eth_call first) | accepted | accepted | PASS |
+| release b1 inside its release delay (120 s after finalize) | ReleaseDelayNotElapsed | ReleaseDelayNotElapsed | PASS |
+| release-b1 (eth_call first) | accepted | accepted | PASS |
+| release-b2 (eth_call first) | accepted | accepted | PASS |
+| release b1 again (replay) | NullifierAlreadyUsed | NullifierAlreadyUsed | PASS |
+| release b2 again (replay) | NullifierAlreadyUsed | NullifierAlreadyUsed | PASS |
 | support from 2 of the 4 keys (T's producer and 1), the real span T0..LAST, in the zkVM executor (`negative/short-1.*`) | the guest refuses | panic: checkpoint refused: Core(InsufficientSupport { have: 1, need: 3 }) | PASS |
 | support from 3 of the 4 keys (T's producer and 2), the real span T0..LAST, in the zkVM executor (`negative/short-2.*`) | the guest refuses | panic: checkpoint refused: Core(InsufficientSupport { have: 2, need: 3 }) | PASS |
 
