@@ -1,0 +1,24 @@
+candidate probes on https://ethereum-sepolia-rpc.publicnode.com, vault 0x1f4ee38Caec1e59427137EE36d47540Cb8BE7112, 2026-12-19T15:05:24Z
+== cancel by an account that is not a watcher
+Error: server returned an error response: error code 3: execution reverted, data: "0x8d23bcde"
+== cancel by watcher 1 (dry run: the watchers can)
+0x
+== candidate claiming t = 2 (signed by 2 of the keys)
+Error: server returned an error response: error code 3: execution reverted, data: "0x741eaf46"
+== candidate with a forged burn root
+Error: server returned an error response: error code 3: execution reverted, data: "0x439cc0cd"
+== candidate with another tip hash
+Error: server returned an error response: error code 3: execution reverted, data: "0x439cc0cd"
+== candidate with another new state
+Error: server returned an error response: error code 3: execution reverted, data: "0x439cc0cd"
+== candidate naming another prover
+Error: server returned an error response: error code 3: execution reverted, data: "0x6e076395"
+== candidate on another parent state
+Error: server returned an error response: error code 3: execution reverted, data: "0x78e897c4"
+== the same candidate again
+Error: server returned an error response: error code 3: execution reverted, data: "0x6e076395"
+== finalize with the beacon of the submission
+Error: server returned an error response: error code 3: execution reverted, data: "0xa3d09665"
+== release against the candidate's burn root (not final)
+Error: server returned an error response: error code 3: execution reverted, data: "0x02d2e0be"
+done: 11 PASS, 0 FAIL

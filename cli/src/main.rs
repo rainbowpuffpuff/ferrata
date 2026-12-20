@@ -219,6 +219,26 @@ enum Command {
         #[arg(long)]
         yes: bool,
     },
+    /// Rule (A)'s Echo: the nonce of a beacon the vault recorded (or one given) in a public call of the bridge
+    /// program, signed by --payer. It changes nothing on LEZ; a rule (A) candidate's finalisation proof needs it in a
+    /// LEZ block after the candidate's tip, with t other keys' blocks after it.
+    Echo {
+        /// The beacon's index in the vault: its nonce is read from the vault (--eth-rpc, --vault, --chain-id).
+        #[arg(long, conflicts_with = "nonce", required_unless_present = "nonce")]
+        beacon: Option<u64>,
+        /// The nonce itself (32 bytes, hex), instead of a beacon read from the vault.
+        #[arg(long)]
+        nonce: Option<String>,
+        /// The LEZ account in the wallet that signs the call and pays its fee (a public account).
+        #[arg(long)]
+        payer: String,
+        /// Sign and submit to the sequencer (without it the command is a dry run).
+        #[arg(long)]
+        send: bool,
+        /// Confirm submitting after reading what becomes public.
+        #[arg(long)]
+        yes: bool,
+    },
     /// Transfer wrapped tokens on LEZ to another account's holding (the bridge's `Transfer`): from a private account by
     /// default, whose LEZ fee it pays inside its proof. The recipient's `holder(cid, account)` is a public holding.
     Transfer {
@@ -344,6 +364,19 @@ async fn zone(
     payer: Option<&str>,
     bridge_program: Option<PathBuf>,
 ) -> Result<(Sequencer, Context)> {
+    let (seq, program) = sequencer(c, seed, payer, bridge_program).await?;
+    let cid = eth::view(&e.p, e.vault, IVault::lezConfigIdCall {}, None).await?;
+    let ctx = Context { program, cid: cid.0, chain_id: e.chain_id, vault: e.vault.into_array() };
+    Ok((seq, ctx))
+}
+
+/// The LEZ side alone: the wallet opened against the sequencer and the bridge program's account, reached once.
+async fn sequencer(
+    c: &Common,
+    seed: &Seed,
+    payer: Option<&str>,
+    bridge_program: Option<PathBuf>,
+) -> Result<(Sequencer, lee::AccountId)> {
     let rpc = need(&c.sequencer, "--sequencer (or FERRATA_SEQUENCER: the LEZ sequencer's RPC endpoint)")?;
     // The network's LEZ before the wallet is opened or anything is built (LEZ v0.4.0 changed the formats).
     lezver::require(&rpc).await?;
@@ -354,9 +387,7 @@ async fn zone(
         seed,
     )?;
     let program = account(&need(&c.bridge_account, "--bridge-account (or FERRATA_BRIDGE_ACCOUNT)")?)?;
-    let cid = eth::view(&e.p, e.vault, IVault::lezConfigIdCall {}, None).await?;
     let payer = payer.map(account).transpose()?;
-    let ctx = Context { program, cid: cid.0, chain_id: e.chain_id, vault: e.vault.into_array() };
     let seq = Sequencer {
         wallet,
         payer,
@@ -370,7 +401,7 @@ async fn zone(
     seq.actor_state(lee_core::account::Actor::new(program, program))
         .await
         .with_context(|| format!("the LEZ sequencer {rpc} does not answer"))?;
-    Ok((seq, ctx))
+    Ok((seq, program))
 }
 
 fn signer_of(c: &Common, send: &Send) -> Result<Option<flow::Signer>> {
@@ -682,6 +713,38 @@ async fn run(cli: Cli, out: &mut flow::Out) -> Result<(&'static str, serde_json:
                 "feeFromGasDrop": r.fee_from_drop,
             });
             ("burn", result)
+        }
+
+        Command::Echo { beacon, nonce, payer, send, yes } => {
+            let (nonce, at) = match (beacon, nonce) {
+                (Some(i), _) => {
+                    let e = eth_side(c).await?;
+                    let count = eth::view(&e.p, e.vault, IVault::beaconCountCall {}, None).await?;
+                    ensure!(U256::from(i) < count, "the vault has recorded {count} beacons: no beacon {i}");
+                    let b = eth::view(&e.p, e.vault, IVault::beaconsCall { index: U256::from(i) }, None).await?;
+                    let at = u64::try_from(b.timestamp).unwrap_or(u64::MAX);
+                    out.line(format!("beacon {i} of the vault {}: recorded at Ethereum time {at} ({})", e.vault, units::utc(at)));
+                    (b.nonce.0, Some(at))
+                }
+                (None, Some(h)) => {
+                    let v = hex::decode(h.trim_start_matches("0x")).context("--nonce: hex")?;
+                    (<[u8; 32]>::try_from(v.as_slice()).map_err(|_| anyhow!("--nonce: 32 bytes"))?, None)
+                }
+                (None, None) => bail!("--beacon or --nonce"),
+            };
+            let seed = seed_of(c)?;
+            let (mut ledger, program) = sequencer(c, &seed, Some(&payer), None).await?;
+            let r = flow::echo(&mut ledger, program, account(&payer)?, nonce, send, yes, out).await?;
+            let result = json!({
+                "beacon": beacon,
+                "beaconTime": at,
+                "nonce": hx(&nonce),
+                "program": hx(program.value()),
+                "payer": payer,
+                "message": hx(&r.call.bytes()?),
+                "sent": r.sent,
+            });
+            ("echo", result)
         }
 
         Command::Transfer {

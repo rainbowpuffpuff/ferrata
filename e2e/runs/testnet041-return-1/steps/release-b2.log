@@ -1,0 +1,6 @@
+## 2026-12-20T03:49:25Z release-b2 start
+0xd2dc41db0ddc812f4018bfbcd0b95453b4fe4054accf34fc60563962f44dc4cc
+2026-12-20T03:49:25Z [release-b2] release-b2: sent 0xd2dc41db0ddc812f4018bfbcd0b95453b4fe4054accf34fc60563962f44dc4cc (relayer nonce 4)
+2026-12-20T03:49:38Z [release-b2] release-b2: 0xd2dc41db0ddc812f4018bfbcd0b95453b4fe4054accf34fc60563962f44dc4cc in block 12373808 (time 1797738576), status 1, 707450 gas
+2026-12-20T03:49:38Z [release-b2] release b2: recipient 0xf85f6b96b760c214d09977d0d88dcbd1d8df2e75 0 -> 997000000000000 wei (+997000000000000)
+2026-12-20T03:49:38Z [release-b2] done

@@ -1,0 +1,8 @@
+# tools built on this PC from testnet-041-rulea (bfe9d9fd: run022's merge; d75355fc: the Echo stage, FERRATA_RELEASE_ROOT)
+b79a79e15c07be70ccca91e5c2ceb4412e7fa2ebef0d4b75bea42694627a2d0d  ferrata
+71a3b8a66b22fea125d9febce43b07bcfe14107883289f0c0eb3b1cc45d1d400  ferrata-day1
+d93e96443ecc4a8a1d5ecdf3ca9264636d8efeff7464299f09c51b1f6b9fde38  $V/wt-testnet041-rulea/checkpoint/target/release/ferrata_rule_a
+1f420331600bbfc1b47a10f7b0e5c23fec466a32d2ba0f1b0df7a7ee04718e17  $V/wt-rt/bridge/target/release/ferrata-e2e
+0fbc547ff9e6c9566670ed4d28ba15d496b44310c58a2a015d896ca0de80d23c  $V/rt-programs/checkpoint_lez040.bin
+d0fdcac9fa71ee87d22014ccfbb90f4ac543ae2559838d85a9dd0315c7cae2ac  $V/rt-programs/release.bin
+# image ids: checkpoint_lez040 0x250c31cea8db607a4bb0f130603b3369fde3ffbf1259d59cb53157217e38f34f, release 0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd

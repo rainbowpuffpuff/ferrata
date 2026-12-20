@@ -1,0 +1,14 @@
+{
+  "fee_state": [
+    8,
+    8
+  ],
+  "first_nonce": "14",
+  "info": {
+    "nonce": "0xcbdbc6386fc3924774f132d157df567d625377182de76231aecf1d815ff93c27",
+    "payer": "ih7EF1FJkuzwhjNroA6HkBmviE68pRpBNe2X89wk5tb",
+    "program": "0x2de1cc058aaf9c5c4383463284fb0e53d07fd9246803c6406bcb910e44eef531"
+  },
+  "payer": "ih7EF1FJkuzwhjNroA6HkBmviE68pRpBNe2X89wk5tb",
+  "stage": "bridge-echo"
+}

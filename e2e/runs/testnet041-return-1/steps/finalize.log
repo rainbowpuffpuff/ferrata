@@ -1,0 +1,6 @@
+## 2026-12-20T03:46:12Z finalize start
+0xcaf9cc285284c71acfdae603e07aa5511f504480c3254057bea4a74bb5bd60c2
+2026-12-20T03:46:13Z [finalize] finalize: sent 0xcaf9cc285284c71acfdae603e07aa5511f504480c3254057bea4a74bb5bd60c2 (relayer nonce 2)
+2026-12-20T03:46:25Z [finalize] finalize: 0xcaf9cc285284c71acfdae603e07aa5511f504480c3254057bea4a74bb5bd60c2 in block 12373794 (time 1797738384), status 1, 1098174 gas
+2026-12-20T03:46:25Z [finalize] finalized: finalState 0x1455d4a5abde1384ea4d402d7a4a261be47753f5811e9b9419eb4fd9dfcdd5d7, checkpoint 0, burn root 0x5694b8cf100f5bc045bf07479fb92a232ad473808a394dc75c41fa02d5cd2183 accepted at 1797738384
+2026-12-20T03:46:25Z [finalize] done

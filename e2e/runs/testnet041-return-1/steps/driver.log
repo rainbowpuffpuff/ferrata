@@ -1,0 +1,61 @@
+2026-12-19T14:29:16Z driver START $W/out/returnrun/run/public.conf (pid 794717, ZONE public, SEND keystore)
+2026-12-19T14:29:17Z [preflight] vault 0x1f4ee38Caec1e59427137EE36d47540Cb8BE7112: mode 0, delta 39660 s, turnSeconds 900 s, genesisState 0x3fea0750830dc1631de05d25421fe96a53744feef075542ef6fe4f28d4d193d0, finalState 0x3fea0750830dc1631de05d25421fe96a53744feef075542ef6fe4f28d4d193d0, checkpoints 0, beacons 0
+2026-12-19T14:29:17Z [preflight] relayer 0x727d18759b2F120e228275D00a9690450E896cfD: 0.020000000000000000 ETH, nonce 0; ETH escrowed 10020000000000000 wei
+2026-12-19T14:29:18Z [preflight] our node: tip slot 6134324, last irreversible slot 6106942
+2026-12-19T14:29:18Z [preflight] done
+2026-12-19T14:29:18Z [support] T = 22448, LAST = 22484
+2026-12-19T14:29:18Z [support] done
+2026-12-19T14:29:18Z [cand-build] candidate input built before: adopted (d0feceb72e6e85d1)
+2026-12-19T14:29:18Z [cand-build] candidate: y 22448, newState 0x1455d4a5abde1384ea4d402d7a4a261be47753f5811e9b9419eb4fd9dfcdd5d7, burnRoot 0x5694b8cf100f5bc045bf07479fb92a232ad473808a394dc75c41fa02d5cd2183 (2 burns), input 6784849 B
+2026-12-19T14:29:18Z [cand-build] done
+2026-12-19T14:29:18Z [cand-prove] proof $W/out/returnrun/run/cand/checkpoint-a: finished before; adopted
+2026-12-19T14:29:18Z [cand-prove] done
+2026-12-19T14:29:19Z [cand-check] done
+2026-12-19T14:29:20Z [submit] submit-candidate: sent 0x29d0c607189cc3b11d6af49ad8270e9294dcc034661346445efb00f42bb82253 (relayer nonce 0)
+2026-12-19T14:29:25Z [submit] submit-candidate: 0x29d0c607189cc3b11d6af49ad8270e9294dcc034661346445efb00f42bb82253 in block 12370068 (time 1797690564), status 1, 1181217 gas
+2026-12-19T14:29:26Z [submit] candidate submitted at 1797690564 (2026-12-19T14:29:24Z); t 3; W 41460 s; a beacon from 2026-12-20T02:00:24Z on
+2026-12-19T14:29:26Z [submit] done
+2026-12-19T14:30:57Z [release-prep] proof $W/out/returnrun/run/release/b1: prove 24.4 s p254 38.8 s wrap 17.6 s
+2026-12-19T14:31:08Z [release-prep] release b1: the vault's verifier accepts its seal for the journal digest 0x0f0f2cf74cefc79c49d37391f593a2c358cf5d3b40bb79af8ba1475a6370472c
+2026-12-19T14:31:08Z [release-prep] release b1: recipient 0x2e7c6bdd9d5f77dddba0ed1263d6c39687b5d301, relayer 0x727d18759b2f120e228275d00a9690450e896cfd, relay fee 2000000000000 wei, nullifier 0xd071ccacc4d4738ab3a52df43bedb5ddc238c1e5ea6d4d27fb3164ddef3d4338
+2026-12-19T14:32:39Z [release-prep] proof $W/out/returnrun/run/release/b2: prove 25.0 s p254 38.7 s wrap 17.3 s
+2026-12-19T14:32:49Z [release-prep] release b2: the vault's verifier accepts its seal for the journal digest 0xc6cacfade7a96435cb712af99aba14e87127194d656c13d552952c0235a210f8
+2026-12-19T14:32:49Z [release-prep] release b2: recipient 0xf85f6b96b760c214d09977d0d88dcbd1d8df2e75, relayer 0x727d18759b2f120e228275d00a9690450e896cfd, relay fee 2000000000000 wei, nullifier 0xc95d7cf6cd23ce364e907f4bfb2df0ad1b687ddb1848f952d1d7b7b41c5ac9d9
+2026-12-19T14:32:49Z [release-prep] done
+2026-12-19T14:53:25Z restarted by hand during wait-w: the driver's last step now writes and commits the record (bin/driver.sh s_done)
+2026-12-19T14:53:25Z driver START $W/out/returnrun/run/public.conf (pid 824543, ZONE public, SEND keystore)
+2026-12-20T02:00:40Z [wait-w] W has passed: chain time 1797732036
+2026-12-20T02:00:40Z [wait-w] done
+2026-12-20T02:00:40Z [beacon] record-beacon: sent 0x018a1a9bf0a8b1f8b9a526f67140d912a8f3ded0c35905d136e44faf8d739170 (relayer nonce 1)
+2026-12-20T02:00:50Z [beacon] record-beacon: 0x018a1a9bf0a8b1f8b9a526f67140d912a8f3ded0c35905d136e44faf8d739170 in block 12373304 (time 1797732048), status 1, 262068 gas
+2026-12-20T02:00:50Z [beacon] beacon 1 at 1797732048 (2026-12-20T02:00:48Z), nonce 0xcbdbc6386fc3924774f132d157df567d625377182de76231aecf1d815ff93c27
+2026-12-20T02:00:50Z [beacon] done
+2026-12-20T02:03:47Z [echo] Echo{0xcbdbc6386fc3924774f132d157df567d625377182de76231aecf1d815ff93c27} in LEZ block Y = 23614 (tx a32dbc84e037838e0a843c0c9fbed2668df3b3f1f6374831b147c5fd7ada2c41)
+2026-12-20T02:03:47Z [echo] done
+2026-12-20T02:45:49Z [support-y] support after Y complete: LAST2 = 23647
+2026-12-20T02:45:49Z [support-y] done
+2026-12-20T02:46:11Z [final-build] read: 1783 blocks, 9630973 bytes, 28 calls (0 refused); 4630 node blocks (slots 6048000..6178577)
+2026-12-20T02:46:11Z [final-build] STOP: the build's Y 23615 is not the Echo's block 23614
+2026-12-20T02:48:03Z restarted by the coordinator after STOP at final-build: the testnet replaced blocks around 23614 after the Echo was reported there; the canonical chain holds the Echo (nonce 0xcbdbc638…) in 23615, with support from 09f5 (23616), 4914 (23618) and 8469 (23647). Y set to 23615; nothing sent again.
+2026-12-20T02:48:03Z driver START $W/out/returnrun/run/public.conf (pid 1952626, ZONE public, SEND keystore)
+2026-12-20T02:48:25Z [final-build] read: 1783 blocks, 9630973 bytes, 28 calls (0 refused); 4632 node blocks (slots 6048000..6178577)
+2026-12-20T02:48:25Z [final-build] finalisation: Y 23615, support 23616 23618 23647, input 9640086 B
+2026-12-20T02:48:25Z [final-build] done
+2026-12-20T03:46:11Z [final-prove] proof $W/out/returnrun/run/final/checkpoint-a: prove 3433.0 s p254 22.3 s wrap 9.3 s
+2026-12-20T03:46:11Z [final-prove] done
+2026-12-20T03:46:12Z [final-check] done
+2026-12-20T03:46:13Z [finalize] finalize: sent 0xcaf9cc285284c71acfdae603e07aa5511f504480c3254057bea4a74bb5bd60c2 (relayer nonce 2)
+2026-12-20T03:46:25Z [finalize] finalize: 0xcaf9cc285284c71acfdae603e07aa5511f504480c3254057bea4a74bb5bd60c2 in block 12373794 (time 1797738384), status 1, 1098174 gas
+2026-12-20T03:46:25Z [finalize] finalized: finalState 0x1455d4a5abde1384ea4d402d7a4a261be47753f5811e9b9419eb4fd9dfcdd5d7, checkpoint 0, burn root 0x5694b8cf100f5bc045bf07479fb92a232ad473808a394dc75c41fa02d5cd2183 accepted at 1797738384
+2026-12-20T03:46:25Z [finalize] done
+2026-12-20T03:48:37Z [release-wait] done
+2026-12-20T03:48:37Z [release-b1] release-b1: sent 0x4cd96857475eae8dfc10fd27c0861f8b089d08f19597b555868696e37a724b16 (relayer nonce 3)
+2026-12-20T03:49:25Z [release-b1] release-b1: 0x4cd96857475eae8dfc10fd27c0861f8b089d08f19597b555868696e37a724b16 in block 12373807 (time 1797738564), status 1, 923302 gas
+2026-12-20T03:49:25Z [release-b1] release b1: recipient 0x2e7c6bdd9d5f77dddba0ed1263d6c39687b5d301 0 -> 997000000000000 wei (+997000000000000)
+2026-12-20T03:49:25Z [release-b1] done
+2026-12-20T03:49:25Z [release-b2] release-b2: sent 0xd2dc41db0ddc812f4018bfbcd0b95453b4fe4054accf34fc60563962f44dc4cc (relayer nonce 4)
+2026-12-20T03:49:38Z [release-b2] release-b2: 0xd2dc41db0ddc812f4018bfbcd0b95453b4fe4054accf34fc60563962f44dc4cc in block 12373808 (time 1797738576), status 1, 707450 gas
+2026-12-20T03:49:38Z [release-b2] release b2: recipient 0xf85f6b96b760c214d09977d0d88dcbd1d8df2e75 0 -> 997000000000000 wei (+997000000000000)
+2026-12-20T03:49:38Z [release-b2] done
+2026-12-20T03:49:38Z [replay] done
+2026-12-20T03:49:38Z [done] the return leg is done: 5 vault transactions, probes 18 PASS and 0 FAIL

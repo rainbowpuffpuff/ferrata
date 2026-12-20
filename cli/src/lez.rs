@@ -765,6 +765,21 @@ pub async fn plan_burn_at<L: Ledger>(
     Ok(BurnPlan { call, note, i: next_i })
 }
 
+/// Rule (A)'s `Echo { nonce }` (`ferrata echo`): a public call of the bridge program `program` at `payer`'s own actor,
+/// signed by `payer`. The program accepts it anywhere and changes nothing (`BridgeMessage::Echo`, variant 3;
+/// `lez/guests/bridge/src/main_lez040.rs`). The rule (A) finalisation proof takes as Y the first LEZ block after the
+/// candidate's tip that carries a public call of the program with this nonce (checkpoint-core
+/// `lez_0_4_0::rule::run_checkpoint`), so the root actor may be anyone's: the payer's own is the one it can sign.
+pub fn echo_call(program: AccountId, payer: AccountId, nonce: [u8; 32]) -> LezCall {
+    LezCall {
+        what: format!("Echo of rule (A)'s nonce {}", hx(&nonce)),
+        mentions: vec![Mention::Signer(own_actor(program, payer))],
+        root_index: 0,
+        message: BridgeMessage::Echo { nonce },
+        wire: None,
+    }
+}
+
 /// The bridge's `Transfer` of `amount` of `token` from `holder` to `holder(cid, to)` under `ctx`, as the harness's B2
 /// builds it (lez/harness/src/bin/prove_bridge.rs, `private_transfer`). From a private account it is proven at the
 /// account's own actor, which debits its private holding and sends the `Transfer` to `token(cid, token)` in the clear,
@@ -1913,6 +1928,27 @@ pub fn reveals(call: &LezCall) -> &'static str {
 mod tests {
     use super::*;
     use ferrata_lez_bridge_wire::ClaimWitness;
+
+    /// Rule (A)'s Echo (`ferrata echo`): one public call of the bridge program at the payer's own actor, signed by
+    /// it, whose bytes are `BridgeMessage::Echo`'s, variant 3 followed by the nonce: what checkpoint-core's wire
+    /// decoder reads as `Echo { nonce }` when the rule (A) prover looks for Y (`lez_0_4_0::rule::run_checkpoint`).
+    #[test]
+    fn an_echo_is_variant_3_with_the_nonce_signed_at_the_payers_own_actor() {
+        let program = AccountId::new([0xb1; 32]);
+        let payer = AccountId::new([0x22; 32]);
+        let nonce = [0xec; 32];
+        let call = echo_call(program, payer, nonce);
+        let bytes = call.bytes().unwrap();
+        assert_eq!(bytes[0], 3, "BridgeMessage::Echo is variant 3");
+        assert_eq!(&bytes[1..], &nonce, "then the nonce, nothing else");
+        assert_eq!(BridgeMessage::try_from_slice(&bytes).unwrap(), BridgeMessage::Echo { nonce });
+        assert_eq!(call.root_index, 0);
+        assert!(call.wire.is_none());
+        match call.mentions.as_slice() {
+            [Mention::Signer(a)] => assert_eq!(*a, own_actor(program, payer)),
+            other => panic!("one signer mention expected, got {other:?}"),
+        }
+    }
 
     /// A zone's blocks now, by id, for [`replaced_above`]: each read counted.
     fn zone_now<'a>(

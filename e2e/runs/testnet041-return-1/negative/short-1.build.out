@@ -1,0 +1,50 @@
+{
+  "_source": "ferrata_rule_a build: LEZ blocks 21866..=22453 from run/cand/lez/blocks.txt, inscriptions from run/cand/l1 (1620 node blocks; 624 inscriptions of 624 LEZ blocks; 0 channel configuration ops in the window)",
+  "blocks": {
+    "bytes": 6736805,
+    "count": 588,
+    "from": 21866,
+    "to": 22453
+  },
+  "configTipHash": "0x6f10f3ffc213e2d8f161142752e0bcabbe380b76b3904ee333f59c3cdf5f235d",
+  "echoNonce": "0x0000000000000000000000000000000000000000000000000000000000000000",
+  "forkDigest": "0xc0ec1cf209079fa3a82ef0c86c0525c75594e14e7910328b8f9f78fb32996bbf",
+  "guest": "checkpoint_lez040",
+  "have": 1,
+  "inputBytes": 6741296,
+  "inputSha256": "0xfcf3c01ba2f2ef290a70c6e6c41bbe1ac6e245d17e539fa6739f6efc9c0296af",
+  "keySetHash": "0xaf7afa75a9fb9de2d13c0836ad1087a5acb28a14d3f5138f5f75e7afdf9b12da",
+  "keys": [
+    "0x09f5c8bf61074ea79f2d298c8e963c007c2c9b44ee1729f72cde59508a1f5f7e",
+    "0x491422db53e9b3a2c3015915b3e334a7d0eaf8a9108872842daa3c4aa4e29506",
+    "0x6704e6c2a87c9eb1fc2a5af9af9df2850564d780a47e89141358f487e51c2489",
+    "0x84691d3d59b7b19347761d5da20eea151b26879734fa7155b683e95d07541245"
+  ],
+  "kind": "checkpoint-a",
+  "lezConfigId": "0x1df9bec0cae60359bc4d1e6f293a5704d1ccfc6856c0a92271597aa0650585c5",
+  "n": 4,
+  "native": "refused: Core(InsufficientSupport { have: 1, need: 3 })",
+  "need": 3,
+  "parentState": "0x3fea0750830dc1631de05d25421fe96a53744feef075542ef6fe4f28d4d193d0",
+  "parentTipHash": "0x7ef20703e7dbe63dbf0e4eef580e6735b9fcddd6533b14493047ffdfa3e25cea",
+  "parentTipId": 21865,
+  "postingTimeframe": 900,
+  "prover": "0x727d18759b2f120e228275d00a9690450e896cfd",
+  "support": [
+    {
+      "id": 22453,
+      "l1Block": "59b91fa773a42cacb620eb2a116dd36659b09b9e303258512aeca1754edfe8fd",
+      "signer": "0x84691d3d59b7b19347761d5da20eea151b26879734fa7155b683e95d07541245",
+      "slot": 6090165,
+      "tx": "0x36565761bcc3d4e3b45feea78396c351f7df79c7d413b0756a6ec33d2380ed09"
+    }
+  ],
+  "t": {
+    "id": 22448,
+    "l1Block": "0d000352dd7bf9a7f7697f5196e989fc420feca6f4a4376f7edacdf79e20f507",
+    "producer": "0x6704e6c2a87c9eb1fc2a5af9af9df2850564d780a47e89141358f487e51c2489",
+    "slot": 6089881,
+    "tx": "0x0dbe229a211e1fa2d260154df69e3d09661736fc8ab8311466e2b2a1c4e73846"
+  },
+  "y": 22448
+}

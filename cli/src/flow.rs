@@ -815,6 +815,40 @@ pub async fn claim_row<L: Ledger>(
     Ok(Claimed { plan, leaf: d.leaf_index, sent })
 }
 
+/// What `ferrata echo` did: the call (sent or a dry run) and its transaction hash if sent.
+pub struct Echoed {
+    pub call: lez::LezCall,
+    pub sent: Option<String>,
+}
+
+/// Rule (A)'s Echo (`ferrata echo`): `nonce`, a beacon's nonce the vault recorded (`BeaconRecorded`, public), sent in a
+/// public call of the bridge program at `payer`'s own actor ([`lez::echo_call`]). It changes nothing on LEZ; the
+/// finalisation proof needs it in a block after the candidate's tip, followed by blocks of t other keys. A dry run
+/// unless `send` and `yes`.
+pub async fn echo<L: Ledger>(
+    ledger: &mut L,
+    program: AccountId,
+    payer: AccountId,
+    nonce: [u8; 32],
+    send: bool,
+    yes: bool,
+    out: &mut Out,
+) -> Result<Echoed> {
+    ensure!(nonce != [0u8; 32], "the zero nonce is a candidate's, not a beacon's: nothing to echo");
+    let call = lez::echo_call(program, payer, nonce);
+    out.line(format!("echo: nonce {} to the bridge program {}", hx(&nonce), hx(program.value())));
+    out.line(format!("  a public call at {}'s own actor, signed by it; the program accepts it and changes nothing", hx(payer.value())));
+    out.line("  public: the payer account, the nonce and when it was sent (the nonce is public already, in the vault's BeaconRecorded event)");
+    let sent = if confirm(out, send, yes)? {
+        let h = ledger.submit(&call).await?;
+        out.line(format!("sent: {h}"));
+        Some(h)
+    } else {
+        None
+    };
+    Ok(Echoed { call, sent })
+}
+
 /// `ferrata claim`'s `anonymity` line (F.8): `set` is `anonymity_set`'s count for the claim's deposit, `own_opened`
 /// whether a plaintext claim, applied or refused, under any configuration, has published that deposit already (anyone
 /// can then recompute its nullifier from the published `s`), `among` the deposits counted.
@@ -1274,6 +1308,9 @@ pub struct Released {
 /// delay with `ReleaseDelayNotElapsed`, naming when the first opens.
 pub async fn pick_root(eth: &Eth, token: Address, burn_index: u64) -> Result<(eth::AcceptedRoot, u64)> {
     use ferrata_wallet::release::{covering, AcceptedRoot, RootRefusal, RootRule};
+    if let Some(pending) = pending_root(eth, burn_index).await? {
+        return Ok((pending, 0));
+    }
     let roots = eth::accepted_roots(&eth.p, eth.vault, eth.from_block, eth.chunk).await?;
     let now = eth::now(&eth.p).await?;
     // The rule is ferrata-wallet's (shared with ferrata_bridge_module); the tool reads each covering
@@ -1310,6 +1347,27 @@ pub async fn pick_root(eth: &Eth, token: Address, burn_index: u64) -> Result<(et
             "checked before sending: no finalized checkpoint covers this burn yet; wait for the next checkpoint",
         )),
     }
+}
+
+/// `FERRATA_RELEASE_ROOT=ROOT:COUNT`, for an operator who proves a release ahead (the return leg's driver,
+/// testnet041-return-1): plan against that burn root although the vault has not accepted it yet, e.g. a submitted
+/// candidate's during its wait W, so that the release proof is ready when the checkpoint is final. The plan is the one
+/// the root will give once accepted. The vault itself decides: it refuses the release with `BurnRootNotAccepted` until a
+/// checkpoint with this root is final, then with `ReleaseDelayNotElapsed` for the root's release delay. The index
+/// shown is `checkpointCount()` now (the root's index if the next finalisation is its checkpoint).
+async fn pending_root(eth: &Eth, burn_index: u64) -> Result<Option<eth::AcceptedRoot>> {
+    let Ok(v) = std::env::var("FERRATA_RELEASE_ROOT") else { return Ok(None) };
+    let (root, count) = v.split_once(':').ok_or_else(|| anyhow!("FERRATA_RELEASE_ROOT: ROOT:COUNT, not {v}"))?;
+    let root: B256 = root.trim().parse().map_err(|e| anyhow!("FERRATA_RELEASE_ROOT: the root {root}: {e}"))?;
+    let count: u64 = count.trim().parse().with_context(|| format!("FERRATA_RELEASE_ROOT: the count {count}"))?;
+    ensure!(burn_index < count, "FERRATA_RELEASE_ROOT: a root of {count} burns does not cover burn index {burn_index}");
+    let index = eth::view(&eth.p, eth.vault, IVault::checkpointCountCall {}, None).await?;
+    let index = u64::try_from(index).unwrap_or(u64::MAX);
+    eprintln!(
+        "FERRATA_RELEASE_ROOT: planned against the burn root {root} ({count} burns) as given, not read from the vault's \
+         accepted roots: the vault refuses this release until a checkpoint with this root is final and its release delay has passed"
+    );
+    Ok(Some(eth::AcceptedRoot { root, count, index, finalized_at: 0 }))
 }
 
 /// Beside a release's guest input `FILE.input`, `FILE.json`: the journal the proof must carry (public: the release

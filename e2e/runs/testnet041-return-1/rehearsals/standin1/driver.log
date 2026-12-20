@@ -1,0 +1,56 @@
+2026-12-19T13:58:33Z driver START $W/out/returnrun/rehearse/standin1.conf (pid 737778, ZONE standin, SEND impersonate)
+2026-12-19T13:58:33Z [preflight] vault 0xbC869F1Ff1079543525eab00D47206faa63C38BA: mode 0, delta 39660 s, turnSeconds 900 s, genesisState 0x7604def9188ff03261c3c6f445d3682e12c0bd6306d4104d03347b5910e3845c, finalState 0x7604def9188ff03261c3c6f445d3682e12c0bd6306d4104d03347b5910e3845c, checkpoints 0, beacons 0
+2026-12-19T13:58:33Z [preflight] relayer 0x727d18759b2F120e228275D00a9690450E896cfD: 0.020000000000000000 ETH, nonce 0; ETH escrowed 0 wei
+2026-12-19T13:58:34Z [preflight] stand-in escrow: two deposits of 1002000000000000 wei; ETH escrowed now 2004000000000000 wei
+2026-12-19T13:58:34Z [preflight] done
+2026-12-19T13:58:34Z [support] T = 2, LAST = 5
+2026-12-19T13:58:34Z [support] done
+2026-12-19T13:58:34Z [cand-build] candidate: y 2, newState 0xccf0312adf9448c2d61b8db3e349d47345bed20ec326957f7b70caac913fd923, burnRoot 0x8db67803ce4d1b3aa816ddb39c9882469cac2a50df2a87889e8b866ce33fa675 (4 burns), input 7697 B
+2026-12-19T13:58:34Z [cand-build] done
+2026-12-19T13:58:34Z [cand-prove] stopping before cand-prove (STOP_BEFORE)
+2026-12-19T14:33:09Z driver START $W/out/returnrun/rehearse/standin1.conf (pid 799567, ZONE standin, SEND impersonate)
+2026-12-19T14:41:23Z [cand-prove] proof $W/out/returnrun/rehearse/standin1/cand/checkpoint-a: prove 438.9 s p254 36.7 s wrap 17.9 s
+2026-12-19T14:41:23Z [cand-prove] done
+2026-12-19T14:41:24Z [cand-check] done
+2026-12-19T14:41:24Z [submit] submit-candidate: sent 0x5d7d3c66e794b604094e0e2e305fb8caa068f03e6f18bc6e9abdacf42bbc1e9b (impersonated, anvil)
+2026-12-19T14:41:24Z [submit] submit-candidate: 0x5d7d3c66e794b604094e0e2e305fb8caa068f03e6f18bc6e9abdacf42bbc1e9b in block 12369932 (time 1797691277), status 1, 474821 gas
+2026-12-19T14:41:25Z [submit] candidate submitted at 1797691277 (2026-12-19T14:41:17Z); t 3; W 41460 s; a beacon from 2026-12-20T02:12:17Z on
+2026-12-19T14:41:25Z [submit] done
+2026-12-19T14:42:40Z [release-prep] proof $W/out/returnrun/rehearse/standin1/release/b1: prove 23.3 s p254 35.0 s wrap 17.3 s
+2026-12-19T14:42:41Z [release-prep] release b1: the vault's verifier accepts its seal for the journal digest 0x60f27b9a006a41344783f409d367fe02767cca269fabd43711645a2f2eadcd0e
+2026-12-19T14:42:41Z [release-prep] release b1: recipient 0x8c1945479df454cbf3bacc90c46ae020c99af8ce, relayer 0x8c1945479df454cbf3bacc90c46ae020c99af8ce, relay fee 0 wei, nullifier 0xdafeb1d7e7a4e15374434ed0d8c662be02ca64f0ce57a6dba55c6b39b779395c
+2026-12-19T14:43:58Z [release-prep] proof $W/out/returnrun/rehearse/standin1/release/b2: prove 23.0 s p254 36.2 s wrap 17.9 s
+2026-12-19T14:43:58Z [release-prep] release b2: the vault's verifier accepts its seal for the journal digest 0x42bb59898e10236802c0ba5069297f6a906407752ebf77dbc3d8511dce95aac2
+2026-12-19T14:43:59Z [release-prep] release b2: recipient 0xdb6ad1b268d1ce8a7177429449c47f4467f76467, relayer 0xdb6ad1b268d1ce8a7177429449c47f4467f76467, relay fee 0 wei, nullifier 0x4688ca1d6864c819eeaa5a551192e07b3c46ca8ec5d38d5d3cc7a310e21a9de5
+2026-12-19T14:43:59Z [release-prep] done
+2026-12-19T14:43:59Z [wait-w] W has passed: chain time 1797732749
+2026-12-19T14:43:59Z [wait-w] done
+2026-12-19T14:43:59Z [beacon] record-beacon: sent 0x86ca4d1908bb62dadc0dc9a4bdd2208abdb257fa273fda49d0fe885b49ae28ec (impersonated, anvil)
+2026-12-19T14:43:59Z [beacon] record-beacon: 0x86ca4d1908bb62dadc0dc9a4bdd2208abdb257fa273fda49d0fe885b49ae28ec in block 12369934 (time 1797732749), status 1, 77828 gas
+2026-12-19T14:43:59Z [beacon] beacon 1 at 1797732749 (2026-12-20T02:12:29Z), nonce 0x83bc2aab3ecd5952352600e95c263b4f5a3c393812551717663d709089ef40a4
+2026-12-19T14:43:59Z [beacon] done
+2026-12-19T14:43:59Z [echo] Echo{0x83bc2aab3ecd5952352600e95c263b4f5a3c393812551717663d709089ef40a4} in LEZ block Y = 8 (tx standin)
+2026-12-19T14:43:59Z [echo] done
+2026-12-19T14:43:59Z [support-y] support after Y complete: LAST2 = 12
+2026-12-19T14:43:59Z [support-y] done
+2026-12-19T14:43:59Z [final-build] finalisation: Y 8, support 9 11 12, input 13235 B
+2026-12-19T14:43:59Z [final-build] done
+2026-12-19T14:52:24Z [final-prove] proof $W/out/returnrun/rehearse/standin1/final/checkpoint-a: prove 450.4 s p254 36.3 s wrap 17.2 s
+2026-12-19T14:52:24Z [final-prove] done
+2026-12-19T14:52:24Z [final-check] done
+2026-12-19T14:52:24Z [finalize] finalize: sent 0x56d30b69540e664e709ccdaeb885986e080f33583b46a50642c9db9f8e77dc8c (impersonated, anvil)
+2026-12-19T14:52:24Z [finalize] finalize: 0x56d30b69540e664e709ccdaeb885986e080f33583b46a50642c9db9f8e77dc8c in block 12369935 (time 1797733254), status 1, 471062 gas
+2026-12-19T14:52:24Z [finalize] finalized: finalState 0xccf0312adf9448c2d61b8db3e349d47345bed20ec326957f7b70caac913fd923, checkpoint 0, burn root 0x8db67803ce4d1b3aa816ddb39c9882469cac2a50df2a87889e8b866ce33fa675 accepted at 1797733254
+2026-12-19T14:52:24Z [finalize] done
+2026-12-19T14:52:25Z [release-wait] done
+2026-12-19T14:52:25Z [release-b1] release-b1: sent 0x9dd4bbe93ce1526478b33c627b2135881a0dc3af8a2a2e521255e06d261d7213 (impersonated, anvil)
+2026-12-19T14:52:25Z [release-b1] release-b1: 0x9dd4bbe93ce1526478b33c627b2135881a0dc3af8a2a2e521255e06d261d7213 in block 12369937 (time 1797733376), status 1, 452121 gas
+2026-12-19T14:52:25Z [release-b1] release b1: recipient 0x8c1945479df454cbf3bacc90c46ae020c99af8ce 0 -> 999000000000000 wei (+999000000000000)
+2026-12-19T14:52:25Z [release-b1] done
+2026-12-19T14:52:25Z [release-b2] release-b2: sent 0x99ef3c9e92e3b9f2fd777c4d3344b6a66299e996004748db05793f5569fbe1a5 (impersonated, anvil)
+2026-12-19T14:52:25Z [release-b2] release-b2: 0x99ef3c9e92e3b9f2fd777c4d3344b6a66299e996004748db05793f5569fbe1a5 in block 12369938 (time 1797733376), status 1, 412897 gas
+2026-12-19T14:52:25Z [release-b2] release b2: recipient 0xdb6ad1b268d1ce8a7177429449c47f4467f76467 0 -> 999000000000000 wei (+999000000000000)
+2026-12-19T14:52:25Z [release-b2] done
+2026-12-19T14:52:26Z [replay] done
+2026-12-19T14:52:26Z [done] the return leg is done: 5 vault transactions, probes 18 PASS and 0 FAIL
+2026-12-19T14:52:26Z [done] done

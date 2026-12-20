@@ -1,0 +1,36 @@
+== 2026-12-19T14:29:18Z candidate: its burn root replaced, the real seal
+Error: server returned an error response: error code 3: execution reverted, data: "0x439cc0cd"
+== 2026-12-19T14:29:18Z candidate: another prover named, the real seal
+Error: server returned an error response: error code 3: execution reverted, data: "0x439cc0cd"
+== 2026-12-19T14:29:19Z candidate: an Echo nonce in a candidate
+Error: server returned an error response: error code 3: execution reverted, data: "0x986e96bb"
+== 2026-12-19T14:29:19Z candidate: the real call
+0x
+== 2026-12-19T14:29:19Z submit-candidate (eth_call first)
+0x
+== 2026-12-19T14:29:26Z candidate: the same candidate again
+Error: server returned an error response: error code 3: execution reverted, data: "0x6e076395"
+== 2026-12-19T14:31:08Z release b1 while the candidate waits (its burn root not final)
+Error: server returned an error response: error code 3: execution reverted, data: "0x02d2e0be"
+== 2026-12-19T14:32:49Z release b2 while the candidate waits (its burn root not final)
+Error: server returned an error response: error code 3: execution reverted, data: "0x02d2e0be"
+== 2026-12-20T02:00:40Z record-beacon (eth_call first)
+0x0000000000000000000000000000000000000000000000000000000000000001
+== 2026-12-20T03:46:11Z finalize: the candidate's own beacon (recorded at S, before S + W)
+Error: server returned an error response: error code 3: execution reverted, data: "0xa3d09665"
+== 2026-12-20T03:46:12Z finalize: its burn root replaced, the real seal
+Error: server returned an error response: error code 3: execution reverted, data: "0xf9573524"
+== 2026-12-20T03:46:12Z finalize: the real call
+0x
+== 2026-12-20T03:46:12Z finalize (eth_call first)
+0x
+== 2026-12-20T03:46:26Z release b1 inside its release delay (120 s after finalize)
+Error: server returned an error response: error code 3: execution reverted, data: "0xedd7d80f"
+== 2026-12-20T03:48:37Z release-b1 (eth_call first)
+0x
+== 2026-12-20T03:49:25Z release-b2 (eth_call first)
+0x
+== 2026-12-20T03:49:38Z release b1 again (replay)
+Error: server returned an error response: error code 3: execution reverted, data: "0xcad2ae02"
+== 2026-12-20T03:49:38Z release b2 again (replay)
+Error: server returned an error response: error code 3: execution reverted, data: "0xcad2ae02"

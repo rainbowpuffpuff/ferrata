@@ -1,0 +1,41 @@
+{
+  "_source": "deploy/testnet041/make-params.py: vault/script/params/sepolia-v040.template.json filled from deploy/testnet041/inputs.json (the public LEZ testnet, rule (A)); lezConfigId is crown-driver config-id's configId for config.json | copied by rulea from out/sepolia2/params/params-A.json at 17:06Z; _wait added",
+  "checkpointImageIdA": "0x250c31cea8db607a4bb0f130603b3369fde3ffbf1259d59cb53157217e38f34f",
+  "checkpointImageIdB": "0x839ee9f3080e5061d351ad2abd60615fd362048254a603f0870f3cae809cc61b",
+  "releaseImageId": "0xf279af414a8beef160a5a58cef741eba0269b7635a0ccc3d5d22e3c5d771a6fd",
+  "lezConfigId": "0x69e50259079e17b4f4a649bffd7860e3471be50e9a607433c8eaef59d2a7ebc7",
+  "lezConfig": {
+    "bedrockGenesisId": "0x28699992e5e060b5b51a3918e059c6f0fbaaf2636c428b7a193264b53f5e4185",
+    "channelId": "0x76e13a7135be3f2ccbc8eb632e99ec3f7487cdac4b20b0c0fd1f3ba0c5651a74",
+    "bridgeHeader": "0x2de1cc058aaf9c5c4383463284fb0e53d07fd9246803c6406bcb910e44eef531",
+    "bridgeImageId": "0xb6cafbf73b35965c3ff2af9a285db1e060c11a91858d785ccb56b2ab11d76c3c",
+    "evmChainId": 11155111,
+    "vault": "0xbC869F1Ff1079543525eab00D47206faa63C38BA",
+    "attestationRootId": "0x4a45f58d92f94d37f4e2283102ba23f1d6a598bb70a27e77d7f82890e86aa7b5",
+    "salt": "0x129145729d37901f4453eb27ad7ffb6e5445707089b2a37d9464ff814256d294"
+  },
+  "genesisState": "0x7604def9188ff03261c3c6f445d3682e12c0bd6306d4104d03347b5910e3845c",
+  "nMin": 4,
+  "tMin": 3,
+  "postingTimeframe": 900,
+  "ethLezDefinition": "0x0000000000000000000000000000000000000000000000000000000000000000",
+  "tokenLezDefinition": "0x0000000000000000000000000000000000000000000000000000000000000000",
+  "_vault": {
+    "address": "0xbC869F1Ff1079543525eab00D47206faa63C38BA",
+    "deployer": "0x5EA1A00000000000000000000000000000000001",
+    "nonce": 3,
+    "note": "the stand-in vault on anvil 1 (rulea); deploy-anvil.sh with DEPLOYER and EXPECT_VAULT set to these"
+  },
+  "_wait": {
+    "deltaFloorSeconds": 39660,
+    "deltaFloor": "11 h 01 min",
+    "derivation": "Rule (A)'s wait for this L1 (out/return/RETURN.md section 3.4): deltaFloor = Delta_g + S + epsilon = 10 h + 1 h + 1 min = 39,660 s. Finality here is measured, not configured: the newest LEZ block marked Finalized sat 1,004 L1 blocks (28,213 s, 7 h 50 min) below the L1 head, at 28.1 s a block (RETURN.md section 1.1; the v0.3.1 study found 999 and 990 blocks). Delta_g = 10 h: in 10 h the chain makes 1,281 blocks on average, 7.9 standard deviations above 1,000 (9 h gives 1,153, 4.5 sigma). S = 1 h for the watchers to see a candidate and cancel it; epsilon = 1 min of clock skew.",
+    "waitFormula": "W = deltaAtSubmit + (t - 1) * turnSeconds, turnSeconds = postingTimeframe = 900 s (FerrataVault.sol:19, 758, 1353-1357)",
+    "wSecondsIfT3": 41460,
+    "wIfT3": "11 h 31 min (4 keys, t = 3)",
+    "wSecondsIfT4": 42360,
+    "wIfT4": "11 h 46 min (5 or 6 keys, t = 4; the channel's live set has 5 keys)",
+    "deployWith": "FERRATA_DELTA=39660 (DeployVault.s.sol reads it at line 202 and checks vault.deltaFloor() == vault.delta() == it at line 628)"
+  },
+  "_rulea": "stand-in rehearsal of rule (A)'s Echo and finalisation (runs/standin): a stand-in zone of 4 test keys (t = 3), its own fork digest and channel; the bridge id, image ids and chain are the public run's"
+}

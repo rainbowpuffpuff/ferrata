@@ -1,0 +1,9 @@
+prove START 2026-12-19T14:31:18Z b2 14 threads of 20, load 33.52 35.36 33.79
+id exit 0 0.1 s 14:31:18 load 33.52 35.36 33.79
+exec exit 0 0.0 s 14:31:18 load 33.52 35.36 33.79
+prove exit 0 25.0 s 14:31:43 load 35.40 35.65 33.92
+p254 exit 0 38.7 s 14:32:22 load 36.85 36.00 34.11
+wrap exit 0 17.3 s 14:32:39 load 35.42 35.72 34.06
+groth16 exit 0 0.0 s 14:32:39 load 35.42 35.72 34.06
+verify exit 0 0.0 s 14:32:39 load 35.42 35.72 34.06
+prove DONE 2026-12-19T14:32:39Z

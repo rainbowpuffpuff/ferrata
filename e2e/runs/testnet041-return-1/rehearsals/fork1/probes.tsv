@@ -1,0 +1,9 @@
+2026-12-19T14:29:00Z	candidate: its burn root replaced, the real seal	VerificationFailed	VerificationFailed	PASS
+2026-12-19T14:29:00Z	candidate: another prover named, the real seal	VerificationFailed	VerificationFailed	PASS
+2026-12-19T14:29:01Z	candidate: an Echo nonce in a candidate	EchoNonceNotZero	EchoNonceNotZero	PASS
+2026-12-19T14:29:01Z	candidate: the real call	accepted	accepted	PASS
+2026-12-19T14:29:01Z	submit-candidate (eth_call first)	accepted	accepted	PASS
+2026-12-19T14:29:02Z	candidate: the same candidate again	CandidateAlreadySubmitted	CandidateAlreadySubmitted	PASS
+2026-12-19T14:33:01Z	release b1 while the candidate waits (its burn root not final)	BurnRootNotAccepted	BurnRootNotAccepted	PASS
+2026-12-19T14:33:02Z	release b2 while the candidate waits (its burn root not final)	BurnRootNotAccepted	BurnRootNotAccepted	PASS
+2026-12-19T14:33:02Z	record-beacon (eth_call first)	accepted	accepted	PASS

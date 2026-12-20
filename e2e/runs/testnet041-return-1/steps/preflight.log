@@ -1,0 +1,5 @@
+## 2026-12-19T14:29:16Z preflight start
+2026-12-19T14:29:17Z [preflight] vault 0x1f4ee38Caec1e59427137EE36d47540Cb8BE7112: mode 0, delta 39660 s, turnSeconds 900 s, genesisState 0x3fea0750830dc1631de05d25421fe96a53744feef075542ef6fe4f28d4d193d0, finalState 0x3fea0750830dc1631de05d25421fe96a53744feef075542ef6fe4f28d4d193d0, checkpoints 0, beacons 0
+2026-12-19T14:29:17Z [preflight] relayer 0x727d18759b2F120e228275D00a9690450E896cfD: 0.020000000000000000 ETH, nonce 0; ETH escrowed 10020000000000000 wei
+2026-12-19T14:29:18Z [preflight] our node: tip slot 6134324, last irreversible slot 6106942
+2026-12-19T14:29:18Z [preflight] done

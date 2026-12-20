@@ -96,6 +96,15 @@ use checkpoint_core::Hash;
 use ed25519_dalek::SigningKey;
 use serde_json::{json, Value};
 
+/// Rule (A)'s input builder for a LEZ v0.4.x zone (`ferrata_rule_a`).
+#[cfg(feature = "lez-0-4-0")]
+pub mod rule_a;
+
+/// SHA-256 of `bytes`.
+pub fn sha256(bytes: &[u8]) -> Hash {
+    sha256_parts(&[bytes])
+}
+
 /// The version tag of what an attestor publishes ([`attestation_json`]).
 pub const RECORD_VERSION: &str = "ferrata-attestation/v1";
 
@@ -558,7 +567,7 @@ pub fn save_lez_answers(dir: &Path, answers: &BTreeMap<u64, Option<Vec<u8>>>) ->
 /// The canonical encoding of a transaction's ops (`checkpoint-core::mantle`'s module doc) from the
 /// node's JSON (as `realblocks` does). `reverse_fr`: whether 32-byte field elements are served in the
 /// opposite byte order to the wire's; the transaction hash decides which is right.
-fn encode_ops(ops: &[Value], reverse_fr: bool) -> Result<Vec<u8>> {
+pub(crate) fn encode_ops(ops: &[Value], reverse_fr: bool) -> Result<Vec<u8>> {
     let fr = |v: &Value, what: &str| -> Result<[u8; 32]> {
         let mut b = hexa::<32>(v, what)?;
         if reverse_fr {
