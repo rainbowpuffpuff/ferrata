@@ -1,0 +1,18 @@
+{
+  "bytes": 720,
+  "gas_limit": 2000000,
+  "hash": "7f16aa97273cef51d01f6c707144897d355056a217c642a735214cc01d3389cb",
+  "label": "deploy bridge: CreateHeader (immutable) at 4673TYrrsTfpSNBc7itUgcQoNR6eobosAh2tRraEecpg",
+  "max_fee": "100000000",
+  "signed_utc": "2026-12-18T21:55:44Z",
+  "signers": [
+    {
+      "account": "4673TYrrsTfpSNBc7itUgcQoNR6eobosAh2tRraEecpg",
+      "nonce": "0"
+    },
+    {
+      "account": "ih7EF1FJkuzwhjNroA6HkBmviE68pRpBNe2X89wk5tb",
+      "nonce": "7"
+    }
+  ]
+}

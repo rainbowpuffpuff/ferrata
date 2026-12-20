@@ -1,0 +1,547 @@
+## 2026-12-18T22:39:09Z pre-i8-user-recover
+$ fer --seed $W/keys/run022-user/seed.txt --lez-wallet $W/keys/run022-user/lez-wallet --lez-password-file $W/keys/run022-user/lez.pass recover
+vault 0x1f4ee38Caec1e59427137EE36d47540Cb8BE7112: 2 deposits at block 12365642, root 0x0b1dcfb2850c41b266311acff3f32623ad41a5f5679cf43b661688139eac2673 (equal to depositRoot: checked)
+get_block_range 3073..4096: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 512 blocks a call
+get_block_range 3585..4096: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 256 blocks a call
+get_block_range 8705..9728: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 512 blocks a call
+get_block_range 9217..9728: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 256 blocks a call
+get_block_range 12289..13312: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 512 blocks a call
+get_block_range 12801..13312: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 256 blocks a call
+get_block_range 13057..13312: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 128 blocks a call
+get_block_range 13185..13312: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 64 blocks a call
+get_block_range 13185..13248: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 32 blocks a call
+get_block_range 13217..13248: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 16 blocks a call
+get_block_range 13281..13312: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 16 blocks a call
+get_block_range 13281..13296: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 8 blocks a call
+get_block_range 13505..13568: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 32 blocks a call
+get_block_range 13537..13568: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 16 blocks a call
+get_block_range 14113..14240: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 64 blocks a call
+get_block_range 14177..14240: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 32 blocks a call
+get_block_range 14241..14272: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 16 blocks a call
+get_block_range 14257..14272: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 8 blocks a call
+get_block_range 19345..20368: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 512 blocks a call
+get_block_range 20369..20880: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 256 blocks a call
+deposits of this seed: 2
+  leaf      0  j    0  0.01 ETH (10000000000000000 base units, 18 decimals)  to private /0  N 0xba245688bf593a41  unclaimed, not yet imported
+  leaf      1  j    1  100 TUSD (100000000 base units, 6 decimals)  to private /0  N 0xc4a55cbd4631cacf  unclaimed, not yet imported
+burns of this seed: 0 (next burn counter 0)
+Syncing to block 100. Blocks to sync: 100
+Synced to block 100 in 1.869790034s
+Syncing to block 200. Blocks to sync: 100
+Synced to block 200 in 2.017636362s
+Syncing to block 300. Blocks to sync: 100
+Synced to block 300 in 1.99284093s
+Syncing to block 400. Blocks to sync: 100
+Synced to block 400 in 2.112089033s
+Syncing to block 500. Blocks to sync: 100
+Synced to block 500 in 2.074944673s
+Syncing to block 600. Blocks to sync: 100
+Synced to block 600 in 1.923683487s
+Syncing to block 700. Blocks to sync: 100
+Synced to block 700 in 1.903205686s
+Syncing to block 800. Blocks to sync: 100
+Synced to block 800 in 2.043269155s
+Syncing to block 900. Blocks to sync: 100
+Synced to block 900 in 1.908270408s
+Syncing to block 1000. Blocks to sync: 100
+Synced to block 1000 in 1.854106332s
+Syncing to block 1100. Blocks to sync: 100
+Synced to block 1100 in 1.81754017s
+Syncing to block 1200. Blocks to sync: 100
+Synced to block 1200 in 1.797865601s
+Syncing to block 1300. Blocks to sync: 100
+Synced to block 1300 in 1.777035001s
+Syncing to block 1400. Blocks to sync: 100
+Synced to block 1400 in 1.661392363s
+Syncing to block 1500. Blocks to sync: 100
+Synced to block 1500 in 1.850289967s
+Syncing to block 1600. Blocks to sync: 100
+Synced to block 1600 in 1.639071498s
+Syncing to block 1700. Blocks to sync: 100
+Synced to block 1700 in 1.638912569s
+Syncing to block 1800. Blocks to sync: 100
+Synced to block 1800 in 1.567256611s
+Syncing to block 1900. Blocks to sync: 100
+Synced to block 1900 in 1.539713894s
+Syncing to block 2000. Blocks to sync: 100
+Synced to block 2000 in 1.588637307s
+Syncing to block 2100. Blocks to sync: 100
+Synced to block 2100 in 1.644741528s
+Syncing to block 2200. Blocks to sync: 100
+Synced to block 2200 in 1.770340861s
+Syncing to block 2300. Blocks to sync: 100
+Synced to block 2300 in 1.571816346s
+Syncing to block 2400. Blocks to sync: 100
+Synced to block 2400 in 1.832923575s
+Syncing to block 2500. Blocks to sync: 100
+Synced to block 2500 in 1.72460196s
+Syncing to block 2600. Blocks to sync: 100
+Synced to block 2600 in 1.741810697s
+Syncing to block 2700. Blocks to sync: 100
+Synced to block 2700 in 1.937592217s
+Syncing to block 2800. Blocks to sync: 100
+Synced to block 2800 in 1.896665546s
+Syncing to block 2900. Blocks to sync: 100
+Synced to block 2900 in 1.973656303s
+Syncing to block 3000. Blocks to sync: 100
+Synced to block 3000 in 1.926089156s
+Syncing to block 3100. Blocks to sync: 100
+Synced to block 3100 in 1.839269317s
+Syncing to block 3200. Blocks to sync: 100
+Synced to block 3200 in 1.969214165s
+Syncing to block 3300. Blocks to sync: 100
+Synced to block 3300 in 1.882691321s
+Syncing to block 3400. Blocks to sync: 100
+Synced to block 3400 in 1.840092787s
+Syncing to block 3500. Blocks to sync: 100
+Synced to block 3500 in 1.934388964s
+Syncing to block 3600. Blocks to sync: 100
+Synced to block 3600 in 1.891033836s
+Syncing to block 3700. Blocks to sync: 100
+Synced to block 3700 in 2.140773594s
+Syncing to block 3800. Blocks to sync: 100
+Synced to block 3800 in 2.232520957s
+Syncing to block 3900. Blocks to sync: 100
+Synced to block 3900 in 2.155009335s
+Syncing to block 4000. Blocks to sync: 100
+Synced to block 4000 in 2.295130686s
+Syncing to block 4100. Blocks to sync: 100
+Synced to block 4100 in 2.246012193s
+Syncing to block 4200. Blocks to sync: 100
+Synced to block 4200 in 2.092620011s
+Syncing to block 4300. Blocks to sync: 100
+Synced to block 4300 in 2.119406688s
+Syncing to block 4400. Blocks to sync: 100
+Synced to block 4400 in 2.272101461s
+Syncing to block 4500. Blocks to sync: 100
+Synced to block 4500 in 2.518275889s
+Syncing to block 4600. Blocks to sync: 100
+Synced to block 4600 in 2.122328269s
+Syncing to block 4700. Blocks to sync: 100
+Synced to block 4700 in 2.393241894s
+Syncing to block 4800. Blocks to sync: 100
+Synced to block 4800 in 2.262099494s
+Syncing to block 4900. Blocks to sync: 100
+Synced to block 4900 in 2.251769378s
+Syncing to block 5000. Blocks to sync: 100
+Synced to block 5000 in 2.324690232s
+Syncing to block 5100. Blocks to sync: 100
+Synced to block 5100 in 2.13220832s
+Syncing to block 5200. Blocks to sync: 100
+Synced to block 5200 in 2.387003804s
+Syncing to block 5300. Blocks to sync: 100
+Synced to block 5300 in 2.036580495s
+Syncing to block 5400. Blocks to sync: 100
+Synced to block 5400 in 1.881912994s
+Syncing to block 5500. Blocks to sync: 100
+Synced to block 5500 in 2.266823222s
+Syncing to block 5600. Blocks to sync: 100
+Synced to block 5600 in 1.843790988s
+Syncing to block 5700. Blocks to sync: 100
+Synced to block 5700 in 1.838357814s
+Syncing to block 5800. Blocks to sync: 100
+Synced to block 5800 in 1.972545112s
+Syncing to block 5900. Blocks to sync: 100
+Synced to block 5900 in 2.04261692s
+Syncing to block 6000. Blocks to sync: 100
+Synced to block 6000 in 1.840217727s
+Syncing to block 6100. Blocks to sync: 100
+Synced to block 6100 in 1.788056018s
+Syncing to block 6200. Blocks to sync: 100
+Synced to block 6200 in 1.857255749s
+Syncing to block 6300. Blocks to sync: 100
+Synced to block 6300 in 2.061487421s
+Syncing to block 6400. Blocks to sync: 100
+Synced to block 6400 in 1.915566816s
+Syncing to block 6500. Blocks to sync: 100
+Synced to block 6500 in 1.905526354s
+Syncing to block 6600. Blocks to sync: 100
+Synced to block 6600 in 2.390201614s
+Syncing to block 6700. Blocks to sync: 100
+Synced to block 6700 in 1.958266075s
+Syncing to block 6800. Blocks to sync: 100
+Synced to block 6800 in 1.894426095s
+Syncing to block 6900. Blocks to sync: 100
+Synced to block 6900 in 2.05881377s
+Syncing to block 7000. Blocks to sync: 100
+Synced to block 7000 in 2.047987741s
+Syncing to block 7100. Blocks to sync: 100
+Synced to block 7100 in 2.080783392s
+Syncing to block 7200. Blocks to sync: 100
+Synced to block 7200 in 2.216430016s
+Syncing to block 7300. Blocks to sync: 100
+Synced to block 7300 in 2.07025781s
+Syncing to block 7400. Blocks to sync: 100
+Synced to block 7400 in 2.176506278s
+Syncing to block 7500. Blocks to sync: 100
+Synced to block 7500 in 2.205131548s
+Syncing to block 7600. Blocks to sync: 100
+Synced to block 7600 in 2.203046277s
+Syncing to block 7700. Blocks to sync: 100
+Synced to block 7700 in 2.130229242s
+Syncing to block 7800. Blocks to sync: 100
+Synced to block 7800 in 2.215403371s
+Syncing to block 7900. Blocks to sync: 100
+Synced to block 7900 in 2.226598402s
+Syncing to block 8000. Blocks to sync: 100
+Synced to block 8000 in 2.132260865s
+Syncing to block 8100. Blocks to sync: 100
+Synced to block 8100 in 2.193951867s
+Syncing to block 8200. Blocks to sync: 100
+Synced to block 8200 in 2.201729886s
+Syncing to block 8300. Blocks to sync: 100
+Synced to block 8300 in 2.081004304s
+Syncing to block 8400. Blocks to sync: 100
+Synced to block 8400 in 2.257121651s
+Syncing to block 8500. Blocks to sync: 100
+Synced to block 8500 in 2.272896232s
+Syncing to block 8600. Blocks to sync: 100
+Synced to block 8600 in 2.22085012s
+Syncing to block 8700. Blocks to sync: 100
+Synced to block 8700 in 2.063621637s
+Syncing to block 8800. Blocks to sync: 100
+Synced to block 8800 in 2.236334557s
+Syncing to block 8900. Blocks to sync: 100
+Synced to block 8900 in 2.012672577s
+Syncing to block 9000. Blocks to sync: 100
+Synced to block 9000 in 1.833791527s
+Syncing to block 9100. Blocks to sync: 100
+Synced to block 9100 in 1.88002482s
+Syncing to block 9200. Blocks to sync: 100
+Synced to block 9200 in 1.491251077s
+Syncing to block 9300. Blocks to sync: 100
+Synced to block 9300 in 1.535370629s
+Syncing to block 9400. Blocks to sync: 100
+Synced to block 9400 in 1.482011953s
+Syncing to block 9500. Blocks to sync: 100
+Synced to block 9500 in 1.598323005s
+Syncing to block 9600. Blocks to sync: 100
+Synced to block 9600 in 1.690075629s
+Syncing to block 9700. Blocks to sync: 100
+Synced to block 9700 in 1.522172463s
+Syncing to block 9800. Blocks to sync: 100
+Synced to block 9800 in 1.672730946s
+Syncing to block 9900. Blocks to sync: 100
+Synced to block 9900 in 1.582150736s
+Syncing to block 10000. Blocks to sync: 100
+Synced to block 10000 in 1.509107837s
+Syncing to block 10100. Blocks to sync: 100
+Synced to block 10100 in 2.192631918s
+Syncing to block 10200. Blocks to sync: 100
+Synced to block 10200 in 1.970863578s
+Syncing to block 10300. Blocks to sync: 100
+Synced to block 10300 in 1.973406231s
+Syncing to block 10400. Blocks to sync: 100
+Synced to block 10400 in 2.047470705s
+Syncing to block 10500. Blocks to sync: 100
+Synced to block 10500 in 2.128957598s
+Syncing to block 10600. Blocks to sync: 100
+Synced to block 10600 in 1.799538596s
+Syncing to block 10700. Blocks to sync: 100
+Synced to block 10700 in 1.283959048s
+Syncing to block 10800. Blocks to sync: 100
+Synced to block 10800 in 1.362686435s
+Syncing to block 10900. Blocks to sync: 100
+Synced to block 10900 in 1.357655213s
+Syncing to block 11000. Blocks to sync: 100
+Synced to block 11000 in 1.331437616s
+Syncing to block 11100. Blocks to sync: 100
+Synced to block 11100 in 1.311632507s
+Syncing to block 11200. Blocks to sync: 100
+Synced to block 11200 in 1.343870276s
+Syncing to block 11300. Blocks to sync: 100
+Synced to block 11300 in 1.507333413s
+Syncing to block 11400. Blocks to sync: 100
+Synced to block 11400 in 1.630099213s
+Syncing to block 11500. Blocks to sync: 100
+Synced to block 11500 in 1.435652969s
+Syncing to block 11600. Blocks to sync: 100
+Synced to block 11600 in 1.626939835s
+Syncing to block 11700. Blocks to sync: 100
+Synced to block 11700 in 1.576475941s
+Syncing to block 11800. Blocks to sync: 100
+Synced to block 11800 in 1.768686172s
+Syncing to block 11900. Blocks to sync: 100
+Synced to block 11900 in 1.42163596s
+Syncing to block 12000. Blocks to sync: 100
+Synced to block 12000 in 1.914253968s
+Syncing to block 12100. Blocks to sync: 100
+Synced to block 12100 in 1.612324655s
+Syncing to block 12200. Blocks to sync: 100
+Synced to block 12200 in 1.731691164s
+Syncing to block 12300. Blocks to sync: 100
+Synced to block 12300 in 2.164490674s
+Syncing to block 12400. Blocks to sync: 100
+Synced to block 12400 in 2.150375446s
+Syncing to block 12500. Blocks to sync: 100
+Synced to block 12500 in 2.325985752s
+Syncing to block 12600. Blocks to sync: 100
+Synced to block 12600 in 2.282025216s
+Syncing to block 12700. Blocks to sync: 100
+Synced to block 12700 in 2.315499517s
+Syncing to block 12800. Blocks to sync: 100
+Synced to block 12800 in 1.575031595s
+Syncing to block 12900. Blocks to sync: 100
+Synced to block 12900 in 1.774037999s
+Syncing to block 13000. Blocks to sync: 100
+Synced to block 13000 in 1.522072838s
+Syncing to block 13100. Blocks to sync: 100
+Synced to block 13100 in 1.818975357s
+Syncing to block 13200. Blocks to sync: 100
+Synced to block 13200 in 1.511580008s
+Syncing to block 13300. Blocks to sync: 100
+LEZ wallet sync, 100 blocks a call: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 50
+Syncing to block 13250. Blocks to sync: 50
+LEZ wallet sync, 50 blocks a call: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 25
+Syncing to block 13225. Blocks to sync: 25
+Synced to block 13225 in 784.720999ms
+Syncing to block 13250. Blocks to sync: 25
+Synced to block 13250 in 671.993556ms
+Syncing to block 13275. Blocks to sync: 25
+Synced to block 13275 in 692.03865ms
+Syncing to block 13300. Blocks to sync: 25
+LEZ wallet sync, 25 blocks a call: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 12
+Syncing to block 13287. Blocks to sync: 12
+Synced to block 13287 in 488.00534ms
+Syncing to block 13299. Blocks to sync: 12
+Synced to block 13299 in 360.178106ms
+Syncing to block 13311. Blocks to sync: 12
+Synced to block 13311 in 440.613246ms
+Syncing to block 13323. Blocks to sync: 12
+Synced to block 13323 in 183.56096ms
+Syncing to block 13347. Blocks to sync: 24
+Synced to block 13347 in 643.721902ms
+Syncing to block 13371. Blocks to sync: 24
+Synced to block 13371 in 393.130038ms
+Syncing to block 13395. Blocks to sync: 24
+Synced to block 13395 in 557.938154ms
+Syncing to block 13419. Blocks to sync: 24
+Synced to block 13419 in 558.782326ms
+Syncing to block 13467. Blocks to sync: 48
+Synced to block 13467 in 1.063742875s
+Syncing to block 13515. Blocks to sync: 48
+Synced to block 13515 in 1.115905981s
+Syncing to block 13563. Blocks to sync: 48
+Synced to block 13563 in 1.121562311s
+Syncing to block 13611. Blocks to sync: 48
+Synced to block 13611 in 1.267949679s
+Syncing to block 13707. Blocks to sync: 96
+Synced to block 13707 in 1.577310677s
+Syncing to block 13803. Blocks to sync: 96
+Synced to block 13803 in 1.659401081s
+Syncing to block 13899. Blocks to sync: 96
+Synced to block 13899 in 1.988762013s
+Syncing to block 13995. Blocks to sync: 96
+Synced to block 13995 in 1.578765527s
+Syncing to block 14095. Blocks to sync: 100
+Synced to block 14095 in 1.697071088s
+Syncing to block 14195. Blocks to sync: 100
+Synced to block 14195 in 2.262783472s
+Syncing to block 14295. Blocks to sync: 100
+LEZ wallet sync, 100 blocks a call: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 50
+Syncing to block 14245. Blocks to sync: 50
+LEZ wallet sync, 50 blocks a call: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 25
+Syncing to block 14220. Blocks to sync: 25
+LEZ wallet sync, 25 blocks a call: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 12
+Syncing to block 14207. Blocks to sync: 12
+Synced to block 14207 in 467.637353ms
+Syncing to block 14219. Blocks to sync: 12
+Synced to block 14219 in 385.2173ms
+Syncing to block 14231. Blocks to sync: 12
+Synced to block 14231 in 307.316729ms
+Syncing to block 14243. Blocks to sync: 12
+Synced to block 14243 in 167.057715ms
+Syncing to block 14267. Blocks to sync: 24
+LEZ wallet sync, 24 blocks a call: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 12
+Syncing to block 14255. Blocks to sync: 12
+Synced to block 14255 in 319.02607ms
+Syncing to block 14267. Blocks to sync: 12
+LEZ wallet sync, 12 blocks a call: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 6
+Syncing to block 14261. Blocks to sync: 6
+Synced to block 14261 in 407.053442ms
+Syncing to block 14267. Blocks to sync: 6
+Synced to block 14267 in 276.905144ms
+Syncing to block 14273. Blocks to sync: 6
+Synced to block 14273 in 225.091627ms
+Syncing to block 14279. Blocks to sync: 6
+Synced to block 14279 in 153.747934ms
+Syncing to block 14291. Blocks to sync: 12
+Synced to block 14291 in 170.186849ms
+Syncing to block 14303. Blocks to sync: 12
+Synced to block 14303 in 269.261967ms
+Syncing to block 14315. Blocks to sync: 12
+Synced to block 14315 in 169.299098ms
+Syncing to block 14327. Blocks to sync: 12
+Synced to block 14327 in 276.45207ms
+Syncing to block 14351. Blocks to sync: 24
+Synced to block 14351 in 543.216018ms
+Syncing to block 14375. Blocks to sync: 24
+Synced to block 14375 in 415.109335ms
+Syncing to block 14399. Blocks to sync: 24
+Synced to block 14399 in 545.541652ms
+Syncing to block 14423. Blocks to sync: 24
+Synced to block 14423 in 384.321932ms
+Syncing to block 14471. Blocks to sync: 48
+Synced to block 14471 in 989.405918ms
+Syncing to block 14519. Blocks to sync: 48
+Synced to block 14519 in 1.159791296s
+Syncing to block 14567. Blocks to sync: 48
+Synced to block 14567 in 700.164632ms
+Syncing to block 14615. Blocks to sync: 48
+Synced to block 14615 in 1.063942895s
+Syncing to block 14711. Blocks to sync: 96
+Synced to block 14711 in 1.967667144s
+Syncing to block 14807. Blocks to sync: 96
+Synced to block 14807 in 2.019118326s
+Syncing to block 14903. Blocks to sync: 96
+Synced to block 14903 in 2.190704431s
+Syncing to block 14999. Blocks to sync: 96
+Synced to block 14999 in 1.941113036s
+Syncing to block 15099. Blocks to sync: 100
+Synced to block 15099 in 2.048903101s
+Syncing to block 15199. Blocks to sync: 100
+Synced to block 15199 in 2.041512528s
+Syncing to block 15299. Blocks to sync: 100
+Synced to block 15299 in 2.136085642s
+Syncing to block 15399. Blocks to sync: 100
+Synced to block 15399 in 2.044607007s
+Syncing to block 15499. Blocks to sync: 100
+Synced to block 15499 in 1.924828224s
+Syncing to block 15599. Blocks to sync: 100
+Synced to block 15599 in 2.058596299s
+Syncing to block 15699. Blocks to sync: 100
+Synced to block 15699 in 2.311463818s
+Syncing to block 15799. Blocks to sync: 100
+Synced to block 15799 in 2.095836043s
+Syncing to block 15899. Blocks to sync: 100
+Synced to block 15899 in 1.942065662s
+Syncing to block 15999. Blocks to sync: 100
+Synced to block 15999 in 2.127525794s
+Syncing to block 16099. Blocks to sync: 100
+Synced to block 16099 in 2.034636473s
+Syncing to block 16199. Blocks to sync: 100
+Synced to block 16199 in 2.151654687s
+Syncing to block 16299. Blocks to sync: 100
+Synced to block 16299 in 2.047486227s
+Syncing to block 16399. Blocks to sync: 100
+Synced to block 16399 in 2.151337498s
+Syncing to block 16499. Blocks to sync: 100
+Synced to block 16499 in 1.906928589s
+Syncing to block 16599. Blocks to sync: 100
+Synced to block 16599 in 1.979224806s
+Syncing to block 16699. Blocks to sync: 100
+Synced to block 16699 in 1.808537781s
+Syncing to block 16799. Blocks to sync: 100
+Synced to block 16799 in 1.584214782s
+Syncing to block 16899. Blocks to sync: 100
+Synced to block 16899 in 1.504508815s
+Syncing to block 16999. Blocks to sync: 100
+Synced to block 16999 in 1.49573757s
+Syncing to block 17099. Blocks to sync: 100
+Synced to block 17099 in 1.827193602s
+Syncing to block 17199. Blocks to sync: 100
+Synced to block 17199 in 1.655411333s
+Syncing to block 17299. Blocks to sync: 100
+Synced to block 17299 in 1.724414155s
+Syncing to block 17399. Blocks to sync: 100
+Synced to block 17399 in 1.506345549s
+Syncing to block 17499. Blocks to sync: 100
+Synced to block 17499 in 1.685503594s
+Syncing to block 17599. Blocks to sync: 100
+Synced to block 17599 in 1.756067585s
+Syncing to block 17699. Blocks to sync: 100
+Synced to block 17699 in 1.784086033s
+Syncing to block 17799. Blocks to sync: 100
+Synced to block 17799 in 1.964282732s
+Syncing to block 17899. Blocks to sync: 100
+Synced to block 17899 in 1.637505531s
+Syncing to block 17999. Blocks to sync: 100
+Synced to block 17999 in 1.809849987s
+Syncing to block 18099. Blocks to sync: 100
+Synced to block 18099 in 1.814264977s
+Syncing to block 18199. Blocks to sync: 100
+Synced to block 18199 in 2.042252458s
+Syncing to block 18299. Blocks to sync: 100
+Synced to block 18299 in 1.779072092s
+Syncing to block 18399. Blocks to sync: 100
+Synced to block 18399 in 1.364168261s
+Syncing to block 18499. Blocks to sync: 100
+Synced to block 18499 in 1.335011471s
+Syncing to block 18599. Blocks to sync: 100
+Synced to block 18599 in 1.322876851s
+Syncing to block 18699. Blocks to sync: 100
+Synced to block 18699 in 1.351401374s
+Syncing to block 18799. Blocks to sync: 100
+Synced to block 18799 in 1.209316644s
+Syncing to block 18899. Blocks to sync: 100
+Synced to block 18899 in 1.277425732s
+Syncing to block 18999. Blocks to sync: 100
+Synced to block 18999 in 1.541922171s
+Syncing to block 19099. Blocks to sync: 100
+Synced to block 19099 in 1.716337539s
+Syncing to block 19199. Blocks to sync: 100
+Synced to block 19199 in 1.46480092s
+Syncing to block 19299. Blocks to sync: 100
+Synced to block 19299 in 1.348097865s
+Syncing to block 19399. Blocks to sync: 100
+Synced to block 19399 in 1.357191347s
+Syncing to block 19499. Blocks to sync: 100
+Synced to block 19499 in 1.470597609s
+Syncing to block 19599. Blocks to sync: 100
+Synced to block 19599 in 1.294243109s
+Syncing to block 19699. Blocks to sync: 100
+Synced to block 19699 in 1.427686795s
+Syncing to block 19799. Blocks to sync: 100
+Synced to block 19799 in 1.671667301s
+Syncing to block 19899. Blocks to sync: 100
+Synced to block 19899 in 1.475503659s
+Syncing to block 19999. Blocks to sync: 100
+Synced to block 19999 in 1.321660455s
+Syncing to block 20099. Blocks to sync: 100
+Synced to block 20099 in 1.494239026s
+Syncing to block 20199. Blocks to sync: 100
+Synced to block 20199 in 1.257067548s
+Syncing to block 20299. Blocks to sync: 100
+Synced to block 20299 in 1.334764614s
+Syncing to block 20399. Blocks to sync: 100
+Synced to block 20399 in 1.247523302s
+Syncing to block 20499. Blocks to sync: 100
+Synced to block 20499 in 1.753354714s
+Syncing to block 20599. Blocks to sync: 100
+Synced to block 20599 in 1.258498285s
+Syncing to block 20699. Blocks to sync: 100
+Synced to block 20699 in 1.427809605s
+Syncing to block 20799. Blocks to sync: 100
+Synced to block 20799 in 1.411417145s
+Syncing to block 20899. Blocks to sync: 100
+Synced to block 20899 in 1.440628775s
+Syncing to block 20999. Blocks to sync: 100
+Synced to block 20999 in 1.320292579s
+Syncing to block 21099. Blocks to sync: 100
+Synced to block 21099 in 1.460723615s
+Syncing to block 21199. Blocks to sync: 100
+Synced to block 21199 in 1.479560263s
+Syncing to block 21299. Blocks to sync: 100
+Synced to block 21299 in 1.41779106s
+Syncing to block 21399. Blocks to sync: 100
+Synced to block 21399 in 1.35020852s
+Syncing to block 21499. Blocks to sync: 100
+Synced to block 21499 in 1.465501141s
+Syncing to block 21599. Blocks to sync: 100
+Synced to block 21599 in 1.2243073s
+Syncing to block 21699. Blocks to sync: 100
+Synced to block 21699 in 1.398751073s
+Syncing to block 21799. Blocks to sync: 100
+Synced to block 21799 in 1.225516777s
+Syncing to block 21899. Blocks to sync: 100
+Synced to block 21899 in 1.335951195s
+Syncing to block 21999. Blocks to sync: 100
+Synced to block 21999 in 1.379094962s
+Syncing to block 22099. Blocks to sync: 100
+Synced to block 22099 in 1.365014624s
+Syncing to block 22199. Blocks to sync: 100
+Synced to block 22199 in 1.315188112s
+Syncing to block 22273. Blocks to sync: 74
+Synced to block 22273 in 1.109657075s
+recovered: 2 unclaimed deposits, 0 unreleased burns, 0 holdings
+## exit 0 at 2026-12-18T22:48:44Z

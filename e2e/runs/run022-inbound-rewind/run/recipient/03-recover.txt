@@ -1,0 +1,4 @@
+$ recover (recipient)
+Syncing to block 529. Blocks to sync: 93
+Synced to block 529 in 1.043793944s
+{"command":"recover","report":["vault 0x67aC447386F2ea14eF2Fbf55eF33Ce1d8F386516: 1 deposits at block 12366288, root 0xefceee1d5076bd264573998823d0b2d8b88620232636c97ebfe5f3cf30347643 (equal to depositRoot: checked)","deposits of this seed: 0","burns of this seed: 1 (next burn counter 1)","  i    0  burn      1  0.001 ETH (1000000000000000 base units, 18 decimals)  to 0x88659b61C70fC6f876eDeEb1933A7df42cC2ebd9  not released","recovered: 0 unclaimed deposits, 1 unreleased burns, 0 holdings"],"result":{"burns":1,"claimed":0,"deposits":0,"holdings":[],"next_burn_counter":1,"refunded":0,"released":0,"unclaimed":[]}}

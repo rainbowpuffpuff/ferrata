@@ -1,0 +1,11 @@
+# The LEZ testnet's newest block (getLastBlockId, then getBlock: its own time) against the clock, asked by out/run022 after the run (2026-12-19), every 15-20 s: how long after its own time the RPC shows a block.
+asked 02:19:28Z: newest block 22459, its own time 02:18:35Z, 53 s before the question
+asked 02:19:49Z: newest block 22459, its own time 02:18:35Z, 74 s before the question
+asked 02:20:11Z: newest block 22459, its own time 02:18:35Z, 96 s before the question
+asked 02:20:32Z: newest block 22459, its own time 02:18:35Z, 117 s before the question
+asked 02:21:00Z: newest block 22459, its own time 02:18:35Z, 144 s before the question
+asked 02:21:47Z: newest block 22461, its own time 02:20:35Z, 72 s before the question
+asked 02:22:35Z: newest block 22462, its own time 02:21:35Z, 60 s before the question
+asked 02:23:54Z: newest block 22464, its own time 02:23:35Z, 19 s before the question
+asked 02:24:58Z: newest block 22465, its own time 02:24:35Z, 23 s before the question
+until 02:25:14Z

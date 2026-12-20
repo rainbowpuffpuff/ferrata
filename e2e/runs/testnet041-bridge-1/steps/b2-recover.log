@@ -1,0 +1,28 @@
+## 2026-12-19T02:08:11Z b2-recover
+$ fer --seed $W/keys/run022-recipient/seed.txt --lez-wallet $W/keys/run022-recipient/lez-wallet --lez-password-file $W/keys/run022-recipient/lez.pass --json recover
+get_block_range 3073..4096: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 512 blocks a call
+get_block_range 3585..4096: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 256 blocks a call
+get_block_range 8705..9728: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 512 blocks a call
+get_block_range 9217..9728: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 256 blocks a call
+get_block_range 12289..13312: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 512 blocks a call
+get_block_range 12801..13312: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 256 blocks a call
+get_block_range 13057..13312: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 128 blocks a call
+get_block_range 13185..13312: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 64 blocks a call
+get_block_range 13185..13248: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 32 blocks a call
+get_block_range 13217..13248: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 16 blocks a call
+get_block_range 13281..13312: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 16 blocks a call
+get_block_range 13281..13296: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 8 blocks a call
+get_block_range 13505..13568: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 32 blocks a call
+get_block_range 13537..13568: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 16 blocks a call
+get_block_range 14113..14240: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 64 blocks a call
+get_block_range 14177..14240: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 32 blocks a call
+get_block_range 14241..14272: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 16 blocks a call
+get_block_range 14257..14272: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 8 blocks a call
+get_block_range 19345..20368: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 512 blocks a call
+get_block_range 20369..20880: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 256 blocks a call
+Syncing to block 22373. Blocks to sync: 100
+Synced to block 22373 in 1.170140124s
+Syncing to block 22448. Blocks to sync: 75
+Synced to block 22448 in 1.089331362s
+{"command":"recover","report":["vault 0x1f4ee38Caec1e59427137EE36d47540Cb8BE7112: 2 deposits at block 12366625, root 0x0b1dcfb2850c41b266311acff3f32623ad41a5f5679cf43b661688139eac2673 (equal to depositRoot: checked)","deposits of this seed: 0","burns of this seed: 1 (next burn counter 1)","  i    0  burn      1  0.001 ETH (1000000000000000 base units, 18 decimals)  to 0xF85F6B96b760c214d09977D0d88DCBd1d8df2e75  not released","recovered: 0 unclaimed deposits, 1 unreleased burns, 0 holdings"],"result":{"burns":1,"claimed":0,"deposits":0,"holdings":[],"next_burn_counter":1,"refunded":0,"released":0,"unclaimed":[]}}
+## exit 0 at 2026-12-19T02:08:24Z

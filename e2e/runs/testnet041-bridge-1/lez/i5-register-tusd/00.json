@@ -1,0 +1,14 @@
+{
+  "bytes": 8784,
+  "gas_limit": 3000000,
+  "hash": "770086e24484bdeae9cbb7550c1ff3002faf47db35eefff7782c5117f3e3e3d6",
+  "label": "bridge Register token 0xd2aa6232a1c5ff2ef7543785f0f363257e11e02f: registry entry, schedules 0 and 1, leaf count",
+  "max_fee": "100000000",
+  "signed_utc": "2026-12-19T00:15:29Z",
+  "signers": [
+    {
+      "account": "ih7EF1FJkuzwhjNroA6HkBmviE68pRpBNe2X89wk5tb",
+      "nonce": "11"
+    }
+  ]
+}

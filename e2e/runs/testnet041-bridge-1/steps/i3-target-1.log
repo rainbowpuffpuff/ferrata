@@ -1,0 +1,17 @@
+## 2026-12-18T22:27:53Z i3-target-1
+$ bin/d1 target --keys $W/keys/rfp022 --state $W/out/run022/state --store $W/out/run022/state/inst
+follow-head: the sequencer replaced its blocks above 22248 (the follower was at 22250, 41ba741112a6deee8c17d557e5867a4d5a81be41cfea2fe34bbf24e9a0e63e01; head 22265): the follower restored at block 22234 ($W/out/run022/state/ledger/rewind/22234.borsh) follows the new chain
+
+thread 'main' (1) panicked at core/src/lib.rs:3621:50:
+no commitment to reveal
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread 'main' (1) panicked at core/src/lib.rs:3621:50:
+no commitment to reveal
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread 'main' (1) panicked at core/src/lib.rs:3621:50:
+no commitment to reveal
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+{"applied":2,"beacon_root":"0x7862f04d12dacaf6c3e6cba7226d80b3d9510945c6a06fdd2d2fd0ab1588f944","block_hash":"0xdda7d08da7c5c824494e1a9b0d310598f88145e2e5f8a8de661c4726eaf93738","execution_root":"0xdda7d08da7c5c824494e1a9b0d310598f88145e2e5f8a8de661c4726eaf93738","instance_account":"5DWMPoEQZWvjJLRgyEmyppNsoemsEdL6wghJhJ3sZZYw","instance_id":"5a4db2492f6d5427b5e6687bddb76bb7e4e94a7067e3c142b06b1a957f3aff79","program":"A7KT5gkKjUo37xeBXoTntJNEducMDCgYBFsz7U8mcXLj","record_account":"CRi4j7NB8KZBC1jXsr2fnHPfNbcMLRzjUYx9EDSogdso","slot":11824448}
+## exit 0 at 2026-12-18T22:28:05Z

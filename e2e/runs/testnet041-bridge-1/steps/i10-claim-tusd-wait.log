@@ -1,0 +1,4 @@
+## 2026-12-19T01:46:39Z i10-claim-tusd-wait
+$ python3 -I bin/recheck.py wait https://testnet.lez.logos.co b15c0bdbf8761bd3896e7eca82cbbebc31a9a399260f87623913295b298e3559 3600
+{"tx": "b15c0bdbf8761bd3896e7eca82cbbebc31a9a399260f87623913295b298e3559", "block": 22430, "success": true, "fee": {"gas_exec": 562038, "gas_stor": 238578, "fee_base": 6404928, "tip": 0, "refund": 4003080}, "block_hash": "0xdc396f67da46e6e5be0f8ad2dbcac955835839b7bfad84b4a23de54a69e9df89", "block_time_ms": 1797644855943, "bedrock": "Pending"}
+## exit 0 at 2026-12-19T01:48:25Z

@@ -20,14 +20,16 @@
 //!   keygen   --keys DIR --program ACCOUNT                                  the same for an instance on a program deployed
 //!                                                                        already (its account only: no program keys)
 //!   sign     --keys DIR --state DIR [--store DIR] --stage deploy-program|deploy-bridge|init|attest [--bin F] [--fetch DIR]
-//!            --stage bridge-init --identity F --bridge-config F --fetch DIR   the bridge program's `Init` (pairing: the
-//!            vault's slot 2 holds the configId) and ETH's `Register` (registry entry, schedules 0 and 1, leaf count)
-//!            under the instance's newest record, from `eth_getProof` there (deploy/testnet: ferrata-bridge-lez-init)
+//!            --stage bridge-init --identity F --bridge-config F --fetch DIR [--token ADDR]   the bridge program's
+//!            `Init` (pairing: the vault's slot 2 holds the configId) and ETH's `Register` (registry entry, schedules 0
+//!            and 1, leaf count) under the instance's newest record, from `eth_getProof` there (deploy/testnet:
+//!            ferrata-bridge-lez-init); with --token, the test token's `Register` instead (DeployVault's
+//!            `_tokenParams`), alone once the configuration is paired (a fresh --store: a stage is signed once there)
 //!            --stage bridge-import --identity F --bridge-config F --fetch DIR   the bridge's `ImportRoot`: the vault's
 //!            deposit root and leaf count n (slots 0 and 1) under the newest record, written to root(cid, n)
 //!            (deploy/testnet: ferrata-bridge-lez-import)
-//!            --stage bridge-fees ...   ETH's `ImportFees` with no new schedule: known_until up to the vault's count
-//!            (a claim's leaf must lie below it; registration set it to the count then)
+//!            --stage bridge-fees ... [--token ADDR]   ETH's (or the test token's) `ImportFees` with no new schedule:
+//!            known_until up to the vault's count (a claim's leaf must lie below it; registration set it to the count then)
 //!   send     --state DIR --stage S                                       send the stage's stored bytes, settle each
 //!   status   --state DIR --stage S                                       each stored transaction: applied / pending / dead
 //!   target   --keys DIR --state DIR                                      the instance's newest record: slot, block hash
@@ -44,6 +46,9 @@
 //!                                                                        and nonce written to FILE before it is sent
 //!   transfer-status --record FILE --state DIR                            applied | reverted | dropped | pending
 //!   transfer-resend --record FILE --state DIR                            the same bytes again (same nonce)
+//!   vault-slots --stage bridge-init|bridge-import|bridge-fees [--token ADDR] [--index N]
+//!                                                                        the vault's slots the stage proves, as
+//!                                                                        fetch.py's `proof` takes them (no --rpc)
 //!   balances --keys DIR --state DIR                                      the payer's and the daemon key's accounts now:
 //!                                                                        exists, balance, nonce (no follower, no replay)
 //!   recheck-final --state DIR [--keys DIR|--store DIR] [--ledgers DIR,...] [--out FILE]
@@ -124,6 +129,12 @@ const ETH_RELAY_FEES: [u128; 3] = [2_000_000_000_000, 20_000_000_000_000, 200_00
 const ETH_CHECKPOINT_FEES: [u128; 3] = [1_000_000_000_000, 10_000_000_000_000, 100_000_000_000_000];
 const ETH_LEZ_UNIT: u128 = 1_000_000_000_000;
 const ETH_UNIT_WEIGHT: u128 = 3000;
+/// The test token's (`--token`, the ERC-20 DeployVault deploys beside the vault) as its `_tokenParams` registers it:
+/// 6 decimals; 100, 1,000, 10,000; relay fee 0.25% and checkpoint fee 0.1% of each; LEZ unit 1, unit weight 1
+/// (lez/crown/driver's `BridgeToken::test_token`).
+const TEST_TOKEN_DENOMINATIONS: [u128; 3] = [100_000_000, 1_000_000_000, 10_000_000_000];
+const TEST_TOKEN_RELAY_FEES: [u128; 3] = [250_000, 2_500_000, 25_000_000];
+const TEST_TOKEN_CHECKPOINT_FEES: [u128; 3] = [100_000, 1_000_000, 10_000_000];
 
 // ---- arguments ---------------------------------------------------------------------------------------------------
 
@@ -788,6 +799,54 @@ fn eth_schedule_zero(t: u64) -> bw::FeeSchedule {
     }
 }
 
+/// `--token`: ETH (the zero address) when absent, otherwise the test token at that address.
+fn token_of(a: &Args) -> Result<[u8; 20]> {
+    let Some(t) = a.get("token") else { return Ok(ETH) };
+    let b = hex::decode(t.trim_start_matches("0x")).context("--token: not hex")?;
+    b.try_into().map_err(|_| anyhow!("--token: not 20 bytes"))
+}
+
+fn token_label(token: &[u8; 20]) -> String {
+    if *token == ETH { "ETH".into() } else { format!("token 0x{}", hex::encode(token)) }
+}
+
+/// The registry entry DeployVault registers for `token`: ETH's, or the test token's.
+fn entry_of(token: [u8; 20]) -> bw::TokenEntry {
+    if token == ETH {
+        return eth_entry();
+    }
+    bw::TokenEntry {
+        token,
+        lez_definition: [0; 32],
+        decimals: 6,
+        lez_unit: 1,
+        unit_weight: 1,
+        denominations: TEST_TOKEN_DENOMINATIONS.to_vec(),
+        relay_fees: TEST_TOKEN_RELAY_FEES.to_vec(),
+    }
+}
+
+/// `token`'s fee schedule 0 as the vault publishes it at registration (zero mint and burn fees) at time `t`.
+fn schedule_zero(token: [u8; 20], t: u64) -> bw::FeeSchedule {
+    if token == ETH {
+        return eth_schedule_zero(t);
+    }
+    bw::FeeSchedule { checkpoint_fees: TEST_TOKEN_CHECKPOINT_FEES.to_vec(), ..eth_schedule_zero(t) }
+}
+
+/// The vault's slots a stage proves, as `lez-v03/scripts/fetch.py proof` takes them (comma-separated): `bridge-init`
+/// slot 2 (the configId) and `token`'s registry entry, fee schedules 0 and 1 and the leaf count; `bridge-import` the
+/// deposit root and the leaf count; `bridge-fees` `token`'s fee schedule `index` and the leaf count.
+fn vault_slots(stage: &str, token: &[u8; 20], index: u64) -> Result<String> {
+    let slots: Vec<bw::Word> = match stage {
+        "bridge-init" => std::iter::once(bw::SLOT_CONFIG_ID).chain(bw::register_slots(token)).collect(),
+        "bridge-import" => vec![bw::SLOT_ROOT, bw::SLOT_COUNT],
+        "bridge-fees" => bw::fees_slots(token, index).to_vec(),
+        other => bail!("no vault slots for stage {other} (bridge-init, bridge-import, bridge-fees)"),
+    };
+    Ok(slots.iter().map(|s| format!("0x{}", hex::encode(s))).collect::<Vec<_>>().join(","))
+}
+
 fn cap_params(v: &Value, what: &str) -> Result<bw::CapParams> {
     let n = |k: &str| -> Result<u128> {
         v[k].as_str().ok_or_else(|| anyhow!("{what}.{k}: not a string"))?.parse().with_context(|| format!("{what}.{k}"))
@@ -880,13 +939,16 @@ async fn cmd_sign(a: &Args) -> Result<()> {
             let (config, bridge, cid) = bridge_config(&identity, &cfg)?;
             let (attest_program, id) = (config.attestation, config.instance_id);
             let config_actor = bw::config_actor(bridge, &cid);
-            let token = bw::token_actor(bridge, &cid, &ETH);
-            // Init and Register ETH, or Register alone when an Init applied and its Register did not (the pair is two
-            // transactions: the second can be refused or lost on its own).
+            // ETH, or with --token the test token (registered alone once the configuration is paired).
+            let tok = token_of(a)?;
+            let tl = token_label(&tok);
+            let token = bw::token_actor(bridge, &cid, &tok);
+            // Init and Register, or Register alone when an Init applied and its Register did not (the pair is two
+            // transactions: the second can be refused or lost on its own) or for another token.
             let paired = !final_state(&live, config_actor).is_empty();
             ensure!(
                 !(paired && !final_state(&live, token).is_empty()),
-                "config(0x{}) and token(cid, ETH) exist on the zone already: nothing to sign",
+                "config(0x{}) and token(cid, {tl}) exist on the zone already: nothing to sign",
                 hex::encode(cid)
             );
             let (slot, hr, _) = newest_record(&live, attest_program, &id).await?;
@@ -907,26 +969,26 @@ async fn cmd_sign(a: &Args) -> Result<()> {
                 acct.slots.iter().find(|q| q.slot == *key).map(|q| q.proof.clone()).ok_or_else(|| anyhow!("no proof of slot 0x{}", hex::encode(key)))
             };
             ensure!(value(&bw::SLOT_CONFIG_ID)? == cid, "the vault's slot 2 is 0x{}, not the configId 0x{}", hex::encode(value(&bw::SLOT_CONFIG_ID)?), hex::encode(cid));
-            let entry = eth_entry();
-            ensure!(value(&bw::registry_slot(&ETH))? == entry.hash(), "the vault's ETH registry entry is not the one this registers (other denominations or fees?)");
-            let fee0 = value(&bw::fee_slot(&ETH, 0))?;
-            ensure!(fee0 != [0; 32], "the vault's ETH fee schedule 0 is empty: ETH is not registered yet");
+            let entry = entry_of(tok);
+            ensure!(value(&bw::registry_slot(&tok))? == entry.hash(), "the vault's {tl} registry entry is not the one this registers (other denominations or fees?)");
+            let fee0 = value(&bw::fee_slot(&tok, 0))?;
+            ensure!(fee0 != [0; 32], "the vault's {tl} fee schedule 0 is empty: {tl} is not registered yet");
             let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_secs();
-            let t = (now.saturating_sub(30 * 24 * 3600)..=now).rev().find(|t| eth_schedule_zero(*t).hash(&ETH) == fee0)
-                .ok_or_else(|| anyhow!("no time in the last 30 days gives the vault's ETH schedule 0 (other fees?)"))?;
+            let t = (now.saturating_sub(30 * 24 * 3600)..=now).rev().find(|t| schedule_zero(tok, *t).hash(&tok) == fee0)
+                .ok_or_else(|| anyhow!("no time in the last 30 days gives the vault's {tl} schedule 0 (other fees?)"))?;
             let account = bw::with_header(fs::read(dir.join("header.rlp"))?, acct.proof.clone());
             let init = bw::BridgeMessage::Init { config: config.clone(), record_slot: slot, proof: bw::PairingProof { account: account.clone(), config_slot: proof_of(&bw::SLOT_CONFIG_ID)? } };
             let register = bw::BridgeMessage::Register {
                 config_id: cid,
                 entry,
-                schedule: eth_schedule_zero(t),
+                schedule: schedule_zero(tok, t),
                 record_slot: slot,
-                proof: bw::VaultProof { account, slots: bw::register_slots(&ETH).iter().map(&proof_of).collect::<Result<_>>()? },
+                proof: bw::VaultProof { account, slots: bw::register_slots(&tok).iter().map(&proof_of).collect::<Result<_>>()? },
             };
             let header = header_actor(attest_program, &id, slot);
             let ev_config = PublicAccountEvidence::Pda { program: bridge, seed: bw::config_seed(&cid) };
             let ev_header = PublicAccountEvidence::Pda { program: attest_program, seed: header_seed(&id, slot) };
-            let ev_token = PublicAccountEvidence::Pda { program: bridge, seed: bw::token_seed(&cid, &ETH) };
+            let ev_token = PublicAccountEvidence::Pda { program: bridge, seed: bw::token_seed(&cid, &tok) };
             let mut txs = Vec::new();
             let mut nonce = n;
             if !paired {
@@ -939,11 +1001,18 @@ async fn cmd_sign(a: &Args) -> Result<()> {
             let m2 = borsh::to_vec(&register)?;
             let f2 = max_fee(BRIDGE_GAS, m2.len() + 512, q);
             let (tx2, s2) = public_tx(&zone, config_actor, m2, vec![config_actor, header, token], vec![ev_config, ev_header, ev_token], &[(&payer, nonce)], &payer, BRIDGE_GAS, f2);
-            txs.push((tx2.clone(), tx_meta("bridge Register ETH: registry entry, schedules 0 and 1, leaf count", &tx2, &s2, BRIDGE_GAS, f2)));
-            let info = json!({"config_id": format!("0x{}", hex::encode(cid)), "vault": format!("0x{}", hex::encode(config.vault)),
-                "record_slot": slot, "block_hash": format!("0x{}", hex::encode(block_hash_of(&hr)?)), "eth_schedule0_at": t,
-                "eth_entry_hash": format!("0x{}", hex::encode(eth_entry().hash())), "eth_getProof": sources,
+            txs.push((tx2.clone(), tx_meta(&format!("bridge Register {tl}: registry entry, schedules 0 and 1, leaf count"), &tx2, &s2, BRIDGE_GAS, f2)));
+            let mut info = json!({"config_id": format!("0x{}", hex::encode(cid)), "vault": format!("0x{}", hex::encode(config.vault)),
+                "record_slot": slot, "block_hash": format!("0x{}", hex::encode(block_hash_of(&hr)?)), "eth_getProof": sources,
                 "register_only": paired});
+            if tok == ETH {
+                info["eth_schedule0_at"] = json!(t);
+                info["eth_entry_hash"] = json!(format!("0x{}", hex::encode(eth_entry().hash())));
+            } else {
+                info["token"] = json!(format!("0x{}", hex::encode(tok)));
+                info["token_schedule0_at"] = json!(t);
+                info["token_entry_hash"] = json!(format!("0x{}", hex::encode(entry_of(tok).hash())));
+            }
             (txs, info)
         }
         "bridge-import" => {
@@ -1005,10 +1074,12 @@ async fn cmd_sign(a: &Args) -> Result<()> {
             let (config, bridge, cid) = bridge_config(&identity, &cfg)?;
             let (attest_program, id) = (config.attestation, config.instance_id);
             let config_actor = bw::config_actor(bridge, &cid);
-            let token_actor = bw::token_actor(bridge, &cid, &ETH);
+            let tok = token_of(a)?;
+            let tl = token_label(&tok);
+            let token_actor = bw::token_actor(bridge, &cid, &tok);
             let tbytes = final_state(&live, token_actor);
-            ensure!(!tbytes.is_empty(), "token(cid, ETH) is not on the zone: Register first");
-            let bw::BridgeState::Token(token) = borsh::from_slice::<bw::BridgeState>(&tbytes)? else { bail!("token(cid, ETH) holds another state") };
+            ensure!(!tbytes.is_empty(), "token(cid, {tl}) is not on the zone: Register first");
+            let bw::BridgeState::Token(token) = borsh::from_slice::<bw::BridgeState>(&tbytes)? else { bail!("token(cid, {tl}) holds another state") };
             let index = token.schedules.len() as u64;
             let (slot, hr, _) = newest_record(&live, attest_program, &id).await?;
             let dir = a.path("fetch")?.join("proofs").join(slot.to_string());
@@ -1026,16 +1097,16 @@ async fn cmd_sign(a: &Args) -> Result<()> {
             let proof_of = |key: &bw::Word| -> Result<Vec<Vec<u8>>> {
                 acct.slots.iter().find(|q| q.slot == *key).map(|q| q.proof.clone()).ok_or_else(|| anyhow!("no proof of slot 0x{}", hex::encode(key)))
             };
-            let fees_key = bw::fee_slot(&ETH, index);
-            ensure!(value(&fees_key)? == [0; 32], "the vault has an ETH fee schedule {index}: import it with its schedule (not done here)");
+            let fees_key = bw::fee_slot(&tok, index);
+            ensure!(value(&fees_key)? == [0; 32], "the vault has a {tl} fee schedule {index}: import it with its schedule (not done here)");
             let count = value(&bw::SLOT_COUNT)?;
             ensure!(count[..24].iter().all(|b| *b == 0), "the vault's leaf count does not fit 64 bits");
             let leaves = u64::from_be_bytes(count[24..].try_into()?);
-            ensure!(leaves > token.known_until, "token(cid, ETH) is known until leaf {} already (vault count {leaves}): nothing to extend", token.known_until);
+            ensure!(leaves > token.known_until, "token(cid, {tl}) is known until leaf {} already (vault count {leaves}): nothing to extend", token.known_until);
             let account = bw::with_header(fs::read(dir.join("header.rlp"))?, acct.proof.clone());
             let message = bw::BridgeMessage::ImportFees {
                 config_id: cid,
-                token: ETH,
+                token: tok,
                 index,
                 schedule: None,
                 record_slot: slot,
@@ -1047,11 +1118,11 @@ async fn cmd_sign(a: &Args) -> Result<()> {
             let (tx, s1) = public_tx(&zone, config_actor, m, vec![config_actor, header, token_actor], vec![
                 PublicAccountEvidence::Pda { program: bridge, seed: bw::config_seed(&cid) },
                 PublicAccountEvidence::Pda { program: attest_program, seed: header_seed(&id, slot) },
-                PublicAccountEvidence::Pda { program: bridge, seed: bw::token_seed(&cid, &ETH) },
+                PublicAccountEvidence::Pda { program: bridge, seed: bw::token_seed(&cid, &tok) },
             ], &[(&payer, n)], &payer, BRIDGE_GAS, f);
             let info = json!({"config_id": format!("0x{}", hex::encode(cid)), "record_slot": slot, "index": index,
-                "known_until_before": token.known_until, "leaf_count": leaves, "eth_getProof": sources});
-            (vec![(tx.clone(), tx_meta(&format!("bridge ImportFees ETH: schedule {index} absent, known until leaf {leaves} (was {})", token.known_until), &tx, &s1, BRIDGE_GAS, f))], info)
+                "token": format!("0x{}", hex::encode(tok)), "known_until_before": token.known_until, "leaf_count": leaves, "eth_getProof": sources});
+            (vec![(tx.clone(), tx_meta(&format!("bridge ImportFees {tl}: schedule {index} absent, known until leaf {leaves} (was {})", token.known_until), &tx, &s1, BRIDGE_GAS, f))], info)
         }
         other => bail!("unknown stage {other}"),
     };
@@ -1847,9 +1918,14 @@ pub fn main() -> Result<()> {
             "transfer-status" => cmd_transfer_status(&a).await,
             "balances" => cmd_balances(&a).await,
             "transfer-resend" => cmd_transfer_resend(&a).await,
+            "vault-slots" => {
+                let index = a.get("index").map(str::parse).transpose().context("--index")?.unwrap_or(1);
+                println!("{}", vault_slots(a.need("stage")?, &token_of(&a)?, index)?);
+                Ok(())
+            }
             "recheck-final" => cmd_recheck_final(&a).await,
             "secrets-check" => cmd_secrets_check(&a),
-            other => bail!("unknown command {other}: keygen accounts sign send status target inspect verify fund transfer transfer-status transfer-resend balances recheck-final secrets-check"),
+            other => bail!("unknown command {other}: keygen accounts sign send status target inspect verify fund transfer transfer-status transfer-resend balances vault-slots recheck-final secrets-check"),
         }
     })
 }
@@ -1857,6 +1933,38 @@ pub fn main() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The slots `vault-slots` gives for ETH are the ones deploy/testnet's ferrata-bridge-lez-init and
+    /// ferrata-bridge-lez-import fetch; the test token's entry and schedule are DeployVault's `_tokenParams`
+    /// (lez/crown/driver's `BridgeToken::test_token`, whose hashes the crown runs registered).
+    #[test]
+    fn the_vault_slots_are_the_host_scripts_and_the_test_token_is_deploy_vaults() {
+        let init = "0x0000000000000000000000000000000000000000000000000000000000000002,\
+0x2f7d2fc425649f0a2184f57eb1355c97d45240e80cf9b2fa1972b849a0d0433c,\
+0x9aa0b42bfab58f5661a89501a520051162e6336036c5c42663bd4f8f1ac012ce,\
+0x07dbb398239016a117a7e00064fdec5830d1a809cdc146e8228b3d0ed733d432,\
+0x0000000000000000000000000000000000000000000000000000000000000001";
+        assert_eq!(vault_slots("bridge-init", &ETH, 1).unwrap(), init);
+        assert_eq!(
+            vault_slots("bridge-fees", &ETH, 1).unwrap(),
+            "0x07dbb398239016a117a7e00064fdec5830d1a809cdc146e8228b3d0ed733d432,\
+0x0000000000000000000000000000000000000000000000000000000000000001"
+        );
+        assert!(vault_slots("bridge-import", &ETH, 0).unwrap().starts_with("0x0000000000000000000000000000000000000000000000000000000000000000,"));
+        assert!(vault_slots("attest", &ETH, 0).is_err());
+        let t = [0xd2; 20];
+        let e = entry_of(t);
+        assert_eq!((e.decimals, e.lez_unit, e.unit_weight, e.lez_definition), (6, 1, 1, [0; 32]));
+        assert_eq!(e.denominations, [100_000_000, 1_000_000_000, 10_000_000_000]);
+        e.check().unwrap();
+        let s = schedule_zero(t, 1_766_000_000);
+        assert_eq!((s.index, s.from_leaf, s.mint_fees.clone(), s.burn_fees.clone()), (0, 0, vec![0; 3], vec![0; 3]));
+        assert_eq!(s.checkpoint_fees, [100_000, 1_000_000, 10_000_000]);
+        s.check(&e).unwrap();
+        assert_ne!(s.hash(&t), schedule_zero(ETH, 1_766_000_000).hash(&t));
+        assert_eq!(vault_slots("bridge-init", &t, 1).unwrap().split(',').nth(1).unwrap(), format!("0x{}", hex::encode(bw::registry_slot(&t))));
+        assert_eq!(entry_of(ETH).hash(), eth_entry().hash());
+    }
 
     /// Base58 as LEZ prints an account id (`AccountId`'s `Display`, the `base58` crate), on ids with leading zero bytes
     /// too, and on known strings computed apart (Python's integer arithmetic, `out/tools/raw/deposit-codes-check.txt`).

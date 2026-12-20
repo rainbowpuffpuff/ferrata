@@ -1,0 +1,8 @@
+## 2026-12-18T22:18:16Z g1-relayer-transfer
+$ bin/d1 transfer --from-key $W/keys/rfp022/payer.key --to 0xab276232c4f9f36ec68f7a272f79a6d42510cffd6f970844fed918b0621916e2 --to-pk 008987f7954ad8496404ee6f308674605d4669beed79ec7e88167f730371ae9b21 --amount 200000000 --state $W/out/run022/state --record $W/out/run022/raw/G1.json
+Error: --to 0xab276232c4f9f36ec68f7a272f79a6d42510cffd6f970844fed918b0621916e2: not a LEZ public account id (InvalidBase58(InvalidBase58Character('0', 0)))
+## exit 1 at 2026-12-18T22:18:16Z
+## 2026-12-18T22:18:39Z g1-relayer-transfer
+$ bin/d1 transfer --from-key $W/keys/rfp022/payer.key --to CX7YkKmFptwNn1Ep9Vuo48fYyPgWocQbTkc37C2peWWd --to-pk 008987f7954ad8496404ee6f308674605d4669beed79ec7e88167f730371ae9b21 --amount 200000000 --state $W/out/run022/state --record $W/out/run022/raw/G1.json
+{"amount":"200000000","block":22259,"credited":true,"from":"ih7EF1FJkuzwhjNroA6HkBmviE68pRpBNe2X89wk5tb","hash":"9289a1ac7e64b23f23697ebfff684c2cdb89077eb4d53d982fdbea02017494b2","seconds":89.551767322,"state":"applied","to":"CX7YkKmFptwNn1Ep9Vuo48fYyPgWocQbTkc37C2peWWd"}
+## exit 0 at 2026-12-18T22:20:09Z

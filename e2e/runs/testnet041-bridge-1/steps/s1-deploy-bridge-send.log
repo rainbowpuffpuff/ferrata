@@ -1,0 +1,12 @@
+## 2026-12-18T21:56:15Z s1-deploy-bridge-send
+$ bin/d1 send --state $W/out/run022/state --store $W/out/run022/state --stage deploy-bridge
+[deploy-bridge] 00 deploy bridge: WriteSegment 7 of 7 (24004 bytes): "applied" in block 22241 (exec gas 0, storage gas 24729, fee "197832")
+[deploy-bridge] 01 deploy bridge: WriteSegment 6 of 7 (98304 bytes): "applied" in block 22242 (exec gas 24010, storage gas 99028, fee "984304")
+[deploy-bridge] 02 deploy bridge: WriteSegment 5 of 7 (98304 bytes): "applied" in block 22243 (exec gas 98342, storage gas 99028, fee "1578960")
+[deploy-bridge] 03 deploy bridge: WriteSegment 4 of 7 (98304 bytes): "applied" in block 22245 (exec gas 98342, storage gas 99028, fee "1578960")
+[deploy-bridge] 04 deploy bridge: WriteSegment 3 of 7 (98304 bytes): "applied" in block 22246 (exec gas 98342, storage gas 99028, fee "1578960")
+[deploy-bridge] 05 deploy bridge: WriteSegment 2 of 7 (98304 bytes): "applied" in block 22248 (exec gas 98342, storage gas 99028, fee "1578960")
+[deploy-bridge] 06 deploy bridge: WriteSegment 1 of 7 (98304 bytes): "applied" in block 22249 (exec gas 98342, storage gas 99028, fee "1578960")
+[deploy-bridge] 07 deploy bridge: CreateHeader (immutable) at 4673TYrrsTfpSNBc7itUgcQoNR6eobosAh2tRraEecpg: "applied" in block 22250 (exec gas 614062, storage gas 720, fee "4918256")
+stage deploy-bridge: every transaction applied in 929.8 s
+## exit 0 at 2026-12-18T22:11:46Z

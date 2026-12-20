@@ -1,0 +1,16 @@
+## 2026-12-18T21:55:15Z s1-deploy-bridge-sign
+$ bin/d1 sign --keys $W/keys/rfp022 --state $W/out/run022/state --store $W/out/run022/state --stage deploy-bridge --bin $W/out/builder/programs/ferrata_bridge.bin
+Error: block 22235: State transition failed at transaction 0: Failed to execute program: No such file or directory (os error 2)
+## exit 1 at 2026-12-18T21:55:17Z
+## 2026-12-18T21:55:40Z s1-deploy-bridge-sign
+$ bin/d1 sign --keys $W/keys/rfp022 --state $W/out/run022/state --store $W/out/run022/state --stage deploy-bridge --bin $W/out/builder/programs/ferrata_bridge.bin
+86492f5f905cc90be3e61acd8919c6a6bb980ca6f09ce29774965e2fea5bc214    24729 B gas limit 2000000 max fee      100000000 deploy bridge: WriteSegment 7 of 7 (24004 bytes)
+5d8ec4b86a2a39c9f9d8e18c57456d1787ff893e4f53e77a7411b83a3617d44a    99028 B gas limit 2000000 max fee      100000000 deploy bridge: WriteSegment 6 of 7 (98304 bytes)
+7ade692f602c3f9bcb3caa401fd77aab17f70c086c4be6e07ffa295ee88dab37    99028 B gas limit 2000000 max fee      100000000 deploy bridge: WriteSegment 5 of 7 (98304 bytes)
+26286590a7b61d8b32084c338c105b9eaa567284ef13c032e5d0e7fecf095e48    99028 B gas limit 2000000 max fee      100000000 deploy bridge: WriteSegment 4 of 7 (98304 bytes)
+d0615a747795ce26cb3256c0cbadf0369537c321d2525af026a742e323f7d14f    99028 B gas limit 2000000 max fee      100000000 deploy bridge: WriteSegment 3 of 7 (98304 bytes)
+d37eb39587f28843fbf0ad3bc44aadeb1dae01f622aa8e441e4b20348f4422d2    99028 B gas limit 2000000 max fee      100000000 deploy bridge: WriteSegment 2 of 7 (98304 bytes)
+bf329626c2d3968c35cee79b8086ce32ec10344afcc4c7c72093470827b5d834    99028 B gas limit 2000000 max fee      100000000 deploy bridge: WriteSegment 1 of 7 (98304 bytes)
+7f16aa97273cef51d01f6c707144897d355056a217c642a735214cc01d3389cb      720 B gas limit 2000000 max fee      100000000 deploy bridge: CreateHeader (immutable) at 4673TYrrsTfpSNBc7itUgcQoNR6eobosAh2tRraEecpg
+stage deploy-bridge: 8 transactions signed for payer ih7EF1FJkuzwhjNroA6HkBmviE68pRpBNe2X89wk5tb from nonce 0; at the current base fees (8, 8) at most 132956936 if every one used its whole gas limit; the largest reserve 100000000
+## exit 0 at 2026-12-18T21:55:44Z
