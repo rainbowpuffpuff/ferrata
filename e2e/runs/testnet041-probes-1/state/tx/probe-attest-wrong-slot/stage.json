@@ -1,0 +1,33 @@
+{
+  "fee_state": [
+    8,
+    8
+  ],
+  "first_nonce": "10",
+  "info": {
+    "eth_getProof": {
+      "address": "0x19499061cec0bac2a3e1869ba5ae6b403aa82787",
+      "balance": "0x39121f75ac000",
+      "code_hash": "0x4331059da300ee88a6c206c593cd9752abfc72db9196e1f17b43d5fd941dde8b",
+      "nonce": "0x1",
+      "slots": [
+        {
+          "slot": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "value": "0x9b3b7293c83bc0a810db542c9b91af758a014a5e3778758d4857a9254bc71e7"
+        },
+        {
+          "slot": "0x0000000000000000000000000000000000000000000000000000000000000001",
+          "value": "0x2"
+        }
+      ],
+      "storage_hash": "0xf9b7ebbad9adf16366588a80a76ef412c331bfbcb9926abe42d20cdfcfb06a6f"
+    },
+    "expected": "refused: no header record at header(5a4db249, 11828895)",
+    "probe": "probe-attest-wrong-slot",
+    "record_block_hash": "0xc9de89d7e708bd4b16d5f4e0654acfdd07e49d9aa7ca8ffab9d1737809b694eb",
+    "record_slot": 11828896,
+    "target_slot": 11828895
+  },
+  "payer": "Ho1McxQwpzGqMGeEtZPb2dFBvEMUae7qyvynNNt5VReR",
+  "stage": "probe-attest-wrong-slot"
+}

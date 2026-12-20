@@ -1,0 +1,7 @@
+$ ferrata-day1 secrets-check --keys $W/keys/rfp021 --dir RECORD
+{"files":29,"holding_a_key":[],"keys":10}
+(exit 0)
+
+$ python3 -I scripts/scrub_records.py RECORD --map …=$W/ --map …=$V/
+scrub_records: 29 files under testnet041-probes-1 scrubbed (0 rewritten); none names this machine
+(exit 0)

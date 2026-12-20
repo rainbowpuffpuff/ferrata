@@ -1,0 +1,15 @@
+{
+  "block": 23031,
+  "block_hash": "8a442268a085f0931a8b7f4ca6fa943cd8b70dca8a9491cedc804a8304159517",
+  "events": 0,
+  "exit_code": 120,
+  "fee_base": "463184",
+  "gas_exec": 51286,
+  "gas_stor": 6612,
+  "hash": "4c38dd67f6495bbf953c6071b3b618df76b30eacd1ef3b03acd0f0940bfbd690",
+  "reason": "Program exited with non-zero code 120 after 51286 cycles",
+  "settled_on": "head",
+  "settled_utc": "2026-12-19T14:00:27Z",
+  "status": "refused",
+  "tx_bytes": 6612
+}

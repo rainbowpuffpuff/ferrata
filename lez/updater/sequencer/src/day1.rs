@@ -935,6 +935,49 @@ async fn cmd_sign(a: &Args) -> Result<()> {
             let info = json!({"record_slot": slot, "block_hash": format!("0x{}", hex::encode(block_hash_of(&hr)?)), "verdict": attestation_json(&verdict), "eth_getProof": sources});
             (vec![(tx.clone(), tx_meta(&format!("Attest: the vault's slots 0 and 1 under header({}, {slot})", &hex::encode(id)[..8]), &tx, &signers, ATTEST_GAS, fee))], info)
         }
+        "probe-attest-wrong-slot" | "probe-attest-wrong-block" => {
+            // Attack probes (scripts/probes-testnet041.sh): an Attest the program must refuse. Wrong slot: the newest
+            // record's own proofs, under the header record of another slot (FERRATA_PROBE_SLOT, default the slot
+            // before: no record there). Wrong block: proofs fetched at another Ethereum block (FERRATA_PROBE_PROOFS, a
+            // directory with its proof.json and header.rlp), under the newest record. The program's function runs
+            // here first, on the record the zone holds at that slot: a probe it would accept is never signed.
+            let d = Deployment::load(&keys.join("program"))?;
+            let inst: Value = serde_json::from_str(&fs::read_to_string(store.join("instance.json"))?)?;
+            let id: Root = ferrata_updater::chain::root(inst["instance_id"].as_str().unwrap_or_default())?;
+            let (slot, hr, _) = newest_record(&live, d.program(), &id).await?;
+            let wrong_block = stage == "probe-attest-wrong-block";
+            let dir = if wrong_block {
+                PathBuf::from(std::env::var("FERRATA_PROBE_PROOFS").map_err(|_| anyhow!("FERRATA_PROBE_PROOFS: a directory with proof.json and header.rlp of another block"))?)
+            } else {
+                a.path("fetch")?.join("proofs").join(slot.to_string())
+            };
+            ensure!(dir.join("proof.json").exists(), "no proof.json in {}", dir.display());
+            let (request, sources) = attest_request(&id, &dir)?;
+            let target = match std::env::var("FERRATA_PROBE_SLOT") {
+                Ok(s) if !wrong_block => s.parse::<u64>()?,
+                _ if wrong_block => slot,
+                _ => slot.checked_sub(1).ok_or_else(|| anyhow!("slot 0"))?,
+            };
+            ensure!(wrong_block || target != slot, "the probe's slot is the newest record's own: no probe");
+            let bytes = final_state(&live, header_actor(d.program(), &id, target));
+            let expected = if bytes.is_empty() {
+                format!("refused: no header record at header({}, {target})", &hex::encode(id)[..8])
+            } else {
+                let rec: RecordState = borsh::from_slice(&bytes)?;
+                let at = rec.header().map_err(|c| anyhow!("record does not decode ({c})"))?;
+                match attest::evaluate(&id, SEPOLIA_CHAIN_ID, &at, &request) {
+                    Ok(_) => bail!("the program would ACCEPT this probe (slot {target}): not signed"),
+                    Err(c) => format!("refused with code {c} (the program's function, run here on the record at slot {target})"),
+                }
+            };
+            let root = header_actor(d.program(), &id, target);
+            let message = borsh::to_vec(&Message::Attest { request })?;
+            let fee = max_fee(ATTEST_GAS, message.len() + 512, q);
+            let (tx, signers) = public_tx(&zone, root, message, vec![root], vec![PublicAccountEvidence::Pda { program: d.program(), seed: header_seed(&id, target) }], &[(&payer, n)], &payer, ATTEST_GAS, fee);
+            let info = json!({"probe": stage, "expected": expected, "record_slot": slot, "target_slot": target,
+                              "record_block_hash": format!("0x{}", hex::encode(block_hash_of(&hr)?)), "eth_getProof": sources});
+            (vec![(tx.clone(), tx_meta(&format!("PROBE {stage}: must be refused ({expected})"), &tx, &signers, ATTEST_GAS, fee))], info)
+        }
         "bridge-init" => {
             let identity: Value = serde_json::from_str(&fs::read_to_string(a.path("identity")?)?)?;
             let cfg: Value = serde_json::from_str(&fs::read_to_string(a.path("bridge-config")?)?)?;

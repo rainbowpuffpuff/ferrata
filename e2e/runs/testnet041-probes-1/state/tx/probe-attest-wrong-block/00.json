@@ -1,0 +1,14 @@
+{
+  "bytes": 6612,
+  "gas_limit": 2000000,
+  "hash": "4c38dd67f6495bbf953c6071b3b618df76b30eacd1ef3b03acd0f0940bfbd690",
+  "label": "PROBE probe-attest-wrong-block: must be refused (refused with code 120 (the program's function, run here on the record at slot 11828896))",
+  "max_fee": "100000000",
+  "signed_utc": "2026-12-19T13:58:29Z",
+  "signers": [
+    {
+      "account": "Ho1McxQwpzGqMGeEtZPb2dFBvEMUae7qyvynNNt5VReR",
+      "nonce": "11"
+    }
+  ]
+}

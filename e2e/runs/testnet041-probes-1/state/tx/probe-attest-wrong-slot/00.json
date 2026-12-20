@@ -1,0 +1,14 @@
+{
+  "bytes": 6591,
+  "gas_limit": 2000000,
+  "hash": "6b49e6630dd7f091b9982165b5fd7a8bf1c01ebe3f4ae01dd5524501bf2c83e2",
+  "label": "PROBE probe-attest-wrong-slot: must be refused (refused: no header record at header(5a4db249, 11828895))",
+  "max_fee": "100000000",
+  "signed_utc": "2026-12-19T13:55:52Z",
+  "signers": [
+    {
+      "account": "Ho1McxQwpzGqMGeEtZPb2dFBvEMUae7qyvynNNt5VReR",
+      "nonce": "10"
+    }
+  ]
+}
