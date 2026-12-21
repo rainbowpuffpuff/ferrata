@@ -1873,6 +1873,49 @@ fn every_recorded_real_update_in_repo_agrees_with_helios_on_step_path() {
         t.run_update(&mut q, &f2_rel, "", &read_repo(&f2_rel), UpdateKind::Finality, LcFork::Gloas, false, true);
     }
 
+    // 16. The public LEZ v0.4.1 testnet run (run-021, 18 Dec 2026) and its four rehearsals: each instance's Sepolia
+    //     bootstrap (period 1443, Gloas), checked against the checkpoint root that three beacon APIs served alike
+    //     (each record's state/init/chain.json, sources.root_checks)
+    for (label, dir, cp) in [
+        (
+            "testnet041-1",
+            "e2e/runs/testnet041-1/state/init",
+            "0x7862f04d12dacaf6c3e6cba7226d80b3d9510945c6a06fdd2d2fd0ab1588f944",
+        ),
+        (
+            "testnet041-rehearsal-4",
+            "e2e/runs/testnet041-rehearsal-4/state/init",
+            "0x9130e64c79978dc7c7a4deedd99c69deee1a6d3a7e5b4f26dd8e35bd362a2247",
+        ),
+        (
+            "testnet041-rehearsal-5",
+            "e2e/runs/testnet041-rehearsal-5/state/init",
+            "0x992c20830ab9f55c468ff959f58aca8020cda883d2ffa148a78dcf5e1a3f7ff1",
+        ),
+        (
+            "testnet041-rehearsal-6",
+            "e2e/runs/testnet041-rehearsal-6/state/init",
+            "0x5130287b0bfb5268f328afd9a4239ba5596b1bc852d8dd65c44a6f5d49ae384d",
+        ),
+        (
+            "testnet041-rehearsal-7",
+            "e2e/runs/testnet041-rehearsal-7/state/init",
+            "0x42f4681ffa167ceddbab27bf242a89c785d11f1547018a87634c3c860a34f416",
+        ),
+    ] {
+        let boot_rel = format!("{dir}/bootstrap.ssz");
+        t.record_bootstrap(&boot_rel);
+        let _q = Quad::<MainnetConsensusSpec>::from_bootstrap(
+            label,
+            s_spec.clone(),
+            s_gvr,
+            root(cp),
+            &read_repo(&boot_rel),
+            LcFork::Gloas,
+            2,
+        );
+    }
+
     // Completeness check: EVERY non-vector .ssz file in the repository must be covered (or
     // explicitly excluded with a reason in `NON_REPLAY_SSZ`).
     let all_repo = collect_all_repo_ssz();

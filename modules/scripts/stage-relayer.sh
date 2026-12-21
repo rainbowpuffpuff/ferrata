@@ -43,6 +43,13 @@ cp "$repo/bridge/Cargo.toml" "$v/ferrata/bridge/Cargo.toml"
 # cli/: the library only.
 mkdir -p "$v/ferrata/cli/src"
 (cd "$repo/cli/src" && find . -maxdepth 1 -name '*.rs' ! -name main.rs -exec cp {} "$v/ferrata/cli/src/" \;)
+# The files cli/src includes by #[path] from elsewhere in the repository (lez/live/driver/src/span.rs, follower.rs,
+# plan.rs), at the same place under vendor/ferrata, so the relative paths resolve there too.
+for f in $(sed -n 's/^#\[path = "\(.*\)"\]$/\1/p' "$repo"/cli/src/*.rs | LC_ALL=C sort -u); do
+  t=$(python3 -I -c 'import os, sys; print(os.path.normpath(os.path.join("cli/src", sys.argv[1])))' "$f")
+  mkdir -p "$v/ferrata/$(dirname "$t")"
+  cp "$repo/$t" "$v/ferrata/$t"
+done
 python3 -I - "$repo/cli/Cargo.toml" "$v/ferrata/cli/Cargo.toml" <<'PY'
 import re, sys
 src, dst = sys.argv[1:3]
