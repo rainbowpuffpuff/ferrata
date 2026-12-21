@@ -1,0 +1,2 @@
+utc=2026-12-21T00:53:29Z name=P2b paused: a watcher cannot lift its pause from=0x5BA35bC5438b99d2556d9b2e9cFb6E8A4Cb7a916 value=0 block=12379709 block_time=1797814404 expected=NotFreezeAuthority got=NotFreezeAuthority
+Error: server returned an error response: error code 3: execution reverted: gޠ, data: "0x6701dea0"

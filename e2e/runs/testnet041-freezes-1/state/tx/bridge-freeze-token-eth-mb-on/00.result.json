@@ -1,0 +1,23 @@
+{
+  "block": 24746,
+  "block_hash": "1cf0445ac0c8ae76b9992c5ffc70fa029302005aad36da1e222c06dd72f39779",
+  "events": 0,
+  "exit_code": null,
+  "fee_base": "2087024",
+  "first_seen": {
+    "block": 24746,
+    "block_hash": "34c831f551470580b76e8f6435f6d74c2f5dfc6a2603e46f42ed084e47004bc4",
+    "note": "the sequencer replaced this block (lez/rewinds.tsv); the same transaction is applied in the block named here now, with the same gas and fee",
+    "settled_utc": "2026-12-21T01:06:44Z"
+  },
+  "gas_exec": 259084,
+  "gas_stor": 1794,
+  "hash": "fcb318c7addf1d68526b3a742d85708728db8f32d421805dbf16dddf20886bcd",
+  "position": 1,
+  "reason": null,
+  "reread_utc": "2026-12-21T01:17:18Z",
+  "settled_on": "head",
+  "settled_utc": "2026-12-21T01:06:44Z",
+  "status": "applied",
+  "tx_bytes": 1794
+}

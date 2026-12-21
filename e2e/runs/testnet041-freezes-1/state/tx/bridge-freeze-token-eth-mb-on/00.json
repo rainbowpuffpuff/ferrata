@@ -1,0 +1,18 @@
+{
+  "bytes": 1794,
+  "gas_limit": 3000000,
+  "hash": "fcb318c7addf1d68526b3a742d85708728db8f32d421805dbf16dddf20886bcd",
+  "label": "bridge Freeze: mints and burns of ETH until 1797825588000 ms under header(5a4db249, 11839200)",
+  "max_fee": "100000000",
+  "signed_utc": "2026-12-21T01:06:00Z",
+  "signers": [
+    {
+      "account": "HP97hJNBYk5psAhEre222jDwejPivX1hwJAW1oTjRjcn",
+      "nonce": "2"
+    },
+    {
+      "account": "ih7EF1FJkuzwhjNroA6HkBmviE68pRpBNe2X89wk5tb",
+      "nonce": "17"
+    }
+  ]
+}

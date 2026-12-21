@@ -1,0 +1,56 @@
+verify-testnet041 2026-12-21T01:11:48Z: records $V/wt-freezes/e2e/runs/testnet041-freezes-1, $V/wt-freezes/e2e/runs/testnet041-bridge-1
+  LEZ https://testnet.lez.logos.co; Sepolia https://ethereum-sepolia-rpc.publicnode.com, https://rpc.sepolia.ethpandaops.io; beacons https://lodestar-sepolia.chainsafe.io, https://ethereum-sepolia-beacon-api.publicnode.com, https://beacon.sepolia.ethpandaops.io; explorer https://testnet.blockchain.logos.co/web/explorer/api/v1
+  at most 2.0 requests a second per host; LEZ block cache $W/tmp/freezes/cache-pub
+
+PASS    network  (RFP-021 F.7, RFP-021 S.1, RFP-022 S.1)  1.6 s
+        The endpoint is the public LEZ v0.4.1 testnet: its zone, channel and privacy circuit
+        zone 52a0e23142834d7fd34215a14622015982d3c0b2e5c0252a74addf9bb6671bcb, channel 0404040404040404040404040404040404040404040404040404040404040404, status {"state": "online", "height": 24747, "isOurTurn": false}
+        privacy circuit d56f31b3e58d05db… (LEZ v0.4.1's is d56f31b3e58d05db…)
+PASS    bridge-program  (RFP-022 Sec.8, RFP-022 S.1)  4.2 s
+        The bridge program: header immutable, image id = the v0.4.1 row, the bytes on chain = the reproducible binary
+        bridge program at 4673TYrrsTfpSNBc7itUgcQoNR6eobosAh2tRraEecpg: header image b6cafbf73b35965c3ff2af9a285db1e060c11a91858d785ccb56b2ab11d76c3c, immutable True, first segment 9AsAwoQNUgZnL6Wv1wuYR5EjejESM2SNwJzqnHzWmsWC
+        7 segments read back: the user ELF, 613,828 bytes, sha256 44d708ff821d6e424f250a7ce034dcca4ef6da49aecc6c6102d19562fedcd4cf
+        = the v0.4.1 row's user ELF (elf_sha256 44d708ff821d6e42…); the header's image id is the loader's own computation from these bytes and RISC Zero's v1compat kernel (LEZ lee/program_loader/src/lib.rs:352, 390)
+        r0vm --id of the chain's ELF with the v1compat kernel of ferrata_bridge.bin: b6cafbf73b35965c3ff2af9a285db1e060c11a91858d785ccb56b2ab11d76c3c (equal to the header's and the row's)
+        … LEZ blocks 24739–24747 of 24747 read (span 256, 14 calls, 1 s)
+PASS    recorded-txs  (RFP-021 F.1, RFP-021 F.2, RFP-021 F.11, RFP-021 P.3)  0.9 s
+        Every recorded LEZ transaction is in a block, at the recorded block, with the recorded outcome and signers
+        4 recorded LEZ transactions read again from the chain, each at its recorded block with its outcome and signers
+        bridge-freeze-config-mb-off/00: 4b949d545d4f9c5d… block 24745 #1 applied; exec gas 207,890, storage gas 1,644, fee 1,676,272  bridge Freeze lifted: mints and burns of the whole configuration (unti
+        bridge-freeze-config-mb-on/00: dfd71017644ee66f… block 24739 #0 applied; exec gas 207,900, storage gas 1,677, fee 1,676,616  bridge Freeze: mints and burns of the whole configuration until 179782
+        bridge-freeze-token-eth-mb-off/00: bd52c22651b309d1… block 24747 #0 applied; exec gas 259,072, storage gas 1,794, fee 2,086,928  bridge Freeze lifted: mints and burns of ETH (until 0) under header(5a
+        bridge-freeze-token-eth-mb-on/00: fcb318c7addf1d68… block 24746 #0 applied; exec gas 259,084, storage gas 1,794, fee 2,087,024  bridge Freeze: mints and burns of ETH until 1797825588000 ms under hea
+PASS    vault  (RFP-022 Sec.8, RFP-022 F.15, RFP-022 Sec.2, RFP-022 R.8)  12.1 s
+        The vault: code, immutables, lezConfigId recomputed (fork digest, bridge, image), rule (A), deltaFloor, release program, verifier 3.1.0
+        vault 0x1f4ee38caec1e59427137ee36d47540cb8be7112: 24,490 bytes of code, keccak f211b05f4ad11450… (equal at 2 endpoints)
+        immutables: lezConfigId 0x1df9bec0cae60359, checkpointImageId 0x250c31cea8db607a, releaseImageId 0xf279af414a8beef1, genesisState 0x3fea0750830dc163, deltaFloor 39660, mode 0, verifier 0x0000000000000000, nMin 4, tMin 3, turnSeconds 900, minReleaseDelay 0, feeRecipient 0x0000000000000000
+        lezConfigId recomputed (fork digest c0ec1cf20907…, channel 04…04, bridge 4673TYrrsT…, image b6cafbf73b35…, chain 11155111, the vault, attestation root 0x8f891d1259…, salt): equal
+        attestation instance not in this record: attestationRootId not bound to it
+        verifier: RISC Zero Groth16 3.1.0 at 0x119e2a7f1a1be7656ae07d86e6423c74618bafa3 (selector 0xe71e6620, code hash as pinned in vault/script/params/verifier-31.json) behind its emergency stop 0xb92327a72e1f76cda3016e3eeffd95cad0b8528a (no owner, not tripped)
+PASS    deposits  (RFP-022 F.1, RFP-022 F.2)  28.6 s
+        The deposits: Sepolia transactions to the vault, each succeeded
+        deposit 0x415d7697180f41b0… block 12365539: status 1; Deposit leaf 0, token 0x0000000000000000000000000000000000000000, amount 10000000000000000 units, commitment 0xc5cf59e6e4c1ef90…
+        deposit 0x7420aabfc1af636f… block 12365543: status 1; Deposit leaf 1, token 0xd2aa6232a1c5ff2ef7543785f0f363257e11e02f, amount 100000000 units, commitment 0x885151f48f55779d…
+PASS    bridge-lez  (RFP-022 F.3, RFP-022 F.4, RFP-022 R.3)  0.0 s
+        The claims, the transfer and the burns on LEZ: applied; every nullifier spent exactly once
+        4 LEZ transactions named by the records read again, 4 of them to the bridge program (each applied); 0 nullifiers of their private actions, each spent exactly once in the scanned blocks 24739–24747
+        dfd71017644ee66f… block 24739 #0 Public applied (bridge program): 0 private actions; named in testnet041-freezes-1/lez/logs/20261221T005704Z-sign-config-mb-on.log: dfd7101764
+        4b949d545d4f9c5d… block 24745 #1 Public applied (bridge program): 0 private actions; named in testnet041-freezes-1/lez/logs/20261221T010328Z-sign-config-mb-off.log: 4b949d545
+        fcb318c7addf1d68… block 24746 #0 Public applied (bridge program): 0 private actions; named in testnet041-freezes-1/lez/logs/20261221T010600Z-sign-token-eth-mb-on.log: fcb318c
+        bd52c22651b309d1… block 24747 #0 Public applied (bridge program): 0 private actions; named in testnet041-freezes-1/lez/logs/20261221T010731Z-sign-token-eth-mb-off.log: bd52c2
+PENDING seals  (RFP-022 F.7, RFP-022 Sec.2, RFP-022 Sec.3)  0.0 s
+        The checkpoint's and the releases' seals verified by the vault's verifier (eth_call); a changed seal refused
+        the record holds no seal and journal yet (the return leg's checkpoint and releases)
+PENDING releases  (RFP-022 F.7, RFP-022 Sec.3, RFP-022 R.3)  0.0 s
+        The checkpoint candidate and the releases on the vault: events, nullifiers spent
+        no checkpoint candidate or release among the record's Sepolia transactions yet
+FAIL    finality  (RFP-021 S.1, RFP-022 S.1, RFP-021 F.1)  1.1 s
+        Each recorded LEZ transaction's block is now Finalized, with its recorded hash
+        TypeError: object of type 'NoneType' has no len()
+FAIL    l1-inscription  (RFP-021 S.1, RFP-022 S.1)  4.8 s
+        Each LEZ block of the run is inscribed byte for byte in channel 04…04 on the Logos Blockchain (its explorer)
+        LEZ block 24746: the L1 inscription (L1 height 183081) is not the served block's bytes
+
+10 checks: 6 PASS, 2 FAIL, 2 PENDING, 0 SKIP
+requests by host: ethereum-sepolia-rpc.publicnode.com 79, rpc.sepolia.ethpandaops.io 39, testnet.blockchain.logos.co 10, testnet.lez.logos.co 17
+exit=1 2026-12-21T01:12:42Z

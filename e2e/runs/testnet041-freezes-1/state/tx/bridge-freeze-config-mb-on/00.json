@@ -1,0 +1,18 @@
+{
+  "bytes": 1677,
+  "gas_limit": 3000000,
+  "hash": "dfd71017644ee66fa93db3e44343fbc29160c92feaedf510d5c3cf1f5050f60a",
+  "label": "bridge Freeze: mints and burns of the whole configuration until 1797825588000 ms under header(5a4db249, 11839200)",
+  "max_fee": "100000000",
+  "signed_utc": "2026-12-21T00:57:06Z",
+  "signers": [
+    {
+      "account": "HP97hJNBYk5psAhEre222jDwejPivX1hwJAW1oTjRjcn",
+      "nonce": "0"
+    },
+    {
+      "account": "ih7EF1FJkuzwhjNroA6HkBmviE68pRpBNe2X89wk5tb",
+      "nonce": "15"
+    }
+  ]
+}

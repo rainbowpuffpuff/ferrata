@@ -1,0 +1,3 @@
+# ferrata-day1 as this lane built it (tools/build.sh: branch testnet-041-freezes beside LEZ v0.4.1's sources)
+73487442a7c8d75601be02d69521585335782d145dd00d3e0034f46a750ca103  ferrata-day1, the build of 01:03:16Z: signed L2, L3 and L4
+6951974f0377f43ba4d74c429fc5c612fe095efc97bc41b7a87a79a0accb7bd3  ferrata-day1, the build of 01:27:23Z: the committed source (adds `roles_now` to the check-only report)

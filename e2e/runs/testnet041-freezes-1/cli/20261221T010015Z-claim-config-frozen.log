@@ -1,0 +1,4 @@
+## 2026-12-21T01:00:15Z claim-config-frozen
+$ ferrata --seed $W/keys/run022-user/seed.txt --lez-wallet $W/keys/run022-user/lez-wallet --lez-password-file $W/keys/run022-user/lez.pass claim --leaf 0 --no-delay --no-gas-drop --bridge-program $W/out/builder/programs/ferrata_bridge.bin
+error: HTTP error 429 with body: {"jsonrpc":"2.0","error":{"code":-32029,"message":"Too Many Requests, Please apply an OnFinality API key or contact us to receive a higher rate limit"},"id":1}: HTTP error 429 with body: {"jsonrpc":"2.0","error":{"code":-32029,"message":"Too Many Requests, Please apply an OnFinality API key or contact us to receive a higher rate limit"},"id":1}
+## exit 1 at 2026-12-21T01:00:15Z

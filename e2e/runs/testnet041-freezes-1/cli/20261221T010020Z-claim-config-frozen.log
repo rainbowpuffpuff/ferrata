@@ -1,0 +1,4 @@
+## 2026-12-21T01:00:20Z claim-config-frozen
+$ ferrata --seed $W/keys/run022-user/seed.txt --lez-wallet $W/keys/run022-user/lez-wallet --lez-password-file $W/keys/run022-user/lez.pass claim --leaf 0 --no-delay --no-gas-drop --bridge-program $W/out/builder/programs/ferrata_bridge.bin
+error: eth_getLogs 12365517..12375516: server returned an error response: error code -32602: eth_getLogs is limited to 0 - 50 blocks range
+## exit 1 at 2026-12-21T01:00:51Z
