@@ -1350,6 +1350,19 @@ async fn cmd_sign(a: &Args) -> Result<()> {
             };
             (vec![(tx.clone(), tx_meta(&label, &tx, &s1, BRIDGE_GAS, f))], info)
         }
+        s if s.starts_with("bridge-burn-frozen") => {
+            // A holder's PUBLIC burn sent while burns are frozen, so that the zone itself refuses it in a block (242
+            // FROZEN, its fee charged): the burn the `ferrata` CLI builds (cli/src/flow.rs `burn`, cli/src/lez.rs
+            // `plan_burn_at`) with only the CLI's check before sending (`gate_refusal`) skipped. Signed only while the
+            // program's own `Gate::admit` refuses it with 242 on the zone's states: nothing can burn by accident.
+            match burn_frozen(a, &live, &zone).await? {
+                Some(signed) => signed,
+                None => {
+                    live.save()?;
+                    return Ok(());
+                }
+            }
+        }
         other => bail!("unknown stage {other}"),
     };
     if let Some(cap) = max_fee_cap() {
@@ -1367,8 +1380,13 @@ async fn cmd_sign(a: &Args) -> Result<()> {
     store_stage(&store, stage, &txs)?;
     // The follower as far as it read: the stage's `send` (and every later command on this state) resumes from it.
     live.save()?;
-    fs::write(stage_dir(&store, stage).join("stage.json"), serde_json::to_string_pretty(&json!({"stage": stage, "payer": id_of(&payer).to_string(),
-        "first_nonce": n.to_string(), "fee_state": [q.0, q.1], "info": info}))? + "\n")?;
+    // The account that pays the stage's fees: the payer, or the one the stage names (a holder's burn: the holder).
+    let (fee_payer, first_nonce) = match (info.get("fee_payer").and_then(Value::as_str), info.get("fee_payer_nonce").and_then(Value::as_str)) {
+        (Some(p), Some(nonce)) => (p.to_string(), nonce.to_string()),
+        _ => (id_of(&payer).to_string(), n.to_string()),
+    };
+    fs::write(stage_dir(&store, stage).join("stage.json"), serde_json::to_string_pretty(&json!({"stage": stage, "payer": fee_payer,
+        "first_nonce": first_nonce, "fee_state": [q.0, q.1], "info": info}))? + "\n")?;
     let mut reserve: u128 = 0;
     let mut expected: u128 = 0;
     for (tx, meta) in &txs {
@@ -1378,8 +1396,197 @@ async fn cmd_sign(a: &Args) -> Result<()> {
         expected += u128::from(meta["gas_limit"].as_u64().unwrap_or(0)) * u128::from(q.0) + bytes * u128::from(q.1);
         println!("{} {:>8} B gas limit {:>9} max fee {:>14} {}", meta["hash"].as_str().unwrap_or(""), bytes, meta["gas_limit"], mf, meta["label"].as_str().unwrap_or(""));
     }
-    println!("stage {stage}: {} transactions signed for payer {} from nonce {n}; at the current base fees ({}, {}) at most {expected} if every one used its whole gas limit; the largest reserve {reserve}", txs.len(), id_of(&payer), q.0, q.1);
+    println!("stage {stage}: {} transactions signed for payer {fee_payer} from nonce {first_nonce}; at the current base fees ({}, {}) at most {expected} if every one used its whole gas limit; the largest reserve {reserve}", txs.len(), q.0, q.1);
     Ok(())
+}
+
+/// The stage `bridge-burn-frozen*` (`sign --stage bridge-burn-frozen-NAME`): a holder's public `Burn` of one denomination,
+/// signed while the zone's gates refuse it, to be sent (`send`) so that the zone refuses it in a block with 242 FROZEN.
+///
+///   --holder ACCOUNT (base58: the public account that burns; it signs and pays the fee, as the CLI's `burn --from public
+///   --payer` builds it) --holder-seed F --holder-wallet DIR --holder-password-file F (the files the CLI takes as
+///   `--seed`, `--lez-wallet`, `--lez-password-file`, by path) --amount BASE-UNITS [--token ADDR] --recipient 0x..
+///   --counter I --expect-r 0x.. --expect-cout 0x.. (the burn counter, r and COut the CLI's dry run planned for this burn)
+///   [--check-only yes]
+///
+/// The note is the CLI's (`BurnNote::create` with the seed's bridge keys, `Seed::bridge_keys`); the call its `plan_burn_at`
+/// call (the holder's own actor as the signer, then holder(cid, account), token(cid, token), config(cid) and burn(cid, r)
+/// as PDAs; root 0; `BridgeMessage::burn`); the transaction is built and signed by LEZ's own wallet over the holder's
+/// wallet files, as the CLI's `submit` does (`send_pub_tx_paid_by`: its accounts, nonce, measured gas limit and maximum
+/// fee), with the wallet's own refusal of a simulated revert lifted (`set_allow_revert`). The wallet's client keeps the
+/// signed transaction instead of sending it ([`RecordingClient`]`::keep`): it is stored as the stage and sent by `send`.
+/// Refused here, nothing signed, unless: the holding covers the amount; `Gate::admit` (the token's gate, then the
+/// configuration's, as the program runs them) refuses first with 242 FROZEN; the note's r and COut are the CLI's; the
+/// wallet's simulation reverts; and the maximum fee is within `FERRATA_DAY1_MAX_FEE_CAP`. `--check-only yes`: the checks
+/// and the wallet's dry run alone, reported, nothing signed or stored.
+#[cfg(feature = "lez-041")]
+async fn burn_frozen(a: &Args, live: &Live, zone: &Zone) -> Result<Option<(Vec<(LeeTransaction, Value)>, Value)>> {
+    use ferrata_bridge_core::{
+        chain_id_u256, hmac_sha256,
+        outbound::{BurnNote, ReleaseTarget},
+        BridgeKeys,
+    };
+    use wallet::AccountIdentity;
+    let identity: Value = serde_json::from_str(&fs::read_to_string(a.path("identity")?)?)?;
+    let cfg: Value = serde_json::from_str(&fs::read_to_string(a.path("bridge-config")?)?)?;
+    let (config, bridge, cid) = bridge_config(&identity, &cfg)?;
+    let holder: AccountId = a.need("holder")?.trim().parse().map_err(|e| anyhow!("--holder: not an account ({e:?})"))?;
+    let token = token_of(a)?;
+    let amount: u128 = a.need("amount")?.parse().context("--amount: the token's base units")?;
+    let recipient: [u8; 20] = hex::decode(a.need("recipient")?.trim_start_matches("0x"))
+        .context("--recipient: hex")?
+        .try_into()
+        .map_err(|_| anyhow!("--recipient: not 20 bytes"))?;
+    ensure!(recipient != [0u8; 20], "--recipient: the zero address (a release to it is refused: ZeroRecipient)");
+    let counter: u64 = a.need("counter")?.parse().context("--counter")?;
+    // The zone's states as the follower holds them.
+    let state_of = |actor: Actor| -> Result<Option<bw::BridgeState>> {
+        let b = final_state(live, actor);
+        Ok(if b.is_empty() { None } else { Some(borsh::from_slice::<bw::BridgeState>(&b)?) })
+    };
+    let Some(bw::BridgeState::Config(bw::ConfigState::Ready { gate: config_gate, .. })) = state_of(bw::config_actor(bridge, &cid))? else {
+        bail!("config(0x{}) is not a ready configuration on the zone", hex::encode(cid))
+    };
+    let Some(bw::BridgeState::Token(ts)) = state_of(bw::token_actor(bridge, &cid, &token))? else {
+        bail!("token(cid, {}) is not on the zone", token_label(&token))
+    };
+    ensure!(ts.entry.index_of(amount).is_some(), "--amount {amount}: not one of {}'s denominations (the program refuses it, 251)", token_label(&token));
+    let value = ts.entry.value(amount).ok_or_else(|| anyhow!("the denomination's value overflows"))?;
+    let held = match state_of(bw::holder_actor(bridge, &cid, holder))? {
+        Some(bw::BridgeState::Holder(h)) => h.holdings.iter().find(|x| x.config_id == cid && x.token == token).map_or(0, |x| x.amount),
+        _ => 0,
+    };
+    // The program's own order for a burn delivered to the token: the token's gate, then `Admit` at config(cid).
+    let token_admit = ts.gate.clone().admit(false, value);
+    let config_admit = config_gate.clone().admit(false, value);
+    let first_refusal = match token_admit {
+        Err(c) => Some(("token", c)),
+        Ok(()) => config_admit.err().map(|c| ("config", c)),
+    };
+    let gate_json = |g: &bw::Gate, r: &std::result::Result<(), u8>| {
+        json!({"now_ms": g.now_ms, "mints_until": g.mints_until, "burns_until": g.burns_until,
+               "admit_burn": match r { Ok(()) => json!("ok"), Err(c) => json!(c) }})
+    };
+    // The note, as the CLI makes it from the holder's seed (`Seed::bridge_keys`: HMAC-SHA256 of the BIP-39 seed).
+    let note = {
+        let phrase = fs::read_to_string(a.path("holder-seed")?).context("--holder-seed")?;
+        let mnemonic: bip39::Mnemonic = phrase.trim().parse().map_err(|_| anyhow!("--holder-seed: not a BIP-39 mnemonic"))?;
+        let keys = BridgeKeys::from_bridge_seed(&hmac_sha256(&mnemonic.to_seed(""), b"ferrata/bridge-seed/v1"));
+        let target = ReleaseTarget { chain_id: chain_id_u256(config.evm_chain_id), vault: config.vault, recipient };
+        let mut word = [0u8; 32];
+        word[16..].copy_from_slice(&amount.to_be_bytes());
+        BurnNote::create(&keys, &cid, counter, &target, token, word)
+    };
+    for (k, got) in [("expect-r", &note.r), ("expect-cout", &note.c_out)] {
+        let want = a.need(k)?;
+        ensure!(
+            want.trim_start_matches("0x").eq_ignore_ascii_case(&hex::encode(got)),
+            "--{k} {want}: this stage's note has 0x{}: not the burn the CLI planned; nothing signed",
+            hex::encode(got)
+        );
+    }
+    let wire = bw::Note { r: note.r, memo: note.memo, mac: note.mac, token, amount: note.amount, c_out: note.c_out };
+    let message = borsh::to_vec(&bw::BridgeMessage::burn(cid, &wire))?;
+    let own = bw::own_actor(bridge, holder);
+    let pda = |actor: Actor, seed| AccountIdentity::PublicPda { program: actor.program_account_id, seed }.select_program_actor_state(actor.program_account_id);
+    let mentions = vec![
+        AccountIdentity::Public(own.account_id).select_program_actor_state(own.program_account_id),
+        pda(bw::holder_actor(bridge, &cid, holder), bw::holder_seed(&cid, holder.value())),
+        pda(bw::token_actor(bridge, &cid, &token), bw::token_seed(&cid, &token)),
+        pda(bw::config_actor(bridge, &cid), bw::config_seed(&cid)),
+        pda(bw::burn_actor(bridge, &cid, &note.r), bw::burn_seed(&cid, &note.r)),
+    ];
+    // LEZ's wallet over the holder's files, its client the follower's endpoint; what it would send is kept here.
+    let home = a.path("holder-wallet")?;
+    let password = fs::read_to_string(a.path("holder-password-file")?).context("--holder-password-file")?;
+    let kept = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let client = RecordingClient { inner: live.wallet.client().clone(), record: PathBuf::new(), from: holder, keep: Some(kept.clone()) };
+    let mut w = wallet::WalletCore::new_update_chain_with_client(
+        home.join("wallet_config.json"),
+        home.join("storage.json"),
+        None,
+        password.trim_end_matches(['\n', '\r']),
+        client,
+    )?;
+    let wallet_zone = w.zone().await.map_err(|e| anyhow!("the holder's wallet's zone: {e}"))?;
+    ensure!(wallet_zone == zone.id, "the holder's wallet signs for zone {}, the network's is {}", hex::encode(wallet_zone), hex::encode(zone.id));
+    w.set_dry_run(true);
+    let dry = w.send_pub_tx_paid_by(mentions.clone(), 0, message.clone(), Some(holder)).await;
+    w.set_dry_run(false);
+    let report = match dry {
+        Err(wallet::ExecutionFailureKind::DryRun(r)) => *r,
+        Err(e) => bail!("the wallet's dry run of the burn failed: {e}: {e:?}"),
+        Ok(_) => bail!("a dry run sent a transaction"),
+    };
+    let wallet::DryRunReport::Public { fee, cycles, wire_bytes, fee_at_head, reserve_at_head, revert_reason, .. } = report else {
+        bail!("the wallet's dry run is not a public transaction's")
+    };
+    let mut info = json!({
+        "config_id": format!("0x{}", hex::encode(cid)), "holder": holder.to_string(), "holder_hex": format!("0x{}", hex::encode(holder.value())),
+        "token": format!("0x{}", hex::encode(token)), "amount": amount.to_string(), "value": value.to_string(), "held": held.to_string(),
+        "burn_counter": counter, "note": {"r": format!("0x{}", hex::encode(note.r)), "c_out": format!("0x{}", hex::encode(note.c_out))},
+        "note_is_the_clis": true, "message_bytes": message.len(), "message_sha256": sha256_hex(&message),
+        "gates": {"token": gate_json(&ts.gate, &token_admit), "config": gate_json(&config_gate, &config_admit)},
+        "first_refusal": first_refusal.map(|(at, c)| json!({"at": at, "code": c})),
+        "wallet_dry_run": {"payer": fee.payer.to_string(), "gas_limit": fee.gas_limit, "max_fee": fee.max_fee.to_string(), "tip": fee.tip.to_string(),
+            "cycles": cycles, "wire_bytes": wire_bytes, "fee_at_head": fee_at_head.to_string(), "reserve_at_head": reserve_at_head.to_string(),
+            "revert_reason": revert_reason},
+        "fee_payer": holder.to_string(),
+    });
+    if a.get("check-only") == Some("yes") {
+        println!("{}", serde_json::to_string_pretty(&info)?);
+        return Ok(None);
+    }
+    ensure!(held >= amount, "holder(cid, {holder}) holds {held} base units, less than {amount}: the program would refuse it with 254, not at the gate; nothing signed");
+    match first_refusal {
+        Some((_, c)) if c == bw::code::FROZEN => {}
+        Some((at, c)) => bail!("Gate::admit refuses this burn at {at} with {c}, not 242 FROZEN; nothing signed"),
+        None => bail!("Gate::admit admits this burn now (the token's gate and the configuration's): the zone would burn it; nothing signed"),
+    }
+    ensure!(revert_reason.is_some(), "the wallet's simulation of the burn does not revert; nothing signed");
+    ensure!(fee.payer == holder, "the wallet's fee payer is {}, not the holder", fee.payer);
+    if let Some(cap) = max_fee_cap() {
+        ensure!(fee.max_fee <= cap, "the wallet declares a maximum fee of {}, above FERRATA_DAY1_MAX_FEE_CAP={cap}; nothing signed", fee.max_fee);
+    }
+    // Built and signed by the wallet; its client keeps it (never sent here).
+    w.set_allow_revert(true);
+    let h = w
+        .send_pub_tx_paid_by(mentions, 0, message.clone(), Some(holder))
+        .await
+        .map_err(|e| anyhow!("the wallet did not build the burn: {e}: {e:?}"))?;
+    let tx = {
+        let mut k = kept.lock().map_err(|_| anyhow!("the kept transaction's lock"))?;
+        ensure!(k.len() == 1, "the wallet handed over {} transactions, not one", k.len());
+        k.pop().expect("one")
+    };
+    ensure!(tx.hash() == h, "the kept transaction is not the one the wallet named");
+    let LeeTransaction::Public(p) = &tx else { bail!("the wallet built a private transaction") };
+    ensure!(p.message.execution.root.to == own && p.message.execution.root.message == message, "the wallet's transaction is not this call");
+    let f = p.message.fee.ok_or_else(|| anyhow!("the wallet's transaction declares no fee"))?;
+    ensure!(f.payer == holder, "the wallet's transaction is paid by {}, not the holder", f.payer);
+    ensure!(p.message.nonces.len() == 1, "the wallet's transaction is signed by others than the holder");
+    let nonce = p.message.nonces.get(&holder).map(|n| n.0).ok_or_else(|| anyhow!("the holder does not sign the wallet's transaction"))?;
+    if let Some(cap) = max_fee_cap() {
+        ensure!(f.max_fee <= cap, "the transaction declares a maximum fee of {}, above FERRATA_DAY1_MAX_FEE_CAP={cap}; not stored", f.max_fee);
+    }
+    info["fee_payer_nonce"] = json!(nonce.to_string());
+    // Only what decided the transaction (the gas ceiling, the sequencer, the zone): the file may also hold the
+    // sequencer's `basic_auth`, never written to a record.
+    let wc: Value = serde_json::from_str(&fs::read_to_string(home.join("wallet_config.json"))?).unwrap_or(Value::Null);
+    info["wallet_config"] = json!({
+        "gas_limit": wc["gas_limit"], "sequencer_addr": wc["sequencer"]["sequencer_addr"], "zone_id": wc["zone_id"],
+    });
+    let label = format!(
+        "bridge Burn (public) of {} base units of {} from {holder}, burn counter {counter}, sent while burns are frozen: refused by Gate::admit with 242 FROZEN (the holder signs and pays)",
+        amount, token_label(&token)
+    );
+    let meta = tx_meta(&label, &tx, &[(holder, nonce)], f.gas_limit, f.max_fee);
+    Ok(Some((vec![(tx, meta)], info)))
+}
+
+#[cfg(not(feature = "lez-041"))]
+async fn burn_frozen(_a: &Args, _live: &Live, _zone: &Zone) -> Result<Option<(Vec<(LeeTransaction, Value)>, Value)>> {
+    bail!("the stage bridge-burn-frozen is built for LEZ v0.4.1 only (lez/scripts/lez-select.sh v0.4.1)")
 }
 
 async fn cmd_send(a: &Args) -> Result<()> {
@@ -1722,14 +1929,26 @@ async fn receipt<C: wallet::WalletSequencerClient>(c: &C, hash: &[u8; 32]) -> Re
 /// its bytes and the sender's nonce it spends) is written whole to FILE (synced, renamed into place), and only then is it
 /// sent. Whoever loses the tool's answer looks the transfer up by its own hash (`transfer-status`) and may send the very
 /// same bytes again (`transfer-resend`: the same nonce, so at most one of them is ever applied).
+///
+/// With `keep` (the stage `bridge-burn-frozen`, [`burn_frozen`]): what LEZ's wallet would send is kept there instead, and
+/// nothing is sent or recorded to a file; the stage stores it and `send` sends it. Each read then waits
+/// `FERRATA_RPC_PACE_MS` first (the shared endpoint's rate).
 #[derive(Clone)]
 struct RecordingClient {
     inner: sequencer_service_rpc::SequencerClient,
     record: PathBuf,
     from: AccountId,
+    keep: Option<std::sync::Arc<std::sync::Mutex<Vec<LeeTransaction>>>>,
 }
 
 impl RecordingClient {
+    async fn pace(&self) {
+        if self.keep.is_some() {
+            let ms: u64 = std::env::var("FERRATA_RPC_PACE_MS").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
+            tokio::time::sleep(std::time::Duration::from_millis(ms)).await;
+        }
+    }
+
     fn write(&self, tx: &LeeTransaction) -> std::result::Result<(), String> {
         let nonce = match tx {
             LeeTransaction::Public(p) => p.message.nonces.get(&self.from).map(|n| n.0),
@@ -1754,33 +1973,46 @@ impl wallet::WalletSequencerClient for RecordingClient {
     type Error = sequencer_service_rpc::ClientError;
 
     async fn send_transaction(&self, tx: LeeTransaction) -> std::result::Result<common::HashType, Self::Error> {
+        if let Some(keep) = &self.keep {
+            let h = tx.hash();
+            keep.lock().map_err(|_| sequencer_service_rpc::ClientError::Custom("not kept: the lock".into()))?.push(tx);
+            return Ok(h);
+        }
         self.write(&tx).map_err(|e| sequencer_service_rpc::ClientError::Custom(format!("not sent: its record: {e}")))?;
         <sequencer_service_rpc::SequencerClient as wallet::WalletSequencerClient>::send_transaction(&self.inner, tx).await
     }
     /// LEZ v0.4.1 (#1168): the zone every signature is bound to, the sequencer's own (read, never recorded).
     #[cfg(feature = "lez-041")]
     async fn get_zone_id(&self) -> std::result::Result<[u8; 32], Self::Error> {
+        self.pace().await;
         <sequencer_service_rpc::SequencerClient as wallet::WalletSequencerClient>::get_zone_id(&self.inner).await
     }
     async fn get_block(&self, block_id: lee_core::BlockId) -> std::result::Result<Option<common::block::Block>, Self::Error> {
+        self.pace().await;
         <sequencer_service_rpc::SequencerClient as wallet::WalletSequencerClient>::get_block(&self.inner, block_id).await
     }
     async fn get_block_range(&self, start: lee_core::BlockId, end: lee_core::BlockId) -> std::result::Result<Vec<common::block::Block>, Self::Error> {
+        self.pace().await;
         <sequencer_service_rpc::SequencerClient as wallet::WalletSequencerClient>::get_block_range(&self.inner, start, end).await
     }
     async fn get_last_block_id(&self) -> std::result::Result<lee_core::BlockId, Self::Error> {
+        self.pace().await;
         <sequencer_service_rpc::SequencerClient as wallet::WalletSequencerClient>::get_last_block_id(&self.inner).await
     }
     async fn get_account_balance(&self, account_id: AccountId) -> std::result::Result<u128, Self::Error> {
+        self.pace().await;
         <sequencer_service_rpc::SequencerClient as wallet::WalletSequencerClient>::get_account_balance(&self.inner, account_id).await
     }
     async fn get_transaction(&self, tx_hash: common::HashType) -> std::result::Result<Option<(LeeTransaction, lee_core::BlockId)>, Self::Error> {
+        self.pace().await;
         <sequencer_service_rpc::SequencerClient as wallet::WalletSequencerClient>::get_transaction(&self.inner, tx_hash).await
     }
     async fn get_accounts_nonces(&self, account_ids: Vec<AccountId>) -> std::result::Result<Vec<Nonce>, Self::Error> {
+        self.pace().await;
         <sequencer_service_rpc::SequencerClient as wallet::WalletSequencerClient>::get_accounts_nonces(&self.inner, account_ids).await
     }
     async fn get_account_view(&self, actor_state_selector: lee_core::account::Actor) -> std::result::Result<Option<lee::Account>, Self::Error> {
+        self.pace().await;
         <sequencer_service_rpc::SequencerClient as wallet::WalletSequencerClient>::get_account_view(&self.inner, actor_state_selector).await
     }
     async fn get_proofs_and_root(
@@ -1788,15 +2020,19 @@ impl wallet::WalletSequencerClient for RecordingClient {
         commitments: Vec<lee_core::Commitment>,
         message_positions: Vec<lee_core::CommitmentPosition>,
     ) -> std::result::Result<(Vec<Option<lee_core::MembershipProof>>, Vec<Option<lee_core::MembershipProof>>, lee_core::CommitmentSetDigest), Self::Error> {
+        self.pace().await;
         <sequencer_service_rpc::SequencerClient as wallet::WalletSequencerClient>::get_proofs_and_root(&self.inner, commitments, message_positions).await
     }
     async fn get_fee_state(&self) -> std::result::Result<sequencer_service_rpc::FeeStateQuote, Self::Error> {
+        self.pace().await;
         <sequencer_service_rpc::SequencerClient as wallet::WalletSequencerClient>::get_fee_state(&self.inner).await
     }
     async fn get_account(&self, account_id: AccountId) -> std::result::Result<Option<lee::Account>, Self::Error> {
+        self.pace().await;
         <sequencer_service_rpc::SequencerClient as wallet::WalletSequencerClient>::get_account(&self.inner, account_id).await
     }
     async fn get_program_ids(&self) -> std::result::Result<std::collections::BTreeMap<String, lee::ProgramId>, Self::Error> {
+        self.pace().await;
         <sequencer_service_rpc::SequencerClient as wallet::WalletSequencerClient>::get_program_ids(&self.inner).await
     }
     #[cfg(not(feature = "lez-040"))]
@@ -1805,6 +2041,7 @@ impl wallet::WalletSequencerClient for RecordingClient {
         from_position: lee_core::CommitmentPosition,
         limit: common::PageLimit,
     ) -> std::result::Result<Vec<(lee_core::CommitmentPosition, lee_core::program::Publication)>, Self::Error> {
+        self.pace().await;
         <sequencer_service_rpc::SequencerClient as wallet::WalletSequencerClient>::get_publications(&self.inner, from_position, limit).await
     }
     /// From LEZ v0.4.0 a page of publications also carries their recovery bindings.
@@ -1814,6 +2051,7 @@ impl wallet::WalletSequencerClient for RecordingClient {
         from_position: lee_core::CommitmentPosition,
         limit: common::PageLimit,
     ) -> std::result::Result<lee::PublicationsPage, Self::Error> {
+        self.pace().await;
         <sequencer_service_rpc::SequencerClient as wallet::WalletSequencerClient>::get_publications(&self.inner, from_position, limit).await
     }
     /// LEZ v0.4.0's receipt of a transaction (LEZ #1107).
@@ -1822,9 +2060,11 @@ impl wallet::WalletSequencerClient for RecordingClient {
         &self,
         tx_hash: common::HashType,
     ) -> std::result::Result<Option<common::block::TransactionReceipt>, Self::Error> {
+        self.pace().await;
         <sequencer_service_rpc::SequencerClient as wallet::WalletSequencerClient>::get_transaction_receipt(&self.inner, tx_hash).await
     }
     async fn get_recovery_binding(&self, address: AccountId) -> std::result::Result<Option<lee::EncryptedNote>, Self::Error> {
+        self.pace().await;
         <sequencer_service_rpc::SequencerClient as wallet::WalletSequencerClient>::get_recovery_binding(&self.inner, address).await
     }
 }
@@ -1839,7 +2079,7 @@ fn open_recording_wallet(home: &Path, rpc: &str, key: PrivateKey, record: PathBu
         home.join("storage.json"),
         None,
         "",
-        RecordingClient { inner, record, from },
+        RecordingClient { inner, record, from, keep: None },
     )
 }
 

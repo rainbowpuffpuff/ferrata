@@ -1479,8 +1479,13 @@ def c_bridge_lez(v: Verifier):
         lines.append(f"{t['hash'][:16]}… block {t['block']} #{t['pos']} {t['kind']} {t['outcome']}"
                      f"{' (bridge program)' if t['bridge'] else ''}: {len(acts)} private actions; named in "
                      f"{', '.join(sorted(set(t['files'])))[:80]}")
-    bad = [t for t in txs if t["outcome"] != "applied" and t["bridge"]]
+    # A bridge transaction the record itself records as refused (a ferrata-day1 stage whose result is `refused`: one sent
+    # to be refused, testnet041-freezes-2's burn while burns are frozen) is reverted on chain; `recorded-txs` holds it to
+    # that recorded outcome. Every other bridge transaction must be applied.
+    refused = {(m.get("hash") or "").lower() for _s, _i, m, r in v.rec.stage_txs if r.get("status") == "refused"}
+    bad = [t for t in txs if t["bridge"] and t["outcome"] != "applied" and not (t["hash"] in refused and t["outcome"] == "reverted")]
     need(not bad, "bridge transactions not applied: " + ", ".join(t["hash"][:16] for t in bad))
+    n_refused = sum(1 for t in txs if t["bridge"] and t["hash"] in refused and t["outcome"] == "reverted")
     # every nullifier of the run's private transactions appears in exactly one transaction of the scanned chain
     seen = {}
     for h, (bid, pos, tx, oc, _b) in v.index.items():
@@ -1489,8 +1494,9 @@ def c_bridge_lez(v: Verifier):
                 seen.setdefault(hx(a["nullifier"]), []).append(h)
     dup = {n: hs for n, hs in nulls.items() if len(seen.get(n, [])) != 1}
     need(not dup, f"nullifiers spent more than once (or not at all) in blocks {v.scanned}: {list(dup)[:4]}")
+    each = "each applied" + (f", but {n_refused} the records name as refused, reverted as named" if n_refused else "")
     lines.insert(0, f"{len(txs)} LEZ transactions named by the records read again, {sum(t['bridge'] for t in txs)} of "
-                    f"them to the bridge program (each applied); {len(nulls)} nullifiers of their private actions, "
+                    f"them to the bridge program ({each}); {len(nulls)} nullifiers of their private actions, "
                     f"each spent exactly once in the scanned blocks {v.scanned[0]}–{v.scanned[1]}")
     return lines
 
