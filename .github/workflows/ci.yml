@@ -1407,7 +1407,7 @@ jobs:
   # hash, a signature) must fail. The named tests of the requirement map are the other jobs' (verify.py --tests).
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60 # the quick tier (~21 min on GitHub's runners) and every family's tamper tests (~25 min) on testnet-041
     defaults:
       run:
         shell: bash
