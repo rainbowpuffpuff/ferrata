@@ -1,0 +1,36 @@
+2026-12-21T00:50:04Z D1 setDepositsFrozen(true) attempt 1: 0xf499616df749e1074ca0a4f03df8c19968ab345115544979e28fc4962d92dabf
+2026-12-21T00:50:04Z D1 setDepositsFrozen(true): sent 0xf499616df749e1074ca0a4f03df8c19968ab345115544979e28fc4962d92dabf (freeze 0x8751ca0f8CF3168E3e2D56Af3F16a412a4A8Ed23, nonce 0)
+2026-12-21T00:50:13Z D1 setDepositsFrozen(true): 0xf499616df749e1074ca0a4f03df8c19968ab345115544979e28fc4962d92dabf in block 12379694 (time 1797814212), status 1, 129322 gas, 0.000000025867 ETH
+2026-12-21T00:50:18Z D3 setDepositsFrozen(false) attempt 1: 0x419da2f5912e97f3b0cb274ff445a45a1bb821adbd9c908f56576665d9850027
+2026-12-21T00:50:18Z D3 setDepositsFrozen(false): sent 0x419da2f5912e97f3b0cb274ff445a45a1bb821adbd9c908f56576665d9850027 (freeze 0x8751ca0f8CF3168E3e2D56Af3F16a412a4A8Ed23, nonce 1)
+2026-12-21T00:50:25Z D3 setDepositsFrozen(false): 0x419da2f5912e97f3b0cb274ff445a45a1bb821adbd9c908f56576665d9850027 in block 12379695 (time 1797814224), status 1, 25064 gas, 0.000000005013 ETH
+2026-12-21T00:50:39Z R1 setReleasesFrozen(true) attempt 1: 0xdb0cb424cf88ff94ac39f95fedd7d2e7cbf90ab9780ba44f8bcc041b68fb3176
+2026-12-21T00:50:39Z R1 setReleasesFrozen(true): sent 0xdb0cb424cf88ff94ac39f95fedd7d2e7cbf90ab9780ba44f8bcc041b68fb3176 (freeze 0x8751ca0f8CF3168E3e2D56Af3F16a412a4A8Ed23, nonce 2)
+2026-12-21T00:50:49Z R1 setReleasesFrozen(true): 0xdb0cb424cf88ff94ac39f95fedd7d2e7cbf90ab9780ba44f8bcc041b68fb3176 in block 12379697 (time 1797814248), status 1, 129267 gas, 0.000000025856 ETH
+2026-12-21T00:50:54Z R3 setReleasesFrozen(false) attempt 1: 0x1057aee719a44ec973fcf3f8f2eba91389fbde0805b9217c86e9d0d320d726c2
+2026-12-21T00:50:54Z R3 setReleasesFrozen(false): sent 0x1057aee719a44ec973fcf3f8f2eba91389fbde0805b9217c86e9d0d320d726c2 (freeze 0x8751ca0f8CF3168E3e2D56Af3F16a412a4A8Ed23, nonce 3)
+2026-12-21T00:51:01Z R3 setReleasesFrozen(false): 0x1057aee719a44ec973fcf3f8f2eba91389fbde0805b9217c86e9d0d320d726c2 in block 12379698 (time 1797814260), status 1, 25020 gas, 0.000000005005 ETH
+2026-12-21T00:51:18Z K1 setCheckpointsFrozen(true) attempt 1: 0xe256e722e8f52634265e0162c5a7c37756fa79947b514ef9a73ef2948c776e46
+2026-12-21T00:51:18Z K1 setCheckpointsFrozen(true): sent 0xe256e722e8f52634265e0162c5a7c37756fa79947b514ef9a73ef2948c776e46 (freeze 0x8751ca0f8CF3168E3e2D56Af3F16a412a4A8Ed23, nonce 4)
+2026-12-21T00:51:36Z K1 setCheckpointsFrozen(true): 0xe256e722e8f52634265e0162c5a7c37756fa79947b514ef9a73ef2948c776e46 in block 12379701 (time 1797814296), status 1, 129423 gas, 0.000000025887 ETH
+2026-12-21T00:51:41Z K3 setCheckpointsFrozen(false) attempt 1: 0xd278457fdc7bce068c1921f3b799edd27482976aa044fcc13e7b6ab9f03a813b
+2026-12-21T00:51:41Z K3 setCheckpointsFrozen(false): sent 0xd278457fdc7bce068c1921f3b799edd27482976aa044fcc13e7b6ab9f03a813b (freeze 0x8751ca0f8CF3168E3e2D56Af3F16a412a4A8Ed23, nonce 5)
+2026-12-21T00:52:01Z K3 setCheckpointsFrozen(false): 0xd278457fdc7bce068c1921f3b799edd27482976aa044fcc13e7b6ab9f03a813b in block 12379702 (time 1797814320), status 1, 31435 gas, 0.000000006288 ETH
+2026-12-21T00:52:16Z TD1 setTokenDepositsFrozen(ETH, true) attempt 1: 0x96ac984c2280905d60627923204998009f0141ed94ed1b7fbb1cda95f8d1fd6d
+2026-12-21T00:52:16Z TD1 setTokenDepositsFrozen(ETH, true): sent 0x96ac984c2280905d60627923204998009f0141ed94ed1b7fbb1cda95f8d1fd6d (freeze 0x8751ca0f8CF3168E3e2D56Af3F16a412a4A8Ed23, nonce 6)
+2026-12-21T00:52:25Z TD1 setTokenDepositsFrozen(ETH, true): 0x96ac984c2280905d60627923204998009f0141ed94ed1b7fbb1cda95f8d1fd6d in block 12379704 (time 1797814344), status 1, 132236 gas, 0.000000026450 ETH
+2026-12-21T00:52:29Z TD3 setTokenDepositsFrozen(ETH, false) attempt 1: 0xbff772e4b05b51a6bc25148a5f546d3822cc0c30f446ccd4414049b2ec432948
+2026-12-21T00:52:29Z TD3 setTokenDepositsFrozen(ETH, false): sent 0xbff772e4b05b51a6bc25148a5f546d3822cc0c30f446ccd4414049b2ec432948 (freeze 0x8751ca0f8CF3168E3e2D56Af3F16a412a4A8Ed23, nonce 7)
+2026-12-21T00:52:36Z TD3 setTokenDepositsFrozen(ETH, false): 0xbff772e4b05b51a6bc25148a5f546d3822cc0c30f446ccd4414049b2ec432948 in block 12379705 (time 1797814356), status 1, 27395 gas, 0.000000005480 ETH
+2026-12-21T00:52:40Z TR1 setTokenReleasesFrozen(ETH, true) attempt 1: 0xd0a81f6535a06ad32cb35a4deb9fb326cf3d92412cdd88fdf455f448bb88fa33
+2026-12-21T00:52:40Z TR1 setTokenReleasesFrozen(ETH, true): sent 0xd0a81f6535a06ad32cb35a4deb9fb326cf3d92412cdd88fdf455f448bb88fa33 (freeze 0x8751ca0f8CF3168E3e2D56Af3F16a412a4A8Ed23, nonce 8)
+2026-12-21T00:52:50Z TR1 setTokenReleasesFrozen(ETH, true): 0xd0a81f6535a06ad32cb35a4deb9fb326cf3d92412cdd88fdf455f448bb88fa33 in block 12379706 (time 1797814368), status 1, 132170 gas, 0.000000026437 ETH
+2026-12-21T00:52:54Z TR3 setTokenReleasesFrozen(ETH, false) attempt 1: 0xd443abcd5c5c81253654d4f1e94b798d9ce2dd5a2f8a488dd23b86dbe9d26edc
+2026-12-21T00:52:54Z TR3 setTokenReleasesFrozen(ETH, false): sent 0xd443abcd5c5c81253654d4f1e94b798d9ce2dd5a2f8a488dd23b86dbe9d26edc (freeze 0x8751ca0f8CF3168E3e2D56Af3F16a412a4A8Ed23, nonce 9)
+2026-12-21T00:53:01Z TR3 setTokenReleasesFrozen(ETH, false): 0xd443abcd5c5c81253654d4f1e94b798d9ce2dd5a2f8a488dd23b86dbe9d26edc in block 12379707 (time 1797814380), status 1, 27342 gas, 0.000000005469 ETH
+2026-12-21T00:53:14Z P1 pauseCheckpoints() by watcher 1 attempt 1: 0x17918bded14afff6e2722dbed24dfa9d89f0f5a2b86a2dc4d4ad8396e6c905f5
+2026-12-21T00:53:14Z P1 pauseCheckpoints() by watcher 1: sent 0x17918bded14afff6e2722dbed24dfa9d89f0f5a2b86a2dc4d4ad8396e6c905f5 (watcher1 0x5BA35bC5438b99d2556d9b2e9cFb6E8A4Cb7a916, nonce 0)
+2026-12-21T00:53:25Z P1 pauseCheckpoints() by watcher 1: 0x17918bded14afff6e2722dbed24dfa9d89f0f5a2b86a2dc4d4ad8396e6c905f5 in block 12379709 (time 1797814404), status 1, 31360 gas, 0.000000006273 ETH
+2026-12-21T00:53:30Z P3 setCheckpointsFrozen(false): the freeze authority lifts the pause attempt 1: 0x21b7b05cf012aa907b046c12a5681ceda4db6939c4cc09fec21ac9cf8ca4b634
+2026-12-21T00:53:30Z P3 setCheckpointsFrozen(false): the freeze authority lifts the pause: sent 0x21b7b05cf012aa907b046c12a5681ceda4db6939c4cc09fec21ac9cf8ca4b634 (freeze 0x8751ca0f8CF3168E3e2D56Af3F16a412a4A8Ed23, nonce 10)
+2026-12-21T00:53:37Z P3 setCheckpointsFrozen(false): the freeze authority lifts the pause: 0x21b7b05cf012aa907b046c12a5681ceda4db6939c4cc09fec21ac9cf8ca4b634 in block 12379710 (time 1797814416), status 1, 31435 gas, 0.000000006288 ETH

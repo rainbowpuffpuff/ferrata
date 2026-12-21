@@ -1,0 +1,4 @@
+## 2026-12-21T00:57:14Z lez.sh send config-mb-on 
+[bridge-freeze-config-mb-on] 00 bridge Freeze: mints and burns of the whole configuration until 1797825588000 ms under header(5a4db249, 11839200): "applied" in block 24739 (exec gas 207900, storage gas 1677, fee "1676616")
+stage bridge-freeze-config-mb-on: every transaction applied in 52.6 s
+## exit 0 at 2026-12-21T00:58:07Z

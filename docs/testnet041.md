@@ -1,12 +1,21 @@
 # Ferrata on the public LEZ testnet (v0.4.1): re-check the run yourself
 
-The run has four records:
+The run has four records, and a fifth for the freezes:
 
 - `e2e/runs/testnet041-1/`: the attestation instance (run-021), the Sepolia light client on LEZ.
 - `e2e/runs/testnet041-bridge-1/`: the bridge's inbound leg, the transfer and the burns (run-022).
 - `e2e/runs/testnet041-probes-1/`: the attack probes sent to the public deployment.
 - `e2e/runs/testnet041-return-1/`: the return leg under rule (A): checkpoint candidate, wait, beacon, Echo, support,
   finalisation and both releases on Sepolia, with no trusted signer (its README has every step and refusal).
+
+A fifth record checks the deployment's freezes:
+
+- `e2e/runs/testnet041-freezes-1/`: every freeze of the deployment on both chains, each set, shown refusing, and
+  lifted (2026-12-21). On Sepolia: the vault's deposits, releases, checkpoints, ETH deposits, ETH releases and a
+  watcher's pause (refusals as eth_calls). On LEZ: the bridge's mints and burns of the configuration and of ETH
+  (refusals by the CLI before sending and by the program's `Gate::admit`; none in a block). Nothing is left frozen.
+  Re-check it with the bridge record: `python3 -I scripts/verify-testnet041.py e2e/runs/testnet041-freezes-1
+  e2e/runs/testnet041-bridge-1 --expect-delta 39660`.
 
 One command re-checks all four from public endpoints only. It needs no key and sends no transaction:
 

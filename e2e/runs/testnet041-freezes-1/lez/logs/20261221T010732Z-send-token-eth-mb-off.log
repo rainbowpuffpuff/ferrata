@@ -1,0 +1,4 @@
+## 2026-12-21T01:07:32Z lez.sh send token-eth-mb-off 
+[bridge-freeze-token-eth-mb-off] 00 bridge Freeze lifted: mints and burns of ETH (until 0) under header(5a4db249, 11839200): "applied" in block 24747 (exec gas 259072, storage gas 1794, fee "2086928")
+stage bridge-freeze-token-eth-mb-off: every transaction applied in 12.6 s
+## exit 0 at 2026-12-21T01:07:45Z

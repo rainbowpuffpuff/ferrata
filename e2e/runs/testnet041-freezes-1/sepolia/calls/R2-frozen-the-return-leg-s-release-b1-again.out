@@ -1,0 +1,2 @@
+utc=2026-12-21T00:50:53Z name=R2 frozen: the return leg's release b1 again from=0x727d18759b2F120e228275D00a9690450E896cfD value=0 block=12379697 block_time=1797814248 expected=ReleasesAreFrozen got=ReleasesAreFrozen
+Error: server returned an error response: error code 3: execution reverted, data: "0x6a62cb6b"

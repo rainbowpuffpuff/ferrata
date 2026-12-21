@@ -1,0 +1,4 @@
+## 2026-12-21T01:07:31Z lez.sh sign token-eth-mb-off --scope token --mints yes --burns yes --lift yes --record-slot 11839200
+bd52c22651b309d173ae23079e2dc57fac6a94096dcc62b324d900fd25038f1e     1794 B gas limit 3000000 max fee      100000000 bridge Freeze lifted: mints and burns of ETH (until 0) under header(5a4db249, 11839200)
+stage bridge-freeze-token-eth-mb-off: 1 transactions signed for payer ih7EF1FJkuzwhjNroA6HkBmviE68pRpBNe2X89wk5tb from nonce 18; at the current base fees (8, 8) at most 24014352 if every one used its whole gas limit; the largest reserve 100000000
+## exit 0 at 2026-12-21T01:07:32Z

@@ -1191,6 +1191,165 @@ async fn cmd_sign(a: &Args) -> Result<()> {
                 "payer": id_of(&payer).to_string()});
             (vec![(tx.clone(), tx_meta(&format!("bridge Echo of rule (A)'s nonce 0x{}", &hex::encode(nonce)[..16]), &tx, &s1, BRIDGE_GAS, f))], info)
         }
+        s if s.starts_with("bridge-freeze") => {
+            // The configuration's freeze authority's `Freeze` (RFP-022 U.08), or its lifting (`--lift yes`: until 0),
+            // as the module's `admin(request)` builds it (modules/ferrata_bridge_module/rust-lib/calls/src/admin.rs
+            // `lez_action`): a top-level call at the role's own actor, signed by the role's key file (`--role-key`),
+            // which the program forwards to `config(cid)` (it checks the role there) and, with `--scope token`, on to
+            // `token(cid, token)`; it names the instance's newest `header(instance, slot)`, whose Ethereum time the gate
+            // reads first. The payer signs too and pays the fee (the role's account holds no native LEZ), as the payer
+            // of the harness's `role` does. A stage per action: its name starts with `bridge-freeze` (each signed once).
+            // Before signing, the program's own functions run here on the states the zone holds: the role
+            // (`FreezeAuthority::single`), the record's time (`record_time`, with the block's RLP header: records of
+            // the Gloas layout bind its hash only) and the gate's `advance` and `freeze`: a Freeze the program would
+            // refuse is never signed.
+            let identity: Value = serde_json::from_str(&fs::read_to_string(a.path("identity")?)?)?;
+            let cfg: Value = serde_json::from_str(&fs::read_to_string(a.path("bridge-config")?)?)?;
+            let (config, bridge, cid) = bridge_config(&identity, &cfg)?;
+            let (attest_program, id) = (config.attestation, config.instance_id);
+            let config_at = bw::config_actor(bridge, &cid);
+            let role = read_key(&a.path("role-key")?)?;
+            let role_id = id_of(&role);
+            ensure!(role_id != id_of(&payer), "--role-key holds the payer's key");
+            let yes = |k: &str| -> Result<bool> {
+                match a.need(k)? {
+                    "yes" => Ok(true),
+                    "no" => Ok(false),
+                    v => bail!("--{k} {v}: yes or no"),
+                }
+            };
+            let (mints, burns, lift) = (yes("mints")?, yes("burns")?, a.get("lift") == Some("yes"));
+            ensure!(mints || burns, "--mints yes, --burns yes, or both");
+            let token: Option<[u8; 20]> = match a.need("scope")? {
+                "config" => None,
+                "token" => Some(token_of(a)?),
+                v => bail!("--scope {v}: config or token"),
+            };
+            let cbytes = final_state(&live, config_at);
+            ensure!(!cbytes.is_empty(), "config(0x{}) is not on the zone", hex::encode(cid));
+            let bw::BridgeState::Config(bw::ConfigState::Ready { gate: config_gate, roles, .. }) = borsh::from_slice::<bw::BridgeState>(&cbytes)? else {
+                bail!("config(0x{}) is not a ready configuration", hex::encode(cid))
+            };
+            ensure!(
+                roles.freeze_authority.single(role_id.value()),
+                "the --role-key account {role_id} is not the configuration's freeze authority ({:?})",
+                roles.freeze_authority.members.iter().map(hex::encode).collect::<Vec<_>>()
+            );
+            let token_at = token.map(|t| bw::token_actor(bridge, &cid, &t));
+            let gate_before = match &token_at {
+                None => config_gate,
+                Some(at) => {
+                    let tb = final_state(&live, *at);
+                    ensure!(!tb.is_empty(), "the token's state is not on the zone");
+                    let bw::BridgeState::Token(ts) = borsh::from_slice::<bw::BridgeState>(&tb)? else { bail!("the token's account holds another state") };
+                    ts.gate
+                }
+            };
+            // The instance's newest record, or `--record-slot`'s (any record on the zone gives the gate a time; the gate's
+            // clock only moves forward).
+            let (slot, hr) = match a.get("record-slot") {
+                None => {
+                    let (slot, hr, _) = newest_record(&live, attest_program, &id).await?;
+                    (slot, hr)
+                }
+                Some(s) => {
+                    let slot: u64 = s.parse().context("--record-slot")?;
+                    let bytes = final_state(&live, header_actor(attest_program, &id, slot));
+                    ensure!(!bytes.is_empty(), "no record at header({}, {slot})", hex::encode(id));
+                    let rec: RecordState = borsh::from_slice(&bytes)?;
+                    (slot, rec.header().map_err(|c| anyhow!("record does not decode ({c})"))?)
+                }
+            };
+            let hbytes = final_state(&live, header_actor(attest_program, &id, slot));
+            let (t_ms, header) = match bw::record_time(&id, SEPOLIA_CHAIN_ID, &hbytes, None) {
+                Ok(t) => (t, None),
+                Err(_) => {
+                    let path = a.path("fetch")?.join("proofs").join(slot.to_string()).join("header.rlp");
+                    let h = fs::read(&path).with_context(|| {
+                        format!("{}: the record at slot {slot} binds its block's hash only (0x{}): its RLP header is needed (lez-v03/scripts/fetch.py proof)",
+                            path.display(), block_hash_of(&hr).map(hex::encode).unwrap_or_default())
+                    })?;
+                    let t = bw::record_time(&id, SEPOLIA_CHAIN_ID, &hbytes, Some(&h))
+                        .map_err(|c| anyhow!("the program would refuse the record at slot {slot} with this header (code {c})"))?;
+                    (t, Some(h))
+                }
+            };
+            let mut gate = gate_before;
+            gate.advance(t_ms);
+            let until_ms = if lift {
+                0
+            } else {
+                let hours: u64 = a.get("hours").unwrap_or("6").parse().context("--hours")?;
+                ensure!((1..=72).contains(&hours), "--hours {hours}: 1 to 72");
+                gate.now_ms + hours * 3_600_000
+            };
+            gate.freeze(mints, burns, until_ms).map_err(|c| anyhow!("the program would refuse this Freeze with code {c}"))?;
+            let message = bw::BridgeMessage::Freeze { config_id: cid, token, mints, burns, until_ms, record: bw::TimeRecord { record_slot: slot, header } };
+            let root = bw::own_actor(bridge, role_id);
+            let header_at = header_actor(attest_program, &id, slot);
+            let mut actors = vec![root, config_at];
+            let mut evidence = vec![PublicAccountEvidence::Pda { program: bridge, seed: bw::config_seed(&cid) }];
+            if let (Some(t), Some(at)) = (&token, token_at) {
+                actors.push(at);
+                evidence.push(PublicAccountEvidence::Pda { program: bridge, seed: bw::token_seed(&cid, t) });
+            }
+            actors.push(header_at);
+            evidence.push(PublicAccountEvidence::Pda { program: attest_program, seed: header_seed(&id, slot) });
+            let nr = nonce_of(&live, role_id).await?;
+            let m = borsh::to_vec(&message)?;
+            let f = max_fee(BRIDGE_GAS, m.len() + 1024, q);
+            let (tx, s1) = public_tx(&zone, root, m, actors, evidence, &[(&role, nr), (&payer, n)], &payer, BRIDGE_GAS, f);
+            let scope = match &token {
+                None => "the whole configuration".to_string(),
+                Some(t) => token_label(t),
+            };
+            let what = match (mints, burns) {
+                (true, true) => "mints and burns",
+                (true, false) => "mints",
+                _ => "burns",
+            };
+            let gate_json = |g: &bw::Gate| json!({"now_ms": g.now_ms, "mints_until": g.mints_until, "burns_until": g.burns_until});
+            let info = json!({"config_id": format!("0x{}", hex::encode(cid)), "freeze_authority": role_id.to_string(),
+                "freeze_authority_nonce": nr.to_string(), "scope": scope, "token": token.map(|t| format!("0x{}", hex::encode(t))),
+                "mints": mints, "burns": burns, "until_ms": until_ms, "lift": lift, "record_slot": slot,
+                "record_block_hash": format!("0x{}", hex::encode(block_hash_of(&hr)?)), "record_time_ms": t_ms,
+                "gate_before": gate_json(&gate_before), "gate_after_expected": gate_json(&gate)});
+            if a.get("check-only") == Some("yes") {
+                // The checks alone, on the follower's states (saved, so the next command resumes from them): the transaction built above is dropped here, never stored or sent.
+                // With them, what the program's `Gate::admit` answers now for a mint and a burn of one value unit at the
+                // configuration's gate and at the token's (`--token`, default ETH), as a claim's `issue` and a burn's
+                // delivery to the token run it (token first, then `config(cid)`): "ok" or the refusal code (242 FROZEN).
+                let admit = |g: &bw::Gate| {
+                    let one = |mints: bool| match g.clone().admit(mints, 1) {
+                        Ok(()) => json!("ok"),
+                        Err(c) => json!(c),
+                    };
+                    json!({"now_ms": g.now_ms, "mints_until": g.mints_until, "burns_until": g.burns_until, "mint": one(true), "burn": one(false)})
+                };
+                let tok = token_of(a)?;
+                let tb = final_state(&live, bw::token_actor(bridge, &cid, &tok));
+                let token_gate = match borsh::from_slice::<bw::BridgeState>(&tb) {
+                    Ok(bw::BridgeState::Token(ts)) => admit(&ts.gate),
+                    _ => json!(null),
+                };
+                let mut info = info;
+                info["admit_now"] = json!({"config": admit(&config_gate), "token": token_gate, "token_address": format!("0x{}", hex::encode(tok))});
+                // The configuration's roles as the zone holds them: who may freeze, who may pause, and a pending handover.
+                info["roles_now"] = json!({
+                    "freeze_authority": roles.freeze_authority.members.iter().map(hex::encode).collect::<Vec<_>>(),
+                    "watchers": roles.watchers.iter().map(hex::encode).collect::<Vec<_>>(),
+                    "proposal_pending": roles.proposal.is_some()});
+                live.save()?;
+                println!("{}", serde_json::to_string_pretty(&info)?);
+                return Ok(());
+            }
+            let label = if lift {
+                format!("bridge Freeze lifted: {what} of {scope} (until 0) under header({}, {slot})", &hex::encode(id)[..8])
+            } else {
+                format!("bridge Freeze: {what} of {scope} until {until_ms} ms under header({}, {slot})", &hex::encode(id)[..8])
+            };
+            (vec![(tx.clone(), tx_meta(&label, &tx, &s1, BRIDGE_GAS, f))], info)
+        }
         other => bail!("unknown stage {other}"),
     };
     if let Some(cap) = max_fee_cap() {

@@ -1,0 +1,71 @@
+## 2026-12-21T00:55:28Z burn-baseline
+$ ferrata --seed $W/keys/run022-user/seed.txt --lez-wallet $W/keys/run022-user/lez-wallet --lez-password-file $W/keys/run022-user/lez.pass burn --amount 0.001 --recipient 0x2E7C6Bdd9D5F77DDdbA0Ed1263D6c39687B5D301 --bridge-program $W/out/builder/programs/ferrata_bridge.bin
+Syncing to block 22544. Blocks to sync: 100
+Synced to block 22544 in 1.368905557s
+Syncing to block 22644. Blocks to sync: 100
+Synced to block 22644 in 1.303519446s
+Syncing to block 22744. Blocks to sync: 100
+Synced to block 22744 in 1.321330827s
+Syncing to block 22844. Blocks to sync: 100
+Synced to block 22844 in 1.385291596s
+Syncing to block 22944. Blocks to sync: 100
+Synced to block 22944 in 1.288481106s
+Syncing to block 23044. Blocks to sync: 100
+Synced to block 23044 in 1.304175034s
+Syncing to block 23144. Blocks to sync: 100
+Synced to block 23144 in 1.468323641s
+Syncing to block 23244. Blocks to sync: 100
+Synced to block 23244 in 1.340677727s
+Syncing to block 23344. Blocks to sync: 100
+Synced to block 23344 in 1.354903683s
+Syncing to block 23444. Blocks to sync: 100
+Synced to block 23444 in 1.299973938s
+Syncing to block 23544. Blocks to sync: 100
+Synced to block 23544 in 1.297931899s
+Syncing to block 23644. Blocks to sync: 100
+Synced to block 23644 in 1.378616147s
+Syncing to block 23744. Blocks to sync: 100
+Synced to block 23744 in 1.281159403s
+Syncing to block 23844. Blocks to sync: 100
+Synced to block 23844 in 1.312288929s
+Syncing to block 23944. Blocks to sync: 100
+Synced to block 23944 in 1.333709243s
+Syncing to block 24044. Blocks to sync: 100
+Synced to block 24044 in 1.291756793s
+Syncing to block 24144. Blocks to sync: 100
+Synced to block 24144 in 1.293265204s
+Syncing to block 24244. Blocks to sync: 100
+Synced to block 24244 in 1.316361995s
+Syncing to block 24344. Blocks to sync: 100
+Synced to block 24344 in 1.309680385s
+Syncing to block 24444. Blocks to sync: 100
+Synced to block 24444 in 1.277255983s
+Syncing to block 24544. Blocks to sync: 100
+Synced to block 24544 in 1.370242994s
+Syncing to block 24644. Blocks to sync: 100
+Synced to block 24644 in 1.342004849s
+Syncing to block 24736. Blocks to sync: 92
+Synced to block 24736 in 1.278963104s
+get_block_range 3073..4096: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 512 blocks a call
+get_block_range 3585..4096: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 256 blocks a call
+get_block_range 8705..9728: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 512 blocks a call
+get_block_range 9217..9728: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 256 blocks a call
+get_block_range 12289..13312: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 512 blocks a call
+get_block_range 12801..13312: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 256 blocks a call
+get_block_range 13057..13312: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 128 blocks a call
+get_block_range 13185..13312: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 64 blocks a call
+get_block_range 13185..13248: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 32 blocks a call
+get_block_range 13217..13248: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 16 blocks a call
+get_block_range 13281..13312: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 16 blocks a call
+get_block_range 13281..13296: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 8 blocks a call
+get_block_range 13505..13568: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 32 blocks a call
+get_block_range 13537..13568: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 16 blocks a call
+get_block_range 14113..14240: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 64 blocks a call
+get_block_range 14177..14240: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 32 blocks a call
+get_block_range 14241..14272: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 16 blocks a call
+get_block_range 14257..14272: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 8 blocks a call
+get_block_range 19345..20368: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 512 blocks a call
+get_block_range 20369..20880: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 256 blocks a call
+an earlier burn (counter 0, 1000000000000000 base units of 0x0000000000000000000000000000000000000000 from private /0 to 0x2E7C6Bdd9D5F77DDdbA0Ed1263D6c39687B5D301) is on the zone
+error: eth_getLogs 12365517..12375516: server returned an error response: error code 4444: pruned history unavailable
+## exit 1 at 2026-12-21T00:56:23Z

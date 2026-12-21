@@ -1,0 +1,8 @@
+## 2026-12-21T00:48:42Z lez.sh check config-mb --scope config --mints yes --burns yes
+follow-head: the sequencer replaced its blocks above 23612 (the follower was at 23614, 8802051b4d0945a29cfc959ce69898590035fadd2dc11fc4e9d6d9e580c14f15; head 24728): the follower restored at block 23612 ($W/out/freezes/run/day1-state/ledger/rewind/23612.borsh) follows the new chain
+followed to block 24636 of 24728 (saved)
+Error: $W/out/freezes/run/fetch/proofs/11839200/header.rlp: the record at slot 11839200 binds its block's hash only (0xed1e72ed9cfd6265dbbb8fe929f64fb8d83eab92865737c7ada26677618e6e33): its RLP header is needed (lez-v03/scripts/fetch.py proof)
+
+Caused by:
+    No such file or directory (os error 2)
+## exit 1 at 2026-12-21T00:53:08Z

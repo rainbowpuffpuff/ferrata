@@ -1,0 +1,44 @@
+## 2026-12-21T01:04:52Z status-config-lifted
+$ ferrata --seed $W/keys/run022-user/seed.txt --lez-wallet $W/keys/run022-user/lez-wallet --lez-password-file $W/keys/run022-user/lez.pass status
+vault 0x1f4ee38Caec1e59427137EE36d47540Cb8BE7112: 2 deposits, root 0x0b1dcfb2850c41b266311acff3f32623ad41a5f5679cf43b661688139eac2673, configId 0x1df9bec0cae60359bc4d1e6f293a5704d1ccfc6856c0a92271597aa0650585c5
+  retired false; deposits frozen until 0; releases frozen until 0
+  checkpoints 1; final imported leaf count 2
+  global deposit cap: capacity 1030000000000 value units, refill 11921297 value units/s, available 1030000000000 value units
+  global release cap: capacity 1030000000000 value units, refill 11921297 value units/s, available 1030000000000 value units
+token 0x0000000000000000000000000000000000000000 (ETH): registered true, deposits enabled true, lezUnit 1000000000000
+  [0] 0.001 ETH (1000000000000000 base units, 18 decimals)  mint fee 0 ETH (0 base units, 18 decimals)  relay fee 0.000002 ETH (2000000000000 base units, 18 decimals)  burn fee 0 ETH (0 base units, 18 decimals)  checkpoint fee 0.000001 ETH (1000000000000 base units, 18 decimals)
+  [1] 0.01 ETH (10000000000000000 base units, 18 decimals)  mint fee 0 ETH (0 base units, 18 decimals)  relay fee 0.00002 ETH (20000000000000 base units, 18 decimals)  burn fee 0 ETH (0 base units, 18 decimals)  checkpoint fee 0.00001 ETH (10000000000000 base units, 18 decimals)
+  [2] 0.1 ETH (100000000000000000 base units, 18 decimals)  mint fee 0 ETH (0 base units, 18 decimals)  relay fee 0.0002 ETH (200000000000000 base units, 18 decimals)  burn fee 0 ETH (0 base units, 18 decimals)  checkpoint fee 0.0001 ETH (100000000000000 base units, 18 decimals)
+  deposits frozen until 0; releases frozen until 0; release delay 120 s after a checkpoint
+  deposit cap: capacity 10 ETH (10000000000000000000 base units, 18 decimals), refill 0.000115740740740741 ETH (115740740740741 base units, 18 decimals)/s, available 10 ETH (10000000000000000000 base units, 18 decimals)
+  release cap: capacity 10 ETH (10000000000000000000 base units, 18 decimals), refill 0.000115740740740741 ETH (115740740740741 base units, 18 decimals)/s, available 10 ETH (10000000000000000000 base units, 18 decimals)
+get_block_range 3073..4096: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 512 blocks a call
+get_block_range 3585..4096: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 256 blocks a call
+get_block_range 8705..9728: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 512 blocks a call
+get_block_range 9217..9728: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 256 blocks a call
+get_block_range 12289..13312: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 512 blocks a call
+get_block_range 12801..13312: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 256 blocks a call
+get_block_range 13057..13312: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 128 blocks a call
+get_block_range 13185..13312: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 64 blocks a call
+get_block_range 13185..13248: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 32 blocks a call
+get_block_range 13217..13248: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 16 blocks a call
+get_block_range 13281..13312: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 16 blocks a call
+get_block_range 13281..13296: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 8 blocks a call
+get_block_range 13505..13568: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 32 blocks a call
+get_block_range 13537..13568: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 16 blocks a call
+get_block_range 14113..14240: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 64 blocks a call
+get_block_range 14177..14240: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 32 blocks a call
+get_block_range 14241..14272: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 16 blocks a call
+get_block_range 14257..14272: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 8 blocks a call
+get_block_range 19345..20368: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 512 blocks a call
+get_block_range 20369..20880: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 256 blocks a call
+zone: bridge program ferrata_bridge_lezfee (image 0xb6cafbf73b35965c3ff2af9a285db1e060c11a91858d785ccb56b2ab11d76c3c, this tree's, ADR 0048)
+zone: configuration ready, sunset false; attestation program 0x8757873e914a43cfee870f5057dc0438ba315508ea7d79053bc0cef217c34508, instance 0x5a4db2492f6d5427b5e6687bddb76bb7e4e94a7067e3c142b06b1a957f3aff79
+  freezes of the whole configuration: mints not frozen; burns not frozen; clock 1797803988 (2026-12-20 21:59:48 UTC)
+  freezes of ETH: mints not frozen; burns not frozen; clock 0 (1970-01-01 00:00:00 UTC)
+  gate Gate { now_ms: 1797803988000, mints_until: 0, burns_until: 0, mint: Bucket { capacity: 30000000000, refill_per_second: 347223, level: 29869690000, last_ms: 0 }, burn: Bucket { capacity: 30000000000, refill_per_second: 347223, level: 29994000000, last_ms: 0 } }
+  instance: active true, 27 jobs applied, finalized slot 11839200
+  newest record: header(id, 11839200): Gloas record, bound block hash 0xed1e72ed9cfd6265dbbb8fe929f64fb8d83eab92865737c7ada26677618e6e33
+  newest imported root: root(cid, 2) (1 imports), from header(id, 11825280): Gloas record, bound block hash 0x8422a9f0b103c41982a8646ab78d228149066d0bde36b5dd379476ab29a1ff68
+  burns published: 2
+## exit 0 at 2026-12-21T01:05:02Z

@@ -1,0 +1,2 @@
+utc=2026-12-21T00:49:51Z name=baseline: deposit 0.001 ETH (depositETH, denomination 0, the depositor's next index 2) from=0xF09425813074E8B3d8c8C293eA0C7Bdd94C7317f value=1002000000000000 block=12379692 block_time=1797814188 expected=accepted got=accepted
+0x

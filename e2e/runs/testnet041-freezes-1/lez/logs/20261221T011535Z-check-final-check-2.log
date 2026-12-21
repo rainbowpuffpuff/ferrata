@@ -1,0 +1,44 @@
+## 2026-12-21T01:15:35Z lez.sh check final-check-2 --scope config --mints yes --burns yes --record-slot 11839200
+follow-head: the sequencer replaced its blocks above 24745 (the follower was at 24747, 772d9ff5d59f6d226bd4038993dca4f929022f30133c3c07b670dbaf3adce687; head 24748): the follower restored at block 24734 ($W/out/freezes/run/day1-state/ledger/rewind/24734.borsh) follows the new chain
+{
+  "admit_now": {
+    "config": {
+      "burn": "ok",
+      "burns_until": 0,
+      "mint": "ok",
+      "mints_until": 0,
+      "now_ms": 1797803988000
+    },
+    "token": {
+      "burn": "ok",
+      "burns_until": 0,
+      "mint": "ok",
+      "mints_until": 0,
+      "now_ms": 1797803988000
+    },
+    "token_address": "0x0000000000000000000000000000000000000000"
+  },
+  "burns": true,
+  "config_id": "0x1df9bec0cae60359bc4d1e6f293a5704d1ccfc6856c0a92271597aa0650585c5",
+  "freeze_authority": "HP97hJNBYk5psAhEre222jDwejPivX1hwJAW1oTjRjcn",
+  "freeze_authority_nonce": "4",
+  "gate_after_expected": {
+    "burns_until": 1797825588000,
+    "mints_until": 1797825588000,
+    "now_ms": 1797803988000
+  },
+  "gate_before": {
+    "burns_until": 0,
+    "mints_until": 0,
+    "now_ms": 1797803988000
+  },
+  "lift": false,
+  "mints": true,
+  "record_block_hash": "0xed1e72ed9cfd6265dbbb8fe929f64fb8d83eab92865737c7ada26677618e6e33",
+  "record_slot": 11839200,
+  "record_time_ms": 1797803988000,
+  "scope": "the whole configuration",
+  "token": null,
+  "until_ms": 1797825588000
+}
+## exit 0 at 2026-12-21T01:15:44Z

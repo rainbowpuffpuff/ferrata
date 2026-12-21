@@ -1,0 +1,2 @@
+utc=2026-12-21T00:49:51Z name=baseline: the return leg's release b1 again from=0x727d18759b2F120e228275D00a9690450E896cfD value=0 block=12379692 block_time=1797814188 expected=NullifierAlreadyUsed got=NullifierAlreadyUsed
+Error: server returned an error response: error code 3: execution reverted, data: "0xcad2ae02"

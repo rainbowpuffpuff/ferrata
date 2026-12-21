@@ -1,0 +1,34 @@
+2026-12-21T00:49:51Z	baseline: deposit 0.001 ETH (depositETH, denomination 0, the depositor's next index 2)	0xF09425813074E8B3d8c8C293eA0C7Bdd94C7317f	1002000000000000	12379692	1797814188	accepted	accepted	PASS
+2026-12-21T00:49:51Z	baseline: the return leg's release b1 again	0x727d18759b2F120e228275D00a9690450E896cfD	0	12379692	1797814188	NullifierAlreadyUsed	NullifierAlreadyUsed	PASS
+2026-12-21T00:49:51Z	baseline: the return leg's submitCandidate again	0x727d18759b2F120e228275D00a9690450E896cfD	0	12379692	1797814188	ParentNotFinal	ParentNotFinal	PASS
+2026-12-21T00:49:52Z	baseline: the return leg's finalize again	0x727d18759b2F120e228275D00a9690450E896cfD	0	12379692	1797814188	UnknownCandidate	UnknownCandidate	PASS
+2026-12-21T00:50:04Z	D: a watcher cannot freeze deposits	0x5BA35bC5438b99d2556d9b2e9cFb6E8A4Cb7a916	0	12379693	1797814200	NotFreezeAuthority	NotFreezeAuthority	PASS
+2026-12-21T00:50:04Z	D1 setDepositsFrozen(true) (eth_call first)	0x8751ca0f8CF3168E3e2D56Af3F16a412a4A8Ed23	0	12379693	1797814200	accepted	accepted	PASS
+2026-12-21T00:50:17Z	D2 frozen: deposit 0.001 ETH	0xF09425813074E8B3d8c8C293eA0C7Bdd94C7317f	1002000000000000	12379694	1797814212	DepositsAreFrozen	DepositsAreFrozen	PASS
+2026-12-21T00:50:17Z	D3 setDepositsFrozen(false) (eth_call first)	0x8751ca0f8CF3168E3e2D56Af3F16a412a4A8Ed23	0	12379694	1797814212	accepted	accepted	PASS
+2026-12-21T00:50:29Z	D4 lifted: deposit 0.001 ETH	0xF09425813074E8B3d8c8C293eA0C7Bdd94C7317f	1002000000000000	12379695	1797814224	accepted	accepted	PASS
+2026-12-21T00:50:38Z	R1 setReleasesFrozen(true) (eth_call first)	0x8751ca0f8CF3168E3e2D56Af3F16a412a4A8Ed23	0	12379696	1797814236	accepted	accepted	PASS
+2026-12-21T00:50:53Z	R2 frozen: the return leg's release b1 again	0x727d18759b2F120e228275D00a9690450E896cfD	0	12379697	1797814248	ReleasesAreFrozen	ReleasesAreFrozen	PASS
+2026-12-21T00:50:54Z	R2b frozen: the return leg's release b1 again, sent by anyone else	0xF09425813074E8B3d8c8C293eA0C7Bdd94C7317f	0	12379697	1797814248	ReleasesAreFrozen	ReleasesAreFrozen	PASS
+2026-12-21T00:50:54Z	R3 setReleasesFrozen(false) (eth_call first)	0x8751ca0f8CF3168E3e2D56Af3F16a412a4A8Ed23	0	12379697	1797814248	accepted	accepted	PASS
+2026-12-21T00:51:05Z	R4 lifted: the return leg's release b1 again (past the freeze; refused by its spent nullifier, a later check)	0x727d18759b2F120e228275D00a9690450E896cfD	0	12379698	1797814260	NullifierAlreadyUsed	NullifierAlreadyUsed	PASS
+2026-12-21T00:51:18Z	K1 setCheckpointsFrozen(true) (eth_call first)	0x8751ca0f8CF3168E3e2D56Af3F16a412a4A8Ed23	0	12379699	1797814272	accepted	accepted	PASS
+2026-12-21T00:51:40Z	K2 frozen: the return leg's submitCandidate again	0x727d18759b2F120e228275D00a9690450E896cfD	0	12379701	1797814296	CheckpointsAreFrozen	CheckpointsAreFrozen	PASS
+2026-12-21T00:51:40Z	K2b frozen: the return leg's finalize again	0x727d18759b2F120e228275D00a9690450E896cfD	0	12379701	1797814296	CheckpointsAreFrozen	CheckpointsAreFrozen	PASS
+2026-12-21T00:51:41Z	K3 setCheckpointsFrozen(false) (eth_call first)	0x8751ca0f8CF3168E3e2D56Af3F16a412a4A8Ed23	0	12379701	1797814296	accepted	accepted	PASS
+2026-12-21T00:52:05Z	K4 lifted: the return leg's submitCandidate again (past the freeze; its parent is no longer final)	0x727d18759b2F120e228275D00a9690450E896cfD	0	12379702	1797814320	ParentNotFinal	ParentNotFinal	PASS
+2026-12-21T00:52:05Z	K4b lifted: the return leg's finalize again (past the freeze; no such candidate)	0x727d18759b2F120e228275D00a9690450E896cfD	0	12379702	1797814320	UnknownCandidate	UnknownCandidate	PASS
+2026-12-21T00:52:15Z	TD1 setTokenDepositsFrozen(ETH, true) (eth_call first)	0x8751ca0f8CF3168E3e2D56Af3F16a412a4A8Ed23	0	12379703	1797814332	accepted	accepted	PASS
+2026-12-21T00:52:29Z	TD2 ETH frozen: deposit 0.001 ETH	0xF09425813074E8B3d8c8C293eA0C7Bdd94C7317f	1002000000000000	12379704	1797814344	TokenDepositsAreFrozen	TokenDepositsAreFrozen	PASS
+2026-12-21T00:52:29Z	TD3 setTokenDepositsFrozen(ETH, false) (eth_call first)	0x8751ca0f8CF3168E3e2D56Af3F16a412a4A8Ed23	0	12379704	1797814344	accepted	accepted	PASS
+2026-12-21T00:52:40Z	TD4 lifted: deposit 0.001 ETH	0xF09425813074E8B3d8c8C293eA0C7Bdd94C7317f	1002000000000000	12379705	1797814356	accepted	accepted	PASS
+2026-12-21T00:52:40Z	TR1 setTokenReleasesFrozen(ETH, true) (eth_call first)	0x8751ca0f8CF3168E3e2D56Af3F16a412a4A8Ed23	0	12379705	1797814356	accepted	accepted	PASS
+2026-12-21T00:52:53Z	TR2 ETH frozen: the return leg's release b1 again	0x727d18759b2F120e228275D00a9690450E896cfD	0	12379706	1797814368	TokenReleasesAreFrozen	TokenReleasesAreFrozen	PASS
+2026-12-21T00:52:54Z	TR3 setTokenReleasesFrozen(ETH, false) (eth_call first)	0x8751ca0f8CF3168E3e2D56Af3F16a412a4A8Ed23	0	12379706	1797814368	accepted	accepted	PASS
+2026-12-21T00:53:05Z	TR4 lifted: the return leg's release b1 again (past the freeze; its spent nullifier)	0x727d18759b2F120e228275D00a9690450E896cfD	0	12379707	1797814380	NullifierAlreadyUsed	NullifierAlreadyUsed	PASS
+2026-12-21T00:53:14Z	P: anyone else cannot pause	0xF09425813074E8B3d8c8C293eA0C7Bdd94C7317f	0	12379708	1797814392	NotWatcher	NotWatcher	PASS
+2026-12-21T00:53:14Z	P1 pauseCheckpoints() by watcher 1 (eth_call first)	0x5BA35bC5438b99d2556d9b2e9cFb6E8A4Cb7a916	0	12379708	1797814392	accepted	accepted	PASS
+2026-12-21T00:53:29Z	P2 paused: the return leg's submitCandidate again	0x727d18759b2F120e228275D00a9690450E896cfD	0	12379709	1797814404	CheckpointsAreFrozen	CheckpointsAreFrozen	PASS
+2026-12-21T00:53:29Z	P2b paused: a watcher cannot lift its pause	0x5BA35bC5438b99d2556d9b2e9cFb6E8A4Cb7a916	0	12379709	1797814404	NotFreezeAuthority	NotFreezeAuthority	PASS
+2026-12-21T00:53:30Z	P3 setCheckpointsFrozen(false): the freeze authority lifts the pause (eth_call first)	0x8751ca0f8CF3168E3e2D56Af3F16a412a4A8Ed23	0	12379709	1797814404	accepted	accepted	PASS
+2026-12-21T00:53:41Z	P4 lifted: the return leg's submitCandidate again (past the pause; its parent is no longer final)	0x727d18759b2F120e228275D00a9690450E896cfD	0	12379710	1797814416	ParentNotFinal	ParentNotFinal	PASS

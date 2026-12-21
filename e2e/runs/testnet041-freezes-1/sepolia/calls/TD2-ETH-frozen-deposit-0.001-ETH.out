@@ -1,0 +1,2 @@
+utc=2026-12-21T00:52:29Z name=TD2 ETH frozen: deposit 0.001 ETH from=0xF09425813074E8B3d8c8C293eA0C7Bdd94C7317f value=1002000000000000 block=12379704 block_time=1797814344 expected=TokenDepositsAreFrozen got=TokenDepositsAreFrozen
+Error: server returned an error response: error code 3: execution reverted, data: "0xb6c684dd"

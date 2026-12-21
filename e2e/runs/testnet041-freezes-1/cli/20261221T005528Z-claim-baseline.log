@@ -1,0 +1,5 @@
+## 2026-12-21T00:55:28Z claim-baseline
+$ ferrata --seed $W/keys/run022-user/seed.txt --lez-wallet $W/keys/run022-user/lez-wallet --lez-password-file $W/keys/run022-user/lez.pass claim --leaf 0 --no-delay --bridge-program $W/out/builder/programs/ferrata_bridge.bin
+error: the network's gas-drop relayer (https://testnet.lez.logos.co/relayer/gas-drop) could not be read: try again, or pay the LEZ fee from your own private account (--no-gas-drop; the dry run's fee payer line says what that reveals): GET https://testnet.lez.logos.co/relayer/gas-drop: 405 Method Not Allowed: Used HTTP Method is not allowed. POST is required
+
+## exit 1 at 2026-12-21T00:55:28Z
