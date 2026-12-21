@@ -21,10 +21,11 @@
 # CI_RT_OUT: steps.tsv, user/ and recipient/ (each command and what it printed), lez/ (the operator's steps, the
 # relayer's lines, every zone transaction), rehearsal.json.
 set -uo pipefail
+: "${FERRATA_HOME:=$(getent passwd "$(id -un)" | cut -d: -f6)}"   # the real home (env.sh points HOME elsewhere)
 REPO="$CI_RT_REPO"
 stop_early() { echo "rehearse-inbound hook: $*" >&2; exit 1; }
 GUEST="${REHEARSE_GASDROP_GUEST:?REHEARSE_GASDROP_GUEST: the ELF of gasdrop_31}"
-KEYROOT="${REHEARSE_KEYS:?REHEARSE_KEYS: a fresh directory under /home/q/ferrata-testnet041/keys for the keys of the relayer}"
+KEYROOT="${REHEARSE_KEYS:?REHEARSE_KEYS: a fresh directory under $FERRATA_HOME/ferrata-testnet041/keys for the keys of the relayer}"
 [ ! -e "$KEYROOT" ] || stop_early "$KEYROOT exists: name a fresh one"
 DROP="${REHEARSE_DROP_AMOUNT:-50000000}"
 R0VM="${RISC0_SERVER_PATH:-$(command -v r0vm)}"

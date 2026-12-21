@@ -20,11 +20,11 @@
 #   FERRATA_SEQUENCER          the LEZ sequencer (default the public testnet, https://testnet.lez.logos.co); one not
 #                              on this machine needs FERRATA_TESTNET_SEND=yes for `fund` (the only command that sends)
 #   FERRATA_ETH_RPC, FERRATA_VAULT, FERRATA_FROM_BLOCK, FERRATA_BRIDGE_ACCOUNT    as the `ferrata` tool takes them
-#   GASDROP_KEYS               default /home/q/ferrata-testnet041/keys/gasdrop
-#   GASDROP_HOME               default /home/q/ferrata-testnet041/gasdrop (inbox/, state/, lez/: its LEZ wallet)
+#   GASDROP_KEYS               default ~/ferrata-testnet041/keys/gasdrop
+#   GASDROP_HOME               default ~/ferrata-testnet041/gasdrop (inbox/, state/, lez/: its LEZ wallet)
 #   GASDROP_BIN                the directory holding ferrata, ferrata-relayer and seqnet-fund (LEZ v0.4.1 builds)
 #   GASDROP_GUEST              the gas-drop guest, gasdrop_31 (image id 0xce3ad533...8125, which `ferrata` pins;
-#                              docs/image-ids.md); default /home/q/ferrata-v041/stage041/art/gasdrop.bin
+#                              docs/image-ids.md); default ~/ferrata-v041/stage041/art/gasdrop.bin
 #   GASDROP_AMOUNT             native LEZ per drop (default 50000000: a claim's, a transfer's and a burn's fees at
 #                              the testnet's fee reserve of up to 10.4 M each, with room)
 #   GASDROP_DROP_WAIT          seconds a credit may stay unapplied before it is sent again (default 2400: the testnet
@@ -33,11 +33,12 @@
 #   GASDROP_POLL               seconds between the relayer's rounds (default 60: each round with a job reads the
 #                              zone's whole history, about one request per 100 blocks)
 set -euo pipefail
-W=/home/q/ferrata-testnet041
+: "${FERRATA_HOME:=$(getent passwd "$(id -un)" | cut -d: -f6)}"   # the real home (env.sh points HOME elsewhere)
+W=$FERRATA_HOME/ferrata-testnet041
 KEYS="${GASDROP_KEYS:-$W/keys/gasdrop}"
 HOME_D="${GASDROP_HOME:-$W/gasdrop}"
 BIN="${GASDROP_BIN:?GASDROP_BIN: the directory holding ferrata, ferrata-relayer and seqnet-fund}"
-GUEST="${GASDROP_GUEST:-/home/q/ferrata-v041/stage041/art/gasdrop.bin}"
+GUEST="${GASDROP_GUEST:-$FERRATA_HOME/ferrata-v041/stage041/art/gasdrop.bin}"
 SEQ="${FERRATA_SEQUENCER:-https://testnet.lez.logos.co}"
 AMOUNT_PER_DROP="${GASDROP_AMOUNT:-50000000}"
 GUEST_ID=0xce3ad533d2c72b38c9779f1c692dd784e3fd754612808696e1362da49c7f8125

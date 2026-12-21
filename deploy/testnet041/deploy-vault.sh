@@ -11,16 +11,17 @@
 #                                             vault's address was computed from
 #
 # The key: keys/sepolia/deployer and keys/sepolia/deployer.pass under FERRATA_KEYS_DIR (default
-# /home/q/ferrata-testnet041/keys), given to forge as ETH_KEYSTORE and ETH_PASSWORD (paths; forge reads them itself).
+# ~/ferrata-testnet041/keys), given to forge as ETH_KEYSTORE and ETH_PASSWORD (paths; forge reads them itself).
 # Roles from the params' _vault and the run's inputs (deploy/testnet041/inputs.json): freeze authority, two watchers.
 # Windows: deploy.sh's testnet defaults (rule (A)'s deltaFloor 3 h 01 min, revoke window 1 day, max freeze 30 days,
 # min release delay 0, release delay 120 s); FERRATA_DELTA overrides deltaFloor. Gas: eip8037's rule, margin 125 %.
 # OUT receives deploy.txt (deploy.sh's output), the record, the network journal and summary.json (addresses, gas).
 set -euo pipefail
+: "${FERRATA_HOME:=$(getent passwd "$(id -un)" | cut -d: -f6)}"   # the real home (env.sh points HOME elsewhere)
 here="$(cd "$(dirname "$0")" && pwd)"; root="$(cd "$here/../.." && pwd)"
 [ $# = 4 ] || { echo "usage: deploy-vault.sh fork|sepolia RPC PARAMS OUT" >&2; exit 2; }
 what=$1; rpc=$2; params="$(cd "$(dirname "$3")" && pwd)/$(basename "$3")"; mkdir -p "$4"; out="$(cd "$4" && pwd)"
-keys="${FERRATA_KEYS_DIR:-/home/q/ferrata-testnet041/keys}/sepolia"
+keys="${FERRATA_KEYS_DIR:-$FERRATA_HOME/ferrata-testnet041/keys}/sepolia"
 inputs="$here/inputs.json"
 for t in cast forge jq python3; do command -v "$t" > /dev/null || { echo "no $t on PATH" >&2; exit 1; }; done
 [ -f "$keys/deployer" ] && [ -f "$keys/deployer.pass" ] || { echo "no deployer key under $keys" >&2; exit 1; }

@@ -1,20 +1,23 @@
 # Ferrata on the public LEZ testnet (v0.4.1): re-check the run yourself
 
-The run has three records:
+The run has four records:
 
-- `e2e/runs/testnet041-1/`: the attestation instance (run-021).
+- `e2e/runs/testnet041-1/`: the attestation instance (run-021), the Sepolia light client on LEZ.
 - `e2e/runs/testnet041-bridge-1/`: the bridge's inbound leg, the transfer and the burns (run-022).
 - `e2e/runs/testnet041-probes-1/`: the attack probes sent to the public deployment.
+- `e2e/runs/testnet041-return-1/`: the return leg under rule (A): checkpoint candidate, wait, beacon, Echo, support,
+  finalisation and both releases on Sepolia, with no trusted signer (its README has every step and refusal).
 
-One command re-checks all three from public endpoints only. It needs no key and sends no transaction:
+One command re-checks all four from public endpoints only. It needs no key and sends no transaction:
 
 ```sh
 python3 -I scripts/verify-testnet041.py e2e/runs/testnet041-1 e2e/runs/testnet041-bridge-1 \
-    e2e/runs/testnet041-probes-1 --expect-delta 39660 --binaries DIR
+    e2e/runs/testnet041-probes-1 e2e/runs/testnet041-return-1 --expect-delta 39660 --binaries DIR
     # DIR holds ferrata_lez.bin and ferrata_bridge.bin (optional, see below)
 ```
 
-The results of 2026-12-19 are under [Results](#results-2026-12-19) below.
+The latest results are under [Results (2026-12-21)](#results-2026-12-21): all 16 checks pass. The first results,
+from before the return leg ran, are under [Results (2026-12-19)](#results-2026-12-19).
 
 - It reads the LEZ testnet RPC (`https://testnet.lez.logos.co`), three Sepolia RPCs and three Sepolia beacon APIs
   (the first three of each in `scripts/pubnet-endpoints.json`), and the Logos Blockchain explorer. Each can be
@@ -58,8 +61,11 @@ way).
 
 ```sh
 python3 -I scripts/leakscan-testnet041.py e2e/runs/testnet041-1 e2e/runs/testnet041-bridge-1 \
-    [--keys KEYS_DIR --day1 ferrata-day1]...
+    e2e/runs/testnet041-probes-1 e2e/runs/testnet041-return-1 [--keys KEYS_DIR --day1 ferrata-day1]...
 ```
+
+The vault's logs come from `eth_getLogs`, trying each Sepolia endpoint in turn (some public ones have pruned old
+logs). If none serves them, they come from the receipts of the record's transactions, and the output says so.
 
 It collects every public byte of the run: the LEZ transactions of the run's accounts and programs, their blocks
 (which are what the Logos Blockchain inscribes), and the Sepolia transactions and vault logs. Then it looks for links.
@@ -97,6 +103,45 @@ one probe at a time, because each is signed at the payer's next nonce. The retur
 
 Both attestation probes were sent on 2026-12-19, and both were refused. The record is
 `e2e/runs/testnet041-probes-1/` (see [Results](#results-2026-12-19)).
+
+## Results (2026-12-21)
+
+The one command above was run at 00:40Z on 2026-12-21 (it ended at 00:42:51Z), against the four records as committed on branch testnet-041,
+with `--binaries` (the reproducible `ferrata_lez.bin` and `ferrata_bridge.bin`) and `--l1-max 12`. It sent no
+transaction and made at most 2 requests a second to each host (199 to the LEZ RPC, 126 to Sepolia RPCs, 41 to beacon
+APIs, 12 to the explorer). Result: **16 checks, 16 PASS, 0 FAIL, 0 PENDING, 0 SKIP** (exit 0).
+
+| check | result | what it found |
+|---|---|---|
+| `network` | PASS | Zone `52a0e231…`, channel `04…04`, privacy circuit `d56f31b3…`: LEZ v0.4.1's. Head at block 24,721. |
+| `program` | PASS | `A7KT5gkK…`: immutable, image `2a01b42b…e4c2`; its 608,760-byte ELF rebuilds to the reference binary |
+| `bridge-program` | PASS | `4673TYrr…`: immutable, image `b6cafbf7…6c3c`; its 613,828-byte ELF rebuilds to the reference binary |
+| `recorded-txs` | PASS | 75 recorded LEZ transactions, each at its block with its outcome and signers (the probes' failed receipts included) |
+| `config` | PASS | Instance `5a4db249…` is active and has applied 27 updates; its id was recomputed from its configuration and checkpoint. The store's finalized slot is 11,839,200. |
+| `checkpoint` | PASS | Block `7862f04d…` at slot 11,824,448 is canonical and finalized at three beacon APIs |
+| `updates` | PASS | Blocks 22,180 to 24,721: Init 1, Open 27, Finish 26, Adopt 1, all applied; counter 27 = 1 (Init) + 26 Finishes |
+| `roots` | PASS | Each of the 26 finalized roots equals a public beacon API's canonical root |
+| `attestation` | PASS | The Attest (block 22,233) proves vault `0x19499061…` slots 0 and 1 against the state root of Sepolia block 12,365,129, read from two RPCs |
+| `vault` | PASS | `0x1f4ee38C…7112`: rule (A), `deltaFloor` 39,660 s, n_min 4, t_min 3, turn 900 s; `lezConfigId` recomputed; RISC Zero Groth16 3.1.0 behind its stop |
+| `deposits` | PASS | 0.01 ETH (leaf 0, block 12,365,539) and 100 TUSD (leaf 1, block 12,365,543) |
+| `bridge-lez` | PASS | 100 LEZ transactions named by the records read again, 10 of them to the bridge program, all applied; 63 nullifiers, each spent exactly once in blocks 22,180 to 24,721 |
+| `seals` | PASS | 4 seals of 260 bytes each (checkpoint candidate, finalisation, release b1, release b2) pass the vault's verifier `0xb92327a7…528a` by `eth_call`, each equal to the seal in its Sepolia transaction (`0x29d0c607…`, `0xcaf9cc28…`, `0x4cd96857…`, `0xd2dc41db…`). A changed seal is refused each time. |
+| `releases` | PASS | CandidateSubmitted (block 12,370,068); Release of 0.001 ETH in blocks 12,373,807 and 12,373,808, both nullifiers spent on the vault |
+| `finality` | PASS | 175 of 175 recorded transaction mentions are in Finalized blocks, with the recorded hashes |
+| `l1-inscription` | PASS | 12 of the run's LEZ blocks checked (`--l1-max 12`): each is inscribed byte for byte in channel `04…04` of the Logos Blockchain |
+
+**Leak scan**, run at 00:43Z on 2026-12-21 over the four records with `--keys` for run-021's keys: **CLEAN**.
+
+- It kept 126 LEZ transactions of the run's accounts and programs (blocks 22,130 to 24,724), 22 Sepolia transactions
+  and 30 vault logs (from `eth_getLogs`).
+- Sides: 2 deposits, 6 claim-side transactions, 3 burn-side transactions, 2 releases. It compared 36 pairs, deposit
+  to claim and burn to release, and found 0 links.
+- None of run-021's 10 keys is in the 274 public files.
+
+Also checked on 2026-12-21, outside the scan: `ferrata-day1 secrets-check` for each of the 10 key folders of the run
+and its rehearsals that hold LEZ keys, against the scan's 274 public files and each of the four records (50 runs):
+none holds a key. The BIP-39 shape check finds no 12-word run in the four records.
+`scripts/scrub_records.py --check-only`: none of the four records names the machine that made it.
 
 ## Results (2026-12-19)
 

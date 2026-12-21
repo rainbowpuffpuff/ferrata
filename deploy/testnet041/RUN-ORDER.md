@@ -24,13 +24,13 @@ transaction, its block and a way to re-check it without an explorer are in `e2e/
   can be a block apart ("block range extends beyond current head"); the call simply works when made again. Run 022's
   `claims.sh` repeats a step only when it failed this way before any `gas drop:` or `sent:` line.
 
-Paths: `W=/home/q/ferrata-testnet041`, `WT=/home/q/ferrata-v041/wt-testnet041-sepolia` (this branch),
+Paths: `W=~/ferrata-testnet041`, `WT=~/ferrata-v041/wt-testnet041-sepolia` (this branch),
 `K=$W/keys/sepolia`, `BIN=$W/tmp/run022/bin` (this branch's builds: `out/run022/raw/bin.sha256`. They include
 testnet-041's block-range reading (without it a history read can fail at the testnet's 10 MiB cap), its
 `FERRATA_DAY1_MAX_FEE_CAP`, the paced wallet sync below and the replaced-block rewind above. Build again after any
 later merge), `BRIDGE_BIN` = the bridge program's binary `ferrata_bridge.bin`, image id `0xb6cafbf7…6c3c`.
 `SEPOLIA_RPC=https://rpc.sepolia.ethpandaops.io`.
-Every tool runs with `. /home/q/ferrata-v041/env.sh`: `ferrata-day1`'s follower executes programs with r0vm 3.1.0
+Every tool runs with `. ~/ferrata-v041/env.sh`: `ferrata-day1`'s follower executes programs with r0vm 3.1.0
 (`RISC0_SERVER_PATH`) as it replays. Without it, it stops at the first transaction ("Failed to execute program: No
 such file or directory").
 
@@ -66,8 +66,8 @@ the channel's creation configuration (its 4 keys in order, threshold 3, `configT
 threshold, its `config_tip_hash`), never the 4 keys with the live tip. The run took the creation set
 (out/run022/NEEDS-OWNER.md §1): the live set's fifth key has not posted since 17 Dec, so rule (A) refused every tip
 under it. (deltaFloor is not an input here: the default 3 h 01 min, or `FERRATA_DELTA=39660` (11 h 01 min) set for S2b and S3 if the owner takes the derived value; configId does not bind it, `vault/script/DeployVault.s.sol:202`) | `python3 -I deploy/testnet041/make-params.py --inputs deploy/testnet041/inputs.json --crown-driver $BIN/crown-driver --out-dir <DIR>` | S1 |
-| S2b | Rehearse the final params on a fork (about 20 s; no signature valid on Sepolia: chain id 31337) | `anvil --fork-url $SEPOLIA_RPC --chain-id 31337 --port 18645 --host 127.0.0.1` (tmux), then `( . /home/q/ferrata-v041/env.sh; deploy/testnet041/deploy-vault.sh fork http://127.0.0.1:18645 <DIR>/params-A.json <DIR>/fork )`; check `<DIR>/fork/summary.json` (8 steps, exit 0, the five addresses below); then move `vault/deployments/testnet041-A-fork*.json` into `<DIR>/fork/` | S2 |
-| S3 | Deploy (8 transactions: Groth16 verifier, emergency stop, registry, vault, test token, renounce, register ETH, register TUSD). The script refuses any placeholder, any chain but 11155111 and a deployer nonce other than 0 | `( . /home/q/ferrata-v041/env.sh; FERRATA_SEPOLIA_SEND=yes deploy/testnet041/deploy-vault.sh sepolia $SEPOLIA_RPC <DIR>/params-A.json <OUT> )` | S0, S2b |
+| S2b | Rehearse the final params on a fork (about 20 s; no signature valid on Sepolia: chain id 31337) | `anvil --fork-url $SEPOLIA_RPC --chain-id 31337 --port 18645 --host 127.0.0.1` (tmux), then `( . ~/ferrata-v041/env.sh; deploy/testnet041/deploy-vault.sh fork http://127.0.0.1:18645 <DIR>/params-A.json <DIR>/fork )`; check `<DIR>/fork/summary.json` (8 steps, exit 0, the five addresses below); then move `vault/deployments/testnet041-A-fork*.json` into `<DIR>/fork/` | S2 |
+| S3 | Deploy (8 transactions: Groth16 verifier, emergency stop, registry, vault, test token, renounce, register ETH, register TUSD). The script refuses any placeholder, any chain but 11155111 and a deployer nonce other than 0 | `( . ~/ferrata-v041/env.sh; FERRATA_SEPOLIA_SEND=yes deploy/testnet041/deploy-vault.sh sepolia $SEPOLIA_RPC <DIR>/params-A.json <OUT> )` | S0, S2b |
 | S4 | Fund the other roles from the deployer: depositor 0.03, relayer 0.02, each watcher 0.01, freeze authority 0.01 | `cast send --keystore $K/deployer --password-file $K/deployer.pass --rpc-url $SEPOLIA_RPC <addr> --value 0.03ether` (one per role) | S3 |
 
 Expected addresses (the fork rehearsal, deployer nonces 0 to 4): verifier `0x119e2a7f1a1be7656ae07D86e6423C74618BaFa3`,

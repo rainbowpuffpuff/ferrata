@@ -249,6 +249,7 @@ stage_build() {
   if [ -f "$art_keys/$art.key" ] \
        && python3 -I "$REPO/scripts/ci/artifact_cache.py" restore "$art" "$art_file" 2>&1 | tee -a "$STEP_LOG"; then
     rm -rf "$FERRATA_LIVE_TMP/bin" "$FERRATA_LIVE_TMP/xdg-cache" "$messages" "$REPO/lez/target/riscv-guest"
+    mkdir -p "$FERRATA_LIVE_TMP"   # a fresh runner has no scratch folder yet, and tar -C needs it (failed 17-20 Dec)
     tar -xf "$art_file" -C "$REPO" --strip-components=1 --wildcards 'repo/*'
     tar -xf "$art_file" -C "$FERRATA_LIVE_TMP" --strip-components=1 --wildcards 'live/*'
     ( cd "$BESIDE" && sha256sum -c --quiet "$FERRATA_LIVE_TMP/build-artifacts.sha256" ) >> "$STEP_LOG" 2>&1 \

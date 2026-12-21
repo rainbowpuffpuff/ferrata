@@ -1512,12 +1512,14 @@ def c_seals(v: Verifier):
                 for i, x in enumerate(o):
                     walk(x, f"{path}[{i}]")
         walk(j)
-    # the return leg's record keeps each proof's seal and journal as files: proofs/<name>/seal.hex, journal.hex
+    # the return leg's record keeps each proof's seal and journal as files: proofs/<name>/seal.hex, journal.hex (the
+    # checkpoints) and proofs/release/<burn>.seal.hex, <burn>.journal.hex (the releases)
     for d in v.rec.dirs:
-        for sp in sorted(d.rglob("seal.hex")):
-            jp = sp.with_name("journal.hex")
+        for sp in sorted(d.rglob("*seal.hex")):
+            jp = sp.with_name(sp.name[:-len("seal.hex")] + "journal.hex")
             if jp.is_file():
-                pairs.append((str(sp.parent.relative_to(d.parent)),
+                pre = sp.name[:-len(".seal.hex")] if sp.name != "seal.hex" else ""
+                pairs.append((str(sp.parent.relative_to(d.parent)) + (f"/{pre}" if pre else ""),
                               {"seal": "0x" + sp.read_text().strip().removeprefix("0x"),
                                "journal": "0x" + jp.read_text().strip().removeprefix("0x")}))
     if not pairs:
@@ -1527,7 +1529,8 @@ def c_seals(v: Verifier):
     for h, (rc, tx) in sent.items():
         inp = unhex(tx.get("input", "0x"))
         if len(inp) > 4 + 96:
-            for k in range(0, 6):
+            # every head word: a static struct argument (the Checkpoint) puts the seal's offset far down the head
+            for k in range(0, min(64, (len(inp) - 4) // 32)):
                 try:
                     s = abi_bytes_arg(inp, k)
                 except (ValueError, IndexError):

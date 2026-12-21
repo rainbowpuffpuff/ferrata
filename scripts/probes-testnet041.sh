@@ -24,7 +24,7 @@
 # test on the public instance (an Open of a fabricated chain, a forged committee, forged participation, forged
 # finality), an on-chain replayed claim and an on-chain burn beyond holdings.
 # The return leg's probes (rule A, Sepolia, eth_call only: 0 gas) are the rulea lane's:
-#   /home/q/ferrata-testnet041/out/rulea/bin/probes-public.sh (and probes-anvil.sh for its fork rehearsal).
+#   ~/ferrata-testnet041/out/rulea/bin/probes-public.sh (and probes-anvil.sh for its fork rehearsal).
 #
 # Environment: FERRATA_DAY1_KEYS (run-021's keys: payer.key pays the probes, used only through ferrata-day1 sign and
 # inspect, as day1.sh uses it; program/ and instance.json name the instance), PROBES_DAY1 (a ferrata-day1 with the probe
@@ -39,6 +39,7 @@
 # Rehearsed: `sign` of both probes against a local v0.4.1 zone with an unfunded throwaway payer (nothing sent). Sent on
 # the public testnet by the verify lane (wave 4, the coordinator's authorization): e2e/runs/testnet041-probes-1/.
 set -euo pipefail
+: "${FERRATA_HOME:=$(getent passwd "$(id -un)" | cut -d: -f6)}"   # the real home (env.sh points HOME elsewhere)
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; REPO="$(cd "$HERE/.." && pwd)"
 URL="${URL:-https://testnet.lez.logos.co}"
 UA="curl/8"
@@ -79,7 +80,7 @@ EOF
 }
 
 rehearse() {
-  local R=/home/q/ferrata-testnet041/out/verify/bin/redteam-rehearse.sh
+  local R=$FERRATA_HOME/ferrata-testnet041/out/verify/bin/redteam-rehearse.sh
   [ -x "$R" ] || die "no $R"
   bash "$R" redteam_lc-36ad1ef41d9c4d0b redteam_attest-d49b9cf6602b5de8 captured_committee_exposure-50d8ef154ce7fff9 \
     bridge_refusals-9623da86aaa412e9 bridge_burn-af0d56cc7a827728 redteam_bridge-9160f1dfceda2af1
