@@ -406,12 +406,20 @@ class Eth:
         return http(url, {"jsonrpc": "2.0", "id": 1, "method": method, "params": params}, tries=3).get("result")
 
     def first(self, method, *params):
-        last = None
+        """The first answer that is not null. A null (an endpoint that does not know a transaction or receipt, such as
+        one that pruned old receipts) moves on to the next endpoint; null only if every endpoint that answered says so."""
+        last, null_from = None, None
         for u in self.urls:
             try:
-                return self._one(u, method, list(params)), u
+                got = self._one(u, method, list(params))
             except Unavailable as e:
                 last = e
+                continue
+            if got is not None:
+                return got, u
+            null_from = null_from or u
+        if null_from:
+            return None, null_from
         raise Unavailable(f"{method}: no Sepolia endpoint answered ({last})")
 
     def agreed(self, method, *params, need: int = 2):
@@ -1367,10 +1375,18 @@ def sepolia_txs(v: Verifier) -> dict:
     eth = v.sepolia()
     out = {}
     # a record whose transactions.tsv has a `chain` column lists its Sepolia transactions there: look up only those
-    rows = [ln.split("\t") for d in v.rec.dirs if (d / "transactions.tsv").is_file()
-            for ln in (d / "transactions.tsv").read_text().splitlines()]
-    listed = [r[3].lower().removeprefix("0x") for r in rows if len(r) > 3 and r[0] == "sepolia"
-              and re.fullmatch(r"0x[0-9a-fA-F]{64}", r[3])]
+    listed = []
+    for d in v.rec.dirs:
+        if not (d / "transactions.tsv").is_file():
+            continue
+        rows = [ln.split("\t") for ln in (d / "transactions.tsv").read_text().splitlines()]
+        if rows and rows[0] and rows[0][0] == "chain":
+            listed += [r[3].lower().removeprefix("0x") for r in rows if len(r) > 3 and r[0] == "sepolia"
+                       and re.fullmatch(r"0x[0-9a-fA-F]{64}", r[3])]
+        else:
+            # the return leg's driver lists Sepolia transactions only: time, step, hash, block, time, gas, status
+            listed += [r[2].lower().removeprefix("0x") for r in rows if len(r) > 2
+                       and re.fullmatch(r"0x[0-9a-fA-F]{64}", r[2])]
     if listed:
         hs = list(dict.fromkeys(listed))
     else:
@@ -1496,6 +1512,14 @@ def c_seals(v: Verifier):
                 for i, x in enumerate(o):
                     walk(x, f"{path}[{i}]")
         walk(j)
+    # the return leg's record keeps each proof's seal and journal as files: proofs/<name>/seal.hex, journal.hex
+    for d in v.rec.dirs:
+        for sp in sorted(d.rglob("seal.hex")):
+            jp = sp.with_name("journal.hex")
+            if jp.is_file():
+                pairs.append((str(sp.parent.relative_to(d.parent)),
+                              {"seal": "0x" + sp.read_text().strip().removeprefix("0x"),
+                               "journal": "0x" + jp.read_text().strip().removeprefix("0x")}))
     if not pairs:
         raise Pending("the record holds no seal and journal yet (the return leg's checkpoint and releases)")
     sent = sepolia_txs(v)

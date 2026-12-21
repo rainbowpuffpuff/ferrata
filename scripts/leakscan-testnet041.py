@@ -112,6 +112,7 @@ class Scan:
         self.findings = []
         self.unrun = []
         self.data = {"records": [str(d) for d in rec.dirs], "links": [], "secrets": [], "notes": []}
+        self.eth_txs, self.vault_logs = {}, []   # set by collect_eth; empty if it could not run
 
     def say(self, s=""):
         print(s)
@@ -182,14 +183,33 @@ class Scan:
             lo, hi = blocks[0], blocks[-1]
             eth = self.v.sepolia()
             step = 2000
-            for s in range(lo, hi + 1, step):
-                got, _u = eth.first("eth_getLogs", {"address": self.vault, "fromBlock": hex(s),
-                                                    "toBlock": hex(min(hi, s + step - 1))})
-                logs += got or []
+            source = "eth_getLogs over their blocks"
+            try:
+                for s in range(lo, hi + 1, step):
+                    q = {"address": self.vault, "fromBlock": hex(s), "toBlock": hex(min(hi, s + step - 1))}
+                    got, errs = None, []
+                    for u in eth.urls:   # an endpoint that pruned old logs answers with an error: try the next one
+                        try:
+                            got = eth._one(u, "eth_getLogs", [q])
+                            break
+                        except (VT.Unavailable, VT.Answer) as e:
+                            errs.append(f"{u}: {str(e)[:80]}")
+                    if got is None:
+                        raise VT.Unavailable("eth_getLogs: " + "; ".join(errs))
+                    logs += got
+            except VT.Unavailable as e:
+                # no endpoint serves the vault's old logs: take them from the receipts of the record's transactions
+                # (every transaction to this vault in the run is in the record; a log of anyone else's would be missed)
+                logs = [lg for rc, _tx in txs.values() for lg in rc.get("logs", [])
+                        if (lg.get("address") or "").lower() == self.vault]
+                source = f"the record's receipts (no endpoint served eth_getLogs: {str(e)[:160]})"
+                self.data["notes"].append(f"vault logs from {source}")
             (self.pub / "eth" / "vault-logs.json").write_text(json.dumps(logs, sort_keys=True))
+        else:
+            source = "none"
         self.eth_txs, self.vault_logs = txs, logs
         self.say(f"Sepolia: {len(txs)} transactions named by the record read; {len(logs)} logs of the vault "
-                 f"{self.vault or '(none named)'} over their blocks")
+                 f"{self.vault or '(none named)'}, from {source}")
 
     # -- 2. links --
     def allow_list(self) -> set:

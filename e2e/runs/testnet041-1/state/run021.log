@@ -275,3 +275,139 @@ verify: 15 of 15 checks match
 daemon: stopped
 == 2026-12-19T00:10:18Z daemon session: applied (1264 s; manifest rows 7 -> 11)
 == 2026-12-19T00:10:18Z run-021 session-end slot-1: exit 0; result, finalized slot, transactions, applied, debit: applied 11825280 4 4 103563880
+{"record": "~/ferrata-v041/wt-testnet041/e2e/runs/testnet041-1", "stages": 3, "sessions": 2, "finality": {"not final yet": 17}, "scrubbed_files": 5}
+== 2026-12-19T00:10:18Z run-021 record ~/ferrata-v041/wt-testnet041/e2e/runs/testnet041-1 (scrubbed, checked: scrub.txt)
+== 2026-12-19T01:49:14Z run-021 balances payer 483031200, daemon key 1206147608
+== 2026-12-19T01:49:14Z run-021 session-start slot-2 (at most 80 min)
+== 2026-12-19T01:49:14Z starting the updater daemon (detached): STATE/daemon, /health on 127.0.0.1:19521
+daemon: stopped
+== 2026-12-19T02:03:56Z daemon session: applied (882 s; manifest rows 11 -> 14)
+== 2026-12-19T02:03:56Z run-021 session-end slot-2: exit 0; result, finalized slot, transactions, applied, debit: applied 11825280 3 3 79901936
+{"record": "~/ferrata-v041/wt-testnet041/e2e/runs/testnet041-1", "stages": 3, "sessions": 3, "finality": {"not final yet": 21}, "scrubbed_files": 5}
+== 2026-12-19T02:03:57Z run-021 record ~/ferrata-v041/wt-testnet041/e2e/runs/testnet041-1 (scrubbed, checked: scrub.txt)
+== 2026-12-19T03:49:14Z run-021 balances payer 483031200, daemon key 1126245672
+== 2026-12-19T03:49:14Z run-021 session-start slot-3 (at most 80 min)
+== 2026-12-19T03:49:14Z starting the updater daemon (detached): STATE/daemon, /health on 127.0.0.1:19521
+daemon: stopped
+== 2026-12-19T04:07:48Z daemon session: applied (1114 s; manifest rows 14 -> 16)
+== 2026-12-19T04:07:48Z run-021 session-end slot-3: exit 0; result, finalized slot, transactions, applied, debit: applied 11825920 2 2 56240600
+{"record": "~/ferrata-v041/wt-testnet041/e2e/runs/testnet041-1", "stages": 3, "sessions": 4, "finality": {"not final yet": 24}, "scrubbed_files": 5}
+== 2026-12-19T04:07:49Z run-021 record ~/ferrata-v041/wt-testnet041/e2e/runs/testnet041-1 (scrubbed, checked: scrub.txt)
+== 2026-12-19T05:49:14Z run-021 balances payer 483031200, daemon key 1070005072
+== 2026-12-19T05:49:14Z run-021 session-start slot-4 (at most 80 min)
+== 2026-12-19T05:49:14Z starting the updater daemon (detached): STATE/daemon, /health on 127.0.0.1:19521
+daemon: stopped
+== 2026-12-19T06:18:59Z daemon session: applied (1785 s; manifest rows 16 -> 19)
+== 2026-12-19T06:18:59Z run-021 session-end slot-4: exit 0; result, finalized slot, transactions, applied, debit: applied 11827104 3 3 79903344
+{"record": "~/ferrata-v041/wt-testnet041/e2e/runs/testnet041-1", "stages": 3, "sessions": 5, "finality": {"not final yet": 21, "Finalized": 5}, "scrubbed_files": 5}
+== 2026-12-19T06:18:59Z run-021 record ~/ferrata-v041/wt-testnet041/e2e/runs/testnet041-1 (scrubbed, checked: scrub.txt)
+== 2026-12-19T07:49:14Z run-021 balances payer 483031200, daemon key 1990101728
+== 2026-12-19T07:49:14Z run-021 session-start slot-5 (at most 80 min)
+== 2026-12-19T07:49:14Z starting the updater daemon (detached): STATE/daemon, /health on 127.0.0.1:19521
+daemon: stopped
+== 2026-12-19T08:20:21Z daemon session: applied (1867 s; manifest rows 19 -> 23)
+== 2026-12-19T08:20:21Z run-021 session-end slot-5: exit 0; result, finalized slot, transactions, applied, debit: applied 11827104 4 4 103564280
+{"record": "~/ferrata-v041/wt-testnet041/e2e/runs/testnet041-1", "stages": 3, "sessions": 6, "finality": {"Finalized": 17, "not final yet": 12}, "scrubbed_files": 5}
+== 2026-12-19T08:20:21Z run-021 record ~/ferrata-v041/wt-testnet041/e2e/runs/testnet041-1 (scrubbed, checked: scrub.txt)
+== 2026-12-19T09:49:15Z run-021 balances payer 483031200, daemon key 1886537448
+== 2026-12-19T09:49:15Z run-021 session-start slot-6 (at most 80 min)
+== 2026-12-19T09:49:15Z starting the updater daemon (detached): STATE/daemon, /health on 127.0.0.1:19521
+daemon: stopped
+== 2026-12-19T10:04:49Z daemon session: applied (934 s; manifest rows 23 -> 25)
+== 2026-12-19T10:04:49Z run-021 session-end slot-6: exit 0; result, finalized slot, transactions, applied, debit: applied 11827808 2 2 56240600
+{"record": "~/ferrata-v041/wt-testnet041/e2e/runs/testnet041-1", "stages": 3, "sessions": 7, "finality": {"Finalized": 21, "not final yet": 12}, "scrubbed_files": 5}
+== 2026-12-19T10:04:49Z run-021 record ~/ferrata-v041/wt-testnet041/e2e/runs/testnet041-1 (scrubbed, checked: scrub.txt)
+== 2026-12-19T11:49:14Z run-021 balances payer 483031200, daemon key 1830296848
+== 2026-12-19T11:49:14Z run-021 session-start slot-7 (at most 80 min)
+== 2026-12-19T11:49:14Z starting the updater daemon (detached): STATE/daemon, /health on 127.0.0.1:19521
+daemon: stopped
+== 2026-12-19T12:02:18Z daemon session: applied (784 s; manifest rows 25 -> 28)
+== 2026-12-19T12:02:18Z run-021 session-end slot-7: exit 0; result, finalized slot, transactions, applied, debit: applied 11828896 3 3 79900528
+{"record": "~/ferrata-v041/wt-testnet041/e2e/runs/testnet041-1", "stages": 3, "sessions": 8, "finality": {"Finalized": 24, "not final yet": 11}, "scrubbed_files": 5}
+== 2026-12-19T12:02:18Z run-021 record ~/ferrata-v041/wt-testnet041/e2e/runs/testnet041-1 (scrubbed, checked: scrub.txt)
+== 2026-12-19T13:49:14Z run-021 balances payer 483031200, daemon key 1750396320
+== 2026-12-19T13:49:14Z run-021 session-start slot-8 (at most 80 min)
+== 2026-12-19T13:49:14Z starting the updater daemon (detached): STATE/daemon, /health on 127.0.0.1:19521
+daemon: stopped
+== 2026-12-19T14:04:44Z daemon session: applied (930 s; manifest rows 28 -> 32)
+== 2026-12-19T14:04:44Z run-021 session-end slot-8: exit 0; result, finalized slot, transactions, applied, debit: applied 11828896 4 4 102845656
+{"record": "~/ferrata-v041/wt-testnet041/e2e/runs/testnet041-1", "stages": 3, "sessions": 9, "finality": {"Finalized": 26, "not final yet": 12}, "scrubbed_files": 5}
+== 2026-12-19T14:04:44Z run-021 record ~/ferrata-v041/wt-testnet041/e2e/runs/testnet041-1 (scrubbed, checked: scrub.txt)
+== 2026-12-19T15:49:15Z run-021 balances payer 482282552, daemon key 1647550664
+== 2026-12-19T15:49:15Z run-021 session-start slot-9 (at most 80 min)
+== 2026-12-19T15:49:15Z starting the updater daemon (detached): STATE/daemon, /health on 127.0.0.1:19521
+daemon: stopped
+== 2026-12-19T16:12:45Z daemon session: applied (1410 s; manifest rows 32 -> 37)
+== 2026-12-19T16:12:45Z run-021 session-end slot-9: exit 0; result, finalized slot, transactions, applied, debit: applied 11829472 5 5 134259352
+{"record": "~/ferrata-v041/wt-testnet041/e2e/runs/testnet041-1", "stages": 3, "sessions": 10, "finality": {"Finalized": 29, "not final yet": 13}, "scrubbed_files": 5}
+== 2026-12-19T16:12:45Z run-021 record ~/ferrata-v041/wt-testnet041/e2e/runs/testnet041-1 (scrubbed, checked: scrub.txt)
+== 2026-12-19T17:49:14Z run-021 balances payer 482282552, daemon key 1513291312
+== 2026-12-19T17:49:14Z run-021 session-start slot-10 (at most 80 min)
+== 2026-12-19T17:49:14Z starting the updater daemon (detached): STATE/daemon, /health on 127.0.0.1:19521
+daemon: stopped
+== 2026-12-19T18:12:01Z daemon session: applied (1367 s; manifest rows 37 -> 39)
+== 2026-12-19T18:12:01Z run-021 session-end slot-10: exit 0; result, finalized slot, transactions, applied, debit: applied 11830176 2 2 56240600
+{"record": "~/ferrata-v041/wt-testnet041/e2e/runs/testnet041-1", "stages": 3, "sessions": 11, "finality": {"Finalized": 33, "not final yet": 14}, "scrubbed_files": 5}
+== 2026-12-19T18:12:02Z run-021 record ~/ferrata-v041/wt-testnet041/e2e/runs/testnet041-1 (scrubbed, checked: scrub.txt)
+== 2026-12-19T19:49:15Z run-021 balances payer 482282552, daemon key 1457050712
+== 2026-12-19T19:49:15Z run-021 session-start slot-11 (at most 80 min)
+== 2026-12-19T19:49:15Z starting the updater daemon (detached): STATE/daemon, /health on 127.0.0.1:19521
+daemon: stopped
+== 2026-12-19T20:07:04Z daemon session: applied (1069 s; manifest rows 39 -> 42)
+== 2026-12-19T20:07:04Z run-021 session-end slot-11: exit 0; result, finalized slot, transactions, applied, debit: applied 11831328 3 3 79461432
+{"record": "~/ferrata-v041/wt-testnet041/e2e/runs/testnet041-1", "stages": 3, "sessions": 12, "finality": {"Finalized": 35, "not final yet": 14}, "scrubbed_files": 5}
+== 2026-12-19T20:07:04Z run-021 record ~/ferrata-v041/wt-testnet041/e2e/runs/testnet041-1 (scrubbed, checked: scrub.txt)
+== 2026-12-19T21:49:14Z run-021 balances payer 482282552, daemon key 1377589280
+== 2026-12-19T21:49:14Z run-021 session-start slot-12 (at most 80 min)
+== 2026-12-19T21:49:14Z starting the updater daemon (detached): STATE/daemon, /health on 127.0.0.1:19521
+daemon: stopped
+== 2026-12-19T22:03:28Z daemon session: applied (854 s; manifest rows 42 -> 45)
+== 2026-12-19T22:03:28Z run-021 session-end slot-12: exit 0; result, finalized slot, transactions, applied, debit: applied 11831904 3 3 79463848
+{"record": "~/ferrata-v041/wt-testnet041/e2e/runs/testnet041-1", "stages": 3, "sessions": 13, "finality": {"Finalized": 38, "not final yet": 14}, "scrubbed_files": 5}
+== 2026-12-19T22:03:28Z run-021 record ~/ferrata-v041/wt-testnet041/e2e/runs/testnet041-1 (scrubbed, checked: scrub.txt)
+== 2026-12-19T23:49:15Z run-021 balances payer 482282552, daemon key 1298125432
+== 2026-12-19T23:49:15Z run-021 session-start slot-13 (at most 80 min)
+== 2026-12-19T23:49:15Z starting the updater daemon (detached): STATE/daemon, /health on 127.0.0.1:19521
+daemon: stopped
+== 2026-12-19T23:56:28Z daemon session: applied (433 s; manifest rows 45 -> 48)
+== 2026-12-19T23:56:28Z run-021 session-end slot-13: exit 0; result, finalized slot, transactions, applied, debit: applied 11832480 3 3 79462840
+{"record": "~/ferrata-v041/wt-testnet041/e2e/runs/testnet041-1", "stages": 3, "sessions": 14, "finality": {"Finalized": 42, "not final yet": 13}, "scrubbed_files": 5}
+== 2026-12-19T23:56:28Z run-021 record ~/ferrata-v041/wt-testnet041/e2e/runs/testnet041-1 (scrubbed, checked: scrub.txt)
+== 2026-12-20T01:49:14Z run-021 balances payer 482282552, daemon key 1218662592
+== 2026-12-20T01:49:14Z run-021 session-start slot-14 (at most 80 min)
+== 2026-12-20T01:49:14Z starting the updater daemon (detached): STATE/daemon, /health on 127.0.0.1:19521
+daemon: stopped
+== 2026-12-20T02:19:19Z daemon session: applied (1805 s; manifest rows 48 -> 51)
+== 2026-12-20T02:19:19Z run-021 session-end slot-14: exit 0; result, finalized slot, transactions, applied, debit: applied 11833088 3 3 79462840
+{"record": "~/ferrata-v041/wt-testnet041/e2e/runs/testnet041-1", "stages": 3, "sessions": 15, "finality": {"Finalized": 47, "not final yet": 11}, "scrubbed_files": 5}
+== 2026-12-20T02:19:20Z run-021 record ~/ferrata-v041/wt-testnet041/e2e/runs/testnet041-1 (scrubbed, checked: scrub.txt)
+== 2026-12-20T03:49:14Z run-021 balances payer 482282552, daemon key 1139199752
+== 2026-12-20T03:49:14Z run-021 session-start slot-15 (at most 80 min)
+== 2026-12-20T03:49:15Z starting the updater daemon (detached): STATE/daemon, /health on 127.0.0.1:19521
+daemon: stopped
+== 2026-12-20T04:11:59Z daemon session: applied (1365 s; manifest rows 51 -> 54)
+== 2026-12-20T04:11:59Z run-021 session-end slot-15: exit 0; result, finalized slot, transactions, applied, debit: applied 11833664 3 3 79462840
+{"record": "~/ferrata-v041/wt-testnet041/e2e/runs/testnet041-1", "stages": 3, "sessions": 16, "finality": {"Finalized": 49, "not final yet": 12}, "scrubbed_files": 5}
+== 2026-12-20T04:11:59Z run-021 record ~/ferrata-v041/wt-testnet041/e2e/runs/testnet041-1 (scrubbed, checked: scrub.txt)
+== 2026-12-20T05:49:14Z run-021 balances payer 482282552, daemon key 1059736912
+== 2026-12-20T05:49:14Z run-021 session-start slot-16 (at most 80 min)
+== 2026-12-20T05:49:14Z starting the updater daemon (detached): STATE/daemon, /health on 127.0.0.1:19521
+daemon: stopped
+== 2026-12-20T06:12:53Z daemon session: applied (1419 s; manifest rows 54 -> 57)
+== 2026-12-20T06:12:53Z run-021 session-end slot-16: exit 0; result, finalized slot, transactions, applied, debit: applied 11834304 3 3 79462840
+{"record": "~/ferrata-v041/wt-testnet041/e2e/runs/testnet041-1", "stages": 3, "sessions": 17, "finality": {"Finalized": 52, "not final yet": 12}, "scrubbed_files": 5}
+== 2026-12-20T06:12:54Z run-021 record ~/ferrata-v041/wt-testnet041/e2e/runs/testnet041-1 (scrubbed, checked: scrub.txt)
+== 2026-12-20T07:49:14Z run-021 balances payer 482282552, daemon key 1980274072
+== 2026-12-20T07:49:14Z run-021 session-start slot-17 (at most 80 min)
+== 2026-12-20T07:49:14Z starting the updater daemon (detached): STATE/daemon, /health on 127.0.0.1:19521
+daemon: stopped
+== 2026-12-20T08:03:19Z daemon session: applied (845 s; manifest rows 57 -> 61)
+== 2026-12-20T08:03:19Z run-021 session-end slot-17: exit 0; result, finalized slot, transactions, applied, debit: applied 11834880 4 4 102684680
+{"record": "~/ferrata-v041/wt-testnet041/e2e/runs/testnet041-1", "stages": 3, "sessions": 18, "finality": {"Finalized": 55, "not final yet": 12}, "scrubbed_files": 5}
+== 2026-12-20T08:03:19Z run-021 record ~/ferrata-v041/wt-testnet041/e2e/runs/testnet041-1 (scrubbed, checked: scrub.txt)
+== 2026-12-20T09:49:14Z run-021 balances payer 482282552, daemon key 1877589392
+== 2026-12-20T09:49:14Z run-021 session-start slot-18 (at most 80 min)
+== 2026-12-20T09:49:14Z starting the updater daemon (detached): STATE/daemon, /health on 127.0.0.1:19521
+daemon: stopped
+== 2026-12-20T09:57:23Z daemon session: applied (489 s; manifest rows 61 -> 63)
+== 2026-12-20T09:57:23Z run-021 session-end slot-18: exit 0; result, finalized slot, transactions, applied, debit: applied 11834944 2 2 56240600

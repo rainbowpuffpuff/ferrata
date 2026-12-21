@@ -55,7 +55,7 @@ The candidate's input was built at 13:33Z and proven from 13:34:11Z to 14:28:54Z
 | Sepolia | finalize | `0xcaf9cc285284c71acfdae603e07aa5511f504480c3254057bea4a74bb5bd60c2` | 12,373,794 | 2026-12-20T03:46:24Z | 1,098,174 | 1 (success) |
 | Sepolia | release-b1 | `0x4cd96857475eae8dfc10fd27c0861f8b089d08f19597b555868696e37a724b16` | 12,373,807 | 2026-12-20T03:49:24Z | 923,302 | 1 (success) |
 | Sepolia | release-b2 | `0xd2dc41db0ddc812f4018bfbcd0b95453b4fe4054accf34fc60563962f44dc4cc` | 12,373,808 | 2026-12-20T03:49:36Z | 707,450 | 1 (success) |
-| LEZ | the Echo (payer-022, nonce 0xcbdbc6386fc39247…) | `a32dbc84e037838e0a843c0c9fbed2668df3b3f1f6374831b147c5fd7ada2c41` | 23614 | settled 2026-12-20T02:03:46Z | exec 10,693, storage 473 | applied |
+| LEZ | the Echo (payer-022, nonce 0xcbdbc6386fc39247…) | `a32dbc84e037838e0a843c0c9fbed2668df3b3f1f6374831b147c5fd7ada2c41` | 23615 (reported in 23614 at 02:03:46Z; see the note below) | settled 2026-12-20T02:03:46Z | exec 10,693, storage 473 | applied |
 
 Re-read any of them without an explorer: `cast receipt <hash> --rpc-url https://ethereum-sepolia-rpc.publicnode.com`; the LEZ one with `getTransactionReceipt` (below).
 
@@ -63,6 +63,8 @@ The recipients' balances around their releases (`balances.tsv`, wei):
 
 - b1: `0x2e7c6bdd9d5f77dddba0ed1263d6c39687b5d301` 0 → 997,000,000,000,000 (+997,000,000,000,000)
 - b2: `0xf85f6b96b760c214d09977d0d88dcbd1d8df2e75` 0 → 997,000,000,000,000 (+997,000,000,000,000)
+
+**The Echo moved one block.** At 02:03:46Z the sequencer reported the Echo in block 23614. About a minute later it replaced its head: run021's follower logged the rewind at 02:04:54Z (it was at 23614, the chains shared 23612; `e2e/runs/testnet041-1/README.md`, Head rewinds). The canonical chain holds the Echo in block 23615. The finalisation's build found it there (accepted natively, newState unchanged), and the driver stopped because that differed from the block it had saved, as written. The coordinator set Y = 23615 and restarted the driver from final-build at 02:48:03Z; nothing was sent twice (`steps/driver.log`).
 
 ## Proofs: sizes, cycles, times (this PC, 14 threads, nice 5)
 

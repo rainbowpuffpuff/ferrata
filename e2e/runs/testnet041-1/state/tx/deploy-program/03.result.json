@@ -7,10 +7,10 @@
   "final": {
     "block_hash_now": "03d07a1e4ab428eb27c646231ce353ca2a318555736382c4ac56d1db09e9af29",
     "block_now": 22186,
-    "checked_utc": "2026-12-18T22:49:20Z",
-    "finalized": false,
+    "checked_utc": "2026-12-20T08:49:20Z",
+    "finalized": true,
     "same_block": true,
-    "status": "Pending"
+    "status": "Finalized"
   },
   "gas_exec": 98342,
   "gas_stor": 99028,
