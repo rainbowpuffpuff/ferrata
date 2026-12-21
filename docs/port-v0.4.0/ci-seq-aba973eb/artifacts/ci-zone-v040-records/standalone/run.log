@@ -1,0 +1,18 @@
+[11:07:20] standalone sequencer up: block 2 after 16 s
+[11:07:21] published test account imported by --secret: Public/7VDm7YRPvimbZgCzuFqCGf6RwPsTV3XY5W9DzT71oain
+[11:07:51] public transfer Public/7VDm7YRPvimbZgCzuFqCGf6RwPsTV3XY5W9DzT71oain -> Public/7t5FzxCPAxJrDMEZc18ChEDLePnC4dHPNvBMxKadfCZb (1000): b702e413ab8ad9b2de7197c309f2274a03733bf04dd6c4356506d03fe5df1a36
+[11:07:52] receipt: {"success":true,"fee":{"gas_exec":0,"gas_stor":621,"fee_base":4968,"tip":0,"refund":0}}
+[11:10:05] private transfer Public/7VDm7YRPvimbZgCzuFqCGf6RwPsTV3XY5W9DzT71oain -> Private/3GRjB3ttJJAXQ2Jq3nnRGEcWLvHHMYb4LcxKRCu8rWfR (500), proven and sent in 133 s: 12ed26b05a8cd978016e859af61f0e7c4425ddc65a79b70968daed865c9538f1
+[11:10:05] private transfer's receipt: {"success":true,"fee":{"gas_exec":409764,"gas_stor":235661,"fee_base":5163400,"tip":0,"refund":0}}
+[11:10:05] the wallet's storage.json is sealed (version, kdf, nonce, ciphertext)
+[11:10:05] standalone sequencer at block 12 after 181 s
+[11:10:05] standalone done
+[04:53:46] standalone sequencer up: block 2 after 17 s
+[04:53:47] published test account imported by --secret: Public/7VDm7YRPvimbZgCzuFqCGf6RwPsTV3XY5W9DzT71oain
+[04:54:17] public transfer Public/7VDm7YRPvimbZgCzuFqCGf6RwPsTV3XY5W9DzT71oain -> Public/732BoHvkg1qN23z5YdDUxceAmym9wYoHN9E3xSU45uNi (1000): 1beecca03ce26a34c23b0f5f51fd7036ba7f4e601db6f2cdba8556e80c70a76e
+[04:54:17] receipt: {"success":true,"fee":{"gas_exec":0,"gas_stor":621,"fee_base":4968,"tip":0,"refund":0}}
+[05:11:55] private transfer Public/7VDm7YRPvimbZgCzuFqCGf6RwPsTV3XY5W9DzT71oain -> Private/ED6qUV6vFwACDz5EPMzz7F6wXgGNFVkLbwp2TwUnL7s6 (500), proven and sent in 1057 s: f9088af55bdf1c713ef0e6c955f16a336ba959900d6f7b825448920fcc99716d
+[05:11:55] private transfer's receipt: {"success":true,"fee":{"gas_exec":409764,"gas_stor":235661,"fee_base":5163400,"tip":0,"refund":0}}
+[05:11:55] the wallet's storage.json is sealed (version, kdf, nonce, ciphertext)
+[05:11:55] standalone sequencer at block 74 after 1106 s
+[05:11:55] standalone done

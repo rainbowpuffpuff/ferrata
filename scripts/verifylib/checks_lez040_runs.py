@@ -1116,6 +1116,14 @@ CI_RUNS = (
          "sequencer-attest-v040": ("success", None),
          "sequencer-roundtrip-v040": ("success", None),
      }),
+    # testnet-041 at aba973eb (the rc3 patch without its zone-read hunk, a file the sequencer jobs may read):
+    # sequencer.yml dispatched there; the run passed, with the records the three v0.4.0 jobs uploaded.
+    ("docs/port-v0.4.0/ci-seq-aba973eb", 50730906544, "aba973eb3a68fe0aee1e5ffc716a5fa51b117e95",
+     {"workflow": "sequencer", "event": "workflow_dispatch", "branch": "testnet-041"}, {
+         "sequencer-zone-v040": ("success", None),
+         "sequencer-attest-v040": ("success", None),
+         "sequencer-roundtrip-v040": ("success", None),
+     }),
 )
 IDS_V040 = "lez/results/v0.4.0/ids-v0.4.0.tsv"
 _GH_STAMP = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d+Z ", re.M)
@@ -2065,6 +2073,7 @@ def _named_by_code(git_dir, wf_text: str, jobs: tuple, paths: list, trees: tuple
                "docs/port-v0.4.0/ci-seq-f078d040",
                "docs/port-v0.4.0/ci-3ddf5c24",
                "docs/port-v0.4.0/ci-seq-3ddf5c24",
+               "docs/port-v0.4.0/ci-seq-aba973eb",
                "docs/port-v0.4.0/ci-box-992bdab0", CI_ZONE,
                SEQ_ATTEST, CI_ZONE + "-gate", SEQ_ATTEST + "-gate", CI_ZONE + "-gate-2", SEQ_ATTEST + "-gate-2",
                # what lez040-run-ci reads to hold GitHub's records (_ci_record, through _gate_runs)
