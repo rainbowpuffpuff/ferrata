@@ -1,16 +1,16 @@
 $ ferrata-day1 secrets-check --keys $W/keys/rfp022 --dir RECORD
-{"files":60,"holding_a_key":[],"keys":10}
+{"files":62,"holding_a_key":[],"keys":10}
 (exit 0)
 
 $ ferrata-day1 secrets-check --keys $W/keys/rfp022-roles --dir RECORD
-{"files":60,"holding_a_key":[],"keys":2}
+{"files":62,"holding_a_key":[],"keys":2}
 (exit 0)
 
 $ python3 -I scripts/scrub_records.py RECORD --map …=$W/ --map …=$V/ --map …=$FW/
-scrub_records: 60 files under testnet041-freezes-2 scrubbed (19 rewritten); none names this machine
+scrub_records: 62 files under testnet041-freezes-2 scrubbed (19 rewritten); none names this machine
 (exit 0)
 
 $ python3 -I scripts/scrub_records.py --check-only RECORD --map …=$W/ --map …=$V/ --map …=$FW/
-scrub_records: 60 files under testnet041-freezes-2 checked; none names this machine
+scrub_records: 62 files under testnet041-freezes-2 checked; none names this machine
 (exit 0)
 

@@ -1,0 +1,50 @@
+## 2026-12-21T12:33:20Z lez.sh freeze-check f2-end-config --scope config --mints no --burns yes --lift yes --record-slot 11843264
+{
+  "admit_now": {
+    "config": {
+      "burn": "ok",
+      "burns_until": 0,
+      "mint": "ok",
+      "mints_until": 0,
+      "now_ms": 1797852744000
+    },
+    "token": {
+      "burn": "ok",
+      "burns_until": 0,
+      "mint": "ok",
+      "mints_until": 0,
+      "now_ms": 1797803988000
+    },
+    "token_address": "0x0000000000000000000000000000000000000000"
+  },
+  "burns": true,
+  "config_id": "0x1df9bec0cae60359bc4d1e6f293a5704d1ccfc6856c0a92271597aa0650585c5",
+  "freeze_authority": "HP97hJNBYk5psAhEre222jDwejPivX1hwJAW1oTjRjcn",
+  "freeze_authority_nonce": "6",
+  "gate_after_expected": {
+    "burns_until": 0,
+    "mints_until": 0,
+    "now_ms": 1797852744000
+  },
+  "gate_before": {
+    "burns_until": 0,
+    "mints_until": 0,
+    "now_ms": 1797852744000
+  },
+  "lift": true,
+  "mints": false,
+  "record_block_hash": "0xb7f8f2502abe408565062cb54b09f36cd3a2929e794755396b974b0856296670",
+  "record_slot": 11843264,
+  "record_time_ms": 1797852744000,
+  "roles_now": {
+    "freeze_authority": [
+      "f366f1dc1bf8a0d9194086ea152b667e4f3b1aadf3c0ed45fbce8b20dd50b523"
+    ],
+    "proposal_pending": false,
+    "watchers": []
+  },
+  "scope": "the whole configuration",
+  "token": null,
+  "until_ms": 0
+}
+## exit 0 at 2026-12-21T12:33:26Z

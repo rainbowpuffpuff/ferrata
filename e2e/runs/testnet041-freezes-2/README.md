@@ -7,8 +7,8 @@ record adds one: a public burn that the zone took into a block and refused with 
 this (option A of the freezes lane's request) on 2026-12-21 at about 11:40Z.
 
 **Public network:** LEZ's public testnet (`https://testnet.lez.logos.co`, v0.4.1, zone `52a0e231…1bcb`). 4
-transactions, sent with `FERRATA_TESTNET_SEND=yes`, testnet funds only. Nothing was sent on Sepolia (reads only), and
-nothing on mainnet.
+transactions, testnet funds only. T1 was sent by the `ferrata` CLI (`--send --yes`); F1, B and L by `ferrata-day1 send`
+with `FERRATA_TESTNET_SEND=yes`. Nothing was sent on Sepolia (reads only), and nothing on mainnet.
 
 **In short:**
 
@@ -22,7 +22,8 @@ nothing on mainnet.
 - **No burn was sent after the lift.** The 0.001 ETH stays in the recipient's public holding,
   `holder(cid, 0x475363e3…0280)`.
 - **Nothing is frozen now.** At 12:10Z the configuration's gate, the ETH gate and the TUSD gate each had no freeze, and
-  `Gate::admit` was ok for a mint and a burn (`lez/logs/*-final-*.log`).
+  `Gate::admit` was ok for a mint and a burn (`lez/logs/*-final-*.log`). The configuration's gate and the ETH gate
+  were checked again at 12:33Z, the same (`lez/logs/*-end-*.log`).
 
 ## The steps
 
@@ -115,7 +116,7 @@ configuration's freeze authority `HP97hJNBYk5psAhEre222jDwejPivX1hwJAW1oTjRjcn`.
   bridge's clock). It moved the configuration gate's clock from 1797803988000 to 1797852744000 ms. The freeze
   authority used nonce 4, payer-022 nonce 19.
 - **L** (`--lift yes --record-slot 11843264`) set until to 0. The freeze authority used nonce 5, payer-022 nonce 20.
-- **After L** (12:10Z):
+- **After L** (12:10Z; the first two lines again at 12:33Z, `lez/logs/*-end-*.log`):
   - the configuration's gate and the ETH gate: mints_until 0, burns_until 0, `Gate::admit` ok for a mint and a burn;
   - the TUSD gate: clock 0, ok;
   - one freeze authority, no watcher, no pending handover; the freeze authority's next nonce is 6.
@@ -151,14 +152,16 @@ is in the block its state file names.
   after `testnet041-freezes-1`, and 508,701,216 at nonce 21 at 12:10:56Z (`reads/balances-1210Z.txt`). The difference
   is exactly the two fees.
 - **B:** 1,067,160 LEZ units, paid by the recipient.
-- **In all:** 10,071,008 LEZ units. Each transaction's maximum fee was within 100,000,000 LEZ units
-  (`FERRATA_DAY1_MAX_FEE_CAP`).
+- **In all:** 10,071,008 LEZ units.
+- **Maximum fees:** F1, B and L each declared at most 100,000,000 LEZ units (`FERRATA_DAY1_MAX_FEE_CAP`): F1 and L
+  exactly that, B 2,164,591. T1's was set by the CLI's wallet. Its receipt charged 5,640,944 and refunded 3,525,590.
 
 ## Checks
 
 Run on 2026-12-21 by `tools/check.sh`: `scripts/verify-testnet041.py` on this record with `e2e/runs/testnet041-bridge-1`
 (`--expect-delta 39660`, the reproducible program binaries, r0vm 3.1.0), then `scripts/leakscan-testnet041.py` with
-`--keys` for run-022's keys and its roles' keys. Full outputs are in `checks/`.
+`--keys` for run-022's keys and its roles' keys. Full outputs are in `checks/`. The two end checks of the gates
+(`lez/logs/*-end-*.log`, 12:33Z) were added to the record after these runs; they name no transaction.
 
 ```
 verify-testnet041 2026-12-21T12:29:23Z: records e2e/runs/testnet041-freezes-2, e2e/runs/testnet041-bridge-1
@@ -280,7 +283,7 @@ python3 -I scripts/lez-read.py --lez https://testnet.lez.logos.co block 25288
 ## Files
 
 - **`transactions.tsv`:** the 4 transactions, with the bridge record's columns and `chain` first.
-- **`actions.tsv`:** every refused or passing action: 5 CLI runs, 9 `ferrata-day1` checks and signings, and the
+- **`actions.tsv`:** every refused or passing action: 5 CLI runs, 11 `ferrata-day1` checks and signings, and the
   burn's receipt.
 - **`state/tx/*/`:** the three `ferrata-day1` stages (F1, B, L):
   - `00.tx`: the signed LEZ transaction, as sent;
