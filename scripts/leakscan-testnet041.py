@@ -84,8 +84,12 @@ def secret_values(obj, path="$"):
     UTF-8 of strings of 12+ characters (mnemonics, passwords)."""
     out = []
     if isinstance(obj, dict):
+        # an Ethereum transaction as eth_getTransactionByHash serves it: its r, s, v are its public signature, not a secret
+        eth_tx = "hash" in obj and ("input" in obj or "nonce" in obj)
         for k, v in obj.items():
             p = f"{path}.{k}"
+            if eth_tx and k in ("r", "s", "v", "yParity"):
+                continue
             if isinstance(k, str) and SECRET_NAMES.search(k) and not NOT_SECRET.search(k):
                 for s in (v if isinstance(v, list) else [v]):
                     if isinstance(s, str):

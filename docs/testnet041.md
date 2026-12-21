@@ -1,6 +1,6 @@
 # Ferrata on the public LEZ testnet (v0.4.1): re-check the run yourself
 
-The run has four records, and a fifth for the freezes:
+The run has four records:
 
 - `e2e/runs/testnet041-1/`: the attestation instance (run-021), the Sepolia light client on LEZ.
 - `e2e/runs/testnet041-bridge-1/`: the bridge's inbound leg, the transfer and the burns (run-022).
@@ -151,6 +151,13 @@ Also checked on 2026-12-21, outside the scan: `ferrata-day1 secrets-check` for e
 and its rehearsals that hold LEZ keys, against the scan's 274 public files and each of the four records (50 runs):
 none holds a key. The BIP-39 shape check finds no 12-word run in the four records.
 `scripts/scrub_records.py --check-only`: none of the four records names the machine that made it.
+
+**With the freezes record** (`testnet041-freezes-1`, made between 00:50Z and 01:12Z on 2026-12-21), the same command
+over all five records at 01:40Z gave 15 PASS, 0 FAIL, 1 PENDING: `finality`, for the 4 LEZ freeze transactions only
+(blocks 24,739 to 24,746, minutes old then; the first four records' 175 stay Finalized). The leak scan over the five
+records at 01:46Z, with `--keys` for run-021's, run-022's and the bridge roles' keys: **CLEAN**, 52 pairs compared,
+0 links, none of the 22 keys in the 293 public files. The freeze transactions' signers (the configuration's freeze
+authority and run-022's payer) are the operator's, reported as notes.
 
 ## Results (2026-12-19)
 

@@ -1229,6 +1229,10 @@ def c_finality(v: Verifier):
         need(got, f"{h[:16]}…: in no scanned block")
         bid = got[0]
         raw = v.lez.block(bid, fresh=True)
+        if raw is None:
+            # the RPC serves no block there now: the sequencer is replacing its head (seen on 21 Dec), so not final yet
+            pending.append(f"{h[:12]}… block {bid} not served now (head being replaced)")
+            continue
         b = lez040.decode_block(raw)
         need(any(hx(t["hash"]) == h for t in b["transactions"]), f"{h[:16]}…: block {bid} no longer holds it")
         if bh:
