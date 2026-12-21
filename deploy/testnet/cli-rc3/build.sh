@@ -7,9 +7,9 @@
 #
 # 1. lez/scripts/lez-select.sh v0.4.0-rc3 (lez/'s manifests, features and lockfiles);
 # 2. the LEZ paths of every other manifest on v0.4.0-rc3 (cli/, cli/wallet/ and the crates lez-select does not list);
-# 3. cli-rc3.patch: the zone read in pages of 50 blocks, each tried
-#    again after a pause (the public RPC caps a range at 50 and answers 429 while a caller's budget refills); the
-#    vault's logs tried again while a load-balanced Ethereum endpoint's backend lags the head another reported;
+# 3. cli-rc3.patch: the vault's logs tried again while a load-balanced Ethereum endpoint's backend lags the head
+#    another reported; (the zone read in pages, each tried again after a pause, was the patch's first part; cli/src/lez.rs
+#    does it itself since 7c97b944, its pages halved on an error and grown back, span.rs, so the patch no longer has it)
 #    `release --input-out FILE` also writes FILE with extension .json: {"kind": "release", "journal": hex}, the journal
 #    the remote prover holds the proof to (ferrata-bridge-prover --meta);
 # 4. cli/Cargo.lock replaced by Cargo.lock.v0.4.0-rc3 here (resolved for rc3's crates once, 23 Nov 2026), then
