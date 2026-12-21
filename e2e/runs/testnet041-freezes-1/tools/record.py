@@ -41,6 +41,11 @@ for f in sorted((raw / "sepolia").glob("return-*.tx.json")):
 shutil.copytree(run / "fetch" / "proofs" / "11839200", out / "reads" / "record-11839200")
 shutil.copy(raw / "recheck" / "lez.jsonl", out / "reads" / "recheck-lez-0109Z.jsonl")
 shutil.copy(raw / "recheck" / "sepolia.jsonl", out / "reads" / "recheck-sepolia.jsonl")
+# payer-022 before L1 (transcribed: the read went to the terminal only) and after L4 (ferrata-day1 balances: its payer)
+shutil.copy(raw / "balances-before-0042Z.txt", out / "reads" / "payer-022-before.txt")
+after = sorted(raw.glob("balances-*Z.json"))[-1]
+pay = json.loads(after.read_text())
+(out / "reads" / "payer-022-after.json").write_text(json.dumps({"read_utc": pay["read_utc"], "payer": pay["payer"]}, indent=2) + "\n")
 for f in sorted((raw / "recheck2").glob("lez-*.jsonl")):  # getTransaction after the 01:11Z replacement
     shutil.copy(f, out / "reads" / f"recheck-{f.stem}Z.jsonl")
 # Where the transactions are now, read from the blocks themselves (bin/where.sh): the newest scan

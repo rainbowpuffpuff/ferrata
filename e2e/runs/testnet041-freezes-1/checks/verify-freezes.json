@@ -1,5 +1,5 @@
 {
- "checked_utc": "2026-12-21T01:30:07Z",
+ "checked_utc": "2026-12-21T01:37:45Z",
  "records": [
   "$V/wt-freezes/e2e/runs/testnet041-freezes-1",
   "$V/wt-freezes/e2e/runs/testnet041-bridge-1"
@@ -20,11 +20,11 @@
  "requests": {
   "testnet.lez.logos.co": 22,
   "ethereum-sepolia-rpc.publicnode.com": 79,
-  "rpc.sepolia.ethpandaops.io": 40,
+  "rpc.sepolia.ethpandaops.io": 38,
   "testnet.blockchain.logos.co": 9
  },
  "bytes": {
-  "testnet.lez.logos.co": 1969928,
+  "testnet.lez.logos.co": 1984791,
   "ethereum-sepolia-rpc.publicnode.com": 238683,
   "rpc.sepolia.ethpandaops.io": 106186,
   "testnet.blockchain.logos.co": 8938501
@@ -43,7 +43,7 @@
    "status": "PASS",
    "seconds": 1.6,
    "lines": [
-    "zone 52a0e23142834d7fd34215a14622015982d3c0b2e5c0252a74addf9bb6671bcb, channel 0404040404040404040404040404040404040404040404040404040404040404, status {\"state\": \"online\", \"height\": 24757, \"isOurTurn\": false}",
+    "zone 52a0e23142834d7fd34215a14622015982d3c0b2e5c0252a74addf9bb6671bcb, channel 0404040404040404040404040404040404040404040404040404040404040404, status {\"state\": \"online\", \"height\": 24766, \"isOurTurn\": false}",
     "privacy circuit d56f31b3e58d05db\u2026 (LEZ v0.4.1's is d56f31b3e58d05db\u2026)"
    ]
   },
@@ -95,7 +95,7 @@
     "RFP-022 R.8"
    ],
    "status": "PASS",
-   "seconds": 12.1,
+   "seconds": 15.9,
    "lines": [
     "vault 0x1f4ee38caec1e59427137ee36d47540cb8be7112: 24,490 bytes of code, keccak f211b05f4ad11450\u2026 (equal at 2 endpoints)",
     "immutables: lezConfigId 0x1df9bec0cae60359, checkpointImageId 0x250c31cea8db607a, releaseImageId 0xf279af414a8beef1, genesisState 0x3fea0750830dc163, deltaFloor 39660, mode 0, verifier 0x0000000000000000, nMin 4, tMin 3, turnSeconds 900, minReleaseDelay 0, feeRecipient 0x0000000000000000",
@@ -113,7 +113,7 @@
     "RFP-022 F.2"
    ],
    "status": "PASS",
-   "seconds": 30.1,
+   "seconds": 28.6,
    "lines": [
     "deposit 0x415d7697180f41b0\u2026 block 12365539: status 1; Deposit leaf 0, token 0x0000000000000000000000000000000000000000, amount 10000000000000000 units, commitment 0xc5cf59e6e4c1ef90\u2026",
     "deposit 0x7420aabfc1af636f\u2026 block 12365543: status 1; Deposit leaf 1, token 0xd2aa6232a1c5ff2ef7543785f0f363257e11e02f, amount 100000000 units, commitment 0x885151f48f55779d\u2026"
@@ -131,7 +131,7 @@
    "status": "PASS",
    "seconds": 0.0,
    "lines": [
-    "4 LEZ transactions named by the records read again, 4 of them to the bridge program (each applied); 0 nullifiers of their private actions, each spent exactly once in the scanned blocks 24739\u201324757",
+    "4 LEZ transactions named by the records read again, 4 of them to the bridge program (each applied); 0 nullifiers of their private actions, each spent exactly once in the scanned blocks 24739\u201324766",
     "dfd71017644ee66f\u2026 block 24739 #0 Public applied (bridge program): 0 private actions; named in testnet041-freezes-1/README.md: | **LEZ bridge: mints of the whole configuration",
     "4b949d545d4f9c5d\u2026 block 24745 #1 Public applied (bridge program): 0 private actions; named in testnet041-freezes-1/README.md: | **LEZ bridge: mints of the whole configuration",
     "fcb318c7addf1d68\u2026 block 24746 #1 Public applied (bridge program): 0 private actions; named in testnet041-freezes-1/README.md: | **LEZ bridge: ETH mints and burns** (per token",

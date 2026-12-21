@@ -115,7 +115,7 @@ The LEZ blocks of this run are Pending: Bedrock has not finalised them yet. Twic
 
 - The verifier run at 01:11:48Z read the old blocks 24,746 and 24,747. Its `l1-inscription` check found that the Logos Blockchain had inscribed a different block 24,746 (L1 height 183,081). That was the new one, which the RPC served by 01:13Z, when the leak scan read it (`checks/leakscan-freezes-0111Z.txt`).
 - Its `finality` check crashed reading block 24,747, which had gone for a while (`checks/verify-freezes-0111Z.txt`).
-- In two reads between 01:14:59Z and 01:15:57Z, the sequencer's `getTransaction` returned no block for L4 (`reads/recheck-lez-011459Z.jsonl`, `-011550Z.jsonl`). At the same time, block 24,746 held L4 at #3, applied (`reads/where-lez/where.jsonl`), and the follower counted the freeze authority's nonce at 4.
+- In reads at 01:14:59Z, 01:15:50Z and 01:33:24Z, the sequencer's `getTransaction` returned no block for L4 (`reads/recheck-lez-011459Z.jsonl`, `-011550Z.jsonl`, `-013324Z.jsonl`). Meanwhile block 24,746 held L4 at #3, applied (`reads/where-lez/where.jsonl`; again at 01:33:38Z), and the follower counted the freeze authority's nonce at 4. A tool that looks L4 up by hash will not find it; one that reads the blocks will.
 - The verifier, run again on this record, finds every transaction at its recorded block. Every block of the run is inscribed byte for byte on the Logos Blockchain (below).
 
 **Each state file:**
@@ -143,7 +143,7 @@ The LEZ blocks of this run are Pending: Bedrock has not finalised them yet. Twic
 - **LEZ:** 4 transactions, all applied, tip 0.
   - Fees: 1,676,616 + 1,676,272 + 2,087,024 + 2,086,928 = 7,526,840 LEZ units.
   - Each declared a maximum fee of 100,000,000 (`FERRATA_DAY1_MAX_FEE_CAP`). At the base fees of the time (8 per execution gas, 8 per storage gas), each reserved its gas limit, 3,000,000 × 8, plus its bytes × 8: 24,013,416 for L1. The chain charged the gas used and refunded the rest (`transactions.tsv`, column `refund`).
-  - payer-022 held 519,590,960 at nonce 15 before and 512,064,120 at nonce 19 after. The difference is exactly the four fees.
+  - payer-022 held 519,590,960 at nonce 15 before L1 (read at 00:42:18Z, `reads/payer-022-before.txt`) and 512,064,120 at nonce 19 after L4 (read at 01:35:40Z, `reads/payer-022-after.json`). The difference is exactly the four fees, so payer-022 sent nothing else in between.
   - The freeze authority used nonces 0 to 3.
 
 ## Every transaction
@@ -174,20 +174,20 @@ The LEZ blocks of this run are Pending: Bedrock has not finalised them yet. Twic
 Run on 2026-12-21 by `tools/check.sh`: `scripts/verify-testnet041.py` on this record with `e2e/runs/testnet041-bridge-1` (`--expect-delta 39660`, the reproducible program binaries, r0vm 3.1.0), then `scripts/leakscan-testnet041.py`. Full outputs are in `checks/`.
 
 ```
-verify-testnet041 2026-12-21T01:29:11Z: records e2e/runs/testnet041-freezes-1, e2e/runs/testnet041-bridge-1
+verify-testnet041 2026-12-21T01:36:46Z: records e2e/runs/testnet041-freezes-1, e2e/runs/testnet041-bridge-1
 PASS    network  1.6 s
 PASS    bridge-program  4.1 s
 PASS    recorded-txs  1.0 s
-PASS    vault  12.1 s
-PASS    deposits  30.1 s
+PASS    vault  15.9 s
+PASS    deposits  28.6 s
 PASS    bridge-lez  0.0 s
 PENDING seals  0.0 s
 PENDING releases  0.0 s
 PENDING finality  3.6 s
 PASS    l1-inscription  4.3 s
 10 checks: 7 PASS, 0 FAIL, 3 PENDING, 0 SKIP
-requests by host: ethereum-sepolia-rpc.publicnode.com 79, rpc.sepolia.ethpandaops.io 40, testnet.blockchain.logos.co 9, testnet.lez.logos.co 22
-exit=0 2026-12-21T01:30:07Z
+requests by host: ethereum-sepolia-rpc.publicnode.com 79, rpc.sepolia.ethpandaops.io 38, testnet.blockchain.logos.co 9, testnet.lez.logos.co 22
+exit=0 2026-12-21T01:37:45Z
 ```
 
 - **`finality` is PENDING.** It counts 8 transactions: the four LEZ transactions, each once from its state files and once as named by the record. Their blocks were Pending (not yet final on Bedrock) when read, so a later run will settle it.
@@ -199,7 +199,7 @@ exit=0 2026-12-21T01:30:07Z
 
 ```
 # leak scan of e2e/runs/testnet041-freezes-1, e2e/runs/testnet041-bridge-1
-LEZ: blocks 24689–24757 read and linked; 5 transactions of the run's 2 accounts and programs (or named by the record) kept, from 4 blocks
+LEZ: blocks 24689–24767 read and linked; 5 transactions of the run's 2 accounts and programs (or named by the record) kept, from 4 blocks
 Sepolia: 29 transactions named by the record read; 42 logs of the vault 0x1f4ee38caec1e59427137ee36d47540cb8be7112, from eth_getLogs over their blocks
 sides: 2 deposits, 0 claims, 4 burns, 2 releases; 7 shared public constants allowed
 16 pairs compared; 0 links
@@ -207,7 +207,7 @@ keys of $W/keys/rfp022: 10 keys, none in 239 public files (ferrata-day1 secrets-
 keys of $W/keys/rfp022-roles: 2 keys, none in 239 public files (ferrata-day1 secrets-check)
 the record's files: 4 values under secret-like names, searched in 239 public files
 verdict: CLEAN (0 findings; not run: nothing)
-exit=0 2026-12-21T01:30:41Z
+exit=0 2026-12-21T01:38:19Z
 ```
 
 The leak scan calls every public transaction of a signer to the bridge program a "claim/burn" in its notes. The four here are the `Freeze` transactions above.
@@ -259,6 +259,7 @@ python3 -I scripts/lez-read.py --lez https://testnet.lez.logos.co block 24746
   - the return leg's four transactions, whose calldata was replayed (`return-*.tx.json`);
   - the record at slot 11,839,200 and its block's header and proofs (`record-11839200/`);
   - the receipts re-read (`recheck-*.jsonl`);
+  - payer-022's balance and nonce before L1 and after L4 (`payer-022-before.txt`, `payer-022-after.json`);
   - where the LEZ transactions are now (`where-lez/`).
 - **`checks/`:** the verifier's and the leak scan's outputs.
 - **`tools/`:** this lane's scripts (this machine's folders written `$W`, `$V`, `$FW`), and `ferrata-day1.sha256`: the sha256 of the build that signed L2 to L4 (01:03Z), and of the committed source's build (01:27Z).
