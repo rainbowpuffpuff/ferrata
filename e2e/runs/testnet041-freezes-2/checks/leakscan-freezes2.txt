@@ -1,0 +1,14 @@
+        … LEZ blocks 25235–25310 of 25310 read (span 256, 2 calls, 1 s)
+# leak scan of $V/wt-freezes2/e2e/runs/testnet041-freezes-2, $V/wt-freezes2/e2e/runs/testnet041-bridge-1
+LEZ: blocks 25235–25310 read and linked; 8 transactions of the run's 2 accounts and programs (or named by the record) kept, from 5 blocks
+Sepolia: 17 transactions named by the record read; 22 logs of the vault 0x1f4ee38caec1e59427137ee36d47540cb8be7112, from eth_getLogs over their blocks
+sides: 2 deposits, 0 claims, 3 burns, 0 releases; 7 shared public constants allowed
+  links: NOT RUN: the record has no deposit/claim nor burn/release pair
+  note: the public signer ih7EF1FJkuzwhjNroA6HkBmviE68pRpBNe2X89wk5tb signs 2 claims/burns (they are linked to each other): burn 5e99f9c607db3d95… LEZ block 25285 #2 (Public, applied); burn e1388aeee3f19b8d… LEZ block 25290 #1 (Public, applied)
+  note: the public signer HP97hJNBYk5psAhEre222jDwejPivX1hwJAW1oTjRjcn signs 2 claims/burns (they are linked to each other): burn 5e99f9c607db3d95… LEZ block 25285 #2 (Public, applied); burn e1388aeee3f19b8d… LEZ block 25290 #1 (Public, applied)
+0 pairs compared; 0 links
+  keys of $W/keys/rfp022: 10 keys, none in 31 public files (ferrata-day1 secrets-check)
+  keys of $W/keys/rfp022-roles: 2 keys, none in 31 public files (ferrata-day1 secrets-check)
+  the record's files: 0 values under secret-like names, searched in 31 public files
+verdict: INCOMPLETE (0 findings; not run: links: no deposit and claim (nor burn and release) in this record)
+exit=2 2026-12-21T12:30:24Z

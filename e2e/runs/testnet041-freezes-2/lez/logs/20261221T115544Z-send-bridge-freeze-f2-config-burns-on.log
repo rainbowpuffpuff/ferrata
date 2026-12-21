@@ -1,0 +1,5 @@
+## 2026-12-21T11:55:44Z lez.sh send bridge-freeze-f2-config-burns-on 
+follow-head: the sequencer replaced its blocks above 25284 (the follower was at 25286, a2cab7a854863d2b1e44ec4d17e512d04f178d08360dd767ba1e8543656dc2c0; head 25285): the follower restored at block 25282 ($W/out/freezes2/run/day1-state/ledger/rewind/25282.borsh) follows the new chain
+[bridge-freeze-f2-config-burns-on] 00 bridge Freeze: burns of the whole configuration until 1797856344000 ms under header(5a4db249, 11843264): "applied" in block 25285 (exec gas 208541, storage gas 1645, fee "1681488")
+stage bridge-freeze-f2-config-burns-on: every transaction applied in 291.3 s
+## exit 0 at 2026-12-21T12:00:37Z

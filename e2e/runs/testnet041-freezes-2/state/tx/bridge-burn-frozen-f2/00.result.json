@@ -1,0 +1,15 @@
+{
+  "block": 25288,
+  "block_hash": "c6370b730d60ac9d0da40850c5be8a9e073186bccb0dd4da1ca51a9082f511d9",
+  "events": 0,
+  "exit_code": 242,
+  "fee_base": "1067160",
+  "gas_exec": 132445,
+  "gas_stor": 950,
+  "hash": "925e666cd11cc40ca94450523238c35902fff1fd7ec5624153646ed3f2237bf1",
+  "reason": "Program exited with non-zero code 242 after 28865 cycles",
+  "settled_on": "head",
+  "settled_utc": "2026-12-21T12:06:25Z",
+  "status": "refused",
+  "tx_bytes": 950
+}

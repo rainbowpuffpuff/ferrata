@@ -8,13 +8,19 @@ The run has four records:
 - `e2e/runs/testnet041-return-1/`: the return leg under rule (A): checkpoint candidate, wait, beacon, Echo, support,
   finalisation and both releases on Sepolia, with no trusted signer (its README has every step and refusal).
 
-A fifth record checks the deployment's freezes:
+Two more records check the deployment's freezes:
 
 - `e2e/runs/testnet041-freezes-1/`: every freeze of the deployment on both chains, each set, shown refusing, and
   lifted (2026-12-21). On Sepolia: the vault's deposits, releases, checkpoints, ETH deposits, ETH releases and a
   watcher's pause (refusals as eth_calls). On LEZ: the bridge's mints and burns of the configuration and of ETH
   (refusals by the CLI before sending and by the program's `Gate::admit`; none in a block). Nothing is left frozen.
   Re-check it with the bridge record: `python3 -I scripts/verify-testnet041.py e2e/runs/testnet041-freezes-1
+  e2e/runs/testnet041-bridge-1 --expect-delta 39660`.
+- `e2e/runs/testnet041-freezes-2/`: a LEZ freeze refusal inside a block (2026-12-21). With burns of the configuration
+  frozen, the recipient's public burn of 0.001 ETH was sent anyway: block 25,288 holds it as a failed receipt, exit
+  code 242 `FROZEN`, its fee (1,067,160 LEZ units) charged to the recipient, the holding unchanged. The freeze was
+  then lifted and nothing is left frozen; no burn was sent after it, so the 0.001 ETH stays in the recipient's public
+  holding. Re-check it with the bridge record: `python3 -I scripts/verify-testnet041.py e2e/runs/testnet041-freezes-2
   e2e/runs/testnet041-bridge-1 --expect-delta 39660`.
 
 One command re-checks all four from public endpoints only. It needs no key and sends no transaction:

@@ -1,0 +1,83 @@
+{
+ "checked_utc": "2026-12-21T12:30:27Z",
+ "records": [
+  "$V/wt-freezes2/e2e/runs/testnet041-freezes-2",
+  "$V/wt-freezes2/e2e/runs/testnet041-bridge-1"
+ ],
+ "endpoints": {
+  "lez": "https://testnet.lez.logos.co",
+  "sepolia": [
+   "https://ethereum-sepolia-rpc.publicnode.com",
+   "https://rpc.sepolia.ethpandaops.io"
+  ],
+  "beacon": [
+   "https://lodestar-sepolia.chainsafe.io",
+   "https://ethereum-sepolia-beacon-api.publicnode.com",
+   "https://beacon.sepolia.ethpandaops.io"
+  ],
+  "explorer": "https://testnet.blockchain.logos.co/web/explorer/api/v1"
+ },
+ "requests": {
+  "testnet.lez.logos.co": 6
+ },
+ "bytes": {
+  "testnet.lez.logos.co": 409638
+ },
+ "lez_range_halvings": [],
+ "results": [
+  {
+   "id": "network",
+   "title": "The endpoint is the public LEZ v0.4.1 testnet: its zone, channel and privacy circuit",
+   "family": "public",
+   "rows": [
+    "RFP-021 F.7",
+    "RFP-021 S.1",
+    "RFP-022 S.1"
+   ],
+   "status": "PASS",
+   "seconds": 1.6,
+   "lines": [
+    "zone 52a0e23142834d7fd34215a14622015982d3c0b2e5c0252a74addf9bb6671bcb, channel 0404040404040404040404040404040404040404040404040404040404040404, status {\"state\": \"online\", \"height\": 25311, \"isOurTurn\": false}",
+    "privacy circuit d56f31b3e58d05db\u2026 (LEZ v0.4.1's is d56f31b3e58d05db\u2026)"
+   ]
+  },
+  {
+   "id": "recorded-txs",
+   "title": "Every recorded LEZ transaction is in a block, at the recorded block, with the recorded outcome and signers",
+   "family": "updates",
+   "rows": [
+    "RFP-021 F.1",
+    "RFP-021 F.2",
+    "RFP-021 F.11",
+    "RFP-021 P.3"
+   ],
+   "status": "PASS",
+   "seconds": 1.2,
+   "lines": [
+    "3 recorded LEZ transactions read again from the chain, each at its recorded block with its outcome and signers",
+    "bridge-burn-frozen-f2/00: 925e666cd11cc40c\u2026 block 25288 #0 reverted; exec gas 132,445, storage gas 950, fee 1,067,160; exit code 242 (the record's, from re-executing the block: a receipt holds none)  bridge Burn (public) of 1000000000000000 base units of ETH from 5oRhSX",
+    "bridge-freeze-f2-config-burns-off/00: e1388aeee3f19b8d\u2026 block 25290 #1 applied; exec gas 208,532, storage gas 1,645, fee 1,681,416  bridge Freeze lifted: burns of the whole configuration (until 0) under",
+    "bridge-freeze-f2-config-burns-on/00: 5e99f9c607db3d95\u2026 block 25285 #2 applied; exec gas 208,541, storage gas 1,645, fee 1,681,488  bridge Freeze: burns of the whole configuration until 1797856344000 ms"
+   ]
+  },
+  {
+   "id": "bridge-lez",
+   "title": "The claims, the transfer and the burns on LEZ: applied; every nullifier spent exactly once",
+   "family": "claims",
+   "rows": [
+    "RFP-022 F.3",
+    "RFP-022 F.4",
+    "RFP-022 R.3"
+   ],
+   "status": "PASS",
+   "seconds": 0.0,
+   "lines": [
+    "4 LEZ transactions named by the records read again, 4 of them to the bridge program (each applied, but 1 the records name as refused, reverted as named); 7 nullifiers of their private actions, each spent exactly once in the scanned blocks 25279\u201325311",
+    "b32466122ee991c8\u2026 block 25280 #1 PrivacyPreserving applied (bridge program): 7 private actions; named in testnet041-freezes-2/README.md: | T1 | `ferrata transfer --amount 0.001 --to 0x4",
+    "5e99f9c607db3d95\u2026 block 25285 #2 Public applied (bridge program): 0 private actions; named in testnet041-freezes-2/README.md: | F1 | `Freeze`: burns of the whole configuratio",
+    "925e666cd11cc40c\u2026 block 25288 #0 Public reverted (bridge program): 0 private actions; named in testnet041-freezes-2/README.md: | B | the recipient's public `Burn` of 0.001 ETH",
+    "e1388aeee3f19b8d\u2026 block 25290 #1 Public applied (bridge program): 0 private actions; named in testnet041-freezes-2/README.md: | L | `Freeze` lifted: until 0 | `e1388aeee3f19b"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,33 @@
+{
+  "fee_state": [
+    8,
+    8
+  ],
+  "first_nonce": "20",
+  "info": {
+    "burns": true,
+    "config_id": "0x1df9bec0cae60359bc4d1e6f293a5704d1ccfc6856c0a92271597aa0650585c5",
+    "freeze_authority": "HP97hJNBYk5psAhEre222jDwejPivX1hwJAW1oTjRjcn",
+    "freeze_authority_nonce": "5",
+    "gate_after_expected": {
+      "burns_until": 0,
+      "mints_until": 0,
+      "now_ms": 1797852744000
+    },
+    "gate_before": {
+      "burns_until": 1797856344000,
+      "mints_until": 0,
+      "now_ms": 1797852744000
+    },
+    "lift": true,
+    "mints": false,
+    "record_block_hash": "0xb7f8f2502abe408565062cb54b09f36cd3a2929e794755396b974b0856296670",
+    "record_slot": 11843264,
+    "record_time_ms": 1797852744000,
+    "scope": "the whole configuration",
+    "token": null,
+    "until_ms": 0
+  },
+  "payer": "ih7EF1FJkuzwhjNroA6HkBmviE68pRpBNe2X89wk5tb",
+  "stage": "bridge-freeze-f2-config-burns-off"
+}

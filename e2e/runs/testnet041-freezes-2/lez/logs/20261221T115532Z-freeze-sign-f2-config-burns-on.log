@@ -1,0 +1,4 @@
+## 2026-12-21T11:55:32Z lez.sh freeze-sign f2-config-burns-on --scope config --mints no --burns yes --hours 1
+5e99f9c607db3d953017da68d9181d7efbe37d6847fa95c6c19f7788f4027f59     1645 B gas limit 3000000 max fee      100000000 bridge Freeze: burns of the whole configuration until 1797856344000 ms under header(5a4db249, 11843264)
+stage bridge-freeze-f2-config-burns-on: 1 transactions signed for payer ih7EF1FJkuzwhjNroA6HkBmviE68pRpBNe2X89wk5tb from nonce 19; at the current base fees (8, 8) at most 24013160 if every one used its whole gas limit; the largest reserve 100000000
+## exit 0 at 2026-12-21T11:55:33Z

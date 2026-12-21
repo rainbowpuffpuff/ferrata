@@ -1,0 +1,5 @@
+## 2026-12-21T12:01:35Z lez.sh send bridge-burn-frozen-f2 
+[bridge-burn-frozen-f2] 00 bridge Burn (public) of 1000000000000000 base units of ETH from 5oRhSXNLqEZsdH61LHHrWdV5H4fQrcfGkqa8jgXANbno, burn counter 1, sent while burns are frozen: refused by Gate::admit with 242 FROZEN (the holder signs and pays): "refused" in block 25288 (exec gas 132445, storage gas 950, fee "1067160")
+stage bridge-burn-frozen-f2: NOT every transaction applied in 290.4 s
+Error: stage bridge-burn-frozen-f2: a transaction was not applied
+## exit 1 at 2026-12-21T12:06:26Z

@@ -1,0 +1,14 @@
+{
+  "bytes": 950,
+  "gas_limit": 165557,
+  "hash": "925e666cd11cc40ca94450523238c35902fff1fd7ec5624153646ed3f2237bf1",
+  "label": "bridge Burn (public) of 1000000000000000 base units of ETH from 5oRhSXNLqEZsdH61LHHrWdV5H4fQrcfGkqa8jgXANbno, burn counter 1, sent while burns are frozen: refused by Gate::admit with 242 FROZEN (the holder signs and pays)",
+  "max_fee": "2164591",
+  "signed_utc": "2026-12-21T12:01:21Z",
+  "signers": [
+    {
+      "account": "5oRhSXNLqEZsdH61LHHrWdV5H4fQrcfGkqa8jgXANbno",
+      "nonce": "1"
+    }
+  ]
+}

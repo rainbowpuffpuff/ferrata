@@ -1,0 +1,46 @@
+## 2026-12-21T11:52:09Z lez.sh burn-check f2-pre --amount 1000000000000000 --recipient 0xF85F6B96b760c214d09977D0d88DCBd1d8df2e75 --counter 1 --expect-r 0x4505e19d99236af065db520ec744a8de68c0bd3dd17c46fdf06233d94c188edb --expect-cout 0x5e466e033f6af869d21eabd584d02c2781120cc10e80354d5055a932ef72ffe2
+{
+  "amount": "1000000000000000",
+  "burn_counter": 1,
+  "config_id": "0x1df9bec0cae60359bc4d1e6f293a5704d1ccfc6856c0a92271597aa0650585c5",
+  "fee_payer": "5oRhSXNLqEZsdH61LHHrWdV5H4fQrcfGkqa8jgXANbno",
+  "first_refusal": null,
+  "gates": {
+    "config": {
+      "admit_burn": "ok",
+      "burns_until": 0,
+      "mints_until": 0,
+      "now_ms": 1797803988000
+    },
+    "token": {
+      "admit_burn": "ok",
+      "burns_until": 0,
+      "mints_until": 0,
+      "now_ms": 1797803988000
+    }
+  },
+  "held": "1000000000000000",
+  "holder": "5oRhSXNLqEZsdH61LHHrWdV5H4fQrcfGkqa8jgXANbno",
+  "holder_hex": "0x475363e317ed98cd0190d29ca5f02168fbd3dc9803ca30d070e54f21196b0280",
+  "message_bytes": 185,
+  "message_sha256": "366d16e25c97865a963307718e4b61a48cdb4bec2dc17c38cf7d4fce8da682d8",
+  "note": {
+    "c_out": "0x5e466e033f6af869d21eabd584d02c2781120cc10e80354d5055a932ef72ffe2",
+    "r": "0x4505e19d99236af065db520ec744a8de68c0bd3dd17c46fdf06233d94c188edb"
+  },
+  "note_is_the_clis": true,
+  "token": "0x0000000000000000000000000000000000000000",
+  "value": "3000000",
+  "wallet_dry_run": {
+    "cycles": 161004,
+    "fee_at_head": "1295632",
+    "gas_limit": 201255,
+    "max_fee": "2628665",
+    "payer": "5oRhSXNLqEZsdH61LHHrWdV5H4fQrcfGkqa8jgXANbno",
+    "reserve_at_head": "1617640",
+    "revert_reason": null,
+    "tip": "0",
+    "wire_bytes": 950
+  }
+}
+## exit 0 at 2026-12-21T11:54:19Z

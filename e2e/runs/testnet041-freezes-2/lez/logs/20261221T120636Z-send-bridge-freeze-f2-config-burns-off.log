@@ -1,0 +1,4 @@
+## 2026-12-21T12:06:36Z lez.sh send bridge-freeze-f2-config-burns-off 
+[bridge-freeze-f2-config-burns-off] 00 bridge Freeze lifted: burns of the whole configuration (until 0) under header(5a4db249, 11843264): "applied" in block 25290 (exec gas 208532, storage gas 1645, fee "1681416")
+stage bridge-freeze-f2-config-burns-off: every transaction applied in 188.5 s
+## exit 0 at 2026-12-21T12:09:45Z

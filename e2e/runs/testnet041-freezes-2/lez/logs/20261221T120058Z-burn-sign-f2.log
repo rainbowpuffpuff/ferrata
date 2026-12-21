@@ -1,0 +1,4 @@
+## 2026-12-21T12:00:58Z lez.sh burn-sign f2 --amount 1000000000000000 --recipient 0xF85F6B96b760c214d09977D0d88DCBd1d8df2e75 --counter 1 --expect-r 0x4505e19d99236af065db520ec744a8de68c0bd3dd17c46fdf06233d94c188edb --expect-cout 0x5e466e033f6af869d21eabd584d02c2781120cc10e80354d5055a932ef72ffe2
+925e666cd11cc40ca94450523238c35902fff1fd7ec5624153646ed3f2237bf1      950 B gas limit 165557 max fee        2164591 bridge Burn (public) of 1000000000000000 base units of ETH from 5oRhSXNLqEZsdH61LHHrWdV5H4fQrcfGkqa8jgXANbno, burn counter 1, sent while burns are frozen: refused by Gate::admit with 242 FROZEN (the holder signs and pays)
+stage bridge-burn-frozen-f2: 1 transactions signed for payer 5oRhSXNLqEZsdH61LHHrWdV5H4fQrcfGkqa8jgXANbno from nonce 1; at the current base fees (8, 8) at most 1332056 if every one used its whole gas limit; the largest reserve 2164591
+## exit 0 at 2026-12-21T12:01:21Z

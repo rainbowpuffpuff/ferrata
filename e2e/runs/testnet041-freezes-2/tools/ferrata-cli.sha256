@@ -1,0 +1,3 @@
+# the ferrata CLI as run here (tools/cli.sh): the return run's build of branch testnet-041-all at bfe9d9fd. Since then the
+# CLI's source changed only in the release path (cli/src/flow.rs, pending_root), which these runs do not take.
+b79a79e15c07be70ccca91e5c2ceb4412e7fa2ebef0d4b75bea42694627a2d0d  ferrata

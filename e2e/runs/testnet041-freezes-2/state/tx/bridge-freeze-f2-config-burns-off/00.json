@@ -1,0 +1,18 @@
+{
+  "bytes": 1645,
+  "gas_limit": 3000000,
+  "hash": "e1388aeee3f19b8dab0a6a76245184b3c31f3f34d8ff6e8485265e71d2636309",
+  "label": "bridge Freeze lifted: burns of the whole configuration (until 0) under header(5a4db249, 11843264)",
+  "max_fee": "100000000",
+  "signed_utc": "2026-12-21T12:06:35Z",
+  "signers": [
+    {
+      "account": "HP97hJNBYk5psAhEre222jDwejPivX1hwJAW1oTjRjcn",
+      "nonce": "5"
+    },
+    {
+      "account": "ih7EF1FJkuzwhjNroA6HkBmviE68pRpBNe2X89wk5tb",
+      "nonce": "20"
+    }
+  ]
+}

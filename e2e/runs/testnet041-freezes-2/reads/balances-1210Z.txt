@@ -1,0 +1,7 @@
+## 2026-12-21T12:10:56Z reads of https://testnet.lez.logos.co
+getAccountBalance 5oRhSXNLqEZsdH61LHHrWdV5H4fQrcfGkqa8jgXANbno: {"jsonrpc":"2.0","id":1,"result":47636928}
+getAccountsNonces 5oRhSXNLqEZsdH61LHHrWdV5H4fQrcfGkqa8jgXANbno: {"jsonrpc":"2.0","id":1,"result":[2]}
+getAccountBalance ih7EF1FJkuzwhjNroA6HkBmviE68pRpBNe2X89wk5tb: {"jsonrpc":"2.0","id":1,"result":508701216}
+getAccountsNonces ih7EF1FJkuzwhjNroA6HkBmviE68pRpBNe2X89wk5tb: {"jsonrpc":"2.0","id":1,"result":[21]}
+getAccountBalance HP97hJNBYk5psAhEre222jDwejPivX1hwJAW1oTjRjcn: {"jsonrpc":"2.0","id":1,"result":0}
+getAccountsNonces HP97hJNBYk5psAhEre222jDwejPivX1hwJAW1oTjRjcn: {"jsonrpc":"2.0","id":1,"result":[6]}

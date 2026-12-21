@@ -1,0 +1,6 @@
+## 2026-12-21T11:55:04Z lez.sh freeze-check f2-config-burns-on --scope config --mints no --burns yes --hours 1
+Error: $W/out/freezes2/run/fetch/proofs/11843264/header.rlp: the record at slot 11843264 binds its block's hash only (0xb7f8f2502abe408565062cb54b09f36cd3a2929e794755396b974b0856296670): its RLP header is needed (lez-v03/scripts/fetch.py proof)
+
+Caused by:
+    No such file or directory (os error 2)
+## exit 1 at 2026-12-21T11:55:06Z

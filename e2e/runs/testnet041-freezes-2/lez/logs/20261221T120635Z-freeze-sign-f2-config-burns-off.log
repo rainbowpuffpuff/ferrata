@@ -1,0 +1,4 @@
+## 2026-12-21T12:06:35Z lez.sh freeze-sign f2-config-burns-off --scope config --mints no --burns yes --lift yes --record-slot 11843264
+e1388aeee3f19b8dab0a6a76245184b3c31f3f34d8ff6e8485265e71d2636309     1645 B gas limit 3000000 max fee      100000000 bridge Freeze lifted: burns of the whole configuration (until 0) under header(5a4db249, 11843264)
+stage bridge-freeze-f2-config-burns-off: 1 transactions signed for payer ih7EF1FJkuzwhjNroA6HkBmviE68pRpBNe2X89wk5tb from nonce 20; at the current base fees (8, 8) at most 24013160 if every one used its whole gas limit; the largest reserve 100000000
+## exit 0 at 2026-12-21T12:06:36Z

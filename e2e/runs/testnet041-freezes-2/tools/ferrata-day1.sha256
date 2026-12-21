@@ -1,0 +1,3 @@
+# ferrata-day1 as this lane built it (tools/build.sh: branch testnet-041-freezes2 beside LEZ v0.4.1's sources)
+86033387e11a39d257543e71c972abeecba4a5241ccc57cd9bcfd289d6e2b6db  ferrata-day1, the build of 11:51:28Z (27ff27ed and the stage, not yet committed): checked and signed F1, B and L
+ee4e8ec9dd8ae8b2dbb7fbd88e9e8d8e17fcd98e2b5da849734fca1053752a86  ferrata-day1, the build of 12:19:11Z: the committed source f25e5ced (its stage.json keeps 3 fields of the wallet's config, not the whole file)
