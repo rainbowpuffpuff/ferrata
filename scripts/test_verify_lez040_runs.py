@@ -1029,7 +1029,9 @@ class Lez040CiGatesTamperTests(unittest.TestCase):
                       "docs/port-v0.4.0/ci-64a93fdc",
                       "docs/port-v0.4.0/ci-seq-64a93fdc",
                       "docs/port-v0.4.0/ci-f078d040",
-                      "docs/port-v0.4.0/ci-seq-f078d040")
+                      "docs/port-v0.4.0/ci-seq-f078d040",
+                      "docs/port-v0.4.0/ci-3ddf5c24",
+                      "docs/port-v0.4.0/ci-seq-3ddf5c24")
     # The positive fixtures are pinned to the commits whose runs of record stand for their trees, not to HEAD, so that an
     # integration changing the jobs' inputs needs no edit here (HEAD's own verdict: test_this_trees_gates_...):
     # lez-040-next at 51a246c2, where GitHub's runs of ci.yml and sequencer.yml passed every v0.4.0 job; and lez-040 at
@@ -1251,14 +1253,19 @@ class Lez040CiGatesTamperTests(unittest.TestCase):
         """Review round 5: scripts/fetch-sepolia-checkpoint.py, which the attestation job runs, loads
         fetch-sepolia-gloas.py by its directory, so all of scripts/ counts for the sequencer jobs. ci.yml's jobs run no
         loader of that kind: for them scripts/ci/, scripts/privacy/ and guest-rustc count whole, and another scripts/
-        file only when their code names it (scrub_records.py: no)."""
+        file only when their code names it (audit_scope.py: no; scrub_records.py: yes since lez/testnet04/record021.py
+        runs it, 18 December)."""
         from verifylib import checks_lez040_runs as R
-        for f in ("scripts/scrub_records.py", "scripts/fetch-sepolia-gloas.py", "scripts/guest-rustc.py"):
+        for f in ("scripts/scrub_records.py", "scripts/audit_scope.py", "scripts/fetch-sepolia-gloas.py",
+                  "scripts/guest-rustc.py"):
             self.assertTrue(f.startswith(R.SEQ_TREES), f)
         self.assertTrue("scripts/guest-rustc.py".startswith(R.CI_YML_TREES))
-        self.assertFalse("scripts/scrub_records.py".startswith(R.CI_YML_TREES))
+        for f in ("scripts/scrub_records.py", "scripts/audit_scope.py"):
+            self.assertFalse(f.startswith(R.CI_YML_TREES), f)
         wf = (ROOT / ".github/workflows/ci.yml").read_text()
-        self.assertEqual(R._named_by_code(ROOT, wf, ("lez-040",), ["scripts/scrub_records.py"], R.CI_YML_TREES), [])
+        self.assertEqual(R._named_by_code(ROOT, wf, ("lez-040",), ["scripts/audit_scope.py"], R.CI_YML_TREES), [])
+        self.assertEqual(R._named_by_code(ROOT, wf, ("lez-040",), ["scripts/scrub_records.py"], R.CI_YML_TREES),
+                         ["scripts/scrub_records.py"])
         self.assertEqual(R.SCRIPT_KINDS, (".sh",))
 
     def test_the_sequencer_jobs_read_what_their_code_names(self):

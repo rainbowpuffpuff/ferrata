@@ -1,0 +1,5 @@
+[clients 03:27:58] ferrata lez-version: exit 0: this ferrata: LEZ v0.4.0 the sequencer at http://127.0.0.1:3040: LEZ v0.4.0 match: this ferrata may sign and send there 
+[clients 03:27:58] attest-monitor: exit -: skipped: TOOLS has no attest-monitor
+[clients 03:27:58] ferrata-relayer --sequencer: exit 0: {"chainId":11155111,"configId":"0xacc683f79c8111211c13449b00676647684592830264ac662db8435a66615731","confirmations":1,"event":"start","finalState":"0xacffe4ffd7f98b2b91a785ce31839900699986e17ac64f904fbfd80dd1861ad4","gasDrops":true,"importEvery":3600,"importRoots":false,"maxGas":1000000,"profitMargi 
+[clients 03:27:58] seqnet-chain: exit -: skipped: TOOLS has no seqnet-chain
+[clients 03:27:58] seqnet-chain: exit -: skipped: TOOLS has no seqnet-chain, or the round trip stopped before the vault and its mock
