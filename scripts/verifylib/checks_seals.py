@@ -82,11 +82,40 @@ def _privacy_real040_proofs(root: Path) -> list:
     return out
 
 
+RETURN041 = "e2e/runs/testnet041-return-1/proofs"  # the public LEZ v0.4.1 testnet's return leg (rule A)
+
+
+def _testnet041_return_proofs(root: Path) -> list:
+    """The return leg on the public LEZ v0.4.1 testnet: each proof's seal and journal (proofs/<name>/seal.hex and
+    journal.hex for the two checkpoints, proofs/release/<burn>.seal.hex and .journal.hex for the releases), its image id
+    from the executor's report beside them (exec.out). scripts/verify-testnet041.py's `seals` check holds the same seals
+    to the vault's verifier and to the calldata of their Sepolia transactions."""
+    import hashlib
+    import re
+    d = root / RETURN041
+    out = []
+    if not d.is_dir():
+        return out
+    for sp in sorted(d.rglob("*seal.hex")):
+        pre = sp.name[:-len("seal.hex")]
+        jp, xp = sp.with_name(pre + "journal.hex"), sp.with_name(pre + "exec.out")
+        if not (jp.is_file() and xp.is_file()):
+            continue
+        m = re.search(r'"image_id"\s*:\s*"0x([0-9a-fA-F]{64})"', xp.read_text())
+        if not m:
+            continue
+        journal = bytes.fromhex(jp.read_text().strip().removeprefix("0x"))
+        out.append({"seal": bytes.fromhex(sp.read_text().strip().removeprefix("0x")), "image": bytes.fromhex(m.group(1)),
+                    "digest": hashlib.sha256(journal).digest(), "label": str(sp.relative_to(root))})
+    return out
+
+
 def _extra_proofs(root: Path) -> list:
-    """The 3.1.0 proofs recorded outside the catalog's rules: the live round trip's and the privacy suite's on v0.4.0,
+    """The 3.1.0 proofs recorded outside the catalog's rules: the live round trip's, the privacy suite's on v0.4.0 and
+    the public testnet's return leg,
     each (seal, image id, journal digest) once (recorded by both sources, it is counted and verified under the first)."""
     out, seen = [], set()
-    for e in _live_proofs(root) + _privacy_real040_proofs(root):
+    for e in _live_proofs(root) + _privacy_real040_proofs(root) + _testnet041_return_proofs(root):
         key = (e["seal"], e["image"], e["digest"])
         if key not in seen:
             seen.add(key)

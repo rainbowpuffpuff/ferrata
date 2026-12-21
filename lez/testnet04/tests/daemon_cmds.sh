@@ -20,10 +20,17 @@ standin() { # standin [ignore-term]: a process in its own session playing the da
   rm -rf "$S"; mkdir -p "$S/daemon" || { echo "FAIL cannot make $S/daemon"; exit 1; }
   printf 'rpc = "%s"\n' "$URL" > "$S/daemon/updater.toml"
   # the stand-in holds none of this script's descriptors: a caller reading its output is not kept waiting for it
+  # day1.sh's daemon_pid takes a pid only while it is this run's ferrata-updater: its command line holds
+  # `ferrata-updater --config updater.toml` and its working directory is the daemon's folder. The stand-in is a
+  # script of that name, started there; it only waits.
+  mkdir -p "$H/bin" && printf '#!/usr/bin/env bash\nwhile :; do sleep 1; done\n' > "$H/bin/ferrata-updater" \
+    && chmod +x "$H/bin/ferrata-updater" || { echo "FAIL cannot write the stand-in"; exit 1; }
   if [ "${1:-}" = ignore-term ]; then
-    setsid bash -c 'trap "" TERM; echo $$ > "$0"; exec sleep 600' "$S/daemon/pid" < /dev/null > /dev/null 2>&1 &
+    (cd "$S/daemon" && setsid bash -c 'trap "" TERM; echo $$ > "$0"; exec "$1" --config updater.toml' "$S/daemon/pid" \
+      "$H/bin/ferrata-updater" < /dev/null > /dev/null 2>&1 &)
   else
-    setsid bash -c 'echo $$ > "$0"; exec sleep 600' "$S/daemon/pid" < /dev/null > /dev/null 2>&1 &
+    (cd "$S/daemon" && setsid bash -c 'echo $$ > "$0"; exec "$1" --config updater.toml' "$S/daemon/pid" \
+      "$H/bin/ferrata-updater" < /dev/null > /dev/null 2>&1 &)
   fi
   for _ in $(seq 1 50); do [ -s "$S/daemon/pid" ] && break; sleep 0.1; done
   [ -s "$S/daemon/pid" ] || { echo "FAIL the stand-in daemon did not start"; exit 1; }

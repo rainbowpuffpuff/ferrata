@@ -688,6 +688,14 @@ POST_CORPUS: dict[str, str] = {
     "e2e/runs/ci-sequencer-attest-v041/": "the LEZ v0.4.1 port's sequencer-attest run (Sepolia, 1 Dec 2026), after "
                                           "the recorded run: replayed by the same test since (its block 15), not in it",
 }
+# The public LEZ v0.4.1 testnet run (run-021, 18 Dec 2026) and its four rehearsals: each instance's Sepolia bootstrap,
+# after the recorded run: replayed by the same test since (its block 16, against the root three beacon APIs served).
+POST_CORPUS.update({
+    f"e2e/runs/{d}/": f"{d}: a Sepolia bootstrap of the public LEZ v0.4.1 testnet run or its rehearsals (18 Dec 2026), "
+                      "after the recorded run: replayed by the same test since (its block 16), not in it"
+    for d in ("testnet041-1", "testnet041-rehearsal-4", "testnet041-rehearsal-5", "testnet041-rehearsal-6",
+              "testnet041-rehearsal-7")
+})
 
 
 def _ssz_files(root: Path) -> tuple[list[str], list[str]]:
