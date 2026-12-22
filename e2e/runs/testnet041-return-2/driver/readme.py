@@ -192,7 +192,7 @@ for c in seen.values():
          "**The owner's decision is pending (NEEDS-OWNER): nothing was sent before it.** If it is yes: ")
       + "the builder names it (`--config-seen`), checks that it keeps every founding key and the posting timeframe, and "
       "records it in the inputs' metadata as not applied (`configSeen`). The guest's input carries no configuration "
-      "change, so the rule's committee stays the four founding keys. Under the channel's own new configuration a tip "
+      "change, so the rule's committee stays the four founding keys. Under rule (A) with the channel's new 6-key set a tip "
       "would need 4 keys besides its producer; this run's tips have 3, all founding keys. The keys besides the founding "
       f"ones inscribed {by_added} times in this run's scan. Any other configuration op stops the driver.")
 w("- **No key of ours can release anything.** A release needs a seal of the release guest over a burn root of a "

@@ -3,3 +3,21 @@
 2026-12-22T17:25:46Z	candidate: an Echo nonce in a candidate	EchoNonceNotZero	EchoNonceNotZero	PASS
 2026-12-22T17:25:48Z	candidate: the genesis state as its parent	ParentNotFinal|VerificationFailed	ParentNotFinal	PASS
 2026-12-22T17:25:49Z	candidate: the real call	accepted	accepted	PASS
+2026-12-22T17:34:06Z	release R-p09 while the candidate waits (its burn root not final)	BurnRootNotAccepted	BurnRootNotAccepted	PASS
+2026-12-22T17:36:23Z	release U-b01 while the candidate waits (its burn root not final)	BurnRootNotAccepted	BurnRootNotAccepted	PASS
+2026-12-22T17:38:30Z	release U-b02 while the candidate waits (its burn root not final)	BurnRootNotAccepted	BurnRootNotAccepted	PASS
+2026-12-22T17:40:30Z	release U-b03 while the candidate waits (its burn root not final)	BurnRootNotAccepted	BurnRootNotAccepted	PASS
+2026-12-22T17:44:24Z	release U-b04 while the candidate waits (its burn root not final)	BurnRootNotAccepted	BurnRootNotAccepted	PASS
+2026-12-22T17:50:03Z	release U-b06 while the candidate waits (its burn root not final)	BurnRootNotAccepted	BurnRootNotAccepted	PASS
+2026-12-22T17:52:06Z	release U-b08 while the candidate waits (its burn root not final)	BurnRootNotAccepted	BurnRootNotAccepted	PASS
+2026-12-22T17:55:23Z	release U-b13 while the candidate waits (its burn root not final)	BurnRootNotAccepted	BurnRootNotAccepted	PASS
+2026-12-22T17:57:44Z	release U-b10 while the candidate waits (its burn root not final)	BurnRootNotAccepted	BurnRootNotAccepted	PASS
+2026-12-22T17:59:54Z	release R-b14 while the candidate waits (its burn root not final)	BurnRootNotAccepted	BurnRootNotAccepted	PASS
+2026-12-22T18:02:00Z	release U-b11 while the candidate waits (its burn root not final)	BurnRootNotAccepted	BurnRootNotAccepted	PASS
+2026-12-22T18:04:17Z	release R-b15 while the candidate waits (its burn root not final)	BurnRootNotAccepted	BurnRootNotAccepted	PASS
+2026-12-22T18:06:19Z	release U-b12 while the candidate waits (its burn root not final)	BurnRootNotAccepted	BurnRootNotAccepted	PASS
+2026-12-22T18:09:33Z	release R-b16 while the candidate waits (its burn root not final)	BurnRootNotAccepted	BurnRootNotAccepted	PASS
+2026-12-22T18:11:38Z	release U-b07 while the candidate waits (its burn root not final)	BurnRootNotAccepted	BurnRootNotAccepted	PASS
+2026-12-22T18:13:51Z	release R-b17 while the candidate waits (its burn root not final)	BurnRootNotAccepted	BurnRootNotAccepted	PASS
+2026-12-22T18:16:15Z	release U-b18 while the candidate waits (its burn root not final)	BurnRootNotAccepted	BurnRootNotAccepted	PASS
+2026-12-22T18:22:33Z	release U-b05 while the candidate waits (its burn root not final)	BurnRootNotAccepted	BurnRootNotAccepted	PASS

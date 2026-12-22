@@ -1,0 +1,10 @@
+prove START 2026-12-22T18:08:17Z R-b16 14 threads of 20, load 63.47 68.80 65.05
+id exit 0 0.0 s 18:08:17 load 63.47 68.80 65.05
+exec exit 0 0.1 s 18:08:17 load 63.47 68.80 65.05
+prove exit 0 2.2 s 18:08:19 load 63.47 68.80 65.05
+made on the GPU (risc0-r0vm 3.1.0, 2^19-cycle segments)
+p254 exit 0 1.6 s 18:08:21 load 63.47 68.80 65.05
+wrap exit 0 26.5 s 18:08:47 load 68.01 69.38 65.36
+groth16 exit 0 0.0 s 18:08:47 load 68.01 69.38 65.36
+verify exit 0 0.0 s 18:08:47 load 68.01 69.38 65.36
+prove DONE 2026-12-22T18:08:47Z

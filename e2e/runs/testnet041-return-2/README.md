@@ -1,6 +1,6 @@
 # testnet041-return-2: one checkpoint over 18 burns, then 18 releases, under rule (A) on LEZ's public testnet (v0.4.1) and Sepolia
 
-Written by `driver/readme.py` at 2026-12-22T17:28:08Z from the files of this directory. Agent return2 (wave 6).
+Written by `driver/readme.py` at 2026-12-22T18:26:58Z from the files of this directory. Agent return2 (wave 6).
 
 ## Summary
 
@@ -22,8 +22,8 @@ Written by `driver/readme.py` at 2026-12-22T17:28:08Z from the files of this dir
 ## Trust
 
 - **The committee is the zone's 4 founding channel keys, with threshold t = 3.** A tip T counts only once 3 keys of the set, other than T's producer, have inscribed LEZ blocks after it (after Y, the Echo's block, for the finalisation). With 4 keys, every key but the producer must sign. **That is below the proposal's six keys for production.** It is a testnet with four founding operators.
-- **It uses the channel's creation configuration, not the live one.** When the vault was deployed (18 Dec) the live configuration had 5 keys (t = 4) and its fifth key posted nothing, so the owner chose the creation set (ADR 0068; run022). In this run's scan of the channel (4,994 ops from slot 6,045,000) the only signers are `09f5c8bf…`, `491422db…`, `6704e6c2…`, `84691d3d…`, and there is 1 configuration op. The vault's lezConfigId pins the creation set; the builder refuses a span with a configuration change it is not told of, and the driver watched for one during the wait (`reads/watch.log`).
-- **A configuration change inside the span, seen and not applied.** At L1 slot 6,398,272 (22 Dec, about 15:48Z; tx `a3c816f5…`) the testnet's operators set 6 keys: the four founding keys and besides them `431e4ff1…` and `64314349…` (the first in the live configuration since 18 Dec, the second new); the posting timeframe (900 s) unchanged. ADR 0068 says a span with a configuration change is refused. **The owner's decision is pending (NEEDS-OWNER): nothing was sent before it.** If it is yes: the builder names it (`--config-seen`), checks that it keeps every founding key and the posting timeframe, and records it in the inputs' metadata as not applied (`configSeen`). The guest's input carries no configuration change, so the rule's committee stays the four founding keys. Under the channel's own new configuration a tip would need 4 keys besides its producer; this run's tips have 3, all founding keys. The keys besides the founding ones inscribed 0 times in this run's scan. Any other configuration op stops the driver.
+- **It uses the channel's creation configuration, not the live one.** When the vault was deployed (18 Dec) the live configuration had 5 keys (t = 4) and its fifth key posted nothing, so the owner chose the creation set (ADR 0068; run022). In this run's scan of the channel (5,038 ops from slot 6,045,000) the only signers are `09f5c8bf…`, `491422db…`, `6704e6c2…`, `84691d3d…`, and there is 1 configuration op. The vault's lezConfigId pins the creation set; the builder refuses a span with a configuration change it is not told of, and the driver watched for one during the wait (`reads/watch.log`).
+- **A configuration change inside the span, seen and not applied.** At L1 slot 6,398,272 (22 Dec, about 15:48Z; tx `a3c816f5…`) the testnet's operators set 6 keys: the four founding keys and besides them `431e4ff1…` and `64314349…` (the first in the live configuration since 18 Dec, the second new); the posting timeframe (900 s) unchanged. ADR 0068 says a span with a configuration change is refused. **The owner's decision is pending (NEEDS-OWNER): nothing was sent before it.** If it is yes: the builder names it (`--config-seen`), checks that it keeps every founding key and the posting timeframe, and records it in the inputs' metadata as not applied (`configSeen`). The guest's input carries no configuration change, so the rule's committee stays the four founding keys. Under rule (A) with the channel's new 6-key set a tip would need 4 keys besides its producer; this run's tips have 3, all founding keys. The keys besides the founding ones inscribed 0 times in this run's scan. Any other configuration op stops the driver.
 - **No key of ours can release anything.** A release needs a seal of the release guest over a burn root of a finalised checkpoint. A checkpoint is finalised only by two proofs over the zone's blocks under those channel keys: the candidate, then the finalisation, which echoes a beacon recorded at least W after the candidate. The vault's image ids, verifier, lezConfigId and genesis are immutable. The relayer key only pays gas, and is named as the checkpoint-fee recipient. The watchers and the freeze authority can cancel or pause, which delays a release; they cannot make one. None of the four channel keys is ours.
 - **But RISC Zero 3.1.0 accepts forged receipts.** RISC Zero's advisory of 15 December 2026 (GHSA-2hwm-f3w3-mqh4) says that in RISC Zero 3.1.0 and earlier a prover can forge receipts of every kind. This vault verifies with RISC Zero's 3.1.0 verifier, so it would also accept a forged checkpoint or release seal. Until the Ethereum side moves to 3.2.0, the vault's escrow is protected by nobody forging, not by the proofs. The proofs of this record were made from the zone's public blocks by the guests, and each guest's journal equals the native rule's output over the same input (`journal_equals_native` in `proofs/*/exec.out`), which anyone can re-run without the proof system.
 
@@ -69,6 +69,7 @@ Failed transactions on the public networks: none: no vault transaction sent yet.
 |---|---|---|---|---|---|---|---|---|
 | candidate (LEZ 22449–26664) | 22,184,199 B | 113,787,446 | 149 | GPU | 8 min 41 s | 2 s | 45 s | 260 B |
 | finalisation | pending | | | | | | | |
+| 18 releases (one each) | 1,340 B | 77,736 | 1 | GPU | 2 s–9 s | 1 s–2 s | 24 s–41 s | 260 B |
 
 Each checkpoint proof covers every LEZ byte after its parent's tip (here 22448). The releases' proofs were made while the candidate waited, against its burn root (`FERRATA_RELEASE_ROOT`); per-release times are in `proofs/release/*.steps.txt`.
 
@@ -85,6 +86,7 @@ Each is an eth_call to the public vault with the expected error (`probes.tsv` in
 | candidate: an Echo nonce in a candidate | EchoNonceNotZero | EchoNonceNotZero | PASS |
 | candidate: the genesis state as its parent | ParentNotFinal or VerificationFailed | ParentNotFinal | PASS |
 | candidate: the real call | accepted | accepted | PASS |
+| release <burn> while the candidate waits (its burn root not final) (18 burns) | BurnRootNotAccepted | BurnRootNotAccepted | PASS (18 of 18) |
 
 ## Rehearsed first
 

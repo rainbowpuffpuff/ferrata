@@ -136,3 +136,5 @@
 {"from": 6401713, "to": 6401853, "blocks": 4, "bytes": 47989, "ops": 2, "seconds": 0.01, "tip": "2e70b90576298c5c6f6d49f60574147efc1951a317990670af1bd18509139a0b", "lib_slot": 6372925}
 {"from": 6401854, "to": 6401977, "blocks": 5, "bytes": 32731, "ops": 1, "seconds": 0.02, "tip": "0fc0f724f4fe0b773503f7f55f26abab4d7149b450a6ac72e0c447dc27dca323", "lib_slot": 6372966}
 {"from": 6401978, "to": 6404069, "blocks": 88, "bytes": 998655, "ops": 28, "seconds": 0.04, "tip": "ae08b0df09002d7d8f31fc28e8329059133fac9d0139beb4f694b0ee5cd56c36", "lib_slot": 6375408}
+{"from": 6404070, "to": 6405871, "blocks": 58, "bytes": 656169, "ops": 21, "seconds": 0.05, "tip": "c84c5c60f24ef07356b5c7fd5e930788dac3fe08ff0836510986da24a0bf6c63", "lib_slot": 6376871}
+{"from": 6405872, "to": 6407683, "blocks": 60, "bytes": 842222, "ops": 23, "seconds": 0.03, "tip": "241256f0df438b682c7fb449c66f99e4df076d9718125dd590f739bf09ea6aae", "lib_slot": 6378703}

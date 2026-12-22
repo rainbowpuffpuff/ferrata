@@ -16,3 +16,98 @@
 2026-12-22T17:25:32Z [cand-prove] proof $W/out/return2/run/cand/checkpoint-a: exec 4.4 s prove 520.9 s p254 2.0 s wrap 44.6 s
 2026-12-22T17:25:32Z [cand-prove] done
 2026-12-22T17:25:49Z [cand-check] done
+2026-12-22T17:30:40Z [release-prep] run early by bin/relprep-early.sh while the driver waits at owner-gate (nothing is sent)
+2026-12-22T17:32:07Z [release-prep] proof $W/out/return2/run/release/R-p09: exec 0.1 s prove 1.7 s p254 0.9 s wrap 26.3 s
+2026-12-22T17:32:08Z [release-prep] ferrata release (R-p09, call), try 1: 
+2026-12-22T17:32:50Z [release-prep] ferrata release (R-p09, call), try 2: 
+2026-12-22T17:32:50Z [release-prep] R-p09: once more straight to the RPC (not through the proxy)
+2026-12-22T17:33:21Z [release-prep] ferrata release (R-p09, call), try 3: 
+2026-12-22T17:34:04Z [release-prep] release R-p09: 0x00000000 denom 0, recipient 0x2158dfdf841b4fffb90cc55b54b3796ad70a39b8, relay fee 2000000000000, nullifier 0x58ada8f08880de31…; the verifier accepts its seal
+2026-12-22T17:34:07Z [release-prep] ferrata release (U-b01, plan), try 1: 
+2026-12-22T17:35:31Z [release-prep] proof $W/out/return2/run/release/U-b01: exec 0.2 s prove 3.6 s p254 1.6 s wrap 26.7 s
+2026-12-22T17:35:33Z [release-prep] ferrata release (U-b01, call), try 1: 
+2026-12-22T17:36:21Z [release-prep] release U-b01: 0x00000000 denom 0, recipient 0x3c404f6b869bcdfd7afbd8a472d9bac6f10bdb09, relay fee 2000000000000, nullifier 0x6e49ce569e85fdba…; the verifier accepts its seal
+2026-12-22T17:36:24Z [release-prep] ferrata release (U-b02, plan), try 1: 
+2026-12-22T17:37:43Z [release-prep] proof $W/out/return2/run/release/U-b02: exec 0.2 s prove 3.3 s p254 2.0 s wrap 27.3 s
+2026-12-22T17:37:44Z [release-prep] ferrata release (U-b02, call), try 1: 
+2026-12-22T17:38:29Z [release-prep] release U-b02: 0x00000000 denom 0, recipient 0xef9727d19da63d0da409a90c907cc630b18d336d, relay fee 2000000000000, nullifier 0xa71d877ec6450184…; the verifier accepts its seal
+2026-12-22T17:38:31Z [release-prep] ferrata release (U-b03, plan), try 1: 
+2026-12-22T17:39:42Z [release-prep] proof $W/out/return2/run/release/U-b03: exec 0.1 s prove 2.0 s p254 1.0 s wrap 24.8 s
+2026-12-22T17:39:43Z [release-prep] ferrata release (U-b03, call), try 1: 
+2026-12-22T17:40:29Z [release-prep] release U-b03: 0x00000000 denom 0, recipient 0xedd90960acd0527a2c43ce46eab21a5f2f26424d, relay fee 2000000000000, nullifier 0x24f4aae113d2a40f…; the verifier accepts its seal
+2026-12-22T17:40:31Z [release-prep] ferrata release (U-b04, plan), try 1: 
+2026-12-22T17:42:23Z [release-prep] proof $W/out/return2/run/release/U-b04: exec 0.1 s prove 9.4 s p254 1.2 s wrap 28.0 s
+2026-12-22T17:42:24Z [release-prep] ferrata release (U-b04, call), try 1: 
+2026-12-22T17:43:07Z [release-prep] ferrata release (U-b04, call), try 2: FERRATA_RELEASE_ROOT: planned against the burn root 0xe00bcfa8b15461846b80ef78ba44ce008c6b6e3e933ab4789330f8d1998d0219 (20 burns) as given, not read from the vault's accepted roots: the vault refuses this release until a checkpoint with this root is final and its release delay has passed 
+2026-12-22T17:43:07Z [release-prep] U-b04: once more straight to the RPC (not through the proxy)
+2026-12-22T17:43:38Z [release-prep] ferrata release (U-b04, call), try 3: 
+2026-12-22T17:44:24Z [release-prep] release U-b04: 0x00000000 denom 0, recipient 0x207481fbf099ea0af06043e3ef0ffbfa49935655, relay fee 2000000000000, nullifier 0x3505e55f97dc9fcd…; the verifier accepts its seal
+2026-12-22T17:44:25Z [release-prep] ferrata release (U-b05, plan), try 1: 
+2026-12-22T17:45:46Z [release-prep] proof $W/out/return2/run/release/U-b05: exec 0.1 s prove 2.1 s p254 1.0 s wrap 23.7 s
+2026-12-22T17:45:47Z [release-prep] ferrata release (U-b05, call), try 1: 
+2026-12-22T17:46:17Z [release-prep] ferrata release (U-b05, call), try 2: 
+2026-12-22T17:46:18Z [release-prep] U-b05: once more straight to the RPC (not through the proxy)
+2026-12-22T17:46:48Z [release-prep] ferrata release (U-b05, call), try 3: 
+2026-12-22T17:47:30Z [release-prep] ferrata release (U-b05, call), try 4: FERRATA_RELEASE_ROOT: planned against the burn root 0xe00bcfa8b15461846b80ef78ba44ce008c6b6e3e933ab4789330f8d1998d0219 (20 burns) as given, not read from the vault's accepted roots: the vault refuses this release until a checkpoint with this root is final and its release delay has passed 
+2026-12-22T17:48:00Z [release-prep] release U-b05 could not be prepared now (see the log); release-wait will try again after finalize
+2026-12-22T17:48:02Z [release-prep] ferrata release (U-b06, plan), try 1: 
+2026-12-22T17:49:15Z [release-prep] proof $W/out/return2/run/release/U-b06: exec 0.1 s prove 2.2 s p254 1.6 s wrap 25.3 s
+2026-12-22T17:49:16Z [release-prep] ferrata release (U-b06, call), try 1: 
+2026-12-22T17:50:02Z [release-prep] release U-b06: 0x00000000 denom 0, recipient 0x30eba2fcb0490e4c747a4bba1e0230f11dfacbe6, relay fee 2000000000000, nullifier 0xceaef1ab4161f56b…; the verifier accepts its seal
+2026-12-22T17:50:04Z [release-prep] ferrata release (U-b08, plan), try 1: 
+2026-12-22T17:51:19Z [release-prep] proof $W/out/return2/run/release/U-b08: exec 0.1 s prove 2.4 s p254 1.4 s wrap 24.9 s
+2026-12-22T17:51:20Z [release-prep] ferrata release (U-b08, call), try 1: 
+2026-12-22T17:52:05Z [release-prep] release U-b08: 0xd2aa6232 denom 0, recipient 0x4cce4027aec5abedf4f0236a3d0781aae4699687, relay fee 250000, nullifier 0x12afbbe2f7098701…; the verifier accepts its seal
+2026-12-22T17:52:07Z [release-prep] ferrata release (U-b13, plan), try 1: 
+2026-12-22T17:52:51Z [release-prep] ferrata release (U-b13, plan), try 2: FERRATA_RELEASE_ROOT: planned against the burn root 0xe00bcfa8b15461846b80ef78ba44ce008c6b6e3e933ab4789330f8d1998d0219 (20 burns) as given, not read from the vault's accepted roots: the vault refuses this release until a checkpoint with this root is final and its release delay has passed 
+2026-12-22T17:52:51Z [release-prep] U-b13: once more straight to the RPC (not through the proxy)
+2026-12-22T17:53:22Z [release-prep] ferrata release (U-b13, plan), try 3: 
+2026-12-22T17:54:38Z [release-prep] proof $W/out/return2/run/release/U-b13: exec 0.1 s prove 2.4 s p254 1.3 s wrap 28.9 s
+2026-12-22T17:54:39Z [release-prep] ferrata release (U-b13, call), try 1: 
+2026-12-22T17:55:22Z [release-prep] release U-b13: 0x00000000 denom 0, recipient 0x2cf047ee5a07b67b3afae1e7e9edb28be1440b7f, relay fee 2000000000000, nullifier 0x87b76e7d2b8dd9df…; the verifier accepts its seal
+2026-12-22T17:55:24Z [release-prep] ferrata release (U-b10, plan), try 1: 
+2026-12-22T17:56:54Z [release-prep] proof $W/out/return2/run/release/U-b10: exec 0.1 s prove 3.3 s p254 1.3 s wrap 33.4 s
+2026-12-22T17:56:55Z [release-prep] ferrata release (U-b10, call), try 1: 
+2026-12-22T17:57:42Z [release-prep] release U-b10: 0xd2aa6232 denom 0, recipient 0x29704871237acda1c4965b6a4e546fc00d3968e8, relay fee 250000, nullifier 0x19b516a8ab360fa4…; the verifier accepts its seal
+2026-12-22T17:57:45Z [release-prep] ferrata release (R-b14, plan), try 1: 
+2026-12-22T17:59:05Z [release-prep] proof $W/out/return2/run/release/R-b14: exec 0.1 s prove 4.3 s p254 2.0 s wrap 29.4 s
+2026-12-22T17:59:06Z [release-prep] ferrata release (R-b14, call), try 1: 
+2026-12-22T17:59:51Z [release-prep] release R-b14: 0xd2aa6232 denom 0, recipient 0x104f89395a9ed7af52139b18025b11315b49abd9, relay fee 250000, nullifier 0x4215e130845899b0…; the verifier accepts its seal
+2026-12-22T17:59:55Z [release-prep] ferrata release (U-b11, plan), try 1: 
+2026-12-22T18:01:12Z [release-prep] proof $W/out/return2/run/release/U-b11: exec 0.1 s prove 3.0 s p254 1.5 s wrap 28.3 s
+2026-12-22T18:01:13Z [release-prep] ferrata release (U-b11, call), try 1: 
+2026-12-22T18:01:58Z [release-prep] release U-b11: 0xd2aa6232 denom 0, recipient 0x1208972fc6a9018e2b82fbb0698fb9c011dd3947, relay fee 250000, nullifier 0x9aa27b0b2697f6ca…; the verifier accepts its seal
+2026-12-22T18:02:01Z [release-prep] ferrata release (R-b15, plan), try 1: 
+2026-12-22T18:03:28Z [release-prep] proof $W/out/return2/run/release/R-b15: exec 0.1 s prove 3.2 s p254 1.3 s wrap 34.9 s
+2026-12-22T18:03:30Z [release-prep] ferrata release (R-b15, call), try 1: 
+2026-12-22T18:04:13Z [release-prep] release R-b15: 0xd2aa6232 denom 0, recipient 0x78f408555595b01cbdd9fa1fa7f58daf1c700bdf, relay fee 250000, nullifier 0x6a9437fef953ba9a…; the verifier accepts its seal
+2026-12-22T18:04:18Z [release-prep] ferrata release (U-b12, plan), try 1: 
+2026-12-22T18:05:33Z [release-prep] proof $W/out/return2/run/release/U-b12: exec 0.1 s prove 2.0 s p254 1.5 s wrap 27.7 s
+2026-12-22T18:05:34Z [release-prep] ferrata release (U-b12, call), try 1: 
+2026-12-22T18:06:18Z [release-prep] release U-b12: 0xd2aa6232 denom 0, recipient 0x4ef4e16a352594113cd67b869dbb6aa02b2ce952, relay fee 250000, nullifier 0x96fdca264584e26a…; the verifier accepts its seal
+2026-12-22T18:06:20Z [release-prep] ferrata release (R-b16, plan), try 1: 
+2026-12-22T18:07:03Z [release-prep] ferrata release (R-b16, plan), try 2: FERRATA_RELEASE_ROOT: planned against the burn root 0xe00bcfa8b15461846b80ef78ba44ce008c6b6e3e933ab4789330f8d1998d0219 (20 burns) as given, not read from the vault's accepted roots: the vault refuses this release until a checkpoint with this root is final and its release delay has passed 
+2026-12-22T18:07:03Z [release-prep] R-b16: once more straight to the RPC (not through the proxy)
+2026-12-22T18:07:34Z [release-prep] ferrata release (R-b16, plan), try 3: 
+2026-12-22T18:08:47Z [release-prep] proof $W/out/return2/run/release/R-b16: exec 0.1 s prove 2.2 s p254 1.6 s wrap 26.5 s
+2026-12-22T18:08:48Z [release-prep] ferrata release (R-b16, call), try 1: 
+2026-12-22T18:09:33Z [release-prep] release R-b16: 0xd2aa6232 denom 0, recipient 0xed103f014ce7177246549da2110dea5684a3641b, relay fee 250000, nullifier 0xb0d2a9d2ba20f170…; the verifier accepts its seal
+2026-12-22T18:09:34Z [release-prep] ferrata release (U-b07, plan), try 1: 
+2026-12-22T18:10:53Z [release-prep] proof $W/out/return2/run/release/U-b07: exec 0.1 s prove 2.9 s p254 1.5 s wrap 28.7 s
+2026-12-22T18:10:54Z [release-prep] ferrata release (U-b07, call), try 1: 
+2026-12-22T18:11:38Z [release-prep] release U-b07: 0xd2aa6232 denom 0, recipient 0xb1f72e8a3caf581effa82ce9651c7f7e7118a91e, relay fee 250000, nullifier 0xf2dd42953c268603…; the verifier accepts its seal
+2026-12-22T18:11:39Z [release-prep] ferrata release (R-b17, plan), try 1: 
+2026-12-22T18:12:53Z [release-prep] proof $W/out/return2/run/release/R-b17: exec 0.1 s prove 2.2 s p254 1.5 s wrap 27.3 s
+2026-12-22T18:12:54Z [release-prep] ferrata release (R-b17, call), try 1: 
+2026-12-22T18:13:49Z [release-prep] release R-b17: 0xd2aa6232 denom 0, recipient 0x0565029a752577546f7b657b42bc9664f61bbb53, relay fee 250000, nullifier 0xc87595516f32b0d8…; the verifier accepts its seal
+2026-12-22T18:13:52Z [release-prep] ferrata release (U-b18, plan), try 1: 
+2026-12-22T18:15:25Z [release-prep] proof $W/out/return2/run/release/U-b18: exec 0.1 s prove 5.1 s p254 1.8 s wrap 41.2 s
+2026-12-22T18:15:26Z [release-prep] ferrata release (U-b18, call), try 1: 
+2026-12-22T18:16:13Z [release-prep] release U-b18: 0x00000000 denom 0, recipient 0xbdaaf13940949906d6a78c61ae68a76379da7ce5, relay fee 2000000000000, nullifier 0xb3f2ac3b7a31eb63…; the verifier accepts its seal
+2026-12-22T18:16:15Z [release-prep] releases prepared: 17, not yet: 1
+2026-12-22T18:16:15Z [release-prep] the early run finished
+2026-12-22T18:22:18Z [release-prep] early pass 1 (bin/relprep-early2.sh): 1 releases not prepared yet; nothing is sent
+2026-12-22T18:22:18Z [release-prep] proof $W/out/return2/run/release/U-b05: finished before; adopted
+2026-12-22T18:22:32Z [release-prep] release U-b05: 0x00000000 denom 0, recipient 0xb939375a586209441bc540752cd5052d043c4219, relay fee 2000000000000, nullifier 0xedb493e9f0eb4b6e…; the verifier accepts its seal
+2026-12-22T18:22:33Z [release-prep] releases prepared: 18, not yet: 0
+2026-12-22T18:22:33Z [release-prep] the early runs finished: 0 releases not prepared

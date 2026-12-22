@@ -1,0 +1,10 @@
+prove START 2026-12-22T18:00:38Z U-b11 14 threads of 20, load 81.45 67.40 61.06
+id exit 0 0.1 s 18:00:38 load 81.45 67.40 61.06
+exec exit 0 0.1 s 18:00:39 load 81.45 67.40 61.06
+prove exit 0 3.0 s 18:00:42 load 80.85 67.51 61.13
+made on the GPU (risc0-r0vm 3.1.0, 2^19-cycle segments)
+p254 exit 0 1.5 s 18:00:43 load 80.85 67.51 61.13
+wrap exit 0 28.3 s 18:01:11 load 83.37 69.47 61.99
+groth16 exit 0 0.1 s 18:01:12 load 83.37 69.47 61.99
+verify exit 0 0.0 s 18:01:12 load 83.37 69.47 61.99
+prove DONE 2026-12-22T18:01:12Z
