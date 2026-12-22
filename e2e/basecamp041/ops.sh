@@ -143,9 +143,17 @@ case "${1:-}" in
     if [ -n "$fresh" ]; then j="$(echo "$j" | jq -c --arg a "$fresh" --arg b "$(cast balance "$fresh" --rpc-url "$RPC")" '.eth.fresh = {address: $a, balance_wei: $b}')"; fi
     "$B/seqnet-txs" --sequencer "$SEQ" --home "$W/txs-wallet-check" --bridge-account "$BRIDGE" --attest-account "$ATTEST" \
       > "$W/chain-txs.tsv" 2> "$W/chain-txs.err"
-    txs="$(tail -n +2 "$W/chain-txs.tsv" | jq -R -s -c 'split("\n") | map(select(length > 0) | split("\t")
-      | {block: (.[0] | tonumber), tx: .[4], kind: .[5], reverted: (.[6] == "true"), program: .[7], variant: .[8], visible: .[9]})')"
-    echo "$j" | jq -c --argjson h "$(head_block)" --argjson t "${txs:-[]}" '.lez = {head: $h, txs: $t}'
+    # The zone's transactions, without its per-block system transactions: a program with a transaction in at least 9 of
+    # 10 blocks that hold any, and at least 20 (LEZ v0.4.1 adds two to every block; their ids and counts are kept in
+    # per_block). Read through a file: the list outgrows one argument (128 KiB).
+    tail -n +2 "$W/chain-txs.tsv" | jq -R -s -c 'split("\n") | map(select(length > 0) | split("\t")
+      | {block: (.[0] | tonumber), tx: .[4], kind: .[5], reverted: (.[6] == "true"), program: .[7], variant: .[8], visible: .[9]})
+      | (map(.block) | unique | length) as $nb
+      | (group_by(.program) | map({p: .[0].program, n: length}) | map(select(.n >= 20 and .n * 10 >= $nb * 9))) as $sys
+      | {blocks: $nb, per_block: ($sys | map({(.p): .n}) | add // {}),
+         txs: map(select(.program as $p | ($sys | map(.p) | index($p)) == null))}' > "$W/chain-txs.json"
+    echo "$j" | jq -c --argjson h "$(head_block)" --slurpfile t "$W/chain-txs.json" \
+      '.lez = {head: $h, blocks_with_txs: $t[0].blocks, per_block: $t[0].per_block, txs: $t[0].txs}'
     ;;
   approve-lez)
     shift; name="${1:?approve-lez NAME}"; decision="${2:-approve}"
