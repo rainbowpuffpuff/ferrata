@@ -39,7 +39,7 @@ use std::time::{Duration, Instant};
 use anyhow::{anyhow, bail, ensure, Context as _, Result};
 use checkpoint_core::bedrock_0_3_5;
 use checkpoint_core::hash::threshold;
-use checkpoint_core::input::{CheckpointInput, Support};
+use checkpoint_core::input::{CheckpointInput, SegmentInput, Support};
 use checkpoint_core::lez_0_4_0::{hash_parsed_block, parse_block, prover, rule, Actor, NoVisitor, Origin, Visitor};
 use checkpoint_core::mantle::{tx_hash, ElidedInscription, OP_CHANNEL_CONFIG, OP_CHANNEL_INSCRIBE};
 use checkpoint_core::state::{key_set_hash, Config, State};
@@ -596,6 +596,37 @@ pub fn parent_state(t0: u64, t0_block: &[u8], keys: Vec<Hash>, posting_timeframe
     })
 }
 
+/// The parent of a checkpoint after the first: `genesis` (the state at `T0`, [`parent_state`]) carried over the zone's
+/// blocks `T0 + 1 ..= tip` by the rule's own extension ([`rule::run_segment`]: each block parsed, re-hashed and linked;
+/// its public bridge calls applied, burns appended, `ImportRoot` and `Sunset` applied). The vault's `finalState` is this
+/// state's digest when `tip` is the last finalised checkpoint's tip and nothing changed the channel's configuration in
+/// between (the finalised checkpoint carried none). `tip == T0` gives `genesis` back.
+pub fn replay_parent(config: &Config, genesis: State, blocks: &BTreeMap<u64, Vec<u8>>, tip: u64) -> Result<State> {
+    let t0 = genesis.tip_id;
+    ensure!(tip >= t0, "the parent's tip {tip} is before T0 = {t0}");
+    if tip == t0 {
+        return Ok(genesis);
+    }
+    let list = (t0 + 1..=tip)
+        .map(|id| blocks.get(&id).map(Vec::as_slice).with_context(|| format!("LEZ block {id} missing (parent replay)")))
+        .collect::<Result<Vec<&[u8]>>>()?;
+    let input = SegmentInput { config: config.clone(), parent: genesis, blocks: list };
+    let (_, state) = rule::run_segment(&input).map_err(|e| anyhow!("the parent replay {}..={tip}: {e:?}", t0 + 1))?;
+    ensure!(state.tip_id == tip, "the parent replay ended at {}, not {tip}", state.tip_id);
+    Ok(state)
+}
+
+/// The blocks after `after` that carry a public `Echo{nonce}` call to `bridge`, in order (rule (A)'s `Y` is the first).
+pub fn find_echo(blocks: &BTreeMap<u64, Vec<u8>>, bridge: &Hash, nonce: &Hash, after: u64) -> Result<Vec<u64>> {
+    let mut found = Vec::new();
+    for (id, b) in blocks.range(after + 1..) {
+        if carries_echo(b, bridge, nonce)? {
+            found.push(*id);
+        }
+    }
+    Ok(found)
+}
+
 /// The inscription of block `id` whose payload is the block the zone serves (all but the status byte).
 fn inscribed<'a>(ins: &'a BTreeMap<u64, Vec<Ins>>, blocks: &BTreeMap<u64, Vec<u8>>, id: u64) -> Result<Option<&'a Ins>> {
     let Some(served) = blocks.get(&id) else { return Ok(None) };
@@ -719,6 +750,8 @@ pub fn build(
         "parentTipId": t0,
         "parentTipHash": hx(&parent.tip_hash),
         "parentState": hx(&parent.digest()),
+        "parentBurnCount": parent.burns.count,
+        "parentImportedLeafCount": parent.imported_leaf_count,
         "t": {"id": ask.tip, "producer": hx(&producer), "slot": t_ins.slot, "l1Block": t_ins.l1_block,
               "tx": hx(&t_ins.tx_hash)},
         "y": y,

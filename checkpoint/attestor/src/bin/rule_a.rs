@@ -16,15 +16,26 @@
 //!               each op's whole transaction fetched and put in the node's layout, DIR/explorer.ndjson
 //!   build       --params FILE --lez FILE --l1 DIR --node-view DIR --t0 ID --tip ID --prover ADDR --out DIR
 //!               [--echo-nonce HEX] [--name NAME] [--keys HEX,HEX...] [--config-tip HEX] [--posting-timeframe N]
-//!               [--allow-short yes] [--max-support N]
+//!               [--allow-short yes] [--max-support N] [--parent-tip ID [--parent-state HEX]]
 //!               the guest's input DIR/NAME.input (post-F-1: the prover appended) and DIR/NAME.json (its meta and the
 //!               journal the rule gives natively); keys, posting timeframe and configuration tip default to the node
-//!               view's channel (the live ones); --allow-short builds an input the rule refuses (negative probes)
+//!               view's channel (the live ones); --allow-short builds an input the rule refuses (negative probes);
+//!               --parent-tip: a checkpoint after the first, whose parent is the state at T0 carried over the blocks
+//!               T0+1..=ID by the rule itself (`replay_parent`; ID the last finalised checkpoint's tip), checked
+//!               against --parent-state (the vault's finalState) when given; the input's blocks start at ID+1
+//!   parent      --params FILE --lez FILE --t0 ID --parent-tip ID [--parent-state HEX] [--node-view DIR]
+//!               [--keys HEX,HEX...] [--config-tip HEX] [--posting-timeframe N]
+//!               only that parent: its digest, tip, burn count and root, imported leaf count (exit 1 if it is not
+//!               --parent-state)
+//!   find-echo   --lez FILE --bridge HEX --nonce HEX --after ID
+//!               the blocks after ID that carry a public Echo{nonce} call to the bridge (the first is rule (A)'s Y);
+//!               exit 1 if none
 //!   finality    --lez FILE --l1 DIR --node-view DIR --block ID [--fork-digest HEX] [--channel HEX]
 //!               LEZ block ID's status and its inscription against the node's last irreversible block
 //!   standin     --template FILE --template-id ID --bridge HEX --blocks N --out DIR [--echo-at ID --echo-nonce HEX]
 //!               [--burns FILE --burns-at ID] [--keys 4] [--channel HEX] [--fork-digest HEX] [--payer HEX]
 //!               [--config-tip HEX]
+//!               (a burn whose entry in FILE has a numeric "block" goes in that block, the others in --burns-at)
 //!               a stand-in zone for rehearsing rule (A)'s Echo and finalisation (the module's doc, "stand-in"): blocks
 //!               1..=N from the real empty block ID of FILE, block --burns-at carrying the burns of --burns (a
 //!               `ferrata-e2e crown-synthetic` burns.json) and block --echo-at carrying Echo{nonce}, both as public calls
@@ -38,8 +49,8 @@ use std::time::Duration;
 use anyhow::{anyhow, bail, ensure, Context as _, Result};
 use ferrata_attestor::rule_a::{
     build, burn_messages, channel_inscriptions, config_from_params, explorer_tx_as_node, finality_view, get, load_blocks,
-    load_node_events, node_blocks, node_view, parent_state, parse_hex, save_blocks, standin_keys, Ask, LezRpcRange,
-    NodeView, Pace, RangeReader, StandIn,
+    find_echo, load_node_events, node_blocks, node_view, parent_state, parse_hex, replay_parent, save_blocks,
+    standin_keys, Ask, LezRpcRange, NodeView, Pace, RangeReader, StandIn,
 };
 use serde_json::{json, Value};
 
@@ -95,6 +106,43 @@ fn load_view(dir: &Path) -> Result<NodeView> {
         time: read_json(&dir.join("time-info.json"))?,
         channel: read_json(&dir.join("channel.json"))?,
     })
+}
+
+/// The parent state of `build` and `parent`: the state at --t0, carried to --parent-tip when given, checked against
+/// --parent-state when given. Keys, posting timeframe and configuration tip as given, else the node view's.
+fn parent_of(a: &Args, config: &checkpoint_core::state::Config, blocks: &std::collections::BTreeMap<u64, Vec<u8>>, view: Option<&NodeView>) -> Result<checkpoint_core::state::State> {
+    let keys = match (a.get("keys"), view) {
+        (Some(k), _) => k.split(',').map(|x| parse_hex::<32>(x, "--keys")).collect::<Result<Vec<_>>>()?,
+        (None, Some(v)) => v.keys()?,
+        (None, None) => bail!("--keys or --node-view is required"),
+    };
+    let config_tip = match (a.get("config-tip"), view) {
+        (Some(x), _) => parse_hex::<32>(x, "--config-tip")?,
+        (None, Some(v)) => v.config_tip_hash()?,
+        (None, None) => bail!("--config-tip or --node-view is required"),
+    };
+    let ptf = match (a.get("posting-timeframe"), view) {
+        (Some(x), _) => x.parse::<u32>()?,
+        (None, Some(v)) => v.posting_timeframe()?,
+        (None, None) => bail!("--posting-timeframe or --node-view is required"),
+    };
+    let t0 = a.u64("t0")?;
+    let t0_block = blocks.get(&t0).with_context(|| format!("T0 = {t0} is not among the LEZ blocks read"))?;
+    let mut parent = parent_state(t0, t0_block, keys, ptf, config_tip)?;
+    if a.get("parent-tip").is_some() {
+        parent = replay_parent(config, parent, blocks, a.u64("parent-tip")?)?;
+    }
+    if let Some(x) = a.get("parent-state") {
+        let want = parse_hex::<32>(x, "--parent-state")?;
+        ensure!(
+            parent.digest() == want,
+            "the parent state at {} is {}, not --parent-state {}",
+            parent.tip_id,
+            hex::encode(parent.digest()),
+            hex::encode(want)
+        );
+    }
+    Ok(parent)
 }
 
 fn main() {
@@ -196,22 +244,9 @@ fn run() -> Result<()> {
                     hex::encode(view.fork_digest)
                 );
             }
-            let keys = match a.get("keys") {
-                Some(k) => k.split(',').map(|x| parse_hex::<32>(x, "--keys")).collect::<Result<Vec<_>>>()?,
-                None => view.keys()?,
-            };
-            let config_tip = match a.get("config-tip") {
-                Some(x) => parse_hex::<32>(x, "--config-tip")?,
-                None => view.config_tip_hash()?,
-            };
-            let ptf = match a.get("posting-timeframe") {
-                Some(x) => x.parse::<u32>()?,
-                None => view.posting_timeframe()?,
-            };
             let blocks = load_blocks(&a.path("lez")?)?;
             let (t0, tip) = (a.u64("t0")?, a.u64("tip")?);
-            let t0_block = blocks.get(&t0).with_context(|| format!("T0 = {t0} is not among the LEZ blocks read"))?;
-            let parent = parent_state(t0, t0_block, keys, ptf, config_tip)?;
+            let parent = parent_of(&a, &config, &blocks, Some(&view))?;
             let events = load_node_events(&a.path("l1")?)?;
             let (ins, configs) = channel_inscriptions(&events, &config.channel_id, &config.bedrock_genesis_id)?;
             let ask = Ask {
@@ -227,7 +262,7 @@ fn run() -> Result<()> {
             let source = json!(format!(
                     "ferrata_rule_a build: LEZ blocks {}..={} from {}, inscriptions from {} ({} node blocks; {} \
                      inscriptions of {} LEZ blocks; {} channel configuration ops in the window)",
-                    t0 + 1,
+                    meta["blocks"]["from"],
                     meta["blocks"]["to"],
                     a.req("lez")?,
                     a.req("l1")?,
@@ -240,6 +275,47 @@ fn run() -> Result<()> {
             fs::write(out.join(format!("{name}.input")), &bytes)?;
             write_json(&out.join(format!("{name}.json")), &meta)?;
             println!("{}", serde_json::to_string_pretty(&meta)?);
+        }
+        "parent" => {
+            let params = read_json(&a.path("params")?)?;
+            let config = config_from_params(&params)?;
+            let view = match a.get("node-view") {
+                Some(d) => Some(load_view(Path::new(d))?),
+                None => None,
+            };
+            let blocks = load_blocks(&a.path("lez")?)?;
+            let p = parent_of(&a, &config, &blocks, view.as_ref())?;
+            let zeros = checkpoint_core::tree::zero_hashes();
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&json!({
+                    "t0": a.u64("t0")?,
+                    "tipId": p.tip_id,
+                    "tipHash": format!("0x{}", hex::encode(p.tip_hash)),
+                    "state": format!("0x{}", hex::encode(p.digest())),
+                    "burnCount": p.burns.count,
+                    "burnRoot": format!("0x{}", hex::encode(p.burns.root(&zeros))),
+                    "importedLeafCount": p.imported_leaf_count,
+                    "sunset": p.sunset,
+                    "keys": p.keys.iter().map(|k| format!("0x{}", hex::encode(k))).collect::<Vec<_>>(),
+                    "postingTimeframe": p.posting_timeframe,
+                    "configTipHash": format!("0x{}", hex::encode(p.config_tip_hash)),
+                    "lezConfigId": format!("0x{}", hex::encode(config.config_id())),
+                }))?
+            );
+        }
+        "find-echo" => {
+            let blocks = load_blocks(&a.path("lez")?)?;
+            let bridge = parse_hex::<32>(a.req("bridge")?, "--bridge")?;
+            let nonce = parse_hex::<32>(a.req("nonce")?, "--nonce")?;
+            let after = a.u64("after")?;
+            let found = find_echo(&blocks, &bridge, &nonce, after)?;
+            let last = blocks.keys().last().copied().unwrap_or(0);
+            println!(
+                "{}",
+                serde_json::to_string(&json!({"after": after, "readTo": last, "blocks": found, "y": found.first()}))?
+            );
+            ensure!(!found.is_empty(), "no block in {}..={last} carries Echo{{0x{}}}", after + 1, hex::encode(nonce));
         }
         "finality" => {
             let view = load_view(&a.path("node-view")?)?;
@@ -284,7 +360,13 @@ fn run() -> Result<()> {
             let burns: Vec<(u64, Vec<u8>)> = match (a.get("burns"), a.get("burns-at")) {
                 (Some(f), Some(at)) => {
                     let at = at.parse::<u64>()?;
-                    burn_messages(&serde_json::from_slice(&fs::read(f)?)?)?.into_iter().map(|m| (at, m)).collect()
+                    let file: Value = serde_json::from_slice(&fs::read(f)?)?;
+                    let list = file["burns"].as_array().context("burns file: no burns")?.clone();
+                    burn_messages(&file)?
+                        .into_iter()
+                        .zip(list.iter())
+                        .map(|(m, b)| (b["block"].as_u64().unwrap_or(at), m))
+                        .collect()
                 }
                 (None, None) => Vec::new(),
                 _ => bail!("--burns and --burns-at go together"),
@@ -310,7 +392,8 @@ fn run() -> Result<()> {
                 "channel": hex::encode(z.channel), "forkDigest": hex::encode(z.digest), "bridge": hex::encode(z.bridge),
                 "payer": hex::encode(z.payer), "configTipHash": hex::encode(config_tip), "postingTimeframe": 900,
                 "blocks": blocks.len(), "echo": echo.map(|(at, n)| json!({"block": at, "nonce": hex::encode(n)})),
-                "burns": json!({"file": a.get("burns"), "block": a.get("burns-at"), "count": burns.len()}),
+                "burns": json!({"file": a.get("burns"), "block": a.get("burns-at"), "count": burns.len(),
+                    "blocks": burns.iter().map(|(at, _)| *at).collect::<Vec<_>>()}),
                 "producers": "block id mod the number of keys",
             });
             write_json(&out.join("standin.json"), &d)?;
