@@ -918,9 +918,9 @@ impl Ctx {
             self.store.candidates.get(k).map_or(u64::MAX, |t| {
                 let submitted_at =
                     if t.candidate.submitted_at == 0 { t.first_seen_at } else { t.candidate.submitted_at };
-                submitted_at.saturating_add(t.candidate.delta_at_submit).saturating_add(
-                    u64::from(t.candidate.t.saturating_sub(1)).saturating_mul(self.policy.turn_seconds),
-                )
+                submitted_at
+                    .saturating_add(t.candidate.delta_at_submit)
+                    .saturating_add(u64::from(t.candidate.t.saturating_sub(1)).saturating_mul(self.policy.turn_seconds))
             })
         });
         let final_state = self.chain.final_state_at(block).await?;
@@ -1350,6 +1350,13 @@ pub async fn run_with(
                 "isFreezeAuthority": is_freeze, "dryRun": cfg.dry_run, "resumed": resumed, "nextBlock": store.next_block,
                 "pendingKnown": store.candidates.values().filter(|t| t.status == Status::Pending).count(),
                 "policy": policy, "nodes": cfg.nodes.iter().map(NodeSource::label).collect::<Vec<_>>(),
+                "ethVia": crate::logos_eth::via(),
+                "lezVia": cfg.nodes.iter().map(|n| match n {
+                    NodeSource::LezCore(s) => json!({ "path": "logos", "module": "lez_core", "node": s.label,
+                        "reads": "getLastFinalizedBlockId (the node's tip), getBlocks and getBlockById (bedrock_status)",
+                        "keySets": format!("{}/channel/{} (the Logos Blockchain node's HTTP API)", s.keys, s.channel) }),
+                    other => json!({ "path": other.label() }),
+                }).collect::<Vec<_>>(),
                 "sendVia": chain.logos.as_ref().map_or_else(
                     || json!("plain"),
                     |r| json!({ "path": "logos", "module": crate::logos_send::TX_SENDER, "from": format!("{:#x}", r.from),
@@ -1431,7 +1438,17 @@ pub async fn run_with(
         }
     }
     let (_, now) = ctx.chain.head().await.unwrap_or((0, 0));
-    ctx.alerts.emit(Level::Info, "stopped", now, json!({ "polls": polls, "nextBlock": ctx.store.next_block }));
+    ctx.alerts.emit(
+        Level::Info,
+        "stopped",
+        now,
+        json!({ "polls": polls, "nextBlock": ctx.store.next_block,
+                // What a later start finds in flight, and what the monitor asked of Logos Core's modules (RFP-022 U.3).
+                "inFlight": ctx.store.inflight.keys().collect::<Vec<_>>(),
+                "moduleCalls": crate::logos_send::call_counts(), "ethRpcCalls": crate::logos_eth::calls(),
+                "nodeKeySetReads": crate::lezcore::node_reads(),
+                "lezCoreFinal": crate::lezcore::cached_heights() }),
+    );
     let saved = ctx.save();
     drop(lock);
     saved

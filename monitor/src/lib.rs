@@ -19,6 +19,8 @@ pub mod chain;
 pub mod check;
 pub mod cli;
 pub mod daemon;
+pub mod lezcore;
+pub mod logos_eth;
 pub mod logos_send;
 pub mod node;
 #[cfg(test)]

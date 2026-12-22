@@ -1913,6 +1913,7 @@ name = "ferrata-monitor"
 version = "0.1.0"
 dependencies = [
  "alloy",
+ "alloy-json-rpc",
  "anyhow",
  "attestor-core",
  "clap",

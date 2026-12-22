@@ -14,15 +14,21 @@ use crate::node::{NodeSource, H32};
 
 #[derive(clap::Args, Clone, Debug)]
 pub struct RunArgs {
-    /// Ethereum JSON-RPC endpoint (the watcher's own node).
-    #[arg(long, env = "MONITOR_RPC_URL")]
+    /// Ethereum JSON-RPC endpoint (the watcher's own node). Not used with --eth-via eth_rpc_module.
+    #[arg(long, env = "MONITOR_RPC_URL", default_value = "")]
     pub rpc: String,
+    /// Where the monitor's Ethereum requests go: `rpc` (--rpc; the default) or `eth_rpc_module` (Logos Core's Ethereum
+    /// JSON-RPC module, `raw_rpc` for --chain-id, with the endpoint the operator configured there; only when the
+    /// monitor runs as `ferrata_monitor_module`).
+    #[arg(long, default_value = "rpc", value_parser = ["rpc", "eth_rpc_module"])]
+    pub eth_via: String,
     #[arg(long, env = "MONITOR_VAULT")]
     pub vault: Address,
     /// Expected Ethereum chain id, checked at start-up and before every transaction.
     #[arg(long, env = "MONITOR_CHAIN_ID")]
     pub chain_id: u64,
-    /// A node view source, file:PATH or cmd:COMMAND; repeat for several nodes (all must agree).
+    /// A node view source, file:PATH, cmd:COMMAND or lez_core:t0=ID:HASH,keys=URL[,cache=PATH][,label=NAME] (the
+    /// operator's own LEZ node inside Logos Core; src/lezcore.rs); repeat for several nodes (all must agree).
     #[arg(long = "node", required = true)]
     pub nodes: Vec<NodeSource>,
     /// The state file (restart safety); written atomically.
@@ -146,7 +152,20 @@ pub fn signer(a: &RunArgs) -> Result<Option<PrivateKeySigner>> {
 /// when `stop` is `None` (the binary), until `stop` turns true otherwise (the Logos module, whose
 /// process the signals belong to); `--max-polls` ends it in both.
 pub async fn run(a: RunArgs, stop: Option<tokio::sync::watch::Receiver<bool>>) -> Result<()> {
-    let mut chain = Chain::connect(&a.rpc, a.vault, a.chain_id, signer(&a)?)?;
+    let mut chain = match a.eth_via.as_str() {
+        "eth_rpc_module" => {
+            let call = crate::logos_send::installed()
+                .context("--eth-via eth_rpc_module needs Logos Core: run the monitor as ferrata_monitor_module")?;
+            let client = crate::logos_eth::client(call, a.chain_id, crate::chain::RPC_REQUEST_TIMEOUT);
+            Chain::connect_client(client, a.vault, a.chain_id, signer(&a)?)
+        }
+        _ => {
+            if a.rpc.is_empty() {
+                bail!("--rpc is required (or --eth-via eth_rpc_module inside Logos Core)");
+            }
+            Chain::connect(&a.rpc, a.vault, a.chain_id, signer(&a)?)?
+        }
+    };
     chain.tx_timeout = Duration::from_secs(a.tx_timeout);
     chain.max_fee_per_gas = u128::from(a.max_fee_per_gas) * 1_000_000_000;
     let chain_id = chain.require_chain().await?;
