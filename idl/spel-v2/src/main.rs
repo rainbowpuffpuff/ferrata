@@ -16,7 +16,8 @@
 //! 4. checks that a vector one byte short, one byte long, or with its tag out of range is refused by that decoder.
 //!
 //! `cargo run --locked -- OUT_DIR [RECORDED.json]` (from `idl/spel-v2`): writes `OUT_DIR/<name>.idl-v2.json`; exit 1
-//! on any failure.
+//! on any failure. `--crate-dir DIR` (with `--only NAME`) reads that program's core crate from DIR instead of the
+//! repository's (`run-at.sh`'s step 3).
 
 use std::{
     fs,
@@ -90,11 +91,11 @@ fn no_docs(v: &Value) -> Value {
     }
 }
 
-fn generate(p: &Program, repo: &PathBuf, failures: &mut Vec<String>) -> Option<SpelIdl> {
+fn generate(p: &Program, crate_dir: &Path, failures: &mut Vec<String>) -> Option<SpelIdl> {
     let mut merged: Option<SpelIdl> = None;
     for state in p.states {
         let options = GenOptions {
-            crate_dir: repo.join(p.crate_dir),
+            crate_dir: crate_dir.to_path_buf(),
             message: p.message.to_string(),
             state: Some((*state).to_string()),
             events: None,
@@ -195,11 +196,15 @@ fn shown(p: &Path) -> String {
     }
 }
 
-fn decode_file(idl: &SpelIdl, label: &str, path: &Path, failures: &mut Vec<String>) -> (usize, usize) {
+/// Decodes the vectors of `path` that are `program`'s: those naming it, and, when `unnamed`, those naming no program.
+fn decode_file(idl: &SpelIdl, label: &str, path: &Path, program: &str, unnamed: bool, failures: &mut Vec<String>) -> (usize, usize) {
     let text = fs::read_to_string(path).unwrap_or_else(|e| panic!("{label}: {}: {e}", shown(path)));
     let file: Value = serde_json::from_str(&text).unwrap_or_else(|e| panic!("{label}: {}: {e}", shown(path)));
     let (mut ok, mut n) = (0, 0);
     for v in file["vectors"].as_array().expect("vectors") {
+        if !v["program"].as_str().map_or(unnamed, |name| name == program) {
+            continue;
+        }
         n += 1;
         let bytes = hex::decode(v["hex"].as_str().unwrap()).unwrap();
         let ty = v["type"].as_str().unwrap();
@@ -240,22 +245,26 @@ fn decode_file(idl: &SpelIdl, label: &str, path: &Path, failures: &mut Vec<Strin
 fn main() -> ExitCode {
     let repo = repo_dir();
     let (mut out, mut recorded, mut only, mut expect_fail) = (None, None, None, None);
+    let mut crate_dir: Option<PathBuf> = None;
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         match a.as_str() {
             "--only" => only = args.next(),
             "--expect-generation-failure" => expect_fail = args.next(),
+            "--crate-dir" => crate_dir = args.next().map(PathBuf::from),
             _ if out.is_none() => out = Some(PathBuf::from(a)),
             _ => recorded = Some(PathBuf::from(a)),
         }
     }
-    let out = out.expect("usage: OUT_DIR [RECORDED.json] [--only NAME] [--expect-generation-failure NAME]");
+    let out = out.expect("usage: OUT_DIR [RECORDED.json] [--only NAME [--crate-dir DIR]] [--expect-generation-failure NAME]");
+    assert!(crate_dir.is_none() || only.is_some(), "--crate-dir names one program's crate: give --only NAME too");
     fs::create_dir_all(&out).unwrap();
     let mut failures = Vec::new();
     for p in PROGRAMS.iter().filter(|p| only.as_deref().is_none_or(|o| o == p.name)) {
-        println!("{}: generate_idl({}, message {}, states {:?})", p.name, p.crate_dir, p.message, p.states);
+        let dir = crate_dir.clone().unwrap_or_else(|| repo.join(p.crate_dir));
+        println!("{}: generate_idl({}, message {}, states {:?})", p.name, shown(&dir), p.message, p.states);
         let before = failures.len();
-        let generated_idl = generate(p, &repo, &mut failures);
+        let generated_idl = generate(p, &dir, &mut failures);
         if expect_fail.as_deref() == Some(p.name) {
             match generated_idl {
                 None => {
@@ -285,9 +294,11 @@ fn main() -> ExitCode {
             failures.len() - before
         );
         let decoding = with_message_enum(&idl, p.message);
-        decode_file(&decoding, "committed vectors", &repo.join(format!("idl/vectors/{}.vectors.json", p.name)), &mut failures);
-        if let (Some(r), "ferrata_attestation") = (&recorded, p.name) {
-            decode_file(&decoding, "recorded messages", r, &mut failures);
+        let committed = repo.join(format!("idl/vectors/{}.vectors.json", p.name));
+        decode_file(&decoding, "committed vectors", &committed, p.name, true, &mut failures);
+        if let Some(r) = &recorded {
+            // `idl-recorded`'s messages name no program and are the attestation program's
+            decode_file(&decoding, "recorded messages", r, p.name, p.name == "ferrata_attestation", &mut failures);
         }
     }
     for f in &failures {
