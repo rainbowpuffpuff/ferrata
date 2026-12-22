@@ -42,12 +42,13 @@ LEZ fees are paid in native LEZ units. There is no faucet: see [step 4](#4-nativ
 |---|---|---|
 | Light-client updates on LEZ (Sepolia's finalized headers) | Anyone: the program checks the sync committee's signatures itself ([the attestation design](../design/attestation.md), §1) | We do, every 2 h |
 | `ImportRoot`: the vault's deposit root, onto LEZ | Anyone ([`lez/BRIDGE.md`](../../lez/BRIDGE.md), message 1) | We do, with `ferrata-day1 --stage bridge-import` ([RUN-ORDER](../../deploy/testnet041/RUN-ORDER.md), I6). The `ferrata` tool has no command for it |
-| Native LEZ for your fees | A Channel Deposit from the Logos Blockchain testnet ([`lez/testnet04/NOTES.md`](../../lez/testnet04/NOTES.md), §2). We did not try it for this guide | We send it on request |
+| Native LEZ for your fees | A Channel Deposit from the Logos Blockchain testnet ([`lez/testnet04/NOTES.md`](../../lez/testnet04/NOTES.md), §2). We did not try it for this guide | We, by hand (see below) |
 | The checkpoint: candidate, beacon, Echo, finalisation | Anyone may send each call. `recordBeacon` and `submitCandidate` are permissionless and `finalize` checks no sender ([`vault/src/FerrataVault.sol`](../../vault/src/FerrataVault.sol)); the Echo is a no-op anyone may send | We do. Its two proofs need our return lane's driver, a Logos Blockchain node and about 1 h of CPU each. There is no schedule |
 | The release on Sepolia | Anyone (`release` is permissionless) | You, or a relayer. The public testnet publishes no relayer; ours takes jobs from a folder on our PC |
 
 The light client's updates run by themselves. Beyond them, today you need us three times: native LEZ before your
-claim, an import after your deposit, and a checkpoint after your burn.
+claim, an import after your deposit, and a checkpoint after your burn. Ask in an issue in this repository. We do
+each of the three by hand, so an answer can take a day or more. This is a test, not a service: we may be unable to help.
 
 ## Before you start
 
@@ -189,9 +190,10 @@ It took 12 s here. The live view's bridge section shows the imported count.
 A private claim pays its LEZ fee inside its proof, from your private account `/0`. That account starts empty, and
 there is no faucet ([`lez/testnet04/NOTES.md`](../../lez/testnet04/NOTES.md), §2). There are two ways to fund it.
 
-**From us, today's way.** Send us your public `/0` and its initial key (`ferrata keys` prints both). We send native
-LEZ to it, as we funded run 022's recipient (RUN-ORDER B2: `ferrata-day1 transfer … --to <its /0> --to-pk <its
-initial key> --amount …`). Ask for 40,000,000 LEZ units. Then move 25,000,000 of them to your private `/0`:
+**From us, today's way.** Open an issue with your public `/0` and its initial key (`ferrata keys` prints both; neither
+is secret). The issue links your GitHub account to that LEZ account. We then send native LEZ to it, as we funded
+run 022's recipient (RUN-ORDER B2: `ferrata-day1 transfer … --to <its /0> --to-pk <its initial key> --amount …`).
+Ask for 40,000,000 LEZ units. Then move 25,000,000 of them to your private `/0`:
 
 ```sh
 seqnet-fund --private-only --sequencer https://testnet.lez.logos.co --seed keys/seed.txt \
@@ -295,8 +297,8 @@ proofs over LEZ's blocks. In the return run of 19 to 20 December:
 
 The two releases were mined at 03:49:24Z and 03:49:36Z: 13 h 20 min after the candidate.
 
-Today we build checkpoints by hand. Tell us when your burn is applied. The live view's return-leg section shows a
-candidate and when its wait ends.
+Today we build checkpoints by hand. Say in your issue when your burn is applied. The live view's return-leg section
+shows a candidate and when its wait ends.
 
 ## 8. Release on Sepolia
 
