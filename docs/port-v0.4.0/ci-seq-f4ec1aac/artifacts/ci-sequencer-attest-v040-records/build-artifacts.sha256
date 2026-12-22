@@ -1,0 +1,10 @@
+6fc67c84d1d9fa8441addc2f919d370bb4f45c3eea96137643bc5f3205e04388  ferrata/lez/target/riscv-guest/methods/ferrata_consumer/riscv32im-risc0-zkvm-elf/release/ferrata_consumer.bin
+66466e83abdfecfca097690b05c5e45eb8ed50bb4f9f5536ca8a02bd9550e761  ferrata/lez/target/riscv-guest/methods/ferrata_lez/riscv32im-risc0-zkvm-elf/release/ferrata_lez.bin
+acf5aad4ea41d112a8025dcdbe4ddfd5aabc00e3b98141c2e843e5de935c35e1  ferrata/lez/target/riscv-guest/methods/scripted/riscv32im-risc0-zkvm-elf/release/scripted.bin
+4ed418e1c7d3b4fee38794f864a58b2a153ed0ab97f3d266eaa8343bf7d50193  tmp/sequencer-v0.4.0/bin/live-driver
+eaa62fd41c15600817a746cca2579845fb2705cf84dd65e161dc70bc947c75bd  tmp/sequencer-v0.4.0/bin/sequencer_service_standalone
+0db351267bd168ca985bfd68e75816b207b4bc99383a57efbd087028aa227e1f  tmp/sequencer-v0.4.0/bin/sequencer_service_standalone.sha256
+4f54e3e6a85740767528ea25e3e6a87dad41ca2c4319eab66cd02769c1c3e186  tmp/sequencer-v0.4.0/bin/sequencer_service_standalone.toolchain
+6924952de2388cd4eebc434a1d2cc0bedcb19922f4a9535a542c8e57d4c7bbd6  tmp/sequencer-v0.4.0/cargo-messages.jsonl
+dc1f8bc59cb986a05ef8b96e21ebcda8768af855da622ad4e03c5c40e71fe2ae  tmp/sequencer-v0.4.0/target/release/ferrata-day1
+025e43c90e7c5345b12aa55f2eebbacdea029d9240557e8caace576daf18e08a  tmp/sequencer-v0.4.0/target/release/ferrata-updater
