@@ -177,6 +177,7 @@ fn ctx_over(name: &str, provider: alloy::providers::DynProvider) -> (Ctx, std::p
         stall_pause_after: 0,
         dry_run: true,
         channel_id: None,
+        founding: None,
         chain_id: 1,
     };
     let ctx = Ctx {
@@ -911,6 +912,49 @@ async fn a_revocation_a_reorganisation_takes_away_sends_the_checkpoint_back_to_i
     rpc.reply(checkpoint_reply(true));
     ctx.recheck_revocations(100, T0 + 36).await;
     assert!(!ctx.store.revoked_at.contains_key(&8), "a deep revocation is still read");
+    assert!(rpc.empty());
+}
+
+/// `--founding-committee` (ADR 0068): a finalised checkpoint that names the committee its vault keeps passes the audit
+/// though the channel has grown, and the difference is said once. Judged by the live set alone it raised a false
+/// `finalized-wrong` (22 December 2026, our vault on LEZ's public testnet), which a monitor holding the freeze
+/// authority's key answers with `revokeFrom`.
+#[tokio::test]
+async fn a_checkpoint_under_the_kept_founding_committee_passes_its_audit() {
+    let live = |keys: std::ops::RangeInclusive<u8>| {
+        [NodeView {
+            final_blocks: std::iter::once((10, h(3))).collect(),
+            key_sets: vec![KeySet { from_block: 0, keys: keys.map(h).collect(), posting_timeframe: 900 }],
+            ..conflicting_view()
+        }]
+    };
+    let (mut ctx, rpc, log) = fixture("founding-committee");
+    let levels = |kind: &str| -> Vec<String> {
+        let text = std::fs::read_to_string(&log).unwrap_or_default();
+        text.lines()
+            .map(|l| serde_json::from_str::<serde_json::Value>(l).unwrap())
+            .filter(|a| a["kind"] == kind)
+            .map(|a| a["level"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    ctx.store.candidates.clear();
+    ctx.cfg.founding = live(1..=4)[0].key_sets.pop();
+    ctx.store.to_audit.insert(0, finalized_candidate(3, 1));
+    for now in [T0, T0 + 12] {
+        ctx.report_founding_committee(&live(1..=6), now);
+        ctx.audit_finalized(&live(1..=6), now).await.unwrap();
+    }
+    assert_eq!(ctx.store.finalized.get(&0).map(String::as_str), Some("ok"));
+    assert_eq!(levels("founding-committee-not-live"), ["warn"], "said once per live key set");
+    assert!(levels("finalized-wrong").is_empty() && rpc.calls().is_empty());
+
+    // The channel drops founding key 1: critical, and a checkpoint that still names the founding committee is wrong.
+    ctx.store.to_audit.insert(1, finalized_candidate(3, 1));
+    rpc.reply(checkpoint_reply(false));
+    ctx.report_founding_committee(&live(2..=6), T0 + 24);
+    ctx.audit_finalized(&live(2..=6), T0 + 24).await.unwrap();
+    assert_eq!(levels("founding-committee-not-live"), ["warn", "critical"]);
+    assert_eq!(levels("finalized-wrong"), ["critical"]);
     assert!(rpc.empty());
 }
 

@@ -24,6 +24,7 @@ against every node view the watcher reads (all of them must agree):
 |---|---|---|
 | The node's final block at `tipId` has another hash | cancel at once | cancel at once |
 | `n`, `t` are not the live key set's at the tip (`t(n)` as LEZ computes it) | cancel at once | cancel at once (D13: a stale, smaller set would shorten the wait) |
+| With `--founding-committee`: `n`, `t` are the vault's founding committee's, and the channel no longer has one of its keys, or has another posting timeframe | cancel at once | cancel at once |
 | The node computes the checkpoint fields at the tip (`newState`, `burnRoot`, `burnCount`, `importedLeafCount`, `sunset`) and one differs | cancel at once | cancel at once |
 | The tip is not (yet) in the node's final tier | wait at most `--b-lag-grace` (300 s) after the submission, then cancel (D13: the tip must already be final when the candidate is submitted) | wait until `submittedAt + Δ_g` (`--delta-g`, 2 h), then cancel (D4) |
 | Everything holds | leave the candidate alone (`candidate-passed`) | same |
@@ -46,6 +47,20 @@ signature is valid over the live `keySetHash`. It then compares the signed tip w
 certified key that signed a tip conflicting with the final tier is a critical alert (a corrupted
 attestor). The `candidate-passed` alert reports how many distinct live keys attested the candidate's
 tip.
+
+**A vault that keeps its founding committee** (`--founding-committee IDENTITY_JSON`). Our vault on LEZ's public testnet
+counts the channel's four founding keys, and the channel has grown to six since
+([ADR 0068](../docs/decisions/0068-public-testnet-rule-a-founding-keys-and-derived-wait.md)). Judged by the live key set
+alone, every honest checkpoint of that vault would be cancelled. With this option a candidate may also name the founding
+committee, as long as the channel still has every key of it and the same posting timeframe. The file is the deployment's
+identity file; the monitor computes the checkpoint state its keys give and does not start unless that is the vault's own
+`genesisState`. When the live key set differs from the committee it says so once (`founding-committee-not-live`: a
+warning for added keys, critical for a dropped one). A watcher of that vault runs with
+
+    --founding-committee e2e/runs/testnet041-bridge-1/params/identity.json --delta-g 36000
+
+(`--delta-g` because Bedrock's finality there lags the head by hours: after the default two hours an honest tip would
+count as not final).
 
 What it cannot see: the candidate's journal carries `n` and `t` but not `keySetHash`. A forged
 candidate with the right `n` but other keys is therefore caught by its tip, or by `newState` when the
@@ -71,6 +86,9 @@ or as the standard output of a command (`--node cmd:COMMAND`). `--node` can be r
   `finalHeight` that is missing counts as not final.
 - `keySets`, `states` and `attestations` are optional. When one is absent, the check that needs it
   is skipped.
+- `keySets` names each key set with the first block it was live at, and a tip is judged by the set live at that block.
+  An adapter that gives only today's set, from block 0, makes tips older than the channel's last key change look wrong;
+  `ferrata-bridge-nodeview` is one (the channel of the test network it was written for has not changed its keys).
 
 `monitor node-view --chain-tsv FILE [--key-sets FILE] [--label NAME]` builds the view from a LEZ
 v0.4.0-rc1 sequencer's block record in the lab driver's `chain.tsv` format (`lez/lab/driver`: each
@@ -176,9 +194,10 @@ target/release/monitor run --rpc http://127.0.0.1:8545 --vault 0x… --chain-id 
 
 All runs were on the Modal build box (`mrun --profile ws-13`), never on the laptop.
 
-- `cargo test --release`: 15 tests in [`tests/check.rs`](tests/check.rs). They cover the rule (B)
+- `cargo test --release`: 17 tests in [`tests/check.rs`](tests/check.rs). They cover the rule (B)
   and (A) verdicts, the margin before the deadline, key-set rotation, the state fields, several
-  nodes, the audit of finalised checkpoints, the attestation audit with real Ed25519 certificates
+  nodes, the audit of finalised checkpoints, a vault that keeps its founding committee (with the public testnet
+  deployment's real identity file against the `genesisState` its vault was deployed with), the attestation audit with real Ed25519 certificates
   and final-tier messages (good, conflicting, stale key set, dead channel key, another deployment's
   certificate, malformed), the node-view JSON, the state file, and the node view built from the lab's
   real record (258 `Finalized` blocks of a LEZ v0.4.0-rc1 sequencer; the same record with blocks 257

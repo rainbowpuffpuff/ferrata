@@ -50,10 +50,13 @@ The steady state is the relays' minutes from a full minute after the monitor sta
 - 1 `finalized-wrong` (critical), at the first poll (15:53:35Z): the vault's checkpoint 0 (tip 22,448, finalized
   2026-12-20 03:46:24Z) judged against the key set live now: the checkpoint's has N 4 and T 3, the live one N 6 and
   T 4 (`keySetNotLive`, node `ferrata-test-network`). The action it names is "revokeFrom(0) by the freeze authority
-  before 1797824784" (2026-12-21 03:46:24Z), a time already past. The adapter's view holds one key set, 6 keys from
-  block 0 (`cold/warmup-view.json`): the one the local node serves now, without the channel's earlier key sets. Not
-  established here: whether the alert comes from that view or would stand against the key set live at the
-  checkpoint's time. Nothing was sent (dry run).
+  before 1797824784" (2026-12-21 03:46:24Z), a time already past.
+  **It is a false alarm.** The vault keeps the four keys the channel was founded with, by decision
+  ([ADR 0068](../../../docs/decisions/0068-public-testnet-rule-a-founding-keys-and-derived-wait.md)), and its
+  `genesisState` binds them. The channel had five keys when this checkpoint was made and has had six since 22 December,
+  15:47Z; every founding key is still among them. The monitor compared the checkpoint with the live set only, so it
+  would have called every honest checkpoint of this vault wrong. `monitor --founding-committee` was added for this
+  after the run ([`monitor/README.md`](../../../monitor/README.md)). Nothing was sent (dry run).
 
 ## How it was measured
 
