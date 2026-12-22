@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tamper tests for verifylib.checks_sec and verifylib.checks_risc0_320 (offline, standard library only).
+"""Tamper tests for verifylib.checks_sec, checks_risc0_320 and checks_key_changes (offline, standard library only).
 
 Each check runs on the repository, then on minimal copies holding only the files it reads (under $RUNNER_TEMP or
 .scratch/, never /tmp), each with one alteration that must make it fail for the reason the alteration targets:
@@ -22,7 +22,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from verifylib import checks_risc0_320 as r320, checks_sec  # noqa: E402 - registers these modules' checks
+from verifylib import checks_key_changes as keys, checks_risc0_320 as r320, checks_sec  # noqa: E402 - registers these modules' checks
 from verifylib.core import Ctx, REGISTRY, run_check  # noqa: E402
 
 SCRATCH = Path(os.environ.get("RUNNER_TEMP") or ROOT / ".scratch") / "verify-sec-tests"
@@ -282,6 +282,53 @@ class Risc0320Checks(unittest.TestCase):
                     (run / name).write_text(alter(before))
                     got = self._run(cid, root)
                     (run / name).write_text(before)
+                    self.assertEqual(got.status, "FAIL", "\n".join(got.lines))
+                    self.assertTrue(any(contains in ln for ln in got.lines), f"no line names {contains!r}:\n" + "\n".join(got.lines))
+
+    def test_key_changes_and_their_tampers(self):
+        """testnet041-key-changes (EVIDENCE row 352)."""
+        cid = "testnet041-key-changes"
+
+        def tx(**kw):        # one field of the configuration operation changed
+            def alter(t):
+                d = json.loads(t)
+                d["mantle_tx"]["ops"][0]["payload"].update(kw)
+                return json.dumps(d)
+            return alter
+
+        def signatures(change):
+            def alter(t):
+                d = json.loads(t)
+                change(d["ops_proofs"][0]["ChannelMultiSigProof"]["signatures"])
+                return json.dumps(d)
+            return alter
+
+        def meta(**kw):
+            return lambda t: json.dumps({**json.loads(t), **kw})
+        first, second = f"{keys.CHANGES}/5389358-e1eac192c40c75f8.json", f"{keys.CHANGES}/5420080-13bbf762b82ecee3.json"
+        with tempfile.TemporaryDirectory(prefix="key-changes-", dir=SCRATCH) as td:
+            root = self._copy(cid, Path(td))
+            r = self._run(cid, root)
+            self.assertEqual(r.status, "PASS", "\n".join(r.lines))
+            genesis = json.loads((ROOT / keys.INPUTS).read_text())
+            genesis["channel"]["keys"].reverse()
+            for rel, alter, contains in (
+                    (first, tx(configuration_threshold=1), "its operations hash to"),
+                    (second, tx(parent="00" * 32), "names the configuration 00000000"),
+                    (first, signatures(lambda x: x.pop("0")), "2 of 2 signatures verify, 3 of the 4 keys before it needed"),
+                    (first, signatures(lambda x: x.update({"0": x["1"]})), "2 of 3 signatures verify"),
+                    (keys.INPUTS, lambda t: json.dumps(genesis), "genesisState is not the state with the four keys"),
+                    (f"{keys.RUN}/journal.hex", lambda t: t.strip()[:-1] + ("0" if t.strip()[-1] != "0" else "1"), "the journal of the native run"),
+                    (f"{keys.RUN}/key-changes.json", meta(tipId=15707), "the new state, with the five keys"),
+                    (f"{keys.RUN}/key-changes.json", meta(parentTipHash="0x" + "00" * 32), "the parent state, with the four keys"),
+                    (f"{keys.RUN}/key-changes.json", meta(support=[]), "the supporting keys"),
+                    (f"{keys.RUN}/seal.hex", lambda t: t.strip()[:-1] + ("0" if t.strip()[-1] != "0" else "1"), "seal.hex:")):
+                with self.subTest(file=rel, contains=contains):
+                    before = (root / rel).read_text()
+                    self.assertNotEqual(before, alter(before))
+                    (root / rel).write_text(alter(before))
+                    got = self._run(cid, root)
+                    (root / rel).write_text(before)
                     self.assertEqual(got.status, "FAIL", "\n".join(got.lines))
                     self.assertTrue(any(contains in ln for ln in got.lines), f"no line names {contains!r}:\n" + "\n".join(got.lines))
 

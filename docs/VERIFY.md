@@ -22,7 +22,7 @@ without them those checks are skipped, and say so. Nothing else is built or inst
 ```sh
 git clone https://github.com/rainbowpuffpuff/ferrata && cd ferrata
 python3 -I scripts/verify.py --list            # every check: its family, mode, requirement rows and EVIDENCE rows
-python3 -I scripts/verify.py --all             # the 166 quick offline checks: 19 min on an 8-core laptop (30 Nov, for 156 of them)
+python3 -I scripts/verify.py --all             # the 167 quick offline checks: 19 min on an 8-core laptop (30 Nov, for 156 of them)
 python3 -I scripts/test_verify.py              # the tamper tests: a few minutes (320 s on that laptop)
 python3 -I scripts/test_verify_lc.py           # the light-client records' tamper tests: seconds
 python3 -I scripts/test_verify_zone.py         # the four-key rc3 run's tamper tests: seconds
@@ -133,6 +133,8 @@ holds them to the public run's image ids and journals, verifies each seal in pur
 refuses it with the other's, and recomputes the verdicts of the replay on forks of Sepolia. It took 11.3 s on 22 December 2026.
 `risc0-3.2-lez-zone` re-checks row 350, LEZ v0.4.1 itself on 3.2.0: the patch moves RISC Zero's crates and nothing else, the
 released wallet's 3.1.0 proof was refused, and the 3.2.0 one was accepted with the gas and fee of the run on LEZ as released.
+`testnet041-key-changes` re-checks row 352, the public testnet's own key changes: their hashes, order and signatures from the
+public vault's genesis keys on, and the seal of the checkpoint that carries three of them.
 
 **F-1, rule (A), security fixes and the exits vault.** `lez040-checkpoint-pins` and `seals-v3.1` check the committed
 post-F-1 proof records independently of their prose. Their executable consumers are named tests too:
