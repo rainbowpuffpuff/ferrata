@@ -1,6 +1,7 @@
 """RISC Zero 3.2.0, the fix for the forged receipts of GHSA-2hwm-f3w3-mqh4 and GHSA-q269-jqj2-29mg (15 December 2026):
 e2e/runs/risc0-3.2.0-1, the public return leg's four proofs made again with it, and RISC Zero's own deployments of its
-Groth16 verifier 3.2.0 on Ethereum mainnet and Sepolia (ADR 0070)."""
+Groth16 verifier 3.2.0 on Ethereum mainnet and Sepolia (ADR 0070); LEZ v0.4.1 itself on 3.2.0, and the bridge's whole
+round trip with LEZ, the provers and the vault's verifier on it, both on local networks."""
 from __future__ import annotations
 
 import hashlib
@@ -210,3 +211,56 @@ def _lez_zone(ctx):
     return [f"{len(lock)} RISC Zero packages moved, no source line; the released wallet's 3.1.0 proof refused, the chain "
             f"went on from block {went[2]} to {went[3]}",
             f"a 3.2.0 proof accepted in block {block[2]}, proven in {facts['private_seconds']} s, gas and fee as on 3.1.0"]
+
+
+# ---- the bridge's whole round trip with LEZ, the provers and the vault's verifier on RISC Zero 3.2.0 ---------------
+
+BRIDGE_RUN = "e2e/runs/zone-bridge-v041-risc0-32"
+BRIDGE_REFUSED = {"release-0": "NullifierAlreadyUsed", "release-1": "NullifierAlreadyUsed", "submit": "ParentNotFinal"}
+
+
+@check(id="risc0-3.2-bridge", family="record", mode="offline", evidence=(351,), rows=("RFP-022 R.8", "RFP-022 Sec.2"),
+       title="The bridge's round trip on a LEZ v0.4.1 zone of four with LEZ, provers and verifier on RISC Zero 3.2.0, rebuilt from its record",
+       what=f"{BRIDGE_RUN}: as lez041-run-zone-bridge (attestations, burn root, the three Groth16 seals, the journal's 18 "
+            "words, the vault's records), with the seals of RISC Zero 3.2.0; the verifier the vault was deployed with; the "
+            "LEZ programs; the binaries replaced in the bundle; the calls refused the second time",
+       against="verifylib's Ed25519 and RISC Zero Groth16 verifiers with 3.2.0's key; RISC Zero's own address of verifier "
+               "3.2.0; lez/results/v0.4.1/ids-v0.4.1.tsv (the same programs as on 3.1.0); "
+               f"{LEZ_RUN}/facts.json (LEZ built from the same patch)",
+       inputs=(BRIDGE_RUN, f"{LEZ_RUN}/facts.json", "lez/results/v0.4.1/ids-v0.4.1.tsv",
+               "vault/script/DeployVault.s.sol", "vault/test/real/ZoneBridgeRc3Erc20.t.sol"))
+def _bridge(ctx):
+    from . import checks_lez041 as lez041, checks_zone_v040 as zone
+    root = ctx.root / BRIDGE_RUN
+    load = lambda n: json.loads((root / n).read_text())  # noqa: E731
+    burns = load("checkpoint/burns.json")
+    prover = str(load(f"checkpoint/zone-{burns['parent_tip']}-{burns['tip']}.json").get("prover"))
+    log, bundle = (root / "logs/zone-bridge.log").read_text(), (root / "bundle.txt").read_text()
+    was, now = (dict((m[2], m[1]) for m in re.finditer(rf"^{c} ([0-9a-f]{{64}})  \./bin/(\S+)$", bundle, re.M)) for c in "<>")
+    built = json.loads((ctx.root / LEZ_RUN / "facts.json").read_text())
+    rows = [ln.split("\t") for ln in (ctx.root / lez041.IDS_V041).read_text().splitlines()]
+    programs = {r[0]: (r[1], r[2]) for r in rows if len(r) > 2}
+    session = load("lez/session-a/session-a.json")
+    proofs_of = [load("checkpoint/receipts/prove.json"), load("releases/release-public-0.prove.json"),
+                 load("releases/release-private-1.prove.json")]
+    checks = {
+        "deploy.json: the vault's verifier is RISC Zero's own 3.2.0": load("deploy.json").get("groth16Verifier") == VERIFIER,
+        "the zone ran the bundle that bundle.txt names": (m := re.search(
+            r"bundle sha256 ([0-9a-f]{64})", log)) is not None and f"\n{m[1]}  " in bundle,
+        "bundle.txt: the sequencers, the wallet and r0vm replaced, nothing else": set(was) == set(now) == {
+            "r0vm", "sequencer_service", "sequencer_service_standalone", "wallet"} and all(was[k] != now[k] for k in now),
+        "bundle.txt: r0vm and the standalone sequencer are those of the run before, with the same patch": all(
+            now.get(k) == built[f"sha256_{k}"] for k in ("r0vm", "sequencer_service_standalone")),
+        "the three proofs were made by risc0-zkvm 3.2.0": all(
+            p["risc0_zkvm"] == "3.2.0" and p["verifies"] and p["journal_equals_native"] for p in proofs_of),
+        "vault-checks.json: both releases and the candidate refused the second time": {
+            r["what"]: r["refused"] for r in load("vault-checks.json")["replaysRefused"]} == BRIDGE_REFUSED,
+    }
+    for guest, key in (("ferrata_lez", "attestation"), ("ferrata_bridge", "bridge")):
+        checks[f"{guest}: the program of the runs on 3.1.0, file and image id"] = (
+            f"LEZ program {guest}.bin sha256 {programs[guest][1]}\n" in log and session[key]["imageId"] == programs[guest][0])
+    problems = [f"{k}: does not hold" for k, ok in checks.items() if not ok]
+    fail_if(problems, BRIDGE_RUN)
+    return [f"LEZ's sequencers and wallet, the provers and the vault's verifier {VERIFIER[:10]}… on RISC Zero 3.2.0; the LEZ "
+            "programs and the image ids of the runs on 3.1.0"] + list(zone.roundtrip(
+                ctx, BRIDGE_RUN, lez041.IMAGE_B_F1, zone.RELEASE_ID, require_release="3.2.0", prover=prover))

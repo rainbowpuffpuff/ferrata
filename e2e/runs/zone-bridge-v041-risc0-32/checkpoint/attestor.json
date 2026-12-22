@@ -1,0 +1,54 @@
+{
+  "attestations": [
+    {
+      "attestation_key": "0xb6ef47345f68dd2cd23950d4230a9843699030d48c28d07653c395a1be6d4f55",
+      "certificate": "0x7b88fd1e9570dfbf345a2530d2b7690694919e7a8d277d5a050b1693101b2522cb0bb416db1e8c85c63703daf4debbbba374e34848889a834d54f8821c22030c",
+      "channel_key": "0x4d5a2a28cd75c1f2a9e96e9a2558c9fbd18041dee124325d8cab3042101c8479",
+      "file": "final.json",
+      "signature": "0x174a6be34c09bcf0d722f22626496c03dc68d6c8d62ec99064be8a3859e6c1939d0de586c7f42e3e73b40eb39569ab4352b9b03078fa27296d36ff968e2fa601",
+      "tip_id": 173
+    },
+    {
+      "attestation_key": "0x3c21bed0ff011e1f4ae2d2dc7d915c233fdc1c85a230d9f5b4641994f07ccf93",
+      "certificate": "0x062b4b785832219fd1d688ed58767e9faadf0d576fd9bad5ac5c7f84ac405195ed268512e7ff548e1d9d8f5fb278d8fa8ca877b29667e21b8e6b8071d0070204",
+      "channel_key": "0x6b45fe698a819dc0360672f8492c5f67807daa576a0da139375c4b3dae3c2afb",
+      "file": "final.json",
+      "signature": "0xba8669f5022bdf35c688529e9aef9fe06be2557bc182a960bf1c9f1b686a1cce8a68904fb9d8be98635931f109b8b49ca938c875ca0b8cded48c205adb42a401",
+      "tip_id": 173
+    },
+    {
+      "attestation_key": "0xb91a30ad6595614d6b1442c6c41575f4921e0851d46ee5787f219b884022ce52",
+      "certificate": "0xce50d7fca873519bd159f70fd38480f0d0553bebd203a7e22903e1b0fa302eaca71fd8831c9b87428208dc1d794227553c8536fef1e0d1bf7bbb2df7ffa47107",
+      "channel_key": "0x5b6cc548cb8b7266a7a3a1d8b84920ae67fa74ae5912d325d8ea483a4ed571d1",
+      "file": "final.json",
+      "signature": "0xa72188ddb547556b12bc52175909db74e51e220ab99de1489fb5f1666078d42d80ce78f4f5b0df2135b947d7fba2fce861a284b0fd0293c7b3deedaa0861560f",
+      "tip_id": 173
+    }
+  ],
+  "channel_tip_is_last_final_block": true,
+  "config_tip_hash": "0x92225d617059518d5c3dbb65da3ee796b043bc753b97d33a29bef20d6e5562ee",
+  "deployment": {
+    "channel_id": "0x0101010101010101010101010101010101010101010101010101010101010101",
+    "evm_chain_id": 11155111,
+    "lez_config_id": "0xe57afcb0e7e9bd8adc870ec161c8b35f577351bbdb0518ff2532fc0275bb2ef1",
+    "vault": "0x15376ec32eb22c162c6127825baa9fa1d9aa2959"
+  },
+  "final_msg_id": "0x453a489dac22e488679f05567635c6e01cfbd13000f46f243f65e70151bb4c0d",
+  "key_set": [
+    "0x4d5a2a28cd75c1f2a9e96e9a2558c9fbd18041dee124325d8cab3042101c8479",
+    "0x1a074e4376b7700e5bc526ccad66a60469948484b1edf745fbd4f6b40342110a",
+    "0x5b6cc548cb8b7266a7a3a1d8b84920ae67fa74ae5912d325d8ea483a4ed571d1",
+    "0x6b45fe698a819dc0360672f8492c5f67807daa576a0da139375c4b3dae3c2afb"
+  ],
+  "key_set_hash": "0xa6331285cf57f5a0f2fe422247172f22f518d404384d06246ba05a0351a5600f",
+  "last_final_block": 174,
+  "lib_slot": 3117015,
+  "n": 4,
+  "posting_timeframe": 60,
+  "t": 3,
+  "tip_hash": "0xe4459af8a800a0add4477ee150d78cf13e8d9f5739fa7bd11404ca733e896ad2",
+  "tip_id": 173,
+  "tip_node_block": "7794c62dee790a8779c6d084a489b026f58583beaf377c6bfb3d42f632d9a94f",
+  "tip_node_slot": 3117012,
+  "what": "zone attestors: each sequencer's channel key certified one attestation key (ferrata_attestor certify); each attestor read the node's final tier and signed the final-tier message v2 for T1 (ferrata_attestor attest); the records were checked here for this deployment, key set and tip"
+}

@@ -1,0 +1,53 @@
+{
+  "attestations": [
+    {
+      "attestation_key": "b6ef47345f68dd2cd23950d4230a9843699030d48c28d07653c395a1be6d4f55",
+      "channel_key": "4d5a2a28cd75c1f2a9e96e9a2558c9fbd18041dee124325d8cab3042101c8479",
+      "tip_id": 173
+    },
+    {
+      "attestation_key": "3c21bed0ff011e1f4ae2d2dc7d915c233fdc1c85a230d9f5b4641994f07ccf93",
+      "channel_key": "6b45fe698a819dc0360672f8492c5f67807daa576a0da139375c4b3dae3c2afb",
+      "tip_id": 173
+    },
+    {
+      "attestation_key": "c3db094b136856721d1819d02e2588219086b310ca3fe7812d5421f67432dd97",
+      "channel_key": "f1564eb3869c32d1f8ae21896377cf8648d9b28acc7c49ed951c9eea527237a8",
+      "tip_id": 173
+    }
+  ],
+  "block_bytes": 849348,
+  "blocks": 146,
+  "blocks_to_t": 146,
+  "config_tip_hash": "92225d617059518d5c3dbb65da3ee796b043bc753b97d33a29bef20d6e5562ee",
+  "deployment": {
+    "channel_id": "0101010101010101010101010101010101010101010101010101010101010101",
+    "evm_chain_id": "0000000000000000000000000000000000000000000000000000000000aa36a7",
+    "lez_config_id": "e57afcb0e7e9bd8adc870ec161c8b35f577351bbdb0518ff2532fc0275bb2ef1",
+    "vault": "0x15376ec32eb22c162c6127825baa9fa1d9aa2959"
+  },
+  "description": "must be refused: 2 real attestations and one by a channel key outside the live key set (certifying its own attestation key for this deployment, signing the same key set and tip): a retired key's case",
+  "expect_refusal": "Core(NotAccredited)",
+  "input_bytes": 852578,
+  "keys": [
+    "4d5a2a28cd75c1f2a9e96e9a2558c9fbd18041dee124325d8cab3042101c8479",
+    "1a074e4376b7700e5bc526ccad66a60469948484b1edf745fbd4f6b40342110a",
+    "5b6cc548cb8b7266a7a3a1d8b84920ae67fa74ae5912d325d8ea483a4ed571d1",
+    "6b45fe698a819dc0360672f8492c5f67807daa576a0da139375c4b3dae3c2afb"
+  ],
+  "kind": "checkpoint-b",
+  "n": 4,
+  "n_min": 4,
+  "name": "zone-27-173-refuse-outsider",
+  "native": "refused: Core(NotAccredited)",
+  "parent_state": "b814d47bb68115f37dd24e0cb77f9f7624c40d306959684f5107120adcdbf2b2",
+  "parent_tip_hash": "558ff20c5a6af1924bb1562b0251b802629e6ff7fd3ca921047db353d7a8cd0c",
+  "parent_tip_id": 27,
+  "posting_timeframe": 60,
+  "segments": 0,
+  "t": 3,
+  "t_min": 3,
+  "tip": 173,
+  "tip_hash": "e4459af8a800a0add4477ee150d78cf13e8d9f5739fa7bd11404ca733e896ad2",
+  "transactions": 308
+}

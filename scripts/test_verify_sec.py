@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -276,6 +277,41 @@ class Risc0320Checks(unittest.TestCase):
                     ("run.log", lambda t: t.replace("blocks 4 -> 7", "blocks 4 -> 4"), "the chain went on"),
                     ("control-3.1.0-on-v0.4.1.log", lambda t: t.replace('"success":true', '"success":false'), "the control accepted"),
                     ("README.md", lambda t: t.replace("and 12 packages", "and 13 packages"), "count of packages")):
+                with self.subTest(file=name, contains=contains):
+                    before = (run / name).read_text()
+                    self.assertNotEqual(before, alter(before))
+                    (run / name).write_text(alter(before))
+                    got = self._run(cid, root)
+                    (run / name).write_text(before)
+                    self.assertEqual(got.status, "FAIL", "\n".join(got.lines))
+                    self.assertTrue(any(contains in ln for ln in got.lines), f"no line names {contains!r}:\n" + "\n".join(got.lines))
+
+    def test_bridge_and_its_tampers(self):
+        """risc0-3.2-bridge (EVIDENCE row 351)."""
+        cid = "risc0-3.2-bridge"
+        with tempfile.TemporaryDirectory(prefix="risc0-3.2-bridge-", dir=SCRATCH) as td:
+            root = self._copy(cid, Path(td))
+            r = self._run(cid, root)
+            self.assertEqual(r.status, "PASS", "\n".join(r.lines))
+            run = root / r320.BRIDGE_RUN
+
+            def nibble(t):
+                return t.strip()[:-1] + ("0" if t.strip()[-1] != "0" else "1")
+
+            def without_replay(t):
+                d = json.loads(t)
+                d["replaysRefused"].pop()
+                return json.dumps(d)
+            for name, alter, contains in (
+                    ("deploy.json", lambda t: t.replace(r320.VERIFIER, "0x" + "11" * 20), "RISC Zero's own 3.2.0"),
+                    ("bundle.txt", lambda t: t.replace("> 5cbe8546", "> 5cbe8547"), "with the same patch"),
+                    ("bundle.txt", lambda t: re.sub(r"\n> [0-9a-f]{64}  \./bin/wallet", "", t), "nothing else"),
+                    ("bundle.txt", lambda t: t.replace("c95197e0", "c95197e1"), "the bundle that bundle.txt names"),
+                    ("checkpoint/receipts/prove.json", lambda t: t.replace('"3.2.0"', '"3.1.0"'), "made by risc0-zkvm 3.2.0"),
+                    ("logs/zone-bridge.log", lambda t: t.replace("ferrata_bridge.bin sha256 7", "ferrata_bridge.bin sha256 8"), "ferrata_bridge: the program"),
+                    ("vault-checks.json", without_replay, "refused the second time"),
+                    ("checkpoint/receipts/seal.hex", nibble, "seal"),
+                    ("releases/receipts/release-public-0/seal.hex", nibble, "seal")):
                 with self.subTest(file=name, contains=contains):
                     before = (run / name).read_text()
                     self.assertNotEqual(before, alter(before))

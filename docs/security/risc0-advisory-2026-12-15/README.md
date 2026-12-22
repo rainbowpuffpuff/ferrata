@@ -99,6 +99,8 @@ Test tokens only. Nothing of ours is on a main network.
   it with two version numbers and the lock file. On a local network it refuses a private transaction proven with 3.1.0
   and accepts one proven with 3.2.0. A live network also has to decide what its nodes do with the 3.1.0 proofs in old
   blocks ([record and patch](../../../e2e/runs/zone-v041-standalone-risc0-3.2.0/README.md)).
+- Both sides together: the bridge's whole round trip passes on a local network with LEZ, the provers and the vault's verifier
+  on 3.2.0, and with the same guest programs ([record](../../../e2e/runs/zone-bridge-v041-risc0-32/README.md)).
 - Not done when this note was written: a freeze of the two 3.1.0 vaults' releases and checkpoints until then.
 - The status page names this advisory in every row that rests on a proof's soundness
   ([requirements-status.md](../../requirements-status.md): RFP-022 R.8, Sec.2, Sec.3, Sec.6 and Sec.9 among them).

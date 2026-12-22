@@ -1,0 +1,10 @@
+# LEZ v0.4.1's bundle of zone-bridge-v041 (its sha256 ddef59d0…f42e) with four binaries replaced: < before, > after
+< 990c7e55c5627c6d78968c5fa6c6c98119a6282b5298831ccb52178f0dff9310  ./bin/r0vm
+< ba8dd8fc354410ca3f8a87883cec5d9bf342c138c8ff48fe17d14abc280e2547  ./bin/sequencer_service
+< 6342050f7afe284abc5c6195b900a1e12732e7bc70e3bf7d9465432897d59343  ./bin/sequencer_service_standalone
+< 552f8b512b1f04716c468d331e494563385ba814916aac7c97234048a915d507  ./bin/wallet
+> 5cbe854677218af734a28f47df71daf43bf552c124a296300ef724ddb726fe6a  ./bin/r0vm
+> c292a32e5aba44dad43d87595eeaa82626dcfee76eae70a584b38f3da92ebf07  ./bin/sequencer_service
+> a85179cf9584e4eff536d586e7cc0a0ab2113efcc833a5b0115449af47122a9b  ./bin/sequencer_service_standalone
+> 357283e1b1ac025db569cddd42afcfc886d68d25cbd113eab7c3cd682d0027e1  ./bin/wallet
+c95197e048c049b4f8099181ed8502bbf0656dd69f2d922a4adf319af83573f0  bundle-programs.tar.zst

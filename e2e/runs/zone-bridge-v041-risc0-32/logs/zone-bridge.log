@@ -1,0 +1,80 @@
+[17:05:50] zone-bridge zone-bridge-v041-risc0-32: bundle sha256 c95197e048c049b4f8099181ed8502bbf0656dd69f2d922a4adf319af83573f0
+[17:06:46] LEZ program ferrata_lez.bin sha256 40a53a3cbcb10af6e5e24bfc3419eecdb17d91bb47e2742ae2449b8be241b7b4
+[17:06:46] LEZ program ferrata_bridge.bin sha256 7d07e586dbd5c968c94790e3809533b10e4a486da7068554d133043d80b2c031
+[17:06:46] crown-driver (this tree) sha256 b78244400a6903ef9892f0c539e938fddccbd9544fd19dbb78dfecae35e34dc3
+[17:06:50] node up: {"cryptarchia_info":{"lib":"99e4fdba361357efe9db02962ac49157c7aebfc1d73fbbf403ca70cf381d0f5b","lib_slot":0,"tip":"99e4fdba361357efe9db02962ac49157c7aebfc1d73fbbf403ca70cf381d0f5b","slot":0,"height":0,"state":"Bootstrapping"},"phase":"InitialBlockDownload"}
+[17:06:59] node slot 0 is unix second 1794842667
+[17:07:00] seq-0 set up: channel key 4d5a2a28cd75c1f2a9e96e9a2558c9fbd18041dee124325d8cab3042101c8479
+[17:07:00] seq-1 set up: channel key 6b45fe698a819dc0360672f8492c5f67807daa576a0da139375c4b3dae3c2afb
+[17:07:00] seq-2 set up: channel key 5b6cc548cb8b7266a7a3a1d8b84920ae67fa74ae5912d325d8ea483a4ed571d1
+[17:07:01] seq-3 set up: channel key 1a074e4376b7700e5bc526ccad66a60469948484b1edf745fbd4f6b40342110a
+[17:07:01] the chain's genesis salt (drawn by seq-0's setup): 9dac6c1a13b13ea33162ed82813afca4a86bb8d3f8c8ea0dd32dfe419626a166
+[17:07:11] seq-0 start 1: scheduler 9 s after the launch; its blocks fall 3 s after an epoch second
+[17:07:13] seq-1 start 1: scheduler 2 s after the launch; its blocks fall 6 s after an epoch second
+[17:07:15] seq-2 start 1: scheduler 2 s after the launch; its blocks fall 8 s after an epoch second
+[17:07:31] seq-2 start 2: scheduler 2 s after the launch; its blocks fall 3 s after an epoch second
+[17:07:34] seq-3 start 1: scheduler 2 s after the launch; its blocks fall 6 s after an epoch second
+[17:07:45] four keys accredited; heights 4/4/4/4; lib slot 3116556
+[17:07:45] node: Logos Blockchain with a fork digest (GET /chain/fork): adcd39fbb80de06acd426a8adf0908d85eb9171140d7e6cb7e1fef9836db2411
+[17:07:45] the stand-in beacon chain's bootstrap slot: 11845696 (CROWN_STAND_IN_SLOT)
+[17:07:45] crown-a: {"keys":4,"posting_timeframe":60,"configuration_threshold":3}
+[crown-a] crown STAND-IN Init adopt 1/2                              applied        gas   3396726 block   25 + 19.5s 4c4e2fd7f9e0385fc56a2269b39d872911a8507ff938602c1ff4c5814b564edd
+[crown-a] crown STAND-IN Init adopt 2/2                              applied        gas   3481335 block   27 + 20.1s e68d6aaa9bc475ce75f5db286766c5a4f6cbff866a3d1a91c86a8f9b3b821bd8
+[crown-a] the channel accredits 4 key(s)
+[crown-a] T0 = block 27 0x558ff20c5a6af1924bb1562b0251b802629e6ff7fd3ca921047db353d7a8cd0c; identity written to work/session-a.json
+[17:11:48] T0 = 27 0x558ff20c5a6af1924bb1562b0251b802629e6ff7fd3ca921047db353d7a8cd0c; key set n = 4, posting timeframe 60
+[17:11:49] anvil (local, chain id 11155111, no fork): deployer 0x30aaBBF57DCbB3c8E7E32a32726498819eDfb682 (impersonated) nonce 0; vault 0x15376EC32EB22C162c6127825BaA9fa1D9aA2959; configId 0xe57afcb0e7e9bd8adc870ec161c8b35f577351bbdb0518ff2532fc0275bb2ef1; genesisState 0xb814d47bb68115f37dd24e0cb77f9f7624c40d306959684f5107120adcdbf2b2
+[2026-12-22T17:12:17Z] deploy complete: vault 0x15376EC32EB22C162c6127825BaA9fa1D9aA2959, configId and genesisState as the run's identity
+[2026-12-22T17:12:21Z] deposit-0: 1 transaction(s) mined, in the manifest: 0x0dd660c21f3eda9204f163348df5f4f566908be863e050aa8b270ed5f48a581d
+capture of block 8 0xdc4bb51c45c27e3233541adfffb041e03455aec70d98898b928c4614ec2a9773 (state root patched: False): 1 deposit(s), 7 slot(s)
+[2026-12-22T17:12:28Z] deposit-1: 1 transaction(s) mined, in the manifest: 0xd6c43c3ec5a7a007a3f494ee001f7d54bccf270f9d00d9d0474f69f0de7fee69
+capture of block 9 0x1ec6f513e1af5828511c3caf818f6924698fa02353ea7a05af1f7da7bebdb2db (state root patched: False): 2 deposit(s), 7 slot(s)
+[2026-12-22T17:12:30Z] chain 11155111 block 9 (pinned) deployer nonce 9
+[2026-12-22T17:12:31Z] vault 0x15376EC32EB22C162c6127825BaA9fa1D9aA2959: finalState 0xb814d47bb68115f37dd24e0cb77f9f7624c40d306959684f5107120adcdbf2b2 leaves 2 checkpoints 0
+[check] stage 1: configId 0xe57afcb0e7e9bd8adc870ec161c8b35f577351bbdb0518ff2532fc0275bb2ef1 in slot 2; pairing, import and register requests accepted natively
+[check] stage 2: finalized slot 11845824 binds block 9 (timestamp 1797959547); 2 deposit(s) open to the run; ETH entry matches the vault; schedule 0 time Some(1797959527)
+[check] stage 2: configId 0xe57afcb0e7e9bd8adc870ec161c8b35f577351bbdb0518ff2532fc0275bb2ef1 in slot 2; pairing, import and register requests accepted natively
+certified b6ef47345f68dd2cd23950d4230a9843699030d48c28d07653c395a1be6d4f55 by channel key 4d5a2a28cd75c1f2a9e96e9a2558c9fbd18041dee124325d8cab3042101c8479
+certified 3c21bed0ff011e1f4ae2d2dc7d915c233fdc1c85a230d9f5b4641994f07ccf93 by channel key 6b45fe698a819dc0360672f8492c5f67807daa576a0da139375c4b3dae3c2afb
+certified b91a30ad6595614d6b1442c6c41575f4921e0851d46ee5787f219b884022ce52 by channel key 5b6cc548cb8b7266a7a3a1d8b84920ae67fa74ae5912d325d8ea483a4ed571d1
+certified 596d3e8d8e7696714cf2bbb3763d3277c81b54211f28b30b1bb5a60fc87550b8 by channel key 1a074e4376b7700e5bc526ccad66a60469948484b1edf745fbd4f6b40342110a
+[17:12:32] four attestors started (a round every 60 s; attestation keys from the OS's randomness, never written to the repository)
+Latest block is 90
+Syncing to block 90. Blocks to sync: 2
+Synced to block 90 in 204.330121ms
+[crown-b] bridge ClaimPrivately: deposit 1 at LEZ's private test account 0 (real proof): executed, proven and sent in 427.3 s (238416 bytes)
+[crown-b] bridge ClaimPrivately: deposit 1 at LEZ's private test account 0 (real proof) applied        gas    561333 block  132 + 17.0s e38097a7cae826daf4a5a88ccd08e6de8c53b1ec8232756f2be38206625c9b7a
+[crown-b] bridge Burn (public): 0.001 ETH of public test account 0, note 0 applied        gas    161006 block  134 + 19.3s e6ea1d56f482b93abd7954dd43c09bbaffbc61f6d37b36b54781e29ccfcfbc5c
+Syncing to block 134. Blocks to sync: 44
+Synced to block 134 in 3.786758771s
+[crown-b] private test account 0 after the claim (wallet's view at block 134): Some(HolderState { holdings: [Holding { config_id: [229, 122, 252, 176, 231, 233, 189, 138, 220, 135, 14, 193, 97, 200, 179, 95, 87, 115, 81, 187, 219, 5, 24, 255, 37, 50, 252, 2, 117, 187, 46, 241], token: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], amount: 1000000000000000 }], pending: None })
+[crown-b] bridge Burn (private): 0.001 ETH of private test account 0, note 1 (real proof): executed, proven and sent in 371.3 s (237954 bytes)
+[crown-b] bridge Burn (private): 0.001 ETH of private test account 0, note 1 (real proof) applied        gas    514852 block  173 + 16.3s 552c73437becc71df0a2993276a39efaded4311609443521f033b1ead9c8aab3
+[crown-b] blocks 28..=173 (T1 0xe4459af8a800a0add4477ee150d78cf13e8d9f5739fa7bd11404ca733e896ad2); 2 burn note(s) written to work/burn-notes.json
+[17:38:08] session B: T1 = 173; steps [["bridge Init (pairing: configId in the vault's slot 2)","applied","40"],["bridge Register ETH (registry entry, schedules 0 and 1, leaf count)","applied","42"],["bridge ImportRoot n=1 (stage 1, block 8)","applied","44"],["bridge Claim: deposit 0 (public) under root(cid, 1)","applied","46"],["bridge ImportFees: ETH schedule 1 absent at n=2","applied","54"],["bridge ImportRoot n=2 (stage 2, block 9)","applied","56"],["bridge ClaimPrivately: deposit 1 at LEZ's private test account 0 (real proof)","applied","132"],["bridge Burn (public): 0.001 ETH of public test account 0, note 0","applied","134"
+[17:38:09] final round 1: tips signed 173 (T1 = 173, heights 174/174/174/174, lib 3117012)
+attested: channel key 4d5a2a28cd75c1f2a9e96e9a2558c9fbd18041dee124325d8cab3042101c8479 | attestation key b6ef47345f68dd2cd23950d4230a9843699030d48c28d07653c395a1be6d4f55 | final tip 173 e4459af8a800a0add4477ee150d78cf13e8d9f5739fa7bd11404ca733e896ad2 (final message 453a489dac22e488679f05567635c6e01cfbd13000f46f243f65e70151bb4c0d) | node lib slot 3117012, blocks 172..=173 followed, the tip final in the LEZ node | key set n = 4 hash a6331285cf57f5a0f2fe422247172f22f518d404384d06246ba05a0351a5600f
+attested: channel key 6b45fe698a819dc0360672f8492c5f67807daa576a0da139375c4b3dae3c2afb | attestation key 3c21bed0ff011e1f4ae2d2dc7d915c233fdc1c85a230d9f5b4641994f07ccf93 | final tip 173 e4459af8a800a0add4477ee150d78cf13e8d9f5739fa7bd11404ca733e896ad2 (final message 453a489dac22e488679f05567635c6e01cfbd13000f46f243f65e70151bb4c0d) | node lib slot 3117012, blocks 171..=173 followed, the tip final in the LEZ node | key set n = 4 hash a6331285cf57f5a0f2fe422247172f22f518d404384d06246ba05a0351a5600f
+attested: channel key 5b6cc548cb8b7266a7a3a1d8b84920ae67fa74ae5912d325d8ea483a4ed571d1 | attestation key b91a30ad6595614d6b1442c6c41575f4921e0851d46ee5787f219b884022ce52 | final tip 173 e4459af8a800a0add4477ee150d78cf13e8d9f5739fa7bd11404ca733e896ad2 (final message 453a489dac22e488679f05567635c6e01cfbd13000f46f243f65e70151bb4c0d) | node lib slot 3117012, blocks 172..=173 followed, the tip final in the LEZ node | key set n = 4 hash a6331285cf57f5a0f2fe422247172f22f518d404384d06246ba05a0351a5600f
+attested: channel key 1a074e4376b7700e5bc526ccad66a60469948484b1edf745fbd4f6b40342110a | attestation key 596d3e8d8e7696714cf2bbb3763d3277c81b54211f28b30b1bb5a60fc87550b8 | final tip 173 e4459af8a800a0add4477ee150d78cf13e8d9f5739fa7bd11404ca733e896ad2 (final message 453a489dac22e488679f05567635c6e01cfbd13000f46f243f65e70151bb4c0d) | node lib slot 3117012, blocks 172..=173 followed, the tip final in the LEZ node | key set n = 4 hash a6331285cf57f5a0f2fe422247172f22f518d404384d06246ba05a0351a5600f
+work/att-0/final.json: verifies (channel key 4d5a2a28cd75c1f2a9e96e9a2558c9fbd18041dee124325d8cab3042101c8479, tip 173)
+work/att-1/final.json: verifies (channel key 6b45fe698a819dc0360672f8492c5f67807daa576a0da139375c4b3dae3c2afb, tip 173)
+work/att-2/final.json: verifies (channel key 5b6cc548cb8b7266a7a3a1d8b84920ae67fa74ae5912d325d8ea483a4ed571d1, tip 173)
+work/att-3/final.json: verifies (channel key 1a074e4376b7700e5bc526ccad66a60469948484b1edf745fbd4f6b40342110a, tip 173)
+[17:38:11] sequencers stopped; waiting for the node's LIB to pass the channel's tip
+[17:38:21] channel tip slot 3117015, lib 3117015
+[17:38:27] node answers (read after the sequencers stopped): slots from 3115956 to the LIB 3117015, 3 windows, 4920804 bytes (1373585 compressed)
+[17:38:28] zone stage done
+[17:43:07] wraps: work/checkpoint/proof.json arrived
+[17:43:07] wraps: work/release-private-1/proof.json arrived
+[17:43:07] wraps: work/release-public-0/proof.json arrived
+[17:43:14] W warped: 3601 s (anvil evm_increaseTime)
+[17:43:18] finalState 0x97fe1b1b93c0ac4f96d3aaf9fb102b542cddd26d93f20c3e8ca16e53fd759fff = the journal's new state; burnRootStatus(0xca03a4eb6709c5fb355c4884d55e79157c2bfd915705e2e6499c093024a333cc) = true 1797964998 [1.797e9] 
+[17:43:18] release delay warped: 121 s
+[17:43:23] release 0: recipient 0x79a95ae9a3f9000eb41f7cbab6a6f97826895c07 +999000000000000 wei; nullifierUsed true
+[17:43:28] release 1: recipient 0x79a95ae9a3f9000eb41f7cbab6a6f97826895c07 +999000000000000 wei; nullifierUsed true
+[17:43:28] release-0 (transaction 0xb817ff575aea08c849cf1a71ae1051e400942ea865d256679013029fbf556d3c) called again: refused (NullifierAlreadyUsed)
+[17:43:28] release-1 (transaction 0x893a63a0432cce0dabd4d0617eab0609b376e54623b1b7fbde8cdacb5a5175a5) called again: refused (NullifierAlreadyUsed)
+[17:43:28] submit (transaction 0x6f4f6b8efd94c40012ae16afa153bb8d9d43f2cbf10674ffa9bfd3d41559fd08) called again: refused (ParentNotFinal)
+[2026-12-22T17:43:29Z] chain 11155111 block 15 (pinned) deployer nonce 13
+[2026-12-22T17:43:29Z] vault 0x15376EC32EB22C162c6127825BaA9fa1D9aA2959: finalState 0x97fe1b1b93c0ac4f96d3aaf9fb102b542cddd26d93f20c3e8ca16e53fd759fff leaves 2 checkpoints 1

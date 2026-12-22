@@ -67,7 +67,9 @@ contract DeployVaultChecksTest is Test {
         assertEq(h.risc0Verifier(), address(0), "a local chain without it");
         vm.chainId(11_155_111);
         vm.expectRevert(
-            bytes("DeployVault: RISC Zero's verifier 3.2.0 is not on this chain, and 3.1.0 accepts forged proofs")
+            bytes(
+                "DeployVault: RISC Zero's verifier 3.2.0 is not on this chain, and 3.1.0 accepts forged proofs (a local anvil: script/local-verifier.sh)"
+            )
         );
         h.risc0Verifier();
         address v = _etch320();
