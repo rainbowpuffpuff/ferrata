@@ -599,7 +599,8 @@ def _github_runs(ctx):
 # ---- Ferrata on LEZ's public testnet (LEZ v0.4.1), docs/testnet041.md ------------------------------------------------
 
 TESTNET041_RECORDS = ("e2e/runs/testnet041-1", "e2e/runs/testnet041-bridge-1", "e2e/runs/testnet041-probes-1",
-                      "e2e/runs/testnet041-return-1", "e2e/runs/testnet041-freezes-1", "e2e/runs/testnet041-freezes-2")
+                      "e2e/runs/testnet041-return-1", "e2e/runs/testnet041-freezes-1", "e2e/runs/testnet041-freezes-2",
+                      "e2e/runs/testnet041-volume-1")
 # The rows docs/testnet041.md's table names for the checks of scripts/verify-testnet041.py, every one of them.
 TESTNET041_ROWS = ("RFP-021 F.1", "RFP-021 F.2", "RFP-021 F.3", "RFP-021 F.5", "RFP-021 F.7", "RFP-021 F.9",
                    "RFP-021 F.10", "RFP-021 F.11", "RFP-021 F.13", "RFP-021 F.14", "RFP-021 P.3", "RFP-021 VS.3",
@@ -609,10 +610,10 @@ TESTNET041_ROWS = ("RFP-021 F.1", "RFP-021 F.2", "RFP-021 F.3", "RFP-021 F.5", "
 _SUMMARY = re.compile(r"^(\d+) checks: (\d+) PASS, (\d+) FAIL, (\d+) PENDING, (\d+) SKIP$")
 
 
-@check(id="testnet041-online", family="lez-testnet", mode="online", evidence=(334, 335, 336, 337, 338, 339),
+@check(id="testnet041-online", family="lez-testnet", mode="online", evidence=(334, 335, 336, 337, 338, 339, 341),
        rows=TESTNET041_ROWS,
        title="Ferrata's run on LEZ's public testnet (v0.4.1) and Sepolia, read back from public endpoints",
-       what="scripts/verify-testnet041.py over the six records of docs/testnet041.md: the network, both programs' "
+       what="scripts/verify-testnet041.py over the seven records of docs/testnet041.md: the network, both programs' "
             "immutable headers and image ids, every recorded LEZ transaction, the light client's configuration, "
             "checkpoint, updates and roots, the attestation, the vault, the deposits, the bridge's LEZ transactions "
             "and nullifiers, the seals (eth_call), the releases, finality and the blocks' inscriptions on the Logos "

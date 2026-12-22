@@ -23,6 +23,15 @@ Two more records check the deployment's freezes:
   holding. Re-check it with the bridge record: `python3 -I scripts/verify-testnet041.py e2e/runs/testnet041-freezes-2
   e2e/runs/testnet041-bridge-1 --expect-delta 39660`.
 
+One more record holds 18 more crossings:
+
+- `e2e/runs/testnet041-volume-1/`: 18 more crossings (2026-12-22). On Sepolia, 18 deposits (9 of 0.001 ETH, 9 of
+  100 TUSD; blocks 12,389,292 to 12,389,311). On LEZ, one `ImportRoot` over all 20 leaves (block 26,549), 18 private
+  claims and 18 burns (17 private, 1 public; blocks 26,419 to 26,655), 43 LEZ transactions in all. With the bridge
+  record's, that is 20 deposits, 20 claims and 20 burns. The releases of the 18 burns have not run yet. Every account
+  in it is ours. Re-check it with the bridge record: `python3 -I scripts/verify-testnet041.py
+  e2e/runs/testnet041-volume-1 e2e/runs/testnet041-bridge-1 --expect-delta 39660`.
+
 <!-- Later records: one line each, in the same form. -->
 
 One command re-checks all four from public endpoints only. It needs no key and sends no transaction:
@@ -33,11 +42,13 @@ python3 -I scripts/verify-testnet041.py e2e/runs/testnet041-1 e2e/runs/testnet04
     # DIR holds ferrata_lez.bin and ferrata_bridge.bin (optional, see below)
 ```
 
-The latest results are under [Results (2026-12-22): all six records](#results-2026-12-22-all-six-records): all 16
-checks pass over the six records. Two quick checks, each under a minute, are under
-[Results (2026-12-22): the two quick checks](#results-2026-12-22-the-two-quick-checks). The results over the four
-records are under [Results (2026-12-21)](#results-2026-12-21). The first results, from before the return leg ran,
-are under [Results (2026-12-19)](#results-2026-12-19).
+The latest results are under [Results (2026-12-22): all seven records](#results-2026-12-22-all-seven-records): 15
+of the 16 checks pass over the seven records, and `finality` is PENDING for the 22 December crossings' blocks. Two
+quick checks, each under a minute, are under
+[Results (2026-12-22): the two quick checks](#results-2026-12-22-the-two-quick-checks). The results over the first six
+records are under [Results (2026-12-22): all six records](#results-2026-12-22-all-six-records), over the four records
+under [Results (2026-12-21)](#results-2026-12-21). The first results, from before the return leg ran, are under
+[Results (2026-12-19)](#results-2026-12-19).
 
 - It reads the LEZ testnet RPC (`https://testnet.lez.logos.co`), three Sepolia RPCs and three Sepolia beacon APIs
   (the first three of each in `scripts/pubnet-endpoints.json`), and the Logos Blockchain explorer. Each can be
@@ -124,6 +135,35 @@ one probe at a time, because each is signed at the payer's next nonce. The retur
 Both attestation probes were sent on 2026-12-19, and both were refused. The record is
 `e2e/runs/testnet041-probes-1/` (see [Results](#results-2026-12-19)).
 
+## Results (2026-12-22): all seven records
+
+At 17:28Z on 2026-12-22, from an empty cache, the verifier was run over all seven records:
+`python3 -I scripts/verify-testnet041.py` with the seven record folders, `--expect-delta 39660` and `--l1-max 12`,
+without `--binaries`. It sent no transaction. Result: **16 checks, 15 PASS, 0 FAIL, 1 PENDING, 0 SKIP** (exit 0) in
+295 s.
+
+- The LEZ RPC was at block 26,702.
+- `recorded-txs`: 125 recorded LEZ transactions, each at its recorded block with its recorded outcome and signers.
+- `updates`: in blocks 22,180 to 26,702 the instance had 1 Init, 1 Adopt, 46 Opens and 46 applied Finishes; its counter
+  is 47, its finalized slot 11,851,712. `roots`: each of the 46 finalized roots is a public beacon API's canonical root.
+- `deposits`: all 20 deposits succeeded (the bridge record's 2 and the 22 December record's 18).
+- `bridge-lez`: the records name 151 LEZ transactions, 55 of them to the bridge program. Each was applied, but for the
+  burn the freeze refused, which reverted as recorded. The 336 nullifiers of their private actions were each spent
+  exactly once in blocks 22,180 to 26,702.
+- `seals` and `releases`: the four seals and the two releases of 20 December, as before. The 18 burns of 22 December
+  have no release yet.
+- `finality` is PENDING: 190 of 276 recorded transactions are in Finalized blocks, with their recorded hashes (the six
+  earlier records had 190 of 190 at 11:42Z). The other 86 are the 22 December record's 43 transactions, each counted
+  twice (as a stage file and as a bridge transaction), in blocks 26,419 to 26,655. They were still Pending: LEZ
+  finality lags about 8 hours.
+- `l1-inscription`: the first 12 of the run's LEZ blocks (22,180 to 23,031) are inscribed byte for byte in channel
+  `04…04`. A second run at 17:36Z checked the 22 December record's blocks alone (`--only l1-inscription --l1-max 100`
+  with the volume and bridge records): all 42 of them, 26,419 to 26,655, are inscribed byte for byte (PASS, 7.6 s).
+- Requests: 311 to the LEZ RPC; 226 to three Sepolia RPCs; 61 to three beacon APIs; 11 to the explorer.
+
+`python3 -I scripts/verify.py testnet041-online` runs the same command over the seven records as one online check of
+`scripts/verify.py`. It fails if any of the verifier's checks fails; PENDING and SKIP are listed.
+
 ## Results (2026-12-22): the two quick checks
 
 Each command below was run once at 11:23Z on 2026-12-22, from an empty cache, on one PC. Each sent no transaction.
@@ -156,9 +196,6 @@ six record folders, `--expect-delta 39660` and `--l1-max 12`, without `--binarie
 - `finality`: all 190 recorded LEZ transactions are in Finalized blocks, with their recorded hashes.
 - `l1-inscription`: 12 of the run's LEZ blocks (`--l1-max 12`) are inscribed byte for byte in channel `04…04`.
 - Requests: 222 to the LEZ RPC; 156 to three Sepolia RPCs; 58 to three beacon APIs; 14 to the explorer.
-
-`python3 -I scripts/verify.py testnet041-online` runs the same command as one online check of `scripts/verify.py`. It
-fails if any of the verifier's checks fails.
 
 ## Results (2026-12-21)
 

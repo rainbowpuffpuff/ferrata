@@ -15,7 +15,7 @@ Every document in this folder, one line each. Start with [EVIDENCE.md](EVIDENCE.
 - [requirements-status.md](requirements-status.md): the status of every requirement row (shown, in part, not yet, waits on
   Logos) with its reason, and the counts; the project's own strict classification of 18 November 2026.
 - [testnet041.md](testnet041.md): the run on LEZ's public testnet (LEZ v0.4.1) and Sepolia since 18 December 2026:
-  its six records, the one command that reads them back from public endpoints, what each check backs, and its results.
+  its seven records, the one command that reads them back from public endpoints, what each check backs, and its results.
 - [components.md](components.md): every component, where it ran, its status and its re-check command; the README's
   tables and sections of 21 December 2026, in full.
 - [not-built.md](not-built.md): what the design notes specify and this repository does not build yet, in full.

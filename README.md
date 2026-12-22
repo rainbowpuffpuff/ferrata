@@ -13,14 +13,20 @@ Both halves run on LEZ's public testnet, `https://testnet.lez.logos.co` (LEZ v0.
 Every proof was real, not dev mode: RISC Zero 3.1.0, made on one PC of ours. The run's page, with every check and
 its results: [docs/testnet041.md](docs/testnet041.md).
 
+To see it now, run `python3 -I scripts/live-testnet041.py`: one page on 127.0.0.1 that reads both chains from
+public endpoints. It shows the light client's newest Sepolia slot against two beacon APIs, the deposits, claims,
+burns and releases, and the return leg. It needs no key and sends nothing. To move test funds across yourself,
+see [docs/guides/try-public-testnet.md](docs/guides/try-public-testnet.md).
+
 | What ran | Result | Record |
 |---|---|---|
-| The light client (RFP-021) | Deployed immutable at LEZ block 22,192 (18 December, 21:03Z). `Init` from a Sepolia checkpoint at block 22,195. Our updater keeps it current, one unattended session every 2 hours. At 11:23Z on 22 December it had applied 43 updates; the newest finalized Sepolia slot was 11,849,888. | [testnet041-1](e2e/runs/testnet041-1/README.md) |
+| The light client (RFP-021) | Deployed immutable at LEZ block 22,192 (18 December, 21:03Z). `Init` from a Sepolia checkpoint at block 22,195. Our updater keeps it current, one unattended session every 2 hours. At 17:28Z on 22 December it had applied 46 updates; the newest finalized Sepolia slot was 11,851,712. | [testnet041-1](e2e/runs/testnet041-1/README.md) |
 | An attestation | `Attest` at block 22,233 proves a vault's storage slots 0 and 1 against Sepolia block 12,365,129 | [testnet041-1](e2e/runs/testnet041-1/README.md) |
 | Ethereum to LEZ (RFP-022) | Two deposits on Sepolia (0.01 ETH, 100 TUSD). `ImportRoot` at block 22,359 calls the light client's `Attest` and acts on its reply in the same transaction. Two private claims, a private transfer, a private burn and a public burn, all applied. | [testnet041-bridge-1](e2e/runs/testnet041-bridge-1/README.md) |
 | LEZ to Ethereum, rule (A) | A checkpoint candidate, the wait of 39,660 s, a beacon, the `Echo` on LEZ, the finalisation. Then both burns released on Sepolia, 0.001 ETH each (blocks 12,373,807 and 12,373,808). Each replay was refused. | [testnet041-return-1](e2e/runs/testnet041-return-1/README.md) |
 | Attack probes | Two bad `Attest` calls sent to the public program. Both were refused in their blocks, with codes 213 and 120. | [testnet041-probes-1](e2e/runs/testnet041-probes-1/README.md) |
 | Freezes | Every freeze on both chains set, shown refusing, and lifted. One LEZ burn was refused inside block 25,288 (code 242, `FROZEN`). Nothing is left frozen. | [testnet041-freezes-1](e2e/runs/testnet041-freezes-1/README.md), [testnet041-freezes-2](e2e/runs/testnet041-freezes-2/README.md) |
+| The crossings of 22 December | 18 more deposits on Sepolia (9 of 0.001 ETH, 9 of 100 TUSD), one `ImportRoot`, 18 private claims and 18 burns (17 private): 20 deposits, 20 claims and 20 burns in all. The releases of the 18 have not run yet. | [testnet041-volume-1](e2e/runs/testnet041-volume-1/README.md) |
 <!-- One row per later record, in the same form. -->
 
 Where it is:
@@ -47,6 +53,10 @@ The second reads the vault, the deposits, the four Groth16 seals and the release
 vault's verifier and is refused once changed. On 22 December 2026, from an empty cache, they took 10.5 s and 37.7 s,
 and all 6 checks passed ([results](docs/testnet041.md#results-2026-12-22-the-two-quick-checks)).
 
+![The live view's top part: the light client's newest slot, equal at two beacon APIs; 20 deposits and 20 burns](docs/guides/live-testnet041-wide.png)
+
+Taken at 17:38:54Z, 22 December 2026.
+
 Limits:
 
 - **RISC Zero's advisory of 15 December 2026**
@@ -59,8 +69,8 @@ Limits:
   [docs/security/risc0-advisory-2026-12-15/](docs/security/risc0-advisory-2026-12-15/README.md).
 - **The return leg's committee** is the zone's 4 founding channel keys, with t = 3. The proposal asks for six keys in
   production.
-- **Every account is ours:** the payers, the updater, the relayer, the depositor, the watchers and the freeze
-  authority.
+- **Every account is ours:** the payers, the updater, the relayer, the depositors, the wallets, the burns'
+  recipients, the watchers and the freeze authority.
 - **Not audited.**
 
 ## For reviewers: four links
@@ -98,7 +108,7 @@ Ethereum header to a wrapped token on LEZ, and back to Ethereum.
 
 | What | Result | Where it ran | EVIDENCE rows |
 |---|---|---|---|
-| Both halves on the public LEZ testnet | The light client kept current, an attestation, the inbound leg, the return leg under rule (A), probes and freezes ([above](#live-on-the-public-lez-testnet-v041-since-18-december-2026)) | LEZ's public testnet (v0.4.1); Sepolia | [334–339](docs/EVIDENCE.md) |
+| Both halves on the public LEZ testnet | The light client kept current, an attestation, the inbound leg, the return leg under rule (A), probes, freezes and 18 more crossings ([above](#live-on-the-public-lez-testnet-v041-since-18-december-2026)) | LEZ's public testnet (v0.4.1); Sepolia | [334–339, 341](docs/EVIDENCE.md) |
 | SPEL's released v0.8.1, unmodified | The attestation program's IDL from its source, the bridge's from a copy with one tuple named: 0 differences from ours. It decodes all 157 messages sent to the two programs on the public testnet. | LEZ v0.4.1's crates; the messages read from the public testnet | [333](docs/EVIDENCE.md) |
 | The light-client core | 52 of 52 official `sync` cases, Altair to Gloas; 33 of them step by step against Helios | laptop CPU, CI | [1](docs/EVIDENCE.md) |
 | The light client kept running ([the lab](lez/lab/README.md)) | Two instances following Sepolia and mainnet, unattended, eight days; each session's roots equal a second beacon provider's | a LEZ v0.4.0-rc1 sequencer we run | [21](docs/EVIDENCE.md) |
@@ -108,8 +118,8 @@ Ethereum header to a wrapped token on LEZ, and back to Ethereum.
 | The privacy gate on real proofs | 20 users' round trip, every private claim, burn and release proven; an adversary pairing each side | one L4 GPU and CPUs on Modal | [89](docs/EVIDENCE.md) |
 | The reproduction container | Five checks and the rebuild of all 14 guest programs against [`docs/image-ids.md`](docs/image-ids.md): 5 of 5 | Modal; Docker on a fresh x86-64 machine | [90](docs/EVIDENCE.md) |
 
-The longer table this one replaces, with the v0.3.1 run on the public testnet of 19 November, the M0 checks and the
-seals read on mainnet: [docs/components.md](docs/components.md#runs-in-full-the-readmes-table-of-21-december-2026).
+The longer table of 21 December, with the v0.3.1 run on the public testnet of 19 November:
+[docs/components.md](docs/components.md#runs-in-full-the-readmes-table-of-21-december-2026).
 
 ## Check it yourself
 
@@ -228,8 +238,8 @@ The design notes specify these; there is no code for them here. In short; in ful
   went through a stand-in service; headless, it ran through Logos Core's own modules ([row 199](docs/EVIDENCE.md)).
 - **Logos Blockchain 0.3.5-rc.1:** the bridge and a t-of-n checkpoint over a zone of several sequencers on it, Logos's
   devnet itself, and a Bedrock era change ([rows 129, 130, 206](docs/EVIDENCE.md)).
-- **From the v3 specification:** rule (A)'s Δ_g of 3 h when participation is partial, and the gas drop in the
-  mini-app's claim and burn ([rows 124, 205, 258](docs/EVIDENCE.md)).
+- **From the v3 specification:** rule (A)'s Δ_g of 3 h when participation is partial, and the gas drop for burns
+  ([rows 124, 205](docs/EVIDENCE.md)).
 
 ## Not audited. Not for production.
 

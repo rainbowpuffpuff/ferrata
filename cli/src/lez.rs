@@ -1001,6 +1001,56 @@ pub fn wallet_config_json(rpc: &str) -> String {
     )
 }
 
+/// The pause before each call of a long read of the zone's JSON-RPC (the wallet's sync, the history's block ranges):
+/// `FERRATA_RPC_PACE_MS` milliseconds, default 500 (at most two calls a second to a shared public endpoint such as
+/// LEZ's public testnet; 0 for a sequencer of one's own).
+pub fn rpc_pace() -> std::time::Duration {
+    pace_of(std::env::var("FERRATA_RPC_PACE_MS").ok().as_deref())
+}
+
+/// [`rpc_pace`] from the variable's value: a whole number of milliseconds, else the default 500.
+fn pace_of(value: Option<&str>) -> std::time::Duration {
+    std::time::Duration::from_millis(value.and_then(|v| v.parse().ok()).unwrap_or(500))
+}
+
+/// Blocks `from..=last` read one `getBlockRange` call at a time, `pace` before each call ([`rpc_pace`], as the wallet's
+/// sync waits, `sync_wallet_paced`), and handed to `each` in order: how `Sequencer`'s history (`included`: `ferrata
+/// status`, `scan`, `claim` and `burn`) reads the zone from block 1. `read(start, end)` asks for at most the span's
+/// blocks; the span is halved on an error (a public network's 10 MiB answer cap) and the range asked again after the
+/// same pause, and grown back after clean calls ([`span`]). At one block a call an error is returned.
+pub async fn read_ranges_paced<T, R, F>(
+    from: u64,
+    last: u64,
+    pace: std::time::Duration,
+    span: &mut span::Span,
+    mut read: R,
+    mut each: impl FnMut(T),
+) -> Result<()>
+where
+    R: FnMut(u64, u64) -> F,
+    F: std::future::Future<Output = Result<Vec<T>>>,
+{
+    let mut start = from;
+    while start <= last {
+        let (_, end) = span.range(start, last);
+        tokio::time::sleep(pace).await;
+        let blocks = match read(start, end).await {
+            Ok(blocks) => {
+                span.answered();
+                blocks
+            }
+            Err(e) if span.failed() => {
+                eprintln!("get_block_range {start}..{end}: {e}; again with {} blocks a call", span.get());
+                continue;
+            }
+            Err(e) => bail!("get_block_range {start}..{end}: {e}"),
+        };
+        blocks.into_iter().for_each(&mut each);
+        start = end + 1;
+    }
+    Ok(())
+}
+
 /// A wallet held outside a [`Sequencer`] (seqnet-fund's) synced to the zone's head as [`Sequencer::sync_wallet`] syncs
 /// one ([`sync_wallet_paced`]).
 #[cfg(feature = "lez-wallet")]
@@ -1012,11 +1062,11 @@ pub async fn sync_wallet_spanned(wallet: &mut WalletCore<SequencerClient>, span:
 ///
 /// LEZ's poller (`lez/wallet/src/poller.rs`, `poll_block_range`) asks for `seq_block_poll_max_amount` blocks a call,
 /// back to back with no pause and no fallback. So each `sync_to_block` here covers at most the span's blocks (one call
-/// of the poller), `FERRATA_RPC_PACE_MS` apart (default 500: a shared public endpoint). The span is halved on an
-/// error (a public network's 10 MiB answer cap; LEZ's public testnet refused 12 blocks a call in its dense stretch)
-/// and grown back after [`span::GROW_AFTER`] clean calls ([`span`]), so one dense stretch no longer keeps the rest of a
-/// sync at a few blocks a call. At one block a call an error is returned. The wallet stores its progress block by
-/// block, so a failed call loses nothing.
+/// of the poller), [`rpc_pace`] apart (`FERRATA_RPC_PACE_MS`, default 500: a shared public endpoint). The span is
+/// halved on an error (a public network's 10 MiB answer cap; LEZ's public testnet refused 12 blocks a call in its dense
+/// stretch) and grown back after [`span::GROW_AFTER`] clean calls ([`span`]), so one dense stretch no longer keeps the
+/// rest of a sync at a few blocks a call. At one block a call an error is returned. The wallet stores its progress
+/// block by block, so a failed call loses nothing.
 ///
 /// **Replaced blocks.** A sequencer that follows its own head can replace its newest blocks: LEZ's public testnet did
 /// (19 Dec 2026 00:50Z, block 22388: a run's wallet had read the block's first, empty version a minute before the
@@ -1030,9 +1080,7 @@ pub async fn sync_wallet_spanned(wallet: &mut WalletCore<SequencerClient>, span:
 /// that read a replaced block before it kept hashes).
 #[cfg(feature = "lez-wallet")]
 pub async fn sync_wallet_paced(wallet: &mut WalletCore<SequencerClient>, span: &mut span::Span) -> Result<()> {
-    let pace = std::time::Duration::from_millis(
-        std::env::var("FERRATA_RPC_PACE_MS").ok().and_then(|v| v.parse().ok()).unwrap_or(500),
-    );
+    let pace = rpc_pace();
     let track_path = wallet.storage_path().with_file_name(SYNCED_BLOCKS_FILE);
     let mut tracked = read_synced_blocks(&track_path);
     if let Some(x) = std::env::var("FERRATA_WALLET_REWIND_TO").ok().and_then(|v| v.parse::<u64>().ok()) {
@@ -1245,52 +1293,39 @@ impl Ledger for Sequencer {
         let client = self.wallet.client();
         let mut out = Included::default();
         let last = client.get_last_block_id().await.map_err(|e| anyhow!("get_last_block_id: {e}"))?;
-        let mut start = 1;
         // LEZ's most blocks a call, halved on an error (a public network's large blocks pass its 10 MiB answer cap),
-        // grown back after clean calls (span.rs, as the live driver's follower reads).
+        // grown back after clean calls (span.rs, as the live driver's follower reads), `FERRATA_RPC_PACE_MS` before
+        // each call as the wallet's sync waits (without it, `ferrata status` made at least 46 calls in 13.1 s of LEZ's
+        // public testnet on 22 Dec 2026).
         let mut span = span::Span::new(span::MAX_SPAN);
-        while start <= last {
-            let (_, end) = span.range(start, last);
-            let blocks = match client.get_block_range(start, end).await {
-                Ok(blocks) => {
-                    span.answered();
-                    blocks
-                }
-                Err(e) if span.failed() => {
-                    eprintln!("get_block_range {start}..{end}: {e}; again with {} blocks a call", span.get());
-                    continue;
-                }
-                Err(e) => bail!("get_block_range {start}..{end}: {e}"),
-            };
-            for block in blocks {
-                for (i, tx) in block.body.transactions.iter().enumerate() {
-                    let reverted = block.body.is_reverted(i);
-                    match tx {
-                        LeeTransaction::Public(tx) => {
-                            let root = &tx.message.execution.root;
-                            if root.to.program_account_id == program {
-                                let call = Applied { to: root.to, message: root.message.clone() };
-                                if reverted {
-                                    out.refused.push(call)
-                                } else {
-                                    out.applied.push(call)
-                                }
+        let read =
+            |start: u64, end: u64| async move { client.get_block_range(start, end).await.map_err(|e| anyhow!("{e}")) };
+        read_ranges_paced(1, last, rpc_pace(), &mut span, read, |block| {
+            for (i, tx) in block.body.transactions.iter().enumerate() {
+                let reverted = block.body.is_reverted(i);
+                match tx {
+                    LeeTransaction::Public(tx) => {
+                        let root = &tx.message.execution.root;
+                        if root.to.program_account_id == program {
+                            let call = Applied { to: root.to, message: root.message.clone() };
+                            if reverted {
+                                out.refused.push(call)
+                            } else {
+                                out.applied.push(call)
                             }
                         }
-                        // A refused private transaction's witness stays in its proof; what it delivers in the clear (a
-                        // refused private burn's note) is a refused call: nothing was burnt, but its tag is used.
-                        LeeTransaction::PrivacyPreserving(tx) if reverted => {
-                            out.refused.extend(visible_calls(tx, program))
-                        }
-                        LeeTransaction::PrivacyPreserving(tx) => {
-                            out.touched.extend(tx.message.public_account_ids());
-                            out.applied.extend(visible_calls(tx, program));
-                        }
+                    }
+                    // A refused private transaction's witness stays in its proof; what it delivers in the clear (a
+                    // refused private burn's note) is a refused call: nothing was burnt, but its tag is used.
+                    LeeTransaction::PrivacyPreserving(tx) if reverted => out.refused.extend(visible_calls(tx, program)),
+                    LeeTransaction::PrivacyPreserving(tx) => {
+                        out.touched.extend(tx.message.public_account_ids());
+                        out.applied.extend(visible_calls(tx, program));
                     }
                 }
             }
-            start = end + 1;
-        }
+        })
+        .await?;
         Ok(out)
     }
 
@@ -1988,6 +2023,67 @@ mod tests {
         assert_eq!(replaced_above(&tracked, zone_now(&all, &reads)).await.unwrap(), Some(19));
         // Nothing kept: nothing to check.
         assert_eq!(replaced_above(&[], zone_now(&same, &reads)).await.unwrap(), None);
+    }
+
+    /// `FERRATA_RPC_PACE_MS` as the wallet's sync and the history's block ranges read it: milliseconds, else 500.
+    #[test]
+    fn the_rpc_pace_is_ferrata_rpc_pace_ms_or_half_a_second() {
+        use std::time::Duration;
+        assert_eq!(pace_of(None), Duration::from_millis(500), "unset: at most two calls a second");
+        assert_eq!(pace_of(Some("1000")), Duration::from_secs(1));
+        assert_eq!(pace_of(Some("0")), Duration::ZERO, "a sequencer of one's own");
+        assert_eq!(pace_of(Some("fast")), Duration::from_millis(500), "not a number: the default");
+    }
+
+    /// The history (`included`: `ferrata status`, `scan`, `claim` and `burn`) reads the zone one call at a time, each
+    /// call at least the pace after the one before (the first too), a refused range (the 10 MiB cap) asked again
+    /// halved after the same pause, every block handed on once and in order. Before the pause, `ferrata status` made at
+    /// least 46 calls in 13.1 s of LEZ's public testnet (22 Dec 2026).
+    #[tokio::test]
+    async fn the_history_is_read_one_paced_call_at_a_time() {
+        let pace = std::time::Duration::from_millis(30);
+        let calls = std::cell::RefCell::new(Vec::new());
+        let mut got = Vec::new();
+        let mut span = span::Span::new(span::MAX_SPAN);
+        let t0 = std::time::Instant::now();
+        // 3,000 blocks; a call for more than 600 of them is refused, as the public testnet's cap refuses a dense stretch.
+        let read = |start: u64, end: u64| {
+            calls.borrow_mut().push((std::time::Instant::now(), start, end));
+            std::future::ready(if end - start + 1 > 600 {
+                Err(anyhow!("-32008 Response is too big"))
+            } else {
+                Ok((start..=end).collect::<Vec<u64>>())
+            })
+        };
+        read_ranges_paced(1, 3_000, pace, &mut span, read, |b| got.push(b)).await.unwrap();
+        assert_eq!(got, (1..=3_000).collect::<Vec<u64>>(), "every block once, in order");
+        let calls = calls.into_inner();
+        let ranges: Vec<(u64, u64)> = calls.iter().map(|&(_, s, e)| (s, e)).collect();
+        assert_eq!(
+            ranges,
+            [(1, 1024), (1, 512), (513, 1024), (1025, 1536), (1537, 2048), (2049, 3000), (2049, 2560), (2561, 3000)],
+            "halved after each refusal, grown back after 4 clean calls"
+        );
+        assert!(calls[0].0 - t0 >= pace, "the first call waits the pace too");
+        for w in calls.windows(2) {
+            let (a, b) = ((w[0].1, w[0].2), (w[1].1, w[1].2));
+            assert!(w[1].0 - w[0].0 >= pace, "the calls for {a:?} and {b:?} are closer than the pace");
+        }
+    }
+
+    /// A range the zone refuses even at one block a call ends the read with the zone's error, after 11 calls (1,024
+    /// blocks halved to 1).
+    #[tokio::test]
+    async fn a_history_read_refused_at_one_block_a_call_is_an_error() {
+        let mut calls = 0;
+        let mut span = span::Span::new(span::MAX_SPAN);
+        let read = |_: u64, _: u64| {
+            calls += 1;
+            std::future::ready(Err::<Vec<u64>, _>(anyhow!("-32008 Response is too big")))
+        };
+        let e = read_ranges_paced(1, 10, std::time::Duration::ZERO, &mut span, read, |_| ()).await.unwrap_err();
+        assert!(e.to_string().contains("get_block_range 1..1: -32008 Response is too big"), "{e}");
+        assert_eq!(calls, 11);
     }
 
     /// The kept hashes round-trip through their file, oldest first; a missing or broken file is no blocks.

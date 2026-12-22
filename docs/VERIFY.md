@@ -215,7 +215,7 @@ our test network's address is in `scripts/reproduce/deployed-programs.json` (`--
 | `gasdrop-terms-online`, `faucet-terms-online` | our test network | the gas drop's published terms and guest; the faucet's published balance equal to the chain's |
 | `github-ci-runs` | GitHub's public API | each GitHub Actions run the documents cite concluded as they say (two are recorded failures) |
 | `lez040-selector-online` | GitHub (`git ls-remote`, LEZ's `Cargo.toml` at v0.4.0) | the selector's four LEZ tags are GitHub's, and v0.4.0's RISC Zero pins the selector's; a newer tag is reported, not failed |
-| `testnet041-online` | LEZ's public testnet, Sepolia, beacon APIs, the Logos Blockchain explorer | the run on LEZ's public testnet ([testnet041.md](testnet041.md), EVIDENCE rows 334 to 339): `scripts/verify-testnet041.py` over its six records; it fails if one of that script's checks fails |
+| `testnet041-online` | LEZ's public testnet, Sepolia, beacon APIs, the Logos Blockchain explorer | the run on LEZ's public testnet ([testnet041.md](testnet041.md), EVIDENCE rows 334 to 339 and 341): `scripts/verify-testnet041.py` over its seven records; it fails if one of that script's checks fails |
 
 A check that reads our test network skips, and says why, when the network's RPC does not answer.
 

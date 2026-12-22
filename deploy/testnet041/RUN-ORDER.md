@@ -38,6 +38,10 @@ such file or directory").
 second) and halved under the 10 MiB cap.
 - The history scan, the follower and LEZ's wallet sync all do this. The wallet sync uses one `getBlockRange` call per
   `sync_to_block`; LEZ's own poller has no pause.
+- The history scan is `ferrata`'s read of every block from 1 (`status`, `scan`, `claim`, `burn`: `included()` in
+  `cli/src/lez.rs`). It is paced only since 22 December 2026 (`read_ranges_paced`, the wallet sync's
+  `FERRATA_RPC_PACE_MS`). Before, it read with no pause: `ferrata status` made at least 46 calls in 13.1 s. Paced at
+  1,000 ms, it made 135 calls (124 block ranges) in 166 s.
 - A fresh wallet's first sync over about 22,300 blocks took about 225 calls, 100 blocks each (7 min). Before this
   change it made about 1,300 calls in 137 s once one dense stretch had halved its span to 6 blocks a call.
 

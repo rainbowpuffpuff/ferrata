@@ -102,11 +102,13 @@ ferrata status --token 0x0000000000000000000000000000000000000000 --token 0xd2aa
 - Sepolia's RPC: on 22 December, `https://ethereum-sepolia-rpc.publicnode.com` refused the vault's older logs
   (error 4444, "pruned history unavailable"). ethpandaops served them, but it answers bursts with HTTP 429: wait,
   then run the command again.
-- `FERRATA_RPC_PACE_MS=1000` keeps the wallet's sync to one call a second on the shared LEZ endpoint.
+- `FERRATA_RPC_PACE_MS=1000` waits a second before each call of the wallet's sync and of the zone's history read,
+  on the shared LEZ endpoint.
 - `lez-version` answered in 0.4 s: `match: this ferrata may sign and send there`.
-- `status` took 13 s. It reads the vault and the zone's whole history: on 22 December at 15:37Z, 20 deposits,
-  nothing frozen, the release delay 120 s, 46 light-client jobs applied, the newest imported root `root(cid, 20)`,
-  19 burns published.
+- `status` took 2 min 46 s. It reads the vault, then the zone's whole history one paced call at a time: on
+  22 December at 17:49Z, 135 LEZ calls (124 block ranges, 20 of them over the endpoint's 10 MiB cap and asked again
+  smaller), 20 deposits, nothing frozen, the release delay 120 s, 47 light-client jobs applied, the newest imported
+  root `root(cid, 20)`, 20 burns published.
 
 Make a seed, as [`deploy/testnet041/gasdrop.sh`](../../deploy/testnet041/gasdrop.sh) makes its relayer's. Keep
 `keys/` to yourself, at mode 700: the seed controls everything below, and LEZ's wallet makes its own folder inside
@@ -314,8 +316,9 @@ ferrata release --self-send --seal seal.hex --keystore <keystore> --password-fil
 
 ## What was run for this guide
 
-On 22 December 2026, between 15:31 and 16:03Z, on our PC, with this branch's tree. Raw outputs are kept with the
-report of this work, not in the repository.
+On 22 December 2026, between 15:31 and 16:03Z, on our PC, with this branch's tree before `ferrata`'s history read was
+paced. `status`, `scan` and `claim` read that history; they now wait `FERRATA_RPC_PACE_MS` before each call (step 1).
+Raw outputs are kept with the report of this work, not in the repository.
 
 **Run** (these send nothing):
 
@@ -327,7 +330,7 @@ report of this work, not in the repository.
 | `lez/scripts/guest-ids.sh --tag v0.4.1 --out ../guests --dry-run` | exit 0: it prints the cargo command and builds nothing |
 | the seed (`cast wallet new-mnemonic`), then `ferrata keys --accounts 1` | a throwaway test seed; its public ids are above |
 | `ferrata --help`, `ferrata lez-version` | `match: this ferrata may sign and send there` |
-| `ferrata status --token … --token …` | exit 0 in 13 s; the figures in step 1 |
+| `ferrata status --token … --token …` | exit 0 in 13 s. Paced, at 17:49Z: exit 0 in 166 s, the figures in step 1 |
 | `ferrata deposit --denomination 0 --from …`, for ETH and for TUSD | exit 0; the ETH output is in step 2. TUSD's shows the allowance needed: 100.25 TUSD |
 | `ferrata scan` | exit 0 in 12 s: `deposits of this seed: 0` |
 | `ferrata claim --no-delay --no-gas-drop`, a dry run | exit 1 in 12 s: `error: nothing to claim` (the test seed has no deposit) |
