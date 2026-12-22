@@ -1,21 +1,21 @@
 {
- "commit": "679f5821e4d607c275af174e871287135cd66a1b",
- "date": "2026-12-02",
- "dirty": true,
- "statuses_from": "679f5821e4d607c275af174e871287135cd66a1b",
+ "commit": "e067af4c767d6efefb2090721789d220736dfdaf",
+ "date": "2026-12-22",
+ "dirty": false,
+ "statuses_from": "b20c41bfa99fb8102867d4a53b766fcd562c5400",
  "hard": {
   "RFP-021": {
-   "shown": 49,
+   "shown": 52,
    "in part": 6,
    "not yet": 1,
-   "waits on Logos": 3,
+   "waits on Logos": 0,
    "total": 59
   },
   "RFP-022": {
-   "shown": 50,
+   "shown": 52,
    "in part": 15,
    "not yet": 1,
-   "waits on Logos": 2,
+   "waits on Logos": 0,
    "total": 68
   }
  },
@@ -38,7 +38,7 @@
   "RFP-022": 67
  },
  "rows": 137,
- "evidence_rows": 331,
+ "evidence_rows": 340,
  "warnings": [],
  "files": [
   "assets/logo.svg",
