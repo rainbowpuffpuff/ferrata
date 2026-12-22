@@ -9,14 +9,14 @@
 # DIR/NAME.steps.txt.
 set -uo pipefail
 DIR=$(cd "${1:?DIR}" && pwd); N=${2:?NAME}
-. /home/q/ferrata-v041/env.sh      # HOME, RISC0_SERVER_PATH (r0vm 3.1.0), PATH; this script's process only
+. $V/env.sh      # HOME, RISC0_SERVER_PATH (r0vm 3.1.0), PATH; this script's process only
 THREADS=${THREADS:-6}
-export RISC0_SERVER_PATH=${R0VM:-/home/q/ferrata-testnet041/tmp/risc0-320/r0vm}; "$RISC0_SERVER_PATH" --version | grep -q 3.2.0 || { echo "not r0vm 3.2.0"; exit 1; }
-export RAYON_NUM_THREADS=$THREADS CARGO_BUILD_JOBS=$THREADS TMPDIR=/home/q/ferrata-testnet041/tmp/trips
+export RISC0_SERVER_PATH=${R0VM:-$W/tmp/risc0-320/r0vm}; "$RISC0_SERVER_PATH" --version | grep -q 3.2.0 || { echo "not r0vm 3.2.0"; exit 1; }
+export RAYON_NUM_THREADS=$THREADS CARGO_BUILD_JOBS=$THREADS TMPDIR=$W/tmp/trips
 unset RISC0_DEV_MODE
 mkdir -p "$TMPDIR"
-E=/home/q/ferrata-v041/wt-risc0-32/bridge/target/release/ferrata-e2e
-P=/home/q/ferrata-v041/rt-programs
+E=$V/wt-risc0-32/bridge/target/release/ferrata-e2e
+P=$V/rt-programs
 IMG=docker.io/risczero/risc0-groth16-prover@sha256:400f9671d1d89daeb1f6e9c4f5694cb7ac4b89e8d0e13945375dca0083815ac7
 CPA=${IMAGE:-0x250c31cea8db607a4bb0f130603b3369fde3ffbf1259d59cb53157217e38f34f}   # checkpoint_lez040, docs/image-ids.md
 PROG=${PROGRAM:-$P/checkpoint_lez040.bin}

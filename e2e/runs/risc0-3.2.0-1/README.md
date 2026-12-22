@@ -58,5 +58,6 @@ python3 scripts/verify.py risc0-3.2-record    # offline, about 20 s: image ids, 
 python3 scripts/verify.py risc0-3.2-live      # read-only: RISC Zero's verifier 3.2.0 on Ethereum mainnet and Sepolia
 ```
 
-[tools/](tools/) holds the scripts as they ran, with their paths on that PC (`tools.sha256`): `prove-gpu.sh` and `prove32.sh` (the proofs),
+[tools/](tools/) holds the scripts as they ran, that PC's two folders written `$W` and `$V` and the build container's home `$HOME`
+(`tools.sha256`: these copies): `prove-gpu.sh` and `prove32.sh` (the proofs),
 `replay32.py` (the replay), `seal_check.py` (the Sepolia calls), `build-gpu-prover-32.sh` (r0vm 3.2.0 with CUDA).

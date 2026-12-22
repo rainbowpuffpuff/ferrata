@@ -10,24 +10,24 @@
 # The CUDA prover does not join the MPS server of the user's simulations (CUDA_MPS_PIPE_DIRECTORY is an empty folder).
 set -uo pipefail
 DIR=$(cd "${1:?DIR}" && pwd); N=${2:?NAME}
-. /home/q/ferrata-v041/env.sh      # HOME, RISC0_SERVER_PATH (r0vm 3.1.0), PATH; this script's process only
-THREADS=${THREADS:-14}; T=/home/q/ferrata-testnet041
+. $V/env.sh      # HOME, RISC0_SERVER_PATH (r0vm 3.1.0), PATH; this script's process only
+THREADS=${THREADS:-14}; T=$W
 export RAYON_NUM_THREADS=$THREADS CARGO_BUILD_JOBS=$THREADS TMPDIR=${PROVE_TMP:-$T/tmp/return2}
 unset RISC0_DEV_MODE
 mkdir -p "$TMPDIR" "$T/tmp/no-mps"
 case ${RISC0:=3.1.0} in
-  3.1.0) E=/home/q/ferrata-v041/wt-rt/bridge/target/release/ferrata-e2e
+  3.1.0) E=$V/wt-rt/bridge/target/release/ferrata-e2e
          GE=$T/tmp/trips-gpu/wt/bridge/target/release/ferrata-e2e      # the same tool, reading FERRATA_SEGMENT_PO2
          GR0VM=$T/tmp/r0vm-cuda/bin/r0vm                                # out/trips/bin/build-gpu-prover.sh
          IMG=docker.io/risczero/risc0-groth16-prover@sha256:e8c2068fb34bbc41447255aa980a89cbb7d6e5a80c0d66041264431f2a955e47 ;;
-  3.2.0) E=/home/q/ferrata-v041/wt-risc0-32/bridge/target/release/ferrata-e2e; GE=$E
+  3.2.0) E=$V/wt-risc0-32/bridge/target/release/ferrata-e2e; GE=$E
          GR0VM=$T/tmp/r0vm-cuda-32/bin/r0vm                             # out/trips/bin/build-gpu-prover-32.sh
          export RISC0_SERVER_PATH=$T/tmp/risc0-320/r0vm
          IMG=docker.io/risczero/risc0-groth16-prover@sha256:400f9671d1d89daeb1f6e9c4f5694cb7ac4b89e8d0e13945375dca0083815ac7 ;;
   *) echo "RISC0=$RISC0: 3.1.0 or 3.2.0"; exit 1 ;;
 esac
 [[ "$("$RISC0_SERVER_PATH" --version)" == *"$RISC0"* ]] || { echo "$RISC0_SERVER_PATH is not r0vm $RISC0"; exit 1; }
-P=/home/q/ferrata-v041/rt-programs
+P=$V/rt-programs
 CPA=${IMAGE:-0x250c31cea8db607a4bb0f130603b3369fde3ffbf1259d59cb53157217e38f34f}   # checkpoint_lez040, docs/image-ids.md
 PROG=${PROGRAM:-$P/checkpoint_lez040.bin}
 S="$DIR/$N.steps.txt"; X="$DIR/$N.prove"; mkdir -p "$X/work" "$X/receipts"

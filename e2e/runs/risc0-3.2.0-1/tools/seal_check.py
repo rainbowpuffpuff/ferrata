@@ -2,7 +2,7 @@
 eth_call only (nothing is sent). For a 3.2.0 seal: the 3.2.0 verifier, its stop and the router accept it, the 3.1.0 verifier
 refuses it, and every one refuses the seal with one byte changed."""
 import hashlib, json, subprocess, sys, tomllib, urllib.request
-D = "/home/q/ferrata-testnet041/tmp/risc0-320/deployment.toml"
+D = "$W/tmp/risc0-320/deployment.toml"
 RPC = "https://ethereum-sepolia-rpc.publicnode.com"
 seal, image, journal = open(sys.argv[1]).read().strip(), sys.argv[2], sys.argv[3]
 if journal.startswith("@"):
