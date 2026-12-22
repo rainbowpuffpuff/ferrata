@@ -1,0 +1,7 @@
+{"nonce":0,"hash":"0x400d6a1c99a74139c34589e0675951b1bed60cbf83eeb404247e789b80d89d0e","block":6,"call":"submitCandidate","status":1}
+{"nonce":1,"hash":"0xa6f812a96844fcc7fa4e7c3b107d1dc03c36a35b1460d061d7c03027e294ddb1","block":8,"call":"finalizeAttested","status":1}
+{"nonce":2,"hash":"0x8d3fd211f92ee78c6eb7dabd6e70aad8f196c0d8c627f620c72b8ef0989e71f9","block":9,"call":"release","status":1}
+{"nonce":3,"hash":"0x93e4415bdb901658a9c8c9572316f609ac02328a47f3a8b499579ea7970cb011","block":10,"call":"claimOwed","status":1}
+{"nonce":4,"hash":"0x3a8ab9867a9a9babf3a6cc2a493f4163ebdac67d488f95cc6f424a00c41d2153","block":11,"call":"submitCandidate","status":1}
+{"nonce":5,"hash":"0x22c5a4968a1a92cf1828db14d1ed5ea56d7115df02530d15806a856058756624","block":13,"call":"finalizeAttested","status":1}
+{"nonce":6,"hash":"0x3fc31f771ef2dfc3e2346ce731c5c9bb9e8cfc241be81aff3bad3944c31903cd","block":14,"call":"submitCandidate","status":1}

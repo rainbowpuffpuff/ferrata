@@ -565,15 +565,16 @@ a.btn { display: inline-block; text-decoration: none; }
 .g8{flex-grow:8}
 .g9{flex-grow:9}
 .g13{flex-grow:13}
-.g15{flex-grow:15}
+.g14{flex-grow:14}
 .g16{flex-grow:16}
 .g17{flex-grow:17}
 .g18{flex-grow:18}
 .g19{flex-grow:19}
 .g26{flex-grow:26}
 .g31{flex-grow:31}
-.g33{flex-grow:33}
+.g34{flex-grow:34}
 .g52{flex-grow:52}
+.g53{flex-grow:53}
 .gs1-1{grid-column:1 / span 1}
 .gs2-1{grid-column:2 / span 1}
 .gs3-1{grid-column:3 / span 1}
