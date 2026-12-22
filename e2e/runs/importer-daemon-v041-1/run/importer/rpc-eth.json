@@ -1,0 +1,65 @@
+{
+ "by": {
+  "anvil_nodeInfo": {
+   "down": 631,
+   "errors": 0,
+   "n": 1,
+   "up": 169
+  },
+  "eth_blockNumber": {
+   "down": 481296,
+   "errors": 0,
+   "n": 1845,
+   "up": 297450
+  },
+  "eth_call": {
+   "down": 2192067,
+   "errors": 0,
+   "n": 6782,
+   "up": 1752991
+  },
+  "eth_chainId": {
+   "down": 650242,
+   "errors": 0,
+   "n": 2461,
+   "up": 386915
+  },
+  "eth_getBlockByHash": {
+   "down": 24517,
+   "errors": 0,
+   "n": 12,
+   "up": 3012
+  },
+  "eth_getBlockByNumber": {
+   "down": 2452402,
+   "errors": 0,
+   "n": 1243,
+   "up": 237237
+  },
+  "eth_getLogs": {
+   "down": 472727,
+   "errors": 0,
+   "n": 1845,
+   "up": 630743
+  },
+  "eth_getProof": {
+   "down": 60340,
+   "errors": 0,
+   "n": 12,
+   "up": 4348
+  },
+  "web3_clientVersion": {
+   "down": 265,
+   "errors": 0,
+   "n": 1,
+   "up": 161
+  }
+ },
+ "down": 6334487,
+ "errors": 0,
+ "requests": 14202,
+ "seconds": 8105.7,
+ "started": 1797953136.6039522,
+ "to": "http://127.0.0.1/",
+ "up": 3313026
+}

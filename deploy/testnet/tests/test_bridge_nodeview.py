@@ -17,6 +17,10 @@ id, its previous hash and its history's label, so two histories differ from thei
   block (found by bisection), with an empty cache, an older one, and one cached on an orphaned history above it.
 - Block T0 with another hash than identity.json's (another history than the configuration's): no view (exit 1).
 - A rebuild longer than the call's budget: the cache is saved as far as it got, no view until it is complete.
+- Final blocks 300 to 600 below the head (LEZ's public testnet, 22 December 2026): a call with a current cache reads a
+  handful of blocks, not the 300 the search used to read; a final tier that went back under the cache ends the view at
+  the present final block; FERRATA_NODEVIEW_CHANNEL names the channel read from the node; FERRATA_NODEVIEW_PACE spaces
+  the sequencer's requests.
 """
 import base64
 import hashlib
@@ -29,6 +33,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 
 sys.dont_write_bytecode = True
@@ -46,6 +51,7 @@ class Chain:
     def __init__(self):
         self.lock = threading.Lock()
         self.blocks, self.head, self.calls = {}, 0, 0
+        self.times, self.paths = [], []  # when each RPC request came; the node's GET paths
 
     def grow(self, label, start, end, final_to, base=None):
         """Blocks start..end of history `label` on top of `base` (another Chain's blocks, or these), final up to
@@ -91,6 +97,7 @@ def handler(chain):
         def do_POST(self):
             q = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             with chain.lock:
+                chain.times.append(time.monotonic())
                 if q["method"] == "getLastBlockId":
                     return self.reply({"jsonrpc": "2.0", "id": q["id"], "result": chain.head})
                 i = q["params"][0]
@@ -100,6 +107,8 @@ def handler(chain):
             self.reply({"jsonrpc": "2.0", "id": q["id"], "error": {"code": -32000, "message": f"no block {i}"}})
 
         def do_GET(self):
+            with chain.lock:
+                chain.paths.append(self.path)
             self.reply({"accredited_keys": KEYS, "posting_timeframe": 900})
 
         def log_message(self, *args):
@@ -221,6 +230,42 @@ class NodeView(unittest.TestCase):
             refused += 1
         self.assertEqual(refused, 20 - T0, "one block per call, no view until the tier is cached")
         self.assert_current(json.loads(r.stdout), 20)
+
+    def test_a_long_finality_lag_reads_a_handful_of_blocks(self):
+        self.chain.grow("a", 1, 1000, final_to=500)  # final blocks 500 below the head, as on LEZ's public testnet
+        self.configure()
+        self.chain.calls = 0
+        self.assert_current(self.view(), 500)
+        first = self.chain.calls
+        self.assertLessEqual(first, (500 - T0 + 1) + 2 * 10 + 2, "a fresh view: the tier, a search of about 2 log2(1000)")
+        self.chain.calls = 0
+        self.assert_current(self.view(), 500)
+        self.assertLessEqual(self.chain.calls, 4, "nothing new: T0, the cached top and the block above it")
+        self.chain.grow("a", 1, 1003, final_to=503)  # three more final blocks, three more made
+        self.chain.calls = 0
+        self.assert_current(self.view(), 503)
+        self.assertLessEqual(self.chain.calls, 2 + 3 + 2 * 3, "T0, the cached top, the three new blocks and a short search")
+
+    def test_a_final_tier_that_went_back_under_the_cache(self):
+        self.chain.grow("a", 1, 120, final_to=100)
+        self.configure()
+        self.assert_current(self.view(), 100)
+        self.chain.set_final(90)  # the cached top 100 is no longer final, the head still above it
+        self.assert_current(self.view(), 90)
+        self.chain.set_final(100)
+        self.assert_current(self.view(), 100)
+
+    def test_the_channel_and_the_pace(self):
+        self.chain.grow("a", 1, 40, final_to=30)
+        self.configure()
+        self.view()
+        self.assertEqual(self.chain.paths[-1], "/channel/" + "01" * 32, "this zone's channel by default")
+        self.chain.times = []
+        self.view(FERRATA_NODEVIEW_CHANNEL="0x" + "04" * 32, FERRATA_NODEVIEW_PACE="0.2")
+        self.assertEqual(self.chain.paths[-1], "/channel/" + "04" * 32)
+        gaps = [b - a for a, b in zip(self.chain.times, self.chain.times[1:])]
+        self.assertGreaterEqual(len(gaps), 2)
+        self.assertGreaterEqual(min(gaps), 0.19, f"requests closer than the pace: {gaps}")
 
 
 if __name__ == "__main__":

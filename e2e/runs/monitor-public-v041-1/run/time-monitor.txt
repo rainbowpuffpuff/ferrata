@@ -1,0 +1,23 @@
+	Command being timed: "<tmp>/target-monitor/release/monitor run --rpc http://127.0.0.1:18732 --vault 0x1f4ee38Caec1e59427137EE36d47540Cb8BE7112 --chain-id 11155111 --node cmd:/usr/bin/time -f 'call %e %U %S %M %x' -a -o <run>/time-adapter.txt env FERRATA_RPC=http://127.0.0.1:18731 FERRATA_NODE=http://127.0.0.1:18733 FERRATA_BRIDGE_IDENTITY=<repo>/e2e/runs/testnet041-bridge-1/params/identity.json FERRATA_NODEVIEW_CACHE=<run>/run/nodeview-cache.json FERRATA_NODEVIEW_CHANNEL=0404040404040404040404040404040404040404040404040404040404040404 FERRATA_NODEVIEW_PACE=0.5 python3 -I <repo>/deploy/testnet/host/bin/ferrata-bridge-nodeview --state <run>/run/monitor-state.json --dry-run --alert-log <run>/run/alerts.jsonl --alert-level info --command-timeout 60 --start-block 12365517"
+	User time (seconds): 32.08
+	System time (seconds): 18.12
+	Percent of CPU this job got: 0%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 2:10:06
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 26408
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 170
+	Minor (reclaiming a frame) page faults: 1963308
+	Voluntary context switches: 185535
+	Involuntary context switches: 32158
+	Swaps: 0
+	File system inputs: 264512
+	File system outputs: 2717336
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
