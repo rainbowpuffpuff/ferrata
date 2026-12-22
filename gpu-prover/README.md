@@ -14,6 +14,17 @@ mainnet-p1899 fixtures); `inputs-lez-attest/` (the prebuilt `prove_attest` and t
 `mainnet-attest-2026-11-10` fixture it reads); and `inputs-lez-bridge/` (the prebuilt `prove_bridge`).
 No personal data is in any of them.
 
+## RISC Zero 3.2 (22 December 2026): `bin-32/`
+
+RISC Zero 3.1.0 and earlier accept forged receipts ([ADR 0070](../docs/decisions/0070-risc-zero-3-2-verifier.md)), so `prover/` is on
+risc0-zkvm 3.2.0 and `modal_app.py::build` writes to the Volume's `bin-32/`. **It has not been built or run on Modal yet.** Its Groth16
+step reads the trusted setup of the rzup component `risc0-groth16` 0.3.0. The LEZ jobs keep r0vm 3.1.0, the version LEZ v0.4.1 verifies.
+`bin-31/` keeps the 3.1.0 builds, for vaults on verifier 3.1.0.
+
+A 16 GB desktop GPU proves the same programs without Modal, through r0vm 3.2.0 built with CUDA and segments of 2^19 cycles
+(`FERRATA_SEGMENT_PO2=19`; the default, 2^20, needs more memory than it has). Measured on an RTX 5070 Ti ([record](../e2e/runs/risc0-3.2.0-1/README.md)):
+a checkpoint of 38,010,880 cycles in 131 s and one of 55,574,528 cycles in 169 s, then about 25 s for the Groth16 seal on the CPU.
+
 ## RISC Zero 3.1 (23 November 2026): `bin-31/`, the Groth16 step on the GPU, `prove_bytes`
 
 Since the move to RISC Zero 3.1 ([migration plan](../docs/design/risc0-3.1-migration.md), phase 1) `prover/` is on

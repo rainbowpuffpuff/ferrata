@@ -47,10 +47,11 @@ vault: their emergency stop is a separate contract in front of it, and ours stay
 the same on mainnet and Sepolia and equals a build of the v3.2.0 sources, and the constants our offline checker uses
 for 3.2.0 give the same selector when derived from the verifying key.
 
-Keeping the guests means no new image id and no new review of what they compute. The two releases of the public run of
-20 December were proven again under 3.2.0 from the same inputs and programs, and replayed on forks of Sepolia at the
-block before each: with verifier 3.2.0 in place the new proofs pay out with the same events, and the proofs they were
-paid with are refused.
+Keeping the guests means no new image id and no new review of what they compute. The four proofs of the public
+run of 19 and 20 December (candidate, finalisation, both releases) were made again under 3.2.0 from the same inputs and
+programs, and their transactions replayed on forks of Sepolia at the block before each: with verifier 3.2.0 in place the
+new proofs pass with the same events, and the 3.1.0 proofs are refused. RISC Zero's deployed verifier 3.2.0 accepts
+all four on Ethereum mainnet and Sepolia (`e2e/runs/risc0-3.2.0-1`, EVIDENCE row 340).
 
 The costs: every seal made with 3.1.0 is worthless to a new vault, so a burn is proven again if its vault changes. A new
 vault means a new address, a new LEZ configuration and a new deposit list; the old vault's holders leave through the old
@@ -60,6 +61,7 @@ make a third plausible: the caps, the freeze and the watcher of ADR 0038 remain 
 
 ## Sources
 
+- e2e/runs/risc0-3.2.0-1 (the four proofs, the replay, a new vault on a fork); scripts/verifylib/checks_risc0_320.py
 - docs/design/risc0-3.1-migration.md §4 (decision D1, which this record keeps for the stop)
 - vault/script/DeployVault.s.sol (`_risc0Verifier`, `_checkVerifier`); vault/script/check-verifier.sh and
   vault/script/params/verifier-32.json (the pinned code hash)

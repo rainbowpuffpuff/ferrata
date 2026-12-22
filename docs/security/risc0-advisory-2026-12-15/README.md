@@ -91,7 +91,10 @@ Test tokens only. Nothing of ours is on a main network.
 
 ## What we do next
 
-- The Ethereum side moves to RISC Zero 3.2.0: risc0-zkvm 3.2.0 provers and verifier 3.2.0. This is in progress.
+- The Ethereum side moves to RISC Zero 3.2.0. The tools are done: risc0-zkvm 3.2.0 provers, and new vaults on RISC Zero's
+  own deployed verifier 3.2.0 ([ADR 0070](../../decisions/0070-risc-zero-3-2-verifier.md)). The public run's four proofs, made
+  again with 3.2.0, pass that verifier on Ethereum mainnet and Sepolia ([record](../../../e2e/runs/risc0-3.2.0-1/README.md)).
+  Not done: a vault on it. The two 3.1.0 vaults cannot change their verifier.
 - The LEZ side waits for a LEZ release on risc0-zkvm 3.2.0. None exists yet.
 - Not done when this note was written: a freeze of the two 3.1.0 vaults' releases and checkpoints until then.
 - The status page names this advisory in every row that rests on a proof's soundness

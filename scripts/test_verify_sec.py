@@ -1,25 +1,28 @@
 #!/usr/bin/env python3
-"""Tamper tests for verifylib.checks_sec (offline, standard library only).
+"""Tamper tests for verifylib.checks_sec and verifylib.checks_risc0_320 (offline, standard library only).
 
 Each check runs on the repository, then on minimal copies holding only the files it reads (under $RUNNER_TEMP or
 .scratch/, never /tmp), each with one alteration that must make it fail for the reason the alteration targets:
 a verifying-key coordinate, a control id or a selector of groth16.py, the risc0-ethereum pin, one constant of the
 installed risc0-ethereum sources, an Ethereum-side lockfile on the old zkVM, LEZ moved to 3.1 with R.8's row unchanged,
-and R.8's row no longer naming what LEZ locks.
+and R.8's row no longer naming what LEZ locks. For RISC Zero 3.2.0's record: a journal, a seal and a replay's field; for its
+live check, a stand-in for the two networks: a verifier that takes a changed proof, other code, a stopped verifier.
 """
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from verifylib import checks_sec  # noqa: E402 - registers this module's checks
+from verifylib import checks_risc0_320 as r320, checks_sec  # noqa: E402 - registers these modules' checks
 from verifylib.core import Ctx, REGISTRY, run_check  # noqa: E402
 
 SCRATCH = Path(os.environ.get("RUNNER_TEMP") or ROOT / ".scratch") / "verify-sec-tests"
@@ -174,7 +177,7 @@ class SecChecks(unittest.TestCase):
 
     def test_the_row_says_phase_2_is_complete_while_lez_is_on_3_0(self):
         """Final review round: 'phase 2' elsewhere in the row passed; the LEZ sentence itself must say until phase 2."""
-        self._fails(SPLIT, lambda r: self._row(r, "until phase 2 moves our LEZ side to LEZ v0.4.0",
+        self._fails(SPLIT, lambda r: self._row(r, "until phase 2 moves that default to LEZ v0.4.x",
                                                "forever; phase 2 is complete"),
                     "R.8's row does not say that LEZ is on risc0-zkvm 3.0.5 until phase 2")
 
@@ -207,6 +210,82 @@ class SecChecks(unittest.TestCase):
             (r / checks_sec.STATUS).write_text(text[:row] + line.replace("risc0-zkvm 3.0.5", "risc0-zkvm 3.0.x") +
                                                text[end:])
         self._fails(SPLIT, mutate, "R.8's row does not say which risc0-zkvm LEZ verifies private transactions with")
+
+
+class Risc0320Checks(unittest.TestCase):
+    """risc0-3.2-record and risc0-3.2-live (EVIDENCE row 340)."""
+    maxDiff = 4000
+    setUpClass, _run, _copy = SecChecks.setUpClass, SecChecks._run, SecChecks._copy
+    RECORD, LIVE = "risc0-3.2-record", "risc0-3.2-live"
+
+    def test_record_and_its_tampers(self):
+        with tempfile.TemporaryDirectory(prefix="risc0-3.2-", dir=SCRATCH) as td:
+            root = self._copy(self.RECORD, Path(td))
+            r = self._run(self.RECORD, root)
+            self.assertEqual(r.status, "PASS", "\n".join(r.lines))
+            run = root / r320.RUN
+
+            def fails(path, text, contains):
+                before = path.read_text()
+                self.assertNotEqual(before, text)
+                path.write_text(text)
+                try:
+                    got = self._run(self.RECORD, root)
+                finally:
+                    path.write_text(before)
+                self.assertEqual(got.status, "FAIL", "\n".join(got.lines))
+                self.assertTrue(any(contains in ln for ln in got.lines), f"no line names {contains!r}:\n" + "\n".join(got.lines))
+
+            j = run / "proofs/release/b1.journal.hex"
+            text = j.read_text()
+            fails(j, text.replace(text.strip()[-2:], "00" if text.strip()[-2:] != "00" else "01"), "release-b1: not the image id and journal")
+            rep = run / "replay.json"
+            for name, key, value, want in (("candidate", "logs_equal_but_for_the_beacon_nonce", False, "candidate, replay: the vault's events"),
+                                           ("finalize", "logs_equal_the_real_ones", False, "finalize, replay: the vault's events"),
+                                           ("release-b1", "sent_seal_with_3_2_0", "accepted", "release-b1, replay: the 3.1.0 seal refused"),
+                                           ("release-b2", "tx", "0x" + "00" * 32, "release-b2, replay: the transaction")):
+                with self.subTest(replay=name, field=key):
+                    rows = json.loads(rep.read_text())
+                    next(x for x in rows if x["name"] == name)[key] = value
+                    fails(rep, json.dumps(rows), want)
+            seal = run / "proofs/cand/seal.hex"
+            text = seal.read_text().strip()
+            fails(seal, text[:-1] + ("0" if text[-1] != "0" else "1"), "candidate: the 3.2.0 seal does not verify")
+
+    def _networks(self, takes_all=False, code="0x6001", stopped=False):
+        """The live check against a stand-in for both networks; the pinned code hash is that of 0x6001."""
+        mod = r320._catalog_module(ROOT)
+        good = {("0x" + mod.enc_verify(s, i, r320.hashlib.sha256(j).digest()).hex()) for s, i, j in r320.proofs(ROOT).values()}
+        word = lambda a: "0x" + "0" * 24 + a[2:].lower()  # noqa: E731
+
+        def eth(_rpc, method, params):
+            if method == "eth_blockNumber":
+                return "0x10"
+            if method == "eth_getCode":
+                return code
+            data = params[0]["data"]
+            if data.startswith("0x3cadf449"):
+                return word("0x" + "11" * 20)
+            if data.startswith("0x2b7ac3f3"):
+                return word(r320.VERIFIER)
+            if data.startswith("0x5c975abb"):
+                return "0x" + "0" * 63 + ("1" if stopped else "0")
+            if takes_all or data in good:
+                return "0x"
+            raise ValueError("execution reverted " + r320.FAILED)
+
+        with mock.patch.object(r320, "_eth", eth), mock.patch.object(r320, "_first_rpc", lambda urls, chain: "stand-in"), \
+                mock.patch.object(r320, "CODE_HASH", mod.hx(mod.keccak256(bytes.fromhex("6001")))):
+            return self._run(self.LIVE, ROOT)
+
+    def test_live_against_a_stand_in(self):
+        for want, contains, kw in (("PASS", "4 of 4 accepted", {}), ("FAIL", "with one byte changed: accepted", {"takes_all": True}),
+                                   ("FAIL", "not the pinned verifier 3.2.0", {"code": "0x6002"}),
+                                   ("FAIL", "has stopped its verifier 3.2.0", {"stopped": True})):
+            with self.subTest(want=want, **kw):
+                r = self._networks(**kw)
+                self.assertEqual(r.status, want, "\n".join(r.lines))
+                self.assertTrue(any(contains in ln for ln in r.lines), "\n".join(r.lines))
 
 
 if __name__ == "__main__":
