@@ -1,0 +1,8 @@
+# getBlockRange answers' sizes on the importer's zone (its sequencer's RPC directly, outside the daemon's relays), 2026-12-22T16:21:46Z
+# each block is borsh, base64 in the JSON answer; blocks 1-23: the zone set-up (both programs deployed through LEZ's loader, the stand-in instance), then blocks nearly all empty (the imports among them)
+# head 1193
+first	last	bytes	bytes_per_block
+1	23	1744036	75828
+24	100	96942	1259
+101	1024	916495	992
+1025	1193	173762	1028

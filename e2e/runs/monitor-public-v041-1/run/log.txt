@@ -1,0 +1,8 @@
+[2026-12-22T15:53:04Z] seed cache: <cold>/run/nodeview-cache.json (bd9f86ccd316acb1644f564112fcb19ade2f2511f1b87884034ead36924b2dcc)
+[2026-12-22T15:53:04Z] phase: warm-up start
+[2026-12-22T15:53:29Z] phase: warm-up end
+warm-up view: finalHeight 26238 blocks 4374 keys 6
+[2026-12-22T15:53:29Z] phase: monitor start
+[2026-12-22T18:03:34Z] phase: monitor stop (SIGTERM)
+[2026-12-22T18:03:35Z] phase: monitor stopped
+[2026-12-22T18:03:40Z] done: 498 adapter lines; records in <run>

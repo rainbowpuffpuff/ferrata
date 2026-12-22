@@ -76,10 +76,10 @@ Limits:
 ## For reviewers: four links
 
 1. **The status, with counts:** [docs/requirements-status.md](docs/requirements-status.md). Of the 59 hard
-   requirements of RFP-021 and the 68 of RFP-022, **52 and 53 are shown** under our strict rule; 6 and 14 in part,
+   requirements of RFP-021 and the 68 of RFP-022, **52 and 54 are shown** under our strict rule; 6 and 13 in part,
    1 and 1 not yet, 0 and 0 wait on Logos (22 December 2026). Each row gives its reason, tests and evidence.
 2. **Verify it from a clone:** [docs/VERIFY.md](docs/VERIFY.md). `python3 -I scripts/verify.py --all` runs
-   the 164 quick offline checks, each naming the requirement rows it backs (about 20 minutes on a laptop; Python
+   the 165 quick offline checks, each naming the requirement rows it backs (about 20 minutes on a laptop; Python
    3.11, and Node or Foundry for a few, which skip without them); then `python3 -I scripts/verify.py --all --online`
    runs the 24 online checks, read-only.
 3. **The public testnet run:** [docs/testnet041.md](docs/testnet041.md): the records, the one command that reads them

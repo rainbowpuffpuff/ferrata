@@ -1,0 +1,23 @@
+{
+ "by": {
+  "getBlock": {
+   "down": 26200063,
+   "errors": 0,
+   "n": 4360,
+   "up": 1046400
+  },
+  "getLastBlockId": {
+   "down": 177,
+   "errors": 0,
+   "n": 1,
+   "up": 241
+  }
+ },
+ "down": 26200240,
+ "errors": 0,
+ "requests": 4361,
+ "seconds": 2345.8,
+ "started": 1797952421.8867702,
+ "to": "https://testnet.lez.logos.co/",
+ "up": 1046641
+}

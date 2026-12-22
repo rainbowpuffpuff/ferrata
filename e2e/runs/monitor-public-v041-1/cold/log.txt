@@ -1,0 +1,5 @@
+[2026-12-22T15:13:43Z] phase: warm-up start
+[2026-12-22T15:50:08Z] phase: warm-up end
+warm-up view: finalHeight 26202 blocks 4338 keys 6
+[2026-12-22T15:50:08Z] phase: monitor start
+stopped by rows at 2026-12-22T15:52:50Z: the Sepolia endpoint (publicnode) refused eth_getLogs from the vault's deploy block (pruned history); the warm-up record stands, the monitor phase does not

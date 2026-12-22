@@ -566,7 +566,6 @@ a.btn { display: inline-block; text-decoration: none; }
 .g9{flex-grow:9}
 .g13{flex-grow:13}
 .g14{flex-grow:14}
-.g16{flex-grow:16}
 .g17{flex-grow:17}
 .g18{flex-grow:18}
 .g19{flex-grow:19}
@@ -574,7 +573,7 @@ a.btn { display: inline-block; text-decoration: none; }
 .g31{flex-grow:31}
 .g34{flex-grow:34}
 .g52{flex-grow:52}
-.g53{flex-grow:53}
+.g54{flex-grow:54}
 .gs1-1{grid-column:1 / span 1}
 .gs2-1{grid-column:2 / span 1}
 .gs3-1{grid-column:3 / span 1}
@@ -587,5 +586,5 @@ a.btn { display: inline-block; text-decoration: none; }
 .gs12-3{grid-column:12 / span 3}
 @container (min-width: 3rem) { .fit3 > .seg-n { display: inline-block } }
 @container (min-width: 4rem) { .fit4 > .seg-n { display: inline-block } }
-@container (min-width: 12rem) { .fit12 > .seg-n { display: inline-block } }
+@container (min-width: 13rem) { .fit13 > .seg-n { display: inline-block } }
 @container (min-width: 19rem) { .fit19 > .seg-n { display: inline-block } }
