@@ -1288,6 +1288,10 @@ jobs:
         run: python3 -I scripts/test_lez040_decode.py
       - name: lez-read's LEZ v0.4.1 reading (v0.4.0's layouts, getZoneId) on vectors from v0.4.1's types, its probe, reads only (scripts/test_lez041_decode.py)
         run: python3 -I scripts/test_lez041_decode.py
+      # The live view of the public testnet run (scripts/live-testnet041.py) on answers recorded from the public endpoints:
+      # a changed answer flagged, dead endpoints named, the record's numbers marked as such, the local server's refusals.
+      - name: The live view of the public testnet run, on recorded answers, offline (scripts/test_live_testnet041.py)
+        run: python3 -I scripts/test_live_testnet041.py
       - name: The modules' staging takes a LEZ tag, rc1 by default (modules/scripts/test_stage_tag.py)
         run: python3 -I modules/scripts/test_stage_tag.py
       # RFP-022 F.7 on the test network (deploy/testnet/MULTIKEY.md): the zone's configurations for 1 + N sequencers on one
