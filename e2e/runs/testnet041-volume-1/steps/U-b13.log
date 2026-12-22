@@ -1,0 +1,43 @@
+## 2026-12-22T13:00:02Z U-b13
+$ fer --seed $W/keys/run022-user/seed.txt --lez-wallet $W/keys/run022-user/lez-wallet --lez-password-file $W/keys/run022-user/lez.pass burn --token 0x0000000000000000000000000000000000000000 --amount 0.001 --recipient 0x2CF047Ee5A07b67b3AFAe1E7e9EdB28bE1440b7f --bridge-program $W/out/builder/programs/ferrata_bridge.bin --no-gas-drop --send --yes
+Syncing to block 26488. Blocks to sync: 5
+Synced to block 26488 in 308.481861ms
+get_block_range 3073..4096: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 512 blocks a call
+get_block_range 3585..4096: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 256 blocks a call
+get_block_range 8705..9728: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 512 blocks a call
+get_block_range 9217..9728: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 256 blocks a call
+get_block_range 12289..13312: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 512 blocks a call
+get_block_range 12801..13312: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 256 blocks a call
+get_block_range 13057..13312: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 128 blocks a call
+get_block_range 13185..13312: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 64 blocks a call
+get_block_range 13185..13248: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 32 blocks a call
+get_block_range 13217..13248: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 16 blocks a call
+get_block_range 13281..13312: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 16 blocks a call
+get_block_range 13281..13296: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 8 blocks a call
+get_block_range 13505..13568: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 32 blocks a call
+get_block_range 13537..13568: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 16 blocks a call
+get_block_range 14113..14240: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 64 blocks a call
+get_block_range 14177..14240: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 32 blocks a call
+get_block_range 14241..14272: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 16 blocks a call
+get_block_range 14257..14272: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 8 blocks a call
+get_block_range 19345..20368: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 512 blocks a call
+get_block_range 20369..20880: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 256 blocks a call
+an earlier burn (counter 7, 100000000 base units of 0xd2aa6232A1c5FF2eF7543785F0f363257e11e02F from private /0 to 0x4cCE4027aec5AbeDf4f0236A3d0781aAe4699687) is on the zone
+burn on LEZ (configuration 0x1df9bec0cae60359bc4d1e6f293a5704d1ccfc6856c0a92271597aa0650585c5):
+  amount       0.001 ETH (1000000000000000 base units, 18 decimals) from your private account /0
+  recipient    0x2CF047Ee5A07b67b3AFAe1E7e9EdB28bE1440b7f on Ethereum (bound into COut, encrypted in the memo)
+  would send   Burn to the bridge program 0x2de1cc058aaf9c5c4383463284fb0e53d07fd9246803c6406bcb910e44eef531, proven locally by LEZ's wallet; note r 0xc87f335e85b096c48ae6ac94b5c101584799964b6414c9b2ea3d00682109ea0f  COut 0x0714a6d67fc89625f3de7874a30020a18d6a61ac6b391d6cd6822530d62f966d  burn counter 8
+  cost         at release, the burn fee 0 ETH (0 base units, 18 decimals) and the checkpoint fee 0.000001 ETH (1000000000000 base units, 18 decimals) in force now are deducted: the recipient receives 0.000997 ETH (997000000000000 base units, 18 decimals) through a relayer (relay fee 0.000002 ETH (2000000000000 base units, 18 decimals)), 0.000999 ETH (999000000000000 base units, 18 decimals) if you send the release yourself; the LEZ fee is paid inside the proof
+what becomes public (Burn (LEZ)):
+  public on Ethereum: nothing
+  public on LEZ:      the burn note: token, denomination, r, the recipient encrypted (c_out); the holder account, if it is public
+  stays private:      the Ethereum recipient (encrypted to you); a private holder and its balance
+privacy of these choices: Minimal: only the residual correlations (token, denomination, time)
+  ok Burn from a private account: the holder stays private.
+  ok Fresh recipient address: nothing on Ethereum ties the release to your depositor address.
+  ok Released through a relayer: the recipient needs no ETH for gas.
+fee payer: your private account that proves; its native LEZ came from somewhere (a faucet or a purchase can link it to you); a claim's gas drop (on by default when the network publishes a relayer) leaves enough in its one-time account to pay a burn
+public: private burn: the note (r, memo, mac, COut), the token, the denomination and the time; not the holder (a private account, shown as an alias) or the Ethereum recipient (encrypted in the memo)
+sent: 7f4206e2941032895950bd8993d08063b8ee6a02539d12ef9956337606f8bf2c
+burn counter 8 stays reserved in $W/keys/run022-user/lez-wallet/ferrata-burns.json until the burn is on the zone
+## exit 0 at 2026-12-22T13:07:21Z

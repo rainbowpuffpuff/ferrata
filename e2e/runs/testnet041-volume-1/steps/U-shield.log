@@ -1,0 +1,10 @@
+## 2026-12-22T12:02:38Z U-shield
+$ nice -n 5 $W/tmp/volume/bin/seqnet-fund --private-only --sequencer https://testnet.lez.logos.co --seed $W/keys/run022-user/seed.txt --lez-wallet $W/keys/run022-user/lez-wallet --lez-password-file $W/keys/run022-user/lez.pass --private-amount 106000000
+Syncing to block 26445. Blocks to sync: 13
+Synced to block 26445 in 368.111633ms
+Syncing to block 26452. Blocks to sync: 7
+Synced to block 26452 in 1.160044285s
+Syncing to block 26453. Blocks to sync: 1
+Synced to block 26453 in 384.097313ms
+{"amount":"106000000","dev_mode":false,"fee_paid_in_the_proof":"0","from_public_0":"2dP6zACNCVnpskbQTTkXDGvxqrhGXPmDaAgTJPBqEejf","private_balance_after":"106000000","private_balance_before":"0","seen_ms":88693,"send_ms":442312,"step":"the user's private transfer public /0 -> private /0 (proven by LEZ's wallet)","to_private_0":"XssTgoPzQAsrGZB5HMMSF4bPRW3UoKqFmaZPaNhDnoV","tx":"1a555e1b2ecd7619063958153310d55ca62aba2ca882954572393eb97fd58db3"}
+## exit 0 at 2026-12-22T12:11:31Z

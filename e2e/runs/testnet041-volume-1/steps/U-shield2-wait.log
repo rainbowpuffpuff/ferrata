@@ -1,0 +1,4 @@
+## 2026-12-22T13:17:40Z U-shield2-wait
+$ python3 -I $W/out/volume/bin/recheck.py wait https://testnet.lez.logos.co f54c68537e3dea538fdb74f43c8e27ef4a5eb68dbe18ee5cd89807bb265ca8fd 3600
+{"tx": "f54c68537e3dea538fdb74f43c8e27ef4a5eb68dbe18ee5cd89807bb265ca8fd", "block": 26501, "success": true, "fee": {"gas_exec": 409764, "gas_stor": 237864, "fee_base": 5181024, "tip": 0, "refund": 3238140}, "block_hash": "0x4b5fb1314d6e33e3bb97fe047daa1326586bbbb14d30b0f21547276ff90391e8", "block_time_ms": 1797945335963, "bedrock": "Pending"}
+## exit 0 at 2026-12-22T13:17:43Z

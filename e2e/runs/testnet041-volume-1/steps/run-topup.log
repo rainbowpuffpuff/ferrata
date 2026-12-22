@@ -1,0 +1,6 @@
+2026-12-22T12:08:43Z topup: waiting for inbound.sh to finish (gate import, no inbound.sh process)
+2026-12-22T12:08:57Z topup: waiting for inbound.sh to finish (gate import, no inbound.sh process)
+2026-12-22T12:15:14Z topup: waiting until no inbound.sh runs
+2026-12-22T12:15:14Z topup: no inbound.sh process
+2026-12-22T12:18:06Z topup: gate fund-U2 open: {"amount":"30000000","block":26457,"credited":true,"from":"ih7EF1FJkuzwhjNroA6HkBmviE68pRpBNe2X89wk5tb","hash":"3a14fcb9da0e9bbb2104ece102085dbc54c49d6eee6b807ebd09ac674e9454cf","seconds":170.955195489,"state":"applied","to":"2dP6zACNCVnpskbQTTkXDGvxqrhGXPmDaAgTJPBqEejf"}
+2026-12-22T12:18:06Z topup: done

@@ -1,0 +1,5 @@
+## 2026-12-22T14:11:18Z i6-import-20-send-1
+$ d1 send --state $W/tmp/volume/d1 --store $W/out/volume/state/import-20 --stage bridge-import
+[bridge-import] 00 bridge ImportRoot n=20: deposit root 0x6992c046 under header(5a4db249, 11851072): "applied" in block 26549 (exec gas 439258, storage gas 6791, fee "3568392")
+stage bridge-import: every transaction applied in 168.5 s
+## exit 0 at 2026-12-22T14:14:07Z

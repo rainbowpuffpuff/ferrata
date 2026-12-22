@@ -1,0 +1,34 @@
+2026-12-22T11:25:12Z q-U: start (tasks $W/out/volume/state/tasks-U.tsv)
+2026-12-22T11:25:12Z q-U: U-b01: burn ETH 0.001 burn-01 drop
+2026-12-22T11:42:37Z q-U: start (tasks $W/out/volume/state/tasks-U.tsv)
+2026-12-22T11:42:37Z q-U: U-b01: sent before (b74934cae5c55288581ae43fb963eaacae57d2d357f433c21bbe1c551c6cbc36): waiting for it, not sending again
+2026-12-22T11:42:39Z q-U: U-b02: burn ETH 0.001 burn-02 drop
+2026-12-22T11:58:48Z q-U: start (tasks $W/out/volume/state/tasks-U.tsv)
+2026-12-22T11:58:48Z q-U: U-b02: sent before (c06df9d24b0239f7174bbcf04014c97a733a209ebfaef8d4635cf9ea6e952a5d): waiting for it, not sending again
+2026-12-22T12:02:38Z q-U: U-shield: shield 106000000
+2026-12-22T12:11:34Z q-U: U-b03: burn ETH 0.001 burn-03 drop
+2026-12-22T12:24:35Z q-U: U-b04: burn ETH 0.001 burn-04 own
+2026-12-22T12:33:46Z q-U: start (tasks $W/out/volume/state/tasks-U.tsv)
+2026-12-22T12:33:46Z q-U: U-b04: sent before (6f91424177f327fa8f73709387b4dea502cdd8f49c9dc1725987e5996a938c56): waiting for it, not sending again
+2026-12-22T12:33:49Z q-U: U-b05: burn ETH 0.001 burn-05 own
+2026-12-22T12:41:56Z q-U: U-b06: burn ETH 0.001 burn-06 own
+2026-12-22T12:49:48Z q-U: U-b08: burn TUSD 100 burn-08 own
+2026-12-22T13:00:02Z q-U: U-b13: burn ETH 0.001 burn-13 own
+2026-12-22T13:09:49Z q-U: U-shield2: shield 30000000
+2026-12-22T14:14:13Z q-U: U-c06: claim 6
+2026-12-22T14:21:26Z q-U: U-b10: burn TUSD 100 burn-10 own
+2026-12-22T14:26:53Z q-U: U-c10: claim 10
+2026-12-22T14:35:02Z q-U: U-b11: burn TUSD 100 burn-11 own
+2026-12-22T14:42:49Z q-U: U-c14: claim 14
+2026-12-22T14:49:28Z q-U: U-b12: burn TUSD 100 burn-12 own
+2026-12-22T15:09:47Z q-U: U-c17: claim 17
+2026-12-22T15:20:27Z q-U: U-b07: burn TUSD 100 burn-07 own
+2026-12-22T15:31:12Z q-U: U-c02: claim 2
+2026-12-22T15:45:25Z q-U: U-b18: burn ETH 0.001 burn-18 own
+2026-12-22T15:52:47Z q-U: U-c07: claim 7
+2026-12-22T16:03:19Z q-U: U-c12: claim 12
+2026-12-22T16:06:09Z q-U: start (tasks $W/out/volume/state/tasks-U.tsv)
+2026-12-22T16:06:09Z q-U: U-c12: claim 12
+2026-12-22T16:10:25Z q-U: U-c15: claim 15
+2026-12-22T16:12:32Z q-U: U-c19: claim 19
+2026-12-22T16:14:43Z q-U: all tasks done

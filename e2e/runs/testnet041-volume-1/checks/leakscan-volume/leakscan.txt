@@ -1,0 +1,8 @@
+# leak scan of e2e/runs/testnet041-volume-1, e2e/runs/testnet041-bridge-1
+LEZ: blocks 26369–26667 read and linked; 51 transactions of the run's 2 accounts and programs (or named by the record) kept, from 49 blocks
+Sepolia: 46 transactions named by the record read; 60 logs of the vault 0x1f4ee38caec1e59427137ee36d47540cb8be7112, from eth_getLogs over their blocks
+sides: 20 deposits, 18 claims, 18 burns, 2 releases; 6 shared public constants allowed
+792 pairs compared; 0 links
+  keys of $W/keys/rfp022: 10 keys, none in 271 public files (ferrata-day1 secrets-check)
+  the record's files: 0 values under secret-like names, searched in 271 public files
+verdict: CLEAN (0 findings; not run: nothing)

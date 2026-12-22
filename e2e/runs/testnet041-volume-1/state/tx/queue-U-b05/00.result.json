@@ -1,0 +1,9 @@
+{
+ "hash": "4a52d92ed308d125b3e4c23af173bdf736dd1dc7fa8e78d16703ab2b19f640a6",
+ "block": 26475,
+ "block_hash": "4bbee47a16ea217c7ff0ed95be335c773e74640f1b8acc3b04493f1f3c440ada",
+ "status": "applied",
+ "gas_exec": 514852,
+ "gas_stor": 237954,
+ "fee_base": 6022448
+}

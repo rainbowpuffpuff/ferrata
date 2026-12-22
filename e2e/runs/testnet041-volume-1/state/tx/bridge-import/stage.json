@@ -1,0 +1,34 @@
+{
+  "fee_state": [
+    8,
+    8
+  ],
+  "first_nonce": "24",
+  "info": {
+    "block_hash": "0x201382ccebfa343e8f69855cea3fba8a697a4e54cee575871b9548f6b3340e16",
+    "config_id": "0x1df9bec0cae60359bc4d1e6f293a5704d1ccfc6856c0a92271597aa0650585c5",
+    "deposit_root": "0x6992c046fbb8b290236c358ab750f4b27f368985a824571962ea6f9ff5de42d9",
+    "eth_getProof": {
+      "address": "0x1f4ee38caec1e59427137ee36d47540cb8be7112",
+      "balance": "0x3c89ca2af90000",
+      "code_hash": "0xf211b05f4ad11450ba273b8fd23fdc77c723b5868ebf97fedf3eccf661047b1e",
+      "nonce": "0x1",
+      "slots": [
+        {
+          "slot": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "value": "0x6992c046fbb8b290236c358ab750f4b27f368985a824571962ea6f9ff5de42d9"
+        },
+        {
+          "slot": "0x0000000000000000000000000000000000000000000000000000000000000001",
+          "value": "0x14"
+        }
+      ],
+      "storage_hash": "0xc770bc75e0e6b718440c7598b6881fe2d46d0c25e2c3caca945f7cfa6fdcf9f8"
+    },
+    "leaf_count": 20,
+    "record_slot": 11851072,
+    "vault": "0x1f4ee38caec1e59427137ee36d47540cb8be7112"
+  },
+  "payer": "ih7EF1FJkuzwhjNroA6HkBmviE68pRpBNe2X89wk5tb",
+  "stage": "bridge-import"
+}

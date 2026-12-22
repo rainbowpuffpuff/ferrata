@@ -1,0 +1,6 @@
+{
+ "hash": "cdcb5a0e704e0110bbefcb65f13a16cb5e483205510e3523c65e1f013cf2e649",
+ "label": "R-c05 (R): claim 5",
+ "signers": [],
+ "written_from": "done/R-c05.json (bin/q.sh, after recheck.py read it applied)"
+}

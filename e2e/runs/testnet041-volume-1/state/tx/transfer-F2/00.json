@@ -1,0 +1,11 @@
+{
+ "hash": "bdf1a4bb0c39ee3e2153ebcc6c77ae80bc0716603f8b05560d27e73f00766d99",
+ "label": "F2: 70,000,000 native LEZ, payer-022 to R's public /0",
+ "signers": [
+  {
+   "account": "ih7EF1FJkuzwhjNroA6HkBmviE68pRpBNe2X89wk5tb",
+   "nonce": "22"
+  }
+ ],
+ "written_from": "raw/f2-fund-R.json (ferrata-day1 transfer --record) and transactions.tsv"
+}

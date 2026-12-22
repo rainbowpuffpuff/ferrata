@@ -1,0 +1,29 @@
+## 2026-12-22T11:09:05Z deposit-B3-tusd
+$ fer --seed $W/keys/run022-recipient/seed.txt --lez-wallet $W/keys/run022-recipient/lez-wallet --lez-password-file $W/keys/run022-recipient/lez.pass deposit --token 0xd2aa6232A1c5FF2eF7543785F0f363257e11e02F --denomination 0 --approve --keystore $W/keys/trips-eth/depositor2 --password-file $W/keys/trips-eth/depositor2.pass --send --yes
+deposit to the vault 0x1f4ee38Caec1e59427137EE36d47540Cb8BE7112 on chain 11155111
+  denomination  100 TUSD (100000000 base units, 6 decimals)
+  mint fee      0 TUSD (0 base units, 6 decimals)  (schedule 0)
+  relay fee     0.25 TUSD (250000 base units, 6 decimals)  (paid to the relayer that submits your claim)
+  total         100.25 TUSD (100250000 base units, 6 decimals)
+  depositor     0xE8B2E407C5bD64b3EC41c95b48E6dC6A165025Dd   j = 2
+  destination   your private LEZ account /0 (hidden: C commits to it)
+  commitment C  0x4bd75e70e6071e4daa048f39bfb646ea25e9a5fa105c9b03ddc15b58c39e0019
+  claim delay   1 h after the deposit (from your seed; `ferrata claim` waits for it)
+  allowance     0 TUSD (0 base units, 6 decimals) of 100.25 TUSD (100250000 base units, 6 decimals) needed for the vault
+would send first: approve(0x1f4ee38Caec1e59427137EE36d47540Cb8BE7112, 100250000) to the token 0xd2aa6232A1c5FF2eF7543785F0f363257e11e02F  data 0x095ea7b30000000000000000000000001f4ee38caec1e59427137ee36d47540cb8be71120000000000000000000000000000000000000000000000000000000005f9b190
+would send: to 0x1f4ee38Caec1e59427137EE36d47540Cb8BE7112  value 0  data 0x7fde1952000000000000000000000000d2aa6232a1c5ff2ef7543785f0f363257e11e02f00000000000000000000000000000000000000000000000000000000000000004bd75e70e6071e4daa048f39bfb646ea25e9a5fa105c9b03ddc15b58c39e00190000000000000000000000000000000000000000000000000000000000000002
+cost: 100.25 TUSD (100250000 base units, 6 decimals) to the vault; the approve's network fee about 0.000000052661843405 ETH (52661843405 base units, 18 decimals) (129355 gas, eth_estimateGas); the deposit's is estimated once the allowance is in place
+what becomes public (Deposit (Ethereum)):
+  public on Ethereum: your depositor address; the token; the denomination and its fees; the time; the commitment C (random-looking)
+  public on LEZ:      nothing
+  stays private:      the LEZ account that will receive the tokens (C commits to it); which later claim spends it
+privacy of these choices: Minimal: only the residual correlations (token, denomination, time)
+  ok Fixed denomination: your deposit looks like every other deposit of 100 TUSD (100000000 base units, 6 decimals).
+  ok Private destination: the receiving account and its balance stay private on LEZ.
+  ok Delayed claim: held for 1 h, so the claim's time does not point at your deposit.
+  ok Private fee path: the claim's LEZ fee is paid inside its proof (or by a relayer); no fee payment ties the claim to you.
+  the approve is public too: your address, the token, the vault and the amount, which the deposit shows anyway
+approved: 0x7166901b4e57bbade7c86a6d4d6232a233104fad2e7f56bd6b904fef4a18b8d8 in block 12389298
+transaction 0x8a2ad26970541d69a91a502ee6d0bee5e922e007c0a2dfcb93a34edec508fa66 sent (nonce 5); waiting for its receipt
+sent: 0x8a2ad26970541d69a91a502ee6d0bee5e922e007c0a2dfcb93a34edec508fa66 in block 12389300
+## exit 0 at 2026-12-22T11:09:41Z

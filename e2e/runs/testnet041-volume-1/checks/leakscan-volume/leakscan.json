@@ -1,0 +1,95 @@
+{
+ "records": [
+  "e2e/runs/testnet041-volume-1",
+  "e2e/runs/testnet041-bridge-1"
+ ],
+ "links": [],
+ "secrets": [
+  {
+   "keys": "$W/keys/rfp022",
+   "exit": 0,
+   "result": {
+    "files": 271,
+    "holding_a_key": [],
+    "keys": 10
+   }
+  }
+ ],
+ "notes": [
+  {
+   "claim": "claim ea5e6b95fe873cc5\u2026 LEZ block 26554 #0 (PrivacyPreserving, applied)",
+   "deposits before it": 20
+  },
+  {
+   "claim": "claim 9c5a2fccc9c14fe6\u2026 LEZ block 26556 #0 (PrivacyPreserving, applied)",
+   "deposits before it": 20
+  },
+  {
+   "claim": "claim 2daad87de40b5855\u2026 LEZ block 26566 #0 (PrivacyPreserving, applied)",
+   "deposits before it": 20
+  },
+  {
+   "claim": "claim cdcb5a0e704e0110\u2026 LEZ block 26569 #0 (PrivacyPreserving, applied)",
+   "deposits before it": 20
+  },
+  {
+   "claim": "claim 509e8490948f08a5\u2026 LEZ block 26580 #0 (PrivacyPreserving, applied)",
+   "deposits before it": 20
+  },
+  {
+   "claim": "claim a17b8e4ddde9a2cd\u2026 LEZ block 26589 #0 (PrivacyPreserving, applied)",
+   "deposits before it": 20
+  },
+  {
+   "claim": "claim 442005c23d93d4e6\u2026 LEZ block 26603 #0 (PrivacyPreserving, applied)",
+   "deposits before it": 20
+  },
+  {
+   "claim": "claim 48051fc7d73d8fbc\u2026 LEZ block 26609 #0 (PrivacyPreserving, applied)",
+   "deposits before it": 20
+  },
+  {
+   "claim": "claim a66c61000329d74f\u2026 LEZ block 26628 #0 (PrivacyPreserving, applied)",
+   "deposits before it": 20
+  },
+  {
+   "claim": "claim 51b27b52511466f6\u2026 LEZ block 26641 #1 (PrivacyPreserving, applied)",
+   "deposits before it": 20
+  },
+  {
+   "claim": "claim 45c0a1c7a07fffb5\u2026 LEZ block 26647 #0 (PrivacyPreserving, applied)",
+   "deposits before it": 20
+  },
+  {
+   "claim": "claim fbb575e43b78d697\u2026 LEZ block 26648 #0 (PrivacyPreserving, applied)",
+   "deposits before it": 20
+  },
+  {
+   "claim": "claim af76b59b4ce15370\u2026 LEZ block 26649 #0 (PrivacyPreserving, applied)",
+   "deposits before it": 20
+  },
+  {
+   "claim": "claim 699aaf404d96bd6d\u2026 LEZ block 26650 #1 (PrivacyPreserving, applied)",
+   "deposits before it": 20
+  },
+  {
+   "claim": "claim c1622f8f58a5af92\u2026 LEZ block 26651 #0 (PrivacyPreserving, applied)",
+   "deposits before it": 20
+  },
+  {
+   "claim": "claim 0266790807ea73a8\u2026 LEZ block 26652 #0 (PrivacyPreserving, applied)",
+   "deposits before it": 20
+  },
+  {
+   "claim": "claim 8d8280e12ee0d891\u2026 LEZ block 26653 #0 (PrivacyPreserving, applied)",
+   "deposits before it": 20
+  },
+  {
+   "claim": "claim a83cfdcab1625357\u2026 LEZ block 26655 #0 (PrivacyPreserving, applied)",
+   "deposits before it": 20
+  }
+ ],
+ "verdict": "CLEAN",
+ "findings": [],
+ "not_run": []
+}

@@ -1,0 +1,25 @@
+## 2026-12-22T11:11:40Z deposit-A9-eth
+$ fer --seed $W/keys/run022-user/seed.txt --lez-wallet $W/keys/run022-user/lez-wallet --lez-password-file $W/keys/run022-user/lez.pass deposit --denomination 0 --keystore $W/keys/sepolia/depositor --password-file $W/keys/sepolia/depositor.pass --send --yes
+deposit to the vault 0x1f4ee38Caec1e59427137EE36d47540Cb8BE7112 on chain 11155111
+  denomination  0.001 ETH (1000000000000000 base units, 18 decimals)
+  mint fee      0 ETH (0 base units, 18 decimals)  (schedule 0)
+  relay fee     0.000002 ETH (2000000000000 base units, 18 decimals)  (paid to the relayer that submits your claim)
+  total         0.001002 ETH (1002000000000000 base units, 18 decimals)
+  depositor     0xF09425813074E8B3d8c8C293eA0C7Bdd94C7317f   j = 10
+  destination   your private LEZ account /0 (hidden: C commits to it)
+  commitment C  0x8c38856251af089131f9f3702341ad0363cd3859cfb0df5cae88b4c286683740
+  claim delay   10 h after the deposit (from your seed; `ferrata claim` waits for it)
+would send: to 0x1f4ee38Caec1e59427137EE36d47540Cb8BE7112  value 1002000000000000  data 0xf7edb85700000000000000000000000000000000000000000000000000000000000000008c38856251af089131f9f3702341ad0363cd3859cfb0df5cae88b4c286683740000000000000000000000000000000000000000000000000000000000000000a
+cost: 0.001002 ETH (1002000000000000 base units, 18 decimals) to the vault, and a network fee of about 0.000000080443259622 ETH (80443259622 base units, 18 decimals) (232758 gas at 345609 wei, eth_estimateGas)
+what becomes public (Deposit (Ethereum)):
+  public on Ethereum: your depositor address; the token; the denomination and its fees; the time; the commitment C (random-looking)
+  public on LEZ:      nothing
+  stays private:      the LEZ account that will receive the tokens (C commits to it); which later claim spends it
+privacy of these choices: Minimal: only the residual correlations (token, denomination, time)
+  ok Fixed denomination: your deposit looks like every other deposit of 0.001 ETH (1000000000000000 base units, 18 decimals).
+  ok Private destination: the receiving account and its balance stay private on LEZ.
+  ok Delayed claim: held for 10 h, so the claim's time does not point at your deposit.
+  ok Private fee path: the claim's LEZ fee is paid inside its proof (or by a relayer); no fee payment ties the claim to you.
+transaction 0x60a342e4fdd1ec6de7849a80874bc62241d5ac554bbec5628ecef41ea23ac5d1 sent (nonce 16); waiting for its receipt
+sent: 0x60a342e4fdd1ec6de7849a80874bc62241d5ac554bbec5628ecef41ea23ac5d1 in block 12389311
+## exit 0 at 2026-12-22T11:11:49Z

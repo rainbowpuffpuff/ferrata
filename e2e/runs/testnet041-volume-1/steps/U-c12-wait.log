@@ -1,0 +1,4 @@
+## 2026-12-22T16:09:00Z U-c12-wait
+$ python3 -I $W/out/volume/bin/recheck.py wait https://testnet.lez.logos.co fbb575e43b78d6974161f0d986bd840fa146f0095d1e733fd77fd6ead58166cf 3600
+{"tx": "fbb575e43b78d6974161f0d986bd840fa146f0095d1e733fd77fd6ead58166cf", "block": 26648, "success": true, "fee": {"gas_exec": 563053, "gas_stor": 238416, "fee_base": 6411752, "tip": 0, "refund": 4007345}, "block_hash": "0xb7bc730474015ec31b4180d1a6151a16961829db532e31432f665e3ed09e8e6b", "block_time_ms": 1797955775963, "bedrock": "Pending"}
+## exit 0 at 2026-12-22T16:10:25Z

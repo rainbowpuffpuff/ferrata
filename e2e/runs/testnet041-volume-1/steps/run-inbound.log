@@ -1,0 +1,31 @@
+2026-12-22T11:27:15Z inbound: follower state: freezes2's ledger copied to $W/tmp/volume/d1/ledger; run-021's instance.json to $W/tmp/volume/d1/inst
+2026-12-22T11:29:27Z inbound: gate fund-U open: {"amount":"120000000","block":26419,"credited":true,"from":"ih7EF1FJkuzwhjNroA6HkBmviE68pRpBNe2X89wk5tb","hash":"3e3e99076312703a3bb017ef543bfdaedda25f50bb4e474f2470a948e8154b1b","seconds":132.280626674,"state":"applied","to":"2dP6zACNCVnpskbQTTkXDGvxqrhGXPmDaAgTJPBqEejf"}
+2026-12-22T11:30:09Z inbound: gate fund-R open: {"amount":"70000000","block":26421,"credited":true,"from":"ih7EF1FJkuzwhjNroA6HkBmviE68pRpBNe2X89wk5tb","hash":"bdf1a4bb0c39ee3e2153ebcc6c77ae80bc0716603f8b05560d27e73f00766d99","seconds":40.731696979,"state":"applied","to":"5oRhSXNLqEZsdH61LHHrWdV5H4fQrcfGkqa8jgXANbno"}
+2026-12-22T11:50:09Z inbound: polling the instance's newest record every 120 s (needs an execution block >= 12389311)
+2026-12-22T12:01:37Z inbound: newest record: slot 11849888 (waiting for one after 11849888)
+2026-12-22T12:03:49Z inbound: newest record: slot 11849888 (waiting for one after 11849888)
+2026-12-22T12:05:54Z inbound: newest record: slot 11849888 (waiting for one after 11849888)
+2026-12-22T12:07:58Z inbound: newest record: slot 11849888 (waiting for one after 11849888)
+2026-12-22T12:10:03Z inbound: record slot 11849984, execution block 0x9edd1d3973c0e6c0521bc381db96c3226aaae4f6ef7876ddb0d646fe4c5da10f = number 12388953
+2026-12-22T12:12:08Z inbound: newest record: slot 11849984 (waiting for one after 11849984)
+2026-12-22T12:14:14Z inbound: newest record: slot 11849984 (waiting for one after 11849984)
+2026-12-22T12:15:14Z inbound: stopped between polls by volume-b for F3 (topup.sh); restarted after it with OLD_SLOT=11849984
+2026-12-22T13:40:03Z inbound: polling the instance's newest record every 120 s (needs an execution block >= 12389311)
+2026-12-22T13:40:38Z inbound: newest record: slot 11849984 (waiting for one after 11849984)
+2026-12-22T13:42:43Z inbound: newest record: slot 11849984 (waiting for one after 11849984)
+2026-12-22T13:44:47Z inbound: newest record: slot 11849984 (waiting for one after 11849984)
+2026-12-22T13:46:50Z inbound: newest record: slot 11849984 (waiting for one after 11849984)
+2026-12-22T13:48:53Z inbound: newest record: slot 11849984 (waiting for one after 11849984)
+2026-12-22T13:50:55Z inbound: newest record: slot 11849984 (waiting for one after 11849984)
+2026-12-22T13:52:57Z inbound: newest record: slot 11849984 (waiting for one after 11849984)
+2026-12-22T13:54:59Z inbound: newest record: slot 11849984 (waiting for one after 11849984)
+2026-12-22T13:57:01Z inbound: newest record: slot 11849984 (waiting for one after 11849984)
+2026-12-22T13:59:03Z inbound: newest record: slot 11849984 (waiting for one after 11849984)
+2026-12-22T14:01:04Z inbound: newest record: slot 11849984 (waiting for one after 11849984)
+2026-12-22T14:03:05Z inbound: newest record: slot 11849984 (waiting for one after 11849984)
+2026-12-22T14:05:07Z inbound: newest record: slot 11849984 (waiting for one after 11849984)
+2026-12-22T14:07:09Z inbound: newest record: slot 11849984 (waiting for one after 11849984)
+2026-12-22T14:09:12Z inbound: newest record: slot 11849984 (waiting for one after 11849984)
+2026-12-22T14:11:14Z inbound: record slot 11851072, execution block 0x201382ccebfa343e8f69855cea3fba8a697a4e54cee575871b9548f6b3340e16 = number 12389984
+2026-12-22T14:14:07Z inbound: gate import open: {"result": {"block": 26549, "block_hash": "636f88a4608d781e6d8862980cef9f344498927efe805aa0e385ad1077b4eb03", "events": 0, "exit_code": null, "fee_base": "3568392", "gas_exec": 439258, "gas_stor": 6791, "hash": "d9ce98986201ac95df77d19cddae6414da4ad9ecf740d733f4d2c00b126fe9fa", "reason": null, "settled_on": "head", "settled_utc": "2026-12-22T14:14:06Z", "status": "applied", "tx_bytes": 6791}, "record_slot": 11851072, "record_block_hash": "0x201382ccebfa343e8f69855cea3fba8a697a4e54cee575871b9548f6b3340e16"}
+2026-12-22T14:14:07Z inbound: done: ImportRoot under record slot 11851072 (execution block 0x201382ccebfa343e8f69855cea3fba8a697a4e54cee575871b9548f6b3340e16)
