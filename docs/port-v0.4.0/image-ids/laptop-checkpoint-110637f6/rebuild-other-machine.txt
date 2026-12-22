@@ -1,0 +1,12 @@
+# A rebuild of this record's 3 guests on another machine (22 December 2026, 17:03:22-17:08:50 UTC)
+#
+# Command: bash scripts/verify-lez040-ids.sh with a copy of this record's build.json and ids.tsv, on a desktop (x86-64),
+# not the laptop that made the record: a clean worktree of 110637f6 named ferrata-verify-lez040-ids-110637f6-rebuild
+# beside the repository, a fresh target directory, eight build jobs, a RISC Zero home defaulting to guest Rust 1.88.0.
+# The desktop's default cargo is 1.98.1; the script took cargo 1.93.0, which the record names, from rustup
+# (scripts/guest-cargo.sh). Its output, unedited below: each guest's recorded and rebuilt image id and whether the
+# binaries' sha256 are equal.
+laptop-checkpoint-110637f6: checkpoint_b_lez040: recorded 0x839ee9f3080e5061d351ad2abd60615fd362048254a603f0870f3cae809cc61b, rebuilt 0x839ee9f3080e5061d351ad2abd60615fd362048254a603f0870f3cae809cc61b, binary sha256 equal: same
+laptop-checkpoint-110637f6: checkpoint_lez040: recorded 0x250c31cea8db607a4bb0f130603b3369fde3ffbf1259d59cb53157217e38f34f, rebuilt 0x250c31cea8db607a4bb0f130603b3369fde3ffbf1259d59cb53157217e38f34f, binary sha256 equal: same
+laptop-checkpoint-110637f6: segment_lez040: recorded 0xaced869adae255d5595f0f6c4ae20fdb30d2aa9a69a9ca3250bba0df3aa9557d, rebuilt 0xaced869adae255d5595f0f6c4ae20fdb30d2aa9a69a9ca3250bba0df3aa9557d, binary sha256 equal: same
+exit 0 17:08:50Z

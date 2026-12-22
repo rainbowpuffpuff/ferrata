@@ -300,6 +300,11 @@ byte for byte the earlier build's (they differ in ELF sections the image id does
 x86-64 laptop), all with the same ids and binaries, 3 of 3
 ([`port-v0.4.0/image-ids/desktop-checkpoint-e2bf4168/`](port-v0.4.0/image-ids/desktop-checkpoint-e2bf4168/); the
 second-machine output: [`rebuild-other-machine.txt`](port-v0.4.0/image-ids/desktop-checkpoint-e2bf4168/rebuild-other-machine.txt)).
+On 22 December 2026 `checkpoint/`'s own lock file moved to RISC Zero 3.2.0 for the proving side (ADR 0070), and the
+crate that builds the guests from risc0-build 3.0.7 to 3.0.8. The guests' lock files did not change, and the three
+programs were built again at `110637f6` on a laptop at two paths and on a desktop: the same ids and binaries, 3 of 3
+([`port-v0.4.0/image-ids/laptop-checkpoint-110637f6/`](port-v0.4.0/image-ids/laptop-checkpoint-110637f6/), now the
+current record; the November one is kept as superseded by it).
 `python3 -I scripts/verify.py lez040-image-ids` holds the build to its source and the second-machine record's recorded
 and rebuilt ids and binary-equality lines to the current ids table. A vault for a v0.4.0 zone pins `checkpoint_b_lez040`
 (rule (B)) with the unchanged `release_31`.

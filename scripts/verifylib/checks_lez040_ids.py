@@ -54,7 +54,7 @@ OTHER_BUILD = "lez/results/v0.4.0/ids-v0.4.0.tsv"  # the core piece's build of e
 FIXED_INPUTS_CHECKPOINT = ("checkpoint/Cargo.toml", "checkpoint/Cargo.lock", ".cargo/config.toml", "scripts/guest-rustc",
                            "scripts/guest-rustc.py")
 OTHER_BUILD_CHECKPOINT = "checkpoint/results/lez-0-4-0/box1/ids.tsv"
-SECOND_MACHINE_CHECKPOINT_RECORD = "desktop-checkpoint-e2bf4168"
+SECOND_MACHINE_CHECKPOINT_RECORD = "laptop-checkpoint-110637f6"
 SECOND_MACHINE_CHECKPOINT = f"{RECORDS}/{SECOND_MACHINE_CHECKPOINT_RECORD}/rebuild-other-machine.txt"
 WORKSPACES = ("lez", "checkpoint")
 DOC_SECTION = "## LEZ v0.4.0"
@@ -627,7 +627,8 @@ def lez040_image_ids(ctx):
             else:
                 # The independent table must still account for a declared superseded record when it has one, even if a
                 # separate second-machine record reproduces all current records.
-                old_per = [p for p in per if p[3]]
+                # A superseded record of the very programs a current record lists is reproduced where that one is.
+                old_per = [p for p in per if p[3] and not any(q[1] == p[1] for q in per if not q[3])]
                 if old_per:
                     differences(max(old_per, key=lambda p: len(p[2])))
     for n, cells in sorted(doc_rows.items()):
@@ -644,10 +645,6 @@ def lez040_image_ids(ctx):
     return lines
 
 
-# Known gap since the history rewrite of 30 November 2026: scripts/verify-lez040-ids.sh checks out each record's
-# ferrata_commit as recorded, and both records name rewritten commits (docs/history-map.tsv), so this rebuild stops
-# with "this clone lacks commit". The script needs to check out history.resolve(ferrata_commit) instead; it is left as
-# it is until sequencer.yml's jobs are run again, because their gate (lez040-ci-gates) counts every scripts/ file.
 command(id="lez040-image-ids-rebuild", family="hash", mode="offline", tier="tests", timeout=3600, evidence=(302,),
         needs=("bash", "git", "cargo", "python3"), argv=("bash", "scripts/verify-lez040-ids.sh"),
         title="The v0.4.0 image-id records rebuilt from source: each recorded guest's id and binary equal",
@@ -703,17 +700,21 @@ CP_SHARED = ("journal", "journalSha256", "keys", "postingTimeframe", "configTipH
              "tipId", "tipHash", "lezConfigId", "parentState", "newState")
 
 
-def _checkpoint_record_ids(root: Path, problems: list, superseded: bool = False) -> dict:
-    """name -> image id over the current checkpoint records (build.json "workspace": "checkpoint"), or with
-    `superseded` over the superseded ones (a superseded.json); a disagreement within either is a problem."""
-    ids = {}
+def _checkpoint_record_ids(root: Path, problems: list, before: dict | None = None) -> dict:
+    """name -> image id over the current checkpoint records (build.json "workspace": "checkpoint"), or, given those as
+    `before`, over the superseded ones (a superseded.json) with other programs; a disagreement within either is a
+    problem. A superseded record with the current ids is an earlier build of the same programs (22 December 2026: the
+    host build crates moved and the guests did not), not a generation before them."""
+    ids, superseded = {}, before is not None
     for bj in sorted((root / RECORDS).glob("*/build.json")):
         if json.loads(bj.read_text()).get("workspace", "lez") != "checkpoint":
             continue
         if (bj.parent / SUPERSEDED).is_file() != superseded:
             continue
-        for ln in (bj.parent / "ids.tsv").read_text().splitlines()[1:]:
-            c = ln.split("\t")
+        rows = [ln.split("\t") for ln in (bj.parent / "ids.tsv").read_text().splitlines()[1:]]
+        if superseded and all(before.get(c[1]) == c[2] for c in rows if len(c) == 7):
+            continue
+        for c in rows:
             if len(c) != 7:
                 continue
             if c[1] in ids and ids[c[1]] != c[2]:
@@ -1166,7 +1167,7 @@ def lez040_checkpoint_pins(ctx):
     root = ctx.root
     problems, lines = [], []
     ids = _checkpoint_record_ids(root, problems)
-    old = _checkpoint_record_ids(root, problems, superseded=True)
+    old = _checkpoint_record_ids(root, problems, before=ids)
     b, a = ids.get("checkpoint_b_lez040"), ids.get("checkpoint_lez040")
     if not (b and a):
         raise CheckFailed(f"no current checkpoint record under {RECORDS}/ lists checkpoint_b_lez040 and checkpoint_lez040")

@@ -22,7 +22,8 @@
 # builds other binaries); it reads no LEZ source (the guests parse v0.4.0's blocks with checkpoint-core's own code), so
 # neither the selector nor ../upstream/lez-v0.4.0 is used for it.
 # A rebuild uses the cargo version its record names, and a new checkpoint/ record cargo 1.93.0 (scripts/guest-cargo.sh:
-# another version gives other ids).
+# another version gives other ids). A commit the history rewrite of 30 November 2026 replaced is built at its successor
+# (docs/history-map.tsv).
 # scripts/verify.py lez040-image-ids-rebuild runs it (toolchain tier); lez040-image-ids (offline) holds the records to
 # this tree's source.
 set -euo pipefail
@@ -115,7 +116,9 @@ for rec in "${recs[@]}"; do
   case "$ws" in lez) need_lez ;; checkpoint) need_checkpoint ;; *) echo "$(basename "$rec"): workspace $ws?" >&2; exit 2 ;; esac
   mapfile -t crates < <(python3 -I -c 'import json,sys; [print(c) for c in json.load(open(sys.argv[1]))["crates"]]' "$rec/build.json")
   cargo="$(python3 -I -c 'import json,sys; print((json.load(open(sys.argv[1])).get("toolchains", {}).get("cargo", "").split() + ["", ""])[1])' "$rec/build.json")"
-  if ! build_at "$ws" "$commit" "$cargo" "${crates[@]}"; then
+  # A record from before the history rewrite of 30 November 2026 names the commit it built; build the one that replaced it.
+  at="$(awk -F'\t' -v c="$commit" '$1 == c {print $2}' "$SRC/docs/history-map.tsv" 2>/dev/null || true)"
+  if ! build_at "$ws" "${at:-$commit}" "$cargo" "${crates[@]}"; then
     echo "$(basename "$rec"): the build failed:"; tail -n 20 "$wt/.scratch/build.log"; fail=1
   else
     python3 -I "$wt/scripts/reproduce/guest_ids.py" "$wt" "$wt/.scratch/ids.tsv" > /dev/null || true
