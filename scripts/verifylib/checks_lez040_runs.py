@@ -2033,15 +2033,36 @@ def _named_by_ci_yml_code(git_dir, wf_text: str, jobs: tuple, paths: list) -> li
 
 
 def _named_by_code(git_dir, wf_text: str, jobs: tuple, paths: list, trees: tuple = None,
-                   head: str | None = None) -> list:
+                   head: str | None = None, memo: dict | None = None) -> list:
     """Those of `paths` (outside `trees`, default CI_YML_TREES) that the jobs' code or steps name. The code is every
     file of those trees but scripts (shell, Python), and a script there only once the steps or code already counted
     name it (a script nothing the jobs run names, such as a live run's hook or another job's test, is not run by them).
-    The code is the working tree's (git's index), or, given `head`, that commit's tree."""
-    import subprocess
+    The code is the working tree's (git's index), or, given `head`, that commit's tree. `memo`: a dict that one run of a
+    check passes to all its calls, so that the same code is read, and each name searched in it, once."""
     if not paths:
         return []
     trees = trees or CI_YML_TREES
+    memo, key = ({} if memo is None else memo), (str(git_dir), wf_text, jobs, trees, head)
+    if key not in memo:
+        memo[key] = (_code_of_jobs(git_dir, wf_text, jobs, trees, head), {})
+    blob, seen = memo[key]
+
+    # the file's path, or a directory holding it (below the top level), named as a whole: not as the start of a longer
+    # path (code naming deploy/testnet/web/... names that directory, not deploy/testnet/)
+    def named(k):
+        if k not in seen:  # (the plain search first: it is much faster, and most names are nowhere in the code)
+            seen[k] = k in blob and re.search(re.escape(k) + r"/?(?![A-Za-z0-9_./-])", blob) is not None
+        return seen[k]
+
+    def names(f):
+        parts = f.split("/")
+        return [f] + ["/".join(parts[:i]) for i in range(2, len(parts))]
+    return [f for f in paths if any(named(k) for k in names(f))]
+
+
+def _code_of_jobs(git_dir, wf_text: str, jobs: tuple, trees: tuple, head: str | None) -> str:
+    """The code _named_by_code searches, as one text."""
+    import subprocess
     roots = [t.rstrip("/") for t in trees]
     if head:  # the tree at `head`: its paths under the trees (a pathspec's match: the path, or a path below it)
         head = resolve(git_dir, head)
@@ -2078,13 +2099,7 @@ def _named_by_code(git_dir, wf_text: str, jobs: tuple, paths: list, trees: tuple
                 blob += "\n" + "\n".join(code_lines(rel))
                 scripts.remove(rel)
                 grew = True
-    # the file's path, or a directory holding it (below the top level), named as a whole: not as the start of a longer
-    # path (code naming deploy/testnet/web/... names that directory, not deploy/testnet/)
-    def named(f):
-        parts = f.split("/")
-        keys = [f] + ["/".join(parts[:i]) for i in range(2, len(parts))]
-        return any(re.search(re.escape(k) + r"/?(?![A-Za-z0-9_./-])", blob) for k in keys)
-    return [f for f in paths if named(f)]
+    return blob
 
 
 @check(id="lez040-ci-gates", family="docs", mode="offline", rows=(), evidence=(314, 317), needs=("python3", "git"),
@@ -2134,7 +2149,7 @@ def ci_gates(ctx):
     head = resolve(git_dir, head) if head else head
     problems, lines = [], []
     runs = _gate_runs(ctx)
-    filtered = {}
+    filtered, memo, since = {}, {}, {}  # memo, since: what this run has read of the tree and of each run's changes
     for job, (wf, display) in GATE_JOBS.items():
         text = (ctx.root / wf).read_text(encoding="utf-8")
         steps_now = _job_spec_steps(text, job)
@@ -2175,11 +2190,14 @@ def ci_gates(ctx):
                                   capture_output=True).returncode:
                     why.append(f"{rel}: {commit[:8]} is not an ancestor of this tree")
                     continue
-                changed = _changed_since(git_dir, at, head)
+                if at not in since:
+                    since[at] = _changed_since(git_dir, at, head)
+                changed = since[at]
                 if changed:  # files outside the trees the workflow's v0.4.0 jobs build count only if their code names them
                     trees, jobs = (CI_YML_TREES, CI_YML_JOBS) if wf.endswith("ci.yml") else (_seq_trees(job), SEQ_JOBS)
                     outside = [f for f in changed if not f.startswith(trees)]
-                    named = set(_named_by_code(git_dir, text, (job,) + PARSED_JOBS.get(job, ()), outside, trees, head))
+                    named = set(_named_by_code(git_dir, text, (job,) + PARSED_JOBS.get(job, ()), outside, trees, head,
+                                               memo))
                     changed = [f for f in changed if (f.startswith(trees) or f in named)
                                and not f.startswith(SEQ_JOB_NOT_READ.get(job, ()))]
                 if changed:
