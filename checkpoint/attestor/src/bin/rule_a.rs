@@ -16,13 +16,15 @@
 //!               each op's whole transaction fetched and put in the node's layout, DIR/explorer.ndjson
 //!   build       --params FILE --lez FILE --l1 DIR --node-view DIR --t0 ID --tip ID --prover ADDR --out DIR
 //!               [--echo-nonce HEX] [--name NAME] [--keys HEX,HEX...] [--config-tip HEX] [--posting-timeframe N]
-//!               [--allow-short yes] [--max-support N] [--parent-tip ID [--parent-state HEX]]
+//!               [--allow-short yes] [--max-support N] [--parent-tip ID [--parent-state HEX]] [--config-seen TX[,TX...]]
 //!               the guest's input DIR/NAME.input (post-F-1: the prover appended) and DIR/NAME.json (its meta and the
 //!               journal the rule gives natively); keys, posting timeframe and configuration tip default to the node
 //!               view's channel (the live ones); --allow-short builds an input the rule refuses (negative probes);
 //!               --parent-tip: a checkpoint after the first, whose parent is the state at T0 carried over the blocks
 //!               T0+1..=ID by the rule itself (`replay_parent`; ID the last finalised checkpoint's tip), checked
-//!               against --parent-state (the vault's finalState) when given; the input's blocks start at ID+1
+//!               against --parent-state (the vault's finalState) when given; the input's blocks start at ID+1;
+//!               --config-seen: channel configuration ops (tx hashes) that may lie inside the span, each only if it keeps
+//!               every key of the parent state and its posting timeframe; recorded as seen, not applied
 //!   parent      --params FILE --lez FILE --t0 ID --parent-tip ID [--parent-state HEX] [--node-view DIR]
 //!               [--keys HEX,HEX...] [--config-tip HEX] [--posting-timeframe N]
 //!               only that parent: its digest, tip, burn count and root, imported leaf count (exit 1 if it is not
@@ -256,6 +258,10 @@ fn run() -> Result<()> {
                 prover: parse_hex::<20>(a.req("prover")?, "--prover")?,
                 allow_short: a.get("allow-short") == Some("yes"),
                 max_support: a.get("max-support").map(str::parse::<usize>).transpose()?,
+                config_seen: a
+                    .get("config-seen")
+                    .map(|x| x.split(',').map(str::trim).filter(|t| !t.is_empty()).map(String::from).collect())
+                    .unwrap_or_default(),
             };
             let (bytes, mut meta) = build(&config, parent, &blocks, &ins, &configs, &ask)?;
             let name = a.get("name").unwrap_or("checkpoint-a");

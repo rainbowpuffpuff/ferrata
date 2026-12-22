@@ -75,7 +75,7 @@ fn run(n: u64, echo: Option<(u64, [u8; 32])>, nonce: [u8; 32]) -> Result<(Value,
     let (ins, configs) = channel_inscriptions(&events, &config.channel_id, &config.bedrock_genesis_id)?;
     let parent = parent_state(1, &blocks[&1], view.keys()?, view.posting_timeframe()?, view.config_tip_hash()?)?;
     let prover = hex::decode(PROVER)?.try_into().unwrap();
-    let ask = Ask { t0: 1, tip: 2, echo_nonce: nonce, prover, allow_short: false, max_support: None };
+    let ask = Ask { t0: 1, tip: 2, echo_nonce: nonce, prover, allow_short: false, max_support: None, config_seen: Vec::new() };
     let (_, meta) = build(&config, parent, &blocks, &ins, &configs, &ask)?;
     Ok((meta, blocks))
 }
