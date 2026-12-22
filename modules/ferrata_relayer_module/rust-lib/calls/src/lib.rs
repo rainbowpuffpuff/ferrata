@@ -160,8 +160,8 @@ pub fn run(request: &str) -> String {
         if let Command::Run { rounds: 0, .. } = cli.command {
             bail!("run needs `run --rounds N` or `status` in args (it blocks until done); start runs until stop");
         }
-        if cli.send_via == "logos" {
-            bail!("`run` holds the module's Qt thread until the rounds are done, and a call to another module from the daemon's thread waits for that thread (logos-rust-sdk src/plugin.rs 212-222: a Qt::BlockingQueuedConnection): with --send-via logos use `start`, then `status`");
+        if calls_modules(&cli) {
+            bail!("`run` holds the module's Qt thread until the rounds are done, and a call to another module from the daemon's thread waits for that thread (logos-rust-sdk src/plugin.rs 212-222: a Qt::BlockingQueuedConnection): with --send-via logos, --eth-via eth_rpc_module or --lez-core use `start`, then `status`");
         }
         let lines = Arc::new(Mutex::new(Lines::default()));
         // The sender lives until the run ends: the loop ends by its rounds, never by a stop.
@@ -186,6 +186,16 @@ struct Outcome {
     result: Option<std::result::Result<(), String>>,
 }
 
+/// Whether the daemon calls other modules of Logos Core from its own thread: `--send-via logos`, `--eth-via
+/// eth_rpc_module` or `--lez-core`. Such a call is served on this module's Qt main thread (logos-rust-sdk
+/// src/plugin.rs 212-222: a Qt::BlockingQueuedConnection), which every reply of this module holds until it is
+/// given. A `start` that waited for the daemon's `start` line, or a `stop` that waited for its end, would wait for
+/// itself. In an acceptance run (e2e/runs/logoscore-daemons-v041/README.md) `start` came back only when its 300 s
+/// were up, and `stop` never came back. For such a daemon both reply at once, and the caller reads `status`.
+pub fn calls_modules(cli: &Cli) -> bool {
+    cli.send_via == "logos" || cli.eth_via == "eth_rpc_module" || cli.lez_core
+}
+
 /// `ferrata-relayer run` in a thread of the module's process; [`Daemon::stop`] ends it after the round in
 /// progress, as SIGTERM ends the binary.
 pub struct Daemon {
@@ -194,18 +204,23 @@ pub struct Daemon {
     outcome: Arc<Mutex<Outcome>>,
     lines: Arc<Mutex<Lines>>,
     args: Vec<String>,
+    /// Whether `start` and `stop` wait for the daemon: not when it calls other modules ([`calls_modules`]).
+    waits: bool,
 }
 
 impl Daemon {
     /// `start(request)`: `{args}` of `ferrata-relayer ... run ...`. Returns once the daemon has set itself up
     /// (its `start` line: the endpoint answered, the vault and chain were read, the zone opened) or ended with
-    /// the binary's error; `Err` is the reply to give (the request refused, or the daemon's error).
+    /// the binary's error; `Err` is the reply to give (the request refused, or the daemon's error). A daemon that
+    /// calls other modules ([`calls_modules`]) sets itself up through them: the reply comes at once, and `status`
+    /// gives the `start` line or the error.
     pub fn start(request: &str) -> std::result::Result<Self, String> {
         let r = parse(request).map_err(|e| reply(Err(e)))?;
         let cli = cli_of(&r).map_err(|e| reply(Err(e)))?;
         if !matches!(cli.command, Command::Run { .. }) {
             return Err(reply(Err(anyhow!("start runs `ferrata-relayer ... run ...`; status is a run"))));
         }
+        let waits = !calls_modules(&cli);
         let args: Vec<String> =
             r["args"].as_array().into_iter().flatten().filter_map(|v| v.as_str().map(str::to_owned)).collect();
         let runtime = runtime().map_err(|e| json!({ "verdict": "error", "error": format!("{e:#}") }).to_string())?;
@@ -232,7 +247,10 @@ impl Daemon {
             .map_err(|e| {
                 json!({ "verdict": "error", "error": format!("starting the daemon's thread: {e}") }).to_string()
             })?;
-        let d = Daemon { tx, handle: Some(handle), outcome, lines, args };
+        let d = Daemon { tx, handle: Some(handle), outcome, lines, args, waits };
+        if !d.waits {
+            return Ok(d);
+        }
         // Set up, or ended: the `start` line, or the daemon's end (an unreachable endpoint, a missing argument).
         let t0 = Instant::now();
         while t0.elapsed() < Duration::from_secs(300) {
@@ -271,6 +289,9 @@ impl Daemon {
         json!({
             "verdict": "ok",
             "running": o.running,
+            // A stop was asked; the daemon ends after the round in progress (`running` false then, its `stop` line).
+            "stopping": o.running && self.tx.borrow().is_some(),
+            "waits": self.waits,
             "started_at": o.started_at,
             "stopped_at": o.stopped_at,
             "exit": exit,
@@ -284,24 +305,41 @@ impl Daemon {
     }
 
     /// `stop(request)`: `{reason?}` (default `stop`): the daemon ends after the round in progress and logs its
-    /// `stop` line with that reason; its final status (lines from `since`, as `status`).
+    /// `stop` line with that reason; its final status (lines from `since`, as `status`). A daemon that calls other
+    /// modules ([`calls_modules`]) may be inside such a call, which needs the thread this reply holds: the reply
+    /// then comes at once (`stopping`), and `status` gives the end (`running` false, the `stop` line).
     pub fn stop(&mut self, request: &str) -> String {
         let reason = parse(request)
             .ok()
             .and_then(|r| r["reason"].as_str().map(str::to_owned))
             .unwrap_or_else(|| "stop".to_string());
         let _ = self.tx.send(Some(reason));
-        if let Some(h) = self.handle.take() {
-            let _ = h.join();
+        if self.waits || !self.running() {
+            if let Some(h) = self.handle.take() {
+                let _ = h.join();
+            }
         }
         self.status(request)
+    }
+
+    /// The host is unloading the module: the daemon is asked to stop (unless a stop was asked already, whose reason
+    /// its `stop` line keeps), and its thread is handed over to be waited for on another thread, since the round in
+    /// progress may call other modules through the thread that asks.
+    pub fn stop_for_unload(&mut self) -> Option<JoinHandle<()>> {
+        if self.tx.borrow().is_none() {
+            let _ = self.tx.send(Some("unload".to_string()));
+        }
+        self.handle.take()
     }
 }
 
 impl Drop for Daemon {
     fn drop(&mut self) {
-        if self.handle.is_some() {
-            let _ = self.stop(r#"{"reason":"unload"}"#);
+        if let Some(h) = self.stop_for_unload() {
+            // A daemon inside a call of another module is left to end on its own (it has been asked to stop).
+            if self.waits || !self.running() {
+                let _ = h.join();
+            }
         }
     }
 }
@@ -322,6 +360,19 @@ mod tests {
         assert_eq!(v["error"], "--eth-rpc is required");
         let v: Value = serde_json::from_str(&run("[1]")).unwrap();
         assert_eq!(v["verdict"], "invalid_request");
+    }
+
+    #[test]
+    fn a_blocking_run_through_other_modules_is_refused() {
+        let v = "0x0000000000000000000000000000000000000001";
+        for extra in [&["--eth-via", "eth_rpc_module"][..], &["--lez-core"], &["--send-via", "logos"]] {
+            let mut args = vec!["--eth-rpc", "http://127.0.0.1:9", "--chain-id", "1", "--vault", v];
+            args.extend_from_slice(extra);
+            args.extend_from_slice(&["run", "--rounds", "1"]);
+            let r: Value = serde_json::from_str(&run(&json!({ "args": args }).to_string())).unwrap();
+            assert_eq!(r["verdict"], "invalid_request", "{extra:?}: {r}");
+            assert!(r["error"].as_str().unwrap().contains("use `start`"), "{extra:?}: {r}");
+        }
     }
 
     #[test]

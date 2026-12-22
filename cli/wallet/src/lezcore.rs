@@ -81,6 +81,8 @@ pub struct Tx {
     pub message: Vec<u8>,
     /// Applied (`true`) or refused and kept in its block (`false`).
     pub success: bool,
+    /// LEZ's own trailing transaction of the block (its fee or clock transaction): no receipt, always applied.
+    pub system: bool,
 }
 
 /// A block as `lez_core` gives it.
@@ -220,6 +222,9 @@ impl Scan {
                 if tx.program != Some(self.program) {
                     continue;
                 }
+                if tx.system {
+                    return Err(format!("block {}: transaction {} of the program without a receipt", b.id, tx.hash));
+                }
                 let account = tx.accounts.iter().find(|(_, p)| *p == self.program).map_or([0; 32], |(a, _)| *a);
                 let seen = Seen { program: self.program, account, message: tx.message.clone() };
                 if tx.success {
@@ -355,9 +360,17 @@ fn parse_tx(block: u64, t: &Value) -> Result<Tx, String> {
         Some("PrivacyPreserving") => true,
         other => return Err(format!("block {block}: transaction {hash} of unknown type {other:?}")),
     };
-    let success = t["receipt"]["success"]
-        .as_bool()
-        .ok_or_else(|| format!("block {block}: transaction {hash} without receipt.success"))?;
+    // A user transaction's receipt says whether it applied. The block's trailing fee and clock transactions, which
+    // LEZ adds itself, have none (lez/common/src/block.rs, `BlockBody::receipts`: "the trailing fee and clock
+    // transactions have none"; lez_core gives them `"receipt": null`) and always apply.
+    let system = t["receipt"].is_null() && !private;
+    let success = if system {
+        true
+    } else {
+        t["receipt"]["success"]
+            .as_bool()
+            .ok_or_else(|| format!("block {block}: transaction {hash} without receipt.success"))?
+    };
     let accounts = t["accounts"]
         .as_array()
         .ok_or_else(|| format!("block {block}: transaction {hash} without accounts"))?
@@ -381,7 +394,7 @@ fn parse_tx(block: u64, t: &Value) -> Result<Tx, String> {
             unhex(t["message"].as_str().ok_or_else(|| format!("block {block}: {hash} without message"))?)?,
         )
     };
-    Ok(Tx { hash, private, program, accounts, message, success })
+    Ok(Tx { hash, private, program, accounts, message, success, system })
 }
 
 /// `getAccount`/`get_account_public`'s reply: the state of `program`'s actor there, `None` when the account is not
@@ -554,6 +567,32 @@ mod tests {
         }
         assert_eq!(id32(&hex(&[4; 32])).unwrap(), [4; 32]);
         assert!(id32("0l").is_err());
+    }
+
+    #[test]
+    fn the_blocks_own_trailing_transactions_without_a_receipt_are_read_and_passed_over() {
+        // LEZ's fee and clock transactions close each block with no receipt (lez_core: "receipt": null).
+        let system = |program: &[u8; 32]| {
+            let mut t = public(program, &[0], true);
+            t["receipt"] = Value::Null;
+            t
+        };
+        let mut z = Zone::new();
+        z.push(vec![public(&P, &[1], true), system(&OTHER)], "Finalized");
+        let mut s = Scan::new(P);
+        let (_, all) = round(&mut z, &mut s, Tier::Pending);
+        assert_eq!(all.applied.len(), 1);
+        assert!(all.refused.is_empty());
+        // One of the program's own without a receipt is not a call the scan can place: an error, nothing kept.
+        z.push(vec![system(&P)], "Finalized");
+        let mut c = |m: &str, a: &Value| z.call(m, a);
+        let e = s.round(&mut c, Tier::Pending).unwrap_err();
+        assert!(e.contains("of the program without a receipt"), "{e}");
+        // A privacy-preserving one without a receipt is malformed.
+        let mut private = json!({"type": "PrivacyPreserving", "hash": "0xbb", "accounts": [], "receipt": null});
+        assert!(parse_tx(1, &private).unwrap_err().contains("without receipt.success"));
+        private["receipt"] = json!({"success": true});
+        assert!(parse_tx(1, &private).unwrap().success);
     }
 
     #[test]

@@ -196,7 +196,7 @@ pub struct Cli {
     /// Import the vault's deposit roots on LEZ: each round, the bridge program's `ImportRoot` under the newest
     /// record of the configuration's light-client instance, when that record covers deposits LEZ has not
     /// imported (built and dry-run with ferrata-wallet's `import`, the code ferrata_bridge_module's
-    /// `import_root` runs). Needs a zone (--sequencer or --lez-devnet) and --bridge-account.
+    /// `import_root` runs). Needs a zone (--sequencer, --lez-core or --lez-devnet) and --bridge-account.
     #[arg(long, global = true)]
     pub import_roots: bool,
     /// The root imports' period in seconds of Ethereum time: at most one import per period, tried from the first
@@ -289,8 +289,8 @@ pub enum Command {
     /// One protocol-fee collection (RFP-022 F.13, ADR 0048): the bridge program's `CollectFees` of `--token` under the
     /// newest record of the configuration's instance, built and dry-run as the root imports are, then sent from the
     /// relayer's LEZ account (anyone may send it: it mints only to the configuration's fee recipient, what the vault
-    /// escrowed for it and LEZ has not minted yet). Needs a zone (--sequencer or --lez-devnet) and --bridge-account;
-    /// refused on a zone that runs B1's program, which has no `CollectFees`.
+    /// escrowed for it and LEZ has not minted yet). Needs a zone (--sequencer, --lez-core or --lez-devnet) and
+    /// --bridge-account; refused on a zone that runs B1's program, which has no `CollectFees`.
     CollectFees {
         /// The token (ETH: the zero address).
         #[arg(long, default_value = "0x0000000000000000000000000000000000000000")]
@@ -2324,7 +2324,7 @@ pub async fn run(cli: Cli, sink: Sink, mut stop: tokio::sync::watch::Receiver<Op
         }
         Command::CollectFees { token, limit, record_slot } => {
             let Some((zone, ctx)) = d.zone.as_mut() else {
-                bail!("collect-fees needs a zone: --sequencer, or --lez-devnet for the devnet")
+                bail!("collect-fees needs a zone: --sequencer or --lez-core, or --lez-devnet for the devnet")
             };
             let token = token.into_array();
             match relayer::plan_fee_collection(&*zone, &d.p, ctx, token, limit.unwrap_or(u128::MAX), record_slot)

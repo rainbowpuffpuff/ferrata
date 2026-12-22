@@ -98,8 +98,8 @@ pub fn run(request: &str) -> String {
         if a.max_polls.is_none() {
             bail!("run needs --max-polls in args (it blocks until the polls are done); start runs until stop");
         }
-        if a.send_via == "logos" {
-            bail!("`run` holds the module's Qt thread until the polls are done, and a call to another module from the daemon's thread waits for that thread (logos-rust-sdk src/plugin.rs 212-222: a Qt::BlockingQueuedConnection): with --send-via logos use `start`, then `status`");
+        if calls_modules(&a) {
+            bail!("`run` holds the module's Qt thread until the polls are done, and a call to another module from the daemon's thread waits for that thread (logos-rust-sdk src/plugin.rs 212-222: a Qt::BlockingQueuedConnection): with --send-via logos, --eth-via eth_rpc_module or a lez_core node use `start`, then `status`");
         }
         let t0 = std::time::Instant::now();
         // The sender lives until the run ends: the loop ends by its polls, never by a signal.
@@ -222,6 +222,18 @@ struct Outcome {
     result: Option<std::result::Result<(), String>>,
 }
 
+/// Whether the daemon calls other modules of Logos Core from its own thread: `--send-via logos`, `--eth-via
+/// eth_rpc_module` or a `lez_core` node. Such a call is served on this module's Qt main thread (logos-rust-sdk
+/// src/plugin.rs 212-222: a Qt::BlockingQueuedConnection), which every reply of this module holds until it is
+/// given. A `start` that waited for the daemon's start, or a `stop` that waited for its end, would wait for itself
+/// (e2e/runs/logoscore-daemons-v041/README.md). For such a daemon both reply at once, and the caller reads
+/// `status` and the alert log.
+pub fn calls_modules(a: &RunArgs) -> bool {
+    a.send_via == "logos"
+        || a.eth_via == "eth_rpc_module"
+        || a.nodes.iter().any(|n| matches!(n, NodeSource::LezCore(_)))
+}
+
 /// `monitor run` in a thread of the module's process; [`Daemon::stop`] ends it as SIGTERM ends the binary.
 pub struct Daemon {
     tx: tokio::sync::watch::Sender<bool>,
@@ -229,15 +241,20 @@ pub struct Daemon {
     outcome: Arc<Mutex<Outcome>>,
     args: RunArgs,
     argv: Value,
+    /// Whether `start` and `stop` wait for the daemon: not when it calls other modules ([`calls_modules`]).
+    waits: bool,
 }
 
 impl Daemon {
     /// `start(request)`: `{args}`: `monitor run ARGS` until `stop` (or its `--max-polls`). The reply
     /// comes once the daemon has started (its `started` alert sent) or failed to (an error then, as the
-    /// binary exits 1: an unreachable node, a lock held by another monitor).
+    /// binary exits 1: an unreachable node, a lock held by another monitor). A daemon that calls other modules
+    /// ([`calls_modules`]) starts through them: the reply comes at once, and `status` and the alert log give
+    /// the start or the error.
     pub fn start(request: &str) -> std::result::Result<Self, String> {
         let r = parse(request).map_err(|e| reply(Err(e)))?;
         let a = run_args(&r).map_err(|e| reply(Err(e)))?;
+        let waits = !calls_modules(&a);
         let (tx, rx) = tokio::sync::watch::channel(false);
         let outcome = Arc::new(Mutex::new(Outcome { running: true, started_at: now_secs(), ..Outcome::default() }));
         let (a2, o2) = (a.clone(), outcome.clone());
@@ -254,7 +271,10 @@ impl Daemon {
                 o.result = Some(result);
             })
             .map_err(|e| reply(Err(anyhow!("spawning the monitor's thread: {e}"))))?;
-        let d = Self { tx, handle: Some(handle), outcome, args: a, argv: r["args"].clone() };
+        let d = Self { tx, handle: Some(handle), outcome, args: a, argv: r["args"].clone(), waits };
+        if !d.waits {
+            return Ok(d);
+        }
         // Wait for the start: the lock taken and the state file written, or the daemon's end.
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
         while std::time::Instant::now() < deadline {
@@ -289,6 +309,8 @@ impl Daemon {
         };
         json!({
             "verdict": verdict, "running": o.running, "started_at": o.started_at, "stopped_at": o.stopped_at,
+            // A stop was asked; the daemon ends after the poll in hand (`running` false then, its `stopped` alert).
+            "stopping": o.running && *self.tx.borrow(), "waits": self.waits,
             "exit": o.result.as_ref().map(|r| if r.is_ok() { 0 } else { 1 }), "error": error,
             "state_file": self.args.state, "state": state_of(&self.args), "args": self.argv,
         })
@@ -296,13 +318,24 @@ impl Daemon {
     }
 
     /// `stop()`: ends the loop after the poll in hand (a `stopped` alert, the state saved, the lock
-    /// released) and waits for it.
+    /// released) and waits for it. A daemon that calls other modules ([`calls_modules`]) may be inside such a
+    /// call, which needs the thread this reply holds: the reply then comes at once (`stopping`), and `status`
+    /// gives the end (`running` false).
     pub fn stop(&mut self) -> String {
         let _ = self.tx.send(true);
-        if let Some(h) = self.handle.take() {
-            let _ = h.join();
+        if self.waits || !self.running() {
+            if let Some(h) = self.handle.take() {
+                let _ = h.join();
+            }
         }
         self.status()
+    }
+
+    /// The host is unloading the module: the daemon is asked to stop, and its thread is handed over to be waited
+    /// for on another thread, since the poll in hand may call other modules through the thread that asks.
+    pub fn stop_for_unload(&mut self) -> Option<JoinHandle<()>> {
+        let _ = self.tx.send(true);
+        self.handle.take()
     }
 
     pub fn state_file(&self) -> PathBuf {
@@ -312,9 +345,11 @@ impl Daemon {
 
 impl Drop for Daemon {
     fn drop(&mut self) {
-        let _ = self.tx.send(true);
-        if let Some(h) = self.handle.take() {
-            let _ = h.join();
+        if let Some(h) = self.stop_for_unload() {
+            // A daemon inside a call of another module is left to end on its own (it has been asked to stop).
+            if self.waits || !self.running() {
+                let _ = h.join();
+            }
         }
     }
 }
@@ -348,6 +383,28 @@ mod tests {
             "--chain-id", "1", "--node", "file:x", "--state", "s.json"]}),
         );
         assert!(e["error"].as_str().unwrap().contains("--max-polls"), "{e}");
+    }
+
+    #[test]
+    fn a_blocking_run_through_other_modules_is_refused() {
+        let base = [
+            "--vault",
+            "0x0000000000000000000000000000000000000001",
+            "--chain-id",
+            "1",
+            "--state",
+            "s.json",
+            "--max-polls",
+            "1",
+        ];
+        for extra in [&["--eth-via", "eth_rpc_module", "--node", "file:x"][..],
+            &["--rpc", "http://127.0.0.1:9", "--node", "lez_core:t0=1:0x0000000000000000000000000000000000000000000000000000000000000000,keys=http://127.0.0.1:9"],
+            &["--rpc", "http://127.0.0.1:9", "--node", "file:x", "--send-via", "logos"]] {
+            let args: Vec<&str> = base.iter().chain(extra).copied().collect();
+            let r = call(run, json!({ "args": args }));
+            assert_eq!(r["verdict"], "invalid_request", "{extra:?}: {r}");
+            assert!(r["error"].as_str().unwrap().contains("use `start`"), "{extra:?}: {r}");
+        }
     }
 
     #[test]
