@@ -1,0 +1,19 @@
+$ bash bin/test-echo-find.sh   (2026-12-22T11:52:12Z)
+PASS case1: reported in 12, found in 13 of the canonical chain: Y = 13
+PASS case1: the move is said in the log
+PASS case2: found in 13; went on only once 6 deep
+PASS case2: waited at head 16
+PASS case3: missing for 20 min, pending: resent, then found in 13
+PASS case3: the same stored bytes were sent again (echo_send called once)
+failures: 0
+exit 0
+
+case1's driver log:
+2026-12-22T11:52:12Z [echo-find] the Echo is in block 13 of the canonical chain, not in 12 where it was reported: the testnet replaced blocks after it reported one; going on with Y = 13
+2026-12-22T11:52:12Z [echo-find] Y = 13 (head 20; {"after":5,"blocks":[13],"readTo":20,"y":13})
+
+case3's driver log:
+2026-12-22T11:52:15Z [echo-find] the Echo is missing: its status: 00 cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd pending bridge-echo
+2026-12-22T11:52:16Z [echo-find] sending the same signed Echo bytes again
+2026-12-22T11:52:16Z [echo-find] the Echo is in block 13 of the canonical chain, not in 12 where it was reported: the testnet replaced blocks after it reported one; going on with Y = 13
+2026-12-22T11:52:16Z [echo-find] Y = 13 (head 20; {"after":5,"blocks":[13],"readTo":20,"y":13})

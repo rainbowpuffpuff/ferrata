@@ -1,0 +1,19 @@
+{
+  "burnCount": 2,
+  "burnRoot": "0x5694b8cf100f5bc045bf07479fb92a232ad473808a394dc75c41fa02d5cd2183",
+  "configTipHash": "0x6f10f3ffc213e2d8f161142752e0bcabbe380b76b3904ee333f59c3cdf5f235d",
+  "importedLeafCount": 2,
+  "keys": [
+    "0x09f5c8bf61074ea79f2d298c8e963c007c2c9b44ee1729f72cde59508a1f5f7e",
+    "0x491422db53e9b3a2c3015915b3e334a7d0eaf8a9108872842daa3c4aa4e29506",
+    "0x6704e6c2a87c9eb1fc2a5af9af9df2850564d780a47e89141358f487e51c2489",
+    "0x84691d3d59b7b19347761d5da20eea151b26879734fa7155b683e95d07541245"
+  ],
+  "lezConfigId": "0x1df9bec0cae60359bc4d1e6f293a5704d1ccfc6856c0a92271597aa0650585c5",
+  "postingTimeframe": 900,
+  "state": "0x1455d4a5abde1384ea4d402d7a4a261be47753f5811e9b9419eb4fd9dfcdd5d7",
+  "sunset": false,
+  "t0": 21865,
+  "tipHash": "0x68c3f0732c3f1a2249b6928059e3e2eb29250d9e6dea05fefca023a10920bbc0",
+  "tipId": 22448
+}

@@ -1,0 +1,4 @@
+# 2026-12-22T16:09:45Z: the public vault's freeze state (eth_call, https://ethereum-sepolia-rpc.publicnode.com); chain time 1797955776
+releasesFrozenUntil 0
+checkpointsFrozenUntil 1797814416 [1.797e9]
+depositsFrozenUntil 0

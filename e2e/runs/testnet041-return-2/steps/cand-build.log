@@ -1,0 +1,7 @@
+## 2026-12-22T16:50:41Z cand-build start
+2026-12-22T16:51:30Z [cand-build] read: {"from": 21865, "to": 26664, "blocks": 4800, "bytes": 28898321, "sources": {"mine": 300, "cache": 3867, "rpc": 633}, "statusBytes": {"2": 4421, "0": 379}, "rpcCalls": 3, "missing": 0, "firstMissing": []}; 10974 node blocks (slots 6089000..6401248)
+2026-12-22T16:51:33Z [cand-build] STOP: the candidate's build: ferrata_rule_a: a channel configuration change at slot 6398272 (tx a3c816f55b8a008f6c07e0e146fe98261feba2486ac52e994b8ff406c0fa3960) lies inside the span: not supported
+## 2026-12-22T17:15:25Z cand-build start
+2026-12-22T17:15:52Z [cand-build] read: {"from": 21865, "to": 26664, "blocks": 4800, "bytes": 28898321, "sources": {"mine": 554, "cache": 3867, "rpc": 379}, "statusBytes": {"2": 4447, "0": 353}, "rpcCalls": 2, "missing": 0, "firstMissing": []}; 10974 node blocks (slots 6089000..6401248)
+2026-12-22T17:15:57Z [cand-build] candidate: T 26636, y 26636, blocks 22449..26664, newState 0x32988906d5fa23c0ce4a7173945325e2fdc08d8bb88e7c64f4dc007d9a9fb0e2, burnRoot 0xe00bcfa8b15461846b80ef78ba44ce008c6b6e3e933ab4789330f8d1998d0219 (20 burns: 2 before, 18 new), input 22184199 B
+2026-12-22T17:15:57Z [cand-build] done

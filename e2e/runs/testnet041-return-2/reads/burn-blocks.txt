@@ -1,0 +1,21 @@
+$ python3 -I bin/burn-blocks.py run/burns.tsv run/burncheck/lez/blocks.txt (LEZ 26400..26640, read 2026-12-22T16:07:10Z through bin/lez-proxy.py)
+R-p09	tx 37685cf31b6d1077…	950 B	handoff block 26419	in block(s) [26419]	ok
+U-b01	tx b74934cae5c55288…	237954 B	handoff block 26426	in block(s) [26426]	ok
+U-b02	tx c06df9d24b0239f7…	237954 B	handoff block 26442	in block(s) [26442]	ok
+U-b03	tx feb905594bea1269…	237954 B	handoff block 26461	in block(s) [26461]	ok
+U-b04	tx 6f91424177f327fa…	237954 B	handoff block 26470	in block(s) [26470]	ok
+U-b05	tx 4a52d92ed308d125…	237954 B	handoff block 26475	in block(s) [26475]	ok
+U-b06	tx 19b73f2982b419cd…	237954 B	handoff block 26483	in block(s) [26483]	ok
+U-b08	tx 13bf5a574fc0bb1f…	237954 B	handoff block 26488	in block(s) [26488]	ok
+U-b13	tx 7f4206e294103289…	237954 B	handoff block 26496	in block(s) [26496]	ok
+U-b10	tx 7af5d757bcf776e2…	237954 B	handoff block 26560	in block(s) [26560]	ok
+R-b14	tx 0586f17ed2908991…	237954 B	handoff block 26563	in block(s) [26563]	ok
+U-b11	tx c2090c1f58ba4845…	237954 B	handoff block 26574	in block(s) [26574]	ok
+R-b15	tx 87aaa858cf91b096…	237954 B	handoff block 26576	in block(s) [26576]	ok
+U-b12	tx e4c89f31dcde15c8…	237954 B	handoff block 26593	in block(s) [26593]	ok
+R-b16	tx ba2f656fc71b54b9…	237954 B	handoff block 26596	in block(s) [26596]	ok
+U-b07	tx edcd4a6e7303e7a6…	237954 B	handoff block 26614	in block(s) [26614]	ok
+R-b17	tx 2fba36faf0cbdb30…	237954 B	handoff block 26621	in block(s) [26621]	ok
+U-b18	tx e43668b9ec3e15b8…	237954 B	handoff block 26636	in block(s) [26636]	ok
+{"burns": 18, "differ": 0, "blocksRead": [26400, 26640]}
+exit 0

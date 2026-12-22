@@ -1,0 +1,10 @@
+prove START 2026-12-22T17:15:57Z checkpoint-a 14 threads of 20, load 68.18 70.50 76.56
+id exit 0 0.5 s 17:15:58 load 68.18 70.50 76.56
+exec exit 0 4.4 s 17:16:02 load 68.65 70.56 76.55
+prove exit 0 520.9 s 17:24:44 load 76.88 80.38 79.25
+made on the GPU (risc0-r0vm 3.1.0, 2^19-cycle segments)
+p254 exit 0 2.0 s 17:24:46 load 76.25 80.19 79.19
+wrap exit 0 44.6 s 17:25:31 load 82.56 81.24 79.58
+groth16 exit 0 0.4 s 17:25:31 load 82.99 81.35 79.62
+verify exit 0 0.1 s 17:25:31 load 82.99 81.35 79.62
+prove DONE 2026-12-22T17:25:32Z

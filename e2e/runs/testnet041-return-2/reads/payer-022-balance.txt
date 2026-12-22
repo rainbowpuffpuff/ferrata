@@ -1,0 +1,6 @@
+# 2026-12-22T12:27:16Z: read through bin/lez-proxy.py (passes these methods upstream to https://testnet.lez.logos.co)
+$ curl ... {"method":"getAccountBalance","params":["ih7EF1FJkuzwhjNroA6HkBmviE68pRpBNe2X89wk5tb"]}   (payer-022, public)
+{"jsonrpc":"2.0","id":1,"result":588687648}
+$ curl ... {"method":"getFeeState","params":[]}
+{"jsonrpc":"2.0","id":2,"result":{"height":26463,"base_fee_exec":8,"base_fee_stor":8,"next_base_fee_exec_floor":8,"next_base_fee_exec_ceiling":9,"next_base_fee_stor_floor":8,"next_base_fee_stor_ceiling":9,"max_gas_exec":10000000,"max_gas_stor":1000000}}
+# the Echo of 20 Dec cost fee_base 89328 (out/returnrun/run/echo-store/tx/bridge-echo/00.result.json); ferrata-day1 caps a transaction's declared fee at FERRATA_DAY1_MAX_FEE_CAP=100000000

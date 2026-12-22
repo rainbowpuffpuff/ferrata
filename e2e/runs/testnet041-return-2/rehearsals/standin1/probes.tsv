@@ -1,0 +1,66 @@
+2026-12-22T12:14:17Z	candidate: its burn root replaced, the real seal	VerificationFailed	VerificationFailed	PASS
+2026-12-22T12:14:18Z	candidate: another prover named, the real seal	VerificationFailed	VerificationFailed	PASS
+2026-12-22T12:14:18Z	candidate: an Echo nonce in a candidate	EchoNonceNotZero	EchoNonceNotZero	PASS
+2026-12-22T12:14:18Z	candidate: the real call	accepted	accepted	PASS
+2026-12-22T12:14:19Z	submit-candidate (eth_call first)	accepted	accepted	PASS
+2026-12-22T12:14:20Z	candidate: the same candidate again	CandidateAlreadySubmitted	CandidateAlreadySubmitted	PASS
+2026-12-22T12:19:10Z	release r01 while the candidate waits (its burn root not final)	BurnRootNotAccepted	BurnRootNotAccepted	PASS
+2026-12-22T12:24:01Z	release r02 while the candidate waits (its burn root not final)	BurnRootNotAccepted	BurnRootNotAccepted	PASS
+2026-12-22T12:30:02Z	release r03 while the candidate waits (its burn root not final)	BurnRootNotAccepted	BurnRootNotAccepted	PASS
+2026-12-22T12:34:09Z	release r04 while the candidate waits (its burn root not final)	BurnRootNotAccepted	BurnRootNotAccepted	PASS
+2026-12-22T12:38:31Z	release r05 while the candidate waits (its burn root not final)	BurnRootNotAccepted	BurnRootNotAccepted	PASS
+2026-12-22T12:43:15Z	release r06 while the candidate waits (its burn root not final)	BurnRootNotAccepted	BurnRootNotAccepted	PASS
+2026-12-22T12:47:45Z	release r07 while the candidate waits (its burn root not final)	BurnRootNotAccepted	BurnRootNotAccepted	PASS
+2026-12-22T12:52:23Z	release r08 while the candidate waits (its burn root not final)	BurnRootNotAccepted	BurnRootNotAccepted	PASS
+2026-12-22T12:56:47Z	release r09 while the candidate waits (its burn root not final)	BurnRootNotAccepted	BurnRootNotAccepted	PASS
+2026-12-22T13:00:31Z	release r10 while the candidate waits (its burn root not final)	BurnRootNotAccepted	BurnRootNotAccepted	PASS
+2026-12-22T13:05:18Z	release r11 while the candidate waits (its burn root not final)	BurnRootNotAccepted	BurnRootNotAccepted	PASS
+2026-12-22T13:09:35Z	release r12 while the candidate waits (its burn root not final)	BurnRootNotAccepted	BurnRootNotAccepted	PASS
+2026-12-22T13:14:36Z	release r13 while the candidate waits (its burn root not final)	BurnRootNotAccepted	BurnRootNotAccepted	PASS
+2026-12-22T13:18:40Z	release r14 while the candidate waits (its burn root not final)	BurnRootNotAccepted	BurnRootNotAccepted	PASS
+2026-12-22T13:22:20Z	release r15 while the candidate waits (its burn root not final)	BurnRootNotAccepted	BurnRootNotAccepted	PASS
+2026-12-22T13:25:47Z	release r16 while the candidate waits (its burn root not final)	BurnRootNotAccepted	BurnRootNotAccepted	PASS
+2026-12-22T13:29:14Z	release r17 while the candidate waits (its burn root not final)	BurnRootNotAccepted	BurnRootNotAccepted	PASS
+2026-12-22T13:32:09Z	release r18 while the candidate waits (its burn root not final)	BurnRootNotAccepted	BurnRootNotAccepted	PASS
+2026-12-22T13:32:09Z	record-beacon (eth_call first)	accepted	accepted	PASS
+2026-12-22T13:54:04Z	finalize: the candidate's own beacon (recorded at S, before S + W)	BeaconTooEarly	BeaconTooEarly	PASS
+2026-12-22T13:54:05Z	finalize: its burn root replaced, the real seal	CandidateMismatch	CandidateMismatch	PASS
+2026-12-22T13:54:05Z	finalize: the real call	accepted	accepted	PASS
+2026-12-22T13:54:05Z	finalize (eth_call first)	accepted	accepted	PASS
+2026-12-22T13:54:05Z	release r01 inside its release delay (after finalize)	ReleaseDelayNotElapsed	ReleaseDelayNotElapsed	PASS
+2026-12-22T13:54:05Z	release-r01 (eth_call first)	accepted	accepted	PASS
+2026-12-22T13:54:05Z	release-r02 (eth_call first)	accepted	accepted	PASS
+2026-12-22T13:54:06Z	release-r03 (eth_call first)	accepted	accepted	PASS
+2026-12-22T13:54:06Z	release-r04 (eth_call first)	accepted	accepted	PASS
+2026-12-22T13:54:06Z	release-r05 (eth_call first)	accepted	accepted	PASS
+2026-12-22T13:54:06Z	release-r06 (eth_call first)	accepted	accepted	PASS
+2026-12-22T13:54:06Z	release-r07 (eth_call first)	accepted	accepted	PASS
+2026-12-22T13:54:07Z	release-r08 (eth_call first)	accepted	accepted	PASS
+2026-12-22T13:54:07Z	release-r09 (eth_call first)	accepted	accepted	PASS
+2026-12-22T13:54:07Z	release-r10 (eth_call first)	accepted	accepted	PASS
+2026-12-22T13:54:07Z	release-r11 (eth_call first)	accepted	accepted	PASS
+2026-12-22T13:54:07Z	release-r12 (eth_call first)	accepted	accepted	PASS
+2026-12-22T13:54:08Z	release-r13 (eth_call first)	accepted	accepted	PASS
+2026-12-22T13:54:08Z	release-r14 (eth_call first)	accepted	accepted	PASS
+2026-12-22T13:54:08Z	release-r15 (eth_call first)	accepted	accepted	PASS
+2026-12-22T13:54:08Z	release-r16 (eth_call first)	accepted	accepted	PASS
+2026-12-22T13:54:08Z	release-r17 (eth_call first)	accepted	accepted	PASS
+2026-12-22T13:54:08Z	release-r18 (eth_call first)	accepted	accepted	PASS
+2026-12-22T13:54:09Z	release r01 again (replay)	NullifierAlreadyUsed	NullifierAlreadyUsed	PASS
+2026-12-22T13:54:09Z	release r02 again (replay)	NullifierAlreadyUsed	NullifierAlreadyUsed	PASS
+2026-12-22T13:54:09Z	release r03 again (replay)	NullifierAlreadyUsed	NullifierAlreadyUsed	PASS
+2026-12-22T13:54:09Z	release r04 again (replay)	NullifierAlreadyUsed	NullifierAlreadyUsed	PASS
+2026-12-22T13:54:09Z	release r05 again (replay)	NullifierAlreadyUsed	NullifierAlreadyUsed	PASS
+2026-12-22T13:54:10Z	release r06 again (replay)	NullifierAlreadyUsed	NullifierAlreadyUsed	PASS
+2026-12-22T13:54:10Z	release r07 again (replay)	NullifierAlreadyUsed	NullifierAlreadyUsed	PASS
+2026-12-22T13:54:10Z	release r08 again (replay)	NullifierAlreadyUsed	NullifierAlreadyUsed	PASS
+2026-12-22T13:54:10Z	release r09 again (replay)	NullifierAlreadyUsed	NullifierAlreadyUsed	PASS
+2026-12-22T13:54:10Z	release r10 again (replay)	NullifierAlreadyUsed	NullifierAlreadyUsed	PASS
+2026-12-22T13:54:10Z	release r11 again (replay)	NullifierAlreadyUsed	NullifierAlreadyUsed	PASS
+2026-12-22T13:54:11Z	release r12 again (replay)	NullifierAlreadyUsed	NullifierAlreadyUsed	PASS
+2026-12-22T13:54:11Z	release r13 again (replay)	NullifierAlreadyUsed	NullifierAlreadyUsed	PASS
+2026-12-22T13:54:11Z	release r14 again (replay)	NullifierAlreadyUsed	NullifierAlreadyUsed	PASS
+2026-12-22T13:54:11Z	release r15 again (replay)	NullifierAlreadyUsed	NullifierAlreadyUsed	PASS
+2026-12-22T13:54:11Z	release r16 again (replay)	NullifierAlreadyUsed	NullifierAlreadyUsed	PASS
+2026-12-22T13:54:12Z	release r17 again (replay)	NullifierAlreadyUsed	NullifierAlreadyUsed	PASS
+2026-12-22T13:54:12Z	release r18 again (replay)	NullifierAlreadyUsed	NullifierAlreadyUsed	PASS

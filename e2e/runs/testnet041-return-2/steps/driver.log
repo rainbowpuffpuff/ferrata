@@ -1,0 +1,18 @@
+2026-12-22T15:54:14Z driver START $W/out/return2/run/public.conf (pid 283720, ZONE public, SEND keystore, 18 burns)
+2026-12-22T15:54:16Z [preflight] vault 0x1f4ee38Caec1e59427137EE36d47540Cb8BE7112: mode 0, delta 39660 s, turnSeconds 900 s, genesisState 0x3fea0750830dc1631de05d25421fe96a53744feef075542ef6fe4f28d4d193d0, finalState 0x1455d4a5abde1384ea4d402d7a4a261be47753f5811e9b9419eb4fd9dfcdd5d7, checkpoints 1, beacons 2
+2026-12-22T15:54:21Z [preflight] burns: 18 in $W/out/return2/run/burns.tsv (9xETH/0 9xtoken/0)
+2026-12-22T15:54:22Z [preflight] relayer 0x727d18759b2F120e228275D00a9690450E896cfD: 0.020000493768073557 ETH, nonce 5; gas price 149172 wei; escrowed: ETH 17038000000000000 wei, token 1002500000
+2026-12-22T15:54:22Z [preflight] our node: tip slot 6398643, last irreversible slot 6369919
+2026-12-22T15:54:23Z [preflight] parent: the state at 22448 rebuilt from T0 = 21865 is the vault's finalState 0x1455d4a5abde1384ea4d402d7a4a261be47753f5811e9b9419eb4fd9dfcdd5d7 (2 burns, imported 2)
+2026-12-22T15:54:23Z [preflight] done
+2026-12-22T16:50:41Z [support] T = 26636, LAST = 26664
+2026-12-22T16:50:41Z [support] done
+2026-12-22T16:51:30Z [cand-build] read: {"from": 21865, "to": 26664, "blocks": 4800, "bytes": 28898321, "sources": {"mine": 300, "cache": 3867, "rpc": 633}, "statusBytes": {"2": 4421, "0": 379}, "rpcCalls": 3, "missing": 0, "firstMissing": []}; 10974 node blocks (slots 6089000..6401248)
+2026-12-22T16:51:33Z [cand-build] STOP: the candidate's build: ferrata_rule_a: a channel configuration change at slot 6398272 (tx a3c816f55b8a008f6c07e0e146fe98261feba2486ac52e994b8ff406c0fa3960) lies inside the span: not supported
+2026-12-22T17:15:25Z driver START $W/out/return2/run/public.conf (pid 1190823, ZONE public, SEND keystore, 18 burns)
+2026-12-22T17:15:52Z [cand-build] read: {"from": 21865, "to": 26664, "blocks": 4800, "bytes": 28898321, "sources": {"mine": 554, "cache": 3867, "rpc": 379}, "statusBytes": {"2": 4447, "0": 353}, "rpcCalls": 2, "missing": 0, "firstMissing": []}; 10974 node blocks (slots 6089000..6401248)
+2026-12-22T17:15:57Z [cand-build] candidate: T 26636, y 26636, blocks 22449..26664, newState 0x32988906d5fa23c0ce4a7173945325e2fdc08d8bb88e7c64f4dc007d9a9fb0e2, burnRoot 0xe00bcfa8b15461846b80ef78ba44ce008c6b6e3e933ab4789330f8d1998d0219 (20 burns: 2 before, 18 new), input 22184199 B
+2026-12-22T17:15:57Z [cand-build] done
+2026-12-22T17:25:32Z [cand-prove] proof $W/out/return2/run/cand/checkpoint-a: exec 4.4 s prove 520.9 s p254 2.0 s wrap 44.6 s
+2026-12-22T17:25:32Z [cand-prove] done
+2026-12-22T17:25:49Z [cand-check] done

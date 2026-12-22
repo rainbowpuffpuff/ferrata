@@ -1,0 +1,5 @@
+2026-12-22T17:25:42Z	candidate: its burn root replaced, the real seal	VerificationFailed	VerificationFailed	PASS
+2026-12-22T17:25:44Z	candidate: another prover named, the real seal	VerificationFailed	VerificationFailed	PASS
+2026-12-22T17:25:46Z	candidate: an Echo nonce in a candidate	EchoNonceNotZero	EchoNonceNotZero	PASS
+2026-12-22T17:25:48Z	candidate: the genesis state as its parent	ParentNotFinal|VerificationFailed	ParentNotFinal	PASS
+2026-12-22T17:25:49Z	candidate: the real call	accepted	accepted	PASS
