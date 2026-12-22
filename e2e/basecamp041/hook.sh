@@ -83,9 +83,10 @@ for i in 1 2 4; do
 done
 # The chain service: the zone's history (imported roots, published burns), the session's seed (the bridge seed the module
 # opens with), the LEZ role wallet behind its approval step; with --user it holds no Ethereum key. Its log names the
-# user's keys: it stays in the work directory.
+# user's keys: it stays in the work directory. FERRATA_RPC_PACE_MS=0 (here and in Basecamp): the zone's reads go to this
+# run's own sequencer, not to a shared endpoint, so they are not paced (cli/src/lez.rs rpc_pace).
 mkdir -p "$W/chain-inbox"
-"$SEQNET_CHAIN" --listen "127.0.0.1:$CHAIN_PORT" --eth-rpc "$RPC" --chain-id "$CHAIN" --vault "$VAULT" --from-block "$FROM" \
+FERRATA_RPC_PACE_MS=0 "$SEQNET_CHAIN" --listen "127.0.0.1:$CHAIN_PORT" --eth-rpc "$RPC" --chain-id "$CHAIN" --vault "$VAULT" --from-block "$FROM" \
   --user "$DEPOSITOR" --sequencer "$SEQ" --seed "$U/seed.txt" --lez-wallet "$U/lez-wallet" --lez-password-file "$U/lez.pass" \
   --bridge-account "$BRIDGE" --bridge-program "$B/ferrata_bridge.bin" --relayer-bin "$B/ferrata-relayer" --relayer "$RELAYER" \
   --relayer-state "$W/chain-relayer" --relayer-inbox "$W/chain-inbox" --mock "$MOCK" --prover "$DEPLOYER" \
@@ -129,7 +130,7 @@ CORE1="keystore_module signer_manager_module eth_rpc_module fee_module tx_sender
 # basecamp N HOME OUT TEST [VAR=VALUE...]: one headless Basecamp (its own user directory: the launcher's mktemp in TMPDIR).
 basecamp() {
   local n="$1" home="$2" out="$3" t="$4"; shift 4
-  ( cd "$HERE" && env -u RISC0_DEV_MODE RISC0_SERVER_PATH="$R0VM_MOD" PATH="$(dirname "$R0VM"):$PATH" RAYON_NUM_THREADS=5 \
+  ( cd "$HERE" && env -u RISC0_DEV_MODE RISC0_SERVER_PATH="$R0VM_MOD" PATH="$(dirname "$R0VM"):$PATH" RAYON_NUM_THREADS=5 FERRATA_RPC_PACE_MS=0 \
       TMPDIR="$LT" HOME="$home" QML_INSPECTOR_PORT="$INSPECTOR_PORT" LOGOS_TEST_TIMEOUT="${BC041_TEST_TIMEOUT:-36000}" \
       FERRATA_DEPLOYMENTS="$CHAIN:$VAULT" BASECAMP_OUT="$out" BC041_ENV="$W/bc041.env" BC041_OPS="bash $HERE/ops.sh" \
       BC041_RELAYER_CFG="$RELAYER_CFG" "$@" \
