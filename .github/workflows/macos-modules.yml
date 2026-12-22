@@ -28,6 +28,11 @@ concurrency:
 permissions:
   contents: read
 
+# vault/foundry.toml keeps forge offline; a fresh runner has no solc 0.8.26 yet, so forge may fetch that one compiler (as
+# in ci.yml): the devnets of the bridge, monitor and relayer modules build the vault themselves.
+env:
+  FOUNDRY_OFFLINE: "false"
+
 jobs:
   at-work:
     name: at-work (${{ matrix.group }})
