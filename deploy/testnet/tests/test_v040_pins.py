@@ -393,7 +393,7 @@ class Gates(Temporary):
         shutil.copytree(ROOT / "scripts/verifylib", t / "scripts/verifylib")   # rule-b-accepted re-checks the record
         for rel in ("lez/results/v0.4.0/ids-v0.4.0.tsv",
                     "checkpoint/results/lez-0-4-0/box1/r0bf-ids.jsonl",
-                    "docs/port-v0.4.0/image-ids/desktop-checkpoint-e2bf4168/ids.tsv",
+                    "docs/port-v0.4.0/image-ids/laptop-checkpoint-110637f6/ids.tsv",
                     "docs/image-ids.md", "deploy/testnet/deploy.sh",
                     "deploy/testnet/deploy-programs.sh", "lez/testnet04/day1.sh", "deploy/testnet/host/bin/ferrata-gasdrop-setup"):
             (t / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -437,7 +437,7 @@ class Gates(Temporary):
                   "evmChainId": 11155111, "vault": vault.lower(), "attestationRootId": "0x" + "44" * 32,
                   "salt": "0x" + "55" * 32}
         ck = {row.split("\t")[1]: row.split("\t")[2] for row in
-              (ROOT / "docs/port-v0.4.0/image-ids/desktop-checkpoint-e2bf4168/ids.tsv").read_text().splitlines()[1:]}
+              (ROOT / "docs/port-v0.4.0/image-ids/laptop-checkpoint-110637f6/ids.tsv").read_text().splitlines()[1:]}
         rec = t / "vault/results/fork-rehearsal-v040-f1"
         rec.mkdir(parents=True)
         good = {

@@ -220,7 +220,7 @@ class Fixture(unittest.TestCase):
     def test_the_programs_are_the_kept_post_f1_ones(self):
         self.assertEqual(FIXTURE_JSON["imageId"], core["IDS_31"]["checkpoint_b_lez040"])
         self.assertEqual(FIXTURE_JSON["releaseImageId"], core["IDS_31"]["release"])
-        ck = [row.split("\t") for row in (ROOT / "docs/port-v0.4.0/image-ids/desktop-checkpoint-e2bf4168/ids.tsv")
+        ck = [row.split("\t") for row in (ROOT / "docs/port-v0.4.0/image-ids/laptop-checkpoint-110637f6/ids.tsv")
               .read_text().splitlines()[1:]]
         ids = {row[1]: row[2] for row in ck}
         self.assertEqual(FIXTURE_JSON["imageId"], ids["checkpoint_b_lez040"])
