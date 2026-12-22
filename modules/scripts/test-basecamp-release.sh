@@ -66,16 +66,20 @@ rm "$work/other-key-sig/linux-amd64/a-0.1.0.lgx.sig"
 ssh-keygen -Y sign -q -f "$work/other/ferrata-release" -n file "$work/other-key-sig/linux-amd64/a-0.1.0.lgx"
 expect other-key-sig fail
 
+# The package is random bytes: the byte written must not be the one there (once in 256 runs an 'x' changed nothing).
 make_release "$work/changed-package" "$work/key"
-printf 'x' | dd of="$work/changed-package/linux-amd64/a-0.1.0.lgx" bs=1 seek=100 conv=notrunc 2> /dev/null
+f=$work/changed-package/linux-amd64/a-0.1.0.lgx
+if [ "$(od -An -tx1 -j100 -N1 "$f" | tr -d ' ')" = 78 ]; then new=y; else new=x; fi
+printf '%s' "$new" | dd of="$f" bs=1 seek=100 conv=notrunc 2> /dev/null
 expect changed-package fail
 
 make_release "$work/missing-package" "$work/key"; rm "$work/missing-package/darwin-arm64/b-0.1.0.lgx"; expect missing-package fail
 
 make_release "$work/sums-other-key" "$work/key"; resign_sums "$work/sums-other-key" "$work/other"; expect sums-other-key fail
 
+# Each line's first hex digit changed: to 0, or to 1 where it is 0 (once in 256 runs both were 0 and nothing changed).
 make_release "$work/sums-edited" "$work/key"
-sed 's/^\(.\)/0/' "$work/sums-edited/SHA256SUMS" > "$work/sums-edited/S" && mv "$work/sums-edited/S" "$work/sums-edited/SHA256SUMS"
+sed -e 's/^0/1/' -e t -e 's/^./0/' "$work/sums-edited/SHA256SUMS" > "$work/sums-edited/S" && mv "$work/sums-edited/S" "$work/sums-edited/SHA256SUMS"
 expect sums-edited fail
 
 make_release "$work/empty-sums" "$work/key"; : > "$work/empty-sums/SHA256SUMS"; resign_sums "$work/empty-sums" "$work/key"
