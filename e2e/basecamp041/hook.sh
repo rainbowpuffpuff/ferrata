@@ -133,7 +133,7 @@ basecamp() {
       TMPDIR="$LT" HOME="$home" QML_INSPECTOR_PORT="$INSPECTOR_PORT" LOGOS_TEST_TIMEOUT="${BC041_TEST_TIMEOUT:-36000}" \
       FERRATA_DEPLOYMENTS="$CHAIN:$VAULT" BASECAMP_OUT="$out" BC041_ENV="$W/bc041.env" BC041_OPS="bash $HERE/ops.sh" \
       BC041_RELAYER_CFG="$RELAYER_CFG" "$@" \
-      "$BC_DEV/bin/logos-basecamp-dev" --module "$BC_UI" --modules-dir "$BC_ROOT" --width 1440 --height 1000 --test "$HERE/$t" ) > "$out/basecamp-run.log" 2>&1
+      "$BC_DEV/bin/logos-basecamp-dev" --module "$BC_UI" --modules-dir "$BC_ROOT" --width 1440 --height 1300 --test "$HERE/$t" ) > "$out/basecamp-run.log" 2>&1
 }
 say "Basecamp: $(readlink -f "$BC_DEV" | cut -c1-80); the round trip in it (inspector port $INSPECTOR_PORT)"
 t0=$(date +%s)

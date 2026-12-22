@@ -62,7 +62,22 @@ async function load(app, name) {
 const get = (app, expr) => evalIn(app, V, expr);
 const getJson = async (app, expr) => JSON.parse(await get(app, `JSON.stringify(${expr})`));
 async function idle(app) { await waitFor(app, async () => { const b = await get(app, "busy"); if (b !== 0) throw new Error(`busy ${b}`); }, 1800000, "the view's calls to finish"); }
-async function click(app, name) { await sleep(100); if ((await evalIn(app, name, "visible && enabled")) !== true) throw new Error(`${name} is not visible and enabled`); await clickName(app, name); }
+// The view's page scrolls (its Flickable page.flick): an item is brought into the visible part before it is clicked,
+// as a person scrolls to it (the inspector clicks at the item's centre in the window).
+async function reveal(app, name) {
+  const r = await evalIn(app, name, `(function () {
+    var f = null, p = parent;
+    while (p) { if (p.objectName === "page.flick") { f = p; break; } p = p.parent; }
+    if (!f) return "not in the page";
+    var q = mapToItem(f.contentItem, 0, 0);
+    if (q.y >= f.contentY + 8 && q.y + height <= f.contentY + f.height - 8) return "shown";
+    f.contentY = Math.max(0, Math.min(q.y - f.height / 3, f.contentHeight - f.height));
+    return "scrolled to " + Math.round(f.contentY);
+  })()`);
+  if (r !== "shown" && r !== "not in the page") { log({ reveal: name, r }); await sleep(300); }
+}
+async function toTop(app) { await get(app, "(function () { page.contentY = 0; return true; })()"); await sleep(200); }
+async function click(app, name) { await sleep(100); if ((await evalIn(app, name, "visible && enabled")) !== true) throw new Error(`${name} is not visible and enabled`); await reveal(app, name); await clickName(app, name); }
 async function tab(app, name) { await click(app, `tab.${name}`); await sleep(250); }
 async function picture(app, name) { await idle(app); await sleep(300); await shot(app, name); }
 async function callModule(app, module, method, args) {

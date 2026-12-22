@@ -121,10 +121,26 @@ const getJson = async (app, expr) => JSON.parse(await get(app, `JSON.stringify($
 async function idle(app, ms = WAIT) {
   await waitFor(app, async () => { const b = await get(app, "busy"); if (b !== 0) throw new Error(`busy ${b}`); }, ms, "the view's calls to finish");
 }
+// The view's page scrolls (its Flickable page.flick): an item is brought into the visible part before it is clicked,
+// as a person scrolls to it (the inspector clicks at the item's centre in the window).
+async function reveal(app, name) {
+  const r = await evalIn(app, name, `(function () {
+    var f = null, p = parent;
+    while (p) { if (p.objectName === "page.flick") { f = p; break; } p = p.parent; }
+    if (!f) return "not in the page";
+    var q = mapToItem(f.contentItem, 0, 0);
+    if (q.y >= f.contentY + 8 && q.y + height <= f.contentY + f.height - 8) return "shown";
+    f.contentY = Math.max(0, Math.min(q.y - f.height / 3, f.contentHeight - f.height));
+    return "scrolled to " + Math.round(f.contentY);
+  })()`);
+  if (r !== "shown" && r !== "not in the page") { log({ reveal: name, r }); await sleep(300); }
+}
+async function toTop(app) { await get(app, "(function () { page.contentY = 0; return true; })()"); await sleep(200); }
 async function click(app, name) {
   await sleep(100);
   const vis = await evalIn(app, name, "visible && enabled");
   if (vis !== true) throw new Error(`${name} is not visible and enabled`);
+  await reveal(app, name);
   await clickName(app, name);
 }
 async function tab(app, name) { await click(app, `tab.${name}`); await sleep(250); }
@@ -352,6 +368,7 @@ step("connect: the account and both sides' balances", async (app) => {
   const j = chain("connected");
   check(hex(info.user.depositor) === hex(j.eth.user), "the account the view shows is the chain's depositor");
   check(String(info.user.eth_balance_wei) === String(j.eth.user_balance_wei), `the Ethereum balance the view shows equals anvil's (${j.eth.user_balance_wei} wei)`);
+  await toTop(app);
   await picture(app, "b06-connected-account-and-balances");
 });
 
@@ -667,6 +684,7 @@ step("the release: proven here, handed to ferrata_relayer_module, its send appro
   check(st.replay.reverted && st.replay.nullifier_already_used, `the same release again reverts with NullifierAlreadyUsed() (${st.replay.selector})`);
   await click(app, "header.refresh");
   await idle(app);
+  await toTop(app);
   await picture(app, "b36-released-to-the-fresh-address");
 });
 
