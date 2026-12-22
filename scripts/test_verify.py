@@ -393,8 +393,8 @@ class EvidenceRows(TamperCase):
         """Row 274 renumbered away; RFP-022 F.7 no longer citing row 273: each fails."""
         t = walkable(overlay({"docs/EVIDENCE.md": sub("| 274 | ", "| 299 | ")}))
         self.assertFails("evidence-rows-integ", t, "EVIDENCE row 274: not found")
-        t = walkable(overlay({"docs/requirements-status.md": sub("250, 266, 273, 279, 280, 336; `vault/test/real/ZoneBridgeRc3Multi.t.sol`",
-                                                                 "250, 266, 279, 280, 336; `vault/test/real/ZoneBridgeRc3Multi.t.sol`")}))
+        t = walkable(overlay({"docs/requirements-status.md": sub("250, 266, 273, 279, 280, 336, 352; `vault/test/real/ZoneBridgeRc3Multi.t.sol`",
+                                                                 "250, 266, 279, 280, 336, 352; `vault/test/real/ZoneBridgeRc3Multi.t.sol`")}))
         self.assertFails("evidence-rows-integ", t, "does not cite row 273")
 
     def test_review_round_2_figures(self):
