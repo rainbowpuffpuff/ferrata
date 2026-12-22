@@ -1,0 +1,25 @@
+# volume, wallet U (lane A, run022's user). NAME GATE KIND ARGS (bin/q.sh)
+U-b01	-	burn	ETH 0.001 burn-01 drop
+U-b02	-	burn	ETH 0.001 burn-02 drop
+U-shield	gate:fund-U	shield	106000000
+U-b03	-	burn	ETH 0.001 burn-03 drop
+U-b04	done:U-shield	burn	ETH 0.001 burn-04 own
+U-b05	done:U-shield	burn	ETH 0.001 burn-05 own
+U-b06	done:U-shield	burn	ETH 0.001 burn-06 own
+U-b08	done:U-shield	burn	TUSD 100 burn-08 own
+U-b13	done:U-shield	burn	ETH 0.001 burn-13 own
+U-shield2	gate:fund-U2	shield	30000000
+U-c06	gate:import,done:U-shield	claim	6
+U-b10	done:U-c06	burn	TUSD 100 burn-10 own
+U-c10	gate:import,done:U-shield	claim	10
+U-b11	done:U-c10	burn	TUSD 100 burn-11 own
+U-c14	gate:import,done:U-shield	claim	14
+U-b12	done:U-c14	burn	TUSD 100 burn-12 own
+U-c17	gate:import,done:U-shield	claim	17
+U-b07	done:U-c17	burn	TUSD 100 burn-07 own
+U-c02	gate:import,done:U-shield	claim	2
+U-b18	done:U-c02	burn	ETH 0.001 burn-18 own
+U-c07	gate:import,done:U-b18,done:U-shield2,done:R-b17	claim	7
+U-c12	gate:import,done:U-b18,done:U-shield2,done:R-b17	claim	12
+U-c15	gate:import,done:U-b18,done:U-shield2,done:R-b17	claim	15
+U-c19	gate:import,done:U-b18,done:U-shield2,done:R-b17	claim	19

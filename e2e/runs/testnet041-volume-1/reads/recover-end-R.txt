@@ -1,0 +1,20 @@
+vault 0x1f4ee38Caec1e59427137EE36d47540Cb8BE7112: 20 deposits at block 12390805, root 0x6992c046fbb8b290236c358ab750f4b27f368985a824571962ea6f9ff5de42d9 (equal to depositRoot: checked)
+  leaf      3  j    0  100 TUSD (100000000 base units, 6 decimals)  to private /0  N 0xaa850d279074372f  claimed
+  leaf      4  j    1  0.001 ETH (1000000000000000 base units, 18 decimals)  to private /0  N 0x8fd7721506fa241d  claimed
+  leaf      5  j    2  100 TUSD (100000000 base units, 6 decimals)  to private /0  N 0x40b5034021b3d045  claimed
+  leaf      8  j    3  0.001 ETH (1000000000000000 base units, 18 decimals)  to private /0  N 0x651fa6033b7f09c9  claimed
+  leaf      9  j    4  100 TUSD (100000000 base units, 6 decimals)  to private /0  N 0x21bc5a3cd4c1ad4d  claimed
+  leaf     11  j    5  0.001 ETH (1000000000000000 base units, 18 decimals)  to private /0  N 0x57c59ba48f1beccb  claimed
+  leaf     13  j    6  100 TUSD (100000000 base units, 6 decimals)  to private /0  N 0x1c83cd10431fdc2f  claimed
+  leaf     16  j    7  0.001 ETH (1000000000000000 base units, 18 decimals)  to private /0  N 0xdae0235bf6baf931  claimed
+  leaf     18  j    8  100 TUSD (100000000 base units, 6 decimals)  to private /0  N 0xb5edf865a961e472  claimed
+burns of this seed: 6 (next burn counter 7)
+  i    0  burn      1  0.001 ETH (1000000000000000 base units, 18 decimals)  to 0xF85F6B96b760c214d09977D0d88DCBd1d8df2e75  released
+  i    2  burn      2  0.001 ETH (1000000000000000 base units, 18 decimals)  to 0x2158dFdF841B4FFfb90Cc55B54b3796ad70A39b8  not released
+  i    3  burn     12  100 TUSD (100000000 base units, 6 decimals)  to 0x104f89395A9ED7aF52139b18025B11315B49ABd9  not released
+  i    4  burn     14  100 TUSD (100000000 base units, 6 decimals)  to 0x78f408555595B01CBDd9fa1fa7F58DaF1C700bdF  not released
+  i    5  burn     16  100 TUSD (100000000 base units, 6 decimals)  to 0xED103F014CE7177246549dA2110Dea5684A3641b  not released
+  i    6  burn     18  100 TUSD (100000000 base units, 6 decimals)  to 0x0565029A752577546f7b657b42Bc9664F61bBB53  not released
+  holding  private /0  0.004 ETH (4000000000000000 base units, 18 decimals)
+  holding  private /0  100 TUSD (100000000 base units, 6 decimals)
+recovered: 0 unclaimed deposits, 5 unreleased burns, 2 holdings

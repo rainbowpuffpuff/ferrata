@@ -1,0 +1,317 @@
+{
+ "checked_utc": "2026-12-22T16:44:22Z",
+ "records": [
+  "e2e/runs/testnet041-volume-1",
+  "e2e/runs/testnet041-bridge-1"
+ ],
+ "endpoints": {
+  "lez": "https://testnet.lez.logos.co",
+  "sepolia": [
+   "https://rpc.sepolia.ethpandaops.io",
+   "https://ethereum-sepolia-rpc.publicnode.com",
+   "https://eth-sepolia.api.onfinality.io/public"
+  ],
+  "beacon": [
+   "https://lodestar-sepolia.chainsafe.io",
+   "https://ethereum-sepolia-beacon-api.publicnode.com",
+   "https://beacon.sepolia.ethpandaops.io"
+  ],
+  "explorer": "https://testnet.blockchain.logos.co/web/explorer/api/v1"
+ },
+ "requests": {
+  "testnet.lez.logos.co": 102,
+  "rpc.sepolia.ethpandaops.io": 114,
+  "ethereum-sepolia-rpc.publicnode.com": 21,
+  "eth-sepolia.api.onfinality.io": 1,
+  "testnet.blockchain.logos.co": 9
+ },
+ "bytes": {
+  "testnet.lez.logos.co": 38605484,
+  "rpc.sepolia.ethpandaops.io": 340953,
+  "ethereum-sepolia-rpc.publicnode.com": 63906,
+  "eth-sepolia.api.onfinality.io": 44,
+  "testnet.blockchain.logos.co": 13193050
+ },
+ "lez_range_halvings": [
+  [
+   26419,
+   26668,
+   "getBlockRange: Response is too big"
+  ]
+ ],
+ "results": [
+  {
+   "id": "network",
+   "title": "The endpoint is the public LEZ v0.4.1 testnet: its zone, channel and privacy circuit",
+   "family": "public",
+   "rows": [
+    "RFP-021 F.7",
+    "RFP-021 S.1",
+    "RFP-022 S.1"
+   ],
+   "status": "PASS",
+   "seconds": 1.6,
+   "lines": [
+    "zone 52a0e23142834d7fd34215a14622015982d3c0b2e5c0252a74addf9bb6671bcb, channel 0404040404040404040404040404040404040404040404040404040404040404, status {\"state\": \"online\", \"height\": 26668, \"isOurTurn\": false}",
+    "privacy circuit d56f31b3e58d05db\u2026 (LEZ v0.4.1's is d56f31b3e58d05db\u2026)"
+   ]
+  },
+  {
+   "id": "bridge-program",
+   "title": "The bridge program: header immutable, image id = the v0.4.1 row, the bytes on chain = the reproducible binary",
+   "family": "bridge-program",
+   "rows": [
+    "RFP-022 Sec.8",
+    "RFP-022 S.1"
+   ],
+   "status": "PASS",
+   "seconds": 4.4,
+   "lines": [
+    "bridge program at 4673TYrrsTfpSNBc7itUgcQoNR6eobosAh2tRraEecpg: header image b6cafbf73b35965c3ff2af9a285db1e060c11a91858d785ccb56b2ab11d76c3c, immutable True, first segment 9AsAwoQNUgZnL6Wv1wuYR5EjejESM2SNwJzqnHzWmsWC",
+    "7 segments read back: the user ELF, 613,828 bytes, sha256 44d708ff821d6e424f250a7ce034dcca4ef6da49aecc6c6102d19562fedcd4cf",
+    "= the v0.4.1 row's user ELF (elf_sha256 44d708ff821d6e42\u2026); the header's image id is the loader's own computation from these bytes and RISC Zero's v1compat kernel (LEZ lee/program_loader/src/lib.rs:352, 390)",
+    "r0vm --id of the chain's ELF with the v1compat kernel of ferrata_bridge.bin: b6cafbf73b35965c3ff2af9a285db1e060c11a91858d785ccb56b2ab11d76c3c (equal to the header's and the row's)"
+   ]
+  },
+  {
+   "id": "recorded-txs",
+   "title": "Every recorded LEZ transaction is in a block, at the recorded block, with the recorded outcome and signers",
+   "family": "updates",
+   "rows": [
+    "RFP-021 F.1",
+    "RFP-021 F.2",
+    "RFP-021 F.11",
+    "RFP-021 P.3"
+   ],
+   "status": "PASS",
+   "seconds": 6.2,
+   "lines": [
+    "43 recorded LEZ transactions read again from the chain, each at its recorded block with its outcome and signers",
+    "bridge-import/00: d9ce98986201ac95\u2026 block 26549 #0 applied; exec gas 439,258, storage gas 6,791, fee 3,568,392  bridge ImportRoot n=20: deposit root 0x6992c046 under header(5a4db249,",
+    "queue-R-b14/00: 0586f17ed2908991\u2026 block 26563 #0 applied; exec gas 514,713, storage gas 237,954, fee 6,021,336  R-b14 (R): burn TUSD 100 burn-14 own",
+    "queue-R-b15/00: 87aaa858cf91b096\u2026 block 26576 #0 applied; exec gas 514,713, storage gas 237,954, fee 6,021,336  R-b15 (R): burn TUSD 100 burn-15 own",
+    "queue-R-b16/00: ba2f656fc71b54b9\u2026 block 26596 #0 applied; exec gas 514,713, storage gas 237,954, fee 6,021,336  R-b16 (R): burn TUSD 100 burn-16 own",
+    "queue-R-b17/00: 2fba36faf0cbdb30\u2026 block 26621 #0 applied; exec gas 514,713, storage gas 237,954, fee 6,021,336  R-b17 (R): burn TUSD 100 burn-17 own",
+    "queue-R-c03/00: 9c5a2fccc9c14fe6\u2026 block 26556 #0 applied; exec gas 561,167, storage gas 238,481, fee 6,397,184  R-c03 (R): claim 3",
+    "queue-R-c04/00: af76b59b4ce15370\u2026 block 26649 #0 applied; exec gas 563,053, storage gas 238,416, fee 6,411,752  R-c04 (R): claim 4",
+    "queue-R-c05/00: cdcb5a0e704e0110\u2026 block 26569 #0 applied; exec gas 561,167, storage gas 238,416, fee 6,396,664  R-c05 (R): claim 5",
+    "queue-R-c08/00: c1622f8f58a5af92\u2026 block 26651 #0 applied; exec gas 563,053, storage gas 238,416, fee 6,411,752  R-c08 (R): claim 8",
+    "queue-R-c09/00: a17b8e4ddde9a2cd\u2026 block 26589 #0 applied; exec gas 561,167, storage gas 238,416, fee 6,396,664  R-c09 (R): claim 9",
+    "queue-R-c11/00: 8d8280e12ee0d891\u2026 block 26653 #0 applied; exec gas 563,053, storage gas 238,416, fee 6,411,752  R-c11 (R): claim 11",
+    "queue-R-c13/00: 48051fc7d73d8fbc\u2026 block 26609 #0 applied; exec gas 561,167, storage gas 238,416, fee 6,396,664  R-c13 (R): claim 13",
+    "queue-R-c16/00: a83cfdcab1625357\u2026 block 26655 #0 applied; exec gas 563,053, storage gas 238,416, fee 6,411,752  R-c16 (R): claim 16",
+    "queue-R-c18/00: 45c0a1c7a07fffb5\u2026 block 26647 #0 applied; exec gas 562,639, storage gas 238,416, fee 6,408,440  R-c18 (R): claim 18",
+    "queue-R-p09/00: 37685cf31b6d1077\u2026 block 26419 #1 applied; exec gas 161,004, storage gas 950, fee 1,295,632  R-p09 (R): pburn ETH 0.001 burn-09",
+    "queue-R-shield/00: 8adc25d24071ef68\u2026 block 26431 #1 applied; exec gas 409,764, storage gas 235,661, fee 5,163,400  R-shield (R): shield 100000000",
+    "queue-U-b01/00: b74934cae5c55288\u2026 block 26426 #0 applied; exec gas 514,852, storage gas 237,954, fee 6,022,448  U-b01 (U): burn ETH 0.001 burn-01 drop",
+    "queue-U-b02/00: c06df9d24b0239f7\u2026 block 26442 #2 applied; exec gas 514,852, storage gas 237,954, fee 6,022,448  U-b02 (U): burn ETH 0.001 burn-02 drop",
+    "queue-U-b03/00: feb905594bea1269\u2026 block 26461 #1 applied; exec gas 514,852, storage gas 237,954, fee 6,022,448  U-b03 (U): burn ETH 0.001 burn-03 drop",
+    "queue-U-b04/00: 6f91424177f327fa\u2026 block 26470 #1 applied; exec gas 514,852, storage gas 237,954, fee 6,022,448  U-b04 (U): burn ETH 0.001 burn-04 own",
+    "queue-U-b05/00: 4a52d92ed308d125\u2026 block 26475 #0 applied; exec gas 514,852, storage gas 237,954, fee 6,022,448  U-b05 (U): burn ETH 0.001 burn-05 own",
+    "queue-U-b06/00: 19b73f2982b419cd\u2026 block 26483 #0 applied; exec gas 514,852, storage gas 237,954, fee 6,022,448  U-b06 (U): burn ETH 0.001 burn-06 own",
+    "queue-U-b07/00: edcd4a6e7303e7a6\u2026 block 26614 #0 applied; exec gas 514,713, storage gas 237,954, fee 6,021,336  U-b07 (U): burn TUSD 100 burn-07 own",
+    "queue-U-b08/00: 13bf5a574fc0bb1f\u2026 block 26488 #0 applied; exec gas 514,713, storage gas 237,954, fee 6,021,336  U-b08 (U): burn TUSD 100 burn-08 own",
+    "queue-U-b10/00: 7af5d757bcf776e2\u2026 block 26560 #0 applied; exec gas 514,713, storage gas 237,954, fee 6,021,336  U-b10 (U): burn TUSD 100 burn-10 own",
+    "queue-U-b11/00: c2090c1f58ba4845\u2026 block 26574 #0 applied; exec gas 514,713, storage gas 237,954, fee 6,021,336  U-b11 (U): burn TUSD 100 burn-11 own",
+    "queue-U-b12/00: e4c89f31dcde15c8\u2026 block 26593 #0 applied; exec gas 514,713, storage gas 237,954, fee 6,021,336  U-b12 (U): burn TUSD 100 burn-12 own",
+    "queue-U-b13/00: 7f4206e294103289\u2026 block 26496 #0 applied; exec gas 514,852, storage gas 237,954, fee 6,022,448  U-b13 (U): burn ETH 0.001 burn-13 own",
+    "queue-U-b18/00: e43668b9ec3e15b8\u2026 block 26636 #1 applied; exec gas 514,852, storage gas 237,954, fee 6,022,448  U-b18 (U): burn ETH 0.001 burn-18 own",
+    "queue-U-c02/00: a66c61000329d74f\u2026 block 26628 #0 applied; exec gas 561,852, storage gas 238,416, fee 6,402,144  U-c02 (U): claim 2",
+    "queue-U-c06/00: ea5e6b95fe873cc5\u2026 block 26554 #0 applied; exec gas 556,591, storage gas 238,481, fee 6,360,576  U-c06 (U): claim 6",
+    "queue-U-c07/00: 51b27b52511466f6\u2026 block 26641 #1 applied; exec gas 563,053, storage gas 238,416, fee 6,411,752  U-c07 (U): claim 7",
+    "queue-U-c10/00: 2daad87de40b5855\u2026 block 26566 #0 applied; exec gas 561,167, storage gas 238,416, fee 6,396,664  U-c10 (U): claim 10",
+    "queue-U-c12/00: fbb575e43b78d697\u2026 block 26648 #0 applied; exec gas 563,053, storage gas 238,416, fee 6,411,752  U-c12 (U): claim 12",
+    "queue-U-c14/00: 509e8490948f08a5\u2026 block 26580 #0 applied; exec gas 561,167, storage gas 238,416, fee 6,396,664  U-c14 (U): claim 14",
+    "queue-U-c15/00: 699aaf404d96bd6d\u2026 block 26650 #1 applied; exec gas 563,053, storage gas 238,416, fee 6,411,752  U-c15 (U): claim 15",
+    "queue-U-c17/00: 442005c23d93d4e6\u2026 block 26603 #0 applied; exec gas 561,167, storage gas 238,416, fee 6,396,664  U-c17 (U): claim 17",
+    "queue-U-c19/00: 0266790807ea73a8\u2026 block 26652 #0 applied; exec gas 563,053, storage gas 238,416, fee 6,411,752  U-c19 (U): claim 19",
+    "queue-U-shield/00: 1a555e1b2ecd7619\u2026 block 26453 #0 applied; exec gas 409,764, storage gas 237,897, fee 5,181,288  U-shield (U): shield 106000000",
+    "queue-U-shield2/00: f54c68537e3dea53\u2026 block 26501 #0 applied; exec gas 409,764, storage gas 237,864, fee 5,181,024  U-shield2 (U): shield 30000000",
+    "transfer-F1/00: 3e3e99076312703a\u2026 block 26419 #2 applied; exec gas 0, storage gas 588, fee 4,704  F1: 120,000,000 native LEZ, payer-022 to U's public /0 (with its initi",
+    "transfer-F2/00: bdf1a4bb0c39ee3e\u2026 block 26421 #0 applied; exec gas 0, storage gas 554, fee 4,432  F2: 70,000,000 native LEZ, payer-022 to R's public /0",
+    "transfer-F3/00: 3a14fcb9da0e9bbb\u2026 block 26457 #0 applied; exec gas 0, storage gas 554, fee 4,432  F3: 30,000,000 native LEZ, payer-022 to U's public /0 (top-up)"
+   ]
+  },
+  {
+   "id": "vault",
+   "title": "The vault: code, immutables, lezConfigId recomputed (fork digest, bridge, image), rule (A), deltaFloor, release program, verifier 3.1.0",
+   "family": "vault",
+   "rows": [
+    "RFP-022 Sec.8",
+    "RFP-022 F.15",
+    "RFP-022 Sec.2",
+    "RFP-022 R.8"
+   ],
+   "status": "PASS",
+   "seconds": 12.6,
+   "lines": [
+    "vault 0x1f4ee38caec1e59427137ee36d47540cb8be7112: 24,490 bytes of code, keccak f211b05f4ad11450\u2026 (equal at 2 endpoints)",
+    "immutables: lezConfigId 0x1df9bec0cae60359, checkpointImageId 0x250c31cea8db607a, releaseImageId 0xf279af414a8beef1, genesisState 0x3fea0750830dc163, deltaFloor 39660, mode 0, verifier 0x0000000000000000, nMin 4, tMin 3, turnSeconds 900, minReleaseDelay 0, feeRecipient 0x0000000000000000",
+    "lezConfigId recomputed (fork digest c0ec1cf20907\u2026, channel 04\u202604, bridge 4673TYrrsT\u2026, image b6cafbf73b35\u2026, chain 11155111, the vault, attestation root 0x8f891d1259\u2026, salt): equal",
+    "attestation instance not in this record: attestationRootId not bound to it",
+    "verifier: RISC Zero Groth16 3.1.0 at 0x119e2a7f1a1be7656ae07d86e6423c74618bafa3 (selector 0xe71e6620, code hash as pinned in vault/script/params/verifier-31.json) behind its emergency stop 0xb92327a72e1f76cda3016e3eeffd95cad0b8528a (no owner, not tripped)"
+   ]
+  },
+  {
+   "id": "deposits",
+   "title": "The deposits: Sepolia transactions to the vault, each succeeded",
+   "family": "deposits",
+   "rows": [
+    "RFP-022 F.1",
+    "RFP-022 F.2"
+   ],
+   "status": "PASS",
+   "seconds": 46.0,
+   "lines": [
+    "deposit 0xd44eeb1fe5e3127a\u2026 block 12389292: status 1; Deposit leaf 2, token 0x0000000000000000000000000000000000000000, amount 1000000000000000 units, commitment 0x5dd77929b00795d9\u2026",
+    "deposit 0x666afad21ad27b01\u2026 block 12389300: status 1; Deposit leaf 6, token 0xd2aa6232a1c5ff2ef7543785f0f363257e11e02f, amount 100000000 units, commitment 0x93e5980163a24166\u2026",
+    "deposit 0x2859fdfdec3d41de\u2026 block 12389301: status 1; Deposit leaf 7, token 0x0000000000000000000000000000000000000000, amount 1000000000000000 units, commitment 0x22be3638b2e9d806\u2026",
+    "deposit 0xe3df7549e65d177d\u2026 block 12389304: status 1; Deposit leaf 10, token 0xd2aa6232a1c5ff2ef7543785f0f363257e11e02f, amount 100000000 units, commitment 0xc813732601ffbb27\u2026",
+    "deposit 0xc2df36d7272c531e\u2026 block 12389305: status 1; Deposit leaf 12, token 0x0000000000000000000000000000000000000000, amount 1000000000000000 units, commitment 0x9c3a27e5c7285e46\u2026",
+    "deposit 0xe269824e6ead5c9e\u2026 block 12389307: status 1; Deposit leaf 14, token 0xd2aa6232a1c5ff2ef7543785f0f363257e11e02f, amount 100000000 units, commitment 0x21fa59d64454574d\u2026",
+    "deposit 0x19eedf620a3131e5\u2026 block 12389308: status 1; Deposit leaf 15, token 0x0000000000000000000000000000000000000000, amount 1000000000000000 units, commitment 0x67a8b51599896bb1\u2026",
+    "deposit 0xf037de3270051cd1\u2026 block 12389310: status 1; Deposit leaf 17, token 0xd2aa6232a1c5ff2ef7543785f0f363257e11e02f, amount 100000000 units, commitment 0x3874c0e0485cc08a\u2026",
+    "deposit 0x60a342e4fdd1ec6d\u2026 block 12389311: status 1; Deposit leaf 19, token 0x0000000000000000000000000000000000000000, amount 1000000000000000 units, commitment 0x8c38856251af0891\u2026",
+    "deposit 0x0ae19a5254d9a496\u2026 block 12389295: status 1; Deposit leaf 3, token 0xd2aa6232a1c5ff2ef7543785f0f363257e11e02f, amount 100000000 units, commitment 0x975238f471f5e804\u2026",
+    "deposit 0x3ec0f6af8da5db31\u2026 block 12389297: status 1; Deposit leaf 4, token 0x0000000000000000000000000000000000000000, amount 1000000000000000 units, commitment 0x2b2c783238910d63\u2026",
+    "deposit 0x8a2ad26970541d69\u2026 block 12389300: status 1; Deposit leaf 5, token 0xd2aa6232a1c5ff2ef7543785f0f363257e11e02f, amount 100000000 units, commitment 0x4bd75e70e6071e4d\u2026",
+    "deposit 0xef152415d427a139\u2026 block 12389301: status 1; Deposit leaf 8, token 0x0000000000000000000000000000000000000000, amount 1000000000000000 units, commitment 0x41a4567bcfe28ddc\u2026",
+    "deposit 0x1c1d1061ce76995a\u2026 block 12389304: status 1; Deposit leaf 9, token 0xd2aa6232a1c5ff2ef7543785f0f363257e11e02f, amount 100000000 units, commitment 0xb690d97b5952fa9e\u2026",
+    "deposit 0xd5ce4ebeddb66619\u2026 block 12389305: status 1; Deposit leaf 11, token 0x0000000000000000000000000000000000000000, amount 1000000000000000 units, commitment 0x01fcf6bdadf70cea\u2026",
+    "deposit 0xfc7be4290b84210d\u2026 block 12389307: status 1; Deposit leaf 13, token 0xd2aa6232a1c5ff2ef7543785f0f363257e11e02f, amount 100000000 units, commitment 0x6ba3989594618b50\u2026",
+    "deposit 0x7e814550345c5629\u2026 block 12389308: status 1; Deposit leaf 16, token 0x0000000000000000000000000000000000000000, amount 1000000000000000 units, commitment 0x47f325e25f06ea49\u2026",
+    "deposit 0x2953a33d6ce65a3d\u2026 block 12389310: status 1; Deposit leaf 18, token 0xd2aa6232a1c5ff2ef7543785f0f363257e11e02f, amount 100000000 units, commitment 0x68a9c7c7349986b3\u2026",
+    "deposit 0x415d7697180f41b0\u2026 block 12365539: status 1; Deposit leaf 0, token 0x0000000000000000000000000000000000000000, amount 10000000000000000 units, commitment 0xc5cf59e6e4c1ef90\u2026",
+    "deposit 0x7420aabfc1af636f\u2026 block 12365543: status 1; Deposit leaf 1, token 0xd2aa6232a1c5ff2ef7543785f0f363257e11e02f, amount 100000000 units, commitment 0x885151f48f55779d\u2026"
+   ]
+  },
+  {
+   "id": "bridge-lez",
+   "title": "The claims, the transfer and the burns on LEZ: applied; every nullifier spent exactly once",
+   "family": "claims",
+   "rows": [
+    "RFP-022 F.3",
+    "RFP-022 F.4",
+    "RFP-022 R.3"
+   ],
+   "status": "PASS",
+   "seconds": 0.0,
+   "lines": [
+    "43 LEZ transactions named by the records read again, 37 of them to the bridge program (each applied); 266 nullifiers of their private actions, each spent exactly once in the scanned blocks 26419\u201326668",
+    "37685cf31b6d1077\u2026 block 26419 #1 Public applied (bridge program): 0 private actions; named in testnet041-volume-1/done/R-p09.json: {\"name\": \"R-p09\", \"wallet\": \"R\", \"kind\": \"p",
+    "3e3e99076312703a\u2026 block 26419 #2 Public applied: 0 private actions; named in testnet041-volume-1/reads/f1-fund-U.json: {\"from\":\"ih7EF1FJkuzwhjNroA6HkBmviE68p",
+    "bdf1a4bb0c39ee3e\u2026 block 26421 #0 Public applied: 0 private actions; named in testnet041-volume-1/reads/f2-fund-R.json: {\"from\":\"ih7EF1FJkuzwhjNroA6HkBmviE68p",
+    "b74934cae5c55288\u2026 block 26426 #0 PrivacyPreserving applied (bridge program): 7 private actions; named in testnet041-volume-1/done/U-b01.json: {\"name\": \"U-b01\", \"wallet\": \"U\", \"kind\": \"b",
+    "8adc25d24071ef68\u2026 block 26431 #1 PrivacyPreserving applied: 7 private actions; named in testnet041-volume-1/done/R-shield.json: {\"name\": \"R-shield\", \"wallet\": \"R\", \"kin",
+    "c06df9d24b0239f7\u2026 block 26442 #2 PrivacyPreserving applied (bridge program): 7 private actions; named in testnet041-volume-1/done/U-b02.json: {\"name\": \"U-b02\", \"wallet\": \"U\", \"kind\": \"b",
+    "1a555e1b2ecd7619\u2026 block 26453 #0 PrivacyPreserving applied: 7 private actions; named in testnet041-volume-1/done/U-shield.json: {\"name\": \"U-shield\", \"wallet\": \"U\", \"kin",
+    "3a14fcb9da0e9bbb\u2026 block 26457 #0 Public applied: 0 private actions; named in testnet041-volume-1/reads/f3-fund-U2.json: {\"from\":\"ih7EF1FJkuzwhjNroA6HkBmviE68",
+    "feb905594bea1269\u2026 block 26461 #1 PrivacyPreserving applied (bridge program): 7 private actions; named in testnet041-volume-1/done/U-b03.json: {\"name\": \"U-b03\", \"wallet\": \"U\", \"kind\": \"b",
+    "6f91424177f327fa\u2026 block 26470 #1 PrivacyPreserving applied (bridge program): 7 private actions; named in testnet041-volume-1/done/U-b04.json: {\"name\": \"U-b04\", \"wallet\": \"U\", \"kind\": \"b",
+    "4a52d92ed308d125\u2026 block 26475 #0 PrivacyPreserving applied (bridge program): 7 private actions; named in testnet041-volume-1/done/U-b05.json: {\"name\": \"U-b05\", \"wallet\": \"U\", \"kind\": \"b",
+    "19b73f2982b419cd\u2026 block 26483 #0 PrivacyPreserving applied (bridge program): 7 private actions; named in testnet041-volume-1/done/U-b06.json: {\"name\": \"U-b06\", \"wallet\": \"U\", \"kind\": \"b",
+    "13bf5a574fc0bb1f\u2026 block 26488 #0 PrivacyPreserving applied (bridge program): 7 private actions; named in testnet041-volume-1/done/U-b08.json: {\"name\": \"U-b08\", \"wallet\": \"U\", \"kind\": \"b",
+    "7f4206e294103289\u2026 block 26496 #0 PrivacyPreserving applied (bridge program): 7 private actions; named in testnet041-volume-1/done/U-b13.json: {\"name\": \"U-b13\", \"wallet\": \"U\", \"kind\": \"b",
+    "f54c68537e3dea53\u2026 block 26501 #0 PrivacyPreserving applied: 7 private actions; named in testnet041-volume-1/done/U-shield2.json: {\"name\": \"U-shield2\", \"wallet\": \"U\", \"k",
+    "d9ce98986201ac95\u2026 block 26549 #0 Public applied (bridge program): 0 private actions; named in testnet041-volume-1/reads/progress.json:    \"hash\": \"d9ce98986201ac95df77d19cdda",
+    "ea5e6b95fe873cc5\u2026 block 26554 #0 PrivacyPreserving applied (bridge program): 7 private actions; named in testnet041-volume-1/done/U-c06.json: {\"name\": \"U-c06\", \"wallet\": \"U\", \"kind\": \"c",
+    "9c5a2fccc9c14fe6\u2026 block 26556 #0 PrivacyPreserving applied (bridge program): 7 private actions; named in testnet041-volume-1/done/R-c03.json: {\"name\": \"R-c03\", \"wallet\": \"R\", \"kind\": \"c",
+    "7af5d757bcf776e2\u2026 block 26560 #0 PrivacyPreserving applied (bridge program): 7 private actions; named in testnet041-volume-1/done/U-b10.json: {\"name\": \"U-b10\", \"wallet\": \"U\", \"kind\": \"b",
+    "0586f17ed2908991\u2026 block 26563 #0 PrivacyPreserving applied (bridge program): 7 private actions; named in testnet041-volume-1/done/R-b14.json: {\"name\": \"R-b14\", \"wallet\": \"R\", \"kind\": \"b",
+    "2daad87de40b5855\u2026 block 26566 #0 PrivacyPreserving applied (bridge program): 7 private actions; named in testnet041-volume-1/done/U-c10.json: {\"name\": \"U-c10\", \"wallet\": \"U\", \"kind\": \"c",
+    "cdcb5a0e704e0110\u2026 block 26569 #0 PrivacyPreserving applied (bridge program): 7 private actions; named in testnet041-volume-1/done/R-c05.json: {\"name\": \"R-c05\", \"wallet\": \"R\", \"kind\": \"c",
+    "c2090c1f58ba4845\u2026 block 26574 #0 PrivacyPreserving applied (bridge program): 7 private actions; named in testnet041-volume-1/done/U-b11.json: {\"name\": \"U-b11\", \"wallet\": \"U\", \"kind\": \"b",
+    "87aaa858cf91b096\u2026 block 26576 #0 PrivacyPreserving applied (bridge program): 7 private actions; named in testnet041-volume-1/done/R-b15.json: {\"name\": \"R-b15\", \"wallet\": \"R\", \"kind\": \"b",
+    "509e8490948f08a5\u2026 block 26580 #0 PrivacyPreserving applied (bridge program): 7 private actions; named in testnet041-volume-1/done/U-c14.json: {\"name\": \"U-c14\", \"wallet\": \"U\", \"kind\": \"c",
+    "a17b8e4ddde9a2cd\u2026 block 26589 #0 PrivacyPreserving applied (bridge program): 7 private actions; named in testnet041-volume-1/done/R-c09.json: {\"name\": \"R-c09\", \"wallet\": \"R\", \"kind\": \"c",
+    "e4c89f31dcde15c8\u2026 block 26593 #0 PrivacyPreserving applied (bridge program): 7 private actions; named in testnet041-volume-1/done/U-b12.json: {\"name\": \"U-b12\", \"wallet\": \"U\", \"kind\": \"b",
+    "ba2f656fc71b54b9\u2026 block 26596 #0 PrivacyPreserving applied (bridge program): 7 private actions; named in testnet041-volume-1/done/R-b16.json: {\"name\": \"R-b16\", \"wallet\": \"R\", \"kind\": \"b",
+    "442005c23d93d4e6\u2026 block 26603 #0 PrivacyPreserving applied (bridge program): 7 private actions; named in testnet041-volume-1/done/U-c17.json: {\"name\": \"U-c17\", \"wallet\": \"U\", \"kind\": \"c",
+    "48051fc7d73d8fbc\u2026 block 26609 #0 PrivacyPreserving applied (bridge program): 7 private actions; named in testnet041-volume-1/done/R-c13.json: {\"name\": \"R-c13\", \"wallet\": \"R\", \"kind\": \"c",
+    "edcd4a6e7303e7a6\u2026 block 26614 #0 PrivacyPreserving applied (bridge program): 7 private actions; named in testnet041-volume-1/done/U-b07.json: {\"name\": \"U-b07\", \"wallet\": \"U\", \"kind\": \"b",
+    "2fba36faf0cbdb30\u2026 block 26621 #0 PrivacyPreserving applied (bridge program): 7 private actions; named in testnet041-volume-1/done/R-b17.json: {\"name\": \"R-b17\", \"wallet\": \"R\", \"kind\": \"b",
+    "a66c61000329d74f\u2026 block 26628 #0 PrivacyPreserving applied (bridge program): 7 private actions; named in testnet041-volume-1/done/U-c02.json: {\"name\": \"U-c02\", \"wallet\": \"U\", \"kind\": \"c",
+    "e43668b9ec3e15b8\u2026 block 26636 #1 PrivacyPreserving applied (bridge program): 7 private actions; named in testnet041-volume-1/done/U-b18.json: {\"name\": \"U-b18\", \"wallet\": \"U\", \"kind\": \"b",
+    "51b27b52511466f6\u2026 block 26641 #1 PrivacyPreserving applied (bridge program): 7 private actions; named in testnet041-volume-1/done/U-c07.json: {\"name\": \"U-c07\", \"wallet\": \"U\", \"kind\": \"c",
+    "45c0a1c7a07fffb5\u2026 block 26647 #0 PrivacyPreserving applied (bridge program): 7 private actions; named in testnet041-volume-1/done/R-c18.json: {\"name\": \"R-c18\", \"wallet\": \"R\", \"kind\": \"c",
+    "fbb575e43b78d697\u2026 block 26648 #0 PrivacyPreserving applied (bridge program): 7 private actions; named in testnet041-volume-1/done/U-c12.json: {\"name\": \"U-c12\", \"wallet\": \"U\", \"kind\": \"c",
+    "af76b59b4ce15370\u2026 block 26649 #0 PrivacyPreserving applied (bridge program): 7 private actions; named in testnet041-volume-1/done/R-c04.json: {\"name\": \"R-c04\", \"wallet\": \"R\", \"kind\": \"c",
+    "699aaf404d96bd6d\u2026 block 26650 #1 PrivacyPreserving applied (bridge program): 7 private actions; named in testnet041-volume-1/done/U-c15.json: {\"name\": \"U-c15\", \"wallet\": \"U\", \"kind\": \"c",
+    "c1622f8f58a5af92\u2026 block 26651 #0 PrivacyPreserving applied (bridge program): 7 private actions; named in testnet041-volume-1/done/R-c08.json: {\"name\": \"R-c08\", \"wallet\": \"R\", \"kind\": \"c",
+    "0266790807ea73a8\u2026 block 26652 #0 PrivacyPreserving applied (bridge program): 7 private actions; named in testnet041-volume-1/done/U-c19.json: {\"name\": \"U-c19\", \"wallet\": \"U\", \"kind\": \"c",
+    "8d8280e12ee0d891\u2026 block 26653 #0 PrivacyPreserving applied (bridge program): 7 private actions; named in testnet041-volume-1/done/R-c11.json: {\"name\": \"R-c11\", \"wallet\": \"R\", \"kind\": \"c",
+    "a83cfdcab1625357\u2026 block 26655 #0 PrivacyPreserving applied (bridge program): 7 private actions; named in testnet041-volume-1/done/R-c16.json: {\"name\": \"R-c16\", \"wallet\": \"R\", \"kind\": \"c"
+   ]
+  },
+  {
+   "id": "seals",
+   "title": "The checkpoint's and the releases' seals verified by the vault's verifier (eth_call); a changed seal refused",
+   "family": "checkpoint",
+   "rows": [
+    "RFP-022 F.7",
+    "RFP-022 Sec.2",
+    "RFP-022 Sec.3"
+   ],
+   "status": "PENDING",
+   "seconds": 1.2,
+   "lines": [
+    "the record holds no seal and journal yet (the return leg's checkpoint and releases)"
+   ]
+  },
+  {
+   "id": "releases",
+   "title": "The checkpoint candidate and the releases on the vault: events, nullifiers spent",
+   "family": "releases",
+   "rows": [
+    "RFP-022 F.7",
+    "RFP-022 Sec.3",
+    "RFP-022 R.3"
+   ],
+   "status": "PENDING",
+   "seconds": 0.0,
+   "lines": [
+    "no checkpoint candidate or release among the record's Sepolia transactions yet"
+   ]
+  },
+  {
+   "id": "finality",
+   "title": "Each recorded LEZ transaction's block is now Finalized, with its recorded hash",
+   "family": "finality",
+   "rows": [
+    "RFP-021 S.1",
+    "RFP-022 S.1",
+    "RFP-021 F.1"
+   ],
+   "status": "PENDING",
+   "seconds": 42.7,
+   "lines": [
+    "0 of 86 recorded transactions in Finalized blocks (same hash as recorded); not yet: d9ce98986201\u2026 block 26549 Pending, 0586f17ed290\u2026 block 26563 Pending, 87aaa858cf91\u2026 block 26576 Pending, ba2f656fc71b\u2026 block 26596 Pending, 2fba36faf0cb\u2026 block 26621 Pending, 9c5a2fccc9c1\u2026 block 26556 Pending, af76b59b4ce1\u2026 block 26649 Pending, cdcb5a0e704e\u2026 block 26569 Pending, c1622f8f58a5\u2026 block 26651 Pending, a17b8e4ddde9\u2026 block 26589 Pending, 8d8280e12ee0\u2026 block 26653 Pending, 48051fc7d73d\u2026 block 26609 Pending, a83cfdcab162\u2026 block 26655 Pending, 45c0a1c7a07f\u2026 block 26647 Pending, 37685cf31b6d\u2026 block 26419 Pending, 8adc25d24071\u2026 block 26431 Pending, b74934cae5c5\u2026 block 26426 Pending, c06df9d24b02\u2026 block 26442 Pending, feb905594bea\u2026 block 26461 Pending, 6f91424177f3\u2026 block 26470 Pending"
+   ]
+  },
+  {
+   "id": "l1-inscription",
+   "title": "Each LEZ block of the run is inscribed byte for byte in channel 04\u202604 on the Logos Blockchain (its explorer)",
+   "family": "l1",
+   "rows": [
+    "RFP-021 S.1",
+    "RFP-022 S.1"
+   ],
+   "status": "PASS",
+   "seconds": 4.2,
+   "lines": [
+    "LEZ block 26419: inscribed byte for byte at L1 height 187352 slot 6382697, tx 7684350add1a4930\u2026, signer 6704e6c2a87c9eb1\u2026",
+    "LEZ block 26421: inscribed byte for byte at L1 height 187356 slot 6382788, tx a17019a91ceb6349\u2026, signer 84691d3d59b7b193\u2026",
+    "LEZ block 26426: inscribed byte for byte at L1 height 187365 slot 6383079, tx de66b1af8321eba2\u2026, signer 84691d3d59b7b193\u2026",
+    "LEZ block 26431: inscribed byte for byte at L1 height 187379 slot 6383395, tx 982bcacf39e0ac84\u2026, signer 84691d3d59b7b193\u2026",
+    "LEZ block 26442: inscribed byte for byte at L1 height 187413 slot 6384476, tx 1ca27d81c30b42fa\u2026, signer 491422db53e9b3a2\u2026",
+    "LEZ block 26453: inscribed byte for byte at L1 height 187436 slot 6385259, tx 7a9200054401c7d8\u2026, signer 491422db53e9b3a2\u2026",
+    "LEZ block 26457: inscribed byte for byte at L1 height 187447 slot 6385672, tx e410742a9af491ea\u2026, signer 6704e6c2a87c9eb1\u2026",
+    "LEZ block 26461: inscribed byte for byte at L1 height 187458 slot 6385982, tx ebc0ff07f59110d9\u2026, signer 6704e6c2a87c9eb1\u2026",
+    "LEZ block 26470: inscribed byte for byte at L1 height 187478 slot 6386683, tx ee1004158c211734\u2026, signer 84691d3d59b7b193\u2026",
+    "LEZ block 26475: inscribed byte for byte at L1 height 187495 slot 6387111, tx a04e6b9f5de85524\u2026, signer 09f5c8bf61074ea7\u2026",
+    "LEZ block 26483: inscribed byte for byte at L1 height 187513 slot 6387584, tx d62cc8ad75e99fb3\u2026, signer 09f5c8bf61074ea7\u2026",
+    "LEZ block 26488: inscribed byte for byte at L1 height 187534 slot 6388181, tx e71dbd0c6f4fc03d\u2026, signer 491422db53e9b3a2\u2026"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,6 @@
+{
+ "hash": "2fba36faf0cbdb30d35dcef7c829ee08520730685f55df47306c2391e1271dda",
+ "label": "R-b17 (R): burn TUSD 100 burn-17 own",
+ "signers": [],
+ "written_from": "done/R-b17.json (bin/q.sh, after recheck.py read it applied)"
+}

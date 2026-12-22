@@ -1,0 +1,23 @@
+2026-12-22T11:25:52Z q-R: start (tasks $W/out/volume/state/tasks-R.tsv)
+2026-12-22T11:25:52Z q-R: R-p09: pburn ETH 0.001 burn-09
+2026-12-22T11:29:39Z q-R: start (tasks $W/out/volume/state/tasks-R.tsv)
+2026-12-22T11:30:09Z q-R: R-shield: shield 100000000
+2026-12-22T11:42:37Z q-R: start (tasks $W/out/volume/state/tasks-R.tsv)
+2026-12-22T11:58:48Z q-R: start (tasks $W/out/volume/state/tasks-R.tsv)
+2026-12-22T12:33:46Z q-R: start (tasks $W/out/volume/state/tasks-R.tsv)
+2026-12-22T14:14:17Z q-R: R-c03: claim 3
+2026-12-22T14:23:30Z q-R: R-b14: burn TUSD 100 burn-14 own
+2026-12-22T14:30:25Z q-R: R-c05: claim 5
+2026-12-22T14:38:14Z q-R: R-b15: burn TUSD 100 burn-15 own
+2026-12-22T14:45:26Z q-R: R-c09: claim 9
+2026-12-22T14:57:47Z q-R: R-b16: burn TUSD 100 burn-16 own
+2026-12-22T15:11:04Z q-R: R-c13: claim 13
+2026-12-22T15:26:10Z q-R: R-b17: burn TUSD 100 burn-17 own
+2026-12-22T15:53:08Z q-R: R-c18: claim 18
+2026-12-22T16:08:19Z q-R: start (tasks $W/out/volume/state/tasks-R.tsv)
+2026-12-22T16:08:19Z q-R: R-c18: sent before (45c0a1c7a07fffb5de5f8657354546c04c5adf87f7fa12c0ad14befe0aa7c10e): waiting for it, not sending again
+2026-12-22T16:09:24Z q-R: R-c04: claim 4
+2026-12-22T16:10:56Z q-R: R-c08: claim 8
+2026-12-22T16:13:37Z q-R: R-c11: claim 11
+2026-12-22T16:16:52Z q-R: R-c16: claim 16
+2026-12-22T16:22:56Z q-R: all tasks done

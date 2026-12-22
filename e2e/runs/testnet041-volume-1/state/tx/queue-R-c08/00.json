@@ -1,0 +1,6 @@
+{
+ "hash": "c1622f8f58a5af927aa2f8cc357a65dd6c95bfbcb6c1da6dec1f503bf2b60d18",
+ "label": "R-c08 (R): claim 8",
+ "signers": [],
+ "written_from": "done/R-c08.json (bin/q.sh, after recheck.py read it applied)"
+}

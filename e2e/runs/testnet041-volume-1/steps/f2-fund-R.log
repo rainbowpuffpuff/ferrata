@@ -1,0 +1,4 @@
+## 2026-12-22T11:29:27Z f2-fund-R
+$ d1 transfer --from-key $W/keys/rfp022/payer.key --to 5oRhSXNLqEZsdH61LHHrWdV5H4fQrcfGkqa8jgXANbno --amount 70000000 --state $W/tmp/volume/d1 --wait 300 --record $W/out/volume/raw/f2-fund-R.json
+{"amount":"70000000","block":26421,"credited":true,"from":"ih7EF1FJkuzwhjNroA6HkBmviE68pRpBNe2X89wk5tb","hash":"bdf1a4bb0c39ee3e2153ebcc6c77ae80bc0716603f8b05560d27e73f00766d99","seconds":40.731696979,"state":"applied","to":"5oRhSXNLqEZsdH61LHHrWdV5H4fQrcfGkqa8jgXANbno"}
+## exit 0 at 2026-12-22T11:30:09Z

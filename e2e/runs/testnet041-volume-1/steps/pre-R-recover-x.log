@@ -1,0 +1,4 @@
+## 2026-12-22T11:16:44Z pre-R-recover-x
+$ fer --seed $W/keys/run022-recipient/seed.txt --lez-wallet $W/keys/run022-recipient/lez-wallet --lez-password-file $W/keys/run022-recipient/lez.pass --json recover
+{"error":"eth_getLogs 12365517..12375516: server returned an error response: error code 4444: pruned history unavailable","report":[]}
+## exit 1 at 2026-12-22T11:16:45Z

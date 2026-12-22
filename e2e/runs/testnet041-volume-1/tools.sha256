@@ -1,0 +1,13 @@
+# the binaries this lane ran (copies of run022's: ferrata at 1f59cb56, ferrata-day1 and seqnet-fund at a863f5af)
+d99b29830554f524d2036ad9abfdc506736feecfb4604a8d5552e0d3ce399375  ferrata
+f8e2567285f462a1e230cb823294c2c586f017fa17c80c8f355a653d7f9f6f87  ferrata-day1
+b0e555b66e535e6b5e1ff841bd009b305da2f20b5b589d78e73044bab0a0db00  ferrata-gasdrop
+ee217f6e7eabfde901601f9800901182430f942c862870a2c96979491d5455c5  ferrata-relayer
+d3921a4c9f738e77bcf241a79f8804ccc63b214923ad823883deeb86d0b433d9  seqnet-fund
+# the bridge program
+7d07e586dbd5c968c94790e3809533b10e4a486da7068554d133043d80b2c031  ferrata_bridge.bin
+# r0vm 3.1.0 on the CPU (every proof until 16:06Z; after it, whenever the GPU was taken)
+990c7e55c5627c6d78968c5fa6c6c98119a6282b5298831ccb52178f0dff9310  r0vm
+# from 16:06Z RISC0_SERVER_PATH was the launcher (GPU when free, else the CPU r0vm above) and the CUDA r0vm 3.1.0 behind it
+e621988e111007b108532c9ee81076a4d4dd98b99fd7b7c74b9f6073b8eb680d  r0vm-auto (launcher script)
+e0f796e7915fbc3c69195a985d034381cf7c958a369c0017955d4d8a80cebca8  r0vm-kcpu (CUDA)

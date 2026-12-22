@@ -1,0 +1,19 @@
+R-p09   ETH  block 26419 (marker 26419) success True hash same bedrock Pending
+U-b01   ETH  block 26426 (marker 26426) success True hash same bedrock Pending
+U-b02   ETH  block 26442 (marker 26442) success True hash same bedrock Pending
+U-b03   ETH  block 26461 (marker 26461) success True hash same bedrock Pending
+U-b04   ETH  block 26470 (marker 26468) success True hash DIFFERENT 0x834b1bea22f27cd60c7a12bdec47760e62cd9a953f37df9e6502a4665c601728 bedrock Pending
+U-b05   ETH  block 26475 (marker 26475) success True hash same bedrock Pending
+U-b06   ETH  block 26483 (marker 26483) success True hash same bedrock Pending
+U-b08   TUSD block 26488 (marker 26488) success True hash same bedrock Pending
+U-b13   ETH  block 26496 (marker 26496) success True hash same bedrock Pending
+U-b10   TUSD block 26560 (marker 26560) success True hash same bedrock Pending
+R-b14   TUSD block 26563 (marker 26563) success True hash same bedrock Pending
+U-b11   TUSD block 26574 (marker 26573) success True hash DIFFERENT 0x7676dd61c57bde0f127e9c8c5c9eb8fe22cc10e465c58725567886d18ad41ad1 bedrock Pending
+R-b15   TUSD block 26576 (marker 26576) success True hash same bedrock Pending
+U-b12   TUSD block 26593 (marker 26593) success True hash same bedrock Pending
+R-b16   TUSD block 26596 (marker 26596) success True hash same bedrock Pending
+U-b07   TUSD block 26614 (marker 26614) success True hash same bedrock Pending
+R-b17   TUSD block 26621 (marker 26621) success True hash same bedrock Pending
+U-b18   ETH  block 26636 (marker 26636) success True hash same bedrock Pending
+18 burns re-read at 16:04:05Z: 2 not as the markers say

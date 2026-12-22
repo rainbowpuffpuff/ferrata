@@ -1,0 +1,18 @@
+$ python3 -I scripts/scrub_records.py RECORD --map ...   (machine paths rewritten as $W/, $V/, $FW/, $HOME/)
+$ python3 -I scripts/scrub_records.py RECORD --map $W/=$W/ --map $V/=$V/ --map $FW/=$FW/   (paths of this machine)
+scrub_records: 305 files under testnet041-volume-1.new scrubbed (121 rewritten); none names this machine
+(exit 0)
+
+$ python3 -I scripts/scrub_records.py RECORD --check-only   (FERRATA_SCRUB_DENY: keystore and PEM contents, mail addresses)
+scrub_records: 305 files under testnet041-volume-1 checked; none names this machine
+
+$ ferrata-day1 secrets-check --keys $W/keys/rfp022 --dir RECORD   (payer-022's key, the only key file this lane's tools read)
+{"files":305,"holding_a_key":[],"keys":10}
+
+$ python3 -I mnemonic-check.py RECORD BIP-39-english.txt   (no run of 12+ wordlist words: the seed phrases' shape)
+{"files": 305, "min_run": 12, "holding_a_mnemonic_shape": []}
+
+$ grep -r -l -E (a keystore's crypto object or its cipher text field) RECORD   (no keystore content: the 18 burn recipients' keystores)
+(none)
+
+Not copied: any file of $W/keys (key files, keystores, seeds, passwords), the wallets' storage, ferrata-day1's state (its wallet holds payer-022's key).

@@ -1,0 +1,4 @@
+## 2026-12-22T11:41:45Z R-shield-wait
+$ python3 -I $W/out/volume/bin/recheck.py wait https://testnet.lez.logos.co 8adc25d24071ef68c1c8bb5a631d86e6743f2b610d639a14657612c863e8f287 3600
+{"tx": "8adc25d24071ef68c1c8bb5a631d86e6743f2b610d639a14657612c863e8f287", "block": 26431, "success": true, "fee": {"gas_exec": 409764, "gas_stor": 235661, "fee_base": 5163400, "tip": 0, "refund": 0}, "block_hash": "0x56a6fe1b12b22ff8fb3085fd571a31faf76baa8c25a3456221357f3e5dbee486", "block_time_ms": 1797939701968, "bedrock": "Pending"}
+## exit 0 at 2026-12-22T11:41:47Z

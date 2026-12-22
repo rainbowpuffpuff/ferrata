@@ -1,0 +1,6 @@
+{
+ "hash": "e4c89f31dcde15c88bff74bc2babf58a34cc101e7c477917e30810f1dcdd101b",
+ "label": "U-b12 (U): burn TUSD 100 burn-12 own",
+ "signers": [],
+ "written_from": "done/U-b12.json (bin/q.sh, after recheck.py read it applied)"
+}

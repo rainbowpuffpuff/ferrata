@@ -1,0 +1,18 @@
+# volume, wallet R (lane B, run022's recipient). NAME GATE KIND ARGS (bin/q.sh)
+R-p09	-	pburn	ETH 0.001 burn-09
+R-shield	gate:fund-R	shield	100000000
+R-c03	gate:import,done:R-shield	claim	3
+R-b14	done:R-c03	burn	TUSD 100 burn-14 own
+R-c05	gate:import,done:R-shield	claim	5
+R-b15	done:R-c05	burn	TUSD 100 burn-15 own
+R-c09	gate:import,done:R-shield	claim	9
+R-b16	done:R-c09	burn	TUSD 100 burn-16 own
+R-c13	gate:import,done:R-shield	claim	13
+R-b17	done:R-c13	burn	TUSD 100 burn-17 own
+R-c18	gate:import,done:R-shield	claim	18
+R-b18	done:R-c18	burn	TUSD 100 burn-18 own
+R-c04	gate:import,done:R-shield	claim	4
+R-b07	done:R-c04	burn	ETH 0.001 burn-07 own
+R-c08	gate:import,done:R-shield	claim	8
+R-c11	gate:import,done:R-shield	claim	11
+R-c16	gate:import,done:R-shield	claim	16

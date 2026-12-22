@@ -1,0 +1,6 @@
+{
+ "hash": "e43668b9ec3e15b8aece19d1f27273bd9c8b8d06ed9aad64e78980718409e518",
+ "label": "U-b18 (U): burn ETH 0.001 burn-18 own",
+ "signers": [],
+ "written_from": "done/U-b18.json (bin/q.sh, after recheck.py read it applied)"
+}

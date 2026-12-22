@@ -1,0 +1,56 @@
+## 2026-12-22T11:16:43Z pre-U-recover
+$ fer --seed $W/keys/run022-user/seed.txt --lez-wallet $W/keys/run022-user/lez-wallet --lez-password-file $W/keys/run022-user/lez.pass --json recover
+{"error":"eth_getLogs 12365517..12375516: server returned an error response: error code 4444: pruned history unavailable","report":[]}
+## exit 1 at 2026-12-22T11:16:44Z
+## 2026-12-22T11:16:54Z pre-U-recover
+$ fer --seed $W/keys/run022-user/seed.txt --lez-wallet $W/keys/run022-user/lez-wallet --lez-password-file $W/keys/run022-user/lez.pass --json recover
+{"error":"eth_getLogs 12365517..12375516: server returned an error response: error code 4444: pruned history unavailable","report":[]}
+## exit 1 at 2026-12-22T11:16:55Z
+## 2026-12-22T11:17:34Z pre-U-recover
+$ fer --seed $W/keys/run022-user/seed.txt --lez-wallet $W/keys/run022-user/lez-wallet --lez-password-file $W/keys/run022-user/lez.pass --json recover
+get_block_range 3073..4096: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 512 blocks a call
+get_block_range 3585..4096: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 256 blocks a call
+get_block_range 8705..9728: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 512 blocks a call
+get_block_range 9217..9728: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 256 blocks a call
+get_block_range 12289..13312: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 512 blocks a call
+get_block_range 12801..13312: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 256 blocks a call
+get_block_range 13057..13312: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 128 blocks a call
+get_block_range 13185..13312: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 64 blocks a call
+get_block_range 13185..13248: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 32 blocks a call
+get_block_range 13217..13248: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 16 blocks a call
+get_block_range 13281..13312: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 16 blocks a call
+get_block_range 13281..13296: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 8 blocks a call
+get_block_range 13505..13568: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 32 blocks a call
+get_block_range 13537..13568: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 16 blocks a call
+get_block_range 14113..14240: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 64 blocks a call
+get_block_range 14177..14240: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 32 blocks a call
+get_block_range 14241..14272: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 16 blocks a call
+get_block_range 14257..14272: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 8 blocks a call
+get_block_range 19345..20368: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 512 blocks a call
+get_block_range 20369..20880: ErrorObject { code: ServerError(-32008), message: "Response is too big", data: Some(RawValue("Exceeded max limit of 10485760")) }; again with 256 blocks a call
+Syncing to block 25375. Blocks to sync: 100
+Synced to block 25375 in 8.269921577s
+Syncing to block 25475. Blocks to sync: 100
+Synced to block 25475 in 5.931069724s
+Syncing to block 25575. Blocks to sync: 100
+Synced to block 25575 in 5.192025855s
+Syncing to block 25675. Blocks to sync: 100
+Synced to block 25675 in 4.667737119s
+Syncing to block 25775. Blocks to sync: 100
+Synced to block 25775 in 2.806057119s
+Syncing to block 25875. Blocks to sync: 100
+Synced to block 25875 in 3.22606626s
+Syncing to block 25975. Blocks to sync: 100
+Synced to block 25975 in 3.918980321s
+Syncing to block 26075. Blocks to sync: 100
+Synced to block 26075 in 4.014462523s
+Syncing to block 26175. Blocks to sync: 100
+Synced to block 26175 in 3.425108877s
+Syncing to block 26275. Blocks to sync: 100
+Synced to block 26275 in 10.029315327s
+Syncing to block 26375. Blocks to sync: 100
+Synced to block 26375 in 10.714046839s
+Syncing to block 26409. Blocks to sync: 34
+Synced to block 26409 in 2.727996052s
+{"command":"recover","report":["vault 0x1f4ee38Caec1e59427137EE36d47540Cb8BE7112: 20 deposits at block 12389338, root 0x6992c046fbb8b290236c358ab750f4b27f368985a824571962ea6f9ff5de42d9 (equal to depositRoot: checked)","deposits of this seed: 11","  leaf      0  j    0  0.01 ETH (10000000000000000 base units, 18 decimals)  to private /0  N 0xba245688bf593a41  claimed","  leaf      1  j    1  100 TUSD (100000000 base units, 6 decimals)  to private /0  N 0xc4a55cbd4631cacf  claimed","  leaf      2  j    2  0.001 ETH (1000000000000000 base units, 18 decimals)  to private /0  N 0x87538c312981e24a  unclaimed, not yet imported","  leaf      6  j    3  100 TUSD (100000000 base units, 6 decimals)  to private /0  N 0xfd9de952e5aa6644  unclaimed, not yet imported","  leaf      7  j    4  0.001 ETH (1000000000000000 base units, 18 decimals)  to private /0  N 0x74b84c1381728319  unclaimed, not yet imported","  leaf     10  j    5  100 TUSD (100000000 base units, 6 decimals)  to private /0  N 0xb2d7555c5ae622da  unclaimed, not yet imported","  leaf     12  j    6  0.001 ETH (1000000000000000 base units, 18 decimals)  to private /0  N 0xaa2dd6db14c04b39  unclaimed, not yet imported","  leaf     14  j    7  100 TUSD (100000000 base units, 6 decimals)  to private /0  N 0x4cf5264167f423bb  unclaimed, not yet imported","  leaf     15  j    8  0.001 ETH (1000000000000000 base units, 18 decimals)  to private /0  N 0x45ce2936837cf1c2  unclaimed, not yet imported","  leaf     17  j    9  100 TUSD (100000000 base units, 6 decimals)  to private /0  N 0xb37e0699b70520d5  unclaimed, not yet imported","  leaf     19  j   10  0.001 ETH (1000000000000000 base units, 18 decimals)  to private /0  N 0x47fa850b7c3b7137  unclaimed, not yet imported","burns of this seed: 1 (next burn counter 1)","  i    0  burn      0  0.001 ETH (1000000000000000 base units, 18 decimals)  to 0x2E7C6Bdd9D5F77DDdbA0Ed1263D6c39687B5D301  released","  holding  private /0  0.007 ETH (7000000000000000 base units, 18 decimals)","  holding  private /0  100 TUSD (100000000 base units, 6 decimals)","recovered: 9 unclaimed deposits, 0 unreleased burns, 2 holdings"],"result":{"burns":1,"claimed":2,"deposits":11,"holdings":[{"account":0,"amount":"7000000000000000","kind":"private","token":"0x0000000000000000000000000000000000000000"},{"account":0,"amount":"100000000","kind":"private","token":"0xd2aa6232A1c5FF2eF7543785F0f363257e11e02F"}],"next_burn_counter":1,"refunded":0,"released":1,"unclaimed":[{"account":0,"kind":"private"},{"account":0,"kind":"private"},{"account":0,"kind":"private"},{"account":0,"kind":"private"},{"account":0,"kind":"private"},{"account":0,"kind":"private"},{"account":0,"kind":"private"},{"account":0,"kind":"private"},{"account":0,"kind":"private"}]}}
+## exit 0 at 2026-12-22T11:19:08Z

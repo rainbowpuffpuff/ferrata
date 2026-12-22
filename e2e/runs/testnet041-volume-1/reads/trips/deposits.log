@@ -1,0 +1,21 @@
+2026-12-22T11:08:04Z deposits A: deposit-A1-eth sent: 0xd44eeb1fe5e3127a6b2defb38233312b862e71c11aad3d02d59ca70fa85d4ef3 in block 12389292
+2026-12-22T11:08:13Z deposits A: STOP deposit-A2-tusd: error: sending: server returned an error response: error code 3: execution reverted, data: "0xfb8f41b20000000000000000000000001f4ee38caec1e59427137ee36d47540cb8be71120000000000000000000000000000000000
+2026-12-22T11:08:42Z deposits B: deposit-B1-tusd sent: 0x0ae19a5254d9a496223788ae302655ad90342b868ff873491abdeed6da0786d4 in block 12389295
+2026-12-22T11:09:04Z deposits B: deposit-B2-eth sent: 0x3ec0f6af8da5db31d607ae31c8d13942784739cb11556f8aaa11aa52f745aaf3 in block 12389297
+2026-12-22T11:09:40Z deposits A: deposit-A2-tusd sent: 0x666afad21ad27b0159321286327690bf20a73a699e868329c806ba7d7169b68a in block 12389300
+2026-12-22T11:09:41Z deposits B: deposit-B3-tusd sent: 0x8a2ad26970541d69a91a502ee6d0bee5e922e007c0a2dfcb93a34edec508fa66 in block 12389300
+2026-12-22T11:09:49Z deposits B: deposit-B4-eth sent: 0xef152415d427a139d17e6b4734b0fc1d0fdea8d66f7c17dc25be626035c68b33 in block 12389301
+2026-12-22T11:09:55Z deposits A: deposit-A3-eth sent: 0x2859fdfdec3d41deb5bdf04475706f484278271ac092254ac8b3d7df3f2a31ef in block 12389301
+2026-12-22T11:10:26Z deposits B: deposit-B5-tusd sent: 0x1c1d1061ce76995a02245a125d0fcffd64dad6f2fddd51979f7d226c57dbdde5 in block 12389304
+2026-12-22T11:10:32Z deposits A: deposit-A4-tusd sent: 0xe3df7549e65d177d0b581872ee5b5c8562f8752ff4bb159379183bf7a4b5c58b in block 12389304
+2026-12-22T11:10:40Z deposits A: deposit-A5-eth sent: 0xc2df36d7272c531ef08c1d7e83498a43fbf26668352b982f998dc9a3bfec2d38 in block 12389305
+2026-12-22T11:10:41Z deposits B: deposit-B6-eth sent: 0xd5ce4ebeddb66619ea8f877697841c3908338ac8cb0cbada53e7f877c3dd7fb7 in block 12389305
+2026-12-22T11:11:02Z deposits A: deposit-A6-tusd sent: 0xe269824e6ead5c9ee1069123591dda25d14cb48a7d285871604a09e1f27bfe5e in block 12389307
+2026-12-22T11:11:03Z deposits B: deposit-B7-tusd sent: 0xfc7be4290b84210dd8d7553f8800314b5a883a22742c8958f031257db812700c in block 12389307
+2026-12-22T11:11:18Z deposits A: deposit-A7-eth sent: 0x19eedf620a3131e588c246be9fe101674bc4370065ad291fc8a1756c29bffc7c in block 12389308
+2026-12-22T11:11:19Z deposits B: deposit-B8-eth sent: 0x7e814550345c56293463475b692ccec9f21e44837cbdb8413731f69db1ccd1d0 in block 12389308
+2026-12-22T11:11:40Z deposits A: deposit-A8-tusd sent: 0xf037de3270051cd1479c775a65cf941f43ea7488d75263fd113bcc2a3cca8782 in block 12389310
+2026-12-22T11:11:41Z deposits B: deposit-B9-tusd sent: 0x2953a33d6ce65a3d3d954f6079731e33086436544a24d7019f4099b4fc2a874f in block 12389310
+2026-12-22T11:11:41Z deposits B: done: 9 deposits
+2026-12-22T11:11:49Z deposits A: deposit-A9-eth sent: 0x60a342e4fdd1ec6de7849a80874bc62241d5ac554bbec5628ecef41ea23ac5d1 in block 12389311
+2026-12-22T11:11:49Z deposits A: done: 9 deposits
