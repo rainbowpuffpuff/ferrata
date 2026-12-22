@@ -87,7 +87,7 @@ case "${1:-}" in
     rm -f "$CPD/prove.rc"
     ( trap '' HUP
       nice -n 15 env PROGRAM="$B/checkpoint_b.bin" IMAGE="$CPB_ID" THREADS=5 GPU_WAIT=5 PROVE_TMP="$W/prove-tmp" \
-        "$PROVE" "$CPD" cp-ci-b > "$CPD/prove.log" 2>&1
+        bash "$PROVE" "$CPD" cp-ci-b > "$CPD/prove.log" 2>&1
       echo $? > "$CPD/prove.rc.tmp" && mv "$CPD/prove.rc.tmp" "$CPD/prove.rc" ) < /dev/null &
     echo $! > "$CPD/prove.pid"
     say "the checkpoint's proof started (pid $(cat "$CPD/prove.pid")): $(jq '[.blocks[] | length] | add' "$W/txs.json") zone transactions in $(jq '.blocks | length' "$W/txs.json") blocks"

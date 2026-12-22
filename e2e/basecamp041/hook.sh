@@ -33,7 +33,7 @@ R0VM_MOD="${BC041_R0VM:?}"; PROVE="${BC041_PROVE:?}"; WRAP="${BC041_WRAP:?}"
 [ -d "$BC_UI/plugins" ] && [ -d "$BC_ROOT/modules" ] && [ -d "$BC_ROOT/plugins/evm_signer_ui" ] || stop_early "no install root or modules root"
 for m in eth_rpc_module fee_module keystore_module signer_manager_module tx_sender_module evm_keystore_cli lez_core \
          ferrata_relayer_module ferrata_bridge_module; do [ -d "$BC_ROOT/modules/$m" ] || stop_early "the modules root has no $m"; done
-[ -x "$SEQNET_CHAIN" ] && [ -x "$PROVE" ] && [ -x "$WRAP" ] && [ -x "$R0VM_MOD" ] || stop_early "seqnet-chain, the prover, the wrap or the modules' r0vm missing"
+[ -x "$SEQNET_CHAIN" ] && [ -r "$PROVE" ] && [ -x "$WRAP" ] && [ -x "$R0VM_MOD" ] || stop_early "seqnet-chain, the prover, the wrap or the modules' r0vm missing"
 [ "$(stat -c %a "$KD")" = 700 ] || stop_early "$KD is not a directory of mode 700"
 R0VM="${RISC0_SERVER_PATH:-$(command -v r0vm)}"
 "$R0VM" --version 2>/dev/null | grep -q -E '(^| )3\.1\.0$' || stop_early "r0vm ($R0VM) is not 3.1.0"

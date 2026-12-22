@@ -14,7 +14,7 @@
 #   BC041_KEYS       an empty directory of mode 700 for the run's key files and passwords (removed by the caller)
 #   BC041_SOCKETS    a short directory for Basecamp's sockets (a Unix socket path holds 107 bytes)
 #   BC041_R0VM       the r0vm the modules prove with (RISC0_SERVER_PATH in Basecamp: 3.1.0)
-#   BC041_PROVE      the checkpoint's prover: PROVE DIR NAME (PROGRAM, IMAGE, THREADS), writing
+#   BC041_PROVE      the checkpoint's prover (a bash script): bash PROVE DIR NAME (PROGRAM, IMAGE, THREADS), writing
 #                    DIR/NAME.prove/receipts/{receipt-succinct.bin,receipt-groth16.bin,seal.hex}
 #   BC041_WRAP       the relayer's Groth16 wrap command (default wrap.sh here)
 #   ports: BC041_CHAIN_PORT (13170), BC041_INSPECTOR_PORT (37612), CI_RT_ANVIL_PORT (13145),
