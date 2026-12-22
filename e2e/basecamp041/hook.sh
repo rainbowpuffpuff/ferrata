@@ -162,7 +162,8 @@ python3 -I "$REPO/e2e/seqnet/ethtxs.py" --rpc "$RPC" --vault-out "$REPO/vault/ou
 jq -c 'del(.params.password?, .params.phrase?, .result.bridge_seed?)' "$W/chain-calls.raw.jsonl" > "$M/chain-calls.jsonl" 2>/dev/null || true
 # No machine paths, no key directory in the records.
 find "$R" -type f \( -name '*.log' -o -name '*.json' -o -name '*.jsonl' -o -name '*.txt' -o -name '*.tsv' \) -exec sed -i \
-  -e "s#$LT/#<short-tmp>/#g" -e "s#$KD/#<key-dir>/#g" -e "s#$W/#<work>/#g" -e "s#$REPO/#<repo>/#g" {} + 2>/dev/null || true
+  -e "s#$LT/#<short-tmp>/#g" -e "s#$KD/#<key-dir>/#g" -e "s#$W/#<work>/#g" -e "s#$B/#<tools>/#g" -e "s#$REPO/#<repo>/#g" \
+  -e "s#$BC_ROOT/#<modules-root>/#g" -e "s#$(getent passwd "$(id -u)" | cut -d: -f6)/#<home>/#g" {} + 2>/dev/null || true
 # No key and no password in the records: each secret file's content searched for (only file names are printed).
 leaks=""
 for f in "$KD"/eth-1.key "$KD"/eth-2.key "$KD"/eth-4.key "$KD"/keystore.pass "$KD"/lez-role.pass; do

@@ -1317,6 +1317,8 @@ impl Chain {
                 "ferrata_bridge_module in Logos Core; the chains through seqnet-chain (the stand-in for Logos Core's own modules)"
             },
             "eth": i["eth"],
+            // The relayer module the release is handed to on the `eth` path (null: the user's release_sender sends it).
+            "eth_relayer": i["eth_relayer"],
             "stand_in": "the chain service stands in for Logos Core's own LEZ module (and, on the plain path, its Ethereum modules); on the e2e/seqnet devnets the vault's verifier is the vault tests' mock (no Groth16 wrap) and a stand-in committee finalizes anvil's blocks for LEZ",
         }))
     }
