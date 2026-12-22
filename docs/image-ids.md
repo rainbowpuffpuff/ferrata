@@ -34,6 +34,13 @@ builds are **independent of the build path**: [`scripts/guest-rustc`](../scripts
 home and the RISC Zero toolchains to fixed names and replaces cargo's path-dependent `-C metadata` for the zkVM target.
 **Proven**: the same commit built at two paths, with two `$HOME`s and two RISC Zero homes (one of them real copies),
 gives byte-identical user ELFs and R0BF binaries and equal image ids for all 14 guests (below: run on the Modal build box, 11 Nov 2026 23:03–23:09Z (`spike`-side script `twopath.sh`, logs outside the repository): build A with the tree at `/build/a/ferrata` and `HOME=/build/home-a`, build B with the tree at `/build/elsewhere/deeper/checkout-b`, `HOME=/build/users/other-home` and real copies of `~/.risc0` and of the LEZ RISC Zero home at other paths, both from a fresh target directory, in parallel (225 s and 227 s once the cargo registry was warm); their dep-info files show each compiled from its own paths (1,363 and 1,368 references to the tree, 17,190 and 17,322 to the cargo home), no binary names either build's tree, `HOME` or the box's own paths, and `ids.tsv` of A and B are identical: 14 of 14 guests with the same image id, R0BF binary and user ELF, byte for byte; the crown run's six programs and the four R0BF files compared with `cmp`, equal).
+**The version of cargo does matter.** cargo hashes its own version into the file names of the proc macros a guest's
+crates load, and the wrapper takes those names into the crates' metadata, so another cargo gives the same code other
+symbol names, another order and another id. `lez/` pins its cargo (`lez/rust-toolchain.toml`: 1.98.1); the recorded ids of
+`checkpoint/` and `bridge/` are cargo 1.93.0's. `scripts/verify-lez040-ids.sh` and `scripts/reproduce-image-ids.sh` take
+that version from rustup, or stop and name the command that installs it
+([`scripts/guest-cargo.sh`](../scripts/guest-cargo.sh)). Seen on 22 December 2026: the same commit under cargo 1.98.1 gave
+`segment_lez040` `0xc6438d7e…cbd35` instead of the recorded `0xaced869a…9557d`, with a user ELF of the same size.
 The id is risc0-build's own (`*_ID` in the methods crate's `methods.rs`) and equals `r0vm --elf <binary> --id` for
 every row; sha256 and bytes are of the binary risc0-build embeds (`*_PATH`: the R0BF program, the user ELF with its
 kernel); the user ELF's sha256 beside it.

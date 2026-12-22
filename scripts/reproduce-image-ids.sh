@@ -26,6 +26,7 @@ BESIDE="$(cd "$SRC/.." && pwd)"
 VAULT=""
 RPC="https://ethereum-sepolia-rpc.publicnode.com"
 LEZ_COMMIT=1806e873ea2ac0e1b608aa7cf2f9b6e1fb12db21   # LEZ v0.4.0-rc1 (scripts/fetch-upstream.sh)
+. "$HERE/guest-cargo.sh"
 OUT=""
 mode="${1:-}"; shift || true
 while [ $# -gt 0 ]; do
@@ -59,12 +60,13 @@ case "$mode" in
     j="${CARGO_BUILD_JOBS:-8}"
     # The first table's guests (`methods`), and those of docs/image-ids.md's later sections, each built by a methods
     # crate of its own (the class build, the recorded statements and their reader, the rebate; the checkpoint guests
-    # for Logos Blockchain 0.3.5-rc.1), so that `compare` holds every recorded guest to its id (review 9b N5).
+    # for Logos Blockchain 0.3.5-rc.1), so that `compare` holds every recorded guest to its id (review 9b N5). lez/ pins
+    # its cargo; checkpoint/ and bridge/ take the recorded one (guest-cargo.sh: another version gives other ids).
     ( cd "$SRC/lez" && RISC0_HOME="$R0LEZ" CARGO_BUILD_JOBS=$j cargo build -p methods -p methods-program-class \
         -p methods-statements -p methods-rebate --locked ) > "$OUT/logs/lez-methods.log" 2>&1 & a=$!
-    ( cd "$SRC/checkpoint" && env -u RISC0_HOME CARGO_BUILD_JOBS=$j cargo build --release -p methods -p methods-0-3-5 \
+    ( guest_cargo "$GUEST_CARGO" "$SRC/checkpoint" && cd "$SRC/checkpoint" && env -u RISC0_HOME CARGO_BUILD_JOBS=$j cargo build --release -p methods -p methods-0-3-5 \
         --locked ) > "$OUT/logs/checkpoint-methods.log" 2>&1 & b=$!
-    ( cd "$SRC/bridge" && env -u RISC0_HOME CARGO_BUILD_JOBS=$j cargo build --release -p methods --locked \
+    ( guest_cargo "$GUEST_CARGO" "$SRC/bridge" && cd "$SRC/bridge" && env -u RISC0_HOME CARGO_BUILD_JOBS=$j cargo build --release -p methods --locked \
         && env -u RISC0_HOME cargo build --release -p ferrata-e2e --locked ) > "$OUT/logs/bridge-methods.log" 2>&1 & c=$!
     fail=0
     for p in a b c; do if eval "wait \$$p"; then log "build $p ok"; else log "build $p FAILED"; fail=1; fi; done

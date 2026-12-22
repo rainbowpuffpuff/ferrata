@@ -21,6 +21,8 @@
 # any other default is refused: risc0-build takes the home's default toolchain, and a home that defaults to LEZ's 1.91.1
 # builds other binaries); it reads no LEZ source (the guests parse v0.4.0's blocks with checkpoint-core's own code), so
 # neither the selector nor ../upstream/lez-v0.4.0 is used for it.
+# A rebuild uses the cargo version its record names, and a new checkpoint/ record cargo 1.93.0 (scripts/guest-cargo.sh:
+# another version gives other ids).
 # scripts/verify.py lez040-image-ids-rebuild runs it (toolchain tier); lez040-image-ids (offline) holds the records to
 # this tree's source.
 set -euo pipefail
@@ -31,6 +33,7 @@ R0LEZ="${RISC0_HOME_LEZ:-$BESIDE/risc0-home-lez}"
 if [ -n "${RISC0_HOME_CHECKPOINT:-}" ]; then R0CP="$RISC0_HOME_CHECKPOINT"
 elif [ -d "$BESIDE/risc0-home-cp" ]; then R0CP="$BESIDE/risc0-home-cp"; else R0CP="$HOME/.risc0"; fi
 LEZ_COMMIT=a255b42c0fc80d1cb219454a3a1f5ec3b5d92115
+. "$HERE/guest-cargo.sh"
 need_lez() {
   [ -d "$R0LEZ" ] || { echo "verify-lez040-ids: no RISC Zero home for LEZ's guests at $R0LEZ (set RISC0_HOME_LEZ)" >&2; exit 1; }
   [ -f "$BESIDE/upstream/lez-v0.4.0/Cargo.toml" ] || { echo "verify-lez040-ids: LEZ v0.4.0 not at $BESIDE/upstream/lez-v0.4.0 (scripts/fetch-upstream.sh)" >&2; exit 1; }
@@ -45,10 +48,10 @@ wt=""
 cleanup() { [ -z "$wt" ] || git -C "$SRC" worktree remove --force "$wt" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
 
-build_at() { # WORKSPACE COMMIT CRATE...: a clean worktree of COMMIT beside the repository, CRATEs of WORKSPACE (lez:
-  # selected on v0.4.0 first; checkpoint: as committed) built
-  local ws="$1" commit="$2" c args=()
-  shift 2
+build_at() { # WORKSPACE COMMIT CARGO CRATE...: a clean worktree of COMMIT beside the repository, CRATEs of WORKSPACE
+  # (lez: selected on v0.4.0 first; checkpoint: as committed) built with cargo CARGO (empty: the workspace's own)
+  local ws="$1" commit="$2" cargo="$3" c args=()
+  shift 3
   # A rebuild works at another path than a record's build of the same commit (`-rebuild`), so an id that depended on
   # the build's path would differ (scripts/guest-rustc remaps the paths that reach a guest).
   wt="$BESIDE/ferrata-verify-lez040-ids-${commit:0:8}${WT_SUFFIX:-}"
@@ -57,6 +60,7 @@ build_at() { # WORKSPACE COMMIT CRATE...: a clean worktree of COMMIT beside the 
     echo "verify-lez040-ids: this clone lacks commit $commit (git fetch)" >&2; wt=""; exit 2
   fi
   mkdir -p "$wt/.scratch"
+  if [ -n "$cargo" ] && ! guest_cargo "$cargo" "$wt/$ws" 2> "$wt/.scratch/build.log"; then return 1; fi
   for c in "$@"; do args+=(-p "$c"); done
   if [ "$ws" = checkpoint ]; then
     ( cd "$wt/checkpoint" && unset CARGO_TARGET_DIR RUSTFLAGS CARGO_ENCODED_RUSTFLAGS FERRATA_GUEST_REMAP_EXTRA \
@@ -87,7 +91,8 @@ if [ "${1:-}" = --record ]; then
   out="$SRC/docs/port-v0.4.0/image-ids/$name"
   [ ! -e "$out" ] || { echo "verify-lez040-ids: $out exists" >&2; exit 2; }
   started="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-  if ! build_at "$ws" "$commit" "$@"; then echo "the build failed:"; tail -n 20 "$wt/.scratch/build.log"; exit 1; fi
+  cargo=""; [ "$ws" = lez ] || cargo="$GUEST_CARGO"
+  if ! build_at "$ws" "$commit" "$cargo" "$@"; then echo "the build failed:"; tail -n 20 "$wt/.scratch/build.log"; exit 1; fi
   mkdir -p "$out"
   python3 -I "$wt/scripts/reproduce/guest_ids.py" "$wt" "$out/ids.tsv" > /dev/null
   FERRATA_LEZ040_IDS_WORKSPACE="$ws" python3 -I "$HERE/reproduce/lez040_build_json.py" "$out/build.json" "$commit" "$LEZ_COMMIT" "$started" \
@@ -109,7 +114,8 @@ for rec in "${recs[@]}"; do
   ws="$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1])).get("workspace", "lez"))' "$rec/build.json")"
   case "$ws" in lez) need_lez ;; checkpoint) need_checkpoint ;; *) echo "$(basename "$rec"): workspace $ws?" >&2; exit 2 ;; esac
   mapfile -t crates < <(python3 -I -c 'import json,sys; [print(c) for c in json.load(open(sys.argv[1]))["crates"]]' "$rec/build.json")
-  if ! build_at "$ws" "$commit" "${crates[@]}"; then
+  cargo="$(python3 -I -c 'import json,sys; print((json.load(open(sys.argv[1])).get("toolchains", {}).get("cargo", "").split() + ["", ""])[1])' "$rec/build.json")"
+  if ! build_at "$ws" "$commit" "$cargo" "${crates[@]}"; then
     echo "$(basename "$rec"): the build failed:"; tail -n 20 "$wt/.scratch/build.log"; fail=1
   else
     python3 -I "$wt/scripts/reproduce/guest_ids.py" "$wt" "$wt/.scratch/ids.tsv" > /dev/null || true
