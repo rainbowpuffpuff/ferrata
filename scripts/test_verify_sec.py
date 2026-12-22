@@ -252,6 +252,39 @@ class Risc0320Checks(unittest.TestCase):
             text = seal.read_text().strip()
             fails(seal, text[:-1] + ("0" if text[-1] != "0" else "1"), "candidate: the 3.2.0 seal does not verify")
 
+    def test_lez_zone_and_its_tampers(self):
+        """risc0-3.2-lez-zone (EVIDENCE row 350)."""
+        cid = "risc0-3.2-lez-zone"
+        with tempfile.TemporaryDirectory(prefix="risc0-3.2-lez-", dir=SCRATCH) as td:
+            root = self._copy(cid, Path(td))
+            r = self._run(cid, root)
+            self.assertEqual(r.status, "PASS", "\n".join(r.lines))
+            run = root / r320.LEZ_RUN
+
+            def facts(**kw):
+                return lambda t: json.dumps({**json.loads(t), **kw})
+            old_wallet = json.loads((ROOT / r320.LEZ_BEFORE / "facts.json").read_text())["sha256_wallet"]
+            for name, alter, contains in (
+                    (r320.LEZ_PATCH, lambda t: t + "--- a/lee/x.rs\n+++ b/lee/x.rs\n-a\n+b\n", "Cargo.toml and Cargo.lock only"),
+                    (r320.LEZ_PATCH, lambda t: t.replace("features = ['std'] }\n-", "features = ['std', 'x'] }\n-", 1), "Cargo.toml moves"),
+                    (r320.LEZ_PATCH, lambda t: t.replace(' name = "rzup"', ' name = "tokio"'), "Cargo.lock moves RISC Zero packages only"),
+                    ("logs/private-3.1.0.log", lambda t: t.replace("Invalid privacy", "Valid privacy"), "refused as an invalid proof"),
+                    ("facts.json", facts(old_wallet_tx="00" * 32), "refused as an invalid proof"),
+                    ("facts.json", facts(sha256_wallet=old_wallet), "a patched sequencer and a patched wallet"),
+                    ("facts.json", facts(private_receipt={"success": False, "fee": {}}), "the 3.2.0 transfer accepted"),
+                    ("facts.json", facts(private_tx="00" * 32), "the 3.2.0 transfer accepted"),
+                    ("run.log", lambda t: t.replace("blocks 4 -> 7", "blocks 4 -> 4"), "the chain went on"),
+                    ("control-3.1.0-on-v0.4.1.log", lambda t: t.replace('"success":true', '"success":false'), "the control accepted"),
+                    ("README.md", lambda t: t.replace("and 12 packages", "and 13 packages"), "count of packages")):
+                with self.subTest(file=name, contains=contains):
+                    before = (run / name).read_text()
+                    self.assertNotEqual(before, alter(before))
+                    (run / name).write_text(alter(before))
+                    got = self._run(cid, root)
+                    (run / name).write_text(before)
+                    self.assertEqual(got.status, "FAIL", "\n".join(got.lines))
+                    self.assertTrue(any(contains in ln for ln in got.lines), f"no line names {contains!r}:\n" + "\n".join(got.lines))
+
     def _networks(self, takes_all=False, code="0x6001", stopped=False):
         """The live check against a stand-in for both networks; the pinned code hash is that of 0x6001."""
         mod = r320._catalog_module(ROOT)

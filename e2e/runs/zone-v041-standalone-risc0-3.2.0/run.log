@@ -1,0 +1,12 @@
+[16:39:18] the chain's genesis salt (drawn by setup): fdabae7ba25ba5ec57dcc69d1fa468686625b5567fce4de59eac9ad82a368d37
+[16:39:39] standalone sequencer up: block 2 after 21 s
+[16:39:39] the chain's zone id: 22d0c07ae157e9c42c7ddeae8917ed48e41af976ae4be3a7eac85f97dbb83b8e
+[16:39:42] published test account imported by --secret: Public/7VDm7YRPvimbZgCzuFqCGf6RwPsTV3XY5W9DzT71oain
+[16:40:14] public transfer Public/7VDm7YRPvimbZgCzuFqCGf6RwPsTV3XY5W9DzT71oain -> Public/9MBGpv1WAkWR5bKmsXiS6AiyVAzxd9DHtQLpHj17odvZ (1000): cb5ca0f92c26f31c37cca6ec5f66cc73678530e0ee25ab39bcebc52ba00202a8
+[16:40:14] receipt: {"success":true,"fee":{"gas_exec":0,"gas_stor":621,"fee_base":4968,"tip":0,"refund":0}}
+[16:41:01] 3.1.0 wallet's private transfer: exit 1, tx 'none', receipt 'none', blocks 4 -> 7; last lines: Error: Sequencer client error: Invalid transaction: Invalid privacy preserving execution circuit proof 
+[16:48:26] private transfer Public/7VDm7YRPvimbZgCzuFqCGf6RwPsTV3XY5W9DzT71oain -> Private/Gi5itTsbZhatgt2Y2Cu1emhSMrcDLKsMq5SeKBjR24qb (500), proven and sent in 443 s: 4a3d54a9cec2abaf98f23e8e5b38f9290915680d300a996c1cc2f1d6adc1fb1d
+[16:48:27] private transfer's receipt: {"success":true,"fee":{"gas_exec":409764,"gas_stor":235661,"fee_base":5163400,"tip":0,"refund":0}}
+[16:48:27] the wallet's storage.json is sealed (version, kdf, nonce, ciphertext)
+[16:48:27] standalone sequencer at block 37 after 549 s
+[16:48:27] standalone done

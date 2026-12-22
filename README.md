@@ -56,7 +56,9 @@ Limits:
   (the newest is v0.4.1, of 30 November). Until both sides move, a forged proof could release what the vault holds:
   test tokens only, 0.01704 Sepolia ETH and 1,002.5 TUSD at Sepolia block 12,389,381. Our Ethereum side is
   ready for 3.2.0: the run's four proofs, made again with it, pass RISC Zero's own verifier 3.2.0 on Ethereum mainnet
-  and Sepolia ([record](e2e/runs/risc0-3.2.0-1/README.md)). A vault cannot change its verifier, so using it takes a new
+  and Sepolia ([record](e2e/runs/risc0-3.2.0-1/README.md)). For LEZ we made the change ourselves, two version numbers and
+  the lock file: on a local network it then refuses a 3.1.0 proof and accepts a 3.2.0 one
+  ([record](e2e/runs/zone-v041-standalone-risc0-3.2.0/README.md)). A vault cannot change its verifier, so using it takes a new
   vault, and none is deployed yet. What is affected and what is not:
   [docs/security/risc0-advisory-2026-12-15/](docs/security/risc0-advisory-2026-12-15/README.md).
 - **The return leg's committee** is the zone's 4 founding channel keys, with t = 3. The proposal asks for six keys in
@@ -71,7 +73,7 @@ Limits:
    requirements of RFP-021 and the 68 of RFP-022, **52 and 52 are shown** under our strict rule; 6 and 15 in part,
    1 and 1 not yet, 0 and 0 wait on Logos (22 December 2026). Each row gives its reason, tests and evidence.
 2. **Verify it from a clone:** [docs/VERIFY.md](docs/VERIFY.md). `python3 -I scripts/verify.py --all` runs
-   the 165 quick offline checks, each naming the requirement rows it backs (about 20 minutes on a laptop; Python
+   the 166 quick offline checks, each naming the requirement rows it backs (about 20 minutes on a laptop; Python
    3.11, and Node or Foundry for a few, which skip without them); then `python3 -I scripts/verify.py --all --online`
    runs the 25 online checks, read-only.
 3. **The public testnet run:** [docs/testnet041.md](docs/testnet041.md): the records, the one command that reads them

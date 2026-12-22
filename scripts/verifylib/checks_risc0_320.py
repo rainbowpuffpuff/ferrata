@@ -137,3 +137,76 @@ def _live(ctx):
     if not read:
         raise Skipped("; ".join(lines))
     return lines
+
+
+# ---- LEZ v0.4.1 itself on RISC Zero 3.2.0 --------------------------------------------------------------------------
+
+LEZ_RUN = "e2e/runs/zone-v041-standalone-risc0-3.2.0"
+LEZ_BEFORE = "e2e/runs/zone-v041-standalone-1"  # the same run on LEZ v0.4.1 as released
+LEZ_PATCH = "lez-v0.4.1-risc0-3.2.0.patch"
+LEZ_TOML = {"risc0-zkvm": ("3.1.0", "3.2.0"), "risc0-build": ("3.0.7", "3.0.8")}
+REFUSED = "Invalid privacy preserving execution circuit proof"
+
+
+def patch_versions(text: str) -> tuple:
+    """({file}, {package: (from, to)} of Cargo.toml, the same of Cargo.lock, every other changed line) of the LEZ patch."""
+    files, toml, lock, other, name, path, was = set(), {}, {}, [], "", "", ""
+    for ln in text.splitlines():
+        if ln.startswith("+++ b/"):
+            path = ln[6:]
+            files.add(path)
+        elif m := re.fullmatch(r'[ @].*?name = "([^"]+)"', ln):
+            name = m[1]
+        elif ln[:1] in "-+" and not ln.startswith("---"):
+            dep = re.match(r'[-+](risc0-[a-z]+) = (?:\{ version = )?"([^"]+)"(.*)', ln) if path == "Cargo.toml" else None
+            ver = re.fullmatch(r'[-+]version = "([^"]+)"', ln) if path == "Cargo.lock" else None
+            if dep and ln[0] == "-":
+                toml[dep[1]] = (dep[2], None, dep[3])
+            elif dep and toml.get(dep[1], (0, 0, 0))[1:] == (None, dep[3]):    # the rest of the line unchanged
+                toml[dep[1]] = (toml[dep[1]][0], dep[2])
+            elif ver and ln[0] == "-":
+                was = ver[1]
+            elif ver:
+                lock[name] = (was, ver[1])
+            elif not (path == "Cargo.lock" and re.fullmatch(r'[-+]checksum = "[0-9a-f]{64}"', ln)):
+                other.append(ln)
+    return files, toml, lock, other
+
+
+@check(id="risc0-3.2-lez-zone", family="record", mode="offline", evidence=(350,), rows=("RFP-022 R.8", "RFP-022 Sec.2"),
+       title="LEZ v0.4.1 on RISC Zero 3.2.0, a local sequencer: LEZ's released wallet's 3.1.0 proof refused, a 3.2.0 proof accepted",
+       what=f"{LEZ_RUN}: the patch to LEZ, the run's facts and logs (the refused transfer, the accepted one and its "
+            "receipt, the chain's height), and the control on LEZ as released",
+       against=f"the patch moves the RISC Zero crates' versions and nothing else; {LEZ_BEFORE}: the same LEZ commit, the "
+               "same wallet binary for the refused transfer, the same gas and fee for the accepted one",
+       inputs=(LEZ_RUN, f"{LEZ_BEFORE}/facts.json"))
+def _lez_zone(ctx):
+    root = ctx.root / LEZ_RUN
+    facts, old = (json.loads((ctx.root / r / "facts.json").read_text()) for r in (LEZ_RUN, LEZ_BEFORE))
+    run, refused, private, control, readme = ((root / n).read_text() for n in (
+        "run.log", "logs/private-3.1.0.log", "logs/private.log", "control-3.1.0-on-v0.4.1.log", "README.md"))
+    files, toml, lock, other = patch_versions((root / LEZ_PATCH).read_text())
+    went = re.search(r"3\.1\.0 wallet's private transfer: exit (\d+), tx 'none', receipt 'none', blocks (\d+) -> (\d+)", run)
+    block = re.search(r"Transaction hash is ([0-9a-f]{64})\s+Transaction is included in block (\d+)", private)
+    receipt = facts.get("private_receipt") or {}
+    checks = {
+        "the patch changes Cargo.toml and Cargo.lock only": files == {"Cargo.toml", "Cargo.lock"} and not other,
+        f"Cargo.toml moves {', '.join(LEZ_TOML)} only": toml == LEZ_TOML,
+        "Cargo.lock moves RISC Zero packages only": bool(lock) and all(n.startswith("risc0-") or n == "rzup" for n in lock)
+            and lock.get("risc0-zkvm") == LEZ_TOML["risc0-zkvm"] and lock.get("risc0-build") == LEZ_TOML["risc0-build"],
+        "the README's count of packages": f"and {len(lock)} packages in `Cargo.lock`" in readme,
+        "the LEZ commit of the run before": facts["lez"] == old["lez"],
+        "a patched sequencer and a patched wallet": all(facts[k] != old[k] for k in (
+            "sha256_sequencer_service_standalone", "sha256_wallet", "sha256_r0vm")),
+        "the released wallet's transfer refused as an invalid proof": refused.strip().endswith(REFUSED)
+            and facts["old_wallet_exit"] not in ("", "0") and not facts["old_wallet_tx"] and not facts["old_wallet_receipt"],
+        "the chain went on after the refusal": went is not None and int(went[3]) > int(went[2]),
+        "the released wallet is the run before's": f"sha256\n`{old['sha256_wallet'][:8]}…{old['sha256_wallet'][-4:]}`" in readme,
+        "the control accepted on LEZ as released": re.search(r"private transfer's receipt: \{\"success\":true", control) is not None,
+        "the 3.2.0 transfer accepted": receipt.get("success") is True and block is not None and block[1] == facts["private_tx"],
+        "its gas and fee as on 3.1.0": receipt.get("fee") == old["private_receipt"]["fee"],
+    }
+    fail_if([f"{k}: does not hold" for k, ok in checks.items() if not ok], LEZ_RUN)
+    return [f"{len(lock)} RISC Zero packages moved, no source line; the released wallet's 3.1.0 proof refused, the chain "
+            f"went on from block {went[2]} to {went[3]}",
+            f"a 3.2.0 proof accepted in block {block[2]}, proven in {facts['private_seconds']} s, gas and fee as on 3.1.0"]

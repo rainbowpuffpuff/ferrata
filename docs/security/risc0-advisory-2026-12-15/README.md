@@ -95,7 +95,10 @@ Test tokens only. Nothing of ours is on a main network.
   own deployed verifier 3.2.0 ([ADR 0070](../../decisions/0070-risc-zero-3-2-verifier.md)). The public run's four proofs, made
   again with 3.2.0, pass that verifier on Ethereum mainnet and Sepolia ([record](../../../e2e/runs/risc0-3.2.0-1/README.md)).
   Not done: a vault on it. The two 3.1.0 vaults cannot change their verifier.
-- The LEZ side waits for a LEZ release on risc0-zkvm 3.2.0. None exists yet.
+- The LEZ side waits for a LEZ release on risc0-zkvm 3.2.0. None exists yet. The change is small: we moved LEZ v0.4.1 to
+  it with two version numbers and the lock file. On a local network it refuses a private transaction proven with 3.1.0
+  and accepts one proven with 3.2.0. A live network also has to decide what its nodes do with the 3.1.0 proofs in old
+  blocks ([record and patch](../../../e2e/runs/zone-v041-standalone-risc0-3.2.0/README.md)).
 - Not done when this note was written: a freeze of the two 3.1.0 vaults' releases and checkpoints until then.
 - The status page names this advisory in every row that rests on a proof's soundness
   ([requirements-status.md](../../requirements-status.md): RFP-022 R.8, Sec.2, Sec.3, Sec.6 and Sec.9 among them).
