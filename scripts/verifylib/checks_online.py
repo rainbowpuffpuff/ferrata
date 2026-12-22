@@ -156,6 +156,13 @@ def _network_programs(ctx):
         return out[-12:]
     fails = [ln for ln in out if "FAIL" in ln]
     unlisted = [ln.split()[0] for ln in fails if "not in the list" in ln]
+    unread = [ln.split()[0] for ln in fails if "unread:" in ln]
+    if rc == 1 and unread and len(unread) + len(unlisted) == len(fails):
+        # The chain could not be read (the RPC timed out): nothing was compared, so this is a skip, and it says what
+        # it could not check, the programs the network lists beyond deployed-programs.json among them.
+        raise Skipped(f"the network's RPC could not be read: {len(unread)} listed program(s) unread "
+                      f"({', '.join(unread)})" + (f"; {len(unlisted)} deployed but not in the list, not checked "
+                                                  f"either ({', '.join(unlisted)})" if unlisted else ""))
     if rc != 1 or len(unlisted) != len(fails):
         raise CheckFailed("\n".join([f"exit status {rc}"] + out[-25:]))
     # Deployed programs the reproduction list does not hold yet: each must be a build docs/image-ids.md records
@@ -195,6 +202,18 @@ def _network_programs(ctx):
 def _network_head(ctx):
     return _script(ctx, ["python3", "-I", "deploy/testnet/web/explorer/agents/ferrata_check.py", ctx.lez_url + "/"],
                    ok_lines=8)
+
+
+def _balance(ctx, account):
+    """An account's balance on the test network; no answer from its RPC is a skip that says so (the gateway answered,
+    the chain did not), any answer is the check's to judge."""
+    from . import lez
+    try:
+        return lez.Rpc(ctx.lez_url + "/rpc", budget_s=60).call("getAccountBalance", [account])
+    except lez.RpcError as e:
+        if "no answer within" in str(e):
+            raise Skipped(f"the network's RPC could not be read: {e}") from e
+        raise
 
 
 _FETCH_ERR = re.compile(r"(?:cannot fetch \(|cannot read the served manifest \S+: )(\w+): (\S+)")
@@ -414,7 +433,7 @@ def _gasdrop_terms(ctx):
         raise CheckFailed(f"the published terms name no usable drop or relayer: {e}") from e
     if amount <= 0:
         raise CheckFailed(f"the published drop is {amount} native units: not a drop")
-    bal = lez.Rpc(ctx.lez_url + "/rpc", budget_s=60).call("getAccountBalance", [relayer])
+    bal = _balance(ctx, relayer)
     if not isinstance(bal, int) or bal < amount:
         raise CheckFailed(f"the relayer's account {relayer} holds {bal}, less than one drop ({amount})")
     return [f"terms: relayer {relayer[:10]}…, guest {img[:16]}… (docs/image-ids.md: a gas-drop row), "
@@ -440,11 +459,15 @@ def _faucet_terms(ctx):
     except (urllib.error.URLError, TimeoutError, ValueError) as e:
         raise Skipped(f"the gateway could not be read: {e}") from e
     acct = terms.get("faucet_account")
+    if terms.get("balance") is None and acct:
+        # The gateway reads the faucet's balance from the network: with no balance published, the network's RPC is
+        # read first, and no answer from it is a skip (_balance's); an answer leaves the missing balance a failure.
+        _balance(ctx, acct)
     try:
         grant, published = int(terms.get("amount", 0)), int(terms.get("balance"))
     except (TypeError, ValueError) as e:
         raise CheckFailed(f"/faucet publishes no usable grant or balance: {terms}") from e
-    bal = lez.Rpc(ctx.lez_url + "/rpc", budget_s=60).call("getAccountBalance", [acct])
+    bal = _balance(ctx, acct)
     hourly = (terms.get("limits") or {}).get("global_per_hour")
     need = 24 * int(hourly) if isinstance(hourly, int) and hourly > 0 else 100
     problems = []
@@ -571,3 +594,52 @@ def _github_runs(ctx):
             lines.append(f"{repo} {run}: {wf} {want} at {got[2][:8]} ({note})")
     fail_if(problems, "the cited GitHub runs")
     return [f"{len(lines)} of {len(GITHUB_RUNS)} cited runs concluded as the documents say"] + lines
+
+
+# ---- Ferrata on LEZ's public testnet (LEZ v0.4.1), docs/testnet041.md ------------------------------------------------
+
+TESTNET041_RECORDS = ("e2e/runs/testnet041-1", "e2e/runs/testnet041-bridge-1", "e2e/runs/testnet041-probes-1",
+                      "e2e/runs/testnet041-return-1", "e2e/runs/testnet041-freezes-1", "e2e/runs/testnet041-freezes-2")
+# The rows docs/testnet041.md's table names for the checks of scripts/verify-testnet041.py, every one of them.
+TESTNET041_ROWS = ("RFP-021 F.1", "RFP-021 F.2", "RFP-021 F.3", "RFP-021 F.5", "RFP-021 F.7", "RFP-021 F.9",
+                   "RFP-021 F.10", "RFP-021 F.11", "RFP-021 F.13", "RFP-021 F.14", "RFP-021 P.3", "RFP-021 VS.3",
+                   "RFP-021 VS.5", "RFP-021 S.1",
+                   "RFP-022 F.1", "RFP-022 F.2", "RFP-022 F.3", "RFP-022 F.4", "RFP-022 F.7", "RFP-022 F.15",
+                   "RFP-022 R.3", "RFP-022 R.8", "RFP-022 Sec.2", "RFP-022 Sec.3", "RFP-022 Sec.8", "RFP-022 S.1")
+_SUMMARY = re.compile(r"^(\d+) checks: (\d+) PASS, (\d+) FAIL, (\d+) PENDING, (\d+) SKIP$")
+
+
+@check(id="testnet041-online", family="lez-testnet", mode="online", evidence=(334, 335, 336, 337, 338, 339),
+       rows=TESTNET041_ROWS,
+       title="Ferrata's run on LEZ's public testnet (v0.4.1) and Sepolia, read back from public endpoints",
+       what="scripts/verify-testnet041.py over the six records of docs/testnet041.md: the network, both programs' "
+            "immutable headers and image ids, every recorded LEZ transaction, the light client's configuration, "
+            "checkpoint, updates and roots, the attestation, the vault, the deposits, the bridge's LEZ transactions "
+            "and nullifiers, the seals (eth_call), the releases, finality and the blocks' inscriptions on the Logos "
+            "Blockchain; any FAIL fails this check, PENDING and SKIP are listed",
+       against="the LEZ testnet's JSON-RPC (https://testnet.lez.logos.co), three Sepolia JSON-RPCs and three beacon "
+               "APIs (the first three of --sepolia-rpc and --beacon, then scripts/pubnet-endpoints.json's) and the "
+               "Logos Blockchain explorer, read-only, at most 2 requests a second to each host",
+       inputs=("scripts/verify-testnet041.py", "docs/testnet041.md") + TESTNET041_RECORDS, timeout=3600)
+def _testnet041(ctx):
+    cache = (ctx.cache or ctx.root / ".scratch" / "verify-cache") / "verify-testnet041"
+    cache.mkdir(parents=True, exist_ok=True)
+    argv = ["python3", "-I", "scripts/verify-testnet041.py", *TESTNET041_RECORDS, "--expect-delta", "39660",
+            "--l1-max", "12", "--cache", str(cache)]
+    for url in ctx.sepolia_rpc[:3]:
+        argv += ["--sepolia-rpc", url]
+    for url in ctx.beacon[:3]:
+        argv += ["--beacon", url]
+    rc, out = _run(ctx, argv, timeout=3600)
+    summary = next((m for m in map(_SUMMARY.match, out) if m), None)
+    if summary is None:
+        raise CheckFailed("\n".join([f"exit status {rc}: no summary line"] + out[-25:]))
+    total, passed, failed, pending, skipped = (int(g) for g in summary.groups())
+    status = [ln for ln in out if re.match(r"^(PASS|FAIL|PENDING|SKIP)\s", ln)]
+    if rc != 0 or failed:
+        raise CheckFailed("\n".join([f"exit status {rc}: {summary.group(0)}"] +
+                                    [ln for ln in status if not ln.startswith("PASS")] + out[-10:]))
+    if passed == 0:
+        raise Skipped(f"no check could read the chains: {summary.group(0)}")
+    return [summary.group(0)] + [ln for ln in status if not ln.startswith("PASS")] + \
+        [ln for ln in out if ln.startswith("requests by host")]

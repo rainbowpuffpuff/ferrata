@@ -45,3 +45,108 @@ points `lez/` at LEZ v0.4.0-rc2 instead (what changed: [docs/design/lez-rc2-chan
 
 `vault/`, `bridge/`, `checkpoint/` and `docs/design/finality-rule/` were separate repositories,
 imported with their history: their earlier commits keep their original paths.
+
+## From the README of 21 December 2026
+
+On 22 December 2026 the README was rewritten around the run on the public LEZ testnet (LEZ v0.4.1). The blocks it
+replaced are kept here, word for word, with their links rewritten for this folder. Two statements the public run
+made untrue are corrected in place: the row of the day-one kit, and the v0.3.1 rows' name for the public testnet.
+Elsewhere these blocks are as of 21 December 2026: "no LEZ network Logos runs carries any of it" was true of the
+Sepolia runs they describe, and stopped being true of Ferrata on 18 December ([testnet041.md](testnet041.md)).
+
+### The v0.3.1 ports and the day-one kit
+
+| To | Read |
+|---|---|
+| see the light client's v0.3.1 port, which ran on the public LEZ testnet while that network ran LEZ v0.3.1 | [lez-v03/](../lez-v03/README.md): an experimental, unaudited port; a finality update in one transaction (6,647,546 gas, 66.5% of the cap), run on a v0.3.1 sequencer we started with the image `8d3b59ff…` ([EVIDENCE](EVIDENCE.md) row 131), the reviewed image deployed on the public testnet on 19 November (`Init`, two finality updates, an attestation of the vault; [EVIDENCE](EVIDENCE.md) row 150). This branch's image `bac768a8…` adds a committee handoff in one transaction, sound only under the light client's honest-supermajority assumption (the next committee adopted by its summary; at most 6,737,794 gas on the mainnet replay and 6,682,541 on Sepolia's 32, in v0.3.1's block application in our harness, [EVIDENCE](EVIDENCE.md) row 137); that image has not run on a sequencer. Its image `155b7317…` also freezes an instance on evidence that a sync committee it holds signed finality contradicting its records (one transaction, 6,656,148 gas at 510 of 512 signers; never produced by an honest network for an instance started from a finalized checkpoint, the assumption of [trust.md](trust.md) §2.1; it must land while the instance is in the signing committee's period; experimental, unaudited, deployed nowhere, [`bench/MISBEHAVIOUR.md`](../bench/MISBEHAVIOUR.md), [EVIDENCE](EVIDENCE.md) row 144) |
+| see the bridge's inbound leg and burns on LEZ v0.3.1 | [lez-v03-bridge/](../lez-v03-bridge/README.md): an experimental, unaudited port; on a v0.3.1 sequencer we started, a private claim and a private burn proven for real; it already carries the fix of the two v0.4 known issues of [row 136](EVIDENCE.md); reviewed twice ([EVIDENCE](EVIDENCE.md) rows 132, 133) |
+| see the leg back from the public LEZ testnet of v0.3.1 (a stand-in) | [lez-v03-return/](../lez-v03-return/README.md): **a stand-in, not the design**: the unchanged vault and real release proofs, the burn root attested by keys we hold (no checkpoint proof can exist for a v0.3.1 zone today); the attestor signs only after it has compared the burns with the bridge's state on the LEZ node at a Finalized block; rehearsed on a fork of Sepolia ([run](../e2e/runs/testnet-return-fork-2/README.md)), not sent; and how far a real checkpoint gets on that network's own data ([EVIDENCE](EVIDENCE.md) rows 134, 135) |
+| deploy the attestation program on a LEZ network in one command (built for LEZ v0.4.0-rc3; on 21 December the README still said: "be on LEZ testnet 0.4 the day it opens") | [lez/testnet04/](../lez/testnet04/README.md): `day1.sh go URL` deploys the final attestation program byte for byte, starts a Sepolia instance and its updater and attests the live vault; the bridge program optionally; rehearsed on our own LEZ v0.4.0-rc3 zone with the sequencer restarted mid-run ([row 148](EVIDENCE.md)); [`watch.sh`](../lez/testnet04/watch.sh) watched for the endpoint. Its LEZ v0.4.1 successor, `lez/testnet04/run-021.sh` with `ferrata-day1`, deployed the attestation program on the public LEZ testnet on 18 December 2026 ([row 334](EVIDENCE.md)) |
+
+### Runs, in full (the README's table of 21 December 2026)
+
+| What | Result | Where it ran | EVIDENCE rows |
+|---|---|---|---|
+| The light-client core | 52 of 52 official `sync` cases, Altair to Gloas; 33 of them step by step against Helios as a differential oracle | laptop CPU, CI | [1](EVIDENCE.md) |
+| The light client kept running ([the lab](../lez/lab/README.md)) | two instances following Sepolia and mainnet on a LEZ zone, unattended, a session every two hours; the record replays offline, and each session's finalized roots equal a second beacon provider's | a LEZ v0.4.0-rc1 sequencer we run, one validator | [21](EVIDENCE.md) |
+| The light client on the public LEZ testnet | its experimental v0.3.1 port (image `8d3b59ff…`) deployed, `Init` from a Sepolia checkpoint, two finality updates in one transaction each and an attestation of the vault's slots 0 and 1: 11 transactions in blocks 83019-83021; `verify` 29 of 29 and the explorer 11 of 11, the three blocks `Finalized` as the sequencer and the explorer reported them at the re-check (19 November, 11:21 UTC; the Logos Blockchain itself not checked by us) | the public LEZ testnet (LEZ v0.3.1); Sepolia read only | [150](EVIDENCE.md) |
+| The round trip, live on Sepolia | Ethereum to LEZ and back on the final programs, one public and one private crossing each way, through FerrataVault v5; anyone can check it from the committed records | Sepolia; a LEZ devnet we ran | [91, 92](EVIDENCE.md) |
+| Our seals on Ethereum mainnet, read-only (18 November; superseded as evidence) | every Groth16 seal the tree records with its journal (66, the live round trip's among them) accepted by RISC Zero's router and Groth16 verifier 3.0.0 on mainnet by `eth_call`; each seal, image id or journal with one byte changed refused. **Not evidence of soundness:** verifier 3.0.0 accepts forged claims and RISC Zero has stopped it ([security note, 21 November](security/risc0-groth16-advisory-2026-11-21/README.md)); the row shows only that our seals are well-formed for the 3.0.0 circuits | Ethereum mainnet, read-only, two public endpoints; nothing deployed, nothing sent | [149](EVIDENCE.md) |
+| The return leg with several sequencers | the bridge program on a zone of four LEZ sequencers with an attestor beside each, its rule (B) checkpoint proven into the vault, and a rotation its committee proposed | a zone we ran; the vault on a local anvil, a stand-in beacon chain | [100, 101](EVIDENCE.md) |
+| The return leg on LEZ v0.4.0-rc3 | the checkpoint guests' second build reads Logos Blockchain 0.3.5-rc.1's fork digest (the deployed ids unchanged); its rule (B) checkpoint over an rc3 zone's real blocks proven for real, wrapped and accepted by the vault, both burns released | rc3's sequencer (one) and node (one validator); CPUs of a Modal box; the vault on a local anvil | [129, 130](EVIDENCE.md) |
+| The round trip on LEZ v0.4.0-rc3, live on Sepolia | Ethereum to LEZ and back with rc3's sequencer and its node 0.3.5-rc.1, the final LEZ programs and a new vault pinning the second build's `checkpoint_b`, real proofs; 13 transactions, verify 14 of 14 (rehearsed on a fork first) | Sepolia; an rc3 zone we ran, one sequencer, one validator | [141, 142](EVIDENCE.md) |
+| M0 check 4: real proofs on the newest LEZ tag of 16 November 2026 | the private update, attestation, claim and burn proven for real and applied by LEZ v0.4.0-rc3's own sequencer in final blocks (`just m0`: GO) | CPUs of a Modal box; rc3's sequencer and node | [123](EVIDENCE.md) |
+| M0 check 2: the gas drop | a claimant with no native LEZ: the relayer's sealed credit for its receipt's `N`, then its private claim on the final bridge sweeps the credit and pays its fee from it, real proofs, applied by LEZ v0.4.0-rc3's sequencer in final blocks; the same claim without the credit refused (`just m0`: GO) | CPUs of a Modal box; rc3's sequencer and node | [124](EVIDENCE.md) |
+| The privacy gate on real proofs | 20 users' round trip, every private claim, burn and release proven; an adversary pairing each side | one L4 GPU and CPUs on Modal | [89](EVIDENCE.md) |
+| The reproduction container | five checks and the rebuild of all 14 guest programs against [`docs/image-ids.md`](image-ids.md): 5 of 5 | Modal; Docker on a fresh x86-64 machine ([record](../scripts/reproduce/runs/2026-11-12-docker-aws/README.md)) | [90](EVIDENCE.md) |
+
+[docs/EVIDENCE.md](EVIDENCE.md) is the index: one page with every piece of evidence, its numbers, where
+it ran, whether its proofs were real or in dev mode, what is stand-in data, and the command that re-checks it.
+
+### Live on Sepolia (the README's section of 21 December 2026)
+
+**21 November 2026:** every proof here is made with RISC Zero 3.0.5, whose Groth16 verifier accepts forged claims (RISC Zero's advisories of 11 November 2026), and the owner closed the Sepolia vaults the same day (every release and deposit cap zero): [security note](security/risc0-groth16-advisory-2026-11-21/README.md). On 23 November a new vault on RISC Zero's fixed verifier 3.1.0 took their place; it is the one our test network uses (the note's status of that day).
+
+On 12 November 2026 the whole round trip ran on the final programs of [`docs/image-ids.md`](image-ids.md),
+Sepolia to LEZ and back, as `crown-live-3` (EVIDENCE rows 91–92): FerrataVault v5 deployed in mode (B) at
+[`0x04eE8FF19cC11CEE4aE65d03e12b9888043de44c`](https://sepolia.etherscan.io/address/0x04eE8FF19cC11CEE4aE65d03e12b9888043de44c),
+the vault reviewers should check. The LEZ side was a devnet we ran (one validator). No LEZ network Logos runs carries
+any of it; the attestation program and the bridge program at B1 also run on a LEZ v0.4.0-rc3 network we run that is
+reachable publicly ([rows 237, 238](EVIDENCE.md)). The first live run, `crown-live-1` (11 November, EVIDENCE rows 41–42),
+made the same round trip on earlier versions of these programs.
+
+On 18 November 2026 the same round trip ran live with the LEZ side on LEZ v0.4.0-rc3, then the newest tag: rc3's own
+sequencer and its Logos Blockchain node 0.3.5-rc.1, one sequencer and one validator we ran, the same LEZ programs, and a
+new FerrataVault v5 pinning the second build of the checkpoint guests (which reads that node's fork digest) at
+[`0x80555Fe53CCcEf46951B23A3c75643a4C9283470`](https://sepolia.etherscan.io/address/0x80555Fe53CCcEf46951B23A3c75643a4C9283470),
+as `crown-live-4` (EVIDENCE rows 141–142; [`e2e/runs/crown-live-4/`](../e2e/runs/crown-live-4/README.md)): 13 transactions,
+both private LEZ transactions and the checkpoint proven for real, both releases paid, verify 14 of 14.
+
+The runs in full, the four vaults deployed on Sepolia and what each check proves:
+[docs/sepolia.md](sepolia.md) and [docs/guides/verify.md](guides/verify.md).
+
+**Security note, 21 November 2026.** The four Sepolia vaults verify through our own deployment of RISC Zero's Groth16
+verifier 3.0.0, which accepts forged claims (RISC Zero's advisory GHSA-mm6c-35cm-g4x2 of 11 November 2026), with
+no stop anyone can trip today and no freeze key. At Sepolia block 12,183,432 a forgery could take 0.001 Sepolia ETH
+and nothing more. The same day the deployer's admin key closed all four: every release and deposit cap reads zero
+(eight transactions, read back at block 12,184,587). What is affected, what is not, and the plan:
+[docs/security/risc0-groth16-advisory-2026-11-21/](security/risc0-groth16-advisory-2026-11-21/README.md).
+
+The live Sepolia round trip, checked from its committed records, read-only (Python's standard library only; it
+asks a public endpoint unless you give your own with `--rpc URL` or `SEPOLIA_RPC_URL`):
+
+```sh
+python3 -I scripts/verify-sepolia.py e2e/runs/crown-live-3
+python3 -I scripts/verify-sepolia.py e2e/runs/crown-live-4    # the same round trip with the LEZ side on LEZ v0.4.0-rc3
+```
+
+### The README's table of components (21 December 2026)
+
+| Component | What it is | Status | EVIDENCE rows |
+|---|---|---|---|
+| [Light-client core](../crates/ferrata-core/README.md), `crates/` | Ethereum sync-committee light client and execution-layer proofs, `no_std` Rust | built and tested | [1, 40, 69](EVIDENCE.md) |
+| [Guest benchmarks](../bench/README.md), `bench/` | The core inside a RISC Zero guest: cycle counts on real mainnet data | measured | [2](EVIDENCE.md) |
+| [LEZ program](../lez/RESULTS.md), `lez/` | The light client as a LEZ program; accounts, storage slots and logs attested under its records | prototype; on LEZ sequencers we run | [3–6, 21, 22, 32, 38, 39, 70–73, 88, 145](EVIDENCE.md) (145: in-process harness) |
+| [Bridge program](../lez/BRIDGE-RESULTS.md), `lez/` | The RFP-022 bridge on LEZ: `ImportRoot`, private claims and burns, fees, caps, freezes | prototype; real proofs, a LEZ devnet | [8–10, 28, 30, 31, 33, 38, 74, 75, 78, 88, 91](EVIDENCE.md) |
+| [Inbound crossing, live](../lez/live/inbound/README.md), `lez/live/inbound/` | Ethereum to LEZ on a running LEZ sequencer and Logos Blockchain node | run: a Sepolia deposit claimed on LEZ | [11, 27, 41, 91](EVIDENCE.md) |
+| [GPU proving](../gpu-prover/RESULTS.md), `gpu-prover/` | A Modal app proving checkpoints, the LEZ update and the private attestation, claim and burn on a GPU | measured | [5, 10, 16, 17, 24](EVIDENCE.md) |
+| [Logos modules](../modules/RESULTS.md), `modules/` | Six modules: `ferrata_attest_module`, `ferrata_bridge_module` and the four daemons (`ferrata_attestor_module`, `ferrata_monitor_module`, `ferrata_updater_module`, `ferrata_relayer_module`), on the tools' own code; a catalog layout | built; run in a headless Logos Core | [7, 59–61, 93–98, 103, 104, 106–110](EVIDENCE.md) |
+| [Vault](../vault/README.md), `vault/` | `FerrataVault` v5, the immutable Ethereum vault (Solidity), and its linked library | prototype; deployed on Sepolia | [12–14, 25, 30, 35, 41, 54, 91](EVIDENCE.md) |
+| [Bridge core and release proof](../bridge/README.md), `bridge/` | Commitments, trees, nullifiers; the release and claim guests | prototype; real proofs | [19, 30, 33, 77, 78, 88](EVIDENCE.md) |
+| [Checkpoint program](../checkpoint/README.md), `checkpoint/` | The LEZ to Ethereum checkpoint proof: re-hashes LEZ blocks, collects burns, checks rule (A) or (B) | prototype; proven on real LEZ blocks | [15, 16, 24, 29, 78, 91](EVIDENCE.md) |
+| [Return leg, end to end](../e2e/README.md), `e2e/` | The checkpoint program, the release program and the v3 vault in one fixture | run; the LEZ side a stand-in | [18, 25, 26, 41, 91](EVIDENCE.md) |
+| [Round trip in CI](../e2e/ci/README.md), `e2e/ci/` | One deposit there and back on one machine, every step asserted, in GitHub Actions | runs in GitHub Actions (job `roundtrip`, green on `main`) | [76, 77](EVIDENCE.md) |
+| [Command-line tool](../cli/README.md), `cli/` | `ferrata`, the user's tool: deposit, claim, burn, release, recover; private by default | prototype; anvil and the harness; a running LEZ sequencer (devnet) | [84, 85, 102](EVIDENCE.md) |
+| [Relayer](guides/operator-guide.md#6-the-relayer-and-the-wrapper), `cli/` | `ferrata-relayer`: root imports on a fixed cadence, users' release jobs, rule (B) checkpoints, finalisation, the gas drop; also a Logos module (`ferrata_relayer_module`) | prototype; a fork of Sepolia; root imports on the mini-app's devnet | [46–48, 106–107](EVIDENCE.md) |
+| [Updater](../lez/updater/README.md), `lez/updater/` | `ferrata-updater`, the light-client updater daemon; optionally sends only what sources of different consensus clients serve byte for byte | prototype; recorded data, the harness; 8 h on LEZ sequencers of two zones following Sepolia live, 74 updates applied, 56 on the chains kept ([record](../lez/updater/results/live-sepolia/)); client diversity ten minutes live on mainnet against Nimbus, Lodestar and Lighthouse APIs ([record](../lez/updater/results/client-diversity-2026-11-18/README.md)) | [79–81, 99, 147](EVIDENCE.md) |
+| [Watchers' `monitor`](../monitor/README.md), `monitor/` | The watchers' node-side program: checks each candidate, cancels in time, pauses, alerts | prototype; anvil and a fork of Sepolia | [43–45](EVIDENCE.md) |
+| [Rule (B) attestor](../checkpoint/attestor/README.md), `checkpoint/attestor/` | `ferrata_attestor`: the signer a sequencer runs, and the collector of t of n attestations | prototype; a four-sequencer zone, with the bridge program, its burns and their releases through a vault on a local anvil, and a rotation its committee proposed | [63–68, 100, 101](EVIDENCE.md) |
+| [IDL](../idl/README.md), `idl/` | The attestation and bridge programs' interfaces in SPEL's IDL format | built | [55, 58](EVIDENCE.md) |
+| [Attestation CLI](../lez/ATTEST-CLI.md), `lez/harness/` | `ferrata-attest`: advances an instance; attests a slot, an account, a log or a receipt | prototype; recorded fixtures | [56](EVIDENCE.md) |
+| [Admin view](../admin/README.md), `admin/` | One static, read-only page showing a deployed vault's state | prototype; read-only, on Sepolia | [57](EVIDENCE.md) |
+| [Logos mini-app](../modules/ferrata_bridge_ui/RESULTS.md), `modules/ferrata_bridge_ui/` | The RFP-022 mini-app as a Logos `ui_qml` module | prototype; on its devnet, and on a running LEZ sequencer (devnet) through `ferrata_bridge_module` in a headless Logos Core | [62, 86, 87, 103](EVIDENCE.md) |
+| [Release engineering](release-engineering.md), `justfile`, `scripts/` | One command per job: `just bench`, `just m0`, `just release`, `just deploy-testnet` | built: release 0.1.0-rc.1 | [37, 49–54, 82](EVIDENCE.md) |
+| [Privacy suite](privacy/RESULTS.md), `scripts/privacy/` | Milestone B2's privacy gate: 20 users' round trip, an adversary pairing each side | measured, also with real proofs | [23, 89](EVIDENCE.md) |
+| [Finality-rule analysis](design/finality-rule/LEMMA.md), `docs/design/finality-rule/` | A model of LEZ v0.4 and Logos Blockchain, a written proof, a simulator | analysis; a simulator, not a network | [20](EVIDENCE.md) |
+
+Where each ran, the measurements, the command that re-checks each and the toolchains: the table at the top of this page.

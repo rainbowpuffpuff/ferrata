@@ -14,8 +14,10 @@ The design notes specify these; there is no code for them here:
   `ff453dcc`) and, for v0.4, in the bridge program since milestone B1 (`lez/guests/bridge`, image `0x847a4336…7515` since ADR 0032, `0xac1fb59b…442e` before,
   [`image-ids.md`](image-ids.md): the two keyed accounts, `Init` refusing a freeze authority that is the admin, the red
   team's F1, and `SetDepth` and `AttestListing`; v0.4 has no state limit, so it has no oversized-state code; its first
-  build, `lez/guests/bridge-next`, image `0xc5cad2cd…d6da`, [EVIDENCE](EVIDENCE.md) row 143, is at `f13faee2`), which
-  no vault pins yet; the deployed program keeps both issues, and F1;
+  build, `lez/guests/bridge-next`, image `0xc5cad2cd…d6da`, [EVIDENCE](EVIDENCE.md) row 143, is at `f13faee2`). Our
+  rc3 network runs that program with the vault of row 232, and this tree's build on LEZ v0.4.1 runs on LEZ's public
+  testnet with its own vault (row 335, since 18 December 2026); the program of the November live runs keeps both
+  issues, and F1;
 - rule (B): the watchers' `monitor` reading attestations (the four-sequencer zone has run the bridge program, both
   burns, their releases through a vault on a local anvil and a rotation its committee proposed,
   `checkpoint/attestor/RESULTS.md` §8, §9; `ferrata_attestor` is built as a program and as a Logos module, which ran
@@ -74,20 +76,23 @@ The design notes specify these; there is no code for them here:
   November 2026): bonded or restaked backing a consumer can require of a record (a co-signature slashed on Ethereum on
   proof that the header is not canonical), and anchoring to Ethereum's FFG finality instead of, or beside, the sync
   committee; sync-committee slashing itself (EIP-7657) is Stagnant upstream and not Ferrata's to build;
-- for Logos Blockchain 0.3.5-rc.1 (the node LEZ v0.4.0-rc3 pins, which Logos's devnet runs): a zone of several
-  sequencers on it, Logos's devnet itself, and following a Bedrock era change (a deployment pins one fork digest). The
+- for Logos Blockchain 0.3.5-rc.1 (the node LEZ v0.4.0-rc3 pins, which Logos's devnet runs): the bridge and a t-of-n
+  checkpoint over a zone of several sequencers on it (four rc3 sequencers ran a zone on it, [EVIDENCE](EVIDENCE.md)
+  row 206), Logos's devnet itself, and following a Bedrock era change (a deployment pins one fork digest). The
   reading itself is built, as a second build of the two checkpoint guests, and ran end to end over an rc3 zone of one
   sequencer and one local validator: the rule (B) checkpoint proven for real, wrapped to Groth16 and accepted by vault
   v5 on a local anvil, both burns released ([`lez/results/v0.4.0-rc3/return-leg/`](../lez/results/v0.4.0-rc3/return-leg/README.md),
   [EVIDENCE](EVIDENCE.md) rows 129, 130); a vault for such a zone runs on Sepolia (the earlier vaults' checkpoint ids
   read the `d480efc6` layout and refuse it): the whole round trip with an rc3 zone we ran (rc3's sequencer and node, one
   validator) through a new vault v5 pinning the second build's `checkpoint_b`, rehearsed on a fork and then live on
-  18 Nov 2026 as `crown-live-4` ([EVIDENCE](EVIDENCE.md) rows 141, 142, [`e2e/runs/crown-live-4/`](../e2e/runs/crown-live-4/README.md)).
+  18 Nov 2026 as `crown-live-4` ([EVIDENCE](EVIDENCE.md) rows 141, 142, [`e2e/runs/crown-live-4/`](../e2e/runs/crown-live-4/README.md),
+  [`e2e/crown/README.md`](../e2e/crown/README.md)).
 
 Changes in [the v3 specification](design/spec/bridge-spec-v3-changes.md) that the prototypes do not
 implement yet:
 - rule (A) (D13): Δ_g of 3 h when participation is partial (a deployment parameter);
-- inbound (D13): the gas drop for burns (the relayer daemon's sealed credit and its sweep inside the `ferrata` tool's
+- inbound (D13): the gas drop in the mini-app's claim and burn (the `ferrata` tool's claim and burn use the network's
+  relayer by default, [EVIDENCE](EVIDENCE.md) row 258); the gas drop for burns (the relayer daemon's sealed credit and its sweep inside the `ferrata` tool's
   private claim ran on LEZ v0.4.0-rc1's sequencer with dev-mode proofs, EVIDENCE row 205); the sealed credit to a private one-time account and its sweep inside
   the private claim ran on LEZ v0.4.0-rc3 with real proofs (EVIDENCE row 124: `ferrata-gasdrop`, crown-driver; the
   gas-drop receipt binding `(N, oneTimeAddress, relayer)` is built and the relayer checks it; refunds drawing on the release cap are in the vault; `ImportRoot` attesting slots 0 and 1, and claims refusing

@@ -30,6 +30,7 @@ FAMILIES = {
     "run-record": "the light client's unattended run on the public test network, from chain data",
     "sepolia": "Sepolia, read-only: transactions, logs, contract code and storage",
     "lez-network": "our public LEZ v0.4.0-rc3 test network, read-only: blocks, transactions, accounts",
+    "lez-testnet": "LEZ's public testnet (LEZ v0.4.1) and Sepolia, read-only: the public run's records read back",
     "site": "the live site's manifest and files against the repository",
     "beacon": "public beacon APIs, read-only",
     "github": "the GitHub Actions runs the documents cite, read from GitHub's public API",

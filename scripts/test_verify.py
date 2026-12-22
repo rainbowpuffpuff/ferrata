@@ -393,8 +393,8 @@ class EvidenceRows(TamperCase):
         """Row 274 renumbered away; RFP-022 F.7 no longer citing row 273: each fails."""
         t = walkable(overlay({"docs/EVIDENCE.md": sub("| 274 | ", "| 299 | ")}))
         self.assertFails("evidence-rows-integ", t, "EVIDENCE row 274: not found")
-        t = walkable(overlay({"docs/requirements-status.md": sub("250, 266, 273, 279, 280; `vault/test/real/ZoneBridgeRc3Multi.t.sol`",
-                                                                 "250, 266, 279, 280; `vault/test/real/ZoneBridgeRc3Multi.t.sol`")}))
+        t = walkable(overlay({"docs/requirements-status.md": sub("250, 266, 273, 279, 280, 336; `vault/test/real/ZoneBridgeRc3Multi.t.sol`",
+                                                                 "250, 266, 279, 280, 336; `vault/test/real/ZoneBridgeRc3Multi.t.sol`")}))
         self.assertFails("evidence-rows-integ", t, "does not cite row 273")
 
     def test_review_round_2_figures(self):
@@ -1175,6 +1175,10 @@ class Faucet(unittest.TestCase):
 
     def test_under_a_day_of_grants(self):
         r = self.faucet(10**12, 10**12)  # 100 grants, under 24 x 120
+        self.assertEqual(r.status, "FAIL", r.lines)
+
+    def test_no_published_balance_while_the_chain_answers(self):
+        r = self.faucet(None, 10**15)  # the chain answers, so a missing balance is the gateway's fault, not a skip
         self.assertEqual(r.status, "FAIL", r.lines)
 
 

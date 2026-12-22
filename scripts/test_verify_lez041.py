@@ -842,5 +842,42 @@ class VoteRunV041TamperTests(unittest.TestCase):
         self.assertIn("LEZ v0.4.1 tag and commit", "\n".join(r.lines))
 
 
+class SpelTamperTests(SelectorTamperTests):
+    """lez041-spel: released SPEL v0.8.1's records on LEZ v0.4.1 and the public testnet's messages."""
+
+    @classmethod
+    def setUpClass(cls):
+        SCRATCH.mkdir(parents=True, exist_ok=True)
+        cls.check = REGISTRY["lez041-spel"]
+
+    # The selector's cases do not apply to this check's inputs.
+    test_another_commit_in_the_selector = test_another_commit_in_the_record = None
+    test_v041_selects_v040s_feature = test_v041_left_out_of_v040s_generation = None
+    test_other_risc0_pins_recorded_for_v041 = test_a_featured_manifest_without_lez041 = None
+    test_a_driver_lockfile_left_on_rc2 = test_the_fetch_script_forgets_v041 = None
+    test_the_default_branch_selects_another_feature = None
+
+    def test_a_message_row_dropped(self):
+        tsv = self.tmp / "idl/generated/testnet041-messages.tsv"
+        lines = tsv.read_text(encoding="utf-8").splitlines(keepends=True)
+        tsv.write_text("".join(lines[:-1]), encoding="utf-8")
+        self.assert_fails()
+
+    def test_a_difference_in_the_log(self):
+        _replace(self.tmp / "idl/generated/spel-v2-v0.8.1-lez-v0.4.1.txt",
+                 "33 messages and types compared, 0 difference(s)", "33 messages and types compared, 1 difference(s)")
+        self.assert_fails()
+
+    def test_the_named_idl_not_the_patched_one(self):
+        _replace(self.tmp / "idl/generated/at-v0.8.1-lez-v0.4.1/named/ferrata_bridge.idl-v2.json", '"amount"',
+                 '"amount_"')
+        self.assert_fails()
+
+    def test_the_released_generator_no_longer_stops_at_the_tuple(self):
+        _replace(self.tmp / "idl/generated/spel-v2-v0.8.1-lez-v0.4.1.txt",
+                 "only paths and arrays are supported", "generated")
+        self.assert_fails()
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -916,3 +916,107 @@ def lez041_run_vote(ctx):
             f"seconds (v0.4.0's vote-2 record was cut short and could not)",
             f"the genesis salt {salt[:8]}… is seq-0's own startup config's; the zone id {zone[:8]}… is the run's "
             f"getZoneId answer, not re-derived (this record holds no LEZ block); {ZONE_CHECKER} --tag {TAG} exits 0"]
+
+
+# ---- SPEL's released v0.8.1 on LEZ v0.4.1 (EVIDENCE row 333) --------------------------------------------------------
+
+SPEL_LOG = "idl/generated/spel-v2-v0.8.1-lez-v0.4.1.txt"
+SPEL_DIR = "idl/generated/at-v0.8.1-lez-v0.4.1"
+SPEL_NAMED = f"{SPEL_DIR}/named/ferrata_bridge.idl-v2.json"
+SPEL_MESSAGES = "idl/generated/testnet041-messages.tsv"
+SPEL_V040_DIR = "idl/generated/at-f739d8a-lez-a255b42c"  # #301 at f739d8a on LEZ v0.4.0 (row 301)
+SPEL_COMMIT = "2258072f167dbde78ce0d5566bcc5b06ed8b4675"  # SPEL's tag v0.8.1, as GitHub's API names it
+SPEL_PROGRAMS = ("ferrata_attestation", "ferrata_bridge")
+SPEL_GENERATED = (f"{SPEL_DIR}/ferrata_attestation.idl-v2.json", f"{SPEL_DIR}/ferrata_bridge.idl-v2.json", SPEL_NAMED)
+SPEL_TUPLE_FAILURE = ("cannot describe `(Root , u128)` (in `BridgeMessage::Spend`): only paths and arrays are "
+                      "supported")
+
+
+def _types_by_name(idl: dict) -> dict:
+    """The IDL with SPEL's derived tuple name read as the hand-written one and its types in name order."""
+    text = json.dumps(idl, sort_keys=True).replace('"Tuple_Root_u128"', '"FeeShare"')
+    out = json.loads(text)
+    out["types"] = sorted(out.get("types", []), key=lambda t: t.get("name", ""))
+    return out
+
+
+@check(id="lez041-spel", family="hash", mode="offline", rows=("RFP-021 U.4", "RFP-022 U.4"), evidence=(333,),
+       title="Released SPEL v0.8.1, unmodified, on LEZ v0.4.1: the generated IDLs against the hand-written ones, and "
+             "the public testnet's messages it decoded",
+       what="the run's log: SPEL v0.8.1's commit and LEZ v0.4.1's; its three generated IDLs (the attestation "
+            "program's from lez/wire, the bridge's with the tuple patch, the bridge's from the copy whose tuple has a "
+            "name) message by message and type by type against the hand-written IDLs; the named copy's IDL equal to "
+            "the patched one but for the tuple's name; both IDLs byte for byte #301's on LEZ v0.4.0; the released "
+            "generator's stop at the unnamed tuple; the decoded counts against idl/vectors and against the public "
+            "messages listed in idl/generated/testnet041-messages.tsv",
+       against="idl/ferrata_attestation.idl.json and idl/ferrata_bridge.idl.json, idl/vectors, "
+               "docs/port-v0.4.1/lez-tags.json, idl/generated/at-f739d8a-lez-a255b42c (row 301)",
+       inputs=(SPEL_LOG, SPEL_MESSAGES, TAG_RECORD) + SPEL_GENERATED
+       + tuple(f"idl/vectors/{p}.vectors.json" for p in SPEL_PROGRAMS)
+       + tuple(f"idl/{p}.idl.json" for p in SPEL_PROGRAMS)
+       + tuple(f"{SPEL_V040_DIR}/{p}.idl-v2.json" for p in SPEL_PROGRAMS))
+def lez041_spel(ctx):
+    from .checks_lez040 import _semantics
+    problems = []
+    text = ctx.path(SPEL_LOG).read_text(encoding="utf-8")
+    lines = text.splitlines()
+    first = re.match(r'# idl/spel-v2/run-at\.sh: SPEL v0\.8\.1 \(released, commit ([0-9a-f]{40})\) '
+                     r'\(LEZ tag = "v0\.4\.1"\)', lines[0] if lines else "")
+    if not first or first.group(1) != SPEL_COMMIT:
+        problems.append(f"{SPEL_LOG}: its first line does not name SPEL v0.8.1, released, at {SPEL_COMMIT[:8]}, on "
+                        "LEZ tag v0.4.1")
+    lez = json.loads(ctx.path(TAG_RECORD).read_text(encoding="utf-8"))["tags"][TAG]["commit"]
+    second = re.match(r"# lee_core patched to upstream/lez-v0\.4\.1 \(LEZ commit ([0-9a-f]{40})\)$",
+                      lines[1] if len(lines) > 1 else "")
+    if not second or second.group(1) != lez:
+        problems.append(f"{SPEL_LOG}: its second line's LEZ commit is not v0.4.1's {lez[:8]} ({TAG_RECORD})")
+    if SPEL_TUPLE_FAILURE not in text:
+        problems.append(f"{SPEL_LOG}: no record of the released generator stopping at the bridge's unnamed tuple")
+    gen = list(re.finditer(r'  generated: IDL version "(\d+)", (\d+) messages, (\d+) types\n  wrote (\S+)', text))
+    if [g.group(4) for g in gen] != list(SPEL_GENERATED):
+        problems.append(f"{SPEL_LOG}: generated {[g.group(4) for g in gen]}, expected {list(SPEL_GENERATED)}")
+        fail_if(problems, "SPEL v0.8.1 on LEZ v0.4.1")
+    hand = {p: json.loads(ctx.path(f"idl/{p}.idl.json").read_text(encoding="utf-8")) for p in SPEL_PROGRAMS}
+    vectors = {p: len(json.loads(ctx.path(f"idl/vectors/{p}.vectors.json").read_text(encoding="utf-8"))["vectors"])
+               for p in SPEL_PROGRAMS}
+    rows = [ln.split("\t") for ln in ctx.path(SPEL_MESSAGES).read_text(encoding="utf-8").splitlines()[1:] if ln]
+    sent = {p: sum(1 for r in rows if len(r) > 3 and r[3] == p) for p in SPEL_PROGRAMS}
+    variants = {p: {i.get("variant") for i in hand[p].get("instructions", [])} for p in SPEL_PROGRAMS}
+    for n, r in enumerate(rows, 2):
+        if len(r) != 8 or r[3] not in SPEL_PROGRAMS or r[4] not in variants[r[3]] or r[5] not in ("applied", "reverted") \
+                or not re.fullmatch(r"[0-9a-f]{64}", r[2]) or not re.fullmatch(r"[0-9a-f]{64}", r[7]):
+            problems.append(f"{SPEL_MESSAGES}:{n}: not a message of the two programs' IDLs as the table lists them")
+    generated = {}
+    for i, (g, rel) in enumerate(zip(gen, SPEL_GENERATED)):
+        program = SPEL_PROGRAMS[0] if i == 0 else SPEL_PROGRAMS[1]
+        block = text[g.end():gen[i + 1].start() if i + 1 < len(gen) else len(text)]
+        idl = json.loads(ctx.path(rel).read_text(encoding="utf-8"))
+        generated[rel] = idl
+        counts = (str(idl.get("version")), len(idl.get("messages", [])), len(idl.get("types", [])))
+        if (g.group(1), int(g.group(2)), int(g.group(3))) != counts:
+            problems.append(f"{SPEL_LOG}: {rel} stated as {g.groups()[:3]}, the file holds {counts}")
+        if not re.search(r"against the hand-written IDL: \d+ messages and types compared, 0 difference\(s\)", block):
+            problems.append(f"{SPEL_LOG}: {rel} has no '0 difference(s)' line")
+        got = re.search(r"committed vectors: SPEL v2 decoded (\d+) of (\d+) exactly; mutants refused", block)
+        if not got or (int(got.group(1)), int(got.group(2))) != (vectors[program], vectors[program]):
+            problems.append(f"{SPEL_LOG}: {rel}: vectors decoded {got.groups() if got else None}, the vector file "
+                            f"holds {vectors[program]}")
+        if i != 1:  # the attestation program's IDL and the named copy's read the public messages
+            got = re.search(r"recorded messages: SPEL v2 decoded (\d+) of (\d+) exactly; mutants refused", block)
+            if not got or (int(got.group(1)), int(got.group(2))) != (sent[program], sent[program]):
+                problems.append(f"{SPEL_LOG}: {rel}: public messages decoded {got.groups() if got else None}, "
+                                f"{SPEL_MESSAGES} lists {sent[program]} sent to {program}")
+        problems.extend(f"{rel}: {d}" for d in _semantics(idl, hand[program], program))
+    if _types_by_name(generated[SPEL_GENERATED[1]]) != _types_by_name(generated[SPEL_NAMED]):
+        problems.append(f"{SPEL_NAMED}: differs from the patched crate's IDL beyond the tuple's name")
+    for p, rel in zip(SPEL_PROGRAMS, SPEL_GENERATED[:2]):
+        if ctx.path(rel).read_bytes() != ctx.path(f"{SPEL_V040_DIR}/{p}.idl-v2.json").read_bytes():
+            problems.append(f"{rel}: not byte for byte #301's run on LEZ v0.4.0 ({SPEL_V040_DIR})")
+    fail_if(problems, "SPEL v0.8.1 on LEZ v0.4.1")
+    return [f"SPEL v0.8.1 ({SPEL_COMMIT[:8]}) on LEZ v0.4.1 ({lez[:8]}): 3 generated IDLs, each equal to its "
+            "hand-written IDL message by message and type by type, the vectors decoded "
+            f"({vectors['ferrata_attestation']} and {vectors['ferrata_bridge']})",
+            f"the public testnet's messages decoded: {sent['ferrata_attestation']} of the attestation program's and "
+            f"{sent['ferrata_bridge']} of the bridge's ({SPEL_MESSAGES}, {len(rows)} rows)",
+            "the named copy's bridge IDL = the patched crate's but for the tuple's name; both IDLs byte for byte "
+            "#301's on LEZ v0.4.0; the released generator stops at the unnamed tuple, as recorded"]

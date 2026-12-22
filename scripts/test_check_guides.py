@@ -292,7 +292,6 @@ class ReviewerLinks(unittest.TestCase):
     """Check 7: README.md's four links for reviewers, against the documents that hold their numbers and targets."""
 
     ROOT = os.path.dirname(HERE)
-    NET = "https://1-2-3-4.sslip.io"
     STATUS = ("| RFP | shown | in part | not yet | waits on Logos | total |\n|---|---:|---:|---:|---:|---:|\n"
               "| RFP-021 | 49 | 6 | 1 | 3 | **59** |\n| RFP-022 | 47 | 18 | 1 | 2 | **68** |\n")
     VERIFY = ("python3 -I scripts/verify.py --all   # the 119 quick offline checks: about 6 minutes\n"
@@ -303,12 +302,12 @@ class ReviewerLinks(unittest.TestCase):
               "   1 and 1 not yet, 3 and 2 wait on Logos (27 November 2026).\n"
               "2. **Verify it from a clone:** [docs/VERIFY.md](docs/VERIFY.md). `verify.py --all`\n"
               "   runs the 119 quick offline checks; then `--online` runs the 22 online checks, read-only.\n"
-              "3. **Try it on our test network:** [the testers' page](https://1-2-3-4.sslip.io/testers/): the faucet.\n"
+              "3. **The public testnet run:** [docs/testnet041.md](docs/testnet041.md): the records.\n"
               "4. **The run records:** [docs/EVIDENCE.md](docs/EVIDENCE.md): every run.\n\n## What it is\n")
 
-    def run_on(self, readme=None, status=None, verify=None, net=None):
+    def run_on(self, readme=None, status=None, verify=None):
         return cg.reviewer_findings(self.README if readme is None else readme, status or self.STATUS,
-                                    verify or self.VERIFY, net or self.NET)
+                                    verify or self.VERIFY)
 
     def test_the_example_passes(self):
         self.assertEqual(self.run_on(), [])
@@ -331,8 +330,13 @@ class ReviewerLinks(unittest.TestCase):
         out = self.run_on(verify=self.VERIFY.replace("the 22 online", "the 23 online"))
         self.assertEqual(out, ["README.md: the reviewer block says ['22'] online checks, docs/VERIFY.md ['23']"])
 
-    def test_the_testers_page_on_another_host_is_caught(self):
-        self.assertEqual(len(self.run_on(net="https://5-6-7-8.sslip.io")), 1)
+    def test_the_old_link_to_the_test_network_is_caught(self):
+        old = "3. **Try it on our test network:** [the testers' page](https://1-2-3-4.sslip.io/testers/): the faucet.\n"
+        readme = self.README.replace("3. **The public testnet run:** [docs/testnet041.md](docs/testnet041.md): the records.\n", old)
+        self.assertNotEqual(readme, self.README)
+        out = self.run_on(readme=readme)
+        self.assertEqual(len(out), 1, out)
+        self.assertIn("the reviewer links are", out[0])
 
     def test_links_out_of_order_are_caught(self):
         readme = self.README.replace("1. **The status", "0. **The status")
@@ -342,13 +346,11 @@ class ReviewerLinks(unittest.TestCase):
         self.assertEqual(self.run_on(readme="# X\n\n## Start here\n"), ["README.md: no `## For reviewers: four links` section"])
 
     def test_the_repository_agrees(self):
-        import json
         texts = {}
-        for p in ("README.md", cg.STATUS_DOC, cg.VERIFY_DOC, cg.NETWORK_DOC):
+        for p in ("README.md", cg.STATUS_DOC, cg.VERIFY_DOC):
             with open(os.path.join(self.ROOT, p), encoding="utf-8") as f:
                 texts[p] = f.read()
-        out = cg.reviewer_findings(texts["README.md"], texts[cg.STATUS_DOC], texts[cg.VERIFY_DOC],
-                                   json.loads(texts[cg.NETWORK_DOC])["network"])
+        out = cg.reviewer_findings(texts["README.md"], texts[cg.STATUS_DOC], texts[cg.VERIFY_DOC])
         self.assertEqual(out, [])
 
 

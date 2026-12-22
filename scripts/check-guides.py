@@ -28,8 +28,8 @@ Checks:
      no removed method left in it); the web wallet's README against the `test(` declarations of its Node test files,
      and against the arguments `test/fork_bridge.py` requires; the mini-app's README against the run its RESULTS.md
      records.
-  7. README.md's four links for reviewers: in order, to docs/requirements-status.md, docs/VERIFY.md, the testers'
-     page on the test network's address (scripts/reproduce/deployed-programs.json's `network`) and docs/EVIDENCE.md;
+  7. README.md's four links for reviewers: in order, to docs/requirements-status.md, docs/VERIFY.md,
+     docs/testnet041.md (the run on LEZ's public testnet) and docs/EVIDENCE.md;
      the counts the block states equal the status document's Counts table, and its check counts what docs/VERIFY.md
      states (scripts/test_verify.py holds those to the checks' registry).
 """
@@ -427,11 +427,11 @@ def ui_count_findings(readme, results):
 
 STATUS_DOC = "docs/requirements-status.md"
 VERIFY_DOC = "docs/VERIFY.md"
-NETWORK_DOC = "scripts/reproduce/deployed-programs.json"
+TESTNET_DOC = "docs/testnet041.md"
 REVIEWER_HEADING = "## For reviewers: four links"
-# The four links, in order: (bold title, target); "{network}" is the test network's address NETWORK_DOC names.
+# The four links, in order: (bold title, target).
 REVIEWER_TARGETS = (("The status, with counts:", STATUS_DOC), ("Verify it from a clone:", VERIFY_DOC),
-                    ("Try it on our test network:", "{network}/testers/"), ("The run records:", "docs/EVIDENCE.md"))
+                    ("The public testnet run:", TESTNET_DOC), ("The run records:", "docs/EVIDENCE.md"))
 
 
 def status_counts(text):
@@ -440,17 +440,17 @@ def status_counts(text):
             for m in re.finditer(r"^\| (RFP-02[12]) \| (\d+) \| (\d+) \| (\d+) \| (\d+) \| \*\*(\d+)\*\* \|$", text, re.M)}
 
 
-def reviewer_findings(readme, status, verify, network):
-    """README.md's block for reviewers: the four links in order and to their targets, the testers' page on the test
-    network's address; the counts it states equal the status document's Counts table; the check counts equal what
-    docs/VERIFY.md states (which scripts/test_verify.py holds to the checks' registry)."""
+def reviewer_findings(readme, status, verify):
+    """README.md's block for reviewers: the four links in order and to their targets; the counts it states equal the
+    status document's Counts table; the check counts equal what docs/VERIFY.md states (which scripts/test_verify.py
+    holds to the checks' registry)."""
     out = []
     m = re.search(rf"^{re.escape(REVIEWER_HEADING)}\n(.*?)(?=^## )", readme, re.S | re.M)
     if m is None:
         return [f"README.md: no `{REVIEWER_HEADING}` section"]
     block = m.group(1)
     items = re.findall(r"^(\d)\. \*\*([^*]+)\*\* \[[^\]]+\]\(([^)\s]+)\)", block, re.M)
-    want = [(str(i + 1), t, u.format(network=network.rstrip("/"))) for i, (t, u) in enumerate(REVIEWER_TARGETS)]
+    want = [(str(i + 1), t, u) for i, (t, u) in enumerate(REVIEWER_TARGETS)]
     if items != want:
         out.append(f"README.md: the reviewer links are {items}, expected {want}")
     counts = status_counts(status)
@@ -537,9 +537,8 @@ def main():
         finding(f)
 
     # 7. the README's links for reviewers
-    network = json.loads((ROOT / NETWORK_DOC).read_text())["network"]
     for f in reviewer_findings((ROOT / "README.md").read_text(), (ROOT / STATUS_DOC).read_text(),
-                               (ROOT / VERIFY_DOC).read_text(), network):
+                               (ROOT / VERIFY_DOC).read_text()):
         finding(f)
 
     for f in FINDINGS:

@@ -14,7 +14,10 @@ Every document in this folder, one line each. Start with [EVIDENCE.md](EVIDENCE.
   exists today and the milestone that would deliver it.
 - [requirements-status.md](requirements-status.md): the status of every requirement row (shown, in part, not yet, waits on
   Logos) with its reason, and the counts; the project's own strict classification of 18 November 2026.
-- [components.md](components.md): every component, where it ran, its status and its re-check command.
+- [testnet041.md](testnet041.md): the run on LEZ's public testnet (LEZ v0.4.1) and Sepolia since 18 December 2026:
+  its six records, the one command that reads them back from public endpoints, what each check backs, and its results.
+- [components.md](components.md): every component, where it ran, its status and its re-check command; the README's
+  tables and sections of 21 December 2026, in full.
 - [not-built.md](not-built.md): what the design notes specify and this repository does not build yet, in full.
 - [sepolia.md](sepolia.md): the live runs on Sepolia, the three deployed vaults, and how to check them.
 - [image-ids.md](image-ids.md): the image ids of the final programs, which any checkout rebuilds.
@@ -80,7 +83,9 @@ on, and each says what is not built.
   `just deploy-testnet`).
 - [reviews/](reviews/): the agents' reviews of the core, the vault and the guests, and the security review of
   11 November 2026 with its tool outputs. None is an audit.
-- [security/](security/): dated security notes; 21 November 2026: RISC Zero's Groth16 advisories and the Sepolia vaults; 27 November 2026: the [internal review of the Ethereum half](security/internal-review-2026-11-27.md) (not an audit) and [what happens if LEZ's receipt check is unsound](security/lez-receipt-unsound.md) (Security #9).
+- [security/](security/): dated security notes; 21 November 2026: RISC Zero's Groth16 advisories and the Sepolia vaults;
+  22 December 2026: [RISC Zero's advisory of 15 December 2026](security/risc0-advisory-2026-12-15/README.md) (in RISC Zero
+  3.1.0 and earlier a prover can forge receipts of every kind) and what of ours it reaches; 27 November 2026: the [internal review of the Ethereum half](security/internal-review-2026-11-27.md) (not an audit) and [what happens if LEZ's receipt check is unsound](security/lez-receipt-unsound.md) (Security #9).
 - [history-rewrite.md](history-rewrite.md): why commit ids changed on 15 November 2026, with the table from old to
   new.
 - [history-map.tsv](history-map.tsv): why commit ids changed again on 30 November 2026 (an outside service's name

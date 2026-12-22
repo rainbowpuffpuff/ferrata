@@ -3,10 +3,13 @@
 A reviewer's path from `git clone` to every check this repository can make of its own evidence, without trusting
 the prose: first the offline checks (minutes; Python, and Node or Foundry for a few), then the online ones
 (read-only requests to public endpoints), then the named tests with their toolchains, then a round trip of your own
-between Sepolia and our public LEZ test network. Every check prints what it re-checked and against what, and exits
+between Sepolia and our own LEZ test network. Every check prints what it re-checked and against what, and exits
 non-zero on a failure.
 
-Nothing here is audited. The test network is ours, not a network Logos runs (LEZ testnet 0.4 does not exist).
+Nothing here is audited. Since 18 December 2026 Ferrata runs on LEZ's public testnet, which Logos runs (LEZ v0.4.1),
+with its vault on Sepolia: [testnet041.md](testnet041.md) re-checks that run, and so does `testnet041-online`
+(section 2). The test network of sections 4 and 5 is ours, on LEZ v0.4.0-rc3. Its RPC did not answer on 22 December
+2026; the online checks that read it then skip.
 
 ## 1. Clone, then every offline check
 
@@ -19,7 +22,7 @@ without them those checks are skipped, and say so. Nothing else is built or inst
 ```sh
 git clone https://github.com/rainbowpuffpuff/ferrata && cd ferrata
 python3 -I scripts/verify.py --list            # every check: its family, mode, requirement rows and EVIDENCE rows
-python3 -I scripts/verify.py --all             # the 163 quick offline checks: 19 min on an 8-core laptop (30 Nov, for 156 of them)
+python3 -I scripts/verify.py --all             # the 164 quick offline checks: 19 min on an 8-core laptop (30 Nov, for 156 of them)
 python3 -I scripts/test_verify.py              # the tamper tests: a few minutes (320 s on that laptop)
 python3 -I scripts/test_verify_lc.py           # the light-client records' tamper tests: seconds
 python3 -I scripts/test_verify_zone.py         # the four-key rc3 run's tamper tests: seconds
@@ -118,6 +121,13 @@ they are the records of the U.1, U.9 and R.7 runs, each at the module tree its r
 | `lez040-run-clients` | the clients on LEZ v0.4.0's standalone sequencer (`cli/results/v040-standalone-1/`): two transfers the web wallet's v0.4.0 codec signed, the second on a rotated key, and a third through the page's network layer | the blocks as served (hashes recomputed), the receipts, lez-read's output (`scripts/test_lez040_decode.py`'s `LiveRun`) |
 | `lez040-catalogue` | the catalogue's statuses (rows C1-C20 and S1-S3 present) | the commits, commands and records each status names; a tested row needs a test that a CI job runs on v0.4.0 on every push without `continue-on-error` (read from the workflows with `scripts/ci/ci_model.py`; a `verify.py` re-check alone does not count); a recorded run must be a run's record that another `lez040-*` check reads; a not-ported row links LEZ's pull requests and a record another check reads (`lez040-rc5`) |
 
+The port to LEZ v0.4.1 ([port-v0.4.1.md](port-v0.4.1.md)) has eight checks, `lez041-*`. `lez041-selector`,
+`lez041-image-ids` and `lez041-catalogue` hold the port's tag selection, image ids and catalogue to their records.
+`lez041-run-zone-bridge`, `lez041-run-harness`, `lez041-run-standalone` and `lez041-run-vote` re-check the runs of
+EVIDENCE rows 328 to 330. `lez041-spel` re-checks row 333: released SPEL v0.8.1, unmodified, on LEZ v0.4.1. It holds
+the three generated IDLs to the hand-written ones, message by message and type by type, and the 144 and 13 messages it
+decoded to `idl/generated/testnet041-messages.tsv`. The eight took 3.6 s together on 22 December 2026.
+
 **F-1, rule (A), security fixes and the exits vault.** `lez040-checkpoint-pins` and `seals-v3.1` check the committed
 post-F-1 proof records independently of their prose. Their executable consumers are named tests too:
 
@@ -177,7 +187,7 @@ check an EVIDENCE row's own re-check command names declares that row (`scripts/t
 ## 2. The online checks (read-only)
 
 ```sh
-python3 -I scripts/verify.py --all --online    # the 23 online checks: about 20 minutes
+python3 -I scripts/verify.py --all --online    # the 24 online checks: about 20 minutes
 ```
 
 They send only reads (`eth_call`, `eth_getCode`, receipts and logs on Ethereum; `getBlockRange`, `getAccountView` on
@@ -205,6 +215,9 @@ our test network's address is in `scripts/reproduce/deployed-programs.json` (`--
 | `gasdrop-terms-online`, `faucet-terms-online` | our test network | the gas drop's published terms and guest; the faucet's published balance equal to the chain's |
 | `github-ci-runs` | GitHub's public API | each GitHub Actions run the documents cite concluded as they say (two are recorded failures) |
 | `lez040-selector-online` | GitHub (`git ls-remote`, LEZ's `Cargo.toml` at v0.4.0) | the selector's four LEZ tags are GitHub's, and v0.4.0's RISC Zero pins the selector's; a newer tag is reported, not failed |
+| `testnet041-online` | LEZ's public testnet, Sepolia, beacon APIs, the Logos Blockchain explorer | the run on LEZ's public testnet ([testnet041.md](testnet041.md), EVIDENCE rows 334 to 339): `scripts/verify-testnet041.py` over its six records; it fails if one of that script's checks fails |
+
+A check that reads our test network skips, and says why, when the network's RPC does not answer.
 
 `run-record-online` reads the network's blocks from block 1 to the record's as-of block (about 40 MB the first
 time, a few minutes at the gateway's per-client rate); the blocks it read are kept in `.scratch/verify-cache/` and

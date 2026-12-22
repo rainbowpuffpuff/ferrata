@@ -673,7 +673,8 @@ the §8 `monitor` not measured (RFP-021 P.6); the bridge's actions (RFP-022's pr
 (`statements`, `rebate`) and the second consumer (`ferrata_holdings`) at different state sizes (programs of their own;
 every message of RFP-021's attestation program and of its reference consumer is measured, §P.9); A3's adversarial daemon at 100 updates on a sequencer (RFP-021 R.9; the two honest daemons at A3's size ran: EVIDENCE rows 275, 276); the importer's LEZ-side
 resources as a daemon and `monitor`'s LEZ traffic (RFP-022 P.6); v5's ERC-20 calls and refunds on Sepolia's gas rules
-(RFP-022 P.3); the source-chain finality of LEZ testnet 0.4, which does not exist (none is announced) (RFP-022 P.5's outbound leg ran on a
-devnet). Every one is a milestone
+(RFP-022 P.3); the source-chain finality of LEZ testnet 0.4 (RFP-022 P.5's outbound leg ran on a devnet; the return
+leg on LEZ's public testnet, LEZ v0.4.1, of 19–20 December 2026 has its steps timed in its record, EVIDENCE row 336,
+not yet here). Every one is a milestone
 deliverable ([`attestation.md`](design/attestation.md) §13; [`bridge.md`](design/bridge.md) §18.6;
 [`docs/traceability.md`](traceability.md)).

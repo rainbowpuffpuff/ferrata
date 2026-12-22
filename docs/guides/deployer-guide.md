@@ -406,12 +406,15 @@ The attestation side's migration (successor and replacement instances) is in
 
 - a deployment with production parameters: the round trip ran on public Sepolia on the final programs (EVIDENCE
   row 91, `crown-live-3`; the first live run, row 41, on `integration5`'s) through FerrataVault v5 with testnet
-  parameters and a LEZ devnet we ran; a deployment on LEZ testnet 0.4 (which does not exist);
+  parameters and a LEZ devnet we ran; since 18 December 2026 it runs on LEZ's public testnet (LEZ v0.4.1) and Sepolia
+  (rows 334 to 339), also with testnet parameters: rule (A) with the zone's 4 founding channel keys and t = 3, every
+  account ours;
 - `verify_checkpoint` as an API of Logos Core's Ethereum module (its execution check runs through
   `verified_proxy_module`, its beacon checks read plain HTTP);
 - a deployment of the bridge program since milestone B1 (`ferrata_bridge_b1` in `docs/image-ids.md`: the nullifier
-  and holder accounts keyed by the configuration, `SetDepth`, `AttestListing`): it runs in the harness and in CI's
-  round trip and needs a new vault; the live runs' program keeps its two known issues (EVIDENCE row 136);
+  and holder accounts keyed by the configuration, `SetDepth`, `AttestListing`) on the November vaults: it runs in the
+  harness and in CI's round trip and needs a new vault (our rc3 test network runs it with the vault of EVIDENCE row
+  232, and this tree's program, built on LEZ v0.4.1, runs on LEZ's public testnet with its own vault, row 335); the live runs' program keeps its two known issues (EVIDENCE row 136);
 - on LEZ: the admin's own handover (an M-of-N freeze authority, its 14-day handover, watchers and the
   keyless `Sunset` are built: EVIDENCE row 74);
 - a tool for the LEZ configuration's role messages: `crown-driver` puts your own accounts into `controls` (§5), but
@@ -554,8 +557,8 @@ bash e2e/seqnet/run.sh deployer second-deployer-2
 repository on the build box (the machine as *What was tested* says); the first with the live run's bundle placed beside the clone and label-derived LEZ roles,
 the second with step 0 as written here and fresh random LEZ roles.
 
-**What this walkthrough does not show:** a public network (Sepolia and LEZ testnet 0.4: the live round trips of
-EVIDENCE rows 41, 91, 142 were the owner's deployments); real proofs (none is needed to stand a deployment up); your
+**What this walkthrough does not show:** a public network (Sepolia and a public LEZ network: the live round trips of
+EVIDENCE rows 41, 91, 142 and the run on LEZ's public testnet, rows 334 to 339, were the owner's deployments); real proofs (none is needed to stand a deployment up); your
 own token registered on the LEZ side (the same `Register` message attests its vault entry as it does ETH's: §3 step 7);
 the LEZ import of the new fee schedule (`ImportFees`, once in force on the record's clock); the LEZ admin's own
 `SetCap` and the freeze authority's `Freeze` (built and tested in the harness, EVIDENCE row 74).
