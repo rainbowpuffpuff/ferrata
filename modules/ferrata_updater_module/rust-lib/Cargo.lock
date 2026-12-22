@@ -2299,11 +2299,13 @@ name = "ferrata-updater-sequencer"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "bip39",
  "borsh",
  "chain_state",
  "common",
  "env_logger",
  "fee_core",
+ "ferrata-bridge-core",
  "ferrata-core",
  "ferrata-lez-bridge-wire",
  "ferrata-lez-wire",

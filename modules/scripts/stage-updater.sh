@@ -95,10 +95,32 @@ crates="lez/updater lez/updater/sequencer lez/advance lez/wire lez/bridge-wire l
         bridge/crates/ferrata-bridge-core checkpoint/crates/checkpoint-core checkpoint/crates/attestor-core
         lez/statements-wire lez/rebate-wire lez/msg-wire lez/msg-v2-wire"
 for c in $crates; do copy "$c"; done
-# The live driver's modules the sequencer backend compiles in by path (lez/updater/sequencer/src/lib.rs), and the
-# URL guards' parser the updater compiles in by path (lez/updater/src/chain.rs: rpcurl.rs, since 18 November 2026).
-mkdir -p "$v/ferrata/lez/live/driver/src"
-for f in blocklog follower live manifest plan programs rpcurl; do cp "$repo/lez/live/driver/src/$f.rs" "$v/ferrata/lez/live/driver/src/"; done
+# The files the updater and its sequencer backend compile in by #[path] from elsewhere in the repository, and the ones
+# those name in turn (the live driver's modules: live.rs brings rpcurl.rs and span.rs), at the same place under
+# vendor/ferrata. Followed, not listed: the list missed span.rs, and the module's build stopped.
+python3 -I - "$repo" lez/updater/src lez/updater/sequencer/src > "$v/included" <<'PY'
+import os, re, sys
+repo, *dirs = sys.argv[1:]
+todo = [os.path.join(d, f) for d in dirs for f in sorted(os.listdir(os.path.join(repo, d))) if f.endswith(".rs")]
+seen = set(todo)
+while todo:
+    source = todo.pop()
+    with open(os.path.join(repo, source), encoding="utf-8") as f:
+        named = re.findall(r'^\s*#\[path = "(.+)"\]\s*$', f.read(), re.M)
+    for path in named:
+        file = os.path.normpath(os.path.join(os.path.dirname(source), path))
+        if file not in seen:
+            seen.add(file)
+            todo.append(file)
+            print(file)
+PY
+included=$(cat "$v/included")
+rm "$v/included"
+[ -n "$included" ] || { echo "stage-updater.sh: found no #[path] files to stage" >&2; exit 1; }
+for f in $included; do
+  mkdir -p "$v/ferrata/$(dirname "$f")"
+  cp "$repo/$f" "$v/ferrata/$f"
+done
 # The workspace manifests the copies inherit from.
 cp "$repo/Cargo.toml" "$v/ferrata/Cargo.toml"
 cp "$repo/lez/Cargo.toml" "$v/ferrata/lez/Cargo.toml"
@@ -207,7 +229,7 @@ done
 
 # What was staged, for version().
 sum=$( (cd "$repo" && { for c in $crates; do find "$c/Cargo.toml" "$c/src" -type f; done
-                         for f in blocklog follower live manifest plan programs rpcurl; do echo "lez/live/driver/src/$f.rs"; done; } \
+                         for f in $included; do echo "$f"; done; } \
         | LC_ALL=C sort | xargs "${SHA256[@]}") | "${SHA256[@]}" | cut -d' ' -f1)
 lez_rev=$(git -C "$lez_up" rev-parse --short HEAD 2>/dev/null || { [ "$tag" = v0.4.0-rc1 ] && echo "1806e87 (lez/RESULTS.md)"; } || echo unknown)
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' "$repo/lez/updater/Cargo.toml" | head -n 1)
