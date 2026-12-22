@@ -1,0 +1,24 @@
+== b1
+selector 0x2f34b762 | seal bytes 260 | journal digest 0x0f0f2cf74cefc79c49d37391f593a2c358cf5d3b40bb79af8ba1475a6370472c
+3.2.0 verifier  0x1C41Bfb0C782a517B68ac7aD6e737aFE3f85d7d3  seal: accepted            one byte changed: refused 0x439cc0cd
+3.2.0 stop      0x34866EF17DD871DB8865E6f41BCEc8DBc876Ee50  seal: accepted            one byte changed: refused 0x439cc0cd
+router          0x925d8331ddc0a1F0d96E68CF073DFE1d92b69187  seal: accepted            one byte changed: refused 0x439cc0cd
+3.1.0 verifier  0x8c915b5071206C6E328BC18529586c513408aB3b  seal: refused 0xb8b38d4c  one byte changed: refused 0xb8b38d4c
+== b2
+selector 0x2f34b762 | seal bytes 260 | journal digest 0xc6cacfade7a96435cb712af99aba14e87127194d656c13d552952c0235a210f8
+3.2.0 verifier  0x1C41Bfb0C782a517B68ac7aD6e737aFE3f85d7d3  seal: accepted            one byte changed: refused 0x439cc0cd
+3.2.0 stop      0x34866EF17DD871DB8865E6f41BCEc8DBc876Ee50  seal: accepted            one byte changed: refused 0x439cc0cd
+router          0x925d8331ddc0a1F0d96E68CF073DFE1d92b69187  seal: accepted            one byte changed: refused 0x439cc0cd
+3.1.0 verifier  0x8c915b5071206C6E328BC18529586c513408aB3b  seal: refused 0xb8b38d4c  one byte changed: refused 0xb8b38d4c
+== cand
+selector 0x2f34b762 | seal bytes 260 | journal digest 0x8b435a576efe75348a0bc5718272b55e97777cab8e201e1a7570d90c4f1c09d1
+3.2.0 verifier  0x1C41Bfb0C782a517B68ac7aD6e737aFE3f85d7d3  seal: accepted            one byte changed: refused 0x439cc0cd
+3.2.0 stop      0x34866EF17DD871DB8865E6f41BCEc8DBc876Ee50  seal: accepted            one byte changed: refused 0x439cc0cd
+router          0x925d8331ddc0a1F0d96E68CF073DFE1d92b69187  seal: accepted            one byte changed: refused 0x439cc0cd
+3.1.0 verifier  0x8c915b5071206C6E328BC18529586c513408aB3b  seal: refused 0xb8b38d4c  one byte changed: refused 0xb8b38d4c
+== final
+selector 0x2f34b762 | seal bytes 260 | journal digest 0x5d704cbc257fdd0ee675bd06eebf0e9533d86881eaddff7cc8e2705e6fb1e2e4
+3.2.0 verifier  0x1C41Bfb0C782a517B68ac7aD6e737aFE3f85d7d3  seal: accepted            one byte changed: refused 0x439cc0cd
+3.2.0 stop      0x34866EF17DD871DB8865E6f41BCEc8DBc876Ee50  seal: accepted            one byte changed: refused 0x439cc0cd
+router          0x925d8331ddc0a1F0d96E68CF073DFE1d92b69187  seal: accepted            one byte changed: refused 0x439cc0cd
+3.1.0 verifier  0x8c915b5071206C6E328BC18529586c513408aB3b  seal: refused 0xb8b38d4c  one byte changed: refused 0xb8b38d4c

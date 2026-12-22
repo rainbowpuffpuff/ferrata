@@ -1,0 +1,58 @@
+{
+  "target": "fork",
+  "chainId": 31337,
+  "seconds": 24,
+  "exit": 0,
+  "steps": [
+    {
+      "step": "emergencyStop",
+      "hash": "0x6dec3fddd34dc7fc96ed9114c86224c4204720948bd5b76e2f6d15746cd68024",
+      "gasLimit": 564695,
+      "gasUsed": 451756
+    },
+    {
+      "step": "registry",
+      "hash": "0xc1e9a9cf25e7c70317ba963b70ed8540b88200828da82df5a7c8cafc6fcc2a39",
+      "gasLimit": 5904976,
+      "gasUsed": 4723981
+    },
+    {
+      "step": "vault",
+      "hash": "0xf947db7facbd349ee2a1506afa8ff161527b2287d157cd433b8f6a467671c9f1",
+      "gasLimit": 7272762,
+      "gasUsed": 5818210
+    },
+    {
+      "step": "token",
+      "hash": "0xa957d63a96ba507a6f2e906939eb0f500300970c28d1bb1d62fef6783dbf73bc",
+      "gasLimit": 635045,
+      "gasUsed": 508036
+    },
+    {
+      "step": "renounceStopOwner",
+      "hash": "0x9d2fe281d9a3721d6e44f5082c16c8cd25af63a644042477f451ccd14c237b25",
+      "gasLimit": 37905,
+      "gasUsed": 25524
+    },
+    {
+      "step": "registerETH",
+      "hash": "0x44240e5c87e32e6757de97f54b0e56530756c5408054ccf3905ca403e583825d",
+      "gasLimit": 950590,
+      "gasUsed": 749145
+    },
+    {
+      "step": "registerToken",
+      "hash": "0xfad23b1692b77a719f73b5a5b1fd5342ec4003436c761eef3865599e74be2b8e",
+      "gasLimit": 951428,
+      "gasUsed": 749803
+    }
+  ],
+  "gasUsedTotal": 13026455,
+  "gasLimitTotal": 16317401,
+  "created": {
+    "emergencyStop": "0xaF471078b0F9A3739d1ce6d96931aDD4Ac351994",
+    "registry": "0xb767f2E4B7ec727CD3ba6BBFfB325FF85D782aBE",
+    "vault": "0xD29857FbC05f5F928015219C3dD4E2CA1c485d89",
+    "token": "0x1Be1Ad1B7bE79abbBDA143307295F36B87376C55"
+  }
+}
