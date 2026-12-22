@@ -122,9 +122,20 @@ class SecChecks(unittest.TestCase):
 
     def test_an_ethereum_side_prover_on_the_old_zkvm(self):
         def mutate(r):
-            _replace(r / "gpu-prover/prover/Cargo.lock", 'name = "risc0-zkvm"\nversion = "3.1.0"',
+            _replace(r / "gpu-prover/prover/Cargo.lock", 'name = "risc0-zkvm"\nversion = "3.2.0"',
                      'name = "risc0-zkvm"\nversion = "3.0.5"')
-        self._fails(SPLIT, mutate, "gpu-prover/prover/Cargo.lock: risc0-zkvm 3.0.5; phase 1 wants risc0-zkvm 3.1.0")
+        self._fails(SPLIT, mutate, "gpu-prover/prover/Cargo.lock: risc0-zkvm 3.0.5; the Ethereum side's hosts want risc0-zkvm 3.2.0")
+
+    def test_a_host_back_on_the_forgeable_zkvm(self):
+        """GHSA-2hwm-f3w3-mqh4: a host on 3.1.0 makes proofs the 3.2.0 verifier refuses, and may be fooled itself."""
+        self._fails(SPLIT, lambda r: _replace(r / "bridge/Cargo.lock", 'name = "risc0-zkvm"\nversion = "3.2.0"',
+                                              'name = "risc0-zkvm"\nversion = "3.1.0"'),
+                    "bridge/Cargo.lock: risc0-zkvm 3.1.0; the Ethereum side's hosts want risc0-zkvm 3.2.0")
+
+    def test_a_guest_moved_off_its_image_id(self):
+        self._fails(SPLIT, lambda r: _replace(r / "bridge/guests/Cargo.lock", 'name = "risc0-zkvm"\nversion = "3.1.0"',
+                                              'name = "risc0-zkvm"\nversion = "3.2.0"'),
+                    "bridge/guests/Cargo.lock: risc0-zkvm 3.2.0; the Ethereum side's guests want risc0-zkvm 3.1.0")
 
     def test_lez_moved_but_the_row_did_not(self):
         def mutate(r):

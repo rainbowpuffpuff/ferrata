@@ -10,7 +10,7 @@ publish = false
 methods-segment = { path = "../methods-segment" }
 
 [build-dependencies]
-risc0-build = { version = "=3.0.7" }
+risc0-build = { version = "=3.0.8" }
 methods-segment = { path = "../methods-segment" }
 
 [package.metadata.risc0]

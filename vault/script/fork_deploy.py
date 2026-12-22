@@ -110,6 +110,8 @@ def main() -> int:
     ap.add_argument("--port", type=int, required=True)
     ap.add_argument("--fund-wei", type=int, required=True)
     ap.add_argument("--delta", type=int, default=0)
+    ap.add_argument("--verifier", default="3.2.0", choices=sorted(core.VERIFIERS),
+                    help="3.1.0 only to replay recorded 3.1.0 proofs on the fork (that verifier accepts forged ones)")
     a = ap.parse_args()
     vault_dir = str(HERE.parent)
     if pathlib.Path(vault_dir, "deployments", f"{a.name}.json").exists():
@@ -118,7 +120,7 @@ def main() -> int:
     shim = _Subprocess(a.port, pathlib.Path(a.pid_file), a.deployer, a.fund_wei)
     core.subprocess = shim
     args = {"params": json.loads(pathlib.Path(a.params).read_text()), "freeze_authority": a.freeze_authority,
-            "watchers": a.watchers, "expect_vault": a.expect_vault, "name": a.name, "delta": a.delta,
+            "watchers": a.watchers, "expect_vault": a.expect_vault, "name": a.name, "delta": a.delta, "verifier": a.verifier,
             "deployer": a.deployer, "rpc": a.rpc}
     print("DRY RUN: checks, then the deployment on an anvil fork of Sepolia; nothing is sent", flush=True)
     ok = False

@@ -33,9 +33,18 @@ contract FakeStop is IRiscZeroVerifier {
     function verify(bytes calldata, bytes32, bytes32) external pure {}
 }
 
+/// @notice The same for 3.2.0.
+contract FakeGroth1632 {
+    string public constant VERSION = "3.2.0";
+    bytes4 public constant SELECTOR = 0x2f34b762;
+
+    function verify(bytes calldata, bytes32, bytes32) external pure {}
+}
+
 /// @title The wirings script/test-check-verifier-local.sh holds script/check-verifier.sh to (anvil only)
 /// @notice One vault behind RISC Zero's Groth16 verifier 3.1.0 and its emergency stop with the owner renounced, as
-///         script/DeployVault.s.sol deploys it; and five that differ in one thing: a fake verifier that answers
+///         script/DeployVault.s.sol deployed it until December 2026; one behind RISC Zero's own 3.2.0 (whose code the shell
+///         puts at its address), as it does since; one behind a fake 3.2.0; and five of 3.1.0 that differ in one thing: a fake verifier that answers
 ///         SELECTOR() and VERSION() like 3.1.0's, a fake stop that answers like RISC Zero's, a stop that keeps its
 ///         owner, a stop tripped after the vault was deployed. Each vault is printed as `CHECKVERIFIER NAME ADDRESS`.
 contract CheckVerifierFixture is Script {
@@ -48,6 +57,9 @@ contract CheckVerifierFixture is Script {
         vm.startBroadcast();
         address g = address(new RiscZeroGroth16Verifier(ControlID.CONTROL_ROOT, ControlID.BN254_CONTROL_ID));
         _print("ok", _vault(_stop(g, true)));
+        _print("ok-3.2.0", _vault(_stop(0x1C41Bfb0C782a517B68ac7aD6e737aFE3f85d7d3, true)));
+        _print("owned-stop-3.2.0", _vault(_stop(0x1C41Bfb0C782a517B68ac7aD6e737aFE3f85d7d3, false)));
+        _print("fake-verifier-3.2.0", _vault(_stop(address(new FakeGroth1632()), true)));
         _print("fake-verifier", _vault(_stop(address(new FakeGroth16()), true)));
         _print("fake-stop", _vault(address(new FakeStop(g))));
         _print("owned-stop", _vault(_stop(g, false)));

@@ -19,7 +19,19 @@ contract ImpostorGroth16Verifier {
     function verify(bytes calldata, bytes32, bytes32) external pure {}
 }
 
+/// @notice The same for 3.2.0.
+contract ImpostorGroth16Verifier32 {
+    string public constant VERSION = "3.2.0";
+    bytes4 public constant SELECTOR = 0x2f34b762;
+
+    function verify(bytes calldata, bytes32, bytes32) external pure {}
+}
+
 contract DeployVaultHarness is DeployVault {
+    function risc0Verifier() external view returns (address) {
+        return _risc0Verifier();
+    }
+
     function checkVerifier(address groth16) external {
         _checkVerifier(groth16);
     }
@@ -29,8 +41,9 @@ contract DeployVaultHarness is DeployVault {
     }
 }
 
-/// @notice script/DeployVault.s.sol puts a Groth16 verifier behind the stop only if it is RISC Zero's 3.1.0 built from
-///         vault/lib.lock: its version, its selector and its code (an internal review's L9).
+/// @notice script/DeployVault.s.sol puts a Groth16 verifier behind the stop only if it is RISC Zero's own deployed 3.2.0,
+///         by its code hash (ADR 0070), or its 3.1.0 built from vault/lib.lock: its version, its selector and its code (an
+///         internal review's L9), which it chooses by itself only on a local chain.
 contract DeployVaultChecksTest is Test {
     DeployVaultHarness internal h;
 
@@ -40,6 +53,45 @@ contract DeployVaultChecksTest is Test {
 
     function test_theVerifierOfTheLockedLibraryPasses() public {
         h.checkVerifier(address(new RiscZeroGroth16Verifier(ControlID.CONTROL_ROOT, ControlID.BN254_CONTROL_ID)));
+    }
+
+    function _etch320() internal returns (address v) {
+        string memory f = vm.readFile("test/real/fixtures/risc0-verifier-3.2.0.json");
+        v = vm.parseJsonAddress(f, ".address");
+        vm.etch(v, vm.parseJsonBytes(f, ".runtime"));
+    }
+
+    /// @notice The default is RISC Zero's own 3.2.0 wherever it is deployed. Without it only a local chain falls back to
+    ///         3.1.0 (address 0: the script deploys it), whose verifier accepts forged proofs; Sepolia never does.
+    function test_theDefaultIsRiscZerosOwn3_2_0() public {
+        assertEq(h.risc0Verifier(), address(0), "a local chain without it");
+        vm.chainId(11_155_111);
+        vm.expectRevert(
+            bytes("DeployVault: RISC Zero's verifier 3.2.0 is not on this chain, and 3.1.0 accepts forged proofs")
+        );
+        h.risc0Verifier();
+        address v = _etch320();
+        assertEq(h.risc0Verifier(), v);
+        h.checkVerifier(v);
+        vm.chainId(31_337);
+        assertEq(h.risc0Verifier(), v);
+    }
+
+    /// @notice 3.2.0 is held to the deployed code's hash: a contract that answers its getters, or its code with one byte
+    ///         changed, is refused.
+    function test_anImpostorOf3_2_0IsRefused() public {
+        bytes memory refusal = bytes(
+            "DeployVault: the Groth16 verifier's code is not RISC Zero's 3.2.0 (risc0-ethereum v3.2.0, contracts/deployment.toml)"
+        );
+        address impostor = address(new ImpostorGroth16Verifier32());
+        vm.expectRevert(refusal);
+        h.checkVerifier(impostor);
+        address v = _etch320();
+        bytes memory code = v.code;
+        code[code.length - 1] ^= 0x01;
+        vm.etch(v, code);
+        vm.expectRevert(refusal);
+        h.checkVerifier(v);
     }
 
     function test_anImpostorAnsweringVersionAndSelectorIsRefused() public {

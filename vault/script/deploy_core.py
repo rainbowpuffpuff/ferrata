@@ -108,6 +108,12 @@ ZERO = "0x" + "0" * 40
 ETH = ZERO
 UNLIMITED = 2**256 - 1
 KEYLESS_LABEL = "ferrata testnet: freeze authority (no key)"  # DeployVault.s.sol's default freeze authority
+# The Groth16 verifier behind the stop, by its version and selector (script/DeployVault.s.sol's FERRATA_VERIFIER): RISC
+# Zero's own deployed 3.2.0, the first release without a known forgery (GHSA-q269-jqj2-29mg, 15 December 2026,
+# docs/decisions/0070-risc-zero-3-2-verifier.md). 3.1.0, which accepts forged proofs, is for rehearsals that replay
+# recorded 3.1.0 proofs on a fork (script/fork_deploy.py --verifier 3.1.0); attempt() refuses it for anything sent.
+VERIFIERS = {"3.2.0": "0x2f34b762", "3.1.0": "0xe71e6620"}
+RISC0_VERIFIER_3_2_0 = "0x1C41Bfb0C782a517B68ac7aD6e737aFE3f85d7d3"
 CONFIG_TAG = b"ferrata/config/v1"
 CONFIG_KEYS = ("bedrockGenesisId", "channelId", "bridgeHeader", "bridgeImageId", "evmChainId", "vault",
                "attestationRootId", "salt")
@@ -261,12 +267,13 @@ class Run:
         if self.params != self.validated_params:
             raise Stop("params: parameters changed after validation: nothing is sent")
         if self.validated_roles is not None and self.validated_roles != self._roles():  # check() sets both
-            raise Stop("the freeze authority, watchers, delta or expected vault changed after validation: nothing is sent")
+            raise Stop("the freeze authority, watchers, delta, expected vault or verifier changed after validation: nothing "
+                       "is sent")
         return p
 
     def _roles(self) -> tuple:
         """What check() validated beside the parameters, which attempt() hands deploy.sh and read_back compares."""
-        return (self.freeze, tuple(self.watchers), self.delta, self.expect)
+        return (self.freeze, tuple(self.watchers), self.delta, self.expect, self.verifier)
 
     def check(self) -> None:
         a, frm, rpc = self.a, self.frm, self.rpc
@@ -301,6 +308,9 @@ class Run:
         if self.delta and self.delta < RULE_B_DELTA:
             raise Stop(f"--delta {self.delta} s is below rule (B)'s design wait, {RULE_B_DELTA} s (watchers need the time)")
         self.expect = _addr(a.get("expect_vault", ""), "--expect-vault")
+        self.verifier = str(a.get("verifier") or "3.2.0")
+        if self.verifier not in VERIFIERS:
+            raise Stop(f"verifier {self.verifier}: 3.2.0, or 3.1.0 for a rehearsal that replays recorded 3.1.0 proofs")
         c = p.get("lezConfig")
         if c is None:
             raise Stop("params: no lezConfig (the LEZ bridge configuration whose hash is lezConfigId): without it nothing "
@@ -349,19 +359,27 @@ class Run:
             if self.cast("code", self.expect, rpc=rpc) not in ("0x", ""):
                 raise Stop(f"a contract is already at --expect-vault {self.expect} and there is no record {self.name}: "
                            "find the record (the Volume) before anything else is sent")
-            names = ["Groth16 verifier 3.1.0", "emergency stop", "library FerrataRegistry",
-                     f"vault ({vault_contract(self.programs[0])})", "test token"]
-            predicted = [self.cast("compute-address", frm, "--nonce", str(self.latest + i)).split()[-1] for i in range(5)]
+            names = ["emergency stop", "library FerrataRegistry", f"vault ({vault_contract(self.programs[0])})", "test token"]
+            if self.verifier == "3.1.0":  # deployed by this run; 3.2.0 is RISC Zero's own contract
+                names.insert(0, "Groth16 verifier 3.1.0")
+            else:
+                self.say(f"  the Groth16 verifier: RISC Zero's own 3.2.0 at {RISC0_VERIFIER_3_2_0}")
+            at_vault = len(names) - 2
+            predicted = [self.cast("compute-address", frm, "--nonce", str(self.latest + i)).split()[-1]
+                         for i in range(len(names))]
             for i, (n_, x) in enumerate(zip(names, predicted)):
                 self.say(f"  nonce {self.latest + i}: {n_} at {x}")
-            if predicted[3].lower() != self.expect.lower():
-                raise Stop(f"from nonce {self.latest} the vault would be at {predicted[3]}, not --expect-vault "
+            if predicted[at_vault].lower() != self.expect.lower():
+                raise Stop(f"from nonce {self.latest} the vault would be at {predicted[at_vault]}, not --expect-vault "
                            f"{self.expect}: the LEZ configuration must name the address the deployer's nonce gives")
         self.validated_params = copy.deepcopy(p)
         self.validated_roles = self._roles()
 
     # ---- one attempt: on a fork (dry, or the preflight) or on the endpoint -----------------------------------------
     def attempt(self, dry: bool, label: str) -> dict:
+        if not dry and self.verifier != "3.2.0":
+            raise Stop(f"{label}: verifier {self.verifier} accepts forged proofs (GHSA-q269-jqj2-29mg): a vault on it is for "
+                       "rehearsals on a fork only, nothing is sent")
         rec_name = f"fork-dry-{self.name}" if dry else self.name
         deps = pathlib.Path(self.vault_dir, "deployments")
         deps.mkdir(parents=True, exist_ok=True)
@@ -378,7 +396,7 @@ class Run:
                    ETH_FROM=self.frm, FERRATA_FREEZE_AUTHORITY=self.freeze, FERRATA_WATCHERS=",".join(self.watchers),
                    FERRATA_EXPECT_VAULT=self.expect, FERRATA_OUT=f"deployments/{rec_name}.json",
                    FERRATA_LOG_DIR=str(logs), FERRATA_GAS_MARGIN_PCT="125",
-                   FERRATA_VAULT_CONTRACT=vault_contract(self.programs[0]))
+                   FERRATA_VAULT_CONTRACT=vault_contract(self.programs[0]), FERRATA_VERIFIER=self.verifier)
         if self.delta:
             env["FERRATA_DELTA"] = str(self.delta)
         anvil, keydir, stop_commits, committer = None, None, threading.Event(), None
@@ -506,7 +524,9 @@ class Run:
         low = str.lower
         want_watchers = [w.lower() for w in self.watchers] + [ZERO] * (3 - len(self.watchers))
         checks = [
-            ("verifier 3.1.0, selector 0xe71e6620", got["verifier VERSION"] == "3.1.0" and got["verifier SELECTOR"] == "0xe71e6620"),
+            (f"verifier {self.verifier}, selector {VERIFIERS[self.verifier]}",
+             got["verifier VERSION"] == self.verifier and got["verifier SELECTOR"] == VERIFIERS[self.verifier]
+             and (self.verifier == "3.1.0" or low(g) == low(RISC0_VERIFIER_3_2_0))),
             ("stop: owner renounced, not paused, wraps the verifier",
              got["stop owner"] == ZERO and got["stop paused"] == "false" and low(got["stop verifier"]) == low(g)),
             ("vault -> stop", low(got["vault verifier"]) == low(s)),
