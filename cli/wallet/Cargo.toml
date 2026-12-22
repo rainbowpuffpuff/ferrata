@@ -24,6 +24,9 @@ serde_json = { version = "1", optional = true }
 [features]
 default = []
 prove = ["dep:risc0-zkvm", "dep:serde_json"]
+# `lezcore`: the bridge program's history through Logos Core's lez_core module (src/lezcore.rs), over a call the caller
+# hands in (the relayer module, ferrata_bridge_module).
+lezcore = ["dep:serde_json"]
 # LEZ v0.4.0 (cli/v040/build.sh): the bridge program's v0.4.0 image id (src/deployed.rs).
 lez-040 = []
 # LEZ v0.4.1 (cli/v040/build.sh with LEZ_TAG=v0.4.1): the v0.4.1 build's bridge program id (src/deployed.rs) and the

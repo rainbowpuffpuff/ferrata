@@ -10,7 +10,9 @@
 //! * [`deployed`]: which bridge program a zone runs (this tree's `ferrata_bridge_lezfee`, or the test network's
 //!   `ferrata_bridge_b1`, by the image id its loader header names) and B1's claim layout (a fee-schedule range);
 //! * [`import`]: the relayer's `ImportRoot` of a deposit root from the vault's `eth_getProof` proofs,
-//!   dry-run with the attestation and bridge programs' own functions.
+//!   dry-run with the attestation and bridge programs' own functions;
+//! * [`lezcore`] (feature `lezcore`): the bridge program's history read through Logos Core's `lez_core` module from
+//!   the blocks of the operator's own LEZ node, incrementally (the relayer's `--lez-core` zone).
 //!
 //! Host code: no program or guest links it.
 
@@ -20,6 +22,8 @@ pub mod claim;
 pub mod deployed;
 pub mod fees;
 pub mod import;
+#[cfg(feature = "lezcore")]
+pub mod lezcore;
 pub mod release;
 
 use ferrata_bridge_core::Hash;
